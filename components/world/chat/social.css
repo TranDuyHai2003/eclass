@@ -1,0 +1,144 @@
+/* ══════════════ Giao tiếp an toàn: bong bóng, dấu ping, ô chat, bánh xe, nút cảm ứng (chat/SocialLayer.tsx) ══════════════
+   Preflight Tailwind bị polyfill cascade-layers nâng độ ưu tiên → padding / margin / border / radius / nền nút cần !important. */
+
+/* không đặt z-index ở lớp ngoài (tránh tạo ngữ cảnh xếp chồng): bong bóng / dấu dưới HUD, ô chat + bánh xe trên HUD */
+.w-social { position: absolute; inset: 0; pointer-events: none; --chat-fs: 13.5px; }
+.w-root.is-photo .w-social-ui { display: none; }
+.w-social__pool { position: absolute; inset: 0; overflow: hidden; z-index: 15; }
+
+/* Bong bóng trên đầu: tối đa 2 dòng */
+.w-bub {
+  position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; will-change: transform;
+  transform-origin: 50% 100%; margin-left: 0 !important; translate: -50% -100%;
+}
+.w-bub__t {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 210px; overflow-wrap: anywhere;
+  padding: 5px 10px !important; border-radius: 12px !important; font-size: var(--chat-fs); font-weight: 700; line-height: 1.3; color: #1d2140;
+  background: rgba(255, 252, 244, 0.95); box-shadow: 0 2px 10px rgba(10, 12, 30, 0.35), inset 0 0 0 1px rgba(236, 215, 169, 0.9);
+}
+.w-bub::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; translate: -50% 0; rotate: 45deg; background: rgba(255, 252, 244, 0.95); box-shadow: 1px 1px 0 rgba(236, 215, 169, 0.9); }
+.w-bub.is-emoji .w-bub__t { font-size: calc(var(--chat-fs) * 2); padding: 2px 8px !important; line-height: 1.15; }
+
+/* Dấu ping: trong khung = ghim + khoảng cách; ngoài khung = mũi tên ở mép */
+.w-pm { position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; will-change: transform; translate: -50% -50%; display: flex; flex-direction: column; align-items: center; gap: 2px; --c: #7fd6ff; --a: 0rad; }
+.w-pm[data-k="here"] { --c: #7fd6ff; }
+.w-pm[data-k="danger"] { --c: #ff5d7a; }
+.w-pm[data-k="help"] { --c: #ffc857; }
+.w-pm[data-k="go"] { --c: #8be86b; }
+.w-pm[data-k="answer"] { --c: #c9a7ff; }
+.w-pm__ico { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 99px !important; color: #12162b; background: var(--c); box-shadow: 0 0 0 2px #fff, 0 0 16px var(--c); }
+.w-pm__ico svg { display: none !important; width: 20px; height: 20px; }
+.w-pm[data-k="here"] .k-here, .w-pm[data-k="danger"] .k-danger, .w-pm[data-k="help"] .k-help, .w-pm[data-k="go"] .k-go, .w-pm[data-k="answer"] .k-answer { display: block !important; }
+.w-pm__d { font: 800 11px/1 var(--font-chakra), sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+.w-pm__n { font-style: normal; font-size: 10px; font-weight: 800; color: var(--c); text-shadow: 0 1px 3px #000; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-pm__n:empty { display: none; }
+.w-pm__arrow { display: none; }
+.w-pm[data-m="on"] .w-pm__ico::after { content: ""; position: absolute; }
+.w-pm[data-m="edge"] .w-pm__n { display: none; }
+.w-pm[data-m="edge"] .w-pm__arrow {
+  display: block; position: absolute; left: 50%; top: 17px; width: 0; height: 0; margin: 0 !important;
+  border-left: 9px solid var(--c); border-top: 7px solid transparent; border-bottom: 7px solid transparent;
+  transform: rotate(var(--a)) translateX(24px) translateY(-50%); transform-origin: 0 0;
+}
+
+/* Ô chat (máy tính: góc dưới trái) */
+.w-social-ui { position: absolute; inset: 0; pointer-events: none; z-index: 34; }
+.w-chat {
+  position: absolute; left: var(--pl, 12px); bottom: calc(var(--pb, 10px) + 58px); width: min(340px, 40vw); display: flex; flex-direction: column; gap: 4px;
+  pointer-events: none; font-size: var(--chat-fs); color: #f6f1e4;
+}
+.w-chat.is-open { pointer-events: auto; padding: 6px !important; border-radius: 14px !important; background: rgba(14, 17, 38, 0.78); box-shadow: inset 0 0 0 1px rgba(236, 215, 169, 0.35), 0 10px 30px rgba(0, 0, 0, 0.35); backdrop-filter: blur(6px); }
+.w-chat__head { display: flex; align-items: center; gap: 4px; }
+.w-chat__tabs { flex: 1; min-width: 0; display: inline-flex; gap: 2px; padding: 2px !important; border-radius: 99px !important; background: rgba(255, 255, 255, 0.08); }
+.w-chat__tabs button { flex: 1; min-width: 0; height: 30px; padding: 0 8px !important; border-radius: 99px !important; font-size: 12px !important; font-weight: 900; color: rgba(255, 255, 255, 0.72) !important; background: transparent !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-chat__tabs button.is-on { color: #12162b !important; background: #ecd7a9 !important; }
+.w-chat__tabs button:disabled { opacity: 0.35; }
+.w-chat__tools { display: inline-flex; gap: 2px; }
+.w-chat__tools button, .w-chat__act button, .w-chat__send { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 99px !important; color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
+.w-chat__tools button svg, .w-chat__act button svg, .w-chat__send svg { width: 16px; height: 16px; }
+.w-chat__in { display: flex; align-items: center; gap: 4px; }
+.w-chat__in input { flex: 1; min-width: 0; height: 36px; padding: 0 10px !important; border-radius: 10px !important; font-size: max(16px, var(--chat-fs)); color: #fff; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(236, 215, 169, 0.45) !important; outline: none; }
+.w-chat__in input:focus { border-color: #ecd7a9 !important; box-shadow: 0 0 0 2px rgba(236, 215, 169, 0.25); }
+.w-chat__left { font: 800 10px/1 var(--font-chakra), sans-serif; color: rgba(255, 255, 255, 0.5); min-width: 20px; text-align: right; }
+.w-chat__left.is-warn { color: #ffc857; }
+.w-chat__send { width: 36px; height: 36px; background: #ecd7a9 !important; color: #12162b !important; }
+.w-chat__send:disabled { opacity: 0.4; }
+.w-chat__guest { flex: 1; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px !important; border-radius: 10px !important; font-size: 12px !important; font-weight: 800; text-align: left; color: #12162b !important; background: #ecd7a9 !important; }
+.w-chat__guest svg { flex: none; width: 16px; height: 16px; }
+.w-chat__log { list-style: none; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; gap: 2px; max-height: 150px; overflow: hidden; }
+.w-chat.is-open .w-chat__log { max-height: 190px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.w-chat__m { display: flex; align-items: baseline; gap: 6px; padding: 2px 6px !important; border-radius: 8px !important; line-height: 1.35; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); overflow-wrap: anywhere; }
+.w-chat:not(.is-open) .w-chat__m { background: rgba(14, 17, 38, 0.42); }
+.w-chat__m.is-fade { animation: w-chat-fade 12s linear forwards; }
+@keyframes w-chat-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+.w-chat__m b { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 900; color: #ecd7a9; }
+.w-chat__m b::after { content: ":"; }
+.w-chat__m.is-self b { color: #9fe6ff; }
+.w-chat__m > span { flex: 1; min-width: 0; }
+.w-chat__m > span.is-emoji { font-size: 1.4em; line-height: 1.1; }
+.w-chat__act { flex: none; display: inline-flex; gap: 2px; opacity: 0.55; transition: opacity 0.15s; }
+.w-chat__m:hover .w-chat__act, .w-chat__act:focus-within, .w-chat.is-touch .w-chat__act { opacity: 1; }
+.w-chat__act .w-hold { width: 30px; height: 30px; }
+.w-chat__empty { padding: 6px !important; font-size: 12px; color: rgba(255, 255, 255, 0.65); }
+.w-chat__hint { margin: 0 !important; padding: 0 4px !important; font-size: 10.5px; color: rgba(255, 255, 255, 0.55); text-shadow: 0 1px 2px #000; }
+.w-root.no-guide .w-chat__hint { display: none; }
+
+/* Điện thoại: bảng ở nửa trên màn hình (bàn phím ảo ở nửa dưới không che ô nhập) */
+.w-chat-sheet { position: absolute; inset: 0; z-index: 30; pointer-events: auto; background: rgba(8, 10, 28, 0.35); }
+.w-chat-sheet > div { position: absolute; left: 50%; top: max(8px, env(safe-area-inset-top)); translate: -50% 0; width: min(520px, calc(100% - 2 * var(--pr, 12px))); }
+.w-chat-sheet .w-chat { position: relative; left: 0; bottom: auto; width: 100%; }
+.w-chat-sheet .w-chat__log { max-height: min(36dvh, 220px); }
+.w-chat-sheet .w-chat__tools button, .w-chat-sheet .w-chat__act button, .w-chat-sheet .w-chat__act .w-hold { width: 40px; height: 40px; }
+.w-chat-sheet .w-chat__tabs button { height: 38px; }
+.w-chat-sheet .w-chat__in input, .w-chat-sheet .w-chat__send { height: 42px; }
+.w-chat-sheet .w-chat__send { width: 42px; }
+@media (max-height: 430px) { .w-chat-sheet .w-chat__log { max-height: 26dvh; } }
+
+/* Nút cảm ứng: ngang cạnh cần trái (màn ngang); dọc chồng lên trên cần (màn dọc) */
+.w-dock {
+  position: absolute; left: calc(max(24px, env(safe-area-inset-left)) + var(--u, 1) * 128px + 12px); bottom: max(20px, env(safe-area-inset-bottom));
+  display: flex; gap: 8px; pointer-events: auto;
+}
+@media (orientation: portrait) {
+  .w-dock { left: max(24px, env(safe-area-inset-left)); bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--u, 1) * 128px + 14px); }
+}
+.w-dock__b { position: relative; width: 44px !important; height: 44px !important; touch-action: none; }
+.w-dock__b.is-na { opacity: 0.45; }
+.w-dock__n { position: absolute; right: -3px; top: -3px; min-width: 18px; height: 18px; padding: 0 4px !important; border-radius: 99px !important; font: 900 10px/18px var(--font-chakra), sans-serif; font-style: normal; text-align: center; color: #fff; background: #ff4f86; box-shadow: 0 0 0 2px #fff; }
+
+/* Bánh xe ping / chat nhanh */
+.w-wheel-wrap { position: absolute; inset: 0; z-index: 32; pointer-events: auto; background: radial-gradient(circle at 50% 50%, rgba(8, 10, 28, 0.45), rgba(8, 10, 28, 0.15) 60%); }
+.w-wheel { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.w-wheel__it {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 40px; max-width: 150px;
+  padding: 4px 12px !important; white-space: nowrap; border-radius: 99px !important; font-size: 12.5px !important; font-weight: 900; line-height: 1.2; text-align: center; color: #fff !important;
+  background: rgba(14, 17, 38, 0.86) !important; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent), 0 4px 14px rgba(0, 0, 0, 0.35); transition: background 0.1s, box-shadow 0.1s, scale 0.1s;
+}
+.w-wheel__it svg { flex: none; width: 18px; height: 18px; color: var(--c); }
+.w-wheel__it span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.w-wheel__it.is-on, .w-wheel__it:hover { scale: 1.08; color: #12162b !important; background: var(--c) !important; box-shadow: 0 0 0 2px #fff, 0 0 20px var(--c); }
+.w-wheel__it.is-on svg, .w-wheel__it:hover svg { color: #12162b; }
+.w-wheel.is-ping .w-wheel__it { flex-direction: column; width: 86px; min-height: 64px; border-radius: 18px !important; font-size: 11.5px !important; gap: 3px; white-space: normal; }
+.w-wheel.is-ping .w-wheel__it svg { width: 24px; height: 24px; }
+.w-wheel__mid { position: absolute; left: 0; top: 0; translate: -50% -50%; }
+.w-wheel__hint { display: block; padding: 6px 10px !important; border-radius: 99px !important; font-size: 11px; font-weight: 800; white-space: nowrap; color: rgba(255, 255, 255, 0.85); background: rgba(14, 17, 38, 0.7); }
+.w-wheel__emo { display: grid; grid-template-columns: repeat(3, 44px); gap: 6px; }
+.w-wheel__emo button { width: 44px; height: 44px; border-radius: 99px !important; font-size: 22px !important; line-height: 1; background: rgba(14, 17, 38, 0.8) !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.4); }
+.w-wheel__emo button:hover { background: rgba(236, 215, 169, 0.9) !important; }
+
+/* Nút giữ để xác nhận (ui/HoldButton.tsx) — vòng chạy quanh nút */
+.w-hold { position: relative; }
+.w-hold__ring { position: absolute; inset: -2px; width: calc(100% + 4px); height: calc(100% + 4px); pointer-events: none; rotate: -90deg; }
+.w-hold__ring circle { fill: none; stroke: #ffc857; stroke-width: 7; stroke-linecap: round; stroke-dasharray: 0 100; opacity: 0; }
+.w-hold.is-holding .w-hold__ring circle { opacity: 1; animation: w-hold-fill var(--hold, 650ms) linear forwards; }
+@keyframes w-hold-fill { from { stroke-dasharray: 0 100; } to { stroke-dasharray: 100 0; } }
+.w-hold:disabled { opacity: 0.35; }
+
+/* Nhấn nút HUD: thu nhỏ nhẹ (âm "tích" ở audio/worldEvents.ts) */
+@media (prefers-reduced-motion: no-preference) {
+  .w-hud button:active:not(:disabled), .w-set button:active:not(:disabled), .w-social-ui button:active:not(:disabled), .w-gp button:active:not(:disabled) { scale: 0.94; }
+}
+
+/* Cài đặt › Chat: giá trị trạng thái */
+.w-c__val { flex: none; max-width: 55%; font-size: 12px; font-weight: 800; color: #ecd7a9; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { .w-wheel.is-quick .w-wheel__it { max-width: 124px; font-size: 11.5px !important; padding: 4px 9px !important; } }

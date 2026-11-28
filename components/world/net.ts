@@ -60,8 +60,10 @@ export function netDisconnect() {
   ws?.close();
   ws = null;
   status = "off";
+  features = new Set();
   peers.clear();
   emit();
+  socialFn?.({ t: "net" });
 }
 export function netJoin(r: string) {
   realm = r;
@@ -158,6 +160,23 @@ export function netEncounter(m: { t: string; [k: string]: unknown }): boolean {
   ws.send(JSON.stringify(m));
   return true;
 }
+/**
+ * Chat / ping (coop-chat § 1 — components/world/chat/social.ts tự đăng ký): server mới báo `features` trong "welcome";
+ * server cũ không báo → netFeature() = false → giao diện báo "chưa khả dụng", không gửi tin lạ.
+ * Nhận: chatState / said / chatLog / chatErr / pinged / reported (+ "net" khi đổi kết nối).
+ */
+let features = new Set<string>();
+let socialFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setNetSocial(fn: typeof socialFn) {
+  socialFn = fn;
+}
+export const netFeature = (f: string) => status === "online" && features.has(f);
+/** gửi tin chat / ping / báo cáo (false nếu chưa kết nối hoặc server không hỗ trợ) */
+export function netSocial(f: "chat" | "ping" | "report", m: { t: string; [k: string]: unknown }): boolean {
+  if (ws?.readyState !== 1 || !features.has(f) || !realm) return false;
+  ws.send(JSON.stringify(m));
+  return true;
+}
 /** id kết nối của chính mình (null = chưa vào mạng) */
 export const netSelf = () => selfId;
 export const netRealm = () => realm;
@@ -188,7 +207,9 @@ function open() {
     if (m.t === "welcome") {
       // id của chính mình: ảnh chụp phòng gồm MỌI người, kể cả mình → phải bỏ qua, nếu không sẽ thấy "bóng ma" của chính mình
       selfId = (m.id as string) ?? null;
+      features = new Set(Array.isArray(m.features) ? (m.features as unknown[]).filter((x): x is string => typeof x === "string") : []);
       status = "online";
+      socialFn?.({ t: "net" });
       if (realm) sendJoin(sock);
       startSending();
       emit();
@@ -254,6 +275,8 @@ function open() {
         if (p.snaps.length > 12) p.snaps.shift();
       }
       if (changed) emit();
+    } else if (m.t === "chatState" || m.t === "said" || m.t === "chatLog" || m.t === "chatErr" || m.t === "pinged" || m.t === "reported") {
+      socialFn?.(m);
     } else if (m.t === "bfight" || m.t === "bstate" || m.t === "bhit" || m.t === "bhost" || m.t === "bend") {
       encFn?.(m);
     } else if (m.t === "chunks") {
@@ -273,8 +296,10 @@ function open() {
   sock.onclose = () => {
     if (ws !== sock) return;
     status = "off";
+    features = new Set();
     stopSending();
     emit();
+    socialFn?.({ t: "net" });
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);
@@ -320,6 +345,31 @@ function startSending() {
 function stopSending() {
   if (sendTimer) clearInterval(sendTimer);
   sendTimer = null;
+}
+
+/** Vị trí nội suy (như samplePeer) ghi vào out — KHÔNG cấp phát (lớp bong bóng / dấu ping gọi mỗi khung); false = chưa có ảnh chụp */
+export function samplePeerPos(p: Peer, now: number, out: { x: number; y: number; z: number; zone: string }): boolean {
+  const n = p.snaps.length;
+  if (!n) return false;
+  const t = now - 200;
+  for (let i = n - 1; i > 0; i--) {
+    const a = p.snaps[i - 1];
+    const b = p.snaps[i];
+    if (a.at <= t && t <= b.at) {
+      const k = (t - a.at) / Math.max(1, b.at - a.at);
+      out.x = a.x + (b.x - a.x) * k;
+      out.y = a.y + (b.y - a.y) * k;
+      out.z = a.z + (b.z - a.z) * k;
+      out.zone = b.zone ?? "";
+      return true;
+    }
+  }
+  const l = p.snaps[n - 1];
+  out.x = l.x;
+  out.y = l.y;
+  out.z = l.z;
+  out.zone = l.zone ?? "";
+  return true;
 }
 
 /** Nội suy vị trí của một người chơi khác (trễ ~200 ms để luôn có 2 ảnh chụp kẹp hai bên) */

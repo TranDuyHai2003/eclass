@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Label3D } from "../ui/Labels";
 import { SelfName } from "../ui/NameField";
-import { CAM, addFx, air, attackLocked, cancelRecovery, chargeLevel, curWeapon, motion, plungeImpact, rhythmGold, tickCombat, trailActive, updrafts, useCombat } from "../combat/combat";
+import { CAM, addFx, air, attackLocked, cancelRecovery, chargeLevel, curWeapon, jump, motion, plungeImpact, rhythmGold, tickCombat, trailActive, updrafts, useCombat } from "../combat/combat";
 import { WeaponTrail } from "../fx/WeaponTrail";
 import { strike } from "../fx/StrikeFx";
 import { SCOPE, useScope, zoomBy } from "../scope";
@@ -18,6 +18,12 @@ import { nearestFree } from "@/lib/world/collide";
 import { setWind } from "@/lib/world/sfx";
 import { bossFrame, closeness } from "@/lib/world/vfxBudget";
 import { WingTrails } from "../fx/WingTrails";
+import { WHEEL } from "../chat/wheelState";
+import { setPingGround } from "../chat/social";
+import { FEEL, JUMP, footDust } from "../fx/feelFx";
+import { fxReducedMotion } from "../fx/fxClock";
+import { feelGrounded, fovPunch, squashY, stepVel, takeBufferedJump } from "@/lib/world/feel";
+const VEL = { x: 0, z: 0 };
 const RAY = new THREE.Raycaster();
 const SD_P = new THREE.Vector3();
 const SD_S = new THREE.Sphere();
@@ -258,7 +264,8 @@ export function Player({
     };
     const move = (e: PointerEvent) => {
       if (e.pointerType === "mouse") {
-        if (document.pointerLockElement === el) rotate(e.movementX, e.movementY, 0.0028);
+        // bánh xe ping / chat nhanh đang mở: chuột dùng để chọn ô, máy quay đứng yên
+        if (document.pointerLockElement === el && !WHEEL.open) rotate(e.movementX, e.movementY, 0.0028);
         return;
       }
       const t = touches.get(e.pointerId);
@@ -299,6 +306,11 @@ export function Player({
     };
   }, [gl]);
 
+  // ping (chat/social.ts): bước dọc tia máy quay trên hàm mặt đất của cảnh này
+  useEffect(() => {
+    setPingGround(ground ?? null);
+    return () => setPingGround(null);
+  }, [ground]);
   const [pose, setPoseState] = useState<Pose>("idle");
   const [actId, setActId] = useState(0);
   const [actClip, setActClip] = useState<ActClip | null>(null);
@@ -442,7 +454,9 @@ export function Player({
         s.playerYaw += d * (1 - Math.exp(-dt * 14));
         if (Math.abs(d) > 2.2) gv.multiplyScalar(1 - Math.min(1, dt * 6));
       } else TMP_T.set(0, 0, 0);
-      gv.lerp(TMP_T, 1 - Math.exp(-dt / (moving ? 0.12 : 0.09)));
+      // đường cong gia tốc / hãm (lib/world/feel.ts): đạp mạnh lúc đầu, hãm gọn, không vượt tốc độ đích
+      stepVel(gv.x, gv.z, TMP_T.x, TMP_T.z, dt, VEL);
+      gv.set(VEL.x, 0, VEL.z);
       if (gv.lengthSq() < 1e-4 && !moving) gv.set(0, 0, 0);
       if (gv.lengthSq() > 0) {
         // Di chuyển có va chạm: thử cả bước; bị chặn thì trượt theo từng trục (dọc tường)
@@ -525,6 +539,12 @@ export function Player({
         motion.plunging = false;
         if (motion.gliding && FLIGHT.enabled) FLIGHT.vel.multiplyScalar(0);
         motion.gliding = false;
+        // co giãn khi tiếp đất + bụi chân (lib/world/feel.ts squashY, fx/feelFx.ts)
+        if (motion.vy < -3) {
+          FEEL.landAt = performance.now();
+          FEEL.landPow = Math.min(1, (-motion.vy - 3) / 12);
+          if (motion.vy < -4.5) footDust(s.player.x, gy, s.player.z, s.playerYaw, FEEL.landPow, true);
+        }
         // Tiếp đất mạnh → vòng bụi + rung máy nhẹ
         if (motion.vy < -5) {
           strike("land", s.player.x, gy + 0.05, s.player.z, { r: 1.2, yaw: s.playerYaw, color: "#fff6dc" });
@@ -534,12 +554,16 @@ export function Player({
         if (motion.vy < -3) motion.landAt = performance.now();
         motion.vy = 0;
         motion.grounded = true;
+        feelGrounded(JUMP, now);
+        // bấm nhảy ngay trước khi chạm đất (≤ 120 ms) → nhảy luôn
+        if (takeBufferedJump(JUMP, now)) jump();
       }
     } else if (gy < s.player.y - 0.9) {
       // Bước hụt mép vực → bắt đầu rơi
       motion.grounded = false;
     } else s.player.y += (gy - s.player.y) * Math.min(1, dt * 14);
     g.position.copy(s.player);
+    if (motion.grounded && !driven) feelGrounded(JUMP, now);
     const fq = field?.frame?.() ?? null;
     if (shadow.current) {
       const h = Math.max(0, s.player.y - gy);
@@ -564,6 +588,10 @@ export function Player({
       g.position.y += (1 - Math.cos(a)) * 1.0;
       // hệ quy chiếu trọng lực kỳ dị: dựng nhân vật theo hướng "lên" hiện tại (quanh gót chân)
       if (fq) g.quaternion.premultiply(fq);
+      // co giãn khi nhảy / tiếp đất (giữ thể tích); giảm chuyển động hoặc đang bay → không
+      const sy = soaring || fxReducedMotion() ? 1 : squashY(now, FEEL.jumpAt, FEEL.landAt, FEEL.landPow);
+      const sx = 1 / Math.sqrt(sy);
+      if (g.scale.y !== sy) g.scale.set(sx, sy, sx);
       if (now - flyHud.current > 160) {
         flyHud.current = now;
         const st = useFlight.getState();
@@ -662,7 +690,8 @@ export function Player({
     const flySpd = FLIGHT.enabled && motion.gliding ? Math.hypot(FLIGHT.vel.x, FLIGHT.vel.z, motion.vy) : 0;
     camK.current += ((FLIGHT.enabled && motion.gliding ? 1.45 : 1) - camK.current) * Math.min(1, rawDt * 2);
     // góc nhìn cơ bản (Cài đặt › Hiển thị); chế độ chụp ảnh: FOV riêng của thanh ảnh
-    const fov = (PREFS.photo ? PREFS.photoFov : PREFS.fov) - 10 * ak + CAM.fovKick + ROPE.fov + Math.min(14, flySpd * 0.55);
+    // + đẩy FOV nhẹ khi lướt (giảm chuyển động: còn 30 %)
+    const fov = (PREFS.photo ? PREFS.photoFov : PREFS.fov) - 10 * ak + CAM.fovKick + ROPE.fov + Math.min(14, flySpd * 0.55) + (PREFS.photo ? 0 : fovPunch(now - FEEL.dashAt, fxReducedMotion() ? 1.5 : 5));
     if (Math.abs(pc.fov - fov) > 0.05) {
       pc.fov = fov;
       pc.updateProjectionMatrix();

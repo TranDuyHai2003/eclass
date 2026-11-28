@@ -9,7 +9,7 @@ import { glyphRingTexture, magicCircleShader, shieldShader } from "./shaders";
 import { useWorld, timeScale } from "../store";
 import { useFxKit } from "./FxKit";
 import { FX_PREFS, fxReducedMotion } from "./fxClock";
-import { vfxRand } from "@/lib/world/vfxRng";
+import { shakeAmp, shakeNoise, traumaDecay } from "@/lib/world/feel";
 
 let glyphTex: THREE.CanvasTexture | null = null;
 const glyphs = () => (glyphTex ??= glyphRingTexture());
@@ -240,10 +240,12 @@ export function CameraShake() {
     if (s.shake > 0.001) {
       // giảm chuyển động: rung còn 25 % biên độ (vẫn có phản hồi đòn nặng, không gây chóng mặt)
       // × cường độ rung người chơi chọn (Trợ năng)
-      const a = s.shake * s.shake * 0.35 * (fxReducedMotion() ? 0.25 : 1) * FX_PREFS.shake;
-      offset.current.set((vfxRand() - 0.5) * a, (vfxRand() - 0.5) * a, (vfxRand() - 0.5) * a);
+      // trauma² (lib/world/feel.ts) + nhiễu mượt (không giật như ngẫu nhiên mỗi khung)
+      const a = shakeAmp(s.shake, FX_PREFS.shake, fxReducedMotion()) * 0.35 * 0.5;
+      const t = performance.now() / 1000;
+      offset.current.set(shakeNoise(t, 1) * a, shakeNoise(t, 2) * a, shakeNoise(t, 3) * a);
       camera.position.add(offset.current);
-      useWorld.setState({ shake: Math.max(0, s.shake - dt * 2.2) });
+      useWorld.setState({ shake: traumaDecay(s.shake, dt, 2.2) });
     } else offset.current.set(0, 0, 0);
   });
   return null;

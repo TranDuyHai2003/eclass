@@ -102,6 +102,9 @@ import { RENDER_STYLE } from "./fx/renderStyle";
 import { Hud } from "./ui/Hud";
 import { attackDown, attackUp, burst, curWeapon, cycleWeapon, dodge, endAim, jump, skill, startAim, weaponAlt, weaponTune } from "./combat/combat";
 import { LabelLayer, LabelProjector } from "./ui/Labels";
+import { SocialLayer } from "./chat/SocialLayer";
+import { SocialProjector } from "./chat/SocialProjector";
+import { chatWantsEnter } from "./chat/social";
 import { netConnect, netDisconnect, netEdit, netJoin } from "./net";
 import { NameField } from "./ui/NameField";
 import { PrewarmShaders } from "./fx/PrewarmShaders";
@@ -289,7 +292,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     const h = (e: KeyboardEvent) => {
       if (isTyping(e)) return;
       const k = e.key.toLowerCase();
-      if (k === "f" || (e.key === "Enter" && useWorld.getState().scene === "hub")) interactRef.current();
+      // Enter: mở ô chat khi máy chủ có chat (chat/SocialLayer.tsx); máy chủ cũ / tắt chat → vẫn là "tương tác" ở Quảng trường
+      if (k === "f" || (e.key === "Enter" && useWorld.getState().scene === "hub" && !chatWantsEnter())) interactRef.current();
       if (k === "e") skill();
       if (k === "q") burst();
       if (k === "r" && !e.repeat) cycleWeapon(1);
@@ -457,6 +461,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
             <SpellFx />
             <CameraShake />
             <LabelProjector />
+            {/* bong bóng chat + dấu ping: chiếu lên ô DOM cố định (0 lệnh vẽ) */}
+            <SocialProjector />
             {/* biên dịch trước shader của cảnh (song song, không chặn) → bớt khựng lần đầu thấy vật / hiệu ứng */}
             <PrewarmShaders key={scene} />
             {/* màn chờ: cảnh đã gắn + khung mượt (tiến độ thật theo giai đoạn) */}
@@ -525,6 +531,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
         <Hud onInteract={interact} readOnly={readOnly} rootRef={root} onFullscreen={() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : enterFullscreen(root.current))} />
         {/* phím tắt chung, chế độ chụp ảnh, bảng phím, hướng dẫn, Cài đặt, bảng hiệu năng (ui/Qol.tsx) */}
         <QolLayer rootRef={root} started={started} />
+        {/* giao tiếp an toàn: ô chat, chat nhanh, ping, bong bóng (coop-chat § 1) */}
+        <SocialLayer started={started} />
         {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
         {scene === "study" && <StudyPanel />}
         <VaultUi />

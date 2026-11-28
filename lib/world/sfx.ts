@@ -323,6 +323,28 @@ export const sfx = {
     osc(v.c, v.out, { f0: 1318.5, t: v.t, a: 0.003, d: 0.12, gain: 0.035 });
     osc(v.c, v.out, { f0: 987.8, t: v.t + 0.055, a: 0.003, d: 0.18, gain: 0.032 });
   },
+  /** Nhấn nút giao diện: tích gỗ rất ngắn (mọi nút HUD — audio/worldEvents.ts uỷ quyền pointerdown) */
+  press() {
+    const v = voice("ui", 0.06, 0, 0);
+    if (!v) return;
+    osc(v.c, v.out, { type: "triangle", f0: 980, f1: 760, t: v.t, a: 0.001, d: 0.035, gain: 0.035 });
+  },
+  /** Ping (coop-chat): hai nốt theo loại — nguy hiểm trầm + gắt, giúp với đi lên, còn lại sáng */
+  ping(kind: string) {
+    const v = voice("ui", 0.5, 2, 0.3);
+    if (!v) return;
+    const f = kind === "danger" ? [392, 311.1] : kind === "help" ? [659.3, 880] : kind === "go" ? [783.99, 1046.5] : kind === "answer" ? [880, 1174.66] : [1046.5, 1318.51];
+    const type: OscillatorType = kind === "danger" ? "square" : "sine";
+    osc(v.c, v.out, { type, f0: f[0], t: v.t, a: 0.004, d: 0.14, gain: kind === "danger" ? 0.035 : 0.06 });
+    osc(v.c, v.out, { type, f0: f[1], t: v.t + 0.09, a: 0.004, d: 0.22, gain: kind === "danger" ? 0.03 : 0.05 });
+  },
+  /** Có tin chat mới: giọt celesta nhẹ */
+  chatIn() {
+    const v = voice("ui", 0.25, 0, 0.2);
+    if (!v) return;
+    osc(v.c, v.out, { f0: 1567.98, t: v.t, a: 0.003, d: 0.12, gain: 0.03 });
+    osc(v.c, v.out, { f0: 2093, t: v.t + 0.05, a: 0.003, d: 0.16, gain: 0.022 });
+  },
   /** Bước chân theo mặt đất (nhỏ, ngẫu nhiên ±) */
   footstep(s: Surface, speed = 3) {
     const v = voice("move", 0.2, 0, STEP_AC.send);

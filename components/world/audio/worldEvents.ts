@@ -15,6 +15,7 @@ import { StrideCounter, surfaceFor } from "@/lib/world/foleyLogic";
 import { blockAt } from "@/lib/world/voxels";
 import { BLOCKS } from "@/lib/world/blocks";
 import { playStinger } from "./stemPlayer";
+import { footDust } from "../fx/feelFx";
 
 export function startWorldAudioEvents(): () => void {
   const offs: (() => void)[] = [];
@@ -61,7 +62,12 @@ export function startWorldAudioEvents(): () => void {
     else if (!wasGround && airT > 0.35) sfx.land(surfaceFor(scene, block()), Math.min(1.5, airT));
     if (motion.grounded) airT = 0;
     wasGround = motion.grounded;
-    if (stride.step(dx, dz, dt, motion.grounded)) sfx.footstep(surfaceFor(scene, block()), stride.speed);
+    if (stride.step(dx, dz, dt, motion.grounded)) {
+      const surf = surfaceFor(scene, block());
+      sfx.footstep(surf, stride.speed);
+      // bụi chân khi chạy trên đất / cỏ / đá (không trong nhà gỗ / giấy / nước)
+      if (stride.speed > 5 && (surf === "grass" || surf === "stone" || surf === "sand" || surf === "snow")) footDust(p.x, p.y, p.z, w.playerYaw, Math.min(1, (stride.speed - 5) / 4));
+    }
   }, 50);
   offs.push(() => clearInterval(id));
 
@@ -81,6 +87,18 @@ export function startWorldAudioEvents(): () => void {
   };
   document.addEventListener("pointerover", over, { passive: true });
   offs.push(() => document.removeEventListener("pointerover", over));
+  // nhấn nút trong game: tiếng "tích" ngắn (mọi nút trong .w-root — hiệu ứng thu nhỏ ở chat/social.css)
+  let pressAt = 0;
+  const press = (e: PointerEvent) => {
+    const el = (e.target as Element | null)?.closest?.("button, [role=button]");
+    if (!el || (el as HTMLButtonElement).disabled || !el.closest(".w-root")) return;
+    const now = performance.now();
+    if (now - pressAt < 50) return;
+    pressAt = now;
+    sfx.press();
+  };
+  document.addEventListener("pointerdown", press, { passive: true, capture: true });
+  offs.push(() => document.removeEventListener("pointerdown", press, { capture: true }));
   offs.push(
     useWorld.subscribe((s, prev) => {
       if (s.overlay === prev.overlay) return;

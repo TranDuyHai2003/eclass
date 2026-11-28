@@ -29,3 +29,13 @@ ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --b
 
 ## Health
 `curl https://<tunnel>/health` → `{"ok":true,"rooms":N,"players":M}`
+
+## Chat & ping (coop-chat phase 1)
+- Clients learn support from `welcome.features` (`chat`, `ping`, `report`); old servers send none, so the web app shows "not available".
+- Text chat only for signed-in tokens; anonymous / demo players get quick chat + pings. LAN testing: `ALLOW_ANON=1 ALLOW_ANON_CHAT=1`.
+- Kill switch: `CHAT_ENABLED=0` in `.env`, or create `data/chat.off` while running (checked every 5 s; delete it to turn chat back on).
+- Banned-word list is **data, not code**: `data/chat-words.json` (or `CHAT_WORDS_FILE`), reloaded when the file changes:
+  `{"sub": [...], "tok": [...], "plain": [...], "acc": [...], "join": [...], "phrase": [...], "unit": [...]}` — see `WordList` in
+  `lib/world/chatRules.ts` for what each key means. Without it the server still strips links / emails / phone numbers / hidden characters.
+- Reports: `data/chat-reports.jsonl` (time, room, sender id + name, text, reporter id). Chat history stays in RAM only (30 per channel).
+- `realtime/chat.mjs` is generated from `lib/world/chatRules.ts` (`node scripts/gen-realtime.mjs`); `node selftest.mjs` covers all of it.

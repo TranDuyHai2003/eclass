@@ -6,18 +6,26 @@
 //   G6: đăng ký theo cột chunk — "joined" rỗng, ảnh chụp "chunks" đúng cột, "edit" chỉ tới người đăng ký, đăng ký lại nhận khối mới
 //   Boss Vùng Kỳ quan nhiều người: triệu hồi (rác / xa bị bỏ), chủ trận, trạng thái chủ → khách, đòn khách → chủ (kẹp), trận gần
 //   → vào trận cũ, người vào sau nhận trạng thái, chủ rời → chọn chủ mới, chỉ chủ kết thúc trận
+//   Chat an toàn + ping (coop-chat § 1): features trong welcome, chatState (khách không gõ chữ), say → said theo kênh (Gần 20 m,
+//   Thế giới qua mọi phòng, Tổ đội), lọc phía server (từ cấm thử, liên kết, độ dài), chặn spam / trùng / kênh Thế giới 8 s,
+//   khách chỉ chat nhanh, lịch sử cho người vào sau, ping (loại / tầm / 1,5 s), báo cáo → chat-reports.jsonl, công tắc chat.off
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, unlinkSync } from "node:fs";
+import { createHmac } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WebSocket = require("ws");
 const PORT = 2599;
+const DATA = mkdtempSync(join(tmpdir(), "rt-"));
+// danh sách từ cấm THỬ (từ bịa, không phải từ thật) — danh sách thật là dữ liệu riêng của máy chủ, không nằm trong git
+writeFileSync(join(DATA, "chat-words.json"), JSON.stringify({ sub: ["zork"], tok: ["blarg"] }));
+const SECRET = "selftest-secret";
 const srv = spawn(process.execPath, [join(HERE, "server.mjs")], {
-  env: { ...process.env, PORT: String(PORT), ALLOW_ANON: "1", DATA_DIR: mkdtempSync(join(tmpdir(), "rt-")) },
+  env: { ...process.env, PORT: String(PORT), ALLOW_ANON: "1", ALLOW_ANON_CHAT: "", CHAT_ENABLED: "1", WORLD_RT_SECRET: SECRET, DATA_DIR: DATA },
   stdio: "inherit",
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -311,6 +319,147 @@ h2.ws.send(JSON.stringify({ t: "bend", fid, r: "win" }));
 await sleep(250);
 check(h3.got.some((m) => m.t === "bend" && m.fid === fid && m.r === "win"), "chủ kết thúc trận → cả phòng nhận bend");
 h2.ws.close(); h3.ws.close();
+
+// ───── Chat an toàn + ping ─────
+const sign = (uid, name) => {
+  const body = Buffer.from(JSON.stringify({ uid, name, demo: false, exp: Date.now() + 600000 })).toString("base64url");
+  return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
+};
+function cclient(token, realm, pos) {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`);
+  const got = [];
+  ws.on("message", (raw) => got.push(JSON.parse(raw.toString())));
+  return new Promise((res) =>
+    ws.on("open", () => {
+      ws.send(JSON.stringify({ t: "hello", token }));
+      setTimeout(() => {
+        ws.send(JSON.stringify({ t: "join", realm, avatar: "", name: "N" + realm }));
+        if (pos) ws.send(JSON.stringify({ t: "s", s: [pos[0], pos[1], pos[2], 0, "idle", null, null, "", null] }));
+        setTimeout(() => res({ ws, got, say: (o) => ws.send(JSON.stringify({ t: "say", ...o })), of: (t) => got.filter((m) => m.t === t) }), 250);
+      }, 150);
+    }),
+  );
+}
+const UA1 = "c0000000-0000-0000-0000-0000000000a1";
+const ca = await cclient(sign(UA1, "An"), "hub", [0, 0, 0]);
+const cb = await cclient(sign("c0000000-0000-0000-0000-0000000000b2", "Bình"), "hub", [5, 0, 0]);
+const cf = await cclient(sign("c0000000-0000-0000-0000-0000000000f3", "Xa"), "hub", [80, 0, 0]);
+const cg = await cclient("anon:c0000000-0000-0000-0000-0000000000c4", "valley", [0, 0, 0]);
+const wel = ca.got.find((m) => m.t === "welcome");
+check(Array.isArray(wel?.features) && ["chat", "ping", "report"].every((f) => wel.features.includes(f)), `welcome báo features: ${JSON.stringify(wel?.features)}`);
+check(ca.of("chatState").pop()?.text === true && ca.of("chatState").pop()?.enabled === true, "tài khoản đăng nhập: chatState được gõ chữ");
+check(cg.of("chatState").pop()?.text === false, "khách ẩn danh: chatState không gõ chữ");
+ca.say({ ch: "l", text: "  chào  Zork bạn, vào www.example.com hoặc gọi 0912 345 678\u200b nhé " });
+await sleep(250);
+const saidB = cb.of("said").pop();
+check(saidB?.ch === "l" && saidB.name === "Nhub" && typeof saidB.mid === "string" && typeof saidB.u === "string" && !saidB.u.includes(UA1), `kênh Gần: B (5 m) nhận, có mid + khoá tắt tiếng (không lộ uid)`);
+check(saidB?.text === "chào •••• bạn, vào ••• hoặc gọi ••• nhé", `lọc phía server: từ cấm thử / liên kết / số điện thoại / ký tự ẩn: ${JSON.stringify(saidB?.text)}`);
+check(ca.of("said").length === 1, "người gửi nhận lại bản đã lọc");
+check(!cf.of("said").length && !cg.of("said").length, "kênh Gần: người ở xa 80 m / phòng khác không nhận");
+ca.say({ ch: "l", text: "lần hai" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "rate" && cb.of("said").length === 1, "1 tin / 2 s: tin thứ hai bị chặn (chatErr rate)");
+await sleep(2100);
+ca.say({ ch: "l", text: "chào zork bạn, vào www.example.com hoặc gọi 0912 345 678 nhé" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "dup", "cùng nội dung trong 15 s → chatErr dup");
+await sleep(2100);
+ca.say({ ch: "w", text: "xin chào cả thế giới" });
+await sleep(250);
+check(cg.of("said").pop()?.text === "xin chào cả thế giới" && cf.of("said").length === 1, "kênh Thế giới: tới mọi phòng, mọi realm (kể cả khách ở thung lũng)");
+await sleep(2100);
+ca.say({ ch: "w", text: "lần nữa" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "world", "kênh Thế giới: 1 tin / 8 s");
+ca.say({ ch: "l", text: "xxxxxxxxxx " + "abcdefghij ".repeat(30) });
+await sleep(200);
+const longT = cb.of("said").pop()?.text ?? "";
+check(Array.from(longT).length === 120 && longT.startsWith("xxxx abc"), `cắt 120 ký tự, chữ lặp > 4 lần gộp còn 4 (${Array.from(longT).length})`);
+await sleep(2100);
+ca.say({ ch: "l", text: "ZORK" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "masked", "tin chỉ toàn từ cấm → không phát (chatErr masked)");
+cg.say({ ch: "l", text: "khách gõ chữ" });
+await sleep(200);
+check(cg.of("chatErr").pop()?.why === "guest", "khách ẩn danh gõ chữ → chatErr guest");
+await sleep(2100);
+cg.say({ ch: "l", q: "hi" });
+await sleep(200);
+const gq = cg.of("said").pop();
+check(gq?.q === "hi" && !gq.text, "khách dùng chat nhanh được (q = id câu có sẵn)");
+await sleep(2100);
+cg.say({ ch: "l", q: "<script>" });
+cg.say({ ch: "p", q: "hi" });
+cg.say({ ch: "x", text: "hi" });
+await sleep(200);
+check(cg.of("chatErr").pop()?.why === "party" && cg.of("said").length === 2, "chat nhanh rác / kênh lạ bị bỏ; kênh Tổ đội khi không ở tổ → chatErr party");
+// ping
+ca.ws.send(JSON.stringify({ t: "ping", k: "danger", x: 3, y: 0, z: 4 }));
+await sleep(200);
+const pg = cb.of("pinged").pop();
+check(pg?.k === "danger" && pg.x === 3 && pg.z === 4 && pg.id === wel.id, "ping → cả phòng nhận pinged (loại, vị trí, người ping)");
+ca.ws.send(JSON.stringify({ t: "ping", k: "go", x: 3, y: 0, z: 4 }));
+await sleep(200);
+check(cb.of("pinged").length === 1, "ping 1 / 1,5 s");
+await sleep(1600);
+ca.ws.send(JSON.stringify({ t: "ping", k: "nuke", x: 3, y: 0, z: 4 }));
+ca.ws.send(JSON.stringify({ t: "ping", k: "here", x: 900, y: 0, z: 4 }));
+ca.ws.send(JSON.stringify({ t: "ping", k: "here", x: "a", y: 0, z: 4 }));
+await sleep(200);
+check(cb.of("pinged").length === 1, "ping loại lạ / quá xa người ping / toạ độ rác bị bỏ");
+ca.ws.send(JSON.stringify({ t: "ping", k: "help", x: -2, y: 1, z: 2 }));
+await sleep(200);
+check(cb.of("pinged").length === 2 && !cg.of("pinged").length, "ping hợp lệ sau 1,5 s; phòng khác không nhận");
+// báo cáo
+cb.ws.send(JSON.stringify({ t: "report", mid: saidB.mid }));
+await sleep(200);
+check(cb.of("reported").pop()?.ok === true, "báo cáo tin → reported ok");
+const repF = join(DATA, "chat-reports.jsonl");
+const rep = existsSync(repF) ? readFileSync(repF, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
+check(rep.length === 1 && rep[0].senderId === UA1 && rep[0].text === saidB.text && rep[0].room === "hub#1" && !!rep[0].time, `chat-reports.jsonl: thời gian, phòng, id người gửi, nội dung`);
+cb.ws.send(JSON.stringify({ t: "report", mid: saidB.mid }));
+cb.ws.send(JSON.stringify({ t: "report", mid: "khong-co" }));
+await sleep(200);
+check(cb.of("reported").filter((m) => m.ok).length === 1 && cb.of("reported").length === 3, "báo cáo lặp / mid lạ → ok false");
+// người vào sau nhận lịch sử kênh Thế giới
+const cl = await cclient(sign("c0000000-0000-0000-0000-0000000000d5", "Muộn"), "babel", [0, 0, 0]);
+const log = cl.of("chatLog").pop()?.list ?? [];
+check(log.some((m) => m.ch === "w" && m.text === "xin chào cả thế giới") && !log.some((m) => m.ch === "l"), "người vào sau nhận lịch sử Thế giới (không phát lại kênh Gần)");
+// tổ đội (Hầm Bổ đề): kênh Tổ đội
+const tp1 = await vclient("c0000000-0000-0000-0000-0000000000e6", "T1", "new");
+const tcode = tp1.last("vault")?.code;
+const tp2 = await vclient("c0000000-0000-0000-0000-0000000000e7", "T2", tcode);
+check(tp1.got.filter((m) => m.t === "chatState").pop()?.party === true, "phòng tổ đội: chatState party = true");
+tp1.ws.send(JSON.stringify({ t: "say", ch: "p", q: "ready" }));
+await sleep(250);
+check(tp2.got.some((m) => m.t === "said" && m.ch === "p" && m.q === "ready") && !ca.of("said").some((m) => m.ch === "p"), "kênh Tổ đội: chỉ người trong tổ nhận");
+const tp3 = await vclient("c0000000-0000-0000-0000-0000000000e8", "T3", tcode);
+check((tp3.last("chatLog")?.list ?? []).some((m) => m.ch === "p" && m.q === "ready"), "vào tổ sau: nhận lịch sử kênh Tổ đội");
+tp1.ws.close(); tp2.ws.close(); tp3.ws.close();
+// công tắc tắt chat khi đang chạy
+writeFileSync(join(DATA, "chat.off"), "");
+await sleep(5600);
+check(ca.of("chatState").pop()?.enabled === false, "tạo tệp chat.off → mọi người nhận chatState enabled=false");
+ca.say({ ch: "l", q: "hi" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "off", "chat tắt → chatErr off");
+unlinkSync(join(DATA, "chat.off"));
+await sleep(5600);
+check(ca.of("chatState").pop()?.enabled === true, "xoá chat.off → bật lại");
+// an toàn: mất danh sách từ cấm → tắt gõ chữ (chat nhanh vẫn được)
+unlinkSync(join(DATA, "chat-words.json"));
+await sleep(5600);
+check(ca.of("chatState").pop()?.text === false, "không có danh sách từ cấm → chatState text=false");
+ca.say({ ch: "l", text: "xin chao" });
+await sleep(200);
+check(ca.of("chatErr").pop()?.why === "guest", "không có danh sách từ cấm → gõ chữ bị từ chối");
+ca.say({ ch: "l", q: "hi" });
+await sleep(200);
+check(ca.of("said").some((m) => m.q === "hi" && Date.now() - m.at < 1000), "không có danh sách từ cấm → chat nhanh vẫn chạy");
+// gói cũ vẫn chạy song song: ảnh chụp vị trí không đổi định dạng
+const snapC = cb.got.filter((m) => m.t === "snap").pop();
+check(Array.isArray(snapC?.p) && snapC.p.every((r) => r.length === 11), "ảnh chụp vị trí giữ dòng 11 phần tử (tương thích ngược)");
+for (const c of [ca, cb, cf, cg, cl]) c.ws.close();
 srv.kill();
 console.log(fails.length ? `${fails.length} FAIL` : "ALL PASS");
 process.exit(fails.length ? 1 : 0);

@@ -8,7 +8,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Accessibility, BookOpen, Camera, Captions, CaptionsOff, Gamepad2, GraduationCap, Home, Info, Keyboard, LayoutGrid, LifeBuoy, Lightbulb, Monitor, MonitorCog, MousePointer2, Music, Music2, AudioLines, RotateCcw, Scaling, ScrollText, Sparkles, Users, Vibrate, Volume2, VolumeX, X, Zap, Move3d, Languages, Gauge, Cpu, Activity, Contact, Spline, type LucideIcon } from "lucide-react";
+import { Accessibility, BookOpen, Camera, Captions, CaptionsOff, Gamepad2, GraduationCap, Home, Info, Keyboard, LayoutGrid, LifeBuoy, Lightbulb, Monitor, MonitorCog, MousePointer2, Music, Music2, AudioLines, RotateCcw, Scaling, ScrollText, Sparkles, Users, Vibrate, Volume2, VolumeX, X, Zap, Move3d, Languages, Gauge, Cpu, Activity, Contact, Spline, MessageCircle, MessageSquare, Type, UserX, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
 import { useWorld } from "../store";
 import { applyPreset, autoLowered, setGfx, useGfx, type Gfx } from "../gfx";
 import { GFX_COST, PRESET_IDS, type PresetId } from "@/lib/world/gfxPresets";
@@ -20,6 +20,7 @@ import { reduceMotion, setReduceMotion } from "../scene/siren/SirenGravity";
 import { setSirenVolume, sirenVolume } from "../scene/siren/sirenSynth";
 import { NameField } from "./NameField";
 import { Credit } from "./Credit";
+import { setChatOn, unmuteAll, useSocial } from "../chat/social";
 import type { Lang } from "@/lib/world/i18n";
 
 type Tr = (vi: string, en: string) => string;
@@ -35,6 +36,7 @@ const TABS: { id: SettingsTab; icon: LucideIcon; vi: string; en: string }[] = [
   { id: "effects", icon: Sparkles, vi: "Hiệu ứng", en: "Effects" },
   { id: "audio", icon: Volume2, vi: "Âm thanh", en: "Audio" },
   { id: "controls", icon: Gamepad2, vi: "Điều khiển", en: "Controls" },
+  { id: "social", icon: MessageCircle, vi: "Chat", en: "Chat" },
   { id: "access", icon: Accessibility, vi: "Trợ năng", en: "Access" },
 ];
 
@@ -78,6 +80,7 @@ export function SettingsSheet() {
               {tab === "effects" && <EffectsTab L={L} />}
               {tab === "audio" && <AudioTab L={L} />}
               {tab === "controls" && <ControlsTab L={L} />}
+              {tab === "social" && <SocialTab L={L} />}
               {tab === "access" && <AccessTab L={L} />}
             </div>
           </InfoCtx.Provider>
@@ -347,6 +350,33 @@ function ControlsTab({ L }: { L: Tr }) {
   );
 }
 
+// ───────────── Trò chuyện (coop-chat § 1) ─────────────
+function SocialTab({ L }: { L: Tr }) {
+  const p = usePrefs();
+  const caps = useSocial((s) => s.caps);
+  const muted = useSocial((s) => s.muted);
+  const status = !caps.chat ? L("Máy chủ chưa hỗ trợ", "Server: not yet") : !caps.enabled ? L("Đang tạm tắt", "Turned off") : caps.text ? L("Gõ chữ + chat nhanh", "Text + quick chat") : L("Khách: chat nhanh, ping", "Guest: quick chat, ping");
+  return (
+    <>
+      <Sw id="chat" L={L} icon={MessageCircle} label={L("Chat", "Chat")} kbd={keyOf("chat")} tip={L("Tắt = ẩn ô chat, bong bóng, không nhận tin. Nói lịch sự; không chia sẻ số điện thoại, địa chỉ, mật khẩu. Tin xấu: giữ nút cờ để báo giáo viên.", "Off = hide the chat box and bubbles, receive nothing. Be kind; never share phone numbers, addresses or passwords. Bad message: hold the flag to tell the teacher.")} on={p.chat} onClick={() => setChatOn(!p.chat)} />
+      <Sw id="bubbles" L={L} icon={MessageSquare} label={L("Bong bóng trên đầu", "Overhead bubbles")} tip={L("Tin gần nhất hiện 6 giây trên đầu người nói. Cũng ẩn khi ẩn chữ trên đầu (L) hoặc chụp ảnh.", "Latest message shows for 6 s above the speaker. Also hidden with overhead text off (L) or in photo mode.")} on={p.bubbles} onClick={() => setPrefs({ bubbles: !p.bubbles })} />
+      <Seg id="chatSize" L={L} icon={Type} label={L("Cỡ chữ chat", "Chat text size")} value={p.chatSize} options={[{ v: 0, label: L("Nhỏ", "S") }, { v: 1, label: L("Vừa", "M") }, { v: 2, label: L("Lớn", "L") }]} onPick={(v) => setPrefs({ chatSize: v })} />
+      <div className="w-c">
+        <Lab id="chatStatus" L={L} icon={ShieldCheck} label={L("Trạng thái", "Status")} tip={L("Máy chủ lọc từ ngữ, ẩn liên kết / số điện thoại, giới hạn 1 tin / 2 giây. Khách chưa đăng nhập chỉ dùng chat nhanh và ping.", "The server filters words, hides links / phone numbers, allows 1 message / 2 s. Guests can only use quick chat and pings.")} />
+        <b className="w-c__val">{status}</b>
+      </div>
+      <div className="w-c">
+        <Lab id="muted" L={L} icon={UserX} label={L(`Đã tắt tiếng: ${muted.length}`, `Muted: ${muted.length}`)} />
+        <span className="w-c__seg">
+          <button type="button" disabled={!muted.length} onClick={unmuteAll}>
+            {L("Bỏ hết", "Unmute all")}
+          </button>
+        </span>
+      </div>
+    </>
+  );
+}
+
 // ───────────── Trợ năng ─────────────
 function AccessTab({ L }: { L: Tr }) {
   const p = usePrefs();
@@ -357,6 +387,8 @@ function AccessTab({ L }: { L: Tr }) {
       <Sw id="rm" L={L} icon={Accessibility} label={L("Giảm chuyển động", "Reduce motion")} tip={L("Bỏ khung chấn, rung nhẹ, giữ chân trời ở Mê cung.", "No impact frames, gentle shake, level horizon in the Labyrinth.")} on={rm} onClick={() => (setReduceMotion(!rm), setRm(!rm))} />
       <Sl id="shake" L={L} icon={Vibrate} label={L("Rung máy quay", "Camera shake")} value={Math.round(p.shake * 100)} min={0} max={100} step={5} fmt={(v) => `${v}%`} onChange={(v) => setPrefs({ shake: v / 100 })} />
       <Sl id="flash" L={L} icon={Zap} label={L("Chớp màn hình", "Screen flash")} tip={L("Giảm nếu nhạy cảm với ánh sáng nhấp nháy.", "Lower if sensitive to flashing light.")} value={Math.round(p.flash * 100)} min={0} max={100} step={5} fmt={(v) => `${v}%`} onChange={(v) => setPrefs({ flash: v / 100 })} />
+      <Sw id="vib" L={L} icon={Smartphone} label={L("Rung điện thoại", "Phone vibration")} tip={L("Rung nhẹ khi trúng đòn, bị đánh, có ping. Chỉ trên máy hỗ trợ.", "Light buzz on hits, when hurt, on pings. Supported phones only.")} on={p.vibrate} onClick={() => setPrefs({ vibrate: !p.vibrate })} />
+      <Sw id="flicker" L={L} icon={Lightbulb} label={L("Ánh sáng chập chờn", "Flickering lights")} tip={L("Tắt (mặc định, an toàn): đèn hỏng chỉ mờ dần thật chậm, có tiếng rè + phụ đề thay cho chớp. Bật: chớp tắt nhanh như thật — không nên nếu nhạy cảm ánh sáng.", "Off (default, safe): broken lamps only dim slowly, with a buzz + caption instead of flashing. On: fast realistic flicker — avoid if light-sensitive.")} on={p.flicker} onClick={() => setPrefs({ flicker: !p.flicker })} />
       <Sl id="ui2" L={L} icon={Scaling} label={L("Cỡ giao diện", "UI size")} value={p.uiScale} min={LIMITS.uiScale[0]} max={LIMITS.uiScale[1]} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setPrefs({ uiScale: v })} />
     </>
   );

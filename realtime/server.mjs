@@ -9,11 +9,15 @@
  *   đang ở một khu khác hub của Mê cung Hoạ âm — đồ thị khu, docs/ai-reviews/siren-witch/PHASE2_PLAN.md). Cờ câu đố của đồ thị khu
  *   (tin "zf": đê / vé / mode sa mạc) giữ theo phòng "siren", gửi người vào sau.
  * - Boss / sự kiện Vùng Kỳ quan nhiều người: chỗ trận theo phòng, "chủ trận" giữ mô phỏng (bfight / bstate / bhit / bhost / bend).
+ * - Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1): "welcome" báo features; say → said (kênh w = mọi phòng,
+ *   l = gần 20 m cùng khu, p = tổ Hầm Bổ đề); chữ chỉ cho tài khoản đăng nhập (khách: chat nhanh + ping); lọc + giới hạn bằng
+ *   realtime/chat.mjs (sinh từ lib/world/chatRules.ts); danh sách từ cấm = tệp dữ liệu CHAT_WORDS_FILE / data/chat-words.json;
+ *   ping → pinged; report → data/chat-reports.jsonl; CHAT_ENABLED=0 hoặc tệp data/chat.off tắt chat. Lịch sử chỉ trong RAM.
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, appendFileSync, existsSync, writeFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 
 const PORT = Number(process.env.PORT || 2567);
@@ -43,11 +47,53 @@ import { newBoss, tickBoss, hitBoss, hitNode, packBoss } from "./boss.mjs";
 import { newRun, seatJoin, seatLeave, tickRun, actRun, packRun, validCode, makeCode, MAX_SEATS } from "./vault.mjs";
 import { validForge, expandForge, forgePivot } from "./forge.mjs";
 import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossrelay.mjs";
+import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
 const DATA = process.env.DATA_DIR || "./data";
 const REALMS = new Set(["hub", "valley", "expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "bazaar", "coast"]);
 mkdirSync(DATA, { recursive: true });
+
+// ───────────── Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1; quy tắc chung: realtime/chat.mjs ← lib/world/chatRules.ts) ─────────────
+// Tính năng báo cho client trong "welcome" (client cũ bỏ qua trường lạ; server cũ không gửi → client ẩn / báo "chưa khả dụng").
+const FEATURES = ["chat", "ping", "report"];
+// Công tắc toàn cục: CHAT_ENABLED=0 trong .env tắt chat; tạo tệp <DATA>/chat.off cũng tắt NGAY khi đang chạy (kiểm mỗi 5 s).
+const CHAT_ENV_ON = !/^(0|false|off|no)$/i.test(process.env.CHAT_ENABLED ?? "1");
+const CHAT_OFF_FILE = `${DATA}/chat.off`;
+let chatOn = CHAT_ENV_ON && !existsSync(CHAT_OFF_FILE);
+// Thử trong LAN: ALLOW_ANON=1 + ALLOW_ANON_CHAT=1 cho khách gõ chữ (mặc định khách chỉ chat nhanh + ping)
+const ALLOW_ANON_CHAT = ALLOW_ANON && process.env.ALLOW_ANON_CHAT === "1";
+// Danh sách từ cấm là DỮ LIỆU (không nằm trong git): CHAT_WORDS_FILE hoặc <DATA>/chat-words.json — {sub, tok, plain, acc, join, phrase, unit}
+const WORDS_FILE = process.env.CHAT_WORDS_FILE || `${DATA}/chat-words.json`;
+let WORDS = compileWords(null);
+let wordsMtime = -1;
+function loadWords() {
+  try {
+    const mt = existsSync(WORDS_FILE) ? statSync(WORDS_FILE).mtimeMs : 0;
+    if (mt === wordsMtime) return;
+    wordsMtime = mt;
+    WORDS = compileWords(mt ? JSON.parse(readFileSync(WORDS_FILE, "utf8")) : null);
+    console.log(`[realtime] chat words: ${WORDS.size}${WORDS.size ? "" : " (CHƯA có danh sách từ cấm — chỉ lọc liên kết / số điện thoại / ký tự lạ)"}`);
+  } catch (e) {
+    console.error("[realtime] chat words: lỗi đọc", WORDS_FILE, e?.message);
+  }
+}
+loadWords();
+/** khoá tắt tiếng: băm uid (không lộ uid cho người khác), ổn định qua các phiên */
+const MUTE_SALT = SECRET || randomUUID();
+const muteKey = (uid) => createHmac("sha256", MUTE_SALT).update(`mute:${uid}`).digest("base64url").slice(0, 10);
+/** lịch sử trong RAM: kênh Thế giới (chung), kênh Tổ đội (theo tổ Hầm Bổ đề). Kênh Gần KHÔNG phát lại (lọc theo vị trí lúc nói). */
+const worldLog = [];
+/** tin gần đây theo mid (để báo cáo) — tối đa 600 */
+const recent = new Map();
+let midSeq = 0;
+/** cả server: kênh Thế giới ≤ 1 tin / giây (dồn 5) */
+const worldAll = { tokens: 5, at: Date.now() };
+// An toàn: CHƯA có danh sách từ cấm (CHAT_WORDS_FILE / data/chat-words.json) → TẮT gõ chữ cho mọi người, chỉ còn chat nhanh + ping.
+// Chỉ bỏ chặn này khi thử nghiệm: CHAT_TEXT_WITHOUT_WORDS=1.
+const TEXT_WITHOUT_WORDS = /^(1|true|on|yes)$/i.test(process.env.CHAT_TEXT_WITHOUT_WORDS ?? "");
+const canText = (u) => (WORDS.size > 0 || TEXT_WITHOUT_WORDS) && (u.anon ? ALLOW_ANON_CHAT : !u.demo);
+const chatStateOf = (ws) => ({ t: "chatState", enabled: chatOn, text: !!ws.user && canText(ws.user), party: !!ws.room?.code });
 
 // ───────────── Xác thực ─────────────
 function verify(token) {
@@ -214,6 +260,96 @@ function leave(ws) {
   if (r.clients.size === 0) rooms.delete(r.key);
 }
 
+// ───────────── Chat / ping / báo cáo ─────────────
+/** vào phòng: trạng thái chat + lịch sử (Thế giới; Tổ đội nếu là phòng tổ đội) */
+function sendChatJoin(ws, party) {
+  send(ws, chatStateOf(ws));
+  if (!chatOn) return;
+  const list = [...worldLog, ...(party?.chat ?? [])].sort((a, b) => a.at - b.at);
+  if (list.length) send(ws, { t: "chatLog", list });
+}
+const chatErr = (ws, why, wait) => send(ws, wait ? { t: "chatErr", why, wait: Math.ceil(wait) } : { t: "chatErr", why });
+function onSay(ws, m) {
+  const v = validSay(m);
+  if (!v) return;
+  if (!chatOn) return chatErr(ws, "off");
+  const r = ws.room;
+  const party = r.code ? parties.get(r.code) : null;
+  if (v.ch === "p" && !party) return chatErr(ws, "party");
+  let text = null;
+  let key = "";
+  if ("text" in v) {
+    if (!canText(ws.user)) return chatErr(ws, "guest");
+    text = filterChat(v.text, WORDS).text;
+    if (!text.split(MASK).join("").trim()) return chatErr(ws, text ? "masked" : "empty");
+    key = dupKey(text);
+  }
+  const now = Date.now();
+  const ok = chatTake(ws.chatBudget, v.ch, now, key);
+  if (!ok.ok) return chatErr(ws, ok.why, ok.wait);
+  if (v.ch === "w") {
+    worldAll.tokens = Math.min(5, worldAll.tokens + (now - worldAll.at) / 1000);
+    worldAll.at = now;
+    if (worldAll.tokens < 1) return chatErr(ws, "busy", 1000);
+    worldAll.tokens -= 1;
+  }
+  const msg = { t: "said", mid: `${(now % 1e9).toString(36)}${(midSeq++ % 1296).toString(36)}`, id: ws.id, u: muteKey(ws.user.uid), name: ws.profile.name, ch: v.ch, ...(text != null ? { text } : { q: v.q }), at: now };
+  recent.set(msg.mid, { at: now, room: r.key, uid: ws.user.uid, id: ws.id, name: msg.name, ch: v.ch, text: text ?? undefined, q: text == null ? v.q : undefined });
+  if (recent.size > 600) recent.delete(recent.keys().next().value);
+  const s = JSON.stringify(msg);
+  if (v.ch === "w") {
+    pushRing(worldLog, msg, CHAT.HISTORY);
+    // mọi phòng, mọi realm
+    for (const c of wss.clients) if (c.room && c.readyState === 1) c.send(s);
+  } else if (v.ch === "p") {
+    pushRing((party.chat ??= []), msg, CHAT.HISTORY);
+    for (const c of r.clients) if (c.readyState === 1) c.send(s);
+  } else {
+    // Gần: cùng phòng, cùng khu, ≤ 20 m (người gửi luôn nhận lại — thấy bản đã lọc)
+    for (const c of r.clients) if (c.readyState === 1 && (c === ws || inLocal(ws.state, ws.zone, c.state, c.zone))) c.send(s);
+  }
+}
+function onPing(ws, m) {
+  const p = validPing(m);
+  const st = ws.state;
+  if (!p || !st) return;
+  if (Math.hypot(st[0] - p.x, st[1] - p.y, st[2] - p.z) > CHAT.PING_RANGE) return;
+  if (!pingTake(ws.pingBudget, Date.now())) return;
+  broadcast(ws.room, { t: "pinged", id: ws.id, name: ws.profile?.name ?? "", k: p.k, x: p.x, y: p.y, z: p.z, ...(ws.zone ? { zn: ws.zone } : {}), at: Date.now() });
+}
+/** báo cáo tin: ghi <DATA>/chat-reports.jsonl cho giáo viên xem (≤ 5 lần / phút mỗi kết nối, mỗi tin một lần) */
+function onReport(ws, m) {
+  const mid = typeof m.mid === "string" ? m.mid.slice(0, 24) : "";
+  const rec = recent.get(mid);
+  const now = Date.now();
+  const rb = ws.repBudget;
+  rb.tokens = Math.min(5, rb.tokens + ((now - rb.at) / 60000) * 5);
+  rb.at = now;
+  if (!rec || ws.reported.has(mid) || rb.tokens < 1) return send(ws, { t: "reported", mid, ok: false });
+  rb.tokens -= 1;
+  ws.reported.add(mid);
+  const line = { time: new Date(now).toISOString(), msgAt: new Date(rec.at).toISOString(), room: rec.room, ch: rec.ch, senderId: rec.uid, senderName: rec.name, text: rec.text ?? null, quick: rec.q ?? null, reporterId: ws.user.uid, mid };
+  try {
+    appendFileSync(`${DATA}/chat-reports.jsonl`, JSON.stringify(line) + "\n");
+  } catch (e) {
+    console.error("[realtime] chat-reports:", e?.message);
+    return send(ws, { t: "reported", mid, ok: false });
+  }
+  send(ws, { t: "reported", mid, ok: true });
+}
+// công tắc tắt chat khi đang chạy (tệp chat.off) + nạp lại danh sách từ khi tệp đổi
+let hadWords = WORDS.size > 0;
+setInterval(() => {
+  loadWords();
+  const on = CHAT_ENV_ON && !existsSync(CHAT_OFF_FILE);
+  const hasWords = WORDS.size > 0;
+  if (on === chatOn && hasWords === hadWords) return;
+  hadWords = hasWords;
+  chatOn = on;
+  console.log(`[realtime] chat ${on ? "BẬT" : "TẮT"} · gõ chữ ${hasWords || TEXT_WITHOUT_WORDS ? "bật" : "tắt (chưa có danh sách từ cấm)"}`);
+  for (const c of wss.clients) if (c.user) send(c, chatStateOf(c));
+}, 5000);
+
 // ───────────── HTTP (kiểm tra sức khoẻ) + WebSocket ─────────────
 const http = createServer((req, res) => {
   if (req.url === "/health") {
@@ -234,6 +370,10 @@ wss.on("connection", (ws) => {
   ws.zone = null;
   ws.editBudget = { tokens: 10, at: Date.now() };
   ws.forgeBudget = { tokens: 2, at: Date.now() };
+  ws.chatBudget = newChatBudget();
+  ws.pingBudget = { at: -1e15 };
+  ws.repBudget = { tokens: 5, at: Date.now() };
+  ws.reported = new Set();
   ws.on("pong", () => (ws.alive = true));
   ws.on("message", (raw) => {
     let m;
@@ -246,7 +386,8 @@ wss.on("connection", (ws) => {
       const user = verify(m.token);
       if (!user) return send(ws, { t: "error", error: "auth" }), ws.close(4001, "auth");
       ws.user = user;
-      return send(ws, { t: "welcome", id: ws.id });
+      send(ws, { t: "welcome", id: ws.id, features: FEATURES });
+      return send(ws, chatStateOf(ws));
     }
     if (!ws.user) return;
     if (m.t === "leave") return leave(ws);
@@ -279,6 +420,7 @@ wss.on("connection", (ws) => {
       ws.vaultBudget = { tokens: 20, at: now };
       send(ws, { t: "joined", room: r.key, peers: [...r.clients].filter((c) => c !== ws && c.state).map((c) => ({ id: c.id, ...c.profile, s: c.state })), edits: [] });
       send(ws, { t: "vault", code, seat, s: packRun(party.run) });
+      sendChatJoin(ws, party);
       broadcast(r, { t: "peer", id: ws.id, ...ws.profile }, ws);
       return;
     }
@@ -329,8 +471,12 @@ wss.on("connection", (ws) => {
       // cờ câu đố của đồ thị khu (đê đã hạ, vé đã mở, mode sa mạc) → người vào sau thấy ngay; client cũ bỏ qua tin "zf"
       ws.zfBudget = { tokens: 4, at: Date.now() };
       if (r.realm === "siren" && r.zf && Object.keys(r.zf).length) send(ws, { t: "zf", f: r.zf });
+      sendChatJoin(ws, null);
       return;
     }
+    if (m.t === "say" && ws.room && ws.profile) return onSay(ws, m);
+    if (m.t === "ping" && ws.room) return onPing(ws, m);
+    if (m.t === "report") return onReport(ws, m);
     if (m.t === "name" && ws.room && ws.profile) {
       // Đổi tên: phát tối đa 1 lần / 2 s; gõ dồn trong cửa sổ đó → giữ tên MỚI NHẤT, phát khi hết cửa sổ (không mất tên cuối)
       ws.pendingName = cleanName(m.name) || ws.user.name;

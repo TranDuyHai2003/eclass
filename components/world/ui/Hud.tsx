@@ -35,6 +35,7 @@ import { SPOTS } from "../scene/Hub";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
+import { HoldButton } from "./HoldButton";
 
 /** Biểu tượng vũ khí (ảnh vẽ tay kiểu anime; lucide chỉ dùng khi ảnh chưa tải) */
 function WeaponGlyph({ id }: { id: WeaponId }) {
@@ -108,14 +109,17 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       <RoundBtn icon={Camera} label={`${vi ? "Chế độ chụp ảnh" : "Photo mode"} (${keyOf("photo")})`} onClick={() => setPhoto(true)} />
       <RoundBtn icon={fs ? Minimize2 : Maximize2} label={t("fullscreen")} onClick={onFullscreen} />
       {/* thoát game về trang chủ: tải lại trang đầy đủ để giải phóng WebGL / âm thanh */}
-      <RoundBtn
-        icon={Home}
-        label={vi ? "Thoát về trang chủ" : "Exit to home"}
-        onClick={() => {
+      {/* giữ để thoát (vòng giữ — không lỡ tay bấm mù mất phiên chơi) */}
+      <HoldButton
+        className="w-round"
+        label={vi ? "Giữ để thoát về trang chủ" : "Hold to exit to home"}
+        onDone={() => {
           if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
           window.location.assign("/home");
         }}
-      />
+      >
+        <Home strokeWidth={2.2} />
+      </HoldButton>
     </>
   );
   return (

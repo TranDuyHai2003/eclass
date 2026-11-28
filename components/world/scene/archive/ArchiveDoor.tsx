@@ -1,7 +1,8 @@
 "use client";
 /**
- * Cửa hầm thép SCP đứng trơ trọi ở mép đông sân Thế giới Bất Khả — lối vào Thư khố bỏ hoang.
- * Dùng chính mô-đun cửa của Thư khố (archive.glb, vật liệu PBR Poly Haven), chiếu sáng bằng đèn của sân (không lightmap).
+ * "Cửa bàn giao" của Phòng Đối soát (cơ quan hư cấu, archiveSigns.ts) đứng trơ trọi ở mép đông sân Thế giới Bất Khả — lối vào
+ * Thư khố bỏ hoang. Dùng chính mô-đun cửa của Thư khố (archive.glb, vật liệu PBR Poly Haven) + biển men vẽ canvas, chiếu sáng bằng
+ * đèn của sân (không lightmap).
  * Tải GLB ở đây cũng làm nóng bộ đệm trước khi vào Thư khố.
  */
 import { useEffect, useMemo } from "react";
@@ -10,6 +11,7 @@ import * as THREE from "three";
 import { worldAsset } from "@/lib/world/avatars";
 import { GATE } from "@/lib/world/archiveLayout";
 import { ARCHIVE_MATS } from "./archiveMats";
+import { plaqueGeometry, plaqueTexture } from "./archiveSigns";
 import { Label3D } from "../../ui/Labels";
 import { useT } from "../../store";
 
@@ -59,6 +61,21 @@ export function ArchiveDoor() {
     return out;
   }, [gltf, texs]);
   useEffect(() => () => meshes.forEach((m) => (m.material as THREE.Material).dispose()), [meshes]);
+  // biển men "Phòng Đối soát · Cửa bàn giao" trên khung bê tông cạnh lỗ cửa
+  const plaque = useMemo(() => {
+    const mesh = new THREE.Mesh(plaqueGeometry(), new THREE.MeshStandardMaterial({ name: "gate_plaque", map: plaqueTexture(), roughness: 0.45, metalness: 0 }));
+    mesh.userData.noReal = true;
+    return mesh;
+  }, []);
+  useEffect(
+    () => () => {
+      const m = plaque.material as THREE.MeshStandardMaterial;
+      m.map?.dispose();
+      m.dispose();
+      plaque.geometry.dispose();
+    },
+    [plaque],
+  );
   return (
     <group position={[GATE.x, 0, GATE.z]} rotation={[0, -Math.PI / 2, 0]}>
       {/* mô-đun: khung ở z ∈ [−2,2; −1,6] (cạnh −z của ô) → dời về tâm */}
@@ -66,6 +83,7 @@ export function ArchiveDoor() {
         {meshes.map((m, i) => (
           <primitive key={i} object={m} />
         ))}
+        <primitive object={plaque} />
       </group>
       <Label3D text={t("archiveName")} position={[0, 4.0, 0]} />
     </group>

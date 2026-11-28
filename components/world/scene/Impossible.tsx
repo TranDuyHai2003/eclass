@@ -310,7 +310,7 @@ function Court() {
       <SierpPaper />
       <ChineseRoomScene />
       <BoothExterior />
-      {/* cửa hầm thép SCP → Thư khố bỏ hoang (cảnh tả thực) */}
+      {/* Cửa bàn giao (Phòng Đối soát, cơ quan hư cấu) → Thư khố bỏ hoang (cảnh tả thực) */}
       <ArchiveDoor />
     </>
   );

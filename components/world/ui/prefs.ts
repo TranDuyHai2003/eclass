@@ -26,7 +26,7 @@ interface PrefsStore extends Prefs {
   /** mở bảng cài đặt ở thẻ nào (null = đóng) */
   settings: null | SettingsTab;
 }
-export type SettingsTab = "menu" | "display" | "graphics" | "effects" | "audio" | "controls" | "access";
+export type SettingsTab = "menu" | "display" | "graphics" | "effects" | "audio" | "controls" | "social" | "access";
 
 function load(): Prefs {
   if (typeof window === "undefined") return DEFAULT_PREFS;
@@ -40,7 +40,7 @@ function load(): Prefs {
 export const usePrefs = create<PrefsStore>(() => ({ ...load(), photo: false, photoFov: 45, photoDof: true, photoFreeze: false, help: false, tut: -1, settings: null }));
 
 /** bản đọc nhanh mỗi khung (không qua getState trong vòng lặp nóng) */
-export const PREFS = { sens: 1, invertY: false, fov: 45, photo: false, photoFov: 45, hidden: false };
+export const PREFS = { sens: 1, invertY: false, fov: 45, photo: false, photoFov: 45, hidden: false, chat: true, bubbles: true, vibrate: true };
 function sync(s: PrefsStore) {
   PREFS.sens = s.sens;
   PREFS.invertY = s.invertY;
@@ -48,8 +48,12 @@ function sync(s: PrefsStore) {
   PREFS.photo = s.photo;
   PREFS.photoFov = s.photoFov;
   PREFS.hidden = s.hideLabels || s.photo;
+  PREFS.chat = s.chat;
+  PREFS.bubbles = s.bubbles;
+  PREFS.vibrate = s.vibrate;
   FX_PREFS.shake = s.shake;
   FX_PREFS.flash = s.flash;
+  FX_PREFS.flicker = s.flicker;
 }
 sync(usePrefs.getState());
 usePrefs.subscribe(sync);

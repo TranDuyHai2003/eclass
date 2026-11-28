@@ -20,6 +20,8 @@ export interface Prefs {
   shake: number;
   /** cường độ chớp / khung chấn toàn màn hình 0…1 */
   flash: number;
+  /** ánh sáng chập chờn nhanh (đèn hỏng, pin yếu) — MẶC ĐỊNH TẮT: chỉ mờ dần chậm + tiếng rè / phụ đề (lib/world/archiveFlicker.ts) */
+  flicker: boolean;
   /** cỡ giao diện 0,8…1,3 */
   uiScale: number;
   /** khu vực lần chơi trước (gợi ý "Tiếp tục") */
@@ -30,12 +32,20 @@ export interface Prefs {
   facePhoto: boolean;
   /** bảng đo tơ nhện (L, chu kỳ, vận tốc đáy + thử thách) */
   ropeHud: boolean;
+  /** chat (coop-chat): nhận / hiện chat (tắt = ẩn ô chat, bong bóng, không nhận tin) */
+  chat: boolean;
+  /** bong bóng chat trên đầu */
+  bubbles: boolean;
+  /** cỡ chữ chat: 0 nhỏ · 1 vừa · 2 lớn */
+  chatSize: number;
+  /** rung điện thoại (navigator.vibrate) khi trúng đòn / bị đánh / ping */
+  vibrate: boolean;
 }
 
 export type FaceSpot = "off" | "mask" | "chest" | "above";
 export const FACE_SPOTS: readonly FaceSpot[] = ["off", "mask", "chest", "above"];
 
-export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, uiScale: 1, lastScene: "", face: "off", facePhoto: false, ropeHud: false };
+export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true };
 
 export const LIMITS = {
   sens: [0.3, 3],
@@ -61,11 +71,16 @@ export function sanitizePrefs(raw: unknown): Prefs {
     fov: Math.round(num(v.fov, LIMITS.fov, d.fov)),
     shake: num(v.shake, LIMITS.shake, d.shake),
     flash: num(v.flash, LIMITS.flash, d.flash),
+    flicker: bool(v.flicker, d.flicker),
     uiScale: num(v.uiScale, LIMITS.uiScale, d.uiScale),
     lastScene: typeof v.lastScene === "string" && /^[a-z]{2,12}$/.test(v.lastScene) ? v.lastScene : d.lastScene,
     face: FACE_SPOTS.includes(v.face as FaceSpot) ? (v.face as FaceSpot) : d.face,
     facePhoto: bool(v.facePhoto, d.facePhoto),
     ropeHud: bool(v.ropeHud, d.ropeHud),
+    chat: bool(v.chat, d.chat),
+    bubbles: bool(v.bubbles, d.bubbles),
+    chatSize: v.chatSize === 0 || v.chatSize === 1 || v.chatSize === 2 ? v.chatSize : d.chatSize,
+    vibrate: bool(v.vibrate, d.vibrate),
   };
 }
 
@@ -111,6 +126,9 @@ export const KEYBINDS: KeyBind[] = [
   { id: "labels", keys: ["L"], group: "ui", label: { en: "Hide / show overhead text", vi: "Ẩn / hiện chữ trên đầu" } },
   { id: "photo", keys: ["P"], group: "ui", label: { en: "Photo mode (hide all UI)", vi: "Chế độ chụp ảnh (ẩn giao diện)" } },
   { id: "shot", keys: ["K"], group: "ui", label: { en: "Screenshot (PNG)", vi: "Chụp màn hình (PNG)" } },
+  { id: "chat", keys: ["Enter"], group: "ui", label: { en: "Chat (type · Esc closes)", vi: "Trò chuyện (gõ chữ · Esc đóng)" } },
+  { id: "ping", keys: ["Y", "MMB"], group: "ui", label: { en: "Ping · tap: here · hold: wheel", vi: "Ping · chạm: ở đây · giữ: bánh xe" } },
+  { id: "quick", keys: ["U"], group: "ui", label: { en: "Quick chat wheel (hold)", vi: "Bánh xe chat nhanh (giữ)" } },
   { id: "help", keys: ["?", "F1"], group: "ui", label: { en: "Keys & gestures", vi: "Phím tắt & cử chỉ" } },
   { id: "esc", keys: ["Esc"], group: "ui", label: { en: "Close panel / free the cursor", vi: "Đóng bảng / nhả chuột" } },
   { id: "craft", keys: ["C"], group: "world", scope: "expanse", label: { en: "Crafting (Wonder Expanse)", vi: "Chế tạo (Vùng Kỳ quan)" } },

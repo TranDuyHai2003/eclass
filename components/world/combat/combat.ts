@@ -15,6 +15,8 @@ import { useWorld } from "../store";
 import { elementSource, sfx } from "@/lib/world/sfx";
 import { weaponElement } from "@/lib/world/musicVoices";
 import { floatText } from "../ui/Labels";
+import { FEEL, JUMP, buzz } from "../fx/feelFx";
+import { VIB, bufferJump, coyoteOk, feelJumped, hitstopMs } from "@/lib/world/feel";
 import { WEAPON_DEFS, loadoutList, rollDrops, type WeaponDef } from "./items";
 import { questEvent, unlockNote } from "../story/quest";
 import { impact, shockwave } from "../fx/Lensing";
@@ -755,6 +757,7 @@ export function dodge() {
   motion.dashSpeed = 13;
   motion.dashUntil = now + 330;
   motion.dodgeAt = now;
+  FEEL.dashAt = now;
   guard.until = Math.max(guard.until, now + 300);
   useCombat.setState({ stamina: c.stamina - DODGE_COST });
   CB.staminaAt = now;
@@ -1040,7 +1043,8 @@ function execHit(cur: Cur, h: Hit) {
   if (n > 0) {
     // khựng hình khi trúng: cảm giác "chạm" (nặng hơn với nhát kết / đòn nặng)
     const heavy = cur.finisher || cur.kind !== "chain";
-    w.hitstop(heavy ? 85 : cur.perfect ? 50 : 35);
+    w.hitstop(hitstopMs(heavy, cur.perfect));
+    buzz(heavy ? VIB.heavy : VIB.hit);
     // chấn màn hình: nhát kết / tụ lực / kỹ năng; nhát Nhịp nhẹ hơn
     if (heavy) {
       impact(cur.finisher && CB.streak >= 3 ? 0.95 : 0.55);
@@ -1063,18 +1067,23 @@ export function jump() {
     sfx.step();
     return;
   }
+  const now = performance.now();
+  // coyote time: vừa bước hụt mép ≤ 100 ms (chưa nhảy) → vẫn nhảy như trên đất (lib/world/feel.ts)
+  const coyote = !motion.grounded && !motion.gliding && !motion.plunging && motion.vy <= 0 && coyoteOk(JUMP, now);
   // Trên không: bấm nhảy lần nữa = mở / gập tàu lượn (cần cao ≥ 1,2 m)
-  if (!motion.grounded) {
+  if (!motion.grounded && !coyote) {
     if (motion.gliding) motion.gliding = false;
     else if (air.height > 0.9 && !motion.plunging) {
       motion.gliding = true;
       motion.vy = Math.max(motion.vy, -1);
       sfx.circle();
-    }
+    } else if (!motion.gliding) bufferJump(JUMP, now); // sắp chạm đất: nhớ lệnh 120 ms, chạm đất là nhảy
     return;
   }
   motion.vy = 7.4;
   motion.grounded = false;
+  feelJumped(JUMP, now);
+  FEEL.jumpAt = now;
   useWorld.getState().act("jump", 650);
   sfx.step();
 }
@@ -1162,6 +1171,7 @@ export function playerHurt(dmg: number, from?: THREE.Vector3) {
   w.act("hurt", 450);
   floatText(TMP.copy(w.player).add(UP), `-${dmg}`, "hurt");
   sfx.hurt();
+  buzz(VIB.hurt);
   if (hp <= 0) useCombat.setState({ downUntil: now + 1800 });
 }
 

@@ -125,3 +125,33 @@ tam giác desktop; texture KTX2 / WebP khi đóng gói.
 
 - 29/11 (vòng 4, dừng sớm vì máy quá tải CPU — tsc sạch, test archiveLayout 17/17): lưới ánh sáng nội suy (`archiveLight.ts`, DataTexture 13 × 13 lấy mẫu theo vị trí thế giới, smoothstep; hết đường nối hằng theo ô; chập chờn ghi vào texel), tầng sâu B1…B10 (bố cục tất định theo tầng, tối / lạnh / sương dày dần) qua mô-đun giếng cầu thang `mod_stairs` (Blender nền, nướng CPU 1024² / 192 mẫu ~9 phút → `archive_x.glb` + `lm_mod_stairs.webp`), ô ngập nước, âm thanh (vang / vọng bước chân theo độ rộng, nước nhỏ giọt, giấy sột soạt, cửa sập xa), nhịp bước / thở của máy quay (tôn trọng giảm chuyển động), dáng người thủ thư mới + "thoáng thấy" cuối hành lang, tắt viền MToon trong cảnh. Ảnh `shots/18–20`.
 - Còn: giếng cầu thang dưới mặt sàn quá sáng → tối dần theo độ sâu y trong shader (vd. × exp(0,9·y)); nước đọc như vết bẩn tối → tăng phản chiếu (envMapIntensity, độ nhám ~0,08, gợn mạnh hơn); ẩn thẻ hướng dẫn khi chụp; đo `__perf` sạch (lần đo đầu 35 FPS / CPU 25 ms đo ngay khi đang biên dịch shader — chưa tin được); cửa SCP bàn phím, hành lang lặp; `ktx2.test.ts` lệch chỉ vì CRLF trong `public/world/basis/basis_transcoder.js` (wasm trùng khớp) → so sánh bỏ `\r` hoặc `.gitattributes -text`.
+
+- 29/11 (vòng 5 — rủi ro từ nghiên cứu Codex: an toàn ánh sáng + khoảng cách sở hữu trí tuệ; xây trên vòng 4 chưa đẩy):
+  - **An toàn ánh sáng (WCAG 2.3.1)**: logic thuần `lib/world/archiveFlicker.ts` (+ `tests/world/archiveFlicker.test.ts`). Cấu hình
+    **an toàn là MẶC ĐỊNH**: đèn huỳnh quang hỏng chỉ mờ dần chậm xuống 55 % (bao trơn theo hai sóng 0,53 / 0,21 rad/s), đèn pin
+    chùng một nhịp nửa sin 1,6 s, màn đen chuyển tầng mờ 900 ms; thay chớp bằng tiếng rè thưa + phụ đề có biểu tượng
+    (`archiveSafety.ts`, aria-live, ẩn khi chụp ảnh). Chớp nhanh như cũ chỉ khi bật **Cài đặt › Trợ năng › Ánh sáng chập chờn**
+    (pref mới `flicker`, mặc định tắt) VÀ "Chớp màn hình" > 0 VÀ không giảm chuyển động; biên độ nhân theo "Chớp màn hình".
+    Test đếm cặp thay đổi ngược chiều ≥ 10 % trong mọi cửa sổ 1 s: an toàn ≤ 1 lần / giây (147 hạt giống × 120 s), cấu hình đầy đủ
+    > 3 (bộ đếm bắt được). Đo trong trình duyệt (mặc định, 8 s, mọi ô chập chờn): tối đa 1 lần / giây, mức thấp nhất 0,55.
+    "Zap" khi Người thủ thư biến mất: bỏ hẳn (nhân vật mới tan dần 2,2 s, không đụng đèn).
+  - **Khoảng cách IP**: cửa vào = **"Cửa bàn giao"** của cơ quan hư cấu **"Phòng Đối soát"** (nhắc F, nhãn cửa niêm phong trong
+    Thư khố, chú thích mã); biển men vẽ canvas (`archiveSigns.ts`: biểu tượng vòng tròn + hai dòng sổ + dấu tích, "BG-07") trên
+    cửa ngoài sân và mọi cửa niêm phong (InstancedMesh cùng ma trận cửa); sọc khung đổi từ vàng / đen cảnh báo sang ngà / mực xanh,
+    đèn đỏ → hổ phách. Không có chữ "SCP" / lớp đối tượng nào hiện cho người chơi (định danh nội bộ giữ nguyên).
+  - **Người thủ thư mới** (bỏ quy tắc "chỉ di chuyển khi không bị nhìn" — trùng Weeping Angels / SCP-173): `presenceStep` /
+    `presenceRespawn` / `PRESENCE_MIN` đã XOÁ (test kiểm không còn). Chỉ hiện ngay sau khi một hồ sơ được đối soát (nhặt trang
+    Hồi âm → `recordReconciled`; chờ gấp trang lại), đứng yên 1–2 ô cạnh chỗ đó (thấy được, ưu tiên phía đích — `guideSpot`),
+    dáng người kiểm sổ (mũ lưỡi trai, thẻ tên giấy, thẻ sổ trên tay), tay phải chỉ về trang kế tiếp (đủ trang: ô cửa trăng),
+    hiện dần 1,2 s → đứng 7 s → tan 2,2 s (`guideAlpha`); người chơi lại gần thì tan sớm; không bao giờ tiến lại gần. Phụ đề
+    "Người thủ thư giơ thẻ sổ, chỉ về nơi trang kế tiếp được lưu". Chỗ móc "giải cửa" để dành cho cửa bàn phím sau này.
+  - **Mượt**: RT PMREM (`fromCubemap`) giờ được giữ và dispose khi rời cảnh (trước chỉ dispose texture → rò RT mỗi lần vào).
+    Hết chụp cubemap đồng bộ lúc gắn (nguyên nhân chính của 3,8 s biên dịch đồng bộ: vẽ cả cảnh vào cubemap khi chưa có đèn pin
+    → dịch mọi vật liệu `ar_*` với biến thể không dùng, rồi gắn envMap lại dịch lần nữa): cấp RT PMREM rỗng + gắn envMap ngay
+    để PrewarmShaders biên dịch song song đúng biến thể, rồi chụp vào CÙNG RT sau khi cảnh hiện (tắt tạm đèn pin bằng cường độ để
+    giữ số đèn). Người thủ thư gắn sẵn (ẩn) từ đầu → cũng được biên dịch trước. (Chưa đo lại thời gian vào cảnh bằng `__perf`.)
+  - Kiểm bằng trình duyệt (Chrome headless, Iris Xe): nhắc "Mở Cửa bàn giao (Thư khố bỏ hoang)" → F → vào Thư khố; nhặt trang 1
+    → Người thủ thư hiện ở (−4,2; 11,6) chỉ về trang 2; không lỗi console. Ảnh: `shots/21-handover-door.jpg`,
+    `22-librarian-guide.jpg`, `23-sealed-door-plaque.jpg`.
+- Còn: đo lại `__perf` + thời gian biên dịch khi vào cảnh; biển trên cửa trong Thư khố hơi cháy sáng khi rọi đèn pin sát (giảm
+  độ sáng map / nhám hơn); cửa bàn phím = sự kiện "giải cửa" thứ hai gọi `recordReconciled`.
