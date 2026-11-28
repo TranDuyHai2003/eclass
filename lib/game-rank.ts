@@ -14,12 +14,13 @@ export const RANKING_CONFIG = {
   globalAverage: 7.5,      // Class global average prior
 };
 
+/** Huy hiệu hạng: nền đậm, mỗi bậc một màu (28/11 — trước nền pastel viền mảnh, các bậc trông na ná nhau) */
 export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
   SSS: {
     label: 'Rank SSS (Huyền Thoại)',
     title: 'Huyền Thoại Thợ Săn (Shadow Sovereign)',
     color: 'text-amber-600 font-black tracking-wider',
-    badgeBg: 'bg-gradient-to-r from-amber-100 to-yellow-50 border border-amber-300 text-amber-800',
+    badgeBg: 'bg-gradient-to-r from-amber-300 via-yellow-200 to-amber-400 border border-amber-500 text-amber-950 shadow-[0_0_10px_rgba(245,158,11,0.45)]',
     borderColor: 'border-amber-300',
     glowColor: 'shadow-amber-200/60 shadow-lg',
   },
@@ -27,7 +28,7 @@ export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
     label: 'Rank SS (Bán Thần)',
     title: 'Thợ Săn Bán Thần (Monarch Champion)',
     color: 'text-orange-600 font-black tracking-wider',
-    badgeBg: 'bg-orange-50 border border-orange-300 text-orange-700',
+    badgeBg: 'bg-gradient-to-r from-orange-400 to-rose-500 border border-orange-600 text-white',
     borderColor: 'border-orange-300',
     glowColor: 'shadow-orange-200/50 shadow-md',
   },
@@ -35,7 +36,7 @@ export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
     label: 'Rank S (Cao Thủ)',
     title: 'Cao Thủ Thợ Săn (Monarch Hunter)',
     color: 'text-rose-600 font-extrabold',
-    badgeBg: 'bg-rose-50 border border-rose-200 text-rose-700',
+    badgeBg: 'bg-gradient-to-r from-fuchsia-500 to-violet-500 border border-violet-600 text-white',
     borderColor: 'border-rose-200',
     glowColor: '',
   },
@@ -43,7 +44,7 @@ export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
     label: 'Rank A (Tinh Nhuệ)',
     title: 'Thợ Săn Tinh Nhuệ (Elite Hunter)',
     color: 'text-blue-700 font-extrabold',
-    badgeBg: 'bg-blue-50 border border-blue-200 text-blue-700',
+    badgeBg: 'bg-gradient-to-r from-sky-500 to-blue-600 border border-blue-700 text-white',
     borderColor: 'border-blue-200',
     glowColor: '',
   },
@@ -51,7 +52,7 @@ export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
     label: 'Rank B (Trung Cấp)',
     title: 'Thợ Săn Trung Cấp (Veteran Hunter)',
     color: 'text-emerald-700 font-bold',
-    badgeBg: 'bg-emerald-50 border border-emerald-200 text-emerald-700',
+    badgeBg: 'bg-gradient-to-r from-emerald-500 to-teal-500 border border-emerald-700 text-white',
     borderColor: 'border-emerald-200',
     glowColor: '',
   },
@@ -59,7 +60,7 @@ export const RANK_THEMES: Record<GameRankType, GameRankTheme> = {
     label: 'Rank C (Khởi Nguyên)',
     title: 'Thợ Săn Khởi Nguyên (Awakening Hunter)',
     color: 'text-slate-600 font-medium',
-    badgeBg: 'bg-slate-100 text-slate-600 font-semibold border border-slate-200',
+    badgeBg: 'bg-slate-200 text-slate-700 font-semibold border border-slate-300',
     borderColor: 'border-slate-200',
     glowColor: '',
   },

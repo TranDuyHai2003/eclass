@@ -2,9 +2,9 @@
 
 import { RankingUser } from "@/actions/ranking";
 import { calculateHunterLeaderboard } from "@/lib/ranking-engine";
-import { RANK_THEMES, getSafeAvatarUrl } from "@/lib/game-rank";
+import { RANK_THEMES } from "@/lib/game-rank";
 import { Flame, ShieldAlert, Zap } from "lucide-react";
-import Image from "next/image";
+import { HunterAvatar } from "./HunterAvatar";
 
 interface HeroCardProps {
   currentUser: RankingUser | null;
@@ -28,7 +28,6 @@ export function HeroCard({
   if (!student) return null;
 
   const userName = currentUser.name || "Học sinh";
-  const avatarUrl = getSafeAvatarUrl(userName, currentUser.image);
 
   const {
     isZeroTests,
@@ -103,15 +102,8 @@ export function HeroCard({
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             {/* User Avatar with Blue Glow Ring */}
             <div className="relative shrink-0">
-              <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-blue-200 bg-slate-50 ring-2 ring-blue-200">
-                <Image
-                  src={avatarUrl}
-                  alt={userName}
-                  width={80}
-                  height={80}
-                  className="w-full h-full object-cover"
-                />
-              </div>
+              <HunterAvatar user={{ name: userName, image: currentUser.image, avatar: currentUser.avatar }} size={96} className="max-sm:hidden" />
+              <HunterAvatar user={{ name: userName, image: currentUser.image, avatar: currentUser.avatar }} size={68} className="sm:hidden" />
             </div>
 
             <div className="space-y-1 min-w-0">
