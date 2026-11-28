@@ -3,15 +3,18 @@
  * Thung lũng Hàm số: địa hình là đồ thị y = f(x) (bậc ba). Nhân vật trượt theo đường cong, nghiêng theo độ dốc;
  * mũi tên tiếp tuyến + số độ dốc; đồ thị f′ mờ phía dưới; neo; năng lực Cảm Biến Leo (tô màu dấu f′) và Kính Đổi Dấu.
  */
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Line, Outlines, Sparkles, Float } from "@react-three/drei";
+import { Line, Sparkles, Float } from "@react-three/drei";
+import { Outlines } from "../fx/Outlines";
 import { Label3D } from "../ui/Labels";
 import * as THREE from "three";
 import { useWorld, timeScale, useT } from "../store";
 import { Avatar } from "../player/Avatar";
 import { MagicCircle } from "../fx/Effects";
-import { toonMaterial } from "../fx/shaders";
+import { GRADIENT } from "../fx/shaders";
+import { paintTerrain, type TerrainPalette } from "../fx/paintTerrain";
+import { FieldGrass, seedField } from "../fx/FieldGrass";
 import { criticalPoints, f, fp, type Cubic } from "@/lib/world/cubic";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 
@@ -76,6 +79,8 @@ export function Valley({ showDeriv = true }: { showDeriv?: boolean }) {
     geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     return geo;
   }, [k, map, sense]);
+  // đổi hàm / rời cảnh: giải phóng ống cũ (trước đây rò một geometry mỗi lần vào Valley)
+  useEffect(() => () => track.dispose(), [track]);
 
   const derivPts = useMemo(() => {
     const pts: [number, number, number][] = [];
@@ -225,35 +230,161 @@ function Rider({ k, map }: { k: Cubic; map: ReturnType<typeof useMapping> }) {
   );
 }
 
+/** nhiễu giá trị 1D tất định (dãy núi) */
+function n1(x: number) {
+  const i = Math.floor(x);
+  const f = x - i;
+  const h = (k: number) => {
+    const s = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const u = f * f * (3 - 2 * f);
+  return h(i) * (1 - u) + h(i + 1) * u;
+}
+/** sống núi kiểu "ridged" (đỉnh sắc, sườn thoải) */
+function ridge(x: number, seed: number) {
+  let s = 0;
+  let a = 0.55;
+  let fr = 0.045;
+  for (let o = 0; o < 4; o++) {
+    s += a * (1 - Math.abs(n1(x * fr + seed + o * 17.3) * 2 - 1));
+    a *= 0.5;
+    fr *= 2.1;
+  }
+  return s;
+}
+/**
+ * Một dãy núi: lưới độ cao x ∈ [−80, 80], sâu `depth` sau zFront; đỉnh theo ridge(x), mặt cắt dọc z hình chuông lệch.
+ * Thay 14 chóp nón 7 cạnh (14 lệnh vẽ, nhìn như hình học trẻ con) bằng 2 lưới (2 lệnh vẽ).
+ */
+function rangeGeometry(zFront: number, depth: number, peak: number, seed: number) {
+  const NX = 110;
+  const NZ = 10;
+  const pos = new Float32Array((NX + 1) * (NZ + 1) * 3);
+  for (let j = 0; j <= NZ; j++)
+    for (let i = 0; i <= NX; i++) {
+      const x = -80 + (160 * i) / NX;
+      const t = j / NZ;
+      const prof = Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.25)), 1.6);
+      const h = peak * (0.35 + ridge(x, seed)) * prof + (n1(x * 0.6 + j * 3.1 + seed) - 0.5) * 0.8 * prof;
+      const k = (j * (NX + 1) + i) * 3;
+      pos[k] = x;
+      pos[k + 1] = -3 + Math.max(0, h);
+      pos[k + 2] = zFront - t * depth;
+    }
+  const idx: number[] = [];
+  for (let j = 0; j < NZ; j++)
+    for (let i = 0; i < NX; i++) {
+      const a = j * (NX + 1) + i;
+      idx.push(a, a + 1, a + NX + 1, a + 1, a + NX + 2, a + NX + 1);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** núi: chân tối lạnh → đỉnh sáng ấm, sườn dốc thành đá, tuyết trên đỉnh xa, phối cảnh khí quyển theo lớp (hoà vào màu trời) */
+function rangeMaterial(o: { foot: string; top: string; rock: string; snow: number; haze: number; hazeCol: string; peakY: number }) {
+  const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: GRADIENT });
+  const c = (h: string) => {
+    const k = new THREE.Color(h);
+    return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`;
+  };
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRW; varying vec3 vRN;")
+      .replace("#include <project_vertex>", "#include <project_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvRN = normalize(mat3(modelMatrix) * objectNormal);");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vRW; varying vec3 vRN;
+float rH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float rN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(rH(i), rH(i + vec2(1.0, 0.0)), f.x), mix(rH(i + vec2(0.0, 1.0)), rH(i + vec2(1.0, 1.0)), f.x), f.y); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+{
+  float hy = clamp((vRW.y + 3.0) / ${o.peakY.toFixed(1)}, 0.0, 1.0);
+  // nhiễu theo (x, cao độ) — mặt núi gần như đứng nên lấy mẫu theo xz sẽ thành sọc dọc
+  vec2 q = vec2(vRW.x + vRW.z * 0.3, vRW.y * 1.6 + vRW.z * 0.2);
+  float nz = rN(q * vec2(0.35, 0.5)) * 0.6 + rN(q * 1.3) * 0.4;
+  vec3 col = mix(${c(o.foot)}, ${c(o.top)}, smoothstep(0.05, 0.85, hy + (nz - 0.5) * 0.25));
+  float steep = smoothstep(0.55, 0.85, 1.0 - vRN.y);
+  col = mix(col, ${c(o.rock)} * (0.85 + 0.3 * nz), steep * 0.75);
+  float snow = smoothstep(${(1 - o.snow).toFixed(2)}, ${(1 - o.snow + 0.08).toFixed(2)}, hy + (nz - 0.5) * 0.18) * smoothstep(0.2, 0.55, vRN.y) * ${o.snow > 0 ? "1.0" : "0.0"};
+  col = mix(col, vec3(0.93, 0.95, 1.0), snow);
+  col = mix(col, ${c(o.hazeCol)}, ${o.haze.toFixed(2)} * (1.0 - 0.45 * hy));
+  diffuseColor.rgb = col;
+}`,
+      );
+  };
+  m.customProgramCacheKey = () => `valley-range-${o.foot}${o.top}${o.snow}${o.haze}`;
+  return m;
+}
+
+/** thảm cỏ thung lũng vẽ tay (fx/paintTerrain.ts) — lục ngọc ↔ ô-liu ↔ rơm, hoà màu núi gần */
+const VALLEY_PALETTE: TerrainPalette = {
+  gDeep: "#5c9668",
+  gMid: "#86b45e",
+  gSun: "#bcc872",
+  gDry: "#d3c88c",
+  rCool: "#8a88a2",
+  rWarm: "#a8968a",
+  rDark: "#56526a",
+  rTop: "#cdc4b4",
+  sand: "#e6d3a2",
+  sandWet: "#b99f72",
+};
+
+/** gợn đồi của thảm cỏ (toạ độ cục bộ của mặt phẳng; nền đặt ở y −3, z −6) */
+const valleyUndulation = (x: number, z: number) => (n1(x * 0.12 + z * 0.05) - 0.5) * 0.9 + (n1(z * 0.2 - x * 0.03 + 9) - 0.5) * 0.6;
+const VALLEY_SUN = new THREE.Vector3(12, 20, 8).normalize();
+let valleyBlades: Float32Array | null = null;
+/** lá cỏ tiền cảnh (cao gấp 1,6 lần cỏ sân — máy quay đứng xa ~13 m) */
+const grassBlades = () => (valleyBlades ??= seedField({ count: 20000, x0: -45, x1: 45, z0: -15, z1: 12, ground: (x, z) => -3 + valleyUndulation(x, z + 6), seed: 3, height: 1.6 }));
+
 function ValleyGround() {
-  const mats = useMemo(
-    () => ({
-      far: toonMaterial("#7fb7e6", { rim: "#e6f6ff" }),
-      mid: toonMaterial("#5aa86a", { rim: "#d9ffb0" }),
-      ground: toonMaterial("#78c46e", { rim: "#e3ffc4" }),
-    }),
-    [],
-  );
-  const hills = useMemo(
-    () =>
-      Array.from({ length: 14 }, (_, i) => ({
-        x: -26 + i * 4 + ((i * 13) % 5),
-        z: -18 - (i % 3) * 6,
-        h: 6 + ((i * 7) % 6) * 1.6,
-        far: i % 2 === 0,
-      })),
-    [],
+  const parts = useMemo(() => {
+    const ground = new THREE.PlaneGeometry(160, 46, 64, 18).rotateX(-Math.PI / 2);
+    // gợn đồi rất nhẹ (chỉ để nhìn — nhân vật đi trên đường cong f(x), không chạm nền)
+    const p = ground.getAttribute("position") as THREE.BufferAttribute;
+    const col = new Float32Array(p.count * 3);
+    const grass = new THREE.Color("#78c46e");
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i);
+      const z = p.getZ(i);
+      p.setY(i, valleyUndulation(x, z));
+      col[i * 3] = grass.r;
+      col[i * 3 + 1] = grass.g;
+      col[i * 3 + 2] = grass.b;
+    }
+    ground.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    ground.computeVertexNormals();
+    const groundMat = paintTerrain(new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: GRADIENT }), VALLEY_PALETTE);
+    const far = rangeGeometry(-30, 26, 15, 3.7);
+    const mid = rangeGeometry(-16, 14, 8, 11.2);
+    const farMat = rangeMaterial({ foot: "#7d98c8", top: "#c9d4ee", rock: "#8e96b8", snow: 0.22, haze: 0.42, hazeCol: "#dfe6f5", peakY: 15 });
+    const midMat = rangeMaterial({ foot: "#5c9a74", top: "#b4c878", rock: "#9a98ae", snow: 0, haze: 0.2, hazeCol: "#d6e2f2", peakY: 9 });
+    return { ground, groundMat, far, mid, farMat, midMat };
+  }, []);
+  useEffect(
+    () => () => {
+      [parts.ground, parts.far, parts.mid].forEach((g) => g.dispose());
+      [parts.groundMat, parts.farMat, parts.midMat].forEach((m) => m.dispose());
+    },
+    [parts],
   );
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -3, -6]} material={mats.ground} receiveShadow>
-        <planeGeometry args={[120, 40]} />
-      </mesh>
-      {hills.map((h, i) => (
-        <mesh key={i} position={[h.x, -3 + h.h / 2, h.z]} material={h.far ? mats.far : mats.mid}>
-          <coneGeometry args={[h.h * 0.7, h.h, 7]} />
-        </mesh>
-      ))}
+      <mesh geometry={parts.ground} material={parts.groundMat} position={[0, -3, -6]} receiveShadow />
+      <FieldGrass blades={grassBlades()} palette={VALLEY_PALETTE} sun={VALLEY_SUN} sunCol="#e8e0cc" amb="#a8b4c4" fadeNear={30} fadeFar={46} />
+      <mesh geometry={parts.far} material={parts.farMat} />
+      <mesh geometry={parts.mid} material={parts.midMat} />
       <MagicCircle radius={9} position={[0, 12, -25]} vertical intensity={0.35} spin={0.3} />
       <Sparkles count={150} scale={[30, 12, 8]} position={[0, 5, -2]} size={3} color="#fff6c8" speed={0.3} />
     </group>

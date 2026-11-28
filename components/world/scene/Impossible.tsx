@@ -30,7 +30,8 @@ import { orreryHint } from "./OrreryRoom";
 import { nearColorStation } from "@/lib/world/colorTheory";
 import { colorHint } from "./PrismHall";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Outlines, Sparkles, useTexture } from "@react-three/drei";
+import { Sparkles, useTexture } from "@react-three/drei";
+import { Outlines } from "../fx/Outlines";
 import { Label3D } from "../ui/Labels";
 import { AnamorphSculpture } from "./AnamorphSculpture";
 import { PoincareFloor } from "./PoincareFloor";
@@ -216,36 +217,10 @@ export function Impossible() {
     const pl = useWorld.getState().player;
     SPACE.v = pl.z < BOOTH.z + BOOTH.d / 2 - 0.2 && insideRoomVolume(pl.x - ROOM.x, Math.max(1, pl.y + 1), pl.z - ROOM.z) ? "hall" : "court";
     if (process.env.NODE_ENV !== "production") (window as unknown as { __imp: unknown }).__imp = { gl, scene, SPACE };
-    if (!hall.current) return;
-    // Cảnh vẽ qua EffectComposer vào render target (không gian màu tuyến tính) → biên dịch với một RT đang gắn,
-    // nếu không khoá chương trình (outputColorSpace / toneMapping) sẽ lệch và vẫn phải biên dịch lại khi vào.
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-    const prev = gl.getRenderTarget();
-    // Khởi động: vẽ một khung ẩn có cả phòng (tắt cắt frustum) → tải sẵn buffer/texture lên GPU, liên kết chương trình
-    const culled: THREE.Object3D[] = [];
-    hall.current.traverse((o) => {
-      if (o.frustumCulled) {
-        o.frustumCulled = false;
-        culled.push(o);
-      }
-    });
-    // compile()/render() chỉ duyệt vật thể đang hiện → tạm hiện mọi thứ ẩn bên trong (các đích đến, cửa chớp…)
-    const hidden: THREE.Object3D[] = [];
-    hall.current.traverse((o) => {
-      if (!o.visible) {
-        hidden.push(o);
-        o.visible = true;
-      }
-    });
-    hall.current.visible = true;
-    gl.setRenderTarget(rt);
-    gl.compile(scene, camera);
-    gl.render(scene, camera);
-    gl.setRenderTarget(prev);
-    hall.current.visible = SPACE.v === "hall";
-    culled.forEach((o) => (o.frustumCulled = true));
-    hidden.forEach((o) => (o.visible = false));
-    rt.dispose();
+    // Biên dịch sẵn + tải buffer / texture của phòng (kể cả nhánh ẩn) do PrewarmShaders lo: biên dịch SONG SONG đúng biến thể RT
+    // của EffectComposer rồi vẽ khởi động từng lô trong lúc màn chờ còn che (fx/warmCompile). Trước đây gl.compile + gl.render
+    // đồng bộ ngay trong layout effect → three chặn luồng chính tới khi MỌI shader dịch xong (Iris Xe, bộ đệm shader trống:
+    // 4,8 s biên dịch đồng bộ SAU khi màn chờ đã tắt, khung dài nhất 11 s — docs/ai-reviews/perf/SMOOTHNESS.md).
   }, [gl, scene, camera]);
   useFrame(() => {
     const p = useWorld.getState().player;

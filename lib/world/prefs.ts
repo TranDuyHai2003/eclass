@@ -1,0 +1,149 @@
+/**
+ * Tuỳ chọn người chơi ngoài đồ hoạ (thuần — chạy được trong test): hiển thị, điều khiển, trợ năng + BẢNG PHÍM duy nhất
+ * (bảng phím tắt `?` sinh từ đây; test kiểm không trùng phím). Store: components/world/ui/prefs.ts (localStorage "world.prefs").
+ */
+import type { L } from "./i18n";
+
+export interface Prefs {
+  /** ẩn mọi chữ trên đầu vật (tên NPC / người chơi, biển trạm, nhãn công thức) */
+  hideLabels: boolean;
+  /** hiện gợi ý (phím trên nút, gợi ý bay / ống nhòm, mục tiêu nhiệm vụ chi tiết, toast điều khiển) */
+  guide: boolean;
+  /** đã xem thẻ hướng dẫn đầu game */
+  tutDone: boolean;
+  /** độ nhạy chuột / vuốt (nhân) 0,3…3 */
+  sens: number;
+  invertY: boolean;
+  /** góc nhìn cơ bản (độ) */
+  fov: number;
+  /** cường độ rung máy quay 0…1 */
+  shake: number;
+  /** cường độ chớp / khung chấn toàn màn hình 0…1 */
+  flash: number;
+  /** cỡ giao diện 0,8…1,3 */
+  uiScale: number;
+  /** khu vực lần chơi trước (gợi ý "Tiếp tục") */
+  lastScene: string;
+  /** thẻ mặt chibi trên nhân vật: tắt / che mặt (mặt nạ giấy) / trước ngực / trên đầu */
+  face: FaceSpot;
+  /** giữ thẻ mặt trong chế độ chụp ảnh */
+  facePhoto: boolean;
+  /** bảng đo tơ nhện (L, chu kỳ, vận tốc đáy + thử thách) */
+  ropeHud: boolean;
+}
+
+export type FaceSpot = "off" | "mask" | "chest" | "above";
+export const FACE_SPOTS: readonly FaceSpot[] = ["off", "mask", "chest", "above"];
+
+export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, uiScale: 1, lastScene: "", face: "off", facePhoto: false, ropeHud: false };
+
+export const LIMITS = {
+  sens: [0.3, 3],
+  fov: [35, 75],
+  shake: [0, 1],
+  flash: [0, 1],
+  uiScale: [0.8, 1.3],
+} as const;
+
+const num = (v: unknown, [lo, hi]: readonly [number, number], d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
+const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+
+/** Đọc dữ liệu đã lưu: giá trị sai kiểu / ngoài khoảng → kẹp hoặc lấy mặc định; khoá lạ bị bỏ */
+export function sanitizePrefs(raw: unknown): Prefs {
+  const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const d = DEFAULT_PREFS;
+  return {
+    hideLabels: bool(v.hideLabels, d.hideLabels),
+    guide: bool(v.guide, d.guide),
+    tutDone: bool(v.tutDone, d.tutDone),
+    sens: num(v.sens, LIMITS.sens, d.sens),
+    invertY: bool(v.invertY, d.invertY),
+    fov: Math.round(num(v.fov, LIMITS.fov, d.fov)),
+    shake: num(v.shake, LIMITS.shake, d.shake),
+    flash: num(v.flash, LIMITS.flash, d.flash),
+    uiScale: num(v.uiScale, LIMITS.uiScale, d.uiScale),
+    lastScene: typeof v.lastScene === "string" && /^[a-z]{2,12}$/.test(v.lastScene) ? v.lastScene : d.lastScene,
+    face: FACE_SPOTS.includes(v.face as FaceSpot) ? (v.face as FaceSpot) : d.face,
+    facePhoto: bool(v.facePhoto, d.facePhoto),
+    ropeHud: bool(v.ropeHud, d.ropeHud),
+  };
+}
+
+/** Xoay máy quay từ độ dời chuột / ngón: [dYaw, dPitch] theo độ nhạy + đảo trục Y */
+export function lookDelta(dx: number, dy: number, k: number, p: Pick<Prefs, "sens" | "invertY">): [number, number] {
+  const kk = k * p.sens;
+  return [dx * kk, (p.invertY ? -dy : dy) * kk];
+}
+
+// ───────────── Bảng phím ─────────────
+export type BindGroup = "move" | "combat" | "world" | "ui";
+export interface KeyBind {
+  id: string;
+  /** phím hiển thị (một phím có thể có nhiều cách bấm) */
+  keys: string[];
+  group: BindGroup;
+  label: L;
+  /** chỉ ở cảnh / tình huống riêng (cùng phím được dùng lại ở chỗ khác không đụng nhau) */
+  scope?: "global" | "vault" | "expanse" | "valley";
+}
+
+export const KEYBINDS: KeyBind[] = [
+  { id: "move", keys: ["W", "A", "S", "D"], group: "move", label: { en: "Move", vi: "Di chuyển" } },
+  { id: "arrows", keys: ["↑", "←", "↓", "→"], group: "move", label: { en: "Move (arrows)", vi: "Di chuyển (mũi tên)" } },
+  { id: "jump", keys: ["Space"], group: "move", label: { en: "Jump · press again in the air to glide", vi: "Nhảy · bấm lần nữa trên không để lượn" } },
+  { id: "dodge", keys: ["Shift"], group: "move", label: { en: "Tap: dodge · hold: run", vi: "Nhấn: né · giữ: chạy" } },
+  { id: "look", keys: ["Mouse"], group: "move", label: { en: "Look around (click the scene to lock the cursor)", vi: "Nhìn quanh (bấm vào cảnh để khoá chuột)" } },
+  { id: "zoom", keys: ["Wheel"], group: "move", label: { en: "Camera distance", vi: "Khoảng cách máy quay" } },
+  { id: "grapple", keys: ["V"], group: "move", label: { en: "Web line · tap: zip to the anchor · hold: swing", vi: "Tơ nhện · chạm: kéo tới điểm bám · giữ: đu" } },
+  { id: "attack", keys: ["LMB"], group: "combat", label: { en: "Attack combo · hold = charged", vi: "Chuỗi đòn · giữ = tụ lực" } },
+  { id: "alt", keys: ["RMB"], group: "combat", label: { en: "Dodge / aim (bow)", vi: "Né / ngắm (cung)" } },
+  { id: "skill", keys: ["E"], group: "combat", label: { en: "Skill", vi: "Kỹ năng" } },
+  { id: "burst", keys: ["Q"], group: "combat", label: { en: "Burst", vi: "Tuyệt kỹ" } },
+  { id: "weapon", keys: ["R"], group: "combat", label: { en: "Switch weapon", vi: "Đổi vũ khí" } },
+  { id: "tune", keys: ["X"], group: "combat", label: { en: "Tune weapon parameter", vi: "Chỉnh tham số vũ khí" } },
+  { id: "moves", keys: ["H"], group: "combat", label: { en: "Moveset card", vi: "Thẻ thế võ" } },
+  { id: "sigil", keys: ["T"], group: "combat", label: { en: "Draw a sigil", vi: "Vẽ phù chú" } },
+  { id: "interact", keys: ["F"], group: "world", label: { en: "Interact / talk", vi: "Tương tác / trò chuyện" } },
+  { id: "scope", keys: ["Z"], group: "world", label: { en: "Binoculars", vi: "Ống nhòm" } },
+  { id: "emotes", keys: ["G"], group: "world", label: { en: "Emotes", vi: "Động tác" } },
+  { id: "bag", keys: ["B", "I"], group: "world", label: { en: "Bag", vi: "Túi đồ" } },
+  { id: "archive", keys: ["J"], group: "world", label: { en: "Archive of Theorems", vi: "Thư khố Định lý" } },
+  { id: "labels", keys: ["L"], group: "ui", label: { en: "Hide / show overhead text", vi: "Ẩn / hiện chữ trên đầu" } },
+  { id: "photo", keys: ["P"], group: "ui", label: { en: "Photo mode (hide all UI)", vi: "Chế độ chụp ảnh (ẩn giao diện)" } },
+  { id: "shot", keys: ["K"], group: "ui", label: { en: "Screenshot (PNG)", vi: "Chụp màn hình (PNG)" } },
+  { id: "help", keys: ["?", "F1"], group: "ui", label: { en: "Keys & gestures", vi: "Phím tắt & cử chỉ" } },
+  { id: "esc", keys: ["Esc"], group: "ui", label: { en: "Close panel / free the cursor", vi: "Đóng bảng / nhả chuột" } },
+  { id: "craft", keys: ["C"], group: "world", scope: "expanse", label: { en: "Crafting (Wonder Expanse)", vi: "Chế tạo (Vùng Kỳ quan)" } },
+];
+
+/** Cử chỉ cảm ứng (điện thoại) */
+export const TOUCH_GESTURES: { icon: "joystick" | "swipe" | "pinch" | "tap" | "buttons"; label: L }[] = [
+  { icon: "joystick", label: { en: "Left thumb stick: move (push to the edge to run)", vi: "Cần trái: di chuyển (đẩy sát mép để chạy)" } },
+  { icon: "swipe", label: { en: "Swipe the right side: look around", vi: "Vuốt nửa phải: nhìn quanh" } },
+  { icon: "pinch", label: { en: "Pinch with two fingers: camera distance", vi: "Chụm hai ngón: khoảng cách máy quay" } },
+  { icon: "tap", label: { en: "Tap the hand bubble: interact / talk", vi: "Chạm bong bóng bàn tay: tương tác / trò chuyện" } },
+  { icon: "buttons", label: { en: "Right-hand buttons: attack, skill, burst, jump, dodge, web line", vi: "Cụm nút bên phải: đánh, kỹ năng, tuyệt kỹ, nhảy, né, tơ nhện" } },
+];
+
+/** Chuẩn hoá phím để so trùng (không phân biệt hoa thường) */
+const norm = (k: string) => k.trim().toLowerCase();
+
+/** Các cặp trùng phím trong cùng phạm vi (global trùng với mọi phạm vi) — [phím, id1, id2] */
+export function findKeyConflicts(binds: readonly KeyBind[]): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  for (let i = 0; i < binds.length; i++)
+    for (let j = i + 1; j < binds.length; j++) {
+      const a = binds[i];
+      const b = binds[j];
+      const sa = a.scope ?? "global";
+      const sb = b.scope ?? "global";
+      if (sa !== "global" && sb !== "global" && sa !== sb) continue;
+      for (const k of a.keys) if (b.keys.some((x) => norm(x) === norm(k))) out.push([k, a.id, b.id]);
+    }
+  return out;
+}
+
+/** phím của một hành động (hiện trên nút: "(L)") */
+export function keyOf(id: string): string {
+  return KEYBINDS.find((b) => b.id === id)?.keys[0] ?? "";
+}

@@ -5,7 +5,8 @@
  * distant floating islands for depth, and blob contact shadows.
  */
 import { useMemo } from "react";
-import { Float, Outlines } from "@react-three/drei";
+import { Float } from "@react-three/drei";
+import { Outlines } from "../fx/Outlines";
 import * as THREE from "three";
 import { toonMaterial } from "../fx/shaders";
 

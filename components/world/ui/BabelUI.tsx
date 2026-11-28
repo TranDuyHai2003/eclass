@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { X, ChevronLeft, ChevronRight, Search, BookOpen, ArrowUp, ArrowDown, Home } from "lucide-react";
+import { PagedGrid } from "./Paged";
 import { useWorld } from "../store";
 import { ALPHABET, BOOK_DIGITS, PAGES, hexName, lines, normalize, pageAt, search, spineTitle, type Address } from "@/lib/world/babel";
 import { ENTRY_HEX, jumpToHex, openBabelUi, useBabel } from "../scene/babelState";
@@ -294,8 +295,14 @@ function Desk({ lang }: { lang: "vi" | "en" }) {
   return (
     <>
       <Head kicker={t(lang, "BÀN ĐỌC CỦA THỦ THƯ TỊNH", "TỊNH'S READING DESK")} title={t(lang, "Sách từ bên ngoài", "Books from outside")} lang={lang} />
-      <div className="w-babel__desk">
-        {DESK_TEXTS.map((d) => (
+      {/* thẻ sách chia trang (‹ chấm › / vuốt) — không cuộn */}
+      <PagedGrid
+        className="w-babel__desk2"
+        items={DESK_TEXTS}
+        min={240}
+        rows={1}
+        gap={10}
+        render={(d) => (
           <article key={d.id} className="w-babel__card">
             <h3>{d.title[lang]}</h3>
             <small>{d.by[lang]}</small>
@@ -314,8 +321,8 @@ function Desk({ lang }: { lang: "vi" | "en" }) {
               <Search /> {t(lang, "Tìm trang này trong Thư viện", "Find this page in the Library")}
             </button>
           </article>
-        ))}
-      </div>
+        )}
+      />
       <footer className="w-babel__bar">
         <span>{t(lang, "Văn bản phạm vi công cộng. Mọi trang của chúng — đã bỏ dấu — vốn đã nằm trên các kệ này.", "Public-domain texts. Every page of them — accents stripped — was already on these shelves.")}</span>
         <button

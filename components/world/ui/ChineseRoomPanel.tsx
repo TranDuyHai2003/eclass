@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { X, Delete, Send, RotateCcw } from "lucide-react";
+import { Pager } from "./Paged";
 import { useWorld } from "../store";
 import { SEAT, startRoom, submitAnswer, useCRoom } from "../scene/ChineseRoom";
 import { unlockNote } from "../story/quest";
@@ -115,8 +116,9 @@ function Work({ t, round, written, phase, wrong }: { t: T; round: number; writte
 
 function Reveal({ t }: { t: T }) {
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
+  // phần kết dài (bảng + 4 phản biện) → chia trang, không cuộn
   return (
-    <div className="w-cr__reveal">
+    <Pager k="reveal" className="w-cr__reveal">
       <p>
         <b>{t("Bây giờ mới xem bạn vừa nói gì:", "Now, here's what you just said:")}</b>
       </p>
@@ -172,6 +174,6 @@ function Reveal({ t }: { t: T }) {
         <RotateCcw />
         {t("Làm lại từ đầu", "Start again")}
       </button>
-    </div>
+    </Pager>
   );
 }

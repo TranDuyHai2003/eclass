@@ -5,11 +5,14 @@
  * - <Label3D> (inside the Canvas) registers an anchor object + text.
  * - <LabelProjector/> (inside the Canvas) projects anchors to screen each frame.
  * - <LabelLayer/> (outside the Canvas) provides the DOM container.
+ * "Ẩn chữ trên đầu" (phím L) / chế độ chụp ảnh (ui/prefs.ts): nhãn không được chiếu (đỡ CPU), số sát thương bay vẫn hiện
+ * (chế độ ảnh ẩn cả lớp bằng CSS). Ống nhòm vẫn chọn mục tiêu theo nhãn dù đang ẩn.
  */
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { SCOPE, useScope } from "../scope";
+import { PREFS } from "./prefs";
 
 type Variant = "default" | "small" | "warn" | "name" | "math";
 interface Entry {
@@ -43,7 +46,7 @@ export function LabelLayer() {
       container = null;
     };
   }, []);
-  return <div ref={ref} className="pointer-events-none absolute inset-0 z-[15] overflow-hidden" />;
+  return <div ref={ref} className="w-labels pointer-events-none absolute inset-0 z-[15] overflow-hidden" />;
 }
 
 /** Nhãn gắn vào một điểm trong cảnh; onEl cho phép cập nhật chữ/màu mỗi khung hình (không re-render) */
@@ -134,9 +137,15 @@ export function LabelProjector() {
     // ống nhòm: khoảng cách hiệu dụng = d / zoom (nhãn xa hiện ra khi phóng); nhãn gần tâm ngắm nhất = mục tiêu
     const zoom = SCOPE.zoom;
     const scoping = useScope.getState().on;
+    const hidden = PREFS.hidden;
     let best: string | null = null;
     let bestD = 0.14;
     for (const e of entries) {
+      // ẩn chữ: khỏi chiếu / ghi DOM (trừ khi ống nhòm cần tìm mục tiêu)
+      if (hidden && !scoping) {
+        setOp(e, "0");
+        continue;
+      }
       e.obj.getWorldPosition(P);
       const dist = P.distanceTo(C) / zoom;
       // xa quá tầm (và không đang ngắm ống nhòm — ống nhòm chọn mục tiêu theo mọi nhãn trong khung): khỏi chiếu / ghi DOM
@@ -152,7 +161,7 @@ export function LabelProjector() {
           best = e.el.textContent;
         }
       }
-      const visible = P.z < 1 && Math.abs(P.x) < 1.2 && Math.abs(P.y) < 1.2 && dist < e.maxDist && worldVisible(e.obj);
+      const visible = !hidden && P.z < 1 && Math.abs(P.x) < 1.2 && Math.abs(P.y) < 1.2 && dist < e.maxDist && worldVisible(e.obj);
       if (!visible) {
         setOp(e, "0");
         continue;

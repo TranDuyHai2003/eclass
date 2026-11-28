@@ -13,6 +13,8 @@ import type { IssuedChallenge, SubmitResult } from "@/lib/world/service";
 import { creatureHome } from "../scene/Hub";
 import { sfx } from "@/lib/world/sfx";
 import { WBackdrop, WChip, WPanel, motion } from "./kit";
+import { GamePanel, GpTabs, Hint, PagedGrid, Pager } from "./Paged";
+import { ChevronLeft, Info, Keyboard, Landmark, MapPin, Smile, Sparkles, Users } from "lucide-react";
 import { WONDERS, type WonderId } from "@/lib/world/wonders";
 import { EMOTES, EXPRESSIONS } from "../player/retarget";
 
@@ -27,51 +29,74 @@ export function Panel({ children, onClose, title, wide }: { children: React.Reac
 }
 
 // ───────────── Động tác & biểu cảm ─────────────
+// Bảng kiểu game: 2 thẻ (Động tác · Biểu cảm), lưới nút chia trang — không cuộn ở 844×390 / 390×844
 
 export function EmoteOverlay({ onClose }: { onClose: () => void }) {
   const t = useT();
   const lang = useLang();
   const emote = useWorld((s) => s.emote);
   const expression = useWorld((s) => s.expression);
+  const [tab, setTab] = useState<"moves" | "faces">("moves");
   return (
-    <Panel title={t("emotes")} onClose={onClose}>
-      <div className="mb-2 text-[11px] font-black uppercase tracking-widest text-[#ecd7a9]">{t("emoteMoves")}</div>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {EMOTES.map((e) => (
-          <button
-            key={e.id}
-            type="button"
-            data-on={emote === e.id}
-            onClick={() => {
-              sfx.click();
-              useWorld.setState({ emote: e.id, overlay: null });
-            }}
-            className="w-option px-2 py-2.5 text-sm font-black italic text-white"
-          >
-            {tr(lang, e.label)}
-          </button>
-        ))}
+    <GamePanel
+      title={t("emotes")}
+      icon={Smile}
+      onClose={onClose}
+      size="sm"
+      extra={
+        <GpTabs
+          value={tab}
+          onPick={setTab}
+          tabs={[
+            { id: "moves", label: t("emoteMoves") },
+            { id: "faces", label: t("emoteFaces") },
+          ]}
+        />
+      }
+    >
+      <div className="w-gp__pad">
+        {tab === "moves" ? (
+          <PagedGrid
+            items={EMOTES}
+            min={104}
+            rowH={46}
+            render={(e) => (
+              <button
+                key={e.id}
+                type="button"
+                data-on={emote === e.id}
+                onClick={() => {
+                  sfx.click();
+                  useWorld.setState({ emote: e.id, overlay: null });
+                }}
+                className="w-option w-emote"
+              >
+                {tr(lang, e.label)}
+              </button>
+            )}
+          />
+        ) : (
+          <PagedGrid
+            items={EXPRESSIONS}
+            min={104}
+            rowH={46}
+            render={(x) => (
+              <button key={x.id} type="button" data-on={expression === x.id} onClick={() => useWorld.setState({ expression: expression === x.id ? null : x.id })} className="w-option w-emote">
+                {tr(lang, x.label)}
+              </button>
+            )}
+          />
+        )}
+        <Hint id="emote" icon={Keyboard}>
+          {t("emoteHint")}
+        </Hint>
       </div>
-      <div className="mb-2 mt-4 text-[11px] font-black uppercase tracking-widest text-[#ecd7a9]">{t("emoteFaces")}</div>
-      <div className="flex flex-wrap gap-2">
-        {EXPRESSIONS.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            data-on={expression === x.id}
-            onClick={() => useWorld.setState({ expression: expression === x.id ? null : x.id })}
-            className="w-option px-3 py-1.5 text-sm font-bold text-white"
-          >
-            {tr(lang, x.label)}
-          </button>
-        ))}
-      </div>
-      <p className="mt-3 text-[11px] text-white/50">{t("emoteHint")}</p>
-    </Panel>
+    </GamePanel>
   );
 }
 
 // ───────────── Kỳ quan Toán học ─────────────
+// Chữ dài → trang (‹ chấm ›), không cuộn
 
 export function WonderOverlay({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -80,38 +105,33 @@ export function WonderOverlay({ onClose }: { onClose: () => void }) {
   if (!id || !WONDERS[id]) return null;
   const w = WONDERS[id];
   return (
-    <Panel title={tr(lang, w.name)} onClose={onClose}>
-      <motion.div initial="h" animate="s" variants={{ s: { transition: { staggerChildren: 0.08 } } }} className="flex flex-col gap-3">
-        {[
-          <div key="c" className="flex flex-wrap items-center gap-2">
+    <GamePanel title={tr(lang, w.name)} icon={Sparkles} onClose={onClose} tone={w.color}>
+      <div className="w-gp__pad">
+        <Pager k={id}>
+          <div className="w-wonder__chips">
             <WChip tone="gold">{t("wonderTitle")}</WChip>
             <WChip>{tr(lang, w.level)}</WChip>
-          </div>,
-          <p key="h" className="text-lg font-black italic" style={{ color: w.color }}>
+          </div>
+          <p className="w-wonder__hook" style={{ color: w.color }}>
             {tr(lang, w.hook)}
-          </p>,
-          <p key="s" className="text-sm leading-relaxed text-white/90">
-            {tr(lang, w.story)}
-          </p>,
-          <div key="q" className="rounded-xl bg-white/5 p-3 ring-1 ring-[#ecd7a9]/30">
-            <div className="mb-1 text-[11px] font-black uppercase tracking-widest text-[#ecd7a9]">{t("wonderQuestion")}</div>
-            <p className="text-sm text-white">{tr(lang, w.question)}</p>
-          </div>,
-          <div key="a" className="text-xs text-white/70">
-            <span className="font-black text-sky-200">{t("wonderSee")}: </span>
+          </p>
+          <p className="w-wonder__story">{tr(lang, w.story)}</p>
+          <div className="w-wonder__q">
+            <b>{t("wonderQuestion")}</b>
+            <p>{tr(lang, w.question)}</p>
+          </div>
+          <p className="w-wonder__see">
+            <MapPin /> <b>{t("wonderSee")}: </b>
             {tr(lang, w.seeAlso)}
-          </div>,
-        ].map((el) => (
-          <motion.div key={el.key} variants={{ h: { opacity: 0, x: -14 }, s: { opacity: 1, x: 0 } }}>
-            {el}
-          </motion.div>
-        ))}
-      </motion.div>
-    </Panel>
+          </p>
+        </Pager>
+      </div>
+    </GamePanel>
   );
 }
 
 // ───────────── Bảo tàng ─────────────
+// Hai thẻ (Hiện vật · Sinh vật Hồi âm); lưới thẻ gọn chia trang, chạm một hiện vật → trang chi tiết (dự đoán, năng lực, tự giải thích)
 
 export function MuseumOverlay({ onClose }: { onClose: () => void }) {
   const state = useWorld((s) => s.state);
@@ -120,6 +140,8 @@ export function MuseumOverlay({ onClose }: { onClose: () => void }) {
   const lang = useLang();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<"found" | "echoes">("found");
+  const [open, setOpen] = useState<string | null>(null);
   async function saveExplain(id: (typeof state.discoveries)[number]["id"]) {
     const r = await api.explain(id, drafts[id] ?? "");
     if (!r.success) return setMsg(r.error);
@@ -128,74 +150,111 @@ export function MuseumOverlay({ onClose }: { onClose: () => void }) {
     const st = await api.state();
     if (st.success) useWorld.setState({ state: st.data });
   }
+  const d = open ? state.discoveries.find((x) => x.id === open) : null;
+  const feral = state.creatures.filter((c) => c.state === "feral").length;
   return (
-    <Panel title={t("museum")} onClose={onClose} wide>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {state.discoveries.map((d) => {
-          const def = DISCOVERIES[d.id];
-          const found = d.stage && d.stage !== "hunch";
-          return (
-            <div key={d.id} className={`rounded-2xl p-3 ring-1 ${found ? "bg-amber-200/10 ring-amber-200/50" : "bg-white/5 ring-white/10"}`}>
-              <div className="mb-1 text-3xl">{found ? "✦" : "?"}</div>
-              <div className="text-sm font-black text-white">{found ? d.title : t("unfound")}</div>
-              <div className="mt-1 text-xs text-white/70">{found ? d.statement : tr(lang, def.teaser)}</div>
-              {d.stage && <div className="mt-2 inline-block rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-bold text-amber-200">{t(`stage_${d.stage}`)}</div>}
+    <GamePanel
+      title={t("museum")}
+      icon={Landmark}
+      onClose={onClose}
+      size="lg"
+      extra={
+        <GpTabs
+          value={tab}
+          onPick={(v) => (setTab(v), setOpen(null))}
+          tabs={[
+            { id: "found", label: lang === "vi" ? "Hiện vật" : "Exhibits" },
+            { id: "echoes", label: t("echoes"), badge: feral },
+          ]}
+        />
+      }
+    >
+      <div className="w-gp__pad">
+        {tab === "found" && !d && (
+          <PagedGrid
+            items={state.discoveries}
+            min={210}
+            rowH={96}
+            render={(x) => {
+              const def = DISCOVERIES[x.id];
+              const found = x.stage && x.stage !== "hunch";
+              return (
+                <button key={x.id} type="button" className={`w-exhibit ${found ? "is-found" : ""}`} onClick={() => (setOpen(x.id), setMsg(null))}>
+                  <span className="w-exhibit__ico">{found ? "✦" : "?"}</span>
+                  <span className="w-exhibit__txt">
+                    <b>{found ? x.title : t("unfound")}</b>
+                    <small>{found ? x.statement : tr(lang, def.teaser)}</small>
+                  </span>
+                  {x.stage && <i className="w-exhibit__stage">{t(`stage_${x.stage}`)}</i>}
+                </button>
+              );
+            }}
+          />
+        )}
+        {tab === "found" && d && (
+          <div className="w-exhibit-detail">
+            <button type="button" className="w-back" onClick={() => setOpen(null)}>
+              <ChevronLeft /> {lang === "vi" ? "Tất cả hiện vật" : "All exhibits"}
+            </button>
+            <Pager k={d.id}>
+              <h3 className="w-exhibit-detail__title">{d.stage && d.stage !== "hunch" ? d.title : t("unfound")}</h3>
+              {d.stage && <i className="w-exhibit__stage">{t(`stage_${d.stage}`)}</i>}
+              <p className="w-exhibit-detail__text">{d.stage && d.stage !== "hunch" ? d.statement : tr(lang, DISCOVERIES[d.id].teaser)}</p>
               {d.prediction && (
-                <div className="mt-2 text-[11px] text-white/60">
-                  {t("firstGuess")} <b className="text-white/80">{tr(lang, def.predictOptions.find((o) => o.id === d.prediction)?.label ?? { en: "", vi: "" })}</b>
-                </div>
+                <p className="w-exhibit-detail__meta">
+                  {t("firstGuess")} <b>{tr(lang, DISCOVERIES[d.id].predictOptions.find((o) => o.id === d.prediction)?.label ?? { en: "", vi: "" })}</b>
+                </p>
               )}
-              {found && <div className="mt-1 text-[11px] text-sky-200">{t("ability", { name: tr(lang, def.ability.name) })}</div>}
-              {found && (
-                <div className="mt-2">
-                  {d.explanation ? (
-                    <p className="rounded-lg bg-white/5 p-2 text-xs italic text-white/80">“{d.explanation}”</p>
-                  ) : (
-                    <>
-                      <textarea
-                        value={drafts[d.id] ?? ""}
-                        onChange={(e) => setDrafts((x) => ({ ...x, [d.id]: e.target.value }))}
-                        placeholder={t("explainPh")}
-                        className="h-16 w-full rounded-lg bg-white/10 p-2 text-xs text-white outline-none ring-1 ring-white/20 focus:ring-amber-200"
-                      />
-                      <button type="button" onClick={() => saveExplain(d.id)} className="mt-1 w-btn w-btn--gold w-btn--sm">
-                        {t("save")}
-                      </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      {msg && <p className="mt-2 text-sm font-bold text-amber-200">{msg}</p>}
-      <h3 className="mb-2 mt-5 text-sm font-black text-sky-200">{t("echoes")}</h3>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {state.creatures.map((c) => (
-          <div key={c.kc} className="flex items-center gap-3 rounded-2xl bg-white/5 p-2 ring-1 ring-white/10">
-            <div className="h-10 w-10 shrink-0 rounded-full" style={{ background: c.state === "wild" ? "#333" : `radial-gradient(circle at 35% 35%, #fff, ${c.color})`, boxShadow: c.state === "wild" ? "none" : `0 0 16px ${c.color}` }} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-black text-white">{c.state === "wild" ? "???" : c.creature}</div>
-              <div className="truncate text-[11px] text-white/60">{c.state === "wild" ? t("untamed") : c.name}</div>
-              {c.state !== "wild" && (
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
-                  <div className="h-full rounded-full" style={{ width: `${Math.round(c.recall * 100)}%`, background: c.state === "feral" ? "#ff5d7a" : c.color }} />
-                </div>
-              )}
-            </div>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${c.state === "feral" ? "bg-rose-500 text-white" : c.state === "fading" ? "bg-amber-300 text-indigo-950" : c.state === "tamed" ? "bg-emerald-300 text-emerald-950" : "bg-white/10 text-white/50"}`}>
-              {c.state === "wild" ? "—" : t(`st_${c.state}`)}
-            </span>
+              {d.stage && d.stage !== "hunch" && <p className="w-exhibit-detail__meta is-sky">{t("ability", { name: tr(lang, DISCOVERIES[d.id].ability.name) })}</p>}
+              {d.stage && d.stage !== "hunch" &&
+                (d.explanation ? (
+                  <p className="w-exhibit-detail__quote">“{d.explanation}”</p>
+                ) : (
+                  <div className="w-exhibit-detail__explain">
+                    <textarea value={drafts[d.id] ?? ""} onChange={(e) => setDrafts((x) => ({ ...x, [d.id]: e.target.value }))} placeholder={t("explainPh")} />
+                    <button type="button" onClick={() => saveExplain(d.id)} className="w-btn w-btn--gold w-btn--sm">
+                      {t("save")}
+                    </button>
+                  </div>
+                ))}
+              {msg && <p className="w-exhibit-detail__msg">{msg}</p>}
+            </Pager>
           </div>
-        ))}
+        )}
+        {tab === "echoes" && (
+          <>
+            <PagedGrid
+              items={state.creatures}
+              min={230}
+              rowH={58}
+              render={(c) => (
+                <div key={c.kc} className="w-echo">
+                  <span className="w-echo__orb" style={{ background: c.state === "wild" ? "#333" : `radial-gradient(circle at 35% 35%, #fff, ${c.color})`, boxShadow: c.state === "wild" ? "none" : `0 0 14px ${c.color}` }} />
+                  <span className="w-echo__txt">
+                    <b>{c.state === "wild" ? "???" : c.creature}</b>
+                    <small>{c.state === "wild" ? t("untamed") : c.name}</small>
+                    {c.state !== "wild" && (
+                      <span className="w-echo__bar">
+                        <i style={{ width: `${Math.round(c.recall * 100)}%`, background: c.state === "feral" ? "#ff5d7a" : c.color }} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={`w-echo__st is-${c.state}`}>{c.state === "wild" ? "—" : t(`st_${c.state}`)}</span>
+                </div>
+              )}
+            />
+            <Hint id="museum-echoes" icon={Info}>
+              {t("echoesNote")}
+            </Hint>
+          </>
+        )}
       </div>
-      <p className="mt-3 text-xs text-white/50">{t("echoesNote")}</p>
-    </Panel>
+    </GamePanel>
   );
 }
 
 // ───────────── Gương Hoá Thân ─────────────
+// Lưới chân dung chia trang (‹ chấm › / vuốt) thay lưới cuộn dài
 
 export function CharacterOverlay({ onClose }: { onClose: () => void }) {
   const avatar = useWorld((s) => s.avatar);
@@ -210,36 +269,37 @@ export function CharacterOverlay({ onClose }: { onClose: () => void }) {
     useWorld.getState().burst([p.x, 1, p.z], "#bfe8ff", 60);
   }
   return (
-    <Panel title={t("mirrorName")} onClose={onClose} wide>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {PLAYABLE.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => pick(a.id)}
-            className={`group relative overflow-hidden rounded-2xl text-left ring-2 transition hover:-translate-y-0.5 ${avatar === a.id ? "ring-amber-200" : "ring-white/10"}`}
-            style={{ background: `radial-gradient(90% 70% at 50% 30%, ${a.color}dd, transparent 70%), linear-gradient(170deg, ${a.color}88, #1e1b4b 75%)` }}
-          >
-            {/* chân dung dựng từ chính model VRM (Blender, không đổ bóng) */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={worldAsset(`portraits/avatar_${a.id}.webp`)}
-              alt=""
-              loading="lazy"
-              draggable={false}
-              className="block aspect-square w-full object-cover transition duration-300 group-hover:scale-[1.06]"
-              style={{ filter: `drop-shadow(0 0 14px ${a.color})` }}
-            />
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#140f30] via-[#140f30cc] to-transparent px-3 pb-2.5 pt-8">
-              <div className="text-base font-black leading-tight text-white">{a.name}</div>
-              <div className="text-[11px] leading-snug text-white/80">{a.tagline}</div>
-              {avatar === a.id && <div className="mt-0.5 text-[11px] font-black text-amber-200">{t("transforming")}</div>}
-            </div>
-          </button>
-        ))}
+    <GamePanel title={t("mirrorName")} icon={Users} onClose={onClose} size="lg">
+      <div className="w-gp__pad">
+        <PagedGrid
+          items={PLAYABLE}
+          min={128}
+          aspect={0.82}
+          maxCols={6}
+          sel={PLAYABLE.findIndex((a) => a.id === avatar)}
+          render={(a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => pick(a.id)}
+              className={`w-avatar ${avatar === a.id ? "is-on" : ""}`}
+              style={{ background: `radial-gradient(90% 70% at 50% 30%, ${a.color}dd, transparent 70%), linear-gradient(170deg, ${a.color}88, #1e1b4b 75%)` }}
+            >
+              {/* chân dung dựng từ chính model VRM (Blender, không đổ bóng) */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={worldAsset(`portraits/avatar_${a.id}.webp`)} alt="" loading="lazy" draggable={false} style={{ filter: `drop-shadow(0 0 14px ${a.color})` }} />
+              <span className="w-avatar__txt">
+                <b>{a.name}</b>
+                <small>{avatar === a.id ? t("transforming") : a.tagline}</small>
+              </span>
+            </button>
+          )}
+        />
+        <p className="w-gp__foot" title={t("avatarCredits")}>
+          {t("avatarCredits")}
+        </p>
       </div>
-      <p className="mt-3 text-[11px] text-white/50">{t("avatarCredits")}</p>
-    </Panel>
+    </GamePanel>
   );
 }
 

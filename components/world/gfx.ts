@@ -1,60 +1,43 @@
 "use client";
 /**
- * Cài đặt đồ hoạ & hiệu ứng (lưu localStorage). Bốn mức sẵn + chỉnh từng mục:
- *  scale      độ phân giải render (nhân với DPR của mức chất lượng) — điều chỉnh rẻ nhất cho máy yếu
- *  aa         khử răng cưa SMAA
+ * Cài đặt đồ hoạ & hiệu ứng (lưu localStorage "world.gfx"). Năm mức sẵn (Thấp / Vừa / Cao / Siêu / Đỉnh cao) + chỉnh từng mục.
+ * Danh sách mục, mức sẵn, chuyển đổi dữ liệu cũ: lib/world/gfxPresets.ts (thuần, có test).
+ *  scale / dprCap  độ phân giải render × trần DPR — điều chỉnh rẻ nhất cho máy yếu
+ *  aa / msaa  SMAA hậu kỳ / MSAA 4× trên ảnh cảnh
  *  bloom      quầng sáng HDR (mipmap blur)
- *  ao         che khuất môi trường thời gian thực (N8AO — SSAO thế hệ mới, có khử nhiễu)
- *  reflections  phản chiếu mặt phẳng (sàn gương Hư Không)
- *  godrays    tia sáng thể tích từ nguồn sáng mạnh (hố đen)
- *  dof        độ sâu trường ảnh kiểu bokeh (nền nhoà, nhân vật nét)
- *  shadows    bóng đổ thời gian thực (shadow map PCF mềm, khung bóng bám theo người chơi)
- *  grain      hạt phim + quang sai màu (chỉ ở phong cách siêu thực)
+ *  ao / aoHq  che khuất môi trường thời gian thực (N8AO)
+ *  reflections  phản chiếu mặt phẳng (hồ Quảng trường, sàn gương Hư Không)
+ *  godrays    tia sáng thể tích (hố đen)
+ *  dof        độ sâu trường ảnh kiểu bokeh
+ *  shadows / shadowHq  bóng đổ thời gian thực (1024² PCF / 2048² PCF mềm)
+ *  grain      hạt phim (siêu thực / Thư khố)
+ *  ink        viền mực hoạt hình
+ *  tone       Neutral / AgX
+ *  view       tầm nhìn (Vùng Kỳ quan: bán kính khối + địa hình xa; viền mực xa)
  *  vfx        mật độ hiệu ứng hạt: 0 thấp · 1 vừa · 2 cao
- *  fps        hiện bộ đếm khung hình
+ *  fpsCap / autoQ / fps / perf  giới hạn FPS · tự chỉnh chất lượng · bộ đếm FPS · bảng hiệu năng
  */
 import { create } from "zustand";
-import { useWorld, type Quality } from "./store";
+import { detectQuality, useWorld, type Quality } from "./store";
 import { capGfx } from "@/lib/world/perfGate";
+import { PRESET_TIER, presetAfter, presetGfx, sanitizeGfx, type Gfx, type PresetId } from "@/lib/world/gfxPresets";
 
-export type Preset = "low" | "medium" | "high" | "ultra" | "custom";
-export interface Gfx {
-  preset: Preset;
-  scale: number;
-  aa: boolean;
-  bloom: boolean;
-  ao: boolean;
-  reflections: boolean;
-  godrays: boolean;
-  dof: boolean;
-  shadows: boolean;
-  grain: boolean;
-  vfx: 0 | 1 | 2;
-  fps: boolean;
-}
-type Opts = Omit<Gfx, "preset" | "fps">;
-export const PRESETS: Record<Exclude<Preset, "custom">, Opts> = {
-  low: { scale: 0.75, aa: false, bloom: false, ao: false, reflections: false, godrays: false, dof: false, shadows: false, grain: false, vfx: 0 },
-  medium: { scale: 0.9, aa: true, bloom: true, ao: false, reflections: false, godrays: false, dof: false, shadows: false, grain: true, vfx: 1 },
-  // AO (N8AO) đắt nhất sau bóng đổ — chỉ bật ở mức Siêu (đo: GPU tích hợp tụt từ ~25 → ~2 FPS khi bật ở chất lượng "medium")
-  // tia sáng thể tích thêm một lượt toàn màn hình — chỉ ở mức Siêu
-  high: { scale: 1, aa: true, bloom: true, ao: false, reflections: true, godrays: false, dof: false, shadows: false, grain: true, vfx: 2 },
-  ultra: { scale: 1, aa: true, bloom: true, ao: true, reflections: true, godrays: true, dof: true, shadows: true, grain: true, vfx: 2 },
-};
-const PRESET_QUALITY: Record<Exclude<Preset, "custom">, Quality> = { low: "low", medium: "mid", high: "high", ultra: "high" };
+export type { Gfx, Preset, PresetId } from "@/lib/world/gfxPresets";
+export { PRESETS } from "@/lib/world/gfxPresets";
 const KEY = "world.gfx";
 
 function initial(): Gfx {
+  // Mặc định theo máy: điện thoại / máy yếu → Thấp; còn lại → Vừa (Cao / Siêu / Đỉnh cao bật tay)
+  // (đọc trực tiếp theo thiết bị — lúc nạp module, store.quality vẫn là mặc định "mid")
+  const q = typeof window === "undefined" ? "mid" : detectQuality();
+  const fallback: PresetId = q === "low" ? "low" : "medium";
   if (typeof window !== "undefined") {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (v && typeof v === "object" && typeof v.preset === "string") return { ...PRESETS.medium, fps: false, ...v } as Gfx;
+      if (v && typeof v === "object") return sanitizeGfx(v, fallback);
     } catch {}
   }
-  // Mặc định theo máy: điện thoại / máy yếu → Thấp; còn lại → Vừa (Cao / Siêu bật tay)
-  const q = typeof window === "undefined" ? "mid" : useWorld.getState().quality;
-  const p = q === "low" ? "low" : "medium";
-  return { preset: p, ...PRESETS[p], fps: false };
+  return presetGfx(fallback);
 }
 
 export const useGfx = create<Gfx>(() => initial());
@@ -69,18 +52,33 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(chosen ?? useGfx.getState()));
   } catch {}
 }
-export function applyPreset(p: Exclude<Preset, "custom">) {
+export function applyPreset(p: PresetId) {
   chosen = null; // người dùng chọn mức → bỏ trần tự động
   chosenQ = null;
-  useGfx.setState({ preset: p, ...PRESETS[p] });
-  useWorld.setState({ quality: PRESET_QUALITY[p] });
+  const cur = useGfx.getState();
+  // giữ các mục ngoài mức sẵn (FPS, giới hạn FPS, tự chỉnh…)
+  useGfx.setState({ ...presetGfx(p), fps: cur.fps, perf: cur.perf, fpsCap: cur.fpsCap, autoQ: cur.autoQ });
+  useWorld.setState({ quality: PRESET_TIER[p] });
   save();
 }
 export function setGfx(patch: Partial<Gfx>) {
-  const full = { ...patch, preset: patch.preset ?? (Object.keys(patch).every((k) => k === "fps") ? useGfx.getState().preset : "custom") };
+  const full = { ...patch, preset: presetAfter(chosen ?? useGfx.getState(), patch) };
   useGfx.setState(full);
   if (chosen) chosen = { ...chosen, ...full };
+  // tắt tự chỉnh khi đang bị hạ → trả ngay lựa chọn của người dùng
+  if (patch.autoQ === false && chosen) {
+    const back = chosen;
+    const q = chosenQ;
+    chosen = chosenQ = null;
+    useGfx.setState(back);
+    if (q) useWorld.setState({ quality: q });
+  }
   save();
+}
+/** hạ cờ đắt theo bậc (perfGate.capGfx) + MSAA / AO cao chỉ giữ ở bậc cao */
+function capped(g: Gfx, q: Quality): Gfx {
+  const c = capGfx(g, q);
+  return q === "high" ? c : { ...c, msaa: false, aoHq: false, shadowHq: false };
 }
 /**
  * PerformanceMonitor hạ chất lượng (FPS thấp kéo dài): hạ luôn các cờ đắt (phản chiếu, bóng, AO, DOF, tia thể tích, mật độ hiệu ứng)
@@ -90,7 +88,7 @@ export function autoDowngrade(q: Quality) {
   chosenQ ??= useWorld.getState().quality;
   chosen ??= useGfx.getState();
   useWorld.setState({ quality: q });
-  useGfx.setState(capGfx(chosen, q));
+  useGfx.setState(capped(chosen, q));
 }
 /** đang chạy dưới mức người dùng chọn do tự hạ */
 export const autoLowered = () => chosen !== null;
@@ -104,7 +102,12 @@ export function autoRaise() {
   if (next === chosenQ) {
     useGfx.setState(chosen);
     chosen = chosenQ = null;
-  } else useGfx.setState(capGfx(chosen, next));
+  } else useGfx.setState(capped(chosen, next));
+}
+/** Bậc chất lượng lúc vào game: theo mức người dùng đã chọn (trước đây luôn đoán theo máy → chọn "Cao" rồi tải lại vẫn chạy bậc vừa) */
+export function gfxTier(): Quality {
+  const g = useGfx.getState();
+  return g.preset === "custom" ? detectQuality() : PRESET_TIER[g.preset];
 }
 /** Hệ số mật độ hiệu ứng hạt theo cài đặt */
 export function vfxScale(): number {

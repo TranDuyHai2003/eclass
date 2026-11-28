@@ -18,3 +18,6 @@
 .w-witch__row { font-size: calc(var(--u) * 12px); color: #f4d9c1; text-shadow: 0 1px 2px #000; text-align: center; }
 .w-witch__row--dim { color: rgba(244, 217, 193, 0.75); font-size: calc(var(--u) * 11px); }
 @media (max-height: 430px) { .w-witch { top: calc(var(--pt) + var(--u) * 52px); } .w-witch__card svg { height: calc(var(--u) * 40px); } }
+/* gợi ý cách đánh = hướng dẫn → ẩn khi tắt "Hiện hướng dẫn"; màn dọc hẹp: thẻ gọn hơn, nằm dưới thanh nút */
+.w-root.no-guide .w-witch__tip { display: none !important; }
+@media (orientation: portrait) and (max-width: 600px) { .w-witch { width: min(240px, 60vw); top: calc(var(--pt) + 64px); } .w-witch__card svg { width: calc(var(--u) * 190px); height: calc(var(--u) * 40px); } }

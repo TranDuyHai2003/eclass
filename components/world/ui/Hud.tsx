@@ -10,23 +10,21 @@
  * the safe area (notches, rounded corners) via .w-hud padding.
  */
 import { memo, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Binoculars, BookOpen, Box, ChevronsRight, ChevronsUp, MonitorCog, Crosshair as Crosshair2, Hand, Home, Keyboard, Languages, Maximize2, Menu, Minimize2, Pickaxe, Repeat, Smile, Sparkles, Sword, Users, Volume2, VolumeX, Wind, X, type LucideIcon, Accessibility, Music } from "lucide-react";
-import { NameField } from "./NameField";
-import { Credit } from "./Credit";
-import { reduceMotion, setReduceMotion } from "../scene/siren/SirenGravity";
-import { setSirenVolume, sirenVolume } from "../scene/siren/sirenSynth";
+import { Binoculars, Box, ChevronsRight, ChevronsUp, Crosshair as Crosshair2, Hand, Home, Keyboard, Maximize2, Menu, Minimize2, Pickaxe, Repeat, Smile, Sparkles, Sword, Wind, X, type LucideIcon, Camera, Captions, CaptionsOff, Ellipsis, BookOpen, Info } from "lucide-react";
 import { useWorld, useT } from "../store";
 import { attackDown, attackUp, burst, cycleWeapon, dodge, jump, skill, useCombat, SKILL_CD, ENERGY_MAX, STAMINA_MAX, enemies, startAim, endAim, CHARGE_MS } from "../combat/combat";
 import { MOVESETS } from "@/lib/world/combo";
 import { togglePdxStyle, usePdxStyle } from "../scene/VoidHybrid";
-import { applyPreset, setGfx, useGfx, type Preset } from "../gfx";
+import { useGfx } from "../gfx";
+import { setPhoto, setPrefs, toggleLabels, usePrefs } from "./prefs";
+import { keyOf } from "@/lib/world/prefs";
 import { ZOOM_MAX, ZOOM_MIN, toggleScope, useScope, zoomBy } from "../scope";
 import { useFlight, useRings } from "../flight";
 import { LabCard } from "./LabCard";
 import { WEAPON_DEFS, useBag, type WeaponId } from "../combat/items";
 import { WaveWeaponHud } from "./WaveWeaponHud";
+import { useCompact } from "./Paged";
 import { BagButton, BagOverlay, PickupFeed, WeaponReveal } from "./Bag";
 import { SigilButton, SigilOverlay } from "./Sigil";
 import { ArchiveOverlay, QuestTracker } from "./Story";
@@ -34,10 +32,9 @@ import { useBossUi } from "../scene/Siren";
 import { ExpanseBossHud } from "../bosses/BossHud";
 import { netPeers, netStatus, onNet, samplePeer } from "../net";
 import { SPOTS } from "../scene/Hub";
-import { isSfxEnabled, setSfxEnabled } from "@/lib/world/sfx";
-import { AudioSettings } from "../audio/AudioSettings";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
+import { GrappleHud } from "../grapple/GrappleHud";
 
 /** Biểu tượng vũ khí (ảnh vẽ tay kiểu anime; lucide chỉ dùng khi ảnh chưa tải) */
 function WeaponGlyph({ id }: { id: WeaponId }) {
@@ -50,8 +47,7 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   const scene = useWorld((s) => s.scene);
   const overlay = useWorld((s) => s.overlay);
   const creatures = useWorld((s) => s.state.creatures);
-  const [menu, setMenu] = useState(false);
-  const [gfxOpen, setGfxOpen] = useState(false);
+  const labelsOff = usePrefs((s) => s.hideLabels);
   const scopeOn = useScope((s) => s.on);
   const vi = useWorld((s) => s.lang === "vi");
   const [bag, setBag] = useState(false);
@@ -69,7 +65,13 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       if ((e.key === "t" || e.key === "T") && !e.repeat && (["hub", "expanse", "siren"].includes(useWorld.getState().scene))) setSigil((v) => !v);
     };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    // Thư khố mở từ bảng Menu (ui/Settings.tsx)
+    const arc = () => setArchive(true);
+    window.addEventListener("world:archive", arc);
+    return () => {
+      window.removeEventListener("keydown", k);
+      window.removeEventListener("world:archive", arc);
+    };
   }, []);
   const [fs, setFs] = useState(false);
   useEffect(() => {
@@ -81,38 +83,72 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   const feral = creatures.filter((c) => c.state === "feral").length;
   const hidden = scene === "valley";
   void rootRef;
+  const compact = useCompact();
+  const [more, setMore] = useState(false);
+  // dải "sinh vật hoang dã": hiện ~6 s khi số tăng (hoặc lúc vào), chạm để tắt — không nằm lì đè lên màn chơi
+  const [feralToast, setFeralToast] = useState(false);
+  const feralSeen = useRef(0);
+  useEffect(() => {
+    if (feral > feralSeen.current) {
+      setFeralToast(true);
+      const id = window.setTimeout(() => setFeralToast(false), 6000);
+      feralSeen.current = feral;
+      return () => window.clearTimeout(id);
+    }
+    feralSeen.current = feral;
+    if (!feral) setFeralToast(false);
+  }, [feral]);
+  // nút phụ: hàng ngang trên máy tính, cột xổ xuống (⋯) trên điện thoại
+  const quick = (
+    <>
+      {scene !== "valley" && <RoundBtn icon={Smile} label={t("emotes")} onClick={() => useWorld.setState({ overlay: "emotes" })} />}
+      {scene !== "valley" && scene !== "babel" && <RoundBtn icon={Binoculars} label={vi ? "Ống nhòm (Z)" : "Binoculars (Z)"} onClick={() => toggleScope()} />}
+      {/* ngắm cảnh: ẩn chữ trên đầu (L) · chế độ chụp ảnh (P) */}
+      <RoundBtn icon={labelsOff ? CaptionsOff : Captions} active={labelsOff} label={`${labelsOff ? (vi ? "Hiện chữ trên đầu" : "Show overhead text") : vi ? "Ẩn chữ trên đầu" : "Hide overhead text"} (${keyOf("labels")})`} onClick={toggleLabels} />
+      <RoundBtn icon={Camera} label={`${vi ? "Chế độ chụp ảnh" : "Photo mode"} (${keyOf("photo")})`} onClick={() => setPhoto(true)} />
+      <RoundBtn icon={fs ? Minimize2 : Maximize2} label={t("fullscreen")} onClick={onFullscreen} />
+      {/* thoát game về trang chủ: tải lại trang đầy đủ để giải phóng WebGL / âm thanh */}
+      <RoundBtn
+        icon={Home}
+        label={vi ? "Thoát về trang chủ" : "Exit to home"}
+        onClick={() => {
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          window.location.assign("/home");
+        }}
+      />
+    </>
+  );
   return (
     <div className="w-hud">
       {!hidden && (
-        <div className="pointer-events-auto absolute left-[var(--pl)] top-[var(--pt)] flex flex-col items-start gap-[calc(var(--u)*6px)]">
-          <Minimap />
+        <div className="w-topleft pointer-events-auto">
+          <Minimap feral={scene === "hub" ? feral : 0} />
           <RealmChip readOnly={readOnly} />
           <QuestTracker />
         </div>
       )}
 
-      <div className="pointer-events-auto absolute right-[var(--pr)] top-[var(--pt)] flex items-center gap-[calc(var(--u)*8px)]">
+      {/* Thanh trên phải. Điện thoại (gọn): Túi · Menu · ⋯ (các nút còn lại xổ xuống thành cột) — không đè bản đồ nhỏ */}
+      <div className="w-topbar pointer-events-auto">
         {scene !== "valley" && <BagButton onOpen={() => setBag(true)} />}
-        {scene !== "valley" && <RoundBtn icon={Smile} label={t("emotes")} onClick={() => useWorld.setState({ overlay: "emotes" })} />}
-        {scene !== "valley" && scene !== "babel" && <RoundBtn icon={Binoculars} label={vi ? "Ống nhòm (Z)" : "Binoculars (Z)"} onClick={() => toggleScope()} />}
-        <RoundBtn icon={Menu} label={t("menu")} onClick={() => setMenu(true)} />
-        <RoundBtn icon={fs ? Minimize2 : Maximize2} label={t("fullscreen")} onClick={onFullscreen} />
-        {/* thoát game về trang chủ: tải lại trang đầy đủ để giải phóng WebGL / âm thanh */}
-        <RoundBtn
-          icon={Home}
-          label={vi ? "Thoát về trang chủ" : "Exit to home"}
-          onClick={() => {
-            if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-            window.location.assign("/home");
-          }}
-        />
+        {!compact && quick}
+        <RoundBtn icon={Menu} label={t("menu")} onClick={() => setPrefs({ settings: "menu" })} />
+        {compact && <RoundBtn icon={more ? X : Ellipsis} active={more} label={vi ? "Thêm" : "More"} onClick={() => setMore((v) => !v)} />}
+        <AnimatePresence>
+          {compact && more && (
+            <motion.div className="w-topbar__more" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }} onClick={() => setMore(false)}>
+              {quick}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
       <AnimatePresence>
-        {scene === "hub" && feral > 0 && !overlay && (
-          <motion.div key="feral" initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} className="w-banner absolute left-1/2 top-[calc(var(--pt)+var(--u)*52px)] -translate-x-1/2">
+        {scene === "hub" && feralToast && !overlay && (
+          // tự ẩn sau vài giây / chạm để tắt; số sinh vật hoang vẫn hiện thành chấm đỏ trên bản đồ nhỏ
+          <motion.button type="button" key="feral" initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} className="w-banner w-banner--alert pointer-events-auto" onClick={() => setFeralToast(false)}>
             <span>{t("feralBanner", { n: feral })}</span>
-          </motion.div>
+          </motion.button>
         )}
       </AnimatePresence>
 
@@ -137,20 +173,20 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       {scene === "siren" && <BossBar />}
       {scene === "expanse" && !overlay && <ExpanseBossHud />}
       <Crosshair />
+      {/* tơ nhện: nút cảm ứng + bảng đo (components/world/grapple) */}
+      <GrappleHud />
       <WeaponReveal />
       <AnimatePresence>{bag && <BagOverlay onClose={() => setBag(false)} />}</AnimatePresence>
       <AnimatePresence>{sigil && armed && <SigilOverlay onClose={() => setSigil(false)} />}</AnimatePresence>
       <AnimatePresence>{archive && <ArchiveOverlay onClose={() => setArchive(false)} />}</AnimatePresence>
-      <AnimatePresence>{menu && <MenuSheet onClose={() => setMenu(false)} onArchive={() => { setMenu(false); setArchive(true); }} onGraphics={() => { setMenu(false); setGfxOpen(true); }} />}</AnimatePresence>
-      <AnimatePresence>{gfxOpen && <GraphicsSheet onClose={() => setGfxOpen(false)} />}</AnimatePresence>
       <FpsMeter />
     </div>
   );
 }
 
-function RoundBtn({ icon: Icon, label, onClick, active }: { icon: LucideIcon; label: string; onClick: () => void; active?: boolean }) {
+function RoundBtn({ icon: Icon, label, onClick, active, extra }: { icon: LucideIcon; label: string; onClick: () => void; active?: boolean; extra?: boolean }) {
   return (
-    <motion.button type="button" whileTap={{ scale: 0.9 }} aria-label={label} title={label} onClick={onClick} className={`w-round ${active ? "w-round--on" : ""}`}>
+    <motion.button type="button" whileTap={{ scale: 0.9 }} aria-label={label} title={label} onClick={onClick} className={`w-round ${active ? "w-round--on" : ""} ${extra ? "w-round--extra" : ""}`}>
       <Icon strokeWidth={2.2} />
     </motion.button>
   );
@@ -158,7 +194,7 @@ function RoundBtn({ icon: Icon, label, onClick, active }: { icon: LucideIcon; la
 
 // ───────────── Minimap ─────────────
 
-function Minimap() {
+function Minimap({ feral = 0 }: { feral?: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const scene = useWorld((s) => s.scene);
   useEffect(() => {
@@ -272,6 +308,8 @@ function Minimap() {
     <div className="w-minimap">
       <canvas ref={cv} className="h-full w-full rounded-full" />
       <span className="w-minimap__n">N</span>
+      {/* sinh vật hoang dã: chấm đỏ có số (dải thông báo chỉ hiện lúc đầu) */}
+      {feral > 0 && <span className="w-minimap__alert">{feral}</span>}
     </div>
   );
 }
@@ -431,6 +469,7 @@ function FlightHud() {
     return () => window.clearInterval(id);
   }, [racing, finishedAt]);
   const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${((ms / 1000) % 60).toFixed(1).padStart(4, "0")}`;
+  const [hintOff, setHintOff] = useState(false);
   const justDone = finishedAt > 0 && now - finishedAt < 6000;
   return (
     <>
@@ -456,8 +495,9 @@ function FlightHud() {
           </motion.div>
         )}
       </AnimatePresence>
-      {enabled && (
-      <p className="w-fly__hint">
+      {enabled && !hintOff && (
+      // gợi ý bay: chạm để tắt (tắt hẳn mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn)
+      <button type="button" className="w-fly__hint pointer-events-auto" onClick={() => setHintOff(true)}>
         {soaring
           ? vi
             ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · Shift: tăng tốc · Space: gập cánh"
@@ -465,7 +505,8 @@ function FlightHud() {
           : vi
             ? "Nhảy rồi bấm nhảy lần nữa trên không để giang cánh bay"
             : "Jump, then press jump again in mid-air to spread your wings"}
-      </p>
+        <X size={12} className="ml-1.5 inline -translate-y-px opacity-60" />
+      </button>
       )}
       <div className={`w-fly__wind ${boost ? "is-on" : ""}`} />
     </>
@@ -534,12 +575,17 @@ function MovesetCard({ id, color, onClose }: { id: WeaponId; color: string; onCl
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
   const ms = MOVESETS[id];
   const vi = lang === "vi";
+  // luật Nhịp dài → sau nút (i), thẻ mặc định gọn
+  const [rule, setRule] = useState(false);
   return (
     <motion.div className="w-moves" style={{ ["--wc" as string]: color }} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} onPointerDown={(e) => e.stopPropagation()}>
       <div className="w-moves__head">
         <b>{vi ? "Thế võ" : "Moveset"}</b>
+        <button type="button" className={rule ? "is-on" : ""} onClick={() => setRule((v) => !v)} aria-label={vi ? "Luật Nhịp" : "Rhythm rules"}>
+          <Info size={15} />
+        </button>
         <button type="button" onClick={onClose} aria-label="close">
-          <X size={14} />
+          <X size={15} />
         </button>
       </div>
       <ol className="w-moves__chain">
@@ -557,14 +603,16 @@ function MovesetCard({ id, color, onClose }: { id: WeaponId; color: string; onCl
         <i>E</i> {ms.skill.name[lang]}
       </div>
       <div className="w-moves__row">
-        <i>Shift</i> {vi ? "Né — né sát lúc bị đánh = Khúc xạ thời gian" : "Dodge — dodge right before a hit = Time Refraction"}
+        <i>Shift</i> {vi ? "Né · sát đòn = Khúc xạ thời gian" : "Dodge · last-moment = Time Refraction"}
       </div>
       <p className="w-moves__tip">{ms.tip[lang]}</p>
+      {rule && (
       <p className="w-moves__rule">
         {vi
           ? "Nhịp: bấm nhát kế ngay khi vũ khí loé (sau mỗi nhát trúng) → +35% sát thương, nhát sau nhanh hơn; 3 Nhịp liền → nhát kết cường hoá. Bấm loạn ≥ 3 lần một nhát → mất Nhịp."
           : "Rhythm: press the next hit right as the weapon flashes (after each impact) → +35% damage, faster follow-up; 3 in a row → empowered finisher. Mashing ≥ 3 times in one hit breaks the Rhythm."}
       </p>
+      )}
     </motion.div>
   );
 }
@@ -608,7 +656,7 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 168px)", bottom: "calc(var(--u) * 14px)" }}>
         <SkillBtn icon={ChevronsRight} size={52} label={lang === "vi" ? "Né" : "Dodge"} keycap="Shift" onPress={dodge} />
       </div>
-      <div className="w-pad__slot" style={{ right: "calc(var(--u) * 166px)", bottom: "calc(var(--u) * 70px)" }}>
+      <div className="w-pad__slot" style={{ right: "calc(var(--u) * 166px)", bottom: "calc(var(--u) * 78px)" }}>
         <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={() => cycleWeapon(1)} className="w-weapon" aria-label={t("switchWeapon")} title={wp.name[lang as Lang] ?? wp.name.en}>
           <span className="w-weapon__inner">
             <Repeat strokeWidth={2.4} />
@@ -641,7 +689,9 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
       )}
       <AnimatePresence mode="popLayout">
         <motion.button key={weapon} type="button" onClick={() => setMoves((v) => !v)} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="w-weapon__name" title={lang === "vi" ? "Thế võ (H)" : "Moveset (H)"}>
-          {wp.name[lang as Lang] ?? wp.name.en}
+          {/* tên vũ khí + mở thẻ Thế võ — đặt TRÊN cụm nút (không đè nút Phép vẽ) */}
+          <BookOpen />
+          <span>{wp.name[lang as Lang] ?? wp.name.en}</span>
         </motion.button>
       </AnimatePresence>
       <AnimatePresence>{moves && MOVESETS[curId] && <MovesetCard id={curId} color={wp.color} onClose={() => setMoves(false)} />}</AnimatePresence>
@@ -736,7 +786,7 @@ function SkillBtn({
 function InteractPrompt({ onInteract }: { onInteract: () => void }) {
   const nearby = useWorld((s) => s.nearby);
   return (
-    <div className="pointer-events-none absolute left-[57%] top-[44%]">
+    <div className="w-prompt-at pointer-events-none absolute left-[57%] top-[44%]">
       <AnimatePresence>
         {nearby && (
           <motion.button
@@ -787,6 +837,8 @@ function DownVeil() {
 
 function ControlsToast() {
   const t = useT();
+  // thẻ hướng dẫn đang hiện thì nhường chỗ (cùng vị trí)
+  const guide = usePrefs((s) => s.guide && s.tut < 0);
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (!window.matchMedia("(pointer: fine)").matches) return;
@@ -796,91 +848,15 @@ function ControlsToast() {
   }, []);
   return (
     <AnimatePresence>
-      {show && (
-        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="w-toast absolute left-1/2 top-[calc(var(--pt)+var(--u)*96px)] -translate-x-1/2">
+      {show && guide && (
+        // chạm để tắt (tắt hẳn mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn)
+        <motion.button type="button" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onClick={() => setShow(false)} className="w-toast pointer-events-auto absolute left-1/2 top-[calc(var(--pt)+var(--u)*96px)] -translate-x-1/2">
           <Keyboard size={14} />
           {t("controlsHint")}
-        </motion.div>
+          <X size={13} className="shrink-0 opacity-60" />
+        </motion.button>
       )}
     </AnimatePresence>
-  );
-}
-
-// ───────────── Menu ─────────────
-
-/** Cài đặt đồ hoạ & hiệu ứng: 4 mức sẵn + từng tuỳ chọn (lưu trong máy) */
-function GraphicsSheet({ onClose }: { onClose: () => void }) {
-  const g = useGfx();
-  const vi = useWorld((s) => s.lang === "vi");
-  const L = (a: string, b: string) => (vi ? a : b);
-  const presets: { id: Exclude<Preset, "custom">; label: string }[] = [
-    { id: "low", label: L("Thấp", "Low") },
-    { id: "medium", label: L("Vừa", "Medium") },
-    { id: "high", label: L("Cao", "High") },
-    { id: "ultra", label: L("Siêu", "Ultra") },
-  ];
-  type Tk = "aa" | "bloom" | "ao" | "reflections" | "godrays" | "dof" | "shadows" | "grain" | "fps";
-  const toggles: { k: Tk; label: string; hint: string }[] = [
-    { k: "aa", label: L("Khử răng cưa (SMAA)", "Anti-aliasing (SMAA)"), hint: L("mép mịn", "smooth edges") },
-    { k: "bloom", label: L("Quầng sáng HDR", "HDR bloom"), hint: L("vật phát sáng toả quầng", "glowing objects halo") },
-    { k: "ao", label: L("Che khuất môi trường (N8AO)", "Ambient occlusion (N8AO)"), hint: L("khe, góc tối tự nhiên", "natural contact darkening") },
-    { k: "reflections", label: L("Phản chiếu mặt gương", "Planar reflections"), hint: L("sàn gương Hư Không", "Paradox Void mirror floor") },
-    { k: "godrays", label: L("Tia sáng thể tích", "Volumetric god rays"), hint: L("tia sáng từ hố đen", "rays from the black hole") },
-    { k: "dof", label: L("Độ sâu trường ảnh (bokeh)", "Depth of field (bokeh)"), hint: L("nền nhoà như ống kính", "lens-like background blur") },
-    { k: "shadows", label: L("Bóng đổ thời gian thực", "Real-time shadows"), hint: L("nặng nhất — máy mạnh", "heaviest — strong GPUs") },
-    { k: "grain", label: L("Hạt phim & quang sai", "Film grain & aberration"), hint: L("chất điện ảnh", "cinematic texture") },
-    { k: "fps", label: L("Hiện FPS", "Show FPS"), hint: L("đo khung hình / giây", "frames per second") },
-  ];
-  return (
-    <>
-      <motion.div className="pointer-events-auto absolute inset-0 bg-[#0b0f24]/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <motion.aside className="w-sheet pointer-events-auto" initial={{ x: "105%" }} animate={{ x: 0 }} exit={{ x: "105%" }} transition={{ type: "spring", stiffness: 380, damping: 36 }}>
-        <header className="w-sheet__head">
-          <span className="w-sheet__title">{L("Đồ hoạ & hiệu ứng", "Graphics & effects")}</span>
-          <button type="button" className="w-round w-round--sm" aria-label="close" onClick={onClose}>
-            <X strokeWidth={2.4} />
-          </button>
-        </header>
-        <nav className="w-sheet__body">
-          <div className="w-row w-row--col">
-            <span>{L("Mức chất lượng", "Quality preset")}</span>
-            <span className="w-seg w-seg--wide">
-              {presets.map((p) => (
-                <button key={p.id} type="button" className={g.preset === p.id ? "is-on" : ""} onClick={() => applyPreset(p.id)}>
-                  {p.label}
-                </button>
-              ))}
-            </span>
-            {g.preset === "custom" && <span className="w-gfx__hint">{L("Đang dùng tuỳ chỉnh riêng", "Using custom settings")}</span>}
-          </div>
-          <div className="w-row w-row--col">
-            <span>
-              {L("Độ phân giải render", "Render resolution")} · <b>{Math.round(g.scale * 100)}%</b>
-            </span>
-            <input type="range" min={50} max={100} step={5} value={Math.round(g.scale * 100)} onChange={(e) => setGfx({ scale: Number(e.target.value) / 100 })} className="w-gfx__range" />
-          </div>
-          <div className="w-row w-row--col">
-            <span>{L("Mật độ hiệu ứng hạt", "Particle density")}</span>
-            <span className="w-seg w-seg--wide">
-              {([0, 1, 2] as const).map((v) => (
-                <button key={v} type="button" className={g.vfx === v ? "is-on" : ""} onClick={() => setGfx({ vfx: v })}>
-                  {[L("Thấp", "Low"), L("Vừa", "Mid"), L("Cao", "High")][v]}
-                </button>
-              ))}
-            </span>
-          </div>
-          {toggles.map((o) => (
-            <button key={o.k} type="button" className="w-row" onClick={() => setGfx({ [o.k]: !g[o.k] })}>
-              <span className="w-gfx__lab">
-                {o.label}
-                <small>{o.hint}</small>
-              </span>
-              <span className={`w-switch ${g[o.k] ? "is-on" : ""}`} />
-            </button>
-          ))}
-        </nav>
-      </motion.aside>
-    </>
   );
 }
 
@@ -908,128 +884,6 @@ function FpsMeter() {
   }, [on]);
   if (!on) return null;
   return <div className={`w-fps ${fps < 30 ? "is-low" : fps < 50 ? "is-mid" : ""}`}>{fps} FPS</div>;
-}
-
-function MenuSheet({ onClose, onArchive, onGraphics }: { onClose: () => void; onArchive: () => void; onGraphics: () => void }) {
-  const t = useT();
-  const lang = useWorld((s) => s.lang);
-  const creatures = useWorld((s) => s.state.creatures);
-  const [sound, setSound] = useState(true);
-  useEffect(() => setSound(isSfxEnabled()), []);
-  const setLang = (l: Lang) => {
-    useWorld.setState({ lang: l });
-    try {
-      localStorage.setItem("world.lang", l);
-    } catch {}
-  };
-  return (
-    <>
-      <motion.div className="pointer-events-auto absolute inset-0 bg-[#0b0f24]/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <motion.aside
-        className="w-sheet pointer-events-auto"
-        initial={{ x: "105%" }}
-        animate={{ x: 0 }}
-        exit={{ x: "105%" }}
-        transition={{ type: "spring", stiffness: 380, damping: 36 }}
-      >
-        <header className="w-sheet__head">
-          <span className="w-sheet__title">{t("menu")}</span>
-          <button type="button" className="w-round w-round--sm" aria-label={t("close")} onClick={onClose}>
-            <X strokeWidth={2.4} />
-          </button>
-        </header>
-        <nav className="w-sheet__body">
-          <Link href="/home" className="w-row">
-            <Home />
-            <span>{t("home")}</span>
-          </Link>
-          <button type="button" className="w-row" onClick={onArchive}>
-            <BookOpen />
-            <span>{lang === "vi" ? "Thư khố Định lý" : "Archive of Theorems"}</span>
-          </button>
-          <button type="button" className="w-row" onClick={onGraphics}>
-            <MonitorCog />
-            <span>{lang === "vi" ? "Đồ hoạ & hiệu ứng" : "Graphics & effects"}</span>
-          </button>
-          <button
-            type="button"
-            className="w-row"
-            onClick={() => {
-              onClose();
-              useWorld.setState({ overlay: "guide" });
-            }}
-          >
-            <BookOpen />
-            <span>{lang === "vi" ? "Sổ tay Sảnh Bất Khả" : "Guidebook of the Impossible"}</span>
-          </button>
-          <button
-            type="button"
-            className="w-row"
-            onClick={() => {
-              onClose();
-              useWorld.setState({ overlay: "characters" });
-            }}
-          >
-            <Users />
-            <span>{t("characters")}</span>
-          </button>
-          <div className="w-row">
-            <Languages />
-            <span>{t("language")}</span>
-            <span className="w-seg">
-              {(["en", "vi"] as const).map((l) => (
-                <button key={l} type="button" className={lang === l ? "is-on" : ""} onClick={() => setLang(l)}>
-                  {l.toUpperCase()}
-                </button>
-              ))}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="w-row"
-            onClick={() => {
-              setSfxEnabled(!sound);
-              setSound(!sound);
-            }}
-          >
-            {sound ? <Volume2 /> : <VolumeX />}
-            <span>{t("sound")}</span>
-            <span className={`w-switch ${sound ? "is-on" : ""}`} />
-          </button>
-          <AudioSettings />
-          {/* đổi tên hiện trên đầu ngay trong game (gửi cho người khác qua net) */}
-          <div className="w-row w-row--col">
-            <NameField />
-          </div>
-          <MazeSettings />
-          <div className="w-row w-row--col">
-            <span className="flex items-center gap-2">
-              <BookOpen />
-              <span>{t("bestiary")}</span>
-            </span>
-            <span className="flex flex-wrap gap-1.5 pl-7">
-              {creatures.map((c) => (
-                <span
-                  key={c.kc}
-                  title={c.state === "wild" ? t("untamed") : `${c.creature} — ${c.name}`}
-                  className={`h-6 w-6 rounded-full ring-2 ${c.state === "feral" ? "animate-pulse ring-rose-400" : "ring-white/60"}`}
-                  style={{ background: c.state === "wild" ? "rgba(30,27,75,.6)" : `radial-gradient(circle at 35% 35%, #fff, ${c.color})`, opacity: c.state === "fading" ? 0.6 : 1 }}
-                />
-              ))}
-            </span>
-          </div>
-          <div className="w-row w-row--col">
-            <span className="flex items-center gap-2">
-              <Keyboard />
-              <span>{t("controls")}</span>
-            </span>
-            <span className="pl-7 text-[12px] leading-relaxed text-white/70">{t("controlsHint")}</span>
-          </div>
-          <Credit className="mt-3 pb-2" />
-        </nav>
-      </motion.aside>
-    </>
-  );
 }
 
 function BossBar() {
@@ -1110,52 +964,5 @@ function AimButton() {
       <Crosshair2 className="w-skill__icon" strokeWidth={2.2} />
       <span className="w-key">RMB</span>
     </motion.button>
-  );
-}
-
-/** Mê cung Hoạ âm: giảm chuyển động (máy quay giữ chân trời) + âm lượng nhạc cụ tổng hợp — chỉ hiện trong cảnh siren */
-function MazeSettings() {
-  const scene = useWorld((st) => st.scene);
-  const lang = useWorld((st) => st.lang);
-  const [rm, setRm] = useState(false);
-  const [vol, setVol] = useState(0.8);
-  useEffect(() => {
-    setRm(reduceMotion());
-    setVol(sirenVolume());
-  }, []);
-  if (scene !== "siren") return null;
-  return (
-    <>
-      <button
-        type="button"
-        className="w-row"
-        onClick={() => {
-          setReduceMotion(!rm);
-          setRm(!rm);
-        }}
-      >
-        <Accessibility />
-        <span>{lang === "vi" ? "Giảm chuyển động (giữ chân trời)" : "Reduce motion (keep horizon)"}</span>
-        <span className={`w-switch ${rm ? "is-on" : ""}`} />
-      </button>
-      <label className="w-row">
-        <Music />
-        <span>{lang === "vi" ? "Âm lượng mê cung" : "Labyrinth volume"}</span>
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          value={vol}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            setVol(v);
-            setSirenVolume(v);
-          }}
-          className="ml-auto w-28 accent-[#ecd7a9]"
-          aria-label={lang === "vi" ? "Âm lượng mê cung" : "Labyrinth volume"}
-        />
-      </label>
-    </>
   );
 }

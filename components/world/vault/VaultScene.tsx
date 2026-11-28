@@ -15,6 +15,7 @@ import { RemotePlayers } from "../scene/RemotePlayers";
 import { air, motion } from "../combat/combat";
 import { registerAction } from "../actions";
 import { sfx } from "@/lib/world/sfx";
+import { useRichSurfaces, type RichLook } from "../fx/richToon";
 import { impact, shockwave } from "../fx/Lensing";
 import { blockedFor, chamberOf, groundFor, spawnFor, stuckSeats, type ChamberId } from "@/lib/world/vault/run";
 import { graphById, locate, type KState } from "@/lib/world/vault/konigsberg";
@@ -303,9 +304,14 @@ function PingInput() {
   return null;
 }
 
+/** phòng đá: loang màu theo mảng, chân tường / cột sẫm chàm, viền ánh tinh vân tím (fx/richToon.ts) */
+const VAULT_RICH: RichLook = { k: 0.6, warm: [1.05, 1.0, 0.94], cool: [0.92, 0.95, 1.07], ground: 0, gradH: 3.2, base: [0.72, 0.74, 0.92], rim: [0.14, 0.1, 0.24] };
+
 export function Vault() {
+  const root = useRef<THREE.Group>(null);
   const avatar = useWorld((s) => s.avatar);
   const chamber = useVault((s) => viewChamber(s.run));
+  useRichSurfaces(root, VAULT_RICH, chamber);
   useEffect(() => mountVault(), []);
   useEffect(() => {
     const offs = [
@@ -396,7 +402,7 @@ export function Vault() {
     if (Math.abs(p.x) <= BEAM.half && Math.abs(p.z) <= BEAM.w && Math.abs(p.y - (BEAM.y - p.x * Math.tan(th))) < 0.8 && slideDir(th)) p.x = Math.max(-BEAM.half - 0.4, Math.min(BEAM.half + 0.4, p.x + slideDir(th) * slideSpeed(th) * Math.min(0.05, dt)));
   });
   return (
-    <group>
+    <group ref={root}>
       <VaultSky palette={SKIES[chamber]} />
       {chamber === "threshold" && <ThresholdRoom />}
       {chamber === "konigsberg" && <KonigsbergRoom />}

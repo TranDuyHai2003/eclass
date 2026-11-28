@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BarChart3, BookOpen, Clock3, CloudRain, Eye, EyeOff, Flame, Pause, Play, RotateCcw, Target, Users, VolumeX, X } from "lucide-react";
+import { Hint, useCompact } from "./Paged";
 import { useWorld } from "../store";
 import { PLANS, fmtClock, pause, reset, roomPhase, setPlan, soloView, start, tick, type PhaseView } from "@/lib/world/studyTimer";
 import { addBlock, addFocus, blockCounts, dayKey, dueReviews, goalRate, lastDays, logGoal, minutesOn, streak, totalMinutes, type GoalResult } from "@/lib/world/studyStats";
@@ -69,6 +70,11 @@ export function StudyPanel() {
   const [view, setView] = useState<PhaseView>(() => roomPhase(Date.now()));
   const [pres, setPres] = useState({ studying: 0, inRoom: 1 });
   const [open, setOpen] = useState(true);
+  // điện thoại: bảng mặc định thu gọn (chỉ đồng hồ + nút), chạm "Mở rộng" để xem mục tiêu / âm nền / thống kê
+  const compact = useCompact();
+  useEffect(() => {
+    if (compact) setOpen(false);
+  }, [compact]);
   const [hint, setHint] = useState<number | null>(null);
   const acc = useRef({ pending: 0, block: 0, cycle: -1, phase: "focus" as string, savedAt: 0 });
   const goalRef = useRef<HTMLInputElement>(null);
@@ -291,11 +297,10 @@ export function StudyPanel() {
                       />
                     </label>
                     {seat === null ? (
-                      <p className="w-study__muted mt-2">
-                        <BookOpen size={12} className="mr-1 inline -translate-y-px" />
+                      <Hint id="study-sit" icon={BookOpen} className="mt-2">
                         {T("Đi tới một ghế trống, bấm F để ngồi học.", "Walk to a free chair and press F to sit.")}
                         {hint !== null ? T(` Gợi ý: chỗ ${hint + 1}.`, ` Suggested: seat ${hint + 1}.`) : ""}
-                      </p>
+                      </Hint>
                     ) : (
                       <p className="w-study__muted mt-2">
                         {T("Cất điện thoại ra xa, bật Không làm phiền. Bước đi hoặc bấm F để đứng dậy.", "Put your phone away, turn on Do Not Disturb. Move or press F to stand up.")}{" "}

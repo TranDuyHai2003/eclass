@@ -10,7 +10,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Outlines } from "@react-three/drei";
+import { Outlines } from "../fx/Outlines";
 import { toonMaterial } from "../fx/shaders";
 import { timeScale } from "../store";
 

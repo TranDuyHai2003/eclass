@@ -48,3 +48,19 @@
 .w-cr__replies > div { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px !important; border-radius: 8px !important; background: rgba(255, 255, 255, 0.5) !important; border-left: 3px solid #8c2f2f !important; font-size: 13px; line-height: 1.5; }
 .w-cr__replies b { color: #8c2f2f; }
 .w-cr__think { font-style: italic; color: #6a3f1f; }
+/* màn nhỏ: bàn làm việc + sách quy tắc gọn lại để cả ván vừa một khung (không cuộn); phần kết chia trang */
+@media (max-height: 500px), (orientation: portrait) and (max-width: 600px) {
+  .w-cr__work { gap: 8px; }
+  .w-cr__desk { gap: 5px; }
+  .w-cr__slip, .w-cr__answer { min-height: 40px; padding: 3px 8px !important; }
+  .w-cr__slip span, .w-cr__answer span { font-size: 24px; }
+  .w-cr__tile { width: 40px; height: 40px; font-size: 22px; }
+  .w-cr__book { padding: 5px 8px !important; gap: 1px; }
+  .w-cr__rule { font-size: 15px; padding: 1px 0 !important; }
+  .w-cr__btn { height: 38px; }
+}
+.w-cr:has(.w-cr__reveal) { height: min(62vh, 600px); overflow: hidden !important; }
+@media (max-height: 500px) { .w-cr:has(.w-cr__reveal) { height: calc(100dvh - 12px); } }
+@media (orientation: portrait) and (max-width: 600px) { .w-cr:has(.w-cr__reveal) { height: calc(100dvh - 90px); } }
+.w-pg.w-cr__reveal .w-pg__in > * + * { margin-top: 8px !important; }
+.w-pg.w-cr__reveal { --gp: #8c2f2f; }

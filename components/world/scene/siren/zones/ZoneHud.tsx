@@ -11,6 +11,7 @@ import { LAYER_NAME, ZONE_DEFS, ZONE_DOORS, DOOR_BY_ID, zoneEdges, type ZoneId }
 import { t as tt } from "@/lib/world/i18n";
 import { useWorld } from "../../../store";
 import { ZONE_RT, useZones } from "./zoneRuntime";
+import { useLabelsHidden, usePhoto } from "../../../ui/prefs";
 
 const CSS = `
 .zn-map{position:absolute;left:max(10px,env(safe-area-inset-left));top:34%;width:178px;pointer-events:none;z-index:5;
@@ -32,6 +33,7 @@ const CSS = `
 .zn-hint{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 132px);transform:translateX(-50%);max-width:min(560px,86vw);text-align:center;
   pointer-events:none;z-index:6;padding:7px 14px !important;border-radius:10px !important;background:rgba(243,230,207,.94);color:#20172c;
   font:700 13px/1.35 system-ui,sans-serif;box-shadow:0 3px 0 #20172c;transition:opacity .5s}
+@media (orientation:portrait) and (max-width:600px){.zn-map{top:auto;bottom:calc(env(safe-area-inset-bottom) + 300px);width:132px;padding:6px 8px !important}.zn-map svg{width:116px;height:76px}.zn-compass{top:calc(env(safe-area-inset-top) + 200px)}}
 @media (max-height:480px){.zn-map{top:auto;bottom:calc(env(safe-area-inset-bottom) + 92px);width:150px}.zn-compass{height:48px}.zn-compass{top:calc(env(safe-area-inset-top) + 48px)}.zn-hint{bottom:calc(env(safe-area-inset-bottom) + 96px)}}
 `;
 
@@ -52,6 +54,9 @@ function HudView() {
   const visited = useZones((s) => s.visited);
   const hint = useZones((s) => s.hint);
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
+  // ẩn chữ trên đầu (L) → bỏ la bàn cửa / mốc (nhãn chỉ hướng); chế độ chụp ảnh → ẩn cả HUD khu
+  const labelsOff = useLabelsHidden();
+  const photo = usePhoto();
   const title = useRef<HTMLDivElement>(null);
   const hintEl = useRef<HTMLDivElement>(null);
   const def = ZONE_DEFS[zone];
@@ -73,9 +78,9 @@ function HudView() {
     const id = setTimeout(() => (el.style.opacity = "0"), 4200);
     return () => clearTimeout(id);
   }, [hint]);
-  const marks = zone === "hub" ? [] : [...ZONE_DOORS[zone].map((d) => ({ key: d.id, x: d.x, z: d.z, text: `⟶ ${d.name[lang]}`, lm: false })), { key: "lm", x: def.landmark.at[0], z: def.landmark.at[2], text: `◆ ${def.landmark.name[lang]}`, lm: true }];
+  const marks = zone === "hub" || labelsOff ? [] : [...ZONE_DOORS[zone].map((d) => ({ key: d.id, x: d.x, z: d.z, text: `⟶ ${d.name[lang]}`, lm: false })), { key: "lm", x: def.landmark.at[0], z: def.landmark.at[2], text: `◆ ${def.landmark.name[lang]}`, lm: true }];
   return (
-    <>
+    <div style={photo ? { display: "none" } : undefined}>
       <style>{CSS}</style>
       <div className="zn-map">
         <b>{def.name[lang]}</b>
@@ -123,7 +128,7 @@ function HudView() {
       <div className="zn-hint" ref={hintEl} style={{ opacity: 0 }}>
         {hint?.text ?? ""}
       </div>
-    </>
+    </div>
   );
 }
 

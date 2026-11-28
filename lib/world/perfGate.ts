@@ -58,7 +58,7 @@ export function capGfx<T extends GfxFlags>(g: T, q: Tier): T {
 
 /**
  * DPR render dễ đoán: DPR thiết bị kẹp trong khoảng của mức chất lượng, KHÔNG vượt DPR thật của màn hình (không siêu lấy mẫu
- * trên laptop DPR 1 — trừ khi superSample, dành cho mức Cao), rồi mới nhân hệ số người dùng (scale) × độ phân giải động (drs).
+ * trên laptop DPR 1 — trừ khi superSample: mức Siêu / Đỉnh cao, gfxPresets.superSample), rồi mới nhân hệ số người dùng (scale) × độ phân giải động (drs).
  * Trước đây khoảng [lo, hi] bị nhân scale·drs TRƯỚC khi kẹp → với DPR 1,25 và drs 0,75–1 kết quả vẫn 1,25 (độ phân giải động
  * không có tác dụng), còn màn DPR 1 ở mức vừa lại vẽ 1,25× (thừa 56% điểm ảnh).
  */
@@ -165,4 +165,20 @@ export function outlineOn(dist: number, wasOn: boolean, npc: boolean, q: Tier): 
 /** còn dấu chân nào chưa tan hẳn không (dấu mới nhất in lúc `newest`, tan trong `lifeMs`) */
 export function printsAlive(newest: number, now: number, lifeMs: number): boolean {
   return now - newest < lifeMs;
+}
+
+// ───────────── Việc rải theo ngân sách thời gian mỗi khung ─────────────
+/**
+ * Lấy việc từ đầu hàng đợi và chạy cho tới khi hết ngân sách `budgetMs` (luôn chạy ít nhất MỘT việc để hàng đợi tiến lên).
+ * Trả số việc đã chạy. Dùng cho việc đẩy texture lên GPU lúc vào cảnh (PrewarmShaders) — trước đây cố định 3 / khung:
+ * 3 texture 2048² có thể tốn vài chục ms một khung, còn texture nhỏ thì đi quá chậm.
+ */
+export function drainWithin<T>(queue: T[], budgetMs: number, run: (item: T) => void, now: () => number = () => performance.now()): number {
+  const t0 = now();
+  let n = 0;
+  while (queue.length && (n === 0 || now() - t0 < budgetMs)) {
+    run(queue.shift() as T);
+    n++;
+  }
+  return n;
 }

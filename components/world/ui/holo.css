@@ -84,3 +84,19 @@
 .w-holo__engage:disabled i { display: none; }
 @keyframes holo-shine { to { left: 120%; } }
 @media (prefers-reduced-motion: reduce) { .w-holo__scan, .w-holo__scan::after, .m-sweep, .g-spin, .g-spin-x, .g-pulse, .g-draw, .w-holo__engage i { animation: none !important; } }
+/* màn thấp (điện thoại ngang): bản đồ dùng trọn chiều cao còn lại, nút nhỏ lại để nhãn không đè nhau; dọc: bản đồ trên, thông tin dưới */
+@media (max-height: 460px) {
+  .w-holo__head { padding: 6px 10px 4px 18px !important; }
+  .w-holo__x { width: 40px; height: 40px; }
+  .w-holo__body { padding: 4px 12px 8px !important; }
+  .w-holo__map { max-height: calc(100dvh - 76px); max-width: calc(100dvh - 76px); }
+  .w-holo__node { width: 78px; padding: 2px !important; }
+  .w-holo__glyph { width: 44px; height: 44px; }
+  .w-holo__nodename { font-size: 10px; }
+  .w-holo__here { font-size: 8px; }
+  .w-holo__info { gap: 4px; padding: 8px 12px !important; }
+  .w-holo__name { font-size: 20px; }
+  .w-holo__idea { font-size: 13px; line-height: 1.45; }
+  .w-holo__engage { height: 46px; }
+}
+@media (max-width: 520px) { .w-holo__map { max-height: min(46vh, 360px); max-width: min(46vh, 360px); } .w-holo__node { width: 80px; } .w-holo__glyph { width: 48px; height: 48px; } }

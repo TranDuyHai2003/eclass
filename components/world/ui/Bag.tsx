@@ -6,7 +6,8 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Backpack, Star, X } from "lucide-react";
+import { Backpack, Star } from "lucide-react";
+import { GamePanel, GpTabs, PagedGrid, Pager } from "./Paged";
 import { useWorld } from "../store";
 import { useCombat } from "../combat/combat";
 import { MAT_DEFS, MAT_ORDER, RARITY_COLOR, WEAPON_DEFS, WEAPON_ORDER, equip, initBag, markSeen, useBag, usePickups, type MatId, type Rarity, type WeaponId } from "../combat/items";
@@ -65,96 +66,104 @@ export function BagOverlay({ onClose }: { onClose: () => void }) {
   const loadout = useBag((s) => s.loadout);
   const [sel, setSel] = useState<string>("blade");
   useEffect(() => markSeen(`${tab}:${sel}`), [tab, sel]);
+  const pickTab = (k: "w" | "m") => {
+    setTab(k);
+    setSel(k === "w" ? "blade" : (MAT_ORDER.find((m) => mats[m]) ?? "pi"));
+  };
+  // Lưới thẻ chia trang (‹ chấm › / vuốt) + khung chi tiết chia trang — không cuộn; màn dọc: lưới trên, chi tiết dưới
   return (
-    <motion.div className="w-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div
-        className="w-bag"
-        initial={{ y: 24, opacity: 0, scale: 0.98 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        exit={{ y: 16, opacity: 0 }}
-        transition={{ type: "spring", stiffness: 380, damping: 32 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <header className="w-bag__head">
-          <span className="w-bag__title">
-            <Backpack size={18} /> {tx("bag")}
-          </span>
-          <nav className="w-tabs">
-            {(["w", "m"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                className={tab === k ? "is-on" : ""}
-                onClick={() => {
-                  setTab(k);
-                  setSel(k === "w" ? "blade" : (MAT_ORDER.find((m) => mats[m]) ?? "pi"));
-                }}
-              >
-                {tx(k === "w" ? "weapons" : "materials")}
-              </button>
-            ))}
-          </nav>
-          <button type="button" className="w-round w-round--sm" onClick={onClose} aria-label={tx("close")}>
-            <X strokeWidth={2.4} />
-          </button>
-        </header>
-        <div className="w-bag__body">
-          <div className="w-bag__grid">
-            {tab === "w"
-              ? WEAPON_ORDER.map((id) => {
-                  const d = WEAPON_DEFS[id];
-                  const has = owned.includes(id);
-                  const slot = loadout.indexOf(id);
-                  return (
-                    <button key={id} type="button" className={`w-card ${sel === id ? "is-sel" : ""} ${has ? "" : "is-locked"}`} onClick={() => setSel(id)}>
-                      <span className={`w-card__bg w-rar-${d.rarity}`} />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={art("w", id)} alt="" draggable={false} className="w-card__art" />
-                      <span className="w-card__foot">
-                        <Stars n={d.rarity} size={9} />
-                      </span>
-                      {slot >= 0 && <span className="w-card__slot">{slot + 1}</span>}
-                      {fresh.includes(`w:${id}`) && <span className="w-dot" />}
-                    </button>
-                  );
-                })
-              : MAT_ORDER.map((id) => {
-                  const d = MAT_DEFS[id];
-                  const n = mats[id] ?? 0;
-                  return (
-                    <button key={id} type="button" className={`w-card ${sel === id ? "is-sel" : ""} ${n ? "" : "is-locked"}`} onClick={() => setSel(id)}>
-                      <span className={`w-card__bg w-rar-${d.rarity}`} />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={art("m", id)} alt="" draggable={false} className="w-card__art" />
-                      <span className="w-card__foot">{n}</span>
-                      {fresh.includes(`m:${id}`) && <span className="w-dot" />}
-                    </button>
-                  );
-                })}
-          </div>
-          <AnimatePresence mode="wait">
-            <motion.aside key={`${tab}:${sel}`} className="w-bag__detail" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
-              {tab === "w" ? (
-                <WeaponDetail id={sel as WeaponId} />
-              ) : (
-                <>
-                  <div className={`w-detail__hero w-rar-${MAT_DEFS[sel as MatId].rarity}`}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={art("m", sel)} alt="" draggable={false} />
-                  </div>
+    <GamePanel
+      title={tx("bag")}
+      icon={Backpack}
+      onClose={onClose}
+      size="lg"
+      extra={
+        <GpTabs
+          value={tab}
+          onPick={pickTab}
+          tabs={[
+            { id: "w", label: tx("weapons"), badge: fresh.filter((f) => f.startsWith("w:")).length },
+            { id: "m", label: tx("materials"), badge: fresh.filter((f) => f.startsWith("m:")).length },
+          ]}
+        />
+      }
+    >
+      <div className="w-bag2">
+        {tab === "w" ? (
+          <PagedGrid
+            className="w-bag2__grid"
+            items={WEAPON_ORDER}
+            min={78}
+            aspect={0.8}
+            maxCols={6}
+            sel={WEAPON_ORDER.indexOf(sel as WeaponId)}
+            render={(id) => {
+              const d = WEAPON_DEFS[id];
+              const has = owned.includes(id);
+              const slot = loadout.indexOf(id);
+              return (
+                <button key={id} type="button" className={`w-card ${sel === id ? "is-sel" : ""} ${has ? "" : "is-locked"}`} onClick={() => setSel(id)}>
+                  <span className={`w-card__bg w-rar-${d.rarity}`} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={art("w", id)} alt="" draggable={false} className="w-card__art" />
+                  <span className="w-card__foot">
+                    <Stars n={d.rarity} size={9} />
+                  </span>
+                  {slot >= 0 && <span className="w-card__slot">{slot + 1}</span>}
+                  {fresh.includes(`w:${id}`) && <span className="w-dot" />}
+                </button>
+              );
+            }}
+          />
+        ) : (
+          <PagedGrid
+            className="w-bag2__grid"
+            items={MAT_ORDER}
+            min={78}
+            aspect={0.8}
+            maxCols={6}
+            sel={MAT_ORDER.indexOf(sel as MatId)}
+            render={(id) => {
+              const d = MAT_DEFS[id];
+              const n = mats[id] ?? 0;
+              return (
+                <button key={id} type="button" className={`w-card ${sel === id ? "is-sel" : ""} ${n ? "" : "is-locked"}`} onClick={() => setSel(id)}>
+                  <span className={`w-card__bg w-rar-${d.rarity}`} />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={art("m", id)} alt="" draggable={false} className="w-card__art" />
+                  <span className="w-card__foot">{n}</span>
+                  {fresh.includes(`m:${id}`) && <span className="w-dot" />}
+                </button>
+              );
+            }}
+          />
+        )}
+        <aside className="w-bag2__detail" key={`${tab}:${sel}`}>
+          {tab === "w" ? (
+            <WeaponDetail id={sel as WeaponId} />
+          ) : (
+            <>
+              <div className="w-bag2__top">
+                <div className={`w-detail__hero w-rar-${MAT_DEFS[sel as MatId].rarity}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={art("m", sel)} alt="" draggable={false} />
+                </div>
+                <div className="w-bag2__id">
                   <h3 className="w-detail__name">{tx(MAT_DEFS[sel as MatId].name)}</h3>
                   <Stars n={MAT_DEFS[sel as MatId].rarity} />
-                  <p className="w-detail__text">{tx(MAT_DEFS[sel as MatId].lore)}</p>
                   <p className="w-detail__meta">
                     {tx("owned")}: {mats[sel as MatId] ?? 0}
                   </p>
-                </>
-              )}
-            </motion.aside>
-          </AnimatePresence>
-        </div>
-      </motion.div>
-    </motion.div>
+                </div>
+              </div>
+              <Pager k={`m:${sel}`} keys={false}>
+                <p className="w-detail__text">{tx(MAT_DEFS[sel as MatId].lore)}</p>
+              </Pager>
+            </>
+          )}
+        </aside>
+      </div>
+    </GamePanel>
   );
 }
 
@@ -165,23 +174,27 @@ function WeaponDetail({ id }: { id: WeaponId }) {
   const loadout = useBag((s) => s.loadout);
   return (
     <>
-      <div className={`w-detail__hero w-rar-${d.rarity}`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={art("w", id)} alt="" draggable={false} className={owned ? "" : "w-img--locked"} />
-      </div>
-      <h3 className="w-detail__name">{tx(d.name)}</h3>
-      <div className="flex flex-wrap items-center gap-2">
-        <Stars n={d.rarity} />
-        <span className="w-detail__meta">
-          {tx("atk")} {d.atk} · {tx(d.move)}
-        </span>
+      <div className="w-bag2__top">
+        <div className={`w-detail__hero w-rar-${d.rarity}`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={art("w", id)} alt="" draggable={false} className={owned ? "" : "w-img--locked"} />
+        </div>
+        <div className="w-bag2__id">
+          <h3 className="w-detail__name">{tx(d.name)}</h3>
+          <Stars n={d.rarity} />
+          <span className="w-detail__meta">
+            {tx("atk")} {d.atk} · {tx(d.move)}
+          </span>
+        </div>
       </div>
       {owned ? (
         <>
-          <p className="w-detail__label">{tx("idea")}</p>
-          <p className="w-detail__text">{tx(d.idea)}</p>
-          <p className="w-detail__label">{tx("equip")}</p>
-          <div className="flex gap-2">
+          <Pager k={id} keys={false}>
+            <p className="w-detail__label">{tx("idea")}</p>
+            <p className="w-detail__text">{tx(d.idea)}</p>
+          </Pager>
+          <div className="w-bag2__equip">
+            <span className="w-detail__label">{tx("equip")}</span>
             {([0, 1, 2] as const).map((slot) => (
               <button
                 key={slot}

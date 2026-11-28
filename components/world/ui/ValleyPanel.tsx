@@ -14,6 +14,7 @@ import { DISCOVERIES, KCS, type DiscoveryId, type KcId } from "@/lib/world/kcs";
 import { cubicLatex } from "@/lib/world/cubic";
 import type { IssuedChallenge, SubmitResult } from "@/lib/world/service";
 import { sfx } from "@/lib/world/sfx";
+import { Hint } from "./Paged";
 
 type Step = "teaser" | "predict" | "explore" | "check" | "anchor" | "reveal" | "retry";
 
@@ -40,6 +41,11 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
   const [msg, setMsg] = useState<string | null>(null);
   const [practice, setPractice] = useState<{ kc: KcId; ch: IssuedChallenge; streak: number } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // hai thẻ thay cho xếp chồng (điện thoại không phải cuộn): Đồ thị (thanh trượt) · Bí ẩn (khám phá / luyện tập)
+  const [tab, setTab] = useState<"ride" | "quest">("ride");
+  useEffect(() => {
+    if (step !== "teaser") setTab("quest");
+  }, [step]);
 
   useEffect(() => {
     setStep(current?.prediction ? "explore" : "teaser");
@@ -111,21 +117,31 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
   const tamed = state.creatures.filter((c) => c.state !== "wild");
 
   return (
-    <div className="w-panel pointer-events-auto absolute bottom-3 right-3 z-20 flex max-h-[62dvh] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden sm:top-16 sm:max-h-none">
+    <div className="w-panel w-valley pointer-events-auto absolute bottom-3 right-3 z-20 flex max-h-[62dvh] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden sm:top-16 sm:max-h-none">
       <div className="flex items-center justify-between gap-2 px-4 pt-3">
         <button type="button" onClick={onExit} className="w-btn w-btn--ghost w-btn--sm">
           <ChevronLeft size={14} className="-ml-1 mr-0.5 inline -translate-y-px" />
           {t("backPlaza")}
         </button>
         <span className="w-title text-base">{t("valleyName")}</span>
-        <button type="button" onClick={() => setCollapsed((c) => !c)} className="rounded-full bg-white/10 px-2 py-1 text-xs font-bold text-white">
-          {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+        <button type="button" onClick={() => setCollapsed((c) => !c)} className="w-valley__fold" aria-label={collapsed ? "Mở" : "Thu gọn"}>
+          {collapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </button>
       </div>
+      {!collapsed && !challengeCubic && (
+        <div className="w-valley__tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "ride"} className={tab === "ride" ? "is-on" : ""} onClick={() => setTab("ride")}>
+            <Sparkles size={14} /> f(x)
+          </button>
+          <button type="button" role="tab" aria-selected={tab === "quest"} className={tab === "quest" ? "is-on" : ""} onClick={() => setTab("quest")}>
+            <Lightbulb size={14} /> {current ? t("mystery") : t("allFound")}
+          </button>
+        </div>
+      )}
       {!collapsed && (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-2">
+        <div className="w-valley__body min-h-0 flex-1 overflow-y-auto px-4 pb-3 pt-2">
           {/* Đường ray: thanh trượt */}
-          {!challengeCubic && (
+          {!challengeCubic && tab === "ride" && (
             <div className="mb-3 rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
               <MathText text={`$f(x) = ${cubicLatex(k, lang === "vi" ? "{,}" : ".")}$`} className="text-sm text-amber-100" />
               {(["a", "b", "c", "d"] as const).map((key) => (
@@ -150,12 +166,14 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
                   </button>
                 ))}
               </div>
-              <p className="mt-2 text-[11px] text-white/50">{t("rideHint")}</p>
+              <Hint id="valley-ride" className="mt-2">
+                {t("rideHint")}
+              </Hint>
             </div>
           )}
 
           {/* Luồng khám phá */}
-          {def && current && !practice && (
+          {(tab === "quest" || !!challengeCubic) && def && current && !practice && (
             <div className="rounded-2xl bg-amber-200/5 p-3 ring-1 ring-amber-200/30">
               <div className="mb-1 text-[11px] font-black uppercase tracking-wider text-amber-200">{t("mystery")}</div>
               {step === "teaser" && (
@@ -255,7 +273,7 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
               )}
             </div>
           )}
-          {step === "reveal" && reveal && (
+          {(tab === "quest" || !!challengeCubic) && step === "reveal" && reveal && (
             <div className="mt-3 rounded-2xl bg-gradient-to-br from-amber-200/30 to-pink-300/20 p-4 text-center ring-2 ring-amber-200">
               <div className="text-xs font-black uppercase tracking-widest text-amber-200">{t("newDiscovery")}</div>
               <div className="mt-1 text-lg font-black text-white">{reveal.title}</div>
@@ -280,7 +298,7 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
           )}
 
           {/* Luyện tập */}
-          {!current && !practice && step !== "reveal" && (
+          {(tab === "quest" || !!challengeCubic) && !current && !practice && step !== "reveal" && (
             <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
               <div className="text-sm font-black text-white">{t("allFound")}</div>
               <p className="mt-1 text-xs text-white/70">{t("practiceWith")}</p>
@@ -293,7 +311,7 @@ export function ValleyPanel({ onExit }: { onExit: () => void }) {
               </div>
             </div>
           )}
-          {practice && (
+          {(tab === "quest" || !!challengeCubic) && practice && (
             <div className="rounded-2xl bg-white/5 p-3 ring-1 ring-white/10">
               <div className="mb-2 flex items-center justify-between text-xs text-white/70">
                 <span>

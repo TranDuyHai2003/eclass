@@ -47,8 +47,20 @@ export function realColor(c: THREE.Color): THREE.Color {
  * ô kem thành ngà ấm, ron vàng thành KIM LOẠI thật (metalness 1, nhám 0,2) → lấp lánh khi máy quay di chuyển.
  */
 function courtRecolor(sh: THREE.WebGLProgramParametersWithUniforms) {
+  // toạ độ thế giới cho vân đá (không theo UV lặp 5×5 của texture → không lộ ô lặp)
+  sh.vertexShader = sh.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec2 vCourtW;")
+    .replace("#include <project_vertex>", "#include <project_vertex>\nvCourtW = (modelMatrix * vec4(transformed, 1.0)).xz;");
   sh.fragmentShader = sh.fragmentShader
-    .replace("#include <common>", "#include <common>\nfloat gGoldMask = 0.0;")
+    .replace(
+      "#include <common>",
+      `#include <common>
+float gGoldMask = 0.0;
+varying vec2 vCourtW;
+float cH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float cN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), f.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), f.x), f.y); }`,
+    )
     .replace(
       "#include <map_fragment>",
       `#include <map_fragment>
@@ -64,10 +76,31 @@ function courtRecolor(sh: THREE.WebGLProgramParametersWithUniforms) {
         vec3 ivory = c * vec3(1.03, 0.98, 0.9);
         vec3 gold = vec3(1.0, 0.72, 0.32);
         diffuseColor.rgb = mix(mix(ivory, teal, lilac), gold, gGoldMask);
+        // đá mài thật: loang màu theo mảng 10 m + vân mây 2 m (±6%) — hết mảng màu in phẳng
+        float big = cN(vCourtW * 0.09 + 3.0), fine = cN(vCourtW * 0.55 - 7.0);
+        diffuseColor.rgb *= mix(1.0, (0.95 + 0.1 * big) * (0.96 + 0.08 * fine), 1.0 - gGoldMask);
       }`,
     )
     .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = mix(metalnessFactor, 1.0, gGoldMask);")
-    .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.3, gGoldMask);");
+    // độ nhám loang (vệt mờ / bóng xen kẽ như sàn đá đã đi lại nhiều): phản chiếu nắng vỡ thành mảng mềm thay vì một đốm loá trắng
+    .replace(
+      "#include <roughnessmap_fragment>",
+      "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor * (0.75 + 0.7 * cN(vCourtW * 0.23 + 9.0)), 0.3, gGoldMask);",
+    )
+    // mặt trời thấp (16°) phản chiếu thẳng vào máy quay → một mảng loá trắng che nửa sân (bloom nhân thêm): giảm phản xạ gương
+    // TRỰC TIẾP của nắng trên đá (ron vàng giữ nguyên để vẫn lấp lánh); phản chiếu bầu trời (IBL) không đổi
+    .replace(
+      "#include <lights_fragment_end>",
+      `#include <lights_fragment_end>
+      reflectedLight.directSpecular *= mix(0.3, 1.0, gGoldMask);
+      // đĩa mặt trời (HDR ×6) nằm trong bản đồ môi trường → phản chiếu IBL thành mảng loá: kẹp phản xạ gián tiếp,
+      // trời / tinh vân (giá trị < 1) vẫn phản chiếu nguyên vẹn
+      reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(0.9));
+      #ifdef USE_CLEARCOAT
+        clearcoatSpecularDirect *= mix(0.25, 1.0, gGoldMask);
+        clearcoatSpecularIndirect = min(clearcoatSpecularIndirect, vec3(0.6));
+      #endif`,
+    );
 }
 
 function make(p: P, base: Partial<THREE.MeshStandardMaterialParameters>) {

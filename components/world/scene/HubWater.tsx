@@ -250,7 +250,7 @@ export function HubWater({ sun }: { sun: THREE.Vector3 }) {
     const geo = new THREE.CircleGeometry(POOL.r, 96);
     let mesh: THREE.Mesh;
     if (refl) {
-      const res = preset === "ultra" ? 768 : 384;
+      const res = preset === "ultra" || preset === "sota" ? 768 : 384;
       const r = new Reflector(geo, { textureWidth: res, textureHeight: res, clipBias: 0.003, shader, multisample: 0 });
       // camera phản chiếu chỉ thấy layer 0 (bỏ cỏ / cây / hạt / tia nước) + cập nhật 20 Hz
       const getCam = r.getReflectionCamera.bind(r);

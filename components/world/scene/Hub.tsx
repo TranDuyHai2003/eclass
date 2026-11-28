@@ -90,6 +90,11 @@ import { BazaarDoor } from "./bazaar/BazaarDoor";
 import { TITLES } from "../ui/AreaTitle";
 import { isSwimming, swimVy, wadeFactor } from "@/lib/world/swim";
 import type { CreatureView } from "@/lib/world/service";
+import { PREFS } from "../ui/prefs";
+import { lookDelta } from "@/lib/world/prefs";
+import { Grapple } from "../grapple/Grapple";
+import { ROPE, ropeDrive } from "../grapple/rope";
+import { FacePlate } from "../player/FacePlate";
 
 /** Cổng phó bản boss (bệ nam) — giữ tên cũ cho các nơi khác dùng */
 export const SIREN_GATE = new THREE.Vector3(GATE_BY_ID.siren.x, 0, GATE_BY_ID.siren.z);
@@ -238,7 +243,9 @@ export function Player({
         const sc = useScope.getState().on;
         const kk = sc ? k / Math.max(1, SCOPE.zoom) : k;
         const soar = FLIGHT.enabled && motion.gliding;
-        return { camYaw: st.camYaw - dx * kk, camPitch: Math.min(sc ? 1.2 : soar ? 1.3 : 1.15, Math.max(sc ? -1.3 : soar ? -0.9 : -0.15, st.camPitch + dy * kk)) };
+        // độ nhạy + đảo trục Y (Cài đặt › Điều khiển)
+        const [ry, rp] = lookDelta(dx, dy, kk, PREFS);
+        return { camYaw: st.camYaw - ry, camPitch: Math.min(sc ? 1.2 : soar ? 1.3 : 1.15, Math.max(sc ? -1.3 : soar ? -0.9 : -0.15, st.camPitch + rp)) };
       });
     const touches = new Map<number, { x: number; y: number }>();
     let pinch = 0;
@@ -373,10 +380,12 @@ export function Player({
     const mag = Math.min(1, Math.hypot(x, y));
     const soaring = FLIGHT.enabled && motion.gliding && !motion.grounded;
     // trọng lực kỳ dị: cảnh tự lái khung này
-    const driven = !!field?.drive?.(dt);
+    const fieldDriven = !!field?.drive?.(dt);
     // Đang nằm TRONG vật cản → không chặn bước (để thoát ra) + tự đẩy ra điểm trống gần nhất (bên dưới)
     const inside = !!blocked && blocked(s.player.x, s.player.z, s.player.y);
     const blk = inside ? undefined : blocked;
+    // tơ nhện (grapple/rope.ts): đang kéo / đu thì dây lái vị trí; thả ra thì còn đà ngang
+    const driven = fieldDriven || ropeDrive(dt, s, blk);
     // lội nước: chậm lại (cảnh đặt motion.wade)
     const speed = (motion.gliding ? 7.5 : run ? 7 : 4) * mag * motion.wade;
     // Lướt (kỹ năng): đi nhanh theo hướng đã chọn, vẫn có va chạm
@@ -652,7 +661,8 @@ export function Player({
     }
     const flySpd = FLIGHT.enabled && motion.gliding ? Math.hypot(FLIGHT.vel.x, FLIGHT.vel.z, motion.vy) : 0;
     camK.current += ((FLIGHT.enabled && motion.gliding ? 1.45 : 1) - camK.current) * Math.min(1, rawDt * 2);
-    const fov = 45 - 10 * ak + CAM.fovKick + Math.min(14, flySpd * 0.55);
+    // góc nhìn cơ bản (Cài đặt › Hiển thị); chế độ chụp ảnh: FOV riêng của thanh ảnh
+    const fov = (PREFS.photo ? PREFS.photoFov : PREFS.fov) - 10 * ak + CAM.fovKick + ROPE.fov + Math.min(14, flySpd * 0.55);
     if (Math.abs(pc.fov - fov) > 0.05) {
       pc.fov = fov;
       pc.updateProjectionMatrix();
@@ -690,6 +700,7 @@ export function Player({
       <group ref={group}>
         <Avatar url={avatarFile ? worldAsset(avatarFile) : undefined} pose={pose} speed={1} emote={emote} expression={expression} actId={actId} actClip={actClip} held={held} />
         <SelfName />
+        <FacePlate />
         {armed && <ChargeCircle color={WEAPON_DEFS[wid].color} />}
         {armed && <WeaponFamiliar />}
         <group ref={glider} position={[0, 1.78, 0.02]} visible={false}>
@@ -698,6 +709,7 @@ export function Player({
       </group>
       {armed && <WeaponTrail edge={trailEdge} active={trailActive} gold={rhythmGold} color={WEAPON_DEFS[wid].color} />}
       <WingTrails glider={glider} />
+      <Grapple ground={ground} blocked={blocked} />
       <mesh ref={shadow} rotation-x={-Math.PI / 2} material={shadowMat} renderOrder={2}>
         <planeGeometry args={[1.5, 1.5]} />
       </mesh>

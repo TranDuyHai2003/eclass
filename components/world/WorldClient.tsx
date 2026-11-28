@@ -4,19 +4,23 @@
  * English by default (i18n EN/VI), adaptive quality for mobile, fullscreen on start.
  * PLAN: docs/ai-reviews/game-3d/PLAN.md
  */
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { PerformanceMonitor } from "@react-three/drei";
 import { EffectComposer, Bloom, BrightnessContrast, ChromaticAberration, DepthOfField, GodRays, HueSaturation, N8AO, Noise, SMAA, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { useGodSun, usePdxStyle } from "./scene/VoidHybrid";
-import { autoDowngrade, autoLowered, autoRaise, useGfx } from "./gfx";
+import { autoDowngrade, autoLowered, autoRaise, gfxTier, useGfx } from "./gfx";
 import { newQualityGate, qualityStep, renderDpr } from "@/lib/world/perfGate";
+import { fpsBounds, superSample, viewTier } from "@/lib/world/gfxPresets";
+import { RenderTools } from "./ui/RenderTools";
+import { QolLayer, qolToast } from "./ui/Qol";
+import { usePrefs } from "./ui/prefs";
 import { useTransit } from "./ui/transit";
 import { toggleScope } from "./scope";
-import { ToneMappingMode } from "postprocessing";
+import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
-import { useWorld, useT, detectQuality, type Quality, type SceneId } from "./store";
+import { useWorld, useT, type Quality, type SceneId } from "./store";
 import { WorldApiContext, type WorldApi } from "./api";
 import { Sky, Lights } from "./scene/Environment";
 import { Hub } from "./scene/Hub";
@@ -70,7 +74,7 @@ import { HUB_SUN } from "./scene/HubPlaza";
 import { SPAWN as HUB_SPAWN } from "@/lib/world/hubLayout";
 import { STUDY_SPAWN } from "@/lib/world/studyRoom";
 const HUB_SUN_POS = HUB_SUN.clone().multiplyScalar(40).toArray() as [number, number, number];
-import { AreaTitle } from "./ui/AreaTitle";
+import { AreaTitle, TITLES } from "./ui/AreaTitle";
 import { ZoneMusic } from "./audio/ZoneMusic";
 import { CameraShake, MagicCircle, Shield } from "./fx/Effects";
 import { BattleOverlay, CharacterOverlay, EmoteOverlay, MuseumOverlay, WonderOverlay } from "./ui/Overlays";
@@ -86,6 +90,8 @@ import { SceneWipe, motion } from "./ui/kit";
 import { Ink } from "./fx/Ink";
 import { HeightFog } from "./fx/HeightFog";
 import { HubAtmos } from "./fx/HubAtmos";
+import { SceneAtmos } from "./fx/SceneAtmos";
+import { sceneLook } from "./fx/sceneLook";
 import { InkMask } from "./fx/InkMask";
 import { Ward } from "./fx/Ward";
 import { Sparks } from "./fx/Sparks";
@@ -135,7 +141,11 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   const pdxReal = usePdxStyle((s) => s.real) && (scene === "paradox" || scene === "impossible");
   RENDER_STYLE.real = pdxReal;
   const gfx = useGfx();
-  const [drs, setDrs] = useDrs();
+  const [drsRaw, setDrs] = useDrs();
+  // tắt "Tự chỉnh chất lượng" → bỏ cả độ phân giải động
+  const drs = gfx.autoQ ? drsRaw : 1;
+  // chế độ chụp ảnh: xoá phông lấy nét vào nhân vật
+  const photoDof = usePrefs((s) => s.photo && s.photoDof);
   const godSun = useGodSun((s) => s.sun);
   const camDist = useWorld((s) => Math.round(s.camDist * 2) / 2);
   const t = useT();
@@ -183,7 +193,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
       if (isLang(sl)) l = sl;
       name = cleanName(localStorage.getItem("world.name")) || name;
     } catch {}
-    useWorld.setState({ state: initialState, avatar, lang: l, quality: detectQuality(), playerName: name });
+    // bậc chất lượng theo mức đồ hoạ người dùng đã chọn (mức tuỳ chỉnh / chưa chọn → đoán theo máy)
+    useWorld.setState({ state: initialState, avatar, lang: l, quality: gfxTier(), playerName: name });
     try {
       const c = document.createElement("canvas");
       setWebgl(!!(c.getContext("webgl2") || c.getContext("webgl")));
@@ -258,6 +269,17 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     };
     window.addEventListener("world:portal", h);
     return () => window.removeEventListener("world:portal", h);
+  });
+  // "Kẹt? Về điểm an toàn" (menu / Cài đặt › Điều khiển): về điểm xuất phát của khu hiện tại
+  useEffect(() => {
+    const h = () => {
+      if (travel) return;
+      arrive(useWorld.getState().scene);
+      sfx.circle();
+      qolToast(useWorld.getState().lang === "vi" ? "Đã về điểm an toàn" : "Back at a safe spot");
+    };
+    window.addEventListener("world:unstuck", h);
+    return () => window.removeEventListener("world:unstuck", h);
   });
   const interactRef = useRef(interact);
   useEffect(() => {
@@ -370,12 +392,20 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   }
 
   const q = QUALITY[quality];
+  const look = sceneLook(scene, pdxReal);
+  // trần DPR người dùng chọn (0 = theo bậc chất lượng)
+  const dprRange: [number, number] = gfx.dprCap ? [Math.min(q.dpr[0], gfx.dprCap), gfx.dprCap] : q.dpr;
+  // tông AgX: siêu thực luôn dùng; hoạt hình khi người dùng chọn "Điện ảnh"
+  const agx = pdxReal || gfx.tone === "agx";
+  const inkFar = { low: 55, mid: 75, high: 95 }[viewTier(gfx.view, quality)];
+  const dofOn = gfx.dof || photoDof;
   return (
     <WorldApiContext.Provider value={api}>
       <div ref={root} className={`w-root relative h-dvh w-full touch-none select-none overflow-hidden bg-sky-200 ${nunito.variable} ${beVietnam.variable} ${chakra.variable} ${mplus.variable}`}>
         <Canvas
           // DPR dễ đoán (lib/world/perfGate.renderDpr): kẹp DPR thiết bị rồi mới nhân scale × độ phân giải động
-          dpr={renderDpr(typeof window === "undefined" ? 1 : window.devicePixelRatio, q.dpr, gfx.scale, drs, quality === "high")}
+          dpr={renderDpr(typeof window === "undefined" ? 1 : window.devicePixelRatio, dprRange, gfx.scale, drs, superSample(gfx, quality))}
+          className="w-canvas"
           camera={{ fov: 45, near: 0.1, far: 1000, position: [0, 4, 14] }}
           gl={{ antialias: false, powerPreference: "high-performance", stencil: true }}
           onCreated={({ gl }) => {
@@ -388,9 +418,12 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
             // không dùng onFallback của drei (đếm mọi lần lên / xuống, flipflops nhỏ → hạ thẳng xuống "thấp" ~7 s sau khi vào,
             // rồi tắt luôn bộ theo dõi): hạ / nâng do qualityStep quyết, có ân hạn sau màn chờ + trễ
             factor={1}
+            // ngưỡng theo giới hạn FPS (giới hạn 30 không bị coi là "chậm" → không tự hạ nhầm)
+            bounds={(r) => fpsBounds(r, gfx.fpsCap)}
             // Độ phân giải động (rẻ nhất, GPU đang nghẽn ở tô điểm ảnh): hệ số 1 → 0,65 theo FPS, tăng lại khi máy khoẻ
             onChange={({ factor }) => setDrs(Math.round((0.65 + 0.35 * factor) * 20) / 20)}
             onDecline={({ factor }) => {
+              if (!useGfx.getState().autoQ) return;
               // Bỏ qua khựng lúc vừa tải / đổi cảnh (9 s sau màn chờ); chỉ HẠ khi chậm liên tục ≥ 5 s và độ phân giải động đã xuống đáy
               if (qualityStep(qGate.current, "decline", performance.now(), readyAt.current, factor <= 0.05, autoLowered()) !== "down") return;
               const cur = useWorld.getState().quality;
@@ -398,8 +431,10 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
               if (cur !== "low") autoDowngrade(cur === "high" ? "mid" : "low");
             }}
             // máy khoẻ lại liên tục ≥ 15 s → nâng lại một bậc (không vượt mức người dùng chọn)
-            onIncline={({ factor }) => qualityStep(qGate.current, "incline", performance.now(), readyAt.current, factor <= 0.05, autoLowered()) === "up" && autoRaise()}
+            onIncline={({ factor }) => useGfx.getState().autoQ && qualityStep(qGate.current, "incline", performance.now(), readyAt.current, factor <= 0.05, autoLowered()) === "up" && autoRaise()}
           />
+          {/* giới hạn FPS · chụp PNG · bảng hiệu năng (ui/RenderTools.tsx) */}
+          <RenderTools />
           <Suspense fallback={null}>
             {scene !== "babel" && scene !== "paradox" && scene !== "impossible" && scene !== "hub" && scene !== "siren" && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "expanse" && scene !== "archive" && <Sky panorama={worldAsset("art/sky_panorama.webp")} />}
             {process.env.NODE_ENV !== "production" && <PerfProbe />}
@@ -430,36 +465,46 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           {/* Thư khố: chuỗi hậu kỳ tả thực riêng (AO, AgX, hạt phim, không viền mực) */}
           {scene === "archive" && <ArchivePost quality={quality} />}
           {scene !== "archive" && !q.post && (
-            <EffectComposer multisampling={0} stencilBuffer>
+            <EffectComposer multisampling={gfx.msaa ? 4 : 0} stencilBuffer>
               {/* thấu kính hố đen / nhoè khi qua lỗ sâu (tự thoát sớm khi không dùng) */}
               <Lensing />
               {/* máy yếu: hoạt hình = 1 lượt viền mực; siêu thực = không viền, chỉ sương độ cao (1 lần đọc depth) */}
-              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : <Ink width={1.6} far={55} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} />}
+              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={1.6} far={inkFar} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} /> : <></>}
               {/* Quảng trường: sương độ cao + phối cảnh khí quyển + chỉnh màu (cùng EffectPass, 0 lệnh vẽ) */}
-              {scene === "hub" ? <HubAtmos /> : <></>}
-              <ToneMapping mode={pdxReal ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL} />
+              {/* luôn gắn (tắt bằng uniform ngoài Quảng trường) — bộ hiệu ứng không đổi khi đổi cảnh → không dựng lại / biên dịch lại chuỗi hậu kỳ */}
+              <HubAtmos on={scene === "hub"} />
+              {/* các map khác: sương độ cao + phối cảnh khí quyển + chỉnh màu riêng (fx/sceneLook.ts, cùng EffectPass) */}
+              <SceneAtmos look={look} />
+              {/* chế độ chụp ảnh: xoá phông cả ở máy yếu (ảnh tĩnh, chịu được) */}
+              {photoDof ? <DepthOfField worldFocusDistance={camDist + 0.4} worldFocusRange={Math.max(2.5, camDist * 1.2)} bokehScale={3} /> : <></>}
+              <ToneMapping mode={agx ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL} />
               {/* AgX làm nhạt màu → bù bão hoà / tương phản SAU tone mapping (trên ảnh LDR: đèn HDR không bị đẩy âm → NaN ô đen) */}
-              {pdxReal ? <HueSaturation saturation={0.16} /> : <></>}
-              {pdxReal ? <BrightnessContrast brightness={0.01} contrast={0.1} /> : <></>}
+              {agx ? <HueSaturation saturation={0.16} /> : <></>}
+              {agx ? <BrightnessContrast brightness={0.01} contrast={0.1} /> : <></>}
             </EffectComposer>
           )}
           {scene !== "archive" && q.post && (
-            <EffectComposer multisampling={0} stencilBuffer>
+            <EffectComposer multisampling={gfx.msaa ? 4 : 0} stencilBuffer>
               {/* che khuất môi trường thời gian thực (N8AO: SSAO bán cầu + khử nhiễu) — trước mọi hiệu ứng màu */}
               {/* siêu thực (Endfield): AO chỉ cho tiếp xúc gần (0,5 m) — không quầng tối quanh mép đảo */}
-              {gfx.ao ? <N8AO aoRadius={pdxReal ? 0.5 : 1.4} intensity={pdxReal ? 1.4 : 1.6} distanceFalloff={1} quality="performance" halfRes depthAwareUpsampling /> : <></>}
+              {/* AO "Đẹp" (aoHq): N8AO chất lượng cao (nhiều mẫu + khử nhiễu kỹ), vẫn nửa độ phân giải */}
+              {gfx.ao ? <N8AO aoRadius={pdxReal ? 0.5 : 1.4} intensity={pdxReal ? 1.4 : 1.6} distanceFalloff={1} quality={gfx.aoHq ? "high" : "performance"} halfRes depthAwareUpsampling /> : <></>}
               {/* thấu kính hấp dẫn + chấn màn hình phải đứng đầu chuỗi hiệu ứng (đọc thẳng ảnh cảnh) */}
               <Lensing />
               {/* hoạt hình: viền mực; siêu thực (kiểu Endfield): KHÔNG viền, thay bằng sương theo độ cao (tách sân / đảo / trời) */}
               {/* Quảng trường kiểu Genshin: nét MÀU (sắc tối của chính bề mặt) thay nét gần đen trên cỏ / đèn / tán */}
-              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : <Ink width={quality === "high" ? 2.4 : 2} far={quality === "high" ? 95 : 75} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} />}
-              {scene === "hub" ? <HubAtmos /> : <></>}
+              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={quality === "high" ? 2.4 : 2} far={inkFar} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} /> : <></>}
+              {/* luôn gắn (tắt bằng uniform ngoài Quảng trường) — bộ hiệu ứng không đổi khi đổi cảnh → không dựng lại / biên dịch lại chuỗi hậu kỳ */}
+              <HubAtmos on={scene === "hub"} />
+              {/* các map khác: sương độ cao + phối cảnh khí quyển + chỉnh màu riêng (fx/sceneLook.ts, cùng EffectPass) */}
+              <SceneAtmos look={look} />
               {/* tia sáng thể tích từ hố đen (god rays, tán xạ hướng tâm) */}
               {gfx.godrays && pdxReal && godSun ? <GodRays sun={godSun} samples={36} density={0.86} decay={0.9} weight={0.22} exposure={0.16} clampMax={0.6} blur /> : <></>}
               {/* Chỉ vật phát sáng HDR (vòng phép, pha lê) mới loé — không làm chói cả cảnh */}
-              {gfx.bloom ? <Bloom intensity={pdxReal ? 0.55 : scene === "hub" ? 0.5 : 0.6} luminanceThreshold={pdxReal || scene === "hub" ? 1.2 : 1.05} luminanceSmoothing={0.15} mipmapBlur /> : <></>}
+              {gfx.bloom ? <SceneBloom intensity={pdxReal ? 0.55 : scene === "hub" ? 0.5 : 0.6} threshold={pdxReal || scene === "hub" ? 1.2 : 1.05} /> : <></>}
               {/* bokeh: nhân vật nét, nền nhoà theo khoảng cách thật (đơn vị thế giới) */}
-              {gfx.dof ? <DepthOfField worldFocusDistance={camDist + 0.4} worldFocusRange={Math.max(6, camDist * 2.2)} bokehScale={pdxReal ? 3.2 : 2.2} /> : <></>}
+              {/* chế độ chụp ảnh: dải nét hẹp hơn, bokeh to hơn (lấy nét vào nhân vật) */}
+              {dofOn ? <DepthOfField worldFocusDistance={camDist + 0.4} worldFocusRange={photoDof ? Math.max(2.5, camDist * 1.2) : Math.max(6, camDist * 2.2)} bokehScale={photoDof ? 3.6 : pdxReal ? 3.2 : 2.2} /> : <></>}
               {/* siêu thực sạch kiểu Endfield: bỏ tách màu, hạt phim rất nhẹ */}
               {pdxReal && gfx.grain ? <Noise opacity={0.02} premultiply /> : <></>}
               {gfx.aa ? <SMAA /> : <></>}
@@ -467,17 +512,19 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
               {!pdxReal ? <HueSaturation saturation={0.04} /> : <></>}
               {!pdxReal ? <BrightnessContrast brightness={0.01} contrast={0.03} /> : <></>}
               <Vignette eskil={false} offset={0.3} darkness={pdxReal ? 0.38 : 0.22} />
-              {/* siêu thực: AgX (tông phim, giữ màu ở vùng rất sáng); hoạt hình: Neutral */}
-              <ToneMapping mode={pdxReal ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL} />
-              {/* siêu thực: chỉnh màu sau AgX (xem nhánh máy yếu) */}
-              {pdxReal ? <HueSaturation saturation={0.16} /> : <></>}
-              {pdxReal ? <BrightnessContrast brightness={0.01} contrast={0.1} /> : <></>}
+              {/* siêu thực / tông "Điện ảnh": AgX (tông phim, giữ màu ở vùng rất sáng); hoạt hình: Neutral */}
+              <ToneMapping mode={agx ? ToneMappingMode.AGX : ToneMappingMode.NEUTRAL} />
+              {/* AgX: chỉnh màu sau tone map (xem nhánh máy yếu) */}
+              {agx ? <HueSaturation saturation={0.16} /> : <></>}
+              {agx ? <BrightnessContrast brightness={0.01} contrast={0.1} /> : <></>}
             </EffectComposer>
           )}
         </Canvas>
 
         <LabelLayer />
         <Hud onInteract={interact} readOnly={readOnly} rootRef={root} onFullscreen={() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : enterFullscreen(root.current))} />
+        {/* phím tắt chung, chế độ chụp ảnh, bảng phím, hướng dẫn, Cài đặt, bảng hiệu năng (ui/Qol.tsx) */}
+        <QolLayer rootRef={root} started={started} />
         {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
         {scene === "study" && <StudyPanel />}
         <VaultUi />
@@ -520,7 +567,16 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
         <Joystick />
         {scene === "expanse" && !overlay && <VoxelHud />}
         {scene === "expanse" && overlay === "craft" && <CraftPanel />}
-        {!started && <StartScreen onStart={start} />}
+        {!started && (
+          <StartScreen
+            onStart={start}
+            onResume={(id) => {
+              // vào thẳng khu lần trước (đặt cảnh + chỗ xuất hiện trước khi bắt đầu — không bay qua Quảng trường)
+              arrive(id);
+              start();
+            }}
+          />
+        )}
       </div>
     </WorldApiContext.Provider>
   );
@@ -540,9 +596,14 @@ async function enterFullscreen(el: HTMLElement | null) {
   }
 }
 
-function StartScreen({ onStart }: { onStart: () => void }) {
+/** khu được phép "tiếp tục" thẳng khi vào game (thung lũng / hầm cần vào qua cổng có trạng thái riêng) */
+const RESUMABLE: SceneId[] = ["expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "coast", "bazaar", "archive"];
+
+function StartScreen({ onStart, onResume }: { onStart: () => void; onResume: (id: SceneId) => void }) {
   const t = useT();
   const lang = useWorld((s) => s.lang);
+  const last = usePrefs((s) => s.lastScene) as SceneId;
+  const resume = RESUMABLE.includes(last) && TITLES[last] ? last : null;
   return (
     <div className="absolute inset-0 z-50 flex flex-col items-center justify-end gap-4 bg-cover bg-center p-6 pb-[12vh] text-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(12,16,48,.05) 30%, rgba(12,16,48,.85) 100%), url(${worldAsset("art/keyart_valley.webp")})` }}>
       <motion.div initial={{ y: 30, opacity: 0, skewX: -8 }} animate={{ y: 0, opacity: 1, skewX: -8 }} transition={{ type: "spring", stiffness: 200, damping: 20 }} className="w-title text-5xl sm:text-7xl">{t("title")}</motion.div>
@@ -556,6 +617,11 @@ function StartScreen({ onStart }: { onStart: () => void }) {
         <Sparkles size={20} className="mr-2 inline -translate-y-0.5" />
         {t("start")}
       </button>
+      {resume && (
+        <button type="button" onClick={() => onResume(resume)} className="w-btn w-btn--ghost">
+          {lang === "vi" ? "Tiếp tục ở" : "Continue in"} {TITLES[resume].name[lang]}
+        </button>
+      )}
       <div className="flex gap-2">
         {(["en", "vi"] as const).map((l) => (
           <button
@@ -581,6 +647,19 @@ function StartScreen({ onStart }: { onStart: () => void }) {
 
 /** Vòng tròn phép lớn dưới chân khi đang thuần hoá */
 const CA_OFFSET = new THREE.Vector2(0.0009, 0.0006);
+
+/**
+ * Bloom có ngưỡng đổi theo cảnh: ngưỡng là đối số khởi tạo của <Bloom> → đổi là tạo BloomEffect mới → EffectComposer dựng lại cả
+ * chuỗi, biên dịch lại EffectMaterial + LuminanceMaterial (đo: 0,1–0,7 s mỗi lần đổi cảnh). Ở đây giữ một hiệu ứng, đặt ngưỡng
+ * thẳng vào vật liệu độ sáng (uniform; THRESHOLD define giữ nguyên vì ngưỡng luôn > 0).
+ */
+function SceneBloom({ intensity, threshold }: { intensity: number; threshold: number }) {
+  const ref = useRef<BloomEffect>(null);
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.luminanceMaterial.threshold = threshold;
+  }, [threshold]);
+  return <Bloom ref={ref} intensity={intensity} luminanceThreshold={1.05} luminanceSmoothing={0.15} mipmapBlur />;
+}
 
 function BattleCircle() {
   const p = useWorld((s) => s.player);

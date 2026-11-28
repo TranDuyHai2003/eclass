@@ -4,8 +4,8 @@
  * Khi chưa có file .vrm: nhân vật chibi dựng bằng khối toon để game vẫn chạy.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame } from "@react-three/fiber";
-import { Outlines } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Outlines } from "../fx/Outlines";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -17,6 +17,7 @@ import { CLIPS, loadLibrary, retargetClip, type ClipKey } from "./retarget";
 import { worldAsset } from "@/lib/world/avatars";
 import { RENDER_STYLE } from "../fx/renderStyle";
 import { loadWithKtx2 } from "../fx/ktx2";
+import { warmObject } from "../fx/warmCompile";
 import { groundSpeedFromFeet, locoClip, strideTimeScale, type FootSample } from "@/lib/world/stride";
 
 export type Pose = "idle" | "walk" | "run" | "cast" | "cheer" | "hurt" | "jump" | "slash" | "roll" | "fall" | "land" | "stance" | "swim" | "tread";
@@ -298,6 +299,12 @@ function loadVrm(url: string, instance = ""): Promise<VRM> {
           // đánh, cú lăn → nhân vật ngoài khung nhìn (theo TỪNG máy quay: chính, phản chiếu, cổng, bóng) không bị gửi lệnh vẽ
           if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
             const g = mesh.geometry;
+            // chỉ số xương Uint16 → Float32 (giá trị nguyên, chính xác tuyệt đối): ANGLE / D3D11 (Windows) biên dịch sẵn shader
+            // đỉnh cho thuộc tính float; thuộc tính số nguyên buộc trình điều khiển dựng THÊM một shader lúc vẽ lần đầu → mỗi
+            // chương trình MToon khựng 0,1–0,4 s khi nhân vật xuất hiện (docs/ai-reviews/perf/SMOOTHNESS.md)
+            const si = g.getAttribute("skinIndex") as THREE.BufferAttribute | undefined;
+            if (si && !(si.array instanceof Float32Array) && !(si as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute)
+              g.setAttribute("skinIndex", new THREE.Float32BufferAttribute(Float32Array.from(si.array as ArrayLike<number>), si.itemSize));
             g.computeBoundingBox();
             const sphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere());
             sphere.radius = Math.max(sphere.radius, 0.9) + 0.6;
@@ -354,6 +361,9 @@ function loadVrm(url: string, instance = ""): Promise<VRM> {
 export function Avatar({ url, pose = "idle", speed = 0, scale = 1, npc = false, emote = null, expression = null, instance = "", actId = 0, actClip = null, held = null }: { url?: string; pose?: Pose; speed?: number; scale?: number; npc?: boolean; emote?: string | null; expression?: string | null; instance?: string; actId?: number; actClip?: ActClip | null; held?: Held }) {
   const [vrm, setVrm] = useState<VRM | null>(null);
   const [failed, setFailed] = useState(false);
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const scene = useThree((s) => s.scene);
   useEffect(() => {
     let alive = true;
     setVrm(null);
@@ -365,6 +375,10 @@ export function Avatar({ url, pose = "idle", speed = 0, scale = 1, npc = false, 
     const key = vrmKey(url, instance);
     retainVrm(key);
     loadVrm(url, instance)
+      // VRM tải xong SAU màn chờ (NPC, người chơi khác) → biên dịch song song các chương trình MToon + đẩy texture trước khi gắn vào cảnh:
+      // vẽ ngay thì luồng chính chặn tới khi dịch xong (Iris Xe: 0,3–0,9 s mỗi chương trình, ~8 s một NPC khi bộ đệm shader
+      // còn trống — docs/ai-reviews/perf/SMOOTHNESS.md). Trong lúc chờ vẫn hiện hình chibi như lúc đang tải.
+      .then((v) => (alive ? warmObject(gl, v.scene, camera, scene, () => alive).then(() => v) : v))
       .then((v) => alive && setVrm(v))
       .catch((e) => {
         console.warn("[world] không tải được VRM", url, e);
@@ -374,6 +388,8 @@ export function Avatar({ url, pose = "idle", speed = 0, scale = 1, npc = false, 
       alive = false;
       releaseVrm(key, instance.startsWith("peer:"));
     };
+    // gl / camera / scene của Canvas không đổi trong cả phiên
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, instance]);
 
   if (vrm) return <VrmRig vrm={vrm} pose={pose} speed={speed} scale={scale} npc={npc} emote={emote} expression={expression} actId={actId} actClip={actClip} held={held} />;
@@ -562,7 +578,7 @@ function VrmRig({ vrm, pose, speed, scale, npc, emote, expression, actId, actCli
     const ud = vrm.scene.userData as { outlineNear?: boolean; outlineMats?: OutlineMat[] };
     const dist = npc ? vrm.scene.getWorldPosition(NPC_POS).distanceTo(state.camera.position) : 0;
     ud.outlineNear = outlineOn(dist, ud.outlineNear ?? true, npc, useWorld.getState().quality);
-    const on = !RENDER_STYLE.real && ud.outlineNear;
+    const on = !RENDER_STYLE.real && !RENDER_STYLE.noOutline && ud.outlineNear;
     const outs = ud.outlineMats;
     if (outs?.length && outs[0].visible !== on) for (const m of outs) m.visible = on;
     const dt = rawDt * timeScale();

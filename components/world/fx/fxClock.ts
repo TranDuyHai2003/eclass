@@ -10,6 +10,8 @@
 import { vfxSeed } from "@/lib/world/vfxRng";
 
 export const FX_FREEZE = { at: 0 };
+/** cường độ người chơi chọn (Cài đặt › Trợ năng, components/world/ui/prefs.ts): rung máy quay, chớp / khung chấn toàn màn hình (0…1) */
+export const FX_PREFS = { shake: 1, flash: 1 };
 
 /** thời gian hiệu ứng (ms, cùng gốc performance.now) — đứng yên khi đang đóng băng */
 export function fxNow(): number {

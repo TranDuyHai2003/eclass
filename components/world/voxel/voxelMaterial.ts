@@ -59,6 +59,19 @@ function voxelTiles(): THREE.DataArrayTexture {
   return t;
 }
 
+/** nhiễu giá trị 2 tầng theo xz thế giới → hệ số màu (mặt trên: ±9% độ sáng, ngả ấm ↔ lạnh; mặt bên: một nửa) */
+const MACRO_GLSL = /* glsl */ `
+float voxH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float voxN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(voxH(i), voxH(i + vec2(1.0, 0.0)), f.x), mix(voxH(i + vec2(0.0, 1.0)), voxH(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 voxMacro(vec2 xz, float up){
+  float big = voxN(xz * 0.041 + 17.0);
+  float mid = voxN(xz * 0.137 - 5.0);
+  float k = mix(0.5, 1.0, step(0.5, up));
+  vec3 hue = mix(vec3(0.93, 0.99, 1.05), vec3(1.07, 1.03, 0.88), smoothstep(0.25, 0.75, big));
+  return mix(vec3(1.0), hue * (0.91 + 0.18 * mid), k);
+}`;
+
 export const VOXEL_U = {
   uDay: { value: 1 },
   uFloor: { value: 0.07 },
@@ -86,19 +99,21 @@ export function voxelMaterial(opts: { emissive?: THREE.ColorRepresentation; emis
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
-        `#include <common>\n${far ? "" : "attribute vec2 aLight; attribute float aTile; varying float vTile; varying vec3 vWP; varying vec3 vNrm;"}\nvarying vec2 vLight;\nvarying vec3 vCell;`,
+        `#include <common>\n${far ? "" : "attribute vec2 aLight; attribute float aTile; varying float vTile; varying vec3 vNrm;"}\nvarying vec2 vLight;\nvarying vec3 vCell;\nvarying vec3 vWP;\nvarying float vUp;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         vLight = ${far ? "vec2(1.0, 0.0)" : "aLight"};
-        ${far ? "" : "vTile = aTile; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vNrm = objectNormal;"}
+        ${far ? "" : "vTile = aTile; vNrm = objectNormal;"}
+        vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vUp = objectNormal.y;
         vCell = floor((modelMatrix * vec4(transformed - objectNormal * 0.5, 1.0)).xyz + 0.001);`,
       );
     sh.fragmentShader = sh.fragmentShader
       .replace(
         "#include <common>",
-        `#include <common>\nuniform float uDay; uniform float uFloor; uniform vec3 uWarm; uniform vec3 uSkyTint;\n${far ? "" : "uniform sampler2DArray uTiles; varying float vTile; varying vec3 vWP; varying vec3 vNrm;"}\nvarying vec2 vLight;\nvarying vec3 vCell;`,
+        `#include <common>\nuniform float uDay; uniform float uFloor; uniform vec3 uWarm; uniform vec3 uSkyTint;\n${far ? "" : "uniform sampler2DArray uTiles; varying float vTile; varying vec3 vNrm;"}\nvarying vec2 vLight;\nvarying vec3 vCell;\nvarying vec3 vWP;\nvarying float vUp;\n${MACRO_GLSL}`,
       )
       .replace(
         "#include <color_fragment>",
@@ -118,6 +133,9 @@ export function voxelMaterial(opts: { emissive?: THREE.ColorRepresentation; emis
         float hcell = fract(sin(dot(vCell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
         diffuseColor.rgb *= 0.96 + hcell * 0.08;`
         }
+        // biến thiên vĩ mô theo toạ độ thế giới (cùng hàm ở địa hình gần + xa → không lộ đường nối LOD): thảm cỏ / đá loang
+        // vàng nắng ↔ lục lam theo mảng 20–30 m + vệt 7 m, mặt trên rõ hơn mặt bên — phá mảng màu phẳng "đồ chơi nhựa"
+        diffuseColor.rgb *= voxMacro(vWP.xz, vUp);
         float sky = vLight.x * uDay;
         float blk = vLight.y;
         float L = max(sky, blk);

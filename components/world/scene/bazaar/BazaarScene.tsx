@@ -9,8 +9,9 @@
  */
 import { useGLTF } from "@react-three/drei";
 import { toonize } from "../../fx/glbToon";
+import { useRichSurfaces, type RichLook } from "../../fx/richToon";
 import { BAZAAR_GLB } from "./bazaarProps";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useWorld } from "../../store";
@@ -50,6 +51,8 @@ import {
   useBazaar,
 } from "./bazaarState";
 
+/** đêm hội: sân / quầy loang màu theo mảng, chân sẫm chàm, viền ánh trăng tím bạc (fx/richToon.ts) */
+const BAZAAR_RICH: RichLook = { k: 0.55, warm: [1.06, 1.0, 0.93], cool: [0.92, 0.95, 1.07], ground: 0, gradH: 2.6, base: [0.74, 0.76, 0.94], rim: [0.1, 0.09, 0.2] };
 const MOON_POS = MOON_DIR.clone().multiplyScalar(60).toArray() as [
   number,
   number,
@@ -117,6 +120,8 @@ function garlandMesh() {
 }
 
 export function Bazaar() {
+  const root = useRef<THREE.Group>(null);
+  useRichSurfaces(root, BAZAAR_RICH);
   const plazaGlb = useGLTF(BAZAAR_GLB);
   const plaza = useMemo(() => {
     const src = plazaGlb.scene.getObjectByName("bz_plaza");
@@ -184,7 +189,7 @@ export function Bazaar() {
   });
 
   return (
-    <group>
+    <group ref={root}>
       <color attach="background" args={[BAZAAR_FOG]} />
       <fog attach="fog" args={[BAZAAR_FOG, 40, 140]} />
       <hemisphereLight args={["#8f86d8", "#5a3a3a", 1.1]} />

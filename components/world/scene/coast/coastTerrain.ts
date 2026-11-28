@@ -88,6 +88,15 @@ export function buildCoastTerrain(step: number): THREE.BufferGeometry {
   return g;
 }
 
+/** cao độ mặt cỏ cho lá cỏ (fx/FieldGrass) — cùng phân loại với màu đỉnh của buildCoastTerrain; null = không phải bãi cỏ */
+export function coastGrassY(x: number, z: number): number | null {
+  const { y, cliff } = visualHeight(x, z);
+  if (cliff > 0.2 || y <= 1.0 || inLagoon(x, z)) return null;
+  const dIsle = Math.hypot(x - ISLE.x, z - ISLE.z);
+  if (dIsle > ISLE.flat - 0.6 && dIsle < ISLE.r + 1) return null;
+  return y;
+}
+
 /** đá rải dọc vách (vị trí tất định) — chỗ giữ cho mô hình đá Blender */
 export function rockSpots(): [number, number, number, number][] {
   const out: [number, number, number, number][] = [];

@@ -9,7 +9,7 @@ import { forwardRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Effect, EffectAttribute } from "postprocessing";
 import * as THREE from "three";
-import { fxNow, fxReducedMotion } from "./fxClock";
+import { FX_PREFS, fxNow, fxReducedMotion } from "./fxClock";
 
 /** Cảnh cập nhật mỗi khung hình: tâm hố đen (uv màn hình), bán kính bắt đầu uốn + bán kính Einstein (đơn vị chiều cao màn hình) */
 export const LENS = { on: 0, center: new THREE.Vector2(0.5, 0.5), rin: 0.1, re: 0.06 };
@@ -144,7 +144,8 @@ class LensingEffect extends Effect {
     if (IMPACT.k < 0.01) IMPACT.k = 0;
     // giảm chuyển động: bỏ khung chấn (zoom blur + tách màu toàn màn hình), sóng xung kích chỉ còn 35 % độ méo
     const rm = fxReducedMotion();
-    this.uniforms.get("uImpact")!.value = rm ? 0 : IMPACT.k;
+    // × cường độ chớp / khung chấn người chơi chọn (Trợ năng)
+    this.uniforms.get("uImpact")!.value = rm ? 0 : IMPACT.k * FX_PREFS.flash;
     const now = fxNow();
     const prog = (now - SHOCK.t0) / 1000 / SHOCK.dur;
     (this.uniforms.get("uShock")!.value as THREE.Vector3).set(SHOCK.uv.x, SHOCK.uv.y, prog >= 0 && prog <= 1 ? prog : -1);

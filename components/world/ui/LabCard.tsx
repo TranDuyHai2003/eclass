@@ -3,9 +3,9 @@
  * Thẻ điều khiển phòng thí nghiệm vũ trụ (Thế giới Bất Khả): nằm bên phải, KHÔNG che cảnh — mô phỏng chạy ngay trên kỳ quan.
  * Mỗi thí nghiệm: câu chuyện ngắn → điều khiển (thanh trượt / nút) → số liệu sống → câu hỏi "Thử nghĩ".
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { FlaskConical, RotateCcw, X } from "lucide-react";
+import { FlaskConical, Info, RotateCcw, X } from "lucide-react";
 import { GOLDEN_ANGLE, sierpinskiStats } from "@/lib/world/cosmosLab";
 import { useWorld } from "../store";
 import { closeLab, patchLab, useLab, type HopfMode } from "../lab";
@@ -14,13 +14,18 @@ import { LAB_TITLES } from "../scene/CosmosLab";
 export function LabCard() {
   const id = useLab((s) => s.id);
   const vi = useWorld((s) => s.lang === "vi");
+  // hai mặt thẻ (không cuộn): Thí nghiệm (điều khiển + số liệu sống) · (i) Giải thích (câu chuyện, ghi chú, "Thử nghĩ")
+  const [info, setInfo] = useState(false);
   return (
     <AnimatePresence>
       {id && (
-        <motion.aside key={id} className="w-lab pointer-events-auto" initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 340, damping: 32 }}>
+        <motion.aside key={id} className={`w-lab pointer-events-auto ${info ? "is-info" : ""}`} initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ type: "spring", stiffness: 340, damping: 32 }}>
           <header className="w-lab__head">
             <FlaskConical size={16} />
             <span>{LAB_TITLES[id][vi ? "vi" : "en"]}</span>
+            <button type="button" className={info ? "is-on" : ""} aria-pressed={info} aria-label={vi ? "Giải thích" : "Explain"} onClick={() => setInfo((v) => !v)}>
+              <Info size={16} />
+            </button>
             <button type="button" aria-label="close" onClick={closeLab}>
               <X size={16} />
             </button>

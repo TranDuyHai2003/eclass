@@ -6,8 +6,10 @@
  *  • màu sương theo hướng nhìn: phía mặt trời đào ấm, ngược nắng lam khói — lấy từ DAY (trời 9 mốc giờ) → đêm tự lam tối;
  *  • chỉnh màu nhẹ trên ảnh HDR tuyến tính: sáng ấm / tối lạnh (split-tone), vibrance (tăng màu nhạt, không đẩy màu đã rực).
  * Thay <fog> cố định "#f2d2bd" (trước đây cả đêm vẫn sương đào).
+ * Gắn ở MỌI cảnh (on = false → uOff, ảnh đi qua nguyên vẹn): chuỗi hậu kỳ giữ đúng một bộ hiệu ứng khi đổi cảnh → không dựng lại
+ * EffectPass / biên dịch lại EffectMaterial (0,3–1,4 s mỗi lần đổi cảnh trên Iris Xe — docs/ai-reviews/perf/SMOOTHNESS.md).
  */
-import { forwardRef, useEffect, useMemo } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useMemo } from "react";
 import { Effect, EffectAttribute } from "postprocessing";
 import * as THREE from "three";
 import { DAY } from "./dayState";
@@ -15,9 +17,10 @@ import { DAY } from "./dayState";
 const FRAG = /* glsl */ `
 uniform vec3 uSunDir; uniform vec3 uZen; uniform vec3 uHor; uniform float uNight; uniform float uSunK;
 uniform vec2 uTan; uniform mat3 uCamRot; uniform vec3 uCamPos;
-uniform float uStart; uniform float uDensity; uniform float uGrade;
+uniform float uStart; uniform float uDensity; uniform float uGrade; uniform float uOff;
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
+  if (uOff > 0.5) { outputColor = inputColor; return; }
   vec3 col = inputColor.rgb;
   if (depth < 0.99999) {
     float vz = -getViewZ(depth);
@@ -49,6 +52,7 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
 
 class HubAtmosEffect extends Effect {
   private cam: THREE.Camera | null = null;
+  on = true;
   constructor() {
     super("HubAtmosEffect", FRAG, {
       attributes: EffectAttribute.DEPTH,
@@ -64,6 +68,7 @@ class HubAtmosEffect extends Effect {
         ["uStart", new THREE.Uniform(42)],
         ["uDensity", new THREE.Uniform(0.0065)],
         ["uGrade", new THREE.Uniform(1)],
+        ["uOff", new THREE.Uniform(0)],
       ]),
     });
   }
@@ -72,6 +77,8 @@ class HubAtmosEffect extends Effect {
   }
   update() {
     const u = this.uniforms;
+    u.get("uOff")!.value = this.on ? 0 : 1;
+    if (!this.on) return;
     (u.get("uSunDir")!.value as THREE.Vector3).copy(DAY.sun.value);
     (u.get("uZen")!.value as THREE.Color).copy(DAY.zen.value);
     (u.get("uHor")!.value as THREE.Color).copy(DAY.hor.value);
@@ -86,8 +93,11 @@ class HubAtmosEffect extends Effect {
   }
 }
 
-export const HubAtmos = forwardRef<HubAtmosEffect>(function HubAtmos(_, ref) {
+export const HubAtmos = forwardRef<HubAtmosEffect, { on?: boolean }>(function HubAtmos({ on = true }, ref) {
   const effect = useMemo(() => new HubAtmosEffect(), []);
+  useLayoutEffect(() => {
+    effect.on = on;
+  }, [effect, on]);
   useEffect(() => () => effect.dispose(), [effect]);
   return <primitive ref={ref} object={effect} dispose={null} />;
 });

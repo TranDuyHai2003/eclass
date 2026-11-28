@@ -4,7 +4,8 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Clouds, Cloud, Sparkles, Float, Outlines } from "@react-three/drei";
+import { Clouds, Cloud, Sparkles, Float } from "@react-three/drei";
+import { Outlines } from "../fx/Outlines";
 import * as THREE from "three";
 import { grassShader, groundShader, skyShader, toonMaterial } from "../fx/shaders";
 import { useWorld } from "../store";
@@ -41,7 +42,8 @@ export function Sky({ panorama }: { panorama?: string }) {
       alive = false;
     };
   }, [panorama, pano]);
-  useEffect(() => () => [mat, pano].forEach((m) => m.dispose()), [mat, pano]);
+  // cả ảnh panorama (2048×1024 trên GPU): trước đây chỉ dispose vật liệu → mỗi lần vào Valley rò một texture
+  useEffect(() => () => [mat, pano, pano.map].forEach((m) => m?.dispose()), [mat, pano]);
   useFrame((_, dt) => {
     mat.uniforms.uTime.value += dt;
   });

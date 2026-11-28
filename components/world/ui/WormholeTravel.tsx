@@ -100,18 +100,28 @@ export function WormholeTravel({ from, to, onSwap, onDone }: { from: string; to:
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
-    gl.useProgram(prog);
+    // Biên dịch song song (KHR_parallel_shader_compile): hỏi vị trí attribute / uniform ngay sau linkProgram sẽ CHẶN luồng
+    // chính tới khi trình điều khiển dịch xong (Iris Xe / D3D11: ~200 ms đứng hình đúng lúc bước vào cổng) → chờ cờ xong
+    // qua vài khung rồi mới thiết lập; đồng hồ đường hầm bắt đầu khi shader sẵn sàng.
+    const par = gl.getExtension("KHR_parallel_shader_compile") as { COMPLETION_STATUS_KHR: number } | null;
     const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(prog, "p");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const uRes = gl.getUniformLocation(prog, "uRes");
-    const uT = gl.getUniformLocation(prog, "uT");
-    const uK = gl.getUniformLocation(prog, "uK");
-    gl.uniform3fv(gl.getUniformLocation(prog, "uA"), hex((REALM_PALETTE[from] ?? REALM_PALETTE.hub)[0]));
-    gl.uniform3fv(gl.getUniformLocation(prog, "uB"), hex((REALM_PALETTE[to] ?? REALM_PALETTE.hub)[1]));
+    let uRes: WebGLUniformLocation | null = null;
+    let uT: WebGLUniformLocation | null = null;
+    let uK: WebGLUniformLocation | null = null;
+    const setup = () => {
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, "p");
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+      uRes = gl.getUniformLocation(prog, "uRes");
+      uT = gl.getUniformLocation(prog, "uT");
+      uK = gl.getUniformLocation(prog, "uK");
+      gl.uniform3fv(gl.getUniformLocation(prog, "uA"), hex((REALM_PALETTE[from] ?? REALM_PALETTE.hub)[0]));
+      gl.uniform3fv(gl.getUniformLocation(prog, "uB"), hex((REALM_PALETTE[to] ?? REALM_PALETTE.hub)[1]));
+      resize();
+    };
     // Độ phân giải thấp hơn màn hình (nhẹ cho điện thoại; ống mờ chuyển động nên không thấy khác)
     const dpr = Math.min(1, window.devicePixelRatio || 1);
     const resize = () => {
@@ -120,12 +130,21 @@ export function WormholeTravel({ from, to, onSwap, onDone }: { from: string; to:
       gl.viewport(0, 0, c.width, c.height);
       gl.uniform2f(uRes, c.width, c.height);
     };
-    resize();
-    const t0 = performance.now();
+    let t0 = 0;
     const slow = warpSlow();
     let swapped = false;
     let raf = 0;
+    // chờ shader tối đa ~0,5 s (quá thì thiết lập luôn — chặn một lần còn hơn không đi)
+    const tWait = performance.now();
     const frame = () => {
+      if (!t0) {
+        if (par && !gl.getProgramParameter(prog, par.COMPLETION_STATUS_KHR) && performance.now() - tWait < 500) {
+          raf = requestAnimationFrame(frame);
+          return;
+        }
+        setup();
+        t0 = performance.now();
+      }
       const ms = (performance.now() - t0) / slow;
       const k = Math.min(1, ms / TRAVEL_MS);
       gl.uniform1f(uT, ms / 1000);
@@ -155,6 +174,9 @@ export function WormholeTravel({ from, to, onSwap, onDone }: { from: string; to:
       cancelAnimationFrame(raf);
       gl.deleteProgram(prog);
       gl.deleteBuffer(buf);
+      // mỗi chuyến đi một canvas + ngữ cảnh WebGL mới: trả ngay (không đợi GC) — Chrome giới hạn ~16 ngữ cảnh và khi vượt sẽ
+      // làm mất ngữ cảnh CŨ NHẤT, tức là canvas của chính thế giới 3D
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

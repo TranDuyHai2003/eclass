@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { GPU_SWEEP } from "./PrewarmShaders";
 
 type Q = { q: WebGLQuery; used: boolean };
 export function PerfProbe() {
@@ -52,6 +53,10 @@ export function PerfProbe() {
           });
         }, ms);
       });
+    // bộ nhớ GPU (kiểm tra rò khi đổi cảnh — docs/ai-reviews/perf/SMOOTHNESS.md): số geometry / texture three đang giữ + lần dọn
+    // GPU gần nhất khi đổi cảnh (fx/PrewarmShaders → lib/world/gpuSweep). Lưu ý three r187 KHÔNG trừ bộ đếm khi geometry bị thu gom
+    // rác mà chưa dispose → số tăng dần qua các vòng = rò thật (bộ đệm đỉnh còn bị WebGLBindingStates giữ).
+    w.__mem = () => ({ geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs?.length ?? 0, swept: { ...GPU_SWEEP.last } });
     w.__scene3 = scene;
     w.__gl = gl;
     w.__toggle = (name: string, on?: boolean) => {

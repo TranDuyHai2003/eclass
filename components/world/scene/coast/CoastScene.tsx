@@ -9,7 +9,7 @@
  * Logic thuần + test: lib/world/waves.ts, lib/world/coastWorld.ts, tests/world/waveCoast.test.ts. Kế hoạch: PLAN.md T20.
  * Đồng hồ sóng chung: coastClock(Date.now()) — hai người chơi thấy cùng con sóng, cùng mực triều.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useWorld } from "../../store";
@@ -19,12 +19,16 @@ import { RemotePlayers } from "../RemotePlayers";
 import { CombatFx, Enemies } from "../../combat/CombatScene";
 import { CAM, motion } from "../../combat/combat";
 import { GRADIENT } from "../../fx/shaders";
+import { COAST_PALETTE, paintTerrain } from "../../fx/paintTerrain";
+import { useRichSurfaces, type RichLook } from "../../fx/richToon";
+import { FieldGrass, seedField } from "../../fx/FieldGrass";
 import { MagicCircle } from "../../fx/Effects";
 import { Label3D } from "../../ui/Labels";
 import { registerAction } from "../../actions";
 import { sfx } from "@/lib/world/sfx";
 import {
   BELL_STONE,
+  BOUNDS,
   GANTRY,
   GROTTO,
   ISLE,
@@ -49,13 +53,17 @@ import {
 } from "@/lib/world/coastWorld";
 import { LAGOON, coastClock, lagoonSlam, tideLevel } from "@/lib/world/waves";
 import { COAST_FOG, COAST_SUN, CoastSky, LagoonWater, Ocean } from "./coastFx";
-import { buildCoastTerrain } from "./coastTerrain";
+import { buildCoastTerrain, coastGrassY } from "./coastTerrain";
 import { CoastStatics, LagoonRig } from "./CoastProps";
 import { ResonanceBell } from "./ResonanceBell";
 import { PrismLight } from "./PrismLight";
 import { coastHint, loadCoast, pend, useCoast } from "./coastState";
 import { crossedLagoon, cycleLength, lagoonSlammed, pushPendulum, reachedIslet, rotatePrism, swept, togglePhase, toggleWeight } from "./coastGame";
 
+const COAST_RICH: RichLook = { k: 0.55, warm: [1.05, 1.02, 0.92], cool: [0.94, 0.99, 1.04], ground: 0.4, gradH: 2.2, base: [0.8, 0.86, 0.96], rim: [0.16, 0.19, 0.22] };
+/** lá cỏ bãi đầu mũi đất (gieo một lần; mật độ theo cài đặt hiệu ứng trong FieldGrass) */
+let coastBlades: Float32Array | null = null;
+const grassBlades = () => (coastBlades ??= seedField({ count: 16000, x0: BOUNDS.x0, x1: BOUNDS.x1, z0: BOUNDS.z0, z1: BOUNDS.z1, ground: coastGrassY, seed: 11 }));
 const SUN_POS = COAST_SUN.clone().multiplyScalar(80).toArray() as [number, number, number];
 const ground = (x: number, z: number) => coastGround(x, z);
 const blocked = (x: number, z: number) => coastBlocked(x, z);
@@ -99,9 +107,13 @@ export function Coast() {
     };
   }, []);
 
+  // đạo cụ toon: loang màu theo thế giới + chân sẫm lam + viền ánh trời (fx/richToon.ts)
+  const root = useRef<THREE.Group>(null);
+  useRichSurfaces(root, COAST_RICH);
   const terrain = useMemo(() => {
     const geo = buildCoastTerrain(quality === "low" ? 0.75 : 0.5);
-    const mat = new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: GRADIENT });
+    // địa hình vẽ tay (cỏ loang / vách phân tầng / cát gợn) thay màu đỉnh phẳng — fx/paintTerrain.ts
+    const mat = paintTerrain(new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: GRADIENT }), COAST_PALETTE, { greenCliffs: true });
     return { geo, mat };
   }, [quality]);
   useEffect(
@@ -162,7 +174,7 @@ export function Coast() {
 
   const y = (x: number, z: number) => coastGround(x, z);
   return (
-    <group>
+    <group ref={root}>
       <color attach="background" args={[COAST_FOG]} />
       <fog attach="fog" args={[COAST_FOG, 60, 230]} />
       <hemisphereLight args={["#d6ecff", "#e6cf9c", 1.1]} />
@@ -170,6 +182,7 @@ export function Coast() {
       <directionalLight position={[-20, 14, 18]} intensity={0.3} color="#b9d3ff" />
       <CoastSky />
       <mesh geometry={terrain.geo} material={terrain.mat} />
+      <FieldGrass blades={grassBlades()} palette={COAST_PALETTE} sun={COAST_SUN} sunCol="#e8dcc4" amb="#a6b2b4" />
       <Ocean quality={quality} />
       <LagoonWater />
       <CoastStatics ground={y} />

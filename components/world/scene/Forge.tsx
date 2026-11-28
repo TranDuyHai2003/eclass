@@ -5,8 +5,7 @@
  * block count before → after (|det| multiplies volume). Applying two cards in a row shows AB ≠ BA.
  */
 import { useState } from "react";
-import { motion } from "motion/react";
-import { X } from "lucide-react";
+import { Hammer } from "lucide-react";
 import * as THREE from "three";
 import { useWorld } from "../store";
 import { B, blockAt, setBlock } from "@/lib/world/voxels";
@@ -15,6 +14,7 @@ import { CARDS, det3, encodeForge, expandForge, forgePivot, FORGE_AT, FORGE_H, F
 import { netForge } from "../net";
 import { MagicCircle } from "../fx/Effects";
 import { sfx } from "@/lib/world/sfx";
+import { GamePanel, Hint, PagedGrid } from "../ui/Paged";
 
 export const FORGE = FORGE_AT;
 const SIZE = FORGE_SIZE;
@@ -75,18 +75,17 @@ export function ForgeOverlay({ onClose }: { onClose: () => void }) {
     useWorld.getState().burst([pivot.x, y0 + 2, pivot.z], "#ffd27a", 40);
     sfx.chime(2);
   };
+  // bảng kiểu game: thẻ ma trận chia trang (‹ chấm › / vuốt) — không cuộn ở 844×390 / 390×844
   return (
-    <motion.div className="w-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="w-bag w-forge" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(e) => e.stopPropagation()}>
-        <header className="w-bag__head">
-          <span className="w-bag__title">{lang === "vi" ? "Lò rèn Ma trận" : "Matrix Forge"}</span>
-          <span className="w-forge__hint">{lang === "vi" ? "Xây hình trên đế vàng 7×7 rồi chọn một ma trận" : "Build on the 7×7 golden plate, then choose a matrix"}</span>
-          <button type="button" className="w-round w-round--sm" onClick={onClose} aria-label="Close">
-            <X strokeWidth={2.4} />
-          </button>
-        </header>
-        <div className="w-forge__grid">
-          {CARDS.map((c, i) => (
+    <GamePanel title={lang === "vi" ? "Lò rèn Ma trận" : "Matrix Forge"} icon={Hammer} onClose={onClose} size="lg">
+      <div className="w-gp__pad">
+        <Hint id="forge-plate">{lang === "vi" ? "Xây hình trên đế vàng 7×7 rồi chọn một ma trận" : "Build on the 7×7 golden plate, then choose a matrix"}</Hint>
+        <PagedGrid
+          items={CARDS}
+          min={180}
+          rowH={196}
+          gap={10}
+          render={(c, i) => (
             <button key={c.id} type="button" className="w-forge__card" onClick={() => apply(i)}>
               <b>{c.name[lang]}</b>
               <span className="w-forge__mat">
@@ -97,8 +96,8 @@ export function ForgeOverlay({ onClose }: { onClose: () => void }) {
               <span className="w-forge__det">det = {det3(c.m)}</span>
               <small>{c.idea[lang]}</small>
             </button>
-          ))}
-        </div>
+          )}
+        />
         <footer className="w-forge__foot">
           {last ? (
             <span>
@@ -106,12 +105,12 @@ export function ForgeOverlay({ onClose }: { onClose: () => void }) {
               {last.before === 0 && (lang === "vi" ? " — hãy đặt vài khối lên đế trước" : " — place some blocks on the plate first")}
             </span>
           ) : (
-            <span>{lang === "vi" ? "Mẹo: áp dụng Quay rồi Trượt, so với Trượt rồi Quay — AB ≠ BA." : "Tip: apply Rotate then Shear, and compare with Shear then Rotate — AB ≠ BA."}</span>
+            <span>{lang === "vi" ? "Mẹo: Quay rồi Trượt ≠ Trượt rồi Quay (AB ≠ BA)." : "Tip: Rotate then Shear ≠ Shear then Rotate (AB ≠ BA)."}</span>
           )}
           {log.length > 0 && <span className="w-forge__log">{log.join(" → ")}</span>}
         </footer>
-      </motion.div>
-    </motion.div>
+      </div>
+    </GamePanel>
   );
 }
 

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Pager, ZoneGoals } from "../../ui/Paged";
 import { useWorld } from "../../store";
 import { useCombat } from "../../combat/combat";
 import { TORUS_L, torusDist } from "@/lib/world/torus";
@@ -79,16 +80,8 @@ function Objectives({ vi }: { vi: boolean }) {
     [s.bell, vi ? "Rung Chuông trong Hộp kín" : "Ring the Bell in the closed box"],
     [s.warden, vi ? "Hạ Mắt Canh ở Đảo Bốn Góc" : "Defeat the Warden on the Corner Isle"],
   ];
-  return (
-    <ul className="mt-1.5 space-y-0.5 text-[11px] leading-tight">
-      {rows.map(([done, text]) => (
-        <li key={text} className={done ? "text-emerald-200/90 line-through decoration-emerald-300/50" : "text-white/90"}>
-          <span className="mr-1">{done ? "◆" : "◇"}</span>
-          {text}
-        </li>
-      ))}
-    </ul>
-  );
+  // điện thoại: gọn thành "◆ Mục tiêu k/n", chạm để mở
+  return <ZoneGoals rows={rows} vi={vi} />;
 }
 
 export function TorusUi() {
@@ -126,7 +119,7 @@ export function TorusUi() {
   return (
     // .w-hud: cùng lớp + biến lề (--pt, --pr, --u) với HUD chung
     <div className="w-hud">
-      <div className="pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[148px] rounded-2xl bg-slate-900/50 p-2 text-white shadow-lg backdrop-blur-md">
+      <div className="w-zcard pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[148px] rounded-2xl bg-slate-900/50 p-2 text-white shadow-lg backdrop-blur-md">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200/90">{vi ? "Ô vuông dán mép" : "Square, edges glued"}</div>
         <Square px0={pos.x} pz0={pos.z} yaw={pos.yaw} size={132} />
         <Objectives vi={vi} />
@@ -139,7 +132,7 @@ export function TorusUi() {
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -10, opacity: 0 }}
-            className={`pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#ff8a6a]/70 via-[#7a5cff]/60 to-[#5fe0d0]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
+            className={`w-zhint pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#ff8a6a]/70 via-[#7a5cff]/60 to-[#5fe0d0]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
           >
             {hint.kind === "aha" && <div className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100">✦ {vi ? "À há!" : "Aha!"} ✦</div>}
             {vi ? hint.vi : hint.en}
@@ -152,7 +145,7 @@ export function TorusUi() {
       )}
 
       {bell && hp > 0 && pos.nearW && (
-        <div className="pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*16px)] z-10 -translate-x-1/2 rounded-full bg-slate-900/60 px-4 py-1.5 text-center text-white shadow-lg backdrop-blur-md">
+        <div className="w-ztag pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*16px)] z-10 -translate-x-1/2 rounded-full bg-slate-900/60 px-4 py-1.5 text-center text-white shadow-lg backdrop-blur-md">
           <div className="text-[11px] font-bold tracking-wide text-pink-200">{vi ? "Mắt Canh Xuyến — khiên luôn nhìn theo đường ngắn nhất" : "Torus Warden — its shield faces the shortest path"}</div>
           <div className="mt-1 flex justify-center gap-1.5">
             {Array.from({ length: SENTINEL.hp }, (_, i) => (
@@ -165,10 +158,13 @@ export function TorusUi() {
       <AnimatePresence>
         {panel && (
           <motion.div key={panel} className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/40 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => useTorus.setState({ panel: null })}>
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto rounded-3xl bg-slate-900/90 p-5 text-white shadow-2xl ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
+            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-stone" onClick={(e) => e.stopPropagation()}>
+              {/* chữ dài chia trang (‹ chấm › / vuốt), không cuộn */}
+              <Pager k={String(panel)}>
               {panel === "stone" ? <StoneText vi={vi} /> : <CornerText vi={vi} />}
-              <div className="mt-4 text-right">
-                <button type="button" onClick={() => useTorus.setState({ panel: null })} className="rounded-full bg-amber-300 px-4 py-1.5 text-sm font-bold text-slate-900">
+              </Pager>
+              <div className="w-stone__foot">
+                <button type="button" onClick={() => useTorus.setState({ panel: null })} className="w-stone__ok">
                   {vi ? "Đã hiểu" : "Got it"}
                 </button>
               </div>

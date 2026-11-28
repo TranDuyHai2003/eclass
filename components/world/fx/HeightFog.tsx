@@ -41,8 +41,9 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
   float T = exp(-uK * dist * avg);
   // tán xạ về phía mặt trời (sương sáng ấm khi nhìn ngược nắng)
   vec3 dir = (wp - eye) / max(dist, 1e-3);
-  float mie = pow(max(dot(dir, uSunDir), 0.0), 6.0);
-  vec3 fog = uFogCol + uSunCol * mie * 0.6;
+  // (mũ 8 / hệ số 0,3: trước đây 6 / 0,6 làm cả mảng sân phía mặt trời thấp loá trắng sau bloom)
+  float mie = pow(max(dot(dir, uSunDir), 0.0), 8.0);
+  vec3 fog = uFogCol + uSunCol * mie * 0.3;
   outputColor = vec4(mix(fog, inputColor.rgb, T), inputColor.a);
 }
 `;

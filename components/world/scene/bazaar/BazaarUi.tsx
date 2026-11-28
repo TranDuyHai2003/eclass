@@ -961,7 +961,7 @@ export function BazaarUi() {
   if (overlay) return null;
   return (
     <div className="w-hud">
-      <div className="pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[168px] rounded-2xl bg-slate-900/55 p-2 text-white shadow-lg backdrop-blur-md">
+      <div className="w-zcard pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[168px] rounded-2xl bg-slate-900/55 p-2 text-white shadow-lg backdrop-blur-md">
         <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.14em] text-amber-200/90">
           {vi ? "Chợ Xác Suất" : "Chance Bazaar"}
         </div>
@@ -991,7 +991,7 @@ export function BazaarUi() {
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -10, opacity: 0 }}
-            className={`pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#ff8ad8]/70 via-[#7a5cff]/60 to-[#ffd27a]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
+            className={`w-zhint pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#ff8ad8]/70 via-[#7a5cff]/60 to-[#ffd27a]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
           >
             {hint.kind === "aha" && (
               <div className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100">
@@ -1010,7 +1010,7 @@ export function BazaarUi() {
             initial={{ x: 24, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 24, opacity: 0 }}
-            className="pointer-events-auto absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*200px)] z-20 max-h-[calc(100vh-var(--pt)-var(--u)*230px)] w-[min(92vw,380px)] overflow-y-auto rounded-2xl bg-slate-900/85 p-3 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-md"
+            className="w-zside pointer-events-auto absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*200px)] z-20 max-h-[calc(100vh-var(--pt)-var(--u)*230px)] w-[min(92vw,380px)] overflow-y-auto rounded-2xl bg-slate-900/85 p-3 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur-md"
           >
             <div className="mb-1.5 flex items-center justify-between">
               <h2 className="text-[15px] font-black text-amber-200">

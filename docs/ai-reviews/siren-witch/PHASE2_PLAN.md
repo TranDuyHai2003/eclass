@@ -201,3 +201,7 @@ texture, không riêng việc gỡ hub; cần đo lại bản production.
 - Đo production + điện thoại thật; thử co-op hai client (cờ `zf`, người vào sau, kết nối lại).
 - `tests/world/assetBase.test.ts` đang đỏ (do commit d2d0927 “mọi asset /world qua CDN” — test cũ chưa cập nhật; giai đoạn này không đụng `avatars.ts`), `ktx2.test.ts` như cũ.
 - Khu kế tiếp theo BRAINSTORM (Đại Sảnh Treo Ngược / Đô Thị Nếp Khuông) và phù thuỷ Thoi Lệch Phách (phách) — chưa bắt đầu.
+
+## 12. Giai đoạn 3 (29/11, dừng sớm vì máy đầy tải, chưa commit)
+- **Đã xong:** phông xa ba lớp + chuyển động cắt dán 12/8/4 Hz tính trong shader (`lib/world/zones/vista.ts` + `zones/ZoneVista.tsx`, atlas Codex `zones_far.webp`). Mỗi khu có một màn trình diễn nhìn thấy từ cửa vào: Biển Phím có xoắn ốc cao độ, cột phím cùng tên sáng theo âm nền; Phòng Chờ có bản sao sảnh ×3 treo ngược, mỗi ô nhịp tự "xoá" vài ghế; Sa Mạc có tấm đồng trên trời vẽ cùng mode, kèm cây vĩ. Khoảng Trừ dùng tranh Codex (`witches/khoangtru.webp`): dải giấy khắc, mép gợn lật 10 Hz, triệt tiêu thì thành đường may; Nêm Biên Độ và Vạch Đảo Pha thay cho hình khối. Test `tests/world/zoneVista.test.ts` 7/7 qua. Ảnh ở `shots/phase3/`. Đo A/B tại Biển Phím: phông + xoắn ốc tốn thêm 2 lệnh vẽ, +9,5k tam giác, GPU gần như không đổi.
+- **Còn lại:** chạy `node scripts/world-asset-versions.mjs` và tải 2 file webp mới lên CDN; chạy lại toàn bộ test world + eslint; chưa xem Khoảng Trừ mới trên trình duyệt. Chưa làm ưu tiên 2 (khu mới / Thoi Lệch Phách) và ưu tiên 3 (kiểm tra màn hình điện thoại, nút chạm cho núm phù thuỷ).

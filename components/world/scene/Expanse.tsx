@@ -8,6 +8,8 @@ import { RemotePlayers } from "./RemotePlayers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { useGfx } from "../gfx";
+import { viewTier } from "@/lib/world/gfxPresets";
 import { groundColor } from "@/lib/world/terrain";
 import { CombatFx, Enemies } from "../combat/CombatScene";
 import { Ouroboros, Sunflowers } from "./Props";
@@ -76,7 +78,8 @@ export function expanseNearby(p: THREE.Vector3): Nearby | null {
 }
 
 export function Expanse() {
-  const quality = useWorld((s) => s.quality);
+  // tầm nhìn (Cài đặt › Đồ hoạ): 0 = theo bậc chất lượng; bán kính khối + địa hình xa theo bậc tầm nhìn
+  const quality = viewTier(useGfx((s) => s.view), useWorld((s) => s.quality));
   const avatar = useWorld((s) => s.avatar);
   const R = RADIUS[quality];
   const [center, setCenter] = useState<[number, number]>([0, 0]);

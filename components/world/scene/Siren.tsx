@@ -283,7 +283,7 @@ function Telegraphs({ boss }: { boss: React.RefObject<BossSim> }) {
   const cometMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff9ecb").multiplyScalar(2.6), toneMapped: false }), []);
   const lineMat = useMemo(() => new THREE.LineDashedMaterial({ color: "#ffb3d6", dashSize: 0.4, gapSize: 0.3, transparent: true, opacity: 0.8 }), []);
   const lineGeo = useMemo(() => new THREE.BufferGeometry(), []);
-  useEffect(() => () => [bandMat, ...beatMats, cometMat, lineMat].forEach((m) => m.dispose()), [bandMat, beatMats, cometMat, lineMat]);
+  useEffect(() => () => [bandMat, ...beatMats, cometMat, lineMat, lineGeo].forEach((m) => m.dispose()), [bandMat, beatMats, cometMat, lineMat, lineGeo]);
   useFrame(() => {
     const b = boss.current;
     if (!b) return;

@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { Pager, ZoneGoals } from "../../ui/Paged";
 import { useWorld } from "../../store";
 import { CAUSEWAY, SWEEP_DEPTH, prismTrace } from "@/lib/world/coastWorld";
 import { BELL_ANGLE, G, GLASS_N, LAGOON, RESONANT_L, SAFE_M, SWELL, TIDE, coastClock, criticalAngle, deviation, lagoonAmp, natPeriod, nodalX, pathDiff, pendAmp, pushQuality, tideLevel, tideTrend, waitBelow } from "@/lib/world/waves";
@@ -45,16 +46,7 @@ function Objectives({ vi }: { vi: boolean }) {
     [s.lagoon, vi ? "Lội qua Đầm Giao thoa" : "Cross the Interference Lagoon"],
     [s.tir, vi ? "(thêm) Tinh thể phản xạ toàn phần" : "(bonus) The total-reflection crystal"],
   ];
-  return (
-    <ul className="mt-1.5 space-y-0.5 text-[11px] leading-tight">
-      {rows.map(([done, text]) => (
-        <li key={text} className={done ? "text-emerald-200/90 line-through decoration-emerald-300/50" : "text-white/90"}>
-          <span className="mr-1">{done ? "◆" : "◇"}</span>
-          {text}
-        </li>
-      ))}
-    </ul>
-  );
+  return <ZoneGoals rows={rows} vi={vi} />;
 }
 
 type Live = { t: number; x: number; z: number; th: number; amp: number; q: number; om: number };
@@ -101,7 +93,7 @@ export function CoastUi() {
   const tr = prismTrace(step);
   return (
     <div className="w-hud">
-      <div className="pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[176px] rounded-2xl bg-slate-900/50 p-2 text-white shadow-lg backdrop-blur-md">
+      <div className="w-zcard pointer-events-none absolute right-[var(--pr)] top-[calc(var(--pt)+var(--u)*64px)] z-10 w-[176px] rounded-2xl bg-slate-900/50 p-2 text-white shadow-lg backdrop-blur-md">
         <div className="mb-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.14em] text-sky-200/90">
           <span>{vi ? "Thước triều" : "Tide gauge"}</span>
           <span className="text-white/80">{tideTrend(live.t) > 0 ? "▲" : "▼"} {fmt(lv, 2, vi)} m</span>
@@ -201,7 +193,7 @@ export function CoastUi() {
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -10, opacity: 0 }}
-            className={`pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#3fb7e0]/70 via-[#3f6fd0]/60 to-[#ffcf7a]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
+            className={`w-zhint pointer-events-none absolute left-1/2 top-[calc(var(--pt)+var(--u)*58px)] z-10 w-[min(92vw,560px)] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[13px] leading-snug text-white shadow-xl backdrop-blur-md ${hint.kind === "aha" ? "bg-gradient-to-r from-[#3fb7e0]/70 via-[#3f6fd0]/60 to-[#ffcf7a]/70" : hint.kind === "warn" ? "bg-slate-900/70" : "bg-slate-900/60"}`}
           >
             {hint.kind === "aha" && <div className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-100">✦ {vi ? "À há!" : "Aha!"} ✦</div>}
             {vi ? hint.vi : hint.en}
@@ -212,10 +204,13 @@ export function CoastUi() {
       <AnimatePresence>
         {panel && (
           <motion.div key={panel} className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/40 p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => useCoast.setState({ panel: null })}>
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="max-h-[86vh] w-[min(94vw,620px)] overflow-y-auto rounded-3xl bg-slate-900/90 p-5 text-white shadow-2xl ring-1 ring-white/10" onClick={(e) => e.stopPropagation()}>
+            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="w-stone" onClick={(e) => e.stopPropagation()}>
+              {/* chữ dài chia trang (‹ chấm › / vuốt), không cuộn */}
+              <Pager k={String(panel)}>
               {panel === "tide" ? <TideText vi={vi} t={live.t} /> : panel === "lagoon" ? <LagoonText vi={vi} /> : <BellText vi={vi} lenIdx={lenIdx} />}
-              <div className="mt-4 text-right">
-                <button type="button" onClick={() => useCoast.setState({ panel: null })} className="rounded-full bg-amber-300 px-4 py-1.5 text-sm font-bold text-slate-900">
+              </Pager>
+              <div className="w-stone__foot">
+                <button type="button" onClick={() => useCoast.setState({ panel: null })} className="w-stone__ok">
                   {vi ? "Đã hiểu" : "Got it"}
                 </button>
               </div>

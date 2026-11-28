@@ -4,9 +4,11 @@
  * giải thích bằng lời dễ hiểu + câu hỏi "Thử nghĩ" + nơi trải nghiệm trong game. Chương Monty Hall có trò chơi tương tác và
  * mô phỏng 1 000 ván để thấy xác suất 2/3 hiện ra từ dữ liệu.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "motion/react";
-import { X, ChevronLeft, ChevronRight, MapPin, Lightbulb } from "lucide-react";
+import { X, MapPin, Lightbulb } from "lucide-react";
+import { Pager } from "./Paged";
+import { bookStep } from "@/lib/world/uiFit";
 import { useWorld } from "../store";
 import { worldAsset } from "@/lib/world/avatars";
 import { sfx } from "@/lib/world/sfx";
@@ -249,59 +251,66 @@ function MontyHall({ lang }: { lang: "vi" | "en" }) {
 export function GuideBook({ onClose }: { onClose: () => void }) {
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
   const [i, setI] = useState(0);
+  // lùi sang chương trước → mở ở trang cuối của chương đó (lật sách liền mạch)
+  const [start, setStart] = useState<"first" | "last">("first");
   const c = CH[i];
-  const go = (d: number) => {
-    setI((x) => (x + d + CH.length) % CH.length);
+  const chapter = (d: 1 | -1) => {
+    // Pager báo đã qua mép trang của chương → sang chương bên cạnh (lib/world/uiFit.bookStep)
+    const nx = bookStep(0, 1, i, CH.length, d);
+    setStart(nx.page === "last" ? "last" : "first");
+    setI(nx.chapter);
     sfx.click();
   };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  // Sách lật trang: chữ mỗi chương chia trang (CSS columns), hết trang → sang chương kế; không cuộn ở mọi cỡ màn
   return (
     <motion.div className="w-modal w-babel-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="w-babel w-guide" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div className="w-babel w-guide w-guide2" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} onClick={(e) => e.stopPropagation()}>
         <header className="w-babel__head">
           <div className="w-babel__ht">
             <span className="w-babel__kicker">
-              {lang === "vi" ? "SỔ TAY SẢNH BẤT KHẢ" : "GUIDEBOOK OF THE IMPOSSIBLE HALLS"} · {i + 1}/{CH.length}
+              {lang === "vi" ? "SỔ TAY SẢNH BẤT KHẢ" : "GUIDEBOOK"} · {i + 1}/{CH.length}
             </span>
             <h2 className="w-babel__title">{c.title[lang]}</h2>
           </div>
           <nav className="w-guide__toc">
             {CH.map((x, k) => (
-              <button key={x.id} type="button" className={`w-guide__dot${k === i ? " is-on" : ""}`} onClick={() => setI(k)} title={x.title[lang]} />
+              <button key={x.id} type="button" className={`w-guide__dot${k === i ? " is-on" : ""}`} onClick={() => (setStart("first"), setI(k))} title={x.title[lang]} aria-label={x.title[lang]} />
             ))}
           </nav>
-          <button type="button" className="w-babel__btn w-babel__btn--icon" onClick={onClose} aria-label="Close">
+          <button type="button" className="w-babel__btn w-babel__btn--icon w-guide__x" onClick={onClose} aria-label="Close">
             <X />
           </button>
         </header>
         <div className="w-guide__spread">
-          <button type="button" className="w-babel__turn" onClick={() => go(-1)} aria-label="Previous">
-            <ChevronLeft />
-          </button>
           <motion.figure key={c.id} className="w-guide__fig" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}>
             {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh của trò chơi, phục vụ từ /world */}
             {c.svg === "penrose" ? <PenroseSvg /> : <img src={worldAsset(c.img!.replace(".png", ".webp"))} alt="" />}
           </motion.figure>
-          <motion.article key={c.id + "t"} className="w-guide__text" initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }}>
-            <span className="w-guide__tag">{c.tag[lang]}</span>
-            <p>{c.body[lang]}</p>
-            <h4>
-              <Lightbulb /> {lang === "vi" ? "Thử nghĩ" : "Think about it"}
-            </h4>
-            <ul>
-              {c.think.map((q, k) => (
-                <li key={k}>{q[lang]}</li>
-              ))}
-            </ul>
-            {c.id === "monty" && <MontyHall lang={lang} />}
-            {c.where && (
-              <p className="w-guide__where">
-                <MapPin /> {c.where[lang]}
-              </p>
-            )}
-          </motion.article>
-          <button type="button" className="w-babel__turn" onClick={() => go(1)} aria-label="Next">
-            <ChevronRight />
-          </button>
+          <div className="w-guide__text">
+            <Pager k={c.id} start={start} onEdge={chapter} edgeNav navClass="w-guide__nav">
+              <span className="w-guide__tag">{c.tag[lang]}</span>
+              <p>{c.body[lang]}</p>
+              <h4>
+                <Lightbulb /> {lang === "vi" ? "Thử nghĩ" : "Think about it"}
+              </h4>
+              <ul>
+                {c.think.map((q, k) => (
+                  <li key={k}>{q[lang]}</li>
+                ))}
+              </ul>
+              {c.id === "monty" && <MontyHall lang={lang} />}
+              {c.where && (
+                <p className="w-guide__where">
+                  <MapPin /> {c.where[lang]}
+                </p>
+              )}
+            </Pager>
+          </div>
         </div>
       </motion.div>
     </motion.div>

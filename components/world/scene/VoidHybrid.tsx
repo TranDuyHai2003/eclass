@@ -12,6 +12,7 @@ import * as THREE from "three";
 import { create } from "zustand";
 import { nebulaSky } from "./ParadoxVoidFx";
 import { useWorld } from "../store";
+import { useGfx } from "../gfx";
 
 const KEY = "world.pdxReal";
 function load(): boolean {
@@ -63,7 +64,9 @@ export function VoidEnvironment({ intensity = 1, sky: skyMat = nebulaSky }: { in
     const cam = new THREE.CubeCamera(1, 500, rt);
     cam.update(gl, sky);
     const pm = new THREE.PMREMGenerator(gl);
-    const env = pm.fromCubemap(rt.texture).texture;
+    // giữ cả RT PMREM: env.dispose() chỉ giải phóng texture, còn RT (khung + bộ đệm) thì không → mỗi lần vào Hub rò một RT
+    const envRT = pm.fromCubemap(rt.texture);
+    const env = envRT.texture;
     const prev = scene.environment;
     const prevI = scene.environmentIntensity;
     scene.environment = env;
@@ -71,7 +74,7 @@ export function VoidEnvironment({ intensity = 1, sky: skyMat = nebulaSky }: { in
     return () => {
       scene.environment = prev;
       scene.environmentIntensity = prevI;
-      [env, rt, pm, mat, mesh.geometry].forEach((o) => o.dispose());
+      [envRT, rt, pm, mat, mesh.geometry].forEach((o) => o.dispose());
     };
   }, [gl, scene, intensity, skyMat]);
   return null;
@@ -189,10 +192,12 @@ export function HubMirror({ radius = 8.35, resolution = 512 }: { radius?: number
  */
 export function ShadowRig({ dir: sun }: { dir?: [number, number, number] } = {}) {
   const { gl, scene } = useThree();
+  // Bóng: Cao = 2048² PCF mềm; Thấp = 1024² PCF (Cài đặt › Đồ hoạ) — đổi thì dựng lại đèn
+  const hq = useGfx((s) => s.shadowHq);
   const light = useMemo(() => {
     const l = new THREE.DirectionalLight("#ffe2c4", 1.6);
     l.castShadow = true;
-    l.shadow.mapSize.set(2048, 2048);
+    l.shadow.mapSize.set(hq ? 2048 : 1024, hq ? 2048 : 1024);
     const c = l.shadow.camera;
     c.left = -14;
     c.right = 14;
@@ -204,10 +209,10 @@ export function ShadowRig({ dir: sun }: { dir?: [number, number, number] } = {})
     l.shadow.normalBias = 0.03;
     l.shadow.radius = 4;
     return l;
-  }, []);
+  }, [hq]);
   useEffect(() => {
     gl.shadowMap.enabled = true;
-    gl.shadowMap.type = THREE.PCFSoftShadowMap;
+    gl.shadowMap.type = hq ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     const flag = () =>
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
@@ -235,7 +240,7 @@ export function ShadowRig({ dir: sun }: { dir?: [number, number, number] } = {})
         if (m.isMesh) (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => (x.needsUpdate = true));
       });
     };
-  }, [gl, scene, light]);
+  }, [gl, scene, light, hq]);
   const dir = useMemo(() => new THREE.Vector3(...(sun ?? [95, 60, -170])).normalize(), [sun]);
   useFrame(() => {
     const p = useWorld.getState().player;

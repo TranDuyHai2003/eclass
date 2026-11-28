@@ -98,6 +98,8 @@ export class RippleSim {
     this.a.dispose();
     this.b.dispose();
     this.mat.dispose();
+    // lưới phủ màn 2×2 (trước đây quên → mỗi lần vào Hub rò một geometry)
+    (this.scene.children[0] as THREE.Mesh).geometry.dispose();
   }
 }
 
@@ -184,6 +186,8 @@ export class FoamSim {
     this.a.dispose();
     this.b.dispose();
     this.mat.dispose();
+    // lưới phủ màn 2×2 (trước đây quên → mỗi lần vào Hub rò một geometry)
+    (this.scene.children[0] as THREE.Mesh).geometry.dispose();
   }
 }
 

@@ -6,7 +6,7 @@
  * (coloured line art as in anime games) and fade out with distance so far terrain stays clean.
  * Cheap enough for phones: 5 depth taps, merged into the same EffectPass as the other effects.
  */
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useLayoutEffect, useState } from "react";
 import { Effect, EffectAttribute } from "postprocessing";
 import * as THREE from "three";
 import { INK_MASK } from "./InkMask";
@@ -86,6 +86,16 @@ class InkEffect extends Effect {
       ]),
     });
   }
+  /** đổi tham số tại chỗ (đều là uniform) — tạo hiệu ứng mới sẽ làm EffectComposer dựng lại cả chuỗi + biên dịch lại */
+  set({ width = 1, far = 80, strength = 1, color = "#3a2440", tone = 0.16, dedither = false }: InkProps) {
+    const u = this.uniforms;
+    (u.get("uInk")!.value as THREE.Color).set(color);
+    u.get("uWidth")!.value = width;
+    u.get("uFar")!.value = far;
+    u.get("uStrength")!.value = strength;
+    u.get("uTone")!.value = tone;
+    u.get("uDedither")!.value = dedither ? 1 : 0;
+  }
   update() {
     this.uniforms.get("uMask")!.value = INK_MASK.tex;
     this.uniforms.get("uMaskOn")!.value = INK_MASK.on && INK_MASK.tex ? 1 : 0;
@@ -95,6 +105,9 @@ class InkEffect extends Effect {
 type InkProps = { width?: number; far?: number; strength?: number; color?: string; tone?: number; dedither?: boolean };
 
 export const Ink = forwardRef<InkEffect, InkProps>(function Ink({ width = 1, far = 80, strength = 1, color = "#3a2440", tone = 0.16, dedither = false }, ref) {
-  const effect = useMemo(() => new InkEffect({ width, far, strength, color, tone, dedither }), [width, far, strength, color, tone, dedither]);
+  // một bản cho cả phiên (đổi cảnh: Quảng trường nét màu / dedither, cảnh khác nét tối — chỉ khác uniform) → chuỗi hậu kỳ không
+  // bị dựng lại khi đổi cảnh (docs/ai-reviews/perf/SMOOTHNESS.md)
+  const [effect] = useState(() => new InkEffect({ width, far, strength, color, tone, dedither }));
+  useLayoutEffect(() => effect.set({ width, far, strength, color, tone, dedither }), [effect, width, far, strength, color, tone, dedither]);
   return <primitive ref={ref} object={effect} dispose={null} />;
 });

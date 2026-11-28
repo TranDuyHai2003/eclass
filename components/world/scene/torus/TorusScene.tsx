@@ -8,7 +8,7 @@
  *  - Hộp Chuông (bắn vòng qua mép) mở cầu sáng → Đảo Bốn Góc → Mắt Canh Xuyến (khiên quay theo đường ngắn nhất).
  * Logic thuần + test: lib/world/torus.ts, lib/world/torusWorld.ts, tests/world/torus.test.ts. Kế hoạch: PLAN.md T18.
  */
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
@@ -20,11 +20,14 @@ import { CombatFx, Enemies } from "../../combat/CombatScene";
 import { CAM, curWeapon, endAim, motion, startAim, useCombat } from "../../combat/combat";
 import { equip, loadoutList, useBag } from "../../combat/items";
 import { GRADIENT } from "../../fx/shaders";
+import { paintTerrain, type TerrainPalette } from "../../fx/paintTerrain";
+import { useRichSurfaces, type RichLook } from "../../fx/richToon";
+import { FieldGrass, seedField } from "../../fx/FieldGrass";
 import { MagicCircle } from "../../fx/Effects";
 import { Label3D } from "../../ui/Labels";
 import { registerAction } from "../../actions";
 import { TORUS_L, tiles, torusDist, wrap } from "@/lib/world/torus";
-import { BELL_BOX, BELL_Y0, CORNER_STONE, FALL_Y, ISLAND_BY_ID, PORTAL, SENTINEL, SPAWN, STONE, onLand, torusBlocked, torusGround } from "@/lib/world/torusWorld";
+import { BELL_BOX, BELL_Y0, CORNER_STONE, FALL_Y, ISLANDS, ISLAND_BY_ID, PORTAL, SENTINEL, SPAWN, STONE, TREES, islandHeight, islandRadius, onLand, torusBlocked, torusGround } from "@/lib/world/torusWorld";
 import { buildTorusGeo, buildTorusLod, setTorusProps } from "./torusTerrain";
 import { TORUS_FOG, TORUS_SUN, TorusSky } from "./TorusSky";
 import { TorusHolo } from "./TorusHolo";
@@ -42,6 +45,38 @@ const L = TORUS_L;
 const lit = () => useTorus.getState().bell;
 const ground = (x: number, z: number) => torusGround(x, z, lit());
 const blocked = (x: number, z: number) => torusBlocked(x, z, lit());
+/** bảng màu địa hình vẽ tay (bình minh hồng: cỏ ngả lục ngọc / rơm, đá oải hương ↔ hồng đất) — fx/paintTerrain.ts */
+const TORUS_PALETTE: TerrainPalette = {
+  gDeep: "#5a9470",
+  gMid: "#86b260",
+  gSun: "#bdc874",
+  gDry: "#d6c88e",
+  rCool: "#8e86a8",
+  rWarm: "#b59c98",
+  rDark: "#5d5472",
+  rTop: "#d8cac2",
+  sand: "#ecd9b0",
+  sandWet: "#c4a983",
+};
+const TORUS_RICH: RichLook = { k: 0.5, warm: [1.05, 1.0, 0.94], cool: [0.95, 0.97, 1.05], ground: -20, gradH: 1, base: [1, 1, 1], rim: [0.2, 0.16, 0.2] };
+/** mặt cỏ trên đảo (cho lá cỏ): trong bờ 88%, tránh gốc cây / Bia / cổng / Mắt Canh / Hộp Chuông; null = không có cỏ */
+function torusGrassY(x: number, z: number): number | null {
+  const near = (p: { x: number; z: number }, r: number) => torusDist(x, z, p.x, p.z) < r;
+  if (near(STONE, STONE.r + 0.5) || near(PORTAL, PORTAL.r + 0.4) || near(CORNER_STONE, CORNER_STONE.r + 0.4) || near(SENTINEL, SENTINEL.pad + 0.6)) return null;
+  if (TREES.some((t) => near(t, 0.55 * t.s))) return null;
+  if (Math.abs(wrap(z - BELL_BOX.z)) < BELL_BOX.half + BELL_BOX.wall + 0.5 && wrap(x) > BELL_BOX.back - 1.2 && wrap(x) < BELL_BOX.open + 0.6) return null;
+  for (const is of ISLANDS) {
+    const lx = wrap(x - is.x);
+    const lz = wrap(z - is.z);
+    if (Math.hypot(lx, lz) > 0.88 * islandRadius(is, Math.atan2(lz, lx))) continue;
+    const h = islandHeight(is, lx, lz);
+    if (h !== null) return h;
+  }
+  return null;
+}
+/** lá cỏ gieo MỘT ô (−L/2 … L/2); FieldGrass lặp theo chu kỳ L quanh người chơi */
+let torusBlades: Float32Array | null = null;
+const grassBlades = () => (torusBlades ??= seedField({ count: 14000, x0: -TORUS_L / 2, x1: TORUS_L / 2, z0: -TORUS_L / 2, z1: TORUS_L / 2, ground: torusGrassY, seed: 5 }));
 const SUN_POS = TORUS_SUN.clone().multiplyScalar(60).toArray() as [number, number, number];
 const SAFE = new THREE.Vector3(SPAWN.x, 0.6, SPAWN.z);
 /** lúc vào vùng — 1,5 s đầu (vị trí cảnh trước còn sót lại) quấn / hồi vị trí lặng lẽ, không tính là "khám phá" */
@@ -140,8 +175,12 @@ export function Torus() {
     setTorusProps(props.scene);
     return { ...buildTorusGeo((x, z) => torusGround(x, z, false)), lod: buildTorusLod((x, z) => torusGround(x, z, false)) };
   }, [props]);
+  // đạo cụ toon (Mắt Canh, cung…): loang màu + viền ánh trời (fx/richToon.ts)
+  const root = useRef<THREE.Group>(null);
+  useRichSurfaces(root, TORUS_RICH);
   const mats = useMemo(() => {
-    const toon = new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: GRADIENT });
+    // cỏ / vách / cát vẽ tay theo toạ độ của ô (các ô lặp giống hệt nhau)
+    const toon = paintTerrain(new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: GRADIENT }), TORUS_PALETTE, { local: true });
     const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide });
     const light = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0, depthWrite: false });
     const bellMat = new THREE.MeshBasicMaterial({ color: "#a89cc8", toneMapped: false });
@@ -222,7 +261,7 @@ export function Torus() {
 
   const y = (x: number, z: number) => torusGround(x, z, false);
   return (
-    <group>
+    <group ref={root}>
       <color attach="background" args={[TORUS_FOG]} />
       <fog attach="fog" args={[TORUS_FOG, ring > 1 ? 48 : 34, ring > 1 ? 175 : 110]} />
       <hemisphereLight args={["#cfe3ff", "#e3b3c6", 1.15]} />
@@ -230,6 +269,7 @@ export function Torus() {
       <directionalLight position={[-14, 10, -18]} intensity={0.35} color="#b9d3ff" />
       <TorusSky />
       <primitive object={meshes.toon} />
+      <FieldGrass blades={grassBlades()} palette={TORUS_PALETTE} sun={TORUS_SUN} sunCol="#ead9c8" amb="#b6aec0" period={TORUS_L} fadeNear={13} fadeFar={21} />
       <primitive object={meshes.lod} />
       <primitive object={meshes.glow} />
       <primitive object={meshes.light} />

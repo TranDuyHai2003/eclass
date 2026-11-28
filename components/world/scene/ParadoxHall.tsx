@@ -48,6 +48,13 @@ export const STATIONS = ISLES.map((s) => new THREE.Vector3(s.x, s.h, s.z));
 export const GUIDE = new THREE.Vector3(0, 0, -6.2);
 export const PDX_EXIT = new THREE.Vector3(EXIT.x, EXIT.h, EXIT.z);
 
+// lịch ngày sinh: màu đã đổi sẵn (trước đây phân tích chuỗi màu 365 lần mỗi khung)
+const CAL_UP = new THREE.Vector3(0, 1, 0);
+const CAL_TWIN = new THREE.Color("#ff3b5c").multiplyScalar(2.4);
+const CAL_ONE = new THREE.Color("#ffd27a");
+const CAL_MONTH = new THREE.Color("#ffffff");
+const CAL_DAY = new THREE.Color("#6f6aa8");
+
 export function ParadoxHall() {
   const avatar = useWorld((s) => s.avatar);
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
@@ -89,7 +96,7 @@ export function ParadoxHall() {
       <directionalLight position={[95, 60, -170]} intensity={real ? 2.2 : 1.3} color="#ffe2c4" />
       <directionalLight position={[-60, -30, 80]} intensity={real ? 0.9 : 0.4} color={real ? "#7a5cff" : "#8fb8ff"} />
       {real && <VoidEnvironment intensity={1} />}
-      {real && gfx.reflections && <HubMirror resolution={gfx.preset === "ultra" ? 1024 : 512} />}
+      {real && gfx.reflections && <HubMirror resolution={gfx.preset === "ultra" || gfx.preset === "sota" ? 1024 : 512} />}
       {real && gfx.godrays && <GodSun position={HOLE_POS} radius={14} />}
       {gfx.shadows && <ShadowRig />}
       <CosmicExpansion />
@@ -222,6 +229,8 @@ function Exhibits() {
   const calRef = useRef<THREE.InstancedMesh>(null);
   const days = useRef<number[]>([]);
   const daysCls = useRef(-1);
+  // lịch chỉ đổi khi sang lớp mới / thêm một người (~6 lần mỗi giây) → không dựng lại 365 ma trận + màu mỗi khung
+  const calKey = useRef<{ mesh: THREE.InstancedMesh | null; k: number }>({ mesh: null, k: -1 });
   // Braess: 40 xe chạy theo tuyến
   const car = useMemo(() => ({ geo: new THREE.BoxGeometry(0.06, 0.035, 0.035), mat: new THREE.MeshToonMaterial({ color: "#ffffff" }) }), []);
   useEffect(() => () => (car.geo.dispose(), car.mat.dispose()), [car]);
@@ -263,20 +272,25 @@ function Exhibits() {
         daysCls.current = cls;
       }
       const shown = Math.min(23, Math.floor(((t % 6) / 4) * 23));
-      const counts = new Map<number, number>();
-      days.current.slice(0, shown).forEach((d) => counts.set(d, (counts.get(d) ?? 0) + 1));
-      for (let d = 0; d < 365; d++) {
-        const a = (d / 365) * Math.PI * 2;
-        const n = counts.get(d) ?? 0;
-        tmp.p.set(Math.cos(a) * 0.85, PED_Y + 0.75 + (n ? 0.05 * n : 0), Math.sin(a) * 0.85);
-        tmp.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a);
-        tmp.s.set(1, n ? 2.2 + n : 1, 1);
-        tmp.m.compose(tmp.p, tmp.q, tmp.s);
-        calRef.current.setMatrixAt(d, tmp.m);
-        calRef.current.setColorAt(d, tmp.c.set(n >= 2 ? "#ff3b5c" : n === 1 ? "#ffd27a" : d % 30 < 1 ? "#ffffff" : "#6f6aa8").multiplyScalar(n >= 2 ? 2.4 : 1));
+      const ck = calKey.current;
+      if (ck.mesh !== calRef.current || ck.k !== cls * 100 + shown) {
+        ck.mesh = calRef.current;
+        ck.k = cls * 100 + shown;
+        const counts = new Map<number, number>();
+        days.current.slice(0, shown).forEach((d) => counts.set(d, (counts.get(d) ?? 0) + 1));
+        for (let d = 0; d < 365; d++) {
+          const a = (d / 365) * Math.PI * 2;
+          const n = counts.get(d) ?? 0;
+          tmp.p.set(Math.cos(a) * 0.85, PED_Y + 0.75 + (n ? 0.05 * n : 0), Math.sin(a) * 0.85);
+          tmp.q.setFromAxisAngle(CAL_UP, -a);
+          tmp.s.set(1, n ? 2.2 + n : 1, 1);
+          tmp.m.compose(tmp.p, tmp.q, tmp.s);
+          calRef.current.setMatrixAt(d, tmp.m);
+          calRef.current.setColorAt(d, tmp.c.copy(n >= 2 ? CAL_TWIN : n === 1 ? CAL_ONE : d % 30 < 1 ? CAL_MONTH : CAL_DAY));
+        }
+        calRef.current.instanceMatrix.needsUpdate = true;
+        if (calRef.current.instanceColor) calRef.current.instanceColor.needsUpdate = true;
       }
-      calRef.current.instanceMatrix.needsUpdate = true;
-      if (calRef.current.instanceColor) calRef.current.instanceColor.needsUpdate = true;
     }
     // 3. Simpson: cột A/B theo nhóm rồi gộp — cột "gộp" đổi bên thắng (xem bảng để rõ số liệu)
     for (let i = 0; i < 6; i++) {

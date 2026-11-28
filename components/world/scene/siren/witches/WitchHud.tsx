@@ -9,6 +9,7 @@ import { useWorld } from "../../../store";
 import { fmtNum } from "@/lib/world/i18n";
 import { GXI, gxiText, type GxiTextKey } from "@/lib/world/witchGoiXepIm";
 import { useWitchUi } from "./witchUi";
+import { useLabelsHidden, usePhoto } from "../../../ui/prefs";
 import "./witch.css";
 
 const W = 240;
@@ -30,7 +31,10 @@ function envPath(n: number): string {
 export function WitchHud() {
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
   const u = useWitchUi();
-  if (!u.on) return null;
+  // chụp ảnh → ẩn hết; ẩn chữ (L) → chỉ giữ tên + thanh máu + nhãn đòn (bỏ thẻ sơ đồ sóng)
+  const photo = usePhoto();
+  const labelsOff = useLabelsHidden();
+  if (!u.on || photo) return null;
   const t = (k: GxiTextKey, p?: Record<string, string | number>) => gxiText(lang, k, p);
   const predict = u.stage === "predict";
   let tag: { text: string; warn: boolean } | null = null;
@@ -54,7 +58,7 @@ export function WitchHud() {
         <div style={{ width: `${(u.hp / Math.max(1, u.maxHp)) * 100}%` }} className="w-witch__hp" />
       </div>
       {tag && <div className={`w-boss__tag ${tag.warn ? "w-boss__tag--warn" : ""}`}>{tag.text}{u.count > 0 ? ` · ${u.count}` : ""}</div>}
-      {u.stage !== "dormant" && u.stage !== "done" && (
+      {u.stage !== "dormant" && u.stage !== "done" && !labelsOff && (
         <div className="w-witch__card">
           <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden>
             <line x1={0} y1={H / 2} x2={W} y2={H / 2} className="w-witch__axis" />
@@ -86,7 +90,7 @@ export function WitchHud() {
               </span>
             )}
           </div>
-          {u.stage === "fight" && <div className="w-witch__row w-witch__row--dim">{t("pinHint", { k: sewn, m: inner })}</div>}
+          {u.stage === "fight" && <div className="w-witch__row w-witch__row--dim w-witch__tip">{t("pinHint", { k: sewn, m: inner })}</div>}
         </div>
       )}
     </div>

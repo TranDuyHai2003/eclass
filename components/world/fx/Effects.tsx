@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { glyphRingTexture, magicCircleShader, shieldShader } from "./shaders";
 import { useWorld, timeScale } from "../store";
 import { useFxKit } from "./FxKit";
-import { fxReducedMotion } from "./fxClock";
+import { FX_PREFS, fxReducedMotion } from "./fxClock";
 import { vfxRand } from "@/lib/world/vfxRng";
 
 let glyphTex: THREE.CanvasTexture | null = null;
@@ -239,7 +239,8 @@ export function CameraShake() {
     camera.position.sub(offset.current);
     if (s.shake > 0.001) {
       // giảm chuyển động: rung còn 25 % biên độ (vẫn có phản hồi đòn nặng, không gây chóng mặt)
-      const a = s.shake * s.shake * 0.35 * (fxReducedMotion() ? 0.25 : 1);
+      // × cường độ rung người chơi chọn (Trợ năng)
+      const a = s.shake * s.shake * 0.35 * (fxReducedMotion() ? 0.25 : 1) * FX_PREFS.shake;
       offset.current.set((vfxRand() - 0.5) * a, (vfxRand() - 0.5) * a, (vfxRand() - 0.5) * a);
       camera.position.add(offset.current);
       useWorld.setState({ shake: Math.max(0, s.shake - dt * 2.2) });

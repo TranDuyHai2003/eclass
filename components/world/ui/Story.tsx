@@ -8,42 +8,67 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, ChevronDown, X } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, FastForward, Play, Pause } from "lucide-react";
 import { useWorld } from "../store";
 import { allQuests, chapterOf, CODEX, DIALOGUES, NPCS, type CodexId } from "@/lib/world/story";
 import { advanceDialogue, initQuest, questProgress, useDialogue, useQuest } from "../story/quest";
 import { worldAsset } from "@/lib/world/avatars";
+import { GamePanel, PagedGrid, Pager, useBox, useCompact } from "./Paged";
 
 function useLang(): "en" | "vi" {
   return useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
 }
 
+/**
+ * Theo dõi nhiệm vụ: gọn = một dòng (◆ tên · tiến độ), chạm để mở chương + mục tiêu. Điện thoại mặc định gọn; nhiệm vụ mới
+ * tự mở ~6 s rồi thu lại. Máy tính mặc định mở.
+ */
 export function QuestTracker() {
   const lang = useLang();
   const qi = useQuest((s) => s.qi);
   useQuest((s) => s.progress);
   useEffect(() => initQuest(), []);
+  const compact = useCompact();
+  const [open, setOpen] = useState<boolean | null>(null);
+  const [peek, setPeek] = useState(false);
   const q = allQuests()[qi];
+  const qid = q?.id;
+  useEffect(() => {
+    if (!qid) return;
+    setPeek(true);
+    const id = window.setTimeout(() => setPeek(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [qid]);
   if (!q) return null;
   const { have, need } = questProgress();
+  const expanded = open ?? (!compact || peek);
   return (
     <AnimatePresence mode="wait">
-      <motion.div key={q.id} className="w-quest" initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -10 }} transition={{ type: "spring", stiffness: 300, damping: 26 }}>
-        <span className="w-quest__chapter">{chapterOf(qi).title[lang]}</span>
+      <motion.button
+        type="button"
+        key={q.id}
+        className={`w-quest ${expanded ? "is-open" : ""}`}
+        initial={{ opacity: 0, x: -16 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: -10 }}
+        transition={{ type: "spring", stiffness: 300, damping: 26 }}
+        onClick={() => setOpen(!expanded)}
+        aria-expanded={expanded}
+        title={q.goal[lang]}
+      >
+        {expanded && <span className="w-quest__chapter">{chapterOf(qi).title[lang]}</span>}
         <span className="w-quest__title">
           <i className="w-quest__gem" />
-          {q.title[lang]}
-        </span>
-        <span className="w-quest__goal">
-          {q.goal[lang]}
+          <span className="w-quest__name">{q.title[lang]}</span>
           {need > 1 && (
-            <b>
-              {" "}
+            <b className="w-quest__n">
               {have}/{need}
             </b>
           )}
+          <ChevronDown className="w-quest__chev" />
         </span>
-      </motion.div>
+        {expanded && <span className="w-quest__goal">{q.goal[lang]}</span>}
+      </motion.button>
     </AnimatePresence>
   );
 }
@@ -89,6 +114,18 @@ export function DialogueOverlay() {
   const line = id ? DIALOGUES[id]?.[i] : null;
   const npc = line && line.who !== "you" ? NPCS[line.who] : null;
   const tw = useTypewriter(line ? line.text[lang] : "");
+  // tự chạy (Auto): hết chữ → chờ theo độ dài câu rồi sang câu; Bỏ qua: chạy hết hội thoại (vẫn gọi onDone của nhiệm vụ)
+  const [auto, setAuto] = useState(false);
+  const total = id ? (DIALOGUES[id]?.length ?? 0) : 0;
+  useEffect(() => {
+    if (!auto || !tw.full || !id) return;
+    const ms = 1400 + (line ? line.text[lang].length : 0) * 28;
+    const t = window.setTimeout(() => advanceDialogue(), ms);
+    return () => window.clearTimeout(t);
+  }, [auto, tw.full, id, i, line, lang]);
+  const skip = () => {
+    for (let k = 0; k < 64 && useDialogue.getState().id; k++) advanceDialogue();
+  };
   useEffect(() => {
     if (!id) return;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -123,6 +160,22 @@ export function DialogueOverlay() {
                 <span>{npc.title[lang]}</span>
               </div>
             )}
+            {/* Tự chạy · Bỏ qua (kiểu visual novel); chạm ô thoại = hiện hết / câu kế */}
+            <div className="w-dlg__ctl" onClick={(e) => e.stopPropagation()}>
+              {total > 1 && (
+                <span className="w-dlg__step">
+                  {i + 1}/{total}
+                </span>
+              )}
+              <button type="button" className={auto ? "is-on" : ""} onClick={() => setAuto((v) => !v)} aria-pressed={auto} aria-label={lang === "vi" ? "Tự chạy" : "Auto"}>
+                {auto ? <Pause /> : <Play />}
+                <span>Auto</span>
+              </button>
+              <button type="button" onClick={skip} aria-label={lang === "vi" ? "Bỏ qua" : "Skip"}>
+                <FastForward />
+                <span>{lang === "vi" ? "Bỏ qua" : "Skip"}</span>
+              </button>
+            </div>
             <p className="w-dlg__text">{tw.shown}</p>
             {tw.full && (
               <motion.span className="w-dlg__next" animate={{ y: [0, 4, 0] }} transition={{ repeat: Infinity, duration: 0.9 }}>
@@ -145,47 +198,64 @@ export function ArchiveOverlay({ onClose }: { onClose: () => void }) {
     useQuest.setState({ freshCodex: [] });
   }, []);
   const e = sel ? CODEX[sel] : null;
+  // màn hẹp (dọc): mục lục ↔ trang đọc (nút quay lại); màn rộng: mục lục trái + trang đọc phải. Cả hai đều chia trang, không cuộn.
+  const [ref, box] = useBox<HTMLDivElement>();
+  const narrow = box.w > 0 && box.w < 600;
+  const [reading, setReading] = useState(false);
+  const showList = !narrow || !reading;
+  const showPage = !narrow || reading;
   return (
-    <motion.div className="w-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="w-bag w-archive" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 16, opacity: 0 }} onClick={(ev) => ev.stopPropagation()}>
-        <header className="w-bag__head">
-          <span className="w-bag__title">
-            <BookOpen size={18} /> {lang === "vi" ? "Thư khố Định lý" : "Archive of Theorems"}
-          </span>
-          <span className="w-archive__count">
-            {codex.length}/{all.length}
-          </span>
-          <button type="button" className="w-round w-round--sm" onClick={onClose} aria-label="Close">
-            <X strokeWidth={2.4} />
-          </button>
-        </header>
-        <div className="w-bag__body">
-          <div className="w-archive__list">
-            {all.map((id) => {
+    <GamePanel
+      title={lang === "vi" ? "Thư khố Định lý" : "Archive of Theorems"}
+      icon={BookOpen}
+      onClose={onClose}
+      size="lg"
+      extra={
+        <span className="w-archive__count">
+          {codex.length}/{all.length}
+        </span>
+      }
+    >
+      <div className={`w-archive2 ${narrow ? "is-narrow" : ""}`} ref={ref}>
+        {showList && (
+          <PagedGrid
+            className="w-archive2__list"
+            items={all}
+            min={narrow ? 150 : 200}
+            maxCols={narrow ? 2 : 1}
+            rowH={44}
+            gap={6}
+            sel={sel ? all.indexOf(sel) : -1}
+            render={(id, i) => {
               const open = codex.includes(id);
               return (
-                <button key={id} type="button" disabled={!open} className={`w-archive__item ${sel === id ? "is-sel" : ""}`} onClick={() => setSel(id)}>
-                  <span className="w-archive__no">{String(all.indexOf(id) + 1).padStart(2, "0")}</span>
-                  <span>{open ? CODEX[id].title[lang] : "· · ·"}</span>
+                <button key={id} type="button" disabled={!open} className={`w-archive__item ${sel === id ? "is-sel" : ""}`} onClick={() => (setSel(id), setReading(true))}>
+                  <span className="w-archive__no">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="w-archive__t">{open ? CODEX[id].title[lang] : "· · ·"}</span>
                 </button>
               );
-            })}
-          </div>
-          <AnimatePresence mode="wait">
-            <motion.article key={sel ?? "none"} className="w-bag__detail w-archive__page" initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}>
-              {e ? (
-                <>
-                  <h3 className="w-detail__name">{e.title[lang]}</h3>
-                  <p className="w-detail__meta">{e.who[lang]}</p>
-                  <p className="w-detail__text">{e.body[lang]}</p>
-                </>
-              ) : (
-                <p className="w-detail__text opacity-70">{lang === "vi" ? "Hoàn thành nhiệm vụ để mở các trang Thư khố." : "Complete quests to unlock Archive pages."}</p>
-              )}
-            </motion.article>
-          </AnimatePresence>
-        </div>
-      </motion.div>
-    </motion.div>
+            }}
+          />
+        )}
+        {showPage && (
+          <article className="w-archive2__page">
+            {narrow && (
+              <button type="button" className="w-back" onClick={() => setReading(false)}>
+                <ChevronLeft /> {lang === "vi" ? "Mục lục" : "Contents"}
+              </button>
+            )}
+            {e ? (
+              <Pager k={sel ?? ""} keys={!narrow || reading}>
+                <h3 className="w-detail__name">{e.title[lang]}</h3>
+                <p className="w-detail__meta">{e.who[lang]}</p>
+                <p className="w-detail__text">{e.body[lang]}</p>
+              </Pager>
+            ) : (
+              <p className="w-detail__text opacity-70">{lang === "vi" ? "Hoàn thành nhiệm vụ để mở các trang Thư khố." : "Complete quests to unlock Archive pages."}</p>
+            )}
+          </article>
+        )}
+      </div>
+    </GamePanel>
   );
 }

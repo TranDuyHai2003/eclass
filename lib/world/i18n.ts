@@ -160,6 +160,9 @@ export const UI: Dict = {
   archiveName: { en: "The Abandoned Archive", vi: "Thư khố bỏ hoang" },
   enterArchive: { en: "Open the vault door (The Abandoned Archive)", vi: "Mở cửa hầm (Thư khố bỏ hoang)" },
   archiveExit: { en: "Climb through the moonlit window (back to the Impossible Halls)", vi: "Trèo qua ô cửa trăng (về Sảnh Bất Khả)" },
+  archiveDown: { en: "Take the stairs down (floor B{n})", vi: "Xuống cầu thang (tầng B{n})" },
+  archiveUp: { en: "Climb back up (floor B{n})", vi: "Leo lên lại (tầng B{n})" },
+  archiveFloorCard: { en: "Floor B{n}", vi: "Tầng B{n}" },
   archiveSealed: { en: "Knock on the sealed vault door", vi: "Gõ cửa hầm đã niêm phong" },
   archivePage: { en: "Pick up the torn page ({n}/5)", vi: "Nhặt trang giấy rách ({n}/5)" },
   archivePageTitle: { en: "Echo page {n}/5", vi: "Trang Hồi âm {n}/5" },
@@ -280,6 +283,10 @@ export const UI: Dict = {
   dsTower: { en: "Lookout tower", vi: "Đài quan sát" },
   dsGateW: { en: "West gate", vi: "Cổng Tây" },
   dsGateE: { en: "East gate", vi: "Cổng Đông" },
+  // giai đoạn 3: màn trình diễn của từng khu (ZoneVista)
+  vsHelix: { en: "Pitch helix · one turn = one octave (×2 frequency) · same-name notes line up", vi: "Xoắn ốc cao độ · mỗi vòng = một quãng tám (×2 tần số) · nốt cùng tên thẳng hàng" },
+  vsSkyPlate: { en: "The same plate, hung in the sky · its sand shows this mode's nodal lines", vi: "Cùng tấm đồng, treo trên trời · cát vẽ đường nút của mode đang bật" },
+  vsInverted: { en: "Yesterday's copy of this room (printing over itself)", vi: "Bản sao hôm qua của căn phòng này (đang in đè lên chính nó)" },
 };
 
 export function t(lang: Lang, key: string, params?: Record<string, string | number>): string {

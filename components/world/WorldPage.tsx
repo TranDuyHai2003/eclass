@@ -7,6 +7,8 @@ import { useMemo } from "react";
 import type { WorldState } from "@/lib/world/service";
 import type { WorldApi } from "./api";
 import { setHeavyAssetBase } from "@/lib/world/avatars";
+import { setFaceConfig } from "./player/faceConfig";
+import type { AvatarConfig } from "@/lib/game/avatar";
 import { worldExplain, worldPredict, worldRealtimeToken, worldRequestChallenge, worldState, worldSubmit } from "@/actions/world";
 
 const WorldClient = dynamic(() => import("./WorldClient").then((m) => m.WorldClient), {
@@ -23,9 +25,11 @@ export function WorldLoading() {
   );
 }
 
-export function WorldPage({ initialState, readOnly, defaultName, heavyAssetBase }: { initialState: WorldState; readOnly: boolean; defaultName?: string; heavyAssetBase?: string | null }) {
+export function WorldPage({ initialState, readOnly, defaultName, heavyAssetBase, faceConfig }: { initialState: WorldState; readOnly: boolean; defaultName?: string; heavyAssetBase?: string | null; faceConfig?: AvatarConfig | null }) {
   // đặt gốc model nặng TRƯỚC khi WorldClient (tải lười) dựng cảnh
   useMemo(() => setHeavyAssetBase(heavyAssetBase), [heavyAssetBase]);
+  // nhân vật chibi của học sinh cho thẻ mặt (player/FacePlate.tsx)
+  useMemo(() => setFaceConfig(faceConfig), [faceConfig]);
   const api = useMemo<WorldApi>(
     () => ({ state: worldState, request: worldRequestChallenge, submit: worldSubmit, predict: worldPredict, explain: worldExplain, realtime: worldRealtimeToken }),
     [],

@@ -83,6 +83,18 @@ function whaleSong(vol: number) {
   mk(260, 150, 190, 2.4, 2.2, vol * 0.8);
 }
 
+/**
+ * Âm học bước chân theo chỗ đứng (cảnh tả thực đặt mỗi ~0,25 s; mặc định = như cũ): send = lượng vang chung (phòng rộng / cao
+ * → nhiều), echo = tiếng vọng dội lại từ bức tường xa phía trước (trễ = 2d / 343 s, gain nhỏ). Gọi setStepAcoustics(0, 0, 0)
+ * khi rời cảnh để trả về mặc định.
+ */
+const STEP_AC = { send: 0.04, delay: 0, gain: 0 };
+export function setStepAcoustics(send: number, delay: number, gain: number) {
+  STEP_AC.send = send > 0 ? Math.min(0.6, send) : 0.04;
+  STEP_AC.delay = Math.max(0, Math.min(0.25, delay));
+  STEP_AC.gain = Math.max(0, Math.min(0.6, gain));
+}
+
 export const sfx = {
   /** Đặt nguyên tố tạm (phép vừa niệm) trong ms — các đòn trúng sau đó mang lớp âm của nguyên tố này */
   element(el: Element, ms = 1800) {
@@ -313,10 +325,18 @@ export const sfx = {
   },
   /** Bước chân theo mặt đất (nhỏ, ngẫu nhiên ±) */
   footstep(s: Surface, speed = 3) {
-    const v = voice("move", 0.2, 0, 0.04);
+    const v = voice("move", 0.2, 0, STEP_AC.send);
     if (!v) return;
     const k = Math.min(1.3, 0.55 + speed / 10) * (0.85 + Math.random() * 0.3);
     const j = 0.9 + Math.random() * 0.2;
+    // tiếng vọng (hành lang dài): một bản sao trầm, mờ, trễ
+    if (STEP_AC.gain > 0.01 && STEP_AC.delay > 0.02) {
+      const e = voice("move", STEP_AC.delay + 0.2, 0, Math.min(0.6, STEP_AC.send * 1.6));
+      if (e) {
+        noiseHit(e.core, e.out, { t: e.t + STEP_AC.delay, dur: 0.07, f0: 1300 * j, f1: 500, q: 1, gain: 0.05 * STEP_AC.gain * k * LEG });
+        osc(e.c, e.out, { f0: 150 * j, f1: 100, t: e.t + STEP_AC.delay, a: 0.003, d: 0.06, gain: 0.04 * STEP_AC.gain * k });
+      }
+    }
     const N = (dur: number, f0: number, f1: number, q: number, g: number, t = 0) => noiseHit(v.core, v.out, { t: v.t + t, dur, f0: f0 * j, f1: f1 * j, q, gain: g * k * LEG });
     switch (s) {
       case "grass":
@@ -487,6 +507,30 @@ export const sfx = {
     } else {
       for (let i = 0; i < 4; i++) tone(v, 880 + i * 7, i * 0.28, 0.35, "triangle", 0.025 * vol, 860);
     }
+  },
+  /** Giọt nước rơi xuống vũng (Thư khố, ô ngập): "tách" cao trượt xuống + bọt nhỏ */
+  drip(vol = 0.6) {
+    const v = voice("ambient", 0.5, 0, 0.5);
+    if (!v) return;
+    const f = 1100 + Math.random() * 900;
+    tone(v, f, 0, 0.09, "sine", 0.07 * vol, f * 0.45);
+    tone(v, f * 1.9, 0.012, 0.05, "sine", 0.02 * vol, f * 1.2);
+    noise(v, 0, 0.02, 0.025 * vol, 6000, 3000, 2);
+  },
+  /** Giấy sột soạt vì gió lùa (gần trang Hồi âm) — vài tiếng lạo xạo ngắn */
+  rustle(vol = 0.6) {
+    const v = voice("ambient", 0.9, 0, 0.25);
+    if (!v) return;
+    for (let i = 0; i < 4; i++) noise(v, i * 0.09 + Math.random() * 0.05, 0.06 + Math.random() * 0.05, 0.035 * vol, 5200, 2600, 1.4);
+  },
+  /** Cửa thép nặng sập ở rất xa (Thư khố): uỳnh trầm + vành kim loại ngân + vang dài */
+  slam(vol = 0.4) {
+    const v = voice("ambient", 3.2, 1, 1.0);
+    if (!v) return;
+    tone(v, 46, 0, 0.9, "sine", 0.22 * vol, 30);
+    noise(v, 0, 0.35, 0.16 * vol, 900, 90, 0.8);
+    tone(v, 213, 0.02, 1.6, "triangle", 0.03 * vol, 205);
+    tone(v, 337, 0.02, 1.2, "triangle", 0.018 * vol, 330);
   },
   /** Cửa sân khấu kẽo kẹt mở */
   creak() {
