@@ -468,7 +468,8 @@ def twin(front, back, p, over=None):
 
 def long_hair(front, back, p, over=None):
     """Tóc dài thẳng: lớp sau tối (khối), 3 lọn mỗi bên có ngọn nhọn + 2 lọn trước vai"""
-    panel = chain(bez((112, 10), (66, 30), (62, 120), (66, 230), n=20), [(155, 236)], bez((244, 230), (248, 120), (244, 30), (198, 10), n=20), bez((198, 10), (155, -12), (112, 10), n=12))
+    # mảng sau bắt đầu thấp (y 48, khuất sau đầu) — trước đỉnh mảng ở y -12 vẽ đè viền ngang qua đỉnh đầu (28/11)
+    panel = chain(bez((112, 48), (66, 60), (62, 130), (66, 230), n=20), [(155, 236)], bez((244, 230), (248, 130), (244, 60), (198, 48), n=20), bez((198, 48), (155, 36), (112, 48), n=12))
     back.paint(panel, p, dark=0.45, edge=0.3)
     for side in (L, Lm):
         side(back, p, (108, 12), (140, 6), (60, 250), [(60, 34), (52, 150)], [(98, 60), (80, 180)], ring=(0.1, 0.2), strands=8, root=0.4, seed=40 if side is L else 50)
@@ -557,7 +558,9 @@ def manbun(front, back, p, over=None):
 
 def longm(front, back, p, over=None):
     """Dài lãng tử: tóc sau chấm vai + lọn mai trước tai"""
-    panel = chain(bez((100, 30), (66, 50), (64, 130), (70, 200), n=16), [(162, 206)], bez((254, 200), (260, 130), (258, 50), (224, 30), n=16))
+    # (28/11) đáy tóc sau so le từng ngọn (trước cắt thẳng một đường → trông như tấm bảng sau đầu), hai bên hơi xoè
+    tips = [(84, 210), (100, 194), (118, 214), (138, 198), (162, 216), (186, 198), (206, 214), (224, 194), (240, 210)]
+    panel = chain(bez((100, 30), (62, 50), (56, 130), (68, 192), n=16), tips, bez((256, 192), (268, 130), (262, 50), (224, 30), n=16))
     back.paint(panel, p, dark=0.45, edge=0.3)
     for side in (L, lambda *a, **k: Lx(*a[:2], 162, *a[2:], **k)):
         side(back, p, (96, 30), (128, 22), (66, 208), [(62, 60), (56, 150)], [(110, 80), (90, 170)], ring=(0.1, 0.2), strands=7, root=0.4, seed=91)
@@ -575,13 +578,14 @@ def wolf(front, back, p, over=None):
 
 def curly(front, back, p, over=None):
     """Xoăn bồng: vòng lọn xoăn tròn quanh mái (khối tóc nền + từng búp xoăn có xoáy)"""
-    c = np.array([162.0, 96.0])
-    mass = np.stack([c[0] + 112 * np.cos(np.radians(np.linspace(-200, 20, 48))), c[1] + 104 * np.sin(np.radians(np.linspace(-200, 20, 48)))], 1)
-    back.paint(chain(mass, [(c[0] + 70, c[1] + 40), (c[0] - 70, c[1] + 40)]), p, dark=0.4, edge=0.35)
-    for i, a in enumerate(np.linspace(-196, 16, 13)):
-        q = c + np.array([112 * np.cos(np.radians(a)), 102 * np.sin(np.radians(a))])
-        q[1] = max(q[1], -18)
-        r = 22 if -150 < a < -30 else 19
+    # (28/11) búp xoăn nhỏ hơn, ôm sát đầu (trước 13 búp to xếp vòng ngoài trông như bong bóng)
+    c = np.array([162.0, 100.0])
+    mass = np.stack([c[0] + 100 * np.cos(np.radians(np.linspace(-200, 20, 48))), c[1] + 94 * np.sin(np.radians(np.linspace(-200, 20, 48)))], 1)
+    back.paint(chain(mass, [(c[0] + 66, c[1] + 36), (c[0] - 66, c[1] + 36)]), p, dark=0.4, edge=0.35)
+    for i, a in enumerate(np.linspace(-192, 12, 17)):
+        q = c + np.array([99 * np.cos(np.radians(a)), 92 * np.sin(np.radians(a))])
+        q[1] = max(q[1], -8)
+        r = 16 if -150 < a < -30 else 14
         back.paint(ellipse(q[0], q[1], r, r * 0.92, n=40), p, edge=0.55,
                    strands=[bez((q[0] - r * 0.5, q[1] + r * 0.1), (q[0], q[1] - r * 0.55), (q[0] + r * 0.45, q[1] + r * 0.05), (q[0], q[1] + r * 0.35))],
                    lights=[bez((q[0] - r * 0.45, q[1] - r * 0.2), (q[0] - r * 0.1, q[1] - r * 0.55), n=6)])
@@ -628,7 +632,7 @@ def odango(front, back, p, over=None):
 
 def wavy(front, back, p, over=None):
     """Xoăn sóng dài: lọn tóc lượn sóng tới hông, lọn trước vai cũng sóng"""
-    panel = chain(bez((112, 10), (64, 30), (58, 120), (62, 236), n=20), [(155, 242)], bez((248, 236), (252, 120), (246, 30), (198, 10), n=20), bez((198, 10), (155, -12), (112, 10), n=12))
+    panel = chain(bez((112, 48), (64, 60), (58, 130), (62, 236), n=20), [(155, 242)], bez((248, 236), (252, 130), (246, 60), (198, 48), n=20), bez((198, 48), (155, 36), (112, 48), n=12))
     back.paint(panel, p, dark=0.45, edge=0.3)
     for side, ph in ((L, 0.0), (Lm, 1.2)):
         sw = (lambda *a, **k: Lw(*a, **k)) if side is L else (lambda lay, pp, rl, rr, tp, cl, cr, **k: Lw(lay, pp, M(rr), M(rl), M(tp), [M(q) for q in cr], [M(q) for q in cl], **k))
@@ -659,6 +663,28 @@ def make_bald(c):
     fill |= skull & (hd[..., 3] > 0.5) & (lumb < 0.55) & ((vv < 52.5) | ((vv < 57) & (np.abs(uu - 60) < 8.5)))
     hd[fill, :3] = tone * (0.97 + 0.03 * np.clip((vv[fill] - 20) / 40, 0, 1))[:, None]
     hd[fill, 3] = 1
+    # (28/11) thầy thấy tóc đầu đinh / rẽ ngôi / vuốt ngược xấu: má cạnh tai bị thủng (lộ nền), còn vệt trắng,
+    # trán còn nét tóc cũ mờ → lấp da trong elip mặt phần má, xoá nét lạ trên trán (tránh vùng mắt), kẻ lại viền má
+    fm_ = cellv(facemask, c) > 0.3
+    eyes_far = (np.hypot(uu - 45.5, vv - 61) > 10) & (np.hypot(uu - 74.5, vv - 61) > 10)
+    cheek = (((uu - 60) / 37.6) ** 2 + ((vv - 60) / 27.5) ** 2 < 1) & (vv >= 54) & (vv < 80) & ~fm_
+    lum2 = hd[..., :3] @ _lw
+    sat2 = hd[..., :3].max(-1) - hd[..., :3].min(-1)
+    sk2 = is_skin(hd)
+    solid0 = hd[..., 3] > 0.5
+    # chỉ lấp chỗ thủng NẰM TRONG mặt (đóng khe hở ra ngoài rồi lấp lỗ) — không lan ra dưới cằm
+    enclosed = nd.binary_fill_holes(nd.binary_closing(solid0, iterations=5)) & ~solid0
+    # vệt xám / trắng (ánh tóc + viền tóc cũ, độ sáng 0,3–0,95, gần như không màu) — cả trong mặt nạ mặt, chỉ né mắt / miệng
+    streak = (hd[..., 3] > 0.3) & ~sk2 & (lum2 > 0.25) & (lum2 < 0.85) & (sat2 < 0.2)
+    cheek_all = (((uu - 60) / 37.6) ** 2 + ((vv - 60) / 27.5) ** 2 < 1) & (vv >= 50) & (vv < 80)
+    mouth_far = ~((np.abs(uu - 60) < 11) & (vv > 67))
+    fill2 = (cheek & enclosed) | (cheek_all & (streak | enclosed) & eyes_far & mouth_far)
+    fill2 |= skull & eyes_far & (hd[..., 3] > 0.3) & ~sk2 & (vv < 58)
+    hd[fill2, :3] = tone
+    hd[fill2, 3] = 1
+    solid = hd[..., 3] > 0.5
+    rim = solid & nd.binary_dilation(~solid, iterations=2) & (vv > 52) & (vv < 90) & ((uu < 33) | (uu > 87))
+    hd[rim, :3] = hd[rim, :3] * 0.35 + tone * 0.45 * 0.65
     # vành tai: phần trên vốn bị tóc che → vẽ bù tai (da + viền) nằm dưới đầu
     ears = Layer(H, CELL, 0)
     hx = "#%02x%02x%02x" % tuple(int(round(x * 255)) for x in tone)
