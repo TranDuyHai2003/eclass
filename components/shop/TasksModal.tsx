@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ShopModal } from "./ShopModal";
 import type { HomeTodoItem } from "@/lib/home/student-home";
-import { POINTS } from "@/lib/points/config";
+import { POINTS, homeworkXuOpen } from "@/lib/points/config";
 
 const fmtDue = (d: Date | string, now: number) => {
   const t = new Date(d).getTime() - now;
@@ -44,7 +44,9 @@ export function TasksModal({ open, onOpenChange, inline, todo, todoTotal, recent
                   <p className="line-clamp-1 text-sm font-black text-[#3b2a14]">{t.title}</p>
                   <p className="text-[11px] font-semibold text-[#7a5a35]">
                     {t.dueDate ? `⏰ ${fmtDue(t.dueDate, now)}` : "📚 Không hạn"}
-                    {POINTS.testSubmit > 0 ? ` · 💰 +${POINTS.testSubmit.toLocaleString("vi-VN")} Xu` : ""}
+                    {t.xu && POINTS.homeworkSubmit > 0 && homeworkXuOpen()
+                      ? ` · 💰 +${POINTS.homeworkSubmit.toLocaleString("vi-VN")} Xu`
+                      : POINTS.testSubmit > 0 ? ` · 💰 +${POINTS.testSubmit.toLocaleString("vi-VN")} Xu` : ""}
                     {POINTS.onTimeBonus > 0 && t.dueDate && !overdue ? ` + ⏱️ ${POINTS.onTimeBonus} đúng hạn` : ""}
                   </p>
                 </div>

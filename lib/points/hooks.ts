@@ -18,6 +18,16 @@ const scoreKey = (testId: string) => `TESTSCORE:${testId}`;
 const breakKey = (testId: string) => `BREAK:${testId}`;
 /** BTVN làm online (đề loại HOMEWORK) — +100 xu nộp đúng hạn (cơ chế 26/11, thầy báo học sinh làm bài không có xu 28/11) */
 const hwTestKey = (testId: string) => `HWTEST:${testId}`;
+const hwPhotoKey = (lessonId: string) => `HW:${lessonId}`;
+
+/** Số xu còn giữ của một khoá (cộng − thu hồi) */
+async function keyNet(tx: Tx, userId: string, key: string) {
+  const r = await tx.pointLedger.aggregate({ where: { userId, key, currency: "XU" }, _sum: { amount: true } });
+  return r._sum.amount ?? 0;
+}
+
+/** Mốc "bài mới" (30 ngày) tính từ lúc bài học HOẶC đề được giao, lấy mốc muộn hơn (đề mới gắn vào bài học cũ vẫn là bài mới) */
+const assignedAt = (...dates: (Date | null | undefined)[]) => new Date(Math.max(...dates.filter((d): d is Date => !!d).map((d) => d.getTime())));
 
 export function scoreTierPoints(score: number) {
   return POINTS.scoreTiers.find((t) => score >= t.min)?.points ?? 0;
@@ -116,13 +126,15 @@ export async function onTestSubmitted(p: {
     if (!isFinal && POINTS.homeworkSubmit > 0 && homeworkXuOpen(now)) {
       const info = await tx.test.findUnique({
         where: { id: p.test.id },
-        select: { type: true, createdAt: true, lesson: { select: { createdAt: true, chapter: { select: { courseId: true } } } } },
+        select: { type: true, createdAt: true, lesson: { select: { id: true, hasHomework: true, createdAt: true, chapter: { select: { courseId: true } } } } },
       });
       if (info?.type === "HOMEWORK" && info.lesson) {
         const earlier = await tx.studentAttempt.count({ where: { userId: p.userId, testId: p.test.id, completedAt: { not: null }, id: { not: p.attemptId } } });
         if (
           earlier === 0 &&
-          homeworkOnTimeForXu(status, info.lesson.createdAt, now) &&
+          homeworkOnTimeForXu(status, assignedAt(info.lesson.createdAt, info.createdAt), now) &&
+          // một bài học chỉ +100 nộp BTVN một lần: đã có xu nộp ảnh của bài này → không cộng thêm cho đề online
+          !(info.lesson.hasHomework && (await keyNet(tx, p.userId, hwPhotoKey(info.lesson.id))) > 0) &&
           (await courseCountsForXu(tx, p.userId, info.lesson.chapter.courseId))
         ) {
           await awardOnce(tx, {
@@ -214,20 +226,26 @@ export async function onHomeworkSubmitted(p: { userId: string; lessonId: string;
     const wallet = await lockWallet(tx, p.userId);
     // Cơ chế 26/11: chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → cộng); trễ hạn vẫn tính hoạt động chuỗi tuần
     const due = await homeworkDueFor(tx, p.lessonId, p.userId);
-    const lesson = await tx.lesson.findUnique({ where: { id: p.lessonId }, select: { createdAt: true, chapter: { select: { courseId: true } } } });
+    const lesson = await tx.lesson.findUnique({
+      where: { id: p.lessonId },
+      select: { createdAt: true, chapter: { select: { courseId: true } }, test: { select: { id: true, type: true, createdAt: true } } },
+    });
+    const hwTest = lesson?.test?.type === "HOMEWORK" ? lesson.test : null;
     const status = !due ? "none" : now <= due ? "on-time" : "late";
     if (
       homeworkXuOpen(now) &&
       !p.resubmit &&
       lesson &&
-      homeworkOnTimeForXu(status, lesson.createdAt, now) &&
+      homeworkOnTimeForXu(status, assignedAt(lesson.createdAt, hwTest?.createdAt), now) &&
+      // một bài học chỉ +100 nộp BTVN một lần: đã có xu làm đề BTVN online của bài này → nộp ảnh không cộng thêm
+      !(hwTest && (await keyNet(tx, p.userId, hwTestKey(hwTest.id))) > 0) &&
       (await courseCountsForXu(tx, p.userId, lesson.chapter.courseId))
     ) {
       await awardOnce(tx, {
         userId: p.userId,
         amount: POINTS.homeworkSubmit,
         source: "HOMEWORK_SUBMIT",
-        key: `HW:${p.lessonId}`,
+        key: hwPhotoKey(p.lessonId),
         refId: p.submissionId,
         reason: due ? "Nộp bài tập về nhà đúng hạn" : "Nộp bài tập về nhà",
         capped: true,

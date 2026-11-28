@@ -330,6 +330,30 @@ describe("BTVN làm online (đề loại HOMEWORK) — +100 xu (thầy báo 28/1
     }
   });
 
+  test("rà soát 28/11: đề BTVN mới gắn vào bài học cũ (>30 ngày), chưa hạn → vẫn là bài mới, +100", async () => {
+    const { s, t } = await run();
+    await prisma.lesson.update({ where: { id: (await prisma.test.findUniqueOrThrow({ where: { id: t.id } })).lessonId! }, data: { createdAt: new Date(Date.now() - 40 * DAY) } });
+    await doTest(s.id, t);
+    assert.equal(await hw(s.id), P.homeworkSubmit);
+  });
+
+  test("rà soát 28/11: bài học có cả nộp ảnh lẫn đề online → +100 nộp BTVN chỉ MỘT lần (làm theo thứ tự nào cũng vậy)", async () => {
+    const both = async () => {
+      const r = await run();
+      const lessonId = (await prisma.test.findUniqueOrThrow({ where: { id: r.t.id } })).lessonId!;
+      return { ...r, lessonId };
+    };
+    const all = async (userId: string) => (await prisma.pointLedger.aggregate({ where: { userId, source: "HOMEWORK_SUBMIT" }, _sum: { amount: true } }))._sum.amount ?? 0;
+    const a = await both();
+    await doTest(a.s.id, a.t);
+    await onHomeworkSubmitted({ userId: a.s.id, lessonId: a.lessonId, submissionId: "x" });
+    assert.equal(await all(a.s.id), P.homeworkSubmit, "online trước, ảnh sau");
+    const b = await both();
+    await onHomeworkSubmitted({ userId: b.s.id, lessonId: b.lessonId, submissionId: "x" });
+    await doTest(b.s.id, b.t);
+    assert.equal(await all(b.s.id), P.homeworkSubmit, "ảnh trước, online sau");
+  });
+
   test("thầy xoá lượt làm → thu hồi 100; làm lại lần đầu (không còn lượt nào khác) được lại", async () => {
     const { s, t } = await run();
     await doTest(s.id, t);

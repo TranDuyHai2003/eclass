@@ -6,7 +6,8 @@ import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import { onHomeworkSubmitted, onTestSubmitted } from "@/lib/points/hooks";
-import { reviewKey, setHomeworkReviewInTx } from "@/lib/points/homework";
+import { isHomeworkLesson, reviewKey, setHomeworkReviewInTx } from "@/lib/points/homework";
+import { findReusedHomeworkFile } from "@/lib/homework-reuse";
 import { GiftCodeTaken, createBatch, redeemGiftCodeInTx, validateBatchInput } from "@/lib/game/giftcode";
 import { getClassHomeworkLessons, getHomeworkCheckList } from "@/lib/points/homework-queries";
 import { createFixture, disconnect } from "../helpers/fixtures";
@@ -76,6 +77,28 @@ describe("Thầy duyệt chữa bài: 0 / +280 / +400", () => {
     const sum = await prisma.pointLedger.aggregate({ where: { userId: s.id, key: reviewKey(lesson.id) }, _sum: { amount: true } });
     assert.equal(sum._sum.amount, 400);
     assert.equal((await prisma.homeworkReview.findUnique({ where: { lessonId_userId: { lessonId: lesson.id, userId: s.id } } }))?.level, "FULL");
+  });
+  test("rà soát 28/11: bài chỉ có đề BTVN online cũng duyệt chữa bài được; đề thi / bài không BTVN thì không", () => {
+    assert.equal(isHomeworkLesson({ hasHomework: true, test: null }), true);
+    assert.equal(isHomeworkLesson({ hasHomework: false, test: { type: "HOMEWORK" } }), true, "chỉ có đề online");
+    assert.equal(isHomeworkLesson({ hasHomework: false, test: { type: "EXAM" } }), false);
+    assert.equal(isHomeworkLesson({ hasHomework: false, test: null }), false);
+    assert.equal(isHomeworkLesson(null), false);
+  });
+  test("rà soát 28/11: tắt điểm (POINTS_ENABLED=off) → duyệt chỉ lưu mức, không cộng xu", async () => {
+    const { s, lesson } = await student();
+    const teacher = await fx.user({ role: "TEACHER" });
+    const prev = process.env.POINTS_ENABLED;
+    process.env.POINTS_ENABLED = "off";
+    try {
+      const r = await prisma.$transaction((tx) => setHomeworkReviewInTx(tx, { lessonId: lesson.id, userId: s.id, level: "FULL", teacherId: teacher.id }));
+      assert.equal(r.delta, 0);
+      assert.equal(await fx.balance(s.id), 0);
+      assert.equal((await prisma.homeworkReview.findUnique({ where: { lessonId_userId: { lessonId: lesson.id, userId: s.id } } }))?.level, "FULL", "vẫn lưu mức");
+    } finally {
+      if (prev === undefined) delete process.env.POINTS_ENABLED;
+      else process.env.POINTS_ENABLED = prev;
+    }
   });
   test("học sinh chưa được duyệt tài khoản: lưu mức, không cộng xu", async () => {
     const cls = await fx.cls();
@@ -153,5 +176,18 @@ describe("Mã quà tặng tự đặt, dùng 1 lần", () => {
     assert.equal(await fx.balance(a.id), 300);
     const rb = await prisma.$transaction((tx) => redeemGiftCodeInTx(tx, b.id, code));
     assert.ok(!rb.success, "mã 1 lượt: bạn thứ hai không dùng được");
+  });
+});
+
+describe("Chống lấy xu bằng ảnh cũ (rà soát 28/11)", () => {
+  const url = () => `https://cdn.teacherduc.me/images/${Math.random().toString(36).slice(2, 12).padEnd(21, "x").slice(0, 21)}-homework-${Date.now()}-bai.jpg`;
+  test("ảnh đã nằm trong bài nộp khác (của mình ở bài khác / của bạn) → bị chặn; giữ ảnh trong chính bài đang sửa → được", async () => {
+    const { s, lesson } = await student();
+    const used = url();
+    const sub = await prisma.homeworkSubmission.create({ data: { userId: s.id, lessonId: lesson.id, attachments: [{ name: "a", url: used }] } });
+    const fresh = url();
+    assert.equal(await findReusedHomeworkFile(prisma, [fresh], null), null, "ảnh mới");
+    assert.equal(await findReusedHomeworkFile(prisma, [fresh, used], null), used, "ảnh của bài nộp khác");
+    assert.equal(await findReusedHomeworkFile(prisma, [used], sub.id), null, "ảnh của chính bài đang sửa");
   });
 });

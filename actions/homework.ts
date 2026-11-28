@@ -13,6 +13,7 @@ import {
 } from "@/lib/homework-review";
 import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { cleanHomeworkAttachments, homeworkKeyOf } from "@/lib/homework-files";
+import { findReusedHomeworkFile } from "@/lib/homework-reuse";
 import { revokeKey, lockWallet } from "@/lib/points/engine";
 
 // ----------------------------------------------------------------------
@@ -112,6 +113,9 @@ export async function submitHomework(
   const cleaned = cleanHomeworkAttachments(rawAttachments, mine);
   if ("error" in cleaned) throw new Error(cleaned.error);
   const attachments = cleaned.ok;
+  // Ảnh mới thêm không được là ảnh đã nằm trong bài nộp khác (của mình ở bài khác / của bạn) — chống lấy xu bằng ảnh cũ
+  const reused = await findReusedHomeworkFile(prisma, attachments.map((f) => f.url).filter((u) => !mine.includes(u)), existing?.id ?? null);
+  if (reused) throw new Error("Có tệp đã dùng ở bài nộp khác — em chụp / tải ảnh bài làm của bài này nhé.");
 
   // 🔥 CHẶN RÁC MỒ CÔI KHI NỘP LẠI BÀI: Xóa file cũ trước khi ghi đè
   if (

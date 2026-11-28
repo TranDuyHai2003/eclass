@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { CHESTS, RARITY_ORDER, poolFor, ratesTable, roll, rollRarity } from "@/lib/game/gacha-shared";
 import { pullInTx, pullsToday } from "@/lib/game/gacha";
 import { DUPLICATE_REFUND, ITEMS } from "@/lib/game/items";
+import { CHEST_LIMITS } from "@/lib/game/game-config-shared";
 import { createFixture, disconnect } from "../helpers/fixtures";
 
 const fx = createFixture();
@@ -50,6 +51,8 @@ describe("Rương không phải máy in xu (26/11/2026)", () => {
     }
     const avg = xu / N;
     assert.ok(avg < cost * 0.85, `trung bình ${avg.toFixed(0)} xu/lượt, giá ${cost}`);
+    // Rà soát 28/11: thầy sửa được giá rương — kể cả hạ xuống giá thấp nhất cho phép vẫn không lãi
+    assert.ok(avg < CHEST_LIMITS.xuMin, `trung bình ${avg.toFixed(0)} xu/lượt ≥ giá thấp nhất ${CHEST_LIMITS.xuMin}`);
   });
 });
 
