@@ -9,6 +9,7 @@
  *   node scripts/regrade-short-answers.mts --apply    # ghi vào DB (CUSTOM_DATABASE_URL)
  */
 import { PrismaClient } from "@prisma/client";
+// @ts-ignore -- chạy thẳng bằng node (tự bỏ kiểu TS) nên cần đuôi .ts; tsconfig của app không bật allowImportingTsExtensions
 import { shortAnswerCorrect } from "../lib/answer-match.ts";
 
 const apply = process.argv.includes("--apply");
