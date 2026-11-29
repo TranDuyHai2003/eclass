@@ -2,7 +2,7 @@
 /** Phòng Nghịch Lý: bảng tương tác cho 10 trạm (mỗi trạm một thí nghiệm nhỏ bằng SVG + lời giải + câu hỏi thử nghĩ) */
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { X, ChevronLeft, ChevronRight, Lightbulb } from "lucide-react";
+import { X, ChevronLeft, ChevronRight, Lightbulb, BookOpen } from "lucide-react";
 import { useWorld } from "../store";
 import { PARADOXES, usePdx } from "../scene/paradoxData";
 import { unlockNote } from "../story/quest";
@@ -43,32 +43,43 @@ export function ParadoxPanel({ onClose }: { onClose: () => void }) {
           <X />
         </button>
       </header>
+      {/* mặt chữ: đề bài ↔ lời giải (+ thử nghĩ) thay chỗ nhau — không chồng cả ba khối chữ; màn rộng / ngang: chữ trái, thí nghiệm phải */}
       <div className="w-pdx__body">
-        <p className="w-pdx__story">{P.story[lang]}</p>
+        <div className="w-pdx__text">
+          {reveal === id ? (
+            <>
+              <p className="w-pdx__key">
+                <Lightbulb /> {P.key[lang]}
+              </p>
+              <p className="w-pdx__think">
+                {t("Thử nghĩ", "Think")}: {P.think[lang]}
+              </p>
+              <button type="button" className="w-pdx__btn" onClick={() => setReveal(null)}>
+                <BookOpen />
+                {t("Xem lại đề", "Back to the story")}
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="w-pdx__story">{P.story[lang]}</p>
+              <button
+                type="button"
+                className="w-pdx__btn w-pdx__btn--key"
+                onClick={() => {
+                  setReveal(id);
+                  sfx.chime(2);
+                  unlockNote("paradoxes");
+                }}
+              >
+                <Lightbulb />
+                {t("Xem lời giải", "Reveal the resolution")}
+              </button>
+            </>
+          )}
+        </div>
         <div className="w-pdx__lab">
           <Lab id={P.id} t={t} />
         </div>
-        {reveal === id ? (
-          <p className="w-pdx__key">
-            <Lightbulb /> {P.key[lang]}
-          </p>
-        ) : (
-          <button
-            type="button"
-            className="w-pdx__btn w-pdx__btn--key"
-            onClick={() => {
-              setReveal(id);
-              sfx.chime(2);
-              unlockNote("paradoxes");
-            }}
-          >
-            <Lightbulb />
-            {t("Xem lời giải", "Reveal the resolution")}
-          </button>
-        )}
-        <p className="w-pdx__think">
-          {t("Thử nghĩ", "Think")}: {P.think[lang]}
-        </p>
       </div>
     </motion.div>
   );

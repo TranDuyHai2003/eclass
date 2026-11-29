@@ -631,7 +631,7 @@ function StartScreen({ onStart, onResume }: { onStart: () => void; onResume: (id
   const last = usePrefs((s) => s.lastScene) as SceneId;
   const resume = RESUMABLE.includes(last) && TITLES[last] ? last : null;
   return (
-    <div className="absolute inset-0 z-50 flex flex-col items-center justify-end gap-4 bg-cover bg-center p-6 pb-[12vh] text-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(12,16,48,.05) 30%, rgba(12,16,48,.85) 100%), url(${worldAsset("art/keyart_valley.webp")})` }}>
+    <div className="w-start absolute inset-0 z-50 flex flex-col items-center justify-end gap-4 bg-cover bg-center p-6 pb-[12vh] text-center" style={{ backgroundImage: `linear-gradient(180deg, rgba(12,16,48,.05) 30%, rgba(12,16,48,.85) 100%), url(${worldAsset("art/keyart_valley.webp")})` }}>
       <motion.div initial={{ y: 30, opacity: 0, skewX: -8 }} animate={{ y: 0, opacity: 1, skewX: -8 }} transition={{ type: "spring", stiffness: 200, damping: 20 }} className="w-title text-5xl sm:text-7xl">{t("title")}</motion.div>
       <p className="max-w-md text-sm text-white/85 sm:text-base">{t("tagline")}</p>
       <NameField onEnter={onStart} />
@@ -659,7 +659,7 @@ function StartScreen({ onStart, onResume }: { onStart: () => void; onResume: (id
                 localStorage.setItem("world.lang", l);
               } catch {}
             }}
-            className={`rounded-full px-3 py-1 text-xs font-black ${lang === l ? "bg-white text-indigo-950" : "bg-white/15 text-white"}`}
+            className={`w-start__lang rounded-full px-3 py-1 text-xs font-black ${lang === l ? "bg-white text-indigo-950" : "bg-white/15 text-white"}`}
           >
             {l === "en" ? "English" : "Tiếng Việt"}
           </button>

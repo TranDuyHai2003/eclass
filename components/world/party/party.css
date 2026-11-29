@@ -123,3 +123,44 @@
 
 /* số người online trên Hud: bấm được khi server có tổ đội */
 .w-pill--btn { cursor: pointer; box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.55); }
+
+/* ── điện thoại (docs/ai-reviews/mobile-ui lượt 2) ── */
+/* khung tổ thu gọn (màn thấp): một chip "Tổ 3/4 ● ● ●", chạm mở danh sách */
+.w-pstrip__fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; height: 100%; min-height: 28px; color: inherit !important; background: transparent !important; text-align: left; }
+.w-pstrip__fold > svg:first-child { width: 13px; height: 13px; flex: none; }
+.w-pstrip__fold > span:not(.w-pstrip__dots) { flex: none; }
+.w-pstrip__dots { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; }
+.w-pstrip__dots i { flex: none; width: 10px; height: 10px; border-radius: 99px !important; background: var(--c); box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
+.w-pstrip__dots i.is-off { opacity: 0.45; }
+.w-pstrip__dots i.is-down { background: #ff5d7a; animation: w-pa-pulse 0.9s ease-in-out infinite; }
+.w-pstrip__chev { flex: none; width: 14px; height: 14px; margin-left: auto !important; transition: transform 0.2s; }
+.w-pstrip__fold[aria-expanded="true"] .w-pstrip__chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .w-pstrip__dots i.is-down { animation: none; } }
+@media (pointer: coarse) {
+  .w-pstrip__head { min-height: 40px; }
+  .w-pstrip__fold { min-height: 40px; }
+  .w-pstrip__leave { width: 40px; height: 40px; }
+  .w-pstrip__m { min-height: 40px; }
+  .w-proster .w-pbtn, .w-proster__tag { height: 40px; }
+}
+/* màn dọc hẹp: thẻ mời / nhắc đi theo / bảng "Quanh đây" xuống giữa màn (trên thanh máu) — không đè cụm bản đồ / nhiệm vụ / khung tổ */
+@media (orientation: portrait) and (max-width: 600px) {
+  .w-ptop { top: auto; bottom: calc(var(--pb, 10px) + 330px); }
+  .w-proster { top: auto; bottom: calc(var(--pb, 10px) + 330px); }
+  /* bảng "Quanh đây" đã ghi "Cùng tổ" — khung tổ ẩn tạm cho khỏi chồng */
+  .w-root:has(.w-proster) .w-pstrip { visibility: hidden; }
+  /* ≥ 3 thẻ (nhắc đi theo + 2 lời mời) chạm tới khung tổ / nhắc kéo bằng tơ → tạm ẩn hai thứ đó tới khi thẻ hết */
+  .w-root:has(.w-ptop > .w-pcard:nth-child(3)) .w-pstrip__list, .w-root:has(.w-ptop > .w-pcard:nth-child(3)) .w-rope-mate { visibility: hidden; }
+  /* nút kéo bạn dậy: trên cụm chat / ping, sát mép trái (giữa đáy là cần điều khiển + cụm nút, giữa màn là thẻ mời) */
+  .w-party-ui .w-previve { left: max(24px, env(safe-area-inset-left)); translate: none; bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--u, 1) * 128px + 68px); }
+}
+/* màn thấp (điện thoại ngang): nút kéo dậy xuống ngay trên thanh máu (nhắc kéo bằng tơ nằm dưới tâm màn);
+   bảng "Quanh đây" 4 người gần nhất, bỏ dòng hướng dẫn — không chạm thanh máu / cụm chat */
+@media (max-height: 480px) {
+  .w-party-ui .w-previve { bottom: calc(var(--pb, 10px) + 44px); }
+  .w-proster li:nth-child(n + 5), .w-proster__hint { display: none; }
+}
+.w-pstrip__list { display: flex; flex-direction: column; gap: calc(var(--u, 1) * 3px); }
+/* màn thấp, đang mở: danh sách nổi bên phải cụm bản đồ / nhiệm vụ (cột trái có cần điều khiển ngay bên dưới) */
+.w-pstrip.is-pop { position: relative; }
+.w-pstrip.is-pop .w-pstrip__list { position: absolute; left: calc(100% + 6px); top: 0; width: max(140px, calc(var(--u, 1) * 168px)); padding: 4px !important; border-radius: 14px !important; background: rgba(14, 17, 38, 0.55); backdrop-filter: blur(4px); }

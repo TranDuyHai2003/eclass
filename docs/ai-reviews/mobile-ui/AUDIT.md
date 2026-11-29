@@ -91,3 +91,30 @@ Còn lại: **Phòng Nghịch lý 844×390 cuộn 386 / 378** (thừa 8 px, đã
 | Phép vẽ | Gợi ý / mẫu đè HUD | HUD sau ẩn khi vẽ; gợi ý xuống dòng; mẫu vừa 390 px |
 | Gợi ý | Nhiều dòng không tắt được | `Hint` (× nhớ đã tắt) + mọi gợi ý theo "Hiện hướng dẫn"; gợi ý bay chạm-tắt; gợi ý ống nhòm tự mờ |
 | ZoneHud / WitchHud | Không theo "ẩn chữ" | Ẩn chữ: bỏ la bàn cửa / mốc + thẻ sơ đồ sóng; chụp ảnh: ẩn hết |
+
+## Lượt 2 — 5 khu chưa đo + tổ đội trên điện thoại (29/11/2026)
+
+Đo lại bằng Chrome headless GPU thật, giả lập cảm ứng (`pointer: coarse`) ở **844×390** và **390×844**, chuột ở **1280×720**; đi giữa các khu bằng `window.__go`, mở bảng bằng `__world` / `__prefs`, giả tổ đội bằng `__party` / `__net` (bạn ảo) và `__rope` (mới thêm vào `/world/preview`). Ngoài cuộn / chồng / tràn như lượt 1, lượt này đo thêm **vùng chạm < 40 px** (tính cả vùng nới bằng `::before`) và coi cần điều khiển + bản đồ giấc mơ là khối HUD. Bỏ qua HUD nằm dưới bảng phủ (`.w-gp-wrap`). Ảnh: `shots/sweep2/`.
+
+| Khu / bảng | 844×390 trước → sau | 390×844 trước → sau | 1280×720 trước → sau | Đã sửa |
+|---|---|---|---|---|
+| Thẻ Phòng Nghịch lý (10 trạm, đo cả lúc mở lời giải + bấm thí nghiệm) | **cuộn +8 / +50 / +10 / +4 / +10 px** (Zeno, Ngày sinh, Bờ biển, Braess, Grandi) → 0 (cao nhất 326/378) | 0 → 0 (cao nhất 700/770) | **cuộn +19 / +5 px** (Ngày sinh, Bờ biển) → 0 | Màn rộng / ngang: chữ trái · thí nghiệm phải; mặt chữ Đề ↔ Lời giải (+ Thử nghĩ) thay chỗ nhau, nút "Xem lại đề"; nút 34 → 40 px khi chạm |
+| Phòng Nghịch lý (cảnh) | nút < 40: 4 → 0 | **công tắc Siêu thực / Hoạt hình đè Túi + Menu (44×34)** → 0 | 0 → 0 | Dọc: công tắc xuống cột phải dưới thanh nút, chỉ hiện kiểu đang dùng; lời nhắc F cao ≥ 40 px, bỏ phím F trên cảm ứng |
+| Sân Bất Khả | gợi ý bay đè nút Ping; nút < 40: 5 → 0 | **gợi ý bay đè nút Nhảy + Tơ nhện**, công tắc đè Túi → 0 | 0 → 0 | Gợi ý bay lên trên hàng nút đáy (dọc: trên thanh máu, xuống dòng); chữ cảm ứng khi đang bay; × tắt **nhớ luôn** (`world.hintsOff`: `fly-takeoff`, `fly-soar`) |
+| Mê cung Hoạ âm (khu "Mê cung") | **bản đồ giấc mơ đè nhiệm vụ + cần điều khiển** → 0 | **thanh máu Nàng Tiên Cá đè Túi + bản đồ nhỏ; bản đồ giấc mơ đè tên thanh máu** → 0 | 0 → 0 | Thanh máu trùm (dọc): cột phải dưới thanh nút. Bản đồ giấc mơ: ngang → cột phải dưới thanh nút (gọn, bỏ dòng tầng), dọc → trên thanh máu ¹ |
+| Vùng Kỳ quan (HUD) | thanh nhanh 9 ô đè Ping, ô 30 px; nút Đặt đè kim cương đổi vũ khí → 0 | **2 phần tử ra ngoài màn (ô 1 ở x = −39, nút Chế tạo x = 385–433), thanh nhanh đè 10 nút (Tấn công, Né, Lướt…), nút Tơ nhện nằm dưới cần điều khiển (54×54)** → 0 | chồng 1 → 0 | Điện thoại: thanh nhanh thu thành chip ô đang chọn + nút Chế tạo, chạm → lưới 3×3 (44 px); dọc ở cột phải trên tên vũ khí. Nút Đặt dời lên; nút Tơ nhện màn dọc lên cột phải |
+| Túi đồ & Chế tạo (Vùng Kỳ quan) | **cuộn 1817/282**, ~50 nút < 40 → 0 | **cuộn 1926/691, các khối đè nhau** → 0 | **cuộn 1791/585** → 0 | Viết lại bằng `GamePanel`: thẻ Công thức (thẻ cao cố định, `PagedGrid` 2×3 / 5×1 / 3×3 mỗi trang) · Túi (ô ≥ 44 px, chi tiết + "Chuyển túi ↔ thanh nhanh" thay Shift-bấm) · Kho (chế độ sáng tạo); chế độ là một nút; gợi ý thành `Hint` |
+| Thư khố bỏ hoang (cảnh) | 0 → 0 | 0 → 0 | 0 → 0 | — (không có UI riêng ngoài HUD chung) |
+| Tổ đội: khung tổ dưới bản đồ nhỏ | **3 bạn → khung chạm cần điều khiển**; nút rời tổ 28 px, hàng 32 px | hàng 36–39 px | — | Màn thấp: thu thành chip "Tổ 3/4 ●●● ▾" (chấm đỏ nhấp nháy = bạn gục), chạm → danh sách nổi bên phải cụm bản đồ, tự thu sau 10 s; hàng / nút ≥ 40 px |
+| Tổ đội: thẻ mời / "Đi theo?" | 0 → 0 | **3 thẻ đè tên khu, nhiệm vụ, khung tổ (7 chồng)** → 0 | 0 → 0 | Dọc: thẻ xuống giữa màn trên thanh máu; ≥ 3 thẻ thì tạm ẩn danh sách tổ + nhắc kéo bằng tơ |
+| Tổ đội: bảng "Quanh đây" | nút 34 px → 40 | **đè cụm bản đồ / nhiệm vụ / khung tổ (7 chồng)** → 0 | 0 → 0 | Dọc: giữa màn, ẩn khung tổ khi mở; ngang: 4 người gần nhất, bỏ dòng hướng dẫn |
+| Tơ nhện: nhắc "Giữ nút tơ: kéo …" + nút kéo dậy | **đè nhau (153×16)** → 0 | **đè nhau (153×14)** → 0 | 0 → 0 | Nút kéo dậy: ngang ngay trên thanh máu, dọc trên cụm chat; nhắc kéo (dọc) lên trên tâm ngắm, ẩn khi bảng "Quanh đây" mở |
+| HUD chung (mọi khu) | nút < 40: Nhảy / Né / Phép vẽ 36 px, nhiệm vụ 32, số người online 17, thẻ hướng dẫn 26, × gợi ý 32, tab bảng 36–38 | — | — | Vùng chạm nới bằng `::before` (không đổi hình / bố cục) hoặc cao 40 px khi `pointer: coarse` |
+| Màn mở đầu | **tiêu đề tràn mép trên (−31 px)**, nút ngôn ngữ 24 px, nút Vào bị ép còn 22 px | — | — | Màn thấp: gọn khoảng cách + tiêu đề 34 px; nút ngôn ngữ ≥ 40 px |
+
+¹ `scene/siren/zones/ZoneHud.tsx` đang giữ lại (chưa commit) → phần đè vị trí `.zn-map` tạm nằm trong `hud.css` (`.w-root .zn-map`); khi gộp nhánh Mê cung nên chuyển vào CSS của ZoneHud.
+
+Còn lại / giới hạn:
+- Mới đo khu "Mê cung" của Mê cung Hoạ âm (Biển Phím, Phòng Chờ, Sa Mạc chỉ vào được qua cửa trong cảnh) và chưa đo bảng tính trùm của Vùng Kỳ quan (`bx-card`, chỉ hiện khi có trùm).
+- Trường hợp dồn dập hiếm (≥ 3 thẻ tổ đội cùng lúc khi đang mở danh sách tổ ở màn ngang) — thẻ nổi trên danh sách (thẻ tự hết sau 20–30 s).
+- Đo ở DPR 1 (bố cục theo px CSS giống DPR 2, nhẹ máy hơn).

@@ -11,7 +11,7 @@
  */
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Crown, HeartHandshake, LogOut, Navigation, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Check, ChevronDown, Crown, HeartHandshake, LogOut, Navigation, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { useWorld } from "../store";
 import { netPeers, netRoom, netSelf, netZone, samplePeerPos } from "../net";
 import { HoldButton } from "../ui/HoldButton";
@@ -425,38 +425,85 @@ export function PartyStrip() {
     </PartyGuard>
   );
 }
+/** màn thấp (điện thoại ngang): khung tổ thu thành một chip có chấm màu từng bạn — mở ra mới đè lên vùng cần điều khiển */
+function useLowScreen(): boolean {
+  const [low, setLow] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(max-height: 500px)");
+    const on = () => setLow(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return low;
+}
+const FOLD_MS = 10000;
 function Strip() {
   const vi = useVi();
   const caps = useParty((s) => s.caps);
   const view = useParty((s) => s.view);
   const scene = useWorld((s) => s.scene);
+  const low = useLowScreen();
+  const [open, setOpen] = useState(false);
+  // mở danh sách trên màn thấp → tự thu lại sau 10 s
+  useEffect(() => {
+    if (!open) return;
+    const id = window.setTimeout(() => setOpen(false), FOLD_MS);
+    return () => window.clearTimeout(id);
+  }, [open]);
   if (!caps || !view) return null;
   const self = netSelf();
   const rk = netRoom();
+  const folded = low && !open;
+  const label = (
+    <span>
+      {vi ? "Tổ" : "Party"} {view.members.length}/{PARTY.MAX}
+    </span>
+  );
   return (
-    <div className="w-pstrip" onPointerDown={(e) => e.stopPropagation()}>
+    <div className={`w-pstrip ${folded ? "is-folded" : low ? "is-pop" : ""}`} onPointerDown={(e) => e.stopPropagation()}>
       <div className="w-pstrip__head">
-        <Users strokeWidth={2.6} />
-        <span>
-          {vi ? "Tổ" : "Party"} {view.members.length}/{PARTY.MAX}
-        </span>
-        <HoldButton className="w-pstrip__leave" label={vi ? "Giữ để rời tổ" : "Hold to leave the party"} ms={800} onDone={partyLeave}>
-          <LogOut strokeWidth={2.4} />
-        </HoldButton>
-      </div>
-      {view.members.map((m, i) => {
-        if (m.id === self) return null;
-        const away = !!m.realm && m.realm !== scene;
-        const status = !m.on ? (vi ? "mất kết nối" : "offline") : m.down ? (vi ? "gục — tới kéo dậy!" : "down — revive!") : away ? realmName(m.realm) : m.rk && m.rk !== rk ? (vi ? "kênh khác" : "other channel") : "";
-        return (
-          <button key={m.id} type="button" className={`w-pstrip__m ${!m.on ? "is-off" : ""} ${m.down ? "is-down" : ""}`} style={{ ["--c" as string]: mateColor(i) }} onClick={() => (away && m.on && canTravel(m.realm) ? askGoto(m.name, m.realm) : openCard(m.id, m.name))}>
-            <i className="w-pstrip__dot">{view.leader === m.id && <Crown strokeWidth={3} />}</i>
-            <span className="w-pstrip__n">{m.name || "…"}</span>
-            {status && <small>{status}</small>}
-            {away && m.on && canTravel(m.realm) && <Navigation className="w-pstrip__go" strokeWidth={2.6} aria-label={vi ? "Đi tới bạn" : "Go to"} />}
+        {low ? (
+          <button type="button" className="w-pstrip__fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            <Users strokeWidth={2.6} />
+            {label}
+            {folded && (
+              <span className="w-pstrip__dots" aria-hidden>
+                {view.members.map((m, i) => (m.id === self ? null : <i key={m.id} className={!m.on ? "is-off" : m.down ? "is-down" : ""} style={{ ["--c" as string]: mateColor(i) }} />))}
+              </span>
+            )}
+            <ChevronDown className="w-pstrip__chev" strokeWidth={2.6} />
           </button>
-        );
-      })}
+        ) : (
+          <>
+            <Users strokeWidth={2.6} />
+            {label}
+          </>
+        )}
+        {!folded && (
+          <HoldButton className="w-pstrip__leave" label={vi ? "Giữ để rời tổ" : "Hold to leave the party"} ms={800} onDone={partyLeave}>
+            <LogOut strokeWidth={2.4} />
+          </HoldButton>
+        )}
+      </div>
+      {/* màn thấp: danh sách mở ra thành thẻ nổi bên phải cụm bản đồ (không đè cần điều khiển) */}
+      {!folded && (
+        <div className="w-pstrip__list">
+          {view.members.map((m, i) => {
+            if (m.id === self) return null;
+            const away = !!m.realm && m.realm !== scene;
+            const status = !m.on ? (vi ? "mất kết nối" : "offline") : m.down ? (vi ? "gục — tới kéo dậy!" : "down — revive!") : away ? realmName(m.realm) : m.rk && m.rk !== rk ? (vi ? "kênh khác" : "other channel") : "";
+            return (
+              <button key={m.id} type="button" className={`w-pstrip__m ${!m.on ? "is-off" : ""} ${m.down ? "is-down" : ""}`} style={{ ["--c" as string]: mateColor(i) }} onClick={() => (away && m.on && canTravel(m.realm) ? askGoto(m.name, m.realm) : openCard(m.id, m.name))}>
+                <i className="w-pstrip__dot">{view.leader === m.id && <Crown strokeWidth={3} />}</i>
+                <span className="w-pstrip__n">{m.name || "…"}</span>
+                {status && <small>{status}</small>}
+                {away && m.on && canTravel(m.realm) && <Navigation className="w-pstrip__go" strokeWidth={2.6} aria-label={vi ? "Đi tới bạn" : "Go to"} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { useFlight, useRings } from "../flight";
 import { LabCard } from "./LabCard";
 import { WEAPON_DEFS, useBag, type WeaponId } from "../combat/items";
 import { WaveWeaponHud } from "./WaveWeaponHud";
-import { useCompact } from "./Paged";
+import { useCompact, useHintOff } from "./Paged";
 import { BagButton, BagOverlay, PickupFeed, WeaponReveal } from "./Bag";
 import { SigilButton, SigilOverlay } from "./Sigil";
 import { ArchiveOverlay, QuestTracker } from "./Story";
@@ -487,7 +487,12 @@ function FlightHud() {
     return () => window.clearInterval(id);
   }, [racing, finishedAt]);
   const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${((ms / 1000) % 60).toFixed(1).padStart(4, "0")}`;
-  const [hintOff, setHintOff] = useState(false);
+  // gợi ý bay: chạm để tắt hẳn (nhớ trong prefs gợi ý — mỗi gợi ý một id), chữ theo cảm ứng / bàn phím
+  const [takeoffOff, takeoffDismiss] = useHintOff("fly-takeoff");
+  const [soarOff, soarDismiss] = useHintOff("fly-soar");
+  const [touch, setTouch] = useState(false);
+  useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  const hintOff = soaring ? soarOff : takeoffOff;
   const justDone = finishedAt > 0 && now - finishedAt < 6000;
   return (
     <>
@@ -515,11 +520,15 @@ function FlightHud() {
       </AnimatePresence>
       {enabled && !hintOff && (
       // gợi ý bay: chạm để tắt (tắt hẳn mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn)
-      <button type="button" className="w-fly__hint pointer-events-auto" onClick={() => setHintOff(true)}>
+      <button type="button" className="w-fly__hint pointer-events-auto" onClick={soaring ? soarDismiss : takeoffDismiss}>
         {soaring
-          ? vi
-            ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · Shift: tăng tốc · Space: gập cánh"
-            : "Look up: climb · look down: dive · Shift: boost · Space: fold wings"
+          ? touch
+            ? vi
+              ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · chạm Nhảy: gập cánh"
+              : "Look up: climb · look down: dive · tap Jump: fold wings"
+            : vi
+              ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · Shift: tăng tốc · Space: gập cánh"
+              : "Look up: climb · look down: dive · Shift: boost · Space: fold wings"
           : vi
             ? "Nhảy rồi bấm nhảy lần nữa trên không để giang cánh bay"
             : "Jump, then press jump again in mid-air to spread your wings"}
@@ -697,7 +706,8 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
       )}
       {blocks && touch && (
         <>
-          <div className="w-pad__slot" style={{ right: "calc(var(--u) * 168px)", bottom: "calc(var(--u) * 128px)" }}>
+          {/* trên kim cương đổi vũ khí, không chạm nút Ping (cụm chat màn dọc) */}
+          <div className="w-pad__slot" style={{ right: "calc(var(--u) * 160px)", bottom: "calc(var(--u) * 136px)" }}>
             <SkillBtn icon={Box} size={46} label={t("place")} onPress={() => fire("place")} />
           </div>
           <div className="w-pad__slot" style={{ right: "calc(var(--u) * 112px)", bottom: "calc(var(--u) * 146px)" }}>

@@ -81,7 +81,7 @@ export function GpTabs<T extends string>({ tabs, value, onPick }: { tabs: { id: 
   return (
     <nav className="w-gp__tabs" role="tablist">
       {tabs.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={value === t.id} className={value === t.id ? "is-on" : ""} onClick={() => onPick(t.id)}>
+        <button key={t.id} type="button" role="tab" aria-selected={value === t.id} aria-label={t.label} className={value === t.id ? "is-on" : ""} onClick={() => onPick(t.id)}>
           {t.icon && <t.icon />}
           <span>{t.label}</span>
           {!!t.badge && <i>{t.badge}</i>}
@@ -343,10 +343,22 @@ function readOff(): string[] {
   }
 }
 
-/** Gợi ý một dòng: chạm × để tắt hẳn (nhớ theo id); tắt "Hiện hướng dẫn" thì ẩn mọi gợi ý (lớp .no-guide của .w-root) */
-export function Hint({ id, children, className = "", icon: Icon }: { id: string; children: React.ReactNode; className?: string; icon?: LucideIcon }) {
+/** gợi ý `id` đã bị tắt chưa (nhớ trong localStorage "world.hintsOff") + hàm tắt hẳn — dùng chung cho Hint và gợi ý nổi trên HUD */
+export function useHintOff(id: string): [boolean, () => void] {
   const [off, setOff] = useState(true);
   useEffect(() => setOff(readOff().includes(id)), [id]);
+  const dismiss = useCallback(() => {
+    setOff(true);
+    try {
+      localStorage.setItem(HINT_KEY, JSON.stringify([...new Set([...readOff(), id])]));
+    } catch {}
+  }, [id]);
+  return [off, dismiss];
+}
+
+/** Gợi ý một dòng: chạm × để tắt hẳn (nhớ theo id); tắt "Hiện hướng dẫn" thì ẩn mọi gợi ý (lớp .no-guide của .w-root) */
+export function Hint({ id, children, className = "", icon: Icon }: { id: string; children: React.ReactNode; className?: string; icon?: LucideIcon }) {
+  const [off, dismiss] = useHintOff(id);
   const vi = useVi();
   if (off) return null;
   return (
@@ -359,10 +371,7 @@ export function Hint({ id, children, className = "", icon: Icon }: { id: string;
         aria-label={vi ? "Ẩn gợi ý" : "Hide hint"}
         onClick={(e) => {
           e.stopPropagation();
-          setOff(true);
-          try {
-            localStorage.setItem(HINT_KEY, JSON.stringify([...new Set([...readOff(), id])]));
-          } catch {}
+          dismiss();
         }}
       >
         <X />

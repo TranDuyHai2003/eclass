@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Box, Gem, Hammer, Lock, Pickaxe, Sparkles, X } from "lucide-react";
+import { Box, Gem, Hammer, Lock, Pickaxe, Sparkles } from "lucide-react";
 import { useWorld, useT } from "../store";
 import { tr, type L, type Lang } from "@/lib/world/i18n";
 import { B, blockAt } from "@/lib/world/voxels";
@@ -19,6 +19,7 @@ import { MINE, openCraft } from "./BlockInteractor";
 import { craftRecipe, creativeSet, moveSlot, quickMoveSlot, setMode, throwStack, useInv, usePickFeed } from "./invStore";
 import { startWorldSave } from "./worldSave";
 import { worldAsset } from "@/lib/world/avatars";
+import { GamePanel, GpTabs, Hint, PagedGrid, useCompact } from "../ui/Paged";
 
 if (typeof window !== "undefined") startWorldSave();
 
@@ -39,8 +40,11 @@ const TXT = {
   full: { vi: "Túi đầy — dọn bớt chỗ", en: "Bag full — make some room" },
   missing: { vi: "Thiếu nguyên liệu", en: "Missing ingredients" },
   drop: { vi: "Vứt ra", en: "Drop" },
-  palette: { vi: "Kho sáng tạo — bấm để đặt vào ô thanh nhanh đang chọn", en: "Creative palette — click to fill the selected hotbar slot" },
+  palette: { vi: "Bấm một khối để đặt vào ô thanh nhanh đang chọn", en: "Click an item to fill the selected hotbar slot" },
   slotHelp: { vi: "Bấm một ô rồi bấm ô khác để chuyển · Shift + bấm: chuyển nhanh túi ↔ thanh nhanh", en: "Click a slot, then another to move · Shift-click: quick move bag ↔ hotbar" },
+  slotHelpTouch: { vi: "Chạm một ô rồi chạm ô khác để chuyển", en: "Tap a slot, then another to move it" },
+  quick: { vi: "Chuyển túi ↔ thanh nhanh", en: "Move bag ↔ hotbar" },
+  paletteTab: { vi: "Kho", en: "Palette" },
   needTool: { vi: "Cần Cuốc Trục mới lấy được", en: "Needs an Axis Pick to collect" },
   tier: { vi: "Cấp đào", en: "Mining tier" },
   coords: { vi: "Toạ độ", en: "Coords" },
@@ -109,6 +113,9 @@ export function VoxelHud() {
   const mode = useInv((s) => s.mode);
   const feed = usePickFeed((s) => s.list);
   const [touch, setTouch] = useState(false);
+  // điện thoại: thanh nhanh thu thành chip (9 ô không vừa giữa cần điều khiển và cụm nút)
+  const compact = useCompact();
+  const phone = touch && compact;
   const ring = useRef<SVGCircleElement>(null);
   const info = useRef<HTMLDivElement>(null);
   const warn = useRef<HTMLDivElement>(null);
@@ -195,44 +202,97 @@ export function VoxelHud() {
         </AnimatePresence>
       </div>
 
-      {/* thanh nhanh 9 ô */}
-      <div className="w-hotbar pointer-events-auto absolute left-1/2 z-20 flex -translate-x-1/2 items-end gap-1.5">
-        <div className="flex gap-1 rounded-xl bg-[#12162b]/70 p-1.5 ring-1 ring-[#ecd7a9]/50 backdrop-blur">
-          {slots.slice(0, HOTBAR).map((s, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => useWorld.setState({ hotbar: i })}
-              className={`relative grid h-[calc(var(--u,1)*42px)] w-[calc(var(--u,1)*42px)] place-items-center rounded-lg bg-black/25 transition ${i === hotbar ? "scale-110 ring-2 ring-[#ecd7a9]" : "ring-1 ring-white/15"}`}
-              aria-label={s ? `${tr(lang, ITEMS[s.id].name)} ×${s.n}` : t("blockSlot", { n: i + 1 })}
-              title={s ? tr(lang, ITEMS[s.id].name) : undefined}
-            >
-              {s && <ItemIcon def={ITEMS[s.id]} n={mode === "creative" ? undefined : s.n} size={34} />}
-              <span className="absolute left-1 top-0.5 text-[9px] font-black text-white/70 drop-shadow">{i + 1}</span>
-            </button>
-          ))}
+      {/* thanh nhanh 9 ô — điện thoại: chip ô đang chọn + lưới 3×3 khi chạm */}
+      {phone ? (
+        <HotbarChip />
+      ) : (
+        <div className="w-hotbar pointer-events-auto absolute left-1/2 z-20 flex -translate-x-1/2 items-end gap-1.5">
+          <div className="flex gap-1 rounded-xl bg-[#12162b]/70 p-1.5 ring-1 ring-[#ecd7a9]/50 backdrop-blur">
+            {slots.slice(0, HOTBAR).map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => useWorld.setState({ hotbar: i })}
+                className={`relative grid h-[calc(var(--u,1)*42px)] w-[calc(var(--u,1)*42px)] place-items-center rounded-lg bg-black/25 transition ${i === hotbar ? "scale-110 ring-2 ring-[#ecd7a9]" : "ring-1 ring-white/15"}`}
+                aria-label={s ? `${tr(lang, ITEMS[s.id].name)} ×${s.n}` : t("blockSlot", { n: i + 1 })}
+                title={s ? tr(lang, ITEMS[s.id].name) : undefined}
+              >
+                {s && <ItemIcon def={ITEMS[s.id]} n={mode === "creative" ? undefined : s.n} size={34} />}
+                <span className="absolute left-1 top-0.5 text-[9px] font-black text-white/70 drop-shadow">{i + 1}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => openCraft(benchNearby() ? "bench" : "hand")}
+            className="grid h-[calc(var(--u,1)*48px)] w-[calc(var(--u,1)*48px)] place-items-center rounded-xl bg-[#12162b]/75 text-[#ecd7a9] ring-1 ring-[#ecd7a9]/60 backdrop-blur transition hover:bg-[#1d2346]"
+            aria-label={tr(lang, TXT.open)}
+            title={tr(lang, TXT.open)}
+          >
+            <Hammer size={22} />
+            {!touch && <span className="absolute -top-1.5 right-0.5 rounded bg-[#ecd7a9] px-1 text-[9px] font-black text-[#12162b]">C</span>}
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => openCraft(benchNearby() ? "bench" : "hand")}
-          className="grid h-[calc(var(--u,1)*48px)] w-[calc(var(--u,1)*48px)] place-items-center rounded-xl bg-[#12162b]/75 text-[#ecd7a9] ring-1 ring-[#ecd7a9]/60 backdrop-blur transition hover:bg-[#1d2346]"
-          aria-label={tr(lang, TXT.open)}
-          title={tr(lang, TXT.open)}
-        >
-          <Hammer size={22} />
-          {!touch && <span className="absolute -top-1.5 right-0.5 rounded bg-[#ecd7a9] px-1 text-[9px] font-black text-[#12162b]">C</span>}
-        </button>
-      </div>
-      <div className="pointer-events-none absolute bottom-[calc(var(--u,1)*104px)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${mode === "creative" ? "bg-[#8be0ff] text-[#12162b]" : "bg-[#ecd7a9] text-[#12162b]"}`}>{tr(lang, TXT[mode])}</span>
-        {sel && <span className="rounded-full bg-[#12162b]/60 px-2.5 py-0.5 text-[11px] font-bold text-white/90">{tr(lang, ITEMS[sel.id].name)}</span>}
-        {!touch && <span className="rounded-full bg-[#12162b]/55 px-3 py-0.5 text-[11px] text-white/85">{t("blockHint")}</span>}
-      </div>
+      )}
+      {!phone && (
+        <div className="pointer-events-none absolute bottom-[calc(var(--u,1)*104px)] left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+          <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${mode === "creative" ? "bg-[#8be0ff] text-[#12162b]" : "bg-[#ecd7a9] text-[#12162b]"}`}>{tr(lang, TXT[mode])}</span>
+          {sel && <span className="rounded-full bg-[#12162b]/60 px-2.5 py-0.5 text-[11px] font-bold text-white/90">{tr(lang, ITEMS[sel.id].name)}</span>}
+          {!touch && <span className="rounded-full bg-[#12162b]/55 px-3 py-0.5 text-[11px] text-white/85">{t("blockHint")}</span>}
+        </div>
+      )}
     </>
   );
 }
 
+/** thanh nhanh trên điện thoại: chip ô đang chọn (chạm → lưới 3×3 chọn ô, chọn xong tự đóng) + nút Túi đồ & Chế tạo */
+function HotbarChip() {
+  const t = useT();
+  const lang = useWorld((s) => s.lang);
+  const hotbar = useWorld((s) => s.hotbar);
+  const slots = useInv((s) => s.slots);
+  const mode = useInv((s) => s.mode);
+  const [open, setOpen] = useState(false);
+  const sel = slots[hotbar];
+  const name = (i: number) => (slots[i] ? `${tr(lang, ITEMS[slots[i]!.id].name)} ×${slots[i]!.n}` : t("blockSlot", { n: i + 1 }));
+  return (
+    <div className="w-hotchip pointer-events-auto">
+      {open && (
+        <div className="w-hotchip__grid" role="listbox" aria-label={tr(lang, TXT.hotbar)}>
+          {slots.slice(0, HOTBAR).map((s, i) => (
+            <button
+              key={i}
+              type="button"
+              role="option"
+              aria-selected={i === hotbar}
+              aria-label={name(i)}
+              className={`w-craft__slot ${i === hotbar ? "is-sel" : ""}`}
+              onClick={() => {
+                useWorld.setState({ hotbar: i });
+                setOpen(false);
+              }}
+            >
+              {s && <ItemIcon def={ITEMS[s.id]} n={mode === "creative" ? undefined : s.n} size={30} />}
+              <i>{i + 1}</i>
+            </button>
+          ))}
+        </div>
+      )}
+      <button type="button" className={`w-hotchip__cur ${mode === "creative" ? "is-creative" : ""}`} aria-expanded={open} aria-label={`${tr(lang, TXT.hotbar)}: ${name(hotbar)}`} onClick={() => setOpen((v) => !v)}>
+        {sel ? <ItemIcon def={ITEMS[sel.id]} n={mode === "creative" ? undefined : sel.n} size={30} /> : <Box size={16} className="text-white/30" />}
+        <i>{hotbar + 1}</i>
+      </button>
+      <button type="button" className="w-hotchip__craft" onClick={() => openCraft(benchNearby() ? "bench" : "hand")} aria-label={tr(lang, TXT.open)}>
+        <Hammer size={20} />
+      </button>
+    </div>
+  );
+}
+
 // ───────────── Bảng Túi đồ & Chế tạo ─────────────
+// Khung game cố định (ui/Paged.tsx GamePanel) — không cuộn: thẻ Công thức (lưới thẻ chia trang) · Túi (ô + chi tiết) · Sáng tạo (kho)
+
+type CraftTab = "recipes" | "bag" | "palette";
 
 export function CraftPanel() {
   const lang = useWorld((s) => s.lang);
@@ -241,16 +301,29 @@ export function CraftPanel() {
   const mode = useInv((s) => s.mode);
   const station = useInv((s) => s.station);
   const pick = useInv((s) => s.pick);
+  const [tab, setTab] = useState<CraftTab>("recipes");
+  const [touch, setTouch] = useState(false);
+  // màn thấp (điện thoại ngang): thẻ công thức thấp hơn (ý toán 1 dòng) → 2 hàng thẻ mỗi trang
+  const [low, setLow] = useState(false);
   const close = () => useWorld.setState({ overlay: null });
   useEffect(() => {
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
+    const lowQ = window.matchMedia("(max-height: 500px)");
+    const onLow = () => setLow(lowQ.matches);
+    onLow();
+    lowQ.addEventListener("change", onLow);
     if (document.pointerLockElement) document.exitPointerLock();
     const k = (e: KeyboardEvent) => {
       if ((e.key === "c" || e.key === "C") && !e.repeat) close();
     };
     window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
+    return () => {
+      window.removeEventListener("keydown", k);
+      lowQ.removeEventListener("change", onLow);
+    };
   }, []);
   const recipes = useMemo(() => [...RECIPES].sort((a, b) => Number(recipeAvailable(b, station)) - Number(recipeAvailable(a, station))), [station]);
+  const cur: CraftTab = tab === "palette" && mode !== "creative" ? "recipes" : tab;
   const clickSlot = (i: number, shift: boolean) => {
     if (shift) {
       quickMoveSlot(i);
@@ -266,113 +339,133 @@ export function CraftPanel() {
     useInv.setState({ pick: null });
   };
   const picked = pick !== null ? slots[pick] : null;
+  const tabs: { id: CraftTab; label: string; icon: typeof Hammer }[] = [
+    { id: "recipes", label: tr(lang, TXT.recipes), icon: Hammer },
+    { id: "bag", label: tr(lang, TXT.bag), icon: Box },
+    ...(mode === "creative" ? [{ id: "palette" as const, label: tr(lang, TXT.paletteTab), icon: Sparkles }] : []),
+  ];
   return (
-    <motion.div className="w-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>
-      <motion.div
-        initial={{ y: 24, opacity: 0, scale: 0.98 }}
-        animate={{ y: 0, opacity: 1, scale: 1 }}
-        transition={{ type: "spring", stiffness: 380, damping: 32 }}
-        onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[92dvh] w-[min(980px,96vw)] flex-col overflow-hidden rounded-2xl bg-[#12162b]/95 text-white shadow-2xl ring-1 ring-[#ecd7a9]/50"
-      >
-        <header className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5">
-          <Hammer size={18} className="text-[#ecd7a9]" />
-          <span className="text-base font-black">{tr(lang, TXT.craft)}</span>
-          <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${station !== "hand" ? "bg-[#ecd7a9] text-[#12162b]" : "bg-white/10 text-white/80"}`}>{tr(lang, TXT[station])}</span>
-          <div className="ml-auto flex items-center gap-1 rounded-full bg-black/30 p-0.5 text-[11px] font-bold">
-            {(["survival", "creative"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => setMode(m)} className={`rounded-full px-2.5 py-1 transition ${mode === m ? (m === "creative" ? "bg-[#8be0ff] text-[#12162b]" : "bg-[#ecd7a9] text-[#12162b]") : "text-white/70 hover:text-white"}`}>
-                {tr(lang, TXT[m])}
-              </button>
-            ))}
-          </div>
-          <button type="button" onClick={close} className="grid h-8 w-8 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Close">
-            <X size={16} />
+    <GamePanel
+      title={tr(lang, TXT.craft)}
+      icon={Hammer}
+      onClose={close}
+      size="lg"
+      className="w-craft"
+      extra={
+        <>
+          <GpTabs tabs={tabs} value={cur} onPick={setTab} />
+          {/* chế độ: một nút (chạm để đổi) — gọn cho màn hẹp */}
+          <button type="button" className={`w-craft__mode ${mode === "creative" ? "is-creative" : ""}`} onClick={() => setMode(mode === "creative" ? "survival" : "creative")} title={`${tr(lang, TXT.survival)} / ${tr(lang, TXT.creative)}`}>
+            {mode === "creative" ? <Sparkles /> : <Pickaxe />}
+            <span>{tr(lang, TXT[mode])}</span>
           </button>
-        </header>
-        <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 md:grid-cols-[1.1fr_1fr] md:overflow-hidden">
-          {/* công thức */}
-          <section className="flex min-h-0 flex-col gap-2 md:overflow-y-auto md:pr-1">
-            <h3 className="text-xs font-black uppercase tracking-wider text-[#ecd7a9]/80">{tr(lang, TXT.recipes)}</h3>
-            {recipes.map((r) => (
-              <RecipeCard key={r.id} r={r} slots={slots} lang={lang} locked={!recipeAvailable(r, station)} />
-            ))}
-          </section>
-          {/* túi đồ */}
-          <section className="flex min-h-0 flex-col gap-2 md:overflow-y-auto">
-            <h3 className="text-xs font-black uppercase tracking-wider text-[#ecd7a9]/80">{tr(lang, TXT.bag)}</h3>
-            <div className="grid grid-cols-9 gap-1">
-              {Array.from({ length: INV_SIZE - HOTBAR }, (_, k) => k + HOTBAR).map((i) => (
-                <SlotBtn key={i} s={slots[i]} active={pick === i} onClick={(sh) => clickSlot(i, sh)} lang={lang} />
-              ))}
-            </div>
-            <h3 className="mt-1 text-xs font-black uppercase tracking-wider text-[#ecd7a9]/80">{tr(lang, TXT.hotbar)}</h3>
-            <div className="grid grid-cols-9 gap-1">
-              {Array.from({ length: HOTBAR }, (_, i) => (
-                <SlotBtn key={i} s={slots[i]} active={pick === i} sel={hotbar === i} onClick={(sh) => clickSlot(i, sh)} lang={lang} label={i + 1} />
-              ))}
-            </div>
-            <p className="text-[11px] text-white/55">{tr(lang, TXT.slotHelp)}</p>
-            {picked && (
-              <div className="flex items-center gap-3 rounded-xl bg-white/5 p-2.5 ring-1 ring-white/10">
-                <ItemIcon def={ITEMS[picked.id]} n={picked.n} size={44} />
-                <div className="min-w-0 flex-1">
-                  <div className="font-bold">{tr(lang, ITEMS[picked.id].name)}</div>
-                  {ITEMS[picked.id].note && <div className="text-xs text-white/70">{tr(lang, ITEMS[picked.id].note!)}</div>}
-                  {ITEMS[picked.id].tool && (
-                    <div className="text-xs text-[#ecd7a9]">
-                      {tr(lang, TXT.tier)}: {ITEMS[picked.id].tool!.tier}
-                    </div>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const w = useWorld.getState();
-                    throwStack(pick!, w.player.x + Math.sin(w.playerYaw) * 0.6, w.player.y + 1.3, w.player.z + Math.cos(w.playerYaw) * 0.6, w.playerYaw);
-                    useInv.setState({ pick: null });
-                  }}
-                  className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-bold hover:bg-white/20"
-                >
-                  {tr(lang, TXT.drop)}
-                </button>
+        </>
+      }
+    >
+      <div className="w-gp__pad">
+        {cur === "recipes" && (
+          <>
+            <p className="w-craft__station">
+              <Hammer /> {tr(lang, TXT[station])}
+            </p>
+            <PagedGrid items={recipes} min={250} rowH={low ? 110 : 128} gap={8} render={(r) => <RecipeCard key={r.id} r={r} slots={slots} lang={lang} locked={!recipeAvailable(r, station)} />} />
+          </>
+        )}
+        {cur === "bag" && (
+          <div className="w-craft__bag">
+            <div className="w-craft__slots">
+              <h3>{tr(lang, TXT.bag)}</h3>
+              <div className="w-craft__grid">
+                {Array.from({ length: INV_SIZE - HOTBAR }, (_, k) => k + HOTBAR).map((i) => (
+                  <SlotBtn key={i} s={slots[i]} active={pick === i} onClick={(sh) => clickSlot(i, sh)} lang={lang} />
+                ))}
               </div>
-            )}
-            {mode === "creative" && (
-              <>
-                <h3 className="mt-1 flex items-center gap-1 text-xs font-black uppercase tracking-wider text-[#8be0ff]">
-                  <Sparkles size={12} /> {tr(lang, TXT.palette)}
-                </h3>
-                <div className="grid grid-cols-9 gap-1">
-                  {ITEM_IDS.map((id) => (
-                    <button key={id} type="button" onClick={() => creativeSet(hotbar, id)} className="grid aspect-square place-items-center rounded-md bg-black/30 ring-1 ring-white/10 hover:ring-[#8be0ff]" title={tr(lang, ITEMS[id].name)}>
-                      <ItemIcon def={ITEMS[id]} size={30} />
+              <h3>{tr(lang, TXT.hotbar)}</h3>
+              <div className="w-craft__grid">
+                {Array.from({ length: HOTBAR }, (_, i) => (
+                  <SlotBtn key={i} s={slots[i]} active={pick === i} sel={hotbar === i} onClick={(sh) => clickSlot(i, sh)} lang={lang} label={i + 1} />
+                ))}
+              </div>
+            </div>
+            <div className="w-craft__info">
+              {picked ? (
+                <>
+                  <div className="w-craft__pick">
+                    <ItemIcon def={ITEMS[picked.id]} n={picked.n} size={44} />
+                    <div>
+                      <b>{tr(lang, ITEMS[picked.id].name)}</b>
+                      {ITEMS[picked.id].note && <small>{tr(lang, ITEMS[picked.id].note!)}</small>}
+                      {ITEMS[picked.id].tool && (
+                        <small className="is-tier">
+                          {tr(lang, TXT.tier)}: {ITEMS[picked.id].tool!.tier}
+                        </small>
+                      )}
+                    </div>
+                  </div>
+                  <div className="w-craft__acts">
+                    {/* chuyển nhanh túi ↔ thanh nhanh (thay Shift + bấm trên màn cảm ứng) */}
+                    <button
+                      type="button"
+                      className="w-craft__btn"
+                      onClick={() => {
+                        quickMoveSlot(pick!);
+                        useInv.setState({ pick: null });
+                      }}
+                    >
+                      {tr(lang, TXT.quick)}
                     </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-        </div>
-      </motion.div>
-    </motion.div>
+                    <button
+                      type="button"
+                      className="w-craft__btn"
+                      onClick={() => {
+                        const w = useWorld.getState();
+                        throwStack(pick!, w.player.x + Math.sin(w.playerYaw) * 0.6, w.player.y + 1.3, w.player.z + Math.cos(w.playerYaw) * 0.6, w.playerYaw);
+                        useInv.setState({ pick: null });
+                      }}
+                    >
+                      {tr(lang, TXT.drop)}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <Hint id="craft-slots">{tr(lang, touch ? TXT.slotHelpTouch : TXT.slotHelp)}</Hint>
+              )}
+            </div>
+          </div>
+        )}
+        {cur === "palette" && (
+          <>
+            <Hint id="craft-palette" icon={Sparkles}>
+              {tr(lang, TXT.palette)}
+            </Hint>
+            <PagedGrid
+              items={ITEM_IDS}
+              min={46}
+              aspect={1}
+              gap={6}
+              render={(id) => (
+                <button key={id} type="button" onClick={() => creativeSet(hotbar, id)} className="w-craft__slot" title={tr(lang, ITEMS[id].name)} aria-label={tr(lang, ITEMS[id].name)}>
+                  <ItemIcon def={ITEMS[id]} size={30} />
+                </button>
+              )}
+            />
+          </>
+        )}
+      </div>
+    </GamePanel>
   );
 }
 
 function SlotBtn({ s, active, sel, onClick, lang, label }: { s: Slot; active: boolean; sel?: boolean; onClick: (shift: boolean) => void; lang: Lang; label?: number }) {
   return (
-    <button
-      type="button"
-      onClick={(e) => onClick(e.shiftKey)}
-      className={`relative grid aspect-square place-items-center rounded-md bg-black/30 transition ${active ? "ring-2 ring-[#8be0ff]" : sel ? "ring-2 ring-[#ecd7a9]" : "ring-1 ring-white/10 hover:ring-white/40"}`}
-      title={s ? `${tr(lang, ITEMS[s.id].name)} ×${s.n}` : undefined}
-    >
+    <button type="button" onClick={(e) => onClick(e.shiftKey)} className={`w-craft__slot ${active ? "is-pick" : sel ? "is-sel" : ""}`} title={s ? `${tr(lang, ITEMS[s.id].name)} ×${s.n}` : undefined} aria-label={s ? `${tr(lang, ITEMS[s.id].name)} ×${s.n}` : label !== undefined ? String(label) : undefined}>
       {s ? <ItemIcon def={ITEMS[s.id]} n={s.n} size={30} /> : <Box size={14} className="text-white/10" />}
-      {label !== undefined && <span className="absolute left-0.5 top-0 text-[8px] font-black text-white/50">{label}</span>}
+      {label !== undefined && <i>{label}</i>}
     </button>
   );
 }
 
+/** thẻ công thức cao cố định (ô của PagedGrid): tên + nguyên liệu · ý toán (2 dòng) · −/×k/+ · tối đa · Chế tạo */
 function RecipeCard({ r, slots, lang, locked }: { r: Recipe; slots: Slot[]; lang: Lang; locked: boolean }) {
   const [times, setTimes] = useState(1);
   const [msg, setMsg] = useState<"" | "full" | "missing">("");
@@ -383,45 +476,51 @@ function RecipeCard({ r, slots, lang, locked }: { r: Recipe; slots: Slot[]; lang
   // móc toán: tối đa = min(⌊có/cần⌋, …)
   const formula = `min(${r.in.map(([id, n]) => `⌊${countItem(slots, id)}/${n}⌋`).join(", ")}) = ${max}`;
   return (
-    <div className={`rounded-xl p-2.5 ring-1 transition ${locked ? "bg-white/[.03] opacity-60 ring-white/5" : "bg-white/[.06] ring-white/10"}`}>
-      <div className="flex items-center gap-2.5">
-        <ItemIcon def={out} n={r.out[1] * k} size={40} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 font-bold">
-            {tr(lang, out.name)} <span className="text-white/60">×{r.out[1] * k}</span>
-            {locked && <Lock size={12} className="text-white/60" />}
-          </div>
-          <div className="mt-0.5 flex flex-wrap gap-1">
+    <div className={`w-recipe ${locked ? "is-locked" : ""}`}>
+      <div className="w-recipe__top">
+        <ItemIcon def={out} n={r.out[1] * k} size={36} />
+        <div className="w-recipe__head">
+          <b>
+            {tr(lang, out.name)} <span>×{r.out[1] * k}</span>
+            {locked && <Lock size={12} />}
+          </b>
+          <div className="w-recipe__in">
             {r.in.map(([id, n]) => {
               const have = countItem(slots, id);
               const need = n * k;
               return (
-                <span key={id} className={`flex items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[11px] font-bold ${have >= need ? "bg-[#2f6b4a]/60 text-[#c9f5d8]" : "bg-[#7a2330]/50 text-[#ffd0d6]"}`}>
+                <span key={id} className={have >= need ? "is-ok" : ""} title={tr(lang, ITEMS[id].name)}>
                   <ItemIcon def={ITEMS[id]} size={16} />
-                  {have}/{need} {tr(lang, ITEMS[id].name)}
+                  <em>
+                    {have}/{need} {tr(lang, ITEMS[id].name)}
+                  </em>
                 </span>
               );
             })}
           </div>
         </div>
       </div>
-      <div className="mt-1.5 text-[11.5px] text-[#ecd7a9]">{tr(lang, r.idea)}</div>
+      <p className="w-recipe__idea">{tr(lang, r.idea)}</p>
       {locked ? (
-        <div className="mt-1 text-[11px] text-white/60">{tr(lang, r.station === "press" ? TXT.needPress : TXT.needBench)}</div>
+        <p className="w-recipe__lock">{tr(lang, r.station === "press" ? TXT.needPress : TXT.needBench)}</p>
       ) : (
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          <div className="flex items-center rounded-lg bg-black/30 text-sm font-bold">
-            <button type="button" className="px-2 py-0.5 hover:text-[#ecd7a9]" onClick={() => setTimes(Math.max(1, k - 1))}>
+        <div className="w-recipe__row">
+          <span className="w-recipe__k">
+            <button type="button" aria-label="−" onClick={() => setTimes(Math.max(1, k - 1))}>
               −
             </button>
-            <span className="min-w-8 text-center">×{k}</span>
-            <button type="button" className="px-2 py-0.5 hover:text-[#ecd7a9]" onClick={() => setTimes(Math.min(Math.max(1, max), k + 1))}>
+            <span>×{k}</span>
+            <button type="button" aria-label="+" onClick={() => setTimes(Math.min(Math.max(1, max), k + 1))}>
               +
             </button>
-          </div>
-          <span className="font-mono text-[11px] text-white/60" title={tr(lang, TXT.max)}>
-            {tr(lang, TXT.max)}: {formula}
           </span>
+          {msg ? (
+            <span className="w-recipe__msg">{tr(lang, TXT[msg])}</span>
+          ) : (
+            <span className="w-recipe__max" title={tr(lang, TXT.max)}>
+              {tr(lang, TXT.max)}: {formula}
+            </span>
+          )}
           <button
             type="button"
             disabled={!can}
@@ -436,11 +535,10 @@ function RecipeCard({ r, slots, lang, locked }: { r: Recipe; slots: Slot[]; lang
                 setMsg(res.reason === "full" ? "full" : "missing");
               }
             }}
-            className={`ml-auto rounded-lg px-3 py-1 text-xs font-black transition ${can ? "bg-[#ecd7a9] text-[#12162b] hover:brightness-110" : "cursor-not-allowed bg-white/10 text-white/40"}`}
+            className="w-recipe__make"
           >
             {tr(lang, TXT.make)}
           </button>
-          {msg && <span className="w-full text-[11px] text-[#ffb3bd]">{tr(lang, TXT[msg])}</span>}
         </div>
       )}
     </div>

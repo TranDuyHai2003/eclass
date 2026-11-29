@@ -8,6 +8,8 @@
 }
 /* cảnh có cụm nút chiến đấu: bên trái nút Né (hàng dưới cùng) — không đè tên vũ khí / nút Phép vẽ / nút đặt-phá khối */
 .w-rope-slot.is-armed { right: calc(var(--pr) + var(--u) * 228px); bottom: calc(var(--pb) + var(--u) * 16px); }
+/* màn dọc hẹp có cụm nút chiến đấu: góc dưới trái là cần điều khiển → nút tơ lên cột phải, ngay trên tên vũ khí */
+@media (orientation: portrait) and (max-width: 600px) { .w-rope-slot.is-armed { right: var(--pr); bottom: calc(var(--pb) + var(--u) * 278px); } }
 .w-rope-btn { width: calc(var(--u) * 54px); height: calc(var(--u) * 54px); padding: 0 !important; transition: box-shadow 0.18s, opacity 0.18s, transform 0.12s; }
 .w-rope-btn:active { transform: scale(0.9); }
 .w-rope-btn .w-skill__icon { color: #cfefff; }
@@ -87,6 +89,10 @@
   flex: none;
   color: #5eead4;
 }
+/* đang mở bảng "Quanh đây" (tổ đội) → ẩn nhắc kéo (bảng nằm giữa màn) */
+.w-root:has(.w-proster) .w-rope-mate { display: none; }
+/* màn dọc hẹp: lên trên tâm ngắm (dưới tâm là thẻ mời tổ / gợi ý bay) */
+@media (orientation: portrait) and (max-width: 600px) { .w-rope-mate { top: calc(50% - 80px); } }
 .w-rope-mate.is-pulling {
   border-color: #fbbf24;
 }

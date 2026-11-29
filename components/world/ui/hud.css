@@ -946,3 +946,47 @@
 .w-root:has(.w-cr, .w-mx, .w-pdx, .w-ship, .w-mstage, .w-cave) .w-hud > .w-topbar { visibility: hidden; }
 @media (max-height: 500px) { .w-pdx__svg { max-height: 110px !important; } .w-hotel__room { height: 40px !important; } .w-hotel__room small { font-size: 8px; } }
 .w-study .w-hintline { color: #bfae8e; background: rgba(0, 0, 0, 0.2); }
+
+/* ══════════════ Lượt rà điện thoại 2 (docs/ai-reviews/mobile-ui/AUDIT.md § lượt 2) ══════════════ */
+/* vùng chạm ≥ 40 px trên màn cảm ứng: nút nhỏ giữ nguyên hình, nới vùng chạm bằng ::before trong suốt (không đổi bố cục) */
+@media (pointer: coarse) {
+  .w-skill::before { content: ""; position: absolute; inset: -4px; border-radius: 999px; }
+  .w-hud .w-quest { position: relative; }
+  .w-hud .w-quest::before { content: ""; position: absolute; inset: -4px 0; }
+  .w-pill--btn { position: relative; }
+  .w-pill--btn::before { content: ""; position: absolute; inset: -12px -6px; }
+  .w-tut__skip, .w-tut__next { min-height: 40px; }
+  /* lời nhắc tương tác: cả bong bóng là nút chạm ≥ 40 px; phím F vô nghĩa trên cảm ứng */
+  .w-prompt { min-height: 40px; }
+  .w-prompt__key { display: none; }
+  .w-style-toggle { min-height: 40px; }
+  /* gợi ý bay: lên trên hàng nút đáy (cụm chat / ping, nút nhảy, tơ nhện) */
+  .w-fly__hint { bottom: calc(var(--pb) + 56px); }
+  .w-fly__hint::before { content: ""; position: absolute; inset: -8px 0; }
+}
+/* màn dọc hẹp: công tắc phong cách xuống cột phải dưới thanh nút (không đè Túi / Menu), chỉ hiện kiểu đang dùng */
+@media (orientation: portrait) and (max-width: 600px) {
+  .w-style-toggle { left: auto; right: var(--pr); transform: none; top: calc(var(--top0) + var(--tb) + 10px); }
+  .w-style-toggle span:not(.is-on), .w-style-toggle i { display: none; }
+  .w-fly__hint { bottom: calc(var(--pb) + 330px); white-space: normal; max-width: min(86vw, 340px); text-align: center; }
+  /* thanh máu trùm (Nàng Tiên Cá, trùm Vùng Kỳ quan): cột phải dưới thanh nút — cụm bản đồ / nhiệm vụ ≤ 48vw bên trái */
+  .w-hud .w-boss { left: auto; right: var(--pr); translate: none; top: calc(var(--top0) + var(--tb) + 8px); width: calc(52vw - var(--pr) - 8px); }
+  .w-hud .w-boss__tag { white-space: normal; text-align: center; }
+}
+/* Mê cung Hoạ âm — bản đồ giấc mơ (scene/siren/zones/ZoneHud.tsx, CSS riêng trong component): không đè nhiệm vụ / cần điều khiển / thanh máu */
+@media (orientation: portrait) and (max-width: 600px) { .w-root .zn-map { bottom: calc(env(safe-area-inset-bottom) + 334px); } }
+@media (max-height: 480px) {
+  .w-root .zn-map { left: auto; right: max(12px, env(safe-area-inset-right)); top: calc(var(--top0) + var(--tb) + 8px); bottom: auto; width: 132px; padding: 5px 8px !important; }
+  .w-root .zn-map i { display: none; }
+  .w-root .zn-map svg { width: 116px; height: 76px; margin-top: 2px !important; }
+}
+/* màn mở đầu: điện thoại ngang không đẩy tiêu đề ra khỏi mép trên; nút ngôn ngữ ≥ 40 px khi chạm */
+@media (max-height: 500px) {
+  .w-start { gap: 6px !important; padding-top: 8px !important; padding-bottom: 10px !important; }
+  .w-start .w-title { font-size: 34px !important; }
+  .w-start > p { font-size: 12px !important; }
+  .w-start .w-btn { flex: none; }
+}
+@media (pointer: coarse) { .w-start__lang { min-height: 40px; padding: 0 16px !important; } }
+/* dải "sinh vật hoang dã" chạm để tắt: vùng chạm ≥ 40 px */
+@media (pointer: coarse) { .w-hud .w-banner--alert::before { content: ""; position: absolute; inset: -8px 0; } }
