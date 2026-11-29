@@ -49,8 +49,8 @@ describe("world service", () => {
 
   test("phát hiện bị khoá theo thứ tự", async () => {
     const u = await fx.user();
-    await assert.rejects(requestChallenge(u.id, { mode: "discovery", discoveryId: "D_SLOPE_SIGN" }), /chưa mở/);
-    await assert.rejects(requestChallenge(u.id, { mode: "review" }), /chưa thuần hoá/);
+    await assert.rejects(requestChallenge(u.id, { mode: "discovery", discoveryId: "D_SLOPE_SIGN" }), /chưa mở|still locked/);
+    await assert.rejects(requestChallenge(u.id, { mode: "review" }), /chưa thuần hoá|tamed/);
   });
 
   test("xác nhận đúng ⇒ phát hiện confirmed, KC thuần hoá, lộ tên định lý", async () => {
@@ -84,7 +84,7 @@ describe("world service", () => {
     const b = await fx.user();
     const ch = await requestChallenge(a.id, { mode: "discovery", discoveryId: "D_STILLPOINT" });
     const ans = await rightAnswer(ch.challengeId);
-    await assert.rejects(submitChallenge(b.id, { challengeId: ch.challengeId, answer: ans }), /Không tìm thấy/);
+    await assert.rejects(submitChallenge(b.id, { challengeId: ch.challengeId, answer: ans }), /Không tìm thấy|not found/);
     const both = await Promise.allSettled([
       submitChallenge(a.id, { challengeId: ch.challengeId, answer: ans }),
       submitChallenge(a.id, { challengeId: ch.challengeId, answer: ans }),
@@ -92,7 +92,7 @@ describe("world service", () => {
     assert.equal(both.filter((x) => x.status === "fulfilled").length, 1, "chỉ một lần nộp thành công");
     const old = await requestChallenge(a.id, { mode: "discovery", discoveryId: "D_STILLPOINT" });
     await prisma.worldChallenge.update({ where: { id: old.challengeId }, data: { issuedAt: new Date(Date.now() - CHALLENGE_TTL_MS - 1000) } });
-    await assert.rejects(submitChallenge(a.id, { challengeId: old.challengeId, answer: ans }), /hết hạn/);
+    await assert.rejects(submitChallenge(a.id, { challengeId: old.challengeId, answer: ans }), /hết hạn|expired/);
   });
 
   test("luyện: FSRS + Elo cập nhật; lỗi định dạng không tính lượt", async () => {
@@ -101,7 +101,7 @@ describe("world service", () => {
     const before = await prisma.worldKnowledge.findUniqueOrThrow({ where: { userId_kc: { userId: u.id, kc: "kc.extremum_value" } } });
     const ch = await requestChallenge(u.id, { mode: "practice", kc: "kc.extremum_value" });
     assert.equal(ch.prompt.format, "SHORT");
-    await assert.rejects(submitChallenge(u.id, { challengeId: ch.challengeId, answer: { kind: "SHORT", text: "12345" } }), /4 ký tự/);
+    await assert.rejects(submitChallenge(u.id, { challengeId: ch.challengeId, answer: { kind: "SHORT", text: "12345" } }), /4 ký tự|4 characters/);
     const r = await submitChallenge(u.id, { challengeId: ch.challengeId, answer: await rightAnswer(ch.challengeId), confidence: 2, responseMs: 40000 });
     assert.equal(r.correct, true);
     assert.ok(r.creature);
@@ -124,7 +124,7 @@ describe("world service", () => {
 
   test("giải thích chỉ lưu sau khi xác nhận", async () => {
     const u = await fx.user();
-    await assert.rejects(saveExplanation(u.id, "D_STILLPOINT", "vì tiếp tuyến nằm ngang"), /xác nhận/);
+    await assert.rejects(saveExplanation(u.id, "D_STILLPOINT", "vì tiếp tuyến nằm ngang"), /xác nhận|Confirm the discovery/);
     await confirm(u.id, "D_STILLPOINT");
     await saveExplanation(u.id, "D_STILLPOINT", "vì tiếp tuyến nằm ngang");
     assert.equal((await getWorldState(u.id)).discoveries[0].stage, "explained");
