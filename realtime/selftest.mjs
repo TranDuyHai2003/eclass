@@ -9,6 +9,9 @@
 //   Chat an toàn + ping (coop-chat § 1): features trong welcome, chatState (khách không gõ chữ), say → said theo kênh (Gần 20 m,
 //   Thế giới qua mọi phòng, Tổ đội), lọc phía server (từ cấm thử, liên kết, độ dài), chặn spam / trùng / kênh Thế giới 8 s,
 //   khách chỉ chat nhanh, lịch sử cho người vào sau, ping (loại / tầm / 1,5 s), báo cáo → chat-reports.jsonl, công tắc chat.off
+//   Tổ đội (coop-chat § 2): features "party", mời → partyInv, nhận → party {id, seed, leader, members}, tối đa 4, chỉ trưởng tổ
+//   mời ra, trưởng tổ rời → chuyển trưởng, từ chối → báo người mời, mất kết nối → giữ chỗ (on=false) rồi kết nối lại nhận lại chỗ,
+//   realm của bạn cùng tổ, kênh chat Tổ đội qua mọi realm, gục / kéo dậy (gần mới được), thao tác dồn dập bị giới hạn
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -460,6 +463,111 @@ check(ca.of("said").some((m) => m.q === "hi" && Date.now() - m.at < 1000), "khô
 const snapC = cb.got.filter((m) => m.t === "snap").pop();
 check(Array.isArray(snapC?.p) && snapC.p.every((r) => r.length === 11), "ảnh chụp vị trí giữ dòng 11 phần tử (tương thích ngược)");
 for (const c of [ca, cb, cf, cg, cl]) c.ws.close();
+
+// ───── Tổ đội khám phá cùng nhau ─────
+const UP = (n) => `d0000000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
+const p1 = await cclient("anon:" + UP(1), "hub", [0, 0, 0]);
+const p2 = await cclient("anon:" + UP(2), "hub", [1, 0, 0]);
+const p3 = await cclient("anon:" + UP(3), "hub", [2, 0, 0]);
+const p4 = await cclient("anon:" + UP(4), "hub", [3, 0, 0]);
+const p5 = await cclient("anon:" + UP(5), "hub", [40, 0, 0]);
+const idOf = (c) => c.got.find((m) => m.t === "welcome")?.id;
+const [i1, i2, i3, i4, i5] = [p1, p2, p3, p4, p5].map(idOf);
+const pop = (c, op, id) => c.ws.send(JSON.stringify({ t: "party", op, ...(id ? { id } : {}) }));
+const lastParty = (c) => c.of("party").pop();
+const lastRes = (c) => c.of("partyRes").pop();
+check(p1.got.find((m) => m.t === "welcome")?.features?.includes("party"), "welcome báo features có party");
+pop(p1, "invite", i2);
+await sleep(200);
+check(p2.of("partyInv").pop()?.from === i1 && lastRes(p1)?.ok === true, "mời → người được mời nhận partyInv (from = id người mời)");
+pop(p2, "accept", i1);
+await sleep(200);
+const pa1 = lastParty(p1);
+const pa2 = lastParty(p2);
+check(pa1?.id && pa1.id === pa2?.id && pa1.members.length === 2 && pa1.leader === i1 && typeof pa1.seed === "number" && pa1.seed === pa2.seed, `nhận → cả hai nhận party (2 người, người mời làm trưởng, cùng seed): ${JSON.stringify(pa1)}`);
+check(pa1?.members.every((m) => m.realm === "hub" && m.on && m.rk === "hub#1"), "party báo realm + phòng của từng người");
+check(!p5.of("party").length, "người ngoài tổ không nhận tin party");
+pop(p1, "invite", i1);
+p1.ws.send(JSON.stringify({ t: "party", op: "nuke", id: i2 }));
+p1.ws.send(JSON.stringify({ t: "party", op: "invite", id: "<b>" }));
+await sleep(200);
+check(lastRes(p1)?.why === "self" && p1.of("partyRes").length === 2, "tự mời mình → self; thao tác lạ / id rác bị bỏ");
+pop(p2, "invite", i3);
+pop(p1, "invite", i4);
+await sleep(200);
+pop(p3, "accept", i2);
+pop(p4, "accept", i1);
+await sleep(250);
+check(lastParty(p4)?.members.length === 4 && lastParty(p1)?.members.length === 4, "thành viên nào cũng mời được → tổ 4 người");
+pop(p1, "invite", i5);
+await sleep(200);
+check(lastRes(p1)?.why === "full" && !p5.of("partyInv").length, "tổ đủ 4 → mời người thứ 5 bị từ chối (full)");
+pop(p2, "kick", i3);
+await sleep(200);
+check(lastRes(p2)?.why === "notleader", "không phải trưởng tổ → không mời ra được");
+pop(p1, "kick", i4);
+await sleep(200);
+check(lastParty(p4)?.id === null && lastParty(p4)?.kicked === true && lastParty(p1)?.members.length === 3, "trưởng tổ mời ra → người đó nhận party null (kicked), tổ còn 3");
+// kênh chat Tổ đội qua mọi realm
+p3.ws.send(JSON.stringify({ t: "join", realm: "valley", avatar: "", name: "Ba" }));
+await sleep(250);
+check(lastParty(p1)?.members.find((m) => m.id === i3)?.realm === "valley", "bạn cùng tổ sang realm khác → tổ thấy realm mới");
+check(p3.of("chatState").pop()?.party === true, "ở tổ → chatState party = true");
+p1.say({ ch: "p", q: "follow" });
+await sleep(200);
+check(p3.of("said").some((m) => m.ch === "p" && m.q === "follow") && !p5.of("said").some((m) => m.ch === "p"), "kênh Tổ đội tới bạn ở realm khác, người ngoài không nhận");
+p3.ws.send(JSON.stringify({ t: "join", realm: "hub", avatar: "", name: "Ba" }));
+p3.ws.send(JSON.stringify({ t: "s", s: [2, 0, 0, 0, "idle", null, null, "", null] }));
+await sleep(250);
+// gục / kéo dậy
+pop(p3, "down");
+await sleep(200);
+check(lastParty(p2)?.members.find((m) => m.id === i3)?.down === true, "gục khi ở tổ → tổ thấy down");
+p2.ws.send(JSON.stringify({ t: "s", s: [30, 0, 0, 0, "idle", null, null, "", null] }));
+await sleep(200);
+pop(p2, "revive", i3);
+await sleep(200);
+check(lastRes(p2)?.why === "gone" && !p3.of("revived").length, "đứng xa → không kéo dậy được");
+p2.ws.send(JSON.stringify({ t: "s", s: [3, 0, 0, 0, "idle", null, null, "", null] }));
+await sleep(200);
+pop(p2, "revive", i3);
+await sleep(200);
+check(p3.of("revived").pop()?.by === i2 && lastParty(p1)?.members.find((m) => m.id === i3)?.down === false, "đứng gần giữ kéo dậy → người gục nhận revived, tổ thấy hết down");
+// từ chối
+pop(p4, "invite", i5);
+await sleep(200);
+pop(p5, "decline", i4);
+await sleep(200);
+check(lastRes(p4)?.op === "declined" && lastRes(p4)?.id === i5, "từ chối → người mời nhận partyRes declined");
+pop(p5, "accept", i4);
+await sleep(200);
+check(lastRes(p5)?.why === "expired" && !p5.of("party").length, "lời mời đã từ chối → không nhận được nữa");
+// mời đã ở tổ khác → taken
+pop(p4, "invite", i2);
+await sleep(200);
+check(lastRes(p4)?.why === "taken", "mời người đang ở tổ khác → taken");
+// trưởng tổ rời → chuyển trưởng
+pop(p1, "leave");
+await sleep(200);
+check(lastParty(p1)?.id === null && lastParty(p2)?.leader === i2 && lastParty(p2)?.members.length === 2, "trưởng tổ rời → người vào sớm nhất làm trưởng");
+// mất kết nối → giữ chỗ; kết nối lại cùng tài khoản → nhận lại chỗ
+p3.ws.close();
+await sleep(250);
+check(lastParty(p2)?.members.find((m) => m.id === i3)?.on === false && lastParty(p2)?.members.length === 2, "mất kết nối → vẫn trong tổ, on = false (giữ chỗ)");
+const p3b = await cclient("anon:" + UP(3), "hub", [2, 0, 0]);
+await sleep(200);
+const i3b = idOf(p3b);
+check(lastParty(p2)?.members.some((m) => m.id === i3b && m.on) && !lastParty(p2)?.members.some((m) => m.id === i3) && lastParty(p3b)?.leader === i2, "kết nối lại cùng tài khoản → nhận lại chỗ với id mới");
+// trưởng tổ mất kết nối → chuyển trưởng cho người còn kết nối
+p2.ws.close();
+await sleep(250);
+check(lastParty(p3b)?.leader === i3b, "trưởng tổ mất kết nối → người còn kết nối làm trưởng");
+// thao tác dồn dập
+const before = p5.of("partyRes").length;
+for (let i = 0; i < 14; i++) pop(p5, "invite", i1);
+await sleep(250);
+check(p5.of("partyRes").slice(before).some((m) => m.why === "rate"), "thao tác tổ đội dồn dập bị giới hạn (rate)");
+for (const c of [p1, p3b, p4, p5]) c.ws.close();
 srv.kill();
 console.log(fails.length ? `${fails.length} FAIL` : "ALL PASS");
 process.exit(fails.length ? 1 : 0);

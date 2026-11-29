@@ -105,6 +105,10 @@ import { LabelLayer, LabelProjector } from "./ui/Labels";
 import { SocialLayer } from "./chat/SocialLayer";
 import { SocialProjector } from "./chat/SocialProjector";
 import { chatWantsEnter } from "./chat/social";
+import { PartyLayer } from "./party/PartyLayer";
+import { PartyProjector } from "./party/PartyProjector";
+import { partyHoldsF } from "./party/party";
+import { canTravel } from "@/lib/world/partyView";
 import { netConnect, netDisconnect, netEdit, netJoin } from "./net";
 import { NameField } from "./ui/NameField";
 import { PrewarmShaders } from "./fx/PrewarmShaders";
@@ -273,6 +277,15 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     window.addEventListener("world:portal", h);
     return () => window.removeEventListener("world:portal", h);
   });
+  // Tổ đội: "Đi tới bạn" / "Đi theo?" (party/party.ts) → cùng chuyến đi lỗ sâu như qua cổng
+  useEffect(() => {
+    const h = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      if (canTravel(id) && id !== useWorld.getState().scene && !useWorld.getState().overlay) go(id);
+    };
+    window.addEventListener("world:party-go", h);
+    return () => window.removeEventListener("world:party-go", h);
+  });
   // "Kẹt? Về điểm an toàn" (menu / Cài đặt › Điều khiển): về điểm xuất phát của khu hiện tại
   useEffect(() => {
     const h = () => {
@@ -293,7 +306,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
       if (isTyping(e)) return;
       const k = e.key.toLowerCase();
       // Enter: mở ô chat khi máy chủ có chat (chat/SocialLayer.tsx); máy chủ cũ / tắt chat → vẫn là "tương tác" ở Quảng trường
-      if (k === "f" || (e.key === "Enter" && useWorld.getState().scene === "hub" && !chatWantsEnter())) interactRef.current();
+      // F đang dùng để kéo bạn cùng tổ dậy (party/PartyLayer.tsx) → không "tương tác"
+      if ((k === "f" && !partyHoldsF()) || (e.key === "Enter" && useWorld.getState().scene === "hub" && !chatWantsEnter())) interactRef.current();
       if (k === "e") skill();
       if (k === "q") burst();
       if (k === "r" && !e.repeat) cycleWeapon(1);
@@ -463,6 +477,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
             <LabelProjector />
             {/* bong bóng chat + dấu ping: chiếu lên ô DOM cố định (0 lệnh vẽ) */}
             <SocialProjector />
+            {/* tổ đội: mũi tên tới bạn cùng tổ + tìm bạn đang gục ở gần (0 lệnh vẽ) */}
+            <PartyProjector />
             {/* biên dịch trước shader của cảnh (song song, không chặn) → bớt khựng lần đầu thấy vật / hiệu ứng */}
             <PrewarmShaders key={scene} />
             {/* màn chờ: cảnh đã gắn + khung mượt (tiến độ thật theo giai đoạn) */}
@@ -533,6 +549,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
         <QolLayer rootRef={root} started={started} />
         {/* giao tiếp an toàn: ô chat, chat nhanh, ping, bong bóng (coop-chat § 1) */}
         <SocialLayer started={started} />
+        {/* tổ đội khám phá cùng nhau (coop-chat § 2) — chỉ hiện khi server có "party" */}
+        <PartyLayer started={started} />
         {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
         {scene === "study" && <StudyPanel />}
         <VaultUi />

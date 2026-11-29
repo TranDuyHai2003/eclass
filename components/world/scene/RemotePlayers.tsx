@@ -4,7 +4,7 @@
  * VRM avatars only for the first few peers (quality-based budget) and only when the model isn't already in use
  * (a loaded VRM instance can't be in two places); others show a light chibi stand-in.
  */
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Label3D } from "../ui/Labels";
 import * as THREE from "three";
@@ -13,6 +13,8 @@ import { Avatar, type Pose } from "../player/Avatar";
 import { netPeers, netZone, onNet, samplePeer, type Peer } from "../net";
 import { sameZone } from "@/lib/world/zoneId";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
+import { useParty } from "../party/party";
+import { mateColor } from "@/lib/world/partyView";
 
 let version = 0;
 const subscribe = (fn: () => void) =>
@@ -49,6 +51,20 @@ function RemotePeer({ peer, vrm }: { peer: Peer; vrm: boolean }) {
   const up = useRef(new THREE.Quaternion());
   const last = useRef("");
   const [look, setLook] = useState<Look>({ pose: "idle", emote: null, expr: null });
+  // bạn cùng tổ: bảng tên màu tổ (+ dấu ✚ khi đang gục) — party/party.css
+  const label = useRef<HTMLDivElement | null>(null);
+  const mate = useParty((s) => (s.view ? s.view.members.findIndex((m) => m.id === peer.id) : -1));
+  const down = useParty((s) => !!s.view?.members.find((m) => m.id === peer.id)?.down);
+  useEffect(() => {
+    const el = label.current;
+    if (!el) return;
+    if (mate >= 0) {
+      el.dataset.party = "1";
+      el.style.setProperty("--pc", mateColor(mate));
+    } else delete el.dataset.party;
+    if (down) el.dataset.down = "1";
+    else delete el.dataset.down;
+  }, [mate, down]);
   useFrame(() => {
     const s = samplePeer(peer, performance.now());
     if (!s || !g.current) return;
@@ -71,7 +87,7 @@ function RemotePeer({ peer, vrm }: { peer: Peer; vrm: boolean }) {
   return (
     <group ref={g}>
       <Avatar url={vrm ? worldAsset(AVATAR_BY_ID[peer.avatar].file) : undefined} instance={`peer:${peer.id}`} pose={look.pose} speed={1} npc emote={look.emote} expression={look.expr} />
-      <Label3D text={peer.name} position={[0, 2.05, 0]} variant="name" />
+      <Label3D text={peer.name} position={[0, 2.05, 0]} variant="name" onEl={(el) => void (label.current = el)} />
     </group>
   );
 }

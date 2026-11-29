@@ -36,6 +36,9 @@ import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
 import { HoldButton } from "./HoldButton";
+import { PartyStrip, openRoster } from "../party/PartyLayer";
+import { useParty } from "../party/party";
+import { mateColor } from "@/lib/world/partyView";
 
 /** Biểu tượng vũ khí (ảnh vẽ tay kiểu anime; lucide chỉ dùng khi ảnh chưa tải) */
 function WeaponGlyph({ id }: { id: WeaponId }) {
@@ -129,6 +132,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
           <Minimap feral={scene === "hub" ? feral : 0} />
           <RealmChip readOnly={readOnly} />
           <QuestTracker />
+          {/* tổ đội: bạn cùng tổ, realm của từng bạn, "Đi tới" (party/PartyLayer.tsx) */}
+          <PartyStrip />
         </div>
       )}
 
@@ -265,16 +270,23 @@ function Minimap({ feral = 0 }: { feral?: number }) {
         ctx.arc(x, y, 3 * dpr, 0, Math.PI * 2);
         ctx.fill();
       }
-      // Người chơi khác
+      // Người chơi khác (bạn cùng tổ: chấm to hơn, màu riêng từng bạn, viền trắng)
       const now = performance.now();
+      const pv = useParty.getState().view;
       for (const peer of netPeers().values()) {
         const sp = samplePeer(peer, now);
         if (!sp) continue;
         const [x, y] = toMap(sp.x, sp.z);
-        ctx.fillStyle = "#7fe3ff";
+        const mi = pv ? pv.members.findIndex((m) => m.id === peer.id) : -1;
+        ctx.fillStyle = mi >= 0 ? mateColor(mi) : "#7fe3ff";
         ctx.beginPath();
-        ctx.arc(x, y, 3 * dpr, 0, Math.PI * 2);
+        ctx.arc(x, y, (mi >= 0 ? 4.5 : 3) * dpr, 0, Math.PI * 2);
         ctx.fill();
+        if (mi >= 0) {
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.stroke();
+        }
       }
       // Hình quạt tầm nhìn của máy quay
       const va = Math.atan2(-Math.cos(w.camYaw), -Math.sin(w.camYaw)); // hướng nhìn trên bản đồ (x=dx, y=dz)
@@ -324,6 +336,7 @@ function RealmChip({ readOnly }: { readOnly: boolean }) {
   const [, setV] = useState(0);
   useEffect(() => onNet(() => setV((v) => v + 1)), []);
   const st = netStatus();
+  const partyCaps = useParty((s) => s.caps);
   const name = scene === "hub" ? t("plazaName") : scene === "expanse" ? t("expanseName") : scene === "impossible" ? t("impossibleName") : scene === "siren" ? t("sirenName") : scene === "babel" ? t("babelName") : scene === "paradox" ? t("paradoxName") : scene === "study" ? t("studyName") : scene === "vault" ? t("vaultName") : scene === "torus" ? t("torusName") : scene === "coast" ? t("coastName") : scene === "bazaar" ? t("bazaarName") : scene === "archive" ? t("archiveName") : t("title");
   return (
     <div className="flex items-center gap-[calc(var(--u)*6px)]">
@@ -331,7 +344,8 @@ function RealmChip({ readOnly }: { readOnly: boolean }) {
         <span>{name}</span>
       </span>
       {st !== "off" && (
-        <span className="w-pill">
+        // server có tổ đội: chạm số người online → bảng "Quanh đây" (mời vào tổ)
+        <span className={`w-pill ${partyCaps ? "w-pill--btn" : ""}`} role={partyCaps ? "button" : undefined} tabIndex={partyCaps ? 0 : undefined} aria-label={partyCaps ? t("playersNearby") : undefined} onClick={partyCaps ? () => openRoster() : undefined} onKeyDown={partyCaps ? (e) => (e.key === "Enter" || e.key === " ") && openRoster() : undefined}>
           <span className={`inline-block h-1.5 w-1.5 rounded-full ${st === "online" ? "bg-emerald-400 shadow-[0_0_6px_#34d399]" : "animate-pulse bg-amber-300"}`} />
           {st === "online" ? netPeers().size + 1 : "…"}
         </span>
@@ -820,10 +834,10 @@ function DownVeil() {
   const down = useCombat((s) => s.downUntil);
   const [on, setOn] = useState(false);
   useEffect(() => {
+    // downUntil có thể bị RÚT NGẮN (bạn cùng tổ kéo dậy — party/party.ts) → luôn hẹn tắt, kể cả khi đã hết giờ
     const ms = down - performance.now();
-    if (ms <= 0) return;
-    setOn(true);
-    const id = window.setTimeout(() => setOn(false), ms);
+    if (ms > 0) setOn(true);
+    const id = window.setTimeout(() => setOn(false), Math.max(0, ms));
     return () => window.clearTimeout(id);
   }, [down]);
   return (

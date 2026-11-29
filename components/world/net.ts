@@ -61,9 +61,11 @@ export function netDisconnect() {
   ws = null;
   status = "off";
   features = new Set();
+  roomKey = "";
   peers.clear();
   emit();
   socialFn?.({ t: "net" });
+  partyFn?.({ t: "net" });
 }
 export function netJoin(r: string) {
   realm = r;
@@ -180,6 +182,27 @@ export function netSocial(f: "chat" | "ping" | "report", m: { t: string; [k: str
 /** id kết nối của chính mình (null = chưa vào mạng) */
 export const netSelf = () => selfId;
 export const netRealm = () => realm;
+/**
+ * Tổ đội (coop-chat § 2 — components/world/party/party.ts tự đăng ký): server mới báo "party" trong features; server cũ không
+ * báo → netFeature("party") = false → giao diện tổ đội ẩn hẳn, không gửi tin lạ.
+ * Nhận: party / partyInv / partyRes / revived (+ "net" khi đổi kết nối, "joined" khi vào phòng mới).
+ */
+let partyFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setNetParty(fn: typeof partyFn) {
+  partyFn = fn;
+}
+export function netParty(m: { op: string; id?: string }): boolean {
+  if (ws?.readyState !== 1 || !features.has("party")) return false;
+  ws.send(JSON.stringify({ t: "party", ...m }));
+  return true;
+}
+/** khoá phòng hiện tại (realm#kênh, từ "joined"); "" = chưa vào phòng */
+let roomKey = "";
+export const netRoom = () => roomKey;
+/** vào lại realm hiện tại (server xếp chung kênh với trưởng tổ) */
+export function netRejoin() {
+  if (ws?.readyState === 1 && realm && realm !== "vault") sendJoin(ws);
+}
 
 /** Lò rèn Ma trận: gửi MỘT thông điệp cho cả phép biến đổi (máy khác + server tự khai triển giống hệt) */
 export function netForge(op: ForgeOp) {
@@ -209,11 +232,14 @@ function open() {
       selfId = (m.id as string) ?? null;
       features = new Set(Array.isArray(m.features) ? (m.features as unknown[]).filter((x): x is string => typeof x === "string") : []);
       status = "online";
+      roomKey = "";
       socialFn?.({ t: "net" });
+      partyFn?.({ t: "net" });
       if (realm) sendJoin(sock);
       startSending();
       emit();
     } else if (m.t === "joined") {
+      roomKey = typeof m.room === "string" ? m.room : "";
       peers.clear();
       for (const p of (m.peers as { id: string; name: string; avatar: string }[]) ?? []) if (p.id !== selfId) peers.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, snaps: [] });
       for (const [x, y, z, id] of (m.edits as number[][]) ?? []) setBlock(x, y, z, id, true);
@@ -223,6 +249,7 @@ function open() {
       encFn?.({ t: "breset" });
       zfLast = null;
       zfResend();
+      partyFn?.({ t: "joined" });
       emit();
     } else if (m.t === "zf") {
       if (m.f && typeof m.f === "object") {
@@ -277,6 +304,8 @@ function open() {
       if (changed) emit();
     } else if (m.t === "chatState" || m.t === "said" || m.t === "chatLog" || m.t === "chatErr" || m.t === "pinged" || m.t === "reported") {
       socialFn?.(m);
+    } else if (m.t === "party" || m.t === "partyInv" || m.t === "partyRes" || m.t === "revived") {
+      partyFn?.(m);
     } else if (m.t === "bfight" || m.t === "bstate" || m.t === "bhit" || m.t === "bhost" || m.t === "bend") {
       encFn?.(m);
     } else if (m.t === "chunks") {
@@ -297,9 +326,11 @@ function open() {
     if (ws !== sock) return;
     status = "off";
     features = new Set();
+    roomKey = "";
     stopSending();
     emit();
     socialFn?.({ t: "net" });
+    partyFn?.({ t: "net" });
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);

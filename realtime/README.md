@@ -39,3 +39,10 @@ ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --b
   `lib/world/chatRules.ts` for what each key means. Without it the server still strips links / emails / phone numbers / hidden characters.
 - Reports: `data/chat-reports.jsonl` (time, room, sender id + name, text, reporter id). Chat history stays in RAM only (30 per channel).
 - `realtime/chat.mjs` is generated from `lib/world/chatRules.ts` (`node scripts/gen-realtime.mjs`); `node selftest.mjs` covers all of it.
+
+## Party (coop-chat phase 2)
+- `welcome.features` includes `party`; old servers don't, so the web app hides all party UI.
+- Client → server: `party {op: "invite"|"accept"|"decline"|"leave"|"kick"|"down"|"up"|"revive", id?}` (≤ 3 ops/s, burst 6).
+- Server → client: `partyInv {from, name, ms}`, `partyRes {op, ok, why?, id?}`, `revived {by, name}` and, after every change, `party {id, seed, leader, members: [{id, name, realm, rk, on, down}]}` to each member (`id: null` = not in a party).
+- Max 4, invites expire after 30 s, a dropped connection keeps its seat for 30 s (same account reconnecting takes it back), joining a realm prefers the leader's room channel. Party chat channel `p` outside the Vault goes to this party (text rules unchanged).
+- `realtime/party.mjs` is generated from `lib/world/party.ts`; `node selftest.mjs` covers invite / accept / decline / leave / kick / max 4 / disconnect / revive.

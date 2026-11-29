@@ -31,6 +31,9 @@ export function PreviewClient() {
     // DEV: mở hội thoại / nhiệm vụ cho script đo giao diện (docs/ai-reviews/mobile-ui)
     import("../story/quest").then((m) => ((window as unknown as { __quest: unknown }).__quest = m));
     import("../ui/prefs").then((m) => ((window as unknown as { __prefs: unknown }).__prefs = m));
+    // DEV: tổ đội + mạng cho script thử 2 cửa sổ (docs/ai-reviews/coop-chat)
+    import("../party/party").then((m) => ((window as unknown as { __party: unknown }).__party = m));
+    import("../net").then((m) => ((window as unknown as { __net: unknown }).__net = m));
     import("./mockApi").then(({ createMockApi }) => setReady(createMockApi(location.hash === "#fresh" ? "fresh" : "demo")));
   }, []);
   if (!ready) return <WorldLoading />;

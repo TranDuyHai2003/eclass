@@ -13,6 +13,11 @@
  *   l = gần 20 m cùng khu, p = tổ Hầm Bổ đề); chữ chỉ cho tài khoản đăng nhập (khách: chat nhanh + ping); lọc + giới hạn bằng
  *   realtime/chat.mjs (sinh từ lib/world/chatRules.ts); danh sách từ cấm = tệp dữ liệu CHAT_WORDS_FILE / data/chat-words.json;
  *   ping → pinged; report → data/chat-reports.jsonl; CHAT_ENABLED=0 hoặc tệp data/chat.off tắt chat. Lịch sử chỉ trong RAM.
+ * - Tổ đội khám phá cùng nhau (coop-chat § 2, luật chung realtime/party.mjs ← lib/world/party.ts): features có "party";
+ *   party {op: invite|accept|decline|leave|kick|down|up|revive, id} → partyInv (lời mời) / partyRes (kết quả) / revived;
+ *   mọi thay đổi → party {id, seed, leader, members[{id, name, realm, rk, on, down}]} cho từng thành viên (id null = không ở tổ).
+ *   Tối đa 4, lời mời 30 s, mất kết nối giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại chỗ), vào realm thì xếp chung kênh với
+ *   trưởng tổ / bạn cùng tổ; kênh chat "p" ngoài Hầm Bổ đề = tổ này (chữ vẫn theo luật chat: khách chỉ chat nhanh).
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
@@ -48,6 +53,7 @@ import { newRun, seatJoin, seatLeave, tickRun, actRun, packRun, validCode, makeC
 import { validForge, expandForge, forgePivot } from "./forge.mjs";
 import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossrelay.mjs";
 import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
+import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
 const DATA = process.env.DATA_DIR || "./data";
@@ -56,7 +62,7 @@ mkdirSync(DATA, { recursive: true });
 
 // ───────────── Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1; quy tắc chung: realtime/chat.mjs ← lib/world/chatRules.ts) ─────────────
 // Tính năng báo cho client trong "welcome" (client cũ bỏ qua trường lạ; server cũ không gửi → client ẩn / báo "chưa khả dụng").
-const FEATURES = ["chat", "ping", "report"];
+const FEATURES = ["chat", "ping", "report", "party"];
 // Công tắc toàn cục: CHAT_ENABLED=0 trong .env tắt chat; tạo tệp <DATA>/chat.off cũng tắt NGAY khi đang chạy (kiểm mỗi 5 s).
 const CHAT_ENV_ON = !/^(0|false|off|no)$/i.test(process.env.CHAT_ENABLED ?? "1");
 const CHAT_OFF_FILE = `${DATA}/chat.off`;
@@ -93,7 +99,7 @@ const worldAll = { tokens: 5, at: Date.now() };
 // Chỉ bỏ chặn này khi thử nghiệm: CHAT_TEXT_WITHOUT_WORDS=1.
 const TEXT_WITHOUT_WORDS = /^(1|true|on|yes)$/i.test(process.env.CHAT_TEXT_WITHOUT_WORDS ?? "");
 const canText = (u) => (WORDS.size > 0 || TEXT_WITHOUT_WORDS) && (u.anon ? ALLOW_ANON_CHAT : !u.demo);
-const chatStateOf = (ws) => ({ t: "chatState", enabled: chatOn, text: !!ws.user && canText(ws.user), party: !!ws.room?.code });
+const chatStateOf = (ws) => ({ t: "chatState", enabled: chatOn, text: !!ws.user && canText(ws.user), party: !!ws.room?.code || !!partyOf(book, ws.id) });
 
 // ───────────── Xác thực ─────────────
 function verify(token) {
@@ -195,7 +201,16 @@ function vaultRoom(code) {
   if (!rooms.has(key)) rooms.set(key, r);
   return r;
 }
-function pickRoom(realm) {
+function pickRoom(realm, ws) {
+  // tổ đội: vào chung kênh với trưởng tổ, rồi tới bạn cùng tổ (nếu kênh đó còn chỗ)
+  const p = ws ? partyOf(book, ws.id) : null;
+  if (p) {
+    const ids = [p.leader, ...p.members.map((m) => m.id).filter((id) => id !== p.leader && id !== ws.id)];
+    for (const id of ids) {
+      const r = conns.get(id)?.room;
+      if (r && r.realm === realm && !r.code && r.clients.size < MAX_PER_ROOM) return r;
+    }
+  }
   for (let ch = 1; ; ch++) {
     const key = `${realm}#${ch}`;
     const r = rooms.get(key) ?? { key, realm, clients: new Set() };
@@ -265,7 +280,8 @@ function leave(ws) {
 function sendChatJoin(ws, party) {
   send(ws, chatStateOf(ws));
   if (!chatOn) return;
-  const list = [...worldLog, ...(party?.chat ?? [])].sort((a, b) => a.at - b.at);
+  const crew = party ? null : partyOf(book, ws.id);
+  const list = [...worldLog, ...(party?.chat ?? []), ...((crew && partyChat.get(crew.pid)) || [])].sort((a, b) => a.at - b.at);
   if (list.length) send(ws, { t: "chatLog", list });
 }
 const chatErr = (ws, why, wait) => send(ws, wait ? { t: "chatErr", why, wait: Math.ceil(wait) } : { t: "chatErr", why });
@@ -275,7 +291,9 @@ function onSay(ws, m) {
   if (!chatOn) return chatErr(ws, "off");
   const r = ws.room;
   const party = r.code ? parties.get(r.code) : null;
-  if (v.ch === "p" && !party) return chatErr(ws, "party");
+  // kênh Tổ đội: phòng Hầm Bổ đề → tổ theo mã; ngoài ra → tổ khám phá cùng nhau (mọi realm)
+  const crew = party ? null : partyOf(book, ws.id);
+  if (v.ch === "p" && !party && !crew) return chatErr(ws, "party");
   let text = null;
   let key = "";
   if ("text" in v) {
@@ -301,9 +319,16 @@ function onSay(ws, m) {
     pushRing(worldLog, msg, CHAT.HISTORY);
     // mọi phòng, mọi realm
     for (const c of wss.clients) if (c.room && c.readyState === 1) c.send(s);
-  } else if (v.ch === "p") {
+  } else if (v.ch === "p" && party) {
     pushRing((party.chat ??= []), msg, CHAT.HISTORY);
     for (const c of r.clients) if (c.readyState === 1) c.send(s);
+  } else if (v.ch === "p") {
+    if (!partyChat.has(crew.pid)) partyChat.set(crew.pid, []);
+    pushRing(partyChat.get(crew.pid), msg, CHAT.HISTORY);
+    for (const mb of crew.members) {
+      const c = conns.get(mb.id);
+      if (c?.readyState === 1) c.send(s);
+    }
   } else {
     // Gần: cùng phòng, cùng khu, ≤ 20 m (người gửi luôn nhận lại — thấy bản đã lọc)
     for (const c of r.clients) if (c.readyState === 1 && (c === ws || inLocal(ws.state, ws.zone, c.state, c.zone))) c.send(s);
@@ -350,6 +375,126 @@ setInterval(() => {
   for (const c of wss.clients) if (c.user) send(c, chatStateOf(c));
 }, 5000);
 
+// ───────────── Tổ đội khám phá cùng nhau (coop-chat § 2; luật chung: realtime/party.mjs ← lib/world/party.ts) ─────────────
+const book = newPartyBook();
+/** id kết nối → ws (tra người được mời / bạn cùng tổ) */
+const conns = new Map();
+/** lịch sử kênh Tổ đội (ngoài Hầm Bổ đề) theo pid — chỉ trong RAM, xoá khi tổ giải tán */
+const partyChat = new Map();
+/** realm / cảnh mà client báo đang ở (kể cả cảnh chưa có phòng như Thư khố) — để bạn cùng tổ biết "đang ở đâu" */
+const PLACES = new Set([...REALMS, "vault", "archive"]);
+const partyMsg = (p) => {
+  const now = Date.now();
+  return {
+    t: "party",
+    id: p.pid,
+    seed: partySeed(p.pid),
+    leader: p.leader,
+    members: p.members.map((m) => {
+      const c = conns.get(m.id);
+      return { id: m.id, name: c?.profile?.name ?? c?.user?.name ?? "", realm: c?.place ?? "", rk: c?.room?.key ?? "", on: !m.off && !!c, down: !!c && c.downUntil > now };
+    }),
+  };
+};
+function sendParty(pid) {
+  const p = book.parties.get(pid);
+  if (!p) return void partyChat.delete(pid);
+  const s = JSON.stringify(partyMsg(p));
+  for (const m of p.members) {
+    const c = conns.get(m.id);
+    if (c?.readyState === 1) c.send(s);
+  }
+}
+/** áp kết quả của luật tổ đội: phát trạng thái cho tổ bị đổi, báo "không ở tổ" cho người bị ra, cập nhật kênh chat Tổ đội */
+function applyParty(res, extra) {
+  if (!res.ok) return;
+  for (const pid of res.touched) sendParty(pid);
+  for (const id of res.dropped) {
+    const c = conns.get(id);
+    if (!c) continue;
+    c.downUntil = 0;
+    send(c, { t: "party", id: null, ...(extra?.[id] ?? {}) });
+    if (c.user) send(c, chatStateOf(c));
+  }
+  for (const pid of res.touched)
+    for (const m of book.parties.get(pid)?.members ?? []) {
+      const c = conns.get(m.id);
+      if (c?.user) send(c, chatStateOf(c));
+    }
+  for (const pid of [...partyChat.keys()]) if (!book.parties.has(pid)) partyChat.delete(pid);
+}
+const partyErr = (ws, op, why, id) => send(ws, { t: "partyRes", op, ok: false, why, ...(id ? { id } : {}) });
+function onParty(ws, m) {
+  const v = validPartyMsg(m);
+  if (!v) return;
+  const now = Date.now();
+  if (!partyTake(ws.partyBudget, now)) return partyErr(ws, v.op, "rate");
+  const other = v.id ? conns.get(v.id) : null;
+  const live = !!other && !!other.user && !!other.room && other.readyState === 1;
+  if (v.op === "invite") {
+    if (!live) return partyErr(ws, "invite", "gone", v.id);
+    const r = partyInvite(book, ws.id, v.id, now);
+    if (!r.ok) return partyErr(ws, "invite", r.why, v.id);
+    send(other, { t: "partyInv", from: ws.id, name: ws.profile?.name ?? ws.user.name, ms: PARTY.INVITE_MS });
+    return send(ws, { t: "partyRes", op: "invite", ok: true, id: v.id });
+  }
+  if (v.op === "decline") {
+    const r = partyDecline(book, ws.id, v.id, now);
+    if (r.ok && live) send(other, { t: "partyRes", op: "declined", ok: true, id: ws.id, name: ws.profile?.name ?? ws.user.name });
+    return;
+  }
+  if (v.op === "accept") {
+    if (!live) {
+      partyDecline(book, ws.id, v.id, now);
+      return partyErr(ws, "accept", "gone", v.id);
+    }
+    const newPid = () => {
+      let pid = "";
+      for (let i = 0; i < 20 && (!pid || book.parties.has(pid)); i++) pid = randomUUID().slice(0, 12);
+      return pid;
+    };
+    const r = partyAccept(book, ws.id, v.id, now, newPid, (id) => conns.get(id)?.user?.uid ?? "");
+    if (!r.ok) return partyErr(ws, "accept", r.why, v.id);
+    send(ws, { t: "partyRes", op: "accept", ok: true, id: v.id });
+    return applyParty(r);
+  }
+  if (v.op === "leave") {
+    const r = partyLeave(book, ws.id);
+    if (!r.ok) return partyErr(ws, "leave", r.why);
+    return applyParty(r);
+  }
+  if (v.op === "kick") {
+    const r = partyKick(book, ws.id, v.id);
+    if (!r.ok) return partyErr(ws, "kick", r.why, v.id);
+    return applyParty(r, { [v.id]: { kicked: true } });
+  }
+  const p = partyOf(book, ws.id);
+  if (v.op === "down" || v.op === "up") {
+    // gục / đứng dậy: chỉ có nghĩa khi ở tổ (bạn thấy dấu "kéo dậy"); hết DOWN_MS thì client tự đứng dậy như cũ
+    const was = ws.downUntil > now;
+    ws.downUntil = v.op === "down" && p ? now + PARTY.DOWN_MS : 0;
+    if (p && was !== ws.downUntil > now) sendParty(p.pid);
+    return;
+  }
+  if (v.op === "revive") {
+    const sa = ws.state;
+    const sb = other?.state;
+    const ok = live && !!p && !!sa && !!sb && reviveOk({ sameParty: partyOf(book, v.id) === p, sameRoom: ws.room === other.room, sameZone: (ws.zone ?? null) === (other.zone ?? null), dist: Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]), downUntil: other.downUntil ?? 0, now });
+    if (!ok) return partyErr(ws, "revive", "gone", v.id);
+    other.downUntil = 0;
+    send(other, { t: "revived", by: ws.id, name: ws.profile?.name ?? ws.user.name });
+    send(ws, { t: "partyRes", op: "revive", ok: true, id: v.id });
+    return sendParty(p.pid);
+  }
+}
+/** đổi realm / phòng / tên → báo lại cho cả tổ */
+function partyMoved(ws) {
+  const p = partyOf(book, ws.id);
+  if (p) sendParty(p.pid);
+}
+// dọn lời mời hết hạn + người mất kết nối quá hạn giữ chỗ (mỗi giây)
+setInterval(() => applyParty({ ok: true, ...partySweep(book, Date.now()) }), 1000);
+
 // ───────────── HTTP (kiểm tra sức khoẻ) + WebSocket ─────────────
 const http = createServer((req, res) => {
   if (req.url === "/health") {
@@ -374,6 +519,10 @@ wss.on("connection", (ws) => {
   ws.pingBudget = { at: -1e15 };
   ws.repBudget = { tokens: 5, at: Date.now() };
   ws.reported = new Set();
+  ws.partyBudget = { tokens: PARTY.OP_BURST, at: Date.now() };
+  ws.downUntil = 0;
+  ws.place = "";
+  conns.set(ws.id, ws);
   ws.on("pong", () => (ws.alive = true));
   ws.on("message", (raw) => {
     let m;
@@ -385,8 +534,12 @@ wss.on("connection", (ws) => {
     if (m.t === "hello") {
       const user = verify(m.token);
       if (!user) return send(ws, { t: "error", error: "auth" }), ws.close(4001, "auth");
+      const first = !ws.user;
       ws.user = user;
       send(ws, { t: "welcome", id: ws.id, features: FEATURES });
+      // kết nối lại trong thời gian giữ chỗ → nhận lại chỗ trong tổ (id kết nối mới)
+      const pid = first ? partyRebind(book, user.uid, ws.id, Date.now()) : null;
+      if (pid) sendParty(pid);
       return send(ws, chatStateOf(ws));
     }
     if (!ws.user) return;
@@ -418,10 +571,12 @@ wss.on("connection", (ws) => {
       party.last = "";
       ws.profile = { name, avatar: String(m.avatar || "").slice(0, 32) };
       ws.vaultBudget = { tokens: 20, at: now };
+      ws.place = "vault";
       send(ws, { t: "joined", room: r.key, peers: [...r.clients].filter((c) => c !== ws && c.state).map((c) => ({ id: c.id, ...c.profile, s: c.state })), edits: [] });
       send(ws, { t: "vault", code, seat, s: packRun(party.run) });
       sendChatJoin(ws, party);
       broadcast(r, { t: "peer", id: ws.id, ...ws.profile }, ws);
+      partyMoved(ws);
       return;
     }
     if (m.t === "va" && ws.room?.code && m.a && typeof m.a === "object") {
@@ -441,9 +596,17 @@ wss.on("connection", (ws) => {
       return;
     }
     if (m.t === "join") {
-      if (!REALMS.has(m.realm)) return;
+      if (!REALMS.has(m.realm)) {
+        // cảnh chưa có phòng (Thư khố): chỉ ghi nhận chỗ cho tổ đội (giữ nguyên phòng như trước)
+        if (PLACES.has(m.realm) && ws.place !== m.realm) {
+          ws.place = m.realm;
+          partyMoved(ws);
+        }
+        return;
+      }
       leave(ws);
-      const r = pickRoom(m.realm);
+      ws.place = m.realm;
+      const r = pickRoom(m.realm, ws);
       ws.room = r;
       r.clients.add(ws);
       ws.profile = { name: cleanName(m.name) || ws.user.name, avatar: String(m.avatar || "").slice(0, 32) };
@@ -472,11 +635,13 @@ wss.on("connection", (ws) => {
       ws.zfBudget = { tokens: 4, at: Date.now() };
       if (r.realm === "siren" && r.zf && Object.keys(r.zf).length) send(ws, { t: "zf", f: r.zf });
       sendChatJoin(ws, null);
+      partyMoved(ws);
       return;
     }
     if (m.t === "say" && ws.room && ws.profile) return onSay(ws, m);
     if (m.t === "ping" && ws.room) return onPing(ws, m);
     if (m.t === "report") return onReport(ws, m);
+    if (m.t === "party") return onParty(ws, m);
     if (m.t === "name" && ws.room && ws.profile) {
       // Đổi tên: phát tối đa 1 lần / 2 s; gõ dồn trong cửa sổ đó → giữ tên MỚI NHẤT, phát khi hết cửa sổ (không mất tên cuối)
       ws.pendingName = cleanName(m.name) || ws.user.name;
@@ -488,6 +653,7 @@ wss.on("connection", (ws) => {
         ws.profile.name = ws.pendingName;
         ws.pendingName = null;
         broadcast(ws.room, { t: "peer", id: ws.id, ...ws.profile });
+        partyMoved(ws);
       };
       if (wait <= 0) apply();
       else if (!ws.renameTimer) ws.renameTimer = setTimeout(apply, wait);
@@ -644,6 +810,9 @@ wss.on("connection", (ws) => {
   ws.on("close", () => {
     if (ws.renameTimer) clearTimeout(ws.renameTimer);
     leave(ws);
+    conns.delete(ws.id);
+    // tổ đội: giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại), trưởng tổ chuyển cho người còn kết nối
+    applyParty(partyDrop(book, ws.id, Date.now()));
   });
 });
 

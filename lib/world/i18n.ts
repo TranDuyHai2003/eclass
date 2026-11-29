@@ -29,6 +29,7 @@ export const UI: Dict = {
   home: { en: "Home", vi: "Trang chủ" },
   title: { en: "Math World", vi: "Thế giới Toán" },
   viewOnly: { en: "View only", vi: "Chế độ xem" },
+  playersNearby: { en: "Players nearby · party", vi: "Người chơi quanh đây · tổ đội" },
   soundOn: { en: "Mute sound", vi: "Tắt âm thanh" },
   soundOff: { en: "Unmute sound", vi: "Bật âm thanh" },
   feralBanner: { en: "{n} creature(s) gone wild — get close to tame them!", vi: "{n} sinh vật đang hoang dã — tới gần để thuần hoá!" },
