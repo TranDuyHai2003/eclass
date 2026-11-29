@@ -68,6 +68,11 @@
   box-shadow: inset 0 0 0 1px rgba(236, 215, 169, 0.4);
 }
 .w-pill--rose { color: #fff; background: rgba(244, 63, 94, 0.85); }
+/* máy chủ rớt: đang kết nối lại (chạm = thử ngay) — không chặn màn chơi */
+.w-pill--warn { color: #ffe1c2 !important; background: rgba(60, 34, 16, 0.78) !important; box-shadow: inset 0 0 0 1px rgba(255, 178, 102, 0.75) !important; }
+.w-pill__spin { width: calc(var(--u) * 11px); height: calc(var(--u) * 11px); animation: w-spin 1.4s linear infinite; }
+@keyframes w-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .w-pill__spin { animation: none; } }
 
 /* Dải thông báo nghiêng (kiểu banner nhiệm vụ) */
 .w-banner {
@@ -709,7 +714,10 @@
 
 /* Thông báo ngắn */
 .w-qtoasts { position: absolute; z-index: 45; left: 50%; top: max(56px, calc(env(safe-area-inset-top) + 56px)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-.w-qtoast { padding: 5px 14px !important; border-radius: 999px !important; font-size: 12.5px; font-weight: 800; color: #fff; background: rgba(14, 17, 38, 0.78); box-shadow: inset 0 0 0 1px rgba(236, 215, 169, 0.45); white-space: nowrap; }
+.w-qtoast { display: inline-flex; align-items: center; gap: 6px; max-width: min(420px, calc(100vw - 24px)); padding: 5px 14px !important; border-radius: 16px !important; font-size: 12.5px; line-height: 1.35; font-weight: 800; text-align: center; color: #fff; background: rgba(14, 17, 38, 0.78); box-shadow: inset 0 0 0 1px rgba(236, 215, 169, 0.45); }
+.w-qtoast--ok { box-shadow: inset 0 0 0 1px rgba(110, 231, 183, 0.7); }
+.w-qtoast--warn { color: #ffe1c2; box-shadow: inset 0 0 0 1px rgba(255, 178, 102, 0.8); }
+.w-qtoast__n { padding: 0 6px !important; border-radius: 99px !important; font-size: 11px; font-weight: 900; color: #12162b; background: #ecd7a9; }
 
 /* Bảng phím & cử chỉ */
 .w-help { position: absolute; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 12px !important; background: rgba(8, 10, 28, 0.55); backdrop-filter: blur(3px); }
@@ -990,3 +998,17 @@
 @media (pointer: coarse) { .w-start__lang { min-height: 40px; padding: 0 16px !important; } }
 /* dải "sinh vật hoang dã" chạm để tắt: vùng chạm ≥ 40 px */
 @media (pointer: coarse) { .w-hud .w-banner--alert::before { content: ""; position: absolute; inset: -8px 0; } }
+
+/* ══════════════ Chuyển cảnh: khoá thao tác (docs/ai-reviews/qol-polish) ══════════════
+   .w-root.is-travel khi lỗ sâu đang bay / màn chờ đang hiện: không nút / cần điều khiển / canvas nào nhận chạm
+   (trước đây bấm xuyên đường hầm vẫn mở Menu, đánh, mở bảng ở thế giới cũ). Màn chờ (.w-load) vẫn chơi được. */
+.w-root.is-travel *:not(.w-load):not(.w-load *) { pointer-events: none !important; }
+
+/* ══════════════ Cảm giác nút (bàn phím + chạm) ══════════════ */
+/* vòng focus rõ trên nền kính tối (người dùng bàn phím: Tab qua các nút) — chỉ khi focus bằng bàn phím */
+.w-root :focus-visible { outline: 2px solid #ffd27a !important; outline-offset: 2px !important; }
+.w-root input:focus-visible, .w-root textarea:focus-visible { outline-offset: 0 !important; }
+/* nhấn: mọi nút trong game lún nhẹ (nút có hiệu ứng nhấn riêng giữ nguyên — chỉ thêm độ sáng) */
+.w-root button:not(:disabled):active { filter: brightness(0.9); }
+/* thiết bị cảm ứng: không để trạng thái hover "dính" sau khi chạm */
+@media (hover: none) { .w-round:not(.w-round--on):hover { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.75), 0 3px 12px rgba(10, 12, 30, 0.35); } }

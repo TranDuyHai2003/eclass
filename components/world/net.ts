@@ -49,12 +49,30 @@ let realm = "";
 let tries = 0;
 let sendTimer: ReturnType<typeof setInterval> | null = null;
 let status: "off" | "connecting" | "online" = "off";
+/** đã từng vào được máy chủ trong phiên này (rớt sau đó = "đang kết nối lại", không phải "không có máy chủ") */
+let everOnline = false;
+/** lúc (Date.now) sẽ thử lại; hẹn giờ thử lại đang chờ (chạm huy hiệu = thử ngay) */
+let retryAt = 0;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let retryFn: (() => void) | null = null;
 /** id kết nối của chính mình (từ "welcome") — để bỏ mình ra khỏi danh sách người chơi khác */
 let selfId: string | null = null;
 
 const emit = () => listeners.forEach((f) => f());
 export const netPeers = () => peers;
 export const netStatus = () => status;
+/** trạng thái cho huy hiệu kết nối (lib/world/notify.connPill) */
+export const netConn = () => ({ status, everOnline, retryAt });
+/** đang chờ thử lại sau khi rớt mạng → thử ngay (và đặt lại giãn cách) */
+export function netRetryNow() {
+  if (!retryFn || !retryTimer) return;
+  clearTimeout(retryTimer);
+  tries = 0;
+  const f = retryFn;
+  retryTimer = null;
+  retryFn = null;
+  f();
+}
 export function onNet(fn: () => void) {
   listeners.add(fn);
   return () => void listeners.delete(fn);
@@ -67,6 +85,11 @@ export function netConnect(c: { url: string; token: string }, getFresh?: () => P
 }
 export function netDisconnect() {
   cfg = null;
+  everOnline = false;
+  retryAt = 0;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  retryFn = null;
   ws?.close();
   ws = null;
   status = "off";
@@ -282,6 +305,8 @@ function open() {
       selfId = (m.id as string) ?? null;
       features = new Set(Array.isArray(m.features) ? (m.features as unknown[]).filter((x): x is string => typeof x === "string") : []);
       status = "online";
+      everOnline = true;
+      retryAt = 0;
       roomKey = "";
       socialFn?.({ t: "net" });
       partyFn?.({ t: "net" });
@@ -395,7 +420,10 @@ function open() {
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);
-    setTimeout(async () => {
+    retryAt = Date.now() + wait;
+    retryFn = async () => {
+      retryTimer = null;
+      retryFn = null;
       if (!cfg || ws !== sock) return;
       // Xin token mới trước khi mở lại (token cũ có thể đã hết hạn)
       if (refresh) {
@@ -404,7 +432,9 @@ function open() {
         if (fresh) cfg = fresh;
       }
       open();
-    }, wait);
+    };
+    retryTimer = setTimeout(retryFn, wait);
+    emit();
   };
 }
 

@@ -18,7 +18,8 @@ import { MOVESETS } from "@/lib/world/combo";
 import { togglePdxStyle, usePdxStyle } from "../scene/VoidHybrid";
 import { useGfx } from "../gfx";
 import { setPhoto, setPrefs, toggleLabels, usePrefs } from "./prefs";
-import { keyOf } from "@/lib/world/prefs";
+import { fillKeys, keyOf } from "@/lib/world/prefs";
+import { useKeyOf } from "../input/hints";
 import { ZOOM_MAX, ZOOM_MIN, toggleScope, useScope, zoomBy } from "../scope";
 import { useFlight, useRings } from "../flight";
 import { LabCard } from "./LabCard";
@@ -30,13 +31,17 @@ import { SigilButton, SigilOverlay } from "./Sigil";
 import { ArchiveOverlay, QuestTracker } from "./Story";
 import { useBossUi } from "../scene/Siren";
 import { ExpanseBossHud } from "../bosses/BossHud";
-import { netPeers, netStatus, onNet, samplePeer } from "../net";
+import { netPeers, samplePeer } from "../net";
+import { NetPill } from "./NetPill";
+import { useEscLayer } from "./escStack";
+import { useTransit, worldVisible } from "./transit";
+import { PROMPT_HOLD_MS, stepPrompt, type PromptHold } from "@/lib/world/notify";
 import { SPOTS } from "../scene/Hub";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
 import { HoldButton } from "./HoldButton";
-import { PartyStrip, openRoster } from "../party/PartyLayer";
+import { PartyStrip } from "../party/PartyLayer";
 import { useParty } from "../party/party";
 import { mateColor } from "@/lib/world/partyView";
 
@@ -48,6 +53,8 @@ function WeaponGlyph({ id }: { id: WeaponId }) {
 
 export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInteract: () => void; readOnly: boolean; rootRef: React.RefObject<HTMLDivElement | null>; onFullscreen: () => void }) {
   const t = useT();
+  // gợi ý phím sống (đổi phím / tay cầm) — vẽ lại cả HUD khi đổi
+  useKeyOf();
   const scene = useWorld((s) => s.scene);
   const overlay = useWorld((s) => s.overlay);
   const creatures = useWorld((s) => s.state.creatures);
@@ -59,14 +66,16 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   const [archive, setArchive] = useState(false);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.key === "i" || e.key === "I" || e.key === "b" || e.key === "B") && !(e.target as HTMLElement)?.closest?.("input,textarea")) setBag((v) => !v);
-      if ((e.key === "j" || e.key === "J") && !e.repeat) setArchive((v) => !v);
+      // đang gõ chữ (ô tìm Babel, ô số…) → không bật Túi / Thư khố / Phù chú
+      const typing = !!(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable=true]");
+      if ((e.key === "i" || e.key === "I" || e.key === "b" || e.key === "B") && !typing) setBag((v) => !v);
+      if ((e.key === "j" || e.key === "J") && !e.repeat && !typing) setArchive((v) => !v);
       if (e.key === "Escape") {
         setArchive(false);
         setBag(false);
         setSigil(false);
       }
-      if ((e.key === "t" || e.key === "T") && !e.repeat && (["hub", "expanse", "siren"].includes(useWorld.getState().scene))) setSigil((v) => !v);
+      if ((e.key === "t" || e.key === "T") && !e.repeat && !typing && (["hub", "expanse", "siren"].includes(useWorld.getState().scene))) setSigil((v) => !v);
     };
     window.addEventListener("keydown", k);
     // Thư khố mở từ bảng Menu (ui/Settings.tsx)
@@ -77,6 +86,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       window.removeEventListener("world:archive", arc);
     };
   }, []);
+  // Phép vẽ không dùng GamePanel → tự đăng ký Esc (Túi / Thư khố đăng ký qua GamePanel) — Esc chỉ đóng bảng trên cùng
+  useEscLayer(sigil, () => setSigil(false));
   const [fs, setFs] = useState(false);
   useEffect(() => {
     const h = () => setFs(!!document.fullscreenElement);
@@ -93,20 +104,22 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   const [feralToast, setFeralToast] = useState(false);
   const feralSeen = useRef(0);
   useEffect(() => {
-    if (feral > feralSeen.current) {
-      setFeralToast(true);
-      const id = window.setTimeout(() => setFeralToast(false), 6000);
-      feralSeen.current = feral;
-      return () => window.clearTimeout(id);
-    }
+    if (feral > feralSeen.current) setFeralToast(true);
     feralSeen.current = feral;
     if (!feral) setFeralToast(false);
   }, [feral]);
+  // chỉ hiện / đếm giờ khi thế giới đã hiện rõ — trước đây dải này chạy hết 6 s sau màn bắt đầu / màn chờ, không ai thấy
+  const visible = useTransit(worldVisible);
+  useEffect(() => {
+    if (!feralToast || !visible) return;
+    const id = window.setTimeout(() => setFeralToast(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [feralToast, visible]);
   // nút phụ: hàng ngang trên máy tính, cột xổ xuống (⋯) trên điện thoại
   const quick = (
     <>
       {scene !== "valley" && <RoundBtn icon={Smile} label={t("emotes")} onClick={() => useWorld.setState({ overlay: "emotes" })} />}
-      {scene !== "valley" && scene !== "babel" && <RoundBtn icon={Binoculars} label={vi ? "Ống nhòm (Z)" : "Binoculars (Z)"} onClick={() => toggleScope()} />}
+      {scene !== "valley" && scene !== "babel" && <RoundBtn icon={Binoculars} label={`${vi ? "Ống nhòm" : "Binoculars"} (${keyOf("scope")})`} onClick={() => toggleScope()} />}
       {/* ngắm cảnh: ẩn chữ trên đầu (L) · chế độ chụp ảnh (P) */}
       <RoundBtn icon={labelsOff ? CaptionsOff : Captions} active={labelsOff} label={`${labelsOff ? (vi ? "Hiện chữ trên đầu" : "Show overhead text") : vi ? "Ẩn chữ trên đầu" : "Hide overhead text"} (${keyOf("labels")})`} onClick={toggleLabels} />
       <RoundBtn icon={Camera} label={`${vi ? "Chế độ chụp ảnh" : "Photo mode"} (${keyOf("photo")})`} onClick={() => setPhoto(true)} />
@@ -153,7 +166,7 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       </div>
 
       <AnimatePresence>
-        {scene === "hub" && feralToast && !overlay && (
+        {scene === "hub" && feralToast && visible && !overlay && (
           // tự ẩn sau vài giây / chạm để tắt; số sinh vật hoang vẫn hiện thành chấm đỏ trên bản đồ nhỏ
           <motion.button type="button" key="feral" initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} className="w-banner w-banner--alert pointer-events-auto" onClick={() => setFeralToast(false)}>
             <span>{t("feralBanner", { n: feral })}</span>
@@ -172,7 +185,7 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       {(scene === "paradox" || scene === "impossible") && !overlay && <PdxStyleToggle />}
       {(scene === "impossible" || scene === "paradox") && !overlay && (
         <div className="pointer-events-auto absolute bottom-[var(--pb)] right-[var(--pr)]">
-          <SkillBtn icon={ChevronsUp} size={60} label={t("jump")} keycap="Space" onPress={jump} />
+          <SkillBtn icon={ChevronsUp} size={60} label={t("jump")} keycap={keyOf("jump")} onPress={jump} />
         </div>
       )}
       <DownVeil />
@@ -333,23 +346,14 @@ function Minimap({ feral = 0 }: { feral?: number }) {
 function RealmChip({ readOnly }: { readOnly: boolean }) {
   const t = useT();
   const scene = useWorld((s) => s.scene);
-  const [, setV] = useState(0);
-  useEffect(() => onNet(() => setV((v) => v + 1)), []);
-  const st = netStatus();
-  const partyCaps = useParty((s) => s.caps);
   const name = scene === "hub" ? t("plazaName") : scene === "expanse" ? t("expanseName") : scene === "impossible" ? t("impossibleName") : scene === "siren" ? t("sirenName") : scene === "babel" ? t("babelName") : scene === "paradox" ? t("paradoxName") : scene === "study" ? t("studyName") : scene === "vault" ? t("vaultName") : scene === "torus" ? t("torusName") : scene === "coast" ? t("coastName") : scene === "bazaar" ? t("bazaarName") : scene === "archive" ? t("archiveName") : t("title");
   return (
     <div className="flex items-center gap-[calc(var(--u)*6px)]">
       <span className="w-chip w-chip--gold">
         <span>{name}</span>
       </span>
-      {st !== "off" && (
-        // server có tổ đội: chạm số người online → bảng "Quanh đây" (mời vào tổ)
-        <span className={`w-pill ${partyCaps ? "w-pill--btn" : ""}`} role={partyCaps ? "button" : undefined} tabIndex={partyCaps ? 0 : undefined} aria-label={partyCaps ? t("playersNearby") : undefined} onClick={partyCaps ? () => openRoster() : undefined} onKeyDown={partyCaps ? (e) => (e.key === "Enter" || e.key === " ") && openRoster() : undefined}>
-          <span className={`inline-block h-1.5 w-1.5 rounded-full ${st === "online" ? "bg-emerald-400 shadow-[0_0_6px_#34d399]" : "animate-pulse bg-amber-300"}`} />
-          {st === "online" ? netPeers().size + 1 : "…"}
-        </span>
-      )}
+      {/* máy chủ realtime: số người / "Đang kết nối lại…" (ui/NetPill.tsx) */}
+      <NetPill />
       {readOnly && <span className="w-pill w-pill--rose">{t("viewOnly")}</span>}
     </div>
   );
@@ -466,7 +470,7 @@ function ScopeOverlay() {
           +
         </button>
         <button type="button" className="w-scope__close" onClick={() => toggleScope(false)}>
-          {vi ? "Thoát (Z)" : "Exit (Z)"}
+          {`${vi ? "Thoát" : "Exit"} (${keyOf("scope")})`}
         </button>
       </div>
       <p className="w-scope__hint">{vi ? "Rê chuột / vuốt để nhìn quanh · lăn chuột để phóng" : "Move mouse / swipe to look · scroll to zoom"}</p>
@@ -527,8 +531,8 @@ function FlightHud() {
               ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · chạm Nhảy: gập cánh"
               : "Look up: climb · look down: dive · tap Jump: fold wings"
             : vi
-              ? "Nhìn lên: bay lên · nhìn xuống: lao xuống · Shift: tăng tốc · Space: gập cánh"
-              : "Look up: climb · look down: dive · Shift: boost · Space: fold wings"
+              ? `Nhìn lên: bay lên · nhìn xuống: lao xuống · ${keyOf("dodge")}: tăng tốc · ${keyOf("jump")}: gập cánh`
+              : `Look up: climb · look down: dive · ${keyOf("dodge")}: boost · ${keyOf("jump")}: fold wings`
           : vi
             ? "Nhảy rồi bấm nhảy lần nữa trên không để giang cánh bay"
             : "Jump, then press jump again in mid-air to spread your wings"}
@@ -627,12 +631,12 @@ function MovesetCard({ id, color, onClose }: { id: WeaponId; color: string; onCl
         <i>{vi ? "Giữ chuột" : "Hold"}</i> {ms.charged.name[lang]}
       </div>
       <div className="w-moves__row">
-        <i>E</i> {ms.skill.name[lang]}
+        <i>{keyOf("skill")}</i> {ms.skill.name[lang]}
       </div>
       <div className="w-moves__row">
-        <i>Shift</i> {vi ? "Né · sát đòn = Khúc xạ thời gian" : "Dodge · last-moment = Time Refraction"}
+        <i>{keyOf("dodge")}</i> {vi ? "Né · sát đòn = Khúc xạ thời gian" : "Dodge · last-moment = Time Refraction"}
       </div>
-      <p className="w-moves__tip">{ms.tip[lang]}</p>
+      <p className="w-moves__tip">{fillKeys(ms.tip[lang])}</p>
       {rule && (
       <p className="w-moves__rule">
         {vi
@@ -669,19 +673,19 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
   return (
     <div className="w-pad" style={{ ["--wc" as string]: wp.color }}>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 14px)", bottom: "calc(var(--u) * 14px)" }}>
-        <SkillBtn icon={Sword} art={<WeaponGlyph id={curId} />} size={80} label={t("attack")} keycap="LMB" onPress={attackDown} onRelease={attackUp} tone="attack" />
+        <SkillBtn icon={Sword} art={<WeaponGlyph id={curId} />} size={80} label={t("attack")} keycap={keyOf("attack")} onPress={attackDown} onRelease={attackUp} tone="attack" />
       </div>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 104px)", bottom: "calc(var(--u) * 10px)" }}>
-        <SkillBtn icon={Wind} size={58} label={t("skill")} keycap="E" onPress={skill} cooldownFrom={skillAt} cooldownMs={SKILL_CD} />
+        <SkillBtn icon={Wind} size={58} label={t("skill")} keycap={keyOf("skill")} onPress={skill} cooldownFrom={skillAt} cooldownMs={SKILL_CD} />
       </div>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 26px)", bottom: "calc(var(--u) * 106px)" }}>
-        <SkillBtn icon={Sparkles} size={62} label={t("burst")} keycap="Q" onPress={burst} energy={energy / ENERGY_MAX} tone="burst" />
+        <SkillBtn icon={Sparkles} size={62} label={t("burst")} keycap={keyOf("burst")} onPress={burst} energy={energy / ENERGY_MAX} tone="burst" />
       </div>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 100px)", bottom: "calc(var(--u) * 82px)" }}>
-        <SkillBtn icon={ChevronsUp} size={50} label={t("jump")} keycap="Space" onPress={jump} />
+        <SkillBtn icon={ChevronsUp} size={50} label={t("jump")} keycap={keyOf("jump")} onPress={jump} />
       </div>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 168px)", bottom: "calc(var(--u) * 14px)" }}>
-        <SkillBtn icon={ChevronsRight} size={52} label={lang === "vi" ? "Né" : "Dodge"} keycap="Shift" onPress={dodge} />
+        <SkillBtn icon={ChevronsRight} size={52} label={lang === "vi" ? "Né" : "Dodge"} keycap={keyOf("dodge")} onPress={dodge} />
       </div>
       <div className="w-pad__slot" style={{ right: "calc(var(--u) * 166px)", bottom: "calc(var(--u) * 78px)" }}>
         <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={() => cycleWeapon(1)} className="w-weapon" aria-label={t("switchWeapon")} title={wp.name[lang as Lang] ?? wp.name.en}>
@@ -692,7 +696,7 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
                 <i key={w} style={{ background: i === weapon % loadout.length ? WEAPON_DEFS[w].color : "rgba(255,255,255,.35)" }} />
               ))}
             </span>
-            <span className="w-key">R</span>
+            <span className="w-key">{keyOf("weapon")}</span>
           </span>
         </motion.button>
       </div>
@@ -716,7 +720,7 @@ function ActionPad({ blocks, onSigil }: { blocks: boolean; onSigil: () => void }
         </>
       )}
       <AnimatePresence mode="popLayout">
-        <motion.button key={weapon} type="button" onClick={() => setMoves((v) => !v)} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="w-weapon__name" title={lang === "vi" ? "Thế võ (H)" : "Moveset (H)"}>
+        <motion.button key={weapon} type="button" onClick={() => setMoves((v) => !v)} initial={{ opacity: 0, x: 10 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="w-weapon__name" title={`${lang === "vi" ? "Thế võ" : "Moveset"} (${keyOf("moves")})`}>
           {/* tên vũ khí + mở thẻ Thế võ — đặt TRÊN cụm nút (không đè nút Phép vẽ) */}
           <BookOpen />
           <span>{wp.name[lang as Lang] ?? wp.name.en}</span>
@@ -813,12 +817,22 @@ function SkillBtn({
 
 function InteractPrompt({ onInteract }: { onInteract: () => void }) {
   const nearby = useWorld((s) => s.nearby);
+  // không nhấp nháy khi đi ngang mép vùng tương tác: vừa mất mục tiêu thì giữ thêm ~0,16 s (lib/world/notify.stepPrompt);
+  // đổi sang mục tiêu khác: cùng một khung, chỉ đổi chữ (không hai khung chồng nhau lúc một cái đang trôi ra)
+  const [hold, setHold] = useState<PromptHold<NonNullable<typeof nearby>>>({ shown: null, lostAt: 0 });
+  useEffect(() => {
+    setHold((h) => stepPrompt(h, nearby, performance.now()));
+    if (nearby) return;
+    const id = window.setTimeout(() => setHold((h) => stepPrompt(h, null, performance.now())), PROMPT_HOLD_MS + 20);
+    return () => window.clearTimeout(id);
+  }, [nearby]);
+  const shown = hold.shown;
   return (
     <div className="w-prompt-at pointer-events-none absolute left-[57%] top-[44%]">
       <AnimatePresence>
-        {nearby && (
+        {shown && (
           <motion.button
-            key={`${nearby.kind}:${nearby.id ?? ""}`}
+            key="prompt"
             type="button"
             initial={{ opacity: 0, x: 18 }}
             animate={{ opacity: 1, x: 0 }}
@@ -827,10 +841,12 @@ function InteractPrompt({ onInteract }: { onInteract: () => void }) {
             onClick={onInteract}
             className="w-prompt pointer-events-auto"
           >
-            <span className="w-prompt__key">F</span>
+            <span className="w-prompt__key">{keyOf("interact")}</span>
             <span className="w-prompt__body">
               <Hand size={15} strokeWidth={2.4} />
-              <span className="truncate">{nearby.label}</span>
+              <motion.span key={`${shown.kind}:${shown.id ?? ""}:${shown.label}`} className="truncate" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14 }}>
+                {shown.label}
+              </motion.span>
             </span>
           </motion.button>
         )}
@@ -868,15 +884,17 @@ function ControlsToast() {
   // thẻ hướng dẫn đang hiện thì nhường chỗ (cùng vị trí)
   const guide = usePrefs((s) => s.guide && s.tut < 0);
   const [show, setShow] = useState(false);
+  useEffect(() => setShow(window.matchMedia("(pointer: fine)").matches), []);
+  // đếm 9 s chỉ khi thế giới đã hiện + không bị thẻ hướng dẫn che (trước đây hết giờ ngay sau màn chờ, không ai thấy)
+  const visible = useTransit(worldVisible);
   useEffect(() => {
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-    setShow(true);
+    if (!show || !visible || !guide) return;
     const id = window.setTimeout(() => setShow(false), 9000);
     return () => window.clearTimeout(id);
-  }, []);
+  }, [show, visible, guide]);
   return (
     <AnimatePresence>
-      {show && guide && (
+      {show && guide && visible && (
         // chạm để tắt (tắt hẳn mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn)
         <motion.button type="button" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onClick={() => setShow(false)} className="w-toast pointer-events-auto absolute left-1/2 top-[calc(var(--pt)+var(--u)*96px)] -translate-x-1/2">
           <Keyboard size={14} />

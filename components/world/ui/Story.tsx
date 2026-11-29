@@ -14,6 +14,7 @@ import { allQuests, chapterOf, CODEX, DIALOGUES, NPCS, type CodexId } from "@/li
 import { advanceDialogue, initQuest, questProgress, useDialogue, useQuest } from "../story/quest";
 import { worldAsset } from "@/lib/world/avatars";
 import { GamePanel, PagedGrid, Pager, useBox, useCompact } from "./Paged";
+import { fillKeys } from "@/lib/world/prefs";
 
 function useLang(): "en" | "vi" {
   return useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
@@ -113,13 +114,13 @@ export function DialogueOverlay() {
   const i = useDialogue((s) => s.i);
   const line = id ? DIALOGUES[id]?.[i] : null;
   const npc = line && line.who !== "you" ? NPCS[line.who] : null;
-  const tw = useTypewriter(line ? line.text[lang] : "");
+  const tw = useTypewriter(line ? fillKeys(line.text[lang]) : "");
   // tự chạy (Auto): hết chữ → chờ theo độ dài câu rồi sang câu; Bỏ qua: chạy hết hội thoại (vẫn gọi onDone của nhiệm vụ)
   const [auto, setAuto] = useState(false);
   const total = id ? (DIALOGUES[id]?.length ?? 0) : 0;
   useEffect(() => {
     if (!auto || !tw.full || !id) return;
-    const ms = 1400 + (line ? line.text[lang].length : 0) * 28;
+    const ms = 1400 + (line ? fillKeys(line.text[lang]).length : 0) * 28;
     const t = window.setTimeout(() => advanceDialogue(), ms);
     return () => window.clearTimeout(t);
   }, [auto, tw.full, id, i, line, lang]);

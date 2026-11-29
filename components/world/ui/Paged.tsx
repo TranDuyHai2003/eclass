@@ -12,6 +12,7 @@ import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, X, type LucideIcon } from "lucide-react";
 import { clampPage, columnPages, dotWindow, gridFit, pageCountOf, pageOfIndex, pageSlice } from "@/lib/world/uiFit";
 import { useWorld } from "../store";
+import { useEscLayer } from "./escStack";
 import "./paged.css";
 
 const useVi = () => useWorld((s) => s.lang === "vi");
@@ -40,12 +41,8 @@ export function GamePanel({
   tone?: string;
 }) {
   const vi = useVi();
-  useEffect(() => {
-    if (!onClose) return;
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts) — không đóng luôn các bảng bên dưới
+  useEscLayer(!!onClose, () => onClose?.());
   return (
     <motion.div className="w-gp-wrap pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.section

@@ -78,7 +78,7 @@ export const WEAPON_DEFS: Record<WeaponId, WeaponDef> = {
   lance: {
     id: "lance", rarity: 5, color: "#7ad8ff", atk: 14, cd: 420, size: 1.9,
     name: { en: "Sine Lance", vi: "Giáo Sin" },
-    idea: { en: "Every thrust launches a wave y = A·sin(kx − ωt). Foes on a crest take ×1.5, on a node ×0.7 — change the wavelength λ (X) so a crest lands on them. Two waves add up: in phase they double, out of phase they cancel.", vi: "Mỗi nhát đâm phóng ra sóng y = A·sin(kx − ωt). Quái ở đỉnh sóng chịu ×1,5, ở nút chỉ ×0,7 — đổi bước sóng λ (phím X) cho đỉnh rơi đúng chỗ quái. Hai sóng cộng nhau: cùng pha thì gấp đôi, ngược pha thì triệt tiêu." },
+    idea: { en: "Every thrust launches a wave y = A·sin(kx − ωt). Foes on a crest take ×1.5, on a node ×0.7 — change the wavelength λ ({key:tune}) so a crest lands on them. Two waves add up: in phase they double, out of phase they cancel.", vi: "Mỗi nhát đâm phóng ra sóng y = A·sin(kx − ωt). Quái ở đỉnh sóng chịu ×1,5, ở nút chỉ ×0,7 — đổi bước sóng λ (phím X) cho đỉnh rơi đúng chỗ quái. Hai sóng cộng nhau: cùng pha thì gấp đôi, ngược pha thì triệt tiêu." },
     move: { en: "Wave thrusts; hold to raise the amplitude A", vi: "Đâm phóng sóng; giữ để tăng biên độ A" },
   },
   shield: {

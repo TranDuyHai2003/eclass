@@ -18,6 +18,7 @@ import { useWorld } from "../store";
 import { blockTop } from "@/lib/world/terrain";
 import { onLocalEdit, setBlock } from "@/lib/world/voxels";
 import { GROUP_INFO, orbit, type GroupId } from "@/lib/world/symmetry";
+import { keyOf } from "@/lib/world/prefs";
 
 export const TOTEM = { x: 16, z: 4, r: 12 };
 const GLB = worldAsset("props/totem.glb");
@@ -72,7 +73,7 @@ export function SymmetryTotem() {
       offEdit();
     };
   }, [base, lang]);
-  const info = g ? GROUP_INFO[g][lang === "vi" ? "vi" : "en"] : lang === "vi" ? "Totem Đối xứng · F để bật" : "Symmetry Totem · press F";
+  const info = g ? GROUP_INFO[g][lang === "vi" ? "vi" : "en"] : lang === "vi" ? `Totem Đối xứng · ${keyOf("interact")} để bật` : `Symmetry Totem · press ${keyOf("interact")}`;
   return (
     <group>
       <MagicCircle radius={TOTEM.r} position={[TOTEM.x + 0.5, base + 0.05, TOTEM.z + 0.5]} color={g ? "#9fe6ff" : "#8a8fb0"} color2="#ffd27a" intensity={g ? 0.5 : 0.18} spin={0.08} />

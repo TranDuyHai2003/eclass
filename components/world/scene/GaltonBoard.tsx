@@ -17,6 +17,7 @@ import { useWorld } from "../store";
 import { Label3D } from "../ui/Labels";
 import { useRoomProps } from "./roomProps";
 import { useGLTF } from "@react-three/drei";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/galton_board.glb");
 useGLTF.preload(GLB);
@@ -146,14 +147,14 @@ export function GaltonBoard() {
       </group>
       <group position={st("drop")} rotation-y={-GB_STATIONS.drop.b * RAD}>
         <primitive object={parts.button} />
-        <Label3D text={vi ? "Thả 240 viên (F)" : "Drop 240 balls (F)"} position={[0, 1.45, 0]} variant="small" maxDist={8} />
+        <Label3D text={vi ? `Thả 240 viên (${keyOf("interact")})` : `Drop 240 balls (${keyOf("interact")})`} position={[0, 1.45, 0]} variant="small" maxDist={8} />
       </group>
       <group position={st("tilt")} rotation-y={-GB_STATIONS.tilt.b * RAD}>
         <primitive object={parts.tilt} />
         <group ref={armRef} position={[0, 0.95, 0]}>
           <primitive object={parts.arm} position={[0, -0.95, 0]} />
         </group>
-        <Label3D text={vi ? `Nghiêng bảng: p = ${fmt(p)} (F)` : `Tilt: p = ${fmt(p)} (F)`} position={[0, 1.75, 0]} variant="small" maxDist={8} />
+        <Label3D text={vi ? `Nghiêng bảng: p = ${fmt(p)} (${keyOf("interact")})` : `Tilt: p = ${fmt(p)} (${keyOf("interact")})`} position={[0, 1.75, 0]} variant="small" maxDist={8} />
       </group>
     </group>
   );

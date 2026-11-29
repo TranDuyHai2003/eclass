@@ -17,6 +17,7 @@ import { registerAction } from "../actions";
 import { useWorld } from "../store";
 import { Label3D } from "../ui/Labels";
 import { useRoomProps } from "./roomProps";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/double_slit.glb");
 const GALTON = worldAsset("props/galton_board.glb");
@@ -219,7 +220,7 @@ export function DoubleSlit() {
       <Label3D text={`${count} ${vi ? "hạt" : "particles"} · d = ${fmt(d)} · ${vi ? "khoảng vân" : "fringe spacing"} ≈ ${fmt(fringeSpacing(d) * DS.W * 0.5)} m${det ? (vi ? " · ĐANG DÒ đường đi" : " · WHICH-PATH ON") : ""}`} position={[0, 0.72, DS.rScreen - 0.25]} variant="small" maxDist={12} />
       <group position={[DS.stations.detector.x, 0, DS.stations.detector.z]} rotation-y={Math.PI}>
         <primitive object={parts.padA} />
-        <Label3D text={vi ? `Máy dò đường đi: ${det ? "BẬT" : "TẮT"} (F)` : `Which-path detector: ${det ? "ON" : "OFF"} (F)`} position={[0, 1.45, 0]} variant="small" maxDist={8} />
+        <Label3D text={vi ? `Máy dò đường đi: ${det ? "BẬT" : "TẮT"} (${keyOf("interact")})` : `Which-path detector: ${det ? "ON" : "OFF"} (${keyOf("interact")})`} position={[0, 1.45, 0]} variant="small" maxDist={8} />
       </group>
       <group position={[DS.stations.gap.x, 0, DS.stations.gap.z]} rotation-y={Math.PI}>
         <primitive object={parts.padB} />

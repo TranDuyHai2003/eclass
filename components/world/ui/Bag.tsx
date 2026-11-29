@@ -12,6 +12,7 @@ import { useWorld } from "../store";
 import { useCombat } from "../combat/combat";
 import { MAT_DEFS, MAT_ORDER, RARITY_COLOR, WEAPON_DEFS, WEAPON_ORDER, equip, initBag, markSeen, useBag, usePickups, type MatId, type Rarity, type WeaponId } from "../combat/items";
 import { worldAsset } from "@/lib/world/avatars";
+import { fillKeys } from "@/lib/world/prefs";
 
 type L = { en: string; vi: string };
 const TX = {
@@ -30,7 +31,8 @@ const TX = {
 
 function useTx() {
   const lang = useWorld((s) => s.lang);
-  return (k: keyof typeof TX | L) => (typeof k === "string" ? TX[k] : k)[lang === "vi" ? "vi" : "en"];
+  // "{key:tune}"… trong ý tưởng vũ khí → phím đã đổi / ký hiệu tay cầm
+  return (k: keyof typeof TX | L) => fillKeys((typeof k === "string" ? TX[k] : k)[lang === "vi" ? "vi" : "en"]);
 }
 
 const art = (kind: "w" | "m", id: string) => worldAsset(`items/${kind}_${id}.webp`);

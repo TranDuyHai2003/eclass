@@ -149,8 +149,8 @@ export function Bazaar() {
       const s = useBazaar.getState();
       if (!Object.values(s.stamps).some(Boolean))
         bazaarHint(
-          "Chợ Xác Suất: mỗi quầy bày một trò may rủi — nhưng người hiểu xác suất luôn biết vụ nào nên nhận. Đến quầy nào cũng được, bấm F.",
-          "The Chance Bazaar: every stall offers a game of luck — but whoever understands probability knows which deals to take. Visit any stall and press F.",
+          "Chợ Xác Suất: mỗi quầy bày một trò may rủi — nhưng người hiểu xác suất luôn biết vụ nào nên nhận. Đến quầy nào cũng được, bấm {key:interact}.",
+          "The Chance Bazaar: every stall offers a game of luck — but whoever understands probability knows which deals to take. Visit any stall and press {key:interact}.",
         );
     }, 3500);
     return () => {

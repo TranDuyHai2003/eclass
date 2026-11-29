@@ -19,6 +19,7 @@ import { fxCast } from "../fx/SpellFx";
 import { SPELL_PALETTE, StableMatch, clamp01, easeInQuad, easeOutCubic, idealGlyph, tierFeedback } from "@/lib/world/spellFx";
 import { sfx } from "@/lib/world/sfx";
 import { worldAsset } from "@/lib/world/avatars";
+import { keyOf } from "@/lib/world/prefs";
 
 // rune 5 phép (public/world/fx/tex/spell_runes.png, 5 ô 256² xám — scripts/spell-fx-art.py): tải một lần, nhuộm màu phép một lần
 const RUNE_ORDER: SpellId[] = ["shield", "bolt", "vortex", "meteor", "wave"];
@@ -65,7 +66,7 @@ export function SigilButton({ onOpen }: { onOpen: () => void }) {
     return () => window.clearInterval(id);
   }, [spellAt]);
   return (
-    <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={onOpen} className="w-skill w-skill--sigil" style={{ width: "calc(var(--u) * 50px)", height: "calc(var(--u) * 50px)" }} aria-label="Sigil" title="Sigil (T)">
+    <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={onOpen} className="w-skill w-skill--sigil" style={{ width: "calc(var(--u) * 50px)", height: "calc(var(--u) * 50px)" }} aria-label="Sigil" title={`Sigil (${keyOf("sigil")})`}>
       <PenLine className="w-skill__icon" strokeWidth={2.2} />
       {left > 0 && (
         <>
@@ -73,7 +74,7 @@ export function SigilButton({ onOpen }: { onOpen: () => void }) {
           <span className="w-skill__num">{(left / 1000).toFixed(1)}</span>
         </>
       )}
-      <span className="w-key">T</span>
+      <span className="w-key">{keyOf("sigil")}</span>
     </motion.button>
   );
 }

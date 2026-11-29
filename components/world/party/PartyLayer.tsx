@@ -315,7 +315,7 @@ function ReviveButton() {
         >
           <HeartHandshake strokeWidth={2.4} />
           <span>{vi ? `Kéo ${rv.name || "bạn"} dậy` : `Revive ${rv.name || "friend"}`}</span>
-          <kbd>{vi ? "giữ F" : "hold F"}</kbd>
+          <kbd>{`${vi ? "giữ" : "hold"} ${keyOf("interact")}`}</kbd>
           <svg className="w-hold__ring" viewBox="0 0 100 100" aria-hidden preserveAspectRatio="none">
             <circle
               cx="50"

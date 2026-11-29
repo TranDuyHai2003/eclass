@@ -16,6 +16,7 @@ import { registerAction } from "../actions";
 import { useWorld } from "../store";
 import { Label3D } from "../ui/Labels";
 import { useRoomProps } from "./roomProps";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/hypercube_projector.glb");
 useGLTF.preload(GLB);
@@ -110,8 +111,8 @@ export function HypercubeHolo() {
       <Label3D
         text={
           vi
-            ? `Siêu khối · quay trong mặt ${pl.id}${pl.w ? " — mặt chứa w: khối trong lộn ra ngoài (bất khả trong 3D)" : ""} · F đổi mặt`
-            : `Tesseract · rotating in the ${pl.id} plane${pl.w ? " — a w-plane: the inner cube turns inside-out" : ""} · F to change`
+            ? `Siêu khối · quay trong mặt ${pl.id}${pl.w ? " — mặt chứa w: khối trong lộn ra ngoài (bất khả trong 3D)" : ""} · ${keyOf("interact")} đổi mặt`
+            : `Tesseract · rotating in the ${pl.id} plane${pl.w ? " — a w-plane: the inner cube turns inside-out" : ""} · ${keyOf("interact")} to change`
         }
         position={[0, 3.25, 0]}
         variant="small"

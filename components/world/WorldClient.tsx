@@ -16,7 +16,10 @@ import { fpsBounds, superSample, viewTier } from "@/lib/world/gfxPresets";
 import { RenderTools } from "./ui/RenderTools";
 import { QolLayer, qolToast } from "./ui/Qol";
 import { usePrefs } from "./ui/prefs";
-import { useTransit } from "./ui/transit";
+// nạp sớm: cài lớp chuyển phím (đổi phím) trước mọi bộ nghe phím khác + tay cầm
+import { useInputBridge } from "./input/useInputBridge";
+import { transitBusy, useTransit } from "./ui/transit";
+import { UiGuard } from "./ui/UiGuard";
 import { toggleScope } from "./scope";
 import { ToneMappingMode, type BloomEffect } from "postprocessing";
 import * as THREE from "three";
@@ -67,7 +70,7 @@ import { openBabelUi } from "./scene/babelState";
 import { Siren } from "./scene/Siren";
 import { ForgeOverlay } from "./scene/Forge";
 import { HoloConsole } from "./ui/HoloConsole";
-import { WormholeTravel } from "./ui/WormholeTravel";
+import { TRAVEL_MS, WormholeTravel } from "./ui/WormholeTravel";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { PerfProbe } from "./fx/PerfProbe";
 import { HUB_SUN } from "./scene/HubPlaza";
@@ -176,6 +179,12 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     return useTransit.subscribe(upd);
   }, [scene, started]);
   const root = useRef<HTMLDivElement>(null);
+  // đang chuyển cảnh → .w-root.is-travel: mọi nút / cần điều khiển / canvas không nhận chạm (trừ màn chờ) — hud.css
+  useEffect(() => {
+    const upd = () => root.current?.classList.toggle("is-travel", transitBusy());
+    upd();
+    return useTransit.subscribe(upd);
+  }, [webgl]);
 
   // Gắn ngôn ngữ hiện tại vào mọi lời gọi server
   const api = useMemo<WorldApi>(
@@ -222,10 +231,17 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   }, [lang, api]);
 
   useKeyboard();
+  useInputBridge();
 
   function go(next: SceneId) {
     if (travel) return;
     sfx.circle();
+    // khoá thao tác suốt chuyến đi: dừng bước, nhả đòn / ngắm (không đánh / đi tiếp ở thế giới cũ sau lớp đường hầm)
+    useWorld.setState({ input: { x: 0, y: 0, run: false } });
+    // khoá ngay (không đợi WormholeTravel gắn xong ~1 khung hình nặng): phím bấm trong khoảng đó từng làm đi / nhảy tiếp
+    useTransit.setState({ travelTo: next, travelEnd: performance.now() + TRAVEL_MS });
+    attackUp();
+    endAim(false);
     setTravel({ from: useWorld.getState().scene, to: next });
   }
   // DEV: móc kiểm thử chuyến đi lỗ sâu
@@ -303,7 +319,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   });
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if (isTyping(e)) return;
+      // đang bay lỗ sâu / màn chờ: không tương tác / đánh / nhảy (thế giới cũ đang bị che, thế giới mới chưa hiện)
+      if (isTyping(e) || transitBusy()) return;
       const k = e.key.toLowerCase();
       // Enter: mở ô chat khi máy chủ có chat (chat/SocialLayer.tsx); máy chủ cũ / tắt chat → vẫn là "tương tác" ở Quảng trường
       // F đang dùng để kéo bạn cùng tổ dậy (party/PartyLayer.tsx) → không "tương tác"
@@ -336,7 +353,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     // Đánh được cả khi CHƯA khoá chuột (bấm thẳng lên màn chơi) — trước đây chưa khoá / vừa Esc thì mọi cú bấm bị bỏ.
     // (Thế giới khối tự xử lý: đánh quái trước mặt, không thì phá khối.)
     const click = (e: MouseEvent) => {
-      if (useWorld.getState().scene === "expanse") return;
+      if (useWorld.getState().scene === "expanse" || transitBusy()) return;
       if (!document.pointerLockElement && !(e.target instanceof HTMLCanvasElement)) return;
       if (e.button === 2) {
         if (curWeapon().id === "bow") startAim();
@@ -390,6 +407,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   async function start() {
     sfx.chime(0);
     setStarted(true);
+    // màn chờ "lên dây" ngay (LoadingScreen tự hạ về idle nếu không cần) — không có khe hở để thông báo chạy hết giờ sau màn chờ
+    useTransit.setState({ started: true, load: useTransit.getState().load === "shown" ? "shown" : "armed" });
     // thẻ chương của thế giới đầu tiên — tự chờ màn chờ tắt rồi mới hiện
     setTitle({ id: useWorld.getState().scene, at: performance.now() });
     await enterFullscreen(root.current);
@@ -543,38 +562,50 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           )}
         </Canvas>
 
-        <LabelLayer />
+        <UiGuard name="labels" resetKey={scene}>
+          <LabelLayer />
+        </UiGuard>
         <Hud onInteract={interact} readOnly={readOnly} rootRef={root} onFullscreen={() => (document.fullscreenElement ? document.exitFullscreen().catch(() => {}) : enterFullscreen(root.current))} />
         {/* phím tắt chung, chế độ chụp ảnh, bảng phím, hướng dẫn, Cài đặt, bảng hiệu năng (ui/Qol.tsx) */}
         <QolLayer rootRef={root} started={started} />
         {/* giao tiếp an toàn: ô chat, chat nhanh, ping, bong bóng (coop-chat § 1) */}
-        <SocialLayer started={started} />
+        <UiGuard name="social" resetKey={scene}>
+          <SocialLayer started={started} />
+        </UiGuard>
         {/* tổ đội khám phá cùng nhau (coop-chat § 2) — chỉ hiện khi server có "party" */}
         <PartyLayer started={started} />
-        {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
-        {scene === "study" && <StudyPanel />}
-        <VaultUi />
-        {scene === "torus" && <TorusUi />}
-        {scene === "coast" && <CoastUi />}
-        {scene === "bazaar" && <BazaarUi />}
-        {overlay === "museum" && <MuseumOverlay onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "characters" && <CharacterOverlay onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "wonder" && <WonderOverlay onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "emotes" && <EmoteOverlay onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "forge" && <ForgeOverlay onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "console" && <HoloConsole onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "babel" && <BabelUI />}
-        {overlay === "hilbert" && <HilbertPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "guide" && <GuideBook onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "cave" && <CavePanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "monty" && <MontyPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "theseus" && <TheseusPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "maxwell" && <MaxwellPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "croom" && <ChineseRoomPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "paradox" && <ParadoxPanel onClose={() => useWorld.setState({ overlay: null })} />}
-        {overlay === "battle" && battleKc && <BattleOverlay kc={battleKc as KcId} onClose={() => useWorld.setState({ overlay: null, battleKc: null })} />}
-        <QuestDone />
-        <DialogueOverlay />
+        {/* UI riêng của khu: lỗi chỉ ẩn phần đó (đổi khu = thử lại) — ui/UiGuard.tsx */}
+        <UiGuard name="realm-ui" resetKey={scene}>
+          {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
+          {scene === "study" && <StudyPanel />}
+          <VaultUi />
+          {scene === "torus" && <TorusUi />}
+          {scene === "coast" && <CoastUi />}
+          {scene === "bazaar" && <BazaarUi />}
+        </UiGuard>
+        {/* bảng phủ: lỗi → đóng bảng (không sập cả màn chơi); mở lại = thử lại */}
+        <UiGuard name="overlay" resetKey={overlay} onError={() => useWorld.setState({ overlay: null, battleKc: null })}>
+          {overlay === "museum" && <MuseumOverlay onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "characters" && <CharacterOverlay onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "wonder" && <WonderOverlay onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "emotes" && <EmoteOverlay onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "forge" && <ForgeOverlay onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "console" && <HoloConsole onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "babel" && <BabelUI />}
+          {overlay === "hilbert" && <HilbertPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "guide" && <GuideBook onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "cave" && <CavePanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "monty" && <MontyPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "theseus" && <TheseusPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "maxwell" && <MaxwellPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "croom" && <ChineseRoomPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "paradox" && <ParadoxPanel onClose={() => useWorld.setState({ overlay: null })} />}
+          {overlay === "battle" && battleKc && <BattleOverlay kc={battleKc as KcId} onClose={() => useWorld.setState({ overlay: null, battleKc: null })} />}
+        </UiGuard>
+        <UiGuard name="story" resetKey={scene}>
+          <QuestDone />
+          <DialogueOverlay />
+        </UiGuard>
         <SceneWipe show={fade} kind={wipeKind} />
         {travel && (
           <WormholeTravel
@@ -588,11 +619,19 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           />
         )}
         {started && <LoadingScreen armKey={`${scene}|${avatarId}`} scene={scene} />}
-        {started && <ZoneMusic />}
-        <AreaTitle title={title} />
+        {started && (
+          <UiGuard name="music" resetKey={scene}>
+            <ZoneMusic />
+          </UiGuard>
+        )}
+        <UiGuard name="area-title" resetKey={title?.at}>
+          <AreaTitle title={title} />
+        </UiGuard>
         <Joystick />
-        {scene === "expanse" && !overlay && <VoxelHud />}
-        {scene === "expanse" && overlay === "craft" && <CraftPanel />}
+        <UiGuard name="voxel-ui" resetKey={`${scene}|${overlay}`}>
+          {scene === "expanse" && !overlay && <VoxelHud />}
+          {scene === "expanse" && overlay === "craft" && <CraftPanel />}
+        </UiGuard>
         {!started && (
           <StartScreen
             onStart={start}
@@ -719,6 +758,11 @@ function useKeyboard() {
   useEffect(() => {
     const keys = new Set<string>();
     const update = () => {
+      // đang chuyển cảnh: đứng yên (phím giữ qua cổng tự lặp lại → đi tiếp ngay khi tới nơi)
+      if (transitBusy()) {
+        useWorld.setState({ input: { x: 0, y: 0, run: false } });
+        return;
+      }
       const x = (keys.has("d") || keys.has("arrowright") ? 1 : 0) - (keys.has("a") || keys.has("arrowleft") ? 1 : 0);
       const y = (keys.has("w") || keys.has("arrowup") ? 1 : 0) - (keys.has("s") || keys.has("arrowdown") ? 1 : 0);
       useWorld.setState({ input: { x, y, run: keys.has("shift") } });
@@ -758,7 +802,7 @@ function Joystick() {
   if (!touch || overlay === "battle" || overlay === "museum" || overlay === "characters") return null;
   const R = 46;
   const move = (e: React.PointerEvent) => {
-    if (active.current !== e.pointerId || !base.current) return;
+    if (active.current !== e.pointerId || !base.current || transitBusy()) return;
     const r = base.current.getBoundingClientRect();
     let dx = e.clientX - (r.left + r.width / 2);
     let dy = e.clientY - (r.top + r.height / 2);

@@ -98,6 +98,7 @@ import { isSwimming, swimVy, wadeFactor } from "@/lib/world/swim";
 import type { CreatureView } from "@/lib/world/service";
 import { PREFS } from "../ui/prefs";
 import { lookDelta } from "@/lib/world/prefs";
+import { setPadLook } from "../input/look";
 import { Grapple } from "../grapple/Grapple";
 import { ROPE, ropeDrive } from "../grapple/rope";
 import { yankDrive } from "../grapple/yank";
@@ -300,6 +301,8 @@ export function Player({
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
     el.addEventListener("wheel", wheel, { passive: true });
+    // cần phải tay cầm (input/gamepad.ts) xoay máy theo cùng đường với chuột (bánh xe ping mở: đứng yên như chuột)
+    const unpad = setPadLook((dx, dy, k) => !WHEEL.open && rotate(dx, dy, k));
     // Mở bảng / lớp phủ → nhả chuột
     const unsub = useWorld.subscribe((st, prev) => {
       if (st.overlay && !prev.overlay && document.pointerLockElement) document.exitPointerLock();
@@ -310,6 +313,7 @@ export function Player({
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       el.removeEventListener("wheel", wheel);
+      unpad();
       unsub();
     };
   }, [gl]);

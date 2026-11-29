@@ -62,6 +62,16 @@ export function AreaTitle({ title }: { title: { id: string; at: number } | null 
     const id = window.setInterval(() => tryShow() && window.clearInterval(id), 100);
     return () => window.clearInterval(id);
   }, [title]);
+  // báo thẻ chương đang hiện (thẻ hướng dẫn nhường chỗ — hai thẻ cùng giữa màn hình chồng lên nhau)
+  useEffect(() => {
+    if (show?.big) {
+      useTransit.setState({ chap: true });
+      return;
+    }
+    // đợi thẻ chương mờ hẳn (0,5 s) rồi mới trả chỗ — không hai thẻ mờ chồng lên nhau
+    const id = window.setTimeout(() => useTransit.setState({ chap: false }), 520);
+    return () => window.clearTimeout(id);
+  }, [show]);
   // tự tắt; phím / chạm bất kỳ = bỏ qua (không nuốt sự kiện — người chơi vẫn đi / đánh được ngay)
   useEffect(() => {
     if (!show) return;

@@ -191,8 +191,8 @@ export const MOVESETS: Record<string, Moveset> = {
 MOVESETS.lance = {
   style: S("Giáo Sin — đâm phóng sóng, đỉnh sóng ×1,5", "Sine lance — wave thrusts, crests hit ×1.5"),
   tip: S(
-    "Đỉnh sóng nằm ở s = λ/4, 3λ/4… (chấm sáng trên đất): đổi λ (X) cho đỉnh rơi đúng quái. Giữ chuột để tăng biên độ A rồi thả. Thả sóng thứ hai đúng sau một chu kỳ T (kim pha ở đỉnh) → hai sóng cùng pha cộng lại; lệch nửa chu kỳ → triệt tiêu.",
-    "Crests sit at s = λ/4, 3λ/4… (glowing dots on the ground): change λ (X) so a crest lands on the foe. Hold to raise the amplitude A, then release. Release a second wave exactly one period T later (phase needle at the top) → in phase, they add up; half a period off → they cancel.",
+    "Đỉnh sóng nằm ở s = λ/4, 3λ/4… (chấm sáng trên đất): đổi λ ({key:tune}) cho đỉnh rơi đúng quái. Giữ chuột để tăng biên độ A rồi thả. Thả sóng thứ hai đúng sau một chu kỳ T (kim pha ở đỉnh) → hai sóng cùng pha cộng lại; lệch nửa chu kỳ → triệt tiêu.",
+    "Crests sit at s = λ/4, 3λ/4… (glowing dots on the ground): change λ ({key:tune}) so a crest lands on the foe. Hold to raise the amplitude A, then release. Release a second wave exactly one period T later (phase needle at the top) → in phase, they add up; half a period off → they cancel.",
   ),
   chain: [
     { name: S("Đâm sin", "Sine thrust"), clip: "Punch_Jab", from: 0, to: 0.5, speed: 1.2, lunge: 0.4, pose: "slash", hits: [{ t: 0.13, mul: 1.0, shape: { k: "sine", len: 3.6, packet: "chain" } }] },

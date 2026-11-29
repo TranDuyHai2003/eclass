@@ -21,6 +21,7 @@ import { suggestSeat } from "@/lib/world/studyRoom";
 import { occupiedSeats, presence, saveStats, savePrefs, setFocus, stand, useStudy, type Ambient } from "../scene/study/studyState";
 import { setAmbient } from "../scene/study/studyAudio";
 import { sfx } from "@/lib/world/sfx";
+import { keyOf } from "@/lib/world/prefs";
 
 const CSS = `
 .w-study{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + var(--u,1)*58px);z-index:25;width:min(86vw,calc(var(--u,1)*360px));color:#f6ead0;font-family:var(--font-bvp),system-ui,sans-serif;pointer-events:auto}
@@ -298,12 +299,12 @@ export function StudyPanel() {
                     </label>
                     {seat === null ? (
                       <Hint id="study-sit" icon={BookOpen} className="mt-2">
-                        {T("Đi tới một ghế trống, bấm F để ngồi học.", "Walk to a free chair and press F to sit.")}
+                        {T(`Đi tới một ghế trống, bấm ${keyOf("interact")} để ngồi học.`, `Walk to a free chair and press ${keyOf("interact")} to sit.`)}
                         {hint !== null ? T(` Gợi ý: chỗ ${hint + 1}.`, ` Suggested: seat ${hint + 1}.`) : ""}
                       </Hint>
                     ) : (
                       <p className="w-study__muted mt-2">
-                        {T("Cất điện thoại ra xa, bật Không làm phiền. Bước đi hoặc bấm F để đứng dậy.", "Put your phone away, turn on Do Not Disturb. Move or press F to stand up.")}{" "}
+                        {T(`Cất điện thoại ra xa, bật Không làm phiền. Bước đi hoặc bấm ${keyOf("interact")} để đứng dậy.`, `Put your phone away, turn on Do Not Disturb. Move or press ${keyOf("interact")} to stand up.`)}{" "}
                         <button type="button" className="underline" onClick={() => stand()}>
                           {T("Đứng dậy", "Stand up")}
                         </button>

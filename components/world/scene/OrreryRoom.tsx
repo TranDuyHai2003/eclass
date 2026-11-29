@@ -21,6 +21,7 @@ import { useWorld } from "../store";
 import { Label3D } from "../ui/Labels";
 import { ROOM_U } from "./roomUniforms";
 import { useRoomProps } from "./roomProps";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/orrery_room.glb");
 useGLTF.preload(GLB);
@@ -314,7 +315,7 @@ export function OrreryRoom() {
         <group ref={lever} position-y={1.06}>
           <primitive object={res.leverArm} />
         </group>
-        <Label3D text={vi ? "Cần gạt thời gian ×1 … ×10⁶ (F)" : "Time lever ×1 … ×10⁶ (F)"} position={[0, 2.0, 0]} variant="small" maxDist={9} />
+        <Label3D text={vi ? `Cần gạt thời gian ×1 … ×10⁶ (${keyOf("interact")})` : `Time lever ×1 … ×10⁶ (${keyOf("interact")})`} position={[0, 2.0, 0]} variant="small" maxDist={9} />
       </group>
       {/* núm tâm sai */}
       <group name="orr_dial" position={[ORR.cx + dlx, 0, dlz]}>
@@ -322,7 +323,7 @@ export function OrreryRoom() {
         <group ref={needle} position-y={1.12}>
           <primitive object={res.needle} />
         </group>
-        <Label3D text={vi ? "Núm tâm sai e (F)" : "Eccentricity dial e (F)"} position={[0, 1.7, 0]} variant="small" maxDist={9} />
+        <Label3D text={vi ? `Núm tâm sai e (${keyOf("interact")})` : `Eccentricity dial e (${keyOf("interact")})`} position={[0, 1.7, 0]} variant="small" maxDist={9} />
       </group>
       {/* bảng số T²/a³ trên tường đông */}
       <group position={[ORR.cx + ORR.r - 0.6, 2.7, 0]}>

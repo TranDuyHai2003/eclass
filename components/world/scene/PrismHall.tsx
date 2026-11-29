@@ -85,6 +85,7 @@ import { usePdxStyle } from "./VoidHybrid";
 import { PROP_U, ROOM_U } from "./roomUniforms";
 import { worldAsset } from "@/lib/world/avatars";
 import { useGLTF } from "@react-three/drei";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/prism_hall.glb");
 useGLTF.preload(GLB);
@@ -1251,8 +1252,8 @@ function writeReadouts(els: Record<string, HTMLDivElement | null>, vi: boolean, 
     const st =
       s < 0
         ? vi
-          ? "Ảnh dư: bấm F, nhìn chấm giữa lá cờ 15 giây, ĐỪNG chớp."
-          : "Afterimage: press F, stare at the dot for 15 s, DON'T blink."
+          ? `Ảnh dư: bấm ${keyOf("interact")}, nhìn chấm giữa lá cờ 15 giây, ĐỪNG chớp.`
+          : `Afterimage: press ${keyOf("interact")}, stare at the dot for 15 s, DON'T blink.`
         : s < 15
           ? vi
             ? `Nhìn chăm chú… ${Math.ceil(15 - s)} s`

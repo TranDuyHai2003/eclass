@@ -53,8 +53,8 @@ export function swept() {
     );
   else if (n >= 4 && n % 2 === 0)
     coastHint(
-      "Gợi ý: doi cát cao −0,9 m, bạn lội được khi nước sâu dưới 0,62 m — tức mực nước dưới −0,28 m, khoảng 18 s mỗi chu kỳ 48 s. Bắt đầu chạy (giữ Shift) ngay khi thước báo \"qua được\".",
-      "Hint: the sandbar is at −0.9 m and you can wade while the water is under 0.62 m deep — sea level below −0.28 m, about 18 s of every 48 s. Start running (hold Shift) as soon as the gauge says \"passable\".",
+      "Gợi ý: doi cát cao −0,9 m, bạn lội được khi nước sâu dưới 0,62 m — tức mực nước dưới −0,28 m, khoảng 18 s mỗi chu kỳ 48 s. Bắt đầu chạy (giữ {key:dodge}) ngay khi thước báo \"qua được\".",
+      "Hint: the sandbar is at −0.9 m and you can wade while the water is under 0.62 m deep — sea level below −0.28 m, about 18 s of every 48 s. Start running (hold {key:dodge}) as soon as the gauge says \"passable\".",
     );
 }
 

@@ -410,7 +410,7 @@ export const DIALOGUES: Record<string, Line[]> = {
     { who: "diep", text: { en: "When its halo blazes, strike. When it fades, wait. Count the beat — three seconds per cycle.", vi: "Khi vầng sáng bừng lên thì đánh. Khi nó mờ đi thì chờ. Đếm nhịp — ba giây một chu kỳ." } },
   ],
   sigil: [
-    { who: "diep", text: { en: "Magic here is written, not shouted. Press T and draw a curve — the curve IS the spell.", vi: "Phép thuật ở đây được viết ra, không phải hô lên. Bấm T và vẽ một đường cong — chính đường cong là câu thần chú." } },
+    { who: "diep", text: { en: "Magic here is written, not shouted. Press {key:sigil} and draw a curve — the curve IS the spell.", vi: "Phép thuật ở đây được viết ra, không phải hô lên. Bấm {key:sigil} và vẽ một đường cong — chính đường cong là câu thần chú." } },
     { who: "diep", text: { en: "A circle wards you. A parabola calls a falling star. The more exact your curve, the stronger the spell.", vi: "Đường tròn che chắn bạn. Parabol gọi một ngôi sao rơi. Đường cong càng chuẩn, phép càng mạnh." } },
   ],
   euler: [

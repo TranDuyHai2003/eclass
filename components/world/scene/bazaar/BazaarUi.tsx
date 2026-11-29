@@ -6,6 +6,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useWorld } from "../../store";
+import { keyOf } from "@/lib/world/prefs";
 import {
   CHEST_GOLD,
   DAYS,
@@ -661,8 +662,8 @@ function SlimePanel({ vi }: { vi: boolean }) {
       </p>
       <p className="text-white/85">
         {vi
-          ? `Mỗi slime nhảy ${st.dice} bước, mỗi bước dài bằng một mặt xúc xắc (1–6), rồi dừng ở ô = TỔNG. Đứng trên đường ray, bấm F để cắm lưới. Cần chọn chỗ bắt được ≥ ${pct(need, vi, 1)} số slime (tính theo xác suất, không theo may).`
-          : `Each slime hops ${st.dice} time${st.dice > 1 ? "s" : ""}, each hop as long as a die face (1–6), and stops on tile = the SUM. Stand on the track and press F to plant a net. Pick tiles that catch ≥ ${pct(need, vi, 1)} of slimes (by probability, not luck).`}
+          ? `Mỗi slime nhảy ${st.dice} bước, mỗi bước dài bằng một mặt xúc xắc (1–6), rồi dừng ở ô = TỔNG. Đứng trên đường ray, bấm ${keyOf("interact")} để cắm lưới. Cần chọn chỗ bắt được ≥ ${pct(need, vi, 1)} số slime (tính theo xác suất, không theo may).`
+          : `Each slime hops ${st.dice} time${st.dice > 1 ? "s" : ""}, each hop as long as a die face (1–6), and stops on tile = the SUM. Stand on the track and press ${keyOf("interact")} to plant a net. Pick tiles that catch ≥ ${pct(need, vi, 1)} of slimes (by probability, not luck).`}
       </p>
       <p>
         {vi ? "Lưới: " : "Nets: "}

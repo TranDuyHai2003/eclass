@@ -549,20 +549,22 @@ export function LoadingScreen({ armKey, scene }: { armKey: string; scene: string
         }
         return;
       }
-      const stage = snap.stage;
+      if (snap.ready && !s.readyAt && s.disp >= 0.999) s.readyAt = now;
+      // nhãn không "nhảy lùi" (Sẵn sàng → Ổn định khung hình 0/4 → Sẵn sàng): chỉ ghi "Sẵn sàng" khi đã chốt mở thế giới;
+      // trước đó giữ ở bước khung hình (đầy) trong lúc thanh chạy nốt
+      const stage = s.readyAt ? "ready" : snap.stage === "ready" ? "settle" : snap.stage;
       const detail =
         stage === "assets" && total > 0
           ? `${p.item ? kindOf(p.item, vi) + " · " : ""}${Math.min(loaded, total)}/${total}`
           : stage === "build" && build
             ? `${build.done}/${build.need} chunk`
             : stage === "settle"
-              ? `${Math.min(LOAD_SIG.stable, STABLE_FRAMES)}/${STABLE_FRAMES}`
+              ? `${snap.ready ? STABLE_FRAMES : Math.min(LOAD_SIG.stable, STABLE_FRAMES)}/${STABLE_FRAMES}`
               : "";
       const cur = stage === "ready" ? STAGES.length : STAGES.indexOf(stage);
       const done = STAGES.filter((_, k) => k < cur);
       setInfo((o) => (o.stage === stage && o.detail === detail ? o : { stage, done, detail }));
       setSlow(!snap.ready && now - s.shownAt > 12000);
-      if (snap.ready && !s.readyAt && s.disp >= 0.999) s.readyAt = now;
       // giữ khung "hội tụ" sạch một nhịp cho mắt kịp thấy, rồi mở ra thế giới
       if (s.readyAt && now - s.readyAt > 420 && now - s.shownAt > 1400) {
         setShow(false);

@@ -11,6 +11,7 @@ import { PREFS } from "../ui/prefs";
 import { fxReducedMotion } from "./fxClock";
 import { PUFF, emitDustRing, emitPuff } from "./Puffs";
 import { vfxRand } from "@/lib/world/vfxRng";
+import { padRumble } from "../input/rumble";
 
 export const JUMP = newJumpFeel();
 /** jumpAt / landAt / landPow: co giãn nhân vật; dashAt: đẩy FOV */
@@ -19,10 +20,13 @@ export const FEEL = { jumpAt: -1e9, landAt: -1e9, landPow: 0, dashAt: -1e9 };
 let lastBuzz = 0;
 /** rung điện thoại (bỏ qua nếu tắt, máy không hỗ trợ, hoặc vừa rung < 60 ms trước) */
 export function buzz(pattern: number | readonly number[]) {
-  if (!PREFS.vibrate || typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+  if (!PREFS.vibrate || typeof navigator === "undefined") return;
   const now = performance.now();
   if (now - lastBuzz < 60) return;
   lastBuzz = now;
+  // đang chơi bằng tay cầm → rung tay cầm (cùng công tắc "Rung")
+  padRumble(pattern);
+  if (typeof navigator.vibrate !== "function") return;
   try {
     navigator.vibrate(typeof pattern === "number" ? pattern : [...pattern]);
   } catch {}

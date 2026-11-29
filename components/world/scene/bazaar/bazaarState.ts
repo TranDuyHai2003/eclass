@@ -35,6 +35,7 @@ import {
 import { sfx } from "@/lib/world/sfx";
 import { unlockNote } from "../../story/quest";
 import { addMat } from "../../combat/items";
+import { fillKeys } from "@/lib/world/prefs";
 
 const KEY = "world.bazaar";
 
@@ -161,7 +162,8 @@ export function bazaarHint(
   en: string,
   kind: BazaarHint["kind"] = "info",
 ) {
-  useBazaar.setState({ hint: { vi, en, kind, at: performance.now() } });
+  // "{key:interact}" → phím đã đổi / ký hiệu tay cầm
+  useBazaar.setState({ hint: { vi: fillKeys(vi), en: fillKeys(en), kind, at: performance.now() } });
 }
 
 let seedCounter = (Date.now() >>> 0) % 1_000_000;
@@ -400,8 +402,8 @@ export function releaseSlimes() {
   const st = SLIME_STAGES[s.slimeStage];
   if (!s.nets.length) {
     bazaarHint(
-      "Cắm lưới trước đã: đứng trên một ô của đường ray rồi bấm F.",
-      "Plant a net first: stand on a tile of the track and press F.",
+      "Cắm lưới trước đã: đứng trên một ô của đường ray rồi bấm {key:interact}.",
+      "Plant a net first: stand on a tile of the track and press {key:interact}.",
       "warn",
     );
     return;

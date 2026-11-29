@@ -8,6 +8,7 @@
  */
 import { create } from "zustand";
 import { DEFAULT_PREFS, sanitizePrefs, type Prefs } from "@/lib/world/prefs";
+import { setLiveBinds } from "@/lib/world/keymap";
 import { FX_PREFS } from "../fx/fxClock";
 
 const KEY = "world.prefs";
@@ -40,7 +41,8 @@ function load(): Prefs {
 export const usePrefs = create<PrefsStore>(() => ({ ...load(), photo: false, photoFov: 45, photoDof: true, photoFreeze: false, help: false, tut: -1, settings: null }));
 
 /** bản đọc nhanh mỗi khung (không qua getState trong vòng lặp nóng) */
-export const PREFS = { sens: 1, invertY: false, fov: 45, photo: false, photoFov: 45, hidden: false, chat: true, bubbles: true, vibrate: true };
+export const PREFS = { sens: 1, invertY: false, fov: 45, photo: false, photoFov: 45, hidden: false, chat: true, bubbles: true, vibrate: true, padDead: DEFAULT_PREFS.padDead };
+let liveKeys: Prefs["keys"] | null = null;
 function sync(s: PrefsStore) {
   PREFS.sens = s.sens;
   PREFS.invertY = s.invertY;
@@ -51,6 +53,12 @@ function sync(s: PrefsStore) {
   PREFS.chat = s.chat;
   PREFS.bubbles = s.bubbles;
   PREFS.vibrate = s.vibrate;
+  PREFS.padDead = s.padDead;
+  // phím đã đổi → lớp chuyển phím + gợi ý phím (lib/world/keymap.ts)
+  if (s.keys !== liveKeys) {
+    liveKeys = s.keys;
+    setLiveBinds(s.keys);
+  }
   FX_PREFS.shake = s.shake;
   FX_PREFS.flash = s.flash;
   FX_PREFS.flicker = s.flicker;

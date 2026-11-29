@@ -16,6 +16,7 @@ import { registerAction } from "../actions";
 import { useWorld } from "../store";
 import { Label3D } from "../ui/Labels";
 import { useRoomProps } from "./roomProps";
+import { keyOf } from "@/lib/world/prefs";
 
 const GLB = worldAsset("props/lissajous_harp.glb");
 useGLTF.preload(GLB);
@@ -125,7 +126,7 @@ export function LissajousHarp() {
         {beams.map((m, k) => (
           <primitive key={k} object={m} position={[LH.xs[k], 0.58 + (LH.topY - 0.36 - 0.58) / 2, 0]} />
         ))}
-        <Label3D text={vi ? "Đàn laser Lissajous · đứng vào một tia, bấm F" : "Lissajous laser harp · stand in a beam, press F"} position={[0, 1.15, -0.4]} variant="small" maxDist={10} />
+        <Label3D text={vi ? `Đàn laser Lissajous · đứng vào một tia, bấm ${keyOf("interact")}` : `Lissajous laser harp · stand in a beam, press ${keyOf("interact")}`} position={[0, 1.15, -0.4]} variant="small" maxDist={10} />
       </group>
       <group position={[0, LH.frameY, LH.frameR]}>
         <primitive object={parts.frame} />

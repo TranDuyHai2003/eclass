@@ -1,0 +1,34 @@
+/* Điều khiển: tay cầm (vòng tiêu điểm khi đi menu bằng D-pad) + bảng đổi phím trong Cài đặt › Điều khiển */
+.is-pad .w-root :focus,
+.is-pad .w-set :focus,
+.is-pad .w-help :focus {
+  outline: 2px solid #9fe6ff !important;
+  outline-offset: 2px;
+}
+
+/* trang con Phím / Tay cầm: cột dọc, lưới chia trang lấp phần còn lại (không cuộn) */
+.w-set__body--ctlsub { display: flex !important; flex-direction: column; gap: 6px; }
+.w-set__body--ctlsub > .w-c { flex: none; height: 40px; }
+.w-ctl__bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px !important; font-size: 12px; font-weight: 800; }
+.w-ctl__msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #9fe6ff; }
+.w-ctl__msg.is-warn { color: #ffd27a; }
+.w-ctl__btn { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px !important; border-radius: 99px !important; font-size: 11.5px !important; font-weight: 900; color: #f6f1e4 !important; background: rgba(255, 255, 255, 0.1) !important; }
+.w-ctl__btn svg { width: 14px; height: 14px; }
+.w-ctl__btn:disabled { opacity: 0.4; }
+.w-ctl__grid { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.w-ctl__grid .w-pgrid { flex: 1; min-height: 0; }
+
+.w-kb { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 6px 0 10px !important; border-radius: 10px !important; background: rgba(255, 255, 255, 0.04); }
+.w-kb.is-cap { box-shadow: inset 0 0 0 2px #9fe6ff; }
+.w-kb__lab { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 800; }
+.w-kb__key { flex: none; min-width: 54px; max-width: 46%; padding: 4px 8px !important; border-radius: 8px !important; font-size: 12px !important; font-weight: 900; font-family: ui-monospace, monospace; color: #12162b !important; background: #ecd7a9 !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-kb__key.is-mod { background: #9fe6ff !important; }
+.w-kb.is-cap .w-kb__key { color: #9fe6ff !important; background: rgba(0, 0, 0, 0.35) !important; animation: pulse 1.2s infinite; }
+.w-kb__reset { flex: none; display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 99px !important; color: rgba(255, 255, 255, 0.6) !important; background: transparent !important; }
+.w-kb__reset svg { width: 14px; height: 14px; }
+.w-kb__reset:hover { color: #12162b !important; background: #ffd27a !important; }
+.w-kb__glyph { flex: none; min-width: 34px; padding: 3px 6px !important; border-radius: 99px !important; text-align: center; font-size: 12px; font-weight: 900; color: #12162b; background: #9fe6ff; }
+/* màn dọc: dòng chọn trang con (nhãn trên, nút dưới) cao hơn */
+@media (orientation: portrait) {
+  .w-set__body--ctlsub > .w-c--full { height: auto; min-height: 64px; }
+}

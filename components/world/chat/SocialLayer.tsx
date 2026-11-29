@@ -15,6 +15,7 @@ import { useWorld } from "../store";
 import { usePrefs } from "../ui/prefs";
 import { qolToast } from "../ui/Qol";
 import { HoldButton } from "../ui/HoldButton";
+import { useEscLayer } from "../ui/escStack";
 import { BUBBLES, PINGS, muteToggle, reportMsg, sayToast, sendPing, sendQuick, sendText, setChatOn, useSocial } from "./social";
 import { SOCIAL_DOM } from "./SocialProjector";
 import { WHEEL } from "./wheelState";
@@ -238,6 +239,8 @@ function ChatBox({ touch }: { touch: boolean }) {
     useSocial.setState({ open: false });
     input.current?.blur();
   };
+  // Esc đóng ô chat cả khi không có ô gõ (khách) / ô gõ không được chọn — đang gõ thì ô gõ tự xử lý Esc (ui/escStack.ts)
+  useEscLayer(open, close);
   const send = () => {
     if (sendText(tab, text)) setText("");
   };
@@ -317,7 +320,7 @@ function ChatBox({ touch }: { touch: boolean }) {
           </li>
         ))}
       </ol>
-      {!open && !touch && caps.chat && <p className="w-chat__hint">{vi ? `Enter: chat · giữ ${keyOf("quick")}: chat nhanh · giữ ${keyOf("ping")}: ping` : `Enter: chat · hold ${keyOf("quick")}: quick chat · hold ${keyOf("ping")}: ping`}</p>}
+      {!open && !touch && caps.chat && <p className="w-chat__hint">{vi ? `${keyOf("chat")}: chat · giữ ${keyOf("quick")}: chat nhanh · giữ ${keyOf("ping")}: ping` : `${keyOf("chat")}: chat · hold ${keyOf("quick")}: quick chat · hold ${keyOf("ping")}: ping`}</p>}
     </section>
   );
 }

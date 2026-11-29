@@ -7,7 +7,8 @@
  * The realm swap happens mid-flight (onSwap), hidden inside the tunnel.
  * Màn trung gian "giữa hai thế giới": nhãn điểm đến hiện giữa đường hầm; báo useTransit để màn chờ nối tiếp liền mạch.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "@/lib/world/loadProgress";
 import type React from "react";
 import { useWorld } from "../store";
 import { TITLES } from "./AreaTitle";
@@ -78,11 +79,39 @@ export function WormholeTravel({ from, to, onSwap, onDone }: { from: string; to:
   const wrap = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
+  // giảm chuyển động: không đường hầm (vệt sao lao vào tâm, miệng trắng loé) — chỉ mờ dần sang màu thế giới đích + tên điểm đến
+  const [reduced] = useState(() => typeof window !== "undefined" && prefersReducedMotion());
   useEffect(() => {
     useTransit.setState({ travelTo: to, travelEnd: performance.now() + TRAVEL_MS * warpSlow() });
     return () => useTransit.setState({ travelTo: null, travelEnd: 0 });
   }, [to]);
   useEffect(() => {
+    if (!reduced) return;
+    const t0 = performance.now();
+    const slow = warpSlow();
+    let swapped = false;
+    let raf = 0;
+    const frame = () => {
+      const k = Math.min(1, (performance.now() - t0) / slow / TRAVEL_MS);
+      // vào 0 → 0,3 · giữ · ra 0,72 → 1 (chậm, không loé)
+      if (wrap.current) wrap.current.style.opacity = String(Math.min(1, k / 0.3, (1 - k) / 0.28).toFixed(3));
+      if (card.current) {
+        card.current.style.opacity = String(Math.max(0, Math.min(1, (k - 0.15) / 0.15, (0.8 - k) / 0.12)).toFixed(3));
+        card.current.style.transform = "translate(-50%, -50%)";
+      }
+      if (!swapped && k > 0.45) {
+        swapped = true;
+        onSwap();
+      }
+      if (k < 1) raf = requestAnimationFrame(frame);
+      else onDone();
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (reduced) return;
     const c = cv.current;
     const gl = c?.getContext("webgl", { antialias: false, alpha: false, premultipliedAlpha: false });
     if (!c || !gl) {
@@ -182,9 +211,14 @@ export function WormholeTravel({ from, to, onSwap, onDone }: { from: string; to:
   }, []);
   const dst = TITLES[to];
   const src = TITLES[from];
+  const pal = REALM_PALETTE[to] ?? REALM_PALETTE.hub;
   return (
-    <div ref={wrap} className="pointer-events-none absolute inset-0 z-[60]" style={{ clipPath: "circle(0% at 50% 50%)" }}>
-      <canvas ref={cv} className="h-full w-full" />
+    <div
+      ref={wrap}
+      className="pointer-events-none absolute inset-0 z-[60]"
+      style={reduced ? { opacity: 0, background: `radial-gradient(circle at 50% 45%, color-mix(in oklab, ${pal[0]} 38%, #0c1030), #0c1030 72%)` } : { clipPath: "circle(0% at 50% 50%)" }}
+    >
+      {!reduced && <canvas ref={cv} className="h-full w-full" />}
       {dst && (
         <div ref={card} className="w-warp" style={{ opacity: 0, "--ra": (REALM_PALETTE[to] ?? REALM_PALETTE.hub)[0] } as React.CSSProperties}>
           <small>{lang === "vi" ? "Đang du hành giữa hai thế giới" : "Travelling between realms"}</small>

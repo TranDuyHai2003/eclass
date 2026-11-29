@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { NO_PROGRESS, PRISM_START, parseProgress, type CoastArea, type CoastProgress } from "@/lib/world/coastWorld";
 import { LENGTHS, type Pend } from "@/lib/world/waves";
+import { fillKeys } from "@/lib/world/prefs";
 
 const KEY = "world.coast";
 
@@ -62,7 +63,8 @@ export function markCoast(k: keyof CoastProgress): boolean {
 }
 
 export function coastHint(vi: string, en: string, kind: CoastHint["kind"] = "info") {
-  useCoast.setState({ hint: { vi, en, kind, at: performance.now() } });
+  // "{key:dodge}"… → phím đã đổi / ký hiệu tay cầm
+  useCoast.setState({ hint: { vi: fillKeys(vi), en: fillKeys(en), kind, at: performance.now() } });
 }
 
 export const curLength = () => LENGTHS[useCoast.getState().lenIdx];

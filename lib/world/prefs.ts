@@ -3,6 +3,8 @@
  * (bảng phím tắt `?` sinh từ đây; test kiểm không trùng phím). Store: components/world/ui/prefs.ts (localStorage "world.prefs").
  */
 import type { L } from "./i18n";
+import { DEADZONE, hintFor, type Device } from "./gamepad";
+import { codeLabel, codeOf, isRebindable, liveBinds, sanitizeBinds } from "./keymap";
 
 export interface Prefs {
   /** ẩn mọi chữ trên đầu vật (tên NPC / người chơi, biển trạm, nhãn công thức) */
@@ -42,14 +44,18 @@ export interface Prefs {
   bubbles: boolean;
   /** cỡ chữ chat: 0 nhỏ · 1 vừa · 2 lớn */
   chatSize: number;
-  /** rung điện thoại (navigator.vibrate) khi trúng đòn / bị đánh / ping */
+  /** rung điện thoại (navigator.vibrate) khi trúng đòn / bị đánh / ping — cũng bật / tắt rung tay cầm */
   vibrate: boolean;
+  /** phím đã đổi: id hành động → KeyboardEvent.code (chỉ phím khác mặc định) — lib/world/keymap.ts */
+  keys: Record<string, string>;
+  /** vùng chết cần tay cầm 0,05…0,4 */
+  padDead: number;
 }
 
 export type FaceSpot = "off" | "mask" | "chest" | "above";
 export const FACE_SPOTS: readonly FaceSpot[] = ["off", "mask", "chest", "above"];
 
-export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, faceOthers: true, yankMe: true, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true };
+export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, faceOthers: true, yankMe: true, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true, keys: {}, padDead: DEADZONE.def };
 
 export const LIMITS = {
   sens: [0.3, 3],
@@ -57,6 +63,7 @@ export const LIMITS = {
   shake: [0, 1],
   flash: [0, 1],
   uiScale: [0.8, 1.3],
+  padDead: [DEADZONE.min, DEADZONE.max],
 } as const;
 
 const num = (v: unknown, [lo, hi]: readonly [number, number], d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d);
@@ -87,6 +94,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     bubbles: bool(v.bubbles, d.bubbles),
     chatSize: v.chatSize === 0 || v.chatSize === 1 || v.chatSize === 2 ? v.chatSize : d.chatSize,
     vibrate: bool(v.vibrate, d.vibrate),
+    keys: sanitizeBinds(v.keys),
+    padDead: num(v.padDead, LIMITS.padDead, d.padDead),
   };
 }
 
@@ -168,7 +177,47 @@ export function findKeyConflicts(binds: readonly KeyBind[]): [string, string, st
   return out;
 }
 
-/** phím của một hành động (hiện trên nút: "(L)") */
-export function keyOf(id: string): string {
+// ───────────── Gợi ý phím sống (đổi phím + thiết bị vừa dùng) ─────────────
+let device: Device = "kb";
+let expanseCtx = false;
+const devSubs = new Set<(d: Device) => void>();
+/** thiết bị vừa dùng (components/world/input/* ghi): bàn phím + chuột / tay cầm / cảm ứng */
+export const lastDevice = (): Device => device;
+export function setLastDevice(d: Device) {
+  if (d === device) return;
+  device = d;
+  for (const f of devSubs) f(d);
+}
+export function onDeviceChange(f: (d: Device) => void): () => void {
+  devSubs.add(f);
+  return () => devSubs.delete(f);
+}
+/** đang ở Vùng Kỳ quan (nút tay cầm LB/RB, D-pad đổi nghĩa) */
+export function setHintScene(expanse: boolean) {
+  expanseCtx = expanse;
+}
+
+/** phím BÀN PHÍM hiện tại của một hành động (theo phím đã đổi) — "F", "Space", "Shift"… */
+export function kbKeyOf(id: string): string {
+  if (isRebindable(id)) return codeLabel(codeOf(liveBinds(), id));
+  if (id === "move") return ["fwd", "left", "back", "right"].map(kbKeyOf).join("");
   return KEYBINDS.find((b) => b.id === id)?.keys[0] ?? "";
+}
+
+/** gợi ý phím của một hành động (hiện trên nút: "(L)") — theo phím đã đổi; vừa dùng tay cầm → ký hiệu nút (Ⓧ…) */
+export function keyOf(id: string): string {
+  return hintFor(id, device, kbKeyOf(id), expanseCtx);
+}
+
+/** Các phím hiện trong bảng phím `?` cho một mục — phím đã đổi + phím phụ (I, MMB…) chưa bị hành động khác lấy */
+export function liveKeys(b: KeyBind): string[] {
+  if (b.id === "move") return ["fwd", "left", "back", "right"].map(kbKeyOf);
+  if (!isRebindable(b.id)) return b.keys;
+  const taken = new Set(Object.values(liveBinds()).map((c) => codeLabel(c).toLowerCase()));
+  return [kbKeyOf(b.id), ...b.keys.slice(1).filter((k) => !taken.has(k.toLowerCase()))];
+}
+
+/** thay "{key:interact}" trong chuỗi bằng gợi ý phím sống — i18n t() gọi cho mọi chuỗi giao diện */
+export function fillKeys(s: string): string {
+  return s.includes("{key:") ? s.replace(/\{key:([a-zA-Z]+)\}/g, (_, id: string) => keyOf(id)) : s;
 }

@@ -10,6 +10,8 @@ export interface L {
   en: string;
   vi: string;
 }
+import { fillKeys } from "./prefs";
+
 export const isLang = (x: unknown): x is Lang => x === "en" || x === "vi";
 export const tr = (lang: Lang, s: L) => s[lang] ?? s.en;
 
@@ -33,7 +35,7 @@ export const UI: Dict = {
   soundOn: { en: "Mute sound", vi: "Tắt âm thanh" },
   soundOff: { en: "Unmute sound", vi: "Bật âm thanh" },
   feralBanner: { en: "{n} creature(s) gone wild — get close to tame them!", vi: "{n} sinh vật đang hoang dã — tới gần để thuần hoá!" },
-  controlsHint: { en: "WASD move · Left click combo (press right as the weapon flashes = Rhythm) · hold = charged · Shift / right click dodge (dodge just before a hit = slow time) · E skill · Q burst · Space jump · R switch weapon · F interact · Esc free cursor", vi: "WASD đi · chuột trái chuỗi đòn (bấm đúng lúc vũ khí loé = Nhịp) · giữ = tụ lực · Shift / chuột phải né (né sát lúc bị đánh = làm chậm thời gian) · E kỹ năng · Q tuyệt kỹ · Space nhảy · R đổi vũ khí · F tương tác · Esc nhả chuột" },
+  controlsHint: { en: "{key:move} move · Left click combo (press right as the weapon flashes = Rhythm) · hold = charged · {key:dodge} / right click dodge (dodge just before a hit = slow time) · {key:skill} skill · {key:burst} burst · {key:jump} jump · {key:weapon} switch weapon · {key:interact} interact · Esc free cursor", vi: "{key:move} đi · chuột trái chuỗi đòn (bấm đúng lúc vũ khí loé = Nhịp) · giữ = tụ lực · {key:dodge} / chuột phải né (né sát lúc bị đánh = làm chậm thời gian) · {key:skill} kỹ năng · {key:burst} tuyệt kỹ · {key:jump} nhảy · {key:weapon} đổi vũ khí · {key:interact} tương tác · Esc nhả chuột" },
   attack: { en: "Attack", vi: "Tấn công" },
   skill: { en: "Tangent Dash", vi: "Lướt Tiếp tuyến" },
   burst: { en: "Integral Nova", vi: "Tích phân Bùng nổ" },
@@ -118,7 +120,7 @@ export const UI: Dict = {
   toPlaza: { en: "Back to plaza", vi: "Về sảnh" },
   // Thung lũng
   backPlaza: { en: "Plaza", vi: "Về sảnh" },
-  rideHint: { en: "← → (or joystick) to ride · Shift to go faster", vi: "← → (hoặc joystick) để lướt · Shift để lướt nhanh" },
+  rideHint: { en: "← → (or joystick) to ride · {key:dodge} to go faster", vi: "← → (hoặc joystick) để lướt · {key:dodge} để lướt nhanh" },
   mystery: { en: "Mystery of the valley", vi: "Bí ẩn của thung lũng" },
   investigate: { en: "Investigate", vi: "Tìm hiểu" },
   predictFirst: { en: "Predict first: {q}", vi: "Dự đoán trước đã: {q}" },
@@ -129,7 +131,7 @@ export const UI: Dict = {
   hintBtn: { en: "Hint ({n}/{m})", vi: "Gợi ý ({n}/{m})" },
   confirm: { en: "Confirm discovery", vi: "Xác nhận phát hiện" },
   confirmTitle: { en: "Confirm discovery", vi: "Xác nhận phát hiện" },
-  anchorNote: { en: "Ride to the right spot and press Drop anchor (Space). Anchors placed: {n}", vi: "Lướt tới đúng chỗ rồi bấm Đặt neo (phím Space). Neo đã đặt: {n}" },
+  anchorNote: { en: "Ride to the right spot and press Drop anchor ({key:jump}). Anchors placed: {n}", vi: "Lướt tới đúng chỗ rồi bấm Đặt neo (phím {key:jump}). Neo đã đặt: {n}" },
   dropAnchor: { en: "Drop anchor", vi: "Đặt neo" },
   undoAnchor: { en: "Remove last", vi: "Gỡ neo cuối" },
   submit: { en: "Submit", vi: "Nộp" },
@@ -171,7 +173,7 @@ export const UI: Dict = {
   archiveGuideDone: { en: "The Librarian points to the moonlit window — the record is complete", vi: "Người thủ thư chỉ về ô cửa trăng — hồ sơ đã đủ" },
   archivePage: { en: "Pick up the torn page ({n}/5)", vi: "Nhặt trang giấy rách ({n}/5)" },
   archivePageTitle: { en: "Echo page {n}/5", vi: "Trang Hồi âm {n}/5" },
-  archivePageClose: { en: "Click or press F to fold it away", vi: "Nhấp hoặc bấm F để gấp lại" },
+  archivePageClose: { en: "Click or press {key:interact} to fold it away", vi: "Nhấp hoặc bấm {key:interact} để gấp lại" },
   archivePagesDone: { en: "All 5 pages found — a new Field Note", vi: "Đủ 5 trang — mở một Ghi chép thực địa mới" },
   babelName: { en: "The Library of Babel", vi: "Thư viện Babel" },
   paradoxName: { en: "Paradox Void", vi: "Hư Không Nghịch Lý" },
@@ -190,10 +192,10 @@ export const UI: Dict = {
   emotes: { en: "Emotes & expressions", vi: "Động tác & biểu cảm" },
   emoteMoves: { en: "Moves", vi: "Động tác" },
   emoteFaces: { en: "Expression", vi: "Biểu cảm" },
-  emoteHint: { en: "Press G anytime. Moving cancels a move.", vi: "Bấm G bất cứ lúc nào. Di chuyển sẽ huỷ động tác." },
+  emoteHint: { en: "Press {key:emotes} anytime. Moving cancels a move.", vi: "Bấm {key:emotes} bất cứ lúc nào. Di chuyển sẽ huỷ động tác." },
   break: { en: "Break", vi: "Phá" },
   blockSlot: { en: "Block {n}", vi: "Khối {n}" },
-  blockHint: { en: "Hold left click to mine (or hit a monster in front) · Right click place / use bench · 1–9 slot · C craft", vi: "Giữ chuột trái để đào (hoặc đánh quái trước mặt) · chuột phải đặt khối / dùng bàn · 1–9 chọn ô · C chế tạo" },
+  blockHint: { en: "Hold left click to mine (or hit a monster in front) · Right click place / use bench · 1–9 slot · {key:craft} craft", vi: "Giữ chuột trái để đào (hoặc đánh quái trước mặt) · chuột phải đặt khối / dùng bàn · 1–9 chọn ô · {key:craft} chế tạo" },
   wonderTitle: { en: "Mathematical Wonder", vi: "Kỳ quan Toán học" },
   wonderQuestion: { en: "Wonder about it", vi: "Thử nghĩ xem" },
   wonderSee: { en: "Where it lives", vi: "Gặp nó ở đâu" },
@@ -264,7 +266,7 @@ export const UI: Dict = {
   znPeers: { en: "{n} friend(s) on the other side", vi: "{n} bạn ở bên kia" },
   znShared: { en: "A friend solved this one — the way is open for the whole room", vi: "Một bạn cùng phòng đã giải xong — lối đã mở cho cả phòng" },
   znEnter: { en: "Walk through the hole", vi: "Bước qua lỗ cửa" },
-  wtIntro: { en: "Bell every {a} beats · board stamps every {b} beats · both sound at beat 0. Stand on the beat where they meet NEXT and press F.", vi: "Chuông gọi mỗi {a} phách · bảng dập mỗi {b} phách · cùng vang ở phách 0. Đứng lên ô phách chúng trùng LẦN KẾ TIẾP rồi bấm F." },
+  wtIntro: { en: "Bell every {a} beats · board stamps every {b} beats · both sound at beat 0. Stand on the beat where they meet NEXT and press {key:interact}.", vi: "Chuông gọi mỗi {a} phách · bảng dập mỗi {b} phách · cùng vang ở phách 0. Đứng lên ô phách chúng trùng LẦN KẾ TIẾP rồi bấm {key:interact}." },
   wtMark: { en: "Mark beat {i}", vi: "Đặt dấu ở phách {i}" },
   wtBusy: { en: "Watch the replay…", vi: "Xem diễn lại…" },
   wtRight: { en: "Bell and stamp meet at beat {l} = LCM({a}, {b})!", vi: "Chuông và dấu dập trùng ở phách {l} = BCNN({a}, {b})!" },
@@ -272,7 +274,7 @@ export const UI: Dict = {
   wtRound: { en: "Round {r}/3 · bell {a} · stamp {b}", vi: "Vòng {r}/3 · chuông {a} · dập {b}" },
   wtDone: { en: "The giant ticket is punched — a shortcut opens to the desert!", vi: "Tấm vé khổng lồ đã được bấm lỗ — lối tắt mở ra sa mạc!" },
   wtBoard: { en: "Now calling a turn that already passed", vi: "Đang gọi lượt đã qua" },
-  kyIntro: { en: "Pitch classes repeat every 12 keys. The crab clamps {k} — stand on the same note one octave UP and press F.", vi: "Lớp cao độ lặp mỗi 12 phím. Cua kẹp phím {k} — đứng lên phím cùng tên ở quãng TRÊN rồi bấm F." },
+  kyIntro: { en: "Pitch classes repeat every 12 keys. The crab clamps {k} — stand on the same note one octave UP and press {key:interact}.", vi: "Lớp cao độ lặp mỗi 12 phím. Cua kẹp phím {k} — đứng lên phím cùng tên ở quãng TRÊN rồi bấm {key:interact}." },
   kyPick: { en: "Choose {k} ({f} Hz)", vi: "Chọn {k} ({f} Hz)" },
   kyMeter: { en: "f₁ = {f1} Hz · f₂ = {f2} Hz · f₂ ÷ f₁ = {r}", vi: "f₁ = {f1} Hz · f₂ = {f2} Hz · f₂ ÷ f₁ = {r}" },
   kyRight: { en: "Same name, one octave up: frequency × 2!", vi: "Cùng tên, cao hơn một quãng tám: tần số × 2!" },
@@ -298,5 +300,6 @@ export function t(lang: Lang, key: string, params?: Record<string, string | numb
   const e = UI[key];
   let s = e ? tr(lang, e) : key;
   if (params) for (const [k, v] of Object.entries(params)) s = s.replaceAll(`{${k}}`, String(v));
-  return s;
+  // gợi ý phím sống: "{key:interact}" → phím đã đổi / ký hiệu tay cầm (lib/world/prefs.ts)
+  return fillKeys(s);
 }

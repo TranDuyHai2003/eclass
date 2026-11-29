@@ -8,6 +8,7 @@ import { LAB_VIEW, eraseMemory, resetGas, useMaxwell, type MxMode } from "../sce
 import { unlockNote } from "../story/quest";
 import { sfx } from "@/lib/world/sfx";
 import "./maxwell.css";
+import { keyOf } from "@/lib/world/prefs";
 
 type T = (vi: string, en: string) => string;
 const K = (t: number) => Math.round(300 * t);
@@ -98,7 +99,7 @@ export function MaxwellPanel({ onClose }: { onClose: () => void }) {
           onPointerLeave={() => useMaxwell.setState({ held: false })}
         >
           <Hand />
-          {t("GIỮ để mở cửa sập (hoặc giữ Space) — cho phân tử ĐỎ sang phải, XANH sang trái", "HOLD to open the trapdoor (or hold Space) — let RED molecules go right, BLUE go left")}
+          {t(`GIỮ để mở cửa sập (hoặc giữ ${keyOf("jump")}) — cho phân tử ĐỎ sang phải, XANH sang trái`, `HOLD to open the trapdoor (or hold ${keyOf("jump")}) — let RED molecules go right, BLUE go left`)}
         </button>
       )}
       <div className="w-mx__ledger">

@@ -5,42 +5,83 @@
  *  • lớp CSS trên .w-root: is-photo (ẩn mọi UI trừ canvas + thanh ảnh), no-guide (ẩn gợi ý), --ui (cỡ giao diện)
  *  • thanh chụp ảnh, bảng phím & cử chỉ, thẻ hướng dẫn 5 bước, bảng hiệu năng, bảng Cài đặt, thông báo ngắn
  */
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { AnimatePresence, motion } from "motion/react";
 import { Aperture, Camera, CircleHelp, Download, Eye, Gamepad2, Hand, Keyboard, MousePointer2, Smartphone, Snowflake, X } from "lucide-react";
 import { useWorld } from "../store";
 import { useGfx } from "../gfx";
 import { FX_FREEZE } from "../fx/fxClock";
-import { KEYBINDS, TOUCH_GESTURES, keyOf, type BindGroup } from "@/lib/world/prefs";
+import { KEYBINDS, TOUCH_GESTURES, fillKeys, keyOf, liveKeys, type BindGroup } from "@/lib/world/prefs";
+import { useKeyOf } from "../input/hints";
+import { PadHelp } from "../input/PadHelp";
 import { setPhoto, setPrefs, toggleLabels, togglePhoto, usePrefs } from "./prefs";
 import { requestShot, usePerfStats } from "./RenderTools";
 import { SettingsSheet } from "./Settings";
-import { useTransit } from "./transit";
+import { transitBusy, useTransit } from "./transit";
+import { useEscLayer } from "./escStack";
+import { emptyNotes, pushNote, tickNotes, type NoteIn, type NoteState } from "@/lib/world/notify";
+import { prefersReducedMotion } from "@/lib/world/loadProgress";
 
 // ───────────── Thông báo ngắn ─────────────
-let pushToast: ((t: string) => void) | null = null;
-export function qolToast(text: string) {
-  pushToast?.(text);
+// Hàng đợi chung (lib/world/notify.ts): gộp trùng (×N), tối đa 3 dòng, thừa thì xếp hàng theo ưu tiên,
+// đang bay lỗ sâu / màn chờ che thì giữ lại tới khi thế giới hiện; tránh đè thanh nút / cụm trên trái / thẻ hướng dẫn.
+const useNotes = create<NoteState>(emptyNotes);
+/** báo một dòng ngắn; `key` gộp các thông báo cùng loại (vd. bật / tắt một tuỳ chọn), `kind` đổi màu viền */
+export function qolToast(text: string, opts: Omit<NoteIn, "text"> = {}) {
+  useNotes.setState((s) => pushNote(s, { ...opts, text }, performance.now(), transitBusy()));
 }
+const TOAST_AVOID = ".w-topbar, .w-topleft, .w-tut, .w-banner--alert";
 function Toasts() {
-  const [list, setList] = useState<{ id: number; text: string }[]>([]);
+  const notes = useNotes((s) => s.shown);
+  const pending = useNotes((s) => s.queue.length);
+  const box = useRef<HTMLDivElement>(null);
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => setReduced(prefersReducedMotion()), []);
+  // nhịp hết hạn / đưa dòng chờ ra — chỉ chạy khi có thông báo
+  const live = notes.length > 0 || pending > 0;
   useEffect(() => {
-    let n = 0;
-    pushToast = (text) => {
-      const id = ++n;
-      setList((l) => [...l.slice(-2), { id, text }]);
-      window.setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 1800);
+    if (!live) return;
+    const id = window.setInterval(() => useNotes.setState((s) => tickNotes(s, performance.now(), transitBusy())), 150);
+    return () => window.clearInterval(id);
+  }, [live]);
+  // đặt ngay dưới các khối HUD nằm cùng cột giữa (điện thoại dọc: dưới cụm bản đồ + nhiệm vụ; có thẻ hướng dẫn: dưới thẻ)
+  useLayoutEffect(() => {
+    const el = box.current;
+    const root = el?.parentElement;
+    if (!el || !root || !notes.length) return;
+    const place = () => {
+      const r0 = root.getBoundingClientRect();
+      const cx = r0.left + r0.width / 2;
+      const half = Math.min(180, r0.width / 2 - 12);
+      let top = 56;
+      for (const o of root.querySelectorAll(TOAST_AVOID)) {
+        const r = o.getBoundingClientRect();
+        if (!r.width || !r.height || r.right < cx - half || r.left > cx + half) continue;
+        if (r.bottom - r0.top > r0.height * 0.7) continue;
+        top = Math.max(top, r.bottom - r0.top + 8);
+      }
+      el.style.top = `${Math.round(top)}px`;
     };
-    return () => {
-      pushToast = null;
-    };
-  }, []);
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [notes]);
   return (
-    <div className="w-qtoasts" aria-live="polite">
-      <AnimatePresence>
-        {list.map((t) => (
-          <motion.div key={t.id} className="w-qtoast" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+    <div ref={box} className="w-qtoasts" role="status" aria-live="polite">
+      <AnimatePresence initial={false}>
+        {notes.map((t) => (
+          <motion.div
+            key={t.id}
+            layout={!reduced}
+            className={`w-qtoast w-qtoast--${t.kind}`}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.2 } }}
+            transition={{ duration: reduced ? 0.15 : 0.22 }}
+          >
             {t.text}
+            {t.count > 1 && <b className="w-qtoast__n">×{t.count}</b>}
           </motion.div>
         ))}
       </AnimatePresence>
@@ -54,7 +95,7 @@ const isTyping = (e: KeyboardEvent) => {
 };
 
 export function shoot(vi: boolean) {
-  requestShot((ok) => qolToast(ok ? (vi ? "Đã lưu ảnh PNG" : "PNG saved") : vi ? "Không chụp được ảnh" : "Screenshot failed"));
+  requestShot((ok) => qolToast(ok ? (vi ? "Đã lưu ảnh PNG" : "PNG saved") : vi ? "Không chụp được ảnh" : "Screenshot failed", { key: "shot", kind: ok ? "ok" : "warn" }));
 }
 
 /** Cả lớp: đặt trong .w-root, sau <Hud/> */
@@ -63,6 +104,10 @@ export function QolLayer({ rootRef, started }: { rootRef: React.RefObject<HTMLDi
   const help = usePrefs((s) => s.help);
   const settings = usePrefs((s) => s.settings);
   const scene = useWorld((s) => s.scene);
+  // Esc đóng lớp trên cùng (ui/escStack.ts): chế độ ảnh → Cài đặt → bảng phím (mở sau nằm trên)
+  useEscLayer(photo, () => setPhoto(false));
+  useEscLayer(!!settings, () => setPrefs({ settings: null }));
+  useEscLayer(help, () => setPrefs({ help: false }));
 
   // lớp CSS + biến cỡ giao diện trên .w-root
   useEffect(() => {
@@ -110,7 +155,7 @@ export function QolLayer({ rootRef, started }: { rootRef: React.RefObject<HTMLDi
       const low = key.toLowerCase();
       if (low === "l") {
         toggleLabels();
-        qolToast(usePrefs.getState().hideLabels ? (vi ? "Đã ẩn chữ trên đầu (L)" : "Overhead text hidden (L)") : vi ? "Đã hiện chữ trên đầu (L)" : "Overhead text shown (L)");
+        qolToast(usePrefs.getState().hideLabels ? (vi ? `Đã ẩn chữ trên đầu (${keyOf("labels")})` : `Overhead text hidden (${keyOf("labels")})`) : vi ? `Đã hiện chữ trên đầu (${keyOf("labels")})` : `Overhead text shown (${keyOf("labels")})`, { key: "labels" });
       } else if (low === "p") {
         togglePhoto();
       } else if (low === "k") {
@@ -174,7 +219,7 @@ function PhotoBar() {
           <button type="button" className="w-photo__btn" onClick={() => setMini(true)} aria-label={L("Thu gọn thanh", "Collapse bar")} title={L("Thu gọn thanh", "Collapse bar")}>
             <Eye />
           </button>
-          <button type="button" className="w-photo__btn" onClick={() => setPhoto(false)} aria-label={L("Thoát chế độ chụp ảnh", "Exit photo mode")} title={`${L("Thoát", "Exit")} (P / Esc)`}>
+          <button type="button" className="w-photo__btn" onClick={() => setPhoto(false)} aria-label={L("Thoát chế độ chụp ảnh", "Exit photo mode")} title={`${L("Thoát", "Exit")} (${keyOf("photo")} / Esc)`}>
             <X />
           </button>
           <span className="w-photo__hint">{L("Kéo / vuốt để xoay · lăn / chụm để lại gần · ảnh không có giao diện", "Drag / swipe to orbit · wheel / pinch to zoom · UI is never in the shot")}</span>
@@ -223,6 +268,7 @@ function HelpOverlay() {
           </button>
         </header>
         <div className="w-help__body">
+          <PadHelp />
           {touch && touchBlock}
           {touch && !keys && (
             <button type="button" className="w-help__more" onClick={() => setKeys(true)}>
@@ -236,7 +282,7 @@ function HelpOverlay() {
                 {list.map((b) => (
                   <li key={b.id}>
                     <span className="w-help__keys">
-                      {b.keys.map((k) => (
+                      {liveKeys(b).map((k) => (
                         <kbd key={k} className="w-kbd">
                           {k}
                         </kbd>
@@ -258,17 +304,20 @@ function HelpOverlay() {
 
 // ───────────── Thẻ hướng dẫn ─────────────
 const STEPS: { icon: typeof Keyboard; title: [string, string]; pc: [string, string]; touch: [string, string] }[] = [
-  { icon: Gamepad2, title: ["Di chuyển", "Move"], pc: ["W A S D để đi · giữ Shift để chạy · Space để nhảy", "W A S D to walk · hold Shift to run · Space to jump"], touch: ["Kéo cần bên trái để đi · đẩy sát mép để chạy", "Drag the left stick to walk · push to the edge to run"] },
+  { icon: Gamepad2, title: ["Di chuyển", "Move"], pc: ["{key:move} để đi · giữ {key:dodge} để chạy · {key:jump} để nhảy", "{key:move} to walk · hold {key:dodge} to run · {key:jump} to jump"], touch: ["Kéo cần bên trái để đi · đẩy sát mép để chạy", "Drag the left stick to walk · push to the edge to run"] },
   { icon: MousePointer2, title: ["Nhìn quanh", "Look around"], pc: ["Bấm vào cảnh để khoá chuột rồi rê chuột · lăn chuột để lại gần · Esc nhả chuột", "Click the scene to lock the cursor, then move the mouse · wheel to zoom · Esc to free it"], touch: ["Vuốt nửa phải màn hình để xoay · chụm hai ngón để lại gần", "Swipe the right side to look · pinch to zoom"] },
-  { icon: Hand, title: ["Tương tác", "Interact"], pc: ["Tới gần vật phát sáng / NPC rồi nhấn F", "Walk up to glowing things / NPCs and press F"], touch: ["Tới gần rồi chạm bong bóng bàn tay", "Walk up and tap the hand bubble"] },
-  { icon: CircleHelp, title: ["Menu & phím tắt", "Menu & shortcuts"], pc: ["Nút ☰ góc phải: cài đặt, đồ hoạ, âm thanh · nhấn ? để xem mọi phím", "☰ at the top right: settings, graphics, audio · press ? for every key"], touch: ["Nút ☰ góc phải: cài đặt, đồ hoạ, âm thanh, phím & cử chỉ", "☰ at the top right: settings, graphics, audio, keys & gestures"] },
-  { icon: Camera, title: ["Ngắm cảnh & chụp ảnh", "Sightseeing & photos"], pc: ["L ẩn chữ trên đầu · P chế độ chụp ảnh · K lưu PNG", "L hides overhead text · P photo mode · K saves a PNG"], touch: ["Nút chữ và nút máy ảnh trên thanh trên cùng", "The text and camera buttons in the top bar"] },
+  { icon: Hand, title: ["Tương tác", "Interact"], pc: ["Tới gần vật phát sáng / NPC rồi nhấn {key:interact}", "Walk up to glowing things / NPCs and press {key:interact}"], touch: ["Tới gần rồi chạm bong bóng bàn tay", "Walk up and tap the hand bubble"] },
+  { icon: CircleHelp, title: ["Menu & phím tắt", "Menu & shortcuts"], pc: ["Nút ☰ góc phải: cài đặt, đồ hoạ, âm thanh · nhấn {key:help} để xem mọi phím", "☰ at the top right: settings, graphics, audio · press {key:help} for every key"], touch: ["Nút ☰ góc phải: cài đặt, đồ hoạ, âm thanh, phím & cử chỉ", "☰ at the top right: settings, graphics, audio, keys & gestures"] },
+  { icon: Camera, title: ["Ngắm cảnh & chụp ảnh", "Sightseeing & photos"], pc: ["{key:labels} ẩn chữ trên đầu · {key:photo} chế độ chụp ảnh · {key:shot} lưu PNG", "{key:labels} hides overhead text · {key:photo} photo mode · {key:shot} saves a PNG"], touch: ["Nút chữ và nút máy ảnh trên thanh trên cùng", "The text and camera buttons in the top bar"] },
 ];
 function Tutorial() {
+  useKeyOf();
   const tut = usePrefs((s) => s.tut);
   const done = usePrefs((s) => s.tutDone);
   const guide = usePrefs((s) => s.guide);
   const loading = useTransit((s) => s.load !== "idle" || !!s.travelTo);
+  // thẻ chương của khu vừa tới đang hiện → tạm ẩn (sau chuyến đi thẻ hướng dẫn đang mở dở từng hiện chồng lên thẻ chương)
+  const chap = useTransit((s) => s.chap);
   const vi = useWorld((s) => s.lang === "vi");
   const overlay = useWorld((s) => s.overlay);
   const [touch, setTouch] = useState(false);
@@ -287,7 +336,7 @@ function Tutorial() {
       return () => window.clearInterval(id);
     }
   }, [done, guide, tut, loading]);
-  if (tut < 0 || loading || overlay) return null;
+  if (tut < 0 || loading || overlay || chap) return null;
   const st = STEPS[Math.min(tut, STEPS.length - 1)];
   const L = (p: [string, string]) => (vi ? p[0] : p[1]);
   const finish = () => setPrefs({ tut: -1, tutDone: true });
@@ -302,7 +351,7 @@ function Tutorial() {
           <b>
             {L(st.title)} <i>{tut + 1}/{STEPS.length}</i>
           </b>
-          <span>{L(touch ? st.touch : st.pc)}</span>
+          <span>{fillKeys(L(touch ? st.touch : st.pc))}</span>
         </span>
         <span className="w-tut__act">
           <button type="button" className="w-tut__skip" onClick={finish}>

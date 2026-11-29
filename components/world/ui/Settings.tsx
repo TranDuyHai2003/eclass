@@ -4,6 +4,7 @@
  * 7 trang — Menu · Hiển thị · Đồ hoạ · Hiệu ứng · Âm thanh · Điều khiển · Trợ năng. Mỗi trang VỪA màn hình không cần cuộn
  * ở 844×390 và 390×844: dòng gọn (nhãn ngắn + nút chọn / công tắc / thanh trượt), giải thích + chi phí GPU/CPU nằm sau nút (i).
  * Mọi thay đổi áp dụng ngay (zustand) và lưu localStorage: đồ hoạ → components/world/gfx.ts, còn lại → ui/prefs.ts.
+ * Điều khiển có 3 trang con: Chung · Đổi phím (lib/world/keymap.ts) · Tay cầm (bảng nút, lib/world/gamepad.ts).
  */
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
@@ -13,6 +14,14 @@ import { useWorld } from "../store";
 import { applyPreset, autoLowered, setGfx, useGfx, type Gfx } from "../gfx";
 import { GFX_COST, PRESET_IDS, type PresetId } from "@/lib/world/gfxPresets";
 import { LIMITS, keyOf, type FaceSpot } from "@/lib/world/prefs";
+import { REBINDS, bindKey, bindLabel, codeLabel, resetKey } from "@/lib/world/keymap";
+import { GLYPH, PAD_BINDS } from "@/lib/world/gamepad";
+import { tr } from "@/lib/world/i18n";
+import { PagedGrid } from "./Paged";
+import { useKeyOf } from "../input/hints";
+import { startKeyCapture, stopKeyCapture } from "../input/keyRemap";
+import { usePad } from "../input/gamepad";
+import "../input/input.css";
 import { replayTutorial, setPhoto, setPrefs, toggleLabels, usePrefs, type SettingsTab } from "./prefs";
 import { isSfxEnabled, setSfxEnabled } from "@/lib/world/sfx";
 import { getVol, onAudioChange, setVol, soundOn } from "../audio/engine";
@@ -44,7 +53,10 @@ const TABS: { id: SettingsTab; icon: LucideIcon; vi: string; en: string }[] = [
 export function SettingsSheet() {
   const tab = usePrefs((s) => s.settings);
   const L = useL();
+  // gợi ý phím (kbd) vẽ lại khi đổi phím / đổi thiết bị
+  useKeyOf();
   const [info, setInfo] = useState<string | null>(null);
+  const [ctl, setCtl] = useState<CtlView>("gen");
   const close = () => setPrefs({ settings: null });
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && setPrefs({ settings: null });
@@ -73,13 +85,13 @@ export function SettingsSheet() {
             </button>
           </header>
           <InfoCtx.Provider value={{ info, setInfo }}>
-            <div className={`w-set__body w-set__body--${tab}`} key={tab}>
+            <div className={`w-set__body w-set__body--${tab} ${tab === "controls" && ctl !== "gen" ? "w-set__body--ctlsub" : ""}`} key={tab}>
               {tab === "menu" && <MenuTab L={L} />}
               {tab === "display" && <DisplayTab L={L} />}
               {tab === "graphics" && <GraphicsTab L={L} />}
               {tab === "effects" && <EffectsTab L={L} />}
               {tab === "audio" && <AudioTab L={L} />}
-              {tab === "controls" && <ControlsTab L={L} />}
+              {tab === "controls" && <ControlsTab L={L} view={ctl} setView={setCtl} />}
               {tab === "social" && <SocialTab L={L} />}
               {tab === "access" && <AccessTab L={L} />}
             </div>
@@ -208,7 +220,7 @@ function MenuTab({ L }: { L: Tr }) {
         <Act icon={Users} label={L("Nhân vật", "Characters")} onClick={go(() => useWorld.setState({ overlay: "characters" }))} />
         <Act icon={labelsOff ? CaptionsOff : Captions} on={labelsOff} label={labelsOff ? L("Hiện chữ", "Show text") : L("Ẩn chữ", "Hide text")} kbd={keyOf("labels")} onClick={toggleLabels} />
         <Act icon={Camera} label={L("Chụp ảnh", "Photo")} kbd={keyOf("photo")} onClick={() => setPhoto(true)} />
-        <Act icon={Keyboard} label={L("Phím & cử chỉ", "Controls")} kbd="?" onClick={() => setPrefs({ settings: null, help: true })} />
+        <Act icon={Keyboard} label={L("Phím & cử chỉ", "Controls")} kbd={keyOf("help")} onClick={() => setPrefs({ settings: null, help: true })} />
         <Act icon={GraduationCap} label={L("Hướng dẫn", "Tutorial")} onClick={replayTutorial} />
         <Act icon={LifeBuoy} label={L("Kẹt? Về chỗ an toàn", "Stuck? Respawn")} onClick={go(() => window.dispatchEvent(new Event("world:unstuck")))} />
         <Act icon={MonitorCog} label={L("Đồ hoạ", "Graphics")} onClick={() => setPrefs({ settings: "graphics" })} />
@@ -239,7 +251,7 @@ function DisplayTab({ L }: { L: Tr }) {
   return (
     <>
       <Seg id="lang" L={L} icon={Languages} label={L("Ngôn ngữ", "Language")} value={lang} options={[{ v: "vi", label: "VI" }, { v: "en", label: "EN" }]} onPick={(v) => setLang(v as Lang)} />
-      <Sw id="labels" L={L} icon={Captions} label={L("Ẩn chữ trên đầu", "Hide overhead text")} kbd={keyOf("labels")} tip={L("Tên, biển trạm, nhãn công thức. Lời nhắc F vẫn hiện khi đứng gần.", "Names, signs, formula tags. The F prompt still shows up close.")} on={p.hideLabels} onClick={toggleLabels} />
+      <Sw id="labels" L={L} icon={Captions} label={L("Ẩn chữ trên đầu", "Hide overhead text")} kbd={keyOf("labels")} tip={L(`Tên, biển trạm, nhãn công thức. Lời nhắc ${keyOf("interact")} vẫn hiện khi đứng gần.`, `Names, signs, formula tags. The ${keyOf("interact")} prompt still shows up close.`)} on={p.hideLabels} onClick={toggleLabels} />
       <Sw id="guide" L={L} icon={Lightbulb} label={L("Hiện hướng dẫn", "Show hints")} tip={L("Phím trên nút, gợi ý điều khiển, thẻ hướng dẫn, mục tiêu chi tiết.", "Key caps, control hints, tutorial cards, detailed goals.")} on={p.guide} onClick={() => setPrefs(p.guide ? { guide: false, tut: -1 } : { guide: true })} />
       <Sl id="ui" L={L} icon={Scaling} label={L("Cỡ giao diện", "UI size")} value={p.uiScale} min={LIMITS.uiScale[0]} max={LIMITS.uiScale[1]} step={0.05} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setPrefs({ uiScale: v })} />
       <Sl id="fov" L={L} icon={Move3d} label={L("Góc nhìn", "Field of view")} tip={L("Rộng hơn = thấy nhiều hơn, vật nhỏ lại.", "Wider = see more, things look smaller.")} value={p.fov} min={LIMITS.fov[0]} max={LIMITS.fov[1]} step={1} fmt={(v) => `${v}°`} onChange={(v) => setPrefs({ fov: v })} />
@@ -335,17 +347,166 @@ function AudioTab({ L }: { L: Tr }) {
 }
 
 // ───────────── Điều khiển ─────────────
-function ControlsTab({ L }: { L: Tr }) {
+type CtlView = "gen" | "keys" | "pad";
+function ControlsTab({ L, view, setView }: { L: Tr; view: CtlView; setView: (v: CtlView) => void }) {
   const p = usePrefs();
+  const pad = usePad((s) => s.connected);
+  const views = (
+    <Seg<CtlView>
+      id="ctlView"
+      full
+      L={L}
+      icon={Gamepad2}
+      label={L("Điều khiển", "Controls")}
+      value={view}
+      options={[
+        { v: "gen", label: L("Chung", "General") },
+        { v: "keys", label: L("Đổi phím", "Keys") },
+        { v: "pad", label: pad ? L("Tay cầm ●", "Gamepad ●") : L("Tay cầm", "Gamepad") },
+      ]}
+      onPick={setView}
+    />
+  );
+  if (view !== "gen")
+    return (
+      <>
+        {views}
+        {view === "keys" ? <KeysView L={L} /> : <PadView L={L} />}
+      </>
+    );
   return (
     <>
-      <Sl id="sens" L={L} icon={MousePointer2} label={L("Độ nhạy", "Sensitivity")} tip={L("Chuột và vuốt nhìn quanh.", "Mouse and swipe look.")} value={p.sens} min={LIMITS.sens[0]} max={LIMITS.sens[1]} step={0.05} fmt={(v) => `${v.toFixed(1)}×`} onChange={(v) => setPrefs({ sens: v })} />
-      <Sw id="inv" L={L} icon={RotateCcw} label={L("Đảo trục dọc", "Invert Y")} on={p.invertY} onClick={() => setPrefs({ invertY: !p.invertY })} />
+      {views}
+      <Sl id="sens" L={L} icon={MousePointer2} label={L("Độ nhạy", "Sensitivity")} tip={L("Chuột, vuốt và cần phải tay cầm.", "Mouse, swipe and the gamepad right stick.")} value={p.sens} min={LIMITS.sens[0]} max={LIMITS.sens[1]} step={0.05} fmt={(v) => `${v.toFixed(1)}×`} onChange={(v) => setPrefs({ sens: v })} />
+      <Sw id="inv" L={L} icon={RotateCcw} label={L("Đảo trục dọc", "Invert Y")} tip={L("Chuột, vuốt và tay cầm.", "Mouse, swipe and gamepad.")} on={p.invertY} onClick={() => setPrefs({ invertY: !p.invertY })} />
       <Sw id="ropeHud" L={L} icon={Spline} label={L("Bảng đo tơ nhện", "Web-swing meter")} kbd={keyOf("grapple")} tip={L("Khi đu: độ dài dây L, chu kỳ T = 2π√(L/g), vận tốc đáy v = √(2gh) so với đo được, và thử thách.", "While swinging: rope length L, period T = 2π√(L/g), bottom speed v = √(2gh) vs measured, plus challenges.")} on={p.ropeHud} onClick={() => setPrefs({ ropeHud: !p.ropeHud })} />
       <div className="w-tiles w-tiles--row">
-        <Act icon={Keyboard} label={L("Phím & cử chỉ", "Keys & touch")} kbd="?" onClick={() => setPrefs({ settings: null, help: true })} />
+        <Act icon={Keyboard} label={L("Phím & cử chỉ", "Keys & touch")} kbd={keyOf("help")} onClick={() => setPrefs({ settings: null, help: true })} />
         <Act icon={GraduationCap} label={L("Xem lại hướng dẫn", "Replay tutorial")} onClick={replayTutorial} />
         <Act icon={LifeBuoy} label={L("Kẹt? Về chỗ an toàn", "Stuck? Respawn")} onClick={() => (setPrefs({ settings: null }), window.dispatchEvent(new Event("world:unstuck")))} />
+      </div>
+    </>
+  );
+}
+
+/** Đổi phím: bấm ô phím → "nhấn phím mới…" (phím kế tiếp bị nuốt, Esc huỷ); phím đang thuộc hành động khác → đổi chỗ */
+function KeysView({ L }: { L: Tr }) {
+  const lang = useWorld((s) => s.lang);
+  const keys = usePrefs((s) => s.keys);
+  const [cap, setCap] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; warn?: boolean } | null>(null);
+  // rời trang (đóng bảng, đổi thẻ) khi đang chờ phím → huỷ chờ
+  useEffect(() => () => stopKeyCapture(), []);
+  const name = (id: string) => {
+    const r = REBINDS.find((x) => x.id === id);
+    return r ? tr(lang, r.label) : id;
+  };
+  const begin = (id: string) => {
+    if (cap === id) {
+      stopKeyCapture();
+      setCap(null);
+      setMsg(null);
+      return;
+    }
+    setCap(id);
+    setMsg({ text: L(`${name(id)}: nhấn phím mới… (Esc: huỷ)`, `${name(id)}: press a new key… (Esc: cancel)`) });
+    startKeyCapture((code) => {
+      setCap(null);
+      if (!code) return setMsg(null);
+      const r = bindKey(usePrefs.getState().keys, id, code);
+      if (r.error) return setMsg({ warn: true, text: L(`${codeLabel(code)} là phím dành riêng (Esc, F1, ?, mũi tên, Tab, 1–9)`, `${codeLabel(code)} is reserved (Esc, F1, ?, arrows, Tab, 1–9)`) });
+      setPrefs({ keys: r.binds });
+      const k = bindLabel(r.binds, id);
+      if (!r.swapped) return setMsg({ text: `${name(id)} = ${k}` });
+      const k2 = bindLabel(r.binds, r.swapped);
+      setMsg({ warn: true, text: L(`${k} đang là ${name(r.swapped)} → đổi chỗ: ${name(id)} ${k} · ${name(r.swapped)} ${k2}`, `${k} was ${name(r.swapped)} → swapped: ${name(id)} ${k} · ${name(r.swapped)} ${k2}`) });
+    });
+  };
+  const reset = (id: string) => {
+    const r = resetKey(usePrefs.getState().keys, id);
+    setPrefs({ keys: r.binds });
+    setMsg(r.swapped ? { warn: true, text: `${name(id)} ${bindLabel(r.binds, id)} · ${name(r.swapped)} ${bindLabel(r.binds, r.swapped)}` } : { text: `${name(id)} = ${bindLabel(r.binds, id)}` });
+  };
+  const resetAll = () => {
+    stopKeyCapture();
+    setCap(null);
+    setPrefs({ keys: {} });
+    setMsg({ text: L("Đã về phím mặc định", "All keys reset to default") });
+  };
+  return (
+    <>
+      <div className="w-ctl__bar">
+        <span className={`w-ctl__msg ${msg?.warn ? "is-warn" : ""}`} aria-live="polite">
+          {msg?.text ?? L("Bấm ô phím để đổi · phím đã dùng sẽ đổi chỗ", "Click a key to change it · a taken key swaps places")}
+        </span>
+        <button type="button" className="w-ctl__btn" disabled={!Object.keys(keys).length} onClick={resetAll}>
+          <RotateCcw />
+          {L("Mặc định hết", "Reset all")}
+        </button>
+      </div>
+      <div className="w-ctl__grid">
+        <PagedGrid
+          items={REBINDS}
+          min={190}
+          rowH={36}
+          gap={6}
+          render={(r) => {
+            const on = cap === r.id;
+            const moved = keys[r.id] !== undefined;
+            const k = bindLabel(keys, r.id);
+            return (
+              // đang chờ phím: Esc huỷ gán phím chứ không đóng Cài đặt (ui/escStack.ts; input/keyRemap.ts cũng nuốt Esc trước)
+              <div key={r.id} className={`w-kb ${on ? "is-cap" : ""}`} data-esc-own={on ? "capture" : undefined}>
+                <span className="w-kb__lab">{tr(lang, r.label)}</span>
+                <button type="button" className={`w-kb__key ${moved ? "is-mod" : ""}`} aria-label={`${tr(lang, r.label)}: ${k} — ${L("đổi phím", "change key")}`} onClick={() => begin(r.id)}>
+                  {on ? "…" : k}
+                </button>
+                {moved && (
+                  <button type="button" className="w-kb__reset" aria-label={L("Về phím mặc định", "Reset to default")} title={L("Về phím mặc định", "Reset to default")} onClick={() => reset(r.id)}>
+                    <RotateCcw />
+                  </button>
+                )}
+              </div>
+            );
+          }}
+        />
+      </div>
+    </>
+  );
+}
+
+/** Tay cầm: trạng thái, vùng chết, rung, bảng nút (theo khu đang ở) */
+function PadView({ L }: { L: Tr }) {
+  const lang = useWorld((s) => s.lang);
+  const expanse = useWorld((s) => s.scene === "expanse");
+  const pad = usePad();
+  const p = usePrefs();
+  const rows: { g: string; label: string }[] = [
+    { g: "LS", label: L("Đi · đẩy hết: chạy", "Move · push fully: run") },
+    { g: "RS", label: L("Nhìn quanh (độ nhạy, đảo trục: trang Chung)", "Look (sensitivity, invert: General)") },
+    ...PAD_BINDS.filter((b) => (expanse ? !b.noExpanse : !b.expanse)).map((b) => ({ g: GLYPH[b.btn], label: tr(lang, b.label) })),
+    { g: "D✚", label: L("Trong bảng: chọn · Ⓐ bấm · Ⓑ đóng · LB/RB đổi thẻ", "In panels: move · Ⓐ select · Ⓑ close · LB/RB tabs") },
+  ];
+  return (
+    <>
+      <div className="w-c">
+        <Lab id="padStatus" L={L} icon={Gamepad2} label={pad.connected ? pad.name || L("Đã cắm tay cầm", "Gamepad connected") : L("Chưa thấy tay cầm — cắm vào rồi bấm một nút", "No gamepad yet — plug it in and press a button")} tip={L("Tay cầm chuẩn (Xbox, PlayStation, Switch Pro…) qua USB hoặc Bluetooth. Bấm một nút để trình duyệt nhận.", "Standard gamepads (Xbox, PlayStation, Switch Pro…) over USB or Bluetooth. Press a button so the browser sees it.")} />
+      </div>
+      <Sl id="padDead" L={L} icon={Gauge} label={L("Vùng chết cần", "Stick deadzone")} tip={L("Tăng nếu nhân vật tự trôi / máy quay tự xoay khi không chạm cần.", "Raise it if your character drifts / the camera turns on its own.")} value={p.padDead} min={LIMITS.padDead[0]} max={LIMITS.padDead[1]} step={0.01} fmt={(v) => `${Math.round(v * 100)}%`} onChange={(v) => setPrefs({ padDead: v })} />
+      <Sw id="padVib" L={L} icon={Vibrate} label={L("Rung tay cầm / điện thoại", "Gamepad / phone rumble")} tip={L("Rung nhẹ khi trúng đòn, bị đánh, có ping.", "A light buzz on hits, when hurt, on pings.")} on={p.vibrate} onClick={() => setPrefs({ vibrate: !p.vibrate })} />
+      <div className="w-ctl__grid">
+        <PagedGrid
+          items={rows}
+          min={210}
+          rowH={32}
+          gap={6}
+          render={(r, i) => (
+            <div key={i} className="w-kb">
+              <span className="w-kb__glyph">{r.g}</span>
+              <span className="w-kb__lab">{r.label}</span>
+            </div>
+          )}
+        />
       </div>
     </>
   );
@@ -360,7 +521,7 @@ function SocialTab({ L }: { L: Tr }) {
   return (
     <>
       <Sw id="chat" L={L} icon={MessageCircle} label={L("Chat", "Chat")} kbd={keyOf("chat")} tip={L("Tắt = ẩn ô chat, bong bóng, không nhận tin. Nói lịch sự; không chia sẻ số điện thoại, địa chỉ, mật khẩu. Tin xấu: giữ nút cờ để báo giáo viên.", "Off = hide the chat box and bubbles, receive nothing. Be kind; never share phone numbers, addresses or passwords. Bad message: hold the flag to tell the teacher.")} on={p.chat} onClick={() => setChatOn(!p.chat)} />
-      <Sw id="bubbles" L={L} icon={MessageSquare} label={L("Bong bóng trên đầu", "Overhead bubbles")} tip={L("Tin gần nhất hiện 6 giây trên đầu người nói. Cũng ẩn khi ẩn chữ trên đầu (L) hoặc chụp ảnh.", "Latest message shows for 6 s above the speaker. Also hidden with overhead text off (L) or in photo mode.")} on={p.bubbles} onClick={() => setPrefs({ bubbles: !p.bubbles })} />
+      <Sw id="bubbles" L={L} icon={MessageSquare} label={L("Bong bóng trên đầu", "Overhead bubbles")} tip={L(`Tin gần nhất hiện 6 giây trên đầu người nói. Cũng ẩn khi ẩn chữ trên đầu (${keyOf("labels")}) hoặc chụp ảnh.`, `Latest message shows for 6 s above the speaker. Also hidden with overhead text off (${keyOf("labels")}) or in photo mode.`)} on={p.bubbles} onClick={() => setPrefs({ bubbles: !p.bubbles })} />
       <Sw id="yankMe" L={L} icon={Spline} label={L("Cho bạn cùng tổ kéo em", "Let party mates pull me")} tip={L("Bạn cùng tổ giữ tơ nhện ngắm vào em để kéo em lại gần. Đi hoặc nhảy để thoát. Người ngoài tổ không kéo được.", "Party mates can hold the web line on you to pull you closer. Move or jump to break free. Strangers never can.")} on={p.yankMe} onClick={() => setPrefs({ yankMe: !p.yankMe })} />
       <Seg id="chatSize" L={L} icon={Type} label={L("Cỡ chữ chat", "Chat text size")} value={p.chatSize} options={[{ v: 0, label: L("Nhỏ", "S") }, { v: 1, label: L("Vừa", "M") }, { v: 2, label: L("Lớn", "L") }]} onPick={(v) => setPrefs({ chatSize: v })} />
       <div className="w-c">

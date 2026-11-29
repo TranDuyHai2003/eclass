@@ -21,6 +21,7 @@ import { sfx } from "@/lib/world/sfx";
 import { VIB } from "@/lib/world/feel";
 import { COOP, newYank, yankAt, yankCancel, yankPlan, type YankWhy } from "@/lib/world/coopNet";
 import { sameZone } from "@/lib/world/zoneId";
+import { fillKeys } from "@/lib/world/prefs";
 
 const vi = () => useWorld.getState().lang === "vi";
 const T = (v: string, e: string) => (vi() ? v : e);
@@ -88,7 +89,7 @@ const WHY: Partial<Record<YankWhy, [string, string]>> = {
   party: ["Chỉ kéo được bạn cùng tổ", "You can only pull party mates"],
   room: ["Bạn ấy không ở cùng chỗ với em", "They're not here with you"],
   off: ["Bạn ấy đã tắt cho kéo", "They turned off pulling"],
-  down: ["Bạn ấy đang gục — giữ F để kéo dậy", "They're down — hold F to revive"],
+  down: ["Bạn ấy đang gục — giữ {key:interact} để kéo dậy", "They're down — hold {key:interact} to revive"],
   far: ["Bạn ấy ở xa quá", "Too far away"],
   cd: ["Tơ đang hồi — chờ chút nhé", "Web line recharging — wait a bit"],
   busy: ["Bạn ấy vừa bị kéo — chờ chút nhé", "They were just pulled — wait a bit"],
@@ -103,7 +104,7 @@ function onMsg(m: { t: string; [k: string]: unknown }) {
     YANK.onRes?.(ok, id, why);
     if (!ok) {
       const w = WHY[why as YankWhy];
-      if (w) qolToast(vi() ? w[0] : w[1]);
+      if (w) qolToast(fillKeys(vi() ? w[0] : w[1]));
     }
     return;
   }

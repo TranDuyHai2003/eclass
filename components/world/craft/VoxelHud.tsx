@@ -20,6 +20,7 @@ import { craftRecipe, creativeSet, moveSlot, quickMoveSlot, setMode, throwStack,
 import { startWorldSave } from "./worldSave";
 import { worldAsset } from "@/lib/world/avatars";
 import { GamePanel, GpTabs, Hint, PagedGrid, useCompact } from "../ui/Paged";
+import { fillKeys } from "@/lib/world/prefs";
 
 if (typeof window !== "undefined") startWorldSave();
 
@@ -48,7 +49,7 @@ const TXT = {
   needTool: { vi: "Cần Cuốc Trục mới lấy được", en: "Needs an Axis Pick to collect" },
   tier: { vi: "Cấp đào", en: "Mining tier" },
   coords: { vi: "Toạ độ", en: "Coords" },
-  open: { vi: "Túi đồ & Chế tạo (C)", en: "Inventory & Crafting (C)" },
+  open: { vi: "Túi đồ & Chế tạo ({key:craft})", en: "Inventory & Crafting ({key:craft})" },
 } satisfies Record<string, L>;
 
 const blockName = (id: number, lang: Lang) => {
@@ -226,8 +227,8 @@ export function VoxelHud() {
             type="button"
             onClick={() => openCraft(benchNearby() ? "bench" : "hand")}
             className="grid h-[calc(var(--u,1)*48px)] w-[calc(var(--u,1)*48px)] place-items-center rounded-xl bg-[#12162b]/75 text-[#ecd7a9] ring-1 ring-[#ecd7a9]/60 backdrop-blur transition hover:bg-[#1d2346]"
-            aria-label={tr(lang, TXT.open)}
-            title={tr(lang, TXT.open)}
+            aria-label={fillKeys(tr(lang, TXT.open))}
+            title={fillKeys(tr(lang, TXT.open))}
           >
             <Hammer size={22} />
             {!touch && <span className="absolute -top-1.5 right-0.5 rounded bg-[#ecd7a9] px-1 text-[9px] font-black text-[#12162b]">C</span>}
@@ -282,7 +283,7 @@ function HotbarChip() {
         {sel ? <ItemIcon def={ITEMS[sel.id]} n={mode === "creative" ? undefined : sel.n} size={30} /> : <Box size={16} className="text-white/30" />}
         <i>{hotbar + 1}</i>
       </button>
-      <button type="button" className="w-hotchip__craft" onClick={() => openCraft(benchNearby() ? "bench" : "hand")} aria-label={tr(lang, TXT.open)}>
+      <button type="button" className="w-hotchip__craft" onClick={() => openCraft(benchNearby() ? "bench" : "hand")} aria-label={fillKeys(tr(lang, TXT.open))}>
         <Hammer size={20} />
       </button>
     </div>
