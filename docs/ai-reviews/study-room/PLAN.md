@@ -99,6 +99,41 @@ Ngồi (F), đồng hồ chung / riêng, chế độ tập trung, mục tiêu, t
   `shots/fallback-desktop-*.jpg`).
 - Còn có thể làm: preset "sáng mưa" (bake thứ hai), KTX2 cho atlas, tia nắng mạnh hơn (hằng số `k` trong `StudyFx.tsx`).
 
+## 9. HUD gọn — "game, không phải web" (29/11/2026)
+
+Ảnh `after-desktop-north/zen` cho thấy bảng học bên phải chiếm ~1/3 chiều cao, thêm dòng hướng dẫn chiến đấu dài giữa màn.
+Đã sửa:
+
+- **Chip đồng hồ** (`ui/StudyPanel.tsx`): mặc định chỉ một chip 40 px — vòng tiến độ + giờ còn lại + số người đang học;
+  chạm để mở bảng (pha, Chung/Riêng, đồng hồ riêng, mục tiêu, gợi ý ghế, âm nền, thống kê). Trạng thái mở / thu nhớ
+  trong `world.study.prefs` (`panel`, try/catch); vừa ngồi xuống thì tự thu. Đang ngồi: nút "Tập trung" cạnh chip.
+- **Chế độ tập trung**: chỉ còn chip + nút "Thoát" (Esc vẫn thoát); ẩn HUD, cần điều khiển, chat / ping, tổ đội,
+  thông báo, thẻ hướng dẫn, chữ trên đầu.
+- **Gợi ý điều khiển** (`ui/Hud.tsx`, `controlsHint` trong `lib/world/i18n.ts`): chỉ ở cảnh có đánh nhau (Quảng trường,
+  Vùng Vô tận, Nàng Tiên Cá), **một dòng phím + nhãn** (`WASD đi · LMB đánh · Shift né · E kỹ năng · Q tuyệt kỹ · F tương tác · ? mọi phím`,
+  phím theo phím đã đổi / tay cầm), đợi thẻ tên khu tắt rồi mới hiện, tự ẩn sau 9 s, **× = không hiện lại** (`world.hintsOff`).
+- **Theo dõi nhiệm vụ** (`ui/Story.tsx`): trong phòng Học luôn là chip một dòng nhỏ (không tự mở khi có nhiệm vụ mới); chạm để xem.
+- Điện thoại: cột nút "⋯" mở ra thì chip nhường chỗ; mọi nút trong chip / bảng ≥ 40 px trên màn cảm ứng.
+
+Đo (Chrome headless, GPU, `/world/preview?p=b1` → `__go('study')`, lưới 8 px như `function-valley/PLAN.md`; đã bỏ qua
+phần tử nằm trong lớp cha `opacity: 0` — trước đây lưới vẫn đếm HUD đã ẩn ở chế độ tập trung; dải tên khu lúc mới vào không tính):
+
+| Trạng thái | Trước | Sau |
+|---|---|---|
+| 1280×720, vừa vào phòng (đứng) | 23,6 % (bảng ~13 %, dòng gợi ý chiến đấu 5,6 %) | **3,7 %** |
+| 1280×720, mở bảng chi tiết (tự chọn) | — | 13,0 % |
+| 1280×720, đang ngồi | 11,1 % | **4,8 %** |
+| 1280×720, tập trung | 4,3 % | **0,9 %** |
+| 390×844 cảm ứng, vừa vào | 22,3 % | **13,2 %** (cần điều khiển 3,3 % + thanh nút 3,1 % + nhiệm vụ 2,4 % + chip 1,2 %) |
+| 390×844, mở bảng chi tiết (tự chọn) | — | 41,7 % (không cuộn, không đè cần điều khiển) |
+| 390×844, đang ngồi | 23,7 % | **15,8 %** |
+| 390×844, tập trung | 12,1 % | **2,5 %** |
+
+Điện thoại: không phần tử nào cuộn (kể cả bảng mở), không gì đè cần điều khiển; vùng chạm < 40 px: trước 4–5 nút
+(nhiệm vụ 36, Chung/Riêng 30, Mở rộng / Tập trung 36) → sau **0**. Dòng gợi ý điều khiển ở Quảng trường: 614×36 px, một dòng;
+bấm × → biến mất, `world.hintsOff = ["controls"]`. Không lỗi JS (chỉ cảnh báo `THREE.Clock` có sẵn).
+Ảnh: `shots/hud-before-*.jpg`, `shots/hud-after-*.jpg` (`hud-after-hub-controls.jpg` = dòng gợi ý mới).
+
 ---
 
 ## Phụ lục — kế hoạch v1 (27/11/2026, giữ để tham khảo; phần "Lời thề" / khẩu hiệu đã bỏ ở v2)

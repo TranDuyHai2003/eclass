@@ -24,7 +24,7 @@ function useLang(): "en" | "vi" {
 
 /**
  * Theo dõi nhiệm vụ: gọn = một dòng (◆ tên · tiến độ), chạm để mở chương + mục tiêu. Điện thoại mặc định gọn; nhiệm vụ mới
- * tự mở ~6 s rồi thu lại. Máy tính mặc định mở.
+ * tự mở ~6 s rồi thu lại. Máy tính mặc định mở. Phòng Học cùng nhau: luôn là chip nhỏ (không tự mở).
  */
 export function QuestTracker() {
   const lang = useLang();
@@ -32,8 +32,12 @@ export function QuestTracker() {
   useQuest((s) => s.progress);
   useEffect(() => initQuest(), []);
   const compact = useCompact();
+  // cảnh yên tĩnh (phòng Học cùng nhau): luôn gọn thành chip một dòng, không tự mở — chạm để xem
+  const calm = useWorld((s) => s.scene === "study");
   const [open, setOpen] = useState<boolean | null>(null);
   const [peek, setPeek] = useState(false);
+  // đổi giữa cảnh yên tĩnh / thường → bỏ lựa chọn mở tay trước đó, về mặc định của cảnh mới
+  useEffect(() => setOpen(null), [calm]);
   const q = allQuests()[qi];
   const qid = q?.id;
   useEffect(() => {
@@ -44,13 +48,13 @@ export function QuestTracker() {
   }, [qid]);
   if (!q) return null;
   const { have, need } = questProgress();
-  const expanded = open ?? (!compact || peek);
+  const expanded = open ?? (!calm && (!compact || peek));
   return (
     <AnimatePresence mode="wait">
       <motion.button
         type="button"
         key={q.id}
-        className={`w-quest ${expanded ? "is-open" : ""}`}
+        className={`w-quest ${expanded ? "is-open" : ""} ${calm && !expanded ? "is-calm" : ""}`}
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: -10 }}

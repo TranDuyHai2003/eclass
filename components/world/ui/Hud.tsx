@@ -181,7 +181,7 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
         </div>
       )}
       <DownVeil />
-      <ControlsToast />
+      <ControlsToast armed={armed} />
 
       {!hidden && <PickupFeed />}
       {scene === "siren" && <BossBar />}
@@ -871,28 +871,54 @@ function DownVeil() {
   );
 }
 
-function ControlsToast() {
+/** phím trong gợi ý điều khiển — cùng thứ tự với nhãn trong i18n `controlsHint` (ngăn bằng " · ") */
+const CONTROL_KEYS = ["move", "attack", "dodge", "skill", "burst", "interact", "help"] as const;
+
+/**
+ * Gợi ý điều khiển chiến đấu: chỉ ở cảnh có đánh nhau (`armed`), một dòng phím-nhãn, tự ẩn sau 9 s;
+ * × = tắt hẳn (nhớ "world.hintsOff"); tắt mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn.
+ */
+function ControlsToast({ armed }: { armed: boolean }) {
   const t = useT();
   // thẻ hướng dẫn đang hiện thì nhường chỗ (cùng vị trí)
   const guide = usePrefs((s) => s.guide && s.tut < 0);
+  const [off, dismiss] = useHintOff("controls");
   const [show, setShow] = useState(false);
   useEffect(() => setShow(window.matchMedia("(pointer: fine)").matches), []);
-  // đếm 9 s chỉ khi thế giới đã hiện + không bị thẻ hướng dẫn che (trước đây hết giờ ngay sau màn chờ, không ai thấy)
+  // đếm 9 s chỉ khi thế giới đã hiện + đang ở cảnh chiến đấu + không bị thẻ hướng dẫn / thẻ tên khu (cùng giữa trên) che
   const visible = useTransit(worldVisible);
+  const chap = useTransit((s) => s.chap);
+  const ok = show && guide && visible && armed && !chap && !off;
+  // đợi 1,5 s cho cảnh ổn định (thẻ tên khu thường bật ngay sau khi thế giới hiện) — không loé lên rồi tắt
+  const [on, setOn] = useState(false);
   useEffect(() => {
-    if (!show || !visible || !guide) return;
-    const id = window.setTimeout(() => setShow(false), 9000);
-    return () => window.clearTimeout(id);
-  }, [show, visible, guide]);
+    setOn(false);
+    if (!ok) return;
+    const a = window.setTimeout(() => setOn(true), 1500);
+    const b = window.setTimeout(() => setShow(false), 1500 + 9000);
+    return () => {
+      window.clearTimeout(a);
+      window.clearTimeout(b);
+    };
+  }, [ok]);
+  const labels = t("controlsHint").split(" · ");
   return (
     <AnimatePresence>
-      {show && guide && visible && (
-        // chạm để tắt (tắt hẳn mọi gợi ý: Menu › Hiển thị › Hiện hướng dẫn)
-        <motion.button type="button" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} onClick={() => setShow(false)} className="w-toast pointer-events-auto absolute left-1/2 top-[calc(var(--pt)+var(--u)*96px)] -translate-x-1/2">
-          <Keyboard size={14} />
-          {t("controlsHint")}
-          <X size={13} className="shrink-0 opacity-60" />
-        </motion.button>
+      {on && (
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="w-toast w-ctl pointer-events-auto absolute left-1/2 top-[calc(var(--pt)+var(--u)*96px)] -translate-x-1/2" role="note">
+          <Keyboard size={14} className="shrink-0" />
+          <span className="w-ctl__keys">
+            {CONTROL_KEYS.map((id, i) => (
+              <span key={id} className="w-ctl__k">
+                <kbd className="w-kbd">{keyOf(id)}</kbd>
+                {labels[i]}
+              </span>
+            ))}
+          </span>
+          <button type="button" className="w-ctl__x" aria-label={t("hideForGood")} title={t("hideForGood")} onClick={dismiss}>
+            <X size={14} />
+          </button>
+        </motion.div>
       )}
     </AnimatePresence>
   );

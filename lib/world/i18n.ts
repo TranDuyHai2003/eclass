@@ -35,7 +35,9 @@ export const UI: Dict = {
   soundOn: { en: "Mute sound", vi: "Tắt âm thanh" },
   soundOff: { en: "Unmute sound", vi: "Bật âm thanh" },
   feralBanner: { en: "{n} creature(s) gone wild — get close to tame them!", vi: "{n} sinh vật đang hoang dã — tới gần để thuần hoá!" },
-  controlsHint: { en: "{key:move} move · Left click combo (press right as the weapon flashes = Rhythm) · hold = charged · {key:dodge} / right click dodge (dodge just before a hit = slow time) · {key:skill} skill · {key:burst} burst · {key:jump} jump · {key:weapon} switch weapon · {key:interact} interact · Esc free cursor", vi: "{key:move} đi · chuột trái chuỗi đòn (bấm đúng lúc vũ khí loé = Nhịp) · giữ = tụ lực · {key:dodge} / chuột phải né (né sát lúc bị đánh = làm chậm thời gian) · {key:skill} kỹ năng · {key:burst} tuyệt kỹ · {key:jump} nhảy · {key:weapon} đổi vũ khí · {key:interact} tương tác · Esc nhả chuột" },
+  // nhãn cho dòng gợi ý phím (ui/Hud.tsx · CONTROL_KEYS, cùng thứ tự, ngăn bằng " · "); phím tự lấy theo phím đã đổi / tay cầm
+  controlsHint: { en: "move · attack · dodge · skill · burst · interact · all keys", vi: "đi · đánh · né · kỹ năng · tuyệt kỹ · tương tác · mọi phím" },
+  hideForGood: { en: "Don't show again", vi: "Không hiện lại" },
   attack: { en: "Attack", vi: "Tấn công" },
   skill: { en: "Tangent Dash", vi: "Lướt Tiếp tuyến" },
   burst: { en: "Integral Nova", vi: "Tích phân Bùng nổ" },

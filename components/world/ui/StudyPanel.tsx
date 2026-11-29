@@ -5,15 +5,16 @@
  *  - MỘT mục tiêu cụ thể trước phiên + tự kiểm cuối khối học (theo dõi tiến độ — bằng chứng tốt nhất);
  *  - đồng hồ chung của phòng (25/5 theo giờ thực) hoặc đồng hồ riêng 25/5 · 15/3 · 50/10;
  *  - đếm người đang ngồi học (hiện diện thật, không chat);
- *  - chế độ Tập trung: ẩn HUD, máy quay sát vai, cảnh bớt chuyển động; chỉ còn đồng hồ + mục tiêu;
+ *  - mặc định chỉ một chip đồng hồ (vòng tiến độ + giờ + số người); chạm để mở bảng mục tiêu / âm nền / thống kê (nhớ lựa chọn);
+ *  - chế độ Tập trung: ẩn mọi UI khác, máy quay sát vai, cảnh bớt chuyển động; chỉ còn chip đồng hồ + nút Thoát;
  *  - giải lao chủ động: đứng dậy, vươn vai, nhìn xa ~6 m trong 20 giây;
  *  - âm nền mưa / lửa tự tạo, MẶC ĐỊNH TẮT, mức nhỏ;
  *  - thống kê riêng lưu trên máy (không cần tài khoản), gợi ý ôn lại sau 1 · 3 · 7 ngày.
  */
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, BookOpen, Clock3, CloudRain, Eye, EyeOff, Flame, Pause, Play, RotateCcw, Target, Users, VolumeX, X } from "lucide-react";
-import { Hint, useCompact } from "./Paged";
+import { BarChart3, BookOpen, ChevronDown, CloudRain, Eye, EyeOff, Flame, Pause, Play, RotateCcw, Target, Users, VolumeX, X } from "lucide-react";
+import { Hint } from "./Paged";
 import { useWorld } from "../store";
 import { PLANS, fmtClock, pause, reset, roomPhase, setPlan, soloView, start, tick, type PhaseView } from "@/lib/world/studyTimer";
 import { addBlock, addFocus, blockCounts, dayKey, dueReviews, goalRate, lastDays, logGoal, minutesOn, streak, totalMinutes, type GoalResult } from "@/lib/world/studyStats";
@@ -25,14 +26,26 @@ import { keyOf } from "@/lib/world/prefs";
 import { useEscLayer } from "./escStack";
 
 const CSS = `
-.w-study{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + var(--u,1)*58px);z-index:25;width:min(86vw,calc(var(--u,1)*360px));color:#f6ead0;font-family:var(--font-bvp),system-ui,sans-serif;pointer-events:auto}
-.w-study__card{background:linear-gradient(180deg,rgba(38,26,18,.86),rgba(24,17,12,.9));border:1px solid rgba(233,173,98,.45);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,230,180,.12);backdrop-filter:blur(6px);padding:calc(var(--u,1)*10px) calc(var(--u,1)*14px)}
+.w-study{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + var(--u,1)*58px);z-index:25;display:flex;flex-direction:column;align-items:flex-end;gap:6px;color:#f6ead0;font-family:var(--font-bvp),system-ui,sans-serif;pointer-events:none}
+.w-study>*{pointer-events:auto}
+.w-study__top{display:flex;align-items:center;gap:6px}
+.w-study__chip{display:inline-flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 5px!important;border-radius:999px!important;background:rgba(30,21,14,.72)!important;border:1px solid rgba(233,173,98,.4)!important;box-shadow:0 4px 14px rgba(0,0,0,.28);backdrop-filter:blur(6px);color:#f6ead0!important}
+.w-study__chip:hover{background:rgba(48,33,20,.85)!important}
+.w-study__ring{flex:none;width:30px;height:30px;transform:rotate(-90deg)}
+.w-study__ring circle{fill:none;stroke-width:3.2}
+.w-study__ring .bg{stroke:rgba(255,255,255,.14)}
+.w-study__ring .fg{stroke:#f4cf7a;stroke-linecap:round;transition:stroke-dasharray .8s linear}
+.w-study__ring.is-break .fg{stroke:#b5d1a8}
+.w-study__ctime{font-family:var(--font-chakra),var(--font-bvp),monospace;font-weight:700;font-size:calc(var(--u,1)*17px);font-variant-numeric:tabular-nums;line-height:1}
+.w-study__ppl{display:inline-flex;align-items:center;gap:3px;font-size:calc(var(--u,1)*12px);font-weight:700;color:#d8c7a6}
+.w-study__ppl svg{width:13px;height:13px}
+.w-study__chev{width:14px;height:14px;opacity:.65;transition:transform .2s}
+.w-study__chip[aria-expanded=true] .w-study__chev{transform:rotate(180deg)}
+.w-study__pill{display:inline-flex;align-items:center;gap:5px;height:40px;padding:0 13px!important;border-radius:999px!important;font-size:calc(var(--u,1)*12.5px);font-weight:800;white-space:nowrap;background:linear-gradient(180deg,#f4cf7a,#d9a04e)!important;color:#2a1a0c!important;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.w-study__pill--ghost{background:rgba(30,21,14,.72)!important;color:#f6ead0!important;border:1px solid rgba(233,173,98,.4)!important;backdrop-filter:blur(6px)}
+.w-study__card{width:min(calc(100vw - 24px),calc(var(--u,1)*340px));max-height:calc(100dvh - var(--u,1)*58px - 220px);overflow:auto;overscroll-behavior:contain;background:linear-gradient(180deg,rgba(38,26,18,.88),rgba(24,17,12,.92));border:1px solid rgba(233,173,98,.45);border-radius:16px;box-shadow:0 8px 28px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,230,180,.12);backdrop-filter:blur(6px);padding:calc(var(--u,1)*10px) calc(var(--u,1)*12px)}
 .w-study__row{display:flex;align-items:center;gap:8px}
 .w-study__phase{font-size:calc(var(--u,1)*11px);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
-.w-study__time{font-family:var(--font-chakra),var(--font-bvp),monospace;font-weight:700;font-size:calc(var(--u,1)*34px);line-height:1;font-variant-numeric:tabular-nums}
-.w-study__bar{height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}
-.w-study__bar i{display:block;height:100%;background:linear-gradient(90deg,#e9ad62,#f4cf7a);transition:width .8s linear}
-.w-study__bar--break i{background:linear-gradient(90deg,#83917d,#b5d1a8)}
 .w-study__btn{display:inline-flex;align-items:center;gap:5px;border-radius:999px!important;padding:5px 11px!important;font-size:calc(var(--u,1)*12px);font-weight:700;background:rgba(255,255,255,.08)!important;border:1px solid rgba(233,173,98,.35)!important;color:#f6ead0!important;white-space:nowrap}
 .w-study__btn:hover{background:rgba(233,173,98,.18)!important}
 .w-study__btn--on{background:linear-gradient(180deg,#f4cf7a,#d9a04e)!important;color:#2a1a0c!important;border-color:transparent!important}
@@ -48,7 +61,16 @@ const CSS = `
 .w-study__bars b{width:100%;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,#f4cf7a,#b87a3a);min-height:2px}
 .w-study__bars span{font-size:9px;color:#bfae8e}
 .w-study__ask{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;width:min(90vw,360px);pointer-events:auto}
-.w-study-focus .w-hud,.w-study-focus .w-joy{opacity:0!important;pointer-events:none!important;transition:opacity .5s}
+.w-study__ask .w-study__card{width:auto;max-height:none}
+@media (pointer:coarse){
+  .w-study__btn,.w-study__seg button{min-height:40px}
+  .w-study__seg button{padding:3px 12px!important}
+  .w-study__goal{min-height:40px;font-size:16px}
+}
+/* chế độ tập trung: chỉ còn chip đồng hồ + nút thoát (ẩn HUD, cần điều khiển, chat, tổ đội, thông báo, hướng dẫn, chữ trên đầu) */
+.w-study-focus :is(.w-hud,.w-joy,.w-social-ui,.w-party-ui,.w-qtoasts,.w-tut,.w-labels){opacity:0!important;pointer-events:none!important;transition:opacity .5s}
+/* điện thoại: cột nút "⋯" xổ xuống đè đúng chỗ chip → nhường chỗ */
+.w-root:has(.w-topbar__more) .w-study{visibility:hidden}
 `;
 
 /** Pha hiện tại: đồng hồ riêng (khi chọn) hoặc nhịp chung của phòng */
@@ -71,23 +93,19 @@ export function StudyPanel() {
   const statsOpen = useStudy((s) => s.statsOpen);
   const [view, setView] = useState<PhaseView>(() => roomPhase(Date.now()));
   const [pres, setPres] = useState({ studying: 0, inRoom: 1 });
-  const [open, setOpen] = useState(true);
-  // điện thoại: bảng mặc định thu gọn (chỉ đồng hồ + nút), chạm "Mở rộng" để xem mục tiêu / âm nền / thống kê
-  const compact = useCompact();
-  useEffect(() => {
-    if (compact) setOpen(false);
-  }, [compact]);
+  // mặc định chỉ chip đồng hồ (game, không phải trang web); chạm chip để mở bảng chi tiết — nhớ trong world.study.prefs
+  const open = useStudy((s) => s.panel);
+  const setOpen = (v: boolean) => {
+    useStudy.setState({ panel: v });
+    savePrefs();
+  };
   const [hint, setHint] = useState<number | null>(null);
   const acc = useRef({ pending: 0, block: 0, cycle: -1, phase: "focus" as string, savedAt: 0 });
   const goalRef = useRef<HTMLInputElement>(null);
 
-  // điện thoại: thu gọn sẵn (màn hình nhỏ)
+  // vừa ngồi xuống: thu bảng về chip để nhìn thấy bàn + cửa sổ
   useEffect(() => {
-    if (window.matchMedia("(pointer: coarse)").matches) setOpen(false);
-  }, []);
-  // vừa ngồi xuống: thu gọn để nhìn thấy bàn + tường chính
-  useEffect(() => {
-    if (seat !== null) setOpen(false);
+    if (seat !== null) useStudy.setState({ panel: false });
   }, [seat]);
 
   // Nhịp 1 giây: cập nhật đồng hồ, tiến đồng hồ riêng, cộng thời gian tập trung khi đang NGỒI trong pha học
@@ -202,21 +220,52 @@ export function StudyPanel() {
     <>
       <style>{CSS}</style>
       <div className="w-study" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="w-study__card">
-          <div className="w-study__row" style={{ justifyContent: "space-between" }}>
-            <div>
-              <div className="w-study__phase" style={{ color: isFocus ? "#f4cf7a" : "#a8c3a0" }}>
-                {phaseLabel}
-                {soloPaused ? ` · ${T("tạm dừng", "paused")}` : ""}
-              </div>
-              <div className="w-study__time">{fmtClock(view.remain)}</div>
-            </div>
-            <div className="flex flex-col items-end gap-1">
-              <span className="w-study__muted inline-flex items-center gap-1" title={T("Đang ngồi học / trong phòng", "Studying / in room")}>
-                <Users size={13} />
-                {T(`${pres.studying} đang học · ${pres.inRoom} trong phòng`, `${pres.studying} studying · ${pres.inRoom} here`)}
-              </span>
-              {!focus && (
+        <div className="w-study__top">
+          {/* chip: vòng tiến độ + thời gian còn lại + số người đang học; chạm để mở / thu bảng chi tiết */}
+          <button
+            type="button"
+            className="w-study__chip"
+            aria-expanded={!focus && open}
+            aria-label={`${phaseLabel}${soloPaused ? ` · ${T("tạm dừng", "paused")}` : ""} ${fmtClock(view.remain)} · ${T(`${pres.studying} đang học · ${pres.inRoom} trong phòng`, `${pres.studying} studying · ${pres.inRoom} here`)}`}
+            title={focus ? goal || T("Tập trung vào một việc", "One thing at a time") : open ? T("Thu gọn", "Collapse") : T("Mục tiêu · âm nền · thống kê", "Goal · ambience · stats")}
+            onClick={() => !focus && setOpen(!open)}
+          >
+            <svg className={`w-study__ring ${isFocus ? "" : "is-break"}`} viewBox="0 0 30 30" aria-hidden>
+              <circle className="bg" cx="15" cy="15" r="12" />
+              <circle className="fg" cx="15" cy="15" r="12" pathLength={100} style={{ strokeDasharray: `${Math.max(0.5, k * 100)} 100` }} />
+            </svg>
+            <span className="w-study__ctime" style={{ opacity: soloPaused ? 0.6 : 1 }}>
+              {fmtClock(view.remain)}
+            </span>
+            <span className="w-study__ppl">
+              <Users aria-hidden />
+              {pres.studying}
+            </span>
+            {!focus && <ChevronDown className="w-study__chev" aria-hidden />}
+          </button>
+          {focus ? (
+            <button type="button" className="w-study__pill w-study__pill--ghost" onClick={() => setFocus(false)} title="Esc">
+              <Eye size={15} />
+              {T("Thoát", "Exit")}
+            </button>
+          ) : (
+            seat !== null && (
+              <button type="button" className="w-study__pill" onClick={() => setFocus(true)} title={T("Ẩn mọi thứ, chỉ còn đồng hồ", "Hide everything but the timer")}>
+                <EyeOff size={15} />
+                {T("Tập trung", "Focus")}
+              </button>
+            )
+          )}
+        </div>
+
+        <AnimatePresence initial={false}>
+          {open && !focus && (
+            <motion.div className="w-study__card" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.16 }}>
+              <div className="w-study__row" style={{ justifyContent: "space-between" }}>
+                <div className="w-study__phase" style={{ color: isFocus ? "#f4cf7a" : "#a8c3a0" }}>
+                  {phaseLabel}
+                  {soloPaused ? ` · ${T("tạm dừng", "paused")}` : ""}
+                </div>
                 <div className="w-study__seg" role="group" aria-label={T("Đồng hồ", "Timer")}>
                   <button type="button" aria-pressed={mode === "room"} onClick={() => (useStudy.setState({ mode: "room" }), savePrefs())}>
                     {T("Chung", "Room")}
@@ -225,154 +274,123 @@ export function StudyPanel() {
                     {T("Riêng", "Solo")}
                   </button>
                 </div>
-              )}
-            </div>
-          </div>
-          <div className={`w-study__bar ${isFocus ? "" : "w-study__bar--break"}`}>
-            <i style={{ width: `${k * 100}%` }} />
-          </div>
-
-          {focus ? (
-            <div className="mt-2 flex items-center gap-2">
-              <Target size={15} className="shrink-0 text-[#e9ad62]" />
-              <span className="min-w-0 flex-1 truncate text-sm">{goal || T("Tập trung vào một việc", "One thing at a time")}</span>
-              <button type="button" className="w-study__btn" onClick={() => setFocus(false)}>
-                <Eye size={14} />
-                {T("Thoát", "Exit")}
-              </button>
-            </div>
-          ) : (
-            <>
+              </div>
+              <p className="w-study__muted mt-1 inline-flex items-center gap-1">
+                <Users size={12} />
+                {T(`${pres.studying} đang học · ${pres.inRoom} trong phòng`, `${pres.studying} studying · ${pres.inRoom} here`)}
+              </p>
               {!isFocus && (
-                <p className="w-study__muted mt-2">{T("Giải lao chủ động: đứng dậy vươn vai, uống nước, nhìn xa ~6 m trong 20 giây.", "Active break: stand, stretch, drink water, look ~6 m away for 20 s.")}</p>
+                <p className="w-study__muted mt-1">{T("Giải lao chủ động: đứng dậy vươn vai, uống nước, nhìn xa ~6 m trong 20 giây.", "Active break: stand, stretch, drink water, look ~6 m away for 20 s.")}</p>
+              )}
+              {mode === "solo" && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="w-study__seg">
+                    {PLANS.map((p) => (
+                      <button key={p.id} type="button" aria-pressed={solo.plan === p.id} onClick={() => (useStudy.setState({ solo: setPlan(useStudy.getState().solo, p.id) }), savePrefs())}>
+                        {p.id}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" className="w-study__btn" onClick={() => useStudy.setState({ solo: solo.since === null ? start(solo, Date.now()) : pause(solo, Date.now()) })}>
+                    {solo.since === null ? <Play size={13} /> : <Pause size={13} />}
+                    {solo.since === null ? T("Bắt đầu", "Start") : T("Dừng", "Pause")}
+                  </button>
+                  <button type="button" className="w-study__btn" aria-label={T("Đặt lại", "Reset")} onClick={() => useStudy.setState({ solo: reset(solo) })}>
+                    <RotateCcw size={13} />
+                  </button>
+                </div>
+              )}
+              <label className="mt-2 block">
+                <span className="w-study__muted mb-1 inline-flex items-center gap-1">
+                  <Target size={12} />
+                  {T("Mục tiêu phiên này (một việc cụ thể)", "This session's goal (one concrete thing)")}
+                </span>
+                <input
+                  ref={goalRef}
+                  className="w-study__goal"
+                  maxLength={120}
+                  value={goal}
+                  placeholder={T("VD: Giải 4 phương trình bậc nhất và thử lại", "e.g. Solve 4 linear equations and check them")}
+                  onChange={(e) => useStudy.setState({ goal: e.target.value })}
+                  onBlur={savePrefs}
+                />
+              </label>
+              {seat === null ? (
+                <Hint id="study-sit" icon={BookOpen} className="mt-2">
+                  {T(`Đi tới một ghế trống, bấm ${keyOf("interact")} để ngồi học.`, `Walk to a free chair and press ${keyOf("interact")} to sit.`)}
+                  {hint !== null ? T(` Gợi ý: chỗ ${hint + 1}.`, ` Suggested: seat ${hint + 1}.`) : ""}
+                </Hint>
+              ) : (
+                <p className="w-study__muted mt-2">
+                  {T(`Cất điện thoại ra xa, bật Không làm phiền. Bước đi hoặc bấm ${keyOf("interact")} để đứng dậy.`, `Put your phone away, turn on Do Not Disturb. Move or press ${keyOf("interact")} to stand up.`)}{" "}
+                  <button type="button" className="underline" onClick={() => stand()}>
+                    {T("Đứng dậy", "Stand up")}
+                  </button>
+                </p>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                {mode === "solo" && (
-                  <>
-                    <div className="w-study__seg">
-                      {PLANS.map((p) => (
-                        <button key={p.id} type="button" aria-pressed={solo.plan === p.id} onClick={() => (useStudy.setState({ solo: setPlan(useStudy.getState().solo, p.id) }), savePrefs())}>
-                          {p.id}
-                        </button>
-                      ))}
-                    </div>
-                    <button type="button" className="w-study__btn" onClick={() => useStudy.setState({ solo: solo.since === null ? start(solo, Date.now()) : pause(solo, Date.now()) })}>
-                      {solo.since === null ? <Play size={13} /> : <Pause size={13} />}
-                      {solo.since === null ? T("Bắt đầu", "Start") : T("Dừng", "Pause")}
+                <span className="w-study__muted">{T("Âm nền", "Ambience")}</span>
+                <div className="w-study__seg">
+                  {(
+                    [
+                      ["off", <VolumeX key="o" size={12} />, T("Tắt", "Off")],
+                      ["rain", <CloudRain key="r" size={12} />, T("Mưa", "Rain")],
+                      ["fire", <Flame key="f" size={12} />, T("Lửa", "Fire")],
+                      ["both", null, T("Cả hai", "Both")],
+                    ] as [Ambient, React.ReactNode, string][]
+                  ).map(([a, icon, label]) => (
+                    <button key={a} type="button" aria-pressed={ambient === a} onClick={() => setAmb(a)} className="inline-flex items-center gap-1">
+                      {icon}
+                      {label}
                     </button>
-                    <button type="button" className="w-study__btn" aria-label={T("Đặt lại", "Reset")} onClick={() => useStudy.setState({ solo: reset(solo) })}>
-                      <RotateCcw size={13} />
-                    </button>
-                  </>
+                  ))}
+                </div>
+                {ambient !== "off" && (
+                  <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={T("Âm lượng", "Volume")} onChange={(e) => setAmb(ambient, Number(e.target.value))} className="w-24 accent-[#e9ad62]" />
                 )}
-                <button type="button" className="w-study__btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-                  <Clock3 size={13} />
-                  {open ? T("Thu gọn", "Less") : T("Mở rộng", "More")}
+                <button type="button" className={`w-study__btn ${statsOpen ? "w-study__btn--on" : ""}`} onClick={() => useStudy.setState({ statsOpen: !statsOpen })}>
+                  <BarChart3 size={13} />
+                  {T("Thống kê", "Stats")}
                 </button>
-                {seat !== null && (
-                  <button type="button" className="w-study__btn w-study__btn--on" onClick={() => setFocus(true)}>
-                    <EyeOff size={13} />
-                    {T("Tập trung", "Focus mode")}
-                  </button>
-                )}
               </div>
-              <AnimatePresence initial={false}>
-                {open && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden" }}>
-                    <label className="mt-2 block">
-                      <span className="w-study__muted mb-1 inline-flex items-center gap-1">
-                        <Target size={12} />
-                        {T("Mục tiêu phiên này (một việc cụ thể)", "This session's goal (one concrete thing)")}
-                      </span>
-                      <input
-                        ref={goalRef}
-                        className="w-study__goal"
-                        maxLength={120}
-                        value={goal}
-                        placeholder={T("VD: Giải 4 phương trình bậc nhất và thử lại", "e.g. Solve 4 linear equations and check them")}
-                        onChange={(e) => useStudy.setState({ goal: e.target.value })}
-                        onBlur={savePrefs}
-                      />
-                    </label>
-                    {seat === null ? (
-                      <Hint id="study-sit" icon={BookOpen} className="mt-2">
-                        {T(`Đi tới một ghế trống, bấm ${keyOf("interact")} để ngồi học.`, `Walk to a free chair and press ${keyOf("interact")} to sit.`)}
-                        {hint !== null ? T(` Gợi ý: chỗ ${hint + 1}.`, ` Suggested: seat ${hint + 1}.`) : ""}
-                      </Hint>
-                    ) : (
-                      <p className="w-study__muted mt-2">
-                        {T(`Cất điện thoại ra xa, bật Không làm phiền. Bước đi hoặc bấm ${keyOf("interact")} để đứng dậy.`, `Put your phone away, turn on Do Not Disturb. Move or press ${keyOf("interact")} to stand up.`)}{" "}
-                        <button type="button" className="underline" onClick={() => stand()}>
-                          {T("Đứng dậy", "Stand up")}
-                        </button>
-                      </p>
-                    )}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="w-study__muted">{T("Âm nền", "Ambience")}</span>
-                      <div className="w-study__seg">
-                        {(
-                          [
-                            ["off", <VolumeX key="o" size={12} />, T("Tắt", "Off")],
-                            ["rain", <CloudRain key="r" size={12} />, T("Mưa", "Rain")],
-                            ["fire", <Flame key="f" size={12} />, T("Lửa", "Fire")],
-                            ["both", null, T("Cả hai", "Both")],
-                          ] as [Ambient, React.ReactNode, string][]
-                        ).map(([a, icon, label]) => (
-                          <button key={a} type="button" aria-pressed={ambient === a} onClick={() => setAmb(a)} className="inline-flex items-center gap-1">
-                            {icon}
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                      {ambient !== "off" && (
-                        <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={T("Âm lượng", "Volume")} onChange={(e) => setAmb(ambient, Number(e.target.value))} className="w-24 accent-[#e9ad62]" />
-                      )}
-                      <button type="button" className={`w-study__btn ${statsOpen ? "w-study__btn--on" : ""}`} onClick={() => useStudy.setState({ statsOpen: !statsOpen })}>
-                        <BarChart3 size={13} />
-                        {T("Thống kê", "Stats")}
-                      </button>
-                    </div>
-                    {statsOpen && (
-                      <div className="w-study__pop">
-                        <div className="w-study__bars" aria-label={T("Phút tập trung 7 ngày qua", "Focus minutes, last 7 days")}>
-                          {(() => {
-                            const days = lastDays(stats, today);
-                            const max = Math.max(25, ...days.map((d) => d.min));
-                            return days.map((d) => (
-                              <div key={d.day} title={`${d.day}: ${d.min}′`}>
-                                <b style={{ height: `${(d.min / max) * 44}px` }} />
-                                <span>{d.day.slice(8)}</span>
-                              </div>
-                            ));
-                          })()}
+              {statsOpen && (
+                <div className="w-study__pop">
+                  <div className="w-study__bars" aria-label={T("Phút tập trung 7 ngày qua", "Focus minutes, last 7 days")}>
+                    {(() => {
+                      const days = lastDays(stats, today);
+                      const max = Math.max(25, ...days.map((d) => d.min));
+                      return days.map((d) => (
+                        <div key={d.day} title={`${d.day}: ${d.min}′`}>
+                          <b style={{ height: `${(d.min / max) * 44}px` }} />
+                          <span>{d.day.slice(8)}</span>
                         </div>
-                        <p className="w-study__muted mt-1">
-                          {T(
-                            `Hôm nay ${minutesOn(stats, today)} phút · chuỗi ${streak(stats, today)} ngày · tổng ${totalMinutes(stats)} phút · ${stats.blocks} khối học · mục tiêu đạt ${Math.round(goalRate(stats) * 100)}%`,
-                            `Today ${minutesOn(stats, today)} min · ${streak(stats, today)}-day streak · ${totalMinutes(stats)} min total · ${stats.blocks} blocks · goals ${Math.round(goalRate(stats) * 100)}%`,
-                          )}
-                        </p>
-                        {reviews.length > 0 && (
-                          <div className="mt-1">
-                            <p className="w-study__muted">{T("Ôn lại cách quãng — thử một bài tương tự:", "Spaced review — try a similar problem:")}</p>
-                            <ul className="ml-4 list-disc text-xs">
-                              {reviews.map((r) => (
-                                <li key={r.day + r.text}>
-                                  {r.text} <span className="w-study__muted">({T(`${r.gap} ngày trước`, `${r.gap}d ago`)})</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        <p className="w-study__muted mt-1 opacity-70">{T("Lưu trên máy này, không gửi đi đâu.", "Saved on this device only.")}</p>
-                      </div>
+                      ));
+                    })()}
+                  </div>
+                  <p className="w-study__muted mt-1">
+                    {T(
+                      `Hôm nay ${minutesOn(stats, today)} phút · chuỗi ${streak(stats, today)} ngày · tổng ${totalMinutes(stats)} phút · ${stats.blocks} khối học · mục tiêu đạt ${Math.round(goalRate(stats) * 100)}%`,
+                      `Today ${minutesOn(stats, today)} min · ${streak(stats, today)}-day streak · ${totalMinutes(stats)} min total · ${stats.blocks} blocks · goals ${Math.round(goalRate(stats) * 100)}%`,
                     )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </>
+                  </p>
+                  {reviews.length > 0 && (
+                    <div className="mt-1">
+                      <p className="w-study__muted">{T("Ôn lại cách quãng — thử một bài tương tự:", "Spaced review — try a similar problem:")}</p>
+                      <ul className="ml-4 list-disc text-xs">
+                        {reviews.map((r) => (
+                          <li key={r.day + r.text}>
+                            {r.text} <span className="w-study__muted">({T(`${r.gap} ngày trước`, `${r.gap}d ago`)})</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  <p className="w-study__muted mt-1 opacity-70">{T("Lưu trên máy này, không gửi đi đâu.", "Saved on this device only.")}</p>
+                </div>
+              )}
+            </motion.div>
           )}
-        </div>
+        </AnimatePresence>
       </div>
 
       <AnimatePresence>

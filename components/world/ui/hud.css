@@ -102,6 +102,13 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
   backdrop-filter: blur(6px);
 }
+/* gợi ý điều khiển: một dòng phím-nhãn, × = không hiện lại */
+.w-ctl { padding: 4px 4px 4px 12px !important; white-space: nowrap; }
+.w-ctl__keys { display: inline-flex; align-items: center; gap: 12px; overflow: hidden; }
+.w-ctl__k { display: inline-flex; align-items: center; gap: 4px; }
+.w-ctl__k .w-kbd { margin: 0 !important; }
+.w-ctl__x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 99px !important; opacity: 0.65; }
+.w-ctl__x:hover { opacity: 1; background: rgba(255, 255, 255, 0.12) !important; }
 
 /* Preflight của dự án bị polyfill cascade-layers nâng độ ưu tiên (button:not(#\#):not(#\#)) → nút trong HUD cần !important cho bo góc / nền / đệm */
 .w-hud button, .w-sheet button { -webkit-tap-highlight-color: transparent; }

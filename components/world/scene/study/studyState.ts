@@ -33,13 +33,15 @@ type S = {
   stats: StudyStats;
   /** bảng thống kê đang mở */
   statsOpen: boolean;
+  /** bảng chi tiết (mục tiêu / âm nền / thống kê) đang mở — mặc định chỉ hiện chip đồng hồ; nhớ giữa các lần chơi */
+  panel: boolean;
 };
 
 const PREF_KEY = "world.study.prefs";
 function loadPrefs(): Partial<S> {
   if (typeof window === "undefined") return {};
   try {
-    const p = JSON.parse(localStorage.getItem(PREF_KEY) || "{}") as { mode?: TimerMode; plan?: string; ambient?: Ambient; vol?: number; goal?: string };
+    const p = JSON.parse(localStorage.getItem(PREF_KEY) || "{}") as { mode?: TimerMode; plan?: string; ambient?: Ambient; vol?: number; goal?: string; panel?: boolean };
     return {
       mode: p.mode === "solo" ? "solo" : "room",
       solo: newSolo(p.plan),
@@ -47,6 +49,7 @@ function loadPrefs(): Partial<S> {
       ambient: p.ambient === "rain" || p.ambient === "fire" || p.ambient === "both" ? p.ambient : "off",
       vol: Number.isFinite(p.vol) ? Math.min(1, Math.max(0, Number(p.vol))) : 0.25,
       goal: typeof p.goal === "string" ? p.goal.slice(0, 120) : "",
+      panel: p.panel === true,
       stats: parseStats(localStorage.getItem(STATS_KEY)),
     };
   } catch {
@@ -65,6 +68,7 @@ export const useStudy = create<S>(() => ({
   vol: 0.25,
   stats: emptyStats(),
   statsOpen: false,
+  panel: false,
 }));
 
 let loaded = false;
@@ -77,7 +81,7 @@ export function loadStudy() {
 export function savePrefs() {
   const s = useStudy.getState();
   try {
-    localStorage.setItem(PREF_KEY, JSON.stringify({ mode: s.mode, plan: s.solo.plan, ambient: s.ambient, vol: s.vol, goal: s.goal }));
+    localStorage.setItem(PREF_KEY, JSON.stringify({ mode: s.mode, plan: s.solo.plan, ambient: s.ambient, vol: s.vol, goal: s.goal, panel: s.panel }));
   } catch {}
 }
 export function saveStats(stats: StudyStats) {
