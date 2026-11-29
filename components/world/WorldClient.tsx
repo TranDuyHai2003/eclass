@@ -341,7 +341,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
       if (e.key === "Escape") toggleScope(false);
       // Shift: nhấn = né (bất tử ngắn), giữ = chạy
       if (e.key === "Shift" && !e.repeat) dodge();
-      if (e.code === "Space" && !useWorld.getState().challengeCubic) {
+      // Thung lũng: Space = thả ván (ui/ValleyPanel.tsx), không nhảy
+      if (e.code === "Space" && !useWorld.getState().challengeCubic && useWorld.getState().scene !== "valley") {
         e.preventDefault();
         jump();
       }
