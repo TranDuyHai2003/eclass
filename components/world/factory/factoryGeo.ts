@@ -8,6 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GRADIENT } from "../fx/shaders";
+import { hybridToon } from "./factoryLook";
 
 type Part = THREE.BufferGeometry;
 
@@ -55,19 +56,23 @@ function outArrow(y: number, color = "#ffd27a", x = 0.3, s = 1): Part {
 // ───────────── băng ─────────────
 
 const RUBBER_W = 0.76;
+/** khung / ray / mạch nối của băng (Giai đoạn 1 — hình ảnh: ray thép trung tính, không còn vạch vàng mỗi ô) */
+const BELT_FRAME = "#2c3242";
+const BELT_RAIL = "#8d9ba6";
+const BELT_SEAM = "#232836";
 /** ô băng thẳng (đi +x) */
 export function beltStraightGeo() {
   const surf = new THREE.PlaneGeometry(1, RUBBER_W, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.1, 0);
   return merge([
     paint(surf, "#ffffff", (x, _y, z) => [x + 0.5, (z + RUBBER_W / 2) / RUBBER_W]),
-    box(1, 0.08, 0.9, 0, 0.04, 0, "#3b4258"),
-    box(1, 0.13, 0.07, 0, 0.11, 0.43, "#7fa7b8"),
-    box(1, 0.13, 0.07, 0, 0.11, -0.43, "#7fa7b8"),
-    box(0.06, 0.05, 0.9, -0.47, 0.05, 0, "#ffcf6b"),
+    box(1, 0.08, 0.9, 0, 0.04, 0, BELT_FRAME),
+    box(1, 0.13, 0.07, 0, 0.11, 0.43, BELT_RAIL),
+    box(1, 0.13, 0.07, 0, 0.11, -0.43, BELT_RAIL),
+    box(0.04, 0.05, 0.9, -0.48, 0.05, 0, BELT_SEAM),
   ]);
 }
 /** vành khuyên phần tư quanh góc Q = (−0,5; +0,5): r ∈ [r0, r1], y ∈ [y0, y1] (đi vào từ Tây, rẽ PHẢI ra Nam) */
-function arc(r0: number, r1: number, y0: number, y1: number, color: string, seg = 10, belt = false): Part {
+function arc(r0: number, r1: number, y0: number, y1: number, color: THREE.ColorRepresentation, seg = 10, belt = false, sides = true): Part {
   const pos: number[] = [];
   const P = (r: number, th: number, y: number) => [-0.5 + r * Math.sin(th), y, 0.5 - r * Math.cos(th)];
   const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -75,7 +80,7 @@ function arc(r0: number, r1: number, y0: number, y1: number, color: string, seg 
     const a0 = (i / seg) * (Math.PI / 2);
     const a1 = ((i + 1) / seg) * (Math.PI / 2);
     quad(P(r0, a0, y1), P(r1, a0, y1), P(r1, a1, y1), P(r0, a1, y1));
-    if (!belt) {
+    if (!belt && sides) {
       quad(P(r1, a0, y1), P(r1, a0, y0), P(r1, a1, y0), P(r1, a1, y1));
       quad(P(r0, a1, y1), P(r0, a1, y0), P(r0, a0, y0), P(r0, a0, y1));
     }
@@ -98,7 +103,7 @@ function arc(r0: number, r1: number, y0: number, y1: number, color: string, seg 
   return paint(g, color, belt ? (x, _y, z) => {
     const dx = x + 0.5;
     const dz = 0.5 - z;
-    return [Math.atan2(dx, dz) / (Math.PI / 2), (Math.hypot(dx, dz) - (0.5 - RUBBER_W / 2)) / RUBBER_W];
+    return [10 + Math.atan2(dx, dz) / (Math.PI / 2), (Math.hypot(dx, dz) - (0.5 - RUBBER_W / 2)) / RUBBER_W];
   } : undefined);
 }
 /** ô cua: đi vào +x, rẽ phải (ra +z) — `left` = rẽ trái (ra −z, lật trục z) */
@@ -107,35 +112,57 @@ export function beltCurveGeo(left: boolean) {
   const r1 = 0.5 + RUBBER_W / 2;
   const g = merge([
     arc(r0, r1, 0.1, 0.1, "#ffffff", 12, true),
-    arc(0.06, 0.95, 0.0, 0.08, "#3b4258", 10),
-    arc(0.9, 0.97, 0.04, 0.17, "#7fa7b8", 10),
-    arc(0.04, 0.1, 0.04, 0.17, "#7fa7b8", 6),
+    arc(0.06, 0.95, 0.0, 0.08, BELT_FRAME, 10),
+    arc(0.9, 0.97, 0.04, 0.17, BELT_RAIL, 10),
+    arc(0.04, 0.1, 0.04, 0.17, BELT_RAIL, 6),
   ]);
-  if (left) {
-    g.scale(1, 1, -1);
-    const p = g.attributes.position.array as Float32Array;
-    const others = ["color", "aBelt"].map((k) => g.getAttribute(k) as THREE.BufferAttribute);
-    for (let i = 0; i < p.length / 3; i += 3) {
-      // đảo đỉnh 2 ↔ 3 của mỗi tam giác (giữ mặt quay ra ngoài)
-      for (const a of [g.attributes.position as THREE.BufferAttribute, ...others]) {
-        const s = a.itemSize;
-        const arr = a.array as Float32Array;
-        for (let k = 0; k < s; k++) {
-          const t = arr[(i + 1) * s + k];
-          arr[(i + 1) * s + k] = arr[(i + 2) * s + k];
-          arr[(i + 2) * s + k] = t;
-        }
+  return left ? flipZ(g) : g;
+}
+/** lật trục z (cua phải → cua trái), giữ mặt quay ra ngoài */
+function flipZ(g: THREE.BufferGeometry) {
+  g.scale(1, 1, -1);
+  const p = g.attributes.position.array as Float32Array;
+  const others = ["color", "aBelt"].map((k) => g.getAttribute(k) as THREE.BufferAttribute);
+  for (let i = 0; i < p.length / 3; i += 3) {
+    // đảo đỉnh 2 ↔ 3 của mỗi tam giác
+    for (const a of [g.attributes.position as THREE.BufferAttribute, ...others]) {
+      const s = a.itemSize;
+      const arr = a.array as Float32Array;
+      for (let k = 0; k < s; k++) {
+        const t = arr[(i + 1) * s + k];
+        arr[(i + 1) * s + k] = arr[(i + 2) * s + k];
+        arr[(i + 2) * s + k] = t;
       }
     }
-    g.computeVertexNormals();
   }
+  g.computeVertexNormals();
   return g;
+}
+
+/**
+ * LOD xa của băng (giai đoạn 1): chỉ mặt trên — dải cao su phẳng, màu gần màu cảm nhận của bản gần từ xa (cao su + vạch V) để không
+ * loé khi đổi LOD — + hai ray. 6 tam giác (thẳng) / 36 (cua) thay cho 50 / 180.
+ */
+const RUBBER_FAR = new THREE.Color().setRGB(0.15, 0.16, 0.21);
+export function beltFarGeo(kind: "s" | "l" | "r") {
+  if (kind === "s") {
+    const flat = (w: number, d: number, y: number, z: number, c: THREE.ColorRepresentation) => paint(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, y, z), c);
+    return merge([flat(1, RUBBER_W + 0.04, 0.1, 0, RUBBER_FAR), flat(1, 0.07, 0.175, 0.43, BELT_RAIL), flat(1, 0.07, 0.175, -0.43, BELT_RAIL)]);
+  }
+  const r0 = 0.5 - RUBBER_W / 2 - 0.02;
+  const r1 = 0.5 + RUBBER_W / 2 + 0.02;
+  const g = merge([arc(r0, r1, 0.1, 0.1, RUBBER_FAR, 6, false, false), arc(0.9, 0.97, 0.04, 0.175, BELT_RAIL, 6, false, false), arc(0.04, 0.1, 0.04, 0.175, BELT_RAIL, 3, false, false)]);
+  return kind === "l" ? flipZ(g) : g;
 }
 
 /** đồng hồ cuộn băng (giây mô phỏng × tốc độ băng 1 ô / s) */
 export const beltClock = { value: 0 };
 
-/** vật liệu băng: toon + vạch chữ V cuộn theo beltClock (aBelt.x ≥ 0 = mặt cao su) */
+/**
+ * Vật liệu băng: toon lai (factoryLook.hybridToon) + mặt cao su có gân ngang mảnh và MỘT chữ V mỗi ô, tương phản thấp (sáng hơn
+ * cao su, tối hơn mọi món hàng → món luôn nổi trên băng), cuộn theo đồng hồ mô phỏng beltClock (đứng khi tạm dừng). Xa (ô nhỏ trên
+ * màn) thì gân + chữ V mờ dần theo fwidth (không răng cưa / nhấp nháy khi phóng).
+ */
 export function beltMaterial() {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
   m.onBeforeCompile = (sh) => {
@@ -150,21 +177,92 @@ export function beltMaterial() {
         `#include <color_fragment>
 if (vBelt.x >= 0.0) {
   float v = clamp(vBelt.y, 0.0, 1.0);
-  float k = fract(vBelt.x * 3.0 + abs(v - 0.5) * 1.3 - uBeltT * 3.0);
-  float chev = smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.26, 0.31, k));
-  float edge = smoothstep(0.0, 0.08, v) * smoothstep(0.0, 0.08, 1.0 - v);
-  vec3 rubber = mix(vec3(0.10, 0.11, 0.16), vec3(0.20, 0.22, 0.30), edge);
-  diffuseColor.rgb = mix(rubber, vec3(1.0, 0.80, 0.36), chev * 0.9 * edge) * vColor.rgb;
+  float pxu = fwidth(vBelt.x);
+  float near = 1.0 - smoothstep(0.05, 0.22, pxu);
+  float edge = smoothstep(0.0, 0.07, v) * smoothstep(0.0, 0.07, 1.0 - v);
+  vec3 rubber = mix(vec3(0.07, 0.075, 0.1), vec3(0.15, 0.16, 0.21), edge);
+  // gân ngang đúc trên cao su (8 / ô), trôi cùng băng
+  float rib = abs(fract((vBelt.x - uBeltT) * 8.0) - 0.5);
+  rubber *= 1.0 - 0.14 * (1.0 - smoothstep(0.12, 0.22, rib)) * near;
+  // một chữ V mỗi ô, nét mảnh, màu đồng xám (không còn vàng chói)
+  // cua (vBelt.x ≥ 9,5): chữ V ít xiên + mờ hơn — tham số cung không đều theo bán kính
+  bool curve = vBelt.x > 9.5;
+  float k = fract(vBelt.x + abs(v - 0.5) * (curve ? 0.25 : 0.62) - uBeltT);
+  float aa = max(pxu * 1.5, 0.012);
+  float chev = smoothstep(0.0, aa, k) * (1.0 - smoothstep(0.1, 0.1 + aa, k));
+  chev *= smoothstep(0.1, 0.22, v) * smoothstep(0.1, 0.22, 1.0 - v) * mix(0.35, 1.0, near) * (curve ? 0.6 : 1.0);
+  diffuseColor.rgb = mix(rubber, vec3(0.5, 0.44, 0.33), chev * 0.75) * vColor.rgb;
 }`,
       );
+    // cao su nhám, ray / khung thép hơi bóng
+    hybridToon(sh, { pbr: "vBelt.x >= 0.0 ? vec2(0.85, 0.18) : vec2(0.4, 0.6)", focus: "inst" });
   };
-  m.customProgramCacheKey = () => "factory-belt";
+  m.customProgramCacheKey = () => "factory-belt-v2";
   return m;
 }
 
 // ───────────── công trình ─────────────
 
-export type FamKey = "crateSrc" | "sandSrc" | "press" | "assemble" | "split" | "chest" | "sink";
+/** họ giai đoạn 0 (có hình thủ tục chi tiết) */
+export type FamKey0 = "crateSrc" | "sandSrc" | "press" | "assemble" | "split" | "chest" | "sink";
+/**
+ * Họ giai đoạn 1: hình chính là model Blender (factoryModels.ts); ở đây chỉ có hình THAY THẾ đơn giản (khi GLB chưa tải / lỗi) để
+ * cảnh không bao giờ thiếu công trình. Kè / cỏ mép nước chưa có loại thực thể trong lõi (chuẩn bị sẵn).
+ */
+export type FamKey1 =
+  | "fuser"
+  | "inserter"
+  | "filterInserter"
+  | "longInserter"
+  | "tunnel"
+  | "bridgeHead"
+  | "bridgeSpan"
+  | "windStation"
+  | "waterWheel"
+  | "pole"
+  | "terraceWall"
+  | "terraceWallOuter"
+  | "terraceWallInner"
+  | "mooringReeds"
+  | "crack"
+  | "tunnelExit";
+export type FamKey = FamKey0 | FamKey1;
+
+/** hình thay thế giai đoạn 1: [màu thân, cao, màu nhấn] */
+const P1: Record<FamKey1, [string, number, string]> = {
+  fuser: ["#6f8fb0", 0.7, "#e8ddc5"],
+  inserter: ["#345e58", 0.5, "#ffd27a"],
+  filterInserter: ["#345e58", 0.5, "#ff7a6b"],
+  longInserter: ["#345e58", 0.6, "#ffd27a"],
+  tunnel: ["#8d99a2", 0.4, "#2f3850"],
+  bridgeHead: ["#80604a", 0.7, "#ffd27a"],
+  bridgeSpan: ["#80604a", 0.74, "#80604a"],
+  windStation: ["#e8ddc5", 1.6, "#345e58"],
+  waterWheel: ["#80604a", 0.9, "#345e58"],
+  pole: ["#8d99a2", 1.5, "#e8ddc5"],
+  terraceWall: ["#8d99a2", 0.65, "#6e7a83"],
+  terraceWallOuter: ["#8d99a2", 0.65, "#6e7a83"],
+  terraceWallInner: ["#8d99a2", 0.65, "#6e7a83"],
+  mooringReeds: ["#80604a", 0.8, "#7fae5a"],
+  crack: ["#8fa6c9", 0.9, "#e9b85d"],
+  tunnelExit: ["#8d99a2", 0.4, "#2f3850"],
+};
+function p1Geo(k: FamKey1): THREE.BufferGeometry {
+  const [c, h, a] = P1[k];
+  if (k === "pole") return merge([box(0.4, 0.08, 0.4, 0, 0.04, 0, "#5b6378"), cyl(0.06, 0.08, h, 0, h / 2, 0, c, 8), box(0.46, 0.06, 0.08, 0, h - 0.1, 0, a), outArrow(0.1, "#ffd27a", 0.42)]);
+  if (k === "bridgeSpan") return merge([box(1, 0.08, 0.8, 0, h - 0.04, 0, c), box(1, 0.1, 0.05, 0, h + 0.05, 0.38, a), box(1, 0.1, 0.05, 0, h + 0.05, -0.38, a)]);
+  return merge([
+    box(0.9, 0.08, 0.9, 0, 0.04, 0, "#5b6378"),
+    box(0.7, h - 0.1, 0.7, -0.04, 0.08 + (h - 0.1) / 2, 0, c),
+    cyl(0.12, 0.12, 0.12, -0.04, h + 0.04, 0, a, 10),
+    outArrow(0.1, "#ffd27a", 0.42),
+  ]);
+}
+function p1FarGeo(k: FamKey1): THREE.BufferGeometry {
+  const [c, h] = P1[k];
+  if (k === "bridgeSpan") return merge([boxNB(1, 0.08, 0.8, 0, h - 0.04, 0, c)]);
+  return merge([boxNB(0.7, h, 0.7, -0.04, h / 2, 0, c)]);
+}
 
 export function famGeo(k: FamKey): THREE.BufferGeometry {
   switch (k) {
@@ -245,8 +343,57 @@ export function famGeo(k: FamKey): THREE.BufferGeometry {
         cyl(0.07, 0.07, 0.36, -0.36, 0.3, -0.36, "#3b4258", 8),
         cyl(0.07, 0.07, 0.36, 0.36, 0.3, -0.36, "#3b4258", 8),
       ]);
+    default:
+      return p1Geo(k);
   }
 }
+
+/** hộp bỏ mặt đáy (LOD xa: không bao giờ thấy đáy) — 10 tam giác */
+function boxNB(w: number, h: number, d: number, x: number, y: number, z: number, color: THREE.ColorRepresentation): Part {
+  const src = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed();
+  const g = new THREE.BufferGeometry();
+  for (const name of ["position", "normal"]) {
+    const a = src.getAttribute(name) as THREE.BufferAttribute;
+    const arr = a.array as Float32Array;
+    // thứ tự mặt của BoxGeometry: +x, −x, +y, −y, +z, −z (6 đỉnh / mặt) → bỏ đỉnh 18…23
+    const out = new Float32Array(arr.length - 6 * 3);
+    out.set(arr.subarray(0, 18 * 3));
+    out.set(arr.subarray(24 * 3), 18 * 3);
+    g.setAttribute(name, new THREE.BufferAttribute(out, 3));
+  }
+  src.dispose();
+  return paint(g, color);
+}
+
+/**
+ * LOD xa của công trình (giai đoạn 1): vài khối hộp cùng bố cục + màu chủ đạo của bản gần (≈ 30–40 tam giác thay cho 200–400).
+ * Chỉ dùng khi một ô còn ≲ 10 px trên màn — ở cỡ đó chi tiết trụ / mũi tên không còn đọc được.
+ */
+export function famFarGeo(k: FamKey): THREE.BufferGeometry {
+  const base = boxNB(0.9, 0.08, 0.9, 0, 0.04, 0, "#5b6378");
+  switch (k) {
+    case "crateSrc":
+      return merge([base, boxNB(0.78, 0.5, 0.8, -0.02, 0.33, 0, "#e8d7b8"), boxNB(0.84, 0.16, 0.84, -0.02, 0.66, 0, "#c8573f"), boxNB(0.18, 0.16, 0.18, -0.2, 0.82, 0.18, "#c98a4b")]);
+    case "sandSrc":
+      return merge([base, boxNB(0.66, 0.18, 0.66, -0.04, 0.17, 0, "#e9cf86"), boxNB(0.56, 0.42, 0.56, -0.06, 0.82, 0, "#3fa7b5"), boxNB(0.7, 0.08, 0.7, -0.06, 1.06, 0, "#2c7f8c"), boxNB(0.12, 0.5, 0.6, -0.24, 0.4, 0, "#566079")]);
+    case "press":
+      return merge([base, boxNB(0.82, 0.52, 0.82, 0, 0.32, 0, "#8fa6c9"), boxNB(0.36, 0.22, 0.36, 0.04, 0.69, 0, "#d9dfe9"), boxNB(0.14, 0.42, 0.14, -0.26, 0.78, 0.26, "#c8573f")]);
+    case "assemble":
+      return merge([base, boxNB(0.82, 0.3, 0.82, 0, 0.23, 0, "#e6e1d3"), boxNB(0.56, 0.22, 0.56, -0.04, 0.49, 0, "#4fc3a1")]);
+    case "split":
+      return merge([boxNB(0.9, 0.1, 0.9, 0, 0.05, 0, "#475066"), boxNB(0.48, 0.16, 0.48, 0, 0.18, 0, "#ffb85c")]);
+    case "chest":
+      return merge([base, boxNB(0.76, 0.46, 0.76, 0, 0.3, 0, "#b98552")]);
+    case "sink":
+      return merge([boxNB(0.96, 0.12, 0.96, 0, 0.06, 0, "#a77a52"), boxNB(0.1, 1.1, 0.1, 0.3, 0.66, 0.3, "#566079"), boxNB(0.04, 0.22, 0.3, 0.3, 1.0, 0.46, "#ff7a6b")]);
+    default:
+      return p1FarGeo(k);
+  }
+}
+
+/** đèn trạng thái: bản gần (cầu) và bản xa (bát diện, 8 tam giác) */
+export const lampGeo = () => new THREE.SphereGeometry(0.09, 10, 8);
+export const lampFarGeo = () => new THREE.OctahedronGeometry(0.09, 0);
 
 // ───────────── món hàng ─────────────
 
@@ -264,59 +411,131 @@ export function itemGeo(item: number): THREE.BufferGeometry {
   }
 }
 
-export function toonVC() {
-  return new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
+/** LOD xa của món: một ô vuông nằm (2 tam giác) — màu theo loại món (thuộc tính aCol) */
+export function itemFarGeo() {
+  return merge([paint(new THREE.PlaneGeometry(0.32, 0.32).rotateX(-Math.PI / 2).translate(0, 0.1, 0), "#ffffff")]);
+}
+/** màu đại diện của từng loại món (bản xa) */
+export const ITEM_FAR_COL = ["#c98a4b", "#f1d98a", "#7fd6ff", "#5ce0a4"].map((c) => new THREE.Color(c));
+
+/**
+ * Vật liệu món: thay vì ma trận 4×4 mỗi bản sao (64 byte / món / khung), chỉ đẩy độ dời (aOff, 12 byte) — món không xoay.
+ * `far` = thêm màu theo bản sao (aCol) cho LOD xa (một lệnh vẽ cho mọi loại món).
+ */
+export function itemMaterial(far: boolean) {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>
+attribute vec3 aOff;${far ? " attribute vec3 aCol;" : ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>
+transformed += aOff;`)
+      .replace("#include <color_vertex>", far ? `#include <color_vertex>
+vColor.rgb *= aCol;` : "#include <color_vertex>");
+    hybridToon(sh, { pbr: "vec2(0.45, 0.55)", focus: "off" });
+  };
+  m.customProgramCacheKey = () => (far ? "factory-item-far-v2" : "factory-item-v2");
+  return m;
+}
+
+export function toonVC(focus = false) {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
+  m.onBeforeCompile = (sh) => hybridToon(sh, { pbr: "vec2(0.55, 0.45)", focus: focus ? "inst" : "none" });
+  m.customProgramCacheKey = () => (focus ? "factory-vc-focus" : "factory-vc");
+  return m;
 }
 
 // ───────────── đảo ─────────────
 
-/** ô đất: mặt trên cỏ cát, hông đất đá (top y = 0) */
-export function landTileGeo(top: string, side: string) {
-  const g = new THREE.BoxGeometry(1, 0.7, 1).translate(0, -0.35, 0).toNonIndexed();
-  g.deleteAttribute("uv");
-  const n = g.attributes.normal;
-  const col = new Float32Array(n.count * 3);
-  const t = new THREE.Color(top);
-  const s = new THREE.Color(side);
-  for (let i = 0; i < n.count; i++) {
-    const c = n.getY(i) > 0.5 ? t : s;
-    col.set([c.r, c.g, c.b], i * 3);
-  }
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  return g;
-}
-
-/** lưới ô trên mặt đất (bật khi xây) — tô thêm vào vật liệu toon của ô đất */
-export const gridFade = { value: 1 };
-export function landMaterial() {
-  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uGrid = gridFade;
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLW; varying float vUp;")
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-#ifdef USE_INSTANCING
-vLW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;
-#else
-vLW = (modelMatrix * vec4(position, 1.0)).xyz;
-#endif
-vUp = normal.y;`,
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGrid; varying vec3 vLW; varying float vUp;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-if (vUp > 0.5) {
-  vec2 f = abs(fract(vLW.xz + 0.5) - 0.5);
-  float d = 0.5 - max(f.x, f.y);
-  float line = 1.0 - smoothstep(0.012, 0.03, d);
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.78, line * uGrid);
-}`,
-      );
+/**
+ * Đất GỘP (giai đoạn 1): thay ~W×H hộp (12 tam giác / ô) bằng hình chữ nhật tham lam cho mặt trên + vách chỉ ở mép đất / nước.
+ * Đảo chữ nhật = 10 tam giác bất kể cỡ. Mặt sàn (tấm, mạch, mép kè, lưới khi xây, bóng tiếp xúc) vẽ trong factoryLook.floorMaterial.
+ * Toạ độ: ô (x, y) chiếm [x − W/2, x + 1 − W/2] × [y − H/2, …]; mặt trên y = 0, vách xuống −0,7.
+ */
+export function landMergedGeo(W: number, H: number, land: Uint8Array, top: string, side: string) {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const ct = new THREE.Color(top);
+  const cs = new THREE.Color(side);
+  const hw = W / 2;
+  const hh = H / 2;
+  const quad = (a: number[], b: number[], c: number[], d: number[], n: number[], cc: THREE.Color) => {
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = 0; i < 6; i++) {
+      nor.push(n[0], n[1], n[2]);
+      col.push(cc.r, cc.g, cc.b);
+    }
   };
-  m.customProgramCacheKey = () => "factory-land";
-  return m;
+  const isLand = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && land[y * W + x] !== 0;
+  // mặt trên: hình chữ nhật tham lam
+  const used = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      if (!isLand(x, y) || used[y * W + x]) continue;
+      let x1 = x;
+      while (x1 + 1 < W && isLand(x1 + 1, y) && !used[y * W + x1 + 1]) x1++;
+      let y1 = y;
+      for (;;) {
+        if (y1 + 1 >= H) break;
+        let ok = true;
+        for (let k = x; k <= x1 && ok; k++) if (!isLand(k, y1 + 1) || used[(y1 + 1) * W + k]) ok = false;
+        if (!ok) break;
+        y1++;
+      }
+      for (let yy = y; yy <= y1; yy++) for (let k = x; k <= x1; k++) used[yy * W + k] = 1;
+      const X0 = x - hw;
+      const X1 = x1 + 1 - hw;
+      const Z0 = y - hh;
+      const Z1 = y1 + 1 - hh;
+      quad([X0, 0, Z0], [X0, 0, Z1], [X1, 0, Z1], [X1, 0, Z0], [0, 1, 0], ct);
+    }
+  // vách: chỉ cạnh giáp nước / mép lưới, gộp theo đoạn liền
+  const B = -0.7;
+  for (let y = 0; y < H; y++) {
+    // bắc (−z) và nam (+z)
+    for (const s of [-1, 1]) {
+      let x = 0;
+      while (x < W) {
+        if (!isLand(x, y) || isLand(x, y + s)) {
+          x++;
+          continue;
+        }
+        let x1 = x;
+        while (x1 + 1 < W && isLand(x1 + 1, y) && !isLand(x1 + 1, y + s)) x1++;
+        const z = (s < 0 ? y : y + 1) - hh;
+        const X0 = x - hw;
+        const X1 = x1 + 1 - hw;
+        if (s < 0) quad([X1, 0, z], [X1, B, z], [X0, B, z], [X0, 0, z], [0, 0, -1], cs);
+        else quad([X0, 0, z], [X0, B, z], [X1, B, z], [X1, 0, z], [0, 0, 1], cs);
+        x = x1 + 1;
+      }
+    }
+  }
+  for (let x = 0; x < W; x++) {
+    // tây (−x) và đông (+x)
+    for (const s of [-1, 1]) {
+      let y = 0;
+      while (y < H) {
+        if (!isLand(x, y) || isLand(x + s, y)) {
+          y++;
+          continue;
+        }
+        let y1 = y;
+        while (y1 + 1 < H && isLand(x, y1 + 1) && !isLand(x + s, y1 + 1)) y1++;
+        const X = (s < 0 ? x : x + 1) - hw;
+        const Z0 = y - hh;
+        const Z1 = y1 + 1 - hh;
+        if (s < 0) quad([X, 0, Z0], [X, B, Z0], [X, B, Z1], [X, 0, Z1], [-1, 0, 0], cs);
+        else quad([X, 0, Z1], [X, B, Z1], [X, B, Z0], [X, 0, Z0], [1, 0, 0], cs);
+        y = y1 + 1;
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
 }

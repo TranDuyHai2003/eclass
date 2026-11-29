@@ -1,0 +1,100 @@
+{"t":28,"level":"plaza","event":"start","detail":"Chrome launched"}
+{"t":72,"level":"plaza","event":"enter","detail":"clicked Vao the gioi"}
+{"t":89,"level":"plaza","event":"search_start","detail":"skip tutorial, start searching for factory gate"}
+{"t":103,"level":"plaza","event":"spotted_label","detail":"Saw floating label 'Ben Binh Luu' over a sea-gate at plaza edge after ~1 min of camera rotation"}
+{"t":227,"level":"plaza","event":"struggle","detail":"camera drag unreliable, character walks into fountain/railing; no world map (M does nothing)"}
+{"t":357,"level":"plaza","event":"check","detail":"still navigating"}
+{"t":446,"level":"plaza","event":"hint_used","detail":"~8 min searching (fighting hub monsters, camera chaos); using guidebook hint NW edge (had already glimpsed the Ben Binh Luu label 3 times but couldn't steer there)"}
+{"t":802,"level":"plaza","event":"gate_found","detail":"F prompt 'Vao Ben Binh Luu (xay nha may...)' appeared only when approaching gate head-on from the plaza side; pressed F. Total ~20 min incl. hint"}
+{"t":809,"level":"L1","event":"ready","detail":"factory loaded, level 1/12 Kien hang dau tien"}
+{"t":835,"level":"L1","event":"predict","detail":"12/ph, source-limited (min of 12 and 240), conf 5"}
+{"t":885,"level":"L1","event":"first_attempt","detail":"belt drag from source to dock across gap"}
+{"t":896,"level":"L1","event":"valid_placement","detail":"belt line complete, items flowing; backlog of ~10 items on belt"}
+{"t":916,"level":"L1","event":"measured","detail":"Official 12/ph pass 3 stars; live label flashed 13/ph during backlog flush but grader gave 12 -> backlog exploit caught. Measurement ~6-7 s"}
+{"t":947,"level":"L2","event":"ready","detail":"level 2 Hai ben ba phan; note: locked levels give no feedback/lock icon when clicked"}
+{"t":948,"level":"L2","event":"predict","detail":"4 each (12/3), conf 5"}
+{"t":966,"level":"L2","event":"bug","detail":"prediction panel vanished after opening/closing level list; never answered"}
+{"t":1018,"level":"L2","event":"first_measure","detail":"mistake: merge belt overwrote A-line tile pointing up into wall"}
+{"t":1065,"level":"L2","event":"pass","detail":"pass 1 star (no prediction recorded). Ratio 8/4 ok"}
+{"t":1085,"level":"L2","event":"transfer","detail":"answer 6 (9*2/3) before seeing answer"}
+{"t":1107,"level":"L2","event":"star3","detail":"★3 source 9: A6 B3 correct, 2 stars total (prediction star lost due to vanished panel)"}
+{"t":1116,"level":"L3","event":"ready","detail":"Hai nhip may"}
+{"t":1117,"level":"L3","event":"predict","detail":"3 (2*15=30 cores/min, each assembler 10/min), conf 5"}
+{"t":1166,"level":"L3","event":"first_valid","detail":"3 assemblers parallel via splitter"}
+{"t":1207,"level":"L3","event":"pass","detail":"30/ph, 3 assemblers 100% busy, prediction correct. Transfer question answer (gcd=6) is SPOILED in the explanation text right above it"}
+{"t":1234,"level":"L4","event":"ready","detail":"Nhip Qua Khe; no prediction panel seen (may have been dismissed by my Esc)"}
+{"t":1409,"level":"L4","event":"fix","detail":"connected splitter north output via single tile; learned grid is ~35px cells, R rotates ghost clockwise"}
+{"t":1460,"level":"L4","event":"first_measure","detail":"3 arms fed by splitter, merged on right; live 140/ph during flush"}
+{"t":1481,"level":"L4","event":"pass","detail":"120/ph, 3 arms, material C=75, 1 star; arm max 60/ph; prediction never seen (Esc to skip title card probably closed it)"}
+{"t":1498,"level":"L4deep","event":"predict","detail":"my splitter round-robin should give equal counts; 150/3=50 < 60 per arm cap; predict pass, conf 4"}
+{"t":1517,"level":"L4deep","event":"pass","detail":"150/ph, 50/50/50 fairness 0 - passed first try"}
+{"t":1559,"level":"L4","event":"transfer","detail":"answer 150 (3*60=180 >= 150)"}
+{"t":1580,"level":"L4","event":"bug","detail":"★3 explanation text inconsistent: 'nguon chi 120 nen do duoc 150', formula min(120,k*60) not updated to 150"}
+{"t":1591,"level":"L4","event":"star3","detail":"★3 150/ph predicted 150 correct, backpressure Q correct; 2 stars (prediction star missing)"}
+{"t":1622,"level":"L5","event":"ready","detail":"Mau Di Mau O"}
+{"t":1622,"level":"L5","event":"predict","detail":"30 (arm cap 60 > sand 30), conf 4"}
+{"t":1717,"level":"L5","event":"note","detail":"right-click in view mode deletes building instantly (undocumented). Arm has no filter UI; docks jam on wrong item type"}
+{"t":1849,"level":"L5","event":"stuck","detail":"cannot find how to make arm filter; arm picks both types; both docks jam. Grading for hint"}
+{"t":1905,"level":"L5","event":"discovery","detail":"pressing E while arm tool active switches to 'Tay loc' (filter arm). Completely undocumented; found by key-mashing after ~6 min stuck"}
+{"t":2030,"level":"L5","event":"pass","detail":"pass 30/30, 1 filter arm, C=35. Grader runs from a clean state (live jams irrelevant). Filter arm only discoverable via submenu (click active tool again / E)"}
+{"t":2041,"level":"L6","event":"ready","detail":"Phan Nuoc Giu Lai"}
+{"t":2042,"level":"L6","event":"predict","detail":"15/27 (priority straight into press; press 15/min; rest 27), conf 4"}
+{"t":2106,"level":"L6","event":"first_valid","detail":"splitter adjacent to press, south output to dock B, press east to A"}
+{"t":2127,"level":"L6","event":"pass","detail":"15 cores/27 sand, prediction correct, C=39"}
+{"t":2139,"level":"L7","event":"ready","detail":"Me Hang Dem: bursty source 24 in 12s, dock 1/s"}
+{"t":2139,"level":"L7","event":"predict","detail":"12 (in 24 - out 12 at t=12), conf 5"}
+{"t":2188,"level":"L7","event":"first_attempt","detail":"chest directly between source and dock input (zero belt)"}
+{"t":2236,"level":"L7","event":"first_item","detail":"item reached dock after adding 1 belt tile (chest->dock)"}
+{"t":2259,"level":"L7","event":"pass","detail":"60/ph, F=2 cells, peak stock 13, 0 missed, prediction correct (3 stars?)"}
+{"t":2299,"level":"L7","event":"solution2","detail":"belt-only serpentine buffer (~25 tiles); predict pass, F~25"}
+{"t":2331,"level":"L7","event":"exploit_try","detail":"start grading then delete belt tiles mid-measurement"}
+{"t":2354,"level":"L7","event":"exploit_result","detail":"grading appears to compute from a snapshot instantly/clean; deleting tiles mid-run just changes next grade; broken belt -> 0/ph fair verdict"}
+{"t":2369,"level":"L7","event":"undo","detail":"Ctrl+Z works (multi-step); result panel stays showing stale result after edits"}
+{"t":2391,"level":"L7","event":"blueprint","detail":"Bo cuc trong clears layout instantly w/o confirmation"}
+{"t":2421,"level":"L7","event":"blueprint","detail":"Chon vung + Luu vung creates a blueprint (2x1) with copy-to-clipboard icon and a paste ghost; works"}
+{"t":2547,"level":"L7","event":"frustration","detail":"chest orientation ports unreadable; tool remembers previous rotation silently; only 1 of 4 rotations works and hint text blames belts"}
+{"t":2573,"level":"L7","event":"star3_predict","detail":"18 in 6s: peak = 18-6 = 12, conf 4"}
+{"t":2586,"level":"L7","event":"bug","detail":"★3 variant 18/6s graded CHUA DAT: delivered 18/cycle but requirement still >=23/24 (impossible); explanation not updated (still 24-12). Prediction 12 matched sim"}
+{"t":2599,"level":"L7","event":"star3","detail":"3 stars shown while header says Chua dat; follow-up Q answered correctly (max cumulative difference)"}
+{"t":2614,"level":"L7deep","event":"predict","detail":"Wq = 0.6/(2*1*0.4) = 0.75 s, conf 5 (formula given in prompt)"}
+{"t":2630,"level":"L7deep","event":"pass","detail":"M/D/1 Wq sim 0.734 vs 0.75; Little's law check |Lq-lambda*Wq|=0. Separate bench, not player's layout: a quiz with sim, no design"}
+{"t":2668,"level":"L8","event":"ready","detail":"Qua Vai Da: 180/ph across rock; tunnel/bridge/ramp"}
+{"t":2669,"level":"L8","event":"predict","detail":"5 s/180 (belt ~1 tile/s from L7 data: 24 tiles 24.2 s; source-limited 180), conf 3"}
+{"t":2718,"level":"L8","event":"learn","detail":"hover tooltip on tunnel exit says 'tam cach 5 · 6 o logic = 6 s' -> my 5 s prediction wrong"}
+{"t":2770,"level":"L8","event":"first_valid","detail":"straight tunnel 5 apart"}
+{"t":2781,"level":"L8","event":"pass","detail":"180/ph, first item 22 s, C=36, F=18; prediction 5s wrong (6s: d+1 logical tiles)"}
+{"t":2885,"level":"L8","event":"bug","detail":"★3 bridge route broken (0 delivered) but panel says 'du doan 180 · mo phong 120' and 'min(180,240) = 0'; follow-up Q assumes success"}
+{"t":3009,"level":"L8","event":"stuck","detail":"bridge entrance never accepts items from adjacent belt (all cards look fine, no diagnostic). Trying ramp corridor"}
+{"t":3048,"level":"L8","event":"star3_fail","detail":"gave up ★3 after ~8 min: bridge and ramp routes both 0 delivered, no per-tile diagnostic; panel says 'Ban doan 180 · mo phong 120' contradictory with follow-up 'why still 180'"}
+{"t":3066,"level":"L9","event":"ready","detail":"Duong Day Qua Mu: power poles from wind station 80W across strait"}
+{"t":3066,"level":"L9","event":"predict","detail":"0 (unconnected network = no power), conf 5"}
+{"t":3116,"level":"L9","event":"first_valid","detail":"5 poles chain, network 80/60W"}
+{"t":3127,"level":"L9","event":"pass","detail":"15/ph, 5 poles, N-1 worst case 0, articulation points listed"}
+{"t":3140,"level":"L9deep","event":"predict","detail":"two disjoint pole chains (rows ~405 and ~480) => N-1 safe; expect pass with ~10 poles, conf 3"}
+{"t":3179,"level":"L9deep","event":"pass","detail":"10 poles, N-1 worst 15/ph"}
+{"t":3213,"level":"L9deep","event":"optimize","detail":"8 poles pass; 6 poles break (wire range ~4-5 tiles across strait); found articulation reasoning genuinely useful"}
+{"t":3233,"level":"L10","event":"ready","detail":"Chia Mot Luong Gio: 2 presses 60W, station 80W"}
+{"t":3233,"level":"L10","event":"predict","detail":"20 (80/120 satisfaction -> 2*15*2/3), conf 4"}
+{"t":3293,"level":"L10","event":"first_valid","detail":"2 separate networks: original wind->press1, new wind->press2; 6 poles"}
+{"t":3307,"level":"L10","event":"pass","detail":"30/ph, new source 80W, 240 J/core; prediction 20 correct"}
+{"t":3345,"level":"L10","event":"solution2","detail":"single network: wind 80 + water wheel 40 = 120/120W, more poles"}
+{"t":3358,"level":"L10","event":"tradeoff","detail":"40W new source but C 42 vs 38 and F 11 vs 7 -> real trade-off"}
+{"t":3367,"level":"L10deep","event":"predict","detail":"weak: (40+40)/120 -> 20/ph >=19; strong: 30 -> pass, conf 4"}
+{"t":3379,"level":"L10deep","event":"pass","detail":"weak minute 22, recovery 30 - passed with unchanged main solution (deep added no new design work)"}
+{"t":3398,"level":"L11","event":"ready","detail":"Mang Hai Dong: laminator 2 core + 1 shell, 3s"}
+{"t":3398,"level":"L11","event":"predict","detail":"12 = min(20 machine, 30/2=15, 12 shells), conf 5"}
+{"t":3518,"level":"L11","event":"frustration","detail":"laminator appeared inside pole coverage diamonds but stayed 'chua noi' until a pole was placed directly adjacent; coverage diamond misleading"}
+{"t":3532,"level":"L11","event":"pass","detail":"12/ph, 60W, machine idle 40% waiting shells; prediction correct"}
+{"t":3550,"level":"L11deep","event":"note","detail":"Deep = LP with integer machines (2x<=54, x<=24, x<=20 n s/Q); text typo 's = 800'; deferred to after L12"}
+{"t":3570,"level":"L12","event":"ready","detail":"Ba Loi Ra Bien: 2x180 sources, 3 crossing rows, need >=358"}
+{"t":3570,"level":"L12","event":"predict","detail":"240 (single crossing capacity), conf 5"}
+{"t":3586,"level":"L12","event":"plan","detail":"two independent lines: src1 via top row to dock north side; src2 via bottom row to dock south side (min-cut: need 2 crossings)"}
+{"t":3791,"level":"L12","event":"first_item","detail":"dock receives from N and S sides after fixing end tiles"}
+{"t":3885,"level":"L12","event":"pass","detail":"360/ph via top deck + bottom tunnel; corridor-closure analysis shown (min-cut); F=83 C=101"}
+{"t":3895,"level":"L12","event":"star3_predict","detail":"360 (my layout doesn't use row 10)"}
+{"t":3950,"level":"L12deep","event":"plan","detail":"use all 3 corridors: splitter on each source line feeding a middle bridge line into dock west; predict worst-closure ~360 if splitters skip blocked outputs, conf 2"}
+{"t":4044,"level":"L12deep","event":"pass","detail":"worst closure 330 >= 328 (3->330, 10->360, 16->330); my static estimate 360 was too optimistic - round-robin+backpressure loses 30. Real max-flow/min-cut lesson"}
+{"t":4064,"level":"coop","event":"note","detail":"Lap phong creates room code instantly, sync 0ms shown; did not test with 2nd player"}
+{"t":4092,"level":"free","event":"note","detail":"Xuong tu do: sandbox with fewer tools (no tunnel/power/arm), no grading - not a real endgame"}
+{"t":4112,"level":"export","event":"ok","detail":"Xuat tep downloaded mach-nguon-sandbox.mnsave (104 B, MNSV1 base64) to user Downloads"}
+{"t":4113,"level":"end","event":"session","detail":"closing browser"}

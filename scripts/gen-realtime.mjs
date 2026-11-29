@@ -5,6 +5,7 @@
 //   realtime/chat.mjs ← lib/world/chatRules.ts (chat an toàn + ping: lọc, giới hạn tần suất, kiểm thông điệp, kênh Gần)
 //   realtime/party.mjs ← lib/world/party.ts (tổ đội: mời / nhận / rời / mời ra, tối đa 4, giữ chỗ khi mất kết nối, hạt giống)
 //   realtime/coopnet.mjs ← lib/world/coopNet.ts (dây tơ nhện "gr", mã thẻ mặt, luật kéo bạn "yank")
+//   realtime/factory.mjs ← lib/world/factory/*.ts (lõi mô phỏng nhà máy + màn + chấm + phòng co-op authoritative — CÙNG mã với Worker)
 //   node scripts/gen-realtime.mjs          → ghi lại các file trên
 //   node scripts/gen-realtime.mjs --check  → thoát 1 nếu file đang có đã cũ (tests/world/vaultSync.test.ts dùng)
 // Quy ước cho lib/world/vault: chỉ import lẫn nhau bằng "./x" (named import), không import gì ngoài thư mục, không trùng tên
@@ -25,6 +26,16 @@ const TARGETS = [
   { dir: "lib/world", modules: ["chatRules"], out: "realtime/chat.mjs", from: "lib/world/chatRules.ts" },
   { dir: "lib/world", modules: ["party"], out: "realtime/party.mjs", from: "lib/world/party.ts" },
   { dir: "lib/world", modules: ["coopNet"], out: "realtime/coopnet.mjs", from: "lib/world/coopNet.ts" },
+  // lõi nhà máy: thứ tự phụ thuộc giá trị (không vòng); `export { a, b }` tái xuất bị bỏ (tên đã khai báo trong gói);
+  // khai báo một dòng TRÙNG HỆT giữa hai file (vd. `const per = …` ở levels.ts + levels2.ts) chỉ giữ bản đầu
+  {
+    dir: "lib/world/factory",
+    modules: ["defs", "crossing", "ports", "power", "inserter", "topo", "sim", "grading", "layoutKit", "levels", "levels2", "canon", "blueprint", "room"],
+    out: "realtime/factory.mjs",
+    from: "lib/world/factory/*.ts",
+    dropReexports: true,
+    dedupeIdentical: true,
+  },
 ];
 
 export function build(target = TARGETS[0]) {
@@ -39,9 +50,18 @@ export function build(target = TARGETS[0]) {
       js = js.replace(imp, "");
     }
     js = js.replace(/^export \{\};?\s*$/gm, "");
-    for (const [, name] of js.matchAll(/^(?:export )?(?:async )?(?:const|let|var|function\*?|class) ([A-Za-z_$][\w$]*)/gm)) {
-      if (seen.has(name)) throw new Error(`trùng tên cấp cao nhất "${name}" ở ${seen.get(name)}.ts và ${m}.ts`);
-      seen.set(name, m);
+    if (target.dropReexports) js = js.replace(/^export \{[^}]*\};?[ \t]*$/gm, "");
+    for (const [line, name] of [...js.matchAll(/^(?:export )?(?:async )?(?:const|let|var|function\*?|class) ([A-Za-z_$][\w$]*).*$/gm)]) {
+      if (seen.has(name)) {
+        const [file, text] = seen.get(name);
+        const bare = (s) => s.replace(/\s*\/\/[^"'`]*$/, "");
+        if (target.dedupeIdentical && bare(text) === bare(line) && /;$/.test(bare(line))) {
+          js = js.replace(line, `// (trùng hệt ${file}.ts) ${line.replace(/^export /, "")}`);
+          continue;
+        }
+        throw new Error(`trùng tên cấp cao nhất "${name}" ở ${file}.ts và ${m}.ts`);
+      }
+      seen.set(name, [m, line]);
     }
     parts.push(`// ─────────── ${target.dir}/${m}.ts ───────────\n${js.trim()}\n`);
   }
@@ -61,8 +81,13 @@ if (isMain) {
         stale = true;
       } else console.log(`${t.out} khớp ${t.from}`);
     } else {
-      writeFileSync(file, out);
-      console.log(`đã ghi ${file} (${out.length} byte)`);
+      // chỉ ghi khi nội dung đổi (giữ nguyên kiểu xuống dòng của file đang khớp)
+      const cur = existsSync(file) ? readFileSync(file, "utf8").replace(/\r\n/g, "\n") : null;
+      if (cur === out) console.log(`${t.out} đã khớp`);
+      else {
+        writeFileSync(file, out);
+        console.log(`đã ghi ${file} (${out.length} byte)`);
+      }
     }
   }
   if (stale) process.exit(1);

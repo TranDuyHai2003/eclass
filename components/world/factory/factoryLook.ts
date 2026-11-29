@@ -1,0 +1,1145 @@
+"use client";
+/**
+ * "Look" của Quần đảo Mạch Nguồn (Giai đoạn 1 — hình ảnh; docs/ai-reviews/factory-map/RESEARCH_RENDER_CODEX.md §3–4, PLAN.md).
+ * Một chỗ cho mọi thứ quyết định khung hình ngoài hình khối: bảng màu + hướng nắng theo đảo, vật liệu toon lai PBR (dải specular +
+ * viền sáng theo vai trò vật liệu), sàn xưởng thiết kế (tấm sàn, mép kè, lưới chỉ khi xây), bóng tiếp xúc / bóng giả theo hướng nắng
+ * đọc từ MỘT texture chiếm chỗ (W+2)×(H+2), biển có bọt bờ, trời, cỏ ven bờ, và lớp "tiêu điểm" (chọn công trình → cổng + tuyến hàng
+ * nổi lên, phần còn lại lùi xuống).
+ *
+ * Texture chiếm chỗ `occ` (RGBA8, một texel / ô + viền 1 ô = nước):
+ *  R = chiếm chỗ (công trình 1, băng 0,55) → bóng tiếp xúc trên sàn (lọc song tuyến = mềm sẵn);
+ *  G = tiêu điểm (1 đang chọn · 0,7 tuyến / cổng liên quan · 0 còn lại);
+ *  B = chiều cao / 2,5 m → bóng giả theo hướng nắng khi không có shadow map (điện thoại);
+ *  A = đất (1) / nước (0) → mép kè, bọt bờ.
+ * Đổi đảo = đổi uniform (không biên dịch lại shader). Mọi vật liệu dùng chung một bộ uniform `lookU`.
+ */
+import * as THREE from "three";
+import { DX, DY, KIND } from "@/lib/world/factory/defs";
+import { GRADIENT } from "../fx/shaders";
+import type { MirrorEnt } from "./factoryState";
+
+// ───────────── bảng màu theo đảo ─────────────
+
+export type IslandId = "binhLuu" | "eoBacDa";
+export interface IslandLook {
+  /** hướng TỚI mặt trời (thế giới; +x Đông, −z Bắc — máy quay mặc định nhìn về Bắc) */
+  sun: [number, number, number];
+  sunCol: string;
+  key: number;
+  hemiSky: string;
+  hemiGround: string;
+  hemi: number;
+  amb: number;
+  ground: string;
+  /** mép kè quanh sàn xưởng */
+  curb: string;
+  /** vách đất / đá dưới mép sàn */
+  side: string;
+  sand: string;
+  wet: string;
+  grassA: string;
+  grassB: string;
+  shallow: string;
+  deep: string;
+  foam: string;
+  skyZen: string;
+  skyHor: string;
+  /** sương (fx/sceneLook): ngược nắng / phía nắng */
+  fogAway: string;
+  fogSun: string;
+  /** chỉnh màu (fx/SceneAtmos) */
+  grade: { shadow: [number, number, number]; high: [number, number, number]; lift: [number, number, number]; vibrance: number; contrast: number };
+  /** tỉ lệ cạnh tối của bóng (nhân màu sàn trong bóng) */
+  shadowTint: string;
+  /** hạt đá trên tấm sàn (0 = sàn xưởng mịn, 1 = basalt) */
+  stone: number;
+  /** nhân màu lá alpha-cut của đạo cụ (Bậc Đá: rêu) */
+  leafTint: string;
+  /** khối chắn (ô đá) — đỉnh / vách (Bình Lưu: kè gốm kem; Bậc Đá: basalt) */
+  rockTop: string;
+  rockSide: string;
+}
+
+/**
+ * Bến Bình Lưu: đất xưởng sage, gốm kem, nước ngọc nông → sâu; nắng sáng từ phía Tây (trái màn hình) hơi về phía máy quay → bóng đổ
+ * sang phải, mặt trước máy vẫn nhận nắng. Eo Bậc Đá: basalt xám xanh, nước sâu, nắng xiên chiều từ phía Đông (phải) ấm, trời xám lam.
+ * (Màu theo RESEARCH_PHASE1_CODEX §3 + RESEARCH_RENDER_CODEX §4.1 — thiết kế gốc của dự án.)
+ */
+export const ISLANDS: Record<IslandId, IslandLook> = {
+  binhLuu: {
+    sun: [-0.62, 0.7, 0.34],
+    sunCol: "#fff0d8",
+    key: 2.05,
+    hemiSky: "#d6ecf0",
+    hemiGround: "#7d8a63",
+    hemi: 0.95,
+    amb: 0.1,
+    ground: "#aab59a",
+    curb: "#e2d8c0",
+    side: "#9a8a72",
+    sand: "#dfc898",
+    wet: "#b49d74",
+    grassA: "#6f8f4c",
+    grassB: "#a9bd6a",
+    shallow: "#77b4ac",
+    deep: "#2f7c88",
+    foam: "#f6f2e6",
+    skyZen: "#79b4cc",
+    skyHor: "#f2e7d3",
+    fogAway: "#c3d8de",
+    fogSun: "#ffe2bd",
+    grade: { shadow: [0.95, 0.98, 1.05], high: [1.035, 1.0, 0.955], lift: [0.002, 0.004, 0.007], vibrance: 0.1, contrast: 0.06 },
+    shadowTint: "#7f86a8",
+    stone: 0.25,
+    leafTint: "#ffffff",
+    rockTop: "#ddd3bd",
+    rockSide: "#a99c84",
+  },
+  eoBacDa: {
+    sun: [0.7, 0.52, 0.3],
+    sunCol: "#ffd9ae",
+    key: 2.15,
+    hemiSky: "#c7d3e2",
+    hemiGround: "#4c535d",
+    hemi: 0.9,
+    amb: 0.1,
+    ground: "#8c99a3",
+    curb: "#b6bfbf",
+    side: "#414957",
+    sand: "#a3a6a0",
+    wet: "#6f7774",
+    grassA: "#5d6b48",
+    grassB: "#7f8d5c",
+    shallow: "#4f7f8a",
+    deep: "#2b4b5a",
+    foam: "#e7eef0",
+    skyZen: "#7d93ad",
+    skyHor: "#ead7c0",
+    fogAway: "#a8b6c6",
+    fogSun: "#ffcfa0",
+    grade: { shadow: [0.93, 0.97, 1.08], high: [1.05, 1.0, 0.94], lift: [0.002, 0.004, 0.01], vibrance: 0.08, contrast: 0.08 },
+    shadowTint: "#6d7598",
+    stone: 1,
+    leafTint: "#c9d2a4",
+    rockTop: "#abb5b6",
+    rockSide: "#84929e",
+  },
+};
+/** đảo của màn (levels2: "binhluu" / "bacda") → id look */
+export const islandOf = (spec: object | undefined): IslandId => (spec && "island" in spec && spec.island === "bacda" ? "eoBacDa" : "binhLuu");
+
+// ───────────── uniform dùng chung ─────────────
+
+const col = (c: string) => new THREE.Color(c);
+const v3 = (a: readonly number[]) => new THREE.Vector3(a[0], a[1], a[2]);
+
+export const lookU = {
+  uTime: { value: 0 },
+  /** 0 = đứng yên (giảm chuyển động) */
+  uMotion: { value: 1 },
+  uSunW: { value: v3(ISLANDS.binhLuu.sun).normalize() },
+  uSunCol: { value: col(ISLANDS.binhLuu.sunCol) },
+  uGround: { value: col(ISLANDS.binhLuu.ground) },
+  uCurb: { value: col(ISLANDS.binhLuu.curb) },
+  uSide: { value: col(ISLANDS.binhLuu.side) },
+  uSand: { value: col(ISLANDS.binhLuu.sand) },
+  uWet: { value: col(ISLANDS.binhLuu.wet) },
+  uShallow: { value: col(ISLANDS.binhLuu.shallow) },
+  uDeep: { value: col(ISLANDS.binhLuu.deep) },
+  uFoam: { value: col(ISLANDS.binhLuu.foam) },
+  uSkyZen: { value: col(ISLANDS.binhLuu.skyZen) },
+  uSkyHor: { value: col(ISLANDS.binhLuu.skyHor) },
+  uShTint: { value: col(ISLANDS.binhLuu.shadowTint) },
+  uGrassA: { value: col(ISLANDS.binhLuu.grassA) },
+  uGrassB: { value: col(ISLANDS.binhLuu.grassB) },
+  uStone: { value: ISLANDS.binhLuu.stone },
+  /** texture chiếm chỗ + nửa cỡ lưới (W/2, H/2) + cỡ texture (W+2, H+2) */
+  uOcc: { value: null as THREE.DataTexture | null },
+  uOccHalf: { value: new THREE.Vector2(6, 3.5) },
+  uOccSize: { value: new THREE.Vector2(14, 9) },
+  /** lưới ô (0 = ẩn — chỉ hiện khi đang cầm công cụ xây) */
+  uGrid: { value: 0 },
+  /** bóng giả theo hướng nắng (1 khi KHÔNG có shadow map) · bóng tiếp xúc */
+  uFakeSh: { value: 1 },
+  uAoK: { value: 1 },
+  /** tiêu điểm đang bật (có công trình chọn / trỏ) */
+  uFocusOn: { value: 0 },
+  uSelCol: { value: col("#ffd27a") },
+  /** cường độ dải specular / viền sáng (0 = toon thuần) */
+  uSpecK: { value: 0.8 },
+  uRimK: { value: 1 },
+  // ── cảnh quan (dressPlan): bản đồ sơn sàn (W+2)×(H+2), độ đậm sơn (lớp Quan sát → nhạt), atlas decal cho biển mã
+  uDress: { value: null as THREE.DataTexture | null },
+  uDressOn: { value: 0 },
+  uDecalK: { value: 1 },
+  uAtlas: { value: null as THREE.Texture | null },
+  uAtlasOn: { value: 0 },
+  uLeafTint: { value: col(ISLANDS.binhLuu.leafTint) },
+  /** 1 = bản đồ có địa hình (bộ luật 2): ô mép lưới là nước = cửa eo / vịnh → bãi cát mở ra biển (bản đồ phẳng: giữ vành cát kín) */
+  uMouth: { value: 0 },
+  /** móc dev so sánh trước / sau: 1 = sàn kiểu cũ (tấm 2×2 cho cả hai đảo, không vũng nước) */
+  uLegacy: { value: 0 },
+};
+
+/** đặt bảng màu đảo vào uniform (đèn / sương do FactoryScene + SceneAtmos tự đọc ISLANDS) */
+export function applyIslandLook(id: IslandId) {
+  const L = ISLANDS[id];
+  lookU.uSunW.value.set(...L.sun).normalize();
+  const set = (k: keyof typeof lookU, c: string) => (lookU[k].value as THREE.Color).set(c);
+  set("uSunCol", L.sunCol);
+  set("uGround", L.ground);
+  set("uCurb", L.curb);
+  set("uSide", L.side);
+  set("uSand", L.sand);
+  set("uWet", L.wet);
+  set("uShallow", L.shallow);
+  set("uDeep", L.deep);
+  set("uFoam", L.foam);
+  set("uSkyZen", L.skyZen);
+  set("uSkyHor", L.skyHor);
+  set("uShTint", L.shadowTint);
+  set("uGrassA", L.grassA);
+  set("uGrassB", L.grassB);
+  set("uLeafTint", L.leafTint);
+  lookU.uStone.value = L.stone;
+}
+
+// ───────────── texture chiếm chỗ + tiêu điểm ─────────────
+
+/** chiều cao hiển thị (m) theo loại — cho bóng giả; khớp tương đối với mẫu Blender (crateSrc 1,05 … windStation 2,2) */
+export function entHeight(e: MirrorEnt): number {
+  switch (e.kind) {
+    case KIND.BELT:
+      return 0.18;
+    case KIND.SPLIT:
+      return 0.55;
+    case KIND.SINK:
+      return 1.5;
+    case KIND.SOURCE:
+      return 1.1;
+    case KIND.MACHINE:
+      return 1.2;
+    case KIND.CHEST:
+      return 0.8;
+    case KIND.INSERTER:
+      return 0.85;
+    case KIND.POLE:
+      return 1.8;
+    case KIND.GEN:
+      return 2.1;
+    case KIND.TUNNEL:
+      return 0.6;
+    case KIND.BRIDGE:
+      return 0.75;
+  }
+  return 0.6;
+}
+
+export class OccMap {
+  tex: THREE.DataTexture | null = null;
+  private data = new Uint8Array(0);
+  private W = 0;
+  private H = 0;
+  /** ô đang được tô tiêu điểm (để xoá nhanh) */
+  private focused: number[] = [];
+
+  /** dựng lại toàn bộ (đổi bố cục / đất) */
+  build(W: number, H: number, land: Uint8Array, grid: Map<number, MirrorEnt>, tflags?: Uint8Array, waterBit = 1) {
+    const TW = W + 2;
+    const TH = H + 2;
+    if (!this.tex || W !== this.W || H !== this.H) {
+      this.tex?.dispose();
+      this.data = new Uint8Array(TW * TH * 4);
+      const t = new THREE.DataTexture(this.data, TW, TH, THREE.RGBAFormat);
+      t.magFilter = THREE.LinearFilter;
+      t.minFilter = THREE.LinearFilter;
+      t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+      t.generateMipmaps = false;
+      this.tex = t;
+      this.W = W;
+      this.H = H;
+      this.focused = [];
+    }
+    const d = this.data;
+    d.fill(0);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const o = ((y + 1) * TW + x + 1) * 4;
+        const c = y * W + x;
+        // ô đá / vách (không đất, không nước — bộ luật 2): là "bờ" chứ không phải nước; đổ bóng + bóng tiếp xúc như khối cao
+        const rock = !land[c] && !!tflags && !(tflags[c] & waterBit);
+        d[o + 3] = land[c] || rock ? 255 : 0;
+        if (rock) {
+          d[o] = 255;
+          d[o + 2] = Math.min(255, Math.round(((0.45 + Math.max(0, cellElev(x, y))) / 2.5) * 255));
+        }
+      }
+    for (const e of grid.values()) {
+      if (e.x < 0 || e.y < 0 || e.x >= W || e.y >= H) continue;
+      const o = ((e.y + 1) * TW + e.x + 1) * 4;
+      d[o] = e.kind === KIND.BELT ? 140 : 255;
+      d[o + 2] = Math.min(255, Math.round((entHeight(e) / 2.5) * 255));
+    }
+    // giữ tiêu điểm hiện có
+    for (const c of this.focused) d[c * 4 + 1] = this.focusVal.get(c) ?? 0;
+    this.tex.needsUpdate = true;
+    lookU.uOcc.value = this.tex;
+    lookU.uOccHalf.value.set(W / 2, H / 2);
+    lookU.uOccSize.value.set(TW, TH);
+  }
+  private focusVal = new Map<number, number>();
+  /** đặt tiêu điểm: ô → giá trị (255 đang chọn, 180 tuyến); rỗng = tắt */
+  setFocus(cells: Map<number, number>) {
+    if (!this.tex) return;
+    const d = this.data;
+    const TW = this.W + 2;
+    for (const c of this.focused) d[c * 4 + 1] = 0;
+    this.focused = [];
+    this.focusVal.clear();
+    for (const [cell, v] of cells) {
+      const x = cell % this.W;
+      const y = (cell / this.W) | 0;
+      const t = (y + 1) * TW + x + 1;
+      d[t * 4 + 1] = v;
+      this.focused.push(t);
+      this.focusVal.set(t, v);
+    }
+    this.tex.needsUpdate = true;
+    lookU.uFocusOn.value = cells.size ? 1 : 0;
+  }
+  dispose() {
+    this.tex?.dispose();
+    this.tex = null;
+    if (lookU.uOcc.value) lookU.uOcc.value = null;
+  }
+}
+
+/** các hướng ra của thực thể (cùng luật với FactoryScene.feeds / lõi): bộ chia 3 ngả, bến không ra */
+export function outsOf(e: MirrorEnt): number[] {
+  if (e.kind === KIND.SPLIT) return [(e.dir + 3) & 3, e.dir, (e.dir + 1) & 3];
+  if (e.kind === KIND.SINK || e.kind === KIND.POLE || e.kind === KIND.GEN) return [];
+  return [e.dir];
+}
+const feedsInto = (n: MirrorEnt, x: number, y: number) => outsOf(n).some((d) => n.x + DX[d] === x && n.y + DY[d] === y);
+
+/**
+ * Tuyến hàng của một công trình / ô băng: đi XUÔI theo băng từ mọi đầu ra tới công trình kế tiếp (gồm nó), và NGƯỢC từ mọi đầu vào
+ * tới công trình phía trước (gồm nó). Hầm / cầu: nhảy sang miệng kia. Thuần — test được.
+ * Trả: ô → 255 (đang chọn) / 180 (tuyến) ; tối đa `cap` ô.
+ */
+export function routeCells(W: number, H: number, grid: Map<number, MirrorEnt>, sel: MirrorEnt, cap = 600): Map<number, number> {
+  const out = new Map<number, number>();
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? undefined : grid.get(y * W + x));
+  out.set(sel.y * W + sel.x, 255);
+  const isPass = (e: MirrorEnt) => e.kind === KIND.BELT || e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE;
+  // xuôi
+  const down: MirrorEnt[] = [sel];
+  const seenD = new Set<number>([sel.y * W + sel.x]);
+  while (down.length && out.size < cap) {
+    const e = down.pop()!;
+    const next: MirrorEnt[] = [];
+    if ((e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) && e.p0 === 0 && e.p1 > 0) {
+      const o = grid.get(e.p1);
+      if (o) next.push(o);
+    }
+    for (const d of outsOf(e)) {
+      const n = at(e.x + DX[d], e.y + DY[d]);
+      if (n && !(n.kind === KIND.BELT && n.dir === ((d + 2) & 3))) next.push(n);
+    }
+    for (const n of next) {
+      const c = n.y * W + n.x;
+      if (seenD.has(c)) continue;
+      seenD.add(c);
+      if (!out.has(c)) out.set(c, 180);
+      // dừng ở công trình / bộ chia kế tiếp (gồm nó): tuyến = đoạn hàng vào / ra trực tiếp của công trình đang chọn
+      if (isPass(n)) down.push(n);
+    }
+  }
+  // ngược
+  const up: MirrorEnt[] = [sel];
+  const seenU = new Set<number>([sel.y * W + sel.x]);
+  while (up.length && out.size < cap) {
+    const e = up.pop()!;
+    for (let d = 0; d < 4; d++) {
+      const n = at(e.x - DX[d], e.y - DY[d]);
+      if (!n) continue;
+      let ok = feedsInto(n, e.x, e.y);
+      // miệng ra hầm / cầu: phía trước là miệng vào
+      if (!ok && (e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) && e.p0 === 1) ok = false;
+      if (!ok) continue;
+      const c = n.y * W + n.x;
+      if (seenU.has(c)) continue;
+      seenU.add(c);
+      if (!out.has(c)) out.set(c, 180);
+      if (isPass(n)) up.push(n);
+    }
+    if ((e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) && e.p0 === 1 && e.p1 > 0) {
+      const o = grid.get(e.p1);
+      if (o && !seenU.has(e.p1)) {
+        seenU.add(e.p1);
+        out.set(e.p1, 180);
+        up.push(o);
+      }
+    }
+  }
+  return out;
+}
+
+// ───────────── toon lai PBR (vá MeshToonMaterial) ─────────────
+
+/**
+ * Tham số vật liệu theo vai trò đỉnh của mẫu Blender (ROLE_NAMES: fixed, housing, panel, wood, stone, status):
+ * [độ nhám, độ bóng]. Sơn lì rộng, gốm bóng hơn, gỗ / đá gần như không bóng; đèn không nhận.
+ */
+const ROLE_PBR = /* glsl */ `
+vec2 flRolePbr(float r) {
+  if (r < 0.5) return vec2(0.42, 0.55);
+  if (r < 1.5) return vec2(0.55, 0.5);
+  if (r < 2.5) return vec2(0.34, 0.7);
+  if (r < 3.5) return vec2(0.88, 0.12);
+  if (r < 4.5) return vec2(0.92, 0.06);
+  return vec2(1.0, 0.0);
+}`;
+
+const TOON_PARS = /* glsl */ `
+varying vec3 vViewPosition;
+uniform float uSpecK;
+uniform float uRimK;
+struct ToonMaterial { vec3 diffuseColor; float rough; float spec; };
+void RE_Direct_Toon( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
+  vec3 irradiance = getGradientIrradiance( geometryNormal, directLight.direction ) * directLight.color;
+  reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+  // dải specular (bề rộng theo độ nhám, mép khử răng cưa theo fwidth) + viền sáng phía nắng — tắt theo bóng (directLight.color đã nhân bóng)
+  vec3 N = geometryNormal;
+  vec3 L = directLight.direction;
+  vec3 V = geometryViewDir;
+  float nl = dot( N, L );
+  vec3 Hh = normalize( L + V );
+  float nh = clamp( dot( N, Hh ), 0.0, 1.0 );
+  float cut = mix( 0.985, 0.82, material.rough );
+  float sw = max( fwidth( nh ), mix( 0.004, 0.03, material.rough ) );
+  float band = smoothstep( cut - sw, cut + sw, nh ) * smoothstep( 0.0, 0.25, nl );
+  float fr = 1.0 - clamp( dot( N, V ), 0.0, 1.0 );
+  float rim = smoothstep( 0.6, 0.86, fr ) * smoothstep( -0.1, 0.45, nl );
+  vec3 tint = mix( vec3( 1.0 ), material.diffuseColor * 1.6, 0.3 );
+  reflectedLight.directSpecular += directLight.color * material.spec * ( band * 0.55 * uSpecK * tint + rim * 0.22 * uRimK * ( 0.35 + 0.65 * material.diffuseColor ) );
+}
+void RE_IndirectDiffuse_Toon( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in ToonMaterial material, inout ReflectedLight reflectedLight ) {
+  reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
+}
+#define RE_Direct RE_Direct_Toon
+#define RE_IndirectDiffuse RE_IndirectDiffuse_Toon
+`;
+
+export type HybridOpts = {
+  /** biểu thức GLSL (fragment) cho vec2(độ nhám, độ bóng) — có thể dùng flRolePbr(vRole) */
+  pbr: string;
+  /** đọc tiêu điểm theo gốc bản sao: "inst" (instanceMatrix), "off" (thuộc tính aOff), "none" */
+  focus: "inst" | "off" | "none";
+  /** có thuộc tính vai trò aRole (mẫu Blender) */
+  role?: boolean;
+};
+
+/**
+ * Vá shader toon đã có (gọi BÊN TRONG onBeforeCompile, sau các vá khác của vật liệu đó): thay lights_toon_pars bằng bản có dải
+ * specular + viền, cộng directSpecular vào màu ra, đọc tiêu điểm từ texture chiếm chỗ (lùi phần ngoài tuyến khi có chọn).
+ */
+export function hybridToon(sh: THREE.WebGLProgramParametersWithUniforms, o: HybridOpts) {
+  Object.assign(sh.uniforms, {
+    uSpecK: lookU.uSpecK,
+    uRimK: lookU.uRimK,
+    uOcc: lookU.uOcc,
+    uOccHalf: lookU.uOccHalf,
+    uOccSize: lookU.uOccSize,
+    uFocusOn: lookU.uFocusOn,
+    uSelCol: lookU.uSelCol,
+  });
+  const focus = o.focus !== "none";
+  let vs = sh.vertexShader.replace(
+    "#include <common>",
+    `#include <common>
+${focus ? "uniform sampler2D uOcc; uniform vec2 uOccHalf; uniform vec2 uOccSize; uniform float uFocusOn; varying float vFocus;" : ""}
+${o.role ? "attribute float aRole; varying float vRole;" : ""}`,
+  );
+  if (focus)
+    vs = vs.replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+vFocus = 1.0;
+if (uFocusOn > 0.5) {
+  ${o.focus === "inst" ? "#ifdef USE_INSTANCING\n  vec3 flO = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n  #else\n  vec3 flO = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;\n  #endif" : "vec3 flO = (modelMatrix * vec4(aOff, 1.0)).xyz;"}
+  ivec2 flC = clamp(ivec2(floor(flO.xz + uOccHalf)) + 1, ivec2(0), ivec2(uOccSize) - 1);
+  vFocus = texelFetch(uOcc, flC, 0).g;
+}`,
+    );
+  if (o.role) vs = vs.replace("#include <begin_vertex>", "#include <begin_vertex>\nvRole = aRole;");
+  sh.vertexShader = vs;
+  sh.fragmentShader = sh.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+${ROLE_PBR}
+${focus ? "uniform float uFocusOn; uniform vec3 uSelCol; varying float vFocus;" : ""}
+${o.role ? "varying float vRole;" : ""}`,
+    )
+    .replace("#include <lights_toon_pars_fragment>", TOON_PARS)
+    .replace(
+      "#include <lights_toon_fragment>",
+      `ToonMaterial material;
+material.diffuseColor = diffuseColor.rgb;
+{ vec2 flP = ${o.pbr}; material.rough = flP.x; material.spec = flP.y; }`,
+    )
+    .replace(
+      "vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;",
+      `vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + reflectedLight.directSpecular + totalEmissiveRadiance;
+${
+  focus
+    ? `if (uFocusOn > 0.5) {
+  // tiêu điểm: ngoài tuyến lùi (tối + nhạt màu), công trình đang chọn có viền sáng màu chọn
+  float flIn = smoothstep(0.3, 0.6, vFocus);
+  float flL = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+  outgoingLight = mix(mix(vec3(flL), outgoingLight, 0.5) * 0.64, outgoingLight, flIn);
+  float flSel = smoothstep(0.85, 0.95, vFocus);
+  float flFr = 1.0 - clamp(dot(normalize(vViewPosition) * -1.0, normal), 0.0, 1.0);
+  outgoingLight += uSelCol * smoothstep(0.74, 0.92, flFr) * flSel * 0.12;
+}`
+    : ""
+}`,
+    );
+}
+
+// ───────────── sàn xưởng ─────────────
+
+const NOISE = /* glsl */ `
+float flH(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float flN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(flH(i), flH(i + vec2(1.0, 0.0)), f.x), mix(flH(i + vec2(0.0, 1.0)), flH(i + vec2(1.0, 1.0)), f.x), f.y); }
+// lưới lục giác (đỉnh cột basalt): x = khoảng cách tới cạnh (0 ở cạnh, 0,5 ở tâm), y = mã ngẫu nhiên của ô
+vec2 flHex(vec2 p) {
+  const vec2 s = vec2(1.0, 1.7320508);
+  vec4 hc = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+  vec4 h = vec4(p - hc.xy * s, p - (hc.zw + 0.5) * s);
+  vec4 r = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hc.xy) : vec4(h.zw, hc.zw + 0.5);
+  vec2 a = abs(r.xy);
+  return vec2(0.5 - max(dot(a, s * 0.5), a.x), flH(r.zw * 7.13 + 1.7));
+}
+// đá lát không đều (Voronoi): x = F2 − F1 (≈ khoảng cách tới mạch), y = mã ngẫu nhiên của viên
+vec2 flVor(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  float d1 = 8.0, d2 = 8.0, id = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 o = vec2(flH(i + g), flH(i + g + 17.3)) * 0.8 + 0.1;
+    vec2 r = g + o - f;
+    float d = dot(r, r);
+    if (d < d1) { d2 = d1; d1 = d; id = flH(i + g + 5.1); } else if (d < d2) d2 = d;
+  }
+  return vec2(sqrt(d2) - sqrt(d1), id);
+}`;
+
+/** đọc texture chiếm chỗ theo toạ độ thế giới xz (song tuyến) */
+const OCC_AT = /* glsl */ `
+vec4 flOcc(vec2 w) { return texture2D(uOcc, (w + uOccHalf + 1.0) / uOccSize); }`;
+
+/**
+ * Bóng giả theo hướng nắng (khi không có shadow map) + bóng tiếp xúc, đọc từ texture chiếm chỗ: tia từ điểm sàn về phía mặt trời,
+ * 4 mẫu; cột cao h che điểm cách nó ≤ h·cot(độ cao nắng). Trả hệ số tối 0…1.
+ */
+const SHADE = /* glsl */ `
+float flShade(vec2 w) {
+  vec4 o0 = flOcc(w);
+  float ao = smoothstep(0.08, 0.75, o0.r) * uAoK;
+  float sh = 0.0;
+  if (uFakeSh > 0.5) {
+    vec2 s = normalize(uSunW.xz + 1e-5);
+    float cotE = length(uSunW.xz) / max(uSunW.y, 0.15);
+    for (int i = 1; i <= 4; i++) {
+      float k = float(i) * 0.42;
+      float h = flOcc(w + s * k).b * 2.5;
+      sh = max(sh, smoothstep(k - 0.25, k + 0.2, h * cotE) * 0.85);
+    }
+  }
+  return max(ao * 0.55, sh);
+}`;
+
+/**
+ * Vật liệu sàn xưởng (đất gộp): tấm sàn 2×2 ô có mạch mảnh, loang màu thấp tần, mép kè gốm sáng theo mặt nạ đất, lưới ô chỉ khi xây,
+ * bóng tiếp xúc + bóng giả (điện thoại) + tiêu điểm (sàn ngoài tuyến hơi tối). Vách mép đất dùng màu vách đảo.
+ */
+export function floorMaterial() {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lookU);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aSpec; varying float vSpec; varying vec3 vLW; varying float vUp; varying vec2 vNxz;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLW = (modelMatrix * vec4(position, 1.0)).xyz;\nvUp = normal.y;\nvNxz = normal.xz;\nvSpec = aSpec;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying float vSpec; varying vec2 vNxz;
+uniform sampler2D uOcc; uniform vec2 uOccHalf; uniform vec2 uOccSize; uniform float uGrid; uniform float uFakeSh; uniform float uAoK;
+uniform vec3 uSunW; uniform vec3 uGround; uniform vec3 uCurb; uniform vec3 uSide; uniform vec3 uShTint; uniform float uFocusOn; uniform float uStone;
+uniform sampler2D uDress; uniform float uDressOn; uniform float uDecalK; uniform sampler2D uAtlas; uniform float uAtlasOn;
+uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform float uLegacy;
+varying vec3 vLW; varying float vUp;
+${NOISE}
+${OCC_AT}
+${SHADE}
+${PAINT}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+float flDark = 0.0;
+if (vUp > 0.5) {
+  vec2 cc = vLW.xz + uOccHalf;
+  float px = fwidth(cc.x);
+  float detail = 1.0 - smoothstep(0.08, 0.35, px);
+  vec2 slab = floor(cc * 0.5);
+  vec3 g;
+  if (uStone > 0.5 && uLegacy < 0.5) {
+    // Eo Bậc Đá: đá lát basalt không đều (Voronoi ~0,9 ô), mạch tối mảnh, mỗi viên một sắc
+    vec2 vo = flVor(cc * 1.1);
+    g = uGround * (0.94 + 0.1 * vo.y);
+    float seam = 1.0 - smoothstep(0.035, 0.035 + px * 2.5, vo.x);
+    g *= 1.0 - seam * 0.1 * (0.4 + 0.6 * detail);
+    g *= 1.0 + (0.07 * (flN(cc * 2.3 + vo.y * 9.0) - 0.5) + 0.05 * (flH(floor(cc * 7.0)) - 0.5)) * detail;
+  } else {
+    // Bến Bình Lưu: tấm sàn 2×2 ô, mạch mảnh; vài tấm lát gạch gốm kem nhỏ; vũng nước đọng (tối, lạnh, viền sáng mảnh)
+    g = uGround * (0.965 + 0.07 * flH(slab + 17.0));
+    float n = flN(vLW.xz * 0.11) * 0.7 + flN(vLW.xz * 0.45 + 5.0) * 0.3;
+    g *= 0.965 + 0.06 * n;
+    vec2 sd = abs(fract(cc * 0.5 + 0.5) - 0.5) * 2.0;
+    float seam = 1.0 - smoothstep(0.015, 0.015 + px * 1.5, min(sd.x, sd.y));
+    g *= 1.0 - seam * 0.07 * detail;
+    g *= 1.0 - 0.025 * (flN(cc * 6.0) - 0.5) * detail;
+    // vũng nước đọng: nhỏ, thưa, ánh trời lạnh (không tối như bóng), mép ướt sẫm mảnh
+    float pn = flN(cc * 0.5 + vec2(13.7, 4.1)) * 0.7 + flN(cc * 2.1 + 3.0) * 0.3;
+    float pm = smoothstep(0.745, 0.775, pn) * (1.0 - uLegacy) * (1.0 - uStone);
+    float wet = smoothstep(0.7, 0.745, pn) * (1.0 - pm) * (1.0 - uLegacy) * (1.0 - uStone);
+    g *= 1.0 + uLegacy * uStone * (0.1 * (flN(cc * 2.3 + flH(slab) * 9.0) - 0.5) + 0.06 * (flH(floor(cc * 7.0)) - 0.5) * detail);
+    g *= 1.0 - wet * 0.07;
+    g = mix(g, mix(uSkyHor, uSkyZen, 0.55) * 0.8, pm * 0.18 * uDecalK);
+  }
+  // lưới ô: CHỈ khi đang xây
+  vec2 f = abs(fract(cc) - 0.5);
+  float line = 1.0 - smoothstep(0.47, 0.485 - px * 0.2, max(f.x, f.y));
+  g = mix(g, g * 0.78, line * uGrid * (0.35 + 0.65 * detail));
+  // mép kè: dải gốm sáng sát nước (mặt nạ đất song tuyến)
+  vec4 o = flOcc(vLW.xz);
+  float curb = smoothstep(0.8, 0.74, o.a) * step(0.4, o.a);
+  g = mix(g, uCurb, curb);
+  g *= 1.0 - smoothstep(0.62, 0.5, o.a) * 0.25;
+  // bậc cao sáng hơn chút (đọc cao độ từ trên)
+  g *= 1.0 + 0.07 * clamp(vLW.y, -1.0, 2.5);
+  if (vSpec > 2.5) {
+    // dốc: bê tông kem, gờ chống trượt ngang dốc, vạch chéo vàng / tối ở hai mép bên; dải ở mép bậc cao = vạch chéo
+    vec3 rc = diffuseColor.rgb;
+    float slope = length(vNxz);
+    float st = step(0.5, fract((cc.x + cc.y) * 2.6));
+    vec3 hz = mix(vec3(0.22, 0.24, 0.27), vec3(0.91, 0.72, 0.36), st);
+    if (slope > 0.2) {
+      vec2 dn = normalize(vNxz);
+      float grip = smoothstep(0.42, 0.5, abs(fract(dot(vLW.xz, dn) * 7.0) - 0.5));
+      vec2 lp = vec2(-dn.y, dn.x);
+      float la = fract(dot(cc, lp));
+      float edge = 1.0 - smoothstep(0.1, 0.1 + px, min(la, 1.0 - la));
+      rc *= 1.0 - grip * 0.1 * detail;
+      rc = mix(rc, hz, edge * 0.9);
+    } else rc = hz;
+    g = rc * (1.0 + 0.07 * clamp(vLW.y, -1.0, 2.5));
+  } else if (vSpec > 1.5) {
+    // sơn phẳng (ổ chỉ nhận tay, đá cấm khoan): giữ màu đỉnh
+    g = diffuseColor.rgb;
+  } else if (vSpec > 0.5) {
+    if (uStone > 0.5) {
+      // khối đá Bậc Đá: đỉnh cột basalt lục giác (cột thật dựng thêm ở dressPlan / FactoryDress), khe tối mảnh
+      vec2 hx = flHex(vLW.xz * 2.2);
+      float gap = 1.0 - smoothstep(0.02, 0.02 + px * 2.2 + 0.015, hx.x);
+      float stn = flN(vLW.xz * 3.1) * 0.5 + 0.5;
+      g = diffuseColor.rgb * (0.84 + 0.2 * hx.y + 0.08 * stn) * (1.0 - 0.32 * gap * detail);
+    } else {
+      // khối chắn Bình Lưu: kè gốm kem lát gạch vuông nửa ô + dải vạch chéo "cấm xây" dọc mép kề sân
+      vec2 td = abs(fract(cc * 2.0 + 0.5) - 0.5) * 2.0;
+      float ts = 1.0 - smoothstep(0.05, 0.05 + px * 4.0, min(td.x, td.y));
+      g = diffuseColor.rgb * (0.96 + 0.06 * flH(floor(cc * 2.0))) * (1.0 - ts * 0.12 * detail);
+      g = mix(g, flHatch(cc), flEdgeBand(cc, px, 0.17) * uDressOn * 0.85);
+    }
+  } else {
+    g = flPaint(g, cc, px, detail);
+  }
+  diffuseColor.rgb = g;
+  flDark = flShade(vLW.xz);
+  if (uFocusOn > 0.5) diffuseColor.rgb *= mix(0.84, 1.0, smoothstep(0.1, 0.5, o.g));
+} else {
+  // vách: đất phẳng dùng màu vách đảo; bậc địa hình dùng màu đỉnh (basalt / đá) + vân tầng ngang mảnh
+  vec3 sc = vSpec > 0.5 ? diffuseColor.rgb : uSide;
+  float strata = 0.94 + 0.06 * sin(vLW.y * 24.0 + flN(vLW.xz * 2.0) * 3.0);
+  diffuseColor.rgb = sc * (0.82 + 0.18 * smoothstep(-0.7, 0.6, vLW.y)) * strata;
+}`,
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        `#include <aomap_fragment>
+// bóng giả / tiếp xúc: tối cả ánh trực tiếp lẫn gián tiếp, ngả màu bóng của đảo (không xám bùn)
+reflectedLight.directDiffuse *= 1.0 - flDark;
+reflectedLight.indirectDiffuse *= mix(vec3(1.0), uShTint * 1.15, flDark * 0.6);`,
+      );
+  };
+  m.customProgramCacheKey = () => "factory-floor-v7";
+  return m;
+}
+
+/**
+ * Sơn sàn từ bản đồ sơn (dressPlan.planPaint — một texel / ô, đọc texelFetch, hình vẽ giải tích trong ô → nét sắc ở mọi mức phóng):
+ * vạch biên sân (kem, lùi 0,12 ô, khép góc lồi / lõm), vạch vàng đứt mép bậc, góc ô nền gợi ý, biển mã (atlas decal) cạnh nguồn / bến.
+ * Độ đậm × uDecalK (lớp Quan sát → nhạt); luôn tương phản thấp hơn băng / món.
+ */
+const PAINT = /* glsl */ `
+ivec4 flDm(vec2 cc) {
+  ivec2 ts = textureSize(uDress, 0);
+  ivec2 tc = clamp(ivec2(floor(cc)) + 1, ivec2(0), ts - 1);
+  return ivec4(texelFetch(uDress, tc, 0) * 255.0 + 0.5);
+}
+float flLine(float d, float at, float w, float aw) { return 1.0 - smoothstep(w, w + aw, abs(d - at)); }
+// dải dọc các cạnh được đánh dấu (bit 0–3 của R) — khối chắn
+float flEdgeBand(vec2 cc, float px, float w) {
+  int R = flDm(cc).r;
+  vec2 f = fract(cc);
+  float m = 9.0;
+  if ((R & 1) != 0) m = min(m, 1.0 - f.x);
+  if ((R & 2) != 0) m = min(m, 1.0 - f.y);
+  if ((R & 4) != 0) m = min(m, f.x);
+  if ((R & 8) != 0) m = min(m, f.y);
+  return 1.0 - smoothstep(w, w + max(px, 0.004), m);
+}
+vec3 flHatch(vec2 cc) {
+  float st = smoothstep(0.48, 0.52, fract((cc.x + cc.y) * 3.0));
+  return mix(vec3(0.24, 0.25, 0.27), vec3(0.88, 0.7, 0.36), st);
+}
+vec3 flPaint(vec3 g, vec2 cc, float px, float detail) {
+  if (uDressOn < 0.5) return g;
+  ivec4 dm = flDm(cc);
+  vec2 f = fract(cc);
+  float aw = max(px * 1.2, 0.004);
+  const float IN = 0.12;
+  const float LW = 0.024;
+  float wl = 0.0;
+  float yl = 0.0;
+  int R = dm.r;
+  for (int d = 0; d < 4; d++) {
+    float dd = d == 0 ? 1.0 - f.x : d == 1 ? 1.0 - f.y : d == 2 ? f.x : f.y;
+    float al = (d == 0 || d == 2) ? f.y : f.x;
+    int sb = (d == 0 || d == 2) ? 8 : 4;
+    int eb = (d == 0 || d == 2) ? 2 : 1;
+    if ((R & (1 << d)) != 0) {
+      float ok = ((R & sb) != 0 ? step(IN - LW, al) : 1.0) * ((R & eb) != 0 ? step(al, 1.0 - IN + LW) : 1.0);
+      wl = max(wl, flLine(dd, IN, LW, aw) * ok);
+    }
+    if ((R & (16 << d)) != 0) {
+      float ph = fract(al * 2.0 + 0.2);
+      float dash = smoothstep(0.4, 0.46, ph) * (1.0 - smoothstep(0.9, 0.96, ph));
+      yl = max(yl, flLine(dd, 0.24, 0.03, aw) * dash);
+    }
+  }
+  int A = dm.a;
+  for (int k = 0; k < 4; k++) {
+    if ((A & (1 << k)) == 0) continue;
+    vec2 C = k == 0 ? vec2(1.0, 0.0) : k == 1 ? vec2(1.0, 1.0) : k == 2 ? vec2(0.0, 1.0) : vec2(0.0, 0.0);
+    vec2 u = abs(f - C);
+    wl = max(wl, max(flLine(u.x, IN, LW, aw) * step(u.y, IN + LW), flLine(u.y, IN, LW, aw) * step(u.x, IN + LW)));
+  }
+  // ô nền gợi ý: vạch góc chữ L + tấm sáng nhẹ
+  int G = dm.g;
+  float br = 0.0;
+  for (int k = 0; k < 4; k++) {
+    if ((G & (1 << k)) == 0) continue;
+    vec2 C = k == 0 ? vec2(0.0, 0.0) : k == 1 ? vec2(1.0, 0.0) : k == 2 ? vec2(1.0, 1.0) : vec2(0.0, 1.0);
+    vec2 u = abs(f - C);
+    br = max(br, max(flLine(u.x, 0.18, 0.026, aw) * step(0.15, u.y) * step(u.y, 0.62), flLine(u.y, 0.18, 0.026, aw) * step(0.15, u.x) * step(u.x, 0.62)));
+  }
+  float K = uDecalK * (0.55 + 0.45 * detail);
+  if ((G & 16) != 0) g *= 1.0 + 0.03 * uDecalK;
+  g = mix(g, uCurb * 0.96, wl * K * 0.78);
+  g = mix(g, vec3(0.9, 0.71, 0.36), yl * K * 0.7);
+  g = mix(g, uCurb * 0.98, br * K * 0.55);
+  // biển mã
+  int Bv = dm.b;
+  if ((Bv & 16) != 0) {
+    vec2 q = f - 0.5;
+    float plate = 1.0 - smoothstep(0.34, 0.34 + aw, max(abs(q.x), abs(q.y)));
+    g = mix(g, g * 0.6 + vec3(0.02, 0.025, 0.035), plate * K * 0.75);
+    vec2 gq = q / 0.6;
+    int rot = (Bv >> 5) & 3;
+    for (int i = 0; i < 3; i++) if (i < rot) gq = vec2(gq.y, -gq.x);
+    gq += 0.5;
+    if (uAtlasOn > 0.5 && gq.x > 0.0 && gq.y > 0.0 && gq.x < 1.0 && gq.y < 1.0) {
+      float cell = float(Bv & 15);
+      vec4 ic = texture2D(uAtlas, (vec2(mod(cell, 4.0), floor(cell / 4.0)) + gq) * 0.25);
+      g = mix(g, ic.rgb * 0.92, ic.a * plate * K * 0.8);
+    }
+  }
+  return g;
+}`;
+
+/** mép nước của bãi cát: khoảng cách (m) từ mép lưới tới đường nước (bãi dốc cắt mặt biển y = −0,32 ở đây) */
+export const WATERLINE = 1.55;
+/** bãi cát quanh lưới: cao độ theo khoảng cách s (m) tính từ mép lưới — gờ kè, bãi phẳng, dốc xuống nước */
+export function shoreY(s: number) {
+  if (s < 0.9) return -0.05 - 0.1 * (s / 0.9);
+  if (s < 2.2) return -0.15 - 0.33 * ((s - 0.9) / 1.3);
+  return -0.48 - 0.4 * Math.min(1, (s - 2.2) / 1.4);
+}
+export const SHORE_OUT = 3.6;
+/**
+ * Bãi cát vành khuyên quanh lưới W×H (MỘT lưới, góc bo theo đường đồng mức khoảng cách tới hình chữ nhật — khớp đúng bọt bờ của
+ * biển tính cùng hàm khoảng cách). Thay cho các hộp cát bậc thang cũ.
+ */
+export function shoreRingGeo(W: number, H: number) {
+  const hw = W / 2;
+  const hh = H / 2;
+  const S = [0, 0.3, 0.9, 1.4, WATERLINE, 1.75, 2.2, 2.9, SHORE_OUT];
+  const ARC = 7;
+  // vòng quanh hình chữ nhật: 4 góc, mỗi góc một cung (bán kính = khoảng cách)
+  const ring = (r: number) => {
+    const pts: [number, number][] = [];
+    const corners: [number, number, number][] = [
+      [hw, hh, 0],
+      [-hw, hh, Math.PI / 2],
+      [-hw, -hh, Math.PI],
+      [hw, -hh, (3 * Math.PI) / 2],
+    ];
+    for (const [cx, cz, a0] of corners)
+      for (let k = 0; k <= ARC; k++) {
+        const a = a0 + (k / ARC) * (Math.PI / 2);
+        pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+      }
+    return pts;
+  };
+  const rings = S.map((r) => ring(r));
+  const n = rings[0].length;
+  const pos: number[] = [];
+  for (let i = 0; i < S.length; i++) for (const [x, z] of rings[i]) pos.push(x, shoreY(S[i]), z);
+  const idx: number[] = [];
+  for (let i = 0; i + 1 < S.length; i++)
+    for (let k = 0; k < n; k++) {
+      const a = i * n + k;
+      const b = i * n + ((k + 1) % n);
+      const c = (i + 1) * n + k;
+      const d = (i + 1) * n + ((k + 1) % n);
+      idx.push(a, b, c, b, d, c);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // mặt trên phải quay lên
+  if (g.attributes.normal.getY(n + 1) < 0) {
+    for (let i = 0; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+    g.setIndex(idx);
+    g.computeVertexNormals();
+  }
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** bãi cát: hạt cát, sỏi thưa, gờ kè sát lưới, dải cát ướt sát mép nước */
+export function shoreMaterial() {
+  const m = new THREE.MeshToonMaterial({ gradientMap: GRADIENT });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lookU);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLW;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLW = (modelMatrix * vec4(position, 1.0)).xyz;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform vec2 uOccHalf; uniform vec3 uSand; uniform vec3 uWet; uniform vec3 uCurb; uniform sampler2D uOcc; uniform vec2 uOccSize; uniform float uMouth;
+varying vec3 vLW;
+${NOISE}
+${OCC_AT}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+{
+  vec2 q = abs(vLW.xz) - uOccHalf;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0);
+  // cửa eo / vịnh: ô mép lưới là nước → bãi cát mở ra biển (không chắn ngang kênh)
+  // (kẹp vào tâm ô mép: chỉ nội suy DỌC mép giữa các ô mép, không lẫn viền nước của texture ở góc)
+  if (uMouth > 0.5 && flOcc(clamp(vLW.xz, -uOccHalf + 0.5, uOccHalf - 0.5)).a < 0.5) discard;
+  float px = fwidth(vLW.x);
+  float detail = 1.0 - smoothstep(0.08, 0.35, px);
+  vec3 s = uSand * (0.94 + 0.08 * flN(vLW.xz * 1.3) + 0.05 * (flH(floor(vLW.xz * 9.0)) - 0.5) * detail);
+  s *= 1.0 - 0.16 * smoothstep(0.72, 0.8, flN(vLW.xz * 4.7 + 3.0)) * detail;
+  // gờ kè gốm sát lưới, cát ướt sát đường nước
+  s = mix(s, uCurb * 0.92, 1.0 - smoothstep(0.08, 0.14 + px, d));
+  s = mix(s, uWet, smoothstep(${(WATERLINE - 0.55).toFixed(2)}, ${(WATERLINE - 0.05).toFixed(2)}, d) * 0.85);
+  diffuseColor.rgb = s;
+}`,
+      );
+  };
+  m.customProgramCacheKey = () => "factory-shore-v5";
+  return m;
+}
+
+// ───────────── biển + trời ─────────────
+
+export function oceanMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...lookU },
+    vertexShader: "varying vec2 vP; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: /* glsl */ `
+uniform float uTime; uniform float uMotion; uniform float uMouth; uniform vec2 uOccHalf; uniform sampler2D uOcc; uniform vec2 uOccSize; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uFoam;
+uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform vec3 uSunW; uniform vec3 uSunCol;
+varying vec2 vP; varying vec3 vW;
+${NOISE}
+${OCC_AT}
+void main(){
+  float t = uTime * uMotion;
+  // khoảng cách tới đường nước: ngoài lưới = khoảng cách tới hình chữ nhật lưới − WATERLINE (khớp bãi cát); ô nước TRONG lưới
+  // (vịnh, góc khuyết) dùng mặt nạ đất song tuyến
+  vec2 qq = abs(vP) - uOccHalf;
+  float dr = length(max(qq, 0.0)) + min(max(qq.x, qq.y), 0.0);
+  float d = dr > 0.0 ? dr - ${WATERLINE.toFixed(2)} : (0.5 - flOcc(vP).a) * 3.0 + 0.12;
+  // cửa eo / vịnh (ô mép lưới là nước — bãi cát mở ở đó): nối liền nước trong lưới ra biển, bọt dọc hai bờ cửa
+  if (dr > 0.0 && uMouth > 0.5) {
+    float am = flOcc(clamp(vP, -uOccHalf + 0.5, uOccHalf - 0.5)).a;
+    if (am < 0.5) d = max((0.5 - am) * 3.0 + 0.12, d);
+  }
+  float px = fwidth(d);
+  // nông → sâu theo khoảng cách bờ (dải nông 0–6 m), biến thiên thấp tần để mặt nước không phẳng lì
+  float sh = 1.0 - smoothstep(0.0, 6.5, d);
+  vec3 c = mix(uDeep, uShallow, sh * sh);
+  c *= 0.94 + 0.1 * flN(vP * 0.05 + 3.0);
+  // gợn dài: hai lớp nhiễu trôi chậm → pháp tuyến giả, Fresnel ánh trời (chân trời ấm) + vệt nắng mềm
+  vec2 q = vP * 0.35;
+  float n1 = flN(q + vec2(t * 0.07, t * 0.04));
+  float n2 = flN(q * 2.3 - vec2(t * 0.05, -t * 0.08));
+  // gợn giảm theo cỡ điểm ảnh: ở xa / điện thoại pháp tuyến nhiễu + Fresnel tạo mảng sáng loang lổ → làm phẳng dần
+  float calmK = 1.0 - smoothstep(0.03, 0.14, px);
+  vec3 N = normalize(vec3(((n1 - 0.5) * 0.35 + (n2 - 0.5) * 0.18) * calmK, 1.0, (n2 - 0.5) * 0.35 * calmK));
+  vec3 V = normalize(cameraPosition - vW);
+  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
+  c = mix(c, mix(uSkyHor, uSkyZen, 0.35), 0.45 * fres);
+  vec3 R = reflect(-V, N);
+  float glint = smoothstep(0.985, 0.998, dot(R, normalize(uSunW)));
+  // chi tiết mảnh tắt dần khi một điểm ảnh phủ quá rộng (tránh lấm tấm khi nhìn xa / điện thoại)
+  float fade = 1.0 - smoothstep(0.06, 0.22, px);
+  c += uSunCol * glint * 0.35 * fade;
+  // gợn mảnh thưa (không lặp đều), mờ theo khoảng cách
+  float rip = smoothstep(0.62, 0.7, flN(vP * 1.1 + vec2(t * 0.12, -t * 0.09))) * (1.0 - smoothstep(0.62, 0.7, flN(vP * 1.1 + vec2(t * 0.12, -t * 0.09) + 0.07)));
+  c += uFoam * rip * 0.04 * fade * (0.4 + 0.6 * sh);
+  // bọt bờ: viền sát chân kè + một vệt sóng tới-lui, đứt đoạn theo nhiễu
+  float aa = max(px, 0.02);
+  float edge = 1.0 - smoothstep(0.05, 0.35 + aa, d);
+  float wave = 0.55 + 0.25 * sin(t * 0.9 + flN(vP * 0.4) * 6.0);
+  float crest = 1.0 - smoothstep(0.05, 0.12 + aa, abs(d - wave));
+  float br = smoothstep(0.35, 0.6, flN(vP * 2.2 + t * 0.05));
+  float foam = max(edge * 0.9, crest * br * 0.55) * step(-0.05, d);
+  c = mix(c, uFoam, foam);
+  gl_FragColor = vec4(c, 1.0);
+}`,
+  });
+}
+
+export function skyMaterial() {
+  return new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: { uSunW: lookU.uSunW, uSkyZen: lookU.uSkyZen, uSkyHor: lookU.uSkyHor, uSunCol: lookU.uSunCol, uTime: lookU.uTime, uMotion: lookU.uMotion },
+    vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: /* glsl */ `
+uniform vec3 uSunW; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunCol; uniform float uTime; uniform float uMotion;
+varying vec3 vD;
+${NOISE}
+void main(){
+  vec3 d = normalize(vD);
+  float h = clamp(d.y, -0.2, 1.0);
+  vec3 c = mix(uSkyHor, uSkyZen, smoothstep(0.0, 0.6, h));
+  // dải sáng sát chân trời + tán xạ quanh mặt trời (cùng hướng nắng với đèn, nước và sương)
+  vec3 s = normalize(uSunW);
+  float mu = max(dot(d, s), 0.0);
+  c += uSunCol * (pow(mu, 48.0) * 1.1 + pow(mu, 5.0) * 0.16);
+  c = mix(c, uSkyHor * 1.04, (1.0 - smoothstep(0.0, 0.1, abs(h))) * 0.4);
+  // mây tầng thấp: hai lớp nhiễu theo hướng nhìn, mỏng dần lên cao, trôi rất chậm
+  vec2 uv = d.xz / max(d.y + 0.12, 0.05);
+  float cl = flN(uv * 1.6 + vec2(uTime * uMotion * 0.004, 0.0)) * 0.65 + flN(uv * 4.1 - 2.0) * 0.35;
+  float band = smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.16, 0.42, h));
+  c = mix(c, mix(uSkyHor, vec3(1.0), 0.6), smoothstep(0.52, 0.78, cl) * band * 0.7);
+  gl_FragColor = vec4(c, 1.0);
+}`,
+  });
+}
+
+// ───────────── cỏ ven bờ ─────────────
+
+/**
+ * Bụi cỏ ven bờ (ngoài vùng xây): một hình gộp nhiều bụi (3–5 lá tam giác / bụi), màu gốc tối → ngọn sáng, uốn gió ở ngọn
+ * (pha theo vị trí; giảm chuyển động → đứng). Rải thành khóm trên bãi cát (giữa gờ kè và mép nước) theo hạt giống cố định.
+ */
+export function grassGeo(W: number, H: number, seed = 7, water?: (x: number, y: number) => boolean) {
+  let s = seed >>> 0;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const tip: number[] = [];
+  const hw = W / 2;
+  const hh = H / 2;
+  const tuft = (x: number, z: number, y: number, sc: number) => {
+    const n = 3 + Math.floor(rnd() * 3);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2;
+      const lean = 0.2 + rnd() * 0.3;
+      const h = (0.2 + rnd() * 0.24) * sc;
+      const w = 0.05 * sc;
+      const ox = Math.cos(a);
+      const oz = Math.sin(a);
+      const bx = x + ox * 0.05;
+      const bz = z + oz * 0.05;
+      const px = -oz * w;
+      const pz = ox * w;
+      pos.push(bx - px, y, bz - pz, bx + px, y, bz + pz, bx + ox * lean * h, y + h, bz + oz * lean * h);
+      for (let k = 0; k < 3; k++) nor.push(ox * 0.3, 0.95, oz * 0.3);
+      tip.push(0, 0, 1);
+    }
+  };
+  // khóm theo chu vi: thưa, gom cụm (không rải đều)
+  const per = 2 * (W + H);
+  const clumps = Math.round(per / 2.6);
+  for (let c = 0; c < clumps; c++) {
+    let u = rnd() * per;
+    let x: number;
+    let z: number;
+    let nx: number;
+    let nz: number;
+    if (u < W) [x, z, nx, nz] = [-hw + u, -hh, 0, -1];
+    else if ((u -= W) < H) [x, z, nx, nz] = [hw, -hh + u, 1, 0];
+    else if ((u -= H) < W) [x, z, nx, nz] = [hw - u, hh, 0, 1];
+    else [x, z, nx, nz] = [-hw, hh - (u - W), -1, 0];
+    const k = 2 + Math.floor(rnd() * 4);
+    const d0 = 0.35 + rnd() * 0.75;
+    for (let j = 0; j < k; j++) {
+      const d = d0 + (rnd() - 0.5) * 0.5;
+      const t = (rnd() - 0.5) * 1.1;
+      if (d < 0.25 || d > WATERLINE - 0.25) continue;
+      const gx = Math.floor(Math.max(0, Math.min(W - 1, x - nz * t + hw)));
+      const gy = Math.floor(Math.max(0, Math.min(H - 1, z + nx * t + hh)));
+      if (water?.(gx, gy)) continue;
+      tuft(x + nx * d - nz * t, z + nz * d + nx * t, shoreY(d) - 0.01, 0.75 + rnd() * 0.7);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("aTip", new THREE.Float32BufferAttribute(tip, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+export function grassMaterial() {
+  const m = new THREE.MeshToonMaterial({ gradientMap: GRADIENT, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, lookU);
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute float aTip; varying float vTip; uniform float uTime; uniform float uMotion;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+vTip = aTip;
+{
+  vec3 w0 = (modelMatrix * vec4(position, 1.0)).xyz;
+  float ph = w0.x * 0.7 + w0.z * 0.45;
+  transformed.x += aTip * 0.05 * sin(uTime * 1.7 + ph) * uMotion;
+  transformed.z += aTip * 0.03 * sin(uTime * 1.3 + ph * 1.3) * uMotion;
+}`,
+      );
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uGrassA; uniform vec3 uGrassB; varying float vTip;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(uGrassA * 0.8, uGrassB, vTip);");
+  };
+  m.customProgramCacheKey = () => "factory-grass";
+  return m;
+}
+
+// ───────────── cao độ địa hình (bậc Eo Bậc Đá — bộ luật 2) ─────────────
+
+/**
+ * Cao độ hiển thị của ô: (height − bậc nền) × 0,65 m (RESEARCH_PHASE1_CODEX §3 "Silhouette và địa hình"). Bậc nền = bậc THẤP NHẤT
+ * của ô xây được (overlays/terrainMesh.terrainBase — mọi mặt đất ≥ 0, trên mặt biển). Bản đồ phẳng / bộ luật 1: mọi ô 0. Một nguồn cho cảnh, lô vẽ, bóng ma, chọn ô.
+ */
+export const TERRAIN = { on: false, W: 0, H: 0, base: 0, step: 0.65, h: null as Uint8Array | null, ramp: null as Uint8Array | null, max: 0 };
+/** bề rộng nêm dốc (ô) phía ô thấp của một cạnh dốc — khớp hình nêm vẽ trong terrainMesh (elevate) */
+export const RAMP_RUN = 0.6;
+
+export function setTerrain(t: { W: number; H: number; height?: Uint8Array; ramp?: Uint8Array } | null, base = 0) {
+  TERRAIN.on = !!t && !!t.height;
+  TERRAIN.W = t?.W ?? 0;
+  TERRAIN.H = t?.H ?? 0;
+  TERRAIN.h = t?.height ?? null;
+  TERRAIN.ramp = t?.ramp ?? null;
+  TERRAIN.base = base;
+  let mx = 0;
+  if (TERRAIN.h) for (let i = 0; i < TERRAIN.h.length; i++) mx = Math.max(mx, (TERRAIN.h[i] - base) * TERRAIN.step);
+  TERRAIN.max = mx;
+}
+/** cao độ (m) của ô (x, y) — ngoài lưới / bản đồ phẳng = 0 */
+export function cellElev(x: number, y: number): number {
+  const h = TERRAIN.h;
+  if (!TERRAIN.on || !h || x < 0 || y < 0 || x >= TERRAIN.W || y >= TERRAIN.H) return 0;
+  return (h[y * TERRAIN.W + x] - TERRAIN.base) * TERRAIN.step;
+}
+const RDX = [1, 0, -1, 0];
+const RDY = [0, 1, 0, -1];
+/**
+ * Cao độ tại điểm liên tục (toạ độ lưới, đơn vị ô) — món trên băng qua cạnh dốc trượt theo nêm thay vì nhảy bậc. Thuần.
+ */
+export function pointElev(gx: number, gy: number): number {
+  if (!TERRAIN.on) return 0;
+  const x = Math.floor(gx);
+  const y = Math.floor(gy);
+  const e0 = cellElev(x, y);
+  const rp = TERRAIN.ramp;
+  if (!rp) return e0;
+  const fx = gx - x;
+  const fy = gy - y;
+  // ô thấp kề một cạnh dốc: trong RAMP_RUN ô từ cạnh, nội suy lên cao độ ô cao
+  let e = e0;
+  for (let d = 0; d < 4; d++) {
+    const nx = x + RDX[d];
+    const ny = y + RDY[d];
+    if (nx < 0 || ny < 0 || nx >= TERRAIN.W || ny >= TERRAIN.H) continue;
+    const c = y * TERRAIN.W + x;
+    const n = ny * TERRAIN.W + nx;
+    if (!((rp[c] >> d) & 1) && !((rp[n] >> ((d + 2) & 3)) & 1)) continue;
+    const en = cellElev(nx, ny);
+    if (en <= e0) continue;
+    const t = d === 0 ? 1 - fx : d === 2 ? fx : d === 1 ? 1 - fy : fy;
+    if (t < RAMP_RUN) e = Math.max(e, en + (e0 - en) * (t / RAMP_RUN));
+  }
+  return e;
+}
+
+const _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _hit = new THREE.Vector3();
+/**
+ * Ô dưới tia (chuột / tâm màn): thử từng mặt bậc từ cao xuống thấp — mặt đầu tiên mà ô dưới điểm chạm đúng cao độ đó là ô nhìn thấy
+ * (bậc cao che ô thấp phía sau). Bản đồ phẳng = giao y = 0 như cũ. Trả điểm chạm (thế giới) + ô; null nếu tia không chạm.
+ */
+export function pickGround(ray: THREE.Ray, W: number, H: number): { p: THREE.Vector3; x: number; y: number } | null {
+  const at = (y0: number) => {
+    _pl.constant = -y0;
+    return ray.intersectPlane(_pl, _hit) ? { p: _hit.clone(), x: Math.floor(_hit.x + W / 2), y: Math.floor(_hit.z + H / 2) } : null;
+  };
+  if (!TERRAIN.on || !TERRAIN.h) return at(0);
+  const lv = new Set<number>();
+  for (let i = 0; i < TERRAIN.h.length; i++) lv.add(TERRAIN.h[i]);
+  const levels = [...lv].sort((a, b) => b - a).map((h) => (h - TERRAIN.base) * TERRAIN.step);
+  for (const y0 of levels) {
+    const r = at(y0);
+    if (r && Math.abs(cellElev(r.x, r.y) - y0) < 1e-3) return r;
+  }
+  return at(0);
+}

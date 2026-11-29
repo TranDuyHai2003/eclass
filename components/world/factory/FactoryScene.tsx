@@ -2,50 +2,78 @@
 /**
  * Bến Bình Lưu — cảnh 3D (docs/ai-reviews/factory-map/PLAN.md §3).
  * Hiển thị chỉ ĐỌC dữ liệu từ lõi (Worker): bố cục (khi đổi cấu trúc) + khung (vị trí món, trạng thái máy) — không React state
- * theo khung. Mỗi họ hình = một InstancedMesh: ô đất, 3 kiểu băng, 7 họ công trình, đèn trạng thái, 4 loại món → ~16 lệnh vẽ.
+ * theo khung. Đất = một hình gộp; băng / công trình / đèn / món vẽ theo chunk + LOD (factoryRender.ts): mỗi họ ≤ 2 lệnh vẽ (gần / xa)
+ * bất kể cỡ bản đồ, chỉ phần nhìn thấy được gửi lên GPU.
  * Máy quay nhìn xuống chéo (xoay 90° khi màn hình dọc để trục dài của đảo nằm dọc màn), kéo / chụm để di chuyển, phóng to.
  * Xây: chuột (kéo băng, R xoay, chuột phải gỡ), chạm (kéo một ngón hoặc chạm–chạm, hai ngón = di chuyển), tay cầm (tâm màn).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { DX, DY, ITEM, KIND, opposite, type Dir } from "@/lib/world/factory/defs";
-import { beltPath } from "@/lib/world/factory/levels";
-import { ITEM_STRIDE } from "@/lib/world/factory/host";
+import { DX, DY, KIND, TER, opposite, type Dir } from "@/lib/world/factory/defs";
+import { beltPath, toolCmd, type ToolId } from "@/lib/world/factory/levels";
+import { acceptsTravel, connectLast, protectGates } from "@/lib/world/factory/diag";
+import { ARROWS, camQuarter, screenDir } from "@/lib/world/factory/facing";
+import { qolToast } from "../ui/notes";
 import { lastDevice } from "@/lib/world/prefs";
 import { fxReducedMotion } from "../fx/fxClock";
 import { Label3D } from "../ui/Labels";
 import { transitBusy } from "../ui/transit";
 import { useWorld } from "../store";
-import { beltClock, beltCurveGeo, beltMaterial, beltStraightGeo, famGeo, gridFade, itemGeo, landMaterial, landTileGeo, toonVC, type FamKey } from "./factoryGeo";
-import { issue, live, placeAt, removeAt, rotateAt, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
+import { beltClock, famGeo, landMergedGeo, toonVC, type FamKey } from "./factoryGeo";
+import { setAtmosOverride } from "../fx/sceneLook";
+import { create } from "zustand";
+import {
+  ISLANDS,
+  OccMap,
+  cellElev,
+  pickGround,
+  setTerrain,
+  applyIslandLook,
+  floorMaterial,
+  grassGeo,
+  grassMaterial,
+  islandOf,
+  lookU,
+  oceanMaterial,
+  outsOf,
+  routeCells,
+  shoreMaterial,
+  shoreRingGeo,
+  skyMaterial,
+  type IslandId,
+} from "./factoryLook";
+import { FactoryRender, RCFG, famOf } from "./factoryRender";
+import { FactoryOverlays } from "./overlays/FactoryOverlays";
+import { CoopLayer } from "./CoopLayer";
+import { FactoryDress, useDressReady } from "./FactoryDress";
+import { LEVEL2_BY_ID } from "@/lib/world/factory/levels2";
+import { buildTerrainChunks, terrainBase, terrainBaseCommon, terrainNeeded, type TerrainSrc } from "./overlays/terrainMesh";
+/** họ có công cụ xây giai đoạn 0 (hình thủ tục dựng sẵn cho bóng ma) */
+const GHOST_FAMS: FamKey[] = ["split", "chest", "press", "assemble"];
+/** họ hình bóng ma của công cụ: dựng lệnh đặt của công cụ rồi tra famOf (một ánh xạ với lô vẽ); hầm / cầu (đặt hai đầu) → null */
+function ghostFam(tool: string): FamKey | null {
+  if (tool === "view" || tool === "remove" || tool === "belt" || tool === "tunnel" || tool === "bridge") return null;
+  const c = toolCmd(tool as ToolId, 0, 0, 0);
+  if (c.k !== "place") return null;
+  return famOf({ id: -1, kind: c.kind, dir: 0, x: 0, y: 0, entry: 0, p0: c.p0 ?? 0, p1: c.p1 ?? 0, seg: -1, locked: false } as MirrorEnt);
+}
+import { GRAIN_K, factoryModels, loadFactoryModels, modelU, setIsland } from "./factoryModels";
+import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, specOf, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
+
+export { famOf };
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3(1, 1, 1);
 const tmpP = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
+const tmpCol = new THREE.Color();
 const wx = (gx: number) => gx - live.W / 2;
 const wz = (gy: number) => gy - live.H / 2;
 
 /** hướng xây → góc quay quanh trục y (hình dựng hướng +x) */
 const yawOf = (d: number) => (-d * Math.PI) / 2;
-
-export function famOf(e: MirrorEnt): FamKey | null {
-  switch (e.kind) {
-    case KIND.SOURCE:
-      return e.p0 === ITEM.SAND ? "sandSrc" : "crateSrc";
-    case KIND.MACHINE:
-      return e.p0 === 1 ? "assemble" : "press";
-    case KIND.SPLIT:
-      return "split";
-    case KIND.CHEST:
-      return "chest";
-    case KIND.SINK:
-      return "sink";
-  }
-  return null;
-}
 
 /** trạng thái con trỏ xây (đọc trong useFrame) */
 export const cursor = {
@@ -74,11 +102,7 @@ function feeds(n: MirrorEnt, x: number, y: number) {
 /** ô (x, y) có nhận hàng đi theo hướng d không (cùng luật với lõi) */
 function accepts(x: number, y: number, d: number) {
   const e = live.grid.get(y * live.W + x);
-  if (!e) return false;
-  if (e.kind === KIND.SINK) return true;
-  if (e.kind === KIND.SOURCE) return false;
-  if (e.kind === KIND.SPLIT) return d === e.dir;
-  return d !== opposite(e.dir);
+  return !!e && acceptsTravel(e, d);
 }
 
 // ───────────── gốc cảnh ─────────────
@@ -91,17 +115,23 @@ export function FactoryScene() {
   return (
     <group>
       <FactorySky />
-      <hemisphereLight args={["#dff1ff", "#6f8a5a", 0.9]} />
-      <directionalLight position={[-14, 26, 18]} intensity={1.7} color="#fff3dc" />
-      <ambientLight intensity={0.25} />
+      {/* Giai đoạn 1 — hình ảnh: đèn / bóng / bảng màu theo đảo, texture chiếm chỗ (bóng tiếp xúc, tiêu điểm) — factoryLook.ts */}
+      <FactoryLookDriver />
+      <FactoryLights />
       <Ocean />
       <Island />
-      <BeltLayer />
-      <MachineLayer />
-      <ItemLayer />
+      {/* Giai đoạn 1 — cảnh quan: kè bậc, cột basalt, gờ dốc, sơn sàn, đạo cụ quanh đảo (FactoryDress.tsx / dressPlan.ts) */}
+      <DressLayer />
       <BuildCursor />
+      <FocusPorts />
       <WorldLabels />
       <CameraRig />
+      {/* sau CameraRig: cắt khung nhìn theo vị trí máy quay của CHÍNH khung này */}
+      <Batches />
+      {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
+      <FactoryOverlays />
+      {/* co-op: con trỏ / bóng người chơi khác + vùng nhìn (AOI) cho món */}
+      <CoopLayer />
       <InputController />
       <DevHooks />
     </group>
@@ -111,154 +141,335 @@ export function FactoryScene() {
 // ───────────── trời + biển ─────────────
 
 function FactorySky() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: { uSun: { value: new THREE.Vector3(-0.45, 0.42, 0.55).normalize() } },
-        vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-        fragmentShader: `uniform vec3 uSun; varying vec3 vD;
-void main(){
-  float h = clamp(vD.y, -0.2, 1.0);
-  vec3 zen = vec3(0.36, 0.62, 0.93);
-  vec3 hor = vec3(0.98, 0.86, 0.72);
-  vec3 c = mix(hor, zen, smoothstep(0.0, 0.55, h));
-  float s = max(dot(normalize(vD), uSun), 0.0);
-  c += vec3(1.0, 0.82, 0.55) * (pow(s, 64.0) * 1.4 + pow(s, 6.0) * 0.18);
-  // dải mây mỏng gần chân trời
-  float band = smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.1, 0.26, h));
-  float n = sin(vD.x * 18.0 + vD.z * 7.0) * 0.5 + sin(vD.z * 23.0 - vD.x * 5.0) * 0.5;
-  c = mix(c, vec3(1.0, 0.97, 0.94), band * smoothstep(0.1, 0.9, n) * 0.55);
-  gl_FragColor = vec4(c, 1.0);
-}`,
-      }),
-    [],
-  );
+  const mat = useMemo(() => skyMaterial(), []);
   useEffect(() => () => mat.dispose(), [mat]);
+  // trời theo máy quay (shader chỉ dùng hướng): bản đồ rất lớn đẩy máy quay ra xa hơn bán kính cầu trời
+  const sky = useRef<THREE.Mesh>(null);
+  useFrame(({ camera }) => void sky.current?.position.copy(camera.position));
   return (
-    <mesh material={mat} frustumCulled={false} renderOrder={-10}>
+    <mesh ref={sky} material={mat} frustumCulled={false} renderOrder={-10}>
       <sphereGeometry args={[420, 32, 16]} />
     </mesh>
   );
 }
 
 function Ocean() {
-  const mat = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        uniforms: { uT: { value: 0 }, uHalf: { value: new THREE.Vector2(8, 6) }, uCalm: { value: 0 } },
-        vertexShader: "varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }",
-        fragmentShader: `uniform float uT; uniform vec2 uHalf; uniform float uCalm; varying vec2 vP;
-float sdBox(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-void main(){
-  float d = sdBox(vP, uHalf, 2.2);
-  vec3 shallow = vec3(0.36, 0.85, 0.86);
-  vec3 deep = vec3(0.12, 0.42, 0.66);
-  vec3 c = mix(shallow, deep, smoothstep(0.0, 9.0, d));
-  float t = uT * (1.0 - uCalm);
-  // vệt bọt viền đảo
-  float foam = 1.0 - smoothstep(0.0, 0.55, abs(d - 0.35 - 0.12 * sin(t * 1.3 + vP.x * 0.7 + vP.y * 0.5)));
-  c = mix(c, vec3(0.97, 1.0, 1.0), foam * 0.85);
-  // lấp lánh kiểu hoạt hình
-  float g = sin(vP.x * 1.7 + t * 0.9) * sin(vP.y * 1.3 - t * 0.7) + sin((vP.x + vP.y) * 0.9 + t * 0.5) * 0.6;
-  c += vec3(0.9, 1.0, 1.0) * smoothstep(1.15, 1.45, g) * 0.35 * smoothstep(1.0, 4.0, d);
-  gl_FragColor = vec4(c, 1.0);
-}`,
-      }),
-    [],
-  );
+  const mat = useMemo(() => oceanMaterial(), []);
   useEffect(() => () => mat.dispose(), [mat]);
+  // biển phủ quá mép đảo cả khi bản đồ rất lớn (thử tải ×16)
+  const sea = Math.max(1, (Math.max(live.W, live.H) * 3 + 60) / 600);
+  // vẽ SAU đất và công trình (groupOrder 2): phần biển bị đảo che bị loại sớm bằng depth (cùng kết quả — mọi thứ đều đục)
+  return (
+    <group renderOrder={2}>
+      <mesh material={mat} rotation-x={-Math.PI / 2} position={[0, -0.32, 0]} scale={[sea, sea, 1]} frustumCulled={false} receiveShadow>
+        <planeGeometry args={[600, 600, 1, 1]} />
+      </mesh>
+    </group>
+  );
+}
+
+// ───────────── look: đảo, đèn, bóng, tiêu điểm (Giai đoạn 1 — hình ảnh) ─────────────
+
+/** đảo ép bằng móc dev (`__factoryRender.island`) — null = theo màn */
+const useLookDev = create<{ island: IslandId | null }>(() => ({ island: null }));
+/** bậc chất lượng → shadow map: "low" (điện thoại) không có (bóng giả trên sàn), "mid" 1024², "high" 2048² */
+const SHADOW_MAP: Record<string, number> = { low: 0, mid: 1024, high: 2048 };
+/** trạng thái look đọc trong useFrame của các thành phần khác */
+export const look = { island: "binhLuu" as IslandId, shadowSize: 0, shadowK: 0 };
+
+function useIsland(): IslandId {
+  const level = useFactory((s) => s.level);
+  const dev = useLookDev((s) => s.island);
+  return dev ?? islandOf(specOf(level));
+}
+
+function FactoryLookDriver() {
+  const island = useIsland();
+  // móc dev so sánh trước / sau (__factoryDress.setState({ legacy: true })): bậc nền cũ, sàn cũ, không cửa eo, không cảnh quan
+  const legacy = useDressReady((s) => s.legacy);
   const rev = useFactory((s) => s.rev);
+  const tool = useFactory((s) => s.tool);
+  const phase = useFactory((s) => s.phase);
+  const selected = useFactory((s) => s.selected);
+  const occ = useMemo(() => new OccMap(), []);
+  const focusKey = useRef("");
+  const hoverAt = useRef({ cell: -1, t: 0 });
+  useEffect(
+    () => () => {
+      occ.dispose();
+      setAtmosOverride(null);
+    },
+    [occ],
+  );
+  // bảng màu đảo: uniform + màu đỉnh mẫu Blender + sương / chỉnh màu (kẹp sương trên sân xây)
   useEffect(() => {
-    mat.uniforms.uHalf.value.set(live.W / 2 + 0.6, live.H / 2 + 0.6);
-  }, [rev, mat]);
-  useFrame((_, dt) => {
-    mat.uniforms.uT.value += dt;
-    mat.uniforms.uCalm.value = fxReducedMotion() ? 1 : 0;
+    look.island = island;
+    applyIslandLook(island);
+    if (factoryModels.set) setIsland(factoryModels.set, island);
+  }, [island]);
+  useEffect(() => {
+    const L = ISLANDS[island];
+    setAtmosOverride({
+      fog: { sun: L.sun, away: L.fogAway, sunward: L.fogSun, sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5, yard: { hx: live.W / 2 + 1.5, hz: live.H / 2 + 1.5, cap: 0.1 } },
+      grade: L.grade,
+    });
+  }, [island, rev]);
+  // texture chiếm chỗ + cao độ bậc: dựng lại theo bố cục
+  useLayoutEffect(() => {
+    const ts = terrainSrc();
+    setTerrain(ts, ts ? (legacy ? terrainBaseCommon(ts) : terrainBase(ts)) : 0);
+    lookU.uMouth.value = ts && !legacy ? 1 : 0;
+    lookU.uLegacy.value = legacy ? 1 : 0;
+    occ.build(live.W, live.H, live.land, live.grid, live.layout?.tflags, TER.WATER);
+    focusKey.current = "";
+  }, [rev, occ, legacy]);
+  // lưới ô chỉ khi đang cầm công cụ xây
+  useEffect(() => {
+    lookU.uGrid.value = tool !== "view" && phase !== "measure" ? 1 : 0;
+  }, [tool, phase]);
+  // tiêu điểm: công trình đang chọn, hoặc (công cụ Xem, chưa chọn) công trình dưới con trỏ sau 150 ms
+  useFrame((st) => {
+    lookU.uTime.value = st.clock.elapsedTime;
+    lookU.uMotion.value = fxReducedMotion() ? 0 : 1;
+    let target: MirrorEnt | undefined;
+    if (selected !== null) target = live.byId.get(selected);
+    else if (tool === "view" && cursor.over && cursor.hover && !cursor.pressing) {
+      const h = cursor.hover;
+      const c = h.x >= 0 && h.y >= 0 && h.x < live.W && h.y < live.H ? h.y * live.W + h.x : -1;
+      if (c !== hoverAt.current.cell) hoverAt.current = { cell: c, t: st.clock.elapsedTime };
+      const e = c >= 0 ? live.grid.get(c) : undefined;
+      if (e && e.kind !== KIND.BELT && st.clock.elapsedTime - hoverAt.current.t > 0.15) target = e;
+    }
+    const key = target ? `${target.id}:${rev}` : "";
+    if (key === focusKey.current) return;
+    focusKey.current = key;
+    occ.setFocus(target ? routeCells(live.W, live.H, live.grid, target) : new Map());
+    focus.ent = target ?? null;
+  });
+  return null;
+}
+/** địa hình bậc của bản đồ bộ luật 2 (null = đất phẳng như giai đoạn 0) */
+function terrainSrc(): TerrainSrc | null {
+  const L = live.layout;
+  if (!L || L.ruleset !== 2 || !L.height || L.W !== live.W || L.H !== live.H) return null;
+  const src: TerrainSrc = { W: L.W, H: L.H, land: L.land, height: L.height, tflags: L.tflags, ramp: L.ramp };
+  return terrainNeeded(src) ? src : null;
+}
+/** công trình đang được tô tiêu điểm (FocusPorts đọc) */
+const focus = { ent: null as MirrorEnt | null };
+
+const _sun = new THREE.Vector3();
+const _tgt = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _u = new THREE.Vector3();
+function FactoryLights() {
+  const island = useIsland();
+  const quality = useWorld((s) => s.quality);
+  const L = ISLANDS[island];
+  const size = SHADOW_MAP[quality] ?? 0;
+  const key = useRef<THREE.DirectionalLight>(null);
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    look.shadowSize = size;
+    const prevEn = gl.shadowMap.enabled;
+    const prevType = gl.shadowMap.type;
+    gl.shadowMap.enabled = size > 0;
+    gl.shadowMap.type = THREE.PCFShadowMap;
+    return () => {
+      gl.shadowMap.enabled = prevEn;
+      gl.shadowMap.type = prevType;
+    };
+  }, [size, gl]);
+  useFrame(() => {
+    const d = key.current;
+    if (!d) return;
+    _sun.set(...L.sun).normalize();
+    // bóng chỉ cho vùng đang thao tác: tâm = tâm nhìn của máy quay, nửa cạnh theo khoảng cách (kẹp 7–24 m); nhìn quá xa → tắt dần
+    // (bản xa không đổ bóng), sàn dùng bóng giả từ texture chiếm chỗ thay thế
+    const half = THREE.MathUtils.clamp(cam.dist * 0.72, 7, 24);
+    const k = size ? 1 - THREE.MathUtils.smoothstep(cam.dist, 30, 44) : 0;
+    look.shadowK = k;
+    lookU.uFakeSh.value = 1 - k;
+    _tgt.set(cam.tx, 0, cam.tz);
+    if (size) {
+      const sh = d.shadow;
+      sh.intensity = k * 0.85;
+      sh.autoUpdate = k > 0.001;
+      // khoá tâm bóng theo texel trong hệ toạ độ của đèn → bóng không "bò" khi kéo máy quay
+      const texel = (2 * half) / size;
+      _r.crossVectors(Y, _sun).normalize();
+      _u.crossVectors(_sun, _r).normalize();
+      const a = Math.round(_tgt.dot(_r) / texel) * texel;
+      const b = Math.round(_tgt.dot(_u) / texel) * texel;
+      const c = _tgt.dot(_sun);
+      _tgt.set(0, 0, 0).addScaledVector(_r, a).addScaledVector(_u, b).addScaledVector(_sun, c);
+      const oc = sh.camera as THREE.OrthographicCamera;
+      if (oc.right !== half) {
+        oc.left = oc.bottom = -half;
+        oc.right = oc.top = half;
+        oc.updateProjectionMatrix();
+      }
+    }
+    d.target.position.copy(_tgt);
+    d.position.copy(_tgt).addScaledVector(_sun, 40);
+    d.target.updateMatrixWorld();
   });
   return (
-    <mesh material={mat} rotation-x={-Math.PI / 2} position={[0, -0.32, 0]} frustumCulled={false}>
-      <planeGeometry args={[600, 600, 1, 1]} />
-    </mesh>
+    <>
+      <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemi]} />
+      <directionalLight
+        key={size}
+        ref={key}
+        intensity={L.key}
+        color={L.sunCol}
+        castShadow={size > 0}
+        shadow-mapSize={[size || 512, size || 512]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.025}
+        shadow-camera-near={1}
+        shadow-camera-far={90}
+      />
+      <ambientLight intensity={L.amb} />
+    </>
+  );
+}
+
+/**
+ * Cổng của công trình đang được tiêu điểm: đầu ra = mũi tên nổi màu hổ phách, đầu vào đã nối = khe chữ V màu ngọc (đọc được cả khi
+ * ảnh xám: hình khác nhau). Một lệnh vẽ / loại, ≤ 12 dấu.
+ */
+function FocusPorts() {
+  const outGeo = useMemo(() => {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.2, 0);
+    sh.lineTo(-0.02, 0.2);
+    sh.lineTo(-0.02, 0.09);
+    sh.lineTo(-0.16, 0.09);
+    sh.lineTo(-0.16, -0.09);
+    sh.lineTo(-0.02, -0.09);
+    sh.lineTo(-0.02, -0.2);
+    sh.closePath();
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  }, []);
+  const inGeo = useMemo(() => {
+    // khe chữ V hướng VÀO công trình
+    const sh = new THREE.Shape();
+    sh.moveTo(0.06, 0);
+    sh.lineTo(-0.14, 0.2);
+    sh.lineTo(-0.02, 0.2);
+    sh.lineTo(0.18, 0);
+    sh.lineTo(-0.02, -0.2);
+    sh.lineTo(-0.14, -0.2);
+    sh.closePath();
+    return new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: false }).rotateX(-Math.PI / 2);
+  }, []);
+  const outMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#f2b85a").multiplyScalar(0.95), toneMapped: false }), []);
+  const inMat = useMemo(() => new THREE.MeshBasicMaterial({ color: new THREE.Color("#58d6c4").multiplyScalar(0.9), toneMapped: false }), []);
+  useEffect(
+    () => () => {
+      [outGeo, inGeo].forEach((g) => g.dispose());
+      [outMat, inMat].forEach((m) => m.dispose());
+    },
+    [outGeo, inGeo, outMat, inMat],
+  );
+  const outs = useRef<THREE.InstancedMesh>(null);
+  const ins = useRef<THREE.InstancedMesh>(null);
+  useFrame(() => {
+    const o = outs.current;
+    const i = ins.current;
+    if (!o || !i) return;
+    let no = 0;
+    let ni = 0;
+    const e = focus.ent;
+    if (e && live.grid.get(e.y * live.W + e.x) === e) {
+      const put = (m: THREE.InstancedMesh, n: number, d: number, inward: boolean) => {
+        // dấu nằm ở mép ô, cao hơn băng (0,24), hướng theo chiều đi của hàng
+        tmpQ.setFromAxisAngle(Y, yawOf(inward ? (d + 2) & 3 : d));
+        tmpP.set(wx(e.x + 0.5 + DX[d] * 0.62), cellElev(e.x, e.y) + 0.24, wz(e.y + 0.5 + DY[d] * 0.62));
+        tmpM.compose(tmpP, tmpQ, tmpS);
+        m.setMatrixAt(n, tmpM);
+      };
+      for (const d of outsOf(e)) if (no < 6) put(o, no++, d, false);
+      for (let d = 0; d < 4 && ni < 6; d++) {
+        const n = live.grid.get((e.y + DY[d]) * live.W + (e.x + DX[d]));
+        if (n && e.x + DX[d] >= 0 && e.x + DX[d] < live.W && outsOf(n).some((q) => n.x + DX[q] === e.x && n.y + DY[q] === e.y)) put(i, ni++, d, true);
+      }
+    }
+    o.count = no;
+    i.count = ni;
+    o.instanceMatrix.needsUpdate = true;
+    i.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <group>
+      <instancedMesh ref={outs} args={[outGeo, outMat, 6]} frustumCulled={false} renderOrder={5} />
+      <instancedMesh ref={ins} args={[inGeo, inMat, 6]} frustumCulled={false} renderOrder={5} />
+    </group>
   );
 }
 
 // ───────────── đảo ─────────────
 
-const MARGIN = 2;
+function DressLayer() {
+  const island = useIsland();
+  // móc dev (__factoryDress.setState({ off: true })) — tắt để đo so sánh
+  const off = useDressReady((s) => s.off || s.legacy);
+  return off ? null : <FactoryDress island={island} />;
+}
+
 function Island() {
   const rev = useFactory((s) => s.rev);
+  const island = useIsland();
+  const propsReady = useDressReady((s) => s.props && !s.off && !s.legacy);
+  const legacy = useDressReady((s) => s.legacy);
   const W = live.W;
   const H = live.H;
-  const key = `${W}x${H}`;
-  const geo = useMemo(() => landTileGeo("#cfe3a0", "#a77f5c"), []);
-  const mat = useMemo(() => landMaterial(), []);
-  const beach = useMemo(() => landTileGeo("#f0dca6", "#b8946a"), []);
-  const beachMat = useMemo(() => toonVC(), []);
-  const deco = useMemo(() => decoGeo(W, H), [W, H]);
+  const mat = useMemo(() => floorMaterial(), []);
+  const shoreMat = useMemo(() => shoreMaterial(), []);
+  const grassMat = useMemo(() => grassMaterial(), []);
   const decoMat = useMemo(() => toonVC(), []);
-  useEffect(
-    () => () => {
-      [geo, beach].forEach((g) => g.dispose());
-      [mat, beachMat, decoMat].forEach((m) => m.dispose());
-    },
-    [geo, beach, mat, beachMat, decoMat],
-  );
-  useEffect(() => () => deco.dispose(), [deco]);
-  const land = useRef<THREE.InstancedMesh>(null);
-  const sand = useRef<THREE.InstancedMesh>(null);
-  const tool = useFactory((s) => s.tool);
-  useEffect(() => {
-    gridFade.value = tool === "view" ? 0.35 : 1;
-  }, [tool]);
-  useLayoutEffect(() => {
-    const m = land.current;
-    const b = sand.current;
-    if (!m || !b) return;
-    let n = 0;
-    let nb = 0;
-    const col = new THREE.Color();
-    for (let y = -MARGIN; y < H + MARGIN; y++)
-      for (let x = -MARGIN; x < W + MARGIN; x++) {
-        const inGrid = x >= 0 && y >= 0 && x < W && y < H;
-        if (inGrid) {
-          if (!live.land[y * W + x]) continue;
-          tmpM.makeTranslation(wx(x + 0.5), 0, wz(y + 0.5));
-          m.setMatrixAt(n, tmpM);
-          col.set((x + y) & 1 ? "#ffffff" : "#f1f6e6");
-          m.setColorAt(n, col);
-          n++;
-        } else {
-          // bờ cát: bo tròn góc
-          const dx = x < 0 ? -x : x >= W ? x - W + 1 : 0;
-          const dy = y < 0 ? -y : y >= H ? y - H + 1 : 0;
-          if (dx + dy > MARGIN + (dx && dy ? 0 : 1)) continue;
-          if (dx === MARGIN && dy === MARGIN) continue;
-          tmpM.makeTranslation(wx(x + 0.5), -0.1 - 0.06 * Math.max(dx, dy), wz(y + 0.5));
-          b.setMatrixAt(nb++, tmpM);
-        }
-      }
-    m.count = n;
-    b.count = nb;
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    b.instanceMatrix.needsUpdate = true;
-    m.computeBoundingSphere();
-    b.computeBoundingSphere();
-  }, [rev, W, H, key]);
-  const cap = (W + MARGIN * 2) * (H + MARGIN * 2);
+  useEffect(() => () => [mat, shoreMat, grassMat, decoMat].forEach((m) => m.dispose()), [mat, shoreMat, grassMat, decoMat]);
+  const shore = useMemo(() => shoreRingGeo(W, H), [W, H]);
+  const deco = useMemo(() => decoGeo(W, H, false), [W, H]);
+  // cây thủ tục cũ: chỉ khi chưa có cây mẫu (factory_props.glb) — dự phòng khi thiếu / lỗi GLB
+  const trees = useMemo(() => decoGeo(W, H, true), [W, H]);
+  useEffect(() => () => [shore, deco, trees].forEach((g) => g.dispose()), [shore, deco, trees]);
+  // đất gộp: chỉ dựng lại khi lưới / mặt nạ đất đổi (xây không đổi đất)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- live.land thay tại chỗ theo bản bố cục
+  const landKey = useMemo(() => landSig(live.land), [rev]);
+  // cỏ ven bờ: bỏ khóm trước cửa eo / vịnh (ô mép lưới là nước) — bãi cát mở ra ở đó
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- landKey đại diện cho live.land
+  const grass = useMemo(() => grassGeo(W, H, 7, (x, y) => !live.land[y * W + x] && !!live.layout?.tflags && live.layout.ruleset === 2 && !!(live.layout.tflags[y * W + x] & TER.WATER)), [W, H, landKey]);
+  useEffect(() => () => grass.dispose(), [grass]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- landKey đại diện cho live.land
+  const landGeo = useMemo(() => landMergedGeo(W, H, live.land, "#aab59a", "#9a8a72"), [W, H, landKey]);
+  useEffect(() => () => landGeo.dispose(), [landGeo]);
+  // bộ luật 2 có bậc / vách / ổ / dốc: lưới gộp theo chunk 16×16 (overlays/terrainMesh, elevate) thay đất phẳng, cùng vật liệu sàn
+  const L = live.layout;
+  const tsig = L && L.ruleset === 2 && L.height ? `${L.W}x${L.H}:${sig(L.land)}:${sig(L.height)}:${L.tflags ? sig(L.tflags) : 0}:${L.ramp ? sig(L.ramp) : 0}` : "";
+  const terrain = useMemo(() => {
+    const ts = terrainSrc();
+    // khối chắn theo đảo (Bình Lưu: kè gốm kem; Bậc Đá: basalt); vách ô đất lùi 4 cm — kè mẫu Blender (FactoryDress) phủ đúng mép
+    const I = ISLANDS[island];
+    if (legacy && ts) return buildTerrainChunks(ts, { elevate: true, base: terrainBaseCommon(ts) }).filter((c) => c.geo);
+    return ts ? buildTerrainChunks(ts, { elevate: true, wallInset: 0.04, palette: { rock: I.rockSide, rockTop: I.rockTop } }).filter((c) => c.geo) : [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tsig đại diện cho địa hình của live.layout
+  }, [tsig, island, legacy]);
+  useEffect(() => () => terrain.forEach((c) => c.geo?.dispose()), [terrain]);
+  // groupOrder 1: sau băng / công trình / món (che phần lớn mặt đất), trước biển
   return (
-    <group>
-      <instancedMesh key={`l${key}`} ref={land} args={[geo, mat, cap]} />
-      <instancedMesh key={`b${key}`} ref={sand} args={[beach, beachMat, cap]} />
-      <mesh geometry={deco} material={decoMat} />
+    <group renderOrder={1}>
+      {terrain.length ? terrain.map((c) => <mesh key={c.key} geometry={c.geo!} material={mat} castShadow receiveShadow />) : <mesh geometry={landGeo} material={mat} receiveShadow />}
+      <mesh geometry={shore} material={shoreMat} receiveShadow />
+      <mesh geometry={grass} material={grassMat} frustumCulled={false} />
+      <mesh geometry={deco} material={decoMat} castShadow receiveShadow />
+      {!propsReady && <mesh geometry={trees} material={decoMat} castShadow receiveShadow />}
     </group>
   );
 }
 
-/** trang trí ven bờ (một lệnh vẽ): hải đăng, tháp nước gốm, cọ, đá kè, phao */
-function decoGeo(W: number, H: number) {
+/** trang trí ven bờ (một lệnh vẽ): hải đăng, tháp nước gốm, đá kè, phao — `trees` = chỉ cây tán bè (dự phòng khi chưa có cây mẫu) */
+function decoGeo(W: number, H: number, trees: boolean) {
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
     const ng = g.index ? g.toNonIndexed() : g;
@@ -272,6 +483,20 @@ function decoGeo(W: number, H: number) {
   };
   const ex = W / 2 + 1.3;
   const ez = H / 2 + 1.3;
+  const tree = (x: number, z: number, h: number, k: number) => {
+    add(new THREE.CylinderGeometry(0.045, 0.08, h, 6).rotateZ((k % 2 ? 1 : -1) * 0.12), "#7a5c43", x, h / 2 - 0.16, z);
+    add(new THREE.IcosahedronGeometry(0.5, 0).scale(1.25, 0.42, 1.1), "#4f7f45", x + 0.05, h - 0.02, z);
+    add(new THREE.IcosahedronGeometry(0.36, 0).scale(1.2, 0.45, 1.1), "#76a356", x - 0.12, h + 0.16, z + 0.06);
+  };
+  if (trees) {
+    // cây tán bè thấp dọc bờ bắc (không che tầm nhìn từ phía nam): thân ngả nhẹ + hai tầng tán dẹt lệch nhau, gom thành khóm
+    for (let i = 0; i < Math.max(2, Math.floor(W / 5)); i++) {
+      const x0 = -W / 2 + 2 + i * 5 + (i % 2) * 0.8;
+      tree(x0, -ez + 0.35, 1.0 + (i % 3) * 0.22, i);
+      if (i % 2 === 0) tree(x0 + 0.9, -ez + 0.65, 0.75, i + 1);
+    }
+    return mergeAll(parts);
+  }
   // hải đăng (góc tây bắc — phía xa máy quay)
   add(new THREE.CylinderGeometry(0.3, 0.42, 2.2, 10), "#f4efe6", -ex, 0.95, -ez);
   add(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 10), "#c8573f", -ex, 0.6, -ez);
@@ -288,18 +513,17 @@ function decoGeo(W: number, H: number) {
     add(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), "#566079", ex + dx, 0.6, -ez + dz);
   add(new THREE.SphereGeometry(0.52, 14, 10), "#3fa7b5", ex, 1.6, -ez);
   add(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 8), "#2c7f8c", ex, 2.18, -ez);
-  // cọ nhỏ dọc bờ bắc (không che tầm nhìn từ phía nam)
-  const palm = (x: number, z: number, h: number) => {
-    add(new THREE.CylinderGeometry(0.05, 0.08, h, 6), "#8a6a4a", x, h / 2 - 0.1, z);
-    add(new THREE.ConeGeometry(0.45, 0.3, 7), "#4fae6a", x, h, z);
-    add(new THREE.ConeGeometry(0.32, 0.26, 7), "#69c47e", x, h + 0.16, z);
-  };
-  for (let i = 0; i < Math.max(2, Math.floor(W / 4)); i++) palm(-W / 2 + 2.5 + i * 4 + (i % 2) * 0.6, -ez + 0.3, 1.0 + (i % 3) * 0.2);
-  // đá kè ở mép tây và đông
-  for (let k = 0; k < H; k += 2) {
-    add(new THREE.DodecahedronGeometry(0.3 + (k % 3) * 0.06, 0), "#8d93a8", -W / 2 - 2.6, -0.12, -H / 2 + k + 0.6);
-    add(new THREE.DodecahedronGeometry(0.28 + (k % 2) * 0.08, 0), "#7d849a", W / 2 + 2.6, -0.14, -H / 2 + k + 1.4);
-  }
+  // kè đá chắn sóng ở mép tây / đông: cụm đá dẹt chìm nửa trong nước (không còn "chấm" đá rời lơ lửng)
+  for (let k = 0; k < H; k += 3)
+    for (const [sx, off] of [
+      [-1, 0.6],
+      [1, 1.6],
+    ]) {
+      const x = sx * (W / 2 + 2.3);
+      const z = -H / 2 + k + off;
+      add(new THREE.DodecahedronGeometry(0.42, 0).scale(1.35, 0.55, 1.1).rotateY(k * 0.7), "#6f757d", x, -0.34, z);
+      add(new THREE.DodecahedronGeometry(0.3, 0).scale(1.2, 0.6, 1.2).rotateY(k * 1.3), "#828891", x + sx * 0.45, -0.3, z + 0.4);
+    }
   // phao
   add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ff7a6b", W / 2 + 4.5, -0.2, -H / 4);
   add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ffd27a", -W / 2 - 4.2, -0.2, H / 4);
@@ -328,241 +552,94 @@ function mergeAll(parts: THREE.BufferGeometry[]) {
   return g;
 }
 
-// ───────────── băng ─────────────
+function sig(a: ArrayLike<number>) {
+  let h = 0;
+  for (let i = 0; i < a.length; i++) h = (h * 31 + a[i] * (i + 7)) | 0;
+  return h;
+}
+/** chữ ký nhanh của mặt nạ đất (đổi màn / đổi đất → dựng lại hình gộp) */
+function landSig(a: Uint8Array) {
+  let h = 2166136261 | 0;
+  for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619);
+  return `${a.length}:${h}`;
+}
 
-const FLOW_COL = [new THREE.Color("#b6bccb"), new THREE.Color("#8ff0ad"), new THREE.Color("#ff8f7d")];
-const WHITE = new THREE.Color("#ffffff");
+// ───────────── băng · công trình · đèn · món (chunk + LOD) ─────────────
 
-function BeltLayer() {
+function Batches() {
+  const { camera, size } = useThree();
+  const r = useMemo(() => new FactoryRender(live), []);
+  useEffect(() => () => r.dispose(), [r]);
+  // model Blender: tải nền (không Suspense); chưa xong / lỗi → giữ hình thủ tục, cảnh vẫn chạy
+  useEffect(() => {
+    let alive = true;
+    loadFactoryModels().then(
+      (set) => {
+        if (!alive) return;
+        factoryModels.set = set;
+        setIsland(set, look.island);
+        if (factoryModels.enabled) r.setModels(set);
+      },
+      (e) => console.warn("[factory] chưa tải được model Blender — dùng hình thủ tục", e),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [r]);
   const rev = useFactory((s) => s.rev);
   const overlay = useFactory((s) => s.overlay);
   const statsAt = useFactory((s) => s.statsAt);
-  const geos = useMemo(() => ({ s: beltStraightGeo(), l: beltCurveGeo(true), r: beltCurveGeo(false) }), []);
-  const mat = useMemo(() => {
-    const m = beltMaterial();
-    m.side = THREE.DoubleSide;
-    return m;
-  }, []);
-  useEffect(
-    () => () => {
-      Object.values(geos).forEach((g) => g.dispose());
-      mat.dispose();
-    },
-    [geos, mat],
-  );
-  const lists = useMemo(() => {
-    const s: MirrorEnt[] = [];
-    const l: MirrorEnt[] = [];
-    const r: MirrorEnt[] = [];
-    for (const e of live.grid.values()) {
-      if (e.kind !== KIND.BELT) continue;
-      const turn = (e.dir - e.entry + 4) & 3;
-      (turn === 1 ? r : turn === 3 ? l : s).push(e);
-    }
-    return { s, l, r };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- dựng lại theo bản bố cục (live.grid đổi tại chỗ)
-  }, [rev]);
-  const caps = { s: cap2(lists.s.length), l: cap2(lists.l.length), r: cap2(lists.r.length) };
-  const refs = { s: useRef<THREE.InstancedMesh>(null), l: useRef<THREE.InstancedMesh>(null), r: useRef<THREE.InstancedMesh>(null) };
-  useLayoutEffect(() => {
-    for (const k of ["s", "l", "r"] as const) {
-      const m = refs[k].current;
-      if (!m) continue;
-      const list = lists[k];
-      list.forEach((e, i) => {
-        tmpQ.setFromAxisAngle(Y, yawOf(k === "s" ? e.dir : e.entry));
-        tmpP.set(wx(e.x + 0.5), 0, wz(e.y + 0.5));
-        tmpM.compose(tmpP, tmpQ, tmpS);
-        m.setMatrixAt(i, tmpM);
-      });
-      m.count = list.length;
-      m.instanceMatrix.needsUpdate = true;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lists]);
-  // tô theo dòng chảy (lớp Quan sát): xanh = chạy, đỏ = dồn, xám = rỗng
-  useLayoutEffect(() => {
-    const segs = live.stats?.segs;
-    for (const k of ["s", "l", "r"] as const) {
-      const m = refs[k].current;
-      if (!m) continue;
-      lists[k].forEach((e, i) => {
-        let c = WHITE;
-        if (overlay && segs && e.seg >= 0 && e.seg * 3 + 1 < segs.length) c = FLOW_COL[segs[e.seg * 3 + 1]] ?? WHITE;
-        m.setColorAt(i, c);
-      });
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lists, overlay, statsAt]);
-  useFrame((_, dt) => {
+  const quality = useWorld((s) => s.quality);
+  useEffect(() => r.setShadows((SHADOW_MAP[quality] ?? 0) > 0), [quality, r]);
+  useLayoutEffect(() => r.setLayout(), [rev, r]);
+  useLayoutEffect(() => r.setColors(overlay), [overlay, statsAt, r]);
+  useFrame((st, dt) => {
+    // vạch chữ V cuộn theo đồng hồ mô phỏng (đứng khi tạm dừng / đang chuyển cảnh)
     const f = live.frame;
     const sp = f && !transitBusy() ? f.speed : 0;
     beltClock.value = (beltClock.value + dt * Math.min(sp, 12)) % 1000;
+    r.update(camera as THREE.PerspectiveCamera, size.height, st.clock.elapsedTime, fxReducedMotion(), st.gl.getPixelRatio());
   });
-  return (
-    <group name="perf:belts">
-      <instancedMesh key={`s${caps.s}`} ref={refs.s} args={[geos.s, mat, caps.s]} frustumCulled={false} />
-      <instancedMesh key={`l${caps.l}`} ref={refs.l} args={[geos.l, mat, caps.l]} frustumCulled={false} />
-      <instancedMesh key={`r${caps.r}`} ref={refs.r} args={[geos.r, mat, caps.r]} frustumCulled={false} />
-    </group>
-  );
-}
-const cap2 = (n: number) => Math.max(16, 1 << Math.ceil(Math.log2(Math.max(1, n))));
-
-// ───────────── công trình ─────────────
-
-const FAMS: FamKey[] = ["crateSrc", "sandSrc", "press", "assemble", "split", "chest", "sink"];
-const LAMP_COL = [new THREE.Color("#ffc857"), new THREE.Color("#5cf08f"), new THREE.Color("#ff5d5d")];
-
-function MachineLayer() {
-  const rev = useFactory((s) => s.rev);
-  const geos = useMemo(() => Object.fromEntries(FAMS.map((k) => [k, famGeo(k)])) as Record<FamKey, THREE.BufferGeometry>, []);
-  const mat = useMemo(() => toonVC(), []);
-  const lampGeo = useMemo(() => new THREE.SphereGeometry(0.09, 10, 8), []);
-  const lampMat = useMemo(() => new THREE.MeshBasicMaterial({ toneMapped: false }), []);
-  useEffect(
-    () => () => {
-      Object.values(geos).forEach((g) => g.dispose());
-      mat.dispose();
-      lampGeo.dispose();
-      lampMat.dispose();
-    },
-    [geos, mat, lampGeo, lampMat],
-  );
-  const lists = useMemo(() => {
-    const out = Object.fromEntries(FAMS.map((k) => [k, [] as MirrorEnt[]])) as Record<FamKey, MirrorEnt[]>;
-    for (const e of live.grid.values()) {
-      const f = famOf(e);
-      if (f) out[f].push(e);
-    }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rev]);
-  const lamps = useMemo(() => [...lists.crateSrc, ...lists.sandSrc, ...lists.press, ...lists.assemble], [lists]);
-  const refs = useRef<Partial<Record<FamKey, THREE.InstancedMesh | null>>>({});
-  const lampRef = useRef<THREE.InstancedMesh>(null);
-  const place = (m: THREE.InstancedMesh, e: MirrorEnt, i: number, sy = 1) => {
-    tmpQ.setFromAxisAngle(Y, yawOf(e.dir));
-    tmpP.set(wx(e.x + 0.5), 0, wz(e.y + 0.5));
-    tmpS.set(1, sy, 1);
-    tmpM.compose(tmpP, tmpQ, tmpS);
-    tmpS.set(1, 1, 1);
-    m.setMatrixAt(i, tmpM);
-  };
-  useLayoutEffect(() => {
-    for (const k of FAMS) {
-      const m = refs.current[k];
-      if (!m) continue;
-      lists[k].forEach((e, i) => place(m, e, i));
-      m.count = lists[k].length;
-      m.instanceMatrix.needsUpdate = true;
-      m.computeBoundingSphere();
-    }
-  }, [lists]);
-  useFrame((st) => {
-    const f = live.frame;
-    const t = st.clock.elapsedTime;
-    const calm = fxReducedMotion();
-    // máy đang chạy: nhún nhẹ theo nhịp
-    for (const k of ["press", "assemble"] as FamKey[]) {
-      const m = refs.current[k];
-      if (!m || !f) continue;
-      lists[k].forEach((e, i) => {
-        const ix = live.entIx.get(e.id);
-        const working = ix !== undefined && f.ents[ix + 1] === 1;
-        place(m, e, i, working && !calm ? 1 + 0.045 * Math.sin(t * (k === "press" ? 11 : 7) + e.id) : 1);
-      });
-      m.instanceMatrix.needsUpdate = true;
-    }
-    const lm = lampRef.current;
-    if (!lm) return;
-    lamps.forEach((e, i) => {
-      const ix = f ? live.entIx.get(e.id) : undefined;
-      const st2 = ix !== undefined && f ? f.ents[ix + 1] : 0;
-      const pulse = st2 === 2 && !calm ? 0.75 + 0.25 * Math.sin(t * 8) : 1;
-      tmpP.set(wx(e.x + 0.5), e.kind === KIND.SOURCE ? (e.p0 === ITEM.SAND ? 1.2 : 1.05) : e.p0 === 1 ? 0.86 : 1.0, wz(e.y + 0.5));
-      tmpM.compose(tmpP, tmpQ.identity(), tmpS.setScalar(st2 === 2 ? 1.25 : 1));
-      tmpS.set(1, 1, 1);
-      lm.setMatrixAt(i, tmpM);
-      const c = LAMP_COL[st2] ?? LAMP_COL[0];
-      lm.setColorAt(i, tmpCol.copy(c).multiplyScalar(1.6 * pulse));
-    });
-    lm.count = lamps.length;
-    lm.instanceMatrix.needsUpdate = true;
-    if (lm.instanceColor) lm.instanceColor.needsUpdate = true;
-  });
-  return (
-    <group name="perf:machines">
-      {FAMS.map((k) => (
-        <instancedMesh key={`${k}${cap2(lists[k].length)}`} ref={(m) => void (refs.current[k] = m)} args={[geos[k], mat, cap2(lists[k].length)]} />
-      ))}
-      <instancedMesh key={`lamp${cap2(lamps.length)}`} ref={lampRef} args={[lampGeo, lampMat, cap2(lamps.length)]} frustumCulled={false} />
-    </group>
-  );
-}
-const tmpCol = new THREE.Color();
-
-// ───────────── món hàng ─────────────
-
-const ITEM_TYPES = [ITEM.CRATE, ITEM.SAND, ITEM.CORE, ITEM.FILTER];
-function ItemLayer() {
-  const geos = useMemo(() => ITEM_TYPES.map((t) => itemGeo(t)), []);
-  const mat = useMemo(() => toonVC(), []);
-  useEffect(
-    () => () => {
-      geos.forEach((g) => g.dispose());
-      mat.dispose();
-    },
-    [geos, mat],
-  );
-  const [caps, setCaps] = useState([512, 512, 512, 512]);
-  const refs = useRef<(THREE.InstancedMesh | null)[]>([]);
-  const counts = useMemo(() => new Int32Array(5), []);
-  useFrame(() => {
-    const f = live.frame;
-    counts.fill(0);
-    const ms = refs.current;
-    if (f) {
-      const fast = f.speed > 2;
-      const a = fast ? 1 : Math.min(1, Math.max(0, (performance.now() - live.frameAt) / live.tickDur));
-      const it = f.items;
-      const hw = live.W / 2;
-      const hh = live.H / 2;
-      let need = -1;
-      for (let k = 0; k < f.n; k++) {
-        const o = k * ITEM_STRIDE;
-        const ti = it[o + 4] - 1;
-        const m = ms[ti];
-        if (!m) continue;
-        const c = counts[ti];
-        if (c >= caps[ti]) {
-          need = ti;
-          continue;
-        }
-        const x = it[o + 2] + (it[o] - it[o + 2]) * a - hw;
-        const z = it[o + 3] + (it[o + 1] - it[o + 3]) * a - hh;
-        const arr = m.instanceMatrix.array as Float32Array;
-        arr[c * 16 + 12] = x;
-        arr[c * 16 + 13] = 0.21;
-        arr[c * 16 + 14] = z;
-        counts[ti] = c + 1;
-      }
-      if (need >= 0) setCaps((cs) => cs.map((v, i) => (i === need ? v * 2 : v)));
-    }
-    ms.forEach((m, i) => {
-      if (!m) return;
-      m.count = counts[i];
-      m.instanceMatrix.needsUpdate = true;
-    });
-  });
-  return (
-    <group name="perf:items">
-      {ITEM_TYPES.map((t, i) => (
-        <instancedMesh key={`${t}-${caps[i]}`} ref={(m) => void (refs.current[i] = m)} args={[geos[i], mat, caps[i]]} frustumCulled={false} />
-      ))}
-    </group>
-  );
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as unknown as Record<string, unknown>;
+    w.__factoryRender = {
+      cfg: RCFG,
+      info: () => ({ ...r.info, tris: r.triangles(), models: r.modelFams().length, tex: [modelU.uDecalOn.value, modelU.uLeafOn.value, modelU.uGrainK.value] }),
+      /** bật / tắt model Blender (so sánh với hình thủ tục) */
+      useModels: (on: boolean) => {
+        factoryModels.enabled = on;
+        r.setModels(on ? factoryModels.set : null);
+        return r.modelFams();
+      },
+      /** đảo màu: "binhLuu" | "eoBacDa" */
+      island: (id: string) => {
+        useLookDev.setState({ island: id === "eoBacDa" || id === "binhLuu" ? id : null });
+        if (factoryModels.set) setIsland(factoryModels.set, id);
+        return factoryModels.set?.island;
+      },
+      /** hạt sơn (0 = tắt) */
+      grain: (k = GRAIN_K) => (modelU.uGrainK.value = k),
+      /** đổi cấu hình rồi dựng lại (vd. { chunk: 32 }) */
+      set: (o: Partial<typeof RCFG>) => {
+        Object.assign(RCFG, o);
+        r.setLayout(true);
+        return { ...RCFG };
+      },
+      /** nạp màn 4–12 rồi dựng lời giải tham chiếu thứ i (kiểm hình: bậc, điện, tay gắp) */
+      ref: (id: string, i = 0) => {
+        const L = LEVEL2_BY_ID[id];
+        if (!L) return null;
+        loadLevel(id);
+        setTimeout(() => issue(L.refs[i]?.layout ?? []), 400);
+        return L.refs.map((r) => r.id);
+      },
+      /** thử tải lớn: k × bố cục thử tải mặc định (k = 4 → ~28 k thực thể; 16 → ~110 k) */
+      stress: (k = 4) => loadLevel("stress", { prod: Math.round(250 * k), haul: Math.round(40 * k), cols: Math.round(6 * Math.sqrt(k)) }),
+    };
+    return () => void delete w.__factoryRender;
+  }, [r]);
+  return <primitive object={r.group} />;
 }
 
 // ───────────── con trỏ xây (bóng ma, ô đang trỏ, chỗ nối) ─────────────
@@ -580,11 +657,15 @@ function BuildCursor() {
     sh.closePath();
     return new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2).translate(0, 0.2, 0);
   }, []);
-  const ghostMat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, depthWrite: false, toneMapped: false }), []);
-  const famGeos = useMemo(() => Object.fromEntries(FAMS.map((k) => [k, famGeo(k)])) as Record<FamKey, THREE.BufferGeometry>, []);
+  // vẽ ĐÈ lên hàng trên băng (chơi thử C: mũi tên bóng ma bị hàng che)
+  const ghostMat = useMemo(() => new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, toneMapped: false }), []);
+  // hình thủ tục của bóng ma (khi GLB chưa nạp) — tạo lười theo họ
+  const famGeos = useMemo(() => Object.fromEntries(GHOST_FAMS.map((k) => [k, famGeo(k)])) as Partial<Record<FamKey, THREE.BufferGeometry>>, []);
   const famMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false }), []);
   const ringGeo = useMemo(() => new THREE.TorusGeometry(0.42, 0.05, 6, 28).rotateX(Math.PI / 2), []);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#7dffb2", toneMapped: false, transparent: true, opacity: 0.9 }), []);
+  // vòng theo thực thể: màu TRẮNG nhân màu từng vòng (trước nhân với xanh nên vòng đỏ / vàng ra xỉn — vòng gợi ý vàng thành xanh)
+  const ringIMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, transparent: true, opacity: 0.9 }), []);
   const sqGeo = useMemo(() => {
     const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.98, 0.02, 0.98));
     return g;
@@ -593,10 +674,10 @@ function BuildCursor() {
   const selMat = useMemo(() => new THREE.LineBasicMaterial({ color: "#ffd27a" }), []);
   useEffect(
     () => () => {
-      [geoArrow, ringGeo, sqGeo, ...Object.values(famGeos)].forEach((g) => g.dispose());
-      [ghostMat, famMat, ringMat, sqMat, selMat].forEach((m) => m.dispose());
+      [geoArrow, ringGeo, sqGeo, ...Object.values(famGeos)].forEach((g) => g?.dispose());
+      [ghostMat, famMat, ringMat, ringIMat, sqMat, selMat].forEach((m) => m.dispose());
     },
-    [geoArrow, ringGeo, sqGeo, famGeos, ghostMat, famMat, ringMat, sqMat, selMat],
+    [geoArrow, ringGeo, sqGeo, famGeos, ghostMat, famMat, ringMat, ringIMat, sqMat, selMat],
   );
   const arrows = useRef<THREE.InstancedMesh>(null);
   const rings = useRef<THREE.InstancedMesh>(null);
@@ -612,17 +693,20 @@ function BuildCursor() {
     if (!a || !r || !fm || !sq.current || !sel.current || !tap.current) return;
     let na = 0;
     let nr = 0;
-    const ring = (x: number, y: number, ok: boolean) => {
+    const ring = (x: number, y: number, ok: boolean, col?: string) => {
       if (nr >= 8) return;
-      tmpM.makeTranslation(wx(x + 0.5), 0.06 + 0.02 * Math.sin(st.clock.elapsedTime * 6), wz(y + 0.5));
+      tmpM.makeTranslation(wx(x + 0.5), cellElev(x, y) + 0.06 + 0.02 * Math.sin(st.clock.elapsedTime * 6), wz(y + 0.5));
       r.setMatrixAt(nr, tmpM);
-      r.setColorAt(nr, tmpCol.set(ok ? "#7dffb2" : "#ff7a7a"));
+      r.setColorAt(nr, tmpCol.set(col ?? (ok ? "#7dffb2" : "#ff7a7a")));
       nr++;
     };
-    const arrow = (x: number, y: number, dir: number, ok: boolean, col?: string) => {
+    // ô mà gợi ý nói tới: vòng vàng nhấp nháy (gợi ý không in toạ độ lưới — chơi thử D · bug 7)
+    const hat = s.hint ? s.hintText?.at : undefined;
+    if (hat && Math.sin(st.clock.elapsedTime * 5) > -0.6) ring(hat.x, hat.y, true, "#ffd27a");
+    const arrow = (x: number, y: number, dir: number, ok: boolean, col?: string, lift = 0) => {
       if (na >= 128) return;
       tmpQ.setFromAxisAngle(Y, yawOf(dir));
-      tmpP.set(wx(x + 0.5), 0, wz(y + 0.5));
+      tmpP.set(wx(x + 0.5), cellElev(x, y) + lift, wz(y + 0.5));
       tmpM.compose(tmpP, tmpQ, tmpS);
       a.setMatrixAt(na, tmpM);
       a.setColorAt(na, tmpCol.set(col ?? (ok ? "#8dffb9" : "#ff6b6b")));
@@ -648,15 +732,25 @@ function BuildCursor() {
         if (e) arrow(p.x, p.y, e.dir, false, e.locked ? "#8a8fa3" : "#ff5d5d");
       }
     } else if (showHover && h && s.tool !== "view" && s.tool !== "remove") {
-      const ok = cellOk(h.x, h.y, s.tool === "belt");
+      // băng của mình thay được bằng công trình khác (placeAt: gỡ + đặt một bước) — trừ hầm / cầu
+      const ok = cellOk(h.x, h.y, s.tool !== "tunnel" && s.tool !== "bridge");
       if (s.tool === "belt") arrow(h.x, h.y, s.dir, ok);
       else {
-        const fam: FamKey = s.tool === "split" ? "split" : s.tool === "chest" ? "chest" : s.tool === "press" ? "press" : "assemble";
-        fm.geometry = famGeos[fam];
-        fm.position.set(wx(h.x + 0.5), 0.02, wz(h.y + 0.5));
-        fm.rotation.y = yawOf(s.dir);
-        fm.visible = ok;
+        // họ hình của công cụ (cùng ánh xạ với lô vẽ — tay gắp / cột / nguồn / máy dán có bóng ma riêng); hầm / cầu: không có
+        // khối bóng ma (PlacementGhost của lớp phủ vẽ ô ra hợp lệ)
+        const fam = ghostFam(s.tool);
+        // bóng ma = LOD1 của mẫu Blender (tư thế nghỉ, rẻ) nếu đã nạp, không thì hình thủ tục
+        const md = fam && factoryModels.enabled ? factoryModels.set?.fams[fam] : undefined;
+        if (fam) {
+          fm.geometry = md ? md.far : (famGeos[fam] ??= famGeo(fam));
+          fm.position.set(wx(h.x + 0.5), cellElev(h.x, h.y) + 0.02, wz(h.y + 0.5));
+          fm.rotation.y = yawOf(s.dir);
+        }
+        fm.visible = ok && !!fam;
+        // hướng đặt đang nhớ: mũi tên nổi trên bóng ma (mọi công cụ có hướng; cột / nguồn điện / hầm–cầu không cần)
+        const directional = s.tool !== "pole" && s.tool !== "wind" && s.tool !== "wheel" && s.tool !== "tunnel" && s.tool !== "bridge";
         if (!ok) arrow(h.x, h.y, s.dir, false);
+        else if (directional) arrow(h.x, h.y, s.dir, true, "#ffe27a", 0.85);
         // đầu ra: nối được với công trình phía trước?
         const outs = s.tool === "split" ? [(s.dir + 3) & 3, s.dir, (s.dir + 1) & 3] : [s.dir];
         for (const d of outs) {
@@ -678,20 +772,20 @@ function BuildCursor() {
     if (a.instanceColor) a.instanceColor.needsUpdate = true;
     if (r.instanceColor) r.instanceColor.needsUpdate = true;
     sq.current.visible = showHover;
-    if (h) sq.current.position.set(wx(h.x + 0.5), 0.03, wz(h.y + 0.5));
+    if (h) sq.current.position.set(wx(h.x + 0.5), cellElev(h.x, h.y) + 0.03, wz(h.y + 0.5));
     const se = s.selected !== null ? live.byId.get(s.selected) : null;
     sel.current.visible = !!se;
     if (se) {
-      sel.current.position.set(wx(se.x + 0.5), 0.05, wz(se.y + 0.5));
+      sel.current.position.set(wx(se.x + 0.5), cellElev(se.x, se.y) + 0.05, wz(se.y + 0.5));
       sel.current.scale.setScalar(1.08 + 0.04 * Math.sin(st.clock.elapsedTime * 5));
     }
     tap.current.visible = !!s.tapStart;
-    if (s.tapStart) tap.current.position.set(wx(s.tapStart.x + 0.5), 0.08, wz(s.tapStart.y + 0.5));
+    if (s.tapStart) tap.current.position.set(wx(s.tapStart.x + 0.5), cellElev(s.tapStart.x, s.tapStart.y) + 0.08, wz(s.tapStart.y + 0.5));
   });
   return (
     <group>
       <instancedMesh ref={arrows} args={[geoArrow, ghostMat, 128]} frustumCulled={false} renderOrder={5} />
-      <instancedMesh ref={rings} args={[ringGeo, ringMat, 8]} frustumCulled={false} renderOrder={6} />
+      <instancedMesh ref={rings} args={[ringGeo, ringIMat, 8]} frustumCulled={false} renderOrder={6} />
       <mesh ref={famRef} material={famMat} renderOrder={4} />
       <lineSegments ref={sq} geometry={sqGeo} material={sqMat} />
       <lineSegments ref={sel} geometry={sqGeo} material={selMat} />
@@ -727,7 +821,8 @@ function WorldLabels() {
             rate = st.sinks[i + 3];
           }
       const name = `${vi ? "Bến" : "Dock"} ${"ABCD"[e.p1] ?? ""}`.trim();
-      out.push({ e, text: `${name} · ${fmt(rate)}/${vi ? "ph" : "min"} · ${total}` });
+      // chưa có món nào: nói rõ đang chờ (chơi thử B: "0/ph" trong 22 s đầu trông như hỏng); số nguyên, không lẫn dấu thập phân
+      out.push({ e, text: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"} · ${total}` : `${name} · ${vi ? "đang chờ món đầu…" : "waiting for the first item…"}` });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -755,10 +850,10 @@ function WorldLabels() {
   return (
     <group>
       {sinks.map(({ e, text }) => (
-        <Label3D key={`k${e.id}`} text={text} position={[wx(e.x + 0.5), 1.65, wz(e.y + 0.5)]} variant="small" maxDist={200} />
+        <Label3D key={`k${e.id}`} text={text} position={[wx(e.x + 0.5), 1.65 + cellElev(e.x, e.y), wz(e.y + 0.5)]} variant="small" maxDist={200} />
       ))}
       {flows.map((f) => (
-        <Label3D key={f.k} text={f.text} position={[wx(f.x), 0.75, wz(f.z)]} variant="small" scale={0.9} maxDist={200} />
+        <Label3D key={f.k} text={f.text} position={[wx(f.x), 0.75 + cellElev(Math.floor(f.x), Math.floor(f.z)), wz(f.z)]} variant="small" scale={0.9} maxDist={200} />
       ))}
     </group>
   );
@@ -769,7 +864,7 @@ function WorldLabels() {
 const PITCH = 0.98;
 const FOV_T = Math.tan(THREE.MathUtils.degToRad(22.5));
 /** trạng thái máy quay (tâm nhìn tx, tz; khoảng cách; góc xoay) */
-export const cam = { tx: 0, tz: 0, dist: 20, yaw: 0, fit: 20, W: 0, H: 0, portrait: false, cur: null as null | { p: THREE.Vector3; l: THREE.Vector3 }, obj: null as THREE.Camera | null };
+export const cam = { tx: 0, tz: 0, dist: 20, yaw: 0, fit: 20, W: 0, H: 0, portrait: false, cur: null as null | { p: THREE.Vector3; l: THREE.Vector3 }, obj: null as THREE.Camera | null, vh: 0, touch: false, free: false };
 
 /** chỗ HUD che (px) — máy quay chừa ra */
 function insets(w: number, h: number) {
@@ -786,6 +881,8 @@ function CameraRig() {
     return () => void (cam.obj = null);
   }, [camera]);
   useEffect(() => {
+    cam.vh = size.height;
+    cam.touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
     const portrait = size.width / size.height < 0.85;
     const W = live.W;
     const H = live.H;
@@ -805,6 +902,7 @@ function CameraRig() {
       cam.H = H;
       cam.dist = fit;
       cam.yaw = portrait ? Math.PI / 2 : 0;
+      if (useFactory.getState().viewQ !== camQuarter(cam.yaw)) useFactory.setState({ viewQ: camQuarter(cam.yaw) });
       // dời tâm để vùng không bị HUD che nằm giữa
       const shift = ((ins.bottom - ins.top) / 2 / size.height) * visH;
       cam.tx = portrait ? shift * 0.9 : 0;
@@ -815,7 +913,9 @@ function CameraRig() {
   useFrame((_, dt) => {
     // phím / cần trái: di chuyển tâm nhìn theo hướng màn hình
     const inp = useWorld.getState().input;
-    if ((inp.x || inp.y) && !transitBusy()) {
+    // đang kéo một nét xây / gỡ: máy quay đứng yên (không trượt dưới tay)
+    const stroke = cursor.pressing && (!!cursor.path || !!cursor.removing);
+    if ((inp.x || inp.y) && !transitBusy() && !stroke) {
       const sp = cam.dist * 0.9 * dt;
       const fx = -Math.sin(cam.yaw);
       const fz = -Math.cos(cam.yaw);
@@ -844,8 +944,25 @@ function clampCam() {
   const mz = live.H / 2 + 3;
   cam.tx = Math.max(-mx, Math.min(mx, cam.tx));
   cam.tz = Math.max(-mz, Math.min(mz, cam.tz));
-  cam.dist = Math.max(Math.min(6, cam.fit * 0.5), Math.min(cam.fit * 1.8, cam.dist));
+  // màn cảm ứng + đang cầm công cụ xây: ô lưới ≥ 32 px CSS (chơi thử B: ô 14–25 px, chạm lệch) — xem toàn cảnh bằng nút "Toàn cảnh"
+  // "Toàn cảnh" (cam.free) bỏ kẹp tới khi chụm / cuộn hoặc đổi công cụ
+  const build = cam.touch && cam.vh > 0 && useFactory.getState().tool !== "view" && !cam.free;
+  const maxD = build ? Math.max(6, cam.vh / (2 * 32 * FOV_T)) : Infinity;
+  cam.dist = Math.max(Math.min(6, cam.fit * 0.5), Math.min(cam.fit * 1.8, maxD, cam.dist));
 }
+/** nút "Toàn cảnh": lùi máy quay về khung vừa cả bản đồ — GIỮ công cụ đang cầm (chơi thử D: trước tự đổi sang Xem, không báo) */
+export function overviewCam() {
+  useFactory.setState({ tapStart: null, pairStart: null });
+  cam.free = true;
+  cam.dist = cam.fit;
+  cam.tx = 0;
+  cam.tz = 0;
+}
+// đổi công cụ → máy quay lại kẹp ô ≥ 32 px khi xây trên cảm ứng
+if (typeof window !== "undefined")
+  useFactory.subscribe((s, p) => {
+    if (s.tool !== p.tool) cam.free = false;
+  });
 
 // ───────────── điều khiển xây ─────────────
 
@@ -865,15 +982,18 @@ function InputController() {
       ray.setFromCamera(toNdc(cx, cy), camera);
       return ray.ray.intersectPlane(ground, hitV) ? hitV.clone() : null;
     };
+    // ô dưới con trỏ: tia giao mặt bậc cao nhất trước (factoryLook.pickGround) — kéo / chụm máy quay vẫn neo mặt y = 0
     const cellAt = (cx: number, cy: number) => {
-      const g = groundAt(cx, cy);
-      if (!g) return null;
-      return { x: Math.floor(g.x + live.W / 2), y: Math.floor(g.z + live.H / 2) };
+      ray.setFromCamera(toNdc(cx, cy), camera);
+      const g = pickGround(ray.ray, live.W, live.H);
+      return g ? { x: g.x, y: g.y } : null;
     };
     const inGrid = (c: { x: number; y: number } | null) => !!c && c.x >= 0 && c.y >= 0 && c.x < live.W && c.y < live.H;
     type P = { x: number; y: number; sx: number; sy: number; btn: number; touch: boolean };
     const pts = new Map<number, P>();
     let mode: "none" | "belt" | "place" | "remove" | "view" | "pan" | "pinch" = "none";
+    /** cử chỉ hiện tại đã từng có ≥ 2 ngón → không đặt / không chọn gì khi nhấc ngón (chơi thử B: ngón đầu của cú chụm đặt nhầm kho) */
+    let multi = false;
     let start: { x: number; y: number } | null = null;
     let moved = false;
     let anchor: THREE.Vector3 | null = null;
@@ -889,12 +1009,22 @@ function InputController() {
     };
     const down = (e: PointerEvent) => {
       if (transitBusy() || useWorld.getState().overlay) return;
+      // con trỏ CHÍNH mới = cử chỉ mới: bỏ con trỏ "kẹt" của cử chỉ trước (mất pointerup) — chơi thử B: sau khi chụm, lần kéo sau
+      // thành kéo máy quay
+      if (e.isPrimary) {
+        pts.clear();
+        multi = false;
+      }
+      // chỉ nhận khi con trỏ thật sự nằm trên canvas (không có thẻ / nút HUD đè lên) — chơi thử A: bấm nút trên thẻ kết quả đặt băng bên dưới
+      if (document.elementFromPoint(e.clientX, e.clientY) !== el) return;
       el.setPointerCapture?.(e.pointerId);
       const touch = e.pointerType === "touch";
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, btn: e.button, touch });
       moved = false;
+      if (pts.size >= 2) multi = true;
       if (pts.size === 2) {
         cancelBuild();
+        cam.free = false;
         const m = mid();
         mode = "pinch";
         pinch = { d: m.d, dist: cam.dist, mid: groundAt(m.x, m.y) };
@@ -902,7 +1032,12 @@ function InputController() {
       }
       if (pts.size > 2) return;
       cursor.pressing = true;
-      const c = cellAt(e.clientX, e.clientY);
+      let c = cellAt(e.clientX, e.clientY);
+      // cầm công cụ xây, bấm ngay sát mép bản đồ (≤ 1 ô ngoài lưới): bắt đầu nét ở ô mép thay vì kéo máy quay (chơi thử D: kéo băng
+      // gần mép làm máy quay trượt, nét sau rơi chỗ khác)
+      const tl = useFactory.getState().tool;
+      if (c && !inGrid(c) && tl !== "view" && e.button === 0 && c.x >= -1 && c.y >= -1 && c.x <= live.W && c.y <= live.H)
+        c = { x: Math.max(0, Math.min(live.W - 1, c.x)), y: Math.max(0, Math.min(live.H - 1, c.y)) };
       cursor.hover = c;
       if (e.button === 1 || e.button === 2) {
         mode = "pan";
@@ -913,6 +1048,8 @@ function InputController() {
       const s = useFactory.getState();
       start = c;
       if (s.phase === "measure") {
+        // sửa trong lúc chấm không được áp — báo rõ thay vì im lặng (chơi thử D)
+        if (s.tool !== "view") qolToast(useWorld.getState().lang === "vi" ? "Đang chấm — bố cục đang khoá. Đợi kết quả (vài giây) rồi sửa." : "Grading — the layout is frozen. Wait for the result (a few seconds), then edit.", { key: "factory-measure", kind: "warn", ms: 2000 });
         mode = "view";
         anchor = groundAt(e.clientX, e.clientY);
         return;
@@ -969,7 +1106,8 @@ function InputController() {
         const s = useFactory.getState();
         const cx = Math.max(0, Math.min(live.W - 1, c.x));
         const cy = Math.max(0, Math.min(live.H - 1, c.y));
-        cursor.path = beltPath(start.x, start.y, cx, cy, s.dir);
+        // xem trước ĐÚNG thứ sẽ đặt: ô cuối giữ băng đang có / rẽ vào cổng nhận duy nhất kề bên
+        cursor.path = connectLast(beltPath(start.x, start.y, cx, cy, s.dir), mirrorMap());
       } else if (mode === "remove" && c && inGrid(c) && cursor.removing && !cursor.removing.some((q) => q.x === c.x && q.y === c.y)) {
         cursor.removing.push(c);
       }
@@ -978,8 +1116,13 @@ function InputController() {
       const p = pts.get(e.pointerId);
       pts.delete(e.pointerId);
       el.releasePointerCapture?.(e.pointerId);
-      if (mode === "pinch") {
-        if (pts.size === 0) mode = "none";
+      if (mode === "pinch" || multi) {
+        cursor.pressing = pts.size > 0;
+        if (pts.size === 0) {
+          mode = "none";
+          multi = false;
+          cancelBuild();
+        }
         return;
       }
       if (!p) return;
@@ -1054,8 +1197,9 @@ function InputController() {
   useFrame(() => {
     if (lastDevice() !== "pad") return;
     ray.setFromCamera(new THREE.Vector2(0, 0), camera);
-    if (ray.ray.intersectPlane(ground, hitV)) {
-      cursor.hover = { x: Math.floor(hitV.x + live.W / 2), y: Math.floor(hitV.z + live.H / 2) };
+    const g = pickGround(ray.ray, live.W, live.H);
+    if (g) {
+      cursor.hover = { x: g.x, y: g.y };
       cursor.over = true;
     }
   });
@@ -1076,12 +1220,16 @@ function snapCam() {
   }
 }
 
-/** gửi đường băng (bỏ ô không đặt được) */
+/** gửi đường băng (bỏ ô không đặt được). Ô cuối: giữ băng tuyến chính, tự rẽ vào cổng nhận duy nhất kề bên (diag.connectLast) */
 export function commitBelt(path: { x: number; y: number; dir: Dir }[]) {
-  const ok = path.filter((p) => cellOk(p.x, p.y, true));
+  if (!path.length) return;
+  const m = mirrorMap();
+  const g = protectGates(connectLast(path, m), m);
+  if (g.kept) qolToast(useWorld.getState().lang === "vi" ? "Giữ nguyên hướng ô cửa bến (băng đổ thẳng vào bến) — muốn đổi thì gỡ ô đó trước" : "Kept the dock gate tile's direction — remove it first to change it", { key: "factory-gate", ms: 2200 });
+  const ok = g.path.filter((p) => cellOk(p.x, p.y, true));
+  // KHÔNG đổi hướng nhớ theo nét kéo (chơi thử A / B: đổi công cụ thấy hướng "tự đặt lại") — nét kéo tự mang hướng của nó
   if (!ok.length) return;
   issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir })));
-  useFactory.setState({ dir: path[path.length - 1].dir });
 }
 
 /** hành động của tay cầm / phím Space ở ô đang trỏ */
@@ -1096,16 +1244,19 @@ export function actAtCursor() {
     useFactory.setState({ selected: e && e.id >= 0 ? e.id : null });
   } else placeAt(h.x, h.y);
 }
-/** R: xoay hướng đặt; công cụ Xem → xoay công trình đang trỏ / đang chọn */
-export function rotateKey() {
+/** R: xoay hướng đặt 90° (F: lật 180°); công cụ Xem → xoay công trình đang trỏ / đang chọn */
+export function rotateKey(steps: 1 | 2 = 1) {
   const s = useFactory.getState();
   if (s.tool === "view") {
     const se = s.selected !== null ? live.byId.get(s.selected) : null;
     const h = cursor.hover;
-    if (se && rotateAt(se.x, se.y)) return;
-    if (h && rotateAt(h.x, h.y)) return;
+    if (se && rotateAt(se.x, se.y, steps)) return;
+    if (h && rotateAt(h.x, h.y, steps)) return;
   }
-  useFactory.setState({ dir: ((s.dir + 1) & 3) as Dir });
+  const dir = ((s.dir + steps) & 3) as Dir;
+  useFactory.setState({ dir });
+  // công cụ Xem, không trỏ vào công trình nào: báo hướng đặt đã nhớ (trước: bấm ↻ "không thấy gì")
+  if (s.tool === "view") qolToast(`${useWorld.getState().lang === "vi" ? "Hướng đặt" : "Placement facing"}: ${ARROWS[screenDir(dir, camQuarter(cam.yaw))]} (R)`, { key: "factory-dir", ms: 1400 });
 }
 
 // ───────────── DEV ─────────────
@@ -1121,6 +1272,7 @@ function DevHooks() {
       return [Math.round(((v.x + 1) / 2) * size.width), Math.round(((1 - v.y) / 2) * size.height)];
     };
     w.__factoryCam = cam;
+    w.__factoryLook = () => ({ focusOn: lookU.uFocusOn.value, focus: focus.ent?.id ?? null, sel: useFactory.getState().selected, grid: lookU.uGrid.value, fakeSh: lookU.uFakeSh.value, look: { ...look } });
   }, [camera, size]);
   return null;
 }

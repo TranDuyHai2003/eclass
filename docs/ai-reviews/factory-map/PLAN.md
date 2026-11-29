@@ -37,7 +37,7 @@ Một quần đảo công nghiệp chơi được hàng trăm giờ, **cửa và
 - **Băng**: toon + vạch chữ V **cuộn UV theo đồng hồ mô phỏng** (đứng khi tạm dừng); món **nội suy** giữa hai tick (cung phần tư ở ô cua).
 - Cel-shaded thống nhất với game: `MeshToonMaterial` + dải `GRADIENT`, viền mực (Ink), sương + chỉnh màu riêng (`fx/sceneLook.ts`), trời / biển shader. Hình thủ tục (không thêm asset nhị phân — CDN đang tắt).
 - Máy quay nhìn chéo 56°, **xoay 90° khi màn dọc** để trục dài của đảo nằm dọc; vừa khung chừa chỗ HUD; kéo / chụm / con lăn (quanh điểm dưới con trỏ) / WASD / cần trái.
-- Hiện là một lô mỗi họ (`frustumCulled = false`). Giai đoạn 1: lô theo chunk + cắt khung nhìn + LOD (món xa → điểm, băng xa → dải màu).
+- Giai đoạn 1 (đã làm — xem "Giai đoạn 1 — hiển thị"): lô theo chunk + cắt khung nhìn + LOD, số lệnh vẽ không phụ thuộc cỡ bản đồ (`factoryRender.ts`).
 
 ### 2.4 Co-op (giai đoạn 1+, chưa làm)
 
@@ -105,11 +105,610 @@ Thêm **Xưởng tự do** (mọi công cụ, 2 nguồn, 2 bến) và bố cục
 
 Ảnh: `shots/desk-*.jpg` (01–16, 19–21), `shots/phone-*.jpg` (01–10, 19–21).
 
+### Giai đoạn 1 — hiển thị (29/11/2026)
+
+`components/world/factory/factoryRender.ts` (mới) + `factoryGeo.ts` + `FactoryScene.tsx`; test `tests/world/factoryRender.test.ts` (5 test).
+
+- **Lô theo chunk, số lệnh vẽ cố định**: mỗi họ (3 kiểu băng, 7 họ công trình, đèn) có đúng 2 InstancedMesh (gần / xa). Ma trận giữ theo chunk 16×16 ô; mỗi khung chỉ thử khung nhìn + đo px / ô cho từng chunk, khi tập chunk thấy được / mức LOD đổi mới **dồn** ma trận của chunk thấy được vào đầu bộ đệm (chỉ họ có bản sao ở chunk vừa đổi, chỉ tải phần dùng). Lệnh vẽ của khu ≈ 32–40 ở mọi cỡ (1× → 16×).
+- **LOD** theo px CSS mỗi ô, trễ 11 ↔ 8 px: băng xa = dải phẳng + 2 ray (6 tam giác thay 50; cua 30 thay 180), công trình xa = vài hộp cùng màu chủ đạo (20–50 thay 56–384), đèn xa = bát diện to 1,6× (vẫn đọc được trạng thái), món xa = ô vuông màu 2 tam giác (một lô cho mọi loại). Dưới 3 px **thiết bị** / ô thì không vẽ món (món < 1 px).
+- **Mỗi khung chỉ phần động của chunk thấy được**: món = độ dời 3 số (thuộc tính `aOff`, không còn ma trận 64 byte), vẫn nội suy giữa hai tick; đèn chỉ ghi khi đổi trạng thái / đang nhấp nháy; máy nhún chỉ ở bản gần; giảm chuyển động như cũ.
+- **Đất gộp**: hình chữ nhật tham lam + vách chỉ ở mép đất / nước (đảo chữ nhật = 10 tam giác), ô cờ tính trong shader → giống hệt. Vẽ công trình → đất → biển (bỏ sớm mảnh bị che). Dựng lại theo chunk: xây 1 ô chỉ dựng lại chunk đó.
+- Chọn cỡ chunk bằng đo (desk, thử tải): 8 / 16 / 32 cho GPU như nhau (±0,5 ms); 32 vẽ gấp ~1,8 tam giác khi phóng gần (điện thoại 3,5 vs 3,0 ms GPU), 8 giật hơn khi phóng liên tục (CPU p95 9,1 vs 7,3 ms ở ×4) → **16**.
+
+Đo: Chrome headless, GPU thật (ANGLE D3D11, Intel Iris Xe), `__perf`; trước = mã giai đoạn 0 đo lại cùng phiên. Thử tải ×4 = 28 k thực thể / 19 k món, ×16 = 112 k thực thể / 91 k món (`__factoryRender.stress(k)`).
+
+| Cảnh | Cỡ | Trước: FPS · GPU ms · CPU ms (p95) · lệnh vẽ · tam giác | Sau |
+|---|---|---|---|
+| Thử thách 3 (Quan sát bật) | 1280×720 | 59,8 · 8,4 · 1,3 (2,4) · 36 · 11 k | 60 · 8,1 · 1,6 (2,9) · 36 · 9 k |
+| Thử tải toàn cảnh | 1280×720 | 54,8 · 13,4 · 2,9 (4,7) · 36 · 1,07 M | **60 · 9,3 · 2,1 (3,0) · 34 · 115 k** |
+| Thử tải phóng 0,4 | 1280×720 | 56,9 · 13,1 · 3,3 (4,9) · 36 · 1,11 M | 60 · 9,7 · 2,2 (3,5) · 40 · 191 k |
+| Thử tải phóng 0,15 | 1280×720 | 60 · 13,2 · 4,2 (5,3) · 36 · 1,13 M | 60 · 9,1 · 2,5 (3,1) · 33 · 140 k |
+| Thử tải, phóng liên tục | 1280×720 | 60 · 13,3 · 3,7 (5,7) · 36 · 1,16 M | 60 · 8,3 · 2,6 (4,3) · 37 · 185 k |
+| ×4 toàn cảnh | 1280×720 | **31 · 26,9** · 4,2 (6,2) · 36 · 4,29 M | **60 · 9,0** · 3,1 (3,9) · 33 · 380 k |
+| ×4 phóng 0,25 | 1280×720 | 33 · 26,6 · 4,6 (6,7) · 36 · 4,43 M | 60 · 9,1 · 2,9 (3,6) · 32 · 123 k |
+| ×4 phóng liên tục | 1280×720 | — | 60 · 10,3 · 4,1 (6,9) · 34 · 322 k |
+| ×16 toàn cảnh | 1280×720 | (không đo, ~17 M tam giác) | 60 · 15,1 · 5,9 (9,3) · 33 · 1,43 M |
+| ×16 phóng 0,15 | 1280×720 | — | 60 · 9,4 · 4,8 (7,0) · 32 · 208 k |
+| Thử thách 3 | 390×844 DPR 2 | 59,7 · 1,9 · 2,0 (2,4) · 18 · 11 k | 60 · 1,8 · 1,5 (2,1) · 18 · 9 k |
+| Thử tải toàn cảnh | 390×844 DPR 2 | 60 · 10,7 · 1,5 (2,3) · 18 · 1,07 M | **60 · 2,8 · 1,2 (1,6) · 15 · 107 k** |
+| Thử tải phóng 0,4 | 390×844 DPR 2 | 60 · 11,2 · 2,1 (2,8) · 18 · 1,11 M | 60 · 2,3 · 1,3 (1,8) · 16 · 69 k |
+| ×4 toàn cảnh | 390×844 DPR 2 | 36,8 · 24,4 · 3,8 (5,3) · 18 · 4,29 M | 60 · 5,5 · 2,3 (2,8) · 15 · 380 k |
+
+(Điện thoại giả lập trên cùng laptop, bậc chất lượng không hậu kỳ → 18 lệnh vẽ. Hàng điện thoại "sau" đo trước khi đổi ngưỡng bỏ món sang px thiết bị — nay thử tải toàn cảnh DPR 2 vẫn vẽ món; chưa đo lại vì lõi đang được sửa song song.) Ảnh: `shots/p1-render-*.jpg`.
+
+**Khác biệt hình**: ở cỡ thường (thử thách 1–3, ≥ 11 px / ô) giống hệt (so ảnh). Khi xa: vạch chữ V thành dải phẳng, công trình thành khối đơn giản, đèn to hơn; có đường nối giữa chunk gần / xa khi phóng ở tầm giữa. Bản đồ rất lớn: trời theo máy quay, biển giãn theo cỡ đảo.
+
+**Rủi ro còn lại**: mỗi lần đổi bố cục vẫn O(N) phía hiển thị (băm + phân loại lại, 11–70 ms ở 112 k thực thể) và phía gương `factoryState` / tin `layout` của lõi (gửi cả bố cục); khi nhìn toàn cảnh bản đồ ×16, mỗi lần dồn chép ~125 k ma trận (≈ 8–26 ms) — lúc phóng liên tục ở tầm giữa có thể giật. Hướng tiếp: tin bố cục theo vùng từ lõi, dồn từng phần, LOD "rất xa" (ảnh chụp chunk). Mặt phẳng xa của máy quay (1000 m) sát giới hạn ở ×16.
+
 ## 7. Việc tiếp theo
 
 1. Đo trên **điện thoại thật** (Android tầm trung, iPhone) + tay cầm thật; chạy 20 phút để xem nhiệt / bộ nhớ.
-2. Lô theo chunk + cắt khung nhìn + LOD; dựng lại cấu trúc theo vùng (cho 100 k thực thể).
+2. ~~Lô theo chunk + cắt khung nhìn + LOD~~ (xong, xem trên); dựng lại cấu trúc + tin bố cục theo vùng (cho 100 k thực thể).
 3. Model Blender (kho, mỏ, lò ép, máy lắp, bến, giàn cổng) khi CDN chạy lại; âm thanh chu kỳ máy, cạch khi nối đúng cổng.
 4. Máy chủ chấm sao bằng phát lại nhật ký; lưu IndexedDB + xuất; blueprint.
 5. Nội dung giai đoạn 1 (§4): tay gắp, cầu / băng ngầm, điện; bài 4–10; Eo Bậc Đá.
 6. Rà chữ với giáo viên; trợ năng: thêm biểu tượng cho trạng thái máy (không chỉ màu).
+
+## Giai đoạn 1 — model (29/11/2026)
+
+Bộ 18 mẫu công trình theo "Danh mục Blender" (RESEARCH_PHASE1_CODEX.md §3) + biến thể tay lọc, dựng **hoàn toàn bằng bpy / bmesh** (không asset ngoài, không công cụ sinh 3D), thiết kế gốc — không lấy hình / tên / logo của Endfield hay Factorio. Phong cách: kim loại sơn lì, tấm kem ấm, vỏ xanh ngọc, dải vàng an toàn chỉ ở nơi tay quét / miệng cầu, đèn trạng thái nhỏ `glow_status` trên mỗi máy; mép vát 1 đoạn có màu sáng hơn (bắt viền sáng toon), AO tiếp xúc nướng vào màu đỉnh.
+
+| Mẫu (`id`) | Tên | LOD0 / ngân sách | LOD1 / ngân sách | Bộ phận động (pivot) · neo |
+|---|---|---:|---:|---|
+| `crateSrc` | Kho phát Kiện Mộc | 633 / 640 | 207 / 210 | `doorRoll`, `feedPusher`, `lamp` · `port_out` |
+| `sandSrc` | Miệng mỏ Rây Cát | 769 / 820 | 256 / 260 | `sieve`, `spoutGate` · `port_out` |
+| `press` | Lò ép Vòm U | 881 / 940 | 281 / 300 | `diePlate`, `ram`, `outShutter` · `port_in`, `port_out` |
+| `assembler` | Máy lắp Kẹp Đôi | 1015 / 1050 | 325 / 330 | `clampL`, `clampR`, `carriage` · `port_in`, `port_out` |
+| `fuser` | Máy ghép Màng Hai Cổ | 1143 / 1180 | 360 / 360 | `pressDisc`, `inValveCore`, `inValveShell` · `port_in_core`, `port_in_shell`, `port_out` |
+| `inserter` | Tay Gắp Bản Lề | 574 / 640 | 192 / 200 | `yawPivot`, `elbow`, `jawL`, `jawR` · `handAnchor` |
+| `longInserter` | Tay Tầm Xa | 578 / 760 | 212 / 220 | `yawPivot`, `boomSlide`, `jawL`, `jawR` · `handAnchor` |
+| `filterInserter` | Tay gắp lọc (phủ lên mẫu 6) | 56 / 80 | 13 / 30 | `yawPivot` · — |
+| `splitter` | Chia Ba Guồng | 511 / 540 | 177 / 180 | `selector` · `port_in`, `port_L`, `port_F`, `port_R` |
+| `chest` | Kho Đệm Vành Thấp | 549 / 580 | 187 / 190 | `fillGauge`, `outFlap` · `port_in`, `port_out` |
+| `sink` | Bến Nhận Khung Đứng | 734 / 900 | 277 / 280 | `acceptLamp`, `flag`, `scanBlade` · `port_in_w`, `port_in_e`, `port_in_n`, `port_in_s` |
+| `tunnel` | Miệng Hầm Đá | 584 / 620 | 176 / 180 | `shutter` · `port_in`, `port_out` |
+| `bridgeHead` | Đầu Cầu Guồng | 618 / 660 | 190 / 200 | `entryRoller` · `port_in`, `port_out`, `deckAnchor` |
+| `bridgeSpan` | Nhịp Cầu Guồng | 166 / 300 | 80 / 80 | — · — |
+| `windStation` | Trạm Gió Vòm | 1128 / 1360 | 394 / 400 | `rotor`, `governor` · `powerAnchor` |
+| `waterWheel` | Guồng Máng | 894 / 900 | 268 / 270 | `wheel`, `sluiceGate` · `powerAnchor` |
+| `pole` | Cột Sứ | 336 / 340 | 81 / 100 | — · `wireAnchorA`, `wireAnchorB` |
+| `terraceWall` | Kè Vai Đá · thẳng | 210 / 240 | 70 / 72 | — · — |
+| `terraceWallOuter` | Kè Vai Đá · góc lồi | 220 / 240 | 70 / 72 | — · — |
+| `terraceWallInner` | Kè Vai Đá · góc lõm | 232 / 240 | 72 / 72 | — · — |
+| `mooringReeds` | Cọc Neo và Cỏ Mép Nước | 260 / 260 | 64 / 70 | `leafCluster` · — |
+| **Tổng** | 21 mục | **12091** | **3952** | |
+
+Mọi mẫu **dưới ngân sách** tam giác LOD0 / LOD1 (đếm sau khi bỏ mặt úp xuống — camera xây luôn nhìn từ trên 56°–85°). Kè có 3 biến thể (thẳng / góc lồi / góc lõm). Tay lọc = lớp phủ lên tay gắp (decal phễu trên đế + mũ phễu đỏ gắn vào `yawPivot`). LOD1 = **một lưới tĩnh** (tư thế nghỉ, một vật liệu, đèn thành vai trò màu `status`), tự rút gọn: không vát, nửa số cạnh trụ, bỏ chi tiết `detail`, rồi bỏ dần khối nhỏ nhất theo diện tích bao × độ quan trọng (mũi tên / đèn / dải vàng giữ lâu nhất) — không dùng decimate (làm hỏng pháp tuyến).
+
+**File** (tổng nén ≈ **0,70 MiB**, ngân sách 4 MiB):
+- `public/world/factory/factory_machines.glb` (340 KiB: mẫu 1–10 + tay lọc) · `factory_infra.glb` (211 KiB: mẫu 11–18) — meshopt + lượng tử (`node scripts/glb-meshopt.mjs <glb> --lit`: cờ mới, pháp tuyến nhân trước hệ số giải lượng tử rồi đóng BYTE; không cờ thì hành vi cũ giữ nguyên).
+- `public/world/factory/models.json` — cho renderer: từng mẫu → tên node (gốc, lá lưới, pivot, LOD1), vị trí cổng `port_*` / neo (toạ độ three, đơn vị ô, so với pivot gốc) + hướng cổng, số tam giác, kênh animation (node, trục three, khoảng, key pose theo trạng thái `idle / working (theo tiến độ t) / blocked / noPower`), bảng vai trò màu + màu hai đảo, ô atlas decal / lá.
+- `public/world/factory/tex/*.webp` (9 ảnh, 169 KiB, tạo thủ tục `scripts/factory-textures.py`): `paint_grain` 256², `belt_rubber` 256², `terrace_basalt` 512², `sand_gravel` 256², `factory_floor` 256², `water_foam` 256² (R gợn, G bọt, B gợn lệch pha), `leaf_atlas` 256² (2×2, alpha cắt, loang màu viền), `decal_atlas` 512² (4×4: mũi tên ra, chữ V vào, dải cảnh báo, phích / phích gạch, ngả T/F/P, vòng đếm, phễu, dấu hầm, tam giác cảnh báo, tia điện, số 1–3), `fx_steam_dust` 256² (4×4).
+- Nguồn: `scripts/factory-models.py` (dựng + xuất + manifest + ảnh), `blender-src/factory/factory_p1.blend` (git-ignored).
+
+**Quy ước cho renderer** (chi tiết trong `models.json.conventions`):
+- Pivot gốc ở tâm ô trên mặt đặt, local +X = đầu ra, cổng băng ở y = 0,10; bộ phận động là empty `<id>_<node>`, hình của nó là lá `<id>_<node>_m`.
+- Lá lưới mang translation + scale giải lượng tử: khi trích geometry phải đổi POSITION (SHORT) / NORMAL (BYTE) sang Float32 **trước** `applyMatrix4` (áp trên mảng nguyên sẽ làm tròn về 0) — hoặc giữ lượng tử và dùng `leaf.matrix` làm ma trận con.
+- COLOR_0: RGB = màu Bến Bình Lưu (đã gồm mép sáng + AO), A = mã vai trò (`housing` 0,875 · `panel` 0,75 · `wood` 0,625 · `stone` 0,5 · `status` 0,375 · `fixed` 1) → đổi đảo Eo Bậc Đá bằng nhân tỉ lệ màu theo vai trò; giữ `transparent = false`.
+- Vật liệu: `fac_paint` (thay toon chung), `glow_status` (màu HDR theo trạng thái), `decal_atlas` / `leaf_atlas` (alpha cắt; lá DoubleSide + uốn gió theo độ cao).
+
+**Kiểm tra**: nạp lại hai GLB bằng GLTFLoader + MeshoptDecoder (node): 100 lưới / 16 k tam giác, mọi lưới (cả LOD1) có pháp tuyến khớp hướng mặt sau giải lượng tử; `press_port_out` = (0,5; 0,1; 0). Ở camera game (FOV 45°, chúc 56°, cách 30 m, 1280×720) mỗi mẫu rộng ~25 px (≥ 18 px) và silhouette phân biệt được (ô phóng ×3 trong ảnh).
+
+Ảnh (EEVEE, toon 3 nấc + viền mực đảo hull, 56°): `shots/p1-models-lod0.jpg` (toàn bộ LOD0, tư thế rảnh), `shots/p1-models-lod1.jpg`, `shots/p1-models-poses.jpg` (lò ép / máy lắp / tay gắp / trạm gió — 4 key pose mỗi máy), `shots/p1-models-30m.jpg` (đúng camera game + ô phóng ×3).
+
+**Dựng lại** (từ gốc repo):
+```
+python scripts/factory-textures.py
+blender -b --factory-startup -P scripts/factory-models.py -- --export --meshopt --render --save
+```
+(`--only press,inserter` để dựng vài mẫu; trong Blender đang mở: đặt `FP1_ARGS` rồi exec file — chỉ dùng scene `factory_p1`.) Sau đó tải `public/world/factory/` lên CDN theo quy trình `worldAsset()`.
+
+**Chưa làm / giới hạn**: chưa nối vào `FactoryScene` / `factoryGeo` (agent renderer); băng, món hàng và địa hình vẫn thủ tục; chưa có biến thể màu riêng cho Eo Bậc Đá trong GLB (dùng tỉ lệ vai trò); texture chưa chuyển KTX2; LOD1 của guồng là trống gỗ đơn giản.
+
+## Giai đoạn 1 — lõi mô phỏng (29/11/2026)
+
+Đặc tả: `RESEARCH_PHASE1_CODEX.md` §1 (+ dữ liệu màn §2, kiến trúc §5). Mã: `lib/world/factory/` — `sim.ts` (lõi, một API `FactorySim`), `topo.ts` (đoạn tăng dần), `inserter.ts`, `power.ts`, `crossing.ts`, `ports.ts`, `grading.ts`, `golden.ts`; `defs.ts` (hằng số, món, công thức, giá `C`).
+
+### Bộ luật và tương thích
+- `ruleset` trong `SimOptions` / `LevelSpec`: **1** = giai đoạn 0 (mặc định, màn 1–3), chạy đúng nhánh mã cũ (máy, bộ chia, cổng gộp theo hướng); **2** = giai đoạn 1. Lệnh / loại mới ở bộ luật 1 → lỗi `ruleset`.
+- **Fixture vàng** `tests/world/fixtures/factory/`: `rs1-*` ghi MỘT LẦN từ lõi giai đoạn 0 trước khi sửa (3 màn + 4 fuzz + thử tải, băm mỗi 20–50 tick); `*.v1.json` = ảnh chụp v1 giữa chừng. `rs2-*` (3 fuzz + tay gắp, điện, hầm/cầu, lịch) sinh bằng `tests/world/factoryGoldenGen.ts --write` — ghi đè = đổi hợp đồng. Định dạng (`golden.ts`): bố cục đầu (địa hình → lịch → kịch bản → setup → seed → giới hạn) + nhật ký lệnh + băm ở mốc. Bản Rust / WASM sau này phải tái tạo đúng.
+- Ảnh chụp **v2** (JSON, mảng số): thực thể 26 trường, địa hình, lịch, kịch bản còn lại, năng lượng, bộ đếm lý do, tick xuất phát, bộ đếm dòng; vẫn nạp **v1** (→ bộ luật 1, cùng băm). Băm bộ luật 1 giữ nguyên từng bit (5 ô `got`, không ép dựng lại ở tick 0); bộ luật 2 trộn thêm trường mới + địa hình + năng lượng. Truy dấu (`trace`) không đổi băm.
+
+### Dữ liệu
+- SoA theo thực thể (thêm `p2, outB, iSt, insValid, wRem/wLast/wRate, comp, cnt2, tkPrev/tkLast, heldBorn, firstAt, reason/since/racc, mBorn`); kho = vòng `Uint8Array` riêng; chờ theo ô = danh sách liên kết trong `Int32Array` (khử trùng lặp, không cấp phát mỗi lần chờ); hẹn giờ = đống `Float64Array`.
+- Địa hình theo ô: `height`, `tflags` (nước, cấm khoan), `ramp` (bit cạnh) → `edge` (món qua cạnh khi cùng cao độ hoặc dốc chênh 1); `under` (trục hầm), `deck` (mặt cầu giữ chỗ).
+- **Đoạn**: id cấp từ ngăn xếp trống, nhưng **khoá chính tắc** = ô đầu (vòng kín: N + ô nhỏ nhất) quyết định thứ tự pha đoạn, đánh thức cùng tick / tick sau và băm — trùng thứ tự id của giai đoạn 0. Bể ô / bể hàng đợi cấp ở cuối, dồn khi rác ≥ phần đang dùng. Ô ẩn của cặp mã hoá `−(ô+1)`; món trong lòng cặp neo vào miệng vào (quãng âm).
+
+### Thứ tự tick
+việc dồn → lệnh kịch bản (lịch màn, không vào nhật ký) → lệnh người chơi → **dựng lại tăng dần** → **điện + epoch** → noSleep: đánh thức hết → hẹn giờ (bến theo vé: chốt vé trước + đánh thức kẻ chờ NGAY đầu tick; tay về tới hạn: đánh thức bộ chia chờ ở ô tay) → pha thực thể (id) → pha đoạn (khoá). Nguyên tắc: trạng thái chỉ đổi trong lượt của chủ (trừ giao dịch bộ chia → tay); ai đổi điều kiện của X thì đánh thức X → noSleep = ngủ ở từng tick.
+
+### Luật từng cơ chế (đã cài)
+- **Tay gắp** (thường / lọc 10+10 tick, dài 12+12): READY → lấy → OUT → thả (thất bại → HOLD chờ "ô thả có chỗ") → BACK → READY và lấy ngay ⇒ 60 / 60 / 50 món/phút. Lấy ở pha thực thể, trước khi đoạn tiến. Ô lấy trên băng bị **ép làm đuôi đoạn** → món trong ô là đầu hàng đợi, gỡ O(≤ 4). Tay thường chỉ xét món đầu ô, tay lọc xét lần lượt; chỉ lấy món mà đích nhận về LOẠI. Máy: thành phẩm ở mặt ra (chính trước, phụ phải); kho: đầu FIFO ở mặt xuất (sai loại → chặn đầu hàng); nguồn đều: món tới hạn ở cửa (khởi động lần phát sau). Thả = `offer` như nạp cạnh; ô thả thành đầu đoạn; cổng gộp bộ luật 2 = `hướng·2 + tay dài` (8 cổng, luân phiên như khoá kéo; cổng tay "sẵn" = HOLD hoặc OUT tới hạn). Tay dài: ô trung gian trống / băng; ba ô cùng cao độ (kiểm khi đặt). Gỡ tay đang mang → `lost`.
+- **Hầm / Cầu**: lệnh `pair` nguyên tử, 2 ≤ d ≤ 6; quãng d+1 ô logic (d = 5 → 120 tick, 24 chỗ nén, 240/phút); miệng vào chỉ nhận từ sau, miệng ra chỉ xuất trước. Hầm: cùng cao độ, ô giữa không nước / cấm khoan, cao ≥ miệng, cùng trục không chung ô ngầm (khác trục giao được). Cầu: chênh ≤ 1, mặt = miệng cao hơn, ô giữa ≤ mặt, ít nhất một ô nước / thấp hơn, ô cao bằng mặt phải trống và bị giữ chỗ, không hai cầu giao. Gỡ một miệng = gỡ cặp, món trong lòng tính thu hồi (`lost`). `pairTargets` cho bóng ma (ô ra + lý do `range`, `height`, `terrain`, `clearance`, `cross`…). Món trong lòng hầm không vẽ, trên cầu vẫn vẽ.
+- **Điện**: cột nối Manhattan ≤ 6 (chênh ≤ 1); máy / nguồn bám cột gần nhất ≤ 2 cùng cao độ (hoà → ô nhỏ hơn); s = min(Q, ⌊Q·S/D⌋), Q = 1200; máy tích s đơn vị / tick, mẻ = ticks·Q, mẻ bắt đầu ở t tích từ t+1. Epoch: công tới t−1 theo tỷ lệ cũ, hẹn `t−1+⌈còn/s⌉`; s = 0 → dừng, giữ công dở. Năng lượng Σ D·s/(Q·20) J cộng theo epoch. `gridPower = false` = cấp sẵn theo kịch bản (màn 4–8, nhịp đúng như giai đoạn 0). Phụ tải: ép 60, lắp 40, dán 60, tách 60 W.
+- **Bộ chia** (p0): luân phiên / ưu tiên (thử ngả chọn, rồi luân phiên 2 ngả còn lại; con trỏ chỉ tiến khi fallback thành công) / lọc (món khớp CHỈ ngả chỉ định, chặn đầu hàng; món khác luân phiên 2 ngả kia). Người chơi đổi bằng `config`.
+- **Nguồn xung / bến theo vé**: lịch tuyệt đối `{period, phases}` (p2 = chỉ số + 1). Xung: mỗi sự kiện thử giao đúng một lần, tắc → `cnt2` (missedRelease), món không sinh. Vé: tối đa 1 món / tick vé, vé không dùng → `cnt2`.
+- **SEAL** 2 lõi + 1 vỏ → 1 màng (60 tick): trừ nguyên tử, kho 4 / 2. **Đồng sản phẩm** (`CRACK` 2 vỏ → tấm trước + mảnh phải, 80 tick): kiểm chỗ cả hai đầu ra trước mỗi mẻ, mặt phụ không nhận nhập. **Băng nhanh** p0 = 1 (10 đơn vị/tick, 400/phút); đổi tốc độ = ranh giới đoạn, khoảng hở theo băng nhận.
+- **Cổng** (`ports.ts`): `describePorts` thuần (bóng ma) + `sim.ports(e)` sống (tay hợp lệ, thành phần, s, đầu kia); `sim.check(cmd)` = kiểm mà không áp dụng.
+- **Chấm** (`grading.ts`): C, F (+ ô ngầm, nhịp cầu, hình bao), thông lượng `n·1200/N` từng cửa sổ (lấy thấp nhất, từng bến), T_first, P50 / P95 của nhóm xuất phát trong cửa sổ (tick xuất phát qua tay / kho / chia / máy — mẻ lấy tick sớm nhất của nguyên liệu), J, W bình quân, J/món, công suất lắp, s thấp nhất, rảnh theo lý do + % công chuẩn, bảng tay; `layoutCommands` + `coldRun` = giao thức chạy lạnh.
+- **Số liệu UI** (`host.ts`, trường tuỳ chọn): bố cục `ext` (p2, tay hợp lệ / đầu kia cặp, thành phần, s) + địa hình; số liệu `ins` (sẵn / quay / giữ / chờ), `power` (S, D, s, số cột / máy / nguồn), `mach` (lý do + tỷ lệ 60 s + % công chuẩn), `sinkx` (tick nhận đầu, vé trống, P50 / P95), `energyJ / powerW`. Bộ đếm theo sự kiện (không duyệt mỗi tick).
+
+### Test — 66 test `tests/world/factory*.test.ts`, 65 đạt
+Ca lỗi duy nhất là `factoryRender.test.ts` (tệp chưa commit của agent hiển thị; chỉ dùng hằng số không đổi của lõi).
+- `factorySim2` 25: mỗi luật bằng số của đặc tả — 60/60/50, nhịp 10/20, lọc món thứ hai, tranh món, lấy giữa tuyến, HOLD, giao dịch bộ chia, gộp tay + băng; điện s = 800 → 20/phút, 4 800 J/phút, nối / bám / hoà, mất điện 40 tick → trễ đúng 40, brownout theo epoch; hầm 120 tick / 240 / 24 chỗ; cầu + luật lỗi; dốc; ưu tiên 15/27 + con trỏ; lọc; màn 7 (24/chu kỳ, tồn giữa chu kỳ 12); vé đúng tick + hồi quy vé trống; SEAL 12 và 11; đồng sản phẩm bị chặn; băng nhanh 400 / ranh giới 240; cổng.
+- `factoryGrading` 5: màn 8 (C = 36, F = 18, 180/phút, T_first ≈ 22 s, cấm khoan → từ chối); màn 10 (240 J/lõi); P95 = 199 tick; chạy lạnh; nhiều bến.
+- `factoryDeterminism` 6: fixture vàng rs1 + rs2 (cả noSleep); ảnh chụp v1; fuzz 6 hạt dùng mọi công trình mới — ngủ = không ngủ **từng tick** + số liệu; ảnh chụp giữa chừng (tay đang quay, mẻ dở do thiếu điện, món trong lòng cặp) tiếp tục y hệt; phát lại; trace không đổi băm; bảo toàn món; tăng dần = toàn bộ sau **mỗi** lần dựng.
+- `factoryPerf` 2; 23 test cũ giữ nguyên, đạt.
+
+### Hiệu năng (Node 24, laptop này)
+| Bố cục | Thực thể | Tick trung vị / p95 |
+|---|---|---|
+| Thử tải giai đoạn 0 (ngân sách ≤ 2 ms) | 7 010 | 0,08–0,11 / 0,19–0,27 ms |
+| Bộ luật 2: 150 / 300 / 600 / 1 200 mô-đun | 5 100 / 10 200 / 20 400 / 40 800 | 0,03 / 0,04 / 0,11 / 0,27–0,33 ms (p95 0,13 → 0,9) |
+
+Dựng toàn bộ 20 k thực thể: 30–40 ms. Dựng lại tăng dần một nét 16 ô: 0,14–0,66 ms (31 ô đi lại). Tính lại lưới điện (≈ 2 400 cột): trung vị 1,6 ms (lần đầu, còn JIT, ~14 ms).
+
+### Lệch so với đặc tả (và lý do)
+1. Dựng lại **theo đoạn bị ảnh hưởng** (tập đóng: mọi chuỗi mới chạm vùng nằm trọn trong vùng), không theo chunk 16×16 — mịn hơn, cùng kết quả; cờ `checkTopo` đối chiếu với dựng toàn bộ.
+2. Ô lấy của tay = **đuôi đoạn** (tách đoạn) thay cho chỉ mục tổng khoảng cách theo page — đơn giản, O(1), giống luật "ô thả thành đầu đoạn". Hệ quả: thêm một ranh giới đoạn (giao nhận giữa hai đoạn như giai đoạn 0).
+3. Điện tính lại **toàn bộ** đồ thị cột khi có lệnh điện (không BFS cục bộ); chỉ máy có s đổi mới tạo epoch nên kết quả trùng cách cục bộ; 1,6 ms ở 20 k.
+4. Bộ chia không bị kéo: bộ chia giao cho tay READY (hoặc về tới hạn đúng tick). **Tay dài không lấy từ bộ chia**, **tay không lấy từ nguồn xung** (sự kiện một lần), tay không lấy / thả ở miệng cặp.
+5. Tay chỉ lấy món đích nhận về loại ("hai đầu đã có loại cổng hợp lệ"); tay thường vẫn chỉ xét món đầu ô.
+6. Máy thiếu điện vẫn BẮT ĐẦU mẻ (trừ nguyên liệu) rồi đứng ở s = 0 → lý do "mất điện"; máy rảnh vì thiếu nguyên liệu tính "chờ nguyên liệu" dù không có điện.
+7. Gỡ máy đang chạy (bộ luật 2): nguyên liệu mẻ dở tính thu hồi vào `lost`. `config` của người chơi chỉ đổi bộ lọc tay và chế độ bộ chia.
+8. P95: nhóm = món xuất phát trong các cửa sổ đo, theo dõi thêm một cửa sổ; chưa có cờ "P95 chưa đạt trong hạn" theo 95 % số món của nhóm (mẻ ghép làm số món vào ≠ ra) — để luật chấm của từng màn quyết.
+9. Chênh cao độ áp cho MỌI chuyển hàng mặt đất (máy → băng cũng cần cùng cao độ / dốc); mặt cầu = miệng cao hơn; ô giữa hầm phải cao ≥ miệng.
+10. Bến theo vé chốt vé ở pha hẹn giờ đầu tick (lỗi tìm ra khi viết fixture: chốt trong lượt bến làm vé đã dùng bị tính trống nếu kẻ đưa hàng có id nhỏ hơn; đã có test hồi quy).
+
+### Chưa làm / câu hỏi mở
+- Dữ liệu + chấm sao màn 4–12 và công cụ UI mới (`ToolId` / `FactoryUi` chưa đổi; cảnh chưa đọc `ext` / cổng — chờ agent hiển thị).
+- Lệnh nguyên tử tổng quát cho blueprint (`batch` vẫn có thể áp dụng một phần); digest mạnh hơn FNV cho máy chủ; IndexedDB / ảnh chụp nhị phân.
+- `handMax = 2`, xếp chồng, làn thứ hai: chưa (định dạng còn chỗ).
+
+## Giai đoạn 1 — lắp model (29/11/2026)
+
+Mã: `components/world/factory/factoryModels.ts` (mới: tải + trích hình + vật liệu), `factoryRender.ts` (họ dùng mẫu, kênh animation, đèn, huy hiệu), `factoryGeo.ts` (hình thay thế cho họ giai đoạn 1), `FactoryScene.tsx` (tải nền, bóng ma = LOD1, móc dev); `lib/world/assetVersions.json` thêm 12 dấu `factory/*`. Test `tests/world/factoryRender.test.ts` 9 test (thêm 4).
+
+- **Một họ = một mẫu = 2 lệnh vẽ (gần / xa), kể cả bộ phận động.** LOD0 gộp thân + mọi bộ phận + đèn glow + decal thành MỘT hình; mỗi đỉnh mang `aMeta = (bộ phận, cờ)`. Shader dựng lại chuỗi pivot (vị trí + quaternion nghỉ, cha, kiểu kênh pos / rot / scale, trục — uniform riêng từng mẫu) với `aAnim` (vec4 theo bản sao, ≤ 4 kênh) → lò ép hạ búa, máy lắp kẹp, tay gắp quay / gập / kẹp, rây cát lắc, cửa cuốn, bến kéo cờ + lưỡi quét khi nhận hàng, thước đầy của kho, trạm gió / guồng quay… mà không thêm lệnh vẽ. Bản CPU `partXf` khớp từng bước với GLSL (test so với cây Object3D thật đang chuyển động, có quaternion nghỉ khác đơn vị).
+- **Trích GLB**: đọc POSITION / NORMAL qua `getX` (số thực) rồi mới nhân ma trận lá (gồm hệ số giải lượng tử) — test với lá Int16 + ma trận 1/4096. Màu đỉnh RGB giữ, A = vai trò (không phải độ trong; `transparent = false`); Eo Bậc Đá = nhân tỉ lệ màu tuyến tính theo vai trò (`__factoryRender.island("eoBacDa")`, ảnh `shots/p1-glb-desk-c3-near-eobacda.jpg`). Decal (mũi tên ra, ngả bộ chia…) cùng vật liệu thân: alpha cắt từ `decal_atlas`, đẩy 0,004 ô theo pháp tuyến thay polygonOffset; lá cỏ hai mặt bằng chép tam giác lật. Tay lọc = tay gắp + lớp phủ (pivot ghép theo hậu tố).
+- **Kênh theo trạng thái** (models.json): `idle / working (key pose theo tiến độ, nội suy giữa hai tick) / blocked / noPower` (`freeze` = giữ), `fill`, `lane` (bộ chia ưu tiên / lọc chỉ ngả cấu hình), `spin`. Chỉ chunk GẦN; bản sao chỉ tính lại khi trạng thái đổi hoặc tư thế động → máy rảnh không tốn. **Giảm chuyển động**: tư thế cố định theo trạng thái (đang chạy = khung giữa chu kỳ), không quay, đèn không nhấp nháy.
+- **Đèn trạng thái** = đỉnh glow của chính mẫu (`instanceColor` → phát sáng HDR), bỏ quả cầu đèn bay. LOD1 phần lớn không giữ đỉnh `status` → thêm bát diện 8 tam giác ở chỗ đèn LOD0. Màu giữ ý cũ (vàng rảnh · xanh chạy · đỏ tắc) + xám xanh mất điện + ngọc trung tính (cột, hầm, kho…). Nhấp nháy chỉ khi tắc: **1 Hz, sáng 0,65 ↔ 1** (≪ 3 Hz, tương phản thấp).
+- **Không chỉ dựa vào màu**: huy hiệu nổi trên máy (chunk gần, một lệnh vẽ): đĩa tối + vành màu trạng thái + **hình** từ `decal_atlas` — tam giác "!" (tắc đầu ra), phích gạch (mất điện: máy BLOCKED với tiến độ < 1 của bộ luật 2), chữ V vào (máy chờ nguyên liệu).
+- **Vật liệu**: toon + dải `GRADIENT` chung (viền mực Ink tính từ độ sâu nên bộ phận động cũng có viền); hạt sơn `paint_grain` chiếu theo trục pháp tuyến trội, 14 % — chỉ thấy khi phóng gần, chi phí đo được ≈ 0 (thử tải phóng 0,15: 8,92 vs 8,97 ms GPU).
+- **Loại thực thể giai đoạn 1 đã nối** (`famOf`): tay gắp / tay lọc / tay dài, hầm (miệng ra quay ngược), cầu (+ nhịp cầu sinh cho các ô giữa hai miệng), cột sứ, nguồn điện (> 40 W → Trạm Gió Vòm, còn lại Guồng Máng), máy dán màng → Máy ghép Màng Hai Cổ. **TODO**: CRACK chưa có mẫu riêng (tạm lò ép); kè ba kiểu + cỏ mép nước đã có họ, chờ lõi xuất địa hình dạng thực thể; công trình chưa nâng theo cao độ địa hình (`layout.height`) vì đất vẫn phẳng.
+- **Dự phòng**: GLB / manifest lỗi hoặc chưa lên CDN → giữ hình thủ tục (cả bóng ma); họ nào trích lỗi thì riêng họ đó dùng thủ tục. Đã thử: đổi tên `factory_machines.glb` (404) → màn 3 chạy bình thường bằng hình thủ tục, không lỗi JS (`shots/p1-glb-desk-c3-fallback404.jpg`); trả lại tên file.
+- Kiểm tra mẫu thật trong test: 21 họ trích được; tam giác LOD0 / LOD1 khớp manifest; mọi công trình (trừ tay gắp với sang ô bên, lòng hầm) nằm gọn trong ô; cổng ra ở (+0,5; 0,1; 0) khớp băng. Trong trình duyệt (màn 1–3, thử tải, bộ luật 2): mặt ra của nguồn / lò ép / máy lắp / bộ chia / tay gắp liền với băng phía +x; công trình xoay theo hướng bằng đúng ma trận yaw của hình thủ tục; miệng hầm vào / ra quay đúng phía.
+
+**Đo** (Chrome headless, Intel Iris Xe, `__perf`; "thủ tục" = `__factoryRender.useModels(false)` cùng phiên). FPS · GPU ms · CPU ms (p95) · lệnh vẽ · tam giác:
+
+| Cảnh | Cỡ | Thủ tục | Model Blender |
+|---|---|---|---|
+| Màn 1 | 1280×720 | 60 · 8,1 · 2,0 (2,7) · 30 · 4 k | 60 · 8,0 · 1,9 (2,4) · 29 · 5 k |
+| Màn 2 | 1280×720 | 60 · 7,8 · 1,5 (2,2) · 30 · 4 k | 60 · 7,9 · 1,4 (2,3) · 29 · 6 k |
+| Màn 3 (đã xây) | 1280×720 | 60 · 7,9 · 2,0 (2,8) · 36 · 9 k | 60 · 8,0 · 1,6 (2,5) · 36 · 14 k |
+| Thử tải toàn cảnh (7 k thực thể) | 1280×720 | 60 · 9,0 · 2,1 (2,8) · 34 · 113 k | 60 · 9,1 · 2,9 (4,1) · 33 · 377 k |
+| Thử tải phóng 0,4 | 1280×720 | 60 · 10,1 · 2,1 (2,8) · 40 · 223 k | 60 · 10,3 · 2,8 (4,1) · 39 · 473 k |
+| Thử tải phóng 0,15 | 1280×720 | 60 · 9,2 · 2,3 (3,8) · 33 · 139 k | 60 · 9,7 · 1,9 (3,0) · 32 · 230 k |
+| Bộ luật 2, 4 mô-đun (gần) | 1280×720 | 60 · 8,0 · 2,0 (2,7) · 42 · 14 k | 60 · 8,2 · 2,5 (3,1) · 42 · 33 k |
+| Bộ luật 2, 96 mô-đun toàn cảnh | 1280×720 | 60 · 9,4 · 2,4 (2,9) · 58 · 135 k | 60 · 11,2 · 3,6 (5,8) · 57 · 608 k |
+| Màn 1 | 390×844 DPR 2 | 60 · 1,7 · 1,2 (1,7) · 12 · 4 k | 60 · 1,8 · 1,6 (2,1) · 11 · 5 k |
+| Màn 3 | 390×844 DPR 2 | 60 · 1,8 · 1,2 (1,7) · 18 · 9 k | 60 · 1,9 · 1,7 (2,2) · 18 · 14 k |
+| Thử tải toàn cảnh | 390×844 DPR 2 | 60 · 2,8 · 1,3 (1,7) · 16 · 108 k | 60 · 4,5 · 1,5 (2,1) · 15 · 372 k |
+| Thử tải phóng 0,4 | 390×844 DPR 2 | 60 · 2,4 · 1,3 (1,7) · 16 · 70 k | 60 · 3,3 · 1,7 (2,1) · 15 · 231 k |
+| Bộ luật 2, 96 mô-đun | 390×844 DPR 2 | 58 · 2,2 · 1,6 (2,2) · 23 · 61 k | 60 · 4,5 · 1,4 (2,0) · 22 · 404 k |
+
+Lệnh vẽ **không tăng** (cao nhất 57 máy tính / 24 điện thoại, mục tiêu ≤ 150 / ≤ 80): bộ phận động + đèn nằm trong lô của họ, huy hiệu một lô. Tam giác tăng 2–4,5× ở toàn cảnh thử tải vì LOD1 (180–400 tam giác) thay hộp 20–50 tam giác → GPU +0–2 ms (máy tính), +1,7 ms (điện thoại, vẫn ≪ 16 ms). Nếu cần: thêm mức "rất xa" (< 6 px / ô) dùng lại hộp thủ tục.
+
+Ảnh `shots/p1-glb-{desk,phone}-*-{proc,glb}.jpg` (màn 1–3, thử tải toàn cảnh / gần / sát, bộ luật 2 nhỏ `r2s-a/b` + lớn `r2`), `p1-glb-desk-c3-near*.jpg` (gần, hai đảo), `p1-glb-desk-c3-fallback404.jpg`.
+
+**Còn lại**: đèn glow của mẫu nhỏ (≈ 0,1 ô) — ở camera mặc định trạng thái "đang chạy" chủ yếu đọc qua chuyển động; trạng thái xấu có huy hiệu. Kênh "spin theo tải" (trạm gió / guồng) dùng tốc độ nhỏ nhất vì khung chưa gửi mức tải; bộ chia luân phiên không biết ngả vừa chia (khung không gửi) → kim chỉ ở "trước". Khi mẫu GLB đổi phải chạy lại phần `factory/*` của `assetVersions.json` trước khi tải lên CDN.
+
+## Giai đoạn 1 — màn 4–12 + giao diện (29/11/2026)
+
+Đặc tả: `RESEARCH_PHASE1_CODEX.md` §2 (màn), §1.6 (chấm nhiều trục), §3 (UX xây / HUD), §6 (chơi thử mù — thiết kế để qua). Mã: `lib/world/factory/levels2.ts` (9 màn, thuần dữ liệu + hàm thuần), `layoutKit.ts` (dựng bố cục bằng lệnh công khai), `host.ts` (chấm lạnh / bàn thử / biến thể sâu trong Worker), `components/world/factory/FactoryUi.tsx` + `factoryState.ts` + `factory.css` (HUD), `components/world/factory/overlays/` (lớp phủ cảnh + lưới địa hình). Test: `tests/world/factoryLevels2.test.ts` (20 test).
+
+### Nguyên tắc chung (mọi màn 4–12)
+- **Ba sao độc lập**, giữ qua các lượt: ★1 qua hợp đồng (chạy LẠNH, cửa sổ thấp nhất) · ★2 tối ưu (ngưỡng của màn, thường "hoặc" hai đầu Pareto) · ★3 hiểu cơ chế (chạy **biến thể** với dự đoán cho CHÍNH bố cục của mình — đáp án do mô phỏng tính — rồi trả lời đúng câu "vì sao"; dự đoán sai vẫn lấy được sao sau khi sửa mô hình, như §1.6). Dự đoán / dự đoán biến thể ĐẦU TIÊN được lưu để tự đối chiếu.
+- **Dự đoán có bàn thử**: đáp án mỗi câu dự đoán = số đo của một bàn thử trên lõi thật (`bench.run`), test khẳng định khớp. Trong game: chọn đáp án → "Chạy bàn thử" (Worker) → "Bàn thử đo: 60 kiện/phút · đúng dự đoán".
+- **Chấm hợp đồng = chạy lạnh** (`runContract`): bản đồ khoá (+ biến thể) + bố cục chỉ gồm công trình (`layoutCommands`, thứ tự ô) → khởi động cố định → các cửa sổ liên tiếp → chỉ tiêu = cửa sổ THẤP NHẤT; ca kịch bản (mất một cột, đóng một hành lang) chạy kèm. Trước khi chạy: `validateLayout` (chỉ lệnh place / pair, đúng công cụ của màn, kho đúng 24, nguồn điện đúng 40 / 80 W, bộ chia đúng chế độ đã mở, không khoá, không p2) + giới hạn số lượng của lõi.
+- **"Vì sao" trích số đo của người chơi** (`why(ctx)`): vd. màn 6 "Đo: lõi 15, cát dư 27 (= 42 − 15), máy bận 100%". Mỗi màn có công thức một dòng (trung lập ngôn ngữ), câu chuyển giao, gợi ý sau 2 lượt chưa đạt.
+- **Biến thể sâu (đại học)** có mục tiêu ĐO ĐƯỢC: "play" (chơi bản đồ biến thể rồi kiểm), "quiz" (trả lời, mô phỏng kiểm chứng), "bests" (dựa trên kỷ lục từng trục).
+
+### Thay đổi lõi (giữ nguyên bộ luật 1, fixture vàng)
+- `TER.SLOT` (cờ địa hình mới, bit 4 của `tflags` — đã nằm trong băm / ảnh chụp, không đổi định dạng): "ổ chỉ nhận tay" — `validate` từ chối mọi loại khác tay gắp (`err "slot"`), cặp vượt không đặt miệng lên ổ. `TerrainRect.slot`.
+- `grading.ts`: vé trống tính TRONG cửa sổ đo (trước: cộng cả lúc khởi động); `sampleStock` → `inventory.peak / avg` (màn 7); số lần thả của từng tay theo từng cửa sổ (`perWindow`, màn 4 sâu).
+- `levels.ts`: `ToolId` + `toolCmd` thêm tay thường / lọc / tầm xa, hầm, cầu, cột, Gió 80 W, Guồng 40 W, máy dán.
+- `host.ts`: tin `grade` / `bench` / `deep` (chấm trong Worker, trả `graded / benched / deeped`), `init` có `mode` (hợp đồng / biến thể / sâu) + `keep` (giữ bố cục, báo số lệnh bị bỏ ở bản đồ mới); phát lại kiểm băm áp cả bố cục giữ lại.
+
+### Bảng màn
+
+| # | Màn · cỡ | Ý chính (insight) | Ba kiến trúc tham chiếu (số đo chạy lạnh) | Sao ★1 / ★2 / ★3 | Lách đã chặn | Biến thể sâu (đại học) |
+|---|---|---|---|---|---|---|
+| 4 | **Nhịp Qua Khe** · 24×17, Bến Bình Lưu | Thiết bị chuyển giao có công suất riêng: một tay 60/phút (10 + 10 tick) → cần ≥ 2 ổ cho 120; cộng song song, hướng gắp | Chia 2 ngả: 120 · C 44 · F 33 · P95 25,5 s · Tuyến nối tiếp dọc 2 ổ: 120 · **C 37** · F 29 · Ba ngả đều tới 3 ổ: 120 · C 61 · F 46 (dư 60/phút công suất — chỉ bố cục này nhận đủ 150 ở biến thể) | ≥ 110 cả 2 phút / ≥ 118 và C ≤ 40 / biến thể nguồn 150 (2 tay → 120, 3 tay → 150) + "30/phút dư ở đâu?" | Băng qua vách (ổ chỉ nhận tay — lõi), tay dài (không có trong màn), tay đặt trên vách (ô không xây), 2 tay một ổ, tay thứ 4 (giới hạn) | Nguồn 150, 3 tay: ≥ 148 và chênh số lần chuyển giữa ba tay ≤ 1 mỗi phút (chia đều đạt; nối tiếp 60/60/30 trượt) |
+| 5 | **Màu Đi, Màu Ở** · 26×17 | Lọc = thao tác LẤY; tuyến chính vẫn chạy; tay THƯỜNG lấy món đầu bất kể loại → trộn lại → kẹt | Một tay lọc cát cạnh tuyến: 30/30 · C 37 · F 32 · Ngõ cụt hai tay lọc đối diện: C 39 · **F 29** · Lọc KIỆN ra, cát đi thẳng: C 37 · F 32 | mỗi bến ≥ 29 / cả hai 30 với ≤ 1 tay lọc / biến thể cát 40 (cả ba theo kịp: trần tay 60 > 40) | Khu nguồn khoá (không lấy trước điểm trộn), bến chỉ nhận qua băng dẫn (không đặt tay thẳng vào bến — kẽ "tay chỉ lấy món đích nhận"), tay thường thay tay lọc (test: kẹt, 0/phút) | Logic Boolean: 4 ca (khớp × đích còn chỗ) chạy trên lõi: lấy-thả / lấy-giữ / đi qua / đi qua; đạt 4/4 + bảo toàn món |
+| 6 | **Phần Nước Giữ Lại** · 24×15 | Ưu tiên ngả ra: cấp nhu cầu ưu tiên trước rồi mới dư; kho vào 2 chỗ | Bộ chia ưu tiên sát máy: 15/27 · C 40 · Tay gắp lấy cát từ tuyến: 15/27 · C 41 · Chia đều 3 ngả: 14/28 · C 66 | lõi ≥ 14 & cát ≥ 26 / 15 & 27 với ≤ 1 thiết bị phân phối / biến thể nguồn 24: **ưu tiên → 15/9, luân phiên 2 ngả → 12/12, 3 ngả → 8/16** (ở nguồn 42 ưu tiên và luân phiên 2 ngả CÙNG 15/27 — chỉ biến thể tách được) | Bộ chia lọc chưa mở (kiểm bố cục), kho sức chứa lạ, kho có hàng sẵn (chạy lạnh bắt đầu rỗng) | TOC: nguồn 60 + thêm MỘT lò ép: ≥ 29 lõi và ≥ 29 cát dư (ưu tiên → máy 1, dư luân phiên máy 2 / bến) |
+| 7 | **Mẻ Hàng Đêm** · 24×15 | Đệm cần = chênh LŨY KẾ lớn nhất giữa phát và nhận (24 − 12 = 12), cộng hàng đang đi trên băng | Kho gọn: 24/24 · F 2 · tồn đỉnh 13 · Băng vòng 4 ô: F 4 · tồn đỉnh 16 · Hai hàng chờ qua bộ chia: F 12 · tồn 15 (hai ô băng thẳng: 19/chu kỳ + 5 phát hụt/chu kỳ) | ≥ 23/24 mỗi chu kỳ (5 chu kỳ, 0 phát hụt) / 24/24 với F ≤ 4 / biến thể 18 kiện trong 6 s: tồn đỉnh vẫn ≈ 12 (+ hàng trên băng: kho 12, vòng 18) | Cửa sổ khớp đầu chu kỳ (test), tồn có sẵn (đo "nóng" ≠ chạy lạnh), vé trống chỉ tính trong cửa sổ | M/D/1 + Little: 8 hạt giả Poisson (36/phút, ρ = 0,6), tay phục vụ 20 tick; dự đoán Wq (0,75 s) + mô phỏng kiểm |Lq − λWq| ≤ 0,05 |
+| 8 | **Qua Vai Đá** · 28×15, Eo Bậc Đá | Địa hình đổi đường + tồn trên đường, không đổi dòng: min(180, 240); cặp tâm d = d + 1 ô logic | Hầm: 180 · **T₁ 22 s** · C 36 · F 18 · Cầu hàng 3: T₁ 30 s · C 40 · F 26 (bị trội) · Dốc hàng 12: T₁ 32 s · **C 32** · F 32 | ≥ 179 / T₁ ≤ 24 s HOẶC C ≤ 32 / biến thể cấm khoan (hầm bị từ chối, cầu / dốc vẫn 180) | Luật cặp của lõi (cầu trên đất liền → "terrain", hầm qua cấm khoan → "terrain"), cạnh chênh cao chỉ qua dốc tác giả đặt | Pareto: có CẢ hai chứng chỉ C ≤ 32 và T₁ ≤ 24 s từ kỷ lục (không bố cục nào có cả hai: Dijkstra theo chi phí ≠ theo độ dài) |
+| 9 | **Đường Dây Qua Mù** · 27×15 | Vùng cấp cục bộ phải LIÊN THÔNG tới nguồn: vùng cấp → liên thông → đủ watt | Dây thẳng qua nước: 4 cột (tối thiểu) · mỗi cột là điểm khớp · Vòng vai Bắc: 5 cột · Hai nhánh dự phòng: 9 cột · mất bất kỳ cột vẫn 15 | ≥ 15 / ≤ 4 cột HOẶC chịu mất bất kỳ một cột / biến thể: cột gần trạm nhất đổ (dây thẳng → 0, dự phòng → 15) | Tự đặt nguồn điện (không có trong màn), cột trên nước (lõi), băng không dẫn điện | Lưới chịu lỗi đơn: ≥ 15 ở MỌI lượt chạy lạnh xoá một cột; tối thiểu số cột (2-liên thông đỉnh) |
+| 10 | **Chia Một Luồng Gió** · 28×17 | Thiếu điện làm chậm TỶ LỆ trong một mạng: s = min(1, S/D); 80/120 → 20 lõi | Một mạng + Guồng 40 W: 30 · W mới 40 · Hai mạng 80 + 40: 25 · Hai mạng 80 + 80: 30 · W mới 80 | ≥ 25 / 30 với nguồn MỚI ≤ 40 W / biến thể trạm còn 40 W (một mạng → 20, 80/40 → 20, 80/80 → 25) | Nguồn điện watt lạ (kiểm bố cục), máy khoá | Lịch gió 80 → 40 → 80 W (kịch bản theo tick) + một Guồng: ≥ 19 ở phút gió yếu, ≥ 29 sau 30 s hồi phục |
+| 11 | **Màng Hai Dòng** · 32×16 | Giới hạn công thức = min(lõi ÷ 2, vỏ ÷ 1, máy) = 12; máy chờ VỎ, 6 lõi/phút dư | Hai tuyến riêng một máy: 12 · tải 60 W · C 66 · Tuyến trộn + 2 tay lọc, lõi dư về bến thu hồi: 12 · 60 W · C 77 · Hai máy + hầm cắt chéo: 12 · 120 W · C 139 | ≥ 12 / 12 với tải lắp ≤ 60 W / biến thể 22 lõi + 18 vỏ (một máy → 11; hai máy chia lượt → 10: lệch cặp 2:1 từng máy) | Máy thừa không nối điện vẫn tính tải lắp, bến thu hồi không cộng hợp đồng | LP + thiết bị nguyên: 54 lõi + 24 vỏ, 2 máy trên 80 W (s = 800, trần 26⅔) → ≥ 24/phút |
+| 12 | **Ba Lối Ra Biển** · 40×20 | Một lát cắt giới hạn cả mạng: gộp một lối = 240; hai luồng độc lập = 360 | Bắc + giữa: 360 · **F 77** · C 91 · Giữa + Nam: F 73 · C 105 · Ba hành lang: F 125 · C 163 · đóng từng hành lang 330 / 360 / 330 | ≥ 358 / F ≤ 77 HOẶC ≥ 328 khi đóng bất kỳ hành lang / biến thể đóng hành lang giữa (2 lối → 180, 3 lối → 360) | Chỉ 3 hàng vượt được (bờ cách 7 > tầm 6), đếm đúng bến sau lát cắt | Max-flow / min-cut + sự cố: min(Q đóng Bắc, giữa, Nam) ≥ 328 |
+
+Cả ba kiến trúc / màn dựng bằng lệnh công khai (`layoutKit`), đều qua hợp đồng; ≥ 2 điểm (C, F) khác nhau / màn; sao tối ưu đạt được nhưng loại ít nhất một kiến trúc ở màn 4–11 (màn 12: hai đường khác nhau tới cùng sao — F nhỏ hoặc độ bền).
+
+**Thiết kế lại so với Codex (và lý do)**
+- Màn 4: "ổ chỉ nhận tay" cần luật lõi → thêm `TER.SLOT` (vách 1 ô + ổ; không có cờ thì băng xuyên ổ 240/phút, mất bài).
+- Màn 5: lõi cho tay (kể cả tay thường) chỉ lấy món mà ĐÍCH nhận về loại → tay thường đặt thẳng vào bến một loại thành bộ lọc miễn phí, tay lọc vô nghĩa. Bến được đặt sau **băng dẫn khoá** (ô quanh bến không xây) + khoá khu nguồn (không lấy trước điểm trộn). Kiến trúc "hai mô-đun sau bộ chia" của Codex bất khả trên mặt phẳng (hai luồng ra phải cắt nhau, chưa có hầm) và pha luân phiên tách loại "may rủi" (kẹt ở biến thể 40) → thay bằng "lọc KIỆN ra, cát đi thẳng" (quyết định loại nào đi / loại nào ở — đúng tên màn).
+- Màn 6: ở nguồn 42 luân phiên 2 ngả cũng ra 15/27 (máy đầy → luân phiên tự dồn sang ngả kia) → ★2 không phân biệt được; sự khác biệt ưu tiên / luân phiên chỉ lộ ở nguồn 24 → đặt làm biến thể ★3 (đáp án tính theo bố cục người chơi).
+- Màn 7: bàn thử đặt kho SÁT bến (như đặc tả "bỏ qua chiều dài băng"); trong bãi thật tồn đỉnh = 12 + hàng trên băng → câu biến thể dùng tồn đỉnh ĐO được của bố cục người chơi.
+- Màn 9: chỉ tiêu ≥ 15 với số đo 15,0 (ngưỡng 14,9 tránh làm tròn).
+- Màn 10: dây ra bến dựng sẵn (khoá) để bài tập trung vào điện; thêm biến thể "trạm còn 40 W".
+- Màn 11: kiến trúc trộn dùng hai tay lọc + bến thu hồi lõi (đúng đặc tả mục "cấu hình trộn bền vững"); hai máy cần hầm cắt chéo (lõi xuống / vỏ lên).
+
+### Giao diện
+- **Thanh công cụ theo nhóm** (Xem · Băng · Chia · Tay ▸ thường / lọc / tầm xa · Vượt ▸ hầm / cầu · Cột · Nguồn ▸ Gió 80 W / Guồng 40 W · máy · Gỡ): nhóm nhiều loại mở **dải biến thể** phía trên thanh (chạm lại nút nhóm); tay lọc có chip **món lọc**. Phím 1–9 = nhóm (bấm lại = đổi loại), E / Q xoay vòng mọi công cụ (tay cầm D↑ / D→), **C** đổi cấu hình (bộ chia đang chọn: luân phiên → ưu tiên trái / trước / phải; tay lọc: món; công cụ tay lọc: món sẽ đặt) — không cần chuột.
+- **Hầm / cầu hai đầu**: chạm miệng vào → cảnh tô xanh mọi ô ra hợp lệ theo 4 hướng (đỏ mờ = không hợp lệ), trỏ vào ô ra hiện **lý do của lõi** ("✕ Nền giữa không hợp…", "✓ tâm cách 5 · 6 ô logic = 6 s") — dùng chính `checkPair` của lõi qua bộ chuyển gương lưới; chạm ô ra (cùng hàng / cột) → lệnh `pair` nguyên tử; chạm lại miệng vào / Esc = huỷ. Hoàn tác gỡ / đặt lại cả cặp.
+- **Thẻ cấu hình** ngay trên thẻ công trình: bộ chia (Luân phiên / ★Trái / ★Trước / ★Phải — chỉ chế độ màn đã mở), tay lọc (chip món).
+- **Quan sát**: nút / phím V xoay vòng tắt → Dòng hàng → Điện (màn có lưới). Lớp Điện: dây theo mạng (màu), hình thoi vùng cấp (Manhattan ≤ 2), nhãn "80 / 120 W · 66,7%" mỗi mạng, "⚡✕ chưa nối" ở máy ngoài vùng; HUD góc phải tóm tắt mạng (xanh đủ / vàng thiếu / đỏ không nguồn).
+- **Thẻ công trình (thanh tra)**: máy — công thức, `S/D W · 4,0 s → 6,0 s/mẻ`, trạng thái (Chạy / Chạy chậm / Mất điện / Đầu ra đầy / Chờ), thanh lý do rảnh 60 s (chạy · chờ hàng · đầy · mất điện); tay — trạng thái (Sẵn sàng / Đang quay / Giữ hàng · chờ đích / Chờ món), tầm, nhịp, số lần chuyển, quét bị chặn; cặp vượt — vai, d + 1 ô logic; cột / nguồn — mạng S / D; bến — vé trống.
+- **Thẻ dự đoán** + chip **bàn thử** (đáp án đo trên lõi).
+- **Thẻ kết quả nhiều trục**: ★ ba sao độc lập, 2 trục ghim của màn (vd. màn 8: Món đầu tới bến + Vật tư C) kèm "kỷ lục mới / kỷ lục …", dòng số đo + đối chiếu dự đoán, "vì sao" trích số đo + công thức; tab **So sánh** mở mọi trục áp dụng (thông lượng, ca xấu nhất, C, F, T₁, P95, tồn đỉnh, phát hụt, số tay, số cột, nguồn mới, tải lắp, J/món, máy rảnh) với kỷ lục cá nhân + dải mốc (● bạn · ◆ ba lời giải kiểm chứng) — chỗ cho histogram máy chủ (mở khi ≥ 30 kết quả); tab **Tiếp**: câu chuyển giao + mô tả ★2 / ★3. Nút ★3 (biến thể: hỏi dự đoán cho bố cục của bạn → đổi chế độ, giữ bố cục → chấm → câu "vì sao"), **Sâu** (biến thể sâu), Màn tiếp.
+- **Chọn màn** 1–12 theo đảo (Bến Bình Lưu 1–7, Eo Bậc Đá 8–12) + Xưởng tự do; mở khoá theo màn trước.
+- Lưu cục bộ `world.factory.v1` thêm `p2`: cờ qua / tối ưu / hiểu / sâu, kỷ lục từng trục (chỉ lượt đạt), dự đoán đầu tiên.
+
+### Lớp phủ cảnh (không sửa FactoryScene / factoryRender / factoryGeo)
+- `overlays/terrainMesh.ts`: `buildTerrainChunks(src, { elevate, step = 0,65, base, chunk = 16 })` → một BufferGeometry gộp / chunk 16×16, màu đỉnh toon (một lệnh vẽ / chunk, dựng lại theo tập chunk). `elevate: true` = bậc thật (mặt trên (h − base)·0,65, vách đứng, dốc); `elevate: false` (đang dùng trước tích hợp) = phủ màu ô thấp + gờ sơn ở mép đổi bậc, khối nhô cho đá / vách, dải sáng ở cạnh dốc, khung vàng ở ổ chỉ nhận tay, vạch chéo ở đá cấm khoan.
+- `overlays/FactoryOverlays.tsx`: `TerrainLayer`, `FallbackEnts` (tự tắt cho loại mà `factoryRender.famOf` đã có họ — hiện agent hiển thị đã có họ GLB cho tay / hầm / cầu / cột / nguồn nên phần này không vẽ gì), `PowerLayer`, `PlacementGhost` (ô ra hầm / cầu + lý do, ô lấy / thả của tay), `HoverTracker`.
+
+### Kiểm thử
+- `tests/world/factoryLevels2.test.ts` — **20 test**: danh mục đủ dữ liệu song ngữ; bố cục rỗng không đạt ở cả 9 màn; đáp án dự đoán = bàn thử; 27 lời giải tham chiếu đúng số kỳ vọng + đều qua + ≥ 2 điểm (C, F) / màn; sao tối ưu đạt được nhưng không tầm thường; một test riêng / màn (luật then chốt + biến thể + biến thể sâu); 6 test chống lách: **tồn có sẵn** (đo "nóng" có hàng sẵn ≠ chạy lạnh), **kho làm nguồn vô hạn** (sức chứa lạ bị chặn, kho chuẩn chạy lạnh bắt đầu rỗng), **công cụ / lệnh ngoài màn** (nguồn, bến, máy, băng nhanh, khoá, p2, lệnh param, vượt giới hạn), **lạm dụng cửa sổ / đổi bố cục giữa lúc đo** (bố cục đóng băng, khởi động cố định, phút thấp nhất, cửa sổ màn 7 khớp chu kỳ), **rảnh giả / máy thừa** (tải lắp tính mọi máy), **tay gắp lách vách** (tay trên vách, hai tay một ổ, tay dài / băng qua ổ, lấy trước điểm trộn, tay thả thẳng vào bến).
+- Toàn bộ `tests/world/factory*.test.ts`: **90 / 90 đạt** (fixture vàng rs1 + rs2, ngủ = không ngủ, ảnh chụp, phát lại không đổi — cờ SLOT chỉ ở màn mới).
+
+### Trình duyệt (`/world/preview?p=b1`, Chrome headless GPU thật, đầu vào THẬT qua CDP)
+Mỗi màn: chọn màn bằng bảng chọn → chạm đáp án dự đoán → "Chạy bàn thử" (đúng số) → xây trọn một lời giải tham chiếu bằng chuột / phím (kéo băng theo đoạn, phím số / dải loại để chọn công cụ, R xoay, nhấp đặt, hầm / cầu chạm hai đầu, chạm bộ chia → chip ★Trước, chip món lọc) → Enter chấm → So sánh → (máy tính) ★3 biến thể → câu "vì sao". **Cả 9 màn đạt + tối ưu trên máy tính; màn 4 và 8 đạt trên 390×844 bằng chạm** (chạm–chạm băng, chạm hai đầu hầm). Không lỗi JS, không cuộn (trang, thẻ, tràn khung = 0).
+
+| HUD phủ (lưới 8 px) | Dự đoán | Đang xây | Kết quả | So sánh | Biến thể |
+|---|---|---|---|---|---|
+| 1280×720 (9 màn) | 14–18% | **9–14%** | **25–30%** | 25–28% | 30–34% |
+| 390×844 màn 4 / 8 | 32 / 34% | **23,3 / 21,7%** | **32,3 / 32,1%** | 34,1 / 33,9% | — |
+
+(Điện thoại: thẻ kết quả ẩn hàng công cụ + dòng mục tiêu, "Vì sao" thành tab riêng, So sánh 4 trục; thẻ dự đoán là bước trước khi xây — vẫn ~1/3 màn như giai đoạn 0.)
+
+Ảnh: `shots/p1-lv{4…12}-desk-{a-predict,b-built,c-result,d-compare,e-variant}.jpg`, `shots/p1-lv{4,8}-phone-{a…d}.jpg`.
+
+### Tích hợp FactoryScene (chờ agent GLB xong — không sửa trong lượt này)
+Hiện lớp phủ được gắn TẠM là anh em của cảnh trong `components/world/WorldClient.tsx` (`<FactoryScene /><FactoryOverlays />`). Khi tích hợp:
+1. `FactoryScene.tsx`: thêm `import { FactoryOverlays } from "./overlays/FactoryOverlays";` và dòng `<FactoryOverlays />` ngay sau `<Batches />` trong nhóm gốc của `FactoryScene()`; bỏ hai dòng tạm trong WorldClient (import + fragment).
+2. **Cao độ thật**: ở bản đồ bộ luật 2 thay đất phẳng (`landMergedGeo` trong `Island`) bằng `buildTerrainChunks(src, { elevate: true })` (mỗi chunk một mesh, `terrainMaterial()`), rồi trong `TerrainLayer` đổi `elevate: false → true` (hoặc bỏ TerrainLayer). Nâng mọi công trình / món / bóng ma theo `y = (height[ô] − terrainBase(src)) · 0,65` (`factoryRender` ma trận + `aOff` món; ô dốc nội suy). Tia chọn ô: giao y = 0 → tra cao độ ô → giao lại ở y của ô đó (InputController và `HoverTracker` trong overlays).
+3. `BuildCursor`: công cụ mới đang rơi vào bóng ma "assemble" — thêm họ bóng ma cho tay (cần + ô lấy / thả đã có trong `PlacementGhost`), cột (hình thoi vùng cấp), nguồn điện, máy dán; khi công cụ là hầm / cầu thì không vẽ bóng ma khối (PlacementGhost vẽ ô ra).
+4. Cần tay theo tiến độ lõi: frame `ents[ix+1]` (0 rảnh / 1 quay / 2 giữ) + `ents[ix+2]` (0 → 0,5 quay ra, 0,5 → 1 quay về; giữ = 0,5) + `ents[ix+3]` (món trên tay) — mẫu ánh xạ trong `FallbackEnts/Inserter`.
+5. Lớp Điện đọc `useFactory.power` (không dùng chung cờ `overlay` dòng hàng — `overlay` vẫn là boolean cho cảnh).
+
+### Còn mở
+- Histogram phân bố người chơi cần máy chủ (đang là chỗ giữ: kỷ lục cá nhân + mốc 3 lời giải kiểm chứng); chấm sao vẫn cục bộ.
+- Tay cầm: chọn công cụ / đổi loại (E / Q, số), cấu hình (C), đặt (Ⓐ) đủ; nút trong thẻ kết quả vẫn cần con trỏ / chạm (chưa có điều hướng tiêu điểm bằng D-pad). Chưa thử tay cầm thật.
+- Bàn thử chạy headless trong Worker (hiện số) — chưa có cảnh bàn thử dựng riêng cạnh bãi như §2 mô tả.
+- Màn 7 biến thể sâu (M/D/1) chạy 8 × 35 phút mô phỏng trong Worker (~1 s) — nên báo tiến độ. Màn 5 sâu chạy 4 bàn vi mô.
+- Chơi thử mù §6 chưa chạy (thiết kế để qua: mỗi màn ≥ 3 kiến trúc đạt bằng UI công khai, lý do lỗi hiện tại điểm lỗi).
+
+
+## Giai đoạn 1 — model lượt 2 (29/11/2026)
+
+Lượt đánh bóng thứ hai cho bộ model Bến Bình Lưu, vẫn **hoàn toàn bpy / bmesh** (không asset ngoài, không công cụ sinh 3D), thiết kế gốc. Hợp đồng với renderer giữ nguyên: cùng cách đặt tên node (`<id>`, `<id>_<pivot>`, `<id>_<pivot>_m`, `<id>_glow`, `<id>_decal`, `<id>_LOD1`), cùng lược đồ `models.json` (thêm khoá `revision: 2`, `conventions.normals`, `conventions.statusLamp`), cổng ở vị trí cũ, +X là đầu ra, pivot ở tâm ô trên mặt đất.
+
+**Toàn bộ mẫu** (theo RESEARCH_RENDER_CODEX.md §5):
+- **Pháp tuyến kiểu Weighted Normal + Face Strength** (tự tính trong script, ghi bằng `normals_split_custom_set`): mặt lớn giữ phẳng, mặt vát là "mặt yếu" nên nội suy giữa hai mặt kề, toon bắt một vệt sáng mềm ở cạnh; trụ / tiện / ống ≥ 6 cạnh liền mặt; khối phẳng chỉ liền khi gãy < 31°. Mép vát thân máy tăng lên 26–34 mm (cạnh tạo silhouette), chi tiết giữ 3–8 mm.
+- **AO đỉnh nướng theo phần**: thân tĩnh chỉ bị che bởi thân tĩnh; mỗi bộ phận động nướng riêng (che = thân + chính nó), nên vùng tối không dính sai khi kẹp mở hay búa hạ. Bán kính 0,26 ô, sức 0,5, 24 tia.
+- **Đèn trạng thái mới** (`status_lamp`): chụp phát sáng Ø 0,16–0,18 ô nằm trong vỏ đèn (chân tối + vành thép), có đế (`pod`) khi đặt trên mép hay mặt cong. Lượt 1 chỉ Ø ≈ 0,07 ô. Đặt ở điểm cao hoặc góc trước: "vương miện" trên xi lanh lò ép và trên mũ máy ghép; nóc mái kho phát (lượt 1 đèn nằm khuất dưới mái); cột tín hiệu ở máy lắp, cao hơn mái kẹp; tủ điều khiển ở góc trước của mỏ cát và máy tách. Đo trên GLB đã trích: lò ép 0,184 · máy tách 0,180 · tay gắp 0,164 · vòng đèn bến 0,32 ô. Ở camera 30 m giờ thấy rõ chấm sáng trên từng máy (`p1-models2-30m.jpg`).
+- **Chi tiết phụ** có tiết chế: bu lông ở góc đế, lưới thông gió (lòng tối và nan nghiêng), ống dầu / cáp, đường ghép tấm. Mặt khuất của khối ốp bị bỏ (`box(drop=…)`) để không tốn tam giác.
+
+**Mẫu làm lại / mới**:
+- **Miệng Hầm Đá** (`tunnel`, mới `tunnelExit`): cổng vòm đá xếp sâu 0,2 ô gồm 5 viên nêm, đá khoá kem mang đèn và hai chân đá. Lòng hầm tối (màu `void`, LOD1 giữ lâu), viền vàng an toàn chạy theo cung miệng, tường cánh có mũ vàng và dải cảnh báo, băng dốc xuống. Lưng là ba tầng đá xếp lùi bậc, mạch đứng so le, rêu mỏng trên mặt bậc (lượt 1 là gò rêu xanh khó đọc). **Vào**: hai chữ V vàng chỉ VÀO miệng. **Ra**: chữ V sáng chỉ RA. Hai mẫu cùng khung (miệng ở −X), renderer vẫn quay miệng ra 180° như cũ. LOD1: cả vòng đá thành 2 khối nửa vòng, bỏ rèm (tư thế rảnh = rèm cuộn).
+- **Kè Vai Đá** ×3: 4 vỉa basalt dày mỏng xen kẽ, lồi lõm so le, có mạch đứng thưa; đá mũ vát mép 34 mm (bắt highlight ở mép bậc); dải sơn vàng trên mặt đá mũ (mốc đổi bậc); thước mực vàng / tối trên kè thẳng.
+- **Bến Nhận Cổng Cẩu** (`sink`): bệ vuông viền vàng, phễu nhận vuông lòng tối ở giữa (miệng nhận nhìn rõ từ trên), bốn chữ V trỏ vào từ bốn mặt. Cổng cẩu chéo hai chân ôm phễu; đầu đếm trên dầm mang **vòng đèn nhận** quanh thân và mặt số `counter` trên nóc. Tay quét ngang dưới đầu đếm (kênh `scanBlade` đổi sang quay trục đứng ±0,6 rad), cột cờ ở góc. Cổng / pivot / kênh giữ tên.
+- **Cọc Neo và Cỏ Mép Nước**: 6 thẻ lá to hơn, xoè (3 cụm lá + 3 bụi cỏ). Thêm 4 bông hương bồ (cuống mảnh, bông nâu), cuộn thừng trên cọc cao, dây chùng nối hai cọc, đốm hoa đỏ / kem. Lá vẫn ≤ 6 thẻ, vì renderer nhân đôi mặt lá và test cho phép +12 tam giác.
+- **Cầu**: nhịp có hai dầm hộp xanh với mũ kem và giằng chéo sơn, lan can cột hộp, tay vịn ống vàng liền qua mép ±0,5 (bỏ mặt đầu để ghép nhịp không lộ mạch). Đầu cầu có trụ đầu cầu vuông mang đèn, cột hộp, tay vịn ống, thanh giữa.
+- **Máy Tách Vỏ Bánh Đà** (`cracker`, mới, công thức `CRACK`: 2 vỏ → tấm + mảnh): phễu chữ V mở trên nóc, gân răng dọc ở hàm tĩnh, hàm động treo trục ở mép, vỏ chờ nghiền ở đáy. Bánh đà lớn bên trái (+Y) nối mô-tơ bằng dây đai. Đầu ra chính phía trước (mũi tên vàng + số 1); đầu ra phụ bên phải (máng dốc, cửa lật, mũi tên nhỏ + số 2); vào ở sau. Cổng: `port_in` (−0,5; 0,1; 0), `port_out` (0,5; 0,1; 0), `port_out2` (0; 0,1; 0,5) hướng +z (three) = mặt phải. Kênh: `jaw` (rot x, 3 nhịp nghiền mỗi mẻ, `noPower` freeze), `flywheel` (`spin 1,2 vòng/s` khi chạy, `stop` khi tắc), `sideGate` (mở ra ngoài ở 86–98 % mẻ).
+
+| Mẫu | LOD0 lượt 1 → 2 / ngân sách | LOD1 lượt 1 → 2 / ngân sách |
+|---|---:|---:|
+| `crateSrc` | 633 → 781 / 800 | 207 → 202 / 210 |
+| `sandSrc` | 769 → 979 / 1000 | 256 → 246 / 260 |
+| `press` | 881 → 1085 / 1150 | 281 → 293 / 300 |
+| `assembler` | 1015 → 1271 / 1300 | 325 → 312 / 330 |
+| `fuser` | 1143 → 1343 / 1400 | 360 → 324 / 360 |
+| `cracker` (mới) | — → 1274 / 1300 | — → 313 / 330 |
+| `inserter` (+ lọc 56 / 13) | 574 → 702 / 760 | 192 → 192 / 200 |
+| `longInserter` | 578 → 776 / 900 | 212 → 219 / 220 |
+| `splitter` | 511 → 623 / 680 | 177 → 162 / 180 |
+| `chest` | 549 → 691 / 720 | 187 → 172 / 190 |
+| `sink` | 734 → 942 / 1000 | 277 → 276 / 280 |
+| `tunnel` | 584 → 684 / 700 | 176 → 171 / 180 |
+| `tunnelExit` (mới) | — → 684 / 700 | — → 173 / 180 |
+| `bridgeHead` | 618 → 782 / 825 | 190 → 198 / 200 |
+| `bridgeSpan` | 166 → 322 / 330 | 80 → 78 / 80 |
+| `windStation` | 1128 → 1270 / 1520 | 394 → 393 / 400 |
+| `waterWheel` | 894 → 954 / 1000 | 268 → 257 / 270 |
+| `pole` | 336 → 414 / 425 | 81 → 96 / 100 |
+| `terraceWall` / `Outer` / `Inner` | 210 / 220 / 232 → 226 / 240 / 224 / 300 | 70 / 70 / 72 → 70 / 72 / 68 / 72 |
+| `mooringReeds` | 260 → 324 / 325 | 64 → 70 / 70 |
+| **Tổng 21 mục cũ** | **12 091 → 14 689** (+21 %) | **3 952 → 3 884** |
+| **Tổng cả 23 mục** | **16 647** | **4 370** |
+
+Ngân sách LOD0 nâng tối đa +25 % so với danh mục (§3). LOD1 giữ ngân sách cũ; hai mẫu mới có ngân sách riêng. File sau meshopt: `factory_machines.glb` 421 KiB (lượt 1: 340), `factory_infra.glb` 250 KiB (lượt 1: 211); cộng texture ≈ 0,84 MiB, dưới ngân sách 4 MiB. `lib/world/assetVersions.json`: chỉ 3 dấu `factory/*` đổi.
+
+**Ảnh** (EEVEE, toon 3 nấc, viền mực, 56°; lượt 1 giữ ở `p1-models-*.jpg` để so): `shots/p1-models2-lod0.jpg`, `shots/p1-models2-lod1.jpg`, `shots/p1-models2-poses.jpg` (thêm hàng máy tách và bến nhận), `shots/p1-models2-30m.jpg`.
+
+**So với lượt 1**: hầm đọc ra là cổng vòm có miệng tối thay vì gò xanh, phân biệt được vào / ra. Kè có vỉa, mũ vát và mốc sơn thay vì hộp trơn. Bến nhận có miệng nhận và bộ đếm rõ. Đèn trạng thái thấy được ở camera mặc định. Cạnh thân máy có vệt sáng mềm thay vì vát phẳng một màu.
+
+**Kiểm tra**: `tests/world/factoryRender.test.ts` 9/9 đạt trên GLB mới (mọi họ trích được, tam giác khớp manifest, nằm gọn trong ô, cổng ra ở +x). Đã thử trích riêng `cracker` / `tunnelExit` bằng `extractModel` (bản test tạm, đã xoá): tam giác khớp manifest, LOD1 có đèn (miệng hầm ra dùng bát diện thay), pháp tuyến đơn vị.
+
+**Renderer cần nối** (chưa sửa `components/world/factory/*`, agent hiển thị đang làm):
+- Máy tách: `MODEL_OF` thêm `crack: ["cracker"],`. `famOf` sửa nhánh máy thành `return e.p0 === 1 ? "assemble" : e.p0 === 2 ? "fuser" : e.p0 === 3 ? "crack" : "press";`. Thêm `"crack"` vào `FAMS`.
+- Miệng hầm ra: `MODEL_OF` thêm `tunnelExit: ["tunnelExit"],`. `famOf`: `case KIND.TUNNEL: return e.p0 === 1 ? "tunnelExit" : "tunnel";`. Giữ nguyên `yawEnt`, vì mẫu ra dựng cùng khung (miệng ở −X). Thêm `"tunnelExit"` vào `FAMS`.
+
+**Còn lại**: chưa chụp lại trong game (chờ agent hiển thị nối họ mới); chưa tải `public/world/factory/` lên CDN. LOD1 dựng ở tư thế nghỉ của mô hình, nên kẹp máy lắp ở xa vẫn khép (như lượt 1). LOD1 miệng hầm ra bỏ chữ V khi rút gọn, chỉ còn lòng tối và hai chân vàng. Lớp phủ tay lọc chưa đổi.
+
+**Dựng lại**: như lượt 1. Biến môi trường `FP1_NODE` chọn Node cho bước `--meshopt` (mặc định `node`).
+
+## Giai đoạn 1 — hình ảnh (29/11/2026)
+
+Theo `RESEARCH_RENDER_CODEX.md` §3 (20 khoảng cách) + §4 (kế hoạch R3F) + `RESEARCH_PHASE1_CODEX.md` §3–4 (bảng màu hai đảo, trật tự thị giác). Mã: `components/world/factory/factoryLook.ts` (mới — bảng màu theo đảo, toon lai, sàn, bãi cát, biển, trời, cỏ, texture chiếm chỗ, tuyến tiêu điểm, cao độ bậc, chọn ô theo bậc), `FactoryScene.tsx` (đèn + shadow map theo bậc, driver look, cổng tiêu điểm, đảo, tích hợp lớp phủ / địa hình), `factoryRender.ts` (quầng đèn, bóng, cao độ, món trên tay gắp, họ mới), `factoryGeo.ts` (băng), `factoryModels.ts` (toon lai cho mẫu, vật liệu độ sâu, vai trò đỉnh), `fx/SceneAtmos.tsx` + `fx/sceneLook.ts` (look ghi đè lúc chạy, kẹp sương trên sân), `fx/PerfProbe.tsx` (GPU p95). Không thêm texture / asset mới (mọi thứ thủ tục trong shader). Test mới `tests/world/factoryLook.test.ts` (5); toàn bộ `tests/world/factory*.test.ts` 121 / 121 đạt.
+
+### Đã làm (theo thứ tự khoảng cách của nghiên cứu)
+- **#1 Sương làm nhạt tuyến — tìm ra lỗi thật**: `SceneAtmos` chưa bao giờ nhận máy quay (EffectPass của postprocessing không gọi setter `mainCamera` của hiệu ứng) → sương tính như máy quay ở gốc toạ độ, tan = 1: nhìn từ 100–200 m (thử tải) nửa dưới khung bị phủ trắng, có vạch ngang. Sửa: hiệu ứng lấy máy quay từ `useThree`; **hiện chỉ áp khi có look ghi đè (nhà máy)** để không đổi khung hình các map khác chưa kiểm lại — *cần một lượt riêng bật cho mọi map rồi chỉnh lại sương từng map*. Thêm `yard` trong look: sương trong sân xây kẹp ≤ 0,1, ngoài sân (biển, bờ xa) tới 0,5.
+- **#3 Tiếp xúc + bóng**: texture chiếm chỗ (W+2)×(H+2) RGBA8 (R chiếm chỗ, G tiêu điểm, B chiều cao, A đất / đá) → sàn có bóng tiếp xúc mềm quanh máy / băng / khối đá (lọc song tuyến). Laptop (`mid`) shadow map 1024² PCF, `high` 2048²: khung bóng ôm vùng đang nhìn (nửa cạnh 7–24 m), khoá theo texel trong hệ toạ độ đèn (không "bò" khi kéo), chỉ bản GẦN của công trình đổ bóng, mẫu có bộ phận động dùng vật liệu độ sâu dựng lại chuỗi pivot (bóng búa ép / kẹp / rô-to đúng tư thế). Nhìn xa (khoảng cách máy quay 30 → 44 m) bóng thật mờ dần về 0 và **ngừng cập nhật** (0 lượt vẽ bóng ở thử tải toàn cảnh), sàn chuyển sang **bóng giả theo hướng nắng** đọc từ texture chiếm chỗ (4 mẫu) — điện thoại (`low`) luôn dùng bóng giả, không shadow map.
+- **#4 Sàn**: bỏ ô cờ. Sàn sage `#AAB59A` (Bến Bình Lưu) / basalt `#8C99A3` + hạt đá (Eo Bậc Đá): tấm 2×2 ô, mạch mảnh tương phản thấp, loang thấp tần, mờ chi tiết theo `fwidth`; **lưới ô chỉ hiện khi đang cầm công cụ xây**; mép kè gốm sáng theo mặt nạ đất; bậc cao sáng hơn chút. Bãi cát thành **một vành dốc bo góc** (đồng mức khoảng cách tới hình chữ nhật lưới — khớp đúng đường bọt của biển), gờ kè, cát ướt sát nước, cỏ thành khóm trên bãi (một lệnh vẽ, uốn gió, giảm chuyển động → đứng).
+- **#5 Băng**: một chữ V mỗi ô (thay ba), nét mảnh màu đồng xám, tương phản dưới mọi món; gân cao su ngang trôi theo đồng hồ mô phỏng; mờ theo `fwidth` khi xa; cua ít xiên; ray thép trung tính, khung tối, bỏ vạch vàng mỗi ô.
+- **#6 / #7 Ánh sáng + vật liệu**: nắng theo đảo (Bình Lưu: sáng từ Tây hơi về phía máy quay → bóng sang phải, mặt trước vẫn sáng; Bậc Đá: chiều từ Đông, ấm), một vector nắng cho đèn, trời, nước, sương; hemi + ambient cân lại. **Toon lai** (`hybridToon`): giữ dải `GRADIENT` chung của game cho khuếch tán, thêm dải specular (bề rộng theo độ nhám, khử răng cưa `fwidth`) + viền sáng phía nắng, tắt theo bóng; độ nhám / độ bóng theo **vai trò đỉnh** của GLB (sơn lì, gốm bóng, gỗ / đá nhám, đèn không nhận) — áp cho mẫu Blender, băng, món, hình thủ tục.
+- **#12 Biển**: nông → sâu theo khoảng cách bờ, gợn dài trôi chậm làm pháp tuyến giả, Fresnel ánh trời, vệt nắng, bọt viền chân kè + một vệt sóng đứt đoạn; vịnh / kênh trong lưới dùng mặt nạ đất; chi tiết mảnh + gợn tắt theo cỡ điểm ảnh (hết vệt trắng lặp đều). Trời: chân trời ấm, tán xạ quanh mặt trời, mây tầng thấp mỏng.
+- **#19 Chỉnh màu theo đảo**: tách tông / tương phản / vibrance + màu sương theo đảo qua `ATMOS` (đổi đảo = đổi uniform, không biên dịch lại).
+- **Trật tự thị giác** (§1, Phase 1 §3): chọn công trình (hoặc rê chuột 150 ms trên công trình ở công cụ Xem) → **tuyến hàng trực tiếp** (băng tới công trình / bộ chia kế tiếp, hai chiều, nhảy qua hầm / cầu) giữ nguyên, phần còn lại lùi (×0,64, nhạt màu 50 %), sàn ngoài tuyến tối 16 %, công trình chọn có viền màu chọn mảnh; **cổng**: đầu ra = mũi tên nổi hổ phách, đầu vào đã nối = khe chữ V ngọc (khác hình → đọc được cả ảnh xám).
+- **Đèn trạng thái**: quầng mềm cộng sáng quanh vòm đèn (dưới ngưỡng bloom, nhấp nháy đúng nhịp 1 Hz 0,65 ↔ 1 của đèn tắc, giảm chuyển động → đứng); `uGlow` 2,4 → 1,25 vì vòm đèn lượt 2 to hơn (không chồng thành "kẹo mút"); huy hiệu hình 0,46 → 0,38 ô.
+- **Trang trí**: đá chắn sóng chìm nửa trong nước (thay chấm đá lơ lửng), cây tán bè thấp gom khóm.
+
+### Tích hợp (theo điều phối)
+- `<FactoryOverlays />` gắn trong `FactoryScene` sau `Batches`; bỏ hai dòng tạm ở `WorldClient.tsx`.
+- **Bậc thật** (bộ luật 2): `Island` dựng `buildTerrainChunks(…, { elevate: true })` với **vật liệu sàn của cảnh** (thuộc tính mới `aSpec` trong `terrainMesh`: mặt sàn thường tô tấm sàn, dấu ổ / cấm khoan / dốc / đá giữ màu đỉnh); khối đá / vách = **đỉnh cột basalt lục giác** + vân tầng ở vách, đổ bóng; cạnh dốc thành **nêm** chìa 0,6 ô sang ô thấp. Cao độ một nguồn `factoryLook.TERRAIN`: công trình / đèn / huy hiệu / quầng nâng `(h − nền)·0,65`, nhịp cầu theo miệng cao hơn, món trượt theo nêm (`pointElev`), bóng ma / con trỏ / cổng / nhãn / lớp Điện / ô lấy–thả theo cao độ; **chọn ô** thử từng mặt bậc từ cao xuống (`pickGround`) ở cả `InputController` lẫn `HoverTracker`. `TerrainLayer` (phủ phẳng) không gắn nữa.
+- **Bóng ma** cho mọi công cụ có họ hình (tay thường / lọc / tầm xa, cột, Trạm Gió, Guồng, máy dán) qua `toolCmd` + `famOf` (một ánh xạ với lô vẽ); hầm / cầu không có khối bóng ma (PlacementGhost vẽ ô ra).
+- **Tay gắp**: cần chạy theo trạng thái + tiến độ lõi qua kênh manifest (rảnh = phía lấy, quay ra 0 → 0,5, về 0,5 → 1, giữ = phía thả); thêm **món đang cầm** vẽ ở điểm kẹp (`handAnchor` đảo về hệ khuỷu, theo tư thế cần thật của bản sao).
+- Lớp Điện vẫn đọc `useFactory.power`; `overlay` giữ cho dòng hàng.
+- **Model lượt 2**: họ `crack` (máy tách vỏ, `RECIPE.CRACK = 3`) và `tunnelExit` (miệng ra `p0 = 1`, vẫn quay 180°) thêm CUỐI `FAMS`; kênh `scanBlade` trục y đọc thẳng từ manifest. Test renderer chấp nhận cổng ra của `tunnelExit` ở −x.
+
+### Bậc chất lượng
+| Bậc | Shadow map | Bóng sàn | Hậu kỳ (sẵn có) | Lệnh vẽ đo |
+|---|---|---|---|---|
+| `low` (điện thoại) | không | giả (texture chiếm chỗ) + tiếp xúc | Ink + SceneAtmos + tone map | 16–20 (≤ 80) |
+| `mid` (laptop, mặc định) | 1024² PCF, vùng nhìn, tắt dần khi xa | thật + tiếp xúc; xa → giả | + bloom, SMAA… | 34–48 (≤ 150) |
+| `high` | 2048² PCF | như `mid` | như `mid` | chưa đo riêng |
+
+### Đo (Chrome headless, GPU thật Intel Iris Xe, `__perf` 4 s)
+6 khung cố định: cùng bố cục, máy quay đặt tay, sim dừng ở tick ≥ 420 (màn 3) / 300 (thử tải) khi chụp, chạy lại khi đo. FPS · GPU ms trung vị (p95) · CPU ms (p95) · lệnh vẽ · tam giác:
+
+| Khung | Cỡ | Trước | Sau |
+|---|---|---|---|
+| Màn 3 gần (có chọn) | 1280×720 | 60 · 7,9 (8,7) · 2,3 (3,2) · 37 · 14 k | 60 · 10,3 (10,7) · 1,7 (3,6) · 47 · 26 k |
+| Màn 3 mặc định | 1280×720 | 60 · 7,8 (8,3) · 2,2 (2,8) · 36 · 14 k | 60 · 10,1 (10,8) · 2,6 (3,3) · 44 · 26 k |
+| Màn 3 gần, bảng màu Eo Bậc Đá | 1280×720 | 60 · 7,7 (8,4) · 2,2 (2,8) · 36 · 14 k | 60 · 10,2 (10,9) · 2,8 (3,7) · 44 · 26 k |
+| Thử tải toàn cảnh (7 k thực thể) | 1280×720 | 60 · 10,7 (11,4) · 2,6 (3,3) · 33 · 380 k | 60 · 10,3 (11,0) · 3,2 (3,8) · 34 · 362 k |
+| Màn 3 | 390×844 DPR 2 | 60 · 1,8 (1,9) · 1,7 (2,0) · 18 · 14 k | 60 · 2,6 (2,7) · 1,9 (2,3) · 20 · 16 k |
+| Thử tải toàn cảnh | 390×844 DPR 2 | 60 · 4,5 (4,6) · 1,4 (1,8) · 15 · 373 k | 60 · 5,1 (5,2) · 1,5 (2,0) · 16 · 355 k |
+
+Màn gần: +2,3 ms GPU / +8–11 lệnh vẽ (lượt shadow map + quầng + cỏ + cổng) — vẫn trong ngân sách Iris Xe (p95 ≤ 11 < 12 ms, ≤ 150 lệnh). Thử tải toàn cảnh không tăng (bóng thật tắt khi xa). Điện thoại giả lập trên cùng laptop: +0,6–0,8 ms, ≤ 20 lệnh. Tam giác màn 3 14 k → 26 k là do lượt bóng vẽ lại bản gần của công trình.
+
+Ảnh (trái trước / phải sau): `shots/p1-look-desk-{near,c3,c3-hud,bacda,stress}.jpg`, `shots/p1-look-phone-{c3,stress}.jpg`; chỉ "sau": `p1-look-focus.jpg` (chọn lò ép: tuyến + cổng), `p1-look-build.jpg` (lưới khi xây), `p1-look-lv8.jpg`, `p1-look-lv8-near.jpg` (màn 8, khối Vai Đá cột basalt), `p1-look-lv10-power.jpg` (màn 10 + lớp Điện), `p1-look-lv11-crack.jpg` (máy tách vỏ mới). Móc dev cho kịch bản chụp / đo: `__factoryRender.ref(id, i)` (dựng lời giải tham chiếu), `__factoryLook()`.
+
+### Tự đánh giá theo checklist §6 + khoảng cách còn lại
+- ✓ Máy đứng trên sàn (bóng tiếp xúc + bóng đổ cùng hướng nắng với trời / nước / sương); sàn nhường chỗ cho sơ đồ; chữ V không còn lấn món; hai đảo có nhiệt độ màu + hướng nắng riêng, cùng ngữ pháp tín hiệu; tuyến + cổng của mục tiêu chọn nổi lên; ngân sách Iris Xe / điện thoại đạt; không thêm nhấp nháy (chỉ đèn tắc 1 Hz tương phản thấp), giảm chuyển động dừng nước / mây / cỏ.
+- ✗ **Chưa tới mức Endfield**: chưa có AO màn hình (N8AO chỉ ở mức Siêu), chưa LUT 3D (chỉnh màu tham số), chưa god rays, chưa decal sàn (vạch sơn lối đi, mã tuyến) — sàn vẫn đơn điệu ở khoảng trống lớn (màn 10 / 12); cây / đá trang trí vẫn là khối thủ tục đơn giản, chưa có cụm cây alpha-cut như §4.4; biển điện thoại còn vệt sáng mờ sát chân trời.
+- ✗ Bóng thật chỉ cho bản gần trong ≤ 48 m quanh tâm nhìn; khi kéo tới mép vùng bóng có thể thấy ranh (mờ dần theo khoảng cách máy quay, chưa theo khoảng cách điểm ảnh). Shadow map cập nhật mỗi khung khi bật (chưa cache khi máy quay + bố cục đứng yên).
+- ✗ Bậc thật mới thấy rõ ở khối đá / vách (màn 8–12 hiện chủ yếu một bậc nền + vai đá); nêm dốc là hình nêm đơn giản, chưa có lan can / sơn mép bậc theo đặc tả.
+- ✗ Chưa đo GPU riêng bậc `high`, chưa đo điện thoại thật; chưa chạy `npm run test:e2e`.
+- Lưu ý chéo map: lỗi máy quay của `SceneAtmos` ảnh hưởng mọi map có look (Vùng Kỳ quan, Bờ Sóng, Chợ, Xuyến, Bất Khả, Hư Không, Thung lũng, Phòng học) — sửa toàn cục cần chụp lại từng map vì sương sẽ mỏng đi rõ.
+
+## Giai đoạn 1 — co-op, lưu, blueprint (30/11/2026)
+
+Theo `RESEARCH_ARCH_CODEX.md` §1–§3, §5, §7, §8 (tiền đề pha 0 + pha 1). Giữ TypeScript; **cùng một lõi** chạy ở Worker (solo), ở máy chủ phòng (authoritative) và trong test. Mã: `lib/world/factory/{canon,room,blueprint,save}.ts` (thuần, sinh sang `realtime/factory.mjs`), `host.ts` (bố cục theo vùng, AOI, bản sao), `sim.ts` (batch nguyên tử, `layoutProbe`, `writeItems` theo khung); máy chủ `realtime/factoryhost.mjs` + `factorygrade.mjs` (worker chấm) + một khối nối trong `server.mjs`; client `components/world/factory/{coop.ts,CoopLayer.tsx,factorySave.ts}` + `factoryState.ts` / `FactoryUi.tsx` / `simLink.ts`, `components/world/net.ts` (đăng ký `setNetFactory`).
+
+### Tiền đề kernel / vỏ chạy (pha 0)
+- **Bố cục theo vùng**: `SimHost` so bố cục đã gửi (14 số / thực thể + đoạn) → tin `layoutDelta` chỉ gồm thực thể thêm / đổi / gỡ, đoạn đổi, chunk 16×16 bị chạm. Gửi đầy đủ chỉ khi mới vào, đổi kích thước, luồng chính xin `layoutFull` (lệch revision) hoặc đổi quá ½. Luồng chính vá `live.grid` / `byId` / mảng đoạn tại chỗ. E2E: một nét băng 20 ô ≈ **216 B** bố cục thay vì cả bản đồ. Lệnh lạc quan bị lõi từ chối → xin bố cục đầy đủ (gương không giữ công trình "ma").
+- **AOI**: `CoopLayer` cắt 4 tia góc màn hình với mặt đất → khung ô + lề 3 → `simLink.setView` (làm tròn bội 4, chỉ gửi khi đổi) → `writeItems(out, view, segBox)` bỏ nguyên đoạn ngoài khung (hộp bao từng đoạn tính lại khi bố cục đổi) rồi lọc từng món. Test: kết quả = lọc tay từ toàn bộ.
+- **Số đo từng khâu**: `frame.perf = {step, layout, frame, stats, itemsAll, itemsOut, layoutBytes, layoutFull}` (EMA, ms). E2E sandbox: step 0,08 · layout 0,58 · frame 0,29 · stats 0,10 ms.
+- **Biểu diễn chính tắc + digest 64 bit** (`canon.ts`): mã hoá nhị phân tất định của `sim.snapshot()` (khoá xếp, số nguyên zigzag-varint, float64 LE, NaN chính tắc, mảng số nguyên không thẻ từng phần tử; giải mã có giới hạn, từ chối khoá sai thứ tự / byte thừa) → **FNV-1a 64** (hai nửa 32 bit, không BigInt). `sim.hash()` (FNV 32) giữ nguyên → fixture vàng bộ luật 1 không đổi. Test hồi quy: hai trạng thái chỉ khác `locked` → cùng băm cũ, khác digest, và diễn tiến khác (gỡ được / không). Gói ảnh chụp `MNS` (magic, phiên bản, meta, CRC32).
+- **Batch NGUYÊN TỬ** (`{k: "batch", atomic: true}`): chạy thử trên `layoutProbe()` (bản sao chỉ-bố-cục: địa hình, lịch, giới hạn, thực thể cùng id, dải ngầm / mặt cầu — không món, không đoạn; O(thực thể)); hỏng lệnh con i → `{ok: false, applied: 0, at: i}`, trạng thái thật không bị chạm. Batch thường giữ nguyên hành vi cũ (áp một phần).
+
+### Phòng authoritative (`room.ts` + `factoryhost.mjs`) — giao thức
+- Feature **`factory`** trong `welcome.features` (`FACTORY_ENABLED=0` tắt). Client cũ không gửi tin `f*`; client mới gặp máy chủ cũ → bảng Co-op báo "chưa hỗ trợ", chơi một mình như cũ. Phòng = (màn, mã): mã 4 ký tự (bảng chữ bỏ I / O / 0 / 1) hoặc `p-<pid>` của tổ đội (máy chủ tự suy từ sổ tổ đội). Tối đa **6** người; ghế (màu) theo người, rớt mạng giữ ghế **120 s**. Không có chữ tự do: chỉ mã phòng + tên đã lọc của thế giới.
+- Client → máy chủ: `fj {lv, room: "new" | "party" | MÃ, rk?, ep?, T?, name}` · `fc {cs, b, c, u?}` (ý định; `c` = lệnh hoặc `{k: "bp", s, x, y, r}`) · `fp {x, y}` con trỏ (≤ 5/s) · `fr` xin ảnh chụp · `fg {id, mode}` chấm phòng · `fgs {id, lv, mode, bp, x, y}` chấm bố cục solo · `fl` rời.
+- Máy chủ → client: `fjd {key, code, slot, rk, epoch, T, rev, st | since}` · `fst {T, r, c?: [[T, [[q, ghế, cs, lệnh, ok, n, rev, lỗi?, at?]…]]…], d?: [T, digest], p?: [[ghế, x, y]…]}` · `frj {cs, ok, e, …}` (từ chối ở vỏ / biên nhận cũ khi gửi lại) · `fmem` · `fsn` · `fgr` · `fer`.
+- **Luồng lệnh**: vỏ kiểm hình thức theo màn (`sanitizeCmd`: chỉ place / remove / rotate / config / pair / batch, số nguyên trong bản đồ, đúng công cụ + tham số chuẩn như `validateLayout`, không `locked` / `p2` / `param`; batch ≤ 128 lệnh con, dán ≤ 2 000), token bucket **20 ý định/s** (dồn 40) và **120 ô/s** (dồn 2 400; blueprint tính theo số ô), hàng đợi ≤ 64 / người, ≤ 256 / phòng → xếp vào tick kế **luân phiên theo ghế** (≤ 2 048 ô / tick) → lõi áp ở tick T → bản ghi `{T, recs}` **ghi nhật ký + fsync gộp** rồi mới phát. Lệnh không có hiệu lực (vd. `occupied`) vẫn vào nhật ký (bản sao áp y hệt), không tăng revision.
+- **Khử trùng lặp**: khoá = FNV-64 của lệnh chính tắc theo (người, cs) — gửi lại cùng nội dung → đúng biên nhận cũ (kể cả sau khi máy chủ sập: dựng lại từ nhật ký); khác nội dung → `dup`.
+- **Revision theo ô** (`cellRev`): hoàn tác / làm lại = lệnh bù nguyên tử gửi **nghiêm** (`u: 1`, `b` = revision sau biên nhận của bước gốc) → bị từ chối `stale` nếu bạn cùng phòng đã chạm các ô đó (kể cả lệnh nghiêm trước trong cùng tick); sửa chỗ khác không ảnh hưởng.
+- **Client = bản sao tất định**: Worker chuyển chế độ `replica` (nạp ảnh chụp, chỉ áp lệnh máy chủ ở đúng tick, **không chạy vượt mốc** T máy chủ đã chốt, trễ ~3 tick, tụt xa thì đuổi ≤ 40 tick / lần bơm) → cảnh vẽ trạng thái đã xác nhận; ý định của mình chỉ là **bóng ma** màu ghế tới khi có biên nhận; viền màu ghế dưới công trình mỗi người đặt; con trỏ bạn (vòng + tên). Phòng chạy liên tục (không tạm dừng / ×10); biến thể chấm trên máy chủ, bản đồ phòng không đổi.
+- **Lệch**: so kết quả từng lệnh (`rres`) + digest 64 bit mỗi **40 tick (2 s)**; khác / lệnh tới muộn (`rdesync`) → `fr` → ảnh chụp mới (≤ 1 lần / 2 s).
+- **Vào giữa chừng / nối lại**: `fjd.st` = gói MNS base64 (≤ **7,4 KB** ở màn lớn nhất 40×20, ≪ 192 KiB); nối lại cùng `rk` + `epoch` + `T` còn trong 60 s lịch sử → chỉ các tick đã lỡ (`since`); khác epoch (máy chủ đã phục hồi) → ảnh chụp. Ý định chưa có biên nhận được gửi lại cùng cs.
+- **Chấm chính thức**: `gradeLayout` (cùng `runContract` / `measureNow` + `judge` của client, chạy LẠNH) trong `worker_threads` (hàng đợi ≤ 8; ≤ 1 lần / 3 s mỗi kết nối). Co-op: kết quả duy nhất, nhãn "Chính thức · cả phòng". Solo: kết quả trên máy gắn nhãn **"Tạm tính"**, đồng thời gửi bố cục (chuỗi MN1 + gốc) → nhãn "Chính thức" / "Chính thức · chưa đạt" khi máy chủ trả. Màn 1–3: băng MỚI đếm từ ô trống (không tính băng dựng sẵn được xoay).
+
+### Lưu bền (máy chủ) — vì sao không SQLite
+Mỗi phòng một thư mục `DATA/factory/<màn>_<mã>/`: `snap-<gen>.bin` (gói `MNR1`: meta phòng + revision theo ô + bảng khử trùng lặp + ảnh chụp lõi MNS, CRC32 — ghi tạm → fsync → đổi tên), `log-<gen>.jsonl` (mỗi dòng `crc32 \t json`: tick có lệnh / mốc `{W: T}` mỗi 20 tick), `head.json` {gen, prev} (đổi tên nguyên tử). **fsync gộp** một lần / phòng / vòng 10 ms, TRƯỚC khi phát → RPO 0 cho lệnh đã báo. Ảnh chụp mỗi 60 s mô phỏng, khi nhật ký > 4 MiB, khi phòng trống bị dỡ (60 s) và khi SIGTERM; giữ 2 thế hệ. Sập: mở thế hệ hiện hành (hỏng → thế hệ trước + cả hai nhật ký), phát lại tới mốc đã chốt (kiểm kết quả từng lệnh khớp nhật ký), bỏ đuôi cắt ngang, `epoch + 1`, chốt ngay thế hệ mới. RAM có hạn: lịch sử 1 200 tick, 256 biên nhận / người, ≤ 64 phòng (`FACTORY_MAX_ROOMS`); xoá phòng không ai vào sau 14 ngày.
+Lý do: phòng 2–6 người, lệnh thưa, một box — tệp nối thêm + fsync gộp đủ bền, **không thêm phụ thuộc native** (`better-sqlite3` cần build trong Docker; `node:sqlite` vẫn "experimental" ở Node 22 của image). Khi nhiều host / cần truy vấn: chuyển directory + nhật ký sang Postgres như §3 (định dạng dòng giữ nguyên).
+
+### Lưu cục bộ + bản thiết kế
+- **IndexedDB** `world-factory/saves`, khoá `màn:chế độ` = byte của `save.ts` (chính tắc + CRC; `migrateSave` nâng v0 JSON thô → v1). Lưu BỐ CỤC (không món) → nạp lại = dựng màn hiện hành + áp bố cục (lệnh không còn hợp lệ bị bỏ + báo) — bền với thay đổi nội dung màn. Tự lưu 2,5 s sau thao tác của người chơi (bố cục dựng sẵn chưa đụng tới không lưu); vào màn → tự khôi phục. Xuất / nhập tệp `MNSV1.<base64url>` (.mnsave), "Bố cục trống". Co-op: máy chủ lưu.
+- **Bản thiết kế** `MN1.<base64url(payload ‖ CRC32)>`: u8 phiên bản · u8 bộ luật · uv W, H, số bản ghi · mỗi bản ghi theo ô (chênh chỉ số ô, loại, hướng | cờ, p0?, p1?, độ dài cặp?) — **~4 byte / công trình**, tất định, ≤ 10 000 bản ghi / khung 512² / chuỗi 512 KiB, FNV-64 của payload = danh tính. Không deflate (lệch §7: giữ bộ mã đồng bộ, không thư viện ở cả 4 nơi chạy). Xoay 90° (cặp hầm / cầu theo miệng vào; cấu hình bộ chia / tay lọc tương đối nên giữ nguyên). Giao diện: nút ▤ → "Chọn vùng" (kéo) → "Lưu vùng" → dán (bóng ma xanh / đỏ từng ô do lõi kiểm trên `layoutProbe` qua tin `probe`, R xoay, chạm để dán) — một lệnh nguyên tử; co-op gửi gọn chuỗi + gốc + số lần xoay, máy chủ khai triển. Thư viện cá nhân (localStorage, ≤ 40), chép / nhập chuỗi.
+
+### Số đo
+| Hạng mục | Kết quả |
+|---|---|
+| Tick lõi trên máy chủ (bundle Node, laptop này) | màn 12 (40×20): p50 0,002 ms · p95 0,008 · p99 0,93 (tick có digest) · digest 0,5–1,1 ms / 2 s · ảnh chụp phòng 9 KB, 1–6 ms |
+| `/health` sau e2e (2 người, xưởng tự do) | tick TB **0,10–0,14 ms**, max 1,6–7,2 ms (JIT / ghi ảnh chụp) |
+| Băng thông xuống / người lúc phòng chạy yên | **125–154 B/s** (e2e), 139 B/s (selftest) — mốc 5 Hz + digest 2 s; lên ≈ 0 B/s (ngân sách §1: 8 KB/s) |
+| Nét băng 20 ô | ý định ≈ 0,9 KB lên; bản ghi ≈ 0,9 KB xuống mỗi người |
+| RTT ý định → biên nhận (localhost) | **37 ms** (≤ 1 tick + vòng 10 ms) |
+| Vào giữa chừng | ảnh chụp ≤ 7,4 KB base64 (màn lớn nhất) |
+| Phục hồi sau khi giết máy chủ (e2e) | **2,7 s** từ lúc máy chủ chạy lại tới khi 2 tab đồng bộ (epoch 1 → 2, đủ 49 công trình, 0 lệch) |
+
+### Test
+- `tests/world/factoryCanon.test.ts` (9): vector FNV-64 / CRC-32, base64url; mã hoá chính tắc (khứ hồi, thứ tự khoá, NaN / −0, từ chối byte thừa / khoá sai thứ tự / số phần tử khai man); digest phân biệt `locked`; digest ổn định khi nạp lại ở MỌI màn + chạy tiếp; gói MNS (CRC, magic, phiên bản); batch nguyên tử (hỏng → không đổi gì, `at`, phụ thuộc lệnh con, giới hạn công cụ trong batch; batch thường vẫn áp một phần); bố cục theo vùng (delta = đầy đủ, bộ luật 1 + 2, không gửi lại đầy đủ khi sửa); AOI (chỉ món trong khung, bằng lọc tay).
+- `tests/world/factoryCoop.test.ts` (13): thứ tự luân phiên + seq / revision; hai người CÙNG ô; gửi lại trước / sau biên nhận, `dup`; revision theo ô (`stale`, cùng tick); kiểm hình thức theo màn; tần suất / hàng đợi / `view`; ghế (6, giữ 120 s); vào giữa chừng = digest ở mọi mốc; nối lại (`since` / quá xa); phát hiện lệch + ảnh chụp lại; **phục hồi sau sập** (dòng cắt ngang, epoch + 1, revision theo ô + khử trùng lặp còn; ảnh chụp hỏng / nhật ký bị sửa bị bắt); bản sao trong `SimHost` (không vượt mốc, kết quả + digest trùng, `rdesync`, replay check); chấm chính thức = client; **bundle `realtime/factory.mjs` = lõi TS** (cùng digest + băm).
+- `tests/world/factoryBlueprint.test.ts` (5): chụp → MN1 → giải → dán = cùng bố cục (cả hầm / cầu); xoay; dán nguyên tử (cả qua phòng); chuỗi hỏng; bản lưu (khứ hồi, tệp, v0, CRC).
+- `realtime/selftest.mjs` +22 kiểm (154 tổng): như trên qua WebSocket thật + **kill -9 giữa phiên → khởi động lại cùng DATA**. `node scripts/gen-realtime.mjs --check` có thêm `realtime/factory.mjs` (script giờ chỉ ghi file đổi; bỏ `export {…}` tái xuất và khai báo một dòng trùng hệt giữa levels / levels2).
+- E2E (Chrome headless GPU, 2 tab = 2 khách, chuột / bàn phím thật qua CDP): A lập phòng, B gõ mã → cùng kéo băng → đồng bộ 44 công trình; con trỏ B hiện trên A; bản thiết kế chọn 5 ô → dán (B thấy 5/5); giết máy chủ → "Mất kết nối — đang nối lại" → khởi động lại → hai tab tự vào lại, đồng bộ, xây tiếp vẫn đồng bộ; 0 lỗi JS. Ảnh `shots/p1-coop-{a-together,b-teammate,c-blueprint-ghost,d-server-down,e-recovered,f-after-recover-b}.jpg`.
+
+### Triển khai máy realtime (chưa deploy — chờ đồng ý)
+- Chép lên box rồi build lại image: `server.mjs`, `factoryhost.mjs`, `factorygrade.mjs`, `factory.mjs` (Dockerfile đã chép `*.mjs`): `scp *.mjs package.json Dockerfile docker-compose.yml <user>@<host>:<install-dir>/` → `docker compose … up -d --build`. Không thêm gói npm.
+- Dữ liệu phòng nằm trong volume `./data` sẵn có (`data/factory/`), cần SSD bền. `docker stop` gửi SIGTERM → chốt ảnh chụp mọi phòng (đặt `stop_grace_period` ≥ 10 s nếu nhiều phòng).
+- Biến môi trường (`.env`, tuỳ chọn): `FACTORY_ENABLED` (mặc định 1), `FACTORY_FSYNC` (1; chỉ đặt 0 ở máy thử), `FACTORY_TTL_DAYS` (14), `FACTORY_MAX_ROOMS` (64). `WORLD_RT_SECRET` đã có — còn làm muối băm khoá người chơi trong nhật ký (đổi secret → phòng cũ không nhận lại ghế / biên nhận cũ; nội dung phòng vẫn còn).
+- Web app (push master = deploy): client mới tự ẩn co-op khi máy chủ chưa có feature; máy chủ mới không đổi gì cho client cũ → deploy realtime trước hay sau đều an toàn.
+
+### Còn mở / rủi ro
+- Bản sao nguyên đảo trên mọi client (hợp với bản đồ pha 1: ≤ 40×20 + xưởng 24×16). Bản đồ 2048² / điện thoại yếu cần chế độ **projection theo AOI từ máy chủ** (pha 2) — giao thức đã tách sẵn mốc / digest / ảnh chụp để thêm.
+- Quyền chỉ có "người xây" (chưa có giáo viên / người xem / khoá vùng); phòng mã 4 ký tự (vào phòng ≤ 1 lần / 2 s mỗi kết nối) — lớp học cần vé ký từ web app.
+- `layoutProbe` của batch nguyên tử là O(thực thể) mỗi lần dán; ổn ở pha 1, megabase cần kiểm trên lớp phủ chiếm chỗ.
+- Tick + digest + ghi ảnh chụp chạy trên luồng chính của máy chủ realtime (chung vòng 10 Hz thế giới) — rẻ ở pha 1 (≤ 0,15 ms / tick / phòng); phòng nặng nên tách tiến trình authority như §3.
+- fsync trên Windows đắt hơn Linux; chưa đo fsync trên SSD của box, chưa thử mạng trường (RTT 100–250 ms, mất gói), chưa thử 6 người / điện thoại thật.
+- `CoopLayer` đang gắn tạm ở `WorldClient.tsx` (dòng `{scene === "factory" && <CoopLayer />}` ngay sau dòng chọn cảnh); chỗ đúng là trong `FactoryScene()` ngay sau `<FactoryOverlays />`: `<CoopLayer />` (import `./CoopLayer`).
+
+
+## Giai đoạn 1 — cảnh quan (30/11/2026)
+
+Mục tiêu: mỗi màn đọc như một **nơi chốn** (bến cảng / eo đá) chứ không phải một tấm sàn trơn — theo `RESEARCH_RENDER_CODEX.md` §1 (khoảng trống có nhiệm vụ, cây / đá / kiến trúc lớn bao quanh khu sản xuất), §3 (#11 biên đảo, #18 cây), §4.4 (sương / nước / cây), §4.5 (decal) và `RESEARCH_PHASE1_CODEX.md` §3 (bảng màu hai đảo) + §2 (bối cảnh từng màn). **Không đổi ô / luật của lõi**: mọi thứ đọc `layout` (đất, bậc, cờ địa hình, dốc) + công trình KHOÁ; trong lưới chỉ trang trí ô KHÔNG xây được (đá, nước) hoặc là sơn phẳng; đạo cụ chỉ nằm trên bãi cát / mặt nước quanh lưới hoặc trên khối chắn.
+
+Mã: `components/world/factory/dressPlan.ts` (mới, thuần — kế hoạch kè / cột / dốc / sơn / đạo cụ + hình, vật liệu rẻ), `FactoryDress.tsx` (mới — lớp cảnh, nạp đạo cụ GLB, instancing), `factoryLook.ts` (sàn theo đảo + lớp sơn, cửa eo của bãi cát / biển, uniform mới), `overlays/terrainMesh.ts` (bậc nền, mã bề mặt, vách lùi, bảng màu theo đảo), `FactoryScene.tsx` (gắn lớp, đảo theo màn cho địa hình, cây cũ chỉ còn làm dự phòng). Blender: `scripts/factory-props.py` (mới) → `public/world/factory/factory_props.glb` + mục `props` trong `models.json`. Test mới `tests/world/factoryDress.test.ts` (6).
+
+### Sửa lỗi tìm ra khi dựng cảnh
+- **Bậc thấp chìm dưới biển**: bậc nền cũ = bậc PHỔ BIẾN nhất → bãi thấp màn 8 và nửa bờ Tây màn 9 nằm ở −0,65 m, bị mặt biển (−0,32) phủ kín — người chơi thấy "nước" ở chỗ xây được. Nay bậc nền = bậc THẤP NHẤT của đất (`terrainBase`): mọi mặt đất ≥ 0; bậc cao hơn nhô lên, mép đảo thành kè thật.
+- **Eo / vịnh bị bãi cát chặn**: vành cát kín cắt ngang kênh màn 12 (và vịnh Bắc màn 8). Bản đồ có địa hình: ô mép lưới là nước → bãi cát mở (shader bỏ mảnh theo mặt nạ đất, kẹp vào tâm ô mép), biển nối liền nước trong lưới, bọt chạy dọc hai bờ cửa; cỏ không mọc ở cửa. Bản đồ phẳng (màn 1–3, thử tải) giữ vành cát kín.
+
+### Đã làm
+1. **Kè bậc + vách (Eo Bậc Đá)** — `planWalls`: mọi cạnh tụt bậc của ô ĐẤT (kề ô thấp hơn, kề nước, kề bãi cát khi mặt ô cao hơn bãi) được phủ mẫu Blender `terraceWall` (thẳng) / `terraceWallOuter` (hai cạnh kề cùng tụt → góc lồi), quay theo hướng, kéo theo chiều cao thật (chân kè giáp nước xuống −0,7). Mẫu nằm TRONG ô cao (là thân bậc); bỏ tấm rêu phủ mặt trên của mẫu (giữ chung thuộc tính đỉnh → đổi đảo vẫn đúng), mũ kè vát nhô 5 mm thành gờ đá sáng + dải sơn vàng ở mép bậc. Vách lưới của ô đất lùi 4 cm (`wallInset`) làm nền sau kè (thiếu GLB → vẫn có vách thủ tục). Cạnh dốc không có kè. Hai lệnh vẽ instancing.
+2. **Cột basalt** — `planColumns`: lưới lục giác theo toạ độ thế giới (liền qua các ô), chỉ giữ cột NẰM TRỌN trong ô đá, cao thấp theo nhiễu + thấp dần về mép khối → khối Vai Đá / đá chắn màn 10–12 thành bãi cột so le; thêm **cụm cột trên bờ đá** quanh đảo (ngoài lưới, chân chìm ở mép nước, tránh cửa eo). Một lệnh vẽ (≈ 180 cột ở màn 8), đổ bóng.
+3. **Dốc** — gờ bê tông kem theo mặt nêm + hai cột thép + tay vịn vàng ở hai mép NGOÀI của dải dốc (dốc kề nhau thì bỏ gờ giữa); mặt nêm: gờ chống trượt ngang dốc + vạch chéo vàng / tối ở hai mép bên; dải mép bậc cao = vạch chéo (sơn mép bậc). Một hình gộp.
+4. **Chân kè giáp nước** — dải rêu tối lởm chởm sát mặt nước dọc mọi kè giáp nước + vài dòng nước rỉ mảnh trôi xuống (~0,25 m/s, không nhấp nháy; giảm chuyển động → đứng yên); bọt chân kè do shader biển sẵn có. Một lệnh vẽ trong suốt.
+5. **Ngôn ngữ sàn** — bản đồ sơn một texel / ô (`planPaint`, `DataTexture` (W+2)×(H+2), đọc `texelFetch`, hình vẽ giải tích trong ô → nét sắc ở mọi mức phóng, KHÔNG thêm lệnh vẽ — vẽ ngay trong shader sàn):
+   - vạch biên sân màu kem lùi 0,12 ô quanh vùng xây được (khép góc lồi / lõm), vạch vàng đứt lùi 0,24 ô ở mép bậc cao (mép tụt);
+   - **ô nền gợi ý**: tối đa 3 hình chữ nhật trống lớn nhất (cùng bậc, cách công trình dựng sẵn ≥ 1 ô), thu 1 ô — chỉ vạch góc chữ L mờ + tấm sáng 3 % (chỗ cho các kiến trúc khác nhau, không phải ô luật);
+   - **biển mã tuyến**: tấm tối + ký hiệu từ `decal_atlas` trên ô trống sau lưng nguồn (số 1 / 2 / 3 theo hàng) và cạnh bến (chữ V trỏ vào bến);
+   - khối chắn Bến Bình Lưu: kè gốm kem lát gạch nửa ô + dải gạch chéo vàng / tối "cấm xây" dọc mép kề sân;
+   - hoa văn theo đảo: Bình Lưu giữ tấm 2×2 + **vũng nước đọng** nhỏ thưa (ánh trời lạnh, mép ướt sẫm); Eo Bậc Đá **đá lát basalt không đều** (Voronoi ~0,9 ô, mạch mảnh);
+   - độ đậm × `uDecalK`: lớp Quan sát dòng hàng → 0,3, lớp Điện → 0,7; sơn luôn tương phản thấp hơn băng / món.
+6. **Đạo cụ kể chuyện** — 13 mẫu Blender gốc trong `factory_props.glb` (197 KiB sau meshopt, LOD0 30–878 tam giác, LOD1 riêng), `planProps` đặt quanh đảo theo đảo + màn, tất định:
+   - Bến Bình Lưu: **cẩu cổng** trên bệ cọc ngoài nước bờ Bắc (cần dọc bờ, không vươn vào sân; chỉ bản đồ rộng ≥ 16), **thuyền đánh cá** đậu bờ Đông, **giàn phơi lưới** (sợi thưa nhìn xuyên được, phao cam) bờ Tây, **đèn bến**, **cọc bích** có thừng dọc mép nước, **chồng kiện** (gỗ ngấm nước, két gốm đai xanh, khối phủ bạt) ở góc; trên khối chắn ≥ 2 ô: chồng kiện / cọc bích (chỉ ô có ô Bắc cũng là đá → không che sân).
+   - Eo Bậc Đá: **lán trực** (chân basalt, vách ván kem, mái đá phiến, ống khói, đèn cửa ấm), **cờ đo gió** (đuôi nheo lay theo gió), **ru-lô cáp**, **kiện sứ cách điện**, **chân máy trắc địa**, cụm cột basalt bờ.
+   - Chung: **cây tán gió** (thân ngả + cụm thẻ lá alpha-cut từ `leaf_atlas`) và **bụi lá**, lay gió ở đỉnh theo pha vị trí; Bậc Đá nhuộm rêu (`leafTint`). Cây thủ tục cũ chỉ còn khi GLB thiếu / lỗi.
+   - Theo màn (§2): màn 4 cọc bích trên vách; 5 / 6 thêm chồng kiện; 7 "Mẻ Hàng Đêm" thêm đèn bến; 8 thêm chân máy trắc địa (khảo sát vai đá); 9 "Đường Dây Qua Mù" thêm kiện sứ + ru-lô; 10 "Chia Một Luồng Gió" thêm cờ gió; 11 thêm kiện sứ.
+   - Bố cục khung: khối cao (cẩu, cây, lán, cờ) ở bờ Bắc — phía xa máy quay, làm nền; bờ Nam (gần máy quay) chỉ vật thấp; cạnh Đông / Tây vật trung bình — sân xây đọc trước, đạo cụ ôm viền.
+   - Mỗi loại đạo cụ = một lệnh vẽ instancing (bản gần + bản xa, đổi LOD1 khi máy quay > 52 m), vật liệu mẫu nhà máy (toon lai, đổi đảo theo vai trò, viền mực), bóng đổ bằng vật liệu độ sâu (lá không đổ bóng ô vuông).
+7. **An toàn / trợ năng**: không có gì nhấp nháy (đèn đạo cụ đứng yên); lá / cờ / nước rỉ / vũng không chuyển động khi giảm chuyển động (`uMotion`).
+
+### Blender (`scripts/factory-props.py`)
+Nạp bộ dựng `scripts/factory-models.py` qua `runpy` (không chạy `main` gốc; biến toàn cục gán qua `manifest.__globals__`), đăng ký 13 mẫu bằng `@model`, dựng LOD0 / LOD1 + AO đỉnh + pháp tuyến như bộ máy, xuất RIÊNG `factory_props.glb`, gộp mục `props` (family `props`) vào `models.json` (mục cũ giữ nguyên byte), nén `glb-meshopt.mjs --lit`. Chạy: `blender -b --factory-startup -P scripts/factory-props.py -- --export --meshopt`. Bộ phận lay gió: pivot `sway` (renderer: lá uốn theo độ cao, cờ sóng dọc chiều dài).
+
+| Mẫu | LOD0 / LOD1 | Mẫu | LOD0 / LOD1 |
+|---|---:|---|---:|
+| `harbourCrane` | 878 / 411 | `cableReel` | 460 / 120 |
+| `bollard` | 318 / 88 | `surveyTripod` | 158 / 73 |
+| `crateStack` | 260 / 80 | `windFlag` | 76 / 42 |
+| `netRack` | 319 / 147 | `insulatorStack` | 754 / 125 |
+| `harbourLamp` | 220 / 61 | `hut` | 448 / 180 |
+| `fishBoat` | 453 / 216 | `treeA` / `shrub` | 100 / 67 · 30 / 28 |
+
+Tải thêm: `factory_props.glb` 197 KiB (≤ 400 KiB), `models.json` +57 KiB (thô, gzip nhỏ hơn nhiều). `lib/world/assetVersions.json`: chỉ thêm khoá `factory/*`. Nguồn gốc ghi ở `public/world/CREDITS.md`.
+
+### Đo (Chrome headless, GPU thật Intel Iris Xe, `__perf` 3 s; "trước" = móc dev `__factoryDress.setState({ legacy: true })` tái hiện bậc nền / sàn / bãi cát cũ, không cảnh quan, cùng khung máy quay; điện thoại "trước" là ảnh chụp trước khi sửa)
+
+FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác — trước → sau:
+
+| Khung | Cỡ | Trước | Sau |
+|---|---|---|---|
+| Màn 3 mặc định | 1280×720 | 60 · 9,3 (10,0) · 46 · 26 k | 60 · 10,5 (10,9) · 60 · 38 k |
+| Màn 8 mặc định | 1280×720 | 60 · 10,5 (11,0) · 41 · 14 k | 60 · 8,9 (11,2) · 58 · 51 k |
+| Màn 8 gần (dốc + vai đá) | 1280×720 | 60 · 9,4 (10,6) · 41 · 14 k | 60 · 9,7 (10,4) · 56 · 50 k |
+| Màn 10 mặc định (lớp Điện bật) | 1280×720 | 60 · 9,9 (10,6) · 54 · 30 k | 60 · 9,9 (10,7) · 68 · 49 k |
+| Màn 12 mặc định | 1280×720 | 60 · 9,8 (10,4) · 53 · 27 k | 60 · 8,9 (9,7) · 68 · 50 k |
+| Thử tải toàn cảnh (7 k thực thể) | 1280×720 | 60 · 9,5 (10,6) · 35 · 358 k | 60 · 9,7 (10,8) · 42 · 359 k |
+| Màn 3 | 390×844 DPR 2 | 60 · 2,7 (2,9) · 20 · 15 k | 60 · 2,9 (3,0) · 28 · 21 k |
+| Màn 8 | 390×844 DPR 2 | 60 · 2,6 (2,8) · 16 · 9 k | 60 · 3,2 (3,3) · 27 · 37 k |
+| Màn 12 | 390×844 DPR 2 | 60 · 2,7 (2,9) · 22 · 18 k | 60 · 3,1 (3,2) · 32 · 33 k |
+| Thử tải toàn cảnh | 390×844 DPR 2 | 60 · 5,2 (5,6) · 16 · 354 k | 60 · 5,4 (5,5) · 24 · 355 k |
+
+Ngân sách: máy tính GPU p95 ≤ 12 ms và ≤ 150 lệnh vẽ; điện thoại ≤ 80 lệnh vẽ — đạt. Thêm +12–17 lệnh vẽ (kè 2, cột 1, gờ dốc 1, rêu 1, đạo cụ ≤ 13 loại + lượt bóng); GPU trong nhiễu đo (±0,6 ms). Bật / tắt riêng lớp cảnh quan ở màn 3 (cùng phiên): CPU 1,1 → 1,3 ms, GPU 9,4–10,0 ms cả hai. Thử tải toàn cảnh: +7 lệnh vẽ, GPU không đổi.
+
+Ảnh (trái trước / phải sau): `shots/p1-dress-desk-{lv1,lv3,lv6,lv8,lv8n,lv10,lv12,lv12n,stress}.jpg`, `shots/p1-dress-phone-{lv3,lv8,lv12,stress}.jpg` (390×844); chỉ "sau": `shots/p1-dress-{lv10hut,lv6crane,lv3o,lv6o}.jpg` (lán + cờ + cây Bậc Đá; cẩu + thuyền Bình Lưu; lớp Quan sát — sơn sàn nhạt đi). Móc dev: `__factoryDress.setState({ off | legacy })`.
+
+### Ghép nối
+- `CoopLayer` chuyển từ `WorldClient.tsx` vào `FactoryScene()` ngay sau `<FactoryOverlays />` (theo điều phối); món vẫn vẽ đủ ở mọi ảnh.
+- Kế hoạch dựng lại khi đổi màn / đảo / địa hình / công trình KHOÁ — không theo từng lệnh xây của người chơi.
+
+### Còn thiếu / tự đánh giá
+- ✓ Hai đảo có nhận diện riêng (bến cảng gốm kem – xanh sơn với cẩu, thuyền, lưới, cọc bích; eo basalt với cột lục giác, lán, cờ gió, cáp, sứ), bậc thật có kè, eo / vịnh nối biển, sân có ngôn ngữ sơn mà không lấn băng / món, ngân sách giữ nguyên.
+- ✗ Mặt sân lớn (màn 10 / 12) vẫn chủ yếu là sàn — không được đặt gì lên ô xây được; mới có sơn + ô nền gợi ý. Chưa có chim / khói / sương thấp ở eo (§4.4) — chọn bỏ vì cần thêm lượt vẽ trong suốt; chưa có god rays.
+- ✗ Kè giáp nước nhìn từ góc 56° chủ yếu thấy mũ kè; mặt kè + rêu + nước rỉ chỉ rõ khi xoay / phóng gần. Mặt cắt bãi cát ở cửa eo là mép mỏng (không có vách cát).
+- ✗ Đạo cụ đặt theo luật chu vi + bảng theo màn, chưa có công cụ đặt tay cho người thiết kế màn; LOD đạo cụ đổi theo khoảng cách máy quay toàn cục (chưa theo chunk) — bản đồ thử tải vẫn chỉ ~1 lệnh vẽ / loại.
+- ✗ Vách lưới lùi 4 cm để kè phủ mép: khi thiếu GLB, mép bậc có gờ treo 4 cm (khó thấy). Hai mẫu `terraceWallInner` / `mooringReeds` chưa dùng (góc lõm do hai đoạn thẳng gặp nhau; cọc neo thay bằng cọc bích + giàn lưới).
+- ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. Chưa tải `public/world/factory/` lên CDN (xem quy trình tài sản trước khi đẩy).
+
+## Giai đoạn 1 — sửa theo chơi thử mù A · B · C (30/11/2026)
+
+Báo cáo: `playtest/{A-lop7-desktop,B-lop10-phone,C-sinhvien-desktop}/REPORT.md`, tổng hợp `playtest/SUMMARY.md`. Bộ chấm không bị lừa ở cả ba lượt; vấn đề chính là giao diện (hướng, cổng, cơ chế ẩn, chẩn đoán), bảng kết quả mâu thuẫn và cảm ứng điện thoại.
+
+### Lõi
+- Miệng vào hầm / cầu nhận hàng nạp cạnh (sau + hai bên, không nhận phía trước) như ô băng; cổng tay gắp không vào mặt nạ gộp của miệng. Fixture vàng không đổi (không fixture nào nạp cạnh).
+- Kho C 4 → 10 (đánh đổi thật với băng vòng ở màn 7).
+- `lib/world/factory/diag.ts` (thuần): `deadEnds` / `outIssue` (đầu ra đổ vào ô trống / mép / vách bậc / công trình không nhận), `connectLast` (ô cuối nét kéo giữ băng tuyến chính, tự rẽ vào cổng nhận duy nhất kề bên), `fedFrom`.
+- Nhãn sống của bến (`host.liveRate`): cần ≥ 10 s mẫu, chặn trên bởi tổng tốc độ nguồn.
+
+### Màn
+- `JudgeCtx.mode`: chấm theo bản đồ đã chấm (màn 7 biến thể ≥ 17/18); `variant2.formula`; `nearestWithin` + `variantViable` (số đo xa mọi lựa chọn → không hỏi "vì sao"); `hintOf` (gợi ý theo bố cục thật, màn 7: kho xoay sai); `predictGate: "pairTime"` (màn 8 giấu số giây qua cặp tới khi đã dự đoán); `SpecMod.ban`; `LevelSpec.quizExplain` (màn 3).
+- Màn 4 sâu: thêm C ≤ 55 (bộ chia sát vách); lời giải "ba ngả" 61 không tự đạt.
+- Màn 7: ★2 = 24/24 và (F ≤ 2 hoặc C ≤ 4) — kho (F 2, C 11) và băng vòng 4 ô (C 4, F 4) là hai đầu Pareto, hai hàng chờ (C 15, F 12) trượt. Biến thể sâu = thiết kế đệm theo P95: kho bảo trì, 48 kiện / 12 s, bến 2 kiện/s, đủ 48/chu kỳ, 0 phát hụt, P95 ≤ 15 s (một vòng băng 12 ô: 0 hụt nhưng P95 23,4 s; vòng ngắn hơn hụt; hai làn song song qua bộ chia: P95 13,9 s).
+- Màn 10 sâu: lặng gió 0 W 60 s, chỉ Guồng (tối đa 2): một guồng (lời giải chính) → 10 lõi, hai guồng cùng mạng → 20 / 30.
+- Màn 5: mục tiêu chỉ chỗ tay lọc. Màn 11 sâu: s = Q·S/D = 800 (⅔).
+
+### Giao diện
+- Thẻ dự đoán: Esc chỉ thu gọn thành chip (mở lại được; đổi dự đoán được tới khi chạy bàn thử); Esc đóng ĐÚNG một lớp.
+- Thẻ kết quả: Esc đóng, nút X cố định góc, hoàn tác / làm lại đóng kết quả cũ; biến thể: tiêu đề nói về dự đoán, không "Chưa đạt" theo hợp đồng chính.
+- Bảng phím riêng nhà máy (`?` / F1 / nút bàn phím); F = lật 180°; T / nút ⏲ = chạy lại giữ bố cục (dọn hàng kẹt, kể cả trên băng khoá); dải loại công cụ hiện ngay khi chọn nhóm nhiều loại.
+- Hướng đặt: chip "Hướng: →" + mũi tên nổi trên bóng ma; mũi tên bóng ma vẽ đè lên hàng; nét kéo xem trước đúng thứ sẽ đặt (`connectLast`).
+- `overlays/DiagLayer.tsx`: dấu cổng (▲ trắng = xuất, chấm ngọc = nhận) trên máy / kho / bộ chia / nguồn / miệng vượt và trên bóng ma; thanh đỏ nhấp nháy ở đầu ra cụt.
+- Chẩn đoán: công cụ Xem trỏ vào ô → một dòng lý do; thẻ công trình thêm dòng lý do (chưa nối, đầu ra tắc, chờ nguyên liệu, mất điện, tay giữ hàng / chờ món, chưa nối mạng…).
+- Màn khoá: ổ khoá + lý do khi bấm; "Bố cục trống" bấm hai lần; vùng cấp cột vẽ đúng tập ô (bậc thang, cùng bậc) thay hình thoi 2,5.
+
+### Test
+`tests/world/factoryFix.test.ts` (hồi quy B1–B5, B7–B9, chẩn đoán, nối ô cuối) + `factoryLevels2` (Pareto màn 7, biến thể sâu 4 / 7 / 10 không tự đạt bằng lời giải chính).
+
+### Thêm theo lượt A (lớp 7) và B (điện thoại)
+- Màn 6: công cụ đổi màn không giữ tay lọc của màn trước; câu báo lỗi dùng tên công cụ hiển thị, không lộ id nội bộ; bộ chia có dải chế độ (luân phiên / ưu tiên) khi đặt; biến thể 15/9 có lời giải tham chiếu.
+- `insightEarned`: ★3 cần biến thể chạy ổn + dự đoán khớp + "vì sao" đúng. "Kỷ lục mới" chỉ ở lượt đạt; ngưỡng / giải thích / công thức lấy theo tham số biến thể ở mọi màn (test quét màn × biến thể).
+- `diag.protectGates` (nét kéo không ghi đè ô cửa bến), `layoutIssue` (đầu cụt / vòng kín / tay thả vào ô trống / máy không ai cấp / cuống bến chưa nối) cho gợi ý theo bố cục thật.
+- Đo màn 1–3 nhanh (~2–4 s ước tính); câu chuyển giao trả lời một lần; vào Sâu cần xác nhận; tên trục dễ hiểu, thuật ngữ vào chú thích; đặt công trình lên băng thì thay băng (một bước hoàn tác).
+- Điện thoại: ẩn cụm nút chat / biểu cảm / ghim khi ở nhà máy (`SocialLayer`); cử chỉ từng có ≥ 2 ngón không đặt gì; khi cầm công cụ, thu phóng kẹp để ô ≥ 32 px + nút Toàn cảnh; nhãn LẤY / THẢ trên tay gắp; nút "Xoay" có chữ, tách khỏi Hoàn tác, hướng nhớ giữ qua đổi công cụ; gợi ý không dùng Đông/Tây; thẻ kết quả vừa 390 px, "Sửa tiếp" cố định bên trái, "Màn tiếp" chỉ ở thẻ đạt; nhãn bến "đang chờ món đầu…" và số nguyên; câu dự đoán màn 4/6/7/8/10/12 ghi đủ số; đặt hầm / cầu lên đầu băng của mình.
+- Kiểm chứng: tsc, eslint, 1008/1008 test thế giới (trừ `service.test` cần Postgres), `gen-realtime --check`, selftest realtime 154 PASS. Lượt chơi thử mù thứ hai (D, lớp 9, điện thoại + máy tính) kiểm lại trên trình duyệt.
+
+### Còn mở
+- Nét kéo lệch một cột do phối cảnh khi ô nhỏ (C #9); Xưởng tự do còn nghèo (chưa có tay gắp, chưa có mục tiêu) — chuyển sang giai đoạn sandbox.
+- Quảng trường (đợt riêng): quái đánh trong hub, không có bản đồ lớn (M / chạm minimap), vùng kích hoạt cổng nhỏ và lệch về cột trái, nhãn cổng bị thanh nút che và chưa ghi rõ "Nhà máy", nhiệm vụ không dẫn tới nhà máy, thanh máu ghi "Lữ Khách", kẹt ở cột Bảo tàng.
+
+## Giai đoạn 1 — sửa theo chơi thử mù vòng 2 (D) (30/11/2026)
+
+Báo cáo: `playtest/D-lop9-round2/REPORT.md`. Ảnh kiểm chứng: `shots/p1-fix2-*.jpg` (Chrome headless, `/world/preview`).
+
+### Nguyên nhân thật & sửa
+- **Bug 1 (Đạt! cạnh "CHÍNH THỨC · CHƯA ĐẠT")**: máy chủ realtime đang chạy (khởi động trước lượt sửa A·B·C) còn lõi CŨ — cầu nạp cạnh bị chấm 0/phút; client lấy `pass` của máy chủ làm nhãn thứ hai. Nay một nguồn đạt / chưa đạt duy nhất = kết quả chạy lạnh của lượt (tiêu đề); nhãn máy chủ chỉ còn *xác nhận*: `grading.gradeKey` (dấu vân tay số đo) + `officialStatus` → "Chính thức ✓" (cùng số) / "Tạm tính · máy chủ đo khác" / đang chấm / lỗi; chỉ nhận trả lời của yêu cầu MỚI NHẤT (`officialId`). Sao cạnh tiêu đề ghi rõ "kỷ lục". Test: mọi lời giải tham chiếu × hợp đồng / biến thể, chấm qua bản thiết kế phía máy chủ cùng dấu với máy.
+- **Bug 2 (màn 7 ★3 "mô phỏng: 18")**: câu hỏi lấy tồn đỉnh GỒM hàng đang chạy (tuyến 4 ô → 16). Lõi chấm thêm `inventory.queuePeak = max_t(A(t − τ) − D(t))`, τ = chuyến nhanh nhất — đúng đại lượng của công thức 18 − 6 = 12; câu hỏi / mô tả / dòng chấm nói rõ "kiện đứng chờ" và vì sao bến 45/phút (24 vé, 18 kiện). Cả ba lời giải + băng chữ U 4 ô → 12.
+- **Bug 3 (màn 11 Sâu "Bến 0")**: chấm đúng (cùng bản đồ, cùng bố cục, từ trống như cảnh) — bố cục tắc dần sau vài màng đầu; nhãn bến ~7/phút lúc mới chạy là ước lượng sớm. Sửa lời: kết quả Sâu ghi từng phút đo, số màng trong 2 phút khởi động ("rồi dừng hẳn"), lý do rảnh từng máy dán (đầu ra bị chặn / thiếu nguyên liệu / mất điện); đề không in sẵn s = 800 / 26⅔ — lời giải mẫu (`deep.solution`) chỉ hiện sau khi kiểm chứng, thẻ kết quả không lặp đề.
+- **Bug 4 / 9 (chữ "Hướng" lệch 90°, chạm 1 ô ↓ ra ô quay trái)**: điện thoại dọc quay máy quay 90° (`cam.yaw = π/2`) nhưng chip in mũi tên theo lưới. `lib/world/factory/facing.ts`: mũi tên theo MÀN HÌNH (`viewQ`) và nói đúng thứ đi theo hướng đó: băng "chạy ↓", tay "lấy ↑ · thả ↓", máy "nhận →←↑ · ra ↓", kho, bộ chia. Test quét loại × hướng × góc máy quay đối chiếu ô cổng thật bằng hình học máy quay.
+- **Bug 5**: thẻ cuộn được, `max-height` = màn − thanh trên − thanh nút; đầu thẻ (tiêu đề + tab + X) dính; điện thoại dọc thẻ kết quả cao cố định (hàng tab không nhảy).
+- **Bug 6**: `specText(spec, variant)` + chữ riêng của biến thể màn 2 (6 / 3, 9 ÷ 3) cho bảng mục tiêu, giải thích, công thức, gợi ý; test quét màn 1–3 và mô tả biến thể màn 4–12 phải nêu tốc độ nguồn mới.
+- **Bug 7**: `diag.orientToFeed` — bộ chia / máy / kho đặt lên ô có đúng một dòng đổ vào mà hướng chọn không nhận → tự quay đón dòng (báo bằng toast). Gợi ý không còn toạ độ lưới: `landmarkOf` ("cạnh bến A", "cách nguồn 3 ô") + ô được tô vòng vàng nhấp nháy (`hintText.at`); màn 5 có gợi ý riêng cho tay lọc chọn nhầm món.
+- **Bug 8**: thẻ Xem của máy / kho / bộ chia ghi mặt nhận / xuất theo màn hình + chú thích ▲ trắng / chấm xanh (cả điện thoại); chip khi cầm công cụ cũng ghi.
+- **Bug 10**: bảng mục tiêu thu gọn một dòng (tự thu khi cầm công cụ trên điện thoại, chạm để mở); ⤢ giữ công cụ (bỏ kẹp thu phóng tới khi chụm / đổi công cụ); bấm sát mép bản đồ khi cầm công cụ bắt đầu nét ở ô mép thay vì kéo máy quay, nét đang kéo thì máy quay không trượt theo phím; đổi biến thể giữ lịch sử hoàn tác (chỉ xoá — có báo — khi bản đồ mới bỏ công trình); gợi ý tính lại khi bố cục đổi; trục "Hàng tới bến" thành "Bến thấp nhất" ở màn nhiều bến, kỷ lục ghi "(lượt đạt)" / "hợp đồng chính"; sửa trong lúc chấm có toast; nhãn nút Chấm / Đo ngắn trên điện thoại; toast nhà máy xuống trên thanh nút (ngang thấp: mép phải); ẩn dòng phím chat của thế giới trong nhà máy; vòng chỉ dẫn dùng vật liệu trắng (màu vòng đúng).
+- **Bug 11**: câu dự đoán màn 8 nêu quy tắc "tâm cách d ô = d + 1 ô logic"; chú thích "… = 6 s" giấu tới khi dự đoán đã KHOÁ (đã chạy bàn thử hoặc đã chấm), không chỉ tới lúc chọn đáp án.
+
+### Test
+`tests/world/factoryFix2.test.ts` (10 test hồi quy); sửa kỳ vọng cũ đã mã hoá lỗi (`factoryLevels2` băng vòng "18" → "12"; `factoryFix` B7 / B8 theo chữ mới).
+
+### Còn mở
+- Máy chủ realtime cục bộ đang chạy bản cũ → nhãn "máy chủ đo khác" cho bố cục dùng luật mới (nạp cạnh, chỗ chờ). Cần khởi động lại máy chủ realtime (và khi triển khai: web + realtime cùng phiên bản lõi).
+- Bố cục màn 1–3 gỡ băng dựng sẵn không biểu diễn được trong bản thiết kế gửi máy chủ → máy chủ đo khác (nhãn đã nói đúng là "đo khác", không còn mâu thuẫn).
+- Overlay dev "No link element found for chunk …css" của Turbopack (HMR CSS) — không do mã nhà máy.

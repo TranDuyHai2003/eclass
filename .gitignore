@@ -86,3 +86,6 @@ docs/ai-reviews/**/.review-stderr.log
 # Python cache
 __pycache__/
 
+
+# Ảnh chơi thử mù nhà máy (~100 MB) chỉ giữ ở máy; báo cáo + log.jsonl có trong repo
+docs/ai-reviews/factory-map/playtest/**/*.jpg

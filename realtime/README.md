@@ -56,3 +56,11 @@ ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --b
 - Party pull — `yankPref {on}` (default on; "Let party mates pull me" in Settings › Social), `yank {id}` → server checks same party, same room + zone, ≤ 34 m, target allows it, target not downed, 4 s cooldown per puller, 3 s rest per target, ≤ 2 msgs/s (burst 3).
   OK → target gets `yanked {by, name, x, y, z}` (puller's position; the target's client applies a gentle pull and can break free by moving / jumping), puller gets `yankRes {ok: true, id}`; otherwise `yankRes {ok: false, id, why: "party"|"self"|"gone"|"room"|"off"|"down"|"far"|"cd"|"busy"|"rate"}`.
 - `realtime/coopnet.mjs` is generated from `lib/world/coopNet.ts`; `node selftest.mjs` covers relay, validation, rate limits, face codes and the pull rules.
+
+## Factory co-op (factory map phase 1)
+- `welcome.features` includes `factory` (set `FACTORY_ENABLED=0` to turn it off); old clients never send `f*` messages, new clients hide co-op on servers without it.
+- Files: `factoryhost.mjs` (rooms, 20 TPS tick loop, durable storage, grading worker), `factorygrade.mjs` (worker_threads), `factory.mjs` (GENERATED from `lib/world/factory/*.ts` by `node scripts/gen-realtime.mjs` — same kernel as the browser Worker). Deploy all `*.mjs` together and rebuild the image; no new npm packages.
+- Rooms: `(level, 4-char code | party)`, 2–6 players, server-authoritative; clients run a deterministic replica checked by a 64-bit digest every 2 s.
+- Storage: `<DATA>/factory/<level>_<code>/` — `snap-<gen>.bin` + `log-<gen>.jsonl` (CRC per line, fsync before broadcast) + `head.json`. Crash → replay on next join (epoch + 1). `docker stop` (SIGTERM) snapshots every room.
+- Env (optional): `FACTORY_FSYNC` (default 1; 0 only on test machines), `FACTORY_TTL_DAYS` (14), `FACTORY_MAX_ROOMS` (64). `WORLD_RT_SECRET` also salts the hashed player keys stored in room logs.
+- `/health` → `factory: {rooms, players, tickMs, tickMsMax, ticks, sentBytes, recvBytes, grades}`. `node selftest.mjs` covers it (incl. kill -9 + restart recovery).

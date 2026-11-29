@@ -26,6 +26,11 @@ export type SceneLook = {
     /** chiều cao suy giảm H (m): mật độ e^(−(y − y0)/H) */
     height: number;
     max?: number;
+    /**
+     * sân xây (Bến Bình Lưu): trong hình chữ nhật nửa cỡ [hx, hz] quanh gốc, sương bị kẹp ≤ cap → tuyến / cổng không bị màn sương làm
+     * nhạt khi máy quay nhìn từ cao; ngoài sân (biển, bờ xa) vẫn dùng max (RESEARCH_RENDER_CODEX §3 khoảng cách #1, §4.4)
+     */
+    yard?: { hx: number; hz: number; cap: number };
   };
   grade: {
     /** nhân màu vùng tối / vùng sáng (split-tone) */
@@ -87,14 +92,25 @@ const LOOKS: Partial<Record<SceneId, SceneLook>> = {
     fog: { sun: [-0.32, 0.5, -0.8], away: "#6a5048", sunward: "#ffd59c", sunPow: 4, start: 5, density: 0.014, y0: 0, height: 7, max: 0.28 },
     grade: { shadow: [0.92, 0.95, 1.08], high: [1.04, 1.0, 0.93], lift: [0.005, 0.004, 0.008], vibrance: 0.08, contrast: 0.08 },
   },
-  // Bến Bình Lưu (nhà máy ven biển, nắng chiều dịu): sương biển mỏng ở xa, giữ tương phản để đọc được băng / máy
+  // Quần đảo Mạch Nguồn (nhà máy ven biển): mặc định Bến Bình Lưu; FactoryScene đổi theo đảo + kẹp sương trên sân xây qua ATMOS
+  // (factory/factoryLook.ts ISLANDS — một nguồn màu cho đèn, trời, nước, sương)
   factory: {
-    fog: { sun: [-0.45, 0.42, 0.55], away: "#bcd3e6", sunward: "#ffdcb4", sunPow: 5, start: 34, density: 0.008, y0: -0.5, height: 8, max: 0.6 },
-    grade: { shadow: [0.94, 0.97, 1.06], high: [1.03, 1.0, 0.96], lift: [0.002, 0.004, 0.008], vibrance: 0.1, contrast: 0.05 },
+    fog: { sun: [-0.62, 0.7, 0.34], away: "#c3d8de", sunward: "#ffe2bd", sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5 },
+    grade: { shadow: [0.95, 0.98, 1.05], high: [1.035, 1.0, 0.955], lift: [0.002, 0.004, 0.007], vibrance: 0.1, contrast: 0.06 },
   },
   // Hầm Bổ đề
   vault: { grade: { shadow: [0.92, 0.95, 1.1], high: [1.05, 1.0, 0.93], lift: [0.004, 0.004, 0.012], vibrance: 0.1, contrast: 0.08 } },
 };
+
+/**
+ * Ghi đè look lúc chạy (không render lại WorldClient): cảnh đặt `look` rồi tăng `rev`; SceneAtmos đọc mỗi khung. Bỏ ghi đè = null.
+ * Dùng cho look đổi theo trạng thái trong cảnh (vd. đảo của màn nhà máy, cỡ sân xây).
+ */
+export const ATMOS: { look: SceneLook | null; rev: number } = { look: null, rev: 0 };
+export function setAtmosOverride(look: SceneLook | null) {
+  ATMOS.look = look;
+  ATMOS.rev++;
+}
 
 /**
  * Look cho cảnh (null = không gắn hiệu ứng). real: phong cách siêu thực ở Bất Khả / Hư Không — đã có HeightFog + AgX + chỉnh màu riêng

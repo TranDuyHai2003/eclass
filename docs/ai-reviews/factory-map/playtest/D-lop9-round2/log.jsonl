@@ -1,0 +1,95 @@
+{"t":0,"clock":"04:07:28","level":"setup","event":"start","detail":"phone 390x844 dpr2 touch, navigated"}
+{"t":32,"clock":"04:08:00","level":"setup","event":"enter_world","detail":"tapped Vào thế giới"}
+{"t":329,"clock":"04:12:57","level":"hub","event":"gate_found","detail":"found Bến Bình Lưu gate ~11 min after load using hint NW; camera follow + left-half floating joystick made navigation hard"}
+{"t":344,"clock":"04:13:12","level":"L1","event":"ready","detail":"level 1 loaded, title card + prediction 6/12/240"}
+{"t":344,"clock":"04:13:12","level":"L1","event":"predict","detail":"answer 12, rationale: source gives only 12/min, belt cap 240 irrelevant; conf 5"}
+{"t":392,"clock":"04:14:00","level":"L1","event":"fix_reverse","detail":"used inspect panel Xoay x2 to fix reversed belt; panel gave reasons"}
+{"t":400,"clock":"04:14:08","level":"L1","event":"first_valid_place","detail":"drag belt 3 tiles down, auto-connected"}
+{"t":408,"clock":"04:14:16","level":"L1","event":"first_item","detail":"items reach dock 12/ph"}
+{"t":423,"clock":"04:14:31","level":"L1","event":"measure_pass","detail":"Đạt 3 sao 12/12, measurement ~3s, prediction correct"}
+{"t":449,"clock":"04:14:57","level":"L1","event":"break_gap","detail":"measured with gap -> Chưa đạt 0/12, fair; hint static mentions reversed tile already fixed"}
+{"t":474,"clock":"04:15:22","level":"L1","event":"drag_polyline","detail":"a single drag along U path produced a straight line start->end (drag doesnt follow finger path)"}
+{"t":498,"clock":"04:15:46","level":"L1","event":"second_solution","detail":"U-detour with curves: Đạt 2 sao (star3 = <=2 new tiles), consistent"}
+{"t":502,"clock":"04:15:50","level":"L2","event":"ready","detail":"loaded"}
+{"t":506,"clock":"04:15:54","level":"L2","event":"predict","detail":"answer 4: 12/3 round robin; conf 5"}
+{"t":533,"clock":"04:16:21","level":"L2","event":"goal","detail":"A 8/min, B 4/min, one splitter; plan splitter 3 ways, 2 ways to A"}
+{"t":565,"clock":"04:16:53","level":"L2","event":"stuck_water","detail":"vertical belts went over water notch at island side -> red marks; undoing"}
+{"t":618,"clock":"04:17:46","level":"L2","event":"layout_done","detail":"splitter + 3 branches, down branch side-merges into A column"}
+{"t":631,"clock":"04:17:59","level":"L2","event":"measure_pass","detail":"Đạt 2 sao 8/4, measurement ~3.5s"}
+{"t":637,"clock":"04:18:06","level":"L2","event":"transfer_predict","detail":"variant 9/min: answer A=6 (2/3 of 9) conf 5"}
+{"t":657,"clock":"04:18:25","level":"L2","event":"variant_pass","detail":"star3 9/min pass 6/3, but explanation text still uses 12/8/4 main numbers; goal header still says A 8 B 4 during variant"}
+{"t":685,"clock":"04:18:53","level":"L2","event":"edit_during_measure","detail":"erase tap during measurement silently ignored (tile highlighted, not removed); no message"}
+{"t":696,"clock":"04:19:04","level":"L2","event":"break_B","detail":"removed B tile, measured: Chưa đạt, B 0/3, hint fair"}
+{"t":709,"clock":"04:19:17","level":"L3","event":"ready","detail":"loaded"}
+{"t":714,"clock":"04:19:22","level":"L3","event":"predict","detail":"answer 3: in 12s two presses make 6 cores, each assembler uses 2; conf 4"}
+{"t":779,"clock":"04:20:27","level":"L3","event":"note","detail":"Next dev indicator (dev-only) overlapped Xem button; hid it via its prefs"}
+{"t":822,"clock":"04:21:10","level":"L3","event":"bug_dir","detail":"Belt tool Hướng ↓, tap-tap single tile between splitter and assembler -> tile placed facing LEFT (dead end) instead of down"}
+{"t":867,"clock":"04:21:55","level":"L3","event":"confusing_rot","detail":"assembler placed with Hướng ↓ has output to LEFT; earlier with → had output down: direction semantics for machines unclear"}
+{"t":926,"clock":"04:22:54","level":"L3","event":"layout_done","detail":"splitter -> 3 assemblers -> merge -> dock; first measure"}
+{"t":935,"clock":"04:23:04","level":"L3","event":"measure_pass","detail":"3 sao 30/30, measurement ~4s; transfer gcd(18,24) answer 6"}
+{"t":959,"clock":"04:23:27","level":"L3","event":"break","detail":"removed 1 assembler -> Chưa đạt 20/30, presses 27.5 vs asm 20; fair"}
+{"t":976,"clock":"04:23:44","level":"L4","event":"ready","detail":"loaded"}
+{"t":981,"clock":"04:23:49","level":"L4","event":"predict","detail":"60: 1 item per second; conf 5"}
+{"t":1030,"clock":"04:24:38","level":"L4","event":"plan","detail":"splitter under source, 2 inserters at outer slots, south belts merge to center column to dock"}
+{"t":1082,"clock":"04:25:31","level":"L4","event":"bug_hướng","detail":"Hướng arrow for inserter (and assembler) is rotated 90deg from actual: label → gives pick N/drop S; ↓ gives E->W. LẤY/THẢ ghost labels are clear though"}
+{"t":1150,"clock":"04:26:38","level":"L4","event":"gap_src","detail":"1-tile gap under source went unnoticed: source red marker hidden behind goal panel on phone"}
+{"t":1179,"clock":"04:27:07","level":"L4","event":"pass","detail":"Đạt 1 sao 120/min, material 49; grading ~2-6s"}
+{"t":1190,"clock":"04:27:19","level":"L4","event":"transfer","detail":"75/50 -> ceil = 2 doors; answer 2"}
+{"t":1209,"clock":"04:27:37","level":"L4","event":"v3_predict","detail":"source 150, my 2 inserters -> 120; conf 5"}
+{"t":1291,"clock":"04:28:59","level":"L4","event":"sol2","detail":"no splitter: one belt passing 2 slots, inserters chained -> 3 sao, C 37 (new record); grader runs cold so prefill exploit not possible"}
+{"t":1294,"clock":"04:29:03","level":"L5","event":"ready","detail":"loaded"}
+{"t":1300,"clock":"04:29:08","level":"L5","event":"predict","detail":"30: filter takes all sand (30) since inserter cap 60; conf 4"}
+{"t":1410,"clock":"04:30:58","level":"L5","event":"jam","detail":"A jammed by sand that passed before filter existed; trying restart button"}
+{"t":1416,"clock":"04:31:04","level":"L5","event":"restart_ok","detail":"Chạy lại clears jammed items, keeps layout - toast overlaps goal panel"}
+{"t":1462,"clock":"04:31:50","level":"L5","event":"ui_jump","detail":"result panel height changes per tab so tab row jumps; a tap meant for Tiếp landed on map"}
+{"t":1468,"clock":"04:31:56","level":"L5","event":"transfer","detail":"FIFO head-of-line blocking: answer never; conf 3"}
+{"t":1482,"clock":"04:32:10","level":"L5","event":"v3_predict","detail":"sand 40 -> B 40 (filter cap 60); conf 4"}
+{"t":1500,"clock":"04:32:28","level":"L5","event":"v3","detail":"variant pass 3 sao, headline 'Hàng tới bến 30/phút' while B=40 (headline ambiguous)"}
+{"t":1535,"clock":"04:33:03","level":"L5","event":"wrong_item","detail":"filter set to crates -> Chưa đạt 0/0 fair, but hint talks about plain inserter (wrong diagnosis); failed run panel shows ★★★ next to CHƯA ĐẠT"}
+{"t":1562,"clock":"04:33:31","level":"L6","event":"ready","detail":"loaded"}
+{"t":1568,"clock":"04:33:37","level":"L6","event":"predict","detail":"15/27: priority to press capped 15, rest 27; conf 4"}
+{"t":1713,"clock":"04:36:01","level":"L6","event":"stuck","detail":"press doesnt accept from top (splitter front into top) - inspect says no belt into receiving face; preset press cant be rotated; redesign to feed from side"}
+{"t":1783,"clock":"04:37:12","level":"L6","event":"splitter_orient","detail":"splitter placed beside incoming belt did not auto-orient: belt hits splitter side; hint uses grid coords (11,8) invisible to player"}
+{"t":1828,"clock":"04:37:56","level":"L6","event":"pass","detail":"Đạt 2 sao 15/27 after 3 splitter rotations; C 51"}
+{"t":1843,"clock":"04:38:12","level":"L6","event":"transfer","detail":"machines need 30 > source 24 -> overflow 0"}
+{"t":1850,"clock":"04:38:18","level":"L7","event":"ready","detail":"rotated to landscape 844x390"}
+{"t":1856,"clock":"04:38:24","level":"L7","event":"predict","detail":"12: 24 in, 12 out by t=12; conf 5. Landscape: prediction card 3rd option partly under toolbar, goal panel truncated"}
+{"t":1913,"clock":"04:39:21","level":"L7","event":"built","detail":"source->chest(24 FIFO)->1 belt->dock"}
+{"t":1926,"clock":"04:39:34","level":"L7","event":"pass","detail":"Đạt 2 sao, 24/cycle, area 2 tiles; grading ~6s incl"}
+{"t":1934,"clock":"04:39:42","level":"L7","event":"landscape_overflow","detail":"Tiếp tab content overflows panel bottom in landscape; star text overlaps toolbar, buttons hidden"}
+{"t":1971,"clock":"04:40:19","level":"L7","event":"sol2","detail":"U belt 4 tiles as buffer; predict source throttled since 4 tiles hold < 12"}
+{"t":1984,"clock":"04:40:32","level":"L7","event":"sol2_pass","detail":"belt-only buffer 4 tiles passes, no shortfall - my prediction (fail) was wrong; belt holds items"}
+{"t":1991,"clock":"04:40:39","level":"L7","event":"v3_predict","detail":"18 in 6s, out 1/s -> peak 12"}
+{"t":2027,"clock":"04:41:16","level":"L7","event":"v3_wrong","detail":"variant says dock still 1/s; my peak 12 judged wrong, sim says 18 and dock got 45/min (0.75/s) - contradiction; why-tab text overflows panel in landscape"}
+{"t":2028,"clock":"04:41:16","level":"part2","event":"start","detail":"desktop 1366x768"}
+{"t":2094,"clock":"04:42:22","level":"L8","event":"ready","detail":"desktop, 'Tiếp tục ở Bến Bình Lưu' button on title; chat hint 'Enter: chat' shown bottom-left while Chấm shortcut also Enter"}
+{"t":2094,"clock":"04:42:22","level":"L8","event":"predict","detail":"5 s/180: centers 5 apart at 1 tile/s, source 180 < 240; conf 3"}
+{"t":2115,"clock":"04:42:43","level":"desk","event":"help_panel","detail":"keyboard shortcut panel 'Phím tắt nhà máy' exists via keyboard icon / ?"}
+{"t":2136,"clock":"04:43:04","level":"L8","event":"tunnel_ui","detail":"tunnel placement highlights valid exits + tooltip 'tâm cách 5 · 6 ô logic = 6 s' -> my 5 s prediction likely wrong"}
+{"t":2180,"clock":"04:43:48","level":"L8","event":"pass","detail":"tunnel: Đạt 2 sao, Enter graded (no chat conflict), first item 22s; my 5s wrong, rule d+1"}
+{"t":2204,"clock":"04:44:12","level":"L8","event":"rightdrag","detail":"right-drag pans camera (no delete); right-click deletes single"}
+{"t":2275,"clock":"04:45:23","level":"L8","event":"contradiction","detail":"bridge layout graded: header 'Đạt!' but badge 'CHÍNH THỨC · CHƯA ĐẠT' (screenshot 223)"}
+{"t":2283,"clock":"04:45:31","level":"L8","event":"v3_predict","detail":"bridge route -> 180 (path length doesnt reduce flow)"}
+{"t":2314,"clock":"04:46:02","level":"L8","event":"v3_bridge","detail":"variant with bridge: 3 sao, still badge CHƯA ĐẠT next to 3 stars"}
+{"t":2331,"clock":"04:46:19","level":"L8","event":"undo_empty","detail":"undo did nothing after entering variant (history cleared?) no message"}
+{"t":2402,"clock":"04:47:30","level":"L8","event":"ramp_pass","detail":"ramp route in no-drill variant: CHÍNH THỨC 3 sao, C 32 (cheaper than tunnel), 'kỷ lục 36' shown though 32 better"}
+{"t":2420,"clock":"04:47:49","level":"L8","event":"k_ok","detail":"bridge entry accepted on my own belt end tile, replaced and connected"}
+{"t":2437,"clock":"04:48:05","level":"L11","event":"locked","detail":"L11 locked until L10 done; playing L9, L10 quickly"}
+{"t":2441,"clock":"04:48:09","level":"L9","event":"ready","detail":"loaded"}
+{"t":2448,"clock":"04:48:16","level":"L9","event":"predict","detail":"0: pole not connected to power"}
+{"t":2535,"clock":"04:49:43","level":"L9","event":"built","detail":"pole chain, wire crosses water (wire range > coverage), 80/60W"}
+{"t":2551,"clock":"04:49:59","level":"L9","event":"pass","detail":"Đạt 15/15, 8 poles; explanation uses grid coords 16,6"}
+{"t":2561,"clock":"04:50:09","level":"L10","event":"ready","detail":"loaded"}
+{"t":2567,"clock":"04:50:15","level":"L10","event":"predict","detail":"20: 80/120 = 2/3 of 30"}
+{"t":2608,"clock":"04:50:57","level":"L10","event":"pass","detail":"2nd wind 80W + poles: 30/30"}
+{"t":2619,"clock":"04:51:07","level":"L11","event":"ready","detail":"loaded"}
+{"t":2627,"clock":"04:51:15","level":"L11","event":"predict","detail":"12: shells limit 12 batches (cores allow 15, machine 20)"}
+{"t":2775,"clock":"04:53:43","level":"L11","event":"edgepan","detail":"camera auto-pans when dragging near screen edge; my later drags landed elsewhere"}
+{"t":2836,"clock":"04:54:44","level":"L11","event":"pass","detail":"12/12 membranes, B dock still waiting (overflow never reached B?)"}
+{"t":2847,"clock":"04:54:55","level":"L11","event":"deep_open","detail":"opened Sâu"}
+{"t":2896,"clock":"04:55:44","level":"L11","event":"deep_text","detail":"deep task prints full solution incl. formula s=Q*S/D=1200*80/120=800, trần 26⅔ -> answer given; notation heavy for grade 9"}
+{"t":2920,"clock":"04:56:08","level":"L11","event":"deep_res","detail":"1 machine: deep says 'Bến 0 màng/phút' while live scene shows A ~7/ph and membrane belt 7.8/ph; deep result text repeats task text, no personalised explanation. Not completed (2 machines need crossing; out of time)"}
+{"t":2936,"clock":"04:56:25","level":"L6","event":"desk_reload","detail":"desktop shows same layout rotated 90deg (landscape map orientation), prediction asked again"}
+{"t":2963,"clock":"04:56:51","level":"L6","event":"v3_predict","detail":"source 24, priority press 15 -> 15/9"}
+{"t":2978,"clock":"04:57:06","level":"L6","event":"v3_pass","detail":"15/9 correct, explanation uses variant numbers; headline 'Hàng tới bến 9/phút' while cores=15 (ambiguous metric)"}
+{"t":3002,"clock":"04:57:30","level":"end","event":"stop","detail":"session end; m ok on desktop (275)"}

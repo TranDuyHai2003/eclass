@@ -9,16 +9,18 @@
  *  • `day`: màu sương + hướng nắng lấy từ chu kỳ ngày đêm (DAY) — Vùng Kỳ quan.
  */
 import { forwardRef, useEffect, useMemo } from "react";
+import { useThree } from "@react-three/fiber";
 import { Effect, EffectAttribute } from "postprocessing";
 import * as THREE from "three";
 import { DAY } from "./dayState";
-import type { SceneLook } from "./sceneLook";
+import { ATMOS, type SceneLook } from "./sceneLook";
 
 const FRAG = /* glsl */ `
 uniform vec2 uTan; uniform mat3 uCamRot; uniform vec3 uCamPos;
 uniform float uFogOn; uniform vec3 uSunDir; uniform vec3 uFogA; uniform vec3 uFogS; uniform float uSunPow;
 uniform float uStart; uniform float uDens; uniform float uY0; uniform float uInvH; uniform float uMax;
 uniform vec3 uShadow; uniform vec3 uHigh; uniform vec3 uLift; uniform float uVib; uniform float uCon; uniform float uSat; uniform float uOff;
+uniform vec4 uYard;
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   vec3 col = inputColor.rgb;
@@ -35,7 +37,14 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
     float avg = exp(-min(a, b) * uInvH) * (x < 1e-3 ? 1.0 - 0.5 * x : (1.0 - exp(-x)) / x);
     float f = 1.0 - exp(-uDens * avg * max(d - uStart, 0.0));
     float mie = pow(max(dot(dir, uSunDir), 0.0), uSunPow);
-    col = mix(col, mix(uFogA, uFogS, mie), min(f, uMax));
+    float fmax = uMax;
+    if (uYard.w > 0.5) {
+      // sân xây: kẹp sương (mép mềm 3 m) — điểm chạm của tia nằm trong sân
+      vec2 hp = abs(uCamPos.xz + dir.xz * d) - uYard.xy;
+      float out_ = smoothstep(0.0, 3.0, max(hp.x, hp.y));
+      fmax = mix(min(uMax, uYard.z), uMax, out_);
+    }
+    col = mix(col, mix(uFogA, uFogS, mie), min(f, fmax));
   }
   // chỉnh màu (HDR tuyến tính)
   col = max(col + uLift * (1.0 - smoothstep(0.0, 0.12, col)), 0.0);
@@ -54,6 +63,13 @@ const V3 = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]);
 
 class SceneAtmosEffect extends Effect {
   private cam: THREE.Camera | null = null;
+  /**
+   * Máy quay của cảnh (useThree). EffectPass của postprocessing KHÔNG gọi setter mainCamera của hiệu ứng khi khởi tạo → `cam` thường
+   * vẫn null và sương tính với máy quay ở gốc toạ độ, tan = 1 (sai rõ khi máy quay cao: nhà máy nhìn từ 100–200 m bị phủ trắng).
+   * Hiện CHỈ dùng khi có look ghi đè (nhà máy) để không đổi khung hình của các map khác chưa được kiểm lại — xem PLAN.md
+   * "Giai đoạn 1 — hình ảnh".
+   */
+  sceneCam: THREE.Camera | null = null;
   day = false;
   constructor() {
     super("SceneAtmosEffect", FRAG, {
@@ -79,6 +95,7 @@ class SceneAtmosEffect extends Effect {
         ["uCon", new THREE.Uniform(0)],
         ["uSat", new THREE.Uniform(1)],
         ["uOff", new THREE.Uniform(0)],
+        ["uYard", new THREE.Uniform(new THREE.Vector4(0, 0, 1, 0))],
       ]),
     });
   }
@@ -87,6 +104,13 @@ class SceneAtmosEffect extends Effect {
   }
   /** không có look (Quảng trường, Siren…): ảnh đi qua nguyên vẹn — hiệu ứng vẫn gắn để chuỗi hậu kỳ không bị dựng lại */
   private off = false;
+  /** look theo props (WorldClient) + bản ghi đè lúc chạy (sceneLook.ATMOS) */
+  private base: SceneLook | null = null;
+  private seenRev = -1;
+  setBase(look: SceneLook | null) {
+    this.base = look;
+    this.apply(ATMOS.look && look ? ATMOS.look : look);
+  }
   apply(look: SceneLook | null) {
     const u = this.uniforms;
     this.off = !look;
@@ -104,6 +128,7 @@ class SceneAtmosEffect extends Effect {
       u.get("uY0")!.value = f.y0;
       u.get("uInvH")!.value = 1 / f.height;
       u.get("uMax")!.value = f.max ?? 0.85;
+      (u.get("uYard")!.value as THREE.Vector4).set(f.yard?.hx ?? 0, f.yard?.hz ?? 0, f.yard?.cap ?? 1, f.yard ? 1 : 0);
     }
     const g = look.grade;
     (u.get("uShadow")!.value as THREE.Vector3).copy(V3(g.shadow ?? [1, 1, 1]));
@@ -116,6 +141,11 @@ class SceneAtmosEffect extends Effect {
   }
   update() {
     const u = this.uniforms;
+    // ghi đè lúc chạy (chỉ khi cảnh có look — Quảng trường / Siren… vẫn tắt)
+    if (ATMOS.rev !== this.seenRev) {
+      this.seenRev = ATMOS.rev;
+      if (this.base) this.apply(ATMOS.look ?? this.base);
+    }
     // DEV: window.__lookOff = true → tắt để so trước / sau cùng một khung
     if (process.env.NODE_ENV !== "production") u.get("uOff")!.value = this.off || (window as unknown as { __lookOff?: boolean }).__lookOff ? 1 : 0;
     if (this.off) return;
@@ -128,7 +158,7 @@ class SceneAtmosEffect extends Effect {
       (u.get("uFogS")!.value as THREE.Color).copy(fa).lerp(SUNWARD, 0.5 * up * low + 0.18 * up);
       (u.get("uSunDir")!.value as THREE.Vector3).copy(DAY.sun.value);
     }
-    const c = this.cam as THREE.PerspectiveCamera | null;
+    const c = (this.cam ?? (ATMOS.look ? this.sceneCam : null)) as THREE.PerspectiveCamera | null;
     if (!c) return;
     const P = c.projectionMatrix.elements;
     (u.get("uTan")!.value as THREE.Vector2).set(1 / P[0], 1 / P[5]);
@@ -140,7 +170,11 @@ const SUNWARD = new THREE.Color(1.0, 0.76, 0.52);
 
 export const SceneAtmos = forwardRef<SceneAtmosEffect, { look: SceneLook | null }>(function SceneAtmos({ look }, ref) {
   const effect = useMemo(() => new SceneAtmosEffect(), []);
-  useEffect(() => effect.apply(look), [effect, look]);
+  const camera = useThree((s) => s.camera);
+  useEffect(() => {
+    effect.sceneCam = camera;
+  }, [effect, camera]);
+  useEffect(() => effect.setBase(look), [effect, look]);
   useEffect(() => () => effect.dispose(), [effect]);
   if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") (window as unknown as { __atmos: unknown }).__atmos = effect;
   return <primitive ref={ref} object={effect} dispose={null} />;

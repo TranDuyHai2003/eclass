@@ -4,10 +4,28 @@
  * cửa sổ ĐO (khởi động + đo, tính bằng tick mô phỏng), cách CHẤM và lời GIẢI THÍCH ngắn.
  * Thuần dữ liệu + hàm thuần: worker, luồng chính và test dùng chung; sau này máy chủ chấm lại bằng chính các hàm này.
  */
-import { ITEM, ITEM_COUNT, KIND, RECIPE, RECIPES, TPS, recipePerMin, type Dir, type L2 } from "./defs";
-import { FactorySim, toolKey, type Command, type SimOptions, type ToolKey } from "./sim";
+import { GEN_WHEEL, GEN_WIND, INS, ITEM, ITEM_COUNT, KIND, POWER_Q, RECIPE, RECIPES, TPS, recipePerMin, type Dir, type L2 } from "./defs";
+import { FactorySim, toolKey, type Command, type LogEntry, type Schedule, type SimOptions, type ToolKey } from "./sim";
 
-export type ToolId = "belt" | "split" | "press" | "assemble" | "chest";
+/**
+ * Công cụ xây. Giai đoạn 0: belt / split / press / assemble / chest. Giai đoạn 1 (bộ luật 2, màn 4–12): tay gắp thường / lọc / tầm xa,
+ * hầm / cầu (đặt HAI đầu — xem factoryState.placeAt), cột sứ, Trạm Gió Vòm (80 W), Guồng Máng (40 W), máy dán màng.
+ */
+export type ToolId =
+  | "belt"
+  | "split"
+  | "press"
+  | "assemble"
+  | "chest"
+  | "inserter"
+  | "filterInserter"
+  | "longInserter"
+  | "tunnel"
+  | "bridge"
+  | "pole"
+  | "wind"
+  | "wheel"
+  | "seal";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -16,7 +34,25 @@ export interface PreEnt {
   dir: Dir;
   p0?: number;
   p1?: number;
+  p2?: number;
   locked?: boolean;
+}
+
+/** vùng địa hình (bộ luật 2), bao cả hai đầu */
+export interface TerrainRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** cao độ bậc */
+  h?: number;
+  water?: boolean;
+  /** dải đá cấm khoan (hầm từ chối) */
+  noBore?: boolean;
+  /** false = vật cản (đá / vách) — không xây, hầm vẫn đào được nếu không cấm khoan */
+  land?: boolean;
+  /** ổ chỉ nhận tay gắp (TER.SLOT) */
+  slot?: boolean;
 }
 
 export interface Choice {
@@ -50,6 +86,8 @@ export interface LevelSpec {
   predict?: Question;
   /** câu hỏi ở bước giải thích (chuyển giao: vd. ƯCLN sau BCNN) */
   quiz?: Question;
+  /** lời giải câu chuyển giao — chỉ hiện sau khi người chơi đã trả lời */
+  quizExplain?: L2;
   /** thời gian khởi động / cửa sổ đo (tick) */
   warm: number;
   win: number;
@@ -61,20 +99,51 @@ export interface LevelSpec {
   /** tiêu chí sao 3 (mô tả) */
   star3: L2;
   /** biến thể sao 3 (C2: đổi tốc độ nguồn) */
-  variant?: { label: L2; cmds: Command[]; predict: Question };
+  /**
+   * biến thể sao 3 (C2: đổi tốc độ nguồn) + chữ RIÊNG của bản đồ biến thể (mục tiêu, giải thích, công thức) — chơi thử D · bug 6:
+   * biến thể nguồn 9/phút vẫn in "12 ÷ 3 = 4 … 8 … 4" và "A cần 8, B cần 4"
+   */
+  variant?: { label: L2; cmds: Command[]; predict: Question; goal?: L2; explain?: L2; formula?: string; hint?: L2 };
+  // ── bộ luật 2 (màn 4–12, RESEARCH_PHASE1_CODEX.md §2) ──
+  /** bộ luật lõi: 1 = giai đoạn 0 (mặc định, màn 1–3 + replay cũ), 2 = giai đoạn 1 */
+  ruleset?: 1 | 2;
+  /** bật lưới điện (màn 9–12); tắt = máy được cấp sẵn điện theo kịch bản (màn 4–8) */
+  gridPower?: boolean;
+  /** địa hình theo vùng, áp theo thứ tự */
+  terrain?: TerrainRect[];
+  /** cạnh dốc do tác giả màn đặt: [x, y, hướng] */
+  ramps?: [number, number, Dir][];
+  /** lịch tuyệt đối cho nguồn xung (p2 = chỉ số + 1) / bến theo vé */
+  scheds?: Schedule[];
+  /** lệnh kịch bản theo tick (gió đổi, đóng hành lang…) — một phần trạng thái đầu */
+  script?: LogEntry[];
+  /** cặp hầm / cầu dựng sẵn */
+  pairs?: { kind: (typeof KIND)[keyof typeof KIND]; x: number; y: number; dir: Dir; len: number; locked?: boolean }[];
 }
 
 const per = (perMin: number) => perMin * 60; // món / giờ
 
+/** chữ của màn theo bản đồ đang chơi (biến thể có chữ riêng thì dùng chữ đó) — bảng mục tiêu, thẻ kết quả, gợi ý */
+export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain: L2; formula: string; hint: L2 } {
+  const v = variant ? spec.variant : undefined;
+  return { goal: v?.goal ?? spec.goal, explain: v?.explain ?? spec.explain, formula: v?.formula ?? spec.formula, hint: v?.hint ?? spec.hint };
+}
+
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
-  const sim = new FactorySim(spec.W, spec.H, opts);
+  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, ...opts });
   for (const w of spec.water ?? []) {
     const [x, y] = w.split(",").map(Number);
     const c = sim.idx(x, y);
     if (c >= 0) sim.land[c] = 0;
   }
-  for (const p of spec.pre) sim.setup({ k: "place", x: p.x, y: p.y, kind: p.kind, dir: p.dir, p0: p.p0, p1: p.p1, locked: p.locked });
+  for (const r of spec.terrain ?? [])
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) sim.setTerrain(x, y, { h: r.h, water: r.water, noBore: r.noBore, land: r.land, slot: r.slot });
+  for (const [x, y, d] of spec.ramps ?? []) sim.setRamp(x, y, d);
+  if (spec.scheds) sim.setSchedules(spec.scheds);
+  if (spec.script) sim.script = spec.script.map((x) => ({ tick: x.tick, cmd: x.cmd }));
+  for (const p of spec.pairs ?? []) sim.setup({ k: "pair", x: p.x, y: p.y, kind: p.kind, dir: p.dir, len: p.len, locked: p.locked });
+  for (const p of spec.pre) sim.setup({ k: "place", x: p.x, y: p.y, kind: p.kind, dir: p.dir, p0: p.p0, p1: p.p1, p2: p.p2, locked: p.locked });
   for (const [x, y, item, o] of spec.seeds ?? []) sim.seed(x, y, item, o);
   sim.limits = { ...(spec.limits ?? {}) };
   return sim;
@@ -170,6 +239,12 @@ export const LEVELS: LevelSpec[] = [
     variant: {
       label: { vi: "Nguồn còn 9/phút", en: "Source at 9/min" },
       cmds: [{ k: "param", x: 1, y: 4, p1: per(9) }],
+      goal: { vi: "Nguồn còn 9 kiện/phút: bến A cần 6 kiện/phút, bến B cần 3. Giữ tuyến của bạn.", en: "The source is down to 9 crates/min: dock A needs 6 crates/min, dock B needs 3. Keep your layout." },
+      explain: {
+        vi: "Vẫn chia đều theo lượt cho 3 ngả: 9 ÷ 3 = 3. Bến A nhận 2 ngả → 6, bến B 1 ngả → 3. Nguồn đổi nhưng tỉ lệ 2 : 1 giữ nguyên.",
+        en: "Still turns across 3 ways: 9 ÷ 3 = 3. Dock A gets 2 ways → 6, dock B 1 way → 3. The source changed; the 2 : 1 ratio did not.",
+      },
+      formula: "9 · ⅔ = 6   ·   9 · ⅓ = 3",
       predict: {
         q: { vi: "Nguồn giảm còn 9 kiện/phút, giữ nguyên tuyến. Bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
         options: [
@@ -232,9 +307,11 @@ export const LEVELS: LevelSpec[] = [
     warm: 40 * TPS,
     win: 60 * TPS,
     explain: {
-      vi: "Chu kỳ chung 12 s = BCNN(4; 6): 2 máy ép làm 2 · 3 = 6 lõi, mỗi máy lắp dùng 2 lõi → cần 3 máy. Nhóm giống nhau: ƯCLN(18; 24) = 6.",
-      en: "Common cycle 12 s = LCM(4, 6): 2 presses make 2 · 3 = 6 cores, each assembler uses 2 → 3 assemblers. Identical groups: GCD(18, 24) = 6.",
+      vi: "Chu kỳ chung 12 s = BCNN(4; 6): 2 máy ép làm 2 · 3 = 6 lõi, mỗi máy lắp dùng 2 lõi → cần 3 máy.",
+      en: "Common cycle 12 s = LCM(4, 6): 2 presses make 2 · 3 = 6 cores, each assembler uses 2 → 3 assemblers.",
     },
+    // chỉ hiện SAU khi đã trả lời câu chuyển giao (chơi thử C · B5: trước in sẵn đáp án ngay trên câu hỏi)
+    quizExplain: { vi: "Nhóm giống nhau nhiều nhất = ƯCLN(18; 24) = 6 nhóm, mỗi nhóm 3 lõi + 4 vỏ.", en: "Most identical groups = GCD(18, 24) = 6 groups of 3 cores + 4 casings." },
     formula: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2",
     hint: { vi: "Bộ chia 3 ngả cấp đều cho 3 máy lắp; đầu ra của chúng gộp lại về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
     star3: { vi: "Đúng 3 máy lắp và mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
@@ -355,7 +432,10 @@ export class Measurer {
 /** phần mẻ đang làm dở (để tỉ lệ bận không lệch vì mẻ cắt ngang cửa sổ) */
 function workedFrac(sim: FactorySim, e: number) {
   const r = RECIPES[sim.p0[e]];
-  if (!r || sim.finish[e] < 0) return 0;
+  if (!r) return 0;
+  // bộ luật 2: theo đơn vị công (đúng cả khi brownout / mất điện giữa mẻ)
+  if (sim.ruleset === 2) return sim.workDone(e) / (r.ticks * POWER_Q) - sim.crafts[e];
+  if (sim.finish[e] < 0) return 0;
   return 1 - (sim.finish[e] - sim.tick) / r.ticks;
 }
 
@@ -441,8 +521,8 @@ export function starsOf(pass: boolean, predictedRight: boolean, star3: boolean) 
   return pass ? 1 + (predictedRight ? 1 : 0) + (star3 ? 1 : 0) : 0;
 }
 
-/** công cụ → lệnh đặt (hướng, tham số) */
-export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir): Command {
+/** công cụ → lệnh đặt (hướng, tham số). `filter` = món lọc của tay gắp lọc. Hầm / cầu: lệnh "pair" cần độ dài → `len` (mặc định 2). */
+export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number } = {}): Command {
   switch (tool) {
     case "belt":
       return { k: "place", x, y, kind: KIND.BELT, dir };
@@ -454,6 +534,24 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir): Command {
       return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.ASSEMBLE };
     case "chest":
       return { k: "place", x, y, kind: KIND.CHEST, dir };
+    case "inserter":
+      return { k: "place", x, y, kind: KIND.INSERTER, dir, p0: INS.NORMAL };
+    case "filterInserter":
+      return { k: "place", x, y, kind: KIND.INSERTER, dir, p0: INS.FILTER, p1: o.filter ?? ITEM.SAND };
+    case "longInserter":
+      return { k: "place", x, y, kind: KIND.INSERTER, dir, p0: INS.LONG };
+    case "tunnel":
+      return { k: "pair", x, y, kind: KIND.TUNNEL, dir, len: o.len ?? 2 };
+    case "bridge":
+      return { k: "pair", x, y, kind: KIND.BRIDGE, dir, len: o.len ?? 2 };
+    case "pole":
+      return { k: "place", x, y, kind: KIND.POLE, dir };
+    case "wind":
+      return { k: "place", x, y, kind: KIND.GEN, dir, p0: GEN_WIND };
+    case "wheel":
+      return { k: "place", x, y, kind: KIND.GEN, dir, p0: GEN_WHEEL };
+    case "seal":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.SEAL };
   }
 }
 export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);

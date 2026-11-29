@@ -15,6 +15,9 @@
 //   Tơ nhện / thẻ mặt / kéo bạn (face-grapple): features, gr chỉ tới cùng phòng (rác / quá xa / móc người ngoài tổ bị bỏ, giới hạn
 //   tần suất, thả dây), mã thẻ mặt (hợp lệ / rác, join + face + joined.peers, null = tắt), yank (ngoài tổ, chính mình, xa, tắt cho
 //   kéo, được, hồi chiêu, dồn dập), dây móc vào bạn cùng tổ
+//   Nhà máy co-op (factory): lập / vào phòng bằng mã, hai người cùng ô, gửi lại trước / sau biên nhận, dup, công cụ ngoài màn, tần suất,
+//   bản sao = digest máy chủ, vào giữa chừng, nối lại chỉ tick đã lỡ, chấm chính thức (phòng màn 1 + solo màn 4), băng thông lúc yên,
+//   kill -9 giữa phiên → khởi động lại cùng DATA → phục hồi từ nhật ký (epoch + 1, công trình đã báo còn, gửi lại = biên nhận cũ)
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -681,6 +684,176 @@ gsend(g2, { t: "gr", m: j1 });
 await sleep(150);
 check(g3.of("gr").pop()?.m === j1 && g3.of("gr").pop()?.id === j2, "gr {m}: móc vào bạn cùng tổ → cả phòng thấy");
 for (const c of [g1, g2, g3, g4, g5]) c.ws.close();
-srv.kill();
+
+// ───────────── Nhà máy co-op (feature "factory": realtime/factoryhost.mjs + factory.mjs sinh từ lib/world/factory) ─────────────
+// lập phòng / vào bằng mã, hai người đặt cùng ô, gửi lại trước / sau biên nhận, dup, công cụ ngoài màn, giới hạn tần suất,
+// bản sao từ ảnh chụp + lệnh = digest máy chủ, vào giữa chừng, nối lại (chỉ tick đã lỡ), chấm chính thức (phòng + solo), băng thông,
+// SẬP (kill -9) giữa phiên → khởi động lại cùng DATA → phục hồi từ nhật ký (epoch + 1, công trình đã báo vẫn còn, gửi lại = biên nhận cũ)
+{
+const F = await import("./factory.mjs");
+const fsock = (uid) =>
+  new Promise((res) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${PORT}`);
+    const got = [];
+    let bytes = 0;
+    ws.on("message", (raw) => {
+      bytes += raw.length;
+      got.push(JSON.parse(raw.toString()));
+    });
+    ws.on("open", () => {
+      ws.send(JSON.stringify({ t: "hello", token: "anon:" + uid }));
+      setTimeout(() => res({ ws, got, of: (t) => got.filter((m) => m.t === t), bytes: () => bytes }), 200);
+    });
+  });
+const fs1 = (c, m) => c.ws.send(JSON.stringify(m));
+const FU = (n) => `f0000000-0000-0000-0000-00000000000${n}`;
+/** bản sao phía client: nạp ảnh chụp rồi áp bản ghi đúng tick */
+function freplica(st) {
+  const sim = F.simFromState(F.stateFromWire(st)).sim;
+  const q = new Map();
+  return {
+    sim,
+    feed(msgs) {
+      for (const m of msgs) for (const [T, recs] of m.c ?? []) q.set(T, recs.map((r) => r[3]));
+    },
+    to(T) {
+      while (sim.tick < T) {
+        for (const c of q.get(sim.tick + 1) ?? []) sim.enqueue(c);
+        sim.step();
+      }
+    },
+  };
+}
+const fa = await fsock(FU(1));
+const fb = await fsock(FU(2));
+check(fa.of("welcome")[0]?.features?.includes("factory"), "factory: welcome.features có 'factory'");
+fs1(fa, { t: "fj", lv: "sandbox", room: "new", name: "Fa" });
+await sleep(300);
+const ja = fa.of("fjd").pop();
+check(!!ja && /^[A-HJ-NP-Z2-9]{4}$/.test(ja.code) && ja.slot === 0 && typeof ja.st === "string", `factory: lập phòng → mã ${ja?.code}, ghế 0, ảnh chụp`);
+fs1(fb, { t: "fj", lv: "sandbox", room: ja.code, name: "Fb" });
+await sleep(300);
+const jb = fb.of("fjd").pop();
+check(jb?.slot === 1 && jb.key === ja.key && fa.of("fmem").pop()?.m?.length === 2, "factory: vào bằng mã → ghế 1, cả hai thấy 2 thành viên");
+fs1(fb, { t: "fj", lv: "sandbox", room: "ZZZZ", name: "x" });
+await sleep(200);
+check(fb.of("fer").pop()?.e === "nocode", "factory: mã không có → nocode");
+fs1(fb, { t: "fj", lv: "sandbox", room: ja.code, name: "Fb" });
+await sleep(300);
+const jb2 = fb.of("fjd").pop();
+const repB = freplica(jb2.st);
+const fbFrom = fb.got.length;
+const S = F.KIND.SPLIT;
+const B0 = F.KIND.BELT;
+fs1(fa, { t: "fc", cs: 1, b: 0, c: { k: "place", x: 5, y: 5, kind: S, dir: 0 } });
+fs1(fb, { t: "fc", cs: 1, b: 0, c: { k: "place", x: 5, y: 5, kind: S, dir: 1 } });
+fs1(fa, { t: "fc", cs: 2, b: 0, c: { k: "place", x: 6, y: 5, kind: B0, dir: 0 } });
+fs1(fa, { t: "fc", cs: 2, b: 0, c: { k: "place", x: 6, y: 5, kind: B0, dir: 0 } });
+await sleep(400);
+const recs = fb.of("fst").flatMap((m) => (m.c ?? []).flatMap(([, r]) => r));
+const same = recs.filter((r) => r[3].x === 5 && r[3].y === 5);
+check(same.length === 2 && same.filter((r) => r[4] === 1).length === 1 && same.some((r) => r[7] === "occupied"), `factory: hai người đặt CÙNG ô → một được, một 'occupied': ${JSON.stringify(same.map((r) => [r[1], r[4], r[7]]))}`);
+check(recs.filter((r) => r[1] === 0 && r[2] === 2).length === 1, "factory: gửi lại TRƯỚC biên nhận → chỉ áp một lần");
+const q2 = recs.find((r) => r[1] === 0 && r[2] === 2)?.[0];
+fs1(fa, { t: "fc", cs: 2, b: 0, c: { k: "place", x: 6, y: 5, kind: B0, dir: 0 } });
+fs1(fa, { t: "fc", cs: 2, b: 0, c: { k: "place", x: 7, y: 5, kind: B0, dir: 0 } });
+fs1(fa, { t: "fc", cs: 3, b: 0, c: { k: "place", x: 7, y: 7, kind: F.KIND.SOURCE, dir: 0 } });
+await sleep(300);
+const rj = fa.of("frj");
+check(rj.some((m) => m.cs === 2 && m.ok === true && m.q === q2), "factory: gửi lại SAU biên nhận → đúng biên nhận cũ (cùng seq)");
+check(rj.some((m) => m.cs === 2 && m.e === "dup"), "factory: cùng cs khác nội dung → dup");
+check(rj.some((m) => m.cs === 3 && m.e === "tool"), "factory: công trình ngoài màn (nguồn) → tool");
+for (let i = 0; i < 70; i++) fs1(fb, { t: "fc", cs: 100 + i, b: 0, c: { k: "place", x: 1 + (i % 20), y: 9 + Math.floor(i / 20), kind: B0, dir: 0 } });
+await sleep(400);
+check(fb.of("frj").some((m) => m.e === "rate"), "factory: dồn dập → rate");
+// digest: bản sao của B (ảnh chụp + lệnh) = máy chủ ở mốc digest
+await sleep(2300);
+const fstB = fb.got.slice(fbFrom).filter((m) => m.t === "fst");
+repB.feed(fstB);
+const digs = fstB.flatMap((m) => (m.d ? [[m.d[0], m.d[1]]] : []));
+let digOk = digs.length > 0;
+for (const [T, d] of digs) {
+  repB.to(T);
+  if (F.simDigest(repB.sim) !== d) digOk = false;
+}
+check(digOk, `factory: bản sao (ảnh chụp + lệnh) = digest máy chủ ở ${digs.length} mốc`);
+// băng thông lúc yên (2 người, có hàng chạy): ~5 tin / s
+const b0 = fb.bytes();
+await sleep(3000);
+const idleBps = (fb.bytes() - b0) / 3;
+check(idleBps < 1500, `factory: băng thông xuống lúc yên ${idleBps.toFixed(0)} B/s / người`);
+// vào giữa chừng: C nhận ảnh chụp, bản sao = máy chủ
+const fc = await fsock(FU(3));
+fs1(fc, { t: "fj", lv: "sandbox", room: ja.code, name: "Fc" });
+await sleep(300);
+const jc = fc.of("fjd").pop();
+const repC = freplica(jc.st);
+fs1(fa, { t: "fc", cs: 10, b: 0, c: { k: "place", x: 8, y: 5, kind: B0, dir: 0 } });
+await sleep(2400);
+const fstC = fc.of("fst");
+repC.feed(fstC);
+const dC = fstC.filter((m) => m.d).pop()?.d;
+if (dC) repC.to(dC[0]);
+check(!!dC && F.simDigest(repC.sim) === dC[1], "factory: vào giữa chừng → bản sao trùng digest máy chủ");
+// nối lại: B rớt rồi vào lại với mã ghế + epoch + tick cuối → chỉ tick đã lỡ
+const lastT = fb.of("fst").pop().T;
+fb.ws.close();
+await sleep(400);
+const fb2 = await fsock(FU(2));
+fs1(fb2, { t: "fj", lv: "sandbox", room: ja.code, rk: jb2.rk, ep: jb2.epoch, T: lastT, name: "Fb" });
+await sleep(300);
+const jr = fb2.of("fjd").pop();
+check(jr?.slot === 1 && Array.isArray(jr.since) && !jr.st, `factory: nối lại → cùng ghế, chỉ gửi ${jr?.since?.length} tick đã lỡ (không ảnh chụp)`);
+// chấm chính thức: màn 1 (bộ luật 1, đo lạnh) trong phòng + bố cục solo màn 4 (bản thiết kế)
+const fd = await fsock(FU(4));
+fs1(fd, { t: "fj", lv: "first", room: "new", name: "Fd" });
+await sleep(300);
+for (const [i, c] of [
+  { k: "place", x: 4, y: 3, kind: B0, dir: 0 },
+  { k: "place", x: 6, y: 3, kind: B0, dir: 0 },
+  { k: "place", x: 7, y: 3, kind: B0, dir: 0 },
+].entries())
+  fs1(fd, { t: "fc", cs: i + 1, b: 0, c });
+await sleep(300);
+fs1(fd, { t: "fg", id: 7, mode: "main" });
+const L4 = F.LEVELS2[0];
+const sim4 = F.buildSim(L4);
+for (const c of L4.refs[0].layout) sim4.setup(c);
+const bp4 = F.capture(F.entsOfSim(sim4), 0, 0, sim4.W - 1, sim4.H - 1, 2);
+fs1(fd, { t: "fgs", id: 8, lv: L4.id, mode: "main", bp: F.encodeBlueprint(bp4), x: bp4.ox, y: bp4.oy });
+await sleep(2500);
+const g7 = fd.of("fgr").find((m) => m.id === 7);
+const g8 = fd.of("fgr").find((m) => m.id === 8);
+check(g7?.out?.rs === 1 && g7.out.v.pass === true, `factory: chấm chính thức phòng màn 1 → đạt (${g7?.ms} ms, ${g7?.err ?? ""})`);
+const j8 = g8?.out?.res?.g ? L4.judge({ g: g8.out.res.g, layout: g8.out.res.layout, scen: g8.out.res.scen }) : null;
+check(!!j8?.pass, `factory: chấm chính thức bố cục solo màn 4 (bản thiết kế) → đạt (${g8?.ms} ms ${g8?.err ?? ""} ${g8?.out?.res?.err ?? ""})`);
+const health = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
+check(health.factory?.rooms >= 2 && health.factory.tickMs >= 0, `factory: /health → ${JSON.stringify(health.factory)}`);
+// SẬP: A đặt một công trình, nhận biên nhận, rồi tiến trình bị giết cứng
+fs1(fa, { t: "fc", cs: 50, b: 0, c: { k: "place", x: 10, y: 5, kind: S, dir: 0 } });
+await sleep(250);
+const ack50 = fa.of("fst").flatMap((m) => (m.c ?? []).flatMap(([, r]) => r)).find((r) => r[1] === 0 && r[2] === 50);
+check(ack50?.[4] === 1, "factory: lệnh trước khi sập đã có biên nhận");
+srv.kill("SIGKILL");
+await sleep(500);
+for (const c of [fa, fb2, fc, fd]) c.ws.close();
+const srv2 = spawn(process.execPath, [join(HERE, "server.mjs")], {
+  env: { ...process.env, PORT: String(PORT), ALLOW_ANON: "1", WORLD_RT_SECRET: SECRET, DATA_DIR: DATA },
+  stdio: "inherit",
+});
+await sleep(900);
+const fa2 = await fsock(FU(1));
+fs1(fa2, { t: "fj", lv: "sandbox", room: ja.code, rk: ja.rk, ep: ja.epoch, T: lastT, name: "Fa" });
+await sleep(400);
+const jre = fa2.of("fjd").pop();
+check(!!jre && jre.epoch === ja.epoch + 1 && typeof jre.st === "string", `factory: sau sập → phòng phục hồi, epoch ${ja.epoch} → ${jre?.epoch}, gửi ảnh chụp mới`);
+const rs = jre ? F.simFromState(F.stateFromWire(jre.st)).sim : null;
+check(!!rs && rs.cell[rs.idx(10, 5)] >= 0 && rs.kind[rs.cell[rs.idx(10, 5)]] === S && rs.cell[rs.idx(6, 5)] >= 0, "factory: công trình đã báo trước khi sập vẫn còn (nhật ký fsync trước khi phát)");
+fs1(fa2, { t: "fc", cs: 50, b: 0, c: { k: "place", x: 10, y: 5, kind: S, dir: 0 } });
+await sleep(300);
+check(fa2.of("frj").some((m) => m.cs === 50 && m.ok === true && m.q === ack50?.[0]), "factory: gửi lại lệnh đã báo (sau sập) → đúng biên nhận cũ, không áp lại");
+fa2.ws.close();
+srv2.kill();
+}
 console.log(fails.length ? `${fails.length} FAIL` : "ALL PASS");
 process.exit(fails.length ? 1 : 0);

@@ -99,6 +99,7 @@ export function netDisconnect() {
   emit();
   socialFn?.({ t: "net" });
   partyFn?.({ t: "net" });
+  factoryFn?.({ t: "net" });
 }
 export function netJoin(r: string) {
   realm = r;
@@ -215,6 +216,25 @@ export function netSocial(f: "chat" | "ping" | "report", m: { t: string; [k: str
   return true;
 }
 /** id kết nối của chính mình (null = chưa vào mạng) */
+/**
+ * Nhà máy co-op (docs/ai-reviews/factory-map/PLAN.md "Giai đoạn 1 — co-op, lưu, blueprint" — components/world/factory/coop.ts tự đăng ký):
+ * server mới báo "factory" trong features; server cũ không báo → nút Co-op ẩn, nhà máy chạy một mình trong Worker như trước.
+ * Tin vào: fjd / fst / frj / fmem / fsn / fgr / fer; {t:"net"} khi kết nối đổi (vào lại phòng sau khi rớt).
+ */
+let factoryFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setNetFactory(fn: typeof factoryFn) {
+  factoryFn = fn;
+}
+/** số byte tin factory đã nhận / gửi (đo băng thông co-op) */
+export const netFactoryBytes = { rx: 0, tx: 0 };
+export function netFactory(m: { t: string; [k: string]: unknown }): boolean {
+  if (ws?.readyState !== 1 || !features.has("factory")) return false;
+  const s = JSON.stringify(m);
+  netFactoryBytes.tx += s.length;
+  ws.send(s);
+  return true;
+}
+const FACTORY_IN = new Set(["fjd", "fst", "frj", "fmem", "fsn", "fgr", "fer"]);
 export const netSelf = () => selfId;
 export const netRealm = () => realm;
 /**
@@ -300,6 +320,11 @@ function open() {
     } catch {
       return;
     }
+    if (FACTORY_IN.has(m.t)) {
+      netFactoryBytes.rx += String(ev.data).length;
+      factoryFn?.(m);
+      return;
+    }
     if (m.t === "welcome") {
       // id của chính mình: ảnh chụp phòng gồm MỌI người, kể cả mình → phải bỏ qua, nếu không sẽ thấy "bóng ma" của chính mình
       selfId = (m.id as string) ?? null;
@@ -310,6 +335,7 @@ function open() {
       roomKey = "";
       socialFn?.({ t: "net" });
       partyFn?.({ t: "net" });
+      factoryFn?.({ t: "net" });
       if (features.has("yank") && yankPrefFn && !yankPrefFn()) sock.send(JSON.stringify({ t: "yankPref", on: false }));
       if (realm) sendJoin(sock);
       startSending();
@@ -417,6 +443,7 @@ function open() {
     emit();
     socialFn?.({ t: "net" });
     partyFn?.({ t: "net" });
+    factoryFn?.({ t: "net" });
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);

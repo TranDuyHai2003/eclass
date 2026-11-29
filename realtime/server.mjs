@@ -23,6 +23,9 @@
  *   CÙNG PHÒNG (≤ 4 tin / s, điểm bám ≤ 60 m quanh người bắn, số hữu hạn). Thẻ mặt = MÃ SỐ NHỎ (không ảnh / URL): join {face} /
  *   face {f} → hồ sơ (peer / joined.peers có trường face). yank {id} → kiểm cùng tổ, cùng phòng + khu, ≤ 34 m, người kia cho phép
  *   (yankPref {on}), không gục, hồi 4 s (người kéo) / 3 s (người bị kéo) → yanked {by, name, x, y, z} cho người bị kéo, yankRes.
+ * - Nhà máy co-op (docs/ai-reviews/factory-map/PLAN.md "Giai đoạn 1 — co-op, lưu, blueprint"; realtime/factoryhost.mjs + realtime/factory.mjs
+ *   sinh từ lib/world/factory/*.ts): feature "factory"; tin fj / fl / fc / fp / fr / fg / fgs → phòng authoritative 20 tick/s, nhật ký +
+ *   ảnh chụp trong <DATA>/factory/, chấm chính thức trong worker. FACTORY_ENABLED=0 tắt. Client cũ không gửi các tin này.
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
@@ -60,6 +63,7 @@ import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossr
 import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
 import { COOP, coopTake, validGr, grNear, validFace, validYank, yankCheck } from "./coopnet.mjs";
 import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
+import { createFactoryHost } from "./factoryhost.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
 const DATA = process.env.DATA_DIR || "./data";
@@ -69,6 +73,7 @@ mkdirSync(DATA, { recursive: true });
 // ───────────── Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1; quy tắc chung: realtime/chat.mjs ← lib/world/chatRules.ts) ─────────────
 // Tính năng báo cho client trong "welcome" (client cũ bỏ qua trường lạ; server cũ không gửi → client ẩn / báo "chưa khả dụng").
 const FEATURES = ["chat", "ping", "report", "party", "grapple", "face", "yank"];
+// nhà máy co-op: tạo sau khi có sổ tổ đội (phòng theo tổ) — xem dưới "Tổ đội"; tên feature thêm vào FEATURES ở đó
 // Công tắc toàn cục: CHAT_ENABLED=0 trong .env tắt chat; tạo tệp <DATA>/chat.off cũng tắt NGAY khi đang chạy (kiểm mỗi 5 s).
 const CHAT_ENV_ON = !/^(0|false|off|no)$/i.test(process.env.CHAT_ENABLED ?? "1");
 const CHAT_OFF_FILE = `${DATA}/chat.off`;
@@ -560,11 +565,31 @@ function onYank(ws, m) {
 // dọn lời mời hết hạn + người mất kết nối quá hạn giữ chỗ (mỗi giây)
 setInterval(() => applyParty({ ok: true, ...partySweep(book, Date.now()) }), 1000);
 
+// ───────────── Nhà máy co-op (realtime/factoryhost.mjs) ─────────────
+const factory = createFactoryHost({
+  DATA,
+  // tên hiện cho bạn cùng phòng: tên tự đặt gửi kèm (lọc như join) → hồ sơ realm → tên tài khoản
+  nameOf: (ws, m) => cleanName(m?.name) || ws.profile?.name || ws.user?.name || "Player",
+  partyIdOf: (ws) => partyOf(book, ws.id)?.pid ?? null,
+  // khoá người chơi trong nhật ký = băm uid có muối (ổn định qua khởi động lại để khử trùng lặp / giữ ghế)
+  salt: SECRET || "factory-dev",
+});
+if (factory.feature) FEATURES.push(factory.feature);
+for (const sig of ["SIGTERM", "SIGINT"])
+  process.on(sig, () => {
+    // dừng gọn: chốt ảnh chụp mọi phòng nhà máy rồi thoát
+    try {
+      factory.shutdown();
+    } finally {
+      process.exit(0);
+    }
+  });
+
 // ───────────── HTTP (kiểm tra sức khoẻ) + WebSocket ─────────────
 const http = createServer((req, res) => {
   if (req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0) }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health() }));
     return;
   }
   res.writeHead(404);
@@ -614,6 +639,7 @@ wss.on("connection", (ws) => {
       return send(ws, chatStateOf(ws));
     }
     if (!ws.user) return;
+    if (typeof m.t === "string" && m.t[0] === "f" && factory.onMessage(ws, m, raw.length)) return;
     if (m.t === "leave") return leave(ws);
     if (m.t === "join" && m.realm === "vault") {
       // Hầm Bổ đề: code "new" = lập tổ đội mới; mã hợp lệ = vào tổ đội có sẵn (kể cả kết nối lại)
@@ -885,6 +911,7 @@ wss.on("connection", (ws) => {
   ws.on("close", () => {
     if (ws.renameTimer) clearTimeout(ws.renameTimer);
     leave(ws);
+    factory.onClose(ws);
     conns.delete(ws.id);
     // tổ đội: giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại), trưởng tổ chuyển cho người còn kết nối
     applyParty(partyDrop(book, ws.id, Date.now()));

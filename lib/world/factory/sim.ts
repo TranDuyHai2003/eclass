@@ -1,36 +1,111 @@
 /**
- * Lõi mô phỏng nhà máy tất định (docs/ai-reviews/factory-map/PLAN.md §2).
+ * Lõi mô phỏng nhà máy tất định (docs/ai-reviews/factory-map/PLAN.md §2 và §8 — giai đoạn 1).
  *
  * Hướng dữ liệu: mảng kiểu số theo thực thể (SoA), lưới ô → id thực thể. Không import three / React / DOM.
  *  • Băng tải KHÔNG mô phỏng từng món: các ô băng nối liền được gộp thành ĐOẠN (transport line). Mỗi đoạn giữ hàng đợi vòng
  *    các món theo thứ tự từ đầu ra, lưu KHOẢNG CÁCH tới món phía trước (gap) thay vì vị trí → dòng chạy tự do chỉ sửa 1 số / tick,
  *    hàng dồn (đã nén) không phải duyệt lại nhờ "tiền tố nén" (prefix).
+ *  • Đoạn có KHOÁ thứ tự chính tắc = ô đầu (vòng kín: N + ô nhỏ nhất). Pha đoạn chạy theo khoá tăng dần, không theo id → dựng lại
+ *    cấu trúc TĂNG DẦN (topo.ts: chỉ các đoạn chạm ô đổi) cho kết quả giống hệt dựng lại toàn bộ.
  *  • Ngủ / đánh thức: thực thể không làm được gì (thiếu nguyên liệu, đầu ra đầy) thì ngủ; đăng ký "chờ ô" ở ô đích, ô đích có
- *    chỗ thì đánh thức. Máy đang chạy ngủ tới tick xong (hàng đợi hẹn giờ). Đoạn băng đã nén hết + đầu bị chặn thì ngủ.
- *  • Thứ tự tick cố định: lệnh → hẹn giờ → pha THỰC THỂ (id tăng dần) → pha ĐOẠN BĂNG (id tăng dần). Đánh thức trong pha:
- *    id lớn hơn id đang xử lý → xử lý ngay trong tick này, còn lại → tick sau. Nhờ vậy chế độ noSleep (xử lý mọi thứ mỗi tick)
- *    cho kết quả GIỐNG HỆT chế độ ngủ (test so băm trạng thái) — ngủ chỉ là tối ưu, không đổi luật.
- *  • Lệnh xây có tick; nhật ký lệnh + trạng thái đầu = phát lại cho cùng băm.
+ *    chỗ thì đánh thức. Tay gắp chờ "có món" ở ô lấy (pickWait). Hẹn giờ cho máy / tay / nguồn / lịch.
+ *  • Thứ tự tick: việc dồn → lệnh lịch màn → lệnh người chơi → dựng lại cấu trúc (nếu đổi) → điện + epoch → hẹn giờ → pha THỰC THỂ
+ *    (id tăng) → pha ĐOẠN (khoá tăng). Đánh thức trong pha: lớn hơn cái đang xử lý → chạy ngay tick này, còn lại → tick sau. Nhờ vậy
+ *    chế độ noSleep (xử lý mọi thứ mỗi tick) cho kết quả GIỐNG HỆT chế độ ngủ (test so băm từng tick) — ngủ chỉ là tối ưu.
+ *  • Bộ luật 1 = đúng thuật toán giai đoạn 0 (fixture vàng tests/world/fixtures/factory/rs1-*.json). Bộ luật 2 thêm các cơ chế §1
+ *    của RESEARCH_PHASE1_CODEX.md: tay gắp (inserter.ts), hầm / cầu (crossing.ts), điện (power.ts), bộ chia ưu tiên / lọc, nguồn xung,
+ *    bến theo vé, công thức hai đầu vào, đồng sản phẩm, băng nhanh, địa hình (cao độ, nước, cấm khoan, cạnh dốc).
+ *  • Lệnh xây có tick; nhật ký lệnh + trạng thái đầu = phát lại cho cùng băm; ảnh chụp JSON (v1 đọc được, v2 đầy đủ).
  */
-import { BELT_SPEED, CHEST_CAP, DX, DY, GAP, IN_MULT, ITEM_COUNT, KIND, OUT_CAP, RECIPES, SUB, opposite, sourceGap, type Dir, type Kind } from "./defs";
+import {
+  BELT_SPEED,
+  BELT_SPEEDS,
+  CHEST_CAP,
+  DX,
+  DY,
+  GAP,
+  INS,
+  INS_REACH,
+  INS_ST,
+  IN_MULT,
+  LAT_MAX,
+  MB,
+  N_REASON,
+  REASON,
+  TKEY,
+  ITEM_COUNT,
+  ITEM_COUNT_V1,
+  KIND,
+  KINDS_V1,
+  OUT_CAP,
+  PAIR_MAX,
+  POWER_Q,
+  RECIPES,
+  SPLIT_MODE,
+  SUB,
+  TER,
+  isBeltLike,
+  isPairKind,
+  opposite,
+  sourceGap,
+  type Dir,
+  type Kind,
+} from "./defs";
+import { rebuildTopo, canonTopo } from "./topo";
+import { insPickCell, insDropCell, runInserter, tryPushToInserter, insReady } from "./inserter";
+import { updatePower } from "./power";
+import { checkPair, pairCells } from "./crossing";
+import { entPorts, type PortInfo } from "./ports";
 
 /**
- * Lệnh xây / điều độ. Nguồn: p0 = loại món, p1 = tốc độ (món / GIỜ). Máy: p0 = công thức. Kho: p0 = sức chứa. Bến: p0 = món nhận (0 = mọi món),
- * p1 = nhãn (0 = A, 1 = B…). "param" là lệnh của MÀN (đổi tốc độ nguồn khi thử biến thể) — bỏ qua khoá.
+ * Lệnh xây / điều độ. Nguồn: p0 = loại món, p1 = tốc độ (món / GIỜ), p2 = lịch xung + 1. Máy: p0 = công thức. Kho: p0 = sức chứa.
+ * Bến: p0 = món nhận (0 = mọi món), p1 = nhãn (0 = A, 1 = B…), p2 = lịch vé + 1. Tay gắp: p0 = biến thể, p1 = món lọc.
+ * Bộ chia: p0 = chế độ, p1 = cấu hình. Băng: p0 = bậc tốc độ. Nguồn điện: p0 = watt.
+ * "param" là lệnh của MÀN (đổi tốc độ nguồn khi thử biến thể, lịch gió) — bỏ qua khoá. "config" là lệnh của NGƯỜI CHƠI (bộ lọc tay,
+ * chế độ bộ chia) — tôn trọng khoá. "pair" đặt NGUYÊN TỬ cả hai miệng hầm / cầu (miệng vào ở (x, y), miệng ra ở (x, y) + len·dir).
  */
 export type Command =
-  | { k: "place"; x: number; y: number; kind: Kind; dir: Dir; p0?: number; p1?: number; locked?: boolean }
+  | { k: "place"; x: number; y: number; kind: Kind; dir: Dir; p0?: number; p1?: number; p2?: number; locked?: boolean }
   | { k: "remove"; x: number; y: number }
   | { k: "rotate"; x: number; y: number; dir?: Dir }
-  | { k: "param"; x: number; y: number; p0?: number; p1?: number }
-  | { k: "batch"; cmds: Command[] };
+  | { k: "param"; x: number; y: number; p0?: number; p1?: number; p2?: number }
+  | { k: "config"; x: number; y: number; p0?: number; p1?: number }
+  | { k: "pair"; x: number; y: number; kind: Kind; dir: Dir; len: number; locked?: boolean }
+  /** `atomic`: áp TẤT CẢ hoặc KHÔNG lệnh nào (blueprint, hoàn tác co-op) — kiểm thử trên bản sao bố cục trước khi áp thật */
+  | { k: "batch"; cmds: Command[]; atomic?: boolean };
 
-export type CmdError = "bounds" | "water" | "occupied" | "locked" | "empty" | "limit";
+export type CmdError =
+  | "bounds"
+  | "water"
+  | "occupied"
+  | "locked"
+  | "empty"
+  | "limit"
+  /** loại / lệnh không có trong bộ luật này */
+  | "ruleset"
+  /** tham số không hợp lệ (công thức, biến thể, chế độ…) */
+  | "param"
+  /** chân tay gắp / hai đầu không cùng cao độ; miệng hầm lệch cao độ; cầu chênh quá một bậc */
+  | "height"
+  /** khoảng cách hai miệng ngoài [2, 6] */
+  | "range"
+  /** nền giữa hầm là nước / cấm khoan / thấp hơn miệng */
+  | "terrain"
+  /** cầu không vượt được (không có ô nước / thấp hơn mặt cầu) hoặc ô dưới cầu không đủ khoảng trống */
+  | "clearance"
+  /** hai hầm cùng trục chồng dải ngầm / hai cầu giao nhau */
+  | "cross"
+  /** thao tác không hợp lệ với một miệng cặp (xoay, đặt lẻ) */
+  | "pair"
+  /** ô "ổ chỉ nhận tay" (TER.SLOT): chỉ đặt được tay gắp */
+  | "slot";
 export interface CmdResult {
   ok: boolean;
   /** số thao tác con đã áp dụng (batch) */
   applied: number;
   err?: CmdError;
+  /** batch nguyên tử bị từ chối: chỉ số lệnh con gây lỗi đầu tiên */
+  at?: number;
 }
 export interface LogEntry {
   tick: number;
@@ -38,59 +113,129 @@ export interface LogEntry {
 }
 
 /** khoá công cụ (giới hạn số lượng theo màn) */
-export type ToolKey = "belt" | "split" | "press" | "assemble" | "chest" | "source" | "sink";
+export type ToolKey =
+  | "belt"
+  | "split"
+  | "press"
+  | "assemble"
+  | "chest"
+  | "source"
+  | "sink"
+  | "fastBelt"
+  | "seal"
+  | "crack"
+  | "inserter"
+  | "filterInserter"
+  | "longInserter"
+  | "tunnel"
+  | "bridge"
+  | "pole"
+  | "gen";
 export function toolKey(kind: number, p0: number): ToolKey {
-  if (kind === KIND.BELT) return "belt";
-  if (kind === KIND.SPLIT) return "split";
-  if (kind === KIND.MACHINE) return p0 === 1 ? "assemble" : "press";
-  if (kind === KIND.CHEST) return "chest";
-  if (kind === KIND.SOURCE) return "source";
+  switch (kind) {
+    case KIND.BELT:
+      return p0 === 1 ? "fastBelt" : "belt";
+    case KIND.SPLIT:
+      return "split";
+    case KIND.MACHINE:
+      return p0 === 1 ? "assemble" : p0 === 2 ? "seal" : p0 === 3 ? "crack" : "press";
+    case KIND.CHEST:
+      return "chest";
+    case KIND.SOURCE:
+      return "source";
+    case KIND.INSERTER:
+      return p0 === INS.LONG ? "longInserter" : p0 === INS.FILTER ? "filterInserter" : "inserter";
+    case KIND.TUNNEL:
+      return "tunnel";
+    case KIND.BRIDGE:
+      return "bridge";
+    case KIND.POLE:
+      return "pole";
+    case KIND.GEN:
+      return "gen";
+  }
   return "sink";
 }
 
 /** trạng thái hiển thị của thực thể */
 export const ST = { IDLE: 0, WORK: 1, BLOCKED: 2 } as const;
+export { REASON, N_REASON, TKEY, MB, LAT_MAX };
+
+/** lịch tuyệt đối theo tick (nguồn xung / bến theo vé): sự kiện ở các tick có (tick mod period) ∈ phases */
+export interface Schedule {
+  period: number;
+  phases: number[];
+}
 
 export interface SimOptions {
   /** xử lý mọi thực thể / đoạn mỗi tick (đối chứng cho test ngủ / đánh thức) */
   noSleep?: boolean;
+  /** 1 = giai đoạn 0 (mặc định, màn 1–3), 2 = giai đoạn 1 */
+  ruleset?: 1 | 2;
+  /** bộ luật 2: bật lưới điện (cột, vùng cấp, brownout). Tắt = máy luôn đủ điện ("cấp sẵn theo kịch bản" màn 4–8) */
+  gridPower?: boolean;
+  /** bộ luật 2: truy dấu tick xuất phát của từng món (độ trễ đầu–cuối) — bật khi chấm; KHÔNG đổi băm */
+  trace?: boolean;
+  /** debug: sau mỗi lần dựng lại tăng dần, dựng lại toàn bộ trên bản sao và so — lệch thì ném lỗi */
+  checkTopo?: boolean;
 }
 
-/** ảnh chụp trạng thái (JSON) — đủ để tiếp tục mô phỏng y hệt */
+/** ảnh chụp trạng thái (JSON) — đủ để tiếp tục mô phỏng y hệt. v1 = giai đoạn 0 (vẫn đọc được). */
 export interface Snapshot {
-  v: 1;
+  v: 1 | 2;
   W: number;
   H: number;
   tick: number;
   land: number[];
   maxId: number;
   free: number[];
-  /** mỗi thực thể: id, kind, dir, x, y, p0, p1, locked, bufA, bufB, outN, finish, rr, held, crafts */
+  /** v1: 15 trường / thực thể; v2: ENT_FIELDS_V2 */
   ents: number[];
-  chests: [number, number[]][];
+  /** v1: [id, món[]]; v2: [id, món[], tick xuất phát[]] */
+  chests: [number, number[], number[]?][];
   got: [number, number[]][];
-  /** món trên băng: ô, quãng còn lại tới mép ra của ô, loại */
+  /** món trên băng: ô neo, quãng còn lại tới mép ra của ô neo, loại (v2: + tick xuất phát) */
   items: number[];
   lost: number;
   limits: Partial<Record<ToolKey, number>>;
-  /** con trỏ luân phiên của chỗ gộp: [ô, hướng] */
+  /** con trỏ luân phiên của chỗ gộp: [ô, cổng ưu tiên kế tiếp] */
   rr: [number, number][];
+  // ── v2 ──
+  ruleset?: 1 | 2;
+  gridPower?: boolean;
+  trace?: boolean;
+  height?: number[];
+  tflags?: number[];
+  ramp?: number[];
+  scheds?: Schedule[];
+  /** lệnh lịch màn còn chờ [tick, lệnh] */
+  script?: LogEntry[];
+  energy?: [number, number, number];
+  latFrom?: number;
+  latTo?: number;
+  /** bộ đếm lý do: [id, lý do, từ tick, 5 × số tick] */
+  reasons?: number[];
+  /** tick xuất phát trong máy: [id, 13 số] */
+  mborn?: number[];
+  /** histogram độ trễ bến: [id, số cặp, (ô, đếm)…] */
+  lat?: number[];
+  /** bộ đếm dòng: [đã nhả, đã trừ, đã sinh, đã giao] */
+  flow?: [number, number, number, number];
 }
 
 const ENT_FIELDS = 15;
+export const ENT_FIELDS_V2 = 26;
 const NO_CELL = -1;
-/** khoá hẹn giờ: tick · 2^21 + id (chính xác tới ~4·10⁹ tick) */
-const TKEY = 2097152;
 
-function grow<T extends Int32Array | Uint8Array | Int16Array>(a: T, n: number): T {
+export function grow<T extends Int32Array | Uint8Array | Int16Array | Float64Array | Int8Array>(a: T, n: number): T {
   if (a.length >= n) return a;
   const b = new (a.constructor as new (n: number) => T)(Math.max(n, a.length * 2, 16));
   b.set(a);
   return b;
 }
 
-/** hàng đợi ưu tiên số nguyên nhỏ nhất trước (id) */
-class MinHeap {
+/** hàng đợi ưu tiên số nguyên nhỏ nhất trước */
+export class MinHeap {
   a = new Int32Array(64);
   n = 0;
   push(v: number) {
@@ -123,13 +268,14 @@ class MinHeap {
     return top;
   }
 }
-/** hàng đợi hẹn giờ (khoá số thực chính xác) */
-class TimerHeap {
-  a: number[] = [];
+/** hàng đợi hẹn giờ (khoá số thực chính xác, mảng Float64 không cấp phát mỗi lần đẩy) */
+export class TimerHeap {
+  a = new Float64Array(64);
+  n = 0;
   push(v: number) {
+    if (this.n >= this.a.length) this.a = grow(this.a, this.n + 1);
     const a = this.a;
-    let i = a.length;
-    a.push(v);
+    let i = this.n++;
     while (i > 0) {
       const p = (i - 1) >> 1;
       if (a[p] <= v) break;
@@ -139,15 +285,15 @@ class TimerHeap {
     a[i] = v;
   }
   peek() {
-    return this.a.length ? this.a[0] : Infinity;
+    return this.n ? this.a[0] : Infinity;
   }
   pop(): number {
     const a = this.a;
     const top = a[0];
-    const last = a.pop()!;
-    if (a.length) {
+    const last = a[--this.n];
+    const n = this.n;
+    if (n) {
       let i = 0;
-      const n = a.length;
       for (;;) {
         let c = 2 * i + 1;
         if (c >= n) break;
@@ -162,59 +308,191 @@ class TimerHeap {
   }
 }
 
+/** danh sách chờ theo ô bằng danh sách liên kết trong mảng kiểu số (không cấp phát mảng mỗi lần chờ) */
+export class CellWaiters {
+  head: Int32Array;
+  val = new Int32Array(256);
+  next = new Int32Array(256);
+  private freeTop = -1;
+  private top = 0;
+  constructor(n: number) {
+    this.head = new Int32Array(n).fill(-1);
+  }
+  has(c: number) {
+    return this.head[c] >= 0;
+  }
+  add(c: number, h: number) {
+    // khử trùng lặp (danh sách mỗi ô thường 1–4 phần tử) → không phình khi một kẻ chờ bị đánh thức đường khác rồi chờ lại
+    for (let i = this.head[c]; i >= 0; i = this.next[i]) if (this.val[i] === h) return;
+    let i = this.freeTop;
+    if (i >= 0) this.freeTop = this.next[i];
+    else {
+      i = this.top++;
+      if (i >= this.val.length) {
+        this.val = grow(this.val, i + 1);
+        this.next = grow(this.next, i + 1);
+      }
+    }
+    this.val[i] = h;
+    this.next[i] = this.head[c];
+    this.head[c] = i;
+  }
+  /** lấy cả danh sách của ô c ra (trả nút đầu, −1 nếu rỗng); gọi `release` cho từng nút sau khi đọc */
+  take(c: number) {
+    const h = this.head[c];
+    this.head[c] = -1;
+    return h;
+  }
+  release(i: number) {
+    const n = this.next[i];
+    this.next[i] = this.freeTop;
+    this.freeTop = i;
+    return n;
+  }
+  clear() {
+    this.head.fill(-1);
+    this.freeTop = -1;
+    this.top = 0;
+  }
+}
+
+/** hàng đợi vòng của kho (FIFO) */
+export interface ChestQ {
+  item: Uint8Array;
+  born: Int32Array;
+  head: number;
+  n: number;
+}
+
 export class FactorySim {
   readonly W: number;
   readonly H: number;
+  /** số ô */
+  readonly N: number;
   readonly noSleep: boolean;
+  readonly ruleset: 1 | 2;
+  readonly trace: boolean;
+  readonly checkTopo: boolean;
+  gridPower: boolean;
   tick = 0;
   /** 1 = xây được */
   readonly land: Uint8Array;
+  /** địa hình (bộ luật 2): cao độ bậc, cờ (TER), cạnh dốc (bit hướng) */
+  readonly height: Uint8Array;
+  readonly tflags: Uint8Array;
+  readonly ramp: Uint8Array;
+  /** bit d: món được đi từ ô này sang ô kề theo hướng d (cùng cao độ, hoặc cạnh dốc chênh 1) — suy từ địa hình */
+  edge: Uint8Array;
+  /** chiếm chỗ ngầm theo trục (bit 0 Đông–Tây, bit 1 Bắc–Nam) / cao độ mặt cầu phía trên ô (−1 = không có cầu) */
+  under: Uint8Array;
+  deck: Int8Array;
   /** ô → id thực thể (−1 trống) */
   readonly cell: Int32Array;
   limits: Partial<Record<ToolKey, number>> = {};
-  /** số món bị mất (gỡ băng / máy đang chứa hàng) */
+  /** số món bị mất (gỡ băng / máy đang chứa hàng / tay đang mang / thu hồi khi gỡ cặp) */
   lost = 0;
   /** số lần dựng lại cấu trúc băng */
   rebuilds = 0;
+  /** bộ đếm dòng toàn xưởng (bảo toàn): món nguồn đã nhả / nguyên liệu máy đã trừ / thành phẩm máy đã ra / món bến đã nhận */
+  nCreated = 0;
+  nConsumed = 0;
+  nProduced = 0;
+  nDelivered = 0;
+  /** lịch tuyệt đối (nguồn xung / bến theo vé) — dữ liệu màn */
+  scheds: Schedule[] = [];
+  /** bảng tra "tick mod period → còn bao nhiêu tick tới sự kiện kế (0 = đúng sự kiện)" của từng lịch */
+  schedNext: Int32Array[] = [];
+  /** lệnh lịch màn (vd. gió đổi 80 → 40 W), áp dụng đầu tick — KHÔNG ghi nhật ký người chơi (là một phần trạng thái đầu) */
+  script: LogEntry[] = [];
+  private scriptAt = 0;
 
   // ── thực thể (SoA) ──
   maxId = 0;
-  private free: number[] = [];
+  free: number[] = [];
   kind = new Uint8Array(64);
   dir = new Uint8Array(64);
   ex = new Int16Array(64);
   ey = new Int16Array(64);
   p0 = new Int32Array(64);
   p1 = new Int32Array(64);
+  p2 = new Int32Array(64);
   locked = new Uint8Array(64);
   bufA = new Int32Array(64);
   bufB = new Int32Array(64);
   outN = new Int32Array(64);
+  /** đồng sản phẩm (đầu ra phụ, bên phải) */
+  outB = new Int32Array(64);
+  /** tick xong mẻ / tick nguồn tới hạn / tick tay quay xong / tick sự kiện lịch kế; −1 rảnh; −2 mẻ đang dừng vì mất điện */
   finish = new Int32Array(64);
   rr = new Uint8Array(64);
+  /** món đang giữ (bộ chia / tay gắp) */
   held = new Uint8Array(64);
-  /** mẻ đã xong (máy) / món đã nhả (nguồn) / món đã nhận (bến) — tích luỹ */
+  /** mẻ đã xong (máy) / món đã nhả (nguồn) / món đã nhận (bến) / lần chia (bộ chia) / lần thả (tay) — tích luỹ */
   crafts = new Int32Array(64);
+  /** tay gắp: trạng thái INS_ST */
+  iSt = new Uint8Array(64);
+  /** tay gắp: hình học hợp lệ (ô trung gian của tay dài trống / băng) — tính khi dựng cấu trúc */
+  insValid = new Uint8Array(64);
+  /** máy (bộ luật 2): công còn lại của mẻ (đơn vị = tick · Q), tick đã hạch toán tới, tỷ lệ cấp đang dùng s ∈ [0, Q] */
+  wRem = new Int32Array(64);
+  wLast = new Int32Array(64);
+  wRate = new Int32Array(64);
+  /** thành phần điện của máy / cột / nguồn (−1 = không nối) */
+  comp = new Int32Array(64);
+  /** nguồn xung: lần phát hụt; bến theo vé: vé trống */
+  cnt2 = new Int32Array(64);
+  /** bến theo vé: tick vé gần nhất đã tới / tick vé gần nhất đã dùng */
+  tkPrev = new Int32Array(64);
+  tkLast = new Int32Array(64);
+  /** tick xuất phát của món đang giữ (bộ chia / tay) */
+  heldBorn = new Int32Array(64);
+  /** nguồn: tick phát món đầu; bến: tick nhận món đầu (−1 chưa có) */
+  firstAt = new Int32Array(64);
+  /** bộ đếm lý do (máy / tay): lý do hiện tại, từ tick, số tick tích luỹ theo lý do (Float64, mỗi thực thể N_REASON ô) */
+  reason = new Uint8Array(64);
+  since = new Int32Array(64);
+  racc = new Float64Array(64 * N_REASON);
+  /** tick xuất phát của nguyên liệu / thành phẩm trong máy (chỉ khi trace) */
+  mBorn = new Int32Array(64 * MB);
   /** bến: số món nhận theo loại (id · ITEM_COUNT + loại) */
   got = new Int32Array(64 * ITEM_COUNT);
-  private chest = new Map<number, number[]>();
+  chest = new Map<number, ChestQ>();
+  /** histogram độ trễ của bến (trace) */
+  lat = new Map<number, Int32Array>();
+  /** chỉ ghi độ trễ cho món xuất phát trong [latFrom, latTo) (nhóm đo của bản chấm) */
+  latFrom = 0;
+  latTo = 2147483647;
 
-  // ── đoạn băng (dựng lại khi đổi cấu trúc) ──
+  // ── đoạn băng (topo.ts dựng / dựng lại tăng dần) ──
+  /** số id đoạn đã cấp (id < segN; id trống có segAlive = 0) */
   segN = 0;
+  segFree: number[] = [];
   segOf: Int32Array;
   /** chỉ số ô trong đoạn (0 = đầu vào) */
   segIdx: Int32Array;
   /** hướng món đi VÀO ô (khác hướng băng = ô cua) */
   entry: Uint8Array;
-  /** ô đầu đoạn: mặt nạ các hướng đi vào được (bit = hướng) — ≥ 2 bit = chỗ gộp */
+  /** ô đầu đoạn: mặt nạ cổng vào (bộ luật 1: bit = hướng đi; bộ luật 2: bit = hướng·2 + (tay dài)) — ≥ 2 bit = chỗ gộp */
   headIn: Uint8Array;
-  /** chỗ gộp: hướng được ưu tiên kế tiếp (luân phiên kiểu khoá kéo) — giữ theo ô qua các lần dựng lại */
+  /** chỗ gộp: cổng được ưu tiên kế tiếp (luân phiên kiểu khoá kéo) — giữ theo ô qua các lần dựng lại */
   headRr: Uint8Array;
+  /** phân loại ô (topo.ts): nối tiếp ô trước trong cùng đoạn / ô trước / ô lấy của tay gắp (ép làm đuôi đoạn) */
+  isCont: Uint8Array;
+  pred: Int32Array;
+  tailF: Uint8Array;
+  /** khoá đoạn → id (−1) */
+  segAtKey: Int32Array;
+  segKey = new Int32Array(0);
+  segAlive = new Uint8Array(0);
   segStart = new Int32Array(0);
   segTiles = new Int32Array(0);
+  /** ô của từng đoạn theo thứ tự từ đầu vào; ô ẩn trong lòng hầm / cầu mã hoá −(ô + 1) */
   tileList = new Int32Array(0);
+  tileTop = 0;
+  tileGarbage = 0;
   segOut = new Int32Array(0);
   segLen = new Int32Array(0);
+  segSpd = new Int32Array(0);
   rbOff = new Int32Array(0);
   rbCap = new Int32Array(0);
   rbHead = new Int32Array(0);
@@ -227,25 +505,53 @@ export class FactorySim {
   segDone = new Int32Array(0);
   /** số món đã ra khỏi đầu ra của đoạn (tích luỹ — đo thông lượng) */
   segOutCnt = new Int32Array(0);
+  rbTop = 0;
+  rbGarbage = 0;
   gap = new Int32Array(0);
   itm = new Uint8Array(0);
   mv = new Uint8Array(0);
+  born = new Int32Array(0);
+
+  // ── dựng lại cấu trúc ──
+  topoDirty = true;
+  /** dựng lại toàn bộ ở lần tới (lần đầu, nạp ảnh chụp) */
+  topoFull = true;
+  dirtyList: number[] = [];
+  dirtyMark: Uint8Array;
+  /** món chờ đặt vào đoạn mới ở lần dựng lại kế (nạp ảnh chụp) */
+  pendingItems: number[] | null = null;
+  powDirty = true;
+
+  // ── điện (power.ts) ──
+  compN = 0;
+  compS = new Int32Array(0);
+  compD = new Int32Array(0);
+  compRate = new Int32Array(0);
+  compPoles = new Int32Array(0);
+  compUsers = new Int32Array(0);
+  compGens = new Int32Array(0);
+  /** năng lượng: Σ D·s tích luỹ (J = giá trị / (Q · TPS)), tick đã hạch toán tới, Σ D·s hiện tại */
+  energyAcc = 0;
+  energyLast = 0;
+  energyDs = 0;
 
   // ── lập lịch ──
-  private topoDirty = true;
-  private phase = 0;
-  private curE = -1;
-  private curS = -1;
-  private eHeap = new MinHeap();
-  private sHeap = new MinHeap();
-  private eInCur = new Uint8Array(64);
-  private sInCur = new Uint8Array(0);
-  private eNext: number[] = [];
-  private sNext: number[] = [];
-  private eInNext = new Uint8Array(64);
-  private sInNext = new Uint8Array(0);
-  private timers = new TimerHeap();
-  private waiters = new Map<number, number[]>();
+  phase = 0;
+  curE = -1;
+  curK = -1;
+  eHeap = new MinHeap();
+  sHeap = new MinHeap();
+  eInCur = new Uint8Array(64);
+  sInCurK: Uint8Array;
+  eNext: number[] = [];
+  sNext: number[] = [];
+  eInNext = new Uint8Array(64);
+  sInNextK: Uint8Array;
+  timers = new TimerHeap();
+  /** chờ "ô có chỗ" (h ≥ 0: thực thể, h < 0: đoạn có khoá −h − 1) */
+  waiters: CellWaiters;
+  /** chờ "ô có món" (tay gắp ở ô lấy) */
+  pickWaiters: CellWaiters;
   private pending: Command[] = [];
   /** nhật ký lệnh đã áp dụng (phát lại) */
   readonly log: LogEntry[] = [];
@@ -254,18 +560,43 @@ export class FactorySim {
   /** số thực thể / đoạn đã xử lý ở tick vừa chạy (đo hiệu quả ngủ) */
   workE = 0;
   workS = 0;
+  /** thời gian dựng lại cấu trúc gần nhất (ms) và số ô / đoạn đã dựng lại */
+  topoMs = 0;
+  topoCells = 0;
+  topoSegs = 0;
 
   constructor(W: number, H: number, opts: SimOptions = {}) {
     this.W = W;
     this.H = H;
+    const N = W * H;
+    this.N = N;
     this.noSleep = !!opts.noSleep;
-    this.land = new Uint8Array(W * H).fill(1);
-    this.cell = new Int32Array(W * H).fill(-1);
-    this.segOf = new Int32Array(W * H).fill(-1);
-    this.segIdx = new Int32Array(W * H);
-    this.entry = new Uint8Array(W * H);
-    this.headIn = new Uint8Array(W * H);
-    this.headRr = new Uint8Array(W * H);
+    this.ruleset = opts.ruleset ?? 1;
+    this.trace = this.ruleset === 2 && !!opts.trace;
+    this.gridPower = this.ruleset === 2 && !!opts.gridPower;
+    this.checkTopo = !!opts.checkTopo;
+    this.land = new Uint8Array(N).fill(1);
+    this.height = new Uint8Array(N);
+    this.tflags = new Uint8Array(N);
+    this.ramp = new Uint8Array(N);
+    this.edge = new Uint8Array(N).fill(15);
+    this.under = new Uint8Array(N);
+    this.deck = new Int8Array(N).fill(-1);
+    this.cell = new Int32Array(N).fill(-1);
+    this.segOf = new Int32Array(N).fill(-1);
+    this.segIdx = new Int32Array(N);
+    this.entry = new Uint8Array(N);
+    this.headIn = new Uint8Array(N);
+    this.headRr = new Uint8Array(N);
+    this.isCont = new Uint8Array(N);
+    this.pred = new Int32Array(N).fill(-1);
+    this.tailF = new Uint8Array(N);
+    this.segAtKey = new Int32Array(2 * N).fill(-1);
+    this.sInCurK = new Uint8Array(2 * N);
+    this.sInNextK = new Uint8Array(2 * N);
+    this.dirtyMark = new Uint8Array(N);
+    this.waiters = new CellWaiters(N);
+    this.pickWaiters = new CellWaiters(N);
   }
 
   // ───────────── tiện ích ô ─────────────
@@ -279,21 +610,132 @@ export class FactorySim {
     const y = ((c / this.W) | 0) + DY[d];
     return this.idx(x, y);
   }
+  /** ô cách c đúng k bước theo hướng d (−1 ngoài lưới) */
+  nbk(c: number, d: number, k: number) {
+    const x = (c % this.W) + DX[d] * k;
+    const y = ((c / this.W) | 0) + DY[d] * k;
+    return this.idx(x, y);
+  }
+  /** ô kề theo hướng d nếu món đi qua được cạnh đó (địa hình) — −1 nếu không */
+  outCell(c: number, d: number) {
+    if (!((this.edge[c] >> d) & 1)) return -1;
+    return this.nb(c, d);
+  }
   entAt(x: number, y: number) {
     const c = this.idx(x, y);
     return c < 0 ? -1 : this.cell[c];
   }
-  private cellOf(e: number) {
+  cellOf(e: number) {
     return this.ey[e] * this.W + this.ex[e];
   }
-  /** các ô mà thực thể e đẩy hàng vào (băng / máy / nguồn / kho: phía trước; bộ chia: trái, trước, phải) */
+  /** tốc độ (đơn vị con / tick) của ô kiểu băng */
+  cellSpeed(e: number) {
+    if (this.ruleset === 1 || this.kind[e] !== KIND.BELT) return BELT_SPEED;
+    return BELT_SPEEDS[this.p0[e] & 1];
+  }
+  /** các ô mà thực thể e đẩy hàng vào (băng / máy / nguồn / kho: phía trước; bộ chia: trái, trước, phải; máy đồng sản phẩm: + phải) */
   outCells(e: number): number[] {
     const k = this.kind[e];
     const c = this.cellOf(e);
     const d = this.dir[e];
-    if (k === KIND.SPLIT) return [this.nb(c, (d + 3) & 3), this.nb(c, d), this.nb(c, (d + 1) & 3)];
-    if (k === KIND.SINK) return [];
-    return [this.nb(c, d)];
+    if (k === KIND.SPLIT) return [this.outCell(c, (d + 3) & 3), this.outCell(c, d), this.outCell(c, (d + 1) & 3)];
+    if (k === KIND.SINK || k === KIND.INSERTER || k === KIND.POLE || k === KIND.GEN) return [];
+    if (isPairKind(k) && this.p0[e] === 0) return [];
+    if (k === KIND.MACHINE && RECIPES[this.p0[e]]?.out2) return [this.outCell(c, d), this.outCell(c, (d + 1) & 3)];
+    return [this.outCell(c, d)];
+  }
+  /** thực thể f (ở ô n) đẩy hàng vào ô kề c theo hướng đi `travel` không (đúng như outCells, không cấp phát) */
+  pushesInto(f: number, n: number, travel: number): boolean {
+    if (!((this.edge[n] >> travel) & 1)) return false;
+    const k = this.kind[f];
+    const d = this.dir[f];
+    switch (k) {
+      case KIND.BELT:
+      case KIND.SOURCE:
+      case KIND.CHEST:
+        return d === travel;
+      case KIND.SPLIT:
+        return travel !== opposite(d);
+      case KIND.MACHINE:
+        return d === travel || (!!RECIPES[this.p0[f]]?.out2 && ((d + 1) & 3) === travel);
+      case KIND.TUNNEL:
+      case KIND.BRIDGE:
+        return this.p0[f] === 1 && d === travel;
+    }
+    return false;
+  }
+
+  /** đặt địa hình một ô (dựng màn, trước khi đặt công trình) */
+  setTerrain(x: number, y: number, t: { h?: number; water?: boolean; noBore?: boolean; land?: boolean; ramp?: number; slot?: boolean }) {
+    const c = this.idx(x, y);
+    if (c < 0) return;
+    if (t.h !== undefined) this.height[c] = t.h;
+    if (t.water !== undefined) this.tflags[c] = t.water ? this.tflags[c] | TER.WATER : this.tflags[c] & ~TER.WATER;
+    if (t.noBore !== undefined) this.tflags[c] = t.noBore ? this.tflags[c] | TER.NOBORE : this.tflags[c] & ~TER.NOBORE;
+    if (t.slot !== undefined) this.tflags[c] = t.slot ? this.tflags[c] | TER.SLOT : this.tflags[c] & ~TER.SLOT;
+    if (t.land !== undefined) this.land[c] = t.land ? 1 : 0;
+    if (t.water) this.land[c] = 0;
+    if (t.ramp !== undefined) this.ramp[c] = t.ramp & 15;
+    this.computeEdges();
+    this.topoDirty = this.topoFull = true;
+    this.powDirty = true;
+  }
+  /** cạnh dốc giữa ô (x, y) và ô kề hướng d (cả hai phía) */
+  setRamp(x: number, y: number, d: number) {
+    const c = this.idx(x, y);
+    const n = c < 0 ? -1 : this.nb(c, d);
+    if (n < 0) return;
+    this.ramp[c] |= 1 << d;
+    this.ramp[n] |= 1 << opposite(d);
+    this.computeEdges();
+    this.topoDirty = this.topoFull = true;
+  }
+  computeEdges() {
+    if (this.ruleset === 1) return;
+    for (let c = 0; c < this.N; c++) {
+      let m = 0;
+      for (let d = 0; d < 4; d++) {
+        const n = this.nb(c, d);
+        if (n < 0) continue;
+        const dh = this.height[n] - this.height[c];
+        if (dh === 0 || ((dh === 1 || dh === -1) && (this.ramp[c] >> d) & 1)) m |= 1 << d;
+      }
+      this.edge[c] = m;
+    }
+  }
+
+  /** đặt bảng lịch (dữ liệu màn) */
+  setSchedules(s: Schedule[]) {
+    this.scheds = s.map((x) => ({ period: x.period, phases: [...x.phases] }));
+    this.schedNext = this.scheds.map((x) => {
+      const P = Math.max(1, x.period);
+      const hit = new Uint8Array(P);
+      for (const p of x.phases) hit[((p % P) + P) % P] = 1;
+      const nx = new Int32Array(P).fill(-1);
+      // khoảng tới sự kiện kế (≥ 0), vòng qua chu kỳ
+      let any = false;
+      for (let i = 0; i < P; i++) if (hit[i]) any = true;
+      if (!any) return nx;
+      for (let r = 0; r < P; r++) {
+        let k = 0;
+        while (!hit[(r + k) % P]) k++;
+        nx[r] = k;
+      }
+      return nx;
+    });
+  }
+  /** tick sự kiện kế ≥ t của lịch i (−1 nếu lịch rỗng) */
+  nextEvent(i: number, t: number) {
+    const s = this.scheds[i];
+    const nx = this.schedNext[i];
+    if (!s || !nx) return -1;
+    const k = nx[t % s.period];
+    return k < 0 ? -1 : t + k;
+  }
+  isEvent(i: number, t: number) {
+    const s = this.scheds[i];
+    const nx = this.schedNext[i];
+    return !!s && !!nx && nx[t % s.period] === 0;
   }
 
   // ───────────── lệnh ─────────────
@@ -308,19 +750,162 @@ export class FactorySim {
     return this.apply(cmd);
   }
 
+  /** kiểm tra lệnh mà KHÔNG áp dụng (bóng ma / xem trước) — chỉ lệnh đơn */
+  check(cmd: Command): CmdResult {
+    return this.validate(cmd);
+  }
+
   /** đặt sẵn một món lên ô băng (x, y), cách mép ra của ô `o` đơn vị con (dựng màn) */
   seed(x: number, y: number, item: number, o = SUB / 2) {
     const c = this.idx(x, y);
     if (c < 0 || this.cell[c] < 0 || this.kind[this.cell[c]] !== KIND.BELT) return false;
-    if (this.topoDirty) this.rebuild();
-    const items = this.collectItems();
-    items.push(c, o, item);
-    this.rebuild(items);
+    if (this.topoDirty) rebuildTopo(this);
+    const s = this.segOf[c];
+    if (s < 0) return false;
+    const items = this.collectSegItems(s, []);
+    items.push(c, o, item, 0);
+    this.resetSegItems(s);
+    this.placeItems(items);
+    this.rebuilds++;
     return true;
+  }
+
+  private ok(applied = 1): CmdResult {
+    return { ok: true, applied };
+  }
+  private fail(err: CmdError): CmdResult {
+    return { ok: false, applied: 0, err };
+  }
+
+  /** kiểm tra một lệnh đơn (không đổi trạng thái); trả ok = true nếu sẽ áp dụng được */
+  validate(cmd: Command): CmdResult {
+    if (cmd.k === "batch") return this.fail("param");
+    if ((cmd.k === "pair" || cmd.k === "config") && this.ruleset === 1) return this.fail("ruleset");
+    const c = this.idx(cmd.x, cmd.y);
+    if (c < 0) return this.fail("bounds");
+    const e = this.cell[c];
+    if (cmd.k === "remove") {
+      if (e < 0) return this.fail("empty");
+      if (this.locked[e]) return this.fail("locked");
+      if (isPairKind(this.kind[e])) {
+        const o = this.cell[this.p1[e]];
+        if (o >= 0 && this.locked[o]) return this.fail("locked");
+      }
+      return this.ok();
+    }
+    if (cmd.k === "param") return e < 0 ? this.fail("empty") : this.ok();
+    if (cmd.k === "config") {
+      // người chơi chỉ cấu hình: tay gắp — món lọc (p1); bộ chia — chế độ (p0) + cấu hình (p1)
+      if (e < 0) return this.fail("empty");
+      if (this.locked[e]) return this.fail("locked");
+      const k = this.kind[e];
+      if (k === KIND.INSERTER) return this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+      if (k === KIND.SPLIT) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+      return this.fail("param");
+    }
+    if (cmd.k === "rotate") {
+      if (e < 0) return this.fail("empty");
+      if (this.locked[e]) return this.fail("locked");
+      if (this.ruleset === 2) {
+        if (isPairKind(this.kind[e])) return this.fail("pair");
+        const nd = cmd.dir ?? (((this.dir[e] + 1) & 3) as Dir);
+        if (this.kind[e] === KIND.INSERTER) {
+          const g = this.insGeomErr(c, nd, this.p0[e]);
+          if (g) return this.fail(g);
+        }
+      }
+      return this.ok();
+    }
+    if (cmd.k === "pair") {
+      const r = checkPair(this, cmd.kind, cmd.x, cmd.y, cmd.dir, cmd.len);
+      if (!r.ok) return this.fail(r.err!);
+      if (!cmd.locked) {
+        const key = toolKey(cmd.kind, 0);
+        const lim = this.limits[key];
+        if (lim !== undefined && this.countTool(key) + 2 > lim) return this.fail("limit");
+      }
+      return this.ok(2);
+    }
+    // place
+    if (this.ruleset === 1 && !KINDS_V1.includes(cmd.kind)) return this.fail("ruleset");
+    if (this.ruleset === 2 && isPairKind(cmd.kind)) return this.fail("pair");
+    if (!this.land[c]) return this.fail("water");
+    if (this.ruleset === 2 && this.tflags[c] & TER.SLOT && cmd.kind !== KIND.INSERTER) return this.fail("slot");
+    if (e >= 0) {
+      if (cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) {
+        if (this.locked[e]) return this.fail("locked");
+        return this.ok(this.dir[e] === cmd.dir && (this.ruleset === 1 || (cmd.p0 ?? 0) === this.p0[e]) ? 0 : 1);
+      }
+      return this.fail("occupied");
+    }
+    if (this.ruleset === 2) {
+      if (this.deck[c] >= 0 && this.height[c] >= this.deck[c]) return this.fail("clearance");
+      const p0 = cmd.p0 ?? (cmd.kind === KIND.CHEST ? CHEST_CAP : 0);
+      if (!this.validParams(cmd.kind, p0, cmd.p1 ?? 0, cmd.p2 ?? 0)) return this.fail("param");
+      if (cmd.kind === KIND.INSERTER) {
+        const g = this.insGeomErr(c, cmd.dir, p0);
+        if (g) return this.fail(g);
+      }
+    }
+    const p0 = cmd.p0 ?? (cmd.kind === KIND.CHEST ? CHEST_CAP : 0);
+    if (!cmd.locked) {
+      const key = toolKey(cmd.kind, p0);
+      const lim = this.limits[key];
+      if (lim !== undefined && this.countTool(key) >= lim) return this.fail("limit");
+    }
+    return this.ok();
+  }
+
+  /** tham số hợp lệ theo loại (bộ luật 2) */
+  validParams(kind: number, p0: number, p1: number, p2: number): boolean {
+    if (this.ruleset === 1) return true;
+    switch (kind) {
+      case KIND.BELT:
+        return p0 === 0 || p0 === 1;
+      case KIND.MACHINE:
+        return !!RECIPES[p0];
+      case KIND.INSERTER:
+        return p0 >= 0 && p0 <= 2 && p1 >= 0 && p1 < ITEM_COUNT;
+      case KIND.SPLIT:
+        if (p0 === SPLIT_MODE.RR) return true;
+        if (p0 === SPLIT_MODE.PRIORITY) return p1 >= 0 && p1 <= 2;
+        if (p0 === SPLIT_MODE.FILTER) return (p1 & 3) <= 2 && p1 >> 2 > 0 && p1 >> 2 < ITEM_COUNT;
+        return false;
+      case KIND.SOURCE:
+      case KIND.SINK:
+        return p2 === 0 || !!this.scheds[p2 - 1];
+      case KIND.CHEST:
+        return p0 >= 0;
+      case KIND.GEN:
+        return p0 >= 0;
+    }
+    return true;
+  }
+
+  /** lỗi hình học tay gắp: hai đầu trong lưới, bản lề + ô lấy + ô thả (+ ô trung gian tay dài) cùng cao độ */
+  insGeomErr(c: number, d: number, variant: number): CmdError | null {
+    const r = INS_REACH[variant] ?? 1;
+    const h = this.height[c];
+    for (let k = -r; k <= r; k++) {
+      if (k === 0) continue;
+      const n = this.nbk(c, d, k);
+      if (n < 0) return "bounds";
+      if (this.height[n] !== h) return "height";
+    }
+    return null;
   }
 
   private apply(cmd: Command): CmdResult {
     if (cmd.k === "batch") {
+      if (cmd.atomic) {
+        // nguyên tử: chạy thử trên bản sao chỉ-bố-cục (không món, không cấu trúc) — kiểm tra chỉ phụ thuộc bố cục + địa hình, nên lần
+        // áp thật cho cùng kết quả từng lệnh; một lệnh hỏng → không áp gì (trạng thái thật không bị chạm)
+        const probe = this.layoutProbe();
+        for (let i = 0; i < cmd.cmds.length; i++) {
+          const r = probe.apply(cmd.cmds[i]);
+          if (!r.ok) return { ok: false, applied: 0, err: r.err, at: i };
+        }
+      }
       let applied = 0;
       let err: CmdError | undefined;
       for (const c of cmd.cmds) {
@@ -330,53 +915,92 @@ export class FactorySim {
       }
       return { ok: !err, applied, err };
     }
+    const v = this.validate(cmd);
+    if (!v.ok || v.applied === 0) return v;
     const c = this.idx(cmd.x, cmd.y);
-    if (c < 0) return { ok: false, applied: 0, err: "bounds" };
     const e = this.cell[c];
-    if (cmd.k === "remove") {
-      if (e < 0) return { ok: false, applied: 0, err: "empty" };
-      if (this.locked[e]) return { ok: false, applied: 0, err: "locked" };
-      this.destroy(e);
-      return { ok: true, applied: 1 };
-    }
-    if (cmd.k === "param") {
-      if (e < 0) return { ok: false, applied: 0, err: "empty" };
-      if (cmd.p0 !== undefined) this.p0[e] = cmd.p0;
-      if (cmd.p1 !== undefined) this.p1[e] = cmd.p1;
-      this.wakeEnt(e);
-      return { ok: true, applied: 1 };
-    }
-    if (cmd.k === "rotate") {
-      if (e < 0) return { ok: false, applied: 0, err: "empty" };
-      if (this.locked[e]) return { ok: false, applied: 0, err: "locked" };
-      const nd = cmd.dir ?? (((this.dir[e] + 1) & 3) as Dir);
-      if (nd === this.dir[e]) return { ok: true, applied: 0 };
-      this.dir[e] = nd;
-      this.topoDirty = true;
-      this.wakeEnt(e);
-      return { ok: true, applied: 1 };
-    }
-    // place
-    if (!this.land[c]) return { ok: false, applied: 0, err: "water" };
-    if (e >= 0) {
-      // băng đè băng = đổi hướng (kéo tuyến qua băng cũ)
-      if (cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) {
-        if (this.locked[e]) return { ok: false, applied: 0, err: "locked" };
-        if (this.dir[e] === cmd.dir) return { ok: true, applied: 0 };
-        this.dir[e] = cmd.dir;
-        this.topoDirty = true;
-        return { ok: true, applied: 1 };
+    switch (cmd.k) {
+      case "remove":
+        if (isPairKind(this.kind[e])) {
+          const o = this.cell[this.p1[e]];
+          this.destroy(e);
+          if (o >= 0) this.destroy(o);
+          return this.ok(2);
+        }
+        this.destroy(e);
+        return this.ok();
+      case "param":
+      case "config": {
+        if (this.ruleset === 2) this.touchEnt(e);
+        if (cmd.p0 !== undefined && !(cmd.k === "config" && this.kind[e] === KIND.INSERTER)) this.p0[e] = cmd.p0;
+        if (cmd.p1 !== undefined) this.p1[e] = cmd.p1;
+        if (cmd.k === "param" && cmd.p2 !== undefined) this.p2[e] = cmd.p2;
+        if (this.ruleset === 2) {
+          this.touchEnt(e);
+          this.topoDirty = true;
+          this.powDirty = true;
+          this.reschedule(e);
+        }
+        this.wakeEnt(e);
+        return this.ok();
       }
-      return { ok: false, applied: 0, err: "occupied" };
+      case "rotate": {
+        const nd = cmd.dir ?? (((this.dir[e] + 1) & 3) as Dir);
+        if (nd === this.dir[e]) return this.ok(0);
+        this.touchEnt(e);
+        this.dir[e] = nd;
+        this.touchEnt(e);
+        this.topoDirty = true;
+        this.wakeEnt(e);
+        return this.ok();
+      }
+      case "pair": {
+        const r = checkPair(this, cmd.kind, cmd.x, cmd.y, cmd.dir, cmd.len);
+        const cx = this.idx(r.ex!, r.ey!);
+        const a = this.create(c, cmd.kind, cmd.dir, 0, cx, !!cmd.locked, undefined, cmd.len);
+        const b = this.create(cx, cmd.kind, cmd.dir, 1, c, !!cmd.locked, undefined, cmd.len);
+        this.markPairSpan(a, true);
+        void b;
+        return this.ok(2);
+      }
+      case "place": {
+        if (e >= 0) {
+          // băng đè băng = đổi hướng (kéo tuyến qua băng cũ); bộ luật 2: cũng đổi bậc tốc độ
+          this.touchEnt(e);
+          this.dir[e] = cmd.dir;
+          if (this.ruleset === 2) this.p0[e] = cmd.p0 ?? 0;
+          this.touchEnt(e);
+          this.topoDirty = true;
+          return this.ok();
+        }
+        const p0 = cmd.p0 ?? (cmd.kind === KIND.CHEST ? CHEST_CAP : 0);
+        this.create(c, cmd.kind, cmd.dir, p0, cmd.p1 ?? 0, !!cmd.locked, undefined, cmd.p2 ?? 0);
+        return this.ok();
+      }
     }
-    const p0 = cmd.p0 ?? (cmd.kind === KIND.CHEST ? CHEST_CAP : 0);
-    if (!cmd.locked) {
-      const key = toolKey(cmd.kind, p0);
-      const lim = this.limits[key];
-      if (lim !== undefined && this.countTool(key) >= lim) return { ok: false, applied: 0, err: "limit" };
-    }
-    this.create(c, cmd.kind, cmd.dir, p0, cmd.p1 ?? 0, !!cmd.locked);
-    return { ok: true, applied: 1 };
+    return this.fail("param");
+  }
+
+  /**
+   * Bản sao CHỈ BỐ CỤC để kiểm lệnh (batch nguyên tử, xem trước blueprint): địa hình, lịch, giới hạn, thực thể cùng id / tham số, dải
+   * ngầm / mặt cầu — không món, không cấu trúc đoạn, không điện. O(số thực thể + số ô), không chạm trạng thái thật.
+   */
+  layoutProbe(): FactorySim {
+    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower });
+    p.land.set(this.land);
+    p.height.set(this.height);
+    p.tflags.set(this.tflags);
+    p.ramp.set(this.ramp);
+    p.edge.set(this.edge);
+    p.under.set(this.under);
+    p.deck.set(this.deck);
+    p.tick = this.tick;
+    if (this.scheds.length) p.setSchedules(this.scheds);
+    p.limits = { ...this.limits };
+    for (let e = 0; e < this.maxId; e++) if (this.kind[e]) p.create(this.cellOf(e), this.kind[e], this.dir[e], this.p0[e], this.p1[e], !!this.locked[e], e, this.p2[e]);
+    p.maxId = this.maxId;
+    p.free = [...this.free];
+    return p;
   }
 
   /** số thực thể người chơi đặt (không khoá) theo công cụ */
@@ -394,21 +1018,39 @@ export class FactorySim {
     this.ey = grow(this.ey, n);
     this.p0 = grow(this.p0, n);
     this.p1 = grow(this.p1, n);
+    this.p2 = grow(this.p2, n);
     this.locked = grow(this.locked, n);
     this.bufA = grow(this.bufA, n);
     this.bufB = grow(this.bufB, n);
     this.outN = grow(this.outN, n);
+    this.outB = grow(this.outB, n);
     this.finish = grow(this.finish, n);
     this.rr = grow(this.rr, n);
     this.held = grow(this.held, n);
     this.crafts = grow(this.crafts, n);
+    this.iSt = grow(this.iSt, n);
+    this.insValid = grow(this.insValid, n);
+    this.wRem = grow(this.wRem, n);
+    this.wLast = grow(this.wLast, n);
+    this.wRate = grow(this.wRate, n);
+    this.comp = grow(this.comp, n);
+    this.cnt2 = grow(this.cnt2, n);
+    this.tkPrev = grow(this.tkPrev, n);
+    this.tkLast = grow(this.tkLast, n);
+    this.heldBorn = grow(this.heldBorn, n);
+    this.firstAt = grow(this.firstAt, n);
+    this.reason = grow(this.reason, n);
+    this.since = grow(this.since, n);
     this.eInCur = grow(this.eInCur, n);
     this.eInNext = grow(this.eInNext, n);
-    this.got = grow(this.got, this.kind.length * ITEM_COUNT);
+    const L = this.kind.length;
+    this.racc = grow(this.racc, L * N_REASON);
+    this.mBorn = grow(this.mBorn, L * MB);
+    this.got = grow(this.got, L * ITEM_COUNT);
   }
 
-  private create(c: number, kind: number, dir: number, p0: number, p1: number, locked: boolean, id?: number) {
-    // id tất định: tái dùng id trống gần nhất (ngăn xếp), không thì id mới
+  /** tạo thực thể (đã kiểm tra) — id tất định: tái dùng id trống gần nhất (ngăn xếp), không thì id mới */
+  create(c: number, kind: number, dir: number, p0: number, p1: number, locked: boolean, id?: number, p2 = 0) {
     const e = id ?? (this.free.length ? this.free.pop()! : this.maxId++);
     this.ensureEnt(Math.max(e, this.maxId) + 1);
     this.kind[e] = kind;
@@ -417,42 +1059,123 @@ export class FactorySim {
     this.ey[e] = (c / this.W) | 0;
     this.p0[e] = p0;
     this.p1[e] = p1;
+    this.p2[e] = p2;
     this.locked[e] = locked ? 1 : 0;
     this.bufA[e] = 0;
     this.bufB[e] = 0;
     this.outN[e] = 0;
+    this.outB[e] = 0;
     this.finish[e] = -1;
     this.rr[e] = 0;
     this.held[e] = 0;
     this.crafts[e] = 0;
+    this.iSt[e] = INS_ST.READY;
+    this.insValid[e] = 0;
+    this.wRem[e] = 0;
+    this.wLast[e] = 0;
+    this.wRate[e] = this.gridPower ? 0 : POWER_Q;
+    this.comp[e] = -1;
+    this.cnt2[e] = 0;
+    this.tkPrev[e] = -1;
+    this.tkLast[e] = -1;
+    this.heldBorn[e] = 0;
+    this.firstAt[e] = -1;
+    this.reason[e] = 0;
+    this.since[e] = this.tick;
+    this.racc.fill(0, e * N_REASON, e * N_REASON + N_REASON);
+    this.mBorn.fill(0, e * MB, e * MB + MB);
     this.got.fill(0, e * ITEM_COUNT, e * ITEM_COUNT + ITEM_COUNT);
     this.cell[c] = e;
-    if (kind === KIND.CHEST) this.chest.set(e, []);
-    if (kind === KIND.SOURCE) {
+    if (kind === KIND.CHEST) {
+      const cap = Math.max(0, p0);
+      this.chest.set(e, { item: new Uint8Array(cap), born: new Int32Array(this.trace ? cap : 0), head: 0, n: 0 });
+    }
+    if (kind === KIND.SINK && this.trace) this.lat.set(e, new Int32Array(LAT_MAX + 1));
+    if (kind === KIND.SOURCE && !(this.ruleset === 2 && p2 > 0)) {
       this.finish[e] = this.tick + 1;
       this.timers.push((this.tick + 1) * TKEY + e);
     }
+    if (this.ruleset === 2) this.reschedule(e);
+    this.touchEnt(e);
     this.topoDirty = true;
+    if (kind === KIND.POLE || kind === KIND.GEN || kind === KIND.MACHINE) this.powDirty = true;
     return e;
   }
 
-  private destroy(e: number) {
+  /** nguồn xung / bến theo vé: hẹn sự kiện lịch kế tiếp (> tick hiện tại) */
+  reschedule(e: number) {
+    const k = this.kind[e];
+    const sc = this.p2[e] - 1;
+    if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK)) return;
+    const t = this.nextEvent(sc, this.tick + 1);
+    this.finish[e] = t;
+    if (t >= 0) this.timers.push(t * TKEY + e);
+  }
+
+  destroy(e: number) {
     const c = this.cellOf(e);
     const k = this.kind[e];
-    if (k === KIND.MACHINE) this.lost += this.bufA[e] + this.bufB[e] + this.outN[e];
-    if (k === KIND.SPLIT && this.held[e]) this.lost++;
-    if (k === KIND.CHEST) this.lost += this.chest.get(e)?.length ?? 0;
+    this.touchEnt(e);
+    if (k === KIND.MACHINE) {
+      this.lost += this.bufA[e] + this.bufB[e] + this.outN[e] + this.outB[e];
+      // bộ luật 2: nguyên liệu của mẻ dở đã trừ → thu hồi (giao dịch có đếm)
+      const r = RECIPES[this.p0[e]];
+      if (this.ruleset === 2 && r && this.finish[e] !== -1)
+        for (const [, q] of r.inputs) {
+          this.lost += q;
+          this.nConsumed -= q;
+        }
+    }
+    if ((k === KIND.SPLIT || k === KIND.INSERTER) && this.held[e]) this.lost++;
+    if (k === KIND.CHEST) this.lost += this.chest.get(e)?.n ?? 0;
+    if (isPairKind(k) && this.p0[e] === 0) this.markPairSpan(e, false);
+    if (k === KIND.POLE || k === KIND.GEN || k === KIND.MACHINE) this.powDirty = true;
     this.chest.delete(e);
+    this.lat.delete(e);
     this.kind[e] = KIND.EMPTY;
     this.finish[e] = -1;
+    this.held[e] = 0;
     this.cell[c] = -1;
     this.free.push(e);
     this.topoDirty = true;
   }
 
+  /** ghi / xoá chiếm chỗ ngầm (hầm) hoặc mặt cầu (cầu) trên các ô giữa của cặp có miệng vào e */
+  markPairSpan(e: number, on: boolean) {
+    const c = this.cellOf(e);
+    const d = this.dir[e];
+    const len = this.p2[e];
+    const axis = d & 1 ? 2 : 1;
+    const deck = Math.max(this.height[c], this.height[this.p1[e]]);
+    for (let j = 1; j < len; j++) {
+      const m = this.nbk(c, d, j);
+      if (m < 0) continue;
+      if (this.kind[e] === KIND.TUNNEL) this.under[m] = on ? this.under[m] | axis : this.under[m] & ~axis;
+      else this.deck[m] = on ? deck : -1;
+    }
+  }
+
+  /** đánh dấu ô bẩn (dựng lại cấu trúc quanh đó) */
+  markDirty(c: number) {
+    if (c < 0 || this.dirtyMark[c]) return;
+    this.dirtyMark[c] = 1;
+    this.dirtyList.push(c);
+    this.topoDirty = true;
+  }
+  /** đánh dấu mọi ô mà cấu trúc quanh thực thể e phụ thuộc (ô của nó, ô lấy / thả của tay, đầu kia của cặp) */
+  touchEnt(e: number) {
+    const c = this.cellOf(e);
+    this.markDirty(c);
+    const k = this.kind[e];
+    if (k === KIND.INSERTER) {
+      this.markDirty(insPickCell(this, e));
+      this.markDirty(insDropCell(this, e));
+    } else if (isPairKind(k)) this.markDirty(this.p1[e]);
+  }
+
   // ───────────── lập lịch ─────────────
 
-  private wakeEnt(e: number) {
+  wakeEnt(e: number) {
     if (this.phase === 0 || (this.phase === 1 && e > this.curE)) {
       if (!this.eInCur[e]) {
         this.eInCur[e] = 1;
@@ -463,44 +1186,66 @@ export class FactorySim {
       this.eNext.push(e);
     }
   }
-  private wakeSeg(s: number) {
-    if (this.phase < 2 || s > this.curS) {
-      if (!this.sInCur[s]) {
-        this.sInCur[s] = 1;
-        this.sHeap.push(s);
+  wakeSeg(s: number) {
+    this.wakeKey(this.segKey[s]);
+  }
+  wakeKey(k: number) {
+    if (this.phase < 2 || k > this.curK) {
+      if (!this.sInCurK[k]) {
+        this.sInCurK[k] = 1;
+        this.sHeap.push(k);
       }
-    } else if (!this.sInNext[s]) {
-      this.sInNext[s] = 1;
-      this.sNext.push(s);
+    } else if (!this.sInNextK[k]) {
+      this.sInNextK[k] = 1;
+      this.sNext.push(k);
     }
   }
-  private stayEnt(e: number) {
+  stayEnt(e: number) {
     if (!this.eInNext[e]) {
       this.eInNext[e] = 1;
       this.eNext.push(e);
     }
   }
-  /** đăng ký "chờ ô c có chỗ" (h ≥ 0: thực thể, h < 0: đoạn −h−1) */
-  private wait(c: number, h: number) {
+  /** đăng ký "chờ ô c có chỗ" (h ≥ 0: thực thể, h < 0: đoạn khoá −h−1) */
+  wait(c: number, h: number) {
     if (c < 0 || this.noSleep) return;
-    const l = this.waiters.get(c);
-    if (l) l.push(h);
-    else this.waiters.set(c, [h]);
+    this.waiters.add(c, h);
   }
   /** ô c vừa có chỗ → đánh thức mọi kẻ đang chờ */
-  private wakeCell(c: number) {
-    const l = this.waiters.get(c);
-    if (!l) return;
-    this.waiters.delete(c);
-    for (const h of l) {
+  wakeCell(c: number) {
+    const W = this.waiters;
+    if (W.head[c] < 0) return;
+    let i = W.take(c);
+    while (i >= 0) {
+      const h = W.val[i];
+      i = W.release(i);
       if (h >= 0) {
         if (this.kind[h]) this.wakeEnt(h);
-      } else if (-h - 1 < this.segN) this.wakeSeg(-h - 1);
+      } else {
+        const k = -h - 1;
+        if (this.segAtKey[k] >= 0) this.wakeKey(k);
+      }
     }
   }
-  private wakeAll() {
+  /** tay e chờ "ô lấy c có món" */
+  waitPick(c: number, e: number) {
+    if (c < 0 || this.noSleep) return;
+    this.pickWaiters.add(c, e);
+  }
+  /** ô c vừa có món để lấy → đánh thức tay đang chờ */
+  notifyPick(c: number) {
+    const P = this.pickWaiters;
+    if (P.head[c] < 0) return;
+    let i = P.take(c);
+    while (i >= 0) {
+      const h = P.val[i];
+      i = P.release(i);
+      if (this.kind[h]) this.wakeEnt(h);
+    }
+  }
+  wakeAll() {
     for (let e = 0; e < this.maxId; e++) if (this.kind[e] && this.kind[e] !== KIND.BELT) this.wakeEnt(e);
-    for (let s = 0; s < this.segN; s++) this.wakeSeg(s);
+    for (let s = 0; s < this.segN; s++) if (this.segAlive[s]) this.wakeSeg(s);
   }
 
   // ───────────── tick ─────────────
@@ -514,14 +1259,13 @@ export class FactorySim {
       this.wakeEnt(e);
     }
     this.eNext.length = 0;
-    for (const s of this.sNext) {
-      if (s < this.segN) {
-        this.sInNext[s] = 0;
-        this.wakeSeg(s);
-      }
+    for (const k of this.sNext) {
+      this.sInNextK[k] = 0;
+      if (this.segAtKey[k] >= 0) this.wakeKey(k);
     }
     this.sNext.length = 0;
-    // lệnh
+    // lệnh lịch màn (một phần trạng thái đầu, không ghi nhật ký) rồi lệnh người chơi
+    while (this.scriptAt < this.script.length && this.script[this.scriptAt].tick <= this.tick) this.apply(this.script[this.scriptAt++].cmd);
     this.lastResults = [];
     if (this.pending.length) {
       const cmds = this.pending;
@@ -531,13 +1275,22 @@ export class FactorySim {
         this.lastResults.push(this.apply(cmd));
       }
     }
-    if (this.topoDirty) this.rebuild();
+    if (this.topoDirty) rebuildTopo(this);
+    if (this.powDirty) updatePower(this);
     if (this.noSleep) this.wakeAll();
     // hẹn giờ tới hạn
     while (this.timers.peek() < (this.tick + 1) * TKEY) {
       const k = this.timers.pop();
       const e = k % TKEY;
-      if (this.kind[e]) this.wakeEnt(e);
+      if (!this.kind[e]) continue;
+      this.wakeEnt(e);
+      // bến theo vé: vé chỉ có trong đúng tick này → đánh thức kẻ chờ NGAY đầu tick (như noSleep: ai tới lượt trước cũng thấy vé)
+      if (this.kind[e] === KIND.SINK && this.p2[e] && this.finish[e] === this.tick) {
+        this.ticketRollover(e);
+        this.wakeCell(this.cellOf(e));
+      }
+      // tay về tới hạn: bộ chia chờ ở ô tay giao được ngay tick này (giao dịch đọc "về tới hạn" như READY)
+      else if (this.kind[e] === KIND.INSERTER && this.iSt[e] === INS_ST.BACK && this.finish[e] === this.tick) this.wakeCell(this.cellOf(e));
     }
     // pha thực thể
     this.phase = 1;
@@ -549,23 +1302,31 @@ export class FactorySim {
       this.workE++;
       this.runEnt(e);
     }
-    // pha đoạn băng
+    // pha đoạn băng (theo khoá chính tắc)
     this.phase = 2;
     this.workS = 0;
     while (this.sHeap.n) {
-      const s = this.sHeap.pop();
-      this.sInCur[s] = 0;
-      this.curS = s;
+      const k = this.sHeap.pop();
+      this.sInCurK[k] = 0;
+      const s = this.segAtKey[k];
+      if (s < 0) continue;
+      this.curK = k;
       this.workS++;
       this.runSeg(s);
     }
     this.phase = 0;
     this.curE = -1;
-    this.curS = -1;
+    this.curK = -1;
   }
 
   run(ticks: number) {
     for (let i = 0; i < ticks; i++) this.step();
+  }
+
+  /** bảo đảm cấu trúc đã dựng (đọc số liệu ngoài tick) */
+  ensureTopo() {
+    if (this.topoDirty) rebuildTopo(this);
+    if (this.powDirty) updatePower(this, false, this.tick + 1);
   }
 
   // ───────────── thực thể ─────────────
@@ -573,47 +1334,88 @@ export class FactorySim {
   private runEnt(e: number) {
     switch (this.kind[e]) {
       case KIND.SOURCE:
-        return this.runSource(e);
+        return this.ruleset === 2 && this.p2[e] ? this.runPulse(e) : this.runSource(e);
       case KIND.MACHINE:
-        return this.runMachine(e);
+        return this.ruleset === 1 ? this.runMachine1(e) : this.runMachine2(e);
       case KIND.SPLIT:
-        return this.runSplit(e);
+        return this.ruleset === 1 ? this.runSplit1(e) : this.runSplit2(e);
       case KIND.CHEST:
         return this.runChest(e);
+      case KIND.INSERTER:
+        return runInserter(this, e);
+      case KIND.SINK:
+        return;
     }
   }
 
+  /** nguồn đều: món tới hạn chờ ở cửa xuất tới khi giao được (hoặc tay gắp lấy) rồi mới hẹn lần sau */
   private runSource(e: number) {
     if (this.outN[e] === 0 && this.finish[e] >= 0 && this.finish[e] <= this.tick) {
       this.outN[e] = 1;
       this.finish[e] = -1;
+      if (this.ruleset === 2) this.notifyPick(this.cellOf(e));
     }
     if (this.outN[e] > 0) {
       const c = this.cellOf(e);
       const d = this.dir[e];
-      const t = this.nb(c, d);
-      if (t >= 0 && this.offer(t, d, this.p0[e])) {
-        this.outN[e] = 0;
-        this.finish[e] = this.tick + sourceGap(this.p1[e], this.crafts[e]);
+      const t = this.outCell(c, d);
+      if (t >= 0 && this.offer(t, d, this.p0[e], this.tick, this.ruleset === 1 ? d : d * 2)) this.sourceReleased(e);
+      else this.wait(t, e);
+    }
+  }
+  /** món của nguồn đều đã rời cửa xuất (giao băng / tay lấy) → hẹn lần phát sau */
+  sourceReleased(e: number) {
+    this.outN[e] = 0;
+    this.finish[e] = this.tick + sourceGap(this.p1[e], this.crafts[e]);
+    this.nCreated++;
+    if (this.crafts[e] === 0) this.firstAt[e] = this.tick;
+    this.crafts[e]++;
+    this.timers.push(this.finish[e] * TKEY + e);
+  }
+
+  /** nguồn xung (bộ luật 2): mỗi sự kiện lịch thử giao ĐÚNG MỘT lần; tắc → ghi `missedRelease` (cnt2), món không sinh ra */
+  private runPulse(e: number) {
+    const sc = this.p2[e] - 1;
+    if (!this.isEvent(sc, this.tick)) return;
+    if (this.finish[e] === this.tick) {
+      const c = this.cellOf(e);
+      const d = this.dir[e];
+      const t = this.outCell(c, d);
+      if (t >= 0 && this.offer(t, d, this.p0[e], this.tick, d * 2)) {
+        this.nCreated++;
+        if (this.crafts[e] === 0) this.firstAt[e] = this.tick;
         this.crafts[e]++;
-        this.timers.push(this.finish[e] * TKEY + e);
-      } else this.wait(t, e);
+      } else this.cnt2[e]++;
+      this.reschedule(e);
     }
   }
 
-  private runMachine(e: number) {
+  /**
+   * Bến theo vé: ĐẦU tick vé (pha hẹn giờ, trước mọi thực thể — không phụ thuộc ai chạy trước) chốt vé trước (trống nếu chưa dùng)
+   * và hẹn vé kế. Vé của tick này dùng được trong cả tick.
+   */
+  private ticketRollover(e: number) {
+    if (this.ruleset !== 2) return;
+    if (this.tkPrev[e] >= 0 && this.tkLast[e] !== this.tkPrev[e]) this.cnt2[e]++;
+    this.tkPrev[e] = this.tick;
+    this.reschedule(e);
+  }
+
+  /** máy giai đoạn 0 (bộ luật 1) — giữ nguyên từng dòng */
+  private runMachine1(e: number) {
     const r = RECIPES[this.p0[e]];
     if (!r) return;
     if (this.finish[e] >= 0 && this.finish[e] <= this.tick) {
       this.outN[e] += r.outN;
       this.finish[e] = -1;
       this.crafts[e]++;
+      this.nProduced += r.outN;
     }
     const c = this.cellOf(e);
     if (this.outN[e] > 0) {
       const d = this.dir[e];
       const t = this.nb(c, d);
-      if (t >= 0 && this.offer(t, d, r.out)) {
+      if (t >= 0 && this.offer(t, d, r.out, 0, d)) {
         this.outN[e]--;
         if (this.outN[e] > 0) this.stayEnt(e);
       } else this.wait(t, e);
@@ -624,6 +1426,7 @@ export class FactorySim {
       if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1])) {
         this.bufA[e] -= a[1];
         if (b) this.bufB[e] -= b[1];
+        this.nConsumed += a[1] + (b ? b[1] : 0);
         this.finish[e] = this.tick + r.ticks;
         this.timers.push(this.finish[e] * TKEY + e);
         this.wakeCell(c);
@@ -631,7 +1434,114 @@ export class FactorySim {
     }
   }
 
-  private runSplit(e: number) {
+  /**
+   * Máy bộ luật 2: tiến độ theo ĐƠN VỊ CÔNG (mẻ cần ticks · Q, mỗi tick tích s = tỷ lệ cấp của thành phần điện; mẻ bắt đầu ở t
+   * tích đơn vị đầu ở t + 1). Hai đầu vào trừ nguyên tử khi bắt đầu; đồng sản phẩm cần đủ chỗ CẢ HAI đầu ra trước mỗi mẻ.
+   */
+  private runMachine2(e: number) {
+    const r = RECIPES[this.p0[e]];
+    if (!r) return;
+    const c = this.cellOf(e);
+    if (this.finish[e] >= 0 && this.finish[e] <= this.tick) {
+      this.wRem[e] -= (this.tick - this.wLast[e]) * this.wRate[e];
+      this.wLast[e] = this.tick;
+      if (this.wRem[e] <= 0) {
+        this.wRem[e] = 0;
+        this.outN[e] += r.outN;
+        if (r.out2) this.outB[e] += r.out2N ?? 1;
+        this.finish[e] = -1;
+        this.crafts[e]++;
+        this.nProduced += r.outN + (r.out2 ? (r.out2N ?? 1) : 0);
+        if (this.trace) this.mbCraftDone(e, r.outN, r.out2 ? (r.out2N ?? 1) : 0);
+        this.notifyPick(c);
+      } else {
+        // (không xảy ra: hẹn đúng hạn) — hẹn lại theo tỷ lệ hiện tại
+        this.finish[e] = this.wRate[e] > 0 ? this.tick + Math.ceil(this.wRem[e] / this.wRate[e]) : -2;
+        if (this.finish[e] >= 0) this.timers.push(this.finish[e] * TKEY + e);
+      }
+    }
+    const d = this.dir[e];
+    if (this.outN[e] > 0) {
+      const t = this.outCell(c, d);
+      if (t >= 0 && this.offer(t, d, r.out, this.trace ? this.mBorn[e * MB + 8] : 0, d * 2)) {
+        this.outN[e]--;
+        if (this.trace) this.mbShift(e, 8, 1, this.outN[e] + 1);
+        if (this.outN[e] > 0) this.stayEnt(e);
+      } else this.wait(t, e);
+    }
+    if (this.outB[e] > 0 && r.out2) {
+      const d2 = (d + 1) & 3;
+      const t = this.outCell(c, d2);
+      if (t >= 0 && this.offer(t, d2, r.out2, this.trace ? this.mBorn[e * MB + 10] : 0, d2 * 2)) {
+        this.outB[e]--;
+        if (this.trace) this.mbShift(e, 10, 1, this.outB[e] + 1);
+        if (this.outB[e] > 0) this.stayEnt(e);
+      } else this.wait(t, e);
+    }
+    if (this.finish[e] === -1 && this.outN[e] + r.outN <= OUT_CAP && (!r.out2 || this.outB[e] + (r.out2N ?? 1) <= OUT_CAP)) {
+      const a = r.inputs[0];
+      const b = r.inputs[1];
+      if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1])) {
+        if (this.trace) this.mbStart(e, a[1], b ? b[1] : 0);
+        this.bufA[e] -= a[1];
+        if (b) this.bufB[e] -= b[1];
+        this.nConsumed += a[1] + (b ? b[1] : 0);
+        this.wRem[e] = r.ticks * POWER_Q;
+        this.wLast[e] = this.tick;
+        const s = this.wRate[e];
+        this.finish[e] = s > 0 ? this.tick + Math.ceil(this.wRem[e] / s) : -2;
+        if (this.finish[e] >= 0) this.timers.push(this.finish[e] * TKEY + e);
+        this.wakeCell(c);
+      }
+    }
+    this.setReason(e, this.machineReason(e, r));
+  }
+
+  machineReason(e: number, r = RECIPES[this.p0[e]]): number {
+    if (!r) return REASON.STARVED;
+    if (this.finish[e] !== -1) return this.wRate[e] > 0 ? REASON.WORK : REASON.NOPOWER;
+    if (this.outN[e] + r.outN > OUT_CAP || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP)) return REASON.OUTFULL;
+    return REASON.STARVED;
+  }
+  /** đổi lý do (bộ đếm theo sự kiện: cộng dồn số tick của lý do cũ) */
+  setReason(e: number, r: number) {
+    const o = this.reason[e];
+    if (o === r) return;
+    this.racc[e * N_REASON + o] += this.tick - this.since[e];
+    this.reason[e] = r;
+    this.since[e] = this.tick;
+  }
+  /** số tick theo lý do tới hiện tại */
+  reasonTicks(e: number, r: number) {
+    return this.racc[e * N_REASON + r] + (this.reason[e] === r ? this.tick - this.since[e] : 0);
+  }
+
+  // ── truy dấu tick xuất phát trong máy (trace) ──
+  private mbPush(e: number, off: number, n: number, v: number) {
+    this.mBorn[e * MB + off + n] = v;
+  }
+  mbShift(e: number, off: number, k: number, n: number) {
+    const b = e * MB + off;
+    for (let i = 0; i + k < n; i++) this.mBorn[b + i] = this.mBorn[b + i + k];
+  }
+  private mbStart(e: number, ka: number, kb: number) {
+    const b = e * MB;
+    let m = 2147483647;
+    for (let i = 0; i < ka; i++) m = Math.min(m, this.mBorn[b + i]);
+    for (let i = 0; i < kb; i++) m = Math.min(m, this.mBorn[b + 4 + i]);
+    this.mbShift(e, 0, ka, this.bufA[e]);
+    this.mbShift(e, 4, kb, this.bufB[e]);
+    this.mBorn[b + 12] = m === 2147483647 ? this.tick : m;
+  }
+  private mbCraftDone(e: number, n1: number, n2: number) {
+    const b = e * MB;
+    const v = this.mBorn[b + 12];
+    for (let i = 0; i < n1; i++) this.mbPush(e, 8, Math.min(1, this.outN[e] - n1 + i), v);
+    for (let i = 0; i < n2; i++) this.mbPush(e, 10, Math.min(1, this.outB[e] - n2 + i), v);
+  }
+
+  /** bộ chia giai đoạn 0 (bộ luật 1) — giữ nguyên */
+  private runSplit1(e: number) {
     const item = this.held[e];
     if (!item) return;
     const c = this.cellOf(e);
@@ -640,7 +1550,7 @@ export class FactorySim {
       const o = (this.rr[e] + k) % 3;
       const d = (base + 3 + o) & 3; // 0: trái, 1: trước, 2: phải
       const t = this.nb(c, d);
-      if (t >= 0 && this.offer(t, d, item)) {
+      if (t >= 0 && this.offer(t, d, item, 0, d)) {
         this.held[e] = 0;
         this.rr[e] = (o + 1) % 3;
         this.crafts[e]++;
@@ -651,68 +1561,138 @@ export class FactorySim {
     for (let o = 0; o < 3; o++) this.wait(this.nb(c, (base + 3 + o) & 3), e);
   }
 
+  /** bộ chia bộ luật 2: luân phiên / ưu tiên (fallback luân phiên 2 ngả còn lại) / lọc theo loại */
+  private runSplit2(e: number) {
+    const item = this.held[e];
+    if (!item) return;
+    const mode = this.p0[e];
+    if (mode === SPLIT_MODE.RR) {
+      for (let k = 0; k < 3; k++) {
+        const o = (this.rr[e] + k) % 3;
+        if (this.splitTry(e, o, item)) {
+          this.rr[e] = (o + 1) % 3;
+          return this.splitDone(e);
+        }
+      }
+      return this.splitWait(e);
+    }
+    let main = -1;
+    if (mode === SPLIT_MODE.PRIORITY) main = this.p1[e];
+    else if (mode === SPLIT_MODE.FILTER && item === this.p1[e] >> 2) {
+      // món khớp CHỈ đi ngả chỉ định (chặn đầu hàng nếu ngả đó đầy)
+      if (this.splitTry(e, this.p1[e] & 3, item)) return this.splitDone(e);
+      return this.wait(this.outCell(this.cellOf(e), (this.dir[e] + 3 + (this.p1[e] & 3)) & 3), e);
+    }
+    if (mode === SPLIT_MODE.PRIORITY && this.splitTry(e, main, item)) return this.splitDone(e);
+    // fallback: luân phiên trên hai ngả còn lại; con trỏ chỉ tiến khi fallback thành công
+    const ex = mode === SPLIT_MODE.PRIORITY ? main : this.p1[e] & 3;
+    for (let k = 0; k < 2; k++) {
+      const j = (this.rr[e] + k) & 1;
+      const o = j === 0 ? (ex === 0 ? 1 : 0) : ex === 2 ? 1 : 2;
+      if (this.splitTry(e, o, item)) {
+        this.rr[e] = (j + 1) & 1;
+        return this.splitDone(e);
+      }
+    }
+    this.splitWait(e);
+  }
+  /** thử đưa món sang ngả o (0 trái, 1 trước, 2 phải): băng / máy… hoặc giao dịch với tay gắp Ready đặt ở ngả đó */
+  private splitTry(e: number, o: number, item: number) {
+    const c = this.cellOf(e);
+    const d = (this.dir[e] + 3 + o) & 3;
+    const t = this.outCell(c, d);
+    if (t < 0) return false;
+    const f = this.cell[t];
+    if (f >= 0 && this.kind[f] === KIND.INSERTER) return tryPushToInserter(this, f, c, item, this.heldBorn[e]);
+    return this.offer(t, d, item, this.heldBorn[e], d * 2);
+  }
+  private splitDone(e: number) {
+    this.held[e] = 0;
+    this.crafts[e]++;
+    this.wakeCell(this.cellOf(e));
+  }
+  private splitWait(e: number) {
+    const c = this.cellOf(e);
+    const base = this.dir[e];
+    for (let o = 0; o < 3; o++) this.wait(this.outCell(c, (base + 3 + o) & 3), e);
+  }
+
   private runChest(e: number) {
     const q = this.chest.get(e);
-    if (!q || !q.length) return;
+    if (!q || !q.n) return;
     const c = this.cellOf(e);
     const d = this.dir[e];
-    const t = this.nb(c, d);
-    if (t >= 0 && this.offer(t, d, q[0])) {
-      q.shift();
+    const t = this.ruleset === 1 ? this.nb(c, d) : this.outCell(c, d);
+    if (t >= 0 && this.offer(t, d, q.item[q.head], this.trace ? q.born[q.head] : 0, this.ruleset === 1 ? d : d * 2)) {
+      this.chestShift(q);
       this.crafts[e]++;
       this.wakeCell(c);
-      if (q.length) this.stayEnt(e);
+      if (q.n) this.stayEnt(e);
     } else this.wait(t, e);
+  }
+  chestShift(q: ChestQ) {
+    q.head = q.head + 1 === q.item.length ? 0 : q.head + 1;
+    q.n--;
   }
 
   /**
-   * Đưa một món vào ô t, đi theo hướng d (từ ô t − d). Trả true nếu ô nhận.
-   * Băng: chỉ nhận ở đầu đoạn, không nhận từ phía trước. Máy / kho / bộ chia: không nhận từ phía đầu ra.
+   * Đưa một món vào ô t, đi theo hướng d. `port` = cổng của kẻ đưa ở chỗ gộp (bộ luật 1: hướng; bộ luật 2: hướng · 2 + tay dài).
+   * Băng: chỉ nhận ở đầu đoạn, không nhận từ phía trước. Máy / kho / bộ chia: không nhận từ mặt đầu ra. Tay gắp không nhận (trừ
+   * giao dịch với bộ chia — tryPushToInserter). Trả true nếu ô nhận.
    */
-  private offer(t: number, d: number, item: number): boolean {
+  offer(t: number, d: number, item: number, bornT: number, port: number): boolean {
     const e = this.cell[t];
     if (e < 0) return false;
     const k = this.kind[e];
     switch (k) {
-      case KIND.BELT: {
+      case KIND.BELT:
+      case KIND.TUNNEL:
+      case KIND.BRIDGE: {
         if (d === opposite(this.dir[e])) return false;
         const s = this.segOf[t];
         if (s < 0 || this.segIdx[t] !== 0) return false;
+        // miệng ra chỉ nhận từ lòng cặp; miệng vào nhận từ sau và nạp cạnh (giống ô băng — chơi thử C: B3)
+        if (k !== KIND.BELT && this.p0[e] !== 0) return false;
         const L = this.segLen[s];
         const n = this.rbCnt[s];
+        const spd = this.segSpd[s];
         let g: number;
         let p: number;
         if (n > 0) {
-          if (this.segSum[s] + GAP > L + BELT_SPEED) return false;
+          if (this.segSum[s] + GAP > L + spd) return false;
           p = Math.max(L, this.segSum[s] + GAP);
           g = p - this.segSum[s];
         } else {
           p = L;
           g = L;
         }
-        // chỗ gộp: nhường hướng được ưu tiên hơn nếu nó đang có món chờ sát mép (luân phiên, không đói)
+        // chỗ gộp: nhường cổng được ưu tiên hơn nếu nó đang có món chờ sát mép (luân phiên, không đói)
         const mask = this.headIn[t];
         if (mask & (mask - 1)) {
           const rr = this.headRr[t];
-          for (let k = 0; k < 4; k++) {
-            const dd = (rr + k) & 3;
-            if (dd === d) break;
-            if ((mask >> dd) & 1 && this.inputReady(t, dd)) return false;
+          const P = this.ruleset === 1 ? 4 : 8;
+          for (let kk = 0; kk < P; kk++) {
+            const pp = (rr + kk) % P;
+            if (pp === port) break;
+            if ((mask >> pp) & 1 && this.portReady(t, pp)) return false;
           }
-          this.headRr[t] = (d + 1) & 3;
+          this.headRr[t] = (port + 1) % P;
         }
         const i = this.rbOff[s] + ((this.rbHead[s] + n) % this.rbCap[s]);
         this.gap[i] = g;
         this.itm[i] = item;
         this.mv[i] = 0;
+        this.born[i] = this.trace ? bornT : 0;
         this.rbCnt[s] = n + 1;
         this.segSum[s] = p;
         this.wakeSeg(s);
+        if (this.ruleset === 2 && this.segTiles[s] === 1) this.notifyPick(t);
         return true;
       }
       case KIND.SPLIT: {
         if (d !== this.dir[e] || this.held[e]) return false;
         this.held[e] = item;
+        this.heldBorn[e] = bornT;
         this.wakeEnt(e);
         return true;
       }
@@ -720,14 +1700,17 @@ export class FactorySim {
         if (d === opposite(this.dir[e])) return false;
         const r = RECIPES[this.p0[e]];
         if (!r) return false;
+        if (r.out2 && d === opposite((this.dir[e] + 1) & 3)) return false;
         const a = r.inputs[0];
         const b = r.inputs[1];
         if (a && a[0] === item && this.bufA[e] < a[1] * IN_MULT) {
+          if (this.trace) this.mbPush(e, 0, this.bufA[e], bornT);
           this.bufA[e]++;
           this.wakeEnt(e);
           return true;
         }
         if (b && b[0] === item && this.bufB[e] < b[1] * IN_MULT) {
+          if (this.trace) this.mbPush(e, 4, this.bufB[e], bornT);
           this.bufB[e]++;
           this.wakeEnt(e);
           return true;
@@ -737,14 +1720,31 @@ export class FactorySim {
       case KIND.CHEST: {
         if (d === opposite(this.dir[e])) return false;
         const q = this.chest.get(e)!;
-        if (q.length >= this.p0[e]) return false;
-        q.push(item);
+        if (q.n >= this.p0[e] || q.n >= q.item.length) return false;
+        const j = (q.head + q.n) % q.item.length;
+        q.item[j] = item;
+        if (this.trace) q.born[j] = bornT;
+        q.n++;
         this.wakeEnt(e);
+        if (this.ruleset === 2) this.notifyPick(t);
         return true;
       }
       case KIND.SINK: {
         if (this.p0[e] && this.p0[e] !== item) return false;
+        if (this.ruleset === 2 && this.p2[e]) {
+          // bến theo vé: tối đa một món tại mỗi tick vé
+          if (!this.isEvent(this.p2[e] - 1, this.tick) || this.tkLast[e] === this.tick) return false;
+          this.tkLast[e] = this.tick;
+        }
         this.got[e * ITEM_COUNT + item]++;
+        this.nDelivered++;
+        if (this.ruleset === 2) {
+          if (this.firstAt[e] < 0) this.firstAt[e] = this.tick;
+          if (this.trace && bornT >= this.latFrom && bornT < this.latTo) {
+            const h = this.lat.get(e);
+            if (h) h[Math.min(LAT_MAX, this.tick - bornT)]++;
+          }
+        }
         this.crafts[e]++;
         return true;
       }
@@ -752,24 +1752,39 @@ export class FactorySim {
     return false;
   }
 
-  /** nguồn đi vào ô t theo hướng d có món đang chờ giao không (đọc trạng thái — như nhau ở chế độ ngủ / không ngủ) */
+  /** cổng pp của ô đầu đoạn t có món đang chờ giao không (đọc trạng thái — như nhau ở chế độ ngủ / không ngủ) */
+  portReady(t: number, pp: number): boolean {
+    if (this.ruleset === 1) return this.inputReady(t, pp);
+    const d = pp >> 1;
+    const src = this.nbk(t, opposite(d), (pp & 1) + 1);
+    if (src < 0) return false;
+    const f = this.cell[src];
+    if (f >= 0 && this.kind[f] === KIND.INSERTER) return insReady(this, f);
+    return (pp & 1) === 0 && this.inputReady(t, d);
+  }
+
+  /** nguồn đi vào ô t theo hướng d (từ ô kề phía sau) có món đang chờ giao không */
   private inputReady(t: number, d: number): boolean {
     const n = this.nb(t, opposite(d));
     if (n < 0) return false;
     const e = this.cell[n];
     if (e < 0) return false;
     switch (this.kind[e]) {
-      case KIND.BELT: {
+      case KIND.BELT:
+      case KIND.TUNNEL:
+      case KIND.BRIDGE: {
         const s = this.segOf[n];
         return s >= 0 && this.rbCnt[s] > 0 && this.gap[this.rbOff[s] + this.rbHead[s]] === 0;
       }
       case KIND.MACHINE:
+        if (this.ruleset === 2 && this.dir[e] !== d) return this.outB[e] > 0;
+        return this.outN[e] > 0;
       case KIND.SOURCE:
         return this.outN[e] > 0;
       case KIND.SPLIT:
         return this.held[e] > 0;
       case KIND.CHEST:
-        return (this.chest.get(e)?.length ?? 0) > 0;
+        return (this.chest.get(e)?.n ?? 0) > 0;
     }
     return false;
   }
@@ -787,6 +1802,7 @@ export class FactorySim {
     const cap = this.rbCap[s];
     const head = this.rbHead[s];
     const gap = this.gap;
+    const spd = this.segSpd[s];
     // 1) di chuyển: bắt đầu từ món đầu tiên chưa nén; món nào đi đủ tốc độ thì mọi món sau cũng vậy (dừng duyệt)
     let i = this.segPrefix[s];
     const walk = i;
@@ -796,11 +1812,11 @@ export class FactorySim {
       const j = off + ((head + i) % cap);
       let slack = i === 0 ? gap[j] : gap[j] - GAP + prev;
       if (slack < 0) slack = 0;
-      const d = slack < BELT_SPEED ? slack : BELT_SPEED;
+      const d = slack < spd ? slack : spd;
       gap[j] += (i === 0 ? 0 : prev) - d;
       this.mv[j] = d;
       prev = d;
-      if (d === BELT_SPEED) {
+      if (d === spd) {
         broke = true;
         i++;
         break;
@@ -808,13 +1824,14 @@ export class FactorySim {
     }
     this.segWalk[s] = walk;
     this.segFull[s] = broke ? i : n;
-    this.segSum[s] -= broke ? BELT_SPEED : prev;
+    this.segSum[s] -= broke ? spd : prev;
     // 2) món đầu ra đã tới mép → giao cho ô phía trước
     const j0 = off + head;
     if (gap[j0] === 0) {
       const out = this.segOut[s];
-      const lastCell = this.tileList[this.segStart[s] + this.segTiles[s] - 1];
-      if (out >= 0 && this.offer(out, this.dir[this.cell[lastCell]], this.itm[j0])) {
+      const lastEnc = this.tileList[this.segStart[s] + this.segTiles[s] - 1];
+      const od = this.dir[this.cell[lastEnc]];
+      if (out >= 0 && this.offer(out, od, this.itm[j0], this.born[j0], this.ruleset === 1 ? od : od * 2)) {
         this.rbHead[s] = (head + 1) % cap;
         this.rbCnt[s] = n - 1;
         if (n === 1) this.segSum[s] = 0;
@@ -837,209 +1854,125 @@ export class FactorySim {
     const cnt = this.rbCnt[s];
     // 3) đầu vào có chỗ → đánh thức kẻ chờ ở ô đầu đoạn
     const headCell = this.tileList[this.segStart[s]];
-    if (this.waiters.has(headCell) && (cnt === 0 || this.segSum[s] + GAP <= this.segLen[s] + BELT_SPEED)) this.wakeCell(headCell);
+    if (this.waiters.has(headCell) && (cnt === 0 || this.segSum[s] + GAP <= this.segLen[s] + spd)) this.wakeCell(headCell);
+    // 3b) ô đuôi có món → đánh thức tay gắp chờ lấy ở đó
+    if (cnt > 0 && this.ruleset === 2) {
+      const tail = this.tileList[this.segStart[s] + this.segTiles[s] - 1];
+      if (tail >= 0 && this.pickWaiters.has(tail) && (this.segTiles[s] === 1 || gap[off + this.rbHead[s]] < SUB)) this.notifyPick(tail);
+    }
     // 4) ngủ khi rỗng, hoặc đầu bị chặn và mọi món đã nén
     if (cnt === 0) return;
     if (this.segBlocked[s] && this.segPrefix[s] >= cnt) {
-      this.wait(this.segOut[s], -s - 1);
+      this.wait(this.segOut[s], -this.segKey[s] - 1);
       return;
     }
-    if (!this.sInNext[s]) {
-      this.sInNext[s] = 1;
-      this.sNext.push(s);
+    const key = this.segKey[s];
+    if (!this.sInNextK[key]) {
+      this.sInNextK[key] = 1;
+      this.sNext.push(key);
     }
   }
 
-  // ───────────── dựng lại cấu trúc băng ─────────────
+  // ───────────── món trên đoạn: thu / đặt lại (topo.ts, seed, ảnh chụp) ─────────────
 
-  /** các thực thể đẩy hàng vào ô băng c và được ô đó nhận: [ô nguồn, hướng đi] */
-  private beltInputs(c: number): [number, number][] {
-    const e = this.cell[c];
-    const back = opposite(this.dir[e]);
-    const res: [number, number][] = [];
-    for (let d = 0; d < 4; d++) {
-      const n = this.nb(c, d);
-      if (n < 0) continue;
-      const f = this.cell[n];
-      if (f < 0) continue;
-      const travel = opposite(d); // từ n sang c
-      if (travel === back) continue; // vào từ phía trước của băng: không nhận
-      if (this.outCells(f).includes(c)) res.push([n, travel]);
-    }
-    return res;
-  }
-
-  private collectItems(): number[] {
-    const out: number[] = [];
-    for (let s = 0; s < this.segN; s++) {
-      const n = this.rbCnt[s];
-      if (!n) continue;
-      const tiles = this.segTiles[s];
-      let p = 0;
-      for (let i = 0; i < n; i++) {
-        const j = this.rbOff[s] + ((this.rbHead[s] + i) % this.rbCap[s]);
-        p += this.gap[j];
-        const fromTail = Math.min(tiles - 1, Math.floor(p / SUB));
-        const cellIx = this.tileList[this.segStart[s] + tiles - 1 - fromTail];
-        out.push(cellIx, p - fromTail * SUB, this.itm[j]);
-      }
+  /**
+   * Thu các món của đoạn s vào `out` theo bộ 4 số: ô neo, quãng tới mép ra của ô neo, loại, tick xuất phát.
+   * Ô neo = ô thật gần nhất về phía đầu vào (món trong lòng hầm / cầu neo vào miệng vào, quãng âm).
+   */
+  collectSegItems(s: number, out: number[]): number[] {
+    const n = this.rbCnt[s];
+    if (!n) return out;
+    const tiles = this.segTiles[s];
+    const st = this.segStart[s];
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      const j = this.rbOff[s] + ((this.rbHead[s] + i) % this.rbCap[s]);
+      p += this.gap[j];
+      let ti = tiles - 1 - Math.min(tiles - 1, Math.floor(p / SUB));
+      while (ti > 0 && this.tileList[st + ti] < 0) ti--;
+      out.push(this.tileList[st + ti], p - (tiles - 1 - ti) * SUB, this.itm[j], this.born[j]);
     }
     return out;
   }
-
-  private rebuild(items?: number[]) {
-    this.rebuilds++;
-    const saved = items ?? this.collectItems();
-    const W = this.W;
-    const N = W * this.H;
-    const segOf = this.segOf.fill(-1);
-    const isCont = new Uint8Array(N);
-    this.headIn.fill(0);
-    const pred = new Int32Array(N).fill(-1);
-    const entry = this.entry;
-    // 1) đầu vào của từng ô băng
-    for (let c = 0; c < N; c++) {
-      const e = this.cell[c];
-      if (e < 0 || this.kind[e] !== KIND.BELT) continue;
-      const ins = this.beltInputs(c);
-      const bd = this.dir[e];
-      let mask = 0;
-      for (const [, tr] of ins) mask |= 1 << tr;
-      this.headIn[c] = mask;
-      if (ins.length === 1 && this.kind[this.cell[ins[0][0]]] === KIND.BELT) {
-        isCont[c] = 1;
-        pred[c] = ins[0][0];
-        entry[c] = ins[0][1];
-      } else {
-        let en = bd;
-        if (ins.length && !ins.some((x) => x[1] === bd)) en = ins[0][1];
-        entry[c] = en;
-      }
-    }
-    // 2) đoạn: từ mỗi ô đầu (theo thứ tự ô), rồi các vòng kín còn lại
-    const starts: number[] = [];
-    const counts: number[] = [];
-    const outs: number[] = [];
-    const list: number[] = [];
-    const walk = (h: number) => {
-      const s = starts.length;
-      starts.push(list.length);
-      let cur = h;
-      let n = 0;
-      for (;;) {
-        segOf[cur] = s;
-        this.segIdx[cur] = n++;
-        list.push(cur);
-        const nx = this.nb(cur, this.dir[this.cell[cur]]);
-        if (nx >= 0 && isCont[nx] && pred[nx] === cur && segOf[nx] < 0) cur = nx;
-        else {
-          outs.push(nx);
-          break;
-        }
-      }
-      counts.push(n);
-    };
-    for (let c = 0; c < N; c++) {
-      const e = this.cell[c];
-      if (e >= 0 && this.kind[e] === KIND.BELT && !isCont[c] && segOf[c] < 0) walk(c);
-    }
-    for (let c = 0; c < N; c++) {
-      const e = this.cell[c];
-      if (e >= 0 && this.kind[e] === KIND.BELT && segOf[c] < 0) walk(c);
-    }
-    const S = starts.length;
-    this.segN = S;
-    this.segStart = Int32Array.from(starts);
-    this.segTiles = Int32Array.from(counts);
-    this.segOut = Int32Array.from(outs);
-    this.tileList = Int32Array.from(list);
-    this.segLen = new Int32Array(S);
-    this.rbOff = new Int32Array(S);
-    this.rbCap = new Int32Array(S);
-    let pool = 0;
-    for (let s = 0; s < S; s++) {
-      this.segLen[s] = counts[s] * SUB;
-      this.rbOff[s] = pool;
-      this.rbCap[s] = counts[s] * Math.ceil(SUB / GAP) + 2;
-      pool += this.rbCap[s];
-    }
-    this.rbHead = new Int32Array(S);
-    this.rbCnt = new Int32Array(S);
-    this.segSum = new Int32Array(S);
-    this.segPrefix = new Int32Array(S);
-    this.segBlocked = new Uint8Array(S);
-    this.segWalk = new Int32Array(S);
-    this.segFull = new Int32Array(S);
-    this.segDone = new Int32Array(S).fill(-1);
-    this.segOutCnt = new Int32Array(S);
-    this.sInCur = new Uint8Array(S);
-    this.sInNext = new Uint8Array(S);
-    this.sHeap = new MinHeap();
-    this.sNext = [];
-    this.gap = new Int32Array(pool);
-    this.itm = new Uint8Array(pool);
-    this.mv = new Uint8Array(pool);
-    // 3) đặt lại món: theo đoạn mới, sắp theo vị trí, giữ khoảng cách tối thiểu (món thừa = mất)
-    const per = new Map<number, number[]>();
-    for (let i = 0; i < saved.length; i += 3) {
-      const c = saved[i];
-      const s = segOf[c];
+  /** xoá hàng đợi của đoạn s (không đổi cấu trúc) */
+  resetSegItems(s: number) {
+    this.rbHead[s] = 0;
+    this.rbCnt[s] = 0;
+    this.segSum[s] = 0;
+    this.segPrefix[s] = 0;
+  }
+  /**
+   * Đặt các món (bộ 4 số như collectSegItems) vào các đoạn hiện có: theo đoạn, sắp theo vị trí, giữ khoảng cách tối thiểu
+   * (món thừa / ô không còn băng = mất). Đúng quy tắc dựng lại của giai đoạn 0.
+   */
+  placeItems(items: number[]) {
+    const cnt = items.length >> 2;
+    if (!cnt) return;
+    const segs = new Int32Array(cnt);
+    const ps = new Int32Array(cnt);
+    const order: number[] = [];
+    for (let q = 0; q < cnt; q++) {
+      const c = items[q * 4];
+      const s = c >= 0 && c < this.N ? this.segOf[c] : -1;
       if (s < 0) {
         this.lost++;
+        segs[q] = -1;
         continue;
       }
-      const p = (counts[s] - 1 - this.segIdx[c]) * SUB + saved[i + 1];
-      const l = per.get(s);
-      if (l) l.push(p, saved[i + 2]);
-      else per.set(s, [p, saved[i + 2]]);
+      segs[q] = s;
+      ps[q] = (this.segTiles[s] - 1 - this.segIdx[c]) * SUB + items[q * 4 + 1];
+      order.push(q);
     }
-    for (const [s, l] of per) {
-      const pairs: [number, number][] = [];
-      for (let i = 0; i < l.length; i += 2) pairs.push([l[i], l[i + 1]]);
-      pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    order.sort((a, b) => segs[a] - segs[b] || ps[a] - ps[b] || items[a * 4 + 2] - items[b * 4 + 2] || items[a * 4 + 3] - items[b * 4 + 3]);
+    let i = 0;
+    while (i < order.length) {
+      const s = segs[order[i]];
       let last = -GAP;
       let sum = 0;
       let n = 0;
       const L = this.segLen[s];
-      for (const [p0, item] of pairs) {
+      const spd = this.segSpd[s];
+      for (; i < order.length && segs[order[i]] === s; i++) {
+        const q = order[i];
+        const p0 = ps[q];
         const p = n === 0 ? Math.max(0, p0) : Math.max(p0, last + GAP);
-        if (p > L + BELT_SPEED || n >= this.rbCap[s]) {
+        if (p > L + spd || n >= this.rbCap[s]) {
           this.lost++;
           continue;
         }
         const j = this.rbOff[s] + n;
         this.gap[j] = p - sum;
-        this.itm[j] = item;
+        this.itm[j] = items[q * 4 + 2];
+        this.born[j] = items[q * 4 + 3];
+        this.mv[j] = 0;
         sum = p;
         last = p;
         n++;
       }
+      this.rbHead[s] = 0;
       this.rbCnt[s] = n;
       this.segSum[s] = sum;
+      this.segPrefix[s] = 0;
     }
-    // 4) chờ ô cũ vô hiệu → đánh thức tất cả (đánh thức thừa không đổi trạng thái)
-    this.waiters.clear();
-    this.topoDirty = false;
-    this.wakeAll();
   }
 
   // ───────────── đo, băm, ảnh chụp ─────────────
 
-  /** số món đang trên băng */
+  /** số món đang trên băng (kể cả trong lòng hầm / trên cầu) */
   itemsOnBelts() {
     let n = 0;
     for (let s = 0; s < this.segN; s++) n += this.rbCnt[s];
     return n;
   }
 
-  /** món đang nằm trong máy / bộ chia / kho */
+  /** món đang nằm trong máy / bộ chia / kho / tay gắp / nguồn chờ ở cửa xuất? (không gồm nguồn — nguồn chưa "nhả") */
   itemsInside() {
     let n = 0;
     for (let e = 0; e < this.maxId; e++) {
       const k = this.kind[e];
-      if (k === KIND.MACHINE) n += this.bufA[e] + this.bufB[e] + this.outN[e];
-      else if (k === KIND.SPLIT) n += this.held[e] ? 1 : 0;
-      else if (k === KIND.CHEST) n += this.chest.get(e)?.length ?? 0;
+      if (k === KIND.MACHINE) n += this.bufA[e] + this.bufB[e] + this.outN[e] + this.outB[e];
+      else if (k === KIND.SPLIT || k === KIND.INSERTER) n += this.held[e] ? 1 : 0;
+      else if (k === KIND.CHEST) n += this.chest.get(e)?.n ?? 0;
     }
     return n;
   }
@@ -1049,11 +1982,17 @@ export class FactorySim {
     const k = this.kind[e];
     if (k === KIND.MACHINE) {
       const r = RECIPES[this.p0[e]];
+      if (this.ruleset === 2 && r && this.finish[e] !== -1) {
+        const total = r.ticks * POWER_Q;
+        const rem = this.wRem[e] - (this.tick - this.wLast[e]) * this.wRate[e];
+        return [this.wRate[e] > 0 ? ST.WORK : ST.BLOCKED, Math.max(0, Math.min(1, 1 - rem / total))];
+      }
       if (this.finish[e] >= 0) return [ST.WORK, r ? 1 - (this.finish[e] - this.tick) / r.ticks : 0];
-      if (r && this.outN[e] + r.outN > OUT_CAP) return [ST.BLOCKED, 1];
+      if (r && (this.outN[e] + r.outN > OUT_CAP || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP))) return [ST.BLOCKED, 1];
       return [ST.IDLE, 0];
     }
     if (k === KIND.SOURCE) {
+      if (this.ruleset === 2 && this.p2[e]) return [ST.WORK, 0];
       if (this.outN[e] > 0) return [ST.BLOCKED, 1];
       const per = sourceGap(this.p1[e], Math.max(0, this.crafts[e] - 1));
       return [ST.WORK, this.finish[e] >= 0 ? Math.max(0, 1 - (this.finish[e] - this.tick) / per) : 0];
@@ -1061,17 +2000,40 @@ export class FactorySim {
     if (k === KIND.SPLIT) return [this.held[e] ? ST.BLOCKED : ST.IDLE, 0];
     if (k === KIND.CHEST) {
       const q = this.chest.get(e);
-      return [q && q.length ? ST.WORK : ST.IDLE, q ? q.length / Math.max(1, this.p0[e]) : 0];
+      return [q && q.n ? ST.WORK : ST.IDLE, q ? q.n / Math.max(1, this.p0[e]) : 0];
+    }
+    if (k === KIND.INSERTER) {
+      const st = this.iSt[e];
+      const sw = this.finish[e] >= 0 ? Math.max(0, Math.min(1, 1 - (this.finish[e] - this.tick) / 12)) : 0;
+      if (st === INS_ST.HOLD) return [ST.BLOCKED, 1];
+      if (st === INS_ST.OUT) return [ST.WORK, sw * 0.5];
+      if (st === INS_ST.BACK) return [ST.WORK, 0.5 + sw * 0.5];
+      return [ST.IDLE, 0];
     }
     return [ST.IDLE, 0];
   }
 
   chestCount(e: number) {
-    return this.chest.get(e)?.length ?? 0;
+    return this.chest.get(e)?.n ?? 0;
+  }
+  /** món trong kho theo thứ tự FIFO */
+  chestItems(e: number): number[] {
+    const q = this.chest.get(e);
+    if (!q) return [];
+    const out: number[] = [];
+    for (let i = 0; i < q.n; i++) out.push(q.item[(q.head + i) % q.item.length]);
+    return out;
   }
 
-  /** băm FNV-1a 32 bit của toàn bộ trạng thái có ý nghĩa (không gồm cờ lập lịch / số liệu hiển thị) */
+  /** mô tả cổng của thực thể e (ports.ts) — bóng ma / hiển thị đọc cùng luật lõi dùng */
+  ports(e: number): PortInfo {
+    return entPorts(this, e);
+  }
+
+  /** băm FNV-1a 32 bit của toàn bộ trạng thái có ý nghĩa (không gồm cờ lập lịch / số liệu hiển thị / truy dấu) */
   hash(): number {
+    // bộ luật 1: như giai đoạn 0 (băm cấu trúc đã dựng, không ép dựng lại); bộ luật 2: luôn băm cấu trúc hiện hành
+    if (this.ruleset === 2 && this.topoDirty) rebuildTopo(this);
     let h = 0x811c9dc5;
     const mix = (v: number) => {
       v |= 0;
@@ -1080,6 +2042,8 @@ export class FactorySim {
         h = Math.imul(h, 0x01000193);
       }
     };
+    const rs2 = this.ruleset === 2;
+    if (rs2) mix(0x52533200);
     mix(this.tick);
     mix(this.lost);
     for (let e = 0; e < this.maxId; e++) {
@@ -1098,11 +2062,23 @@ export class FactorySim {
       mix(this.rr[e]);
       mix(this.held[e]);
       mix(this.crafts[e]);
-      for (let i = 0; i < ITEM_COUNT; i++) mix(this.got[e * ITEM_COUNT + i]);
+      for (let i = 0; i < (rs2 ? ITEM_COUNT : ITEM_COUNT_V1); i++) mix(this.got[e * ITEM_COUNT + i]);
       const q = this.chest.get(e);
       if (q) {
-        mix(q.length);
-        for (const x of q) mix(x);
+        mix(q.n);
+        for (let i = 0; i < q.n; i++) mix(q.item[(q.head + i) % q.item.length]);
+      }
+      if (rs2) {
+        mix(this.p2[e]);
+        mix(this.locked[e]);
+        mix(this.outB[e]);
+        mix(this.iSt[e]);
+        mix(this.wRem[e]);
+        mix(this.wLast[e]);
+        mix(this.wRate[e]);
+        mix(this.cnt2[e]);
+        mix(this.tkPrev[e]);
+        mix(this.tkLast[e]);
       }
     }
     for (let c = 0; c < this.headRr.length; c++)
@@ -1110,7 +2086,10 @@ export class FactorySim {
         mix(c);
         mix(this.headRr[c]);
       }
-    for (let s = 0; s < this.segN; s++) {
+    // đoạn theo khoá chính tắc (= thứ tự id của giai đoạn 0)
+    for (let key = 0; key < this.segAtKey.length; key++) {
+      const s = this.segAtKey[key];
+      if (s < 0) continue;
       const n = this.rbCnt[s];
       mix(n);
       for (let i = 0; i < n; i++) {
@@ -1119,115 +2098,377 @@ export class FactorySim {
         mix(this.itm[j]);
       }
     }
+    if (rs2) {
+      mix(this.gridPower ? 1 : 0);
+      for (let c = 0; c < this.N; c++) {
+        const t = this.height[c] | (this.tflags[c] << 8) | (this.ramp[c] << 16) | (this.land[c] << 24);
+        if (t) {
+          mix(c);
+          mix(t);
+        }
+      }
+      mix(this.energyAcc % 4294967296);
+      mix(Math.floor(this.energyAcc / 4294967296));
+      mix(this.script.length - this.scriptAt);
+    }
     return h >>> 0;
   }
 
+  /** món trên băng dạng ảnh chụp (v1: bộ 3; v2: bộ 4) */
+  collectItems(v2: boolean): number[] {
+    if (this.topoDirty) rebuildTopo(this);
+    const out: number[] = [];
+    const tmp: number[] = [];
+    for (let key = 0; key < this.segAtKey.length; key++) {
+      const s = this.segAtKey[key];
+      if (s < 0) continue;
+      tmp.length = 0;
+      this.collectSegItems(s, tmp);
+      for (let i = 0; i < tmp.length; i += 4) {
+        out.push(tmp[i], tmp[i + 1], tmp[i + 2]);
+        if (v2) out.push(tmp[i + 3]);
+      }
+    }
+    return out;
+  }
+
   snapshot(): Snapshot {
+    if (this.topoDirty) rebuildTopo(this);
+    const got: [number, number[]][] = [];
+    for (let e = 0; e < this.maxId; e++) if (this.kind[e] === KIND.SINK) got.push([e, Array.from(this.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + (this.ruleset === 1 ? ITEM_COUNT_V1 : ITEM_COUNT)))]);
+    const rr = [...this.headRr].map((v, c) => [c, v] as [number, number]).filter(([, v]) => v > 0);
+    if (this.ruleset === 1) {
+      const ents: number[] = [];
+      for (let e = 0; e < this.maxId; e++) {
+        if (!this.kind[e]) continue;
+        ents.push(e, this.kind[e], this.dir[e], this.ex[e], this.ey[e], this.p0[e], this.p1[e], this.locked[e], this.bufA[e], this.bufB[e], this.outN[e], this.finish[e], this.rr[e], this.held[e], this.crafts[e]);
+      }
+      return {
+        v: 1,
+        W: this.W,
+        H: this.H,
+        tick: this.tick,
+        land: Array.from(this.land),
+        maxId: this.maxId,
+        free: [...this.free],
+        ents,
+        chests: [...this.chest.keys()].sort((a, b) => a - b).map((e) => [e, this.chestItems(e)] as [number, number[]]),
+        got,
+        items: this.collectItems(false),
+        lost: this.lost,
+        limits: { ...this.limits },
+        rr,
+      };
+    }
     const ents: number[] = [];
+    const reasons: number[] = [];
+    const mborn: number[] = [];
+    const lat: number[] = [];
     for (let e = 0; e < this.maxId; e++) {
       if (!this.kind[e]) continue;
-      ents.push(e, this.kind[e], this.dir[e], this.ex[e], this.ey[e], this.p0[e], this.p1[e], this.locked[e], this.bufA[e], this.bufB[e], this.outN[e], this.finish[e], this.rr[e], this.held[e], this.crafts[e]);
+      ents.push(
+        e,
+        this.kind[e],
+        this.dir[e],
+        this.ex[e],
+        this.ey[e],
+        this.p0[e],
+        this.p1[e],
+        this.p2[e],
+        this.locked[e],
+        this.bufA[e],
+        this.bufB[e],
+        this.outN[e],
+        this.outB[e],
+        this.finish[e],
+        this.rr[e],
+        this.held[e],
+        this.crafts[e],
+        this.iSt[e],
+        this.wRem[e],
+        this.wLast[e],
+        this.wRate[e],
+        this.cnt2[e],
+        this.tkPrev[e],
+        this.tkLast[e],
+        this.heldBorn[e],
+        this.firstAt[e],
+      );
+      if (this.kind[e] === KIND.MACHINE || this.kind[e] === KIND.INSERTER) {
+        reasons.push(e, this.reason[e], this.since[e]);
+        for (let r = 0; r < N_REASON; r++) reasons.push(this.racc[e * N_REASON + r]);
+      }
+      if (this.trace && this.kind[e] === KIND.MACHINE) mborn.push(e, ...Array.from(this.mBorn.subarray(e * MB, e * MB + MB)));
+      const h = this.lat.get(e);
+      if (h) {
+        const pairs: number[] = [];
+        for (let i = 0; i < h.length; i++) if (h[i]) pairs.push(i, h[i]);
+        lat.push(e, pairs.length >> 1, ...pairs);
+      }
     }
-    const got: [number, number[]][] = [];
-    for (let e = 0; e < this.maxId; e++) if (this.kind[e] === KIND.SINK) got.push([e, Array.from(this.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + ITEM_COUNT))]);
-    if (this.topoDirty) this.rebuild();
+    const chests: [number, number[], number[]][] = [];
+    for (const e of [...this.chest.keys()].sort((a, b) => a - b)) {
+      const q = this.chest.get(e)!;
+      const it: number[] = [];
+      const bo: number[] = [];
+      for (let i = 0; i < q.n; i++) {
+        const j = (q.head + i) % q.item.length;
+        it.push(q.item[j]);
+        bo.push(this.trace ? q.born[j] : 0);
+      }
+      chests.push([e, it, bo]);
+    }
     return {
-      v: 1,
+      v: 2,
+      ruleset: 2,
       W: this.W,
       H: this.H,
       tick: this.tick,
       land: Array.from(this.land),
+      height: Array.from(this.height),
+      tflags: Array.from(this.tflags),
+      ramp: Array.from(this.ramp),
+      gridPower: this.gridPower,
+      trace: this.trace,
       maxId: this.maxId,
       free: [...this.free],
       ents,
-      chests: [...this.chest.entries()].map(([e, q]) => [e, [...q]] as [number, number[]]),
+      chests,
       got,
-      items: this.collectItems(),
+      items: this.collectItems(true),
       lost: this.lost,
       limits: { ...this.limits },
-      rr: [...this.headRr].map((v, c) => [c, v] as [number, number]).filter(([, v]) => v > 0),
+      rr,
+      scheds: this.scheds.map((s) => ({ period: s.period, phases: [...s.phases] })),
+      script: this.script.slice(this.scriptAt).map((x) => ({ tick: x.tick, cmd: x.cmd })),
+      energy: [this.energyAcc, this.energyLast, this.energyDs],
+      latFrom: this.latFrom,
+      latTo: this.latTo,
+      flow: [this.nCreated, this.nConsumed, this.nProduced, this.nDelivered],
+      reasons,
+      mborn,
+      lat,
     };
   }
 
   static fromSnapshot(s: Snapshot, opts: SimOptions = {}): FactorySim {
-    const sim = new FactorySim(s.W, s.H, opts);
+    const v2 = s.v === 2;
+    const sim = new FactorySim(s.W, s.H, { ...opts, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace });
     sim.land.set(s.land);
+    if (v2) {
+      if (s.height) sim.height.set(s.height);
+      if (s.tflags) sim.tflags.set(s.tflags);
+      if (s.ramp) sim.ramp.set(s.ramp);
+      sim.computeEdges();
+      sim.setSchedules(s.scheds ?? []);
+      sim.script = (s.script ?? []).map((x) => ({ tick: x.tick, cmd: x.cmd }));
+    }
     sim.tick = s.tick;
     sim.limits = { ...s.limits };
-    for (let i = 0; i < s.ents.length; i += ENT_FIELDS) {
-      const [e, kind, dir, x, y, p0, p1, locked, bufA, bufB, outN, finish, rr, held, crafts] = s.ents.slice(i, i + ENT_FIELDS);
+    const F = v2 ? ENT_FIELDS_V2 : ENT_FIELDS;
+    for (let i = 0; i < s.ents.length; i += F) {
+      const a = s.ents.slice(i, i + F);
+      const e = a[0];
       sim.maxId = Math.max(sim.maxId, e + 1);
-      sim.create(y * s.W + x, kind, dir, p0, p1, !!locked, e);
+      if (!v2) {
+        const [, kind, dir, x, y, p0, p1, locked, bufA, bufB, outN, finish, rr, held, crafts] = a;
+        sim.create(y * s.W + x, kind, dir, p0, p1, !!locked, e);
+        sim.bufA[e] = bufA;
+        sim.bufB[e] = bufB;
+        sim.outN[e] = outN;
+        sim.finish[e] = finish;
+        sim.rr[e] = rr;
+        sim.held[e] = held;
+        sim.crafts[e] = crafts;
+        continue;
+      }
+      const [, kind, dir, x, y, p0, p1, p2, locked, bufA, bufB, outN, outB, finish, rr, held, crafts, iSt, wRem, wLast, wRate, cnt2, tkPrev, tkLast, heldBorn, firstAt] = a;
+      sim.create(y * s.W + x, kind, dir, p0, p1, !!locked, e, p2);
       sim.bufA[e] = bufA;
       sim.bufB[e] = bufB;
       sim.outN[e] = outN;
+      sim.outB[e] = outB;
       sim.finish[e] = finish;
       sim.rr[e] = rr;
       sim.held[e] = held;
       sim.crafts[e] = crafts;
+      sim.iSt[e] = iSt;
+      sim.wRem[e] = wRem;
+      sim.wLast[e] = wLast;
+      sim.wRate[e] = wRate;
+      sim.cnt2[e] = cnt2;
+      sim.tkPrev[e] = tkPrev;
+      sim.tkLast[e] = tkLast;
+      sim.heldBorn[e] = heldBorn;
+      sim.firstAt[e] = firstAt;
+      if (isPairKind(kind) && p0 === 0) sim.markPairSpan(e, true);
     }
     sim.maxId = s.maxId;
     sim.free = [...s.free];
     sim.timers = new TimerHeap();
     for (let e = 0; e < sim.maxId; e++) if (sim.kind[e] && sim.finish[e] >= 0) sim.timers.push(sim.finish[e] * TKEY + e);
-    for (const [e, q] of s.chests) sim.chest.set(e, [...q]);
+    for (const [e, q, b] of s.chests) {
+      const c = sim.chest.get(e);
+      if (!c) continue;
+      for (let i = 0; i < q.length && i < c.item.length; i++) {
+        c.item[i] = q[i];
+        if (sim.trace && b) c.born[i] = b[i] ?? 0;
+      }
+      c.head = 0;
+      c.n = Math.min(q.length, c.item.length);
+    }
     for (const [e, g] of s.got) sim.got.set(g, e * ITEM_COUNT);
     sim.eHeap = new MinHeap();
     sim.eInCur.fill(0);
     for (const [c, v] of s.rr ?? []) sim.headRr[c] = v;
-    sim.rebuild(s.items);
+    if (v2) {
+      const r = s.reasons ?? [];
+      for (let i = 0; i < r.length; i += 3 + N_REASON) {
+        const e = r[i];
+        sim.reason[e] = r[i + 1];
+        sim.since[e] = r[i + 2];
+        for (let k = 0; k < N_REASON; k++) sim.racc[e * N_REASON + k] = r[i + 3 + k];
+      }
+      const m = s.mborn ?? [];
+      if (sim.trace) for (let i = 0; i < m.length; i += 1 + MB) for (let k = 0; k < MB; k++) sim.mBorn[m[i] * MB + k] = m[i + 1 + k];
+      const l = s.lat ?? [];
+      for (let i = 0; i < l.length; ) {
+        const e = l[i];
+        const np = l[i + 1];
+        const h = sim.lat.get(e);
+        for (let k = 0; k < np; k++) if (h) h[l[i + 2 + 2 * k]] = l[i + 3 + 2 * k];
+        i += 2 + 2 * np;
+      }
+      if (s.energy) [sim.energyAcc, sim.energyLast, sim.energyDs] = s.energy;
+      sim.latFrom = s.latFrom ?? 0;
+      sim.latTo = s.latTo ?? 2147483647;
+      if (s.flow) [sim.nCreated, sim.nConsumed, sim.nProduced, sim.nDelivered] = s.flow;
+    }
+    // dựng toàn bộ cấu trúc + đặt lại món
+    sim.topoDirty = sim.topoFull = true;
+    sim.pendingItems = v2 ? s.items : toItems4(s.items);
+    rebuildTopo(sim);
+    if (v2) {
+      // điện: tính lại thành phần (tỷ lệ máy đã lưu → không tạo epoch mới); giữ năng lượng tích luỹ đã lưu
+      const acc = sim.energyAcc;
+      const last = sim.energyLast;
+      updatePower(sim, true);
+      sim.energyAcc = acc;
+      sim.energyLast = last;
+    } else sim.powDirty = false;
     sim.lost = s.lost;
     return sim;
   }
 
   /** tạo bản sao bằng ảnh chụp */
   clone(opts: SimOptions = {}) {
-    return FactorySim.fromSnapshot(this.snapshot(), opts);
+    return FactorySim.fromSnapshot(this.snapshot(), { noSleep: opts.noSleep, checkTopo: opts.checkTopo, trace: opts.trace });
+  }
+
+  /** mô tả cấu trúc chính tắc (so dựng lại tăng dần với dựng toàn bộ) */
+  canonTopo(): string {
+    return canonTopo(this);
+  }
+
+  /** số lần đã đối chiếu dựng tăng dần với dựng toàn bộ (cờ checkTopo) */
+  topoChecks = 0;
+  /** debug: dựng TOÀN BỘ trên bản sao (qua ảnh chụp) và so mô tả chính tắc với cấu trúc tăng dần hiện tại */
+  verifyTopo() {
+    const ref = FactorySim.fromSnapshot(this.snapshot());
+    const a = canonTopo(this);
+    const b = canonTopo(ref);
+    this.topoChecks++;
+    if (a !== b) {
+      const la = a.split("\n");
+      const lb = b.split("\n");
+      let i = 0;
+      while (i < la.length && la[i] === lb[i]) i++;
+      throw new Error(`dựng tăng dần ≠ toàn bộ ở tick ${this.tick}: dòng ${i}\n  tăng dần: ${la[i]?.slice(0, 300)}\n  toàn bộ:  ${lb[i]?.slice(0, 300)}`);
+    }
+  }
+
+  /** năng lượng đã cấp (J) tới tick hiện tại: Σ D·s / (Q · TPS) */
+  energyJ() {
+    return (this.energyAcc + this.energyDs * (this.tick - this.energyLast)) / (POWER_Q * 20);
+  }
+
+  /** công đã làm của máy (đơn vị công, tính cả mẻ dở) — "% công chuẩn" = Δ / (Δtick · Q) */
+  workDone(e: number) {
+    const r = RECIPES[this.p0[e]];
+    if (!r) return 0;
+    const total = r.ticks * POWER_Q;
+    let w = this.crafts[e] * total;
+    if (this.ruleset === 2 && this.finish[e] !== -1) w += total - Math.max(0, this.wRem[e] - (this.tick - this.wLast[e]) * this.wRate[e]);
+    else if (this.ruleset === 1 && this.finish[e] >= 0) w += (r.ticks - (this.finish[e] - this.tick)) * POWER_Q;
+    return w;
   }
 
   // ───────────── xuất cho hiển thị ─────────────
 
   /**
    * Ghi vị trí mọi món trên băng: [x, y, xTrước, yTrước, loại] theo ô (tâm ô (i, j) = (i + 0,5; j + 0,5)).
-   * xTrước = vị trí ở tick trước (nội suy hình ảnh). Trả số món đã ghi (dừng khi đầy bộ đệm).
+   * xTrước = vị trí ở tick trước (nội suy hình ảnh). Món trong lòng HẦM không ghi (camera ẩn), trên cầu vẫn ghi.
+   * Trả số món đã ghi (dừng khi đầy bộ đệm).
    */
-  writeItems(out: Float32Array): number {
+  /**
+   * Ghi món trên băng (x, y, xTrước, yTrước, loại). `view` (ô, [x0, x1) × [y0, y1)) = chỉ món trong khung nhìn (AOI — giảm việc xuất
+   * và dung lượng chuyển sang luồng chính); `segBox` (4 số / đoạn: x0, y0, x1, y1 của các ô) bỏ qua nguyên đoạn nằm ngoài khung.
+   */
+  writeItems(out: Float32Array, view?: { x0: number; y0: number; x1: number; y1: number } | null, segBox?: Int32Array | null): number {
     const max = Math.floor(out.length / 5);
     let k = 0;
     const W = this.W;
     for (let s = 0; s < this.segN && k < max; s++) {
       const n = this.rbCnt[s];
-      if (!n) continue;
+      if (!n || !this.segAlive[s]) continue;
+      if (view && segBox && s * 4 + 3 < segBox.length) {
+        const b = s * 4;
+        if (segBox[b + 2] + 1 < view.x0 || segBox[b] > view.x1 || segBox[b + 3] + 1 < view.y0 || segBox[b + 1] > view.y1) continue;
+      }
       const tiles = this.segTiles[s];
       const st = this.segStart[s];
       const moving = this.segDone[s] === this.tick;
       const walk = this.segWalk[s];
       const full = this.segFull[s];
+      const spd = this.segSpd[s];
       let p = 0;
       for (let i = 0; i < n && k < max; i++) {
         const j = this.rbOff[s] + ((this.rbHead[s] + i) % this.rbCap[s]);
         p += this.gap[j];
-        const m = !moving || i < walk ? 0 : i >= full ? BELT_SPEED : this.mv[j];
+        const m = !moving || i < walk ? 0 : i >= full ? spd : this.mv[j];
         const o = k * 5;
-        this.posAt(st, tiles, p, W, out, o);
+        if (!this.posAt(st, tiles, p, W, out, o)) continue;
         if (m) this.posAt(st, tiles, p + m, W, out, o + 2);
         else {
           out[o + 2] = out[o];
           out[o + 3] = out[o + 1];
         }
         out[o + 4] = this.itm[j];
+        if (view && (out[o] < view.x0 || out[o] >= view.x1 || out[o + 1] < view.y0 || out[o + 1] >= view.y1)) continue;
         k++;
       }
     }
     return k;
   }
 
-  /** vị trí (ô) của điểm cách mép ra p trên đoạn — ô thẳng: đường thẳng; ô cua: cung phần tư quanh góc trong */
-  private posAt(st: number, tiles: number, p: number, W: number, out: Float32Array, o: number) {
+  /** vị trí (ô) của điểm cách mép ra p trên đoạn — ô thẳng: đường thẳng; ô cua: cung phần tư quanh góc trong. false = trong lòng hầm */
+  private posAt(st: number, tiles: number, p: number, W: number, out: Float32Array, o: number): boolean {
     let fromTail = Math.floor(p / SUB);
     if (fromTail > tiles - 1) fromTail = tiles - 1;
-    const c = this.tileList[st + tiles - 1 - fromTail];
+    let c = this.tileList[st + tiles - 1 - fromTail];
     let t = 1 - (p - fromTail * SUB) / SUB; // 0 = mép vào, 1 = mép ra
+    if (c < 0) {
+      // ô ẩn của cặp: hầm → không vẽ; cầu → thẳng theo hướng cặp
+      c = -c - 1;
+      let a = tiles - 1 - fromTail;
+      while (a > 0 && this.tileList[st + a] < 0) a--;
+      const ent = this.cell[this.tileList[st + a]];
+      if (ent < 0 || this.kind[ent] === KIND.TUNNEL) return false;
+      const d = this.dir[ent];
+      out[o] = (c % W) + 0.5 - DX[d] * 0.5 + DX[d] * t;
+      out[o + 1] = ((c / W) | 0) + 0.5 - DY[d] * 0.5 + DY[d] * t;
+      return true;
+    }
     const cx = (c % W) + 0.5;
     const cy = ((c / W) | 0) + 0.5;
     const d = this.dir[this.cell[c]];
@@ -1236,7 +2477,7 @@ export class FactorySim {
       // thẳng: từ trung điểm mép vào tới mép ra; t < 0 (món vừa chồm sang từ ô trước) → ngoại suy lùi theo hướng vào
       out[o] = cx - DX[en] * 0.5 + DX[en] * t;
       out[o + 1] = cy - DY[en] * 0.5 + DY[en] * t;
-      return;
+      return true;
     }
     if (t > 1) t = 1;
     // cua: tâm cung = góc trong Q = tâm − e/2 + d/2, bán kính 0,5
@@ -1247,5 +2488,15 @@ export class FactorySim {
     const si = Math.sin(th);
     out[o] = qx - DX[d] * 0.5 * co + DX[en] * 0.5 * si;
     out[o + 1] = qy - DY[d] * 0.5 * co + DY[en] * 0.5 * si;
+    return true;
   }
 }
+
+/** món ảnh chụp v1 (bộ 3) → bộ 4 (tick xuất phát 0) */
+function toItems4(a: number[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < a.length; i += 3) out.push(a[i], a[i + 1], a[i + 2], 0);
+  return out;
+}
+
+export { pairCells, PAIR_MAX };

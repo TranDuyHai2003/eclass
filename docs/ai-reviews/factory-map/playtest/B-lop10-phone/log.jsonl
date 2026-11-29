@@ -1,0 +1,76 @@
+{"t":"2026-11-29T19:46:14.359Z","level":"0","event":"session_start","detail":"Chrome headless 390x844 dsf2 touch; title screen shown (English default)"}
+{"t":"2026-11-29T19:46:50.705Z","level":"0","event":"enter_world","detail":"tapped Vào thế giới"}
+{"t":"2026-11-29T19:46:56.596Z","level":"hub","event":"plaza_ready","detail":"tutorial 1/5 Di chuyển; search for factory gate starts"}
+{"t":"2026-11-29T19:47:42.449Z","level":"hub","event":"gate_spotted","detail":"Rotated camera by swipe, saw label 'Bến Bình Lưu' over a portal with a boat picture (~2 min after spawn)"}
+{"t":"2026-11-29T19:55:07.230Z","level":"hub","event":"hint_used","detail":"~9 min: found gate visually at 2 min but walking through it / onto its floor ring gives no prompt; using guidebook hint (NW edge) - confirms location but not how to enter"}
+{"t":"2026-11-29T19:56:47.415Z","level":"hub","event":"gate_prompt","detail":"Bubble 'Vào Bến Bình Lưu (xây nhà máy...)' appeared only after many short steps, standing near left post of the gate, ~13.5 min after spawn"}
+{"t":"2026-11-29T19:57:12.118Z","level":"1","event":"level_ready","detail":"Kiện hàng đầu tiên; prediction Q: kho 12/ph, băng 240 -> bến nhận mấy? options 6/12/240. Gap between two belt pieces in middle."}
+{"t":"2026-11-29T19:57:12.267Z","level":"1","event":"prediction","detail":"Answer 12, conf 5: nguồn chỉ nhả 12, băng dư sức nên không phải nút thắt"}
+{"t":"2026-11-29T19:57:25.303Z","level":"1","event":"first_attempt_place","detail":"Băng mode: drag from end of upper belt (195,395) to lower belt (195,480)"}
+{"t":"2026-11-29T19:58:09.038Z","level":"1","event":"first_valid_place","detail":"redrew belt top-down over the reversed cell; first items reached Bến A (~2.5 min into level)"}
+{"t":"2026-11-29T19:58:09.184Z","level":"1","event":"first_item_dest","detail":"Bến A · 10/ph · 11 after ~5s"}
+{"t":"2026-11-29T19:58:34.758Z","level":"1","event":"measure_pass","detail":"Đạt 3 sao, bến 12/ph (cần 12), dự đoán đúng; live label briefly showed 17/ph during measuring"}
+{"t":"2026-11-29T20:00:06.191Z","level":"1","event":"second_solution_fail","detail":"S-detour drawn in 3 drags; last cell faced left (dead end) -> 0/ph; grader fair, but hint text generic (talks about reversed cell and 'Xoay' which I never saw)"}
+{"t":"2026-11-29T20:01:23.927Z","level":"1","event":"second_solution_pass","detail":"S-detour after fixing junction cell: 12/ph pass, 2 stars (★3 requires ≤2 new belt cells)"}
+{"t":"2026-11-29T20:01:24.069Z","level":"1","event":"exploit_prefill","detail":"Cut line near bến 12s to pile items, reconnect + measure at once: live peaked 14/ph, official 12/ph. Grader not fooled"}
+{"t":"2026-11-29T20:01:35.781Z","level":"2","event":"level_ready","detail":"Hai bến, ba phần. Q: bộ chia lần lượt, nguồn 12, nối 3 ngả -> mỗi ngả? 3/4/6"}
+{"t":"2026-11-29T20:01:35.896Z","level":"2","event":"prediction","detail":"4, conf 5: 12/3"}
+{"t":"2026-11-29T20:03:09.333Z","level":"2","event":"first_valid_place","detail":"splitter placed 1 row too low first (gap invisible at default zoom), undo + replace; 6 belt drags"}
+{"t":"2026-11-29T20:03:25.233Z","level":"2","event":"measure_pass","detail":"A 8, B 4, 2 stars; ★3 button 'Nguồn còn 9/phút'. My transfer prediction before tapping: A 6, B 3 (ratio 2:1 kept)"}
+{"t":"2026-11-29T20:03:58.787Z","level":"2","event":"star3_pass","detail":"Nguồn 9: A 6, B 3; my prediction 6 matched. Explanation text still uses 12-numbers"}
+{"t":"2026-11-29T20:05:42.384Z","level":"2","event":"mistake","detail":"Removed 1 cell of B path: official fail B 0 (cần 3), clear hint 'nối cả 3 ngả'. Tried redrawing during measurement at 30% — edit did not seem to apply/measurement unaffected; verdict fair"}
+{"t":"2026-11-29T20:05:42.540Z","level":"2","event":"ux","detail":"After closing result with 'Sửa tiếp', a drag panned the camera instead of drawing (tool showed Xem). Map ended half hidden behind bottom bar"}
+{"t":"2026-11-29T20:06:16.833Z","level":"3","event":"level_ready","detail":"Hai nhịp máy. Q: máy ép 1 lõi/4s, máy lắp 1 lõi/6s; 2 máy ép cần mấy máy lắp? 2/3/4. Pre-built: source -> splitter -> 2 presses -> merge -> belt down toward Bến A (unconnected)"}
+{"t":"2026-11-29T20:06:16.972Z","level":"3","event":"prediction","detail":"3, conf 4: 2 máy ép = 2 lõi/4s = 30 lõi/ph; 1 máy lắp 10/ph -> 3"}
+{"t":"2026-11-29T20:07:41.778Z","level":"3","event":"ux","detail":"Next.js dev badge 'Compiling…' expands over Xem/Băng buttons at bottom-left; a tap on Băng opened dev menu (dev-only artefact, but blocks phone players on the dev server)"}
+{"t":"2026-11-29T20:08:02.963Z","level":"3","event":"first_valid_place","detail":"splitter 3 ngả + 3 máy lắp in a row + merge into trunk -> Bến"}
+{"t":"2026-11-29T20:08:28.928Z","level":"3","event":"measure_pass","detail":"30/ph, 3 sao, 100% busy. Transfer Q (18 lõi, 24 vỏ, nhóm giống hệt): my answer 6 = ƯCLN — but the explanation right above already prints 'ƯCLN(18; 24) = 6' (spoiler). Red warning icon stays on splitter though everything works"}
+{"t":"2026-11-29T20:09:40.136Z","level":"3","event":"mistake","detail":"Removed 1 máy lắp: official 20/ph (cần 30), máy lắp dùng 20/phút, hint clear. Fair."}
+{"t":"2026-11-29T20:11:48.612Z","level":"3","event":"bug","detail":"Second solution (2 splitters stacked; turned out equivalent to 3-way): panel says 'Đạt! ★★★' AND badge 'CHÍNH THỨC · CHƯA ĐẠT' simultaneously (shot 43)"}
+{"t":"2026-11-29T20:12:27.769Z","level":"4","event":"level_ready","detail":"Nhịp Qua Khe. Big empty map, wall with 3 gaps, 2 pillars. Q: 1 tay gắp thường, nguồn luôn có hàng, bến thoáng -> bến/phút? 60/120/240. No arm speed given anywhere"}
+{"t":"2026-11-29T20:12:27.927Z","level":"4","event":"prediction","detail":"60, conf 2: guess 1 kiện/giây, chưa biết tốc độ tay"}
+{"t":"2026-11-29T20:12:50.642Z","level":"4","event":"testbench","detail":"Chạy bàn thử: 60/ph per normal arm, my guess 60 correct. Map cells only ~18 css px at default zoom"}
+{"t":"2026-11-29T20:13:30.575Z","level":"4","event":"confusion","detail":"Arms placed by tap face W->E (pick from wall, drop into wall). Re-tap says 'Ô đã có công trình'. No visible rotate button on phone"}
+{"t":"2026-11-29T20:13:59.882Z","level":"4","event":"discovery","detail":"Rotate = unlabeled ↻ button in bottom bar (looks like 'redo'). Found by trial after ~4 min"}
+{"t":"2026-11-29T20:15:20.617Z","level":"4","event":"measure_fail","detail":"0/phút (cần ≥110 ở phút thấp nhất). Hint: 'Băng phải DỪNG ở ô ngay trước ổ (hoặc chạy ngang qua nó); tay hướng sang Đông' — no compass on screen, 'Đông' meaningless to me"}
+{"t":"2026-11-29T20:18:18.468Z","level":"4","event":"discovery","detail":"Cycling rotations on middle arm: only orientation with BLUE tile on belt above + GREEN tile below delivers. So blue=pick, green=drop (no legend). ~20 min stuck on L4 so far"}
+{"t":"2026-11-29T20:19:07.136Z","level":"4","event":"measure_pass","detail":"120/ph ở phút thấp nhất (cần ≥110), 2 sao. Result tab row overflows: close X cut at right edge"}
+{"t":"2026-11-29T20:19:13.731Z","level":"4","event":"star3_q","detail":"Nguồn 150, giữ bố cục của bạn -> bến? my answer 120 (2 tay x 60), conf 5"}
+{"t":"2026-11-29T20:19:59.124Z","level":"4","event":"star3_pass","detail":"Variant source 150: bến 120; why-question answered 'nguồn nhả chậm lại — dồn ngược' correct -> 3 sao"}
+{"t":"2026-11-29T20:20:53.034Z","level":"4","event":"second_solution","detail":"Splitter at corner + 3 arms (left/mid/right), mid arm picks straight from splitter. Live label shows '61,4/ph' (decimal comma). Prediction: >=120, maybe 150-180 depending on source"}
+{"t":"2026-11-29T20:21:43.517Z","level":"4","event":"exploit_edit_during_grade","detail":"Removed 2 arms, pressed Chấm, re-placed arms right after: grader used snapshot -> 60/ph fail. Fair, not fooled. Camera jumps to a different view during grading"}
+{"t":"2026-11-29T20:21:52.317Z","level":"4","event":"level_select","detail":"Tapping the title pill opens level grid: 1-7 Bến Bình Lưu, 8-12 Eo Bậc Đá, Tự do; all unlocked. Jumping to 8"}
+{"t":"2026-11-29T20:22:17.291Z","level":"4","event":"level8_blocked","detail":"Tapping 8 in level grid does nothing (no lock icon, no toast). 5 works. Continuing in order"}
+{"t":"2026-11-29T20:22:24.926Z","level":"5","event":"level_ready","detail":"Màu Đi, Màu Ở. Q: dòng trộn 60 (30 kiện + 30 cát), 1 tay lọc cát -> bến cát? 0/30/60. Top area is a rocky zone with 2 sources merging into 1 belt down"}
+{"t":"2026-11-29T20:22:25.066Z","level":"5","event":"prediction","detail":"30, conf 4: tay 60/ph đủ sức, cát chỉ có 30"}
+{"t":"2026-11-29T20:23:13.179Z","level":"5","event":"ux","detail":"Rotation of arm ghost resets when switching tools; arm placed N->S although I had rotated it to E->W before drawing a belt"}
+{"t":"2026-11-29T20:24:43.468Z","level":"5","event":"measure_fail","detail":"Normal arm: A 0, B 0 (wrong items jam docks). Hint: dùng tay LỌC (chọn món trong thẻ)"}
+{"t":"2026-11-29T20:25:03.073Z","level":"5","event":"ux","detail":"Variant card 'Tay | Tay lọc' (appeared after long-press on Tay) is covered by the plaza chat/emote/pin buttons that stay on screen in factory"}
+{"t":"2026-11-29T20:29:09.797Z","level":"5","event":"jam","detail":"After swapping to Tay lọc (cát), both docks still 0: wrong items left on belts from normal arm jam docks. Clearing belts by erasing + redrawing"}
+{"t":"2026-11-29T20:31:21.709Z","level":"5","event":"measure_pass","detail":"After rotating filter arm to E->W: A 30, B 30 Đạt 2 sao. BUT live labels still show 'Bến A 0/ph, Bến B 0/ph' because docks were jammed by wrong items from my first attempt — live view and grade disagree, no obvious way to flush jam"}
+{"t":"2026-11-29T20:31:28.570Z","level":"5","event":"star3_q","detail":"Cát 40 -> bến cát? my answer 40 (tay lọc 60 > 40)"}
+{"t":"2026-11-29T20:31:57.387Z","level":"5","event":"star3_pass","detail":"Variant cát 40: bến cát 40, why = 'Trần tay 60 > 40' chosen"}
+{"t":"2026-11-29T20:32:27.824Z","level":"6","event":"level_ready","detail":"Phần Nước Giữ Lại. Q: chia áp sát lò ép, ngả thẳng ưu tiên vào máy; nguồn 42 cát -> lõi/cát dư? 14/28,15/27,21/21. Press rate not stated in question. Option row partially clipped by toolbar"}
+{"t":"2026-11-29T20:32:27.938Z","level":"6","event":"prediction","detail":"15/27, conf 3: nhớ màn 3 lò ép 1 lõi/4s = 15/ph, giả sử 1 cát = 1 lõi; dư 42-15=27"}
+{"t":"2026-11-29T20:33:17.941Z","level":"6","event":"ux","detail":"A belt drag right after a pinch panned the camera instead of drawing; following placements landed in wrong cells"}
+{"t":"2026-11-29T20:35:35.287Z","level":"6","event":"measure_fail","detail":"0 lõi / 0 cát. Hint: chạm bộ chia bằng công cụ Xem -> Ưu tiên ngả Trước. Xem button is hidden under the Next dev 'N' badge on this phone layout"}
+{"t":"2026-11-29T20:35:58.536Z","level":"6","event":"workaround","detail":"Dragged the Next dev badge slightly up so the Xem button became tappable (dev-only issue)"}
+{"t":"2026-11-29T20:37:35.488Z","level":"6","event":"quit","detail":"Gave up on L6 (~12 min): docks never received anything; after Next dev '1 Issue' badge appeared, taps on the Băng tool stopped registering (Xem stays selected). Did not pass L6"}
+{"t":"2026-11-29T20:37:55.330Z","level":"6","event":"landscape","detail":"Landscape 844x390: map rotates 90° (source left, docks right) — so 'Đông' in hints = right in landscape but = down in portrait. Plaza chat/emote/pin buttons cover Xem/Băng/Chia/Tay lọc tools. Hint panel covers top ~1/3 of map"}
+{"t":"2026-11-29T20:38:24.797Z","level":"6","event":"fixA","detail":"In landscape, saw the belt to A stopped one cell before the dock (the pre-placed stub was not connected); extended belt into dock -> A 11/ph live"}
+{"t":"2026-11-29T20:39:26.751Z","level":"6","event":"measure_pass","detail":"Landscape: Lõi 15, cát dư 27 -> Đạt 2 sao. Dock stubs need belt drawn INTO them; in portrait I could not see the 1-cell gap"}
+{"t":"2026-11-29T20:39:34.716Z","level":"6","event":"sau","detail":"'Sâu' opens a deeper TOC challenge (source 60, add a 2nd press, need ≥29 lõi and ≥29 cát dư). Skipped for time"}
+{"t":"2026-11-29T20:40:01.886Z","level":"7","event":"level_ready","detail":"Mẻ Hàng Đêm. Q: kho đệm sát nguồn và bến; giữa chu kỳ (giây 12) kho giữ bao nhiêu? 8/12/24. Question gives no source/dock rates — cannot reason, only guess"}
+{"t":"2026-11-29T20:40:02.014Z","level":"7","event":"prediction","detail":"12, conf 1-2: đoán nguồn nhả mẻ 24 rồi bến lấy đều nên giữa chu kỳ còn nửa"}
+{"t":"2026-11-29T20:40:15.436Z","level":"7","event":"info_after_prediction","detail":"The rates needed for the prediction (24 kiện in first 12s, bến 1/s) are only shown AFTER answering. Bàn thử: 12 (my guess happened to be right)"}
+{"t":"2026-11-29T20:42:15.051Z","level":"7","event":"blocker","detail":"Next dev '1 Issue' badge (dev overlay crashed: repeated uncaught errors in next-devtools) sits over build area and toolbar taps stop registering. Reloading page"}
+{"t":"2026-11-29T20:43:25.650Z","level":"7","event":"reload","detail":"After reload: title screen offers 'Tiếp tục ở Bến Bình Lưu' (nice shortcut)"}
+{"t":"2026-11-29T20:44:42.607Z","level":"7","event":"measure_pass","detail":"2 chests stacked (one placed accidentally by a pinch's first touch in Kho mode) source->kho->kho->bến: 24 every cycle, phát hụt 0, Đạt. 'Mặt bằng F 2 ô'"}
+{"t":"2026-11-29T20:45:19.936Z","level":"7","event":"mistake","detail":"No buffer: 0 per cycle, phát hụt 120, Chưa đạt; hint explains belt cells hold 4 each (2 cells = 8 < 12). Fair. But panel shows 'Mặt bằng 1 ô — kỷ lục mới!' on a FAILED run (misleading)"}
+{"t":"2026-11-29T20:45:42.367Z","level":"7","event":"mis_tap","detail":"Closing dev menu then tapping where 'Sửa tiếp' used to be hit 'Màn tiếp' in the FAIL panel -> jumped to level 8 without passing L7's re-run (L7 already passed earlier with 2 chests). 'Màn tiếp' offered on fail"}
+{"t":"2026-11-29T20:45:42.452Z","level":"8","event":"level_ready","detail":"Eo Bậc Đá 8/12. Q: cặp hầm (11,7)->(16,7), tâm cách 5 ô, băng thoáng, nguồn 180 -> thời gian qua cặp & thông lượng? 5s/180, 6s/180, 6s/240. No coordinate labels on the grid"}
+{"t":"2026-11-29T20:45:42.573Z","level":"8","event":"prediction","detail":"5 s/180, conf 2: băng ~1 ô/s (4 kiện/ô, 240/ph=4/s) nên 5 ô = 5 s; thông lượng min(180,240)=180"}
+{"t":"2026-11-29T20:46:07.678Z","level":"8","event":"testbench","detail":"Bàn thử: 6 s/180; my 5 s was wrong (probably counts entry+exit cells / extra second). Tool 'Vượt' becomes 'Hầm': tap MIỆNG VÀO then exit"}
+{"t":"2026-11-29T20:47:33.335Z","level":"8","event":"measure_pass","detail":"Tunnel straight through rock (entrance row above rock, exit below, ~7 cells): Đạt, 180/ph, first item 22 s. Live label showed 0 for first ~20 s (I thought it was broken)"}
+{"t":"2026-11-29T20:49:06.755Z","level":"8","event":"second_solution_fail","detail":"Tried Cầu (bridge) over the bay on the right: tapping the bank/rail cell or the belt end both say 'Ô đã có công trình'; could not find a valid bridge entrance. Variant card Hầm|Cầu hidden under plaza chat buttons. Gave up second solution"}
+{"t":"2026-11-29T20:49:06.876Z","level":"0","event":"session_end","detail":"Closing browser"}

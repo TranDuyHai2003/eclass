@@ -62,6 +62,7 @@ import { BazaarUi } from "./scene/bazaar/BazaarUi";
 import { SPAWN as BAZAAR_SPAWN } from "@/lib/world/bazaarWorld";
 import { FactoryScene } from "./factory/FactoryScene";
 import { FactoryUi } from "./factory/FactoryUi";
+// giai đoạn 1 — co-op / AOI / bản thiết kế: lớp cảnh riêng (khung nhìn cho Worker, con trỏ bạn cùng phòng, bóng ma chờ, chọn / dán)
 import { usePdx } from "./scene/paradoxData";
 import { penroseEye } from "./scene/ParadoxVoidFx";
 import { anamorphView } from "./scene/anamorphView";

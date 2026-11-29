@@ -101,6 +101,8 @@ export function SocialLayer({ started }: { started: boolean }) {
   const chatOn = usePrefs((s) => s.chat);
   const size = usePrefs((s) => s.chatSize);
   const overlay = useWorld((s) => s.overlay);
+  // khu nhà máy: thanh công cụ / dải loại / thẻ của nhà máy cần đáy màn hình — ẩn cụm nút chat · biểu cảm · ghim (chơi thử B)
+  const factory = useWorld((s) => s.scene === "factory");
   const [touch, setTouch] = useState(false);
   useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
 
@@ -181,7 +183,7 @@ export function SocialLayer({ started }: { started: boolean }) {
       {started && !overlay && (
         <div className="w-social-ui">
           {caps.chat && chatOn && !touch && <ChatBox touch={false} />}
-          {touch && <Dock />}
+          {touch && !factory && <Dock />}
           <ChatSheet touch={touch} />
           <Wheel />
         </div>

@@ -1,5 +1,9 @@
 // Nén hình học GLB tĩnh: lượng tử hoá (KHR_mesh_quantization) + nén meshopt (EXT_meshopt_compression).
-//   node scripts/glb-meshopt.mjs in.glb [out.glb]      (mặc định ghi đè in.glb)
+//   node scripts/glb-meshopt.mjs in.glb [out.glb] [--lit]      (mặc định ghi đè in.glb)
+//
+// --lit (cho model có chiếu sáng, vd. public/world/factory/*.glb từ scripts/factory-models.py): NORMAL được nhân trước với
+//   hệ số giải lượng tử từng trục (để normalMatrix của node co giãn không bẻ lệch pháp tuyến) rồi đóng thành BYTE chuẩn hoá
+//   (4 byte / đỉnh thay vì 12). Không có cờ: NORMAL giữ nguyên float như trước (phòng Học dùng MeshBasic nên không ảnh hưởng).
 //
 // Dùng cho mô hình phòng tĩnh (vd. public/world/study/study.glb, xuất từ scripts/study-room.py):
 //   - POSITION float → SHORT (không chuẩn hoá) + node.translation / node.scale để giải lượng tử (độ chính xác ≈ kích thước / 65534);
@@ -12,7 +16,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { MeshoptEncoder } from "meshoptimizer";
 
-const [inPath, outPath = inPath] = process.argv.slice(2);
+const LIT = process.argv.includes("--lit");
+const [inPath, outPath = inPath] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 if (!inPath) {
   console.error("usage: node scripts/glb-meshopt.mjs in.glb [out.glb]");
   process.exit(1);
@@ -101,6 +106,20 @@ json.meshes.forEach((mesh, mi) => {
           }
         const ch = addChunk(new Uint8Array(q.buffer), a.count, 8, "ATTRIBUTES", 34962);
         attrs[name] = addAccessor({ bufferView: ch, componentType: 5122, count: a.count, type: "VEC3", min: qmin, max: qmax });
+      } else if (LIT && name === "NORMAL" && a.componentType === 5126) {
+        // pháp tuyến đúng sau giải lượng tử: n' ∝ n · h (normalMatrix = S⁻¹ với S = h / 32767) → BYTE chuẩn hoá
+        const q = new Int8Array(a.count * 4);
+        for (let i = 0; i < a.count; i++) {
+          const x = data[i * 3] * h[0];
+          const y = data[i * 3 + 1] * h[1];
+          const z = data[i * 3 + 2] * h[2];
+          const l = Math.hypot(x, y, z) || 1;
+          q[i * 4] = Math.round((x / l) * 127);
+          q[i * 4 + 1] = Math.round((y / l) * 127);
+          q[i * 4 + 2] = Math.round((z / l) * 127);
+        }
+        const ch = addChunk(new Uint8Array(q.buffer), a.count, 4, "ATTRIBUTES", 34962);
+        attrs[name] = addAccessor({ bufferView: ch, componentType: 5120, normalized: true, count: a.count, type: "VEC3" });
       } else if (name.startsWith("TEXCOORD") && a.componentType === 5126) {
         let ok = true;
         for (let i = 0; i < data.length; i++) if (data[i] < -1e-4 || data[i] > 1 + 1e-4) ok = false;

@@ -1,0 +1,53 @@
+{"t":"02:04:37","level":"0","event":"start","detail":"Chọn Tiếng Việt, gõ tên Minh, vào thế giới"}
+{"t":"02:10:15","level":"plaza","event":"stuck","detail":"Kẹt giữa cột Bảo tàng, camera không xoay được bằng chuột (headless?), dùng Kẹt? Về chỗ an toàn"}
+{"t":"02:11:13","level":"plaza","event":"clue","detail":"Thấy nhãn 'Bến Bì...' bị cắt ở mép trên-phải màn hình"}
+{"t":"02:13:41","level":"plaza","event":"found_gate","detail":"Tìm thấy cổng Bến Bình Lưu sau ~6.5 phút (02:07:10→02:13:40), không cần gợi ý; nhờ nhãn 'Bến...' bị che một nửa bởi thanh nút + hình con thuyền trên cổng"}
+{"t":"02:14:07","level":"1","event":"prediction","detail":"Chọn 12 (kho nhả 12 thì bến chỉ nhận 12, băng 240 chỉ là sức chứa). Tự tin 4/5"}
+{"t":"02:14:58","level":"1","event":"first_item","detail":"Kiện đầu tới bến ~02:14:50 (~50s). Bến A 10/ph · 11 lúc 02:14:53 (do dồn kiện ứ)"}
+{"t":"02:15:32","level":"1","event":"measured","detail":"Đạt 3 sao lúc 02:15:19 (1:21 sau khi màn sẵn sàng). Bến 12/ph, dự đoán đúng. Số đếm trên bến từng nhảy 14/ph do kiện ứ nhưng chấm chính thức vẫn 12 => công bằng"}
+{"t":"02:15:58","level":"1","event":"surprise","detail":"Kéo đường gấp khúc chữ U nhưng game chỉ nối thẳng điểm đầu→cuối (thành đường thẳng)"}
+{"t":"02:16:40","level":"1","event":"fail_feedback","detail":"Lối U: ô cuối kéo lên chỉ lên trời => kẹt. Đo 0/ph. Gợi ý chung chung (ô quay ngược/2 ô thiếu) không khớp lỗi của mình; vẫn ghi 'Dự đoán 12 — đúng!' dù đo 0"}
+{"t":"02:17:25","level":"1","event":"exploit","detail":"Đo ngay khi kiện ứ đang xả: số trên bến nhảy 28-33/ph nhưng chấm chính thức 12 => grader bắt được. Lời giải 2 (đường vòng chữ U) đạt 2 sao (★3 cần ≤2 ô mới), header vẫn giữ 3 sao tốt nhất"}
+{"t":"02:17:39","level":"2","event":"prediction","detail":"Chọn 4 (12 chia đều 3 ngả). Tự tin 5/5. Ý định: bộ chia 3 ngả, 2 ngả về A (8), 1 ngả về B (4)"}
+{"t":"02:18:30","level":"2","event":"confusion","detail":"Ô có mũi tên mờ cạnh bến không phải băng: phải đặt băng lên đó; lúc đầu tưởng đã nối"}
+{"t":"02:18:55","level":"2","event":"bottleneck_guess","detail":"Trước khi đo: nghĩ A=8, B=4 (2 ngả về A, 1 ngả về B)"}
+{"t":"02:19:21","level":"2","event":"pass","detail":"Đạt 2 sao 02:19:12 (1:42 từ lúc sẵn sàng). A 8, B 4. ★3 = 'Nguồn còn 9/phút'. Đoán trước: A=6, B=3, tỉ lệ 2:1 giữ nguyên"}
+{"t":"02:20:05","level":"2","event":"star3","detail":"Câu ★3: đoán 6 (9·2/3) trước khi bấm — đúng, tự đo lại A6 B3"}
+{"t":"02:20:28","level":"2","event":"bug","detail":"Click-through: bấm nút trên bảng kết quả (Sửa tiếp hoặc đáp án 6) khi đang cầm công cụ Băng => một ô băng bị đặt dưới bảng (ô ~664,310)"}
+{"t":"02:21:07","level":"2","event":"bug","detail":"Sau câu ★3, nguồn vẫn 9/ph và mục tiêu âm thầm đổi thành 6/3. Bỏ 1 ngả: A5 B4 => bảng ghi 'Đạt! ★★★' nhưng nhãn 'CHÍNH THỨC · CHƯA ĐẠT' — mâu thuẫn; lời giải thích vẫn nói 12÷3 không nói về lỗi"}
+{"t":"02:21:24","level":"LS","event":"level_select","detail":"Bấm tên màn mở bảng chọn màn: 1-7 Bến Bình Lưu, 8-12 Eo Bậc Đá, Tự do ∞. Không thấy khoá"}
+{"t":"02:21:41","level":"3","event":"prediction","detail":"Chọn 3: 2 máy ép = 2 lõi/4s = 30 lõi/ph; 1 máy lắp 10 lõi/ph => 3. (BCNN 12s: ép 6 lõi, lắp mỗi máy 2). Tự tin 4/5"}
+{"t":"02:22:54","level":"3","event":"built","detail":"3 máy lắp xong 02:22:47 (1:18). Đoán bến 30/ph"}
+{"t":"02:23:23","level":"3","event":"pass","detail":"Đạt 3 sao 02:23:12 (1:43). 30/ph, máy rảnh nhất bận 100%. Câu chuyển giao ƯCLN(18;24) nhưng đáp án 6 đã in sẵn ngay phía trên câu hỏi (lộ đáp án). Minh trả lời 6"}
+{"t":"02:23:37","level":"3","event":"transfer","detail":"Trả lời 6 — đúng (nhưng đáp án đã lộ trong lời giải phía trên)"}
+{"t":"02:24:05","level":"3","event":"mistake","detail":"Bỏ 1 máy lắp: 20/ph, 'máy lắp dùng 20/phút' — phản hồi rõ"}
+{"t":"02:25:51","level":"3","event":"mistake","detail":"Lời giải gọn (máy lắp sát bộ chia): kéo băng dọc chồng lên ô cửa bến làm ô đó quay lên/xuống => vòng lặp, bến 0/ph. Gợi ý vẫn chung chung"}
+{"t":"02:26:58","level":"3","event":"second_solution","detail":"Lời giải 2 (máy lắp dính sát bộ chia, gọn 3x3) đạt 30/ph sau khi sửa ô cửa bến. Đo ngay khi đang xả ứ: vẫn 30 => grader đúng"}
+{"t":"02:27:14","level":"4","event":"prediction","detail":"Chọn 60: tay gắp chắc chậm, có 3 ổ nên cần >1 tay cho 120. Tự tin 3/5. Mục tiêu đọc bị bảng dự đoán che một phần"}
+{"t":"02:28:34","level":"4","event":"friction","detail":"Đặt bộ chia lên băng có sẵn bị từ chối 'Ô đã có công trình' (trong khi băng đè băng được) — phải Gỡ trước"}
+{"t":"02:29:24","level":"4","event":"bug_ux","detail":"Bộ chia đặt theo hướng ghost cuối cùng của băng (chỉ xuống) nên không nhận hàng — không có dấu hiệu hướng rõ; phải Xoay 3 lần mới chạy"}
+{"t":"02:30:13","level":"4","event":"pass","detail":"Đạt 1 sao 02:30:05 (3:02). 120/ph, vật tư C=44. Dự đoán 60 đúng"}
+{"t":"02:30:30","level":"4","event":"transfer","detail":"Tự trả lời trước: 75/50=1.5 -> 2 cửa"}
+{"t":"02:30:39","level":"4","event":"misclick","detail":"Bấm nhầm '1' vì các lựa chọn câu chuyển giao lần này xếp dọc toàn bề ngang (màn 3 xếp ngang). Ý định là 2"}
+{"t":"02:32:06","level":"4","event":"second_solution","detail":"Lời giải 2 KHÔNG dùng bộ chia: băng đi dọc ngang qua 2 ô lấy của 2 tay gắp. 120/ph, vật tư 37 => 2 sao (02:31:58). Đoán ★3 nguồn 150: bố cục 2 tay vẫn 120, dư 30 ứ lại"}
+{"t":"02:32:56","level":"4","event":"star3","detail":"Biến thể nguồn 150: đoán 120 đúng; giải thích 'dồn ngược về nguồn' đúng => 3 sao. Lời giải thích vẫn ghi 'nguồn chỉ 120' (không cập nhật cho biến thể)"}
+{"t":"02:33:13","level":"4","event":"confusion","detail":"Định bấm 'Về hợp đồng chính' rồi Enter để đo thử sửa-trong-lúc-đo, nhưng lại rơi vào chế độ SÂU (điều độ & công bằng, ≥148/ph, 3 tay chênh ≤1) — quá khó với lớp 7, bỏ qua"}
+{"t":"02:33:32","level":"5","event":"prediction","detail":"Chọn 30: tay lọc chỉ nhặt cát, cát có 30/ph, tay tối đa 60 nên không nghẽn. Tự tin 4/5"}
+{"t":"02:34:36","level":"5","event":"stuck","detail":"Đề nói 'tay LỌC cát' nhưng không thấy công cụ/tuỳ chọn lọc; tay thường nhặt cả kiện lẫn cát"}
+{"t":"02:34:46","level":"5","event":"found","detail":"Tìm ra 'Tay lọc' bằng cách bấm nút Tay lần 2 (menu con) ~02:37, sau ~3 phút loay hoay"}
+{"t":"02:35:46","level":"5","event":"jam","detail":"Món sai loại kẹt ở đầu bến (cát ở bến A, kiện ở bến B) do lúc đầu dùng tay thường; gỡ/vẽ lại băng không xoá được. Thử Chấm xem có reset không"}
+{"t":"02:36:31","level":"5","event":"pass","detail":"Chấm (gần như tức thì) => Đạt 2 sao, A30 B30, C=32 (02:39:30?). Nhưng cảnh đang chạy vẫn kẹt 0/ph ở cả 2 bến => mâu thuẫn hiển thị; grader mô phỏng lại từ đầu nên công bằng"}
+{"t":"02:37:22","level":"5","event":"star3","detail":"Cát 40: đoán 40 đúng; giải thích 'trần tay 60 > 40' đúng => 3 sao. Công thức hiển thị vẫn 'min(30, 60×k)', ô Thông lượng ghi 30/phút dù bến B 40"}
+{"t":"02:37:55","level":"5","event":"mistake","detail":"Tay thường thay tay lọc: Chấm 0/0, phản hồi rất rõ (tay thường lấy món đầu tiên...). Nhưng 'Vật tư C 31 kỷ lục mới!' được ghi cho lượt CHƯA ĐẠT"}
+{"t":"02:38:49","level":"5","event":"ux","detail":"Menu con Tay/Tay lọc/loại món nhảy vị trí (hàng 569 hoặc 617) => bấm nhầm xuống bản đồ, đặt nhầm tay gắp ngoài vùng"}
+{"t":"02:39:21","level":"5","event":"misleading_feedback","detail":"Lời giải 2 (lọc KIỆN lên A, cát đi thẳng B) Chấm 0/0; phản hồi lại nói 'Tay THƯỜNG lấy món đầu tiên...' dù mình dùng tay lọc — chẩn đoán sai"}
+{"t":"02:39:45","level":"5","event":"second_solution","detail":"Lời giải 2 đạt (02:39:40) sau khi thêm ô băng ở chỗ thả: A30 B30, C32"}
+{"t":"02:40:02","level":"6","event":"prediction","detail":"Chọn 15/27: ngả thẳng ưu tiên nên lò ép lấy đủ 15, dư 42-15=27 về B. Chưa chắc 1 cát = 1 lõi. Tự tin 3/5"}
+{"t":"02:41:22","level":"6","event":"pass","detail":"Đạt 2 sao 02:41:14 (1:22). Lõi 15, dư 27, C=39. Dự đoán đúng"}
+{"t":"02:41:32","level":"6","event":"transfer","detail":"Tự trả lời trước: 0 (máy cần 30 > 24, nhánh ưu tiên ăn hết)"}
+{"t":"02:42:07","level":"6","event":"star3_fail","detail":"Biến thể nguồn 24: đoán 15/9, mô phỏng 12/12 => bộ chia của mình là luân phiên, không ưu tiên. Ngưỡng vẫn ghi 'cần ≥14 · ≥26' (không thể với nguồn 24); lời giải thích ghi '(= 42 − 12)' sai số; công thức cũ 42−min(42,15)=27"}
+{"t":"02:42:28","level":"6","event":"leniency","detail":"Biến thể 'Chưa đạt' + dự đoán sai (15/9 vs 12/12) nhưng trả lời đúng câu 'vì sao' vẫn được 3 sao"}
+{"t":"02:43:15","level":"6","event":"bug","detail":"Thanh công cụ màn 6 có 'Tay lọc' nhưng Chấm báo 'Không chấm được — công trình không thuộc màn này (filterInserter)'; lộ tên nội bộ tiếng Anh"}
+{"t":"02:43:41","level":"6","event":"note","detail":"Cảnh chạy thật cho thấy thiết kế tay lọc hoạt động (A ~6→15, B ~17) nhưng không chấm được. Bộ chia không có tuỳ chọn ưu tiên => không thấy cách đạt 15/9 hợp lệ"}
+{"t":"02:43:58","level":"FREE","event":"open","detail":"Xưởng tự do: 2 nguồn (kiện, cát), 2 bến, công cụ Băng/Chia/Lò ép/Máy lắp/Kho — KHÔNG có tay gắp; không có mục tiêu/nút Chấm"}
+{"t":"02:44:28","level":"FREE","event":"flow","detail":"Bật 'Dòng': băng tô xanh + nhãn số/ph, máy hiện % bận. Không có mục tiêu => chơi thử 1 phút rồi thoát"}

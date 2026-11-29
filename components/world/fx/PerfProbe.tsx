@@ -41,6 +41,9 @@ export function PerfProbe() {
             fps: +((S.frames * 1000) / dt).toFixed(1),
             frameMs: +(dt / Math.max(1, S.frames)).toFixed(2),
             gpuMs: g.length ? +g[Math.floor(g.length / 2)].toFixed(2) : null,
+            // p95 + số mẫu hợp lệ (nghiệm thu ngân sách GPU — RESEARCH_RENDER_CODEX §6)
+            gpuP95: q(g, 0.95),
+            gpuN: g.length,
             cpuMs: q(S.cpu, 0.5),
             cpuP95: q(S.cpu, 0.95),
             gapP95: q(S.gap, 0.95),

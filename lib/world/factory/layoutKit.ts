@@ -1,0 +1,50 @@
+/**
+ * Bộ dựng bố cục bằng lệnh công khai (lời giải tham chiếu của màn 4–12, bàn thử, test). Thuần dữ liệu — không chạm mô phỏng.
+ * Mọi hàm trả `Command[]` y như lệnh người chơi gửi lên (place / pair), nên lời giải tham chiếu đi qua đúng cửa kiểm tra của lõi.
+ */
+import { INS, KIND, type Dir } from "./defs";
+import type { Command } from "./sim";
+
+/** một ô băng */
+export const belt = (x: number, y: number, dir: Dir, p0 = 0): Command => ({ k: "place", x, y, kind: KIND.BELT, dir, p0 });
+
+/** chuỗi ô → băng, mỗi ô hướng về ô kế; ô cuối theo `lastDir` (hoặc theo bước cuối) */
+export function cellsToBelts(cells: [number, number][], lastDir?: Dir): Command[] {
+  const o: Command[] = [];
+  for (let i = 0; i < cells.length; i++) {
+    const [x, y] = cells[i];
+    const n = cells[i + 1];
+    let d: Dir;
+    if (n) d = (n[0] > x ? 0 : n[1] > y ? 1 : n[0] < x ? 2 : 3) as Dir;
+    else if (lastDir !== undefined) d = lastDir;
+    else {
+      const p = cells[i - 1];
+      d = (x > p[0] ? 0 : y > p[1] ? 1 : x < p[0] ? 2 : 3) as Dir;
+    }
+    o.push(belt(x, y, d));
+  }
+  return o;
+}
+
+/** đường băng qua các điểm góc (giữa hai điểm: đi theo x trước rồi y) */
+export function route(pts: [number, number][], lastDir?: Dir): Command[] {
+  const cells: [number, number][] = [[pts[0][0], pts[0][1]]];
+  for (let i = 1; i < pts.length; i++) {
+    let [x, y] = cells[cells.length - 1];
+    const [tx, ty] = pts[i];
+    while (x !== tx) {
+      x += Math.sign(tx - x);
+      cells.push([x, y]);
+    }
+    while (y !== ty) {
+      y += Math.sign(ty - y);
+      cells.push([x, y]);
+    }
+  }
+  return cellsToBelts(cells, lastDir);
+}
+
+export const place = (x: number, y: number, kind: number, dir: Dir, p0 = 0, p1 = 0): Command => ({ k: "place", x, y, kind: kind as never, dir, p0, p1 });
+export const ins = (x: number, y: number, dir: Dir, variant: number = INS.NORMAL, filter = 0): Command => place(x, y, KIND.INSERTER, dir, variant, filter);
+export const pole = (x: number, y: number): Command => place(x, y, KIND.POLE, 0);
+export const pair = (kind: number, x: number, y: number, dir: Dir, len: number): Command => ({ k: "pair", x, y, kind: kind as never, dir, len });
