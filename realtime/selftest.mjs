@@ -12,6 +12,9 @@
 //   Tổ đội (coop-chat § 2): features "party", mời → partyInv, nhận → party {id, seed, leader, members}, tối đa 4, chỉ trưởng tổ
 //   mời ra, trưởng tổ rời → chuyển trưởng, từ chối → báo người mời, mất kết nối → giữ chỗ (on=false) rồi kết nối lại nhận lại chỗ,
 //   realm của bạn cùng tổ, kênh chat Tổ đội qua mọi realm, gục / kéo dậy (gần mới được), thao tác dồn dập bị giới hạn
+//   Tơ nhện / thẻ mặt / kéo bạn (face-grapple): features, gr chỉ tới cùng phòng (rác / quá xa / móc người ngoài tổ bị bỏ, giới hạn
+//   tần suất, thả dây), mã thẻ mặt (hợp lệ / rác, join + face + joined.peers, null = tắt), yank (ngoài tổ, chính mình, xa, tắt cho
+//   kéo, được, hồi chiêu, dồn dập), dây móc vào bạn cùng tổ
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -568,6 +571,116 @@ for (let i = 0; i < 14; i++) pop(p5, "invite", i1);
 await sleep(250);
 check(p5.of("partyRes").slice(before).some((m) => m.why === "rate"), "thao tác tổ đội dồn dập bị giới hạn (rate)");
 for (const c of [p1, p3b, p4, p5]) c.ws.close();
+
+// ───── Tơ nhện / thẻ mặt / kéo bạn (face-grapple: luật chung realtime/coopnet.mjs) ─────
+await sleep(150);
+const UG = (n) => `e0000000-0000-0000-0000-0000000000${String(n).padStart(2, "0")}`;
+const g1 = await cclient("anon:" + UG(1), "hub", [0, 0, 0]);
+const g2 = await cclient("anon:" + UG(2), "hub", [10, 0, 0]);
+const g3 = await cclient("anon:" + UG(3), "hub", [5, 0, 0]);
+const g4 = await cclient("anon:" + UG(4), "valley", [0, 0, 0]);
+const [j1, j2, j3, j4] = [g1, g2, g3, g4].map(idOf);
+const gsend = (c, o) => c.ws.send(JSON.stringify(o));
+check(["grapple", "face", "yank"].every((f) => g1.got.find((m) => m.t === "welcome")?.features?.includes(f)), "welcome báo features grapple + face + yank");
+gsend(g1, { t: "gr", a: [3, 5.123, 0] });
+await sleep(200);
+const gr2 = g2.of("gr").pop();
+check(gr2?.id === j1 && JSON.stringify(gr2?.a) === "[3,5.12,0]" && g3.of("gr").length === 1, `gr: cùng phòng nhận điểm bám (làm tròn 2 số): ${JSON.stringify(gr2)}`);
+check(!g4.of("gr").length && !g1.of("gr").length, "gr: phòng khác / chính người bắn không nhận");
+for (const bad of [{ t: "gr", a: [200, 5, 0] }, { t: "gr", a: [1, "x", 0] }, { t: "gr", a: [1, 2] }, { t: "gr", a: [1, 9999, 1] }, { t: "gr", a: [1, 2, 3], m: j2 }, { t: "gr", m: "<b>" }, { t: "gr", m: j3 }]) gsend(g1, bad);
+await sleep(200);
+check(g2.of("gr").length === 1, `gr rác / quá xa (> 60 m) / móc vào người ngoài tổ bị bỏ: ${g2.of("gr").length}`);
+gsend(g1, { t: "gr" });
+await sleep(150);
+const off2 = g2.of("gr").pop();
+check(off2?.id === j1 && !("a" in off2) && !("m" in off2), `gr {} = thả dây: ${JSON.stringify(off2)}`);
+const grBefore = g2.of("gr").length;
+for (let i = 0; i < 30; i++) gsend(g1, { t: "gr", a: [1, 2, i * 0.1] });
+await sleep(250);
+const grGot = g2.of("gr").length - grBefore;
+check(grGot >= 5 && grGot <= 9, `gr dồn dập bị giới hạn (4 / s, dồn 8): nhận ${grGot}/30`);
+// thẻ mặt: mã số nhỏ trong hồ sơ
+gsend(g1, { t: "face", f: 37 });
+await sleep(150);
+check(g2.of("peer").pop()?.face === 37 && g2.of("peer").pop()?.id === j1, "face: mã hợp lệ → cả phòng nhận peer {face}");
+for (const f of [99999, -1, 1.5, "http://x.example/a.png", { u: 1 }]) gsend(g1, { t: "face", f });
+await sleep(150);
+check(g2.of("peer").pop()?.face === 37, "face: mã ngoài khoảng / số lẻ / chuỗi / đối tượng bị bỏ (giữ mã cũ)");
+const g5 = await cclient("anon:" + UG(5), "hub", [20, 0, 0]);
+check(g5.of("joined").pop()?.peers?.find((x) => x.id === j1)?.face === 37, "face: người vào sau nhận mã trong joined.peers");
+gsend(g4, { t: "join", realm: "hub", avatar: "", name: "Bốn", face: 12 });
+gsend(g4, { t: "s", s: [-50, 0, 0, 0, "idle", null, null, "", null] });
+await sleep(200);
+check(g1.of("peer").pop()?.face === 12 && g1.of("peer").pop()?.id === j4, "face: gửi kèm join → hồ sơ có mã");
+gsend(g5, { t: "join", realm: "hub", avatar: "", name: "Muộn", face: "https://x.example/me.jpg" });
+await sleep(200);
+check(g1.of("peer").filter((m) => m.id === idOf(g5)).pop()?.face === undefined, "face: rác trong join → không có trường face");
+gsend(g1, { t: "face", f: null });
+await sleep(150);
+check(g2.of("peer").pop()?.id === j1 && !("face" in g2.of("peer").pop()), "face: null = tắt thẻ → peer không có face");
+// kéo bạn: chỉ bạn cùng tổ
+gsend(g1, { t: "yank", id: j2 });
+await sleep(150);
+check(g1.of("yankRes").pop()?.why === "party" && !g2.of("yanked").length, "yank: chưa cùng tổ → party");
+pop(g1, "invite", j2);
+await sleep(150);
+pop(g2, "accept", j1);
+await sleep(200);
+pop(g1, "invite", j4);
+await sleep(150);
+pop(g4, "accept", j1);
+await sleep(200);
+check(g2.of("party").pop()?.members?.length === 3, "yank: lập tổ 3 người (g1, g2, g4)");
+gsend(g1, { t: "yank", id: j3 });
+gsend(g1, { t: "yank", id: j1 });
+gsend(g1, { t: "yank", id: "<x>" });
+await sleep(200);
+check(g1.of("yankRes").map((m) => m.why).join(",") === "party,party,self" && !g3.of("yanked").length, `yank: người ngoài tổ → party; chính mình → self; id rác bị bỏ: ${g1.of("yankRes").map((m) => m.why)}`);
+gsend(g2, { t: "s", s: [50, 0, 0, 0, "idle", null, null, "", null] });
+await sleep(200);
+gsend(g1, { t: "yank", id: j2 });
+await sleep(150);
+check(g1.of("yankRes").pop()?.why === "far" && !g2.of("yanked").length, "yank: bạn ở xa (> 34 m) → far");
+gsend(g2, { t: "s", s: [10, 0, 0, 0, "idle", null, null, "", null] });
+gsend(g2, { t: "yankPref", on: false });
+await sleep(200);
+gsend(g1, { t: "yank", id: j2 });
+await sleep(150);
+check(g1.of("yankRes").pop()?.why === "off" && !g2.of("yanked").length, "yank: bạn tắt 'cho kéo' → off");
+gsend(g2, { t: "yankPref", on: true });
+await sleep(400);
+gsend(g1, { t: "yank", id: j2 });
+await sleep(150);
+const yk = g2.of("yanked").pop();
+check(g1.of("yankRes").pop()?.ok === true && yk?.by === j1 && yk.x === 0 && yk.z === 0 && typeof yk.name === "string", `yank: cùng tổ, cùng phòng, gần → người bị kéo nhận yanked {by, name, x, y, z}: ${JSON.stringify(yk)}`);
+await sleep(600);
+gsend(g1, { t: "yank", id: j2 });
+await sleep(150);
+check(g1.of("yankRes").pop()?.why === "cd" && g2.of("yanked").length === 1, `yank: lần 2 ngay sau → cd (hồi 4 s): ${g1.of("yankRes").pop()?.why}`);
+gsend(g2, { t: "yank", id: j1 });
+await sleep(150);
+check(g2.of("yankRes").pop()?.ok === true && g1.of("yanked").length === 1, "yank: bạn kia kéo lại mình được (hồi chiêu theo từng người)");
+pop(g4, "down");
+await sleep(150);
+gsend(g2, { t: "yank", id: j4 });
+await sleep(150);
+check(g2.of("yankRes").pop()?.why === "down" && !g4.of("yanked").length, `yank: bạn đang gục (chờ kéo dậy) → down: ${g2.of("yankRes").pop()?.why}`);
+pop(g4, "up");
+gsend(g4, { t: "join", realm: "valley", avatar: "", name: "Bốn" });
+gsend(g4, { t: "s", s: [0, 0, 0, 0, "idle", null, null, "", null] });
+await sleep(250);
+gsend(g1, { t: "yank", id: j4 });
+await sleep(150);
+check(g1.of("yankRes").pop()?.why === "room" && !g4.of("yanked").length, `yank: bạn cùng tổ ở phòng khác → room: ${g1.of("yankRes").pop()?.why}`);
+const ykBefore = g1.of("yankRes").length;
+for (let i = 0; i < 8; i++) gsend(g1, { t: "yank", id: j3 });
+await sleep(200);
+check(g1.of("yankRes").slice(ykBefore).some((m) => m.why === "rate"), "yank: dồn dập bị giới hạn (rate)");
+// dây móc vào bạn cùng tổ: chuyển cho cả phòng
+gsend(g2, { t: "gr", m: j1 });
+await sleep(150);
+check(g3.of("gr").pop()?.m === j1 && g3.of("gr").pop()?.id === j2, "gr {m}: móc vào bạn cùng tổ → cả phòng thấy");
+for (const c of [g1, g2, g3, g4, g5]) c.ws.close();
 srv.kill();
 console.log(fails.length ? `${fails.length} FAIL` : "ALL PASS");
 process.exit(fails.length ? 1 : 0);

@@ -7,6 +7,7 @@ import { useWorld } from "./store";
 import { BLOCKS, setBlock } from "@/lib/world/voxels";
 import { CHUNK } from "@/lib/world/terrain";
 import { expandForge, forgePivot, validForge, type ForgeOp } from "@/lib/world/matrixForge";
+import { parseGrRelay, validFace, type GrMsg } from "@/lib/world/coopNet";
 
 export interface PeerSnap {
   at: number;
@@ -22,11 +23,20 @@ export interface PeerSnap {
   /** khu của đồ thị khu Mê cung Hoạ âm (lib/world/zoneGraph.ts); thiếu = "hub" — người ở khu khác không hiện avatar */
   zone?: string;
 }
+/** tin "gr" của người khác (dây tơ nhện) — `at` = performance.now() lúc nhận; người xem áp trễ như ảnh chụp vị trí */
+export interface PeerGr {
+  at: number;
+  g: GrMsg;
+}
 export interface Peer {
   id: string;
   name: string;
   avatar: string;
   snaps: PeerSnap[];
+  /** mã thẻ mặt (lib/world/coopNet.ts — số nhỏ, không phải ảnh); null = không hiện */
+  face: number | null;
+  /** dây tơ nhện gần đây (≤ 4 tin, mới nhất cuối) */
+  gr: PeerGr[];
 }
 
 const peers = new Map<string, Peer>();
@@ -93,8 +103,10 @@ export function netVaultAct(a: { k: string; [k: string]: unknown }): boolean {
 export const netClock = { offset: 0, at: 0 };
 function sendJoin(sock: WebSocket) {
   const s = useWorld.getState();
+  // thẻ mặt: chỉ gửi mã số nhỏ, và chỉ khi server có tính năng "face" (server cũ: không gửi trường lạ)
+  const face = features.has("face") ? (faceFn?.() ?? null) : null;
   if (realm === "vault" && !vaultCode) sock.send(JSON.stringify({ t: "leave" }));
-  else sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}) }));
+  else sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(face != null ? { face } : {}), ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}) }));
 }
 /**
  * G6 — Vùng Kỳ quan: đăng ký khối đã sửa theo cột chunk (9 × 9 quanh người chơi). Server gửi ảnh chụp các cột mới ("chunks")
@@ -196,6 +208,44 @@ export function netParty(m: { op: string; id?: string }): boolean {
   ws.send(JSON.stringify({ t: "party", ...m }));
   return true;
 }
+/**
+ * Tơ nhện / thẻ mặt / kéo bạn (docs/ai-reviews/face-grapple/PLAN.md — luật chung lib/world/coopNet.ts): server mới báo
+ * "grapple" / "face" / "yank" trong features; server cũ không báo → không gửi gì, người khác không thấy dây / thẻ mặt, không kéo bạn.
+ * Mã thẻ mặt: player/faceNet.ts đăng ký (gửi kèm "join" + tin "face" khi đổi). Kéo bạn: grapple/yank.ts đăng ký (yanked / yankRes).
+ */
+let faceFn: (() => number | null) | null = null;
+export function setNetFace(fn: typeof faceFn) {
+  faceFn = fn;
+}
+export function netFace(f: number | null) {
+  if (ws?.readyState === 1 && features.has("face") && roomKey) ws.send(JSON.stringify({ t: "face", f }));
+}
+/** dây của mình: {a} = bắn / móc điểm, {m} = móc vào bạn cùng tổ, {} = thả */
+export function netGr(g: { a: [number, number, number] } | { m: string } | Record<string, never>): boolean {
+  if (ws?.readyState !== 1 || !features.has("grapple") || !roomKey) return false;
+  ws.send(JSON.stringify({ t: "gr", ...g }));
+  return true;
+}
+let yankFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+let yankPrefFn: (() => boolean) | null = null;
+export function setNetYank(fn: typeof yankFn, pref: typeof yankPrefFn) {
+  yankFn = fn;
+  yankPrefFn = pref;
+}
+export function netYank(id: string): boolean {
+  if (ws?.readyState !== 1 || !features.has("yank") || !roomKey) return false;
+  ws.send(JSON.stringify({ t: "yank", id }));
+  return true;
+}
+export function netYankPref(on: boolean) {
+  if (ws?.readyState === 1 && features.has("yank")) ws.send(JSON.stringify({ t: "yankPref", on }));
+}
+/** Player đăng ký tư thế đang hiện — gửi "jump" / "fall" khi bay (đu dây, bị kéo, nhảy) để người khác thấy đúng dáng */
+let poseFn: (() => string) | null = null;
+export function setNetPose(fn: typeof poseFn) {
+  poseFn = fn;
+}
+
 /** khoá phòng hiện tại (realm#kênh, từ "joined"); "" = chưa vào phòng */
 let roomKey = "";
 export const netRoom = () => roomKey;
@@ -235,13 +285,14 @@ function open() {
       roomKey = "";
       socialFn?.({ t: "net" });
       partyFn?.({ t: "net" });
+      if (features.has("yank") && yankPrefFn && !yankPrefFn()) sock.send(JSON.stringify({ t: "yankPref", on: false }));
       if (realm) sendJoin(sock);
       startSending();
       emit();
     } else if (m.t === "joined") {
       roomKey = typeof m.room === "string" ? m.room : "";
       peers.clear();
-      for (const p of (m.peers as { id: string; name: string; avatar: string }[]) ?? []) if (p.id !== selfId) peers.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, snaps: [] });
+      for (const p of (m.peers as { id: string; name: string; avatar: string; face?: unknown }[]) ?? []) if (p.id !== selfId) peers.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, snaps: [], face: validFace(p.face) ?? null, gr: [] });
       for (const [x, y, z, id] of (m.edits as number[][]) ?? []) setBlock(x, y, z, id, true);
       // kết nối / phòng mới: server chưa giữ đăng ký nào → gửi lại từ đầu ở nhịp gửi kế tiếp
       sub.sent = new Set();
@@ -259,8 +310,10 @@ function open() {
     } else if (m.t === "peer") {
       if (m.id === selfId) return;
       const old = peers.get(m.id as string);
-      if (old) Object.assign(old, { name: m.name as string, avatar: m.avatar as string });
-      else peers.set(m.id as string, { id: m.id as string, name: m.name as string, avatar: m.avatar as string, snaps: [] });
+      // "peer" luôn mang cả hồ sơ: không có face = không hiện thẻ mặt (server cũ không bao giờ gửi face)
+      const face = validFace(m.face) ?? null;
+      if (old) Object.assign(old, { name: m.name as string, avatar: m.avatar as string, face });
+      else peers.set(m.id as string, { id: m.id as string, name: m.name as string, avatar: m.avatar as string, snaps: [], face, gr: [] });
       emit();
     } else if (m.t === "left") {
       peers.delete(m.id as string);
@@ -287,7 +340,7 @@ function open() {
         if (id === selfId) continue;
         let p = peers.get(id);
         if (!p) {
-          p = { id, name: name || "…", avatar: avatar || "", snaps: [] };
+          p = { id, name: name || "…", avatar: avatar || "", snaps: [], face: null, gr: [] };
           peers.set(id, p);
           changed = true;
         } else if ((name && p.name !== name) || (avatar && p.avatar !== avatar)) {
@@ -306,6 +359,14 @@ function open() {
       socialFn?.(m);
     } else if (m.t === "party" || m.t === "partyInv" || m.t === "partyRes" || m.t === "revived") {
       partyFn?.(m);
+    } else if (m.t === "gr") {
+      const r = parseGrRelay(m);
+      const p = r && r.id !== selfId ? peers.get(r.id) : null;
+      if (!r || !p) return;
+      p.gr.push({ at: performance.now(), g: r.g });
+      if (p.gr.length > 4) p.gr.shift();
+    } else if (m.t === "yanked" || m.t === "yankRes") {
+      yankFn?.(m);
     } else if (m.t === "bfight" || m.t === "bstate" || m.t === "bhit" || m.t === "bhost" || m.t === "bend") {
       encFn?.(m);
     } else if (m.t === "chunks") {
@@ -364,7 +425,8 @@ function startSending() {
   sendTimer = setInterval(() => {
     if (ws?.readyState !== 1) return;
     const s = useWorld.getState();
-    const pose = s.action && performance.now() < s.action.until ? s.action.pose : Math.hypot(s.input.x, s.input.y) > 0.05 ? (s.input.run ? "run" : "walk") : "idle";
+    const shown = poseFn?.();
+    const pose = s.action && performance.now() < s.action.until ? s.action.pose : shown === "jump" || shown === "fall" ? shown : Math.hypot(s.input.x, s.input.y) > 0.05 ? (s.input.run ? "run" : "walk") : "idle";
     const tq = tiltFn?.() ?? null;
     const zn = zoneFn?.() ?? "hub";
     const st: unknown[] = [s.player.x, s.player.y, s.player.z, s.playerYaw, pose, s.emote, s.expression, s.avatar, tq ? tq.map((v) => Math.round(v * 1000) / 1000) : null];

@@ -110,7 +110,8 @@ export function shootAimed(charged: boolean) {
 }
 
 /** Chuyển động đặc biệt của nhân vật (Player đọc mỗi khung hình) */
-export const motion = { wade: 1, swimming: false, vy: 0, grounded: true, dashUntil: 0, dashDir: new THREE.Vector3(0, 0, 1), dashSpeed: 22, dodgeAt: -1e9, landAt: -1e9, gliding: false, plunging: false, plungeFrom: 0 };
+/** jumpPressAt: lúc bấm nhảy gần nhất (kể cả trên không) — bị bạn kéo bằng tơ nhện thì nhảy = thoát (grapple/yank.ts) */
+export const motion = { wade: 1, swimming: false, vy: 0, grounded: true, dashUntil: 0, dashDir: new THREE.Vector3(0, 0, 1), dashSpeed: 22, dodgeAt: -1e9, landAt: -1e9, gliding: false, plunging: false, plungeFrom: 0, jumpPressAt: -1e9 };
 /** Cột gió nâng tàu lượn (x, z, bán kính, độ cao đỉnh) — mỗi cảnh tự đăng ký */
 export const updrafts: { x: number; z: number; r: number; top: number }[] = [];
 /** Độ cao so với mặt đất hiện tại (để biết có đủ cao để lượn / bổ nhào) */
@@ -1061,6 +1062,7 @@ function execHit(cur: Cur, h: Hit) {
 export function jump() {
   if (!ENV.armed && useWorld.getState().scene === "valley") return;
   if (useWorld.getState().overlay) return;
+  motion.jumpPressAt = performance.now();
   // Đang bơi: nhảy = đạp nước nổi lên (sát bờ thì đủ đà trèo lên)
   if (motion.swimming) {
     motion.vy = Math.max(motion.vy, 5.6);

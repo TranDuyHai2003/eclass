@@ -30,6 +30,10 @@ export interface Prefs {
   face: FaceSpot;
   /** giữ thẻ mặt trong chế độ chụp ảnh */
   facePhoto: boolean;
+  /** hiện thẻ mặt của người chơi khác (mẫu chibi vẽ sẵn — không phải ảnh thật) */
+  faceOthers: boolean;
+  /** cho bạn cùng tổ dùng tơ nhện kéo em về phía bạn ấy (chỉ bạn cùng tổ; người lạ không bao giờ kéo được) */
+  yankMe: boolean;
   /** bảng đo tơ nhện (L, chu kỳ, vận tốc đáy + thử thách) */
   ropeHud: boolean;
   /** chat (coop-chat): nhận / hiện chat (tắt = ẩn ô chat, bong bóng, không nhận tin) */
@@ -45,7 +49,7 @@ export interface Prefs {
 export type FaceSpot = "off" | "mask" | "chest" | "above";
 export const FACE_SPOTS: readonly FaceSpot[] = ["off", "mask", "chest", "above"];
 
-export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true };
+export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, faceOthers: true, yankMe: true, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true };
 
 export const LIMITS = {
   sens: [0.3, 3],
@@ -76,6 +80,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     lastScene: typeof v.lastScene === "string" && /^[a-z]{2,12}$/.test(v.lastScene) ? v.lastScene : d.lastScene,
     face: FACE_SPOTS.includes(v.face as FaceSpot) ? (v.face as FaceSpot) : d.face,
     facePhoto: bool(v.facePhoto, d.facePhoto),
+    faceOthers: bool(v.faceOthers, d.faceOthers),
+    yankMe: bool(v.yankMe, d.yankMe),
     ropeHud: bool(v.ropeHud, d.ropeHud),
     chat: bool(v.chat, d.chat),
     bubbles: bool(v.bubbles, d.bubbles),

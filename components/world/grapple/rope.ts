@@ -4,6 +4,9 @@
  * khung để tự lái nhân vật khi đang kéo / đu. Logic thuần (con lắc, kéo, chọn điểm, tia qua khối): lib/world/grapple.ts.
  * Điểm bám theo cảnh: lib/world/grappleAnchors.ts. Hình (dây, vòng điểm bám): ./Grapple.tsx. Nút cảm ứng + bảng đo: ./GrappleHud.tsx.
  *
+ * Qua mạng (lib/world/coopNet.ts): bắn / móc / thả → "gr" cho người cùng phòng (nhắc lại mỗi 2 s khi còn móc); ngắm vào bạn cùng
+ * tổ + giữ → dây móc vào bạn (pha tether) và gửi "yank" — người bị kéo tự bay tới (./yank.ts).
+ *
  * Không cấp phát trong vòng lặp nóng: mọi vectơ tạm là hằng của module.
  */
 import * as THREE from "three";
@@ -48,11 +51,15 @@ import {
 import { anchorSource, type AnchorSet } from "@/lib/world/grappleAnchors";
 import { blockAt } from "@/lib/world/voxels";
 import { isSolidBlock } from "@/lib/world/blocks";
+import { COOP } from "@/lib/world/coopNet";
+import { netGr, netYank } from "../net";
+import { MATES, YANK, matePos, mateTargets, yankStop, yanking } from "./yank";
 
 export type Ground = (x: number, z: number, y?: number) => number;
 export type Blocked = (x: number, z: number, y: number) => boolean;
 
-export const PH = { idle: 0, shot: 1, swing: 2, zip: 3, fade: 4 } as const;
+/** tether = dây móc vào bạn cùng tổ (mình đi tự do, bạn bị kéo về phía mình) */
+export const PH = { idle: 0, shot: 1, swing: 2, zip: 3, fade: 4, tether: 5 } as const;
 type Phase = (typeof PH)[keyof typeof PH];
 
 export const ROPE = {
@@ -100,6 +107,17 @@ export const ROPE = {
   /** tốc độ lớn nhất đo được trong cú đu hiện tại; độ cao lúc móc so với đáy vòng đu */
   vMax: 0,
   hDrop: 0,
+  // ── kéo bạn cùng tổ ──
+  /** id bạn đang được ngắm (vòng to ở ngực) / dây đang móc vào; "" = không */
+  tgtMate: "",
+  mate: "",
+  /** đã gửi yêu cầu kéo cho dây hiện tại */
+  yankSent: false,
+  /** server trả lời không được → thu dây */
+  yankFail: false,
+  // ── tin "gr" ──
+  grOn: false,
+  grAt: 0,
 };
 
 /** ngữ cảnh cảnh hiện tại (Grapple.tsx đặt): mặt đất + vật cản của Player */
@@ -115,9 +133,12 @@ export function setRopeScene(scene: string, ground: Ground | undefined, blocked:
 }
 
 /** thông tin cho HUD (cập nhật thưa ≤ 8 lần / giây) */
-export const useRopeUi = create<{ mode: RopeMode; target: boolean; cdUntil: number; L: number; T: number; vPred: number; vMeas: number; chain: number; best: number; ch1: boolean; ch2: boolean }>(() => ({
+export const useRopeUi = create<{ mode: RopeMode; target: boolean; mate: string; pulling: boolean; cdUntil: number; L: number; T: number; vPred: number; vMeas: number; chain: number; best: number; ch1: boolean; ch2: boolean }>(() => ({
   mode: "off",
   target: false,
+  /** tên bạn cùng tổ đang ngắm / đang kéo ("" = không) + đã gửi yêu cầu kéo */
+  mate: "",
+  pulling: false,
   cdUntil: 0,
   L: 0,
   T: 0,
@@ -195,6 +216,15 @@ const visibleAnchor = (i: number) => {
   A.z = s.pts[i * 3 + 2];
   return segmentClear(PL, A, solidAt, groundAt, 1.2);
 };
+/** ngắm bạn cùng tổ: tầm kéo bạn, nón hẹp hơn điểm bám (chỉ khi nhắm gần trúng người) */
+const PICK_MATE = { range: COOP.YANK_R, cosCone: Math.cos((11 * Math.PI) / 180), maxBelow: 30 };
+const PICK_MATE_TOUCH = { range: COOP.YANK_R, cosCone: Math.cos((18 * Math.PI) / 180), maxBelow: 30 };
+const visibleMate = (i: number) => {
+  A.x = MATES.pts[i * 3];
+  A.y = MATES.pts[i * 3 + 1];
+  A.z = MATES.pts[i * 3 + 2];
+  return segmentClear(PL, A, solidAt, groundAt, 0.6);
+};
 /**
  * Tìm điểm bám gần tâm màn hình nhất (gọi ~12 lần / giây và ngay lúc bấm). Vùng Kỳ quan: tia từ máy quay (bắt đầu ngang người
  * chơi để khỏi bám vào khối sau lưng) + 4 tia lệch 5° (hỗ trợ ngắm).
@@ -202,6 +232,7 @@ const visibleAnchor = (i: number) => {
 export function ropeAim(cam: THREE.Camera) {
   ROPE.tgtOk = false;
   ROPE.tgtIdx = -1;
+  ROPE.tgtMate = "";
   const src = ROPE.src;
   if (!src || ROPE.mode === "off") return;
   const p = useWorld.getState().player;
@@ -216,6 +247,17 @@ export function ropeAim(cam: THREE.Camera) {
   PL.x = p.x;
   PL.y = p.y + 1.4;
   PL.z = p.z;
+  // bạn cùng tổ ở gần tâm màn hình (nón hẹp) → ưu tiên hơn điểm bám: giữ = kéo bạn về phía mình
+  if (mateTargets() > 0) {
+    const i = pickAnchor(MATES.pts, MATES.count, EYE, FWD, PL, ROPE.touch ? PICK_MATE_TOUCH : PICK_MATE, visibleMate);
+    if (i >= 0) {
+      ROPE.tgt.set(MATES.pts[i * 3], MATES.pts[i * 3 + 1], MATES.pts[i * 3 + 2]);
+      ROPE.tgtOk = true;
+      ROPE.tgtMate = MATES.ids[i];
+      ROPE.tgtLedge = false;
+      return;
+    }
+  }
   if (src === "voxel") {
     // điểm trên tia gần người chơi nhất
     const t0 = Math.max(0, (PL.x - EYE.x) * FWD.x + (PL.y - EYE.y) * FWD.y + (PL.z - EYE.z) * FWD.z);
@@ -264,7 +306,7 @@ export function ropeAim(cam: THREE.Camera) {
 }
 
 // ───────────── Bấm / nhả ─────────────
-function canUse(): boolean {
+export function canUse(): boolean {
   const w = useWorld.getState();
   if (w.overlay || useScope.getState().on) return false;
   if (performance.now() < useCombat.getState().downUntil) return false;
@@ -288,8 +330,13 @@ export function ropePress() {
     return;
   }
   const p = useWorld.getState().player;
+  // đang bị bạn kéo mà tự bắn dây → thôi bị kéo
+  if (yanking()) yankStop();
   ROPE.a.copy(ROPE.tgt);
   ROPE.ledge = ROPE.tgtLedge;
+  ROPE.mate = ROPE.tgtMate;
+  ROPE.yankSent = false;
+  ROPE.yankFail = false;
   handPoint(p, useWorld.getState().playerYaw);
   ROPE.tip.copy(ROPE.hand);
   ROPE.phase = PH.shot;
@@ -304,6 +351,19 @@ export function ropePress() {
   useWorld.getState().playerYaw = Math.atan2(ROPE.a.x - p.x, ROPE.a.z - p.z);
   useWorld.getState().act("cast", ROPE.shotDur * 1000 + 260);
   ropeSfx.shoot();
+  grSend(true);
+}
+
+/** báo người cùng phòng: dây đang móc (điểm / bạn cùng tổ) hoặc đã thả */
+function grSend(on: boolean) {
+  if (on) {
+    const a = ROPE.a;
+    ROPE.grOn = netGr(ROPE.mate ? { m: ROPE.mate } : { a: [Math.round(a.x * 100) / 100, Math.round(a.y * 100) / 100, Math.round(a.z * 100) / 100] });
+    ROPE.grAt = performance.now();
+  } else if (ROPE.grOn) {
+    netGr({});
+    ROPE.grOn = false;
+  }
 }
 
 /** nhả phím / nút: đang đu → thả (giữ đà); nhả sớm (< HOLD_S) → đổi sang kéo */
@@ -323,14 +383,23 @@ export function ropeCancel() {
     motion.vy = V.y * 0.3;
     ROPE.carry.set(V.x * 0.3, 0, V.z * 0.3);
     fadeOut();
-  } else if (ROPE.phase === PH.shot) fadeOut();
+  } else if (ROPE.phase === PH.shot || ROPE.phase === PH.tether) fadeOut();
   ROPE.held = false;
 }
 
 function fadeOut() {
   ROPE.phase = PH.fade;
   ROPE.t = 0;
+  ROPE.mate = "";
+  grSend(false);
 }
+
+// kéo bạn: server trả lời không được → thu dây
+YANK.onRes = (ok, id) => {
+  if (!ok && ROPE.mate === id) ROPE.yankFail = true;
+};
+// bị bạn kéo: chỉ khi dây của mình đang rảnh, dùng tơ nhện được ở đây (không mở bảng / bơi / gục / ống nhòm)
+YANK.guard = () => (ROPE.phase === PH.idle || ROPE.phase === PH.fade) && canUse() && ropeModeNow() !== "off";
 
 /** điểm tay phải (ước lượng: vai phải + 0,5 m về phía đầu dây) */
 function handPoint(p: THREE.Vector3, yaw: number) {
@@ -348,6 +417,12 @@ function handPoint(p: THREE.Vector3, yaw: number) {
 
 function attach(p: THREE.Vector3) {
   ropeSfx.attach();
+  if (ROPE.mate) {
+    // móc vào bạn cùng tổ: giữ thêm chút nữa (HOLD_S) thì gửi yêu cầu kéo; nhả sớm = thu dây
+    ROPE.phase = PH.tether;
+    ROPE.t = 0;
+    return;
+  }
   const below = ROPE.a.y < p.y + 1.6;
   // mép có chỗ đứng (mép đảo, mái): giữ hay chạm đều kéo lên đứng — đu dưới mép đảo không có ý nghĩa
   if (ROPE.mode === "pull" || !ROPE.held || below || ROPE.ledge) return beginZip(p);
@@ -485,8 +560,12 @@ export function ropeDrive(dt: number, s: { player: THREE.Vector3; playerYaw: num
     if (ROPE.budget.air || ROPE.chain) landed(p);
     markGrounded(ROPE.budget);
   }
+  // dây còn móc: nhắc lại cho người cùng phòng (người vào sau / tin bị mất)
+  if (ROPE.grOn && performance.now() - ROPE.grAt > COOP.GR_KEEP_MS) grSend(true);
   // huỷ khi không còn dùng được (mở bảng, ống nhòm, bơi, gục…)
-  if ((ROPE.phase === PH.swing || ROPE.phase === PH.zip || ROPE.phase === PH.shot) && (!canUse() || ropeModeNow() === "off")) ropeCancel();
+  if ((ROPE.phase === PH.swing || ROPE.phase === PH.zip || ROPE.phase === PH.shot || ROPE.phase === PH.tether) && (!canUse() || ropeModeNow() === "off")) ropeCancel();
+  // dây móc vào bạn cùng tổ: đầu dây theo bạn ấy (bạn ra khỏi phòng / khu → thu dây)
+  if ((ROPE.phase === PH.shot || ROPE.phase === PH.tether) && ROPE.mate && !matePos(ROPE.mate, ROPE.a)) fadeOut();
   if (ROPE.phase === PH.shot || ROPE.phase === PH.fade || ROPE.phase === PH.idle) handPoint(p, s.playerYaw);
   switch (ROPE.phase) {
     case PH.shot: {
@@ -495,6 +574,25 @@ export function ropeDrive(dt: number, s: { player: THREE.Vector3; playerYaw: num
       ROPE.tip.lerpVectors(ROPE.hand, ROPE.a, k);
       if (k >= 1) attach(p);
       break;
+    }
+    case PH.tether: {
+      ROPE.t += dt;
+      ROPE.tip.copy(ROPE.a);
+      ROPE.slack = Math.max(0, ROPE.slack - dt * 9);
+      handPoint(p, s.playerYaw);
+      if (!ROPE.yankSent) {
+        if (!ROPE.held) fadeOut();
+        else if (nowS() - ROPE.pressAt >= HOLD_S) {
+          ROPE.yankSent = true;
+          if (!netYank(ROPE.mate)) fadeOut();
+          else ropeSfx.whoosh(0.8);
+        }
+      } else {
+        // bạn đã tới gần / hết giờ / server từ chối → thu dây
+        const d = Math.hypot(ROPE.a.x - p.x, ROPE.a.y - 1.1 - p.y, ROPE.a.z - p.z);
+        if (ROPE.yankFail || d < COOP.YANK_STOP + 1.3 || ROPE.t > COOP.YANK_MAX_S + 1.2) fadeOut();
+      }
+      return false;
     }
     case PH.fade: {
       ROPE.t += dt;
@@ -654,6 +752,8 @@ function landed(p: THREE.Vector3) {
 
 /** dọn khi rời cảnh / gỡ Player */
 export function ropeReset() {
+  grSend(false);
+  ROPE.mate = "";
   ROPE.phase = PH.idle;
   ROPE.held = false;
   ROPE.carry.set(0, 0, 0);

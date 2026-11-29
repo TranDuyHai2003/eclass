@@ -13,31 +13,12 @@ import { fxReducedMotion } from "../fx/fxClock";
 import { PREFS } from "../ui/prefs";
 import { PH, ROPE, ropeAim, ropeCancel, ropeModeNow, ropePress, ropeRelease, ropeReset, setRopeScene, useRopeUi, type Blocked, type Ground } from "./rope";
 import { ROPE_RANGE } from "@/lib/world/grapple";
-import { ArmReach } from "./ArmReach";
+import { ArmReach, type ArmTarget } from "./ArmReach";
+import { drawRibbon, disposeRopeMesh, hideRibbon, makeRopeMesh } from "./ribbon";
+import { mateName, yanking } from "./yank";
+import { CAM } from "../combat/combat";
 
-const SEG = 24;
 const MAX_RINGS = 40;
-
-const ROPE_VS = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`;
-const ROPE_FS = /* glsl */ `
-uniform vec3 uColor;
-uniform float uAlpha;
-uniform float uTime;
-varying vec2 vUv;
-void main() {
-  float a = 1.0 - abs(vUv.y * 2.0 - 1.0);
-  float core = smoothstep(0.45, 1.0, a);
-  float edge = smoothstep(0.0, 0.55, a);
-  // ánh tơ chạy dọc sợi
-  float sh = 0.8 + 0.2 * sin(vUv.x * 70.0 - uTime * 24.0);
-  vec3 c = mix(uColor, vec3(1.0), core) * (0.9 + core * 1.4) * sh;
-  gl_FragColor = vec4(c, clamp(edge * uAlpha, 0.0, 1.0));
-}`;
 
 const RING_VS = /* glsl */ `
 attribute float aHi;
@@ -81,42 +62,7 @@ export function Grapple({ ground, blocked }: { ground?: Ground; blocked?: Blocke
   // ngữ cảnh cảnh hiện tại cho bộ ngắm / kéo (mỗi lần dựng lại: ground / blocked của cảnh có thể là hàm mới)
   useEffect(() => setRopeScene(scene, ground, blocked));
 
-  const rope = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    const pos = new Float32Array((SEG + 1) * 2 * 3);
-    const uv = new Float32Array((SEG + 1) * 2 * 2);
-    const idx: number[] = [];
-    for (let i = 0; i <= SEG; i++) {
-      uv[i * 4] = i / SEG;
-      uv[i * 4 + 1] = 0;
-      uv[i * 4 + 2] = i / SEG;
-      uv[i * 4 + 3] = 1;
-      if (i < SEG) {
-        const a = i * 2;
-        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    }
-    const pa = new THREE.BufferAttribute(pos, 3);
-    pa.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute("position", pa);
-    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    g.setIndex(idx);
-    g.setDrawRange(0, 0);
-    const m = new THREE.ShaderMaterial({
-      vertexShader: ROPE_VS,
-      fragmentShader: ROPE_FS,
-      uniforms: { uColor: { value: new THREE.Color("#9fe8ff") }, uAlpha: { value: 1 }, uTime: { value: 0 } },
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(g, m);
-    mesh.frustumCulled = false;
-    mesh.renderOrder = 3;
-    mesh.name = "grapple:rope";
-    mesh.userData.noReal = true;
-    return mesh;
-  }, []);
+  const rope = useMemo(() => makeRopeMesh("grapple:rope"), []);
 
   const rings = useMemo(() => {
     const g = new THREE.PlaneGeometry(1, 1);
@@ -139,8 +85,7 @@ export function Grapple({ ground, blocked }: { ground?: Ground; blocked?: Blocke
 
   useEffect(
     () => () => {
-      rope.geometry.dispose();
-      (rope.material as THREE.Material).dispose();
+      disposeRopeMesh(rope);
       rings.geometry.dispose();
       (rings.material as THREE.Material).dispose();
     },
@@ -183,7 +128,7 @@ export function Grapple({ ground, blocked }: { ground?: Ground; blocked?: Blocke
     <>
       <primitive object={rope} />
       <primitive object={rings} />
-      <ArmReach />
+      <ArmReach root={selfRoot} target={LOCAL_ARM} />
     </>
   );
 }
@@ -209,7 +154,11 @@ function tick(state: RootState, rawDt: number, rope: THREE.Mesh, rings: THREE.In
     st.uiAt = now;
     const u = useRopeUi.getState();
     const target = ROPE.tgtOk || !idle;
-    if (u.mode !== ROPE.mode || u.target !== target) useRopeUi.setState({ mode: ROPE.mode, target });
+    // đang ngắm / đang kéo bạn cùng tổ → HUD nhắc "Giữ V: kéo …"
+    const mid = idle && ROPE.tgtOk && !yanking() ? ROPE.tgtMate : ROPE.phase === PH.tether || (ROPE.phase === PH.shot && ROPE.mate) ? ROPE.mate : "";
+    const mate = mid ? mateName(mid) : "";
+    const pulling = !!mid && ROPE.phase === PH.tether && ROPE.yankSent;
+    if (u.mode !== ROPE.mode || u.target !== target || u.mate !== mate || u.pulling !== pulling) useRopeUi.setState({ mode: ROPE.mode, target, mate, pulling });
   }
   // ── FOV giãn nhẹ khi bị kéo / đu nhanh (giảm chuyển động → 30%)
   let fk = 0;
@@ -229,6 +178,14 @@ function tick(state: RootState, rawDt: number, rope: THREE.Mesh, rings: THREE.In
   if (st.frames <= 2) n = 1;
   else if (showRings) {
     const p = useWorld.getState().player;
+    // bạn cùng tổ đang được ngắm: vòng to ở ngực bạn ấy
+    if (idle && ROPE.tgtOk && ROPE.tgtMate) {
+      ma[12] = ROPE.tgt.x;
+      ma[13] = ROPE.tgt.y;
+      ma[14] = ROPE.tgt.z;
+      ha[0] = 1;
+      n = 1;
+    }
     if (src && src !== "voxel") {
       for (let i = 0; i < src.count && n < MAX_RINGS; i++) {
         const x = src.pts[i * 3];
@@ -241,7 +198,7 @@ function tick(state: RootState, rawDt: number, rope: THREE.Mesh, rings: THREE.In
         ha[n] = idle && ROPE.tgtOk && ROPE.tgtIdx === i ? 1 : 0;
         n++;
       }
-    } else if (src === "voxel" && idle && ROPE.tgtOk) {
+    } else if (src === "voxel" && idle && ROPE.tgtOk && !ROPE.tgtMate) {
       ma[12] = ROPE.tgt.x;
       ma[13] = ROPE.tgt.y;
       ma[14] = ROPE.tgt.z;
@@ -249,7 +206,7 @@ function tick(state: RootState, rawDt: number, rope: THREE.Mesh, rings: THREE.In
       n = 1;
     }
     // dây đang móc: giữ vòng ở điểm bám
-    if (!idle && ROPE.phase !== PH.fade && n < MAX_RINGS && src === "voxel") {
+    if (!idle && ROPE.phase !== PH.fade && n < MAX_RINGS && src === "voxel" && !ROPE.mate) {
       ma[n * 16 + 12] = ROPE.a.x;
       ma[n * 16 + 13] = ROPE.a.y;
       ma[n * 16 + 14] = ROPE.a.z;
@@ -276,63 +233,17 @@ export function redrawRope() {
   if (LIVE.mesh && LIVE.cam && ROPE.phase !== PH.idle) drawRope(LIVE.mesh, LIVE.cam, LIVE.t, false);
 }
 
-const H = new THREE.Vector3();
-const D = new THREE.Vector3();
-const PT = new THREE.Vector3();
-const PREV = new THREE.Vector3();
-const TAN = new THREE.Vector3();
-const TOC = new THREE.Vector3();
-const SIDE = new THREE.Vector3();
-const PERP = new THREE.Vector3();
-const UPV = new THREE.Vector3(0, 1, 0);
-
-/** dựng dải dây quay mặt về máy quay: chùng = võng xuống + gợn sóng tắt dần, căng = thẳng */
+/** dây của mình: tay → đầu dây (đang bay / móc / thu về) */
 function drawRope(mesh: THREE.Mesh, cam: THREE.Camera, t: number, warm: boolean) {
-  const g = mesh.geometry;
-  const mat = mesh.material as THREE.ShaderMaterial;
-  mat.uniforms.uTime.value = t;
-  if (ROPE.phase === PH.idle && !warm) {
-    g.setDrawRange(0, 0);
-    return;
-  }
-  const pos = g.getAttribute("position") as THREE.BufferAttribute;
-  const arr = pos.array as Float32Array;
-  H.copy(ROPE.hand);
-  D.copy(warm ? H : ROPE.tip).sub(H);
-  const len = D.length();
-  if (warm) D.set(0, 0.01, 0);
-  // vuông góc để gợn sóng (ngang với dây, trong mặt phẳng nằm ngang nếu được)
-  PERP.crossVectors(D, UPV);
-  if (PERP.lengthSq() < 1e-6) PERP.set(1, 0, 0);
-  PERP.normalize();
-  const slack = ROPE.slack;
-  const sag = slack * Math.min(2.2, len * 0.08);
-  const wave = slack * Math.min(0.6, 0.08 + len * 0.02);
-  cam.getWorldPosition(TOC);
-  for (let i = 0; i <= SEG; i++) {
-    const u = i / SEG;
-    const bell = 4 * u * (1 - u);
-    PT.copy(D).multiplyScalar(u).add(H);
-    PT.y -= sag * bell;
-    PT.addScaledVector(PERP, Math.sin(u * Math.PI * 3 - t * 26) * wave * bell);
-    // tiếp tuyến ~ (điểm này − điểm trước)
-    if (i === 0) TAN.copy(D);
-    else TAN.subVectors(PT, PREV);
-    if (TAN.lengthSq() < 1e-8) TAN.set(0, 1, 0);
-    SIDE.subVectors(TOC, PT).cross(TAN);
-    if (SIDE.lengthSq() < 1e-8) SIDE.set(1, 0, 0);
-    // dày ở tay, mảnh dần về đầu móc
-    SIDE.normalize().multiplyScalar(0.032 - 0.014 * u);
-    const o = i * 6;
-    arr[o] = PT.x - SIDE.x;
-    arr[o + 1] = PT.y - SIDE.y;
-    arr[o + 2] = PT.z - SIDE.z;
-    arr[o + 3] = PT.x + SIDE.x;
-    arr[o + 4] = PT.y + SIDE.y;
-    arr[o + 5] = PT.z + SIDE.z;
-    PREV.copy(PT);
-  }
-  pos.needsUpdate = true;
-  g.setDrawRange(0, SEG * 6);
-  mat.uniforms.uAlpha.value = ROPE.phase === PH.fade ? Math.max(0, 1 - ROPE.t / 0.14) : 1;
+  if (ROPE.phase === PH.idle && !warm) return hideRibbon(mesh);
+  drawRibbon(mesh, cam, t, ROPE.hand, ROPE.tip, ROPE.slack, ROPE.phase === PH.fade ? Math.max(0, 1 - ROPE.t / 0.14) : 1, warm);
 }
+
+/** tay phải của mình vươn theo dây (ArmReach) */
+const selfRoot = () => CAM.self;
+const LOCAL_ARM: ArmTarget = {
+  active: () => ROPE.phase === PH.shot || ROPE.phase === PH.swing || ROPE.phase === PH.zip || ROPE.phase === PH.tether,
+  tip: ROPE.tip,
+  hand: ROPE.hand,
+  onHand: redrawRope,
+};

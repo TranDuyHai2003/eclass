@@ -100,6 +100,8 @@ import { PREFS } from "../ui/prefs";
 import { lookDelta } from "@/lib/world/prefs";
 import { Grapple } from "../grapple/Grapple";
 import { ROPE, ropeDrive } from "../grapple/rope";
+import { yankDrive } from "../grapple/yank";
+import { setNetPose } from "../net";
 import { FacePlate } from "../player/FacePlate";
 
 /** Cổng phó bản boss (bệ nam) — giữ tên cũ cho các nơi khác dùng */
@@ -238,6 +240,12 @@ export function Player({
   const drag = useRef<{ x: number; active: boolean }>({ x: 0, active: false });
   const camPos = useRef(new THREE.Vector3(0, 4, 14));
   const camTarget = useRef(new THREE.Vector3(0, 1.35, 3));
+
+  // tư thế đang hiện → net gửi "jump" / "fall" khi bay (đu dây, bị kéo) để người khác thấy đúng dáng
+  useEffect(() => {
+    setNetPose(() => poseRef.current);
+    return () => setNetPose(null);
+  }, []);
 
   // Camera góc ba kiểu game nhập vai: desktop khoá chuột (rê để xoay 2 trục, lăn để zoom);
   // điện thoại vuốt nửa phải màn hình để xoay, chụm 2 ngón để zoom.
@@ -397,7 +405,8 @@ export function Player({
     const inside = !!blocked && blocked(s.player.x, s.player.z, s.player.y);
     const blk = inside ? undefined : blocked;
     // tơ nhện (grapple/rope.ts): đang kéo / đu thì dây lái vị trí; thả ra thì còn đà ngang
-    const driven = fieldDriven || ropeDrive(dt, s, blk);
+    // bị bạn cùng tổ kéo bằng tơ nhện (grapple/yank.ts): bay êm tới cạnh bạn, đi / nhảy để thoát
+    const driven = fieldDriven || ropeDrive(dt, s, blk) || yankDrive(dt, s, blk, ground);
     // lội nước: chậm lại (cảnh đặt motion.wade)
     const speed = (motion.gliding ? 7.5 : run ? 7 : 4) * mag * motion.wade;
     // Lướt (kỹ năng): đi nhanh theo hướng đã chọn, vẫn có va chạm

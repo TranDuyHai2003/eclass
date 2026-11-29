@@ -18,6 +18,11 @@
  *   mọi thay đổi → party {id, seed, leader, members[{id, name, realm, rk, on, down}]} cho từng thành viên (id null = không ở tổ).
  *   Tối đa 4, lời mời 30 s, mất kết nối giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại chỗ), vào realm thì xếp chung kênh với
  *   trưởng tổ / bạn cùng tổ; kênh chat "p" ngoài Hầm Bổ đề = tổ này (chữ vẫn theo luật chat: khách chỉ chat nhanh).
+ * - Tơ nhện / thẻ mặt / kéo bạn (docs/ai-reviews/face-grapple/PLAN.md, luật chung realtime/coopnet.mjs ← lib/world/coopNet.ts):
+ *   features "grapple" | "face" | "yank". gr {a:[x,y,z]} (bắn / móc) | {m:id} (móc vào bạn cùng tổ) | {} (thả) → gr {id, …} cho
+ *   CÙNG PHÒNG (≤ 4 tin / s, điểm bám ≤ 60 m quanh người bắn, số hữu hạn). Thẻ mặt = MÃ SỐ NHỎ (không ảnh / URL): join {face} /
+ *   face {f} → hồ sơ (peer / joined.peers có trường face). yank {id} → kiểm cùng tổ, cùng phòng + khu, ≤ 34 m, người kia cho phép
+ *   (yankPref {on}), không gục, hồi 4 s (người kéo) / 3 s (người bị kéo) → yanked {by, name, x, y, z} cho người bị kéo, yankRes.
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
@@ -53,6 +58,7 @@ import { newRun, seatJoin, seatLeave, tickRun, actRun, packRun, validCode, makeC
 import { validForge, expandForge, forgePivot } from "./forge.mjs";
 import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossrelay.mjs";
 import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
+import { COOP, coopTake, validGr, grNear, validFace, validYank, yankCheck } from "./coopnet.mjs";
 import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
@@ -62,7 +68,7 @@ mkdirSync(DATA, { recursive: true });
 
 // ───────────── Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1; quy tắc chung: realtime/chat.mjs ← lib/world/chatRules.ts) ─────────────
 // Tính năng báo cho client trong "welcome" (client cũ bỏ qua trường lạ; server cũ không gửi → client ẩn / báo "chưa khả dụng").
-const FEATURES = ["chat", "ping", "report", "party"];
+const FEATURES = ["chat", "ping", "report", "party", "grapple", "face", "yank"];
 // Công tắc toàn cục: CHAT_ENABLED=0 trong .env tắt chat; tạo tệp <DATA>/chat.off cũng tắt NGAY khi đang chạy (kiểm mỗi 5 s).
 const CHAT_ENV_ON = !/^(0|false|off|no)$/i.test(process.env.CHAT_ENABLED ?? "1");
 const CHAT_OFF_FILE = `${DATA}/chat.off`;
@@ -226,6 +232,11 @@ function cleanName(raw) {
   if (typeof raw !== "string") return "";
   const s = raw.normalize("NFC").replace(/\s+/g, " ").replace(/[^\p{L}\p{M}\p{N} ._'-]/gu, "").replace(/ +/g, " ").trim();
   return Array.from(s).slice(0, 24).join("").trim();
+}
+/** hồ sơ hiện cho người khác: tên, nhân vật 3D, mã thẻ mặt (số nhỏ đã kiểm — không có thì bỏ trường) */
+function profileOf(name, m) {
+  const face = validFace(m.face) ?? null;
+  return { name, avatar: String(m.avatar || "").slice(0, 32), ...(face != null ? { face } : {}) };
 }
 function broadcast(room, msg, except) {
   const s = JSON.stringify(msg);
@@ -492,6 +503,60 @@ function partyMoved(ws) {
   const p = partyOf(book, ws.id);
   if (p) sendParty(p.pid);
 }
+// ───────────── Tơ nhện / thẻ mặt / kéo bạn (luật chung: realtime/coopnet.mjs ← lib/world/coopNet.ts) ─────────────
+/** dây của người khác: chỉ chuyển cho cùng phòng; móc vào người → người đó phải cùng tổ, cùng phòng */
+function onGr(ws, m) {
+  const g = validGr(m);
+  if (!g) return;
+  if ("a" in g && !grNear(ws.state, g.a)) return;
+  if ("m" in g) {
+    const o = conns.get(g.m);
+    const p = partyOf(book, ws.id);
+    if (!o || o === ws || o.room !== ws.room || !p || partyOf(book, g.m) !== p) return;
+  }
+  if (!coopTake(ws.grBudget, Date.now(), COOP.GR_RATE, COOP.GR_BURST)) return;
+  broadcast(ws.room, { t: "gr", id: ws.id, ...("a" in g ? { a: g.a } : "m" in g ? { m: g.m } : {}) }, ws);
+}
+/** đổi thẻ mặt (mã số nhỏ): đổi thật → phát hồ sơ mới cho cả phòng */
+function onFace(ws, m) {
+  const f = validFace(m.f);
+  if (f === undefined || (ws.profile.face ?? null) === f) return;
+  if (!coopTake(ws.faceBudget, Date.now(), COOP.FACE_RATE, COOP.FACE_BURST)) return;
+  if (f === null) delete ws.profile.face;
+  else ws.profile.face = f;
+  broadcast(ws.room, { t: "peer", id: ws.id, ...ws.profile });
+}
+/** kéo bạn cùng tổ về phía mình: server quyết (cùng tổ / phòng / khu, tầm, cho phép, hồi chiêu), người bị kéo tự áp chuyển động */
+function onYank(ws, m) {
+  const v = validYank(m);
+  if (!v) return;
+  const now = Date.now();
+  const res = (why) => send(ws, { t: "yankRes", ok: !why, id: v.id, ...(why ? { why } : {}) });
+  if (!coopTake(ws.yankBudget, now, COOP.YANK_RATE, COOP.YANK_BURST)) return res("rate");
+  const o = conns.get(v.id);
+  const p = partyOf(book, ws.id);
+  const sa = ws.state;
+  const sb = o?.state;
+  const why = yankCheck({
+    self: o === ws,
+    live: !!o && !!o.room && o.readyState === 1 && !!sb,
+    sameParty: !!p && partyOf(book, v.id) === p,
+    sameRoom: !!o && o.room === ws.room,
+    sameZone: (ws.zone ?? null) === (o?.zone ?? null),
+    dist: sa && sb ? Math.hypot(sa[0] - sb[0], sa[1] - sb[1], sa[2] - sb[2]) : NaN,
+    off: !!o?.yankOff,
+    down: !!o && o.downUntil > now,
+    now,
+    lastAt: ws.yankAt,
+    targetAt: o?.yankedAt ?? -1e15,
+  });
+  if (why) return res(why);
+  ws.yankAt = now;
+  o.yankedAt = now;
+  send(o, { t: "yanked", by: ws.id, name: ws.profile?.name ?? ws.user.name, x: sa[0], y: sa[1], z: sa[2] });
+  res(null);
+}
+
 // dọn lời mời hết hạn + người mất kết nối quá hạn giữ chỗ (mỗi giây)
 setInterval(() => applyParty({ ok: true, ...partySweep(book, Date.now()) }), 1000);
 
@@ -522,6 +587,12 @@ wss.on("connection", (ws) => {
   ws.partyBudget = { tokens: PARTY.OP_BURST, at: Date.now() };
   ws.downUntil = 0;
   ws.place = "";
+  ws.grBudget = { tokens: COOP.GR_BURST, at: Date.now() };
+  ws.faceBudget = { tokens: COOP.FACE_BURST, at: Date.now() };
+  ws.yankBudget = { tokens: COOP.YANK_BURST, at: Date.now() };
+  ws.yankAt = -1e15;
+  ws.yankedAt = -1e15;
+  ws.yankOff = false;
   conns.set(ws.id, ws);
   ws.on("pong", () => (ws.alive = true));
   ws.on("message", (raw) => {
@@ -569,7 +640,7 @@ wss.on("connection", (ws) => {
       r.clients.add(ws);
       party.at = now;
       party.last = "";
-      ws.profile = { name, avatar: String(m.avatar || "").slice(0, 32) };
+      ws.profile = profileOf(name, m);
       ws.vaultBudget = { tokens: 20, at: now };
       ws.place = "vault";
       send(ws, { t: "joined", room: r.key, peers: [...r.clients].filter((c) => c !== ws && c.state).map((c) => ({ id: c.id, ...c.profile, s: c.state })), edits: [] });
@@ -609,7 +680,7 @@ wss.on("connection", (ws) => {
       const r = pickRoom(m.realm, ws);
       ws.room = r;
       r.clients.add(ws);
-      ws.profile = { name: cleanName(m.name) || ws.user.name, avatar: String(m.avatar || "").slice(0, 32) };
+      ws.profile = profileOf(cleanName(m.name) || ws.user.name, m);
       // G6: client mới gửi sub: true → nhận khối theo cột chunk đăng ký ("sub" / "chunks"); client cũ nhận toàn bộ như trước
       ws.subs = r.realm === "expanse" && m.sub === true ? new Set() : null;
       ws.subBudget = { tokens: 8, at: Date.now() };
@@ -642,6 +713,10 @@ wss.on("connection", (ws) => {
     if (m.t === "ping" && ws.room) return onPing(ws, m);
     if (m.t === "report") return onReport(ws, m);
     if (m.t === "party") return onParty(ws, m);
+    if (m.t === "gr" && ws.room) return onGr(ws, m);
+    if (m.t === "face" && ws.room && ws.profile) return onFace(ws, m);
+    if (m.t === "yank" && ws.room) return onYank(ws, m);
+    if (m.t === "yankPref") return void (ws.yankOff = m.on === false);
     if (m.t === "name" && ws.room && ws.profile) {
       // Đổi tên: phát tối đa 1 lần / 2 s; gõ dồn trong cửa sổ đó → giữ tên MỚI NHẤT, phát khi hết cửa sổ (không mất tên cuối)
       ws.pendingName = cleanName(m.name) || ws.user.name;

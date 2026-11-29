@@ -4,6 +4,7 @@
 //   realtime/bossrelay.mjs ← lib/world/bossRelay.ts (boss / sự kiện Vùng Kỳ quan nhiều người: kiểm triệu hồi, chọn chủ trận)
 //   realtime/chat.mjs ← lib/world/chatRules.ts (chat an toàn + ping: lọc, giới hạn tần suất, kiểm thông điệp, kênh Gần)
 //   realtime/party.mjs ← lib/world/party.ts (tổ đội: mời / nhận / rời / mời ra, tối đa 4, giữ chỗ khi mất kết nối, hạt giống)
+//   realtime/coopnet.mjs ← lib/world/coopNet.ts (dây tơ nhện "gr", mã thẻ mặt, luật kéo bạn "yank")
 //   node scripts/gen-realtime.mjs          → ghi lại các file trên
 //   node scripts/gen-realtime.mjs --check  → thoát 1 nếu file đang có đã cũ (tests/world/vaultSync.test.ts dùng)
 // Quy ước cho lib/world/vault: chỉ import lẫn nhau bằng "./x" (named import), không import gì ngoài thư mục, không trùng tên
@@ -23,6 +24,7 @@ const TARGETS = [
   { dir: "lib/world", modules: ["bossRelay"], out: "realtime/bossrelay.mjs", from: "lib/world/bossRelay.ts" },
   { dir: "lib/world", modules: ["chatRules"], out: "realtime/chat.mjs", from: "lib/world/chatRules.ts" },
   { dir: "lib/world", modules: ["party"], out: "realtime/party.mjs", from: "lib/world/party.ts" },
+  { dir: "lib/world", modules: ["coopNet"], out: "realtime/coopnet.mjs", from: "lib/world/coopNet.ts" },
 ];
 
 export function build(target = TARGETS[0]) {

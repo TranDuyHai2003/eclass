@@ -3,6 +3,7 @@
  * Tơ nhện trên HUD: nút cảm ứng (điện thoại — tự ngắm điểm bám gần tâm màn hình nhất; chạm = kéo, giữ = đu) và bảng đo
  * tuỳ chọn (Cài đặt › Điều khiển › Bảng đo tơ nhện): độ dài dây L, chu kỳ T = 2π√(L/g), vận tốc đáy dự đoán v = √(2gh)
  * so với đo được, hai thử thách. Đọc useRopeUi (cập nhật ≤ 8 lần / giây) — không setState mỗi khung.
+ * Ngắm trúng bạn cùng tổ → nhãn nhỏ "Giữ V: kéo <tên>" (grapple/yank.ts), đang kéo → "Đang kéo <tên>…".
  */
 import { useEffect, useState } from "react";
 import { Spline } from "lucide-react";
@@ -28,7 +29,23 @@ export function GrappleHud() {
     <>
       {touch && <RopeButton armed={scene === "hub" || scene === "expanse"} />}
       {meter && <RopeMeter />}
+      <MateHint touch={touch} />
     </>
+  );
+}
+
+/** nhắc kéo bạn cùng tổ (chỉ hiện khi đang ngắm trúng / đang kéo một bạn) */
+function MateHint({ touch }: { touch: boolean }) {
+  const mate = useRopeUi((s) => s.mate);
+  const pulling = useRopeUi((s) => s.pulling);
+  const vi = useWorld((s) => s.lang === "vi");
+  if (!mate) return null;
+  const k = touch ? (vi ? "Giữ nút tơ" : "Hold web") : `${vi ? "Giữ" : "Hold"} ${keyOf("grapple")}`;
+  return (
+    <div className={`w-rope-mate ${pulling ? "is-pulling" : ""}`} role="status" aria-live="polite">
+      <Spline aria-hidden />
+      {pulling ? (vi ? `Đang kéo ${mate}…` : `Pulling ${mate}…`) : vi ? `${k}: kéo ${mate} lại gần` : `${k}: pull ${mate} closer`}
+    </div>
   );
 }
 

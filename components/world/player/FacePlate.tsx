@@ -4,7 +4,9 @@
  * gắn vào xương của VRM: che mặt ("mặt nạ giấy"), trước ngực, hoặc lơ lửng trên đầu (luôn quay về máy quay).
  * Gắn làm con của xương CHUẨN HOÁ của three-vrm (Normalized_*: trục ±Z = hướng mặt, +Y = lên — VRM 0.x quay 180° nên mặt
  * nhìn về −Z của khung chuẩn hoá; dò một lần lúc gắn bằng cách so với hướng nhân vật) → đi theo hoạt ảnh không trễ khung. Chưa có VRM (nhân vật chibi khối lúc tải) → gắn vào nhóm nhân vật ở độ cao đầu.
- * Ẩn khi "Ẩn chữ trên đầu"; chế độ chụp ảnh: ẩn trừ khi bật "Thẻ mặt khi chụp ảnh". Chỉ người chơi này (đợt sau: người khác).
+ * Ẩn khi "Ẩn chữ trên đầu"; chế độ chụp ảnh: ẩn trừ khi bật "Thẻ mặt khi chụp ảnh".
+ * Người khác (RemotePlayers, prop `face`): chỉ có MÃ SỐ nhỏ qua mạng (lib/world/faceWire.ts) → vẽ mẫu nhân vật vẽ sẵn + khung
+ * (cắt từ sprite, không ảnh thật / URL); texture dùng chung theo (mẫu, khung); tắt bằng "Thẻ mặt của người khác".
  * 1 lệnh vẽ, texture vẽ một lần (faceTexture.ts) và dùng lại khi đổi cảnh.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,7 +14,9 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { usePrefs } from "../ui/prefs";
 import { faceConfig } from "./faceConfig";
+import "./faceNet";
 import type { FaceSpot } from "@/lib/world/prefs";
+import { remoteFaceConfig, type RemoteFace } from "@/lib/world/faceWire";
 
 let TEX: THREE.CanvasTexture | null = null;
 let TEX_P: Promise<THREE.CanvasTexture | null> | null = null;
@@ -39,6 +43,29 @@ function faceTexture(): Promise<THREE.CanvasTexture | null> {
   return TEX_P;
 }
 
+/** texture thẻ mặt của người khác: theo (mẫu, khung) — vài cái, giữ suốt phiên */
+const REMOTE = new Map<string, Promise<THREE.CanvasTexture | null>>();
+function remoteTexture(f: RemoteFace): Promise<THREE.CanvasTexture | null> {
+  let p = REMOTE.get(f.key);
+  if (!p) {
+    p = import("./faceTexture")
+      .then((m) => m.renderFaceCanvas(remoteFaceConfig(f)))
+      .then((c) => {
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        return t;
+      })
+      .catch((e) => {
+        console.warn("[world] không vẽ được thẻ mặt (người khác)", e);
+        REMOTE.delete(f.key);
+        return null;
+      });
+    REMOTE.set(f.key, p);
+  }
+  return p;
+}
+
 /** vị trí / cỡ theo chỗ gắn (trong hệ xương chuẩn hoá: +Z trước mặt, +Y lên) */
 const SPOT: Record<Exclude<FaceSpot, "off">, { size: number; pos: [number, number, number]; fallback: [number, number, number]; bone: "head" | "chest" }> = {
   mask: { size: 0.3, pos: [0, 0.075, 0.16], fallback: [0, 1.25, 0.34], bone: "head" },
@@ -54,21 +81,24 @@ const FA = new THREE.Vector3();
 const FB = new THREE.Vector3();
 const FLIP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 
-export function FacePlate() {
-  const spot = usePrefs((s) => s.face);
+/** face: thẻ mặt của người khác (đổi mã → gắn lại bằng key); không có = của mình */
+export function FacePlate({ face }: { face?: RemoteFace }) {
+  const mySpot = usePrefs((s) => s.face);
+  const spot: FaceSpot = face ? face.spot : mySpot;
   const keepInPhoto = usePrefs((s) => s.facePhoto);
   const labelsOff = usePrefs((s) => s.hideLabels);
   const photo = usePrefs((s) => s.photo);
-  const show = spot !== "off" && (photo ? keepInPhoto : !labelsOff);
-  const [tex, setTex] = useState<THREE.CanvasTexture | null>(TEX);
+  const others = usePrefs((s) => s.faceOthers);
+  const show = spot !== "off" && (photo ? keepInPhoto : !labelsOff) && (!face || others);
+  const [tex, setTex] = useState<THREE.CanvasTexture | null>(face ? null : TEX);
   useEffect(() => {
     if (!show || tex) return;
     let alive = true;
-    faceTexture().then((t) => alive && t && setTex(t));
+    (face ? remoteTexture(face) : faceTexture()).then((t) => alive && t && setTex(t));
     return () => {
       alive = false;
     };
-  }, [show, tex]);
+  }, [show, tex, face]);
 
   const anchor = useRef<THREE.Group>(null);
   const mesh = useMemo(() => {
@@ -86,6 +116,7 @@ export function FacePlate() {
   }, [mesh, tex]);
   useEffect(
     () => () => {
+      // texture dùng chung (của mình / theo mẫu) — không huỷ ở đây
       mesh.removeFromParent();
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();

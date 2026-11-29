@@ -58,3 +58,38 @@
 @media (max-height: 430px) {
   .w-rope-meter { top: 38%; width: min(220px, 40vw); font-size: 11px; padding: 7px 10px 8px !important; }
 }
+
+/* nhắc kéo bạn cùng tổ: chip nhỏ ngay dưới tâm màn hình (không chặn bấm) */
+.w-rope-mate {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 46px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(80vw, 320px);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(10, 18, 34, 0.72);
+  border: 1px solid rgba(94, 234, 212, 0.55);
+  color: #e6fffb;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 30;
+}
+.w-rope-mate svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: #5eead4;
+}
+.w-rope-mate.is-pulling {
+  border-color: #fbbf24;
+}
+.w-rope-mate.is-pulling svg {
+  color: #fbbf24;
+}

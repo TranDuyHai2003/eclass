@@ -46,3 +46,13 @@ ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --b
 - Server → client: `partyInv {from, name, ms}`, `partyRes {op, ok, why?, id?}`, `revived {by, name}` and, after every change, `party {id, seed, leader, members: [{id, name, realm, rk, on, down}]}` to each member (`id: null` = not in a party).
 - Max 4, invites expire after 30 s, a dropped connection keeps its seat for 30 s (same account reconnecting takes it back), joining a realm prefers the leader's room channel. Party chat channel `p` outside the Vault goes to this party (text rules unchanged).
 - `realtime/party.mjs` is generated from `lib/world/party.ts`; `node selftest.mjs` covers invite / accept / decline / leave / kick / max 4 / disconnect / revive.
+
+## Web line, face card, party pull (face-grapple)
+- `welcome.features` includes `grapple`, `face`, `yank`; old servers don't, so the web app sends none of these and nobody sees remote lines / face cards.
+- Web line — client → server: `gr {a: [x, y, z]}` (fired / attached to a point), `gr {m: id}` (attached to a party mate being pulled), `gr {}` (released); the sender repeats an attached line every 2 s.
+  Server checks finite numbers inside map bounds, anchor ≤ 60 m from the sender, `m` = same party + same room, ≤ 4 msgs/s (burst 8), then relays `gr {id, a?|m?}` to the **same room only** (not the sender). Viewers drop a line not repeated for 3.5 s.
+- Face card — a **small integer code** only (attach spot × pre-drawn character preset × owned frame, `faceCode` in `lib/world/coopNet.ts`); never an image, URL or free text.
+  Sent as `join {…, face}` and `face {f: code | null}` (≤ 1/s, burst 3); anything not an integer in `[0, FACE_CODES)` is dropped. It lives in the profile, so `peer {id, name, avatar, face?}` and `joined.peers[].face` carry it.
+- Party pull — `yankPref {on}` (default on; "Let party mates pull me" in Settings › Social), `yank {id}` → server checks same party, same room + zone, ≤ 34 m, target allows it, target not downed, 4 s cooldown per puller, 3 s rest per target, ≤ 2 msgs/s (burst 3).
+  OK → target gets `yanked {by, name, x, y, z}` (puller's position; the target's client applies a gentle pull and can break free by moving / jumping), puller gets `yankRes {ok: true, id}`; otherwise `yankRes {ok: false, id, why: "party"|"self"|"gone"|"room"|"off"|"down"|"far"|"cd"|"busy"|"rate"}`.
+- `realtime/coopnet.mjs` is generated from `lib/world/coopNet.ts`; `node selftest.mjs` covers relay, validation, rate limits, face codes and the pull rules.
