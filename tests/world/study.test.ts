@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHAIR, COLLIDER_RECTS, EXIT_POINT, SEATS, STUDY_SPAWN, SR, WALK, seatAt, seatNear, studyBlocked, suggestSeat } from "../../lib/world/studyRoom";
+import { ART, CHAIR, COLLIDER_RECTS, EASEL, EXIT_POINT, LECTERN, SEATS, STUDY_SPAWN, SR, SUN_DIR, WALK, WINDOWS, ZEN, artNear, seatAt, seatNear, studyBlocked, studyFloor, suggestSeat } from "../../lib/world/studyRoom";
 import { PLANS, ROOM_PLAN, elapsed, fmtClock, newSolo, nextPhase, pause, reset, roomPhase, setPlan, soloView, start, tick } from "../../lib/world/studyTimer";
 import { addBlock, addFocus, blockCounts, dayKey, dueReviews, emptyStats, goalRate, lastDays, logGoal, minutesOn, parseStats, shiftDay, streak, totalMinutes } from "../../lib/world/studyStats";
-import { CREED, OATH, QUOTES, QUOTE_PERIOD_MS, quoteIndex } from "../../lib/world/studyQuotes";
+import * as QUOTE_MOD from "../../lib/world/studyQuotes";
+import { CALLIGRAPHY, MATH_ART, QUOTES, QUOTE_PERIOD_MS, quoteIndex } from "../../lib/world/studyQuotes";
 import { INTERACT, STUDY_DOOR, hubBlocked } from "../../lib/world/hubLayout";
 
 const MIN = 60_000;
@@ -58,14 +59,15 @@ test("study: điểm vào trống, cửa ra và chỗ đứng sau MỌI ghế đ
   }
 });
 
-test("study: 12 ghế, không chồng nhau; đứng sau ghế thì F chọn đúng ghế đó", () => {
-  assert.equal(SEATS.length, 12);
+test("study: 16 ghế, không chồng nhau; đứng sau ghế thì F chọn đúng ghế đó", () => {
+  assert.equal(SEATS.length, 16);
   SEATS.forEach((s, i) => assert.equal(s.id, i));
   for (let i = 0; i < SEATS.length; i++)
     for (let j = i + 1; j < SEATS.length; j++) assert.ok(Math.hypot(SEATS[i].x - SEATS[j].x, SEATS[i].z - SEATS[j].z) >= CHAIR.hx * 2 + 0.3);
   for (const s of SEATS) assert.equal(seatNear(s.sx, s.sz)?.id, s.id);
   // giữa lối đi xa mọi ghế → không có gì để ngồi
-  assert.equal(seatNear(0, -5.5), null);
+  assert.equal(seatNear(0, -7.8), null);
+  assert.equal(seatNear(0, 6), null);
 });
 
 test("study: đang ngồi thì ghế của mình không chặn, ghế người khác vẫn chặn", () => {
@@ -230,17 +232,59 @@ test("study: mục tiêu — ghi, tỉ lệ đạt, gợi ý ôn lại sau 1 · 
   );
 });
 
+test("study: phòng rộng (≥ 2× phòng cũ 14 × 13 m); góc thiền nâng sàn, bước lên được; giá vẽ + bục đọc không chắn lối", () => {
+  assert.ok(SR.W * 2 * SR.D * 2 >= 2 * 14 * 13);
+  assert.equal(studyFloor((ZEN.x0 + ZEN.x1) / 2, (ZEN.z0 + ZEN.z1) / 2), ZEN.h);
+  assert.equal(studyFloor(0, 0), 0);
+  assert.equal(studyFloor(STUDY_SPAWN.x, STUDY_SPAWN.z), 0);
+  assert.ok(ZEN.h > 0 && ZEN.h <= 0.2, "bậc thấp — bước lên không cần nhảy");
+  const can = reach();
+  // vào được góc thiền và tới trước giá vẽ / bục đọc
+  assert.ok(can(8.4, -4.5), "giữa góc thiền");
+  assert.ok(can(EASEL.x, EASEL.z + 0.9), "trước giá vẽ");
+  assert.ok(can(LECTERN.x + Math.sin(LECTERN.yaw) * 0.8, LECTERN.z + Math.cos(LECTERN.yaw) * 0.8), "trước bục đọc");
+  // lối giữa thông suốt từ cửa tới cửa sổ
+  for (let z = STUDY_SPAWN.z; z > EASEL.z + 0.6; z -= 0.5) assert.ok(!studyBlocked(0, z), `lối giữa z=${z}`);
+});
+
+test("study: nắng chiếu XUỐNG qua cửa sổ vòm phía bắc (hướng tới mặt trời: lên trên, về bắc), cửa sổ vừa trần", () => {
+  assert.ok(Math.abs(Math.hypot(...SUN_DIR) - 1) < 1e-9);
+  assert.ok(SUN_DIR[1] > 0.2 && SUN_DIR[2] < -0.5);
+  for (const w of WINDOWS) assert.ok(w.y1 + w.hw < SR.H - 0.2 && w.y0 > 0.5);
+});
+
 // ───────────── Chữ trên tường ─────────────
 
-test("study: Lời thề và đoạn văn giữ NGUYÊN VĂN (dòng đầu, dòng cuối, số khổ)", () => {
-  assert.equal(OATH[0], "Ta nguyện trọn đời vì chân lý mà chiến đấu!");
-  assert.equal(OATH[OATH.length - 1], "Hôm nay như thế, ngày mai như thế, muôn đời sau vẫn vẹn một lời thề!");
-  assert.equal(OATH.filter((l) => l === "").length, 4);
-  assert.equal(OATH.length, 18);
-  assert.ok(OATH.includes("là lưỡi liềm sắc bén, cắt phăng cỏ dại ngu muội;"));
-  assert.equal(CREED.length, 5);
-  assert.equal(CREED[0], "Ta sẽ vì chân lý mà đấu tranh!");
-  assert.ok(CREED[4].endsWith("hôm nay như thế, ngày ngày giống nhau!"));
+test("study: đã bỏ hẳn Lời thề / khẩu hiệu — không còn export, không còn câu nào trong dữ liệu chữ", () => {
+  const mod = QUOTE_MOD as Record<string, unknown>;
+  assert.equal(mod.OATH, undefined);
+  assert.equal(mod.CREED, undefined);
+  const all = JSON.stringify([QUOTES, CALLIGRAPHY, MATH_ART]);
+  for (const bad of ["chân lý mà", "đấu tranh", "lời thề", "bóc lột", "cách mạng", "liềm", "búa"]) assert.ok(!all.toLowerCase().includes(bad), bad);
+  // phi chính trị: không trích lời chính khách
+  assert.ok(!QUOTES.some((q) => /Hồ Chí Minh/.test(q.who.vi)));
+});
+
+test("study: thư pháp một chữ + tranh toán đủ chú thích; tranh nằm trong phòng, sát tường, mặt quay vào trong", () => {
+  assert.deepEqual(
+    ["hoc", "hoi", "tinh", "tam"].map((k) => CALLIGRAPHY[k as keyof typeof CALLIGRAPHY].word),
+    ["Học", "Hỏi", "Tĩnh", "Tâm"],
+  );
+  for (const k of Object.keys(CALLIGRAPHY) as (keyof typeof CALLIGRAPHY)[]) assert.ok(CALLIGRAPHY[k].vi && CALLIGRAPHY[k].en && !CALLIGRAPHY[k].word.includes(" "));
+  for (const k of Object.keys(MATH_ART) as (keyof typeof MATH_ART)[]) assert.ok(MATH_ART[k].vi && MATH_ART[k].en);
+  assert.equal(new Set(ART.map((a) => a.id)).size, ART.length);
+  for (const a of ART) {
+    assert.ok(a.id in CALLIGRAPHY || a.id in MATH_ART, a.id);
+    assert.ok(Math.abs(a.x) <= SR.W && Math.abs(a.z) <= SR.D, `${a.id} trong phòng`);
+    assert.ok(a.y - a.h / 2 > 0.3 && a.y + a.h / 2 < SR.H, `${a.id} độ cao`);
+    // pháp tuyến (sin rotY, cos rotY) hướng về tâm phòng
+    assert.ok(Math.sin(a.rotY) * -a.x + Math.cos(a.rotY) * -a.z > 0, `${a.id} quay vào phòng`);
+    // đứng trước tranh 1,5 m → nhận đúng tranh; đứng sau tường → không
+    const fx = a.x + Math.sin(a.rotY) * 1.5;
+    const fz = a.z + Math.cos(a.rotY) * 1.5;
+    assert.equal(artNear(fx, fz)?.id, a.id, `${a.id} chú thích`);
+    assert.equal(artNear(a.x - Math.sin(a.rotY) * 1, a.z - Math.cos(a.rotY) * 1), null);
+  }
 });
 
 test("study: danh ngôn đủ thông tin; các bảng luôn hiện câu khác nhau; đổi câu theo giờ thực", () => {

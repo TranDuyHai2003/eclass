@@ -1,42 +1,28 @@
 /**
- * Chữ trên tường phòng Học cùng nhau.
- *  - OATH: bản "Lời thề" đầy đủ do người dùng cung cấp — NGUYÊN VĂN, giữ ngắt dòng — tường chính (bắc).
- *  - CREED: đoạn "Ta sẽ vì chân lý mà đấu tranh!" — nguyên văn, 5 đoạn → 5 tấm ở tường nam (quanh cửa).
- *  - QUOTES: danh ngôn ngắn của triết gia / nhà khoa học, CHỈ những câu đã kiểm chứng xuất xứ
+ * Chữ trên tường phòng Học cùng nhau — ÍT và mang tính trang trí (không còn bảng khẩu hiệu / "Lời thề"):
+ *  - CALLIGRAPHY: bốn cuộn thư pháp chữ Quốc ngữ một chữ (Học · Hỏi · Tĩnh · Tâm), mỗi chữ kèm một câu giải nghĩa ngắn
+ *    (hiện khi đứng gần — UI, không vẽ lên tường).
+ *  - MATH_ART: ba tranh toán / khoa học đóng khung (bản đồ sao, đẳng thức Euler, đường xoắn vàng).
+ *  - QUOTES: danh ngôn ngắn về học hỏi / tò mò của triết gia, nhà khoa học — CHỈ những câu đã kiểm chứng xuất xứ
  *    (tác phẩm / thư / bài phỏng vấn gốc; nguồn ghi ở `src`). Câu không rõ nguồn (vd. "Nothing in life is to be
- *    feared…" gán cho Marie Curie) đã bị loại.
+ *    feared…" gán cho Marie Curie, "ai cũng là thiên tài… cá leo cây" gán cho Einstein) bị loại. Không dùng lời của
+ *    chính khách (phòng học giữ phi chính trị). Hiện ở 2 chỗ: giá vẽ trước cửa sổ và bục đọc cạnh cửa vào.
  */
 
-/** Tường chính — nguyên văn; "" = dòng trống ngăn khổ */
-export const OATH: string[] = [
-  "Ta nguyện trọn đời vì chân lý mà chiến đấu!",
-  "",
-  "Chẳng cúi đầu trước giáo điều,",
-  "không lạc lối giữa mê mang,",
-  "chẳng đắm chìm trong vọng tưởng.",
-  "Ta sẽ đâm thủng lớp mặt nạ giả nhân của mọi kẻ bóc lột,",
-  "vững bước nơi trận địa của mình, dẫu đến hơi thở cuối cùng!",
-  "",
-  "Ta là người gieo mầm văn minh và ánh sáng khoa học,",
-  "là tiếng nói vang vọng của dân chủ và tiến bộ.",
-  "",
-  "Ta là ngọn đuốc rực cháy, thiêu rụi màn đêm mê tín;",
-  "là lưỡi liềm sắc bén, cắt phăng cỏ dại ngu muội;",
-  "là nhát búa sắt rền vang, đập tan xiềng xích áp bức;",
-  "là bức tường thành che chở cho toàn thể nhân loại!",
-  "",
-  "Sinh mệnh này, vinh quang này, ta xin hiến trọn cho lý tưởng cách mạng khoa học vĩ đại nhất.",
-  "Hôm nay như thế, ngày mai như thế, muôn đời sau vẫn vẹn một lời thề!",
-];
+export type ArtId = "hoc" | "hoi" | "tinh" | "tam" | "stars" | "euler" | "spiral";
 
-/** Tường nam — nguyên văn, mỗi phần tử là một đoạn (một tấm) */
-export const CREED: string[] = [
-  "Ta sẽ vì chân lý mà đấu tranh!",
-  "Ta đem không tin dạy, không vọng tưởng, không mê mang, ta đem đâm thủng hết thảy kẻ bóc lột đạo đức giả mặt nạ, tận trung cương vị, đến chết mới thôi!",
-  "Ta là văn minh cùng khoa học máy gieo hạt, ta là dân chủ cùng tiến bộ tuyên truyền giảng giải viên.",
-  "Ta là khu trục mê tín ngọn đuốc, ta là diệt trừ ngu muội liêm đao, ta là đạp nát gông xiềng thiết chùy, ta là toàn nhân loại thủ hộ giả!",
-  "Ta đem sinh mệnh cùng vinh quang hiến tặng cho vĩ đại nhất khoa học cách mạng tín ngưỡng, hôm nay như thế, ngày ngày giống nhau!",
-];
+export const CALLIGRAPHY: Record<"hoc" | "hoi" | "tinh" | "tam", { word: string; vi: string; en: string }> = {
+  hoc: { word: "Học", vi: "Học — mỗi ngày một chút, đều đặn.", en: "Learn — a little every day." },
+  hoi: { word: "Hỏi", vi: "Hỏi — không biết thì hỏi, không xấu hổ.", en: "Ask — not knowing is where learning starts." },
+  tinh: { word: "Tĩnh", vi: "Tĩnh — lặng lại để nghĩ cho sâu.", en: "Stillness — quiet the mind to think deeply." },
+  tam: { word: "Tâm", vi: "Tâm — để hết lòng vào việc đang làm.", en: "Heart — give your whole attention to the task." },
+};
+
+export const MATH_ART: Record<"stars" | "euler" | "spiral", { vi: string; en: string }> = {
+  stars: { vi: "Bản đồ sao — các chòm sao bầu trời phương Bắc", en: "Star chart — constellations of the northern sky" },
+  euler: { vi: "Đẳng thức Euler: e^{iπ} + 1 = 0 — năm hằng số quan trọng nhất trong một dòng", en: "Euler's identity: e^{iπ} + 1 = 0 — five key constants in one line" },
+  spiral: { vi: "Đường xoắn vàng — các hình vuông cạnh là số Fibonacci", en: "Golden spiral — squares with Fibonacci sides" },
+};
 
 export interface Quote {
   who: { vi: string; en: string };
@@ -63,13 +49,8 @@ export const QUOTES: Quote[] = [
   { who: { vi: "Archimedes", en: "Archimedes" }, vi: "Hãy cho tôi một điểm tựa, tôi sẽ nâng bổng Trái Đất.", en: "Give me a place to stand, and I will move the Earth.", src: "Pappus, Collection VIII" },
   { who: { vi: "Seneca", en: "Seneca" }, vi: "Người ta học được trong khi dạy.", en: "People learn while they teach.", src: "Letters to Lucilius 7.8" },
   { who: { vi: "Plutarch", en: "Plutarch" }, vi: "Trí óc không phải chiếc bình cần rót đầy, mà là củi cần được nhóm lửa.", en: "The mind is not a vessel that needs filling, but wood that needs igniting.", src: "On Listening, Moralia 48C" },
-  { who: { vi: "Hồ Chí Minh", en: "Hồ Chí Minh" }, vi: "Học hỏi là một việc phải tiếp tục suốt đời.", en: "Learning is something we must continue throughout life.", src: "Nói chuyện tại Trường Đại học Nhân dân VN (1956)" },
-  {
-    who: { vi: "Hồ Chí Minh", en: "Hồ Chí Minh" },
-    vi: "Non sông Việt Nam có trở nên tươi đẹp hay không, dân tộc Việt Nam có bước tới đài vinh quang để sánh vai với các cường quốc năm châu được hay không, chính là nhờ một phần lớn ở công học tập của các em.",
-    en: "Whether Vietnam becomes beautiful, whether its people rise to stand beside the great powers of the five continents, depends in large part on your studies.",
-    src: "Thư gửi các học sinh (9/1945)",
-  },
+  { who: { vi: "Henri Poincaré", en: "Henri Poincaré" }, vi: "Nhà khoa học tìm hiểu thiên nhiên không phải vì nó có ích; họ tìm hiểu vì thấy vui, và vui vì thiên nhiên đẹp.", en: "The scientist does not study nature because it is useful; he studies it because he delights in it, and he delights in it because it is beautiful.", src: "Science et méthode, Livre I, ch. 1 (1908)" },
+  { who: { vi: "Richard Feynman", en: "Richard Feynman" }, vi: "Phép thử của mọi tri thức là thực nghiệm.", en: "The test of all knowledge is experiment.", src: "The Feynman Lectures on Physics, Vol. I, §1-1 (1963)" },
   { who: { vi: "Thân Nhân Trung", en: "Thân Nhân Trung" }, vi: "Hiền tài là nguyên khí của quốc gia.", en: "People of virtue and talent are the vital force of the nation.", src: "Bia tiến sĩ Văn Miếu (1484)" },
   { who: { vi: "Lê Quý Đôn", en: "Lê Quý Đôn" }, vi: "Đi đến đâu, tôi lưu ý sưu tầm hỏi han sách vở.", en: "Wherever I went, I made a point of seeking out books and asking about them.", src: "Kiến văn tiểu lục, lời tựa (1777)" },
 ];

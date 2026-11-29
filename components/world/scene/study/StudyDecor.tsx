@@ -1,21 +1,20 @@
 "use client";
 /**
- * Hình học thủ tục của phòng Học cùng nhau (gác thư viện ấm áp, kiểu anime lo-fi).
+ * Hình học thủ tục của phòng Học cùng nhau — BẢN DỰ PHÒNG khi chưa tải được phòng Blender (StudyGlb): cùng bố cục
+ * lib/world/studyRoom.ts (tường, cửa sổ vòm, giá sách, bàn ghế, lò sưởi, góc thiền, vườn) nhưng hình khối đơn giản.
  * Tối ưu điện thoại: mọi khối tĩnh GỘP theo vật liệu (≈ 10 lệnh vẽ cho cả phòng), sách là MỘT InstancedMesh,
  * vệt sáng đèn bàn là một InstancedMesh cộng màu; không bóng đổ thời gian thực (bóng tiếp xúc giả bằng mảng tối).
  * Bảng màu (theo nghiên cứu lo-fi): gỗ óc chó #694936, hổ phách #E9AD62, xanh xô thơm #83917D, xanh đá #46576C.
  */
 import { useEffect, useMemo, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toonGradient } from "../../fx/shaders";
-import { CHAIR, DOOR, FIREPLACE, PLANTS, SEATS, SHELF_DEPTH, SHELF_RUNS, SR, TABLE, TABLES, WINDOWS } from "@/lib/world/studyRoom";
-import { useStudy } from "./studyState";
+import { ARMCHAIRS, CHAIR, DOOR, FIREPLACE, LANTERNS, ROUND_PROPS, SEATS, SHELF_DEPTH, SHELF_RUNS, SR, STACKS, TABLE, TABLES, WINDOWS, ZEN, wallRunRect } from "@/lib/world/studyRoom";
 
 const { W, D, H } = SR;
 /** chiều cao giá sách, số tầng */
-const SHELF_H = 2.45;
+const SHELF_H = 3.2;
 const SHELF_LEVELS = 5;
 const WAINSCOT = 1.05;
 
@@ -181,8 +180,9 @@ function buildRoom() {
     const xs = [-W, ...WINDOWS.flatMap((w) => [w.x - w.hw, w.x + w.hw]), W];
     for (let i = 0; i < xs.length; i += 2) B.box("wall", xs[i + 1] - xs[i], H, T, (xs[i] + xs[i + 1]) / 2, H / 2, -D - T / 2);
     for (const w of WINDOWS) {
+      const top = w.y1 + w.hw;
       B.box("wall", w.hw * 2, w.y0, T, w.x, w.y0 / 2, -D - T / 2);
-      B.box("wall", w.hw * 2, H - w.y1, T, w.x, (H + w.y1) / 2, -D - T / 2);
+      B.box("wall", w.hw * 2, H - top, T, w.x, (H + top) / 2, -D - T / 2);
     }
   }
   // ốp gỗ chân tường (chừa cửa sổ không cần — bậu cửa cao hơn ốp)
@@ -212,7 +212,7 @@ function buildRoom() {
     const hgt = w.y1 - w.y0;
     B.box("dark", w.hw * 2 + 0.24, 0.12, 0.34, w.x, w.y0 - 0.02, z + 0.08);
     B.box("dark", w.hw * 2 + 0.24, 0.14, 0.18, w.x, w.y1 + 0.05, z);
-    for (const s of [-1, 1]) B.box("dark", 0.12, hgt + 0.2, 0.2, w.x + s * (w.hw + 0.06), (w.y0 + w.y1) / 2, z);
+    for (const s of [-1, 1]) B.box("dark", 0.12, hgt + w.hw + 0.2, 0.2, w.x + s * (w.hw + 0.06), (w.y0 + w.y1 + w.hw) / 2, z);
     for (const s of [-1 / 3, 1 / 3]) B.box("dark", 0.045, hgt, 0.08, w.x + s * w.hw * 2 * 0.5, (w.y0 + w.y1) / 2, z - 0.02);
     for (let k = 1; k < 5; k++) B.box("dark", w.hw * 2, 0.04, 0.08, w.x, w.y0 + (hgt * k) / 5, z - 0.02);
     // vòm bán nguyệt trang trí phía trên cửa sổ
@@ -222,15 +222,27 @@ function buildRoom() {
   }
 
   // ── Giá sách
-  for (const run of SHELF_RUNS) {
-    const x = run.side * (W - SHELF_DEPTH / 2);
-    const len = run.z1 - run.z0;
-    const zc = (run.z0 + run.z1) / 2;
-    B.box("dark", SHELF_DEPTH, SHELF_H, 0.04, x + run.side * (SHELF_DEPTH / 2 - 0.02), SHELF_H / 2, zc, Math.PI / 2);
-    for (let i = 0; i <= SHELF_LEVELS; i++) B.box("wood", SHELF_DEPTH, 0.05, len, x, 0.1 + (i * (SHELF_H - 0.15)) / SHELF_LEVELS, zc);
-    B.box("dark", SHELF_DEPTH + 0.06, 0.1, len + 0.06, x, SHELF_H + 0.02, zc);
+  for (const r0 of shelfRects()) {
+    const sx = r0.x1 - r0.x0;
+    const sz = r0.z1 - r0.z0;
+    const cx = (r0.x0 + r0.x1) / 2;
+    const cz = (r0.z0 + r0.z1) / 2;
+    for (let i = 0; i <= SHELF_LEVELS; i++) B.box("wood", sx, 0.05, sz, cx, 0.1 + (i * (SHELF_H - 0.15)) / SHELF_LEVELS, cz);
+    B.box("dark", sx + 0.06, 0.1, sz + 0.06, cx, SHELF_H + 0.02, cz);
+    const alongX = sx > sz;
+    const len = alongX ? sx : sz;
     const bays = Math.max(1, Math.round(len / 1.05));
-    for (let i = 0; i <= bays; i++) B.box("dark", SHELF_DEPTH, SHELF_H, 0.05, x, SHELF_H / 2, run.z0 + (len * i) / bays);
+    for (let i = 0; i <= bays; i++) {
+      const t = -len / 2 + (len * i) / bays;
+      if (alongX) B.box("dark", 0.05, SHELF_H, sz, cx + t, SHELF_H / 2, cz);
+      else B.box("dark", sx, SHELF_H, 0.05, cx, SHELF_H / 2, cz + t);
+    }
+  }
+  // ── Góc thiền: sàn tatami nâng, bồ đoàn; ghế bành góc đọc
+  B.box("tatami", ZEN.x1 - ZEN.x0, ZEN.h, ZEN.z1 - ZEN.z0, (ZEN.x0 + ZEN.x1) / 2, ZEN.h / 2, (ZEN.z0 + ZEN.z1) / 2);
+  for (const a of ARMCHAIRS) {
+    B.box("cushion", 0.8, 0.45, 0.8, a.x, 0.225, a.z, a.yaw);
+    B.box("cushion", 0.8, 0.5, 0.18, a.x - Math.sin(a.yaw) * 0.32, 0.7, a.z - Math.cos(a.yaw) * 0.32, a.yaw);
   }
 
   // ── Lò sưởi (tường tây): thân đá, hốc lửa tối, bệ gỗ, ống khói lên trần
@@ -297,12 +309,9 @@ function buildRoom() {
   });
 
   // ── Đèn treo trên lối giữa (chao đồng) + dây
-  for (const z of [-3.6, 0, 3.4]) {
-    B.cyl("dark", 0.006, 0.006, 1.2, 0, H - 0.6, z, 4);
-    const shade = new THREE.ConeGeometry(0.32, 0.26, 16, 1, true);
-    shade.translate(0, H - 1.32, z);
-    B.geo("brass", shade);
-    B.geo("bulb", new THREE.SphereGeometry(0.09, 10, 8).translate(0, H - 1.44, z));
+  for (const l of LANTERNS) {
+    B.cyl("dark", 0.006, 0.006, H - l.y, l.x, (H + l.y) / 2, l.z, 4);
+    B.geo("bulb", new THREE.SphereGeometry(0.26, 12, 10).translate(l.x, l.y, l.z));
   }
 
   // ── Cửa ra (tường nam): cửa đôi gỗ + tay nắm đồng + ô kính trên cửa sáng ấm
@@ -317,7 +326,13 @@ function buildRoom() {
   }
 
   // ── Chậu cây hai góc nam + một cây trên bậu mỗi cửa sổ
-  for (const p of PLANTS) {
+  for (const p of ROUND_PROPS) {
+    if (p.kind === "plant") continue;
+    // chậu đá, vườn tròn, đèn giấy, bàn trà: khối trụ đơn giản cùng vị trí va chạm
+    B.cyl(p.kind === "andon" ? "paper" : p.kind === "tea" ? "wood" : "stone", p.r, p.r, p.kind === "garden" ? 0.45 : 0.5, p.x, p.kind === "garden" ? 0.225 : 0.25, p.z, 16);
+    if (p.kind === "garden") B.geo("leaf", new THREE.IcosahedronGeometry(1.1, 1).translate(p.x, 2.6, p.z));
+  }
+  for (const p of ROUND_PROPS.filter((q) => q.kind === "plant")) {
     B.cyl("pot", p.r * 0.85, p.r * 0.65, 0.5, p.x, 0.25, p.z, 12);
     for (let k = 0; k < 7; k++) {
       const a = (k / 7) * Math.PI * 2 + r();
@@ -336,6 +351,11 @@ function buildRoom() {
   return B;
 }
 
+/** giá sát tường + giá đứng (hình chữ nhật trên sàn) */
+function shelfRects() {
+  return [...SHELF_RUNS.map((r) => wallRunRect(r.wall, r.a0, r.a1)), ...STACKS];
+}
+
 /** Sách trên giá: một InstancedMesh, màu theo từng cuốn (gáy sách nhiều màu trầm) */
 function buildBooks() {
   const r = rand(2026);
@@ -346,12 +366,15 @@ function buildBooks() {
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
   const lv = (SHELF_H - 0.15) / SHELF_LEVELS;
-  for (const run of SHELF_RUNS) {
-    const x = run.side * (W - SHELF_DEPTH / 2);
+  for (const rc of shelfRects()) {
+    const alongX = rc.x1 - rc.x0 > rc.z1 - rc.z0;
+    const a0 = alongX ? rc.x0 : rc.z0;
+    const a1 = alongX ? rc.x1 : rc.z1;
+    const mid = alongX ? (rc.z0 + rc.z1) / 2 : (rc.x0 + rc.x1) / 2;
     for (let i = 0; i < SHELF_LEVELS; i++) {
       const y0 = 0.125 + i * lv;
-      let z = run.z0 + 0.06;
-      while (z < run.z1 - 0.08) {
+      let z = a0 + 0.06;
+      while (z < a1 - 0.08) {
         // chừa khoảng trống ngẫu nhiên (giá không đầy kín — trông "được dùng")
         if (r() < 0.06) {
           z += 0.12 + r() * 0.25;
@@ -363,7 +386,9 @@ function buildBooks() {
         const lean = r() < 0.05 ? (r() - 0.5) * 0.5 : 0;
         e.set(lean, 0, 0);
         q.setFromEuler(e);
-        m.compose(new THREE.Vector3(x + run.side * (SHELF_DEPTH / 2 - d / 2 - 0.03), y0 + h / 2, z + t / 2), q, new THREE.Vector3(d, h, t));
+        const dd = Math.min(d, SHELF_DEPTH * 0.9);
+        if (alongX) m.compose(new THREE.Vector3(z + t / 2, y0 + h / 2, mid), q, new THREE.Vector3(t, h, dd));
+        else m.compose(new THREE.Vector3(mid, y0 + h / 2, z + t / 2), q, new THREE.Vector3(dd, h, t));
         mats.push(m.clone());
         const c = pal[Math.floor(r() * pal.length)].clone().multiplyScalar(0.8 + r() * 0.35);
         cols.push(c);
@@ -374,7 +399,7 @@ function buildBooks() {
   return { mats, cols };
 }
 
-const MAT_KEYS = ["wall", "panel", "dark", "wood", "ceil", "stone", "soot", "log", "cushion", "brass", "shade", "bulb", "paper", "cover", "cup", "tea", "door", "pot", "leaf"] as const;
+const MAT_KEYS = ["wall", "panel", "dark", "wood", "ceil", "stone", "soot", "log", "cushion", "brass", "shade", "bulb", "paper", "cover", "cup", "tea", "door", "pot", "leaf", "tatami"] as const;
 
 export function StudyDecor() {
   const room = useMemo(() => {
@@ -400,12 +425,13 @@ export function StudyDecor() {
       door: toon("#5b3a26"),
       pot: toon("#b8674a"),
       leaf: toon("#5f8a55"),
+      tatami: toon("#b9ad78"),
     };
     return { geos, mats };
   }, []);
   const floorTex = useMemo(() => {
     const t = plankTexture();
-    t.repeat.set(3.5, 3.2);
+    t.repeat.set(5.5, 4.5);
     return t;
   }, []);
   const rugTex = useMemo(() => rugTexture(), []);
@@ -444,15 +470,13 @@ export function StudyDecor() {
       <mesh rotation-x={-Math.PI / 2} material={floorMat}>
         <planeGeometry args={[W * 2, D * 2]} />
       </mesh>
-      {/* thảm lối giữa (từ cửa tới tấm Lời thề) */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, -0.4]} material={rugMat}>
-        <planeGeometry args={[2.3, 10.6]} />
+      {/* thảm lối giữa (từ cửa tới cửa sổ vòm) */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.006, -0.6]} material={rugMat}>
+        <planeGeometry args={[2.3, 15]} />
       </mesh>
       {MAT_KEYS.map((k) => (room.geos[k] ? <mesh key={k} geometry={room.geos[k]!} material={room.mats[k]} /> : null))}
       <instancedMesh ref={bookMesh} args={[bookGeo, bookMat, books.mats.length]} frustumCulled={false} />
       <LampGlow />
-      <Fire />
-      <Dust />
     </group>
   );
 }
@@ -466,7 +490,7 @@ function LampGlow() {
   const spots = useMemo(() => {
     const out: [number, number, number, number][] = [];
     for (const t of TABLES) out.push([t.x, TABLE.h + 0.004, t.z - 0.05, 1.9]);
-    for (const z of [-3.6, 0, 3.4]) out.push([0, 0.012, z, 3.2]);
+    for (const l of LANTERNS) out.push([l.x, 0.012, l.z, 2.6]);
     return out;
   }, []);
   useEffect(() => {
@@ -486,82 +510,4 @@ function LampGlow() {
     [tex, mat, geo],
   );
   return <instancedMesh ref={ref} args={[geo, mat, spots.length]} renderOrder={1} />;
-}
-
-const fireShader = {
-  uniforms: { uTime: { value: 0 } },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: /* glsl */ `
-    uniform float uTime;
-    varying vec2 vUv;
-    float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
-    void main() {
-      vec2 p = vUv;
-      float t = uTime;
-      float q = n(vec2(p.x * 5.0, p.y * 3.0 - t * 2.2)) * 0.6 + n(vec2(p.x * 11.0, p.y * 6.0 - t * 3.7)) * 0.4;
-      float w = 1.0 - abs(p.x - 0.5) * 2.0;
-      float flame = smoothstep(0.0, 0.5, w * (1.15 - p.y) - q * 0.55 + 0.1);
-      vec3 col = mix(vec3(1.0, 0.35, 0.08), vec3(1.0, 0.85, 0.45), smoothstep(0.2, 0.9, flame * (1.0 - p.y)));
-      gl_FragColor = vec4(col * 2.2, flame * smoothstep(1.0, 0.6, p.y));
-    }`,
-};
-
-/** Lửa lò sưởi (một tấm shader cộng màu) + đèn điểm chập chờn — chế độ tập trung thì lửa cháy chậm, đèn đứng yên */
-function Fire() {
-  const mat = useMemo(() => new THREE.ShaderMaterial({ ...fireShader, uniforms: THREE.UniformsUtils.clone(fireShader.uniforms), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), []);
-  const light = useRef<THREE.PointLight>(null);
-  const t = useRef(0);
-  useEffect(() => () => mat.dispose(), [mat]);
-  useFrame((_, dt) => {
-    const focus = useStudy.getState().focus;
-    t.current += Math.min(0.05, dt) * (focus ? 0.35 : 1);
-    mat.uniforms.uTime.value = t.current;
-    if (light.current) light.current.intensity = focus ? 9 : 9 + Math.sin(t.current * 9.1) * 1.2 + Math.sin(t.current * 23.7) * 0.8;
-  });
-  const x = -W + FIREPLACE.depth - 0.02;
-  return (
-    <group>
-      <mesh position={[x, 0.42, FIREPLACE.z]} rotation-y={Math.PI / 2} material={mat}>
-        <planeGeometry args={[1.05, 0.75]} />
-      </mesh>
-      <pointLight ref={light} position={[x + 0.5, 0.7, FIREPLACE.z]} color="#ff8a3d" intensity={9} distance={7} decay={1.6} />
-    </group>
-  );
-}
-
-/** Bụi lơ lửng trong ánh đèn (rất ít hạt); tập trung → đứng yên */
-function Dust() {
-  const N = 70;
-  const geo = useMemo(() => {
-    const g = new THREE.BufferGeometry();
-    const r = rand(5);
-    const p = new Float32Array(N * 3);
-    for (let i = 0; i < N; i++) {
-      p[i * 3] = (r() - 0.5) * 8;
-      p[i * 3 + 1] = 0.6 + r() * 3.6;
-      p[i * 3 + 2] = (r() - 0.5) * 10;
-    }
-    g.setAttribute("position", new THREE.BufferAttribute(p, 3));
-    return g;
-  }, []);
-  const mat = useMemo(() => new THREE.PointsMaterial({ color: "#ffe2a8", size: 0.025, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }), []);
-  const ref = useRef<THREE.Points>(null);
-  useEffect(
-    () => () => {
-      geo.dispose();
-      mat.dispose();
-    },
-    [geo, mat],
-  );
-  useFrame((st) => {
-    if (!ref.current || useStudy.getState().focus) return;
-    const t = st.clock.elapsedTime;
-    ref.current.position.set(Math.sin(t * 0.07) * 0.3, Math.sin(t * 0.11) * 0.15, Math.cos(t * 0.05) * 0.3);
-    ref.current.rotation.y = t * 0.01;
-  });
-  return <points ref={ref} geometry={geo} material={mat} />;
 }

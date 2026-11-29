@@ -63,3 +63,7 @@ File `.vrm` và `.glb` lớn (≈ 230 MB) **không commit**; tải lên CDN rồ
 ## Thư khố bỏ hoang (`archive/`)
 - Texture PBR (`archive/tex/*.webp`, thu nhỏ 1K từ bản 2K): **Poly Haven** (CC0) — dirty_carpet, painted_plaster_wall, decrepit_wallpaper, cracked_concrete_wall, dark_wood, rusty_painted_metal, painted_metal_shutter, weathered_brown_planks; mô hình steel_frame_shelves_01 và book_encyclopedia_set_01 (sách nướng thành hộp low-poly). https://polyhaven.com (CC0, không bắt buộc ghi công).
 - `archive/archive.glb` (mô-đun 4 × 4 m + sảnh vào) dựng bằng Blender cho dự án; lightmap `archive/lm_*.webp` nướng Cycles.
+
+## Phòng Học cùng nhau (`study/`)
+- `study/study.glb` (thư viện hai tầng giá, góc thiền, vườn trong nhà) dựng hoàn toàn bằng Blender cho dự án (`scripts/study-room.py`, không dùng asset ngoài); màu + ánh sáng nướng Cycles vào atlas `study_a` / `study_b` (WebP nhúng trong GLB) và màu đỉnh; nén `scripts/glb-meshopt.mjs`.
+- Tranh / thư pháp `study/art_*.webp`: vẽ bằng công cụ sinh ảnh (Codex) cho dự án; thiếu ảnh nào thì game vẽ bản canvas thay thế.

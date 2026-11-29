@@ -81,8 +81,12 @@ const LOOKS: Partial<Record<SceneId, SceneLook>> = {
   },
   // Thư viện Babel: nội thất đèn dầu — không sương thêm; tối nâu-chàm, sáng mật ong
   babel: { grade: { shadow: [0.9, 0.94, 1.08], high: [1.05, 1.0, 0.9], lift: [0.006, 0.004, 0.01], vibrance: 0.04, contrast: 0.1, saturation: 0.9 } },
-  // Phòng học: hoàng hôn ấm qua cửa sổ
-  study: { grade: { shadow: [0.92, 0.95, 1.08], high: [1.04, 1.0, 0.93], lift: [0.005, 0.004, 0.008], vibrance: 0.08, contrast: 0.08 } },
+  // Phòng học (thư viện hai tầng giá): không khí ấm có bụi nắng — sương mỏng làm lùi xa các giá ở cuối phòng (phối cảnh
+  // khí quyển như tranh), phía cửa sổ vòm (hướng nắng, khớp SUN_DIR trong lib/world/studyRoom.ts) sáng mật ong
+  study: {
+    fog: { sun: [-0.32, 0.5, -0.8], away: "#6a5048", sunward: "#ffd59c", sunPow: 4, start: 5, density: 0.014, y0: 0, height: 7, max: 0.28 },
+    grade: { shadow: [0.92, 0.95, 1.08], high: [1.04, 1.0, 0.93], lift: [0.005, 0.004, 0.008], vibrance: 0.08, contrast: 0.08 },
+  },
   // Hầm Bổ đề
   vault: { grade: { shadow: [0.92, 0.95, 1.1], high: [1.05, 1.0, 0.93], lift: [0.004, 0.004, 0.012], vibrance: 0.1, contrast: 0.08 } },
 };

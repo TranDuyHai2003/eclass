@@ -1,15 +1,19 @@
 "use client";
 /**
- * Khung cảnh ngoài cửa sổ: hoàng hôn tím–cam sau mưa, phố mái nhà xa có ô cửa sáng đèn, mưa rơi chéo
- * + giọt nước đọng / chảy trên kính. Tất cả là MỘT tấm shader phía sau tường bắc (tường che phần giữa)
- * và MỘT tấm kính (hai ô cửa gộp) — 2 lệnh vẽ. Chế độ tập trung: mưa chậm lại (ít chuyển động ở rìa tầm nhìn).
+ * Khung cảnh ngoài cửa sổ: hoàng hôn tím–cam sau mưa, phố mái nhà xa có ô cửa sáng đèn, mưa phùn rơi chéo
+ * + giọt nước đọng / chảy trên kính. Một tấm shader sau tường bắc (cửa sổ vòm) + một tấm sau cửa sổ tròn góc thiền (lệch uv
+ * để thấy một góc trời khác), kính vòm + kính tròn (máy yếu bỏ kính). Chế độ tập trung: mưa / mây chậm lại.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { SR, WINDOWS } from "@/lib/world/studyRoom";
+import { useWorld } from "../../store";
+import { MOON_WINDOW, SR, WINDOWS } from "@/lib/world/studyRoom";
 import { useStudy } from "./studyState";
+import { archOutline } from "./StudyFx";
+
+/** mưa phùn nhẹ sau cơn mưa chiều (0..1) */
+const RAIN = 0.45;
 
 const COMMON = /* glsl */ `
   float h1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -19,17 +23,18 @@ const COMMON = /* glsl */ `
 `;
 
 const outsideShader = {
-  uniforms: { uTime: { value: 0 }, uRain: { value: 1 } },
+  uniforms: { uTime: { value: 0 }, uRain: { value: RAIN }, uOff: { value: 0 } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform float uTime;
     uniform float uRain;
+    uniform float uOff;
     varying vec2 vUv;
     ${COMMON}
     void main() {
-      vec2 p = vUv;
+      vec2 p = vec2(fract(vUv.x + uOff), vUv.y);
       // trời hoàng hôn: chàm sẫm trên cao → hồng tím → cam vàng sát chân trời
       vec3 top = vec3(0.16, 0.13, 0.32);
       vec3 mid = vec3(0.62, 0.34, 0.48);
@@ -78,7 +83,7 @@ const outsideShader = {
 };
 
 const glassShader = {
-  uniforms: { uTime: { value: 0 }, uRain: { value: 1 } },
+  uniforms: { uTime: { value: 0 }, uRain: { value: RAIN } },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -114,42 +119,74 @@ const glassShader = {
     }`,
 };
 
+/** kính một khung: hình viền (x, y) trong mặt phẳng → hình phẳng có uv chuẩn hoá 0..1 theo khung bao */
+function glassShape(outline: [number, number][]) {
+  const sh = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ShapeGeometry(sh, 12);
+  g.computeBoundingBox();
+  const b = g.boundingBox!;
+  const p = g.getAttribute("position");
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    uv[i * 2] = (p.getX(i) - b.min.x) / (b.max.x - b.min.x);
+    uv[i * 2 + 1] = (p.getY(i) - b.min.y) / (b.max.y - b.min.y);
+  }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 export function StudyWindow() {
+  const low = useWorld((s) => s.quality) === "low";
   const outside = useMemo(() => new THREE.ShaderMaterial({ ...outsideShader, uniforms: THREE.UniformsUtils.clone(outsideShader.uniforms), fog: false }), []);
+  const outsideMoon = useMemo(() => {
+    const m = new THREE.ShaderMaterial({ ...outsideShader, uniforms: THREE.UniformsUtils.clone(outsideShader.uniforms), fog: false });
+    m.uniforms.uOff.value = 0.41;
+    return m;
+  }, []);
   const glass = useMemo(() => new THREE.ShaderMaterial({ ...glassShader, uniforms: THREE.UniformsUtils.clone(glassShader.uniforms), transparent: true, depthWrite: false }), []);
-  const glassGeo = useMemo(
-    () =>
-      mergeGeometries(
-        WINDOWS.map((w) => new THREE.PlaneGeometry(w.hw * 2, w.y1 - w.y0).translate(w.x, (w.y0 + w.y1) / 2, -SR.D - 0.04)),
-        false,
-      ),
-    [],
-  );
+  const win = WINDOWS[0];
+  const archGeo = useMemo(() => glassShape(archOutline(win.x, win.y0, win.y1, win.hw, 20)), [win]);
+  const moonGeo = useMemo(() => {
+    const pts: [number, number][] = [];
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      pts.push([Math.cos(a) * MOON_WINDOW.r, Math.sin(a) * MOON_WINDOW.r]);
+    }
+    return glassShape(pts);
+  }, []);
   const t = useRef(0);
-  const rain = useRef(1);
+  const rain = useRef(RAIN);
   useEffect(
     () => () => {
       outside.dispose();
+      outsideMoon.dispose();
       glass.dispose();
-      glassGeo.dispose();
+      archGeo.dispose();
+      moonGeo.dispose();
     },
-    [outside, glass, glassGeo],
+    [outside, outsideMoon, glass, archGeo, moonGeo],
   );
   useFrame((_, dt) => {
     const focus = useStudy.getState().focus;
-    rain.current += ((focus ? 0.45 : 1) - rain.current) * Math.min(1, dt * 2);
-    t.current += Math.min(0.05, dt) * rain.current;
-    outside.uniforms.uTime.value = t.current;
-    glass.uniforms.uTime.value = t.current;
+    rain.current += ((focus ? RAIN * 0.45 : RAIN) - rain.current) * Math.min(1, dt * 2);
+    t.current += Math.min(0.05, dt) * (focus ? 0.45 : 1);
+    for (const m of [outside, outsideMoon, glass]) {
+      m.uniforms.uTime.value = t.current;
+      m.uniforms.uRain.value = rain.current;
+    }
   });
   return (
     <group>
-      {/* phía sau tường bắc, đủ rộng để nhìn xiên qua cửa sổ vẫn thấy trời */}
-      {/* chân trời (mái phố, uv.y ≈ 0,3) ngang tầm mắt người ngồi nhìn qua cửa sổ */}
-      <mesh position={[0, 4.6, -SR.D - 5]} material={outside}>
-        <planeGeometry args={[34, 15]} />
+      {/* phía sau tường bắc, đủ rộng để nhìn xiên qua cửa sổ vòm vẫn thấy trời; chân trời ngang tầm mắt người ngồi */}
+      <mesh position={[0, 4.6, -SR.D - 6]} material={outside}>
+        <planeGeometry args={[40, 18]} />
       </mesh>
-      <mesh geometry={glassGeo} material={glass} renderOrder={2} />
+      {/* sau cửa sổ tròn (tường đông, góc thiền) — một góc trời khác */}
+      <mesh position={[SR.W + 5, 3, MOON_WINDOW.z]} rotation-y={-Math.PI / 2} material={outsideMoon}>
+        <planeGeometry args={[18, 12]} />
+      </mesh>
+      {!low && <mesh geometry={archGeo} material={glass} position-z={-SR.D - 0.24} renderOrder={2} />}
+      {!low && <mesh geometry={moonGeo} material={glass} position={[SR.W + 0.16, MOON_WINDOW.y, MOON_WINDOW.z]} rotation-y={-Math.PI / 2} renderOrder={2} />}
     </group>
   );
 }
