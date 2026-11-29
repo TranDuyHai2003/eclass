@@ -60,6 +60,8 @@ import { ArchivePost } from "./scene/archive/ArchivePost";
 import { SPAWN as ARCHIVE_SPAWN, GATE_FRONT as ARCHIVE_GATE } from "@/lib/world/archiveLayout";
 import { BazaarUi } from "./scene/bazaar/BazaarUi";
 import { SPAWN as BAZAAR_SPAWN } from "@/lib/world/bazaarWorld";
+import { FactoryScene } from "./factory/FactoryScene";
+import { FactoryUi } from "./factory/FactoryUi";
 import { usePdx } from "./scene/paradoxData";
 import { penroseEye } from "./scene/ParadoxVoidFx";
 import { anamorphView } from "./scene/anamorphView";
@@ -258,7 +260,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   function arrive(next: SceneId) {
     // từ Thư khố về: đứng trước cửa hầm ở mép đông sân, quay lưng vào cửa
     const fromArchive = next === "impossible" && useWorld.getState().scene === "archive";
-    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
+    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : next === "factory" ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
     // Babel: quay về phía Thủ thư (tây) — máy quay phía sau thấy cả lan can giếng và giá sách
     const yaw = next === "expanse" ? Math.atan2(6, -10) : next === "babel" ? -Math.PI / 2 - 0.35 : fromArchive ? -Math.PI / 2 : Math.PI;
     useWorld.setState({ scene: next, overlay: null, challengeCubic: null, anchors: [], input: { x: 0, y: 0, run: false }, player: spawn, playerYaw: yaw, camYaw: yaw + Math.PI, camPitch: next === "babel" ? 0.18 : next === "archive" ? 0.12 : 0.28, camDist: next === "babel" ? 3.4 : next === "study" ? 3.6 : next === "archive" ? 3.4 : 4.6 });
@@ -268,7 +270,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     const n = useWorld.getState().nearby;
     if (!n || useWorld.getState().overlay) return;
     sfx.click();
-    if (n.kind === "portal") go(n.id === "expanse" ? "expanse" : n.id === "impossible" ? "impossible" : n.id === "siren" ? "siren" : n.id === "babel" ? "babel" : n.id === "paradox" ? "paradox" : n.id === "study" ? "study" : n.id === "torus" ? "torus" : n.id === "coast" ? "coast" : n.id === "bazaar" ? "bazaar" : n.id === "archive" ? "archive" : n.id === "hub" ? "hub" : "valley");
+    if (n.kind === "portal") go(n.id === "expanse" ? "expanse" : n.id === "impossible" ? "impossible" : n.id === "siren" ? "siren" : n.id === "babel" ? "babel" : n.id === "paradox" ? "paradox" : n.id === "study" ? "study" : n.id === "torus" ? "torus" : n.id === "coast" ? "coast" : n.id === "bazaar" ? "bazaar" : n.id === "factory" ? "factory" : n.id === "archive" ? "archive" : n.id === "hub" ? "hub" : "valley");
     else if (n.kind === "shelf") openBabelUi(n.id === "desk" ? { mode: "desk" } : { mode: "shelf", wall: Number(n.id) || 0 });
     else if (n.kind === "stair") openBabelUi({ mode: "stair" });
     else if (n.kind === "study") studyInteract(n.id);
@@ -480,13 +482,13 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           {/* giới hạn FPS · chụp PNG · bảng hiệu năng (ui/RenderTools.tsx) */}
           <RenderTools />
           <Suspense fallback={null}>
-            {scene !== "babel" && scene !== "paradox" && scene !== "impossible" && scene !== "hub" && scene !== "siren" && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "expanse" && scene !== "archive" && <Sky panorama={worldAsset("art/sky_panorama.webp")} />}
+            {scene !== "babel" && scene !== "paradox" && scene !== "impossible" && scene !== "hub" && scene !== "siren" && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "expanse" && scene !== "archive" && scene !== "factory" && <Sky panorama={worldAsset("art/sky_panorama.webp")} />}
             {process.env.NODE_ENV !== "production" && <PerfProbe />}
             {/* tán lá kiểu Genshin ở Quảng trường: mặt nạ để viền mực không vẽ bên trong tán */}
             {scene === "hub" && <InkMask />}
             {/* Bất Khả siêu thực tự đặt đèn (một mặt trời) — đèn chung thêm mặt trời thứ hai lệch hướng làm khối phẳng lỳ */}
-            {!(scene === "impossible" && pdxReal) && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "archive" && <Lights fog={scene === "valley" || scene === "siren"} sun={scene === "hub" ? HUB_SUN_POS : undefined} warm={scene === "hub"} />}
-            {scene === "hub" ? <Hub /> : scene === "valley" ? <Valley /> : scene === "expanse" ? <Expanse /> : scene === "siren" ? <Siren /> : scene === "babel" ? <Babel /> : scene === "paradox" ? <ParadoxHall /> : scene === "study" ? <Study /> : scene === "vault" ? <Vault /> : scene === "torus" ? <Torus /> : scene === "coast" ? <Coast /> : scene === "bazaar" ? <Bazaar /> : scene === "archive" ? <Archive /> : <Impossible />}
+            {!(scene === "impossible" && pdxReal) && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "archive" && scene !== "factory" && <Lights fog={scene === "valley" || scene === "siren"} sun={scene === "hub" ? HUB_SUN_POS : undefined} warm={scene === "hub"} />}
+            {scene === "hub" ? <Hub /> : scene === "valley" ? <Valley /> : scene === "expanse" ? <Expanse /> : scene === "siren" ? <Siren /> : scene === "babel" ? <Babel /> : scene === "paradox" ? <ParadoxHall /> : scene === "study" ? <Study /> : scene === "vault" ? <Vault /> : scene === "torus" ? <Torus /> : scene === "coast" ? <Coast /> : scene === "bazaar" ? <Bazaar /> : scene === "archive" ? <Archive /> : scene === "factory" ? <FactoryScene /> : <Impossible />}
             {scene === "hub" && overlay === "battle" && <BattleCircle />}
             <PlayerShield />
             {/* khiên phép (vẽ vòng tròn): bong bóng hiện suốt thời gian hiệu lực, mọi cảnh */}
@@ -589,6 +591,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           {scene === "torus" && <TorusUi />}
           {scene === "coast" && <CoastUi />}
           {scene === "bazaar" && <BazaarUi />}
+          {scene === "factory" && <FactoryUi onExit={() => go("hub")} />}
         </UiGuard>
         {/* bảng phủ: lỗi → đóng bảng (không sập cả màn chơi); mở lại = thử lại */}
         <UiGuard name="overlay" resetKey={overlay} onError={() => useWorld.setState({ overlay: null, battleKc: null })}>
@@ -671,7 +674,7 @@ async function enterFullscreen(el: HTMLElement | null) {
 }
 
 /** khu được phép "tiếp tục" thẳng khi vào game (thung lũng / hầm cần vào qua cổng có trạng thái riêng) */
-const RESUMABLE: SceneId[] = ["expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "coast", "bazaar", "archive"];
+const RESUMABLE: SceneId[] = ["expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "coast", "bazaar", "archive", "factory"];
 
 function StartScreen({ onStart, onResume }: { onStart: () => void; onResume: (id: SceneId) => void }) {
   const t = useT();

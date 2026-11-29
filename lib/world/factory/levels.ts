@@ -1,0 +1,502 @@
+/**
+ * Bến Bình Lưu — các thử thách giai đoạn 0 (docs/ai-reviews/factory-map/PLAN.md §4).
+ * Mỗi màn: lưới nhỏ, thực thể dựng sẵn (khoá / không khoá), công cụ được dùng + giới hạn, câu DỰ ĐOÁN trước khi chạy,
+ * cửa sổ ĐO (khởi động + đo, tính bằng tick mô phỏng), cách CHẤM và lời GIẢI THÍCH ngắn.
+ * Thuần dữ liệu + hàm thuần: worker, luồng chính và test dùng chung; sau này máy chủ chấm lại bằng chính các hàm này.
+ */
+import { ITEM, ITEM_COUNT, KIND, RECIPE, RECIPES, TPS, recipePerMin, type Dir, type L2 } from "./defs";
+import { FactorySim, toolKey, type Command, type SimOptions, type ToolKey } from "./sim";
+
+export type ToolId = "belt" | "split" | "press" | "assemble" | "chest";
+
+export interface PreEnt {
+  kind: (typeof KIND)[keyof typeof KIND];
+  x: number;
+  y: number;
+  dir: Dir;
+  p0?: number;
+  p1?: number;
+  locked?: boolean;
+}
+
+export interface Choice {
+  id: string;
+  label: string;
+}
+export interface Question {
+  q: L2;
+  options: Choice[];
+  answer: string;
+}
+
+export interface LevelSpec {
+  id: string;
+  /** số thứ tự hiển thị (0 = xưởng tự do) */
+  n: number;
+  name: L2;
+  /** mục tiêu một dòng */
+  goal: L2;
+  /** cấp học gợi ý */
+  band: L2;
+  W: number;
+  H: number;
+  /** các ô nước (không xây được): "x,y" */
+  water?: string[];
+  pre: PreEnt[];
+  /** món đặt sẵn trên băng: [x, y, loại, quãng tới mép ra] */
+  seeds?: [number, number, number, number][];
+  tools: ToolId[];
+  limits?: Partial<Record<ToolKey, number>>;
+  predict?: Question;
+  /** câu hỏi ở bước giải thích (chuyển giao: vd. ƯCLN sau BCNN) */
+  quiz?: Question;
+  /** thời gian khởi động / cửa sổ đo (tick) */
+  warm: number;
+  win: number;
+  /** giải thích ngắn sau khi đo (1–2 dòng) + công thức một dòng */
+  explain: L2;
+  formula: string;
+  /** gợi ý một dòng (sau 2 lần đo chưa đạt) */
+  hint: L2;
+  /** tiêu chí sao 3 (mô tả) */
+  star3: L2;
+  /** biến thể sao 3 (C2: đổi tốc độ nguồn) */
+  variant?: { label: L2; cmds: Command[]; predict: Question };
+}
+
+const per = (perMin: number) => perMin * 60; // món / giờ
+
+/** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
+export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
+  const sim = new FactorySim(spec.W, spec.H, opts);
+  for (const w of spec.water ?? []) {
+    const [x, y] = w.split(",").map(Number);
+    const c = sim.idx(x, y);
+    if (c >= 0) sim.land[c] = 0;
+  }
+  for (const p of spec.pre) sim.setup({ k: "place", x: p.x, y: p.y, kind: p.kind, dir: p.dir, p0: p.p0, p1: p.p1, locked: p.locked });
+  for (const [x, y, item, o] of spec.seeds ?? []) sim.seed(x, y, item, o);
+  sim.limits = { ...(spec.limits ?? {}) };
+  return sim;
+}
+
+// ───────────── các màn ─────────────
+
+const SRC = KIND.SOURCE;
+const SINK = KIND.SINK;
+const BELT = KIND.BELT;
+
+export const LEVELS: LevelSpec[] = [
+  {
+    id: "first",
+    n: 1,
+    name: { vi: "Kiện hàng đầu tiên", en: "The first crate" },
+    goal: { vi: "Nối kho hàng với bến. Một đoạn băng đang quay ngược!", en: "Connect the yard to the dock. One belt piece is turned backwards!" },
+    band: { vi: "Tiểu học", en: "Primary" },
+    W: 12,
+    H: 7,
+    water: ["0,0", "1,0", "0,1", "11,0", "11,6", "10,6", "0,6", "0,5"],
+    pre: [
+      { kind: SRC, x: 1, y: 3, dir: 0, p0: ITEM.CRATE, p1: per(12), locked: true },
+      { kind: BELT, x: 2, y: 3, dir: 0 },
+      { kind: BELT, x: 3, y: 3, dir: 0 },
+      { kind: BELT, x: 4, y: 3, dir: 2 },
+      { kind: BELT, x: 5, y: 3, dir: 0 },
+      { kind: BELT, x: 8, y: 3, dir: 0 },
+      { kind: BELT, x: 9, y: 3, dir: 0 },
+      { kind: SINK, x: 10, y: 3, dir: 0, p0: 0, p1: 0, locked: true },
+    ],
+    seeds: [
+      [3, 3, ITEM.CRATE, 0],
+      [3, 3, ITEM.CRATE, 30],
+      [3, 3, ITEM.CRATE, 60],
+    ],
+    tools: ["belt"],
+    predict: {
+      q: { vi: "Kho nhả 12 kiện mỗi phút, băng chở được tới 240. Nối xong, mỗi phút bến nhận mấy kiện?", en: "The yard sends 12 crates a minute; the belt can carry 240. Once connected, how many crates reach the dock per minute?" },
+      options: [
+        { id: "6", label: "6" },
+        { id: "12", label: "12" },
+        { id: "240", label: "240" },
+      ],
+      answer: "12",
+    },
+    warm: 20 * TPS,
+    win: 60 * TPS,
+    explain: {
+      vi: "Băng chỉ chở hàng có sẵn: kho nhả 12/phút thì bến nhận 12/phút. Một ô quay ngược chặn cả tuyến dù băng vẫn chạy.",
+      en: "A belt only carries what it's given: 12/min in means 12/min out. One reversed piece blocks the whole line even while the belt moves.",
+    },
+    formula: "min(12, 240) = 12",
+    hint: { vi: "Chạm ô băng quay ngược (mũi tên chỉ về kho) rồi bấm Xoay; nối 2 ô còn thiếu.", en: "Tap the reversed piece (arrow points back) and Rotate it; fill the 2 missing tiles." },
+    star3: { vi: "Sửa bằng ≤ 2 ô băng mới", en: "Fix it with ≤ 2 new belt tiles" },
+  },
+  {
+    id: "split",
+    n: 2,
+    name: { vi: "Hai bến, ba phần", en: "Two docks, three shares" },
+    goal: { vi: "Bến A cần 8 kiện/phút, bến B cần 4. Chỉ có 1 bộ chia.", en: "Dock A needs 8 crates/min, dock B needs 4. You have one splitter." },
+    band: { vi: "Tiểu học – THCS", en: "Primary – lower secondary" },
+    W: 14,
+    H: 9,
+    water: ["0,0", "13,0", "0,8", "13,8", "6,0", "7,0", "7,8"],
+    pre: [
+      { kind: SRC, x: 1, y: 4, dir: 0, p0: ITEM.CRATE, p1: per(12), locked: true },
+      { kind: BELT, x: 2, y: 4, dir: 0 },
+      { kind: BELT, x: 3, y: 4, dir: 0 },
+      { kind: SINK, x: 12, y: 1, dir: 0, p0: 0, p1: 0, locked: true },
+      { kind: SINK, x: 12, y: 7, dir: 0, p0: 0, p1: 1, locked: true },
+    ],
+    tools: ["belt", "split"],
+    limits: { split: 1 },
+    predict: {
+      q: { vi: "Bộ chia chia lần lượt cho mọi ngả đang nối. Nguồn 12/phút, nối cả 3 ngả: mỗi ngả nhận mấy kiện/phút?", en: "A splitter takes turns across every connected way. 12/min in, all 3 ways connected: how many per way per minute?" },
+      options: [
+        { id: "3", label: "3" },
+        { id: "4", label: "4" },
+        { id: "6", label: "6" },
+      ],
+      answer: "4",
+    },
+    warm: 30 * TPS,
+    win: 60 * TPS,
+    explain: {
+      vi: "Chia đều theo lượt cho 3 ngả: 12 ÷ 3 = 4. Bến A nhận 2 ngả → 8, bến B 1 ngả → 4. Tỉ lệ 2 : 1 giữ nguyên khi nguồn đổi.",
+      en: "Turns across 3 ways: 12 ÷ 3 = 4. Dock A gets 2 ways → 8, dock B 1 way → 4. The 2 : 1 ratio holds when the source changes.",
+    },
+    formula: "12 · ⅔ = 8   ·   12 · ⅓ = 4",
+    hint: { vi: "Nối cả 3 ngả ra của bộ chia (trái, trước, phải): 2 ngả về bến A, 1 ngả về bến B.", en: "Use all 3 outputs (left, front, right): 2 ways to dock A, 1 way to dock B." },
+    star3: { vi: "Đổi nguồn còn 9/phút: đoán đúng rồi đo lại vẫn đạt 2 : 1", en: "Source drops to 9/min: predict, then re-measure — still 2 : 1" },
+    variant: {
+      label: { vi: "Nguồn còn 9/phút", en: "Source at 9/min" },
+      cmds: [{ k: "param", x: 1, y: 4, p1: per(9) }],
+      predict: {
+        q: { vi: "Nguồn giảm còn 9 kiện/phút, giữ nguyên tuyến. Bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
+        options: [
+          { id: "5", label: "5" },
+          { id: "6", label: "6" },
+          { id: "8", label: "8" },
+        ],
+        answer: "6",
+      },
+    },
+  },
+  {
+    id: "rhythm",
+    n: 3,
+    name: { vi: "Hai nhịp máy", en: "Two machine rhythms" },
+    goal: { vi: "Bến cần 30 bộ lọc/phút. Thêm máy lắp sao cho không máy nào phải chờ.", en: "The dock needs 30 filters/min. Add assemblers so no machine waits." },
+    band: { vi: "THCS", en: "Lower secondary" },
+    W: 16,
+    H: 11,
+    water: ["0,0", "15,0", "0,10", "15,10", "1,0", "14,10"],
+    pre: [
+      { kind: SRC, x: 1, y: 5, dir: 0, p0: ITEM.SAND, p1: per(30), locked: true },
+      { kind: BELT, x: 2, y: 5, dir: 0, locked: true },
+      { kind: KIND.SPLIT, x: 3, y: 5, dir: 0, locked: true },
+      { kind: BELT, x: 3, y: 4, dir: 3, locked: true },
+      { kind: BELT, x: 3, y: 3, dir: 0, locked: true },
+      { kind: KIND.MACHINE, x: 4, y: 3, dir: 0, p0: RECIPE.PRESS, locked: true },
+      { kind: BELT, x: 3, y: 6, dir: 1, locked: true },
+      { kind: BELT, x: 3, y: 7, dir: 0, locked: true },
+      { kind: KIND.MACHINE, x: 4, y: 7, dir: 0, p0: RECIPE.PRESS, locked: true },
+      { kind: BELT, x: 5, y: 3, dir: 1, locked: true },
+      { kind: BELT, x: 5, y: 4, dir: 1, locked: true },
+      { kind: BELT, x: 5, y: 7, dir: 3, locked: true },
+      { kind: BELT, x: 5, y: 6, dir: 3, locked: true },
+      { kind: BELT, x: 5, y: 5, dir: 0, locked: true },
+      { kind: BELT, x: 6, y: 5, dir: 0, locked: true },
+      { kind: BELT, x: 7, y: 5, dir: 0, locked: true },
+      { kind: SINK, x: 14, y: 5, dir: 0, p0: ITEM.FILTER, p1: 0, locked: true },
+    ],
+    tools: ["belt", "split", "assemble"],
+    limits: { assemble: 4, split: 2 },
+    predict: {
+      q: { vi: "Máy ép: 1 lõi / 4 s. Máy lắp dùng 1 lõi / 6 s. 2 máy ép cần mấy máy lắp để không máy nào phải chờ?", en: "Press: 1 core / 4 s. Assembler uses 1 core / 6 s. How many assemblers keep 2 presses busy with no one waiting?" },
+      options: [
+        { id: "2", label: "2" },
+        { id: "3", label: "3" },
+        { id: "4", label: "4" },
+      ],
+      answer: "3",
+    },
+    quiz: {
+      q: { vi: "Chuyển giao: chia 18 lõi và 24 vỏ thành nhiều nhóm GIỐNG HỆT nhau nhất. Mấy nhóm?", en: "Transfer: split 18 cores and 24 casings into as many IDENTICAL groups as possible. How many groups?" },
+      options: [
+        { id: "3", label: "3" },
+        { id: "6", label: "6" },
+        { id: "12", label: "12" },
+      ],
+      answer: "6",
+    },
+    warm: 40 * TPS,
+    win: 60 * TPS,
+    explain: {
+      vi: "Chu kỳ chung 12 s = BCNN(4; 6): 2 máy ép làm 2 · 3 = 6 lõi, mỗi máy lắp dùng 2 lõi → cần 3 máy. Nhóm giống nhau: ƯCLN(18; 24) = 6.",
+      en: "Common cycle 12 s = LCM(4, 6): 2 presses make 2 · 3 = 6 cores, each assembler uses 2 → 3 assemblers. Identical groups: GCD(18, 24) = 6.",
+    },
+    formula: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2",
+    hint: { vi: "Bộ chia 3 ngả cấp đều cho 3 máy lắp; đầu ra của chúng gộp lại về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
+    star3: { vi: "Đúng 3 máy lắp và mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
+  },
+  {
+    id: "sandbox",
+    n: 0,
+    name: { vi: "Xưởng tự do", en: "Free workshop" },
+    goal: { vi: "Xây tuỳ ý. Bật Quan sát dòng để thấy nút thắt.", en: "Build freely. Turn on Flow view to spot bottlenecks." },
+    band: { vi: "Mọi cấp", en: "All levels" },
+    W: 24,
+    H: 16,
+    water: ["0,0", "1,0", "0,1", "23,0", "22,0", "23,15", "0,15", "1,15", "12,0", "12,15"],
+    pre: [
+      { kind: SRC, x: 1, y: 3, dir: 0, p0: ITEM.CRATE, p1: per(12), locked: true },
+      { kind: SRC, x: 1, y: 11, dir: 0, p0: ITEM.SAND, p1: per(30), locked: true },
+      { kind: SINK, x: 22, y: 3, dir: 0, p0: 0, p1: 0, locked: true },
+      { kind: SINK, x: 22, y: 11, dir: 0, p0: 0, p1: 1, locked: true },
+    ],
+    tools: ["belt", "split", "press", "assemble", "chest"],
+    warm: 20 * TPS,
+    win: 60 * TPS,
+    explain: { vi: "", en: "" },
+    formula: "",
+    hint: { vi: "", en: "" },
+    star3: { vi: "", en: "" },
+  },
+];
+export const LEVEL_BY_ID: Record<string, LevelSpec> = Object.fromEntries(LEVELS.map((l) => [l.id, l]));
+/** các màn có chấm (không gồm xưởng tự do) */
+export const CHALLENGES = LEVELS.filter((l) => l.n > 0);
+
+// ───────────── đo ─────────────
+
+export interface SinkReading {
+  e: number;
+  label: number;
+  item: number;
+  perMin: number;
+  count: number;
+}
+export interface MachineReading {
+  e: number;
+  kind: number;
+  recipe: number;
+  /** tỉ lệ thời gian bận trong cửa sổ đo (0..1) */
+  util: number;
+}
+export interface Measurement {
+  tick: number;
+  seconds: number;
+  sinks: SinkReading[];
+  machines: MachineReading[];
+  /** số máy lắp / ép người chơi đặt */
+  placed: Partial<Record<ToolKey, number>>;
+}
+
+/** đo theo cửa sổ: khởi động `warm` tick rồi đếm trong `win` tick — dùng được giữa lúc mô phỏng đang chạy */
+export class Measurer {
+  readonly start: number;
+  readonly warm: number;
+  readonly win: number;
+  private base: Map<number, number[]> | null = null;
+  private baseCrafts: Map<number, number> | null = null;
+  constructor(sim: FactorySim, warm: number, win: number) {
+    this.start = sim.tick;
+    this.warm = warm;
+    this.win = win;
+  }
+  /** 0..1 */
+  progress(sim: FactorySim) {
+    return Math.min(1, (sim.tick - this.start) / (this.warm + this.win));
+  }
+  /** gọi sau mỗi tick; trả kết quả khi xong cửa sổ */
+  update(sim: FactorySim): Measurement | null {
+    const t = sim.tick - this.start;
+    if (!this.base && t >= this.warm) {
+      this.base = new Map();
+      this.baseCrafts = new Map();
+      for (let e = 0; e < sim.maxId; e++) {
+        if (sim.kind[e] === KIND.SINK) this.base.set(e, Array.from(sim.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + ITEM_COUNT)));
+        if (sim.kind[e] === KIND.MACHINE) this.baseCrafts.set(e, sim.crafts[e] + workedFrac(sim, e));
+      }
+    }
+    if (!this.base || t < this.warm + this.win) return null;
+    const secs = this.win / TPS;
+    const sinks: SinkReading[] = [];
+    const machines: MachineReading[] = [];
+    for (let e = 0; e < sim.maxId; e++) {
+      if (sim.kind[e] === KIND.SINK) {
+        const b = this.base.get(e) ?? new Array(ITEM_COUNT).fill(0);
+        let best = 0;
+        let item = sim.p0[e];
+        let count = 0;
+        for (let i = 1; i < ITEM_COUNT; i++) {
+          const d = sim.got[e * ITEM_COUNT + i] - b[i];
+          count += d;
+          if (d > best) {
+            best = d;
+            if (!sim.p0[e]) item = i;
+          }
+        }
+        sinks.push({ e, label: sim.p1[e], item, perMin: (count / secs) * 60, count });
+      }
+      if (sim.kind[e] === KIND.MACHINE) {
+        const r = RECIPES[sim.p0[e]];
+        const b = this.baseCrafts!.get(e) ?? 0;
+        const done = sim.crafts[e] + workedFrac(sim, e) - b;
+        machines.push({ e, kind: KIND.MACHINE, recipe: sim.p0[e], util: Math.max(0, Math.min(1, (done * r.ticks) / this.win)) });
+      }
+    }
+    sinks.sort((a, b) => a.label - b.label);
+    const placed: Partial<Record<ToolKey, number>> = {};
+    for (const k of ["belt", "split", "press", "assemble", "chest"] as ToolKey[]) placed[k] = sim.countTool(k);
+    return { tick: sim.tick, seconds: secs, sinks, machines, placed };
+  }
+}
+/** phần mẻ đang làm dở (để tỉ lệ bận không lệch vì mẻ cắt ngang cửa sổ) */
+function workedFrac(sim: FactorySim, e: number) {
+  const r = RECIPES[sim.p0[e]];
+  if (!r || sim.finish[e] < 0) return 0;
+  return 1 - (sim.finish[e] - sim.tick) / r.ticks;
+}
+
+/** chạy thẳng một lần đo (test / máy chủ chấm) */
+export function measureNow(sim: FactorySim, warm: number, win: number): Measurement {
+  const m = new Measurer(sim, warm, win);
+  for (;;) {
+    sim.step();
+    const r = m.update(sim);
+    if (r) return r;
+  }
+}
+
+// ───────────── chấm ─────────────
+
+export interface Verdict {
+  pass: boolean;
+  /** dòng kết quả ngắn (đã dịch) */
+  lines: L2[];
+  /** sao 3 đạt (ngoài dự đoán) */
+  star3: boolean;
+}
+
+const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
+const near = (v: number, t: number, tol: number) => Math.abs(v - t) <= tol;
+
+/** chấm một lần đo; `variant` = đang ở biến thể (C2: nguồn 9/phút) */
+export function judge(spec: LevelSpec, m: Measurement, opts: { variant?: boolean; newBelts?: number } = {}): Verdict {
+  const A = m.sinks.find((s) => s.label === 0);
+  const B = m.sinks.find((s) => s.label === 1);
+  switch (spec.id) {
+    case "first": {
+      const v = A?.perMin ?? 0;
+      const pass = v >= 11;
+      return {
+        pass,
+        lines: [{ vi: `Bến nhận ${fmt(v)} kiện/phút (cần 12)`, en: `Dock got ${fmt(v)} crates/min (need 12)` }],
+        star3: pass && (opts.newBelts ?? 99) <= 2,
+      };
+    }
+    case "split": {
+      const a = A?.perMin ?? 0;
+      const b = B?.perMin ?? 0;
+      const ta = opts.variant ? 6 : 8;
+      const tb = opts.variant ? 3 : 4;
+      const pass = near(a, ta, 1) && near(b, tb, 1);
+      return {
+        pass,
+        lines: [
+          { vi: `Bến A: ${fmt(a)}/phút (cần ${ta})`, en: `Dock A: ${fmt(a)}/min (need ${ta})` },
+          { vi: `Bến B: ${fmt(b)}/phút (cần ${tb})`, en: `Dock B: ${fmt(b)}/min (need ${tb})` },
+        ],
+        star3: pass && !!opts.variant,
+      };
+    }
+    case "rhythm": {
+      const v = A?.perMin ?? 0;
+      const pass = v >= 28;
+      const asm = m.machines.filter((x) => x.recipe === RECIPE.ASSEMBLE);
+      const minUtil = m.machines.length ? Math.min(...m.machines.map((x) => x.util)) : 0;
+      const idle = m.machines.filter((x) => x.util < 0.9).length;
+      // cung – cầu lõi: lò ép làm ra bao nhiêu, máy lắp dùng bao nhiêu (phần dư dồn lên băng → nút thắt)
+      const rate = (rid: number) => m.machines.filter((x) => x.recipe === rid).reduce((a, x) => a + x.util * recipePerMin(RECIPES[rid]), 0);
+      const made = rate(RECIPE.PRESS);
+      const used = rate(RECIPE.ASSEMBLE);
+      return {
+        pass,
+        lines: [
+          { vi: `Bến nhận ${fmt(v)} bộ lọc/phút (cần 30)`, en: `Dock got ${fmt(v)} filters/min (need 30)` },
+          { vi: `Lõi: lò ép làm ${fmt(made)}/phút · máy lắp dùng ${fmt(used)}/phút`, en: `Cores: presses make ${fmt(made)}/min · assemblers use ${fmt(used)}/min` },
+          { vi: `${asm.length} máy lắp · máy rảnh nhất bận ${Math.round(minUtil * 100)}%`, en: `${asm.length} assemblers · least busy machine ${Math.round(minUtil * 100)}%` },
+        ],
+        star3: pass && asm.length === 3 && idle === 0,
+      };
+    }
+    default:
+      return { pass: true, lines: m.sinks.map((s) => ({ vi: `Bến ${"AB"[s.label] ?? s.label}: ${fmt(s.perMin)}/phút`, en: `Dock ${"AB"[s.label] ?? s.label}: ${fmt(s.perMin)}/min` })), star3: false };
+  }
+}
+
+/** số sao: 1 = đạt, +1 = dự đoán đúng (trước lần đo đầu), +1 = tiêu chí sao 3 */
+export function starsOf(pass: boolean, predictedRight: boolean, star3: boolean) {
+  return pass ? 1 + (predictedRight ? 1 : 0) + (star3 ? 1 : 0) : 0;
+}
+
+/** công cụ → lệnh đặt (hướng, tham số) */
+export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir): Command {
+  switch (tool) {
+    case "belt":
+      return { k: "place", x, y, kind: KIND.BELT, dir };
+    case "split":
+      return { k: "place", x, y, kind: KIND.SPLIT, dir };
+    case "press":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.PRESS };
+    case "assemble":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.ASSEMBLE };
+    case "chest":
+      return { k: "place", x, y, kind: KIND.CHEST, dir };
+  }
+}
+export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);
+
+/**
+ * Đường kéo băng từ ô a tới ô b: đi theo trục dài trước rồi rẽ (chữ L), hướng mỗi ô theo bước kế tiếp;
+ * ô cuối giữ hướng của bước cuối (hoặc `lastDir` khi a = b).
+ */
+export function beltPath(ax: number, ay: number, bx: number, by: number, lastDir: Dir): { x: number; y: number; dir: Dir }[] {
+  const pts: { x: number; y: number }[] = [{ x: ax, y: ay }];
+  const horizFirst = Math.abs(bx - ax) >= Math.abs(by - ay);
+  let x = ax;
+  let y = ay;
+  const stepX = () => {
+    while (x !== bx) {
+      x += Math.sign(bx - x);
+      pts.push({ x, y });
+    }
+  };
+  const stepY = () => {
+    while (y !== by) {
+      y += Math.sign(by - y);
+      pts.push({ x, y });
+    }
+  };
+  if (horizFirst) {
+    stepX();
+    stepY();
+  } else {
+    stepY();
+    stepX();
+  }
+  const out: { x: number; y: number; dir: Dir }[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    let d: Dir = lastDir;
+    if (b) d = (b.x > a.x ? 0 : b.y > a.y ? 1 : b.x < a.x ? 2 : 3) as Dir;
+    else if (i > 0) {
+      const p = pts[i - 1];
+      d = (a.x > p.x ? 0 : a.y > p.y ? 1 : a.x < p.x ? 2 : 3) as Dir;
+    }
+    out.push({ x: a.x, y: a.y, dir: d });
+  }
+  return out;
+}

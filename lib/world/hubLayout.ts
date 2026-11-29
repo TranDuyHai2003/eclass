@@ -230,6 +230,20 @@ export const BAZAAR_DOOR = {
   yaw: Math.atan2(-Math.cos(BAZAAR_A), -Math.sin(BAZAAR_A)),
 };
 
+/**
+ * Cổng Bến Bình Lưu (bản đồ nhà máy — Quần đảo Mạch Nguồn): giàn cẩu cảng có băng tải chạy ngang ở mép vòng dạo phía
+ * đông bắc (giữa cổng Vùng Kỳ quan 315° và đình Gương 0°; giữa đèn 326° và ghế đá 344°), quay vào tâm sân.
+ */
+const FACTORY_A = (335 * Math.PI) / 180;
+export const FACTORY_DOOR = {
+  x: Math.cos(FACTORY_A) * 32.4,
+  z: Math.sin(FACTORY_A) * 32.4,
+  r: 2,
+  dx: Math.cos(FACTORY_A) * 34.6,
+  dz: Math.sin(FACTORY_A) * 34.6,
+  yaw: Math.atan2(-Math.cos(FACTORY_A), -Math.sin(FACTORY_A)),
+};
+
 /** lửa trại trên vòng dạo phía đông nam (giữa đèn và ghế, xa lối toả tia / đình) */
 export const CAMPFIRE = { x: Math.cos(0.35) * 32, z: Math.sin(0.35) * 32 };
 
@@ -306,4 +320,5 @@ export const INTERACT = {
   torus: { x: TORUS_DOOR.x, z: TORUS_DOOR.z },
   coast: { x: COAST_DOOR.x, z: COAST_DOOR.z },
   bazaar: { x: BAZAAR_DOOR.x, z: BAZAAR_DOOR.z },
+  factory: { x: FACTORY_DOOR.x, z: FACTORY_DOOR.z },
 };

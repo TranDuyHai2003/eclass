@@ -59,6 +59,7 @@ export const REALM_PALETTE: Record<string, RealmPalette> = {
   vault: ["#ffd27a", "#3b2d8a"],
   torus: ["#ff8a6a", "#5fe0d0"],
   coast: ["#5fd0ff", "#ffe2a8"],
+  factory: ["#3fa7b5", "#ffcf6b"],
   bazaar: ["#ffb347", "#7a3cc8"],
   archive: ["#d8c9a0", "#1c2230"],
   expanse: ["#5fd07a", "#7fd8ff"],

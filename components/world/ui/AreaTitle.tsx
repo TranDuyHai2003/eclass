@@ -29,6 +29,7 @@ export const TITLES: Record<string, { name: { en: string; vi: string }; sub: { e
   bazaar: { name: { en: "Chance Bazaar", vi: "Chợ Xác Suất" }, sub: { en: "Luck decides the round. Understanding decides the night.", vi: "May rủi quyết định một ván. Hiểu biết quyết định cả đêm." } },
   coast: { name: { en: "Wave Coast", vi: "Bờ Sóng" }, sub: { en: "Every wave is a sine — and sines add up.", vi: "Mỗi con sóng là một hình sin — và các hình sin cộng được với nhau." } },
   archive: { name: { en: "The Abandoned Archive", vi: "Thư khố bỏ hoang" }, sub: { en: "The rooms behind you are never quite where you left them.", vi: "Những căn phòng sau lưng không bao giờ ở yên chỗ cũ." } },
+  factory: { name: { en: "Binh Luu Port", vi: "Bến Bình Lưu" }, sub: { en: "Source → line → machine → dock. Measure what you build.", vi: "Nguồn → tuyến → máy → bến. Đo điều mình vừa xây." } },
   torus: { name: { en: "Torus Archipelago", vi: "Quần đảo Xuyến" }, sub: { en: "Shoot straight ahead — and hit your own back.", vi: "Bắn thẳng ra trước — trúng ngay lưng mình." } },
 };
 

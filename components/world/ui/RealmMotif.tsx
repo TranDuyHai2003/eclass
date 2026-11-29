@@ -20,6 +20,7 @@ export const TOPIC: Record<string, L> = {
   coast: { en: "Trigonometry · superposition", vi: "Lượng giác · chồng chất sóng" },
   torus: { en: "Topology · the torus", vi: "Tô pô · mặt xuyến" },
   archive: { en: "Graphs · connectivity of an endless maze", vi: "Đồ thị · tính liên thông của mê cung vô tận" },
+  factory: { en: "Rates · ratios · bottlenecks", vi: "Tốc độ · tỉ lệ · nút thắt" },
 };
 
 /** đường nét (viewBox 0 0 100 100), vẽ lần lượt */
@@ -36,6 +37,7 @@ const PATHS: Record<string, string[]> = {
   bazaar: ["M22 22 H78 V78 H22 Z", "M36 36 h0.1 M64 36 h0.1 M50 50 h0.1 M36 64 h0.1 M64 64 h0.1"],
   coast: ["M6 40 C16 24 26 24 36 40 S56 56 66 40 S86 24 96 40", "M6 64 C12 56 18 56 24 64 S36 72 42 64 S54 56 60 64 S72 72 78 64 S90 56 96 64"],
   archive: ["M14 14 H86 V86 H14 Z", "M38 14 V86 M62 14 V86 M14 38 H86 M14 62 H86", "M20 22 V32 M26 22 V32 M44 46 V56 M50 46 V56 M68 70 V80 M74 70 V80"],
+  factory: ["M10 70 H40 V40 H70 V20", "M34 64 L40 70 L34 76 M64 34 L70 40 L64 46", "M14 86 H90", "M70 20 h16 v16 h-16 Z"],
   torus: ["M8 50 C8 26 92 26 92 50 C92 74 8 74 8 50 Z", "M32 50 C40 42 60 42 68 50", "M28 46 C38 58 62 58 72 46"],
 };
 

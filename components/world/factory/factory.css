@@ -1,0 +1,109 @@
+/* Bến Bình Lưu — HUD gọn (docs/ai-reviews/factory-map/PLAN.md §3.4), cùng ngôn ngữ với Thung lũng (ui/valley.css):
+   kính tối + viền vàng nhạt, chip trên trái, thanh công cụ dưới, thẻ nhỏ; điện thoại: hai hàng nút dưới, thẻ thành tấm dưới. */
+.w-fc {
+  --fc-bg: rgba(14, 17, 38, 0.76);
+  --fc-ring: rgba(236, 215, 169, 0.42);
+  --fc-gold: #ecd7a9;
+  --fc-t: max(10px, env(safe-area-inset-top));
+  --fc-b: max(10px, env(safe-area-inset-bottom));
+  --fc-l: max(12px, env(safe-area-inset-left));
+  --fc-r: max(12px, env(safe-area-inset-right));
+  position: absolute; inset: 0; z-index: 20; pointer-events: none; color: #fff !important; font-size: 14px;
+}
+.w-fc button { cursor: pointer; }
+.w-fc button:disabled { cursor: default; opacity: 0.4; }
+.w-fc__glass { background: var(--fc-bg) !important; box-shadow: inset 0 0 0 1px var(--fc-ring), 0 4px 16px rgba(8, 10, 26, 0.35) !important; backdrop-filter: blur(8px) !important; }
+
+/* trên trái */
+.w-fc__top { position: absolute; left: var(--fc-l); top: var(--fc-t); display: flex; flex-direction: column; gap: 6px; max-width: min(540px, calc(100vw - 150px)); pointer-events: none; }
+.w-fc__row { display: flex; align-items: center; gap: 6px; pointer-events: auto; min-width: 0; }
+.w-fc__icon { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px !important; color: #fff !important; }
+.w-fc__lvl { min-width: 0; height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px !important; border-radius: 999px !important; font-weight: 900; color: #fff !important; white-space: nowrap; }
+.w-fc__lvl b { color: var(--fc-gold) !important; font-weight: 900; }
+.w-fc__lvl .n { overflow: hidden; text-overflow: ellipsis; }
+.w-fc__stars { display: inline-flex; gap: 1px; flex: none; }
+.w-fc__goal { align-self: flex-start; max-width: 100%; padding: 6px 12px !important; border-radius: 12px !important; font-size: 13px; font-weight: 700; line-height: 1.35; pointer-events: auto; }
+.w-fc__goal i { font-style: normal; }
+.w-fc__predchip { display: table; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: rgba(236, 215, 169, 0.16) !important; color: var(--fc-gold) !important; white-space: nowrap; }
+.w-fc__predchip b { color: #fff !important; }
+.w-fc__pick { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px !important; border-radius: 14px !important; pointer-events: auto; }
+.w-fc__pick button { min-width: 52px; height: 48px; padding: 2px 8px !important; border-radius: 12px !important; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
+.w-fc__pick button.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
+.w-fc__pick small { font-size: 10px; color: #ffd27a !important; line-height: 1; }
+.w-fc__pick button.is-on small { color: #7a4b00 !important; }
+
+/* dưới: thao tác + công cụ */
+.w-fc__dock { position: absolute; left: 50%; bottom: var(--fc-b); transform: translateX(-50%); display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 8px; pointer-events: none; }
+.w-fc__acts, .w-fc__tools { display: flex; align-items: center; gap: 4px; padding: 5px !important; border-radius: 999px !important; pointer-events: auto; }
+.w-fc__btn { position: relative; height: 46px; min-width: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px !important; border-radius: 999px !important; font-weight: 900; font-size: 14px; color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; overflow: hidden; white-space: nowrap; }
+.w-fc__btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.16) !important; }
+.w-fc__btn.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
+.w-fc__btn--go { min-width: 108px; color: #12162b !important; background: linear-gradient(180deg, #ffe9a8, #ecc56f) !important; box-shadow: 0 3px 12px rgba(236, 197, 111, 0.45) !important; }
+.w-fc__btn--go:hover:not(:disabled) { background: linear-gradient(180deg, #fff0c4, #f1cd7f) !important; }
+.w-fc__btn--go.is-run { background: linear-gradient(90deg, #ecc56f var(--p, 0%), #6b5a35 var(--p, 0%)) !important; color: #fff !important; }
+.w-fc__btn--soft { height: 40px; background: rgba(236, 215, 169, 0.16) !important; color: var(--fc-gold) !important; }
+.w-fc__btn kbd { font: inherit; font-size: 10px; font-weight: 800; opacity: 0.6; padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.12) !important; }
+.w-fc__tool { width: 58px; height: 50px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 14px !important; color: #fff !important; background: transparent !important; font-size: 10.5px; font-weight: 800; line-height: 1; }
+.w-fc__tool:hover { background: rgba(255, 255, 255, 0.1) !important; }
+.w-fc__tool.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
+.w-fc__tool.is-rm.is-on { color: #fff !important; background: #e0566a !important; }
+.w-fc__tool span { white-space: nowrap; }
+
+/* thẻ: dự đoán (giữa trên), kết quả (giữa trên), công trình (phải) */
+.w-fc__card { position: absolute; left: 50%; top: calc(var(--fc-t) + 54px); transform: translateX(-50%); width: min(440px, calc(100vw - 24px)); padding: 10px 14px 12px !important; border-radius: 18px !important; pointer-events: auto; display: flex; flex-direction: column; gap: 8px; }
+.w-fc__card h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 900; letter-spacing: 0.05em; text-transform: uppercase; color: var(--fc-gold) !important; }
+.w-fc__card h3 > button { margin-left: auto; width: 32px; height: 32px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; }
+.w-fc__card h3 .t { font-size: 16px; letter-spacing: 0; text-transform: none; }
+.w-fc__card p { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.4; }
+.w-fc__opts { display: flex; gap: 8px; }
+.w-fc__opt { flex: 1; min-height: 46px; padding: 6px 10px !important; border-radius: 12px !important; font-size: 18px; font-weight: 900; color: #fff !important; background: rgba(255, 255, 255, 0.1) !important; }
+.w-fc__opt:hover { background: rgba(255, 255, 255, 0.18) !important; }
+.w-fc__opt.is-ok { background: #2f9f72 !important; }
+.w-fc__opt.is-no { background: #a34556 !important; }
+.w-fc__card--res.is-ok { box-shadow: inset 0 0 0 1.5px rgba(90, 209, 168, 0.85), 0 4px 16px rgba(8, 10, 26, 0.35) !important; }
+.w-fc__card--res.is-bad { box-shadow: inset 0 0 0 1.5px rgba(255, 111, 138, 0.8), 0 4px 16px rgba(8, 10, 26, 0.35) !important; }
+.w-fc__card--res.is-ok h3 .t { color: #8ff0c4 !important; }
+.w-fc__card--res.is-bad h3 .t { color: #ff9fb2 !important; }
+.w-fc__lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.w-fc__lines li.ok { color: #8ff0c4 !important; }
+.w-fc__lines li.no { color: #ffcf8a !important; }
+.w-fc__why { font-size: 13px !important; font-weight: 600 !important; color: rgba(255, 255, 255, 0.92) !important; }
+.w-fc__why code { display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 7px; font: inherit; font-weight: 900; color: var(--fc-gold) !important; background: rgba(236, 215, 169, 0.14) !important; white-space: nowrap; }
+.w-fc__quiz { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.w-fc__quiz p { font-size: 13px !important; }
+.w-fc__quiz .w-fc__opt { min-height: 40px; font-size: 16px; }
+.w-fc__note { font-size: 12px !important; color: rgba(255, 255, 255, 0.7) !important; font-weight: 700 !important; }
+.w-fc__cardacts { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.w-fc__cardacts .w-fc__btn { height: 42px; }
+.w-fc__card--info { left: auto; right: var(--fc-r); transform: none; width: min(340px, calc(100vw - 24px)); }
+.w-fc__st { margin-left: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; letter-spacing: 0; text-transform: none; color: #12162b !important; background: #ffc857 !important; }
+.w-fc__st.s1 { background: #5cf08f !important; }
+.w-fc__st.s2 { background: #ff7a7a !important; }
+
+/* trong khu: không cần điều khiển đi bộ, không toast phím đi / nhảy, không nút đánh */
+.w-root:has(.w-fc) .w-joy, .w-root:has(.w-fc) .w-tut { display: none !important; }
+.w-root:has(.w-fc) .w-hud .w-toast { display: none !important; }
+
+/* điện thoại dọc: hai hàng nút dưới (thao tác trên, công cụ dưới); thẻ thành tấm dưới sát thanh nút */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-fc__top { max-width: calc(100vw - 120px); }
+  .w-fc__lvl { padding: 0 10px !important; gap: 5px; font-size: 13px; }
+  .w-fc__goal { font-size: 12.5px; max-width: calc(100vw - 24px); }
+  .w-fc__dock { left: var(--fc-l); right: var(--fc-r); transform: none; flex-direction: column; align-items: stretch; gap: 6px; }
+  .w-fc__acts { justify-content: space-between; }
+  .w-fc__acts .w-fc__btn { min-width: 44px; height: 44px; padding: 0 10px !important; }
+  .w-fc__btn--go { flex: 1; min-width: 0 !important; }
+  .w-fc__tools { justify-content: space-between; border-radius: 18px !important; }
+  .w-fc__tool { width: auto; flex: 1; min-width: 44px; height: 48px; }
+  .w-fc__card { top: auto; bottom: calc(var(--fc-b) + 118px); max-height: calc(100dvh - var(--fc-t) - var(--fc-b) - 220px); }
+  .w-fc__card--info { left: var(--fc-l); right: var(--fc-r); width: auto; }
+  .w-fc__card p { font-size: 13.5px; }
+  .w-root:has(.w-fc) .w-dock { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 120px) !important; }
+  .w-root:has(.w-fc__card) .w-dock { display: none !important; }
+}
+@media (max-height: 500px) {
+  .w-fc__goal { font-size: 12px; padding: 4px 10px !important; }
+  .w-fc__btn { height: 40px; }
+  .w-fc__tool { height: 44px; width: 50px; }
+  .w-fc__card { top: calc(var(--fc-t) + 46px); max-height: calc(100dvh - 150px); }
+}

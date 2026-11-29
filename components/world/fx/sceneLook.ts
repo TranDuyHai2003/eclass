@@ -87,6 +87,11 @@ const LOOKS: Partial<Record<SceneId, SceneLook>> = {
     fog: { sun: [-0.32, 0.5, -0.8], away: "#6a5048", sunward: "#ffd59c", sunPow: 4, start: 5, density: 0.014, y0: 0, height: 7, max: 0.28 },
     grade: { shadow: [0.92, 0.95, 1.08], high: [1.04, 1.0, 0.93], lift: [0.005, 0.004, 0.008], vibrance: 0.08, contrast: 0.08 },
   },
+  // Bến Bình Lưu (nhà máy ven biển, nắng chiều dịu): sương biển mỏng ở xa, giữ tương phản để đọc được băng / máy
+  factory: {
+    fog: { sun: [-0.45, 0.42, 0.55], away: "#bcd3e6", sunward: "#ffdcb4", sunPow: 5, start: 34, density: 0.008, y0: -0.5, height: 8, max: 0.6 },
+    grade: { shadow: [0.94, 0.97, 1.06], high: [1.03, 1.0, 0.96], lift: [0.002, 0.004, 0.008], vibrance: 0.1, contrast: 0.05 },
+  },
   // Hầm Bổ đề
   vault: { grade: { shadow: [0.92, 0.95, 1.1], high: [1.05, 1.0, 0.93], lift: [0.004, 0.004, 0.012], vibrance: 0.1, contrast: 0.08 } },
 };

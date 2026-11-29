@@ -47,6 +47,15 @@ export function addKeyLayer(fn: KeyLayer): () => void {
     if (i >= 0) layers.splice(i, 1);
   };
 }
+/** lớp nhận phím tắt CÓ Ctrl / ⌘ / Alt (vd. Ctrl+Z hoàn tác ở Bến Bình Lưu) — chạy trước khi bị chặn như phím tắt trình duyệt */
+const modLayers: KeyLayer[] = [];
+export function addModKeyLayer(fn: KeyLayer): () => void {
+  modLayers.push(fn);
+  return () => {
+    const i = modLayers.indexOf(fn);
+    if (i >= 0) modLayers.splice(i, 1);
+  };
+}
 
 let capture: ((code: string | null) => void) | null = null;
 /** phím kế tiếp → cb(code); Esc → cb(null) */
@@ -114,6 +123,11 @@ function onKey(e: KeyboardEvent) {
   const mod = e.ctrlKey || e.metaKey || e.altKey;
   if (e.type === "keydown") {
     if (mod && modBlocks(liveBinds(), code)) {
+      for (let i = modLayers.length - 1; i >= 0; i--)
+        if (modLayers[i](e, code)) {
+          e.preventDefault();
+          break;
+        }
       e.stopImmediatePropagation();
       return;
     }

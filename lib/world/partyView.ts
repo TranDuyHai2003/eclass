@@ -29,7 +29,7 @@ export const PARTY_TINT = "#5eead4";
 export const mateColor = (i: number) => MATE_COLORS[((i % MATE_COLORS.length) + MATE_COLORS.length) % MATE_COLORS.length];
 
 /** cảnh "Đi tới bạn" / "Đi theo" được (Hầm Bổ đề vào bằng mã → không) */
-export const TRAVEL_REALMS = ["hub", "valley", "expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "bazaar", "coast", "archive"] as const;
+export const TRAVEL_REALMS = ["hub", "valley", "expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "bazaar", "coast", "archive", "factory"] as const;
 export type TravelRealm = (typeof TRAVEL_REALMS)[number];
 export const canTravel = (r: unknown): r is TravelRealm => typeof r === "string" && (TRAVEL_REALMS as readonly string[]).includes(r);
 /** khoá i18n tên realm (Quảng trường dùng plazaName) */

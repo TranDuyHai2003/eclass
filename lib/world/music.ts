@@ -843,6 +843,9 @@ export function zoneProfile(scene: string, night = 0): ZoneProfile | null {
     case "coast":
     case "bazaar":
       return ZONES[scene];
+    // Bến Bình Lưu: dùng chung nhạc biển của Bờ Sóng (chờ bản riêng)
+    case "factory":
+      return ZONES.coast;
     default:
       return null;
   }

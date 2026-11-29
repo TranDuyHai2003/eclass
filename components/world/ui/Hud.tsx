@@ -97,7 +97,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   }, []);
   const armed = scene === "hub" || scene === "expanse" || scene === "siren";
   const feral = creatures.filter((c) => c.state === "feral").length;
-  const hidden = scene === "valley";
+  // Thung lũng / Bến Bình Lưu có HUD riêng (không bản đồ nhỏ, không nút tương tác / đánh)
+  const hidden = scene === "valley" || scene === "factory";
   void rootRef;
   const compact = useCompact();
   const [more, setMore] = useState(false);
@@ -119,8 +120,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   // nút phụ: hàng ngang trên máy tính, cột xổ xuống (⋯) trên điện thoại
   const quick = (
     <>
-      {scene !== "valley" && <RoundBtn icon={Smile} label={t("emotes")} onClick={() => useWorld.setState({ overlay: "emotes" })} />}
-      {scene !== "valley" && scene !== "babel" && <RoundBtn icon={Binoculars} label={`${vi ? "Ống nhòm" : "Binoculars"} (${keyOf("scope")})`} onClick={() => toggleScope()} />}
+      {!hidden && <RoundBtn icon={Smile} label={t("emotes")} onClick={() => useWorld.setState({ overlay: "emotes" })} />}
+      {!hidden && scene !== "babel" && <RoundBtn icon={Binoculars} label={`${vi ? "Ống nhòm" : "Binoculars"} (${keyOf("scope")})`} onClick={() => toggleScope()} />}
       {/* ngắm cảnh: ẩn chữ trên đầu (L) · chế độ chụp ảnh (P) */}
       <RoundBtn icon={labelsOff ? CaptionsOff : Captions} active={labelsOff} label={`${labelsOff ? (vi ? "Hiện chữ trên đầu" : "Show overhead text") : vi ? "Ẩn chữ trên đầu" : "Hide overhead text"} (${keyOf("labels")})`} onClick={toggleLabels} />
       <RoundBtn icon={Camera} label={`${vi ? "Chế độ chụp ảnh" : "Photo mode"} (${keyOf("photo")})`} onClick={() => setPhoto(true)} />
@@ -153,7 +154,7 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
 
       {/* Thanh trên phải. Điện thoại (gọn): Túi · Menu · ⋯ (các nút còn lại xổ xuống thành cột) — không đè bản đồ nhỏ */}
       <div className="w-topbar pointer-events-auto">
-        {scene !== "valley" && <BagButton onOpen={() => setBag(true)} />}
+        {!hidden && <BagButton onOpen={() => setBag(true)} />}
         {!compact && quick}
         <RoundBtn icon={Menu} label={t("menu")} onClick={() => setPrefs({ settings: "menu" })} />
         {compact && <RoundBtn icon={more ? X : Ellipsis} active={more} label={vi ? "Thêm" : "More"} onClick={() => setMore((v) => !v)} />}
