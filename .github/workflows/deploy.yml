@@ -6,6 +6,11 @@
 #
 # Kiểm tra trước khi deploy (lỗi bước nào thì KHÔNG deploy): typecheck, test logic (Postgres riêng của CI), build production.
 # Test của game Thế giới Toán (tests/world) chạy riêng, KHÔNG chặn deploy (đang có test lỗi sẵn của nhóm game).
+#
+# GIỜ DEPLOY (29/11/2026 — sáng nhóm game push 3 lần, web deploy 3 lần giữa giờ học, trang giáo viên đang mở bị hỏng):
+#   - push trong 06:00–18:00 giờ VN: chỉ kiểm tra, KHÔNG deploy;
+#   - 19:00 giờ VN mỗi ngày: tự deploy bản master mới nhất (đã có trên Heroku thì Heroku bỏ qua, không build lại);
+#   - cần deploy gấp ban ngày: tab Actions → CI & Deploy → Run workflow → tick "Deploy ngay".
 name: CI & Deploy
 
 on:
@@ -14,6 +19,13 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      deploy_now:
+        description: "Deploy ngay (kể cả ban ngày)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 12 * * *" # 19:00 giờ VN
 
 # Hai lần push liền nhau: lần sau chờ lần trước deploy xong (không deploy chồng)
 concurrency:
@@ -75,10 +87,30 @@ jobs:
       - name: Build production
         run: npm run build
 
+  gate:
+    name: Giờ deploy
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.when.outputs.ok }}
+    steps:
+      - id: when
+        env:
+          EVENT: ${{ github.event_name }}
+          FORCE: ${{ github.event.inputs.deploy_now }}
+        run: |
+          hour=$(TZ=Asia/Ho_Chi_Minh date +%H); hour=$((10#$hour))
+          if [ "$EVENT" = "schedule" ] || [ "$FORCE" = "true" ] || [ "$hour" -ge 18 ] || [ "$hour" -lt 6 ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"; echo "Deploy (sự kiện $EVENT, $hour giờ VN)"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Ban ngày ($hour giờ VN) — chỉ kiểm tra, không deploy. Tự deploy lúc 19:00, hoặc Run workflow → Deploy ngay."
+          fi
+
   deploy:
     name: Deploy Heroku (eclass-vps)
-    needs: check
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: [check, gate]
+    if: needs.gate.outputs.ok == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
