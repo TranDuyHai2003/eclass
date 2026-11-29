@@ -14,6 +14,7 @@ import { ENTRY_HEX, jumpToHex, openBabelUi, useBabel } from "../scene/babelState
 import { unlockNote } from "../story/quest";
 import { sfx } from "@/lib/world/sfx";
 import "./babel.css";
+import { useEscLayer } from "./escStack";
 
 type L = { en: string; vi: string };
 /** Văn bản thuộc phạm vi công cộng (tác giả mất đã lâu) — "sách từ bên ngoài" trên bàn của Thủ thư */
@@ -50,18 +51,16 @@ const t = (lang: "vi" | "en", vi: string, en: string) => (lang === "vi" ? vi : e
 export function BabelUI() {
   const ui = useBabel((s) => s.ui);
   const lang = useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
+  // Esc: đang gõ → bỏ chọn ô gõ; không thì đóng bảng trên cùng (ui/escStack.ts)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       const el = document.activeElement as HTMLElement | null;
-      if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT")) {
-        if (e.key === "Escape") el.blur();
-        return;
-      }
-      if (e.key === "Escape") close();
+      if (e.key === "Escape" && el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT")) el.blur();
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, []);
+  useEscLayer(!!ui, close);
   if (!ui) return null;
   return (
     <motion.div className="w-modal w-babel-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close}>

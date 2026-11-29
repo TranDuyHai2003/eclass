@@ -3,7 +3,9 @@
  *  • gộp trùng: cùng khoá (mặc định = chữ) đang hiện → thay chữ, cộng bộ đếm ×N, gia hạn — không chồng 3 dòng giống nhau;
  *  • tối đa NOTE_MAX dòng cùng lúc; thừa thì XẾP HÀNG (ưu tiên cao lên trước), không bỏ mất;
  *  • "giữ" (đang bay lỗ sâu / màn chờ che): không đưa thêm dòng ra — đợi thế giới hiện rồi mới báo;
- *  • thời gian hiện theo độ dài chữ (đọc kịp), kẹp trong [NOTE_MIN_MS, NOTE_MAX_MS].
+ *  • thời gian hiện theo độ dài chữ (đọc kịp), kẹp trong [NOTE_MIN_MS, NOTE_MAX_MS];
+ *  • mọi kiểu báo dùng chung (bảng boss, nhặt đồ có ảnh + màu độ hiếm, dải "sinh vật hoang dã"): `icon`, `accent`,
+ *    `add` (số lượng — nhặt cùng món liên tiếp cộng dồn "×5" thay vì đếm số lần báo).
  */
 
 export type NoteKind = "info" | "ok" | "warn";
@@ -16,6 +18,12 @@ export interface NoteIn {
   ms?: number;
   /** ưu tiên: cao hơn lên trước trong hàng đợi, được đẩy dòng thấp hơn khi đầy */
   prio?: number;
+  /** ảnh nhỏ bên trái (vd. món vừa nhặt) */
+  icon?: string;
+  /** màu nhấn (viền trái — vd. màu độ hiếm) */
+  accent?: string;
+  /** số lượng: gộp cùng khoá thì cộng dồn (hiện "×tổng") */
+  add?: number;
 }
 export interface Note {
   id: number;
@@ -25,6 +33,10 @@ export interface Note {
   count: number;
   prio: number;
   ms: number;
+  icon?: string;
+  accent?: string;
+  /** tổng số lượng (0 = không dùng — hiện ×count khi trùng) */
+  amount: number;
   /** hết hạn lúc (0 = đang xếp hàng) */
   until: number;
 }
@@ -57,12 +69,15 @@ export function pushNote(s: NoteState, n: NoteIn, now: number, held = false): No
   const kind = n.kind ?? "info";
   const prio = n.prio ?? (kind === "warn" ? 1 : 0);
   const ms = n.ms ?? noteMs(text);
+  const add = Math.max(0, Math.floor(n.add ?? 0));
+  const look = { icon: n.icon, accent: n.accent };
+  const merge = (old: Note): Note => ({ ...old, ...look, text, kind, prio: Math.max(old.prio, prio), ms, count: old.text === text ? old.count + 1 : 1, amount: add ? old.amount + add : 0 });
   // gộp với dòng đang hiện
   const si = s.shown.findIndex((x) => x.key === key);
   if (si >= 0) {
     const old = s.shown[si];
     const shown = s.shown.slice();
-    shown[si] = { ...old, text, kind, prio: Math.max(old.prio, prio), ms, count: old.text === text ? old.count + 1 : 1, until: now + ms };
+    shown[si] = { ...merge(old), until: now + ms };
     return { ...s, shown };
   }
   // gộp với dòng đang xếp hàng
@@ -70,10 +85,10 @@ export function pushNote(s: NoteState, n: NoteIn, now: number, held = false): No
   if (qi >= 0) {
     const old = s.queue[qi];
     const queue = s.queue.slice();
-    queue[qi] = { ...old, text, kind, prio: Math.max(old.prio, prio), ms, count: old.text === text ? old.count + 1 : 1 };
+    queue[qi] = merge(old);
     return { ...s, queue: queue.sort(byPrio) };
   }
-  const note: Note = { id: s.seq + 1, text, kind, key, count: 1, prio, ms, until: 0 };
+  const note: Note = { id: s.seq + 1, text, kind, key, count: 1, prio, ms, ...look, amount: add, until: 0 };
   let shown = s.shown;
   if (!held && shown.length >= NOTE_MAX) {
     // đầy: dòng ưu tiên cao đẩy dòng cũ nhất có ưu tiên thấp hơn
@@ -101,6 +116,12 @@ export function tickNotes(s: NoteState, now: number, held = false): NoteState {
   }
   if (shown.length === s.shown.length && queue === s.queue) return s;
   return { ...s, shown, queue };
+}
+
+/** số hiện sau chữ: tổng số lượng (nhặt đồ) hoặc số lần trùng; null = không hiện */
+export function noteBadge(n: Pick<Note, "amount" | "count">): string | null {
+  if (n.amount > 0) return `×${n.amount}`;
+  return n.count > 1 ? `×${n.count}` : null;
 }
 
 /** ẩn sớm một dòng (chạm để tắt) */
@@ -139,4 +160,16 @@ export function connPill(status: ConnStatus, everOnline: boolean, retryAt: numbe
   if (status === "online") return { mode: "online" };
   if (everOnline) return { mode: "retry", secs: status === "connecting" ? 0 : Math.max(0, Math.ceil((retryAt - now) / 1000)) };
   return status === "connecting" ? { mode: "connecting" } : null;
+}
+
+/**
+ * Đếm ngược "N s" khớp giờ thử lại thật: số giây hiện = ceil(còn lại) đổi đúng lúc qua mốc giây của retryAt. Hẹn nhịp
+ * kế tiếp ngay sau mốc đó (không dùng setInterval 1 s bắt đầu lệch pha — từng hiện chậm 1–2 s so với lần thử thật).
+ * null = đã tới giờ (không cần hẹn).
+ */
+export function retryTickMs(retryAt: number, now: number): number | null {
+  const left = retryAt - now;
+  if (!(left > 0)) return null;
+  const frac = left % 1000;
+  return (frac === 0 ? 1000 : frac) + 15;
 }

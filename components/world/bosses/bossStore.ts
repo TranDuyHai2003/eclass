@@ -4,6 +4,8 @@
  * tiến trình đã lưu (localStorage, máy này) + điều phối "đang có boss nào" (chỉ một trận một lúc).
  */
 import { create } from "zustand";
+import { noteMs } from "@/lib/world/notify";
+import { qolToast } from "../ui/notes";
 
 export type BossId = "surveyor" | "ledger";
 
@@ -40,10 +42,9 @@ export interface EventUi {
 }
 export const useEventUi = create<EventUi>(() => ({ on: false, wave: 0, waves: 3, left: 0, state: "idle", periods: [], sync: 0 }));
 
-/** Dòng thông báo ngắn trên HUD (triệu hồi thất bại, chiến thắng, phần thưởng…) */
-export const useBossToast = create<{ text: string; at: number; kind: "info" | "win" | "warn" }>(() => ({ text: "", at: 0, kind: "info" }));
+/** Dòng thông báo ngắn (triệu hồi thất bại, chiến thắng, phần thưởng…) — báo của boss / sự kiện: vào hàng thông báo chung (ui/notes.ts — cùng kiểu, cùng chỗ, gộp trùng); thắng = viền xanh, ưu tiên cao */
 export function toast(text: string, kind: "info" | "win" | "warn" = "info") {
-  useBossToast.setState({ text, at: performance.now(), kind });
+  qolToast(text, { kind: kind === "win" ? "ok" : kind, prio: kind === "info" ? 0 : 1, ms: Math.max(4000, noteMs(text)) });
 }
 
 /** Trận đang diễn ra: tâm đấu trường + seed + hướng (Sổ Mưa) */

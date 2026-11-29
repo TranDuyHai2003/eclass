@@ -5,15 +5,20 @@
  *  • Đổi phím: bắt phím thật ở pha capture của window; phím đã đổi → chặn sự kiện gốc rồi phát lại KeyboardEvent mang
  *    phím MẶC ĐỊNH của hành động (bộ xử lý cũ so e.key / e.code với F, E, Space… vẫn chạy đúng); phím mặc định đã
  *    chuyển đi mà không ai nhận → nuốt. Bảng chuyển: lib/world/keymap.ts remapTable.
- *    Không đụng: ô gõ chữ, Enter / Space trên nút đang được chọn, tổ hợp Ctrl / Alt / ⌘ (phím tắt trình duyệt), Thư khố
+ *    Không đụng: ô gõ chữ, Enter / Space trên nút đang được chọn, Thư khố
  *    ngầm (vault: phím riêng của từng phòng) — xem setRemapActive.
  *  • Bắt phím mới cho Cài đặt › Điều khiển › Phím (startKeyCapture): phím kế tiếp bị nuốt, Esc = huỷ.
  *  • Thiết bị: phím / chuột → "kb", chạm / bút → "touch" (tay cầm: input/gamepad.ts) → gợi ý phím đổi theo.
  *  • Đang chuyển cảnh (lỗ sâu / màn chờ — ui/transit.ts): chặn mọi phím (trừ Esc, ô gõ chữ) trước khi tới game / bảng —
  *    trước đây chỉ vài bộ xử lý tự kiểm tra nên B / J / L / Enter… vẫn mở Túi, Thư khố, chat giữa đường hầm.
  *    Không preventDefault → phím trình duyệt (F5, F11, Ctrl+…) vẫn chạy; keyup vẫn đi để nhả phím đang giữ.
+ *  • Ctrl / ⌘ / Alt + phím (keydown): phím tắt trình duyệt, không phải hành động game (Ctrl+F từng bấm "tương tác",
+ *    Ctrl+J mở Thư khố) → chặn trước mọi bộ xử lý của game (không preventDefault: trình duyệt vẫn tìm / mở tải xuống).
+ *    Trừ phím đi / nhảy / mũi tên (Ctrl gán cho "né" vẫn giữ + đi được) — lib/world/keymap.ts modBlocks.
+ *  • Lớp chặn trước (addKeyLayer): lời thoại đang mở nhận phím THẬT (Enter / Space / phím Tương tác hiện tại) trước khi
+ *    đổi phím → Space đã gán cho hành động khác vẫn sang câu, và không mở hành động đó phía sau lời thoại.
  */
-import { codeToKey, liveRemap, normCode } from "@/lib/world/keymap";
+import { codeToKey, liveBinds, liveRemap, modBlocks, normCode } from "@/lib/world/keymap";
 import { lastDevice, setLastDevice } from "@/lib/world/prefs";
 import { transitBusy } from "../ui/transit";
 
@@ -25,6 +30,22 @@ let active = false;
 /** bật khi đang ở thế giới (WorldClient) và không ở vault */
 export function setRemapActive(on: boolean) {
   active = on;
+}
+let world = false;
+/** đang ở trang thế giới (chặn Ctrl/⌘/Alt + phím, lớp chặn trước) — kể cả vault */
+export function setWorldKeys(on: boolean) {
+  world = on;
+}
+
+/** lớp nhận phím thật trước khi đổi phím; trả true = đã dùng (chặn, không tới game / bảng). Lớp thêm sau chạy trước. */
+type KeyLayer = (e: KeyboardEvent, code: string) => boolean;
+const layers: KeyLayer[] = [];
+export function addKeyLayer(fn: KeyLayer): () => void {
+  layers.push(fn);
+  return () => {
+    const i = layers.indexOf(fn);
+    if (i >= 0) layers.splice(i, 1);
+  };
 }
 
 let capture: ((code: string | null) => void) | null = null;
@@ -70,8 +91,6 @@ const isButtonish = (t: EventTarget | null) => {
   const el = t as HTMLElement | null;
   return !!el && typeof el.closest === "function" && !!el.closest("button, a[href], [role=button], [role=tab], [role=switch], [role=radio], summary");
 };
-const MODS = new Set(["ShiftLeft", "ControlLeft", "AltLeft"]);
-
 function onKey(e: KeyboardEvent) {
   if (SYN.has(e) || !e.isTrusted) return;
   if (e.type === "keydown") setLastDevice("kb");
@@ -90,9 +109,22 @@ function onKey(e: KeyboardEvent) {
     e.stopImmediatePropagation();
     return;
   }
-  if (!active) return;
+  if (!world) return;
   const code = normCode(e.code);
-  if ((e.ctrlKey || e.metaKey || e.altKey) && !MODS.has(code)) return;
+  const mod = e.ctrlKey || e.metaKey || e.altKey;
+  if (e.type === "keydown") {
+    if (mod && modBlocks(liveBinds(), code)) {
+      e.stopImmediatePropagation();
+      return;
+    }
+    for (let i = layers.length - 1; i >= 0; i--) {
+      if (!layers[i](e, code)) continue;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
+  }
+  if (!active) return;
   if ((code === "Enter" || code === "Space") && isButtonish(e.target)) return;
   const table = liveRemap();
   if (!table.has(code)) return;

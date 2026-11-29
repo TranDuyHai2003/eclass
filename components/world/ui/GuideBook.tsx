@@ -13,6 +13,7 @@ import { useWorld } from "../store";
 import { worldAsset } from "@/lib/world/avatars";
 import { sfx } from "@/lib/world/sfx";
 import "./babel.css";
+import { useEscLayer } from "./escStack";
 
 type L = { en: string; vi: string };
 type Chapter = { id: string; img?: string; svg?: "penrose"; title: L; tag: L; body: L; think: L[]; where?: L };
@@ -261,11 +262,8 @@ export function GuideBook({ onClose }: { onClose: () => void }) {
     setI(nx.chapter);
     sfx.click();
   };
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts)
+  useEscLayer(true, onClose);
   // Sách lật trang: chữ mỗi chương chia trang (CSS columns), hết trang → sang chương kế; không cuộn ở mọi cỡ màn
   return (
     <motion.div className="w-modal w-babel-modal pointer-events-auto" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>

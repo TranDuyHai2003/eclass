@@ -44,6 +44,7 @@ import { HoldButton } from "./HoldButton";
 import { PartyStrip } from "../party/PartyLayer";
 import { useParty } from "../party/party";
 import { mateColor } from "@/lib/world/partyView";
+import { qolToast } from "./notes";
 
 /** Biểu tượng vũ khí (ảnh vẽ tay kiểu anime; lucide chỉ dùng khi ảnh chưa tải) */
 function WeaponGlyph({ id }: { id: WeaponId }) {
@@ -100,21 +101,21 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
   void rootRef;
   const compact = useCompact();
   const [more, setMore] = useState(false);
-  // dải "sinh vật hoang dã": hiện ~6 s khi số tăng (hoặc lúc vào), chạm để tắt — không nằm lì đè lên màn chơi
-  const [feralToast, setFeralToast] = useState(false);
+  // "N sinh vật hoang dã": báo vào hàng thông báo chung (ui/notes.ts) khi số tăng — chờ (đã vào, hết màn chờ / đường hầm,
+  // không có bảng) rồi mới báo, trước đây dải riêng chạy hết 6 s sau màn chờ, không ai thấy. Chấm đỏ trên bản đồ nhỏ vẫn hiện.
+  const [feralNew, setFeralNew] = useState(false);
   const feralSeen = useRef(0);
   useEffect(() => {
-    if (feral > feralSeen.current) setFeralToast(true);
+    if (feral > feralSeen.current) setFeralNew(true);
     feralSeen.current = feral;
-    if (!feral) setFeralToast(false);
+    if (!feral) setFeralNew(false);
   }, [feral]);
-  // chỉ hiện / đếm giờ khi thế giới đã hiện rõ — trước đây dải này chạy hết 6 s sau màn bắt đầu / màn chờ, không ai thấy
   const visible = useTransit(worldVisible);
   useEffect(() => {
-    if (!feralToast || !visible) return;
-    const id = window.setTimeout(() => setFeralToast(false), 6000);
-    return () => window.clearTimeout(id);
-  }, [feralToast, visible]);
+    if (!feralNew || !visible || overlay || scene !== "hub") return;
+    setFeralNew(false);
+    qolToast(t("feralBanner", { n: feral }), { key: "feral", kind: "warn", ms: 6000 });
+  }, [feralNew, visible, overlay, scene, feral, t]);
   // nút phụ: hàng ngang trên máy tính, cột xổ xuống (⋯) trên điện thoại
   const quick = (
     <>
@@ -164,15 +165,6 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
           )}
         </AnimatePresence>
       </div>
-
-      <AnimatePresence>
-        {scene === "hub" && feralToast && visible && !overlay && (
-          // tự ẩn sau vài giây / chạm để tắt; số sinh vật hoang vẫn hiện thành chấm đỏ trên bản đồ nhỏ
-          <motion.button type="button" key="feral" initial={{ y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }} className="w-banner w-banner--alert pointer-events-auto" onClick={() => setFeralToast(false)}>
-            <span>{t("feralBanner", { n: feral })}</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
 
       {!hidden && !overlay && !scopeOn && <InteractPrompt onInteract={onInteract} />}
       {(scene === "impossible" || scene === "siren") && !overlay && !scopeOn && <FlightHud />}

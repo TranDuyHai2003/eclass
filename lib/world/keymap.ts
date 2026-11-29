@@ -226,3 +226,29 @@ export function setLiveBinds(b: Binds) {
 }
 export const liveBinds = (): Binds => live;
 export const liveRemap = () => liveTable;
+
+// ───────────── Phím bổ trợ + lời thoại ─────────────
+
+const MOD_KEYS = /^(Shift|Control|Alt|Meta|OS)(Left|Right)$/;
+const MOVE_IDS = ["fwd", "left", "back", "right", "jump"] as const;
+
+/**
+ * Ctrl / ⌘ / Alt đang giữ khi bấm `code` (keydown): đó là phím tắt trình duyệt (Ctrl+F tìm, Ctrl+J tải xuống…), KHÔNG phải
+ * hành động game → chặn trước mọi bộ xử lý của game. Chỉ cho qua: chính phím bổ trợ, Esc, mũi tên, và phím đi / nhảy
+ * hiện tại (gán Ctrl / Alt cho "né" thì vẫn giữ Ctrl + W để đi được).
+ */
+export function modBlocks(binds: Binds, code: string): boolean {
+  const c = normCode(code);
+  if (MOD_KEYS.test(c) || c === "Escape" || /^Arrow(Up|Down|Left|Right)$/.test(c)) return false;
+  return !MOVE_IDS.some((id) => codeOf(binds, id) === c);
+}
+
+/**
+ * Phím "câu kế" khi lời thoại đang mở: Enter, Space và phím Tương tác HIỆN TẠI (theo phím thật, trước lớp đổi phím).
+ * Sự kiện phát lại (tay cầm Ⓐ / Ⓧ, lớp đổi phím) mang phím MẶC ĐỊNH → so với F / Space / Enter.
+ */
+export function advancesDialogue(binds: Binds, code: string, synthetic: boolean): boolean {
+  const c = normCode(code);
+  if (c === "Enter" || c === "Space") return true;
+  return c === (synthetic ? "KeyF" : codeOf(binds, "interact"));
+}

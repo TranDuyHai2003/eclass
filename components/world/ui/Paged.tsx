@@ -151,6 +151,7 @@ export function Pager({
   gap = 32,
   navClass = "",
   edgeNav,
+  minCol,
 }: {
   children: React.ReactNode;
   k?: string | number;
@@ -162,6 +163,8 @@ export function Pager({
   navClass?: string;
   /** luôn cho bấm ‹ › kể cả 1 trang (sách nhiều chương: sang chương bên cạnh) */
   edgeNav?: boolean;
+  /** nhiều cột mỗi trang khi khung rộng: cột rộng tối thiểu (px) — vd. bảng phím: 2 cột trên máy tính, 1 cột trên điện thoại */
+  minCol?: number;
 }) {
   const vp = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(0);
@@ -227,10 +230,12 @@ export function Pager({
   const swipe = useSwipe(go);
   const vi = useVi();
   const showNav = pages > 1 || !!edgeNav;
+  const cols = minCol && w ? Math.max(1, Math.floor((w + gap) / (minCol + gap))) : 1;
+  const colW = cols > 1 ? (w - (cols - 1) * gap) / cols : w;
   return (
     <div className={`w-pg ${className}`}>
       <div className="w-pg__vp" ref={vp} {...swipe}>
-        <div className="w-pg__in" style={{ columnWidth: w ? `${w}px` : undefined, columnGap: `${gap}px` }}>
+        <div className="w-pg__in" style={{ columnWidth: w ? `${colW}px` : undefined, columnGap: `${gap}px` }}>
           {children}
         </div>
       </div>

@@ -6,7 +6,6 @@
  *  • thanh chụp ảnh, bảng phím & cử chỉ, thẻ hướng dẫn 5 bước, bảng hiệu năng, bảng Cài đặt, thông báo ngắn
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { create } from "zustand";
 import { AnimatePresence, motion } from "motion/react";
 import { Aperture, Camera, CircleHelp, Download, Eye, Gamepad2, Hand, Keyboard, MousePointer2, Smartphone, Snowflake, X } from "lucide-react";
 import { useWorld } from "../store";
@@ -20,18 +19,18 @@ import { requestShot, usePerfStats } from "./RenderTools";
 import { SettingsSheet } from "./Settings";
 import { transitBusy, useTransit } from "./transit";
 import { useEscLayer } from "./escStack";
-import { emptyNotes, pushNote, tickNotes, type NoteIn, type NoteState } from "@/lib/world/notify";
+import { Pager } from "./Paged";
+import { noteBadge, tickNotes } from "@/lib/world/notify";
+import { useNotes } from "./notes";
 import { prefersReducedMotion } from "@/lib/world/loadProgress";
 
 // ───────────── Thông báo ngắn ─────────────
 // Hàng đợi chung (lib/world/notify.ts): gộp trùng (×N), tối đa 3 dòng, thừa thì xếp hàng theo ưu tiên,
 // đang bay lỗ sâu / màn chờ che thì giữ lại tới khi thế giới hiện; tránh đè thanh nút / cụm trên trái / thẻ hướng dẫn.
-const useNotes = create<NoteState>(emptyNotes);
-/** báo một dòng ngắn; `key` gộp các thông báo cùng loại (vd. bật / tắt một tuỳ chọn), `kind` đổi màu viền */
-export function qolToast(text: string, opts: Omit<NoteIn, "text"> = {}) {
-  useNotes.setState((s) => pushNote(s, { ...opts, text }, performance.now(), transitBusy()));
-}
-const TOAST_AVOID = ".w-topbar, .w-topleft, .w-tut, .w-banner--alert";
+// Kho + qolToast: ui/notes.ts (bảng boss, nhặt đồ, sinh vật hoang dã… cũng báo vào đây)
+import { qolToast } from "./notes";
+export { qolToast };
+const TOAST_AVOID = ".w-topbar, .w-topleft, .w-tut";
 function Toasts() {
   const notes = useNotes((s) => s.shown);
   const pending = useNotes((s) => s.queue.length);
@@ -74,14 +73,17 @@ function Toasts() {
           <motion.div
             key={t.id}
             layout={!reduced}
-            className={`w-qtoast w-qtoast--${t.kind}`}
+            className={`w-qtoast w-qtoast--${t.kind} ${t.accent ? "has-accent" : ""}`}
+            style={t.accent ? ({ ["--nc" as string]: t.accent } as React.CSSProperties) : undefined}
             initial={reduced ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.2 } }}
             transition={{ duration: reduced ? 0.15 : 0.22 }}
           >
-            {t.text}
-            {t.count > 1 && <b className="w-qtoast__n">×{t.count}</b>}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {t.icon && <img className="w-qtoast__ico" src={t.icon} alt="" draggable={false} />}
+            <span className="w-qtoast__t">{t.text}</span>
+            {noteBadge(t) && <b className="w-qtoast__n">{noteBadge(t)}</b>}
           </motion.div>
         ))}
       </AnimatePresence>
@@ -267,7 +269,9 @@ function HelpOverlay() {
             <X strokeWidth={2.4} />
           </button>
         </header>
+        {/* chia trang (ui/Paged.tsx Pager: 2 cột / trang trên máy tính, 1 cột trên điện thoại) — không cuộn ở mọi cỡ màn */}
         <div className="w-help__body">
+          <Pager className="w-help__pg" minCol={250} gap={22} k={`${touch}|${keys}`}>
           <PadHelp />
           {touch && touchBlock}
           {touch && !keys && (
@@ -295,6 +299,7 @@ function HelpOverlay() {
             </section>
           ))}
           {!touch && touchBlock}
+          </Pager>
         </div>
         <footer className={`w-help__foot ${touch ? "is-touch" : ""}`}>{L("Nhấn ? hoặc F1 để mở / đóng · Esc để đóng", "Press ? or F1 to toggle · Esc to close")}</footer>
       </motion.div>
@@ -343,7 +348,7 @@ function Tutorial() {
   const last = tut >= STEPS.length - 1;
   return (
     <AnimatePresence mode="wait">
-      <motion.div key={tut} className="w-tut" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} role="dialog" aria-label={L(st.title)}>
+      <motion.div key={tut} className="w-tut" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} role="dialog" aria-modal="false" data-nonmodal aria-label={L(st.title)}>
         <span className="w-tut__ico">
           <st.icon />
         </span>

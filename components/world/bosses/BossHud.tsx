@@ -1,14 +1,13 @@
 "use client";
 /**
  * HUD boss / sự kiện của Vùng Kỳ quan: thanh máu + pha (dùng lại kiểu .w-boss của Siren), thẻ toán (Khiên Đối xứng / Sổ),
- * dải sự kiện Đêm Đèn lồng, dòng thông báo. Đọc các store cập nhật thưa (≤ 8 lần/s) — không re-render mỗi khung.
+ * dải sự kiện Đêm Đèn lồng (thông báo ngắn: hàng chung ui/notes.ts qua bossStore.toast). Đọc các store cập nhật thưa (≤ 8 lần/s) — không re-render mỗi khung.
  */
-import { useEffect, useState } from "react";
 import { useWorld } from "../store";
 import { fmtNum, t as tt, type Lang } from "@/lib/world/i18n";
 import { LANE_NAMES, laneProb } from "@/lib/world/rainLedger";
 import { lcmPeriods } from "@/lib/world/lanternNight";
-import { useBossToast, useBossUi, useEventUi } from "./bossStore";
+import { useBossUi, useEventUi } from "./bossStore";
 import "../ui/story.css";
 import "./bossHud.css";
 
@@ -23,7 +22,6 @@ export function ExpanseBossHud() {
     <div className="bx-wrap">
       {b.on && <BossBar lang={lang} />}
       {!b.on && ev.on && <EventBanner lang={lang} />}
-      <Toast />
     </div>
   );
 }
@@ -134,15 +132,3 @@ function EventBanner({ lang }: { lang: Lang }) {
   );
 }
 
-function Toast() {
-  const toast = useBossToast();
-  // ẩn sau 4 s: ghi nhớ mốc "at" đã hết hạn (đặt trong hẹn giờ, không đọc đồng hồ khi render)
-  const [expired, setExpired] = useState(0);
-  useEffect(() => {
-    if (!toast.at) return;
-    const id = setTimeout(() => setExpired(toast.at), 4000);
-    return () => clearTimeout(id);
-  }, [toast.at]);
-  if (!toast.text || expired === toast.at) return null;
-  return <div className={`bx-toast bx-toast--${toast.kind}`}>{toast.text}</div>;
-}

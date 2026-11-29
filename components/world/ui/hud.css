@@ -363,10 +363,6 @@
 .w-slot.is-on { color: #12162b !important; background: #ecd7a9 !important; }
 
 /* Dòng nhặt đồ (bên trái, giữa màn hình) */
-.w-feed { position: absolute; left: var(--pl); top: 46%; display: flex; flex-direction: column; gap: 5px; width: calc(var(--u) * 230px); pointer-events: none; }
-.w-feed__row { display: flex; align-items: center; gap: 8px; height: calc(var(--u) * 34px); padding: 0 12px 0 4px !important; font-size: calc(var(--u) * 13px); font-weight: 800; color: #fff; background: linear-gradient(90deg, rgba(14,17,38,.82), rgba(14,17,38,0)); border-left: 3px solid var(--rc) !important; }
-.w-feed__row img { width: calc(var(--u) * 30px); height: calc(var(--u) * 30px); object-fit: contain; }
-.w-feed__n { margin-left: auto !important; color: #ecd7a9; }
 
 /* Thẻ khoe vũ khí mới */
 .w-reveal { position: absolute; inset: 0; z-index: 45; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(10,12,30,.55), rgba(5,6,18,.85)); overflow: hidden; }
@@ -718,18 +714,25 @@
 .w-qtoast--ok { box-shadow: inset 0 0 0 1px rgba(110, 231, 183, 0.7); }
 .w-qtoast--warn { color: #ffe1c2; box-shadow: inset 0 0 0 1px rgba(255, 178, 102, 0.8); }
 .w-qtoast__n { padding: 0 6px !important; border-radius: 99px !important; font-size: 11px; font-weight: 900; color: #12162b; background: #ecd7a9; }
+/* nhặt đồ (ảnh + màu độ hiếm) / bảng boss: cùng một hàng thông báo, chỉ khác viền */
+.w-qtoast.has-accent { box-shadow: inset 0 0 0 1px var(--nc), inset 3px 0 0 var(--nc); }
+.w-qtoast__ico { flex: none; width: 22px; height: 22px; margin-left: -6px !important; object-fit: contain; }
+.w-qtoast__t { min-width: 0; }
 
 /* Bảng phím & cử chỉ */
 .w-help { position: absolute; inset: 0; z-index: 46; display: flex; align-items: center; justify-content: center; padding: 12px !important; background: rgba(8, 10, 28, 0.55); backdrop-filter: blur(3px); }
 .w-help__card {
-  display: flex; flex-direction: column; width: min(760px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; width: min(760px, 100%); height: min(560px, 100%);
   border-radius: 18px !important; color: #f6f1e4; overflow: hidden;
   background: linear-gradient(180deg, rgba(34, 41, 75, 0.97), rgba(18, 22, 43, 0.98)); box-shadow: 0 0 0 1px rgba(236, 215, 169, 0.5), 0 20px 60px rgba(0, 0, 0, 0.45);
 }
 .w-help__head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 18px !important; border-bottom: 1px solid rgba(236, 215, 169, 0.3) !important; }
 .w-help__head > span { display: inline-flex; align-items: center; gap: 8px; font-weight: 900; font-style: italic; font-size: 17px; color: #ecd7a9; }
 .w-help__head svg { width: 18px; height: 18px; }
-.w-help__body { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px 22px; padding: 12px 18px !important; overflow-y: auto; }
+.w-help__body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 18px 8px !important; }
+/* bảng phím chia trang (Pager, cột CSS): nhóm nối tiếp nhau trong cột, tiêu đề không nằm lẻ cuối cột */
+.w-help__pg .w-help__grp { margin-bottom: 10px !important; }
+.w-help__pg .w-pgnav { margin-top: 6px !important; }
 .w-help__grp h3 { display: flex; align-items: center; gap: 6px; margin-bottom: 4px !important; font-size: 11px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(236, 215, 169, 0.8); }
 .w-help__grp h3 svg { width: 14px; height: 14px; }
 .w-help__grp ul { display: flex; flex-direction: column; gap: 3px; }
@@ -738,7 +741,7 @@
 .w-help__keys .w-kbd { margin: 0 !important; }
 .w-help__ico { flex: none; display: inline-flex; width: 22px; color: #9fe6ff; }
 .w-help__ico svg { width: 16px; height: 16px; }
-.w-help__more { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px !important; border-radius: 99px !important; font-size: 12px !important; font-weight: 800; color: #ecd7a9 !important; background: rgba(255, 255, 255, 0.08) !important; }
+.w-help__more { margin-bottom: 10px !important; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px !important; border-radius: 99px !important; font-size: 12px !important; font-weight: 800; color: #ecd7a9 !important; background: rgba(255, 255, 255, 0.08) !important; }
 .w-help__more svg { width: 15px; height: 15px; }
 .w-help__foot.is-touch { display: none; }
 .w-help__foot { padding: 8px 18px 12px !important; font-size: 11px; color: rgba(255, 255, 255, 0.55); border-top: 1px solid rgba(255, 255, 255, 0.08) !important; }

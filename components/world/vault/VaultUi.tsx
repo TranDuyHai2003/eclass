@@ -20,6 +20,7 @@ import type { TState } from "@/lib/world/vault/threshold";
 import { BEATS, CHAMBERS, ECHO_LINES, ECHO_NAMES, HINTS, LEMMAS, MOMENTS, SAYS, SAY_CONTEXT, SAY_PAGES, UI, VAULT_LORE, VAULT_NAME, VAULT_SUB, tx } from "@/lib/world/vault/text";
 import { CODE_ABC } from "@/lib/world/vault/run";
 import { asRun, enterVault, leaveVault, useVault, vaultAct, vaultNow, type NetRun } from "./vaultClient";
+import { useEscLayer } from "../ui/escStack";
 
 const CSS = `
 .w-vault{position:absolute;inset:0;z-index:22;pointer-events:none;color:#f6f1e4;font-family:var(--font-nunito),var(--font-bvp),system-ui,sans-serif}
@@ -109,11 +110,8 @@ function DoorPanel() {
   const err = useVault((s) => s.err);
   const [code, setCode] = useState("");
   const close = () => useVault.setState({ door: false, err: null });
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, []);
+  // Esc đóng bảng trên cùng (ui/escStack.ts)
+  useEscLayer(true, close);
   return (
     <div className="w-modal pointer-events-auto" onPointerDown={(e) => e.target === e.currentTarget && close()}>
       <motion.div initial={{ scale: 0.94, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-panel relative flex w-[min(92vw,460px)] flex-col gap-3 p-5">

@@ -11,6 +11,7 @@ import { useWorld } from "../../store";
 import { CAUSEWAY, SWEEP_DEPTH, prismTrace } from "@/lib/world/coastWorld";
 import { BELL_ANGLE, G, GLASS_N, LAGOON, RESONANT_L, SAFE_M, SWELL, TIDE, coastClock, criticalAngle, deviation, lagoonAmp, natPeriod, nodalX, pathDiff, pendAmp, pushQuality, tideLevel, tideTrend, waitBelow } from "@/lib/world/waves";
 import { curLength, pend, useCoast } from "./coastState";
+import { useEscLayer } from "../../ui/escStack";
 
 const THR = CAUSEWAY.top + SWEEP_DEPTH;
 const fmt = (n: number, d = 1, vi = true) => (vi ? n.toFixed(d).replace(".", ",") : n.toFixed(d));
@@ -78,12 +79,10 @@ export function CoastUi() {
     return () => window.clearTimeout(t);
   }, [hint]);
   useEffect(() => {
-    if (!panel) return;
-    if (document.pointerLockElement) document.exitPointerLock();
-    const h = (e: KeyboardEvent) => e.key === "Escape" && useCoast.setState({ panel: null });
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    if (panel && document.pointerLockElement) document.exitPointerLock();
   }, [panel]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts)
+  useEscLayer(!!panel, () => useCoast.setState({ panel: null }));
   if (overlay) return null;
 
   const lv = tideLevel(live.t);

@@ -34,8 +34,8 @@ export const PAD_BINDS: readonly PadBind[] = [
   { btn: "A", id: "jump", label: { en: "Jump · again in the air: glide", vi: "Nhảy · lần nữa trên không: lượn" } },
   { btn: "B", id: "dodge", label: { en: "Dodge (hold: run) · close panel", vi: "Né (giữ: chạy) · đóng bảng" } },
   { btn: "X", id: "interact", label: { en: "Interact / talk", vi: "Tương tác / trò chuyện" } },
-  { btn: "Y", id: "ping", label: { en: "Ping", vi: "Ping" } },
-  { btn: "LT", id: "grapple", label: { en: "Web line (hold: swing)", vi: "Tơ nhện (giữ: đu)" } },
+  { btn: "Y", id: "ping", label: { en: "Ping (hold + RS: pick)", vi: "Ping (giữ + RS: chọn)" } },
+  { btn: "LT", id: "grapple", label: { en: "Web line (hold: swing) · bow: aim", vi: "Tơ nhện (giữ: đu) · cung: ngắm" } },
   { btn: "RT", id: "attack", noExpanse: true, label: { en: "Attack (hold: charged)", vi: "Đánh (giữ: tụ lực)" } },
   { btn: "RT", id: "mine", expanse: true, label: { en: "Mine / hit (hold)", vi: "Đào / đánh (giữ)" } },
   { btn: "LB", id: "weaponPrev", noExpanse: true, label: { en: "Previous weapon", vi: "Vũ khí trước" } },
@@ -48,10 +48,10 @@ export const PAD_BINDS: readonly PadBind[] = [
   { btn: "LEFT", id: "bag", noExpanse: true, label: { en: "Bag", vi: "Túi đồ" } },
   { btn: "DOWN", id: "place", expanse: true, label: { en: "Place block", vi: "Đặt khối" } },
   { btn: "LEFT", id: "craft", expanse: true, label: { en: "Crafting", vi: "Chế tạo" } },
-  { btn: "L3", id: "scope", label: { en: "Binoculars", vi: "Ống nhòm" } },
+  { btn: "L3", id: "scope", label: { en: "Binoculars · hold + RS ↕: zoom", vi: "Ống nhòm · giữ + RS ↕: gần / xa" } },
   { btn: "R3", id: "moves", label: { en: "Moveset card", vi: "Thẻ thế võ" } },
   { btn: "START", id: "menu", label: { en: "Menu & settings", vi: "Menu & cài đặt" } },
-  { btn: "BACK", id: "help", label: { en: "Keys & controls", vi: "Phím & điều khiển" } },
+  { btn: "BACK", id: "help", label: { en: "Keys & controls · hold + RS: quick chat", vi: "Phím & điều khiển · giữ + RS: chat nhanh" } },
 ];
 
 /** gợi ý không gắn với một nút (cần, menu) */
@@ -109,6 +109,22 @@ export function stickToLook(x: number, y: number, dz: number, dt: number): [numb
   const [ax, ay] = radialDeadzone(x, y, dz);
   const d = Math.min(0.1, Math.max(0, dt));
   return [lookCurve(ax) * LOOK_SPEED * d, lookCurve(ay) * LOOK_SPEED * d * 0.8];
+}
+
+/** giữ nút lâu hơn ngần này = "giữ" (L3 + cần phải: phóng; ⧉: chat nhanh) — nhả sớm hơn = bấm (ống nhòm / bảng phím) */
+export const PAD_HOLD_MS = 260;
+/** tốc độ phóng máy quay bằng cần phải khi giữ L3 (lần / giây, theo hàm mũ — đều tay ở mọi khoảng cách) */
+export const ZOOM_RATE = 1.6;
+
+/**
+ * Giữ L3 + cần phải dọc → hệ số nhân khoảng cách máy quay trong khung dt (giây): đẩy xuống (y dương) = lùi xa (> 1),
+ * đẩy lên = lại gần (< 1), trong vùng chết = 1. Chỉ trục dọc (trục ngang không đổi gì).
+ */
+export function stickZoom(y: number, dz: number, dt: number): number {
+  const a = Math.abs(y);
+  if (!Number.isFinite(y) || a <= dz) return 1;
+  const v = Math.sign(y) * Math.min(1, (a - dz) / Math.max(1e-6, 1 - dz));
+  return Math.exp(v * ZOOM_RATE * Math.min(0.1, Math.max(0, dt)));
 }
 
 /** cò (0…1) có trễ: bấm khi vượt `on`, nhả khi dưới `off` — tránh rung bật tắt quanh ngưỡng */

@@ -153,6 +153,23 @@ export function SocialLayer({ started }: { started: boolean }) {
       window.removeEventListener("blur", blur);
     };
   }, [started]);
+  // tay cầm: giữ ⧉ = chat nhanh, Ⓨ = ping (qua phím Y); cần phải chọn ô; thả = gửi ô đang chọn / không chọn thì đóng
+  useEffect(() => {
+    if (!started) return;
+    WHEEL.pad = {
+      start: (kind) => wheelStart(kind),
+      aim: (dx, dy) => wheelMove(dx, dy),
+      end: (kind) => {
+        const st = useSocial.getState();
+        if (st.wheel?.kind !== kind) return;
+        if (st.pick >= 0) wheelFire(kind, st.pick);
+        else wheelClose();
+      },
+    };
+    return () => {
+      WHEEL.pad = null;
+    };
+  }, [started]);
   // mở bảng / cảnh khác → đóng bánh xe
   useEffect(() => {
     if (overlay && useSocial.getState().wheel) wheelClose();

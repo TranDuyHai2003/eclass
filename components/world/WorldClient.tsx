@@ -15,6 +15,8 @@ import { newQualityGate, qualityStep, renderDpr } from "@/lib/world/perfGate";
 import { fpsBounds, superSample, viewTier } from "@/lib/world/gfxPresets";
 import { RenderTools } from "./ui/RenderTools";
 import { QolLayer, qolToast } from "./ui/Qol";
+import { useEscLayer } from "./ui/escStack";
+import { restoreSpot, useSpotRecorder } from "./resumeSpot";
 import { usePrefs } from "./ui/prefs";
 // nạp sớm: cài lớp chuyển phím (đổi phím) trước mọi bộ nghe phím khác + tay cầm
 import { useInputBridge } from "./input/useInputBridge";
@@ -232,6 +234,10 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
 
   useKeyboard();
   useInputBridge();
+  useSpotRecorder(started);
+  // Esc đóng bảng khu đang mở (Hilbert, Hang, Monty, Theseus, Maxwell, Phòng Trung Hoa, Nghịch lý…) qua ngăn xếp Esc
+  // (ui/escStack.ts) — bảng / ô chat mở sau nằm trên, Esc chỉ đóng lớp trên cùng
+  useEscLayer(!!overlay, () => useWorld.setState({ overlay: null }));
 
   function go(next: SceneId) {
     if (travel) return;
@@ -636,8 +642,10 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           <StartScreen
             onStart={start}
             onResume={(id) => {
-              // vào thẳng khu lần trước (đặt cảnh + chỗ xuất hiện trước khi bắt đầu — không bay qua Quảng trường)
+              // vào thẳng khu lần trước (đặt cảnh + chỗ xuất hiện trước khi bắt đầu — không bay qua Quảng trường),
+              // đúng chỗ đứng an toàn lần trước nếu khu đó nhớ được (resumeSpot.ts)
               arrive(id);
+              restoreSpot(id);
               start();
             }}
           />

@@ -38,6 +38,7 @@ import {
   wispMany,
   wispWatch,
 } from "./bazaarState";
+import { useEscLayer } from "../../ui/escStack";
 
 const NAMES: Record<StallId, { vi: string; en: string }> = {
   wisp: { vi: "Đèn Năm", en: "Year Lanterns" },
@@ -952,13 +953,10 @@ export function BazaarUi() {
     return () => window.clearTimeout(t);
   }, [hint]);
   useEffect(() => {
-    if (!panel) return;
-    if (document.pointerLockElement) document.exitPointerLock();
-    const h = (e: KeyboardEvent) =>
-      e.key === "Escape" && useBazaar.setState({ panel: null });
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    if (panel && document.pointerLockElement) document.exitPointerLock();
   }, [panel]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts) — không đóng luôn Túi / Menu mở chồng
+  useEscLayer(!!panel, () => useBazaar.setState({ panel: null }));
   if (overlay) return null;
   return (
     <div className="w-hud">

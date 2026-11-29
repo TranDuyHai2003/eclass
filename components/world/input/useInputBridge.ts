@@ -6,7 +6,7 @@
 import { useEffect } from "react";
 import { onDeviceChange, setHintScene } from "@/lib/world/prefs";
 import { useWorld } from "../store";
-import { setRemapActive } from "./keyRemap";
+import { setRemapActive, setWorldKeys } from "./keyRemap";
 import { startGamepad } from "./gamepad";
 import "./input.css";
 
@@ -17,7 +17,13 @@ export function useInputBridge() {
     setRemapActive(scene !== "vault");
     setHintScene(scene === "expanse");
   }, [scene]);
-  useEffect(() => () => setRemapActive(false), []);
+  useEffect(() => {
+    setWorldKeys(true);
+    return () => {
+      setWorldKeys(false);
+      setRemapActive(false);
+    };
+  }, []);
   useEffect(() => startGamepad(), []);
   // vừa dùng tay cầm → hiện vòng tiêu điểm rõ (D-pad đi trong menu)
   useEffect(

@@ -8,17 +8,20 @@
  *    lib/world/gamepad.ts PAD_BINDS.
  *  • Có bảng / menu mở: D-pad hoặc cần trái chuyển tiêu điểm (điều hướng không gian), Ⓐ chọn, Ⓑ đóng (Esc),
  *    LB / RB đổi thẻ Cài đặt (bảng khác: ← → lật trang), D← D→ trên thanh trượt = chỉnh giá trị.
- *  • START = Menu & cài đặt, BACK = bảng phím. Rung: input/rumble.ts (fx/feelFx.ts buzz) khi bật "Rung".
+ *  • START = Menu & cài đặt, BACK bấm = bảng phím / giữ = chat nhanh (cần phải chọn), Ⓨ giữ = ping (cần phải chọn),
+ *    L3 bấm = ống nhòm / giữ + cần phải dọc = gần / xa, LT cầm cung = ngắm. Rung: input/rumble.ts khi bật "Rung".
  * Logic thuần (vùng chết, đường cong, cạnh nút, điều hướng): lib/world/gamepad.ts.
  */
 import { create } from "zustand";
-import { BTN, buttonEdges, navDirOf, navSteps, padAction, spatialPick, stickToLook, stickToMove, triggerHeld, type Btn, type NavDir } from "@/lib/world/gamepad";
+import { BTN, PAD_HOLD_MS, buttonEdges, navDirOf, navSteps, padAction, spatialPick, stickToLook, stickToMove, stickZoom, triggerHeld, type Btn, type NavDir } from "@/lib/world/gamepad";
 import { REBINDS } from "@/lib/world/keymap";
 import { HOTBAR } from "@/lib/world/inventory";
 import { lastDevice, setLastDevice } from "@/lib/world/prefs";
 import { useWorld } from "../store";
 import { PREFS, setPhoto, setPrefs, usePrefs, type SettingsTab } from "../ui/prefs";
-import { attackDown, attackUp, cycleWeapon } from "../combat/combat";
+import { ENV, attackDown, attackUp, curWeapon, cycleWeapon, endAim, startAim } from "../combat/combat";
+import { WHEEL } from "../chat/wheelState";
+import { useScope, zoomBy } from "../scope";
 import { cancelKeyCapture, isCapturing, synthKey } from "./keyRemap";
 import { transitBusy } from "../ui/transit";
 import { padLook } from "./look";
@@ -35,12 +38,13 @@ const TAB_ORDER: SettingsTab[] = ["menu", "display", "graphics", "effects", "aud
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="button"], [role="tab"], [role="switch"], [role="radio"], [tabindex]:not([tabindex="-1"])';
 const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]');
 
-/** bảng đang mở trên cùng (null = không có bảng nhận tiêu điểm) */
+/** bảng đang mở trên cùng (null = không có bảng nhận tiêu điểm). Thẻ không chặn (data-nonmodal: thẻ hướng dẫn) không tính —
+ *  trước đây thẻ hướng dẫn (role="dialog") làm cần trái thành "chọn nút" → không đi được tới khi bấm Bỏ qua bằng chuột. */
 function menuRoot(): HTMLElement | null {
   const p = usePrefs.getState();
   if (p.settings) return document.querySelector<HTMLElement>(".w-set");
   if (p.help) return document.querySelector<HTMLElement>(".w-help__card");
-  const dl = [...document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]')].filter(visible);
+  const dl = [...document.querySelectorAll<HTMLElement>('[role="dialog"]:not([data-nonmodal]), [aria-modal="true"]')].filter(visible);
   return dl[dl.length - 1] ?? null;
 }
 function inMenu(): boolean {
@@ -119,7 +123,8 @@ function menuPress(b: Btn) {
 
 // ───────────── Đang chơi ─────────────
 /** nút đang giữ → hàm nhả (nhả đúng thứ đã bấm, kể cả khi bảng vừa mở giữa chừng) */
-const held = new Map<Btn, () => void>();
+/** hàm nhả nhận `cancel` = nhả vì chuyển cảnh / rút tay cầm (không tính là "bấm": không mở ống nhòm / bảng phím) */
+const held = new Map<Btn, (cancel?: boolean) => void>();
 
 function holdKey(b: Btn, code: string) {
   synthKey("keydown", code);
@@ -136,6 +141,23 @@ function playPress(b: Btn) {
   if (scene === "vault" && !["jump", "dodge", "interact"].includes(id)) return;
   if (useWorld.getState().overlay === null && usePrefs.getState().photo && b === "B") return setPhoto(false);
   switch (id) {
+    case "grapple":
+      // cầm cung ở khu chiến đấu: LT giữ = ngắm (như chuột phải), thả = bắn (giữ ≥ 1 s: tụ lực); RT lúc ngắm = bắn nhanh
+      if (ENV.armed && curWeapon().id === "bow") {
+        startAim();
+        held.set(b, (cancel) => endAim(!cancel));
+        return;
+      }
+      return holdKey(b, DEF.get("grapple")!);
+    case "scope":
+      // L3: bấm = ống nhòm (khi nhả, nếu không phóng); giữ + cần phải dọc = gần / xa (frame)
+      S.l3 = { at: performance.now(), zoomed: false };
+      held.set(b, (cancel) => {
+        const z = S.l3;
+        S.l3 = null;
+        if (z && !z.zoomed && !cancel) tapKey(DEF.get("scope")!);
+      });
+      return;
     case "attack":
       attackDown();
       held.set(b, attackUp);
@@ -166,7 +188,17 @@ function press(b: Btn) {
     if (isCapturing()) cancelKeyCapture();
     return setPrefs({ settings: s.settings ? null : "menu", help: false });
   }
-  if (b === "BACK") return setPrefs({ help: !usePrefs.getState().help, settings: null });
+  if (b === "BACK") {
+    // bấm = bảng phím (khi nhả); giữ ≥ PAD_HOLD_MS khi đang chơi = bánh xe chat nhanh (frame), thả = gửi ô đang chọn
+    S.back = { at: performance.now(), open: false };
+    held.set(b, (cancel) => {
+      const k = S.back;
+      S.back = null;
+      if (k?.open) WHEEL.pad?.end("quick");
+      else if (!cancel) setPrefs({ help: !usePrefs.getState().help, settings: null });
+    });
+    return;
+  }
   if (isCapturing()) {
     // tay cầm không gán được phím bàn phím: Ⓑ huỷ
     if (b === "B") cancelKeyCapture();
@@ -178,17 +210,29 @@ function press(b: Btn) {
   }
   playPress(b);
 }
-function release(b: Btn) {
+function release(b: Btn, cancel = false) {
   const f = held.get(b);
   held.delete(b);
-  f?.();
+  f?.(cancel);
 }
 function releaseAll() {
-  for (const b of [...held.keys()]) release(b);
+  for (const b of [...held.keys()]) release(b, true);
 }
 
 // ───────────── Vòng đọc ─────────────
-const S = { raf: 0, last: 0, mask: 0, lt: false, rt: false, moving: false, nav: null as null | { dir: NavDir; at: number; done: number } };
+const S = {
+  raf: 0,
+  last: 0,
+  mask: 0,
+  lt: false,
+  rt: false,
+  moving: false,
+  nav: null as null | { dir: NavDir; at: number; done: number },
+  /** L3 đang giữ (phóng máy quay bằng cần phải) */
+  l3: null as null | { at: number; zoomed: boolean },
+  /** ⧉ đang giữ (mở bánh xe chat nhanh khi giữ đủ lâu) */
+  back: null as null | { at: number; open: boolean },
+};
 const bit = (b: Btn) => 1 << BTN[b];
 
 function frame(now: number) {
@@ -241,7 +285,23 @@ function frame(now: number) {
     useWorld.setState({ input: { x: 0, y: 0, run: false } });
     S.moving = false;
   }
-  if (!menu && rOn) {
+  // giữ ⧉ đủ lâu khi đang chơi → bánh xe chat nhanh
+  if (S.back && !S.back.open && !menu && now - S.back.at >= PAD_HOLD_MS && WHEEL.pad) {
+    S.back.open = true;
+    WHEEL.pad.start("quick");
+  }
+  if (!menu && WHEEL.open) {
+    // bánh xe ping / chat nhanh: cần phải chọn ô (độ dời tuyệt đối; thả cần → giữ ô đang chọn)
+    if (rOn) WHEEL.pad?.aim(rx * 120, ry * 120);
+  } else if (!menu && S.l3 && rOn) {
+    // giữ L3 + cần phải dọc: gần / xa (ống nhòm đang bật: đổi độ phóng)
+    const f = stickZoom(ry, dz, dt);
+    if (f !== 1) {
+      S.l3.zoomed = true;
+      if (useScope.getState().on) zoomBy(1 / f);
+      else useWorld.setState((st) => ({ camDist: Math.min(10, Math.max(1.6, st.camDist * f)) }));
+    }
+  } else if (!menu && rOn) {
     const [dx, dy] = stickToLook(rx, ry, dz, dt);
     padLook(dx, dy);
   }

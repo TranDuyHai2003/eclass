@@ -28,6 +28,9 @@ export function PreviewClient() {
     });
     import("../combat/waveWeapons").then((m) => ((window as unknown as { __waves: unknown }).__waves = m));
     import("../gfx").then((m) => ((window as unknown as { __gfx: unknown }).__gfx = m));
+    // DEV: tuỳ chọn (đổi phím…) + lời thoại cho script kiểm thử phím (docs/ai-reviews/qol-polish)
+    import("../ui/prefs").then((m) => ((window as unknown as { __prefs: unknown }).__prefs = m));
+    import("../story/quest").then((m) => ((window as unknown as { __quest: unknown }).__quest = m));
     // DEV: mở hội thoại / nhiệm vụ cho script đo giao diện (docs/ai-reviews/mobile-ui)
     import("../story/quest").then((m) => ((window as unknown as { __quest: unknown }).__quest = m));
     import("../ui/prefs").then((m) => ((window as unknown as { __prefs: unknown }).__prefs = m));

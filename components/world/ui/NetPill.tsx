@@ -10,7 +10,7 @@
  */
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { connPill } from "@/lib/world/notify";
+import { connPill, retryTickMs } from "@/lib/world/notify";
 import { useT, useWorld } from "../store";
 import { netConn, netPeers, netRetryNow, onNet } from "../net";
 import { useParty } from "../party/party";
@@ -27,13 +27,14 @@ export function NetPill() {
   const c = netConn();
   const pill = connPill(c.status, c.everOnline, c.retryAt, now);
   const retrying = pill?.mode === "retry";
-  // đếm ngược mỗi giây trong lúc chờ thử lại
+  // đếm ngược khớp giờ thử lại thật: hẹn nhịp kế tiếp đúng mốc giây của retryAt (lib/world/notify.retryTickMs)
   useEffect(() => {
     if (!retrying) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [retrying]);
+    const d = retryTickMs(c.retryAt, Date.now());
+    if (d === null) return;
+    const id = window.setTimeout(() => setNow(Date.now()), d);
+    return () => window.clearTimeout(id);
+  }, [retrying, c.retryAt, now]);
   // mạng có lại / quay lại tab → thử ngay; nối lại sau khi rớt → báo ngắn
   useEffect(() => {
     const retry = () => netRetryNow();

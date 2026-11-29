@@ -15,6 +15,8 @@ import { advanceDialogue, initQuest, questProgress, useDialogue, useQuest } from
 import { worldAsset } from "@/lib/world/avatars";
 import { GamePanel, PagedGrid, Pager, useBox, useCompact } from "./Paged";
 import { fillKeys } from "@/lib/world/prefs";
+import { advancesDialogue, liveBinds } from "@/lib/world/keymap";
+import { addKeyLayer } from "../input/keyRemap";
 
 function useLang(): "en" | "vi" {
   return useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
@@ -130,17 +132,31 @@ export function DialogueOverlay() {
   useEffect(() => {
     if (!id) return;
     if (document.pointerLockElement) document.exitPointerLock();
+    const step = () => (tw.full ? advanceDialogue() : tw.finish());
+    // Phím thật: lớp chặn trước của input/keyRemap.ts (TRƯỚC khi đổi phím) — Enter / Space / phím Tương tác hiện tại sang câu
+    // và bị dùng luôn (Space đã gán cho Túi / Ping… không mở hành động đó phía sau lời thoại). Ô gõ chữ giữ phím của nó.
+    const off = addKeyLayer((e, code) => {
+      if (!advancesDialogue(liveBinds(), code, false)) return false;
+      if (!e.repeat) step();
+      return true;
+    });
+    // Phím phát lại (tay cầm Ⓐ / Ⓧ, sự kiện thử) mang phím MẶC ĐỊNH: F / Space / Enter
     const k = (e: KeyboardEvent) => {
-      if (e.key === " " || e.key === "Enter" || e.key === "f" || e.key === "F") {
-        e.preventDefault();
-        // Chặn cả listener khác trên window (phím F cũng là "tương tác" → tránh mở lại hội thoại)
-        e.stopImmediatePropagation();
-        if (tw.full) advanceDialogue();
-        else tw.finish();
-      }
+      if (e.isTrusted) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      const code = e.code || (e.key === " " ? "Space" : e.key === "Enter" ? "Enter" : /^f$/i.test(e.key) ? "KeyF" : "");
+      if (!advancesDialogue(liveBinds(), code, true)) return;
+      e.preventDefault();
+      // Chặn cả listener khác trên window (phím F cũng là "tương tác" → tránh mở lại hội thoại)
+      e.stopImmediatePropagation();
+      if (!e.repeat) step();
     };
     window.addEventListener("keydown", k, true);
-    return () => window.removeEventListener("keydown", k, true);
+    return () => {
+      off();
+      window.removeEventListener("keydown", k, true);
+    };
   }, [id, tw]);
   return (
     <AnimatePresence>

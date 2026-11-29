@@ -22,6 +22,7 @@ import { occupiedSeats, presence, saveStats, savePrefs, setFocus, stand, useStud
 import { setAmbient } from "../scene/study/studyAudio";
 import { sfx } from "@/lib/world/sfx";
 import { keyOf } from "@/lib/world/prefs";
+import { useEscLayer } from "./escStack";
 
 const CSS = `
 .w-study{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + var(--u,1)*58px);z-index:25;width:min(86vw,calc(var(--u,1)*360px));color:#f6ead0;font-family:var(--font-bvp),system-ui,sans-serif;pointer-events:auto}
@@ -154,15 +155,11 @@ export function StudyPanel() {
   useEffect(() => {
     const root = document.querySelector(".w-root");
     root?.classList.toggle("w-study-focus", focus);
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && useStudy.getState().focus) setFocus(false);
-    };
-    window.addEventListener("keydown", k);
     return () => {
       root?.classList.remove("w-study-focus");
-      window.removeEventListener("keydown", k);
     };
   }, [focus]);
+  useEscLayer(focus, () => setFocus(false));
 
   // ô nhập: chặn phím lọt ra trò chơi (WASD, F, B, J…)
   useEffect(() => {

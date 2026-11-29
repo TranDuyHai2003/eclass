@@ -11,6 +11,7 @@ import { X } from "lucide-react";
 import { useWorld } from "../store";
 import { DESTS, travelTo, useBooth, type Dest } from "../scene/boothState";
 import "./holo.css";
+import { useEscLayer } from "./escStack";
 
 const R = 118; // bán kính ngũ giác trên bản đồ (px trong hệ 320×320)
 const C = 160;
@@ -99,13 +100,8 @@ export function HoloConsole({ onClose }: { onClose: () => void }) {
   const dest = useBooth((s) => s.dest);
   const traveling = useBooth((s) => !!s.to);
   const [sel, setSel] = useState<Dest>(DESTS.find((d) => d.id !== dest)?.id ?? "blackhole");
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", k);
-    return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts)
+  useEscLayer(true, onClose);
   const here = DESTS.findIndex((d) => d.id === dest);
   const pick = DESTS.findIndex((d) => d.id === sel);
   const a = nodePos(here);

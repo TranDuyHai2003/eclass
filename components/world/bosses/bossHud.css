@@ -23,9 +23,6 @@
 .bx-math { font-family: var(--font-chakra), ui-monospace, monospace; letter-spacing: 0.01em; }
 .bx-pts { position: relative; width: 70%; height: calc(var(--u) * 5px); border-radius: 99px !important; overflow: hidden; background: rgba(14, 17, 38, 0.7); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4); }
 .bx-pts > div { height: 100%; background: linear-gradient(90deg, #8cb8ff, #8deb9e); transition: width 0.2s; }
-.bx-toast { margin-top: calc(var(--u) * 6px) !important; padding: calc(var(--u) * 4px) calc(var(--u) * 14px) !important; border-radius: 6px !important; font-weight: 800; font-size: calc(var(--u) * 13px); background: rgba(14, 17, 38, 0.72); color: #fff; text-align: center; max-width: 100%; }
-.bx-toast--win { color: #ffe08a; box-shadow: 0 0 0 1px rgba(255, 224, 138, 0.6); }
-.bx-toast--warn { color: #ffc2b8; }
 .bx-wrap { position: absolute; left: 50%; top: calc(var(--pt) + var(--u) * 8px); translate: -50% 0; width: min(560px, 62vw); display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .bx-wrap .w-boss { position: static; translate: none; width: 100%; }
 /* điện thoại ngang (thấp): bớt dòng gợi ý dài */

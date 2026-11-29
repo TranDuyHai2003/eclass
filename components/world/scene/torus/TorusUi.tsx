@@ -12,6 +12,7 @@ import { useCombat } from "../../combat/combat";
 import { TORUS_L, torusDist } from "@/lib/world/torus";
 import { ISLANDS, SEAM_X_COLOR, SEAM_Z_COLOR, SENTINEL } from "@/lib/world/torusWorld";
 import { useTorus } from "./torusState";
+import { useEscLayer } from "../../ui/escStack";
 
 const L = TORUS_L;
 const SZ = 112;
@@ -109,12 +110,10 @@ export function TorusUi() {
     return () => window.clearTimeout(t);
   }, [hint]);
   useEffect(() => {
-    if (!panel) return;
-    if (document.pointerLockElement) document.exitPointerLock();
-    const h = (e: KeyboardEvent) => e.key === "Escape" && useTorus.setState({ panel: null });
-    window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
+    if (panel && document.pointerLockElement) document.exitPointerLock();
   }, [panel]);
+  // Esc đóng bảng trên cùng (ui/escStack.ts)
+  useEscLayer(!!panel, () => useTorus.setState({ panel: null }));
   if (overlay) return null;
   return (
     // .w-hud: cùng lớp + biến lề (--pt, --pr, --u) với HUD chung

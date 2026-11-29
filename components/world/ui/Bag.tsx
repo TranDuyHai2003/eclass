@@ -4,7 +4,7 @@
  * math/physics idea behind each weapon and 3 equip slots; pickup feed (left) and a reveal card for new weapons.
  * Item art: hand-painted anime icons generated for this game (public/world/items).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Backpack, Star } from "lucide-react";
 import { GamePanel, GpTabs, PagedGrid, Pager } from "./Paged";
@@ -13,6 +13,7 @@ import { useCombat } from "../combat/combat";
 import { MAT_DEFS, MAT_ORDER, RARITY_COLOR, WEAPON_DEFS, WEAPON_ORDER, equip, initBag, markSeen, useBag, usePickups, type MatId, type Rarity, type WeaponId } from "../combat/items";
 import { worldAsset } from "@/lib/world/avatars";
 import { fillKeys } from "@/lib/world/prefs";
+import { qolToast } from "./notes";
 
 type L = { en: string; vi: string };
 const TX = {
@@ -219,34 +220,30 @@ function WeaponDetail({ id }: { id: WeaponId }) {
   );
 }
 
-/** Dòng nhặt đồ bên trái: ảnh + tên + số lượng, tự trôi đi */
+/**
+ * Nhặt đồ → hàng thông báo chung (ui/notes.ts): ảnh + tên + màu độ hiếm, nhặt cùng món liên tiếp cộng dồn "×tổng";
+ * ưu tiên thấp (không đẩy báo quan trọng). Trước đây là cột riêng bên trái — khác chỗ / khác nhịp với mọi thông báo khác.
+ */
 export function PickupFeed() {
   const tx = useTx();
-  const list = usePickups((s) => s.list);
-  const [now, setNow] = useState(0);
+  const txRef = useRef(tx);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(performance.now()), 400);
-    return () => window.clearInterval(id);
+    txRef.current = tx;
+  });
+  useEffect(() => {
+    let last = usePickups.getState().list.reduce((m, p) => Math.max(m, p.id), 0);
+    return usePickups.subscribe((s) => {
+      for (const p of s.list) {
+        if (p.id <= last) continue;
+        last = p.id;
+        const it = p.item;
+        const w = it.kind === "weapon";
+        const def = it.kind === "weapon" ? WEAPON_DEFS[it.id] : MAT_DEFS[it.id];
+        qolToast(txRef.current(def.name), { key: `pick:${it.kind}:${it.id}`, icon: art(w ? "w" : "m", it.id), accent: RARITY_COLOR[def.rarity], add: it.kind === "mat" ? it.n : 1, prio: -1, ms: 2600 });
+      }
+    });
   }, []);
-  return (
-    <div className="w-feed">
-      <AnimatePresence initial={false}>
-        {list
-          .filter((p) => !now || now - p.at < 3800)
-          .map((p) => {
-            const def = p.item.kind === "weapon" ? WEAPON_DEFS[p.item.id] : MAT_DEFS[p.item.id];
-            return (
-              <motion.div key={p.id} layout initial={{ opacity: 0, x: -24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} className="w-feed__row" style={{ ["--rc" as string]: RARITY_COLOR[def.rarity] }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={art(p.item.kind === "weapon" ? "w" : "m", p.item.id)} alt="" />
-                <span className="truncate">{tx(def.name)}</span>
-                {p.item.kind === "mat" && <span className="w-feed__n">×{p.item.n}</span>}
-              </motion.div>
-            );
-          })}
-      </AnimatePresence>
-    </div>
-  );
+  return null;
 }
 
 /** Thẻ khoe vũ khí mới: tia sáng theo độ hiếm, sao, ý tưởng toán học */

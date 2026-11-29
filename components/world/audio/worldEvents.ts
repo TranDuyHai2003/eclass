@@ -99,6 +99,19 @@ export function startWorldAudioEvents(): () => void {
   };
   document.addEventListener("pointerdown", press, { passive: true, capture: true });
   offs.push(() => document.removeEventListener("pointerdown", press, { capture: true }));
+  // bấm nút bằng Enter / Space (bàn phím) hoặc Ⓐ (tay cầm gọi el.click()): sự kiện click có detail = 0 (chuột / chạm ≥ 1,
+  // đã kêu ở pointerdown) → cùng tiếng "tích"
+  const keyClick = (e: MouseEvent) => {
+    if (e.detail !== 0) return;
+    const el = (e.target as Element | null)?.closest?.("button, [role=button], [role=tab], [role=switch], [role=radio]");
+    if (!el || (el as HTMLButtonElement).disabled || !el.closest(".w-root")) return;
+    const now = performance.now();
+    if (now - pressAt < 50) return;
+    pressAt = now;
+    sfx.press();
+  };
+  document.addEventListener("click", keyClick, { passive: true, capture: true });
+  offs.push(() => document.removeEventListener("click", keyClick, { capture: true }));
   offs.push(
     useWorld.subscribe((s, prev) => {
       if (s.overlay === prev.overlay) return;
