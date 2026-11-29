@@ -1,5 +1,5 @@
 import type { HomeworkReviewLevel } from "@prisma/client";
-import { POINTS } from "./config";
+import { POINTS, isPointsEnabled } from "./config";
 import { awardOnce, isEligibleStudent, lockWallet, revokeKey, type Tx } from "./engine";
 
 /**
@@ -7,6 +7,10 @@ import { awardOnce, isEligibleStudent, lockWallet, revokeKey, type Tx } from "./
  * - hạn nộp riêng từng lớp (HomeworkDeadline) → nộp trước hạn mới được +100 xu;
  * - giáo viên duyệt chữa bài trên lớp: Chưa chữa 0 / Có chữa +280 / Chữa đủ, tốt +400 (đổi mức → thu hồi mức cũ, cộng mức mới).
  */
+
+/** Bài học có BTVN: nộp ảnh (hasHomework) HOẶC đề BTVN làm online (đề loại HOMEWORK gắn bài) */
+export const isHomeworkLesson = (l: { hasHomework: boolean; test?: { type: string } | null } | null | undefined) =>
+  !!l && (l.hasHomework || l.test?.type === "HOMEWORK");
 
 export const REVIEW_LEVELS: HomeworkReviewLevel[] = ["NONE", "PARTIAL", "FULL"];
 export const reviewKey = (lessonId: string) => `HWREVIEW:${lessonId}`;
@@ -35,7 +39,8 @@ export async function setHomeworkReviewInTx(
     create: { lessonId: p.lessonId, userId: p.userId, level: p.level, reviewedById: p.teacherId },
     update: { level: p.level, reviewedById: p.teacherId },
   });
-  if (!(await isEligibleStudent(tx, p.userId))) return { delta: 0, amount: 0 };
+  // Tắt điểm (POINTS_ENABLED=false) hoặc học sinh chưa duyệt / demo: chỉ lưu mức, không đụng xu
+  if (!isPointsEnabled() || !(await isEligibleStudent(tx, p.userId))) return { delta: 0, amount: 0 };
   await lockWallet(tx, p.userId);
   const key = reviewKey(p.lessonId);
   const want = reviewAmount(p.level);

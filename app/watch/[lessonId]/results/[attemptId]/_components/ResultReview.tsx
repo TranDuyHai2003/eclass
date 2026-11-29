@@ -40,6 +40,7 @@ import {
 } from "@/lib/pdf-question-anchors";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
 import { ReuploadForm } from "./ReuploadForm";
+import { shortAnswerOptions } from "@/lib/answer-match";
 
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), {
   ssr: false,
@@ -165,6 +166,8 @@ function formatCorrectAnswer(q: ReviewQuestion) {
   if (q.type === "TRUE_FALSE") {
     return raw.split(/[,|]/).map(tfLabel).join(raw.includes("|") ? " hoặc " : ", ");
   }
+  // Trả lời ngắn nhiều đáp án đúng ("520/519,62") → "520 hoặc 519,62" (phân số "1/2" giữ nguyên)
+  if (q.type === "SHORT_ANSWER") return shortAnswerOptions(raw).join(" hoặc ");
   return raw.includes("|") ? raw.split("|").join(" hoặc ") : raw;
 }
 

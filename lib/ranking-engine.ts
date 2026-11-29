@@ -1,3 +1,4 @@
+import type { AvatarConfig } from "@/lib/game/avatar";
 import {
   GameRankType,
   GameRankTheme,
@@ -23,6 +24,8 @@ export interface HunterStudentOutput {
   id: string;
   name: string;
   image: string;
+  /** Nhân vật + khung (giữ nguyên từ dữ liệu vào — BXH vẽ nhân vật thay ô chữ cái) */
+  avatar?: AvatarConfig;
 
   // Status Flags
   isZeroTests: boolean;
@@ -108,6 +111,7 @@ export function calculateHunterLeaderboard(
       id: s.id,
       name: s.name || "Thợ săn",
       image: s.image || "",
+      avatar: (s as { avatar?: AvatarConfig }).avatar,
       isZeroTests,
       isProvisional: true,
       rank: initialRank,

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { commitTempFile } from "@/lib/b2";
+import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
 import { onAttemptDeleted, onEssayGraded, onTestSubmitted } from "@/lib/points/hooks";
 
 // =============================================
@@ -611,110 +612,6 @@ export async function deleteStudentAttempt(attemptId: string) {
   }
 
   return { success: true };
-}
-
-// Function to normalize short answers
-function normalizeShortAnswer(answer: string | null | undefined) {
-  if (!answer) return "";
-  // Trim spaces at the ends and convert to lower case
-  return answer.trim().toLowerCase();
-}
-
-function checkAnswerMatch(provided: string | null | undefined, expected: string | null | undefined, type: string): boolean {
-  if (!expected) return false;
-  if (!provided) return false;
-
-  // Clean provided answer if it was corrupted with a CDN URL prefix
-  if (type !== 'ESSAY' && (provided.startsWith("http://") || provided.startsWith("https://"))) {
-    try {
-      provided = decodeURIComponent(new URL(provided).pathname.split("/").pop() || provided);
-    } catch {
-      provided = decodeURIComponent(provided.split("/").pop() || provided);
-    }
-  }
-
-  const providedNorm = normalizeShortAnswer(provided);
-  const expectedOptions = expected.split('|').map(s => normalizeShortAnswer(s));
-
-  if (type === 'MULTIPLE_CHOICE' || type === 'TRUE_FALSE') {
-    const providedParts = providedNorm.split(',').map(s => s.trim()).filter(Boolean);
-    const providedSorted = [...providedParts].sort().join(',');
-
-    return expectedOptions.some(opt => {
-      const optParts = opt.split(',').map(s => s.trim()).filter(Boolean);
-      const optSorted = [...optParts].sort().join(',');
-      
-      // Exact match
-      if (providedSorted === optSorted) return true;
-
-      // Allow selecting 1 or more valid options if question has multiple correct answers (e.g. expected is "A,D" and student picked "A" or "D")
-      if (providedParts.length > 0 && providedParts.every(p => optParts.includes(p))) {
-        return true;
-      }
-
-      return false;
-    });
-  }
-
-  // SHORT_ANSWER
-  const providedMath = parseMathValue(providedNorm);
-  return expectedOptions.some(opt => {
-    return opt === providedNorm || parseMathValue(opt) === providedMath;
-  });
-}
-
-function parseMathValue(val: string): string {
-  val = val.trim().replace(/,/g, '.');
-  if (val.includes('/')) {
-    const parts = val.split('/');
-    if (parts.length === 2) {
-      const num = parseFloat(parts[0]);
-      const den = parseFloat(parts[1]);
-      if (!isNaN(num) && !isNaN(den) && den !== 0) {
-        return parseFloat((num / den).toFixed(6)).toString();
-      }
-    }
-  }
-  // Normalize decimals: "0.50" -> "0.5", ".5" -> "0.5"
-  if (/^-?\\d*\\.?\\d+$/.test(val)) {
-     const parsed = parseFloat(val);
-     if (!isNaN(parsed)) return parsed.toString();
-  }
-  return val;
-}
-
-function checkSubQuestionCorrect(
-  studentAns: string | undefined | null, 
-  correctAns: string, 
-  type: string
-): boolean {
-  if (!studentAns) return false;
-
-  if (studentAns.startsWith("http://") || studentAns.startsWith("https://")) {
-    try {
-      studentAns = decodeURIComponent(new URL(studentAns).pathname.split("/").pop() || studentAns);
-    } catch {
-      studentAns = decodeURIComponent(studentAns.split("/").pop() || studentAns);
-    }
-  }
-
-  if (type === 'SHORT_ANSWER') {
-    const studentVal = parseMathValue(studentAns.toLowerCase());
-    const correctVal = parseMathValue(correctAns.toLowerCase());
-    return studentVal === correctVal;
-  }
-
-  if (type === 'TRUE_FALSE') {
-    const normalizeTF = (val: string) => {
-      const lower = val.trim().toLowerCase();
-      if (['t', 'true', '1', 'đúng', 'd'].includes(lower)) return 't';
-      if (['f', 'false', '0', 'sai', 's'].includes(lower)) return 'f';
-      return lower;
-    };
-    return normalizeTF(studentAns) === normalizeTF(correctAns);
-  }
-
-  return studentAns.trim().toLowerCase() === correctAns.trim().toLowerCase();
 }
 
 export async function submitTestAttempt(

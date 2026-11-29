@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { demoGuard } from "@/lib/demo";
 import { isPointsEnabled } from "@/lib/points/config";
 import { loadGameConfig } from "@/lib/game/game-config";
-import { REVIEW_LEVELS, setHomeworkReviewInTx } from "@/lib/points/homework";
+import { REVIEW_LEVELS, isHomeworkLesson, setHomeworkReviewInTx } from "@/lib/points/homework";
 import { parseVnDateTime } from "@/lib/game/giftcode-shared";
 
 /**
@@ -30,10 +30,11 @@ export async function setHomeworkReview(input: { lessonId: string; userId: strin
   if (!teacherId) return { success: false, error: "Chỉ giáo viên được duyệt bài." };
   if (!REVIEW_LEVELS.includes(input.level)) return { success: false, error: "Mức duyệt không hợp lệ." };
   const [lesson, student] = await Promise.all([
-    prisma.lesson.findUnique({ where: { id: String(input.lessonId) }, select: { hasHomework: true } }),
+    prisma.lesson.findUnique({ where: { id: String(input.lessonId) }, select: { hasHomework: true, test: { select: { type: true } } } }),
     prisma.user.findUnique({ where: { id: String(input.userId) }, select: { role: true } }),
   ]);
-  if (!lesson?.hasHomework) return { success: false, error: "Bài này không có bài tập về nhà." };
+  // BTVN nộp ảnh HOẶC đề BTVN làm online (28/11: bài chỉ có đề online trước đây không duyệt chữa bài được)
+  if (!isHomeworkLesson(lesson)) return { success: false, error: "Bài này không có bài tập về nhà." };
   if (student?.role !== "STUDENT") return { success: false, error: "Không tìm thấy học sinh." };
   if (isPointsEnabled()) await loadGameConfig(); // mức xu admin sửa
   const r = await prisma.$transaction(

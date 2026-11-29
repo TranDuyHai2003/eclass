@@ -3,9 +3,8 @@
 import { useState, useMemo } from "react";
 import { RankingUser } from "@/actions/ranking";
 import { calculateHunterLeaderboard } from "@/lib/ranking-engine";
-import { getSafeAvatarUrl } from "@/lib/game-rank";
 import { Swords, Crown, Flame, ShieldAlert, Sparkles, Trophy, Award, Zap, Calendar, Globe, ZapIcon, TrendingUp, TrendingDown, Minus } from "lucide-react";
-import Image from "next/image";
+import { HunterAvatar } from "./HunterAvatar";
 
 interface Top15LeaderboardProps {
   leaderboard: RankingUser[];
@@ -47,10 +46,6 @@ export function Top15Leaderboard({
   const hasPodium = Boolean(top1 && top2 && top3);
   const tableList = hasPodium ? eligibleLeaderboard.slice(3, 15) : eligibleLeaderboard;
 
-  const getAvatarUrl = (u: any) => {
-    if (!u) return "";
-    return getSafeAvatarUrl(u.name, u.image);
-  };
 
   return (
     <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
@@ -129,14 +124,9 @@ export function Top15Leaderboard({
                   2
                 </div>
                 <div className="relative w-fit mx-auto">
-                  <div className="w-14 h-14 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-2xl overflow-hidden border-2 border-slate-300 bg-slate-50 ring-4 ring-slate-200 mx-auto transition-transform duration-300 group-hover/p2:scale-105">
-                  <Image
-                    src={getAvatarUrl(top2)}
-                    alt={top2.name || "Top 2"}
-                    width={112}
-                    height={112}
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="mx-auto transition-transform duration-300 hover:scale-105">
+                    <HunterAvatar user={top2} size={112} className="drop-shadow-[0_6px_10px_rgba(15,23,42,0.18)] max-sm:hidden" />
+                    <HunterAvatar user={top2} size={64} className="sm:hidden" />
                   </div>
                 </div>
               </div>
@@ -175,14 +165,9 @@ export function Top15Leaderboard({
                   1
                 </div>
                 <div className="relative w-fit mx-auto">
-                  <div className="w-18 h-18 sm:w-28 sm:h-28 lg:w-32 lg:h-32 rounded-2xl overflow-hidden border-2 border-amber-200 bg-slate-50 ring-4 ring-amber-200 mx-auto transition-transform duration-300 group-hover/p1:scale-105">
-                  <Image
-                    src={getAvatarUrl(top1)}
-                    alt={top1.name || "Top 1"}
-                    width={128}
-                    height={128}
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="mx-auto transition-transform duration-300 hover:scale-105">
+                    <HunterAvatar user={top1} size={136} className="drop-shadow-[0_6px_10px_rgba(15,23,42,0.18)] max-sm:hidden" />
+                    <HunterAvatar user={top1} size={80} className="sm:hidden" />
                   </div>
                 </div>
               </div>
@@ -221,14 +206,9 @@ export function Top15Leaderboard({
                   3
                 </div>
                 <div className="relative w-fit mx-auto">
-                  <div className="w-14 h-14 sm:w-24 sm:h-24 lg:w-28 lg:h-28 rounded-2xl overflow-hidden border-2 border-amber-200 bg-slate-50 ring-4 ring-amber-200 mx-auto transition-transform duration-300 group-hover/p3:scale-105">
-                  <Image
-                    src={getAvatarUrl(top3)}
-                    alt={top3.name || "Top 3"}
-                    width={112}
-                    height={112}
-                    className="w-full h-full object-cover"
-                  />
+                  <div className="mx-auto transition-transform duration-300 hover:scale-105">
+                    <HunterAvatar user={top3} size={112} className="drop-shadow-[0_6px_10px_rgba(15,23,42,0.18)] max-sm:hidden" />
+                    <HunterAvatar user={top3} size={64} className="sm:hidden" />
                   </div>
                 </div>
               </div>
@@ -313,15 +293,7 @@ export function Top15Leaderboard({
               {/* Card Body: Avatar, Name & Power Score */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-50 border border-slate-200 shrink-0">
-                    <Image
-                      src={getAvatarUrl(user)}
-                      alt={user.name || "Thợ săn"}
-                      width={36}
-                      height={36}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <HunterAvatar user={user} size={46} />
                   <div className="min-w-0 space-y-0.5">
                     <h5 className="font-black text-slate-900 text-xs leading-snug break-words">
                       {user.name}
@@ -429,15 +401,7 @@ export function Top15Leaderboard({
                   {/* Name + Avatar */}
                   <td className="py-4 px-5">
                     <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-slate-50 border border-slate-200 shrink-0 shadow-sm group-hover/row:border-cyan-400 transition-colors">
-                        <Image
-                          src={getAvatarUrl(user)}
-                          alt={user.name || "Thợ săn"}
-                          width={48}
-                          height={48}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
+                      <HunterAvatar user={user} size={58} />
                       <div className="min-w-0 space-y-0.5">
                         <h5 className="font-black text-slate-900 text-base sm:text-lg lg:text-xl truncate group-hover/row:text-blue-700 transition-colors" title={user.name || undefined}>
                           {user.name}

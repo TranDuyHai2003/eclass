@@ -1,3 +1,4 @@
+import { isFreshWork } from "@/lib/points/xu-eligibility";
 import { prisma } from "@/lib/prisma";
 import { effectiveDueDate } from "@/lib/deadline";
 
@@ -8,6 +9,8 @@ export interface HomeTodoItem {
   courseTitle: string;
   duration: number;
   dueDate: Date | null;
+  /** Đề BTVN (loại HOMEWORK) còn được +xu nộp bài nếu nộp bây giờ: còn hạn, hoặc chưa đặt hạn mà bài giao trong 30 ngày */
+  xu?: boolean;
 }
 
 export interface HomeRecentResult {
@@ -39,7 +42,8 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
         title: true,
         position: true,
         chapter: { select: { title: true, position: true, course: { select: { id: true, title: true, createdAt: true } } } },
-        test: { select: { id: true, title: true, duration: true, dueDate: true, deadlines: { select: { classId: true, dueDate: true } } } },
+        createdAt: true,
+        test: { select: { id: true, title: true, type: true, createdAt: true, duration: true, dueDate: true, deadlines: { select: { classId: true, dueDate: true } } } },
       },
     }),
     prisma.studentAttempt.findMany({
@@ -59,6 +63,13 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
   const dueOf = (l: (typeof lessons)[number]) => (l.test ? effectiveDueDate(l.test, classId) : null);
 
   const doneTests = new Set(attempts.map((a) => a.testId));
+  // Huy hiệu "+xu" đúng luật thật (lib/points/hooks.ts): chỉ đề BTVN, nộp trước hạn / chưa hạn mà bài còn mới
+  const xuNow = (l: (typeof lessons)[number]) => {
+    if (l.test?.type !== "HOMEWORK") return false;
+    const due = dueOf(l);
+    if (due) return due.getTime() >= Date.now();
+    return isFreshWork(new Date(Math.max(l.createdAt.getTime(), l.test.createdAt.getTime())));
+  };
   const order = courseIds;
   const now = Date.now();
   // Nhóm: 0 = còn hạn (gần hạn nhất trước), 1 = không có hạn (theo lộ trình), 2 = đã quá hạn (mới quá hạn trước)
@@ -90,6 +101,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
     courseTitle: l.chapter.course.title,
     duration: l.test?.duration ?? 0,
     dueDate: dueOf(l),
+    xu: xuNow(l),
   }));
 
   // Mỗi đề chỉ lấy lượt nộp mới nhất

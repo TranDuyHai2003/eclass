@@ -6,6 +6,7 @@ import { GlobalDiscordModal } from "@/components/modals/GlobalDiscordModal";
 import "@/app/polyfills";
 import { polyfillURLParse } from "@/lib/utils";
 import { PointsFlagProvider } from "@/components/points/PointsFlag";
+import { StaleDeployWatcher } from "@/components/StaleDeployWatcher";
 
 polyfillURLParse();
 
@@ -15,6 +16,7 @@ export function Providers({ children, pointsEnabled = false, session }: { childr
     <SessionProvider session={session} refetchOnWindowFocus={false}>
       <PointsFlagProvider enabled={pointsEnabled}>{children}</PointsFlagProvider>
       <GlobalDiscordModal />
+      <StaleDeployWatcher />
     </SessionProvider>
   );
 }

@@ -2,9 +2,8 @@
 
 import { useState, useMemo } from "react";
 import { RankingUser } from "@/actions/ranking";
-import { getSafeAvatarUrl } from "@/lib/game-rank";
 import { Grid, ShieldAlert, CheckCircle2, XCircle, Filter, Swords, Flame, Sparkles } from "lucide-react";
-import Image from "next/image";
+import { HunterAvatar } from "./HunterAvatar";
 import Link from "next/link";
 
 interface MatrixStudentItem extends RankingUser {
@@ -92,10 +91,6 @@ export function Last8TestsMatrixBoard({
     testTitle: `Bài ${String(i + 1).padStart(2, "0")}`,
   }));
 
-  const getAvatarUrl = (u: any) => {
-    if (!u) return "";
-    return getSafeAvatarUrl(u.name, u.image);
-  };
 
   return (
     <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
@@ -157,15 +152,7 @@ export function Last8TestsMatrixBoard({
               {/* Header: Student Info + Rank + Completed Count */}
               <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-9 h-9 rounded-xl overflow-hidden bg-slate-50 border border-slate-200 shrink-0">
-                    <Image
-                      src={getAvatarUrl(user)}
-                      alt={user.name || "Thợ săn"}
-                      width={36}
-                      height={36}
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
+                  <HunterAvatar user={user} size={42} />
                   <div className="min-w-0 space-y-0.5">
                     <h5 className="font-black text-slate-900 text-xs leading-snug truncate" title={user.name || undefined}>
                       {user.name}
@@ -306,24 +293,16 @@ export function Last8TestsMatrixBoard({
                     }`}
                 >
                   {/* Position */}
-                  <td className="py-2.5 px-1.5 text-center font-black sticky left-0 bg-slate-50 group-hover/row:bg-slate-900 z-10 w-[55px] sm:w-[65px] shrink-0">
+                  <td className="py-2.5 px-1.5 text-center font-black sticky left-0 bg-slate-50 group-hover/row:bg-blue-50 z-10 w-[55px] sm:w-[65px] shrink-0">
                     <span className={`text-xs sm:text-sm tabular-nums font-black ${isUnfinished ? "text-amber-700" : "text-slate-600"}`}>
                       {displayPos ? `#${String(displayPos).padStart(2, "0")}` : "—"}
                     </span>
                   </td>
 
                   {/* Name & Avatar */}
-                  <td className="py-2.5 px-2 sticky left-[55px] sm:left-[65px] bg-slate-50 group-hover/row:bg-slate-900 z-10 min-w-[130px] lg:min-w-[160px]">
+                  <td className="py-2.5 px-2 sticky left-[55px] sm:left-[65px] bg-slate-50 group-hover/row:bg-blue-50 z-10 min-w-[130px] lg:min-w-[160px]">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-8 h-8 rounded-xl overflow-hidden bg-slate-50 border border-slate-200 shrink-0">
-                        <Image
-                          src={getAvatarUrl(user)}
-                          alt={user.name || "Thợ săn"}
-                          width={32}
-                          height={32}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
+                      <HunterAvatar user={user} size={38} />
                       <div className="min-w-0">
                         <h5 className="font-black text-slate-900 text-xs sm:text-sm truncate group-hover/row:text-blue-700 transition-colors" title={user.name || undefined}>
                           {user.name}
@@ -372,7 +351,7 @@ export function Last8TestsMatrixBoard({
                   })}
 
                   {/* Total Completed Badge */}
-                  <td className="py-2.5 px-1.5 text-center sticky right-0 bg-slate-50 group-hover/row:bg-slate-900 z-10 min-w-[80px] sm:min-w-[90px] shrink-0">
+                  <td className="py-2.5 px-1.5 text-center sticky right-0 bg-slate-50 group-hover/row:bg-blue-50 z-10 min-w-[80px] sm:min-w-[90px] shrink-0">
                     <span
                       className={`whitespace-nowrap inline-flex items-center justify-center text-xs tabular-nums font-black px-2 py-0.5 rounded-full border ${user.completedCountInLast8 === totalTrackedCount
  ? "bg-emerald-50 border-emerald-200 text-emerald-700 "

@@ -42,6 +42,8 @@ export interface RankingUser {
   lastSubmitAt: Date | null;
   isCurrentUser: boolean;
   streak?: number;
+  /** Nhân vật + khung đang đeo (28/11: BXH hiện nhân vật thật thay ô chữ cái) — chỉ có ở người hiện trên bảng */
+  avatar?: AvatarConfig;
 }
 
 export interface PersonalRankingContext {
@@ -67,6 +69,8 @@ export interface GetRankingOptions {
 }
 
 import { unstable_cache } from "next/cache";
+import { getAvatars } from "@/lib/game/inventory";
+import type { AvatarConfig } from "@/lib/game/avatar";
 import type { Prisma } from "@prisma/client";
 
 // Số lượt làm bài tối đa lấy cho mỗi học sinh. Đủ lớn để học sinh học lâu năm không bị cắt
@@ -557,8 +561,22 @@ export async function getRankingData(options: GetRankingOptions = {}) {
   const sessionProgress = calculateSessionProgressEngine(currentUserRawAttempts, classMemberAvgs, 4);
   const weeklyProgress = calculateWeeklyProgressEngine(sessionProgress.sessions, 4);
 
+  // Nhân vật + khung: chỉ cho người hiện trên bảng (top 20 mỗi kỳ, quanh mình, chính mình) → dữ liệu gửi xuống gọn
+  const weeklyLeaderboard = computeTimeframeLeaderboard(studentsInClass, getVietnamWeekStart(new Date()), currentUserId);
+  const monthlyLeaderboard = computeTimeframeLeaderboard(studentsInClass, getVietnamMonthStart(new Date()), currentUserId);
+  const shown = new Set<string>([
+    ...fullLeaderboard.slice(0, 20), ...weeklyLeaderboard.slice(0, 20), ...monthlyLeaderboard.slice(0, 20), ...nearMeList, ...top3,
+  ].map((u) => u.id));
+  if (currentUserId) shown.add(currentUserId);
+  // Chỉ người đã tự tạo nhân vật (có UserAvatar) — chưa tạo thì giữ ảnh / chữ cái cũ, tránh cả bảng cùng một nhân vật mặc định
+  const avatars = await prisma.userAvatar
+    .findMany({ where: { userId: { in: [...shown] } }, select: { userId: true } })
+    .then((rows) => getAvatars(rows.map((r) => r.userId)))
+    .catch(() => new Map<string, AvatarConfig>());
+  const withAvatar = <T extends { id: string }>(u: T): T => (avatars.has(u.id) ? { ...u, avatar: avatars.get(u.id) } : u);
+
   return {
-    currentUser: currentUserRanked,
+    currentUser: currentUserRanked ? withAvatar(currentUserRanked) : null,
     userRole: user.role || "STUDENT",
     studyClassName,
     minRequiredTests: MIN_REQUIRED_TESTS,
@@ -574,9 +592,9 @@ export async function getRankingData(options: GetRankingOptions = {}) {
       nextRankGapScore: aheadGapScore,
       nextRankName: aheadStudentName,
     },
-    nearMeList,
-    top3,
-    leaderboard: fullLeaderboard,
+    nearMeList: nearMeList.map(withAvatar),
+    top3: top3.map(withAvatar),
+    leaderboard: fullLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
     classStats: {
       classAvgScore: classStats.classAvgScore,
       classCompletionRate: classStats.classParticipationRate,
@@ -595,8 +613,8 @@ export async function getRankingData(options: GetRankingOptions = {}) {
     sessionProgress,
     weeklyProgress,
     // Kỳ theo lịch giờ VN: tuần từ Thứ Hai 00:00, tháng từ ngày 1 00:00
-    weeklyLeaderboard: computeTimeframeLeaderboard(studentsInClass, getVietnamWeekStart(new Date()), currentUserId),
-    monthlyLeaderboard: computeTimeframeLeaderboard(studentsInClass, getVietnamMonthStart(new Date()), currentUserId),
+    weeklyLeaderboard: weeklyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
+    monthlyLeaderboard: monthlyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
     teacherAnalytics: {
       gradeDistribution,
       studentsNeedingSupport,

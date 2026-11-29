@@ -73,6 +73,8 @@ export default async function SolutionAnchorsPage({
 
   return (
     <SolutionAnchorEditor
+      // đổi đề / đổi file lời giải → dựng lại công cụ từ đầu (không giữ PDF, kết quả dò của đề trước khi điều hướng trong app)
+      key={`${test.id}:${test.explanation}`}
       testId={test.id}
       title={title}
       backHref={backHref}

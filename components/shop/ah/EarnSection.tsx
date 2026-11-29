@@ -39,7 +39,11 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
                 <div className="ah-hand line-clamp-1 text-base font-bold">{t.title}</div>
                 <div className="text-xs font-bold text-[#6e4722]">{t.dueDate ? fmtDue(t.dueDate, now) : "Không hạn nộp"}</div>
               </div>
-              {POINTS.testSubmit > 0 && <span className="font-black text-[#9e6b3f]">+{fmt(POINTS.testSubmit)} xu{t.dueDate && !overdue && POINTS.onTimeBonus > 0 ? ` · +${POINTS.onTimeBonus} đúng hạn` : ""}</span>}
+              {t.xu && POINTS.homeworkSubmit > 0 && homeworkXuOpen() ? (
+                <span className="font-black text-[#9e6b3f]">+{fmt(POINTS.homeworkSubmit)} xu</span>
+              ) : (
+                POINTS.testSubmit > 0 && <span className="font-black text-[#9e6b3f]">+{fmt(POINTS.testSubmit)} xu{t.dueDate && !overdue && POINTS.onTimeBonus > 0 ? ` · +${POINTS.onTimeBonus} đúng hạn` : ""}</span>
+              )}
               <Link href={`/watch/${t.lessonId}`} className="ah-btn ah-gold h-[42px] px-[18px]">Nộp ngay</Link>
             </div>
           );
@@ -62,7 +66,7 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
           {!homeworkXuOpen() && (
             <b className="mb-1 block text-[#b83d27]">⏰ Xu nộp bài bắt đầu tính từ {HOMEWORK_XU.start.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })} — nộp trước giờ này chưa có xu.</b>
           )}
-          Bài tập về nhà: làm BTVN trên web (hoặc nộp ảnh bài làm) <b>trước hạn</b>, bài của khoá lớp mình (+{fmt(POINTS.homeworkSubmit)} xu, chỉ lần đầu — làm lại không cộng thêm). Lên lớp thầy duyệt chữa bài: có chữa +{fmt(POINTS.homeworkReview.partial)} xu, chữa đủ và tốt +{fmt(POINTS.homeworkReview.full)} xu.
+          Bài tập về nhà: làm BTVN trên web (hoặc nộp ảnh bài làm) <b>trước hạn</b>, bài của khoá lớp mình (+{fmt(POINTS.homeworkSubmit)} xu, chỉ lần đầu — làm lại không cộng thêm; bài chưa có hạn chỉ tính khi giao trong 30 ngày gần nhất; mỗi bài học +{fmt(POINTS.homeworkSubmit)} một lần dù làm đề online hay nộp ảnh; ảnh phải là ảnh bài làm mới, không dùng lại ảnh đã nộp). Lên lớp thầy duyệt chữa bài: có chữa +{fmt(POINTS.homeworkReview.partial)} xu, chữa đủ và tốt +{fmt(POINTS.homeworkReview.full)} xu.
         </div>
       </section>
       <section className="ah-panel flex flex-col gap-3 p-5">

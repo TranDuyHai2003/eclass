@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { saveSolutionAnchors } from "@/actions/solution-anchors";
+import { runAction } from "@/lib/stale-deploy";
 import {
   buildAutoAnchors,
   comparePoints,
@@ -482,7 +483,15 @@ export default function SolutionAnchorEditor({
   const save = useCallback(() => {
     if (!data || saving) return;
     startSaving(async () => {
-      const res = await saveSolutionAnchors(testId, data);
+      let res: Awaited<ReturnType<typeof saveSolutionAnchors>> | undefined;
+      try {
+        res = await runAction(() => saveSolutionAnchors(testId, data));
+      } catch (e) {
+        console.error(e);
+        toast.error("Không lưu được — thầy thử lại sau ít phút nhé.");
+        return;
+      }
+      if (!res) return; // trang cũ sau deploy: đã báo tải lại
       if (res.success) {
         setDirty(false);
         setAutoPending(false);
