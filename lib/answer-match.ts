@@ -48,13 +48,16 @@ export function shortAnswerOptions(expected: string): string[] {
   return out;
 }
 
+/** So chữ trả lời ngắn: bỏ dấu cách, "π" = "pi" ("4 pi", "4π", "4PI" như nhau) */
+const normShort = (s: string) => norm(s).replace(/\s+/g, "").replace(/π/g, "pi");
+
 export function shortAnswerCorrect(provided: string | null | undefined, expected: string | null | undefined): boolean {
   if (!provided || !expected) return false;
-  const given = norm(stripUrl(provided));
+  const given = normShort(stripUrl(provided));
   if (!given) return false;
   const givenVal = parseMathValue(given);
   return shortAnswerOptions(expected).some((opt) => {
-    const o = norm(opt);
+    const o = normShort(opt);
     return o === given || parseMathValue(o) === givenVal;
   });
 }

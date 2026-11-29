@@ -32,6 +32,10 @@ describe("Trả lời ngắn nhiều đáp án đúng", () => {
     assert.equal(SA("-3,0", "-3"), true);
     assert.equal(SA("3", "-3"), false);
   });
+  test('"4PI/12,6": ghi 4pi, 4π, 4 pi, 12,6 đều đúng; 12,57 sai', () => {
+    for (const g of ["4pi", "4π", "4 pi", "4PI", "12,6"]) assert.equal(SA(g, "4PI/12,6"), true, g);
+    assert.equal(SA("12,57", "4PI/12,6"), false);
+  });
   test("ý con trả lời ngắn trong câu nhóm cũng nhận nhiều đáp án", () => {
     assert.equal(checkSubQuestionCorrect("519,62", "520/519,62", "SHORT_ANSWER"), true);
     assert.equal(checkSubQuestionCorrect("đúng", "T", "TRUE_FALSE"), true);
