@@ -79,6 +79,32 @@ export const DUMMIES: [number, number][] = [
   [YARD.x + 0.2, YARD.z + 3],
 ];
 
+/**
+ * Cổng Mây — lối lên Làng Bến Mây (bản đồ nông trại): cổng gỗ mái ngói chàm + mỏm núi nổi có bậc đá, tre, anh đào, bánh xe nước
+ * (components/world/scene/farmgate/FarmGate.tsx, model scripts/hub-farm-gate.py) ở mép vòng dạo phía ĐÔNG (truyện: làng nép bên
+ * sườn núi trên biển mây phía đông Quảng trường) — giữa đình Gương 0° và lửa trại 20°, quay vào tâm sân. Đèn đường 11,25° đứng
+ * ngay trước cổng → bỏ (PROPS). (x, z) = chỗ đứng bấm F; (dx, dz) = chân cổng.
+ */
+const FARM_A = (12.5 * Math.PI) / 180;
+export const FARM_DOOR = {
+  x: Math.cos(FARM_A) * 32.4,
+  z: Math.sin(FARM_A) * 32.4,
+  r: 2,
+  dx: Math.cos(FARM_A) * 34.6,
+  dz: Math.sin(FARM_A) * 34.6,
+  yaw: Math.atan2(-Math.cos(FARM_A), -Math.sin(FARM_A)),
+};
+/** Điểm cục bộ của Cổng Mây → thế giới (x = ngang, + = bên phải khi nhìn từ sân; out = sâu, + = ra mép đảo) */
+export function farmLocal(x: number, out: number): { x: number; z: number } {
+  const c = Math.cos(FARM_DOOR.yaw);
+  const s = Math.sin(FARM_DOOR.yaw);
+  return { x: FARM_DOOR.dx + x * c - out * s, z: FARM_DOOR.dz - x * s - out * c };
+}
+/** chỗ xuất hiện khi từ Làng Bến Mây về: trước Cổng Mây ~3 m (ngoài vùng bấm F), quay mặt vào tâm sân */
+export const FARM_RETURN = { x: FARM_DOOR.x * 0.905, z: FARM_DOOR.z * 0.905 };
+/** đèn đường không đứng chắn trước Cổng Mây */
+const nearFarmGate = (x: number, z: number) => Math.hypot(x - FARM_DOOR.x, z - FARM_DOOR.z) < 5;
+
 // ── Bố trí cây, đèn, ghế (tất định) ──
 export interface Prop {
   kind: "tree" | "blossom" | "lamp" | "bench";
@@ -140,7 +166,7 @@ export const PROPS: Prop[] = (() => {
     const a = (k / 16) * Math.PI * 2 + Math.PI / 16;
     const x = Math.cos(a) * 30;
     const z = Math.sin(a) * 30;
-    if (!inFeature(x, z, 0.8)) out.push({ kind: "lamp", x, z, yaw: 0, s: 1 });
+    if (!inFeature(x, z, 0.8) && !nearFarmGate(x, z)) out.push({ kind: "lamp", x, z, yaw: 0, s: 1 });
   }
   // cặp đèn ở NGƯỠNG 4 lối chính (cổng Bất Khả, đình Gương, cổng Hoạ âm, bảo tàng) — bỏ ở 4 lối chéo: hết "hàng rào cọc" quanh hồ
   for (const [ax, az] of AXES.filter((_, k) => k % 2 === 0))
@@ -264,6 +290,15 @@ export const FACTORY_COLLIDERS: Circle[] = [
   { ...factoryLocal(-4.3, -0.1), r: 0.55 },
 ];
 
+/**
+ * Vật cản của Cổng Mây: hai trụ đá cuội chân cột (mép trước trụ nhô vào dải đứng được của vòng dạo). Rào tre / tre / anh đào
+ * đứng ngoài bán kính đi được nên không cần chặn. Khe cổng giữa hai trụ để trống (vùng bấm F).
+ */
+export const FARM_COLLIDERS: Circle[] = [
+  { ...farmLocal(-1.8, 0), r: 0.5 },
+  { ...farmLocal(1.8, 0), r: 0.5 },
+];
+
 /** lửa trại trên vòng dạo phía đông nam (giữa đèn và ghế, xa lối toả tia / đình) */
 export const CAMPFIRE = { x: Math.cos(0.35) * 32, z: Math.sin(0.35) * 32 };
 
@@ -306,6 +341,7 @@ export const COLLIDERS: Circle[] = (() => {
   for (const n of Object.values(NPC)) c.push({ x: n.x, z: n.z, r: 0.45 });
   for (const f of FOUNTAINS) c.push({ x: f.x, z: f.z, r: f.r });
   for (const f of FACTORY_COLLIDERS) c.push(f);
+  for (const f of FARM_COLLIDERS) c.push(f);
   return c;
 })();
 
@@ -348,4 +384,5 @@ export const INTERACT = {
   coast: { x: COAST_DOOR.x, z: COAST_DOOR.z },
   bazaar: { x: BAZAAR_DOOR.x, z: BAZAAR_DOOR.z },
   factory: { x: FACTORY_DOOR.x, z: FACTORY_DOOR.z },
+  farm: { x: FARM_DOOR.x, z: FARM_DOOR.z },
 };

@@ -5,10 +5,11 @@
  * Quy ước hướng: bắc = −z, đông = +x (giống bản đồ nhỏ: chữ N ở trên, x sang phải, z xuống dưới).
  * Mỗi điểm đến có toạ độ ĐỨNG BẤM F (x, z) — đi tới đó là thấy lời nhắc tương tác.
  */
-import { BAZAAR_DOOR, COAST_DOOR, FACTORY_DOOR, GATE_BY_ID, HUB_WALK_R, INTERACT, MUSEUM, NPC, PAVILION, STUDY_DOOR, TORUS_DOOR, VAULT_DOOR, YARD, GARDEN } from "./hubLayout";
+import { BAZAAR_DOOR, COAST_DOOR, FACTORY_DOOR, FARM_DOOR, GATE_BY_ID, HUB_WALK_R, INTERACT, MUSEUM, NPC, PAVILION, STUDY_DOOR, TORUS_DOOR, VAULT_DOOR, YARD, GARDEN } from "./hubLayout";
 import type { L, Lang } from "./i18n";
 
 export type HubDestId =
+  | "farm"
   | "factory"
   | "impossible"
   | "expanse"
@@ -49,6 +50,18 @@ export interface HubDest {
 const g = GATE_BY_ID;
 
 export const HUB_DESTS: readonly HubDest[] = [
+  {
+    id: "farm",
+    kind: "realm",
+    name: { en: "Ben May Village · Cloud Gate", vi: "Làng Bến Mây · Cổng Mây" },
+    blurb: { en: "Farm the mountain terraces through the seasons", vi: "Gieo trồng theo mùa trên ruộng bậc thang giữa biển mây" },
+    x: FARM_DOOR.x,
+    z: FARM_DOOR.z,
+    mx: FARM_DOOR.dx,
+    mz: FARM_DOOR.dz,
+    color: "#f6b8c8",
+    fresh: true,
+  },
   {
     id: "factory",
     kind: "realm",

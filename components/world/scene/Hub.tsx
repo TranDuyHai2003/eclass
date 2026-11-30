@@ -94,6 +94,7 @@ import { TorusDoor } from "./torus/TorusDoor";
 import { CoastDoor } from "./coast/CoastDoor";
 import { BazaarDoor } from "./bazaar/BazaarDoor";
 import { FactoryDoor } from "../factory/FactoryDoor";
+import { FarmGate } from "./farmgate/FarmGate";
 import { HubWaypoint } from "./HubWaypoint";
 import { TITLES } from "../ui/AreaTitle";
 import { isSwimming, swimVy, wadeFactor } from "@/lib/world/swim";
@@ -159,6 +160,7 @@ export function Hub() {
       <CoastDoor />
       <BazaarDoor />
       <FactoryDoor />
+      <FarmGate />
       <HubWaypoint />
       {/* NPC VRM ~20 MB mỗi model: bỏ trên máy yếu / điện thoại */}
       {quality !== "low" && (
@@ -783,6 +785,7 @@ function nearest(p: THREE.Vector3, creatures: CreatureView[]) {
     { kind: "portal", id: "coast", label: tt(lang, "enterCoast"), pos: V3(INTERACT.coast), r: DOOR_R },
     { kind: "portal", id: "bazaar", label: tt(lang, "enterBazaar"), pos: V3(INTERACT.bazaar), r: DOOR_R },
     { kind: "portal", id: "factory", label: tt(lang, "enterFactory"), pos: V3(INTERACT.factory), r: DOOR_R },
+    { kind: "portal", id: "farm", label: tt(lang, "enterFarm"), pos: V3(INTERACT.farm), r: DOOR_R },
     { kind: "portal", id: "siren", label: lang === "vi" ? "Vào Mê cung Hoạ âm (boss tổ đội)" : "Enter the Labyrinth of Harmonics (co-op boss)", pos: V3(G.siren), r: G.siren.r - 0.4 },
     { kind: "museum", label: tt(lang, "museum"), pos: V3(INTERACT.museum), r: 3.2 },
     { kind: "characters", label: tt(lang, "mirror"), pos: V3(INTERACT.mirror), r: 2.4 },
