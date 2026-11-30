@@ -851,3 +851,85 @@ Lệnh vẽ giảm 4–8 ở mọi màn nhờ cache bóng (đo khi sim chạy; �
 - ✗ Lan can đặt theo bậc KHOÁ của bản đồ — cầu người chơi tự xây từ ô bậc ≥ 1 qua nước sẽ xuyên lan can (hình, không chặn luật).
 - ✗ `rockSet` / cây chưa có LOD riêng theo chunk (đổi LOD toàn cục > 52 m như đạo cụ khác); hải đăng / tháp nước / phao vẫn thủ tục.
 - ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. File public/world mới cần tải CDN: `factory/factory_props.glb`, `factory/models.json`.
+
+## Giai đoạn 2 — A2 sandbox nền (30/11/2026)
+"Xưởng tự do" cũ (24 × 16, bộ luật 1) GIỮ NGUYÊN (test co-op / blueprint / phòng realtime dùng id `sandbox`); thêm chế độ mới
+**Thế giới mở** (id `world`) theo RESEARCH_SANDBOX_CODEX §1, §2, §7.2, §9, §11 và RESEARCH_ARCH §4, §7. Vào: chip màn → mục "Tự do" →
+nút 🌐 "thế giới" → bảng thiết lập (seed gõ / ngẫu nhiên, preset, cỡ 2 048² / 4 096²; tiếp tục bản lưu; xuất / nhập tệp `MNW1.`).
+
+### Thiết kế
+- **Bộ sinh** `lib/world/factory/world/gen.ts` (thuần, số nguyên, `WORLD_GEN_VERSION = 1`): thế giới `size²` (≥ 2 048²), vùng 256² (đồ thị đảo:
+  mật độ 55–75 % theo seed, tâm lệch ±48, bán kính 48–108; vùng xuất phát 1 trong 4 vùng giữa, r = 104), chunk 32². Value noise 4 octave
+  (128/64/32/16, trọng số 8/4/2/1, smoothstep Q12) + nón đảo `1024 − ⌊1024·d/r⌋ + ⌊N/4⌋` (d = căn nguyên) → biển / bãi / 3 bậc xây;
+  vách giữa bậc, dốc theo "khối dốc" 8 × 8 chọn bằng băm (¼); mỏm đá (vật cản) trên bậc ≥ 2; dải đá cứng cấm khoan (`TER.NOBORE`).
+  Băm `lowbias32` (`world/hash.ts`), không Math.random / lượng giác (bảng cos/sin 64 hướng nguyên). `infoBlock` tính cả khối (lưới góc
+  noise dùng chung) — cùng kết quả từng ô, ~2,6 ms / chunk; cache LRU 512 chunk.
+- **Không bế tắc khởi đầu**: bến A trên nền phẳng 7 × 7 bậc ≥ 1 gần tâm đảo; mỏ cát đầu cách 16–34 ô, BFS theo đúng luật cạnh của lõi
+  (cùng bậc / qua dốc) ≤ 96 ô — không có thì khoét dốc bắt buộc dọc đường lệch ≤ 1 bậc (vẫn tất định, nằm trong hàm dốc); mỏ vỏ đầu; bến B
+  cách 28–48 ô có đường đi; khung đầu 128² (bội chunk) bao trọn bến A/B + 2 mỏ đầu.
+- **Lõi lưới đặc → vùng xây là KHUNG trong thế giới** (`world/frame.ts`): lõi `sim.ts` cấp ~57 byte/ô cho mọi ô (2 048² = 240 MB) nên sandbox
+  chạy khung W × H (128² đầu, mở rộng từng dải chunk 32 ô, trần 384² ≈ 8 MB lõi). Ngoài khung: chỉ là hàm của seed (bản đồ khảo sát lấy
+  mẫu thưa). Mở rộng = dời khung qua ảnh chụp lõi (đổi chỉ số ô của món trên băng, đầu kia cặp vượt, con trỏ gộp); thứ tự hàng-cột giữ
+  nguyên khi dịch → mô phỏng **bất biến tịnh tiến** (test: cùng bố cục chạy trên khung cũ / khung mở rộng Tây + Bắc → mọi bến cùng số món).
+  Lý do không đụng lõi: giữ fixture vàng + bộ luật 1/2; trang thưa (sparse pages) để đợt B2 (ECS 10×).
+- **Mỏ hữu hạn** (`world/runtime.ts`): cờ quặng = bit 8 / 16 chưa dùng của `tflags` (lõi không đọc, chỉ băm + ảnh chụp mang theo). Công cụ
+  **Máy khoan** đặt nguồn (SOURCE) trên ô quặng; Worker VIẾT LẠI lệnh (món + tốc độ từ ẩn số của mỏ — luồng chính không biết). Mỗi mỏ:
+  R0 (2 400–48 000 log-đều × preset), tốc độ / máy khoan 12–48/phút, tinh khiết 55–100 %. Món khoan rời cửa (bộ đếm `crafts` của lõi) trừ
+  trữ lượng CHUNG của mỏ; 16 bậc suy giảm r = r0·(350 + 650·R/R0)/1000 (§2.2); cạn → nguồn chuyển sang lịch rỗng (`p2` = lịch "cạn").
+  Mọi thay đổi đi qua lệnh `param` của lõi (ghi nhật ký) → phát lại / băm đúng (test). Không đổi `sim.ts`.
+- **Khảo sát** (`world/survey.ts`): vùng chưa khảo sát = sương kín trên bản đồ; gửi đội khảo sát vùng ((40 + 15·d) xu × preset, (20 + 10·d) s,
+  d = khoảng cách vùng tới vùng xuất phát) → lộ địa hình + vị trí / loại mỏ + 1 mẫu; lấy mẫu mỏ (25 xu, 30 s, +4 mẫu, tối đa 64): tinh khiết
+  ± 8 điểm %, trữ lượng log-chuẩn σ 0,35, tốc độ ± 15 % → trung bình ± khoảng tin cậy t 95 % (1 mẫu: chưa có khoảng). Tối đa 2 đội cùng lúc.
+- **Hợp đồng trong thế giới** (`world/contracts.ts`): bảng 3 đơn / 5 phút mô phỏng (hàm thuần của seed + kỳ + bậc), 4 bậc mở theo số đơn
+  xong (cát / vỏ → lõi / tấm → bộ lọc / mảnh → màng). "Giao lượng" (Δ bộ đếm nhận của bến từ lúc nhận) và "Giữ nhịp" (2 cửa 60 s liên tiếp,
+  xét cửa yếu hơn — như bàn đo §1.1). Tối đa 3 đơn; thưởng = giá chuẩn × lượng × 2 + 20; quá hạn: Chuẩn / Khắc nghiệt trừ 10 %. Xu = khởi đầu
+  + bán lẻ mọi món tới bến (giá chuẩn) + thưởng − chi (khảo sát, mở rộng). Nhiều lối giải: số máy khoan / mỏ nào / chuỗi máy / đệm.
+- **Preset** (§1.2): Hoà bình (mặc định: mỏ ×1,4, hạn ×1,25, 120 xu), Lớp học, Chuẩn, Khắc nghiệt. Bầy Vân Rỗng / thiên tai / AI = đợt B
+  (cờ `swarm` đã có, đang tắt ở mọi preset).
+- **Công cụ phase 1 đầy đủ** trong thế giới: băng + **băng nhanh** (mới là công cụ người chơi; kéo đè = nâng cấp), bộ chia luân phiên /
+  ưu tiên / **lọc** (chip mới trong dải), tay gắp thường / lọc / dài, hầm / cầu, cột + gió 80 W + guồng 40 W (lưới điện bật), máy ép / lắp /
+  dán / **tách vỏ** (mới là công cụ), kho, máy khoan. Thanh công cụ: desktop 11 nhóm; điện thoại 7 nút (Băng · Tay · Điện · Khoan · Máy
+  gộp), nút ≥ 44 px; máy quay khi xây trên cảm ứng vẫn kẹp ô ≥ 32 px (FactoryScene có sẵn).
+- **Lưu** (`worldSaveBytes`, canon + CRC32, khoá IndexedDB `world:v1` cùng CSDL `world-factory`): seed, preset, khung, trạng thái mỏ /
+  khảo sát / hợp đồng / máy khoan + ảnh chụp lõi BỎ địa hình (địa hình sinh lại từ seed) + danh sách chunk đã chạm. Tự lưu 20 s + khi rời
+  thế giới / đóng khu (giữ cầu nối Worker tới khi nhận bản lưu cuối, ≤ 1,5 s). Bản lưu thử: 822 byte (3 chunk), 1,2 KB sau 4:39 phút chơi.
+- **Giao diện** (`components/world/factory/sandbox/`): thanh xu + khảo sát đang chạy + Bản đồ / Hợp đồng; bản đồ khảo sát 2 048² (ảnh
+  256² từ bộ sinh, sương, vùng xây, bến, mỏ; thẻ vùng / thẻ mỏ có ước lượng + khoảng tin cậy; "Tới mỏ + máy khoan"; mở rộng 4 hướng có giá);
+  bảng hợp đồng (đang làm: thanh tiến độ, cửa đo, còn lại; bảng đơn; đã kết thúc); lớp cảnh vệt quặng (đá quặng instanced — hình tạm, chờ
+  model A1). Vi + En.
+
+### Số đo (Node 24, laptop này)
+- Sinh: điểm xuất phát 12–74 ms / seed; chunk 2,6 ms (64 chunk 169 ms); đường bến A → mỏ cát trên 40 seed × 4 preset: trung vị 34 ô,
+  dài nhất 65 ô; mọi seed ≥ 1 500 ô xây liên thông với bến A trong khung đầu.
+- Khung tối đa 384² san phẳng + thử tải bộ luật 2 (600 mô-đun) + 101 máy khoan trên mỏ: **20 503 thực thể, 10 217 món — tick trung vị
+  0,32 ms, p95 1,0 ms; riêng vỏ sandbox 3,7 µs/tick**; số liệu thế giới (gửi 4 lần/s) 1,5–4,8 ms.
+- Trình duyệt (Chrome headless, `/world/preview?p=b1`, cổng 3132): vào thế giới seed 4242 → máy quay ở bến A; máy khoan + 16 băng → bến A
+  nhận cát 30/phút, xu tăng; gửi đội khảo sát vùng kề, lấy 4 mẫu mỏ (trữ lượng ≈ 5 845 (3 528–9 683), tinh khiết ≈ 95 %, tốc độ ≈ 33/phút);
+  nhận hợp đồng; mở rộng Tây (khung 128 → 160, máy quay giữ chỗ, món giữ nguyên); rời sang màn 1 rồi "Tiếp tục" → khôi phục đúng khung, máy
+  khoan, băng, hợp đồng, vùng đã khảo sát; điện thoại 390 × 844: thanh xu (biểu tượng), bản đồ dạng tấm dưới.
+
+### Test — `tests/world/factorySandbox.test.ts` 11/11; cả bộ `tests/world/factory*.test.ts` 166/166 (fixture vàng giữ nguyên)
+Tất định + độc lập thứ tự chunk + mép chunk khớp + `infoBlock` = từng ô + vân tay seed 1; không bế tắc (40 seed × 4 preset, cả 4 096²);
+chỉ dựng chunk đã chạm (≤ 16 chunk cho khung đầu ở thế giới 4 096²); máy khoan chỉ trên quặng, bến / `param` / batch nguyên tử bị chặn;
+mỏ hữu hạn (cạn đúng R0 + ≤ số máy − 1, bảo toàn món, tốc độ giảm đơn điệu, cạn rồi không khoan thêm); phát lại nhật ký khớp băm;
+bất biến tịnh tiến khi mở rộng + trần 384²; khảo sát (tất định, khoảng hẹp dần, phủ ≥ 85 % trên 8 mẫu, tốn xu + thời gian, vùng chưa
+khảo sát không lộ mỏ); hợp đồng (bảng tất định, giao lượng, giữ nhịp 2 cửa, vòng đời trong vỏ); lưu / tải (không lưu địa hình, < 64 KB,
+chạy tiếp cùng băm / xu / hợp đồng, hỏng 1 byte → từ chối); hiệu năng.
+
+### File dùng chung đã sửa (tối thiểu)
+`lib/world/factory/host.ts` (init `world` / `worldSave`, tin `world` / `worldSave`, lọc lệnh, `afterStep`, số liệu, phát lại từ ảnh chụp gốc),
+`lib/world/factory/levels.ts` (ToolId `fastBelt` / `crack` / `drill` + `toolCmd`, `isBeltTool`), `components/world/factory/factoryState.ts`
+(specOf, init / tự lưu thế giới, tin Worker, băng nhanh), `FactoryUi.tsx` (công cụ mới, nhóm thế giới, `toolCfgOf` thay `isLevel2` ở chỗ
+cấu hình công cụ, bộ chia lọc, thẻ máy khoan, gắn thanh / bảng sandbox, nút vào thế giới), `FactoryScene.tsx` (băng nhanh khi kéo, máy quay
+theo `camFocus`, gắn `SandboxLayer`), `overlays/DiagLayer.tsx` (isBeltTool), `realtime/factory.mjs` (sinh lại). KHÔNG sửa `sim.ts`, `defs.ts`,
+`levels2.ts`, file hiển thị của A1.
+
+### Còn thiếu / để đợt sau
+- Trang thưa trong lõi (B2) để bỏ trần khung 384² và chạy nhiều tiền đồn xa nhau; hiện mở rộng là một hộp bao.
+- Bản đồ khảo sát chưa có thu phóng quanh vùng xây (mỏ trong cùng vùng chụm sát nhau ở tỉ lệ 1 : 4); chưa có bến ở đảo khác / sà lan
+  (B3) nên mỏ xa chỉ dùng được bằng mở rộng khung.
+- Hình vệt quặng là khối tạm (cần model của A1); chưa có máy khoan riêng (dùng hình nguồn).
+- Bầy Vân Rỗng / thiên tai / AI / thị trường vùng (đợt B); co-op cho thế giới mở (phòng hiện chỉ nhận màn có sẵn).
+- Kiểm trên Android thật; chơi thử mù cho thế giới mở.
+- Môi trường: lần cuối `npx tsc` báo lỗi `@prisma/client` / `@aws-sdk/client-s3` ở file ngoài nhà máy (node_modules dùng chung đang bị
+  cài lại giữa chừng?) — lần chạy trước đó trong cùng phiên tsc sạch; không có lỗi ở file của A2.

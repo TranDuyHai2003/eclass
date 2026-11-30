@@ -13,10 +13,15 @@ import { layoutCommands } from "./grading";
 import { FactorySim, type CmdResult, type Command } from "./sim";
 import { makeStressSim, type StressOpts } from "./stress";
 import { simDigest, simFromState } from "./canon";
+// sandbox thế giới mở (Giai đoạn 2 — A2): vỏ chạy cạnh lõi, chỉ móc ở init / cmd / sau tick / số liệu
+import { SandboxRuntime, WORLD_ID, worldSaveBytes, worldSaveFromBytes, type WorldInit, type WorldOp, type WorldResMsg, type WorldSavedMsg, type WorldStatsMsg } from "./world/runtime";
 
 export type ToHost =
   /** màn 4–12: `mode` = hợp đồng / biến thể / biến thể sâu; `keep` = giữ bố cục người chơi đang có (bỏ lệnh không hợp lệ ở bản đồ mới) */
-  | { t: "init"; level?: string; stress?: StressOpts; mode?: Mode; keep?: boolean; layout?: Command[] }
+  | { t: "init"; level?: string; stress?: StressOpts; mode?: Mode; keep?: boolean; layout?: Command[]; world?: WorldInit; worldSave?: Uint8Array }
+  /** sandbox: thao tác thế giới (khảo sát, mở rộng, hợp đồng) / xin bản lưu */
+  | { t: "world"; id: number; op: WorldOp }
+  | { t: "worldSave"; id: number }
   /** chấm hợp đồng LẠNH bố cục hiện tại (màn 4–12) */
   | { t: "grade"; id: number; mode: Mode }
   /** chạy bàn thử của câu dự đoán */
@@ -171,7 +176,10 @@ export type FromHost =
   /** co-op: so digest ở tick T */
   | { t: "rdig"; T: number; ok: boolean; mine: string; want: string }
   /** co-op: bản sao lệch không thể tự sửa (lệnh tới muộn) → luồng chính xin ảnh chụp mới */
-  | { t: "rdesync"; why: string; T: number };
+  | { t: "rdesync"; why: string; T: number }
+  | WorldStatsMsg
+  | WorldResMsg
+  | WorldSavedMsg;
 
 /** chunk của bố cục theo vùng (khớp chunk hình của factoryRender) */
 export const LAYOUT_CHUNK = 16;
@@ -244,6 +252,8 @@ export class SimHost {
   private rCmds = new Map<number, Command[]>();
   private rDig = new Map<number, string>();
   private rBase: Uint8Array | null = null;
+  /** sandbox thế giới mở (null = màn thường) */
+  world: SandboxRuntime | null = null;
 
   constructor(private post: (m: FromHost, transfer?: Transferable[]) => void) {
     this.sim = makeSim(LEVEL_BY_ID.first);
@@ -263,7 +273,13 @@ export class SimHost {
         this.rDig.clear();
         this.rBase = null;
         this.mode = m.mode ?? "main";
-        this.sim = m.stress ? makeStressSim(m.stress) : this.levelSim();
+        this.world = null;
+        if (m.level === WORLD_ID) {
+          const sv = m.worldSave ? worldSaveFromBytes(m.worldSave) : null;
+          this.world = new SandboxRuntime(sv ?? m.world ?? { seed: 1, size: 2048, preset: "peace" });
+          if (m.worldSave && !sv) this.post({ t: "worldRes", id: -1, ok: false, msg: { vi: "Bản lưu thế giới hỏng — đã mở thế giới mới", en: "World save is damaged — opened a fresh world" } });
+        }
+        this.sim = this.world ? this.world.sim : m.stress ? makeStressSim(m.stress) : this.levelSim();
         let dropped = 0;
         this.initLayout = [];
         for (const c of keep) {
@@ -371,14 +387,55 @@ export class SimHost {
         this.post({ t: "probed", id: m.id, res: m.cmds.slice(0, 2000).map((c) => p.check(c)) });
         return;
       }
-      case "cmd":
+      case "cmd": {
         // bản sao co-op không nhận lệnh cục bộ (lệnh đi qua máy chủ phòng)
         if (this.replica) return;
-        this.sim.enqueue(m.cmd);
+        let cmd = m.cmd;
+        if (this.world) {
+          // sandbox: máy khoan nhận món + tốc độ của mỏ dưới ô; bến / "param" bị chặn
+          const r = this.world.filterCmd(cmd);
+          if ("err" in r) {
+            this.post({ t: "result", id: m.id, res: { ok: false, applied: 0, err: r.err } });
+            this.post({ t: "worldRes", id: -1, ok: false, msg: r.msg });
+            return;
+          }
+          cmd = r.cmd;
+        }
+        this.sim.enqueue(cmd);
         this.pendingIds.push(m.id);
         // đang tạm dừng: áp dụng ngay bằng một tick (xây khi dừng vẫn thấy kết quả)
         if (this.speed === 0) this.tickN(1, now);
         return;
+      }
+      case "world": {
+        if (!this.world) return;
+        // mở rộng = dời khung qua ảnh chụp: áp lệnh xây còn chờ trước (ảnh chụp không mang hàng đợi lệnh)
+        if (m.op.op === "expand") this.tickN(1, now);
+        const r = this.world.op(m.op);
+        if (r.reframed) {
+          this.sim = this.world.sim;
+          this.rev = -1;
+          this.sentMax = 0;
+          this.histN = 0;
+          this.sinkHist.clear();
+          this.craftHist.clear();
+          this.reasonHist.clear();
+          this.measurer = null;
+          this.sendLayout(true);
+          this.sendFrame();
+        }
+        this.post({ t: "worldRes", id: m.id, ok: r.ok, msg: r.msg });
+        this.sendStats(now, true);
+        return;
+      }
+      case "worldSave": {
+        if (!this.world) return;
+        // lệnh xây còn chờ phải vào ảnh chụp
+        this.tickN(1, now);
+        const data = worldSaveBytes(this.world.toSave());
+        this.post({ t: "worldSaved", id: m.id, data }, [data.buffer]);
+        return;
+      }
       case "speed":
         if (this.replica) return;
         if (this.measurer) this.keep = m.v;
@@ -452,6 +509,7 @@ export class SimHost {
         }
       }
       this.sim.step();
+      this.world?.afterStep();
       work += this.sim.workE + this.sim.workS;
       const res = this.sim.lastResults;
       if (this.replica) {
@@ -807,6 +865,7 @@ export class SimHost {
       for (const a of [x.ins, x.power, x.mach, x.sinkx]) transfer.push(a.buffer);
     }
     this.post(msg, transfer);
+    if (this.world) this.post(this.world.stats());
     this.ema("stats", t0);
   }
 
@@ -892,7 +951,7 @@ export class SimHost {
   replayCheck(): FromHost {
     const sim = this.sim;
     // co-op: phát lại từ ảnh chụp máy chủ đã nạp
-    const r = this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
+    const r = this.world ? FactorySim.fromSnapshot(this.world.base) : this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
     for (const c of this.initLayout) r.setup(c);
     let i = 0;
     const log = sim.log;

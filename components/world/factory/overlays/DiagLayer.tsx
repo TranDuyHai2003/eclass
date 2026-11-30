@@ -12,7 +12,7 @@ import * as THREE from "three";
 import { DX, DY, KIND, opposite } from "@/lib/world/factory/defs";
 import { describePorts } from "@/lib/world/factory/ports";
 import { deadEnds, unfedStubs } from "@/lib/world/factory/diag";
-import { toolCmd, type ToolId } from "@/lib/world/factory/levels";
+import { isBeltTool, toolCmd, type ToolId } from "@/lib/world/factory/levels";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { live, mirrorMap, useFactory } from "../factoryState";
 import { cellElev } from "../factoryLook";
@@ -144,7 +144,7 @@ export function DiagLayer() {
     let no = 0;
     let ni = 0;
     const h = live.hover;
-    if (vis && h && h.x >= 0 && h.y >= 0 && h.x < live.W && h.y < live.H && s.tool !== "view" && s.tool !== "remove" && s.tool !== "belt") {
+    if (vis && h && h.x >= 0 && h.y >= 0 && h.x < live.W && h.y < live.H && s.tool !== "view" && s.tool !== "remove" && !isBeltTool(s.tool)) {
       const c = toolCmd(s.tool as ToolId, h.x, h.y, s.dir);
       if (c && c.k === "place" && PORTED.has(c.kind))
         for (const p of portsOf(c.kind, c.dir, h.x, h.y, c.p0 ?? 0, c.p1 ?? 0, c.p2 ?? 0)) {

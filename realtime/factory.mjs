@@ -4621,8 +4621,17 @@ export function toolCmd(tool, x, y, dir, o = {}) {
             return { k: "place", x, y, kind: KIND.GEN, dir, p0: GEN_WHEEL };
         case "seal":
             return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.SEAL };
+        case "fastBelt":
+            return { k: "place", x, y, kind: KIND.BELT, dir, p0: 1 };
+        case "crack":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.CRACK };
+        case "drill":
+            // món / tốc độ thật do vỏ sandbox gán (luồng chính không biết ẩn số của mỏ)
+            return { k: "place", x, y, kind: KIND.SOURCE, dir, p0: ITEM.SAND, p1: 60 };
     }
 }
+/** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
+export const isBeltTool = (t) => t === "belt" || t === "fastBelt";
 export const toolOfEnt = (kind, p0) => toolKey(kind, p0);
 /**
  * Đường kéo băng từ ô a tới ô b: đi theo trục dài trước rồi rẽ (chữ L), hướng mỗi ô theo bước kế tiếp;

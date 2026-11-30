@@ -27,6 +27,9 @@ import {
   Lightbulb,
   Lock,
   Maximize2,
+  ChevronsRight,
+  Pickaxe,
+  Scissors,
   Mountain,
   Package,
   Pause,
@@ -105,6 +108,10 @@ import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
 import { onNet } from "../net";
 import "./factory.css";
+// sandbox thế giới mở (Giai đoạn 2 — A2)
+import { WORLD_ID } from "@/lib/world/factory/world/runtime";
+import { toolCfgOf, type ToolCfg } from "@/lib/world/factory/world/spec";
+import { SandboxBar, SandboxPanels, WorldEntry } from "./sandbox/SandboxHud";
 
 type Tx = (vi: string, en: string) => string;
 type Lang = "vi" | "en";
@@ -125,11 +132,14 @@ const TOOL_META: Record<Tool, { icon: typeof Hand; vi: string; en: string }> = {
   wind: { icon: Wind, vi: "Gió 80W", en: "Wind 80W" },
   wheel: { icon: Droplets, vi: "Guồng 40W", en: "Wheel 40W" },
   seal: { icon: Layers, vi: "Máy dán", en: "Sealer" },
+  fastBelt: { icon: ChevronsRight, vi: "Băng nhanh", en: "Fast belt" },
+  crack: { icon: Scissors, vi: "Máy tách", en: "Cracker" },
+  drill: { icon: Pickaxe, vi: "Khoan", en: "Drill" },
   remove: { icon: Eraser, vi: "Gỡ", en: "Remove" },
 };
 /** nhóm công cụ: nhóm nhiều biến thể mở dải chọn phía trên thanh */
 const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
-  { id: "belt", tools: ["belt"] },
+  { id: "belt", tools: ["belt", "fastBelt"], vi: "Băng", en: "Belt" },
   { id: "split", tools: ["split"] },
   { id: "ins", tools: ["inserter", "filterInserter", "longInserter"], vi: "Tay gắp", en: "Inserter" },
   { id: "cross", tools: ["tunnel", "bridge"], vi: "Vượt", en: "Cross" },
@@ -138,13 +148,33 @@ const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   { id: "press", tools: ["press"] },
   { id: "assemble", tools: ["assemble"] },
   { id: "seal", tools: ["seal"] },
+  { id: "crack", tools: ["crack"] },
   { id: "chest", tools: ["chest"] },
+];
+/** sandbox thế giới mở: thêm máy khoan, gộp máy (điện thoại: gộp thêm để 7 nút vừa 360 px, nút ≥ 44 px) */
+const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
+  { id: "belt", tools: ["belt", "fastBelt"], vi: "Băng", en: "Belt" },
+  { id: "split", tools: ["split"] },
+  { id: "ins", tools: ["inserter", "filterInserter", "longInserter"], vi: "Tay gắp", en: "Inserter" },
+  { id: "cross", tools: ["tunnel", "bridge"], vi: "Vượt", en: "Cross" },
+  { id: "gen", tools: ["pole", "wind", "wheel"], vi: "Điện", en: "Power" },
+  { id: "drill", tools: ["drill"] },
+  { id: "mach", tools: ["press", "assemble", "seal", "crack"], vi: "Máy", en: "Machine" },
+  { id: "chest", tools: ["chest"] },
+];
+const WORLD_GROUPS_COMPACT: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
+  { id: "belt", tools: ["belt", "fastBelt", "split", "tunnel", "bridge"], vi: "Băng", en: "Belt" },
+  { id: "ins", tools: ["inserter", "filterInserter", "longInserter"], vi: "Tay", en: "Arm" },
+  { id: "gen", tools: ["pole", "wind", "wheel"], vi: "Điện", en: "Power" },
+  { id: "drill", tools: ["drill"] },
+  { id: "mach", tools: ["press", "assemble", "seal", "crack", "chest"], vi: "Máy", en: "Make" },
 ];
 type Slot = { id: string; tools: Tool[]; vi?: string; en?: string };
 
 function useSlots(): Slot[] {
   const level = useFactory((s) => s.level);
   const mode = useFactory((s) => s.mode);
+  const compact = useCompact();
   return useMemo(() => {
     const spec = specOf(level);
     let tools = (spec?.tools ?? ["belt", "split", "press", "assemble", "chest"]) as ToolId[];
@@ -153,13 +183,13 @@ function useSlots(): Slot[] {
       if (extra) tools = [...new Set([...tools, ...extra])];
     }
     const out: Slot[] = [{ id: "view", tools: ["view"] }];
-    for (const g of GROUPS) {
+    for (const g of level === WORLD_ID ? (compact ? WORLD_GROUPS_COMPACT : WORLD_GROUPS) : GROUPS) {
       const t = g.tools.filter((x) => tools.includes(x));
       if (t.length) out.push({ id: g.id, tools: t, vi: g.vi, en: g.en });
     }
     out.push({ id: "remove", tools: ["remove"] });
     return out;
-  }, [level, mode]);
+  }, [level, mode, compact]);
 }
 const flatTools = (slots: Slot[]) => slots.flatMap((s) => s.tools);
 /** chip hướng: mũi tên theo màn hình + đúng thứ đi theo hướng đó với loại công trình của công cụ (chơi thử D · bug 4) */
@@ -256,7 +286,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
     // nhóm nhiều loại (tay / tay lọc / tay xa, hầm / cầu, gió / guồng) và bộ chia có nhiều chế độ: hiện dải NGAY khi chọn
     // (chơi thử C — tay lọc bị giấu; chơi thử A — chế độ ưu tiên của bộ chia không thấy)
     const l2s = specOf(useFactory.getState().level);
-    const modes = isLevel2(l2s) ? l2s.splitModes.length : 1;
+    const modes = toolCfgOf(l2s)?.splitModes.length ?? 1;
     if (showSub) setSub(g && (g.tools.length > 1 || (t === "split" && modes > 1)) ? g.id : null);
   };
 
@@ -290,7 +320,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       } else if (e.key === "Enter") {
         if (!e.repeat && spc?.n) (s.phase === "measure" ? cancelMeasure : startMeasure)();
       } else if (k === "v") {
-        const grid = isLevel2(spc) && (spc.gridPower || spc.tools.includes("pole"));
+        const cf = toolCfgOf(spc);
+        const grid = !!cf && (!!cf.gridPower || cf.tools.includes("pole"));
         if (!s.overlay && !s.power) useFactory.setState({ overlay: true });
         else if (s.overlay && grid) useFactory.setState({ overlay: false, power: true });
         else useFactory.setState({ overlay: false, power: false });
@@ -349,7 +380,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             : mode === "variant" && l2
               ? l2.variant2.desc[lang]
               : spec && specText(spec, variantRs1).goal[lang];
-  const gridLevel = !!(l2 && (l2.gridPower || l2.tools.includes("pole")));
+  const cfg = toolCfgOf(spec);
+  const gridLevel = !!(cfg && (cfg.gridPower || cfg.tools.includes("pole")));
   const obsLabel = power ? T("Điện", "Power") : overlay ? T("Dòng", "Flow") : T("Quan sát", "View");
 
   return (
@@ -402,7 +434,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             <Keyboard size={18} />
           </button>
         </div>
-        {help && <FactoryHelp T={T} gridLevel={!!(l2 && (l2.gridPower || l2.tools.includes("pole")))} />}
+        {help && <FactoryHelp T={T} gridLevel={gridLevel} />}
+        {level === WORLD_ID && <SandboxBar T={T} lang={lang} />}
         {panel === "coop" && <CoopPanel T={T} onClose={() => setPanel(null)} />}
         {panel === "bp" && <BpPanel T={T} onClose={() => setPanel(null)} />}
         {bp && panel !== "bp" && <BpHint T={T} />}
@@ -460,6 +493,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       </div>
 
       {power && gridLevel && <PowerPanel T={T} />}
+      <SandboxPanels T={T} lang={lang} />
 
       {spec?.predict && predictOpen && phase === "build" && !picker && mode === "main" && (
         <QuestionCard
@@ -557,7 +591,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
               if (t !== "filterInserter" && t !== "split") setSub(null);
             }}
             onDone={() => setSub(null)}
-            spec={l2}
+            spec={cfg}
           />
         )}
         <div className="w-fc__tools w-fc__glass" role="toolbar" aria-label={T("Công cụ", "Tools")}>
@@ -886,7 +920,7 @@ function BpHint({ T }: { T: Tx }) {
 function cycleConfig(): boolean {
   const s = useFactory.getState();
   const spec = specOf(s.level);
-  const l2 = isLevel2(spec) ? spec : null;
+  const l2 = toolCfgOf(spec);
   const items = l2?.filterItems ?? [ITEM.SAND, ITEM.CRATE];
   const sel = s.selected !== null ? live.byId.get(s.selected) : undefined;
   if (sel && !sel.locked && sel.kind === KIND.SPLIT && (l2?.splitModes.length ?? 0) > 1) {
@@ -965,6 +999,7 @@ function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => voi
             <span>∞</span>
             <small>{T("tự do", "free")}</small>
           </button>
+          <WorldEntry T={T} onPick={onPick} />
         </div>
       </div>
     </div>
@@ -973,7 +1008,7 @@ function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => voi
 
 // ───────────── dải biến thể công cụ (tay gắp / vượt / nguồn) + món lọc ─────────────
 
-function SubBar({ slot, T, lang, onPick, onDone, spec }: { slot?: Slot; T: Tx; lang: Lang; onPick: (t: Tool) => void; onDone: () => void; spec: Level2 | null }) {
+function SubBar({ slot, T, lang, onPick, onDone, spec }: { slot?: Slot; T: Tx; lang: Lang; onPick: (t: Tool) => void; onDone: () => void; spec: ToolCfg | null }) {
   const tool = useFactory((s) => s.tool);
   const filterItem = useFactory((s) => s.filterItem);
   const splitCfg = useFactory((s) => s.splitCfg);
@@ -997,6 +1032,8 @@ function SubBar({ slot, T, lang, onPick, onDone, spec }: { slot?: Slot; T: Tx; l
         [
           { p0: SPLIT_MODE.RR, p1: 0, t: T("Luân phiên", "Round-robin") },
           ...(spec?.splitModes.includes(SPLIT_MODE.PRIORITY) ? [0, 1, 2].map((w) => ({ p0: SPLIT_MODE.PRIORITY, p1: w, t: `★ ${T(["Trái", "Trước", "Phải"][w], ["Left", "Front", "Right"][w])}` })) : []),
+          // bộ chia LỌC (sandbox): món đang chọn của tay lọc → ngả này, món khác luân phiên hai ngả còn lại
+          ...(spec?.splitModes.includes(SPLIT_MODE.FILTER) ? [0, 1, 2].map((w) => ({ p0: SPLIT_MODE.FILTER, p1: filterItem * 4 + w, t: `⧩ ${ITEMS[filterItem]?.name[lang] ?? "?"} → ${T(["Trái", "Trước", "Phải"][w], ["Left", "Front", "Right"][w])}` })) : []),
         ].map((o) => (
           <button
             key={`${o.p0}:${o.p1}`}
@@ -1009,11 +1046,13 @@ function SubBar({ slot, T, lang, onPick, onDone, spec }: { slot?: Slot; T: Tx; l
             {o.t}
           </button>
         ))}
-      {tool === "filterInserter" &&
+      {(tool === "filterInserter" || (tool === "split" && splitCfg.p0 === SPLIT_MODE.FILTER)) &&
         items.map((it) => (
           <button key={it} type="button" className={`w-fc__chip ${filterItem === it ? "is-on" : ""}`} onClick={() => {
               setFilterItem(it);
-              onDone();
+              // bộ chia lọc: đổi món, giữ ngả
+              if (tool === "split") useFactory.setState({ splitCfg: { p0: SPLIT_MODE.FILTER, p1: it * 4 + (splitCfg.p1 & 3) } });
+              else onDone();
             }}
             aria-pressed={filterItem === it} title={T("Món tay lọc sẽ nhặt", "Item the filter picks")}>
             <i className="w-fc__dot" style={{ background: ITEMS[it].color }} /> {ITEMS[it].name[lang]}
@@ -1686,7 +1725,7 @@ function diagOf(e: MirrorEnt, T: Tx): { t: string; ok: boolean } | null {
 }
 function specGrid() {
   const sp = specOf(useFactory.getState().level);
-  return isLevel2(sp) && !!sp.gridPower;
+  return !!toolCfgOf(sp)?.gridPower;
 }
 function DiagLine({ e, T }: { e: MirrorEnt; T: Tx }) {
   const d = diagOf(e, T);
@@ -1734,7 +1773,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
   const viewQ = useFactory((s) => s.viewQ);
   const level = useFactory((s) => s.level);
   const spec = specOf(level);
-  const l2 = isLevel2(spec) ? spec : null;
+  const l2 = toolCfgOf(spec);
   const e = live.byId.get(id);
   if (!e) return null;
   const ix = live.entIx.get(id);
@@ -1779,6 +1818,11 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
   } else if (e.kind === KIND.SOURCE) {
     name = e.p0 === ITEM.SAND ? T("Mỏ cát", "Sand pit") : e.p0 === ITEM.CORE ? T("Kho lõi", "Core store") : e.p0 === ITEM.SHELL ? T("Kho vỏ", "Shell store") : T("Kho hàng", "Crate yard");
     detail = e.p2 ? T("Nguồn theo lịch (xung)", "Scheduled (pulsed) source") : `${ITEMS[e.p0].name[lang]} · ${Math.round((e.p1 / 60) * 10) / 10}/${T("phút", "min")}`;
+    // sandbox: máy khoan của người chơi trên mỏ hữu hạn (p2 = lịch "cạn" khi mỏ hết)
+    if (level === WORLD_ID && !e.locked) {
+      name = `${T("Máy khoan", "Drill")} · ${ITEMS[e.p0]?.name[lang] ?? ""}`;
+      detail = e.p2 ? T("Mỏ đã cạn — gỡ và dời sang mỏ khác", "Deposit exhausted — remove it and move to another one") : T(`${Math.round((e.p1 / 60) * 10) / 10} món/phút (giảm dần khi mỏ vơi) · nhả ra phía trước`, `${Math.round((e.p1 / 60) * 10) / 10} items/min (falls as the deposit drains) · outputs forward`);
+    }
     pill = { t: STATE_TEXT[st]?.[lang === "vi" ? 0 : 1] ?? "", c: `s${st}` };
   } else if (e.kind === KIND.SPLIT) {
     name = T("Bộ chia", "Splitter");
@@ -1786,7 +1830,9 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     detail =
       e.p0 === SPLIT_MODE.PRIORITY
         ? T(`Ưu tiên ngả ${["trái", "trước", "phải"][e.p1]}; ngả đó từ chối → luân phiên hai ngả còn lại`, `Priority: ${["left", "front", "right"][e.p1]}; if it refuses → round-robin the other two`)
-        : T("Luân phiên: trái → trước → phải (chỉ ngả đang nhận)", "Round-robin: left → front → right (only ways that accept)");
+        : e.p0 === SPLIT_MODE.FILTER
+          ? T(`Lọc: ${ITEMS[e.p1 >> 2]?.name.vi ?? "?"} → ngả ${["trái", "trước", "phải"][e.p1 & 3]}; món khác luân phiên hai ngả còn lại`, `Filter: ${ITEMS[e.p1 >> 2]?.name.en ?? "?"} → ${["left", "front", "right"][e.p1 & 3]}; other items round-robin the other two`)
+          : T("Luân phiên: trái → trước → phải (chỉ ngả đang nhận)", "Round-robin: left → front → right (only ways that accept)");
     if (!e.locked && modes.length > 1)
       actions = (
         <div className="w-fc__cfg" role="group" aria-label={T("Chế độ bộ chia", "Splitter mode")}>

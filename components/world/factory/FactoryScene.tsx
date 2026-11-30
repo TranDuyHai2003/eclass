@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { DX, DY, KIND, TER, opposite, type Dir } from "@/lib/world/factory/defs";
-import { beltPath, toolCmd, type ToolId } from "@/lib/world/factory/levels";
+import { beltPath, isBeltTool, toolCmd, type ToolId } from "@/lib/world/factory/levels";
 import { acceptsTravel, connectLast, protectGates } from "@/lib/world/factory/diag";
 import { ARROWS, camQuarter, screenDir } from "@/lib/world/factory/facing";
 import { qolToast } from "../ui/notes";
@@ -48,6 +48,9 @@ import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { CoopLayer } from "./CoopLayer";
+// sandbox thế giới mở (Giai đoạn 2 — A2): vệt quặng + máy quay theo khung
+import { SandboxLayer } from "./sandbox/SandboxLayer";
+import { camFocus } from "./sandbox/sandboxState";
 import { FactoryDress, useDressReady } from "./FactoryDress";
 import { LEVEL2_BY_ID } from "@/lib/world/factory/levels2";
 import { buildTerrainChunks, terrainBase, terrainBaseCommon, terrainNeeded, type TerrainSrc } from "./overlays/terrainMesh";
@@ -55,7 +58,7 @@ import { buildTerrainChunks, terrainBase, terrainBaseCommon, terrainNeeded, type
 const GHOST_FAMS: FamKey[] = ["split", "chest", "press", "assemble"];
 /** họ hình bóng ma của công cụ: dựng lệnh đặt của công cụ rồi tra famOf (một ánh xạ với lô vẽ); hầm / cầu (đặt hai đầu) → null */
 function ghostFam(tool: string): FamKey | null {
-  if (tool === "view" || tool === "remove" || tool === "belt" || tool === "tunnel" || tool === "bridge") return null;
+  if (tool === "view" || tool === "remove" || isBeltTool(tool) || tool === "tunnel" || tool === "bridge") return null;
   const c = toolCmd(tool as ToolId, 0, 0, 0);
   if (c.k !== "place") return null;
   return famOf({ id: -1, kind: c.kind, dir: 0, x: 0, y: 0, entry: 0, p0: c.p0 ?? 0, p1: c.p1 ?? 0, seg: -1, locked: false } as MirrorEnt);
@@ -134,6 +137,7 @@ export function FactoryScene() {
       <Batches />
       {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
       <FactoryOverlays />
+      <SandboxLayer />
       {/* co-op: con trỏ / bóng người chơi khác + vùng nhìn (AOI) cho món */}
       <CoopLayer />
       <InputController />
@@ -782,7 +786,7 @@ function BuildCursor() {
     } else if (showHover && h && s.tool !== "view" && s.tool !== "remove") {
       // băng của mình thay được bằng công trình khác (placeAt: gỡ + đặt một bước) — trừ hầm / cầu
       const ok = cellOk(h.x, h.y, s.tool !== "tunnel" && s.tool !== "bridge");
-      if (s.tool === "belt") arrow(h.x, h.y, s.dir, ok);
+      if (isBeltTool(s.tool)) arrow(h.x, h.y, s.dir, ok);
       else {
         // họ hình của công cụ (cùng ánh xạ với lô vẽ — tay gắp / cột / nguồn / máy dán có bóng ma riêng); hầm / cầu: không có
         // khối bóng ma (PlacementGhost của lớp phủ vẽ ô ra hợp lệ)
@@ -957,6 +961,16 @@ function CameraRig() {
       cam.tz = portrait ? 0 : shift * 0.9;
       cam.cur = null;
     }
+    // sandbox: vào thế giới → nhìn bến A; mở rộng vùng xây → giữ chỗ đang nhìn (toạ độ trong khung mới) — chỉ khi bố cục của
+    // khung đó đã tới (đúng W × H)
+    const fc = camFocus.pending;
+    if (fc && fc.W === W && fc.H === H && useFactory.getState().level === "world") {
+      camFocus.pending = null;
+      cam.tx = fc.x + 0.5 - W / 2;
+      cam.tz = fc.y + 0.5 - H / 2;
+      cam.dist = Math.min(fit, fc.dist);
+      cam.cur = null;
+    }
   }, [rev, size.width, size.height]);
   useFrame((_, dt) => {
     // phím / cần trái: di chuyển tâm nhìn theo hướng màn hình
@@ -1102,13 +1116,13 @@ function InputController() {
         anchor = groundAt(e.clientX, e.clientY);
         return;
       }
-      if (s.tool === "belt" && inGrid(c)) {
+      if (isBeltTool(s.tool) && inGrid(c)) {
         mode = "belt";
         cursor.path = beltPath(c!.x, c!.y, c!.x, c!.y, s.dir);
       } else if (s.tool === "remove" && inGrid(c)) {
         mode = "remove";
         cursor.removing = [c!];
-      } else if (s.tool !== "view" && s.tool !== "remove" && s.tool !== "belt" && inGrid(c)) {
+      } else if (s.tool !== "view" && s.tool !== "remove" && !isBeltTool(s.tool) && inGrid(c)) {
         mode = "place";
       } else {
         mode = "view";
@@ -1277,7 +1291,9 @@ export function commitBelt(path: { x: number; y: number; dir: Dir }[]) {
   const ok = g.path.filter((p) => cellOk(p.x, p.y, true));
   // KHÔNG đổi hướng nhớ theo nét kéo (chơi thử A / B: đổi công cụ thấy hướng "tự đặt lại") — nét kéo tự mang hướng của nó
   if (!ok.length) return;
-  issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir })));
+  // băng nhanh (sandbox): p0 = 1 — kéo đè băng thường = nâng cấp
+  const p0 = useFactory.getState().tool === "fastBelt" ? 1 : undefined;
+  issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir, ...(p0 ? { p0 } : {}) })));
 }
 
 /** hành động của tay cầm / phím Space ở ô đang trỏ */
@@ -1285,7 +1301,7 @@ export function actAtCursor() {
   const h = cursor.hover;
   const s = useFactory.getState();
   if (!h || h.x < 0 || h.y < 0 || h.x >= live.W || h.y >= live.H) return;
-  if (s.tool === "belt") commitBelt([{ x: h.x, y: h.y, dir: s.dir }]);
+  if (isBeltTool(s.tool)) commitBelt([{ x: h.x, y: h.y, dir: s.dir }]);
   else if (s.tool === "remove") removeAt([h]);
   else if (s.tool === "view") {
     const e = live.grid.get(h.y * live.W + h.x);

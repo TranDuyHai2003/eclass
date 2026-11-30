@@ -25,7 +25,14 @@ export type ToolId =
   | "pole"
   | "wind"
   | "wheel"
-  | "seal";
+  | "seal"
+  // ── sandbox thế giới mở (Giai đoạn 2 — A2) ──
+  /** băng nhanh (p0 = 1, 400 món / phút) */
+  | "fastBelt"
+  /** máy tách vỏ (đồng sản phẩm: tấm + mảnh) */
+  | "crack"
+  /** máy khoan: nguồn trên ô quặng — món + tốc độ do vỏ sandbox gán theo mỏ (lib/world/factory/world/runtime.ts) */
+  | "drill";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -552,8 +559,17 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
       return { k: "place", x, y, kind: KIND.GEN, dir, p0: GEN_WHEEL };
     case "seal":
       return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.SEAL };
+    case "fastBelt":
+      return { k: "place", x, y, kind: KIND.BELT, dir, p0: 1 };
+    case "crack":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.CRACK };
+    case "drill":
+      // món / tốc độ thật do vỏ sandbox gán (luồng chính không biết ẩn số của mỏ)
+      return { k: "place", x, y, kind: KIND.SOURCE, dir, p0: ITEM.SAND, p1: 60 };
   }
 }
+/** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
+export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt";
 export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);
 
 /**
