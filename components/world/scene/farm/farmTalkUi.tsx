@@ -125,8 +125,11 @@ export function TalkPanel() {
         cur.choices[n - 1].run();
         return;
       }
-      if ((e.key === " " || e.key === "Enter" || e.key.toLowerCase() === "f") && !(tg && tg.tagName === "BUTTON" && e.key !== "f" && e.key !== "F")) {
+      if (e.key === " " || e.key === "Enter" || e.key.toLowerCase() === "f") {
+        // đang chọn (lựa chọn / quà) và tiêu điểm ở một nút trong đó: để nút tự bấm (Space / Enter); còn lại = tiếp
+        if (tg?.closest(".fm-choices, .fm-gift") && e.key.toLowerCase() !== "f") return;
         e.preventDefault();
+        e.stopPropagation();
         advance();
       }
     };

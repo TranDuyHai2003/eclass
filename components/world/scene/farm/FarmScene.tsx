@@ -558,6 +558,8 @@ function farmNearby(p: THREE.Vector3): Nearby | null {
   const vi = useWorld.getState().lang === "vi";
   NEAR.npc = null;
   NEAR.peer = null;
+  // đang mở bảng / hộp thoại: không gợi ý "[F] …" (F đang dùng cho hộp thoại)
+  if (useFarm.getState().panel) return null;
   if (Math.hypot(p.x - GATE.x, p.z - (GATE.z + 0.6)) < 2.2) return { kind: "portal", id: "hub", label: vi ? "Về Quảng trường" : "Back to the Plaza" };
   if (Math.hypot(p.x - SLEEP_AT.x, p.z - SLEEP_AT.z) < 1.9) return { kind: "action", id: "farm:sleep", label: vi ? "Vào nhà ngủ" : "Go to bed" };
   // sạp: Cô Lam đứng sạp → nói chuyện (có lựa chọn Mua bán); vắng → sạp đóng

@@ -188,7 +188,17 @@ export function ToolIcon({ tool, ...p }: P & { tool: Tool }) {
 export function ItemIcon({ item, ...p }: P & { item: string }) {
   if (item === "compost") return <CompostIcon {...p} />;
   const [a, b] = item.split(":");
-  if (a === "seed") return <SeedIcon {...p} />;
-  void b;
+  // hạt giống: túi hạt + nông sản nhỏ ở góc (biết ngay là hạt gì — F2: thư lá / khay đổi đồ chỉ có biểu tượng)
+  if (a === "seed") {
+    const size = p.size ?? 28;
+    return (
+      <span className={p.className} style={{ position: "relative", display: "inline-block", width: size, height: size, flex: "none" }} aria-hidden="true">
+        <SeedIcon size={size} />
+        <span style={{ position: "absolute", right: -size * 0.12, bottom: -size * 0.08, lineHeight: 0 }}>
+          <CropIcon crop={b as CropId} size={Math.round(size * 0.55)} />
+        </span>
+      </span>
+    );
+  }
   return <CropIcon crop={a as CropId} {...p} />;
 }

@@ -88,7 +88,8 @@ const vi = () => useWorld.getState().lang === "vi";
 const turn = new Map<NpcId, number>();
 
 function setTalk(p: Partial<TalkState>) {
-  useVillage.setState((s) => (s.talk ? { talk: { ...s.talk, ...p, seq: s.talk.seq + 1 } } : s));
+  // seq chỉ tăng khi đổi CÂU (chữ chạy lại từ đầu); mở / đóng lựa chọn hay bảng quà không làm chữ chạy lại
+  useVillage.setState((s) => (s.talk ? { talk: { ...s.talk, ...p, seq: s.talk.seq + (p.line ? 1 : 0) } } : s));
 }
 export function openTalk(id: NpcId) {
   if (!VIL.loaded) loadVillage();

@@ -254,6 +254,9 @@ function onMsg(m: { t: string; [k: string]: unknown }) {
       if (useFarm.getState().panel === "trade") useFarm.setState({ panel: null });
       if (why === "far") farmToast("Đứng gần bạn hơn (≤ 8 m) rồi mời đổi đồ.", "Stand closer (within 8 m) to trade.", "info");
       else if (why === "busy") farmToast("Bạn ấy đang đổi đồ với người khác.", "They're trading with someone else.", "info");
+      else if (why === "away") farmToast("Bạn ấy không còn ở làng nữa.", "They're not in the village anymore.", "info");
+      else if (why === "rate") farmToast("Mời chậm lại một chút nhé.", "Wait a moment before asking again.", "info");
+      else if (why === "expired") farmToast("Lời mời đã hết hạn.", "The invitation expired.", "info");
       else if (had && why !== "self") farmToast("Phiên đổi đồ đã dừng.", "The trade was cancelled.", "info");
       return;
     }
