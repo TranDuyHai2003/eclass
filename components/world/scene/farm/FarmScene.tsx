@@ -36,6 +36,7 @@ import { ANIM, FarmFxLayer, FarmLoop, HandTool, KIT_REF, TileMarkers, WET_AT, ac
 import { seasonLut } from "./farmLut";
 import { FARM, LOOK, farmToast, togglePlan, useFarm } from "./farmState";
 import { FarmNpcs } from "./farmNpcs";
+import { FarmHouses } from "./farmHouses";
 import { NPC_LIVE, openTalk } from "./farmTalk";
 import { farmNetMount, tradeAsk, useFarmNet } from "./farmNetClient";
 import { NODES, NPCS, NPC_IDS, type NpcId } from "@/lib/world/farm/farmNpc";
@@ -495,6 +496,7 @@ function KitScene({ quality, ramp }: { quality: string; ramp: THREE.Texture }) {
       {bed.crops && <mesh name="perf:crops" geometry={bed.crops} material={mats.bed} castShadow={quality === "high"} receiveShadow={shadows} />}
       {rotor && <mesh ref={rot} geometry={rotor} material={mats.still} position={[WINDMILL.x + ROTOR_HUB[0], wy + ROTOR_HUB[1], WINDMILL.z + ROTOR_HUB[2]]} castShadow={shadows} />}
       <FarmFxLayer bedMat={mats.bed} />
+      <FarmHouses kit={kit} ramp={ramp} shadows={shadows} />
     </group>
   );
 }

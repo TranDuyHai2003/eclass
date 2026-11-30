@@ -221,6 +221,7 @@ export const LINES: Record<NpcId, NpcLines> = {
     },
     talk: [
       [
+        L("Nhà bà là Nhà Vá Gió trên đồi bắc, đứng trên cà kheo cho gần gió. Cháu ơi, gió ghé hiên nhà, nghe chuông bà biết mùa qua lối nào.", "My home is the Wind-Mended House on the north hill, up on stilts to be closer to the wind. Dear child, when the wind comes to the porch, I hear the chimes and know which path the season took."),
         L("Bà nhớ lời người xưa «Cối quay, nước xuống. Nước xuống, mùa sang.» Cối đứng im, mùa cũng lạc nhịp.", "The old saying goes: 'The mill turns, the water flows. The water flows, the seasons change.' Now the mill stands still, and the seasons have lost their rhythm."),
         L("Ở Bến Mây, mùa dài bảy ngày. Canh ngày mà gieo, kẻo mùa sang lúc cây chưa chín.", "Each season in Ben May lasts seven days. Count the days before you sow, so the season doesn't catch your crops."),
       ],

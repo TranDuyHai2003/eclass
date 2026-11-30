@@ -130,7 +130,7 @@ function FarmNpc({ id }: { id: NpcId }) {
       <Avatar url={worldAsset(def.file)} instance={`npc-farm-${id}`} pose={walk ? "walk" : "idle"} speed={1} npc />
       <mesh rotation-x={-Math.PI / 2} position-y={0.03} renderOrder={1}>
         <circleGeometry args={[0.38, 20]} />
-        <meshBasicMaterial color="#3a3550" transparent opacity={0.22} depthWrite={false} />
+        <meshBasicMaterial color="#3a3550" transparent opacity={0.22} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-4} />
       </mesh>
       {shown && <NpcLabels id={id} />}
     </group>

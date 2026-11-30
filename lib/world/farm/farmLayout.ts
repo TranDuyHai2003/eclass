@@ -38,6 +38,12 @@ export const SPAWN = { x: 4, z: 9.5 } as const;
 /** F1.5: Bảng Việc Làng (mặt bảng hướng ra sân chợ) + Hộp Thư Lá (cạnh ngã ba) — r = hướng mặt trước (0 = +z) */
 export const BOARD = { x: 5.6, z: 7.4, r: 1.25 } as const;
 export const MAILBOX = { x: 5.7, z: 1.9, r: 0.6 } as const;
+/** Nhà Vá Gió (nhà Bà Gió Ngân, sườn đồi bắc — ngoài vùng chơi, nhìn thấy từ ruộng qua ruộng mạ) + nhà chắp vá nhỏ trong làng */
+export const WINDHOUSE = { x: -12, z: -28.5, r: 0.25 } as const;
+export const COTTAGES = [
+  { x: -5.6, z: 16.2, r: Math.PI + 0.3 },
+  { x: 20.8, z: -11.6, r: -1.25 },
+] as const;
 /** chỗ đứng để dùng (trước mặt đạo cụ) */
 export const frontOf = (o: { x: number; z: number; r: number }, d = 1.2) => ({ x: o.x + Math.sin(o.r) * d, z: o.z + Math.cos(o.r) * d });
 /** mặt luống (fk_plot cao 0,12) — cây trồng đặt gốc ở đây */
@@ -264,6 +270,7 @@ export function farmPlaces(): Place[] {
   add("fk_gate", GATE.x, GATE.z);
   add("fk_stall_a", 9.4, 7.2, 0.12);
   add("fk_stall_b", 14.6, 6.8, -0.28);
+  for (const c of COTTAGES) add("fk_cottage", c.x, c.z, c.r);
   for (const [x, z] of [[6.6, 10.6], [11.2, 12.8], [17.4, 10.4], [2.4, 2.0], [5.6, -9.2], [1.6, -12.4]] as const) add("fk_lamp", x, z, 0);
   // bậc + tường
   for (const s of STAIRS) add("fk_stairs", s.x, s.wall + WALL_HALF + STAIR_RUN, 0, 1, s.y0);
@@ -299,7 +306,7 @@ export function farmPlaces(): Place[] {
     ["fk_tree_round", 1.0, -7.6, 0.75],
   ];
   for (const [m, x, z, s] of T) add(m, x, z, x * 0.7, s ?? 1);
-  for (const [x, z, s] of [[-1.5, -21.3, 1], [5.5, -21.6, 1.1], [-25.4, -16, 1], [-25.6, -8, 0.95], [-25.2, -4.5, 0.9], [25.5, -12, 1.05], [25.2, 0.5, 0.9], [-9, -21.6, 1]] as const) add("fk_bamboo", x, z, x, s);
+  for (const [x, z, s] of [[-1.5, -21.3, 1], [5.5, -21.6, 1.1], [-25.4, -16, 1], [-25.6, -8, 0.95], [-25.2, -4.5, 0.9], [25.5, -12, 1.05], [25.2, 0.5, 0.9], [-16.5, -21.7, 1]] as const) add("fk_bamboo", x, z, x, s);
   for (const [x, z] of [[-1.4, -0.4], [6.2, -0.5], [9.6, -0.6], [-6, -9.6], [10, -9.8], [0.6, -14.2], [17.4, 14.6], [10.6, 16.0], [-3.6, 6.0], [22.6, 6.6]] as const) add("fk_bush", x, z, x * 1.3, 0.9 + ((x * 7) % 3) * 0.08);
   for (const [x, z] of [[1.4, 5.8], [7.6, 13.4], [-6.4, 8.2], [5.4, -14.0], [-0.4, -11.6], [16.6, 2.6], [-12.6, 3.4], [19.4, 12.6], [-2.8, -0.2], [12.4, -2.8], [-14.6, -0.6], [8.6, -11.8]] as const) add("fk_flowers", x, z, x, 1);
   // đá ven ao + kênh + thác
@@ -327,6 +334,7 @@ export function farmPlaces(): Place[] {
     const z = BOUNDS.z0 + 1 + fr() * (BOUNDS.z1 - BOUNDS.z0 - 2);
     if (surfaceAt(x, z) !== "grass" || pathK(x, z) > 0.05 || waterAt(x, z) !== null || blockedBase(x, z)) continue;
     if (Math.abs(z - W1) < 1 || Math.abs(z - W2) < 1) continue;
+    if (COTTAGES.some((c) => Math.hypot(x - c.x, z - c.z) < 2.6)) continue;
     nf++;
     add(nf % 4 === 0 ? "fk_bush" : "fk_flowers", x, z, fr() * 6.28, nf % 5 === 0 ? 0.7 + fr() * 0.4 : 0.8 + fr() * 0.5);
   }
@@ -336,6 +344,7 @@ export function farmPlaces(): Place[] {
     const x = TERRAIN.x0 + 4 + r() * (TERRAIN.x1 - TERRAIN.x0 - 8);
     const z = TERRAIN.z0 + 4 + r() * (TERRAIN.z1 - TERRAIN.z0 - 8);
     if (x > BOUNDS.x0 - 1.5 && x < BOUNDS.x1 + 1.5 && z > BOUNDS.z0 - 1.2 && z < BOUNDS.z1 + 1.5) continue;
+    if (Math.hypot(x - WINDHOUSE.x, z - WINDHOUSE.z) < 7) continue;
     const far = Math.max(-z - 23, -x - 28, x - 28, z - 22);
     const kind = r();
     add(kind < 0.84 ? "fk_tree_cone" : kind < 0.96 ? "fk_tree_round" : "fk_tree_sakura", x, z, r() * 6.28, 0.85 + r() * 0.5 + Math.min(0.5, Math.max(0, far) * 0.02));
@@ -354,7 +363,7 @@ export const SOLID_RECTS: Rect[] = [
   { x0: -3.55, x1: -2.45, z0: -8.8, z1: -8.0 },
 ];
 export function solidCircles(places = farmPlaces()): Circle[] {
-  const R: Record<string, number> = { fk_tree_sakura: 0.4, fk_tree_round: 0.4, fk_tree_cone: 0.3, fk_bamboo: 0.75, fk_windmill: 1.1, fk_lamp: 0.28, fk_rock_a: 0.65, fk_scarecrow: 0.2, fk_basket: 0.3, fk_bush: 0.55 };
+  const R: Record<string, number> = { fk_cottage: 1.75, fk_tree_sakura: 0.4, fk_tree_round: 0.4, fk_tree_cone: 0.3, fk_bamboo: 0.75, fk_windmill: 1.1, fk_lamp: 0.28, fk_rock_a: 0.65, fk_scarecrow: 0.2, fk_basket: 0.3, fk_bush: 0.55 };
   const out: Circle[] = [];
   for (const p of places) {
     const r = R[p.m];
