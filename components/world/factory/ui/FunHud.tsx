@@ -15,6 +15,7 @@ import { onFactoryEvent, useFactoryOutput } from "../factoryEvents";
 import { useFactory, type Tool } from "../factoryState";
 import { TOOL_META } from "./toolMeta";
 import { PopStars, useCountUp } from "./juice";
+import { useLaneSlot } from "./Lane";
 
 type Lang = "vi" | "en";
 type Tx = (vi: string, en: string) => string;
@@ -112,10 +113,12 @@ export function UnlockCard({ tools, T, lang, onTry, onClose }: { tools: Tool[]; 
   useEffect(() => {
     if (tools.length) sfx.pickup(true);
   }, [tools]);
+  // UI lượt 4: điện thoại ngang — thẻ vào khe thông tin (cột trái), ô công cụ thành lưới 3 cột, còn lại "+N" (ô hotbar vẫn loé)
+  const { lane, shown: on } = useLaneSlot("unlock", tools.length > 0);
   if (!tools.length) return null;
   const shown = tools.slice(0, 3);
   return (
-    <div className="w-fc__unl" role="status" aria-live="polite">
+    <div className="w-fc__unl" data-lane={lane ? (on ? "on" : "wait") : undefined} data-label-avoid role="status" aria-live="polite">
       <span className="w-fc__unltag">{tools.length > 1 ? T("Công cụ mới", "New tools") : T("Công cụ mới", "New tool")}</span>
       <div className="w-fc__unlrow">
         {shown.map((t) => {
@@ -130,6 +133,11 @@ export function UnlockCard({ tools, T, lang, onTry, onClose }: { tools: Tool[]; 
             </button>
           );
         })}
+        {tools.length > shown.length && (
+          <span className="w-fc__unlmore" title={tools.slice(3).map((t) => (lang === "vi" ? TOOL_META[t].vi : TOOL_META[t].en)).join(" · ")}>
+            +{tools.length - shown.length}
+          </span>
+        )}
       </div>
       <button type="button" className="w-fc__unlx" onClick={onClose} aria-label={T("Đóng", "Close")}>
         <X size={16} />

@@ -6,7 +6,7 @@
  *  • B1Panel: Cảnh báo · Thời tiết (dự báo xác suất, triều, Brier, tin dự báo, bảo hiểm) · Thị trường (giá khớp, lịch sử, kho bến,
  *    giá sàn / giữ hàng, gói thầu nộp giá kín) · Nhiễu (bản đồ nhiệt chunk, tổ, mây, tháp, sổ bảo toàn, đội ổn định) · Đối thủ.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import { AlertTriangle, AudioLines, CloudLightning, CloudSun, Gavel, Landmark, Radar, ShieldHalf, Store, Sun, ThermometerSun, Waves, Wind, Wrench, X } from "lucide-react";
 import { ITEMS, TPS, type L2 } from "@/lib/world/factory/defs";
@@ -14,6 +14,7 @@ import type { B1Alert, B1View } from "@/lib/world/factory/world/reactive";
 import { WS_NAME } from "@/lib/world/factory/world/weather";
 import { UNIT_DEF } from "@/lib/world/factory/world/swarm";
 import { useSandbox, worldOp } from "./sandboxState";
+import { useLaneSlot } from "../ui/Lane";
 import "./b1.css";
 
 type Tx = (vi: string, en: string) => string;
@@ -76,9 +77,42 @@ export function B1Alerts({ T, lang }: { T: Tx; lang: Lang }) {
   const v = useSandbox((s) => s.stats?.b1);
   const panel = useSandbox((s) => s.panel);
   const [hidden, setHidden] = useState<number[]>([]);
-  if (!v || panel) return null;
-  const list = v.alerts.filter((a) => LOSS_KINDS.has(a.kind) && a.seat === 1 && a.eta > v.t - 10 * TPS && !hidden.includes(a.id)).slice(-3);
-  if (!list.length) return null;
+  const [page, setPage] = useState(0);
+  const list = !v || panel ? [] : v.alerts.filter((a) => LOSS_KINDS.has(a.kind) && a.seat === 1 && a.eta > v.t - 10 * TPS && !hidden.includes(a.id)).slice(-3);
+  // UI lượt 4 — điện thoại ngang: cảnh báo vào khe thông tin (cột trái), MỘT thẻ (gấp nhất trước) + nút lật "1/3 ▸" thay vì 3 dải chồng
+  // lên thanh thế giới mở / hotbar
+  const { lane, shown } = useLaneSlot("alert", list.length > 0);
+  if (!v || !list.length) return null;
+  if (lane) {
+    const sorted = [...list].sort((a, b) => a.eta - b.eta);
+    const a = sorted[page % sorted.length];
+    const left = a.eta - v.t;
+    return (
+      <div className="w-b1__alerts is-lane" data-lane={shown ? "on" : "wait"} data-label-avoid role="status" aria-live="polite">
+        <div key={a.id} className={`w-b1__alert w-fc__glass ${a.obs ? "is-obs" : ""} k-${a.kind}`}>
+          <header className="w-b1__ah">
+            {createElement(iconOf(a.kind), { size: 17, "aria-hidden": true })}
+            <span>{T("Cảnh báo", "Alert")}</span>
+            <b className="w-b1__eta" title={T("Còn bao lâu", "Time until impact")}>
+              {left > 0 ? fmtT(left) : T("đang diễn ra", "now")}
+            </b>
+            {sorted.length > 1 && (
+              <button type="button" className="w-b1__pg" onClick={() => setPage((p) => (p + 1) % sorted.length)} aria-label={T("Cảnh báo kế", "Next alert")}>
+                {(page % sorted.length) + 1}/{sorted.length} ▸
+              </button>
+            )}
+            <button type="button" className="w-b1__x" onClick={() => setHidden((h) => [...h, a.id])} aria-label={T("Ẩn cảnh báo", "Hide alert")}>
+              <X size={14} />
+            </button>
+          </header>
+          <p>
+            {tx(a.msg, lang)}
+            {a.obs && <em> {T("(Hoà bình: chỉ quan sát)", "(Peaceful: observe only)")}</em>}
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="w-b1__alerts" role="status" aria-live="polite">
       {list.map((a) => {

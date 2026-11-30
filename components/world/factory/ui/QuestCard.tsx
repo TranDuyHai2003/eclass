@@ -64,8 +64,12 @@ export function QuestCard({ title, q, lang, cur, levelNo, onPick, onLater, T }: 
             {T("Dự đoán", "Predict")}
           </span>
           <span className="w-qc__sub">
-            {levelNo ? `${T("Màn", "Level")} ${String(levelNo).padStart(2, "0")} · ` : ""}
-            {T("trước khi chấm", "before grading")}
+            {levelNo ? `${T("Màn", "Level")} ${String(levelNo).padStart(2, "0")}` : ""}
+            {/* điện thoại ngang: bỏ vế sau (trước: "MÀN 08 · TRƯỚC …" rút gọn ở 667 px) */}
+            <span className="w-qc__subx">
+              {levelNo ? " · " : ""}
+              {T("trước khi chấm", "before grading")}
+            </span>
           </span>
         </header>
         <p ref={txt} className="w-qc__q" id="w-qc-q">

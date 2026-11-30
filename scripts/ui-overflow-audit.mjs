@@ -393,7 +393,7 @@ const PRESETS = {
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
     order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "pad-quest", "pad-quest-a",
       "l22", "dock", "water", "l23", "signal", "unlock4", "l24", "barge", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
-      "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "term-map", "term-board", "term-b1"],
+      "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "lane-q", "lane-pin", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
       if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -409,9 +409,11 @@ const PRESETS = {
       F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view' });
       for (let i = 0; i < 20 && document.querySelector('.w-lm, .w-term.is-out'); i++) ${wait(50)}`,
     states: (() => {
+      // băng rôn chương của thế giới (.w-chap) hiện khi sang đảo mới — đợi tắt (UI lượt 4: thẻ dự đoán đợi băng rôn tắt mới vào)
+      const chap = `for (let i = 0; i < 40 && document.querySelector('.w-chap'); i++) ${wait(200)}`;
       const lvl = (n) => `const F = window.__factory; if (F.useFactory.getState().level !== F.ORDER[${n - 1}]) { F.loadLevel(F.ORDER[${n - 1}]); ${wait(2500)} }
-        F.useFactory.setState({ predictOpen: true });`;
-      const world = `const F = window.__factory; if (F.useFactory.getState().level !== F.WORLD_ID) { F.loadLevel(F.WORLD_ID); ${wait(4000)} }`;
+        ${chap} F.useFactory.setState({ predictOpen: true }); ${wait(150)}`;
+      const world = `const F = window.__factory; if (F.useFactory.getState().level !== F.WORLD_ID) { F.loadLevel(F.WORLD_ID); ${wait(4000)} } ${chap}`;
       // giữ số liệu thế giới mở đã tiêm (Worker ghi đè mỗi lần gửi số liệu) — reset gỡ
       const inject = (fn) => `const S = F.useSandbox; const inj = () => { const st = S.getState().stats; if (!st || st.__inj) return; S.setState({ stats: Object.assign((${fn})(st), { __inj: 1 }) }); };
         window.__sbInj?.(); window.__sbInj = S.subscribe(inj); inj(); ${wait(300)} if (!S.getState().stats?.__inj) return 'no world stats';`;
@@ -495,6 +497,12 @@ const PRESETS = {
           const act = src.slice(0, 3).map((o, i) => ({ ...o, id: 8800 + i, at: t, due: t + 20 * 60 * 60 * (i + 1), base: 0, winAt: t, wins: [], got: 7 + i * 5, state: 'open' })); return { ...st, active: [...act, ...st.active] }; }`);
       st["world-long"] = world + longC;
       st["world-board"] = world + longC + ` F.openTerm('board');`;
+      // UI lượt 4 — khe thông tin (điện thoại ngang): cảnh báo B1 + thẻ hướng dẫn + thẻ công trình cùng lúc → chỉ thẻ công trình hiện,
+      // hai lớp kia thành tab chờ; "lane-pin": bấm tab Cảnh báo → cảnh báo lên khe, thẻ công trình thành tab
+      const laneQ = world + b1 + ` const e = [...F.live.byId.values()].find((e) => !e.locked) ?? [...F.live.byId.values()][0]; if (!e) return 'no ent'; F.useFactory.setState({ selected: e.id }); ${wait(400)}`;
+      st["lane-q"] = laneQ;
+      st["lane-pin"] = laneQ + ` const t = document.querySelector('.w-lane__tab.k-alert'); if (!t) return { note: 'khe tắt (không phải điện thoại ngang)' }; t.click(); ${wait(400)}
+        if (!document.querySelector('.w-b1__alerts.is-lane[data-lane="on"]')) return { err: 'bấm tab Cảnh báo: cảnh báo không lên khe', note: 'lane' }; return { note: 'khe: tab Cảnh báo → cảnh báo lên khe' };`;
       // nhiều toast chồng nhau (5 cái, có cái dài) trên màn có thẻ dự đoán
       st.toasts =
         lvl(8) +

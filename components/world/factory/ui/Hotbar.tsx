@@ -9,6 +9,8 @@ import { ITEMS } from "@/lib/world/factory/defs";
 import { sfx } from "@/lib/world/sfx";
 import { useFactory, type Tool } from "../factoryState";
 import { TOOL_META } from "./toolMeta";
+import { safeInsets } from "./anchor";
+import { wheelRows } from "./laneLogic";
 
 export type Slot = { id: string; tools: Tool[]; vi?: string; en?: string };
 type Lang = "vi" | "en";
@@ -145,7 +147,7 @@ export function Hotbar({
 /** bánh xe loại: các loại xoè thành cung phía trên ô của nhóm (điện thoại: một hàng); chạm ngoài để đóng */
 function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; lang: Lang; onPick: (t: Tool) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number; bx: number; W: number; row: boolean; up: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; bx: number; W: number; row: boolean; up: number; lo: number; hi: number } | null>(null);
   useLayoutEffect(() => {
     const el = document.querySelector<HTMLElement>(`.w-hb__slot[data-tools="${slot.tools.join(" ")}"]`);
     const bar = box.current?.parentElement;
@@ -157,7 +159,14 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
     const row = window.innerHeight < 501 || window.innerWidth < 641;
     const acts = document.querySelector(".w-fc__acts")?.getBoundingClientRect();
     const up = acts && acts.bottom <= r.top + 4 && acts.top < r.top ? r.top - acts.top : 0;
-    setPos({ x: r.left + r.width / 2 - b.left, y: r.top - b.top, bx: b.left, W: window.innerWidth, row, up });
+    // UI lượt 4: hàng ô nằm giữa mép an toàn trái và cụm thao tác bên phải (điện thoại ngang: cụm cao ngang hàng ô — trước: ô "Kho"
+    // đè cụm thao tác 54 px ở 667 px)
+    const W = window.innerWidth;
+    const sa = safeInsets();
+    const lo = Math.max(12, sa.l);
+    let hi = W - Math.max(12, sa.r);
+    if (acts && !up && acts.top < r.top - 14 && acts.left > r.left) hi = Math.min(hi, acts.left - 8);
+    setPos({ x: r.left + r.width / 2 - b.left, y: r.top - b.top, bx: b.left, W, row, up, lo, hi });
   }, [slot]);
   useEffect(() => {
     const h = (e: PointerEvent) => {
@@ -181,37 +190,14 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
   const R = Math.max(n <= 2 ? 62 : n <= 3 ? 72 : 86, (maxW + 8) / (2 * Math.sin(step / 2)));
   const pts =
     pos?.row && ws
-      ? (() => {
-          // xếp hàng; không vừa bề ngang màn thì xuống thêm hàng (hàng trên cùng xa hotbar nhất)
-          const gap = 6;
-          const avail = pos.W - 16;
-          const rows: number[][] = [[]];
-          let wRow = 0;
-          ws.forEach((w, k) => {
-            if (rows[rows.length - 1].length && wRow + gap + w > avail) {
-              rows.push([]);
-              wRow = 0;
-            }
-            rows[rows.length - 1].push(k);
-            wRow += (rows[rows.length - 1].length > 1 ? gap : 0) + w;
-          });
-          const out: { dx: number; dy: number }[] = new Array(n);
-          rows.forEach((ks, ri) => {
-            const total = ks.reduce((a, k) => a + ws[k], 0) + gap * (ks.length - 1);
-            let x = -total / 2;
-            for (const k of ks) {
-              out[k] = { dx: x + ws[k] / 2, dy: -36 - pos.up - (rows.length - 1 - ri) * 60 };
-              x += ws[k] + gap;
-            }
-          });
-          return out;
-        })()
+      ? // xếp hàng trong [lo, hi]; không vừa thì xuống thêm hàng (hàng trên cùng xa hotbar nhất) — laneLogic.wheelRows (có test)
+        wheelRows(ws, pos.bx + pos.x, pos.lo, pos.hi).map((p) => ({ dx: p.x - pos.bx - pos.x, dy: -36 - pos.up - p.row * 60 }))
       : slot.tools.map((_, k) => {
           const a = ((-90 - span / 2 + (n === 1 ? span / 2 : (span * k) / (n - 1))) * Math.PI) / 180;
           return { dx: Math.cos(a) * R, dy: Math.sin(a) * R - 8 };
         });
-  // giữ trong màn hình: dời CẢ cung (dời từng ô làm các ô dồn vào nhau)
-  if (pos && ws) {
+  // giữ trong màn hình: dời CẢ cung (dời từng ô làm các ô dồn vào nhau) — hàng (điện thoại) đã kẹp trong wheelRows
+  if (pos && ws && !pos.row) {
     const lo = Math.min(...pts.map((p, k) => pos.bx + pos.x + p.dx - ws[k] / 2));
     const hi = Math.max(...pts.map((p, k) => pos.bx + pos.x + p.dx + ws[k] / 2));
     const shift = lo < 8 ? 8 - lo : hi > pos.W - 8 ? pos.W - 8 - hi : 0;

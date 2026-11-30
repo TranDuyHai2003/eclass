@@ -235,7 +235,9 @@ export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang;
               {detailSub}
             </small>
           </span>
-          <button type="button" className="w-lm__go" data-padfirst disabled={!selOpen} onClick={() => play(sel)}>
+          {/* chặng khoá: nút vẫn bấm / tới được bằng tay cầm (aria-disabled) — bấm thì rung chặng + báo lý do (UI lượt 4: trước `disabled` làm
+              tay cầm kẹt ở hàng chặng khoá dưới, D↓ không tới được nút) */}
+          <button type="button" className={`w-lm__go ${selOpen ? "" : "is-off"}`} data-padfirst aria-disabled={!selOpen || undefined} onClick={() => play(sel)}>
             {sel === level ? T("Chơi tiếp", "Resume") : T("Vào", "Play")} <ArrowRight size={17} />
           </button>
         </footer>
