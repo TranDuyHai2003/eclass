@@ -105,6 +105,16 @@ export interface DressPlan {
   blockProps: PropPlace[];
   /** lan can mép bậc (mẫu `railing`, A1) — sát mép ô CAO, không chặn ô / luật */
   rails: PropPlace[];
+  /** A1b: gờ thép mép sân (cạnh ô đất kề nước / ngoài lưới) — chỉ hình */
+  kerbs: Kerb[];
+  /** A1b: mốc ven bờ (hải đăng, tháp nước / giàn ăng-ten, phao tiêu) — mẫu Blender thay khối thủ tục */
+  landmarks: PropPlace[];
+}
+export interface Kerb {
+  cx: number;
+  cy: number;
+  d: number;
+  y: number;
 }
 
 const DX = [1, 0, -1, 0];
@@ -480,6 +490,16 @@ export const PROP_R: Record<string, number> = {
   shrub: 0.4,
   rockSet: 0.85,
   railing: 0,
+  // A1b — khung cảnh công nghiệp (mẫu Blender kiểu AIC)
+  lightMast: 0.3,
+  cableTray: 0.5,
+  powerCabinet: 0.42,
+  pipeRun: 0.55,
+  antennaMast: 0.75,
+  containerStack: 0.8,
+  lighthouse: 0.8,
+  waterTower: 0.8,
+  navBuoy: 0.4,
 };
 
 type Side = 0 | 1 | 2 | 3; // N, E, S, W
@@ -528,9 +548,32 @@ export function planProps(src: DressSrc): PropPlace[] {
   /** độ lệch yaw để +X của mẫu chạy DỌC cạnh (mặc định +X hướng ra biển) */
   const along = (_sd: Side) => Math.PI / 2;
   const lvl = src.level;
+  /**
+   * A1b — khung cảnh công nghiệp dọc chu vi (mẫu Blender kiểu AIC). Khối CAO (container, giàn ăng-ten) chỉ ở bờ Bắc (xa máy quay);
+   * cột đèn pha ở bờ Đông / Tây sát góc Bắc; vật THẤP (máng cáp, giá ống, tủ điện) dọc Đông / Tây. Bờ Nam (gần máy quay) không có.
+   * Thưa theo cỡ bản đồ; mọi thứ qua `put` (tránh cửa eo, chồng lấn, giữ ngoài lưới).
+   */
+  const industry = (isl: IslandId) => {
+    if (isl === "binhLuu") {
+      if (W >= 12) put("containerStack", 0, W * 0.64, 0.86, along(0), 0.95);
+      if (W >= 24) put("containerStack", 0, W * 0.8, 0.86, along(0) + Math.PI, 0.85);
+    }
+    for (const sd of [1, 3] as Side[]) {
+      const n = sideLen(sd);
+      put("lightMast", sd, n * 0.1, 0.42, along(sd));
+      if (n >= 10) put("lightMast", sd, n * 0.45, 0.42, along(sd));
+      put("powerCabinet", sd, n * 0.2, 0.5, along(sd));
+      // máng cáp / giá ống: đoạn 2 ô nối liền (sát lưới, thấp)
+      const run = isl === "binhLuu" ? (sd === 1 ? "cableTray" : "pipeRun") : sd === 1 ? "pipeRun" : "cableTray";
+      const len = Math.min(3, Math.floor(n / 8));
+      for (let i = 0; i < len; i++) put(run, sd, n * 0.36 + 1 + i * 2, run === "cableTray" ? 0.52 : 0.6, along(sd));
+    }
+  };
   if (src.island === "binhLuu") {
     // Bắc: cẩu cổng ngoài nước (cần dọc bờ, không vươn vào sân), cây + bụi
     if (W >= 16) put("harbourCrane", 0, W * 0.3, 2.85, -Math.PI / 2, 1, true);
+    // A1b: bãi container + cột đèn pha + tủ điện / máng cáp / giá ống (khung cảnh cảng công nghiệp) — đặt TRƯỚC cây để giữ chỗ
+    industry(src.island);
     for (const f of [0.08, 0.52, 0.68, 0.9]) {
       put("treeA", 0, W * f + jit(0.6), 0.85, rnd() * 6.28, 0.95 + rnd() * 0.35);
       put("shrub", 0, W * f + 1.1 + jit(0.4), 1.15, rnd() * 6.28, 0.8 + rnd() * 0.4);
@@ -562,6 +605,7 @@ export function planProps(src: DressSrc): PropPlace[] {
   } else {
     // Eo Bậc Đá — Bắc: lán trực, cờ đo gió, cây gió, bụi rêu
     put("hut", 0, W * 0.2, 0.98, -Math.PI);
+    industry(src.island);
     for (const f of [0.42, 0.62, 0.86]) put("windFlag", 0, W * f + jit(0.5), 1.2, 0);
     // thông dáng gió (A1: mẫu riêng của đảo đá — ngả theo gió Tây → Đông)
     for (const f of [0.05, 0.33, 0.55, 0.74, 0.95]) put("pineB", 0, W * f + jit(0.5), 0.85, jit(0.5), 0.8 + rnd() * 0.3);
@@ -704,6 +748,45 @@ export function planRails(src: DressSrc, walls: WallPiece[]): PropPlace[] {
   return out;
 }
 
+/**
+ * A1b — gờ thép mép sân: mọi cạnh của ô ĐẤT kề nước / ngoài lưới (mép sân xây được), cao theo mặt ô. Chỉ hình (sát mép, trong ô,
+ * dày 0,06 ô) — đi cùng dải LED + mũ gờ tô trong shader sàn.
+ */
+export function planKerbs(src: DressSrc): Kerb[] {
+  const k = cellKit(src);
+  const out: Kerb[] = [];
+  for (let y = 0; y < k.H; y++)
+    for (let x = 0; x < k.W; x++) {
+      const c = y * k.W + x;
+      if (!src.land[c]) continue;
+      const t = k.top(c);
+      if (t === null) continue;
+      for (let d = 0; d < 4; d++) {
+        const nx = x + DX[d];
+        const ny = y + DY[d];
+        if (k.inside(nx, ny) && !k.isWater(ny * k.W + nx)) continue;
+        out.push({ cx: x, cy: y, d, y: t });
+      }
+    }
+  return out;
+}
+
+/**
+ * A1b — mốc ven bờ (mẫu Blender thay khối thủ tục của FactoryScene.decoGeo): hải đăng góc Tây Bắc, tháp nước (Bình Lưu) / giàn
+ * ăng-ten (Bậc Đá) góc Đông Bắc, hai phao tiêu ngoài nước. Toạ độ khớp chỗ cũ để bố cục không đổi.
+ */
+export function planLandmarks(src: DressSrc): PropPlace[] {
+  const { W, H } = src;
+  const ex = W / 2 + 1.3;
+  const ez = H / 2 + 1.3;
+  // góc chéo cách lưới ~1,84 m — đã quá đường nước (1,55): móng đứng trong nước nông, mặt móng nhô trên mặt biển
+  const y = SEA_Y + 0.02;
+  const out: PropPlace[] = [{ id: "lighthouse", x: -ex, y, z: -ez, yaw: Math.PI * 0.75, s: 0.95 }];
+  out.push(src.island === "binhLuu" ? { id: "waterTower", x: ex, y, z: -ez, yaw: Math.PI * 0.25, s: 0.95 } : { id: "antennaMast", x: ex, y, z: -ez, yaw: -Math.PI / 4, s: 0.9 });
+  out.push({ id: "navBuoy", x: W / 2 + 4.5, y: SEA_Y, z: -H / 4, yaw: 0.3, s: 1 }, { id: "navBuoy", x: -W / 2 - 4.2, y: SEA_Y, z: H / 4, yaw: 1.1, s: 0.9 });
+  return out;
+}
+
 export function planDress(src: DressSrc): DressPlan {
   const pads = planPads(src);
   const walls = planWalls(src);
@@ -719,10 +802,65 @@ export function planDress(src: DressSrc): DressPlan {
     props: planProps(src),
     blockProps: planBlockProps(src),
     rails: planRails(src, walls),
+    kerbs: planKerbs(src),
+    landmarks: planLandmarks(src),
   };
 }
 
 // ───────────── hình ─────────────
+
+/**
+ * A1b — gờ thép mép sân (một hình gộp màu đỉnh): mỗi cạnh một thanh dày 0,06 ô, nhô 0,045 trên mặt ô, mặt ngoài kéo xuống 0,1 (che
+ * mép bãi cát); mặt trên thép tối, vát trong sáng (bắt nắng), mặt ngoài kem. Nối liền ở góc (thanh dài thêm nửa bề dày).
+ */
+export function kerbGeo(kerbs: Kerb[], W: number, H: number) {
+  if (!kerbs.length) return null;
+  const T = 0.06;
+  const UP = 0.045;
+  const DN = 0.1;
+  const top = new THREE.Color("#4b545e");
+  const lip = new THREE.Color("#8f9aa3");
+  const face = new THREE.Color("#d5ccb8");
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const quad = (p: number[][], n: number[], c: THREE.Color) => {
+    // thứ tự đỉnh theo pháp tuyến (mặt trước ngược chiều kim đồng hồ khi nhìn từ phía n)
+    const a = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
+    const b = [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]];
+    const cr = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const ord = cr[0] * n[0] + cr[1] * n[1] + cr[2] * n[2] >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+    for (const i of ord) {
+      pos.push(...p[i]);
+      nor.push(...n);
+      col.push(c.r, c.g, c.b);
+    }
+  };
+  for (const k of kerbs) {
+    // hệ ô: u = pháp tuyến ra ngoài (d), v = dọc cạnh
+    const ux = DX[k.d];
+    const uz = DY[k.d];
+    const vx = -uz;
+    const vz = ux;
+    const cx = k.cx + 0.5 - W / 2;
+    const cz = k.cy + 0.5 - H / 2;
+    const P = (u: number, v: number, y: number) => [cx + ux * u + vx * v, k.y + y, cz + uz * u + vz * v];
+    const o = 0.5;
+    const i = 0.5 - T;
+    const L = 0.5 + T * 0.5;
+    // mặt trên (thép tối) + vát trong (dải sáng mảnh) + mặt trong + mặt ngoài
+    quad([P(i + 0.012, -L, UP), P(o, -L, UP), P(o, L, UP), P(i + 0.012, L, UP)], [0, 1, 0], top);
+    quad([P(i, -L, UP - 0.012), P(i + 0.012, -L, UP), P(i + 0.012, L, UP), P(i, L, UP - 0.012)], [-ux * 0.7, 0.7, -uz * 0.7], lip);
+    quad([P(i, L, -0.002), P(i, L, UP - 0.012), P(i, -L, UP - 0.012), P(i, -L, -0.002)], [-ux, 0, -uz], top);
+    quad([P(o, -L, -DN), P(o, -L, UP), P(o, L, UP), P(o, L, -DN)].reverse(), [ux, 0, uz], face);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
+}
 
 /** cột basalt lục giác: cao 1 (đáy y = 0), bán kính đỉnh 1, mép trên vát; màu đỉnh: mặt trên sáng, vách tối dần xuống chân */
 export function columnGeo() {

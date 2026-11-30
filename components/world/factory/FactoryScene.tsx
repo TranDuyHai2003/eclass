@@ -30,6 +30,7 @@ import {
   pickGround,
   setTerrain,
   applyIslandLook,
+  setA1bLook,
   floorMaterial,
   grassGeo,
   grassMaterial,
@@ -175,7 +176,9 @@ function Ocean() {
 // ───────────── look: đảo, đèn, bóng, tiêu điểm (Giai đoạn 1 — hình ảnh) ─────────────
 
 /** đảo ép bằng móc dev (`__factoryRender.island`) — null = theo màn */
-const useLookDev = create<{ island: IslandId | null; lut: boolean }>(() => ({ island: null, lut: true }));
+const useLookDev = create<{ island: IslandId | null; lut: boolean; ao: boolean }>(() => ({ island: null, lut: true, ao: true }));
+/** A1b: AO rẻ trong SceneAtmos — bán kính 0,55 m (khe máy / chân băng / mép gờ), tắt dần sau 60 m */
+const AO_LOOK = { radius: 0.55, strength: 0.75, far: 60 };
 /** bậc chất lượng → shadow map: "low" (điện thoại) không có (bóng giả trên sàn), "mid" 1024², "high" 2048² */
 const SHADOW_MAP: Record<string, number> = { low: 0, mid: 1024, high: 2048 };
 /** trạng thái look đọc trong useFrame của các thành phần khác */
@@ -206,22 +209,28 @@ function FactoryLookDriver() {
     [occ],
   );
   // bảng màu đảo: uniform + màu đỉnh mẫu Blender + sương / chỉnh màu (kẹp sương trên sân xây)
+  // A1b: bảng sáng mới (móc dev so sánh `__factoryDress.setState({ a1b: false })` → bảng A1)
+  const a1b = useDressReady((s) => s.a1b && !s.legacy);
   useEffect(() => {
     look.island = island;
+    setA1bLook(a1b);
     applyIslandLook(island);
     if (factoryModels.set) setIsland(factoryModels.set, island);
-  }, [island]);
+  }, [island, a1b]);
   // LUT 3D theo đảo (factoryLut.ts) ở bậc ≥ mid; điện thoại giữ chỉnh tham số (RESEARCH_RENDER_CODEX §4.6). Móc dev: __factoryLut(false)
   const quality = useWorld((s) => s.quality);
   const lutDev = useLookDev((s) => s.lut);
+  const aoDev = useLookDev((s) => s.ao);
   useEffect(() => {
     const L = ISLANDS[island];
     setAtmosOverride({
       fog: { sun: L.sun, away: L.fogAway, sunward: L.fogSun, sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5, yard: { hx: live.W / 2 + 1.5, hz: live.H / 2 + 1.5, cap: 0.1 } },
       grade: L.grade,
       lut: quality !== "low" && lutDev ? islandLut(island, L) : null,
+      // A1b: AO rẻ từ depth (SceneAtmos) — chỉ bậc high; móc dev __factoryAo(false)
+      ao: quality === "high" && a1b && aoDev ? AO_LOOK : null,
     });
-  }, [island, rev, quality, lutDev]);
+  }, [island, rev, quality, lutDev, a1b, aoDev]);
   // texture chiếm chỗ + cao độ bậc: dựng lại theo bố cục
   useLayoutEffect(() => {
     const ts = terrainSrc();
@@ -277,6 +286,8 @@ const _u = new THREE.Vector3();
 function FactoryLights() {
   const island = useIsland();
   const quality = useWorld((s) => s.quality);
+  // A1b: bảng sáng đổi theo móc so sánh (ISLANDS sửa tại chỗ bởi setA1bLook) → vẽ lại đèn
+  useDressReady((s) => s.a1b && !s.legacy);
   const L = ISLANDS[island];
   const size = SHADOW_MAP[quality] ?? 0;
   const key = useRef<THREE.DirectionalLight>(null);
@@ -477,7 +488,9 @@ function Island() {
   useEffect(() => () => [mat, shoreMat, grassMat, decoMat].forEach((m) => m.dispose()), [mat, shoreMat, grassMat, decoMat]);
   const shore = useMemo(() => shoreRingGeo(W, H), [W, H]);
   // đá chắn sóng: khi có đạo cụ GLB thì dùng cụm đá Blender `rockSet` (dressPlan.planProps) — bỏ đá đa diện thủ tục
-  const deco = useMemo(() => decoGeo(W, H, false, !propsReady), [W, H, propsReady]);
+  // A1b: hải đăng / tháp nước / phao thủ tục → mẫu Blender (dressPlan.planLandmarks) khi GLB đạo cụ có đủ
+  const landmarks = useDressReady((s) => s.landmarks && s.a1b && !s.off && !s.legacy);
+  const deco = useMemo(() => decoGeo(W, H, false, !propsReady, !landmarks), [W, H, propsReady, landmarks]);
   // cây thủ tục cũ: chỉ khi chưa có cây mẫu (factory_props.glb) — dự phòng khi thiếu / lỗi GLB
   const trees = useMemo(() => decoGeo(W, H, true), [W, H]);
   useEffect(() => () => [shore, deco, trees].forEach((g) => g.dispose()), [shore, deco, trees]);
@@ -516,7 +529,7 @@ function Island() {
 }
 
 /** trang trí ven bờ (một lệnh vẽ): hải đăng, tháp nước gốm, đá kè, phao — `trees` = chỉ cây tán bè (dự phòng khi chưa có cây mẫu) */
-function decoGeo(W: number, H: number, trees: boolean, rocks = true) {
+function decoGeo(W: number, H: number, trees: boolean, rocks = true, landmarks = true) {
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
     const ng = g.index ? g.toNonIndexed() : g;
@@ -545,6 +558,7 @@ function decoGeo(W: number, H: number, trees: boolean, rocks = true) {
     return mergeAll(parts);
   }
   // hải đăng (góc tây bắc — phía xa máy quay)
+  if (landmarks) {
   add(new THREE.CylinderGeometry(0.3, 0.42, 2.2, 10), "#f4efe6", -ex, 0.95, -ez);
   add(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 10), "#c8573f", -ex, 0.6, -ez);
   add(new THREE.CylinderGeometry(0.33, 0.33, 0.3, 10), "#c8573f", -ex, 1.5, -ez);
@@ -560,6 +574,7 @@ function decoGeo(W: number, H: number, trees: boolean, rocks = true) {
     add(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), "#566079", ex + dx, 0.6, -ez + dz);
   add(new THREE.SphereGeometry(0.52, 14, 10), "#3fa7b5", ex, 1.6, -ez);
   add(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 8), "#2c7f8c", ex, 2.18, -ez);
+  }
   // kè đá chắn sóng ở mép tây / đông: cụm đá dẹt chìm nửa trong nước (không còn "chấm" đá rời lơ lửng) — dự phòng khi thiếu GLB
   if (rocks)
   for (let k = 0; k < H; k += 3)
@@ -573,8 +588,11 @@ function decoGeo(W: number, H: number, trees: boolean, rocks = true) {
       add(new THREE.DodecahedronGeometry(0.3, 0).scale(1.2, 0.6, 1.2).rotateY(k * 1.3), "#828891", x + sx * 0.45, -0.3, z + 0.4);
     }
   // phao
-  add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ff7a6b", W / 2 + 4.5, -0.2, -H / 4);
-  add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ffd27a", -W / 2 - 4.2, -0.2, H / 4);
+  if (landmarks) {
+    add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ff7a6b", W / 2 + 4.5, -0.2, -H / 4);
+    add(new THREE.CylinderGeometry(0.22, 0.26, 0.3, 10), "#ffd27a", -W / 2 - 4.2, -0.2, H / 4);
+  }
+  if (!parts.length) add(new THREE.BoxGeometry(0.001, 0.001, 0.001), "#000000", 0, -5, 0);
   const g = mergeAll(parts);
   return g;
 }
@@ -1322,6 +1340,8 @@ function DevHooks() {
     w.__factoryCam = cam;
     /** so trước / sau A1: tắt LUT 3D (về chỉnh tham số) · bật lại */
     w.__factoryLut = (on: boolean) => useLookDev.setState({ lut: on });
+    w.__factoryAo = (on: boolean) => useLookDev.setState({ ao: on });
+    w.__factoryLookU = lookU;
     /** cache shadow map: { frames, updates } từ lần gọi trước (reset), `always` = vẽ lại mỗi khung như trước A1 (so sánh) */
     w.__factoryShadow = (always?: boolean) => {
       const r = { ...shStat };

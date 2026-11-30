@@ -51,6 +51,11 @@ export type SceneLook = {
    * + chỉnh chọn dải màu). Chỉ cảnh tự dựng (nhà máy, bậc chất lượng ≥ mid) — điện thoại giữ chỉnh tham số.
    */
   lut?: Data3DTexture | null;
+  /**
+   * AO rẻ từ depth trong pass SceneAtmos (A1b — nhà máy bậc high): bán kính thế giới (m), cường độ (0…1), cự ly tắt dần (m).
+   * Thay N8AO (quá đắt trên iGPU) — xem PLAN.md "A1b".
+   */
+  ao?: { radius: number; strength: number; far?: number } | null;
 };
 
 const LOOKS: Partial<Record<SceneId, SceneLook>> = {

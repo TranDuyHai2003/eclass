@@ -851,3 +851,83 @@ Lệnh vẽ giảm 4–8 ở mọi màn nhờ cache bóng (đo khi sim chạy; �
 - ✗ Lan can đặt theo bậc KHOÁ của bản đồ — cầu người chơi tự xây từ ô bậc ≥ 1 qua nước sẽ xuyên lan can (hình, không chặn luật).
 - ✗ `rockSet` / cây chưa có LOD riêng theo chunk (đổi LOD toàn cục > 52 m như đạo cụ khác); hải đăng / tháp nước / phao vẫn thủ tục.
 - ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. File public/world mới cần tải CDN: `factory/factory_props.glb`, `factory/models.json`.
+
+## Giai đoạn 2 — A1b mỹ thuật Endfield lượt 2 (30/11/2026)
+
+Lý do: sau A1, góc xây 56° vẫn là "sân đá xám phẳng + băng". Lượt này nhắm thẳng vào mảng lớn nhất của khung hình — **mặt sân** — rồi
+tới khung cảnh quanh sân, AO rẻ, ánh sáng. Theo `RESEARCH_RENDER_CODEX.md` §1 (AIC: sàn tấm sáng, bệ tối, tín hiệu bão hoà chỉ ở chỗ
+cần đọc), §3 #3 / #4 / #6 / #11, §4.3 (AO), §4.6 (ngân sách). Chỉ sửa nhóm hiển thị: `factoryLook.ts`, `dressPlan.ts`,
+`FactoryDress.tsx`, `FactoryScene.tsx`, `factoryLut.ts` (khoá cache), `fx/SceneAtmos.tsx` + `fx/sceneLook.ts` (**dùng chung** — nhánh AO
+chỉ chạy khi look có `ao`, map khác không đổi), `scripts/factory-props.py`, `public/world/factory/{factory_props.glb, models.json}`.
+Không đụng `lib/world/factory/*`, `FactoryUi.tsx`. Test mới `tests/world/factoryA1b.test.ts` (5).
+
+### Đã làm
+1. **Sàn xưởng kiểu AIC** (`factoryLook.DECK`, thay sàn sage / đá lát Voronoi ở cả hai đảo; 0 texture, 0 lệnh vẽ):
+   - **mỗi ô là một tấm** composite sáng (Bình Lưu `#c4c8bb` ấm, Bậc Đá `#b3bdc6` lạnh) có **mạch ghép + vát mép sáng phía nắng / tối
+     phía khuất** → lưới xây luôn đọc được như lưới AIC mà tương phản thấp; bu lông 4 góc; vân sợi mịn; **viền thép mô-đun 4×4**;
+     tấm thép chống trượt (6 %) / nắp kỹ thuật (5 %) / **lưới thoát nước** theo nhịp mô-đun (thưa). Mọi hoạ tiết giải tích + mờ theo
+     footprint điểm ảnh → không lấp lánh khi xa; viền mô-đun nhạt dần khi xa (toàn cảnh không thành lưới ô cờ);
+   - **vùng sơn chức năng**: khoang (ô nền gợi ý A1…A4) sơn epoxy màu vùng (xanh ngọc nhạt, 30 %); **làn vành sân sơn tối** (vạch kem
+     + mũi tên `>>` nổi trên nền tối như đường nội bộ AIC);
+   - **mép sân**: mũ gờ thép tối + **dải LED bạc hà liền** (phát sáng cố định, không nhấp nháy) + vạch kem trong; **gờ nổi** thật
+     (`dressPlan.planKerbs` / `kerbGeo`: mọi cạnh ô đất kề nước / ngoài lưới, cao theo bậc, 1 lệnh vẽ);
+   - khi cầm công cụ xây: mạch tấm đậm thêm + ánh xanh mảnh (thay lưới vẽ đè).
+2. **Khung cảnh công nghiệp Blender** (`scripts/factory-props.py`, 9 mẫu mới, AO đỉnh nướng COLOR_0, meshopt `--lit`; ảnh
+   `shots/a1b-props-blender.jpg` — hàng trước LOD0, hàng sau LOD1):
+   `lightMast` cột đèn pha (566 / 136 tam giác: móng + vòng chắn va vàng, thân thép tối thuôn, hộp đấu điện, hai đèn pha LED chiếu vào
+   sân), `cableTray` máng cáp 2 ô (650 / 100), `powerCabinet` tủ điện (480 / 123: hai cánh, khe gió, dải LED dưới mái, biển cảnh báo
+   decal), `pipeRun` giá ống 2 ô (768 / 146: ống bọc gốm đai xanh, ống nhỏ, mặt bích, van đỏ), `antennaMast` giàn ăng-ten ba chân
+   (1 306 / 319), `containerStack` ba container gân vách (1 110 / 260), và **làm lại** `lighthouse` (844 / 380), `waterTower`
+   (1 132 / 412), `navBuoy` (380 / 102) thay khối thủ tục của `FactoryScene.decoGeo` (giữ làm dự phòng khi GLB thiếu mẫu).
+   Đặt theo luật chu vi hiện có (`planProps.industry` + `planLandmarks`): vật cao (container) chỉ bờ Bắc; cột đèn pha + tủ điện + máng
+   cáp / giá ống dọc Đông / Tây nửa phía Bắc; bờ Nam (gần máy quay) không thêm gì; hải đăng góc Tây Bắc, tháp nước (Bình Lưu) / giàn
+   ăng-ten (Bậc Đá) góc Đông Bắc, 2 phao ngoài nước. Mỗi loại một lệnh vẽ instancing (đổi LOD1 > 52 m). `factory_props.glb`
+   255 → **492 KiB** (meshopt); `models.json` chỉ THÊM 9 mục (mục cũ giữ nguyên byte).
+3. **AO rẻ trong SceneAtmos** (bậc `high`): pháp tuyến dựng lại từ 4 depth kề (chọn phía gần hơn — không chảy qua mép vật), 8 mẫu
+   xoắn ốc vàng trong bán kính thế giới 0,55 m, xoay theo ô 4×4 **cố định** (không nhiễu theo thời gian), chặn khoảng cách, tắt dần
+   sau 60 m; nhân vào màu trước sương. Cùng pass (0 lượt mới). Móc dev `__factoryAo(false)`.
+4. **Ánh sáng / màu** (`ISLANDS`): nắng trắng ấm hơn + key 2,2, ambient đều 0,1 → 0,08 (mặt khuất có khối), trời lam trong hơn
+   (Bình Lưu zenith `#5ea8d6`), nước ngọc bão hoà / sâu hơn, sương xa sáng hơn; **viền sáng máy ×1,45** (`uRimK`). LUT nướng lại theo
+   grade mới (cache khoá theo đảo + grade).
+5. **Móc so sánh**: `__factoryDress.setState({ a1b: false })` trả về khung hình A1 (sàn, gờ, đạo cụ mới, mốc thủ tục, bảng sáng, AO)
+   — mọi ảnh / số đo dưới đây là A/B cùng phiên, cùng khung máy quay. `__factoryLookU` (uniform look) để đo riêng từng phần.
+
+### Đo (Chrome headless, Iris Xe; máy đang có nhiều tiến trình của nhánh khác → đo XEN KẼ A/B trong cùng phiên mới đáng tin)
+GPU ms trung vị (p95) · lệnh vẽ; sim chạy, `__perf` 3 s, mỗi cặp lặp 2–3 lần (A1 = móc `a1b: false`):
+
+| Khung | Bậc | A1 | A1b |
+|---|---|---|---|
+| Màn 3 | mid 1280×720 | 8,8 / 7,4 (9,8 / 9,0) · 57 | 9,0 / 9,4 (10,2 / 10,4) · 70 |
+| Màn 8 gần | mid | 9,9 / 7,9 (11,1 / 9,2) · 54 | 9,0 / 8,0 (10,0 / 9,0) · 63 |
+| Màn 10 | mid | 9,1 / 9,0 (10,4 / 9,9) · 63 | 8,8 / 8,1 (10,0 / 9,2) · 75 |
+| Màn 12 | mid | 9,1 / 8,6 / 8,4 (10,5 / 9,4 / 9,6) · 64 | 8,4 / 8,6 / 8,6 (9,5 / 9,5 / 9,8) · 76 |
+| Thử tải toàn cảnh | mid | 8,2 / 10,7 (9,2 / 11,3) · 43 | 9,3 / 9,2 (10,4 / 10,2) · 52 |
+| Màn 12 — chỉ AO tắt ↔ bật | high (DPR 1,5) | 11,3 / 11,7 / 11,4 (13,2 / 16,1 / 13,8) | 11,2 / 11,5 / 11,7 (14,7 / 15,6 / 13,8) |
+| Màn 3 | low 390×844 DPR 2 | 3,5 (3,7) · 31 | 3,6 (3,8) · 39 |
+| Màn 12 | low 390×844 DPR 2 | 3,9 (4,1) · 31 | 4,1 (4,2) · 36 |
+
+- Riêng **sàn AIC** (màn 12 mid, `uDeck` 0 ↔ 1): 9,3 / 8,9 ↔ 9,0 / 8,6 ms — trong nhiễu. AO (12 lần đọc depth / điểm ảnh) trong nhiễu.
+- Lần đo nối tiếp (không xen kẽ, nhạy với tải máy) cho mid: GPU p95 10,3–13,5 ms ở CẢ A1 lẫn A1b (A1 màn 3 p95 12,1; A1b màn 8 gần
+  13,5) — dao động giữa hai lần đo cùng biến thể lớn hơn chênh A1 ↔ A1b; xen kẽ thì mid p95 ≤ 10,4 ms.
+- Ngân sách: mid ≤ 12 ms p95 / ≤ 150 lệnh — đạt (≤ 76 lệnh, +9…+13 cho đạo cụ mới + gờ); điện thoại ≤ 80 lệnh — đạt (≤ 39), GPU
+  ~4 ms. Bậc `high` trên Iris Xe 11–14 ms trung vị (mốc thiết kế của `high` là GPU rời ≤ 16 ms).
+- Không nhấp nháy: LED / đèn đạo cụ cường độ cố định; AO xoay mẫu theo vị trí điểm ảnh (không theo thời gian).
+
+Ảnh (trái A1 / phải A1b, cùng khung): `shots/a1b-desk-{lv3,lv8n,lv10,lv12,lv12n,lv10hut,stress}.jpg` (mid),
+`shots/a1b-high-{lv3,lv12n,lv10hut,lv6crane,stress}.jpg` (AO + LUT + tia nắng), `shots/a1b-phone-{lv3,lv12}.jpg`,
+`shots/a1b-props-blender.jpg` (9 mẫu mới, Cycles).
+
+### Tự đánh giá / còn lại
+- ✓ Từ góc xây, sân giờ đọc là **sàn công nghiệp tấm ghép** có mô-đun, nắp, lưới thoát nước, làn nội bộ tối, khoang sơn màu, gờ + LED
+  mép sân — không còn "đá lát xám". Băng / máy vẫn nổi rõ (sàn sáng hơn, băng tối hơn).
+- ✓ Chu vi có ngôn ngữ cảng công nghiệp (cột đèn pha, tủ điện, máng cáp, giá ống, container, ăng-ten); mốc ven bờ không còn khối thủ tục.
+- ~ Mới khoảng **một nửa đường tới cảm giác Endfield**: còn thiếu (a) **bãi cát vàng** quanh sân — AIC là bê tông / đất đá có cấu
+  trúc, cát kiểu "bãi biển" kéo về phong cách đồ chơi → thay bằng sân đỗ bê tông + kè đá (§3 #11); (b) máy vẫn là bộ mẫu Giai đoạn 1
+  — chưa có bệ tối / panel sáng / một điểm nhận diện màu ở mức chi tiết của cổng `hx_factory_gate`; (c) không có kiến trúc lớn hậu
+  cảnh (vách núi, tháp trung tâm) tạo chiều sâu như Valley IV; (d) đạo cụ mới chưa có biến thể (một mẫu container / tủ cho cả đảo).
+- ~ AO rẻ: thấy ở chân máy / khe kè khi gần, gần như vô hình ở toàn cảnh; chưa làm mờ hai phía (hạt 4×4 rất nhẹ ở gần).
+- ✗ Gờ mép sân theo đất KHOÁ — cầu người chơi tự xây ra nước vẫn đi qua gờ 4,5 cm (chỉ hình).
+- ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. File public/world cần tải CDN: `factory/factory_props.glb`, `factory/models.json`.
+- Môi trường: lúc làm, `node_modules/@prisma/client` và `node_modules/@aws-sdk/client-s3` của repo chính bị RỖNG (thư mục sửa lúc 11:14
+  ngày 30/11, không phải nhánh này) → dev server 500. Nhánh này dùng `node_modules` phủ riêng trong worktree (junction từng gói + bản
+  giải nén hai gói thiếu); repo chính cần cài lại hai gói đó.

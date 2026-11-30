@@ -17,11 +17,22 @@ import { useWorld } from "../store";
 import { toonVC } from "./factoryGeo";
 import { ISLANDS, lookU, type IslandId } from "./factoryLook";
 import { FACTORY_DIR, applyIsland, extractModel, factoryModels, loadFactoryModels, modelDepthMaterial, modelMaterial, modelU, type FactoryModel, type Manifest } from "./factoryModels";
-import { columnGeo, columnMaterial, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
+import { columnGeo, columnMaterial, kerbGeo, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
 import { live, useFactory } from "./factoryState";
 
 /** đạo cụ GLB đã sẵn sàng (Island ẩn cây thủ tục cũ khi có cây mẫu) */
-export const useDressReady = create<{ props: boolean; off: boolean; legacy: boolean }>(() => ({ props: false, off: false, legacy: false }));
+export const useDressReady = create<{ props: boolean; off: boolean; legacy: boolean; a1b: boolean; landmarks: boolean }>(() => ({
+  props: false,
+  off: false,
+  legacy: false,
+  /** A1b (sàn AIC, gờ + LED mép sân, khung cảnh công nghiệp, mốc ven bờ Blender, AO rẻ) — false = khung hình A1 để so sánh */
+  a1b: true,
+  /** đạo cụ GLB có đủ mốc ven bờ (hải đăng / tháp nước / giàn ăng-ten / phao) → FactoryScene bỏ khối thủ tục cũ */
+  landmarks: false,
+}));
+/** id đạo cụ mới của A1b — ẩn khi so sánh với A1 */
+export const A1B_PROPS = new Set(["lightMast", "cableTray", "powerCabinet", "pipeRun", "antennaMast", "containerStack", "lighthouse", "waterTower", "navBuoy"]);
+const LANDMARKS = ["lighthouse", "waterTower", "antennaMast", "navBuoy"];
 if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__factoryDress = useDressReady;
 
 // ───────────── nạp đạo cụ ─────────────
@@ -143,7 +154,14 @@ export function FactoryDress({ island }: { island: IslandId }) {
     }
   });
 
-  const propList = useMemo(() => plan.props.concat(plan.blockProps, plan.rails), [plan]);
+  const a1b = useDressReady((s) => s.a1b);
+  const propList = useMemo(() => {
+    const all = plan.props.concat(plan.blockProps, plan.rails, plan.landmarks);
+    return a1b ? all : all.filter((p) => !A1B_PROPS.has(p.id));
+  }, [plan, a1b]);
+  useEffect(() => {
+    lookU.uDeck.value = a1b ? 1 : 0;
+  }, [a1b]);
   // mẫu máy (kè) + đạo cụ
   const [models, setModels] = useState<Record<string, FactoryModel> | null>(factoryModels.set?.fams ?? null);
   const [props, setProps] = useState<Record<string, FactoryModel> | null>(null);
@@ -159,7 +177,7 @@ export function FactoryDress({ island }: { island: IslandId }) {
           (p) => {
             if (!alive) return;
             setProps(p);
-            useDressReady.setState({ props: Object.keys(p).length > 0 });
+            useDressReady.setState({ props: Object.keys(p).length > 0, landmarks: LANDMARKS.every((id) => !!p[id]) });
           },
           (e) => console.warn("[factory] chưa tải được đạo cụ cảnh quan — bỏ qua", e),
         );
@@ -181,6 +199,7 @@ export function FactoryDress({ island }: { island: IslandId }) {
       {models && <Walls plan={plan} models={models} />}
       <RampTrim plan={plan} shadows={shadows} />
       <Wet plan={plan} />
+      {a1b && <Kerbs plan={plan} />}
       {props && <Props list={propList} props={props} shadows={shadows} />}
     </group>
   );
@@ -288,6 +307,17 @@ function Wet({ plan }: { plan: DressPlan }) {
   useEffect(() => () => mat.dispose(), [mat]);
   if (!geo) return null;
   return <mesh geometry={geo} material={mat} renderOrder={3} />;
+}
+
+// ───────────── A1b: gờ thép mép sân ─────────────
+
+function Kerbs({ plan }: { plan: DressPlan }) {
+  const geo = useMemo(() => kerbGeo(plan.kerbs, plan.W, plan.H), [plan]);
+  const mat = useMemo(() => toonVC(true), []);
+  useEffect(() => () => geo?.dispose(), [geo]);
+  useEffect(() => () => mat.dispose(), [mat]);
+  if (!geo) return null;
+  return <mesh geometry={geo} material={mat} receiveShadow name="perf:kerb" />;
 }
 
 // ───────────── đạo cụ GLB ─────────────
