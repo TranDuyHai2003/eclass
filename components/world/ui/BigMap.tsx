@@ -74,9 +74,9 @@ function usePlayerPose() {
 }
 
 const GROUPS: { kind: HubDest["kind"]; name: { vi: string; en: string } }[] = [
-  { kind: "realm", name: { vi: "Cổng & khu", en: "Gates & realms" } },
+  { kind: "realm", name: { vi: "Cổng vào các khu", en: "Gates & realms" } },
   { kind: "place", name: { vi: "Địa điểm", en: "Places" } },
-  { kind: "npc", name: { vi: "Người", en: "People" } },
+  { kind: "npc", name: { vi: "Nhân vật", en: "People" } },
 ];
 
 export function BigMap() {
@@ -169,7 +169,7 @@ function BigMapPanel() {
             </p>
             {dest === s.id ? (
               <button type="button" className="w-btn w-btn--ghost" onClick={() => guideTo(null)}>
-                <X /> {vi ? "Thôi dẫn đường" : "Stop guiding"}
+                <X /> {vi ? "Hủy dẫn đường" : "Stop guiding"}
               </button>
             ) : (
               <button type="button" className="w-btn w-btn--gold" onClick={() => guideTo(s.id)}>

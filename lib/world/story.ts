@@ -402,9 +402,9 @@ export const DIALOGUES: Record<string, Line[]> = {
     { who: "suong", text: { en: "You can't beat them by force alone. Watch them, find the rule, then use it. Try on the creatures at the edge of the plaza!", vi: "Chỉ dùng sức thì không thắng được. Hãy quan sát, tìm ra quy luật, rồi lợi dụng nó. Thử với mấy sinh vật ở rìa quảng trường xem!" } },
   ],
   factory: [
-    { who: "suong", text: { en: "Nicely done! But not every broken Theorem is a creature you can hit.", vi: "Giỏi lắm! Nhưng không phải Định lý vỡ nào cũng là sinh vật để đánh." } },
-    { who: "suong", text: { en: "Through the north-east gate lies Binh Luu Port: goods pile up, belts jam, machines starve. The law of flow is broken there.", vi: "Qua cổng phía đông bắc là Bến Bình Lưu: hàng dồn ứ, băng tải tắc, máy chờ hàng. Quy luật của dòng chảy đã vỡ ở đó." } },
-    { who: "suong", text: { en: "Open the map (M, or tap the small map) and pick 'Guide me' — a beam of light will show the way.", vi: "Mở bản đồ (phím M, hoặc chạm bản đồ nhỏ) rồi chọn \"Dẫn đường\" — một cột sáng sẽ chỉ lối cho bạn." } },
+    { who: "suong", text: { en: "Nicely done! But not every broken Theorem is a creature you can hit.", vi: "Hay lắm! Nhưng đâu phải cứ Định lý vỡ là lại có sinh vật cho bạn đánh." } },
+    { who: "suong", text: { en: "Through the north-east gate lies Binh Luu Port: goods pile up, belts jam, machines starve. The law of flow is broken there.", vi: "Qua cổng phía đông bắc là tới Bến Bình Lưu. Hàng chất đống, băng tải kẹt cứng, máy thì thiếu hàng. Quy luật dòng chảy ở đó đã vỡ rồi." } },
+    { who: "suong", text: { en: "Open the map (M, or tap the small map) and pick 'Guide me' — a beam of light will show the way.", vi: "Bấm M hoặc chạm bản đồ nhỏ để mở bản đồ nhé. Chọn \"Dẫn đường\", cột sáng sẽ chỉ lối cho bạn." } },
   ],
   mite: [
     { who: "suong", text: { en: "That beetle hops only along the grid — left, right, forward, back. Never diagonally.", vi: "Con bọ đó chỉ nhảy theo ô lưới — trái, phải, tiến, lùi. Không bao giờ đi chéo." } },
@@ -461,7 +461,7 @@ export const CHAPTER1: { title: L; quests: Quest[] } = {
   quests: [
     { id: "q1", title: { en: "Waking in the Plaza", vi: "Tỉnh giấc ở Quảng trường" }, goal: { en: "Talk to Sương", vi: "Nói chuyện với Sương" }, obj: { type: "talk", npc: "suong", dialogue: "intro" }, reward: { codex: ["vector"] } },
     { id: "q2", title: { en: "Fragments at the Edge", vi: "Mảnh vỡ nơi rìa sảnh" }, goal: { en: "Defeat 3 creatures", vi: "Hạ 3 sinh vật" }, obj: { type: "kill", kind: "any", n: 3 }, reward: { mats: [["pi", 3]] } },
-    { id: "q2f", title: { en: "The Port of Flows", vi: "Bến của những dòng chảy" }, goal: { en: "Enter the Factory at Binh Luu Port (north-east gate · M: map)", vi: "Vào Nhà máy ở Bến Bình Lưu (cổng đông bắc · M: bản đồ)" }, intro: "factory", obj: { type: "enter", scene: "factory" }, reward: { mats: [["prime", 2]] } },
+    { id: "q2f", title: { en: "The Port of Flows", vi: "Dòng chảy ở bến" }, goal: { en: "Enter the Factory at Binh Luu Port (north-east gate · M: map)", vi: "Vào Nhà máy · Bến Bình Lưu (cổng đông bắc · M mở bản đồ)" }, intro: "factory", obj: { type: "enter", scene: "factory" }, reward: { mats: [["prime", 2]] } },
     { id: "q3", title: { en: "The Beetle That Can't Turn", vi: "Con bọ không biết đi chéo" }, goal: { en: "Defeat a Sierpiński Mite", vi: "Hạ một Bọ Sierpiński" }, intro: "mite", obj: { type: "kill", kind: "mite", n: 1 }, reward: { mats: [["fractal", 2]], codex: ["taxicab", "sierpinski"] } },
     { id: "q4", title: { en: "Out of Phase", vi: "Lệch pha" }, goal: { en: "Defeat a Möbius Wisp", vi: "Hạ một Hồn Möbius" }, intro: "wisp", obj: { type: "kill", kind: "wisp", n: 1 }, reward: { mats: [["mobius", 2]], codex: ["mobius", "phase"] } },
     { id: "q5", title: { en: "Write the Curve", vi: "Viết đường cong" }, goal: { en: "Cast a drawn spell with Good precision or better", vi: "Niệm phép vẽ đạt độ chính xác Good trở lên" }, intro: "sigil", obj: { type: "cast", minMult: 1.2, n: 1 }, reward: { mats: [["prime", 2]], codex: ["parabola"] } },
