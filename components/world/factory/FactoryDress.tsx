@@ -143,7 +143,7 @@ export function FactoryDress({ island }: { island: IslandId }) {
     }
   });
 
-  const propList = useMemo(() => plan.props.concat(plan.blockProps), [plan]);
+  const propList = useMemo(() => plan.props.concat(plan.blockProps, plan.rails), [plan]);
   // mẫu máy (kè) + đạo cụ
   const [models, setModels] = useState<Record<string, FactoryModel> | null>(factoryModels.set?.fams ?? null);
   const [props, setProps] = useState<Record<string, FactoryModel> | null>(null);

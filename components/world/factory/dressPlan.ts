@@ -103,6 +103,8 @@ export interface DressPlan {
   props: PropPlace[];
   /** đạo cụ đặt trên khối chắn (Bến Bình Lưu) — nằm trên ô đá, không trên ô xây được */
   blockProps: PropPlace[];
+  /** lan can mép bậc (mẫu `railing`, A1) — sát mép ô CAO, không chặn ô / luật */
+  rails: PropPlace[];
 }
 
 const DX = [1, 0, -1, 0];
@@ -289,12 +291,27 @@ export function planRamps(src: DressSrc): RampEdge[] {
  * Bit của bản đồ sơn (một texel / ô, viền 1 ô):
  *  R: bit 0–3 = vạch biên sân ở cạnh E, S, W, N (ô kề không xây được: nước / đá / ngoài lưới); bit 4–7 = vạch vàng mép bậc (ô kề thấp hơn).
  *     Ô đá: bit 0–3 = cạnh kề ô không phải đá (dải gạch chéo "cấm xây" trên khối chắn Bến Bình Lưu).
- *  G: bit 0–3 = góc ô nền gợi ý (NW, NE, SE, SW), bit 4 = trong ô nền, bit 5 = lối đi (vành sân).
+ *  G: bit 0–3 = góc ô nền gợi ý (NW, NE, SE, SW), bit 4 = trong ô nền, bit 5 = lối đi (vành sân: vạch lối trong + mũi tên).
  *  B: biển mã: bit 4 = có, bit 0–3 = ô trong decal_atlas, bit 5–6 = quay (× 90° theo chiều kim đồng hồ trên màn).
- *  A: bit 0–3 = góc lõm của vạch biên (NE, SE, SW, NW).
+ *     bit 7 = chữ stencil mã khoang (bit 0–3 = ký tự `GLYPH`: 0–9 số, 10–15 chữ A–F; bit 6 = ký tự thứ hai) — một ký tự / ô.
+ *  A: bit 0–3 = góc lõm của vạch biên (NE, SE, SW, NW); bit 4 = mũi tên lối đi, bit 5–6 = hướng (E, S, W, N — chiều kim đồng hồ quanh sân).
  */
 export const PAINT = { E: 1, S: 2, Wd: 4, N: 8 } as const;
 const ATLAS = { inlet: 1, n1: 13 } as const;
+/** mã ký tự stencil 7 đoạn (shader factoryLook.GLYPHS): số 0–9, chữ A–F = 10–15 */
+export const GLYPH = (ch: string) => ("0123456789ABCDEF".indexOf(ch) + 16) % 16;
+/**
+ * mã khoang (ô nền gợi ý): "A" + số thứ tự đọc (Bắc → Nam theo dải hàng ±2 ô, rồi Tây → Đông). Chỉ chữ A: chữ 7 đoạn khác (b, d)
+ * dễ nhầm với số 6 / 0 khi nhìn xiên.
+ */
+export function bayCodes(pads: Pad[]): string[] {
+  const idx = pads.map((_, i) => i).sort((a, b) => (Math.abs(pads[a].y0 - pads[b].y0) > 2 ? pads[a].y0 - pads[b].y0 : pads[a].x0 - pads[b].x0));
+  const out: string[] = new Array(pads.length);
+  idx.forEach((i, n) => (out[i] = "A" + String(Math.min(9, n + 1))));
+  return out;
+}
+/** khoảng cách giữa hai mũi tên lối đi (ô) */
+export const LANE_STEP = 5;
 
 export function planPaint(src: DressSrc, pads: Pad[]): Uint8Array {
   const k = cellKit(src);
@@ -345,20 +362,44 @@ export function planPaint(src: DressSrc, pads: Pad[]): Uint8Array {
       // lối đi: vành sân (ô sát biên) — chỉ dải sơn mảnh
       if (r & 15) out[o + 1] |= 32;
     }
-  for (const p of pads) {
+  // lối đi vành sân: mũi tên theo chiều kim đồng hồ (nhìn từ trên) trên đoạn biên thẳng đủ dài, cách đều LANE_STEP ô; bỏ dải hẹp
+  // (hai cạnh đối diện cùng là biên) và ô có công trình dựng sẵn. Chỉ bản đồ đủ lớn (màn đầu giữ sàn gọn).
+  if (k.W * k.H >= 120)
+    for (let y = 0; y < k.H; y++)
+      for (let x = 0; x < k.W; x++) {
+        const o = at(x, y);
+        const r = out[o] & 15;
+        if (!src.land[y * k.W + x] || k.isRock(y * k.W + x) || occ.has(y * k.W + x)) continue;
+        if ((r & 5) === 5 || (r & 10) === 10) continue;
+        // đúng một cạnh biên (góc: bỏ)
+        if (r !== 1 && r !== 2 && r !== 4 && r !== 8) continue;
+        const d = Math.log2(r);
+        const along = d === 1 || d === 3 ? x : y;
+        if (along % LANE_STEP !== 2) continue;
+        // đoạn thẳng: hai ô kề dọc biên cũng là vành cùng cạnh
+        const ax = d === 1 || d === 3 ? 1 : 0;
+        const ay = 1 - ax;
+        const same = (xx: number, yy: number) => k.inside(xx, yy) && (out[at(xx, yy)] & 15) === r;
+        if (!same(x - ax, y - ay) || !same(x + ax, y + ay)) continue;
+        out[o + 3] |= 16 | (((d + 1) & 3) << 5);
+      }
+  const codes = bayCodes(pads);
+  pads.forEach((p, i) => {
     for (let y = p.y0; y <= p.y1; y++) for (let x = p.x0; x <= p.x1; x++) out[at(x, y) + 1] |= 16;
+    // mã khoang: hai ký tự stencil ở hàng đầu, lùi một ô khỏi góc (góc có vạch chữ L)
+    if (p.x1 - p.x0 >= 3) [...codes[i]].forEach((ch, j) => (out[at(p.x0 + 1 + j, p.y0) + 2] = 128 | (j << 6) | GLYPH(ch)));
     out[at(p.x0, p.y0) + 1] |= 1;
     out[at(p.x1, p.y0) + 1] |= 2;
     out[at(p.x1, p.y1) + 1] |= 4;
     out[at(p.x0, p.y1) + 1] |= 8;
-  }
+  });
   // biển mã: nguồn → số 1…3 (theo hàng), bến → chữ V trỏ vào bến; ô sau lưng (ngược hướng ra), không thì hai bên
   const plate = (e: DressEnt, cell: number, toward: boolean) => {
     for (const dd of [2, 1, 3]) {
       const d = (e.dir + dd) & 3;
       const x = e.x + DX[d];
       const y = e.y + DY[d];
-      if (!build(x, y) || occ.has(y * k.W + x)) continue;
+      if (!build(x, y) || occ.has(y * k.W + x) || out[at(x, y) + 2] & 128) continue;
       if (k.terrain && Math.abs(k.top(y * k.W + x)! - k.top(e.y * k.W + e.x)!) > 0.1) continue;
       const rot = toward ? (d + 2) & 3 : 0;
       out[at(x, y) + 2] = 16 | cell | (rot << 5);
@@ -373,7 +414,7 @@ export function planPaint(src: DressSrc, pads: Pad[]): Uint8Array {
 }
 
 /**
- * Ô nền gợi ý: tối đa 3 hình chữ nhật trống lớn nhất (đất xây được, cùng bậc, không có công trình dựng sẵn, cách công trình ≥ 1 ô),
+ * Ô nền gợi ý: tối đa 3 (sân ≥ 300 ô: 4) hình chữ nhật trống lớn nhất (đất xây được, cùng bậc, không có công trình dựng sẵn, cách công trình ≥ 1 ô),
  * thu vào 1 ô — chỉ là vạch góc mờ trên sàn, gợi chỗ cho các kiến trúc khác nhau.
  */
 export function planPads(src: DressSrc): Pad[] {
@@ -386,7 +427,7 @@ export function planPads(src: DressSrc): Pad[] {
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) if (k.inside(e.x + dx, e.y + dy)) free[(e.y + dy) * W + e.x + dx] = 0;
   const pads: Pad[] = [];
-  for (let it = 0; it < 3; it++) {
+  for (let it = 0, max = W * H >= 300 ? 4 : 3; it < max; it++) {
     // hình chữ nhật lớn nhất (biểu đồ cột theo hàng), cùng bậc
     const hgt = new Int32Array(W);
     let best: Pad | null = null;
@@ -435,7 +476,10 @@ export const PROP_R: Record<string, number> = {
   insulatorStack: 0.48,
   hut: 0.9,
   treeA: 0.7,
-  shrub: 0.35,
+  pineB: 0.7,
+  shrub: 0.4,
+  rockSet: 0.85,
+  railing: 0,
 };
 
 type Side = 0 | 1 | 2 | 3; // N, E, S, W
@@ -478,7 +522,7 @@ export function planProps(src: DressSrc): PropPlace[] {
     // chồng lấn đạo cụ đã đặt
     for (const p of out) if (Math.hypot(p.x - x, p.z - z) < (PROP_R[p.id] ?? 0.5) * p.s + R * 0.85) return;
     const yaw = Math.atan2(-oz, ox) + yawOff;
-    out.push({ id, x, y: water ? (id === "fishBoat" ? SEA_Y - 0.1 : SEA_Y + 0.27) : shoreY(s) - 0.02, z, yaw, s: sc });
+    out.push({ id, x, y: water ? (id === "fishBoat" ? SEA_Y - 0.1 : id === "rockSet" ? SEA_Y - 0.28 : SEA_Y + 0.27) : shoreY(s) - 0.02, z, yaw, s: sc });
   };
   const jit = (a: number) => (rnd() - 0.5) * a;
   /** độ lệch yaw để +X của mẫu chạy DỌC cạnh (mặc định +X hướng ra biển) */
@@ -519,7 +563,8 @@ export function planProps(src: DressSrc): PropPlace[] {
     // Eo Bậc Đá — Bắc: lán trực, cờ đo gió, cây gió, bụi rêu
     put("hut", 0, W * 0.2, 0.98, -Math.PI);
     for (const f of [0.42, 0.62, 0.86]) put("windFlag", 0, W * f + jit(0.5), 1.2, 0);
-    for (const f of [0.05, 0.33, 0.74, 0.95]) put("treeA", 0, W * f + jit(0.5), 0.85, rnd() * 6.28, 0.85 + rnd() * 0.3);
+    // thông dáng gió (A1: mẫu riêng của đảo đá — ngả theo gió Tây → Đông)
+    for (const f of [0.05, 0.33, 0.55, 0.74, 0.95]) put("pineB", 0, W * f + jit(0.5), 0.85, jit(0.5), 0.8 + rnd() * 0.3);
     for (const sd of [0, 1, 3] as Side[]) {
       const n = sideLen(sd);
       for (let u = 1.2; u < n - 0.8; u += Math.max(2.6, n / 9)) put("shrub", sd, u + jit(1), 0.6 + rnd() * 0.7, rnd() * 6.28, 0.6 + rnd() * 0.5);
@@ -542,6 +587,9 @@ export function planProps(src: DressSrc): PropPlace[] {
     if (lvl === "shoulder") put("surveyTripod", 0, W * 0.53, 0.95, rnd() * 6.28);
     if (lvl === "membrane") put("insulatorStack", 0, W * 0.32, 0.8, jit(0.4), 0.9);
   }
+  // A1: cụm đá chắn sóng (mẫu Blender `rockSet`) chìm nửa trong nước ở mép Tây / Đông — thay đá đa diện thủ tục; đặt SAU cùng
+  // (nhường chỗ thuyền / giàn lưới)
+  for (const sd of [1, 3] as Side[]) for (let u = sd === 3 ? 0.6 : 1.6; u < H; u += 3) put("rockSet", sd, u + jit(0.4), 2.35, rnd() * 6.28, 0.75 + rnd() * 0.3, true);
   return out;
 }
 
@@ -630,19 +678,47 @@ export function planShoreColumns(src: DressSrc): Column[] {
   return out;
 }
 
+/**
+ * Lan can mép bậc (A1; đặc tả lan can cầu / kè "model lượt 2": cột hộp, tay vịn ống vàng): trên mọi cạnh tụt bậc của ô ĐẤT
+ * cao ≥ 1 bậc so với ô đất kề (không phải dốc), và cạnh giáp nước của ô ở bậc ≥ 1 (bậc nền giáp nước = bờ kè thấp, không cần).
+ * Mẫu nằm trong ô cao, cột cách mép 0,07 ô; chỉ hình — không chiếm ô.
+ */
+export function planRails(src: DressSrc, walls: WallPiece[]): PropPlace[] {
+  const out: PropPlace[] = [];
+  const k = cellKit(src);
+  if (!k.terrain) return out;
+  const cx = (x: number) => x + 0.5 - src.W / 2;
+  const cz = (y: number) => y + 0.5 - src.H / 2;
+  for (const w of walls) {
+    const ds = w.kind === 1 ? [w.d, (w.d + 1) & 3] : [w.d];
+    for (const d of ds) {
+      const nx = w.cx + DX[d];
+      const ny = w.cy + DY[d];
+      if (!k.inside(nx, ny)) continue;
+      const n = ny * k.W + nx;
+      const lo = k.isWater(n) ? null : k.top(n);
+      if (lo === null ? w.y1 < STEP - 0.05 : w.y1 - lo < STEP - 0.05) continue;
+      out.push({ id: "railing", x: cx(w.cx), y: w.y1, z: cz(w.cy), yaw: (-d * Math.PI) / 2, s: 1 });
+    }
+  }
+  return out;
+}
+
 export function planDress(src: DressSrc): DressPlan {
   const pads = planPads(src);
+  const walls = planWalls(src);
   return {
     W: src.W,
     H: src.H,
     base: dressBase(src),
-    walls: planWalls(src),
+    walls,
     columns: planColumns(src).concat(planShoreColumns(src)),
     ramps: planRamps(src),
     pads,
     paint: planPaint(src, pads),
     props: planProps(src),
     blockProps: planBlockProps(src),
+    rails: planRails(src, walls),
   };
 }
 
