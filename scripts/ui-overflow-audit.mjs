@@ -367,12 +367,15 @@ const PRESETS = {
   none: { url: "/", root: "body", prep: "", enter: "return true", ready: "return true", reset: "", states: { base: "" } },
   factory: {
     url: "/world/preview",
-    root: ".w-fc, .w-qtoasts, .w-labels",
+    root: ".w-fc, .w-qtoasts, .w-labels, .w-hud",
     // trước khi trang chạy: cảnh cuối = nhà máy, bỏ hướng dẫn chung của thế giới
     prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = 'factory'; v.tutDone = true; v.guide = false; localStorage.setItem(k, JSON.stringify(v)); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu'); document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'nextjs-portal{display:none!important}'; document.head.appendChild(st); });`,
     // màn mở đầu: bấm "Tiếp tục ở Bến B…" (true khi đã bấm)
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
+    order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "pad-quest", "pad-quest-a",
+      "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
+      "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
       if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
       if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
@@ -384,7 +387,8 @@ const PRESETS = {
       for (let i = 0; i < 50 && document.querySelector('.w-fc__ms'); i++) ${wait(100)}
       if (F.useFactory.getState().mode !== 'main') F.setMode('main');
       if (document.querySelector('.w-fc__pick, .w-lm')) document.querySelector('.w-fc__lvl')?.click(); F.useSandbox?.setState({ panel: null });
-      F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view' });`,
+      F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view' });
+      for (let i = 0; i < 20 && document.querySelector('.w-lm, .w-term.is-out'); i++) ${wait(50)}`,
     states: (() => {
       const lvl = (n) => `const F = window.__factory; if (F.useFactory.getState().level !== F.ORDER[${n - 1}]) { F.loadLevel(F.ORDER[${n - 1}]); ${wait(2500)} }
         F.useFactory.setState({ predictOpen: true });`;
@@ -515,6 +519,8 @@ async function main() {
   const url = String(arg("url", BASE + P.url));
   const root = String(arg("root", P.root));
   const states = Object.entries(P.states).filter(([k]) => (!ONLY || ONLY.includes(k)) && !SKIP.includes(k));
+  // gom trạng thái cùng màn (đỡ nạp lại màn giữa các trạng thái)
+  if (P.order) states.sort(([a], [b]) => (P.order.indexOf(a) + 1 || 999) - (P.order.indexOf(b) + 1 || 999));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ui-audit-"));
   const chrome = spawn(CHROME, [...(arg("headful") ? [] : ["--headless=new"]), `--remote-debugging-port=${PORT}`, "--no-first-run", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--window-size=1366,768", `--user-data-dir=${dir}`, "about:blank"], { stdio: "ignore" });
   const cleanup = () => {
