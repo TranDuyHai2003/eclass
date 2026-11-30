@@ -44,7 +44,7 @@ Không chạy lại được hai script này vì cần nướng Cycles, mà serv
 | props/escher_stair.glb | 842 → **0** |  | 2932 → 1534 | 21458 → 21351 | 343 → 343 (-0.2 %) | 107 | 4.2 mm | giữ nguyên |
 | props/babel.glb | 796 → **0** |  | 808 → 12 | 8148 → 7860 | 218 → 217 (-0.8 %) | 288 | 5.6 mm | giữ nguyên |
 | study/study.glb | 775 → **0** |  | 2340 → 1273 | 74798 → 74612 | 1640 → 1640 (-0.0 %) | 186 | 8.5 mm | giữ nguyên |
-| torus/torus_props.glb | 615 → **6** |  | 647 → 25 | 17158 → 17126 | 686 → 686 (-0.0 %) | 32 | 9.0 mm | giữ nguyên |
+| torus/torus_props.glb | 615 → **5** |  | 647 → 24 | 17158 → 17126 | 686 → 686 (-0.0 %) | 32 | 9.0 mm | giữ nguyên |
 | props/tess_room.glb | 586 → **0** |  | 1178 → 592 | 110663 → 110531 | 3125 → 3125 (-0.0 %) | 132 | 6.0 mm | giữ nguyên |
 | archive/archive.glb | 562 → **7** |  | 1678 → 864 | 13580 → 13551 | 1169 → 1169 (-0.0 %) | 29 | 10.8 mm | giữ nguyên |
 | coast/coast_props.glb | 477 → **12** | 12 | 599 → 147 | 22540 → 22540 | 1065 → 1065 (-0.0 %) | 0 | 6.0 mm | giữ nguyên |
@@ -83,7 +83,7 @@ Không chạy lại được hai script này vì cần nướng Cycles, mà serv
 | File | Còn | Lý do |
 |---|---|---|
 | `hub_factory_gate` | 8 | `hfg_static` / `hfg_shutter_m` tự gấp chồng trong cùng một mảng phẳng (cùng vật liệu `hfg_paint`), không tách bằng dời mảng được |
-| `torus_props` | 6 | `tw_bellbox`: mặt `t_stone` và `t_stone_d` liền cạnh trong một mảng, chồng 1,6 mm |
+| `torus_props` | 5 | `tw_bellbox`: mặt `t_stone` và `t_stone_d` liền cạnh trong một mảng, chồng 1,6 mm |
 | `archive` | 7 | xấp giấy dày 1,5 mm trên bàn / tủ (`m_desk`, `m_cabinet`): các tờ cách nhau < 2 mm theo thiết kế, quá mỏng để lùi |
 
 ### Lượt 2: GLB nhà máy (theo yêu cầu người điều phối)
@@ -121,6 +121,27 @@ Test hồi quy `tests/world/factoryZfight.test.ts` kiểm hai việc:
 
 - `farm/farm_kit.glb`, `props/hub_farm_gate.glb`: agent farm đang làm.
 - `mandel_portal`, `imp_cosmos`, `booth`: chỉ còn cặp cùng vật liệu glow, không đổi file.
+
+### Lượt 3: sửa báo nhầm của audit
+
+**Lỗi:** audit gom mặt phẳng theo khoảng cách tại gốc toạ độ, rồi coi hai mặt là trùng khi |d₁ − d₂| ≤ 2 mm.
+Hai mặt lệch vài phần độ, nằm cách gốc 4–6 m, vẫn có thể có d gần nhau dù thực tế cách nhau nhiều cm.
+Agent Nhà Vá Gió gặp đúng trường hợp này ở `fk_windhouse` của `farm_kit.glb`: các mặt bị báo trùng thật ra cách nhau ≥ 2,9 mm.
+
+**Sửa:** sau khi cắt đa giác giao, đưa từng đỉnh về 3D trên mặt phẳng thứ nhất và đo khoảng cách thật tới mặt phẳng thứ hai.
+Chỉ tính là trùng khi mọi đỉnh nằm trong `eps`. Cột Δ trong báo cáo giờ cũng là khoảng cách thật này.
+`glb-zfight-fix.mjs` dùng cùng phép kiểm, nên không đi dời những mặt không thật sự chồng lên nhau.
+
+Test hồi quy `tests/world/zfightAudit.test.ts` dựng GLB tổng hợp:
+- hai mặt song song cách 1 mm vẫn bị bắt;
+- hai mặt lệch 0,5°, cùng đi qua gần gốc, nằm ở x = 5–6 m (thực tế cách 4–5 cm) không còn bị báo.
+
+**Chạy lại audit toàn bộ `public/world` (65 file), so với bản audit cũ:** không file nào tăng.
+- Số cặp cùng chiều giảm ở `farm_kit` (13 → 12), `torus_props` (6 → 5), `imp_cosmos` (5 → 0).
+- Tổng số cặp giảm ở `archive`, `coast_props`, `factory_props`, `hub_factory_gate`, `hub_farm_gate`, `hub_gates`,
+  `prism_hall`, `tess_room` và `vinyl_sun` (48 → 0).
+- `fk_windhouse` trong `farm_kit` hiện chỉ còn 1 cặp thật (Δ 0,0 mm, 0,001 m²). Phần còn lại của `farm_kit` là `fk_cottage` 6 cặp
+  (Δ 1 mm) và `fk_lily` 5 cặp: việc của agent farm, file chỉ được đọc.
 
 ## Lớp phẳng trong code
 

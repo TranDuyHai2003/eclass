@@ -7,6 +7,8 @@
 // In mỗi file: số cặp, và các cặp node (tên) xung đột nhiều nhất kèm diện tích + khoảng cách mặt phẳng.
 // Cặp cùng chiều (cùng hướng pháp tuyến) là lỗi chắc chắn; cặp ngược chiều chỉ lỗi khi vật liệu 2 mặt (ghi "2 mặt").
 // Cặp cùng chiều mà hai mặt cùng MỘT vật liệu glow_* được đếm riêng (một màu phẳng → khó thấy; glb-zfight-fix.mjs bỏ qua).
+// "Đồng phẳng" đo bằng khoảng cách THẬT trên vùng giao (mọi đỉnh của đa giác giao ≤ EPS tới cả hai mặt), không chỉ |d₁ − d₂|
+// tại gốc toạ độ (sai với mặt lệch vài phần độ nằm xa gốc — tests/world/zfightAudit.test.ts). Δ in ra = khoảng cách thật.
 // Sửa tự động: scripts/glb-zfight-fix.mjs.
 import fs from "node:fs";
 import path from "node:path";
@@ -207,7 +209,17 @@ function clip(subject, clipPoly) {
       }
     }
   }
-  return out.length >= 3 ? Math.abs(polyArea(out)) : 0;
+  return out.length >= 3 ? { area: Math.abs(polyArea(out)), poly: out } : { area: 0, poly: [] };
+}
+// khoảng cách THẬT giữa hai mặt trên vùng giao: đưa từng đỉnh của đa giác giao (2D, trên mặt phẳng của t) về 3D rồi đo tới
+// mặt phẳng của s. So |d_t − d_s| (khoảng cách tại gốc toạ độ) là sai với hai mặt lệch vài phần độ nằm xa gốc → báo nhầm.
+function realGap(t, s, u, v, poly) {
+  let g = 0;
+  for (const [x, y] of poly) {
+    const P = [0, 1, 2].map((k) => u[k] * x + v[k] * y + t.cn[k] * t.cd);
+    g = Math.max(g, Math.abs(dot(s.cn, P) - s.cd));
+  }
+  return g;
 }
 
 function audit(file) {
@@ -274,8 +286,10 @@ function audit(file) {
         seen.add(pk);
         const [u, v] = basis(t.cn);
         const pr = (P) => P.map((p) => [dot(p, u), dot(p, v)]);
-        const area = clip(pr(t.P), pr(s.P));
+        const { area, poly } = clip(pr(t.P), pr(s.P));
         if (area < MIN_AREA) continue;
+        const gap = realGap(t, s, u, v, poly);
+        if (gap > EPS) continue;
         const same = dot(t.n, s.n) > 0;
         if (!same && !t.ds && !s.ds) continue; // ngược chiều, cả hai 1 mặt → không thấy cùng lúc
         total++;
@@ -287,7 +301,7 @@ function audit(file) {
         const e = pairs.get(key2) ?? { n: 0, area: 0, gap: 0, at: null };
         e.n++;
         e.area += area;
-        e.gap = Math.max(e.gap, Math.abs(t.cd - s.cd));
+        e.gap = Math.max(e.gap, gap);
         e.at ??= t.P[0].map((x) => +x.toFixed(2));
         pairs.set(key2, e);
       }

@@ -239,7 +239,16 @@ function clip(subject, clipPoly) {
       }
     }
   }
-  return out.length >= 3 ? Math.abs(polyArea(out)) : 0;
+  return out.length >= 3 ? { area: Math.abs(polyArea(out)), poly: out } : { area: 0, poly: [] };
+}
+// khoảng cách THẬT trên vùng giao (giống glb-zfight-audit.mjs): đỉnh đa giác giao (trên mặt phẳng t) → mặt phẳng s
+function realGap(t, s, u, v, poly) {
+  let g = 0;
+  for (const [x, y] of poly) {
+    const P = [0, 1, 2].map((k) => u[k] * x + v[k] * y + t.cn[k] * t.cd);
+    g = Math.max(g, Math.abs(dot(s.cn, P) - s.cd));
+  }
+  return g;
 }
 function findPairs(tris) {
   const cosA = Math.cos((ANG * Math.PI) / 180);
@@ -280,8 +289,8 @@ function findPairs(tris) {
         seen.add(`${i}:${j}`);
         const [u, v] = basis(t.cn);
         const pr = (P) => P.map((p) => [dot(p, u), dot(p, v)]);
-        const area = clip(pr(t.P), pr(s.P));
-        if (area < MIN_AREA) continue;
+        const { area, poly } = clip(pr(t.P), pr(s.P));
+        if (area < MIN_AREA || realGap(t, s, u, v, poly) > EPS) continue;
         pairs.push({ i, j, same: dot(t.n, s.n) > 0, area });
       }
     }
