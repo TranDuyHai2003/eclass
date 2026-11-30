@@ -1012,3 +1012,103 @@ GPU ms trung vị (p95) · lệnh vẽ; sim chạy, `__perf` 3 s, mỗi cặp l�
 - Môi trường: lúc làm, `node_modules/@prisma/client` và `node_modules/@aws-sdk/client-s3` của repo chính bị RỖNG (thư mục sửa lúc 11:14
   ngày 30/11, không phải nhánh này) → dev server 500. Nhánh này dùng `node_modules` phủ riêng trong worktree (junction từng gói + bản
   giải nén hai gói thiếu); repo chính cần cài lại hai gói đó.
+## Giai đoạn 2 — A3 hộp kính khoa học (30/11/2026)
+Theo `RESEARCH_SCIENCE_CODEX.md` §3, §4, §5.1–5.2, §6, §8, §9.1, §10, §11. Code mới gần như toàn bộ trong `lib/world/factory/science/`
+và `components/world/factory/science/`; file dùng chung chỉ có móc tối thiểu (bảng cuối mục).
+
+### Thiết kế
+- **Một mô hình thực thi, bốn lớp trình bày** (`science/model.ts`). `ModelDef` = id@phiên bản + nút cây + biến (số nguyên theo thang
+  khai báo: mK, mJ, µV, nL, µm, Pa, mmol…; vai trò param / state / out / carry; quyền chỉnh player / fixture / const) + `Kernel`
+  (init / step / resync, bộ nhớ phụ) + L1 kênh đo + L2 bộ phận ↔ biến + L3 phương trình ba mức (lời → số thay vào → đầy đủ) kèm
+  "Áp dụng khi…", giả định, bất biến, nguồn, ứng dụng liên ngành. **Định mức L0 SINH từ ca chuẩn bằng chính kernel** (`rated`), không
+  gõ tay. `checkDef` kiểm khoá / kênh / bộ phận / nguồn.
+- **Đơn vị nguyên** (`science/units.ts`): `floorDiv` (về −∞, quy ước công bố), `mulDiv` + `carryDiv` (BigInt khi tích > 2^53, phần dư mang
+  sang tick sau → cộng dồn không trôi), `isqrt`, π = 355/113, R = 8,314 (CODATA 8,314462618), gₙ = 9,807.
+- **Chạy trong lõi**: `ScienceLab` (`science/lab.ts`) là `SimExt` của `FactorySim` — chạy CUỐI mỗi tick (sau pha đoạn băng), áp lệnh
+  đổi tham số ở biên tick (epoch), bước thiết bị theo id, ghi kênh (trình bày, không băm). Băm lõi trộn băm phòng thí nghiệm khi gắn;
+  ảnh chụp mang `sci`. **Không gắn = lõi y hệt bộ luật 1 / 2** (fixture vàng không đổi; test đối chứng). Công cụ đo chỉ ĐỌC lõi.
+- **Máy đợt đầu** — Toán (6, §5.1): M1b Thước băng (q = ρv, trần 20·v/g, đếm giao dịch đoạn băng), M2a Bàn ghép nhịp (60·y/τ, lcm,
+  tỉ lệ 2 ép : 3 lắp — `rhythmPlan`), M2b Đồng hồ tồn (N = N₀ + (a−b)t, dự báo tick đầy bằng khớp đường 60 mẫu), M3b Máy quét lát
+  cắt (luồng cực đại = lát cắt cực tiểu trên đồ thị xưởng THẬT từ `ports.ts`, Edmonds–Karp nguyên, chỉ ra nút thắt), M4c Bàn khớp
+  đường (bình phương tối thiểu BigInt — dùng ngay trong đồ thị L1), M6 Bàn thí nghiệm (so cặp cùng điều kiện, khoảng t-Student — dùng
+  khi "so lượt trước"). Vật lý (9/10, §5.2): P2a Palăng (F = mg/nη, η đo = E_thế/E_vào), P2b Guồng Máng (P = ηρgqH, đường hiệu suất có
+  miền → giải thích nhãn 40 W), P2c Tủ chia watt (đọc lưới điện THẬT: s = min(Q, ⌊QS/D⌋), ⌈W/s⌉ so thời gian mẻ đo), P3a Áo nhiệt
+  (hai nút, sổ mJ kín, tự thêm bước con khi h·G/C > 1), P3b Bầu khí (pV = nRT, nén đoạn nhiệt rồi ổn nhiệt), P3c Bơm và ống trở
+  (Poiseuille + Reynolds kiểm dòng tầng + sổ thể tích hai bể), P4a Mạch RC (Euler h/k, sai số bước so nghiệm giải tích), P4b Kính
+  Tiêu Tuyến (thấu kính mỏng, vệt nhoè theo tam giác đồng dạng, ảnh ảo được báo), P4c Hộp cộng hưởng (fₙ = n√(T/µ)/2L + đường đáp ứng
+  cưỡng bức Q = 30 khi quét). Kèm C2b Cổng mảnh (đồng sản phẩm của máy tách vỏ, đọc lõi).
+- **Cây công nghệ dữ liệu** (`science/tree.ts`): đủ 144 nút = 6 kỷ × 8 nhánh (Toán, Vật lý, Hoá, Sinh, Trái Đất, Thiên văn & không
+  gian, Tin học, Kinh tế & vận trù) × a → b → c, cạnh kỷ trước + toàn bộ cạnh bổ sung bảng §4, cửa kỷ bằng Hồ sơ A–E (II: 12 A …
+  VI: 64 D + 48 E). Mở nút bằng **nhiệm vụ** (bằng chứng đo) hoặc **nghiên cứu**: tốn điểm nghiên cứu + **thời gian xưởng chạy** +
+  **kiện giao tới bến** (một hàng đợi; huỷ hoàn nửa). Hồ sơ A/B cộng thêm từ sao hợp đồng màn 4–12 / biến thể sâu (tiến trình).
+- **Công cụ giảm tải nhận thức có giá** (`science/progress.ts`, hàm thuần): Sổ ghi (tự chép số đo + dự đoán + điều kiện; 3 trang miễn
+  phí rồi 1 điểm/trang; I1c → 12 trang), Nhắc nhở (canh kênh sống như kho sắp đầy / máy bận thấp; đặt 1 điểm + giữ 1 điểm mỗi 10
+  phút xưởng chạy, tối đa 2 — I2b → 4; hết điểm tự gỡ), Đồ thị ghim (chiếm một đầu đo; 1 cho mượn + M1b / P1c / M2c), Xem trước mô
+  hình (mở L3 trước khi dự đoán → nhiệm vụ chỉ còn nửa điểm, không Hồ sơ), Khảo sát bản mẫu (mở L2 bằng 1 Hồ sơ A khi chưa có nút).
+  Lặp lại cùng lượt không tạo thêm bằng chứng (§3).
+- **Nhiệm vụ "mở hộp"** (`science/quests.ts`, 9 bài §6: 01–09), mỗi bài hai lượt (chính + chuyển giao đổi đúng một điều kiện). Mỗi lượt
+  dựng bàn thử (FactorySim bộ luật 2 + ScienceLab), chạy đúng số tick, đọc kênh đo → chấm: máy đúng mô hình (số đo trong dung sai đáp
+  số thiết kế) + dự đoán khớp lựa chọn gần số đo. Bài 01–04 dùng xưởng thật (băng, 2 ép + 3 lắp + bộ chia, lưới gió 80 W, máy tách
+  vỏ), 05–09 dùng máy bàn thử. Bài 03, 05–09 cần nút kỷ I (P1a / P1b / P1c) → phải nghiên cứu trước (vòng đánh đổi).
+- **Giao diện "mở máy trong cảnh"** (§9.1): thẻ công trình có nút "Mở hộp kính" (băng → Thước băng; máy → Bàn ghép nhịp / Tủ chia watt
+  (màn có lưới) / Cổng mảnh (máy tách); kho → Đồng hồ tồn; bộ chia → Máy quét lát cắt; Guồng → máy bàn thử P2b). Hộp kính 4 tab
+  L0–L3 (khoá theo tiến trình, có đường mở ghi rõ); L1 "Đo" chép đúng bố cục đang chơi sang bàn thử, chạy 2 phút xưởng (lõi thật, tăng
+  tốc, đồ thị hiện dần), đồ thị một trục thời gian, ≤ 2 đường cùng đơn vị mỗi hàng, rút gọn min/max theo cột điểm ảnh, bảng số thay
+  đồ thị, đường mờ lượt trước + M4c / M6 ngay dưới; L2 sơ đồ bộ phận (viền vàng = bộ phận đang có dòng; thấu kính có sơ đồ tia thật);
+  L3 ba mức phương trình + Thiết kế (thanh trượt tham số → chạy A/B). Nút bình thí nghiệm (hàng trên) mở bảng Khoa học: Điều tra ·
+  Bàn thử · Cây công nghệ · Sổ & nhắc. Tiếng Việt + Anh; nút ≥ 44 px; điện thoại dọc = tấm dưới; không hoạt hình chớp.
+- **An toàn & chính xác** (§10): hoá chỉ có đồng sản phẩm cơ học (vỏ → tấm + mảnh), không hoá chất thật; mỗi máy có "Áp dụng khi…",
+  giả định, nguồn (OpenStax, NIST/CODATA, BIPM, Ford–Fulkerson 1956, Lighthill–Whitham 1955, Müller & Kauppert 2004, NIST e-Handbook);
+  luật chia watt ghi rõ là LUẬT GAMEPLAY; không bạo lực; không chớp (SVG tĩnh, dữ liệu chỉ tăng dần).
+
+### Test — `tests/world/factoryScience.test.ts`
+26 test, đều đạt (cùng 155 test nhà máy cũ: tổng 181/181 `tests/world/factory*.test.ts`, gồm fixture vàng bộ luật 1/2).
+- **Mã ↔ phương trình** (đáp số §6, số nguyên đúng từng đơn vị): áo nhiệt 100 J → 20,1 / 39,9 °C → 99 J → cân bằng 30 °C, G = 50 → 50 J,
+  so nghiệm giải tích ΔT₀e^(−2Gt/C) < 1 %; bầu khí 249 420 → 124 710 Pa (và 149 652 Pa ở 360 K), nén nóng lên / giãn nguội đi; ống
+  0,062832 → 1,00531 mL/s (±1 % so Hagen–Poiseuille số thực), tỉ số 16, Re kiểm dòng tầng / rối; RC 2 · 3,5 · 4,625 · 5,46875 V, nghiệm
+  liên tục 5,056964 V, sai số Euler giảm ~4 lần khi k × 4; thấu kính dᵢ = 15 cm, m = −0,5, ảnh −2 cm, dò cực tiểu vệt nhoè ±1 mm, ảnh
+  ảo ở dₒ < f; palăng 1 nhánh kẹt (204 N > 150 N), η đo = 0,921 ± 0,002; guồng P = ηρgqH ± 2 mW; dây f₁ = 243,25 Hz, đỉnh quét đúng fₙ.
+- **Bất biến ↔ giao dịch**: năng lượng áo nhiệt kín tới từng mJ (có rò + bếp), thể tích hai bể kín, bể cạn không âm, ổn định khi h·G/C > 1.
+- **Định mức L0 sinh từ ca chuẩn** bằng chính kernel (không gõ tay); mọi `ModelDef` qua `checkDef`, nguồn https.
+- **Lõi**: gắn phòng thí nghiệm đổi băm; noSleep = ngủ từng tick trong 900 tick (có lệnh đổi tham số giữa chừng, áp đúng biên tick
+  301); ảnh chụp giữa chừng + nạp lại tiếp tục cùng băm (bộ đếm trình bày `segOutCnt` không nằm trong ảnh chụp → vai `sync`, không băm);
+  gắn công cụ đo KHÔNG đổi băm lõi / số món giao (so từng tick 2 400 tick).
+- **Nhiệm vụ**: 9 bài × 2 lượt chạy bàn thử thật, số đo khớp đáp số thiết kế, lựa chọn gần nhất = đáp án; bài 01 trần q_max = 400 và
+  ρv khớp số đo; bài 02 luồng cực đại 1 800 / 1 200 món/giờ, lát cắt đúng hai máy lắp, `rhythmPlan(80, 120)` = 2 : 3, nhịp 240 tick;
+  bài 03 s = 800, ⌈W/s⌉ = 120 tick = số đo. M2b dự báo tick đầy ±12 tick (khớp 24 mẫu ≥ một chu kỳ ép — cửa sổ 12 mẫu bị nhịp ép làm
+  lệch 40+ tick: chính là bài học "chọn cửa sổ đo"). M4c / M6 đúng số.
+- **Cây + tiến trình**: 144 nút, cạnh hướng về trước, cửa kỷ; nghiên cứu cần đủ cả thời gian lẫn kiện; huỷ hoàn nửa; sổ / nhắc nhở /
+  ghim có giá, phí giữ hết điểm → tự gỡ; xem trước mô hình → nửa điểm, không Hồ sơ; lặp lượt không thêm bằng chứng.
+
+### Số đo
+- Cả tệp test khoa học ~6,6 s (Node 24, laptop i5-1135G7); 9 bài × 2 lượt chạy lõi thật ≈ 1,5 s; bài 02 (3 601 tick + luồng cực đại
+  mỗi 1 200 tick) < 0,2 s.
+- Trình duyệt (Chrome headless, `/world/preview?p=b1`, cổng 3133): nút bình thí nghiệm → bảng Khoa học; bài 01 chọn "200 kiện" → đo
+  bàn thử ~1 s → "Đo được 200 kiện · khớp ✓ · +4 điểm · +1 Hồ sơ A · mở nút M1b"; cây kỷ I hiện M1b đã có; Áo nhiệt L1 đồ thị T₁/T₂
+  hội tụ 30 °C + q giảm mũ + "Khớp đường (M4c)"; L2 / L3 khoá với hai đường mở; chế độ giáo viên mở sơ đồ tia thấu kính thật (dᵢ = 15 cm);
+  thẻ băng của màn 1 → "Thước băng" (đoạn băng quay ngược → cờ kẹt, q = ρ·0). Điện thoại 390×844: tấm dưới 366 px, tab 44 px, cuộn
+  trong bảng, bài 05 chạy và chấm đúng. Không lỗi console mới (chỉ cảnh báo VRM / KTX2 có sẵn của môi trường dev).
+
+### File
+| File | Ghi chú |
+|---|---|
+| `lib/world/factory/science/{units,model,lab,catalog,tree,progress,quests}.ts`, `science/models/{physics,instruments,math}.ts` | mới |
+| `components/world/factory/science/{ScienceHud,ScienceHub,GlassBox,Chart,Diagram}.tsx`, `benchRun.ts`, `scienceStore.ts`, `science.css` | mới |
+| `tests/world/factoryScience.test.ts` | mới |
+| **`lib/world/factory/sim.ts`** (dùng chung) | + `interface SimExt`, trường `ext` (mặc định null), gọi `ext.afterTick` cuối `step()`, trộn `ext.hash()` vào băm, `sci` trong ảnh chụp v2 khi gắn — 18 dòng, không đổi hành vi khi không gắn |
+| **`components/world/factory/FactoryUi.tsx`** (dùng chung) | + 1 import, `<ScienceButton/>` (hàng trên), `<SciencePanels/>`, `<GlassOpenButton/>` trong thẻ công trình — 4 dòng |
+| **`components/world/factory/factoryState.ts`** (dùng chung) | `mirrorLayout` thêm `export` (bàn thử chép bố cục đang chơi) |
+| `docs/ai-reviews/factory-map/PLAN.md` | mục này |
+`realtime/factory.mjs` chưa sinh lại (người điều phối chạy `node scripts/gen-realtime.mjs` khi gộp — sim.ts đổi 18 dòng, không import science).
+
+### Còn thiếu / việc sau
+- Máy chủ phòng (co-op) chưa chạy phòng thí nghiệm: hộp kính hiện là bàn thử cục bộ (bản sao bố cục) + kênh sống từ số liệu Worker.
+  Khi cần chứng cứ nộp được: gắn `ScienceLab` vào phòng authoritative + lệnh `InstallVariant / SetParam` có revision (§8.3 mục 4).
+- Mới 9/10 máy vật lý (thiếu P5a Servo, P5b–c Bình chuyển pha); Hoá / Sinh / Trái Đất / Thiên văn / Tin / Kinh tế: cây đủ nút nhưng
+  chưa có máy — đợt sau theo §5.3–5.8 (C2a, C3a–b, B3b, B4b, E3b, A4b–c, I4a, O4a …) và bài 10–20 §6.
+- Máy bàn thử chưa có model 3D trong cảnh (đang là bảng + sơ đồ SVG); A1 (Blender) có thể làm mặt cắt §9.2 ưu tiên 2.
+- Chơi thử mù §11 (12 lượt agent / cơ chế, tiêu chí 10/12 · 9/12 · 8/12) chưa chạy — cần sau khi gộp.
+- Đầu đo / nhắc nhở đọc kênh sống của Worker (≤ 4 Hz); chưa có ghim cho máy bàn thử.
+- Hàng nút trên trái chật trên điện thoại 390 px (thêm nút bình thí nghiệm → chip màn chỉ còn "1/12"); nên gom co-op / bản thiết kế /
+  phím tắt vào một menu khi gộp với A2.
+- Hộp kính của công trình hiện số 0 trước khi bấm Đo (chưa có kênh sống cho mọi biến); mở L1 → Đo là có số.

@@ -1733,6 +1733,8 @@ export class FactorySim {
     topoMs = 0;
     topoCells = 0;
     topoSegs = 0;
+    /** phần mở rộng khoa học (null = không gắn — hành vi bộ luật 1 / 2 nguyên vẹn) */
+    ext = null;
     constructor(W, H, opts = {}) {
         this.W = W;
         this.H = H;
@@ -2573,6 +2575,8 @@ export class FactorySim {
         this.phase = 0;
         this.curE = -1;
         this.curK = -1;
+        if (this.ext)
+            this.ext.afterTick(this);
     }
     run(ticks) {
         for (let i = 0; i < ticks; i++)
@@ -3455,6 +3459,8 @@ export class FactorySim {
             mix(Math.floor(this.energyAcc / 4294967296));
             mix(this.script.length - this.scriptAt);
         }
+        if (this.ext)
+            mix(this.ext.hash());
         return h >>> 0;
     }
     /** món trên băng dạng ảnh chụp (v1: bộ 3; v2: bộ 4) */
@@ -3575,6 +3581,7 @@ export class FactorySim {
             reasons,
             mborn,
             lat,
+            ...(this.ext ? { sci: this.ext.snap() } : {}),
         };
     }
     static fromSnapshot(s, opts = {}) {

@@ -942,7 +942,7 @@ function scheduleSave() {
   saveTimer = setTimeout(flushSave, 2500);
 }
 /** bố cục người chơi từ gương (đã xác nhận) — như layoutCommands của lõi */
-function mirrorLayout(): Command[] {
+export function mirrorLayout(): Command[] {
   const out: Command[] = [];
   for (const c of [...live.grid.keys()].sort((a, b) => a - b)) {
     const e = live.grid.get(c)!;

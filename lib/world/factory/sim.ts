@@ -180,6 +180,17 @@ export interface SimOptions {
   checkTopo?: boolean;
 }
 
+/**
+ * Phần mở rộng của lõi (A3 · hộp kính khoa học — lib/world/factory/science/lab.ts): chạy CUỐI mỗi tick, chỉ đọc trạng thái lõi đã chốt
+ * và bước các mô hình khoa học của chính nó. Không gắn (mặc định) = lõi y hệt bộ luật 1 / 2 (băm, ảnh chụp, fixture vàng không đổi).
+ * Gắn vào → băm trộn thêm `hash()` của phần mở rộng; ảnh chụp mang `sci` (bên science tự khôi phục khi gắn lại).
+ */
+export interface SimExt {
+  afterTick(sim: FactorySim): void;
+  hash(): number;
+  snap(): unknown;
+}
+
 /** ảnh chụp trạng thái (JSON) — đủ để tiếp tục mô phỏng y hệt. v1 = giai đoạn 0 (vẫn đọc được). */
 export interface Snapshot {
   v: 1 | 2;
@@ -221,6 +232,8 @@ export interface Snapshot {
   lat?: number[];
   /** bộ đếm dòng: [đã nhả, đã trừ, đã sinh, đã giao] */
   flow?: [number, number, number, number];
+  /** phần mở rộng khoa học (SimExt.snap) — chỉ có khi đã gắn */
+  sci?: unknown;
 }
 
 const ENT_FIELDS = 15;
@@ -564,6 +577,8 @@ export class FactorySim {
   topoMs = 0;
   topoCells = 0;
   topoSegs = 0;
+  /** phần mở rộng khoa học (null = không gắn — hành vi bộ luật 1 / 2 nguyên vẹn) */
+  ext: SimExt | null = null;
 
   constructor(W: number, H: number, opts: SimOptions = {}) {
     this.W = W;
@@ -1317,6 +1332,7 @@ export class FactorySim {
     this.phase = 0;
     this.curE = -1;
     this.curK = -1;
+    if (this.ext) this.ext.afterTick(this);
   }
 
   run(ticks: number) {
@@ -2111,6 +2127,7 @@ export class FactorySim {
       mix(Math.floor(this.energyAcc / 4294967296));
       mix(this.script.length - this.scriptAt);
     }
+    if (this.ext) mix(this.ext.hash());
     return h >>> 0;
   }
 
@@ -2248,6 +2265,7 @@ export class FactorySim {
       reasons,
       mborn,
       lat,
+      ...(this.ext ? { sci: this.ext.snap() } : {}),
     };
   }
 

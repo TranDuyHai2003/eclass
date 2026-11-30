@@ -106,6 +106,7 @@ import {
 import { qolToast } from "../ui/notes";
 import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
+import { GlassOpenButton, SciencePanels, ScienceButton } from "./science/ScienceHud";
 import { onNet } from "../net";
 import "./factory.css";
 // sandbox thế giới mở (Giai đoạn 2 — A2)
@@ -433,6 +434,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
           >
             <Keyboard size={18} />
           </button>
+          <ScienceButton T={T} />
         </div>
         {help && <FactoryHelp T={T} gridLevel={gridLevel} />}
         {level === WORLD_ID && <SandboxBar T={T} lang={lang} />}
@@ -510,6 +512,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       {phase === "result" && (l2 ? <ResultCard2 spec={l2} T={T} lang={lang} /> : <ResultCard T={T} lang={lang} />)}
       {sel && phase === "build" && <InfoCard id={sel.id} T={T} lang={lang} />}
       {!sel && phase === "build" && tool === "view" && <HoverDiag T={T} />}
+      <SciencePanels lang={lang} />
 
       <div className="w-fc__dock">
         <div className="w-fc__acts w-fc__glass">
@@ -1928,6 +1931,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
         </div>
       )}
       {actions}
+      <GlassOpenButton e={e} T={T} lang={lang} />
       {!e.locked && (
         <div className="w-fc__cardacts">
           {e.kind !== KIND.TUNNEL && e.kind !== KIND.BRIDGE && e.kind !== KIND.POLE && (

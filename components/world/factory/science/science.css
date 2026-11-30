@@ -1,0 +1,153 @@
+/* A3 · Hộp kính khoa học — bảng Khoa học + hộp kính 4 lớp + dải ghim. Cùng ngôn ngữ kính tối / viền vàng của factory.css.
+   Preflight Tailwind được đẩy độ ưu tiên → padding / margin / viền / nền / màu của nút cần !important. Không hoạt hình chớp. */
+.w-sci__panel {
+  position: absolute; right: var(--fc-r); top: calc(var(--fc-t) + 54px); width: min(460px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--fc-t) - 54px - var(--fc-b) - 76px); display: flex; flex-direction: column;
+  border-radius: 18px !important; pointer-events: auto; overflow: hidden; z-index: 3;
+}
+.w-sci__head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px !important; color: var(--fc-gold) !important; }
+.w-sci__ttl { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.w-sci__ttl b { font-size: 15px; color: #fff !important; }
+.w-sci__ttl small { font-size: 11.5px; font-weight: 700; color: rgba(255, 255, 255, 0.72) !important; }
+.w-sci__ttl small b { font-size: inherit; color: var(--fc-gold) !important; }
+.w-sci__x { margin-left: auto; flex: none; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; }
+.w-sci__node { flex: none; min-width: 34px; height: 24px; padding: 0 6px !important; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px !important; font-size: 11.5px; font-weight: 900; color: #12162b !important; }
+.w-sci__tabs { display: flex; gap: 4px; padding: 0 10px 6px !important; overflow-x: auto; scrollbar-width: none; }
+.w-sci__tab { flex: 1 0 auto; min-height: 44px; padding: 0 10px !important; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border-radius: 12px !important; font-size: 13px; font-weight: 800; color: #fff !important; background: rgba(255, 255, 255, 0.07) !important; white-space: nowrap; }
+.w-sci__tab small { font-size: 10px; opacity: 0.7; }
+.w-sci__tab.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
+.w-sci__body { padding: 4px 12px 12px !important; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.42; }
+.w-sci__body p { margin: 0 !important; }
+.w-sci__body code { padding: 1px 6px !important; border-radius: 6px !important; font: inherit; font-weight: 900; color: var(--fc-gold) !important; background: rgba(236, 215, 169, 0.14) !important; }
+.w-sci__lead { font-size: 14.5px; font-weight: 800; }
+.w-sci__muted { font-size: 12.5px !important; color: rgba(255, 255, 255, 0.72) !important; }
+.w-sci__need { font-size: 12px !important; color: #ffcf8a !important; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.w-sci__link { padding: 0 !important; background: none !important; color: #8fd8ff !important; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; min-height: 28px; text-align: left; }
+.w-sci__acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-sci__acts .w-fc__btn { height: 44px; }
+.w-sci__chips, .w-sci__seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-sci__chip { min-height: 36px; padding: 0 10px !important; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px !important; border: 1px solid rgba(236, 215, 169, 0.35) !important; font-size: 12.5px; font-weight: 800; color: #fff !important; background: rgba(255, 255, 255, 0.06) !important; }
+.w-sci__chip.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
+span.w-sci__chip { min-height: 28px; }
+
+/* đồ thị */
+.w-sci__chart { display: flex; flex-direction: column; gap: 6px; }
+.w-sci__row { margin: 0 !important; display: flex; flex-direction: column; gap: 2px; }
+.w-sci__row figcaption { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, 0.86) !important; }
+.w-sci__row figcaption i { display: inline-block; width: 10px; height: 3px; margin-right: 5px; vertical-align: middle; border-radius: 2px; }
+.w-sci__row svg { width: 100%; height: 92px; background: rgba(0, 0, 0, 0.22); border-radius: 10px; }
+.w-sci__row svg path { fill: none; stroke-width: 1.8; vector-effect: non-scaling-stroke; }
+.w-sci__row svg path.ghost { stroke-width: 1.2; opacity: 0.35; stroke-dasharray: 4 3; }
+.w-sci__row svg .ax { stroke: rgba(255, 255, 255, 0.2); vector-effect: non-scaling-stroke; }
+.w-sci__row svg text { font-size: 9px; fill: rgba(255, 255, 255, 0.55); }
+.w-sci__chartfoot { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: rgba(255, 255, 255, 0.6) !important; }
+.w-sci__table, .w-sci__vars { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.w-sci__table th, .w-sci__table td, .w-sci__vars th, .w-sci__vars td { padding: 3px 6px !important; border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important; text-align: left; }
+.w-sci__vars th { color: var(--fc-gold) !important; font-weight: 900; white-space: nowrap; }
+.w-sci__vars td.num { text-align: right; font-weight: 800; white-space: nowrap; }
+.w-sci__vars td.role { font-size: 10.5px; color: rgba(255, 255, 255, 0.55) !important; }
+.w-sci__vars caption { text-align: left; font-weight: 900; color: var(--fc-gold) !important; padding: 2px 0 !important; }
+
+/* sơ đồ L2 */
+.w-sci__diag { display: flex; flex-direction: column; gap: 6px; }
+.w-sci__parts, .w-sci__rays { width: 100%; height: auto; max-height: 150px; background: rgba(0, 0, 0, 0.2); border-radius: 12px; }
+.w-sci__parts .box { fill: rgba(255, 255, 255, 0.06); stroke: rgba(236, 215, 169, 0.35); stroke-width: 1.2; cursor: pointer; }
+.w-sci__parts .box.hot { stroke: #ecd7a9; stroke-width: 2.2; fill: rgba(236, 215, 169, 0.14); }
+.w-sci__parts .box.sel { stroke: #8fd8ff; stroke-width: 2.4; }
+.w-sci__parts .box:focus-visible { outline: none; stroke: #fff; stroke-width: 2.6; }
+.w-sci__parts .arr { stroke: rgba(236, 215, 169, 0.7); stroke-width: 1.4; }
+.w-sci__parts text { pointer-events: none; text-anchor: middle; fill: #fff; }
+.w-sci__parts .nm { font-size: 10.5px; font-weight: 800; fill: #ecd7a9; }
+.w-sci__parts .vv { font-size: 9.5px; font-weight: 700; }
+.w-sci__rays .axis { stroke: rgba(255, 255, 255, 0.25); stroke-dasharray: 3 3; }
+.w-sci__rays .lens { stroke: #8fd8ff; stroke-width: 3; }
+.w-sci__rays .focus { fill: #ffcf8a; }
+.w-sci__rays .obj { stroke: #5ce0a4; stroke-width: 3; }
+.w-sci__rays .img { stroke: #ff9f7a; stroke-width: 3; }
+.w-sci__rays .ray { stroke: rgba(236, 215, 169, 0.75); stroke-width: 1.2; }
+.w-sci__rays .sensor { fill: rgba(143, 216, 255, 0.5); }
+.w-sci__rays .lb { font-size: 9px; fill: rgba(255, 255, 255, 0.7); text-anchor: middle; }
+.w-sci__rays .warn { font-size: 10px; fill: #ffcf8a; text-anchor: middle; font-weight: 800; }
+
+/* L3 */
+.w-sci__eq { padding: 8px 10px !important; border-radius: 12px !important; background: rgba(255, 255, 255, 0.05) !important; display: flex; flex-direction: column; gap: 4px; }
+.w-sci__eq p { font-size: 14px; font-weight: 700; }
+.w-sci__eq p.math { font-family: "Cambria Math", "STIX Two Math", "Times New Roman", serif; font-size: 15px; font-weight: 600; color: #fff7e0 !important; }
+.w-sci__eq small { font-size: 11.5px; color: rgba(255, 255, 255, 0.7) !important; }
+.w-sci__design { display: flex; flex-direction: column; gap: 8px; padding-top: 6px !important; border-top: 1px solid rgba(255, 255, 255, 0.12) !important; }
+.w-sci__design h4, .w-sci__notes h4, .w-sci__quest h4 { margin: 0 !important; font-size: 13px; font-weight: 900; color: var(--fc-gold) !important; }
+.w-sci__slider { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; }
+.w-sci__slider input { width: 100%; min-height: 32px; accent-color: #ecd7a9; }
+.w-sci__more summary { cursor: pointer; font-weight: 800; color: var(--fc-gold) !important; min-height: 32px; }
+.w-sci__more ul { margin: 4px 0 0 !important; padding-left: 18px !important; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.w-sci__more a { color: #8fd8ff !important; }
+.w-sci__locked { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; color: #ffcf8a !important; }
+.w-sci__locked ul { margin: 0 !important; padding-left: 18px !important; }
+
+/* danh sách / nhiệm vụ */
+.w-sci__list { margin: 0 !important; padding: 0 !important; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.w-sci__item { width: 100%; min-height: 52px; padding: 6px 10px !important; display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 12px !important; color: #fff !important; background: rgba(255, 255, 255, 0.06) !important; }
+.w-sci__item:hover { background: rgba(255, 255, 255, 0.12) !important; }
+.w-sci__itxt { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.w-sci__itxt small { font-size: 11.5px; color: rgba(255, 255, 255, 0.7) !important; }
+.w-sci__marks { margin-left: auto; display: inline-flex; gap: 4px; color: #8ff0c4 !important; font-weight: 900; }
+.w-sci__quest { display: flex; flex-direction: column; gap: 8px; }
+.w-sci__quest h4 small { font-weight: 700; color: rgba(255, 255, 255, 0.6) !important; }
+.w-sci__opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-sci__opts .w-fc__opt { flex: 1 1 40%; min-height: 46px; font-size: 16px; }
+.w-sci__opts .w-fc__opt.is-pick { box-shadow: inset 0 0 0 2px #ecd7a9 !important; }
+.w-sci__res { padding: 8px 10px !important; border-radius: 12px !important; display: flex; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.05) !important; }
+.w-sci__res.is-ok { box-shadow: inset 0 0 0 1.5px rgba(90, 209, 168, 0.85) !important; }
+.w-sci__res.is-bad { box-shadow: inset 0 0 0 1.5px rgba(255, 207, 138, 0.8) !important; }
+.w-sci__gain { font-weight: 900; color: #8ff0c4 !important; }
+
+/* cây */
+.w-sci__tree { display: flex; flex-direction: column; gap: 8px; }
+.w-sci__grid { display: flex; flex-direction: column; gap: 4px; }
+.w-sci__brow { display: grid; grid-template-columns: 84px repeat(3, 1fr); gap: 4px; align-items: stretch; }
+.w-sci__bname { font-size: 11px; font-weight: 900; align-self: center; line-height: 1.15; }
+.w-sci__tnode { min-height: 44px; padding: 3px 6px !important; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; border-radius: 10px !important; border: 1px solid rgba(255, 255, 255, 0.12) !important; border-left-width: 3px !important; font-size: 11.5px; font-weight: 800; line-height: 1.15; text-align: left; color: rgba(255, 255, 255, 0.5) !important; background: rgba(255, 255, 255, 0.03) !important; }
+.w-sci__tnode small { font-size: 9.5px; opacity: 0.8; }
+.w-sci__tnode.is-can { color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
+.w-sci__tnode.is-done { color: #12162b !important; background: rgba(236, 215, 169, 0.92) !important; }
+.w-sci__tnode.is-sel { box-shadow: 0 0 0 2px #8fd8ff !important; }
+.w-sci__tnode.is-run { box-shadow: 0 0 0 2px #5ce0a4 !important; }
+.w-sci__ndet { padding: 8px 10px !important; border-radius: 12px !important; display: flex; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.06) !important; }
+.w-sci__research { padding: 8px 10px !important; border-radius: 12px !important; display: flex; flex-direction: column; gap: 4px; background: rgba(92, 224, 164, 0.1) !important; }
+.w-sci__bar { height: 8px; border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.12) !important; }
+.w-sci__bar i { display: block; height: 100%; background: #5ce0a4 !important; }
+
+/* sổ */
+.w-sci__notes { display: flex; flex-direction: column; gap: 8px; }
+.w-sci__note { position: relative; padding: 6px 44px 6px 10px !important; border-radius: 10px !important; display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.05) !important; }
+.w-sci__note small { font-size: 11.5px; color: rgba(255, 255, 255, 0.75) !important; }
+.w-sci__note .w-sci__x { position: absolute; right: 6px; top: 6px; }
+.w-sci__teacher { display: flex; gap: 8px; align-items: center; font-size: 12px; min-height: 44px; color: rgba(255, 255, 255, 0.8) !important; }
+.w-sci__teacher input { width: 20px; height: 20px; accent-color: #ecd7a9; }
+
+/* nút trên HUD + thẻ công trình + ghim */
+.w-sci__btn { position: relative; }
+.w-sci__ring { position: absolute; inset: -3px; border-radius: 999px; pointer-events: none; background: conic-gradient(#5ce0a4 var(--p), transparent 0); -webkit-mask: radial-gradient(circle, transparent 20px, #000 21px); mask: radial-gradient(circle, transparent 20px, #000 21px); }
+.w-sci__open { display: flex; flex-wrap: wrap; gap: 6px; }
+.w-sci__open .w-fc__btn { height: 42px; font-size: 13px; }
+.w-sci__pins { position: absolute; right: var(--fc-r); top: calc(var(--fc-t) + 4px); display: flex; flex-direction: column; gap: 4px; pointer-events: auto; z-index: 2; max-width: 230px; }
+.w-sci__pin { display: grid; grid-template-columns: 1fr 80px 28px; align-items: center; gap: 4px; padding: 4px 6px 4px 10px !important; border-radius: 12px !important; font-size: 11.5px; font-weight: 800; }
+.w-sci__pin svg { width: 80px; height: 24px; }
+.w-sci__pin path { fill: none; stroke: #ecd7a9; stroke-width: 1.5; }
+.w-sci__pin button { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px !important; background: rgba(255, 255, 255, 0.1) !important; color: #fff !important; }
+.w-sci__glass + .w-sci__pins, .w-root:has(.w-sci__panel) .w-sci__pins { display: none; }
+
+/* điện thoại dọc: tấm dưới sát thanh nút; ngang thấp: bám phải, cao gần đủ */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-sci__panel { left: var(--fc-l); right: var(--fc-r); width: auto; top: auto; bottom: calc(var(--fc-b) + 118px); max-height: calc(100dvh - var(--fc-t) - var(--fc-b) - 170px); }
+  .w-sci__tab { font-size: 12px; padding: 0 8px !important; }
+  .w-sci__brow { grid-template-columns: 64px repeat(3, 1fr); }
+  .w-sci__pins { top: auto; bottom: calc(var(--fc-b) + 124px); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .w-sci__panel { top: calc(var(--fc-t) + 46px); max-height: calc(100dvh - var(--fc-t) - 46px - var(--fc-b) - 62px); width: min(440px, 52vw); }
+  .w-sci__row svg { height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) { .w-sci__ring { transition: none; } }
+/* bảng Khoa học / hộp kính đang mở: tạm giấu thẻ giữa (dự đoán / kết quả của màn) để không chồng nhau — đóng bảng là hiện lại */
+.w-fc:has(.w-sci__panel) .w-fc__card:not(.w-sci__panel) { display: none !important; }
