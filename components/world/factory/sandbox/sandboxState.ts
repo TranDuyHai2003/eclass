@@ -15,7 +15,7 @@ import type { L2 } from "@/lib/world/factory/defs";
 import { qolToast } from "../../ui/notes";
 import { useWorld } from "../../store";
 
-export type SbPanel = null | "setup" | "map" | "board";
+export type SbPanel = null | "setup" | "map" | "board" | "b1";
 export type SbSel = null | { kind: "region"; rx: number; ry: number } | { kind: "dep"; id: number };
 
 export interface SaveMeta {
@@ -127,6 +127,8 @@ let opId = 0;
 export function worldOp(op: WorldOp) {
   link?.send({ t: "world", id: ++opId, op });
 }
+// móc dev (QA / giáo viên thử manifest): __sandbox.setWorldInit({ seed, size, preset, b1o: { grace: 0 } }) rồi __factory.loadLevel("world")
+if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") (window as unknown as Record<string, unknown>).__sandbox = { setWorldInit, useSandbox, worldOp };
 
 // ───────────── tin từ Worker ─────────────
 

@@ -13,6 +13,8 @@ import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { hash4 } from "@/lib/world/factory/world/hash";
 import { live, useFactory } from "../factoryState";
 import { cellElev } from "../factoryLook";
+// B1 · Vân Rỗng / tháp / ngập / mưa / nhiễu mặt đất
+import { B1Layer } from "./B1Layer";
 
 const COL_SAND = new THREE.Color("#f3dc8c");
 const COL_SHELL = new THREE.Color("#d9825f");
@@ -22,7 +24,12 @@ export function SandboxLayer() {
   const level = useFactory((s) => s.level);
   const rev = useFactory((s) => s.rev);
   if (level !== WORLD_ID) return null;
-  return <OrePatches rev={rev} />;
+  return (
+    <>
+      <OrePatches rev={rev} />
+      <B1Layer />
+    </>
+  );
 }
 
 function OrePatches({ rev }: { rev: number }) {

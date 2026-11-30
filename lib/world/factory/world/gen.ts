@@ -47,7 +47,7 @@ export interface Preset {
   survey: number;
   /** độ lệch nhu cầu tối đa (phần trăm) — lượng đơn hàng */
   demand: number;
-  /** Bầy Vân Rỗng (đợt B) — Hoà bình luôn tắt */
+  /** Bầy Vân Rỗng (B1 — world/b1cfg.ts có thông số đầy đủ) — Hoà bình luôn tắt */
   swarm: boolean;
   desc: L2;
 }
@@ -61,7 +61,7 @@ export const PRESETS: Record<PresetId, Preset> = {
     survey: 800,
     demand: 10,
     swarm: false,
-    desc: { vi: "Kinh tế, khảo sát, xây đầy đủ — không bầy, không thiên tai, mỏ đầu dồi dào ×1,4", en: "Full economy, survey and building — no swarm, no hazards, starting mines ×1.4" },
+    desc: { vi: "Kinh tế, thị trường, đối thủ AI, khảo sát, xây đầy đủ — không bầy, thời tiết chỉ để quan sát, mỏ đầu ×1,4", en: "Full economy, market, AI rival, survey and building — no swarm, weather is observe-only, starting mines ×1.4" },
   },
   class: {
     id: "class",
@@ -71,8 +71,8 @@ export const PRESETS: Record<PresetId, Preset> = {
     credits: 100,
     survey: 900,
     demand: 12,
-    swarm: false,
-    desc: { vi: "Hạn đơn ×1,5, mỏ ×1,3 — bầy / thiên tai mở ở đợt B (đang tắt)", en: "Deadlines ×1.5, mines ×1.3 — swarm / hazards arrive in wave B (off for now)" },
+    swarm: true,
+    desc: { vi: "Hạn đơn ×1,5, mỏ ×1,3 — bầy nhẹ sau 20 phút, thiên tai ×0,45, cảnh báo trước 120 s", en: "Deadlines ×1.5, mines ×1.3 — light swarm after 20 min, hazards ×0.45, 120 s warnings" },
   },
   std: {
     id: "std",
@@ -82,8 +82,8 @@ export const PRESETS: Record<PresetId, Preset> = {
     credits: 80,
     survey: 1000,
     demand: 25,
-    swarm: false,
-    desc: { vi: "Thông số tham chiếu — bầy / thiên tai mở ở đợt B (đang tắt)", en: "Reference numbers — swarm / hazards arrive in wave B (off for now)" },
+    swarm: true,
+    desc: { vi: "Thông số tham chiếu — bầy sau 12 phút, thiên tai ×1, cảnh báo trước 60 s", en: "Reference numbers — swarm after 12 min, hazards ×1, 60 s warnings" },
   },
   hard: {
     id: "hard",
@@ -93,8 +93,8 @@ export const PRESETS: Record<PresetId, Preset> = {
     credits: 60,
     survey: 1200,
     demand: 35,
-    swarm: false,
-    desc: { vi: "Mỏ ×0,8, hạn ×0,8, khảo sát đắt hơn", en: "Mines ×0.8, deadlines ×0.8, pricier surveys" },
+    swarm: true,
+    desc: { vi: "Mỏ ×0,8, hạn ×0,8, khảo sát đắt hơn — bầy sau 8 phút, thiên tai ×1,35, cảnh báo 45 s", en: "Mines ×0.8, deadlines ×0.8, pricier surveys — swarm after 8 min, hazards ×1.35, 45 s warnings" },
   },
 };
 export const PRESET_IDS: PresetId[] = ["peace", "class", "std", "hard"];

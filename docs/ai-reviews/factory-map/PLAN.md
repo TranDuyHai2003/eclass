@@ -1208,3 +1208,130 @@ lượt 2 / phải lượt 3) `shots/a1c-closeup-{machines,infra}.jpg`; tờ m�
 **Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --render` rồi
 `blender -b --factory-startup -P scripts/factory-props.py -- --root <repo> --export` (props GỘP vào models.json → chạy sau), nén
 `node scripts/glb-meshopt.mjs public/world/factory/<file>.glb --lit` cho ba GLB.
+## Giai đoạn 2 — B1 thế giới phản ứng (30/11/2026)
+Theo RESEARCH_SANDBOX_CODEX §4 (Bầy Vân Rỗng), §5 (đối thủ AI — một phe kinh tế), §6 (thiên tai, dự báo, dự trữ), §7 (thị trường vùng,
+gói thầu, công bằng), §9 (authority, ngân sách), §10 Phase 2, §11 (biến số, bất định). Chạy CẠNH lõi như A2: `SandboxRuntime.afterStep()`
+gọi `WorldB1.afterStep()` sau mỗi tick; mọi tác động lên công trình đi qua LỆNH lõi (`param` p0 / p1 / p2, `remove` / `place` cột) → vào
+nhật ký lõi, phát lại / băm đúng; lệnh B1 phát ở tick t áp ở pha lệnh tick t + 1 (§9.1). **Không sửa `sim.ts` / `topo.ts`**, không dùng
+`SimExt` (A3 giữ chỗ đó) — không cần móc mới.
+
+### Thiết kế
+- **Thông số** (`world/b1cfg.ts`): bảng preset §1.2 (ân hạn 20 / 12 / 8 phút, phát thải ×0,65 / 1 / 1,25, trần đợt 36 / 96 / 144, dãn đợt
+  12 / 8 / 5 phút, hazard ×0,45 / 1 / 1,35, cảnh báo tối thiểu 120 / 60 / 45 s, trần áp lực 2 / 3 / 4, chu kỳ AI 400 / 200 / 120 tick, nút
+  planner 128 / 256 / 512). **Hoà bình**: tắt bầy, tắt mọi tác động thời tiết (chỉ QUAN SÁT — cảnh báo gắn nhãn), vẫn có thị trường + đối
+  thủ. Biến seed §11.1: #24 phát thải thiết bị, #25–26 biên độ / chu kỳ triều, nước dâng, #27–28 hệ số vào Bão / Nóng, #33 khí chất bầy,
+  #34 mật độ tổ, #35–36 độ nhạy / chu kỳ mùa cầu, #42–43 khẩu vị rủi ro / độ kiên định của phe, #51 độ khuất gió bến A / B. "Hồ sơ seed"
+  trong bảng Thời tiết: biến lộ (hải đồ) hiện số, biến ẩn hiện "? suy từ quan sát". Ghi đè `b1o` (manifest / test) lưu theo bản lưu.
+- **Trường nhiễu** (`world/noise.ts`, §4.1): lưới chunk 32² phủ cả thế giới (64² / 128² ô lưới, mảng đặc nhỏ), chỉ cập nhật tập hoạt động
+  + láng giềng mỗi 40 tick, luồng cạnh `sign·⌊D·|ΔC|/256⌋` từ ảnh cũ, tiêu tán `⌈k·C/256⌉`, chặn 0–65 535. D theo địa hình (biển 48, bãi /
+  bậc 1 = 40, bậc 2 / 3 giảm 8, vách trừ 8 mỗi bậc chênh, [8, 48]); k 4–12 theo vùng + seed (biển 5) → 4·Dmax + kmax ≤ 256. Sổ nguồn / tiêu
+  tán / hút / tràn giải thích ĐÚNG từng đơn vị chênh tổng (test). Nguồn = phần công đã làm (bộ đếm `crafts` của lõi): lò ép / tách 48, máy
+  lắp 36, máy dán 18 mỗi mẻ (= 24 / 12 mỗi 40 tick ở công danh định), máy khoan 4 / món; giữ dư phần nghìn. Đối thủ phát nhiễu ở đảo nhà
+  (nhiễu lan qua biển — ngoại tác thật).
+- **Bầy Vân Rỗng** (`world/swarm.ts`, §4.2–4.3, KHÔNG bạo lực: mây hình học làm nhiễu / ăn mòn "ổn định"): tổ sinh theo seed 3–6 chunk quanh
+  bến A (ngoài bảo hộ 2 chunk, tổ đầu bắt buộc có đường), ngân sách B ∈ [0, 300] tích `max(0, C − 16)/32` mỗi epoch (phần dư nghìn — ngưỡng
+  chỉnh theo đo: tổ cách 3 chunk chỉ thấy ~2–5 % nhiễu nguồn), tiến hoá Evo mỗi 1 200 tick (u = 1 + min(10, ⌊C̄/128⌋) + 3·tổ bị dẹp), 256
+  mở Lăng Trụ, 640 mở Diều Vệt (bay). Đợt: B ≥ 24 + hết ân hạn + có đường + director (dãn đợt, trần áp lực: đợt 2, bến đóng 2, bão 1, ngập 1)
+  → khoá điểm, CẢNH BÁO ngay (thành phần, điểm mục tiêu, vùng 12 ô), xuất phát sau `⌈minWarn/20⌉·20 + 20` tick. Mục tiêu theo khí chất:
+  chunk ồn nhất (máy khoan trước) / cột điện / gần tổ nhất theo đường. Đường đi: flow field Dijkstra ngược theo chunk (8 hướng, cửa sổ khung
+  ± 8 chunk, Thoi / Lăng Trụ đi đất + nước ven bờ ×3, Diều Vệt bay), trong chunk đích đi thẳng + lệch đội hình 1–3 nhóm. Bám: Thoi 6 / 20 tick,
+  Lăng Trụ 12 / 40, Diều Vệt 8 / 30 (tầm 3 ô); đổi mục tiêu trong 8 ô quanh điểm mục tiêu (luôn trong vùng cảnh báo); bám tối đa 1 200 tick
+  rồi rút về tổ (trả nửa điểm). Công trình: máy khoan 60, cột 40, tháp 120 ổn định; về 0 → máy khoan NGỪNG (p2 lịch rỗng) / cột ĐỔ (lệnh
+  `remove`, ghi chỗ để dựng lại); hồi 1 / 40 tick khi không có mây trong 8 ô. **Phòng thủ**: Tháp ổn định (cột p0 = 1, 30 xu) — mỗi 20 tick
+  trừ 10 × tỉ lệ điện của lưới cho mây gần nhất trong 6 ô; Bộ lọc nhiễu (cột p0 = 2, 20 xu) — hút ≤ 24 nhiễu / chunk / epoch × tỉ lệ điện;
+  tháo hoàn 50 %; "Sửa tất cả" (máy khoan 4, cột 2, tháp 15 xu; chỗ bị chiếm thì bỏ); "Đội ổn định" 60 xu / 60 s dẹp một tổ (tăng tiến hoá).
+  Mở tổ mới theo lịch preset (tổ ≥ 40 điểm, 2–5 chunk, ưu tiên nhiễu 80–240, dựng 600 tick, tối đa 8).
+- **Thời tiết + triều** (`world/weather.ts`, §6.1): chuỗi Markov 4 trạng thái mỗi 600 tick theo vùng, ma trận §6.1 với cột Bão / Nóng × hazard
+  × seed, bốc bằng băm (seed, vùng, epoch) — hàm thuần, camera không tham gia. Triều LUT 1 024 pha (nội suy bảng cos nguyên), chu kỳ 8 / 12 /
+  16 phút, biên độ 2–4; nước dâng khi Bão (2–4) / Gió (1). Tác động (không Hoà bình): mực ≥ 4 → bãi thấp (bậc 0) ngập — máy khoan trên bãi
+  ngừng; mực ≥ 5 + độ khuất → bến ĐÓNG (p2 lịch rỗng: hàng dồn trên băng, không mất); Bão: trạm gió 60 %, Gió 125 % (p0 watt, giữ > 40 để
+  hình trạm gió đúng); Nóng: máy khoan 75 %. **Lịch cảnh báo**: mỗi 20 tick nhìn trước H = lead tick (trạng thái tới đó đã XÁC NHẬN), phát
+  cảnh báo cho mọi khởi phát tổn thất (ngập, đóng bến A / B, gió giảm, nóng) + "hết" khi tan; tác động chỉ bắt đầu từ H + 20 nên không gì
+  xảy ra trước khi kịp báo. **Dự báo**: luỹ thừa ma trận từ trạng thái đã xác nhận (hiệu chuẩn — test tần suất + Brier < khí hậu học),
+  miễn phí 1 bước; tin cấp 1 (6 xu / 10′) 4 chân trời, cấp 2 (15 xu) 6 chân trời tới 15 phút + xác suất đóng bến; điểm Brier của dự báo Bão
+  hiện trong bảng. **Bảo hiểm đóng bến** (§6.2): phí = ⌈p·50 xu·1,25⌉ + 1 xu, p = xác suất CÓ ít nhất một lần đóng trong 10 phút (quy hoạch
+  động có hấp thụ, cùng mô hình bến công); bồi thường = giây đóng × giá trị giao trung bình 2 400 tick trước, ≤ trần. Gói thầu có force
+  majeure: hạn lùi theo thời gian bến đóng.
+- **Thị trường vùng** (`world/market.ts`, §7.1): khớp lệnh GỌI mỗi 120 tick từng món (7 món): giá làm khối lượng khớp lớn nhất → lệch cung
+  cầu nhỏ nhất → gần tham chiếu → thấp hơn; mép cùng giá chia tỷ lệ + dư lớn nhất, hoà luân phiên ghế; phí 1 % (tối thiểu 0,1 xu); giá theo
+  HÀO (0,1 xu) để cát 1 xu vẫn có bước giá. Bến công: thang cầu 150 % → 50 % giá gốc × mùa (± độ nhạy seed), thang cung nhập 160 % / 220 %.
+  Hàng giao tới bến → (gói thầu đã trúng của bến đó) → KHO BẾN → bán theo giá sàn / giữ hàng của người chơi. Tham chiếu = trung vị 15 phiên
+  có giao. Bán lẻ cố định của A2 được thay bằng thị trường (bản lưu A2 chuyển: thu nhập cũ giữ thành "legacy", hàng đã giao không bán lại).
+  **Gói thầu** (§7.2): mỗi 3 phút một gói (món theo bậc, lượng, giá trần 130–160 %, hạn), nộp giá KÍN trong 60 s, ký quỹ 10 % giá trị trần;
+  giá thấp nhất thắng (hoà: sớm hơn → ghế luân phiên); giao đủ → giá × lượng + hoàn ký quỹ; trễ → trả phần đã giao, phạt ≤ 25 % phần thiếu
+  (từ ký quỹ).
+- **Đối thủ AI** (`world/rival.ts`, §5.1, §7.3): một phe (triết lý theo seed: Hiệp Xưởng Vòm / Liên Bến Cánh Buồm / Hội Gốm Cố Kết / Viện Đo
+  Lạch), đảo nhà = vùng có đảo gần vùng xuất phát nhất. Kinh tế trừu tượng nhưng trên MỎ THẬT (trữ lượng chung, khai thác qua cùng sổ mỏ,
+  suy giảm / cạn như người chơi), máy (lò ép / máy lắp / máy tách), trạm gió chịu thời tiết vùng nhà, tháp, kho; xây miễn xu như người chơi
+  nhưng mất thời gian (một công trình một lúc); khảo sát / lấy mẫu / tháp / ký quỹ / tin dự báo tốn xu như người chơi; bến nhà đóng khi bão.
+  Quyết định: `RivalObs` (chỉ công khai + của phe: thị trường đã khớp, gói thầu không kèm giá kín, dự báo theo cấp tin đã mua từ trạng thái đã
+  xác nhận, cảnh báo bầy của phe, nhiễu đo ở nhà, ước lượng mỏ từ MẪU của phe) → utility 5 trục §5.1 (−80 khi đổi kế hoạch trước bàn giao
+  trong cửa kiên định) → HTN (điện trước máy, mỏ đã biết trước máy khoan, khảo sát khi chưa biết) → ý định (≤ 8 / 100 tick, áp ở tick sau,
+  kiểm như thao tác người chơi, có nhật ký). Biên lợi nhuận × mức đủ đầu vào (dư của chính phe + suất nhập 4 / phút khi còn lãi) × độ bão hoà
+  tồn → không xây tràn. Đe doạ bầy ở đảo nhà trừu tượng (cùng luật cảnh báo trước; tháp giảm thiệt hại). Lý do quyết định giải mật sau
+  6 000 tick; người chơi thấy sổ bến công (lượng phe đã bán, gói đã trúng), công trình chỉ khi đã khảo sát vùng nhà của phe.
+- **Tất định / lưu**: mọi ngẫu nhiên là băm theo seed; thao tác người chơi + lệnh xây vào `journal` của vỏ (phát lại cả thế giới từ đầu →
+  cùng `worldHash()` = băm lõi ⊕ băm B1). Bản lưu `world:v1` (cùng khoá IndexedDB / tiền tố MNW1.) lên **v2**: thêm `b1` (nhiễu thưa, bầy,
+  đối thủ, thị trường, gói thầu, bảo hiểm, cảnh báo gần đây…) + `b1o`; đọc được v1 (chuyển sang, không mất xu). Bản lưu giữa chừng ~7,7 KB.
+- **Giao diện** (vi + en): thanh sandbox thêm chip thời tiết (trạng thái + mực nước; ẩn trên điện thoại dọc) + nút "Tình hình" (huy hiệu =
+  cảnh báo sắp tới). Dải cảnh báo TĨNH (tối đa 3, đếm ngược, ẩn được; điện thoại: phía dưới) — không chớp, không trượt. Bảng "Tình hình":
+  Cảnh báo (danh sách + Sửa tất cả), Thời tiết (đang áp, đã xác nhận tới bao lâu, bảng xác suất + thanh, Brier, mua tin, đồ thị mực nước
+  10 phút với ngưỡng ngập / bến, bảo hiểm, hồ sơ seed), Thị trường (giá khớp + khối lượng, 15 phiên, kho bến, giá sàn ± / giữ–bán, gói thầu
+  nộp giá kín ±, gói đã trúng + tiến độ + force majeure), Nhiễu · bầy (bản đồ nhiệt chunk trên nền địa hình, khung, tổ, mây, tháp; sổ bảo
+  toàn; tiến hoá; đơn vị; Đội ổn định; bật nhiễu trên mặt đất), Đối thủ. Công cụ mới trong nhóm "Phòng hộ" (điện thoại: trong nhóm Điện):
+  Tháp ổn định 30 xu, Lọc nhiễu 20 xu. Cảnh 3D (`B1Layer`, instancing, không Blender): mây bát diện / lăng trụ / tứ diện màu chàm–tím–lam
+  + bóng tròn dưới đất, nội suy 4 Hz; tan rã = mảnh mờ dần (giảm chuyển động: vòng tĩnh, không xoay / nhấp nhô); tinh thể tháp + vòng tầm
+  6 ô khi có điện, đĩa bộ lọc; cọc gãy ở cột đổ, vòng tím trên máy khoan bị nhiễu; tấm nước trên bãi khi ngập; mưa khi Bão (tắt khi giảm
+  chuyển động); nhiễu theo chunk trên mặt đất (tuỳ chọn). Móc dev `__sandbox.setWorldInit({ …, b1o })` cho QA / giáo viên thử manifest.
+
+### Số đo (Node 24, laptop i5-1135G7)
+- Tải thử khung 384² san phẳng + thử tải bộ luật 2 (600 mô-đun) + ~21 000 cột làm mục tiêu, Khắc nghiệt ân hạn 0 (bầy đang tấn công, thị
+  trường, đối thủ): **38 484 thực thể, 21 668 công trình theo dõi, tối đa 24 mây, 869 chunk nhiễu — tick trung vị 0,175 ms, p95 1,23 ms;
+  riêng vỏ A2 + B1 trung vị 9,4 µs, p95 0,50 ms**; số liệu thế giới gửi luồng chính 4,4 ms (4 lần / s). Tải A2 cũ (Hoà bình): tick trung vị
+  0,26 ms, vỏ 6,1 µs.
+- Cảnh báo trước: 6 seed × 3 preset (ân hạn 0, hazard ×3, 15 phút): **1 140 tổn thất, 100 % có cảnh báo phát trước ≥ ngưỡng preset** (loại:
+  máy khoan bị nhiễu, cột đổ, đóng bến, gió giảm, nóng, đảo đối thủ), tổn thất của bầy nằm trong vùng cảnh báo.
+- Đối thủ Hoà bình 40 phút (seed 4242): 58 công trình, bán 1 592 món, doanh thu ~9 000 xu, mục tiêu đổi giữa gia công / khảo sát / mỏ / thầu.
+- Trình duyệt (Chrome headless, `/world/preview?p=b1`, cổng 3136): vào thế giới Chuẩn seed 4242 → chip "Êm ≈2" + "Tình hình"; năm tab hiện
+  đúng (1366 × 768); Khắc nghiệt ân hạn 0 + phát thải ×40 (b1o): cảnh báo "Bầy Vân Rỗng đang tập hợp (7 thể: Thoi Rỗng) — xuất phát sau
+  46 s" đếm ngược trên dải cảnh báo → mây bay tới cụm máy khoan, máy khoan bị nhiễu có vòng tím, cột đổ thành cọc gãy, tháp có vòng tầm;
+  Bão có mưa. Điện thoại 390 × 844: bảng thành tấm dưới 366 px, không cuộn ngang, mọi nút ≥ 36 px (nút chính 44 px), chip thời tiết ẩn để
+  thanh không đè chip trạng thái điện. Không lỗi console mới (chỉ cảnh báo THREE.Clock có sẵn).
+
+### Test — `tests/world/factoryB1.test.ts` 13/13; cả bộ `tests/world/factory*.test.ts` 217/217 (fixture vàng giữ nguyên)
+Bảo toàn chính xác trường nhiễu (sổ = tổng, không âm, lan sang chunk kề, tắt nguồn về 0, hệ số trong miền); thời tiết (ma trận hàng 1 000,
+hazard chỉ cột Bão / Nóng, chuỗi tất định, tần suất 60 000 epoch khớp ma trận ±25 ‰, Brier < khí hậu học, xác suất đóng bến ∈ [0, 1] tăng
+theo cửa sổ, triều đủ biên độ); khớp lệnh (ví dụ sổ giá §7.1 = 50 @ 8, đường bậc §7.1 cân bằng 50, phân bổ mép, phí, gói thầu thắng);
+**cảnh báo trước mọi tổn thất** (6 seed × 3 preset); **Hoà bình không tổn thất** (nhiễu lớn + bão 30 phút: không bầy, bến / trạm gió / máy
+khoan không bị chỉnh, có cảnh báo quan sát); **tất định + phát lại** (hai lượt cùng băm mỗi phút; phát lại nhật ký từ đầu = cùng băm; lưu /
+tải giữa chừng → cùng băm + xu); chuyển bản lưu v1 → v2; **đối thủ không đọc thông tin ẩn** (quan sát y hệt sau khi đổi giá thầu kín của
+người chơi, ngân sách tổ, thời tiết chưa xác nhận, ẩn số mỏ chưa lấy mẫu; quyết định = hàm của quan sát); vòng đời đối thủ; thị trường phản
+ứng cung cầu + giữ hàng + giá sàn + gói thầu thắng → giao → trả; tháp / bộ lọc / sửa; bảo hiểm; hiệu năng.
+
+### File
+| File | Ghi chú |
+|---|---|
+| `lib/world/factory/world/{b1cfg,noise,swarm,weather,market,rival,reactive}.ts` | mới |
+| `components/world/factory/sandbox/{B1Hud,B1Layer}.tsx`, `b1.css` | mới |
+| `tests/world/factoryB1.test.ts` | mới |
+| `lib/world/factory/world/runtime.ts` | gắn `WorldB1`: lọc lệnh (tháp tốn xu, trạm gió theo thời tiết, máy khoan ngập / nóng), `cmd()` + `journal`, thao tác B1, xu = sổ B1, `worldHash()`, bản lưu v2 + chuyển v1, `docks` / `updateDeposit` công khai, tốc độ / ngừng máy khoan qua `b1.syncDrill` |
+| `lib/world/factory/world/{gen,spec}.ts` | preset bật bầy + mô tả (không đổi bộ sinh / WORLD_GEN_VERSION); công cụ stab / silencer |
+| **`lib/world/factory/host.ts`** (dùng chung) | lệnh xây của thế giới đi qua `world.cmd()` (lọc + nhật ký) — 1 chỗ |
+| **`lib/world/factory/levels.ts`** (dùng chung) | ToolId `stab` / `silencer` + `toolCmd` (cột p0 = 1 / 2) |
+| **`components/world/factory/FactoryUi.tsx`** (dùng chung) | 2 icon + TOOL_META + nhóm "Phòng hộ" (điện thoại: nhóm Điện) — 7 dòng |
+| `components/world/factory/sandbox/{SandboxHud,SandboxLayer,sandboxState}.tsx/ts` | gắn chip / dải cảnh báo / bảng B1, `B1Layer`, panel "b1", móc dev `__sandbox` |
+| `realtime/factory.mjs` | sinh lại (levels.ts đổi) — `--check` khớp |
+Không sửa `sim.ts`, `topo.ts`, `defs.ts`, `factoryRender.ts`, `FactoryDress.tsx`, `factoryLook.ts`, `dressPlan.ts`, `factoryModels.ts`,
+`scripts/factory-*.py`. **Móc lõi cần thêm: không** (tháp ổn định chưa tiêu điện vì cột của lõi không có tải — nếu muốn tháp "20 W" thật
+cần lõi cho cột mang tải p0; hiện tháp chỉ cần lưới có trạm phát và bắn theo tỉ lệ cấp điện).
+
+### Còn thiếu / việc sau
+- Cân bằng: đối thủ Hoà bình kiếm ~9 000 xu / 40 phút (mạnh so với người mới) — cần chơi thử mù + chỉnh giá nhập / bão hoà / chu kỳ quyết
+  định; ngưỡng tổ (16 / 32) chỉnh theo đo trên tải thử, cần kiểm với xưởng thật nhiều máy.
+- Tháp ổn định không tiêu điện (giới hạn lõi, xem trên); chưa có Màn khiên / Trạm sửa / Vách gốm §4.2; mây không bị vách chặn (đường đi
+  theo chunk, không theo ô); Diều Vệt chưa có lưới khiên.
+- Động đất / xung lưới / sự kiện đuôi §6.1, §11.5 chưa làm; cửa hồi phục §11.5 chưa làm (chỉ có trần áp lực + dãn đợt).
+- Thị trường: người chơi chỉ BÁN (chưa mua hàng nhập về bến — cần cổng nhập có lệnh lõi); chưa có sổ lệnh nhiều cảng / chênh giá vận tải.
+- Đối thủ: một phe trừu tượng (không xây công trình thật trong khung); chưa có ngoại giao / claim đất §5.2; giao gói thầu của phe là trừu tượng.
+- Co-op: phòng realtime chưa chạy thế giới mở (B1 chỉ ở Worker solo).
+- Chơi thử mù cho B1; kiểm Android thật.
