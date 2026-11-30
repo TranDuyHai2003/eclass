@@ -39,6 +39,15 @@
 .w-fc__pick button { min-width: 52px; height: 48px; padding: 2px 8px !important; border-radius: 12px !important; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
 .w-fc__pick button.is-on { color: #12162b !important; background: var(--fc-gold) !important; }
 .w-fc__pick small { font-size: 10px; color: #ffd27a !important; line-height: 1; }
+/* B3 · bảng giáo viên tối thiểu (TeacherPanel.tsx) + nhãn màn được giao */
+.w-fc__pick { position: relative; }
+.w-fc__assigned { display: inline-block; width: 7px; height: 7px; margin-left: 3px; vertical-align: top; border-radius: 50%; background: #5cf08f; }
+.w-fc__teacher { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(560px, calc(100vw - 32px)); max-height: min(70vh, 560px); overflow: auto; z-index: 5; text-align: left; }
+.w-fc__teacher-body { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.w-fc__teacher-body textarea, .w-fc__teacher-body input:not([type="checkbox"]) { width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(10, 14, 28, 0.6); color: #fff; font: 12px/1.35 ui-monospace, monospace; }
+.w-fc__teacher-table { display: grid; gap: 2px; font-size: 12px; }
+.w-fc__teacher-table [role="row"] { display: grid; grid-template-columns: minmax(120px, 2fr) repeat(4, minmax(48px, 1fr)); gap: 6px; align-items: center; padding: 3px 4px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); }
+.w-fc__teacher-btn { min-width: 52px; }
 .w-fc__pick button.is-on small { color: #7a4b00 !important; }
 
 /* dưới: thao tác + công cụ */

@@ -752,7 +752,7 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | | A3 · Hộp kính khoa học | 4 lớp mở máy (hộp đen → đồng hồ → sơ đồ → mô hình), cây công nghệ dữ liệu, đợt đầu máy Toán + Vật lý, nhiệm vụ "mở hộp" đầu tiên, kiểm máy chạy đúng mô hình |
 | **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
-| | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
+| | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên — **màn 13–21 xong, sà lan còn lại** (mục "Giai đoạn 2 — B3 màn mới") |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
 ## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
 
@@ -1476,3 +1476,92 @@ Vùng tĩnh (không công trình / băng dồn): 0 tin sau mốc. Lõi theo tran
 - Client chiếu trong trình duyệt (vẽ từ `fpc` thay vì bản sao) + cửa sổ hiển thị theo chunk để mở trần khung 384² ở giao diện.
 - Hướng / tốc độ tuyến thay cho vị trí từng món ở phần động (đường cong §2 — giảm thêm băng thông khi băng chạy tự do); quyền xem / fog-of-war
   theo chunk; nhiều Worker cho băng; băm tăng dần theo chunk; GC trang trống lâu không dùng (hiện trang chỉ cấp, không thu hồi).
+
+## Giai đoạn 2 — B3 màn mới (30/11/2026)
+
+Nguồn: RESEARCH_CODEX §3 (vùng), §4 (24 bài), RESEARCH_PHASE1 (khuôn màn: dự đoán → đo → giải thích, ≥ 3 lời giải, ★3 biến thể,
+bài Sâu). Code mới: `lib/world/factory/{rs3,levels3,solver,teacher}.ts`, `components/world/factory/TeacherPanel.tsx`; test mới
+`tests/world/factory{Rs3,Levels3,Solver,Teacher}.test.ts`.
+
+### Bộ luật 3 (`rs3` — cờ trên bộ luật 2; bộ luật 1 / 2 + fixture vàng KHÔNG đổi)
+- `SimOptions.rs3` / `LevelSpec.rs3` → `sim.x3` (rs3.ts). Không cờ: loại 12–17, công thức 4–8, bến lưu chất → `ruleset` / `param`.
+  Băm / ảnh chụp bộ luật 2 vẫn trộn đúng 9 ô `got` (`ITEM_COUNT_V2`) dù sải `got` nay là 13; hàng tick xuất phát thành phẩm kẹp 2 ô
+  (`Math.min(2, …)` — bộ luật 2 luôn ≤ 2 nên không đổi). Pha rs3 chạy CUỐI tick (sau pha đoạn, trước phần mở rộng khoa học).
+- **Lưu chất** — MẠNG = thành phần liên thông của ống (50) + bể (p0) = MỘT bể chung, mức = V / Σ (kiểu Factorio 2.0, đọc được bằng
+  một số). Bơm 5 / tick (6 000 / phút) sau → trước; van tràn chỉ cho phần vượt p1 % (≤ 10 / tick); cửa lấy = bơm có ô sau là nước, hút
+  khi mực triều > đáy ô (`tide {period, levels}`); bến lưu chất (SINK p0 = nước / khí nóng, p2 = nhu cầu / tick).
+  Chia THEO TỶ LỆ (Jacobi trên thể tích đầu pha): mạng nguồn thiếu → các bơm chia theo công suất; mạng đích thiếu chỗ → chia chỗ;
+  nhiều bến một mạng → theo nhu cầu; `shareFair` mang phần lẻ 1/65 536 sang tick sau (5 / tick chia 2 : 5 → đúng 1 714 / phút, không
+  1 200). Bảo toàn kiểm MỖI tick: `fIn = Σ mạng + fOut + fLost + fVent`. Gỡ ô → lưu chất trong ô mất; nối hai lưu chất khác → loại
+  nhiều hơn thắng.
+- **Máy mẻ / nhiệt** — `Recipe.{cap, fin, fout, preheat, preheatFin, cool, rs3}`: lò nung (4 phôi → 4 vỏ, 12 s, 240 khí nóng; rảnh > 6 s
+  → nguội: +12 s, +240), giàn phơi gió, buồng sấy nhiệt (60 / phôi), lò đốt mảnh (1 mảnh → 120; có ĐIỀU NHIỆT: chỉ đốt khi mạng xả
+  < ½ — nửa trên dành khói thu hồi), máy tái chế (3 mảnh + 40 L nước → vỏ). Lưu chất vào trừ NGUYÊN TỬ cùng nguyên liệu; khói ra cổng
+  xả MẶT TRÁI (thu hồi = nối ống cổng xả vào mạng có nơi dùng).
+- **Mạch logic** — cảm biến (đọc ô SAU, xuất ô TRƯỚC: mức %, tồn, món trên đoạn băng, triều, GOM MẺ có trễ = bật ≥ ngưỡng, giữ tới
+  rỗng), cổng AND / OR / NOT / XOR / CHỐT SR (trái / sau = đặt, phải = xoá, xoá thắng) / ĐẾM (chia tần). Đồng bộ: đầu ra mới từ đầu ra
+  cũ → mỗi cổng trễ 1 tick, vòng phản hồi tất định. Ô trước của mạch là bơm / van (bật / tắt), bộ chia (GHI ĐƯỜNG: 1 trái, 0 phải), tay
+  gắp (tắt = không lấy). Đổi điều khiển → đánh thức → ngủ = không ngủ từng tick (test).
+- Chấm: `GradeOpts.probe` (đại lượng của màn đo mỗi tick → `g.probe`), `Grade.fluid {stored0, stored1, vent, toggles}`,
+  `MachineIdle.crafts`. Số liệu UI: `stats.rs3 {tide, ent[id, a, b, c]}`.
+
+### Bảng màn 13–21 (≥ 3 lời giải khác cấu trúc / màn, số đo chạy lạnh có test; ★2 đạt được nhưng loại ít nhất một lời giải)
+
+| # | Màn · đảo | Ý chính | Ba lời giải (số đo) | ★1 / ★2 / ★3 biến thể | Bài Sâu |
+|---|---|---|---|---|---|
+| 13 | **Bể Đầy Lúc Nào?** · Đầm Vọng Triều | S(t) = S₀ + (vào − ra)t; dung tích = thiếu lũy kế lúc cạn | ống dài ra lạch sâu C 34 · F 29 · 0 bể; cầu tàu giữa + 2 bể C 46 · F 23; ba cửa bãi cạn + 5 bể C 86 | làng ≥ 3 600 mọi phút / C ≤ 36 HOẶC F ≤ 24 / triều ròng 2 phút (3 600 · 1 200 · 3 600 theo bố cục) | lạch bồi, triều 8 bước, ≤ 2 bể (5 400 L) |
+| 14 | **Bệnh Xá Trước** | ưu tiên khi thiếu: chia tỷ lệ 2 : 5 → cần dự trữ riêng | van tràn 85 %; cửa lấy riêng; cảm biến mức cắt bơm làng | bệnh xá ≥ 2 400 mọi phút / làng TB ≥ 5 000 / triều ròng 2 phút | 1 bể: bệnh xá đủ + làng ≥ 3 000 |
+| 15 | **Khói Lò Sấy Phôi** · Cao nguyên Gốm | cân bằng năng lượng 240 + 240 − 120 | 4 giàn phơi 0,5 mảnh/vỏ C 126; buồng sấy, xả khói 1,0 C 65; + thu hồi khói 0,75 C 71 | 20 vỏ/phút / ≤ 0,8 mảnh/vỏ VÀ C ≤ 90 / đất sét 10/phút (lò nguội) | ba câu cân bằng + số đo bố cục |
+| 16 | **Mẻ Đầy, Lò Ấm** | kích thước lô ↔ nhiên liệu ↔ chờ | băng thẳng 120 khí/vỏ; kho + gom mẻ 8: 90; băng làm kho + gom 12: 78 | 6 vỏ/phút / ≤ 96 khí/vỏ / phôi 16/phút (gom mẻ hết lợi) | lô kinh tế: khí + 0,5·P95 ≤ 148 (lô 8 đạt, 4 và 12 trượt) |
+| 17 | **Mảnh Không Bỏ Đi** · Bãi Dấu Tích | đồng sản phẩm, C = 0,6S | đổ mảnh 10 tấm; vòng về máy tách 12; máy tách thứ hai 12 | ≥ 10 / ≥ 12 và 0 đổ bỏ / vỏ 30 (15 · 15 · 18) | C = S/(2 − 1/k) + bố cục ≥ 0,59 |
+| 18 | **Lô Hàng Lẫn** | phân loại lô biến thiên; dài hạn theo trung bình | bộ chia lọc + đổ mảnh 6; bộ chia lọc + tái chế 8,5; tay lọc + tái chế 8,5 | ≥ 6, 0 phát hụt / ≥ 8,2, 0 đổ / lô vụn dày (4 · 7,2) | xích Markov π = 0,8, chuỗi 2,5 lô, mẫu 20 phút không tắc |
+| 19 | **Giếng Không Được Cạn** · Đầm Vọng Triều (logic) | ngưỡng / trễ; dài hạn ra = vào | van 25 % (0 ô mạch); cảm biến → bơm (2); chốt SR 25–60 % (10) | giếng ≥ 20 %, làng ≥ 1 000 / giếng ≥ 25 % / mạch nước yếu (600) | van hỏng: chỉ mạch, ≤ 12 lần bật tắt |
+| 20 | **Lát Cắt Qua Vách** · Trạm Kinh Tuyến | max-flow = min-cut 420 (bộ giải) | khe Bắc + giữa 350; mỗi bãi riêng 340; đủ ba 410 (98 %) | ≥ 330 / ≥ 405 / bãi Nam 120 (240 · 340) | chỉ lát cắt + luồng ≥ 405 |
+| 21 | **Giá Bóng Của Vỏ** | LP 4M + F, giá bóng (1, 2) | luân phiên 18 (90 %); ưu tiên máy dán 20; tay gắp cấp máy dán 20 | ≥ 17 / ≥ 19,8 / vỏ 6 (18 · 24) | giá bóng + đạt 22 ở vỏ 5 trên lõi thật |
+
+Mọi màn: đáp án dự đoán = bàn thử trên lõi; chữ hai thứ tiếng; kiểm bố cục chặn bể sức chứa lạ, tham số cảm biến / cổng / van ngoài
+miền, p2, công cụ ngoài màn; máy chủ realtime chấm giống hệt Worker (test). Đánh số lệch so với đề: sà lan + tín hiệu chưa làm →
+bộ giải lên 20–21 (thay 23–24) để thứ tự mở màn liền mạch.
+
+### Bộ giải đối chiếu (`solver.ts`, TS thuần)
+`minCostFlow` (đường tăng ngắn nhất Bellman–Ford, chi phí âm được, trả lát cắt cực tiểu = chứng chỉ) và `simplex` (max cᵀx, Ax ≤ b,
+quy tắc Bland, giá bóng). Test: bài 13 (luồng 5 = lát cắt 5), bài 14 vận tải (so vét cạn), bài 12 (4, 4) = 20, y = (4/3, 1/3), đối
+ngẫu mạnh, b tăng 1 → tối ưu tăng đúng y. Màn 20 / 21 in "đạt x % tối ưu lý thuyết" + lát cắt / giá bóng cạnh số đo; nhãn ghi rõ mô hình
+dòng ỔN ĐỊNH (lõi thật mất vài % ở chỗ gộp — ★2 đặt 405 / 420).
+
+### Bảng giáo viên tối thiểu (không DB)
+`teacher.ts` + `TeacherPanel.tsx` (nút "Lớp" trong bộ chọn màn): học sinh tạo MÃ tiến độ (`MNR1.` base64url JSON có phiên bản, kiểm
+hợp lệ, ≤ 60 KB); giáo viên dán nhiều mã → bảng theo màn (thử / đạt / ★0–3 / số lời giải khác nhau theo cặp kỷ lục C · F / C · F tốt
+nhất) + tải CSV; giáo viên tạo MÃ kế hoạch (`MNP1.`: màn giao / khoá / mở tất cả) → học sinh áp dụng (localStorage), bộ chọn màn dùng
+`levelGate` (khoá thắng sao; được giao → mở + chấm xanh).
+**Đề xuất DB** (khi cần tự đồng bộ): `factory_progress(user_id, level_id, stars, flags, best jsonb, runs, updated_at)` ghi khi chấm
+(máy chủ chấm lại bằng `runContract`), `class_factory_plan(class_id, assigned text[], locked text[], open_all)` gắn lớp học sẵn có;
+bảng lớp đọc qua API lớp (giáo viên của lớp).
+
+### Giao diện (tối thiểu, hình thủ tục)
+Nhóm công cụ Lưu chất (ống / bơm / bể / van) · Mạch (cảm biến / cổng) · Lò & sấy; kéo ống như băng; thẻ công trình: mức mạng, bơm
+(L/phút, bật / tắt bởi mạch), van (ngưỡng 20 / 50 / 80 / 90 %), cảm biến (đại lượng + ngưỡng), cổng (phép, C đổi); máy rs3 in lưu chất
+vào / ra / làm nóng lại. Hình: ống (nút + nhánh theo ô kề, cột lưu chất màu theo loại), bể trong suốt có mực, bơm / van có mũi tên + đèn
+(xanh chảy, đỏ bị mạch tắt), tấm mạch + đèn 0/1 (đèn đứng, không nháy). Máy rs3 mượn mẫu gần nhất (lò nung ← máy dán, giàn phơi ← máy
+lắp, buồng sấy ← lò ép, lò đốt / tái chế ← máy tách). Đảo mới mượn bộ nhìn (Đầm ← Bình Lưu; Gốm, Dấu Tích ← Bậc Đá).
+Chrome headless (Node 24 next dev, `/world/preview?p=b1` → nhà máy → màn 13): đặt bơm + ống bằng nhấp thật, không lỗi runtime.
+
+### Model cần làm (đợt mỹ thuật, KHÔNG Blender lượt này)
+ống thẳng / góc / chữ T / chữ thập (khớp nối theo ô kề), bể chứa (thân + vạch mực), bơm cửa lấy nước (có ống hút xuống nước), van tràn
+(tay quay + vạch %), cảm biến (cột + đèn + mũi tên), cổng logic (6 mặt chữ AND / OR / NOT / XOR / CHỐT / ĐẾM), lò nung mẻ (cửa lò,
+ống khói = cổng xả trái), giàn phơi gió, buồng sấy nhiệt, lò đốt mảnh, máy tái chế; bộ nhìn riêng cho Đầm Vọng Triều (bãi bồi, triều
+lên xuống), Cao nguyên Gốm, Bãi Dấu Tích, Trạm Kinh Tuyến.
+
+### Test
+`factoryRs3` 15 (bảo toàn mỗi tick, công suất bơm, triều, tỷ lệ, van, cắt mạng, lò nguội / ấm + nhiên liệu, buồng sấy + lò đốt,
+logic: chốt theo triều, NOT cắt bơm, ghi đường bộ chia; ngủ = không ngủ + ảnh chụp giữa chừng), `factoryLevels3` 9 (danh mục, đầu
+không đạt, bàn thử = đáp án, 27 lời giải đúng số đo, ★2 loại ≥ 1, biến thể viable + khác nhau, bài Sâu đạt / trượt, lách, máy chủ =
+Worker, ngủ = không ngủ), `factorySolver` 4, `factoryTeacher` 3. Cả bộ `tests/world/factory*.test.ts` xanh; tsc 0; selftest ALL PASS.
+
+### Còn lại
+- **Sà lan + khối tín hiệu** (màn 22–23 dự kiến): luồng nước một làn + bến bốc / dỡ (kho), sà lan K món, tín hiệu chia khối (một sà lan
+  / khối), chỗ tránh; bài Petri / deadlock (đề 19). Cần mô-đun xe riêng (đi theo ô, đặt chỗ khối nguyên tử) + giao diện vẽ luồng.
+- Màn 24 (bot / API so heuristic – solver – RL, đề 24) dùng `api/env.ts` của B2.
+- Mạch logic: dây tín hiệu có tầm (hiện nối kề + cổng OR làm dây), bảng chân trị trực quan, hiển thị tín hiệu trên cảnh khi bật lớp Xem.
+- Bơm tiêu thụ điện (hiện không); lưu chất trong khung chiếu AOI (`aoi.ts` chưa gửi mức mạng); blueprint cho loại rs3 (`BP_KINDS`).
+- Chơi thử mù màn 13–21 (lớp 7 / lớp 10 điện thoại / SV) — chưa làm; e2e trình duyệt mới ở mức khói.

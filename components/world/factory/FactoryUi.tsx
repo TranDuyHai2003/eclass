@@ -61,6 +61,8 @@ import {
 } from "lucide-react";
 import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
 import { RS3_STAT_STRIDE } from "@/lib/world/factory/rs3";
+import { levelGate } from "@/lib/world/factory/teacher";
+import { TeacherPanel, usePlan } from "./TeacherPanel";
 import { CHALLENGES, LEVEL_BY_ID, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
 import { AXES, AXIS_ORDER, ISLANDS, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
@@ -1160,8 +1162,15 @@ function cycleConfig(): boolean {
 function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => void }) {
   const stars = useFactory((s) => s.stars);
   const level = useFactory((s) => s.level);
+  const plan = usePlan((s) => s.plan);
+  const [teacher, setTeacher] = useState(false);
   return (
     <div className="w-fc__pick w-fc__glass" role="listbox" aria-label={T("Chọn thử thách", "Choose a challenge")}>
+      {teacher && <TeacherPanel lang={lang} onClose={() => setTeacher(false)} />}
+      <button type="button" className="w-fc__teacher-btn" onClick={() => setTeacher((v) => !v)} title={T("Bảng giáo viên: tiến độ lớp, giao / khoá màn", "Teacher board: class progress, assign / lock levels")}>
+        <GraduationCap size={16} aria-hidden />
+        <small>{plan ? plan.title || T("Kế hoạch", "Plan") : T("Lớp", "Class")}</small>
+      </button>
       {ISLANDS.map((isl) => (
         <div key={isl.id} className="w-fc__isl">
           <small>{isl.name[lang]}</small>
@@ -1169,9 +1178,10 @@ function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => voi
             {isl.levels.map((id) => {
               const l = specOf(id);
               const i = ORDER.indexOf(id);
-              const open = i <= 0 || !!stars[ORDER[i - 1]] || !!stars[id];
+              const gate = levelGate(id, ORDER, stars, plan);
+              const open = gate.open;
               const prev = i > 0 ? specOf(ORDER[i - 1]) : null;
-              const why = T(`Hoàn thành màn ${prev?.n} · ${prev?.name.vi} để mở`, `Finish level ${prev?.n} · ${prev?.name.en} to unlock`);
+              const why = gate.reason === "teacher" ? T("Giáo viên đang khoá màn này", "Your teacher has locked this level") : T(`Hoàn thành màn ${prev?.n} · ${prev?.name.vi} để mở`, `Finish level ${prev?.n} · ${prev?.name.en} to unlock`);
               return (
                 <button
                   key={id}
@@ -1191,7 +1201,10 @@ function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => voi
                   title={open ? l?.name[lang] : `${l?.name[lang]} — ${why}`}
                   aria-label={`${l?.n}. ${l?.name[lang]}${open ? "" : ` — ${why}`}`}
                 >
-                  <span>{l?.n}</span>
+                  <span>
+                    {l?.n}
+                    {gate.assigned && <i className="w-fc__assigned" aria-label={T("được giao", "assigned")} />}
+                  </span>
                   <small>{open ? "★".repeat(stars[id] ?? 0) || "·" : <Lock size={11} aria-hidden />}</small>
                 </button>
               );
