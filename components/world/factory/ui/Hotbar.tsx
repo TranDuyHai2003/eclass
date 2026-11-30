@@ -85,6 +85,7 @@ export function Hotbar({
 
   const wheelSlot = wheel ? slots.find((s) => s.id === wheel && s.tools.length > 1) : undefined;
   return (
+    <div className="w-hb__wrap">
     <div className="w-hb" role="toolbar" aria-label={label}>
       {slots.map((slot, i) => {
         const active = slot.tools.includes(tool);
@@ -131,6 +132,8 @@ export function Hotbar({
           </button>
         );
       })}
+    </div>
+      {/* bánh xe nằm NGOÀI .w-hb (clip-path góc vát của thanh cắt mất mọi thứ tràn ra ngoài) */}
       {wheelSlot && <Wheel slot={wheelSlot} tool={tool} lang={lang} onPick={onPick} onClose={() => setWheel(null)} />}
     </div>
   );

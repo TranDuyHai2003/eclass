@@ -115,6 +115,7 @@ import { TOOL_META } from "./ui/toolMeta";
 import { Terminal, type TermDef } from "./ui/Terminal";
 import { closeTerm, openTerm, toggleTerm, useTermTab } from "./ui/termStore";
 import { Coach, TutorialList } from "./ui/Coach";
+import { useCoach } from "./ui/coachStore";
 import { WorldMarks } from "./ui/WorldMarks";
 import { tileCenter } from "./ui/anchor";
 import "./ui/gameui.css";
@@ -224,7 +225,8 @@ function padFirst(root: HTMLElement): HTMLElement | null {
  */
 export function padFocusCard(): boolean {
   const roots = [...document.querySelectorAll<HTMLElement>(".w-fc [data-padnav]")].filter((e) => e.getClientRects().length > 0);
-  for (const sel of [".w-fc__card--res", ".w-fc__card--q", ".w-fc__card--info", ".w-fc__top"]) {
+  // Trạm điều hành (tấm phủ D1) đang mở thì vào nó trước
+  for (const sel of [".w-term", ".w-fc__card--res", ".w-fc__card--q", ".w-fc__card--info", ".w-fc__top"]) {
     const r = roots.find((e) => e.matches(sel));
     const b = r && (sel === ".w-fc__top" ? (r.querySelector<HTMLElement>(".w-fc__lvl") ?? padFirst(r)) : padFirst(r));
     if (b) {
@@ -320,7 +322,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   // DEV: móc cho script kiểm thử trình duyệt
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm };
+    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach };
   }, []);
 
   const pickTool = useCallback(
@@ -475,6 +477,12 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             {!!spec?.n && !narrow && <Stars n={myStars} />}
           </button>
         </div>
+        {/* điện thoại dọc: thanh thế giới mở dưới thẻ màn (trên phải đã có nút hệ thống của thế giới) — CSS chọn chỗ hiện */}
+        {isWorld && (
+          <div className="w-fc__sbtop">
+            <SandboxBar T={T} lang={lang} />
+          </div>
+        )}
         {bp && <BpHint T={T} />}
         {picker ? (
           <LevelPicker T={T} lang={lang} onPick={() => setPicker(false)} />
@@ -1883,7 +1891,10 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
         left = p.x - gap - w;
       }
       left = Math.max(12, Math.min(W - w - 12, left));
-      const top = Math.max(64, Math.min(H - h - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      // không đè cụm mục tiêu trên trái (thẻ màn + dòng mục tiêu) khi thẻ nằm cùng cột với nó
+      const tl = document.querySelector(".w-fc__top")?.getBoundingClientRect();
+      const minTop = tl && left < tl.right ? Math.max(64, tl.bottom + 8) : 64;
+      const top = Math.max(minTop, Math.min(H - h - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
       el.style.setProperty("--py", `${Math.round(Math.max(14, Math.min(h - 14, p.y - top)))}px`);
