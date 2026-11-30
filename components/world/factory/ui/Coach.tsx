@@ -18,6 +18,7 @@ import { useSci } from "../science/scienceStore";
 import { safeInsets, tileCenter } from "./anchor";
 import { loadCoach, markSeen, replayTut, resetTuts, setTutOff, useCoach } from "./coachStore";
 import { termTab } from "./termStore";
+import { useLaneSlot } from "./Lane";
 
 /** khối HUD thẻ hướng dẫn phải tránh (UI lượt 3 — chồng lấn) */
 const COACH_AVOID = ".w-qtoast, .w-b1__alert, .w-fc__ms, .w-fc__cine, .w-fc__card--info, .w-hb, .w-hb__wi, .w-fc__acts, .w-fc__goal, .w-fc__lvl, .w-fc__sys, .w-fc__out, .w-sb__bar, .w-fc__pow, .w-fc__unl, .w-sci__glass, .w-sci__pins";
@@ -109,6 +110,10 @@ export function Coach({ lang }: { lang: Lang }) {
   const [view, setView] = useState<{ id: string; i: number } | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
+  // UI lượt 4: điện thoại ngang — thẻ nằm trong khe thông tin (cột trái), nhường lớp ưu tiên cao hơn (thẻ công trình, cảnh báo…)
+  const { lane, shown, attr } = useLaneSlot("coach", !!view);
+  const laneRef = useRef({ lane, shown });
+  laneRef.current = { lane, shown };
 
   useEffect(() => loadCoach(), []);
 
@@ -222,10 +227,27 @@ export function Coach({ lang }: { lang: Lang }) {
       // không thì ẩn thẻ hướng dẫn (đích đã tự nói việc cần làm) thay vì đè lên nó (UI lượt 2)
       // thẻ dự đoán đang mở (ui/QuestCard) và bước này không chỉ vào nó: tạm ẩn (hotbar đang ẩn dưới thẻ, tránh chồng hai hộp thoại)
       const qc = document.querySelector(".w-qc");
-      const over = !!document.querySelector(".w-lm, .w-term, .w-fc__unl, .w-fc__card--res, .w-sci__panel");
+      // + băng rôn chương của thế giới (UI lượt 4 — vài giây đầu khi vào nhà máy)
+      const over = !!document.querySelector(".w-lm, .w-term, .w-fc__unl:not([data-lane]), .w-fc__card--res, .w-sci__panel, .w-chap");
       const tEl = tg && "ui" in tg ? findUi(tg.ui) : null;
       // đích HUD đang ẩn (hotbar dưới thẻ kết quả…) → không có gì để chỉ, tạm ẩn
       let hide = (!!tg && "ui" in tg && !tEl) || (!!qc && !tEl?.closest(".w-qc")) || (over && !tEl?.closest(".w-lm, .w-term, .w-sci__panel, .w-fc__card--res"));
+      // khe thông tin (điện thoại ngang): CSS đặt thẻ vào khe; vòng sáng vẫn chỉ đích. Đang chờ lớp khác → ẩn cả thẻ lẫn vòng
+      const ln = laneRef.current;
+      if (ln.lane) {
+        // khe đang nhường tấm lớn (thẻ dự đoán / Bài Sâu / kết quả / bản đồ / bánh xe — ui4.css) → tắt cả vòng sáng
+        const yield_ = !!document.querySelector(".w-qc, .w-dq, .w-fc__card--res, .w-lm, .w-hb__wheel");
+        const vis = ln.shown && !hide && !yield_;
+        c.style.visibility = vis ? "" : "hidden";
+        // "idle" = giữ khe nhưng đang tự ẩn (đích chưa có / tấm phủ mở) — CSS không coi là thẻ đang hiện (toast không phải né)
+        if (ln.shown) c.dataset.lane = vis ? "on" : "idle";
+        if (!vis) rg.style.display = "none";
+        c.style.transform = "";
+        c.dataset.side = "lane";
+        c.style.removeProperty("--ax");
+        return;
+      }
+      // khe tắt (máy tính / điện thoại dọc): đặt thẻ cạnh đích như cũ
       if (!hide && tr && top < tr.bottom - 4 && top + ch > tr.top + 4) {
         const side = tr.left - 20 >= cw ? tr.left - cw - 14 : W - tr.right - 20 >= cw ? tr.right + 14 : null;
         if (side === null) hide = true;
@@ -290,7 +312,7 @@ export function Coach({ lang }: { lang: Lang }) {
   return (
     <>
       <div ref={ring} className="w-coach__ring" aria-hidden />
-      <div ref={card} className="w-coach" role="status" aria-live="polite">
+      <div ref={card} className="w-coach" data-lane={attr} data-label-avoid role="status" aria-live="polite">
         <div className="w-coach__h">
           <GraduationCap size={14} aria-hidden />
           <span>{t.title[lang]}</span>

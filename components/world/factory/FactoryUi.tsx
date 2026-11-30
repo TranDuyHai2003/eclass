@@ -127,6 +127,8 @@ import { encodeReport, makeReport } from "@/lib/world/factory/teacher";
 import "./ui/gameui.css";
 import "./ui/ui2.css";
 import "./ui/ui3.css";
+import "./ui/ui4.css";
+import { LaneTabs, useLaneHost, useLaneSlot } from "./ui/Lane";
 
 type Tx = (vi: string, en: string) => string;
 type Lang = "vi" | "en";
@@ -212,6 +214,17 @@ function Stars({ n, size = 13 }: { n: number; size?: number }) {
   );
 }
 const fmtN = (v: number | null | undefined, lang: Lang, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : (Math.round(v * 10 ** d) / 10 ** d).toString().replace(".", lang === "vi" ? "," : "."));
+
+/** băng rôn chương của thế giới (AreaTitle .w-chap — vài giây khi vào nhà máy) đang hiện: thẻ dự đoán đợi nó tắt rồi mới trượt
+ *  vào (UI lượt 4 — trước: hai tấm lớn chồng nhau ngay khi vào màn, "Chạm để bỏ qua" đè đầu thẻ dự đoán) */
+function useChapterBanner(): boolean {
+  const [on, setOn] = useState(() => typeof document !== "undefined" && !!document.querySelector(".w-chap"));
+  useEffect(() => {
+    const id = window.setInterval(() => setOn(!!document.querySelector(".w-chap")), 200);
+    return () => window.clearInterval(id);
+  }, []);
+  return on;
+}
 
 function useNarrow(): boolean {
   const [n, setN] = useState(false);
@@ -316,6 +329,10 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   // bản đồ chọn màn đóng có hoạt ảnh ra (dur-3) rồi mới bỏ khỏi DOM; mở lại giữa chừng = huỷ đóng
   const [pickerOut, setPickerOut] = useState(false);
   const pickerT = useRef(0);
+  // UI lượt 4: khe thông tin của điện thoại ngang (ui/Lane) + chờ băng rôn chương của thế giới tắt rồi mới mở thẻ dự đoán
+  const fcRef = useRef<HTMLDivElement>(null);
+  useLaneHost(fcRef);
+  const chapter = useChapterBanner();
   const closePicker = useCallback(() => {
     window.clearTimeout(pickerT.current);
     setPickerOut(true);
@@ -516,7 +533,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   ];
 
   return (
-    <div className={`w-fc ${term ? "has-term" : ""}`}>
+    <div ref={fcRef} className={`w-fc ${term ? "has-term" : ""}`}>
       {/* data-padnav: tay cầm D↓ đưa tiêu điểm vào hàng nút trên / thẻ đang mở (padFocusCard) */}
       <div className="w-fc__top" data-padnav data-label-avoid>
         <div className="w-fc__row">
@@ -609,7 +626,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
 
       <SandboxPanels T={T} lang={lang} />
 
-      {spec?.predict && predictOpen && phase === "build" && !picker && mode === "main" && (
+      {spec?.predict && predictOpen && phase === "build" && !picker && mode === "main" && !chapter && (
         <QuestCard
           key={spec.id}
           title={T("Dự đoán trước khi chấm", "Predict before you measure")}
@@ -646,7 +663,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
           onClose={unlock.dismiss}
         />
       )}
-      {sel && phase === "build" && <InfoCard id={sel.id} T={T} lang={lang} />}
+      {sel && phase === "build" && <InfoCard key={sel.id} id={sel.id} T={T} lang={lang} />}
       {!sel && phase === "build" && tool === "view" && <HoverDiag T={T} />}
       <SciencePanels lang={lang} />
       <WorldMarks />
@@ -758,6 +775,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       </div>
 
       <Terminal tabs={termTabs} title={T("Trạm điều hành", "Control deck")} />
+      <LaneTabs lang={lang} />
       <Coach lang={lang} />
     </div>
   );
@@ -1819,7 +1837,7 @@ const INS_TEXT = [
  * Thẻ ngữ cảnh NỔI CẠNH vật đang chọn (D1 — "không bảng kiểu web"): bám toạ độ màn hình của ô (máy quay trượt / thu phóng thì
  * thẻ đi theo), đặt bên phải vật, chật thì sang trái; kẹp trong vùng giữa thanh trên và hotbar. Điện thoại dọc: tấm dưới (CSS).
  */
-function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y: number) {
+function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y: number, lane = false) {
   useLayoutEffect(() => {
     let raf = 0;
     const mq = window.matchMedia("(orientation: portrait) and (max-width: 640px)");
@@ -1827,7 +1845,8 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
       raf = requestAnimationFrame(place);
       const el = ref.current;
       if (!el) return;
-      if (mq.matches) {
+      // điện thoại dọc: tấm dưới; điện thoại ngang (UI lượt 4): nằm trong khe thông tin — CSS đặt chỗ
+      if (mq.matches || lane) {
         el.style.removeProperty("left");
         el.style.removeProperty("top");
         el.dataset.side = "";
@@ -1854,7 +1873,15 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
       // không đè cụm mục tiêu trên trái (thẻ màn + dòng mục tiêu) khi thẻ nằm cùng cột với nó
       const tl = document.querySelector(".w-fc__top")?.getBoundingClientRect();
       const minTop = tl && left < tl.right ? Math.max(64, tl.bottom + 8) : 64;
-      const top = Math.max(minTop, Math.min(H - h - sa.b - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      let top = Math.max(minTop, Math.min(H - h - sa.b - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      // không chui xuống cụm thao tác dưới phải (UI lượt 4 — thẻ sà lan bản tiếng Anh đè nút CHẤM 8 px ở 1366): nâng lên trên cụm,
+      // không đủ chỗ thì dời sang trái cụm
+      const acts = document.querySelector(".w-fc__acts")?.getBoundingClientRect();
+      if (acts && acts.width && left < acts.right && left + w > acts.left && top + h > acts.top - 8) {
+        const up = acts.top - 8 - h;
+        if (up >= minTop) top = up;
+        else left = Math.max(mL, acts.left - 8 - w);
+      }
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
       el.style.setProperty("--py", `${Math.round(Math.max(14, Math.min(h - 14, p.y - top)))}px`);
@@ -1862,14 +1889,26 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
     };
     place();
     return () => cancelAnimationFrame(raf);
-  }, [ref, x, y]);
+  }, [ref, x, y, lane]);
 }
 
 function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
   useFactory((s) => s.statsAt);
   const box = useRef<HTMLDivElement>(null);
   const ent0 = live.byId.get(id);
-  useFloatNear(box, ent0?.x ?? 0, ent0?.y ?? 0);
+  const { lane, attr } = useLaneSlot("info", true);
+  const [more, setMore] = useState(false);
+  const det = useRef<HTMLParagraphElement>(null);
+  const [clip, setClip] = useState(false);
+  // mô tả bị rút (line-clamp ở khe) → hiện dấu ▾ và cho chạm mở đủ. Đo sau MỖI lần vẽ (chữ đổi theo số liệu sống); chỉ đặt state khi
+  // kết quả đổi nên không lặp vô hạn
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- cố ý không có danh sách phụ thuộc (xem trên)
+  useLayoutEffect(() => {
+    const p = det.current;
+    const c = !!p && lane && !more && p.scrollHeight > p.clientHeight + 1;
+    if (c !== clip) setClip(c);
+  });
+  useFloatNear(box, ent0?.x ?? 0, ent0?.y ?? 0, lane);
   const viewQ = useFactory((s) => s.viewQ);
   const level = useFactory((s) => s.level);
   const spec = specOf(level);
@@ -2080,7 +2119,16 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     detail = T("1 ô/s · tối đa 240 món/phút", "1 tile/s · up to 240 items/min");
   }
   return (
-    <div ref={box} data-padnav className="w-fc__card w-fc__card--info w-fc__glass" role="dialog" data-nonmodal aria-label={name}>
+    <div
+      ref={box}
+      data-padnav
+      className={`w-fc__card w-fc__card--info w-fc__glass ${more ? "is-more" : ""}`}
+      data-lane={attr}
+      data-label-avoid
+      role="dialog"
+      data-nonmodal
+      aria-label={name}
+    >
       <h3>
         {name}
         {pill && <span className={`w-fc__st ${pill.c}`}>{pill.t}</span>}
@@ -2088,7 +2136,23 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
           <X size={16} />
         </button>
       </h3>
-      <p>
+      {/* điện thoại ngang (khe thông tin): mô tả rút còn 3 dòng, chạm để mở đủ (các dòng phụ ẩn tạm) — không cuộn trong thẻ */}
+      <p
+        ref={det}
+        className={`w-fc__detail ${lane && (clip || more) ? "is-tog" : ""}`}
+        onClick={() => {
+          if (lane && (clip || more)) setMore((m) => !m);
+        }}
+        onKeyDown={(ev) => {
+          if (!lane || !(clip || more) || (ev.key !== "Enter" && ev.key !== " ")) return;
+          ev.preventDefault();
+          setMore((m) => !m);
+        }}
+        role={lane && (clip || more) ? "button" : undefined}
+        tabIndex={lane && (clip || more) ? 0 : undefined}
+        aria-expanded={lane && (clip || more) ? more : undefined}
+        title={lane && clip ? T("Chạm để xem đủ", "Tap for the full text") : undefined}
+      >
         {detail}
         {util !== null && !bars && ` · ${T("bận", "busy")} ${Math.round(util * 100)}%`}
       </p>
@@ -2117,8 +2181,8 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
       {!e.locked && (
         <div className="w-fc__cardacts">
           {e.kind !== KIND.TUNNEL && e.kind !== KIND.BRIDGE && e.kind !== KIND.POLE && (
-            <button type="button" className="w-fc__btn" onClick={() => rotateAt(e.x, e.y)}>
-              <RotateCw size={16} /> {T("Xoay", "Rotate")}
+            <button type="button" className="w-fc__btn" onClick={() => rotateAt(e.x, e.y)} aria-label={T("Xoay", "Rotate")} title={T("Xoay", "Rotate")}>
+              <RotateCw size={16} aria-hidden /> <span className="w-fc__btl">{T("Xoay", "Rotate")}</span>
             </button>
           )}
           <button
@@ -2128,8 +2192,10 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
               removeAt([{ x: e.x, y: e.y }]);
               useFactory.setState({ selected: null });
             }}
+            aria-label={T("Gỡ", "Remove")}
+            title={T("Gỡ", "Remove")}
           >
-            <Eraser size={16} /> {T("Gỡ", "Remove")}
+            <Eraser size={16} aria-hidden /> <span className="w-fc__btl">{T("Gỡ", "Remove")}</span>
           </button>
         </div>
       )}

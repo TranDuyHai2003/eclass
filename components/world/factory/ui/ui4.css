@@ -1,0 +1,200 @@
+/* UI lượt 4 — ĐIỆN THOẠI NGANG là bố cục riêng có chủ đích (docs/ai-reviews/factory-map/PLAN.md mục "UI lượt 4").
+   Màn chỉ cao 375–390 px: thông tin dồn về hai mép, giữa màn để trống cho cảnh.
+     • mép trái  = thẻ màn + dòng mục tiêu + KHE THÔNG TIN (ui/Lane.tsx): thẻ công trình / cảnh báo B1 / công cụ mới / hướng dẫn
+                   dùng chung một khe, mỗi lúc một lớp, lớp chờ thành tab 44 px dưới khe
+     • mép phải  = nút hệ thống + bộ đếm + thanh thế giới mở (chỉ biểu tượng) + cụm thao tác
+     • đáy giữa  = hotbar (bánh xe chọn loại kẹp giữa mép trái và cụm thao tác)
+   Không cuộn trong thẻ: mô tả dài rút 3 dòng, chạm để mở đủ. Vào / ra có hoạt ảnh (token --ui-dur-*, về 0 khi giảm chuyển động).
+   Tailwind preflight → !important cho padding / margin / nền / bo góc. */
+
+@keyframes w-lane-in { from { opacity: 0; translate: -18px 0; } }
+@keyframes w-lane-tab-in { from { opacity: 0; scale: 0.6; } }
+
+@media (max-height: 500px) {
+  /* ═════════════ khe thông tin: cột trái, dưới dòng mục tiêu, trên hotbar (Lane.tsx đo --lane-t / --lane-h / --lane-w) ═════════════ */
+  .w-fc .w-fc__card--info[data-lane],
+  .w-fc .w-fc__unl[data-lane],
+  .w-fc > .w-b1__alerts.is-lane,
+  .w-fc .w-coach[data-lane] {
+    position: absolute; z-index: 9; left: var(--fc-l) !important; top: var(--lane-t, 104px) !important; right: auto !important; bottom: auto !important;
+    width: var(--lane-w, 280px) !important; max-width: none; max-height: var(--lane-h, 180px); transform: none; margin: 0 !important;
+    animation: w-lane-in var(--ui-dur-3) var(--ui-ease-out) both;
+  }
+  /* tab chờ không vừa cạnh trái hotbar → nằm hàng cuối của khe: thẻ chừa 44 + 8 px */
+  .w-fc[data-lq="lane"] .w-fc__card--info[data-lane], .w-fc[data-lq="lane"] .w-fc__unl[data-lane], .w-fc[data-lq="lane"] > .w-b1__alerts.is-lane, .w-fc[data-lq="lane"] .w-coach[data-lane] {
+    max-height: calc(var(--lane-h, 180px) - 52px);
+  }
+  .w-fc [data-lane="wait"] { display: none !important; }
+  .w-fc .w-coach[data-lane="idle"] { visibility: hidden; }
+  /* lớp khác đang chiếm cả đáy / cả màn (thẻ dự đoán, Bài Sâu, kết quả, bản đồ chọn màn, Trạm) hoặc đang chọn loại trên bánh xe:
+     khe nhường — một lớp một lúc */
+  .w-fc:has(.w-qc, .w-dq, .w-fc__card--res, .w-lm, .w-hb__wheel) [data-lane="on"],
+  .w-fc:has(.w-qc, .w-dq, .w-fc__card--res, .w-lm, .w-hb__wheel) .w-lane__tabs,
+  .w-fc.has-term .w-lane__tabs { visibility: hidden; }
+
+  /* khe có thẻ: thông báo (toast) dời sang phải khe, giữa khe và cụm thao tác (trước: giữa đáy, chồng lên thẻ trong khe) */
+  .w-root:has(.w-fc [data-lane="on"]) .w-qtoasts {
+    left: calc(max(12px, env(safe-area-inset-left)) + min(300px, 42vw) + 10px) !important; right: auto !important; transform: none !important; align-items: flex-start;
+  }
+  .w-root:has(.w-fc [data-lane="on"]) .w-qtoast { max-width: calc(100vw - 2 * max(12px, env(safe-area-inset-left)) - min(300px, 42vw) - 98px - 24px); }
+
+  /* ── tab chờ ── */
+  .w-lane__tabs {
+    position: absolute; z-index: 9; left: var(--lt-x, var(--fc-l)); top: var(--lt-y, calc(var(--lane-t, 104px) + var(--lane-h, 180px) - 44px));
+    display: flex; align-items: center; gap: 6px; pointer-events: none;
+  }
+  .w-lane__tab {
+    position: relative; width: 44px; height: 44px; display: grid; place-items: center; pointer-events: auto; color: #fff !important;
+    background: rgba(13, 15, 19, 0.88) !important; border-radius: 0 !important; box-shadow: inset 0 -2px 0 var(--lc), inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 6px 14px rgba(0, 0, 0, 0.4) !important;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    animation: w-lane-tab-in var(--ui-dur-3) var(--ui-ease-pop) both; animation-delay: calc(var(--i, 0) * 50ms);
+    transition: transform var(--ui-dur-2) var(--ui-ease-out), background var(--ui-dur-2) var(--ui-ease-std);
+  }
+  .w-lane__tab svg { color: var(--lc); }
+  .w-lane__tab > i { position: absolute; right: 6px; top: 6px; width: 6px; height: 6px; border-radius: 50% !important; background: var(--lc) !important; box-shadow: 0 0 6px var(--lc); }
+  .w-lane__tab:hover { background: rgba(40, 44, 54, 0.95) !important; }
+  .w-lane__tab:active { transform: scale(0.92); transition-duration: var(--ui-dur-1); }
+  .w-lane__tab:focus-visible, :root[data-input="pad"] .w-lane__tab:focus { outline: 2px solid var(--ui-focus) !important; outline-offset: -3px !important; }
+
+  /* ── thẻ hướng dẫn trong khe: gọn, không mũi nhọn (vòng sáng vẫn chỉ đích) ── */
+  /* "Bỏ qua" lên góc trên phải (trước: một hàng 44 px riêng chỉ để chữ "Bỏ qua" — thẻ rỗng nửa dưới); "Tiếp" (bước cần xác nhận) ở dưới */
+  .w-fc .w-coach[data-lane] { padding: 0 0 8px 12px !important; transition: none; overflow: hidden; display: flex; flex-direction: column; }
+  .w-fc .w-coach[data-lane]::after { display: none; }
+  .w-fc .w-coach[data-lane] .w-coach__h { min-height: 44px; padding-right: 76px !important; }
+  .w-fc .w-coach[data-lane] p { margin: -4px 10px 0 0 !important; font-size: 13px; line-height: 1.36; }
+  .w-fc .w-coach[data-lane] .w-coach__acts { gap: 4px; padding-right: 8px !important; }
+  .w-fc .w-coach[data-lane] .w-coach__acts:not(:has(.w-coach__next)) { display: contents; }
+  .w-fc .w-coach[data-lane] .w-coach__acts button { min-height: 44px; }
+  .w-fc .w-coach[data-lane] .w-coach__next { margin-top: 6px !important; }
+  .w-fc .w-coach[data-lane] .w-coach__skip { position: absolute; top: 0; right: 0; min-width: 72px; font-size: 11.5px; letter-spacing: 0.02em; background: rgba(255, 255, 255, 0.05) !important; border-radius: 0 !important; }
+
+  /* ── cảnh báo B1 trong khe: một thẻ (gấp nhất trước) + nút lật ── */
+  .w-fc > .w-b1__alerts.is-lane { display: block; pointer-events: none; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert {
+    display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 2px 2px 8px 12px !important; border-radius: 0 !important; border-left: 0 !important;
+    font-size: 12.5px; box-shadow: inset 3px 0 0 var(--ak, #ffb86b), inset 0 0 0 1px var(--ef-line), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert.k-wave { --ak: #b48cff; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert.k-flood, .w-fc > .w-b1__alerts.is-lane .w-b1__alert.k-dock { --ak: #6cc4ff; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert.k-storm { --ak: #ff9f7a; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert.k-heat { --ak: #ffd36e; }
+  .w-b1__ah { display: flex; align-items: center; gap: 6px; min-height: 44px; }
+  .w-b1__ah > svg { flex: none; color: var(--ak, #ffb86b); }
+  .w-b1__ah > span { flex: 1 1 auto; min-width: 0; font-size: 10.5px; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ak, #ffb86b) !important; }
+  .w-b1__ah .w-b1__eta { flex: none; font-size: 17px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ef-y) !important; }
+  .w-b1__pg {
+    flex: none; min-width: 52px; height: 44px; padding: 0 8px !important; font-size: 12px; font-weight: 900; color: #fff !important;
+    background: rgba(255, 255, 255, 0.07) !important; border-radius: 0 !important; transition: background var(--ui-dur-2), transform var(--ui-dur-2) var(--ui-ease-out);
+  }
+  .w-b1__pg:hover { background: rgba(255, 255, 255, 0.14) !important; }
+  .w-b1__pg:active { transform: scale(0.94); }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__x { flex: none; width: 44px; height: 44px; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert p { padding-right: 8px !important; line-height: 1.36; }
+  .w-fc > .w-b1__alerts.is-lane .w-b1__alert { animation: w-lane-in var(--ui-dur-3) var(--ui-ease-out) both; }
+
+  /* ── thẻ "Công cụ mới" trong khe: tiêu đề trên, ô công cụ thành lưới 3 cột ── */
+  .w-fc .w-fc__unl[data-lane] { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 8px 8px 10px !important; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unltag { max-width: none; min-height: 24px; display: flex; align-items: center; padding-right: 44px !important; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlt { min-width: 0; min-height: 64px; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 4px !important; font-size: 11.5px; line-height: 1.15; text-align: center; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlt i { width: 30px; height: 30px; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlt span { text-align: center; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlx { top: 2px; right: 2px; margin-top: 0 !important; }
+  .w-fc .w-fc__unl[data-lane] .w-fc__unlmore { position: absolute; top: 9px; right: 52px; }
+
+  /* ── thẻ công trình trong khe: không cuộn; mô tả 3 dòng (chạm mở đủ), dòng phụ 1 dòng, nút xếp một hàng ── */
+  .w-fc .w-fc__card--info[data-lane] {
+    overflow: hidden; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 0 8px 8px 12px !important;
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  }
+  .w-fc .w-fc__card--info[data-lane]::before { display: none; }
+  .w-fc .w-fc__card--info[data-lane] > * { flex: 1 1 100%; min-width: 0; }
+  .w-fc .w-fc__card--info[data-lane] h3 { min-height: 44px; padding-right: 40px !important; font-size: 12px; letter-spacing: 0.04em; line-height: 1.2; }
+  .w-fc .w-fc__card--info[data-lane] h3 > button { width: 44px; height: 44px; border-radius: 0 !important; background: transparent !important; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__detail {
+    margin-top: -6px !important; font-size: 12.5px; line-height: 1.38; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__detail.is-tog { position: relative; cursor: pointer; padding-right: 16px !important; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__detail.is-tog::after { content: "▾"; position: absolute; right: 0; bottom: 0; font-size: 12px; color: var(--ef-y); transition: transform var(--ui-dur-2) var(--ui-ease-std); }
+  .w-fc .w-fc__card--info[data-lane].is-more .w-fc__detail { -webkit-line-clamp: 8; }
+  .w-fc .w-fc__card--info[data-lane].is-more .w-fc__detail.is-tog::after { transform: rotate(180deg); }
+  .w-fc .w-fc__card--info[data-lane].is-more > :not(h3, .w-fc__detail) { display: none; }
+  .w-fc .w-fc__card--info[data-lane] :is(.w-fc__faces, .w-fc__diag) { font-size: 11.5px !important; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__idle small { display: none; }
+  /* nhóm nút (chế độ / ngưỡng / mở hộp kính / Xoay · Gỡ) cùng chia một hàng, xuống hàng khi chật */
+  .w-fc .w-fc__card--info[data-lane] > :is(.w-fc__cfg, .w-fc__cardacts, .w-sci__open) { flex: 1 1 auto; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__cfg .w-fc__chip { min-height: 40px; padding: 0 9px !important; }
+  /* Xoay / Gỡ thành hai nút biểu tượng 44 px trên đầu thẻ, cạnh nút đóng (trước: một hàng riêng → thẻ cao hơn khe, bị cắt) */
+  .w-fc .w-fc__card--info[data-lane]:has(> .w-fc__cardacts) h3 { padding-right: 128px !important; }
+  .w-fc .w-fc__card--info[data-lane] > .w-fc__cardacts { position: absolute; top: 0; right: 44px; flex: none; gap: 0; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__cardacts .w-fc__btn {
+    width: 44px; height: 44px; min-width: 44px; padding: 0 !important; justify-content: center; gap: 0; color: #fff !important; background: transparent !important; border-radius: 0 !important;
+  }
+  /* chỉ còn biểu tượng (tên nút ở aria-label / title) */
+  .w-fc .w-fc__card--info[data-lane] .w-fc__cardacts .w-fc__btl { display: none; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__cardacts .w-fc__btn:hover { background: rgba(255, 255, 255, 0.1) !important; }
+  .w-fc .w-fc__card--info[data-lane] .w-fc__cardacts .w-fc__btn svg { width: 18px; height: 18px; }
+  .w-fc .w-fc__card--info[data-lane] h3 > button { position: absolute; top: 0; right: 0; }
+
+  /* ═════════════ thẻ DỰ ĐOÁN: cao theo nội dung (trước: luôn 218 px, nửa dưới trống) ═════════════
+     Đề trái (co chữ, giới hạn chiều cao riêng); đáp án phải; "Xem đề đầy đủ" xuống cột phải dưới ô đáp án */
+  .w-fc .w-qc:not(.w-dq) {
+    height: auto; min-height: 0; max-height: min(218px, calc(100dvh - var(--fc-t) - var(--fc-b) - 120px));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); grid-template-rows: auto auto auto; column-gap: 14px; row-gap: 6px; align-items: start;
+    padding: 10px 12px 10px 16px !important;
+  }
+  .w-fc .w-qc:not(.w-dq) .w-qc__brief { display: contents; }
+  .w-fc .w-qc:not(.w-dq) .w-qc__head { grid-column: 1; grid-row: 1; padding-right: 0 !important; }
+  .w-fc .w-qc:not(.w-dq) .w-qc__q { grid-column: 1; grid-row: 2 / span 2; flex: none; max-height: calc(min(218px, calc(100dvh - var(--fc-t) - var(--fc-b) - 120px)) - 56px); }
+  .w-fc .w-qc:not(.w-dq) .w-qc__opts { grid-column: 2; grid-row: 1 / span 2; align-self: center; padding-top: 34px !important; }
+  .w-fc .w-qc:not(.w-dq) .w-qc__more { grid-column: 2; grid-row: 3; justify-self: end; }
+  .w-fc .w-qc:not(.w-dq) .w-qc__subx { display: none; }
+  /* đề đầy đủ: một cột, đề chiếm cả bề ngang, nút quay lại dưới */
+  .w-fc .w-qc:not(.w-dq).is-full { grid-template-columns: minmax(0, 1fr); }
+  .w-fc .w-qc:not(.w-dq).is-full .w-qc__q { grid-row: 2; max-height: calc(min(218px, calc(100dvh - var(--fc-t) - var(--fc-b) - 120px)) - 106px); }
+  .w-fc .w-qc:not(.w-dq).is-full .w-qc__more { grid-column: 1; grid-row: 3; justify-self: start; }
+
+  /* nút CHẤM / ĐO (cột 2 ô của cụm thao tác, 88 px): biểu tượng trên, chữ dưới — chữ có trọn bề ngang (trước "MEASURE" bị rút "MEASU…") */
+  .w-fc .w-fc__acts .w-fc__btn--go { flex-direction: column; gap: 2px; letter-spacing: 0.02em; padding: 0 4px !important; font-size: 12.5px; line-height: 1; }
+  .w-fc .w-fc__acts .w-fc__btn--go > svg { width: 17px; height: 17px; flex: none; }
+
+  /* băng rôn chương của thế giới (vài giây khi vào nhà máy) đè ngang dải trên: dòng mục tiêu + nhãn cảnh mờ đi nhường nó; thẻ dự đoán
+     đợi băng rôn tắt mới trượt vào (FactoryUi) — trước: chữ mục tiêu, nhãn bến và băng rôn chồng ba lớp */
+  .w-root:has(.w-chap) .w-fc .w-fc__goal, .w-root:has(.w-chap) .w-labels { opacity: 0; transition: opacity var(--ui-dur-3, 0.2s) var(--ui-ease-std, ease); }
+
+  /* hộp kính: trừ cả bộ đếm sản lượng (--outh) — trước: đáy hộp tràn khỏi màn 15 px ở 844×390 */
+  .w-fc .w-sci__glass { max-height: calc(100dvh - var(--fc-t) - var(--hud-tr, 52px) - 50px - var(--outh, 0px) - var(--fc-b)); }
+
+  /* ═════════════ thanh thế giới mở (cột phải): chỉ biểu tượng 44 px — trước: 5 nút có chữ trải gần hết bề ngang giữa màn ═════════════ */
+  .w-fc__tr .w-sb__bar { gap: 4px; padding: 3px 4px 3px 10px !important; border-radius: 0 !important; clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  .w-fc__tr .w-sb__btn { width: 44px; padding: 0 !important; justify-content: center; border-radius: 0 !important; }
+  .w-fc__tr .w-sb__btn > span { display: none; }
+  .w-fc__tr .w-sb__btn.w-b1__wx { width: auto; min-width: 44px; padding: 0 7px !important; }
+  .w-fc__tr .w-sb__coins small { display: none; }
+  .w-fc__tr .w-sb__badge { right: -2px; top: -2px; }
+}
+
+/* giảm chuyển động: khe / tab vào tức thời */
+@media (prefers-reduced-motion: reduce) {
+  .w-fc [data-lane], .w-lane__tab, .w-fc > .w-b1__alerts.is-lane .w-b1__alert { animation: none !important; }
+}
+
+/* bản đồ chọn màn: nút VÀO của chặng khoá — trông tắt nhưng vẫn tới được bằng tay cầm (bấm = rung chặng + báo lý do) */
+.w-lm__go.is-off { color: rgba(255, 255, 255, 0.6) !important; background: rgba(255, 255, 255, 0.1) !important; box-shadow: none !important; cursor: not-allowed; }
+.w-lm__go.is-off::after { display: none; }
+.w-lm__go.is-off:hover { filter: none; }
+
+/* "+N" công cụ mới không vừa thẻ (mọi khổ): chip ngọc nhỏ — tên các công cụ còn lại trong title; ô hotbar của chúng vẫn loé */
+.w-fc__unlmore {
+  align-self: center; height: 24px; display: inline-flex; align-items: center; padding: 0 8px !important; font-size: 12px; font-weight: 900;
+  color: var(--ef-ink) !important; background: var(--ef-cy) !important; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+/* điện thoại dọc: không có khe, nhưng thẻ công trình / cảnh báo / công cụ mới vẫn MỘT lớp một lúc (Lane.tsx) — trước: thẻ "Công cụ mới"
+   đè thẻ công trình 118 px, cảnh báo B1 đè thẻ công trình 56 px; lưới điện trống "Chưa có lưới điện" ẩn như bản ngang (nút lớp Điện
+   đã nói trạng thái — trước: bản tiếng Anh đè dòng mục tiêu 4–14 px) */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-fc [data-lane="wait"] { display: none !important; }
+  .w-fc__tr .w-fc__pow.is-empty { display: none; }
+}
