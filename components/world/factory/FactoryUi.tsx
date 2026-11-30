@@ -22,7 +22,6 @@ import {
   Layers,
   LayoutGrid,
   Lightbulb,
-  Lock,
   Map as MapIcon,
   Maximize2,
   Pause,
@@ -40,17 +39,16 @@ import {
 } from "lucide-react";
 import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
 import { RS3_STAT_STRIDE } from "@/lib/world/factory/rs3";
-import { levelGate } from "@/lib/world/factory/teacher";
-import { TeacherPanel, usePlan } from "./TeacherPanel";
+import { TeacherPanel } from "./TeacherPanel";
 import { CHALLENGES, LEVEL_BY_ID, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
-import { AXES, AXIS_ORDER, ISLANDS, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
+import { AXES, AXIS_ORDER, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
 import { fedFrom, outIssue, type OutIssue } from "@/lib/world/factory/diag";
 import { facingChip } from "@/lib/world/factory/facing";
 import { INS_STAT_STRIDE, MACH_STAT_STRIDE, POW_STRIDE, SINK_STAT_STRIDE } from "@/lib/world/factory/host";
 import { sfx } from "@/lib/world/sfx";
 import { lastDevice } from "@/lib/world/prefs";
-import { useLang } from "../store";
+import { useLang, useWorld } from "../store";
 import { useCompact } from "../ui/Paged";
 import { useEscLayer } from "../ui/escStack";
 import { addModKeyLayer } from "../input/keyRemap";
@@ -100,12 +98,13 @@ import { qolToast } from "../ui/notes";
 import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
 import { GlassOpenButton, SciencePanels, ScienceButton } from "./science/ScienceHud";
+import { useSci } from "./science/scienceStore";
 import { onNet } from "../net";
 import "./factory.css";
 // sandbox thế giới mở (Giai đoạn 2 — A2)
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { toolCfgOf, type ToolCfg } from "@/lib/world/factory/world/spec";
-import { BoardPanel, MapPanel, SandboxBar, SandboxPanels, WorldEntry } from "./sandbox/SandboxHud";
+import { BoardPanel, MapPanel, SandboxBar, SandboxPanels } from "./sandbox/SandboxHud";
 import { B1Panel } from "./sandbox/B1Hud";
 import { useSandbox } from "./sandbox/sandboxState";
 import { ScienceHub } from "./science/ScienceHub";
@@ -117,8 +116,12 @@ import { closeTerm, openTerm, toggleTerm, useTermTab } from "./ui/termStore";
 import { Coach, TutorialList } from "./ui/Coach";
 import { useCoach } from "./ui/coachStore";
 import { WorldMarks } from "./ui/WorldMarks";
+import { QuestCard } from "./ui/QuestCard";
+import { LevelMap } from "./ui/LevelMap";
+import { CountUp, PopStars } from "./ui/juice";
 import { tileCenter } from "./ui/anchor";
 import "./ui/gameui.css";
+import "./ui/ui2.css";
 
 type Tx = (vi: string, en: string) => string;
 type Lang = "vi" | "en";
@@ -226,7 +229,7 @@ function padFirst(root: HTMLElement): HTMLElement | null {
 export function padFocusCard(): boolean {
   const roots = [...document.querySelectorAll<HTMLElement>(".w-fc [data-padnav]")].filter((e) => e.getClientRects().length > 0);
   // Trạm điều hành (tấm phủ D1) đang mở thì vào nó trước
-  for (const sel of [".w-term", ".w-fc__card--res", ".w-fc__card--q", ".w-fc__card--info", ".w-fc__top"]) {
+  for (const sel of [".w-lm", ".w-term", ".w-fc__card--res", ".w-fc__card--q", ".w-fc__card--info", ".w-fc__top"]) {
     const r = roots.find((e) => e.matches(sel));
     const b = r && (sel === ".w-fc__top" ? (r.querySelector<HTMLElement>(".w-fc__lvl") ?? padFirst(r)) : padFirst(r));
     if (b) {
@@ -322,7 +325,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   // DEV: móc cho script kiểm thử trình duyệt
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach };
+    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach, sci: useSci, useSandbox, specOf, ORDER, WORLD_ID, setLang: (l: Lang) => useWorld.setState({ lang: l }) };
   }, []);
 
   const pickTool = useCallback(
@@ -484,10 +487,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
           </div>
         )}
         {bp && <BpHint T={T} />}
-        {picker ? (
-          <LevelPicker T={T} lang={lang} onPick={() => setPicker(false)} />
-        ) : (
-          spec && (
+        {spec && (
             <div className={`w-fc__goal w-fc__glass ${goalOpen ? "" : "is-min"} ${hint ? "is-hint" : ""}`}>
               <button type="button" className="w-fc__goaltog" onClick={() => setGoalOpen((o) => !o)} aria-expanded={goalOpen} aria-label={goalOpen ? T("Thu gọn mục tiêu", "Collapse the goal") : T("Mở mục tiêu", "Expand the goal")}>
                 {goalOpen ? "▴" : "▾"}
@@ -529,9 +529,9 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                 </span>
               )}
             </div>
-          )
         )}
       </div>
+      {picker && <LevelMap T={T} lang={lang} onClose={() => setPicker(false)} />}
 
       {/* trên phải: hệ thống (Khoa học · Trạm điều hành) + trạng thái thế giới mở + lưới điện */}
       <div className="w-fc__tr">
@@ -556,10 +556,13 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       <SandboxPanels T={T} lang={lang} />
 
       {spec?.predict && predictOpen && phase === "build" && !picker && mode === "main" && (
-        <QuestionCard
+        <QuestCard
+          key={spec.id}
           title={T("Dự đoán trước khi chấm", "Predict before you measure")}
           q={spec.predict}
           lang={lang}
+          cur={predict}
+          levelNo={spec.n}
           onPick={(id) => choosePredict(id)}
           onLater={() => useFactory.setState({ predictOpen: false })}
           T={T}
@@ -1033,76 +1036,6 @@ function cycleConfig(): boolean {
   return false;
 }
 
-// ───────────── chọn màn theo đảo ─────────────
-
-function LevelPicker({ T, lang, onPick }: { T: Tx; lang: Lang; onPick: () => void }) {
-  const stars = useFactory((s) => s.stars);
-  const level = useFactory((s) => s.level);
-  const plan = usePlan((s) => s.plan);
-  return (
-    <div className="w-fc__pick w-fc__glass" role="listbox" aria-label={T("Chọn màn", "Choose a challenge")}>
-      {ISLANDS.map((isl) => (
-        <div key={isl.id} className="w-fc__isl">
-          <small>{isl.name[lang]}</small>
-          <div>
-            {isl.levels.map((id) => {
-              const l = specOf(id);
-              const i = ORDER.indexOf(id);
-              const gate = levelGate(id, ORDER, stars, plan);
-              const open = gate.open;
-              const prev = i > 0 ? specOf(ORDER[i - 1]) : null;
-              const why = gate.reason === "teacher" ? T("Giáo viên khoá màn này", "Your teacher has locked this level") : T(`Qua màn ${prev?.n} · ${prev?.name.vi} để mở`, `Finish level ${prev?.n} · ${prev?.name.en} to unlock`);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className={`${id === level ? "is-on" : ""} ${open ? "" : "is-lock"}`}
-                  aria-disabled={!open}
-                  onClick={() => {
-                    if (!open) {
-                      qolToast(`${T("Màn khoá", "Locked")}: ${l?.n}. ${l?.name[lang]} — ${why}`, { key: "factory-lock", ms: 2600 });
-                      sfx.miss();
-                      return;
-                    }
-                    loadLevel(id);
-                    onPick();
-                    sfx.click();
-                  }}
-                  title={open ? l?.name[lang] : `${l?.name[lang]} — ${why}`}
-                  aria-label={`${l?.n}. ${l?.name[lang]}${open ? "" : ` — ${why}`}`}
-                >
-                  <span>
-                    {l?.n}
-                    {gate.assigned && <i className="w-fc__assigned" aria-label={T("đã giao", "assigned")} />}
-                  </span>
-                  <small>{open ? "★".repeat(stars[id] ?? 0) || "·" : <Lock size={11} aria-hidden />}</small>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
-      <div className="w-fc__isl">
-        <small>{T("Tự do", "Free")}</small>
-        <div>
-          <button
-            type="button"
-            className={level === "sandbox" ? "is-on" : ""}
-            onClick={() => {
-              loadLevel("sandbox");
-              onPick();
-            }}
-          >
-            <span>∞</span>
-            <small>{T("tự do", "free")}</small>
-          </button>
-          <WorldEntry T={T} onPick={onPick} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ───────────── dải biến thể công cụ (tay gắp / vượt / nguồn) + món lọc ─────────────
 
 function SubBar({ T, lang, spec }: { T: Tx; lang: Lang; spec: ToolCfg | null }) {
@@ -1174,29 +1107,6 @@ function PowerPanel({ T }: { T: Tx }) {
 }
 
 // ───────────── dự đoán + bàn thử ─────────────
-
-function QuestionCard({ title, q, lang, onPick, onLater, T }: { title: string; q: Question; lang: Lang; onPick: (id: string) => void; onLater?: () => void; T: Tx }) {
-  return (
-    <div data-padnav data-tut="predict" className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={title}>
-      <h3>
-        <Lightbulb size={14} /> {title}
-        {onLater && (
-          <button type="button" onClick={onLater} aria-label={T("Để sau", "Later")}>
-            <X size={16} />
-          </button>
-        )}
-      </h3>
-      <p>{q.q[lang]}</p>
-      <div className="w-fc__opts">
-        {q.options.map((o) => (
-          <button key={o.id} type="button" className="w-fc__opt" onClick={() => onPick(o.id)}>
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function BenchChip({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   const bench = useFactory((s) => s.bench);
@@ -1278,10 +1188,10 @@ function ResultCard({ T, lang }: { T: Tx; lang: Lang }) {
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : spec.n === CHALLENGES.length ? "sandbox" : null;
   const ans = spec.predict?.options.find((o) => o.id === spec.predict!.answer)?.label;
   return (
-    <div data-padnav className={`w-fc__card w-fc__card--res w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">{v.pass ? T("Đạt!", "Passed!") : T("Chưa đạt", "Not yet")}</span>
-        {v.pass && <Stars n={stars} size={15} />}
+        {v.pass && <PopStars n={stars} size={15} />}
         <OfficialChip T={T} localKey={`v1:${v.pass}`} />
         <button type="button" className="w-fc__x" onClick={() => useFactory.setState({ phase: "build", result: null })} aria-label={T("Đóng (Esc)", "Close (Esc)")}>
           <X size={16} />
@@ -1410,7 +1320,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   // biến thể sâu
   if (res.mode === "deep" && res.deep) {
     return (
-      <div data-padnav className={`w-fc__card w-fc__card--res w-fc__glass ${res.deep.ok ? "is-ok" : "is-bad"}`} role="status">
+      <div data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__glass ${res.deep.ok ? "is-ok" : "is-bad"}`} role="status">
         <h3>
           <GraduationCap size={15} />
           <span className="t">{res.deep.ok ? T("Bài Sâu: đạt", "Deep variant: passed") : T("Bài Sâu: chưa đạt", "Deep variant: not yet")}</span>
@@ -1439,7 +1349,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
 
   if (!res.ctx || !res.j) {
     return (
-      <div data-padnav className="w-fc__card w-fc__card--res w-fc__glass is-bad" role="status">
+      <div data-padnav data-scroll-ok className="w-fc__card w-fc__card--res w-fc__glass is-bad" role="status">
         <h3>
           <span className="t">{T("Không chấm được", "Can't grade")}</span>
           <button type="button" className="w-fc__x" onClick={close} aria-label={T("Đóng (Esc)", "Close (Esc)")}>
@@ -1466,7 +1376,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   const ans = spec.predict.answer;
 
   return (
-    <div data-padnav className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">
           {variantRun
@@ -1484,7 +1394,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
         {/* sao là KỶ LỤC của màn (giữ qua các lượt), không phải kết quả lượt này — ghi rõ để không đứng cạnh "chưa đạt" như một kết luận */}
         <span className="w-fc__s3" title={`${T("Kỷ lục sao của màn (lưu qua các lượt)", "Best stars for this level (kept across runs)")}: ${spec.stars.pass[lang]} · ${spec.stars.opt[lang]} · ${spec.stars.insight[lang]}`}>
           <small>{T("kỷ lục", "best")}</small>
-          <Stars n={n} size={12} />
+          {j.pass && !variantRun ? <PopStars n={n} size={12} /> : <Stars n={n} size={12} />}
         </span>
         <span className="w-fc__tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "sum"} className={tab === "sum" ? "is-on" : ""} onClick={() => setTab("sum")}>
@@ -1520,9 +1430,11 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
               return (
                 <div key={k} className="w-fc__axis">
                   <small title={AXES[k].term?.[lang]}>{axisName(k, ctx.g.sinks.length, lang)}</small>
-                  <b>{fmtAxis(k, v, lang)}</b>
+                  <b>
+                    <CountUp v={v} fmt={(x) => fmtAxis(k, x, lang)} />
+                  </b>
                   {/* kỷ lục chỉ ghi ở lượt ĐẠT hợp đồng chính — lượt trượt / biến thể ghi rõ để "C = 32 · kỷ lục 36" không đọc như mâu thuẫn */}
-                  <em>
+                  <em className={better ? "is-best" : ""}>
                     {b === undefined
                       ? T("lượt đầu", "first run")
                       : better

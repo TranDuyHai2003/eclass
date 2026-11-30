@@ -89,7 +89,7 @@ export function Terminal({ tabs, title }: { tabs: TermDef[]; title: string }) {
             </button>
           ))}
         </nav>
-        <div className={`w-term__body is-${tab.id}`}>{tab.render()}</div>
+        <div className={`w-term__body is-${tab.id}`} data-scroll-ok>{tab.render()}</div>
       </div>
     </div>
   );

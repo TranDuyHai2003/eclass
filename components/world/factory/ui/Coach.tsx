@@ -173,11 +173,13 @@ export function Coach({ lang }: { lang: Lang }) {
       let ax: number | null = null;
       let ay = 0;
       let below = false;
+      let tr: DOMRect | null = null;
       const tg = step.target;
       if (tg && "ui" in tg) {
         const el = findUi(tg.ui);
         if (el) {
           const r = el.getBoundingClientRect();
+          tr = r;
           rg.style.cssText = `display:block;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px`;
           ax = r.left + r.width / 2;
           below = r.top + r.height / 2 < H / 2;
@@ -206,6 +208,16 @@ export function Coach({ lang }: { lang: Lang }) {
       }
       left = Math.max(10, Math.min(W - cw - 10, left));
       top = Math.max(56, Math.min(H - ch - 10, top));
+      // màn thấp (điện thoại ngang): đích lớn (thẻ dự đoán…) không chừa chỗ trên / dưới → đặt cạnh bên nếu đủ rộng,
+      // không thì ẩn thẻ hướng dẫn (đích đã tự nói việc cần làm) thay vì đè lên nó (UI lượt 2)
+      let hide = false;
+      if (tr && top < tr.bottom - 4 && top + ch > tr.top + 4) {
+        if (tr.left - 20 >= cw) (left = tr.left - cw - 14), (top = Math.max(56, Math.min(H - ch - 10, tr.top)));
+        else if (W - tr.right - 20 >= cw) (left = tr.right + 14), (top = Math.max(56, Math.min(H - ch - 10, tr.top)));
+        else hide = true;
+      }
+      c.style.visibility = hide ? "hidden" : "";
+      if (hide) rg.style.display = "none";
       c.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
       c.dataset.side = below ? "below" : "above";
       if (ax !== null) c.style.setProperty("--ax", `${Math.round(Math.max(18, Math.min(cw - 18, ax - left)))}px`);
