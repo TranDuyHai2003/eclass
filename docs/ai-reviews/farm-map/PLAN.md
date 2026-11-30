@@ -106,6 +106,12 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 
 ## 7. Mỹ thuật (chuẩn: Rune Factory: Guardians of Azuma)
 - **Máy quay (chốt 30/11):** **3D góc nhìn thứ ba làm mặc định** (như Quảng trường, như Rune Factory). Khi trồng trọt, ô lưới trước mặt nhân vật tự sáng viền; bấm để làm, giữ để làm cả hàng; trên điện thoại tự nhắm ô gần nhất. Có **chế độ quy hoạch** (máy quay chéo từ trên, xoay theo nấc 90°) bật khi cần để bố trí ruộng, rào, máng nước, nhà kính. Lý do: đúng chuẩn Azuma, khám phá nhập tâm, điều khiển giống các map khác, mà trồng vẫn chính xác và quy hoạch vẫn dễ.
+- **Không khí và màu (người dùng 30/11): anime đồng quê kiểu Ghibli**, nhẹ nhàng, thư giãn, màu hài hoà. Hình khối 3D theo chuẩn Azuma.
+  - Trời xanh trong với mây tích lớn có viền nắng; sương mỏng ấm ở chân trời.
+  - Nắng ấm và mềm; bóng nhạt hơi xanh tím, không đen. Giờ vàng là khung đẹp nhất.
+  - Nhiều sắc xanh lá dịu; đất nâu ấm; gỗ màu mật ong; ngói xanh chàm. Hoa dại trắng / vàng / hồng nhạt. Cảnh xa nhạt và xanh hơn (phối cảnh khí quyển).
+  - Cỏ rậm đung đưa thành từng đợt sóng; tre xào xạc; nước kênh lấp lánh; cánh hoa bay chậm (tắt khi bật giảm chuyển động).
+  - Chỉ học nguyên tắc, không dùng nhân vật / sinh vật / công trình nhận diện của Ghibli.
 - Model: 3D low-poly toon.
 - Bối cảnh phương Đông nguyên bản: mái ngói, ruộng bậc thang, tre, đèn lồng, cổng gỗ, cối gió. Bảng màu theo mùa đổi bằng LUT / uniform (đã có `factoryLut.ts`).
 - Shader dùng lại: toon + viền sáng, AO nướng vào màu đỉnh, cỏ / cây đung đưa vẽ hàng loạt, nước anime, trời vẽ kiểu tranh.
