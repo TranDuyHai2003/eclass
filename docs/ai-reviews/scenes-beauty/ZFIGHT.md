@@ -215,3 +215,9 @@ Không rà phần nhà máy / farm theo brief. Không thấy chỗ nào khác < 
 - `public/world/factory/factory_life.glb`
 - `public/world/factory/factory_water.glb`
 - `public/world/factory/models.json` (đi kèm GLB)
+
+## Lượt 4 — Cổng Mây (1/12/2026)
+- `props/hub_farm_gate.glb`: 63 → 2 cặp cùng chiều (145 → 84 tổng), `glb-zfight-fix.mjs` rồi `glb-meshopt.mjs --lit`; 8 950 tam giác, 0 xoá, đỉnh dời xa nhất 6 mm; 252 188 → 252 196 byte.
+- Còn 2 cặp tự chồng trong cùng một mảng của guồng (`hfm_wheel_m`), cần sửa ở nguồn `scripts/hub-farm-gate.py` khi có server 99 (texture nguồn ở đó).
+- Test `hubFarmGate` + `farm*`: 48/48. Chưa chụp ảnh trong game.
+- `farm/farm_kit.glb` còn 11 cặp cùng chiều (nhà chắp vá, lá súng); thử công cụ chỉ còn 5 và xoá 1 tam giác → không áp để khỏi lệch `farm_kit.json`; để lần dựng lại bằng `farm-kit.py`.
