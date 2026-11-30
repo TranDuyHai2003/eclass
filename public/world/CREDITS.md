@@ -29,6 +29,11 @@ Tải ngày 26/11/2026. Mọi model đã kiểm tra điều kiện sử dụng t
 | spacesuit.vrm | 【Free model】Ki — 宇宙服 耳あり | 白い白米 (siroihakumai) | https://hub.vroid.com/en/characters/5216127528712133624/models/4218848236721241281 | Không cần ghi công |
 | kimono.vrm | 【Free model】Savi — kimono | 白い白米 (siroihakumai) | https://hub.vroid.com/en/characters/2429851961943508100/models/4900302589541755526 | Không cần ghi công |
 | elf.vrm | エルフの女性 | りん | https://hub.vroid.com/en/characters/4899142276185426841/models/5586366413714245953 | **Bắt buộc ghi công** |
+| npc-farm-merchant-wanta.vrm | 星野ワン太 和服ver | zeroDELTAΔ | https://hub.vroid.com/en/characters/5819181600251510367/models/873141428510023279 | Không cần ghi công (mọi điều kiện Allow) · Làng Bến Mây: Cô Lam |
+| npc-farm-elder-albert.vrm | Albert_v01 (CC0) | yomox9 | https://hub.vroid.com/en/characters/5530381503891126589/models/9047978792178743228 | Không cần ghi công (mọi điều kiện Allow) · Làng Bến Mây: Cụ Thóc |
+| npc-farm-kid-ryo.vrm | 亮ちゃん02男 子供の頃 | ＊市吾＊PAN＊ | https://hub.vroid.com/en/characters/8006684900668765102/models/3602359969987581164 | Không cần ghi công (mọi điều kiện Allow) · Làng Bến Mây: Bé Gạo |
+| npc-farm-yukata-beapia.vrm | BeaPia_v2c3 | yomox9 | https://hub.vroid.com/en/characters/6430497136728673290/models/3977519707907453640 | Không cần ghi công (mọi điều kiện Allow) · Làng Bến Mây: Chú Tùng (tạm) |
+| npc-farm-shrine-sakura.vrm | サクラ ver.2.2 | ヤジリ | https://hub.vroid.com/en/characters/7346484799536738225/models/6797939059145577455 | Không cần ghi công (mọi điều kiện Allow) · Làng Bến Mây: Bà Gió Ngân (tạm, chờ chọn model bà cụ) |
 
 ## Quaternius (CC0)
 - `anim/ual.glb` — Universal Animation Library [Standard], https://quaternius.itch.io/universal-animation-library

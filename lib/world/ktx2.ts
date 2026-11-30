@@ -8,6 +8,8 @@ export const KTX2_READY = new Set(
   [
     "adventurer", "boy02", "cute-cat", "cute-girl", "elf", "fumiriya", "hoodie", "jitome", "ki", "kimono", "kokia",
     "mono", "rougan", "sample-a", "sample-b", "sample-c", "savi", "school-girl", "spacesuit", "tvhead", "virdira",
+    // Làng Bến Mây · người làng (F1.5)
+    "npc-farm-elder-albert", "npc-farm-kid-ryo", "npc-farm-yukata-beapia", "npc-farm-merchant-wanta", "npc-farm-shrine-sakura",
   ].map((id) => `avatars/${id}.vrm`),
 );
 
