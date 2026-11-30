@@ -260,6 +260,14 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   useEffect(() => {
     if (process.env.NODE_ENV !== "production") (window as unknown as { __go: unknown }).__go = go;
   });
+  // DEV: /world/preview#go-farm → tự đi thẳng tới thế giới đó sau khi tải (xem thử map chưa có cổng)
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const m = /go-([a-z]+)/.exec(location.hash);
+    if (!m) return;
+    const t = setTimeout(() => (window as unknown as { __go?: (s: string) => void }).__go?.(m[1]), 2500);
+    return () => clearTimeout(t);
+  }, []);
   /** Giữa đường hầm: đổi thế giới + chỗ xuất hiện + góc máy nhìn ra khoảng trống đẹp */
   function arrive(next: SceneId) {
     // từ Thư khố về: đứng trước cửa hầm ở mép đông sân, quay lưng vào cửa
