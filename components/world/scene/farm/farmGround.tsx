@@ -147,7 +147,7 @@ export function terrainMaterial(L: SeasonLook, ramp: THREE.Texture): THREE.MeshT
   const m = new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: ramp });
   const R = PATH_RECT;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uPath: { value: pathMask() }, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
+    Object.assign(sh.uniforms, { uPath: { value: pathMask() }, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetC: FU.uDetC, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vTW; varying vec3 vTN;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * objectNormal);");
@@ -207,7 +207,7 @@ export function FieldSoil({ ramp }: { ramp: THREE.Texture }) {
     // tấm đất ruộng nằm 12 mm trên địa hình (lưới 0,5 m): ở xa độ sâu không đủ phân giải → đẩy về phía máy quay (chống z-fighting)
     const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: ramp, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uDetA: FU.uDetA, uDetB: FU.uDetB, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
+      Object.assign(sh.uniforms, { uDetA: FU.uDetA, uDetB: FU.uDetB, uDetC: FU.uDetC, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
       sh.vertexShader = sh.vertexShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vSW;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;");

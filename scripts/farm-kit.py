@@ -77,6 +77,11 @@ P = {
     "nanohana": "#f7de7a", "whiteF": "#fffdf4", "blueF": "#a8d4f2", "pinkF": "#f6b8c8",
     # đồng (ống khói / ống nước Nhà Vá Gió)
     "copper": "#c07a4c", "copperD": "#8a5236",
+    # Nhà Vá Gió v2: ván vá nhiều màu (bạc màu nắng gió), tôn / đồng đinh tán, ngói vảy gỗ, đồng xanh gỉ, vải rèm / cờ, chuông đồng
+    "plkTeal": "#6fa59c", "plkRose": "#cf8b78", "plkOchre": "#dca54f", "plkBlue": "#7491c4", "plkCream": "#e9d4a4", "plkBrown": "#a97b52",
+    "tin": "#a3abad", "tinD": "#7b8487", "rust": "#b86a42", "patina": "#5fa592", "patinaL": "#93cfb8", "shingle": "#c08d5a",
+    "shingleD": "#8d6644", "curtain": "#f2e2c4", "curtainR": "#d65f4c", "fabB": "#5677bd", "fabG": "#7fb565", "bronze": "#c0913f",
+    "nest": "#9a7a4e", "bird": "#f7f4ee",
     # phát sáng (đèn lồng giấy · cửa sổ tròn ấm)
     "glow_paper": "#ffcf8a", "glow_win": "#ffd98f",
 }
@@ -86,7 +91,7 @@ KI = {k: i for i, k in enumerate(KEYS)}
 
 # ───────── F0.1: loại bề mặt → texture CHI TIẾT vẽ tay trong game (components/world/scene/farm/farmDetail.ts) ─────────
 # ghi vào TEXCOORD_0.x = (loại + 0,5) / 16 của từng góc mặt: 0 không · 1 gỗ · 2 ngói · 3 vữa / giấy · 4 đá rêu · 5 đất ruộng ·
-# 6 vỏ cây / thân tre · 7 lá / tán · 8 rơm / tre đan / dây
+# 6 vỏ cây / thân tre · 7 lá / tán · 8 rơm / tre đan / dây · 9 tôn / đồng đinh tán · 10 ngói vảy · 11 vải · 12 ván ghép đinh
 PAINT_KIND = {}
 for _k in ("woodL", "wood", "woodM", "woodD", "woodDark", "logEnd", "stake"):
     PAINT_KIND[_k] = 1
@@ -105,6 +110,16 @@ for _k in ("leafL", "leaf", "leafD", "leafDeep", "sakuraL", "sakura", "sakuraD",
     PAINT_KIND[_k] = 7
 for _k in ("thatch", "thatchL", "thatchD", "straw", "strawD", "rope", "burlap", "hat", "bamboo", "bambooD"):
     PAINT_KIND[_k] = 8
+# F2 · Nhà Vá Gió v2 (texture C: farmDetail.ts) — 9 tôn / đồng đinh tán · 10 ngói vảy · 11 vải · 12 ván ghép đinh
+for _k in ("tin", "tinD", "rust", "copper", "copperD"):
+    PAINT_KIND[_k] = 9
+for _k in ("shingle", "shingleD", "patina", "patinaL"):
+    PAINT_KIND[_k] = 10
+for _k in ("curtain", "curtainR", "fabB", "fabG"):
+    PAINT_KIND[_k] = 11
+for _k in ("plkTeal", "plkRose", "plkOchre", "plkBlue", "plkCream", "plkBrown"):
+    PAINT_KIND[_k] = 12
+PAINT_KIND["nest"] = 8
 
 
 def lin(h):
@@ -1312,13 +1327,7 @@ def build_rock_b(m):
 
 
 # ═════════════════════════ NƯỚNG AO + MÀU + XUẤT ═════════════════════════
-# ═════════════════════════ NHÀ VÁ GIÓ (F2 · 30/11, theo yêu cầu "nhà kiểu Ghibli") ═════════════════════════
-# Nhà của Bà Gió Ngân trên sườn đồi bắc, nhìn thấy từ ruộng. CHỈ học nguyên tắc nhà "sống" của phim hoạt hình đồng quê: chắp vá,
-# bất đối xứng, tầng chồng lệch, mái mỗi tầng một kiểu (ngói chàm · rơm · ngói nón), ống khói đồng cong, cửa sổ tròn sáng ấm,
-# ban công treo, cà kheo + giằng, ống đồng, guồng gió phên tre, vải phơi, cờ đuôi nheo, cây leo, chuông gió ống tre.
-# Hoàn toàn nguyên bản (không chân đi, không mặt / biểu tượng của tác phẩm nào). Bộ phận chuyển động: guồng = model riêng
-# fk_windhouse_wheel (quay quanh trục Blender Y như fk_windmill_rotor), khói = hạt trong game (mốc windhouse_smoke), vải / cờ = lay gió
-# (sway), cửa sổ = vật liệu phát sáng (sáng hơn về đêm).
+# ═════════════════════════ NHÀ CHẮP VÁ (F2) — tiện ích dùng chung cho fk_cottage; Nhà Vá Gió v2 ở scripts/farm-windhouse.py ═════════════════════════
 def _post_frame(m, cx, cy, sx, sy, z0, h, key="woodD", w=0.12, rotz=0.0):
     """khung cột 4 góc + dầm đỉnh cho một khối tường sx × sy (xoay rotz quanh tâm)"""
     R = Matrix.Rotation(rotz, 4, "Z")
@@ -1342,206 +1351,11 @@ def _round_window(m, c, r, normal_rot, frame="woodD", lit=True):
     m.box((0.035, 0.03, r * 2), tuple(cc), frame, rot=(0, 0, rz))
 
 
-@model("fk_windhouse", ao=1.0, lo=0.42, group="buildings")
-def build_windhouse(m):
-    rnd = m.rnd
-    Z = 2.1  # sàn trên cà kheo
-    # ── mỏm đá + rêu ──
-    m.blob((2.7, 2.3, 1.15), (0.2, 0.25, 0.25), "stone", subd=2, jitter=0.16, flat=-0.45)
-    m.blob((1.5, 1.2, 0.85), (-2.0, -0.7, 0.1), "stoneD", subd=1, jitter=0.2)
-    m.blob((1.2, 1.0, 0.7), (2.2, -1.1, 0.05), "stoneL", subd=1, jitter=0.2)
-    for i in range(6):
-        a = i * 1.05 + 0.3
-        m.blob((0.55, 0.45, 0.18), (math.cos(a) * 1.9, math.sin(a) * 1.5, 0.95 + rnd.random() * 0.2), "moss", subd=0, jitter=0.25, flat=-0.3)
-    # ── cà kheo nghiêng + giằng chéo ──
-    legs = [(-1.95, -1.5), (0.05, -1.75), (1.95, -1.45), (-1.9, 1.45), (1.9, 1.4), (0.0, 1.6)]
-    for x, y in legs:
-        m.rod((x * 1.12, y * 1.12, 0.35), (x, y, Z - 0.05), 0.095, "woodD", segs=6)
-    for (a, b) in ((0, 1), (1, 2), (3, 5), (5, 4), (0, 3), (2, 4)):
-        (x0, y0), (x1, y1) = legs[a], legs[b]
-        m.rod((x0 * 1.08, y0 * 1.08, 0.75), (x1, y1, Z - 0.25), 0.045, "woodM", segs=5)
-    # ── sàn + lan can ──
-    m.box((4.5, 3.7, 0.16), (0, 0, Z), "woodL", bevel=0.02)
-    for i in range(10):
-        m.box((0.012, 3.66, 0.012), (-2.0 + i * 0.44, 0, Z + 0.082), "woodM")
-    rail = [(-2.2, -1.82), (2.2, -1.82), (2.2, 1.82)]
-    for (xa, ya), (xb, yb) in zip(rail, rail[1:]):
-        n = 6
-        for k in range(n + 1):
-            x, y = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n
-            m.box((0.06, 0.06, 0.7), (x, y, Z + 0.43), "woodD")
-        m.beam((xa, ya, Z + 0.8), (xb, yb, Z + 0.8), 0.07, "woodM")
-    # thang gỗ lên sàn (bên trái)
-    m.beam((-2.75, -1.4, 0.15), (-2.25, -1.4, Z), 0.07, "woodD")
-    m.beam((-2.75, -0.9, 0.15), (-2.25, -0.9, Z), 0.07, "woodD")
-    for k in range(7):
-        t = (k + 0.5) / 7
-        m.box((0.05, 0.56, 0.045), (-2.75 + 0.5 * t, -1.15, 0.15 + (Z - 0.15) * t), "woodL")
-    # ── tầng trệt: khối vữa khung gỗ ──
-    gx, gy, gw, gd, gh = -0.3, 0.25, 3.0, 2.4, 2.0
-    m.box((gw, gd, gh), (gx, gy, Z + 0.08 + gh / 2), "plaster")
-    m.box((gw + 0.08, gd + 0.08, 0.5), (gx, gy, Z + 0.33), "woodM")
-    _post_frame(m, gx, gy, gw, gd, Z + 0.08, gh)
-    m.box((0.12, 0.1, gh), (gx + 0.35, gy - gd / 2 - 0.04, Z + 0.08 + gh / 2), "woodD")
-    # cửa gỗ cong + bậc
-    m.box((0.85, 0.06, 1.55), (gx - 0.65, gy - gd / 2 - 0.035, Z + 0.86), "woodM")
-    m.cyl(0.43, 0.06, (gx - 0.65, gy - gd / 2 - 0.035, Z + 1.62), "woodM", segs=10, rot=(math.pi / 2, 0, 0))
-    m.box((0.1, 0.07, 0.1), (gx - 0.4, gy - gd / 2 - 0.08, Z + 0.9), "metal")
-    lantern(m, (gx - 1.3, gy - gd / 2 - 0.35, Z + 1.85), r=0.14, h=0.32, cord=0.18)
-    m.rod((gx - 1.3, gy - gd / 2 - 0.05, Z + 2.2), (gx - 1.3, gy - gd / 2 - 0.35, Z + 2.2), 0.02, "woodDark", segs=4)
-    _round_window(m, (gx + 0.85, gy - gd / 2 - 0.02, Z + 1.3), 0.34, (math.pi / 2, 0))
-    # ô cửa vuông nhỏ bên hông (đông)
-    m.box((0.05, 0.6, 0.5), (gx + gw / 2 + 0.02, gy + 0.3, Z + 1.35), "glow_win")
-    m.box((0.08, 0.72, 0.08), (gx + gw / 2 + 0.04, gy + 0.3, Z + 1.64), "woodD")
-    # ── gian phụ lệch bên đông, thấp, mái một dốc ──
-    ax, ay = 1.85, -0.35
-    m.box((1.5, 1.6, 1.45), (ax, ay, Z + 0.08 + 0.725), "wood", rot=(0, 0, 0.07))
-    for k in range(5):
-        m.box((0.03, 1.62, 0.04), (ax - 0.6 + k * 0.3, ay, Z + 0.35 + 0.25 * (k % 2)), "woodM", rot=(0, 0, 0.07))
-    m.box((1.95, 2.0, 0.12), (ax + 0.05, ay, Z + 1.72), "tile", rot=(0, -0.38, 0.07), bevel=0.03)
-    m.box((1.95, 0.14, 0.16), (ax + 0.05, ay - 1.0, Z + 1.7), "tileD", rot=(0, -0.38, 0.07))
-    # ── mái ngói tầng trệt (bốn mái, chân cong ra) ──
-    hip_roof(m, 3.7, 3.1, 1.5, Z + 2.12, Z + 2.95, 0.16, "tile", key2="tileL", bevel=0.07, cx=gx, cy=gy, grad=(Z + 2.0, Z + 3.0))
-    # ── tầng trên chồng lệch, xoay −6° ──
-    ux, uy, uw, ud, uh, ur = -0.75, 0.45, 2.2, 1.9, 1.45, -0.1
-    uz = Z + 2.55
-    m.box((uw, ud, uh), (ux, uy, uz + uh / 2), "plaster", rot=(0, 0, ur))
-    _post_frame(m, ux, uy, uw, ud, uz, uh, rotz=ur)
-    R = Matrix.Rotation(ur, 4, "Z")
-    fw = R @ Vector((0.35, -ud / 2 - 0.02, 0))
-    _round_window(m, (ux + fw.x, uy + fw.y, uz + 0.8), 0.3, (math.pi / 2, ur))
-    # ban công treo + giá đỡ
-    bc = R @ Vector((-0.45, -ud / 2 - 0.42, 0))
-    m.box((1.1, 0.75, 0.08), (ux + bc.x, uy + bc.y, uz + 0.02), "woodL", rot=(0, 0, ur))
-    for sx in (-0.45, 0.45):
-        p = R @ Vector((-0.45 + sx, -ud / 2 - 0.05, 0))
-        q = R @ Vector((-0.45 + sx, -ud / 2 - 0.7, 0))
-        m.rod((ux + p.x, uy + p.y, uz - 0.6), (ux + q.x, uy + q.y, uz - 0.02), 0.035, "woodD", segs=5)
-        m.box((0.05, 0.05, 0.55), (ux + q.x, uy + q.y, uz + 0.3), "woodD")
-    p0 = R @ Vector((-1.0, -ud / 2 - 0.78, 0))
-    p1 = R @ Vector((0.1, -ud / 2 - 0.78, 0))
-    m.beam((ux + p0.x, uy + p0.y, uz + 0.56), (ux + p1.x, uy + p1.y, uz + 0.56), 0.05, "woodM")
-    for k in range(3):  # chậu hoa trên ban công
-        p = R @ Vector((-0.85 + k * 0.4, -ud / 2 - 0.72, 0))
-        m.cyl(0.1, 0.14, (ux + p.x, uy + p.y, uz + 0.06), "terracotta", segs=8)
-        m.blob((0.14, 0.14, 0.12), (ux + p.x, uy + p.y, uz + 0.26), ("pinkF", "nanohana", "whiteF")[k], subd=1, jitter=0.2, sway=0.5)
-    # mái rơm tầng trên, lệch, dày
-    hip_roof(m, 3.0, 2.7, 0.7, uz + uh + 0.05, uz + uh + 1.55, 0.3, "thatch", key2="thatchL", bevel=0.12, cx=ux - 0.05, cy=uy + 0.05,
-             grad=(uz + uh, uz + uh + 1.6))
-    # ô cửa chìa (bay window) vá thêm bên tây tầng trên, mái ngói con
-    bw = R @ Vector((-uw / 2 - 0.35, -0.1, 0))
-    m.box((0.75, 1.0, 0.85), (ux + bw.x, uy + bw.y, uz + 0.75), "woodL", rot=(0, 0, ur))
-    m.box((0.06, 0.6, 0.45), (ux + bw.x - 0.36, uy + bw.y, uz + 0.8), "glow_win", rot=(0, 0, ur))
-    m.box((0.95, 1.2, 0.08), (ux + bw.x - 0.05, uy + bw.y, uz + 1.3), "tile", rot=(0, 0.42, ur), bevel=0.02)
-    for k in range(2):
-        m.rod((ux + bw.x, uy + bw.y - 0.35 + k * 0.7, uz + 0.33), (ux + bw.x + 0.3, uy + bw.y - 0.35 + k * 0.7, uz - 0.25), 0.035, "woodD", segs=5)
-    # tấm vá: ván gỗ khác màu ốp lệch trên vách vữa (dấu "chắp vá")
-    for (px, pz, w_, h_, kk) in ((gx - 1.05, Z + 0.95, 0.55, 0.62, "woodL"), (gx + 0.2, Z + 1.85, 0.42, 0.34, "wood")):
-        m.box((w_, 0.03, h_), (px, gy - gd / 2 - 0.025, pz), kk, rot=(0, 0.06, 0))
-        for k in range(3):
-            m.box((0.025, 0.035, h_ - 0.04), (px - w_ / 3 + k * w_ / 3, gy - gd / 2 - 0.045, pz), "woodD", rot=(0, 0.06, 0))
-    # đèn lồng dưới hiên tầng trên + dưới mái gian phụ
-    lantern(m, (ux + fw.x - 0.9, uy + fw.y - 0.25, uz + 1.2), r=0.11, h=0.26, cord=0.12)
-    lantern(m, (ax + 0.75, ay - 0.95, Z + 1.45), r=0.11, h=0.26, cord=0.12)
-    # ── tháp ngắm tròn + mái nón cong nghiêng ──
-    tx, ty, tz = 0.75, 0.75, Z + 2.75
-    m.cyl(0.6, 1.35, (tx, ty, tz), "woodL", segs=12)
-    for k in range(4):
-        m.cyl(0.615, 0.06, (tx, ty, tz + 0.2 + k * 0.33), "woodD", segs=12, caps=False)
-    _round_window(m, (tx + 0.18, ty - 0.585, tz + 0.82), 0.2, (math.pi / 2, 0.3))
-    cone = [(0.0, 0.0), (0.92, 0.0), (0.78, 0.22), (0.5, 0.6), (0.24, 1.05), (0.06, 1.45), (0.0, 1.55)]
-    m.lathe(cone, (tx, ty, tz + 1.33), "tileD", segs=12, rot=(0.14, -0.12, 0))
-    m.rod((tx - 0.22, ty + 0.2, tz + 2.75), (tx - 0.3, ty + 0.27, tz + 3.4), 0.025, "copper", segs=5)
-    m.ell((0.07, 0.07, 0.07), (tx - 0.3, ty + 0.27, tz + 3.42), "copper")
-    # cờ đuôi nheo trên đỉnh tháp (lay gió)
-    m.prism([(0, 0), (0.75, -0.11), (0, -0.24)], 0.02, "verm", loc=(tx - 0.28, ty + 0.27, tz + 3.38), sway=1.0)
-    # ── ống khói đồng cong ──
-    path = [(-1.35, 1.0, uz + uh + 0.6), (-1.55, 1.05, uz + uh + 1.45), (-1.45, 1.0, uz + uh + 2.05), (-1.15, 0.95, uz + uh + 2.4), (-0.85, 0.9, uz + uh + 2.55)]
-    m.sweep(path, circ(0.17, 8), "copper", smooth=True)
-    for q in (1, 2):  # đai đồng sẫm
-        m.sweep([path[q], tuple(Vector(path[q]).lerp(Vector(path[q + 1]), 0.12))], circ(0.2, 8), "copperD", smooth=True)
-    end = Vector(path[-1])
-    m.cyl(0.24, 0.14, (end.x + 0.04, end.y, end.z - 0.06), "copperD", segs=8, rot=(0, math.pi / 2 - 0.25, 0))
-    m.anchors["windhouse_smoke"] = Vector((end.x + 0.12, end.y, end.z + 0.05))
-    # ── ống đồng chạy dọc tường xuống chum ──
-    pipe = [(gx + gw / 2 + 0.08, gy + 1.0, Z + 2.2), (gx + gw / 2 + 0.12, gy + 1.0, Z + 1.2), (gx + gw / 2 + 0.25, gy + 0.95, Z + 0.4),
-            (gx + gw / 2 + 0.55, gy + 0.95, Z + 0.35)]
-    m.sweep(pipe, circ(0.045, 6), "copper", smooth=True)
-    m.cyl(0.26, 0.5, (gx + gw / 2 + 0.75, gy + 0.95, Z + 0.08), "woodM", segs=10)
-    m.cyl(0.27, 0.05, (gx + gw / 2 + 0.75, gy + 0.95, Z + 0.45), "copperD", segs=10, caps=False)
-    # ── trục guồng gió (cánh = fk_windhouse_wheel) ──
-    hub = Vector((ax + 0.35, ay - 0.86, Z + 1.95))
-    m.rod((ax + 0.35, ay - 0.5, Z + 1.95), tuple(hub), 0.05, "copper", segs=6)
-    m.anchors["windhouse_wheel"] = hub
-    # ── dây phơi + vải (lay gió) từ tháp sang cột ở góc sàn ──
-    pole = (2.15, -1.75)
-    m.rod((pole[0], pole[1], Z), (pole[0], pole[1], Z + 2.6), 0.05, "woodD", segs=6)
-    a = Vector((tx + 0.45, ty - 0.35, tz + 0.9))
-    b = Vector((pole[0], pole[1], Z + 2.5))
-    rope = [a.lerp(b, k / 6) - Vector((0, 0, 0.18 * math.sin(math.pi * k / 6))) for k in range(7)]
-    m.sweep([tuple(p) for p in rope], circ(0.015, 4), "rope", smooth=True)
-    cloth = ("clothW", "indigo", "yellow", "verm", "clothW")
-    for k in range(5):
-        p = a.lerp(b, (k + 0.7) / 6.2) - Vector((0, 0, 0.18 * math.sin(math.pi * (k + 0.7) / 6.2)))
-        d = (b - a).normalized()
-        yaw = math.atan2(d.y, d.x)
-        h = 0.45 + 0.1 * (k % 2)
-        m.box((0.32, 0.02, h), (p.x, p.y, p.z - h / 2 - 0.02), cloth[k], rot=(0, 0, yaw), sway=1.0)
-    # ── chuông gió ống tre dưới hiên ──
-    for k in range(4):
-        x = gx - 1.55 + k * 0.08
-        m.rod((x, gy - 1.55, Z + 2.0), (x, gy - 1.55, Z + 1.7 - 0.06 * k), 0.022, "bamboo", segs=5, sway=0.8)
-    # ── cây leo: vệt dây + chùm lá ở hai góc, hoa trên sàn ──
-    for cx_, cy_ in ((gx - gw / 2 - 0.08, gy - gd / 2 - 0.05), (gx + gw / 2 + 0.05, gy + gd / 2 + 0.05)):
-        pts = [(cx_, cy_, Z + 0.1 + k * 0.45) for k in range(5)]
-        pts = [(p[0] + 0.06 * math.sin(k * 1.7), p[1], p[2]) for k, p in enumerate(pts)]
-        m.sweep(pts, circ(0.03, 4), "leafDeep", smooth=True)
-        for k in range(5):
-            m.blob((0.26, 0.2, 0.22), (pts[k][0] + rnd.uniform(-0.12, 0.12), cy_ + rnd.uniform(-0.12, 0.12), pts[k][2] + 0.1), "leaf", key2="leafL",
-                   subd=1, jitter=0.22, grad=(Z, Z + 2.5), nc=(cx_, cy_, Z + 1.0), nk=0.5, sway=0.5)
-    for k in range(4):
-        m.blob((0.3, 0.25, 0.22), (-1.9 + k * 0.5, -1.6, Z + 0.2), ("leaf", "pinkF", "leafD", "nanohana")[k], subd=1, jitter=0.2, sway=0.6)
-
-
-@model("fk_windhouse_l1", ao=0.8, lo=0.45, group="buildings")
-def build_windhouse_l1(m):
-    """LOD1 (xa > 45 m): khối chính, mái, tháp, ống khói, cửa sổ sáng — ~1 k tam giác"""
-    Z = 2.1
-    m.blob((2.7, 2.3, 1.15), (0.2, 0.25, 0.25), "stone", subd=1, jitter=0.16, flat=-0.45)
-    for x, y in ((-1.95, -1.5), (1.95, -1.45), (-1.9, 1.45), (1.9, 1.4)):
-        m.rod((x * 1.12, y * 1.12, 0.35), (x, y, Z - 0.05), 0.1, "woodD", segs=4)
-    m.box((4.5, 3.7, 0.16), (0, 0, Z), "woodL")
-    gx, gy, gw, gd, gh = -0.3, 0.25, 3.0, 2.4, 2.0
-    m.box((gw, gd, gh), (gx, gy, Z + 0.08 + gh / 2), "plaster")
-    m.box((1.5, 1.6, 1.45), (1.85, -0.35, Z + 0.8), "wood", rot=(0, 0, 0.07))
-    m.box((1.95, 2.0, 0.12), (1.9, -0.35, Z + 1.72), "tile", rot=(0, -0.38, 0.07))
-    hip_roof(m, 3.7, 3.1, 1.5, Z + 2.12, Z + 2.95, 0.16, "tile", key2="tileL", bevel=0.0, cx=gx, cy=gy, grad=(Z + 2.0, Z + 3.0))
-    uz = Z + 2.55
-    m.box((2.2, 1.9, 1.45), (-0.75, 0.45, uz + 0.725), "plaster", rot=(0, 0, -0.1))
-    hip_roof(m, 2.9, 2.6, 0.9, uz + 1.5, uz + 2.6, 0.28, "thatch", key2="thatchL", bevel=0.0, cx=-0.8, cy=0.5, grad=(uz + 1.45, uz + 2.65))
-    tx, ty, tz = 0.75, 0.75, Z + 2.75
-    m.cyl(0.6, 1.35, (tx, ty, tz), "woodL", segs=8)
-    m.lathe([(0.0, 0.0), (0.92, 0.0), (0.5, 0.6), (0.0, 1.55)], (tx, ty, tz + 1.33), "tileD", segs=8, rot=(0.14, -0.12, 0))
-    m.sweep([(-1.35, 1.0, uz + 2.05), (-1.48, 1.03, uz + 3.2), (-0.85, 0.9, uz + 3.73)], circ(0.14, 6), "copper")
-    m.cyl(0.34, 0.05, (0.55, -0.97, Z + 1.3), "glow_win", segs=8, rot=(math.pi / 2, 0, 0))
-    m.cyl(0.3, 0.05, (-0.4, -0.52, uz + 0.8), "glow_win", segs=8, rot=(math.pi / 2, 0, -0.1))
-
-
-@model("fk_windhouse_wheel", ao=0.5, lo=0.6, group="buildings")
-def build_windhouse_wheel(m):
-    """guồng gió nhỏ: 8 nan tre + cánh vải hai màu xen kẽ, quay quanh trục Blender Y (gốc = tâm trục, mặt trước −Y)"""
-    m.cyl(0.13, 0.16, (0, 0.06, 0), "copperD", rot=(math.pi / 2, 0, 0), segs=8)
-    m.ell((0.08, 0.08, 0.08), (0, -0.12, 0), "copper")
-    for a in range(8):
-        R = Matrix.Rotation(a * math.pi / 4, 4, "Y")
-        sub = M("tmp")
-        sub.box((0.04, 0.04, 1.0), (0, 0, 0.55), "bambooD")
-        sub.box((0.3, 0.015, 0.55), (0.16, -0.03, 0.72), "clothW" if a % 2 else "verm", sway=0.0)
-        bmesh.ops.transform(sub.bm, matrix=R, verts=list(sub.bm.verts))
-        merge_model(m, sub)
-    # vành tre
-    ring = [(math.cos(i * math.pi / 8) * 1.02, 0.0, math.sin(i * math.pi / 8) * 1.02) for i in range(17)]
-    m.sweep(ring, circ(0.025, 4), "bamboo", up=(0, 1, 0))
+# Nhà Vá Gió v2 (fk_windhouse + LOD1 fk_windhouse_l1 + cánh guồng fk_windhouse_wheel): scripts/farm-windhouse.py, chạy trong không gian
+# tên của file này (dùng chung M / model / lantern / hip_roof…). FK_DIR = thư mục scripts khi exec từ Blender MCP (không có __file__).
+_WH_SRC = os.path.join(globals().get("FK_DIR") or os.path.dirname(os.path.abspath(globals().get("__file__") or "scripts/farm-kit.py")), "farm-windhouse.py")
+with open(_WH_SRC, encoding="utf-8") as _f:
+    exec(compile(_f.read(), _WH_SRC, "exec"), globals())
 
 
 @model("fk_cottage", ao=1.0, lo=0.42, group="buildings")
