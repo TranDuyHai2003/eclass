@@ -22,6 +22,11 @@
 .w-fc__lvl b { color: var(--fc-gold) !important; font-weight: 900; }
 .w-fc__lvl .n { overflow: hidden; text-overflow: ellipsis; }
 .w-fc__stars { display: inline-flex; gap: 1px; flex: none; }
+/* menu "Thêm" của hàng nút trên (điện thoại — đợt C) */
+.w-fc__more { align-self: flex-start; display: flex; flex-direction: column; gap: 2px; padding: 6px !important; border-radius: 14px !important; pointer-events: auto; }
+.w-fc__more button { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: transparent !important; color: #fff !important; font-size: 13.5px; font-weight: 800; text-align: left; white-space: nowrap; }
+.w-fc__more button:hover, .w-fc__more button:focus-visible { background: rgba(255, 255, 255, 0.1) !important; }
+.w-fc__more button.is-on { box-shadow: inset 0 0 0 2px #6fdc8c; }
 .w-fc__goal { align-self: flex-start; max-width: 100%; padding: 6px 12px !important; border-radius: 12px !important; font-size: 13px; font-weight: 700; line-height: 1.35; pointer-events: auto; }
 .w-fc__goal i { font-style: normal; }
 /* thu gọn: một dòng chữ + chip hướng; chạm để mở (chơi thử D: bảng mục tiêu che nguồn trên điện thoại) */

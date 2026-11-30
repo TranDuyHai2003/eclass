@@ -123,6 +123,9 @@ interface FS {
   paused: boolean;
   phase: Phase;
   measureP: number;
+  /** chấm / kiểm chứng đang chạy trong Worker (màn 4–12): lúc gửi + thời gian ước lượng (lượt trước cùng màn / chế độ) — thanh
+   *  tiến độ ước tính; huỷ = bỏ trả lời (đợt C: bài Sâu chạy ~1 s không báo gì) */
+  job: null | { at: number; ms: number };
   predict: string | null;
   /** thẻ dự đoán đang mở (thu gọn được) */
   predictOpen: boolean;
@@ -200,6 +203,7 @@ export const useFactory = create<FS>(() => ({
   paused: false,
   phase: "build",
   measureP: 0,
+  job: null,
   predict: null,
   predictOpen: true,
   variant: false,
@@ -245,6 +249,40 @@ export const specOf = (id: string) => ALL_BY_ID[id] ?? (id === WORLD_ID ? WORLD_
 // ───────────── vòng đời ─────────────
 
 let cmdId = 0;
+/** yêu cầu chấm / kiểm chứng đang chờ (id tin gửi Worker); −1 = không có / đã huỷ → trả lời tới sau bị bỏ */
+let jobId = -1;
+let jobKey = "";
+/** thời gian thật của lượt trước theo "màn:chế độ" (ms) — ước lượng cho thanh tiến độ */
+const jobMs = new Map<string, number>();
+const JOB_MS0 = 600;
+function sendGrade(mode: Mode) {
+  const id = ++cmdId;
+  live.link?.send({ t: "grade", id, mode });
+  jobStart(id, mode);
+}
+function sendDeep(answers: Record<string, string>) {
+  const id = ++cmdId;
+  live.link?.send({ t: "deep", id, answers });
+  jobStart(id, "deep");
+}
+function jobStart(id: number, mode: Mode) {
+  jobId = id;
+  jobKey = `${useFactory.getState().level}:${mode}`;
+  useFactory.setState({ job: { at: performance.now(), ms: jobMs.get(jobKey) ?? JOB_MS0 } });
+}
+/** trả lời `id` có phải của yêu cầu đang chờ không (đúng → ghi thời gian thật, xoá job) */
+function jobDone(id: number): boolean {
+  if (id !== jobId) return false;
+  jobId = -1;
+  const j = useFactory.getState().job;
+  if (j) jobMs.set(jobKey, Math.max(200, performance.now() - j.at));
+  useFactory.setState({ job: null });
+  return true;
+}
+function jobCancel() {
+  jobId = -1;
+  if (useFactory.getState().job) useFactory.setState({ job: null });
+}
 /** biến thể: chờ Worker dựng xong bản đồ biến thể rồi mới chấm */
 let pendingVariantGrade = false;
 let unsubSave: (() => void) | null = null;
@@ -295,6 +333,7 @@ export function loadLevel(id: string, stress?: StressOpts) {
   if (id === WORLD_ID && !coopOn()) worldAttach(live.link);
   // bản tự lưu của màn (IndexedDB): có bố cục → dựng lại màn kèm bố cục đó (lệnh không còn hợp lệ bị bỏ + báo)
   const tok = ++loadTok;
+  jobCancel();
   if (!stress && !coopOn() && id !== WORLD_ID)
     void loadSlot(saveSlot(id, "main")).then((sv) => {
       if (tok !== loadTok || coopOn() || !sv || sv.level !== id || !sv.layout.length) return;
@@ -429,12 +468,15 @@ function onMsg(m: FromHost) {
       onMeasured(m.m);
       return;
     case "graded":
+      // huỷ / đổi màn giữa chừng: bỏ trả lời cũ (trước: bấm ✕ rồi kết quả vẫn bật ra sau đó)
+      if (!jobDone(m.id)) return;
       onGraded(m.mode, m.res.g, m.res.layout, m.res.scen, m.res.err);
       return;
     case "benched":
       useFactory.setState({ bench: { v: m.v, option: m.option } });
       return;
     case "deeped":
+      if (!jobDone(m.id)) return;
       onDeep(m.ok, m.lines);
       return;
     case "inited": {
@@ -452,7 +494,7 @@ function onMsg(m: FromHost) {
           { key: "factory-drop", kind: "warn", ms: 4200 },
         );
         if (go) useFactory.setState({ phase: "build", measureP: 0 });
-      } else if (go) live.link?.send({ t: "grade", id: ++cmdId, mode: "variant" });
+      } else if (go) sendGrade("variant");
       return;
     }
     case "world":
@@ -592,6 +634,15 @@ export function errText(err: string, tool?: ToolKey): string {
   return "";
 }
 let lastErr = 0;
+/**
+ * Đang chấm / đo: bố cục khoá — lệnh xây / gỡ / xoay / hoàn tác bị CHẶN và BÁO (chơi thử D bug 10: phím R, Ctrl+Z, Ⓐ của tay cầm
+ * trong lúc đo bị bỏ qua lặng lẽ; chuột / chạm đã có báo ở FactoryScene). Trả true = đang khoá.
+ */
+export function measureLocked(): boolean {
+  if (useFactory.getState().phase !== "measure") return false;
+  qolToast(T("Đang chấm — bố cục đang khoá. Đợi kết quả (vài giây) hoặc bấm ✕ để huỷ rồi sửa.", "Grading — the layout is frozen. Wait for the result (a few seconds) or press ✕ to cancel, then edit."), { key: "factory-measure", kind: "warn", ms: 2200 });
+  return true;
+}
 function errToast(err: string, tool?: ToolKey) {
   const now = performance.now();
   if (now - lastErr < 900) return;
@@ -695,6 +746,7 @@ export function countPlaced(k: ToolKey) {
 /** gửi một thao tác xây (một bước hoàn tác). `atomic` = batch nguyên tử (dán bản thiết kế); `bp` = co-op gửi gọn dạng bản thiết kế */
 export function issue(cmds: Command[], opts: { record?: boolean; atomic?: boolean; bp?: { s: string; x: number; y: number; r: number } } = {}) {
   if (!cmds.length || !live.link) return;
+  if (measureLocked()) return;
   // giới hạn công cụ: báo ngay (không chờ lõi)
   const s0 = useFactory.getState();
   const spec = specOf(s0.level);
@@ -775,7 +827,7 @@ function coopStep(cmds: Command[], from: "undo" | "redo"): boolean {
 export function undo() {
   const s = useFactory.getState();
   const inv = s.undo[s.undo.length - 1];
-  if (!inv) return;
+  if (!inv || measureLocked()) return;
   if (coopOn()) {
     if (coopStep(inv, "undo")) sfx.uiBack();
     return;
@@ -790,7 +842,7 @@ export function undo() {
 export function redo() {
   const s = useFactory.getState();
   const fwd = s.redo[s.redo.length - 1];
-  if (!fwd) return;
+  if (!fwd || measureLocked()) return;
   if (coopOn()) {
     if (coopStep(fwd, "redo")) sfx.click();
     return;
@@ -1336,7 +1388,8 @@ export function startMeasure() {
   if (isLevel2(spec)) {
     // màn 4–12: chấm hợp đồng LẠNH trong Worker (bố cục đóng băng, không mang tồn thử) — TẠM TÍNH; máy chủ (nếu có) chấm lại chính thức
     if (s.mode === "deep" && spec.deep.kind !== "play") return runDeep();
-    live.link?.send(s.mode === "deep" ? { t: "deep", id: ++cmdId, answers: s.deepAnswers } : { t: "grade", id: ++cmdId, mode: s.mode });
+    if (s.mode === "deep") sendDeep(s.deepAnswers);
+    else sendGrade(s.mode);
     useFactory.setState({ phase: "measure", measureP: 0, predictOpen: false, res2: null, selected: null, pairStart: null, official: null });
     if (s.mode !== "deep") requestOfficial(s.mode);
     sfx.cast();
@@ -1348,7 +1401,10 @@ export function startMeasure() {
   sfx.cast();
 }
 export function cancelMeasure() {
+  jobCancel();
   if (coopOn()) {
+    // co-op: bỏ kết quả máy chủ của lượt đã huỷ (trước: huỷ xong kết quả vẫn bật ra)
+    officialId = -1;
     useFactory.setState({ phase: "build", measureP: 0 });
     return;
   }
@@ -1445,7 +1501,7 @@ export function runDeep() {
     onDeep(r.ok, r.lines);
     return;
   }
-  live.link?.send({ t: "deep", id: ++cmdId, answers: s.deepAnswers });
+  sendDeep(s.deepAnswers);
   useFactory.setState({ phase: "measure", measureP: 0 });
 }
 
@@ -1492,7 +1548,7 @@ export function runVariant(answer: string) {
       // khoan) thì để người chơi xây lại trên bản đồ biến thể rồi tự bấm Chấm
       pendingVariantGrade = true;
       setMode("variant");
-    } else live.link?.send({ t: "grade", id: ++cmdId, mode: "variant" });
+    } else sendGrade("variant");
     useFactory.setState({ phase: "measure", measureP: 0 });
     return;
   }

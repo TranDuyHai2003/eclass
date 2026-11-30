@@ -1208,3 +1208,39 @@ lượt 2 / phải lượt 3) `shots/a1c-closeup-{machines,infra}.jpg`; tờ m�
 **Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --render` rồi
 `blender -b --factory-startup -P scripts/factory-props.py -- --root <repo> --export` (props GỘP vào models.json → chạy sau), nén
 `node scripts/glb-meshopt.mjs public/world/factory/<file>.glb --lit` cho ba GLB.
+
+## Giai đoạn 2 — C sửa nhỏ (30/11/2026)
+
+Đợt C của lộ trình (bảng "Giai đoạn 2 — lộ trình"). Không đụng luật chơi / chấm (fixture vàng giữ nguyên), không sửa file của
+B1 (`lib/world/factory/world/*`, `sandbox/*`) và B2 (`sim / topo / host / room / save / stress`, Worker, realtime). Sửa:
+`FactoryScene.tsx`, `FactoryUi.tsx`, `factoryState.ts`, `factoryLook.ts` (`pickGround` thêm `lift`), `factory.css`,
+`components/world/input/gamepad.ts` (thẻ `data-padnav`), `components/world/fx/SceneAtmos.tsx`; mới `lib/world/factory/gesture.ts`,
+test `tests/world/factoryFixC.test.ts` (3 test). Kiểm trên Chrome headless (GPU thật, đầu vào CDP thật: chuột, chạm, tay cầm giả qua
+`navigator.getGamepads`).
+
+| # | Mục | Tái hiện? | Kết luận / đã làm |
+|---|---|---|---|
+| 1 | Nét kéo băng lệch một cột (C #9, D #9 / d) | **Có** — 1280 × 720, Xưởng tự do: kéo thẳng dọc màn 5 ô ở cột 1 (rìa trái) → `(1,13…9)` rồi **rẽ sang (0,8)**: cột lưới hội tụ về điểm tụ nên nét thẳng trên màn trôi ~1 ô | **Đã sửa.** Ô cuối tính theo điểm chạm LIÊN TỤC so với TÂM ô đầu (`gesture.dragEnd`): trục phụ giữ thẳng tới khi lệch ≥ ¼ chiều dài trục chính (kẹp 1…2 ô); rẽ có chủ ý vẫn ra chữ L. Tia chọn ô của nét kéo giao **mặt băng** (`pickGround(…, BELT_LIFT = 0,1)`) trên đúng mặt bậc (chọn theo bậc đã có từ Giai đoạn 1). Chưa rời ngưỡng chạm (10 px chạm / 5 px chuột) = đúng MỘT ô ở ô đầu với hướng đang chọn (trước: rung ngón qua mép ô → nét 2 ô, ô đầu quay theo hướng rung — "chạm–chạm 1 ô ↓ ra ô quay ngang"). Sau sửa: cùng nét → `(1,13…8)` thẳng; 390 × 844 chạm–chạm 1 ô hướng ↓ có rung 8 px → 1 ô đúng hướng. Hồi quy: máy quay nhà máy thật (PITCH 0,98, FOV 45°) — nét thẳng dọc ở rìa khung `floor` ra cột khác, `dragEnd` giữ cột; mặt băng vs mặt sàn sát mép ô |
+| 2 | Tay cầm: D-pad trong thẻ kết quả / bảng | **Có** (thẻ kết quả `role="status"`, thẻ dự đoán / công trình `data-nonmodal`, danh sách màn `listbox` — tay cầm không tới được) | **Đã sửa.** `gamepad.ts`: phần tử `data-padnav` thành "bảng" khi tiêu điểm đang ở trong nó (D-pad / cần trái chuyển nút, Ⓐ bấm, Ⓑ = Esc + trả tiêu điểm về cảnh). Nhà máy gắn `data-padnav` cho thẻ kết quả (4 dạng), thẻ dự đoán / Sâu, thẻ công trình và khối trên trái (hàng nút + danh sách màn + mục tiêu). Kết quả tới khi đang dùng tay cầm → tiêu điểm tự vào "Sửa tiếp" (`data-padfirst`); **D↓** (khi NHẢ nút — vào lúc nhấn thì D↓ còn giữ bị tính là "đi xuống") vào thẻ đang mở trên cùng: kết quả > dự đoán / Sâu > công trình > chip màn. Kiểm bằng tay cầm giả: kết quả → "Sửa tiếp", D→ / D← chuyển nút, Ⓐ đóng thẻ; D↓ → chip màn, Ⓐ mở danh sách, D↓ / D→ chọn màn, Ⓑ đóng; thẻ công trình D↓ → "Đóng", Ⓑ bỏ chọn. Chưa thử tay cầm thật |
+| 3 | Tiến độ bài Sâu màn 7 / màn 5, huỷ được | **Một phần.** Bài M/D/1 8 × 35 phút **không còn** (màn 7 sâu đã đổi thành thiết kế đệm theo P95 ở lượt sửa A·B·C). Đo trên trình duyệt: chấm / kiểm chứng màn 4–11 ≈ 0,1 s, **màn 12 ≈ 0,9 s (hợp đồng) / 1,1 s (Sâu)**. Lỗi thật: bấm ✕ huỷ rồi kết quả **vẫn bật ra** khi Worker trả lời (`graded` / `deeped` không kiểm lượt) | **Đã sửa.** Mỗi yêu cầu chấm / kiểm chứng có id (`sendGrade` / `sendDeep`); huỷ / đổi màn → bỏ trả lời của id cũ (co-op: bỏ kết quả máy chủ của lượt đã huỷ). Nút Chấm khi đang chạy hiện % **ước tính** theo thời gian thật của lượt trước cùng màn / chế độ (chặn 95 %, lượt đầu 0,6 s; điện thoại chỉ "× 41%"), tooltip nói rõ là ước tính. Kiểm: màn 4 / 7 / 12 huỷ ngay → về Xây, không có kết quả. % thật cần lõi báo tiến độ giữa chừng (`host.ts` của B2 chấm một mạch trong Worker) → đề xuất cho B2: tin tiến độ mỗi cửa sổ đo |
+| 4 | `CoopLayer` về đúng chỗ | **Không** — đã chuyển ở "Giai đoạn 1 — cảnh quan" (`FactoryScene()` sau `<FactoryOverlays />`; A2 chèn `<SandboxLayer />` giữa hai dòng, thứ tự anh em không ảnh hưởng); `WorldClient.tsx` không còn dòng tạm | Không cần sửa |
+| 5 | Hàng nút trên trái chật ở 390 px | **Có** — chip màn 390 px: "4/12 N… ☆☆☆" (tên rộng 27 / 88 px) | **Đã sửa.** Màn hẹp (≤ 900 px / ngang thấp — `useCompact`): co-op · bản thiết kế · phím tắt gom vào menu **⋯** (mục có chữ, viền xanh khi đang bật; chạm ngoài / Esc đóng); ≤ 480 px (điện thoại dọc) nút Khoa học cũng vào menu và chip bỏ sao (sao vẫn ở danh sách màn). Đo: 390 × 844 chip "4/12 Nhịp Qua Khe" đủ tên (88 / 88), 844 × 390 đủ tên + sao + nút Khoa học, máy tính giữ hàng nút cũ |
+| 6a | Bảng mục tiêu điện thoại che nguồn | Không còn (vòng 2: tự thu một dòng khi cầm công cụ) — kiểm 390 × 844 | — |
+| 6b | ⤢ tự đổi công cụ sang Xem | Không còn (vòng 2) — bấm ⤢ khi cầm Băng: vẫn Băng | — |
+| 6c | Camera trượt khi kéo băng gần mép | Không còn (vòng 2: bấm sát mép bắt đầu nét ở ô mép; đang kéo nét thì phím di chuyển không trượt máy quay) — kiểm theo mã | — |
+| 6d | Hoàn tác sau khi vào biến thể không báo | Không còn (vòng 2: đổi biến thể giữ lịch sử; chỉ xoá — có toast — khi bản đồ mới bỏ công trình) — kiểm màn 4: vào biến thể rồi Hoàn tác gỡ đúng công trình | — |
+| 6e | Chỉ số đầu bảng lệch | Không còn (vòng 2: "Bến thấp nhất", kỷ lục ghi "(lượt đạt)" / "hợp đồng chính") — kiểm theo mã | — |
+| 6f | Sửa trong lúc đo bị bỏ qua lặng lẽ | **Một phần** — chuột / chạm đã có toast (vòng 2) nhưng phím **R** (xoay công trình dưới con trỏ), **Ctrl+Z / Ctrl+Y**, nút Hoàn tác, Ⓐ tay cầm, dán bản thiết kế vẫn im lặng | **Đã sửa.** `measureLocked()` chặn + báo ở `issue` / `undo` / `redo` (mọi đường sửa đi qua đây): "Đang chấm — bố cục đang khoá. Đợi kết quả … hoặc bấm ✕ để huỷ rồi sửa." Kiểm: Hoàn tác + R khi đang chấm → toast, bố cục không đổi |
+| 6g | Nhãn "Đang đo" / "Chấm" bị cắt ở 390 px | Không còn (vòng 2: nhãn ngắn); nhãn % mới vừa khít (29 / 29 px ở 390 và 844) | Nhãn điện thoại khi chạy = "× 41%" |
+| 6h | Toast / tooltip đè chữ | Không còn (vòng 2) — 390 × 844 toast nằm giữa, trên thanh nút, không đè bảng mục tiêu / thanh nút | — |
+| 7 | Sương `SceneAtmos` không nhận máy quay ở map khác | **Có** (mã: `cam` null → máy quay gốc toạ độ, tan = 1 ở mọi map trừ nhà máy) | **Đã sửa** (máy quay thật cho mọi map). Chụp trước / sau cùng khung ở điểm xuất hiện của 8 map (Bờ Sóng, Thung lũng, Vùng Kỳ quan, Chợ, Xuyến, Bất Khả, Hư Không, Phòng học — đổi qua `__atmos.cam` trong cùng phiên): chênh trung bình 0,6–4 / 255 (Hư Không 8,3 nhưng sương TẮT ở đó — chỉ là hạt bay), độ sáng trung bình lệch ≤ 0,7, ảnh hiệu chỉ có mép vật (chuyển động nhàn rỗi) — mức sương không đổi vì ở góc nhìn người thứ ba hầu hết điểm ảnh gần hơn `start` (16–30 m) và trời bị loại. Không cần chỉnh lại tham số. Khác biệt chỉ lộ khi máy quay cao / xa gốc toạ độ (bay, ống nhòm) — nay đúng như thiết kế. Ảnh ở thư mục nháp của lượt (không đưa vào repo) |
+
+### Kiểm chứng
+`npx tsc --noEmit -p .` sạch; eslint các file sửa sạch; `tests/world/factory*.test.ts` + `tests/world/hub*.test.ts` **231 / 231**;
+`gamepad.test` + `factoryLook.test` + `inputBuffer.test` 15 / 15. `npm run test:e2e` không chạy (bốn kịch bản e2e là trang điểm số /
+soạn neo / bài học / trang chủ cần DB — không phủ thế giới).
+
+### Còn lại
+- % chấm thật (không ước tính) cần lõi báo tiến độ (B2 / `host.ts`).
+- Tay cầm thật chưa thử; menu ⋯ chưa có nút tắt riêng trên tay cầm (vào bằng D↓ → chip màn → D→).
+- Vùng chết nét kéo (¼ chiều dài, ≤ 2 ô) làm khó rẽ 1 ô ở cuối nét dài trong MỘT nét — rẽ bằng nét thứ hai.

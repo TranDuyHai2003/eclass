@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { DX, DY, KIND, TER, opposite, type Dir } from "@/lib/world/factory/defs";
 import { beltPath, isBeltTool, toolCmd, type ToolId } from "@/lib/world/factory/levels";
 import { acceptsTravel, connectLast, protectGates } from "@/lib/world/factory/diag";
+import { dragEnd } from "@/lib/world/factory/gesture";
 import { ARROWS, camQuarter, screenDir } from "@/lib/world/factory/facing";
 import { qolToast } from "../ui/notes";
 import { lastDevice } from "@/lib/world/prefs";
@@ -28,6 +29,7 @@ import {
   OccMap,
   cellElev,
   pickGround,
+  BELT_LIFT,
   setTerrain,
   applyIslandLook,
   setA1bLook,
@@ -1068,6 +1070,12 @@ function InputController() {
       const g = pickGround(ray.ray, live.W, live.H);
       return g ? { x: g.x, y: g.y } : null;
     };
+    // nét kéo băng: điểm chạm LIÊN TỤC (đơn vị ô) trên mặt băng của bậc đang trỏ — ô cuối tính theo tâm ô đầu (gesture.dragEnd)
+    const beltAt = (cx: number, cy: number) => {
+      ray.setFromCamera(toNdc(cx, cy), camera);
+      const g = pickGround(ray.ray, live.W, live.H, BELT_LIFT);
+      return g ? { gx: g.p.x + live.W / 2, gy: g.p.z + live.H / 2 } : null;
+    };
     const inGrid = (c: { x: number; y: number } | null) => !!c && c.x >= 0 && c.y >= 0 && c.x < live.W && c.y < live.H;
     type P = { x: number; y: number; sx: number; sy: number; btn: number; touch: boolean };
     const pts = new Map<number, P>();
@@ -1184,8 +1192,12 @@ function InputController() {
       }
       if (mode === "belt" && start && c) {
         const s = useFactory.getState();
-        const cx = Math.max(0, Math.min(live.W - 1, c.x));
-        const cy = Math.max(0, Math.min(live.H - 1, c.y));
+        // chưa rời ngưỡng chạm (10 px cảm ứng / 5 px chuột): giữ MỘT ô với hướng đang chọn — rung ngón qua mép ô không thành nét 2 ô
+        // (chơi thử D #9: chạm–chạm 1 ô hướng ↓ ra ô quay ngang)
+        const b = moved ? beltAt(e.clientX, e.clientY) : null;
+        const end = b ? dragEnd(start.x, start.y, b.gx, b.gy) : start;
+        const cx = Math.max(0, Math.min(live.W - 1, end.x));
+        const cy = Math.max(0, Math.min(live.H - 1, end.y));
         // xem trước ĐÚNG thứ sẽ đặt: ô cuối giữ băng đang có / rẽ vào cổng nhận duy nhất kề bên
         cursor.path = connectLast(beltPath(start.x, start.y, cx, cy, s.dir), mirrorMap());
       } else if (mode === "remove" && c && inGrid(c) && cursor.removing && !cursor.removing.some((q) => q.x === c.x && q.y === c.y)) {
@@ -1213,7 +1225,8 @@ function InputController() {
         // chuột phải không kéo = gỡ
         if (!moved && p.btn === 2 && inGrid(c) && s.phase !== "measure") removeAt([c!]);
       } else if (mode === "belt" && cursor.path) {
-        const path = cursor.path;
+        // không kéo (chạm / nhấp tại chỗ): đúng MỘT ô ở ô bắt đầu, hướng đang chọn
+        const path = moved ? cursor.path : beltPath(cursor.path[0].x, cursor.path[0].y, cursor.path[0].x, cursor.path[0].y, s.dir);
         if (!moved && p.touch) {
           // chạm–chạm: lần đầu đặt điểm đầu, lần hai nối tới
           const t0 = s.tapStart;

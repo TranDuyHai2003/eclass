@@ -39,13 +39,21 @@ const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([t
 const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]');
 
 /** bảng đang mở trên cùng (null = không có bảng nhận tiêu điểm). Thẻ không chặn (data-nonmodal: thẻ hướng dẫn) không tính —
- *  trước đây thẻ hướng dẫn (role="dialog") làm cần trái thành "chọn nút" → không đi được tới khi bấm Bỏ qua bằng chuột. */
+ *  trước đây thẻ hướng dẫn (role="dialog") làm cần trái thành "chọn nút" → không đi được tới khi bấm Bỏ qua bằng chuột.
+ *  Thẻ `data-padnav` (thẻ kết quả / dự đoán / công trình của nhà máy) chỉ thành bảng khi tiêu điểm ĐANG ở trong nó (khu tự đưa
+ *  tiêu điểm vào — vd. D↓ ở nhà máy); Ⓑ trả tiêu điểm về cảnh. */
 function menuRoot(): HTMLElement | null {
   const p = usePrefs.getState();
   if (p.settings) return document.querySelector<HTMLElement>(".w-set");
   if (p.help) return document.querySelector<HTMLElement>(".w-help__card");
   const dl = [...document.querySelectorAll<HTMLElement>('[role="dialog"]:not([data-nonmodal]), [aria-modal="true"]')].filter(visible);
-  return dl[dl.length - 1] ?? null;
+  if (dl.length) return dl[dl.length - 1];
+  return padNavRoot();
+}
+function padNavRoot(): HTMLElement | null {
+  const a = document.activeElement as HTMLElement | null;
+  const r = a && a !== document.body ? a.closest<HTMLElement>("[data-padnav]") : null;
+  return r && visible(r) ? r : null;
 }
 function inMenu(): boolean {
   const p = usePrefs.getState();
@@ -114,7 +122,13 @@ function menuPress(b: Btn) {
     else tapKey("Space"); // lời thoại (Story) và bảng không nhận tiêu điểm: Space = tiếp
     return;
   }
-  if (b === "B") return tapKey("Escape");
+  if (b === "B") {
+    const pn = padNavRoot();
+    tapKey("Escape");
+    // thẻ không chặn: Esc có thể chỉ đổi công cụ (thẻ vẫn mở) → luôn trả tiêu điểm về cảnh để tay cầm điều khiển tiếp
+    if (pn && document.activeElement instanceof HTMLElement && pn.contains(document.activeElement)) document.activeElement.blur();
+    return;
+  }
   if (b === "X") return tapKey(DEF.get("interact")!);
   if (b === "LB" || b === "RB") {
     if (!switchTab(b === "LB" ? -1 : 1)) tapKey(b === "LB" ? "ArrowLeft" : "ArrowRight");

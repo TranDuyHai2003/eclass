@@ -1403,6 +1403,8 @@ export function setTerrain(t: { W: number; H: number; height?: Uint8Array; ramp?
   if (TERRAIN.h) for (let i = 0; i < TERRAIN.h.length; i++) mx = Math.max(mx, (TERRAIN.h[i] - base) * TERRAIN.step);
   TERRAIN.max = mx;
 }
+/** cao độ mặt băng trên mặt bậc (factoryGeo: mặt cao su y = 0,1) — mặt phẳng chọn ô của nét kéo băng */
+export const BELT_LIFT = 0.1;
 /** cao độ (m) của ô (x, y) — ngoài lưới / bản đồ phẳng = 0 */
 export function cellElev(x: number, y: number): number {
   const h = TERRAIN.h;
@@ -1445,10 +1447,11 @@ const _hit = new THREE.Vector3();
 /**
  * Ô dưới tia (chuột / tâm màn): thử từng mặt bậc từ cao xuống thấp — mặt đầu tiên mà ô dưới điểm chạm đúng cao độ đó là ô nhìn thấy
  * (bậc cao che ô thấp phía sau). Bản đồ phẳng = giao y = 0 như cũ. Trả điểm chạm (thế giới) + ô; null nếu tia không chạm.
+ * `lift` (m): giao mặt cao hơn mặt bậc chừng đó — nét kéo băng dùng mặt băng (BELT_LIFT) thay mặt sàn (đợt C: nét kéo lệch ô).
  */
-export function pickGround(ray: THREE.Ray, W: number, H: number): { p: THREE.Vector3; x: number; y: number } | null {
+export function pickGround(ray: THREE.Ray, W: number, H: number, lift = 0): { p: THREE.Vector3; x: number; y: number } | null {
   const at = (y0: number) => {
-    _pl.constant = -y0;
+    _pl.constant = -(y0 + lift);
     return ray.intersectPlane(_pl, _hit) ? { p: _hit.clone(), x: Math.floor(_hit.x + W / 2), y: Math.floor(_hit.z + H / 2) } : null;
   };
   if (!TERRAIN.on || !TERRAIN.h) return at(0);
