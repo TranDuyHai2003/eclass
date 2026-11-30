@@ -39,6 +39,10 @@ import { flickerBurst, lampLevel, veilFadeMs } from "@/lib/world/archiveFlicker"
 import { LG, LG_HALF, LG_N, makeLightGrid, patchLightGrid, type LightGrid } from "./archiveLight";
 import { RENDER_STYLE } from "../../fx/renderStyle";
 import { pageCount } from "@/lib/world/archivePages";
+import { ArchiveEgress } from "./ArchiveEgress";
+import { ArchiveKeypad, keypadMeshes, useArchiveKeys } from "./ArchiveKeypad";
+import { doorKey, isKeypadDoor, nearSealedDoor, solvedKey } from "@/lib/world/archiveKeypad";
+import { atExit, resetRouteCache } from "@/lib/world/archiveExit";
 import {
   archiveBlocked,
   cameraReach,
@@ -50,10 +54,7 @@ import {
   depthTint,
   floorLight,
   DIR_ROT,
-  DIR_X,
-  DIR_Z,
   edgeKind,
-  EXIT,
   FLICKER,
   HALF,
   HALL,
@@ -217,7 +218,8 @@ function moonSkyMaterial() {
         vec2 g = floor(p * 180.0);
         float s = step(0.996, h(g)) * (0.6 + 0.4 * sin(uT * 2.0 + h(g + 3.0) * 40.0));
         col += vec3(s) * 0.9 * (1.0 - smoothstep(0.5, 0.9, c));
-        gl_FragColor = vec4(col * 1.6, 1.0);
+        // sáng hơn một chút: ô cửa trăng là lối ra — đọc được từ xa (bloom quầng nhẹ)
+        gl_FragColor = vec4(col * 2.1, 1.0);
       }`,
   });
 }
@@ -353,7 +355,7 @@ export function Archive() {
   }, [texArr, lmArr]);
 
   // InstancedMesh cho mỗi (mô-đun × vật liệu)
-  const { insts, mats, hall, sky, lights, sign, plaque } = useMemo(() => {
+  const { insts, mats, hall, sky, lights, sign, plaque, keypads } = useMemo(() => {
     const mats: THREE.MeshStandardMaterial[] = [];
     const insts: Inst[] = [];
     const lights = MODS.map((mod) => ({ attr: new THREE.InstancedBufferAttribute(new Float32Array(CAP[mod] * 3).fill(1), 3) }) as Light);
@@ -423,12 +425,14 @@ export function Archive() {
       });
     }
     // biển "Phòng Đối soát · Cửa bàn giao" trên mỗi cửa niêm phong (cùng ma trận instance với mô-đun cửa)
-    const plaque = new THREE.InstancedMesh(plaqueGeometry(), new THREE.MeshStandardMaterial({ name: "ar_plaque", map: plaqueTexture(), roughness: 0.45 }), CAP.door);
+    // men cũ, nhám (trước: nhám 0,45 + albedo trắng → cháy sáng khi rọi đèn pin sát) — albedo ×0,62, nhám 0,82
+    const plaque = new THREE.InstancedMesh(plaqueGeometry(), new THREE.MeshStandardMaterial({ name: "ar_plaque", map: plaqueTexture(), color: new THREE.Color(0.62, 0.61, 0.58), roughness: 0.82 }), CAP.door);
     plaque.count = 0;
     plaque.frustumCulled = false;
     plaque.name = "perf:ar_plaque";
     const sky = hall.children.find((o) => (o as THREE.Mesh).material instanceof THREE.ShaderMaterial) as THREE.Mesh | undefined;
-    return { insts, mats, hall, sky: sky ? (sky.material as THREE.ShaderMaterial) : null, lights, sign: { cv, tex: signTex, floor: archiveFloor() }, plaque };
+    const keypads = keypadMeshes(CAP.door);
+    return { insts, mats, hall, sky: sky ? (sky.material as THREE.ShaderMaterial) : null, lights, sign: { cv, tex: signTex, floor: archiveFloor() }, plaque, keypads };
   }, [gltf, gx, tex, lms, grid]);
   useEffect(
     () => () => {
@@ -440,9 +444,12 @@ export function Archive() {
       pm.dispose();
       plaque.geometry.dispose();
       plaque.dispose();
+      keypads.dispose();
     },
-    [insts, mats, sign, plaque],
+    [insts, mats, sign, plaque, keypads],
   );
+  // cửa bàn phím vừa được đối soát → đèn LED chuyển xanh ngay
+  useEffect(() => useArchiveKeys.subscribe((s, prev) => s.solved !== prev.solved && keypads.recolor(s.solved)), [keypads]);
 
   // ───────────── dựng lại ô quanh người chơi (khi đổi ô / đổi tầng) ─────────────
   // ô chập chờn: hạt giống + vị trí + texel trong lưới ánh sáng (−1 = ngoài lưới)
@@ -523,6 +530,9 @@ export function Archive() {
     for (let j = cj - WIN_R; j <= cj + WIN_R; j++)
       for (let i = ci - WIN_R; i <= ci + WIN_R; i++) if (shouldMutate(i, j, p.x, p.z, FWD.x / fl, FWD.z / fl, STATE.tick)) EPOCH.set(key(i, j), STATE.tick);
     for (const m of MODS) counts[m] = 0;
+    keypads.begin();
+    const fl0 = archiveFloor();
+    const solved = useArchiveKeys.getState().solved;
     flick.n = 0;
     pools.n = 0;
     water.n = 0;
@@ -575,7 +585,13 @@ export function Archive() {
           const k = edgeKind(i, j, d, epochOf);
           if (!k) continue;
           const n = put(k === 2 ? "door" : "wall", x, z, DIR_ROT[d], 1);
-          if (k === 2 && n >= 0) plaque.setMatrixAt(n, M);
+          if (k === 2 && n >= 0) {
+            plaque.setMatrixAt(n, M);
+            if (isKeypadDoor(i, j, d, fl0, epochOf)) {
+              const [ex, ez] = doorKey(i, j, d);
+              keypads.add(M, solvedKey(fl0, ex, ez), solved.has(solvedKey(fl0, ex, ez)));
+            }
+          }
         }
       }
     for (let j = cj - WIN_R; j <= cj + WIN_R + 1; j++)
@@ -587,6 +603,7 @@ export function Archive() {
       it.im.instanceMatrix.needsUpdate = true;
     }
     plaque.count = counts.door;
+    keypads.end();
     plaque.instanceMatrix.needsUpdate = true;
     pools.im.count = pools.n;
     pools.im.instanceMatrix.needsUpdate = true;
@@ -608,6 +625,7 @@ export function Archive() {
   // gắn cảnh: bóng đổ (PCF), dựng ô đầu tiên, chụp cubemap phản chiếu cho kim loại / nước
   useLayoutEffect(() => {
     setArchiveFloor(0);
+    resetRouteCache();
     useArchivePages.setState({ floor: 0, rec: null });
     refreshSign();
     hall.visible = true;
@@ -706,6 +724,23 @@ export function Archive() {
     },
     [],
   );
+
+  // "Kẹt? Về chỗ an toàn" (Cài đặt): WorldClient đưa người chơi về chỗ xuất hiện ở sảnh → về tầng 0 (sảnh chỉ có ở tầng 0;
+  // trước đây ở tầng sâu bị đặt vào toạ độ sảnh của tầng sâu = giữa khối đặc)
+  useEffect(() => {
+    const h = () => {
+      if (archiveFloor() === 0) return;
+      setArchiveFloor(0);
+      hall.visible = true;
+      EPOCH.clear();
+      STATE.ci = STATE.cj = 1e9;
+      refreshSign();
+      useArchivePages.setState({ open: -1, floor: 0 });
+    };
+    window.addEventListener("world:unstuck", h);
+    return () => window.removeEventListener("world:unstuck", h);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- đối tượng cảnh ổn định
+  }, [hall]);
 
   // cửa hầm niêm phong: gõ (âm thanh + rung nhẹ)
   useEffect(
@@ -958,6 +993,10 @@ export function Archive() {
       <ArchivePages />
       <ArchiveGuide epochOf={epochOf} />
       <primitive object={plaque} />
+      <primitive object={keypads.plate} />
+      <primitive object={keypads.led} />
+      <ArchiveEgress />
+      <ArchiveKeypad epochOf={epochOf} />
       <RemotePlayers />
       <Player avatarFile={AVATAR_BY_ID[avatar]?.file} blocked={archiveBlockedNow} findNearby={archiveNearby} camClamp={clampCam} />
     </group>
@@ -1031,7 +1070,7 @@ function clampCam(pos: THREE.Vector3, target: THREE.Vector3) {
 function archiveNearby(p: THREE.Vector3): Nearby | null {
   const lang = useWorld.getState().lang;
   const fl = archiveFloor();
-  if (fl === 0 && Math.hypot(p.x - EXIT.x, p.z - EXIT.z) < EXIT.r) return { kind: "portal", id: "impossible", label: tt(lang, "archiveExit") };
+  if (atExit(p.x, p.z, fl)) return { kind: "portal", id: "impossible", label: tt(lang, "archiveExit") };
   // giếng cầu thang: nửa phải (đầu đợt thang) xuống, nửa trái lên (tầng sâu)
   const stw = stairsNear(p.x, p.z, 1);
   if (stw) {
@@ -1045,14 +1084,14 @@ function archiveNearby(p: THREE.Vector3): Nearby | null {
   // trang "Hồi âm" trên sàn (chỉ tầng đầu)
   const got = useArchivePages.getState().got;
   if (fl === 0 && pageNear(p.x, p.z, got) >= 0) return { kind: "action", id: "archive-page", label: tt(lang, "archivePage", { n: pageCount(got) + 1 }) };
-  // cửa hầm gần nhất (niêm phong)
-  const ci = Math.round(p.x / CELL);
-  const cj = Math.round(p.z / CELL);
-  for (let d = 0; d < 4; d++) {
-    if (edgeKind(ci, cj, d, epochOf) !== 2) continue;
-    const ex = ci * CELL + DIR_X[d] * HALF;
-    const ez = cj * CELL + DIR_Z[d] * HALF;
-    if (Math.hypot(p.x - ex, p.z - ez) < 1.6) return { kind: "action", id: "archive-door", label: tt(lang, "archiveSealed") };
+  // cửa niêm phong gần nhất: có bàn phím (chưa đối soát) → nhập mã; còn lại → gõ cửa
+  const dr = nearSealedDoor(p.x, p.z, epochOf);
+  if (dr) {
+    if (isKeypadDoor(dr.i, dr.j, dr.d, fl, epochOf)) {
+      const [ex, ez] = doorKey(dr.i, dr.j, dr.d);
+      if (!useArchiveKeys.getState().solved.has(solvedKey(fl, ex, ez))) return { kind: "action", id: "archive-keypad", label: tt(lang, "archiveKeypad") };
+    }
+    return { kind: "action", id: "archive-door", label: tt(lang, "archiveSealed") };
   }
   return null;
 }

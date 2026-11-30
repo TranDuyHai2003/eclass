@@ -47,6 +47,7 @@ import { PartyStrip } from "../party/PartyLayer";
 import { useParty } from "../party/party";
 import { mateColor } from "@/lib/world/partyView";
 import { qolToast } from "./notes";
+import { ArchiveHud, drawArchiveMinimap } from "../scene/archive/ArchiveHud";
 
 /** Biểu tượng vũ khí (ảnh vẽ tay kiểu anime; lucide chỉ dùng khi ảnh chưa tải) */
 function WeaponGlyph({ id }: { id: WeaponId }) {
@@ -190,6 +191,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       <ControlsToast armed={armed} />
 
       {!hidden && <PickupFeed />}
+      {/* Thư khố: la bàn lối ra + nút "Rời Thư khố" (chống kẹt) */}
+      {scene === "archive" && !overlay && !scopeOn && <ArchiveHud />}
       {scene === "siren" && <BossBar />}
       {scene === "expanse" && !overlay && <ExpanseBossHud />}
       <Crosshair />
@@ -318,6 +321,8 @@ function Minimap({ feral = 0 }: { feral?: number }) {
           ctx.stroke();
         }
       }
+      // Thư khố: ô quanh người chơi + đường tới lối ra / cầu thang lên
+      if (w.scene === "archive") drawArchiveMinimap(ctx, R, dpr, toMap, scale, p.x, p.z);
       // Quái
       for (const e of enemies) {
         if (e.deadAt) continue;
