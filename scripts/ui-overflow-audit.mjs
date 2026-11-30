@@ -182,6 +182,19 @@ const PRESETS = {
       st.milestone = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ total: 1000 }); F.emit({ k: 'milestone', m: { at: 1000, vi: 'Nghìn kiện xuôi dòng', en: 'A thousand, smooth', tier: 2 }, total: 1000 }); await new Promise(r => setTimeout(r, 600));`;
       // bánh xe chọn loại: giữ ô nhóm nhiều loại ở thế giới mở
       st.wheel = st.world + ` const b = [...document.querySelectorAll('.w-hb__slot.has-sub')].pop(); if (!b) return 'no multi slot'; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })); await new Promise(r => setTimeout(r, 500));`;
+      // B4 · đường thuỷ: màn 22–24 (thẻ dự đoán), thẻ bến / đèn / sà lan, cầm công cụ bến, công cụ mới
+      st.l22 = lvl(22);
+      st.l23 = lvl(23);
+      st.l24 = lvl(24);
+      const pick4 = (n, ref, kind) =>
+        lvl(n) +
+        ` F.useFactory.setState({ predictOpen: false }); const s = F.specOf(F.ORDER[${n - 1}]); const rm = [...F.live.byId.values()].filter((e) => !e.locked).map((e) => ({ k: 'remove', x: e.x, y: e.y })); if (rm.length) F.issue(rm); await new Promise(r => setTimeout(r, 400));
+          F.issue(s.refs.find((r) => r.id === '${ref}').layout); await new Promise(r => setTimeout(r, 1500)); const e = [...F.live.byId.values()].find((e) => e.kind === ${kind}); if (!e) return 'no ent'; F.useFactory.setState({ selected: e.id }); await new Promise(r => setTimeout(r, 400));`;
+      st.dock = pick4(22, "straight", 19);
+      st.signal = pick4(23, "signals", 20);
+      st.barge = pick4(24, "loop2", 21);
+      st.water = lvl(22) + ` F.useFactory.setState({ predictOpen: false, tool: 'dockLoad' });`;
+      st.unlock4 = lvl(23) + ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['lane', 'oneway', 'dockLoad', 'dockUnload', 'signal', 'chain', 'barge'], level: F.ORDER[22] });`;
       for (const t of ["sci", "coop", "bp", "keys", "tut", "class"]) st[`term-${t}`] = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.openTerm('${t}');`;
       for (const t of ["map", "board", "b1"]) st[`term-${t}`] = st.world + ` F.openTerm('${t}');`;
       return st;

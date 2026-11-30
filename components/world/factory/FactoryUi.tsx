@@ -145,6 +145,9 @@ const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   { id: "fluid", tools: ["pipe", "pump", "tank", "valve"], vi: "Lưu chất", en: "Fluids" },
   { id: "logic", tools: ["sensor", "gate"], vi: "Mạch", en: "Logic" },
   { id: "heat", tools: ["dryAir", "dryHot", "burner", "kiln", "recycle"], vi: "Lò & sấy", en: "Kiln & dry" },
+  // B4 · đường thuỷ
+  { id: "water", tools: ["lane", "oneway", "dockLoad", "dockUnload", "barge"], vi: "Sà lan", en: "Barges" },
+  { id: "signal", tools: ["signal", "chain"], vi: "Tín hiệu", en: "Signals" },
 ];
 /** sandbox thế giới mở: thêm máy khoan, gộp máy (điện thoại: gộp thêm để 7 nút vừa 360 px, nút ≥ 44 px) */
 const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
@@ -1044,6 +1047,12 @@ function cycleConfig(): boolean {
   }
   if (sel && !sel.locked && sel.kind === KIND.VALVE) {
     configAt(sel.x, sel.y, undefined, (sel.p1 + 10) % 110);
+    return true;
+  }
+  // B4: bến bốc → luật rời bến kế (đầy → 3 s → 5 s → 10 s)
+  if (sel && !sel.locked && sel.kind === KIND.DOCK && sel.p0 === 0) {
+    const R = [0, 3, 5, 10];
+    configAt(sel.x, sel.y, undefined, R[(R.indexOf(sel.p1) + 1) % R.length]);
     return true;
   }
   if (sel && !sel.locked && sel.kind === KIND.SPLIT && (l2?.splitModes.length ?? 0) > 1) {
@@ -1959,6 +1968,39 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
           ))}
         </div>
       );
+  } else if (e.kind >= KIND.LANE && e.kind <= KIND.BARGE) {
+    // B4 · đường thuỷ (số liệu sống: stats.rs4)
+    const r4 = live.stats?.rs4;
+    if (e.kind === KIND.DOCK) {
+      const load = e.p0 === 0;
+      name = load ? T("Bến bốc", "Loading dock") : T("Bến dỡ", "Unloading dock");
+      detail = load
+        ? T(`Bốc từ kho trên bờ (4 kiện/s) · rời bến: ${e.p1 ? `sau ${e.p1} s (hoặc khi đầy)` : "khi đầy 12 kiện"}`, `Loads from the shore store (4 crates/s) · leaves: ${e.p1 ? `after ${e.p1} s (or when full)` : "when full (12 crates)"}`)
+        : T("Dỡ vào bến nhận / kho trên bờ (4 kiện/s) · rời bến khi rỗng", "Unloads into the shore receiver / store (4 crates/s) · leaves when empty");
+      if (r4) detail += T(` · ${r4.trips} chuyến, ${r4.landed} kiện đã dỡ`, ` · ${r4.trips} trips, ${r4.landed} crates landed`);
+      if (load && !e.locked)
+        actions = (
+          <div className="w-fc__cfg" role="group" aria-label={T("Luật rời bến", "Departure rule")}>
+            {[0, 3, 5, 10].map((p) => (
+              <button key={p} type="button" className={`w-fc__chip ${e.p1 === p ? "is-on" : ""}`} onClick={() => configAt(e.x, e.y, undefined, p)}>
+                {p ? `${p} s` : T("Đầy", "Full")}
+              </button>
+            ))}
+          </div>
+        );
+    } else if (e.kind === KIND.SIGNAL) {
+      name = e.p0 ? T("Đèn xích", "Chain signal") : T("Đèn khối", "Block signal");
+      detail = e.p0
+        ? T("Chỉ cho qua khi MỌI khối tới bến đích đều trống (đặt chỗ nguyên tuyến): chờ lâu hơn nhưng không kẹt.", "Lets a barge in only when EVERY block to its dock is free (books the whole route): longer waits, no deadlock.")
+        : T("Cắt luồng thành khối. Sà lan đi THEO mũi tên chỉ qua khi khối sau đèn trống — mỗi khối một sà lan; đi ngược mũi tên thì qua tự do (R xoay).", "Cuts the lane into blocks. A barge going WITH the arrow passes only if the block beyond is empty — one barge per block; against the arrow it passes freely (R rotates).");
+    } else if (e.kind === KIND.BARGE) {
+      name = T("Sà lan", "Barge");
+      detail = T("Chở 12 kiện, đi 2 ô/s, tự chạy bốc ↔ dỡ theo đường ngắn nhất. Gỡ ô này = gỡ sà lan.", "Carries 12 crates at 2 tiles/s, shuttles load ↔ unload on the shortest route. Removing this tile removes the barge.");
+    } else {
+      name = e.p0 ? T("Luồng một chiều", "One-way lane") : T("Luồng", "Lane");
+      detail = e.p0 ? T("Sà lan chỉ đi theo mũi tên — hai luồng ngược chiều thì không bao giờ đối đầu.", "Barges follow the arrow only — two opposite lanes never meet head-on.") : T("Hai chiều. Hai sà lan đối đầu trên một làn sẽ kẹt.", "Two-way. Two barges meeting head-on in one lane jam.");
+    }
+    if (r4?.stuck) pill = { t: T("Kẹt!", "Jammed!"), c: "s2" };
   } else if (e.kind === KIND.PIPE || e.kind === KIND.TANK) {
     name = e.kind === KIND.PIPE ? T("Ống", "Pipe") : T("Bể", "Tank");
     const [vol, cap, fl] = r3 ?? [0, 0, 0];

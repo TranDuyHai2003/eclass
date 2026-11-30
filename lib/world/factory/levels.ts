@@ -50,7 +50,20 @@ export type ToolId =
   | "dryAir"
   | "dryHot"
   | "burner"
-  | "recycle";
+  | "recycle"
+  // ── B4 · bộ luật 4: đường thuỷ ──
+  /** luồng hai chiều (kéo như ống) */
+  | "lane"
+  /** luồng một chiều (kéo — hướng theo nét kéo) */
+  | "oneway"
+  /** bến bốc (quay mặt vào kho trên bờ) / bến dỡ (quay mặt vào bến nhận / kho) */
+  | "dockLoad"
+  | "dockUnload"
+  /** đèn khối / đèn xích */
+  | "signal"
+  | "chain"
+  /** sà lan (đặt trên nước: một ô luồng + một sà lan) */
+  | "barge";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -151,6 +164,9 @@ export interface LevelSpec {
   tide?: Tide;
   /** lưu chất đặt sẵn trong bể / ống khoá: [x, y, món, thể tích] */
   fluidSeeds?: [number, number, number, number][];
+  // ── bộ luật 4 (B4, màn 22–24) ──
+  /** bật bộ luật 4 (đường thuỷ: luồng, bến sà lan, đèn tín hiệu, sà lan) — cờ trên bộ luật 2 */
+  rs4?: boolean;
 }
 
 const per = (perMin: number) => perMin * 60; // món / giờ
@@ -163,7 +179,7 @@ export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain
 
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
-  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, tide: spec.tide, ...opts });
+  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, tide: spec.tide, ...opts });
   for (const w of spec.water ?? []) {
     const [x, y] = w.split(",").map(Number);
     const c = sim.idx(x, y);
@@ -555,7 +571,7 @@ export function starsOf(pass: boolean, predictedRight: boolean, star3: boolean) 
 }
 
 /** công cụ → lệnh đặt (hướng, tham số). `filter` = món lọc của tay gắp lọc. Hầm / cầu: lệnh "pair" cần độ dài → `len` (mặc định 2). */
-export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number; pct?: number; sense?: number; thr?: number; op?: number } = {}): Command {
+export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number; pct?: number; sense?: number; thr?: number; op?: number; secs?: number } = {}): Command {
   switch (tool) {
     case "belt":
       return { k: "place", x, y, kind: KIND.BELT, dir };
@@ -618,10 +634,24 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
       return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.BURNER };
     case "recycle":
       return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.RECYCLE };
+    case "lane":
+      return { k: "place", x, y, kind: KIND.LANE, dir };
+    case "oneway":
+      return { k: "place", x, y, kind: KIND.LANE, dir, p0: 1 };
+    case "dockLoad":
+      return { k: "place", x, y, kind: KIND.DOCK, dir, p1: o.secs ?? 0 };
+    case "dockUnload":
+      return { k: "place", x, y, kind: KIND.DOCK, dir, p0: 1 };
+    case "signal":
+      return { k: "place", x, y, kind: KIND.SIGNAL, dir };
+    case "chain":
+      return { k: "place", x, y, kind: KIND.SIGNAL, dir, p0: 1 };
+    case "barge":
+      return { k: "place", x, y, kind: KIND.BARGE, dir };
   }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
-export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt" || t === "pipe";
+export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt" || t === "pipe" || t === "lane" || t === "oneway";
 export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);
 
 /**

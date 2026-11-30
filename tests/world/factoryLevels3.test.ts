@@ -25,7 +25,7 @@ const ctxOf = (spec: Level2, layout: Command[], mode: "main" | "variant" | "deep
 test("danh mục: màn 13–21 nối sau 12, đủ dữ liệu, ba đảo mới + trạm đối chiếu (mỗi nhóm ≥ 2 màn)", () => {
   assert.equal(LEVELS3.length, 9);
   for (const id of ["damvong", "caonguyen", "dautich", "kinhtuyen"]) assert.ok(ISLANDS.find((i) => i.id === id)!.levels.length >= 2, id);
-  assert.deepEqual(ORDER.slice(12), LEVELS3.map((l) => l.id));
+  assert.deepEqual(ORDER.slice(12, 12 + LEVELS3.length), LEVELS3.map((l) => l.id));
   assert.equal(new Set(ALL_LEVELS.map((l) => l.id)).size, ALL_LEVELS.length);
   for (const id of ["damvong", "caonguyen", "dautich"]) assert.ok(ISLANDS.some((i) => i.id === id), id);
   for (const [i, l] of LEVELS3.entries()) {

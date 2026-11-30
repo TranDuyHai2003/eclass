@@ -60,3 +60,14 @@ export const valve = (x: number, y: number, dir: Dir, pct: number): Command => p
 export const sensor = (x: number, y: number, dir: Dir, what: number, thr: number): Command => place(x, y, KIND.SENSOR, dir, what, thr);
 export const gate = (x: number, y: number, dir: Dir, op: number, p1 = 0): Command => place(x, y, KIND.GATE, dir, op, p1);
 export const machine = (x: number, y: number, dir: Dir, recipe: number): Command => place(x, y, KIND.MACHINE, dir, recipe);
+
+// ── bộ luật 4 (B4 — đường thuỷ) ──
+/** đường LUỒNG qua các điểm góc: hai chiều (mặc định) hoặc MỘT chiều (hướng mỗi ô theo bước kế — như băng) */
+export function laneRoute(pts: [number, number][], oneWay = false, lastDir?: Dir): Command[] {
+  return route(pts, lastDir).map((c) => (c.k === "place" ? { ...c, kind: KIND.LANE, p0: oneWay ? 1 : 0 } : c));
+}
+/** bến sà lan: dir chỉ vào ô đất (kho / bến nhận); vai 0 bốc, 1 dỡ; `secs` = rời bến sau k giây (0 = khi đầy) */
+export const dock = (x: number, y: number, dir: Dir, role: 0 | 1, secs = 0): Command => place(x, y, KIND.DOCK, dir, role, secs);
+/** đèn tín hiệu có hướng (chặn sà lan đi theo `dir`): khối (mặc định) hoặc xích */
+export const signal = (x: number, y: number, dir: Dir, chain = false): Command => place(x, y, KIND.SIGNAL, dir, chain ? 1 : 0);
+export const barge = (x: number, y: number): Command => place(x, y, KIND.BARGE, 0);

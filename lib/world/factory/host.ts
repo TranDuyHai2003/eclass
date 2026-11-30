@@ -10,6 +10,7 @@ import { INS_ST, ITEM_COUNT, KIND, LAT_MAX, N_REASON, POWER_Q, REASON, RECIPES, 
 import { LEVEL_BY_ID, Measurer, makeSim, type LevelSpec, type Measurement } from "./levels";
 import { ALL_BY_ID, LEVEL2_BY_ID, buildSim, isLevel2, modOf, runContract, type Mode, type RunResult } from "./levels2";
 import { rs3Stats } from "./rs3";
+import { rs4Frame, rs4Stats } from "./rs4";
 import { layoutCommands } from "./grading";
 import { FactorySim, type CmdResult, type Command } from "./sim";
 import { makeStressSim, type StressOpts } from "./stress";
@@ -138,6 +139,8 @@ export interface FrameMsg {
   perf?: HostTimings;
   /** co-op: tick máy chủ đã chốt (bản sao chạy theo, không vượt) */
   wm?: number;
+  /** bộ luật 4: sà lan + đèn tín hiệu (rs4.ts rs4Frame) — chỉ khi cờ rs4 */
+  barges?: Float32Array;
 }
 export interface StatsMsg {
   t: "stats";
@@ -160,6 +163,8 @@ export interface StatsMsg {
   sinkx?: Float64Array;
   /** bộ luật 3 (B3): mực triều + [id, a, b, c] mỗi ống / bể / bơm / van / cảm biến / cổng (rs3.ts rs3Stats) */
   rs3?: { tide: number; ent: number[] };
+  /** bộ luật 4 (B4): chuyến, món chở đi / đã dỡ, kẹt (rs4.ts rs4Stats) */
+  rs4?: ReturnType<typeof rs4Stats>;
 }
 export type FromHost =
   | LayoutMsg
@@ -782,7 +787,12 @@ export class SimHost {
       perf: { ...this.tm },
       ...(this.replica ? { wm: this.wm } : {}),
     };
-    this.post(msg, [items.buffer, ents.buffer]);
+    const tr: Transferable[] = [items.buffer, ents.buffer];
+    if (sim.x4) {
+      msg.barges = rs4Frame(sim);
+      tr.push(msg.barges.buffer);
+    }
+    this.post(msg, tr);
     this.ema("frame", t0);
   }
 
@@ -867,6 +877,7 @@ export class SimHost {
       Object.assign(msg, x);
       for (const a of [x.ins, x.power, x.mach, x.sinkx]) transfer.push(a.buffer);
       if (sim.x3) msg.rs3 = rs3Stats(sim);
+      if (sim.x4) msg.rs4 = rs4Stats(sim);
     }
     this.post(msg, transfer);
     if (this.world) this.post(this.world.stats());

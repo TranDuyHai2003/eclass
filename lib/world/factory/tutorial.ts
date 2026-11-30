@@ -78,7 +78,7 @@ const isBelt = (s: TutSnap, x: number, y: number, dir?: number) => {
  * Giới thiệu công cụ mới: chọn ở thanh dưới → đặt một cái (→ một bước riêng nếu có). Màn có sẵn công cụ đó thì chạy lần đầu
  * thấy nó; Thế giới mở (có đủ công cụ một lúc) chỉ chạy khi người chơi CẦM công cụ đó lần đầu — không xả cả chục hướng dẫn.
  */
-function toolTut(id: string, prio: number, title: L2, group: readonly ToolId[], keys: readonly string[], pick: L2, place: L2, extra?: TutStep): Tutorial {
+function toolTut(id: string, prio: number, title: L2, group: readonly ToolId[], keys: readonly string[], pick: L2, place: L2, ...extra: TutStep[]): Tutorial {
   return {
     id,
     title,
@@ -87,7 +87,7 @@ function toolTut(id: string, prio: number, title: L2, group: readonly ToolId[], 
     steps: [
       { id: "pick", text: pick, target: { ui: `tool:${group.join(",")}` }, done: holding(group) },
       { id: "place", text: place, done: placedMore(keys) },
-      ...(extra ? [extra] : []),
+      ...extra,
     ],
   };
 }
@@ -234,6 +234,44 @@ export const TUTORIALS: readonly Tutorial[] = [
     ["kiln", "dryAir", "dryHot", "burner", "recycle"],
     L("Có lò nung, giàn phơi, buồng sấy mới. Chọn Lò & sấy.", "New tools: kiln, racks, dryers. Pick the Kiln & dry group."),
     L("Lò nguội phải làm nóng lại. Giữ lò chạy đều.", "A cold kiln must reheat — keep it busy."),
+  ),
+  // ── B4 · đường thuỷ ──
+  toolTut(
+    "t-water",
+    21,
+    L("Luồng và sà lan", "Lanes and barges"),
+    ["lane", "oneway", "dockLoad", "dockUnload", "barge"],
+    ["lane", "oneway", "dockLoad", "dockUnload", "barge"],
+    L("Chọn nhóm Sà lan để dùng luồng, bến và sà lan mới.", "New: water lanes, docks, barges. Pick the Barges group."),
+    L("Kéo luồng trên mặt nước. Xoay bến về phía kho hoặc bến nhận trên bờ.", "Drag lanes over water. A dock faces the store / receiver on shore."),
+    {
+      id: "barge",
+      text: L("Đặt một sà lan cạnh luồng. Sà lan tự chạy qua lại giữa bến bốc và bến dỡ.", "Place a Barge next to the lane — it shuttles load ↔ unload on its own."),
+      target: { ui: "tool:barge" },
+      done: placedMore(["barge"]),
+      skip: (s) => !s.tools.includes("barge"),
+    },
+    {
+      id: "rule",
+      text: L("Chạm bến bốc rồi bấm C. Chọn chờ đầy hoặc rời bến theo giờ.", "Tap a loading dock, press C: leave when full, or on a timer."),
+      done: (s) => s.selectedKind === KIND.DOCK,
+      skip: (s) => !s.tools.includes("dockLoad"),
+    },
+  ),
+  toolTut(
+    "t-signal",
+    22,
+    L("Đèn tín hiệu", "Signals"),
+    ["signal", "chain"],
+    ["signal", "chain"],
+    L("Dùng đèn tín hiệu mới để chia luồng thành các khối.", "New: signals — they cut a lane into blocks."),
+    L("Mỗi khối chỉ cho một sà lan vào. Đèn đỏ báo khối phía sau đèn đang bận.", "One barge per block. Red = the block past the light is busy."),
+    {
+      id: "chain",
+      text: L("Đèn xích giữ cả đường tới bến. Sà lan chờ lâu hơn nhưng không bị kẹt.", "A chain signal books the whole route: longer waits, never a jam."),
+      ack: true,
+      skip: (s) => !s.tools.includes("chain"),
+    },
   ),
   {
     id: "world",
