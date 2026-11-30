@@ -46,7 +46,7 @@ import {
   skyMaterial,
   type IslandId,
 } from "./factoryLook";
-import { FactoryRender, RCFG, famOf } from "./factoryRender";
+import { BORROW, FactoryRender, RCFG, famOf, type FamKey2, type RFamKey } from "./factoryRender";
 import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
@@ -60,7 +60,7 @@ import { buildTerrainChunks, terrainBase, terrainBaseCommon, terrainNeeded, type
 /** họ có công cụ xây giai đoạn 0 (hình thủ tục dựng sẵn cho bóng ma) */
 const GHOST_FAMS: FamKey[] = ["split", "chest", "press", "assemble"];
 /** họ hình bóng ma của công cụ: dựng lệnh đặt của công cụ rồi tra famOf (một ánh xạ với lô vẽ); hầm / cầu (đặt hai đầu) → null */
-function ghostFam(tool: string): FamKey | null {
+function ghostFam(tool: string): RFamKey | null {
   if (tool === "view" || tool === "remove" || isBeltTool(tool) || tool === "tunnel" || tool === "bridge") return null;
   const c = toolCmd(tool as ToolId, 0, 0, 0);
   if (c.k !== "place") return null;
@@ -70,6 +70,8 @@ import { GRAIN_K, factoryModels, loadFactoryModels, modelU, setIsland } from "./
 import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, specOf, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
 
 export { famOf };
+/** họ A1d chỉ có mẫu Blender (không hình thủ tục) */
+const MODEL_OF2: Record<string, true> = { pipeO: true, pipeI: true, pipeL: true, pipeT: true, pipeX: true, tank: true, pump: true, intake: true, valve: true, sensor: true, gate: true };
 
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
@@ -810,11 +812,12 @@ function BuildCursor() {
       else {
         // họ hình của công cụ (cùng ánh xạ với lô vẽ — tay gắp / cột / nguồn / máy dán có bóng ma riêng); hầm / cầu: không có
         // khối bóng ma (PlacementGhost của lớp phủ vẽ ô ra hợp lệ)
-        const fam = ghostFam(s.tool);
-        // bóng ma = LOD1 của mẫu Blender (tư thế nghỉ, rẻ) nếu đã nạp, không thì hình thủ tục
-        const md = fam && factoryModels.enabled ? factoryModels.set?.fams[fam] : undefined;
+        const fam0 = ghostFam(s.tool);
+        // bóng ma = LOD1 của mẫu Blender (tư thế nghỉ, rẻ) nếu đã nạp, không thì hình thủ tục (họ A1d chưa có mẫu: hình mượn / không có)
+        const md = fam0 && factoryModels.enabled ? factoryModels.set?.fams[fam0] : undefined;
+        const fam = md ? fam0 : fam0 && fam0 in BORROW ? BORROW[fam0 as FamKey2]! : fam0 && !(fam0 in MODEL_OF2) ? (fam0 as FamKey) : null;
         if (fam) {
-          fm.geometry = md ? md.far : (famGeos[fam] ??= famGeo(fam));
+          fm.geometry = md ? md.far : (famGeos[fam as FamKey] ??= famGeo(fam as FamKey));
           fm.position.set(wx(h.x + 0.5), cellElev(h.x, h.y) + 0.02, wz(h.y + 0.5));
           fm.rotation.y = yawOf(s.dir);
         }

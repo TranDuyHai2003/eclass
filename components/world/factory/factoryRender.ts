@@ -18,7 +18,8 @@
  * huy hiệu hình (cảnh báo / mất điện / chờ nguyên liệu) để trạng thái không chỉ dựa vào màu. GLB lỗi / chưa có → giữ hình thủ tục.
  */
 import * as THREE from "three";
-import { GEN_WHEEL, INS, ITEM, KIND, RECIPE, SPLIT_MODE } from "@/lib/world/factory/defs";
+import { DX, DY, GEN_WHEEL, INS, ITEM, KIND, RECIPE, RECIPES, SPLIT_MODE } from "@/lib/world/factory/defs";
+import { ORE, ORE_MASK } from "@/lib/world/factory/world/gen";
 import { ITEM_STRIDE } from "@/lib/world/factory/host";
 import {
   ITEM_FAR_COL,
@@ -39,6 +40,7 @@ import {
 import { FLAG, MODEL_OF, modelDepthMaterial, modelMaterial, modelU, partXf, poseDynamic, poseValue, type FactoryModel, type ModelSet, type StateName } from "./factoryModels";
 import type { FrameMsg, StatsMsg } from "@/lib/world/factory/host";
 import { TERRAIN, cellElev, pointElev } from "./factoryLook";
+import { FX_KIND, mkPuffBatch, mkSparkBatch, popScale, type FxBatch } from "./factoryFx";
 import type { MirrorEnt } from "./factoryState";
 
 /** dữ liệu cảnh cần đọc (FactoryScene truyền `live` của factoryState; test truyền bản giả) */
@@ -51,10 +53,106 @@ export interface RenderSrc {
   tickDur: number;
   entIx: Map<number, number>;
   stats: StatsMsg | null;
+  /** địa hình (A1d: cửa lấy nước = bơm có ô sau là nước; máy khoan = nguồn trên ô quặng) — tuỳ chọn */
+  layout?: { land?: ArrayLike<number>; tflags?: ArrayLike<number> } | null;
 }
 
-/** họ công trình: 7 họ giai đoạn 0 trước (giữ thứ tự cũ), rồi giai đoạn 1 (kè / cỏ mép nước: chuẩn bị, lõi chưa có loại thực thể) */
-export const FAMS: FamKey[] = [
+/** A1d: họ hình mới (lưu chất / mạch / lò mẻ / tái chế / máy khoan) — chỉ có mẫu Blender; thiếu mẫu → mượn họ cũ hoặc lớp dự phòng */
+export type FamKey2 =
+  | "pipeO"
+  | "pipeI"
+  | "pipeL"
+  | "pipeT"
+  | "pipeX"
+  | "tank"
+  | "pump"
+  | "intake"
+  | "valve"
+  | "sensor"
+  | "gate"
+  | "kiln"
+  | "dryRack"
+  | "dryer"
+  | "burner"
+  | "recycler"
+  | "drill"
+  | "oreSand"
+  | "oreShell";
+export type RFamKey = FamKey | FamKey2;
+export const FAMS2: FamKey2[] = ["pipeO", "pipeI", "pipeL", "pipeT", "pipeX", "tank", "pump", "intake", "valve", "sensor", "gate", "kiln", "dryRack", "dryer", "burner", "recycler", "drill", "oreSand", "oreShell"];
+const FAM2_SET = new Set<string>(FAMS2);
+/** họ A1d chưa có mẫu (CDN chưa cập nhật / tắt model) → mượn họ cũ gần nhất (như B3); họ lưu chất / mạch → lớp dự phòng FactoryOverlays */
+export const BORROW: Partial<Record<FamKey2, FamKey>> = { kiln: "fuser", dryRack: "assemble", dryer: "press", burner: "crack", recycler: "crack", drill: "sandSrc" };
+/** họ của lưu chất / mạch (trạng thái từ stats.rs3, không từ khung) */
+const RS3_FAMS = new Set<string>(["pipeO", "pipeI", "pipeL", "pipeT", "pipeX", "tank", "pump", "intake", "valve", "sensor", "gate"]);
+const emptyGeo = () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute([], 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute([], 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute([], 3));
+  return g;
+};
+/** hình thủ tục của họ (họ A1d: mượn hình họ cũ hoặc rỗng) */
+const geoOf = (k: RFamKey, far: boolean) => {
+  if (!FAM2_SET.has(k)) return far ? famFarGeo(k as FamKey) : famGeo(k as FamKey);
+  const b = BORROW[k as FamKey2];
+  return b ? (far ? famFarGeo(b) : famGeo(b)) : emptyGeo();
+};
+
+/** ngữ cảnh lưới cho họ phụ thuộc hàng xóm / địa hình */
+export interface FamCtx {
+  grid: Map<number, MirrorEnt>;
+  W: number;
+  H: number;
+  land?: ArrayLike<number> | null;
+  tflags?: ArrayLike<number> | null;
+}
+/** ô kề theo hướng d có nối lưu chất với ống ở (e.x, e.y) không */
+export function fluidLink(n: MirrorEnt | undefined, d: number): boolean {
+  if (!n) return false;
+  if (n.kind === KIND.PIPE || n.kind === KIND.TANK) return true;
+  // bơm / van chỉ nối hai đầu theo trục của nó
+  if (n.kind === KIND.PUMP || n.kind === KIND.VALVE) return n.dir === d || ((n.dir + 2) & 3) === d;
+  if (n.kind === KIND.MACHINE) {
+    const r = RECIPES[n.p0];
+    return !!(r && (r.fin || r.fout));
+  }
+  if (n.kind === KIND.SINK) return n.p0 === ITEM.WATER || n.p0 === ITEM.HEAT;
+  return false;
+}
+/** mặt nạ 4 bit nhánh ống (bit d = có nối theo hướng d) */
+export function pipeMask(e: { x: number; y: number }, ctx: FamCtx): number {
+  let m = 0;
+  for (let d = 0; d < 4; d++) {
+    const x = e.x + DX[d];
+    const y = e.y + DY[d];
+    if (x < 0 || y < 0 || x >= ctx.W || y >= ctx.H) continue;
+    if (fluidLink(ctx.grid.get(y * ctx.W + x), d)) m |= 1 << d;
+  }
+  return m;
+}
+/**
+ * Mặt nạ hàng xóm → [họ ống, hướng quay d] (như băng tự nối): mẫu dựng với nhánh 0 = +X, 1 = three +Z (= hướng d + 1 sau khi quay):
+ * O một nhánh (0) · I hai nhánh đối (0, 2) · L hai nhánh kề (0, 1) · T ba nhánh (0, 1, 2) · X bốn nhánh. Ống lẻ (0 nối) = O hướng 0.
+ */
+export function pipeShape(mask: number): [FamKey2, number] {
+  const m = mask & 15;
+  const n = (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1);
+  if (n === 0) return ["pipeO", 0];
+  if (n === 4) return ["pipeX", 0];
+  if (n === 1) return ["pipeO", m === 1 ? 0 : m === 2 ? 1 : m === 4 ? 2 : 3];
+  if (n === 3) {
+    const miss = (~m & 15) === 1 ? 0 : (~m & 15) === 2 ? 1 : (~m & 15) === 4 ? 2 : 3;
+    return ["pipeT", (miss + 1) & 3];
+  }
+  if (m === 5) return ["pipeI", 0];
+  if (m === 10) return ["pipeI", 1];
+  for (let a = 0; a < 4; a++) if (m === ((1 << a) | (1 << ((a + 1) & 3)))) return ["pipeL", a];
+  return ["pipeO", 0];
+}
+
+/** họ công trình: 7 họ giai đoạn 0 trước (giữ thứ tự cũ), rồi giai đoạn 1 (kè / cỏ mép nước: chuẩn bị, lõi chưa có loại thực thể), rồi A1d */
+export const FAMS: RFamKey[] = [
   "crateSrc",
   "sandSrc",
   "press",
@@ -79,24 +177,52 @@ export const FAMS: FamKey[] = [
   // pass 2 của model (29/11): máy tách vỏ (công thức CRACK) + miệng RA của hầm có mẫu riêng — thêm cuối để giữ chỉ số họ cũ
   "crack",
   "tunnelExit",
+  ...FAMS2,
 ];
 /** "thực thể" ảo: một ô nhịp cầu giữa hai miệng Cầu guồng (sinh khi chia chunk, không có trong lõi) */
 export const SPAN_KIND = 100;
+/** "thực thể" ảo A1d: một ô quặng (cờ ORE trong tflags, sandbox) chưa có công trình — cụm đá + tinh thể (p0: 0 cát, 1 vỏ) */
+export const ORE_KIND = 101;
+const ORE_ID0 = 1_000_000_000;
 
 /**
  * Thực thể → họ hình. Loại mới của lõi chỉ cần thêm một nhánh ở đây (+ một dòng MODEL_OF trong factoryModels nếu có mẫu mới).
  * Kè / cỏ mép nước chờ lõi xuất địa hình dạng thực thể.
  */
-export function famOf(e: MirrorEnt): FamKey | null {
+export function famOf(e: MirrorEnt, ctx?: FamCtx): RFamKey | null {
   switch (e.kind) {
     case KIND.SOURCE:
+      // A1d: nguồn đặt trên ô quặng (sandbox thế giới mở) = máy khoan
+      if (ctx?.tflags && (ctx.tflags[e.y * ctx.W + e.x] ?? 0) & ORE_MASK) return "drill";
       return e.p0 === ITEM.SAND ? "sandSrc" : "crateSrc";
     case KIND.MACHINE:
-      // B3 (bộ luật 3): chưa có mẫu riêng — mượn mẫu gần nhất (lò nung ← máy dán, giàn phơi ← máy lắp, buồng sấy ← lò ép, lò đốt / tái chế ← máy tách)
-      if (e.p0 === RECIPE.KILN) return "fuser";
-      if (e.p0 === RECIPE.DRY_AIR) return "assemble";
-      if (e.p0 === RECIPE.BURNER || e.p0 === RECIPE.RECYCLE) return "crack";
+      // A1d: máy bộ luật 3 có mẫu riêng (thiếu mẫu → FactoryRender.resolve mượn họ cũ như B3)
+      if (e.p0 === RECIPE.KILN) return "kiln";
+      if (e.p0 === RECIPE.DRY_AIR) return "dryRack";
+      if (e.p0 === RECIPE.DRY_HOT) return "dryer";
+      if (e.p0 === RECIPE.BURNER) return "burner";
+      if (e.p0 === RECIPE.RECYCLE) return "recycler";
       return e.p0 === RECIPE.ASSEMBLE ? "assemble" : e.p0 === RECIPE.SEAL ? "fuser" : e.p0 === RECIPE.CRACK ? "crack" : "press";
+    case KIND.PIPE:
+      return ctx ? pipeShape(pipeMask(e, ctx))[0] : "pipeI";
+    case KIND.TANK:
+      return "tank";
+    case KIND.PUMP: {
+      // cửa lấy nước: ô SAU là nước (lõi rs3.endOf) — mẫu có ống hút thả xuống nước
+      if (ctx?.land) {
+        const b = (e.dir + 2) & 3;
+        const x = e.x + DX[b];
+        const y = e.y + DY[b];
+        if (x >= 0 && y >= 0 && x < ctx.W && y < ctx.H && !ctx.land[y * ctx.W + x]) return "intake";
+      }
+      return "pump";
+    }
+    case KIND.VALVE:
+      return "valve";
+    case KIND.SENSOR:
+      return "sensor";
+    case KIND.GATE:
+      return "gate";
     case KIND.SPLIT:
       return "split";
     case KIND.CHEST:
@@ -112,6 +238,8 @@ export function famOf(e: MirrorEnt): FamKey | null {
       return "bridgeHead";
     case SPAN_KIND:
       return "bridgeSpan";
+    case ORE_KIND:
+      return e.p0 ? "oreShell" : "oreSand";
     case KIND.POLE:
       return "pole";
     case KIND.GEN:
@@ -121,6 +249,17 @@ export function famOf(e: MirrorEnt): FamKey | null {
 }
 /** miệng RA của cặp hầm / cầu: mẫu dựng theo miệng vào (mặt đất ở −x) → quay ngược hướng đi */
 const yawEnt = (e: MirrorEnt) => yawOf((e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) && e.p0 === 1 ? e.dir + 2 : e.dir);
+/** họ đang có mẫu Blender (FactoryOverlays.FallbackEnts: chỉ vẽ hình dự phòng cho họ lưu chất / mạch chưa có mẫu) */
+export const modelFamKeys = { set: new Set<string>(), rev: 0 };
+/** công trình bộ luật 3 đã có mẫu (họ của nó, không cần ngữ cảnh: ống → pipeI, bơm → pump) */
+export const rs3HasModel = (e: MirrorEnt) => {
+  const k = famOf(e);
+  return !!k && modelFamKeys.set.has(k);
+};
+/** màu lưu chất (đèn / dải chỉ thị: nước lam, khí nóng cam) */
+const FLUID_C: Record<number, THREE.Color> = { [ITEM.WATER]: new THREE.Color("#3f9dff"), [ITEM.HEAT]: new THREE.Color("#ff7c3a") };
+const SIG_ON = new THREE.Color("#ff8cf0");
+const DIM = new THREE.Color("#262b33");
 
 /**
  * Cấu hình (móc dev `__factoryRender.cfg` đổi được khi chạy để đo).
@@ -213,7 +352,7 @@ interface Chunk {
 }
 
 interface Fam {
-  key: FamKey | null;
+  key: RFamKey | null;
   /** mẫu Blender đang dùng (null = hình thủ tục) */
   model: FactoryModel | null;
   near: THREE.InstancedMesh;
@@ -239,6 +378,8 @@ interface Fam {
   lamp: THREE.Vector3 | null;
   /** tay gắp: điểm kẹp (toạ độ của bộ phận `part`) — món đang cầm vẽ ở đây theo tư thế thật của cần */
   hand: { part: number; local: THREE.Vector3 } | null;
+  /** A1d: neo khói / bụi (toạ độ mẫu) + loại hiệu ứng */
+  fx: { at: THREE.Vector3; kind: number } | null;
 }
 
 /** lô món: InstancedBufferGeometry + độ dời (và màu nếu bản xa) */
@@ -344,7 +485,7 @@ export class FactoryRender {
       [beltCurveGeo(false), beltFarGeo("r")],
     ];
     beltGeos.forEach(([n, f]) => this.fams.push(this.mkFam(n, f, this.beltMat, true, false, this.gBelts)));
-    FAMS.forEach((k, i) => this.fams.push(this.mkFam(famGeo(k), famFarGeo(k), this.machMat, false, F_MACH + i === F_PRESS || F_MACH + i === F_ASSEMBLE, this.gMach, k)));
+    FAMS.forEach((k, i) => this.fams.push(this.mkFam(geoOf(k, false), geoOf(k, true), this.machMat, false, F_MACH + i === F_PRESS || F_MACH + i === F_ASSEMBLE, this.gMach, k)));
     this.fams.push(this.mkFam(lampGeo(), lampFarGeo(), this.lampMat, true, true, this.gMach));
     this.badge = this.mkBadges();
     this.halo = this.mkHalos();
@@ -352,7 +493,24 @@ export class FactoryRender {
     this.itemMatF = itemMaterial(true);
     this.itemsN = ITEM_TYPES.map((t) => this.mkItems(itemGeo(t), this.itemMatN, false));
     this.itemF = this.mkItems(itemFarGeo(), this.itemMatF, true);
+    this.puffs = mkPuffBatch();
+    this.sparks = mkSparkBatch();
+    this.gItems.add(this.puffs.mesh, this.sparks.mesh);
   }
+  /** A1d: khói / hơi / bụi (một lệnh vẽ) + tia nối (một lệnh vẽ, chỉ khi có) */
+  private puffs: FxBatch;
+  private sparks: FxBatch;
+  /** công trình vừa đặt: id → lúc bắt đầu "bật" (−1 = chờ khung tới) + ma trận gốc */
+  private born = new Map<number, { t: number; orig: Float32Array | null }>();
+  /** tia sáng chạy dọc ống / băng sau khi nối đúng: điểm (thế giới) theo thứ tự + lúc bắt đầu */
+  private pulses: { pts: number[]; t: number }[] = [];
+  private newPulses: number[][] = [];
+  private seenIds: Set<number> | null = null;
+  /** ống: hướng quay theo mặt nạ hàng xóm (id → d) */
+  private pipeDir = new Map<number, number>();
+  private rs3Map = new Map<number, number>();
+  private rs3Of: unknown = null;
+  private lastT = 0;
 
   private mkInst(geo: THREE.BufferGeometry, mat: THREE.Material, cap: number, color: boolean, dynamic: boolean) {
     const m = new THREE.InstancedMesh(geo, mat, cap);
@@ -374,7 +532,7 @@ export class FactoryRender {
     color: boolean,
     dynamic: boolean,
     g: THREE.Group,
-    key: FamKey | null = null,
+    key: RFamKey | null = null,
     model: FactoryModel | null = null,
   ): Fam {
     const cap = 16;
@@ -400,6 +558,7 @@ export class FactoryRender {
       evX: new Float32Array(0),
       lamp: model ? lampCenter(model) : null,
       hand: null,
+      fx: null,
     };
     this.sizeModelArrays(f);
     this.shadowFlags(f);
@@ -471,6 +630,7 @@ export class FactoryRender {
       const old = this.fams[F_MACH + i];
       const md = set?.fams[k] ?? null;
       if (!md && !old.model) continue;
+      // (họ A1d thiếu mẫu: hình mượn — classify chuyển bản sao sang họ cũ có mẫu, xem resolve)
       this.gMach.remove(old.near, old.far);
       old.near.dispose();
       old.far.dispose();
@@ -493,10 +653,15 @@ export class FactoryRender {
         const id0 = MODEL_OF[k]?.[0];
         const an = id0 ? (set!.man.models[id0]?.anchors?.handAnchor as { parent?: string; pos: [number, number, number] } | undefined) : undefined;
         f.hand = handLocal(md, an);
-      } else f = this.mkFam(famGeo(k), famFarGeo(k), this.machMat, false, F_MACH + i === F_PRESS || F_MACH + i === F_ASSEMBLE, this.gMach, k);
+        const anc = id0 ? set!.man.models[id0]?.anchors : undefined;
+        const sm = anc?.smokeAnchor ?? anc?.dustAnchor;
+        if (sm) f.fx = { at: new THREE.Vector3(...sm.pos), kind: anc?.dustAnchor ? FX_KIND.DUST : k === "dryer" ? FX_KIND.STEAM : FX_KIND.SMOKE };
+      } else f = this.mkFam(geoOf(k, false), geoOf(k, true), this.machMat, false, F_MACH + i === F_PRESS || F_MACH + i === F_ASSEMBLE, this.gMach, k);
       this.fams[F_MACH + i] = f;
     }
     oldMats.forEach((m) => m.dispose());
+    modelFamKeys.set = new Set(this.fams.filter((f) => f.model && f.key).map((f) => f.key as string));
+    modelFamKeys.rev++;
     this.setLayout(true);
   }
   get modelsOn() {
@@ -646,6 +811,8 @@ void main() {
     const C = Math.max(4, RCFG.chunk | 0);
     const ncx = Math.ceil(W / C);
     const ncy = Math.ceil(H / C);
+    // nạp màn / đổi cỡ / dựng lại toàn bộ: không coi là "vừa đặt" (không bật, không tia)
+    const relayout = force || W !== this.W || H !== this.H;
     if (force || W !== this.W || H !== this.H || C !== this.C) {
       this.W = W;
       this.H = H;
@@ -677,12 +844,21 @@ void main() {
     // chia thực thể theo chunk + băm nội dung (thứ tự, id, loại, hướng, ô…)
     const lists: MirrorEnt[][] = this.chunks.map(() => []);
     const hash = new Int32Array(this.chunks.length).fill(-2128831035);
+    const ctx = this.ctx();
+    this.pipeDir.clear();
     const add = (e: MirrorEnt) => {
       const ci = Math.min(ncy - 1, (e.y / C) | 0) * ncx + Math.min(ncx - 1, (e.x / C) | 0);
       lists[ci].push(e);
       let h = hash[ci];
       h = Math.imul(h ^ (e.id + 7), 16777619);
-      h = Math.imul(h ^ (e.kind | (e.dir << 4) | (e.entry << 6) | (e.p0 << 8)), 16777619);
+      // ống: hình + hướng theo hàng xóm (hàng xóm đổi → chunk dựng lại); bơm: cửa lấy nước theo ô sau
+      let ex = 0;
+      if (e.kind === KIND.PIPE) {
+        const [, d] = pipeShape((ex = pipeMask(e, ctx)));
+        this.pipeDir.set(e.id, d);
+      } else if (e.kind === KIND.PUMP || e.kind === KIND.SOURCE) ex = famOf(e, ctx) === "intake" || famOf(e, ctx) === "drill" ? 1 : 0;
+      else if (e.kind === KIND.GATE || e.kind === KIND.VALVE) ex = e.p1 & 255;
+      h = Math.imul(h ^ (e.kind | (e.dir << 4) | (e.entry << 6) | (e.p0 << 8) | (ex << 20)), 16777619);
       h = Math.imul(h ^ (e.x | (e.y << 16)), 16777619);
       if (TERRAIN.on) h = Math.imul(h ^ Math.round(cellElev(e.x, e.y) * 100 + 1000), 16777619);
       hash[ci] = h;
@@ -700,13 +876,23 @@ void main() {
         if (dx === 0 || dy === 0) for (let j = 1; j < len && j < 8; j++) add({ ...e, kind: SPAN_KIND, x: e.x + dx * j, y: e.y + dy * j, p0: 0, p2: deck });
       }
     }
+    // vệt quặng (sandbox): ô quặng trống → cụm quặng (chỉ khi có mẫu — không thì lớp sandbox vẽ đá tạm)
+    const tf = ctx.tflags;
+    if (tf && (this.fams[F_MACH + FAMS.indexOf("oreSand")].model || this.fams[F_MACH + FAMS.indexOf("oreShell")].model))
+      for (let c = 0, n = Math.min(tf.length, W * H); c < n; c++) {
+        const o = tf[c] & ORE_MASK;
+        if (!o || this.src.grid.has(c)) continue;
+        const h = Math.imul(c ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+        add({ id: ORE_ID0 + c, kind: ORE_KIND, dir: h & 3, x: c % W, y: (c / W) | 0, p0: o & ORE.SAND ? 0 : 1, p1: 0, locked: true, entry: h & 3, seg: -1 });
+      }
+    this.noteNew(relayout, ctx);
     let rebuilt = 0;
     const totals = new Int32Array(NF);
     for (let ci = 0; ci < this.chunks.length; ci++) {
       const ch = this.chunks[ci];
       const list = lists[ci];
       if (ch.hash !== hash[ci]) {
-        this.buildChunk(ch, list);
+        this.buildChunk(ch, list, ctx);
         ch.hash = hash[ci];
         this.dirty.add(ci);
         rebuilt++;
@@ -714,7 +900,7 @@ void main() {
         // cùng nội dung + thứ tự: chỉ thay tham chiếu thực thể (đoạn băng có thể đã đánh số lại)
         const ents = ch.ents;
         for (let f = 0; f < NF; f++) ents[f].length = 0;
-        for (const e of list) this.classify(e, ents);
+        for (const e of list) this.classify(e, ents, ctx);
       }
       for (let f = 0; f < NF; f++) totals[f] += ch.n[f];
     }
@@ -726,24 +912,36 @@ void main() {
     if (this.overlay) this.setColors(true, true);
   }
 
-  private classify(e: MirrorEnt, ents: MirrorEnt[][]) {
+  private ctx(): FamCtx {
+    const L = this.src.layout;
+    return { grid: this.src.grid, W: this.src.W, H: this.src.H, land: L?.land ?? null, tflags: L?.tflags ?? null };
+  }
+  /** họ A1d chưa có mẫu → họ cũ có mẫu (mượn như B3), để không tụt về hình thủ tục khi CDN chưa có GLB mới */
+  private resolve(k: RFamKey): RFamKey {
+    const b = BORROW[k as FamKey2];
+    if (!b || this.fams[F_MACH + FAMS.indexOf(k)].model) return k;
+    return this.fams[F_MACH + FAMS.indexOf(b)].model ? b : k;
+  }
+
+  private classify(e: MirrorEnt, ents: MirrorEnt[][], ctx: FamCtx = this.ctx()) {
     if (e.kind === KIND.BELT) {
       const turn = (e.dir - e.entry + 4) & 3;
       ents[F_BELT + (turn === 3 ? 1 : turn === 1 ? 2 : 0)].push(e);
       return;
     }
-    const k = famOf(e);
-    if (!k) return;
+    const k0 = famOf(e, ctx);
+    if (!k0) return;
+    const k = this.resolve(k0);
     const fi = F_MACH + FAMS.indexOf(k);
     ents[fi].push(e);
     // đèn rời chỉ cho họ còn hình thủ tục (mẫu Blender có đèn glow của chính nó)
     if ((e.kind === KIND.SOURCE || e.kind === KIND.MACHINE) && !this.fams[fi].model) ents[F_LAMP].push(e);
   }
 
-  private buildChunk(ch: Chunk, list: MirrorEnt[]) {
+  private buildChunk(ch: Chunk, list: MirrorEnt[], ctx: FamCtx = this.ctx()) {
     const ents = ch.ents;
     for (let f = 0; f < NF; f++) ents[f].length = 0;
-    for (const e of list) this.classify(e, ents);
+    for (const e of list) this.classify(e, ents, ctx);
     const hw = this.W / 2;
     const hh = this.H / 2;
     for (let f = 0; f < NF; f++) {
@@ -765,7 +963,8 @@ void main() {
           const y = e.kind === KIND.SOURCE ? (e.p0 === ITEM.SAND ? 1.2 : 1.05) : e.p0 === 1 ? 0.86 : 1.0;
           tmpM.makeTranslation(e.x + 0.5 - hw, y + ey, e.y + 0.5 - hh);
         } else {
-          const yaw = f < F_MACH ? yawOf(f === F_BELT ? e.dir : e.entry) : yawEnt(e);
+          // ống: hướng theo mặt nạ hàng xóm; bể: luôn khe kính về phía máy quay (Nam)
+          const yaw = f < F_MACH ? yawOf(f === F_BELT ? e.dir : e.entry) : e.kind === KIND.PIPE ? yawOf(this.pipeDir.get(e.id) ?? 0) : e.kind === KIND.TANK ? 0 : yawEnt(e);
           tmpQ.setFromAxisAngle(Y, yaw);
           tmpP.set(e.x + 0.5 - hw, ey, e.y + 0.5 - hh);
           tmpM.compose(tmpP, tmpQ, tmpS);
@@ -820,6 +1019,9 @@ void main() {
     this.animate(t, calm);
     this.animateModels(t, calm);
     this.items();
+    this.popBorn(t, calm);
+    this.drawSparks(t, calm);
+    this.lastT = t;
   }
 
   private cull(camera: THREE.PerspectiveCamera, cssH: number, dpr: number) {
@@ -1008,13 +1210,26 @@ void main() {
     hl.n = 0;
     // sức chứa huy hiệu đủ cho mọi bản sao gần (tăng giữa chừng sẽ mất dữ liệu đã ghi)
     let nearTot = 0;
-    for (let fi = F_MACH; fi < F_LAMP; fi++) if (this.fams[fi].model) nearTot += this.fams[fi].nearEnts.length;
+    let fxTot = 0;
+    for (let fi = F_MACH; fi < F_LAMP; fi++)
+      if (this.fams[fi].model) {
+        nearTot += this.fams[fi].nearEnts.length;
+        if (this.fams[fi].fx) fxTot += this.fams[fi].nearEnts.length;
+      }
     this.growItems(bd, nearTot);
     this.growItems(hl, nearTot);
+    const pf = this.puffs;
+    pf.n = 0;
+    if (!calm) this.growFx(pf, fxTot * FX_PER);
+    this.indexRs3();
     for (let fi = F_MACH; fi < F_LAMP; fi++) {
       const fam = this.fams[fi];
       const md = fam.model;
       if (!md) continue;
+      if (fam.key && RS3_FAMS.has(fam.key)) {
+        this.animateRs3(fam, md, t, calm);
+        continue;
+      }
       for (let pass = 0; pass < 2; pass++) {
         const isNear = pass === 0;
         const mesh = isNear ? fam.near : fam.far;
@@ -1067,6 +1282,24 @@ void main() {
             cDirty = true;
           }
           if (!isNear) continue;
+          // A1d: khói / hơi / bụi khi máy đang chạy (giảm chuyển động → không)
+          if (fam.fx && code === SC.WORK && !calm && pf.n < pf.cap) {
+            const a2 = fam.fx.at;
+            const m = i * 16;
+            const wx = mat[m] * a2.x + mat[m + 4] * a2.y + mat[m + 8] * a2.z + mat[m + 12];
+            const wy = mat[m + 1] * a2.x + mat[m + 5] * a2.y + mat[m + 9] * a2.z + mat[m + 13];
+            const wz = mat[m + 2] * a2.x + mat[m + 6] * a2.y + mat[m + 10] * a2.z + mat[m + 14];
+            for (let q = 0; q < FX_PER && pf.n < pf.cap; q++) {
+              const o = pf.n++;
+              pf.off[o * 3] = wx;
+              pf.off[o * 3 + 1] = wy;
+              pf.off[o * 3 + 2] = wz;
+              pf.par![o * 4] = (q + ((e.id * 0.6180339) % 1)) / FX_PER;
+              pf.par![o * 4 + 1] = fam.fx.kind;
+              pf.par![o * 4 + 2] = 1;
+              pf.par![o * 4 + 3] = (e.id % 7) / 7;
+            }
+          }
           const hk = HALO_K[code] ?? 0;
           if (hk > 0 && fam.lamp) {
             const o = hl.n++ * 3;
@@ -1156,6 +1389,212 @@ void main() {
         at.needsUpdate = true;
       }
     this.info.halos = hl.n;
+    this.commitFx(pf, t);
+  }
+
+  // ───────────── A1d: lưu chất / mạch (trạng thái từ stats.rs3) ─────────────
+
+  /** id → vị trí trong stats.rs3.ent (dựng lại khi có số liệu mới, ~4 lần / s) */
+  private indexRs3() {
+    const r = this.src.stats?.rs3;
+    if (r === this.rs3Of) return;
+    this.rs3Of = r;
+    this.rs3Map.clear();
+    if (r) for (let i = 0; i < r.ent.length; i += 4) this.rs3Map.set(r.ent[i], i + 1);
+  }
+
+  /**
+   * Họ lưu chất / mạch: màu đèn / dải chỉ thị (gần + xa) và kênh (gần) theo số liệu Worker:
+   *  • ống / bể [V, Σ, lưu chất]: màu lưu chất × độ sáng theo mức, cột trong bể dâng / hạ mềm;
+   *  • bơm / van [đã chuyển, điều khiển]: chạy = piston + bánh đà / vô lăng mở; mạch tắt = đỏ; kim van theo ngưỡng p1;
+   *  • cảm biến / cổng [mức ra, trạng thái]: 1 = hồng sáng + cờ giơ; trống cổng quay tới mặt phép (p0).
+   * Không nhấp nháy (màu đổi theo số liệu, đèn đứng).
+   */
+  private animateRs3(fam: Fam, md: FactoryModel, t: number, calm: boolean) {
+    const r = this.src.stats?.rs3?.ent;
+    const dt = Math.min(0.1, Math.max(0, t - this.lastT));
+    const k = calm ? 1 : 1 - Math.exp(-dt * 5);
+    for (let pass = 0; pass < 2; pass++) {
+      const isNear = pass === 0;
+      const mesh = isNear ? fam.near : fam.far;
+      const es = isNear ? fam.nearEnts : fam.farEnts;
+      if (!es.length || !mesh.instanceColor) continue;
+      const col = mesh.instanceColor.array as Float32Array;
+      const an = isNear && md.slots.length && fam.anim ? (fam.anim.array as Float32Array) : null;
+      let cDirty = false;
+      let aDirty = false;
+      for (let i = 0; i < es.length; i++) {
+        const e = es[i];
+        const j = this.rs3Map.get(e.id);
+        const a = r && j !== undefined ? r[j] : 0;
+        const b = r && j !== undefined ? r[j + 1] : 0;
+        const c = r && j !== undefined ? r[j + 2] : 0;
+        let level = 0;
+        let pose: StateName = "idle";
+        let p = 0;
+        if (e.kind === KIND.PIPE || e.kind === KIND.TANK) {
+          level = b > 0 ? Math.min(1, a / b) : 0;
+          const fc = FLUID_C[c];
+          if (a > 0 && fc) tmpC.copy(fc).multiplyScalar(0.35 + 0.95 * level);
+          else tmpC.copy(DIM);
+          p = level;
+        } else if (e.kind === KIND.PUMP || e.kind === KIND.VALVE) {
+          const off = j !== undefined && b === 0;
+          const run = !off && a > 0;
+          pose = off ? "blocked" : run ? "working" : "idle";
+          tmpC.copy(SC_COL[off ? SC.BLOCK : run ? SC.WORK : SC.IDLE]).multiplyScalar(run || off ? 1 : 0.6);
+          p = (t * 1.2 + e.id * 0.137) % 1;
+        } else {
+          const on = a > 0;
+          pose = on ? "working" : "idle";
+          tmpC.copy(on ? SIG_ON : DIM).multiplyScalar(on ? 1.3 : 1);
+        }
+        if (col[i * 3] !== tmpC.r || col[i * 3 + 1] !== tmpC.g || col[i * 3 + 2] !== tmpC.b) {
+          col[i * 3] = tmpC.r;
+          col[i * 3 + 1] = tmpC.g;
+          col[i * 3 + 2] = tmpC.b;
+          cDirty = true;
+        }
+        if (!an) continue;
+        for (let sI = 0; sI < md.slots.length; sI++) {
+          const s = md.slots[sI];
+          let v: number | null;
+          let smooth = false;
+          if (s.name === "drum") v = ((e.p0 | 0) % 6) * (Math.PI / 3);
+          else if (s.name === "needle") v = -Math.PI * (1 - Math.min(100, Math.max(0, e.p1)) / 100);
+          else if (s.name === "level") {
+            v = s.ch.range[0] + (s.ch.range[1] - s.ch.range[0]) * level;
+            smooth = true;
+          } else if (s.name === "wheel" || s.name === "flag") {
+            v = poseValue(s, pose, p, t, calm);
+            smooth = true;
+          } else v = poseValue(s, pose, p, t, calm);
+          const o = i * 4 + sI;
+          if (v === null) {
+            if (Number.isNaN(an[o]) || fam.pCur[i] < 0) v = s.rest;
+            else continue;
+          }
+          const nv = smooth && fam.pCur[i] >= 0 ? an[o] + (v - an[o]) * k : v;
+          if (an[o] !== nv) {
+            an[o] = nv;
+            aDirty = true;
+          }
+        }
+        fam.pCur[i] = 1;
+      }
+      if (cDirty) {
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0, es.length * 3);
+        mesh.instanceColor.needsUpdate = true;
+      }
+      if (aDirty && fam.anim) {
+        fam.anim.clearUpdateRanges();
+        fam.anim.addUpdateRange(0, es.length * 4);
+        fam.anim.needsUpdate = true;
+      }
+    }
+  }
+
+  // ───────────── A1d: phản hồi khi đặt (bật nhẹ) + tia nối + khói ─────────────
+
+  /** công trình mới so với bố cục trước (người chơi đặt): ≤ 6 cái mỗi lần, không tính lúc nạp màn */
+  private noteNew(reset: boolean, ctx: FamCtx) {
+    const ids = new Set<number>();
+    for (const e of this.src.grid.values()) ids.add(e.id);
+    const prev = this.seenIds;
+    this.seenIds = ids;
+    if (reset || !prev || !prev.size) return;
+    const fresh: MirrorEnt[] = [];
+    for (const e of this.src.grid.values()) if (!prev.has(e.id)) fresh.push(e);
+    if (!fresh.length || fresh.length > 6) return;
+    for (const e of fresh) {
+      this.born.set(e.id, { t: -1, orig: null });
+      const pts = connectPath(e, ctx);
+      if (pts) this.newPulses.push(pts);
+    }
+  }
+
+  /** "bật nhẹ" của công trình vừa đặt: co 0,85 → vượt 1,06 → 1 trong 0,4 s (chỉ bản gần; giảm chuyển động → không) */
+  private popBorn(t: number, calm: boolean) {
+    if (!this.born.size) return;
+    for (const b of this.born.values()) if (b.t < 0) b.t = t;
+    for (const fam of this.fams) {
+      const es = fam.nearEnts;
+      if (!es.length) continue;
+      const arr = fam.near.instanceMatrix.array as Float32Array;
+      let dirty = false;
+      for (let i = 0; i < es.length; i++) {
+        const b = this.born.get(es[i].id);
+        if (!b) continue;
+        const u = calm ? 1 : (t - b.t) / 0.4;
+        const m = i * 16;
+        if (!b.orig) b.orig = arr.slice(m, m + 16);
+        const s = popScale(u);
+        for (let q = 0; q < 16; q++) arr[m + q] = q < 11 && q % 4 !== 3 ? b.orig[q] * s : b.orig[q];
+        dirty = true;
+        if (u >= 1) this.born.delete(es[i].id);
+      }
+      if (dirty) this.commit(fam.near, es.length, false);
+    }
+    // id không còn trong bản gần (xa / khuất): bỏ sau 1 s
+    for (const [id, b] of this.born) if (b.t >= 0 && t - b.t > 1) this.born.delete(id);
+  }
+
+  /** tia sáng chạy dọc ống / băng (mỗi ô sáng lên lần lượt — một vệt, không chớp toàn khung) */
+  private drawSparks(t: number, calm: boolean) {
+    const sp = this.sparks;
+    sp.n = 0;
+    for (const pts of this.newPulses) if (!calm) this.pulses.push({ pts, t });
+    this.newPulses.length = 0;
+    if (this.pulses.length) {
+      let need = 0;
+      for (const p of this.pulses) need += p.pts.length / 3;
+      this.growFx(sp, need);
+      this.pulses = this.pulses.filter((p) => t - p.t < SPARK_STEP * (p.pts.length / 3) + SPARK_LIFE);
+      for (const p of this.pulses) {
+        const n = p.pts.length / 3;
+        for (let k = 0; k < n && sp.n < sp.cap; k++) {
+          const u = (t - p.t - k * SPARK_STEP) / SPARK_LIFE;
+          if (u < 0 || u >= 1) continue;
+          const o = sp.n++;
+          sp.off[o * 3] = p.pts[k * 3];
+          sp.off[o * 3 + 1] = p.pts[k * 3 + 1];
+          sp.off[o * 3 + 2] = p.pts[k * 3 + 2];
+          sp.par![o * 4] = u;
+          sp.par![o * 4 + 1] = k === 0 ? 1.4 : 1;
+          sp.par![o * 4 + 2] = 1;
+          sp.par![o * 4 + 3] = 0;
+        }
+      }
+    }
+    this.commitFx(sp, t);
+  }
+
+  private growFx(b: FxBatch, need: number) {
+    if (need <= b.cap) return;
+    const cap = pow2(need);
+    const off = new Float32Array(cap * 3);
+    const par = new Float32Array(cap * 4);
+    b.geo.setAttribute("aOff", new THREE.InstancedBufferAttribute(off, 3).setUsage(THREE.DynamicDrawUsage));
+    b.geo.setAttribute("aPar", new THREE.InstancedBufferAttribute(par, 4).setUsage(THREE.DynamicDrawUsage));
+    b.off = off;
+    b.par = par;
+    b.cap = cap;
+  }
+  private commitFx(b: FxBatch, t: number) {
+    (b.mesh.material as THREE.ShaderMaterial).uniforms.uT.value = t;
+    b.geo.instanceCount = b.n;
+    b.mesh.visible = b.n > 0;
+    if (!b.n) return;
+    for (const [name, sz] of [
+      ["aOff", 3],
+      ["aPar", 4],
+    ] as const) {
+      const at = b.geo.getAttribute(name) as THREE.InstancedBufferAttribute;
+      at.clearUpdateRanges();
+      at.addUpdateRange(0, b.n * sz);
+      at.needsUpdate = true;
+    }
   }
 
   /** món: nội suy giữa hai tick; chunk khuất bỏ qua; chunk gần → hình theo loại, chunk xa → ô vuông màu */
@@ -1278,6 +1717,10 @@ void main() {
       b.geo.dispose();
       b.base.dispose();
     }
+    for (const b of [this.puffs, this.sparks]) {
+      b.geo.dispose();
+      (b.mesh.material as THREE.Material).dispose();
+    }
     [this.beltMat, this.machMat, this.lampMat, this.itemMatN, this.itemMatF, this.badge.mesh.material as THREE.Material, this.halo.mesh.material as THREE.Material, ...this.modelMats, ...this.depthMats.values()].forEach((m) => m.dispose());
   }
 
@@ -1285,4 +1728,56 @@ void main() {
   modelFams() {
     return this.fams.filter((f) => f.model).map((f) => f.key);
   }
+}
+
+/** A1d: số hạt khói / bụi mỗi máy đang chạy; tia nối: khoảng trễ giữa hai ô và đời một đốm */
+const FX_PER = 5;
+const SPARK_STEP = 0.05;
+const SPARK_LIFE = 0.32;
+/**
+ * Đường tia khi nối ĐÚNG (thuần, test được): ống / bể / bơm / van vừa đặt có hàng xóm lưu chất → loang BFS theo mạng (≤ 24 ô, gần trước);
+ * băng vừa đặt → đi xuôi theo hướng băng tới công trình đầu tiên (≤ 24 ô). Không nối → null. Trả toạ độ thế giới [x, y, z]…
+ */
+export function connectPath(e: MirrorEnt, ctx: FamCtx): number[] | null {
+  const W = ctx.W;
+  const H = ctx.H;
+  const P = (x: number, y: number, h: number, out: number[]) => out.push(x + 0.5 - W / 2, cellElev(x, y) + h, y + 0.5 - H / 2);
+  const out: number[] = [];
+  if (e.kind === KIND.BELT) {
+    let x = e.x;
+    let y = e.y;
+    let d = e.dir;
+    P(x, y, 0.16, out);
+    for (let k = 0; k < 24; k++) {
+      x += DX[d];
+      y += DY[d];
+      if (x < 0 || y < 0 || x >= W || y >= H) break;
+      const n = ctx.grid.get(y * W + x);
+      if (!n) break;
+      P(x, y, n.kind === KIND.BELT ? 0.16 : 0.3, out);
+      if (n.kind !== KIND.BELT) break;
+      d = n.dir;
+    }
+    return out.length > 3 ? out : null;
+  }
+  if (e.kind !== KIND.PIPE && e.kind !== KIND.TANK && e.kind !== KIND.PUMP && e.kind !== KIND.VALVE) return null;
+  const seen = new Set<number>([e.y * W + e.x]);
+  const q: MirrorEnt[] = [e];
+  for (let h = 0; h < q.length && out.length < 24 * 3; h++) {
+    const c = q[h];
+    P(c.x, c.y, 0.38, out);
+    // máy / bến lưu chất là điểm cuối; bơm / van: chỉ loang theo trục của nó; ống / bể: 4 phía
+    if (c.kind === KIND.MACHINE || c.kind === KIND.SINK) continue;
+    for (let d = 0; d < 4; d++) {
+      if ((c.kind === KIND.PUMP || c.kind === KIND.VALVE) && (c.dir & 1) !== (d & 1)) continue;
+      const x = c.x + DX[d];
+      const y = c.y + DY[d];
+      if (x < 0 || y < 0 || x >= W || y >= H || seen.has(y * W + x)) continue;
+      const n = ctx.grid.get(y * W + x);
+      if (!n || !fluidLink(n, d)) continue;
+      seen.add(y * W + x);
+      q.push(n);
+    }
+  }
+  return out.length > 3 ? out : null;
 }
