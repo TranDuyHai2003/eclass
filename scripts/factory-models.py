@@ -1334,8 +1334,8 @@ def build_splitter(m):
     oct_ = [(-0.38, -0.38 + c), (-0.38 + c, -0.38), (0.38 - c, -0.38), (0.38, -0.38 + c), (0.38, 0.38 - c),
             (0.38 - c, 0.38), (-0.38 + c, 0.38), (-0.38, 0.38 - c)]
     # A1c: vách bát giác ốp kem, mặt trên xanh ngọc (mũi tên ngả vàng nổi trên nền tối), LED ở bốn mặt vát góc
-    b.prism(oct_, 0.06, 0.28, "cream", bevel=0.026, bevel_top_only=True)
-    b.prism([(x * 0.97, y * 0.97) for x, y in oct_], 0.28, 0.32, "housing", bevel=0.014, bevel_top_only=True)
+    b.prism(oct_, 0.06, 0.28, "bay", bevel=0.026, bevel_top_only=True)  # A1d: lõi tối + mái bát giác sáng
+    b.prism([(x * 0.97, y * 0.97) for x, y in oct_], 0.28, 0.32, "roof", bevel=0.014, bevel_top_only=True)
     for i in range(4):
         a0 = oct_[(2 * i + 1) % 8]
         a1 = oct_[(2 * i + 2) % 8]
@@ -1382,8 +1382,8 @@ def build_chest(m):
     base_deck(m, 0.88, 0.88, h=0.06, led_sides=())
     bolts(b, [(sx * 0.41, sy * 0.41) for sx in (-1, 1) for sy in (-1, 1)], 0.06)
     b.lathe([(0.37, 0.06), (0.395, 0.10), (0.395, 0.50), (0.42, 0.53), (0.42, 0.58), (0.35, 0.58), (0.35, 0.50),
-             (0.0, 0.50)], (0, 0, 0), "housing", segs=12, cap_bot=False, rot=(0, 0, math.pi / 12),
-            row_keys={0: "housingDk", 1: "cream", 2: "housing", 3: "housing", 4: "creamDk", 5: "dark", 6: "dark"})
+             (0.0, 0.50)], (0, 0, 0), "bay", segs=12, cap_bot=False, rot=(0, 0, math.pi / 12),
+            row_keys={0: "bay", 1: "roof", 2: "bayLt", 3: "bayLt", 4: "roof", 5: "dark", 6: "dark"})
     # gân dọc
     for i in range(8):
         a = TAU * i / 8 + math.pi / 8
@@ -2481,9 +2481,10 @@ def build_kiln(m):
     for z in (0.15, 0.24):
         d.box((0.034, 0.3, 0.01), (-0.327, 0.0, z), "roofDk", bevel=0.0, bev="none", detail=True)
     # lửa trong buồng (emit): sau cửa vòm + sau hai lỗ nhìn
-    m.pivot("fire", (0.0, -0.27, 0.08))
-    fire_leaf(m, "fire", [((0.24, 0.02, 0.2), (0.0, -0.285, 0.18), "fire"), ((0.14, 0.02, 0.12), (0.0, -0.29, 0.16), "fireHi"),
-                          ((0.1, 0.02, 0.08), (-0.2, -0.29, 0.36), "fire"), ((0.1, 0.02, 0.08), (0.2, -0.29, 0.36), "fire")])
+    # (đặt TRƯỚC mặt lòng tối của cửa vòm / lỗ nhìn — sau khung)
+    m.pivot("fire", (0.0, -0.35, 0.08))
+    fire_leaf(m, "fire", [((0.22, 0.01, 0.19), (0.0, -0.347, 0.175), "fire"), ((0.13, 0.01, 0.11), (0.0, -0.353, 0.15), "fireHi"),
+                          ((0.07, 0.01, 0.06), (-0.2, -0.336, 0.36), "fire"), ((0.07, 0.01, 0.06), (0.2, -0.336, 0.36), "fire")])
     m.port("port_in", (-0.5, 0, PORT_Z), "-x", accepts="back+sides", item="BLANK")
     m.port("port_out", (0.5, 0, PORT_Z), "+x", item="SHELL")
     m.port("port_vent", (0.15, 0.5, PIPE_Z), "+y", fluid=True, note="cổng xả khói (mặt trái) — nối ống để thu hồi khí nóng")
@@ -2632,8 +2633,8 @@ def build_burner(m):
     status_lamp(m, (0.32, -0.3, 0.19), r=0.075, pod=(0.15, 0.15, 0.12))
     code_plate(m, (0.33, 0.25, 0.2), "+x", w=0.1, h=0.06)
     m.anchor("smokeAnchor", (0.02, 0.0, 1.27))
-    m.pivot("fire", (0.02, -0.26, 0.12))
-    fire_leaf(m, "fire", [((0.18, 0.02, 0.15), (0.02, -0.255, 0.2), "fire"), ((0.1, 0.02, 0.1), (0.02, -0.26, 0.18), "fireHi")])
+    m.pivot("fire", (0.02, -0.31, 0.12))
+    fire_leaf(m, "fire", [((0.17, 0.01, 0.14), (0.02, -0.315, 0.2), "fire"), ((0.1, 0.01, 0.09), (0.02, -0.322, 0.18), "fireHi")])
     m.port("port_in", (-0.5, 0, PORT_Z), "-x", accepts="back+sides", item="SHARD")
     m.port("port_vent", (0.02, 0.5, PIPE_Z), "+y", fluid=True, note="khí nóng ra (mặt trái), 120 / mảnh")
     m.channel("fire", "scale", "z", [0.05, 1.0], {"idle": 0.05, "working": [[0.0, 0.5], [0.25, 1.0], [0.5, 0.75], [0.75, 1.0],
