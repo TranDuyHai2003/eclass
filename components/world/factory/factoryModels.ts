@@ -370,6 +370,8 @@ export function extractModel(scene: THREE.Object3D, id: string, defs: ManifestMo
 
   const near = new Acc();
   const far = new Acc();
+  // đỉnh của đèn trạng thái (lá glow KHÔNG phải dải LED `*_led` của A1c) — chỗ đặt bát diện đèn xa
+  const lampSpans: [number, number][] = [];
   const m = new THREE.Matrix4();
   const suffix = (n: string, r: string) => (n.startsWith(r + "_") ? n.slice(r.length + 1) : n);
   for (const def of defs) {
@@ -392,7 +394,10 @@ export function extractModel(scene: THREE.Object3D, id: string, defs: ManifestMo
       const mat = (mesh.material as THREE.Material | undefined)?.name;
       const [part, owner] = ownerOf(mesh);
       m.copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld);
-      emit(near, mesh.geometry, m, part, leafFlag(leaf?.kind, mat), roles);
+      const flag = leafFlag(leaf?.kind, mat);
+      const n0 = near.count;
+      emit(near, mesh.geometry, m, part, flag, roles);
+      if (flag === FLAG.GLOW && !mesh.name.endsWith("_led")) lampSpans.push([n0, near.count]);
     });
     const l1 = def.lod1 ? scene.getObjectByName(def.lod1) : undefined;
     if (l1)
@@ -410,8 +415,9 @@ export function extractModel(scene: THREE.Object3D, id: string, defs: ManifestMo
   if (far.count && !far.meta.some((v, i) => i % 2 === 1 && v === FLAG.GLOW)) {
     const rest = slots.map((s) => s.rest);
     const bb = new THREE.Box3();
-    for (let i = 0; i < near.count; i++)
-      if (near.meta[i * 2 + 1] === FLAG.GLOW) bb.expandByPoint(partXf(parts, rest, near.meta[i * 2], _p.set(near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2])));
+    for (const [a, z] of lampSpans)
+      for (let i = a; i < z; i++)
+        if (near.meta[i * 2 + 1] === FLAG.GLOW) bb.expandByPoint(partXf(parts, rest, near.meta[i * 2], _p.set(near.pos[i * 3], near.pos[i * 3 + 1], near.pos[i * 3 + 2])));
     if (!bb.isEmpty()) {
       const c = bb.getCenter(new THREE.Vector3());
       const sz = bb.getSize(new THREE.Vector3());

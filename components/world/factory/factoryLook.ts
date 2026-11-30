@@ -63,6 +63,10 @@ export interface IslandLook {
   trim: string;
   zone: string;
   led: string;
+  /** A1c — sân đỗ bê tông quanh sân xưởng (thay bãi cát) + kè khối đá xuống nước + vạch sơn an toàn mép sân đỗ */
+  apron: string;
+  revet: string;
+  paintY: string;
 }
 
 /**
@@ -103,6 +107,9 @@ export const ISLANDS: Record<IslandId, IslandLook> = {
     trim: "#596470",
     zone: "#9fc4b6",
     led: "#9af5d6",
+    apron: "#b9b8ae",
+    revet: "#7d8790",
+    paintY: "#e6b94f",
   },
   eoBacDa: {
     sun: [0.7, 0.52, 0.3],
@@ -136,6 +143,9 @@ export const ISLANDS: Record<IslandId, IslandLook> = {
     trim: "#4f5966",
     zone: "#93b5c0",
     led: "#9fe8f5",
+    apron: "#a7adb2",
+    revet: "#5f6b78",
+    paintY: "#dfae4c",
   },
 };
 /**
@@ -225,6 +235,11 @@ export const lookU = {
   uTrim: { value: col(ISLANDS.binhLuu.trim) },
   uZone: { value: col(ISLANDS.binhLuu.zone) },
   uLed: { value: col(ISLANDS.binhLuu.led) },
+  // ── A1c: sân đỗ bê tông + kè khối đá thay bãi cát (0 = bãi cát A1b — móc dev `__factoryDress.setState({ a1c: false })`)
+  uA1c: { value: 1 },
+  uApron: { value: col(ISLANDS.binhLuu.apron) },
+  uRevet: { value: col(ISLANDS.binhLuu.revet) },
+  uPaintY: { value: col(ISLANDS.binhLuu.paintY) },
 };
 
 /** đặt bảng màu đảo vào uniform (đèn / sương do FactoryScene + SceneAtmos tự đọc ISLANDS) */
@@ -251,6 +266,9 @@ export function applyIslandLook(id: IslandId) {
   set("uTrim", L.trim);
   set("uZone", L.zone);
   set("uLed", L.led);
+  set("uApron", L.apron);
+  set("uRevet", L.revet);
+  set("uPaintY", L.paintY);
   lookU.uStone.value = L.stone;
 }
 
@@ -1032,11 +1050,20 @@ vec3 flDeck(vec2 cc, float px, float detail) {
 
 /** mép nước của bãi cát: khoảng cách (m) từ mép lưới tới đường nước (bãi dốc cắt mặt biển y = −0,32 ở đây) */
 export const WATERLINE = 1.55;
-/** bãi cát quanh lưới: cao độ theo khoảng cách s (m) tính từ mép lưới — gờ kè, bãi phẳng, dốc xuống nước */
+/** A1c — bề rộng sân đỗ bê tông (m, từ mép lưới) và mũ kè (đá đỉnh kè) trước khi kè khối đá dốc xuống nước */
+export const APRON = 1.0;
+export const COPING = 0.12;
+/**
+ * Vành quanh lưới: cao độ theo khoảng cách s (m) tính từ mép lưới. A1c: sân đỗ bê tông gần phẳng (dốc thoát nước 2 cm) → mũ kè
+ * phẳng → kè khối đá dốc ~30° cắt mặt biển (y = −0,32) đúng ở WATERLINE → chân kè dưới nước.
+ */
 export function shoreY(s: number) {
-  if (s < 0.9) return -0.05 - 0.1 * (s / 0.9);
-  if (s < 2.2) return -0.15 - 0.33 * ((s - 0.9) / 1.3);
-  return -0.48 - 0.4 * Math.min(1, (s - 2.2) / 1.4);
+  if (s < APRON) return -0.05 - 0.02 * (s / APRON);
+  if (s < APRON + COPING) return -0.07;
+  const k = (0.32 - 0.07) / (WATERLINE - APRON - COPING);
+  if (s < 2.2) return -0.07 - k * (s - APRON - COPING);
+  const y22 = -0.07 - k * (2.2 - APRON - COPING);
+  return y22 - 0.25 * Math.min(1, (s - 2.2) / 1.4);
 }
 export const SHORE_OUT = 3.6;
 /**
@@ -1046,7 +1073,7 @@ export const SHORE_OUT = 3.6;
 export function shoreRingGeo(W: number, H: number) {
   const hw = W / 2;
   const hh = H / 2;
-  const S = [0, 0.3, 0.9, 1.4, WATERLINE, 1.75, 2.2, 2.9, SHORE_OUT];
+  const S = [0, 0.5, APRON, APRON + COPING, 1.32, WATERLINE, 1.75, 2.2, 2.9, SHORE_OUT];
   const ARC = 7;
   // vòng quanh hình chữ nhật: 4 góc, mỗi góc một cung (bán kính = khoảng cách)
   const ring = (r: number) => {
@@ -1105,6 +1132,7 @@ export function shoreMaterial() {
         "#include <common>",
         `#include <common>
 uniform vec2 uOccHalf; uniform vec3 uSand; uniform vec3 uWet; uniform vec3 uCurb; uniform sampler2D uOcc; uniform vec2 uOccSize; uniform float uMouth;
+uniform float uA1c; uniform vec3 uApron; uniform vec3 uRevet; uniform vec3 uPaintY;
 varying vec3 vLW;
 ${NOISE}
 ${OCC_AT}`,
@@ -1125,11 +1153,51 @@ ${OCC_AT}`,
   // gờ kè gốm sát lưới, cát ướt sát đường nước
   s = mix(s, uCurb * 0.92, 1.0 - smoothstep(0.08, 0.14 + px, d));
   s = mix(s, uWet, smoothstep(${(WATERLINE - 0.55).toFixed(2)}, ${(WATERLINE - 0.05).toFixed(2)}, d) * 0.85);
+  if (uA1c > 0.5) {
+    // A1c — sân đỗ bê tông (tấm 2 × 0,5 m, mạch cắt, vết ố) + vạch vàng an toàn mép sân đỗ → mũ kè sáng → kè khối đá xếp so le
+    // (đá thay màu theo khối, mạch tối, mép trên bắt nắng) → ướt + rêu sát đường nước. Toạ độ dọc cạnh: cạnh Đông / Tây theo z,
+    // Bắc / Nam theo x (góc bo: lấy cạnh trội).
+    float along = q.x > q.y ? vLW.z : vLW.x;
+    float aw = px * 1.2;
+    vec3 c;
+    if (d < ${APRON.toFixed(2)}) {
+      vec2 sl = vec2(along / 2.0, d / 0.5);
+      float tone = flH(floor(sl) + 7.0);
+      c = uApron * (0.94 + 0.08 * tone) * (0.95 + 0.07 * flN(vLW.xz * 1.6));
+      c *= 1.0 - 0.09 * smoothstep(0.62, 0.86, flN(vLW.xz * 0.8 + 5.0)) * detail;
+      float dj = min((0.5 - abs(fract(sl.x) - 0.5)) * 2.0, (0.5 - abs(fract(sl.y) - 0.5)) * 0.5);
+      c *= 1.0 - 0.3 * (1.0 - smoothstep(0.007, 0.007 + aw, dj)) * detail;
+      // vạch vàng an toàn liền + chấm tối (bu lông neo) dọc mép trước mũ kè
+      float yl = 1.0 - smoothstep(0.028, 0.028 + aw, abs(d - ${(APRON - 0.13).toFixed(2)}));
+      c = mix(c, uPaintY, yl * 0.88 * (0.88 + 0.12 * flN(vLW.xz * 6.0)));
+      // vệt bánh xe nâng mờ song song mép
+      c *= 1.0 - 0.05 * (1.0 - smoothstep(0.03, 0.06 + aw, abs(d - 0.42))) * smoothstep(0.35, 0.6, flN(vec2(along * 0.6, 3.0)));
+    } else if (d < ${(APRON + COPING).toFixed(2)}) {
+      c = uApron * 1.12;
+      c *= 1.0 - 0.32 * smoothstep(${(APRON + COPING - 0.035).toFixed(3)}, ${(APRON + COPING).toFixed(3)}, d);
+    } else {
+      float v = (d - ${(APRON + COPING).toFixed(2)}) / 0.3;
+      float row = floor(v);
+      float u = along / 0.6 + 0.5 * mod(row, 2.0);
+      vec2 id = vec2(floor(u), row);
+      float hb = flH(id + 3.0);
+      vec2 f = vec2(fract(u), fract(v));
+      float e = min(min(f.x, 1.0 - f.x) * 0.6, min(f.y, 1.0 - f.y) * 0.3);
+      c = uRevet * (0.78 + 0.36 * hb) * (0.93 + 0.12 * flN(vLW.xz * 2.7 + id));
+      c *= mix(0.42, 1.0, smoothstep(0.0, 0.03 + aw, e));
+      // mép trên khối (phía mũ kè) bắt nắng
+      c *= 1.0 + 0.16 * (1.0 - smoothstep(0.0, 0.05 + aw, f.y * 0.3)) * smoothstep(0.0, 0.03 + aw, e);
+    }
+    float wet = smoothstep(${(WATERLINE - 0.4).toFixed(2)}, ${(WATERLINE - 0.04).toFixed(2)}, d);
+    c = mix(c, c * 0.55 + vec3(0.02, 0.035, 0.03), wet * 0.9);
+    c = mix(c, c * vec3(0.78, 0.95, 0.8), wet * smoothstep(0.45, 0.7, flN(vLW.xz * 2.2)) * 0.6);
+    s = c;
+  }
   diffuseColor.rgb = s;
 }`,
       );
   };
-  m.customProgramCacheKey = () => "factory-shore-v6";
+  m.customProgramCacheKey = () => "factory-shore-v7";
   return m;
 }
 
@@ -1268,11 +1336,12 @@ export function grassGeo(W: number, H: number, seed = 7, water?: (x: number, y: 
     else if ((u -= H) < W) [x, z, nx, nz] = [hw - u, hh, 0, 1];
     else [x, z, nx, nz] = [-hw, hh - (u - W), -1, 0];
     const k = 2 + Math.floor(rnd() * 4);
-    const d0 = 0.35 + rnd() * 0.75;
+    // A1c: sân đỗ bê tông → cỏ chỉ mọc ở khe giữa mũ kè và kè khối đá (dải hẹp), thưa hơn
+    const d0 = APRON + COPING + 0.06 + rnd() * 0.08;
     for (let j = 0; j < k; j++) {
-      const d = d0 + (rnd() - 0.5) * 0.5;
+      const d = d0 + (rnd() - 0.5) * 0.12;
       const t = (rnd() - 0.5) * 1.1;
-      if (d < 0.25 || d > WATERLINE - 0.25) continue;
+      if (rnd() < 0.35 || d < APRON + COPING || d > WATERLINE - 0.2) continue;
       const gx = Math.floor(Math.max(0, Math.min(W - 1, x - nz * t + hw)));
       const gy = Math.floor(Math.max(0, Math.min(H - 1, z + nx * t + hh)));
       if (water?.(gx, gy)) continue;

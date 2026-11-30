@@ -109,6 +109,10 @@ export interface DressPlan {
   kerbs: Kerb[];
   /** A1b: mốc ven bờ (hải đăng, tháp nước / giàn ăng-ten, phao tiêu) — mẫu Blender thay khối thủ tục */
   landmarks: PropPlace[];
+  /** A1c: khối chắn sóng bốn chân rải dọc chân kè khối đá (mép nước) — chỉ hình */
+  armor: PropPlace[];
+  /** A1c: kiến trúc lớn hậu cảnh trên trụ bê tông ngoài nước (nhà xưởng, cẩu giàn, si-lô, tháp làm mát, tháp điều phối) */
+  skyline: PropPlace[];
 }
 export interface Kerb {
   cx: number;
@@ -500,7 +504,18 @@ export const PROP_R: Record<string, number> = {
   lighthouse: 0.8,
   waterTower: 0.8,
   navBuoy: 0.4,
+  // A1c — biến thể + khối chắn sóng + kiến trúc hậu cảnh (bán kính mặt bằng, kể cả trụ bê tông)
+  containerStackB: 0.8,
+  powerCabinetB: 0.55,
+  tetrapod: 0.3,
+  warehouseHall: 5.6,
+  gantryCraneXL: 3.7,
+  siloCluster: 3.3,
+  coolingTower: 3.8,
+  centralTower: 2.6,
 };
+/** A1c — id đạo cụ mới (móc so sánh `a1c: false` ẩn chúng) */
+export const A1C_PROPS = new Set(["containerStackB", "powerCabinetB", "tetrapod", "warehouseHall", "gantryCraneXL", "siloCluster", "coolingTower", "centralTower"]);
 
 type Side = 0 | 1 | 2 | 3; // N, E, S, W
 
@@ -557,12 +572,16 @@ export function planProps(src: DressSrc): PropPlace[] {
     if (isl === "binhLuu") {
       if (W >= 12) put("containerStack", 0, W * 0.64, 0.86, along(0), 0.95);
       if (W >= 24) put("containerStack", 0, W * 0.8, 0.86, along(0) + Math.PI, 0.85);
-    }
+      // A1c: biến thể B (thêm, không thay — bãi container không lặp một mẫu)
+      if (W >= 16) put("containerStackB", 0, W * 0.4, 0.86, along(0) + Math.PI, 0.9);
+    } else if (W >= 16) put("containerStackB", 0, W * 0.7, 0.86, along(0), 0.85);
     for (const sd of [1, 3] as Side[]) {
       const n = sideLen(sd);
       put("lightMast", sd, n * 0.1, 0.42, along(sd));
       if (n >= 10) put("lightMast", sd, n * 0.45, 0.42, along(sd));
       put("powerCabinet", sd, n * 0.2, 0.5, along(sd));
+      // A1c: trạm biến áp nhỏ (biến thể B của tủ điện) giữa cạnh, chỉ bản đồ vừa / lớn
+      if (n >= 12) put("powerCabinetB", sd, n * 0.62, 0.6, along(sd));
       // máng cáp / giá ống: đoạn 2 ô nối liền (sát lưới, thấp)
       const run = isl === "binhLuu" ? (sd === 1 ? "cableTray" : "pipeRun") : sd === 1 ? "pipeRun" : "cableTray";
       const len = Math.min(3, Math.floor(n / 8));
@@ -787,9 +806,74 @@ export function planLandmarks(src: DressSrc): PropPlace[] {
   return out;
 }
 
+/**
+ * A1c — khối chắn sóng bốn chân dọc chân kè khối đá (s ≈ 1,45–2,05 m tính từ mép lưới, quanh đường nước): hai hàng so le, gom cụm
+ * (có khoảng trống), bờ Nam thưa hơn. Tránh cửa eo (ô mép là nước), góc bo, cụm đá A1 (`rockSet`). Thấp (≤ 0,35 m) → không che sân.
+ */
+export function planArmor(src: DressSrc, avoid: PropPlace[] = []): PropPlace[] {
+  const { W, H } = src;
+  const k = cellKit(src);
+  const rnd = rng(seedOf(src.level + ":armor"));
+  const out: PropPlace[] = [];
+  const hw = W / 2;
+  const hh = H / 2;
+  const rocks = avoid.filter((p) => p.id === "rockSet");
+  for (const sd of [0, 1, 2, 3] as Side[]) {
+    const n = sd === 0 || sd === 2 ? W : H;
+    const step = sd === 2 ? 1.1 : 0.72;
+    for (let u = 0.9; u < n - 0.9; u += step * (0.85 + rnd() * 0.3)) {
+      // cụm: nhiễu thấp tần theo u → khoảng trống tự nhiên
+      if (hash2(Math.floor(u / 2.3), sd, 41) < (sd === 2 ? 0.45 : 0.22)) continue;
+      const q = Math.floor(u);
+      const c = sd === 0 ? q : sd === 2 ? (H - 1) * W + q : sd === 3 ? q * W : q * W + W - 1;
+      if (k.terrain && (k.isWater(c) || k.isWater(sd === 0 || sd === 2 ? c + (q + 1 < n ? 1 : 0) : c + (q + 1 < n ? W : 0)))) continue;
+      const row = rnd() < 0.55 ? 0 : 1;
+      const s = (row ? 1.88 : 1.5) + (rnd() - 0.5) * 0.14;
+      let x = 0;
+      let z = 0;
+      if (sd === 0) [x, z] = [-hw + u, -hh - s];
+      else if (sd === 2) [x, z] = [-hw + u, hh + s];
+      else if (sd === 3) [x, z] = [-hw - s, -hh + u];
+      else [x, z] = [hw + s, -hh + u];
+      if (rocks.some((r) => Math.hypot(r.x - x, r.z - z) < (PROP_R.rockSet ?? 0.85) * r.s + 0.3)) continue;
+      const sc = 0.8 + rnd() * 0.35;
+      out.push({ id: "tetrapod", x, y: shoreY(s) - 0.06 * sc, z, yaw: rnd() * Math.PI * 2, s: sc });
+    }
+  }
+  return out;
+}
+
+/**
+ * A1c — kiến trúc lớn hậu cảnh (chiều sâu kiểu khu công nghiệp AIC): trên trụ bê tông ngoài nước phía Bắc (phía xa máy quay — không
+ * bao giờ che sân ở góc xây 56°), mép gần nhất cách lưới ≥ 6 m (sau cẩu bến / thuyền / mốc ven bờ; sương xa phủ dần). Bình Lưu: cảng (nhà xưởng, cẩu
+ * giàn, si-lô, tháp làm mát, tháp điều phối); Eo Bậc Đá: nhà máy điện (hai tháp làm mát, si-lô, nhà xưởng, tháp điều phối) đặt
+ * gương. Mỗi loại một lệnh vẽ instancing, không đổ bóng.
+ */
+export function planSkyline(src: DressSrc): PropPlace[] {
+  const { W, H } = src;
+  const hw = W / 2;
+  const hh = H / 2;
+  // mặt trụ bê tông (mẫu z = 0,05) nhô ~0,13 m trên mặt biển −0,32
+  const y = -0.24;
+  const m = src.island === "eoBacDa" ? -1 : 1;
+  const N = (s: number) => -hh - s;
+  const out: PropPlace[] = [
+    // nhà xưởng: mặt chính (+Y mẫu = −z) quay về sân → yaw π
+    { id: "warehouseHall", x: m * -Math.max(3.5, W * 0.2), y, z: N(11.5), yaw: Math.PI, s: 1 },
+    { id: "siloCluster", x: m * (hw + 5.5), y, z: N(10), yaw: Math.PI + m * 0.4, s: 1 },
+    { id: "coolingTower", x: m * -(hw + 7), y, z: N(14), yaw: 0.3, s: 1 },
+    { id: "centralTower", x: m * Math.min(W * 0.12, 4), y, z: N(21), yaw: 0.2, s: 1.15 },
+  ];
+  if (src.island === "eoBacDa") out.push({ id: "coolingTower", x: -(hw + 1.5), y, z: N(19), yaw: 1.1, s: 0.85 });
+  // cẩu giàn: cần (+X mẫu) vươn ra biển (−z) → yaw π/2; chỉ khi đủ rộng để không chồng nhà xưởng
+  if (W >= 10) out.push({ id: "gantryCraneXL", x: m * Math.max(5.5, W * 0.24), y, z: N(9.5), yaw: Math.PI / 2, s: 1 });
+  return out;
+}
+
 export function planDress(src: DressSrc): DressPlan {
   const pads = planPads(src);
   const walls = planWalls(src);
+  const props = planProps(src);
   return {
     W: src.W,
     H: src.H,
@@ -799,11 +883,13 @@ export function planDress(src: DressSrc): DressPlan {
     ramps: planRamps(src),
     pads,
     paint: planPaint(src, pads),
-    props: planProps(src),
+    props,
     blockProps: planBlockProps(src),
     rails: planRails(src, walls),
     kerbs: planKerbs(src),
     landmarks: planLandmarks(src),
+    armor: planArmor(src, props),
+    skyline: planSkyline(src),
   };
 }
 

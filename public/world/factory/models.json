@@ -115,11 +115,11 @@
    "root": "crateSrc",
    "lod1": "crateSrc_LOD1",
    "tris": {
-    "lod0": 781,
-    "lod1": 202
+    "lod0": 1061,
+    "lod1": 186
    },
    "budget": {
-    "lod0": 800,
+    "lod0": 1100,
     "lod1": 210
    },
    "lod1Decimated": false,
@@ -128,6 +128,16 @@
      "kind": "paint",
      "parent": "crateSrc",
      "material": "fac_paint"
+    },
+    "crateSrc_decal": {
+     "kind": "decal",
+     "parent": "crateSrc",
+     "material": "decal_atlas"
+    },
+    "crateSrc_led": {
+     "kind": "glow",
+     "parent": "crateSrc",
+     "material": "glow_status"
     },
     "crateSrc_doorRoll_m": {
      "kind": "paint",
@@ -279,11 +289,11 @@
    "root": "sandSrc",
    "lod1": "sandSrc_LOD1",
    "tris": {
-    "lod0": 979,
-    "lod1": 246
+    "lod0": 1149,
+    "lod1": 256
    },
    "budget": {
-    "lod0": 1000,
+    "lod0": 1250,
     "lod1": 260
    },
    "lod1Decimated": false,
@@ -292,6 +302,16 @@
      "kind": "paint",
      "parent": "sandSrc",
      "material": "fac_paint"
+    },
+    "sandSrc_decal": {
+     "kind": "decal",
+     "parent": "sandSrc",
+     "material": "decal_atlas"
+    },
+    "sandSrc_led": {
+     "kind": "glow",
+     "parent": "sandSrc",
+     "material": "glow_status"
     },
     "sandSrc_glow": {
      "kind": "glow",
@@ -432,11 +452,11 @@
    "root": "press",
    "lod1": "press_LOD1",
    "tris": {
-    "lod0": 1085,
+    "lod0": 1299,
     "lod1": 293
    },
    "budget": {
-    "lod0": 1150,
+    "lod0": 1450,
     "lod1": 300
    },
    "lod1Decimated": false,
@@ -450,6 +470,11 @@
      "kind": "decal",
      "parent": "press",
      "material": "decal_atlas"
+    },
+    "press_led": {
+     "kind": "glow",
+     "parent": "press",
+     "material": "glow_status"
     },
     "press_glow": {
      "kind": "glow",
@@ -654,11 +679,11 @@
    "root": "assembler",
    "lod1": "assembler_LOD1",
    "tris": {
-    "lod0": 1271,
-    "lod1": 312
+    "lod0": 1487,
+    "lod1": 322
    },
    "budget": {
-    "lod0": 1300,
+    "lod0": 1650,
     "lod1": 330
    },
    "lod1Decimated": false,
@@ -672,6 +697,11 @@
      "kind": "decal",
      "parent": "assembler",
      "material": "decal_atlas"
+    },
+    "assembler_led": {
+     "kind": "glow",
+     "parent": "assembler",
+     "material": "glow_status"
     },
     "assembler_glow": {
      "kind": "glow",
@@ -871,11 +901,11 @@
    "root": "fuser",
    "lod1": "fuser_LOD1",
    "tris": {
-    "lod0": 1343,
-    "lod1": 324
+    "lod0": 1525,
+    "lod1": 334
    },
    "budget": {
-    "lod0": 1400,
+    "lod0": 1700,
     "lod1": 360
    },
    "lod1Decimated": false,
@@ -889,6 +919,11 @@
      "kind": "decal",
      "parent": "fuser",
      "material": "decal_atlas"
+    },
+    "fuser_led": {
+     "kind": "glow",
+     "parent": "fuser",
+     "material": "glow_status"
     },
     "fuser_glow": {
      "kind": "glow",
@@ -1102,11 +1137,11 @@
    "root": "cracker",
    "lod1": "cracker_LOD1",
    "tris": {
-    "lod0": 1274,
-    "lod1": 313
+    "lod0": 1482,
+    "lod1": 323
    },
    "budget": {
-    "lod0": 1300,
+    "lod0": 1650,
     "lod1": 330
    },
    "lod1Decimated": false,
@@ -1120,6 +1155,11 @@
      "kind": "decal",
      "parent": "cracker",
      "material": "decal_atlas"
+    },
+    "cracker_led": {
+     "kind": "glow",
+     "parent": "cracker",
+     "material": "glow_status"
     },
     "cracker_jaw_m": {
      "kind": "paint",
@@ -1347,11 +1387,11 @@
    "root": "inserter",
    "lod1": "inserter_LOD1",
    "tris": {
-    "lod0": 702,
+    "lod0": 726,
     "lod1": 192
    },
    "budget": {
-    "lod0": 760,
+    "lod0": 880,
     "lod1": 200
    },
    "lod1Decimated": false,
@@ -1360,6 +1400,16 @@
      "kind": "paint",
      "parent": "inserter",
      "material": "fac_paint"
+    },
+    "inserter_led": {
+     "kind": "glow",
+     "parent": "inserter",
+     "material": "glow_status"
+    },
+    "inserter_decal": {
+     "kind": "decal",
+     "parent": "inserter",
+     "material": "decal_atlas"
     },
     "inserter_glow": {
      "kind": "glow",
@@ -1612,11 +1662,11 @@
    "root": "longInserter",
    "lod1": "longInserter_LOD1",
    "tris": {
-    "lod0": 776,
+    "lod0": 882,
     "lod1": 219
    },
    "budget": {
-    "lod0": 900,
+    "lod0": 1000,
     "lod1": 220
    },
    "lod1Decimated": false,
@@ -1625,6 +1675,16 @@
      "kind": "paint",
      "parent": "longInserter",
      "material": "fac_paint"
+    },
+    "longInserter_led": {
+     "kind": "glow",
+     "parent": "longInserter",
+     "material": "glow_status"
+    },
+    "longInserter_decal": {
+     "kind": "decal",
+     "parent": "longInserter",
+     "material": "decal_atlas"
     },
     "longInserter_glow": {
      "kind": "glow",
@@ -1931,11 +1991,11 @@
    "root": "splitter",
    "lod1": "splitter_LOD1",
    "tris": {
-    "lod0": 623,
-    "lod1": 162
+    "lod0": 745,
+    "lod1": 172
    },
    "budget": {
-    "lod0": 680,
+    "lod0": 850,
     "lod1": 180
    },
    "lod1Decimated": false,
@@ -1949,6 +2009,11 @@
      "kind": "decal",
      "parent": "splitter",
      "material": "decal_atlas"
+    },
+    "splitter_led": {
+     "kind": "glow",
+     "parent": "splitter",
+     "material": "glow_status"
     },
     "splitter_glow": {
      "kind": "glow",
@@ -2056,11 +2121,11 @@
    "root": "chest",
    "lod1": "chest_LOD1",
    "tris": {
-    "lod0": 691,
-    "lod1": 172
+    "lod0": 741,
+    "lod1": 182
    },
    "budget": {
-    "lod0": 720,
+    "lod0": 830,
     "lod1": 190
    },
    "lod1Decimated": false,
@@ -2070,7 +2135,17 @@
      "parent": "chest",
      "material": "fac_paint"
     },
+    "chest_decal": {
+     "kind": "decal",
+     "parent": "chest",
+     "material": "decal_atlas"
+    },
     "chest_glow": {
+     "kind": "glow",
+     "parent": "chest",
+     "material": "glow_status"
+    },
+    "chest_led": {
      "kind": "glow",
      "parent": "chest",
      "material": "glow_status"
@@ -2202,11 +2277,11 @@
    "root": "sink",
    "lod1": "sink_LOD1",
    "tris": {
-    "lod0": 942,
+    "lod0": 958,
     "lod1": 276
    },
    "budget": {
-    "lod0": 1000,
+    "lod0": 1080,
     "lod1": 280
    },
    "lod1Decimated": false,
@@ -2215,6 +2290,11 @@
      "kind": "paint",
      "parent": "sink",
      "material": "fac_paint"
+    },
+    "sink_led": {
+     "kind": "glow",
+     "parent": "sink",
+     "material": "glow_status"
     },
     "sink_acceptLamp_m": {
      "kind": "glow",
@@ -2409,11 +2489,11 @@
    "root": "tunnel",
    "lod1": "tunnel_LOD1",
    "tris": {
-    "lod0": 684,
+    "lod0": 700,
     "lod1": 171
    },
    "budget": {
-    "lod0": 700,
+    "lod0": 730,
     "lod1": 180
    },
    "lod1Decimated": false,
@@ -2429,6 +2509,11 @@
      "material": "decal_atlas"
     },
     "tunnel_glow": {
+     "kind": "glow",
+     "parent": "tunnel",
+     "material": "glow_status"
+    },
+    "tunnel_led": {
      "kind": "glow",
      "parent": "tunnel",
      "material": "glow_status"
@@ -2512,11 +2597,11 @@
    "root": "tunnelExit",
    "lod1": "tunnelExit_LOD1",
    "tris": {
-    "lod0": 684,
+    "lod0": 700,
     "lod1": 173
    },
    "budget": {
-    "lod0": 700,
+    "lod0": 730,
     "lod1": 180
    },
    "lod1Decimated": false,
@@ -2532,6 +2617,11 @@
      "material": "decal_atlas"
     },
     "tunnelExit_glow": {
+     "kind": "glow",
+     "parent": "tunnelExit",
+     "material": "glow_status"
+    },
+    "tunnelExit_led": {
      "kind": "glow",
      "parent": "tunnelExit",
      "material": "glow_status"
@@ -2616,11 +2706,11 @@
    "root": "bridgeHead",
    "lod1": "bridgeHead_LOD1",
    "tris": {
-    "lod0": 782,
-    "lod1": 198
+    "lod0": 828,
+    "lod1": 194
    },
    "budget": {
-    "lod0": 825,
+    "lod0": 920,
     "lod1": 200
    },
    "lod1Decimated": false,
@@ -2634,6 +2724,11 @@
      "kind": "decal",
      "parent": "bridgeHead",
      "material": "decal_atlas"
+    },
+    "bridgeHead_led": {
+     "kind": "glow",
+     "parent": "bridgeHead",
+     "material": "glow_status"
     },
     "bridgeHead_glow": {
      "kind": "glow",
@@ -2728,11 +2823,11 @@
    "root": "bridgeSpan",
    "lod1": "bridgeSpan_LOD1",
    "tris": {
-    "lod0": 322,
+    "lod0": 338,
     "lod1": 78
    },
    "budget": {
-    "lod0": 330,
+    "lod0": 360,
     "lod1": 80
    },
    "lod1Decimated": false,
@@ -2741,6 +2836,11 @@
      "kind": "paint",
      "parent": "bridgeSpan",
      "material": "fac_paint"
+    },
+    "bridgeSpan_led": {
+     "kind": "glow",
+     "parent": "bridgeSpan",
+     "material": "glow_status"
     }
    },
    "pivots": {},
@@ -2763,11 +2863,11 @@
    "root": "windStation",
    "lod1": "windStation_LOD1",
    "tris": {
-    "lod0": 1270,
+    "lod0": 1348,
     "lod1": 393
    },
    "budget": {
-    "lod0": 1520,
+    "lod0": 1600,
     "lod1": 400
    },
    "lod1Decimated": false,
@@ -2776,6 +2876,11 @@
      "kind": "paint",
      "parent": "windStation",
      "material": "fac_paint"
+    },
+    "windStation_led": {
+     "kind": "glow",
+     "parent": "windStation",
+     "material": "glow_status"
     },
     "windStation_decal": {
      "kind": "decal",
@@ -2885,11 +2990,11 @@
    "root": "waterWheel",
    "lod1": "waterWheel_LOD1",
    "tris": {
-    "lod0": 954,
-    "lod1": 257
+    "lod0": 1044,
+    "lod1": 267
    },
    "budget": {
-    "lod0": 1000,
+    "lod0": 1080,
     "lod1": 270
    },
    "lod1Decimated": false,
@@ -2898,6 +3003,11 @@
      "kind": "paint",
      "parent": "waterWheel",
      "material": "fac_paint"
+    },
+    "waterWheel_led": {
+     "kind": "glow",
+     "parent": "waterWheel",
+     "material": "glow_status"
     },
     "waterWheel_glow": {
      "kind": "glow",
@@ -3009,11 +3119,11 @@
    "root": "pole",
    "lod1": "pole_LOD1",
    "tris": {
-    "lod0": 414,
+    "lod0": 426,
     "lod1": 96
    },
    "budget": {
-    "lod0": 425,
+    "lod0": 445,
     "lod1": 100
    },
    "lod1Decimated": false,
@@ -3024,6 +3134,11 @@
      "material": "fac_paint"
     },
     "pole_glow": {
+     "kind": "glow",
+     "parent": "pole",
+     "material": "glow_status"
+    },
+    "pole_led": {
      "kind": "glow",
      "parent": "pole",
      "material": "glow_status"
@@ -3663,59 +3778,6 @@
    "anchors": {},
    "channels": {}
   },
-  "shrub": {
-   "label": "Bụi Tròn",
-   "file": "factory_props.glb",
-   "family": "props",
-   "sizeCells": {
-    "w": 0.9,
-    "d": 0.8,
-    "h": 0.55
-   },
-   "root": "shrub",
-   "lod1": "shrub_LOD1",
-   "tris": {
-    "lod0": 239,
-    "lod1": 50
-   },
-   "budget": {
-    "lod0": 420,
-    "lod1": 60
-   },
-   "lod1Decimated": false,
-   "leaves": {
-    "shrub_body": {
-     "kind": "paint",
-     "parent": "shrub",
-     "material": "fac_paint"
-    },
-    "shrub_sway_m": {
-     "kind": "paint",
-     "parent": "shrub_sway",
-     "material": "fac_paint"
-    }
-   },
-   "pivots": {
-    "sway": {
-     "node": "shrub_sway",
-     "parent": "shrub",
-     "pos": [
-      0.0,
-      0.05,
-      0.0
-     ],
-     "local": [
-      0.0,
-      0.05,
-      0.0
-     ],
-     "mesh": "shrub_sway_m"
-    }
-   },
-   "ports": {},
-   "anchors": {},
-   "channels": {}
-  },
   "pineB": {
    "label": "Thông Gió Đá",
    "file": "factory_props.glb",
@@ -3763,6 +3825,59 @@
       0.0
      ],
      "mesh": "pineB_sway_m"
+    }
+   },
+   "ports": {},
+   "anchors": {},
+   "channels": {}
+  },
+  "shrub": {
+   "label": "Bụi Tròn",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 0.9,
+    "d": 0.8,
+    "h": 0.55
+   },
+   "root": "shrub",
+   "lod1": "shrub_LOD1",
+   "tris": {
+    "lod0": 239,
+    "lod1": 50
+   },
+   "budget": {
+    "lod0": 420,
+    "lod1": 60
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "shrub_body": {
+     "kind": "paint",
+     "parent": "shrub",
+     "material": "fac_paint"
+    },
+    "shrub_sway_m": {
+     "kind": "paint",
+     "parent": "shrub_sway",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {
+    "sway": {
+     "node": "shrub_sway",
+     "parent": "shrub",
+     "pos": [
+      0.0,
+      0.05,
+      0.0
+     ],
+     "local": [
+      0.0,
+      0.05,
+      0.0
+     ],
+     "mesh": "shrub_sway_m"
     }
    },
    "ports": {},
@@ -3934,6 +4049,11 @@
      "parent": "powerCabinet",
      "material": "fac_paint"
     },
+    "powerCabinet_led": {
+     "kind": "glow",
+     "parent": "powerCabinet",
+     "material": "glow_status"
+    },
     "powerCabinet_glow": {
      "kind": "glow",
      "parent": "powerCabinet",
@@ -4015,6 +4135,11 @@
      "material": "fac_paint"
     },
     "antennaMast_glow": {
+     "kind": "glow",
+     "parent": "antennaMast",
+     "material": "glow_status"
+    },
+    "antennaMast_led": {
      "kind": "glow",
      "parent": "antennaMast",
      "material": "glow_status"
@@ -4181,6 +4306,356 @@
    "channels": {},
    "notes": [
     "phao tiêu; gốc tại mặt nước"
+   ]
+  },
+  "containerStackB": {
+   "label": "Container Xếp Chồng · B",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.8,
+    "d": 1.4,
+    "h": 1.35
+   },
+   "root": "containerStackB",
+   "lod1": "containerStackB_LOD1",
+   "tris": {
+    "lod0": 1110,
+    "lod1": 260
+   },
+   "budget": {
+    "lod0": 1500,
+    "lod1": 260
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "containerStackB_body": {
+     "kind": "paint",
+     "parent": "containerStackB",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "biến thể B của containerStack; đặt bằng along()"
+   ]
+  },
+  "powerCabinetB": {
+   "label": "Trạm Biến Áp Nhỏ",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.1,
+    "d": 0.8,
+    "h": 1.3
+   },
+   "root": "powerCabinetB",
+   "lod1": "powerCabinetB_LOD1",
+   "tris": {
+    "lod0": 714,
+    "lod1": 143
+   },
+   "budget": {
+    "lod0": 1000,
+    "lod1": 160
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "powerCabinetB_body": {
+     "kind": "paint",
+     "parent": "powerCabinetB",
+     "material": "fac_paint"
+    },
+    "powerCabinetB_led": {
+     "kind": "glow",
+     "parent": "powerCabinetB",
+     "material": "glow_status"
+    },
+    "powerCabinetB_decal": {
+     "kind": "decal",
+     "parent": "powerCabinetB",
+     "material": "decal_atlas"
+    },
+    "powerCabinetB_glow": {
+     "kind": "glow",
+     "parent": "powerCabinetB",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "biến thể B của powerCabinet; cửa +Y (vào sân khi đặt bằng along())"
+   ]
+  },
+  "tetrapod": {
+   "label": "Khối Chắn Sóng Bốn Chân",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 0.7,
+    "d": 0.7,
+    "h": 0.6
+   },
+   "root": "tetrapod",
+   "lod1": "tetrapod_LOD1",
+   "tris": {
+    "lod0": 85,
+    "lod1": 42
+   },
+   "budget": {
+    "lod0": 140,
+    "lod1": 44
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "tetrapod_body": {
+     "kind": "paint",
+     "parent": "tetrapod",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "khối chắn sóng; gốc ở tâm, đặt chìm nửa trong nước"
+   ]
+  },
+  "warehouseHall": {
+   "label": "Nhà Xưởng Cảng",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 9.6,
+    "d": 5.6,
+    "h": 3.6
+   },
+   "root": "warehouseHall",
+   "lod1": "warehouseHall_LOD1",
+   "tris": {
+    "lod0": 1642,
+    "lod1": 410
+   },
+   "budget": {
+    "lod0": 1900,
+    "lod1": 420
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "warehouseHall_body": {
+     "kind": "paint",
+     "parent": "warehouseHall",
+     "material": "fac_paint"
+    },
+    "warehouseHall_decal": {
+     "kind": "decal",
+     "parent": "warehouseHall",
+     "material": "decal_atlas"
+    },
+    "warehouseHall_led": {
+     "kind": "glow",
+     "parent": "warehouseHall",
+     "material": "glow_status"
+    },
+    "warehouseHall_glow": {
+     "kind": "glow",
+     "parent": "warehouseHall",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "nhà xưởng hậu cảnh; mặt chính +Y"
+   ]
+  },
+  "gantryCraneXL": {
+   "label": "Cẩu Giàn Cảng Lớn",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 11.5,
+    "d": 5.2,
+    "h": 9.6
+   },
+   "root": "gantryCraneXL",
+   "lod1": "gantryCraneXL_LOD1",
+   "tris": {
+    "lod0": 1254,
+    "lod1": 495
+   },
+   "budget": {
+    "lod0": 2400,
+    "lod1": 520
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "gantryCraneXL_body": {
+     "kind": "paint",
+     "parent": "gantryCraneXL",
+     "material": "fac_paint"
+    },
+    "gantryCraneXL_decal": {
+     "kind": "decal",
+     "parent": "gantryCraneXL",
+     "material": "decal_atlas"
+    },
+    "gantryCraneXL_led": {
+     "kind": "glow",
+     "parent": "gantryCraneXL",
+     "material": "glow_status"
+    },
+    "gantryCraneXL_glow": {
+     "kind": "glow",
+     "parent": "gantryCraneXL",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "cẩu giàn hậu cảnh; cần vươn +X (ra biển)"
+   ]
+  },
+  "siloCluster": {
+   "label": "Cụm Si-lô",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 4.6,
+    "d": 4.6,
+    "h": 8.2
+   },
+   "root": "siloCluster",
+   "lod1": "siloCluster_LOD1",
+   "tris": {
+    "lod0": 1668,
+    "lod1": 414
+   },
+   "budget": {
+    "lod0": 2000,
+    "lod1": 420
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "siloCluster_body": {
+     "kind": "paint",
+     "parent": "siloCluster",
+     "material": "fac_paint"
+    },
+    "siloCluster_led": {
+     "kind": "glow",
+     "parent": "siloCluster",
+     "material": "glow_status"
+    },
+    "siloCluster_glow": {
+     "kind": "glow",
+     "parent": "siloCluster",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "cụm si-lô hậu cảnh"
+   ]
+  },
+  "coolingTower": {
+   "label": "Tháp Làm Mát",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 5.2,
+    "d": 5.2,
+    "h": 6.2
+   },
+   "root": "coolingTower",
+   "lod1": "coolingTower_LOD1",
+   "tris": {
+    "lod0": 730,
+    "lod1": 244
+   },
+   "budget": {
+    "lod0": 900,
+    "lod1": 260
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "coolingTower_body": {
+     "kind": "paint",
+     "parent": "coolingTower",
+     "material": "fac_paint"
+    },
+    "coolingTower_glow": {
+     "kind": "glow",
+     "parent": "coolingTower",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "tháp làm mát hậu cảnh"
+   ]
+  },
+  "centralTower": {
+   "label": "Tháp Điều Phối",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 3.4,
+    "d": 3.4,
+    "h": 12.5
+   },
+   "root": "centralTower",
+   "lod1": "centralTower_LOD1",
+   "tris": {
+    "lod0": 792,
+    "lod1": 348
+   },
+   "budget": {
+    "lod0": 1500,
+    "lod1": 360
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "centralTower_body": {
+     "kind": "paint",
+     "parent": "centralTower",
+     "material": "fac_paint"
+    },
+    "centralTower_led": {
+     "kind": "glow",
+     "parent": "centralTower",
+     "material": "glow_status"
+    },
+    "centralTower_glow": {
+     "kind": "glow",
+     "parent": "centralTower",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "tháp điều phối hậu cảnh (mốc chân trời)"
    ]
   }
  },
