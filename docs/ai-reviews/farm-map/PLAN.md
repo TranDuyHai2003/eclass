@@ -134,3 +134,82 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 | F4+ | Nghề Sống, Đồi Bốn Mùa, Rạn San Hô, Xưởng Cối Gió, Lượn Gió, Sổ Nông Học, lễ hội còn lại | |
 
 Bắt đầu sau khi người dùng duyệt PLAN này. Tối đa 3 agent cùng lúc, việc độc lập; việc nặng chạy trên server 99.
+
+## F0 — cảnh mẫu khoá phong cách (30/11, đã dựng)
+
+Chuẩn: hình khối 3D sạch kiểu *Rune Factory: Guardians of Azuma* + không khí / màu đồng quê kiểu phim Ghibli — art bible
+`.claude/skills/farm-ghibli-look/SKILL.md`. Chỉ học nguyên tắc; mọi thiết kế nguyên bản (không torii, không cối gió Hà Lan,
+không nhân vật / sinh vật / công trình nhận diện của hai hãng).
+
+**Vào cảnh (bản dev):** `window.__go("farm")` — chưa có cổng ở Quảng trường. **Máy quay:** mặc định góc thứ ba (Player + máy quay
+sẵn có). **Tab** / nút lưới = chế độ quy hoạch: 2.5D chéo 44–50° theo khu (ruộng 50°, nhà 46°, làng 44°), Q / E hoặc nút xoay
+nấc 90°, lăn chuột / chụm = zoom đổi cả khoảng cách lẫn góc (30–58°), điện thoại dọc FOV 52°. **Con trỏ ô:** ô lưới 1 m trước
+mặt nhân vật sáng viền (vàng = có cây, trắng = ô trống trồng được); điện thoại / đứng lệch: ô có cây gần nhất ≤ 1,2 m; quy hoạch
+hiện thêm lưới 7 × 7 mờ; F = xem trạng thái ô (logic trồng / tưới / thu để F1).
+
+### Đã dựng
+| Phần | Nội dung | File |
+|---|---|---|
+| Bố cục | 3 bậc ruộng (0 / 0,9 / 1,8 m) với tường đá xếp + bậc đá; kênh chảy qua hai khe tường thành thác rồi vào ao; ruộng mạ bậc trên; ruộng rào 3 luống × 12 ô (mỗi luống đủ 5 giai đoạn + héo + chết, nối dài bằng cây khoẻ); nhà nông, cối gió khung gỗ, kho thóc mái rơm; góc làng (cổng gỗ có mái, 2 sạp mái vải, cột đèn); cầu; đồi + rừng bao quanh; ~70 khóm hoa dại / bụi rải theo hạt giống | `lib/world/farm/farmLayout.ts` |
+| Model | 49 model bmesh, AO nướng Cycles vào COLOR_0, alpha = trọng số lay gió, pháp tuyến tán kéo về tâm tán; 51,6k tam giác, 1,09 MB sau meshopt `--lit` | `scripts/farm-kit.py` → `public/world/farm/farm_kit.glb` (+ `.json`) |
+| Vẽ | gộp theo ô 24 m: lưới đổ bóng / không đổ bóng (tường, mạ, đá, bậc) / chi tiết nhỏ tắt khi xa > 42 m / đèn lồng; luống dựng lại từ danh sách ô (F1 dùng tiếp); cánh cối gió quay; toon 3 bậc mềm (mép 0,08 + light-wrap 0,15) + viền sáng trời (richToon) + viền mực màu; bóng đệm (chỉ vẽ lại khi nhân vật dịch chuyển) | `components/world/scene/farm/*` |
+| Trời / nước / cỏ / đất | trời vẽ shader vẽ SAU vật đục (chỉ tốn ở điểm ảnh trời): 9 cụm mây tích × 6 khối, sáng hai tông theo pháp tuyến khối + bụng lam tím + viền nắng, dãy núi xa + biển mây; nước một lưới (ao / kênh / thác / ruộng); cỏ FieldGrass 30k lá sóng gió dùng chung; đất ruộng xới có rãnh; cánh anh đào bay (tắt khi giảm chuyển động); sương màu = màu chân trời | `farmFx.tsx`, `FarmScene.tsx` |
+| Mùa / giờ | Xuân (chốt) + khung Hè / Thu / Đông bằng LUT dải sắc 32³ (cùng miền với LUT nhà máy) + giờ vàng; nút chọn mùa / giờ chỉ ở bản dev | `lib/world/farm/farmSeasons.ts`, `farmLut.ts` |
+
+### Bảng màu Xuân (sRGB)
+| Vai trò | Sáng | Giờ vàng |
+|---|---|---|
+| Trời thiên đỉnh → chân trời | `#3E8FD6` → `#BFE3F5` | `#5B86C9` → `#F7D9A6` |
+| Mây thân / bụng / viền | `#FFFFFF` / `#B9C3E3` / `#FFF1C9` | `#FFF4E2` / `#C7A9C9` / `#FFC870` |
+| Cỏ (đất vẽ tay: trũng → giữa → nắng → khô) | `#4F8A68` `#76AC52` `#A3CC6C` `#9AA654` | ấm hơn qua LUT |
+| Lá cây (model) | `#A9D86E` `#7FBF4F` `#5E9E45` `#3F7A3F` | |
+| Anh đào | `#FFC9DD` `#F59EBF` `#CF6F99` | |
+| Đất ruộng / rãnh | `#9A6A45` / `#7A5236` | |
+| Gỗ mật ong / khung sẫm | `#C8955B` / `#6B4A33` | |
+| Ngói chàm / sống mái | `#4E6A9E` / `#3A4F7A` | |
+| Vữa / giấy | `#F3EBDD` / `#FBF5E6` | |
+| Hoa | `#FFFDF4` `#F7DE7A` `#F6B8C8` `#A8D4F2` | |
+| Nắng / trời bán cầu / nảy đất | `#FFF1D6` / `#D4E8FF` / `#8FBF6A` | `#FFD29A` / `#C6D0EE` / `#A9B86A` |
+| Bóng (dải toon, nhân) | (0,66 0,68 0,86) — lam tím, không đen | (0,68 0,64 0,84) |
+| Nước nông / sâu | `#8FD6C8` / `#3F8FA8` | `#9FD2C4` / `#3A7FA8` |
+
+### Số đo (`__perf(5000)` sau khi nóng; laptop iGPU, Chrome headless, ANGLE d3d11 — chưa đo điện thoại thật)
+| Bậc / góc | GPU trung vị / p95 (ms) | CPU p95 | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| mid 1536×800 · A góc thứ ba tầm mắt | 15,5 / 17,4 | 18,5 | 95 | 621k |
+| mid · C quy hoạch | 14,8 / 15,8 | 19,3 | 85 | 575k |
+| high · A / C | 20,8 / 23,1 · 19,4 / 21,4 | 24 | 92 / 85 | 693k / 650k |
+| điện thoại dọc 390×844 (low, DPR 2) · góc thứ ba / quy hoạch | 4,0 / 5,1 · 3,8 / 4,5 | 8,3 | 65 / 63 | 415k / 353k |
+| *đối chứng:* Bờ Sóng, mid, cùng máy | 15,0 / 16,2 | — | 97 | 336k |
+
+Lệnh vẽ đạt (mid ≤ 120, điện thoại ≤ 80). GPU mid **chưa đạt 12 ms** nhưng ngang Bờ Sóng trên cùng máy: phần lớn là chuỗi hậu kỳ
+chung (20 lượt vẽ / khung: bloom, SMAA, viền mực, SceneAtmos) — tắt lần lượt từng nhóm của cảnh chỉ bớt ≈ 1–3 ms / nhóm (địa
+hình vẽ tay ≈ 2–3, bộ kit + lượt bóng ≈ 2–3, trời ≈ 0,3–2,4 theo diện tích trời lộ ra). Đã làm: trời vẽ sau vật đục + bỏ qua cụm
+mây ngoài phương vị, tách lưới không đổ bóng, bóng đệm, chi tiết nhỏ tắt khi xa, bớt cỏ / cây đồi / hoa.
+
+### Ảnh (`docs/ai-reviews/farm-map/shots/`)
+- quy trình art bible §11, máy tính mid: `f0-mid-{A,B,C,C90,Daway,Dsun}-{morning,golden}.jpg` (A = tầm mắt lên bậc ruộng, B = dưới
+  tán cạnh ao ngược nắng, C = quy hoạch trên ruộng + xoay 90°, D = điểm cao nhìn dọc chân trời quay lưng / hướng nắng);
+- máy tính high: `f0-high-{A,C}-morning.jpg`; điện thoại dọc: `f0-phone-{tp-village,tp-field,tp-sky,tp-golden,plan-field,plan-golden}.jpg`;
+- render Cycles từng mẫu: `f0-sheet-{buildings,village,nature,terrain}.jpg`; tờ cây trồng 3 loại × (5 giai đoạn + héo + chết): `f0-sheet-crops.jpg`.
+
+### Checklist khoá phong cách (art bible §11, chấm 0–2 trên ảnh trong game) — **14 / 20, CHƯA ĐẠT (cần ≥ 16)**
+| # | Tiêu chí | Điểm | Nhận xét |
+|---:|---|:-:|---|
+| 1 | Mây tích lớn, bụng lam tím, viền nắng, khớp chân trời | 1 | có tháp mây + viền vàng, bụng tím rõ ở giờ vàng; buổi sáng mây còn dạng bông tròn phẳng, ít khối lởm chởm — nên chuyển sang thẻ mây impostor fbm (§4) |
+| 2 | Mặt sáng ấm, bóng lam tím, có chi tiết dưới mái | 1 | dải toon bóng lam tím; bóng đổ trên cỏ vẫn ngả lục sẫm (ánh nảy lục từ bán cầu) |
+| 3 | Ba lớp đọc được khi ảnh xám, đồi xa nhạt + lạnh | 2 | sương màu chân trời, đồi xa lam nhạt rõ ở A / D |
+| 4 | Cỏ sóng gió thành đợt, cắt mượt, giảm chuyển động yên | 1 | FieldGrass có sóng lan theo hướng gió; chưa quay clip 8–12 s để xác nhận; cánh hoa tắt khi giảm chuyển động |
+| 5 | 3–4 sắc lục + mảng ô liu / lục lam, đất ↔ cỏ khớp | 1 | đất vẽ tay 4 tông cùng hàm với lá cỏ; mảng ô liu / lục lam còn nhạt, cỏ gần hơi đồng màu |
+| 6 | Bão hoà diện rộng ≤ 0,65, điểm nhấn nhỏ | 2 | lục đã hạ (dải LUT 0,84), điểm nhấn là hoa / đèn / cà chua / mái sạp |
+| 7 | Mái, gỗ, cối gió phương Đông nguyên bản, đọc theo bóng dáng | 2 | mái ngói cong có đầu ngói + viền vữa, nhà hiên gỗ, kho mái rơm, cối gió khung gỗ phên tre, cổng có mái (không torii) |
+| 8 | Tán cây khối mềm, mép lởm chởm, rõ loài | 1 | mảng lượn răng cưa + pháp tuyến kéo tâm; ở cận cảnh vẫn lộ mặt phẳng / góc cạnh |
+| 9 | 5 giai đoạn, héo, chết, đất khô / ẩm rõ ở quy hoạch | 2 | C / C90 / phone-plan: đủ 7 trạng thái từng luống, đất ẩm sẫm vs khô, con trỏ ô + lưới |
+| 10 | Điện thoại: ô đọc được, ≤ 80 lệnh vẽ, p95 đạt, giảm chuyển động | 1 | 63–65 lệnh vẽ, ô đọc rõ ở dọc; GPU chỉ đo trên laptop giả lập điện thoại, chưa có máy thật / đo nóng 15–20 phút |
+
+### Chưa đạt / việc tiếp (F0.1 trước khi làm hàng loạt)
+1. Mây: thẻ impostor fbm có lỗ hổng + nhiều tầng (art bible §4), bụng tím cả buổi sáng (+1 tiêu chí 1).
+2. Bóng: thay ánh nảy lục của bán cầu bằng sắc lam tím ở vùng bóng (tách tông bóng mạnh hơn / Gooch lạnh → ấm) (+1 tiêu chí 2).
+3. Cỏ: mảng ô liu / lục lam rõ hơn theo nhiễu thế giới + quay clip sóng gió (+1 tiêu chí 4–5).
+4. Tán: LOD1 + chia nhỏ mảng ở cận cảnh để hết lộ mặt phẳng; nhà nông đang 8,1k tam giác (ngân sách 6k) — giảm thêm.
+5. Đo GPU p95 trên điện thoại thật + laptop có GPU tham chiếu; nếu mid vẫn > 12 ms thì hạ bậc hậu kỳ chung (việc chung, không riêng map).

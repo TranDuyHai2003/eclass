@@ -109,6 +109,12 @@ const LOOKS: Partial<Record<SceneId, SceneLook>> = {
     fog: { sun: [-0.62, 0.7, 0.34], away: "#c3d8de", sunward: "#ffe2bd", sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5 },
     grade: { shadow: [0.95, 0.98, 1.05], high: [1.035, 1.0, 0.955], lift: [0.002, 0.004, 0.007], vibrance: 0.1, contrast: 0.06 },
   },
+  // Làng Bến Mây (F0 · Xuân): nắng trong buổi sáng, sương lam sữa ở chân đồi; FarmScene ghi đè theo mùa (+ LUT ở bậc ≥ mid) qua ATMOS
+  // (lib/world/farm/farmSeasons.ts — một nguồn màu cho đèn, trời, nước, sương)
+  farm: {
+    fog: { sun: [-0.42, 0.78, 0.46], away: "#bcd8ee", sunward: "#ffe6c6", sunPow: 5, start: 30, density: 0.0095, y0: -0.5, height: 9, max: 0.55 },
+    grade: { shadow: [0.93, 0.96, 1.08], high: [1.04, 1.0, 0.955], lift: [0.004, 0.005, 0.012], vibrance: 0.14, contrast: 0.06 },
+  },
   // Hầm Bổ đề
   vault: { grade: { shadow: [0.92, 0.95, 1.1], high: [1.05, 1.0, 0.93], lift: [0.004, 0.004, 0.012], vibrance: 0.1, contrast: 0.08 } },
 };
