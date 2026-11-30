@@ -297,3 +297,10 @@
 @media (max-height: 500px), (orientation: portrait) and (max-width: 640px) {
   .w-root:has(.w-fc) .w-qtoast:nth-last-child(n + 3) { display: none; }
 }
+
+/* dòng mục tiêu: chữ + nút thu gọn một hàng, các chip (Dự đoán / Hướng / bàn thử / Bài Sâu) xếp hàng riêng có khe — trước: chip
+   inline cao hơn dòng chữ, chip "Hướng: …" đè chip "Dự đoán trước khi chấm" (báo từ B4) */
+.w-fc .w-fc__goal { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
+.w-fc .w-fc__goal > .w-fc__goaltxt { flex: 1 1 calc(100% - 40px); min-width: 0; }
+.w-fc .w-fc__goal > .w-fc__goaltog { order: 2; float: none; flex: none; align-self: flex-start; margin: 0 !important; }
+.w-fc .w-fc__goal > :not(.w-fc__goaltxt):not(.w-fc__goaltog) { order: 3; margin: 0 !important; max-width: 100%; }

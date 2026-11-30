@@ -240,9 +240,11 @@ export function Coach({ lang }: { lang: Lang }) {
       if (!hide) {
         const obs: { r: DOMRect; toast: boolean }[] = [];
         for (const o of document.querySelectorAll<HTMLElement>(COACH_AVOID)) {
-          if (tEl && tEl.contains(o)) continue;
+          if (tEl && (tEl.contains(o) || (o.contains(tEl) && o.matches(".w-fc__card--info")))) continue;
           const r = o.getBoundingClientRect();
-          if (r.width > 0 && r.height > 0 && getComputedStyle(o).visibility !== "hidden") obs.push({ r, toast: o.classList.contains("w-qtoast") });
+          // toast / thẻ công trình đang mở = việc người chơi đang xem → không né được thì thẻ hướng dẫn nhường (báo từ B4: che thẻ công
+          // trình trên điện thoại ngang)
+          if (r.width > 0 && r.height > 0 && getComputedStyle(o).visibility !== "hidden") obs.push({ r, toast: o.matches(".w-qtoast, .w-fc__card--info") });
         }
         const ovl = (l: number, t: number, r: DOMRect) => Math.max(0, Math.min(l + cw, r.right + 6) - Math.max(l, r.left - 6)) * Math.max(0, Math.min(t + ch, r.bottom + 6) - Math.max(t, r.top - 6));
         const cost = (l: number, t: number) => obs.reduce((a, o) => a + ovl(l, t, o.r), 0);
@@ -259,7 +261,7 @@ export function Coach({ lang }: { lang: Lang }) {
             left = best.l;
             top = best.t;
           }
-          // vẫn đè thông báo (toast — chỉ hiện vài giây): nhường thông báo, thẻ hướng dẫn tạm ẩn
+          // vẫn đè thông báo (toast — vài giây) / thẻ công trình: nhường, thẻ hướng dẫn tạm ẩn
           if (obs.some((o) => o.toast && ovl(left, top, o.r) > 0)) hide = true;
         }
       }
