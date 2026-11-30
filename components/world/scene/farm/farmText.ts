@@ -5,9 +5,9 @@
 import type { CropId, Tool } from "@/lib/world/farm/farmSim";
 
 export const CROP_TEXT: Record<CropId, { vi: string; en: string; tipVi: string; tipEn: string }> = {
-  radish: { vi: "Củ cải", en: "Radish", tipVi: "Chín nhanh, hợp người mới", tipEn: "Quick to grow, great for beginners" },
-  cabbage: { vi: "Bắp cải", en: "Cabbage", tipVi: "Lâu chín nhưng bán được giá", tipEn: "Slow to grow but sells well" },
-  tomato: { vi: "Cà chua", en: "Tomato", tipVi: "Hái xong lại ra lứa mới", tipEn: "Keeps fruiting after each harvest" },
+  radish: { vi: "Củ cải", en: "Radish", tipVi: "Mau chín, hợp người mới", tipEn: "Quick to grow, great for beginners" },
+  cabbage: { vi: "Bắp cải", en: "Cabbage", tipVi: "Lâu chín, bán được giá", tipEn: "Slow to grow but sells well" },
+  tomato: { vi: "Cà chua", en: "Tomato", tipVi: "Hái xong, cây lại ra quả", tipEn: "Keeps fruiting after each harvest" },
 };
 export const cropName = (id: CropId) => CROP_TEXT[id];
 

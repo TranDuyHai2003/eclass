@@ -88,20 +88,20 @@ function handleEvents(ev: SimEvent[]) {
   }
   if (die) {
     const n = cropName(die.id);
-    if (die.cause === "season") farmToast(`${n.vi} không hợp mùa mới nên đã chết. Nhổ đi để ủ phân nhé.`, `The new season was too much for your ${n.en.toLowerCase()}. Pull it up for compost.`, "bad", "skull");
-    else farmToast(`Một cây ${n.vi.toLowerCase()} đã chết khô. Nhổ đi để ủ phân.`, `A ${n.en.toLowerCase()} plant dried out and died. Pull it up for compost.`, "bad", "skull");
+    if (die.cause === "season") farmToast(`${n.vi} chết vì không hợp mùa mới. Em nhổ để ủ phân nhé.`, `The new season was too much for your ${n.en.toLowerCase()}. Pull it up for compost.`, "bad", "skull");
+    else farmToast(`Một cây ${n.vi.toLowerCase()} đã chết khô. Nhổ để ủ phân nhé.`, `A ${n.en.toLowerCase()} plant dried out and died. Pull it up for compost.`, "bad", "skull");
     sfx.miss();
   } else if (wilt) {
     const n = cropName(wilt);
-    farmToast(`${n.vi} đang héo! Tưới ngay thì vẫn cứu được.`, `Your ${n.en.toLowerCase()} is wilting! Water it now to save it.`, "warn", "wilt");
+    farmToast(`${n.vi} đang héo. Tưới ngay để cứu cây nhé.`, `Your ${n.en.toLowerCase()} is wilting! Water it now to save it.`, "warn", "wilt");
     sfx.ping("warn");
   } else if (ripe) {
     const n = cropName(ripe);
-    farmToast(`${n.vi} đã chín, thu hoạch được rồi!`, `Your ${n.en.toLowerCase()} is ripe and ready to harvest!`, "good", "ripe");
+    farmToast(`${n.vi} chín rồi, thu hoạch thôi!`, `Your ${n.en.toLowerCase()} is ripe and ready to harvest!`, "good", "ripe");
     sfx.chime(1);
   } else if (dry && performance.now() - lastDryToast > 40000) {
     lastDryToast = performance.now();
-    farmToast("Đất đã khô, cây ngừng lớn. Tưới thêm nước nhé.", "The soil is dry, so your plants stopped growing. Time to water.", "info", "drop");
+    farmToast("Đất khô, cây ngừng lớn. Em tưới thêm nhé.", "The soil is dry, so your plants stopped growing. Time to water.", "info", "drop");
   }
 }
 
@@ -152,11 +152,11 @@ export function FarmLoop() {
       // nhắc giờ ngủ (công bằng: báo trước 2 lần rồi mới ngất)
       if (LOOP.late < 1 && s.min >= LATE) {
         LOOP.late = 1;
-        farmToast("Đã 22 giờ. Về nhà ngủ để mai đủ sức làm đồng.", "It's 10 PM. Head home and sleep so you'll have energy tomorrow.", "info", "moon");
+        farmToast("22 giờ rồi. Về nhà ngủ cho mai đủ sức làm đồng.", "It's 10 PM. Head home and sleep so you'll have energy tomorrow.", "info", "moon");
       }
       if (LOOP.late < 2 && s.min >= 24 * 60) {
         LOOP.late = 2;
-        farmToast("Nửa đêm rồi! Thức quá 2 giờ sáng là em sẽ ngất.", "It's midnight! Stay up past 2 AM and you'll pass out.", "warn", "moon");
+        farmToast("Nửa đêm rồi. Còn thức lúc 2 giờ sáng, em sẽ ngất.", "It's midnight! Stay up past 2 AM and you'll pass out.", "warn", "moon");
       }
       if (mustFaint(s)) faint();
       syncFarm(ev.length > 0);
@@ -251,7 +251,7 @@ export function actionLabel(p: Plan, vi: boolean): string {
     case "harvest":
       return vi ? "Thu hoạch" : "Harvest";
     case "pull":
-      return vi ? "Nhổ cây khô" : "Pull dead plant";
+      return vi ? "Nhổ cây chết" : "Pull dead plant";
     case "fert":
       return vi ? "Bón phân ủ" : "Add compost";
     case "refill":
@@ -264,25 +264,25 @@ export function actionLabel(p: Plan, vi: boolean): string {
 export function whyText(p: Plan): [string, string, "stamina" | "can" | "seed" | "other"] {
   switch (p.why) {
     case "stamina":
-      return ["Hết sức rồi. Ăn chút nông sản trong giỏ hoặc về nhà ngủ.", "You're out of energy. Eat something from your basket or go to sleep.", "stamina"];
+      return ["Hết sức rồi. Ăn rau củ trong giỏ hoặc về nhà ngủ nhé.", "You're out of energy. Eat something from your basket or go to sleep.", "stamina"];
     case "empty-can":
-      return ["Bình tưới hết nước. Ra ao hoặc kênh múc thêm.", "Your watering can is empty. Refill it at the pond or the stream.", "can"];
+      return ["Bình hết nước rồi. Ra ao hay kênh múc thêm.", "Your watering can is empty. Refill it at the pond or the stream.", "can"];
     case "full-can":
-      return ["Bình tưới đã đầy.", "Your watering can is already full.", "can"];
+      return ["Bình tưới đầy rồi.", "Your watering can is already full.", "can"];
     case "no-seed":
-      return ["Hết hạt loại này. Mua thêm ở sạp Cô Lam.", "You're out of these seeds. Buy more at Lam's stall.", "seed"];
+      return ["Hết loại hạt này. Mua thêm ở Sạp Cô Lam.", "You're out of these seeds. Buy more at Lam's stall.", "seed"];
     case "tilled":
-      return ["Ô này đã xới rồi. Đổi sang túi hạt để gieo.", "This plot is already tilled. Switch to seeds to plant.", "other"];
+      return ["Ô này xới rồi. Chọn túi hạt để gieo nhé.", "This plot is already tilled. Switch to seeds to plant.", "other"];
     case "planted":
-      return ["Ô này đã có cây.", "Something is already growing here.", "other"];
+      return ["Ô này có cây rồi.", "Something is already growing here.", "other"];
     case "untilled":
-      return ["Phải cuốc đất trước đã.", "Till the soil first.", "other"];
+      return ["Em cuốc đất trước nhé.", "Till the soil first.", "other"];
     case "not-ready":
-      return ["Cây chưa chín. Nhớ tưới đều mỗi ngày.", "Not ripe yet. Keep watering it every day.", "other"];
+      return ["Cây chưa chín. Nhớ tưới mỗi ngày nhé.", "Not ripe yet. Keep watering it every day.", "other"];
     case "wilted-wait":
-      return ["Cây đang héo, cần tưới gấp.", "This plant is wilting and needs water now.", "can"];
+      return ["Cây đang héo. Tưới ngay nhé.", "This plant is wilting and needs water now.", "can"];
     case "no-compost":
-      return ["Chưa có phân ủ. Nhổ cây khô để ủ phân.", "No compost yet. Pull up dead plants to make some.", "other"];
+      return ["Chưa có phân ủ. Nhổ cây chết để ủ phân.", "No compost yet. Pull up dead plants to make some.", "other"];
     default:
       return ["Không làm được ở đây.", "Nothing to do here.", "other"];
   }
@@ -311,8 +311,8 @@ export function doUse() {
   const vi = lang() === "vi";
   if (!f) {
     const s = SIM.s;
-    if (s.tool === "can") denyMsg("Đứng trước một ô ruộng để tưới, hoặc ra mép nước để múc.", "Stand facing a plot to water it, or at the water's edge to refill.", "other");
-    else denyMsg("Đứng trước một ô trong ruộng rào để làm đất.", "Stand facing a plot inside the fenced field.", "other");
+    if (s.tool === "can") denyMsg("Đứng trước ô ruộng để tưới hoặc ra mép nước để múc.", "Stand facing a plot to water it, or at the water's edge to refill.", "other");
+    else denyMsg("Đứng trước ô trong ruộng có rào để làm đất.", "Stand facing a plot inside the fenced field.", "other");
     return;
   }
   const { plan, x, z, canTill, refill } = f;
@@ -352,7 +352,7 @@ export function doUse() {
         pushFx({ k: "splash", x, y, z, at: t });
         sfx.splash(0.4);
         if (r.saved) {
-          farmToast("Cứu kịp rồi! Cây tươi lại, nhưng mất 1 sao chất lượng.", "Saved just in time! It perked up, but lost one quality star.", "good", "drop");
+          farmToast("Cứu kịp rồi! Cây tươi lại, chỉ mất 1 sao.", "Saved just in time! It perked up, but lost one quality star.", "good", "drop");
           pushFx({ k: "sparkle", x, y: y + 0.2, z, at: t + 300 });
         }
         break;
@@ -365,7 +365,7 @@ export function doUse() {
           const n = cropName(id);
           const left = daysLeft(SIM.s.day);
           farmToast(
-            `Cẩn thận: ${n.vi.toLowerCase()} cần ${CROP_DEFS[id].days} ngày mới chín, mà mùa này chỉ còn ${left} ngày. Sang mùa mới cây sẽ chết.`,
+            `Cây ${n.vi.toLowerCase()} cần ${CROP_DEFS[id].days} ngày mới chín, mà mùa này chỉ còn ${left} ngày. Cây sẽ chết khi sang mùa.`,
             `Careful: ${n.en.toLowerCase()} needs ${CROP_DEFS[id].days} days to ripen, but only ${left} day${left === 1 ? "" : "s"} are left this season. It will die when the season changes.`,
             "bad",
             "calendar",
@@ -389,7 +389,7 @@ export function doUse() {
         const yaw = useWorld.getState().playerYaw;
         pushFx({ k: "splash", x: p.x + Math.sin(yaw) * 1.0, y: p.y + 0.05, z: p.z + Math.cos(yaw) * 1.0, at: t });
         sfx.splash(0.8);
-        farmToast("Đã múc đầy bình tưới.", "Watering can filled.", "good", "drop");
+        farmToast("Múc đầy bình tưới rồi.", "Watering can filled.", "good", "drop");
         break;
       }
     }

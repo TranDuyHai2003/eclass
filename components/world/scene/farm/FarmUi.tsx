@@ -78,7 +78,7 @@ export function FarmUi() {
       {!panel && (touch ? <TouchPad vi={vi} /> : <Hotbar vi={vi} />)}
       {!panel && <BagFly hudBag={hud.bagN} />}
       <div className="fm-side pointer-events-auto">
-        <button type="button" aria-pressed={plan} aria-label={vi ? "Chế độ quy hoạch (Tab)" : "Planning view (Tab)"} title={vi ? "Quy hoạch (Tab)" : "Plan (Tab)"} className={`fm-round${plan ? " is-on" : ""}`} onClick={() => togglePlan()}>
+        <button type="button" aria-pressed={plan} aria-label={vi ? "Xem ruộng từ trên (Tab)" : "Planning view (Tab)"} title={vi ? "Xem ruộng (Tab)" : "Plan (Tab)"} className={`fm-round${plan ? " is-on" : ""}`} onClick={() => togglePlan()}>
           <Grid3x3 size={20} />
         </button>
         {plan && (
@@ -193,9 +193,9 @@ function TileCard({ vi }: { vi: boolean }) {
   if (c && !c.dead) {
     if (t.wet <= 0) {
       const left = Math.max(0, Math.ceil((c.wilt ? DEAD_AT : WILT_AT) - c.dry));
-      warn = c.wilt ? (vi ? `Chết sau ${left} giờ nếu không tưới` : `Dies in ${left}h without water`) : vi ? `Héo sau ${left} giờ nếu không tưới` : `Wilts in ${left}h without water`;
+      warn = c.wilt ? (vi ? `Không tưới, cây chết sau ${left} giờ` : `Dies in ${left}h without water`) : vi ? `Không tưới, cây héo sau ${left} giờ` : `Wilts in ${left}h without water`;
       tone = c.wilt || left <= 12 ? "bad" : "warn";
-    } else warn = vi ? `Đủ ẩm thêm ${Math.ceil(t.wet * WET_HOURS)} giờ` : `Moist for ${Math.ceil(t.wet * WET_HOURS)}h more`;
+    } else warn = vi ? `Đất còn ẩm ${Math.ceil(t.wet * WET_HOURS)} giờ` : `Moist for ${Math.ceil(t.wet * WET_HOURS)}h more`;
   }
   const st = c ? stageOf(c) : null;
   const n = c ? CROP_TEXT[c.id] : null;
@@ -214,7 +214,7 @@ function TileCard({ vi }: { vi: boolean }) {
           )}
         </span>
         <span className="fm-tile__sub">
-          {c ? (st === "dead" ? (vi ? "Đã chết, nhổ đi để ủ phân" : "Dead, pull it up for compost") : st === "wilt" ? (vi ? "Đang héo" : "Wilting") : st === "5" ? (vi ? "Chín, thu hoạch được" : "Ripe, ready to harvest") : vi ? `Giai đoạn ${st}/5` : `Stage ${st}/5`) : t.fert ? (vi ? "Đã bón phân ủ" : "Composted") : vi ? "Sẵn sàng gieo hạt" : "Ready for seeds"}
+          {c ? (st === "dead" ? (vi ? "Cây chết, nhổ để ủ phân" : "Dead, pull it up for compost") : st === "wilt" ? (vi ? "Đang héo" : "Wilting") : st === "5" ? (vi ? "Đã chín, thu hoạch nhé" : "Ripe, ready to harvest") : vi ? `Giai đoạn ${st}/5` : `Stage ${st}/5`) : t.fert ? (vi ? "Đã bón phân ủ" : "Composted") : vi ? "Gieo hạt được rồi" : "Ready for seeds"}
         </span>
         <span className="fm-tile__wet">
           <span className="fm-meter" aria-hidden="true">
@@ -331,7 +331,7 @@ function TouchPad({ vi }: { vi: boolean }) {
   const C = 2 * Math.PI * R;
   return (
     <div className="fm-pad pointer-events-auto">
-      {(a.label || !a.ok) && <div className={`fm-pad__hint${a.ok ? "" : " is-off"}`}>{a.ok ? a.label : a.why || (vi ? "Đến gần một ô ruộng" : "Walk up to a plot")}</div>}
+      {(a.label || !a.ok) && <div className={`fm-pad__hint${a.ok ? "" : " is-off"}`}>{a.ok ? a.label : a.why || (vi ? "Đến gần ô ruộng" : "Walk up to a plot")}</div>}
       <button
         type="button"
         className={`fm-use${a.ok ? "" : " is-off"}${denyClass("stamina")}`}
@@ -506,7 +506,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
             </button>
           </>
         ) : (
-          <p className="fm-empty">{vi ? "Giỏ còn trống. Thu hoạch rồi quay lại bán nhé!" : "Your basket is empty. Harvest something and come back!"}</p>
+          <p className="fm-empty">{vi ? "Giỏ còn trống. Thu hoạch rồi ghé bán cho cô nhé." : "Your basket is empty. Harvest something and come back!"}</p>
         )
       ) : (
         <div className="fm-grid is-seeds">
@@ -518,7 +518,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
               if (buy(s, id, n)) {
                 sfx.pickup(false);
                 syncFarm(true);
-              } else denyMsg(ok ? "Không đủ xu." : "Hạt này không hợp mùa.", ok ? "Not enough coins." : "Out of season.", "other");
+              } else denyMsg(ok ? "Chưa đủ xu." : "Hạt này trái mùa.", ok ? "Not enough coins." : "Out of season.", "other");
             };
             return (
               <div key={id} className={`fm-seed${ok ? "" : " is-off"}`}>
@@ -595,14 +595,14 @@ function BagPanel({ vi }: { vi: boolean }) {
                     if (g) {
                       sfx.pickup(false);
                       farmToast(`Ngon quá! +${g} sức lực`, `Delicious! +${g} energy`, "good");
-                    } else farmToast("Sức lực đang đầy.", "Your energy is already full.", "info");
+                    } else farmToast("Sức lực đã đầy.", "Your energy is already full.", "info");
                   } else if (i.kind === "seed") {
                     s.seed = i.crop!;
                     s.tool = "seed";
                     sfx.click();
                   } else {
                     s.tool = "hand";
-                    farmToast("Cầm tay không, đứng trước ô đất đã xới rồi bấm để bón phân ủ.", "With empty hands, face a tilled plot and press to add compost.", "info");
+                    farmToast("Để tay không, đứng trước ô đã xới rồi bấm bón phân ủ.", "With empty hands, face a tilled plot and press to add compost.", "info");
                     useFarm.setState({ panel: null });
                   }
                   syncFarm(true);
@@ -618,7 +618,7 @@ function BagPanel({ vi }: { vi: boolean }) {
           })}
         </div>
       ) : (
-        <p className="fm-empty">{vi ? "Giỏ trống trơn." : "Your basket is empty."}</p>
+        <p className="fm-empty">{vi ? "Giỏ còn trống." : "Your basket is empty."}</p>
       )}
     </Panel>
   );
@@ -639,8 +639,8 @@ function SleepPanel({ vi }: { vi: boolean }) {
       }
     >
       <p className="fm-text">
-        {vi ? "Ngủ đến 6 giờ sáng mai. Đêm nay cây vẫn lớn nếu đất còn ẩm. Sáng dậy em sẽ hồi đầy sức." : "Sleep until 6 AM. Your plants keep growing overnight if the soil is still moist. You'll wake up with full energy."}
-        {early && <span className="fm-text__note">{vi ? " Trời còn sớm, ngủ bây giờ là bỏ lỡ phần còn lại của ngày." : " It's still early. Sleeping now skips the rest of today."}</span>}
+        {vi ? "Ngủ tới 6 giờ sáng mai. Đêm nay đất còn ẩm thì cây vẫn lớn. Sáng dậy, em lại đầy sức." : "Sleep until 6 AM. Your plants keep growing overnight if the soil is still moist. You'll wake up with full energy."}
+        {early && <span className="fm-text__note">{vi ? " Trời còn sớm. Ngủ giờ sẽ bỏ qua phần còn lại của ngày." : " It's still early. Sleeping now skips the rest of today."}</span>}
       </p>
       <div className="fm-row">
         <button type="button" className="fm-btn" onClick={close}>
@@ -661,8 +661,8 @@ function DayPanel({ vi }: { vi: boolean }) {
     return [
       { k: "h", ico: <BasketIcon size={22} />, vi: "Thu hoạch", en: "Harvested", v: rep.harvested },
       { k: "e", ico: <CoinIcon size={22} />, vi: "Xu kiếm được", en: "Coins earned", v: rep.earned },
-      { k: "s", ico: <DropIcon size={22} />, vi: "Cây cứu kịp", en: "Plants saved", v: rep.saved },
-      { k: "w", ico: <DropIcon size={22} color="#f29a3a" />, vi: "Cây bị héo", en: "Plants wilted", v: rep.wilted },
+      { k: "s", ico: <DropIcon size={22} />, vi: "Cây được cứu", en: "Plants saved", v: rep.saved },
+      { k: "w", ico: <DropIcon size={22} color="#f29a3a" />, vi: "Cây héo", en: "Plants wilted", v: rep.wilted },
       { k: "d", ico: <CompostIcon />, vi: "Cây chết", en: "Plants died", v: rep.died + rep.seasonDeaths },
     ];
   }, [rep]);
@@ -677,12 +677,12 @@ function DayPanel({ vi }: { vi: boolean }) {
           </div>
         </div>
         <div className="fm-panel__body">
-          {rep.fainted && <p className="fm-alert is-bad">{vi ? "Em thức khuya quá nên ngất đi. Sáng nay chỉ còn 60% sức lực." : "You stayed up too late and passed out. You only have 60% energy this morning."}</p>}
+          {rep.fainted && <p className="fm-alert is-bad">{vi ? "Em thức khuya quá nên ngất. Sáng nay em chỉ còn 60% sức." : "You stayed up too late and passed out. You only have 60% energy this morning."}</p>}
           {rep.newSeason && (
             <p className="fm-alert">
               <SeasonIcon season={rep.newSeason} size={20} />
               {vi ? `Mùa ${SEASON_LOOK[rep.newSeason].name.vi} đã về!` : `${SEASON_LOOK[rep.newSeason].name.en} has arrived!`}
-              {rep.seasonDeaths > 0 && (vi ? ` ${rep.seasonDeaths} cây trái mùa đã chết.` : ` ${rep.seasonDeaths} out-of-season plant${rep.seasonDeaths > 1 ? "s" : ""} died.`)}
+              {rep.seasonDeaths > 0 && (vi ? ` ${rep.seasonDeaths} cây chết vì trái mùa.` : ` ${rep.seasonDeaths} out-of-season plant${rep.seasonDeaths > 1 ? "s" : ""} died.`)}
             </p>
           )}
           <ul className="fm-report">
