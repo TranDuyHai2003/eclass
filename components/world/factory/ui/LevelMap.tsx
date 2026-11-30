@@ -176,7 +176,7 @@ export function LevelMap({ T, lang, onClose }: { T: Tx; lang: Lang; onClose: () 
                       const g = gateOf(id);
                       const n = stars[id] ?? 0;
                       return (
-                        <li key={id} style={{ "--j": j } as CSSProperties}>
+                        <li key={id} className={j % cols === 0 ? "is-rowstart" : ""} style={{ "--j": j } as CSSProperties}>
                           <button
                             type="button"
                             role="option"

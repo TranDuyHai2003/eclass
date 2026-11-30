@@ -33,6 +33,7 @@ export function Hotbar({
   onPick,
   lang,
   label,
+  glow = [],
 }: {
   slots: Slot[];
   tool: Tool;
@@ -44,6 +45,8 @@ export function Hotbar({
   onPick: (t: Tool) => void;
   lang: Lang;
   label: string;
+  /** công cụ vừa mở khoá (Lượt Vui · sự kiện unlock): ô của nó loé sáng */
+  glow?: Tool[];
 }) {
   const vi = lang === "vi";
   const [used, setUsed] = useState<Set<string> | null>(null);
@@ -101,7 +104,7 @@ export function Hotbar({
             key={slot.id}
             type="button"
             data-tools={slot.tools.join(" ")}
-            className={`w-hb__slot ${active ? "is-on" : ""} ${slot.id === "remove" ? "is-rm" : ""} ${multi ? "has-sub" : ""} ${wheel === slot.id ? "is-wheel" : ""}`}
+            className={`w-hb__slot ${active ? "is-on" : ""} ${slot.id === "remove" ? "is-rm" : ""} ${multi ? "has-sub" : ""} ${wheel === slot.id ? "is-wheel" : ""} ${slot.tools.some((t) => glow.includes(t)) ? "is-glow" : ""}`}
             onPointerDown={(e) => {
               if (!multi || e.button > 0) return;
               const h = { t: 0, id: slot.id, fired: false };

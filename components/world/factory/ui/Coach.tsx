@@ -94,7 +94,7 @@ function findUi(key: string): HTMLElement | null {
     const want = key.slice(5).split(",");
     list = [...document.querySelectorAll<HTMLElement>("[data-tools]")].filter((e) => (e.dataset.tools ?? "").split(" ").some((t) => want.includes(t)));
   } else list = [...document.querySelectorAll<HTMLElement>(`[data-tut="${key}"]`)];
-  return list.find((e) => e.getClientRects().length > 0) ?? null;
+  return list.find((e) => e.getClientRects().length > 0 && (e.checkVisibility?.({ visibilityProperty: true }) ?? true)) ?? null;
 }
 
 export function Coach({ lang }: { lang: Lang }) {
@@ -210,11 +210,19 @@ export function Coach({ lang }: { lang: Lang }) {
       top = Math.max(56, Math.min(H - ch - 10, top));
       // màn thấp (điện thoại ngang): đích lớn (thẻ dự đoán…) không chừa chỗ trên / dưới → đặt cạnh bên nếu đủ rộng,
       // không thì ẩn thẻ hướng dẫn (đích đã tự nói việc cần làm) thay vì đè lên nó (UI lượt 2)
-      let hide = false;
-      if (tr && top < tr.bottom - 4 && top + ch > tr.top + 4) {
-        if (tr.left - 20 >= cw) (left = tr.left - cw - 14), (top = Math.max(56, Math.min(H - ch - 10, tr.top)));
-        else if (W - tr.right - 20 >= cw) (left = tr.right + 14), (top = Math.max(56, Math.min(H - ch - 10, tr.top)));
-        else hide = true;
+      // thẻ dự đoán đang mở (ui/QuestCard) và bước này không chỉ vào nó: tạm ẩn (hotbar đang ẩn dưới thẻ, tránh chồng hai hộp thoại)
+      const qc = document.querySelector(".w-qc");
+      const over = !!document.querySelector(".w-lm, .w-term, .w-fc__unl, .w-fc__card--res, .w-sci__panel");
+      const tEl = tg && "ui" in tg ? findUi(tg.ui) : null;
+      // đích HUD đang ẩn (hotbar dưới thẻ kết quả…) → không có gì để chỉ, tạm ẩn
+      let hide = (!!tg && "ui" in tg && !tEl) || (!!qc && !tEl?.closest(".w-qc")) || (over && !tEl?.closest(".w-lm, .w-term, .w-sci__panel, .w-fc__card--res"));
+      if (!hide && tr && top < tr.bottom - 4 && top + ch > tr.top + 4) {
+        const side = tr.left - 20 >= cw ? tr.left - cw - 14 : W - tr.right - 20 >= cw ? tr.right + 14 : null;
+        if (side === null) hide = true;
+        else {
+          left = side;
+          top = Math.max(56, Math.min(H - ch - 10, tr.top));
+        }
       }
       c.style.visibility = hide ? "hidden" : "";
       if (hide) rg.style.display = "none";

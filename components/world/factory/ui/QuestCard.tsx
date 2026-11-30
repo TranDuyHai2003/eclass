@@ -71,7 +71,10 @@ export function QuestCard({ title, q, lang, cur, levelNo, onPick, onLater, T }: 
           {text}
         </p>
         {(clamped || full) && (
-          <button type="button" className="w-qc__more" onClick={() => (setFull((f) => !f), sfx.click())} aria-expanded={full} aria-controls="w-qc-q">
+          <button type="button" className="w-qc__more" onClick={() => {
+              setFull((f) => !f);
+              sfx.click();
+            }} aria-expanded={full} aria-controls="w-qc-q">
             {full ? T("◂ Chọn đáp án", "◂ Back to answers") : T("Xem đề đầy đủ ▸", "Full question ▸")}
           </button>
         )}

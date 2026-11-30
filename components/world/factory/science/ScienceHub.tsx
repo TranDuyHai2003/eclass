@@ -81,7 +81,7 @@ export function ScienceHub({ lang, onClose }: { lang: Lang; onClose: () => void 
           </button>
         ))}
       </nav>
-      <div className="w-sci__body">
+      <div className="w-sci__body" data-scroll-ok>
         {tab === "quests" ? quest && QUEST_BY_ID.get(quest) ? <QuestView q={QUEST_BY_ID.get(quest)!} lang={lang} /> : <QuestList lang={lang} /> : tab === "lab" ? <LabList lang={lang} /> : tab === "tree" ? <TreeView lang={lang} /> : <NotesView lang={lang} />}
       </div>
     </div>

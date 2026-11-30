@@ -66,8 +66,14 @@ function auditInPage(rootSel) {
       const cs = getComputedStyle(p);
       if (clipping(cs)) {
         const q = p.getBoundingClientRect();
-        if (cs.overflowX !== "visible") (L = Math.max(L, q.left)), (R = Math.min(R, q.right));
-        if (cs.overflowY !== "visible") (T = Math.max(T, q.top)), (B = Math.min(B, q.bottom));
+        if (cs.overflowX !== "visible") {
+          L = Math.max(L, q.left);
+          R = Math.min(R, q.right);
+        }
+        if (cs.overflowY !== "visible") {
+          T = Math.max(T, q.top);
+          B = Math.min(B, q.bottom);
+        }
       }
     }
     return { L, T, R, B, empty: R - L < 1 || B - T < 1 };
@@ -140,7 +146,7 @@ const PRESETS = {
     url: "/world/preview",
     root: ".w-fc, .w-qtoasts",
     // trước khi trang chạy: cảnh cuối = nhà máy, bỏ hướng dẫn chung của thế giới
-    prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = 'factory'; v.tutDone = true; v.guide = false; localStorage.setItem(k, JSON.stringify(v)); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu');`,
+    prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = 'factory'; v.tutDone = true; v.guide = false; localStorage.setItem(k, JSON.stringify(v)); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu'); document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'nextjs-portal{display:none!important}'; document.head.appendChild(st); });`,
     // màn mở đầu: bấm "Tiếp tục ở Bến B…" (true khi đã bấm)
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
@@ -158,15 +164,22 @@ const PRESETS = {
         picker: lvl(1) + ` F.useFactory.setState({ predictOpen: false }); document.querySelector('.w-fc__lvl')?.click();`,
         // thẻ công trình nổi: chọn máy (không khoá) đầu tiên
         info: lvl(8) + ` F.useFactory.setState({ predictOpen: false }); const e = [...F.live.byId.values()].find(e => e.kind === 4) ?? [...F.live.byId.values()][0]; if (!e) return 'no ent'; F.useFactory.setState({ selected: e.id });`,
-        glass: lvl(8) + ` F.useFactory.setState({ predictOpen: false }); const e = [...F.live.byId.values()].find(e => e.kind === 4) ?? [...F.live.byId.values()][0]; F.useFactory.setState({ selected: e.id }); await new Promise(r => setTimeout(r, 400)); const b = document.querySelector('.w-sci__open button'); if (!b) return 'no glass btn'; b.click();`,
+        // hộp kính: thử lần lượt công trình tới khi thẻ có nút mở hộp kính
+        glass: lvl(1) + ` F.useFactory.setState({ predictOpen: false }); let b = null; for (const e of F.live.byId.values()) { F.useFactory.setState({ selected: e.id }); await new Promise(r => setTimeout(r, 150)); b = document.querySelector('.w-sci__open button'); if (b) break; } if (!b) return 'no glass btn'; b.click();`,
         res1: lvl(1) + ` F.useFactory.setState({ phase: 'result', predict: '12', result: { v: { pass: true, star3: false, lines: [{ vi: 'Bến nhận 12 kiện/phút — đúng nhịp nguồn', en: 'The dock got 12 crates/min — matching the source' }, { vi: 'Băng thông suốt, không ô nào tắc', en: 'The belt flows, no jammed tiles' }] }, m: {}, stars: 2, predictedRight: true } });`,
         res8: lvl(8) + ` const s = F.specOf(F.ORDER[7]); F.useFactory.setState({ predictOpen: false, predict: s.predict.answer }); F.issue(s.refs[0].layout, { atomic: true }); await new Promise(r => setTimeout(r, 800)); F.startMeasure();
           for (let i = 0; i < 120 && F.useFactory.getState().phase !== 'result'; i++) await new Promise(r => setTimeout(r, 250));
-          if (F.useFactory.getState().phase !== 'result') return 'no result';`,
+          if (F.useFactory.getState().phase !== 'result') return 'no result';
+          for (let i = 0; i < 40 && F.out.getState().cine; i++) await new Promise(r => setTimeout(r, 200));`,
+        // trong lúc cinematic hoàn thành màn: dải ĐẠT + sao
+        cine: lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ cine: true }); F.emit({ k: 'cine-start', stars: 3, dur: 2.8, level: F.ORDER[7] }); F.emit({ k: 'cine-star', i: 0, of: 3 }); F.emit({ k: 'cine-star', i: 1, of: 3 }); F.useFactory.setState({ phase: 'result' });`,
         // đang cầm công cụ: chip hướng + dải cấu hình bộ chia
         build: lvl(8) + ` F.useFactory.setState({ predictOpen: false, tool: 'split' });`,
         world: `const F = window.__factory; if (F.useFactory.getState().level !== F.WORLD_ID) { F.loadLevel(F.WORLD_ID); await new Promise(r => setTimeout(r, 4000)); }`,
       };
+      // móc Lượt Vui: công cụ mới, danh hiệu xưởng (+ bộ đếm), dải cinematic
+      st.unlock = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['tunnel', 'bridge'], level: F.ORDER[7] });`;
+      st.milestone = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ total: 1000 }); F.emit({ k: 'milestone', m: { at: 1000, vi: 'Nghìn kiện xuôi dòng', en: 'A thousand, smooth', tier: 2 }, total: 1000 }); await new Promise(r => setTimeout(r, 600));`;
       // bánh xe chọn loại: giữ ô nhóm nhiều loại ở thế giới mở
       st.wheel = st.world + ` const b = [...document.querySelectorAll('.w-hb__slot.has-sub')].pop(); if (!b) return 'no multi slot'; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })); await new Promise(r => setTimeout(r, 500));`;
       for (const t of ["sci", "coop", "bp", "keys", "tut", "class"]) st[`term-${t}`] = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.openTerm('${t}');`;
@@ -210,9 +223,16 @@ async function main() {
   const pend = new Map();
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.id && pend.has(m.id)) pend.get(m.id)(m), pend.delete(m.id);
+    if (m.id && pend.has(m.id)) {
+      pend.get(m.id)(m);
+      pend.delete(m.id);
+    }
   };
-  const send = (method, params = {}) => new Promise((r) => (pend.set(++id, r), ws.send(JSON.stringify({ id, method, params }))));
+  const send = (method, params = {}) =>
+    new Promise((r) => {
+      pend.set(++id, r);
+      ws.send(JSON.stringify({ id, method, params }));
+    });
   const evaluate = async (body) => {
     const r = await send("Runtime.evaluate", { expression: `(async()=>{${body}})()`, awaitPromise: true, returnByValue: true, timeout: 60000 });
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description?.slice(0, 300) ?? "eval");
@@ -223,7 +243,7 @@ async function main() {
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile, screenOrientation: { type: w > h ? "landscapePrimary" : "portraitPrimary", angle: w > h ? 90 : 0 } });
     await send("Emulation.setTouchEmulationEnabled", { enabled: mobile, maxTouchPoints: mobile ? 5 : 0 });
   };
-  const settle = () => evaluate(`await new Promise(r => setTimeout(r, 700)); for (const a of document.getAnimations()) { try { if (a.effect?.getTiming().iterations !== Infinity) a.finish(); } catch {} } await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));`);
+  const settle = () => evaluate(`await new Promise(r => setTimeout(r, 700)); for (const a of document.getAnimations()) { try { const tm = a.effect?.getTiming(); if (tm && tm.iterations !== Infinity && Number(tm.delay) < 1000) a.finish(); } catch {} } await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));`);
   await send("Page.enable");
   await send("Runtime.enable");
   const report = [];
@@ -279,7 +299,10 @@ async function main() {
   for (const r of report) {
     by[r.size] ??= { hard: 0, soft: 0, skip: 0 };
     if (r.err) by[r.size].skip++;
-    else (by[r.size].hard += r.hard), (by[r.size].soft += r.soft);
+    else {
+      by[r.size].hard += r.hard;
+      by[r.size].soft += r.soft;
+    }
   }
   console.log("\nkhổ màn      lỗi  có-chủ-ý  bỏ-qua");
   for (const [k, v] of Object.entries(by)) console.log(`${k.padEnd(11)} ${String(v.hard).padStart(5)} ${String(v.soft).padStart(9)} ${String(v.skip).padStart(7)}`);

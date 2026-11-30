@@ -1966,3 +1966,71 @@ CDN chưa có → FactoryLife không vẽ gì (cảnh chạy bình thường). D
   công cụ mới mới chỉ có sự kiện `unlock`.
 - ✗ Chưa kiểm: điện thoại thật / tay cầm; ngang 844 × 390 mới chụp, chưa soát kỹ; âm thanh (headless không nghe — chỉ kiểm không lỗi);
   chơi thử mù.
+
+
+## UI lượt 2 — tràn viền, điện thoại ngang, chọn màn (30/11/2026)
+
+Người dùng: "nhiều chỗ UI/UX có chữ tràn viền, phần chọn màn cũng tràn viền… ngay khi vô màn factorio đã thấy scroll chọn 1 trong 4 đáp án
+rồi, rất xấu không giống UI game". Phạm vi: chỉ phần trình bày (`components/world/factory/ui/*`, `FactoryUi.tsx`, CSS, `science/*` phần
+`data-scroll-ok`). KHÔNG sửa sim / levels / FactoryScene / render / fx.
+
+### Công cụ dò tràn — `scripts/ui-overflow-audit.mjs` (dùng lại cho map khác: `--preset none --url … --root …`)
+Chrome headless (CDP cổng 9561), mỗi (ngôn ngữ × khổ × trạng thái) duyệt DOM trong vùng gốc, báo `clip-x/clip-y` (overflow hidden mà
+nội dung lớn hơn khung), `scroll-x/y` (khung đang phải cuộn — chỉ chấp nhận khi có `[data-scroll-ok]` = cuộn có chủ ý và có thanh cuộn
+thấy được), `spill` (chữ tràn ra ngoài hộp chứa), `offscreen` (phần nhìn thấy vượt viewport, chỉ xét tổ tiên TRONG vùng gốc); liệt kê riêng
+`ellipsis` / `clamp` (rút gọn có chủ ý). Preset `factory`: vào nhà máy qua màn mở đầu, 25 trạng thái (màn 1 / 8 / 13 / 19, chọn màn,
+thẻ công trình, hộp kính, kết quả màn 1 + màn 8 chấm thật bằng lời giải tham chiếu, cinematic, công cụ mới, danh hiệu, thế giới mở,
+bánh xe chọn loại, Trạm điều hành 9 tab). Thoát mã 1 khi còn lỗi. Chạy bằng Node ≥ 22 khi dev server đang chạy.
+
+### Tràn trước → sau (vi + en cộng lại; "trước" = 12 trạng thái, "sau" = 23–25 trạng thái)
+| Khổ | Trước | Sau lượt 1 | Sau cùng (kiểm lại các trạng thái từng lỗi + ảnh chính) |
+|---|---|---|---|
+| 1366 × 768 | 106 | 29 | 0 |
+| 1920 × 1080 | 106 | 29 | 0 |
+| 390 × 844 | 30 | 2 | 0 |
+| 844 × 390 | 118 | 0 (+2 hộp kính) | 0 |
+| 667 × 375 | 120 | 0 (+2 hộp kính) | 0 |
+
+Lỗi trước chủ yếu: tên ô hotbar `line-height: 1` cắt dấu tiếng Việt (Gỡ, Ống…) ở mọi khổ; thẻ dự đoán CUỘN 12–71 px ở ngang; cột tab Trạm
+điều hành cuộn 172–187 px ở ngang (thanh cuộn ẩn); thân Trạm cuộn không dấu hiệu; tab Khoa học / Tình hình cuộn ngang ẩn trên dọc; nhãn
+"MỚI" bị clip-path của hotbar cắt (script không đo được — thấy trên ảnh); danh sách chọn màn rơi khỏi đáy màn ngang (ảnh).
+Còn lại có chủ ý: dòng mục tiêu thu gọn (clamp), thân Trạm / bảng Khoa học / hộp kính / thẻ kết quả cuộn (`data-scroll-ok`, thanh cuộn
+vàng mảnh luôn thấy), dải đảo của bản đồ chọn màn (vuốt ngang + mũi tên + bóng mờ mép), "MÀN 08 · TRƯỚC KHI CHẤM" rút "…" ở 667 px.
+
+### Đã làm
+1. **Thẻ dự đoán** (`ui/QuestCard.tsx` + `ui/fitText.ts`): hộp thoại kiểu game, KHÔNG BAO GIỜ cuộn. Máy tính: dưới giữa trên hotbar, đề trái
+   + ô đáp án phải; điện thoại ngang: dải sát đáy (hotbar / cụm thao tác / dòng mục tiêu tạm ẩn, cảnh 3D phía trên vẫn thấy); dọc: tấm dưới.
+   Đề co cỡ chữ theo khung (tìm nhị phân 12,5–18 px), nhỏ nhất vẫn dài → line-clamp + nút "Xem đề đầy đủ ▸" (đề chiếm cả thẻ, "◂ Chọn đáp
+   án" quay lại). Ô đáp án A/B/C/D lớn (≥ 52 px), rê sáng viền + nhô, nhấn lún, đang chọn có dấu, chốt = ô loé vàng + 2 vòng toả + âm
+   (`sfx.press` + `chime`) rồi thẻ trượt xuống; vào: trượt lên + ô bật lần lượt. Câu đố kết quả: sai rung, đúng nảy sáng.
+2. **Chọn màn** (`ui/LevelMap.tsx`): tấm phủ "Hải trình hợp đồng" — các đảo là thẻ nối bằng nét đứt trên một dải ngang (vuốt / mũi tên /
+   bắt dính, bóng mờ mép), chặng là nút lục giác 52 px nối nhau, sao dưới mỗi chặng, khoá, chấm "được giao", chặng đang chơi phát sáng.
+   Tên màn ở dải chi tiết dưới (xuống dòng, không cắt) + nút VÀO / CHƠI TIẾP lớn (vệt sáng chạy). Chặng khoá: rung + âm + lý do.
+3. **Rà tràn** (`ui/ui2.css`): tên ô hotbar, nhãn MỚI (góc vát vẽ ở `::before`), tên màn trên thẻ màn 2 dòng, chip dự đoán xuống dòng,
+   tab Trạm điều hành: ngang thấp = một hàng dưới đầu tấm, dọc = 2 hàng, máy tính 54 px; tab Khoa học / Tình hình xuống hàng; nút đóng / nút
+   phụ ≥ 44 px trên màn cảm ứng; toast ngang thấp dời sang trái cụm thao tác; thẻ kết quả ngang thấp rộng ra, trục số một hàng, ẩn hotbar.
+4. **Hướng dẫn (Coach)**: không còn đè thẻ dự đoán / bản đồ chọn màn / Trạm / thẻ kết quả / hộp kính / thẻ công cụ mới; đích HUD đang ẩn → ẩn;
+   đích lớn ở màn thấp → đặt cạnh bên hoặc ẩn.
+5. **Juice**: nút nhấn lún (mọi nút HUD), thẻ kết quả phóng vào, số trục đếm tăng dần (`ui/juice.tsx`), sao bật từng ngôi + chuông, "kỷ
+   lục mới!" loé. Mọi chuyển động tắt ở `prefers-reduced-motion`.
+6. **Móc Lượt Vui** (`ui/FunHud.tsx`, `factoryEvents.ts`): thẻ kết quả THU thành dải "ĐẠT! ★★★ · chạm để bỏ qua" trong lúc cinematic,
+   sao bật theo `cine-star`, thẻ đầy đủ hiện sau `cine-end` (sao không bật lại); bộ đếm sản lượng (số chạy dần + vạch tới mốc kế) dưới nút
+   hệ thống (ghim khoa học / cảnh báo B1 / hộp kính dời xuống theo); `milestone` → băng rôn "Danh hiệu xưởng" (bậc 2 to + sáng hơn,
+   `sfx.levelUp`); `unlock` → thẻ "Công cụ mới" trượt lên trên hotbar (nút "cầm thử" 48 px) + ô hotbar loé ngọc 5 nhịp (1 Hz).
+
+### Ảnh (`shots/ui2-before-*` / `ui2-after-*`)
+Dự đoán ngang: `ui2-before-vi-844x390-l8` → `ui2-after-vi-844x390-l8`, `ui2-after-vi-667x375-l8`; chọn màn: `ui2-before-vi-844x390-picker`
+→ `ui2-after-vi-844x390-picker`, `-390x844-picker`, `-1366x768-picker`; kết quả `ui2-after-vi-844x390-res8`; cinematic
+`ui2-after-vi-667x375-cine`; công cụ mới `ui2-after-vi-844x390-unlock`; danh hiệu `ui2-after-vi-667x375-milestone`.
+
+### Kiểm
+tsc 0; eslint sạch các file sửa; `factoryTutorial / Fun / Teacher / Levels2 / Science` 66/66. Móc dev mới trong `window.__factory`:
+`sci, useSandbox, emit, out, specOf, ORDER, WORLD_ID, setLang` (chỉ khi không phải production).
+
+### Chưa kiểm / còn mở
+- Điện thoại thật (notch / safe-area thật, cuộn quán tính của dải đảo), tay cầm trên bản đồ chọn màn, âm thanh (headless không nghe).
+- Sau lần sửa cuối chỉ chạy lại các trạng thái từng lỗi + ảnh chính (không chạy lại đủ 25 trạng thái × 5 khổ × 2 ngôn ngữ).
+- Script không bắt được chồng lớp giữa hai phần tử (vd. băng rôn danh hiệu đè dòng mục tiêu ở 667 px trong 3,4 s) và chữ bị clip-path cắt.
+- Nhãn bến trong cảnh ("Bến A · đang chờ…") bị mép phải cắt — thuộc lớp nhãn của cảnh, không sửa trong lượt này.
+- Thẻ "Sâu" (DeepCard) vẫn dùng kiểu thẻ cũ (cuộn được, chưa có trạng thái riêng trong script); chưa có test hồi quy tự động cho UI
+  (script dò tràn là công cụ chạy tay, cần dev server).

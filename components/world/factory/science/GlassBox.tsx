@@ -153,7 +153,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
           </button>
         ))}
       </nav>
-      <div className="w-sci__body">
+      <div className="w-sci__body" data-scroll-ok>
         {locked ? (
           <LockedLayer def={def} layer={layer} lang={lang} />
         ) : layer === 0 ? (
