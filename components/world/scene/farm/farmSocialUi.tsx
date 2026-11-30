@@ -47,7 +47,7 @@ function Modal({ title, onClose, children, wide = true, vi }: { title: React.Rea
             ×
           </button>
         </div>
-        <div className="fm-panel__body fm-scroll">{children}</div>
+        <div className="fm-panel__body fm-scroll" data-scroll-ok>{children}</div>
       </div>
     </div>
   );
@@ -181,7 +181,7 @@ function Write({ vi, to, setTo }: { vi: boolean; to: string | null; setTo: (g: s
       </div>
       <div className="fm-write__row">
         <span className="fm-write__lab">{vi ? "Lời" : "Note"}</span>
-        <div className="fm-chips is-phrases">
+        <div className="fm-chips is-phrases" data-scroll-ok>
           {LEAF_PHRASES.map((ph, i) => (
             <button key={i} type="button" className={`fm-chip${p === i ? " is-on" : ""}`} onClick={() => setP(i)}>
               {ph[vi ? "vi" : "en"]}
@@ -383,7 +383,7 @@ export function TradePanel() {
             ×
           </button>
         </div>
-        <div className="fm-panel__body fm-scroll">
+        <div className="fm-panel__body fm-scroll" data-scroll-ok>
           <div className="fm-trays">
             <div key={shake} className={`fm-tray${t.me.lock ? " is-lock" : ""}${shake ? " is-shake" : ""}`}>
               <div className="fm-tray__head">

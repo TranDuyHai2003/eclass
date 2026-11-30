@@ -950,10 +950,13 @@ function toolModel(kind: "hoe" | "can" | "seed"): THREE.Group {
 const GRIP: Record<"hoe" | "can" | "seed", number> = { hoe: 0.0, can: 0, seed: 0 };
 const H = { P: new THREE.Vector3(), F: new THREE.Vector3(), T: new THREE.Vector3(), X: new THREE.Vector3(), Z: new THREE.Vector3(), M: new THREE.Matrix4(), R: new THREE.Matrix4() };
 type HandBones = { self: THREE.Object3D; hand: THREE.Object3D; mid: THREE.Object3D | null; thumb: THREE.Object3D | null };
-function findHand(self: THREE.Object3D): HandBones | null {
+/** tay cầm theo động tác (UAL): bổ cuốc = tay phải; rót nước (Spell_Simple_Shoot) / gieo (Interact) vươn TAY TRÁI → bình, túi hạt ở tay trái */
+const TOOL_HAND: Record<"hoe" | "can" | "seed", "R" | "L"> = { hoe: "R", can: "L", seed: "L" };
+function findHand(self: THREE.Object3D, side: "R" | "L" = "R"): HandBones | null {
   let hand: THREE.Object3D | null = null;
+  const re = side === "R" ? /(^|_|\.|:)(r(ight)?_?hand|hand_?r|righthand|J_Bip_R_Hand)$/i : /(^|_|\.|:)(l(eft)?_?hand|hand_?l|lefthand|J_Bip_L_Hand)$/i;
   self.traverse((o) => {
-    if (!hand && /(^|_|\.|:)(r(ight)?_?hand|hand_?r|righthand|J_Bip_R_Hand)$/i.test(o.name)) hand = o;
+    if (!hand && re.test(o.name)) hand = o;
   });
   if (!hand) return null;
   let mid: THREE.Object3D | null = null;
@@ -971,7 +974,7 @@ function findHand(self: THREE.Object3D): HandBones | null {
 export function HandTool() {
   const models = useMemo(() => ({ hoe: toolModel("hoe"), can: toolModel("can"), seed: toolModel("seed") }), []);
   const root = useRef<THREE.Group>(null);
-  const bones = useRef<HandBones | null>(null);
+  const bones = useRef<Record<"R" | "L", HandBones | null>>({ R: null, L: null });
   useEffect(
     () => () => {
       Object.values(models).forEach((g) => {
@@ -998,8 +1001,10 @@ export function HandTool() {
       for (const g of Object.values(models)) g.visible = false;
       return;
     }
-    if (!bones.current || bones.current.self !== self || !bones.current.hand.parent) bones.current = findHand(self);
-    const b = bones.current;
+    const side = TOOL_HAND[on];
+    const cur = bones.current[side];
+    if (!cur || cur.self !== self || !cur.hand.parent) bones.current[side] = findHand(self, side);
+    const b = bones.current[side];
     for (const [k, g] of Object.entries(models)) g.visible = k === on && !!b;
     if (!b) return;
     self.updateWorldMatrix(true, true);

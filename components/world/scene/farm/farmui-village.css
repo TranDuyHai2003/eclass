@@ -8,6 +8,8 @@
 .fm-tab .fm-badge { position: static; margin-left: 2px !important; }
 .fm-round { position: relative; }
 .fm-round.has-new { animation: fm-throb 1.6s ease-in-out infinite; }
+/* bảng / hộp thoại farm mở: nổi trên cần ảo + nút chat của HUD chung (như .w-hud:has(.w-modal)) */
+.fm-root:has(.fm-modal, .fm-talk) { z-index: 41; }
 .fm-hearts { display: inline-flex; gap: 1px; align-items: center; }
 
 /* bong bóng chào trên đầu NPC (Label3D) */
@@ -131,6 +133,10 @@
 /* ══════════════ F2 · Hộp Thư Lá, ghé vườn, đổi 1–1 ══════════════ */
 .fm-leafy { background: linear-gradient(180deg, #f6fbef, #e6f0d2) !important; }
 .fm-scroll { overflow: auto; }
+/* khung cuộn được: thanh cuộn gỗ luôn hiện (dấu hiệu nhìn thấy được là còn nội dung bên dưới) */
+.fm-scroll, .fm-chips.is-phrases { scrollbar-width: thin; scrollbar-color: #c8955b rgba(59, 42, 32, 0.12); }
+.fm-scroll::-webkit-scrollbar, .fm-chips.is-phrases::-webkit-scrollbar { width: 8px; }
+.fm-scroll::-webkit-scrollbar-thumb, .fm-chips.is-phrases::-webkit-scrollbar-thumb { background: #c8955b; border-radius: 8px; }
 .fm-leaf-ico { display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 0 70% 0 70% !important; background: linear-gradient(135deg, #8fd16a, #4f9a3a) !important; box-shadow: inset 0 0 0 1.5px #2f5a24; transform: rotate(-10deg); }
 .fm-letters, .fm-gardens { list-style: none; margin: 0 !important; padding: 0 !important; display: flex; flex-direction: column; gap: 8px; }
 .fm-letter {
@@ -244,6 +250,7 @@
   .fm-visit { top: calc(var(--pt) + 48px); right: calc(var(--pr) + 56px); }
   .fm-ask { top: calc(var(--pt) + 48px); }
 }
+.fm-still, .fm-still * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .fm-talk *, .fm-board *, .fm-swap, .fm-bubble { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }

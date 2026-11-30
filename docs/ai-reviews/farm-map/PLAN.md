@@ -292,6 +292,8 @@ Lưu ý trung thực: lần đo này Chrome còn bật giả lập cảm ứng (
 
 **Chưa làm / việc tiếp (F1.1):** NPC Cô Lam đứng sạp (đang là sạp không người), thú đồng hành, Bếp / Dỗ Rừng / Sổ Dấu Đường (phần còn lại của F1 trong lộ trình); âm thanh riêng cho cuốc / tưới; tay cầm (gamepad) cho hotbar; đo điện thoại thật; quay clip sóng cỏ + kiểm giảm chuyển động.
 
+> **Cập nhật 1/12:** đã làm NPC (5 người, Cô Lam đứng sạp), âm thanh riêng, tay cầm, clip sóng cỏ, kiểm giảm chuyển động — xem mục "F1.5". Còn: thú đồng hành, Bếp, Dỗ Rừng, Sổ Dấu Đường, đo điện thoại thật.
+
 ## F1.5 — làng có người (30/11 đêm, offline)
 
 **Người làng** (`lib/world/farm/farmNpc.ts`, `components/world/scene/farm/farmNpcs.tsx`): 5 VRM VroidHub (mọi điều kiện Allow, ghi công ở `public/world/CREDITS.md`), mỗi người một `instance` riêng (`npc-farm-<id>`), nén texture 1024 + KTX2.
@@ -341,3 +343,42 @@ Máy chủ: `realtime/farm.mjs` (viết tay: giao thức + lưu trữ) + `realti
 **Móc vào `realtime/server.mjs`** (tối thiểu): import `createFarm`; realm `"farm"` vào `REALMS`; `farm.onMessage` trước `factory.onMessage` (họ tin "fm*" không trùng "f*" của nhà máy: fj / fl / fc / fp / fr / fg / fgs); `farm.onLeaveRoom` trong `leave()`, `farm.onLeaveRealm` khi vào realm khác, `farm.onClose`; `with` của "join" thử thêm `farm.visitConn` (vào chung kênh chủ vườn); `/health` có `farm`; tắt bằng `FARM_ENABLED=0`.
 
 **Triển khai (người điều phối, khi server 99 bật lại):** chép `realtime/farm.mjs` + `realtime/farmnet.mjs` + `realtime/server.mjs` lên máy realtime → khởi động lại → `/health` có `"farm":{"on":true,…}`; `node realtime/selftest-farm.mjs` (Node ≥ 20, cổng 2598) phải in `FARM SELFTEST: OK`. Không cần biến môi trường mới (tuỳ chọn `FARM_ENABLED=0` để tắt). Web không cần đổi gì ngoài bản build có client mới.
+
+## Z-fighting + Nhà Vá Gió (1/12 rạng sáng, theo yêu cầu "nhiều model bị z fighting" + "nhà kiểu Ghibli")
+
+### Z-fighting (`scripts/glb-zfight-audit.mjs --kit`)
+| | Trước | Sau |
+|---|---|---|
+| `farm_kit.glb` | **1 073 cặp** (fk_house 414 + 53 trùng Δ0 / 92 m², barn 71, sạp a / b 46 + 61 + 33, stairs 33, gate 54, windmill 114, shipbox 10) | **13 cặp**, đều < 0,06 m²: 6 ở đáy cột nhà chắp vá úp trên nền đá (mặt hướng xuống, khuất), 5 ở lá súng (0,006 m²), 1 ở tán cây tròn, 1 ở Nhà Vá Gió (0,001 m²) |
+
+Cách sửa (`scripts/farm-kit.py`, dùng cho mọi model + mọi lần dựng sau):
+- `zfight_clean(bm)` chạy trên bmesh trước khi xuất, 2 lượt (lưới lượng tử pháp tuyến lệch nửa ô để không sót cặp nằm sát ranh giới): cặp **cùng chiều** chồng nhau → xoá mặt nhỏ nếu nằm gọn trong mặt lớn, không thì tách mặt nhỏ và đẩy ra 4 mm theo pháp tuyến; cặp **ngược chiều** áp sát (hai khối chạm mặt, Δ < 0,6 mm) → xoá mặt nhỏ chìm hẳn (mặt khuất, bớt tam giác).
+- Vật liệu kit đổi sang **một mặt** (`use_backface_culling` → glTF `doubleSided: false`) cho khớp game (farmToon = FrontSide): vách mỏng hai lớp ngược chiều (414 cặp của nhà) không tranh độ sâu nữa.
+- Trong game: tấm đất ruộng (nằm 12 mm trên địa hình lưới 0,5 m) có `polygonOffset`; bóng tròn dưới chân NPC có `polygonOffset`. Đã soát các lớp phẳng khác: ô luống cao 0,12 m (không chồng), con trỏ ô +3–4 cm, mặt nước / lòng ao cắt nhau (không đồng phẳng), lối đi vẽ trong shader địa hình (không phải lớp riêng).
+- **Cổng Mây `hub_farm_gate.glb` chưa dựng lại** (156 cặp, phần lớn "2 mặt" ngược chiều trên vật liệu mà game vẽ FrontSide → không thấy; cặp cùng chiều ≤ 0,024 m²): ảnh texture nguồn `blender-src/farm-gate/tex` nằm trên server 99, laptop không có. `scripts/hub-farm-gate.py` có thể gọi `FK["zfight_clean"]` của farm-kit trước `to_mesh` khi dựng lại trên server 99.
+
+Bộ kit dựng lại bằng Blender 5.2.1 trên laptop (CPU, AO 24 mẫu thay vì 64 GPU — AO đỉnh, khác biệt khó thấy), 55 model / 50,6 k tam giác, meshopt `--lit` → 1,11 MB.
+
+### Nhà Vá Gió (tên do Codex đặt) — nhà Bà Gió Ngân
+- **Lore:** bà trông đền gió "đứng trên cà kheo cho gần gió", nghe chuông tre đoán mùa ("Cháu ơi, gió ghé hiên nhà, nghe chuông bà biết mùa qua lối nào" — thêm vào lời Bà Gió). Ban ngày bà vẫn ở đền gió đông, tối "về nhà" (ẩn).
+- **Vị trí:** sườn đồi bắc (−12, −28,5), ngoài vùng chơi, ngay sau ruộng mạ: từ ruộng nhìn về phía bắc thấy nhà nổi trên đồi (ảnh `f2-house-field-*`). Cây đồi ngẫu nhiên tránh bán kính 7 m quanh nhà; dời một khóm tre che tầm nhìn.
+- **Nguyên tắc học (không chép tác phẩm nào, không chân đi / mặt / biểu tượng):** chắp vá bất đối xứng — tầng trệt vữa khung gỗ, gian phụ gỗ lệch xoay 4° với mái một dốc, tầng trên xoay −6° chìa ra, ô cửa chìa vá thêm bên tây, tấm ván vá khác màu trên vách; mái mỗi tầng một kiểu (ngói chàm bốn mái, rơm dày, ngói nón cong nghiêng trên tháp tròn); cà kheo 6 cột nghiêng + giằng chéo trên mỏm đá rêu, thang gỗ; ống khói đồng cong có đai; ống đồng chạy xuống chum; cửa sổ tròn có song chữ thập (phát sáng); ban công treo có chậu hoa; dây phơi 5 tấm vải màu; cờ đuôi nheo; chuông gió ống tre; cây leo hai góc; 3 đèn lồng.
+- **Chuyển động** (`components/world/scene/farm/farmHouses.tsx`): guồng gió phên tre (model riêng `fk_windhouse_wheel`) quay nhanh hơn khi có cơn gió; khói hạt mềm từ ống khói nhà + 2 nhà chắp vá, trôi theo gió, màu tự tách khỏi nền trời (ngày xám ấm, đêm sáng hơn trời); vải / cờ / chuông lay theo shader gió chung; cửa sổ ấm và sáng hơn về đêm (vật liệu phát sáng chung). Giảm chuyển động: khói chậm, guồng chậm.
+- **Ngân sách:** `fk_windhouse` 5 676 tam giác (≤ 9 k), LOD1 `fk_windhouse_l1` 366 tam giác (đổi ở 44 / 48 m, có trễ), guồng 472; 2–3 lệnh vẽ + 1 lệnh khói cho mọi ống.
+- **Nhà chắp vá nhỏ** `fk_cottage` (2 246 tam giác) ×2 trong làng: (−5,6; 16,2) quay mặt về lối ao, (20,8; −11,6) quay về phía kho / cối gió — tầng trên gỗ chìa lệch, mái ngói + rơm, cửa sổ tròn, cửa sổ mái, hiên chái, ống khói đồng (khói bếp), dây phơi, bồn hoa, cây leo; có va chạm.
+- Texture: dùng chung bộ chi tiết vẽ tay của làng (gỗ / ngói / vữa / đá / rơm qua `PAINT_KIND`), không thêm ảnh mới.
+- Ảnh: `f2-house-{morning,golden,night}.jpg` (cận), `f2-house-field-{morning,golden,night}.jpg` (từ ruộng).
+
+### Kiểm (1/12)
+- `tests/world/farm*.test.ts` + `vaultSync` + `hubFarmGate`: **47 / 47**; `realtime/selftest-farm.mjs`: **36 / 36 OK**; tsc sạch; eslint các file farm + net.ts + gamepad.ts sạch.
+- Dò tràn viền (bản sao `scripts/ui-overflow-audit.mjs` + preset farm, 12 trạng thái × 5 khổ × vi / en = 120 ảnh, tên người chơi dài "Nguyễn Thị Bình An Khuê"): **0 lỗi** sau khi đánh dấu khung cuộn có chủ ý (`data-scroll-ok` + thanh cuộn gỗ luôn hiện). Đã sửa thêm: bảng / hộp thoại farm nổi trên cần ảo + nút chat của HUD chung khi điện thoại ngang (`.fm-root:has(.fm-modal, .fm-talk)`).
+- Giảm chuyển động (tuỳ chọn trong game): chữ hộp thoại hiện ngay (đã kiểm), HUD farm tắt nhún / trượt (`.fm-still`), cánh hoa tắt (F0.1).
+- Clip sóng cỏ 10 s: `shots/f2-grass-wave-10s.mp4` (screencast CDP ~37 khung / s).
+- Công cụ trên tay: cuốc đúng hướng (cán xuyên nắm tay phải, lưỡi cắm xuống đất lúc bổ — `shots/f2-tool-hoe.jpg`). Bình tưới / túi hạt chuyển sang **tay trái** vì động tác rót / gieo của UAL vươn tay trái — **chưa chụp được ảnh cận xác nhận** (khung chụp lệch nhịp động tác).
+
+### Chưa làm / chưa kiểm
+- Cầu Gom Gỗ chung, Đèn Trôi Bến (chưa có vật liệu gỗ / lễ hội trong vòng chơi); Chợ Trải Khăn mới có đổi 1–1 (chưa có khăn bày bán cho NPC / người khác).
+- Túi đồ + vườn vẫn ở localStorage: máy chủ chốt luật, chưa chốt tồn kho (F3).
+- Chưa đo điện thoại thật; chưa đo hiệu năng có 5 NPC + Nhà Vá Gió (`__perf`) — ước tính +10–30 lệnh vẽ khi đứng ở sân chợ (NPC hiện tối đa 2 / 4 / 5 theo bậc).
+- Cổng Mây chưa dựng lại để hết z-fight (texture nguồn ở server 99).
+- Vai Bà Gió (model shrine-sakura) và Chú Tùng (yukata-beapia, trẻ hơn vai) là **tạm**.

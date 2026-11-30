@@ -26,6 +26,7 @@ import { tradeOp, useFarmNet } from "./farmNetClient";
 import { farmSfx } from "./farmAudio";
 import { installFarmPad } from "./farmPad";
 import { helpable } from "@/lib/world/farm/farmNet";
+import { fxReducedMotion } from "../../fx/fxClock";
 import "./farmui.css";
 import "./farmui-village.css";
 
@@ -56,6 +57,13 @@ export function FarmUi() {
   const panel = useFarm((s) => s.panel);
   const [touch, setTouch] = useState(false);
   useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  // tuỳ chọn "Giảm chuyển động" của game (không chỉ prefers-reduced-motion của hệ điều hành): tắt nhún / trượt / nhấp nháy của HUD farm
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const id = window.setInterval(() => setStill(fxReducedMotion()), 1000);
+    setStill(fxReducedMotion());
+    return () => window.clearInterval(id);
+  }, []);
 
   // phím: 1–4 công cụ (3 lần nữa = đổi giống), B = giỏ, Esc đóng bảng
   useEffect(() => {
@@ -88,7 +96,7 @@ export function FarmUi() {
   const visiting = useFarmNet((s) => !!s.visit);
 
   return (
-    <div className={`fm-root${touch ? " fm-touch" : ""}`} data-farm-ui>
+    <div className={`fm-root${touch ? " fm-touch" : ""}${still ? " fm-still" : ""}`} data-farm-ui>
       <StatusPlate vi={vi} />
       {!panel && <VisitBanner />}
       <TradeAsk />
