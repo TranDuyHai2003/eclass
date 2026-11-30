@@ -728,3 +728,13 @@ Báo cáo: `playtest/D-lop9-round2/REPORT.md`. Ảnh kiểm chứng: `shots/p1-f
 - **Bảo tàng**: bịt khe ~1 m giữa các cột (chen vào được nhưng khó ra → kẹt); chỉ vào / ra bằng lối đông (test BFS tới điểm F).
 - Kiểm trên Chrome (headless, GPU): M / chạm bản đồ nhỏ mở bản đồ; "Dẫn đường" → kim cương thấy qua tán cây; đứng 7 vị trí
   trước cổng đều hiện "F Vào Nhà máy"; đứng sát slime 6 s HP 100/100; điện thoại 390×844 bản đồ trên, thẻ + danh sách dưới.
+
+## Cổng Nhà máy ở Quảng trường — model Blender (30/11)
+- `scripts/hub-factory-gate.py` (bmesh, chạy trên Blender của server 99 qua MCP — Blender chạy nền + đường hầm SSH): node
+  `hx_factory_gate` → `public/world/props/hub_factory_gate.glb` (14 008 tam giác, 18 vật liệu màu phẳng, AO nướng Cycles vào
+  COLOR_0, meshopt `--lit` 1 033 → 318 KB). Hướng mỹ thuật kiểu Endfield, cùng bảng màu đảo Bến Bình Lưu của
+  `factory-models.py`: thân tháp ốp tấm kem có rãnh ghép + dải đèn bạc hà, phần trên lộ khung giàn xanh ngọc, bệ bê tông viền
+  sọc vàng / đen, dầm giàn Warren xanh ngọc đậm có tấm ốp kem mặt trước, sọc vàng chỉ ở hai đầu dầm, huy hiệu bánh răng + mũi
+  tên dòng chảy, băng tải trên đỉnh dầm (kiện hàng do code chạy ở `CRATE_Y`), xe con + móc cẩu, hai đèn pha, cáp võng, đèn hiệu
+  hổ phách, thang, ống + van, tủ điều khiển, thùng gỗ / phuy / công-te-nơ.
+- `FactoryDoor.tsx`: `useGLTF` + `toonize`, khung thủ tục cũ chỉ còn là dự phòng khi thiếu node. Ảnh: `shots/hub-gate-*.jpg`.
