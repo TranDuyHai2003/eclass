@@ -42,9 +42,11 @@ void main() {
   vec3 wp = aOff;
   float size = aPar.w;
   float a = 1.0;
+  vec3 vel = vec3(0.0);
   if (kind < 0.5) {                      // tia lửa: bắn lên, rơi
     wp += aVel * age + vec3(0.0, -6.5, 0.0) * age * age * 0.5;
-    size *= 1.0 - 0.6 * u;
+    vel = aVel + vec3(0.0, -6.5, 0.0) * age;
+    size *= 1.0 - 0.5 * u;
     a = 1.0 - u * u;
   } else if (kind < 1.5) {               // hút vào bến: aVel = điểm đích
     float e = u * u * (3.0 - 2.0 * u);
@@ -74,7 +76,18 @@ void main() {
   }
   vA = a;
   vec4 mv = viewMatrix * vec4(wp, 1.0);
-  mv.xy += position.xy * size;
+  vec2 q = position.xy * size;
+  if (kind < 0.5) {
+    // art lượt 2: tia lửa giữ cỡ trên màn hình khi máy quay lùi xa (góc xây mặc định ~25–40 m) + VỆT kéo theo vận tốc màn hình
+    float far = clamp(-mv.z / 12.0, 1.0, 2.6);
+    vec2 sv = (viewMatrix * vec4(vel, 0.0)).xy;
+    float sl = length(sv);
+    vec2 d = sl > 1e-3 ? sv / sl : vec2(0.0, 1.0);
+    vec2 nn = vec2(-d.y, d.x);
+    float stretch = 1.0 + clamp(sl * 0.45, 0.0, 2.2);
+    q = (d * position.y * stretch + nn * position.x) * size * far;
+  }
+  mv.xy += q;
   gl_Position = projectionMatrix * mv;
 }`;
 
@@ -108,8 +121,9 @@ void main() {
   }
   float al = m * vA;
   if (al < 0.006) discard;
-  // cộng sáng: màu × alpha một lần (AdditiveBlending đã nhân alpha)
-  gl_FragColor = vec4(vCol * 1.7, al);
+  // cộng sáng: màu × alpha một lần (AdditiveBlending đã nhân alpha); lõi nóng hơi trắng → đọc được trên nền sáng (mái kem)
+  vec3 hot = mix(vCol, vec3(1.0, 0.97, 0.9), exp(-r * r * 16.0) * 0.55);
+  gl_FragColor = vec4(hot * 1.7, al);
 }`;
 
 /** bể hạt vòng: sinh = ghi một ô; ô cũ bị ghi đè khi đầy (đời ngắn nên không lộ) */

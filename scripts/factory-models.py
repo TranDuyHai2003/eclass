@@ -115,6 +115,12 @@ PAL = {
     "fire": ("#FF7A24", "fixed"),
     "fireHi": ("#FFD068", "fixed"),
     "ore": ("#E9C95E", "fixed"),
+    # art lượt 2 (kho / bộ chia / bến / tay gắp / băng): màu chức năng nhóm hậu cần
+    "acLogi": ("#F2C230", "fixed"),  # vàng tín hiệu: cánh tay robot gắp
+    "acTeal": ("#3FC7A6", "fixed"),  # ngọc lục: kho đệm
+    "acRose": ("#E8708A", "fixed"),  # hồng san hô nhạt: bến nhận
+    "beltFrame": ("#2E343D", "fixed"),
+    "beltLip": ("#9AA6AE", "fixed"),
 }
 
 
@@ -359,6 +365,12 @@ class MB:
             self.bm.faces.new(rings[-1])
         self._finish(key, (), xf(loc or (0, 0, 0), rot), light, rnd=rnd)
 
+    def quad(self, corners, key, light=0.0):
+        """mặt phẳng 4 đỉnh tô một màu (không UV) — mặt cao su băng tải"""
+        vs = [self.bm.verts.new(c) for c in corners]
+        self.bm.faces.new(vs)
+        self._finish(key, (), None, light)
+
     def quad_uv(self, corners, uvrect, key="white"):
         """mặt phẳng 4 đỉnh (decal / lá) với UV vào ô atlas uvrect=(u0,v0,u1,v1)"""
         vs = [self.bm.verts.new(c) for c in corners]
@@ -432,12 +444,12 @@ class Model:
 
     def part(self, leaf="body", pivot=None, kind="paint"):
         if self.lod > 0:
-            if kind == "decal":
+            if kind in ("decal", "tdecal"):
                 return MB(1, uv=True, sink=True)
             return self.one
         key = leaf if leaf != "pivot" else pivot
         if key not in self.leaves:
-            self.leaves[key] = (MB(0, uv=(kind in ("decal", "leaf"))), pivot, kind)
+            self.leaves[key] = (MB(0, uv=(kind in ("decal", "leaf", "tdecal"))), pivot, kind)
         return self.leaves[key][0]
 
     def moving(self, node):
@@ -739,11 +751,11 @@ def decal_uv(cell, pad=0.006):
     return (c / 4 + pad, 1 - (r + 1) / 4 + pad, (c + 1) / 4 - pad, 1 - r / 4 - pad)
 
 
-def decal(m, cell, center, size, face="+z", rotz=0.0, pivot=None, name="decal", uv=None):
+def decal(m, cell, center, size, face="+z", rotz=0.0, pivot=None, name="decal", uv=None, kind="decal"):
     """decal phẳng (UV vào atlas) dán sát mặt; face = +z | +x | -x | +y | -y"""
     if m.lod > 0:
         return
-    b = m.part(name if pivot is None else f"{pivot}_decal", pivot, "decal")
+    b = m.part(name if pivot is None else f"{pivot}_{name}", pivot, kind)
     w, h = (size, size) if not isinstance(size, (tuple, list)) else size
     cx, cy, cz = center
     q = [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
@@ -761,6 +773,23 @@ def decal(m, cell, center, size, face="+z", rotz=0.0, pivot=None, name="decal", 
     else:  # +y
         pts = [(cx - x, cy + e, cz + y) for x, y in q]
     b.quad_uv(pts, uv or decal_uv(cell))
+
+
+# art lượt 2: atlas trim vẽ tay (tex/trim_atlas.webp, 1024², 4×4 ô 256²) — hàng 0–1: vân lát liền (renderer chiếu theo pháp
+# tuyến lên mặt lớn, chọn ô theo vai trò / màu đỉnh); hàng 2–3: decal số hiệu / ký hiệu NGUYÊN BẢN (alpha) dùng qua UV như decal_atlas.
+TRIM = {"metalPaint": 0, "metalBare": 1, "grating": 2, "tread": 3, "rubber": 4, "hazard": 5, "grime": 6, "spare": 7,
+        "n01": 8, "n02": 9, "n03": 10, "n04": 11, "symStore": 12, "symSplit": 13, "symGrab": 14, "symDock": 15}
+
+
+def trim_uv(cell, pad=0.01):
+    i = TRIM[cell]
+    c, r = i % 4, i // 4
+    return (c / 4 + pad, 1 - (r + 1) / 4 + pad, (c + 1) / 4 - pad, 1 - r / 4 - pad)
+
+
+def tdecal(m, cell, center, size, face="+z", rotz=0.0, pivot=None):
+    """decal số hiệu / ký hiệu từ atlas trim (lá `<id>_tdecal`, vật liệu decal_trim → cờ TRIM của renderer)"""
+    decal(m, cell, center, size, face=face, rotz=rotz, pivot=pivot, name="tdecal", uv=trim_uv(cell), kind="tdecal")
 
 
 def mouth(b, x, w=0.32, h=0.17, z0=0.06, frame="cream", depth=0.05, sign=1):
@@ -1201,15 +1230,20 @@ def build_cracker(m):
 
 
 # ═════════════════════════ 6 · Tay Gắp Bản Lề ═════════════════════════
+# art lượt 2: robot gắp công nghiệp — đế tròn tối + mâm xoay KEM (mái phẳng nhỏ) + vành vàng; cẳng tay hộp VÀNG TÍN HIỆU (màu chức
+# năng nhóm hậu cần) trên khớp tối, xi-lanh thủy lực thép lộ ở mặt trước (phía máy quay), cổ tay mô-tơ tối, kẹp hai ngón to có đệm
+# cao su → đọc được mở / đóng ở camera xây. Kênh / pivot / neo tay giữ nguyên lượt trước.
 INS_HAND = (0.68, 0.0, 0.25)
 
 
 def inserter_base(b, r=0.36, m=None):
     b.cyl(r, r, 0.06, (0, 0, 0.03), "dark", segs=8, bevel=0.022, rot=(0, 0, math.pi / 8))
+    b.cyl(r - 0.035, r - 0.035, 0.012, (0, 0, 0.066), "darkLt", segs=8, bevel=0.0, rot=(0, 0, math.pi / 8))
     ri = r * 0.8
-    bolts(b, [(ri * math.cos(a), ri * math.sin(a)) for a in (math.radians(45), math.radians(-45), math.radians(135))], 0.06)
-    b.lathe([(0.19, 0.06), (0.19, 0.13), (0.155, 0.17), (0.145, 0.28)], (0, 0, 0), "housing", segs=10, cap_bot=False,
-            row_keys={0: "housingDk", 1: "cream"})
+    bolts(b, [(ri * math.cos(a), ri * math.sin(a)) for a in (math.radians(45), math.radians(-45), math.radians(135))], 0.072)
+    # cột chân: lõi tối, vành kem giữa (đọc như khối "mái" nhỏ của chân), cổ thép trên
+    b.lathe([(0.19, 0.06), (0.19, 0.13), (0.2, 0.13), (0.2, 0.165), (0.16, 0.18), (0.148, 0.28)], (0, 0, 0), "bay", segs=12,
+            cap_bot=False, row_keys={1: "roof", 2: "roof", 3: "roofDk", 4: "bayLt"})
     if m is not None:
         # A1c: vòng LED chân cột + hai dải cảnh báo vùng tay quét (phía lấy / phía thả)
         if m.lod == 0:
@@ -1217,37 +1251,58 @@ def inserter_base(b, r=0.36, m=None):
             g.lathe([(0.193, 0.075), (0.193, 0.09)], (0, 0, 0), "status", segs=10, cap_bot=False, cap_top=False)
             g.no_ao = True
         for sx in (-1, 1):
-            hazard_strip(m, (sx * (r - 0.075), 0.0, 0.06), 0.16, 0.04, rotz=math.pi / 2)
+            hazard_strip(m, (sx * (r - 0.075), 0.0, 0.073), 0.16, 0.04, rotz=math.pi / 2)
 
 
-@model("inserter", (0.72, 0.72, 0.86), (880, 200), "machines", "Tay Gắp Bản Lề")
+def gripper(m, pivot, x, z_pivot, finger_h=0.12):
+    """kẹp hai ngón (pivot jawL / jawR trượt theo ±Y): ngón thép sáng dày + đệm cao su mặt trong + mũi vát"""
+    for nm, sy in (("jawL", 1), ("jawR", -1)):
+        m.pivot(nm, (x, sy * 0.035, z_pivot), pivot)
+        j = m.moving(nm)
+        j.box((0.055, 0.024, finger_h), (x, sy * 0.042, z_pivot - finger_h / 2 + 0.01), "steelLt", bevel=0.007)
+        j.box((0.045, 0.01, 0.055), (x, sy * 0.027, z_pivot - finger_h + 0.04), "rubber", bevel=0.0, bev="none", detail=True)
+        j.box((0.058, 0.03, 0.016), (x, sy * 0.044, z_pivot + 0.005), "acLogi", bevel=0.004, bev="top", detail=True)
+
+
+@model("inserter", (0.72, 0.72, 0.86), (1250, 220), "machines", "Tay Gắp Bản Lề")
 def build_inserter(m):
     b = m.part()
     inserter_base(b, m=m)
     a = math.radians(-145)
-    status_lamp(m, (0.235 * math.cos(a), 0.235 * math.sin(a), 0.06), r=0.082)
+    status_lamp(m, (0.235 * math.cos(a), 0.235 * math.sin(a), 0.072), r=0.082)
+    tdecal(m, "symGrab", (0.0, -0.255, 0.073), 0.11)
     m.pivot("yawPivot", (0, 0, 0.28))
     y = m.moving("yawPivot")
-    y.cyl(0.165, 0.16, 0.05, (0, 0, 0.305), "cream", segs=10, bevel=0.012)
+    # mâm xoay kem + vành vàng
+    y.cyl(0.175, 0.17, 0.05, (0, 0, 0.305), "roof", segs=12, bevel=0.014)
+    y.cyl(0.179, 0.179, 0.014, (0, 0, 0.287), "acLogi", segs=12, bevel=0.0, detail=True)
+    # vai: hai má tối + trục vai thép, nắp vàng
     for sy in (-1, 1):
-        y.box((0.15, 0.03, 0.16), (0, sy * 0.065, 0.40), "housing", bevel=0.012)
-    y.cyl(0.05, 0.05, 0.17, (0, 0, 0.42), "darkLt", segs=8, axis="y", bevel=0.008)
-    y.box((0.11, 0.10, 0.09), (-0.11, 0, 0.385), "dark", bevel=0.014)  # đối trọng nhỏ
-    y.sweep([(0.0, 0, 0.42), (0.28, 0, 0.72)], rectp(0.085, 0.06), "cream", side=(0, 1, 0))
-    y.sweep([(0.02, 0, 0.47), (0.24, 0, 0.705)], rectp(0.09, 0.02), "housing", side=(0, 1, 0), detail=True)
-    tube(y, [(-0.05, -0.055, 0.40), (0.06, -0.055, 0.52), (0.24, -0.052, 0.72)], 0.011, "dark", n=6, side=(0, 1, 0),
-         detail=True)
+        y.box((0.15, 0.034, 0.17), (0.0, sy * 0.071, 0.405), "bay", bevel=0.014)
+        y.cyl(0.042, 0.042, 0.012, (0.0, sy * 0.094, 0.42), "acLogi", segs=10, axis="y", bevel=0.0, detail=True)
+    y.cyl(0.05, 0.05, 0.2, (0, 0, 0.42), "steelLt", segs=10, axis="y", bevel=0.008)
+    # đối trọng: khối tối + tấm kem trên (đỉnh 0,43 — tay lọc đặt phễu đỏ lên đây)
+    y.box((0.12, 0.13, 0.08), (-0.12, 0, 0.385), "bay", bevel=0.014)
+    y.box((0.13, 0.14, 0.012), (-0.12, 0, 0.43), "roof", bevel=0.004, bev="top")
+    # cẳng trên: dầm hộp vàng + gân tối hai bên
+    y.sweep([(0.0, 0, 0.42), (0.28, 0, 0.72)], rectp(0.09, 0.075), "acLogi", side=(0, 1, 0))
+    y.sweep([(0.035, 0, 0.462), (0.245, 0, 0.687)], rectp(0.094, 0.022), "bay", side=(0, 1, 0), detail=True)
+    # xi-lanh thủy lực mặt trước (−Y, phía máy quay): ống tối + cần thép sáng
+    tube(y, [(-0.05, -0.062, 0.36), (0.07, -0.062, 0.5)], 0.02, "darkLt", n=8, side=(0, 1, 0))
+    tube(y, [(0.07, -0.062, 0.5), (0.17, -0.062, 0.615)], 0.011, "steelLt", n=6, side=(0, 1, 0), detail=True)
+    tube(y, [(-0.05, 0.055, 0.40), (0.06, 0.055, 0.52), (0.24, 0.052, 0.72)], 0.011, "dark", n=6, side=(0, 1, 0), detail=True)
     m.pivot("elbow", (0.28, 0, 0.72), "yawPivot")
     e = m.moving("elbow")
-    e.cyl(0.058, 0.058, 0.12, (0.28, 0, 0.72), "housing", segs=8, axis="y", bevel=0.01)
-    e.sweep([(0.28, 0, 0.72), (0.68, 0, 0.41)], rectp(0.065, 0.05), "cream", side=(0, 1, 0))
-    e.sweep([(0.52, 0, 0.534), (0.62, 0, 0.456)], rectp(0.072, 0.058), "stripe", side=(0, 1, 0))
-    e.box((0.08, 0.10, 0.07), (0.68, 0, 0.375), "dark", bevel=0.012)
-    for nm, sy in (("jawL", 1), ("jawR", -1)):
-        m.pivot(nm, (0.68, sy * 0.035, 0.34), "elbow")
-        j = m.moving(nm)
-        j.box((0.035, 0.018, 0.10), (0.68, sy * 0.035, 0.29), "steelLt", bevel=0.006)
-        j.box((0.04, 0.03, 0.02), (0.68, sy * 0.028, 0.245), "dark", bevel=0.0, bev="none", detail=True)
+    e.cyl(0.064, 0.064, 0.135, (0.28, 0, 0.72), "bay", segs=10, axis="y", bevel=0.01)
+    for sy in (-1, 1):
+        e.cyl(0.046, 0.046, 0.012, (0.28, sy * 0.07, 0.72), "steelLt", segs=10, axis="y", bevel=0.0, detail=True)
+    e.sweep([(0.28, 0, 0.72), (0.66, 0, 0.43)], rectp(0.07, 0.056), "acLogi", side=(0, 1, 0))
+    e.sweep([(0.52, 0, 0.534), (0.6, 0, 0.473)], rectp(0.076, 0.062), "bay", side=(0, 1, 0))
+    # cổ tay: mô-tơ tối + nắp thép + bàn kẹp
+    e.cyl(0.05, 0.05, 0.06, (0.68, 0, 0.405), "bay", segs=10, bevel=0.01)
+    e.cyl(0.054, 0.054, 0.012, (0.68, 0, 0.44), "steelLt", segs=10, bevel=0.0, detail=True)
+    e.box((0.09, 0.13, 0.035), (0.68, 0, 0.36), "darkLt", bevel=0.01)
+    gripper(m, "elbow", 0.68, 0.34)
     m.anchor("handAnchor", INS_HAND, "elbow")
     m.channel("yawPivot", "rot", "z", [0.0, math.pi], {"idle": math.pi, "working": [[0.0, math.pi], [0.5, 0.0], [1.0, math.pi]],
                                                        "blocked": 0.0},
@@ -1260,57 +1315,60 @@ def build_inserter(m):
                                                                          [0.54, 0.025]], "blocked": 0.0})
     m.channel("jawR", "pos", "y", [-0.025, 0.0], {"idle": -0.025, "working": [[0.0, -0.025], [0.04, 0.0], [0.5, 0.0],
                                                                            [0.54, -0.025]], "blocked": 0.0})
-    m.notes.append("tầm với: tay ở x = 0,68 khi yaw 0 (vào 0,18 ô của ô kề); chu kỳ working = một lần lấy → thả → về")
+    m.notes.append("tầm với: tay ở x = 0,68 khi yaw 0 (vào 0,18 ô của ô kề); chu kỳ working = một lần lấy → thả → về; "
+                   "art lượt 2: kẹp mở 0,025 / đóng 0 theo kênh jawL / jawR (idle mở, đang mang món đóng, bị chặn giữ đóng)")
 
 
 # ═════════════════════════ 6b · Tay lọc (lớp phủ lên tay gắp) ═════════════════════════
 @model("filterInserter", (0.72, 0.72, 0.86), (80, 30), "machines", "Tay gắp lọc (phủ lên mẫu 6)")
 def build_filter_inserter(m):
-    decal(m, "funnel", (-0.215, 0.0, 0.06), 0.14, face="+z", rotz=math.pi / 2)
+    decal(m, "funnel", (-0.215, 0.0, 0.074), 0.14, face="+z", rotz=math.pi / 2)
     m.pivot("yawPivot", (0, 0, 0.28))
     f = m.moving("yawPivot")
     if m.lod == 0:
-        f.lathe([(0.012, 0.43), (0.025, 0.45), (0.065, 0.50), (0.065, 0.515)], (-0.11, 0, 0), "verm", segs=8,
+        f.lathe([(0.012, 0.436), (0.025, 0.456), (0.065, 0.506), (0.065, 0.521)], (-0.12, 0, 0), "verm", segs=8,
                 cap_bot=True, cap_top=True)
     else:
-        f.cyl(0.02, 0.065, 0.08, (-0.11, 0, 0.475), "verm", segs=5, bevel=0.0)
+        f.cyl(0.02, 0.065, 0.08, (-0.12, 0, 0.48), "verm", segs=5, bevel=0.0)
     m.notes.append("lớp phủ: gắn filterInserter_decal vào gốc và filterInserter_yawPivot_m vào inserter_yawPivot")
 
 
 # ═════════════════════════ 7 · Tay Tầm Xa ═════════════════════════
-@model("longInserter", (0.76, 0.76, 0.94), (1000, 220), "machines", "Tay Tầm Xa")
+@model("longInserter", (0.76, 0.76, 0.94), (1250, 240), "machines", "Tay Tầm Xa")
 def build_long_inserter(m):
     b = m.part()
     inserter_base(b, r=0.38, m=m)
     a = math.radians(-145)
-    status_lamp(m, (0.25 * math.cos(a), 0.25 * math.sin(a), 0.06), r=0.085)
+    status_lamp(m, (0.25 * math.cos(a), 0.25 * math.sin(a), 0.072), r=0.085)
+    tdecal(m, "symGrab", (0.02, -0.27, 0.073), 0.11)
     m.pivot("yawPivot", (0, 0, 0.28))
     y = m.moving("yawPivot")
-    y.cyl(0.17, 0.165, 0.05, (0, 0, 0.305), "cream", segs=10, bevel=0.012)
-    y.box((0.16, 0.15, 0.40), (0.02, 0, 0.53), "cream", bevel=0.024)
-    posts(y, 0.16, 0.15, 0.34, 0.72, key="housing", s=0.032, cx=0.02)
-    band(y, 0.16, 0.15, 0.66, cx=0.02)
-    vent(y, (0.10, 0.0, 0.58), 0.10, 0.12, "+x")
-    y.box((0.165, 0.155, 0.05), (0.02, 0, 0.45), "cream", bevel=0.0, bev="none", detail=True)
-    # bình đối trọng chữ D (mặt phẳng hướng +X)
+    y.cyl(0.18, 0.175, 0.05, (0, 0, 0.305), "roof", segs=12, bevel=0.012)
+    y.cyl(0.184, 0.184, 0.014, (0, 0, 0.287), "acLogi", segs=12, bevel=0.0, detail=True)
+    # tháp cần: lõi tối + khung kem góc + mái kem (mảng sáng trên nền tối)
+    y.box((0.15, 0.14, 0.38), (0.02, 0, 0.52), "bay", bevel=0.02)
+    posts(y, 0.16, 0.15, 0.34, 0.70, key="roof", s=0.034, cx=0.02)
+    y.box((0.19, 0.18, 0.03), (0.02, 0, 0.71), "roof", bevel=0.01, bev="top")
+    vent(y, (0.098, 0.0, 0.56), 0.09, 0.12, "+x")
+    # bình đối trọng chữ D (mặt phẳng hướng +X) — tối, nắp kem
     dpts = [(-0.08, -0.13)] + arc_pts(-0.08, 0.0, 0.13, -math.pi / 2, -3 * math.pi / 2, 7)[1:-1] + [(-0.08, 0.13)]
     dpts = [(x - 0.04, yy) for x, yy in dpts]
-    y.prism(dpts, 0.36, 0.62, "housingLt", bevel=0.02, side_key="housingLt")
-    y.box((0.03, 0.27, 0.05), (-0.125, 0, 0.49), "steel", bevel=0.0, bev="none", detail=True)
-    # ống bao cần
-    y.box((0.72, 0.11, 0.10), (0.28, 0, 0.76), "cream", bevel=0.022)
-    bolts(y, [(x, sy * 0.032) for x in (0.0, 0.48) for sy in (-1, 1)], 0.81, r=0.011)
-    y.box((0.06, 0.12, 0.11), (0.61, 0, 0.76), "stripe", bevel=0.01)
+    y.prism(dpts, 0.36, 0.6, "bay", bevel=0.02)
+    y.prism([(x * 0.98 - 0.002, yy * 0.98) for x, yy in dpts], 0.6, 0.625, "roof", bevel=0.008, bevel_top_only=True)
+    y.box((0.03, 0.27, 0.05), (-0.125, 0, 0.49), "acLogi", bevel=0.0, bev="none", detail=True)
+    # ống bao cần: hộp vàng tín hiệu, gờ tối trên
+    y.box((0.72, 0.11, 0.10), (0.28, 0, 0.76), "acLogi", bevel=0.022)
+    y.box((0.66, 0.05, 0.012), (0.27, 0, 0.814), "bay", bevel=0.0, bev="none", detail=True)
+    bolts(y, [(x, sy * 0.04) for x in (0.0, 0.48) for sy in (-1, 1)], 0.81, r=0.011)
+    y.box((0.06, 0.12, 0.11), (0.61, 0, 0.76), "bay", bevel=0.01)
     m.pivot("boomSlide", (0.62, 0, 0.76), "yawPivot")
     s = m.moving("boomSlide")
-    s.box((1.02, 0.07, 0.065), (0.15, 0, 0.76), "steel", bevel=0.01)
-    s.box((0.08, 0.09, 0.08), (0.66, 0, 0.76), "dark", bevel=0.012)
-    s.cyl(0.022, 0.022, 0.36, (0.66, 0, 0.56), "steelLt", segs=6, bevel=0.0)
-    s.box((0.08, 0.10, 0.06), (0.66, 0, 0.36), "dark", bevel=0.012)
-    for nm, sy in (("jawL", 1), ("jawR", -1)):
-        m.pivot(nm, (0.66, sy * 0.035, 0.33), "boomSlide")
-        j = m.moving(nm)
-        j.box((0.035, 0.018, 0.10), (0.66, sy * 0.035, 0.28), "steelLt", bevel=0.006)
+    s.box((1.02, 0.07, 0.065), (0.15, 0, 0.76), "steelLt", bevel=0.01)
+    s.box((0.08, 0.09, 0.08), (0.66, 0, 0.76), "bay", bevel=0.012)
+    s.cyl(0.022, 0.022, 0.30, (0.66, 0, 0.59), "steelLt", segs=6, bevel=0.0)
+    s.cyl(0.045, 0.045, 0.05, (0.66, 0, 0.42), "bay", segs=10, bevel=0.008)
+    s.box((0.09, 0.13, 0.035), (0.66, 0, 0.36), "darkLt", bevel=0.01)
+    gripper(m, "boomSlide", 0.66, 0.33)
     m.anchor("handAnchor", (0.66, 0, 0.24), "boomSlide")
     m.channel("yawPivot", "rot", "z", [0.0, math.pi], {"idle": math.pi, "working": [[0.0, math.pi], [0.5, 0.0], [1.0, math.pi]],
                                                        "blocked": 0.0}, "đi 12 tick + về 12 tick")
@@ -1325,47 +1383,79 @@ def build_long_inserter(m):
 
 
 # ═════════════════════════ 8 · Chia Ba Guồng ═════════════════════════
-@model("splitter", (0.95, 0.92, 0.52), (850, 180), "machines", "Chia Ba Guồng")
+# art lượt 2: lõi bát giác đều TỐI thấp + MÁI VÀNH KEM (vành bát giác, lỗ giữa lộ MÂM GẠT xoay có lá gạt vàng) + dải lam trời (màu
+# chức năng) ở ba mép ra; mỗi cửa ra có GUỒNG con lăn thép lộ dưới nắp kem (quay khi chia); cửa vào sau có chữ V.
+SPL_R = 0.43  # bán kính đỉnh bát giác đều (mặt phẳng cách tâm 0,397)
+
+
+def oct_reg(r, z=None):
+    return circ(r, 8, math.pi / 8)
+
+
+@model("splitter", (0.95, 0.92, 0.52), (1350, 240), "machines", "Chia Ba Guồng")
 def build_splitter(m):
     b = m.part()
     base_deck(m, 0.92, 0.90, h=0.06, led_sides=())
     bolts(b, [(sx * 0.42, sy * 0.41) for sx in (-1, 1) for sy in (-1, 1)], 0.06)
-    c = 0.15
-    oct_ = [(-0.38, -0.38 + c), (-0.38 + c, -0.38), (0.38 - c, -0.38), (0.38, -0.38 + c), (0.38, 0.38 - c),
-            (0.38 - c, 0.38), (-0.38 + c, 0.38), (-0.38, 0.38 - c)]
-    # A1c: vách bát giác ốp kem, mặt trên xanh ngọc (mũi tên ngả vàng nổi trên nền tối), LED ở bốn mặt vát góc
-    b.prism(oct_, 0.06, 0.28, "bay", bevel=0.026, bevel_top_only=True)  # A1d: lõi tối + mái bát giác sáng
-    b.prism([(x * 0.97, y * 0.97) for x, y in oct_], 0.28, 0.32, "roof", bevel=0.014, bevel_top_only=True)
+    ap = SPL_R * math.cos(math.pi / 8)
+    b.prism(oct_reg(SPL_R), 0.06, 0.22, "bay", bevel=0.02, bevel_top_only=True)
+    if m.lod == 0:
+        # mái vành kem: bát giác ngoài 0,44 / lỗ trong 0,19 (lathe 8 cạnh) + lòng tối sâu
+        b.lathe([(0.445, 0.22), (0.445, 0.27), (0.435, 0.285), (0.205, 0.285), (0.19, 0.27), (0.19, 0.235)], (0, 0, 0), "roof",
+                segs=8, start=math.pi / 8, cap_bot=False, cap_top=False, row_keys={4: "roofDk", 5: "bay"})
+        b.cyl(0.19, 0.19, 0.01, (0, 0, 0.232), "void", segs=16, bevel=0.0)
+        for i in range(8):  # mạch tấm mái (8 tấm)
+            a = math.pi / 8 + TAU * i / 8
+            b.box((0.24, 0.008, 0.004), (0.315 * math.cos(a), 0.315 * math.sin(a), 0.287), "roofDk", bevel=0.0, bev="none",
+                  rot=(0, 0, a), detail=True)
+    else:
+        b.prism(oct_reg(0.445), 0.22, 0.285, "roof", bevel=0.0)
+        b.cyl(0.19, 0.19, 0.01, (0, 0, 0.29), "void", segs=8, bevel=0.0)
+    # LED trên bốn mặt vát góc của lõi
     for i in range(4):
-        a0 = oct_[(2 * i + 1) % 8]
-        a1 = oct_[(2 * i + 2) % 8]
-        nx, ny = (a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2
-        o = 0.006 / math.hypot(nx, ny)
-        p0 = (a0[0] + (a1[0] - a0[0]) * 0.2 + nx * o, a0[1] + (a1[1] - a0[1]) * 0.2 + ny * o, 0.2)
-        p1 = (a0[0] + (a1[0] - a0[0]) * 0.8 + nx * o, a0[1] + (a1[1] - a0[1]) * 0.8 + ny * o, 0.2)
+        a = math.pi / 4 + i * math.pi / 2
+        ca, sa = math.cos(a), math.sin(a)
+        tx, ty = -sa, ca
+        half = 0.11
+        p0 = ((ap + 0.006) * ca - tx * half, (ap + 0.006) * sa - ty * half, 0.15)
+        p1 = ((ap + 0.006) * ca + tx * half, (ap + 0.006) * sa + ty * half, 0.15)
         led(m, p0, p1)
-    code_plate(m, (-0.381, 0.25, 0.17), "-x", w=0.09, h=0.06)
-    # ba cửa ra (trái / trước / phải) + cửa vào sau
-    for ang in (0, math.pi / 2, -math.pi / 2):
+    # ba cửa ra (trái / trước / phải): miệng tối + GUỒNG con lăn lộ + nắp kem nghiêng + dải lam trời trên mái
+    rolls = (("rollF", 0.0, "y"), ("rollL", math.pi / 2, "x"), ("rollR", -math.pi / 2, "x"))
+    for nm, ang, ax in rolls:
         ca, sa = math.cos(ang), math.sin(ang)
-        b.box((0.05, 0.28, 0.14), (0.37 * ca, 0.37 * sa, 0.13), "dark", bevel=0.0, bev="none", rot=(0, 0, ang))
-        # guồng (trống cuộn) trên miệng ra
-        b.cyl(0.06, 0.06, 0.30, (0.33 * ca, 0.33 * sa, 0.33), "housingDk", segs=8, axis="y", rot=(0, 0, ang),
-              bevel=0.008)
-        # rãnh trên mặt
-        b.box((0.22, 0.09, 0.014), (0.15 * ca, 0.15 * sa, 0.325), "dark", bevel=0.0, bev="none", rot=(0, 0, ang))
-    b.box((0.05, 0.28, 0.12), (-0.37, 0, 0.12), "dark", bevel=0.0, bev="none")
-    in_notch(b, -0.425, 0.06, s=0.75)
+        b.box((0.06, 0.30, 0.15), (0.40 * ca, 0.40 * sa, 0.135), "void", bevel=0.0, bev="none", rot=(0, 0, ang))
+        for s_ in (-1, 1):  # má bên miệng
+            px, py = 0.415, s_ * 0.165
+            b.box((0.07, 0.03, 0.19), (px * ca - py * sa, px * sa + py * ca, 0.155), "bayLt", bevel=0.006, rot=(0, 0, ang))
+        px = 0.425
+        b.box((0.1, 0.36, 0.03), (px * ca, px * sa, 0.262), "roof", bevel=0.01, bev="top", rot=(0, 0.25, ang))
+        b.box((0.035, 0.3, 0.012), (0.388 * ca, 0.388 * sa, 0.292), "acSky", bevel=0.003, bev="top", rot=(0, 0, ang))
+        m.pivot(nm, (0.43 * ca, 0.43 * sa, 0.15))
+        r = m.moving(nm)
+        r.cyl(0.048, 0.048, 0.27, (0.43 * ca, 0.43 * sa, 0.15), "steelLt", segs=10, axis="y", bevel=0.006, rot=(0, 0, ang))
+        for k in range(3):  # gân trống (đọc được chuyển động quay)
+            aa = TAU * k / 3
+            r.box((0.012, 0.262, 0.012), (0.43 * ca + 0.05 * math.cos(aa) * ca, 0.43 * sa + 0.05 * math.cos(aa) * sa,
+                                          0.15 + 0.05 * math.sin(aa)), "bay", bevel=0.0, bev="none", rot=(0, 0, ang),
+                  detail=True)
+        m.no_cull.add(nm)
+        m.channel(nm, "rot", ax, [0.0, TAU], {"idle": "hold", "working": "spin 1,2 vòng/s", "blocked": "hold"},
+                  "guồng con lăn cửa ra: quay khi bộ chia đang chuyển món")
+    b.box((0.05, 0.28, 0.12), (-0.40, 0, 0.12), "void", bevel=0.0, bev="none")
+    in_notch(b, -0.43, 0.06, s=0.75)
     for cell, ang in (("laneL", math.pi / 2), ("laneF", 0.0), ("laneR", -math.pi / 2)):
         ca, sa = math.cos(ang), math.sin(ang)
-        decal(m, cell, (0.22 * ca - 0.12 * sa, 0.22 * sa + 0.12 * ca, 0.32), 0.075, face="+z", rotz=-math.pi / 2)
-    status_lamp(m, (-0.215, -0.215, 0.32), r=0.09)
+        decal(m, cell, (0.31 * ca - 0.12 * sa, 0.31 * sa + 0.12 * ca, 0.286), 0.07, face="+z", rotz=-math.pi / 2 + ang * 0)
+    tdecal(m, "symSplit", (-0.31, 0.0, 0.286), 0.1, rotz=0.0)
+    status_lamp(m, (-0.25, 0.17, 0.285), r=0.085)
     m.pivot("selector", (0, 0, 0.33))
     s = m.moving("selector")
-    s.cyl(0.075, 0.07, 0.04, (0, 0, 0.345), "dark", segs=10, bevel=0.01)
-    vane = [(0.21, 0.0), (0.12, 0.06), (0.12, 0.03), (-0.04, 0.035), (-0.04, -0.035), (0.12, -0.03), (0.12, -0.06)]
-    s.prism(vane, 0.355, 0.385, "stripe", bevel=0.008, bevel_top_only=True)
-    s.cyl(0.03, 0.03, 0.03, (0, 0, 0.395), "steelLt", segs=8, bevel=0.006)
+    s.cyl(0.165, 0.165, 0.022, (0, 0, 0.25), "steel", segs=14, bevel=0.006)
+    s.cyl(0.07, 0.065, 0.05, (0, 0, 0.285), "bay", segs=10, bevel=0.01)
+    vane = [(0.2, 0.0), (0.1, 0.06), (0.1, 0.028), (-0.05, 0.034), (-0.05, -0.034), (0.1, -0.028), (0.1, -0.06)]
+    s.prism(vane, 0.262, 0.33, "acLogi", bevel=0.01, bevel_top_only=True)
+    s.cyl(0.03, 0.03, 0.03, (0, 0, 0.345), "steelLt", segs=8, bevel=0.006)
     m.port("port_in", (-0.5, 0, PORT_Z), "-x")
     m.port("port_L", (0, 0.5, PORT_Z), "+y", lane="L")
     m.port("port_F", (0.5, 0, PORT_Z), "+x", lane="F")
@@ -1376,42 +1466,63 @@ def build_splitter(m):
 
 
 # ═════════════════════════ 9 · Kho Đệm Vành Thấp ═════════════════════════
-@model("chest", (0.90, 0.90, 0.80), (830, 190), "machines", "Kho Đệm Vành Thấp")
+# art lượt 2: lõi tối vuông + MÁI PHẲNG KEM (dải ngọc lục mép trước + vấu) nổi trên khe bóng; mặt trước (−Y, phía máy quay) là
+# KHOANG KỆ mở: hai cột kem ôm giá thép hai tầng chất kiện gỗ — lộ "kho" ngay từ camera xây; cột thước tồn ở góc trước trái (con
+# trượt vàng leo theo tồn); miệng vào −X / ra +X có khung kem + nắp lật; mái có nắp hầm + quạt gió; số hiệu stencil trên cột.
+@model("chest", (0.90, 0.90, 0.80), (1350, 260), "machines", "Kho Đệm Vành Thấp")
 def build_chest(m):
     b = m.part()
-    base_deck(m, 0.88, 0.88, h=0.06, led_sides=())
+    base_deck(m, 0.88, 0.88, h=0.06, led_sides=("-y",), led_len=0.5)
     bolts(b, [(sx * 0.41, sy * 0.41) for sx in (-1, 1) for sy in (-1, 1)], 0.06)
-    b.lathe([(0.37, 0.06), (0.395, 0.10), (0.395, 0.50), (0.42, 0.53), (0.42, 0.58), (0.35, 0.58), (0.35, 0.50),
-             (0.0, 0.50)], (0, 0, 0), "bay", segs=12, cap_bot=False, rot=(0, 0, math.pi / 12),
-            row_keys={0: "bay", 1: "roof", 2: "bayLt", 3: "bayLt", 4: "roof", 5: "dark", 6: "dark"})
-    # gân dọc
-    for i in range(8):
-        a = TAU * i / 8 + math.pi / 8
-        b.box((0.05, 0.065, 0.42), (0.41 * math.cos(a), 0.41 * math.sin(a), 0.30), "housing", bevel=0.0, bev="none",
-              rot=(0, 0, a))
-    # hàng trong lòng kho (nắp kiện)
-    for (x, yy, s, k) in ((-0.10, 0.06, 0.17, "woodLt"), (0.10, -0.08, 0.16, "wood"), (0.08, 0.14, 0.13, "woodLt")):
-        b.box((s, s, 0.08), (x, yy, 0.54), k, bevel=0.01, bev="top", rot=(0, 0, x * 3))
-    mouth(b, 0.40, w=0.26, h=0.12, z0=0.06)
+    # lõi tối (phía sau khoang kệ)
+    b.box((0.74, 0.56, 0.44), (0, 0.09, 0.28), "bay", bevel=0.024)
+    band(b, 0.74, 0.56, 0.2, key="bayLt", cy=0.09)
+    # khoang kệ trước: hai cột kem + bậu + giá giữa + xà trên
+    for sx in (-1, 1):
+        b.box((0.1, 0.18, 0.44), (sx * 0.32, -0.28, 0.28), "roof", bevel=0.016)
+        b.box((0.104, 0.184, 0.02), (sx * 0.32, -0.28, 0.2), "roofDk", bevel=0.0, bev="none", detail=True)
+    b.box((0.56, 0.18, 0.05), (0, -0.28, 0.085), "bayLt", bevel=0.008, bev="top")
+    b.box((0.55, 0.16, 0.018), (0, -0.28, 0.272), "steel", bevel=0.004, bev="top")
+    b.box((0.74, 0.18, 0.055), (0, -0.28, 0.472), "bayLt", bevel=0.01)
+    led_h(m, 0, -0.372, 0.472, 0.46, "-y")
+    # kiện trong kệ (tầng dưới đủ, tầng trên còn chỗ trống)
+    for (x, z, w, k) in ((-0.17, 0.11, 0.15, "woodLt"), (0.0, 0.11, 0.14, "wood"), (0.165, 0.11, 0.14, "woodLt"),
+                         (-0.16, 0.281, 0.14, "wood"), (0.0, 0.281, 0.13, "woodLt")):
+        h = 0.13 if z < 0.2 else 0.12
+        b.box((w, 0.13, h), (x, -0.265, z + h / 2), k, bevel=0.012, bev="all")
+        b.box((w + 0.004, 0.134, 0.016), (x, -0.265, z + h * 0.55), "woodDk", bevel=0.0, bev="none", detail=True)
+    # miệng băng (−X vào, +X ra) — ốp vào hông lõi
+    mouth(b, -0.395, w=0.26, h=0.12, z0=0.06, sign=-1, frame="roof")
+    mouth(b, 0.395, w=0.26, h=0.12, z0=0.06, frame="roof")
+    in_notch(b, -0.43, 0.06, s=0.7)
     out_arrow(b, 0.43, 0.06, s=0.7, y=0.0)
-    status_lamp(m, (-0.06, 0.385, 0.60), r=0.09, pod=(0.22, 0.17, 0.06))
-    # A1c: vòng LED dưới vành miệng kho (giữa hai gân dọc vẫn lộ)
-    if m.lod == 0:
-        g = m.glow("led")
-        g.lathe([(0.398, 0.455), (0.398, 0.47)], (0, 0, 0), "status", segs=12, cap_bot=False, cap_top=False,
-                rot=(0, 0, math.pi / 12))
-        g.no_ao = True
-    # thước nổi
-    b.box((0.05, 0.05, 0.76), (-0.30, -0.30, 0.44), "dark", bevel=0.01, rot=(0, 0, math.pi / 4))
+    vent(b, (0.0, 0.372, 0.3), 0.3, 0.14, "+y")
+    code_plate(m, (0.371, 0.2, 0.3), "+x", w=0.1, h=0.06)
+    # mái phẳng kem
+    top = roof_slab(m, 0.82, 0.82, 0.5, accent="acTeal", edge="-y", seams=1)
+    # nắp hầm + quạt gió trên mái
+    b.box((0.26, 0.22, 0.02), (-0.1, 0.12, top + 0.01), "bay", bevel=0.006, bev="top")
+    b.box((0.27, 0.23, 0.008), (-0.1, 0.12, top + 0.02), "steel", bevel=0.0, bev="none", detail=True)
+    b.box((0.2, 0.012, 0.012), (-0.1, 0.06, top + 0.026), "acLogi", bevel=0.0, bev="none", detail=True)
+    b.cyl(0.075, 0.075, 0.04, (0.2, 0.18, top + 0.02), "steel", segs=10, bevel=0.008)
+    b.cyl(0.055, 0.055, 0.006, (0.2, 0.18, top + 0.043), "void", segs=10, bevel=0.0, detail=True)
+    status_lamp(m, (0.25, -0.12, top), r=0.08)
+    # số hiệu + ký hiệu kho (atlas trim)
+    tdecal(m, "n02", (0.32, -0.3705, 0.36), 0.085, face="-y")
+    tdecal(m, "symStore", (-0.32, -0.3705, 0.36), 0.085, face="-y")
+    # cột thước tồn (góc trước trái, ngoài mái): trụ thép tối + kính + vạch chia
+    b.box((0.05, 0.05, 0.74), (-0.445, -0.445, 0.43), "dark", bevel=0.01, rot=(0, 0, math.pi / 4))
+    b.box((0.054, 0.054, 0.03), (-0.445, -0.445, 0.81), "acTeal", bevel=0.006, bev="top", rot=(0, 0, math.pi / 4))
     for z in (0.30, 0.50, 0.70):
-        b.box((0.06, 0.06, 0.012), (-0.30, -0.30, z), "steelLt", bevel=0.0, bev="none", rot=(0, 0, math.pi / 4),
+        b.box((0.06, 0.06, 0.012), (-0.445, -0.445, z), "steelLt", bevel=0.0, bev="none", rot=(0, 0, math.pi / 4),
               detail=True)
-    m.pivot("fillGauge", (-0.30, -0.30, 0.12))
+    m.pivot("fillGauge", (-0.445, -0.445, 0.12))
     g = m.moving("fillGauge")
-    g.box((0.10, 0.075, 0.045), (-0.30, -0.30, 0.13), "arrow", bevel=0.01, rot=(0, 0, math.pi / 4))
+    g.box((0.085, 0.085, 0.04), (-0.445, -0.445, 0.13), "arrow", bevel=0.01, rot=(0, 0, math.pi / 4))
     m.pivot("outFlap", (0.425, 0, 0.19))
     f = m.moving("outFlap")
     f.box((0.02, 0.27, 0.13), (0.43, 0, 0.125), "steel", bevel=0.006, bev="top")
+    f.box((0.022, 0.272, 0.02), (0.43, 0, 0.17), "acLogi", bevel=0.0, bev="none", detail=True)
     m.no_cull.add("outFlap")
     m.port("port_in", (-0.5, 0, PORT_Z), "-x", accepts="back+sides")
     m.port("port_out", (0.5, 0, PORT_Z), "+x")
@@ -1440,11 +1551,15 @@ def arrow_rot(b, cx, cy, z, ang, key="arrow", s=1.0, h=0.025):
             bevel_top_only=True)
 
 
-@model("sink", (0.94, 0.94, 1.50), (1080, 280), "machines", "Bến Nhận Cổng Cẩu")
+# vị trí đèn hiệu + cột cờ gió trên đỉnh chân cổng (+,+) — FactoryLife.tsx đặt cờ vải + đèn hiệu ở đây (Blender x, y, z)
+SINK_BEACON = (0.37, 0.37, 1.26)
+
+
+@model("sink", (0.94, 0.94, 1.50), (1500, 300), "machines", "Bến Nhận Cổng Cẩu")
 def build_sink(m):
-    """bến nhận: bệ vuông viền vàng + phễu nhận vuông lòng tối ở giữa (miệng nhận rõ từ trên) + bốn chữ V trỏ vào từ bốn mặt;
-    cổng cẩu chéo hai chân ôm phễu, đầu đếm trên dầm (vòng đèn nhận quanh đầu đếm + mặt số trên nóc), tay quét ngang
-    dưới đầu đếm, cột cờ góc."""
+    """art lượt 2: bệ tối viền vàng + PHỄU NHẬN lòng tối lộ BÀN CON LĂN thép (lộ cơ cấu) dưới vành kem; cổng cẩu chéo hai chân KEM
+    (khung kem, má trong tối, LED đứng) đỡ DẦM MÁI PHẲNG kem có dải hồng san hô (màu chức năng của bến); đầu đếm trên dầm (vòng đèn
+    nhận + mặt số); tay quét dưới đầu đếm; cột cờ góc (−,+); chụp đèn hiệu trên chân (+,+) (FactoryLife gắn cờ gió + đèn hiệu)."""
     b = m.part()
     b.box((0.94, 0.94, 0.06), (0, 0, 0.03), "dark", bevel=0.02, bev="top")
     for sy in (-1, 1):  # viền vàng bệ
@@ -1452,37 +1567,53 @@ def build_sink(m):
         b.box((0.045, 0.81, 0.012), (sy * 0.428, 0, 0.066), "stripe", bevel=0.0, bev="none")
         led_h(m, 0, sy * 0.474, 0.03, 0.6, "+y" if sy > 0 else "-y")  # A1c: LED mép bệ
     for sy in (-1, 1):  # sàn kem quanh phễu (khung — để lòng phễu lộ)
-        b.box((0.80, 0.075, 0.045), (0, sy * 0.3625, 0.0825), "cream", bevel=0.014, bev="upper")
-        b.box((0.075, 0.65, 0.045), (sy * 0.3625, 0, 0.0825), "cream", bevel=0.014, bev="upper")
-    # phễu nhận vuông (tiện 4 cạnh xoay 45°): thành ngoài xanh, miệng kem, lòng tối
+        b.box((0.80, 0.075, 0.045), (0, sy * 0.3625, 0.0825), "roof", bevel=0.014, bev="upper")
+        b.box((0.075, 0.65, 0.045), (sy * 0.3625, 0, 0.0825), "roof", bevel=0.014, bev="upper")
+    # phễu nhận vuông (tiện 4 cạnh xoay 45°): thành ngoài tối, miệng kem, lòng tối + bàn con lăn thép ở đáy
     k = 1 / math.cos(math.pi / 4)
     if m.lod == 0:
-        b.lathe([(0.33 * k, 0.06), (0.33 * k, 0.17), (0.26 * k, 0.17), (0.10 * k, 0.07), (0.0, 0.07)], (0, 0, 0),
-                "housing", segs=4, start=math.pi / 4, cap_bot=False, row_keys={1: "creamDk", 2: "dark", 3: "void"})
+        b.lathe([(0.33 * k, 0.06), (0.33 * k, 0.17), (0.26 * k, 0.17), (0.12 * k, 0.07), (0.0, 0.07)], (0, 0, 0),
+                "bay", segs=4, start=math.pi / 4, cap_bot=False, row_keys={1: "roofDk", 2: "bayLt", 3: "void"})
         bolts(b, [(sx * 0.30, sy * 0.30) for sx in (-1, 1) for sy in (-1, 1)], 0.17, key="steel", r=0.011)
+        for i in range(4):  # bàn con lăn
+            yy = -0.09 + i * 0.06
+            b.cyl(0.022, 0.022, 0.2, (0.0, yy, 0.085), "steelLt", segs=8, axis="x", bevel=0.0)
+        for sx in (-1, 1):
+            b.box((0.02, 0.24, 0.03), (sx * 0.11, 0.0, 0.085), "bayLt", bevel=0.0, bev="none")
     else:
-        b.box((0.66, 0.66, 0.07), (0, 0, 0.135), "housing", bevel=0.0, bev="none")
+        b.box((0.66, 0.66, 0.07), (0, 0, 0.135), "bay", bevel=0.0, bev="none")
         b.box((0.46, 0.46, 0.01), (0, 0, 0.175), "void", bevel=0.0, bev="none")
     for i in range(4):  # chữ V trỏ vào từ bốn mặt
         a = math.pi / 2 * i
         notch_rot(b, -0.38 * math.cos(a), -0.38 * math.sin(a), 0.105, a, s=0.8)
-    # cổng cẩu chéo: hai chân ở góc (+,+) và (−,−), dầm chéo qua tâm
+    # cổng cẩu chéo: hai chân KEM ở góc (+,+) và (−,−), dầm chéo qua tâm
     R, ZB = 0.37, 1.08
     for s_ in (-1, 1):
-        b.box((0.13, 0.13, 0.05), (s_ * R, s_ * R, 0.13), "cream", bevel=0.014, rot=(0, 0, math.pi / 4))
-        b.box((0.085, 0.085, ZB - 0.15), (s_ * R, s_ * R, (ZB + 0.15) / 2), "housing", bevel=0.02, rot=(0, 0, math.pi / 4))
-        b.box((0.012, 0.09, 0.50), (s_ * (R - 0.045), s_ * (R - 0.045), 0.62), "housingDk", bevel=0.0, bev="none",
-              rot=(0, 0, math.pi / 4), detail=True)
-        # thanh chống góc chân–dầm
+        b.box((0.14, 0.14, 0.05), (s_ * R, s_ * R, 0.13), "bay", bevel=0.014, rot=(0, 0, math.pi / 4))
+        b.box((0.095, 0.095, ZB - 0.15), (s_ * R, s_ * R, (ZB + 0.15) / 2), "roof", bevel=0.02, rot=(0, 0, math.pi / 4))
+        b.box((0.012, 0.07, ZB - 0.32), (s_ * (R - 0.0364), s_ * (R - 0.0364), (ZB + 0.15) / 2), "bay", bevel=0.0,
+              bev="none", rot=(0, 0, math.pi / 4))
+        # thanh chống góc chân–dầm (tối)
         p0 = Vector((s_ * R * 0.92, s_ * R * 0.92, ZB - 0.26))
         p1 = Vector((s_ * R * 0.55, s_ * R * 0.55, ZB - 0.04))
-        b.sweep([p0, p1], rectp(0.035, 0.035), "housingDk", side=(1, -1, 0))
-    L = 2 * R * math.sqrt(2) + 0.06
-    b.box((L, 0.11, 0.10), (0, 0, ZB), "housing", bevel=0.022, rot=(0, 0, math.pi / 4))
-    b.box((L - 0.04, 0.12, 0.022), (0, 0, ZB + 0.061), "cream", bevel=0.008, bev="top", rot=(0, 0, math.pi / 4))
+        b.sweep([p0, p1], rectp(0.035, 0.035), "bay", side=(1, -1, 0))
+    L = 2 * R * math.sqrt(2) + 0.08
+    # dầm mái phẳng: lõi tối + tấm kem trên + dải hồng san hô hai mép
+    b.box((L, 0.12, 0.08), (0, 0, ZB - 0.005), "bay", bevel=0.016, rot=(0, 0, math.pi / 4))
+    b.box((L + 0.02, 0.16, 0.035), (0, 0, ZB + 0.05), "roof", bevel=0.01, bev="top", rot=(0, 0, math.pi / 4))
+    for s_ in (-1, 1):
+        o = 0.062
+        b.box((L - 0.06, 0.022, 0.012), (-s_ * o * math.sin(math.pi / 4), s_ * o * math.cos(math.pi / 4), ZB + 0.072),
+              "acRose", bevel=0.003, bev="top", rot=(0, 0, math.pi / 4))
+    # chụp đèn hiệu + đế cột cờ gió trên đỉnh chân (+,+)
+    bx, by, bz = SINK_BEACON
+    b.box((0.13, 0.13, 0.05), (bx, by, ZB + 0.07), "bay", bevel=0.01, rot=(0, 0, math.pi / 4))
+    b.cyl(0.035, 0.035, 0.07, (bx, by, ZB + 0.13), "steel", segs=8, bevel=0.006)
+    b.cyl(0.05, 0.05, 0.02, (bx, by, bz - 0.04), "steelLt", segs=10, bevel=0.0)
     # đầu đếm: trống trên dầm, vòng đèn nhận quanh thân, mặt số trên nóc
-    b.cyl(0.16, 0.16, 0.05, (0, 0, ZB + 0.095), "housingDk", segs=12, bevel=0.012)
-    b.cyl(0.15, 0.14, 0.10, (0, 0, ZB + 0.215), "cream", segs=12, bevel=0.018)
+    b.cyl(0.16, 0.16, 0.05, (0, 0, ZB + 0.095), "bay", segs=12, bevel=0.012)
+    b.cyl(0.15, 0.14, 0.10, (0, 0, ZB + 0.215), "roof", segs=12, bevel=0.018)
+    b.cyl(0.152, 0.152, 0.014, (0, 0, ZB + 0.25), "acRose", segs=12, bevel=0.0, detail=True)
     m.pivot("acceptLamp", (0, 0, ZB + 0.145))
     gl = m.glow("acceptLamp_m", "acceptLamp")
     gl.lathe([(0.152, ZB + 0.12), (0.162, ZB + 0.135), (0.162, ZB + 0.16), (0.152, ZB + 0.17)], (0, 0, 0), "status",
@@ -1490,25 +1621,27 @@ def build_sink(m):
     if gl is not m.one:
         gl.no_ao = True
     decal(m, "counter", (0, 0, ZB + 0.268), 0.22, face="+z")
+    tdecal(m, "symDock", (0.0, -0.405, 0.105), 0.09, face="+z")
     # cột cờ ở góc (−,+)
     b.box((0.10, 0.10, 0.04), (-0.40, 0.40, 0.08), "dark", bevel=0.012)
     b.cyl(0.02, 0.016, 1.34, (-0.40, 0.40, 0.77), "steel", segs=6, bevel=0.0)
-    b.cyl(0.032, 0.032, 0.03, (-0.40, 0.40, 1.455), "arrow", segs=6, bevel=0.0)
+    b.cyl(0.032, 0.032, 0.03, (-0.40, 0.40, 1.455), "acRose", segs=6, bevel=0.0)
     m.pivot("flag", (-0.40, 0.40, 1.02))
     f = m.moving("flag")
-    f.prism([(0.0, 0.0), (0.26, 0.075), (0.0, 0.16)], -0.006, 0.006, "verm", frame=frame_xz((-0.385, 0.40, 0.97)),
+    f.prism([(0.0, 0.0), (0.26, 0.075), (0.0, 0.16)], -0.006, 0.006, "acRose", frame=frame_xz((-0.385, 0.40, 0.97)),
             bevel=0.0)
     m.no_cull.add("flag")
     # scanBlade: tay quét ngang dưới đầu đếm (quay quanh trục đứng, lướt qua miệng phễu)
     m.pivot("scanBlade", (0, 0, ZB - 0.05))
     s = m.moving("scanBlade")
-    s.cyl(0.03, 0.03, 0.12, (0, 0, ZB - 0.10), "dark", segs=8, bevel=0.0)
+    s.cyl(0.03, 0.03, 0.12, (0, 0, ZB - 0.10), "bay", segs=8, bevel=0.0)
     s.box((0.56, 0.045, 0.03), (0, 0, ZB - 0.17), "steelLt", bevel=0.008)
     for sx in (-1, 1):
         s.box((0.03, 0.05, 0.16), (sx * 0.265, 0, ZB - 0.26), "glass", bevel=0.006, bev="all")
     for nm, loc, d in (("port_in_w", (-0.5, 0, PORT_Z), "-x"), ("port_in_e", (0.5, 0, PORT_Z), "+x"),
                        ("port_in_n", (0, 0.5, PORT_Z), "+y"), ("port_in_s", (0, -0.5, PORT_Z), "-y")):
         m.port(nm, loc, d, accepts="in")
+    m.anchor("beaconAnchor", SINK_BEACON)
     m.channel("scanBlade", "rot", "z", [-0.6, 0.6], {"idle": 0.0, "working": [[0.0, 0.0], [0.25, 0.6], [0.75, -0.6],
                                                                             [1.0, 0.0]]},
               "lướt ngang một lần khi nhận đúng món (lượt 2: quay quanh trục đứng)")
@@ -1517,6 +1650,71 @@ def build_sink(m):
               "nâng cờ theo lô giao; khi qua hợp đồng giữ 0,36")
 
 
+
+# ═════════════════════════ 19 · Băng tải (art lượt 2) ═════════════════════════
+# Trước: hình thủ tục trong factoryGeo (hộp khung + 2 ray). Nay: khung thép chữ C hai bên (vách tối + mép trùm thép sáng phủ mép cao su),
+# nắp trục con lăn trên vách, con lăn hồi lộ dưới khung, chân đỡ giữa ô; mặt cao su là lá `<id>_belt` màu TRẮNG (shader băng tự vẽ
+# cao su + gân + chữ V cuộn theo đồng hồ mô phỏng; renderer tính aBelt từ vị trí như factoryGeo). Mặt cao su ở z = 0,1, rộng 0,76
+# (khớp RUBBER_W) — món trên băng không đổi chỗ. Chỉ LOD0 được dùng (LOD xa giữ dải phẳng của factoryGeo).
+BELT_W = 0.76
+BELT_Z = PORT_Z
+
+
+def belt_rubber(m):
+    r = m.part("belt")
+    r.no_ao = True
+    return r
+
+
+@model("beltStraight", (1.0, 0.9, 0.19), (300, 60), "infra", "Băng Tải Thẳng")
+def build_belt_straight(m):
+    r = belt_rubber(m)
+    r.quad([(-0.5, -BELT_W / 2, BELT_Z), (0.5, -BELT_W / 2, BELT_Z), (0.5, BELT_W / 2, BELT_Z), (-0.5, BELT_W / 2, BELT_Z)], "white")
+    b = m.part()
+    for sy in (-1, 1):
+        b.box((1.0, 0.03, 0.12), (0, sy * 0.418, 0.115), "beltFrame", bevel=0.0, bev="none", drop=("-x", "+x"))
+        b.box((1.0, 0.075, 0.022), (0, sy * 0.405, 0.176), "beltLip", bevel=0.007, bev="top", drop=("-x", "+x"))
+        b.box((1.0, 0.06, 0.014), (0, sy * 0.405, 0.06), "beltFrame", bevel=0.0, bev="none", drop=("-x", "+x"), detail=True)
+        for x in (-0.25, 0.25):  # nắp trục con lăn
+            b.cyl(0.03, 0.03, 0.014, (x, sy * 0.437, 0.11), "steelLt", segs=6, axis="y", bevel=0.0, detail=True)
+        b.box((0.06, 0.05, 0.06), (0.0, sy * 0.405, 0.03), "beltFrame", bevel=0.0, bev="none")  # chân đỡ
+    b.box((0.05, 0.8, 0.03), (0.0, 0.0, 0.03), "beltFrame", bevel=0.0, bev="none", detail=True)  # xà ngang chân
+    b.cyl(0.028, 0.028, 0.8, (-0.3, 0.0, 0.05), "steel", segs=8, axis="y", bevel=0.0)  # con lăn hồi
+    b.cyl(0.028, 0.028, 0.8, (0.3, 0.0, 0.05), "steel", segs=8, axis="y", bevel=0.0, detail=True)
+
+
+def arc_path(r, z, n):
+    """cung phần tư quanh Q = (−0,5; −0,5) (Blender), từ mép Tây (θ = 0) tới mép Nam (θ = π/2)"""
+    return [(-0.5 + r * math.sin(TAU / 4 * i / n), -0.5 + r * math.cos(TAU / 4 * i / n), z) for i in range(n + 1)]
+
+
+@model("beltCurve", (1.0, 1.0, 0.19), (520, 90), "infra", "Băng Tải Cua (rẽ phải)")
+def build_belt_curve(m):
+    """vào từ mép −X đi +X, rẽ phải ra mép −Y Blender (= +Z three) — như beltCurveGeo(false) của factoryGeo"""
+    r = belt_rubber(m)
+    r0, r1 = 0.5 - BELT_W / 2, 0.5 + BELT_W / 2
+    n = 12
+    a = arc_path(r0, BELT_Z, n)
+    c = arc_path(r1, BELT_Z, n)
+    for i in range(n):
+        r.quad([a[i], a[i + 1], c[i + 1], c[i]], "white")
+    b = m.part()
+    # vách + mép trùm ngoài (bán kính lớn) và trong (bán kính nhỏ)
+    b.sweep(arc_path(0.918, 0.115, n), rectp(0.12, 0.03), "beltFrame", side=(0, 0, 1), caps=False)
+    b.sweep(arc_path(0.905, 0.176, n), rectp(0.022, 0.075), "beltLip", side=(0, 0, 1), caps=False)
+    b.sweep(arc_path(0.082, 0.115, 4), rectp(0.12, 0.03), "beltFrame", side=(0, 0, 1), caps=False)
+    b.sweep(arc_path(0.095, 0.176, 4), rectp(0.022, 0.075), "beltLip", side=(0, 0, 1), caps=False)
+    for th in (math.pi / 8, 3 * math.pi / 8):  # nắp trục trên vách ngoài
+        x, y = -0.5 + 0.937 * math.sin(th), -0.5 + 0.937 * math.cos(th)
+        b.cyl(0.03, 0.03, 0.014, (x, y, 0.11), "steelLt", segs=6, axis="x", bevel=0.0, rot=(0, 0, math.pi / 2 - th),
+              detail=True)
+    th = math.pi / 4
+    for rr in (0.905, 0.1):  # chân đỡ
+        b.box((0.06, 0.05, 0.06), (-0.5 + rr * math.sin(th), -0.5 + rr * math.cos(th), 0.03), "beltFrame", bevel=0.0,
+              bev="none", rot=(0, 0, -th))
+    # con lăn hồi hướng tâm
+    b.cyl(0.028, 0.028, 0.7, (-0.5 + 0.5 * math.sin(th), -0.5 + 0.5 * math.cos(th), 0.05), "steel", segs=8, axis="x",
+          bevel=0.0, rot=(0, 0, math.pi / 2 - th))
 # ═════════════════════════ 11 · Miệng Hầm Đá (vào / ra) ═════════════════════════
 def tunnel_portal(m, exit_=False):
     """cổng vòm đá xếp (đá đỉnh vòm + đá chân) mở về −X, lòng tối sâu, viền an toàn vàng quanh miệng; lưng là khối đá xếp
@@ -3123,6 +3321,7 @@ def build_all(ids):
     MATS["emit"] = mat_emit()
     MATS["decal"] = mat_atlas("decal_atlas", "decal_atlas.webp")
     MATS["leaf"] = mat_atlas("leaf_atlas", "leaf_atlas.webp")
+    MATS["tdecal"] = mat_atlas("decal_trim", "trim_atlas.webp")
     colls = {f: get_coll(sc, f"fp1_{f}") for f in ("machines", "infra")}
     res = {}
     for mid in ids:
@@ -3297,7 +3496,9 @@ ORDER = ["crateSrc", "sandSrc", "press", "assembler", "fuser", "cracker", "inser
          "terraceWall", "terraceWallOuter", "terraceWallInner", "mooringReeds",
          # A1d: lưu chất / mạch / lò mẻ / tái chế / máy khoan
          "pipeO", "pipeI", "pipeL", "pipeT", "pipeX", "tank", "pump", "intake", "valve", "sensor", "gate",
-         "kiln", "dryRack", "dryer", "burner", "recycler", "drill", "oreSand", "oreShell"]
+         "kiln", "dryRack", "dryer", "burner", "recycler", "drill", "oreSand", "oreShell",
+         # art lượt 2: băng tải Blender (thay hình thủ tục bản gần)
+         "beltStraight", "beltCurve"]
 
 
 def layout(res, lod, cols=7, sp=1.75, labels=True, yaw=-0.6, row_sp=2.5):
@@ -3528,7 +3729,7 @@ def manifest(res):
                 continue
             leaves[nm] = {"kind": kind, "parent": f"{mid}_{piv}" if piv else mid,
                           "material": {"paint": "fac_paint", "glow": "glow_status", "decal": "decal_atlas",
-                                       "leaf": "leaf_atlas", "emit": "emit_fire"}[kind]}
+                                       "leaf": "leaf_atlas", "emit": "emit_fire", "tdecal": "decal_trim"}[kind]}
         pivots = {}
         for node, (loc, par) in m.pivots.items():
             ploc = m.pivots[par][0] if par else Vector((0, 0, 0))
@@ -3563,10 +3764,10 @@ def manifest(res):
         if m.notes:
             models[mid]["notes"] = m.notes
     tex = ["paint_grain", "belt_rubber", "terrace_basalt", "sand_gravel", "factory_floor", "water_foam", "leaf_atlas",
-           "decal_atlas", "fx_steam_dust", "panel_detail"]
+           "decal_atlas", "fx_steam_dust", "panel_detail", "trim_atlas"]
     doc = {
         "version": 1,
-        "revision": 2,
+        "revision": 3,
         "generator": "scripts/factory-models.py (Blender bpy/bmesh, không dùng model tạo sẵn)",
         "units": "1 ô = 1 đơn vị; toạ độ three.js (Y lên); pivot gốc = tâm ô trên mặt đặt; +X = đầu ra",
         "files": dict(FILES),
@@ -3582,6 +3783,10 @@ def manifest(res):
             "decal": "lá *_decal: UV vào tex/decal_atlas.webp (4×4, alpha), alphaTest 0,5, polygonOffset",
             "leaf": "lá leaf_atlas: alpha cắt, DoubleSide, uốn gió theo độ cao đỉnh",
             "lod1": "một lưới tĩnh tư thế nghỉ, một vật liệu (đèn = vai trò status)",
+            "tdecal": "lá *_tdecal / vật liệu decal_trim (art lượt 2): UV vào tex/trim_atlas.webp (4×4 ô 256²; hàng 2–3 = số hiệu / "
+                      "ký hiệu nguyên bản, alpha cắt) — renderer cờ TRIM; hàng 0–1 là vân lát liền chiếu theo pháp tuyến",
+            "belt": "beltStraight / beltCurve (art lượt 2): lá *_belt = mặt cao su (màu trắng — shader băng tự vẽ), còn lại là khung; "
+                    "renderer tính aBelt từ vị trí như factoryGeo; cua trái = lật trục z của beltCurve",
             "emit": "lá *_fx / vật liệu emit_fire (A1d): tự phát sáng theo màu đỉnh (lửa, kính nóng), không theo trạng thái; "
                     "ẩn / hiện bằng kênh scale của pivot",
             "normals": "pháp tuyến tuỳ chỉnh kiểu Weighted Normal + Face Strength: mặt lớn phẳng, mép vát nội suy giữa hai "
@@ -3596,11 +3801,26 @@ def manifest(res):
         "roles": dict(ROLE),
         "islands": ISLANDS,
         "decalCells": DECAL,
+        "trimCells": TRIM,
         "leafCells": LEAF_CELLS,
         "textures": {t: f"tex/{t}.webp" for t in tex},
         "models": models,
     }
     path = os.path.join(OUT_DIR, "models.json")
+    # art lượt 2: giữ mục đạo cụ (factory-props.py gộp vào sau) của models.json cũ — không phải chạy lại factory-props.py
+    if os.path.exists(path):
+        with open(path, encoding="utf8") as f:
+            old = json.load(f)
+        if old.get("files", {}).get("props"):
+            doc["files"]["props"] = old["files"]["props"]
+            if old.get("propsGenerator"):
+                doc["propsGenerator"] = old["propsGenerator"]
+            kept = 0
+            for k, v in old.get("models", {}).items():
+                if v.get("family") == "props" and k not in models:
+                    models[k] = v
+                    kept += 1
+            print(f"[fp1] giữ {kept} đạo cụ từ models.json cũ")
     with open(path, "w", encoding="utf8") as f:
         json.dump(doc, f, ensure_ascii=False, indent=1)
     print(f"[fp1] models.json: {len(models)} mẫu")
