@@ -6,6 +6,8 @@
 // Dùng:  node scripts/glb-zfight-audit.mjs <file.glb | thư mục> [--kit] [--eps 0.002] [--ang 1] [--min 0.0004] [--json out.json]
 // In mỗi file: số cặp, và các cặp node (tên) xung đột nhiều nhất kèm diện tích + khoảng cách mặt phẳng.
 // Cặp cùng chiều (cùng hướng pháp tuyến) là lỗi chắc chắn; cặp ngược chiều chỉ lỗi khi vật liệu 2 mặt (ghi "2 mặt").
+// Cặp cùng chiều mà hai mặt cùng MỘT vật liệu glow_* được đếm riêng (một màu phẳng → khó thấy; glb-zfight-fix.mjs bỏ qua).
+// Sửa tự động: scripts/glb-zfight-fix.mjs.
 import fs from "node:fs";
 import path from "node:path";
 import { MeshoptDecoder } from "meshoptimizer";
@@ -234,6 +236,8 @@ function audit(file) {
   const pairs = new Map();
   let total = 0;
   let sameFacing = 0;
+  // cùng chiều nhưng cùng MỘT vật liệu glow_* (game đổi thành MeshBasic một màu): tranh độ sâu vẫn ra cùng màu → khó thấy
+  let sameGlow = 0;
   const seen = new Set();
   const neighbourKeys = (t) => {
     const keys = [];
@@ -276,6 +280,7 @@ function audit(file) {
         if (!same && !t.ds && !s.ds) continue; // ngược chiều, cả hai 1 mặt → không thấy cùng lúc
         total++;
         if (same) sameFacing++;
+        if (same && t.mat === s.mat && /^glow/i.test(t.mat)) sameGlow++;
         const a = t.owner < s.owner ? t : s;
         const b = a === t ? s : t;
         const key2 = `${a.owner} [${a.mat}] ⟷ ${b.owner} [${b.mat}]${same ? "" : " (2 mặt)"}`;
@@ -288,7 +293,7 @@ function audit(file) {
       }
     }
   });
-  return { tris: tris.length, total, sameFacing, pairs: [...pairs.entries()].sort((a, b) => b[1].area - a[1].area) };
+  return { tris: tris.length, total, sameFacing, sameGlow, pairs: [...pairs.entries()].sort((a, b) => b[1].area - a[1].area) };
 }
 
 const files = [];
@@ -303,9 +308,9 @@ const report = {};
 for (const f of files) {
   try {
     const r = audit(f);
-    report[f] = { tris: r.tris, pairs: r.total, same: r.sameFacing, top: r.pairs.slice(0, 12).map(([k, e]) => ({ k, ...e, area: +e.area.toFixed(4), gap: +e.gap.toFixed(4) })) };
+    report[f] = { tris: r.tris, pairs: r.total, same: r.sameFacing, sameGlow: r.sameGlow, top: r.pairs.slice(0, 12).map(([k, e]) => ({ k, ...e, area: +e.area.toFixed(4), gap: +e.gap.toFixed(4) })) };
     if (!r.total) continue;
-    console.log(`\n${f}  — ${r.total} cặp tam giác z-fight, ${r.sameFacing} cùng chiều = chắc chắn (${r.tris} tam giác)`);
+    console.log(`\n${f}  — ${r.total} cặp tam giác z-fight, ${r.sameFacing} cùng chiều = chắc chắn${r.sameGlow ? ` (${r.sameGlow} trong số đó cùng một vật liệu glow_*)` : ""} (${r.tris} tam giác)`);
     for (const [k, e] of r.pairs.slice(0, 12)) console.log(`  ${e.n}× ${e.area.toFixed(3)} m² Δ${(e.gap * 1000).toFixed(1)} mm @${e.at.join(",")}  ${k}`);
   } catch (err) {
     console.log(`\n${f}  — LỖI: ${err.message}`);

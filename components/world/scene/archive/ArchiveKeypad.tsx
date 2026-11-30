@@ -102,7 +102,8 @@ export function keypadMeshes(cap: number) {
   plate.name = "perf:ar_keypad";
   const lg = new THREE.CircleGeometry(0.011, 12);
   lg.translate(PAD.x + 0.07, PAD.y + 0.105, PAD.z + 0.002);
-  const led = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), cap);
+  // đèn chỉ nổi 2 mm trước tấm phím → polygonOffset kéo độ sâu về phía camera, không nhấp nháy ở xa / góc xiên
+  const led = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), cap);
   led.count = 0;
   led.frustumCulled = false;
   led.name = "perf:ar_keypad_led";

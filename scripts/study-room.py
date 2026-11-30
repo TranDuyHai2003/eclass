@@ -5,6 +5,7 @@ Phòng "Học cùng nhau" — thư viện hai tầng giá + góc thiền + vư�
     blender -b -P scripts/study-room.py -- blender-src/study/layout.json public/world/study [--samples 48] [--lm 1024]
         [--atlas 2048] [--tmp blender-src/study] [--exposure 0.95] [--ambient 0.75] [--save blender-src/study/study.blend]
         [--preview out.png] [--no-bake]
+    node scripts/glb-zfight-fix.mjs public/world/study/study.glb public/world/study/study.glb   (gỡ z-fighting: ZFIGHT.md)
     node scripts/glb-meshopt.mjs public/world/study/study.glb        (nén hình học: meshopt + lượng tử)
 
 Bố cục (bàn, ghế, giá, lò sưởi, góc thiền, tranh…) đọc từ JSON xuất CHÍNH từ lib/world/studyRoom.ts → mô hình luôn khớp
