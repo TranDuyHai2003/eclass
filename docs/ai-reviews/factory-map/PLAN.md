@@ -754,7 +754,7 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
 | | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
 | **D** (chờ B3 xong) | D1 · UX/UI kiểu game | người dùng 30/11: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm giống web" — HUD theo bố cục game (thanh công cụ dưới kiểu hotbar, thẻ ngữ cảnh nổi cạnh vật, mục tiêu gọn góc trên, không bảng / form kiểu web), phím số + bánh xe chọn, phản hồi âm / hình khi đặt, hướng dẫn trong cảnh thay chữ dài; điện thoại / tay cầm |
-| | D2 · Cổng Nhà máy lượt 2 | (đang chạy) dựng lại cổng ở Quảng trường: hình bóng công nghiệp cơ giới đọc được từ xa, bánh răng / pít-tông / xe con chuyển động, cửa sổ nhìn vào xưởng có chiều sâu |
+| | D2 · Cổng Nhà máy lượt 2 | **xong** (mục "Cổng Nhà máy lượt 2") — dựng lại cổng ở Quảng trường: hình bóng công nghiệp cơ giới đọc được từ xa, bánh răng / pít-tông / xe con chuyển động, cửa sổ nhìn vào xưởng có chiều sâu |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
 ## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
 
@@ -1478,3 +1478,86 @@ Vùng tĩnh (không công trình / băng dồn): 0 tin sau mốc. Lõi theo tran
 - Client chiếu trong trình duyệt (vẽ từ `fpc` thay vì bản sao) + cửa sổ hiển thị theo chunk để mở trần khung 384² ở giao diện.
 - Hướng / tốc độ tuyến thay cho vị trí từng món ở phần động (đường cong §2 — giảm thêm băng thông khi băng chạy tự do); quyền xem / fog-of-war
   theo chunk; nhiều Worker cho băng; băm tăng dần theo chunk; GC trang trống lâu không dùng (hiện trang chỉ cấp, không thu hồi).
+
+## Cổng Nhà máy lượt 2 — lầu cổng xưởng cơ giới (D2, 30/11/2026)
+
+Người dùng: "modeling lại cổng đến factorio cho thật đẹp, bắt mắt, đúng chuẩn dẫn đến công nghiệp cơ giới". Thiết kế gốc theo tinh
+thần Arknights: Endfield (công nghiệp sạch, anime) — không dùng hình / logo / tên Endfield hay Factorio.
+
+### Thiết kế (scripts/hub-factory-gate.py → `hx_factory_gate`)
+- **Lầu cổng 6,9 × 8,4 m**: hai trụ ốp kem (vát góc ngoài, rãnh ghép) trên bệ thép tối có nẹp LED bạc hà; đầu cổng vát hai góc
+  trên, gờ thép tối; **hộp đèn huy hiệu** (bánh răng + ba chữ V dòng chảy phát sáng, mã khoang "MN-01" chữ stencil); **mái hắt**
+  thép trên cửa với dải LED + hai đèn pha chúc xuống sân trước; sân trước thép tối có vệt đèn dẫn + chữ V sơn chỉ vào cửa.
+- **Cụm bánh răng thật** trên mặt đầu cổng: A 20 răng (Ø ~2,9 m, nhô khỏi mép phải), B 10 răng nhô khỏi nóc (hình bóng răng
+  từ xa), C 8 răng — cùng mô-đun 0,13, pha răng tính để ăn khớp (`mesh_phase`). Chốt trên bánh A kéo **thanh truyền + con trượt
+  + cần pít-tông** chạy trong ray dẫn / xi-lanh dọc trụ phải (cơ cấu tay quay – con trượt đúng hình học).
+- **Cửa cuốn** 3,6 × 3,95 m (nan kem xen kẽ, thanh đáy xanh ngọc + sọc vàng / đen — chỗ cơ khí nguy hiểm duy nhất ở mặt trước
+  cùng mép lanh tô và ray ngưỡng), quạt thông gió tròn ở trụ trái, đèn xoay hổ phách trên nóc, ăng-ten + lan can thao tác.
+- **Sau mép đảo**: nhà xưởng 6,6 × 6,4 m trên sàn công-xôn (dầm chéo cắm vào vách đá), dải cửa sổ mái sáng ấm, mái chồng
+  thông gió, quạt mái + ra-đa quay; **ống khói 18 m** (đai xanh ngọc, hai vòng LED, sàn thao tác, thang, sọc đỉnh, đèn báo
+  hàng không) và **cẩu tháp 13,4 m** (thân giàn, cabin, cần 7,8 m + đối trọng, xe con + móc treo công-te-nơ) nối nhau bằng
+  **cầu băng tải trên cao** (kiện hàng chạy) → hình bóng "cổng chữ H" + ống khói / cẩu nhô khỏi tán cây.
+- **Xưởng bên trong** (chỉ thấy qua ô cửa): sàn kẻ làn vàng, băng tải chạy sâu vào trong, máy dập (búa), tay gắp, cẩu trục vàng
+  chạy dọc xưởng, máy lắp có màn hình, bồn + ống, bàn điều khiển, pallet kiện; trần có giàn + tấm đèn; cuối xưởng là cửa lớn
+  nhìn ra biển / trời (màu đỉnh chuyển sắc: biển – chân trời – trời). Ánh sáng **nướng bằng Cycles** (đèn trần, đèn vùng mềm,
+  cửa sổ mái, cửa cuối, trời lọt qua cửa) vào COLOR_0 (÷ 2) → MeshBasic trong game (không chiếu sáng lại, đêm vẫn sáng đèn).
+- Màu: một vật liệu sơn trắng + màu đỉnh = màu bảng × AO nướng (Cycles GPU, tầm 1,2 m) → toonize như các model khác; phần
+  sáng dùng `glow_*`. Mặt nằm trong vỏ xưởng kín, mặt đáy chạm đất, mặt xưởng trong quay ra sau (+Y) bị bỏ khi xuất.
+
+### Chuyển động (components/world/factory/FactoryDoor.tsx + factoryGateRig.ts — số học thuần, có test)
+- Bánh A 0,55 rad/s; B, C quay ngược chiều theo tỉ số số răng (vận tốc dài trên vòng lăn bằng nhau); con trượt / thanh truyền
+  tính từ góc tay quay mỗi khung. Quạt, đèn xoay, ra-đa, quạt mái quay.
+- Cẩu tháp: cần quay chậm 0 … 63° (chỉ ra phía sau mép đảo — test: mút cần / móc luôn ngoài HUB_WALK_R + 1), xe con chạy qua
+  lại dọc cần. Kiện hàng chạy trên cầu băng tải (InstancedMesh, mọc / chìm ở hai đầu).
+- Xưởng trong: **băng bước** (chu kỳ 3,2 s: tiến một bước 2 s rồi đứng) — mỗi lần đứng đúng một kiện dưới búa, búa dập xuống,
+  kiện lún nhẹ; tay gắp quay qua lại; cẩu trục trôi dọc xưởng; kiện chìm vào ánh sáng cửa cuối.
+- Hơi nước đỉnh ống khói: 26 hạt `Points`, vị trí tính trong vertex shader (một lệnh vẽ, không cập nhật CPU).
+- Đèn báo hàng không (ống khói, đỉnh cẩu): sáng 0,3 s mỗi 1,5 s (≤ 1 lần / giây). **Giảm chuyển động**: mọi chuyển động đứng
+  yên, đèn sáng đều, cửa cuốn tới vị trí đích ngay.
+- **Cửa cuốn mở dần khi người chơi lại gần** điểm F: bắt đầu ở 30 m, mở hết ở 17 m, tốc độ ~0,6 m/s.
+- **Cổng stencil** (cùng kỹ thuật bốt Hyperkiosk ở Sảnh Bất Khả): mặt nạ ô cửa ghi stencil = 1 rồi đặt độ sâu về xa nhất trong ô
+  → xưởng trong (renderOrder 3, vật liệu kiểm stencil) vẽ đè lên lan can / mặt sân Quảng trường vốn xuyên qua chỗ nhà xưởng
+  (lan can `hp_rim` liền vòng ở r 35,2 … 36,2 — không sửa được GLB Quảng trường). Cửa đóng / ở xa: tắt hẳn xưởng trong + mặt nạ.
+- **LOD**: máy quay xa > 42 m (về < 38 m, có trễ) → `hfg_lod1` một lưới 1,4 nghìn tam giác, tắt chuyển động (trừ hơi nước).
+
+### Số đo
+- GLB sau meshopt `--lit`: **476 KB** (trước 318 KB; mục tiêu ~450 — vượt ~6 %, phần lớn là màu đỉnh ushort của xưởng trong).
+- Tam giác: LOD0 **19,8 nghìn** (ngoài tĩnh 10,3 k · xưởng trong 4,6 k · bộ phận động 5 k), LOD1 **1,4 nghìn**.
+- Lệnh vẽ cả cổng (bật / tắt nhóm `perf:factoryGate` cùng chỗ): +27 khi đứng giữa sân (cửa hé), ≤ 19 khi cửa đóng, ~3 khi LOD1.
+  So với cổng cũ (tổng cảnh, cùng vị trí máy quay): **+2 lệnh** giữa sân (171 → 173), **−1** gần cổng (157 → 156).
+- `__perf` (dev, Chrome headless GPU thật trên laptop, 5 s mỗi điểm; số dao động ±15 % giữa các lần đo cùng chỗ):
+
+| Điểm | Trước: fps · GPU ms (p95) · CPU ms · lệnh vẽ · tam giác | Sau |
+|---|---|---|
+| mid, giữa sân (r 9) | 49,1 · 8,97 (12,1) · 17,5 · 171 · 595 k | 48,0 · 9,70 (13,9) · 18,5 · 173 · 603 k |
+| mid, gần cổng (r 26) | 51,8 · 7,83 (12,8) · 16,8 · 157 · 575 k | 46,7 · 7,60 (13,8) · 19,2 · 156 · 582 k |
+| low, giữa sân | 49,7 · 8,17 (11,0) · 17,5 · 171 · 595 k | 47,1 · 10,04 (12,2) · 18,7 · 173 · 603 k |
+| low, gần cổng | 53,0 · 6,93 (10,2) · 16,3 · 157 · 575 k | 50,2 · 7,58 (13,2) · 17,5 · 155 · 582 k |
+
+### Vị trí / va chạm
+- Không đổi `FACTORY_DOOR`, `DOOR_TRIGGER_R`, điểm F. Thêm `factoryLocal()` + `FACTORY_COLLIDERS` (hai trụ ±2,7 m, đống kiện gỗ
+  trái) vào `COLLIDERS` — nhân vật không lún vào bệ / trụ nhô sát mép vòng dạo; ô cửa ±1,8 m để trống (test quét vùng F + BFS
+  vẫn qua). Nhãn "Nhà máy · Bến Bình Lưu" hạ xuống 5 m trước mái hắt (dưới hộp đèn — không bị nút HUD góc trên che ở tầm gần).
+  Kim cương dẫn đường của Nhà máy nâng lên `GATE_TOP + 1,4` (10,7 m) cho khỏi chìm vào đầu cổng.
+
+### Ảnh (`shots/gate2-*.jpg`)
+- Trước: `gate2-before-desk-{center,near,close}.jpg`, `gate2-before-phone.jpg`.
+- Sau: `gate2-after-desk-{center,mid320,mid350,spawn-lod1,near,q34,oblique,close}.jpg`, `gate2-after-phone.jpg`.
+- Blender (Cycles, bối cảnh GLB Quảng trường, không cây): `gate2-blender-{center,aerial,near,inside}.jpg`.
+
+### Test
+`tests/world/hubFactoryGate.test.ts` (9): ăn khớp bánh răng (khoảng tâm, vận tốc vòng lăn, ngược chiều), tay quay – con trượt
+(chiều dài thanh, hành trình trong ray), cửa cuốn (ngưỡng, đơn điệu, tốc độ, giảm chuyển động), đèn chớp ≤ 1 lần / giây, cẩu không
+quét qua sân, băng bước (đúng một kiện dưới búa khi dập), cầu băng tải, GLB (node pivot đúng vị trí / không quay, ngân sách tam
+giác, vật liệu, dung lượng), vật cản trụ (chừa ô cửa, không phủ điểm F). `hub*.test.ts` 27 / 27 qua.
+
+### Còn mở / tự đánh giá
+- Từ đúng tâm hồ nhìn thẳng về cổng, **cây hoa anh đào ở 334° r 17,5 (ngay trên đường ngắm) che gần hết khối** — chỉ thấy nhãn;
+  lệch sang hai bên (320° / 350°) hoặc từ điểm vào thì ống khói + hơi nước / cẩu nhô khỏi tán và đọc ngay là "xưởng". Không
+  dời cây (ngoài phạm vi). Muốn thấy từ đúng tâm cần cao ~22 m hoặc dời cây.
+- GLB 476 KB (> 450 mục tiêu ~6 %); có thể giảm bằng màu đỉnh 8 bit (sửa `glb-meshopt.mjs`, chưa làm vì dùng chung).
+- Xưởng trong nướng ánh sáng vào màu đỉnh: mặt lớn đã chia lưới ≤ ~1 m nhưng vẫn có vệt loang nhẹ ở góc tối; không có bóng của
+  kiện / búa động (chúng không có trong lúc nướng).
+- Hình học góc nhìn từ phía SAU mép đảo (máy quay văng ra ngoài khi đứng sát lan can quay lưng) thấy vỏ xưởng rỗng bên trong
+  (mặt trong đã bỏ) — hiếm gặp.
+- Tấm biển phụ "chữ in nhỏ", nhãn cảnh báo, mã "B-2" trên cầu là khối hình học (chưa dùng atlas decal như màn nhà máy).
