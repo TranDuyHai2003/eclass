@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GRADIENT } from "../fx/shaders";
 import { hybridToon } from "./factoryLook";
+import { modelU, trimTex } from "./factoryModels";
 
 type Part = THREE.BufferGeometry;
 
@@ -167,11 +168,14 @@ export function beltMaterial() {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBeltT = beltClock;
+    // art lượt 2: ô cao su vẽ tay của atlas trim (ô 4: gân đúc + vệt mòn) thay gân thủ tục khi đã nạp
+    sh.uniforms.uTrim = trimTex;
+    sh.uniforms.uTrimOn = modelU.uTrimOn;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 aBelt; varying vec2 vBelt;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBelt = aBelt;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uBeltT; varying vec2 vBelt;")
+      .replace("#include <common>", "#include <common>\nuniform float uBeltT; uniform sampler2D uTrim; uniform float uTrimOn; varying vec2 vBelt;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -181,9 +185,16 @@ if (vBelt.x >= 0.0) {
   float near = 1.0 - smoothstep(0.05, 0.22, pxu);
   float edge = smoothstep(0.0, 0.07, v) * smoothstep(0.0, 0.07, 1.0 - v);
   vec3 rubber = mix(vec3(0.07, 0.075, 0.1), vec3(0.15, 0.16, 0.21), edge);
-  // gân ngang đúc trên cao su (8 / ô), trôi cùng băng
-  float rib = abs(fract((vBelt.x - uBeltT) * 8.0) - 0.5);
-  rubber *= 1.0 - 0.14 * (1.0 - smoothstep(0.12, 0.22, rib)) * near;
+  // gân ngang đúc trên cao su (8 / ô), trôi cùng băng — có atlas trim: ô cao su vẽ tay (gân + mòn), textureGrad theo toạ độ chưa fract
+  vec2 rp = vec2(v * 0.76, vBelt.x - uBeltT);
+  if (uTrimOn > 0.5) {
+    vec2 f = clamp(fract(rp), 0.015, 0.985);
+    float rt = dot(textureGrad(uTrim, (vec2(0.0, 1.0) + f) * 0.25, dFdx(rp) * 0.25, dFdy(rp) * 0.25).rgb, vec3(0.3333));
+    rubber *= mix(1.0, 1.0 + (rt - 0.5) * 1.1, near);
+  } else {
+    float rib = abs(fract((vBelt.x - uBeltT) * 8.0) - 0.5);
+    rubber *= 1.0 - 0.14 * (1.0 - smoothstep(0.12, 0.22, rib)) * near;
+  }
   // một chữ V mỗi ô, nét mảnh, màu đồng xám (không còn vàng chói)
   // cua (vBelt.x ≥ 9,5): chữ V ít xiên + mờ hơn — tham số cung không đều theo bán kính
   bool curve = vBelt.x > 9.5;
@@ -197,7 +208,7 @@ if (vBelt.x >= 0.0) {
     // cao su nhám, ray / khung thép hơi bóng
     hybridToon(sh, { pbr: "vBelt.x >= 0.0 ? vec2(0.85, 0.18) : vec2(0.4, 0.6)", focus: "inst" });
   };
-  m.customProgramCacheKey = () => "factory-belt-v2";
+  m.customProgramCacheKey = () => "factory-belt-v3";
   return m;
 }
 

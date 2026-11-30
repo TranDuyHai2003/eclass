@@ -1,6 +1,6 @@
 {
  "version": 1,
- "revision": 2,
+ "revision": 3,
  "generator": "scripts/factory-models.py (Blender bpy/bmesh, không dùng model tạo sẵn)",
  "units": "1 ô = 1 đơn vị; toạ độ three.js (Y lên); pivot gốc = tâm ô trên mặt đặt; +X = đầu ra",
  "files": {
@@ -16,6 +16,8 @@
   "decal": "lá *_decal: UV vào tex/decal_atlas.webp (4×4, alpha), alphaTest 0,5, polygonOffset",
   "leaf": "lá leaf_atlas: alpha cắt, DoubleSide, uốn gió theo độ cao đỉnh",
   "lod1": "một lưới tĩnh tư thế nghỉ, một vật liệu (đèn = vai trò status)",
+  "tdecal": "lá *_tdecal / vật liệu decal_trim (art lượt 2): UV vào tex/trim_atlas.webp (4×4 ô 256²; hàng 2–3 = số hiệu / ký hiệu nguyên bản, alpha cắt) — renderer cờ TRIM; hàng 0–1 là vân lát liền chiếu theo pháp tuyến",
+  "belt": "beltStraight / beltCurve (art lượt 2): lá *_belt = mặt cao su (màu trắng — shader băng tự vẽ), còn lại là khung; renderer tính aBelt từ vị trí như factoryGeo; cua trái = lật trục z của beltCurve",
   "emit": "lá *_fx / vật liệu emit_fire (A1d): tự phát sáng theo màu đỉnh (lửa, kính nóng), không theo trạng thái; ẩn / hiện bằng kênh scale của pivot",
   "normals": "pháp tuyến tuỳ chỉnh kiểu Weighted Normal + Face Strength: mặt lớn phẳng, mép vát nội suy giữa hai mặt kề (vệt sáng toon ở cạnh); trụ / tiện / ống ≥ 6 cạnh liền — giữ nguyên NORMAL khi trích",
   "statusLamp": "lượt 2: đèn trạng thái là chụp tròn Ø ≥ 0,15–0,18 ô trong vỏ đèn (chân + vành thép), đặt ở điểm cao / góc trước để đọc được ở camera mặc định",
@@ -66,6 +68,24 @@
   "n2": 14,
   "n3": 15
  },
+ "trimCells": {
+  "metalPaint": 0,
+  "metalBare": 1,
+  "grating": 2,
+  "tread": 3,
+  "rubber": 4,
+  "hazard": 5,
+  "grime": 6,
+  "spare": 7,
+  "n01": 8,
+  "n02": 9,
+  "n03": 10,
+  "n04": 11,
+  "symStore": 12,
+  "symSplit": 13,
+  "symGrab": 14,
+  "symDock": 15
+ },
  "leafCells": {
   "leafA": [
    0.004,
@@ -102,7 +122,8 @@
   "leaf_atlas": "tex/leaf_atlas.webp",
   "decal_atlas": "tex/decal_atlas.webp",
   "fx_steam_dust": "tex/fx_steam_dust.webp",
-  "panel_detail": "tex/panel_detail.webp"
+  "panel_detail": "tex/panel_detail.webp",
+  "trim_atlas": "tex/trim_atlas.webp"
  },
  "models": {
   "crateSrc": {
@@ -1374,12 +1395,12 @@
    "root": "inserter",
    "lod1": "inserter_LOD1",
    "tris": {
-    "lod0": 726,
-    "lod1": 192
+    "lod0": 1186,
+    "lod1": 215
    },
    "budget": {
-    "lod0": 880,
-    "lod1": 200
+    "lod0": 1250,
+    "lod1": 220
    },
    "lod1Decimated": false,
    "leaves": {
@@ -1402,6 +1423,11 @@
      "kind": "glow",
      "parent": "inserter",
      "material": "glow_status"
+    },
+    "inserter_tdecal": {
+     "kind": "tdecal",
+     "parent": "inserter",
+     "material": "decal_trim"
     },
     "inserter_yawPivot_m": {
      "kind": "paint",
@@ -1634,7 +1660,7 @@
     }
    },
    "notes": [
-    "tầm với: tay ở x = 0,68 khi yaw 0 (vào 0,18 ô của ô kề); chu kỳ working = một lần lấy → thả → về"
+    "tầm với: tay ở x = 0,68 khi yaw 0 (vào 0,18 ô của ô kề); chu kỳ working = một lần lấy → thả → về; art lượt 2: kẹp mở 0,025 / đóng 0 theo kênh jawL / jawR (idle mở, đang mang món đóng, bị chặn giữ đóng)"
    ]
   },
   "longInserter": {
@@ -1649,12 +1675,12 @@
    "root": "longInserter",
    "lod1": "longInserter_LOD1",
    "tris": {
-    "lod0": 882,
-    "lod1": 219
+    "lod0": 1138,
+    "lod1": 233
    },
    "budget": {
-    "lod0": 1000,
-    "lod1": 220
+    "lod0": 1250,
+    "lod1": 240
    },
    "lod1Decimated": false,
    "leaves": {
@@ -1677,6 +1703,11 @@
      "kind": "glow",
      "parent": "longInserter",
      "material": "glow_status"
+    },
+    "longInserter_tdecal": {
+     "kind": "tdecal",
+     "parent": "longInserter",
+     "material": "decal_trim"
     },
     "longInserter_yawPivot_m": {
      "kind": "paint",
@@ -1978,12 +2009,12 @@
    "root": "splitter",
    "lod1": "splitter_LOD1",
    "tris": {
-    "lod0": 745,
-    "lod1": 172
+    "lod0": 1329,
+    "lod1": 237
    },
    "budget": {
-    "lod0": 850,
-    "lod1": 180
+    "lod0": 1350,
+    "lod1": 240
    },
    "lod1Decimated": false,
    "leaves": {
@@ -2002,6 +2033,26 @@
      "parent": "splitter",
      "material": "glow_status"
     },
+    "splitter_rollF_m": {
+     "kind": "paint",
+     "parent": "splitter_rollF",
+     "material": "fac_paint"
+    },
+    "splitter_rollL_m": {
+     "kind": "paint",
+     "parent": "splitter_rollL",
+     "material": "fac_paint"
+    },
+    "splitter_rollR_m": {
+     "kind": "paint",
+     "parent": "splitter_rollR",
+     "material": "fac_paint"
+    },
+    "splitter_tdecal": {
+     "kind": "tdecal",
+     "parent": "splitter",
+     "material": "decal_trim"
+    },
     "splitter_glow": {
      "kind": "glow",
      "parent": "splitter",
@@ -2014,6 +2065,51 @@
     }
    },
    "pivots": {
+    "rollF": {
+     "node": "splitter_rollF",
+     "parent": "splitter",
+     "pos": [
+      0.43,
+      0.15,
+      0.0
+     ],
+     "local": [
+      0.43,
+      0.15,
+      0.0
+     ],
+     "mesh": "splitter_rollF_m"
+    },
+    "rollL": {
+     "node": "splitter_rollL",
+     "parent": "splitter",
+     "pos": [
+      0.0,
+      0.15,
+      -0.43
+     ],
+     "local": [
+      0.0,
+      0.15,
+      -0.43
+     ],
+     "mesh": "splitter_rollL_m"
+    },
+    "rollR": {
+     "node": "splitter_rollR",
+     "parent": "splitter",
+     "pos": [
+      0.0,
+      0.15,
+      0.43
+     ],
+     "local": [
+      0.0,
+      0.15,
+      0.43
+     ],
+     "mesh": "splitter_rollR_m"
+    },
     "selector": {
      "node": "splitter_selector",
      "parent": "splitter",
@@ -2077,6 +2173,51 @@
    },
    "anchors": {},
    "channels": {
+    "rollF": {
+     "node": "splitter_rollF",
+     "kind": "rot",
+     "axis": "z",
+     "range": [
+      -6.2832,
+      -0.0
+     ],
+     "poses": {
+      "idle": "hold",
+      "working": "spin 1,2 vòng/s",
+      "blocked": "hold"
+     },
+     "note": "guồng con lăn cửa ra: quay khi bộ chia đang chuyển món"
+    },
+    "rollL": {
+     "node": "splitter_rollL",
+     "kind": "rot",
+     "axis": "x",
+     "range": [
+      0.0,
+      6.2832
+     ],
+     "poses": {
+      "idle": "hold",
+      "working": "spin 1,2 vòng/s",
+      "blocked": "hold"
+     },
+     "note": "guồng con lăn cửa ra: quay khi bộ chia đang chuyển món"
+    },
+    "rollR": {
+     "node": "splitter_rollR",
+     "kind": "rot",
+     "axis": "x",
+     "range": [
+      0.0,
+      6.2832
+     ],
+     "poses": {
+      "idle": "hold",
+      "working": "spin 1,2 vòng/s",
+      "blocked": "hold"
+     },
+     "note": "guồng con lăn cửa ra: quay khi bộ chia đang chuyển món"
+    },
     "selector": {
      "node": "splitter_selector",
      "kind": "rot",
@@ -2108,12 +2249,12 @@
    "root": "chest",
    "lod1": "chest_LOD1",
    "tris": {
-    "lod0": 741,
-    "lod1": 182
+    "lod0": 1249,
+    "lod1": 260
    },
    "budget": {
-    "lod0": 830,
-    "lod1": 190
+    "lod0": 1350,
+    "lod1": 260
    },
    "lod1Decimated": false,
    "leaves": {
@@ -2127,15 +2268,20 @@
      "parent": "chest",
      "material": "decal_atlas"
     },
+    "chest_led": {
+     "kind": "glow",
+     "parent": "chest",
+     "material": "glow_status"
+    },
     "chest_glow": {
      "kind": "glow",
      "parent": "chest",
      "material": "glow_status"
     },
-    "chest_led": {
-     "kind": "glow",
+    "chest_tdecal": {
+     "kind": "tdecal",
      "parent": "chest",
-     "material": "glow_status"
+     "material": "decal_trim"
     },
     "chest_fillGauge_m": {
      "kind": "paint",
@@ -2153,14 +2299,14 @@
      "node": "chest_fillGauge",
      "parent": "chest",
      "pos": [
-      -0.3,
+      -0.445,
       0.12,
-      0.3
+      0.445
      ],
      "local": [
-      -0.3,
+      -0.445,
       0.12,
-      0.3
+      0.445
      ],
      "mesh": "chest_fillGauge_m"
     },
@@ -2264,12 +2410,12 @@
    "root": "sink",
    "lod1": "sink_LOD1",
    "tris": {
-    "lod0": 958,
-    "lod1": 276
+    "lod0": 1258,
+    "lod1": 296
    },
    "budget": {
-    "lod0": 1080,
-    "lod1": 280
+    "lod0": 1500,
+    "lod1": 300
    },
    "lod1Decimated": false,
    "leaves": {
@@ -2292,6 +2438,11 @@
      "kind": "decal",
      "parent": "sink",
      "material": "decal_atlas"
+    },
+    "sink_tdecal": {
+     "kind": "tdecal",
+     "parent": "sink",
+     "material": "decal_trim"
     },
     "sink_flag_m": {
      "kind": "paint",
@@ -2397,7 +2548,17 @@
      "accepts": "in"
     }
    },
-   "anchors": {},
+   "anchors": {
+    "beaconAnchor": {
+     "node": "sink_beaconAnchor",
+     "parent": "sink",
+     "pos": [
+      0.37,
+      1.26,
+      -0.37
+     ]
+    }
+   },
    "channels": {
     "scanBlade": {
      "node": "sink_scanBlade",
@@ -5341,6 +5502,80 @@
    "notes": [
     "vệt quặng A1d: một ô quặng không có công trình → một bản sao (renderer quay theo băm ô)"
    ]
+  },
+  "beltStraight": {
+   "label": "Băng Tải Thẳng",
+   "file": "factory_infra.glb",
+   "family": "infra",
+   "sizeCells": {
+    "w": 1.0,
+    "d": 0.9,
+    "h": 0.19
+   },
+   "root": "beltStraight",
+   "lod1": "beltStraight_LOD1",
+   "tris": {
+    "lod0": 212,
+    "lod1": 52
+   },
+   "budget": {
+    "lod0": 300,
+    "lod1": 60
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "beltStraight_belt": {
+     "kind": "paint",
+     "parent": "beltStraight",
+     "material": "fac_paint"
+    },
+    "beltStraight_body": {
+     "kind": "paint",
+     "parent": "beltStraight",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {}
+  },
+  "beltCurve": {
+   "label": "Băng Tải Cua (rẽ phải)",
+   "file": "factory_infra.glb",
+   "family": "infra",
+   "sizeCells": {
+    "w": 1.0,
+    "d": 1.0,
+    "h": 0.19
+   },
+   "root": "beltCurve",
+   "lod1": "beltCurve_LOD1",
+   "tris": {
+    "lod0": 300,
+    "lod1": 72
+   },
+   "budget": {
+    "lod0": 520,
+    "lod1": 90
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "beltCurve_belt": {
+     "kind": "paint",
+     "parent": "beltCurve",
+     "material": "fac_paint"
+    },
+    "beltCurve_body": {
+     "kind": "paint",
+     "parent": "beltCurve",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {}
   },
   "harbourCrane": {
    "label": "Cẩu Cổng Bến",
