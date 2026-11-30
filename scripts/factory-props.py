@@ -1229,8 +1229,12 @@ def main():
     if "--export" in argv:
         f = export_props(res)
         merge_manifest(res)
+        import subprocess
+        node = os.environ.get("FP1_NODE", "node")
+        # gỡ z-fighting rồi đồng bộ tris.lod0 / lod1 của models.json với GLB (fix xoá mặt khuất) — ZFIGHT.md
+        subprocess.run([node, os.path.join("scripts", "glb-zfight-fix.mjs"), f, f], cwd=L["ROOT"], check=True)
+        subprocess.run([node, os.path.join("scripts", "factory-tris-sync.mjs"), os.path.dirname(f)], cwd=L["ROOT"], check=True)
         if "--meshopt" in argv:
-            import subprocess
             subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"],
                            cwd=L["ROOT"], check=True)
     if "--render" in argv:

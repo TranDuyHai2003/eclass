@@ -3989,8 +3989,13 @@ def main():
     if opt("--export"):
         files = export_glb(res)
         manifest(res)
+        import subprocess
+        node = os.environ.get("FP1_NODE", "node")
+        # gỡ z-fighting rồi đồng bộ tris.lod0 / lod1 của models.json với GLB (fix xoá mặt khuất) — ZFIGHT.md
+        for f in files.values():
+            subprocess.run([node, os.path.join("scripts", "glb-zfight-fix.mjs"), f, f], cwd=ROOT, check=True)
+        subprocess.run([node, os.path.join("scripts", "factory-tris-sync.mjs"), OUT_DIR], cwd=ROOT, check=True)
         if opt("--meshopt"):
-            import subprocess
             for f in files.values():
                 subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"],
                                cwd=ROOT, check=True)

@@ -138,7 +138,7 @@
    "root": "crateSrc",
    "lod1": "crateSrc_LOD1",
    "tris": {
-    "lod0": 1165,
+    "lod0": 1161,
     "lod1": 256
    },
    "budget": {
@@ -687,7 +687,7 @@
    "root": "assembler",
    "lod1": "assembler_LOD1",
    "tris": {
-    "lod0": 1885,
+    "lod0": 1883,
     "lod1": 322
    },
    "budget": {
@@ -909,8 +909,8 @@
    "root": "fuser",
    "lod1": "fuser_LOD1",
    "tris": {
-    "lod0": 1557,
-    "lod1": 350
+    "lod0": 1555,
+    "lod1": 334
    },
    "budget": {
     "lod0": 1700,
@@ -1395,7 +1395,7 @@
    "root": "inserter",
    "lod1": "inserter_LOD1",
    "tris": {
-    "lod0": 1186,
+    "lod0": 1183,
     "lod1": 215
    },
    "budget": {
@@ -1675,7 +1675,7 @@
    "root": "longInserter",
    "lod1": "longInserter_LOD1",
    "tris": {
-    "lod0": 1138,
+    "lod0": 1137,
     "lod1": 233
    },
    "budget": {
@@ -2249,8 +2249,8 @@
    "root": "chest",
    "lod1": "chest_LOD1",
    "tris": {
-    "lod0": 1249,
-    "lod1": 260
+    "lod0": 1245,
+    "lod1": 252
    },
    "budget": {
     "lod0": 1350,
@@ -2854,7 +2854,7 @@
    "root": "bridgeHead",
    "lod1": "bridgeHead_LOD1",
    "tris": {
-    "lod0": 828,
+    "lod0": 827,
     "lod1": 194
    },
    "budget": {
@@ -3794,7 +3794,7 @@
    "root": "pump",
    "lod1": "pump_LOD1",
    "tris": {
-    "lod0": 1153,
+    "lod0": 1149,
     "lod1": 187
    },
    "budget": {
@@ -3950,7 +3950,7 @@
    "root": "intake",
    "lod1": "intake_LOD1",
    "tris": {
-    "lod0": 1303,
+    "lod0": 1299,
     "lod1": 197
    },
    "budget": {
@@ -4437,7 +4437,7 @@
    "root": "kiln",
    "lod1": "kiln_LOD1",
    "tris": {
-    "lod0": 1415,
+    "lod0": 1413,
     "lod1": 360
    },
    "budget": {
@@ -5124,8 +5124,8 @@
    "root": "recycler",
    "lod1": "recycler_LOD1",
    "tris": {
-    "lod0": 1571,
-    "lod1": 337
+    "lod0": 1570,
+    "lod1": 335
    },
    "budget": {
     "lod0": 2100,
@@ -5589,8 +5589,8 @@
    "root": "harbourCrane",
    "lod1": "harbourCrane_LOD1",
    "tris": {
-    "lod0": 878,
-    "lod1": 411
+    "lod0": 876,
+    "lod1": 409
    },
    "budget": {
     "lod0": 1100,
@@ -6248,7 +6248,7 @@
    "root": "cableTray",
    "lod1": "cableTray_LOD1",
    "tris": {
-    "lod0": 650,
+    "lod0": 642,
     "lod1": 100
    },
    "budget": {
@@ -6569,7 +6569,7 @@
    "lod1": "containerStackB_LOD1",
    "tris": {
     "lod0": 1110,
-    "lod1": 260
+    "lod1": 259
    },
    "budget": {
     "lod0": 1500,
@@ -6788,7 +6788,7 @@
    "root": "siloCluster",
    "lod1": "siloCluster_LOD1",
    "tris": {
-    "lod0": 1668,
+    "lod0": 1660,
     "lod1": 414
    },
    "budget": {
