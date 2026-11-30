@@ -224,7 +224,8 @@
   transition: transform 0.1s;
 }
 .fm-btn:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px #3b2a20, 0 1px 0 #8a6240; }
-.fm-btn:disabled { opacity: 0.45; cursor: default; }
+/* !important: preflight Tailwind (opacity: 1 cho button) được đẩy độ ưu tiên — trước đây nút tắt (Trải khăn khi giỏ trống, Góp khi hết gỗ) trông như bật (chơi thử mù 1/12) */
+.fm-btn:disabled { opacity: 0.45 !important; cursor: default; filter: saturate(0.4) !important; }
 .fm-btn.is-gold { background: linear-gradient(180deg, #ffe9a8, var(--gold)) !important; }
 .fm-btn.is-wide { width: 100%; }
 .fm-row { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }

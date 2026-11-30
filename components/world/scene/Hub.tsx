@@ -14,7 +14,7 @@ import { strike } from "../fx/StrikeFx";
 import { SCOPE, useScope, zoomBy } from "../scope";
 import { FLIGHT, useFlight } from "../flight";
 import { FLY, soarVertical } from "@/lib/world/impCosmos";
-import { nearestFree } from "@/lib/world/collide";
+import { nearestFree, slideStep } from "@/lib/world/collide";
 import { setWind } from "@/lib/world/sfx";
 import { bossFrame, closeness } from "@/lib/world/vfxBudget";
 import { WingTrails } from "../fx/WingTrails";
@@ -482,19 +482,11 @@ export function Player({
       gv.set(VEL.x, 0, VEL.z);
       if (gv.lengthSq() < 1e-4 && !moving) gv.set(0, 0, 0);
       if (gv.lengthSq() > 0) {
-        // Di chuyển có va chạm: thử cả bước; bị chặn thì trượt theo từng trục (dọc tường)
-        const nx = s.player.x + gv.x * dt;
-        const nz = s.player.z + gv.z * dt;
-        if (!blk || !blk(nx, nz, s.player.y)) {
-          s.player.x = nx;
-          s.player.z = nz;
-        } else if (!blk(nx, s.player.z, s.player.y)) {
-          s.player.x = nx;
-          gv.z = 0;
-        } else if (!blk(s.player.x, nz, s.player.y)) {
-          s.player.z = nz;
-          gv.x = 0;
-        } else gv.set(0, 0, 0);
+        // Di chuyển có va chạm: thử cả bước; bị chặn thì trượt theo từng trục (dọc tường), rồi lệch ±45° (thoát hốc — lib/world/collide)
+        const st = slideStep(blk, s.player.x, s.player.z, s.player.y, gv.x, gv.z, dt);
+        s.player.x = st.x;
+        s.player.z = st.z;
+        gv.set(st.vx, 0, st.vz);
         if (clampR) {
           const r = Math.hypot(s.player.x, s.player.z);
           if (r > clampR) {

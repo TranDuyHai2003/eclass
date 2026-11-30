@@ -1,13 +1,16 @@
 /**
- * Hồi quy từ lượt CHƠI THỬ MÙ 1/12 (docs/ai-reviews/qa-blind/REPORT.md): điện thoại ngang 844×390, chỉ chạm theo ảnh chụp.
+ * Hồi quy từ lượt CHƠI THỬ MÙ 1/12 (ảnh: docs/ai-reviews/qa-blind/shots): điện thoại ngang 844×390, chỉ chạm theo ảnh chụp.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { ALL_LEVELS, LEVEL2_BY_ID, buildSim } from "@/lib/world/factory/levels2";
 import { LEVELS, beltPath, isWaterTool, specText, strokeCmds } from "@/lib/world/factory/levels";
 import { KIND } from "@/lib/world/factory/defs";
 import { pickDown, pickPlays } from "../../components/world/factory/ui/levelPick";
-import { FIELD, SPAWN, farmBlocked, wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
+import { FIELD, SPAWN, W1, farmBlocked, wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
+import { slideStep } from "@/lib/world/collide";
 
 test("công thức trong thẻ kết quả không dựa vào nhiều dấu cách (HTML gộp lại → '12 · ⅔ = 8 · 12 · ⅓ = 4' đọc thành một phép nhân)", () => {
   const seen: string[] = [];
@@ -114,4 +117,42 @@ test("farm: gợi ý chỉ đường tới ruộng — đi theo nó từ chỗ x
   assert.equal(wayArrow(4, -5, g.x, g.z, 0).arrow, "←");
   assert.equal(wayArrow(4, -5, g.x, g.z, Math.PI / 2).arrow, "↑");
   assert.equal(wayArrow(4, -5, g.x, g.z, Math.PI).arrow, "→");
+});
+
+test("farm: hốc giữa đá và bờ ao (−22,17; 11,29) — đẩy cần xuống / sang phải không còn đứng im (trước: kẹt cứng, chỉ hướng chéo ĐN thoát được)", () => {
+  const blk = (x: number, z: number) => farmBlocked(x, z);
+  const P = { x: -22.17, z: 11.29 };
+  assert.equal(farmBlocked(P.x, P.z), false);
+  const dt = 1 / 60;
+  const run = (vx: number, vz: number, n = 90) => {
+    let { x, z } = P;
+    for (let i = 0; i < n; i++) {
+      const r = slideStep(blk, x, z, 0, vx, vz, dt);
+      x = r.x;
+      z = r.z;
+      assert.equal(farmBlocked(x, z), false, "không bao giờ bước vào vật cản");
+    }
+    return Math.hypot(x - P.x, z - P.z);
+  };
+  // máy quay nhìn về −z: cần xuống = +z, cần phải = +x (tốc độ đi bộ 3 m/s)
+  assert.ok(run(0, 3) > 0.5, "đẩy xuống phải ra được");
+  assert.ok(run(3, 0) > 0.5, "đẩy sang phải phải ra được");
+  // tì thẳng vào tường bậc phẳng (xa bậc đá) vẫn đứng yên, không trôi ngang
+  const wx = -2;
+  const wz = W1 + 0.4;
+  assert.equal(farmBlocked(wx, wz), false);
+  let x = wx;
+  let z = wz;
+  for (let i = 0; i < 60; i++) ({ x, z } = slideStep(blk, x, z, 0, 0, -3, dt));
+  assert.ok(Math.abs(x - wx) < 0.1, `không trôi ngang dọc tường khi tì thẳng (lệch ${x - wx})`);
+  // không có vật cản: đi thẳng như cũ
+  const r = slideStep(undefined, 0, 0, 0, 1, 2, 0.5);
+  assert.deepEqual(r, { x: 0.5, z: 1, vx: 1, vz: 2 });
+});
+
+test("farm: nút tắt (.fm-btn:disabled) phải mờ hẳn — preflight Tailwind đặt opacity: 1 cho button với độ ưu tiên 2 id, cần !important", () => {
+  const css = readFileSync(path.join(process.cwd(), "components/world/scene/farm/farmui.css"), "utf8");
+  const rule = css.match(/\.fm-btn:disabled\s*\{([^}]*)\}/);
+  assert.ok(rule, "có quy tắc .fm-btn:disabled");
+  assert.match(rule![1], /opacity:\s*0\.\d+\s*!important/);
 });
