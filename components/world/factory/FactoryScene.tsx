@@ -820,7 +820,7 @@ function BuildCursor() {
         }
         fm.visible = ok && !!fam;
         // hướng đặt đang nhớ: mũi tên nổi trên bóng ma (mọi công cụ có hướng; cột / nguồn điện / hầm–cầu không cần)
-        const directional = s.tool !== "pole" && s.tool !== "wind" && s.tool !== "wheel" && s.tool !== "tunnel" && s.tool !== "bridge";
+        const directional = s.tool !== "pole" && s.tool !== "wind" && s.tool !== "wheel" && s.tool !== "tunnel" && s.tool !== "bridge" && s.tool !== "tank";
         if (!ok) arrow(h.x, h.y, s.dir, false);
         else if (directional) arrow(h.x, h.y, s.dir, true, "#ffe27a", 0.85);
         // đầu ra: nối được với công trình phía trước?
@@ -1316,6 +1316,12 @@ function snapCam() {
 /** gửi đường băng (bỏ ô không đặt được). Ô cuối: giữ băng tuyến chính, tự rẽ vào cổng nhận duy nhất kề bên (diag.connectLast) */
 export function commitBelt(path: { x: number; y: number; dir: Dir }[]) {
   if (!path.length) return;
+  // B3: nét kéo ỐNG — không hướng, không nối cửa bến; bỏ ô đã có ống
+  if (useFactory.getState().tool === "pipe") {
+    const ok = path.filter((p) => cellOk(p.x, p.y, false));
+    if (ok.length) issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.PIPE, dir: 0 as Dir })));
+    return;
+  }
   const m = mirrorMap();
   const g = protectGates(connectLast(path, m), m);
   if (g.kept) qolToast(useWorld.getState().lang === "vi" ? "Giữ nguyên hướng ô cửa bến (băng đổ thẳng vào bến) — muốn đổi thì gỡ ô đó trước" : "Kept the dock gate tile's direction — remove it first to change it", { key: "factory-gate", ms: 2200 });

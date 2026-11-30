@@ -62,7 +62,7 @@ import { insPickCell, insDropCell, runInserter, tryPushToInserter, insReady } fr
 import { updatePower } from "./power";
 import { checkPair, pairCells } from "./crossing";
 import { entPorts, type PortInfo } from "./ports";
-import { Rs3, fluidPut, fluidRemoved, fluidTake, rebuildFluid, rs3Hash, rs3Load, rs3Snap, rs3Tick, type Rs3Snap, type Tide } from "./rs3";
+import { Rs3, fluidPut, fluidRemoved, fluidRoom, fluidTake, rebuildFluid, rs3Hash, rs3Load, rs3Snap, rs3Tick, type Rs3Snap, type Tide } from "./rs3";
 import { PAGE_MARGIN, PageDir, flatTerrain, type PagedOptions, type TerrainBlock, type TerrainSource } from "./paged";
 
 /**
@@ -1211,7 +1211,9 @@ export class FactorySim {
       case KIND.SOURCE:
         return (p2 === 0 || !!this.scheds[p2 - 1]) && !isFluidItem(p0);
       case KIND.SINK:
-        return (p2 === 0 || !!this.scheds[p2 - 1]) && (this.rs3 || !isFluidItem(p0));
+        // bến lưu chất (bộ luật 3): p2 = nhu cầu / tick (0 = hút hết) thay cho lịch vé
+        if (isFluidItem(p0)) return this.rs3 && p2 >= 0 && p2 <= 100000;
+        return p2 === 0 || !!this.scheds[p2 - 1];
       case KIND.CHEST:
         return p0 >= 0;
       case KIND.GEN:
@@ -1224,7 +1226,7 @@ export class FactorySim {
       case KIND.VALVE:
         return p1 >= 0 && p1 <= 100;
       case KIND.SENSOR:
-        return p0 >= 0 && p0 <= 3 && p1 >= 0 && p1 <= 1000000;
+        return p0 >= 0 && p0 <= 4 && p1 >= 0 && p1 <= 1000000;
       case KIND.GATE:
         return p0 >= 0 && p0 <= 5 && p1 >= 0 && p1 <= 1000;
     }
@@ -1466,6 +1468,8 @@ export class FactorySim {
       x.ctl[e] = -1;
       x.moved[e] = 0;
       x.movedSum[e] = 0;
+      x.carT[e] = 0;
+      x.carP[e] = 0;
       if (isFluidKind(kind)) x.dirty = true;
     }
     if (kind === KIND.SOURCE && !(this.ruleset === 2 && p2 > 0)) {
@@ -1483,7 +1487,7 @@ export class FactorySim {
   reschedule(e: number) {
     const k = this.kind[e];
     const sc = this.p2[e] - 1;
-    if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK)) return;
+    if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK) || (k === KIND.SINK && isFluidItem(this.p0[e]))) return;
     const t = this.nextEvent(sc, this.tick + 1);
     this.finish[e] = t;
     if (t >= 0) this.timers.push(t * TKEY + e);
@@ -1882,7 +1886,8 @@ export class FactorySim {
       const t = this.outCell(c, d);
       if (t >= 0 && this.offer(t, d, r.out, this.trace ? this.mBorn[e * MB + 8] : 0, d * 2)) {
         this.outN[e]--;
-        if (this.trace) this.mbShift(e, 8, 1, this.outN[e] + 1);
+        // hàng tick xuất phát của thành phẩm có 2 ô: mẻ lớn (lò nung, bộ luật 3) kẹp lại — bộ luật 2 luôn ≤ 2 (không đổi)
+        if (this.trace) this.mbShift(e, 8, 1, Math.min(2, this.outN[e] + 1));
         if (this.outN[e] > 0) this.stayEnt(e);
       } else this.wait(t, e);
     }
@@ -1891,25 +1896,26 @@ export class FactorySim {
       const t = this.outCell(c, d2);
       if (t >= 0 && this.offer(t, d2, r.out2, this.trace ? this.mBorn[e * MB + 10] : 0, d2 * 2)) {
         this.outB[e]--;
-        if (this.trace) this.mbShift(e, 10, 1, this.outB[e] + 1);
+        if (this.trace) this.mbShift(e, 10, 1, Math.min(2, this.outB[e] + 1));
         if (this.outB[e] > 0) this.stayEnt(e);
       } else this.wait(t, e);
     }
     if (this.finish[e] === -1 && this.outN[e] + r.outN <= outCapOf(r) && (!r.out2 || this.outB[e] + (r.out2N ?? 1) <= OUT_CAP)) {
       const a = r.inputs[0];
       const b = r.inputs[1];
+      // lò mẻ (bộ luật 3): nguội (chưa chạy / rảnh quá `cool` tick) → làm nóng lại: thêm `preheat` tick + `preheatFin` lưu chất
+      let cold = false;
+      if (r.preheat && this.x3) {
+        const le = this.x3.lastEnd[e];
+        cold = le < 0 || this.tick - le > (r.cool ?? 0);
+      }
       // bộ luật 3: lưu chất vào (fin) trừ nguyên tử CÙNG lúc với nguyên liệu — kiểm sau cùng (chỉ trừ khi món đã đủ)
-      if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1]) && (!r.fin || fluidTake(this, e, r))) {
+      if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1]) && (!r.fout || fluidRoom(this, e, r)) && (!r.fin || fluidTake(this, e, r, cold ? (r.preheatFin ?? 0) : 0))) {
         if (this.trace) this.mbStart(e, a[1], b ? b[1] : 0);
         this.bufA[e] -= a[1];
         if (b) this.bufB[e] -= b[1];
         this.nConsumed += a[1] + (b ? b[1] : 0);
-        let tk = r.ticks;
-        // lò mẻ (bộ luật 3): nguội (chưa chạy / rảnh quá `cool` tick) → làm nóng lại `preheat` tick
-        if (r.preheat && this.x3) {
-          const le = this.x3.lastEnd[e];
-          if (le < 0 || this.tick - le > (r.cool ?? 0)) tk += r.preheat;
-        }
+        const tk = r.ticks + (cold ? (r.preheat ?? 0) : 0);
         this.wRem[e] = tk * POWER_Q;
         this.wLast[e] = this.tick;
         const s = this.wRate[e];

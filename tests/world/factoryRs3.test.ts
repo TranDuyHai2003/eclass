@@ -163,22 +163,50 @@ test("ống cắt đôi mạng: gỡ một ô giữa → hai mạng; lưu chất
   assert.equal(balance(s), 0);
 });
 
-test("lò mẻ: chạy liên tục 4 phôi / 12 s; để nguội (rảnh > 6 s) mỗi mẻ thêm 12 s làm nóng; khí nóng thải vào ống", () => {
-  const run = (perMin: number) => {
-    const s = sim3(10, 4);
-    apply(s, [place(0, 1, KIND.SOURCE, 0, ITEM.BLANK, perMin * 60), ...route([[1, 1], [2, 1]]), machine(3, 1, 0, RECIPE.KILN), ...route([[4, 1], [6, 1]]), place(7, 1, KIND.SINK, 0, ITEM.SHELL), ...pipeRoute([[3, 2], [5, 2]])]);
+test("lò mẻ: đốt 240 khí nóng / mẻ, chạy liên tục 4 phôi / 12 s; để nguội (rảnh > 6 s) thêm 12 s + 240 khí nóng; khói thải ra cổng xả (trái)", () => {
+  const run = (perMin: number, exhaust = false) => {
+    const s = sim3(10, 6);
+    apply(s, [
+      place(0, 1, KIND.SOURCE, 0, ITEM.BLANK, perMin * 60),
+      ...route([[1, 1], [2, 1]]),
+      machine(3, 1, 0, RECIPE.KILN),
+      ...route([[4, 1], [6, 1]]),
+      place(7, 1, KIND.SINK, 0, ITEM.SHELL),
+      // nhiên liệu: mảnh → lò đốt (4,3) hướng Đông, cổng xả (trái) = (4,2) → ống → bể (3,2) sát lò
+      place(3, 2, KIND.TANK, 0, 2400),
+      ...pipeRoute([[4, 2], [4, 2]]),
+      place(2, 3, KIND.SOURCE, 0, ITEM.SHARD, 3600),
+      belt(3, 3, 0),
+      machine(4, 3, 0, RECIPE.BURNER),
+    ]);
+    if (exhaust) apply(s, pipeRoute([[3, 0], [5, 0]]));
     s.run(1200);
     const a = gotAt(s, 7, 1, ITEM.SHELL);
+    const b0 = s.crafts[s.entAt(4, 3)];
     s.run(2400);
-    return { rate: ((gotAt(s, 7, 1, ITEM.SHELL) - a) * 1200) / 2400, s };
+    return { rate: ((gotAt(s, 7, 1, ITEM.SHELL) - a) * 1200) / 2400, shards: s.crafts[s.entAt(4, 3)] - b0, s };
   };
-  // cấp dư (60 / phút) → mẻ liền nhau: 4 vỏ / 12 s = 20 / phút
-  assert.equal(run(60).rate, 20);
-  // cấp 8 phôi / phút: đủ 4 phôi sau 30 s → lò nguội → mẻ 24 s → vẫn theo kịp nguồn (8 / phút), mỗi mẻ thải khí nóng
+  // nhiên liệu lò = khí nóng đã trừ (fOut — lò là nơi tiêu thụ duy nhất) trong cửa sổ
+  const heatOf = (perMin: number) => {
+    const s = run(perMin).s;
+    const h0 = s.x3!.fOut;
+    s.run(2400);
+    return s.x3!.fOut - h0;
+  };
+  // cấp dư (60 / phút) → mẻ liền nhau: 4 vỏ / 12 s = 20 / phút; nhiên liệu 240 / 4 vỏ = 60 khí nóng = ½ mảnh / vỏ
+  const fast = run(60);
+  assert.equal(fast.rate, 20);
+  assert.equal(heatOf(60), 2400, "10 mẻ ấm × 240");
+  // cấp 8 phôi / phút: mẻ nguội dài 24 s, mẻ kế đủ phôi sau đúng 6 s (không "quá" 6 s) → ấm; xen kẽ nguội / ấm, vẫn theo kịp nguồn
   const slow = run(8);
   assert.equal(slow.rate, 8);
-  assert.ok(slow.s.x3!.fVent + fluidStored(slow.s) > 0);
+  assert.equal(heatOf(8), 1440, "2 mẻ nguội × 480 + 2 mẻ ấm × 240");
+  // lò đốt chỉ đốt khi mạng còn chỗ: phần xả ra trời chỉ là khói lò nung (bội của 120 / mẻ)
+  assert.equal(slow.s.x3!.fVent % 120, 0);
   assert.equal(balance(slow.s), 0);
+  // cổng xả nối ống → khói vào mạng (không xả ra trời)
+  const ex = run(60, true);
+  assert.ok(fluidStored(ex.s) > 0 && ex.s.x3!.fVent < fast.s.x3!.fVent);
 });
 
 test("buồng sấy cần khí nóng (nguyên tử); lò đốt mảnh cấp khí nóng qua ống; thiếu nhiệt → chờ", () => {
@@ -194,9 +222,8 @@ test("buồng sấy cần khí nóng (nguyên tử); lò đốt mảnh cấp kh�
   ]);
   s.run(600);
   assert.equal(gotAt(s, 6, 1, ITEM.BLANK), 0, "không có nhiệt → buồng sấy chờ");
-  apply(s, [place(9, 3, KIND.SOURCE, 2, ITEM.SHARD, 1800), ...route([[8, 3], [7, 3]], 2), machine(6, 3, 3, RECIPE.BURNER)]);
-  // lò đốt hướng Bắc → mặt trước (6,2) là băng? không — mặt trước của máy là đầu ra món (lò đốt không ra món); ống kề (5,2)? dùng ô (6,2) làm ống
-  apply(s, pipeRoute([[6, 2], [6, 2]]));
+  // lò đốt (6,3) hướng Bắc: cổng xả = mặt trái = Tây (5,3) → ống nối vào mạng (5,2)
+  apply(s, [place(9, 3, KIND.SOURCE, 2, ITEM.SHARD, 1800), ...route([[8, 3], [7, 3]], 2), machine(6, 3, 3, RECIPE.BURNER), ...pipeRoute([[5, 3], [5, 3]])]);
   s.run(1200);
   const a = gotAt(s, 6, 1, ITEM.BLANK);
   s.run(1200);
@@ -276,6 +303,10 @@ test("ngủ = không ngủ từng tick; ảnh chụp giữa chừng (mạng đan
       ...route([[4, 5], [6, 5]]),
       place(7, 5, KIND.SINK, 0, ITEM.SHELL),
       ...pipeRoute([[3, 6], [6, 6]]),
+      place(2, 6, KIND.TANK, 0, 2400),
+      ...pipeRoute([[3, 4], [4, 4]]),
+      place(1, 7, KIND.SOURCE, 0, ITEM.SHARD, 1800),
+      machine(2, 7, 0, RECIPE.BURNER),
       machine(7, 6, 0, RECIPE.DRY_HOT),
       place(9, 4, KIND.SOURCE, 1, ITEM.CLAY, 600),
       ...route([[9, 5], [9, 5]], 2),

@@ -164,7 +164,8 @@ export function sanitizeCmd(spec: LevelSpec, W: number, H: number, raw: unknown,
     case "config": {
       if (rs !== 2) return { err: "ruleset" };
       if (o.p0 !== undefined && !isInt(o.p0, 0, 7)) return { err: "form" };
-      if (o.p1 !== undefined && !isInt(o.p1, 0, 4 * ITEM_COUNT)) return { err: "form" };
+      // bộ luật 3: ngưỡng cảm biến / van tới 100 000 (lõi kiểm miền thật theo loại)
+      if (o.p1 !== undefined && !isInt(o.p1, 0, Math.max(4 * ITEM_COUNT, 100000))) return { err: "form" };
       const c: Command = { k: "config", x, y };
       if (o.p0 !== undefined) c.p0 = o.p0 as number;
       if (o.p1 !== undefined) c.p1 = o.p1 as number;

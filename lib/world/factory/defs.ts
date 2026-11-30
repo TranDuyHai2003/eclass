@@ -156,10 +156,11 @@ export interface Recipe {
   cap?: number;
   /** lưu chất vào mỗi mẻ: trừ NGUYÊN TỬ từ mạng ống kề khi bắt đầu mẻ (thiếu → chờ) */
   fin?: readonly [ItemId, number];
-  /** lưu chất ra mỗi mẻ: đẩy vào mạng ống kề khi xong mẻ (không đủ chỗ → giữ lại, máy không bắt đầu mẻ mới) */
+  /** lưu chất ra mỗi mẻ: khi xong mẻ đẩy vào mạng ống ở MẶT TRÁI của máy (cổng xả); thiếu chỗ / không có ống → xả ra trời */
   fout?: readonly [ItemId, number];
-  /** lò nguội: rảnh quá `cool` tick (hoặc chưa chạy lần nào) thì mẻ kế cần thêm `preheat` tick làm nóng lại */
+  /** lò nguội: rảnh quá `cool` tick (hoặc chưa chạy lần nào) thì mẻ kế cần thêm `preheat` tick và thêm `preheatFin` lưu chất (làm nóng lại) */
   preheat?: number;
+  preheatFin?: number;
   cool?: number;
 }
 export const RECIPES: readonly Recipe[] = [
@@ -180,8 +181,12 @@ export const RECIPES: readonly Recipe[] = [
   },
   { id: 3, key: "crack", name: { vi: "Máy tách vỏ", en: "Shell cracker" }, inputs: [[ITEM.SHELL, 2]], out: ITEM.PLATE, outN: 1, out2: ITEM.SHARD, out2N: 1, ticks: 80, watts: 60 },
   // ── bộ luật 3 ──
-  /** Lò nung (Cao nguyên Gốm): mẻ 4 phôi → 4 vỏ gốm trong 12 s (giữ được 2 mẻ thành phẩm → nạp đủ thì chạy liền); lò nguội (rảnh > 6 s) làm nóng lại 12 s; mỗi mẻ thải 240 đơn vị khí nóng */
-  { id: 4, key: "kiln", name: { vi: "Lò nung mẻ", en: "Batch kiln" }, inputs: [[ITEM.BLANK, 4]], out: ITEM.SHELL, outN: 4, ticks: 240, watts: 120, rs3: true, cap: 8, preheat: 240, cool: 120, fout: [ITEM.HEAT, 240] },
+  /**
+   * Lò nung (Cao nguyên Gốm): mẻ 4 phôi → 4 vỏ gốm trong 12 s, đốt 240 khí nóng / mẻ (vào từ ống kề bất kỳ phía); lò nguội (rảnh > 6 s
+   * hoặc chưa chạy) cần thêm 12 s và 240 khí nóng làm nóng lại; khói thải mang 120 / mẻ ra cổng xả (mặt trái) — thu hồi được.
+   * Giữ được 2 mẻ thành phẩm → nạp đủ thì chạy liền (không nguội).
+   */
+  { id: 4, key: "kiln", name: { vi: "Lò nung mẻ", en: "Batch kiln" }, inputs: [[ITEM.BLANK, 4]], out: ITEM.SHELL, outN: 4, ticks: 240, watts: 120, rs3: true, cap: 8, preheat: 240, preheatFin: 240, cool: 120, fin: [ITEM.HEAT, 240], fout: [ITEM.HEAT, 120] },
   /** Giàn phơi gió: 1 đất sét → 1 phôi trong 12 s (chậm, không tốn gì) */
   { id: 5, key: "dryAir", name: { vi: "Giàn phơi gió", en: "Air drying rack" }, inputs: [[ITEM.CLAY, 1]], out: ITEM.BLANK, outN: 1, ticks: 240, watts: 0, rs3: true },
   /** Buồng sấy nhiệt: 1 đất sét + 60 khí nóng → 1 phôi trong 3 s */
@@ -307,6 +312,11 @@ export const SENSE = {
   ITEM: 2,
   /** mực triều ≥ ngưỡng */
   TIDE: 3,
+  /**
+   * GOM MẺ (có trễ): số món ô sau (kho / thành phẩm máy / đoạn băng) ≥ ngưỡng → bật; bật rồi giữ tới khi RỖNG mới tắt — một cảm
+   * biến đủ để "đợi đủ mẻ rồi xả hết" (vòng trễ hysteresis)
+   */
+  BATCH: 4,
 } as const;
 /** cổng logic: AND / OR / XOR trên các tín hiệu vào; NOT đảo; LATCH = chốt SR (vào trái = đặt, phải = xoá); COUNT = đếm sườn lên, xuất 1 khi đếm ≥ p1 */
 export const GATE = { AND: 0, OR: 1, NOT: 2, XOR: 3, LATCH: 4, COUNT: 5 } as const;

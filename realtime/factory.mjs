@@ -137,8 +137,12 @@ export const RECIPES = [
     },
     { id: 3, key: "crack", name: { vi: "Máy tách vỏ", en: "Shell cracker" }, inputs: [[ITEM.SHELL, 2]], out: ITEM.PLATE, outN: 1, out2: ITEM.SHARD, out2N: 1, ticks: 80, watts: 60 },
     // ── bộ luật 3 ──
-    /** Lò nung (Cao nguyên Gốm): mẻ 4 phôi → 4 vỏ gốm trong 12 s (giữ được 2 mẻ thành phẩm → nạp đủ thì chạy liền); lò nguội (rảnh > 6 s) làm nóng lại 12 s; mỗi mẻ thải 240 đơn vị khí nóng */
-    { id: 4, key: "kiln", name: { vi: "Lò nung mẻ", en: "Batch kiln" }, inputs: [[ITEM.BLANK, 4]], out: ITEM.SHELL, outN: 4, ticks: 240, watts: 120, rs3: true, cap: 8, preheat: 240, cool: 120, fout: [ITEM.HEAT, 240] },
+    /**
+     * Lò nung (Cao nguyên Gốm): mẻ 4 phôi → 4 vỏ gốm trong 12 s, đốt 240 khí nóng / mẻ (vào từ ống kề bất kỳ phía); lò nguội (rảnh > 6 s
+     * hoặc chưa chạy) cần thêm 12 s và 240 khí nóng làm nóng lại; khói thải mang 120 / mẻ ra cổng xả (mặt trái) — thu hồi được.
+     * Giữ được 2 mẻ thành phẩm → nạp đủ thì chạy liền (không nguội).
+     */
+    { id: 4, key: "kiln", name: { vi: "Lò nung mẻ", en: "Batch kiln" }, inputs: [[ITEM.BLANK, 4]], out: ITEM.SHELL, outN: 4, ticks: 240, watts: 120, rs3: true, cap: 8, preheat: 240, preheatFin: 240, cool: 120, fin: [ITEM.HEAT, 240], fout: [ITEM.HEAT, 120] },
     /** Giàn phơi gió: 1 đất sét → 1 phôi trong 12 s (chậm, không tốn gì) */
     { id: 5, key: "dryAir", name: { vi: "Giàn phơi gió", en: "Air drying rack" }, inputs: [[ITEM.CLAY, 1]], out: ITEM.BLANK, outN: 1, ticks: 240, watts: 0, rs3: true },
     /** Buồng sấy nhiệt: 1 đất sét + 60 khí nóng → 1 phôi trong 3 s */
@@ -254,6 +258,11 @@ export const SENSE = {
     ITEM: 2,
     /** mực triều ≥ ngưỡng */
     TIDE: 3,
+    /**
+     * GOM MẺ (có trễ): số món ô sau (kho / thành phẩm máy / đoạn băng) ≥ ngưỡng → bật; bật rồi giữ tới khi RỖNG mới tắt — một cảm
+     * biến đủ để "đợi đủ mẻ rồi xả hết" (vòng trễ hysteresis)
+     */
+    BATCH: 4,
 };
 /** cổng logic: AND / OR / XOR trên các tín hiệu vào; NOT đảo; LATCH = chốt SR (vào trái = đặt, phải = xoá); COUNT = đếm sườn lên, xuất 1 khi đếm ≥ p1 */
 export const GATE = { AND: 0, OR: 1, NOT: 2, XOR: 3, LATCH: 4, COUNT: 5 };
@@ -805,6 +814,804 @@ export function updatePower(sim, restore = false, t = sim.tick) {
         const cp = sim.comp[e];
         applyRate(sim, e, cp >= 0 ? sim.compRate[cp] : 0, t);
     }
+}
+
+// ─────────── lib/world/factory/rs3.ts ───────────
+/**
+ * Bộ luật 3 (rs3 — cờ `rs3` trên bộ luật 2, Giai đoạn 2 · B3): LƯU CHẤT (ống, bơm, bể, van tràn, cửa lấy nước theo triều, máy dùng /
+ * thải lưu chất, lò mẻ nguội) + MẠCH LOGIC (cảm biến, cổng AND / OR / NOT / XOR / chốt / đếm điều khiển bơm, van, bộ chia, tay gắp).
+ * Mô hình: xem chú thích ở defs.ts ("bộ luật 3"). Số nguyên, tất định; mọi trạng thái nằm trong băm + ảnh chụp; bộ luật 1 / 2 không
+ * chạm tới mô-đun này (sim.x3 = null) → fixture vàng y nguyên.
+ *
+ * Pha rs3 chạy CUỐI tick (sau pha đoạn, trước phần mở rộng khoa học):
+ *   1. logic: mọi cổng / cảm biến tính đầu ra MỚI từ đầu ra CŨ (đồng bộ — mỗi cổng trễ 1 tick, vòng phản hồi / chốt tất định);
+ *      điều khiển bơm / van (áp ngay ở bước 2), bộ chia / tay gắp (đổi → đánh thức, có hiệu lực tick sau);
+ *   2. lưu chất (Jacobi trên thể tích đầu pha): yêu cầu của bơm / van → chia theo tỷ lệ ở mạng nguồn → chia chỗ theo tỷ lệ ở mạng đích;
+ *   3. bến lưu chất hút cạn mạng kề; 4. đánh thức máy đang chờ lưu chất (chạy lại tick sau — ngủ = không ngủ).
+ * Máy lấy (fin, nguyên tử) / đẩy (fout, phần dư xả ra trời) lưu chất trong PHA THỰC THỂ của chính nó.
+ */
+
+const grow32 = (a, n, fill = 0) => {
+    if (a.length >= n)
+        return a;
+    const b = new Int32Array(Math.max(n, a.length * 2)).fill(fill);
+    b.set(a);
+    return b;
+};
+const grow8 = (a, n, fill = 0) => {
+    if (a.length >= n)
+        return a;
+    const b = new Int8Array(Math.max(n, a.length * 2)).fill(fill);
+    b.set(a);
+    return b;
+};
+/** chia `total` cho các phần `parts` theo tỷ lệ (phần nguyên + phần dư lớn nhất, hoà → thứ tự trong mảng) — Σ kết quả = min(total, Σ parts) */
+export function shareOut(total, parts) {
+    let sum = 0;
+    for (const p of parts)
+        sum += p;
+    if (sum <= total)
+        return parts.slice();
+    const out = parts.map((p) => Math.floor((total * p) / sum));
+    let left = total - out.reduce((a, b) => a + b, 0);
+    if (left > 0) {
+        const order = parts.map((p, i) => [(total * p) % sum, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+        for (const [, i] of order) {
+            if (left <= 0)
+                break;
+            if (out[i] < parts[i]) {
+                out[i]++;
+                left--;
+            }
+        }
+    }
+    return out;
+}
+/**
+ * Chia CÔNG BẰNG theo thời gian: như `shareOut` nhưng mỗi bên mang phần lẻ (định điểm 1/65 536) sang tick sau → về lâu dài mỗi bên nhận
+ * ĐÚNG tỷ lệ (vd. 5 / tick chia 2 : 5 → 1,43 và 3,57 trung bình, không phải 1 và 4 mãi). `car` = mảng phần lẻ theo id thực thể.
+ */
+export function shareFair(total, parts, ents, car) {
+    let sum = 0;
+    for (const p of parts)
+        sum += p;
+    if (sum <= total)
+        return parts.slice();
+    const S = 65536;
+    const want = parts.map((p, i) => Math.floor((total * p * S) / sum) + car[ents[i]]);
+    const out = want.map((w, i) => Math.min(parts[i], Math.floor(w / S)));
+    let over = out.reduce((a, b) => a + b, 0) - total;
+    // vượt tổng (phần lẻ dồn) → bớt ở bên có phần lẻ còn lại nhỏ nhất (hoà → id lớn)
+    while (over > 0) {
+        let j = -1;
+        for (let i = 0; i < out.length; i++)
+            if (out[i] > 0 && (j < 0 || want[i] - out[i] * S < want[j] - out[j] * S))
+                j = i;
+        if (j < 0)
+            break;
+        out[j]--;
+        over--;
+    }
+    out.forEach((o, i) => (car[ents[i]] = Math.max(0, Math.min(S - 1, want[i] - o * S))));
+    return out;
+}
+export class Rs3 {
+    tide = null;
+    /** thể tích + món của từng ô ống / bể — CHỈ có nghĩa sau `flush()` (khi mạng đang sống, nguồn sự thật là Net.vol) */
+    fv = new Int32Array(64);
+    ft = new Int8Array(64);
+    /** máy: tick xong mẻ cuối (−1 = chưa chạy — lò nguội) */
+    lastEnd = new Int32Array(64).fill(-1);
+    /** logic: đầu ra hiện hành, trạng thái (chốt / bộ đếm: số đếm · 2 + đầu vào trước) */
+    lv = new Int8Array(64);
+    ls = new Int32Array(64);
+    /** điều khiển: −1 không có mạch trỏ vào; 0 tắt; 1 bật */
+    ctl = new Int8Array(64).fill(-1);
+    nets = [];
+    /** id thực thể → chỉ số mạng (−1) */
+    netOf = new Int32Array(64).fill(-1);
+    dirty = true;
+    /** máy chờ lưu chất (đánh thức cuối tick) */
+    waitF = new Set();
+    fIn = 0;
+    fOut = 0;
+    fLost = 0;
+    fVent = 0;
+    /** đã chuyển qua từng bơm / van ở tick gần nhất + cộng dồn (số liệu UI / chấm) */
+    moved = new Int32Array(64);
+    movedSum = new Int32Array(64);
+    /** phần lẻ mang sang tick sau khi chia theo tỷ lệ: phía LẤY (bơm / van từ mạng nguồn, bến từ mạng kề) và phía ĐỔ (bơm vào mạng / bến) */
+    carT = new Int32Array(64);
+    carP = new Int32Array(64);
+    ensure(n) {
+        this.fv = grow32(this.fv, n);
+        this.ft = grow8(this.ft, n);
+        this.lastEnd = grow32(this.lastEnd, n, -1);
+        this.lv = grow8(this.lv, n);
+        this.ls = grow32(this.ls, n);
+        this.ctl = grow8(this.ctl, n, -1);
+        this.netOf = grow32(this.netOf, n, -1);
+        this.moved = grow32(this.moved, n);
+        this.movedSum = grow32(this.movedSum, n);
+        this.carT = grow32(this.carT, n);
+        this.carP = grow32(this.carP, n);
+    }
+    /** mực triều ở tick t (không có lịch → 9: mọi cửa lấy luôn ngập) */
+    tideAt(t) {
+        const T = this.tide;
+        if (!T || !T.levels.length || T.period <= 0)
+            return 9;
+        const m = ((t % T.period) + T.period) % T.period;
+        return T.levels[Math.floor((m * T.levels.length) / T.period)];
+    }
+    /** chia thể tích mỗi mạng về các ô (mức đều theo sức chứa; dư → id nhỏ) — trước khi dựng lại / băm / chụp */
+    flush(sim) {
+        for (const n of this.nets)
+            distribute(sim, this, n);
+    }
+}
+function cellCap(sim, e) {
+    return sim.kind[e] === KIND.TANK ? Math.max(0, sim.p0[e]) : PIPE_CAP;
+}
+function distribute(sim, x, n) {
+    let left = n.vol;
+    for (const e of n.ents) {
+        const v = n.cap > 0 ? Math.floor((n.vol * cellCap(sim, e)) / n.cap) : 0;
+        x.fv[e] = v;
+        x.ft[e] = n.vol > 0 ? n.fl : 0;
+        left -= v;
+    }
+    for (const e of n.ents) {
+        if (left <= 0)
+            break;
+        if (x.fv[e] < cellCap(sim, e)) {
+            x.fv[e]++;
+            x.ft[e] = n.fl;
+            left--;
+        }
+    }
+}
+/** ô kề theo hướng d (−1 ngoài lưới) */
+function nbCell(sim, c, d) {
+    const x = (c % sim.W) + DX[d];
+    const y = ((c / sim.W) | 0) + DY[d];
+    return x < 0 || y < 0 || x >= sim.W || y >= sim.H ? -1 : y * sim.W + x;
+}
+function entAtCell(sim, c) {
+    return c < 0 ? -1 : sim.cell[sim.at(c)];
+}
+/** dựng lại các mạng ống (thành phần liên thông của ống + bể), giữ thể tích theo ô — gọi khi lớp lưu chất đổi */
+export function rebuildFluid(sim) {
+    const x = sim.x3;
+    x.flush(sim);
+    x.nets = [];
+    x.netOf.fill(-1);
+    const stack = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        if (!isFluidCell(sim.kind[e]) || x.netOf[e] >= 0)
+            continue;
+        const idx = x.nets.length;
+        const ents = [];
+        x.netOf[e] = idx;
+        stack.push(e);
+        while (stack.length) {
+            const f = stack.pop();
+            ents.push(f);
+            const c = sim.cellOf(f);
+            for (let d = 0; d < 4; d++) {
+                const g = entAtCell(sim, nbCell(sim, c, d));
+                if (g >= 0 && isFluidCell(sim.kind[g]) && x.netOf[g] < 0) {
+                    x.netOf[g] = idx;
+                    stack.push(g);
+                }
+            }
+        }
+        ents.sort((a, b) => a - b);
+        // trộn hai lưu chất khác loại: loại nhiều hơn thắng (hoà → món nhỏ), phần kia mất
+        const byFl = new Map();
+        let cap = 0;
+        for (const f of ents) {
+            cap += cellCap(sim, f);
+            if (x.fv[f] > 0)
+                byFl.set(x.ft[f], (byFl.get(x.ft[f]) ?? 0) + x.fv[f]);
+        }
+        let fl = 0;
+        let vol = 0;
+        for (const [k, v] of [...byFl].sort((a, b) => a[0] - b[0]))
+            if (v > vol) {
+                fl = k;
+                vol = v;
+            }
+        for (const [k, v] of byFl)
+            if (k !== fl)
+                x.fLost += v;
+        if (vol > cap) {
+            x.fLost += vol - cap;
+            vol = cap;
+        }
+        x.nets.push({ key: ents[0], ents, cap, vol, fl: vol > 0 ? fl : 0 });
+    }
+    x.dirty = false;
+}
+/** gỡ một ô ống / bể: lưu chất trong ô đó mất (như món trên băng bị gỡ) — gọi TRƯỚC khi thực thể bị xoá */
+export function fluidRemoved(sim, e) {
+    const x = sim.x3;
+    const n = x.netOf[e];
+    if (n >= 0 && x.nets[n]) {
+        const N = x.nets[n];
+        distribute(sim, x, N);
+        N.vol -= x.fv[e];
+        N.cap -= cellCap(sim, e);
+        N.ents = N.ents.filter((f) => f !== e);
+    }
+    x.netOf[e] = -1;
+    x.fLost += x.fv[e];
+    x.fv[e] = 0;
+    x.ft[e] = 0;
+}
+/** mạng của ô c (−1 nếu ô không phải ống / bể) */
+export function netAtCell(sim, c) {
+    const e = entAtCell(sim, c);
+    return e >= 0 && isFluidCell(sim.kind[e]) ? sim.x3.netOf[e] : -1;
+}
+/** mức (%) của mạng chứa ô c, −1 nếu không có */
+export function levelAt(sim, c) {
+    const n = netAtCell(sim, c);
+    if (n < 0)
+        return -1;
+    const N = sim.x3.nets[n];
+    return N.cap > 0 ? Math.floor((100 * N.vol) / N.cap) : 0;
+}
+// ───────────── máy dùng / thải lưu chất (pha thực thể) ─────────────
+/** máy e bắt đầu mẻ cần `r.fin` (+ `extra` khi lò nguội): lấy NGUYÊN TỬ từ một mạng kề (thứ tự hướng 0..3) đủ lượng; thiếu → false + chờ */
+export function fluidTake(sim, e, r, extra = 0) {
+    if (!r.fin)
+        return true;
+    const x = sim.x3;
+    const fl = r.fin[0];
+    const q = r.fin[1] + extra;
+    const c = sim.cellOf(e);
+    for (let d = 0; d < 4; d++) {
+        const n = netAtCell(sim, nbCell(sim, c, d));
+        if (n < 0)
+            continue;
+        const N = x.nets[n];
+        if (N.fl === fl && N.vol >= q) {
+            N.vol -= q;
+            if (N.vol === 0)
+                N.fl = 0;
+            x.fOut += q;
+            return true;
+        }
+    }
+    x.waitF.add(e);
+    return false;
+}
+/** mặt xả của máy (cổng `fout`): bên TRÁI theo hướng máy */
+export const exhaustDir = (dir) => (dir + 3) & 3;
+/**
+ * Máy CHỈ ra lưu chất (lò đốt) có BỘ ĐIỀU NHIỆT: chỉ bắt đầu mẻ khi mạng ở cổng xả DƯỚI NỬA sức chứa và còn đủ chỗ cho cả mẻ (không
+ * đốt nhiên liệu ra trời; nửa trên để dành cho khói thu hồi — thu hồi thật sự bớt nhiên liệu). Máy có thành phẩm (lò nung) xả tự do.
+ */
+export function fluidRoom(sim, e, r) {
+    if (!r.fout || r.outN > 0)
+        return true;
+    const x = sim.x3;
+    const n = netAtCell(sim, nbCell(sim, sim.cellOf(e), exhaustDir(sim.dir[e])));
+    if (n >= 0) {
+        const N = x.nets[n];
+        if ((N.vol === 0 || N.fl === r.fout[0]) && N.cap - N.vol >= r.fout[1] && N.vol * 2 < N.cap)
+            return true;
+    }
+    x.waitF.add(e);
+    return false;
+}
+/** máy e xong mẻ có `r.fout`: đẩy vào mạng ống ở mặt xả (trái) nếu còn chỗ, phần còn lại xả ra trời */
+export function fluidPut(sim, e, r) {
+    if (!r.fout)
+        return;
+    const x = sim.x3;
+    const [fl, q] = r.fout;
+    let left = q;
+    x.fIn += q;
+    const n = netAtCell(sim, nbCell(sim, sim.cellOf(e), exhaustDir(sim.dir[e])));
+    if (n >= 0) {
+        const N = x.nets[n];
+        if (N.vol === 0 || N.fl === fl) {
+            const m = Math.min(left, N.cap - N.vol);
+            if (m > 0) {
+                N.vol += m;
+                N.fl = fl;
+                left -= m;
+            }
+        }
+    }
+    x.fVent += left;
+}
+// ───────────── điều khiển (đọc từ lõi) ─────────────
+/** thực thể e bị mạch logic TẮT (bơm / van / tay gắp); bộ chia đọc `ctl` trực tiếp */
+export const ctlOff = (sim, e) => sim.x3 !== null && sim.x3.ctl[e] === 0;
+// ───────────── pha rs3 cuối tick ─────────────
+export function rs3Tick(sim) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    logicPhase(sim, x);
+    fluidPhase(sim, x);
+    if (x.waitF.size) {
+        const w = [...x.waitF].sort((a, b) => a - b);
+        x.waitF.clear();
+        for (const e of w)
+            if (sim.kind[e] === KIND.MACHINE)
+                sim.wakeEnt(e);
+    }
+}
+/** ô logic e: các ô logic khác có ô TRƯỚC trỏ vào e, kèm phía (0 trái, 1 sau, 2 phải — theo hướng của e) */
+function logicInputs(sim, e) {
+    const c = sim.cellOf(e);
+    const out = [];
+    for (let d = 0; d < 4; d++) {
+        const f = entAtCell(sim, nbCell(sim, c, d));
+        if (f < 0 || !isLogicKind(sim.kind[f]))
+            continue;
+        // f ở hướng d của e; f trỏ vào e ⇔ hướng của f = ngược d
+        if (sim.dir[f] !== ((d + 2) & 3))
+            continue;
+        const rel = (d - sim.dir[e] + 4) & 3; // 0 trước, 1 phải, 2 sau, 3 trái
+        if (rel === 0)
+            continue;
+        out.push([f, rel === 3 ? 0 : rel === 2 ? 1 : 2]);
+    }
+    return out;
+}
+/** số món ở ô c: kho → số món; máy → thành phẩm chờ; ô băng → số món của đoạn chứa ô */
+function countAt(sim, c) {
+    if (c < 0)
+        return 0;
+    const f = entAtCell(sim, c);
+    if (f < 0)
+        return 0;
+    const k = sim.kind[f];
+    if (k === KIND.CHEST)
+        return sim.chestCount(f);
+    if (k === KIND.MACHINE)
+        return sim.outN[f];
+    if (k === KIND.BELT) {
+        const s = sim.segOf[sim.at(c)];
+        return s >= 0 ? sim.rbCnt[s] : 0;
+    }
+    return 0;
+}
+function sensorValue(sim, x, e) {
+    const c = sim.cellOf(e);
+    const back = nbCell(sim, c, (sim.dir[e] + 2) & 3);
+    const thr = sim.p1[e];
+    switch (sim.p0[e]) {
+        case SENSE.LEVEL: {
+            const l = levelAt(sim, back);
+            return l >= 0 && l >= thr ? 1 : 0;
+        }
+        case SENSE.STOCK:
+            return countAt(sim, back) >= thr ? 1 : 0;
+        case SENSE.ITEM:
+            return countAt(sim, back) >= Math.max(1, thr) ? 1 : 0;
+        case SENSE.BATCH: {
+            const v = countAt(sim, back);
+            return v >= Math.max(1, thr) ? 1 : v === 0 ? 0 : x.lv[e];
+        }
+        case SENSE.TIDE:
+            return x.tideAt(sim.tick) >= thr ? 1 : 0;
+    }
+    return 0;
+}
+function logicPhase(sim, x) {
+    // đầu ra mới từ đầu ra cũ (đồng bộ)
+    const nv = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (k === KIND.SENSOR)
+            nv.push([e, sensorValue(sim, x, e), 0]);
+        else if (k === KIND.GATE) {
+            const ins = logicInputs(sim, e);
+            let any = 0;
+            let all = ins.length ? 1 : 0;
+            let par = 0;
+            let set = 0;
+            let reset = 0;
+            for (const [f, side] of ins) {
+                const v = x.lv[f];
+                any |= v;
+                all &= v;
+                par ^= v;
+                if (side === 2)
+                    reset |= v;
+                else
+                    set |= v;
+            }
+            let out = 0;
+            let st = x.ls[e];
+            switch (sim.p0[e]) {
+                case GATE.AND:
+                    out = all;
+                    break;
+                case GATE.OR:
+                    out = any;
+                    break;
+                case GATE.NOT:
+                    out = any ? 0 : 1;
+                    break;
+                case GATE.XOR:
+                    out = par;
+                    break;
+                case GATE.LATCH:
+                    // chốt SR: xoá thắng (an toàn — bơm tắt khi cả hai cùng bật)
+                    out = reset ? 0 : set ? 1 : x.lv[e];
+                    break;
+                case GATE.COUNT: {
+                    // đếm sườn lên của OR(vào); đủ p1 → xuất 1 trong MỘT tick rồi về 0 (chia tần)
+                    const prev = st & 1;
+                    let n = st >> 1;
+                    if (any && !prev)
+                        n++;
+                    const lim = Math.max(1, sim.p1[e]);
+                    if (n >= lim) {
+                        out = 1;
+                        n = 0;
+                    }
+                    st = n * 2 + any;
+                    break;
+                }
+            }
+            nv.push([e, out, st]);
+        }
+    }
+    for (const [e, v, st] of nv) {
+        x.lv[e] = v;
+        x.ls[e] = st;
+    }
+    // điều khiển: ô trước của mọi ô logic (không phải ô logic) — OR của các mạch trỏ vào
+    const ctl = new Map();
+    for (const [e] of nv) {
+        const f = entAtCell(sim, nbCell(sim, sim.cellOf(e), sim.dir[e]));
+        if (f < 0 || isLogicKind(sim.kind[f]))
+            continue;
+        const k = sim.kind[f];
+        if (k !== KIND.PUMP && k !== KIND.VALVE && k !== KIND.SPLIT && k !== KIND.INSERTER)
+            continue;
+        ctl.set(f, (ctl.get(f) ?? 0) | x.lv[e]);
+    }
+    for (let f = 0; f < sim.maxId; f++) {
+        const k = sim.kind[f];
+        if (k !== KIND.PUMP && k !== KIND.VALVE && k !== KIND.SPLIT && k !== KIND.INSERTER) {
+            x.ctl[f] = -1;
+            continue;
+        }
+        const v = ctl.has(f) ? ctl.get(f) : -1;
+        if (x.ctl[f] !== v) {
+            x.ctl[f] = v;
+            if (k === KIND.SPLIT || k === KIND.INSERTER)
+                sim.wakeEnt(f);
+        }
+    }
+}
+/** đầu bơm / van: −2 = biển (cửa lấy nước), −3 = bến lưu chất (id trong `sink`), ≥ 0 = mạng, −1 = không có */
+function endOf(sim, x, c, front) {
+    if (c < 0)
+        return { n: -1, sink: -1, seaH: 0 };
+    const e = entAtCell(sim, c);
+    if (e >= 0) {
+        if (isFluidCell(sim.kind[e]))
+            return { n: x.netOf[e], sink: -1, seaH: 0 };
+        if (front && sim.kind[e] === KIND.SINK && isFluidItem(sim.p0[e]))
+            return { n: -3, sink: e, seaH: 0 };
+        return { n: -1, sink: -1, seaH: 0 };
+    }
+    const [land, h, tf] = sim.terrainAt(c);
+    if (!front && !land && tf & TER.WATER)
+        return { n: -2, sink: -1, seaH: h };
+    return { n: -1, sink: -1, seaH: 0 };
+}
+/** nhu cầu còn lại của bến lưu chất trong tick này (p2 = nhu cầu / tick; 0 = không giới hạn) */
+const sinkRoom = (sim, e, recv) => (sim.p2[e] > 0 ? Math.max(0, sim.p2[e] - (recv.get(e) ?? 0)) : Infinity);
+function fluidPhase(sim, x) {
+    const tide = x.tideAt(sim.tick);
+    const recv = new Map();
+    const acts = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (k !== KIND.PUMP && k !== KIND.VALVE)
+            continue;
+        x.moved[e] = 0;
+        if (x.ctl[e] === 0)
+            continue;
+        const c = sim.cellOf(e);
+        const d = sim.dir[e];
+        const a = endOf(sim, x, nbCell(sim, c, (d + 2) & 3), false);
+        const b = endOf(sim, x, nbCell(sim, c, d), true);
+        if (a.n === -1 || b.n === -1)
+            continue;
+        if (k === KIND.VALVE && a.n < 0)
+            continue;
+        let req = k === KIND.PUMP ? PUMP_RATE : VALVE_RATE;
+        let fl = ITEM.WATER;
+        if (a.n === -2) {
+            // cửa lấy nước: hút khi mực triều cao hơn đáy ô nước sau bơm
+            if (tide <= a.seaH)
+                continue;
+        }
+        else {
+            const N = x.nets[a.n];
+            if (!N || N.vol <= 0)
+                continue;
+            fl = N.fl;
+            if (k === KIND.VALVE)
+                req = Math.min(req, Math.max(0, N.vol - Math.floor((N.cap * Math.max(0, Math.min(100, sim.p1[e]))) / 100)));
+        }
+        if (b.n === -3 && sim.p0[b.sink] !== fl)
+            continue;
+        if (b.n >= 0 && b.n === a.n)
+            continue;
+        if (req > 0)
+            acts.push({ e, src: a.n, dst: b.n, sink: b.sink, req, fl, g: 0 });
+    }
+    // 1. mạng nguồn: chia theo tỷ lệ yêu cầu
+    const bySrc = new Map();
+    for (const a of acts) {
+        if (a.src === -2)
+            a.g = a.req;
+        else {
+            const l = bySrc.get(a.src) ?? [];
+            l.push(a);
+            bySrc.set(a.src, l);
+        }
+    }
+    for (const [n, l] of bySrc) {
+        const s = shareFair(x.nets[n].vol, l.map((a) => a.req), l.map((a) => a.e), x.carT);
+        l.forEach((a, i) => (a.g = s[i]));
+    }
+    // 2. mạng đích: chia chỗ theo tỷ lệ; khác lưu chất với mạng đích đang chứa → 0 (mạng rỗng nhận lưu chất của bơm id nhỏ nhất)
+    const byDst = new Map();
+    for (const a of acts) {
+        if (a.dst < 0)
+            continue;
+        const l = byDst.get(a.dst) ?? [];
+        l.push(a);
+        byDst.set(a.dst, l);
+    }
+    // bến có nhu cầu giới hạn: chia nhu cầu theo tỷ lệ giữa các bơm đổ thẳng vào
+    const bySink = new Map();
+    for (const a of acts)
+        if (a.dst === -3 && sim.p2[a.sink] > 0) {
+            const l = bySink.get(a.sink) ?? [];
+            l.push(a);
+            bySink.set(a.sink, l);
+        }
+    for (const [e, l] of bySink) {
+        const s = shareFair(sim.p2[e], l.map((a) => a.g), l.map((a) => a.e), x.carP);
+        l.forEach((a, i) => (a.g = s[i]));
+    }
+    for (const [n, l] of byDst) {
+        const N = x.nets[n];
+        const fl = N.vol > 0 ? N.fl : l.find((a) => a.g > 0)?.fl ?? 0;
+        for (const a of l)
+            if (a.fl !== fl)
+                a.g = 0;
+        const s = shareFair(Math.max(0, N.cap - N.vol), l.map((a) => a.g), l.map((a) => a.e), x.carP);
+        l.forEach((a, i) => (a.g = s[i]));
+    }
+    // 3. áp dụng (tổng ra ≤ V đầu pha, tổng vào ≤ chỗ đầu pha → 0 ≤ V ≤ sức chứa)
+    for (const a of acts) {
+        if (a.g <= 0)
+            continue;
+        if (a.src === -2)
+            x.fIn += a.g;
+        else {
+            const S = x.nets[a.src];
+            S.vol -= a.g;
+            if (S.vol === 0)
+                S.fl = 0;
+        }
+        if (a.dst >= 0) {
+            const D = x.nets[a.dst];
+            D.vol += a.g;
+            D.fl = a.fl;
+        }
+        else {
+            deliver(sim, x, a.sink, a.g);
+            recv.set(a.sink, (recv.get(a.sink) ?? 0) + a.g);
+        }
+        x.moved[a.e] = a.g;
+        x.movedSum[a.e] += a.g;
+    }
+    // 4. bến lưu chất hút mạng kề cùng loại theo nhu cầu còn lại; nhiều bến chung một mạng thiếu nước → chia theo TỶ LỆ nhu cầu
+    const byNet = new Map();
+    for (let e = 0; e < sim.maxId; e++) {
+        if (sim.kind[e] !== KIND.SINK || !isFluidItem(sim.p0[e]))
+            continue;
+        const c = sim.cellOf(e);
+        for (let d = 0; d < 4; d++) {
+            const n = netAtCell(sim, nbCell(sim, c, d));
+            if (n < 0)
+                continue;
+            const l = byNet.get(n) ?? [];
+            if (!l.includes(e))
+                l.push(e);
+            byNet.set(n, l);
+        }
+    }
+    for (const n of [...byNet.keys()].sort((a, b) => a - b)) {
+        const N = x.nets[n];
+        const l = byNet.get(n).filter((e) => N.vol > 0 && N.fl === sim.p0[e]);
+        if (!l.length)
+            continue;
+        const req = l.map((e) => Math.min(N.vol, sinkRoom(sim, e, recv)));
+        const s = shareFair(N.vol, req, l, x.carT);
+        l.forEach((e, i) => {
+            if (s[i] <= 0)
+                return;
+            deliver(sim, x, e, s[i]);
+            recv.set(e, (recv.get(e) ?? 0) + s[i]);
+            N.vol -= s[i];
+        });
+        if (N.vol === 0)
+            N.fl = 0;
+    }
+}
+function deliver(sim, x, e, q) {
+    sim.got[e * ITEM_COUNT + sim.p0[e]] += q;
+    x.fOut += q;
+    if (sim.firstAt[e] < 0)
+        sim.firstAt[e] = sim.tick;
+    sim.crafts[e] += q;
+}
+// ───────────── băm / ảnh chụp ─────────────
+export function rs3Hash(sim, mix) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    x.flush(sim);
+    mix(0x52533300);
+    for (let e = 0; e < sim.maxId; e++) {
+        if (!sim.kind[e])
+            continue;
+        mix(x.fv[e]);
+        mix(x.ft[e]);
+        mix(x.lastEnd[e]);
+        mix(x.lv[e]);
+        mix(x.ls[e]);
+        mix(x.ctl[e]);
+        mix(x.carT[e]);
+        mix(x.carP[e]);
+    }
+    mix(x.fIn);
+    mix(x.fOut);
+    mix(x.fLost);
+    mix(x.fVent);
+}
+export function rs3Snap(sim) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    x.flush(sim);
+    const fv = [];
+    const le = [];
+    const lg = [];
+    const car = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (!k)
+            continue;
+        if (x.fv[e])
+            fv.push(e, x.fv[e], x.ft[e]);
+        if (k === KIND.MACHINE && x.lastEnd[e] >= 0)
+            le.push(e, x.lastEnd[e]);
+        if (isLogicKind(k) && (x.lv[e] || x.ls[e]))
+            lg.push(e, x.lv[e], x.ls[e]);
+        if (x.carT[e] || x.carP[e])
+            car.push(e, x.carT[e], x.carP[e]);
+    }
+    return { tide: x.tide ? { period: x.tide.period, levels: [...x.tide.levels] } : null, fv, le, lg, car, cnt: [x.fIn, x.fOut, x.fLost, x.fVent] };
+}
+/** khôi phục SAU khi thực thể đã được dựng lại (ctl tính lại ở tick kế — lưu luôn để băm khớp) */
+export function rs3Load(sim, s) {
+    const x = sim.x3;
+    x.tide = s.tide ? { period: s.tide.period, levels: [...s.tide.levels] } : null;
+    for (let i = 0; i + 2 < s.fv.length; i += 3) {
+        x.fv[s.fv[i]] = s.fv[i + 1];
+        x.ft[s.fv[i]] = s.fv[i + 2];
+    }
+    for (let i = 0; i + 1 < s.le.length; i += 2)
+        x.lastEnd[s.le[i]] = s.le[i + 1];
+    for (let i = 0; i + 2 < s.lg.length; i += 3) {
+        x.lv[s.lg[i]] = s.lg[i + 1];
+        x.ls[s.lg[i]] = s.lg[i + 2];
+    }
+    const car = s.car ?? [];
+    for (let i = 0; i + 2 < car.length; i += 3) {
+        x.carT[car[i]] = car[i + 1];
+        x.carP[car[i]] = car[i + 2];
+    }
+    [x.fIn, x.fOut, x.fLost, x.fVent] = s.cnt;
+    x.dirty = true;
+    // ctl được suy lại từ lv (OR các mạch trỏ vào) — đúng như cuối tick đã chụp
+    for (let f = 0; f < sim.maxId; f++)
+        x.ctl[f] = -1;
+    for (let e = 0; e < sim.maxId; e++) {
+        if (!isLogicKind(sim.kind[e]))
+            continue;
+        const f = entAtCell(sim, nbCell(sim, sim.cellOf(e), sim.dir[e]));
+        if (f < 0)
+            continue;
+        const k = sim.kind[f];
+        if (k !== KIND.PUMP && k !== KIND.VALVE && k !== KIND.SPLIT && k !== KIND.INSERTER)
+            continue;
+        x.ctl[f] = Math.max(0, x.ctl[f]) | x.lv[e];
+    }
+}
+/** đặt sẵn lưu chất vào ô ống / bể (dựng màn / bàn thử — trước tick đầu; phần vượt sức chứa bỏ) */
+export function seedFluid(sim, x, y, fl, vol) {
+    const e = sim.entAt(x, y);
+    if (e < 0 || !isFluidCell(sim.kind[e]) || !sim.x3)
+        return;
+    const X = sim.x3;
+    if (X.dirty)
+        rebuildFluid(sim);
+    X.flush(sim);
+    const old = X.fv[e];
+    X.fv[e] = Math.min(cellCap(sim, e), vol);
+    X.ft[e] = fl;
+    X.fIn += X.fv[e] - old;
+    // thể tích các mạng đã nằm ở fv (flush) → dựng lại từ fv, không chia lại từ mạng cũ
+    X.nets = [];
+    rebuildFluid(sim);
+}
+/** tổng lưu chất đang nằm trong các mạng (kiểm bảo toàn: fIn = trong mạng + fOut + fLost + fVent) */
+export function fluidStored(sim) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    return x.nets.reduce((a, n) => a + n.vol, 0);
+}
+/**
+ * Số liệu giao diện (gửi kèm `stats` của Worker): mực triều + mỗi thực thể rs3 một bộ 4 số [id, a, b, c]:
+ * ống / bể → [id, thể tích mạng, sức chứa mạng, món]; bơm / van → [id, lượng chuyển / tick, điều khiển (−1 / 0 / 1), 0];
+ * cảm biến / cổng → [id, đầu ra, trạng thái, 0].
+ */
+export const RS3_STAT_STRIDE = 4;
+export function rs3Stats(sim) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    const ent = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (isFluidCell(k)) {
+            const n = x.nets[x.netOf[e]];
+            ent.push(e, n ? n.vol : 0, n ? n.cap : 0, n ? n.fl : 0);
+        }
+        else if (k === KIND.PUMP || k === KIND.VALVE)
+            ent.push(e, x.moved[e], x.ctl[e], 0);
+        else if (isLogicKind(k))
+            ent.push(e, x.lv[e], x.ls[e], 0);
+    }
+    return { tide: x.tideAt(sim.tick), ent };
+}
+/** số liệu UI: mỗi mạng [khoá, thể tích, sức chứa, món], mỗi bơm / van [id, đã chuyển tick vừa rồi, điều khiển] */
+export function fluidStats(sim) {
+    const x = sim.x3;
+    if (x.dirty)
+        rebuildFluid(sim);
+    return {
+        tide: x.tideAt(sim.tick),
+        nets: x.nets.map((n) => ({ key: n.key, ents: n.ents, vol: n.vol, cap: n.cap, fl: n.fl })),
+        movers: (() => {
+            const out = [];
+            for (let e = 0; e < sim.maxId; e++)
+                if (sim.kind[e] === KIND.PUMP || sim.kind[e] === KIND.VALVE)
+                    out.push({ e, moved: x.moved[e], ctl: x.ctl[e] });
+            return out;
+        })(),
+    };
 }
 
 // ─────────── lib/world/factory/inserter.ts ───────────
@@ -2696,7 +3503,10 @@ export class FactorySim {
             case KIND.SOURCE:
                 return (p2 === 0 || !!this.scheds[p2 - 1]) && !isFluidItem(p0);
             case KIND.SINK:
-                return (p2 === 0 || !!this.scheds[p2 - 1]) && (this.rs3 || !isFluidItem(p0));
+                // bến lưu chất (bộ luật 3): p2 = nhu cầu / tick (0 = hút hết) thay cho lịch vé
+                if (isFluidItem(p0))
+                    return this.rs3 && p2 >= 0 && p2 <= 100000;
+                return p2 === 0 || !!this.scheds[p2 - 1];
             case KIND.CHEST:
                 return p0 >= 0;
             case KIND.GEN:
@@ -2709,7 +3519,7 @@ export class FactorySim {
             case KIND.VALVE:
                 return p1 >= 0 && p1 <= 100;
             case KIND.SENSOR:
-                return p0 >= 0 && p0 <= 3 && p1 >= 0 && p1 <= 1000000;
+                return p0 >= 0 && p0 <= 4 && p1 >= 0 && p1 <= 1000000;
             case KIND.GATE:
                 return p0 >= 0 && p0 <= 5 && p1 >= 0 && p1 <= 1000;
         }
@@ -2971,6 +3781,8 @@ export class FactorySim {
             x.ctl[e] = -1;
             x.moved[e] = 0;
             x.movedSum[e] = 0;
+            x.carT[e] = 0;
+            x.carP[e] = 0;
             if (isFluidKind(kind))
                 x.dirty = true;
         }
@@ -2990,7 +3802,7 @@ export class FactorySim {
     reschedule(e) {
         const k = this.kind[e];
         const sc = this.p2[e] - 1;
-        if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK))
+        if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK) || (k === KIND.SINK && isFluidItem(this.p0[e])))
             return;
         const t = this.nextEvent(sc, this.tick + 1);
         this.finish[e] = t;
@@ -3442,8 +4254,9 @@ export class FactorySim {
             const t = this.outCell(c, d);
             if (t >= 0 && this.offer(t, d, r.out, this.trace ? this.mBorn[e * MB + 8] : 0, d * 2)) {
                 this.outN[e]--;
+                // hàng tick xuất phát của thành phẩm có 2 ô: mẻ lớn (lò nung, bộ luật 3) kẹp lại — bộ luật 2 luôn ≤ 2 (không đổi)
                 if (this.trace)
-                    this.mbShift(e, 8, 1, this.outN[e] + 1);
+                    this.mbShift(e, 8, 1, Math.min(2, this.outN[e] + 1));
                 if (this.outN[e] > 0)
                     this.stayEnt(e);
             }
@@ -3456,7 +4269,7 @@ export class FactorySim {
             if (t >= 0 && this.offer(t, d2, r.out2, this.trace ? this.mBorn[e * MB + 10] : 0, d2 * 2)) {
                 this.outB[e]--;
                 if (this.trace)
-                    this.mbShift(e, 10, 1, this.outB[e] + 1);
+                    this.mbShift(e, 10, 1, Math.min(2, this.outB[e] + 1));
                 if (this.outB[e] > 0)
                     this.stayEnt(e);
             }
@@ -3466,21 +4279,21 @@ export class FactorySim {
         if (this.finish[e] === -1 && this.outN[e] + r.outN <= outCapOf(r) && (!r.out2 || this.outB[e] + (r.out2N ?? 1) <= OUT_CAP)) {
             const a = r.inputs[0];
             const b = r.inputs[1];
+            // lò mẻ (bộ luật 3): nguội (chưa chạy / rảnh quá `cool` tick) → làm nóng lại: thêm `preheat` tick + `preheatFin` lưu chất
+            let cold = false;
+            if (r.preheat && this.x3) {
+                const le = this.x3.lastEnd[e];
+                cold = le < 0 || this.tick - le > (r.cool ?? 0);
+            }
             // bộ luật 3: lưu chất vào (fin) trừ nguyên tử CÙNG lúc với nguyên liệu — kiểm sau cùng (chỉ trừ khi món đã đủ)
-            if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1]) && (!r.fin || fluidTake(this, e, r))) {
+            if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1]) && (!r.fout || fluidRoom(this, e, r)) && (!r.fin || fluidTake(this, e, r, cold ? (r.preheatFin ?? 0) : 0))) {
                 if (this.trace)
                     this.mbStart(e, a[1], b ? b[1] : 0);
                 this.bufA[e] -= a[1];
                 if (b)
                     this.bufB[e] -= b[1];
                 this.nConsumed += a[1] + (b ? b[1] : 0);
-                let tk = r.ticks;
-                // lò mẻ (bộ luật 3): nguội (chưa chạy / rảnh quá `cool` tick) → làm nóng lại `preheat` tick
-                if (r.preheat && this.x3) {
-                    const le = this.x3.lastEnd[e];
-                    if (le < 0 || this.tick - le > (r.cool ?? 0))
-                        tk += r.preheat;
-                }
+                const tk = r.ticks + (cold ? (r.preheat ?? 0) : 0);
                 this.wRem[e] = tk * POWER_Q;
                 this.wLast[e] = this.tick;
                 const s = this.wRate[e];
@@ -4683,6 +5496,7 @@ function toItems4(a) {
  *    sổ liên tiếp (mặc định 2 × 1200 tick) — không mang tồn thử, hàng trên tay, mẻ dở của lượt trước.
  */
 
+
 /** vật tư C, mặt bằng F và chẩn đoán của bố cục hiện tại (chỉ công trình người chơi — không khoá) */
 export function costFootprint(sim) {
     let cost = 0;
@@ -4793,10 +5607,11 @@ export function grade(sim, o) {
             ins.push(e);
     }
     const r0 = (e) => Array.from({ length: N_REASON }, (_, r) => sim.reasonTicks(e, r));
-    const mBase = machines.map((e) => ({ r: r0(e), w: sim.workDone(e) }));
+    const mBase = machines.map((e) => ({ r: r0(e), w: sim.workDone(e), n: sim.crafts[e] }));
     const iBase = ins.map((e) => ({ r: r0(e), m: sim.crafts[e] }));
     const j0 = sim.energyJ();
     const inv0 = sim.itemsOnBelts() + sim.itemsInside();
+    const fl0 = sim.x3 ? { s: fluidStored(sim), v: sim.x3.fVent } : null;
     const lost0 = sim.lost;
     let missed0 = 0;
     for (let e = 0; e < sim.maxId; e++)
@@ -4850,7 +5665,7 @@ export function grade(sim, o) {
     const idle = machines.map((e, i) => {
         const r = r0(e);
         const d = (k) => r[k] - mBase[i].r[k];
-        return { e, recipe: sim.p0[e], starved: d(REASON.STARVED) + d(REASON.NONE), outFull: d(REASON.OUTFULL), noPower: d(REASON.NOPOWER), working: d(REASON.WORK), workPct: (sim.workDone(e) - mBase[i].w) / (ticks * POWER_Q) };
+        return { e, recipe: sim.p0[e], starved: d(REASON.STARVED) + d(REASON.NONE), outFull: d(REASON.OUTFULL), noPower: d(REASON.NOPOWER), working: d(REASON.WORK), workPct: (sim.workDone(e) - mBase[i].w) / (ticks * POWER_Q), crafts: sim.crafts[e] - mBase[i].n };
     });
     const insIdle = ins.map((e, i) => {
         const r = r0(e);
@@ -4859,6 +5674,7 @@ export function grade(sim, o) {
     });
     const energyJ = sim.energyJ() - j0;
     const inv1 = sim.itemsOnBelts() + sim.itemsInside();
+    const fluid = fl0 && sim.x3 ? { stored0: fl0.s, stored1: fluidStored(sim), vent: sim.x3.fVent - fl0.v } : undefined;
     let missed = 0;
     let installedW = 0;
     let firstSrc = Infinity;
@@ -4937,6 +5753,7 @@ export function grade(sim, o) {
         inventory: o.sampleStock ? { start: inv0, end: inv1, peak, avg: stockSum / Math.max(1, ticks), ...(queuePeak !== undefined ? { queuePeak } : {}) } : { start: inv0, end: inv1 },
         lost,
         missedRelease: missed - missed0,
+        ...(fluid ? { fluid } : {}),
     };
 }
 /**
@@ -5052,6 +5869,7 @@ export const machine = (x, y, dir, recipe) => place(x, y, KIND.MACHINE, dir, rec
  */
 
 
+
 const per = (perMin) => perMin * 60; // món / giờ
 /** chữ của màn theo bản đồ đang chơi (biến thể có chữ riêng thì dùng chữ đó) — bảng mục tiêu, thẻ kết quả, gợi ý */
 export function specText(spec, variant) {
@@ -5060,7 +5878,7 @@ export function specText(spec, variant) {
 }
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec, opts = {}) {
-    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, ...opts });
+    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, tide: spec.tide, ...opts });
     for (const w of spec.water ?? []) {
         const [x, y] = w.split(",").map(Number);
         const c = sim.idx(x, y);
@@ -5083,6 +5901,8 @@ export function makeSim(spec, opts = {}) {
         sim.setup({ k: "place", x: p.x, y: p.y, kind: p.kind, dir: p.dir, p0: p.p0, p1: p.p1, p2: p.p2, locked: p.locked });
     for (const [x, y, item, o] of spec.seeds ?? [])
         sim.seed(x, y, item, o);
+    for (const [x, y, fl, v] of spec.fluidSeeds ?? [])
+        seedFluid(sim, x, y, fl, v);
     sim.limits = { ...(spec.limits ?? {}) };
     return sim;
 }
@@ -5466,10 +6286,32 @@ export function toolCmd(tool, x, y, dir, o = {}) {
             return { k: "place", x, y, kind: KIND.POLE, dir, p0: 1 };
         case "silencer":
             return { k: "place", x, y, kind: KIND.POLE, dir, p0: 2 };
+        case "pipe":
+            return { k: "place", x, y, kind: KIND.PIPE, dir: 0 };
+        case "pump":
+            return { k: "place", x, y, kind: KIND.PUMP, dir };
+        case "tank":
+            return { k: "place", x, y, kind: KIND.TANK, dir: 0, p0: TANK_CAP };
+        case "valve":
+            return { k: "place", x, y, kind: KIND.VALVE, dir, p1: o.pct ?? 50 };
+        case "sensor":
+            return { k: "place", x, y, kind: KIND.SENSOR, dir, p0: o.sense ?? 0, p1: o.thr ?? 50 };
+        case "gate":
+            return { k: "place", x, y, kind: KIND.GATE, dir, p0: o.op ?? 0, p1: o.op === 5 ? (o.thr ?? 4) : 0 };
+        case "kiln":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.KILN };
+        case "dryAir":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.DRY_AIR };
+        case "dryHot":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.DRY_HOT };
+        case "burner":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.BURNER };
+        case "recycle":
+            return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.RECYCLE };
     }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
-export const isBeltTool = (t) => t === "belt" || t === "fastBelt";
+export const isBeltTool = (t) => t === "belt" || t === "fastBelt" || t === "pipe";
 export const toolOfEnt = (kind, p0) => toolKey(kind, p0);
 /**
  * Đường kéo băng từ ô a tới ô b: đi theo trục dài trước rồi rẽ (chữ L), hướng mỗi ô theo bước kế tiếp;
@@ -5516,6 +6358,791 @@ export function beltPath(ax, ay, bx, by, lastDir) {
     return out;
 }
 
+// ─────────── lib/world/factory/levels3.ts ───────────
+/**
+ * Quần đảo Mạch Nguồn — màn 13–24 (Giai đoạn 2 · B3, BỘ LUẬT 3: lưu chất, lò mẻ / nhiệt, mạch logic). Đặc tả: RESEARCH_CODEX.md §3–§4,
+ * PLAN.md §4 Giai đoạn 2 + mục "Giai đoạn 2 — B3 màn mới". Cùng khuôn màn 4–12 (levels2.ts): dự đoán có BÀN THỬ trên lõi thật → chấm
+ * LẠNH nhiều trục → 3 sao độc lập (qua · tối ưu · hiểu cơ chế qua biến thể dự đoán trên CHÍNH bố cục) → câu chuyển giao → bài Sâu
+ * đại học có mục tiêu đo được → ≥ 3 lời giải tham chiếu khác cấu trúc (test đối chiếu số đo).
+ *
+ * KHÔNG import levels2 lúc chạy (chỉ kiểu): levels2 nạp tệp này rồi gọi `bindLevels3` trao các hàm chấm (`K.*`, chỉ dùng lúc CHẠY) —
+ * phụ thuộc một chiều, đóng gói esbuild (realtime/factory.mjs) và CJS (test) đều đúng thứ tự.
+ */
+
+
+
+
+let K;
+/** levels2 trao hàm chấm / tiện ích (gọi một lần khi nạp levels2) */
+export function bindLevels3(kit) {
+    K = kit;
+}
+
+const SEC = TPS;
+const MIN = 60 * TPS;
+// (trùng hệt levels.ts) const per = (perMin) => perMin * 60;
+// (trùng hệt levels.ts) const fmt = (v) => (Math.round(v * 10) / 10).toString();
+const fmtVi = (v) => fmt(v).replace(".", ",");
+/** số lớn: 3 600 / 3,600 */
+const big = (v, vi) => Math.round(v).toLocaleString(vi ? "vi-VN" : "en-US");
+const L = (vi, en) => ({ vi, en });
+const opt = (...ids) => ids.map((id) => ({ id, label: id }));
+const NO_TEXT = { explain: L("", ""), star3: L("", "") };
+const lock = (kind, x, y, dir, p0 = 0, p1 = 0, p2 = 0) => ({ kind, x, y, dir, p0, p1, p2, locked: true });
+const waterSink = (x, y, label, demand) => lock(KIND.SINK, x, y, 0, ITEM.WATER, label, demand);
+const sinkOf = (g, label) => g.sinks.find((s) => s.label === label);
+const rateOf = (g, label) => sinkOf(g, label)?.minPerMin ?? 0;
+const meanOf = (g, label) => {
+    const w = sinkOf(g, label)?.perWindow ?? [];
+    return w.length ? w.reduce((a, b) => a + b, 0) / w.length : 0;
+};
+/** đếm mẻ xong của máy theo công thức trong các cửa sổ (nhiên liệu: lò đốt mảnh) */
+const craftsOf = (g, recipe) => g.idle.filter((m) => m.recipe === recipe).reduce((a, m) => a + m.crafts, 0);
+/** mảnh đốt / vỏ giao (đơn vị: mảnh / vỏ) */
+const fuelPerShell = (g) => heatPerShell(g) / 120;
+/** khí nóng TIÊU THỤ / vỏ = (lò đốt sinh − tăng tồn trong ống / bể) / vỏ giao — không tính phần đang nạp đầy bể lúc đo */
+const heatPerShell = (g) => {
+    const shells = sinkOf(g, 0)?.count ?? 0;
+    const d = g.fluid ? g.fluid.stored1 - g.fluid.stored0 : 0;
+    return shells > 0 ? (craftsOf(g, RECIPE.BURNER) * 120 - d) / shells : Infinity;
+};
+/** đầm phá phía Tây: cột x = 0 (đáy deep0 ở hàng < deepRows, còn lại đáy 1), x = 1 đáy 1 (lưng chừng), x = 2 đáy 2 (bãi cạn) */
+function lagoon(H, deepRows, jetties) {
+    const t = [
+        { x0: 0, y0: 0, x1: 2, y1: H - 1, water: true, h: 1 },
+        { x0: 2, y0: 0, x1: 2, y1: H - 1, h: 2 },
+    ];
+    if (deepRows > 0)
+        t.push({ x0: 0, y0: 0, x1: 0, y1: deepRows - 1, h: 0 });
+    // cầu tàu: đất từ x0 tới bờ (x = 2)
+    for (const j of jetties)
+        t.push({ x0: j.x0, y0: j.y, x1: 2, y1: j.y, water: false, land: true, h: 1 });
+    return t;
+}
+// ═════════════════════════ ĐẦM VỌNG TRIỀU ═════════════════════════
+// Triều 4 phút: phút 1 cao (3) · phút 2 vừa (2) · phút 3 ròng (1) · phút 4 vừa (2). Cửa lấy hút khi mực triều > đáy ô nước sau bơm:
+// lạch sâu (đáy 0) luôn hút · lưng chừng (đáy 1) 3 / 4 thời gian · bãi cạn (đáy 2) chỉ phút triều cao.
+const TIDE4 = { period: 4 * MIN, levels: [3, 2, 1, 2] };
+// ═════════════════════════ MÀN 13 · Bể Đầy Lúc Nào? ═════════════════════════
+const L13_DEMAND = 3; // đơn vị / tick = 3 600 L / phút
+const L13_VILLAGE = [24, 7];
+const L13 = {
+    id: "tidetank",
+    n: 13,
+    island: "damvong",
+    ruleset: 2,
+    rs3: true,
+    name: L("Bể Đầy Lúc Nào?", "When Is the Tank Full?"),
+    goal: L("Làng Vọng cần nước ĐỀU 3 600 L/phút suốt con triều 4 phút. Cửa lấy nước chỉ hút khi triều phủ đáy: lạch sâu (góc Tây Bắc) luôn hút, lưng chừng (cầu tàu giữa) hút 3 phút, bãi cạn chỉ 1 phút. Kéo ống xa, hay đặt bể đệm?", "Vong village needs a STEADY 3,600 L/min through the whole 4-minute tide. An intake only pumps while the tide covers its bed: the deep channel (north-west) always, the mid jetty 3 minutes, the flats only 1 minute. Pipe far, or buffer with tanks?"),
+    band: L("Lớp 7–9 (hàm bậc nhất)", "Grades 7–9 (linear functions)"),
+    W: 26,
+    H: 15,
+    terrain: [{ x0: 0, y0: 0, x1: 25, y1: 14, h: 1 }, ...lagoon(15, 3, [{ y: 1, x0: 1 }, { y: 8, x0: 2 }]), { x0: 6, y0: 3, x1: 8, y1: 5, land: false, h: 3 }, { x0: 14, y0: 10, x1: 16, y1: 12, land: false, h: 3 }],
+    tide: TIDE4,
+    pre: [waterSink(L13_VILLAGE[0], L13_VILLAGE[1], 0, L13_DEMAND)],
+    tools: ["pipe", "pump", "tank"],
+    limits: { pump: 4, tank: 8 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 4 * MIN,
+    win: MIN,
+    gradeOpts: { warm: 4 * MIN, windows: 4, win: MIN, targets: [{ label: 0, item: ITEM.WATER }] },
+    axes: ["cost", "foot"],
+    predict: {
+        q: L("Một bể 2 400 L đang có 600 L. Bơm vào 6 000 L/phút, làng lấy ra 3 600 L/phút. Bể đầy sau bao lâu? (S(t) = S₀ + (vào − ra)·t)", "A 2,400 L tank holds 600 L. The pump adds 6,000 L/min, the village takes 3,600 L/min. When is it full? (S(t) = S₀ + (in − out)·t)"),
+        options: opt("18 s", "30 s", "45 s", "75 s"),
+        answer: "45 s",
+    },
+    bench: {
+        note: L("Bàn thử: lạch sâu → bơm → bể 2 400 L (có sẵn 600 L) → làng 3 600 L/phút; đo giây tới lúc bể đầy", "Bench: deep channel → pump → 2,400 L tank (600 L inside) → village 3,600 L/min; seconds until the tank is full"),
+        run: () => {
+            const s = new FactorySim(6, 3, { ruleset: 2, rs3: true });
+            for (let y = 0; y < 3; y++)
+                s.setTerrain(0, y, { water: true, h: 0 });
+            s.setup(pump(1, 1, 0));
+            s.setup(tank(2, 1, 2400));
+            s.setup({ k: "place", x: 3, y: 1, kind: KIND.SINK, dir: 0, p0: ITEM.WATER, p1: 0, p2: L13_DEMAND });
+            seedFluid(s, 2, 1, ITEM.WATER, 600);
+            // "đầy" = bơm không còn đẩy đủ 5 / tick (mạng hết chỗ)
+            const p = s.entAt(1, 1);
+            for (let t = 0; t < 4000; t++) {
+                s.step();
+                if (s.tick > 1 && s.x3.moved[p] < 5)
+                    return Math.round((s.tick - 1) / SEC);
+            }
+            return -1;
+        },
+        option: (v) => `${v} s`,
+        unit: L("(giây tới lúc đầy)", "(seconds to full)"),
+    },
+    judge: ({ g, layout }) => {
+        const r = rateOf(g, 0);
+        const w = sinkOf(g, 0)?.perWindow ?? [];
+        return {
+            pass: r >= 3590,
+            opt: r >= 3590 && (g.cost <= 36 || g.footprint <= 24),
+            lines: [
+                L(`Làng nhận từng phút: ${w.map((v) => big(v, true)).join(" · ")} L (cần ≥ 3 600 MỖI phút)`, `Village per minute: ${w.map((v) => big(v, false)).join(" · ")} L (need ≥ 3,600 EVERY minute)`),
+                L(`Vật tư C = ${g.cost} · mặt bằng F = ${g.footprint} · ${K.countLayout(layout, KIND.TANK)} bể · ${K.countLayout(layout, KIND.PUMP)} bơm`, `Materials C = ${g.cost} · footprint F = ${g.footprint} · ${K.countLayout(layout, KIND.TANK)} tanks · ${K.countLayout(layout, KIND.PUMP)} pumps`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Làng ≥ 3 600 L mỗi phút của cả con triều", "Village ≥ 3,600 L in every minute of the tide"),
+        opt: L("Vật tư C ≤ 36 HOẶC mặt bằng F ≤ 24 (hai đầu đánh đổi: ống dài vs bể đệm)", "Materials C ≤ 36 OR footprint F ≤ 24 (two ends: long pipe vs buffer tanks)"),
+        insight: L("Biến thể triều ròng 2 phút: dự đoán phút tệ nhất của CHÍNH bố cục bạn", "Two-minute low-tide variant: predict YOUR layout's worst minute"),
+    },
+    why: ({ g, layout }) => {
+        const w = sinkOf(g, 0)?.perWindow ?? [];
+        const tanks = K.countLayout(layout, KIND.TANK);
+        const worst = w.length ? Math.min(...w) : 0;
+        if (worst < 3590)
+            return L(`Phút tệ nhất làng chỉ nhận ${big(worst, true)} L. Khi cửa lấy cạn, bể giảm đúng 3 600 L/phút: S(t) = S₀ − 3 600·t — bể phải chứa ≥ 3 600 × (số phút cửa cạn) L lúc bắt đầu cạn, hoặc kéo cửa lấy ra chỗ sâu hơn.`, `In the worst minute the village got only ${big(worst, false)} L. While the intake is dry the store falls by exactly 3,600 L/min: S(t) = S₀ − 3,600·t — hold ≥ 3,600 × (dry minutes) L when the dry spell starts, or move the intake deeper.`);
+        return L(`Đủ ${big(worst, true)} L mỗi phút với ${tanks} bể. Lúc triều phủ cửa, bể tăng (vào − ra)·t; lúc cạn giảm 3 600·t — dung tích cần = phần thiếu LŨY KẾ trong lúc cạn. Cửa ở lạch sâu không cạn nên không cần bể.`, `A full ${big(worst, false)} L every minute with ${tanks} tanks. While the tide covers the intake the store rises (in − out)·t; dry, it falls 3,600·t — the capacity needed is the CUMULATIVE shortfall over the dry spell. A deep-channel intake never runs dry, so it needs no tank.`);
+    },
+    formula: "S(t) = S₀ + (vào − ra)·t · V_bể ≥ 3 600 × t_cạn",
+    hint: L("Chọn Bơm, đặt trên bờ quay mặt vào đất (ô SAU bơm là nước). Nối ống tới cạnh làng. Cửa ở bãi cạn chỉ hút 1 phút — cần bể; cầu tàu Tây Bắc chạm lạch sâu.", "Pick the Pump, place it on the shore facing inland (the tile BEHIND it is water). Pipe to the village. Flats intakes pump 1 minute only — add tanks; the north-west jetty reaches the deep channel."),
+    variant2: {
+        label: L("Triều ròng 2 phút", "Two-minute low tide"),
+        desc: L("Mùa triều kém: cao 1 phút · ròng 2 phút · vừa 1 phút. Cửa lưng chừng chỉ hút 2 / 4 phút.", "Weak season: high 1 min · low 2 min · mid 1 min. The mid intake pumps only 2 of 4 minutes."),
+        mods: { tide: { period: 4 * MIN, levels: [3, 1, 1, 2] } },
+        q: L("Triều ròng 2 phút; bố cục của BẠN. Phút tệ nhất làng nhận bao nhiêu L?", "Low tide lasts 2 minutes; YOUR layout. What does the village get in its worst minute (L)?"),
+        options: opt("3600", "2400", "1200", "0"),
+        answerOf: ({ g }) => K.nearestWithin(opt("3600", "2400", "1200", "0"), rateOf(g, 0), 300),
+        why: {
+            q: L("Vì sao bể đệm vừa đủ ở triều thường lại thiếu ở mùa triều kém?", "Why does a buffer that sufficed fall short in the weak season?"),
+            options: [
+                { id: "a", label: "Phần thiếu lũy kế = 3 600 × số phút cạn; cạn 2 phút cần gấp đôi dung tích / Cumulative shortfall = 3,600 × dry minutes; 2 dry minutes need twice the storage" },
+                { id: "b", label: "Bơm chạy chậm khi triều thấp / Pumps slow down at low tide" },
+                { id: "c", label: "Bể bị rò / The tank leaks" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: trạm khác cần 3 600 L/phút, cửa lấy chỉ hút 2 phút trong mỗi 6 phút. Dung tích bể tối thiểu?", "Transfer: another station needs 3,600 L/min; its intake runs only 2 minutes in every 6. Minimum storage?"),
+        options: opt("7 200 L", "14 400 L", "21 600 L"),
+        answer: "14 400 L",
+    },
+    deep: {
+        label: L("Đường cong lũy kế & dung tích tối thiểu", "Cumulative curves & minimum storage"),
+        goal: L("Lạch sâu bị bồi (đáy nâng lên 1). Triều bất thường 8 bước × 30 s: 3 · 3 · 2 · 1 · 1 · 1 · 2 · 2. Giữ ≥ 3 600 L mọi phút với TỐI ĐA 2 bể. Dung tích cần = chênh lớn nhất giữa cầu lũy kế D(t) và cung lũy kế A(t) trong đoạn cạn dài nhất (1,5 phút × 3 600 = 5 400 L) — trừ phần ống đã chứa.", "The deep channel silted up (bed raised to 1). Irregular tide, 8 steps × 30 s: 3 · 3 · 2 · 1 · 1 · 1 · 2 · 2. Keep ≥ 3,600 L every minute with AT MOST 2 tanks. Storage needed = the largest gap between cumulative demand D(t) and supply A(t) over the longest dry run (1.5 min × 3,600 = 5,400 L) — minus what the pipes already hold."),
+        kind: "play",
+        mods: { tide: { period: 4 * MIN, levels: [3, 3, 2, 1, 1, 1, 2, 2] }, terrain: [{ x0: 0, y0: 0, x1: 0, y1: 2, h: 1 }] },
+        evaluate: ({ layout }) => {
+            const r = K.runContract(L13, layout, "deep");
+            if (!r.g)
+                return { ok: false, lines: [L(`Bố cục không hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const tanks = K.countLayout(layout, KIND.TANK);
+            const w = rateOf(r.g, 0);
+            return {
+                ok: w >= 3590 && tanks <= 2,
+                lines: [L(`Phút tệ nhất ${big(w, true)} L (cần ≥ 3 600) · ${tanks} bể (tối đa 2)`, `Worst minute ${big(w, false)} L (need ≥ 3,600) · ${tanks} tanks (max 2)`)],
+            };
+        },
+        solution: L("Một cửa lưng chừng (hút 2,5 phút / 4) + 2 bể sát cửa + ống tới làng: cạn dài nhất 1,5 phút cần 5 400 L; 2 bể 4 800 L + ~20 ống × 50 L đủ.", "One mid intake (pumps 2.5 of 4 min) + 2 tanks by the intake + pipe to the village: the longest dry run (1.5 min) needs 5,400 L; 2 tanks (4,800 L) + ~20 pipes × 50 L is enough."),
+    },
+    refs: [
+        { id: "deep", name: L("Ống dài ra lạch sâu", "Long pipe to the deep channel"), layout: [pump(1, 1, 0), ...pipeRoute([[2, 1], [23, 1], [23, 7]])], expect: { rate: 3600, cost: 34, foot: 29, tanks: 0 } },
+        { id: "mid", name: L("Cầu tàu giữa + 2 bể", "Mid jetty + 2 tanks"), layout: [pump(2, 8, 0), tank(3, 8, 2400), tank(4, 8, 2400), ...pipeRoute([[5, 8], [23, 8], [23, 7]])], expect: { rate: 3600, cost: 46, foot: 23, tanks: 2 } },
+        {
+            id: "flats",
+            name: L("Ba cửa bãi cạn + 5 bể", "Three flats intakes + 5 tanks"),
+            layout: [pump(3, 5, 0), pump(3, 6, 0), pump(3, 7, 0), tank(4, 5, 2400), tank(4, 6, 2400), tank(4, 7, 2400), tank(5, 6, 2400), tank(5, 7, 2400), ...pipeRoute([[6, 7], [23, 7]])],
+            expect: { rate: 3600, cost: 86, foot: 26, tanks: 5 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ MÀN 14 · Bệnh Xá Trước ═════════════════════════
+const L14 = {
+    id: "clinic",
+    n: 14,
+    island: "damvong",
+    ruleset: 2,
+    rs3: true,
+    name: L("Bệnh Xá Trước", "The Clinic Comes First"),
+    goal: L("Một đầm, hai nơi dùng: Bệnh xá cần 2 400 L/phút KHÔNG được thiếu phút nào; làng cần 6 000 L/phút, nhận phần còn lại. Chỉ cầu tàu lưng chừng (2 chỗ) và bãi cạn; tối đa 2 bể. Dùng chung một mạng thì lúc cạn hai nơi chia theo tỷ lệ nhu cầu — bệnh xá thiếu.", "One lagoon, two users: the clinic needs 2,400 L/min and may NEVER go short; the village wants 6,000 L/min and gets the rest. Only the mid jetties (2 spots) and the flats; at most 2 tanks. Share one network and, when water runs low, both get a share in proportion to demand — the clinic goes short."),
+    band: L("Lớp 8–10 (ưu tiên, tỷ lệ)", "Grades 8–10 (priority, proportion)"),
+    W: 26,
+    H: 15,
+    terrain: [{ x0: 0, y0: 0, x1: 25, y1: 14, h: 1 }, ...lagoon(15, 0, [{ y: 5, x0: 2 }, { y: 9, x0: 2 }]), { x0: 10, y0: 6, x1: 12, y1: 8, land: false, h: 3 }],
+    tide: TIDE4,
+    pre: [waterSink(24, 3, 0, 2), waterSink(24, 11, 1, 5)],
+    tools: ["pipe", "pump", "tank", "valve", "sensor", "gate"],
+    limits: { pump: 4, tank: 2, valve: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 4 * MIN,
+    win: MIN,
+    gradeOpts: { warm: 4 * MIN, windows: 4, win: MIN, targets: [{ label: 0, item: ITEM.WATER }, { label: 1, item: ITEM.WATER }] },
+    axes: ["cost", "logic"],
+    predict: {
+        q: L("Một bơm cấp 6 000 L/phút vào MỘT mạng chung. Bệnh xá cần 2 400, làng cần 6 000 (L/phút) — tổng 8 400 > 6 000. Không có ưu tiên, mỗi phút bệnh xá nhận bao nhiêu?", "One pump feeds 6,000 L/min into ONE shared network. The clinic needs 2,400 and the village 6,000 (L/min) — 8,400 > 6,000. With no priority, how much does the clinic get per minute?"),
+        options: opt("2400", "1714", "857", "0"),
+        answer: "1714",
+    },
+    bench: {
+        note: L("Bàn thử: lạch sâu → 1 bơm → ống chung → bệnh xá (2/tick) + làng (5/tick); đo L/phút của bệnh xá", "Bench: deep channel → 1 pump → shared pipe → clinic (2/tick) + village (5/tick); clinic L/min"),
+        run: () => {
+            const s = new FactorySim(8, 5, { ruleset: 2, rs3: true });
+            for (let y = 0; y < 5; y++)
+                s.setTerrain(0, y, { water: true, h: 0 });
+            for (const c of [pump(1, 2, 0), ...pipeRoute([[2, 2], [4, 2], [4, 1]]), ...pipeRoute([[4, 3], [4, 3]])])
+                s.setup(c);
+            s.setup({ k: "place", x: 5, y: 1, kind: KIND.SINK, dir: 0, p0: ITEM.WATER, p1: 0, p2: 2 });
+            s.setup({ k: "place", x: 5, y: 3, kind: KIND.SINK, dir: 0, p0: ITEM.WATER, p1: 1, p2: 5 });
+            const g = grade(s, { warm: 600, windows: 1, win: 1200, targets: [{ label: 0, item: ITEM.WATER }] });
+            return Math.round(rateOf(g, 0));
+        },
+        option: (v) => K.nearestOpt(opt("2400", "1714", "857", "0"), v),
+        unit: L("(L/phút tới bệnh xá)", "(L/min to the clinic)"),
+    },
+    judge: ({ g, layout }) => {
+        const c = rateOf(g, 0);
+        const v = meanOf(g, 1);
+        return {
+            pass: c >= 2390,
+            opt: c >= 2390 && v >= 5000,
+            lines: [
+                L(`Bệnh xá phút tệ nhất ${big(c, true)} L (cần ≥ 2 400) · làng trung bình ${big(v, true)} L/phút`, `Clinic worst minute ${big(c, false)} L (need ≥ 2,400) · village mean ${big(v, false)} L/min`),
+                L(`Vật tư C = ${g.cost} · ô mạch logic ${K.countLayout(layout, KIND.SENSOR) + K.countLayout(layout, KIND.GATE)} · van ${K.countLayout(layout, KIND.VALVE)}`, `Materials C = ${g.cost} · logic blocks ${K.countLayout(layout, KIND.SENSOR) + K.countLayout(layout, KIND.GATE)} · valves ${K.countLayout(layout, KIND.VALVE)}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Bệnh xá ≥ 2 400 L mỗi phút", "Clinic ≥ 2,400 L every minute"),
+        opt: L("Đồng thời làng trung bình ≥ 5 000 L/phút (ưu tiên mà không bỏ phí nước)", "And the village averages ≥ 5,000 L/min (priority without wasting water)"),
+        insight: L("Biến thể triều ròng 2 phút: dự đoán phút tệ nhất của bệnh xá trong bố cục của bạn", "Two-minute low-tide variant: predict the clinic's worst minute in your layout"),
+    },
+    why: ({ g }) => {
+        const c = rateOf(g, 0);
+        if (c < 2390)
+            return L(`Bệnh xá phút tệ nhất chỉ ${big(c, true)} L: khi thiếu nước, hai nơi chung một mạng chia theo tỷ lệ nhu cầu (2 : 5) — bệnh xá chỉ được 2/7. Cần một cơ chế ƯU TIÊN: van tràn (làng chỉ nhận phần vượt ngưỡng), cửa lấy riêng, hoặc mạch cắt bơm làng khi mức thấp.`, `The clinic's worst minute was only ${big(c, false)} L: short of water, two users on one network share in proportion to demand (2 : 5) — the clinic gets 2/7. You need PRIORITY: an overflow valve (the village gets only what's above a threshold), a dedicated intake, or a circuit that cuts the village pump when the level is low.`);
+        return L(`Bệnh xá đủ ${big(c, true)} L mỗi phút; làng trung bình ${big(meanOf(g, 1), true)} L. Ưu tiên = thứ tự phục vụ khi THIẾU: nơi ưu tiên giữ một phần dự trữ (≥ 2 400 × số phút cạn) mà nơi kia không chạm tới được.`, `The clinic got ${big(c, false)} L every minute; the village averaged ${big(meanOf(g, 1), false)} L. Priority = the order of service when SHORT: the priority user keeps a reserve (≥ 2,400 × dry minutes) the other cannot touch.`);
+    },
+    formula: "thiếu nước: phần_i = cung × nhu_cầu_i / Σ nhu_cầu · dự trữ ưu tiên ≥ 2 400 × t_cạn",
+    hint: L("Van tràn: đặt giữa hai mạng, chọn ngưỡng (C) — nước chỉ sang mạng sau khi mạng trước vượt ngưỡng. Đặt bệnh xá ở mạng TRƯỚC van.", "Overflow valve: place it between two networks and set a threshold (C) — water only crosses once the first network is above it. Put the clinic on the network BEFORE the valve."),
+    variant2: {
+        label: L("Triều ròng 2 phút", "Two-minute low tide"),
+        desc: L("Cao 1 · ròng 2 · vừa 1 phút: cửa lưng chừng cạn 2 phút liền.", "High 1 · low 2 · mid 1 min: the mid intakes are dry for 2 minutes."),
+        mods: { tide: { period: 4 * MIN, levels: [3, 1, 1, 2] } },
+        q: L("Triều ròng 2 phút; bố cục của BẠN. Phút tệ nhất bệnh xá nhận bao nhiêu L?", "Two-minute low tide; YOUR layout. The clinic's worst minute (L)?"),
+        options: opt("2400", "1800", "1200", "600"),
+        answerOf: ({ g }) => K.nearestWithin(opt("2400", "1800", "1200", "600", "0"), rateOf(g, 0), 300),
+        why: {
+            q: L("Vì sao dự trữ của bệnh xá phải tăng theo số phút cạn?", "Why must the clinic's reserve grow with the dry minutes?"),
+            options: [
+                { id: "a", label: "Lúc cạn chỉ còn dự trữ: cần ≥ 2 400 × số phút cạn / While dry only the reserve remains: need ≥ 2,400 × dry minutes" },
+                { id: "b", label: "Van chảy chậm hơn lúc triều thấp / Valves flow slower at low tide" },
+                { id: "c", label: "Làng lấy nước của bệnh xá qua van / The village pulls the clinic's water back through the valve" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: lưới điện thiếu công suất, có bệnh viện và khu dân cư. Cách tương tự?", "Transfer: a power grid runs short; a hospital and homes share it. The same idea?"),
+        options: [
+            { id: "shed", label: "Cắt tải theo thứ tự ưu tiên (sa thải phụ tải) / Shed load in priority order" },
+            { id: "share", label: "Chia đều cho công bằng / Split evenly to be fair" },
+            { id: "bigger", label: "Chỉ cần dây to hơn / Just use thicker wires" },
+        ],
+        answer: "shed",
+    },
+    deep: {
+        label: L("Dịch vụ ưu tiên với một bể", "Priority service with one tank"),
+        goal: L("Chỉ 1 bể và 1 cửa lấy lưng chừng (+ bãi cạn tuỳ ý). Bệnh xá vẫn ≥ 2 400 L mọi phút VÀ làng trung bình ≥ 3 000 L/phút. Gợi ý mô hình: dự trữ ưu tiên R = 2 400 L đủ cho 1 phút cạn; phần còn lại của chu kỳ là dư cho làng: (cung − 2 400 × 4) / 4 phút.", "Only 1 tank and 1 mid intake (+ any flats). Clinic still ≥ 2,400 L every minute AND village mean ≥ 3,000 L/min. Model hint: a priority reserve R = 2,400 L covers 1 dry minute; the rest of the cycle's supply is surplus for the village: (supply − 2,400 × 4) / 4 min."),
+        kind: "play",
+        mods: { limits: { tank: 1 } },
+        evaluate: ({ layout }) => {
+            const r = K.runContract(L14, layout, "deep");
+            if (!r.g)
+                return { ok: false, lines: [L(`Bố cục không hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const c = rateOf(r.g, 0);
+            const v = meanOf(r.g, 1);
+            return {
+                ok: c >= 2390 && v >= 3000 && K.countLayout(layout, KIND.TANK) <= 1,
+                lines: [L(`Bệnh xá phút tệ nhất ${big(c, true)} L · làng trung bình ${big(v, true)} L/phút (cần ≥ 2 400 và ≥ 3 000)`, `Clinic worst minute ${big(c, false)} L · village mean ${big(v, false)} L/min (need ≥ 2,400 and ≥ 3,000)`)],
+            };
+        },
+        solution: L("Cửa lưng chừng → mạng bệnh xá có bể 2 400 L → van tràn ~85 % → làng; cửa bãi cạn đổ thẳng vào mạng làng lúc triều cao.", "Mid intake → clinic network with the 2,400 L tank → overflow valve ~85 % → village; flats intakes feed the village network directly at high tide."),
+    },
+    refs: [
+        {
+            id: "valve",
+            name: L("Van tràn ưu tiên", "Priority overflow valve"),
+            // hai cửa lưng chừng → ống góp (3,5…9) = mạng bệnh xá (+ bể (4,4)); van (3,10) chỉ cho phần trên 85 % sang mạng làng (+ bể (5,12))
+            layout: [pump(2, 5, 0), pump(2, 9, 0), ...pipeRoute([[3, 5], [3, 9]]), ...pipeRoute([[3, 4], [3, 3], [23, 3]]), tank(4, 4, 2400), valve(3, 10, 1, 85), ...pipeRoute([[3, 11], [23, 11]]), tank(5, 12, 2400)],
+            expect: { cost: 84, logic: 0, tanks: 2 },
+        },
+        {
+            id: "split",
+            name: L("Hai cửa lấy riêng", "Two dedicated intakes"),
+            layout: [pump(2, 5, 0), tank(3, 5, 2400), ...pipeRoute([[4, 5], [6, 5], [6, 3], [23, 3]]), pump(2, 9, 0), pump(3, 12, 0), pump(3, 13, 0), ...pipeRoute([[3, 9], [5, 9], [5, 11], [23, 11]]), ...pipeRoute([[4, 12], [4, 13]]), tank(4, 11, 2400)],
+            expect: { cost: 91, logic: 0, tanks: 2 },
+        },
+        {
+            id: "shed",
+            name: L("Mạch cắt bơm làng khi mức thấp", "Circuit cuts the village pump when low"),
+            layout: [
+                pump(2, 5, 0),
+                pump(2, 9, 0),
+                ...pipeRoute([[3, 5], [3, 9]]),
+                tank(4, 5, 2400),
+                tank(4, 9, 2400),
+                ...pipeRoute([[5, 5], [6, 5], [6, 3], [23, 3]]),
+                // bơm làng (5,9) hướng Đông hút từ mạng chung; cảm biến (4,8) đọc ô sau (3,8) — mức ≥ 45 % → bật bơm qua tiếp sức (5,8)
+                pump(5, 9, 0),
+                sensor(4, 8, 0, SENSE.LEVEL, 45),
+                gate(5, 8, 1, GATE.OR),
+                ...pipeRoute([[6, 9], [6, 11], [23, 11]]),
+            ],
+            expect: { cost: 89, logic: 2, tanks: 2 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ CAO NGUYÊN GỐM ═════════════════════════
+// ═════════════════════════ MÀN 15 · Khói Lò Sấy Phôi ═════════════════════════
+const L15_KILN = [14, 8];
+const l15Heat = [...route([[2, 13], [9, 13]]), machine(10, 13, 0, RECIPE.BURNER), ...pipeRoute([[10, 12], [10, 9], [14, 9]]), tank(11, 12, 2400)];
+const L15 = {
+    id: "heatloop",
+    n: 15,
+    island: "caonguyen",
+    ruleset: 2,
+    rs3: true,
+    name: L("Khói Lò Sấy Phôi", "Kiln Smoke Dries the Clay"),
+    goal: L("Lò nung (khoá) cần 20 phôi/phút để ra 20 vỏ gốm/phút. Đất sét ướt phải sấy thành phôi: giàn phơi gió (12 s / phôi, không tốn nhiên liệu) hay buồng sấy nhiệt (3 s, 60 khí nóng / phôi). Lò đốt mảnh: 1 mảnh → 120 khí nóng. Khói lò (120 / mẻ, cổng xả bên TRÁI lò) có thể đưa về dùng lại.", "The (locked) kiln needs 20 blanks/min to make 20 shells/min. Wet clay must be dried: air racks (12 s per blank, no fuel) or a heat dryer (3 s, 60 hot air per blank). Shard burner: 1 shard → 120 hot air. Kiln smoke (120 per batch, exhaust on the kiln's LEFT) can be piped back for reuse."),
+    band: L("Lớp 9–12 (cân bằng năng lượng)", "Grades 9–12 (energy balance)"),
+    W: 28,
+    H: 16,
+    terrain: [{ x0: 0, y0: 0, x1: 27, y1: 15, h: 2 }],
+    pre: [
+        lock(KIND.SOURCE, 1, 4, 0, ITEM.CLAY, per(20)),
+        lock(KIND.SOURCE, 1, 13, 0, ITEM.SHARD, per(30)),
+        lock(KIND.MACHINE, L15_KILN[0], L15_KILN[1], 0, RECIPE.KILN),
+        lock(KIND.SINK, 15, 8, 0, ITEM.SHELL, 0),
+    ],
+    tools: ["belt", "split", "inserter", "pipe", "tank", "dryAir", "dryHot", "burner"],
+    limits: { dryAir: 6, dryHot: 2, burner: 2, tank: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 3 * MIN,
+    win: MIN,
+    gradeOpts: { warm: 3 * MIN, windows: 2, win: MIN, targets: [{ label: 0, item: ITEM.SHELL }] },
+    axes: ["cost", "rate"],
+    predict: {
+        q: L("Lò chạy 5 mẻ/phút, mỗi mẻ đốt 240 khí nóng và thải 120 qua khói. Sấy 20 phôi/phút × 60. Đưa TOÀN BỘ khói về dùng: lò đốt mảnh phải cấp bao nhiêu khí nóng mỗi phút?", "The kiln runs 5 batches/min, each burning 240 hot air and exhausting 120 as smoke. Drying 20 blanks/min × 60. Reuse ALL the smoke: how much hot air must the burners supply per minute?"),
+        options: opt("1200", "1800", "2400", "3000"),
+        answer: "1800",
+    },
+    bench: {
+        note: L("Bàn thử: bố cục thu hồi khói (tham chiếu) chạy lạnh; đo mảnh đốt/phút × 120", "Bench: the smoke-recovery reference run cold; shards burned/min × 120"),
+        run: () => {
+            const g = K.runContract(L15, L15_REC).g;
+            const n = g.sinks[0]?.perWindow.length ?? 1;
+            const shells = sinkOf(g, 0)?.count ?? 0;
+            return Math.round((heatPerShell(g) * shells) / n / 100) * 100;
+        },
+        option: (v) => K.nearestOpt(opt("1200", "1800", "2400", "3000"), v),
+        unit: L("(khí nóng / phút từ lò đốt)", "(hot air / min from burners)"),
+    },
+    judge: ({ g }) => {
+        const r = rateOf(g, 0);
+        const f = fuelPerShell(g);
+        return {
+            pass: r >= 19.9,
+            opt: r >= 19.9 && f <= 0.8 && g.cost <= 90,
+            lines: [
+                L(`Bến ${fmtVi(r)} vỏ/phút (cần ≥ 20) · nhiên liệu ${Number.isFinite(f) ? fmtVi(f) : "—"} mảnh / vỏ`, `Dock ${fmt(r)} shells/min (need ≥ 20) · fuel ${Number.isFinite(f) ? fmt(f) : "—"} shards / shell`),
+                L(`Vật tư C = ${g.cost} · mặt bằng F = ${g.footprint}`, `Materials C = ${g.cost} · footprint F = ${g.footprint}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Bến ≥ 20 vỏ gốm/phút", "Dock ≥ 20 shells/min"),
+        opt: L("Nhiên liệu ≤ 0,8 mảnh / vỏ VÀ vật tư C ≤ 90", "Fuel ≤ 0.8 shards / shell AND materials C ≤ 90"),
+        insight: L("Biến thể đất sét 10/phút: dự đoán nhiên liệu / vỏ của bố cục bạn (lò có kịp nguội?)", "Clay 10/min variant: predict your layout's fuel per shell (does the kiln cool down?)"),
+    },
+    why: ({ g }) => {
+        const f = fuelPerShell(g);
+        if (rateOf(g, 0) < 19.9)
+            return L(`Bến ${fmtVi(rateOf(g, 0))} vỏ/phút: lò cần đủ 20 phôi/phút VÀ 240 khí nóng mỗi mẻ trong MỘT mạng ống kề lò (ống 50 / ô — mạng nhỏ hơn 240 thì lò không bao giờ đủ nhiên liệu; mẻ nguội cần 480).`, `Dock ${fmt(rateOf(g, 0))} shells/min: the kiln needs 20 blanks/min AND 240 hot air per batch in ONE pipe network touching it (pipes hold 50 per tile — a network under 240 never fuels a batch; a cold batch needs 480).`);
+        return L(`Nhiên liệu ${fmtVi(f)} mảnh / vỏ = (nhiệt lò 240 + nhiệt sấy 4 × 60 − khói thu hồi) ÷ 120 ÷ 4 mỗi mẻ. Không thu hồi: 480 / 4 / 120 = 1; thu hồi hết khói: 360 → 0,75; phơi gió: chỉ nhiệt lò → 0,5 nhưng tốn 4 giàn.`, `Fuel ${fmt(f)} shards / shell = (kiln 240 + drying 4 × 60 − recovered smoke) ÷ 120 ÷ 4 per batch. No recovery: 480 / 4 / 120 = 1; all smoke reused: 360 → 0.75; air racks: kiln heat only → 0.5 but four racks.`);
+    },
+    formula: "Q_cấp = Q_lò + Q_sấy − Q_thu_hồi = 240 + 240 − 120 (mỗi mẻ 4 vỏ)",
+    hint: L("Lò nung cần một mạng ống chạm cạnh nó chứa ≥ 480 khí nóng (đặt bể). Lò đốt mảnh đẩy khí nóng ra cổng xả bên TRÁI của nó. Nối ống từ cổng xả của LÒ NUNG (phía Bắc) vào mạng của buồng sấy để thu hồi khói.", "The kiln needs a pipe network touching it that holds ≥ 480 hot air (add a tank). A shard burner pushes hot air out of its LEFT side. Pipe the KILN's exhaust (north side) into the dryer's network to recover smoke."),
+    variant2: {
+        label: L("Đất sét 10/phút", "Clay 10/min"),
+        desc: L("Mỏ đất sét chỉ cấp 10/phút: lò đợi 24 s cho mỗi mẻ — rảnh quá 6 s là nguội.", "The clay pit gives only 10/min: the kiln waits 24 s per batch — idle over 6 s means cold."),
+        mods: { params: [{ k: "param", x: 1, y: 4, p1: per(10) }] },
+        q: L("Đất sét 10/phút; bố cục của BẠN. Nhiên liệu mỗi vỏ (mảnh / vỏ)?", "Clay 10/min; YOUR layout. Fuel per shell (shards / shell)?"),
+        options: opt("0,5", "0,75", "1", "1,25", "1,5"),
+        answerOf: ({ g }) => K.nearestWithin(opt("0,5", "0,75", "1", "1,25", "1,5"), fuelPerShell(g), 0.13),
+        why: {
+            q: L("Vì sao nhiên liệu / vỏ tăng khi đất sét về chậm?", "Why does fuel per shell rise when clay arrives slowly?"),
+            options: [
+                { id: "a", label: "Lò rảnh > 6 s giữa các mẻ → nguội → mỗi mẻ thêm 240 khí nóng làm nóng lại / Idle > 6 s between batches → cold → +240 hot air per batch to reheat" },
+                { id: "b", label: "Buồng sấy cần nhiều nhiệt hơn khi chậm / The dryer needs more heat when slow" },
+                { id: "c", label: "Khói thu hồi ít hơn vì ống nguội / Less smoke is recovered because pipes cool" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: nhà máy xi măng dùng khí thải lò quay sấy nguyên liệu. Đại lượng nào giảm?", "Transfer: a cement plant uses kiln exhaust to dry raw meal. What goes down?"),
+        options: [
+            { id: "fuel", label: "Nhiên liệu trên mỗi tấn sản phẩm / Fuel per tonne of product" },
+            { id: "out", label: "Sản lượng lò / Kiln output" },
+            { id: "temp", label: "Nhiệt độ lò / Kiln temperature" },
+        ],
+        answer: "fuel",
+    },
+    deep: {
+        label: L("Cân bằng năng lượng: kiểm chứng bằng mô phỏng", "Energy balance: verified by simulation"),
+        goal: L("Trả lời ba câu bằng cân bằng năng lượng mỗi mẻ (4 vỏ); mô phỏng chạy CHÍNH bố cục của bạn ở đất sét 20/phút và kiểm số mảnh / vỏ đo được khớp mô hình của bạn (±0,05).", "Answer three questions from the per-batch energy balance (4 shells); the simulation runs YOUR layout at clay 20/min and checks the measured shards / shell matches your model (±0.05)."),
+        kind: "quiz",
+        quiz: [
+            { id: "q1", q: L("Không thu hồi khói, sấy nhiệt: mảnh / vỏ?", "No smoke recovery, heat drying: shards / shell?"), options: opt("0,5", "0,75", "1", "1,5") },
+            { id: "q2", q: L("Thu hồi toàn bộ khói, sấy nhiệt: mảnh / vỏ?", "All smoke recovered, heat drying: shards / shell?"), options: opt("0,5", "0,75", "1", "1,5") },
+            { id: "q3", q: L("Bố cục CỦA BẠN theo mô hình: mảnh / vỏ?", "YOUR layout by the model: shards / shell?"), options: opt("0,25", "0,5", "0,75", "1") },
+        ],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L15, layout);
+            const f = r.g ? fuelPerShell(r.g) : Infinity;
+            const a3 = parseFloat((answers?.q3 ?? "").replace(",", "."));
+            const ok = answers?.q1 === "1" && answers?.q2 === "0,75" && Number.isFinite(f) && Math.abs(a3 - f) <= 0.05 + 1e-9 && !!r.g && rateOf(r.g, 0) >= 19.9;
+            return {
+                ok,
+                lines: [
+                    L(`Mô phỏng đo bố cục của bạn: ${Number.isFinite(f) ? fmtVi(f) : "—"} mảnh / vỏ · bạn dự đoán ${answers?.q3 ?? "—"}`, `Simulation measured your layout: ${Number.isFinite(f) ? fmt(f) : "—"} shards / shell · you predicted ${answers?.q3 ?? "—"}`),
+                    L("Mô hình: (240 + 240 − khói thu hồi) / 480 mảnh / vỏ khi sấy nhiệt; phơi gió bỏ phần 240 sấy.", "Model: (240 + 240 − recovered smoke) / 480 shards / shell with heat drying; air racks drop the 240 drying term."),
+                ],
+            };
+        },
+    },
+    refs: [],
+    ...NO_TEXT,
+};
+/** thu hồi khói: sấy nhiệt + ống từ cổng xả lò (Bắc) vòng qua bến vào mạng nhiệt */
+const L15_REC = [...route([[2, 4], [9, 4], [9, 8]], 0), machine(10, 8, 0, RECIPE.DRY_HOT), ...route([[11, 8], [13, 8]]), ...l15Heat, ...pipeRoute([[14, 7], [16, 7], [16, 9], [15, 9]])];
+L15.refs = [
+    {
+        id: "air",
+        name: L("Bốn giàn phơi gió", "Four air racks"),
+        layout: [
+            ...route([[2, 4], [10, 4]]),
+            ...[4, 6, 8, 10].flatMap((x) => [ins(x, 5, 1), machine(x, 6, 1, RECIPE.DRY_AIR)]),
+            ...route([[4, 7], [12, 7], [12, 8], [13, 8]], 0),
+            ...l15Heat,
+        ],
+        expect: { rate: 20, cost: 126, foot: 46 },
+    },
+    { id: "hot", name: L("Buồng sấy nhiệt, khói xả trời", "Heat dryer, smoke vented"), layout: [...route([[2, 4], [9, 4], [9, 8]], 0), machine(10, 8, 0, RECIPE.DRY_HOT), ...route([[11, 8], [13, 8]]), ...l15Heat], expect: { rate: 20, cost: 65, foot: 34 } },
+    { id: "recover", name: L("Buồng sấy nhiệt + thu hồi khói", "Heat dryer + smoke recovery"), layout: L15_REC, expect: { rate: 20, cost: 71, foot: 40 } },
+];
+// ═════════════════════════ MÀN 16 · Mẻ Đầy, Lò Ấm ═════════════════════════
+const L16_SRC = [1, 7];
+/** ngưỡng chi phí bài Sâu màn 16 (khí nóng / vỏ + 2 × P95 giây) */
+const L16_DEEP = 148;
+/** trọng số thời gian chờ trong chi phí bài Sâu màn 16 (khí nóng / giây P95) */
+const L16_W = 0.5;
+const l16Fuel = (g) => heatPerShell(g);
+const L16 = {
+    id: "batch",
+    n: 16,
+    island: "caonguyen",
+    ruleset: 2,
+    rs3: true,
+    name: L("Mẻ Đầy, Lò Ấm", "Full Batches, Warm Kiln"),
+    goal: L("Phôi về 6/phút. Lò nung (khoá) chạy mẻ 4: lò ẤM đốt 240 khí nóng / mẻ, lò NGUỘI (rảnh > 6 s) đốt 480 và lâu gấp đôi. Đưa thẳng thì mẻ nào cũng nguội. Gom phôi thành mẻ lớn rồi nạp dồn để các mẻ chạy nối nhau — giữ đủ 6 vỏ/phút.", "Blanks arrive at 6/min. The (locked) kiln runs batches of 4: WARM it burns 240 hot air per batch, COLD (idle > 6 s) 480 and twice as long. Fed directly, every batch is cold. Gather blanks into a big batch and load it at once so batches run back to back — still 6 shells/min."),
+    band: L("Lớp 10–12 · đại học năm 1 (kích thước lô)", "Grades 10–12 · first-year university (lot sizing)"),
+    W: 26,
+    H: 15,
+    terrain: [{ x0: 0, y0: 0, x1: 25, y1: 14, h: 2 }],
+    pre: [
+        lock(KIND.SOURCE, L16_SRC[0], L16_SRC[1], 0, ITEM.BLANK, per(6)),
+        lock(KIND.MACHINE, 16, 7, 0, RECIPE.KILN),
+        lock(KIND.SINK, 17, 7, 0, ITEM.SHELL, 0),
+        lock(KIND.TANK, 16, 8, 0, 2400),
+        lock(KIND.PIPE, 16, 9, 0),
+        lock(KIND.MACHINE, 16, 10, 0, RECIPE.BURNER),
+        lock(KIND.SOURCE, 14, 10, 0, ITEM.SHARD, per(30)),
+        lock(KIND.BELT, 15, 10, 0),
+    ],
+    tools: ["belt", "chest", "inserter", "sensor", "gate"],
+    limits: { chest: 2, inserter: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 4 * MIN,
+    win: 4 * MIN,
+    gradeOpts: { warm: 4 * MIN, windows: 2, win: 4 * MIN, targets: [{ label: 0, item: ITEM.SHELL }] },
+    axes: ["p95", "cost"],
+    predict: {
+        q: L("Phôi 6/phút đưa THẲNG vào lò: 4 phôi cần 40 s để đủ, lò rảnh > 6 s nên mẻ nào cũng nguội (480 khí nóng). Mỗi vỏ tốn bao nhiêu khí nóng?", "Blanks at 6/min go STRAIGHT in: 4 blanks take 40 s to gather, the kiln idles > 6 s so every batch is cold (480 hot air). Hot air per shell?"),
+        options: opt("60", "90", "120", "240"),
+        answer: "120",
+    },
+    bench: {
+        note: L("Bàn thử: băng thẳng nguồn → lò; khí nóng (mảnh × 120) / vỏ", "Bench: straight belt source → kiln; hot air (shards × 120) / shell"),
+        run: () => Math.round(l16Fuel(K.runContract(L16, route([[2, 7], [15, 7]])).g)),
+        option: (v) => K.nearestOpt(opt("60", "90", "120", "240"), v),
+        unit: L("(khí nóng / vỏ)", "(hot air / shell)"),
+    },
+    judge: ({ g }) => {
+        const r = rateOf(g, 0);
+        const f = l16Fuel(g);
+        const p = g.latency.p95 === null ? null : g.latency.p95 / SEC;
+        return {
+            pass: r >= 5.9,
+            opt: r >= 5.9 && f <= 96,
+            lines: [
+                L(`Bến ${fmtVi(r)} vỏ/phút (cần ≥ 6) · khí nóng ${Number.isFinite(f) ? Math.round(f) : "—"} / vỏ (= ${Number.isFinite(f) ? fmtVi(f / 120) : "—"} mảnh)`, `Dock ${fmt(r)} shells/min (need ≥ 6) · hot air ${Number.isFinite(f) ? Math.round(f) : "—"} / shell (= ${Number.isFinite(f) ? fmt(f / 120) : "—"} shards)`),
+                L(`Thời gian giao P95 ${p === null ? "—" : fmtVi(p) + " s"} · vật tư C = ${g.cost}`, `Delivery P95 ${p === null ? "—" : fmt(p) + " s"} · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Bến ≥ 6 vỏ/phút (trung bình mỗi 4 phút)", "Dock ≥ 6 shells/min (averaged over each 4 minutes)"),
+        opt: L("Khí nóng ≤ 96 / vỏ (≤ 0,8 mảnh) — mẻ nối mẻ", "Hot air ≤ 96 / shell (≤ 0.8 shards) — batches back to back"),
+        insight: L("Biến thể phôi 16/phút: dự đoán khí nóng / vỏ của bố cục bạn — gom mẻ còn lợi không?", "Blanks 16/min variant: predict your layout's hot air / shell — does batching still pay?"),
+    },
+    why: ({ g }) => {
+        const f = l16Fuel(g);
+        const p = g.latency.p95 === null ? 0 : g.latency.p95 / SEC;
+        return L(`Khí nóng ${Number.isFinite(f) ? Math.round(f) : "—"} / vỏ, P95 ${fmtVi(p)} s. Gom mẻ n phôi (n chia hết cho 4): chỉ mẻ đầu nguội → (480 + 240 × (n/4 − 1)) / n. n = 4 → 120, n = 8 → 90, n = 12 → 80 — nhưng phôi phải chờ đủ mẻ: thời gian giao tăng theo n (đánh đổi nhiên liệu ↔ thời gian chờ).`, `Hot air ${Number.isFinite(f) ? Math.round(f) : "—"} / shell, P95 ${fmt(p)} s. Batch n blanks (n a multiple of 4): only the first sub-batch is cold → (480 + 240 × (n/4 − 1)) / n. n = 4 → 120, n = 8 → 90, n = 12 → 80 — but blanks wait for the batch: delivery time grows with n (fuel ↔ waiting trade-off).`);
+    },
+    formula: "nhiên_liệu / vỏ = (480 + 240·(n/4 − 1)) / n",
+    hint: L("Kho giữ phôi khi lối ra của kho là TAY GẮP (kho không tự đẩy vào tay). Cảm biến GOM MẺ (C để đổi đại lượng) đặt sát kho: bật khi kho ≥ ngưỡng, giữ tới khi kho rỗng. Đưa tín hiệu tới tay gắp bằng cổng OR làm dây nối.", "A buffer holds blanks if its exit is an INSERTER (buffers don't push into inserters). Put a BATCH sensor (C cycles the quantity) next to the buffer: on at ≥ threshold, held until empty. Carry the signal to the inserter with OR gates as wire."),
+    variant2: {
+        label: L("Phôi 16/phút", "Blanks 16/min"),
+        desc: L("Phôi về nhanh gấp đôi: đưa thẳng thì lò chỉ rảnh 3 s giữa các mẻ — còn ấm.", "Blanks arrive twice as fast: fed directly the kiln idles only 3 s between batches — still warm."),
+        mods: { params: [{ k: "param", x: L16_SRC[0], y: L16_SRC[1], p1: per(16) }] },
+        q: L("Phôi 16/phút; bố cục của BẠN. Khí nóng / vỏ?", "Blanks 16/min; YOUR layout. Hot air / shell?"),
+        options: opt("60", "75", "90", "120"),
+        answerOf: ({ g }) => K.nearestWithin(opt("60", "75", "80", "90", "120"), l16Fuel(g), 8),
+        why: {
+            q: L("Vì sao ở 16/phút gom mẻ có thể còn TỐN hơn đưa thẳng?", "Why can batching cost MORE than direct feeding at 16/min?"),
+            options: [
+                { id: "a", label: "Đưa thẳng: lò rảnh 3 s < 6 s nên luôn ấm (60 / vỏ); gom mẻ tạo khoảng nghỉ làm lò nguội / Direct: 3 s idle < 6 s keeps it warm (60 / shell); batching creates pauses that cool it" },
+                { id: "b", label: "Kho làm phôi nguội / The buffer cools the blanks" },
+                { id: "c", label: "Tay gắp tốn khí nóng / Inserters burn hot air" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: máy in khởi động tốn giấy chạy thử mỗi lần bật. Đơn 1 tờ đến đều đặn. Cách giảm giấy bỏ?", "Transfer: a press wastes setup sheets every start-up. One-sheet orders trickle in. How to cut waste?"),
+        options: [
+            { id: "batch", label: "Gom đơn rồi in theo lô (đổi lại khách chờ lâu hơn) / Batch orders (customers wait longer)" },
+            { id: "fast", label: "In nhanh hơn / Print faster" },
+            { id: "more", label: "Mua thêm máy in / Buy more presses" },
+        ],
+        answer: "batch",
+    },
+    deep: {
+        label: L("Kích thước lô tối ưu (EOQ): nhiên liệu ↔ thời gian chờ", "Optimal lot size (EOQ): fuel ↔ waiting"),
+        goal: L(`Chi phí mỗi vỏ = khí nóng / vỏ + ${fmtVi(L16_W)} × P95 (giây). Mô hình: nhiên liệu (480 + 240(n/4 − 1))/n giảm theo n, thời gian chờ ≈ n / λ tăng theo n — tối ưu ở GIỮA (lô kinh tế). Đạt chi phí ≤ ${L16_DEEP} (đưa thẳng ≈ 120 + ${fmtVi(L16_W)} × 68 ≈ 154; lô quá lớn lại đắt hơn).`, `Cost per shell = hot air / shell + ${fmt(L16_W)} × P95 (seconds). Model: fuel (480 + 240(n/4 − 1))/n falls with n, waiting ≈ n / λ grows with n — the optimum is IN BETWEEN (economic lot). Reach cost ≤ ${L16_DEEP} (direct ≈ 120 + ${fmt(L16_W)} × 68 ≈ 154; too big a lot costs more again).`),
+        kind: "play",
+        evaluate: ({ layout }) => {
+            const r = K.runContract(L16, layout);
+            if (!r.g)
+                return { ok: false, lines: [L(`Bố cục không hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const f = l16Fuel(r.g);
+            const p = r.g.latency.p95 === null ? Infinity : r.g.latency.p95 / SEC;
+            const cost = f + L16_W * p;
+            return {
+                ok: rateOf(r.g, 0) >= 5.9 && cost <= L16_DEEP,
+                lines: [L(`Chi phí ${Number.isFinite(cost) ? Math.round(cost) : "—"} = khí nóng ${Math.round(f)} + ${fmtVi(L16_W)} × P95 ${fmtVi(p)} s (cần ≤ ${L16_DEEP})`, `Cost ${Number.isFinite(cost) ? Math.round(cost) : "—"} = hot air ${Math.round(f)} + ${fmt(L16_W)} × P95 ${fmt(p)} s (need ≤ ${L16_DEEP})`)],
+            };
+        },
+    },
+    refs: [
+        { id: "direct", name: L("Băng thẳng vào lò", "Straight belt to the kiln"), layout: route([[2, 7], [15, 7]]), expect: { rate: 6, cost: 14, logic: 0 } },
+        {
+            id: "chest8",
+            name: L("Kho + tay gắp + cảm biến gom mẻ 8", "Buffer + inserter + batch-8 sensor"),
+            layout: [
+                ...route([[2, 7], [9, 7]]),
+                place(10, 7, KIND.CHEST, 0, 24),
+                ins(11, 7, 0),
+                ...route([[12, 7], [15, 7]]),
+                sensor(10, 6, 3, SENSE.BATCH, 8),
+                gate(10, 5, 0, GATE.OR),
+                gate(11, 5, 1, GATE.OR),
+                gate(11, 6, 1, GATE.OR),
+            ],
+            expect: { rate: 6, cost: 36, logic: 4 },
+        },
+        {
+            id: "belt12",
+            name: L("Băng làm kho + gom mẻ 12", "Belt as buffer + batch-12"),
+            layout: [
+                ...route([[2, 7], [9, 7]]),
+                ins(10, 7, 0),
+                ...route([[11, 7], [15, 7]]),
+                sensor(9, 6, 3, SENSE.BATCH, 12),
+                gate(9, 5, 0, GATE.OR),
+                gate(10, 5, 1, GATE.OR),
+                gate(10, 6, 1, GATE.OR),
+            ],
+            expect: { cost: 27, logic: 4 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ BÃI DẤU TÍCH ═════════════════════════
+// ═════════════════════════ MÀN 17 · Mảnh Không Bỏ Đi ═════════════════════════
+const L17_SRC = [1, 7];
+const l17Plates = route([[11, 7], [24, 7], [24, 4]], 0);
+const L17 = {
+    id: "coproduct",
+    n: 17,
+    island: "dautich",
+    ruleset: 2,
+    rs3: true,
+    name: L("Mảnh Không Bỏ Đi", "No Shard Left Behind"),
+    goal: L("Vỏ gốm tháo dỡ về 20/phút. Máy tách: 2 vỏ → 1 tấm (mặt trước) + 1 mảnh (mặt phải) — mảnh không đi thì máy dừng. Đổ mảnh ra bến thải được 10 tấm/phút. Máy tái chế: 3 mảnh + 40 L nước → 1 vỏ. Khép vòng để lên 12 tấm/phút và không đổ bỏ gì.", "Salvaged shells arrive at 20/min. Cracker: 2 shells → 1 plate (front) + 1 shard (right) — if shards can't leave, it stops. Dumping shards at the waste dock gives 10 plates/min. Recycler: 3 shards + 40 L water → 1 shell. Close the loop to reach 12 plates/min with nothing dumped."),
+    band: L("Lớp 9–12 (cân bằng vật chất, phương trình)", "Grades 9–12 (mass balance, equations)"),
+    W: 28,
+    H: 16,
+    terrain: [{ x0: 0, y0: 0, x1: 27, y1: 15, h: 1 }, { x0: 0, y0: 15, x1: 27, y1: 15, water: true, h: 0 }],
+    pre: [lock(KIND.SOURCE, L17_SRC[0], L17_SRC[1], 0, ITEM.SHELL, per(20)), lock(KIND.SINK, 25, 4, 0, ITEM.PLATE, 0), lock(KIND.SINK, 25, 11, 0, ITEM.SHARD, 9)],
+    tools: ["belt", "split", "inserter", "filterInserter", "crack", "recycle", "pipe", "pump"],
+    limits: { crack: 2, recycle: 2, pump: 2 },
+    splitModes: [SPLIT_MODE.RR, SPLIT_MODE.PRIORITY, SPLIT_MODE.FILTER],
+    filterItems: [ITEM.SHELL, ITEM.SHARD, ITEM.PLATE],
+    warm: 3 * MIN,
+    win: MIN,
+    gradeOpts: { warm: 3 * MIN, windows: 2, win: MIN, targets: [{ label: 0, item: ITEM.PLATE }, { label: 9, item: ITEM.SHARD }] },
+    axes: ["waste", "cost"],
+    predict: {
+        q: L("20 vỏ/phút qua máy tách (2 vỏ → 1 tấm + 1 mảnh). Không tái chế: bao nhiêu tấm/phút? Tái chế mọi mảnh (3 mảnh → 1 vỏ) đưa lại máy tách: bao nhiêu?", "20 shells/min through the cracker (2 shells → 1 plate + 1 shard). Without recycling: plates/min? Recycling every shard (3 shards → 1 shell) back into the cracker: plates/min?"),
+        options: opt("10/12", "10/13", "10/15", "20/24"),
+        answer: "10/12",
+    },
+    bench: {
+        note: L("Bàn thử: hai bố cục tham chiếu (đổ bỏ / khép vòng) chạy lạnh", "Bench: the two reference layouts (dump / closed loop) run cold"),
+        run: () => {
+            const a = rateOf(K.runContract(L17, L17_DUMP).g, 0);
+            const b = rateOf(K.runContract(L17, L17_LOOP).g, 0);
+            return Math.round(a) * 1000 + Math.round(b);
+        },
+        option: (v) => `${Math.floor(v / 1000)}/${v % 1000}`,
+        unit: L("(tấm/phút: đổ bỏ / khép vòng)", "(plates/min: dump / closed loop)"),
+    },
+    judge: ({ g }) => {
+        const p = rateOf(g, 0);
+        const w = meanOf(g, 9);
+        return {
+            pass: p >= 9.9,
+            opt: p >= 11.8 && w <= 0.1,
+            lines: [
+                L(`Tấm ${fmtVi(p)}/phút (cần ≥ 10) · đổ bỏ ${fmtVi(w)} mảnh/phút`, `Plates ${fmt(p)}/min (need ≥ 10) · dumped ${fmt(w)} shards/min`),
+                L(`Vật tư C = ${g.cost} · mặt bằng F = ${g.footprint}`, `Materials C = ${g.cost} · footprint F = ${g.footprint}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("≥ 10 tấm/phút", "≥ 10 plates/min"),
+        opt: L("≥ 12 tấm/phút và không đổ bỏ mảnh nào", "≥ 12 plates/min and no shard dumped"),
+        insight: L("Biến thể vỏ 30/phút: dự đoán tấm/phút của bố cục bạn (máy tách tối đa 15 mẻ/phút)", "Shells 30/min variant: predict your layout's plates/min (a cracker tops out at 15 batches/min)"),
+    },
+    why: ({ g }) => {
+        const p = rateOf(g, 0);
+        if (p < 9.9)
+            return L(`Chỉ ${fmtVi(p)} tấm/phút: máy tách giữ tối đa 2 mảnh — mảnh không có lối ra thì máy dừng (đồng sản phẩm chặn sản phẩm chính). Dẫn mảnh ra bến thải hoặc vào máy tái chế.`, `Only ${fmt(p)} plates/min: the cracker holds at most 2 shards — with no exit for shards it stops (the co-product blocks the main product). Lead shards to the waste dock or into a recycler.`);
+        return L(`${fmtVi(p)} tấm/phút. Cân bằng: gọi C = số mẻ tách / phút; mảnh = C; vỏ tái chế = C/3; C = (20 + C/3)/2 → C = 12. Không tái chế: C = 20/2 = 10 và 10 mảnh / phút đổ bỏ.`, `${fmt(p)} plates/min. Balance: let C = cracks / min; shards = C; recycled shells = C/3; C = (20 + C/3)/2 → C = 12. Without recycling: C = 20/2 = 10 and 10 shards / min dumped.`);
+    },
+    formula: "C = (S + C/3) / 2 → C = 0,6·S",
+    hint: L("Mảnh ra ở mặt PHẢI máy tách. Máy tái chế cần nước: bơm đặt trên bờ Nam quay mặt vào đất, ống tới cạnh máy. Vỏ tái chế nhập vào băng vỏ bằng nạp cạnh.", "Shards leave from the cracker's RIGHT side. The recycler needs water: a pump on the south shore facing inland, pipe to the machine. Merge recycled shells into the shell belt by side-loading."),
+    variant2: {
+        label: L("Vỏ 30/phút", "Shells 30/min"),
+        desc: L("Lô tháo dỡ lớn: vỏ về 30/phút. Một máy tách tối đa 15 mẻ/phút (30 vỏ).", "A big salvage lot: 30 shells/min. One cracker tops out at 15 batches/min (30 shells)."),
+        mods: { params: [{ k: "param", x: L17_SRC[0], y: L17_SRC[1], p1: per(30) }] },
+        q: L("Vỏ 30/phút; bố cục của BẠN. Tấm/phút?", "Shells 30/min; YOUR layout. Plates/min?"),
+        options: opt("15", "18", "20"),
+        answerOf: ({ g }) => K.nearestWithin(opt("15", "18", "20"), rateOf(g, 0), 1.4),
+        why: {
+            q: L("Vì sao khép vòng với MỘT máy tách không lên được 18?", "Why can't a closed loop with ONE cracker reach 18?"),
+            options: [
+                { id: "a", label: "Máy tách đã đầy 15 mẻ/phút; vỏ tái chế chỉ chen chỗ vỏ mới / The cracker is full at 15/min; recycled shells just displace new ones" },
+                { id: "b", label: "Máy tái chế quá chậm / The recycler is too slow" },
+                { id: "c", label: "Thiếu nước / Not enough water" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: lọc dầu tách được xăng + phần nặng; phần nặng cracking lại ra thêm xăng. Lợi ích chính?", "Transfer: a refinery splits crude into petrol + heavy oil; cracking the heavy oil yields more petrol. Main benefit?"),
+        options: [
+            { id: "yield", label: "Tăng hiệu suất sản phẩm chính trên cùng nguyên liệu / More main product from the same feed" },
+            { id: "speed", label: "Chạy nhanh hơn / Runs faster" },
+            { id: "less", label: "Ít máy hơn / Fewer machines" },
+        ],
+        answer: "yield",
+    },
+    deep: {
+        label: L("Cân bằng vật chất có vòng hồi lưu", "Mass balance with a recycle loop"),
+        goal: L("Với tỷ lệ tái chế k mảnh → 1 vỏ, số mẻ tách C = S / (2 − 1/k). Trả lời rồi để mô phỏng kiểm bố cục của bạn ở S = 20: tỷ lệ tấm / vỏ vào ≥ 0,59.", "With a recycle ratio of k shards → 1 shell, cracks C = S / (2 − 1/k). Answer, then the simulation checks your layout at S = 20: plates / shells in ≥ 0.59."),
+        kind: "quiz",
+        quiz: [
+            { id: "k3", q: L("k = 3: tấm / vỏ vào?", "k = 3: plates / shells in?"), options: opt("0,5", "0,6", "0,67", "0,75") },
+            { id: "k2", q: L("k = 2: tấm / vỏ vào?", "k = 2: plates / shells in?"), options: opt("0,5", "0,6", "0,67", "0,75") },
+            { id: "k1", q: L("k = 1 (1 mảnh → 1 vỏ): tấm / vỏ vào?", "k = 1 (1 shard → 1 shell): plates / shells in?"), options: opt("0,5", "0,67", "1", "2") },
+        ],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L17, layout);
+            const y = r.g ? rateOf(r.g, 0) / 20 : 0;
+            const ok = answers?.k3 === "0,6" && answers?.k2 === "0,67" && answers?.k1 === "1" && y >= 0.59;
+            return {
+                ok,
+                lines: [L(`Bố cục của bạn: ${fmtVi(y)} tấm / vỏ vào (cần ≥ 0,59)`, `Your layout: ${fmt(y)} plates / shell in (need ≥ 0.59)`), L("C = S/(2 − 1/k): k = 3 → 0,6S; k = 2 → ⅔S; k = 1 → S (vòng kín hoàn toàn).", "C = S/(2 − 1/k): k = 3 → 0.6S; k = 2 → ⅔S; k = 1 → S (a perfect loop).")],
+            };
+        },
+    },
+    refs: [],
+    ...NO_TEXT,
+};
+const L17_DUMP = [...route([[2, 7], [9, 7]]), machine(10, 7, 0, RECIPE.CRACK), ...l17Plates, ...route([[10, 8], [10, 11], [24, 11]], 0)];
+/** vòng: mảnh (10,8) ↓ → (10,10) ← → máy tái chế (8,10) hướng Bắc → vỏ ↑ nạp cạnh vào băng vỏ (8,7); nước: bơm (8,14) ↑ ống (8,11…13) */
+const L17_LOOP = [
+    ...route([[2, 7], [9, 7]]),
+    machine(10, 7, 0, RECIPE.CRACK),
+    ...l17Plates,
+    ...route([[10, 8], [10, 10], [9, 10]], 2),
+    machine(8, 10, 3, RECIPE.RECYCLE),
+    ...route([[8, 9], [8, 8]], 3),
+    pump(8, 14, 3),
+    ...pipeRoute([[8, 13], [8, 11]]),
+];
+L17.refs = [
+    { id: "dump", name: L("Đổ mảnh ra bến thải", "Dump shards at the waste dock"), layout: L17_DUMP, expect: { waste: 10, cost: 55, foot: 44 } },
+    { id: "loop", name: L("Khép vòng về máy tách", "Close the loop into the cracker"), layout: L17_LOOP, expect: { waste: 0, cost: 64, foot: 37 } },
+    {
+        id: "two",
+        name: L("Máy tách thứ hai cho vỏ tái chế", "A second cracker for recycled shells"),
+        layout: [
+            ...route([[2, 7], [9, 7]]),
+            machine(10, 7, 0, RECIPE.CRACK),
+            ...l17Plates,
+            ...route([[10, 8], [10, 9]], 1),
+            machine(10, 10, 0, RECIPE.RECYCLE),
+            belt(11, 10, 0),
+            machine(12, 10, 0, RECIPE.CRACK),
+            ...route([[13, 10], [20, 10], [20, 8]], 3),
+            ...route([[12, 11], [10, 11]], 3),
+            pump(9, 14, 3),
+            ...pipeRoute([[9, 13], [9, 10]]),
+        ],
+        expect: { waste: 0, cost: 87, foot: 49 },
+    },
+];
+// ───────────── danh mục ─────────────
+export const LEVELS3 = [L13, L14, L15, L16, L17];
+export const ISLANDS3 = [
+    { id: "damvong", name: L("Đầm Vọng Triều", "Echo Tide Lagoon"), levels: ["tidetank", "clinic"] },
+    { id: "caonguyen", name: L("Cao nguyên Gốm", "Kiln Highlands"), levels: ["heatloop", "batch"] },
+    { id: "dautich", name: L("Bãi Dấu Tích", "Salvage Flats"), levels: ["coproduct"] },
+];
+
 // ─────────── lib/world/factory/levels2.ts ───────────
 /**
  * Quần đảo Mạch Nguồn — màn 4–12 (giai đoạn 1, bộ luật 2). Đặc tả: docs/ai-reviews/factory-map/RESEARCH_PHASE1_CODEX.md §2,
@@ -5533,16 +7160,17 @@ export function beltPath(ax, ay, bx, by, lastDir) {
 
 
 
+
 // ───────────── tiện ích ─────────────
-const SEC = TPS;
+// (trùng hệt levels3.ts) const SEC = TPS;
 // (trùng hệt levels.ts) const per = (perMin) => perMin * 60;
 // (trùng hệt levels.ts) const fmt = (v) => (Math.round(v * 10) / 10).toString();
-const fmtVi = (v) => fmt(v).replace(".", ",");
-const L = (vi, en) => ({ vi, en });
+// (trùng hệt levels3.ts) const fmtVi = (v) => fmt(v).replace(".", ",");
+// (trùng hệt levels3.ts) const L = (vi, en) => ({ vi, en });
 const lockBelt = (x, y, dir) => ({ kind: KIND.BELT, x, y, dir, locked: true });
 const lockLine = (cmds) => cmds.map((c) => (c.k === "place" ? { kind: c.kind, x: c.x, y: c.y, dir: c.dir, locked: true } : null));
-const opt = (...ids) => ids.map((id) => ({ id, label: id }));
-const NO_TEXT = { explain: L("", ""), star3: L("", "") };
+// (trùng hệt levels3.ts) const opt = (...ids) => ids.map((id) => ({ id, label: id }));
+// (trùng hệt levels3.ts) const NO_TEXT = { explain: L("", ""), star3: L("", "") };
 /** lựa chọn gần số đo nhất (số) */
 export function nearestOpt(options, v) {
     let best = options[0].id;
@@ -5613,6 +7241,7 @@ export function withMod(spec, mod) {
         terrain: [...(spec.terrain ?? []), ...(mod.terrain ?? [])],
         scheds: mod.scheds ?? spec.scheds,
         script: mod.script ?? spec.script,
+        tide: mod.tide ?? spec.tide,
         pre: [...spec.pre, ...(mod.pre ?? [])],
         tools: (mod.tools ? [...new Set([...spec.tools, ...mod.tools])] : spec.tools).filter((t) => !mod.ban?.includes(t)),
         limits: { ...(spec.limits ?? {}), ...(mod.limits ?? {}) },
@@ -5686,6 +7315,31 @@ export function validateLayout(spec, layout, mod) {
                     return `tool:${t ?? "machine"}`;
                 break;
             }
+            // ── bộ luật 3 ──
+            case KIND.PIPE:
+                if (!tools.has("pipe") || p0 || p1)
+                    return "tool:pipe";
+                break;
+            case KIND.PUMP:
+                if (!tools.has("pump") || p0 || p1)
+                    return "tool:pump";
+                break;
+            case KIND.TANK:
+                if (!tools.has("tank") || p0 !== TANK_CAP)
+                    return "tool:tank";
+                break;
+            case KIND.VALVE:
+                if (!tools.has("valve") || p0 || p1 < 0 || p1 > 100)
+                    return "tool:valve";
+                break;
+            case KIND.SENSOR:
+                if (!tools.has("sensor") || p0 < 0 || p0 > 4 || p1 < 0 || p1 > 100000)
+                    return "tool:sensor";
+                break;
+            case KIND.GATE:
+                if (!tools.has("gate") || p0 < 0 || p0 > 5 || p1 < 0 || p1 > 1000)
+                    return "tool:gate";
+                break;
             default:
                 return `kind:${c.kind}`;
         }
@@ -5765,6 +7419,15 @@ export function axisValue(spec, axis, c) {
             return countLayout(c.layout, KIND.INSERTER);
         case "robust":
             return c.scen?.length ? Math.min(...c.scen.map((s) => s.min)) : null;
+        case "tanks":
+            return countLayout(c.layout, KIND.TANK);
+        case "waste": {
+            // bến thải (nhãn 9): món / phút đổ bỏ
+            const w = g.sinks.find((s) => s.label === 9);
+            return w ? w.minPerMin : 0;
+        }
+        case "logic":
+            return countLayout(c.layout, KIND.SENSOR) + countLayout(c.layout, KIND.GATE);
     }
 }
 /** trục: tên, đơn vị, hướng tốt (1 = càng cao càng tốt) */
@@ -5784,8 +7447,11 @@ export const AXES = {
     poles: { name: L("Số cột", "Poles"), unit: L("", ""), better: -1 },
     inserters: { name: L("Số tay gắp", "Inserters"), unit: L("", ""), better: -1 },
     robust: { name: L("Ca xấu nhất", "Worst case"), unit: L("/phút", "/min"), better: 1 },
+    tanks: { name: L("Số bể", "Tanks"), unit: L("", ""), better: -1 },
+    waste: { name: L("Đổ bỏ", "Wasted"), unit: L("/phút", "/min"), better: -1, term: L("Món / phút đổ vào bến thải", "Items / min dumped at the waste dock") },
+    logic: { name: L("Ô mạch logic", "Logic blocks"), unit: L("", ""), better: -1 },
 };
-export const AXIS_ORDER = ["rate", "robust", "cost", "foot", "tFirst", "p95", "stock", "missed", "inserters", "poles", "newW", "load", "jPerItem", "idle"];
+export const AXIS_ORDER = ["rate", "robust", "cost", "foot", "tFirst", "p95", "stock", "missed", "inserters", "poles", "newW", "load", "jPerItem", "idle", "tanks", "waste", "logic"];
 // ═════════════════════════ MÀN 4 · Nhịp Qua Khe ═════════════════════════
 const L4_SRC = [1, 8];
 /** ngân sách vật tư của biến thể sâu màn 4 (chia đều ba ngả với bộ chia sát vách: 55) */
@@ -7272,17 +8938,22 @@ const L12 = {
 };
 // ───────────── danh mục ─────────────
 export const LEVELS2 = [L4, L5, L6, L7, L8, L9, L10, L11, L12];
-export const LEVEL2_BY_ID = Object.fromEntries(LEVELS2.map((l) => [l.id, l]));
-/** mọi màn (giai đoạn 0 + 1) theo id */
-export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS.filter((l) => l.n === 0)];
+/** màn 13–24 (giai đoạn 2 · B3, bộ luật 3) — CHỈ nạp qua đây (levels3.ts dùng hàm của tệp này lúc chạy, không lúc nạp) */
+
+export const LEVEL2_BY_ID = Object.fromEntries([...LEVELS2, ...LEVELS3].map((l) => [l.id, l]));
+/** mọi màn (giai đoạn 0 + 1 + 2) theo id */
+export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS.filter((l) => l.n === 0)];
 export const ALL_BY_ID = Object.fromEntries(ALL_LEVELS.map((l) => [l.id, l]));
 /** thứ tự chơi 1–12 */
 export const ORDER = ALL_LEVELS.filter((l) => l.n > 0).map((l) => l.id);
 export const ISLANDS = [
     { id: "binhluu", name: L("Bến Bình Lưu", "Binh Luu Wharf"), levels: ["first", "split", "rhythm", "slots", "sort", "priority", "night"] },
     { id: "bacda", name: L("Eo Bậc Đá", "Stepstone Strait"), levels: ["shoulder", "wires", "brownout", "membrane", "seaways"] },
+    ...ISLANDS3,
 ];
 export const isLevel2 = (s) => !!s && s.ruleset === 2 && "gradeOpts" in s;
+// màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
+bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt });
 
 // ─────────── lib/world/factory/canon.ts ───────────
 /**
@@ -8477,7 +10148,8 @@ export function sanitizeCmd(spec, W, H, raw, depth = 0) {
                 return { err: "ruleset" };
             if (o.p0 !== undefined && !isInt(o.p0, 0, 7))
                 return { err: "form" };
-            if (o.p1 !== undefined && !isInt(o.p1, 0, 4 * ITEM_COUNT))
+            // bộ luật 3: ngưỡng cảm biến / van tới 100 000 (lõi kiểm miền thật theo loại)
+            if (o.p1 !== undefined && !isInt(o.p1, 0, Math.max(4 * ITEM_COUNT, 100000)))
                 return { err: "form" };
             const c = { k: "config", x, y };
             if (o.p0 !== undefined)

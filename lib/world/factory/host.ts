@@ -9,6 +9,7 @@
 import { INS_ST, ITEM_COUNT, KIND, LAT_MAX, N_REASON, POWER_Q, REASON, RECIPES, TPS, isPairKind } from "./defs";
 import { LEVEL_BY_ID, Measurer, makeSim, type LevelSpec, type Measurement } from "./levels";
 import { ALL_BY_ID, LEVEL2_BY_ID, buildSim, isLevel2, modOf, runContract, type Mode, type RunResult } from "./levels2";
+import { rs3Stats } from "./rs3";
 import { layoutCommands } from "./grading";
 import { FactorySim, type CmdResult, type Command } from "./sim";
 import { makeStressSim, type StressOpts } from "./stress";
@@ -157,6 +158,8 @@ export interface StatsMsg {
   powerW?: number;
   mach?: Float32Array;
   sinkx?: Float64Array;
+  /** bộ luật 3 (B3): mực triều + [id, a, b, c] mỗi ống / bể / bơm / van / cảm biến / cổng (rs3.ts rs3Stats) */
+  rs3?: { tide: number; ent: number[] };
 }
 export type FromHost =
   | LayoutMsg
@@ -863,6 +866,7 @@ export class SimHost {
       const x = this.stats2();
       Object.assign(msg, x);
       for (const a of [x.ins, x.power, x.mach, x.sinkx]) transfer.push(a.buffer);
+      if (sim.x3) msg.rs3 = rs3Stats(sim);
     }
     this.post(msg, transfer);
     if (this.world) this.post(this.world.stats());

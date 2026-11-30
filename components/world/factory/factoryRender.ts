@@ -92,6 +92,10 @@ export function famOf(e: MirrorEnt): FamKey | null {
     case KIND.SOURCE:
       return e.p0 === ITEM.SAND ? "sandSrc" : "crateSrc";
     case KIND.MACHINE:
+      // B3 (bộ luật 3): chưa có mẫu riêng — mượn mẫu gần nhất (lò nung ← máy dán, giàn phơi ← máy lắp, buồng sấy ← lò ép, lò đốt / tái chế ← máy tách)
+      if (e.p0 === RECIPE.KILN) return "fuser";
+      if (e.p0 === RECIPE.DRY_AIR) return "assemble";
+      if (e.p0 === RECIPE.BURNER || e.p0 === RECIPE.RECYCLE) return "crack";
       return e.p0 === RECIPE.ASSEMBLE ? "assemble" : e.p0 === RECIPE.SEAL ? "fuser" : e.p0 === RECIPE.CRACK ? "crack" : "press";
     case KIND.SPLIT:
       return "split";

@@ -13,7 +13,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { DX, DY, INS, INS_REACH, ITEMS, KIND, POLE_LINK, POLE_SUPPLY, opposite } from "@/lib/world/factory/defs";
+import { DX, DY, INS, INS_REACH, ITEM, ITEMS, KIND, POLE_LINK, POLE_SUPPLY, isRs3Kind, opposite } from "@/lib/world/factory/defs";
 import { lastDevice } from "@/lib/world/prefs";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { Label3D } from "../../ui/Labels";
@@ -116,7 +116,7 @@ function FallbackEnts() {
   const ents = useMemo(() => {
     const out: MirrorEnt[] = [];
     // chỉ vẽ loại mà bộ vẽ lô của cảnh CHƯA có họ hình (famOf → null) — tránh vẽ chồng khi họ GLB đã nối
-    for (const e of live.grid.values()) if ((e.kind === KIND.INSERTER || e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE || e.kind === KIND.POLE || e.kind === KIND.GEN) && !famOf(e)) out.push(e);
+    for (const e of live.grid.values()) if ((e.kind === KIND.INSERTER || e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE || e.kind === KIND.POLE || e.kind === KIND.GEN || isRs3Kind(e.kind)) && !famOf(e)) out.push(e);
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- live.grid đổi tại chỗ theo rev
   }, [rev]);
@@ -140,6 +140,7 @@ function Ent({ e }: { e: MirrorEnt }) {
 }
 function EntBody({ e, x, z }: { e: MirrorEnt; x: number; z: number }) {
   if (e.kind === KIND.INSERTER) return <Inserter e={e} x={x} z={z} />;
+  if (isRs3Kind(e.kind)) return <Rs3Body e={e} x={x} z={z} />;
   if (e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) {
     const exit = e.p0 === 1;
     const len = e.p2 ?? 0;
@@ -208,6 +209,111 @@ function toonCache(c: string) {
   let m = tcache.get(c);
   if (!m) tcache.set(c, (m = toon(c)));
   return m;
+}
+
+// ───────────── B3 · bộ luật 3: hình thủ tục (chưa có mẫu Blender — đợt mỹ thuật sau) ─────────────
+
+const FLUID_COL: Record<number, string> = { [ITEM.WATER]: "#4aa8ff", [ITEM.HEAT]: "#ff8a4a" };
+const R3MAT = {
+  pipe: toon("#9aa7b4"),
+  tankWall: new THREE.MeshToonMaterial({ color: "#c9d3dc", gradientMap: toonGradient(), transparent: true, opacity: 0.55 }),
+  pump: toon("#4f6f7f"),
+  valve: toon("#c0563f"),
+  logic: toon("#2f3442"),
+};
+const R3GEO = {
+  node: new THREE.CylinderGeometry(0.17, 0.17, 0.34, 10).translate(0, 0.28, 0),
+  stub: new THREE.CylinderGeometry(0.11, 0.11, 0.5, 8).rotateZ(Math.PI / 2).translate(0.25, 0.28, 0),
+  tank: new THREE.CylinderGeometry(0.42, 0.42, 0.9, 16).translate(0, 0.45, 0),
+  fill: new THREE.CylinderGeometry(0.38, 0.38, 1, 16).translate(0, 0.5, 0),
+  pumpBody: new THREE.BoxGeometry(0.6, 0.42, 0.7).translate(0, 0.21, 0),
+  valveWheel: new THREE.TorusGeometry(0.2, 0.05, 6, 14).rotateX(Math.PI / 2).translate(0, 0.62, 0),
+  chip: new THREE.BoxGeometry(0.66, 0.16, 0.66).translate(0, 0.08, 0),
+  lamp: new THREE.SphereGeometry(0.13, 10, 8).translate(0, 0.3, 0),
+};
+/** ô kề có nối lưu chất (ống / bể / bơm / van / máy / bến lưu chất) — vẽ nhánh ống */
+function pipeLinks(e: MirrorEnt): number[] {
+  const out: number[] = [];
+  for (let d = 0; d < 4; d++) {
+    const n = live.grid.get((e.y + DY[d]) * live.W + e.x + DX[d]);
+    if (!n || e.x + DX[d] < 0 || e.x + DX[d] >= live.W) continue;
+    if (n.kind === KIND.PIPE || n.kind === KIND.TANK || n.kind === KIND.MACHINE || n.kind === KIND.SINK) out.push(d);
+    else if ((n.kind === KIND.PUMP || n.kind === KIND.VALVE) && (n.dir === d || ((n.dir + 2) & 3) === d)) out.push(d);
+  }
+  return out;
+}
+/** [a, b, c] số liệu rs3 của thực thể (stats của Worker) */
+function r3(e: MirrorEnt): number[] | null {
+  const r = live.stats?.rs3?.ent;
+  if (!r) return null;
+  for (let i = 0; i < r.length; i += 4) if (r[i] === e.id) return [r[i + 1], r[i + 2], r[i + 3]];
+  return null;
+}
+function Rs3Body({ e, x, z }: { e: MirrorEnt; x: number; z: number }) {
+  const fill = useRef<THREE.Mesh>(null);
+  const lamp = useRef<THREE.Mesh>(null);
+  const fillMat = useMemo(() => toon("#4aa8ff"), []);
+  const lampMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#3a3f4c" }), []);
+  useEffect(
+    () => () => {
+      fillMat.dispose();
+      lampMat.dispose();
+    },
+    [fillMat, lampMat],
+  );
+  useFrame(() => {
+    const s = r3(e);
+    if (fill.current && s) {
+      // mức mạng (thể tích / sức chứa) → chiều cao cột lưu chất trong bể / ống; màu theo lưu chất
+      const lv = s[1] > 0 ? s[0] / s[1] : 0;
+      fill.current.scale.y = Math.max(0.02, lv) * (e.kind === KIND.TANK ? 0.86 : 0.3);
+      fill.current.visible = lv > 0.005;
+      fillMat.color.set(FLUID_COL[s[2]] ?? "#4aa8ff");
+    }
+    if (lamp.current && s) {
+      // logic: đèn 1 = xanh, 0 = tối; bơm / van: chảy = xanh, tắt bởi mạch = đỏ, chờ = tối (đèn đứng, không nháy)
+      const on = e.kind === KIND.PUMP || e.kind === KIND.VALVE ? (s[1] === 0 ? -1 : s[0] > 0 ? 1 : 0) : s[0] ? 1 : 0;
+      lampMat.color.set(on > 0 ? "#5cf08f" : on < 0 ? "#ff5d5d" : "#3a3f4c");
+    }
+  });
+  if (e.kind === KIND.PIPE)
+    return (
+      <group position={[x, 0, z]}>
+        <mesh geometry={R3GEO.node} material={R3MAT.pipe} />
+        {pipeLinks(e).map((d) => (
+          <mesh key={d} geometry={R3GEO.stub} material={R3MAT.pipe} rotation={[0, -Math.atan2(DY[d], DX[d]), 0]} />
+        ))}
+        <mesh ref={fill} geometry={R3GEO.fill} material={fillMat} position={[0, 0.12, 0]} scale={[0.4, 0.02, 0.4]} />
+      </group>
+    );
+  if (e.kind === KIND.TANK)
+    return (
+      <group position={[x, 0, z]}>
+        <mesh ref={fill} geometry={R3GEO.fill} material={fillMat} scale={[1, 0.02, 1]} />
+        <mesh geometry={R3GEO.tank} material={R3MAT.tankWall} />
+      </group>
+    );
+  if (e.kind === KIND.PUMP || e.kind === KIND.VALVE)
+    return (
+      <group position={[x, 0, z]}>
+        <group rotation={[0, yawOf(e.dir), 0]}>
+          <mesh geometry={e.kind === KIND.PUMP ? R3GEO.pumpBody : R3GEO.node} material={e.kind === KIND.PUMP ? R3MAT.pump : R3MAT.pipe} />
+          {e.kind === KIND.VALVE && <mesh geometry={R3GEO.valveWheel} material={R3MAT.valve} />}
+          <mesh geometry={GEO.arrow} material={MAT.stripe} />
+        </group>
+        <mesh ref={lamp} geometry={R3GEO.lamp} material={lampMat} position={[0, 0.3, 0]} />
+      </group>
+    );
+  // cảm biến / cổng: tấm mạch + đèn trạng thái + mũi tên đầu ra
+  return (
+    <group position={[x, 0, z]}>
+      <group rotation={[0, yawOf(e.dir), 0]}>
+        <mesh geometry={R3GEO.chip} material={R3MAT.logic} />
+        <mesh geometry={GEO.arrow} material={e.kind === KIND.SENSOR ? MAT.arm[1] : MAT.stripe} position={[0, -0.3, 0]} />
+      </group>
+      <mesh ref={lamp} geometry={R3GEO.lamp} material={lampMat} />
+    </group>
+  );
 }
 
 function Gen({ e, x, z }: { e: MirrorEnt; x: number; z: number }) {

@@ -50,8 +50,17 @@ import {
   Zap,
   ShieldHalf,
   AudioLines,
+  Droplet,
+  Cylinder,
+  Flame,
+  Recycle,
+  Cpu,
+  Fan,
+  Heater,
+  ToggleRight,
 } from "lucide-react";
-import { INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, RECIPES, REASON, SPLIT_MODE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
+import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
+import { RS3_STAT_STRIDE } from "@/lib/world/factory/rs3";
 import { CHALLENGES, LEVEL_BY_ID, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
 import { AXES, AXIS_ORDER, ISLANDS, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
@@ -142,6 +151,18 @@ const TOOL_META: Record<Tool, { icon: typeof Hand; vi: string; en: string }> = {
   drill: { icon: Pickaxe, vi: "Khoan", en: "Drill" },
   stab: { icon: ShieldHalf, vi: "Tháp ổn định 30 xu", en: "Stabilizer 30 cr" },
   silencer: { icon: AudioLines, vi: "Lọc nhiễu 20 xu", en: "Silencer 20 cr" },
+  // B3 · bộ luật 3
+  pipe: { icon: Droplet, vi: "Ống", en: "Pipe" },
+  pump: { icon: Fan, vi: "Bơm", en: "Pump" },
+  tank: { icon: Cylinder, vi: "Bể", en: "Tank" },
+  valve: { icon: Gauge, vi: "Van tràn", en: "Overflow valve" },
+  sensor: { icon: ToggleRight, vi: "Cảm biến", en: "Sensor" },
+  gate: { icon: Cpu, vi: "Cổng logic", en: "Logic gate" },
+  kiln: { icon: Flame, vi: "Lò nung", en: "Kiln" },
+  dryAir: { icon: Wind, vi: "Giàn phơi", en: "Air rack" },
+  dryHot: { icon: Heater, vi: "Buồng sấy", en: "Heat dryer" },
+  burner: { icon: Flame, vi: "Lò đốt mảnh", en: "Shard burner" },
+  recycle: { icon: Recycle, vi: "Tái chế", en: "Recycler" },
   remove: { icon: Eraser, vi: "Gỡ", en: "Remove" },
 };
 /** nhóm công cụ: nhóm nhiều biến thể mở dải chọn phía trên thanh */
@@ -157,6 +178,10 @@ const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   { id: "seal", tools: ["seal"] },
   { id: "crack", tools: ["crack"] },
   { id: "chest", tools: ["chest"] },
+  // B3 · bộ luật 3
+  { id: "fluid", tools: ["pipe", "pump", "tank", "valve"], vi: "Lưu chất", en: "Fluids" },
+  { id: "logic", tools: ["sensor", "gate"], vi: "Mạch", en: "Logic" },
+  { id: "heat", tools: ["dryAir", "dryHot", "burner", "kiln", "recycle"], vi: "Lò & sấy", en: "Kiln & dry" },
 ];
 /** sandbox thế giới mở: thêm máy khoan, gộp máy (điện thoại: gộp thêm để 7 nút vừa 360 px, nút ≥ 44 px) */
 const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
@@ -1083,6 +1108,14 @@ function BpHint({ T }: { T: Tx }) {
   );
 }
 
+/** số liệu bộ luật 3 của thực thể id (từ `stats.rs3`): [a, b, c] — xem rs3Stats */
+function rs3Of(id: number): [number, number, number] | null {
+  const r = live.stats?.rs3?.ent;
+  if (!r) return null;
+  for (let i = 0; i < r.length; i += RS3_STAT_STRIDE) if (r[i] === id) return [r[i + 1], r[i + 2], r[i + 3]];
+  return null;
+}
+
 /** C: đổi cấu hình không cần chuột (tay cầm): bộ chia đang chọn / tay lọc đang chọn / món lọc của công cụ tay lọc. Trả true nếu đã đổi */
 function cycleConfig(): boolean {
   const s = useFactory.getState();
@@ -1090,6 +1123,20 @@ function cycleConfig(): boolean {
   const l2 = toolCfgOf(spec);
   const items = l2?.filterItems ?? [ITEM.SAND, ITEM.CRATE];
   const sel = s.selected !== null ? live.byId.get(s.selected) : undefined;
+  // B3: cổng → phép kế; cảm biến → đại lượng kế; van → ngưỡng +10 %
+  if (sel && !sel.locked && sel.kind === KIND.GATE) {
+    const op = (sel.p0 + 1) % 6;
+    configAt(sel.x, sel.y, op, op === GATE.COUNT ? Math.max(1, sel.p1 || 4) : 0);
+    return true;
+  }
+  if (sel && !sel.locked && sel.kind === KIND.SENSOR) {
+    configAt(sel.x, sel.y, (sel.p0 + 1) % 5, undefined);
+    return true;
+  }
+  if (sel && !sel.locked && sel.kind === KIND.VALVE) {
+    configAt(sel.x, sel.y, undefined, (sel.p1 + 10) % 110);
+    return true;
+  }
   if (sel && !sel.locked && sel.kind === KIND.SPLIT && (l2?.splitModes.length ?? 0) > 1) {
     // luân phiên → ưu tiên trái → trước → phải → luân phiên
     const st = sel.p0 === SPLIT_MODE.PRIORITY ? sel.p1 + 1 : 0;
@@ -1954,13 +2001,16 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
   let actions: ReactNode = null;
   const stats = live.stats;
   if (stats) for (let i = 0; i < stats.util.length; i += 2) if (stats.util[i] === id) util = stats.util[i + 1];
+  const r3 = rs3Of(id);
   if (e.kind === KIND.MACHINE) {
     const r = RECIPES[e.p0];
     name = r.name[lang];
-    const ins = r.inputs.map(([it, k]) => `${k} ${ITEMS[it].name[lang]}`).join(" + ");
+    const ins = [...r.inputs.map(([it, k]) => `${k} ${ITEMS[it].name[lang]}`), ...(r.fin ? [`${r.fin[1]} ${ITEMS[r.fin[0]].name[lang]}`] : [])].join(" + ");
     const s = (e.rate ?? POWER_Q) / POWER_Q;
     const base = r.ticks / 20;
-    detail = `${ins} → ${ITEMS[r.out].name[lang]} · ${fmtN(base, lang)} s = ${recipePerMin(r)}/${T("phút", "min")}`;
+    const outs = [...(r.outN ? [`${r.outN} ${ITEMS[r.out]?.name[lang] ?? ""}`] : []), ...(r.out2 ? [`${r.out2N ?? 1} ${ITEMS[r.out2].name[lang]} (${T("phải", "right")})`] : []), ...(r.fout ? [`${r.fout[1]} ${ITEMS[r.fout[0]].name[lang]} (${T("xả trái", "left exhaust")})`] : [])].join(" + ");
+    detail = `${ins} → ${outs} · ${fmtN(base, lang)} s${r.outN ? ` = ${recipePerMin(r)}/${T("phút", "min")}` : ""}`;
+    if (r.preheat) detail += T(` · lò nguội (rảnh > ${(r.cool ?? 0) / 20} s): +${r.preheat / 20} s, +${r.preheatFin ?? 0} khí nóng`, ` · cold kiln (idle > ${(r.cool ?? 0) / 20} s): +${r.preheat / 20} s, +${r.preheatFin ?? 0} hot air`);
     if (l2?.gridPower) {
       const comp = e.comp ?? -1;
       const pw = stats?.power;
@@ -2043,6 +2093,55 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
           ))}
         </div>
       );
+  } else if (e.kind === KIND.PIPE || e.kind === KIND.TANK) {
+    name = e.kind === KIND.PIPE ? T("Ống", "Pipe") : T("Bể chứa", "Tank");
+    const [vol, cap, fl] = r3 ?? [0, 0, 0];
+    detail = T(`Mạng ống = một bể chung: ${Math.round(vol)} / ${Math.round(cap)} (${cap ? Math.round((100 * vol) / cap) : 0} %)${fl ? ` · ${ITEMS[fl]?.name.vi}` : " · rỗng"}`, `The network is one shared tank: ${Math.round(vol)} / ${Math.round(cap)} (${cap ? Math.round((100 * vol) / cap) : 0} %)${fl ? ` · ${ITEMS[fl]?.name.en}` : " · empty"}`);
+    if (e.kind === KIND.TANK) detail += ` · ${T("bể", "tank")} ${e.p0}`;
+  } else if (e.kind === KIND.PUMP || e.kind === KIND.VALVE) {
+    const [moved, ctl] = r3 ?? [0, -1];
+    name = e.kind === KIND.PUMP ? T("Bơm", "Pump") : T("Van tràn", "Overflow valve");
+    detail =
+      e.kind === KIND.PUMP
+        ? T(`Hút ô SAU (mạng ống, hoặc nước = cửa lấy theo triều), đẩy ô TRƯỚC · tối đa ${PUMP_RATE * 1200} / phút · đang ${Math.round(moved * 1200)} / phút`, `Draws from BEHIND (pipe network, or water = tidal intake), pushes AHEAD · max ${PUMP_RATE * 1200} / min · now ${Math.round(moved * 1200)} / min`)
+        : T(`Chỉ cho qua phần mạng sau VƯỢT ${e.p1} % · tối đa ${VALVE_RATE * 1200} / phút · đang ${Math.round(moved * 1200)} / phút`, `Passes only what the back network holds ABOVE ${e.p1} % · max ${VALVE_RATE * 1200} / min · now ${Math.round(moved * 1200)} / min`);
+    if (ctl >= 0) detail += ctl ? T(" · mạch: BẬT", " · circuit: ON") : T(" · mạch: TẮT", " · circuit: OFF");
+    pill = ctl === 0 ? { t: T("Tắt", "Off"), c: "s0" } : moved > 0 ? { t: T("Đang chảy", "Flowing"), c: "s1" } : { t: T("Chờ", "Idle"), c: "s0" };
+    if (e.kind === KIND.VALVE && !e.locked)
+      actions = (
+        <div className="w-fc__cfg" role="group" aria-label={T("Ngưỡng van", "Valve threshold")}>
+          {[20, 50, 80, 90].map((p) => (
+            <button key={p} type="button" className={`w-fc__chip ${e.p1 === p ? "is-on" : ""}`} onClick={() => configAt(e.x, e.y, undefined, p)}>
+              {p} %
+            </button>
+          ))}
+        </div>
+      );
+  } else if (e.kind === KIND.SENSOR || e.kind === KIND.GATE) {
+    const out = r3?.[0] ?? 0;
+    pill = out ? { t: "1", c: "s1" } : { t: "0", c: "s0" };
+    if (e.kind === KIND.SENSOR) {
+      const q = [T("mức ≥", "level ≥"), T("tồn ≥", "stock ≥"), T("món trên băng ≥", "items on belt ≥"), T("triều ≥", "tide ≥"), T("gom mẻ ≥", "batch ≥")][e.p0] ?? "?";
+      name = T("Cảm biến", "Sensor");
+      detail = T(`Đọc ô SAU, xuất ra ô TRƯỚC: ${q} ${e.p1}${e.p0 === SENSE.LEVEL ? " %" : ""}${e.p0 === SENSE.BATCH ? " (bật rồi giữ tới khi rỗng)" : ""}`, `Reads the tile BEHIND, outputs AHEAD: ${q} ${e.p1}${e.p0 === SENSE.LEVEL ? " %" : ""}${e.p0 === SENSE.BATCH ? " (latches on until empty)" : ""}`);
+      if (!e.locked)
+        actions = (
+          <div className="w-fc__cfg" role="group" aria-label={T("Ngưỡng", "Threshold")}>
+            {(e.p0 === SENSE.LEVEL ? [20, 45, 80, 95] : e.p0 === SENSE.TIDE ? [1, 2, 3] : [1, 4, 8, 12]).map((p) => (
+              <button key={p} type="button" className={`w-fc__chip ${e.p1 === p ? "is-on" : ""}`} onClick={() => configAt(e.x, e.y, undefined, p)}>
+                {p}
+              </button>
+            ))}
+          </div>
+        );
+    } else {
+      name = `${T("Cổng", "Gate")} ${["AND", "OR", "NOT", "XOR", T("CHỐT", "LATCH"), T("ĐẾM", "COUNT")][e.p0] ?? "?"}`;
+      detail = T(
+        "Nhận tín hiệu từ ô logic trỏ vào (chốt: trái / sau = đặt, phải = xoá), xuất ra ô trước — điều khiển bơm / van / bộ chia (1 trái · 0 phải) / tay gắp. Mỗi cổng trễ 1 nhịp. C = đổi phép.",
+        "Takes signals from logic tiles pointing in (latch: left / back = set, right = reset), outputs ahead — drives pumps / valves / splitters (1 left · 0 right) / inserters. One tick delay per gate. C = next op.",
+      );
+      if (e.p0 === GATE.COUNT) detail += T(` · xuất 1 mỗi ${e.p1} sườn lên`, ` · outputs 1 every ${e.p1} rising edges`);
+    }
   } else if (e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) {
     const len = e.p2 ?? 0;
     name = e.kind === KIND.TUNNEL ? T("Miệng hầm", "Tunnel mouth") : T("Miệng cầu", "Bridge head");

@@ -63,6 +63,30 @@ export function shareOut(total: number, parts: number[]): number[] {
   return out;
 }
 
+/**
+ * Chia CÔNG BẰNG theo thời gian: như `shareOut` nhưng mỗi bên mang phần lẻ (định điểm 1/65 536) sang tick sau → về lâu dài mỗi bên nhận
+ * ĐÚNG tỷ lệ (vd. 5 / tick chia 2 : 5 → 1,43 và 3,57 trung bình, không phải 1 và 4 mãi). `car` = mảng phần lẻ theo id thực thể.
+ */
+export function shareFair(total: number, parts: number[], ents: number[], car: Int32Array): number[] {
+  let sum = 0;
+  for (const p of parts) sum += p;
+  if (sum <= total) return parts.slice();
+  const S = 65536;
+  const want = parts.map((p, i) => Math.floor((total * p * S) / sum) + car[ents[i]]);
+  const out = want.map((w, i) => Math.min(parts[i], Math.floor(w / S)));
+  let over = out.reduce((a, b) => a + b, 0) - total;
+  // vượt tổng (phần lẻ dồn) → bớt ở bên có phần lẻ còn lại nhỏ nhất (hoà → id lớn)
+  while (over > 0) {
+    let j = -1;
+    for (let i = 0; i < out.length; i++) if (out[i] > 0 && (j < 0 || want[i] - out[i] * S < want[j] - out[j] * S)) j = i;
+    if (j < 0) break;
+    out[j]--;
+    over--;
+  }
+  out.forEach((o, i) => (car[ents[i]] = Math.max(0, Math.min(S - 1, want[i] - o * S))));
+  return out;
+}
+
 export interface Rs3Snap {
   tide: Tide | null;
   /** [id, thể tích, món] của ô ống / bể có lưu chất */
@@ -71,6 +95,8 @@ export interface Rs3Snap {
   le: number[];
   /** [id, đầu ra, trạng thái] của ô logic */
   lg: number[];
+  /** [id, phần lẻ lấy, phần lẻ đổ] (chia công bằng) */
+  car?: number[];
   /** lưu chất đã vào (cửa lấy + máy thải) / đã ra (bến + máy dùng) / mất (gỡ ống, trộn lẫn) / xả ra trời */
   cnt: [number, number, number, number];
 }
@@ -100,6 +126,9 @@ export class Rs3 {
   /** đã chuyển qua từng bơm / van ở tick gần nhất + cộng dồn (số liệu UI / chấm) */
   moved: Int32Array = new Int32Array(64);
   movedSum: Int32Array = new Int32Array(64);
+  /** phần lẻ mang sang tick sau khi chia theo tỷ lệ: phía LẤY (bơm / van từ mạng nguồn, bến từ mạng kề) và phía ĐỔ (bơm vào mạng / bến) */
+  carT: Int32Array = new Int32Array(64);
+  carP: Int32Array = new Int32Array(64);
 
   ensure(n: number) {
     this.fv = grow32(this.fv, n);
@@ -111,6 +140,8 @@ export class Rs3 {
     this.netOf = grow32(this.netOf, n, -1);
     this.moved = grow32(this.moved, n);
     this.movedSum = grow32(this.movedSum, n);
+    this.carT = grow32(this.carT, n);
+    this.carP = grow32(this.carP, n);
   }
 
   /** mực triều ở tick t (không có lịch → 9: mọi cửa lấy luôn ngập) */
@@ -241,11 +272,12 @@ export function levelAt(sim: FactorySim, c: number): number {
 
 // ───────────── máy dùng / thải lưu chất (pha thực thể) ─────────────
 
-/** máy e bắt đầu mẻ cần `r.fin`: lấy NGUYÊN TỬ từ một mạng kề (thứ tự hướng 0..3) đủ lượng; không đủ → false + chờ */
-export function fluidTake(sim: FactorySim, e: number, r: Recipe): boolean {
+/** máy e bắt đầu mẻ cần `r.fin` (+ `extra` khi lò nguội): lấy NGUYÊN TỬ từ một mạng kề (thứ tự hướng 0..3) đủ lượng; thiếu → false + chờ */
+export function fluidTake(sim: FactorySim, e: number, r: Recipe, extra = 0): boolean {
   if (!r.fin) return true;
   const x = sim.x3!;
-  const [fl, q] = r.fin;
+  const fl = r.fin[0];
+  const q = r.fin[1] + extra;
   const c = sim.cellOf(e);
   for (let d = 0; d < 4; d++) {
     const n = netAtCell(sim, nbCell(sim, c, d));
@@ -261,24 +293,41 @@ export function fluidTake(sim: FactorySim, e: number, r: Recipe): boolean {
   x.waitF.add(e);
   return false;
 }
-/** máy e xong mẻ có `r.fout`: đẩy vào các mạng kề còn chỗ (thứ tự hướng), phần còn lại xả ra trời */
+/** mặt xả của máy (cổng `fout`): bên TRÁI theo hướng máy */
+export const exhaustDir = (dir: number) => (dir + 3) & 3;
+/**
+ * Máy CHỈ ra lưu chất (lò đốt) có BỘ ĐIỀU NHIỆT: chỉ bắt đầu mẻ khi mạng ở cổng xả DƯỚI NỬA sức chứa và còn đủ chỗ cho cả mẻ (không
+ * đốt nhiên liệu ra trời; nửa trên để dành cho khói thu hồi — thu hồi thật sự bớt nhiên liệu). Máy có thành phẩm (lò nung) xả tự do.
+ */
+export function fluidRoom(sim: FactorySim, e: number, r: Recipe): boolean {
+  if (!r.fout || r.outN > 0) return true;
+  const x = sim.x3!;
+  const n = netAtCell(sim, nbCell(sim, sim.cellOf(e), exhaustDir(sim.dir[e])));
+  if (n >= 0) {
+    const N = x.nets[n];
+    if ((N.vol === 0 || N.fl === r.fout[0]) && N.cap - N.vol >= r.fout[1] && N.vol * 2 < N.cap) return true;
+  }
+  x.waitF.add(e);
+  return false;
+}
+/** máy e xong mẻ có `r.fout`: đẩy vào mạng ống ở mặt xả (trái) nếu còn chỗ, phần còn lại xả ra trời */
 export function fluidPut(sim: FactorySim, e: number, r: Recipe) {
   if (!r.fout) return;
   const x = sim.x3!;
   const [fl, q] = r.fout;
   let left = q;
   x.fIn += q;
-  const c = sim.cellOf(e);
-  for (let d = 0; d < 4 && left > 0; d++) {
-    const n = netAtCell(sim, nbCell(sim, c, d));
-    if (n < 0) continue;
+  const n = netAtCell(sim, nbCell(sim, sim.cellOf(e), exhaustDir(sim.dir[e])));
+  if (n >= 0) {
     const N = x.nets[n];
-    if (N.vol > 0 && N.fl !== fl) continue;
-    const m = Math.min(left, N.cap - N.vol);
-    if (m <= 0) continue;
-    N.vol += m;
-    N.fl = fl;
-    left -= m;
+    if (N.vol === 0 || N.fl === fl) {
+      const m = Math.min(left, N.cap - N.vol);
+      if (m > 0) {
+        N.vol += m;
+        N.fl = fl;
+        left -= m;
+      }
+    }
   }
   x.fVent += left;
 }
@@ -318,6 +367,21 @@ function logicInputs(sim: FactorySim, e: number): [number, number][] {
   return out;
 }
 
+/** số món ở ô c: kho → số món; máy → thành phẩm chờ; ô băng → số món của đoạn chứa ô */
+function countAt(sim: FactorySim, c: number): number {
+  if (c < 0) return 0;
+  const f = entAtCell(sim, c);
+  if (f < 0) return 0;
+  const k = sim.kind[f];
+  if (k === KIND.CHEST) return sim.chestCount(f);
+  if (k === KIND.MACHINE) return sim.outN[f];
+  if (k === KIND.BELT) {
+    const s = sim.segOf[sim.at(c)];
+    return s >= 0 ? sim.rbCnt[s] : 0;
+  }
+  return 0;
+}
+
 function sensorValue(sim: FactorySim, x: Rs3, e: number): number {
   const c = sim.cellOf(e);
   const back = nbCell(sim, c, (sim.dir[e] + 2) & 3);
@@ -327,17 +391,13 @@ function sensorValue(sim: FactorySim, x: Rs3, e: number): number {
       const l = levelAt(sim, back);
       return l >= 0 && l >= thr ? 1 : 0;
     }
-    case SENSE.STOCK: {
-      const f = entAtCell(sim, back);
-      if (f < 0) return 0;
-      if (sim.kind[f] === KIND.CHEST) return sim.chestCount(f) >= thr ? 1 : 0;
-      if (sim.kind[f] === KIND.MACHINE) return sim.outN[f] >= thr ? 1 : 0;
-      return 0;
-    }
-    case SENSE.ITEM: {
-      if (back < 0) return 0;
-      const s = sim.segOf[sim.at(back)];
-      return s >= 0 && sim.rbCnt[s] >= Math.max(1, thr) ? 1 : 0;
+    case SENSE.STOCK:
+      return countAt(sim, back) >= thr ? 1 : 0;
+    case SENSE.ITEM:
+      return countAt(sim, back) >= Math.max(1, thr) ? 1 : 0;
+    case SENSE.BATCH: {
+      const v = countAt(sim, back);
+      return v >= Math.max(1, thr) ? 1 : v === 0 ? 0 : x.lv[e];
     }
     case SENSE.TIDE:
       return x.tideAt(sim.tick) >= thr ? 1 : 0;
@@ -443,8 +503,12 @@ function endOf(sim: FactorySim, x: Rs3, c: number, front: boolean): { n: number;
   return { n: -1, sink: -1, seaH: 0 };
 }
 
+/** nhu cầu còn lại của bến lưu chất trong tick này (p2 = nhu cầu / tick; 0 = không giới hạn) */
+const sinkRoom = (sim: FactorySim, e: number, recv: Map<number, number>) => (sim.p2[e] > 0 ? Math.max(0, sim.p2[e] - (recv.get(e) ?? 0)) : Infinity);
+
 function fluidPhase(sim: FactorySim, x: Rs3) {
   const tide = x.tideAt(sim.tick);
+  const recv = new Map<number, number>();
   interface Act {
     e: number;
     src: number;
@@ -492,7 +556,7 @@ function fluidPhase(sim: FactorySim, x: Rs3) {
     }
   }
   for (const [n, l] of bySrc) {
-    const s = shareOut(x.nets[n].vol, l.map((a) => a.req));
+    const s = shareFair(x.nets[n].vol, l.map((a) => a.req), l.map((a) => a.e), x.carT);
     l.forEach((a, i) => (a.g = s[i]));
   }
   // 2. mạng đích: chia chỗ theo tỷ lệ; khác lưu chất với mạng đích đang chứa → 0 (mạng rỗng nhận lưu chất của bơm id nhỏ nhất)
@@ -503,11 +567,23 @@ function fluidPhase(sim: FactorySim, x: Rs3) {
     l.push(a);
     byDst.set(a.dst, l);
   }
+  // bến có nhu cầu giới hạn: chia nhu cầu theo tỷ lệ giữa các bơm đổ thẳng vào
+  const bySink = new Map<number, Act[]>();
+  for (const a of acts)
+    if (a.dst === -3 && sim.p2[a.sink] > 0) {
+      const l = bySink.get(a.sink) ?? [];
+      l.push(a);
+      bySink.set(a.sink, l);
+    }
+  for (const [e, l] of bySink) {
+    const s = shareFair(sim.p2[e], l.map((a) => a.g), l.map((a) => a.e), x.carP);
+    l.forEach((a, i) => (a.g = s[i]));
+  }
   for (const [n, l] of byDst) {
     const N = x.nets[n];
     const fl = N.vol > 0 ? N.fl : l.find((a) => a.g > 0)?.fl ?? 0;
     for (const a of l) if (a.fl !== fl) a.g = 0;
-    const s = shareOut(Math.max(0, N.cap - N.vol), l.map((a) => a.g));
+    const s = shareFair(Math.max(0, N.cap - N.vol), l.map((a) => a.g), l.map((a) => a.e), x.carP);
     l.forEach((a, i) => (a.g = s[i]));
   }
   // 3. áp dụng (tổng ra ≤ V đầu pha, tổng vào ≤ chỗ đầu pha → 0 ≤ V ≤ sức chứa)
@@ -523,24 +599,39 @@ function fluidPhase(sim: FactorySim, x: Rs3) {
       const D = x.nets[a.dst];
       D.vol += a.g;
       D.fl = a.fl;
-    } else deliver(sim, x, a.sink, a.g);
+    } else {
+      deliver(sim, x, a.sink, a.g);
+      recv.set(a.sink, (recv.get(a.sink) ?? 0) + a.g);
+    }
     x.moved[a.e] = a.g;
     x.movedSum[a.e] += a.g;
   }
-  // 4. bến lưu chất hút cạn mạng kề cùng loại
+  // 4. bến lưu chất hút mạng kề cùng loại theo nhu cầu còn lại; nhiều bến chung một mạng thiếu nước → chia theo TỶ LỆ nhu cầu
+  const byNet = new Map<number, number[]>();
   for (let e = 0; e < sim.maxId; e++) {
     if (sim.kind[e] !== KIND.SINK || !isFluidItem(sim.p0[e])) continue;
     const c = sim.cellOf(e);
     for (let d = 0; d < 4; d++) {
       const n = netAtCell(sim, nbCell(sim, c, d));
       if (n < 0) continue;
-      const N = x.nets[n];
-      if (N.vol > 0 && N.fl === sim.p0[e]) {
-        deliver(sim, x, e, N.vol);
-        N.vol = 0;
-        N.fl = 0;
-      }
+      const l = byNet.get(n) ?? [];
+      if (!l.includes(e)) l.push(e);
+      byNet.set(n, l);
     }
+  }
+  for (const n of [...byNet.keys()].sort((a, b) => a - b)) {
+    const N = x.nets[n];
+    const l = byNet.get(n)!.filter((e) => N.vol > 0 && N.fl === sim.p0[e]);
+    if (!l.length) continue;
+    const req = l.map((e) => Math.min(N.vol, sinkRoom(sim, e, recv)));
+    const s = shareFair(N.vol, req, l, x.carT);
+    l.forEach((e, i) => {
+      if (s[i] <= 0) return;
+      deliver(sim, x, e, s[i]);
+      recv.set(e, (recv.get(e) ?? 0) + s[i]);
+      N.vol -= s[i];
+    });
+    if (N.vol === 0) N.fl = 0;
   }
 }
 
@@ -566,6 +657,8 @@ export function rs3Hash(sim: FactorySim, mix: (v: number) => void) {
     mix(x.lv[e]);
     mix(x.ls[e]);
     mix(x.ctl[e]);
+    mix(x.carT[e]);
+    mix(x.carP[e]);
   }
   mix(x.fIn);
   mix(x.fOut);
@@ -580,14 +673,16 @@ export function rs3Snap(sim: FactorySim): Rs3Snap {
   const fv: number[] = [];
   const le: number[] = [];
   const lg: number[] = [];
+  const car: number[] = [];
   for (let e = 0; e < sim.maxId; e++) {
     const k = sim.kind[e];
     if (!k) continue;
     if (x.fv[e]) fv.push(e, x.fv[e], x.ft[e]);
     if (k === KIND.MACHINE && x.lastEnd[e] >= 0) le.push(e, x.lastEnd[e]);
     if (isLogicKind(k) && (x.lv[e] || x.ls[e])) lg.push(e, x.lv[e], x.ls[e]);
+    if (x.carT[e] || x.carP[e]) car.push(e, x.carT[e], x.carP[e]);
   }
-  return { tide: x.tide ? { period: x.tide.period, levels: [...x.tide.levels] } : null, fv, le, lg, cnt: [x.fIn, x.fOut, x.fLost, x.fVent] };
+  return { tide: x.tide ? { period: x.tide.period, levels: [...x.tide.levels] } : null, fv, le, lg, car, cnt: [x.fIn, x.fOut, x.fLost, x.fVent] };
 }
 
 /** khôi phục SAU khi thực thể đã được dựng lại (ctl tính lại ở tick kế — lưu luôn để băm khớp) */
@@ -603,6 +698,11 @@ export function rs3Load(sim: FactorySim, s: Rs3Snap) {
     x.lv[s.lg[i]] = s.lg[i + 1];
     x.ls[s.lg[i]] = s.lg[i + 2];
   }
+  const car = s.car ?? [];
+  for (let i = 0; i + 2 < car.length; i += 3) {
+    x.carT[car[i]] = car[i + 1];
+    x.carP[car[i]] = car[i + 2];
+  }
   [x.fIn, x.fOut, x.fLost, x.fVent] = s.cnt;
   x.dirty = true;
   // ctl được suy lại từ lv (OR các mạch trỏ vào) — đúng như cuối tick đã chụp
@@ -617,11 +717,48 @@ export function rs3Load(sim: FactorySim, s: Rs3Snap) {
   }
 }
 
+/** đặt sẵn lưu chất vào ô ống / bể (dựng màn / bàn thử — trước tick đầu; phần vượt sức chứa bỏ) */
+export function seedFluid(sim: FactorySim, x: number, y: number, fl: number, vol: number) {
+  const e = sim.entAt(x, y);
+  if (e < 0 || !isFluidCell(sim.kind[e]) || !sim.x3) return;
+  const X = sim.x3;
+  if (X.dirty) rebuildFluid(sim);
+  X.flush(sim);
+  const old = X.fv[e];
+  X.fv[e] = Math.min(cellCap(sim, e), vol);
+  X.ft[e] = fl;
+  X.fIn += X.fv[e] - old;
+  // thể tích các mạng đã nằm ở fv (flush) → dựng lại từ fv, không chia lại từ mạng cũ
+  X.nets = [];
+  rebuildFluid(sim);
+}
+
 /** tổng lưu chất đang nằm trong các mạng (kiểm bảo toàn: fIn = trong mạng + fOut + fLost + fVent) */
 export function fluidStored(sim: FactorySim): number {
   const x = sim.x3!;
   if (x.dirty) rebuildFluid(sim);
   return x.nets.reduce((a, n) => a + n.vol, 0);
+}
+
+/**
+ * Số liệu giao diện (gửi kèm `stats` của Worker): mực triều + mỗi thực thể rs3 một bộ 4 số [id, a, b, c]:
+ * ống / bể → [id, thể tích mạng, sức chứa mạng, món]; bơm / van → [id, lượng chuyển / tick, điều khiển (−1 / 0 / 1), 0];
+ * cảm biến / cổng → [id, đầu ra, trạng thái, 0].
+ */
+export const RS3_STAT_STRIDE = 4;
+export function rs3Stats(sim: FactorySim): { tide: number; ent: number[] } {
+  const x = sim.x3!;
+  if (x.dirty) rebuildFluid(sim);
+  const ent: number[] = [];
+  for (let e = 0; e < sim.maxId; e++) {
+    const k = sim.kind[e];
+    if (isFluidCell(k)) {
+      const n = x.nets[x.netOf[e]];
+      ent.push(e, n ? n.vol : 0, n ? n.cap : 0, n ? n.fl : 0);
+    } else if (k === KIND.PUMP || k === KIND.VALVE) ent.push(e, x.moved[e], x.ctl[e], 0);
+    else if (isLogicKind(k)) ent.push(e, x.lv[e], x.ls[e], 0);
+  }
+  return { tide: x.tideAt(sim.tick), ent };
 }
 
 /** số liệu UI: mỗi mạng [khoá, thể tích, sức chứa, món], mỗi bơm / van [id, đã chuyển tick vừa rồi, điều khiển] */
