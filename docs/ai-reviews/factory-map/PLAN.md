@@ -753,6 +753,8 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
 | | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
+| **D** (chờ B3 xong) | D1 · UX/UI kiểu game | người dùng 30/11: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm giống web" — HUD theo bố cục game (thanh công cụ dưới kiểu hotbar, thẻ ngữ cảnh nổi cạnh vật, mục tiêu gọn góc trên, không bảng / form kiểu web), phím số + bánh xe chọn, phản hồi âm / hình khi đặt, hướng dẫn trong cảnh thay chữ dài; điện thoại / tay cầm |
+| | D2 · Cổng Nhà máy lượt 2 | (đang chạy) dựng lại cổng ở Quảng trường: hình bóng công nghiệp cơ giới đọc được từ xa, bánh răng / pít-tông / xe con chuyển động, cửa sổ nhìn vào xưởng có chiều sâu |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
 ## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
 
