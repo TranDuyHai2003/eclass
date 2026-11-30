@@ -1,10 +1,11 @@
 "use client";
 /**
- * Làng Bến Mây — Nhà Vá Gió (nhà Bà Gió Ngân trên sườn đồi bắc, điểm nhấn nhìn thấy từ ruộng) + khói bếp của các nhà chắp vá.
- * Model: scripts/farm-kit.py (fk_windhouse + LOD1 fk_windhouse_l1, cánh guồng fk_windhouse_wheel, fk_cottage đặt trong farmPlaces).
- *  • LOD: gần ≤ 46 m vẽ bản đủ (~8 k tam giác), xa hơn vẽ LOD1 (~1 k); chỉ đổi khi vượt ngưỡng có trễ ±2 m (không nhấp nháy).
+ * Làng Bến Mây — Nhà Vá Gió v2 (nhà Bà Gió Ngân trên sườn đồi bắc, điểm nhấn của làng nhìn thấy từ ruộng) + khói bếp các nhà chắp vá.
+ * Model: scripts/farm-windhouse.py (gọi từ scripts/farm-kit.py: fk_windhouse + LOD1 fk_windhouse_l1, cánh guồng fk_windhouse_wheel),
+ * fk_cottage đặt trong farmPlaces.
+ *  • LOD: gần ≤ 46 m vẽ bản đủ (≤ 12 k tam giác), xa hơn vẽ LOD1 (≤ 1,5 k); chỉ đổi khi vượt ngưỡng có trễ ±2 m (không nhấp nháy).
  *  • Guồng gió phên tre quay theo gió chung (nhanh hơn khi có cơn gió), cờ / vải phơi / chuông gió lay bằng shader (aSway).
- *  • Khói: hạt mềm bay lên từ miệng ống khói đồng, trôi theo hướng gió, nở to và mờ dần; ban đêm ngả lam xám. Giảm chuyển động: ít
+ *  • Khói: hạt mềm bay lên từ miệng ống khói đồng + chồng đá của Nhà Vá Gió và ống khói các nhà chắp vá, trôi theo hướng gió, nở to và mờ dần; ban đêm ngả lam xám. Giảm chuyển động: ít
  *    hạt, bay chậm, guồng quay chậm.
  *  • Cửa sổ tròn: vật liệu phát sáng chung (farmGlow) — ấm và sáng hơn về đêm theo LOOK.
  * Ngân sách: 2–3 lệnh vẽ (nhà, phát sáng, guồng) + 1 lệnh khói cho mọi ống khói.
@@ -12,15 +13,13 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { COTTAGES, WINDHOUSE, farmGround } from "@/lib/world/farm/farmLayout";
+import { COTTAGES, KIT_ANCHOR as ANCHOR, WINDHOUSE, farmGround } from "@/lib/world/farm/farmLayout";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { WIND } from "../../fx/water";
 import { mergePlaced, type Kit } from "./farmKit";
 import { farmGlow, farmToon, glowLevel } from "./farmFx";
 import { LOOK } from "./farmState";
 
-/** mốc (toạ độ three so với gốc model, chưa xoay) — farm_kit.json anchors */
-const ANCHOR = { whSmoke: [-0.73, 8.43, -0.9], whWheel: [2.2, 4.05, 1.21], cotSmoke: [0.65, 5.05, -0.65] } as const;
 const rot = (x: number, z: number, r: number) => [x * Math.cos(r) + z * Math.sin(r), -x * Math.sin(r) + z * Math.cos(r)] as const;
 export function anchorAt(o: { x: number; z: number; r: number }, a: readonly [number, number, number]) {
   const [ax, az] = rot(a[0], a[2], o.r);
@@ -102,7 +101,7 @@ function ChimneySmoke() {
       const [x, z] = rot(v.x, v.z, -WINDHOUSE.r);
       return new THREE.Vector3(x, v.y, z);
     };
-    return [toLocal(anchorAt(WINDHOUSE, ANCHOR.whSmoke)), ...COTTAGES.map((c) => toLocal(anchorAt(c, ANCHOR.cotSmoke)))];
+    return [toLocal(anchorAt(WINDHOUSE, ANCHOR.whSmoke)), toLocal(anchorAt(WINDHOUSE, ANCHOR.whSmoke2)), ...COTTAGES.map((c) => toLocal(anchorAt(c, ANCHOR.cotSmoke)))];
   }, []);
   const n = emit.length * PER;
   const { geo, mat } = useMemo(() => {

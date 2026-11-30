@@ -66,6 +66,7 @@ export const FU = {
   uShadowI: { value: 0.62 },
   uDetA: { value: null as THREE.Texture | null },
   uDetB: { value: null as THREE.Texture | null },
+  uDetC: { value: null as THREE.Texture | null },
   uDetScale: { value: DETAIL_SCALE },
   uDetAmp: { value: DETAIL_AMP },
   uDetCheap: { value: 0 },
@@ -75,6 +76,7 @@ function detailReady() {
   const d = farmDetail();
   FU.uDetA.value = d.a;
   FU.uDetB.value = d.b;
+  FU.uDetC.value = d.c;
   FU.uDetCheap.value = gfxTier() === "low" ? 1 : 0;
 }
 
@@ -118,7 +120,7 @@ export function farmToon(ramp: THREE.Texture, sway = true): THREE.MeshToonMateri
   const m = new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: ramp });
   m.name = "farm-toon";
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uT: WIND.t, uWindDir: WIND.dir, uGust: WIND.gust, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
+    Object.assign(sh.uniforms, { uT: WIND.t, uWindDir: WIND.dir, uGust: WIND.gust, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetC: FU.uDetC, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aSway; attribute vec3 aBase; attribute float aKind; uniform float uT; uniform vec2 uWindDir; uniform float uGust; varying vec3 vFW; varying vec3 vFN; varying float vKind;")
       .replace(
@@ -148,7 +150,7 @@ export function farmToon(ramp: THREE.Texture, sway = true): THREE.MeshToonMateri
       );
     lilacShadow(sh);
   };
-  m.customProgramCacheKey = () => `farm-toon-v2-${sway ? "s" : "n"}`;
+  m.customProgramCacheKey = () => `farm-toon-v3-${sway ? "s" : "n"}`;
   return m;
 }
 

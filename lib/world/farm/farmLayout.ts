@@ -40,6 +40,14 @@ export const BOARD = { x: 5.6, z: 7.4, r: 1.25 } as const;
 export const MAILBOX = { x: 5.7, z: 1.9, r: 0.6 } as const;
 /** Nhà Vá Gió (nhà Bà Gió Ngân, sườn đồi bắc — ngoài vùng chơi, nhìn thấy từ ruộng qua ruộng mạ) + nhà chắp vá nhỏ trong làng */
 export const WINDHOUSE = { x: -12, z: -28.5, r: 0.25 } as const;
+/** mốc model (toạ độ three so với gốc model, chưa xoay) — PHẢI khớp farm_kit.json `anchors` (test farmVillage): khói ống đồng,
+ *  khói chồng đá (Nhà Vá Gió v2), trục guồng gió, khói nhà chắp vá */
+export const KIT_ANCHOR = {
+  whSmoke: [1.071, 8.376, -1.722],
+  whSmoke2: [-1.93, 8.965, -2.284],
+  whWheel: [-2.98, 3.02, 1.16],
+  cotSmoke: [0.65, 5.05, -0.65],
+} as const;
 export const COTTAGES = [
   { x: -5.6, z: 16.2, r: Math.PI + 0.3 },
   { x: 20.8, z: -11.6, r: -1.25 },

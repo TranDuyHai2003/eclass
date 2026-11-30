@@ -11,7 +11,9 @@ Xử lý:
   2. nếu mép ảnh nguồn chưa liền: trộn 4 bản dịch nửa ô (mỗi bản có trọng số triệt tiêu đúng trên đường nối của nó),
      trộn giữ phương sai (Heitz–Neyret 2018) → không bạc màu ở vùng trộn;
   3. chuẩn hoá trung bình / độ lệch chuẩn, kẹp 0…1, WebP xám.
-Dùng: python scripts/world-paint-detail.py [tên ...]
+Ảnh riêng của Làng Bến Mây (FARM_KINDS) → public/world/farm/tex/<loại>.webp (512², gói vào texture chi tiết farmDetail.ts):
+  plank: blender-src/farm-house/plank_paint.png (brief: BRIEF.md cùng thư mục) — ván ghép đinh của Nhà Vá Gió v2.
+Dùng: python scripts/world-paint-detail.py [tên ...]   ·   python scripts/world-paint-detail.py plank
 """
 import os
 import sys
@@ -35,6 +37,12 @@ KINDS = {
     "tile": ("b", 0.17, 1024),
     "panel": ("b", 0.16, 1024),
 }
+# ảnh riêng của làng: loại → (thư mục nguồn dưới blender-src, độ lệch chuẩn, kích thước ra)
+FARM_KINDS = {
+    "plank": ("farm-house", 0.17, 512),
+}
+FARM_SRC = Path(os.environ.get("FARM_PAINT_SRC") or ROOT / "blender-src")
+FARM_OUT = ROOT / "public/world/farm/tex"
 
 
 def lum(path: Path) -> np.ndarray:
@@ -77,8 +85,9 @@ def make_tileable(a: np.ndarray) -> np.ndarray:
 
 
 def build(kind: str):
-    sub, sd, size = KINDS[kind]
-    src = SRC / sub / f"{kind}_paint.png"
+    farm = kind in FARM_KINDS
+    sub, sd, size = FARM_KINDS[kind] if farm else KINDS[kind]
+    src = (FARM_SRC if farm else SRC) / sub / f"{kind}_paint.png"
     if not src.exists():
         print("thiếu", src)
         return
@@ -93,8 +102,9 @@ def build(kind: str):
     im = Image.fromarray((a * 255 + 0.5).astype(np.uint8), "L")
     if size != 1024:
         im = im.resize((size, size), Image.LANCZOS)
-    OUT.mkdir(parents=True, exist_ok=True)
-    dst = OUT / f"{kind}.webp"
+    out = FARM_OUT if farm else OUT
+    out.mkdir(parents=True, exist_ok=True)
+    dst = out / f"{kind}.webp"
     im.save(dst, "WEBP", quality=82, method=6)
     print(f"{kind:8s} nối={r0:4.2f}{' → trộn 4 bản' if r0 > 1.6 else ''}  sau={seam_ratio(a):4.2f}  {dst.stat().st_size // 1024} KB")
 

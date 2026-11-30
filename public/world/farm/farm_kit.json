@@ -460,29 +460,29 @@
    ]
   },
   "fk_windhouse": {
-   "tris": 5676,
+   "tris": 11916,
    "group": "buildings",
    "size": [
-    7.2,
-    9.618,
-    5.12
+    7.658,
+    12.017,
+    6.796
    ]
   },
   "fk_windhouse_l1": {
-   "tris": 366,
+   "tris": 976,
    "group": "buildings",
    "size": [
-    5.546,
-    8.741,
-    4.478
+    6.947,
+    11.463,
+    5.023
    ]
   },
   "fk_windhouse_wheel": {
    "tris": 472,
    "group": "buildings",
    "size": [
-    2.1,
-    2.1,
+    1.771,
+    1.771,
     0.258
    ]
   },
@@ -502,15 +502,20 @@
    3.95,
    1.02
   ],
-  "windhouse_smoke": [
-   -0.73,
-   8.7,
-   -0.9
-  ],
   "windhouse_wheel": [
-   2.2,
-   4.05,
-   1.21
+   -2.98,
+   3.02,
+   1.16
+  ],
+  "windhouse_smoke2": [
+   -1.9298,
+   8.965,
+   -2.284
+  ],
+  "windhouse_smoke": [
+   1.0705,
+   8.3761,
+   -1.7222
   ],
   "cottage_smoke": [
    0.65,
@@ -519,5 +524,5 @@
   ]
  },
  "plotTop": 0.12,
- "tris": 50629
+ "tris": 57479
 }
