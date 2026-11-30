@@ -50,6 +50,7 @@ export const REBINDS: readonly Rebind[] = [
   { id: "ping", def: "KeyY", group: "ui", label: { en: "Ping", vi: "Ping" } },
   { id: "quick", def: "KeyU", group: "ui", label: { en: "Quick chat", vi: "Chat nhanh" } },
   { id: "party", def: "KeyO", group: "ui", label: { en: "Party", vi: "Tổ đội" } },
+  { id: "friends", def: "KeyN", group: "ui", label: { en: "Friends", vi: "Bạn bè" } },
 ];
 const BY_ID = new Map(REBINDS.map((r) => [r.id, r]));
 export const isRebindable = (id: string) => BY_ID.has(id);

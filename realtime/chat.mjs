@@ -213,12 +213,12 @@ export function maskWords(text, W) {
         }
     return { text: cs.join(""), n };
 }
-/** toàn bộ bộ lọc: làm sạch → ẩn liên kết / số điện thoại → che từ cấm → cắt 120 ký tự */
-export function filterChat(raw, W = NO_WORDS) {
+/** toàn bộ bộ lọc: làm sạch → ẩn liên kết / số điện thoại → che từ cấm → cắt max ký tự (chat: 120; nhắn riêng: 300) */
+export function filterChat(raw, W = NO_WORDS, max = CHAT.MAX_LEN) {
     const c = cleanChat(raw);
     const p = stripPii(c);
     const m = maskWords(p.text, W);
-    return { text: capLen(m.text.replace(/\s+/g, " ").trim()), masked: m.n, pii: p.n };
+    return { text: capLen(m.text.replace(/\s+/g, " ").trim(), max), masked: m.n, pii: p.n };
 }
 /** khoá so trùng (chống gửi lặp): thường, bỏ dấu, chỉ chữ / số */
 export function dupKey(s) {

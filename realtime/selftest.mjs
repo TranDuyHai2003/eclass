@@ -21,6 +21,7 @@
 //   Nhà máy co-op (factory): lập / vào phòng bằng mã, hai người cùng ô, gửi lại trước / sau biên nhận, dup, công cụ ngoài màn, tần suất,
 //   bản sao = digest máy chủ, vào giữa chừng, nối lại chỉ tick đã lỡ, chấm chính thức (phòng màn 1 + solo màn 4), băng thông lúc yên,
 //   kill -9 giữa phiên → khởi động lại cùng DATA → phục hồi từ nhật ký (epoch + 1, công trình đã báo còn, gửi lại = biên nhận cũ)
+//   Bạn bè · online · nhắn riêng: realtime/selftest-friends.mjs (chạy ở cuối — server riêng cổng 2597)
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
@@ -960,6 +961,12 @@ await sleep(300);
 check(fa2.of("frj").some((m) => m.cs === 50 && m.ok === true && m.q === ack50?.[0]), "factory: gửi lại lệnh đã báo (sau sập) → đúng biên nhận cũ, không áp lại");
 fa2.ws.close();
 srv2.kill();
+}
+// Bạn bè · online · nhắn riêng: server riêng (cổng 2597, dữ liệu riêng) — realtime/selftest-friends.mjs
+{
+  const { spawnSync } = await import("node:child_process");
+  const fr = spawnSync(process.execPath, [join(HERE, "selftest-friends.mjs")], { stdio: "inherit" });
+  check(fr.status === 0, "bạn bè · online · nhắn riêng (selftest-friends.mjs)");
 }
 console.log(fails.length ? `${fails.length} FAIL` : "ALL PASS");
 process.exit(fails.length ? 1 : 0);

@@ -44,6 +44,7 @@ import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
 import { HoldButton } from "./HoldButton";
 import { PartyStrip } from "../party/PartyLayer";
+import { FriendsButton } from "../friends/FriendsLayer";
 import { useParty } from "../party/party";
 import { mateColor } from "@/lib/world/partyView";
 import { qolToast } from "./notes";
@@ -160,6 +161,8 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       {/* Thanh trên phải. Điện thoại (gọn): Túi · Menu · ⋯ (các nút còn lại xổ xuống thành cột) — không đè bản đồ nhỏ */}
       <div className="w-topbar pointer-events-auto">
         {!hidden && <BagButton onOpen={() => setBag(true)} />}
+        {/* bạn bè · online · nhắn riêng (friends/FriendsLayer.tsx) — chấm đỏ: tin chưa đọc / lời mời; chỉ khi server có */}
+        <FriendsButton />
         {!compact && quick}
         <RoundBtn icon={Menu} label={t("menu")} onClick={() => setPrefs({ settings: "menu" })} />
         {compact && <RoundBtn icon={more ? X : Ellipsis} active={more} label={vi ? "Thêm" : "More"} onClick={() => setMore((v) => !v)} />}

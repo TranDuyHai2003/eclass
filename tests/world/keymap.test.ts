@@ -27,12 +27,12 @@ test("đổi phím: phím giữ riêng / lạ bị từ chối", () => {
   }
   assert.ok(!isBindable("Unidentified"));
   assert.ok(isBindable("KeyN") && isBindable("Digit0") && isBindable("ControlRight") && isBindable("Numpad5"));
-  assert.equal(bindKey({}, "nope", "KeyN").error, "unknown");
+  assert.equal(bindKey({}, "nope", "Digit0").error, "unknown");
 });
 
 test("đổi phím: gán phím trống; phím đang dùng → hai hành động đổi chỗ, không bao giờ trùng", () => {
-  const a = bindKey({}, "interact", "KeyN");
-  assert.deepEqual(a.binds, { interact: "KeyN" });
+  const a = bindKey({}, "interact", "Digit0");
+  assert.deepEqual(a.binds, { interact: "Digit0" });
   assert.equal(a.swapped, undefined);
   // F (cũ của interact) nay trống → gán F cho emotes không đổi chỗ với ai
   const b = bindKey({}, "interact", "KeyG");
@@ -49,21 +49,21 @@ test("đổi phím: gán phím trống; phím đang dùng → hai hành động 
 });
 
 test("đổi phím: về mặc định đổi chỗ lại với hành động đang giữ phím mặc định", () => {
-  const b = bindKey(bindKey({}, "interact", "KeyN").binds, "jump", "KeyF").binds; // jump = F, interact = N
-  assert.deepEqual(b, { interact: "KeyN", jump: "KeyF" });
+  const b = bindKey(bindKey({}, "interact", "Digit0").binds, "jump", "KeyF").binds; // jump = F, interact = N
+  assert.deepEqual(b, { interact: "Digit0", jump: "KeyF" });
   const r = resetKey(b, "interact"); // interact về F → jump nhận N
   assert.equal(r.swapped, "jump");
-  assert.deepEqual(r.binds, { jump: "KeyN" });
+  assert.deepEqual(r.binds, { jump: "Digit0" });
   assert.deepEqual(bindConflicts(r.binds), []);
-  assert.deepEqual(resetKey({ skill: "KeyN" }, "skill").binds, {});
+  assert.deepEqual(resetKey({ skill: "Digit0" }, "skill").binds, {});
 });
 
 test("đổi phím: dữ liệu lưu hỏng / trùng / giữ riêng được làm sạch", () => {
   assert.deepEqual(sanitizeBinds(null), {});
   assert.deepEqual(sanitizeBinds([1, 2]), {});
-  assert.deepEqual(sanitizeBinds({ interact: "KeyN", evil: "KeyM", jump: "Escape", skill: 5, burst: "KeyQ" }), { interact: "KeyN" });
+  assert.deepEqual(sanitizeBinds({ interact: "Digit0", evil: "KeyM", jump: "Escape", skill: 5, burst: "KeyQ" }), { interact: "Digit0" });
   // hai hành động cùng một phím → bỏ bớt cho tới khi hết trùng
-  const s = sanitizeBinds({ interact: "KeyN", skill: "KeyN" });
+  const s = sanitizeBinds({ interact: "Digit0", skill: "Digit0" });
   assert.deepEqual(bindConflicts(s), []);
   // phím đổi trùng phím mặc định của hành động khác (không đổi) → bỏ phím đổi
   assert.deepEqual(sanitizeBinds({ fwd: "KeyF" }), {});
@@ -72,15 +72,15 @@ test("đổi phím: dữ liệu lưu hỏng / trùng / giữ riêng được là
   assert.deepEqual(sanitizeBinds({ dodge: "ShiftRight" }), {});
   // Prefs: keys làm sạch, mặc định rỗng
   assert.deepEqual(DEFAULT_PREFS.keys, {});
-  assert.deepEqual(sanitizePrefs({ keys: { interact: "KeyN", jump: "Tab" } }).keys, { interact: "KeyN" });
+  assert.deepEqual(sanitizePrefs({ keys: { interact: "Digit0", jump: "Tab" } }).keys, { interact: "Digit0" });
   assert.equal(sanitizePrefs({ padDead: 9 }).padDead, 0.4);
   assert.equal(sanitizePrefs({ padDead: "x" }).padDead, DEFAULT_PREFS.padDead);
 });
 
 test("bảng chuyển phím: phím mới → phím mặc định, phím mặc định bị bỏ trống thì nuốt, đổi chỗ thì chéo nhau", () => {
   assert.equal(remapTable({}).size, 0);
-  const t1 = remapTable({ interact: "KeyN" });
-  assert.equal(t1.get("KeyN"), "KeyF");
+  const t1 = remapTable({ interact: "Digit0" });
+  assert.equal(t1.get("Digit0"), "KeyF");
   assert.equal(t1.get("KeyF"), null);
   assert.equal(t1.size, 2);
   const t2 = remapTable({ interact: "KeyG", emotes: "KeyF" });
@@ -105,7 +105,7 @@ test("nhãn phím + key của sự kiện phát lại", () => {
   assert.equal(codeToKey("ShiftLeft"), "Shift");
   assert.equal(codeToKey("Enter"), "Enter");
   assert.equal(normCode("NumpadEnter"), "Enter");
-  assert.equal(bindLabel({ interact: "KeyN" }, "interact"), "N");
+  assert.equal(bindLabel({ interact: "Digit0" }, "interact"), "0");
   assert.equal(bindLabel({}, "jump"), "Space");
 });
 

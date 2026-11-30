@@ -114,6 +114,7 @@ import { SocialLayer } from "./chat/SocialLayer";
 import { SocialProjector } from "./chat/SocialProjector";
 import { chatWantsEnter } from "./chat/social";
 import { PartyLayer } from "./party/PartyLayer";
+import { FriendsLayer } from "./friends/FriendsLayer";
 import { PartyProjector } from "./party/PartyProjector";
 import { partyHoldsF } from "./party/party";
 import { canTravel } from "@/lib/world/partyView";
@@ -584,6 +585,8 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
         </UiGuard>
         {/* tổ đội khám phá cùng nhau (coop-chat § 2) — chỉ hiện khi server có "party" */}
         <PartyLayer started={started} />
+        {/* bạn bè · online · nhắn riêng — chỉ hiện khi server có "friends" (friends/FriendsLayer.tsx) */}
+        <FriendsLayer started={started} />
         {/* UI riêng của khu: lỗi chỉ ẩn phần đó (đổi khu = thử lại) — ui/UiGuard.tsx */}
         <UiGuard name="realm-ui" resetKey={scene}>
           {scene === "valley" && <ValleyPanel onExit={() => go("hub")} />}
