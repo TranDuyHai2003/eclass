@@ -146,8 +146,15 @@ function holdKey(b: Btn, code: string) {
 }
 const block = (d: string) => window.dispatchEvent(new CustomEvent("world-block", { detail: d }));
 
+/**
+ * Móc nút riêng theo cảnh (cảnh tự đăng ký / gỡ): trả true = đã xử lý, bỏ qua gán mặc định. Làng Bến Mây: RT = làm việc ở ô,
+ * LB / RB = đổi công cụ, D← = giỏ (components/world/scene/farm/farmPad.ts).
+ */
+export const PAD_SCENE: Partial<Record<string, (b: Btn) => boolean>> = {};
+
 function playPress(b: Btn) {
   const scene = useWorld.getState().scene;
+  if (PAD_SCENE[scene]?.(b)) return;
   const expanse = scene === "expanse";
   const id = padAction(b, expanse);
   if (!id) return;

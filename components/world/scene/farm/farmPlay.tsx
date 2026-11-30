@@ -22,6 +22,7 @@ import { HOUSE, PLOT_TOP, farmGround, tillable, waterAt, POND } from "@/lib/worl
 import { SEASON_LOOK, farmLook } from "@/lib/world/farm/farmSeasons";
 import {
   CROP_DEFS,
+  CROP_IDS,
   LATE,
   act,
   cellKey,
@@ -36,13 +37,19 @@ import {
   thirst,
   tick,
   tileAt,
+  COST,
   type CropId,
   type Plan,
   type SimEvent,
+  type Why,
 } from "@/lib/world/farm/farmSim";
 import { mergePlaced, type Kit } from "./farmKit";
 import { FX, LOOK, SIM, farmToast, loadFarm, pushFx, resetFarm, saveFarm, syncFarm, useFarm, type FxEvent } from "./farmState";
 import { CROP_TEXT, cropName } from "./farmText";
+import { farmSfx } from "./farmAudio";
+import { loadVillage, villageCount, villageDay } from "./farmTalk";
+import { helpWater, useFarmNet } from "./farmNetClient";
+import { helpable } from "@/lib/world/farm/farmNet";
 
 /** thời điểm tưới từng ô (giây, performance) → shader luống sẫm dần trong ~0,9 s */
 export const WET_AT = new Map<string, number>();
@@ -110,6 +117,7 @@ const LOOP = { lookAcc: 1, saveAcc: 0, late: -1, season: "" };
 export function FarmLoop() {
   useEffect(() => {
     loadFarm();
+    loadVillage();
     const s = SIM.s;
     LOOP.late = s.min >= 24 * 60 ? 2 : s.min >= LATE ? 1 : 0;
     LOOK.L = farmLook(SEASON_LOOK[seasonOf(s.day)], s.min);
@@ -198,6 +206,7 @@ export function sleepNow() {
   syncFarm(true);
   saveFarm();
   useFarm.setState({ panel: "day", report: rep });
+  villageDay();
   sfx.chime(2);
 }
 function faint() {
@@ -209,6 +218,7 @@ function faint() {
   syncFarm(true);
   saveFarm();
   useFarm.setState({ panel: "day", report: rep });
+  villageDay();
 }
 /** sự kiện qua đêm: không diễn hoạt cảnh (đã ngủ), chỉ đổi trạng thái (báo cáo ngày hiện số liệu) */
 function handleSleepEvents(ev: SimEvent[]) {
@@ -224,11 +234,19 @@ export function nearWater(p: THREE.Vector3, yaw: number): boolean {
   return Math.hypot((p.x - POND.x) / POND.rx, (p.z - POND.z) / POND.rz) < 1 + 1.4 / POND.rz;
 }
 
-export function planFor(): { plan: Plan; x: number; z: number; canTill: boolean; refill: boolean } | null {
+export function planFor(): { plan: Plan; x: number; z: number; canTill: boolean; refill: boolean; visit?: boolean } | null {
   const s = SIM.s;
   const w = useWorld.getState();
   const c = useFarm.getState().cell;
   const nw = nearWater(w.player, w.playerYaw);
+  // F2 Ghé Vườn: ở vườn bạn chỉ TƯỚI HỘ được (ô có cây sống đang khô); múc nước vẫn được
+  const v = useFarmNet.getState().visit;
+  if (v && !(s.tool === "can" && nw && (!c || !c.tile))) {
+    if (!c || !c.tile) return null;
+    const ok = helpable(v.g, Math.round(c.x * 2), Math.round(c.z * 2)) >= 0;
+    const why = (s.tool !== "can" ? "visit" : !ok ? "visit-wet" : s.can <= 0 ? "empty-can" : s.stamina < COST.water ? "stamina" : null) as Why;
+    return { plan: { kind: "water", ok: !why, why, cost: COST.water }, x: c.x, z: c.z, canTill: false, refill: false, visit: true };
+  }
   const refill = s.tool === "can" && nw && (!c || !tileAt(s, c.x, c.z));
   if (!c && !refill) return null;
   const x = c?.x ?? w.player.x;
@@ -245,7 +263,7 @@ export function actionLabel(p: Plan, vi: boolean): string {
     case "till":
       return vi ? "Cuốc đất" : "Till soil";
     case "water":
-      return vi ? "Tưới nước" : "Water";
+      return useFarmNet.getState().visit ? (vi ? "Tưới hộ" : "Help water") : vi ? "Tưới nước" : "Water";
     case "plant":
       return vi ? `Gieo hạt ${seed.vi.toLowerCase()}` : `Plant ${seed.en.toLowerCase()}`;
     case "harvest":
@@ -262,6 +280,9 @@ export function actionLabel(p: Plan, vi: boolean): string {
 }
 /** vì sao không làm được (thông báo + rung đúng chỗ trên HUD) */
 export function whyText(p: Plan): [string, string, "stamina" | "can" | "seed" | "other"] {
+  const w = p.why as string | null;
+  if (w === "visit") return ["Vườn của bạn: em chỉ tưới hộ được thôi. Cầm bình tưới (phím 2).", "This is a friend's garden: you can only help water. Hold the watering can (key 2).", "can"];
+  if (w === "visit-wet") return ["Ô này không cần tưới (đất còn ẩm hoặc không có cây sống).", "This plot doesn't need water (still moist, or nothing alive).", "other"];
   switch (p.why) {
     case "stamina":
       return ["Hết sức rồi. Ăn rau củ trong giỏ hoặc về nhà ngủ nhé.", "You're out of energy. Eat something from your basket or go to sleep.", "stamina"];
@@ -336,8 +357,19 @@ export function doUse() {
     const p = w.player;
     const yaw = w.playerYaw;
     pushFx({ k: "water", x: p.x + Math.sin(yaw) * 0.5, y: p.y + 0.95, z: p.z + Math.cos(yaw) * 0.5, fx: x, fy: y, fz: z, at: now + 120 });
-    sfx.drip(0.5);
-  } else if (plan.kind === "till") sfx.swing(false);
+    window.setTimeout(() => farmSfx.water(0.7), 120);
+  } else if (plan.kind === "till") farmSfx.lift();
+  if (f.visit) {
+    window.setTimeout(() => {
+      const res = helpWater(x, z);
+      if (res !== "ok") return;
+      const t = performance.now();
+      WET_AT.set(cellKey(x, z), t / 1000);
+      pushFx({ k: "splash", x, y, z, at: t });
+      pushFx({ k: "sparkle", x, y: y + 0.2, z, at: t + 250 });
+    }, im.at);
+    return;
+  }
   window.setTimeout(() => {
     const r = act(SIM.s, tool, x, z, canTill, refill);
     if (!r.ok) return;
@@ -345,12 +377,12 @@ export function doUse() {
     switch (r.kind) {
       case "till":
         pushFx({ k: "dust", x, y: y - 0.05, z, at: t });
-        sfx.impact(0.5);
+        farmSfx.hoe();
         break;
       case "water":
         WET_AT.set(cellKey(x, z), t / 1000);
         pushFx({ k: "splash", x, y, z, at: t });
-        sfx.splash(0.4);
+        villageCount("water");
         if (r.saved) {
           farmToast("Cứu kịp rồi! Cây tươi lại, chỉ mất 1 sao.", "Saved just in time! It perked up, but lost one quality star.", "good", "drop");
           pushFx({ k: "sparkle", x, y: y + 0.2, z, at: t + 300 });
@@ -360,7 +392,7 @@ export function doUse() {
         const id = SIM.s.tiles.find((tt) => Math.abs(tt.x - x) < 0.01 && Math.abs(tt.z - z) < 0.01)?.crop?.id ?? SIM.s.seed;
         startAnim("plant", x, z, `cr_${id}_1`, 420);
         pushFx({ k: "seed", x, y: y + 0.05, z, at: t });
-        sfx.rustle(0.4);
+        farmSfx.plant();
         if (r.warn === "late-season") {
           const n = cropName(id);
           const left = daysLeft(SIM.s.day);
@@ -376,7 +408,10 @@ export function doUse() {
       case "harvest":
       case "pull":
         if (r.gained) pushFx({ k: "fly", x, y: y + 0.15, z, item: r.gained.item, n: r.gained.n, at: t });
-        sfx.pickup(r.kind === "harvest");
+        if (r.kind === "harvest") {
+          farmSfx.harvest(r.gained?.n ?? 1);
+          villageCount("harvest", r.gained?.n ?? 1);
+        } else farmSfx.pull();
         if (r.kind === "pull") pushFx({ k: "dust", x, y: y - 0.05, z, at: t });
         break;
       case "fert":
@@ -388,7 +423,7 @@ export function doUse() {
         const p = useWorld.getState().player;
         const yaw = useWorld.getState().playerYaw;
         pushFx({ k: "splash", x: p.x + Math.sin(yaw) * 1.0, y: p.y + 0.05, z: p.z + Math.cos(yaw) * 1.0, at: t });
-        sfx.splash(0.8);
+        farmSfx.refill();
         farmToast("Múc đầy bình tưới rồi.", "Watering can filled.", "good", "drop");
         break;
       }
@@ -830,16 +865,22 @@ export function TileMarkers() {
   useEffect(() => {
     const A = geo.getAttribute("aP") as THREE.InstancedBufferAttribute;
     let n = 0;
-    for (const t of SIM.s.tiles) {
+    const v = useFarmNet.getState().visit;
+    // F2: ở vườn bạn — giọt nước trên ô tưới hộ được, lá đỏ trên cây đang héo, sao trên cây chín
+    const list = v
+      ? v.g.t.filter((r) => r[3] && !(r[6] & 4)).map((r) => ({ x: r[0] / 2, z: r[1] / 2, crop: CROP_IDS[r[3] - 1], st: r[6] & 2 ? "wilt" : String(r[4]), icon: r[2] <= 20 ? (r[6] & 2 ? 2 : 0) : r[4] === 5 && !(r[6] & 2) ? 3 : -1 }))
+      : SIM.s.tiles.flatMap((t) => {
+          const c = t.crop;
+          if (!c || c.dead) return [];
+          const th = thirst(t);
+          const st = stageOf(c);
+          return [{ x: t.x, z: t.z, crop: c.id, st: st as string, icon: th >= 3 ? 2 : th === 2 ? 1 : th === 1 ? 0 : st === "5" ? 3 : -1 }];
+        });
+    for (const t of list) {
       if (n >= 256) break;
-      const c = t.crop;
-      if (!c) continue;
-      const th = thirst(t);
-      const st = stageOf(c);
-      const icon = c.dead ? -1 : th >= 3 ? 2 : th === 2 ? 1 : th === 1 ? 0 : st === "5" ? 3 : -1;
-      if (icon < 0) continue;
-      const h = st === "1" || st === "2" ? 0.55 : c.id === "tomato" ? 1.15 : 0.85;
-      A.setXYZW(n++, t.x, farmGround(t.x, t.z) + PLOT_TOP + h, t.z, icon);
+      if (t.icon < 0) continue;
+      const h = t.st === "1" || t.st === "2" ? 0.55 : t.crop === "tomato" ? 1.15 : 0.85;
+      A.setXYZW(n++, t.x, farmGround(t.x, t.z) + PLOT_TOP + h, t.z, t.icon);
     }
     A.needsUpdate = true;
     geo.instanceCount = n;
@@ -855,36 +896,81 @@ export function TileMarkers() {
 }
 
 // ───────── công cụ trong tay ─────────
+/**
+ * Mô hình công cụ theo hệ trục NẮM TAY (như vũ khí ở player/Avatar.tsx placeHeld): +Y = trục cán đi ra từ phía ngón cái,
+ * +Z = hướng các ngón (cổ tay → gốc ngón giữa), gốc = lòng bàn tay. Cuốc: cán xuyên nắm tay, lưỡi ở đầu trên chĩa về phía mu
+ * bàn tay (−Z) → khi bổ xuống lưỡi cắm vào đất; bình tưới: quai trong lòng bàn tay, thân treo dưới, vòi theo hướng ngón;
+ * túi hạt: trong lòng bàn tay.
+ */
 function toolModel(kind: "hoe" | "can" | "seed"): THREE.Group {
   const g = new THREE.Group();
   const toon = (c: string) => new THREE.MeshToonMaterial({ color: c });
   if (kind === "hoe") {
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.95, 6), toon("#c8955b"));
-    h.position.y = 0.3;
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.021, 1.0, 6), toon("#c8955b"));
+    h.position.y = 0.26;
     g.add(h);
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.05, 0.13), toon("#8a929c"));
-    b.position.set(0, 0.76, 0.06);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.08), toon("#6b4a33"));
+    neck.position.set(0, 0.74, -0.03);
+    g.add(neck);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.2, 0.018), toon("#8a929c"));
+    b.position.set(0, 0.66, -0.085);
+    b.rotation.x = 0.18;
     g.add(b);
   } else if (kind === "can") {
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.18, 10), toon("#5b8fb8"));
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.17, 12), toon("#5b8fb8"));
+    body.position.y = -0.16;
     g.add(body);
-    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.24, 6), toon("#4a7aa0"));
-    sp.position.set(0, 0.04, 0.15);
-    sp.rotation.x = 1.0;
+    const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.02, 0.26, 6), toon("#4a7aa0"));
+    sp.position.set(0, -0.12, 0.17);
+    sp.rotation.x = 1.05;
     g.add(sp);
-    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.012, 5, 10, Math.PI), toon("#3e6a8e"));
-    hd.position.y = 0.09;
+    const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.012, 0.03, 8), toon("#3e6a8e"));
+    rose.position.set(0, -0.06, 0.28);
+    rose.rotation.x = 1.05;
+    g.add(rose);
+    const hd = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.011, 5, 12, Math.PI), toon("#3e6a8e"));
+    hd.rotation.y = Math.PI / 2;
+    hd.position.y = -0.075;
     g.add(hd);
   } else {
-    const bag = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 1), toon("#cfae80"));
-    bag.scale.set(1, 1.2, 1);
+    const bag = new THREE.Mesh(new THREE.IcosahedronGeometry(0.065, 1), toon("#cfae80"));
+    bag.scale.set(1, 1.15, 0.9);
+    bag.position.z = 0.02;
     g.add(bag);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.008, 4, 10), toon("#8a5a3a"));
+    tie.rotation.x = Math.PI / 2;
+    tie.position.set(0, 0.07, 0.02);
+    g.add(tie);
   }
+  g.matrixAutoUpdate = false;
   return g;
+}
+/** vị trí cầm (m dọc cán, tính từ lòng bàn tay về phía gốc cán) */
+const GRIP: Record<"hoe" | "can" | "seed", number> = { hoe: 0.0, can: 0, seed: 0 };
+const H = { P: new THREE.Vector3(), F: new THREE.Vector3(), T: new THREE.Vector3(), X: new THREE.Vector3(), Z: new THREE.Vector3(), M: new THREE.Matrix4(), R: new THREE.Matrix4() };
+type HandBones = { self: THREE.Object3D; hand: THREE.Object3D; mid: THREE.Object3D | null; thumb: THREE.Object3D | null };
+function findHand(self: THREE.Object3D): HandBones | null {
+  let hand: THREE.Object3D | null = null;
+  self.traverse((o) => {
+    if (!hand && /(^|_|\.|:)(r(ight)?_?hand|hand_?r|righthand|J_Bip_R_Hand)$/i.test(o.name)) hand = o;
+  });
+  if (!hand) return null;
+  let mid: THREE.Object3D | null = null;
+  let thumb: THREE.Object3D | null = null;
+  (hand as THREE.Object3D).traverse((o) => {
+    if (!mid && /middle.*(1|proximal)$/i.test(o.name)) mid = o;
+    if (!thumb && /thumb.*(2|proximal)$/i.test(o.name)) thumb = o;
+  });
+  if (!thumb)
+    (hand as THREE.Object3D).traverse((o) => {
+      if (!thumb && /thumb/i.test(o.name)) thumb = o;
+    });
+  return { self, hand, mid, thumb };
 }
 export function HandTool() {
   const models = useMemo(() => ({ hoe: toolModel("hoe"), can: toolModel("can"), seed: toolModel("seed") }), []);
-  const hand = useRef<THREE.Object3D | null>(null);
+  const root = useRef<THREE.Group>(null);
+  const bones = useRef<HandBones | null>(null);
   useEffect(
     () => () => {
       Object.values(models).forEach((g) => {
@@ -902,32 +988,46 @@ export function HandTool() {
   );
   useFrame(() => {
     const self = CAM.self as THREE.Object3D | null;
-    if (!self) return;
-    if (!hand.current || !hand.current.parent) {
-      let found: THREE.Object3D | null = null;
-      self.traverse((o) => {
-        if (!found && /(^|_|\.)(r(ight)?_?hand|hand_?r|righthand|J_Bip_R_Hand)$/i.test(o.name)) found = o;
-      });
-      hand.current = found;
-      if (!found) return;
-      for (const g of Object.values(models)) {
-        (found as THREE.Object3D).add(g);
-        g.visible = false;
-      }
-    }
+    const r = root.current;
+    if (!r) return;
+    if (r.children.length === 0) for (const g of Object.values(models)) r.add(g);
     const now = performance.now();
     const on = now < BUSY.toolUntil ? BUSY.tool : "";
-    for (const [k, g] of Object.entries(models)) {
-      g.visible = k === on;
-      if (g.visible) {
-        // bàn tay VRM: trục chính dọc ngón; công cụ cầm ngang lòng bàn tay
-        g.position.set(0.06, -0.02, 0);
-        g.rotation.set(0, 0, k === "hoe" ? -Math.PI / 2 : 0);
-        g.scale.setScalar(1 / Math.max(1e-3, hand.current!.getWorldScale(new THREE.Vector3()).x));
-      }
+    if (!on || !self) {
+      for (const g of Object.values(models)) g.visible = false;
+      return;
     }
+    if (!bones.current || bones.current.self !== self || !bones.current.hand.parent) bones.current = findHand(self);
+    const b = bones.current;
+    for (const [k, g] of Object.entries(models)) g.visible = k === on && !!b;
+    if (!b) return;
+    self.updateWorldMatrix(true, true);
+    const { P, F, T, X, Z, M } = H;
+    b.hand.getWorldPosition(P);
+    if (b.mid) F.copy(b.mid.getWorldPosition(X)).sub(P).normalize();
+    else F.set(0, -1, 0);
+    if (b.thumb) T.copy(b.thumb.getWorldPosition(X)).sub(P);
+    else T.set(0, 1, 0);
+    T.addScaledVector(F, -T.dot(F));
+    if (T.lengthSq() < 1e-6) T.set(0, 1, 0).addScaledVector(F, -F.y);
+    T.normalize();
+    X.crossVectors(T, F).normalize();
+    Z.crossVectors(X, T).normalize();
+    M.makeBasis(X, T, Z);
+    // lòng bàn tay ≈ cổ tay + 4,5 cm theo hướng ngón
+    const g = models[on];
+    const grip = GRIP[on];
+    M.setPosition(P.x + F.x * 0.045 - T.x * grip, P.y + F.y * 0.045 - T.y * grip, P.z + F.z * 0.045 - T.z * grip);
+    // bình tưới: nghiêng vòi xuống khi đang rót (nửa sau động tác)
+    if (on === "can") {
+      const t = 1 - Math.max(0, (BUSY.toolUntil - now) / 780);
+      H.R.makeRotationX(0.55 * Math.sin(Math.min(1, t * 1.6) * Math.PI));
+      M.multiply(H.R);
+    }
+    g.matrix.copy(M);
+    g.matrixWorldNeedsUpdate = true;
   });
-  return null;
+  return <group ref={root} name="perf:handtool" />;
 }
 
 export function dayText(day: number, min: number, vi: boolean) {

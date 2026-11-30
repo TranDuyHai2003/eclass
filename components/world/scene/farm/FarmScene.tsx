@@ -24,7 +24,7 @@ import { setAtmosOverride, sceneLook } from "../../fx/sceneLook";
 import { Label3D } from "../../ui/Labels";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { registerAction } from "../../actions";
-import { BOUNDS, GATE, HOUSE, PLOT_TOP, SPAWN, WINDMILL, farmBlocked, farmGround, farmPlaces, frontCell, tillable, zoneAt, type CropTile } from "@/lib/world/farm/farmLayout";
+import { BOARD, BOUNDS, GATE, HOUSE, MAILBOX, PLOT_TOP, SPAWN, WINDMILL, farmBlocked, farmGround, farmPlaces, frontCell, frontOf, tillable, zoneAt, type CropTile } from "@/lib/world/farm/farmLayout";
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
 import { farmView, stepYaw, yawToward } from "@/lib/world/farm/farmCamera";
 import { cellKey } from "@/lib/world/farm/farmSim";
@@ -34,7 +34,12 @@ import { FarmClouds } from "./farmClouds";
 import { FarmGrass, FieldSoil, buildTerrain, terrainMaterial } from "./farmGround";
 import { ANIM, FarmFxLayer, FarmLoop, HandTool, KIT_REF, TileMarkers, WET_AT, actionLabel, cropYaw, doUse, planFor } from "./farmPlay";
 import { seasonLut } from "./farmLut";
-import { FARM, LOOK, togglePlan, useFarm } from "./farmState";
+import { FARM, LOOK, farmToast, togglePlan, useFarm } from "./farmState";
+import { FarmNpcs } from "./farmNpcs";
+import { NPC_LIVE, openTalk } from "./farmTalk";
+import { farmNetMount, tradeAsk, useFarmNet } from "./farmNetClient";
+import { NODES, NPCS, NPC_IDS, type NpcId } from "@/lib/world/farm/farmNpc";
+import { netPeers, samplePeerPos } from "../../net";
 
 export const FARM_KIT_GLB = () => worldAsset("farm/farm_kit.glb");
 /** mốc trục cánh cối gió (three, so với gốc cối gió) — farm_kit.json anchors.windmill_hub */
@@ -60,10 +65,23 @@ export function FarmScene() {
 
   useEffect(() => {
     useWorld.setState({ camPitch: TP.pitch, camDist: TP.dist });
-    const offs = [registerAction("farm:use", doUse), registerAction("farm:sleep", () => useFarm.setState({ panel: "sleep" })), registerAction("farm:shop", () => useFarm.setState({ panel: "shop" }))];
+    const idle = () => !useFarm.getState().panel;
+    const offs = [
+      registerAction("farm:use", doUse),
+      registerAction("farm:sleep", () => idle() && useFarm.setState({ panel: "sleep" })),
+      registerAction("farm:shop", () => idle() && useFarm.setState({ panel: "shop", ship: false })),
+      registerAction("farm:ship", () => idle() && useFarm.setState({ panel: "shop", ship: true })),
+      registerAction("farm:talk", () => idle() && NEAR.npc && openTalk(NEAR.npc)),
+      registerAction("farm:board", () => idle() && useFarm.setState({ panel: "board" })),
+      registerAction("farm:post", () => idle() && useFarm.setState({ panel: "post" })),
+      registerAction("farm:trade", () => idle() && NEAR.peer && tradeAsk(NEAR.peer)),
+      registerAction("farm:closed", () => farmToast("Cô Lam chưa ra sạp (bán từ 7:00 đến 17:30). Thùng giao hàng cạnh ruộng vẫn nhận nông sản.", "Lam isn't at her stall (open 7:00–17:30). The shipping box by the field still takes produce.", "info")),
+    ];
+    const offNet = farmNetMount();
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround });
     return () => {
       offs.forEach((f) => f());
+      offNet();
       CAM.fovKick = 0;
       FARM.on = false;
       setAtmosOverride(null);
@@ -85,6 +103,7 @@ export function FarmScene() {
       <FarmGrass L={L} />
       <FarmWater />
       <KitScene quality={quality} ramp={ramp} />
+      <FarmNpcs ramp={ramp} />
       <TileMarkers />
       <HandTool />
       {!reduced && <Petals count={quality === "low" ? 70 : 160} />}
@@ -521,16 +540,72 @@ function shortWhy(why: string | null, vi: boolean): string {
     "full-can": ["bình đầy", "can full"],
     "no-compost": ["chưa có phân", "no compost"],
     "wilted-wait": ["cần tưới", "needs water"],
+    visit: ["chỉ tưới hộ", "water only"],
+    "visit-wet": ["không cần tưới", "no water needed"],
   };
   const m = why ? M[why] : null;
   return m ? m[vi ? 0 : 1] : "";
 }
+/** đối tượng đang ở gần (farmNearby ghi, hành động farm:talk / farm:trade đọc) */
+const NEAR: { npc: NpcId | null; peer: string | null } = { npc: null, peer: null };
+const _pp = { x: 0, y: 0, z: 0, zone: "" };
+/** Cô Lam có đang đứng sạp không (để sạp mở / đóng) */
+function lamAtStall(): boolean {
+  const l = NPC_LIVE.get("lam");
+  return !!l && l.visible && !l.moving && Math.hypot(l.x - NODES.lamStall[0], l.z - NODES.lamStall[1]) < 0.8;
+}
 function farmNearby(p: THREE.Vector3): Nearby | null {
   const vi = useWorld.getState().lang === "vi";
+  NEAR.npc = null;
+  NEAR.peer = null;
   if (Math.hypot(p.x - GATE.x, p.z - (GATE.z + 0.6)) < 2.2) return { kind: "portal", id: "hub", label: vi ? "Về Quảng trường" : "Back to the Plaza" };
   if (Math.hypot(p.x - SLEEP_AT.x, p.z - SLEEP_AT.z) < 1.9) return { kind: "action", id: "farm:sleep", label: vi ? "Vào nhà ngủ" : "Go to bed" };
-  if (Math.hypot(p.x - SHOP_AT.x, p.z - SHOP_AT.z) < 2.2) return { kind: "action", id: "farm:shop", label: vi ? "Sạp Cô Lam · mua bán" : "Lam's stall · trade" };
-  if (Math.hypot(p.x - SHIP_AT.x, p.z - SHIP_AT.z) < 1.5) return { kind: "action", id: "farm:shop", label: vi ? "Thùng giao hàng · bán" : "Shipping box · sell" };
+  // sạp: Cô Lam đứng sạp → nói chuyện (có lựa chọn Mua bán); vắng → sạp đóng
+  if (Math.hypot(p.x - SHOP_AT.x, p.z - SHOP_AT.z) < 2.2) {
+    if (lamAtStall()) {
+      NEAR.npc = "lam";
+      return { kind: "action", id: "farm:talk", label: vi ? "Cô Lam · mua bán" : "Lam · trade" };
+    }
+    return { kind: "action", id: "farm:closed", label: vi ? "Sạp Cô Lam · đang đóng" : "Lam's stall · closed" };
+  }
+  // người làng gần nhất (≤ 2,2 m)
+  let best: NpcId | null = null;
+  let bd = 2.2;
+  for (const id of NPC_IDS) {
+    const l = NPC_LIVE.get(id);
+    if (!l?.shown) continue;
+    const d = Math.hypot(p.x - l.x, p.z - l.z);
+    if (d < bd) {
+      bd = d;
+      best = id;
+    }
+  }
+  if (best) {
+    NEAR.npc = best;
+    return { kind: "action", id: "farm:talk", label: vi ? `Nói chuyện với ${NPCS[best].name.vi}` : `Talk to ${NPCS[best].name.en}` };
+  }
+  const bf = frontOf(BOARD, 1.1);
+  if (Math.hypot(p.x - bf.x, p.z - bf.z) < 1.6) return { kind: "action", id: "farm:board", label: vi ? "Bảng Việc Làng" : "Village Job Board" };
+  const mf = frontOf(MAILBOX, 0.9);
+  if (Math.hypot(p.x - mf.x, p.z - mf.z) < 1.5) return { kind: "action", id: "farm:post", label: vi ? "Hộp Thư Lá · ghé vườn bạn" : "Leaf Post · visit friends" };
+  if (Math.hypot(p.x - SHIP_AT.x, p.z - SHIP_AT.z) < 1.5) return { kind: "action", id: "farm:ship", label: vi ? "Thùng giao hàng · bán" : "Shipping box · sell" };
+  // người chơi khác đứng gần → mời đổi đồ (F2)
+  if (useFarmNet.getState().on && !useFarmNet.getState().trade) {
+    const now = Date.now();
+    let pb = 2.6;
+    for (const peer of netPeers().values()) {
+      if (!samplePeerPos(peer, now, _pp)) continue;
+      const d = Math.hypot(p.x - _pp.x, p.z - _pp.z);
+      if (d < pb) {
+        pb = d;
+        NEAR.peer = peer.id;
+      }
+    }
+    if (NEAR.peer) {
+      const name = netPeers().get(NEAR.peer)?.name || (vi ? "bạn" : "friend");
+      return { kind: "action", id: "farm:trade", label: vi ? `Mời ${name} đổi đồ` : `Trade with ${name}` };
+    }
+  }
   // tác vụ trên ô: điện thoại dùng nút lớn riêng (không trùng gợi ý)
   if (COARSE()) return null;
   const f = planFor();

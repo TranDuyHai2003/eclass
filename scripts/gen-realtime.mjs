@@ -6,6 +6,7 @@
 //   realtime/party.mjs ← lib/world/party.ts (tổ đội: mời / nhận / rời / mời ra, tối đa 4, giữ chỗ khi mất kết nối, hạt giống)
 //   realtime/coopnet.mjs ← lib/world/coopNet.ts (dây tơ nhện "gr", mã thẻ mặt, luật kéo bạn "yank")
 //   realtime/social.mjs ← lib/world/social/{rules,store,sqlite,service}.ts (bạn bè / chặn / nhắn riêng / online — realtime/friends.mjs)
+//   realtime/farmnet.mjs ← lib/world/farm/farmNet.ts (Làng Bến Mây F2: gói vườn, tưới hộ, thư lá, đổi 1–1 — realtime/farm.mjs dùng)
 //   realtime/factory.mjs ← lib/world/factory/*.ts (lõi mô phỏng nhà máy + lưới theo trang + màn + chấm + phòng co-op authoritative + AOI chiếu — CÙNG mã với Worker)
 //   node scripts/gen-realtime.mjs          → ghi lại các file trên
 //   node scripts/gen-realtime.mjs --check  → thoát 1 nếu file đang có đã cũ (tests/world/vaultSync.test.ts dùng)
@@ -27,6 +28,7 @@ const TARGETS = [
   { dir: "lib/world", modules: ["chatRules"], out: "realtime/chat.mjs", from: "lib/world/chatRules.ts" },
   { dir: "lib/world", modules: ["party"], out: "realtime/party.mjs", from: "lib/world/party.ts" },
   { dir: "lib/world", modules: ["coopNet"], out: "realtime/coopnet.mjs", from: "lib/world/coopNet.ts" },
+  { dir: "lib/world/farm", modules: ["farmNet"], out: "realtime/farmnet.mjs", from: "lib/world/farm/farmNet.ts" },
   // bạn bè · online · nhắn riêng: luật + interface lưu trữ + bản SQLite (DB truyền vào) + nghiệp vụ — realtime/friends.mjs dùng
   { dir: "lib/world/social", modules: ["rules", "store", "sqlite", "service"], out: "realtime/social.mjs", from: "lib/world/social/*.ts" },
   // lõi nhà máy: thứ tự phụ thuộc giá trị (không vòng); `export { a, b }` tái xuất bị bỏ (tên đã khai báo trong gói);

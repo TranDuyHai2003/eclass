@@ -260,6 +260,20 @@ export function netFriends(m: { t: string; [k: string]: unknown }): boolean {
   ws.send(JSON.stringify(m));
   return true;
 }
+/**
+ * Làng Bến Mây F2 (components/world/scene/farm/farmNetClient.ts tự đăng ký): server mới báo "farm" trong features; server cũ
+ * không báo → Ghé Vườn / Hộp Thư Lá / đổi 1–1 ẩn, farm chơi một mình như F1. Tin vào: FARM_IN (+ {t:"net"} khi đổi kết nối).
+ */
+let farmFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setNetFarm(fn: typeof farmFn) {
+  farmFn = fn;
+}
+const FARM_IN = new Set(["fmMe", "fmErr", "fmList", "fmGarden", "fmGuest", "fmWaterRes", "fmTile", "fmHelp", "fmMailRes", "fmMailNew", "fmBox", "fmClaim", "fmTrAsk", "fmTrNo", "fmTr", "fmTrDone", "fmTrEnd"]);
+export function netFarm(m: { t: string; [k: string]: unknown }): boolean {
+  if (ws?.readyState !== 1 || !features.has("farm")) return false;
+  ws.send(JSON.stringify(m));
+  return true;
+}
 /** "Đi tới" bạn bè: lần vào realm kế tiếp (≤ 60 s) xin chung kênh với id kết nối này */
 let joinWith: { id: string; realm: string; until: number } | null = null;
 export function netJoinWith(id: string, realm: string) {
@@ -353,6 +367,10 @@ function open() {
     } catch {
       return;
     }
+    if (FARM_IN.has(m.t)) {
+      farmFn?.(m);
+      return;
+    }
     if (FACTORY_IN.has(m.t)) {
       netFactoryBytes.rx += String(ev.data).length;
       factoryFn?.(m);
@@ -370,6 +388,7 @@ function open() {
       partyFn?.({ t: "net" });
       factoryFn?.({ t: "net" });
       friendsFn?.({ t: "net" });
+      farmFn?.({ t: "net" });
       if (features.has("yank") && yankPrefFn && !yankPrefFn()) sock.send(JSON.stringify({ t: "yankPref", on: false }));
       if (realm) sendJoin(sock);
       startSending();
@@ -482,6 +501,7 @@ function open() {
     partyFn?.({ t: "net" });
     factoryFn?.({ t: "net" });
     friendsFn?.({ t: "net" });
+    farmFn?.({ t: "net" });
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);

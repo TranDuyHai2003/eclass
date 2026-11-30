@@ -13,7 +13,8 @@ import { ZOOM_DEFAULT } from "@/lib/world/farm/farmCamera";
 import { SAVE_KEY, newFarm, parseSave, seasonOf, serialize, stageOf, worstThirst, type DayReport, type FarmState, type Tool } from "@/lib/world/farm/farmSim";
 
 export type FarmToast = { id: number; vi: string; en: string; kind: "info" | "good" | "warn" | "bad"; icon?: string; at: number };
-export type FarmPanel = "shop" | "bag" | "sleep" | "day" | null;
+/** F1.5: talk = hộp thoại NPC, board = Bảng Việc Làng · F2: post = Hộp Thư Lá (thư / viết / ghé vườn), trade = đổi 1–1 */
+export type FarmPanel = "shop" | "bag" | "sleep" | "day" | "talk" | "board" | "post" | "trade" | null;
 export type Hud = { day: number; min10: number; stamina: number; coins: number; can: number; tool: Tool; seed: string; seeds: number; thirst: number; thirstN: number; bagN: number };
 
 export const useFarm = create<{
@@ -27,6 +28,8 @@ export const useFarm = create<{
   ver: number;
   hud: Hud;
   panel: FarmPanel;
+  /** bảng sạp mở từ thùng giao hàng: chỉ bán (không mua hạt) */
+  ship: boolean;
   report: DayReport | null;
   toasts: FarmToast[];
   /** lúc nảy túi (nông sản vừa bay vào) */
@@ -45,6 +48,7 @@ export const useFarm = create<{
   ver: 0,
   hud: { day: 0, min10: 360, stamina: 150, coins: 0, can: 20, tool: "hoe", seed: "radish", seeds: 0, thirst: 0, thirstN: 0, bagN: 0 },
   panel: null,
+  ship: false,
   report: null,
   toasts: [],
   bagBump: 0,
@@ -93,6 +97,9 @@ export function resetFarm() {
   syncFarm(true);
 }
 
+/** F2 Ghé Vườn: đang ở vườn người khác → luống vẽ theo ảnh chụp vườn của chủ (farmNetClient ghi, tăng rev khi đổi) */
+export const VISIT: { tiles: CropTile[] | null; rev: number } = { tiles: null, rev: 0 };
+
 /** ô luống để vẽ: chữ ký đổi khi giai đoạn / ẩm (theo nấc) đổi → dựng lại lưới luống */
 let bedSig = "";
 function tilesOf(s: FarmState): CropTile[] {
@@ -109,12 +116,12 @@ export function syncFarm(dirty = false) {
   const hud: Hud = { day: s.day, min10: Math.floor(s.min / 10) * 10, stamina: Math.round(s.stamina), coins: s.coins, can: s.can, tool: s.tool, seed: s.seed, seeds: s.bag[`seed:${s.seed}`] ?? 0, thirst: th.level, thirstN: th.count, bagN };
   const st = useFarm.getState();
   const h = st.hud;
-  const sig = s.tiles.map((t) => `${t.x},${t.z},${t.crop ? stageOf(t.crop) + t.crop.id : "-"},${t.wet > 0 ? Math.ceil(t.wet * 4) : 0},${t.fert ? 1 : 0}`).join("|");
+  const sig = VISIT.tiles ? `visit:${VISIT.rev}` : s.tiles.map((t) => `${t.x},${t.z},${t.crop ? stageOf(t.crop) + t.crop.id : "-"},${t.wet > 0 ? Math.ceil(t.wet * 4) : 0},${t.fert ? 1 : 0}`).join("|");
   const patch: Partial<ReturnType<typeof useFarm.getState>> = {};
   if (h.day !== hud.day || h.min10 !== hud.min10 || h.stamina !== hud.stamina || h.coins !== hud.coins || h.can !== hud.can || h.tool !== hud.tool || h.seed !== hud.seed || h.seeds !== hud.seeds || h.thirst !== hud.thirst || h.thirstN !== hud.thirstN || h.bagN !== hud.bagN) patch.hud = hud;
   if (sig !== bedSig) {
     bedSig = sig;
-    patch.tiles = tilesOf(s);
+    patch.tiles = VISIT.tiles ?? tilesOf(s);
   }
   const season = seasonOf(s.day);
   if (season !== st.season) patch.season = season;

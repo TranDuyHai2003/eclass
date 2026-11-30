@@ -35,6 +35,11 @@ export const BARN = { x: 13.2, z: -6 } as const;
 export const WINDMILL = { x: 12.6, z: -16.2 } as const;
 export const GATE = { x: 14, z: 17.2 } as const;
 export const SPAWN = { x: 4, z: 9.5 } as const;
+/** F1.5: Bảng Việc Làng (mặt bảng hướng ra sân chợ) + Hộp Thư Lá (cạnh ngã ba) — r = hướng mặt trước (0 = +z) */
+export const BOARD = { x: 5.6, z: 7.4, r: 1.25 } as const;
+export const MAILBOX = { x: 5.7, z: 1.9, r: 0.6 } as const;
+/** chỗ đứng để dùng (trước mặt đạo cụ) */
+export const frontOf = (o: { x: number; z: number; r: number }, d = 1.2) => ({ x: o.x + Math.sin(o.r) * d, z: o.z + Math.cos(o.r) * d });
 /** mặt luống (fk_plot cao 0,12) — cây trồng đặt gốc ở đây */
 export const PLOT_TOP = 0.12;
 
@@ -356,6 +361,9 @@ export function solidCircles(places = farmPlaces()): Circle[] {
     if (r && p.x > BOUNDS.x0 - 2 && p.x < BOUNDS.x1 + 2 && p.z > BOUNDS.z0 - 2 && p.z < BOUNDS.z1 + 2) out.push({ x: p.x, z: p.z, r: r * (p.s ?? 1) });
   }
   for (const s of [-1, 1]) out.push({ x: GATE.x + s * 1.9, z: GATE.z, r: 0.38 });
+  // Bảng Việc Làng: hai cột + mặt bảng; Hộp Thư Lá: một cột
+  for (const k of [-0.78, 0, 0.78]) out.push({ x: BOARD.x + Math.cos(BOARD.r) * k, z: BOARD.z - Math.sin(BOARD.r) * k, r: 0.3 });
+  out.push({ x: MAILBOX.x, z: MAILBOX.z, r: 0.3 });
   return out;
 }
 let CIRCLES: Circle[] | null = null;
@@ -369,7 +377,8 @@ export function farmBlocked(x: number, z: number): boolean {
 /** va chạm trừ vật tròn (cây, cột…) — dùng được khi đang dựng danh sách đặt model */
 function blockedBase(x: number, z: number): boolean {
   if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
-  for (const w of [W1, W2]) if (Math.abs(z - w) < WALL_HALF + 0.12 && stairAt(x, z) === null) return true;
+  // tường bậc: chặn trừ đúng bậc đá (kể cả dải 12 cm ngay sau đỉnh tường phía trên — trước đây NPC / người chơi kẹt ở mép bậc trên)
+  for (const w of [W1, W2]) if (Math.abs(z - w) < WALL_HALF + 0.12 && stairAt(x, z) === null && stairAt(x, z + 0.15) === null) return true;
   // bậc đá: không bước ngang ra khỏi má bậc (chỉ lên / xuống theo z)
   for (const s of STAIRS) {
     const z0 = s.wall + WALL_HALF;
