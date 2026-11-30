@@ -29,6 +29,11 @@ import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../ui/notes";
 import { useWorld } from "../store";
 import { SimLink } from "./simLink";
+// sandbox thế giới mở (Giai đoạn 2 — A2): đặc tả công cụ + trạng thái thế giới ở components/world/factory/sandbox/
+import { WORLD_ID } from "@/lib/world/factory/world/runtime";
+import { WORLD_SPEC, toolCfgOf } from "@/lib/world/factory/world/spec";
+import { isBeltTool } from "@/lib/world/factory/levels";
+import { onWorldMsg, worldAttach, worldInitMsg, worldLeave, worldStop } from "./sandbox/sandboxState";
 
 export type Tool = ToolId | "view" | "remove";
 
@@ -235,7 +240,7 @@ export const useFactory = create<FS>(() => ({
 
 const vi = () => useWorld.getState().lang === "vi";
 const T = (a: string, b: string) => (vi() ? a : b);
-export const specOf = (id: string) => ALL_BY_ID[id];
+export const specOf = (id: string) => ALL_BY_ID[id] ?? (id === WORLD_ID ? WORLD_SPEC : undefined);
 
 // ───────────── vòng đời ─────────────
 
@@ -263,7 +268,8 @@ export function stopFactory() {
   unsubSave = null;
   setCoopHooks(null);
   coopLeave("exit");
-  live.link?.dispose();
+  // sandbox: giữ cầu nối tới khi Worker trả bản lưu cuối (≤ 1,5 s) rồi mới đóng
+  if (!worldStop(live.link)) live.link?.dispose();
   live.link = null;
   live.frame = null;
   live.layout = null;
@@ -283,17 +289,19 @@ export function loadLevel(id: string, stress?: StressOpts) {
   live.stats = null;
   live.check = null;
   live.bpProbe = null;
-  if (!coopOn()) live.link?.send(stress ? { t: "init", stress } : { t: "init", level: id });
+  // rời thế giới mở → lưu lần cuối trước khi dựng màn mới (Worker xử lý tin theo thứ tự)
+  if (useFactory.getState().level === WORLD_ID) worldLeave(live.link);
+  if (!coopOn()) live.link?.send(stress ? { t: "init", stress } : id === WORLD_ID ? { t: "init", level: id, ...worldInitMsg() } : { t: "init", level: id });
+  if (id === WORLD_ID && !coopOn()) worldAttach(live.link);
   // bản tự lưu của màn (IndexedDB): có bố cục → dựng lại màn kèm bố cục đó (lệnh không còn hợp lệ bị bỏ + báo)
   const tok = ++loadTok;
-  if (!stress && !coopOn())
+  if (!stress && !coopOn() && id !== WORLD_ID)
     void loadSlot(saveSlot(id, "main")).then((sv) => {
       if (tok !== loadTok || coopOn() || !sv || sv.level !== id || !sv.layout.length) return;
       live.link?.send({ t: "init", level: id, layout: sv.layout });
       qolToast(T(`Đã khôi phục bố cục đã lưu (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
     });
-  const l2 = isLevel2(spec);
-  const firstTool: Tool = spec?.tools.includes("belt") ? "belt" : ((spec?.tools[0] as Tool | undefined) ?? "view");
+  const firstTool: Tool = id === WORLD_ID ? "drill" : spec?.tools.includes("belt") ? "belt" : ((spec?.tools[0] as Tool | undefined) ?? "view");
   useFactory.setState({
     level: stress ? "stress" : id,
     mode: "main",
@@ -327,10 +335,10 @@ export function loadLevel(id: string, stress?: StressOpts) {
     bp: null,
     bpSel: null,
     official: null,
-    filterItem: l2 ? (spec.filterItems?.[0] ?? ITEM.SAND) : ITEM.SAND,
+    filterItem: toolCfgOf(spec)?.filterItems?.[0] ?? ITEM.SAND,
     overlay: id === "sandbox" ? useFactory.getState().overlay : false,
     // màn có lưới điện: mở sẵn lớp Điện để thấy mạng ngay
-    power: !!(l2 && spec.gridPower),
+    power: !!toolCfgOf(spec)?.gridPower,
   });
 }
 
@@ -447,6 +455,11 @@ function onMsg(m: FromHost) {
       } else if (go) live.link?.send({ t: "grade", id: ++cmdId, mode: "variant" });
       return;
     }
+    case "world":
+    case "worldRes":
+    case "worldSaved":
+      onWorldMsg(m);
+      return;
     case "check":
       live.check = m;
       console.info("[factory] replay check", m);
@@ -947,7 +960,7 @@ function flushSave() {
   saveTimer = null;
   const s = useFactory.getState();
   const spec = specOf(s.level);
-  if (coopOn() || !spec || !live.layout || s.level === "stress" || !layoutDirty) return;
+  if (coopOn() || !spec || !live.layout || s.level === "stress" || s.level === WORLD_ID || !layoutDirty) return;
   layoutDirty = false;
   const layout = mirrorLayout();
   void storeSlot(saveSlot(s.level, s.mode), { v: 1, level: s.level, mode: s.mode, ruleset: (spec.ruleset ?? 1) as 1 | 2, at: Date.now(), tick: live.frame?.tick ?? 0, layout }).then((ok) => {
@@ -1222,7 +1235,7 @@ export function placeAt(x: number, y: number) {
   }
   // đặt bộ chia / tay / máy lên ô BĂNG của mình = thay (gỡ băng + đặt, một bước hoàn tác) — như băng đè băng (chơi thử A)
   const cur = live.grid.get(y * live.W + x);
-  if (cur && cur.kind === KIND.BELT && !cur.locked && s.tool !== "belt") issue([{ k: "remove", x, y }, cmd]);
+  if (cur && cur.kind === KIND.BELT && !cur.locked && !isBeltTool(s.tool)) issue([{ k: "remove", x, y }, cmd]);
   else issue([cmd]);
   sfx.block("place", 1);
 }
