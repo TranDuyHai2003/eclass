@@ -98,7 +98,7 @@ function Beacon({ id }: { id: NonNullable<ReturnType<typeof useHubNav.getState>[
     if (Math.hypot(p.x - d.x, p.z - d.z) < ARRIVE_R) {
       done.current = true;
       const vi = useWorld.getState().lang === "vi";
-      qolToast(vi ? `Đã tới ${d.name.vi} — bấm F để vào` : `Arrived at ${d.name.en} — press F`, { key: "hubnav", ms: 3500 });
+      qolToast(vi ? `Đã đến ${d.name.vi} — nhấn F để vào` : `Arrived at ${d.name.en} — press F`, { key: "hubnav", ms: 3500 });
       guideTo(null);
     }
   });
