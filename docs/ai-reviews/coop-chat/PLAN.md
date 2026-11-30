@@ -132,3 +132,34 @@ Làm song song được, chỉ sửa client.
 4. Giai đoạn 4.
 
 Mỗi giai đoạn: tsc, eslint, test, selftest, ảnh / clip. Có sửa server thì phải deploy lại server realtime trên máy 99.
+
+## Bạn bè · online · nhắn riêng (đã làm — không qua Heroku / Prisma)
+Người dùng: "làm hết luôn cả 4 mục, không cần plan (làm chung trên server realtime, không dùng heroku)". Chi tiết giao thức + triển khai: `realtime/README.md` mục "Friends · who's online · direct messages".
+
+- **Nơi lưu**: máy chủ realtime, SQLite `<DATA>/social.db` qua `node:sqlite` có sẵn (không gói native), WAL, migration theo `user_version`.
+  Mọi truy cập qua interface `SocialStore` (`lib/world/social/store.ts`): `SqliteSocialStore` (thật), `MemorySocialStore` (test / mẫu).
+  Đổi sang Postgres sau: viết `PostgresSocialStore` cùng interface — bộ test hợp đồng chạy chung cho mọi bản.
+- **Mã**: luật + lưu trữ + nghiệp vụ thuần ở `lib/world/social/{rules,store,sqlite,service}.ts` → sinh `realtime/social.mjs`;
+  giao thức ở `realtime/friends.mjs` (server.mjs chỉ móc: hello, tin, đổi realm / tên, đóng kết nối, "đã gặp" qua tổ, `join.with`).
+  Client: `lib/world/social/view.ts` (đọc tin), `components/world/friends/{friends.ts, FriendsLayer.tsx, friends.css}`.
+- **1. Bạn bè lâu dài**: mời / nhận / từ chối / huỷ lời mời / huỷ kết bạn / chặn / bỏ chặn. Chỉ mời được người đã gặp
+  (cùng phòng — chạm / nhìn vào rồi O, hoặc bảng "Quanh đây"; cùng tổ; hoặc vừa cùng tổ trong 24 giờ). Hai người mời nhau → thành bạn.
+  Tối đa 100 bạn, 50 lời mời chờ mỗi chiều, 500 người bị chặn; lời mời ≤ 10 / giờ và ≤ 30 / ngày.
+- **2. Bảng Bạn bè** (phím N, nút trên thanh trên phải có chấm đỏ): online trước, realm đang ở / "x phút trước",
+  "Đi tới" (cùng chuyến đi lỗ sâu của tổ đội + server xếp chung kênh với bạn), "Mời vào tổ", "Nhắn tin"; thẻ Lời mời, Đang online, Đã chặn.
+- **3. Đang online toàn thế giới**: số người theo realm + tổng, danh sách tên + realm 30 / trang (khách / demo chỉ được đếm),
+  "Ẩn trạng thái online": không xuất hiện ở API nào, bạn bè thấy offline.
+- **4. Nhắn riêng**: chỉ giữa hai người là bạn, tài khoản thật (không khách / demo); CHUNG bộ lọc chat (`filterChat` thêm tham số độ dài,
+  300 ký tự), chat nhanh, chống lặp 15 s, ≤ 1 tin / s (dồn 5), ≤ 300 / ngày; lịch sử 200 tin / cặp, 30 ngày; báo cáo → `chat-reports.jsonl`
+  kèm 10 tin ngữ cảnh. Chặn = không nhận lời mời / tin nhắn, không thấy nhau ở Đang online (kiểm ở server).
+- **Bảo vệ máy chủ 99**: khung ≤ 2 KB, ≤ 10 tin xã hội / s mỗi kết nối, báo lỗi cũng bị giới hạn; truy vấn có chỉ mục + LIMIT, đo
+  > 5 ms; presence gộp 1,5 s chỉ tới bạn đang online, bỏ tin với client chậm; DB > 200 MB → từ chối tin mới; DB lỗi / bị xoá / bị khoá
+  → tự tắt (`socState`), realtime vẫn chạy, tự mở lại; công tắc `SOCIAL_ENABLED=0` / `data/social.off`. Đề xuất `mem_limit` / `cpus`
+  cho service realtime ghi trong README (chưa áp lên production).
+- **Kiểm**: `tests/world/social{Rules,Store,Service,View}.test.ts` (SQLite: migration, ràng buộc, chỉ mục, dọn tin, mở lại còn dữ liệu);
+  `realtime/selftest-friends.mjs` (selftest.mjs gọi ở cuối) — kết bạn, presence, DM qua lọc, ẩn online, chặn, khởi động lại, flood
+  1 000 tin (ping client khác), DB khoá / xoá / social.off. Trình duyệt: CHƯA chơi thử (người dùng tự kiểm; gợi ý: preview +
+  realtime thử `ALLOW_ANON=1 ALLOW_ANON_SOCIAL=1 CHAT_TEXT_WITHOUT_WORDS=1` trên Node ≥ 22.5, mở 2 tab).
+- **Còn lại**: realtime production chưa deploy (người điều phối làm); đổi phím "Bạn bè" qua bảng đổi phím dùng chung cơ chế keyRemap
+  (handler đọc `e.key`); thông báo lời mời khi offline chỉ hiện ở lần mở bảng sau; giáo viên chưa có trang xem báo cáo nhắn riêng
+  (đọc `chat-reports.jsonl` như chat).

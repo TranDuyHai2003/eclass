@@ -102,6 +102,7 @@ export function netDisconnect() {
   socialFn?.({ t: "net" });
   partyFn?.({ t: "net" });
   factoryFn?.({ t: "net" });
+  friendsFn?.({ t: "net" });
 }
 export function netJoin(r: string) {
   realm = r;
@@ -134,7 +135,12 @@ function sendJoin(sock: WebSocket) {
   // ph: 1 = xin hiện ảnh tự tải đã duyệt (server tự lấy mã từ vé — client không gửi mã / URL)
   const ph = face != null && facePhFn?.() ? { ph: 1 } : {};
   if (realm === "vault" && !vaultCode) sock.send(JSON.stringify({ t: "leave" }));
-  else sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(face != null ? { face, ...ph } : {}), ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}) }));
+  else {
+    // "Đi tới" bạn bè: xin vào chung kênh với bạn (server kiểm đúng là bạn) — chỉ một lần, đúng realm, còn hạn
+    const w = joinWith && joinWith.realm === realm && joinWith.until > Date.now() && features.has("friends") ? { with: joinWith.id } : {};
+    if (joinWith?.realm === realm) joinWith = null;
+    sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(face != null ? { face, ...ph } : {}), ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}), ...w }));
+  }
 }
 /**
  * G6 — Vùng Kỳ quan: đăng ký khối đã sửa theo cột chunk (9 × 9 quanh người chơi). Server gửi ảnh chụp các cột mới ("chunks")
@@ -239,6 +245,26 @@ export function netFactory(m: { t: string; [k: string]: unknown }): boolean {
   return true;
 }
 const FACTORY_IN = new Set(["fjd", "fst", "frj", "fmem", "fsn", "fgr", "fer"]);
+/**
+ * Bạn bè · online · nhắn riêng (components/world/friends/friends.ts tự đăng ký): server mới báo "friends" / "dm" / "who" trong
+ * features (+ socState bật / tắt lúc chạy); server cũ không báo → không gửi gì, giao diện ẩn hẳn.
+ * Nhận: socState / budl / budRes / budInv / pres / who / dm / dmAck / dmh / dmrep / hide / socErr (+ "net" khi đổi kết nối).
+ */
+let friendsFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setNetFriends(fn: typeof friendsFn) {
+  friendsFn = fn;
+}
+const FRIENDS_IN = new Set(["socState", "budl", "budRes", "budInv", "pres", "who", "dm", "dmAck", "dmh", "dmrep", "hide", "socErr"]);
+export function netFriends(m: { t: string; [k: string]: unknown }): boolean {
+  if (ws?.readyState !== 1 || !features.has(m.t === "who" ? "who" : m.t.startsWith("dm") ? "dm" : "friends")) return false;
+  ws.send(JSON.stringify(m));
+  return true;
+}
+/** "Đi tới" bạn bè: lần vào realm kế tiếp (≤ 60 s) xin chung kênh với id kết nối này */
+let joinWith: { id: string; realm: string; until: number } | null = null;
+export function netJoinWith(id: string, realm: string) {
+  joinWith = id ? { id, realm, until: Date.now() + 60000 } : null;
+}
 export const netSelf = () => selfId;
 export const netRealm = () => realm;
 /**
@@ -343,6 +369,7 @@ function open() {
       socialFn?.({ t: "net" });
       partyFn?.({ t: "net" });
       factoryFn?.({ t: "net" });
+      friendsFn?.({ t: "net" });
       if (features.has("yank") && yankPrefFn && !yankPrefFn()) sock.send(JSON.stringify({ t: "yankPref", on: false }));
       if (realm) sendJoin(sock);
       startSending();
@@ -424,6 +451,8 @@ function open() {
       if (!r || !p) return;
       p.gr.push({ at: performance.now(), g: r.g });
       if (p.gr.length > 4) p.gr.shift();
+    } else if (FRIENDS_IN.has(m.t)) {
+      friendsFn?.(m);
     } else if (m.t === "yanked" || m.t === "yankRes") {
       yankFn?.(m);
     } else if (m.t === "bfight" || m.t === "bstate" || m.t === "bhit" || m.t === "bhost" || m.t === "bend") {
@@ -452,6 +481,7 @@ function open() {
     socialFn?.({ t: "net" });
     partyFn?.({ t: "net" });
     factoryFn?.({ t: "net" });
+    friendsFn?.({ t: "net" });
     if (!cfg) return;
     // Thử lại có giãn cách (1, 2, 4… tối đa 30 s)
     const wait = Math.min(30000, 1000 * 2 ** tries++);
