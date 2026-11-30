@@ -703,6 +703,16 @@ export class FactorySim {
     if (pg === null) return k;
     return k < this.N ? 2 * pg.at(k) : 2 * pg.at(k - this.N) + 1;
   }
+  /**
+   * Địa hình THẬT của ô logic c: [land, height, tflags, ramp] — mã ngoài lõi đọc địa hình qua đây (lưới theo trang: cấp trang chứa ô
+   * trước khi đọc; đọc thẳng `tflags[at(c)]` ở trang chưa cấp ra trang rỗng = sai và làm kết quả phụ thuộc trang đã cấp).
+   */
+  terrainAt(c: number): [number, number, number, number] {
+    if (c < 0 || c >= this.N) return [0, 0, 0, 0];
+    if (this.pg) this.ensureAround(c % this.W, (c / this.W) | 0, 0);
+    const i = this.at(c);
+    return [this.land[i], this.height[i], this.tflags[i], this.ramp[i]];
+  }
   /** lưới theo trang: số ô đã cấp (không gồm trang rỗng) — đo bộ nhớ */
   pagedCells() {
     return this.pg ? (this.pg.n - 1) * this.pg.area : this.N;

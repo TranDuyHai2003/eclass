@@ -953,7 +953,7 @@ export class SimHost {
   replayCheck(): FromHost {
     const sim = this.sim;
     // co-op: phát lại từ ảnh chụp máy chủ đã nạp
-    const r = this.world ? FactorySim.fromSnapshot(this.world.base) : this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
+    const r = this.world ? FactorySim.fromSnapshot(this.world.base, { paged: this.world.sim.pagedLike() }) : this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
     for (const c of this.initLayout) r.setup(c);
     let i = 0;
     const log = sim.log;

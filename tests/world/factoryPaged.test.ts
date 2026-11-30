@@ -320,6 +320,15 @@ test("Thế giới mở headless (khung = cả thế giới 2 048²): tiền đ�
   const sv = worldSaveFromBytes(bytes, 2048)!;
   assert.ok(sv && bytes.length < 64 * 1024, `bản lưu ${bytes.length} B`);
   const back = new SandboxRuntime(sv, { fullFrame: true });
+  // hồi quy: máy khoan trên ô quặng ở trang CHƯA cấp (bản nạp lại chưa chạm vùng xa) — địa hình đọc thật, không ra trang rỗng
+  const far2 = rt.gen.deposits(far!.rx, far!.ry).find((d) => d.id !== far!.id) ?? far!;
+  let probe: { x: number; y: number } | null = null;
+  for (let y = far2.y - far2.rad; y <= far2.y + far2.rad && !probe; y++)
+    for (let x = far2.x - far2.rad; x <= far2.x + far2.rad && !probe; x++) if (rt.gen.depositAt(x, y)?.id === far2.id && rt.sim.terrainAt(y * 2048 + x)[2] & ORE_MASK) probe = { x, y };
+  if (probe) {
+    const fresh = new SandboxRuntime(sv, { fullFrame: true });
+    assert.ok(!("err" in fresh.filterCmd({ k: "place", x: probe.x, y: probe.y, kind: KIND.SOURCE, dir: 0 })), "máy khoan ở trang chưa cấp");
+  }
   runWorld(rt, 20 * TPS);
   runWorld(back, 20 * TPS);
   assert.equal(back.sim.hash(), rt.sim.hash());
