@@ -17,7 +17,7 @@ import { belt, ins, pair, place, pole, route } from "./layoutKit";
 import { ISLANDS3, LEVELS3, bindLevels3 } from "./levels3";
 
 /** đảo: Bến Bình Lưu, Eo Bậc Đá (giai đoạn 1); Đầm Vọng Triều, Cao nguyên Gốm, Bãi Dấu Tích (giai đoạn 2 · B3 — levels3.ts) */
-export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich";
+export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich" | "kinhtuyen";
 /** trục chấm (§1.6) — thẻ kết quả ghim 2 trục liên quan, "So sánh" mở hết */
 export type AxisKey = "rate" | "cost" | "foot" | "tFirst" | "p95" | "newW" | "load" | "jPerItem" | "idle" | "stock" | "missed" | "poles" | "inserters" | "robust" | "tanks" | "waste" | "logic";
 
@@ -1997,4 +1997,4 @@ export const ISLANDS: { id: Island; name: L2; levels: string[] }[] = [
 ];
 export const isLevel2 = (s: LevelSpec | undefined): s is Level2 => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
-bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt });
+bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });

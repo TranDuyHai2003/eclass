@@ -10,6 +10,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { GATE, ITEM, KIND, SENSE, TANK_CAP } from "@/lib/world/factory/defs";
 import type { Command } from "@/lib/world/factory/sim";
 import { ALL_LEVELS, AXES, ISLANDS, LEVEL2_BY_ID, LEVELS3, ORDER, axisValue, buildSim, insightEarned, runContract, validateLayout, variantViable, type JudgeCtx, type Level2 } from "@/lib/world/factory/levels2";
@@ -21,9 +22,9 @@ const ctxOf = (spec: Level2, layout: Command[], mode: "main" | "variant" | "deep
   return { g: r.g!, layout, scen: r.scen, mode };
 };
 
-test("danh mục: màn 13–18 nối sau 12, đủ dữ liệu, ba đảo mới (mỗi đảo ≥ 2 màn)", () => {
-  assert.equal(LEVELS3.length, 6);
-  for (const id of ["damvong", "caonguyen", "dautich"]) assert.ok(ISLANDS.find((i) => i.id === id)!.levels.length >= 2, id);
+test("danh mục: màn 13–21 nối sau 12, đủ dữ liệu, ba đảo mới + trạm đối chiếu (mỗi nhóm ≥ 2 màn)", () => {
+  assert.equal(LEVELS3.length, 9);
+  for (const id of ["damvong", "caonguyen", "dautich", "kinhtuyen"]) assert.ok(ISLANDS.find((i) => i.id === id)!.levels.length >= 2, id);
   assert.deepEqual(ORDER.slice(12), LEVELS3.map((l) => l.id));
   assert.equal(new Set(ALL_LEVELS.map((l) => l.id)).size, ALL_LEVELS.length);
   for (const id of ["damvong", "caonguyen", "dautich"]) assert.ok(ISLANDS.some((i) => i.id === id), id);
@@ -93,7 +94,7 @@ test("biến thể ★3: đáp án mỗi lời giải nằm trong lựa chọn; 
     }
     distinct[l.id] = ans.size;
   }
-  for (const id of ["tidetank", "heatloop", "coproduct", "mixedlots"]) assert.ok(distinct[id] >= 2, `${id}: ${distinct[id]}`);
+  for (const id of ["tidetank", "heatloop", "coproduct", "mixedlots", "mincut", "shadow"]) assert.ok(distinct[id] >= 2, `${id}: ${distinct[id]}`);
 });
 
 test("bài Sâu: mục tiêu đo được — có bố cục đạt và bố cục trượt", () => {
@@ -140,6 +141,25 @@ test("bài Sâu: mục tiêu đo được — có bố cục đạt và bố c�
   assert.equal(L18.deep.evaluate({ layout: r18.recycle, answers: a18 }).ok, true, L18.deep.evaluate({ layout: r18.recycle, answers: a18 }).lines[0].vi);
   assert.equal(L18.deep.evaluate({ layout: r18.dump, answers: a18 }).ok, false, "đổ mảnh");
   assert.equal(L18.deep.evaluate({ layout: r18.recycle, answers: { pi: "0,9", run: "2,5" } }).ok, false, "π sai");
+  // 19: van hỏng ở bài Sâu — chỉ mạch logic
+  const L19 = LEVEL2_BY_ID.wellguard;
+  const r19 = Object.fromEntries(L19.refs.map((r) => [r.id, r.layout]));
+  assert.equal(L19.deep.evaluate({ layout: r19.latch }).ok, true, L19.deep.evaluate({ layout: r19.latch }).lines[0].vi);
+  assert.equal(L19.deep.evaluate({ layout: r19.valve }).ok, false);
+  // 20: lát cắt = ba hành lang (bộ giải) + luồng ≥ 405 đo trên lõi
+  const L20 = LEVEL2_BY_ID.mincut;
+  const r20 = Object.fromEntries(L20.refs.map((r) => [r.id, r.layout]));
+  assert.equal(L20.deep.evaluate({ layout: r20.all, answers: { cut: "cor" } }).ok, true);
+  assert.equal(L20.deep.evaluate({ layout: r20.all, answers: { cut: "src" } }).ok, false);
+  assert.equal(L20.deep.evaluate({ layout: r20.northMid, answers: { cut: "cor" } }).ok, false);
+  // 21: giá bóng (1, 2) + bố cục đạt tối ưu mới 22 ở vỏ 5
+  const L21 = LEVEL2_BY_ID.shadow;
+  const r21 = Object.fromEntries(L21.refs.map((r) => [r.id, r.layout]));
+  const a21 = { core: "1", shell: "2" };
+  const ev = L21.deep.evaluate({ layout: r21.arm, answers: a21 });
+  assert.equal(ev.ok, true, ev.lines[0].vi);
+  assert.equal(L21.deep.evaluate({ layout: r21.rr, answers: a21 }).ok, false);
+  assert.equal(L21.deep.evaluate({ layout: r21.arm, answers: { core: "2", shell: "2" } }).ok, false);
 });
 
 test("lách bị chặn: bể sức chứa lạ, tham số cảm biến / cổng / van ngoài miền, p2, công cụ ngoài màn, khoá", () => {
@@ -159,6 +179,29 @@ test("lách bị chặn: bể sức chứa lạ, tham số cảm biến / cổng
   assert.match(validateLayout(L15, [place(5, 5, KIND.MACHINE, 0, 4)]) ?? "", /tool:kiln/);
   // cổng đếm / chốt hợp lệ ở màn 16
   assert.equal(validateLayout(LEVEL2_BY_ID.batch, [gate(5, 5, 0, GATE.COUNT, 4), gate(6, 5, 0, GATE.LATCH)]), null);
+});
+
+test("bản build máy chủ (realtime/factory.mjs) chấm màn bộ luật 3 giống hệt lõi TypeScript (lưu chất, lò, logic, bộ giải)", async () => {
+  const url = "file://" + join(__dirname, "..", "..", "realtime", "factory.mjs").replace(/\\/g, "/");
+  const srv = (await (new Function("u", "return import(u)") as (u: string) => Promise<Record<string, unknown>>)(url)) as {
+    LEVEL2_BY_ID: Record<string, Level2>;
+    runContract: typeof runContract;
+  };
+  for (const [id, ref] of [
+    ["clinic", "shed"],
+    ["heatloop", "recover"],
+    ["mixedlots", "recycle"],
+    ["mincut", "all"],
+    ["shadow", "arm"],
+  ] as const) {
+    const l = LEVEL2_BY_ID[id];
+    const lay = l.refs.find((r) => r.id === ref)!.layout;
+    const a = srv.runContract(srv.LEVEL2_BY_ID[id], JSON.parse(JSON.stringify(lay)));
+    const b = runContract(l, lay);
+    assert.ok(a.g && b.g, id);
+    assert.deepEqual(a.g!.sinks.map((s) => s.perWindow), b.g!.sinks.map((s) => s.perWindow), id);
+    assert.deepEqual(srv.LEVEL2_BY_ID[id].judge({ g: a.g!, layout: lay }).lines, l.judge({ g: b.g!, layout: lay }).lines, id);
+  }
 });
 
 test("ngủ = không ngủ từng tick trên lời giải có lưu chất + logic (màn 14 · cắt tải) và lò mẻ + cảm biến gom mẻ (màn 16)", () => {

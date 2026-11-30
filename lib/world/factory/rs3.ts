@@ -123,6 +123,8 @@ export class Rs3 {
   fOut = 0;
   fLost = 0;
   fVent = 0;
+  /** số lần mạch đổi trạng thái bơm / van giữa tắt ↔ bật (độ mòn — chỉ là số liệu, không vào băm) */
+  toggles = 0;
   /** đã chuyển qua từng bơm / van ở tick gần nhất + cộng dồn (số liệu UI / chấm) */
   moved: Int32Array = new Int32Array(64);
   movedSum: Int32Array = new Int32Array(64);
@@ -483,6 +485,7 @@ function logicPhase(sim: FactorySim, x: Rs3) {
     }
     const v = ctl.has(f) ? ctl.get(f)! : -1;
     if (x.ctl[f] !== v) {
+      if ((k === KIND.PUMP || k === KIND.VALVE) && x.ctl[f] >= 0 && v >= 0) x.toggles++;
       x.ctl[f] = v;
       if (k === KIND.SPLIT || k === KIND.INSERTER) sim.wakeEnt(f);
     }

@@ -27,6 +27,8 @@ export interface GradeOpts {
   trackAfter?: number;
   /** lấy mẫu tồn (món trên băng + trong công trình) MỖI tick trong các cửa sổ → `inventory.peak` / `inventory.avg` (màn 7) */
   sampleStock?: boolean;
+  /** bộ luật 3: đại lượng của màn đo MỖI tick trong các cửa sổ (vd. mức giếng %) → `probe.min / max / mean` */
+  probe?: (sim: FactorySim) => number;
 }
 export interface SinkGrade {
   e: number;
@@ -89,8 +91,10 @@ export interface Grade {
   inventory: { start: number; end: number; peak?: number; avg?: number; queuePeak?: number };
   lost: number;
   missedRelease: number;
-  /** bộ luật 3: lưu chất trong các mạng đầu / cuối cửa sổ + đã xả ra trời trong cửa sổ (nhiên liệu tiêu thụ thật = đốt − Δtồn) */
-  fluid?: { stored0: number; stored1: number; vent: number };
+  /** bộ luật 3: lưu chất trong các mạng đầu / cuối cửa sổ + đã xả ra trời trong cửa sổ (nhiên liệu tiêu thụ thật = đốt − Δtồn) + số lần mạch bật / tắt bơm, van */
+  fluid?: { stored0: number; stored1: number; vent: number; toggles: number };
+  /** `GradeOpts.probe` lấy mẫu mỗi tick trong các cửa sổ */
+  probe?: { min: number; max: number; mean: number };
 }
 
 /** vật tư C, mặt bằng F và chẩn đoán của bố cục hiện tại (chỉ công trình người chơi — không khoá) */
@@ -193,7 +197,7 @@ export function grade(sim: FactorySim, o: GradeOpts): Grade {
   const iBase = ins.map((e) => ({ r: r0(e), m: sim.crafts[e] }));
   const j0 = sim.energyJ();
   const inv0 = sim.itemsOnBelts() + sim.itemsInside();
-  const fl0 = sim.x3 ? { s: fluidStored(sim), v: sim.x3.fVent } : null;
+  const fl0 = sim.x3 ? { s: fluidStored(sim), v: sim.x3.fVent, t: sim.x3.toggles } : null;
   const lost0 = sim.lost;
   let missed0 = 0;
   for (let e = 0; e < sim.maxId; e++) if (sim.kind[e] === KIND.SOURCE) missed0 += sim.cnt2[e];
@@ -210,6 +214,7 @@ export function grade(sim: FactorySim, o: GradeOpts): Grade {
   // phát / nhận lũy kế (tuyệt đối từ tick 0) mỗi tick trong các cửa sổ → chỗ chờ đỉnh
   const cumA = o.sampleStock ? new Int32Array(windows * win) : null;
   const cumD = o.sampleStock ? new Int32Array(windows * win) : null;
+  const pr = o.probe ? { min: Infinity, max: -Infinity, sum: 0, n: 0 } : null;
   for (let w = 0; w < windows; w++) {
     if (cumA && cumD)
       for (let t = 0; t < win; t++) {
@@ -224,7 +229,16 @@ export function grade(sim: FactorySim, o: GradeOpts): Grade {
         cumA[w * win + t] = a;
         cumD[w * win + t] = d;
       }
-    else sim.run(win);
+    else if (o.probe) {
+      for (let t = 0; t < win; t++) {
+        sim.step();
+        const v = o.probe(sim);
+        pr!.min = Math.min(pr!.min, v);
+        pr!.max = Math.max(pr!.max, v);
+        pr!.sum += v;
+        pr!.n++;
+      }
+    } else sim.run(win);
     const now = sinks.map(delivered);
     for (let i = 0; i < sinks.length; i++) perWin[i].push(((now[i] - prev[i]) * TPS * 60) / win);
     prev = now;
@@ -246,7 +260,8 @@ export function grade(sim: FactorySim, o: GradeOpts): Grade {
   });
   const energyJ = sim.energyJ() - j0;
   const inv1 = sim.itemsOnBelts() + sim.itemsInside();
-  const fluid = fl0 && sim.x3 ? { stored0: fl0.s, stored1: fluidStored(sim), vent: sim.x3.fVent - fl0.v } : undefined;
+  const fluid = fl0 && sim.x3 ? { stored0: fl0.s, stored1: fluidStored(sim), vent: sim.x3.fVent - fl0.v, toggles: sim.x3.toggles - fl0.t } : undefined;
+  const probe = pr ? { min: pr.min, max: pr.max, mean: pr.sum / Math.max(1, pr.n) } : undefined;
   let missed = 0;
   let installedW = 0;
   let firstSrc = Infinity;
@@ -319,6 +334,7 @@ export function grade(sim: FactorySim, o: GradeOpts): Grade {
     lost,
     missedRelease: missed - missed0,
     ...(fluid ? { fluid } : {}),
+    ...(probe ? { probe } : {}),
   };
 }
 

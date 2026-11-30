@@ -917,6 +917,8 @@ export class Rs3 {
     fOut = 0;
     fLost = 0;
     fVent = 0;
+    /** số lần mạch đổi trạng thái bơm / van giữa tắt ↔ bật (độ mòn — chỉ là số liệu, không vào băm) */
+    toggles = 0;
     /** đã chuyển qua từng bơm / van ở tick gần nhất + cộng dồn (số liệu UI / chấm) */
     moved = new Int32Array(64);
     movedSum = new Int32Array(64);
@@ -1288,6 +1290,8 @@ function logicPhase(sim, x) {
         }
         const v = ctl.has(f) ? ctl.get(f) : -1;
         if (x.ctl[f] !== v) {
+            if ((k === KIND.PUMP || k === KIND.VALVE) && x.ctl[f] >= 0 && v >= 0)
+                x.toggles++;
             x.ctl[f] = v;
             if (k === KIND.SPLIT || k === KIND.INSERTER)
                 sim.wakeEnt(f);
@@ -5611,7 +5615,7 @@ export function grade(sim, o) {
     const iBase = ins.map((e) => ({ r: r0(e), m: sim.crafts[e] }));
     const j0 = sim.energyJ();
     const inv0 = sim.itemsOnBelts() + sim.itemsInside();
-    const fl0 = sim.x3 ? { s: fluidStored(sim), v: sim.x3.fVent } : null;
+    const fl0 = sim.x3 ? { s: fluidStored(sim), v: sim.x3.fVent, t: sim.x3.toggles } : null;
     const lost0 = sim.lost;
     let missed0 = 0;
     for (let e = 0; e < sim.maxId; e++)
@@ -5632,6 +5636,7 @@ export function grade(sim, o) {
     // phát / nhận lũy kế (tuyệt đối từ tick 0) mỗi tick trong các cửa sổ → chỗ chờ đỉnh
     const cumA = o.sampleStock ? new Int32Array(windows * win) : null;
     const cumD = o.sampleStock ? new Int32Array(windows * win) : null;
+    const pr = o.probe ? { min: Infinity, max: -Infinity, sum: 0, n: 0 } : null;
     for (let w = 0; w < windows; w++) {
         if (cumA && cumD)
             for (let t = 0; t < win; t++) {
@@ -5649,6 +5654,16 @@ export function grade(sim, o) {
                 cumA[w * win + t] = a;
                 cumD[w * win + t] = d;
             }
+        else if (o.probe) {
+            for (let t = 0; t < win; t++) {
+                sim.step();
+                const v = o.probe(sim);
+                pr.min = Math.min(pr.min, v);
+                pr.max = Math.max(pr.max, v);
+                pr.sum += v;
+                pr.n++;
+            }
+        }
         else
             sim.run(win);
         const now = sinks.map(delivered);
@@ -5674,7 +5689,8 @@ export function grade(sim, o) {
     });
     const energyJ = sim.energyJ() - j0;
     const inv1 = sim.itemsOnBelts() + sim.itemsInside();
-    const fluid = fl0 && sim.x3 ? { stored0: fl0.s, stored1: fluidStored(sim), vent: sim.x3.fVent - fl0.v } : undefined;
+    const fluid = fl0 && sim.x3 ? { stored0: fl0.s, stored1: fluidStored(sim), vent: sim.x3.fVent - fl0.v, toggles: sim.x3.toggles - fl0.t } : undefined;
+    const probe = pr ? { min: pr.min, max: pr.max, mean: pr.sum / Math.max(1, pr.n) } : undefined;
     let missed = 0;
     let installedW = 0;
     let firstSrc = Infinity;
@@ -5754,6 +5770,7 @@ export function grade(sim, o) {
         lost,
         missedRelease: missed - missed0,
         ...(fluid ? { fluid } : {}),
+        ...(probe ? { probe } : {}),
     };
 }
 /**
@@ -5859,6 +5876,145 @@ export const valve = (x, y, dir, pct) => place(x, y, KIND.VALVE, dir, 0, pct);
 export const sensor = (x, y, dir, what, thr) => place(x, y, KIND.SENSOR, dir, what, thr);
 export const gate = (x, y, dir, op, p1 = 0) => place(x, y, KIND.GATE, dir, op, p1);
 export const machine = (x, y, dir, recipe) => place(x, y, KIND.MACHINE, dir, recipe);
+
+// ─────────── lib/world/factory/solver.ts ───────────
+/**
+ * Bộ giải đối chiếu (Giai đoạn 2 · B3 — RESEARCH_CODEX §3 "Chỉ công bố chữ tối ưu khi có căn cứ", §4 bài 12–14): TypeScript thuần,
+ * không thư viện. Dùng để tính CẬN TRÊN / TỐI ƯU LÝ THUYẾT của bản đồ rồi hiện cạnh số đo của bố cục người chơi ("đạt x % tối ưu").
+ *  • `minCostFlow` — luồng cực đại chi phí nhỏ nhất bằng đường tăng ngắn nhất (Bellman–Ford trên đồ thị dư; chi phí âm được), kèm
+ *    LÁT CẮT CỰC TIỂU (tập đỉnh tới được từ nguồn trên đồ thị dư cuối) — chứng chỉ tối ưu: luồng = tổng sức chứa lát cắt.
+ *  • `simplex` — quy hoạch tuyến tính max cᵀx, Ax ≤ b, x ≥ 0 (b ≥ 0) bằng bảng đơn hình, quy tắc Bland (không lặp vòng), trả nghiệm,
+ *    giá trị và GIÁ BÓNG (biến đối ngẫu y: tăng 1 đơn vị b_i làm tối ưu tăng y_i trong miền giữ cơ sở).
+ * Giả định ghi rõ (để giao diện in kèm): mô hình dòng ỔN ĐỊNH — không tính khởi động, đệm, độ trễ; số máy liên tục (không nguyên).
+ */
+/** luồng cực đại chi phí nhỏ nhất từ s tới t (tối đa `limit` đơn vị) */
+export function minCostFlow(n, edges, s, t, limit = Infinity) {
+    // đồ thị dư: cạnh 2i xuôi, 2i + 1 ngược
+    const to = [];
+    const cap = [];
+    const cost = [];
+    const adj = Array.from({ length: n }, () => []);
+    edges.forEach((e) => {
+        adj[e.from].push(to.length);
+        to.push(e.to);
+        cap.push(e.cap);
+        cost.push(e.cost ?? 0);
+        adj[e.to].push(to.length);
+        to.push(e.from);
+        cap.push(0);
+        cost.push(-(e.cost ?? 0));
+    });
+    let flow = 0;
+    let total = 0;
+    const EPS = 1e-9;
+    for (let guard = 0; guard < 100000 && flow < limit - EPS; guard++) {
+        // Bellman–Ford (thứ tự tất định)
+        const dist = new Array(n).fill(Infinity);
+        const prev = new Array(n).fill(-1);
+        dist[s] = 0;
+        for (let it = 0; it < n; it++) {
+            let changed = false;
+            for (let u = 0; u < n; u++) {
+                if (dist[u] === Infinity)
+                    continue;
+                for (const k of adj[u])
+                    if (cap[k] > EPS && dist[u] + cost[k] < dist[to[k]] - EPS) {
+                        dist[to[k]] = dist[u] + cost[k];
+                        prev[to[k]] = k;
+                        changed = true;
+                    }
+            }
+            if (!changed)
+                break;
+        }
+        if (dist[t] === Infinity)
+            break;
+        let push = limit - flow;
+        for (let v = t; v !== s; v = to[prev[v] ^ 1])
+            push = Math.min(push, cap[prev[v]]);
+        for (let v = t; v !== s; v = to[prev[v] ^ 1]) {
+            cap[prev[v]] -= push;
+            cap[prev[v] ^ 1] += push;
+        }
+        flow += push;
+        total += push * dist[t];
+    }
+    // lát cắt: đỉnh tới được từ s qua cạnh dư > 0
+    const side = new Array(n).fill(false);
+    const st = [s];
+    side[s] = true;
+    while (st.length) {
+        const u = st.pop();
+        for (const k of adj[u])
+            if (cap[k] > EPS && !side[to[k]]) {
+                side[to[k]] = true;
+                st.push(to[k]);
+            }
+    }
+    const cut = [];
+    let cutCap = 0;
+    edges.forEach((e, i) => {
+        if (side[e.from] && !side[e.to]) {
+            cut.push(i);
+            cutCap += e.cap;
+        }
+    });
+    return { flow, cost: total, edgeFlow: edges.map((_, i) => cap[2 * i + 1]), sourceSide: side, cut, cutCap };
+}
+/** max cᵀx với Ax ≤ b, x ≥ 0, b ≥ 0 — bảng đơn hình, quy tắc Bland */
+export function simplex(c, A, b) {
+    const m = A.length;
+    const n = c.length;
+    const EPS = 1e-9;
+    // bảng m × (n + m + 1): [A | I | b]; hàng mục tiêu z = −c
+    const T = A.map((row, i) => [...row, ...Array.from({ length: m }, (_, j) => (i === j ? 1 : 0)), b[i]]);
+    const z = [...c.map((v) => -v), ...new Array(m).fill(0), 0];
+    const basis = Array.from({ length: m }, (_, i) => n + i);
+    for (let guard = 0; guard < 10000; guard++) {
+        // cột vào: chỉ số nhỏ nhất có hệ số âm (Bland)
+        let col = -1;
+        for (let j = 0; j < n + m; j++)
+            if (z[j] < -EPS) {
+                col = j;
+                break;
+            }
+        if (col < 0)
+            break;
+        let row = -1;
+        let best = Infinity;
+        for (let i = 0; i < m; i++)
+            if (T[i][col] > EPS) {
+                const r = T[i][n + m] / T[i][col];
+                if (r < best - EPS || (Math.abs(r - best) <= EPS && basis[i] < basis[row])) {
+                    best = r;
+                    row = i;
+                }
+            }
+        if (row < 0)
+            return { status: "unbounded", x: [], value: Infinity, dual: [] };
+        const p = T[row][col];
+        for (let j = 0; j <= n + m; j++)
+            T[row][j] /= p;
+        for (let i = 0; i < m; i++)
+            if (i !== row && Math.abs(T[i][col]) > EPS) {
+                const f = T[i][col];
+                for (let j = 0; j <= n + m; j++)
+                    T[i][j] -= f * T[row][j];
+            }
+        const f = z[col];
+        for (let j = 0; j <= n + m; j++)
+            z[j] -= f * T[row][j];
+        basis[row] = col;
+    }
+    const x = new Array(n).fill(0);
+    basis.forEach((v, i) => {
+        if (v < n)
+            x[v] = T[i][n + m];
+    });
+    return { status: "optimal", x, value: z[n + m], dual: Array.from({ length: m }, (_, i) => z[n + i]) };
+}
+/** trình bày gọn: phần trăm đạt so với tối ưu (0 nếu tối ưu ≤ 0) */
+export const pctOf = (measured, optimum) => (optimum > 0 ? Math.max(0, Math.min(1.5, measured / optimum)) * 100 : 0);
 
 // ─────────── lib/world/factory/levels.ts ───────────
 /**
@@ -6368,6 +6524,7 @@ export function beltPath(ax, ay, bx, by, lastDir) {
  * KHÔNG import levels2 lúc chạy (chỉ kiểu): levels2 nạp tệp này rồi gọi `bindLevels3` trao các hàm chấm (`K.*`, chỉ dùng lúc CHẠY) —
  * phụ thuộc một chiều, đóng gói esbuild (realtime/factory.mjs) và CJS (test) đều đúng thứ tự.
  */
+
 
 
 
@@ -7330,12 +7487,476 @@ L18.refs = [
         expect: { waste: 0, cost: 101, foot: 64, missed: 0 },
     },
 ];
+// ═════════════════════════ MÀN 19 · Giếng Không Được Cạn (mạch logic, điều khiển ngưỡng) ═════════════════════════
+const L19_WELL = [6, 7];
+const wellLevel = (sim) => levelAt(sim, sim.idx(L19_WELL[0], L19_WELL[1]));
+const l19Village = pipeRoute([[8, 7], [23, 7]]);
+const L19 = {
+    id: "wellguard",
+    n: 19,
+    island: "damvong",
+    ruleset: 2,
+    rs3: true,
+    name: L("Giếng Không Được Cạn", "Never Run the Well Dry"),
+    goal: L("Giếng ngọt 6 000 L được mạch nước bổ sung trung bình 1 200 L/phút (từng đợt). Làng muốn 3 600 L/phút. Hút cạn dưới 20 % thì nước mặn tràn vào giếng — KHÔNG bao giờ được để xảy ra. Dùng van tràn, hoặc cảm biến mức + cổng logic điều khiển bơm.", "A 6,000 L freshwater well is refilled by a spring at 1,200 L/min on average (in bursts). The village wants 3,600 L/min. Below 20 % salt water seeps in — that must NEVER happen. Use an overflow valve, or a level sensor + logic gates driving the pump."),
+    band: L("Lớp 8–11 (logic, điều khiển phản hồi)", "Grades 8–11 (logic, feedback control)"),
+    W: 26,
+    H: 15,
+    terrain: [{ x0: 0, y0: 0, x1: 25, y1: 14, h: 1 }, { x0: 6, y0: 5, x1: 6, y1: 5, water: true, h: 2 }, { x0: 5, y0: 4, x1: 7, y1: 4, land: false, h: 3 }],
+    // mạch nước: đáy 2 → chảy khi "triều" ≥ 3: 1 phần 5 thời gian × 6 000 L/phút = 1 200 L/phút trung bình
+    tide: { period: 2 * MIN, levels: [3, 1, 1, 1, 1] },
+    pre: [lock(KIND.PUMP, 6, 6, 1), lock(KIND.TANK, L19_WELL[0], L19_WELL[1], 0, 6000), waterSink(24, 7, 0, 3)],
+    fluidSeeds: [[L19_WELL[0], L19_WELL[1], ITEM.WATER, 6000]],
+    tools: ["pipe", "pump", "tank", "valve", "sensor", "gate"],
+    limits: { pump: 2, tank: 2, valve: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 4 * MIN,
+    win: 2 * MIN,
+    gradeOpts: { warm: 4 * MIN, windows: 2, win: 2 * MIN, targets: [{ label: 0, item: ITEM.WATER }], probe: wellLevel },
+    axes: ["cost", "logic"],
+    predict: {
+        q: L("Giếng đầy 6 000 L; làng hút 3 600 L/phút, mạch nước bù trung bình 1 200 L/phút. Không điều khiển gì, giếng cạn sau khoảng bao lâu?", "The well holds 6,000 L; the village draws 3,600 L/min, the spring adds 1,200 L/min on average. With no control, roughly when is the well empty?"),
+        options: opt("60 s", "150 s", "300 s"),
+        answer: "150 s",
+    },
+    bench: {
+        note: L("Bàn thử: bơm thẳng giếng → làng, không mạch; đo giây tới lúc giếng 0 %", "Bench: pump straight from the well to the village, no circuit; seconds until the well hits 0 %"),
+        run: () => {
+            const s = K.buildSim(L19);
+            for (const c of [pump(7, 7, 0), ...l19Village])
+                s.setup(c);
+            for (let t = 0; t < 12000; t++) {
+                s.step();
+                if (wellLevel(s) <= 0)
+                    return Math.round(s.tick / SEC);
+            }
+            return -1;
+        },
+        option: (v) => K.nearestOpt(opt("60 s", "150 s", "300 s"), v),
+        unit: L("(giây tới lúc cạn)", "(seconds to empty)"),
+    },
+    judge: ({ g }) => {
+        const mn = g.probe?.min ?? 0;
+        const v = meanOf(g, 0);
+        const tg = g.fluid?.toggles ?? 0;
+        return {
+            pass: mn >= 20 && v >= 1000,
+            opt: mn >= 25 && v >= 1000,
+            lines: [
+                L(`Giếng thấp nhất ${Math.round(mn)} % (cần ≥ 20) · làng trung bình ${big(v, true)} L/phút (cần ≥ 1 000)`, `Well lowest ${Math.round(mn)} % (need ≥ 20) · village mean ${big(v, false)} L/min (need ≥ 1,000)`),
+                L(`Bơm / van đổi trạng thái ${tg} lần trong 4 phút · vật tư C = ${g.cost}`, `Pump / valve switched ${tg} times in 4 minutes · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Giếng luôn ≥ 20 % và làng ≥ 1 000 L/phút trung bình", "Well always ≥ 20 % and village ≥ 1,000 L/min on average"),
+        opt: L("Biên an toàn: giếng luôn ≥ 25 % (mạch trễ 1 nhịp mỗi cổng — đặt ngưỡng có dư)", "Safety margin: the well always ≥ 25 % (each gate lags a tick — set thresholds with slack)"),
+        insight: L("Biến thể mạch nước yếu: dự đoán làng nhận trung bình bao nhiêu với bố cục của bạn", "Weak-spring variant: predict the village's mean with your layout"),
+    },
+    why: ({ g }) => {
+        const mn = g.probe?.min ?? 0;
+        if (mn < 20)
+            return L(`Giếng xuống ${Math.round(mn)} %: làng hút 3 600 nhưng mạch chỉ bù 1 200 L/phút — không gì ngăn thì giếng cạn. Cần NGẮT khi mức thấp: van tràn (chỉ cho qua phần trên ngưỡng) hoặc cảm biến "mức ≥ ngưỡng" trỏ vào bơm (tín hiệu 0 = tắt).`, `The well fell to ${Math.round(mn)} %: the village draws 3,600 but the spring adds only 1,200 L/min — with nothing to stop it the well empties. CUT OFF when low: an overflow valve (passes only what's above the threshold) or a "level ≥ threshold" sensor pointing at the pump (signal 0 = off).`);
+        const tg = g.fluid?.toggles ?? 0;
+        return L(`Giếng giữ ≥ ${Math.round(mn)} %, làng nhận ${big(meanOf(g, 0), true)} L/phút ≈ đúng dòng bù 1 200: khi mức được giữ, dòng ra DÀI HẠN = dòng vào. ${tg > 30 ? `Bơm bật tắt ${tg} lần — một ngưỡng duy nhất gây "rung"; dùng CHỐT với hai ngưỡng (bật ≥ 60 %, tắt < 25 %) để có vùng trễ.` : "Vùng trễ / van giữ số lần bật tắt thấp."}`, `The well stays ≥ ${Math.round(mn)} %, the village gets ${big(meanOf(g, 0), false)} L/min ≈ the 1,200 refill: with the level held, LONG-RUN outflow = inflow. ${tg > 30 ? `The pump switched ${tg} times — a single threshold chatters; use a LATCH with two thresholds (on ≥ 60 %, off < 25 %) for hysteresis.` : "Hysteresis / the valve keep switching low."}`);
+    },
+    formula: "dòng ra dài hạn = dòng vào · bật khi ≥ cao, tắt khi < thấp (trễ)",
+    hint: L("Cảm biến đọc ô SAU nó, xuất ra ô TRƯỚC: đặt cảm biến sát một ô ống / bể của giếng, quay mũi ra phía bơm (hoặc nối cổng OR làm dây). Tín hiệu 0 = bơm tắt.", "A sensor reads the tile BEHIND it and outputs AHEAD: put it against a pipe / tank tile of the well, arrow towards the pump (or chain OR gates as wire). Signal 0 = pump off."),
+    variant2: {
+        label: L("Mạch nước yếu", "Weak spring"),
+        desc: L("Mùa khô: mạch nước chỉ chảy 1 phần 10 thời gian (trung bình 600 L/phút).", "Dry season: the spring flows only a tenth of the time (600 L/min on average)."),
+        mods: { tide: { period: 2 * MIN, levels: [3, 1, 1, 1, 1, 1, 1, 1, 1, 1] } },
+        q: L("Mạch nước yếu; bố cục của BẠN. Làng nhận trung bình bao nhiêu L/phút?", "Weak spring; YOUR layout. The village's mean L/min?"),
+        options: opt("600", "1200", "3600"),
+        answerOf: ({ g }) => ((g.probe?.min ?? 0) < 20 ? "0" : K.nearestWithin(opt("600", "1200", "3600"), meanOf(g, 0), 200)),
+        why: {
+            q: L("Vì sao mọi bố cục giữ giếng đều cho làng cùng một con số?", "Why does every well-keeping layout give the village the same number?"),
+            options: [
+                { id: "a", label: "Mức giếng được giữ → dài hạn ra = vào (bảo toàn); bố cục chỉ đổi NHỊP, không đổi trung bình / The level is held → long-run out = in (conservation); layouts change the RHYTHM, not the mean" },
+                { id: "b", label: "Bơm chạy chậm lại / Pumps slow down" },
+                { id: "c", label: "Làng giảm nhu cầu / The village needs less" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: máy điều hoà bật ở 26 °C, tắt ở 24 °C thay vì cùng một ngưỡng 25 °C. Vì sao?", "Transfer: an air conditioner turns on at 26 °C and off at 24 °C rather than at one 25 °C threshold. Why?"),
+        options: [
+            { id: "hyst", label: "Vùng trễ tránh bật tắt liên tục (mòn máy, ồn) / Hysteresis avoids rapid cycling (wear, noise)" },
+            { id: "cold", label: "Để lạnh hơn / To be colder" },
+            { id: "cheap", label: "Vì cảm biến rẻ hơn / Cheaper sensors" },
+        ],
+        answer: "hyst",
+    },
+    deep: {
+        label: L("Điều khiển có trễ: bảng chân trị của chốt SR", "Hysteresis control: the SR latch truth table"),
+        goal: L("Van tràn đang hỏng (không dùng được). Chỉ bằng cảm biến + cổng: giếng luôn ≥ 20 %, làng ≥ 1 000 L/phút, bơm đổi trạng thái ≤ 12 lần / 4 phút. Chốt SR: đặt (S) khi mức ≥ cao, xoá (R) khi mức < thấp, giữ nguyên ở giữa — hai cảm biến + một cổng NOT + một CHỐT.", "The overflow valve is broken (unavailable). Sensors + gates only: well always ≥ 20 %, village ≥ 1,000 L/min, pump switches ≤ 12 times / 4 min. SR latch: set (S) when level ≥ high, reset (R) when level < low, hold in between — two sensors + one NOT + one LATCH."),
+        kind: "play",
+        mods: { ban: ["valve"] },
+        evaluate: ({ layout }) => {
+            if (K.countLayout(layout, KIND.VALVE))
+                return { ok: false, lines: [L("Van tràn đang hỏng ở bài Sâu.", "The overflow valve is broken in the deep task.")] };
+            const r = K.runContract(L19, layout, "deep");
+            if (!r.g)
+                return { ok: false, lines: [L(`Bố cục không hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const mn = r.g.probe?.min ?? 0;
+            const tg = r.g.fluid?.toggles ?? 0;
+            const v = meanOf(r.g, 0);
+            return {
+                ok: mn >= 20 && v >= 1000 && tg <= 12,
+                lines: [L(`Giếng thấp nhất ${Math.round(mn)} % · làng ${big(v, true)} L/phút · bơm đổi ${tg} lần (cần ≥ 20 %, ≥ 1 000, ≤ 12)`, `Well lowest ${Math.round(mn)} % · village ${big(v, false)} L/min · pump switched ${tg} times (need ≥ 20 %, ≥ 1,000, ≤ 12)`)],
+            };
+        },
+    },
+    refs: [
+        { id: "valve", name: L("Van tràn 25 %", "Overflow valve at 25 %"), layout: [valve(7, 7, 0, 25), ...l19Village], expect: { logic: 0, cost: 20, foot: 17 } },
+        {
+            id: "sensor",
+            name: L("Cảm biến mức → bơm (một ngưỡng)", "Level sensor → pump (one threshold)"),
+            layout: [pump(7, 7, 0), ...pipeRoute([[5, 7], [5, 8]]), sensor(6, 8, 0, SENSE.LEVEL, 25), gate(7, 8, 3, GATE.OR), ...l19Village],
+            expect: { logic: 2, cost: 29, foot: 21 },
+        },
+        {
+            id: "latch",
+            name: L("Chốt SR hai ngưỡng (trễ 25–60 %)", "Two-threshold SR latch (25–60 % hysteresis)"),
+            layout: [
+                pump(7, 7, 0),
+                ...pipeRoute([[5, 7], [5, 9]]),
+                sensor(6, 8, 0, SENSE.LEVEL, 60),
+                gate(7, 8, 3, GATE.LATCH),
+                sensor(5, 10, 1, SENSE.LEVEL, 25),
+                gate(5, 11, 0, GATE.NOT),
+                gate(6, 11, 0, GATE.OR),
+                gate(7, 11, 0, GATE.OR),
+                gate(8, 11, 3, GATE.OR),
+                gate(8, 10, 3, GATE.OR),
+                gate(8, 9, 3, GATE.OR),
+                gate(8, 8, 2, GATE.OR),
+                ...l19Village,
+            ],
+            expect: { logic: 10, cost: 47, foot: 30 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ TRẠM KINH TUYẾN · ĐỐI CHIẾU BỘ GIẢI ═════════════════════════
+// ═════════════════════════ MÀN 20 · Lát Cắt Qua Vách (max-flow / min-cut) ═════════════════════════
+/** mô hình dòng của bản đồ: nguồn s → hai bãi (220, bãi Nam `s2`) → ba hành lang (khe Bắc 2 tay = 120, cửa giữa 1 băng = 240, khe Nam 1 tay = 60) → bến */
+function l20Graph(s2 = 220) {
+    const S = 0;
+    const T = 6;
+    const edges = [
+        { from: S, to: 1, cap: 220, label: "S1" },
+        { from: S, to: 2, cap: s2, label: "S2" },
+        ...[1, 2].flatMap((a) => [3, 4, 5].map((b) => ({ from: a, to: b, cap: 1e9 }))),
+        { from: 3, to: T, cap: 120, label: "N" },
+        { from: 4, to: T, cap: 240, label: "M" },
+        { from: 5, to: T, cap: 60, label: "S" },
+    ];
+    return { n: 7, edges, s: S, t: T };
+}
+const l20S2 = (mode) => (mode === "variant" ? 120 : 220);
+const l20Opt = (s2 = 220) => {
+    const g = l20Graph(s2);
+    return minCostFlow(g.n, g.edges, g.s, g.t);
+};
+const l20CutText = (s2 = 220) => {
+    const g = l20Graph(s2);
+    const r = minCostFlow(g.n, g.edges, g.s, g.t);
+    return r.cut.map((i) => g.edges[i].label ?? "?").join(" + ");
+};
+const L20 = {
+    id: "mincut",
+    n: 20,
+    island: "kinhtuyen",
+    ruleset: 2,
+    rs3: true,
+    name: L("Lát Cắt Qua Vách", "The Cut Through the Wall"),
+    goal: L("Hai bãi, mỗi bãi 220 kiện/phút, phải đưa hàng qua vách đá tới cảng. Khe Bắc: 2 ổ tay gắp (60/phút mỗi ổ). Cửa giữa: 1 băng (240). Khe Nam: 1 ổ tay. Bộ giải luồng cực đại tính trần lý thuyết của bản đồ — bố cục của bạn đạt bao nhiêu %?", "Two yards, 220 crates/min each, must cross the rock wall to the port. North gap: 2 inserter slots (60/min each). Middle gate: 1 belt (240). South gap: 1 inserter slot. A max-flow solver computes the map's theoretical ceiling — what % does your layout reach?"),
+    band: L("Đại học (luồng cực đại / lát cắt cực tiểu)", "University (max-flow / min-cut)"),
+    W: 28,
+    H: 17,
+    terrain: [
+        { x0: 0, y0: 0, x1: 27, y1: 16, h: 1 },
+        { x0: 14, y0: 0, x1: 14, y1: 16, land: false, noBore: true, h: 3 },
+        { x0: 14, y0: 2, x1: 14, y1: 3, land: true, slot: true, h: 1 },
+        { x0: 14, y0: 8, x1: 14, y1: 8, land: true, noBore: false, h: 1 },
+        { x0: 14, y0: 13, x1: 14, y1: 13, land: true, slot: true, h: 1 },
+    ],
+    pre: [lock(KIND.SOURCE, 1, 4, 0, ITEM.CRATE, per(220)), lock(KIND.SOURCE, 1, 12, 0, ITEM.CRATE, per(220)), lock(KIND.SINK, 26, 8, 0, ITEM.CRATE, 0)],
+    tools: ["belt", "split", "inserter"],
+    limits: { inserter: 3 },
+    splitModes: [SPLIT_MODE.RR, SPLIT_MODE.PRIORITY],
+    warm: 90 * SEC,
+    win: MIN,
+    gradeOpts: { warm: 90 * SEC, windows: 2, win: MIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["rate", "cost"],
+    predict: {
+        q: L("Hai nguồn 220 + 220; ba hành lang 120 + 240 + 60. Tối đa bao nhiêu kiện/phút qua vách?", "Two sources 220 + 220; three corridors 120 + 240 + 60. At most how many crates/min can cross?"),
+        options: opt("360", "420", "440", "480"),
+        answer: "420",
+    },
+    bench: {
+        note: L("Bàn thử: lời giải đủ ba hành lang chạy lạnh trên lõi (bộ giải dòng cho cùng số)", "Bench: the all-three-corridors reference run cold on the core (the flow solver agrees)"),
+        run: () => Math.round(rateOf(K.runContract(L20, L20_ALL).g, 0)),
+        option: (v) => K.nearestOpt(opt("360", "420", "440", "480"), v),
+        unit: L("(kiện / phút)", "(crates / min)"),
+    },
+    judge: ({ g, mode }) => {
+        const r = rateOf(g, 0);
+        const o = l20Opt(l20S2(mode)).flow;
+        const p = pctOf(r, o);
+        return {
+            pass: r >= 330,
+            opt: r >= 405,
+            lines: [
+                L(`Cảng ${fmtVi(r)} kiện/phút (cần ≥ 330) — đạt ${Math.round(p)} % luồng cực đại lý thuyết ${o}`, `Port ${fmt(r)} crates/min (need ≥ 330) — ${Math.round(p)} % of the theoretical max-flow ${o}`),
+                L(`Lát cắt cực tiểu (bộ giải): ${l20CutText(l20S2(mode))} = ${o} · vật tư C = ${g.cost}`, `Min cut (solver): ${l20CutText(l20S2(mode))} = ${o} · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("≥ 330 kiện/phút (≈ 79 % trần)", "≥ 330 crates/min (≈ 79 % of the ceiling)"),
+        opt: L("≥ 405 kiện/phút — sát lát cắt cực tiểu 420 (gộp hai dòng vào một băng mất vài %)", "≥ 405 crates/min — close to the 420 min cut (merging two flows onto one belt loses a few %)"),
+        insight: L("Biến thể bãi Nam còn 120/phút: dự đoán thông lượng bố cục của bạn", "South yard down to 120/min: predict your layout's throughput"),
+    },
+    why: ({ g }) => {
+        const r = rateOf(g, 0);
+        return L(`${fmtVi(r)} kiện/phút. Mọi đường từ bãi tới cảng phải cắt qua vách: tổng sức chứa ba hành lang 120 + 240 + 60 = 420 < hai nguồn 440 → TRẦN là 420 (lát cắt cực tiểu). Muốn chạm trần, MỖI hành lang phải đầy cùng lúc: cửa giữa nhận đủ 240 từ cả hai bãi.`, `${fmt(r)} crates/min. Every path from yard to port crosses the wall: corridor capacity 120 + 240 + 60 = 420 < sources 440 → the CEILING is 420 (the min cut). To touch it, EVERY corridor must be full at once: the middle gate needs its full 240 from both yards.`);
+    },
+    formula: "max-flow = min-cut = min(440, 120 + 240 + 60) = 420",
+    hint: L("Ổ tay (ô sáng trên vách) chỉ nhận tay gắp: tay lấy từ ô băng phía trước vách, thả sang bên kia. Cửa giữa chỉ một băng — gộp hai bãi vào đó bằng nạp cạnh.", "Slots (lit tiles in the wall) take only inserters: an arm picks from the belt before the wall and drops beyond it. The middle gate is one belt — merge both yards into it by side-loading."),
+    variant2: {
+        label: L("Bãi Nam còn 120", "South yard at 120"),
+        desc: L("Bãi Nam chỉ còn 120 kiện/phút — lát cắt cực tiểu dời về phía nguồn: 220 + 120 = 340.", "The south yard drops to 120 crates/min — the min cut moves to the sources: 220 + 120 = 340."),
+        mods: { params: [{ k: "param", x: 1, y: 12, p1: per(120) }] },
+        q: L("Bãi Nam 120/phút; bố cục của BẠN. Kiện / phút?", "South yard 120/min; YOUR layout. Crates / min?"),
+        options: opt("240", "300", "340"),
+        answerOf: ({ g }) => K.nearestWithin(opt("240", "300", "340"), rateOf(g, 0), 15),
+        why: {
+            q: L("Vì sao trần đổi từ 420 xuống 340 dù hành lang không đổi?", "Why does the ceiling fall from 420 to 340 though no corridor changed?"),
+            options: [
+                { id: "a", label: "Lát cắt cực tiểu giờ nằm ở hai nguồn (220 + 120 < 420) — cái nhỏ nhất trong mọi lát cắt quyết định / The min cut is now at the sources (220 + 120 < 420) — the smallest cut decides" },
+                { id: "b", label: "Hành lang giữa chậm đi / The middle corridor slowed" },
+                { id: "c", label: "Tay gắp mỏi / The arms got tired" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: mạng điện ba đường dây 100 + 200 + 50 MW nối hai nhà máy 300 + 300 MW tới thành phố. Trần cấp?", "Transfer: a grid with three lines 100 + 200 + 50 MW links two 300 MW plants to a city. Supply ceiling?"),
+        options: opt("350 MW", "600 MW", "200 MW"),
+        answer: "350 MW",
+    },
+    deep: {
+        label: L("Chứng chỉ tối ưu: luồng = lát cắt", "Optimality certificate: flow = cut"),
+        goal: L("Chỉ ra lát cắt cực tiểu VÀ dựng một luồng sát nó (≥ 405 kiện/phút đo trên lõi). Luồng khả thi 420 + một lát cắt 420 cùng chứng minh không bố cục nào làm tốt hơn — dưới giả định dòng ổn định (lõi thật mất vài % ở chỗ gộp).", "Name the min cut AND build a flow close to it (≥ 405 crates/min measured on the core). A feasible 420 flow + a 420 cut together prove no layout can do better — under the steady-flow assumption (the real core loses a few % at merges)."),
+        kind: "quiz",
+        quiz: [{ id: "cut", q: L("Lát cắt cực tiểu?", "The min cut?"), options: [{ id: "src", label: "Hai nguồn (440)" }, { id: "cor", label: "Ba hành lang (420)" }, { id: "mid", label: "Cửa giữa + khe Nam (300)" }] }],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L20, layout);
+            const v = r.g ? rateOf(r.g, 0) : 0;
+            const o = l20Opt();
+            const want = o.cut.length === 3 ? "cor" : "src";
+            return {
+                ok: answers?.cut === want && v >= 405,
+                lines: [L(`Bộ giải: luồng cực đại ${o.flow}, lát cắt ${l20CutText()} · bố cục của bạn ${fmtVi(v)} kiện/phút (cần ≥ 405)`, `Solver: max-flow ${o.flow}, cut ${l20CutText()} · your layout ${fmt(v)} crates/min (need ≥ 405)`)],
+            };
+        },
+    },
+    refs: [],
+    ...NO_TEXT,
+};
+const l20East = [...route([[15, 2], [15, 3], [26, 3], [26, 7]], 1), ...route([[15, 8], [25, 8]]), ...route([[15, 13], [26, 13], [26, 9]], 3)];
+/** đủ ba hành lang: bãi Bắc chia (luân phiên) khe Bắc + cửa giữa; bãi Nam chia cửa giữa + khe Nam */
+const L20_ALL = [
+    ...route([[2, 4], [5, 4]]),
+    place(6, 4, KIND.SPLIT, 0),
+    ...route([[6, 3], [6, 2], [13, 2], [13, 3]], 1),
+    ...route([[7, 4], [11, 4], [11, 8], [13, 8]]),
+    belt(14, 8, 0),
+    ...route([[2, 12], [5, 12]]),
+    place(6, 12, KIND.SPLIT, 0),
+    ...route([[6, 11], [6, 10], [12, 10], [12, 9]], 3),
+    ...route([[7, 12], [13, 12], [13, 13]], 1),
+    ins(14, 2, 0),
+    ins(14, 3, 0),
+    ins(14, 13, 0),
+    ...l20East,
+];
+L20.refs = [
+    {
+        id: "northMid",
+        name: L("Khe Bắc + cửa giữa", "North gap + middle gate"),
+        layout: [
+            ...route([[2, 4], [5, 4]]),
+            place(6, 4, KIND.SPLIT, 0),
+            ...route([[6, 3], [6, 2], [13, 2], [13, 3]], 1),
+            ...route([[7, 4], [11, 4], [11, 8], [13, 8]]),
+            belt(14, 8, 0),
+            ...route([[2, 12], [6, 12], [6, 10], [12, 10], [12, 9]], 3),
+            ins(14, 2, 0),
+            ins(14, 3, 0),
+            ...route([[15, 2], [15, 3], [26, 3], [26, 7]], 1),
+            ...route([[15, 8], [25, 8]]),
+        ],
+        expect: { rate: 350, cost: 82, foot: 71 },
+    },
+    {
+        id: "perYard",
+        name: L("Mỗi bãi hành lang riêng", "Each yard its own corridors"),
+        layout: [
+            ...route([[2, 4], [6, 4], [6, 2], [13, 2], [13, 3]], 1),
+            ...route([[2, 12], [5, 12]]),
+            place(6, 12, KIND.SPLIT, 0),
+            ...route([[6, 11], [6, 10], [12, 10], [12, 8], [13, 8]]),
+            belt(14, 8, 0),
+            ...route([[7, 12], [13, 12], [13, 13]], 1),
+            ins(14, 2, 0),
+            ins(14, 3, 0),
+            ins(14, 13, 0),
+            ...l20East,
+        ],
+        expect: { rate: 340, cost: 102, foot: 87 },
+    },
+    { id: "all", name: L("Đủ ba hành lang, gộp cửa giữa", "All three corridors, merged middle"), layout: L20_ALL, expect: { rate: 410, cost: 114, foot: 96 } },
+];
+// ═════════════════════════ MÀN 21 · Giá Bóng Của Vỏ (LP / giá bóng) ═════════════════════════
+const L21_VALUE = { membrane: 4, filter: 1 };
+/** LP của bản đồ: max 4M + F, 2M + F ≤ lõi, M ≤ vỏ (bỏ qua giới hạn máy — không ràng buộc) */
+const l21Lp = (cores = 12, shells = 4) => simplex([L21_VALUE.membrane, L21_VALUE.filter], [[2, 1], [1, 0]], [cores, shells]);
+const l21Value = (g) => L21_VALUE.membrane * meanOf(g, 0) + L21_VALUE.filter * meanOf(g, 1);
+const l21Shells = (mode) => (mode === "variant" ? 6 : mode === "deep" ? 5 : 4);
+const L21_SHELL_SRC = [1, 1];
+const L21 = {
+    id: "shadow",
+    n: 21,
+    island: "kinhtuyen",
+    ruleset: 2,
+    rs3: true,
+    name: L("Giá Bóng Của Vỏ", "The Shadow Price of a Shell"),
+    goal: L("Lõi 12/phút, vỏ 4/phút. Máy dán: 2 lõi + 1 vỏ → màng (giá 4). Máy lắp: 1 lõi → bộ lọc (giá 1). Tối đa GIÁ TRỊ mỗi phút. Bộ giải quy hoạch tuyến tính (đơn hình) tính tối ưu lý thuyết và giá bóng — chia lõi thế nào mới chạm tối ưu?", "Cores 12/min, shells 4/min. Sealer: 2 cores + 1 shell → membrane (worth 4). Assembler: 1 core → filter (worth 1). Maximise VALUE per minute. A linear-programming (simplex) solver computes the theoretical optimum and shadow prices — how must cores be split to reach it?"),
+    band: L("Đại học (quy hoạch tuyến tính, đối ngẫu)", "University (linear programming, duality)"),
+    W: 26,
+    H: 15,
+    terrain: [{ x0: 0, y0: 0, x1: 25, y1: 14, h: 1 }],
+    pre: [lock(KIND.SOURCE, 1, 4, 0, ITEM.CORE, per(12)), lock(KIND.SOURCE, L21_SHELL_SRC[0], L21_SHELL_SRC[1], 0, ITEM.SHELL, per(4)), lock(KIND.SINK, 24, 4, 0, ITEM.MEMBRANE, 0), lock(KIND.SINK, 24, 10, 0, ITEM.FILTER, 1)],
+    tools: ["belt", "split", "inserter", "seal", "assemble"],
+    limits: { seal: 2, assemble: 2 },
+    splitModes: [SPLIT_MODE.RR, SPLIT_MODE.PRIORITY],
+    warm: 6 * MIN,
+    win: 2 * MIN,
+    gradeOpts: { warm: 6 * MIN, windows: 2, win: 2 * MIN, targets: [{ label: 0, item: ITEM.MEMBRANE }, { label: 1, item: ITEM.FILTER }] },
+    axes: ["cost", "foot"],
+    predict: {
+        q: L("Bộ chia LUÂN PHIÊN chia lõi đều cho máy dán và máy lắp (6 + 6). Giá trị mỗi phút? (màng 4, bộ lọc 1)", "A ROUND-ROBIN splitter shares cores evenly between sealer and assembler (6 + 6). Value per minute? (membrane 4, filter 1)"),
+        options: opt("16", "18", "20", "24"),
+        answer: "18",
+    },
+    bench: {
+        note: L("Bàn thử: lời giải chia luân phiên chạy lạnh; 4 × màng + 1 × bộ lọc mỗi phút", "Bench: the round-robin reference run cold; 4 × membranes + 1 × filters per minute"),
+        run: () => Math.round(l21Value(K.runContract(L21, L21_RR).g)),
+        option: (v) => K.nearestOpt(opt("16", "18", "20", "24"), v),
+        unit: L("(giá trị / phút)", "(value / min)"),
+    },
+    judge: ({ g, mode }) => {
+        const v = l21Value(g);
+        const lp = l21Lp(12, l21Shells(mode));
+        const p = pctOf(v, lp.value);
+        return {
+            pass: v >= 17,
+            opt: v >= 19.8,
+            lines: [
+                L(`Giá trị ${fmtVi(v)}/phút (màng ${fmtVi(meanOf(g, 0))} × 4 + bộ lọc ${fmtVi(meanOf(g, 1))} × 1) — đạt ${Math.round(p)} % tối ưu LP ${fmtVi(lp.value)}`, `Value ${fmt(v)}/min (membranes ${fmt(meanOf(g, 0))} × 4 + filters ${fmt(meanOf(g, 1))} × 1) — ${Math.round(p)} % of the LP optimum ${fmt(lp.value)}`),
+                L(`LP (đơn hình): M = ${fmtVi(lp.x[0])}, F = ${fmtVi(lp.x[1])} · giá bóng lõi ${fmtVi(lp.dual[0])}, vỏ ${fmtVi(lp.dual[1])} · vật tư C = ${g.cost}`, `LP (simplex): M = ${fmt(lp.x[0])}, F = ${fmt(lp.x[1])} · shadow price core ${fmt(lp.dual[0])}, shell ${fmt(lp.dual[1])} · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Giá trị ≥ 17 / phút (≥ 85 % tối ưu)", "Value ≥ 17 / min (≥ 85 % of optimum)"),
+        opt: L("Giá trị ≥ 19,8 / phút — chạm tối ưu LP 20", "Value ≥ 19.8 / min — touch the LP optimum 20"),
+        insight: L("Biến thể vỏ 6/phút: dự đoán giá trị bố cục của bạn (tối ưu LP đổi đỉnh)", "Shells 6/min variant: predict your layout's value (the LP optimum moves to another vertex)"),
+    },
+    why: ({ g }) => {
+        const v = l21Value(g);
+        return L(`Giá trị ${fmtVi(v)}. LP: max 4M + F với 2M + F ≤ 12 (lõi), M ≤ 4 (vỏ) → đỉnh M = 4, F = 4, giá trị 20. Giá bóng: lõi 1 (thêm 1 lõi → thêm 1 bộ lọc), vỏ 2 (thêm 1 vỏ → +1 màng (+4) mà bớt 2 bộ lọc (−2)). Luân phiên chia lõi 6 + 6 bỏ phí: máy dán chỉ được 6 lõi → 3 màng. ƯU TIÊN lõi cho máy dán (dùng giá bóng!) mới đạt đỉnh.`, `Value ${fmt(v)}. LP: max 4M + F with 2M + F ≤ 12 (cores), M ≤ 4 (shells) → vertex M = 4, F = 4, value 20. Shadow prices: core 1 (one more core → one more filter), shell 2 (one more shell → +1 membrane (+4) minus 2 filters (−2)). Round-robin 6 + 6 wastes: the sealer gets only 6 cores → 3 membranes. PRIORITISE cores to the sealer (use the shadow prices!) to reach the vertex.`);
+    },
+    formula: "max 4M + F · 2M + F ≤ 12 · M ≤ 4 → (4, 4), y = (1, 2)",
+    hint: L("Bộ chia: chọn rồi C → ưu tiên ngả dẫn tới máy dán. Hoặc cho băng lõi chạy ngang máy dán và dùng tay gắp: tay chỉ lấy khi máy cần.", "Splitter: select it, then C → prioritise the way to the sealer. Or run the core belt past the sealer and use an inserter: it only takes what the machine needs."),
+    variant2: {
+        label: L("Vỏ 6/phút", "Shells 6/min"),
+        desc: L("Thêm vỏ: tối ưu LP dời sang đỉnh M = 6, F = 0 (giá trị 24).", "More shells: the LP optimum moves to the vertex M = 6, F = 0 (value 24)."),
+        mods: { params: [{ k: "param", x: L21_SHELL_SRC[0], y: L21_SHELL_SRC[1], p1: per(6) }] },
+        q: L("Vỏ 6/phút; bố cục của BẠN. Giá trị / phút?", "Shells 6/min; YOUR layout. Value / min?"),
+        options: opt("18", "20", "24"),
+        answerOf: ({ g }) => K.nearestWithin(opt("18", "20", "24"), l21Value(g), 1),
+        why: {
+            q: L("Vì sao ở đỉnh mới, máy lắp đứng yên mà vẫn tối ưu?", "Why is the assembler idle at the new vertex yet optimal?"),
+            options: [
+                { id: "a", label: "Mỗi lõi làm màng (giá 4 / 2 lõi = 2) đáng hơn làm bộ lọc (1); đủ vỏ thì lõi dồn hết cho máy dán / A core in a membrane (4 / 2 cores = 2) beats a filter (1); with enough shells every core goes to the sealer" },
+                { id: "b", label: "Máy lắp hỏng / The assembler broke" },
+                { id: "c", label: "Bộ lọc hết giá / Filters are worthless" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: trang trại có 12 ha và 4 người; lúa 2 ha + 1 người (lãi 4), rau 1 ha (lãi 1). Thuê thêm 1 người đáng tối đa bao nhiêu?", "Transfer: a farm has 12 ha and 4 workers; rice needs 2 ha + 1 worker (profit 4), vegetables 1 ha (profit 1). What is one more worker worth at most?"),
+        options: opt("1", "2", "4"),
+        answer: "2",
+    },
+    deep: {
+        label: L("Đối ngẫu: giá bóng kiểm bằng mô phỏng", "Duality: shadow prices checked by simulation"),
+        goal: L("Trả lời giá bóng của lõi và vỏ, rồi bố cục của bạn chạy ở vỏ 5/phút: mô hình nói tối ưu = 20 + 1 × 2 = 22. Đạt ≥ 21,8 / phút trên lõi thật.", "Give the shadow prices of a core and a shell; then your layout runs at shells 5/min: the model says optimum = 20 + 1 × 2 = 22. Reach ≥ 21.8 / min on the real core."),
+        kind: "quiz",
+        mods: { params: [{ k: "param", x: L21_SHELL_SRC[0], y: L21_SHELL_SRC[1], p1: per(5) }] },
+        quiz: [
+            { id: "core", q: L("Giá bóng của 1 lõi / phút?", "Shadow price of 1 core / min?"), options: opt("0", "1", "2", "4") },
+            { id: "shell", q: L("Giá bóng của 1 vỏ / phút?", "Shadow price of 1 shell / min?"), options: opt("0", "1", "2", "4") },
+        ],
+        evaluate: ({ layout, answers }) => {
+            const lp = l21Lp();
+            const r = K.runContract(L21, layout, "deep");
+            const v = r.g ? l21Value(r.g) : 0;
+            const ok = answers?.core === fmtVi(lp.dual[0]) && answers?.shell === fmtVi(lp.dual[1]) && v >= 21.8;
+            return {
+                ok,
+                lines: [L(`Đơn hình: giá bóng lõi ${fmtVi(lp.dual[0])}, vỏ ${fmtVi(lp.dual[1])}; tối ưu ở vỏ 5 = ${fmtVi(l21Lp(12, 5).value)} · bố cục của bạn ${fmtVi(v)} (cần ≥ 21,8)`, `Simplex: shadow price core ${fmt(lp.dual[0])}, shell ${fmt(lp.dual[1])}; optimum at shells 5 = ${fmt(l21Lp(12, 5).value)} · your layout ${fmt(v)} (need ≥ 21.8)`)],
+            };
+        },
+    },
+    refs: [],
+    ...NO_TEXT,
+};
+const l21Shell = route([[2, 1], [10, 1], [10, 3]], 1);
+const l21Seal = [machine(10, 4, 0, RECIPE.SEAL), ...route([[11, 4], [23, 4]])];
+const l21Asm = [...route([[6, 5], [6, 8], [14, 8]]), machine(15, 8, 0, RECIPE.ASSEMBLE), ...route([[16, 8], [22, 8], [22, 10], [23, 10]], 0)];
+const L21_RR = [...route([[2, 4], [5, 4]]), place(6, 4, KIND.SPLIT, 0), ...route([[7, 4], [9, 4]]), ...l21Seal, ...l21Shell, ...l21Asm];
+L21.refs = [
+    { id: "rr", name: L("Chia luân phiên", "Round-robin split"), layout: L21_RR, expect: { cost: 81, foot: 56 } },
+    { id: "prio", name: L("Bộ chia ưu tiên máy dán", "Splitter prioritising the sealer"), layout: [...route([[2, 4], [5, 4]]), place(6, 4, KIND.SPLIT, 0, SPLIT_MODE.PRIORITY, 1), ...route([[7, 4], [9, 4]]), ...l21Seal, ...l21Shell, ...l21Asm], expect: { cost: 82, foot: 56 } },
+    {
+        id: "arm",
+        name: L("Băng lõi chạy qua, tay gắp cấp máy dán", "Core belt runs past, an inserter feeds the sealer"),
+        layout: [
+            ...route([[2, 4], [14, 4]]),
+            machine(15, 4, 0, RECIPE.ASSEMBLE),
+            ...route([[16, 4], [16, 10], [23, 10]], 0),
+            ins(8, 3, 3),
+            machine(8, 2, 0, RECIPE.SEAL),
+            ...route([[2, 1], [8, 1]], 1),
+            ...route([[9, 2], [23, 2], [23, 4]], 0),
+        ],
+        expect: { cost: 80, foot: 54 },
+    },
+];
 // ───────────── danh mục ─────────────
-export const LEVELS3 = [L13, L14, L15, L16, L17, L18];
+export const LEVELS3 = [L13, L14, L15, L16, L17, L18, L19, L20, L21];
 export const ISLANDS3 = [
-    { id: "damvong", name: L("Đầm Vọng Triều", "Echo Tide Lagoon"), levels: ["tidetank", "clinic"] },
+    { id: "damvong", name: L("Đầm Vọng Triều", "Echo Tide Lagoon"), levels: ["tidetank", "clinic", "wellguard"] },
     { id: "caonguyen", name: L("Cao nguyên Gốm", "Kiln Highlands"), levels: ["heatloop", "batch"] },
     { id: "dautich", name: L("Bãi Dấu Tích", "Salvage Flats"), levels: ["coproduct", "mixedlots"] },
+    { id: "kinhtuyen", name: L("Trạm Kinh Tuyến · đối chiếu bộ giải", "Meridian Station · solver check"), levels: ["mincut", "shadow"] },
 ];
 
 // ─────────── lib/world/factory/levels2.ts ───────────
@@ -9148,7 +9769,7 @@ export const ISLANDS = [
 ];
 export const isLevel2 = (s) => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
-bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt });
+bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
 
 // ─────────── lib/world/factory/canon.ts ───────────
 /**
