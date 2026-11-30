@@ -21,8 +21,9 @@ const ctxOf = (spec: Level2, layout: Command[], mode: "main" | "variant" | "deep
   return { g: r.g!, layout, scen: r.scen, mode };
 };
 
-test("danh mục: màn 13–17 nối sau 12, đủ dữ liệu, ba đảo mới", () => {
-  assert.equal(LEVELS3.length, 5);
+test("danh mục: màn 13–18 nối sau 12, đủ dữ liệu, ba đảo mới (mỗi đảo ≥ 2 màn)", () => {
+  assert.equal(LEVELS3.length, 6);
+  for (const id of ["damvong", "caonguyen", "dautich"]) assert.ok(ISLANDS.find((i) => i.id === id)!.levels.length >= 2, id);
   assert.deepEqual(ORDER.slice(12), LEVELS3.map((l) => l.id));
   assert.equal(new Set(ALL_LEVELS.map((l) => l.id)).size, ALL_LEVELS.length);
   for (const id of ["damvong", "caonguyen", "dautich"]) assert.ok(ISLANDS.some((i) => i.id === id), id);
@@ -92,7 +93,7 @@ test("biến thể ★3: đáp án mỗi lời giải nằm trong lựa chọn; 
     }
     distinct[l.id] = ans.size;
   }
-  for (const id of ["tidetank", "heatloop", "coproduct"]) assert.ok(distinct[id] >= 2, `${id}: ${distinct[id]}`);
+  for (const id of ["tidetank", "heatloop", "coproduct", "mixedlots"]) assert.ok(distinct[id] >= 2, `${id}: ${distinct[id]}`);
 });
 
 test("bài Sâu: mục tiêu đo được — có bố cục đạt và bố cục trượt", () => {
@@ -132,6 +133,13 @@ test("bài Sâu: mục tiêu đo được — có bố cục đạt và bố c�
   const loop = L17.refs.find((r) => r.id === "loop")!.layout;
   assert.equal(L17.deep.evaluate({ layout: loop, answers: { k3: "0,6", k2: "0,67", k1: "1" } }).ok, true);
   assert.equal(L17.deep.evaluate({ layout: L17.refs[0].layout, answers: { k3: "0,6", k2: "0,67", k1: "1" } }).ok, false, "đổ bỏ: tỷ lệ 0,5");
+  // 18: xích Markov — trả lời đúng + bố cục tái chế không tắc trên mẫu 20 phút
+  const L18 = LEVEL2_BY_ID.mixedlots;
+  const r18 = Object.fromEntries(L18.refs.map((r) => [r.id, r.layout]));
+  const a18 = { pi: "0,8", run: "2,5" };
+  assert.equal(L18.deep.evaluate({ layout: r18.recycle, answers: a18 }).ok, true, L18.deep.evaluate({ layout: r18.recycle, answers: a18 }).lines[0].vi);
+  assert.equal(L18.deep.evaluate({ layout: r18.dump, answers: a18 }).ok, false, "đổ mảnh");
+  assert.equal(L18.deep.evaluate({ layout: r18.recycle, answers: { pi: "0,9", run: "2,5" } }).ok, false, "π sai");
 });
 
 test("lách bị chặn: bể sức chứa lạ, tham số cảm biến / cổng / van ngoài miền, p2, công cụ ngoài màn, khoá", () => {

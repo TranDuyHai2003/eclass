@@ -7135,12 +7135,207 @@ L17.refs = [
         expect: { waste: 0, cost: 87, foot: 49 },
     },
 ];
+// ═════════════════════════ MÀN 18 · Lô Hàng Lẫn ═════════════════════════
+/** lịch lô 2 phút: phút đầu "lô vỏ" (vỏ mỗi 3 s), phút sau "lô vụn" (mảnh mỗi 5 s, vỏ thưa); kiện rác đều mỗi 10 s */
+const every = (from, step, n) => Array.from({ length: n }, (_, i) => from + i * step);
+const L18_SCHED = [
+    { period: 2 * MIN, phases: [...every(7, 60, 20), ...every(1210, 300, 4)] },
+    { period: 2 * MIN, phases: every(1233, 100, 12) },
+    { period: 2 * MIN, phases: every(41, 200, 12) },
+];
+/** biến thể: lô vụn dày — vỏ 8 / phút, mảnh 12 / phút */
+const L18_SCHED_V = [{ period: 2 * MIN, phases: every(7, 150, 16) }, { period: 2 * MIN, phases: every(1213, 50, 24) }, L18_SCHED[2]];
+/** bài Sâu: lô theo xích Markov 2 trạng thái (vỏ ↔ vụn), mỗi bước 30 s, P(vỏ→vỏ) = 0,9, P(vụn→vụn) = 0,6 — mẫu tất định 20 phút */
+function markovLots(steps = 40, seed = 18) {
+    let x = seed * 2654435761;
+    const rnd = () => {
+        x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+        return x / 4294967296;
+    };
+    const step = 30 * SEC;
+    const sh = [];
+    const sd = [];
+    let st = 0;
+    for (let k = 0; k < steps; k++) {
+        const t0 = k * step;
+        if (st === 0)
+            sh.push(...every(t0 + 7, 60, 10));
+        else {
+            sh.push(...every(t0 + 10, 300, 2));
+            sd.push(...every(t0 + 33, 100, 6));
+        }
+        st = st === 0 ? (rnd() < 0.1 ? 1 : 0) : rnd() < 0.6 ? 1 : 0;
+    }
+    const P = steps * step;
+    return [
+        { period: P, phases: sh },
+        { period: P, phases: sd },
+        { period: P, phases: every(41, 200, P / 200) },
+    ];
+}
+const l18Yard = [
+    { kind: KIND.SOURCE, x: 1, y: 7, dir: 0, p0: ITEM.SHELL, p1: 0, p2: 1, locked: true },
+    { kind: KIND.SOURCE, x: 2, y: 6, dir: 1, p0: ITEM.SHARD, p1: 0, p2: 2, locked: true },
+    { kind: KIND.SOURCE, x: 2, y: 8, dir: 3, p0: ITEM.CRATE, p1: 0, p2: 3, locked: true },
+    lock(KIND.BELT, 2, 7, 0),
+];
+const L18 = {
+    id: "mixedlots",
+    n: 18,
+    island: "dautich",
+    ruleset: 2,
+    rs3: true,
+    name: L("Lô Hàng Lẫn", "Mixed Salvage Lots"),
+    goal: L("Bãi nhận hàng tháo dỡ theo LÔ: phút đầu chủ yếu vỏ, phút sau chủ yếu mảnh; kiện rác lẫn đều. Lọc kiện ra bến rác, đưa vỏ vào máy tách, mảnh vào máy tái chế. Một món lạc vào máy tách là tắc cả tuyến — xe sau không đổ hàng được (phát hụt).", "Salvage arrives in LOTS: first minute mostly shells, the next mostly shards; junk crates mixed in evenly. Sort crates to the junk dock, shells into the cracker, shards into the recycler. One stray item at the cracker jams the line — the next truck can't unload (missed release)."),
+    band: L("Lớp 9–12 · đại học (phân loại, xích Markov)", "Grades 9–12 · university (sorting, Markov chains)"),
+    W: 28,
+    H: 16,
+    terrain: [{ x0: 0, y0: 0, x1: 27, y1: 15, h: 1 }, { x0: 0, y0: 15, x1: 27, y1: 15, water: true, h: 0 }],
+    scheds: L18_SCHED,
+    pre: [...l18Yard, lock(KIND.SINK, 25, 7, 0, ITEM.PLATE, 0), lock(KIND.SINK, 25, 2, 0, ITEM.CRATE, 2), lock(KIND.SINK, 25, 12, 0, ITEM.SHARD, 9)],
+    tools: ["belt", "split", "filterInserter", "crack", "recycle", "pipe", "pump"],
+    limits: { crack: 2, recycle: 2, pump: 2 },
+    splitModes: [SPLIT_MODE.RR, SPLIT_MODE.FILTER],
+    filterItems: [ITEM.CRATE, ITEM.SHARD, ITEM.SHELL],
+    warm: 4 * MIN,
+    win: 2 * MIN,
+    gradeOpts: { warm: 4 * MIN, windows: 2, win: 2 * MIN, targets: [{ label: 0, item: ITEM.PLATE }, { label: 9, item: ITEM.SHARD }] },
+    axes: ["missed", "cost"],
+    predict: {
+        q: L("Trung bình mỗi phút: 12 vỏ, 6 mảnh, 6 kiện rác. Tái chế MỌI mảnh (cả mảnh trong lô lẫn mảnh máy tách ra; 3 mảnh → 1 vỏ). Bao nhiêu tấm/phút? (C = (12 + (C + 6)/3) / 2)", "Per minute on average: 12 shells, 6 shards, 6 junk crates. Recycle EVERY shard (from the lots and from the cracker; 3 shards → 1 shell). Plates per minute? (C = (12 + (C + 6)/3) / 2)"),
+        options: opt("6", "7,2", "8,4", "9"),
+        answer: "8,4",
+    },
+    bench: {
+        note: L("Bàn thử: lời giải tái chế tham chiếu chạy lạnh; tấm/phút", "Bench: the recycling reference run cold; plates/min"),
+        run: () => rateOf(K.runContract(L18, L18_REC).g, 0),
+        option: (v) => K.nearestOpt(opt("6", "7,2", "8,4", "9"), v),
+        unit: L("(tấm / phút)", "(plates / min)"),
+    },
+    judge: ({ g }) => {
+        const p = rateOf(g, 0);
+        const w = meanOf(g, 9);
+        return {
+            pass: p >= 5.9 && g.missedRelease === 0,
+            opt: p >= 8.2 && w <= 0.1 && g.missedRelease === 0,
+            lines: [
+                L(`Tấm ${fmtVi(p)}/phút (cần ≥ 6) · phát hụt ${g.missedRelease} (cần 0) · mảnh đổ bỏ ${fmtVi(w)}/phút`, `Plates ${fmt(p)}/min (need ≥ 6) · missed releases ${g.missedRelease} (need 0) · shards dumped ${fmt(w)}/min`),
+                L(`Vật tư C = ${g.cost} · mặt bằng F = ${g.footprint}`, `Materials C = ${g.cost} · footprint F = ${g.footprint}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("≥ 6 tấm/phút, không phát hụt", "≥ 6 plates/min, no missed release"),
+        opt: L("≥ 8,2 tấm/phút, không đổ bỏ mảnh, không phát hụt", "≥ 8.2 plates/min, no shard dumped, no missed release"),
+        insight: L("Biến thể lô vụn dày (vỏ 8, mảnh 12 / phút): dự đoán tấm/phút của bố cục bạn", "Shard-heavy variant (shells 8, shards 12 / min): predict your layout's plates/min"),
+    },
+    why: ({ g }) => {
+        if (g.missedRelease > 0)
+            return L(`${g.missedRelease} lần phát hụt: tuyến bị tắc lúc xe đổ hàng — thường là một món sai loại đứng đầu máy tách (máy chỉ nhận vỏ) hoặc mảnh không có lối ra. Bộ chia LỌC đưa món khớp đúng một ngả; món khác đi các ngả còn lại.`, `${g.missedRelease} missed releases: the line was jammed when a truck unloaded — usually a wrong item at the head of the cracker (it only takes shells) or shards with no exit. A FILTER splitter sends the matching item down exactly one way; others take the remaining ways.`);
+        return L(`${fmtVi(rateOf(g, 0))} tấm/phút. Cân bằng trung bình: C = (vỏ + (C + mảnh lô)/3) / 2 → với 12 vỏ, 6 mảnh: C = 8,4. Lô đổi thành phần theo thời gian, nhưng thông lượng dài hạn chỉ phụ thuộc TRUNG BÌNH — miễn là phân loại không bao giờ tắc.`, `${fmt(rateOf(g, 0))} plates/min. Average balance: C = (shells + (C + lot shards)/3) / 2 → with 12 shells, 6 shards: C = 8.4. Lot composition changes over time, but long-run throughput depends only on the AVERAGE — as long as sorting never jams.`);
+    },
+    formula: "C = (S + (C + M)/3) / 2",
+    hint: L("Bộ chia lọc: chọn bộ chia, C → chế độ lọc món (chip món). Kiện → một ngả tới bến rác; ngả trái để trống thì món khác đi thẳng. Máy tái chế cần nước (bơm trên bờ Nam).", "Filter splitter: select it, C → filter mode (item chip). Crates → one way to the junk dock; leave the left way empty so other items go straight. The recycler needs water (pump on the south shore)."),
+    variant2: {
+        label: L("Lô vụn dày", "Shard-heavy lots"),
+        desc: L("Mùa tháo dỡ thiết bị vỡ: trung bình 8 vỏ, 12 mảnh, 6 kiện / phút.", "A season of broken equipment: on average 8 shells, 12 shards, 6 crates / min."),
+        mods: { scheds: L18_SCHED_V },
+        q: L("Lô vụn dày; bố cục của BẠN. Tấm/phút?", "Shard-heavy lots; YOUR layout. Plates/min?"),
+        options: opt("4", "6", "7,2", "8,4"),
+        answerOf: ({ g }) => (g.missedRelease > 0 ? "0" : K.nearestWithin(opt("4", "6", "7,2", "8,4"), rateOf(g, 0), 0.5)),
+        why: {
+            q: L("Vì sao tái chế càng có lợi khi lô có nhiều mảnh?", "Why does recycling pay more when lots carry more shards?"),
+            options: [
+                { id: "a", label: "Mảnh là nguyên liệu: C = (S + (C + M)/3)/2 tăng theo M; đổ bỏ thì C = S/2 không đổi / Shards are feedstock: C = (S + (C + M)/3)/2 grows with M; dumping keeps C = S/2" },
+                { id: "b", label: "Máy tách chạy nhanh hơn với mảnh / The cracker runs faster on shards" },
+                { id: "c", label: "Bến tấm nhận nhiều hơn / The plate dock accepts more" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Chuyển giao: dây chuyền phân loại rác tái chế nhận xe rác thành phần thay đổi. Điều gì quyết định sản lượng dài hạn?", "Transfer: a recycling sorting line gets trucks of varying composition. What sets long-run output?"),
+        options: [
+            { id: "mean", label: "Thành phần TRUNG BÌNH — nếu phân loại không tắc và đệm đủ cho lô dài / The MEAN composition — if sorting never jams and buffers cover long lots" },
+            { id: "first", label: "Xe đầu tiên trong ngày / The first truck of the day" },
+            { id: "max", label: "Lô lớn nhất / The largest lot" },
+        ],
+        answer: "mean",
+    },
+    deep: {
+        label: L("Xích Markov của lô hàng", "A Markov chain of lots"),
+        goal: L("Lô 30 s theo xích Markov 2 trạng thái: P(vỏ → vỏ) = 0,9, P(vụn → vụn) = 0,6. Trả lời: phân bố dừng của 'vỏ'? độ dài trung bình một chuỗi lô vụn (số lô)? Rồi chạy bố cục của bạn 20 phút trên MỘT mẫu xích (tất định): 0 phát hụt và không đổ mảnh.", "30 s lots follow a 2-state Markov chain: P(shell → shell) = 0.9, P(shard → shard) = 0.6. Answer: the stationary share of 'shell'? mean length of a run of shard lots (in lots)? Then your layout runs 20 minutes on ONE (deterministic) sample of the chain: 0 missed releases and no shard dumped."),
+        kind: "quiz",
+        quiz: [
+            { id: "pi", q: L("π(vỏ) = ?", "π(shell) = ?"), options: opt("0,5", "0,6", "0,8", "0,9") },
+            { id: "run", q: L("Chuỗi lô vụn dài trung bình (lô)?", "Mean run of shard lots (lots)?"), options: opt("1,5", "2,5", "4", "10") },
+        ],
+        mods: { scheds: markovLots() },
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L18, layout, "deep");
+            const g = r.g;
+            const ok = answers?.pi === "0,8" && answers?.run === "2,5" && !!g && g.missedRelease === 0 && meanOf(g, 9) <= 0.1 && rateOf(g, 0) > 0;
+            return {
+                ok,
+                lines: [
+                    L(g ? `Mẫu xích 20 phút: tấm ${fmtVi(meanOf(g, 0))}/phút · phát hụt ${g.missedRelease} · đổ mảnh ${fmtVi(meanOf(g, 9))}/phút` : `Bố cục không hợp lệ: ${r.err}`, g ? `20-minute chain sample: plates ${fmt(meanOf(g, 0))}/min · missed ${g.missedRelease} · shards dumped ${fmt(meanOf(g, 9))}/min` : `Invalid layout: ${r.err}`),
+                    L("π giải πP = π: π(vỏ) = 0,4 / (0,1 + 0,4) = 0,8; chuỗi vụn dài trung bình 1 / (1 − 0,6) = 2,5 lô — vẫn có lúc 5–6 lô vụn liền nhau: phân loại phải chịu được cả đuôi phân bố, không chỉ trung bình.", "π solves πP = π: π(shell) = 0.4 / (0.1 + 0.4) = 0.8; shard runs last 1 / (1 − 0.6) = 2.5 lots on average — yet 5–6 shard lots in a row do occur: sorting must survive the tail, not just the mean."),
+                ],
+            };
+        },
+    },
+    refs: [],
+    ...NO_TEXT,
+};
+const l18Crates = [...route([[3, 7], [5, 7]]), place(6, 7, KIND.SPLIT, 0, SPLIT_MODE.FILTER, ITEM.CRATE * 4 + 0), ...route([[6, 6], [6, 2], [24, 2]], 0), belt(7, 7, 0)];
+const l18Crack = [belt(9, 7, 0), machine(10, 7, 0, RECIPE.CRACK), ...route([[11, 7], [24, 7]])];
+/** tái chế: bộ chia lọc mảnh (8,7) → máy tái chế (8,10) ← mảnh máy tách; vỏ tái chế nạp cạnh vào (4,7) */
+const L18_REC = [
+    ...l18Crates,
+    place(8, 7, KIND.SPLIT, 0, SPLIT_MODE.FILTER, ITEM.SHARD * 4 + 2),
+    ...l18Crack,
+    ...route([[8, 8], [8, 9]], 1),
+    machine(8, 10, 2, RECIPE.RECYCLE),
+    ...route([[7, 10], [4, 10], [4, 8]], 3),
+    ...route([[10, 8], [10, 10], [9, 10]], 2),
+    pump(8, 14, 3),
+    ...pipeRoute([[8, 13], [8, 11]]),
+];
+L18.refs = [
+    {
+        id: "dump",
+        name: L("Lọc bằng bộ chia, đổ mảnh", "Splitter sorting, dump shards"),
+        layout: [...l18Crates, place(8, 7, KIND.SPLIT, 0, SPLIT_MODE.FILTER, ITEM.SHARD * 4 + 2), ...l18Crack, ...route([[8, 8], [8, 12], [24, 12]], 0), ...route([[10, 8], [10, 11]], 1)],
+        expect: { waste: 12, cost: 89, foot: 70, missed: 0 },
+    },
+    { id: "recycle", name: L("Lọc bằng bộ chia + tái chế", "Splitter sorting + recycling"), layout: L18_REC, expect: { waste: 0, cost: 97, foot: 62, missed: 0 } },
+    {
+        id: "arms",
+        name: L("Tay lọc nhặt kiện và mảnh + tái chế", "Filter arms pick crates and shards + recycling"),
+        layout: [
+            ...route([[3, 7], [9, 7]]),
+            ...l18Crack,
+            // kiện: tay lọc (5,6) nhặt từ (5,7) thả lên (5,5) → bến rác
+            place(5, 6, KIND.INSERTER, 3, 1, ITEM.CRATE),
+            ...route([[5, 5], [5, 2], [24, 2]], 0),
+            // mảnh: tay lọc (7,8) nhặt từ (7,7) thả (7,9) → máy tái chế (7,10) ← mảnh máy tách; vỏ tái chế về (3,7)
+            place(7, 8, KIND.INSERTER, 1, 1, ITEM.SHARD),
+            belt(7, 9, 1),
+            machine(7, 10, 2, RECIPE.RECYCLE),
+            ...route([[6, 10], [3, 10], [3, 8]], 3),
+            ...route([[10, 8], [10, 10], [8, 10]], 2),
+            pump(7, 14, 3),
+            ...pipeRoute([[7, 13], [7, 11]]),
+        ],
+        expect: { waste: 0, cost: 101, foot: 64, missed: 0 },
+    },
+];
 // ───────────── danh mục ─────────────
-export const LEVELS3 = [L13, L14, L15, L16, L17];
+export const LEVELS3 = [L13, L14, L15, L16, L17, L18];
 export const ISLANDS3 = [
     { id: "damvong", name: L("Đầm Vọng Triều", "Echo Tide Lagoon"), levels: ["tidetank", "clinic"] },
     { id: "caonguyen", name: L("Cao nguyên Gốm", "Kiln Highlands"), levels: ["heatloop", "batch"] },
-    { id: "dautich", name: L("Bãi Dấu Tích", "Salvage Flats"), levels: ["coproduct"] },
+    { id: "dautich", name: L("Bãi Dấu Tích", "Salvage Flats"), levels: ["coproduct", "mixedlots"] },
 ];
 
 // ─────────── lib/world/factory/levels2.ts ───────────
