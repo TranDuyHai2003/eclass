@@ -88,7 +88,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
   const measure = () => {
     if (rig) setGhost(rig.lab.rec.get(rig.dev.id) ?? null);
     const r = target.kind === "lab" ? labRig(def.id, over, LAB_TICKS[def.id] ?? 400) : entRig(def.id, target.x, target.y, ENT_TICKS);
-    if (!r) return qolToast(T("Không dựng được bàn thử cho màn này", "Couldn't build a bench for this level"), { kind: "warn" });
+    if (!r) return qolToast(T("Không tạo được bàn thử cho màn này", "Couldn't build a bench for this level"), { kind: "warn" });
     setRig(r);
   };
   const setLayer = (l: 0 | 1 | 2 | 3) => useSci.setState({ layer: l });
@@ -99,17 +99,17 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
       title: `${def.name[lang]}${target.kind === "ent" ? ` (${target.x},${target.y})` : ""}`,
       lines: outs.map((x) => `${x.sym || x.key} = ${fmtNum(realOf(x, v[varIx(def, x.key)]), lang)} ${x.unit}`),
     });
-    if (!r.ok) return qolToast(T("Sổ đầy — trang mới tốn 1 điểm nghiên cứu (bạn đang có 0)", "Notebook full — a new page costs 1 research point (you have 0)"), { kind: "warn" });
+    if (!r.ok) return qolToast(T("Sổ đầy — thêm trang tốn 1 điểm nghiên cứu (còn 0)", "Notebook full — a new page costs 1 research point (you have 0)"), { kind: "warn" });
     sciSet(r.s);
-    qolToast(T("Đã chép số đo vào Sổ ghi", "Measurements copied to the notebook"), { ms: 1600 });
+    qolToast(T("Đã ghi số đo vào sổ", "Measurements copied to the notebook"), { ms: 1600 });
   };
   const watch = target.kind === "ent" ? liveWatchKey(def.id, target.x, target.y) : null;
   const doPin = () => {
     if (!watch) return;
     const r = pin(s, watch);
-    if (!r.ok) return qolToast(T(`Hết đầu đo (${probeCap(s)}) — gỡ một đồ thị ghim hoặc nghiên cứu Thước băng / Nhiệt kế`, `Out of probes (${probeCap(s)}) — unpin a graph or research Belt gauge / Thermometer`), { kind: "warn" });
+    if (!r.ok) return qolToast(T(`Hết đầu đo (${probeCap(s)}) — bỏ ghim một đồ thị hoặc nghiên cứu Thước băng / Nhiệt kế`, `Out of probes (${probeCap(s)}) — unpin a graph or research Belt gauge / Thermometer`), { kind: "warn" });
     sciSet(r.s);
-    qolToast(T("Đã ghim lên màn hình (chiếm 1 đầu đo)", "Pinned to the screen (uses 1 probe)"), { ms: 1600 });
+    qolToast(T("Đã ghim (dùng 1 đầu đo)", "Pinned to the screen (uses 1 probe)"), { ms: 1600 });
   };
   const remind = () => {
     if (!watch) return;
@@ -119,9 +119,9 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
     const label =
       kind === "chest" ? T(`Kho (${target.kind === "ent" ? `${target.x},${target.y}` : ""}) ≥ 20 món`, `Bin ≥ 20 items`) : kind === "busy" ? T("Máy bận ≤ 50 %", "Machine busy ≤ 50 %") : T("Băng ≤ 5 món/phút", "Belt ≤ 5 items/min");
     const r = addReminder(s, { watch, label, op, thr }, live.frame?.tick ?? 0);
-    if (!r.ok) return qolToast(r.why === "cap" ? T("Đã đủ số nhắc nhở (giữ tối đa 2)", "Reminder limit reached (max 2)") : T("Đặt nhắc nhở tốn 1 điểm nghiên cứu", "A reminder costs 1 research point"), { kind: "warn" });
+    if (!r.ok) return qolToast(r.why === "cap" ? T("Đã có 2 nhắc nhở", "Reminder limit reached (max 2)") : T("Đặt nhắc nhở: 1 điểm nghiên cứu", "A reminder costs 1 research point"), { kind: "warn" });
     sciSet(r.s);
-    qolToast(T(`Nhắc nhở: ${label} · giữ tốn 1 điểm / 10 phút xưởng chạy`, `Reminder: ${label} · upkeep 1 point / 10 factory minutes`), { ms: 2400 });
+    qolToast(T(`Nhắc nhở: ${label} · tốn 1 điểm / 10 phút xưởng chạy`, `Reminder: ${label} · upkeep 1 point / 10 factory minutes`), { ms: 2400 });
   };
 
   const locked = layer > cap;
@@ -138,7 +138,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
           <small>
             {br.name[lang]}
             {node ? ` · ${node.name[lang]}` : ""}
-            {target.kind === "ent" ? T(` · gắn tại (${target.x}, ${target.y})`, ` · fitted at (${target.x}, ${target.y})`) : T(" · bàn thử", " · bench")}
+            {target.kind === "ent" ? T(` · tại (${target.x}, ${target.y})`, ` · fitted at (${target.x}, ${target.y})`) : T(" · bàn thử", " · bench")}
           </small>
         </div>
         <button type="button" className="w-sci__x" onClick={onClose} aria-label={T("Đóng", "Close")}>
@@ -147,7 +147,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
       </header>
       <nav className="w-sci__tabs" role="tablist">
         {LAYERS.map(([a, b], i) => (
-          <button key={i} type="button" role="tab" aria-selected={layer === i} className={`w-sci__tab ${layer === i ? "is-on" : ""}`} onClick={() => setLayer(i as 0 | 1 | 2 | 3)}>
+          <button key={i} type="button" role="tab" data-tut={`glass-${i}`} aria-selected={layer === i} className={`w-sci__tab ${layer === i ? "is-on" : ""}`} onClick={() => setLayer(i as 0 | 1 | 2 | 3)}>
             <small>L{i}</small> {T(a, b)}
             {i > cap && <Lock size={12} aria-label={T("khoá", "locked")} />}
           </button>
@@ -163,7 +163,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
               <p>
                 <b>{T("Định mức", "Rating")}:</b> {def.rated.label[lang]} → <code>{rated}</code>
                 <br />
-                <small className="w-sci__muted">{T("Sinh từ ca chuẩn bằng chính mô hình của máy.", "Generated from a standard case by the machine's own model.")}</small>
+                <small className="w-sci__muted">{T("Lấy từ ca chuẩn của mô hình máy.", "Generated from a standard case by the machine's own model.")}</small>
               </p>
             )}
             <p className="w-sci__muted">
@@ -191,7 +191,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
         ) : layer === 1 && target.kind === "lab" && def.attach !== "lab" ? (
           <p className="w-sci__muted">
             {T(
-              `Công cụ này đo trên xưởng thật: chọn một công trình trong xưởng → "Mở hộp kính"${quests.length ? `, hoặc chạy lại nhiệm vụ #${quests.map((q) => q.n).join(", #")}` : ""}.`,
+              `Đo ngay tại xưởng: chọn công trình → "Mở hộp kính"${quests.length ? `, hoặc chạy lại nhiệm vụ #${quests.map((q) => q.n).join(", #")}` : ""}.`,
               `This instrument measures the real factory: pick a structure → "Open glass box"${quests.length ? `, or rerun investigation #${quests.map((q) => q.n).join(", #")}` : ""}.`,
             )}
           </p>
@@ -199,15 +199,15 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
           <>
             <p className="w-sci__muted">
               {target.kind === "ent"
-                ? T("Bàn thử chép đúng bố cục đang chơi, gắn đầu đo, chạy 2 phút xưởng (tăng tốc, cùng lõi).", "The bench copies your current layout, fits the probe and runs 2 factory minutes (sped up, same core).")
-                : T("Bàn thử chạy chính kernel của máy — dừng / chạy lại tuỳ ý.", "The bench runs the machine's own kernel — rerun any time.")}
+                ? T("Bàn thử sao lại bố cục hiện tại, gắn đầu đo rồi chạy 2 phút xưởng (tăng tốc, cùng lõi).", "The bench copies your current layout, fits the probe and runs 2 factory minutes (sped up, same core).")
+                : T("Bàn thử dùng lõi của máy. Dừng / chạy lại tuỳ ý.", "The bench runs the machine's own kernel — rerun any time.")}
             </p>
             <div className="w-sci__acts">
               <button type="button" className="w-fc__btn w-fc__btn--go" onClick={measure} disabled={!!rig && !run.done}>
                 <Play size={16} /> {rig && !run.done ? `${Math.round(run.p * 100)} %` : rig ? T("Đo lại", "Measure again") : T("Đo", "Measure")}
               </button>
               {watch && (
-                <button type="button" className="w-fc__btn" onClick={doPin} title={T("Ghim kênh sống lên màn hình — tốn 1 đầu đo", "Pin the live channel to the screen — uses 1 probe")}>
+                <button type="button" className="w-fc__btn" onClick={doPin} title={T("Ghim số đo trực tiếp — tốn 1 đầu đo", "Pin the live channel to the screen — uses 1 probe")}>
                   <Pin size={16} /> {T("Ghim", "Pin")}
                 </button>
               )}
@@ -216,7 +216,7 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
                   <BellPlus size={16} />
                 </button>
               )}
-              <button type="button" className="w-fc__btn" onClick={note} disabled={!rig || !run.done} title={T("Chép số đo vào Sổ ghi (3 trang miễn phí, sau đó 1 điểm / trang)", "Copy to the notebook (3 free pages, then 1 point / page)")}>
+              <button type="button" className="w-fc__btn" onClick={note} disabled={!rig || !run.done} title={T("Ghi số đo vào sổ (3 trang miễn phí, sau đó 1 điểm / trang)", "Copy to the notebook (3 free pages, then 1 point / page)")}>
                 <NotebookPen size={16} />
               </button>
             </div>
@@ -243,11 +243,11 @@ export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang:
         ) : layer === 2 ? (
           <>
             <Diagram def={def} v={v} lang={lang} />
-            <p className="w-sci__muted">{T("Bộ phận viền vàng = đang có dòng / tác động (biến ≠ 0). Chạm một khối để xem biến của nó.", "Gold outline = active (variable ≠ 0). Tap a block to see its variables.")}</p>
+            <p className="w-sci__muted">{T("Viền vàng = đang có dòng / tác động (biến ≠ 0). Chạm bộ phận để xem biến.", "Gold outline = active (variable ≠ 0). Tap a block to see its variables.")}</p>
           </>
         ) : (
           <>
-            <div className="w-sci__seg" role="radiogroup" aria-label={T("Mức trình bày", "Presentation level")}>
+            <div className="w-sci__seg" role="radiogroup" aria-label={T("Cách xem", "Presentation level")}>
               {TIERS.map(([a, b], i) => (
                 <button key={i} type="button" role="radio" aria-checked={tier === i} className={`w-sci__chip ${tier === i ? "is-on" : ""}`} onClick={() => setTier(i)}>
                   {T(a, b)}
@@ -334,8 +334,8 @@ function LockedLayer({ def, layer, lang }: { def: ModelDef; layer: number; lang:
       <Lock size={22} />
       <p>
         {layer === 2
-          ? T("Cấu tạo bên trong còn đóng. Hai đường mở:", "The inside is still sealed. Two ways in:")
-          : T("Mô hình (phương trình) còn đóng. Mở bằng bằng chứng:", "The model (equations) is still sealed. Open it with evidence:")}
+          ? T("Cấu tạo còn khoá. Hai cách mở:", "The inside is still sealed. Two ways in:")
+          : T("Mô hình (phương trình) còn khoá. Cần bằng chứng:", "The model (equations) is still sealed. Open it with evidence:")}
       </p>
       <ul>
         {quests.map((q) => (

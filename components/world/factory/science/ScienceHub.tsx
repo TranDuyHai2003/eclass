@@ -153,7 +153,7 @@ function QuestView({ q, lang }: { q: QuestDef; lang: Lang }) {
     if (r.gained.rp) parts.push(`+${r.gained.rp} ${T("điểm nghiên cứu", "research pts")}`);
     for (const [k, n] of Object.entries(r.gained.dossiers)) parts.push(`+${n} ${T("Hồ sơ", "Dossier")} ${k}`);
     for (const n of r.gained.nodes) parts.push(`${T("mở nút", "unlocked")} ${n} ${TECH_BY_ID.get(n)?.name[lang] ?? ""}`);
-    setRes({ v, right: g.right, ok: g.modelOk, answer: g.answer.label, gained: parts.join(" · ") || T("(đã ghi bằng chứng lượt này trước đó)", "(evidence for this pass was already recorded)") });
+    setRes({ v, right: g.right, ok: g.modelOk, answer: g.answer.label, gained: parts.join(" · ") || T("(đã lưu bằng chứng lượt này)", "(evidence for this pass was already recorded)") });
   });
   const start = () => {
     if (!pick) return;
@@ -180,12 +180,12 @@ function QuestView({ q, lang }: { q: QuestDef; lang: Lang }) {
           {T("Lượt 1", "Pass 1")} {st.main ? "✓" : ""}
         </button>
         <button type="button" className={`w-sci__chip ${pass === "transfer" ? "is-on" : ""}`} onClick={() => switchPass("transfer")} disabled={!st.main && !s.teacher}>
-          {T("Chuyển giao", "Transfer")} {st.transfer ? "✓" : ""}
+          {T("Vận dụng", "Transfer")} {st.transfer ? "✓" : ""}
         </button>
       </div>
       {!open ? (
         <p className="w-sci__need">
-          <Lock size={13} /> {T("Cần nghiên cứu trước", "Research first")}: {q.needs.map((n) => `${n} · ${TECH_BY_ID.get(n)?.name[lang] ?? ""}`).join(", ")} —{" "}
+          <Lock size={13} /> {T("Cần nghiên cứu", "Research first")}: {q.needs.map((n) => `${n} · ${TECH_BY_ID.get(n)?.name[lang] ?? ""}`).join(", ")} —{" "}
           <button type="button" className="w-sci__link" onClick={() => useSci.setState({ hub: "tree", quest: null })}>
             {T("mở Cây công nghệ", "open the Tech tree")}
           </button>
@@ -212,13 +212,13 @@ function QuestView({ q, lang }: { q: QuestDef; lang: Lang }) {
           <div className="w-sci__acts">
             <button type="button" className="w-fc__btn w-fc__btn--go" onClick={start} disabled={!pick || (!!rig && !run.done)}>
               <Play size={16} />
-              {!pick ? T("Chọn dự đoán trước", "Pick a prediction first") : rig && !run.done ? `${T("Đang đo", "Measuring")} ${Math.round(run.p * 100)} %` : rig ? T("Đo lại", "Measure again") : T("Khoá dự đoán & đo", "Lock prediction & measure")}
+              {!pick ? T("Chọn dự đoán trước", "Pick a prediction first") : rig && !run.done ? `${T("Đang đo", "Measuring")} ${Math.round(run.p * 100)} %` : rig ? T("Đo lại", "Measure again") : T("Chốt dự đoán & đo", "Lock prediction & measure")}
             </button>
             {!st.peek && !res && (
               <button
                 type="button"
                 className="w-fc__btn"
-                title={T("Mở mô hình (L3) ngay — nhiệm vụ chỉ còn nửa điểm, không Hồ sơ", "Open the model (L3) now — the task then gives half points and no dossier")}
+                title={T("Mở mô hình (L3) ngay — chỉ nhận nửa điểm, mất Hồ sơ", "Open the model (L3) now — the task then gives half points and no dossier")}
                 onClick={() => {
                   sciSet(peekModel(s, q.model, q.id));
                   useSci.setState({ glass: { kind: "lab", model: q.model }, layer: 3 });
@@ -232,11 +232,11 @@ function QuestView({ q, lang }: { q: QuestDef; lang: Lang }) {
           {res && (
             <div className={`w-sci__res ${res.right ? "is-ok" : "is-bad"}`} role="status">
               <p>
-                <b>{T("Đo được", "Measured")}:</b> {fmtV(res.v)} · <b>{T("Bạn đoán", "You guessed")}:</b> {P.options.find((o) => o.id === pick)?.label} ·{" "}
+                <b>{T("Số đo", "Measured")}:</b> {fmtV(res.v)} · <b>{T("Dự đoán", "You guessed")}:</b> {P.options.find((o) => o.id === pick)?.label} ·{" "}
                 {res.right ? T("khớp ✓", "match ✓") : T(`gần nhất: ${res.answer}`, `closest: ${res.answer}`)}
               </p>
               <p className="w-sci__muted">
-                {res.ok ? T("Máy chạy đúng mô hình (số đo trong dung sai đáp số thiết kế).", "The machine follows its model (measurement within the design tolerance).") : T("Số đo lệch đáp số thiết kế — báo lỗi mô hình!", "Measurement off the design answer — model fault!")}
+                {res.ok ? T("Máy chạy đúng mô hình (số đo sát đáp số thiết kế).", "The machine follows its model (measurement within the design tolerance).") : T("Số đo lệch đáp số — báo lỗi mô hình!", "Measurement off the design answer — model fault!")}
               </p>
               <p>{q.explain(pass, res.v)[lang]}</p>
               <p className="w-sci__gain">{res.gained}</p>
@@ -251,21 +251,21 @@ function QuestView({ q, lang }: { q: QuestDef; lang: Lang }) {
                     const r = addNote(useSci.getState().s, {
                       at: live.frame?.tick ?? 0,
                       quest: q.id,
-                      title: `#${q.n} ${q.title[lang]} · ${pass === "main" ? T("lượt 1", "pass 1") : T("chuyển giao", "transfer")}`,
+                      title: `#${q.n} ${q.title[lang]} · ${pass === "main" ? T("lượt 1", "pass 1") : T("vận dụng", "transfer")}`,
                       lines: [`${T("đoán", "guess")} ${P.options.find((o) => o.id === pick)?.label} · ${T("đo", "measured")} ${fmtV(res.v)}`, q.explain(pass, res.v)[lang]],
                     });
-                    if (!r.ok) qolToast(T("Sổ đầy — trang mới tốn 1 điểm", "Notebook full — a new page costs 1 point"), { kind: "warn" });
+                    if (!r.ok) qolToast(T("Sổ đầy — thêm trang: 1 điểm", "Notebook full — a new page costs 1 point"), { kind: "warn" });
                     else {
                       sciSet(r.s);
-                      qolToast(T("Đã chép vào Sổ ghi", "Copied to the notebook"), { ms: 1500 });
+                      qolToast(T("Đã ghi vào sổ", "Copied to the notebook"), { ms: 1500 });
                     }
                   }}
                 >
-                  {T("Chép vào sổ", "Copy to notebook")}
+                  {T("Ghi vào sổ", "Copy to notebook")}
                 </button>
                 {pass === "main" && (
                   <button type="button" className="w-fc__btn w-fc__btn--soft" onClick={() => switchPass("transfer")}>
-                    {T("Sang chuyển giao →", "On to the transfer →")}
+                    {T("Vận dụng →", "On to the transfer →")}
                   </button>
                 )}
               </div>
@@ -286,7 +286,7 @@ function LabList({ lang }: { lang: Lang }) {
     <>
       <p className="w-sci__muted">
         {T(
-          `Máy vật lý chạy trên bàn thử (${PHYSICS_DEVICES.length} máy: ${PHYSICS_LAB.length} bàn thử + Tủ chia watt gắn lưới thật). Công cụ Toán gắn lên công trình: chọn băng / máy / kho / bộ chia trong xưởng → "Mở hộp kính".`,
+          `Máy vật lý chạy trên bàn thử (${PHYSICS_DEVICES.length} máy: ${PHYSICS_LAB.length} bàn thử + Tủ chia watt nối lưới thật). Dùng công cụ Toán tại xưởng: chọn băng / máy / kho / bộ chia → "Mở hộp kính".`,
           `Physics machines run on the bench (${PHYSICS_DEVICES.length}: ${PHYSICS_LAB.length} bench rigs + the Watt-share cabinet on the real grid). Maths instruments fit onto structures: pick a belt / machine / bin / splitter → "Open glass box".`,
         )}
       </p>
@@ -337,10 +337,10 @@ function TreeView({ lang }: { lang: Lang }) {
             <i style={{ width: `${Math.round(researchProgress(s) * 100)}%` }} />
           </span>
           <small>
-            {fmtNum(s.research!.ticks / 20, lang)}/{act.cost.secs} s · {s.research!.items}/{act.cost.items} {T("kiện", "crates")} — {T("chỉ tiến khi xưởng chạy và giao hàng", "only advances while the factory runs and delivers")}
+            {fmtNum(s.research!.ticks / 20, lang)}/{act.cost.secs} s · {s.research!.items}/{act.cost.items} {T("kiện", "crates")} — {T("cần xưởng chạy và giao hàng", "only advances while the factory runs and delivers")}
           </small>
           <button type="button" className="w-sci__link" onClick={() => sciSet(cancelResearch(s))}>
-            {T("Huỷ (hoàn nửa điểm)", "Cancel (half refund)")}
+            {T("Huỷ (trả nửa điểm)", "Cancel (half refund)")}
           </button>
         </div>
       )}
@@ -359,7 +359,7 @@ function TreeView({ lang }: { lang: Lang }) {
               .map(([k, n]) => `${doss[k as "A"] ?? 0}/${n} ${T("Hồ sơ", "Dossier")} ${k}`)
               .join(" + ")}`
           : ` · ${T("mở sẵn", "open")}`}
-        {!open && T(" — kiếm Hồ sơ bằng sao hợp đồng các màn và nhiệm vụ điều tra.", " — earn dossiers from level stars and investigations.")}
+        {!open && T(" — kiếm Hồ sơ từ sao hợp đồng các màn và nhiệm vụ điều tra.", " — earn dossiers from level stars and investigations.")}
       </p>
       <div className="w-sci__grid" role="grid">
         {BRANCHES.map((b) => (
@@ -396,7 +396,7 @@ function TreeView({ lang }: { lang: Lang }) {
             <b>
               {node.id} · {node.name[lang]}
             </b>{" "}
-            — {T("giá", "cost")}: {node.cost.rp} {T("điểm", "pts")} + {node.cost.secs} s {T("xưởng chạy", "of factory time")} + {node.cost.items} {T("kiện giao tới bến", "crates delivered")}
+            — {T("giá", "cost")}: {node.cost.rp} {T("điểm", "pts")} + {node.cost.secs} s {T("xưởng chạy", "of factory time")} + {node.cost.items} {T("kiện tới bến", "crates delivered")}
           </p>
           {node.req.length > 0 && (
             <p className="w-sci__muted">
@@ -412,7 +412,7 @@ function TreeView({ lang }: { lang: Lang }) {
             ))}
           {QUESTS.filter((q) => q.needs.includes(node.id) || q.reward.nodes.includes(node.id)).map((q) => (
             <p key={q.id} className="w-sci__muted">
-              {q.reward.nodes.includes(node.id) ? T("Mở được bằng nhiệm vụ", "Also opened by investigation") : T("Mở nhiệm vụ", "Opens investigation")} #{q.n} {q.title[lang]}
+              {q.reward.nodes.includes(node.id) ? T("Mở qua nhiệm vụ", "Also opened by investigation") : T("Mở nhiệm vụ", "Opens investigation")} #{q.n} {q.title[lang]}
             </p>
           ))}
           {!(s.teacher || done.has(node.id)) && (
@@ -425,10 +425,10 @@ function TreeView({ lang }: { lang: Lang }) {
                 if (!r.ok)
                   qolToast(
                     r.why === "rp"
-                      ? T(`Thiếu điểm nghiên cứu (cần ${node.cost.rp}, có ${s.rp}) — làm nhiệm vụ điều tra để kiếm`, `Not enough research points (need ${node.cost.rp}, have ${s.rp}) — run investigations`)
+                      ? T(`Thiếu điểm nghiên cứu (cần ${node.cost.rp}, có ${s.rp}) — làm nhiệm vụ điều tra`, `Not enough research points (need ${node.cost.rp}, have ${s.rp}) — run investigations`)
                       : r.why === "locked"
                         ? T(`Chưa mở: thiếu ${missing(node.id, done).join(", ") || T("Hồ sơ của kỷ", "era dossiers")}`, `Locked: missing ${missing(node.id, done).join(", ") || "era dossiers"}`)
-                        : T("Đang nghiên cứu một nút khác", "Already researching another node"),
+                        : T("Đang nghiên cứu nút khác", "Already researching another node"),
                     { kind: "warn", ms: 2600 },
                   );
                 else sciSet(r.s);
@@ -440,7 +440,7 @@ function TreeView({ lang }: { lang: Lang }) {
         </div>
       )}
       <p className="w-sci__muted">
-        {TECH.length} {T("nút · 8 nhánh · 6 kỷ. Nút đã có viền đặc; nút mở được viền sáng.", "nodes · 8 branches · 6 eras. Owned = filled; available = bright outline.")}
+        {TECH.length} {T("nút · 8 nhánh · 6 kỷ. Viền liền: đã mở. Viền sáng: có thể mở.", "nodes · 8 branches · 6 eras. Owned = filled; available = bright outline.")}
       </p>
     </div>
   );
@@ -456,7 +456,7 @@ function NotesView({ lang }: { lang: Lang }) {
       <h4>
         {T("Sổ ghi", "Notebook")} · {s.notes.length}/{pageCap(s)} {T("trang", "pages")}
       </h4>
-      <p className="w-sci__muted">{T("Tự chép số đo + dự đoán + điều kiện để khỏi phải nhớ. 3 trang miễn phí, thêm trang 1 điểm (nút I1c Vết sự kiện: 12 trang).", "Copies measurements + guesses + conditions so you needn't remember them. 3 free pages, then 1 point per page (node I1c Event trace: 12 pages).")}</p>
+      <p className="w-sci__muted">{T("Lưu số đo + dự đoán + điều kiện. Miễn phí 3 trang, thêm 1 điểm mỗi trang (nút I1c Vết sự kiện: 12 trang).", "Copies measurements + guesses + conditions so you needn't remember them. 3 free pages, then 1 point per page (node I1c Event trace: 12 pages).")}</p>
       {s.notes.length === 0 && <p className="w-sci__muted">{T("Chưa có trang nào.", "No pages yet.")}</p>}
       <ul className="w-sci__list">
         {s.notes.map((n) => (
@@ -474,7 +474,7 @@ function NotesView({ lang }: { lang: Lang }) {
       <h4>
         {T("Nhắc nhở", "Reminders")} · {s.reminders.length}/{reminderCap(s)}
       </h4>
-      <p className="w-sci__muted">{T("Canh kênh thay bạn (vd. kho sắp đầy). Đặt 1 điểm + giữ 1 điểm mỗi 10 phút xưởng chạy; hết điểm thì tự gỡ.", "Watches a channel for you (e.g. a bin filling). 1 point to set + 1 point per 10 factory minutes; removed when points run out.")}</p>
+      <p className="w-sci__muted">{T("Canh số đo (vd. kho sắp đầy). Đặt 1 điểm + giữ 1 điểm mỗi 10 phút xưởng chạy. Hết điểm, nhắc nhở tự tắt.", "Watches a channel for you (e.g. a bin filling). 1 point to set + 1 point per 10 factory minutes; removed when points run out.")}</p>
       <ul className="w-sci__list">
         {s.reminders.map((r) => (
           <li key={r.id} className="w-sci__note">
@@ -501,7 +501,7 @@ function NotesView({ lang }: { lang: Lang }) {
       </ul>
       <label className="w-sci__teacher">
         <input type="checkbox" checked={!!s.teacher} onChange={(e) => sciSet({ ...s, teacher: e.target.checked })} />
-        {T("Chế độ giáo viên (mở mọi nút, mọi giá = 0 — để dạy / thử)", "Teacher mode (all nodes open, every cost 0 — for teaching / testing)")}
+        {T("Chế độ giáo viên (mở mọi nút, giá = 0 để dạy / thử)", "Teacher mode (all nodes open, every cost 0 — for teaching / testing)")}
       </label>
     </div>
   );

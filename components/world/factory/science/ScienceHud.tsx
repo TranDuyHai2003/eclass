@@ -17,8 +17,8 @@ import { isLevel2 } from "@/lib/world/factory/levels2";
 import { qolToast } from "../../ui/notes";
 import { live, specOf, useFactory, type MirrorEnt } from "../factoryState";
 import { GlassBox } from "./GlassBox";
-import { ScienceHub } from "./ScienceHub";
 import { sciBoot, sciSet, useSci } from "./scienceStore";
+import { toggleTerm } from "../ui/termStore";
 import "./science.css";
 
 type Lang = "vi" | "en";
@@ -56,7 +56,7 @@ export function ScienceButton({ T }: { T: Tx }) {
     <button
       type="button"
       className={`w-fc__icon w-fc__glass w-sci__btn ${hub ? "is-coop" : ""}`}
-      onClick={() => useSci.setState({ hub: hub ? null : "quests", glass: null })}
+      onClick={() => toggleTerm("sci")}
       aria-expanded={!!hub}
       aria-label={T("Khoa học: điều tra, bàn thử, cây công nghệ", "Science: investigations, bench, tech tree")}
       title={T("Hộp kính khoa học — điều tra, bàn thử, cây công nghệ, sổ ghi", "Glass-box science — investigations, bench, tech tree, notebook")}
@@ -75,7 +75,8 @@ export function SciencePanels({ lang }: { lang: Lang }) {
   return (
     <>
       <PinStrip lang={lang} />
-      {glass ? <GlassBox key={glass.kind === "ent" ? `${glass.model}@${glass.x},${glass.y}` : glass.model} target={glass} lang={lang} onClose={() => useSci.setState({ glass: null })} /> : hub ? <ScienceHub lang={lang} onClose={() => useSci.setState({ hub: null, quest: null })} /> : null}
+      {/* bảng Khoa học (hub) là một tab của Trạm điều hành (ui/Terminal — D1); hộp kính vẫn là tấm riêng cạnh công trình */}
+      {glass && !hub ? <GlassBox key={glass.kind === "ent" ? `${glass.model}@${glass.x},${glass.y}` : glass.model} target={glass} lang={lang} onClose={() => useSci.setState({ glass: null })} /> : null}
     </>
   );
 }
@@ -102,7 +103,7 @@ function useTicker(lang: Lang) {
       const a = advance(s, f.tick, dT, Math.max(0, dI));
       s = a.s;
       if (a.finished) qolToast(T(`Nghiên cứu xong: ${a.finished} ${TECH_BY_ID.get(a.finished)?.name.vi ?? ""}`, `Research done: ${a.finished} ${TECH_BY_ID.get(a.finished)?.name.en ?? ""}`), { ms: 3000 });
-      if (a.dropped.length) qolToast(T("Hết điểm nghiên cứu — nhắc nhở đã tự gỡ", "Out of research points — reminders removed"), { kind: "warn", ms: 2600 });
+      if (a.dropped.length) qolToast(T("Hết điểm nghiên cứu — nhắc nhở tự tắt", "Out of research points — reminders removed"), { kind: "warn", ms: 2600 });
       const c = checkReminders(s, liveRead);
       s = c.s;
       for (const r of c.fired) qolToast(`🔔 ${r.label}`, { ms: 3200 });

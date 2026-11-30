@@ -753,7 +753,7 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
 | | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên — **màn 13–21 xong, sà lan còn lại** (mục "Giai đoạn 2 — B3 màn mới") |
-| **D** (chờ B3 xong) | D1 · UX/UI kiểu game | người dùng 30/11: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm giống web" — HUD theo bố cục game (thanh công cụ dưới kiểu hotbar, thẻ ngữ cảnh nổi cạnh vật, mục tiêu gọn góc trên, không bảng / form kiểu web), phím số + bánh xe chọn, phản hồi âm / hình khi đặt, hướng dẫn trong cảnh thay chữ dài; điện thoại / tay cầm |
+| **D** (chờ B3 xong) | D1 · UX/UI kiểu game | người dùng 30/11: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm giống web" — HUD theo bố cục game (thanh công cụ dưới kiểu hotbar, thẻ ngữ cảnh nổi cạnh vật, mục tiêu gọn góc trên, không bảng / form kiểu web), phím số + bánh xe chọn, phản hồi âm / hình khi đặt, hướng dẫn trong cảnh thay chữ dài; điện thoại / tay cầm — **xong** (mục "Giai đoạn 2 — D1") |
 | | D2 · Cổng Nhà máy lượt 2 | **xong** (mục "Cổng Nhà máy lượt 2") — dựng lại cổng ở Quảng trường: hình bóng công nghiệp cơ giới đọc được từ xa, bánh răng / pít-tông / xe con chuyển động, cửa sổ nhìn vào xưởng có chiều sâu |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
 ## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
@@ -1649,3 +1649,105 @@ Worker, ngủ = không ngủ), `factorySolver` 4, `factoryTeacher` 3. Cả bộ 
 - Mạch logic: dây tín hiệu có tầm (hiện nối kề + cổng OR làm dây), bảng chân trị trực quan, hiển thị tín hiệu trên cảnh khi bật lớp Xem.
 - Bơm tiêu thụ điện (hiện không); lưu chất trong khung chiếu AOI (`aoi.ts` chưa gửi mức mạng); blueprint cho loại rs3 (`BP_KINDS`).
 - Chơi thử mù màn 13–21 (lớp 7 / lớp 10 điện thoại / SV) — chưa làm; e2e trình duyệt mới ở mức khói.
+
+## Giai đoạn 2 — D1 UX/UI kiểu game + tutorial (30/11/2026)
+
+Người dùng: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm
+giống web" + tutorial cho mọi hệ thống mới + chữ tiếng Việt "dịch rất máy". Luật chơi / chấm / fixture vàng KHÔNG đổi.
+
+### Bố cục (desktop 1366×768 · điện thoại dọc 390×844 · ngang 844×390 · tay cầm)
+| Vùng | Trước | Sau |
+|---|---|---|
+| trên trái | ← · chip màn viên thuốc · bảng mục tiêu + co-op / bản thiết kế / phím tắt / khoa học xếp hàng | ← · thẻ màn (ô số vàng `01` + tên + sao) · MỘT dòng mục tiêu có vạch nhấn (gợi ý = vạch ngọc) |
+| trên phải | lưới điện (che cột mép phải) | Khoa học · Trạm điều hành (≡, phím B) → thanh thế giới mở (xu, khảo sát, bản đồ, hợp đồng, thời tiết, tình hình) → lưới điện |
+| dưới giữa | dải nút viên thuốc công cụ + dải biến thể chữ | **hotbar** ô vuông cố định, số phím 1–9 trên góc, ô đang cầm nổi lên + gạch vàng, nhãn "MỚI" cho công cụ chưa dùng; nhóm nhiều loại mở **bánh xe** hình cung (chạm lại ô / giữ ⅓ s rồi trượt, thả = chọn); dải cấu hình (chế độ bộ chia, món tay lọc) chỉ hiện khi đang cầm công cụ đó |
+| dưới phải | (chung dải với công cụ) | cụm thao tác 4 × 2 (hoàn tác, làm lại, xoay, toàn cảnh, lớp quan sát, chạy lại, dừng) + nút **CHẤM** lớn vạch công nghiệp, thanh tiến độ khi chấm; ngang: cột 2 × 4; dọc: một hàng trên hotbar |
+| thẻ công trình | góc phải cố định | **nổi cạnh vật** (bám toạ độ màn hình của ô, đổi bên khi chật, mũi nhọn chỉ vào vật); điện thoại dọc: tấm dưới |
+| bảng phụ | 7 bảng nổi rời rạc, mỗi bảng một kiểu (khoa học phải, bản đồ / hợp đồng / tình hình giữa, co-op / bản thiết kế dưới hàng nút, giáo viên trong bảng chọn màn, phím tắt) | **Trạm điều hành**: MỘT tấm phủ, cột tab biểu tượng (Khoa học · Bản đồ · Hợp đồng · Tình hình · Cùng xây · Bản thiết kế · Phím tắt · Hướng dẫn · Lớp học), đóng bằng Esc / Ⓑ / B / vuốt xuống / ✕; điện thoại dọc: tấm dưới toàn màn, hàng tab trên |
+
+Ngôn ngữ thiết kế (Endfield): tấm than chì gần đen, đường kẻ mảnh, góc vát (clip-path), một màu nhấn vàng công nghiệp `#ffd84a` cho
+"đang chọn / việc chính", ngọc = thông tin / nối đúng, đỏ = lỗi, xanh lá = ổn; bỏ toàn bộ nút viên thuốc. Biến CSS trên `.w-fc`
+(`--ef-*`) đè `--fc-gold/--fc-bg/--fc-ring` nên bảng cũ (sandbox, B1, khoa học, giáo viên) đổi cùng một kiểu.
+
+### Phản hồi (âm + hình, bám cảnh — `ui/WorldMarks.tsx`, `ui/feedback.ts`, `ui/anchor.ts`)
+Đặt → vòng thoi vàng lan ra ở từng ô mới; băng đổ vào cổng nhận của máy / bến / kho → vòng ngọc + tiếng "ting"; bị từ chối (lỗi lõi /
+hết giới hạn / ô nước…) → dấu ✕ đỏ rung ở ô đang trỏ (factoryState `errToast` → `emitFx("bad")`). Chiếu ô → màn hình bằng `cam.obj`
+(chỉ đọc), KHÔNG sửa FactoryScene.
+
+### Hướng dẫn trong cảnh (`lib/world/factory/tutorial.ts` thuần + `ui/Coach.tsx`)
+Thẻ nhiệm vụ nhỏ (tiêu đề · bước n/N · một câu ≤ 110 ký tự · Bỏ qua / Tiếp) + vòng sáng quanh nút HUD đích hoặc mũi tên + ô sáng /
+**bóng ma bố cục mẫu** (ô nét đứt có mũi tên hướng) trong cảnh; làm được thì tự qua bước; xong / bỏ qua thì lưu (`world.factory.tut.v1`);
+tab Hướng dẫn: xem lại từng bài, tắt / bật, xem lại tất cả.
+| Bài | Khi chạy | Bước |
+|---|---|---|
+| Kiện hàng đầu tiên | màn 1 lần đầu (chưa có sao) | đoán trước → chạm ô băng ngược + Xoay → chọn Băng → kéo qua 2 ô bóng ma → Chấm |
+| Bộ chia / Máy chế biến / Kho đệm / Tay gắp / Tay lọc / Hầm và cầu / Điện / Băng nhanh / Lưu chất / Mạch logic / Lò và sấy | lần đầu màn có công cụ đó (Thế giới mở: lần đầu CẦM nó) | chọn ở hotbar (vòng sáng ô) → đặt một cái (đếm so với lúc bắt đầu) → bước riêng: chạm máy xem vì sao đứng / R xoay tay gắp / V xem lưới điện / chạm cổng + C |
+| Thế giới mở | vào thế giới lần đầu | mở Bản đồ → khảo sát vùng sương → đặt Máy khoan lên mỏ → mở Hợp đồng → nhận đơn → (đọc) mở rộng khung |
+| Thế giới phản ứng | cảnh báo đầu tiên / mở Tình hình | mở Tình hình → dựng Tháp ổn định (bỏ khi Hoà bình) → tab Thị trường |
+| Hộp kính | mở hộp kính lần đầu | (đọc) hộp đen → lớp Đồng hồ → Sơ đồ → Mô hình |
+
+### Tiếng Việt (Codex chuốt, Claude kiểm diff)
+Hai lượt `codex exec` (không lướt web): (1) `levels.ts / levels2.ts / levels3.ts` — 313 chuỗi; (2) chữ giao diện (FactoryUi,
+factoryState, TeacherPanel, sandbox, science, ui/*, tutorial.ts) — 289 chuỗi. Kiểm bằng script so cặp dòng: mã ngoài chuỗi, chuỗi
+tiếng Anh, `${…}`, chữ số giữ nguyên (0 chỗ lệch); các cụm test kiểm tra giữ nguyên; `realtime/factory.mjs` sinh lại (dòng chấm có chữ).
+Bảng thuật ngữ:
+| Khái niệm (EN) | Tiếng Việt chuẩn | Ghi chú / tránh |
+|---|---|---|
+| belt | băng tải (nút / nhãn ngắn: "Băng") | không "dây chuyền" |
+| fast belt | băng nhanh | |
+| splitter | bộ chia | |
+| round-robin / priority | luân phiên / ưu tiên | |
+| inserter / filter / long inserter | tay gắp / tay lọc / tay xa | không "cánh tay robot" |
+| tunnel / bridge / mouth | hầm / cầu / miệng (miệng vào, miệng ra) | |
+| pole / grid / generator | cột điện / lưới điện / máy phát | "Cột sứ", "Trạm Gió Vòm", "Guồng Máng" là TÊN RIÊNG, giữ |
+| brownout / load | sụt áp / phụ tải | |
+| source / sink, dock | nguồn / bến | |
+| buffer chest | kho đệm (ngắn: "Kho") | |
+| press / assembler / sealer / cracker / kiln | lò ép / máy lắp / máy dán / máy tách / lò nung | |
+| pipe / pump / tank / valve | ống / bơm / bể / van tràn | |
+| sensor / logic gate | cảm biến / cổng logic | |
+| item (đơn vị hàng) | món (chung) · kiện (thùng hàng) · cát | GIỮ đúng từ đơn vị đang có trong câu |
+| throughput / rate | thông lượng / tốc độ (món/phút) | |
+| latency | độ trễ | |
+| utilisation | độ bận | |
+| layout | bố cục | |
+| blueprint | bản thiết kế | |
+| grade / measure | chấm / đo | |
+| cold run | chạy lại từ đầu (chạy sạch) | không "chạy lạnh" trong chữ người chơi thấy |
+| prediction / bench | dự đoán / bàn thử | |
+| variant / deep task | biến thể / bài Sâu | |
+| contract (main) | hợp đồng (chính) | |
+| best / record | kỷ lục | |
+| jammed / backed up | tắc / dồn ứ | |
+| starved | thiếu nguyên liệu / chờ hàng | |
+| output blocked | đầu ra bị chặn | |
+| survey / deposit / drill / credits | khảo sát / mỏ / máy khoan / xu | |
+| glass box / layer | hộp kính / lớp | |
+| research / tech tree | nghiên cứu / cây công nghệ | |
+| warning / defense / market / rival | cảnh báo / phòng hộ / thị trường / đối thủ | |
+| undo / redo / rotate / remove | hoàn tác / làm lại / xoay / gỡ | |
+| tutorial / skip / replay | hướng dẫn / bỏ qua / xem lại | |
+
+### Đo — % màn hình bị HUD che (ô 4 px, phần tử có nền / chữ / biểu tượng, không tính canvas; trạng thái xây, không thẻ mở)
+| Cảnh | 1366×768 trước → sau | 390×844 trước → sau | 844×390 trước → sau |
+|---|---|---|---|
+| Màn 1 | 24,5 % → **9,9 %** ¹ | 21,5 % → **18,9 %** | 21,3 % → **20,2 %** |
+| Màn 8 | 10,1 % → **9,9 %** | 20,2 % → **18,4 %** | 22,4 % → **20,5 %** |
+| Màn 13 | 11,8 % → **11,4 %** | 20,7 % → **17,9 %** | 22,1 % → **20,3 %** |
+| Hộp kính mở (màn 1) | 22,7 % → **21 %** | 57,8 % → **55,2 %** | 56 % → **53,1 %** |
+| Thế giới mở | 14,4 % → **15,3 %** | 25,8 % → **29,7 %** | 32,5 % → **31 %** |
+
+¹ ảnh "trước" màn 1 máy tính dính băng rôn tên đảo (lần vào đầu tiên) — so sánh công bằng là màn 8 / 13.
+Đọc số: máy tính ngang bằng / giảm nhẹ dù HUD giờ có số phím, nhãn, nút CHẤM lớn; điện thoại dọc giảm ~2–3 điểm (hotbar ôm nội dung); ngang giảm ~1–2 điểm (cụm thao tác thành cột phải); hộp kính giảm ở desk / ngang; thế giới mở trên điện thoại dọc tăng (thanh xu / bản đồ / hợp đồng thành một hàng riêng dưới thẻ màn thay vì chen dòng mục tiêu).
+Ảnh: `shots/d1-before-*.jpg`, `shots/d1-after-*.jpg` (màn 1 / 8 / 13, hộp kính, thế giới mở × desk / phone / land) + `shots/d1-ux-*.jpg`
+(hướng dẫn, bánh xe, Trạm điều hành, thẻ ngữ cảnh).
+
+### Test
+`tests/world/factoryTutorial.test.ts` 8 (màn 1 từng bước + bóng ma, đếm theo mốc bắt đầu, xoay / lưới điện, thứ tự ưu tiên +
+tắt, Thế giới mở không xả bài, hộp kính 4 lớp, mọi công cụ của mọi màn có bài, bản lưu an toàn). Cả bộ `tests/world/factory*.test.ts`
++ `hubFactoryGate`: 290/290; tsc 0; eslint sạch các file sửa.
+
+### Móc cần gộp / còn lại
+- KHÔNG sửa FactoryScene / overlays của A1d. Thẻ ngữ cảnh và dấu hướng dẫn chiếu bằng `cam.obj` đọc từ ngoài.
+- Bánh xe chọn loại chưa có điều khiển cần phải tay cầm (dùng E / Q như cũ); hướng dẫn chưa có lồng tiếng.
+- Chơi thử mù lại với giao diện mới (lớp 7 máy tính, lớp 10 điện thoại) — chưa làm.
