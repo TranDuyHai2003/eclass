@@ -138,7 +138,7 @@ export function ParadoxHall() {
 function Exhibits() {
   const props = useGLTF(PROPS);
   const P = useMemo(() => {
-    const base = toonize(props.scene);
+    const base = toonize(props.scene, { paint: true });
     const take = (...names: string[]) => {
       const g = new THREE.Group();
       names.forEach((n) => {

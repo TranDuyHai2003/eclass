@@ -13,6 +13,7 @@ import { create } from "zustand";
 import { nebulaSky } from "./ParadoxVoidFx";
 import { useWorld } from "../store";
 import { useGfx } from "../gfx";
+import { PAINT_AMP, paintKindFor, withPaint } from "../fx/paintDetail";
 
 const KEY = "world.pdxReal";
 function load(): boolean {
@@ -140,6 +141,9 @@ export function hybridMaterial(src: THREE.MeshStandardMaterial, baked: boolean, 
     };
     m.customProgramCacheKey = () => "pdx-hybrid-ao";
   }
+  // chi tiết vẽ tay (fx/paintDetail) nhẹ hơn ở chế độ siêu thực — giữ chất PBR, chỉ phá mảng phẳng
+  const kind = st ? null : paintKindFor(name.replace(/^v_/, ""));
+  if (kind) withPaint(m, kind, { amp: 0.7 * PAINT_AMP[kind] });
   return m;
 }
 

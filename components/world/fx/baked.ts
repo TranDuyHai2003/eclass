@@ -5,6 +5,7 @@
  * Uniform truyền vào để mỗi cảnh chỉnh phơi sáng / nhuốm màu riêng (vd. khi du hành).
  */
 import * as THREE from "three";
+import { paintKindFor, withPaint } from "./paintDetail";
 
 export type BakedUniforms = {
   uExposure: { value: number };
@@ -17,7 +18,7 @@ export type BakedUniforms = {
 /** Vật liệu nướng → bộ uniform của nó (WeakMap, không để trong userData: material.clone() chép userData qua JSON làm hỏng Color) */
 export const BAKED_U = new WeakMap<THREE.Material, BakedUniforms>();
 
-export function bakedMaterial(src: THREE.MeshStandardMaterial, U: BakedUniforms) {
+export function bakedMaterial(src: THREE.MeshStandardMaterial, U: BakedUniforms, paint = true) {
   const m = new THREE.MeshBasicMaterial({ color: src.color.clone(), vertexColors: true });
   // giữ tên vật liệu Blender + bộ uniform → phong cách siêu thực (fx/realify) dựng lại được bản PBR cùng ánh sáng nướng
   m.name = src.name;
@@ -43,5 +44,8 @@ export function bakedMaterial(src: THREE.MeshStandardMaterial, U: BakedUniforms)
         diffuseColor.rgb *= lightC * uExposure * uTint;`,
       );
   };
+  // chi tiết vẽ tay theo tên vật liệu (đá, gỗ, kim loại, vải…; fx/paintDetail) — bỏ qua vật liệu đã có texture riêng
+  const kind = paint && !src.map ? paintKindFor(src.name) : null;
+  if (kind) withPaint(m, kind);
   return m;
 }

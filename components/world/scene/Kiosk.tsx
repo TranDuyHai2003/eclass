@@ -174,7 +174,7 @@ export function Kiosk({ x, z }: { x: number; z: number }) {
   const { obj, doors, halo } = useMemo(() => {
     const root = new THREE.Group();
     gltf.scene.children.forEach((c) => {
-      const o = toonize(c);
+      const o = toonize(c, { paint: true });
       o.name = c.name;
       o.position.copy(c.position);
       o.quaternion.copy(c.quaternion);

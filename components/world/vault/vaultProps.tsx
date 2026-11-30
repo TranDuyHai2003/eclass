@@ -24,7 +24,7 @@ export function useVaultProp(name: string): THREE.Object3D | null {
     if (hit) return hit;
     const src = gltf.scene.getObjectByName(name);
     if (!src) return null;
-    const base = toonize(src);
+    const base = toonize(src, { paint: true });
     cache.set(name, base);
     return base;
   }, [gltf, name]);

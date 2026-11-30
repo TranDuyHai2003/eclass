@@ -164,6 +164,8 @@ function StencilPortal({ position, geometry, openness, children }: { position: [
         const c = src.clone();
         // clone() làm mất onBeforeCompile (vá shader) và chép uniforms → giữ nguyên để cùng chương trình + cùng nhịp động
         if (src.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) c.onBeforeCompile = src.onBeforeCompile;
+        // clone() cũng không chép khoá chương trình → các vá khác nhau (vd. chi tiết vẽ tay 1 / 3 lần đọc) có thể trùng khoá
+        if (src.customProgramCacheKey !== THREE.Material.prototype.customProgramCacheKey) c.customProgramCacheKey = src.customProgramCacheKey;
         if ((src as THREE.ShaderMaterial).isShaderMaterial) (c as THREE.ShaderMaterial).uniforms = (src as THREE.ShaderMaterial).uniforms;
         c.stencilWrite = true;
         c.stencilRef = 1;

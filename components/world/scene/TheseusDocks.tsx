@@ -79,7 +79,7 @@ function useShip() {
   const gltf = useGLTF(GLB);
   return useMemo(() => {
     const build = () => {
-      const root = toonize(gltf.scene);
+      const root = toonize(gltf.scene, { paint: true });
       const planks: THREE.Mesh[] = [];
       const parts: THREE.Object3D[] = [];
       root.traverse((o) => {
