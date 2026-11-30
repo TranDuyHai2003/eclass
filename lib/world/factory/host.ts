@@ -556,8 +556,8 @@ export class SimHost {
     out[o + 5] = sim.p0[e];
     out[o + 6] = sim.p1[e];
     out[o + 7] = sim.locked[e];
-    out[o + 8] = sim.entry[c];
-    out[o + 9] = kd === KIND.BELT || isPairKind(kd) ? sim.segOf[c] : -1;
+    out[o + 8] = sim.entry[sim.at(c)];
+    out[o + 9] = kd === KIND.BELT || isPairKind(kd) ? sim.segOf[sim.at(c)] : -1;
     out[o + 10] = sim.p2[e];
     out[o + 11] = kd === KIND.INSERTER ? sim.insValid[e] : isPairKind(kd) ? sim.p1[e] : -1;
     out[o + 12] = sim.comp[e];
@@ -716,7 +716,7 @@ export class SimHost {
       if (!sim.kind[e]) continue;
       const kd = sim.kind[e];
       const c = sim.ey[e] * sim.W + sim.ex[e];
-      ents.set([e, kd, sim.dir[e], sim.ex[e], sim.ey[e], sim.p0[e], sim.p1[e], sim.locked[e], sim.entry[c], kd === KIND.BELT || isPairKind(kd) ? sim.segOf[c] : -1], k);
+      ents.set([e, kd, sim.dir[e], sim.ex[e], sim.ey[e], sim.p0[e], sim.p1[e], sim.locked[e], sim.entry[sim.at(c)], kd === KIND.BELT || isPairKind(kd) ? sim.segOf[sim.at(c)] : -1], k);
       k += LAYOUT_STRIDE;
       if (ext) {
         ext[x] = sim.p2[e];

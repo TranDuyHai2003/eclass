@@ -292,7 +292,7 @@ export class SandboxRuntime {
     const c = this.sim.idx(cmd.x, cmd.y);
     if (c < 0) return { err: "bounds", msg: L("Ngoài vùng xây", "Outside the build area") };
     const d = this.gen.depositAt(this.frame.x0 + cmd.x, this.frame.y0 + cmd.y);
-    if (!d || !(this.sim.tflags[c] & ORE_MASK)) return { err: "param", msg: L("Máy khoan chỉ đặt trên ô quặng (vệt cát / vỏ)", "Drills go on ore tiles only (sand / shell patches)") };
+    if (!d || !(this.sim.tflags[this.sim.at(c)] & ORE_MASK)) return { err: "param", msg: L("Máy khoan chỉ đặt trên ô quặng (vệt cát / vỏ)", "Drills go on ore tiles only (sand / shell patches)") };
     const s = this.dep(d.id);
     if (s.dry) return { err: "param", msg: L("Mỏ này đã cạn", "This deposit is exhausted") };
     return { cmd: { k: "place", x: cmd.x, y: cmd.y, kind: KIND.SOURCE, dir: cmd.dir, p0: d.item, p1: this.drillRate(d, s), p2: 0 } };

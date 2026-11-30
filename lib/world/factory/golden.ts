@@ -36,14 +36,9 @@ export interface Golden {
 
 export function buildGolden(init: GoldenInit, opts: SimOptions = {}): FactorySim {
   const sim = new FactorySim(init.W, init.H, { ...opts, ruleset: init.ruleset ?? 1, gridPower: init.gridPower });
-  for (const c of init.blocked ?? []) sim.land[c] = 0;
+  for (const c of init.blocked ?? []) sim.setCellTerrain(c, { land: 0 });
   if (init.terrain?.length) {
-    for (const [c, h, t, r] of init.terrain) {
-      sim.height[c] = h;
-      sim.tflags[c] = t;
-      sim.ramp[c] = r;
-      if (t & 1) sim.land[c] = 0;
-    }
+    for (const [c, h, t, r] of init.terrain) sim.setCellTerrain(c, t & 1 ? { height: h, tflags: t, ramp: r, land: 0 } : { height: h, tflags: t, ramp: r });
     sim.computeEdges();
   }
   if (init.scheds) sim.setSchedules(init.scheds);

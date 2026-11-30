@@ -32,7 +32,7 @@ export function insGeomValid(sim: FactorySim, e: number): boolean {
   if (r === 2)
     for (const k of [-1, 1]) {
       const m = sim.nbk(c, d, k);
-      const f = sim.cell[m];
+      const f = sim.cell[sim.at(m)];
       if (f >= 0 && sim.kind[f] !== KIND.BELT) return false;
     }
   return true;
@@ -48,7 +48,7 @@ export function insReady(sim: FactorySim, f: number) {
 export function dropAccepts(sim: FactorySim, e: number, item: number): boolean {
   const t = insDropCell(sim, e);
   if (t < 0) return false;
-  const g = sim.cell[t];
+  const g = sim.cell[sim.at(t)];
   if (g < 0) return false;
   const d = sim.dir[e];
   switch (sim.kind[g]) {
@@ -112,12 +112,12 @@ function removeAt(sim: FactorySim, s: number, i: number) {
 function tryPick(sim: FactorySim, e: number): boolean {
   const P = insPickCell(sim, e);
   if (P < 0) return false;
-  const g = sim.cell[P];
+  const g = sim.cell[sim.at(P)];
   if (g < 0) return false;
   const d = sim.dir[e];
   switch (sim.kind[g]) {
     case KIND.BELT: {
-      const s = sim.segOf[P];
+      const s = sim.segOf[sim.at(P)];
       if (s < 0) return false;
       const tiles = sim.segTiles[s];
       if (sim.tileList[sim.segStart[s] + tiles - 1] !== P) return false;
@@ -221,7 +221,7 @@ export function runInserter(sim: FactorySim, e: number) {
   if (tryPick(sim, e)) return;
   sim.setReason(e, REASON.STARVED);
   const P = insPickCell(sim, e);
-  const g = P >= 0 ? sim.cell[P] : -1;
+  const g = P >= 0 ? sim.cell[sim.at(P)] : -1;
   // bộ chia tự giao (không kéo) → không chờ ô lấy; còn lại chờ "có món"
   if (!(g >= 0 && sim.kind[g] === KIND.SPLIT)) sim.waitPick(P, e);
 }

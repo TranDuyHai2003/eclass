@@ -222,13 +222,13 @@ export function cmdCells(sim: FactorySim, c: Command, out: number[] = []): numbe
     }
     return out;
   }
-  const e = sim.cell[a];
+  const e = sim.cell[sim.at(a)];
   if (e >= 0 && isPairKind(sim.kind[e])) {
     // gỡ / sửa một miệng chạm cả cặp (miệng kia + nhịp giữa)
     const o = sim.p1[e];
     if (o >= 0) out.push(o);
     const entry = sim.p0[e] === 0 ? a : o;
-    const ent = sim.cell[entry];
+    const ent = sim.cell[sim.at(entry)];
     if (ent >= 0)
       for (let j = 1; j < sim.p2[ent]; j++) {
         const m = sim.nbk(entry, sim.dir[ent], j);
