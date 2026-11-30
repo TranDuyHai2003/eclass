@@ -68,3 +68,15 @@
   .w-lane__tabs, .w-lane__tl { transition: none !important; }
   .w-fc[data-lq="lane"][data-lt="label"] .w-lane__tab { animation: none !important; }
 }
+
+/* nút chữ trong khe (điện thoại ngang): cỡ chữ cần !important (preflight Tailwind: button font-size 100% → 14 px kế thừa) — trước "Bỏ qua"
+   to bằng chữ thân thẻ, nặng hơn tiêu đề */
+@media (max-height: 500px) {
+  .w-fc .w-coach[data-lane] .w-coach__skip { font-size: 11.5px !important; line-height: 1.2 !important; }
+}
+
+/* điện thoại dọc: thẻ "Công cụ mới" nằm trên hotbar đúng chỗ toast → toast lên dưới cụm trên (như khi có thẻ dự đoán) — trước: toast
+   "Đang chấm…" đè thẻ 52 px (script dò, trạng thái lane-toast) */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-root:has(.w-fc .w-fc__unl) .w-qtoasts { top: calc(max(10px, env(safe-area-inset-top)) + 150px) !important; bottom: auto !important; }
+}
