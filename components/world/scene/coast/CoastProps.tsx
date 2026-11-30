@@ -38,7 +38,8 @@ export function useCoastGlb(): THREE.Object3D | null {
 export function GlbOr({ glb, name, children, ...rest }: { glb: THREE.Object3D | null; name: string; children: ReactNode } & ThreeElements["group"]) {
   const node = useMemo(() => {
     const src = glb?.getObjectByName(name);
-    return src ? toonize(src) : null;
+    // đạo cụ tĩnh: chi tiết vẽ tay theo tên vật liệu (gỗ, đá, vải buồm, kim loại…)
+    return src ? toonize(src, { paint: true }) : null;
   }, [glb, name]);
   return <group {...rest}>{node ? <primitive object={node} /> : children}</group>;
 }

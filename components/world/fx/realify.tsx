@@ -15,6 +15,7 @@ import { useEffect, type RefObject } from "react";
 import * as THREE from "three";
 import { BAKED_U, type BakedUniforms } from "./baked";
 import { FOCUS, NEAR_FADE_GLSL } from "./nearFade";
+import { copyPaint } from "./paintDetail";
 
 type P = { roughness: number; metalness: number; env: number; clearcoat?: number };
 export function pbrFor(name: string): P {
@@ -168,6 +169,7 @@ export function bakedPBR(src: THREE.MeshBasicMaterial, U: BakedUniforms, flat: b
       );
   };
   m.customProgramCacheKey = () => `real-baked${fade ? "-fade" : ""}${as ? "-hue" : ""}`;
+  copyPaint(src, m);
   return m;
 }
 
@@ -193,6 +195,7 @@ export function toonPBR(src: THREE.MeshToonMaterial): THREE.Material {
     };
     m.customProgramCacheKey = () => "real-toon-ao";
   }
+  copyPaint(src, m);
   return m;
 }
 

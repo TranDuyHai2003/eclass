@@ -25,6 +25,7 @@ import { BEAST_LOOKS, BEAST_PATHS, CosmicBeast } from "../fx/CosmicBeast";
 const LAMP_MATS: { mat: THREE.MeshBasicMaterial; base: THREE.Color }[] = [];
 import { BAKED_U, type BakedUniforms } from "../fx/baked";
 import { bakedPBR } from "../fx/realify";
+import { withPaint, type PaintKind } from "../fx/paintDetail";
 import { useGfx } from "../gfx";
 import { useWorld } from "../store";
 import { VoidEnvironment } from "./VoidHybrid";
@@ -374,6 +375,9 @@ function useHubMats() {
         BAKED_U.set(base, U);
         // vàng: kim loại thật; đá: bóng nhẹ; lá / vỏ cây: nhám
         m = bakedPBR(base, U, flat, s.name.startsWith("hg_") ? "gold" : s.name.startsWith("hm_") ? "marble" : s.name.startsWith("h_leaf") || s.name.startsWith("h_blossom") ? "leaf" : s.name === "h_wood" || s.name === "h_bark" ? "wood" : s.name.startsWith("h_rock") || s.name === "h_earth" ? "rock" : s.name === "hb_grass" ? "rug" : "plaster");
+        // chi tiết vẽ tay (fx/paintDetail): đá cẩm thạch, vàng, gỗ / vỏ cây, vách đá đảo, mái ngói, đáy hồ
+        const paint = HUB_PAINT[s.name];
+        if (paint) withPaint(m, paint[0], paint[1]);
         base.dispose();
       }
       m.name = s.name;
@@ -396,6 +400,21 @@ function useHubMats() {
   }, [conv]);
   return conv;
 }
+
+/** vật liệu sảnh → loại chi tiết vẽ tay (+ độ mạnh / tỉ lệ riêng nếu cần) */
+const HUB_PAINT: Record<string, [PaintKind, { amp?: number; scale?: number }?]> = {
+  hm_marble: ["marble"],
+  hm_marble2: ["marble", { amp: 0.24 }],
+  hm_inlay: ["marble", { amp: 0.16 }],
+  hm_roof: ["tile", { scale: 1 / 1.6 }],
+  hm_pool: ["plaster", { amp: 0.18 }],
+  hg_gold: ["metal"],
+  h_wood: ["wood"],
+  h_bark: ["wood", { amp: 0.36, scale: 1 / 1.6 }],
+  h_rock: ["rock"],
+  h_rock2: ["rock", { amp: 0.3 }],
+  h_earth: ["rock", { amp: 0.24, scale: 1 / 3 }],
+};
 
 // thân cây làm lại (hub_props6: thân cong, rễ bạnh, cành vút) thay phần vỏ h_bark cũ trong hx_tree/hx_blossom; đài phun hx_fountain2 (bể 16 thùy, bát múi, vỏ sò)
 const PROP_NODES = { tree: ["hx_tree", "hx_tree_leaves", "hx_tree_trunk"], blossom: ["hx_blossom", "hx_blossom_leaves", "hx_blossom_trunk"], lamp: ["hx_lamp2", "hx_lamp2_glow"], bench: ["hx_bench2"], fountain: ["hx_fountain2", "hx_fountain_glow"] } as const;

@@ -74,7 +74,7 @@ export function BazaarDoor() {
   const gates = useGLTF(HUB_GATES_GLB);
   const frame = useMemo(() => {
     const src = gates.scene.getObjectByName("hx_bazaar_gate");
-    return src ? toonize(src) : null;
+    return src ? toonize(src, { paint: true }) : null;
   }, [gates]);
   const lamps = useMemo(
     () => Array.from({ length: 7 }, (_, i) => (i - 3) * 0.48),

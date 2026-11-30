@@ -66,7 +66,7 @@ export function TorusDoor() {
   const gltf = useGLTF(PROPS_GLB);
   const frame = useMemo(() => {
     const src = gltf.scene.getObjectByName("hx_torus_gate");
-    return src ? toonize(src) : new THREE.Group();
+    return src ? toonize(src, { paint: true }) : new THREE.Group();
   }, [gltf]);
   const d = TORUS_DOOR;
   return (

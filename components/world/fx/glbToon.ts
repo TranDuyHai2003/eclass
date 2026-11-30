@@ -8,8 +8,14 @@
  */
 import * as THREE from "three";
 import { GRADIENT } from "./shaders";
+import { paintKindFor, withPaint, type PaintKind } from "./paintDetail";
 
-export function toonize(src: THREE.Object3D): THREE.Object3D {
+/**
+ * paint: gắn chi tiết vẽ tay (fx/paintDetail) theo tên vật liệu — true = đoán theo từ khoá, hoặc hàm tên → loại (null = bỏ).
+ * Chỉ bật cho đạo cụ / công trình tĩnh; quái / nhân vật giữ mảng màu cel sạch.
+ */
+export function toonize(src: THREE.Object3D, opt: { paint?: boolean | ((name: string) => PaintKind | null) } = {}): THREE.Object3D {
+  const pick = opt.paint === true ? paintKindFor : opt.paint || null;
   const base = src.clone(true);
   base.position.set(0, 0, 0);
   base.rotation.set(0, 0, 0);
@@ -27,6 +33,8 @@ export function toonize(src: THREE.Object3D): THREE.Object3D {
       }
       const t = new THREE.MeshToonMaterial({ color: std.color, gradientMap: GRADIENT, vertexColors: vc, map: std.map ?? null });
       t.name = std.name;
+      const kind = pick?.(std.name);
+      if (kind) withPaint(t, kind);
       return t;
     };
     m.material = Array.isArray(m.material) ? m.material.map(conv) : conv(m.material);
