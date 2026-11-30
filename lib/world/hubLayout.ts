@@ -231,8 +231,9 @@ export const BAZAAR_DOOR = {
 };
 
 /**
- * Cổng Bến Bình Lưu (bản đồ nhà máy — Quần đảo Mạch Nguồn): giàn cẩu cảng có băng tải chạy ngang ở mép vòng dạo phía
- * đông bắc (giữa cổng Vùng Kỳ quan 315° và đình Gương 0°; giữa đèn 326° và ghế đá 344°), quay vào tâm sân.
+ * Cổng Bến Bình Lưu (bản đồ nhà máy — Quần đảo Mạch Nguồn): lầu cổng xưởng cơ giới (cửa cuốn, cụm bánh răng, nhà xưởng trên
+ * sàn công-xôn, ống khói + cẩu tháp phía sau mép đảo — components/world/factory/FactoryDoor.tsx) ở mép vòng dạo phía đông bắc
+ * (giữa cổng Vùng Kỳ quan 315° và đình Gương 0°; giữa đèn 326° và ghế đá 344°), quay vào tâm sân.
  */
 const FACTORY_A = (335 * Math.PI) / 180;
 export const FACTORY_DOOR = {
@@ -243,6 +244,25 @@ export const FACTORY_DOOR = {
   dz: Math.sin(FACTORY_A) * 34.6,
   yaw: Math.atan2(-Math.cos(FACTORY_A), -Math.sin(FACTORY_A)),
 };
+
+/**
+ * Điểm cục bộ của cổng Nhà máy → thế giới. x = ngang (+ = bên phải khi nhìn từ sân vào cổng), out = sâu (+ = ra phía mép đảo).
+ * Cùng khung với components/world/factory/factoryGateRig.ts (three cục bộ: z = −out).
+ */
+export function factoryLocal(x: number, out: number): { x: number; z: number } {
+  const c = Math.cos(FACTORY_DOOR.yaw);
+  const s = Math.sin(FACTORY_DOOR.yaw);
+  return { x: FACTORY_DOOR.dx + x * c - out * s, z: FACTORY_DOOR.dz - x * s - out * c };
+}
+/**
+ * Vật cản của cổng Nhà máy lượt 2 (scripts/hub-factory-gate.py): bệ + trụ hai bên ô cửa nhô tới sát mép vòng dạo (mặt trước
+ * bệ ở out −0,5) và đống kiện gỗ bên trái — chặn để nhân vật không lún vào khối. Ô cửa ±1,8 m ở giữa để trống (vùng bấm F).
+ */
+export const FACTORY_COLLIDERS: Circle[] = [
+  { ...factoryLocal(-2.7, 0.1), r: 0.5 },
+  { ...factoryLocal(2.7, 0.1), r: 0.5 },
+  { ...factoryLocal(-4.3, -0.1), r: 0.55 },
+];
 
 /** lửa trại trên vòng dạo phía đông nam (giữa đèn và ghế, xa lối toả tia / đình) */
 export const CAMPFIRE = { x: Math.cos(0.35) * 32, z: Math.sin(0.35) * 32 };
@@ -285,6 +305,7 @@ export const COLLIDERS: Circle[] = (() => {
   c.push({ x: PAVILION.x + 0.6, z: PAVILION.z, r: 0.75 });
   for (const n of Object.values(NPC)) c.push({ x: n.x, z: n.z, r: 0.45 });
   for (const f of FOUNTAINS) c.push({ x: f.x, z: f.z, r: f.r });
+  for (const f of FACTORY_COLLIDERS) c.push(f);
   return c;
 })();
 

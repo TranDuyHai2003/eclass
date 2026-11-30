@@ -12,6 +12,10 @@ import { useWorld } from "../store";
 import { fxReducedMotion } from "../fx/fxClock";
 import { guideTo, useHubNav } from "../ui/hubNav";
 import { qolToast } from "../ui/notes";
+import { GATE_TOP } from "../factory/factoryGateRig";
+
+/** độ cao viên kim cương: trên đỉnh cổng (cổng Nhà máy cao hơn các cửa khác — đỉnh bánh răng ~9,3 m) */
+const gemHeight = (id: string) => (id === "factory" ? GATE_TOP + 1.4 : 7.4);
 
 const beamVert = /* glsl */ `
 varying vec2 vUv;
@@ -72,6 +76,7 @@ function Beacon({ id }: { id: NonNullable<ReturnType<typeof useHubNav.getState>[
     [beam, ring, gem, gemEdge],
   );
   const gemRef = useRef<THREE.Group>(null);
+  const gemY = gemHeight(id);
   const beamRef = useRef<THREE.Group>(null);
   const ringRef = useRef<THREE.Mesh>(null);
   const done = useRef(false);
@@ -86,7 +91,7 @@ function Beacon({ id }: { id: NonNullable<ReturnType<typeof useHubNav.getState>[
     const gm = gemRef.current;
     if (gm && !still) {
       gm.rotation.y += dt * 1.6;
-      gm.position.y = 7.4 + 0.25 * Math.sin(beam.uniforms.uT.value * 2);
+      gm.position.y = gemY + 0.25 * Math.sin(beam.uniforms.uT.value * 2);
     }
     if (done.current) return;
     const p = useWorld.getState().player;
@@ -104,7 +109,7 @@ function Beacon({ id }: { id: NonNullable<ReturnType<typeof useHubNav.getState>[
           <planeGeometry args={[2.4, 30]} />
         </mesh>
       </group>
-      <group ref={gemRef} position={[d.mx ?? d.x, 7.4, d.mz ?? d.z]} scale={[1, 1.4, 1]}>
+      <group ref={gemRef} position={[d.mx ?? d.x, gemY, d.mz ?? d.z]} scale={[1, 1.4, 1]}>
         <mesh material={gem} renderOrder={20}>
           <octahedronGeometry args={[0.7, 0]} />
         </mesh>
