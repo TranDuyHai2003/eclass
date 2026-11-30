@@ -17,6 +17,7 @@ import { useWorld } from "../../store";
 import { motion as pmotion, CAM } from "../../combat/combat";
 import { sfx } from "@/lib/world/sfx";
 import { fxReducedMotion } from "../../fx/fxClock";
+import { useTransit, worldVisible } from "../../ui/transit";
 import { HOUSE, PLOT_TOP, farmGround, tillable, waterAt, POND } from "@/lib/world/farm/farmLayout";
 import { SEASON_LOOK, farmLook } from "@/lib/world/farm/farmSeasons";
 import {
@@ -40,7 +41,7 @@ import {
   type SimEvent,
 } from "@/lib/world/farm/farmSim";
 import { mergePlaced, type Kit } from "./farmKit";
-import { FX, LOOK, SIM, farmToast, loadFarm, pushFx, saveFarm, syncFarm, useFarm, type FxEvent } from "./farmState";
+import { FX, LOOK, SIM, farmToast, loadFarm, pushFx, resetFarm, saveFarm, syncFarm, useFarm, type FxEvent } from "./farmState";
 import { CROP_TEXT, cropName } from "./farmText";
 
 /** thời điểm tưới từng ô (giây, performance) → shader luống sẫm dần trong ~0,9 s */
@@ -128,6 +129,7 @@ export function FarmLoop() {
         },
         __farmSleep: () => sleepNow(),
         __farmSync: () => syncFarm(true),
+        __farmReset: () => resetFarm(),
       });
     return () => {
       document.removeEventListener("visibilitychange", hide);
@@ -141,7 +143,8 @@ export function FarmLoop() {
     const dt = Math.min(0.1, rawDt);
     const st = useFarm.getState();
     const w = useWorld.getState();
-    const paused = !!st.panel || !!w.overlay;
+    // thời gian chỉ trôi khi ĐANG CHƠI: đã vào game, thế giới hiện rõ (không màn chờ / lỗ sâu), không mở bảng
+    const paused = !!st.panel || !!w.overlay || !worldVisible(useTransit.getState());
     const s = SIM.s;
     if (!paused) {
       const ev = tick(s, dt);
@@ -462,7 +465,7 @@ export function FarmFxLayer({ bedMat }: { bedMat: THREE.Material | null }) {
       vertexShader: /* glsl */ `attribute vec4 aCol; attribute float aSize; uniform float uPx; varying vec4 vC;
         void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = uPx * aSize / -mv.z; vC = aCol; }`,
       fragmentShader: /* glsl */ `varying vec4 vC; void main(){ vec2 q = gl_PointCoord - 0.5; float d = length(q); if (d > 0.5) discard;
-        gl_FragColor = vec4(vC.rgb, vC.a * smoothstep(0.5, 0.28, d)); }`,
+        gl_FragColor = vec4(vC.rgb, vC.a * (1.0 - smoothstep(0.28, 0.5, d))); }`,
       transparent: true,
       depthWrite: false,
     });

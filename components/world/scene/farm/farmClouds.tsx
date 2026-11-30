@@ -26,7 +26,7 @@ float n2(vec2 p){ vec2 i = floor(p), q = fract(p); q = q*q*(3.0-2.0*q);
   return mix(mix(h2(i), h2(i+vec2(1.0,0.0)), q.x), mix(h2(i+vec2(0.0,1.0)), h2(i+vec2(1.0,1.0)), q.x), q.y); }
 float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n2(p); p = p * 2.07 + 5.3; a *= 0.5; } return s; }
 // mật độ mây trong ô (p.x 0…2, p.y 0…1), seed = chỉ số dáng
-float dens(vec2 p, float seed) {
+float dens(vec2 p, float seed, float fine) {
   float base = 0.16 + 0.04 * h1(seed * 3.1);
   float d = -1.0;
   // tầng múi dưới (rộng, thấp) + tầng trên (ít, cao, lệch) → tháp mây có vai
@@ -47,10 +47,10 @@ float dens(vec2 p, float seed) {
     d = max(d, 1.0 - length((p - vec2(x, y)) / vec2(r * 1.1, r)));
   }
   // gặm mép bằng fbm (mép tranh vẽ, có lỗ hở nhỏ), đáy phẳng
-  d += (fbm(p * 7.0 + seed * 3.7) - 0.5) * 0.42 + (n2(p * 22.0 + seed) - 0.5) * 0.08;
+  d += (fbm(p * 7.0 + seed * 3.7) - 0.5) * mix(0.3, 0.42, fine) + (n2(p * 22.0 + seed) - 0.5) * 0.08 * fine;
   d *= smoothstep(base - 0.01, base + 0.05, p.y);
   // mép ô: tắt hẳn (lề cho mipmap / uốn UV)
-  d *= smoothstep(0.03, 0.12, p.x) * smoothstep(1.97, 1.88, p.x) * smoothstep(0.97, 0.88, p.y);
+  d *= smoothstep(0.03, 0.12, p.x) * (1.0 - smoothstep(1.88, 1.97, p.x)) * (1.0 - smoothstep(0.88, 0.97, p.y));
   return d;
 }
 void main(){
@@ -58,11 +58,12 @@ void main(){
   float seed = cell.y * 2.0 + cell.x + 1.0;
   vec2 f = fract(vUv * vec2(2.0, 4.0));
   vec2 p = vec2(f.x * 2.0, f.y);
-  float e = 0.012;
-  float d = dens(p, seed);
-  float gx = dens(p + vec2(e, 0.0), seed) - dens(p - vec2(e, 0.0), seed);
-  float gy = dens(p + vec2(0.0, e), seed) - dens(p - vec2(0.0, e), seed);
-  vec3 n = normalize(vec3(-gx / e * 0.09, -gy / e * 0.09, 1.0));
+  // pháp tuyến từ mật độ MƯỢT (bỏ nhiễu mịn, bước sai phân rộng) → khối mây tròn trịa, không vỡ mảng
+  float e = 0.03;
+  float d = dens(p, seed, 1.0);
+  float gx = dens(p + vec2(e, 0.0), seed, 0.0) - dens(p - vec2(e, 0.0), seed, 0.0);
+  float gy = dens(p + vec2(0.0, e), seed, 0.0) - dens(p - vec2(0.0, e), seed, 0.0);
+  vec3 n = normalize(vec3(-gx / e * 0.07, -gy / e * 0.07, 1.0));
   // đáy phẳng: pháp tuyến cúi xuống
   float base = 0.16 + 0.04 * h1(seed * 3.1);
   n = normalize(mix(n, vec3(0.0, -0.8, 0.6), (1.0 - smoothstep(base, base + 0.07, p.y)) * 0.8));
@@ -71,9 +72,13 @@ void main(){
   gl_FragColor = vec4(n.x * 0.5 + 0.5, thick, n.y * 0.5 + 0.5, a);
 }`;
 
-function bakeAtlas(gl: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+function atlasTarget(): THREE.WebGLRenderTarget {
   const rt = new THREE.WebGLRenderTarget(1024, 1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
   rt.texture.colorSpace = THREE.NoColorSpace;
+  return rt;
+}
+/** nướng atlas vào rt (gọi trong effect: chế độ Strict gắn → gỡ (dispose) → gắn lại thì nướng lại, không mất nội dung) */
+function bakeAtlas(gl: THREE.WebGLRenderer, rt: THREE.WebGLRenderTarget) {
   const mat = new THREE.ShaderMaterial({ vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: ATLAS_FRAG, depthTest: false, depthWrite: false });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   quad.frustumCulled = false;
@@ -89,7 +94,6 @@ function bakeAtlas(gl: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
   gl.autoClear = prevAuto;
   mat.dispose();
   quad.geometry.dispose();
-  return rt;
 }
 
 type Card = { x: number; y: number; z: number; w: number; h: number; tile: number; flip: number; far: number };
@@ -98,9 +102,9 @@ function layout(): Card[] {
   const out: Card[] = [];
   // 3 tầng: gần thấp (che một phần đồi xa — chiều sâu), giữa, xa cao
   const tiers = [
-    { n: 8, d0: 360, d1: 520, y0: 70, y1: 150, w0: 150, w1: 260, far: 0 },
-    { n: 8, d0: 520, d1: 680, y0: 110, y1: 230, w0: 220, w1: 360, far: 0.45 },
-    { n: 7, d0: 680, d1: 820, y0: 160, y1: 300, w0: 300, w1: 460, far: 0.8 },
+    { n: 8, d0: 360, d1: 520, y0: 22, y1: 60, w0: 140, w1: 240, far: 0 },
+    { n: 8, d0: 520, d1: 680, y0: 40, y1: 100, w0: 200, w1: 340, far: 0.45 },
+    { n: 7, d0: 680, d1: 820, y0: 70, y1: 150, w0: 280, w1: 440, far: 0.8 },
   ];
   for (const t of tiers)
     for (let i = 0; i < t.n; i++) {
@@ -114,7 +118,11 @@ function layout(): Card[] {
 
 export function FarmClouds() {
   const gl = useThree((s) => s.gl);
-  const atlas = useMemo(() => bakeAtlas(gl), [gl]);
+  const atlas = useMemo(() => atlasTarget(), []);
+  useEffect(() => {
+    bakeAtlas(gl, atlas);
+    return () => atlas.dispose();
+  }, [gl, atlas]);
   const cards = useMemo(() => layout(), []);
   const reduced = useMemo(() => fxReducedMotion(), []);
   const { geo, mat } = useMemo(() => {
@@ -196,10 +204,12 @@ export function FarmClouds() {
     () => () => {
       geo.dispose();
       mat.dispose();
-      atlas.dispose();
     },
-    [geo, mat, atlas],
+    [geo, mat],
   );
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __farmClouds: { geo, mat, atlas, gl } });
+  }, [geo, mat, atlas, gl]);
   const order = useRef({ at: -1e9, seen: -1 });
   useFrame(({ camera, clock }, dt) => {
     if (!reduced) mat.uniforms.uT.value += dt;

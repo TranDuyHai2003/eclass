@@ -286,6 +286,8 @@ function Hotbar({ vi }: { vi: boolean }) {
   const extra = hud.tool === "can" ? ` · ${hud.can}/${CAN_MAX}` : hud.tool === "seed" ? ` · ${CROP_TEXT[hud.seed as CropId][vi ? "vi" : "en"]}` : "";
   return (
     <div className="fm-bar pointer-events-auto">
+      {/* máy tính: gợi ý nổi "[F] …" đã ghi tên việc — ở đây chỉ nói VÌ SAO chưa làm được */}
+      {a.label && !a.ok && <div className="fm-bar__hint is-off">{a.why}</div>}
       <div className="fm-bar__top">
         <span className="fm-bar__tool">
           {name}
@@ -315,7 +317,6 @@ function Hotbar({ vi }: { vi: boolean }) {
           <BasketIcon size={30} />
         </button>
       </div>
-      {a.label && <div className={`fm-bar__hint${a.ok ? "" : " is-off"}`}>{a.ok ? a.label : a.why}</div>}
     </div>
   );
 }
@@ -531,7 +532,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
                 <span className="fm-seed__tip">{CROP_TEXT[id][vi ? "tipVi" : "tipEn"]}</span>
                 <div className="fm-seed__buy">
                   <button type="button" className="fm-btn" disabled={!ok} onClick={() => doBuy(1)}>
-                    +1 · <CoinIcon size={13} />
+                    +1 <CoinIcon size={13} />
                     {price}
                   </button>
                   <button type="button" className="fm-btn" disabled={!ok} onClick={() => doBuy(5)}>
@@ -655,7 +656,6 @@ function SleepPanel({ vi }: { vi: boolean }) {
 
 function DayPanel({ vi }: { vi: boolean }) {
   const rep = useFarm((s) => s.report);
-  const hud = useFarm((s) => s.hud);
   const rows = useMemo(() => {
     if (!rep) return [];
     return [
@@ -667,7 +667,6 @@ function DayPanel({ vi }: { vi: boolean }) {
     ];
   }, [rep]);
   if (!rep) return null;
-  const season = seasonOf(hud.day);
   return (
     <div className="fm-modal is-night pointer-events-auto" role="dialog" aria-modal="true">
       <div className="fm-panel is-day">
@@ -681,8 +680,8 @@ function DayPanel({ vi }: { vi: boolean }) {
           {rep.fainted && <p className="fm-alert is-bad">{vi ? "Em thức khuya quá nên ngất đi. Sáng nay chỉ còn 60% sức lực." : "You stayed up too late and passed out. You only have 60% energy this morning."}</p>}
           {rep.newSeason && (
             <p className="fm-alert">
-              <SeasonIcon season={season} size={20} />
-              {vi ? `Mùa ${SEASON_LOOK[season].name.vi} đã về!` : `${SEASON_LOOK[season].name.en} has arrived!`}
+              <SeasonIcon season={rep.newSeason} size={20} />
+              {vi ? `Mùa ${SEASON_LOOK[rep.newSeason].name.vi} đã về!` : `${SEASON_LOOK[rep.newSeason].name.en} has arrived!`}
               {rep.seasonDeaths > 0 && (vi ? ` ${rep.seasonDeaths} cây trái mùa đã chết.` : ` ${rep.seasonDeaths} out-of-season plant${rep.seasonDeaths > 1 ? "s" : ""} died.`)}
             </p>
           )}

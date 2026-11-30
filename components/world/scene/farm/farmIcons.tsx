@@ -59,6 +59,14 @@ export function BasketIcon(p: P) {
     </S>
   );
 }
+export function HandIcon(p: P) {
+  return (
+    <S {...p}>
+      <path d="M9 17 V9.5 a2 2 0 0 1 4 0 V15 V7.5 a2 2 0 0 1 4 0 V15 V8.5 a2 2 0 0 1 4 0 V16 V12 a2 2 0 0 1 4 0 V19 c0 5 -3.5 9 -8.5 9 c-3.5 0 -5.5 -1.6 -7.3 -4.4 L5.2 19.2 a2 2 0 0 1 3.3 -2.2 Z" fill="#f6d2b0" stroke={O} strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M11 21 q3 2 7 0" stroke="#d8a57e" strokeWidth="1.4" fill="none" strokeLinecap="round" />
+    </S>
+  );
+}
 export function CoinIcon(p: P) {
   return (
     <S {...p}>
@@ -175,7 +183,7 @@ export function ToolIcon({ tool, ...p }: P & { tool: Tool }) {
   if (tool === "hoe") return <HoeIcon {...p} />;
   if (tool === "can") return <CanIcon {...p} />;
   if (tool === "seed") return <SeedIcon {...p} />;
-  return <BasketIcon {...p} />;
+  return <HandIcon {...p} />;
 }
 export function ItemIcon({ item, ...p }: P & { item: string }) {
   if (item === "compost") return <CompostIcon {...p} />;

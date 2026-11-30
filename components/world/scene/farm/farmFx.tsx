@@ -218,7 +218,7 @@ export function FarmSky() {
       vec2 cell = floor(sp);
       float r = h2(cell);
       vec2 o = vec2(h2(cell + 17.0), h2(cell + 41.0)) - 0.5;
-      float st = smoothstep(0.32, 0.0, length(fract(sp) - 0.5 - o * 0.6)) * step(0.93, r);
+      float st = (1.0 - smoothstep(0.0, 0.32, length(fract(sp) - 0.5 - o * 0.6))) * step(0.93, r);
       st *= 0.6 + 0.4 * sin(uT * (0.4 + r) + r * 40.0);
       c += vec3(0.85, 0.9, 1.0) * st * uStars * smoothstep(0.04, 0.3, y) * 1.4;
     }
