@@ -13,9 +13,10 @@ import { fxReducedMotion } from "../fx/fxClock";
 import { guideTo, useHubNav } from "../ui/hubNav";
 import { qolToast } from "../ui/notes";
 import { GATE_TOP } from "../factory/factoryGateRig";
+import { GATE_TOP as FARM_GATE_TOP } from "./farmgate/farmGateRig";
 
-/** độ cao viên kim cương: trên đỉnh cổng (cổng Nhà máy cao hơn các cửa khác — đỉnh bánh răng ~9,3 m) */
-const gemHeight = (id: string) => (id === "factory" ? GATE_TOP + 1.4 : 7.4);
+/** độ cao viên kim cương: trên đỉnh cổng (cổng Nhà máy cao hơn các cửa khác — đỉnh bánh răng ~9,3 m; Cổng Mây ~5,3 m) */
+const gemHeight = (id: string) => (id === "factory" ? GATE_TOP + 1.4 : id === "farm" ? FARM_GATE_TOP + 1.5 : 7.4);
 
 const beamVert = /* glsl */ `
 varying vec2 vUv;

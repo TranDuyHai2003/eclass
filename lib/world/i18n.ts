@@ -197,6 +197,7 @@ export const UI: Dict = {
   bazaarName: { en: "Chance Bazaar", vi: "Chợ Xác Suất" },
   enterBazaar: { en: "Enter the Chance Bazaar (a night market of probability)", vi: "Vào Chợ Xác Suất (chợ đêm của may rủi)" },
   factoryName: { en: "Binh Luu Port", vi: "Bến Bình Lưu" },
+  enterFarm: { en: "Enter Ben May Village (farm the mountain terraces)", vi: "Vào Làng Bến Mây (trồng trọt trên ruộng bậc thang)" },
   enterFactory: { en: "Enter the Factory · Binh Luu Port (belts, ratios, bottlenecks)", vi: "Vào Nhà máy · Bến Bình Lưu (nối băng tải, chỉnh tỉ lệ, gỡ chỗ tắc)" },
   impBooth: { en: "A booth… bigger on the inside?", vi: "Một cái bốt… bên trong lớn hơn bên ngoài?" },
   impCorridor: { en: "The corridor that never ends", vi: "Hành lang không có điểm cuối" },

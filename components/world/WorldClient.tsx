@@ -82,7 +82,7 @@ import { TRAVEL_MS, WormholeTravel } from "./ui/WormholeTravel";
 import { LoadingScreen } from "./ui/LoadingScreen";
 import { PerfProbe } from "./fx/PerfProbe";
 import { HUB_SUN } from "./scene/HubPlaza";
-import { SPAWN as HUB_SPAWN } from "@/lib/world/hubLayout";
+import { FARM_DOOR, FARM_RETURN, SPAWN as HUB_SPAWN } from "@/lib/world/hubLayout";
 import { STUDY_SPAWN } from "@/lib/world/studyRoom";
 const HUB_SUN_POS = HUB_SUN.clone().multiplyScalar(40).toArray() as [number, number, number];
 import { AreaTitle, TITLES } from "./ui/AreaTitle";
@@ -273,9 +273,11 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   function arrive(next: SceneId) {
     // từ Thư khố về: đứng trước cửa hầm ở mép đông sân, quay lưng vào cửa
     const fromArchive = next === "impossible" && useWorld.getState().scene === "archive";
-    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : next === "factory" ? new THREE.Vector3(0, 0, 0) : next === "farm" ? new THREE.Vector3(FARM_SPAWN.x, 0, FARM_SPAWN.z) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
+    // từ Làng Bến Mây về: đứng trước Cổng Mây (mép đông sân), quay mặt vào tâm sân
+    const fromFarm = next === "hub" && useWorld.getState().scene === "farm";
+    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : next === "factory" ? new THREE.Vector3(0, 0, 0) : next === "farm" ? new THREE.Vector3(FARM_SPAWN.x, 0, FARM_SPAWN.z) : fromFarm ? new THREE.Vector3(FARM_RETURN.x, 0, FARM_RETURN.z) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
     // Babel: quay về phía Thủ thư (tây) — máy quay phía sau thấy cả lan can giếng và giá sách
-    const yaw = next === "expanse" ? Math.atan2(6, -10) : next === "babel" ? -Math.PI / 2 - 0.35 : fromArchive ? -Math.PI / 2 : Math.PI;
+    const yaw = next === "expanse" ? Math.atan2(6, -10) : next === "babel" ? -Math.PI / 2 - 0.35 : fromArchive ? -Math.PI / 2 : fromFarm ? FARM_DOOR.yaw : Math.PI;
     useWorld.setState({ scene: next, overlay: null, challengeCubic: null, anchors: [], input: { x: 0, y: 0, run: false }, player: spawn, playerYaw: yaw, camYaw: yaw + Math.PI, camPitch: next === "babel" ? 0.18 : next === "archive" ? 0.12 : 0.28, camDist: next === "babel" ? 3.4 : next === "study" ? 3.6 : next === "archive" ? 3.4 : 4.6 });
   }
 
@@ -283,7 +285,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
     const n = useWorld.getState().nearby;
     if (!n || useWorld.getState().overlay) return;
     sfx.click();
-    if (n.kind === "portal") go(n.id === "expanse" ? "expanse" : n.id === "impossible" ? "impossible" : n.id === "siren" ? "siren" : n.id === "babel" ? "babel" : n.id === "paradox" ? "paradox" : n.id === "study" ? "study" : n.id === "torus" ? "torus" : n.id === "coast" ? "coast" : n.id === "bazaar" ? "bazaar" : n.id === "factory" ? "factory" : n.id === "archive" ? "archive" : n.id === "hub" ? "hub" : "valley");
+    if (n.kind === "portal") go(n.id === "expanse" ? "expanse" : n.id === "impossible" ? "impossible" : n.id === "siren" ? "siren" : n.id === "babel" ? "babel" : n.id === "paradox" ? "paradox" : n.id === "study" ? "study" : n.id === "torus" ? "torus" : n.id === "coast" ? "coast" : n.id === "bazaar" ? "bazaar" : n.id === "factory" ? "factory" : n.id === "farm" ? "farm" : n.id === "archive" ? "archive" : n.id === "hub" ? "hub" : "valley");
     else if (n.kind === "shelf") openBabelUi(n.id === "desk" ? { mode: "desk" } : { mode: "shelf", wall: Number(n.id) || 0 });
     else if (n.kind === "stair") openBabelUi({ mode: "stair" });
     else if (n.kind === "study") studyInteract(n.id);

@@ -1,7 +1,7 @@
 "use client";
 /**
  * Làng Bến Mây · F0 — cảnh mẫu khoá phong cách Azuma (docs/ai-reviews/farm-map/PLAN.md mục "F0 — cảnh mẫu").
- * Vào bằng móc dev `window.__go("farm")` (chưa có cổng ở Quảng trường). Bố cục / va chạm: lib/world/farm/farmLayout.ts;
+ * Vào từ Cổng Mây ở mép đông Quảng trường (scene/farmgate/FarmGate.tsx); về bằng cổng làng (bấm F → "hub"). Bố cục / va chạm: lib/world/farm/farmLayout.ts;
  * máy quay 2.5D: lib/world/farm/farmCamera.ts; màu theo mùa: lib/world/farm/farmSeasons.ts; model: scripts/farm-kit.py.
  *
  * Lệnh vẽ (máy tính mid, ước lượng): trời 1 · địa hình 1 · nước 1 · cỏ 1 · cánh hoa 1 · công trình + cây theo ô 16 m (≈ 10–14,
