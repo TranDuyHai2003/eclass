@@ -1661,6 +1661,644 @@ export function fluidStats(sim) {
     };
 }
 
+// ─────────── lib/world/factory/rs4.ts ───────────
+/**
+ * Bộ luật 4 (rs4 — cờ `rs4` trên bộ luật 2, Giai đoạn 2 · B4): ĐƯỜNG THUỶ — luồng, bến sà lan, đèn tín hiệu khối / xích, sà lan.
+ * Mô hình: xem chú thích ở defs.ts ("bộ luật 4"). Số nguyên, tất định; mọi trạng thái nằm trong băm + ảnh chụp; bộ luật 1 / 2 / 3
+ * không chạm tới mô-đun này (sim.x4 = null) → fixture vàng y nguyên.
+ *
+ * Pha rs4 chạy CUỐI tick (sau pha đoạn + pha rs3, trước phần mở rộng khoa học), từng sà lan theo id ô sà lan TĂNG DẦN:
+ *   1. tới ô kế (đi đủ BARGE_STEP tick) → nhả ô cũ; rời khối → nhả khoá khối đó;
+ *   2. đang ở bến đích → bốc / dỡ một món mỗi DOCK_TICKS; đủ điều kiện rời bến (đầy / hết giờ / rỗng) → đổi vai, chọn bến kế;
+ *   3. chưa có đường → chọn bến đúng vai (đường ngắn nhất + phạt 10 mỗi sà lan khác đang nhắm bến đó), tìm đường;
+ *   4. bước: ô kế trống → giữ ô kế (đi 10 tick). Ô kế là ĐÈN → cần khoá khối sau đèn (đèn khối) / mọi khối tới đích (đèn xích):
+ *      khối phải trống và không ai giữ — giữ NGUYÊN TỬ rồi mới vào đèn. Chờ quá BARGE_REPATH tick → tính lại đường tránh ô / khối bận.
+ * Bốc từ KHO ở ô đất trước bến (đầu FIFO, cùng loại món đang chở); dỡ bằng `sim.offer` vào ô đất trước bến (bến nhận / kho / máy) —
+ * đánh thức như tay gắp → ngủ = không ngủ. KẸT = vòng chờ (sà lan A chờ ô / khối của B, B chờ A…) đứng yên ≥ BARGE_STUCK tick.
+ */
+
+/** trạng thái sà lan (hiển thị + chấm) */
+export const BST = { IDLE: 0, MOVE: 1, DOCK: 2, SIGNAL: 3, BLOCKED: 4 };
+export class Rs4 {
+    /** lớp luồng đổi → dựng lại khối + tính lại đường */
+    dirty = true;
+    barges = [];
+    /** ô logic → id sà lan đang giữ ô (đứng hoặc đang đi vào) */
+    occ = new Map();
+    /** ô luồng → khoá khối (−1 = ô đèn) */
+    blockOf = new Map();
+    /** khoá khối → id sà lan đang giữ */
+    res = new Map();
+    /** bến (id thực thể, tăng dần) */
+    docks = [];
+    // ── số liệu (vào băm + ảnh chụp) ──
+    trips = 0;
+    shipped = 0;
+    landed = 0;
+    sigWait = 0;
+    cellWait = 0;
+    stuckTicks = 0;
+    /** tick đầu tiên phát hiện kẹt (−1 = chưa) */
+    stuckAt = -1;
+    /** đang kẹt (tick này) */
+    stuck = false;
+    /** tổng món đang chở (bảo toàn: món trong công trình) */
+    cargo() {
+        let n = 0;
+        for (const b of this.barges)
+            n += b.n;
+        return n;
+    }
+}
+/** ô kề theo hướng d (−1 ngoài lưới) */
+function nbLane(sim, c, d) {
+    const x = (c % sim.W) + DX[d];
+    const y = ((c / sim.W) | 0) + DY[d];
+    return x < 0 || y < 0 || x >= sim.W || y >= sim.H ? -1 : y * sim.W + x;
+}
+function entAt(sim, c) {
+    return c < 0 ? -1 : sim.cell[sim.at(c)];
+}
+const isLaneAt = (sim, c) => {
+    const e = entAt(sim, c);
+    return e >= 0 && isRs4Kind(sim.kind[e]);
+};
+/** sà lan đi được từ ô u sang ô kề theo hướng d? (ô đích; −1 = không). Luồng một chiều: ra chỉ theo dir, không vào ngược đầu */
+export function laneStep(sim, u, d) {
+    const v = nbLane(sim, u, d);
+    if (v < 0)
+        return -1;
+    const ev = entAt(sim, v);
+    if (ev < 0 || !isRs4Kind(sim.kind[ev]))
+        return -1;
+    const eu = entAt(sim, u);
+    if (eu >= 0 && sim.kind[eu] === KIND.LANE && sim.p0[eu] === 1 && sim.dir[eu] !== d)
+        return -1;
+    if (sim.kind[ev] === KIND.LANE && sim.p0[ev] === 1 && d === opposite(sim.dir[ev]))
+        return -1;
+    return v;
+}
+/** dựng lại khối (thành phần liên thông của ô luồng không phải đèn) + danh sách bến; giữ khoá còn hợp lệ, buộc mọi sà lan tìm lại đường */
+export function rebuildLanes(sim) {
+    const x = sim.x4;
+    x.dirty = false;
+    x.blockOf.clear();
+    x.docks = [];
+    const cells = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (!isRs4Kind(k))
+            continue;
+        cells.push(sim.cellOf(e));
+        if (k === KIND.DOCK)
+            x.docks.push(e);
+    }
+    cells.sort((a, b) => a - b);
+    for (const c of cells) {
+        if (x.blockOf.has(c))
+            continue;
+        if (sim.kind[entAt(sim, c)] === KIND.SIGNAL) {
+            x.blockOf.set(c, -1);
+            continue;
+        }
+        // c là ô nhỏ nhất chưa thăm của khối → khoá chính tắc
+        const st = [c];
+        x.blockOf.set(c, c);
+        while (st.length) {
+            const u = st.pop();
+            for (let d = 0; d < 4; d++) {
+                const v = nbLane(sim, u, d);
+                if (v < 0 || x.blockOf.has(v) || !isLaneAt(sim, v) || sim.kind[entAt(sim, v)] === KIND.SIGNAL)
+                    continue;
+                x.blockOf.set(v, c);
+                st.push(v);
+            }
+        }
+    }
+    // khoá còn hợp lệ (khoá vẫn là ô nhỏ nhất của một khối) giữ lại; người giữ đầu tiên theo thứ tự id thắng
+    x.res.clear();
+    for (const b of x.barges) {
+        b.held = b.held.filter((k) => x.blockOf.get(k) === k && !x.res.has(k));
+        for (const k of b.held)
+            x.res.set(k, b.id);
+        b.path = [];
+        b.pi = 0;
+        if (b.goal >= 0 && sim.kind[b.goal] !== KIND.DOCK)
+            b.goal = -1;
+    }
+}
+/** ô sà lan vừa đặt → thêm sà lan rỗng tại ô đó (đi bốc) */
+export function bargeCreated(sim, e) {
+    const x = sim.x4;
+    const c = sim.cellOf(e);
+    const b = { id: e, cur: c, nxt: -1, t0: 0, n: 0, it: 0, born: [], phase: 0, goal: -1, arr: -1, lt: -1, path: [], pi: 0, wait: 0, st: BST.IDLE, held: [], wf: -1 };
+    x.barges.push(b);
+    x.barges.sort((a, z) => a.id - z.id);
+    x.occ.set(c, e);
+    x.dirty = true;
+}
+/** gỡ ô luồng: ô sà lan → gỡ sà lan (hàng mất); còn lại chỉ đánh dấu dựng lại (sim chặn gỡ ô có sà lan khác đang đứng / đi vào) */
+export function laneRemoved(sim, e) {
+    const x = sim.x4;
+    x.dirty = true;
+    if (sim.kind[e] !== KIND.BARGE)
+        return;
+    const i = x.barges.findIndex((b) => b.id === e);
+    if (i < 0)
+        return;
+    const b = x.barges[i];
+    sim.lost += b.n;
+    if (x.occ.get(b.cur) === b.id)
+        x.occ.delete(b.cur);
+    if (b.nxt >= 0 && x.occ.get(b.nxt) === b.id)
+        x.occ.delete(b.nxt);
+    for (const k of b.held)
+        if (x.res.get(k) === b.id)
+            x.res.delete(k);
+    x.barges.splice(i, 1);
+}
+/** có sà lan đứng / đi vào ô c (trừ sà lan `except`)? — chặn gỡ ô luồng dưới sà lan */
+export function bargeAt(sim, c, except = -1) {
+    const o = sim.x4?.occ.get(c);
+    return o !== undefined && o !== except;
+}
+// ───────────── tìm đường ─────────────
+/** heap nhị phân số nguyên (khoá = chi phí · N + ô) */
+function hpush(h, v) {
+    h.push(v);
+    let i = h.length - 1;
+    while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (h[p] <= v)
+            break;
+        h[i] = h[p];
+        i = p;
+    }
+    h[i] = v;
+}
+function hpop(h) {
+    const top = h[0];
+    const last = h.pop();
+    if (h.length) {
+        let i = 0;
+        for (;;) {
+            const l = 2 * i + 1;
+            if (l >= h.length)
+                break;
+            const r = l + 1;
+            const m = r < h.length && h[r] < h[l] ? r : l;
+            if (h[m] >= last)
+                break;
+            h[i] = h[m];
+            i = m;
+        }
+        h[i] = last;
+    }
+    return top;
+}
+/**
+ * Dijkstra trên ô luồng từ `from` (chi phí 1 / ô; `avoid` → +6 ô có sà lan khác, +3 ô thuộc khối người khác giữ). Hoà → ô nhỏ hơn
+ * (khoá heap) → tất định. Trả khoảng cách + ô trước của mọi ô tới được.
+ */
+function dijkstra(sim, from, me, avoid) {
+    const x = sim.x4;
+    const N = sim.W * sim.H;
+    const dist = new Map([[from, 0]]);
+    const prev = new Map();
+    const h = [from];
+    while (h.length) {
+        const k = hpop(h);
+        const c = k % N;
+        const d = (k - c) / N;
+        if (d > (dist.get(c) ?? Infinity))
+            continue;
+        for (let dir = 0; dir < 4; dir++) {
+            const v = laneStep(sim, c, dir);
+            if (v < 0)
+                continue;
+            let w = 1;
+            if (avoid) {
+                const o = x.occ.get(v);
+                if (o !== undefined && o !== me)
+                    w += 6;
+                const bk = x.blockOf.get(v) ?? -1;
+                const r = bk >= 0 ? x.res.get(bk) : undefined;
+                if (r !== undefined && r !== me)
+                    w += 3;
+            }
+            const nd = d + w;
+            if (nd < (dist.get(v) ?? Infinity)) {
+                dist.set(v, nd);
+                prev.set(v, c);
+                hpush(h, nd * N + v);
+            }
+        }
+    }
+    return { dist, prev };
+}
+function pathTo(prev, from, to) {
+    const out = [];
+    let c = to;
+    while (c !== from) {
+        out.push(c);
+        const p = prev.get(c);
+        if (p === undefined)
+            return [];
+        c = p;
+    }
+    return out.reverse();
+}
+/** chọn bến đúng vai + đường (true nếu có) */
+function plan(sim, b, avoid) {
+    const x = sim.x4;
+    const { dist, prev } = dijkstra(sim, b.cur, b.id, avoid);
+    let best = -1;
+    let bs = Infinity;
+    for (const d of x.docks) {
+        if (sim.p0[d] !== b.phase)
+            continue;
+        const c = sim.cellOf(d);
+        const dd = dist.get(c);
+        if (dd === undefined)
+            continue;
+        let crowd = 0;
+        for (const o of x.barges)
+            if (o !== b && o.goal === d)
+                crowd++;
+        const s = dd + 10 * crowd;
+        if (s < bs) {
+            bs = s;
+            best = d;
+        }
+    }
+    b.goal = best;
+    b.pi = 0;
+    b.path = best >= 0 ? pathTo(prev, b.cur, sim.cellOf(best)) : [];
+    prune(x, b);
+    return best >= 0;
+}
+/** đổi đường → nhả khoá khối không còn nằm trên đường mới và không đang đứng trong (tránh giữ khối "treo" mãi) */
+function prune(x, b) {
+    if (!b.held.length)
+        return;
+    const keep = new Set();
+    for (const c of [b.cur, b.nxt, ...b.path]) {
+        const k = c >= 0 ? (x.blockOf.get(c) ?? -1) : -1;
+        if (k >= 0)
+            keep.add(k);
+    }
+    for (const k of [...b.held])
+        if (!keep.has(k))
+            release(x, b, k);
+}
+/** tính lại đường tới bến đích hiện tại (tránh ô / khối bận) — khi đường cũ không còn đi được */
+function replan(sim, b) {
+    if (b.goal < 0)
+        return;
+    const { prev } = dijkstra(sim, b.cur, b.id, true);
+    const p = pathTo(prev, b.cur, sim.cellOf(b.goal));
+    if (p.length || sim.cellOf(b.goal) === b.cur) {
+        b.path = p;
+        b.pi = 0;
+        prune(sim.x4, b);
+    }
+}
+// ───────────── khối ─────────────
+function blockBusy(x, k, me) {
+    for (const o of x.barges) {
+        if (o.id === me)
+            continue;
+        if (x.blockOf.get(o.cur) === k || (o.nxt >= 0 && x.blockOf.get(o.nxt) === k))
+            return o.id;
+    }
+    const r = x.res.get(k);
+    return r !== undefined && r !== me ? r : -1;
+}
+/** khối cần giữ để vào đèn ở path[pi]: đèn khối → khối đầu tiên sau đèn; đèn xích → mọi khối còn lại tới đích */
+function needBlocks(sim, b, chain) {
+    const x = sim.x4;
+    const out = [];
+    // khối đang đứng trong (quay đầu qua ô đèn rồi vào lại chính khối đó) không phải giành lại
+    const own = x.blockOf.get(b.cur) ?? -1;
+    for (let i = b.pi + 1; i < b.path.length; i++) {
+        const k = x.blockOf.get(b.path[i]) ?? -1;
+        if (k < 0)
+            continue;
+        if (k !== own && !out.includes(k))
+            out.push(k);
+        // đèn khối: chỉ khối ĐẦU TIÊN sau đèn (là khối đang đứng → không cần giữ gì)
+        if (!chain)
+            break;
+    }
+    return out;
+}
+function release(x, b, k) {
+    if (x.res.get(k) === b.id)
+        x.res.delete(k);
+    b.held = b.held.filter((h) => h !== k);
+}
+// ───────────── bến ─────────────
+/** bốc / dỡ một món (true nếu đã chuyển) */
+function transfer(sim, b, dock) {
+    const dc = sim.cellOf(dock);
+    const d = sim.dir[dock];
+    const t = nbLane(sim, dc, d);
+    if (t < 0)
+        return false;
+    const g = entAt(sim, t);
+    if (g < 0)
+        return false;
+    if (sim.p0[dock] === 0) {
+        if (b.n >= BARGE_CAP || sim.kind[g] !== KIND.CHEST)
+            return false;
+        const q = sim.chest.get(g);
+        if (!q || !q.n)
+            return false;
+        const it = q.item[q.head];
+        if (b.n > 0 && it !== b.it)
+            return false;
+        const born = sim.trace ? q.born[q.head] : 0;
+        sim.chestShift(q);
+        sim.crafts[g]++;
+        sim.wakeCell(t);
+        b.it = it;
+        b.n++;
+        b.born.push(born);
+        return true;
+    }
+    if (b.n <= 0)
+        return false;
+    if (!sim.offer(t, d, b.it, b.born[0] ?? 0, 0))
+        return false;
+    b.born.shift();
+    b.n--;
+    sim.x4.landed++;
+    return true;
+}
+/** sà lan đang ở bến đích: bốc / dỡ + xét rời bến. Trả true nếu còn đậu */
+function dockWork(sim, b) {
+    const x = sim.x4;
+    const dock = b.goal;
+    if (b.arr < 0) {
+        b.arr = sim.tick;
+        b.lt = sim.tick;
+    }
+    if (sim.tick - b.lt >= DOCK_TICKS && transfer(sim, b, dock))
+        b.lt = sim.tick;
+    const load = sim.p0[dock] === 0;
+    const rule = sim.p1[dock];
+    const done = load ? b.n >= BARGE_CAP || (rule > 0 && sim.tick - b.arr >= rule * TPS) : b.n === 0;
+    if (!done) {
+        b.st = BST.DOCK;
+        b.wait = 0;
+        b.wf = -1;
+        return true;
+    }
+    if (load && b.n > 0) {
+        x.trips++;
+        x.shipped += b.n;
+    }
+    b.phase = b.n > 0 ? 1 : 0;
+    b.goal = -1;
+    b.arr = -1;
+    b.path = [];
+    b.pi = 0;
+    return false;
+}
+// ───────────── pha tick ─────────────
+export function rs4Tick(sim) {
+    const x = sim.x4;
+    if (x.dirty)
+        rebuildLanes(sim);
+    const T = sim.tick;
+    for (const b of x.barges) {
+        // 1. tới ô kế
+        if (b.nxt >= 0 && T >= b.t0 + BARGE_STEP) {
+            const prev = b.cur;
+            if (x.occ.get(prev) === b.id)
+                x.occ.delete(prev);
+            b.cur = b.nxt;
+            b.nxt = -1;
+            b.pi++;
+            const kp = x.blockOf.get(prev) ?? -1;
+            if (kp >= 0 && kp !== (x.blockOf.get(b.cur) ?? -1))
+                release(x, b, kp);
+        }
+        if (b.nxt >= 0) {
+            b.st = BST.MOVE;
+            b.wait = 0;
+            b.wf = -1;
+            continue;
+        }
+        // 2. ở bến đích
+        if (b.goal >= 0 && sim.kind[b.goal] === KIND.DOCK && sim.cellOf(b.goal) === b.cur && dockWork(sim, b))
+            continue;
+        // 3. đường (bến đích ngay ô đang đứng → cập bến luôn; rời ngay mà vẫn chọn lại bến này → chờ thêm một lượt)
+        if (b.goal < 0 || sim.kind[b.goal] !== KIND.DOCK || b.pi >= b.path.length) {
+            if (!plan(sim, b, true)) {
+                b.st = BST.IDLE;
+                b.wait = 0;
+                b.wf = -1;
+                continue;
+            }
+            if (sim.cellOf(b.goal) === b.cur && (dockWork(sim, b) || !plan(sim, b, true) || !b.path.length)) {
+                if (b.st !== BST.DOCK)
+                    b.st = BST.IDLE;
+                continue;
+            }
+        }
+        // 4. bước
+        let n = b.path[b.pi];
+        if (laneStep(sim, b.cur, dirOf(sim, b.cur, n)) !== n) {
+            replan(sim, b);
+            if (b.pi >= b.path.length)
+                continue;
+            n = b.path[b.pi];
+        }
+        const o = x.occ.get(n);
+        let ok = o === undefined;
+        let wf = o ?? -1;
+        let sig = false;
+        // đèn CÓ HƯỚNG: chỉ chặn sà lan đi CÙNG hướng đèn (dir); đi ngược chiều đèn = rời khối, qua tự do (như đèn một phía của đường ray)
+        const se = entAt(sim, n);
+        if (ok && sim.kind[se] === KIND.SIGNAL && dirOf(sim, b.cur, n) === sim.dir[se]) {
+            sig = true;
+            const need = needBlocks(sim, b, sim.p0[se] === 1);
+            for (const k of need) {
+                const by = blockBusy(x, k, b.id);
+                if (by >= 0) {
+                    ok = false;
+                    wf = by;
+                    break;
+                }
+            }
+            if (ok)
+                for (const k of need)
+                    if (!b.held.includes(k)) {
+                        x.res.set(k, b.id);
+                        b.held.push(k);
+                    }
+        }
+        if (ok) {
+            x.occ.set(n, b.id);
+            b.nxt = n;
+            b.t0 = T;
+            b.st = BST.MOVE;
+            b.wait = 0;
+            b.wf = -1;
+            continue;
+        }
+        b.st = sig ? BST.SIGNAL : BST.BLOCKED;
+        b.wf = wf;
+        b.wait++;
+        if (sig)
+            x.sigWait++;
+        else
+            x.cellWait++;
+        // chờ lâu: chọn lại bến + đường (tránh ô / khối bận, phạt bến đã có sà lan nhắm tới)
+        if (b.wait % BARGE_REPATH === 0)
+            plan(sim, b, true);
+    }
+    // KẸT: vòng trong đồ thị chờ, mọi sà lan trên vòng đứng ≥ BARGE_STUCK
+    x.stuck = false;
+    const byId = new Map(x.barges.map((b) => [b.id, b]));
+    for (const b of x.barges) {
+        if (b.wait < BARGE_STUCK)
+            continue;
+        let c = b;
+        const seen = new Set();
+        while (c && c.wait >= BARGE_STUCK && c.wf >= 0 && !seen.has(c.id)) {
+            seen.add(c.id);
+            c = byId.get(c.wf);
+        }
+        if (c && seen.has(c.id)) {
+            x.stuck = true;
+            break;
+        }
+    }
+    if (x.stuck) {
+        x.stuckTicks++;
+        if (x.stuckAt < 0)
+            x.stuckAt = T;
+    }
+}
+function dirOf(sim, a, b) {
+    const dx = (b % sim.W) - (a % sim.W);
+    const dy = ((b / sim.W) | 0) - ((a / sim.W) | 0);
+    for (let d = 0; d < 4; d++)
+        if (DX[d] === dx && DY[d] === dy)
+            return d;
+    return 0;
+}
+// ───────────── băm / ảnh chụp / số liệu ─────────────
+export function rs4Hash(sim, mix) {
+    const x = sim.x4;
+    mix(0x52533400);
+    mix(x.dirty ? 1 : 0);
+    mix(x.barges.length);
+    for (const b of x.barges) {
+        for (const v of [b.id, b.cur, b.nxt, b.t0, b.n, b.it, b.phase, b.goal, b.arr, b.lt, b.pi, b.wait, b.path.length, b.held.length])
+            mix(v);
+        for (const v of b.path)
+            mix(v);
+        for (const v of b.held)
+            mix(v);
+        for (const v of b.born)
+            mix(v);
+    }
+    for (const v of [x.trips, x.shipped, x.landed, x.sigWait, x.cellWait, x.stuckTicks, x.stuckAt])
+        mix(v);
+}
+export function rs4Snap(sim) {
+    const x = sim.x4;
+    const b = [];
+    for (const s of x.barges)
+        b.push(s.id, s.cur, s.nxt, s.t0, s.n, s.it, s.phase, s.goal, s.arr, s.lt, s.pi, s.wait, s.st, s.wf, s.born.length, ...s.born, s.path.length, ...s.path, s.held.length, ...s.held);
+    return { b, d: x.dirty ? 1 : 0, cnt: [x.trips, x.shipped, x.landed, x.sigWait, x.cellWait, x.stuckTicks, x.stuckAt] };
+}
+export function rs4Load(sim, s) {
+    const x = sim.x4;
+    x.barges = [];
+    x.occ.clear();
+    x.res.clear();
+    const a = s.b;
+    let i = 0;
+    while (i < a.length) {
+        const [id, cur, nxt, t0, n, it, phase, goal, arr, lt, pi, wait, st, wf] = a.slice(i, i + 14);
+        i += 14;
+        const born = a.slice(i + 1, i + 1 + a[i]);
+        i += 1 + a[i];
+        const path = a.slice(i + 1, i + 1 + a[i]);
+        i += 1 + a[i];
+        const held = a.slice(i + 1, i + 1 + a[i]);
+        i += 1 + a[i];
+        x.barges.push({ id, cur, nxt, t0, n, it, born, phase, goal, arr, lt, path, pi, wait, st, held, wf });
+        x.occ.set(cur, id);
+        if (nxt >= 0)
+            x.occ.set(nxt, id);
+        for (const k of held)
+            x.res.set(k, id);
+    }
+    [x.trips, x.shipped, x.landed, x.sigWait, x.cellWait, x.stuckTicks, x.stuckAt] = s.cnt;
+    // khối dựng lại từ bố cục (khoá chính tắc = ô nhỏ nhất → trùng bản gốc); đường + khoá giữ nguyên. Ảnh chụp lúc lớp luồng vừa đổi
+    // (chưa dựng lại) → để bẩn: tick kế dựng lại và bỏ đường y như bản gốc
+    if (s.d) {
+        x.dirty = true;
+        return;
+    }
+    const keep = x.barges.map((b) => ({ path: b.path, pi: b.pi, goal: b.goal }));
+    rebuildLanes(sim);
+    x.barges.forEach((b, j) => Object.assign(b, keep[j]));
+    for (const b of x.barges)
+        for (const k of b.held)
+            x.res.set(k, b.id);
+}
+/** số liệu khung cho cảnh: mỗi sà lan BARGE_FRAME số */
+export const BARGE_FRAME = 10;
+/**
+ * [số sà lan, đang kẹt, …mỗi sà lan [id, x0, y0, x1, y1, t0, n, st, phase, wait], …mỗi đèn [id, đỏ 0/1]] — cảnh nội suy (x0, y0) →
+ * (x1, y1) theo (tick − t0) / BARGE_STEP; đèn đỏ = khối ngay sau đèn (theo hướng đèn) đang bận
+ */
+export function rs4Frame(sim) {
+    const x = sim.x4;
+    if (x.dirty)
+        rebuildLanes(sim);
+    const sig = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        if (sim.kind[e] !== KIND.SIGNAL)
+            continue;
+        // đèn nhìn về phía sà lan tới (ngược dir): ĐỎ khi khối ngay sau đèn (theo dir) đang có sà lan / bị giữ
+        const ahead = nbLane(sim, sim.cellOf(e), sim.dir[e]);
+        const k = ahead >= 0 ? (x.blockOf.get(ahead) ?? -1) : -1;
+        sig.push(e, k >= 0 && blockBusy(x, k, -2) >= 0 ? 1 : 0);
+    }
+    const out = new Float32Array(2 + x.barges.length * BARGE_FRAME + sig.length);
+    out[0] = x.barges.length;
+    out[1] = x.stuck ? 1 : 0;
+    let k = 2;
+    for (const b of x.barges) {
+        const to = b.nxt >= 0 ? b.nxt : b.cur;
+        out[k++] = b.id;
+        out[k++] = b.cur % sim.W;
+        out[k++] = (b.cur / sim.W) | 0;
+        out[k++] = to % sim.W;
+        out[k++] = (to / sim.W) | 0;
+        out[k++] = b.nxt >= 0 ? b.t0 : -1;
+        out[k++] = b.n;
+        out[k++] = b.st;
+        out[k++] = b.phase;
+        out[k++] = b.wait;
+    }
+    for (const v of sig)
+        out[k++] = v;
+    return out;
+}
+/** số liệu tổng (thẻ công trình / HUD): chuyến, món chở đi, món đã dỡ, đang kẹt */
+export function rs4Stats(sim) {
+    const x = sim.x4;
+    return { trips: x.trips, shipped: x.shipped, landed: x.landed, stuck: x.stuck, stuckAt: x.stuckAt, barges: x.barges.length, cargo: x.cargo() };
+}
+
 // ─────────── lib/world/factory/inserter.ts ───────────
 /**
  * Tay gắp (bộ luật 2 — RESEARCH_PHASE1_CODEX.md §1.2).
@@ -8082,6 +8720,551 @@ export const ISLANDS3 = [
     { id: "dautich", name: L("Bãi Dấu Tích", "Salvage Flats"), levels: ["coproduct", "mixedlots"] },
     { id: "kinhtuyen", name: L("Trạm Kinh Tuyến · đối chiếu bộ giải", "Meridian Station · solver check"), levels: ["mincut", "shadow"] },
 ];
+
+// ─────────── lib/world/factory/levels4.ts ───────────
+/**
+ * Quần đảo Mạch Nguồn — màn 22–24 (Giai đoạn 2 · B4, BỘ LUẬT 4: đường thuỷ — luồng, bến sà lan, đèn khối / xích, sà lan). Đặc tả:
+ * RESEARCH_CODEX.md §4 (đề 15 hàng đợi, đề 19 Petri / deadlock, đề 23–24 điều độ đa đảo · heuristic ↔ bộ giải), PLAN.md mục "B4".
+ * Cùng khuôn màn 13–21 (levels3.ts): dự đoán có BÀN THỬ trên lõi thật → chấm LẠNH → 3 sao độc lập → câu chuyển giao → bài Sâu → ≥ 3
+ * lời giải tham chiếu khác cấu trúc (test đối chiếu số đo, tests/world/factoryLevels4.test.ts).
+ *
+ * KHÔNG import levels2 lúc chạy (chỉ kiểu): levels2 gọi `bindLevels4` trao hàm chấm — phụ thuộc một chiều như levels3.
+ */
+
+
+
+// (trùng hệt levels3.ts) let K;
+/** levels2 trao hàm chấm / tiện ích (gọi một lần khi nạp levels2) */
+export function bindLevels4(kit) {
+    K = kit;
+}
+// (trùng hệt levels3.ts) const SEC = TPS;
+// (trùng hệt levels3.ts) const MIN = 60 * TPS;
+// (trùng hệt levels.ts) const per = (perMin) => perMin * 60;
+// (trùng hệt levels.ts) const fmt = (v) => (Math.round(v * 10) / 10).toString();
+// (trùng hệt levels3.ts) const fmtVi = (v) => fmt(v).replace(".", ",");
+// (trùng hệt levels3.ts) const L = (vi, en) => ({ vi, en });
+// (trùng hệt levels3.ts) const opt = (...ids) => ids.map((id) => ({ id, label: id }));
+// (trùng hệt levels3.ts) const NO_TEXT = { explain: L("", ""), star3: L("", "") };
+// (trùng hệt levels3.ts) const lock = (kind, x, y, dir, p0 = 0, p1 = 0, p2 = 0) => ({ kind, x, y, dir, p0, p1, p2, locked: true });
+const crateSrc = (x, y, perMin) => lock(KIND.SOURCE, x, y, 0, ITEM.CRATE, per(perMin));
+const crateSink = (x, y, label = 0) => lock(KIND.SINK, x, y, 0, ITEM.CRATE, label);
+// (trùng hệt levels3.ts) const sinkOf = (g, label) => g.sinks.find((s) => s.label === label);
+const crateRate = (g, label = 0) => sinkOf(g, label)?.minPerMin ?? 0;
+const p95Of = (g) => (g.latency.p95 === null ? Infinity : g.latency.p95 / SEC);
+const chest = (x, y, dir) => place(x, y, KIND.CHEST, dir, 24);
+const bargesOf = (layout) => K.countLayout(layout, KIND.BARGE);
+/** chu kỳ một sà lan (giây) khi kho luôn đủ hàng: đi + về (2 ô / s) + bốc + dỡ đủ 12 kiện */
+export const shuttleCycle = (cells) => (2 * cells * BARGE_STEP + 2 * BARGE_CAP * DOCK_TICKS) / SEC;
+/** thông lượng tối đa của một sà lan (kiện / phút) trên quãng `cells` ô */
+export const shuttleRate = (cells) => (BARGE_CAP * 60) / shuttleCycle(cells);
+/** biển giữa hai bờ: đất cả bản đồ (cao 1), nước x ∈ [x0, x1] (đáy 0), rồi các ô đất / đá thêm */
+function sea(W, H, x0, x1, extra = []) {
+    return [{ x0: 0, y0: 0, x1: W - 1, y1: H - 1, h: 1 }, { x0, y0: 0, x1, y1: H - 1, water: true, h: 0 }, ...extra];
+}
+const rock = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, water: false, land: false, h: 1 });
+const spit = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, water: false, land: true, h: 1 });
+// ═════════════════════════ MÀN 22 · Chờ Đầy Hay Chạy Đúng Giờ? ═════════════════════════
+// Hai bờ cách nhau một vịnh. Mỏ đá phía Tây phát 24 kiện / phút; chợ phía Đông. Có mũi đất (hàng 10) chìa ra giữa vịnh.
+// Ý: thông lượng một sà lan = 12 / chu kỳ; luật "chờ đầy" KHÔNG tăng thông lượng khi nguồn chậm, chỉ làm hàng chờ lâu (Little L = λW).
+const L22_SRC = [1, 4];
+const L22_LEN = 17; // bến bốc (6,4) → bến dỡ (21,6): 15 + 2 ô
+const L22_P95 = 35;
+const L22_VAR_OPTS = ["24", "33", "45", "48"];
+const l22Line = (secs) => [...route([[2, 4], [4, 4]]), chest(5, 4, 0), dock(6, 4, 2, 0, secs), ...laneRoute([[7, 4], [20, 4], [20, 6]]), dock(21, 6, 0, 1)];
+export const L22 = {
+    id: "bargeclock",
+    n: 22,
+    island: "thuylo",
+    ruleset: 2,
+    rs4: true,
+    name: L("Chờ Đầy Hay Chạy Đúng Giờ?", "Wait Until Full, or Sail on Time?"),
+    goal: L("Mỏ phía tây xuất 24 kiện/phút. Chợ phía đông cần hàng đều. Kéo luồng qua vịnh. Đặt bến bốc sát kho, bến dỡ sát chợ, rồi đặt sà lan. Mỗi sà lan chở được 12 kiện. Cho sà lan chờ đầy hay rời bến theo giờ? Hàng chờ càng lâu, chợ càng phàn nàn.", "The west quarry ships 24 crates/min; the east market wants a STEADY flow. Lay a lane across the bay, put a loading dock (by a store), an unloading dock (by the market) and a barge — it carries 12 crates. Should the loading dock wait until full, or send the barge on a timer? The longer crates wait, the louder the market grumbles."),
+    band: L("Lớp 8–11 (chu kỳ, tốc độ trung bình, hàng đợi)", "Grades 8–11 (cycles, average rate, queues)"),
+    W: 28,
+    H: 13,
+    terrain: sea(28, 13, 6, 21, [spit(6, 10, 14, 10)]),
+    pre: [crateSrc(L22_SRC[0], L22_SRC[1], 24), crateSink(22, 6)],
+    tools: ["belt", "chest", "lane", "oneway", "dockLoad", "dockUnload", "barge"],
+    limits: { barge: 2, chest: 2, dockLoad: 2, dockUnload: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 2 * MIN,
+    win: 4 * MIN,
+    gradeOpts: { warm: 2 * MIN, windows: 1, win: 4 * MIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["p95", "cost"],
+    predict: {
+        q: L(`Sà lan chở 12 kiện, chạy 2 ô/s. Mỗi chiều dài ${L22_LEN} ô. Bốc mất 3 s, dỡ mất 3 s. Kho luôn đủ hàng. Mỗi phút chở được tối đa mấy kiện?`, `A barge carries 12 crates at 2 tiles/s over ${L22_LEN} tiles each way; loading 3 s, unloading 3 s; the store is never empty. At most how many crates per minute?`),
+        options: opt("24", "31", "42", "60"),
+        answer: "31",
+    },
+    bench: {
+        note: L(`Bàn thử có kho đầy ắp (nguồn 240/phút). Một sà lan chạy tuyến thẳng ${L22_LEN} ô và chỉ rời bến khi đầy. Đo số kiện chợ nhận mỗi phút.`, `Bench: an overflowing store (source 240/min), one wait-until-full barge on the straight ${L22_LEN}-tile line; crates/min at the market`),
+        run: () => {
+            const s = K.buildSim(L22, { params: [{ k: "param", x: L22_SRC[0], y: L22_SRC[1], p1: per(240) }] });
+            for (const c of [...l22Line(0), barge(7, 3)])
+                s.setup(c);
+            s.run(2 * MIN);
+            const e = s.entAt(22, 6);
+            const a = s.got[e * 13 + ITEM.CRATE];
+            s.run(3 * MIN);
+            return Math.round((s.got[e * 13 + ITEM.CRATE] - a) / 3);
+        },
+        option: (v) => K.nearestOpt(opt("24", "31", "42", "60"), v),
+        unit: L("(kiện / phút)", "(crates / min)"),
+    },
+    judge: ({ g, layout }) => {
+        const r = crateRate(g);
+        const p = p95Of(g);
+        return {
+            pass: r >= 22,
+            opt: r >= 22 && p <= L22_P95,
+            lines: [
+                L(`Phút chợ nhận ít hàng nhất: ${fmtVi(r)} kiện/phút (cần ≥ 22)`, `Market got ${fmt(r)} crates/min in its worst minute (need ≥ 22)`),
+                L(`95% số kiện đến chợ trong ${Number.isFinite(p) ? fmtVi(p) : "—"} s tính từ lúc rời mỏ (★2: ≤ ${L22_P95} s) · ${bargesOf(layout)} sà lan · vật tư C = ${g.cost}`, `95 % of crates reach the market within ${Number.isFinite(p) ? fmt(p) : "—"} s of leaving the quarry (★2: ≤ ${L22_P95} s) · ${bargesOf(layout)} barges · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L("Chợ nhận ≥ 22 kiện mỗi phút", "Market ≥ 22 crates every minute"),
+        opt: L(`Thêm điều kiện: 95% số kiện đến nơi trong ≤ ${L22_P95} s (hàng không nằm chờ ở bến)`, `And 95 % of crates arrive within ≤ ${L22_P95} s (no crates idling at the dock)`),
+        insight: L("Mùa cao điểm, mỏ xuất 48 kiện/phút. Đoán xem tuyến của bạn giao được mấy kiện mỗi phút.", "Peak season (48/min from the quarry): predict what your layout delivers"),
+    },
+    why: ({ g, layout }) => {
+        const r = crateRate(g);
+        const p = p95Of(g);
+        const timed = layout.some((c) => c.k === "place" && c.kind === KIND.DOCK && (c.p0 ?? 0) === 0 && (c.p1 ?? 0) > 0);
+        if (r < 22)
+            return L(`Chợ chỉ nhận ${fmtVi(r)} kiện/phút. Một sà lan chở 12 kiện mỗi chu kỳ (đi, về, bốc, dỡ). Mỗi phút chở được 12 ÷ chu kỳ × 60 kiện. Chu kỳ quá 30 s thì không theo kịp mỏ xuất 24 kiện/phút. Rút ngắn luồng hoặc thêm sà lan.`, `The market got only ${fmt(r)} crates/min. A barge moves 12 crates per cycle (out + back + load + unload): 12 ÷ cycle × 60 per minute. With a cycle over 30 s it can't keep up with 24/min — shorten the water route or add a barge.`);
+        return L(timed
+            ? `Đủ ${fmtVi(r)} kiện/phút. 95% số kiện đến nơi trong ${fmtVi(p)} s. Rời bến theo giờ thì mỗi chuyến chở ít hơn, hàng khỏi chờ gom đủ 12 kiện. Sà lan dư sức chở nên vẫn giao kịp lượng hàng mỏ xuất (24 kiện/phút).`
+            : `Đủ ${fmtVi(r)} kiện/phút, nhưng 95% số kiện mất tới ${fmtVi(p)} s mới đến nơi. Chờ đầy thì kiện đầu tiên phải đợi thêm 11 kiện. Tính ra đợi 11 ÷ 0,4 ≈ 28 s ở bến. Hàng chờ dài ra, còn thông lượng vẫn bằng lượng mỏ xuất: 24 kiện/phút. Định luật Little: L = λ·W.`, timed
+            ? `A full ${fmt(r)} crates/min, 95 % within ${fmt(p)} s. Sailing on a timer: smaller loads, but no crate waits for 11 more. Throughput still equals the quarry's 24 because the barge has spare capacity.`
+            : `A full ${fmt(r)} crates/min, but 95 % of crates take up to ${fmt(p)} s. Waiting until full: the first crate waits for 11 more — 11 ÷ 0.4 ≈ 28 s at the dock. Throughput can't rise (still the quarry's 24); only the queue grows. Little: L = λ·W.`);
+    },
+    formula: "thông lượng = 12 ÷ chu kỳ · chu kỳ = 2·quãng ÷ 2 ô/s + bốc + dỡ · Little: L = λ·W",
+    hint: L("Nối băng từ mỏ đến kho. Xoay kho ra phía nước. Đặt bến bốc ngay trước kho, quay mặt vào kho. Kéo luồng đến ô nước sát chợ. Đặt bến dỡ quay vào chợ. Đặt sà lan cạnh luồng. Chạm bến bốc rồi bấm C để đổi cách rời bến.", "Belt from the quarry → a store (facing the water) → a loading dock right in front, facing the store. Drag a lane to the water tile by the market, add an unloading dock facing it, then a barge beside the lane. Tap the loading dock and press C to change its departure rule."),
+    variant2: {
+        label: L("Mùa cao điểm · 48 kiện/phút", "Peak season: 48/min"),
+        desc: L("Mỏ xuất gấp đôi, lên 48 kiện/phút. Một sà lan còn theo kịp không?", "The quarry doubles to 48 crates/min. Can one barge keep up?"),
+        mods: { params: [{ k: "param", x: L22_SRC[0], y: L22_SRC[1], p1: per(48) }] },
+        q: L("Mỏ xuất 48 kiện/phút. Tuyến của bạn giao được mấy kiện mỗi phút?", "The quarry ships 48/min. How many crates/min does YOUR layout deliver?"),
+        options: opt(...L22_VAR_OPTS),
+        answerOf: ({ g }) => K.nearestWithin(opt(...L22_VAR_OPTS), crateRate(g), 3),
+        why: {
+            q: L("Vì sao một sà lan chỉ giao được ~31 kiện/phút dù kho luôn đầy?", "Why does one barge stall around 31/min even with a full store?"),
+            options: [
+                { id: "a", label: "Thông lượng = sức chở ÷ chu kỳ (12 kiện trong 23 s). Kho đầy giúp khỏi chờ, còn đường đi vẫn dài như cũ / Throughput = capacity ÷ cycle (12 / 23 s); a full store removes waiting, not the voyage" },
+                { id: "b", label: "Bến dỡ chậm lại khi đông sà lan / The unloading dock slows when busy" },
+                { id: "c", label: "Sà lan chạy chậm khi chở nặng / Loaded barges sail slower" },
+            ],
+            answer: "a",
+        },
+        formula: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 kiện/phút",
+    },
+    transfer: {
+        q: L("Bài áp dụng. Phà chở 40 xe. Một chuyến đi về mất 20 phút, tính cả lúc xe lên và xuống phà. Mỗi giờ phà đưa được tối đa bao nhiêu xe qua sông?", "Transfer: a ferry takes 40 cars; a round trip (loading included) takes 20 min. At most how many cars cross per hour?"),
+        options: opt("40", "80", "120", "200"),
+        answer: "120",
+    },
+    deep: {
+        label: L("Định luật Little ở bến", "Little's law at the dock"),
+        goal: L("Mỏ xuất 36 kiện/phút. Giao ≥ 35 kiện/phút và đưa 95% số kiện đến nơi trong ≤ 32 s. Dùng tối đa 2 sà lan. Thông lượng mỗi sà lan ≤ 12 ÷ chu kỳ. Hàng chờ ở bến theo L = λ·W. Muốn W nhỏ, hãy cho sà lan ghé bến thường xuyên.", "The quarry ships 36 crates/min. Deliver ≥ 35/min AND 95 % of crates within ≤ 32 s, with at most 2 barges. Each barge moves ≤ 12 ÷ cycle; the dock queue obeys L = λ·W — a short W needs frequent barges."),
+        kind: "play",
+        mods: { params: [{ k: "param", x: L22_SRC[0], y: L22_SRC[1], p1: per(36) }] },
+        evaluate: ({ layout }) => {
+            const r = K.runContract(L22, layout, "deep");
+            if (!r.g)
+                return { ok: false, lines: [L(`Cách bố trí chưa hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const v = crateRate(r.g);
+            const p = p95Of(r.g);
+            return {
+                ok: v >= 35 && p <= 32 && bargesOf(layout) <= 2,
+                lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ 35) · 95% số kiện đến nơi trong ${Number.isFinite(p) ? fmtVi(p) : "—"} s (cần ≤ 32) · ${bargesOf(layout)} sà lan`, `${fmt(v)} crates/min (need ≥ 35) · 95 % within ${Number.isFinite(p) ? fmt(p) : "—"} s (need ≤ 32) · ${bargesOf(layout)} barges`)],
+            };
+        },
+        solution: L("Hai sà lan chạy trên luồng một chiều khép vòng. Chiếc này vừa rời bến thì chiếc kia đã tới, nên kiện hàng không phải chờ lâu. Đặt băng tải dọc mũi đất giúp rút ngắn luồng, nhưng hàng đi chậm trên băng (1 ô/s). Một sà lan chạy tuyến thẳng thì không chở kịp 36.", "Two barges on a one-way loop: one leaves as the other arrives, so crates never wait long at the dock. The spit shortens the water route but crates crawl along the belt (1 tile/s), and a single straight-line barge can't carry 36."),
+    },
+    refs: [
+        { id: "straight", name: L("Tuyến thẳng · 1 sà lan · rời sau 3 s", "Straight line · 1 barge · leave after 3 s"), layout: [...l22Line(3), barge(7, 3)], expect: { rate: 24.25, cost: 51, p95: 32.5 } },
+        {
+            id: "loop",
+            name: L("Luồng một chiều khép vòng · 2 sà lan · chờ đầy", "One-way loop · 2 barges · wait until full"),
+            layout: [
+                ...route([[2, 4], [4, 4]]),
+                chest(5, 4, 0),
+                dock(6, 4, 2, 0, 0),
+                ...laneRoute([[7, 4], [20, 4], [20, 6]], true, 0),
+                dock(21, 6, 0, 1),
+                ...laneRoute([[21, 7], [21, 8], [6, 8], [6, 5]], true, 3),
+                barge(12, 5),
+                barge(16, 5),
+            ],
+            expect: { rate: 24, cost: 81, p95: 39.2 },
+        },
+        {
+            id: "spit",
+            name: L("Băng dọc mũi đất · 1 sà lan · rời sau 5 s", "Belt along the spit · 1 barge · leave after 5 s"),
+            layout: [...route([[2, 4], [2, 10], [13, 10]]), chest(14, 10, 0), dock(15, 10, 2, 0, 5), ...laneRoute([[16, 10], [20, 10], [20, 6]]), dock(21, 6, 0, 1), barge(16, 11)],
+            expect: { rate: 25, cost: 59, p95: 38.25 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ MÀN 23 · Một Luồng, Hai Chiều ═════════════════════════
+// Hai vịnh nối bằng EO một làn (x 12..17, hàng 7) qua vách đá; phía Bắc có lối vòng dài (hàng 0–1). Mỏ Tây 60 kiện / phút.
+// Ý (đề 19 · lưới Petri): hai luật cục bộ hợp lý ("đi đường ngắn nhất", "ô trống thì tiến") gặp nhau giữa eo → KẸT vĩnh viễn. Ba cách phá
+// vòng chờ: (1) giữ khối TRƯỚC khi vào (đèn khối có hướng + tách làn ở vịnh để chỗ chờ không nằm trên đường ra), (2) bỏ vòng: luồng một
+// chiều vòng qua lối Bắc, (3) bỏ dùng chung: hai tuyến riêng, mỗi tuyến một sà lan.
+const L23_SRC = [1, 7];
+const L23_W = 30;
+const L23_H = 15;
+const L23_TERRAIN = sea(L23_W, L23_H, 6, 23, [rock(12, 2, 17, 6), rock(12, 8, 17, 14)]);
+const L23_PASS = 45;
+const L23_OPT_RATE = 55;
+const L23_OPT_COST = 90;
+const L23_VAR_OPTS = ["55", "66", "76"];
+const l23QuayW = [...route([[2, 7], [4, 7]]), chest(5, 7, 0), dock(6, 7, 2, 0)];
+/** một làn hai chiều suốt tuyến (bàn thử: hai sà lan không đèn) */
+const l23Single = [...l23QuayW, ...laneRoute([[7, 7], [22, 7]]), dock(23, 7, 0, 1)];
+const l23Split = (chain) => [
+    ...l23QuayW,
+    ...laneRoute([[7, 7], [10, 7]], true, 0),
+    signal(11, 7, 0, chain),
+    ...laneRoute([[12, 7], [17, 7]]),
+    signal(18, 7, 2, chain),
+    ...laneRoute([[18, 8], [23, 8]], true, 3),
+    dock(23, 7, 0, 1),
+    ...laneRoute([[22, 7], [19, 7]], true, 2),
+    ...laneRoute([[11, 6], [6, 6]], true, 1),
+];
+/** điều kiện kẹt mà bố cục phá: có đèn → giữ-và-chờ; không đèn mà có luồng một chiều → vòng chờ; còn lại → dùng chung */
+function l23Breaks(layout) {
+    if (K.countLayout(layout, KIND.SIGNAL) > 0)
+        return "hold";
+    if (layout.some((c) => c.k === "place" && c.kind === KIND.LANE && (c.p0 ?? 0) === 1))
+        return "circ";
+    return "share";
+}
+export const L23 = {
+    id: "onelane",
+    n: 23,
+    island: "thuylo",
+    ruleset: 2,
+    rs4: true,
+    name: L("Một Luồng, Hai Chiều", "One Lane, Two Ways"),
+    goal: L(`Mỏ phía tây xuất 60 kiện/phút. Một sà lan chỉ chở được ~31 kiện/phút. Bạn cần nhiều sà lan, nhưng eo giữa hai vách đá chỉ đủ chỗ cho một luồng. Hai sà lan gặp nhau giữa eo sẽ kẹt mãi. Giao cho chợ ≥ ${L23_PASS} kiện/phút.`, `The west quarry ships 60 crates/min; one barge carries only ~31. You need several barges — but the strait through the cliffs is ONE lane wide, and two barges meeting in it are stuck forever. The market needs ≥ ${L23_PASS}/min.`),
+    band: L("Lớp 11 đến đại học (lưới Petri, khóa, kẹt)", "Grade 11 → university (Petri nets, locks, deadlock)"),
+    W: L23_W,
+    H: L23_H,
+    terrain: L23_TERRAIN,
+    pre: [crateSrc(L23_SRC[0], L23_SRC[1], 60), crateSink(24, 7)],
+    tools: ["belt", "split", "chest", "lane", "oneway", "dockLoad", "dockUnload", "signal", "chain", "barge"],
+    limits: { barge: 3, chest: 3, dockLoad: 2, dockUnload: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 3 * MIN,
+    win: 4 * MIN,
+    gradeOpts: { warm: 3 * MIN, windows: 1, win: 4 * MIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["rate", "cost"],
+    predict: {
+        q: L("Cho hai sà lan chạy chung một luồng hai chiều suốt tuyến, không có đèn. Sau 3 phút, chợ nhận mấy kiện mỗi phút?", "One two-way lane end to end, NO signals, two barges running. After 3 minutes, how many crates per minute reach the market?"),
+        options: opt("0", "15", "31", "62"),
+        answer: "0",
+    },
+    bench: {
+        note: L("Bàn thử có hai sà lan chạy chung một luồng hai chiều, không có đèn. Đếm số kiện chợ nhận trong phút thứ 4.", "Bench: one two-way lane, two barges, no signals; crates/min at the market in minute 4"),
+        run: () => {
+            const s = K.buildSim(L23);
+            for (const c of [...l23Single, barge(8, 8), barge(22, 8)])
+                s.setup(c);
+            s.run(3 * MIN);
+            const e = s.entAt(24, 7);
+            const a = s.got[e * 13 + ITEM.CRATE];
+            s.run(MIN);
+            return s.got[e * 13 + ITEM.CRATE] - a;
+        },
+        option: (v) => K.nearestOpt(opt("0", "15", "31", "62"), v),
+        unit: L("(kiện / phút)", "(crates / min)"),
+    },
+    judge: ({ g, layout }) => {
+        const r = crateRate(g);
+        return {
+            pass: r >= L23_PASS,
+            opt: r >= L23_OPT_RATE && g.cost <= L23_OPT_COST,
+            lines: [
+                L(`Phút chợ nhận ít hàng nhất: ${fmtVi(r)} kiện/phút (cần ≥ ${L23_PASS})`, `Market got ${fmt(r)} crates/min in its worst minute (need ≥ ${L23_PASS})`),
+                L(`${bargesOf(layout)} sà lan · ${K.countLayout(layout, KIND.SIGNAL)} đèn · vật tư C = ${g.cost} (★2: ≥ ${L23_OPT_RATE}/phút với C ≤ ${L23_OPT_COST})`, `${bargesOf(layout)} barges · ${K.countLayout(layout, KIND.SIGNAL)} signals · materials C = ${g.cost} (★2: ≥ ${L23_OPT_RATE}/min with C ≤ ${L23_OPT_COST})`),
+            ],
+        };
+    },
+    stars: {
+        pass: L(`Chợ nhận ≥ ${L23_PASS} kiện mỗi phút, không kẹt`, `Market ≥ ${L23_PASS} crates every minute, no jam`),
+        opt: L(`Giao ≥ ${L23_OPT_RATE} kiện/phút với C ≤ ${L23_OPT_COST} (luồng càng dài càng tốn vật tư)`, `≥ ${L23_OPT_RATE}/min with materials C ≤ ${L23_OPT_COST} (long lanes cost materials)`),
+        insight: L("Mỏ xuất 90 kiện/phút. Đoán xem hệ thống của bạn giao được mấy kiện mỗi phút.", "Quarry at 90/min: predict your layout's output"),
+    },
+    why: ({ g, layout }) => {
+        const r = crateRate(g);
+        const sig = K.countLayout(layout, KIND.SIGNAL);
+        if (r < L23_PASS)
+            return L(`Chợ chỉ nhận ${fmtVi(r)} kiện/phút. Thấy vòng đỏ dưới sà lan? Hai sà lan đang chờ nhau. A đợi ô của B, B đợi ô của A. Cứ thế thành vòng chờ, chẳng bên nào nhường được. Dùng đèn để giữ eo trước khi vào, làm luồng một chiều hoặc tách tuyến riêng.`, `Only ${fmt(r)} crates/min. Red rings under barges mean they wait on each other: A wants B's tile, B wants A's — a circular wait nobody breaks. Book the strait BEFORE entering (signals), go one-way, or split into separate routes.`);
+        return L(sig
+            ? `${fmtVi(r)} kiện/phút. Đèn có hướng giữ cả eo cho sà lan trước khi nó vào. Hãy hình dung eo là một "token" trong lưới Petri. Mỗi lúc chỉ một sà lan giữ token đó. Chỗ chờ ở vịnh nằm ngoài đường ra, nên không còn vòng chờ.`
+            : `Giao ${fmtVi(r)} kiện/phút mà không cần đèn. Với luồng một chiều (hoặc tuyến riêng), sà lan đi cùng chiều nên không có vòng chờ. Cách này cần luồng dài hơn hoặc thêm bến.`, sig
+            ? `${fmt(r)} crates/min. Directional signals book the whole strait before a barge enters: the strait is a Petri-net token held by one barge at a time, and the waiting spots in the bays are off the exit path — no circular wait.`
+            : `${fmt(r)} crates/min with no signals: one-way lanes (or separate routes) keep every barge moving the same way, so a circular wait can't form — paid for with longer lanes or extra docks.`);
+    },
+    formula: "kẹt ⇔ vòng chờ · đèn = giữ khối trước khi vào (token) · một chiều = bỏ vòng",
+    hint: L("Đèn chỉ chặn sà lan đi theo chiều mũi tên. Đặt một đèn ở mỗi miệng eo. Xoay mũi tên vào eo. Dùng luồng một chiều để tách lối vào và lối ra ở vịnh. Sà lan chờ đèn sẽ không chắn đường sà lan đang ra.", "A signal only stops barges moving WITH its arrow: one at each mouth, arrows pointing into the strait. In each bay split the in- and out-lanes (one-way) so a barge waiting at a red light never sits on the path of one coming out."),
+    variant2: {
+        label: L("Mỏ tăng lên 90 kiện/phút", "Quarry up to 90/min"),
+        desc: L("Mỏ xuất 90 kiện/phút. Với eo, đèn và số sà lan hiện có, bạn theo kịp không?", "The quarry ships 90/min. Can your strait, signals and fleet keep up?"),
+        mods: { params: [{ k: "param", x: L23_SRC[0], y: L23_SRC[1], p1: per(90) }] },
+        q: L("Mỏ xuất 90 kiện/phút. Tuyến của bạn giao được mấy kiện mỗi phút?", "Quarry at 90/min. How many crates/min does YOUR layout deliver?"),
+        options: opt(...L23_VAR_OPTS),
+        answerOf: ({ g }) => K.nearestWithin(opt(...L23_VAR_OPTS), crateRate(g), 4),
+        why: {
+            q: L("Vì sao thêm hàng mà chợ không nhận thêm?", "Why does more supply not raise deliveries?"),
+            options: [
+                { id: "a", label: "Đội sà lan và eo giới hạn lượng giao (sức chở ÷ chu kỳ). Mỏ vẫn đủ hàng / The bottleneck is the fleet / strait (capacity ÷ cycle), not the quarry" },
+                { id: "b", label: "Kho ở bến đầy làm mỏ dừng hẳn / The quay store is full so the quarry stops for good" },
+                { id: "c", label: "Hàng càng nhiều, đèn đỏ càng lâu / Signals stay red longer with more cargo" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Bài áp dụng. Hai luồng xử lý (thread) đều cần khóa A và khóa B. Luồng 1 lấy A rồi chờ B. Luồng 2 lấy B rồi chờ A. Cách nào chắc chắn xử lý được kẹt?", "Transfer: two threads both need locks A and B; thread 1 takes A then waits for B, thread 2 takes B then waits for A. Which fix SURELY ends the deadlock?"),
+        options: [
+            { id: "order", label: "Các luồng đều lấy khóa cùng thứ tự (A trước B) / Every thread takes the locks in the same order (A before B)" },
+            { id: "sleep", label: "Cho luồng 2 ngủ 1 ms / Let thread 2 sleep 1 ms" },
+            { id: "fast", label: "Dùng máy nhanh hơn / A faster CPU" },
+        ],
+        answer: "order",
+    },
+    deep: {
+        label: L("Bốn điều kiện kẹt (Coffman)", "The four deadlock conditions (Coffman)"),
+        goal: L(`Chỉ kẹt khi đủ bốn điều kiện. Mỗi tài nguyên dùng chung chỉ một bên được giữ. Có giữ-và-chờ. Tài nguyên đã giữ thì không giành lại được. Cuối cùng là vòng chờ. Hãy dựng tuyến giao ≥ ${L23_PASS} kiện/phút. Chọn điều kiện mà bạn đã phá. Trò chơi sẽ kiểm tra theo cách bạn bố trí.`, `A deadlock needs ALL four conditions: exclusive sharing, hold-and-wait, no preemption, circular wait. Build a layout with ≥ ${L23_PASS} crates/min, then name the condition YOUR layout breaks (checked against the layout itself).`),
+        kind: "quiz",
+        quiz: [
+            {
+                id: "breaks",
+                q: L("Cách bạn bố trí phá được điều kiện nào?", "Which condition does your layout break?"),
+                options: [
+                    { id: "hold", label: "Giữ-và-chờ: đèn giữ cả khối trước khi sà lan vào / Hold-and-wait: signals book the block before entering" },
+                    { id: "circ", label: "Vòng chờ: luồng một chiều cho mọi sà lan đi cùng chiều / Circular wait: one-way lanes" },
+                    { id: "share", label: "Dùng chung: mỗi tuyến chỉ có một sà lan, không chung luồng / Sharing: one barge per private route" },
+                ],
+            },
+        ],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L23, layout);
+            const v = r.g ? crateRate(r.g) : 0;
+            const want = l23Breaks(layout);
+            return {
+                ok: v >= L23_PASS && answers?.breaks === want,
+                lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ ${L23_PASS})`, `${fmt(v)} crates/min (need ≥ ${L23_PASS})`)],
+            };
+        },
+        solution: L("Đèn phá giữ-và-chờ: giữ cả khối rồi mới vào. Luồng một chiều phá vòng chờ. Tuyến riêng bỏ việc dùng chung. Nếu có cả đèn và luồng một chiều, đèn quyết định đáp án.", "Signals → no hold-and-wait (take the whole block, then enter). One-way → no circular wait. Private routes → no sharing. If a layout has both signals and one-way lanes, the signals are what decides."),
+    },
+    refs: [
+        { id: "signals", name: L("Đèn khối ở hai miệng eo + tách luồng ở vịnh · 2 sà lan", "Block signals at both mouths + split bay lanes · 2 barges"), layout: [...l23Split(false), barge(8, 5), barge(9, 5)], expect: { rate: 57.75, cost: 77, p95: 40.25 } },
+        {
+            id: "loop",
+            name: L("Luồng một chiều vòng qua lối bắc · 3 sà lan · không đèn", "One-way loop via the north passage · 3 barges · no signals"),
+            layout: [...l23QuayW, ...laneRoute([[7, 7], [22, 7]], true, 0), dock(23, 7, 0, 1), ...laneRoute([[23, 6], [23, 1], [6, 1], [6, 6]], true, 1), barge(8, 8), barge(10, 8), barge(20, 8)],
+            expect: { rate: 60, cost: 99, p95: 22.7 },
+        },
+        {
+            id: "twolines",
+            name: L("Hai tuyến riêng (qua eo và qua lối bắc) · mỗi tuyến 1 sà lan", "Two private routes (strait + north) · one barge each"),
+            layout: [
+                ...route([[2, 7], [2, 7]], 0),
+                place(3, 7, KIND.SPLIT, 0),
+                ...route([[4, 7], [4, 7]], 0),
+                chest(5, 7, 0),
+                dock(6, 7, 2, 0),
+                ...route([[3, 6], [3, 2], [4, 2]]),
+                chest(5, 2, 0),
+                dock(6, 2, 2, 0),
+                ...laneRoute([[7, 7], [22, 7]]),
+                dock(23, 7, 0, 1),
+                barge(8, 8),
+                ...laneRoute([[7, 2], [7, 1], [23, 1], [23, 4]]),
+                dock(23, 5, 0, 1),
+                place(24, 5, KIND.CHEST, 1, 24),
+                ...route([[24, 6], [24, 6]], 1),
+                barge(8, 2),
+            ],
+            expect: { rate: 57, cost: 124 },
+        },
+    ],
+    ...NO_TEXT,
+};
+// ═════════════════════════ MÀN 24 · Đội Sà Lan Ba Đảo ═════════════════════════
+// Mỏ A (bờ Tây Bắc, 36 / phút, xa chợ), mỏ B (đảo nhỏ giữa vịnh, 24 / phút, gần chợ), chợ C (bờ Đông). Tối đa 3 sà lan.
+// Ý (đề 23–24 · điều độ): bộ điều độ có sẵn là HEURISTIC tham lam ("bến gần nhất, tránh bến đã có sà lan nhắm tới"). Trên một vòng chung
+// nó dồn cả đội về mỏ gần (B) và để mỏ xa (A) ứ hàng — 3 sà lan chỉ giao 24 / phút. Cận trên do bộ giải LP tính từ chu kỳ từng tuyến
+// (60 / phút); người chơi tự GÁN TUYẾN bằng mạng luồng riêng để tới gần cận đó. Khoảng cách LP (số sà lan liên tục) ↔ nghiệm nguyên.
+const L24_A = [1, 3];
+const L24_B = [14, 13];
+/** quãng bến A (6,3) → bến chợ (23,7) và bến B (17,13) → bến chợ (23,9) trên tuyến hai chiều tham chiếu */
+const L24_A_LEN = 21;
+const L24_B_LEN = 10;
+const L24_PASS = 45;
+const L24_OPT = 57;
+const L24_VAR_OPTS = ["60", "72", "81"];
+/**
+ * cận trên LP (kiện / phút) với `n` sà lan: max xA + xB, xA ≤ sA, xB ≤ sB, xA ≤ rA·nA, xB ≤ rB·nB, nA + nB ≤ n (nA, nB ≥ 0 thực) —
+ * rA, rB = thông lượng một sà lan trên tuyến (chu kỳ khi kho đủ hàng)
+ */
+export function l24Bound(n, sA = 36, sB = 24) {
+    const rA = shuttleRate(L24_A_LEN);
+    const rB = shuttleRate(L24_B_LEN);
+    const r = simplex([1, 1, 0, 0], [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [1, 0, -rA, 0],
+        [0, 1, 0, -rB],
+        [0, 0, 1, 1],
+    ], [sA, sB, 0, 0, n]);
+    return { value: r.value, nA: r.x[2], nB: r.x[3], price: r.dual[4], rA, rB };
+}
+const l24SB = (mode) => (mode === "variant" ? 48 : 24);
+const l24QuayA = [...route([[2, 3], [4, 3]]), chest(5, 3, 0), dock(6, 3, 2, 0)];
+const l24QuayB = [...route([[15, 13], [15, 13]], 0), chest(16, 13, 0), dock(17, 13, 2, 0)];
+/** bến dỡ riêng của tuyến A (kho đổ xuống chợ) / của tuyến B */
+const l24DropA = [dock(23, 7, 0, 1), place(24, 7, KIND.CHEST, 1, 24)];
+const l24DropB = [dock(23, 9, 0, 1), place(24, 9, KIND.CHEST, 3, 24)];
+const l24ShuttleA = [...laneRoute([[7, 3], [22, 3], [22, 7]]), ...l24DropA];
+const l24ShuttleB = [...laneRoute([[18, 13], [23, 13], [23, 10]]), ...l24DropB];
+/** vòng một chiều riêng của mỏ A: bến A → Đông theo hàng 3 → xuống bến dỡ (23,7) → về Tây theo hàng 7 → lên bến A */
+const l24LoopA = [...laneRoute([[7, 3], [23, 3], [23, 6]], true, 1), ...l24DropA, ...laneRoute([[22, 7], [6, 7], [6, 4]], true, 3)];
+/** vòng chung một chiều qua A → chợ → B (bàn thử: điều độ tham lam) */
+const l24Ring = [
+    ...l24QuayA,
+    ...l24QuayB,
+    ...laneRoute([[7, 3], [23, 3], [23, 7]], true, 1),
+    dock(23, 8, 0, 1),
+    ...laneRoute([[23, 9], [23, 13], [18, 13]], true, 2),
+    ...laneRoute([[17, 12], [17, 10], [6, 10], [6, 4]], true, 3),
+    barge(8, 4),
+    barge(12, 4),
+    barge(16, 4),
+];
+export const L24 = {
+    id: "fleet",
+    n: 24,
+    island: "thuylo",
+    ruleset: 2,
+    rs4: true,
+    name: L("Đội Sà Lan Ba Đảo", "A Fleet for Three Islands"),
+    goal: L(`Mỏ A ở phía tây bắc, xa chợ, xuất 36 kiện/phút. Mỏ B trên đảo nhỏ gần chợ, xuất 24 kiện/phút. Bạn có tối đa 3 sà lan. Bộ điều độ có sẵn dùng một quy tắc đơn giản. Nó chọn bến gần nhất mà chưa có sà lan khác chạy tới. Bộ giải LP tính mức giao tối đa theo lý thuyết. Hãy giao cho chợ ≥ ${L24_PASS} kiện/phút.`, `Quarry A (north-west) ships 36 crates/min but is far from the market; quarry B (a small island) ships 24 and is close. You have at most 3 barges. The built-in dispatcher is greedy: nearest dock, avoiding docks another barge is heading for. An LP solver computes the theoretical ceiling. The market needs ≥ ${L24_PASS}.`),
+    band: L("Đại học (điều độ, LP, tham lam và tối ưu)", "University (dispatching, LP, greedy vs optimal)"),
+    W: 30,
+    H: 17,
+    terrain: sea(30, 17, 6, 23, [spit(13, 11, 16, 15)]),
+    pre: [crateSrc(L24_A[0], L24_A[1], 36), crateSrc(L24_B[0], L24_B[1], 24), crateSink(24, 8)],
+    tools: ["belt", "chest", "lane", "oneway", "dockLoad", "dockUnload", "signal", "barge"],
+    limits: { barge: 3, chest: 4, dockLoad: 3, dockUnload: 3 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 3 * MIN,
+    win: 4 * MIN,
+    gradeOpts: { warm: 3 * MIN, windows: 1, win: 4 * MIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["rate", "cost"],
+    predict: {
+        q: L("Luồng một chiều khép vòng qua mỏ A, chợ rồi mỏ B. Ba sà lan chạy chung vòng này. Bộ điều độ tham lam tự chọn bến. Chợ nhận được bao nhiêu kiện mỗi phút?", "One one-way ring passes quarry A, the market, then quarry B. Three barges share it and the greedy dispatcher picks their docks. How many crates/min reach the market?"),
+        options: opt("24", "48", "60"),
+        answer: "24",
+    },
+    bench: {
+        note: L("Trên bàn thử, ba sà lan dùng chung vòng A → chợ → B và chờ đầy hàng mới rời bến. Bộ điều độ tham lam chọn bến. Đếm số kiện chợ nhận mỗi phút.", "Bench: shared ring A → market → B, three wait-until-full barges, greedy dispatch; crates/min at the market"),
+        run: () => Math.round(crateRate(K.runContract(L24, l24Ring).g)),
+        option: (v) => K.nearestOpt(opt("24", "48", "60"), v),
+        unit: L("(kiện / phút)", "(crates / min)"),
+    },
+    judge: ({ g, layout, mode }) => {
+        const r = crateRate(g);
+        const n = bargesOf(layout);
+        const b = l24Bound(Math.max(1, n), 36, l24SB(mode));
+        const pct = b.value > 0 ? (100 * r) / b.value : 0;
+        return {
+            pass: r >= L24_PASS,
+            opt: r >= L24_OPT,
+            lines: [
+                L(`Chợ nhận ${fmtVi(r)} kiện/phút (cần ≥ ${L24_PASS}) · ${n} sà lan`, `Market ${fmt(r)} crates/min (need ≥ ${L24_PASS}) · ${n} barges`),
+                L(`Với ${n} sà lan, LP tính mức tối đa là ${fmtVi(b.value)} (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}) · đạt ${Math.round(pct)}% · vật tư C = ${g.cost}`, `LP ceiling with ${n} barges: ${fmt(b.value)} (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}) → ${Math.round(pct)} % reached · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L(`Chợ nhận ≥ ${L24_PASS} kiện mỗi phút`, `Market ≥ ${L24_PASS} crates every minute`),
+        opt: L(`Giao ≥ ${L24_OPT} kiện/phút, gần mức tối đa 60 theo LP`, `≥ ${L24_OPT}/min — close to the LP ceiling of 60`),
+        insight: L("Mỏ B tăng lên 48 kiện/phút. Đoán xem hệ thống của bạn giao được bao nhiêu kiện mỗi phút.", "Quarry B rises to 48/min: predict your layout's output"),
+    },
+    why: ({ g, layout, mode }) => {
+        const r = crateRate(g);
+        const n = bargesOf(layout);
+        const b = l24Bound(Math.max(1, n), 36, l24SB(mode));
+        if (r < L24_PASS)
+            return L(`Chỉ giao được ${fmtVi(r)} kiện/phút. Khi sà lan dùng chung mạng luồng, bộ điều độ tham lam dồn cả đội về mỏ B vì gần hơn. Mỏ A ứ hàng. Bến bốc trên luồng chính còn chắn đường sà lan phía sau. Hãy tự chia tuyến, mỗi mỏ một mạng luồng riêng. Mạng nào có từ 2 sà lan trở lên thì làm luồng một chiều khép vòng.`, `Only ${fmt(r)} crates/min. On one shared network the greedy dispatcher herds every barge to the near quarry (B) while A piles up — and a loading dock on the main line blocks the barges behind it. Assign routes yourself: one lane network per quarry, and a one-way loop wherever a network carries 2+ barges.`);
+        return L(`${fmtVi(r)} kiện/phút với ${n} sà lan, đạt ${Math.round((100 * r) / Math.max(1, b.value))}% mức tối đa theo LP (${fmtVi(b.value)}). LP cho phép tính "phần lẻ của sà lan" (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}). Thực tế phải làm tròn vì sà lan tính theo chiếc. Theo giá bóng, thêm 1 sà lan sẽ giao thêm ${fmtVi(b.price)} kiện/phút.`, `${fmt(r)} crates/min with ${n} barges — ${Math.round((100 * r) / Math.max(1, b.value))} % of the LP ceiling (${fmt(b.value)}). The LP may use "fractional barges" (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}); real barges come whole, so you round. The shadow price says what one more barge is worth: ${fmt(b.price)} crates/min.`);
+    },
+    formula: "max xA + xB · xA ≤ 36, xB ≤ 24, xA ≤ rA·nA, xB ≤ rB·nB, nA + nB ≤ n",
+    hint: L("Ở mỗi mỏ, kéo băng tải đến kho rồi đặt bến bốc. Gần chợ, đặt bến dỡ hướng vào kho cấp hàng thẳng cho chợ hoặc hướng thẳng vào chợ. Làm mạng luồng riêng cho từng mỏ. Nếu 2 sà lan dùng chung một mạng, hãy làm luồng một chiều khép vòng để tránh kẹt như màn trước.", "At each quarry: belt → store → loading dock. Near the market put an unloading dock facing a store that feeds the market (or the market itself). Give each quarry its own lane network; two barges on one network need a one-way loop, or they jam as in the last level."),
+    variant2: {
+        label: L("Mỏ B tăng lên 48 kiện/phút", "Quarry B up to 48/min"),
+        desc: L("Mỏ B tăng gấp đôi lượng hàng, lên 48 kiện/phút. Sà lan tuyến B có chở kịp không?", "Quarry B doubles to 48 crates/min. Can route B's barge keep up?"),
+        mods: { params: [{ k: "param", x: L24_B[0], y: L24_B[1], p1: per(48) }] },
+        q: L("Mỏ B xuất 48 kiện/phút. Bạn giao được bao nhiêu kiện mỗi phút?", "Quarry B at 48/min. How many crates/min does YOUR layout deliver?"),
+        options: opt(...L24_VAR_OPTS),
+        answerOf: ({ g }) => K.nearestWithin(opt(...L24_VAR_OPTS), crateRate(g), 4),
+        why: {
+            q: L("Khi mỏ B có thêm hàng, ràng buộc nào của LP giới hạn lượng hàng chở được trên tuyến B?", "With quarry B richer, which LP constraint binds on route B?"),
+            options: [
+                { id: "a", label: "Sức chở của đội sà lan tuyến B (xB ≤ rB·nB ≈ 45 mỗi sà lan). Muốn chở thêm hàng từ B thì phải thêm sà lan cho tuyến B / Route B's fleet capacity (xB ≤ rB·nB ≈ 45 per barge): more B cargo needs more barges on B" },
+                { id: "b", label: "Lượng hàng mỏ A xuất (xA ≤ 36) / Quarry A's supply (xA ≤ 36)" },
+                { id: "c", label: "Bến dỡ quá tải / The unloading dock is overloaded" },
+            ],
+            answer: "a",
+        },
+        formula: "xB ≤ min(48, rB·nB) · rB = 12 ÷ (2·10 ÷ 2 + 6) s × 60 = 45",
+    },
+    transfer: {
+        q: L("Bài áp dụng. Mỗi xe tuyến 1 chở được 30 người/giờ. Tuyến này cần chở 45 người/giờ. Mỗi xe tuyến 2 chở được 60 người/giờ. Tuyến này cần chở 30 người/giờ. Bạn có 2 xe. Theo LP, chia 1,5 + 0,5 xe là đủ. Xe phải tính theo chiếc. Chia xe thế nào để chở được nhiều người nhất?", "Transfer: two bus routes — route 1 moves 30 people/h per bus (demand 45), route 2 moves 60/h per bus (demand 30). You have 2 buses; the LP says 1.5 + 0.5 buses is enough. Buses come whole: what carries the most?"),
+        options: [
+            { id: "share", label: "Một xe chỉ chạy tuyến 1, xe kia luân phiên chạy cả hai tuyến / One bus fixed on route 1, the other alternating both" },
+            { id: "fixed", label: "Mỗi tuyến có một xe riêng / One fixed bus per route" },
+            { id: "both1", label: "Cả hai xe chạy tuyến 1 / Both buses on route 1" },
+        ],
+        answer: "share",
+    },
+    deep: {
+        label: L("Giá bóng của một sà lan", "The shadow price of a barge"),
+        goal: L("LP tính xem thêm một sà lan thì giao thêm được bao nhiêu kiện/phút. Đó là giá bóng của ràng buộc nA + nB ≤ n. Với 1 sà lan, giá bóng là bao nhiêu? Sau đó, hãy bố trí 3 sà lan để giao ≥ 58 kiện/phút, gần mức tối đa 60.", "The LP tells what one more barge is worth in crates/min (the shadow price of nA + nB ≤ n). With 1 barge, what is it? Then build a 3-barge layout reaching ≥ 58 crates/min (close to the 60 ceiling)."),
+        kind: "quiz",
+        quiz: [{ id: "price", q: L("Khi n = 1, giá bóng của một sà lan là bao nhiêu?", "A barge's shadow price at n = 1?"), options: opt("0", "27", "45") }],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L24, layout);
+            const v = r.g ? crateRate(r.g) : 0;
+            const p = l24Bound(1).price;
+            const want = K.nearestOpt(opt("0", "27", "45"), p);
+            return {
+                ok: answers?.price === want && v >= 58,
+                lines: [L(`Bạn giao được ${fmtVi(v)} kiện/phút (cần ≥ 58)`, `Layout ${fmt(v)} crates/min (need ≥ 58)`)],
+            };
+        },
+        solution: L("Khi n = 1, LP ưu tiên tuyến B vì gần chợ, mỗi chuyến mất ít thời gian hơn. Cần 0,53 sà lan để chở hết hàng ở B. Phần còn lại chạy tuyến A. Sà lan thứ hai chạy tuyến A và giao thêm 12 ÷ 27 s × 60 ≈ 27 kiện/phút. Với ba sà lan, cho 2 sà lan chạy vòng một chiều riêng của A và 1 sà lan chạy tuyến B. Tổng cộng đạt 60.", "At n = 1 the LP serves route B first (short, fast cycles) until B runs dry (0.53 of a barge) and spends the rest on A — so the next barge is worth one barge's rate on route A: 12 ÷ 27 s × 60 ≈ 27 crates/min. With three barges: a private one-way loop with 2 barges for A plus 1 barge on B reaches 60."),
+    },
+    refs: [
+        { id: "shuttles", name: L("Hai tuyến riêng, đều đi hai chiều · 1 + 1 sà lan", "Two private two-way routes · 1 + 1 barges"), layout: [...l24QuayA, ...l24QuayB, ...l24ShuttleA, ...l24ShuttleB, barge(8, 4), barge(18, 14)], expect: { rate: 51, cost: 117 } },
+        { id: "loop2", name: L("Vòng một chiều riêng cho A (2 sà lan) + tuyến B (1 sà lan)", "Private one-way loop for A (2 barges) + route B (1 barge)"), layout: [...l24QuayA, ...l24QuayB, ...l24LoopA, ...l24ShuttleB, barge(8, 4), barge(12, 4), barge(18, 14)], expect: { rate: 60, cost: 147, p95: 32.05 } },
+        { id: "loop1", name: L("Vòng một chiều cho A (1 sà lan) + tuyến B (1 sà lan)", "One-way loop for A (1 barge) + route B (1 barge)"), layout: [...l24QuayA, ...l24QuayB, ...l24LoopA, ...l24ShuttleB, barge(8, 4), barge(18, 14)], expect: { rate: 51, cost: 137 } },
+    ],
+    ...NO_TEXT,
+};
+// ───────────── danh mục ─────────────
+export const LEVELS4 = [L22, L23, L24];
+export const ISLANDS4 = [{ id: "thuylo", name: L("Vịnh Thuỷ Lộ", "Waterway Bay"), levels: ["bargeclock", "onelane", "fleet"] }];
 
 // ─────────── lib/world/factory/levels2.ts ───────────
 /**

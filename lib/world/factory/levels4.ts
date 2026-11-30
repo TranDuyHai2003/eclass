@@ -34,7 +34,7 @@ const lock = (kind: PreEnt["kind"], x: number, y: number, dir: Dir, p0 = 0, p1 =
 const crateSrc = (x: number, y: number, perMin: number) => lock(KIND.SOURCE, x, y, 0, ITEM.CRATE, per(perMin));
 const crateSink = (x: number, y: number, label = 0) => lock(KIND.SINK, x, y, 0, ITEM.CRATE, label);
 const sinkOf = (g: Grade, label: number) => g.sinks.find((s) => s.label === label);
-const rateOf = (g: Grade, label = 0) => sinkOf(g, label)?.minPerMin ?? 0;
+const crateRate = (g: Grade, label = 0) => sinkOf(g, label)?.minPerMin ?? 0;
 const p95Of = (g: Grade) => (g.latency.p95 === null ? Infinity : g.latency.p95 / SEC);
 const chest = (x: number, y: number, dir: Dir) => place(x, y, KIND.CHEST, dir, 24);
 const bargesOf = (layout: Command[]) => K.countLayout(layout, KIND.BARGE);
@@ -47,7 +47,7 @@ export const shuttleRate = (cells: number) => (BARGE_CAP * 60) / shuttleCycle(ce
 function sea(W: number, H: number, x0: number, x1: number, extra: TerrainRect[] = []): TerrainRect[] {
   return [{ x0: 0, y0: 0, x1: W - 1, y1: H - 1, h: 1 }, { x0, y0: 0, x1, y1: H - 1, water: true, h: 0 }, ...extra];
 }
-const rock = (x0: number, y0: number, x1: number, y1: number): TerrainRect => ({ x0, y0, x1, y1, water: false, land: false, h: 3 });
+const rock = (x0: number, y0: number, x1: number, y1: number): TerrainRect => ({ x0, y0, x1, y1, water: false, land: false, h: 1 });
 const spit = (x0: number, y0: number, x1: number, y1: number): TerrainRect => ({ x0, y0, x1, y1, water: false, land: true, h: 1 });
 
 // ═════════════════════════ MÀN 22 · Chờ Đầy Hay Chạy Đúng Giờ? ═════════════════════════
@@ -105,7 +105,7 @@ export const L22: Level2 = {
     unit: L("(kiện / phút)", "(crates / min)"),
   },
   judge: ({ g, layout }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     const p = p95Of(g);
     return {
       pass: r >= 22,
@@ -125,7 +125,7 @@ export const L22: Level2 = {
     insight: L("Mùa cao điểm, mỏ xuất 48 kiện/phút. Đoán xem tuyến của bạn giao được mấy kiện mỗi phút.", "Peak season (48/min from the quarry): predict what your layout delivers"),
   },
   why: ({ g, layout }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     const p = p95Of(g);
     const timed = layout.some((c) => c.k === "place" && c.kind === KIND.DOCK && (c.p0 ?? 0) === 0 && (c.p1 ?? 0) > 0);
     if (r < 22)
@@ -153,7 +153,7 @@ export const L22: Level2 = {
     mods: { params: [{ k: "param", x: L22_SRC[0], y: L22_SRC[1], p1: per(48) }] },
     q: L("Mỏ xuất 48 kiện/phút. Tuyến của bạn giao được mấy kiện mỗi phút?", "The quarry ships 48/min. How many crates/min does YOUR layout deliver?"),
     options: opt(...L22_VAR_OPTS),
-    answerOf: ({ g }) => K.nearestWithin(opt(...L22_VAR_OPTS), rateOf(g), 3),
+    answerOf: ({ g }) => K.nearestWithin(opt(...L22_VAR_OPTS), crateRate(g), 3),
     why: {
       q: L("Vì sao một sà lan chỉ giao được ~31 kiện/phút dù kho luôn đầy?", "Why does one barge stall around 31/min even with a full store?"),
       options: [
@@ -181,7 +181,7 @@ export const L22: Level2 = {
     evaluate: ({ layout }: DeepCtx) => {
       const r = K.runContract(L22, layout, "deep");
       if (!r.g) return { ok: false, lines: [L(`Cách bố trí chưa hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
-      const v = rateOf(r.g);
+      const v = crateRate(r.g);
       const p = p95Of(r.g);
       return {
         ok: v >= 35 && p <= 32 && bargesOf(layout) <= 2,
@@ -189,7 +189,7 @@ export const L22: Level2 = {
       };
     },
     solution: L(
-      "Hai sà lan trên luồng một chiều khép vòng: sà lan này vừa rời thì sà lan kia đã tới, nên kiện không phải chờ lâu ở bến. Băng dọc mũi đất thì rút ngắn luồng nhưng kiện đi băng chậm (1 ô/s), còn một sà lan tuyến thẳng thì không chở kịp 36.",
+      "Hai sà lan chạy trên luồng một chiều khép vòng. Chiếc này vừa rời bến thì chiếc kia đã tới, nên kiện hàng không phải chờ lâu. Đặt băng tải dọc mũi đất giúp rút ngắn luồng, nhưng hàng đi chậm trên băng (1 ô/s). Một sà lan chạy tuyến thẳng thì không chở kịp 36.",
       "Two barges on a one-way loop: one leaves as the other arrives, so crates never wait long at the dock. The spit shortens the water route but crates crawl along the belt (1 tile/s), and a single straight-line barge can't carry 36.",
     ),
   },
@@ -300,7 +300,7 @@ export const L23: Level2 = {
     unit: L("(kiện / phút)", "(crates / min)"),
   },
   judge: ({ g, layout }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     return {
       pass: r >= L23_PASS,
       opt: r >= L23_OPT_RATE && g.cost <= L23_OPT_COST,
@@ -319,7 +319,7 @@ export const L23: Level2 = {
     insight: L("Mỏ xuất 90 kiện/phút. Đoán xem hệ thống của bạn giao được mấy kiện mỗi phút.", "Quarry at 90/min: predict your layout's output"),
   },
   why: ({ g, layout }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     const sig = K.countLayout(layout, KIND.SIGNAL);
     if (r < L23_PASS)
       return L(
@@ -346,7 +346,7 @@ export const L23: Level2 = {
     mods: { params: [{ k: "param", x: L23_SRC[0], y: L23_SRC[1], p1: per(90) }] },
     q: L("Mỏ xuất 90 kiện/phút. Tuyến của bạn giao được mấy kiện mỗi phút?", "Quarry at 90/min. How many crates/min does YOUR layout deliver?"),
     options: opt(...L23_VAR_OPTS),
-    answerOf: ({ g }) => K.nearestWithin(opt(...L23_VAR_OPTS), rateOf(g), 4),
+    answerOf: ({ g }) => K.nearestWithin(opt(...L23_VAR_OPTS), crateRate(g), 4),
     why: {
       q: L("Vì sao thêm hàng mà chợ không nhận thêm?", "Why does more supply not raise deliveries?"),
       options: [
@@ -389,7 +389,7 @@ export const L23: Level2 = {
     ],
     evaluate: ({ layout, answers }: DeepCtx) => {
       const r = K.runContract(L23, layout);
-      const v = r.g ? rateOf(r.g) : 0;
+      const v = r.g ? crateRate(r.g) : 0;
       const want = l23Breaks(layout);
       return {
         ok: v >= L23_PASS && answers?.breaks === want,
@@ -500,10 +500,10 @@ export const L24: Level2 = {
   rs4: true,
   name: L("Đội Sà Lan Ba Đảo", "A Fleet for Three Islands"),
   goal: L(
-    `Mỏ A ở phía tây bắc, xa chợ, xuất 36 kiện/phút. Mỏ B trên đảo nhỏ gần chợ, xuất 24 kiện/phút. Bạn có tối đa 3 sà lan. Bộ điều độ có sẵn rất đơn giản: chọn bến gần nhất mà chưa có sà lan khác chạy tới. Bộ giải LP tính mức giao tối đa theo lý thuyết. Giao cho chợ ≥ ${L24_PASS} kiện/phút.`,
+    `Mỏ A ở phía tây bắc, xa chợ, xuất 36 kiện/phút. Mỏ B trên đảo nhỏ gần chợ, xuất 24 kiện/phút. Bạn có tối đa 3 sà lan. Bộ điều độ có sẵn dùng một quy tắc đơn giản. Nó chọn bến gần nhất mà chưa có sà lan khác chạy tới. Bộ giải LP tính mức giao tối đa theo lý thuyết. Hãy giao cho chợ ≥ ${L24_PASS} kiện/phút.`,
     `Quarry A (north-west) ships 36 crates/min but is far from the market; quarry B (a small island) ships 24 and is close. You have at most 3 barges. The built-in dispatcher is greedy: nearest dock, avoiding docks another barge is heading for. An LP solver computes the theoretical ceiling. The market needs ≥ ${L24_PASS}.`,
   ),
-  band: L("Đại học (điều độ, LP, mẹo tham lam và cách tối ưu)", "University (dispatching, LP, greedy vs optimal)"),
+  band: L("Đại học (điều độ, LP, tham lam và tối ưu)", "University (dispatching, LP, greedy vs optimal)"),
   W: 30,
   H: 17,
   terrain: sea(30, 17, 6, 23, [spit(13, 11, 16, 15)]),
@@ -517,20 +517,20 @@ export const L24: Level2 = {
   axes: ["rate", "cost"],
   predict: {
     q: L(
-      "Một vòng luồng một chiều đi qua mỏ A, chợ rồi mỏ B. Ba sà lan chạy chung, bộ điều độ tham lam tự chọn bến. Chợ nhận mấy kiện mỗi phút?",
+      "Luồng một chiều khép vòng qua mỏ A, chợ rồi mỏ B. Ba sà lan chạy chung vòng này. Bộ điều độ tham lam tự chọn bến. Chợ nhận được bao nhiêu kiện mỗi phút?",
       "One one-way ring passes quarry A, the market, then quarry B. Three barges share it and the greedy dispatcher picks their docks. How many crates/min reach the market?",
     ),
     options: opt("24", "48", "60"),
     answer: "24",
   },
   bench: {
-    note: L("Bàn thử: vòng chung A → chợ → B, ba sà lan chờ đầy, điều độ tham lam. Đo kiện/phút ở chợ.", "Bench: shared ring A → market → B, three wait-until-full barges, greedy dispatch; crates/min at the market"),
-    run: () => Math.round(rateOf(K.runContract(L24, l24Ring).g!)),
+    note: L("Trên bàn thử, ba sà lan dùng chung vòng A → chợ → B và chờ đầy hàng mới rời bến. Bộ điều độ tham lam chọn bến. Đếm số kiện chợ nhận mỗi phút.", "Bench: shared ring A → market → B, three wait-until-full barges, greedy dispatch; crates/min at the market"),
+    run: () => Math.round(crateRate(K.runContract(L24, l24Ring).g!)),
     option: (v) => K.nearestOpt(opt("24", "48", "60"), v),
     unit: L("(kiện / phút)", "(crates / min)"),
   },
   judge: ({ g, layout, mode }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     const n = bargesOf(layout);
     const b = l24Bound(Math.max(1, n), 36, l24SB(mode));
     const pct = b.value > 0 ? (100 * r) / b.value : 0;
@@ -540,7 +540,7 @@ export const L24: Level2 = {
       lines: [
         L(`Chợ nhận ${fmtVi(r)} kiện/phút (cần ≥ ${L24_PASS}) · ${n} sà lan`, `Market ${fmt(r)} crates/min (need ≥ ${L24_PASS}) · ${n} barges`),
         L(
-          `Mức tối đa theo LP với ${n} sà lan: ${fmtVi(b.value)} (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}) · đạt ${Math.round(pct)}% · vật tư C = ${g.cost}`,
+          `Với ${n} sà lan, LP tính mức tối đa là ${fmtVi(b.value)} (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}) · đạt ${Math.round(pct)}% · vật tư C = ${g.cost}`,
           `LP ceiling with ${n} barges: ${fmt(b.value)} (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}) → ${Math.round(pct)} % reached · materials C = ${g.cost}`,
         ),
       ],
@@ -548,40 +548,40 @@ export const L24: Level2 = {
   },
   stars: {
     pass: L(`Chợ nhận ≥ ${L24_PASS} kiện mỗi phút`, `Market ≥ ${L24_PASS} crates every minute`),
-    opt: L(`Giao ≥ ${L24_OPT} kiện/phút, sát mức tối đa 60 của LP`, `≥ ${L24_OPT}/min — close to the LP ceiling of 60`),
-    insight: L("Mỏ B tăng lên 48 kiện/phút. Đoán xem hệ thống của bạn giao được mấy kiện mỗi phút.", "Quarry B rises to 48/min: predict your layout's output"),
+    opt: L(`Giao ≥ ${L24_OPT} kiện/phút, gần mức tối đa 60 theo LP`, `≥ ${L24_OPT}/min — close to the LP ceiling of 60`),
+    insight: L("Mỏ B tăng lên 48 kiện/phút. Đoán xem hệ thống của bạn giao được bao nhiêu kiện mỗi phút.", "Quarry B rises to 48/min: predict your layout's output"),
   },
   why: ({ g, layout, mode }) => {
-    const r = rateOf(g);
+    const r = crateRate(g);
     const n = bargesOf(layout);
     const b = l24Bound(Math.max(1, n), 36, l24SB(mode));
     if (r < L24_PASS)
       return L(
-        `Chỉ ${fmtVi(r)} kiện/phút. Nếu các sà lan chung một mạng, bộ điều độ tham lam dồn chúng về mỏ gần (B). Mỏ A ứ hàng. Bến bốc nằm ngay trên luồng chính còn chặn sà lan đi sau. Hãy tự gán tuyến: mỗi mỏ một mạng luồng riêng. Mạng có từ 2 sà lan trở lên thì làm luồng một chiều khép vòng.`,
+        `Chỉ giao được ${fmtVi(r)} kiện/phút. Khi sà lan dùng chung mạng luồng, bộ điều độ tham lam dồn cả đội về mỏ B vì gần hơn. Mỏ A ứ hàng. Bến bốc trên luồng chính còn chắn đường sà lan phía sau. Hãy tự chia tuyến, mỗi mỏ một mạng luồng riêng. Mạng nào có từ 2 sà lan trở lên thì làm luồng một chiều khép vòng.`,
         `Only ${fmt(r)} crates/min. On one shared network the greedy dispatcher herds every barge to the near quarry (B) while A piles up — and a loading dock on the main line blocks the barges behind it. Assign routes yourself: one lane network per quarry, and a one-way loop wherever a network carries 2+ barges.`,
       );
     return L(
-      `${fmtVi(r)} kiện/phút với ${n} sà lan, đạt ${Math.round((100 * r) / Math.max(1, b.value))}% mức LP (${fmtVi(b.value)}). LP cho phép chia "phần lẻ sà lan" (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}). Sà lan thật tính theo chiếc, nên phải làm tròn. Giá bóng cho biết thêm 1 sà lan đáng bao nhiêu: ${fmtVi(b.price)} kiện/phút.`,
+      `${fmtVi(r)} kiện/phút với ${n} sà lan, đạt ${Math.round((100 * r) / Math.max(1, b.value))}% mức tối đa theo LP (${fmtVi(b.value)}). LP cho phép tính "phần lẻ của sà lan" (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}). Thực tế phải làm tròn vì sà lan tính theo chiếc. Theo giá bóng, thêm 1 sà lan sẽ giao thêm ${fmtVi(b.price)} kiện/phút.`,
       `${fmt(r)} crates/min with ${n} barges — ${Math.round((100 * r) / Math.max(1, b.value))} % of the LP ceiling (${fmt(b.value)}). The LP may use "fractional barges" (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}); real barges come whole, so you round. The shadow price says what one more barge is worth: ${fmt(b.price)} crates/min.`,
     );
   },
   formula: "max xA + xB · xA ≤ 36, xB ≤ 24, xA ≤ rA·nA, xB ≤ rB·nB, nA + nB ≤ n",
   hint: L(
-    "Ở mỗi mỏ, kéo băng đến kho rồi đặt bến bốc. Gần chợ, đặt bến dỡ quay vào kho (kho đổ thẳng xuống chợ) hoặc quay vào chợ. Mỗi mỏ một mạng luồng riêng. Muốn 2 sà lan chung một mạng thì làm luồng một chiều khép vòng, kẻo kẹt như màn trước.",
+    "Ở mỗi mỏ, kéo băng tải đến kho rồi đặt bến bốc. Gần chợ, đặt bến dỡ hướng vào kho cấp hàng thẳng cho chợ hoặc hướng thẳng vào chợ. Làm mạng luồng riêng cho từng mỏ. Nếu 2 sà lan dùng chung một mạng, hãy làm luồng một chiều khép vòng để tránh kẹt như màn trước.",
     "At each quarry: belt → store → loading dock. Near the market put an unloading dock facing a store that feeds the market (or the market itself). Give each quarry its own lane network; two barges on one network need a one-way loop, or they jam as in the last level.",
   ),
   variant2: {
     label: L("Mỏ B tăng lên 48 kiện/phút", "Quarry B up to 48/min"),
-    desc: L("Mỏ B xuất gấp đôi, 48 kiện/phút. Sà lan của tuyến B còn chở kịp không?", "Quarry B doubles to 48 crates/min. Can route B's barge keep up?"),
+    desc: L("Mỏ B tăng gấp đôi lượng hàng, lên 48 kiện/phút. Sà lan tuyến B có chở kịp không?", "Quarry B doubles to 48 crates/min. Can route B's barge keep up?"),
     mods: { params: [{ k: "param", x: L24_B[0], y: L24_B[1], p1: per(48) }] },
-    q: L("Mỏ B xuất 48 kiện/phút. Hệ thống của bạn giao được mấy kiện mỗi phút?", "Quarry B at 48/min. How many crates/min does YOUR layout deliver?"),
+    q: L("Mỏ B xuất 48 kiện/phút. Bạn giao được bao nhiêu kiện mỗi phút?", "Quarry B at 48/min. How many crates/min does YOUR layout deliver?"),
     options: opt(...L24_VAR_OPTS),
-    answerOf: ({ g }) => K.nearestWithin(opt(...L24_VAR_OPTS), rateOf(g), 4),
+    answerOf: ({ g }) => K.nearestWithin(opt(...L24_VAR_OPTS), crateRate(g), 4),
     why: {
-      q: L("Khi mỏ B nhiều hàng lên, ràng buộc nào của LP trở thành ràng buộc chặt ở tuyến B?", "With quarry B richer, which LP constraint binds on route B?"),
+      q: L("Khi mỏ B có thêm hàng, ràng buộc nào của LP giới hạn lượng hàng chở được trên tuyến B?", "With quarry B richer, which LP constraint binds on route B?"),
       options: [
-        { id: "a", label: "Sức chở của đội trên tuyến B (xB ≤ rB·nB ≈ 45 mỗi sà lan): hàng B chỉ tăng khi có thêm sà lan cho B / Route B's fleet capacity (xB ≤ rB·nB ≈ 45 per barge): more B cargo needs more barges on B" },
-        { id: "b", label: "Nguồn A (xA ≤ 36) / Quarry A's supply (xA ≤ 36)" },
+        { id: "a", label: "Sức chở của đội sà lan tuyến B (xB ≤ rB·nB ≈ 45 mỗi sà lan). Muốn chở thêm hàng từ B thì phải thêm sà lan cho tuyến B / Route B's fleet capacity (xB ≤ rB·nB ≈ 45 per barge): more B cargo needs more barges on B" },
+        { id: "b", label: "Lượng hàng mỏ A xuất (xA ≤ 36) / Quarry A's supply (xA ≤ 36)" },
         { id: "c", label: "Bến dỡ quá tải / The unloading dock is overloaded" },
       ],
       answer: "a",
@@ -590,12 +590,12 @@ export const L24: Level2 = {
   },
   transfer: {
     q: L(
-      "Bài áp dụng. Tuyến 1 chở 30 người/giờ mỗi xe, cần chở 45 người/giờ. Tuyến 2 chở 60 người/giờ mỗi xe, cần chở 30 người/giờ. Bạn có 2 xe. Theo LP, chia 1,5 + 0,5 xe là đủ. Xe phải tính theo chiếc. Chia xe thế nào để chở được nhiều người nhất?",
+      "Bài áp dụng. Mỗi xe tuyến 1 chở được 30 người/giờ. Tuyến này cần chở 45 người/giờ. Mỗi xe tuyến 2 chở được 60 người/giờ. Tuyến này cần chở 30 người/giờ. Bạn có 2 xe. Theo LP, chia 1,5 + 0,5 xe là đủ. Xe phải tính theo chiếc. Chia xe thế nào để chở được nhiều người nhất?",
       "Transfer: two bus routes — route 1 moves 30 people/h per bus (demand 45), route 2 moves 60/h per bus (demand 30). You have 2 buses; the LP says 1.5 + 0.5 buses is enough. Buses come whole: what carries the most?",
     ),
     options: [
-      { id: "share", label: "Một xe chuyên chạy tuyến 1, xe kia chạy xen kẽ hai tuyến / One bus fixed on route 1, the other alternating both" },
-      { id: "fixed", label: "Mỗi tuyến có một xe chạy riêng / One fixed bus per route" },
+      { id: "share", label: "Một xe chỉ chạy tuyến 1, xe kia luân phiên chạy cả hai tuyến / One bus fixed on route 1, the other alternating both" },
+      { id: "fixed", label: "Mỗi tuyến có một xe riêng / One fixed bus per route" },
       { id: "both1", label: "Cả hai xe chạy tuyến 1 / Both buses on route 1" },
     ],
     answer: "share",
@@ -603,28 +603,28 @@ export const L24: Level2 = {
   deep: {
     label: L("Giá bóng của một sà lan", "The shadow price of a barge"),
     goal: L(
-      "LP tính xem thêm một sà lan đáng giá bao nhiêu kiện/phút. Đó là giá bóng của ràng buộc nA + nB ≤ n. Với 1 sà lan, giá bóng là bao nhiêu? Sau đó bố trí 3 sà lan để giao ≥ 58 kiện/phút (gần mức tối đa 60).",
+      "LP tính xem thêm một sà lan thì giao thêm được bao nhiêu kiện/phút. Đó là giá bóng của ràng buộc nA + nB ≤ n. Với 1 sà lan, giá bóng là bao nhiêu? Sau đó, hãy bố trí 3 sà lan để giao ≥ 58 kiện/phút, gần mức tối đa 60.",
       "The LP tells what one more barge is worth in crates/min (the shadow price of nA + nB ≤ n). With 1 barge, what is it? Then build a 3-barge layout reaching ≥ 58 crates/min (close to the 60 ceiling).",
     ),
     kind: "quiz",
-    quiz: [{ id: "price", q: L("Khi n = 1, giá bóng của sà lan là bao nhiêu?", "A barge's shadow price at n = 1?"), options: opt("0", "27", "45") }],
+    quiz: [{ id: "price", q: L("Khi n = 1, giá bóng của một sà lan là bao nhiêu?", "A barge's shadow price at n = 1?"), options: opt("0", "27", "45") }],
     evaluate: ({ layout, answers }: DeepCtx) => {
       const r = K.runContract(L24, layout);
-      const v = r.g ? rateOf(r.g) : 0;
+      const v = r.g ? crateRate(r.g) : 0;
       const p = l24Bound(1).price;
       const want = K.nearestOpt(opt("0", "27", "45"), p);
       return {
         ok: answers?.price === want && v >= 58,
-        lines: [L(`Bố cục đo được ${fmtVi(v)} kiện/phút (cần ≥ 58)`, `Layout ${fmt(v)} crates/min (need ≥ 58)`)],
+        lines: [L(`Bạn giao được ${fmtVi(v)} kiện/phút (cần ≥ 58)`, `Layout ${fmt(v)} crates/min (need ≥ 58)`)],
       };
     },
     solution: L(
-      "Khi n = 1, LP cho sà lan chạy tuyến B trước (gần, mỗi chuyến nhanh) tới khi B hết hàng (0,53 sà lan), phần còn lại chạy tuyến A. Vậy sà lan thứ hai đáng bằng lượng một sà lan chở trên tuyến A: 12 ÷ 27 s × 60 ≈ 27 kiện/phút. Với ba sà lan: vòng một chiều riêng cho A với 2 sà lan, tuyến B 1 sà lan, đạt 60.",
+      "Khi n = 1, LP ưu tiên tuyến B vì gần chợ, mỗi chuyến mất ít thời gian hơn. Cần 0,53 sà lan để chở hết hàng ở B. Phần còn lại chạy tuyến A. Sà lan thứ hai chạy tuyến A và giao thêm 12 ÷ 27 s × 60 ≈ 27 kiện/phút. Với ba sà lan, cho 2 sà lan chạy vòng một chiều riêng của A và 1 sà lan chạy tuyến B. Tổng cộng đạt 60.",
       "At n = 1 the LP serves route B first (short, fast cycles) until B runs dry (0.53 of a barge) and spends the rest on A — so the next barge is worth one barge's rate on route A: 12 ÷ 27 s × 60 ≈ 27 crates/min. With three barges: a private one-way loop with 2 barges for A plus 1 barge on B reaches 60.",
     ),
   },
   refs: [
-    { id: "shuttles", name: L("Hai tuyến hai chiều riêng · 1 + 1 sà lan", "Two private two-way routes · 1 + 1 barges"), layout: [...l24QuayA, ...l24QuayB, ...l24ShuttleA, ...l24ShuttleB, barge(8, 4), barge(18, 14)], expect: { rate: 51, cost: 117 } },
+    { id: "shuttles", name: L("Hai tuyến riêng, đều đi hai chiều · 1 + 1 sà lan", "Two private two-way routes · 1 + 1 barges"), layout: [...l24QuayA, ...l24QuayB, ...l24ShuttleA, ...l24ShuttleB, barge(8, 4), barge(18, 14)], expect: { rate: 51, cost: 117 } },
     { id: "loop2", name: L("Vòng một chiều riêng cho A (2 sà lan) + tuyến B (1 sà lan)", "Private one-way loop for A (2 barges) + route B (1 barge)"), layout: [...l24QuayA, ...l24QuayB, ...l24LoopA, ...l24ShuttleB, barge(8, 4), barge(12, 4), barge(18, 14)], expect: { rate: 60, cost: 147, p95: 32.05 } },
     { id: "loop1", name: L("Vòng một chiều cho A (1 sà lan) + tuyến B (1 sà lan)", "One-way loop for A (1 barge) + route B (1 barge)"), layout: [...l24QuayA, ...l24QuayB, ...l24LoopA, ...l24ShuttleB, barge(8, 4), barge(18, 14)], expect: { rate: 51, cost: 137 } },
   ],
@@ -634,4 +634,4 @@ export const L24: Level2 = {
 // ───────────── danh mục ─────────────
 
 export const LEVELS4: Level2[] = [L22, L23, L24];
-export const ISLANDS4: { id: Island; name: L2; levels: string[] }[] = [{ id: "thuylo", name: L("Vịnh Thuỷ Lộ · sà lan", "Waterway Bay · barges"), levels: ["bargeclock", "onelane", "fleet"] }];
+export const ISLANDS4: { id: Island; name: L2; levels: string[] }[] = [{ id: "thuylo", name: L("Vịnh Thuỷ Lộ", "Waterway Bay"), levels: ["bargeclock", "onelane", "fleet"] }];

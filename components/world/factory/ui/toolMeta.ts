@@ -1,6 +1,7 @@
 "use client";
 /** biểu tượng + nhãn ngắn của từng công cụ (hotbar, bánh xe chọn loại, thẻ báo lỗi) — một nguồn cho cả HUD */
 import {
+  ArrowRightLeft,
   AudioLines,
   ChevronsRight,
   Cog,
@@ -17,12 +18,18 @@ import {
   Hand,
   Heater,
   Layers,
+  Link2,
   Mountain,
+  MoveRight,
   Package,
+  PackageMinus,
+  PackagePlus,
   Pickaxe,
   Recycle,
   Scissors,
   ShieldHalf,
+  Ship,
+  Siren,
   Split,
   ToggleRight,
   UtilityPole,
@@ -65,5 +72,13 @@ export const TOOL_META: Record<Tool, { icon: typeof Hand; vi: string; en: string
   dryHot: { icon: Heater, vi: "Buồng sấy", en: "Heat dryer" },
   burner: { icon: Flame, vi: "Lò đốt mảnh", en: "Shard burner" },
   recycle: { icon: Recycle, vi: "Tái chế", en: "Recycler" },
+  // B4 · bộ luật 4 (đường thuỷ)
+  lane: { icon: ArrowRightLeft, vi: "Luồng", en: "Lane" },
+  oneway: { icon: MoveRight, vi: "Luồng 1 chiều", en: "One-way" },
+  dockLoad: { icon: PackagePlus, vi: "Bến bốc", en: "Load" },
+  dockUnload: { icon: PackageMinus, vi: "Bến dỡ", en: "Unload" },
+  signal: { icon: Siren, vi: "Đèn khối", en: "Signal" },
+  chain: { icon: Link2, vi: "Đèn xích", en: "Chain" },
+  barge: { icon: Ship, vi: "Sà lan", en: "Barge" },
   remove: { icon: Eraser, vi: "Gỡ", en: "Remove" },
 };

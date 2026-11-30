@@ -89,7 +89,7 @@ export class Rs4 {
 }
 
 /** ô kề theo hướng d (−1 ngoài lưới) */
-function nbCell(sim: FactorySim, c: number, d: number) {
+function nbLane(sim: FactorySim, c: number, d: number) {
   const x = (c % sim.W) + DX[d];
   const y = ((c / sim.W) | 0) + DY[d];
   return x < 0 || y < 0 || x >= sim.W || y >= sim.H ? -1 : y * sim.W + x;
@@ -104,7 +104,7 @@ const isLaneAt = (sim: FactorySim, c: number) => {
 
 /** sà lan đi được từ ô u sang ô kề theo hướng d? (ô đích; −1 = không). Luồng một chiều: ra chỉ theo dir, không vào ngược đầu */
 export function laneStep(sim: FactorySim, u: number, d: number): number {
-  const v = nbCell(sim, u, d);
+  const v = nbLane(sim, u, d);
   if (v < 0) return -1;
   const ev = entAt(sim, v);
   if (ev < 0 || !isRs4Kind(sim.kind[ev])) return -1;
@@ -140,7 +140,7 @@ export function rebuildLanes(sim: FactorySim) {
     while (st.length) {
       const u = st.pop()!;
       for (let d = 0; d < 4; d++) {
-        const v = nbCell(sim, u, d);
+        const v = nbLane(sim, u, d);
         if (v < 0 || x.blockOf.has(v) || !isLaneAt(sim, v) || sim.kind[entAt(sim, v)] === KIND.SIGNAL) continue;
         x.blockOf.set(v, c);
         st.push(v);
@@ -354,7 +354,7 @@ function release(x: Rs4, b: Barge, k: number) {
 function transfer(sim: FactorySim, b: Barge, dock: number): boolean {
   const dc = sim.cellOf(dock);
   const d = sim.dir[dock];
-  const t = nbCell(sim, dc, d);
+  const t = nbLane(sim, dc, d);
   if (t < 0) return false;
   const g = entAt(sim, t);
   if (g < 0) return false;
@@ -596,7 +596,7 @@ export function rs4Frame(sim: FactorySim): Float32Array {
   for (let e = 0; e < sim.maxId; e++) {
     if (sim.kind[e] !== KIND.SIGNAL) continue;
     // đèn nhìn về phía sà lan tới (ngược dir): ĐỎ khi khối ngay sau đèn (theo dir) đang có sà lan / bị giữ
-    const ahead = nbCell(sim, sim.cellOf(e), sim.dir[e]);
+    const ahead = nbLane(sim, sim.cellOf(e), sim.dir[e]);
     const k = ahead >= 0 ? (x.blockOf.get(ahead) ?? -1) : -1;
     sig.push(e, k >= 0 && blockBusy(x, k, -2) >= 0 ? 1 : 0);
   }
