@@ -60,7 +60,7 @@ export function eraseMemory() {
 export function MaxwellLab() {
   const gltf = useGLTF(GLB);
   const { root, door, liqL, liqR, needleL, needleR, demon, glassMats } = useMemo(() => {
-    const root = toonize(gltf.scene);
+    const root = toonize(gltf.scene, { paint: true });
     const glassMats: THREE.Material[] = [];
     root.traverse((o) => {
       const m = o as THREE.Mesh;

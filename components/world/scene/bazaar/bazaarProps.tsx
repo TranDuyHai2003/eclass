@@ -50,7 +50,7 @@ function useBazaarNode(scene: THREE.Object3D, name?: string): THREE.Object3D | n
     if (!base) {
       const src = scene.getObjectByName(name);
       if (!src) return null;
-      base = toonize(src);
+      base = toonize(src, { paint: true });
       nodeCache.set(name, base);
     }
     return base.clone(true);

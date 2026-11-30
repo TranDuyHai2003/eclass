@@ -66,7 +66,7 @@ function fadeMaterial(src: THREE.Material): THREE.Material {
         #include <dithering_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => `escFade|${b.vertexColors ? "baked" : "glow"}`;
+  m.customProgramCacheKey = () => `escFade|${b.vertexColors ? "baked" : "glow"}|${src.customProgramCacheKey()}`;
   return m;
 }
 
