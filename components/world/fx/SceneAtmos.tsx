@@ -106,8 +106,8 @@ class SceneAtmosEffect extends Effect {
   /**
    * Máy quay của cảnh (useThree). EffectPass của postprocessing KHÔNG gọi setter mainCamera của hiệu ứng khi khởi tạo → `cam` thường
    * vẫn null và sương tính với máy quay ở gốc toạ độ, tan = 1 (sai rõ khi máy quay cao: nhà máy nhìn từ 100–200 m bị phủ trắng).
-   * Hiện CHỈ dùng khi có look ghi đè (nhà máy) để không đổi khung hình của các map khác chưa được kiểm lại — xem PLAN.md
-   * "Giai đoạn 1 — hình ảnh".
+   * Đợt C (PLAN.md "Giai đoạn 2 — C sửa nhỏ"): dùng cho MỌI map có look — đã chụp trước / sau 8 map ở điểm xuất hiện: chênh trung
+   * bình ≤ 2 / 255, chỉ ở mép vật (chuyển động nhàn rỗi), không đổi mức sương → không cần chỉnh lại tham số từng map.
    */
   sceneCam: THREE.Camera | null = null;
   day = false;
@@ -213,7 +213,7 @@ class SceneAtmosEffect extends Effect {
       (u.get("uFogS")!.value as THREE.Color).copy(fa).lerp(SUNWARD, 0.5 * up * low + 0.18 * up);
       (u.get("uSunDir")!.value as THREE.Vector3).copy(DAY.sun.value);
     }
-    const c = (this.cam ?? (ATMOS.look ? this.sceneCam : null)) as THREE.PerspectiveCamera | null;
+    const c = (this.cam ?? this.sceneCam) as THREE.PerspectiveCamera | null;
     if (!c) return;
     const P = c.projectionMatrix.elements;
     (u.get("uTan")!.value as THREE.Vector2).set(1 / P[0], 1 / P[5]);

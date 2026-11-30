@@ -24,6 +24,7 @@ import {
   Hand,
   Keyboard,
   Layers,
+  MoreHorizontal,
   Lightbulb,
   Lock,
   Maximize2,
@@ -109,6 +110,7 @@ import { qolToast } from "../ui/notes";
 import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
 import { GlassOpenButton, SciencePanels, ScienceButton } from "./science/ScienceHud";
+import { useSci } from "./science/scienceStore";
 import { onNet } from "../net";
 import "./factory.css";
 // sandbox thế giới mở (Giai đoạn 2 — A2)
@@ -218,6 +220,56 @@ function Stars({ n, size = 13 }: { n: number; size?: number }) {
 }
 const fmtN = (v: number | null | undefined, lang: Lang, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : (Math.round(v * 10 ** d) / 10 ** d).toString().replace(".", lang === "vi" ? "," : "."));
 
+function useNarrow(): boolean {
+  const [n, setN] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia("(max-width: 480px)");
+    const on = () => setN(m.matches);
+    on();
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return n;
+}
+/** nút nên nhận tiêu điểm đầu tiên trong thẻ: [data-padfirst] → nút / tab đầu còn bấm được */
+function padFirst(root: HTMLElement): HTMLElement | null {
+  const cands = [...root.querySelectorAll<HTMLElement>('[data-padfirst], button:not([disabled]), [role="button"], [role="tab"], a[href]')].filter((e) => e.getClientRects().length > 0 && !(e as HTMLButtonElement).disabled);
+  return cands.find((e) => e.hasAttribute("data-padfirst")) ?? cands[0] ?? null;
+}
+/**
+ * Tay cầm: đưa tiêu điểm vào thẻ đang mở trên cùng (kết quả > dự đoán / Sâu > thẻ công trình > hàng nút trên) — từ đó
+ * input/gamepad.ts coi thẻ (data-padnav) là bảng: D-pad / cần trái chuyển nút, Ⓐ bấm, Ⓑ = Esc + trả tiêu điểm về cảnh.
+ * Trước (Giai đoạn 1 › Còn mở): nút trong thẻ kết quả chỉ bấm được bằng con trỏ / chạm.
+ */
+export function padFocusCard(): boolean {
+  const roots = [...document.querySelectorAll<HTMLElement>(".w-fc [data-padnav]")].filter((e) => e.getClientRects().length > 0);
+  for (const sel of [".w-fc__card--res", ".w-fc__card--q", ".w-fc__card--info", ".w-fc__top"]) {
+    const r = roots.find((e) => e.matches(sel));
+    const b = r && (sel === ".w-fc__top" ? (r.querySelector<HTMLElement>(".w-fc__lvl") ?? padFirst(r)) : padFirst(r));
+    if (b) {
+      b.focus({ focusVisible: true } as FocusOptions);
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * % ƯỚC TÍNH của lượt chấm / kiểm chứng đang chạy trong Worker (màn 4–12): theo thời gian thật của lượt trước cùng màn / chế độ,
+ * chặn 95 % tới khi có kết quả. Lõi chấm một mạch (không báo tiến độ giữa chừng) nên đây là ước lượng — đợt C.
+ */
+function useJobPct(): number | null {
+  const job = useFactory((s) => s.job);
+  const [p, setP] = useState<{ at: number; v: number }>({ at: 0, v: 0 });
+  useEffect(() => {
+    if (!job) return;
+    const t = window.setInterval(() => setP({ at: job.at, v: Math.min(0.95, (performance.now() - job.at) / job.ms) }), 100);
+    return () => window.clearInterval(t);
+  }, [job]);
+  if (!job) return null;
+  return p.at === job.at ? p.v : 0;
+}
+
 export function FactoryUi({ onExit }: { onExit: () => void }) {
   const lang = useLang() as Lang;
   const vi = lang === "vi";
@@ -234,6 +286,13 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   const power = useFactory((s) => s.power);
   const paused = useFactory((s) => s.paused);
   const measureP = useFactory((s) => s.measureP);
+  const jobP = useJobPct();
+  // kết quả tới khi đang dùng tay cầm: tiêu điểm vào thẻ kết quả ngay (Ⓐ bấm nút, D-pad chuyển, Ⓑ đóng)
+  useEffect(() => {
+    if (phase !== "result" || lastDevice() !== "pad") return;
+    const r = requestAnimationFrame(() => padFocusCard());
+    return () => cancelAnimationFrame(r);
+  }, [phase]);
   const selected = useFactory((s) => s.selected);
   const hint = useFactory((s) => s.hint);
   const tapStart = useFactory((s) => s.tapStart);
@@ -258,6 +317,20 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   }, [hint, hintText]);
   /** bảng phụ: co-op / bản thiết kế + lưu */
   const [panel, setPanel] = useState<null | "coop" | "bp">(null);
+  /** menu "Thêm" của hàng nút trên (điện thoại) */
+  const [more, setMore] = useState(false);
+  // màn rất hẹp (≤ 480 px, điện thoại dọc): nút Khoa học cũng vào menu "Thêm", chip màn bỏ sao → đọc được tên màn
+  const narrow = useNarrow();
+  const sciHub = useSci((s2) => !!s2.hub);
+  // chạm ra ngoài menu "Thêm" thì đóng
+  useEffect(() => {
+    if (!more) return;
+    const h = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".w-fc__more, [aria-haspopup='menu']")) setMore(false);
+    };
+    window.addEventListener("pointerdown", h, true);
+    return () => window.removeEventListener("pointerdown", h, true);
+  }, [more]);
   const bp = useFactory((s) => s.bp);
   const coopStatus = useCoop((s) => s.status);
   const spec = specOf(level);
@@ -267,7 +340,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
 
   const help = useFactory((s) => s.help);
   // Esc đóng ĐÚNG MỘT lớp (trước: đóng danh sách màn cũng tắt luôn thẻ dự đoán — chơi thử C · B6)
-  useEscLayer(picker || sub !== null || selected !== null || !!pairStart || !!bp || panel !== null || help, () => {
+  useEscLayer(more || picker || sub !== null || selected !== null || !!pairStart || !!bp || panel !== null || help, () => {
+    if (more) return setMore(false);
     if (help) return useFactory.setState({ help: false });
     if (pairStart) return useFactory.setState({ pairStart: null });
     if (bp) return bpMode(null);
@@ -282,7 +356,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   // DEV: móc cho script kiểm thử trình duyệt
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel };
+    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel };
   }, []);
 
   const pickTool = (t: Tool, showSub = false) => {
@@ -347,6 +421,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
         /* C: đổi cấu hình (bộ chia đang chọn: luân phiên → ưu tiên trái / trước / phải; tay lọc: món lọc) — tay cầm / bàn phím */
       } else if (e.key === "Escape" && (s.tool !== "view" || s.tapStart || s.pairStart)) useFactory.setState({ tool: "view", tapStart: null, pairStart: null });
       else if (k === "g" || k === "z" || k === "b") {
+        /* tay cầm D↓ (= G): vào thẻ khi NHẢ nút (keyup bên dưới) — nếu vào lúc nhấn, D↓ còn giữ sẽ bị tính là "đi xuống" trong thẻ */
         /* không mở động tác / ống nhòm / túi trong khu xây */
       } else used = false;
       if (used) {
@@ -356,6 +431,11 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       }
     };
     window.addEventListener("keydown", h, true);
+    // tay cầm D↓: vào thẻ đang mở (kết quả / dự đoán / công trình) hoặc hàng nút trên — D-pad chuyển nút, Ⓐ bấm, Ⓑ ra
+    const hu = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "g" && lastDevice() === "pad" && !transitBusy()) padFocusCard();
+    };
+    window.addEventListener("keyup", hu, true);
     const off = addModKeyLayer((e, code) => {
       if (code === "KeyZ" && !e.shiftKey) undo();
       else if (code === "KeyY" || (code === "KeyZ" && e.shiftKey)) redo();
@@ -364,6 +444,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
     });
     return () => {
       window.removeEventListener("keydown", h, true);
+      window.removeEventListener("keyup", hu, true);
       off();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- lastOf / pickTool đọc qua closure mới mỗi lần slots đổi là đủ
@@ -392,7 +473,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="w-fc">
-      <div className="w-fc__top">
+      {/* data-padnav: tay cầm D↓ đưa tiêu điểm vào hàng nút trên / thẻ đang mở (padFocusCard) */}
+      <div className="w-fc__top" data-padnav>
         <div className="w-fc__row">
           <button type="button" className="w-fc__icon w-fc__glass" onClick={onExit} aria-label={T("Về Quảng trường", "Back to the plaza")} title={T("Về Quảng trường", "Back to the plaza")}>
             <ChevronLeft size={20} />
@@ -407,40 +489,111 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             )}
             <span className="n">{spec ? spec.name[lang] : T("Thử tải", "Stress test")}</span>
             {mode !== "main" && <span className={`w-fc__mode m-${mode}`}>{mode === "deep" ? T("sâu", "deep") : T("biến thể", "variant")}</span>}
-            {!!spec?.n && <Stars n={myStars} />}
+            {!!spec?.n && !narrow && <Stars n={myStars} />}
           </button>
-          <button
-            type="button"
-            className={`w-fc__icon w-fc__glass ${coopStatus !== "off" ? "is-coop" : ""}`}
-            onClick={() => setPanel((p) => (p === "coop" ? null : "coop"))}
-            aria-expanded={panel === "coop"}
-            aria-label={T("Xây cùng nhau", "Build together")}
-            title={T("Xây cùng nhau (co-op)", "Build together (co-op)")}
-          >
-            <Users size={18} />
-          </button>
-          <button
-            type="button"
-            className={`w-fc__icon w-fc__glass ${bp ? "is-coop" : ""}`}
-            onClick={() => setPanel((p) => (p === "bp" ? null : "bp"))}
-            aria-expanded={panel === "bp"}
-            aria-label={T("Bản thiết kế và lưu", "Blueprints and saves")}
-            title={T("Bản thiết kế · lưu / xuất tệp", "Blueprints · save / export")}
-          >
-            <Layers size={18} />
-          </button>
-          <button
-            type="button"
-            className={`w-fc__icon w-fc__glass ${help ? "is-coop" : ""}`}
-            onClick={() => useFactory.setState({ help: !help })}
-            aria-expanded={help}
-            aria-label={T("Phím tắt nhà máy", "Factory shortcuts")}
-            title={T("Phím tắt & thao tác nhà máy (?)", "Factory keys & actions (?)")}
-          >
-            <Keyboard size={18} />
-          </button>
-          <ScienceButton T={T} />
+          {compact ? (
+            <>
+              {!narrow && <ScienceButton T={T} />}
+              {/* điện thoại (≤ 900 px / ngang thấp): co-op · bản thiết kế · phím tắt gom vào một menu — chip màn đọc được tên
+                  (đợt C: sau khi thêm nút Khoa học, chip ở 390 px chỉ còn "1/12") */}
+              <button
+                type="button"
+                className={`w-fc__icon w-fc__glass ${coopStatus !== "off" || bp || help || panel || (narrow && sciHub) ? "is-coop" : ""}`}
+                onClick={() => setMore((m) => !m)}
+                aria-expanded={more}
+                aria-haspopup="menu"
+                aria-label={T("Thêm: xây cùng nhau, bản thiết kế, phím tắt", "More: build together, blueprints, shortcuts")}
+                title={T("Thêm", "More")}
+              >
+                <MoreHorizontal size={18} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={`w-fc__icon w-fc__glass ${coopStatus !== "off" ? "is-coop" : ""}`}
+                onClick={() => setPanel((p) => (p === "coop" ? null : "coop"))}
+                aria-expanded={panel === "coop"}
+                aria-label={T("Xây cùng nhau", "Build together")}
+                title={T("Xây cùng nhau (co-op)", "Build together (co-op)")}
+              >
+                <Users size={18} />
+              </button>
+              <button
+                type="button"
+                className={`w-fc__icon w-fc__glass ${bp ? "is-coop" : ""}`}
+                onClick={() => setPanel((p) => (p === "bp" ? null : "bp"))}
+                aria-expanded={panel === "bp"}
+                aria-label={T("Bản thiết kế và lưu", "Blueprints and saves")}
+                title={T("Bản thiết kế · lưu / xuất tệp", "Blueprints · save / export")}
+              >
+                <Layers size={18} />
+              </button>
+              <button
+                type="button"
+                className={`w-fc__icon w-fc__glass ${help ? "is-coop" : ""}`}
+                onClick={() => useFactory.setState({ help: !help })}
+                aria-expanded={help}
+                aria-label={T("Phím tắt nhà máy", "Factory shortcuts")}
+                title={T("Phím tắt & thao tác nhà máy (?)", "Factory keys & actions (?)")}
+              >
+                <Keyboard size={18} />
+              </button>
+              <ScienceButton T={T} />
+            </>
+          )}
         </div>
+        {compact && more && (
+          <div className="w-fc__more w-fc__glass" role="menu" aria-label={T("Thêm", "More")}>
+            <button
+              type="button"
+              role="menuitem"
+              className={coopStatus !== "off" ? "is-on" : ""}
+              onClick={() => {
+                setPanel((p) => (p === "coop" ? null : "coop"));
+                setMore(false);
+              }}
+            >
+              <Users size={16} /> {T("Xây cùng nhau", "Build together")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={bp ? "is-on" : ""}
+              onClick={() => {
+                setPanel((p) => (p === "bp" ? null : "bp"));
+                setMore(false);
+              }}
+            >
+              <Layers size={16} /> {T("Bản thiết kế · lưu", "Blueprints · saves")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={help ? "is-on" : ""}
+              onClick={() => {
+                useFactory.setState({ help: !help });
+                setMore(false);
+              }}
+            >
+              <Keyboard size={16} /> {T("Phím tắt & thao tác", "Keys & actions")}
+            </button>
+            {narrow && (
+              <button
+                type="button"
+                role="menuitem"
+                className={sciHub ? "is-on" : ""}
+                onClick={() => {
+                  useSci.setState({ hub: sciHub ? null : "quests", glass: null });
+                  setMore(false);
+                }}
+              >
+                <FlaskConical size={16} /> {T("Khoa học", "Science")}
+              </button>
+            )}
+          </div>
+        )}
         {help && <FactoryHelp T={T} gridLevel={gridLevel} />}
         {level === WORLD_ID && <SandboxBar T={T} lang={lang} />}
         {panel === "coop" && <CoopPanel T={T} onClose={() => setPanel(null)} />}
@@ -562,8 +715,10 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             <button
               type="button"
               className={`w-fc__btn w-fc__btn--go ${phase === "measure" ? "is-run" : ""}`}
-              style={phase === "measure" ? ({ "--p": `${Math.round(measureP * 100)}%` } as CSSProperties) : undefined}
+              style={phase === "measure" ? ({ "--p": `${Math.round((jobP ?? measureP) * 100)}%` } as CSSProperties) : undefined}
               onClick={() => (phase === "measure" ? cancelMeasure() : startMeasure())}
+              aria-label={phase === "measure" ? T("Huỷ chấm", "Cancel grading") : undefined}
+              title={phase === "measure" ? (jobP !== null ? T("Tiến độ ước tính theo lượt trước — bấm để huỷ", "Estimated from your last run — click to cancel") : T("Bấm để huỷ", "Click to cancel")) : undefined}
             >
               {phase === "measure" ? <X size={16} /> : <Gauge size={18} />}
               {/* nhãn ngắn trên điện thoại (chơi thử D: "Đang đo" / "Chấm" bị cắt ở 390 px) */}
@@ -571,8 +726,12 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                 {phase === "measure"
                   ? l2
                     ? compact
-                      ? T("Chấm…", "Grading")
-                      : T("Đang chấm…", "Grading…")
+                      ? jobP !== null
+                        ? `${Math.round(jobP * 100)}%`
+                        : mode === "deep"
+                          ? T("Kiểm…", "Verify")
+                          : T("Chấm…", "Grading")
+                      : `${mode === "deep" ? T("Đang kiểm chứng", "Verifying") : T("Đang chấm", "Grading")}${jobP !== null ? ` ${Math.round(jobP * 100)}%` : "…"}`
                     : `${compact ? T("Đo", "") : T("Đang đo", "Measuring")} ${Math.round(measureP * 100)}%`.trim()
                   : l2
                     ? mode === "deep"
@@ -1094,7 +1253,7 @@ function PowerPanel({ T }: { T: Tx }) {
 
 function QuestionCard({ title, q, lang, onPick, onLater, T }: { title: string; q: Question; lang: Lang; onPick: (id: string) => void; onLater?: () => void; T: Tx }) {
   return (
-    <div className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={title}>
+    <div data-padnav className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={title}>
       <h3>
         <Lightbulb size={14} /> {title}
         {onLater && (
@@ -1143,7 +1302,7 @@ function DeepCard({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   const answers = useFactory((s) => s.deepAnswers);
   const d = spec.deep;
   return (
-    <div className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={d.label[lang]}>
+    <div data-padnav className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={d.label[lang]}>
       <h3>
         <GraduationCap size={14} /> {d.label[lang]}
         <button type="button" onClick={() => setMode("main")} aria-label={T("Về hợp đồng chính", "Back to the main contract")}>
@@ -1195,7 +1354,7 @@ function ResultCard({ T, lang }: { T: Tx; lang: Lang }) {
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : spec.n === CHALLENGES.length ? "sandbox" : null;
   const ans = spec.predict?.options.find((o) => o.id === spec.predict!.answer)?.label;
   return (
-    <div className={`w-fc__card w-fc__card--res w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div data-padnav className={`w-fc__card w-fc__card--res w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">{v.pass ? T("Đạt!", "Passed!") : T("Chưa đạt", "Not yet")}</span>
         {v.pass && <Stars n={stars} size={15} />}
@@ -1271,7 +1430,7 @@ function ResultCard({ T, lang }: { T: Tx; lang: Lang }) {
       {!v.pass && <p className="w-fc__why">{(hintText ?? specText(spec, variant).hint)[lang]}</p>}
       {v.pass && !spec.variant && stars < 3 && spec.star3[lang] && <p className="w-fc__note">★3: {spec.star3[lang]}</p>}
       <div className="w-fc__cardacts">
-        <button type="button" className="w-fc__btn" onClick={() => useFactory.setState({ phase: "build", result: null })}>
+        <button type="button" data-padfirst className="w-fc__btn" onClick={() => useFactory.setState({ phase: "build", result: null })}>
           {T("Sửa tiếp", "Keep building")}
         </button>
         {v.pass && next && (
@@ -1327,7 +1486,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   // biến thể sâu
   if (res.mode === "deep" && res.deep) {
     return (
-      <div className={`w-fc__card w-fc__card--res w-fc__glass ${res.deep.ok ? "is-ok" : "is-bad"}`} role="status">
+      <div data-padnav className={`w-fc__card w-fc__card--res w-fc__glass ${res.deep.ok ? "is-ok" : "is-bad"}`} role="status">
         <h3>
           <GraduationCap size={15} />
           <span className="t">{res.deep.ok ? T("Biến thể sâu: đạt", "Deep variant: passed") : T("Biến thể sâu: chưa đạt", "Deep variant: not yet")}</span>
@@ -1343,7 +1502,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
         {/* lời giải mẫu chỉ sau khi kiểm chứng; không lặp lại đề (chơi thử D · bug 3) */}
         {spec.deep.solution && <p className="w-fc__note">{spec.deep.solution[lang]}</p>}
         <div className="w-fc__cardacts">
-          <button type="button" className="w-fc__btn" onClick={close}>
+          <button type="button" data-padfirst className="w-fc__btn" onClick={close}>
             {T("Sửa tiếp", "Keep building")}
           </button>
           <button type="button" className="w-fc__btn w-fc__btn--soft" onClick={() => setMode("main")}>
@@ -1356,7 +1515,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
 
   if (!res.ctx || !res.j) {
     return (
-      <div className="w-fc__card w-fc__card--res w-fc__glass is-bad" role="status">
+      <div data-padnav className="w-fc__card w-fc__card--res w-fc__glass is-bad" role="status">
         <h3>
           <span className="t">{T("Không chấm được", "Can't grade")}</span>
           <button type="button" className="w-fc__x" onClick={close} aria-label={T("Đóng (Esc)", "Close (Esc)")}>
@@ -1365,7 +1524,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
         </h3>
         <p className="w-fc__why">{badLayoutText(res.err ?? "", T)}</p>
         <div className="w-fc__cardacts">
-          <button type="button" className="w-fc__btn" onClick={close}>
+          <button type="button" data-padfirst className="w-fc__btn" onClick={close}>
             {T("Sửa tiếp", "Keep building")}
           </button>
         </div>
@@ -1383,7 +1542,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
   const ans = spec.predict.answer;
 
   return (
-    <div className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div data-padnav className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">
           {variantRun
@@ -1573,7 +1732,7 @@ function ResultCard2({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
             {T("Về hợp đồng chính", "Main contract")}
           </button>
         ) : (
-          <button type="button" className="w-fc__btn" onClick={close}>
+          <button type="button" data-padfirst className="w-fc__btn" onClick={close}>
             {T("Sửa tiếp", "Keep building")}
           </button>
         )}
@@ -1903,7 +2062,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     detail = T("1 ô/s · tối đa 240 món/phút", "1 tile/s · up to 240 items/min");
   }
   return (
-    <div className="w-fc__card w-fc__card--info w-fc__glass" role="dialog" data-nonmodal aria-label={name}>
+    <div data-padnav className="w-fc__card w-fc__card--info w-fc__glass" role="dialog" data-nonmodal aria-label={name}>
       <h3>
         {name}
         {pill && <span className={`w-fc__st ${pill.c}`}>{pill.t}</span>}
