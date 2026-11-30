@@ -1,6 +1,7 @@
 # Math World realtime server + kho model.
 #  • realtime: WebSocket (LAN: ws://<máy>:2567).
-#  • assets: nginx phục vụ ./assets (VRM / GLB nặng, không nằm trong git).
+#  • assets: nginx phục vụ ./assets (VRM / GLB nặng, không nằm trong git) — CHỈ ĐỌC; riêng ./assets/u/faces (ảnh thẻ mặt
+#    người chơi tự tải) do realtime ghi (mount ghi thư mục con đó vào /app/faces).
 #  • tunnel-named (profile "named"): Cloudflare named tunnel — token trong .env (TUNNEL_TOKEN, không commit);
 #    định tuyến trong cloudflared.yml: eclass-rt → http://realtime:2567, eclass-cdn → http://assets:80.
 #  • tunnel (profile "tunnel"): quick tunnel cũ (trycloudflare, URL đổi mỗi lần khởi động) — chỉ để thử.
@@ -11,8 +12,12 @@ services:
     ports:
       - "2567:2567"
     env_file: .env
+    environment:
+      # ảnh thẻ mặt tự tải (realtime/upload.mjs) — ghi vào ./assets/u/faces, nginx "assets" phục vụ /u/faces/*
+      - FACE_UPLOAD_DIR=/app/faces
     volumes:
       - ./data:/app/data
+      - ./assets/u/faces:/app/faces
   assets:
     image: nginx:1.27-alpine
     restart: unless-stopped

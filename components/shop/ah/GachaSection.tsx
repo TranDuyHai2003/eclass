@@ -6,6 +6,7 @@ import type { AvatarConfig } from "@/lib/game/avatar";
 import type { Rarity } from "@/lib/points/rarity";
 import { useGachaPull } from "@/components/game/useGachaPull";
 import { GachaCinematic } from "@/components/studio/effects";
+import { cutSrc } from "@/components/studio/CutArt";
 import { Confetti } from "@/components/points/Confetti";
 import { CoinBurst } from "@/components/game/CoinBurst";
 import { play } from "@/lib/sound";
@@ -69,8 +70,8 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
                   <span key={l} aria-hidden className="ah-mote" style={{ left: `${l}%`, animationDelay: `${d}s`, background: id === "xu" ? "#fde68a" : "#ddd6fe" }} />
                 ))}
                 <span className={`ah-chest-wob relative ${busy && g.chest === id ? "ah-chest-open" : ""}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- tranh rương tách nền (public/studio/cut), ảnh tĩnh nhỏ */}
-                  <img src={`/studio/cut/chest-${id}.webp`} alt="" draggable={false} className="v2-float cx-chest relative h-[170px] w-[170px] object-contain" />
+                  {/* eslint-disable-next-line @next/next/no-img-element -- tranh rương tách nền (public/world/studio/cut), ảnh tĩnh nhỏ */}
+                  <img src={cutSrc(`chest-${id}`)} alt="" draggable={false} className="v2-float cx-chest relative h-[170px] w-[170px] object-contain" />
                 </span>
               </div>
               {/* Tỉ lệ: ô màu theo độ hiếm */}

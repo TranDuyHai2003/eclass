@@ -150,6 +150,16 @@ export function validFace(v: unknown): number | null | undefined {
   if (v === null || v === undefined) return null;
   return faceDecode(v) ? (v as number) : undefined;
 }
+/**
+ * Ảnh thẻ mặt tự tải ĐÃ DUYỆT (docs/ai-reviews/cdn-assets/PLAN.md): qua mạng chỉ có MÃ MỜ = tên file ngẫu nhiên trên CDN 99
+ * (22 ký tự base64url + đuôi ảnh). Server realtime chỉ lấy mã từ vé đã ký của web app (claim "fp" — web chỉ ký khi ảnh mới nhất
+ * của người đó đã duyệt), KHÔNG nhận mã từ client; client ghép URL = gốc CDN + "/u/faces/" + mã hợp lệ (không bao giờ URL tuỳ ý).
+ */
+export const FACE_PHOTO_RE = /^[A-Za-z0-9_-]{22}\.(webp|png|jpg)$/;
+/** mã ảnh thẻ mặt hợp lệ → chính nó; rác / thiếu → null */
+export function validFacePhoto(v: unknown): string | null {
+  return typeof v === "string" && FACE_PHOTO_RE.test(v) ? v : null;
+}
 
 // ───────────── Kéo bạn ("yank") ─────────────
 export type YankWhy = "self" | "gone" | "party" | "room" | "off" | "down" | "far" | "cd" | "busy" | "rate";

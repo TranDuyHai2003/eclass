@@ -1,13 +1,15 @@
 import { cn } from "@/lib/utils";
+import { worldAsset } from "@/lib/world/avatars";
 
 /**
- * Ảnh vật phẩm từ canvas thiết kế của thầy (GĐ9): 2 sprite trong public/studio.
+ * Ảnh vật phẩm từ canvas thiết kế của thầy (GĐ9): 2 sprite trong public/world/studio.
  * - items.webp: 8 cột × 4 hàng, ô 83:68 — hàng 0 mẫu nhân vật, 1 thú cưng, 2 khung viền, 3 hiệu ứng
  * - backgrounds.webp: 3 cột × 2 hàng, ô 112:62 — hình nền
  * Món không có trong sprite (mèo cũ, khung/nền cũ, danh hiệu…) vẫn vẽ bằng SVG.
  */
-export const SPRITE_ITEMS = "/studio/items.webp";
-export const SPRITE_BGS = "/studio/backgrounds.webp";
+/** đường dẫn trong kho tài sản game (public/world → CDN 99) — dùng qua worldAsset() lúc vẽ */
+export const SPRITE_ITEMS = "studio/items.webp";
+export const SPRITE_BGS = "studio/backgrounds.webp";
 
 type Pos = { sheet: "items" | "bgs"; col: number; row: number };
 
@@ -64,7 +66,7 @@ export function spriteStyle(id: string): React.CSSProperties | undefined {
   if (!p) return undefined;
   const [cols, rows] = p.sheet === "items" ? [8, 4] : [3, 2];
   return {
-    backgroundImage: `url(${p.sheet === "items" ? SPRITE_ITEMS : SPRITE_BGS})`,
+    backgroundImage: `url(${worldAsset(p.sheet === "items" ? SPRITE_ITEMS : SPRITE_BGS)})`,
     backgroundSize: `${cols * 100}% ${rows * 100}%`,
     backgroundPosition: `${((p.col / (cols - 1)) * 100).toFixed(4)}% ${((p.row / (rows - 1)) * 100).toFixed(4)}%`,
     backgroundRepeat: "no-repeat",
@@ -86,7 +88,7 @@ export function frameSpriteStyle(id: string, _size?: number): React.CSSPropertie
   // điện thoại (~200px) hiện lẫn ô bên cạnh — khung "lệch", có góc trắng / nền tối / tai mèo của khung khác
   const W = 1096, H = 448, C = 112;
   return {
-    backgroundImage: `url(${SPRITE_ITEMS})`,
+    backgroundImage: `url(${worldAsset(SPRITE_ITEMS)})`,
     backgroundSize: `${((W / C) * 100).toFixed(4)}% ${((H / C) * 100).toFixed(4)}%`,
     backgroundPosition: `${(((p.col * 137 + 12.5) / (W - C)) * 100).toFixed(4)}% ${((224 / (H - C)) * 100).toFixed(4)}%`,
     backgroundRepeat: "no-repeat",
@@ -95,7 +97,7 @@ export function frameSpriteStyle(id: string, _size?: number): React.CSSPropertie
 
 /* ============================== Sprite Tiệm quà (8 cột × 5 hàng, ô vuông) ============================== */
 
-export const SPRITE_SHOP = "/studio/shop.webp";
+export const SPRITE_SHOP = "studio/shop.webp";
 
 /** Ô ảnh tiệm của từng món trang trí/thú cưng (theo canvas Tiệm quà) */
 const SHOP_ITEM: Record<string, number> = {
@@ -141,7 +143,7 @@ export function ShopArt({ index, className, style }: { index: number; className?
       role="presentation"
       className={cn("block aspect-square", className)}
       style={{
-        backgroundImage: `url(${SPRITE_SHOP})`,
+        backgroundImage: `url(${worldAsset(SPRITE_SHOP)})`,
         backgroundSize: "800% 500%",
         backgroundPosition: `${((col / 7) * 100).toFixed(4)}% ${((row / 4) * 100).toFixed(4)}%`,
         backgroundRepeat: "no-repeat",
@@ -156,7 +158,7 @@ export function ShopArt({ index, className, style }: { index: number; className?
 /** Khuôn mặt nhân vật mẫu cắt từ sprite đồ vật — đúng công thức canvas (phóng 1,5× ô, lấy phần đầu) */
 export function faceStyle(presetIdx: number, row = 0): React.CSSProperties {
   return {
-    backgroundImage: `url(${SPRITE_ITEMS})`,
+    backgroundImage: `url(${worldAsset(SPRITE_ITEMS)})`,
     backgroundRepeat: "no-repeat",
     backgroundSize: "1200% 491.6%",
     backgroundPosition: `${(((1.5 * presetIdx + 0.25) / 11) * 100).toFixed(3)}% ${(((row * 1.229 + 0.02) / 3.916) * 100).toFixed(3)}%`,
@@ -165,7 +167,7 @@ export function faceStyle(presetIdx: number, row = 0): React.CSSProperties {
 
 /* ============================== Sprite "Tiệm quà v2" (canvas Adorable Home: 8 cột × 5 hàng, nền trong) ============================== */
 
-export const SPRITE_V2 = "/studio/shop-v2.webp";
+export const SPRITE_V2 = "studio/shop-v2.webp";
 
 /**
  * Ô ảnh v2 của món có tranh tương ứng trong canvas (bảng tên); món khác dùng ảnh cũ.
@@ -208,7 +210,7 @@ export function rewardArtV2(title: string, kind: "PHYSICAL" | "VIRTUAL") {
 
 export function v2Style(index: number): React.CSSProperties {
   return {
-    backgroundImage: `url(${SPRITE_V2})`,
+    backgroundImage: `url(${worldAsset(SPRITE_V2)})`,
     backgroundSize: "800% 500%",
     backgroundRepeat: "no-repeat",
     backgroundPosition: `${(((index % 8) / 7) * 100).toFixed(4)}% ${((Math.floor(index / 8) / 4) * 100).toFixed(4)}%`,

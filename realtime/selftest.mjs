@@ -15,6 +15,9 @@
 //   Tơ nhện / thẻ mặt / kéo bạn (face-grapple): features, gr chỉ tới cùng phòng (rác / quá xa / móc người ngoài tổ bị bỏ, giới hạn
 //   tần suất, thả dây), mã thẻ mặt (hợp lệ / rác, join + face + joined.peers, null = tắt), yank (ngoài tổ, chính mình, xa, tắt cho
 //   kéo, được, hồi chiêu, dồn dập), dây móc vào bạn cùng tổ
+//   Ảnh thẻ mặt tự tải (realtime/upload.mjs, docs/ai-reviews/cdn-assets/PLAN.md): PUT có chữ ký → file tên ngẫu nhiên trong
+//   FACE_UPLOAD_DIR, phát lại / sai chữ ký / hết hạn / sai băm / không phải ảnh / quá cỡ bị từ chối; claim "fp" trong vé → hồ sơ
+//   peer có fp chỉ khi xin ph: 1 (khách ẩn danh / tin client tự gửi fp không có tác dụng); thu hồi → peer mất fp; DELETE xoá file
 //   Nhà máy co-op (factory): lập / vào phòng bằng mã, hai người cùng ô, gửi lại trước / sau biên nhận, dup, công cụ ngoài màn, tần suất,
 //   bản sao = digest máy chủ, vào giữa chừng, nối lại chỉ tick đã lỡ, chấm chính thức (phòng màn 1 + solo màn 4), băng thông lúc yên,
 //   kill -9 giữa phiên → khởi động lại cùng DATA → phục hồi từ nhật ký (epoch + 1, công trình đã báo còn, gửi lại = biên nhận cũ)
@@ -22,7 +25,7 @@ import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 import { mkdtempSync, writeFileSync, readFileSync, existsSync, unlinkSync } from "node:fs";
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -34,7 +37,7 @@ const DATA = mkdtempSync(join(tmpdir(), "rt-"));
 writeFileSync(join(DATA, "chat-words.json"), JSON.stringify({ sub: ["zork"], tok: ["blarg"] }));
 const SECRET = "selftest-secret";
 const srv = spawn(process.execPath, [join(HERE, "server.mjs")], {
-  env: { ...process.env, PORT: String(PORT), ALLOW_ANON: "1", ALLOW_ANON_CHAT: "", CHAT_ENABLED: "1", WORLD_RT_SECRET: SECRET, DATA_DIR: DATA },
+  env: { ...process.env, PORT: String(PORT), ALLOW_ANON: "1", ALLOW_ANON_CHAT: "", CHAT_ENABLED: "1", WORLD_RT_SECRET: SECRET, DATA_DIR: DATA, FACE_UPLOAD_DIR: join(DATA, "faces") },
   stdio: "inherit",
 });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -621,6 +624,81 @@ check(g1.of("peer").filter((m) => m.id === idOf(g5)).pop()?.face === undefined, 
 gsend(g1, { t: "face", f: null });
 await sleep(150);
 check(g2.of("peer").pop()?.id === j1 && !("face" in g2.of("peer").pop()), "face: null = tắt thẻ → peer không có face");
+// ───── Ảnh thẻ mặt tự tải: upload.mjs (HTTP, chữ ký HMAC) + claim "fp" trong vé ─────
+{
+  const fsig = (op, subject, exp, nonce, sha = "") => createHmac("sha256", SECRET).update([op, subject, String(exp), nonce, sha].join("\n")).digest("base64url");
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(80, 7)]);
+  const hdr = (uid, body, o = {}) => {
+    const exp = o.exp ?? Date.now() + 60000;
+    const nonce = o.nonce ?? randomBytes(18).toString("base64url");
+    const sh = o.sha ?? createHash("sha256").update(body).digest("hex");
+    return { "x-face-uid": uid, "x-face-exp": String(exp), "x-face-nonce": nonce, "x-face-sha256": sh, "x-face-sig": o.sig ?? fsig("face-put", uid, exp, nonce, sh) };
+  };
+  const put = (body, h) => fetch(`http://127.0.0.1:${PORT}/upload/face`, { method: "PUT", body, headers: h });
+  const fixed = hdr("u1", png);
+  let r = await put(png, fixed);
+  const up = await r.json();
+  check(r.status === 200 && /^[A-Za-z0-9_-]{22}\.png$/.test(up.id ?? "") && existsSync(join(DATA, "faces", up.id)), `upload: PUT có chữ ký → ${r.status} ${up.id}`);
+  r = await put(png, fixed);
+  check(r.status === 401 && (await r.json()).error === "replay", "upload: gửi lại đúng yêu cầu cũ (cùng nonce) → replay");
+  r = await put(png, { ...hdr("u1", png), "x-face-sig": fsig("face-put", "u2", Date.now() + 60000, "x".repeat(24)) });
+  check(r.status === 401, "upload: chữ ký sai → 401");
+  r = await put(png, hdr("u1", png, { exp: Date.now() - 1000 }));
+  check(r.status === 401 && (await r.json()).error === "expired", "upload: hết hạn → expired");
+  r = await put(png, hdr("u1", png, { exp: Date.now() + 3600000 }));
+  check(r.status === 401 && (await r.json()).error === "expired", "upload: hạn quá xa (> 5 phút) → từ chối");
+  r = await put(png, hdr("u1", png, { sha: "0".repeat(64) }));
+  check(r.status === 400 && (await r.json()).error === "hash", "upload: băm SHA-256 không khớp thân → hash");
+  const html = Buffer.from("<html><script>alert(1)</script></html>");
+  r = await put(html, hdr("u1", html));
+  check(r.status === 415, "upload: không phải ảnh (magic bytes) → 415");
+  const big = Buffer.concat([png, Buffer.alloc(600 * 1024)]);
+  r = await put(big, hdr("u1", big));
+  check(r.status === 413, "upload: > 512 KB → 413");
+  const up2 = await (await put(png, hdr("u1", png))).json();
+  check(up2.id && up2.id !== up.id, "upload: cùng nội dung → tên mới (không ghi đè)");
+  // claim fp trong vé đã ký → hồ sơ peer
+  const signFp = (uid, name, fp) => {
+    const body = Buffer.from(JSON.stringify({ uid, name, demo: false, fp, exp: Date.now() + 600000 })).toString("base64url");
+    return `${body}.${createHmac("sha256", SECRET).update(body).digest("base64url")}`;
+  };
+  const p1 = await cclient(signFp("d0000000-0000-0000-0000-0000000000f1", "Ảnh", up.id), "valley", [0, 0, 0]);
+  const p2 = await cclient("anon:d0000000-0000-0000-0000-0000000000f2", "valley", [3, 0, 0]);
+  const p3 = await cclient("anon:d0000000-0000-0000-0000-0000000000f3", "valley", [6, 0, 0]);
+  const [i1, i3] = [idOf(p1), idOf(p3)];
+  const lastPeer = (c, id) => c.of("peer").filter((m) => m.id === id).pop();
+  gsend(p1, { t: "face", f: 37, ph: 1 });
+  await sleep(200);
+  check(lastPeer(p2, i1)?.fp === up.id && lastPeer(p2, i1)?.face === 37, `fp: vé có ảnh đã duyệt + ph: 1 → peer có fp: ${JSON.stringify(lastPeer(p2, i1))}`);
+  gsend(p3, { t: "face", f: 12, ph: 1, fp: up2.id });
+  await sleep(200);
+  check(lastPeer(p2, i3)?.face === 12 && !("fp" in lastPeer(p2, i3)), "fp: khách không có claim (tự gửi fp / ph) → không có fp");
+  gsend(p1, { t: "face", f: 37 });
+  await sleep(200);
+  check(lastPeer(p2, i1)?.face === 37 && !("fp" in lastPeer(p2, i1)), "fp: thôi xin ảnh (không ph) → peer mất fp, còn mẫu chibi");
+  gsend(p1, { t: "face", f: 37, ph: 1 });
+  await sleep(200);
+  const late = await cclient("anon:d0000000-0000-0000-0000-0000000000f4", "valley", [9, 0, 0]);
+  check(late.of("joined").pop()?.peers?.find((x) => x.id === i1)?.fp === up.id, "fp: người vào sau nhận fp trong joined.peers");
+  const sigH = (op, id, o = {}) => {
+    const exp = Date.now() + 60000;
+    const nonce = randomBytes(18).toString("base64url");
+    return { "x-face-exp": String(exp), "x-face-nonce": nonce, "x-face-sig": o.sig ?? fsig(op, id, exp, nonce) };
+  };
+  r = await fetch(`http://127.0.0.1:${PORT}/upload/face/${up.id}/revoke`, { method: "POST", headers: sigH("face-revoke", up.id, { sig: "x" }) });
+  check(r.status === 401, "revoke: chữ ký sai → 401");
+  r = await fetch(`http://127.0.0.1:${PORT}/upload/face/${up.id}/revoke`, { method: "POST", headers: sigH("face-revoke", up.id) });
+  await sleep(200);
+  check(r.status === 200 && !("fp" in lastPeer(p2, i1)) && lastPeer(p2, i1)?.face === 37, "revoke: thu hồi → cả phòng nhận peer không còn fp");
+  gsend(p1, { t: "face", f: 38, ph: 1 });
+  await sleep(200);
+  check(lastPeer(p2, i1)?.face === 38 && !("fp" in lastPeer(p2, i1)), "revoke: xin lại ph: 1 sau thu hồi → vẫn không có fp (claim đã xoá)");
+  r = await fetch(`http://127.0.0.1:${PORT}/upload/face/${up2.id}`, { method: "DELETE", headers: sigH("face-del", up2.id) });
+  check(r.status === 200 && !existsSync(join(DATA, "faces", up2.id)), "DELETE có chữ ký → xoá file");
+  r = await fetch(`http://127.0.0.1:${PORT}/upload/face/..%2F..%2Fdata.json`, { method: "DELETE", headers: sigH("face-del", "../../data.json") });
+  check(r.status === 404, "DELETE: mã không đúng mẫu (thử thoát thư mục) → 404");
+  for (const c of [p1, p2, p3, late]) c.ws.close();
+}
 // kéo bạn: chỉ bạn cùng tổ
 gsend(g1, { t: "yank", id: j2 });
 await sleep(150);

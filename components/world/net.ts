@@ -7,7 +7,7 @@ import { useWorld } from "./store";
 import { BLOCKS, setBlock } from "@/lib/world/voxels";
 import { CHUNK } from "@/lib/world/terrain";
 import { expandForge, forgePivot, validForge, type ForgeOp } from "@/lib/world/matrixForge";
-import { parseGrRelay, validFace, type GrMsg } from "@/lib/world/coopNet";
+import { parseGrRelay, validFace, validFacePhoto, type GrMsg } from "@/lib/world/coopNet";
 
 export interface PeerSnap {
   at: number;
@@ -35,6 +35,8 @@ export interface Peer {
   snaps: PeerSnap[];
   /** mã thẻ mặt (lib/world/coopNet.ts — số nhỏ, không phải ảnh); null = không hiện */
   face: number | null;
+  /** mã ảnh thẻ mặt tự tải ĐÃ DUYỆT (server lấy từ vé của người đó; mẫu tên chặt) — null = dùng mẫu chibi */
+  fp: string | null;
   /** dây tơ nhện gần đây (≤ 4 tin, mới nhất cuối) */
   gr: PeerGr[];
 }
@@ -129,8 +131,10 @@ function sendJoin(sock: WebSocket) {
   const s = useWorld.getState();
   // thẻ mặt: chỉ gửi mã số nhỏ, và chỉ khi server có tính năng "face" (server cũ: không gửi trường lạ)
   const face = features.has("face") ? (faceFn?.() ?? null) : null;
+  // ph: 1 = xin hiện ảnh tự tải đã duyệt (server tự lấy mã từ vé — client không gửi mã / URL)
+  const ph = face != null && facePhFn?.() ? { ph: 1 } : {};
   if (realm === "vault" && !vaultCode) sock.send(JSON.stringify({ t: "leave" }));
-  else sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(face != null ? { face } : {}), ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}) }));
+  else sock.send(JSON.stringify({ t: "join", realm, avatar: s.avatar, name: s.playerName, ...(face != null ? { face, ...ph } : {}), ...(realm === "vault" ? { code: vaultCode } : {}), ...(realm === "expanse" ? { sub: true } : {}) }));
 }
 /**
  * G6 — Vùng Kỳ quan: đăng ký khối đã sửa theo cột chunk (9 × 9 quanh người chơi). Server gửi ảnh chụp các cột mới ("chunks")
@@ -257,11 +261,14 @@ export function netParty(m: { op: string; id?: string }): boolean {
  * Mã thẻ mặt: player/faceNet.ts đăng ký (gửi kèm "join" + tin "face" khi đổi). Kéo bạn: grapple/yank.ts đăng ký (yanked / yankRes).
  */
 let faceFn: (() => number | null) | null = null;
-export function setNetFace(fn: typeof faceFn) {
+/** đang chọn "Ảnh của em" và có ảnh → xin server hiện ảnh đã duyệt (player/faceNet.ts) */
+let facePhFn: (() => boolean) | null = null;
+export function setNetFace(fn: typeof faceFn, ph?: typeof facePhFn) {
   faceFn = fn;
+  facePhFn = ph ?? null;
 }
-export function netFace(f: number | null) {
-  if (ws?.readyState === 1 && features.has("face") && roomKey) ws.send(JSON.stringify({ t: "face", f }));
+export function netFace(f: number | null, ph = false) {
+  if (ws?.readyState === 1 && features.has("face") && roomKey) ws.send(JSON.stringify({ t: "face", f, ...(f != null && ph ? { ph: 1 } : {}) }));
 }
 /** dây của mình: {a} = bắn / móc điểm, {m} = móc vào bạn cùng tổ, {} = thả */
 export function netGr(g: { a: [number, number, number] } | { m: string } | Record<string, never>): boolean {
@@ -343,7 +350,7 @@ function open() {
     } else if (m.t === "joined") {
       roomKey = typeof m.room === "string" ? m.room : "";
       peers.clear();
-      for (const p of (m.peers as { id: string; name: string; avatar: string; face?: unknown }[]) ?? []) if (p.id !== selfId) peers.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, snaps: [], face: validFace(p.face) ?? null, gr: [] });
+      for (const p of (m.peers as { id: string; name: string; avatar: string; face?: unknown; fp?: unknown }[]) ?? []) if (p.id !== selfId) peers.set(p.id, { id: p.id, name: p.name, avatar: p.avatar, snaps: [], face: validFace(p.face) ?? null, fp: validFacePhoto(p.fp), gr: [] });
       for (const [x, y, z, id] of (m.edits as number[][]) ?? []) setBlock(x, y, z, id, true);
       // kết nối / phòng mới: server chưa giữ đăng ký nào → gửi lại từ đầu ở nhịp gửi kế tiếp
       sub.sent = new Set();
@@ -363,8 +370,9 @@ function open() {
       const old = peers.get(m.id as string);
       // "peer" luôn mang cả hồ sơ: không có face = không hiện thẻ mặt (server cũ không bao giờ gửi face)
       const face = validFace(m.face) ?? null;
-      if (old) Object.assign(old, { name: m.name as string, avatar: m.avatar as string, face });
-      else peers.set(m.id as string, { id: m.id as string, name: m.name as string, avatar: m.avatar as string, snaps: [], face, gr: [] });
+      const fp = validFacePhoto(m.fp);
+      if (old) Object.assign(old, { name: m.name as string, avatar: m.avatar as string, face, fp });
+      else peers.set(m.id as string, { id: m.id as string, name: m.name as string, avatar: m.avatar as string, snaps: [], face, fp, gr: [] });
       emit();
     } else if (m.t === "left") {
       peers.delete(m.id as string);
@@ -391,7 +399,7 @@ function open() {
         if (id === selfId) continue;
         let p = peers.get(id);
         if (!p) {
-          p = { id, name: name || "…", avatar: avatar || "", snaps: [], face: null, gr: [] };
+          p = { id, name: name || "…", avatar: avatar || "", snaps: [], face: null, fp: null, gr: [] };
           peers.set(id, p);
           changed = true;
         } else if ((name && p.name !== name) || (avatar && p.avatar !== avatar)) {

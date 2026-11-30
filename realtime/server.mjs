@@ -21,7 +21,9 @@
  * - Tơ nhện / thẻ mặt / kéo bạn (docs/ai-reviews/face-grapple/PLAN.md, luật chung realtime/coopnet.mjs ← lib/world/coopNet.ts):
  *   features "grapple" | "face" | "yank". gr {a:[x,y,z]} (bắn / móc) | {m:id} (móc vào bạn cùng tổ) | {} (thả) → gr {id, …} cho
  *   CÙNG PHÒNG (≤ 4 tin / s, điểm bám ≤ 60 m quanh người bắn, số hữu hạn). Thẻ mặt = MÃ SỐ NHỎ (không ảnh / URL): join {face} /
- *   face {f} → hồ sơ (peer / joined.peers có trường face). yank {id} → kiểm cùng tổ, cùng phòng + khu, ≤ 34 m, người kia cho phép
+ *   face {f} → hồ sơ (peer / joined.peers có trường face). Ảnh thẻ mặt tự tải ĐÃ DUYỆT: client chỉ gửi cờ ph: 1, server chép mã
+ *   từ claim "fp" của vé (web ký) vào hồ sơ (peer {…, fp}); PUT / DELETE / thu hồi ảnh qua HTTP /upload/face* (realtime/upload.mjs,
+ *   docs/ai-reviews/cdn-assets/PLAN.md). yank {id} → kiểm cùng tổ, cùng phòng + khu, ≤ 34 m, người kia cho phép
  *   (yankPref {on}), không gục, hồi 4 s (người kéo) / 3 s (người bị kéo) → yanked {by, name, x, y, z} cho người bị kéo, yankRes.
  * - Nhà máy co-op (docs/ai-reviews/factory-map/PLAN.md "Giai đoạn 1 — co-op, lưu, blueprint"; realtime/factoryhost.mjs + realtime/factory.mjs
  *   sinh từ lib/world/factory/*.ts): feature "factory"; tin fj / fl / fc / fp / fr / fg / fgs → phòng authoritative 20 tick/s, nhật ký +
@@ -61,7 +63,8 @@ import { newRun, seatJoin, seatLeave, tickRun, actRun, packRun, validCode, makeC
 import { validForge, expandForge, forgePivot } from "./forge.mjs";
 import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossrelay.mjs";
 import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
-import { COOP, coopTake, validGr, grNear, validFace, validYank, yankCheck } from "./coopnet.mjs";
+import { COOP, coopTake, validGr, grNear, validFace, validFacePhoto, validYank, yankCheck } from "./coopnet.mjs";
+import { createFaceUpload } from "./upload.mjs";
 import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
 import { createFactoryHost } from "./factoryhost.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
@@ -125,7 +128,8 @@ function verify(token) {
   try {
     const p = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
     if (!p.uid || typeof p.exp !== "number" || p.exp < Date.now()) return null;
-    return { uid: String(p.uid), name: String(p.name || "Player").slice(0, 24), demo: !!p.demo, anon: false };
+    // fp: ảnh thẻ mặt ĐÃ DUYỆT (web chỉ ký khi đã duyệt) — mã mờ, kiểm mẫu chặt
+    return { uid: String(p.uid), name: String(p.name || "Player").slice(0, 24), demo: !!p.demo, anon: false, fp: validFacePhoto(p.fp) };
   } catch {
     return null;
   }
@@ -238,10 +242,14 @@ function cleanName(raw) {
   const s = raw.normalize("NFC").replace(/\s+/g, " ").replace(/[^\p{L}\p{M}\p{N} ._'-]/gu, "").replace(/ +/g, " ").trim();
   return Array.from(s).slice(0, 24).join("").trim();
 }
-/** hồ sơ hiện cho người khác: tên, nhân vật 3D, mã thẻ mặt (số nhỏ đã kiểm — không có thì bỏ trường) */
-function profileOf(name, m) {
+/**
+ * hồ sơ hiện cho người khác: tên, nhân vật 3D, mã thẻ mặt (số nhỏ đã kiểm — không có thì bỏ trường), ảnh thẻ mặt "fp" = mã
+ * ảnh ĐÃ DUYỆT lấy từ VÉ của chính người đó (không bao giờ từ tin client), chỉ khi client xin dùng ảnh (ph: 1) và đang bật thẻ.
+ */
+function profileOf(name, m, user) {
   const face = validFace(m.face) ?? null;
-  return { name, avatar: String(m.avatar || "").slice(0, 32), ...(face != null ? { face } : {}) };
+  const fp = face != null && m.ph === 1 && user?.fp ? user.fp : null;
+  return { name, avatar: String(m.avatar || "").slice(0, 32), ...(face != null ? { face } : {}), ...(fp ? { fp } : {}) };
 }
 function broadcast(room, msg, except) {
   const s = JSON.stringify(msg);
@@ -525,12 +533,30 @@ function onGr(ws, m) {
 /** đổi thẻ mặt (mã số nhỏ): đổi thật → phát hồ sơ mới cho cả phòng */
 function onFace(ws, m) {
   const f = validFace(m.f);
-  if (f === undefined || (ws.profile.face ?? null) === f) return;
+  if (f === undefined) return;
+  // ảnh đã duyệt: chỉ từ vé (ws.user.fp), client chỉ bật / tắt (ph: 1)
+  const fp = f !== null && m.ph === 1 && ws.user?.fp ? ws.user.fp : null;
+  if ((ws.profile.face ?? null) === f && (ws.profile.fp ?? null) === fp) return;
   if (!coopTake(ws.faceBudget, Date.now(), COOP.FACE_RATE, COOP.FACE_BURST)) return;
   if (f === null) delete ws.profile.face;
   else ws.profile.face = f;
+  if (fp) ws.profile.fp = fp;
+  else delete ws.profile.fp;
   broadcast(ws.room, { t: "peer", id: ws.id, ...ws.profile });
 }
+/** ảnh thẻ mặt bị thu hồi (báo cáo / từ chối / thay — web gọi /upload/face/<id>/revoke | DELETE): gỡ ngay khỏi người đang chơi */
+function revokeFacePhoto(id) {
+  for (const ws of conns.values()) {
+    if (ws.user?.fp !== id) continue;
+    ws.user.fp = null;
+    if (ws.profile?.fp === id) {
+      delete ws.profile.fp;
+      if (ws.room) broadcast(ws.room, { t: "peer", id: ws.id, ...ws.profile });
+    }
+  }
+}
+/** PUT ảnh thẻ mặt từ web app (realtime/upload.mjs): thư mục ghi được FACE_UPLOAD_DIR (compose: ./assets/u/faces) */
+const faceUpload = createFaceUpload({ secret: SECRET, dir: process.env.FACE_UPLOAD_DIR || "", onRevoke: revokeFacePhoto });
 /** kéo bạn cùng tổ về phía mình: server quyết (cùng tổ / phòng / khu, tầm, cho phép, hồi chiêu), người bị kéo tự áp chuyển động */
 function onYank(ws, m) {
   const v = validYank(m);
@@ -587,6 +613,7 @@ for (const sig of ["SIGTERM", "SIGINT"])
 
 // ───────────── HTTP (kiểm tra sức khoẻ) + WebSocket ─────────────
 const http = createServer((req, res) => {
+  if (faceUpload(req, res)) return;
   if (req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health() }));
@@ -666,7 +693,7 @@ wss.on("connection", (ws) => {
       r.clients.add(ws);
       party.at = now;
       party.last = "";
-      ws.profile = profileOf(name, m);
+      ws.profile = profileOf(name, m, ws.user);
       ws.vaultBudget = { tokens: 20, at: now };
       ws.place = "vault";
       send(ws, { t: "joined", room: r.key, peers: [...r.clients].filter((c) => c !== ws && c.state).map((c) => ({ id: c.id, ...c.profile, s: c.state })), edits: [] });
@@ -706,7 +733,7 @@ wss.on("connection", (ws) => {
       const r = pickRoom(m.realm, ws);
       ws.room = r;
       r.clients.add(ws);
-      ws.profile = profileOf(cleanName(m.name) || ws.user.name, m);
+      ws.profile = profileOf(cleanName(m.name) || ws.user.name, m, ws.user);
       // G6: client mới gửi sub: true → nhận khối theo cột chunk đăng ký ("sub" / "chunks"); client cũ nhận toàn bộ như trước
       ws.subs = r.realm === "expanse" && m.sub === true ? new Set() : null;
       ws.subBudget = { tokens: 8, at: Date.now() };

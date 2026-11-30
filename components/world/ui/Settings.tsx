@@ -13,7 +13,7 @@ import { Accessibility, BookOpen, Camera, Captions, CaptionsOff, Gamepad2, Gradu
 import { useWorld } from "../store";
 import { applyPreset, autoLowered, setGfx, useGfx, type Gfx } from "../gfx";
 import { GFX_COST, PRESET_IDS, type PresetId } from "@/lib/world/gfxPresets";
-import { LIMITS, keyOf, type FaceSpot } from "@/lib/world/prefs";
+import { LIMITS, keyOf, type FaceSpot, type FaceSrc } from "@/lib/world/prefs";
 import { REBINDS, bindKey, bindLabel, codeLabel, resetKey } from "@/lib/world/keymap";
 import { GLYPH, PAD_BINDS } from "@/lib/world/gamepad";
 import { tr } from "@/lib/world/i18n";
@@ -28,6 +28,8 @@ import { getVol, onAudioChange, setVol, soundOn } from "../audio/engine";
 import { reduceMotion, setReduceMotion } from "../scene/siren/SirenGravity";
 import { setSirenVolume, sirenVolume } from "../scene/siren/sirenSynth";
 import { NameField } from "./NameField";
+import { FacePhotoReports, FacePhotoRow } from "./FacePhotoPanel";
+import { useFacePhoto } from "../player/faceConfig";
 import { Credit } from "./Credit";
 import { setChatOn, unmuteAll, useSocial } from "../chat/social";
 import type { Lang } from "@/lib/world/i18n";
@@ -242,6 +244,7 @@ function MenuTab({ L }: { L: Tr }) {
 function DisplayTab({ L }: { L: Tr }) {
   const lang = useWorld((s) => s.lang);
   const p = usePrefs();
+  const photoOn = useFacePhoto((s) => s.enabled);
   const setLang = (l: Lang) => {
     useWorld.setState({ lang: l });
     try {
@@ -258,7 +261,12 @@ function DisplayTab({ L }: { L: Tr }) {
       {/* thẻ mặt: nhân vật chibi của mình dán lên nhân vật 3D (components/world/player/FacePlate.tsx) */}
       <Seg<FaceSpot> id="face" L={L} icon={Contact} label={L("Thẻ mặt", "Face card")} tip={L("Dán nhân vật chibi của em lên nhân vật 3D: che mặt kiểu mặt nạ giấy, trước ngực hoặc trên đầu. Ẩn khi ẩn chữ trên đầu.", "Show your chibi on your 3D character: as a paper mask, on the chest or above the head. Hidden with overhead text.")} value={p.face} options={[{ v: "off", label: L("Tắt", "Off") }, { v: "mask", label: L("Mặt", "Face") }, { v: "chest", label: L("Ngực", "Chest") }, { v: "above", label: L("Đầu", "Head") }]} onPick={(v) => setPrefs({ face: v })} />
       <Sw id="facePhoto" L={L} icon={Camera} label={L("Thẻ mặt khi chụp ảnh", "Face card in photos")} on={p.facePhoto} onClick={() => setPrefs({ facePhoto: !p.facePhoto })} />
-      <Sw id="faceOthers" L={L} icon={Users} label={L("Thẻ mặt của người khác", "Other players' face cards")} tip={L("Chỉ là nhân vật chibi vẽ sẵn của các bạn, không phải ảnh thật.", "Only their pre-drawn chibi characters, never real photos.")} on={p.faceOthers} onClick={() => setPrefs({ faceOthers: !p.faceOthers })} />
+      <Sw id="faceOthers" L={L} icon={Users} label={L("Thẻ mặt của người khác", "Other players' face cards")} tip={L("Nhân vật chibi vẽ sẵn của các bạn; ảnh tự tải chỉ hiện khi đã được thầy cô duyệt.", "Their pre-drawn chibi characters; uploaded photos only after a teacher approves them.")} on={p.faceOthers} onClick={() => setPrefs({ faceOthers: !p.faceOthers })} />
+      {/* ảnh thẻ mặt tự tải (CDN 99, có duyệt) — docs/ai-reviews/cdn-assets/PLAN.md */}
+      {photoOn && <Seg<FaceSrc> id="faceSrc" L={L} icon={Contact} label={L("Thẻ mặt hiện", "Face card shows")} tip={L("Ảnh của em: chỉ em thấy cho tới khi thầy cô duyệt; trước đó bạn bè thấy nhân vật chibi.", "Your photo: only you see it until a teacher approves; others see your chibi until then.")} value={p.faceSrc} options={[{ v: "chibi", label: "Chibi" }, { v: "photo", label: L("Ảnh của em", "My photo") }]} onPick={(v) => setPrefs({ faceSrc: v, ...(p.face === "off" ? { face: "mask" } : {}) })} />}
+      {photoOn && <Sw id="faceOthersImg" L={L} icon={Users} label={L("Ảnh tự tải của người khác", "Others' uploaded photos")} tip={L("Tắt: luôn thấy nhân vật chibi của các bạn thay cho ảnh.", "Off: always see their chibi instead of photos.")} on={p.faceOthersImg} onClick={() => setPrefs({ faceOthersImg: !p.faceOthersImg })} />}
+      <FacePhotoRow L={L} />
+      {photoOn && <FacePhotoReports L={L} />}
       <div className="w-c w-c--name">
         <NameField />
       </div>

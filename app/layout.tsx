@@ -7,6 +7,7 @@ import DemoBanner from "@/components/layout/DemoBanner";
 import { Providers } from "./providers";
 import AntiInspectLayout from "@/components/layout/AntiInspectLayout";
 import { WatchRouteTracker } from "@/components/layout/WatchRouteTracker";
+import { GameAssetBase } from "@/components/layout/GameAssetBase";
 import "./globals.css";
 import { isPointsEnabled } from "@/lib/points/config";
 import { auth } from "@/auth";
@@ -124,6 +125,8 @@ export default async function RootLayout({
         suppressHydrationWarning
         className={`${sansFont.variable} ${headingFont.variable} antialiased text-[15px] sm:text-base leading-relaxed`}
       >
+        {/* gốc CDN tài sản game — đặt trước mọi thành phần có tranh game (Header có ảnh chibi) */}
+        <GameAssetBase base={process.env.WORLD_HEAVY_ASSET_BASE || null} />
         {/* Phiên đăng nhập truyền từ server (Header đã gọi auth() — cùng request, có cache) → trình duyệt không phải gọi /api/auth/session */}
         <Providers pointsEnabled={isPointsEnabled()} session={await auth()}>
           <WatchRouteTracker />

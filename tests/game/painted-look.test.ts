@@ -118,11 +118,11 @@ describe("paintedLook — tô màu trên tranh mẫu", () => {
 });
 
 describe("Khuôn mặt (face)", () => {
-  test("mặt chỉ lấy từ mẫu có lộ mặt, ảnh mặt và mặt nạ tô màu có trong public/studio", () => {
+  test("mặt chỉ lấy từ mẫu có lộ mặt, ảnh mặt và mặt nạ tô màu có trong public/world/studio", () => {
     assert.ok(FACE_IDS.every((id) => PRESETS.some((p) => p.id === id)));
     assert.ok(!FACE_IDS.includes("preset-astro") && !FACE_IDS.includes("preset-knight"));
     for (const f of ["faces.webp", "faces-eyes.webp", "char-hair.webp", "char-eyes.webp", "char-heads.webp", "char-bodies.webp", "char-facemask.webp", "char-hairback.webp", "char-hairback-shade.webp"]) {
-      assert.ok(existsSync(path.join(process.cwd(), "public/studio", f)), f);
+      assert.ok(existsSync(path.join(process.cwd(), "public/world/studio", f)), f);
     }
   });
 
@@ -162,7 +162,7 @@ describe("Bộ phận mặt phối riêng (mắt / miệng / trang điểm)", ()
     assert.deepEqual([bad.eyeShape, bad.mouth, bad.faceDeco], [undefined, undefined, undefined]);
   });
 
-  test("mỗi lựa chọn có tên, id không trùng; mặt trơn có trong public/studio", () => {
+  test("mỗi lựa chọn có tên, id không trùng; mặt trơn có trong public/world/studio", () => {
     assert.ok(Object.values(FACE_PART_OPTIONS).flat().every((o) => !o.id.startsWith("preset-")), "không lấy bộ phận của mẫu");
     for (const [k, opts] of Object.entries(FACE_PART_OPTIONS)) {
       assert.ok(opts.length >= 6, k);
@@ -170,7 +170,7 @@ describe("Bộ phận mặt phối riêng (mắt / miệng / trang điểm)", ()
       assert.ok(opts.every((o) => o.name.length > 2), k);
     }
     for (const f of ["faces-blank.webp", "faces-skin.webp", "faces-blank-skin.webp", "char-skin.webp", "char-bodies-skin.webp", "characters-skin.webp"]) {
-      assert.ok(existsSync(path.join(process.cwd(), "public/studio", f)), f);
+      assert.ok(existsSync(path.join(process.cwd(), "public/world/studio", f)), f);
     }
     assert.ok(SKIN_TONES.every((t) => /^#[0-9a-f]{6}$/.test(t.v ?? "")), "màu da có mã màu");
   });

@@ -1,22 +1,23 @@
 import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
+import { worldAsset } from "@/lib/world/avatars";
 import { FACES, PRESETS, faceIndexOf, paintedLook } from "@/lib/game/presets";
 import { BODIES, BODY_H, EYE_GEO, HAIR_BACK, HAIR_BACK_TOP, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 
-const CHAR_STRIP = "/studio/characters.webp";
+const CHAR_STRIP = "studio/characters.webp";
 // Mặt nạ tóc / tròng mắt của tranh + mặt vẽ tay đã căn theo mắt SVG (scripts/studio/gen-face-assets.py)
-const CHAR_HAIR = "/studio/char-hair.webp";
-const CHAR_EYES = "/studio/char-eyes.webp";
+const CHAR_HAIR = "studio/char-hair.webp";
+const CHAR_EYES = "studio/char-eyes.webp";
 // Đầu rời (cắt ở cằm) + thân theo trang phục → thay đồ vẫn giữ đầu của nhân vật
-const CHAR_HEADS = "/studio/char-heads.webp";
-const CHAR_BODIES = "/studio/char-bodies.webp";
-const CHAR_FACEMASK = "/studio/char-facemask.webp"; // vùng da mặt của từng đầu (dán khuôn mặt đã chọn)
-const CHAR_BACK = "/studio/char-hairback.webp"; // tóc sau lưng (đuôi ngựa, tóc dài, búi, tóc dựng…), ô cao 272 + HAIR_BACK_TOP
-const CHAR_BACK_SHADE = "/studio/char-hairback-shade.webp";
+const CHAR_HEADS = "studio/char-heads.webp";
+const CHAR_BODIES = "studio/char-bodies.webp";
+const CHAR_FACEMASK = "studio/char-facemask.webp"; // vùng da mặt của từng đầu (dán khuôn mặt đã chọn)
+const CHAR_BACK = "studio/char-hairback.webp"; // tóc sau lưng (đuôi ngựa, tóc dài, búi, tóc dựng…), ô cao 272 + HAIR_BACK_TOP
+const CHAR_BACK_SHADE = "studio/char-hairback-shade.webp";
 // Vùng da + độ sáng (tô màu da riêng): tranh nguyên mẫu / đầu rời / thân
-const CHAR_SKIN_WHOLE = "/studio/characters-skin.webp";
-const CHAR_SKIN = "/studio/char-skin.webp";
-const CHAR_BODY_SKIN = "/studio/char-bodies-skin.webp";
+const CHAR_SKIN_WHOLE = "studio/characters-skin.webp";
+const CHAR_SKIN = "studio/char-skin.webp";
+const CHAR_BODY_SKIN = "studio/char-bodies-skin.webp";
 // Khung tranh cao thêm HAIR_BACK_TOP px phía trên đầu (búi, ngọn tóc dựng); cùng tỉ lệ 144/332, đáy vẫn ở y=138
 const PAINT_SCALE = 144 / 332;
 const PAINT_H = (272 + HAIR_BACK_TOP) * PAINT_SCALE;
@@ -147,15 +148,15 @@ export function Chibi({ config, size = 120, className, title, painted = true }: 
         >
           {look.body === null ? (
             <>
-              <image href={CHAR_STRIP} width="2656" height="272" />
-              {tone && <Tint id={`${uid}-sw`} href={CHAR_SKIN_WHOLE} x={look.index * 332} w={332} h={272} total={2656} fill={tone} />}
+              <image href={worldAsset(CHAR_STRIP)} width="2656" height="272" />
+              {tone && <Tint id={`${uid}-sw`} href={worldAsset(CHAR_SKIN_WHOLE)} x={look.index * 332} w={332} h={272} total={2656} fill={tone} />}
             </>
           ) : (
             <>
               {HAIR_BACK.includes(look.index) && (
                 <g data-hairback={look.index}>
-                  <image href={CHAR_BACK} y={-HAIR_BACK_TOP} width={MASK_W} height={272 + HAIR_BACK_TOP} />
-                  {look.hairColor && <Tint id={`${uid}-tb`} href={CHAR_BACK_SHADE} x={look.index * 332} y={-HAIR_BACK_TOP} w={332} h={272 + HAIR_BACK_TOP} total={MASK_W} fill={tintOf(look.hairColor, uid)} />}
+                  <image href={worldAsset(CHAR_BACK)} y={-HAIR_BACK_TOP} width={MASK_W} height={272 + HAIR_BACK_TOP} />
+                  {look.hairColor && <Tint id={`${uid}-tb`} href={worldAsset(CHAR_BACK_SHADE)} x={look.index * 332} y={-HAIR_BACK_TOP} w={332} h={272 + HAIR_BACK_TOP} total={MASK_W} fill={tintOf(look.hairColor, uid)} />}
                 </g>
               )}
               {/* thân dịch cho cổ khớp đường cằm của đầu; ô thân cao hơn để chân không hở đáy */}
@@ -165,16 +166,16 @@ export function Chibi({ config, size = 120, className, title, painted = true }: 
                 width="332" height={BODY_H} viewBox={`${look.body * 332} 0 332 ${BODY_H}`}
                 data-body={BODIES[look.body].outfit}
               >
-                <image href={CHAR_BODIES} width={BODIES.length * 332} height={BODY_H} />
-                {tone && <Tint id={`${uid}-sb`} href={CHAR_BODY_SKIN} x={look.body * 332} w={332} h={BODY_H} total={BODIES.length * 332} fill={tone} />}
+                <image href={worldAsset(CHAR_BODIES)} width={BODIES.length * 332} height={BODY_H} />
+                {tone && <Tint id={`${uid}-sb`} href={worldAsset(CHAR_BODY_SKIN)} x={look.body * 332} w={332} h={BODY_H} total={BODIES.length * 332} fill={tone} />}
               </svg>
-              <image href={CHAR_HEADS} width={MASK_W} height="272" />
-              {tone && <Tint id={`${uid}-sh`} href={CHAR_SKIN} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tone} />}
+              <image href={worldAsset(CHAR_HEADS)} width={MASK_W} height="272" />
+              {tone && <Tint id={`${uid}-sh`} href={worldAsset(CHAR_SKIN)} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tone} />}
             </>
           )}
           {look.face !== null && <PaintedFaceSwap uid={uid} cell={look.index} face={look.face} config={config} />}
-          {look.hairColor && <Tint id={`${uid}-th`} href={CHAR_HAIR} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tintOf(look.hairColor, uid)} />}
-          {look.eyes && look.face === null && <Tint id={`${uid}-te`} href={CHAR_EYES} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tintOf(look.eyes, uid)} />}
+          {look.hairColor && <Tint id={`${uid}-th`} href={worldAsset(CHAR_HAIR)} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tintOf(look.hairColor, uid)} />}
+          {look.eyes && look.face === null && <Tint id={`${uid}-te`} href={worldAsset(CHAR_EYES)} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tintOf(look.eyes, uid)} />}
           {look.acc && look.index in EYE_GEO && (() => {
             // phụ kiện SVG (toạ độ theo mặt SVG: mắt 45.5/74.5, 61) đặt lên đầu vẽ tay: căn theo mắt; đồ đội đầu phóng to theo cỡ đầu tranh
             const [gx, gy, dist] = EYE_GEO[look.index];
@@ -267,7 +268,7 @@ function PaintedFaceSwap({ uid, cell, face, config }: { uid: string; cell: numbe
   return (
     <g>
       <mask id={`${uid}-fm`} maskUnits="userSpaceOnUse" x={cell * 332} y="0" width="332" height="272" style={{ maskType: "alpha" }}>
-        <image href={CHAR_FACEMASK} width={MASK_W} height="272" />
+        <image href={worldAsset(CHAR_FACEMASK)} width={MASK_W} height="272" />
       </mask>
       <g mask={`url(#${uid}-fm)`}>
         <FaceArt uid={`${uid}-p`} face={face} config={config} x={cell * 332 + gx - 34 * s} y={gy - 17 * s} width={68 * s} height={46 * s} />
