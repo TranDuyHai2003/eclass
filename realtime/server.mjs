@@ -31,6 +31,8 @@
  * - Bạn bè · online · nhắn riêng (coop-chat mục "Bạn bè · online · nhắn riêng"; realtime/friends.mjs + realtime/social.mjs sinh từ
  *   lib/world/social/*.ts): features "friends" | "dm" | "who"; tin bud / budl / who / hide / dm / dmh / dmrd / dmrep; dữ liệu SQLite
  *   <DATA>/social.db (node:sqlite). SOCIAL_ENABLED=0 hoặc tệp <DATA>/social.off tắt; DB lỗi → tự tắt, realtime vẫn chạy.
+ * - Làng Bến Mây F2 (docs/ai-reviews/farm-map/PLAN.md "F2"; realtime/farm.mjs + realtime/farmnet.mjs sinh từ lib/world/farm/farmNet.ts):
+ *   feature "farm"; realm "farm" có phòng chung; tin fm* (Ghé Vườn, tưới hộ, Hộp Thư Lá, đổi 1–1). FARM_ENABLED=0 tắt.
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
@@ -71,10 +73,11 @@ import { createFaceUpload } from "./upload.mjs";
 import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
 import { createFactoryHost } from "./factoryhost.mjs";
 import { createFriends } from "./friends.mjs";
+import { createFarm } from "./farm.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
 const DATA = process.env.DATA_DIR || "./data";
-const REALMS = new Set(["hub", "valley", "expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "bazaar", "coast"]);
+const REALMS = new Set(["hub", "valley", "expanse", "impossible", "siren", "babel", "paradox", "study", "torus", "bazaar", "coast", "farm"]);
 mkdirSync(DATA, { recursive: true });
 
 // ───────────── Chat an toàn + ping (docs/ai-reviews/coop-chat/PLAN.md § 1; quy tắc chung: realtime/chat.mjs ← lib/world/chatRules.ts) ─────────────
@@ -291,6 +294,7 @@ function leave(ws) {
   const r = ws.room;
   if (!r) return;
   r.clients.delete(ws);
+  if (r.realm === "farm") farm.onLeaveRoom(ws);
   if (r.bf?.length) bossHandoff(r, ws);
   // tổ đội: ghế chuyển cho Tiếng Vọng giữ (trừ khi cùng tài khoản còn một kết nối khác trong phòng)
   const party = r.code ? parties.get(r.code) : null;
@@ -632,12 +636,19 @@ const friends = await createFriends({
   canText: (u) => chatOn && canText(u),
 });
 FEATURES.push(...friends.features);
+// Làng Bến Mây F2 (realtime/farm.mjs): chữ trong thư lá dùng CHUNG bộ lọc + luật gõ chữ của chat
+const farm = createFarm({ DATA, secret: SECRET, conns, send, filter: (raw) => {
+  const text = filterChat(raw, WORDS, 120).text;
+  return { text, empty: !text.split(MASK).join("").trim() };
+}, canText: (u) => chatOn && canText(u) });
+if (farm.feature) FEATURES.push(farm.feature);
 for (const sig of ["SIGTERM", "SIGINT"])
   process.on(sig, () => {
     // dừng gọn: chốt ảnh chụp mọi phòng nhà máy rồi thoát
     try {
       factory.shutdown();
       friends.shutdown();
+      farm.shutdown();
     } finally {
       process.exit(0);
     }
@@ -648,7 +659,7 @@ const http = createServer((req, res) => {
   if (faceUpload(req, res)) return;
   if (req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health(), social: friends.health() }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health(), social: friends.health(), farm: farm.health() }));
     return;
   }
   res.writeHead(404);
@@ -700,6 +711,7 @@ wss.on("connection", (ws) => {
     }
     if (!ws.user) return;
     if (friends.onMessage(ws, m, raw.length)) return;
+    if (farm.onMessage(ws, m, raw.length)) return;
     if (typeof m.t === "string" && m.t[0] === "f" && factory.onMessage(ws, m, raw.length)) return;
     if (m.t === "leave") return leave(ws);
     if (m.t === "join" && m.realm === "vault") {
@@ -763,9 +775,10 @@ wss.on("connection", (ws) => {
         return;
       }
       leave(ws);
+      if (m.realm !== "farm") farm.onLeaveRealm(ws);
       ws.place = m.realm;
       // "Đi tới" bạn bè (with = id kết nối của bạn): vào chung kênh nếu đúng là bạn, cùng realm, kênh còn chỗ
-      const fw = m.with ? friends.friendConn(ws, m.with) : null;
+      const fw = m.with ? (friends.friendConn(ws, m.with) ?? farm.visitConn(ws, m.with)) : null;
       const fr = fw?.room;
       const r = fr && fr.realm === m.realm && !fr.code && fr.clients.size < MAX_PER_ROOM ? fr : pickRoom(m.realm, ws);
       ws.room = r;
@@ -978,6 +991,7 @@ wss.on("connection", (ws) => {
     factory.onClose(ws);
     conns.delete(ws.id);
     friends.onClose(ws);
+    farm.onClose(ws);
     // tổ đội: giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại), trưởng tổ chuyển cho người còn kết nối
     applyParty(partyDrop(book, ws.id, Date.now()));
   });

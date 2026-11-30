@@ -1,7 +1,7 @@
 {
  "models": {
   "fk_house": {
-   "tris": 5948,
+   "tris": 5779,
    "group": "buildings",
    "size": [
     9.209,
@@ -10,7 +10,7 @@
    ]
   },
   "fk_barn": {
-   "tris": 1584,
+   "tris": 1564,
    "group": "buildings",
    "size": [
     5.927,
@@ -19,7 +19,7 @@
    ]
   },
   "fk_windmill": {
-   "tris": 2704,
+   "tris": 2684,
    "group": "buildings",
    "size": [
     2.82,
@@ -28,34 +28,34 @@
    ]
   },
   "fk_windmill_rotor": {
-   "tris": 1032,
+   "tris": 1024,
    "group": "buildings",
    "size": [
-    4.014,
+    4.017,
     4.013,
     0.447
    ]
   },
   "fk_stall_a": {
-   "tris": 3392,
+   "tris": 3370,
    "group": "buildings",
    "size": [
     3.091,
     2.7,
-    1.618
+    1.62
    ]
   },
   "fk_stall_b": {
-   "tris": 2852,
+   "tris": 2818,
    "group": "buildings",
    "size": [
     3.091,
     2.7,
-    1.697
+    1.699
    ]
   },
   "fk_gate": {
-   "tris": 3260,
+   "tris": 3256,
    "group": "buildings",
    "size": [
     5.698,
@@ -64,7 +64,7 @@
    ]
   },
   "fk_lamp": {
-   "tris": 202,
+   "tris": 200,
    "group": "props",
    "size": [
     0.42,
@@ -109,7 +109,7 @@
    ]
   },
   "fk_shipbox": {
-   "tris": 448,
+   "tris": 446,
    "group": "props",
    "size": [
     1.59,
@@ -127,7 +127,7 @@
    ]
   },
   "fk_stairs": {
-   "tris": 244,
+   "tris": 224,
    "group": "props",
    "size": [
     2.8,
@@ -167,7 +167,7 @@
    "group": "nature",
    "size": [
     0.95,
-    0.1,
+    0.104,
     0.75
    ]
   },
@@ -458,6 +458,42 @@
     0.435,
     0.838
    ]
+  },
+  "fk_windhouse": {
+   "tris": 5676,
+   "group": "buildings",
+   "size": [
+    7.2,
+    9.618,
+    5.12
+   ]
+  },
+  "fk_windhouse_l1": {
+   "tris": 366,
+   "group": "buildings",
+   "size": [
+    5.546,
+    8.741,
+    4.478
+   ]
+  },
+  "fk_windhouse_wheel": {
+   "tris": 472,
+   "group": "buildings",
+   "size": [
+    2.1,
+    2.1,
+    0.258
+   ]
+  },
+  "fk_cottage": {
+   "tris": 2246,
+   "group": "buildings",
+   "size": [
+    4.189,
+    5.123,
+    3.332
+   ]
   }
  },
  "anchors": {
@@ -465,8 +501,23 @@
    0.0,
    3.95,
    1.02
+  ],
+  "windhouse_smoke": [
+   -0.73,
+   8.7,
+   -0.9
+  ],
+  "windhouse_wheel": [
+   2.2,
+   4.05,
+   1.21
+  ],
+  "cottage_smoke": [
+   0.65,
+   5.05,
+   -0.65
   ]
  },
  "plotTop": 0.12,
- "tris": 42170
+ "tris": 50629
 }

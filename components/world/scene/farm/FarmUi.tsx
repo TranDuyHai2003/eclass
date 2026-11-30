@@ -10,7 +10,7 @@
  * Thời gian game dừng khi đang mở bảng (farmPlay FarmLoop).
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Grid3x3, RotateCcw, RotateCw, X } from "lucide-react";
+import { Grid3x3, Mail, RotateCcw, RotateCw, X } from "lucide-react";
 import { useWorld } from "../../store";
 import { sfx } from "@/lib/world/sfx";
 import { CROP_DEFS, CROP_IDS, MAX_STAMINA, CAN_MAX, DEAD_AT, WET_HOURS, WILT_AT, buy, buyPrice, eat, itemInfo, sell, sellPrice, shopSeeds, seasonOf, stageOf, tileAt, type CropId, type Tool } from "@/lib/world/farm/farmSim";
@@ -19,7 +19,16 @@ import { BUSY, actionLabel, denyMsg, doUse, planFor, sleepNow, whyText } from ".
 import { CROP_TEXT, TOOL_TEXT } from "./farmText";
 import { BasketIcon, CoinIcon, CropIcon, DropIcon, EnergyIcon, ItemIcon, MoonIcon, SeasonIcon, StarIcon, SunIcon, ToolIcon } from "./farmIcons";
 import { SIM, farmToast, rotateFarmCam, syncFarm, togglePlan, useFarm } from "./farmState";
+import { BoardPanel, TalkPanel } from "./farmTalkUi";
+import { PostPanel, TradeAsk, TradePanel, VisitBanner } from "./farmSocialUi";
+import { closeTalk, villageCount } from "./farmTalk";
+import { tradeOp, useFarmNet } from "./farmNetClient";
+import { farmSfx } from "./farmAudio";
+import { installFarmPad } from "./farmPad";
+import { helpable } from "@/lib/world/farm/farmNet";
+import { fxReducedMotion } from "../../fx/fxClock";
 import "./farmui.css";
+import "./farmui-village.css";
 
 const TOOLS: Tool[] = ["hoe", "can", "seed", "hand"];
 
@@ -48,6 +57,13 @@ export function FarmUi() {
   const panel = useFarm((s) => s.panel);
   const [touch, setTouch] = useState(false);
   useEffect(() => setTouch(window.matchMedia("(pointer: coarse)").matches), []);
+  // tuỳ chọn "Giảm chuyển động" của game (không chỉ prefers-reduced-motion của hệ điều hành): tắt nhún / trượt / nhấp nháy của HUD farm
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    const id = window.setInterval(() => setStill(fxReducedMotion()), 1000);
+    setStill(fxReducedMotion());
+    return () => window.clearInterval(id);
+  }, []);
 
   // phím: 1–4 công cụ (3 lần nữa = đổi giống), B = giỏ, Esc đóng bảng
   useEffect(() => {
@@ -58,7 +74,9 @@ export function FarmUi() {
       const p = useFarm.getState().panel;
       if (e.key === "Escape" && p) {
         e.preventDefault();
-        if (p !== "day") useFarm.setState({ panel: null });
+        if (p === "talk") closeTalk();
+        else if (p === "trade") tradeOp("cancel");
+        else if (p !== "day") useFarm.setState({ panel: null });
         return;
       }
       if (p) return;
@@ -67,17 +85,32 @@ export function FarmUi() {
       if (e.key.toLowerCase() === "b") useFarm.setState({ panel: "bag" });
     };
     window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    const offPad = installFarmPad(setTool, TOOLS);
+    return () => {
+      window.removeEventListener("keydown", key);
+      offPad();
+    };
   }, []);
+  const netOn = useFarmNet((s) => s.on);
+  const unread = useFarmNet((s) => s.unread);
+  const visiting = useFarmNet((s) => !!s.visit);
 
   return (
-    <div className={`fm-root${touch ? " fm-touch" : ""}`} data-farm-ui>
+    <div className={`fm-root${touch ? " fm-touch" : ""}${still ? " fm-still" : ""}`} data-farm-ui>
       <StatusPlate vi={vi} />
+      {!panel && <VisitBanner />}
+      <TradeAsk />
       <Toasts vi={vi} />
       {!panel && <TileCard vi={vi} />}
       {!panel && (touch ? <TouchPad vi={vi} /> : <Hotbar vi={vi} />)}
       {!panel && <BagFly hudBag={hud.bagN} />}
-      <div className="fm-side pointer-events-auto">
+      <div className={`fm-side pointer-events-auto${visiting ? " is-visit" : ""}`}>
+        {netOn && (
+          <button type="button" aria-label={vi ? `Hộp Thư Lá${unread ? ` · ${unread} thư mới` : ""}` : `Leaf Post${unread ? ` · ${unread} new` : ""}`} title={vi ? "Hộp Thư Lá" : "Leaf Post"} className={`fm-round${unread ? " has-new" : ""}`} onClick={() => useFarm.setState({ panel: "post" })}>
+            <Mail size={20} />
+            {unread > 0 && <i className="fm-badge">{unread}</i>}
+          </button>
+        )}
         <button type="button" aria-pressed={plan} aria-label={vi ? "Xem ruộng từ trên (Tab)" : "Planning view (Tab)"} title={vi ? "Xem ruộng (Tab)" : "Plan (Tab)"} className={`fm-round${plan ? " is-on" : ""}`} onClick={() => togglePlan()}>
           <Grid3x3 size={20} />
         </button>
@@ -96,6 +129,10 @@ export function FarmUi() {
       {panel === "bag" && <BagPanel vi={vi} />}
       {panel === "sleep" && <SleepPanel vi={vi} />}
       {panel === "day" && <DayPanel vi={vi} />}
+      {panel === "talk" && <TalkPanel />}
+      {panel === "board" && <BoardPanel />}
+      {panel === "post" && <PostPanel />}
+      {panel === "trade" && <TradePanel />}
     </div>
   );
 }
@@ -183,7 +220,44 @@ function TileCard({ vi }: { vi: boolean }) {
   const cell = useFarm((s) => s.cell);
   useFarm((s) => s.ver);
   useFarm((s) => s.hud.min10);
+  const visit = useFarmNet((s) => s.visit);
+  useFarm((s) => s.tiles);
   if (!cell) return null;
+  if (visit) {
+    // vườn bạn: tên cây, giai đoạn, có tưới hộ được không
+    const r = visit.g.t.find((t) => t[0] === Math.round(cell.x * 2) && t[1] === Math.round(cell.z * 2));
+    if (!r || !r[3]) return null;
+    const id = CROP_IDS[r[3] - 1];
+    const dead = !!(r[6] & 4);
+    const wilt = !!(r[6] & 2);
+    const can = helpable(visit.g, r[0], r[1]) >= 0;
+    return (
+      <div className="fm-tile">
+        <span className="fm-tile__ico">
+          <CropIcon crop={id} size={30} />
+        </span>
+        <span className="fm-tile__body">
+          <span className="fm-tile__name">
+            {CROP_TEXT[id][vi ? "vi" : "en"]}
+            {!dead && (
+              <span className="fm-stars">
+                {[0, 1, 2].map((i) => (
+                  <StarIcon key={i} on={i <= r[5]} size={13} />
+                ))}
+              </span>
+            )}
+          </span>
+          <span className="fm-tile__sub">{dead ? (vi ? "Cây đã chết" : "Dead") : wilt ? (vi ? "Đang héo" : "Wilting") : r[4] === 5 ? (vi ? "Đã chín" : "Ripe") : vi ? `Giai đoạn ${r[4]}/5` : `Stage ${r[4]}/5`}</span>
+          <span className="fm-tile__wet">
+            <span className="fm-meter" aria-hidden="true">
+              <i style={{ width: `${r[2]}%` }} />
+            </span>
+            <span className={`fm-tile__warn ${can ? "warn" : ""}`}>{can ? (vi ? "Đất khô: tưới hộ được" : "Dry: you can help water") : vi ? "Không cần tưới" : "No water needed"}</span>
+          </span>
+        </span>
+      </div>
+    );
+  }
   const t = tileAt(SIM.s, cell.x, cell.z);
   if (!t) return null;
   const c = t.crop;
@@ -429,6 +503,7 @@ function Stars({ q }: { q: number }) {
 }
 
 function ShopPanel({ vi }: { vi: boolean }) {
+  const ship = useFarm((s) => s.ship);
   const [tab, setTab] = useState<"sell" | "buy">("sell");
   useFarm((s) => s.ver);
   const coins = useFarm((s) => s.hud.coins);
@@ -439,9 +514,15 @@ function ShopPanel({ vi }: { vi: boolean }) {
   const seeds = shopSeeds(s.day);
   const sellAll = () => {
     let got = 0;
-    for (const [k, n] of goods) if (itemInfo(k)?.kind === "crop") got += sell(s, k, n);
+    let sold = 0;
+    for (const [k, n] of goods)
+      if (itemInfo(k)?.kind === "crop") {
+        got += sell(s, k, n);
+        sold += n;
+      }
     if (got) {
-      sfx.pickup(true);
+      farmSfx.coin(sold);
+      villageCount("sold", sold);
       farmToast(`Bán được ${got} xu!`, `Sold for ${got} coins!`, "good");
     }
     syncFarm(true);
@@ -453,7 +534,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
       onClose={close}
       title={
         <>
-          <span className="fm-panel__name">{vi ? "Sạp Cô Lam" : "Lam's Stall"}</span>
+          <span className="fm-panel__name">{ship ? (vi ? "Thùng giao hàng" : "Shipping box") : vi ? "Sạp Cô Lam" : "Lam's Stall"}</span>
           <span className="fm-coins is-inline">
             <CoinIcon size={20} />
             <b>{coins}</b>
@@ -461,7 +542,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
         </>
       }
     >
-      <div className="fm-tabs" role="tablist">
+      <div className="fm-tabs" role="tablist" hidden={ship}>
         <button type="button" role="tab" aria-selected={tab === "sell"} className={`fm-tab${tab === "sell" ? " is-on" : ""}`} onClick={() => setTab("sell")}>
           <BasketIcon size={22} />
           <span>{vi ? "Bán" : "Sell"}</span>
@@ -471,7 +552,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
           <span>{vi ? "Mua hạt" : "Seeds"}</span>
         </button>
       </div>
-      {tab === "sell" ? (
+      {tab === "sell" || ship ? (
         goods.length ? (
           <>
             <div className="fm-grid">
@@ -485,7 +566,10 @@ function ShopPanel({ vi }: { vi: boolean }) {
                     className="fm-card"
                     onClick={() => {
                       const got = sell(s, k, 1);
-                      if (got) sfx.pickup(false);
+                      if (got) {
+                        farmSfx.coin(1);
+                        if (itemInfo(k)?.kind === "crop") villageCount("sold", 1);
+                      }
                       syncFarm(true);
                     }}
                     aria-label={`${vi ? "Bán" : "Sell"} ${itemName(k, vi)} · ${price}`}
@@ -516,7 +600,7 @@ function ShopPanel({ vi }: { vi: boolean }) {
             const price = buyPrice(id);
             const doBuy = (n: number) => {
               if (buy(s, id, n)) {
-                sfx.pickup(false);
+                farmSfx.coin(n);
                 syncFarm(true);
               } else denyMsg(ok ? "Chưa đủ xu." : "Hạt này trái mùa.", ok ? "Not enough coins." : "Out of season.", "other");
             };

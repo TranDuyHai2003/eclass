@@ -204,7 +204,8 @@ export function FieldSoil({ ramp }: { ramp: THREE.Texture }) {
     const f = FIELD;
     const g = new THREE.PlaneGeometry(f.x1 - f.x0 - 0.5, f.z1 - f.z0 - 0.5, 1, 1).rotateX(-Math.PI / 2);
     g.translate((f.x0 + f.x1) / 2, farmGround((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) + 0.012, (f.z0 + f.z1) / 2);
-    const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: ramp });
+    // tấm đất ruộng nằm 12 mm trên địa hình (lưới 0,5 m): ở xa độ sâu không đủ phân giải → đẩy về phía máy quay (chống z-fighting)
+    const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: ramp, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, { uDetA: FU.uDetA, uDetB: FU.uDetB, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
       sh.vertexShader = sh.vertexShader
