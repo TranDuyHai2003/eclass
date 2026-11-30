@@ -86,12 +86,39 @@ Không chạy lại được hai script này vì cần nướng Cycles, mà serv
 | `torus_props` | 6 | `tw_bellbox`: mặt `t_stone` và `t_stone_d` liền cạnh trong một mảng, chồng 1,6 mm |
 | `archive` | 7 | xấp giấy dày 1,5 mm trên bàn / tủ (`m_desk`, `m_cabinet`): các tờ cách nhau < 2 mm theo thiết kế, quá mỏng để lùi |
 
+### Lượt 2: GLB nhà máy (theo yêu cầu người điều phối)
+
+`tests/world/factoryRender.test.ts` đối chiếu số tam giác từng họ với `models.json`. Vì vậy sau khi sửa GLB phải đồng bộ
+lại manifest. Công cụ mới `scripts/factory-tris-sync.mjs [thư mục] [--check]`:
+
+- đếm tam giác cây node `root` (trừ nhánh LOD1) và cây `lod1` của từng mẫu;
+- vá đúng hai con số `tris.lod0` / `tris.lod1` tại chỗ, không serialize lại, nên giữ định dạng `json.dump` của Python;
+- trên bản gốc chạy `--check` ra "khớp", tức cách đếm trùng với Blender.
+
+Pipeline xuất đã gắn bước gỡ z-fighting, nên lần xuất sau không tái phát:
+
+- `factory-models.py --export`: `export_glb` → `manifest` → `glb-zfight-fix` từng GLB → `factory-tris-sync` → (meshopt).
+- `factory-props.py --export`: `export_props` → `merge_manifest` → fix → sync → (meshopt).
+- `factory-life.py`, `factory-water.py`: fix trước meshopt. Hai file này không có mục trong manifest.
+
+| File | Cùng chiều trước → sau | Tam giác | KB | Dời xa nhất |
+|---|---|---|---|---|
+| `factory/factory_props.glb` | 428 → **0** | 27508 → 27487 | 762 → 762 | 6,7 mm |
+| `factory/factory_machines.glb` | 288 → **2** | 27794 → 27749 | 865 → 865 | 6,7 mm |
+| `factory/factory_infra.glb` | 152 → **0** | 19898 → 19889 | 627 → 627 | 4,2 mm |
+| `factory/factory_life.glb` | 4 → **0** | 2649 → 2649 | 82 → 82 | 3,0 mm |
+| `factory/factory_water.glb` | 100 → **0** | 3896 → 3874 | 119 → 119 | 5,2 mm |
+
+`models.json` có 15 mẫu đổi số tam giác (vd. `crateSrc` 1165 → 1161, `fuser` LOD1 350 → 334). Mọi mẫu vẫn dưới ngân sách.
+
+Test hồi quy `tests/world/factoryZfight.test.ts` kiểm hai việc:
+- manifest khớp GLB (`factory-tris-sync --check`);
+- 5 GLB không còn quá 2 cặp cùng chiều, không tính glow.
+
+Ảnh: `shots/zfight-factory-0.jpg` (trước | sau, màn nhà máy, góc mặc định).
+
 **Không áp (cố ý):**
 
-- `factory/factory_props|machines|infra|life.glb`: công cụ chạy được (428 → 0, 288 → 2, 152 → 2, 4 → 0 cặp cùng chiều).
-  Nhưng `tests/world/factoryRender.test.ts` đối chiếu số tam giác từng họ với `models.json`, nên xoá mặt làm hỏng hợp đồng
-  (`crateSrc LOD0 1161 vs 1165`). Agent nhà máy đang xuất lại các file này. Nên chạy `glb-zfight-fix.mjs` trong
-  `factory-models.py` / `factory-props.py` **trước** khi ghi `models.json`.
 - `farm/farm_kit.glb`, `props/hub_farm_gate.glb`: agent farm đang làm.
 - `mandel_portal`, `imp_cosmos`, `booth`: chỉ còn cặp cùng vật liệu glow, không đổi file.
 
@@ -158,3 +185,12 @@ Không rà phần nhà máy / farm theo brief. Không thấy chỗ nào khác < 
 - `public/world/study/study.glb`
 - `public/world/torus/torus_props.glb`
 - `public/world/vault/vault_props.glb`
+
+**Lượt 2, thêm 6 file:**
+
+- `public/world/factory/factory_props.glb`
+- `public/world/factory/factory_machines.glb`
+- `public/world/factory/factory_infra.glb`
+- `public/world/factory/factory_life.glb`
+- `public/world/factory/factory_water.glb`
+- `public/world/factory/models.json` (đi kèm GLB)

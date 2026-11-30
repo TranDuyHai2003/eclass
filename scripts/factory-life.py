@@ -188,8 +188,10 @@ def main():
     sc, res = L["build_all"](IDS)
     if "--export" in argv:
         f = export_life(res)
+        import subprocess
+        # gỡ z-fighting (mặt khuất / decal sát thân) trước khi nén — docs/ai-reviews/scenes-beauty/ZFIGHT.md
+        subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-zfight-fix.mjs"), f, f], cwd=L["ROOT"], check=True)
         if "--meshopt" in argv:
-            import subprocess
             subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"], cwd=L["ROOT"], check=True)
     if "--render" in argv:
         i = argv.index("--render")
