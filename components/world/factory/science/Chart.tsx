@@ -61,7 +61,7 @@ export function Chart({ def, rec, ghost, lang, frame }: { def: ModelDef; rec: Re
     return [...byUnit.values()].slice(0, 2);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `frame` đổi khi bàn thử ghi thêm mẫu (Recorder là đối tượng đột biến)
   }, [def, rec, ghost, frame]);
-  if (!rec || !rec.t.length) return <p className="w-sci__muted">{lang === "vi" ? "Chưa có số đo — bấm Đo." : "No samples yet — press Measure."}</p>;
+  if (!rec || !rec.t.length) return <p className="w-sci__muted">{lang === "vi" ? "Chưa có số đo. Bấm Đo." : "No samples yet — press Measure."}</p>;
   const t0 = Math.min(rec.t[0], ghost?.t[0] ?? Infinity);
   const t1 = Math.max(rec.t[rec.t.length - 1], ghost?.t[ghost.t.length - 1] ?? 0);
   const label = (s: Series) => `${s.x.sym || s.x.key} · ${s.x.name[lang]}`;

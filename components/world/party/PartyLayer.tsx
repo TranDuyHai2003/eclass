@@ -22,6 +22,7 @@ import { canTravel, mateColor } from "@/lib/world/partyView";
 import { sameZone } from "@/lib/world/zoneId";
 import { sfx } from "@/lib/world/sfx";
 import { keyOf } from "@/lib/world/prefs";
+import { AddFriendBtn } from "../friends/FriendsLayer";
 import "./party.css";
 
 const useVi = () => useWorld((s) => s.lang === "vi");
@@ -247,6 +248,8 @@ function PlayerCard({ card }: { card: { id: string; name: string } }) {
           {full ? (vi ? "Tổ đủ 4" : "Party full") : sent ? (vi ? "Đã mời" : "Invited") : vi ? "Mời vào tổ" : "Invite"}
         </button>
       )}
+      {/* bạn bè lâu dài (friends/): chỉ tài khoản, server kiểm đã gặp */}
+      <AddFriendBtn id={card.id} compact={!!mate} />
       {mate && away && canTravel(mate.realm) && (
         <button type="button" className="w-pbtn is-go" onClick={() => askGoto(mate.name, mate.realm)}>
           <Navigation strokeWidth={2.4} />
@@ -400,6 +403,7 @@ function Roster() {
             <li key={p.id}>
               <span className="w-proster__n">{p.name || "…"}</span>
               <span className="w-proster__d">{Math.round(p.d)} m</span>
+              <AddFriendBtn id={p.id} compact />
               {inParty ? (
                 <span className="w-proster__tag">{vi ? "Cùng tổ" : "Party"}</span>
               ) : (

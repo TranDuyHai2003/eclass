@@ -193,7 +193,7 @@ export const LEVELS: LevelSpec[] = [
     id: "first",
     n: 1,
     name: { vi: "Kiện hàng đầu tiên", en: "The first crate" },
-    goal: { vi: "Nối kho hàng với bến. Một đoạn băng đang quay ngược!", en: "Connect the yard to the dock. One belt piece is turned backwards!" },
+    goal: { vi: "Nối kho với bến. Có một đoạn băng quay ngược!", en: "Connect the yard to the dock. One belt piece is turned backwards!" },
     band: { vi: "Tiểu học", en: "Primary" },
     W: 12,
     H: 7,
@@ -215,7 +215,7 @@ export const LEVELS: LevelSpec[] = [
     ],
     tools: ["belt"],
     predict: {
-      q: { vi: "Kho nhả 12 kiện mỗi phút, băng chở được tới 240. Nối xong, mỗi phút bến nhận mấy kiện?", en: "The yard sends 12 crates a minute; the belt can carry 240. Once connected, how many crates reach the dock per minute?" },
+      q: { vi: "Kho nhả 12 kiện mỗi phút, băng chở tối đa 240. Nối xong, mỗi phút bến nhận mấy kiện?", en: "The yard sends 12 crates a minute; the belt can carry 240. Once connected, how many crates reach the dock per minute?" },
       options: [
         { id: "6", label: "6" },
         { id: "12", label: "12" },
@@ -226,18 +226,18 @@ export const LEVELS: LevelSpec[] = [
     warm: 20 * TPS,
     win: 60 * TPS,
     explain: {
-      vi: "Băng chỉ chở hàng có sẵn: kho nhả 12/phút thì bến nhận 12/phút. Một ô quay ngược chặn cả tuyến dù băng vẫn chạy.",
+      vi: "Băng chở đúng lượng kho cấp. Kho nhả 12/phút, bến nhận 12/phút. Một ô quay ngược chặn cả tuyến dù băng vẫn chạy.",
       en: "A belt only carries what it's given: 12/min in means 12/min out. One reversed piece blocks the whole line even while the belt moves.",
     },
     formula: "min(12, 240) = 12",
-    hint: { vi: "Chạm ô băng quay ngược (mũi tên chỉ về kho) rồi bấm Xoay; nối 2 ô còn thiếu.", en: "Tap the reversed piece (arrow points back) and Rotate it; fill the 2 missing tiles." },
+    hint: { vi: "Chạm ô băng có mũi tên chỉ về kho, bấm Xoay rồi nối 2 ô còn thiếu.", en: "Tap the reversed piece (arrow points back) and Rotate it; fill the 2 missing tiles." },
     star3: { vi: "Sửa bằng ≤ 2 ô băng mới", en: "Fix it with ≤ 2 new belt tiles" },
   },
   {
     id: "split",
     n: 2,
     name: { vi: "Hai bến, ba phần", en: "Two docks, three shares" },
-    goal: { vi: "Bến A cần 8 kiện/phút, bến B cần 4. Chỉ có 1 bộ chia.", en: "Dock A needs 8 crates/min, dock B needs 4. You have one splitter." },
+    goal: { vi: "Bến A cần 8 kiện/phút, bến B cần 4. Có đúng 1 bộ chia.", en: "Dock A needs 8 crates/min, dock B needs 4. You have one splitter." },
     band: { vi: "Tiểu học – THCS", en: "Primary – lower secondary" },
     W: 14,
     H: 9,
@@ -252,7 +252,7 @@ export const LEVELS: LevelSpec[] = [
     tools: ["belt", "split"],
     limits: { split: 1 },
     predict: {
-      q: { vi: "Bộ chia chia lần lượt cho mọi ngả đang nối. Nguồn 12/phút, nối cả 3 ngả: mỗi ngả nhận mấy kiện/phút?", en: "A splitter takes turns across every connected way. 12/min in, all 3 ways connected: how many per way per minute?" },
+      q: { vi: "Bộ chia đưa hàng lần lượt qua các ngả đã nối. Nguồn 12/phút, nối đủ 3 ngả. Mỗi ngả nhận mấy kiện/phút?", en: "A splitter takes turns across every connected way. 12/min in, all 3 ways connected: how many per way per minute?" },
       options: [
         { id: "3", label: "3" },
         { id: "4", label: "4" },
@@ -263,23 +263,23 @@ export const LEVELS: LevelSpec[] = [
     warm: 30 * TPS,
     win: 60 * TPS,
     explain: {
-      vi: "Chia đều theo lượt cho 3 ngả: 12 ÷ 3 = 4. Bến A nhận 2 ngả → 8, bến B 1 ngả → 4. Tỉ lệ 2 : 1 giữ nguyên khi nguồn đổi.",
+      vi: "Bộ chia luân phiên qua 3 ngả. 12 ÷ 3 = 4. Bến A nhận 2 ngả → 8, bến B nhận 1 ngả → 4. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
       en: "Turns across 3 ways: 12 ÷ 3 = 4. Dock A gets 2 ways → 8, dock B 1 way → 4. The 2 : 1 ratio holds when the source changes.",
     },
     formula: "12 · ⅔ = 8   ·   12 · ⅓ = 4",
-    hint: { vi: "Nối cả 3 ngả ra của bộ chia (trái, trước, phải): 2 ngả về bến A, 1 ngả về bến B.", en: "Use all 3 outputs (left, front, right): 2 ways to dock A, 1 way to dock B." },
-    star3: { vi: "Đổi nguồn còn 9/phút: đoán đúng rồi đo lại vẫn đạt 2 : 1", en: "Source drops to 9/min: predict, then re-measure — still 2 : 1" },
+    hint: { vi: "Nối cả 3 ngả ra của bộ chia (trái, trước, phải). Dẫn 2 ngả về bến A, 1 ngả về bến B.", en: "Use all 3 outputs (left, front, right): 2 ways to dock A, 1 way to dock B." },
+    star3: { vi: "Nguồn giảm còn 9/phút. Dự đoán đúng, đo lại vẫn đạt 2 : 1", en: "Source drops to 9/min: predict, then re-measure — still 2 : 1" },
     variant: {
       label: { vi: "Nguồn còn 9/phút", en: "Source at 9/min" },
       cmds: [{ k: "param", x: 1, y: 4, p1: per(9) }],
-      goal: { vi: "Nguồn còn 9 kiện/phút: bến A cần 6 kiện/phút, bến B cần 3. Giữ tuyến của bạn.", en: "The source is down to 9 crates/min: dock A needs 6 crates/min, dock B needs 3. Keep your layout." },
+      goal: { vi: "Nguồn còn 9 kiện/phút, bến A cần 6 kiện/phút, bến B cần 3. Giữ nguyên tuyến.", en: "The source is down to 9 crates/min: dock A needs 6 crates/min, dock B needs 3. Keep your layout." },
       explain: {
-        vi: "Vẫn chia đều theo lượt cho 3 ngả: 9 ÷ 3 = 3. Bến A nhận 2 ngả → 6, bến B 1 ngả → 3. Nguồn đổi nhưng tỉ lệ 2 : 1 giữ nguyên.",
+        vi: "Vẫn chia đều qua 3 ngả. 9 ÷ 3 = 3. Bến A nhận 2 ngả → 6, bến B nhận 1 ngả → 3. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
         en: "Still turns across 3 ways: 9 ÷ 3 = 3. Dock A gets 2 ways → 6, dock B 1 way → 3. The source changed; the 2 : 1 ratio did not.",
       },
       formula: "9 · ⅔ = 6   ·   9 · ⅓ = 3",
       predict: {
-        q: { vi: "Nguồn giảm còn 9 kiện/phút, giữ nguyên tuyến. Bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
+        q: { vi: "Nguồn còn 9 kiện/phút. Giữ nguyên tuyến, bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
         options: [
           { id: "5", label: "5" },
           { id: "6", label: "6" },
@@ -293,7 +293,7 @@ export const LEVELS: LevelSpec[] = [
     id: "rhythm",
     n: 3,
     name: { vi: "Hai nhịp máy", en: "Two machine rhythms" },
-    goal: { vi: "Bến cần 30 bộ lọc/phút. Thêm máy lắp sao cho không máy nào phải chờ.", en: "The dock needs 30 filters/min. Add assemblers so no machine waits." },
+    goal: { vi: "Bến cần 30 bộ lọc/phút. Thêm máy lắp để mọi máy chạy liên tục.", en: "The dock needs 30 filters/min. Add assemblers so no machine waits." },
     band: { vi: "THCS", en: "Lower secondary" },
     W: 16,
     H: 11,
@@ -320,7 +320,7 @@ export const LEVELS: LevelSpec[] = [
     tools: ["belt", "split", "assemble"],
     limits: { assemble: 4, split: 2 },
     predict: {
-      q: { vi: "Máy ép: 1 lõi / 4 s. Máy lắp dùng 1 lõi / 6 s. 2 máy ép cần mấy máy lắp để không máy nào phải chờ?", en: "Press: 1 core / 4 s. Assembler uses 1 core / 6 s. How many assemblers keep 2 presses busy with no one waiting?" },
+      q: { vi: "Lò ép làm 1 lõi / 4 s, máy lắp dùng 1 lõi / 6 s. 2 lò ép cần mấy máy lắp để mọi máy chạy liên tục?", en: "Press: 1 core / 4 s. Assembler uses 1 core / 6 s. How many assemblers keep 2 presses busy with no one waiting?" },
       options: [
         { id: "2", label: "2" },
         { id: "3", label: "3" },
@@ -329,7 +329,7 @@ export const LEVELS: LevelSpec[] = [
       answer: "3",
     },
     quiz: {
-      q: { vi: "Chuyển giao: chia 18 lõi và 24 vỏ thành nhiều nhóm GIỐNG HỆT nhau nhất. Mấy nhóm?", en: "Transfer: split 18 cores and 24 casings into as many IDENTICAL groups as possible. How many groups?" },
+      q: { vi: "Bài áp dụng. Chia 18 lõi và 24 vỏ thành nhiều nhóm GIỐNG HỆT nhất. Được mấy nhóm?", en: "Transfer: split 18 cores and 24 casings into as many IDENTICAL groups as possible. How many groups?" },
       options: [
         { id: "3", label: "3" },
         { id: "6", label: "6" },
@@ -340,20 +340,20 @@ export const LEVELS: LevelSpec[] = [
     warm: 40 * TPS,
     win: 60 * TPS,
     explain: {
-      vi: "Chu kỳ chung 12 s = BCNN(4; 6): 2 máy ép làm 2 · 3 = 6 lõi, mỗi máy lắp dùng 2 lõi → cần 3 máy.",
+      vi: "Chu kỳ chung 12 s = BCNN(4; 6). 2 lò ép làm 2 · 3 = 6 lõi, mỗi máy lắp dùng 2 lõi → cần 3 máy.",
       en: "Common cycle 12 s = LCM(4, 6): 2 presses make 2 · 3 = 6 cores, each assembler uses 2 → 3 assemblers.",
     },
     // chỉ hiện SAU khi đã trả lời câu chuyển giao (chơi thử C · B5: trước in sẵn đáp án ngay trên câu hỏi)
-    quizExplain: { vi: "Nhóm giống nhau nhiều nhất = ƯCLN(18; 24) = 6 nhóm, mỗi nhóm 3 lõi + 4 vỏ.", en: "Most identical groups = GCD(18, 24) = 6 groups of 3 cores + 4 casings." },
+    quizExplain: { vi: "Số nhóm giống nhau tối đa = ƯCLN(18; 24) = 6 nhóm, mỗi nhóm 3 lõi + 4 vỏ.", en: "Most identical groups = GCD(18, 24) = 6 groups of 3 cores + 4 casings." },
     formula: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2",
-    hint: { vi: "Bộ chia 3 ngả cấp đều cho 3 máy lắp; đầu ra của chúng gộp lại về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
-    star3: { vi: "Đúng 3 máy lắp và mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
+    hint: { vi: "Dùng bộ chia 3 ngả cấp đều cho 3 máy lắp, rồi gộp các đầu ra về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
+    star3: { vi: "Đúng 3 máy lắp, mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
   },
   {
     id: "sandbox",
     n: 0,
     name: { vi: "Xưởng tự do", en: "Free workshop" },
-    goal: { vi: "Xây tuỳ ý. Bật Quan sát dòng để thấy nút thắt.", en: "Build freely. Turn on Flow view to spot bottlenecks." },
+    goal: { vi: "Xây tự do. Bật Quan sát dòng để tìm nút thắt.", en: "Build freely. Turn on Flow view to spot bottlenecks." },
     band: { vi: "Mọi cấp", en: "All levels" },
     W: 24,
     H: 16,
@@ -539,7 +539,7 @@ export function judge(spec: LevelSpec, m: Measurement, opts: { variant?: boolean
         lines: [
           { vi: `Bến nhận ${fmt(v)} bộ lọc/phút (cần 30)`, en: `Dock got ${fmt(v)} filters/min (need 30)` },
           { vi: `Lõi: lò ép làm ${fmt(made)}/phút · máy lắp dùng ${fmt(used)}/phút`, en: `Cores: presses make ${fmt(made)}/min · assemblers use ${fmt(used)}/min` },
-          { vi: `${asm.length} máy lắp · máy rảnh nhất bận ${Math.round(minUtil * 100)}%`, en: `${asm.length} assemblers · least busy machine ${Math.round(minUtil * 100)}%` },
+          { vi: `${asm.length} máy lắp · độ bận thấp nhất ${Math.round(minUtil * 100)}%`, en: `${asm.length} assemblers · least busy machine ${Math.round(minUtil * 100)}%` },
         ],
         star3: pass && asm.length === 3 && idle === 0,
       };

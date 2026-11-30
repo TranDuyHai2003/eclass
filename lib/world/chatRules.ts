@@ -248,12 +248,12 @@ export function maskWords(text: string, W: Words): { text: string; n: number } {
   return { text: cs.join(""), n };
 }
 
-/** toàn bộ bộ lọc: làm sạch → ẩn liên kết / số điện thoại → che từ cấm → cắt 120 ký tự */
-export function filterChat(raw: unknown, W: Words = NO_WORDS): { text: string; masked: number; pii: number } {
+/** toàn bộ bộ lọc: làm sạch → ẩn liên kết / số điện thoại → che từ cấm → cắt max ký tự (chat: 120; nhắn riêng: 300) */
+export function filterChat(raw: unknown, W: Words = NO_WORDS, max: number = CHAT.MAX_LEN): { text: string; masked: number; pii: number } {
   const c = cleanChat(raw);
   const p = stripPii(c);
   const m = maskWords(p.text, W);
-  return { text: capLen(m.text.replace(/\s+/g, " ").trim()), masked: m.n, pii: p.n };
+  return { text: capLen(m.text.replace(/\s+/g, " ").trim(), max), masked: m.n, pii: p.n };
 }
 
 /** khoá so trùng (chống gửi lặp): thường, bỏ dấu, chỉ chữ / số */

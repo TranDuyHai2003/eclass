@@ -1,0 +1,301 @@
+"use client";
+/**
+ * Hướng dẫn trong cảnh (D1): thẻ nhiệm vụ nhỏ + mũi tên / vòng sáng chỉ đúng nút HUD hoặc ô trong cảnh (WorldMarks vẽ phần cảnh).
+ * Làm được thì tự qua bước; "Bỏ qua" / "Tiếp"; xong hoặc bỏ qua thì lưu đã xem (lib/world/factory/tutorial.ts — thuần, có test).
+ * Xem lại / tắt hết: tab "Hướng dẫn" của Trạm điều hành (TutorialList).
+ */
+import { useEffect, useRef, useState } from "react";
+import { Check, GraduationCap, RotateCcw } from "lucide-react";
+import { isLevel2 } from "@/lib/world/factory/levels2";
+import { toolKey } from "@/lib/world/factory/sim";
+import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, pickTutorial, stepAt, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
+import { sfx } from "@/lib/world/sfx";
+import { qolToast } from "../../ui/notes";
+import { live, specOf, useFactory } from "../factoryState";
+import { useSandbox } from "../sandbox/sandboxState";
+import { useB1 } from "../sandbox/B1Hud";
+import { useSci } from "../science/scienceStore";
+import { tileCenter } from "./anchor";
+import { loadCoach, markSeen, replayTut, resetTuts, setTutOff, useCoach } from "./coachStore";
+import { termTab } from "./termStore";
+
+type Lang = "vi" | "en";
+
+/** công cụ của màn đang chơi (cùng luật với hotbar) */
+export function toolsOf(level: string, mode: string): string[] {
+  const spec = specOf(level);
+  let tools = [...((spec?.tools as string[] | undefined) ?? ["belt", "split", "press", "assemble", "chest"])];
+  if (isLevel2(spec)) {
+    const extra = mode === "variant" ? spec.variant2.mods.tools : mode === "deep" ? spec.deep.mods?.tools : undefined;
+    if (extra) tools = [...new Set([...tools, ...extra])];
+  }
+  return tools;
+}
+
+let dirTurns = 0;
+if (typeof window !== "undefined")
+  useFactory.subscribe((s, p) => {
+    if (s.dir !== p.dir) dirTurns++;
+  });
+
+function buildSnap(): TutSnap {
+  const f = useFactory.getState();
+  const spec = specOf(f.level);
+  const placed: Record<string, number> = {};
+  for (const e of live.grid.values()) {
+    if (e.locked) continue;
+    const k = toolKey(e.kind, e.p0);
+    placed[k] = (placed[k] ?? 0) + 1;
+  }
+  const st = useSandbox.getState().stats;
+  const sci = useSci.getState();
+  const b1 = st?.b1;
+  return {
+    level: f.level,
+    mode: f.mode,
+    stars: f.stars[f.level] ?? 0,
+    phase: f.phase,
+    tool: f.tool,
+    tools: toolsOf(f.level, f.mode),
+    placed,
+    cell: (x, y) => {
+      const e = x >= 0 && y >= 0 && x < live.W && y < live.H ? live.grid.get(y * live.W + x) : undefined;
+      return e ? { kind: e.kind, dir: e.dir, locked: e.locked } : null;
+    },
+    predict: f.predict,
+    predictOpen: f.predictOpen,
+    hasPredict: !!spec?.predict,
+    runs: f.runs,
+    selectedKind: f.selected !== null ? (live.byId.get(f.selected)?.kind ?? -1) : -1,
+    overlay: f.overlay,
+    power: f.power,
+    dirTurns,
+    term: termTab(),
+    world:
+      f.level === "world" && st
+        ? {
+            scouted: st.scouted.length,
+            ops: st.ops.length,
+            active: st.active.filter((a) => a.state === "open").length,
+            frames: st.frame.W * st.frame.H,
+            hazards: !!b1?.hazards,
+            alerts: b1 ? b1.alerts.filter((a) => a.seat === 1 && a.eta > b1.t && a.kind !== "tender").length : 0,
+            b1tab: useB1.getState().tab,
+          }
+        : null,
+    glass: sci.glass ? { layer: sci.layer } : null,
+  };
+}
+
+/** phần tử HUD đang hiện của một đích "ui" */
+function findUi(key: string): HTMLElement | null {
+  let list: HTMLElement[];
+  if (key.startsWith("tool:")) {
+    const want = key.slice(5).split(",");
+    list = [...document.querySelectorAll<HTMLElement>("[data-tools]")].filter((e) => (e.dataset.tools ?? "").split(" ").some((t) => want.includes(t)));
+  } else list = [...document.querySelectorAll<HTMLElement>(`[data-tut="${key}"]`)];
+  return list.find((e) => e.getClientRects().length > 0) ?? null;
+}
+
+export function Coach({ lang }: { lang: Lang }) {
+  const T = (a: string, b: string) => (lang === "vi" ? a : b);
+  const save = useCoach((s) => s.save);
+  const loaded = useCoach((s) => s.loaded);
+  const run = useRef<{ t: Tutorial; i: number; base: TutSnap } | null>(null);
+  const [view, setView] = useState<{ id: string; i: number } | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+
+  useEffect(() => loadCoach(), []);
+
+  // nhịp ¼ s: chọn / tiến bước
+  useEffect(() => {
+    if (!loaded) return;
+    const tick = () => {
+      const s = buildSnap();
+      const st = useCoach.getState();
+      let r = run.current;
+      if (r && !r.t.when(s) && st.force !== r.t.id) {
+        // rời màn / chế độ: tạm dừng, chưa tính là đã xem
+        r = run.current = null;
+      }
+      if (!r) {
+        const forced = st.force ? TUT_BY_ID.get(st.force) : undefined;
+        const t = forced && forced.when(s) ? forced : pickTutorial(s, new Set(st.save.seen), st.save.off);
+        if (forced && forced.when(s)) useCoach.setState({ force: null });
+        if (!t) {
+          if (view) setView(null);
+          if (st.target) useCoach.setState({ target: null, active: null });
+          return;
+        }
+        r = run.current = { t, i: 0, base: s };
+        sfx.uiOpen();
+      }
+      const i = stepAt(r.t, r.i, s, r.base);
+      if (i >= r.t.steps.length) {
+        markSeen(r.t.id);
+        qolToast(`✓ ${T("Xong hướng dẫn", "Tutorial done")}: ${r.t.title[lang]}`, { key: "factory-tut", ms: 2200 });
+        sfx.chime(1);
+        run.current = null;
+        setView(null);
+        useCoach.setState({ target: null, active: null });
+        return;
+      }
+      if (i !== r.i) {
+        r.i = i;
+        sfx.click();
+      }
+      const step = r.t.steps[i];
+      if (!view || view.id !== r.t.id || view.i !== i) setView({ id: r.t.id, i });
+      if (useCoach.getState().target !== (step.target ?? null)) useCoach.setState({ target: step.target ?? null, active: r.t.id });
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- view đọc qua closure mỗi nhịp; lang đổi thì dựng lại
+  }, [loaded, lang, view, save.off]);
+
+  // đặt thẻ + vòng sáng theo đích (mỗi khung: máy quay trượt, HUD đổi bố cục)
+  useEffect(() => {
+    if (!view) return;
+    const t = TUT_BY_ID.get(view.id);
+    const step = t?.steps[view.i];
+    let raf = 0;
+    const place = () => {
+      raf = requestAnimationFrame(place);
+      const c = card.current;
+      const rg = ring.current;
+      if (!c || !rg || !step) return;
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      const cw = c.offsetWidth;
+      const ch = c.offsetHeight;
+      let ax: number | null = null;
+      let ay = 0;
+      let below = false;
+      const tg = step.target;
+      if (tg && "ui" in tg) {
+        const el = findUi(tg.ui);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          rg.style.cssText = `display:block;left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px`;
+          ax = r.left + r.width / 2;
+          below = r.top + r.height / 2 < H / 2;
+          ay = below ? r.bottom + 12 : r.top - 12;
+        } else rg.style.display = "none";
+      } else {
+        rg.style.display = "none";
+        if (tg) {
+          const [x, y] = "cell" in tg ? tg.cell : tg.ghost[0];
+          const p = tileCenter(x, y, 0.9);
+          if (p && p.vis) {
+            ax = p.x;
+            below = p.y < H * 0.38;
+            ay = below ? p.y + 46 : p.y - 34;
+          }
+        }
+      }
+      let left: number;
+      let top: number;
+      if (ax === null) {
+        left = (W - cw) / 2;
+        top = Math.min(H * 0.22, 120);
+      } else {
+        left = ax - cw / 2;
+        top = below ? ay : ay - ch;
+      }
+      left = Math.max(10, Math.min(W - cw - 10, left));
+      top = Math.max(56, Math.min(H - ch - 10, top));
+      c.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+      c.dataset.side = below ? "below" : "above";
+      if (ax !== null) c.style.setProperty("--ax", `${Math.round(Math.max(18, Math.min(cw - 18, ax - left)))}px`);
+      else c.style.removeProperty("--ax");
+    };
+    place();
+    return () => cancelAnimationFrame(raf);
+  }, [view]);
+
+  if (!view) return null;
+  const t = TUT_BY_ID.get(view.id);
+  const step = t?.steps[view.i];
+  if (!t || !step) return null;
+  const skip = () => {
+    markSeen(t.id);
+    run.current = null;
+    setView(null);
+    useCoach.setState({ target: null, active: null });
+    sfx.uiBack();
+  };
+  return (
+    <>
+      <div ref={ring} className="w-coach__ring" aria-hidden />
+      <div ref={card} className="w-coach" role="status" aria-live="polite">
+        <div className="w-coach__h">
+          <GraduationCap size={14} aria-hidden />
+          <span>{t.title[lang]}</span>
+          <em>
+            {view.i + 1}/{t.steps.length}
+          </em>
+        </div>
+        <p>{step.text[lang]}</p>
+        <div className="w-coach__acts">
+          <button type="button" className="w-coach__skip" onClick={skip}>
+            {T("Bỏ qua", "Skip")}
+          </button>
+          {step.ack && (
+            <button
+              type="button"
+              className="w-coach__next"
+              onClick={() => {
+                const r = run.current;
+                if (!r) return;
+                r.i = view.i + 1;
+                setView(null);
+              }}
+            >
+              {T("Tiếp", "Next")}
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** tab "Hướng dẫn" của Trạm điều hành: xem lại từng bài, tắt / bật, xem lại tất cả */
+export function TutorialList({ lang }: { lang: Lang }) {
+  const T = (a: string, b: string) => (lang === "vi" ? a : b);
+  const save = useCoach((s) => s.save);
+  useEffect(() => loadCoach(), []);
+  const s = typeof window === "undefined" ? EMPTY_SNAP : buildSnap();
+  return (
+    <div className="w-tutlist">
+      <ul>
+        {TUTORIALS.map((t) => {
+          const seen = save.seen.includes(t.id);
+          const can = t.when(s);
+          return (
+            <li key={t.id} className={seen ? "is-seen" : ""}>
+              <i aria-hidden>{seen ? <Check size={14} /> : null}</i>
+              <span>
+                <b>{t.title[lang]}</b>
+                <small>{t.steps.length} {T("bước", "steps")}</small>
+              </span>
+              <button type="button" disabled={!can} onClick={() => replayTut(t.id)} title={can ? undefined : T("Xem ở màn có tính năng này", "Open a level with this system to play it")}>
+                <RotateCcw size={14} /> {seen ? T("Xem lại", "Replay") : T("Chạy", "Start")}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="w-tutlist__foot">
+        <label>
+          <input type="checkbox" checked={!save.off} onChange={(e) => setTutOff(!e.target.checked)} /> {T("Tự mở hướng dẫn khi có hệ thống mới", "Show tutorials for new systems")}
+        </label>
+        <button type="button" onClick={resetTuts}>
+          {T("Xem lại từ đầu", "Reset all")}
+        </button>
+      </div>
+    </div>
+  );
+}

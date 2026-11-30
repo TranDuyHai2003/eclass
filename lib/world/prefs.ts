@@ -153,6 +153,7 @@ export const KEYBINDS: KeyBind[] = [
   { id: "ping", keys: ["Y", "MMB"], group: "ui", label: { en: "Ping · tap: here · hold: wheel", vi: "Ping · chạm: ở đây · giữ: bánh xe" } },
   { id: "quick", keys: ["U"], group: "ui", label: { en: "Quick chat wheel (hold)", vi: "Bánh xe chat nhanh (giữ)" } },
   { id: "party", keys: ["O"], group: "ui", label: { en: "Party · look at a player: invite card · otherwise: players nearby", vi: "Tổ đội · nhìn vào người chơi: thẻ mời · không: người quanh đây" } },
+  { id: "friends", keys: ["N"], group: "ui", label: { en: "Friends · who's online · messages", vi: "Bạn bè · ai đang online · nhắn riêng" } },
   { id: "help", keys: ["?", "F1"], group: "ui", label: { en: "Keys & gestures", vi: "Phím tắt & cử chỉ" } },
   { id: "esc", keys: ["Esc"], group: "ui", label: { en: "Close panel / free the cursor", vi: "Đóng bảng / nhả chuột" } },
   { id: "craft", keys: ["C"], group: "world", scope: "expanse", label: { en: "Crafting (Wonder Expanse)", vi: "Chế tạo (Vùng Kỳ quan)" } },

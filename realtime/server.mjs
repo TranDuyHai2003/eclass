@@ -28,6 +28,9 @@
  * - Nhà máy co-op (docs/ai-reviews/factory-map/PLAN.md "Giai đoạn 1 — co-op, lưu, blueprint"; realtime/factoryhost.mjs + realtime/factory.mjs
  *   sinh từ lib/world/factory/*.ts): feature "factory"; tin fj / fl / fc / fp / fr / fg / fgs → phòng authoritative 20 tick/s, nhật ký +
  *   ảnh chụp trong <DATA>/factory/, chấm chính thức trong worker. FACTORY_ENABLED=0 tắt. Client cũ không gửi các tin này.
+ * - Bạn bè · online · nhắn riêng (coop-chat mục "Bạn bè · online · nhắn riêng"; realtime/friends.mjs + realtime/social.mjs sinh từ
+ *   lib/world/social/*.ts): features "friends" | "dm" | "who"; tin bud / budl / who / hide / dm / dmh / dmrd / dmrep; dữ liệu SQLite
+ *   <DATA>/social.db (node:sqlite). SOCIAL_ENABLED=0 hoặc tệp <DATA>/social.off tắt; DB lỗi → tự tắt, realtime vẫn chạy.
  * Never grants coins/XP — rewards only go through the web app's server actions + database.
  */
 import { WebSocketServer } from "ws";
@@ -62,11 +65,12 @@ import { newBoss, tickBoss, hitBoss, hitNode, packBoss } from "./boss.mjs";
 import { newRun, seatJoin, seatLeave, tickRun, actRun, packRun, validCode, makeCode, MAX_SEATS } from "./vault.mjs";
 import { validForge, expandForge, forgePivot } from "./forge.mjs";
 import { BR, validFight, slotNear, pickHost, takeToken, validHit } from "./bossrelay.mjs";
-import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK } from "./chat.mjs";
+import { CHAT, compileWords, filterChat, dupKey, newChatBudget, chatTake, pingTake, validSay, validPing, inLocal, pushRing, MASK, isQuick } from "./chat.mjs";
 import { COOP, coopTake, validGr, grNear, validFace, validFacePhoto, validYank, yankCheck } from "./coopnet.mjs";
 import { createFaceUpload } from "./upload.mjs";
 import { PARTY, newPartyBook, validPartyMsg, partySeed, partyOf, partyInvite, partyDecline, partyAccept, partyLeave, partyKick, partyDrop, partyRebind, partySweep, reviveOk, partyTake } from "./party.mjs";
 import { createFactoryHost } from "./factoryhost.mjs";
+import { createFriends } from "./friends.mjs";
 /** id khối lớn nhất được sửa qua mạng — khớp độ dài BLOCKS trong lib/world/blocks.ts (khối mới luôn thêm ở cuối) */
 const MAX_BLOCK_ID = 21;
 const DATA = process.env.DATA_DIR || "./data";
@@ -423,6 +427,8 @@ const partyMsg = (p) => {
 function sendParty(pid) {
   const p = book.parties.get(pid);
   if (!p) return void partyChat.delete(pid);
+  // bạn bè: cùng tổ = "đã gặp" (được gửi lời mời kết bạn trong 24 h, kể cả sau khi rời tổ)
+  friends.metParty(p.members.map((m) => conns.get(m.id)?.user?.uid));
   const s = JSON.stringify(partyMsg(p));
   for (const m of p.members) {
     const c = conns.get(m.id);
@@ -515,6 +521,8 @@ function onParty(ws, m) {
 function partyMoved(ws) {
   const p = partyOf(book, ws.id);
   if (p) sendParty(p.pid);
+  // bạn bè thấy realm mới / tên mới (gộp 1,5 s)
+  friends.onPlace(ws);
 }
 // ───────────── Tơ nhện / thẻ mặt / kéo bạn (luật chung: realtime/coopnet.mjs ← lib/world/coopNet.ts) ─────────────
 /** dây của người khác: chỉ chuyển cho cùng phòng; móc vào người → người đó phải cùng tổ, cùng phòng */
@@ -601,11 +609,35 @@ const factory = createFactoryHost({
   salt: SECRET || "factory-dev",
 });
 if (factory.feature) FEATURES.push(factory.feature);
+
+// ───────────── Bạn bè · online · nhắn riêng (realtime/friends.mjs) ─────────────
+const ALLOW_ANON_SOCIAL = ALLOW_ANON && process.env.ALLOW_ANON_SOCIAL === "1";
+const friends = await createFriends({
+  DATA,
+  secret: SECRET,
+  anonSocial: ALLOW_ANON_SOCIAL,
+  conns,
+  send,
+  sameParty: (a, b) => {
+    const p = partyOf(book, a.id);
+    return !!p && partyOf(book, b.id) === p;
+  },
+  // nhắn riêng dùng CHUNG bộ lọc chat (từ cấm, liên kết, số điện thoại, ký tự ẩn), tối đa 300 ký tự
+  filter: (raw) => {
+    const text = filterChat(raw, WORDS, 300).text;
+    return { text, key: dupKey(text), empty: !text.split(MASK).join("").trim() };
+  },
+  isQuick,
+  // gõ chữ trong tin nhắn riêng: cùng luật với chat (có danh sách từ cấm, chat đang bật, không phải demo / khách)
+  canText: (u) => chatOn && canText(u),
+});
+FEATURES.push(...friends.features);
 for (const sig of ["SIGTERM", "SIGINT"])
   process.on(sig, () => {
     // dừng gọn: chốt ảnh chụp mọi phòng nhà máy rồi thoát
     try {
       factory.shutdown();
+      friends.shutdown();
     } finally {
       process.exit(0);
     }
@@ -616,7 +648,7 @@ const http = createServer((req, res) => {
   if (faceUpload(req, res)) return;
   if (req.url === "/health") {
     res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health() }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((s, r) => s + r.clients.size, 0), factory: factory.health(), social: friends.health() }));
     return;
   }
   res.writeHead(404);
@@ -663,9 +695,11 @@ wss.on("connection", (ws) => {
       // kết nối lại trong thời gian giữ chỗ → nhận lại chỗ trong tổ (id kết nối mới)
       const pid = first ? partyRebind(book, user.uid, ws.id, Date.now()) : null;
       if (pid) sendParty(pid);
+      if (first) friends.onHello(ws);
       return send(ws, chatStateOf(ws));
     }
     if (!ws.user) return;
+    if (friends.onMessage(ws, m, raw.length)) return;
     if (typeof m.t === "string" && m.t[0] === "f" && factory.onMessage(ws, m, raw.length)) return;
     if (m.t === "leave") return leave(ws);
     if (m.t === "join" && m.realm === "vault") {
@@ -730,7 +764,10 @@ wss.on("connection", (ws) => {
       }
       leave(ws);
       ws.place = m.realm;
-      const r = pickRoom(m.realm, ws);
+      // "Đi tới" bạn bè (with = id kết nối của bạn): vào chung kênh nếu đúng là bạn, cùng realm, kênh còn chỗ
+      const fw = m.with ? friends.friendConn(ws, m.with) : null;
+      const fr = fw?.room;
+      const r = fr && fr.realm === m.realm && !fr.code && fr.clients.size < MAX_PER_ROOM ? fr : pickRoom(m.realm, ws);
       ws.room = r;
       r.clients.add(ws);
       ws.profile = profileOf(cleanName(m.name) || ws.user.name, m, ws.user);
@@ -940,6 +977,7 @@ wss.on("connection", (ws) => {
     leave(ws);
     factory.onClose(ws);
     conns.delete(ws.id);
+    friends.onClose(ws);
     // tổ đội: giữ chỗ 30 s (kết nối lại cùng tài khoản nhận lại), trưởng tổ chuyển cho người còn kết nối
     applyParty(partyDrop(book, ws.id, Date.now()));
   });
