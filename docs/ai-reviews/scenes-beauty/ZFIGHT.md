@@ -221,3 +221,9 @@ Không rà phần nhà máy / farm theo brief. Không thấy chỗ nào khác < 
 - Còn 2 cặp tự chồng trong cùng một mảng của guồng (`hfm_wheel_m`), cần sửa ở nguồn `scripts/hub-farm-gate.py` khi có server 99 (texture nguồn ở đó).
 - Test `hubFarmGate` + `farm*`: 48/48. Chưa chụp ảnh trong game.
 - `farm/farm_kit.glb` còn 11 cặp cùng chiều (nhà chắp vá, lá súng); thử công cụ chỉ còn 5 và xoá 1 tam giác → không áp để khỏi lệch `farm_kit.json`; để lần dựng lại bằng `farm-kit.py`.
+
+## Lượt 5 — `farm_kit.glb` về 0 (1/12/2026)
+- 11 → **0** cặp cùng chiều, sửa ở nguồn `scripts/farm-kit.py` (không dùng `glb-zfight-fix.mjs` để `farm_kit.json` luôn khớp): `fk_cottage` — đáy vách vữa / đai gỗ cắm sâu vào nền đá ở hai độ sâu khác nhau (trước đây ba mặt đáy hướng xuống nằm trong 5 mm, `zfight_clean` đẩy 4 mm còn Δ 1 mm); `fk_lily` — ba lá nổi ba độ cao cách 7 mm. Dựng lại bằng `blender -b` + `glb-meshopt.mjs --lit`.
+- 10 model cộng đồng mới thêm vào kit cũng 0 cặp (ván cầu tàu bỏ xoay lệch, chân cột buộc thuyền cắm xuống dầm).
+- Test hồi quy `tests/world/farmZfight.test.ts`.
+- Ảnh trong game: `shots/zfight-farm-gate-{low,far,near}.jpg` (Cổng Mây sau lượt 4: không vỡ hình ở góc thấp / xa / cận), `shots/zfight-farm-{morning,golden,night}.jpg` (làng sau khi dựng lại kit).
