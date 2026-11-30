@@ -15,9 +15,10 @@ import { coldRun, grade, type Grade, type GradeOpts } from "./grading";
 import { LEVELS, makeSim, type Choice, type LevelSpec, type PreEnt, type Question, type TerrainRect, type ToolId } from "./levels";
 import { belt, ins, pair, place, pole, route } from "./layoutKit";
 import { ISLANDS3, LEVELS3, bindLevels3 } from "./levels3";
+import { ISLANDS4, LEVELS4, bindLevels4 } from "./levels4";
 
 /** đảo: Bến Bình Lưu, Eo Bậc Đá (giai đoạn 1); Đầm Vọng Triều, Cao nguyên Gốm, Bãi Dấu Tích (giai đoạn 2 · B3 — levels3.ts) */
-export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich" | "kinhtuyen";
+export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich" | "kinhtuyen" | "thuylo";
 /** trục chấm (§1.6) — thẻ kết quả ghim 2 trục liên quan, "So sánh" mở hết */
 export type AxisKey = "rate" | "cost" | "foot" | "tFirst" | "p95" | "newW" | "load" | "jPerItem" | "idle" | "stock" | "missed" | "poles" | "inserters" | "robust" | "tanks" | "waste" | "logic";
 
@@ -296,6 +297,19 @@ export function validateLayout(spec: Level2, layout: Command[], mod?: SpecMod): 
         break;
       case KIND.GATE:
         if (!tools.has("gate") || p0 < 0 || p0 > 5 || p1 < 0 || p1 > 1000) return "tool:gate";
+        break;
+      // ── bộ luật 4 ──
+      case KIND.LANE:
+        if (!tools.has(p0 === 1 ? "oneway" : "lane") || (p0 !== 0 && p0 !== 1) || p1) return `tool:${p0 === 1 ? "oneway" : "lane"}`;
+        break;
+      case KIND.DOCK:
+        if (!tools.has(p0 === 1 ? "dockUnload" : "dockLoad") || (p0 !== 0 && p0 !== 1) || p1 < 0 || p1 > 600) return "tool:dock";
+        break;
+      case KIND.SIGNAL:
+        if (!tools.has(p0 === 1 ? "chain" : "signal") || (p0 !== 0 && p0 !== 1) || p1) return `tool:${p0 === 1 ? "chain" : "signal"}`;
+        break;
+      case KIND.BARGE:
+        if (!tools.has("barge") || p0 || p1) return "tool:barge";
         break;
       default:
         return `kind:${c.kind}`;
@@ -1983,10 +1997,10 @@ const L12: Level2 = {
 
 export const LEVELS2: Level2[] = [L4, L5, L6, L7, L8, L9, L10, L11, L12];
 /** màn 13–24 (giai đoạn 2 · B3, bộ luật 3) — CHỈ nạp qua đây (levels3.ts dùng hàm của tệp này lúc chạy, không lúc nạp) */
-export { LEVELS3 };
-export const LEVEL2_BY_ID: Record<string, Level2> = Object.fromEntries([...LEVELS2, ...LEVELS3].map((l) => [l.id, l]));
+export { LEVELS3, LEVELS4 };
+export const LEVEL2_BY_ID: Record<string, Level2> = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4].map((l) => [l.id, l]));
 /** mọi màn (giai đoạn 0 + 1 + 2) theo id */
-export const ALL_LEVELS: LevelSpec[] = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS.filter((l) => l.n === 0)];
+export const ALL_LEVELS: LevelSpec[] = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS.filter((l) => l.n === 0)];
 export const ALL_BY_ID: Record<string, LevelSpec> = Object.fromEntries(ALL_LEVELS.map((l) => [l.id, l]));
 /** thứ tự chơi 1–12 */
 export const ORDER: string[] = ALL_LEVELS.filter((l) => l.n > 0).map((l) => l.id);
@@ -1994,7 +2008,9 @@ export const ISLANDS: { id: Island; name: L2; levels: string[] }[] = [
   { id: "binhluu", name: L("Bến Bình Lưu", "Binh Luu Wharf"), levels: ["first", "split", "rhythm", "slots", "sort", "priority", "night"] },
   { id: "bacda", name: L("Eo Bậc Đá", "Stepstone Strait"), levels: ["shoulder", "wires", "brownout", "membrane", "seaways"] },
   ...ISLANDS3,
+  ...ISLANDS4,
 ];
 export const isLevel2 = (s: LevelSpec | undefined): s is Level2 => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
 bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
+bindLevels4({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });

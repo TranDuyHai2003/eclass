@@ -80,6 +80,18 @@ export const KIND = {
     SENSOR: 16,
     /** cổng logic: p0 = phép (GATE); nhận tín hiệu từ các ô logic kề TRỎ vào nó, xuất ra ô trước — điều khiển bơm / van / bộ chia / tay gắp ở ô đó */
     GATE: 17,
+    // ── bộ luật 4 (rs4 — cờ trên bộ luật 2, Giai đoạn 2 · B4): ĐƯỜNG THUỶ — luồng, bến sà lan, đèn tín hiệu, sà lan. Đặt TRÊN Ô NƯỚC ──
+    /** luồng nước: p0 = 0 hai chiều, 1 MỘT CHIỀU theo dir (ra chỉ theo dir, không vào ngược đầu — như băng) */
+    LANE: 18,
+    /** bến sà lan: ô luồng sát bờ, dir chỉ vào ô đất có kho (bốc) / bến nhận (dỡ). p0 = vai (0 bốc, 1 dỡ); p1 = rời bến: 0 = khi đầy, k = sau k giây */
+    DOCK: 19,
+    /**
+     * đèn tín hiệu: ô luồng CẮT KHỐI, CÓ HƯỚNG (dir): chỉ chặn sà lan đi cùng hướng đèn (đi ngược = rời khối, qua tự do). p0 = 0 đèn khối
+     * (giữ khối ngay sau đèn), 1 đèn xích (giữ MỌI khối tới bến đích — đặt chỗ nguyên tuyến)
+     */
+    SIGNAL: 20,
+    /** ô sà lan: ô luồng hai chiều + MỘT sà lan xuất phát tại đây (gỡ ô = gỡ sà lan) */
+    BARGE: 21,
 };
 /** các loại thực thể bộ luật 1 chấp nhận */
 export const KINDS_V1 = [KIND.BELT, KIND.SPLIT, KIND.SOURCE, KIND.MACHINE, KIND.CHEST, KIND.SINK];
@@ -93,6 +105,8 @@ export const isFluidCell = (k) => k === KIND.PIPE || k === KIND.TANK;
 /** loại có mặt trong lớp lưu chất (dựng lại mạng khi đặt / gỡ) */
 export const isFluidKind = (k) => k === KIND.PIPE || k === KIND.TANK || k === KIND.PUMP || k === KIND.VALVE;
 export const isLogicKind = (k) => k === KIND.SENSOR || k === KIND.GATE;
+/** loại của bộ luật 4 (rs4) — mọi loại này là Ô LUỒNG (sà lan đi qua được) và chỉ đặt trên ô nước */
+export const isRs4Kind = (k) => k >= KIND.LANE && k <= KIND.BARGE;
 /**
  * Món. 9–10 (đất sét, phôi gốm) chỉ có ở bộ luật 3; 11–12 là LƯU CHẤT (nước, khí nóng): không đi trên băng, chỉ trong ống / bể; bến
  * lưu chất đếm vào `got` như món (đơn vị = 1 lít / 1 đơn vị nhiệt) nên chấm thông lượng dùng chung đường của bến.
@@ -229,6 +243,14 @@ export function costOf(kind, p0) {
             return 3;
         case KIND.GATE:
             return 2;
+        case KIND.LANE:
+            return 1;
+        case KIND.DOCK:
+            return 6;
+        case KIND.SIGNAL:
+            return p0 ? 4 : 3;
+        case KIND.BARGE:
+            return 10;
     }
     return 0;
 }
@@ -266,6 +288,27 @@ export const SENSE = {
 };
 /** cổng logic: AND / OR / XOR trên các tín hiệu vào; NOT đảo; LATCH = chốt SR (vào trái = đặt, phải = xoá); COUNT = đếm sườn lên, xuất 1 khi đếm ≥ p1 */
 export const GATE = { AND: 0, OR: 1, NOT: 2, XOR: 3, LATCH: 4, COUNT: 5 };
+// ───────────── bộ luật 4: đường thuỷ (sà lan + tín hiệu — rs4.ts) ─────────────
+/**
+ * Mô hình đường thuỷ (đọc được, số nguyên, tất định — PLAN "B4"):
+ *  • Ô LUỒNG (luồng / bến / đèn / ô sà lan) nằm trên ô nước, nối 4 phía. Mỗi sà lan chiếm 1 ô; muốn đi sang ô kế phải GIỮ ô đó trước
+ *    (đang đi = giữ cả hai ô) → không bao giờ chồng nhau, nhưng hai sà lan đối đầu trên luồng một làn thì KẸT vĩnh viễn.
+ *  • KHỐI = thành phần liên thông của ô luồng KHÔNG phải đèn. Đèn có hướng: sà lan đi CÙNG hướng đèn chỉ vào ô đèn khi khối phía sau
+ *    đèn trống và chưa ai giữ (đèn khối) — hoặc MỌI khối trên đường tới bến đích trống (đèn xích); đi ngược hướng đèn thì qua tự do.
+ *    Giữ khối tới khi rời khối (khoá tín hiệu = token của lưới Petri).
+ *  • Sà lan đi bốc ↔ dỡ luân phiên: chọn bến đúng vai gần nhất (đường ngắn nhất, cộng phạt bến đã có sà lan nhắm tới), đi theo đường
+ *    ngắn nhất (tránh ô / khối đang bận khi phải tính lại), bốc / dỡ mỗi DOCK_TICKS một món, rời bến theo luật của bến.
+ */
+/** sức chở một sà lan (món) */
+export const BARGE_CAP = 12;
+/** tick để đi một ô (2 ô / giây — nhanh gấp đôi băng nhưng chở theo chuyến) */
+export const BARGE_STEP = 10;
+/** tick bốc / dỡ một món (4 món / giây → 12 món = 3 s) */
+export const DOCK_TICKS = 5;
+/** chờ quá số tick này mới tính lại đường (tránh ô / khối bận) */
+export const BARGE_REPATH = 40;
+/** mọi sà lan có việc đều đứng yên quá số tick này = KẸT (deadlock) */
+export const BARGE_STUCK = 200;
 // ───────────── hằng số lõi dùng chung giữa các mô-đun (sim / topo / inserter / power) ─────────────
 /** khoá hẹn giờ: tick · 2^21 + id (chính xác tới ~4·10⁹ tick) */
 export const TKEY = 2097152;
@@ -2466,6 +2509,7 @@ export function canonTopo(sim) {
 
 
 
+
 const MACHINE_KEYS = ["press", "assemble", "seal", "crack", "kiln", "dryAir", "dryHot", "burner", "recycle"];
 export function toolKey(kind, p0) {
     switch (kind) {
@@ -2501,6 +2545,14 @@ export function toolKey(kind, p0) {
             return "pole";
         case KIND.GEN:
             return "gen";
+        case KIND.LANE:
+            return p0 === 1 ? "oneway" : "lane";
+        case KIND.DOCK:
+            return p0 === 1 ? "dockUnload" : "dockLoad";
+        case KIND.SIGNAL:
+            return p0 === 1 ? "chain" : "signal";
+        case KIND.BARGE:
+            return "barge";
     }
     return "sink";
 }
@@ -2669,6 +2721,10 @@ export class FactorySim {
     rs3;
     /** trạng thái bộ luật 3 (lưu chất, lò, logic) — null ở bộ luật 1 / 2 */
     x3 = null;
+    /** bộ luật 4 (cờ trên bộ luật 2) — `x4` khác null */
+    rs4;
+    /** trạng thái bộ luật 4 (đường thuỷ) — null ở bộ luật 1 / 2 / 3 */
+    x4 = null;
     trace;
     checkTopo;
     gridPower;
@@ -2896,6 +2952,9 @@ export class FactorySim {
             if (opts.tide)
                 this.x3.tide = { period: opts.tide.period, levels: [...opts.tide.levels] };
         }
+        this.rs4 = this.ruleset === 2 && !!opts.rs4;
+        if (this.rs4)
+            this.x4 = new Rs4();
         this.trace = this.ruleset === 2 && !!opts.trace;
         this.gridPower = this.ruleset === 2 && !!opts.gridPower;
         this.checkTopo = !!opts.checkTopo;
@@ -3391,6 +3450,9 @@ export class FactorySim {
                 return this.fail("empty");
             if (this.locked[e])
                 return this.fail("locked");
+            // bộ luật 4: không gỡ ô luồng dưới sà lan (trừ chính ô sà lan của nó — gỡ cả sà lan)
+            if (this.x4 && isRs4Kind(this.kind[e]) && bargeAt(this, c, this.kind[e] === KIND.BARGE ? e : -1))
+                return this.fail("busy");
             if (isPairKind(this.kind[e])) {
                 const o = this.cell[this.at(this.p1[e])];
                 if (o >= 0 && this.locked[o])
@@ -3414,6 +3476,9 @@ export class FactorySim {
             // bộ luật 3: phép của cổng, đại lượng / ngưỡng cảm biến, ngưỡng van tràn
             if (this.rs3 && (k === KIND.GATE || k === KIND.SENSOR || k === KIND.VALVE))
                 return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+            // bộ luật 4: luật rời bến (p1) — vai bến (p0) đổi = đổi công cụ → không cấu hình
+            if (this.rs4 && k === KIND.DOCK)
+                return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
             return this.fail("param");
         }
         if (cmd.k === "rotate") {
@@ -3450,14 +3515,22 @@ export class FactorySim {
             return this.fail("ruleset");
         if (!this.rs3 && isRs3Kind(cmd.kind))
             return this.fail("ruleset");
+        if (!this.rs4 && isRs4Kind(cmd.kind))
+            return this.fail("ruleset");
         if (this.ruleset === 2 && isPairKind(cmd.kind))
             return this.fail("pair");
-        if (!this.land[ci])
+        // bộ luật 4: ô luồng chỉ trên nước; mọi loại khác chỉ trên đất
+        if (isRs4Kind(cmd.kind)) {
+            if (!(this.tflags[ci] & TER.WATER))
+                return this.fail("dry");
+        }
+        else if (!this.land[ci])
             return this.fail("water");
         if (this.ruleset === 2 && this.tflags[ci] & TER.SLOT && cmd.kind !== KIND.INSERTER)
             return this.fail("slot");
         if (e >= 0) {
-            if (cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) {
+            // kéo luồng qua luồng cũ = đổi hướng / chiều (như băng)
+            if ((cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) || (this.rs4 && cmd.kind === KIND.LANE && this.kind[e] === KIND.LANE)) {
                 if (this.locked[e])
                     return this.fail("locked");
                 return this.ok(this.dir[e] === cmd.dir && (this.ruleset === 1 || (cmd.p0 ?? 0) === this.p0[e]) ? 0 : 1);
@@ -3526,6 +3599,13 @@ export class FactorySim {
                 return p0 >= 0 && p0 <= 4 && p1 >= 0 && p1 <= 1000000;
             case KIND.GATE:
                 return p0 >= 0 && p0 <= 5 && p1 >= 0 && p1 <= 1000;
+            case KIND.LANE:
+            case KIND.SIGNAL:
+                return (p0 === 0 || p0 === 1) && p1 === 0;
+            case KIND.DOCK:
+                return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 <= 600;
+            case KIND.BARGE:
+                return p0 === 0 && p1 === 0;
         }
         return true;
     }
@@ -3646,7 +3726,7 @@ export class FactorySim {
     layoutProbe() {
         if (this.pg) {
             // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
-            const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+            const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
             p.terr = new Map(this.terr);
             p.tick = this.tick;
             if (this.scheds.length)
@@ -3662,7 +3742,7 @@ export class FactorySim {
             p.free = [...this.free];
             return p;
         }
-        const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3 });
+        const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4 });
         p.land.set(this.land);
         p.height.set(this.height);
         p.tflags.set(this.tflags);
@@ -3790,6 +3870,11 @@ export class FactorySim {
             if (isFluidKind(kind))
                 x.dirty = true;
         }
+        if (this.x4 && isRs4Kind(kind)) {
+            this.x4.dirty = true;
+            if (kind === KIND.BARGE)
+                bargeCreated(this, e);
+        }
         if (kind === KIND.SOURCE && !(this.ruleset === 2 && p2 > 0)) {
             this.finish[e] = this.tick + 1;
             this.timers.push((this.tick + 1) * TKEY + e);
@@ -3845,6 +3930,8 @@ export class FactorySim {
             this.x3.lv[e] = 0;
             this.x3.ls[e] = 0;
         }
+        if (this.x4 && isRs4Kind(k))
+            laneRemoved(this, e);
         this.chest.delete(e);
         this.lat.delete(e);
         this.kind[e] = KIND.EMPTY;
@@ -3885,6 +3972,9 @@ export class FactorySim {
         const c = this.cellOf(e);
         this.markDirty(c);
         const k = this.kind[e];
+        // bộ luật 4: đổi hướng / chiều / tham số ô luồng → dựng lại khối, tính lại đường
+        if (this.x4 && isRs4Kind(k))
+            this.x4.dirty = true;
         if (k === KIND.INSERTER) {
             this.markDirty(insPickCell(this, e));
             this.markDirty(insDropCell(this, e));
@@ -4087,6 +4177,9 @@ export class FactorySim {
         // bộ luật 3: logic → lưu chất → bến lưu chất → đánh thức máy chờ lưu chất (rs3.ts)
         if (this.x3)
             rs3Tick(this);
+        // bộ luật 4: sà lan (tới ô / bến / đèn / bước) theo id tăng dần (rs4.ts)
+        if (this.x4)
+            rs4Tick(this);
         if (this.ext)
             this.ext.afterTick(this);
     }
@@ -4846,6 +4939,8 @@ export class FactorySim {
             else if (k === KIND.CHEST)
                 n += this.chest.get(e)?.n ?? 0;
         }
+        if (this.x4)
+            n += this.x4.cargo();
         return n;
     }
     /** trạng thái hiển thị + tiến độ (0..1) */
@@ -5042,6 +5137,8 @@ export class FactorySim {
         }
         if (this.x3)
             rs3Hash(this, mix);
+        if (this.x4)
+            rs4Hash(this, mix);
         if (this.ext)
             mix(this.ext.hash());
         return h >>> 0;
@@ -5174,12 +5271,13 @@ export class FactorySim {
             lat,
             ...(this.ext ? { sci: this.ext.snap() } : {}),
             ...(this.x3 ? { rs3: rs3Snap(this) } : {}),
+            ...(this.x4 ? { rs4: rs4Snap(this) } : {}),
         };
     }
     static fromSnapshot(s, opts = {}) {
         const v2 = s.v === 2;
         const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
-        const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3 });
+        const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4 });
         if (sim.pg) {
             // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
             const t = s.paged?.terr ?? [];
@@ -5280,6 +5378,8 @@ export class FactorySim {
             sim.got.set(g, e * ITEM_COUNT);
         if (sim.x3 && s.rs3)
             rs3Load(sim, s.rs3);
+        if (sim.x4 && s.rs4)
+            rs4Load(sim, s.rs4);
         sim.eHeap = new MinHeap();
         sim.eInCur.fill(0);
         for (const [c, v] of s.rr ?? []) {
@@ -5876,6 +5976,16 @@ export const valve = (x, y, dir, pct) => place(x, y, KIND.VALVE, dir, 0, pct);
 export const sensor = (x, y, dir, what, thr) => place(x, y, KIND.SENSOR, dir, what, thr);
 export const gate = (x, y, dir, op, p1 = 0) => place(x, y, KIND.GATE, dir, op, p1);
 export const machine = (x, y, dir, recipe) => place(x, y, KIND.MACHINE, dir, recipe);
+// ── bộ luật 4 (B4 — đường thuỷ) ──
+/** đường LUỒNG qua các điểm góc: hai chiều (mặc định) hoặc MỘT chiều (hướng mỗi ô theo bước kế — như băng) */
+export function laneRoute(pts, oneWay = false, lastDir) {
+    return route(pts, lastDir).map((c) => (c.k === "place" ? { ...c, kind: KIND.LANE, p0: oneWay ? 1 : 0 } : c));
+}
+/** bến sà lan: dir chỉ vào ô đất (kho / bến nhận); vai 0 bốc, 1 dỡ; `secs` = rời bến sau k giây (0 = khi đầy) */
+export const dock = (x, y, dir, role, secs = 0) => place(x, y, KIND.DOCK, dir, role, secs);
+/** đèn tín hiệu có hướng (chặn sà lan đi theo `dir`): khối (mặc định) hoặc xích */
+export const signal = (x, y, dir, chain = false) => place(x, y, KIND.SIGNAL, dir, chain ? 1 : 0);
+export const barge = (x, y) => place(x, y, KIND.BARGE, 0);
 
 // ─────────── lib/world/factory/solver.ts ───────────
 /**
@@ -6034,7 +6144,7 @@ export function specText(spec, variant) {
 }
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec, opts = {}) {
-    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, tide: spec.tide, ...opts });
+    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, tide: spec.tide, ...opts });
     for (const w of spec.water ?? []) {
         const [x, y] = w.split(",").map(Number);
         const c = sim.idx(x, y);
@@ -6464,10 +6574,24 @@ export function toolCmd(tool, x, y, dir, o = {}) {
             return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.BURNER };
         case "recycle":
             return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.RECYCLE };
+        case "lane":
+            return { k: "place", x, y, kind: KIND.LANE, dir };
+        case "oneway":
+            return { k: "place", x, y, kind: KIND.LANE, dir, p0: 1 };
+        case "dockLoad":
+            return { k: "place", x, y, kind: KIND.DOCK, dir, p1: o.secs ?? 0 };
+        case "dockUnload":
+            return { k: "place", x, y, kind: KIND.DOCK, dir, p0: 1 };
+        case "signal":
+            return { k: "place", x, y, kind: KIND.SIGNAL, dir };
+        case "chain":
+            return { k: "place", x, y, kind: KIND.SIGNAL, dir, p0: 1 };
+        case "barge":
+            return { k: "place", x, y, kind: KIND.BARGE, dir };
     }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
-export const isBeltTool = (t) => t === "belt" || t === "fastBelt" || t === "pipe";
+export const isBeltTool = (t) => t === "belt" || t === "fastBelt" || t === "pipe" || t === "lane" || t === "oneway";
 export const toolOfEnt = (kind, p0) => toolKey(kind, p0);
 /**
  * Đường kéo băng từ ô a tới ô b: đi theo trục dài trước rồi rẽ (chữ L), hướng mỗi ô theo bước kế tiếp;
@@ -7977,6 +8101,7 @@ export const ISLANDS3 = [
 
 
 
+
 // ───────────── tiện ích ─────────────
 // (trùng hệt levels3.ts) const SEC = TPS;
 // (trùng hệt levels.ts) const per = (perMin) => perMin * 60;
@@ -8155,6 +8280,23 @@ export function validateLayout(spec, layout, mod) {
             case KIND.GATE:
                 if (!tools.has("gate") || p0 < 0 || p0 > 5 || p1 < 0 || p1 > 1000)
                     return "tool:gate";
+                break;
+            // ── bộ luật 4 ──
+            case KIND.LANE:
+                if (!tools.has(p0 === 1 ? "oneway" : "lane") || (p0 !== 0 && p0 !== 1) || p1)
+                    return `tool:${p0 === 1 ? "oneway" : "lane"}`;
+                break;
+            case KIND.DOCK:
+                if (!tools.has(p0 === 1 ? "dockUnload" : "dockLoad") || (p0 !== 0 && p0 !== 1) || p1 < 0 || p1 > 600)
+                    return "tool:dock";
+                break;
+            case KIND.SIGNAL:
+                if (!tools.has(p0 === 1 ? "chain" : "signal") || (p0 !== 0 && p0 !== 1) || p1)
+                    return `tool:${p0 === 1 ? "chain" : "signal"}`;
+                break;
+            case KIND.BARGE:
+                if (!tools.has("barge") || p0 || p1)
+                    return "tool:barge";
                 break;
             default:
                 return `kind:${c.kind}`;
@@ -9756,9 +9898,9 @@ const L12 = {
 export const LEVELS2 = [L4, L5, L6, L7, L8, L9, L10, L11, L12];
 /** màn 13–24 (giai đoạn 2 · B3, bộ luật 3) — CHỈ nạp qua đây (levels3.ts dùng hàm của tệp này lúc chạy, không lúc nạp) */
 
-export const LEVEL2_BY_ID = Object.fromEntries([...LEVELS2, ...LEVELS3].map((l) => [l.id, l]));
+export const LEVEL2_BY_ID = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4].map((l) => [l.id, l]));
 /** mọi màn (giai đoạn 0 + 1 + 2) theo id */
-export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS.filter((l) => l.n === 0)];
+export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS.filter((l) => l.n === 0)];
 export const ALL_BY_ID = Object.fromEntries(ALL_LEVELS.map((l) => [l.id, l]));
 /** thứ tự chơi 1–12 */
 export const ORDER = ALL_LEVELS.filter((l) => l.n > 0).map((l) => l.id);
@@ -9766,10 +9908,12 @@ export const ISLANDS = [
     { id: "binhluu", name: L("Bến Bình Lưu", "Binh Luu Wharf"), levels: ["first", "split", "rhythm", "slots", "sort", "priority", "night"] },
     { id: "bacda", name: L("Eo Bậc Đá", "Stepstone Strait"), levels: ["shoulder", "wires", "brownout", "membrane", "seaways"] },
     ...ISLANDS3,
+    ...ISLANDS4,
 ];
 export const isLevel2 = (s) => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
 bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
+bindLevels4({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
 
 // ─────────── lib/world/factory/canon.ts ───────────
 /**

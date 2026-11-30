@@ -81,6 +81,18 @@ export const KIND = {
   SENSOR: 16,
   /** cổng logic: p0 = phép (GATE); nhận tín hiệu từ các ô logic kề TRỎ vào nó, xuất ra ô trước — điều khiển bơm / van / bộ chia / tay gắp ở ô đó */
   GATE: 17,
+  // ── bộ luật 4 (rs4 — cờ trên bộ luật 2, Giai đoạn 2 · B4): ĐƯỜNG THUỶ — luồng, bến sà lan, đèn tín hiệu, sà lan. Đặt TRÊN Ô NƯỚC ──
+  /** luồng nước: p0 = 0 hai chiều, 1 MỘT CHIỀU theo dir (ra chỉ theo dir, không vào ngược đầu — như băng) */
+  LANE: 18,
+  /** bến sà lan: ô luồng sát bờ, dir chỉ vào ô đất có kho (bốc) / bến nhận (dỡ). p0 = vai (0 bốc, 1 dỡ); p1 = rời bến: 0 = khi đầy, k = sau k giây */
+  DOCK: 19,
+  /**
+   * đèn tín hiệu: ô luồng CẮT KHỐI, CÓ HƯỚNG (dir): chỉ chặn sà lan đi cùng hướng đèn (đi ngược = rời khối, qua tự do). p0 = 0 đèn khối
+   * (giữ khối ngay sau đèn), 1 đèn xích (giữ MỌI khối tới bến đích — đặt chỗ nguyên tuyến)
+   */
+  SIGNAL: 20,
+  /** ô sà lan: ô luồng hai chiều + MỘT sà lan xuất phát tại đây (gỡ ô = gỡ sà lan) */
+  BARGE: 21,
 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
 /** các loại thực thể bộ luật 1 chấp nhận */
@@ -95,6 +107,8 @@ export const isFluidCell = (k: number) => k === KIND.PIPE || k === KIND.TANK;
 /** loại có mặt trong lớp lưu chất (dựng lại mạng khi đặt / gỡ) */
 export const isFluidKind = (k: number) => k === KIND.PIPE || k === KIND.TANK || k === KIND.PUMP || k === KIND.VALVE;
 export const isLogicKind = (k: number) => k === KIND.SENSOR || k === KIND.GATE;
+/** loại của bộ luật 4 (rs4) — mọi loại này là Ô LUỒNG (sà lan đi qua được) và chỉ đặt trên ô nước */
+export const isRs4Kind = (k: number) => k >= KIND.LANE && k <= KIND.BARGE;
 
 /**
  * Món. 9–10 (đất sét, phôi gốm) chỉ có ở bộ luật 3; 11–12 là LƯU CHẤT (nước, khí nóng): không đi trên băng, chỉ trong ống / bể; bến
@@ -281,6 +295,14 @@ export function costOf(kind: number, p0: number): number {
       return 3;
     case KIND.GATE:
       return 2;
+    case KIND.LANE:
+      return 1;
+    case KIND.DOCK:
+      return 6;
+    case KIND.SIGNAL:
+      return p0 ? 4 : 3;
+    case KIND.BARGE:
+      return 10;
   }
   return 0;
 }
@@ -320,6 +342,29 @@ export const SENSE = {
 } as const;
 /** cổng logic: AND / OR / XOR trên các tín hiệu vào; NOT đảo; LATCH = chốt SR (vào trái = đặt, phải = xoá); COUNT = đếm sườn lên, xuất 1 khi đếm ≥ p1 */
 export const GATE = { AND: 0, OR: 1, NOT: 2, XOR: 3, LATCH: 4, COUNT: 5 } as const;
+
+// ───────────── bộ luật 4: đường thuỷ (sà lan + tín hiệu — rs4.ts) ─────────────
+
+/**
+ * Mô hình đường thuỷ (đọc được, số nguyên, tất định — PLAN "B4"):
+ *  • Ô LUỒNG (luồng / bến / đèn / ô sà lan) nằm trên ô nước, nối 4 phía. Mỗi sà lan chiếm 1 ô; muốn đi sang ô kế phải GIỮ ô đó trước
+ *    (đang đi = giữ cả hai ô) → không bao giờ chồng nhau, nhưng hai sà lan đối đầu trên luồng một làn thì KẸT vĩnh viễn.
+ *  • KHỐI = thành phần liên thông của ô luồng KHÔNG phải đèn. Đèn có hướng: sà lan đi CÙNG hướng đèn chỉ vào ô đèn khi khối phía sau
+ *    đèn trống và chưa ai giữ (đèn khối) — hoặc MỌI khối trên đường tới bến đích trống (đèn xích); đi ngược hướng đèn thì qua tự do.
+ *    Giữ khối tới khi rời khối (khoá tín hiệu = token của lưới Petri).
+ *  • Sà lan đi bốc ↔ dỡ luân phiên: chọn bến đúng vai gần nhất (đường ngắn nhất, cộng phạt bến đã có sà lan nhắm tới), đi theo đường
+ *    ngắn nhất (tránh ô / khối đang bận khi phải tính lại), bốc / dỡ mỗi DOCK_TICKS một món, rời bến theo luật của bến.
+ */
+/** sức chở một sà lan (món) */
+export const BARGE_CAP = 12;
+/** tick để đi một ô (2 ô / giây — nhanh gấp đôi băng nhưng chở theo chuyến) */
+export const BARGE_STEP = 10;
+/** tick bốc / dỡ một món (4 món / giây → 12 món = 3 s) */
+export const DOCK_TICKS = 5;
+/** chờ quá số tick này mới tính lại đường (tránh ô / khối bận) */
+export const BARGE_REPATH = 40;
+/** mọi sà lan có việc đều đứng yên quá số tick này = KẸT (deadlock) */
+export const BARGE_STUCK = 200;
 
 // ───────────── hằng số lõi dùng chung giữa các mô-đun (sim / topo / inserter / power) ─────────────
 

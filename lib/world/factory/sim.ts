@@ -51,6 +51,7 @@ import {
   isFluidItem,
   isFluidKind,
   isRs3Kind,
+  isRs4Kind,
   outCapOf,
   opposite,
   sourceGap,
@@ -62,6 +63,7 @@ import { insPickCell, insDropCell, runInserter, tryPushToInserter, insReady } fr
 import { updatePower } from "./power";
 import { checkPair, pairCells } from "./crossing";
 import { entPorts, type PortInfo } from "./ports";
+import { Rs4, bargeAt, bargeCreated, laneRemoved, rs4Hash, rs4Load, rs4Snap, rs4Tick, type Rs4Snap } from "./rs4";
 import { Rs3, fluidPut, fluidRemoved, fluidRoom, fluidTake, rebuildFluid, rs3Hash, rs3Load, rs3Snap, rs3Tick, type Rs3Snap, type Tide } from "./rs3";
 import { PAGE_MARGIN, PageDir, flatTerrain, type PagedOptions, type TerrainBlock, type TerrainSource } from "./paged";
 
@@ -106,7 +108,11 @@ export type CmdError =
   /** thao tác không hợp lệ với một miệng cặp (xoay, đặt lẻ) */
   | "pair"
   /** ô "ổ chỉ nhận tay" (TER.SLOT): chỉ đặt được tay gắp */
-  | "slot";
+  | "slot"
+  /** bộ luật 4: ô luồng / bến / đèn / sà lan chỉ đặt trên NƯỚC */
+  | "dry"
+  /** bộ luật 4: có sà lan đang đứng / đi vào ô luồng này — chờ nó đi qua rồi gỡ */
+  | "busy";
 export interface CmdResult {
   ok: boolean;
   /** số thao tác con đã áp dụng (batch) */
@@ -150,7 +156,15 @@ export type ToolKey =
   | "dryAir"
   | "dryHot"
   | "burner"
-  | "recycle";
+  | "recycle"
+  // ── bộ luật 4 ──
+  | "lane"
+  | "oneway"
+  | "dockLoad"
+  | "dockUnload"
+  | "signal"
+  | "chain"
+  | "barge";
 const MACHINE_KEYS: ToolKey[] = ["press", "assemble", "seal", "crack", "kiln", "dryAir", "dryHot", "burner", "recycle"];
 export function toolKey(kind: number, p0: number): ToolKey {
   switch (kind) {
@@ -186,6 +200,14 @@ export function toolKey(kind: number, p0: number): ToolKey {
       return "pole";
     case KIND.GEN:
       return "gen";
+    case KIND.LANE:
+      return p0 === 1 ? "oneway" : "lane";
+    case KIND.DOCK:
+      return p0 === 1 ? "dockUnload" : "dockLoad";
+    case KIND.SIGNAL:
+      return p0 === 1 ? "chain" : "signal";
+    case KIND.BARGE:
+      return "barge";
   }
   return "sink";
 }
@@ -223,6 +245,11 @@ export interface SimOptions {
   rs3?: boolean;
   /** bộ luật 3: lịch triều (cửa lấy nước) */
   tide?: Tide;
+  /**
+   * BỘ LUẬT 4 (cờ trên bộ luật 2 — Giai đoạn 2 · B4, rs4.ts): đường thuỷ — luồng, bến sà lan, đèn khối / xích, sà lan. Tắt (mặc định) =
+   * bộ luật 2 / 3 nguyên vẹn (băm, ảnh chụp, fixture vàng không đổi); loại rs4 bị từ chối "ruleset".
+   */
+  rs4?: boolean;
 }
 
 /**
@@ -281,6 +308,8 @@ export interface Snapshot {
   sci?: unknown;
   /** bộ luật 3: lưu chất, lò, mạch logic, triều (chỉ có khi cờ rs3) */
   rs3?: Rs3Snap;
+  /** bộ luật 4: sà lan, khoá khối, số liệu đường thuỷ (chỉ có khi cờ rs4) */
+  rs4?: Rs4Snap;
   /**
    * lưới theo trang (B2): land / height / tflags / ramp để trống; địa hình = nguồn của bên gọi + `terr` (lệnh sửa địa hình đã ghi:
    * [ô logic, land | cao độ << 8 | cờ << 16 | dốc << 24]…, ô tăng dần). Không mang danh sách trang (trang là bộ đệm).
@@ -447,6 +476,10 @@ export class FactorySim {
   readonly rs3: boolean;
   /** trạng thái bộ luật 3 (lưu chất, lò, logic) — null ở bộ luật 1 / 2 */
   x3: Rs3 | null = null;
+  /** bộ luật 4 (cờ trên bộ luật 2) — `x4` khác null */
+  readonly rs4: boolean;
+  /** trạng thái bộ luật 4 (đường thuỷ) — null ở bộ luật 1 / 2 / 3 */
+  x4: Rs4 | null = null;
   readonly trace: boolean;
   readonly checkTopo: boolean;
   gridPower: boolean;
@@ -679,6 +712,8 @@ export class FactorySim {
       this.x3 = new Rs3();
       if (opts.tide) this.x3.tide = { period: opts.tide.period, levels: [...opts.tide.levels] };
     }
+    this.rs4 = this.ruleset === 2 && !!opts.rs4;
+    if (this.rs4) this.x4 = new Rs4();
     this.trace = this.ruleset === 2 && !!opts.trace;
     this.gridPower = this.ruleset === 2 && !!opts.gridPower;
     this.checkTopo = !!opts.checkTopo;
@@ -1121,6 +1156,8 @@ export class FactorySim {
     if (cmd.k === "remove") {
       if (e < 0) return this.fail("empty");
       if (this.locked[e]) return this.fail("locked");
+      // bộ luật 4: không gỡ ô luồng dưới sà lan (trừ chính ô sà lan của nó — gỡ cả sà lan)
+      if (this.x4 && isRs4Kind(this.kind[e]) && bargeAt(this, c, this.kind[e] === KIND.BARGE ? e : -1)) return this.fail("busy");
       if (isPairKind(this.kind[e])) {
         const o = this.cell[this.at(this.p1[e])];
         if (o >= 0 && this.locked[o]) return this.fail("locked");
@@ -1137,6 +1174,8 @@ export class FactorySim {
       if (k === KIND.SPLIT) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       // bộ luật 3: phép của cổng, đại lượng / ngưỡng cảm biến, ngưỡng van tràn
       if (this.rs3 && (k === KIND.GATE || k === KIND.SENSOR || k === KIND.VALVE)) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+      // bộ luật 4: luật rời bến (p1) — vai bến (p0) đổi = đổi công cụ → không cấu hình
+      if (this.rs4 && k === KIND.DOCK) return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       return this.fail("param");
     }
     if (cmd.k === "rotate") {
@@ -1165,11 +1204,16 @@ export class FactorySim {
     // place
     if (this.ruleset === 1 && !KINDS_V1.includes(cmd.kind)) return this.fail("ruleset");
     if (!this.rs3 && isRs3Kind(cmd.kind)) return this.fail("ruleset");
+    if (!this.rs4 && isRs4Kind(cmd.kind)) return this.fail("ruleset");
     if (this.ruleset === 2 && isPairKind(cmd.kind)) return this.fail("pair");
-    if (!this.land[ci]) return this.fail("water");
+    // bộ luật 4: ô luồng chỉ trên nước; mọi loại khác chỉ trên đất
+    if (isRs4Kind(cmd.kind)) {
+      if (!(this.tflags[ci] & TER.WATER)) return this.fail("dry");
+    } else if (!this.land[ci]) return this.fail("water");
     if (this.ruleset === 2 && this.tflags[ci] & TER.SLOT && cmd.kind !== KIND.INSERTER) return this.fail("slot");
     if (e >= 0) {
-      if (cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) {
+      // kéo luồng qua luồng cũ = đổi hướng / chiều (như băng)
+      if ((cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) || (this.rs4 && cmd.kind === KIND.LANE && this.kind[e] === KIND.LANE)) {
         if (this.locked[e]) return this.fail("locked");
         return this.ok(this.dir[e] === cmd.dir && (this.ruleset === 1 || (cmd.p0 ?? 0) === this.p0[e]) ? 0 : 1);
       }
@@ -1229,6 +1273,13 @@ export class FactorySim {
         return p0 >= 0 && p0 <= 4 && p1 >= 0 && p1 <= 1000000;
       case KIND.GATE:
         return p0 >= 0 && p0 <= 5 && p1 >= 0 && p1 <= 1000;
+      case KIND.LANE:
+      case KIND.SIGNAL:
+        return (p0 === 0 || p0 === 1) && p1 === 0;
+      case KIND.DOCK:
+        return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 <= 600;
+      case KIND.BARGE:
+        return p0 === 0 && p1 === 0;
     }
     return true;
   }
@@ -1339,7 +1390,7 @@ export class FactorySim {
   layoutProbe(): FactorySim {
     if (this.pg) {
       // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
-      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
       p.terr = new Map(this.terr);
       p.tick = this.tick;
       if (this.scheds.length) p.setSchedules(this.scheds);
@@ -1350,7 +1401,7 @@ export class FactorySim {
       p.free = [...this.free];
       return p;
     }
-    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3 });
+    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4 });
     p.land.set(this.land);
     p.height.set(this.height);
     p.tflags.set(this.tflags);
@@ -1472,6 +1523,10 @@ export class FactorySim {
       x.carP[e] = 0;
       if (isFluidKind(kind)) x.dirty = true;
     }
+    if (this.x4 && isRs4Kind(kind)) {
+      this.x4.dirty = true;
+      if (kind === KIND.BARGE) bargeCreated(this, e);
+    }
     if (kind === KIND.SOURCE && !(this.ruleset === 2 && p2 > 0)) {
       this.finish[e] = this.tick + 1;
       this.timers.push((this.tick + 1) * TKEY + e);
@@ -1519,6 +1574,7 @@ export class FactorySim {
       this.x3.lv[e] = 0;
       this.x3.ls[e] = 0;
     }
+    if (this.x4 && isRs4Kind(k)) laneRemoved(this, e);
     this.chest.delete(e);
     this.lat.delete(e);
     this.kind[e] = KIND.EMPTY;
@@ -1557,6 +1613,8 @@ export class FactorySim {
     const c = this.cellOf(e);
     this.markDirty(c);
     const k = this.kind[e];
+    // bộ luật 4: đổi hướng / chiều / tham số ô luồng → dựng lại khối, tính lại đường
+    if (this.x4 && isRs4Kind(k)) this.x4.dirty = true;
     if (k === KIND.INSERTER) {
       this.markDirty(insPickCell(this, e));
       this.markDirty(insDropCell(this, e));
@@ -1732,6 +1790,8 @@ export class FactorySim {
     this.curK = -1;
     // bộ luật 3: logic → lưu chất → bến lưu chất → đánh thức máy chờ lưu chất (rs3.ts)
     if (this.x3) rs3Tick(this);
+    // bộ luật 4: sà lan (tới ô / bến / đèn / bước) theo id tăng dần (rs4.ts)
+    if (this.x4) rs4Tick(this);
     if (this.ext) this.ext.afterTick(this);
   }
 
@@ -2411,6 +2471,7 @@ export class FactorySim {
       else if (k === KIND.SPLIT || k === KIND.INSERTER) n += this.held[e] ? 1 : 0;
       else if (k === KIND.CHEST) n += this.chest.get(e)?.n ?? 0;
     }
+    if (this.x4) n += this.x4.cargo();
     return n;
   }
 
@@ -2584,6 +2645,7 @@ export class FactorySim {
       mix(this.script.length - this.scriptAt);
     }
     if (this.x3) rs3Hash(this, mix);
+    if (this.x4) rs4Hash(this, mix);
     if (this.ext) mix(this.ext.hash());
     return h >>> 0;
   }
@@ -2732,13 +2794,14 @@ export class FactorySim {
       lat,
       ...(this.ext ? { sci: this.ext.snap() } : {}),
       ...(this.x3 ? { rs3: rs3Snap(this) } : {}),
+      ...(this.x4 ? { rs4: rs4Snap(this) } : {}),
     };
   }
 
   static fromSnapshot(s: Snapshot, opts: SimOptions = {}): FactorySim {
     const v2 = s.v === 2;
     const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
-    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3 });
+    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4 });
     if (sim.pg) {
       // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
       const t = s.paged?.terr ?? [];
@@ -2825,6 +2888,7 @@ export class FactorySim {
     }
     for (const [e, g] of s.got) sim.got.set(g, e * ITEM_COUNT);
     if (sim.x3 && s.rs3) rs3Load(sim, s.rs3);
+    if (sim.x4 && s.rs4) rs4Load(sim, s.rs4);
     sim.eHeap = new MinHeap();
     sim.eInCur.fill(0);
     for (const [c, v] of s.rr ?? []) {
