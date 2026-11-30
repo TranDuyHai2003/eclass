@@ -1,8 +1,8 @@
 "use client";
 /**
  * Vẽ khuôn mặt chibi của học sinh (đúng như AvatarFace ở hồ sơ / Bảng Vàng) ra canvas 256² MỘT lần → texture cho thẻ mặt:
- *  • trùng "mẫu nhân vật" → cắt mặt từ sprite tranh vẽ (/studio/items.webp, cùng công thức faceStyle);
- *  • tự phối → dựng SVG Chibi (React → chuỗi SVG), nhúng các ảnh /studio/*.webp thành data URL (SVG-trong-<img> không tải ảnh
+ *  • trùng "mẫu nhân vật" → cắt mặt từ sprite tranh vẽ (studio/items.webp trên kho CDN, cùng công thức faceStyle);
+ *  • tự phối → dựng SVG Chibi (React → chuỗi SVG), nhúng các ảnh studio/*.webp (kho CDN, fetch có CORS) thành data URL (SVG-trong-<img> không tải ảnh
  *    ngoài), rồi vẽ ra canvas với cùng độ phóng phần đầu như AvatarFace.
  * Khung: khung đã sở hữu (màu / vàng / cầu vồng) viền quanh ô bo góc. Canvas bị "nhiễm bẩn" (không tải lên WebGL được)
  * hoặc ảnh lỗi → thẻ chữ cái dự phòng.
@@ -12,6 +12,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Chibi } from "@/components/avatar/Chibi";
 import { SPRITE_ITEMS } from "@/components/studio/Sprite";
+import { worldAsset } from "@/lib/world/avatars";
 import { paintedLook, presetIndexOf } from "@/lib/game/presets";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import type { AvatarConfig } from "@/lib/game/avatar";
@@ -22,6 +23,8 @@ function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((ok, fail) => {
     const im = new Image();
     im.decoding = "async";
+    // ảnh từ kho CDN (khác nguồn) vẽ lên canvas → phải xin CORS, không thì canvas bị nhiễm bẩn (WebGL từ chối)
+    if (!src.startsWith("data:") && !src.startsWith("blob:")) im.crossOrigin = "anonymous";
     im.onload = () => ok(im);
     im.onerror = () => fail(new Error("img " + src.slice(0, 60)));
     im.src = src;
@@ -48,7 +51,7 @@ function dataUrl(path: string): Promise<string> {
   return p;
 }
 
-/** chuỗi SVG của Chibi (cỡ 480 × 560), ảnh /studio/* đã nhúng */
+/** chuỗi SVG của Chibi (cỡ 480 × 560), ảnh studio/* đã nhúng */
 async function chibiSvg(config: AvatarConfig): Promise<string> {
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -56,8 +59,9 @@ async function chibiSvg(config: AvatarConfig): Promise<string> {
   let svg = host.innerHTML;
   root.unmount();
   if (!svg.includes("xmlns=")) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
-  const paths = [...new Set([...svg.matchAll(/href="(\/studio\/[^"]+)"/g)].map((m) => m[1]))];
-  const urls = await Promise.all(paths.map(dataUrl));
+  // ảnh studio/* (kho CDN có ?v=, hoặc /world/studio/* khi dev) — fetch qua CORS rồi nhúng data URL
+  const paths = [...new Set([...svg.matchAll(/href="([^"]*\/studio\/[^"]+)"/g)].map((m) => m[1]))];
+  const urls = await Promise.all(paths.map((p) => dataUrl(p.replace(/&amp;/g, "&"))));
   paths.forEach((p, i) => (svg = svg.split(`href="${p}"`).join(`href="${urls[i]}"`)));
   return svg;
 }
@@ -90,8 +94,11 @@ function frameStroke(g: CanvasRenderingContext2D, v: string | undefined, S: numb
   return v && /^#[0-9a-f]{3,8}$/i.test(v) ? v : "#ffffff";
 }
 
-/** vẽ thẻ mặt; luôn trả về canvas dùng được (lỗi → thẻ dự phòng) */
-export async function renderFaceCanvas(config: AvatarConfig, initial = "?"): Promise<HTMLCanvasElement> {
+/**
+ * vẽ thẻ mặt; luôn trả về canvas dùng được (lỗi → thẻ dự phòng). photo = URL ảnh tự tải trên CDN 99 (đã ghép từ mã mờ hợp lệ):
+ * cắt vuông giữa ảnh, cùng khung; ảnh lỗi / bị chặn CORS → vẽ nhân vật chibi như thường.
+ */
+export async function renderFaceCanvas(config: AvatarConfig, initial = "?", photo?: string | null): Promise<HTMLCanvasElement> {
   const S = FACE_PX;
   const c = document.createElement("canvas");
   c.width = c.height = S;
@@ -125,9 +132,13 @@ export async function renderFaceCanvas(config: AvatarConfig, initial = "?"): Pro
     paintBase();
     const inner = S - pad * 2;
     const idx = presetIndexOf(config);
-    if (idx >= 0) {
+    const ph = photo ? await loadImg(photo).catch(() => null) : null;
+    if (ph) {
+      const side = Math.min(ph.naturalWidth, ph.naturalHeight);
+      g.drawImage(ph, (ph.naturalWidth - side) / 2, (ph.naturalHeight - side) / 2, side, side, pad, pad, inner, inner);
+    } else if (idx >= 0) {
       // mặt mẫu cắt từ sprite (faceStyle: bg 1200% × 491,6%, vị trí ((1,5·i + 0,25)/11, 0,02/3,916))
-      const im = await loadImg(SPRITE_ITEMS);
+      const im = await loadImg(worldAsset(SPRITE_ITEMS));
       const sw = im.naturalWidth / 12;
       const sh = im.naturalHeight / 4.916;
       g.drawImage(im, (1.5 * idx + 0.25) * sw, 0.02 * sh, sw, sh, pad, pad, inner, inner);

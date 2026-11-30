@@ -1,17 +1,18 @@
 import { cn } from "@/lib/utils";
+import { worldAsset } from "@/lib/world/avatars";
 import { CUT_FRAME_FACE, CUT_FRAME_SCALE, CUT_PETS } from "@/lib/game/cut-art";
 import { SVG_FRAME_FACE } from "@/lib/game/frame-face";
 import { PetSvg } from "@/components/avatar/PetSvg";
 import { ShopArt, shopItemIndex } from "./Sprite";
 
 /**
- * Tranh vẽ tay đã tách nền (public/studio/cut/<id>.webp — sinh bởi scripts/studio/cut-item-art.py).
+ * Tranh vẽ tay đã tách nền (public/world/studio/cut/<id>.webp — sinh bởi scripts/studio/cut-item-art.py).
  * Thay cho cách cắt ô sprite bằng khung tròn / mặt nạ mờ (26/11: thầy báo tai mèo, đầu rồng bị cụt, mép nhoè,
  * Phượng hoàng dính ô nền hồng).
  */
 export const hasCutFrame = (id?: string | null): id is string => !!id && id in CUT_FRAME_SCALE;
 export const hasCutPet = (id?: string | null): id is string => !!id && CUT_PETS.has(id);
-export const cutSrc = (id: string) => `/studio/cut/${id}.webp`;
+export const cutSrc = (id: string) => worldAsset(`studio/cut/${id}.webp`);
 
 /**
  * Khung viền tranh vẽ tay, phủ kín phần tử cha (relative, vuông). Lỗ giữa khung = 60% cạnh → mặt nhân vật đặt

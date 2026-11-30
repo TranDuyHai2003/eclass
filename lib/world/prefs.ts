@@ -32,8 +32,12 @@ export interface Prefs {
   face: FaceSpot;
   /** giữ thẻ mặt trong chế độ chụp ảnh */
   facePhoto: boolean;
-  /** hiện thẻ mặt của người chơi khác (mẫu chibi vẽ sẵn — không phải ảnh thật) */
+  /** hiện thẻ mặt của người chơi khác (mẫu chibi vẽ sẵn; ảnh tự tải chỉ khi đã duyệt và bật faceOthersImg) */
   faceOthers: boolean;
+  /** nội dung thẻ mặt của mình: nhân vật chibi / ảnh tự tải (docs/ai-reviews/cdn-assets/PLAN.md) */
+  faceSrc: FaceSrc;
+  /** hiện ảnh tự tải (đã duyệt) của người khác; tắt → luôn thấy mẫu chibi của họ */
+  faceOthersImg: boolean;
   /** cho bạn cùng tổ dùng tơ nhện kéo em về phía bạn ấy (chỉ bạn cùng tổ; người lạ không bao giờ kéo được) */
   yankMe: boolean;
   /** bảng đo tơ nhện (L, chu kỳ, vận tốc đáy + thử thách) */
@@ -53,9 +57,10 @@ export interface Prefs {
 }
 
 export type FaceSpot = "off" | "mask" | "chest" | "above";
+export type FaceSrc = "chibi" | "photo";
 export const FACE_SPOTS: readonly FaceSpot[] = ["off", "mask", "chest", "above"];
 
-export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, faceOthers: true, yankMe: true, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true, keys: {}, padDead: DEADZONE.def };
+export const DEFAULT_PREFS: Prefs = { hideLabels: false, guide: true, tutDone: false, sens: 1, invertY: false, fov: 45, shake: 1, flash: 1, flicker: false, uiScale: 1, lastScene: "", face: "off", facePhoto: false, faceOthers: true, faceSrc: "chibi", faceOthersImg: true, yankMe: true, ropeHud: false, chat: true, bubbles: true, chatSize: 1, vibrate: true, keys: {}, padDead: DEADZONE.def };
 
 export const LIMITS = {
   sens: [0.3, 3],
@@ -88,6 +93,8 @@ export function sanitizePrefs(raw: unknown): Prefs {
     face: FACE_SPOTS.includes(v.face as FaceSpot) ? (v.face as FaceSpot) : d.face,
     facePhoto: bool(v.facePhoto, d.facePhoto),
     faceOthers: bool(v.faceOthers, d.faceOthers),
+    faceSrc: v.faceSrc === "photo" ? "photo" : "chibi",
+    faceOthersImg: bool(v.faceOthersImg, d.faceOthersImg),
     yankMe: bool(v.yankMe, d.yankMe),
     ropeHud: bool(v.ropeHud, d.ropeHud),
     chat: bool(v.chat, d.chat),

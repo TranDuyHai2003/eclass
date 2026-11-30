@@ -46,6 +46,7 @@ model User {
   worldKnowledge       WorldKnowledge[]
   worldChallenges      WorldChallenge[]
   worldDiscoveries     WorldDiscovery[]
+  worldFacePhotos      WorldFacePhoto[]
 
   @@index([classId])
 }
@@ -841,4 +842,43 @@ model WorldDiscovery {
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, discoveryId])
+}
+
+enum FacePhotoStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  /// người chơi tải ảnh mới / gỡ ảnh → bản cũ thôi dùng (file trên CDN 99 đã xoá)
+  REPLACED
+}
+
+/// Ảnh thẻ mặt tự tải trong Thế giới Toán (docs/ai-reviews/cdn-assets/PLAN.md). File ở CDN 99: u/faces/<file>.
+/// Chỉ chính chủ thấy ngay; người khác chỉ thấy khi APPROVED (giáo viên / admin duyệt — /teacher/face-photos).
+model WorldFacePhoto {
+  id           String          @id @default(cuid())
+  userId       String
+  /// tên file ngẫu nhiên trên CDN 99 (22 ký tự base64url + đuôi) — cũng là mã mờ gửi qua realtime
+  file         String          @unique
+  status       FacePhotoStatus @default(PENDING)
+  reportCount  Int             @default(0)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime        @default(now())
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports      WorldFacePhotoReport[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+/// Báo cáo ảnh thẻ mặt của người khác (mỗi người báo một ảnh một lần) → ảnh về hàng đợi duyệt
+model WorldFacePhotoReport {
+  id         String         @id @default(cuid())
+  photoId    String
+  reporterId String
+  createdAt  DateTime       @default(now())
+  photo      WorldFacePhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+
+  @@unique([photoId, reporterId])
+  @@index([reporterId, createdAt])
 }

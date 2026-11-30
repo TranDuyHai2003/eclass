@@ -6,50 +6,57 @@
  * nhìn về −Z của khung chuẩn hoá; dò một lần lúc gắn bằng cách so với hướng nhân vật) → đi theo hoạt ảnh không trễ khung. Chưa có VRM (nhân vật chibi khối lúc tải) → gắn vào nhóm nhân vật ở độ cao đầu.
  * Ẩn khi "Ẩn chữ trên đầu"; chế độ chụp ảnh: ẩn trừ khi bật "Thẻ mặt khi chụp ảnh".
  * Người khác (RemotePlayers, prop `face`): chỉ có MÃ SỐ nhỏ qua mạng (lib/world/faceWire.ts) → vẽ mẫu nhân vật vẽ sẵn + khung
- * (cắt từ sprite, không ảnh thật / URL); texture dùng chung theo (mẫu, khung); tắt bằng "Thẻ mặt của người khác".
+ * (cắt từ sprite); texture dùng chung theo (mẫu, khung); tắt bằng "Thẻ mặt của người khác".
+ * Ảnh tự tải (docs/ai-reviews/cdn-assets/PLAN.md): của mình — hiện ngay cả khi chờ duyệt (chỉ mình thấy); người khác — chỉ mã ảnh
+ * ĐÃ DUYỆT (server gắn từ vé), bật "Ảnh tự tải của người khác", chưa bị mình báo cáo; URL = gốc CDN 99 + mã (mẫu tên chặt).
  * 1 lệnh vẽ, texture vẽ một lần (faceTexture.ts) và dùng lại khi đổi cảnh.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { usePrefs } from "../ui/prefs";
-import { faceConfig } from "./faceConfig";
+import { faceConfig, myPhotoId, photoUrl, useFacePhoto } from "./faceConfig";
 import "./faceNet";
 import type { FaceSpot } from "@/lib/world/prefs";
-import { remoteFaceConfig, type RemoteFace } from "@/lib/world/faceWire";
+import { remoteFaceConfig, showRemotePhoto, type RemoteFace } from "@/lib/world/faceWire";
 
-let TEX: THREE.CanvasTexture | null = null;
-let TEX_P: Promise<THREE.CanvasTexture | null> | null = null;
-function faceTexture(): Promise<THREE.CanvasTexture | null> {
-  if (TEX) return Promise.resolve(TEX);
-  if (!TEX_P) {
+/** texture thẻ mặt của mình theo nguồn ("chibi" | "p:<mã ảnh>") — vẽ một lần, dùng lại khi đổi cảnh */
+const SELF = new Map<string, THREE.CanvasTexture>();
+const SELF_P = new Map<string, Promise<THREE.CanvasTexture | null>>();
+function faceTexture(key: string, photo: string | null): Promise<THREE.CanvasTexture | null> {
+  const ready = SELF.get(key);
+  if (ready) return Promise.resolve(ready);
+  let p = SELF_P.get(key);
+  if (!p) {
     const cfg = faceConfig();
     if (!cfg) return Promise.resolve(null);
-    TEX_P = import("./faceTexture")
-      .then((m) => m.renderFaceCanvas(cfg))
+    p = import("./faceTexture")
+      .then((m) => m.renderFaceCanvas(cfg, "?", photoUrl(photo)))
       .then((c) => {
         const t = new THREE.CanvasTexture(c);
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
-        TEX = t;
+        SELF.set(key, t);
         return t;
       })
       .catch((e) => {
         console.warn("[world] không vẽ được thẻ mặt", e);
-        TEX_P = null;
+        SELF_P.delete(key);
         return null;
       });
+    SELF_P.set(key, p);
   }
-  return TEX_P;
+  return p;
 }
 
-/** texture thẻ mặt của người khác: theo (mẫu, khung) — vài cái, giữ suốt phiên */
+/** texture thẻ mặt của người khác: theo (mẫu, khung[, ảnh đã duyệt]) — vài cái, giữ suốt phiên */
 const REMOTE = new Map<string, Promise<THREE.CanvasTexture | null>>();
-function remoteTexture(f: RemoteFace): Promise<THREE.CanvasTexture | null> {
-  let p = REMOTE.get(f.key);
+function remoteTexture(f: RemoteFace, photo: string | null): Promise<THREE.CanvasTexture | null> {
+  const key = photo ? `${f.key}|${photo}` : f.key;
+  let p = REMOTE.get(key);
   if (!p) {
     p = import("./faceTexture")
-      .then((m) => m.renderFaceCanvas(remoteFaceConfig(f)))
+      .then((m) => m.renderFaceCanvas(remoteFaceConfig(f), "?", photoUrl(photo)))
       .then((c) => {
         const t = new THREE.CanvasTexture(c);
         t.colorSpace = THREE.SRGBColorSpace;
@@ -58,10 +65,10 @@ function remoteTexture(f: RemoteFace): Promise<THREE.CanvasTexture | null> {
       })
       .catch((e) => {
         console.warn("[world] không vẽ được thẻ mặt (người khác)", e);
-        REMOTE.delete(f.key);
+        REMOTE.delete(key);
         return null;
       });
-    REMOTE.set(f.key, p);
+    REMOTE.set(key, p);
   }
   return p;
 }
@@ -90,15 +97,23 @@ export function FacePlate({ face }: { face?: RemoteFace }) {
   const photo = usePrefs((s) => s.photo);
   const others = usePrefs((s) => s.faceOthers);
   const show = spot !== "off" && (photo ? keepInPhoto : !labelsOff) && (!face || others);
-  const [tex, setTex] = useState<THREE.CanvasTexture | null>(face ? null : TEX);
+  // nguồn ảnh: của mình (chọn "Ảnh của em" + có ảnh chưa bị từ chối) / người khác (đã duyệt + bật + chưa báo cáo)
+  const src = usePrefs((s) => s.faceSrc);
+  const othersImg = usePrefs((s) => s.faceOthersImg);
+  const mine = useFacePhoto((s) => myPhotoId(s));
+  const reported = useFacePhoto((s) => s.reported);
+  const img = face ? showRemotePhoto(face, othersImg, reported) : src === "photo" ? mine : null;
+  const want = `${img ?? "chibi"}`;
+  const [cur, setCur] = useState<{ key: string; tex: THREE.CanvasTexture | null }>(() => ({ key: want, tex: face ? null : (SELF.get(want) ?? null) }));
+  const tex = cur.key === want ? cur.tex : null;
   useEffect(() => {
-    if (!show || tex) return;
+    if (!show || (cur.key === want && cur.tex)) return;
     let alive = true;
-    (face ? remoteTexture(face) : faceTexture()).then((t) => alive && t && setTex(t));
+    (face ? remoteTexture(face, img) : faceTexture(want, img)).then((t) => alive && t && setCur({ key: want, tex: t }));
     return () => {
       alive = false;
     };
-  }, [show, tex, face]);
+  }, [show, cur, want, face, img]);
 
   const anchor = useRef<THREE.Group>(null);
   const mesh = useMemo(() => {

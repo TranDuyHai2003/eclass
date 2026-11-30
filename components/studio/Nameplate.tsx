@@ -1,11 +1,12 @@
 import { ITEM_BY_ID } from "@/lib/game/items";
+import { worldAsset } from "@/lib/world/avatars";
 import { cn } from "@/lib/utils";
 
 /**
- * Bảng tên (canvas "Tiệm quà v2"): dải nền 420:100 trong public/studio/nameplates.webp (7 hàng) + hiệu ứng động
+ * Bảng tên (canvas "Tiệm quà v2"): dải nền 420:100 trong public/world/studio/nameplates.webp (7 hàng) + hiệu ứng động
  * (gợn nước, hoa rơi, sao lấp lánh, bướm, ánh quét) — tắt khi giảm chuyển động (globals.css v2-*).
  */
-export const NAMEPLATE_SPRITE = "/studio/nameplates.webp";
+export const NAMEPLATE_SPRITE = "studio/nameplates.webp";
 
 type Fx = { cls: string; style: React.CSSProperties };
 const tw = (l: number, t: number, c: string, d: number, z = 4): Fx => ({ cls: "v2-tw", style: { left: `${l}%`, top: `${t}%`, width: z, height: z, borderRadius: "50%", background: c, animationDelay: `${d}s` } });
@@ -44,7 +45,7 @@ export function Nameplate({ id, className, children, testId }: { id?: string | n
     <div className={cn("relative overflow-hidden rounded-[14px]", row < 0 && "bg-gradient-to-r from-[#EDE7FD] via-[#F6F1FF] to-[#FCE7F3]", className)} data-testid={testId} data-nameplate={item?.id ?? ""}>
       {row >= 0 && (
         <>
-          <span aria-hidden className="absolute inset-0" style={{ backgroundImage: `url(${NAMEPLATE_SPRITE})`, backgroundSize: "100% 700%", backgroundPosition: `0 ${((row / 6) * 100).toFixed(4)}%`, backgroundRepeat: "no-repeat" }} />
+          <span aria-hidden className="absolute inset-0" style={{ backgroundImage: `url(${worldAsset(NAMEPLATE_SPRITE)})`, backgroundSize: "100% 700%", backgroundPosition: `0 ${((row / 6) * 100).toFixed(4)}%`, backgroundRepeat: "no-repeat" }} />
           {fxFor(row).map((f, i) => <span key={i} aria-hidden className={f.cls} style={f.style} />)}
         </>
       )}

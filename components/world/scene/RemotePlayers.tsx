@@ -40,7 +40,7 @@ export function RemotePlayers() {
     <>
       {[...netPeers().values()].map((p, i) => (
         // Mỗi người chơi một bản VRM riêng (trình duyệt dùng lại file đã tải; chỉ tốn bộ nhớ GPU) — quá ngân sách thì dùng hình nhẹ
-        <RemotePeer key={p.id} peer={p} vrm={i < budget && !!AVATAR_BY_ID[p.avatar]} face={i < MAX_PLATES ? p.face : null} />
+        <RemotePeer key={p.id} peer={p} vrm={i < budget && !!AVATAR_BY_ID[p.avatar]} face={i < MAX_PLATES ? p.face : null} fp={i < MAX_PLATES ? p.fp : null} />
       ))}
     </>
   );
@@ -52,8 +52,8 @@ const YAXIS = new THREE.Vector3(0, 1, 0);
 const TQ = new THREE.Quaternion();
 const YQ = new THREE.Quaternion();
 
-function RemotePeer({ peer, vrm, face }: { peer: Peer; vrm: boolean; face: number | null }) {
-  const rf = useMemo(() => remoteFace(face), [face]);
+function RemotePeer({ peer, vrm, face, fp }: { peer: Peer; vrm: boolean; face: number | null; fp: string | null }) {
+  const rf = useMemo(() => remoteFace(face, fp), [face, fp]);
   const g = useRef<THREE.Group>(null);
   // khung "lên" làm mượt (ảnh chụp 10 Hz → không giật khi đổi mặt hành tinh / tường)
   const up = useRef(new THREE.Quaternion());

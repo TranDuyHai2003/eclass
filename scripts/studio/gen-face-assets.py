@@ -1,5 +1,5 @@
 """
-Sinh ảnh phụ cho nhân vật vẽ tay (public/studio/characters.webp: 8 ô 332x272, thứ tự PRESETS):
+Sinh ảnh phụ cho nhân vật vẽ tay (public/world/studio/characters.webp: 8 ô 332x272, thứ tự PRESETS):
   char-hair.webp / char-eyes.webp : vùng tóc / tròng mắt (RGB = độ sáng đã chuẩn hoá, A = mặt nạ)
                                     -> đổi màu tóc/mắt ngay trên tranh bằng phép nhân (Chibi.tsx)
   faces.webp / faces-eyes.webp    : mặt của 6 mẫu (bỏ hiệp sĩ, nhà du hành vì đội mũ kín), căn theo mắt nhân vật SVG,
@@ -17,7 +17,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-OUT = os.path.join(ROOT, "public", "studio")
+OUT = os.path.join(ROOT, "public", "world", "studio")
 CELL = 332
 HAIR_CELLS = {0, 1, 2, 4, 6, 7}  # hiệp sĩ (3), nhà du hành (5): mũ kín, không đổi màu tóc
 FACE_CELLS = [0, 1, 2, 4, 6, 7]  # thứ tự ô trong faces.webp = FACES trong lib/game/presets.ts

@@ -1,7 +1,7 @@
 """
 Tách tranh vẽ tay của khung viền / thú cưng ra khỏi nền pastel của ô sprite → WebP nền trong suốt.
 
-Vì sao: sprite gốc (public/studio/items.webp, shop.webp) là ảnh RGB, mỗi ô có nền chuyển màu nhạt + mẩu của ô bên cạnh.
+Vì sao: sprite gốc (public/world/studio/items.webp, shop.webp) là ảnh RGB, mỗi ô có nền chuyển màu nhạt + mẩu của ô bên cạnh.
 Trước đây web cắt ô bằng khung tròn / mặt nạ mờ → tai mèo, đầu rồng bị cụt, mép nhoè, Phượng hoàng dính ô nền hồng
 (thầy báo 26/11/2026). Script này:
   1. loang từ mép ô (và từ tâm với khung viền) qua các điểm sáng đổi màu từ từ → nền; viền mực của tranh chặn lại;
@@ -23,11 +23,11 @@ from PIL import Image
 from scipy import ndimage as nd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT_DIR = os.path.join(ROOT, "public", "studio", "cut")
+OUT_DIR = os.path.join(ROOT, "public", "world", "studio", "cut")
 TS_OUT = os.path.join(ROOT, "lib", "game", "cut-art.ts")
 
-ITEMS = Image.open(os.path.join(ROOT, "public/studio/items.webp")).convert("RGB")
-SHOP = Image.open(os.path.join(ROOT, "public/studio/shop.webp")).convert("RGB")
+ITEMS = Image.open(os.path.join(ROOT, "public/world/studio/items.webp")).convert("RGB")
+SHOP = Image.open(os.path.join(ROOT, "public/world/studio/shop.webp")).convert("RGB")
 IW, IH = ITEMS.size[0] // 8, ITEMS.size[1] // 4
 SW = SHOP.size[0] // 8
 
@@ -205,7 +205,7 @@ def face_spot(alpha: np.ndarray, k: float, fid: str = ""):
 def write_ts(scales, faces):
     with open(TS_OUT, "w", encoding="utf-8") as f:
         f.write("// TỰ SINH bởi scripts/studio/cut-item-art.py — không sửa tay.\n")
-        f.write("/** Tranh vẽ tay đã tách nền (public/studio/cut/<id>.webp). Khung: tỉ lệ ảnh / ô khung (>1 = trang trí thò ra ngoài) */\n")
+        f.write("/** Tranh vẽ tay đã tách nền (public/world/studio/cut/<id>.webp). Khung: tỉ lệ ảnh / ô khung (>1 = trang trí thò ra ngoài) */\n")
         f.write(f"export const CUT_FRAME_SCALE: Record<string, number> = {json.dumps(scales)};\n")
         f.write("/** Chỗ đặt mặt trong từng khung: [bán kính, lệch ngang, lệch dọc] theo cạnh ô khung (mặt không bị trang trí che) */\n")
         f.write(f"export const CUT_FRAME_FACE: Record<string, [number, number, number]> = {json.dumps(faces)};\n")

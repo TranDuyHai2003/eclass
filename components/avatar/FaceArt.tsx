@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
+import { worldAsset } from "@/lib/world/avatars";
 import { FACES, PRESETS, hasFaceParts, type LookConfig } from "@/lib/game/presets";
 import { skinToneOf } from "@/lib/game/face-parts";
 
-export const FACE_STRIP = "/studio/faces.webp";
-const FACE_EYES = "/studio/faces-eyes.webp";
-const FACE_BLANK = "/studio/faces-blank.webp"; // mặt đã xoá mắt + miệng → phối bộ phận
-const FACE_SKIN = "/studio/faces-skin.webp"; // vùng da + độ sáng → tô màu da riêng
-const FACE_BLANK_SKIN = "/studio/faces-blank-skin.webp";
+export const FACE_STRIP = "studio/faces.webp";
+const FACE_EYES = "studio/faces-eyes.webp";
+const FACE_BLANK = "studio/faces-blank.webp"; // mặt đã xoá mắt + miệng → phối bộ phận
+const FACE_SKIN = "studio/faces-skin.webp"; // vùng da + độ sáng → tô màu da riêng
+const FACE_BLANK_SKIN = "studio/faces-blank-skin.webp";
 export const FACE_W = 204;
 export const FACE_H = 138;
 const TOTAL = FACE_W * FACES.length;
@@ -336,9 +337,9 @@ export function FaceArt({ uid, face, config, x, y, width, height }: { uid: strin
     const t = tintFor(face);
     return (
       <svg {...attrs}>
-        <image href={FACE_STRIP} width={TOTAL} height={FACE_H} />
-        {skinT("0", FACE_SKIN)}
-        {t && <Tint id={`${uid}-tf`} href={FACE_EYES} x={ox} w={FACE_W} h={FACE_H} total={TOTAL} fill={tintOf(t, uid)} />}
+        <image href={worldAsset(FACE_STRIP)} width={TOTAL} height={FACE_H} />
+        {skinT("0", worldAsset(FACE_SKIN))}
+        {t && <Tint id={`${uid}-tf`} href={worldAsset(FACE_EYES)} x={ox} w={FACE_W} h={FACE_H} total={TOTAL} fill={tintOf(t, uid)} />}
       </svg>
     );
   }
@@ -386,19 +387,19 @@ export function FaceArt({ uid, face, config, x, y, width, height }: { uid: strin
           <ellipse cx="60" cy="72" rx="9" ry="5.5" fill={`url(#${uid}-soft)`} transform={unit} />
         </mask>
       </defs>
-      <image href={FACE_BLANK} width={TOTAL} height={FACE_H} />
-      {skinT("b", FACE_BLANK_SKIN)}
+      <image href={worldAsset(FACE_BLANK)} width={TOTAL} height={FACE_H} />
+      {skinT("b", worldAsset(FACE_BLANK_SKIN))}
       {!drawn && (
         <g mask={`url(#${uid}-em)`}>
-          <image href={FACE_STRIP} width={TOTAL} height={FACE_H} />
-          {skinT("e", FACE_SKIN)}
-          {t && <Tint id={`${uid}-tf`} href={FACE_EYES} x={ox} w={FACE_W} h={FACE_H} total={TOTAL} fill={tintOf(t, uid)} />}
+          <image href={worldAsset(FACE_STRIP)} width={TOTAL} height={FACE_H} />
+          {skinT("e", worldAsset(FACE_SKIN))}
+          {t && <Tint id={`${uid}-tf`} href={worldAsset(FACE_EYES)} x={ox} w={FACE_W} h={FACE_H} total={TOTAL} fill={tintOf(t, uid)} />}
         </g>
       )}
       {!mouth && (
         <g mask={`url(#${uid}-mm)`}>
-          <image href={FACE_STRIP} width={TOTAL} height={FACE_H} />
-          {skinT("m", FACE_SKIN)}
+          <image href={worldAsset(FACE_STRIP)} width={TOTAL} height={FACE_H} />
+          {skinT("m", worldAsset(FACE_SKIN))}
         </g>
       )}
       <g transform={unit}>

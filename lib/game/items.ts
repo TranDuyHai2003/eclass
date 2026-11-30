@@ -189,7 +189,7 @@ export const ITEMS: Item[] = [
   { id: "title-hunter10", slot: "title", name: "Thợ săn điểm 10", rarity: "rare", studio: true, price: { xu: 1200 } },
   { id: "title-mathking", slot: "title", name: "Học bá Toán học", rarity: "epic", studio: true, price: { xu: 2400 } },
   { id: "title-warrior", slot: "title", name: "Chiến thần giải đề", rarity: "epic", gachaOnly: true },
-  // ---- Bảng tên (canvas "Tiệm quà v2"): nền dải bảng tên + hiệu ứng động; mở theo cấp. v = hàng trong public/studio/nameplates.webp, v2 = "dark" → chữ trắng
+  // ---- Bảng tên (canvas "Tiệm quà v2"): nền dải bảng tên + hiệu ứng động; mở theo cấp. v = hàng trong public/world/studio/nameplates.webp, v2 = "dark" → chữ trắng
   { id: "np-pond", slot: "nameplate", name: "Bảng tên Tí Ta Tí Tách", rarity: "common", studio: true, price: { xu: 450 }, minLevel: 1, v: "0" },
   { id: "np-sakura", slot: "nameplate", name: "Bảng tên Gió Xuân Anh Đào", rarity: "common", studio: true, price: { xu: 600 }, minLevel: 2, v: "1" },
   { id: "np-starry", slot: "nameplate", name: "Choáng Ngợp Trời Sao", rarity: "rare", studio: true, price: { xu: 1200 }, minLevel: 3, v: "2", v2: "dark" },

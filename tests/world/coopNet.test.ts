@@ -94,7 +94,7 @@ test("faceWire: mẫu trùng khớp → chỉ số mẫu; tự phối → mẫu 
   const c = myFaceCode("above", d);
   assert.ok(c !== null);
   const r = remoteFace(c);
-  assert.deepEqual(r, { spot: "above", look: 0, frame: FACE_FRAMES.indexOf("frame-gold") + 1, key: `0:${FACE_FRAMES.indexOf("frame-gold") + 1}` });
+  assert.deepEqual(r, { spot: "above", look: 0, frame: FACE_FRAMES.indexOf("frame-gold") + 1, key: `0:${FACE_FRAMES.indexOf("frame-gold") + 1}`, photo: null });
   // cấu hình vẽ cho người khác = đúng mẫu (cắt từ sprite) + khung
   const cfg = remoteFaceConfig(r!);
   assert.equal(presetIndexOf(cfg), 0);

@@ -44,7 +44,7 @@ export function genderOf(config: LookConfig): Gender {
 
 /**
  * "Khuôn mặt" chọn được ở mục Tùy chỉnh: mặt vẽ tay của các mẫu (bỏ hiệp sĩ, nhà du hành vì đội mũ kín).
- * Thứ tự = ô trong public/studio/faces.webp (scripts/studio/gen-face-assets.py); `skin` = màu da của mặt đó.
+ * Thứ tự = ô trong public/world/studio/faces.webp (scripts/studio/gen-face-assets.py); `skin` = màu da của mặt đó.
  */
 export const FACES: { id: string; name: string; skin: string }[] = [
   { id: "preset-student", name: "Học sinh nam", skin: "#fcd5bd" },

@@ -3,7 +3,7 @@
  * khác → cấu hình mẫu để vẽ. Chỉ gửi chỉ số "mẫu nhân vật" vẽ sẵn + khung đã sở hữu (không gửi ảnh, URL hay cấu hình tự do):
  * nhân vật tự phối khác mẫu thì người khác thấy mẫu có cùng khuôn mặt vẽ tay gần nhất (mình vẫn thấy đúng nhân vật của mình).
  */
-import { FACE_FRAMES, FACE_SPOT_IDS, faceCode, faceDecode } from "./coopNet";
+import { FACE_FRAMES, FACE_SPOT_IDS, faceCode, faceDecode, validFacePhoto } from "./coopNet";
 import { PRESETS, currentFaceId, paintedLook, presetIndexOf, type LookConfig } from "@/lib/game/presets";
 import type { FaceSpot } from "./prefs";
 
@@ -39,14 +39,21 @@ export interface RemoteFace {
   frame: number;
   /** khoá texture dùng chung (mẫu + khung) */
   key: string;
+  /** mã ảnh tự tải ĐÃ DUYỆT (server gắn từ vé) — null = chỉ có mẫu chibi */
+  photo: string | null;
 }
 
-/** mã của người khác → chỗ gắn + cấu hình mẫu; rác → null */
-export function remoteFace(code: unknown): RemoteFace | null {
+/** mã của người khác → chỗ gắn + cấu hình mẫu (+ mã ảnh đã duyệt nếu có, mẫu tên chặt); rác → null */
+export function remoteFace(code: unknown, fp?: unknown): RemoteFace | null {
   const d = faceDecode(code);
   if (!d || d.look >= PRESETS.length) return null;
   const frame = d.frame <= FACE_FRAMES.length ? d.frame : 0;
-  return { spot: FACE_SPOT_IDS[d.spot], look: d.look, frame, key: `${d.look}:${frame}` };
+  return { spot: FACE_SPOT_IDS[d.spot], look: d.look, frame, key: `${d.look}:${frame}`, photo: validFacePhoto(fp) };
+}
+
+/** ảnh của người khác có được vẽ không: có mã đã duyệt, mình bật "ảnh tự tải của người khác", chưa báo cáo ảnh đó */
+export function showRemotePhoto(f: Pick<RemoteFace, "photo">, othersImg: boolean, reported: readonly string[]): string | null {
+  return f.photo && othersImg && !reported.includes(f.photo) ? f.photo : null;
 }
 
 /** cấu hình để vẽ thẻ mặt của người khác (mẫu vẽ sẵn → cắt từ sprite, không dựng SVG) */

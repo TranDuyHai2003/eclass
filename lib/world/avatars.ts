@@ -24,16 +24,29 @@ export function setHeavyAssetBase(base: string | null | undefined) {
   heavyBase = base ? base.replace(/\/$/, "") : null;
 }
 /**
+ * Gốc kho CDN đang dùng. Trình duyệt: giá trị đã đặt (WorldPage / GameAssetBase ở layout gốc). Server (SSR các trang có tranh
+ * game — hồ sơ, tiệm, bảng vàng…): đọc thẳng env lúc chạy → HTML server và lần hydrate đầu cùng URL.
+ */
+export function heavyAssetBase(): string | null {
+  if (heavyBase) return heavyBase;
+  if (typeof window === "undefined") {
+    const env = process.env.WORLD_HEAVY_ASSET_BASE;
+    return env ? env.replace(/\/$/, "") : null;
+  }
+  return null;
+}
+/**
  * URL một asset của Thế giới Toán. Khi có WORLD_HEAVY_ASSET_BASE (production) thì MỌI asset (model, texture, âm thanh,
  * bộ giải mã Basis…) đều tải từ kho CDN; không có (dev / preview) thì dùng /world của chính app.
  * Gọi LÚC DÙNG (không lưu vào hằng số cấp module) vì gốc chỉ được đặt sau khi trang /world nạp.
  */
 export const worldAsset = (path: string) => {
   const p = path.replace(/^\/?(world\/)?/, "");
-  if (!heavyBase) return `${WORLD_ASSET_BASE}/${p}`;
+  const base = heavyAssetBase();
+  if (!base) return `${WORLD_ASSET_BASE}/${p}`;
   // kho CDN cache 7 ngày theo URL → gắn dấu nội dung (scripts/world-asset-versions.mjs) để file đổi là tải bản mới
   const v = (ASSET_VERSIONS as Record<string, string>)[p];
-  return `${heavyBase}/${p}${v ? `?v=${v}` : ""}`;
+  return `${base}/${p}${v ? `?v=${v}` : ""}`;
 };
 
 export const AVATARS: AvatarDef[] = [

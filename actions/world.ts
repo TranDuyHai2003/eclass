@@ -5,6 +5,7 @@ import { demoGuard } from "@/lib/demo";
 import type { DiscoveryId } from "@/lib/world/kcs";
 import { DEFAULT_LANG, isLang, type Lang } from "@/lib/world/i18n";
 import { realtimeUrl, signRealtimeToken } from "@/lib/world/rt-token";
+import { approvedFacePhoto } from "@/lib/world/facePhotoService";
 import {
   WorldError,
   getWorldState,
@@ -58,7 +59,9 @@ export async function worldRealtimeToken(): Promise<Result<{ data: { url: string
   const u = session?.user;
   if (!u?.id) return { success: false, error: "auth" };
   const url = realtimeUrl();
-  const token = signRealtimeToken({ uid: u.id, name: (u.name || "Player").split(" ").slice(-1)[0], demo: !!u.isDemo });
+  // ảnh thẻ mặt đã duyệt → claim "fp" (realtime chỉ phát mã này cho người khác; chưa duyệt thì họ thấy mẫu chibi)
+  const fp = url && !u.isDemo ? await approvedFacePhoto(u.id).catch(() => null) : null;
+  const token = signRealtimeToken({ uid: u.id, name: (u.name || "Player").split(" ").slice(-1)[0], demo: !!u.isDemo, ...(fp ? { fp } : {}) });
   return { success: true, data: url && token ? { url, token } : null };
 }
 

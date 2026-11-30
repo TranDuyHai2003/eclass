@@ -4,7 +4,7 @@ WebSocket server (Node 22 + `ws`, ~16 MB RAM idle) for presence (10 Hz snapshots
 
 ## Deploy (`<user>@<host>`, folder `<install-dir>` — real values are kept outside the repo)
 ```bash
-scp package.json server.mjs Dockerfile docker-compose.yml .dockerignore <user>@<host>:<install-dir>/
+scp package.json *.mjs Dockerfile docker-compose.yml assets.nginx.conf .dockerignore <user>@<host>:<install-dir>/
 ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --build'
 ```
 `.env` on the server (created once, never committed): `WORLD_RT_SECRET=<random>` · `ALLOW_ANON=1` (LAN/dev only — set to 0 for production).
@@ -56,6 +56,35 @@ ssh <user>@<host> 'cd <install-dir> && docker compose --profile tunnel up -d --b
 - Party pull — `yankPref {on}` (default on; "Let party mates pull me" in Settings › Social), `yank {id}` → server checks same party, same room + zone, ≤ 34 m, target allows it, target not downed, 4 s cooldown per puller, 3 s rest per target, ≤ 2 msgs/s (burst 3).
   OK → target gets `yanked {by, name, x, y, z}` (puller's position; the target's client applies a gentle pull and can break free by moving / jumping), puller gets `yankRes {ok: true, id}`; otherwise `yankRes {ok: false, id, why: "party"|"self"|"gone"|"room"|"off"|"down"|"far"|"cd"|"busy"|"rate"}`.
 - `realtime/coopnet.mjs` is generated from `lib/world/coopNet.ts`; `node selftest.mjs` covers relay, validation, rate limits, face codes and the pull rules.
+
+## Uploaded face-card photos (docs/ai-reviews/cdn-assets/PLAN.md)
+Players may upload their own photo for the in-world face card (Settings › Display). Only the uploader sees it until a teacher /
+admin approves it at `/teacher/face-photos`; everyone else keeps seeing the chibi preset. This is NOT the profile avatar (that one
+still goes to B2 via `/api/upload/proxy`).
+- Flow: browser crops + resizes to 256² WebP → `POST /api/world/face-photo` (web app: auth, magic bytes, ≤ 512 KB, ≤ 6 uploads/day
+  per user in the DB) → web app signs and `PUT`s to this server's `/upload/face` (`realtime/upload.mjs`) → file
+  `assets/u/faces/<22 random base64url chars>.<webp|png|jpg>` → served by nginx at `https://<cdn-host>/u/faces/<id>`.
+- Signature: `x-face-sig = base64url(HMAC-SHA256(WORLD_RT_SECRET, op
+subject
+exp
+nonce
+sha256))` with `op` =
+  `face-put` (subject = user id) | `face-del` | `face-revoke` (subject = file id). The server checks the signature (constant time),
+  `now < exp ≤ now + 5 min`, single-use nonce, body SHA-256, magic bytes (WebP / PNG / JPEG only), ≤ 512 KB, ≤ 10 uploads / 24 h
+  per user (in memory), total folder ≤ 2 GB; writes with `wx` (never overwrites). `DELETE /upload/face/<id>` removes a file (rejected /
+  replaced / removed), `POST /upload/face/<id>/revoke` drops it from players online now (reported → back to the review queue).
+- On the wire: the web app adds the approved file id to the realtime ticket (`fp` claim). A client only sends `ph: 1` with
+  `join {face}` / `face {f}`; the server then copies `ws.user.fp` into the profile (`peer {…, face, fp}`) — a client can never send
+  its own id or a URL. Viewers rebuild the URL from `WORLD_HEAVY_ASSET_BASE`'s origin + `/u/faces/` + an id matching
+  `^[A-Za-z0-9_-]{22}\.(webp|png|jpg)$`, can hide all uploaded photos ("Others' uploaded photos"), and can report one
+  (hidden for them at once + back to the queue + revoked live).
+- Deploy (once): `mkdir -p <install-dir>/assets/u/faces`; copy `upload.mjs`, `server.mjs`, `coopnet.mjs`, `docker-compose.yml`,
+  `assets.nginx.conf`; `docker compose up -d --build realtime` and `docker compose up -d --force-recreate assets` (new nginx
+  location `/u/faces/`). The `realtime` container mounts only `./assets/u/faces` read-write (`FACE_UPLOAD_DIR=/app/faces`); nginx
+  keeps `./assets` read-only. Without `FACE_UPLOAD_DIR` / `WORLD_RT_SECRET` the endpoints answer 503 and the web app hides the feature.
+- Optional Cloudflare Cache Rule: `https://<cdn-host>/u/faces/*` eligible for cache (names never change; a rejected file is deleted
+  and its name never shared again).
+- `node selftest.mjs` covers upload / replay / bad signature / expiry / hash / type / size / no-overwrite / `fp` claim / revoke / delete.
 
 ## Factory co-op (factory map phase 1)
 - `welcome.features` includes `factory` (set `FACTORY_ENABLED=0` to turn it off); old clients never send `f*` messages, new clients hide co-op on servers without it.

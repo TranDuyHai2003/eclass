@@ -600,7 +600,7 @@
 .w-set__x { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 99px !important; color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
 .w-set__x svg { width: 18px; height: 18px; }
 /* lưới hai cột (ngang) — mỗi dòng cao cố định, không cuộn */
-.w-set__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 44px; align-content: start; gap: 4px 14px; padding: 10px 14px !important; }
+.w-set__body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 44px; align-content: start; gap: 4px 14px; padding: 10px 14px !important; overflow-y: auto; }
 .w-set__body--menu { display: flex; flex-direction: column; gap: 8px; }
 
 /* Dòng gọn: nhãn trái, điều khiển phải */
