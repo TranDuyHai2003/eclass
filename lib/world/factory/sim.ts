@@ -816,6 +816,14 @@ export class FactorySim {
       if (n >= 0) this.edgeAt(n);
     }
   }
+  /**
+   * Địa hình dạng mảng đặc W × H, hàng-cột (xuất cho hiển thị / gương luồng chính). Lưới đặc: bản sao; lưới theo trang: nguồn + sổ sửa
+   * (O(W·H) — chỉ dùng cho khung cỡ giao diện).
+   */
+  denseTerrain(): TerrainBlock {
+    if (!this.pg) return { land: this.land.slice(), height: this.height.slice(), tflags: this.tflags.slice(), ramp: this.ramp.slice() };
+    return this.terrBlock(0, 0, this.W, this.H);
+  }
   /** lưới theo trang: tính lại cạnh của một ô (ô kề chưa cấp → địa hình thật từ nguồn) */
   private edgeAt(c: number) {
     if (this.ruleset === 1) return;

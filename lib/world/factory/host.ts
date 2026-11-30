@@ -731,8 +731,10 @@ export class SimHost {
     this.segHist = new Int32Array(sim.segN * HIST);
     this.histN = 0;
     this.layoutRev++;
-    const msg: LayoutMsg = { t: "layout", rev: this.layoutRev, W: sim.W, H: sim.H, land: sim.land.slice(), ents, segN: sim.segN, segMid, segTiles: sim.segTiles.slice(0, sim.segN) };
-    if (rs2) Object.assign(msg, { ruleset: 2, ext, height: sim.height.slice(), tflags: sim.tflags.slice(), ramp: sim.ramp.slice() });
+    // địa hình dạng mảng W × H cho gương luồng chính (lõi theo trang: dựng từ nguồn + sổ sửa)
+    const ter = sim.denseTerrain();
+    const msg: LayoutMsg = { t: "layout", rev: this.layoutRev, W: sim.W, H: sim.H, land: ter.land, ents, segN: sim.segN, segMid, segTiles: sim.segTiles.slice(0, sim.segN) };
+    if (rs2) Object.assign(msg, { ruleset: 2, ext, height: ter.height, tflags: ter.tflags, ramp: ter.ramp });
     this.snapSent();
     this.tm.layoutFull = true;
     this.tm.layoutBytes = ents.byteLength + (ext?.byteLength ?? 0) + sim.N * (rs2 ? 4 : 1) + segMid.byteLength * 2;

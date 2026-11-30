@@ -23,7 +23,16 @@ import { BOARD_PERIOD, MAX_ACTIVE, PRICE, acceptOffer, boardOffers, tierOf, upda
 export const WORLD_ID = "world";
 /** khung đầu (ô) và trần khung (lõi lưới đặc — xem PLAN.md "A2 · quyết định") */
 export const FRAME_INIT = 128;
+/**
+ * Trần khung của GIAO DIỆN (cảnh / gương luồng chính còn dựng mảng W × H — chờ hiển thị theo cửa sổ). Lõi KHÔNG còn trần: khung
+ * > 384² chạy lõi theo trang (frame.ts `framePaged`); vỏ chạy headless (API nghiên cứu, bot) mở `frameMax` tới cả thế giới.
+ */
 export const FRAME_MAX = 384;
+/** tuỳ chọn vỏ chạy: trần khung (mặc định FRAME_MAX của giao diện) / khung = cả thế giới ngay từ đầu (headless — nhiều tiền đồn xa) */
+export interface RuntimeOpts {
+  frameMax?: number;
+  fullFrame?: boolean;
+}
 /** khảo sát song song tối đa */
 export const MAX_OPS = 2;
 /** số bậc suy giảm tốc độ khoan */
@@ -168,11 +177,14 @@ export class SandboxRuntime {
   taken = new Set<string>();
   events: L2[] = [];
   private docks: { e: number; label: number }[] = [];
+  /** trần khung (ô) — xem RuntimeOpts */
+  readonly frameMax: number;
 
-  constructor(init: WorldInit | WorldSave) {
+  constructor(init: WorldInit | WorldSave, opts: RuntimeOpts = {}) {
     const save = "v" in init ? init : null;
     this.cfg = { seed: init.seed >>> 0, size: init.size, preset: PRESETS[init.preset] ? init.preset : "peace" };
     this.gen = new WorldGen(this.cfg);
+    this.frameMax = Math.min(this.gen.size, opts.fullFrame ? this.gen.size : (opts.frameMax ?? FRAME_MAX));
     const st = this.gen.start();
     if (save) {
       this.frame = { x0: save.frame[0], y0: save.frame[1], W: save.frame[2], H: save.frame[3] };
@@ -188,7 +200,7 @@ export class SandboxRuntime {
       this.taken = new Set(save.taken);
       for (const [e, cell, dep, last] of save.drills) this.drills.set(e, { e, cell, dep, last });
     } else {
-      this.frame = initialFrame(this.gen);
+      this.frame = opts.fullFrame ? { x0: 0, y0: 0, W: this.gen.size, H: this.gen.size } : initialFrame(this.gen);
       this.sim = emptyFrameSim(this.gen, this.frame);
       const dock = (x: number, y: number, label: number) =>
         this.sim.setup({ k: "place", x: x - this.frame.x0, y: y - this.frame.y0, kind: KIND.SINK, dir: 0, p0: 0, p1: label, locked: true });
@@ -261,7 +273,7 @@ export class SandboxRuntime {
       n.y0 -= CHUNK;
       n.H += CHUNK;
     }
-    if (n.x0 < 0 || n.y0 < 0 || n.x0 + n.W > S || n.y0 + n.H > S || n.W > FRAME_MAX || n.H > FRAME_MAX) return null;
+    if (n.x0 < 0 || n.y0 < 0 || n.x0 + n.W > S || n.y0 + n.H > S || n.W > this.frameMax || n.H > this.frameMax) return null;
     const chunks = (dir === 0 || dir === 2 ? n.H : n.W) / CHUNK;
     return { cost: Math.round((chunks * 6 * this.gen.preset.survey) / 1000), frame: n };
   }
@@ -624,8 +636,8 @@ export function worldSaveBytes(s: WorldSave): Uint8Array {
   return out;
 }
 
-/** byte → bản lưu (kiểm CRC + hình thức; null = hỏng / phiên bản lạ) */
-export function worldSaveFromBytes(b: Uint8Array): WorldSave | null {
+/** byte → bản lưu (kiểm CRC + hình thức; null = hỏng / phiên bản lạ). `frameMax`: trần khung chấp nhận (headless: cỡ thế giới) */
+export function worldSaveFromBytes(b: Uint8Array, frameMax = FRAME_MAX): WorldSave | null {
   if (b.length < 5) return null;
   const body = b.subarray(0, b.length - 4);
   const want = (b[b.length - 4] | (b[b.length - 3] << 8) | (b[b.length - 2] << 16) | (b[b.length - 1] << 24)) >>> 0;
@@ -640,7 +652,7 @@ export function worldSaveFromBytes(b: Uint8Array): WorldSave | null {
   if (!s || typeof s !== "object" || s.v !== 1 || s.gen !== WORLD_GEN_VERSION || !PRESETS[s.preset]) return null;
   if (!Array.isArray(s.frame) || s.frame.length !== 4 || !s.sim || typeof s.sim !== "object" || s.sim.v !== 2) return null;
   const [x0, y0, W, H] = s.frame;
-  if (![x0, y0, W, H].every((v) => Number.isInteger(v) && v >= 0) || W > FRAME_MAX || H > FRAME_MAX || W % CHUNK || H % CHUNK) return null;
+  if (![x0, y0, W, H].every((v) => Number.isInteger(v) && v >= 0) || W > frameMax || H > frameMax || W % CHUNK || H % CHUNK) return null;
   if (x0 + W > s.size || y0 + H > s.size) return null;
   return s;
 }

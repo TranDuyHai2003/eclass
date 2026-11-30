@@ -680,7 +680,7 @@ export function gradeLayout(level: string, mode: Mode, layout: Command[]): Grade
       continue;
     }
     // băng MỚI (ô đang trống — không tính băng dựng sẵn được xoay) cho tiêu chí sao 3 của màn 1
-    const fresh = s.c.k === "place" && s.c.kind === KIND.BELT && sim.cell[sim.idx(s.c.x, s.c.y)] < 0;
+    const fresh = s.c.k === "place" && s.c.kind === KIND.BELT && sim.entAt(s.c.x, s.c.y) < 0;
     if (!sim.setup(s.c).ok) {
       dropped++;
       continue;

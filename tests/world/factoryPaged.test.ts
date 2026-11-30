@@ -17,6 +17,9 @@ import { buildGolden, checkGolden, type Golden } from "@/lib/world/factory/golde
 import { simDigest } from "@/lib/world/factory/canon";
 import { stressCommands2 } from "@/lib/world/factory/stress";
 import type { PagedOptions } from "@/lib/world/factory/paged";
+import { DENSE_FRAME_MAX, framePaged } from "@/lib/world/factory/world/frame";
+import { ORE_MASK, type Deposit } from "@/lib/world/factory/world/gen";
+import { SandboxRuntime, worldSaveBytes, worldSaveFromBytes } from "@/lib/world/factory/world/runtime";
 import { buildFuzz, fuzz2 } from "./factoryFuzz";
 
 const FIX = path.join(__dirname, "fixtures", "factory");
@@ -226,4 +229,99 @@ test("lưới theo trang + nguồn địa hình: địa hình đọc từ nguồ
   assert.equal(back.hash(), sim.hash());
   // máy lắp xa (trang mới) nhận nguồn đúng
   assert.ok(sim.check({ k: "place", x: 200, y: 200, kind: KIND.MACHINE, dir: 0, p0: RECIPE.PRESS }).ok);
+});
+
+// ───────────── Thế giới mở: khung vượt 384² (lõi theo trang) ─────────────
+
+/** đặt tới `max` máy khoan + bến cạnh trên mỏ d (toạ độ khung) */
+function rigAt(rt: SandboxRuntime, d: Deposit, max = 2) {
+  const sim = rt.sim;
+  const f = rt.frame;
+  let n = 0;
+  for (let y = d.y - d.rad; y <= d.y + d.rad && n < max; y += 2)
+    for (let x = d.x - d.rad; x <= d.x + d.rad && n < max; x++) {
+      const lx = x - f.x0;
+      const ly = y - f.y0;
+      const c = sim.idx(lx, ly);
+      const e = sim.idx(lx + 1, ly);
+      if (c < 0 || e < 0) continue;
+      sim.ensureAround(lx, ly);
+      const ci = sim.at(c);
+      const ei = sim.at(e);
+      if (!(sim.tflags[ci] & ORE_MASK) || !sim.land[ei] || sim.height[ei] !== sim.height[ci] || sim.cell[ci] >= 0 || sim.cell[ei] >= 0) continue;
+      const r = rt.filterCmd({ k: "place", x: lx, y: ly, kind: KIND.SOURCE, dir: 0 });
+      if ("err" in r) continue;
+      sim.enqueue(r.cmd);
+      sim.setup({ k: "place", x: lx + 1, y: ly, kind: KIND.SINK, dir: 0 });
+      n++;
+    }
+  return n;
+}
+const sinkTotal = (sim: FactorySim) => {
+  let n = 0;
+  for (let e = 0; e < sim.maxId; e++) if (sim.kind[e] === KIND.SINK) n += sim.crafts[e];
+  return n;
+};
+function runWorld(rt: SandboxRuntime, ticks: number) {
+  for (let t = 0; t < ticks; t++) {
+    rt.sim.step();
+    rt.afterStep();
+  }
+}
+
+test("Thế giới mở: mở rộng khung QUA 384² (lưới đặc → lưới theo trang) giữ nguyên trạng thái, bất biến tịnh tiến", () => {
+  const mk = () => {
+    const rt = new SandboxRuntime({ seed: 4242, size: 2048, preset: "std" }, { frameMax: 2048 });
+    rigAt(rt, rt.gen.depositById(rt.gen.start().sand)!, 3);
+    return rt;
+  };
+  const a = mk();
+  const b = mk();
+  runWorld(a, 30 * TPS);
+  runWorld(b, 30 * TPS);
+  b.spent = -1e9;
+  // mở rộng Tây / Bắc / Đông / Nam xen kẽ tới > 384 mỗi chiều
+  let n = 0;
+  while (b.frame.W <= DENSE_FRAME_MAX || b.frame.H <= DENSE_FRAME_MAX) {
+    assert.ok(b.op({ op: "expand", dir: (n % 4) as 0 | 1 | 2 | 3 }).ok, `mở rộng lần ${n}`);
+    n++;
+  }
+  assert.ok(framePaged(b.frame) && b.sim.pg, "khung lớn chạy lõi theo trang");
+  assert.ok(!a.sim.pg, "khung nhỏ vẫn lưới đặc");
+  runWorld(a, 60 * TPS);
+  runWorld(b, 60 * TPS);
+  assert.equal(sinkTotal(b.sim), sinkTotal(a.sim));
+  assert.ok(sinkTotal(a.sim) > 0);
+  assert.deepEqual([...b.deps.entries()], [...a.deps.entries()]);
+  // bộ nhớ lõi: chỉ các trang quanh công trình (khung ≥ 416² → lưới đặc ≥ 10 MB)
+  assert.ok(b.sim.pagedCells() < 64 * 1024, `ô đã cấp ${b.sim.pagedCells()}`);
+});
+
+test("Thế giới mở headless (khung = cả thế giới 2 048²): tiền đồn ở mỏ xa, lưu / tải chạy tiếp y hệt", () => {
+  const rt = new SandboxRuntime({ seed: 99, size: 2048, preset: "peace" }, { fullFrame: true });
+  assert.equal(rt.frame.W, 2048);
+  assert.ok(rt.sim.pg);
+  const st = rt.gen.start();
+  const home = rt.gen.depositById(st.sand)!;
+  // mỏ xa nhất (cả thế giới)
+  let far: Deposit | null = null;
+  const dist = (d: Deposit) => Math.hypot(d.x - home.x, d.y - home.y);
+  for (let ry = 0; ry < rt.gen.regions; ry++) for (let rx = 0; rx < rt.gen.regions; rx++) for (const d of rt.gen.deposits(rx, ry)) if (!far || dist(d) > dist(far)) far = d;
+  assert.ok(far && dist(far) > 800, "có mỏ cách > 800 ô");
+  assert.ok(rigAt(rt, home, 2) > 0);
+  assert.ok(rigAt(rt, far!, 2) > 0);
+  runWorld(rt, 40 * TPS);
+  let farGot = 0;
+  for (let e = 0; e < rt.sim.maxId; e++) if (rt.sim.kind[e] === KIND.SINK && Math.abs(rt.sim.ex[e] - far!.x) < 20 && Math.abs(rt.sim.ey[e] - far!.y) < 20) farGot += rt.sim.crafts[e];
+  assert.ok(farGot > 0, "tiền đồn xa giao hàng");
+  assert.ok(rt.sim.pagedCells() <= 40 * 1024, `ô đã cấp ${rt.sim.pagedCells()} (cả thế giới: ${2048 * 2048})`);
+  const bytes = worldSaveBytes(rt.toSave());
+  assert.equal(worldSaveFromBytes(bytes), null, "giao diện (trần 384²) không nhận bản lưu khung cả thế giới");
+  const sv = worldSaveFromBytes(bytes, 2048)!;
+  assert.ok(sv && bytes.length < 64 * 1024, `bản lưu ${bytes.length} B`);
+  const back = new SandboxRuntime(sv, { fullFrame: true });
+  runWorld(rt, 20 * TPS);
+  runWorld(back, 20 * TPS);
+  assert.equal(back.sim.hash(), rt.sim.hash());
+  assert.equal(back.credits(), rt.credits());
 });
