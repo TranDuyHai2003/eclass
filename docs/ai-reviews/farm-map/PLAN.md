@@ -17,20 +17,45 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 | **Tìm tòi khám phá** | Bản đồ mở dần nhiều vùng; thư cũ; cá / hạt theo điều kiện; vỗ về sinh vật rối; lượn gió | **Dỗ Rừng** (đi chậm, hạ tiếng ồn, gỡ vật cản); Sổ Dấu Đường ghép hai dấu ra manh mối; lần theo tiếng nước | Dỗ Rừng thay chiến đấu. Sổ Dấu Đường là công cụ khám phá chính. Vùng mở dần theo bản đồ của Claude, rút gọn cho MVP. |
 | **Học nhẹ** | Sổ Nông Học hộp kính tuỳ chọn | Học **nằm sẵn trong thao tác**: bánh chia phân số, đèn theo quy luật, ống gió đổi cao độ, nắng / râm so giống | Mặc định như Codex: học ẩn trong thao tác, không có câu hỏi. Sổ Nông Học là lớp mở sâu cho ai tò mò. |
 
+> **Sửa theo người dùng (30/11):** "nên cho thử thách, vòng lặp… như game thật, bạn loại bỏ các yếu tố cạnh tranh làm game nhàm
+> chán hơn, cây phải chết mới hiểu được giữ nó sống là điều tốt đẹp". Bản trước quá êm (cây không chết, không gì bắt buộc) đã bị
+> bác. Bến Mây giữ **thử thách thật, hậu quả thật, cạnh tranh thật** như game nông trại thật. Công bằng: báo trước rõ, nguyên nhân
+> đọc được, có đường gỡ, và thất bại dạy được điều gì đó. Xem mục 2b.
+
 ## 2. Trụ cột
-1. **Nghỉ ngơi thật**: phiên 5–20 phút. Không phạt vắng mặt, không đồng hồ đuổi, không FOMO; lễ hội mở lại được.
+1. **Nghỉ ngơi có nhịp thật**: phiên 5–20 phút, **thời gian trong game chỉ trôi khi đang chơi**. Vắng mặt không giết cây, nhưng lúc đang chơi mà bỏ bê thì cây héo và chết.
 2. **Thấy mình có ích**: mỗi phiên để lại một thay đổi nhìn thấy được (luống chín, đoạn cầu sáng đèn, món mới trong sổ).
 3. **Ở cạnh nhau mà không ép**: thăm, tặng, đổi, góp chung; mọi việc đều chơi một mình được.
 4. **Tò mò được thưởng**: thế giới gợi manh mối không lời; khám phá bằng quan sát, không bằng sức.
 5. **Đẹp như Azuma, đọc được trên điện thoại.**
 
-**Không làm:** hẹn hò / kết hôn (người chơi vị thành niên → chỉ tình bạn); cờ bạc, hộp quà ngẫu nhiên, tiền thật; chiến đấu bắt buộc; gõ chữ tự do ngoài chat đã lọc sẵn có.
+**Không làm** (đây là tác hại thật, không phải sự "êm"): hẹn hò / kết hôn (người chơi vị thành niên → chỉ tình bạn); cờ bạc, hộp quà ngẫu nhiên, tiền thật; máu me; > 3 chớp / giây.
+
+## 2b. Thử thách, hậu quả và cạnh tranh (như game thật)
+| Hệ thống | Luật | Báo trước / đường gỡ | Dạy điều gì |
+|---|---|---|---|
+| **Tưới** | Không tưới 1 ngày → không lớn; 2 ngày → **héo** (lá rũ, đổi màu); 3 ngày → **chết** (thành cây khô) | Lá rũ + biểu tượng giọt nước trên luống. Héo vẫn cứu được nếu tưới ngay (mất 1 bậc chất lượng) | Chăm đều mới giữ được sự sống |
+| **Hết mùa** | Sang mùa mới, cây trái mùa **chết** (trừ nhà kính, cây nhiều mùa) | Lịch mùa luôn hiện "còn N ngày". Khi gieo, nếu không kịp chín thì hiện cảnh báo đỏ | Lập kế hoạch theo thời gian |
+| **Sâu bệnh / chim** | Luống không có bù nhìn hoặc thiên địch: mỗi đêm mất vài cây theo xác suất. Bệnh lây sang ô kề nếu không nhổ cây bệnh | Dấu hiệu lá đốm; Sổ Nông Học chỉ cách phòng | Xác suất, lây lan, sinh thái |
+| **Thời tiết** | Hạn (đất khô nhanh gấp đôi), bão (gãy giàn, đổ rào, cây cao có thể đổ), sương giá cuối thu | Dự báo hôm sau ở bảng tin làng (có độ tin cậy). Cột chắn gió, mái che | Đọc dự báo, phòng hộ |
+| **Đất** | Trồng liền một loại → đất bạc màu, năng suất giảm; luân canh / phân ủ thì hồi | Màu đất + chỉ số trong sổ | Luân canh, dinh dưỡng |
+| **Vật nuôi** | Quên cho ăn → buồn, ngừng cho sản phẩm; bỏ lâu → bệnh (không chết thảm — có thú y cứu, tốn công) | Biểu tượng trên đầu thú | Trách nhiệm chăm sóc |
+| **Sức lực** | Thanh sức có hạn mỗi ngày; hết sức thì đi chậm, công cụ yếu đi; ngủ / ăn để hồi | Thanh sức trên HUD | Ưu tiên việc trong ngày |
+| **Cây chết → phân ủ** | Cây khô nhổ đi ủ thành phân (giảm thiệt hại, có lợi cho vụ sau) | — | Thất bại thành tài nguyên |
+
+**Cạnh tranh (công bằng, không tiền thật):**
+- **Hội thi theo mùa**: bí ngô to nhất, rau chất lượng nhất, quầy đẹp nhất, câu cá đêm. Có bảng xếp hạng làng / lớp / máy chủ, giải thưởng là danh hiệu, trang trí, hạt giống hiếm.
+- **Chợ cạnh tranh**: giá dao động theo cung cầu cả máy chủ. Nhiều người cùng bán một món thì giá rơi; quầy nào đúng món khách cần thì bán được. Có xếp hạng doanh thu tuần.
+- **Đua dựng làng**: các lớp / nhóm thi đua góp công trình chung, đến mốc thì mở khu mới cho cả nhóm.
+- **Thử thách tuần**: đề cố định cho mọi người, ví dụ "thu 50 cà chua vàng trong 3 ngày game", rồi xếp hạng theo thời gian / chất lượng.
+- **Dỗ Rừng / khám phá có thử thách**: tuyến khó dần, có thể thất bại (sinh vật hoảng chạy, phải thử lại), có tầng mỏ có nguy hiểm nhẹ (đá lở, hết sức).
+- Vẫn có đường chơi một mình: hội thi so điểm với NPC và bản thân; không có gì bắt buộc phải có bạn mới làm được.
 
 ## 3. Tính năng (bản chốt — tên nguyên bản)
 
 | # | Tính năng | Nguồn ý | MVP |
 |---|---|---|---|
-| 1 | **Luống Bắt Nắng**: gieo / tưới / thu; nắng–râm đổi giống; giữ nút làm cả luống; 5 giai đoạn lớn | Codex + Stardew | ✓ |
+| 1 | **Luống Bắt Nắng**: gieo / tưới / thu; nắng–râm đổi giống; giữ nút làm cả luống; 5 giai đoạn lớn; **héo / chết khi bỏ bê, chết khi hết mùa**, cây khô ủ phân | Codex + Stardew | ✓ |
 | 2 | **Ruộng Bậc Gió**: nước chảy theo bậc, khơi máng tưới nhiều ô | Claude + Codex (Bậc Đá Nhớ Mưa) | ✓ (1 bậc) |
 | 3 | **Chợ Trải Khăn**: quầy NPC luôn mở; người chơi trải khăn bày 3 món; khách NPC ghé theo nhu cầu; giá có dải; đổi 1–1 | Grand Bazaar | ✓ (NPC + bày) |
 | 4 | **Cầu Gom Gỗ / Giỏ Làng**: góp vật liệu chung (cả phòng / lớp) → công trình làng hiện dần theo mốc, tên người góp khắc bia | Stardew + Sandrock | ✓ (cầu) |
@@ -40,7 +65,9 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 | 8 | **Sổ Dấu Đường**: ghim lá, vết chân, ảnh; ghép hai dấu ra manh mối; bảo tàng sưu tập | Codex + Coral | ✓ |
 | 9 | **Bạn Nhặt Nắng** (thú đồng hành) + **Bạn Đồng Ruộng** (sinh vật đã dỗ, giúp việc) | RF4 | thú 2 loài |
 | 10 | **Bánh Chia Mây / Bếp Mùa**: nấu bằng xếp miếng (phân số), buff nhẹ | Codex + FL i | ✓ (1 công thức) |
-| 11 | **Đèn Trôi Bến / Lễ Hội Bốn Mùa**: lễ theo lượt, quy luật màu, mở lại được | Codex | ✓ (1 lễ) |
+| 11 | **Đèn Trôi Bến / Lễ Hội Bốn Mùa**: lễ theo lượt, quy luật màu, **hội thi xếp hạng** (bí ngô, quầy đẹp, câu cá) | Codex + Stardew | ✓ (1 lễ + 1 hội thi) |
+| 11b | **Sâu bệnh, thời tiết, đất bạc màu, sức lực** (mục 2b) | Stardew + RF | ✓ (tưới, hết mùa, chim, sức) |
+| 11c | **Bảng xếp hạng & thử thách tuần** (làng / lớp / máy chủ) | — | ✓ (1 bảng) |
 | 12 | **Nghề Sống**: nông, ngư, mộc, bếp, gốm… cấp theo làm | FL i + RF4 | sau |
 | 13 | **Mầm Đổi Mùa / Vườn Thời Gian**: cảnh mùa tự chọn, giống đổi lá / nhịp nở | Claude + Codex | sau |
 | 14 | **Chuông Gió**: ống gió đổi cao độ, giai điệu mở đường | Codex | sau |
@@ -50,8 +77,9 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 | 18 | **Sổ Nông Học** (hộp kính tuỳ chọn): đồ thị sinh trưởng, ẩm đất, năng suất / diện tích | factory A3 | sau |
 
 ## 4. Thời gian và phiên
-- Cây lớn theo **thời gian chơi trong Bến Mây**, tính bằng tick tất định ở máy chủ, không theo giờ thật. Vắng mặt thì đứng yên, không héo, chờ thu vô hạn.
-- "Ngày" là nhịp ánh sáng ≈ 12 phút chơi. Khép ngày ở bến là tuỳ chọn và cho chút thưởng nhỏ.
+- **Thời gian trong game chỉ trôi khi đang chơi** (như Stardew): tick tất định ở máy chủ. Vắng mặt thì cả thế giới đứng yên, nên không chết oan khi bận học. Đang chơi mà bỏ bê thì héo / chết theo mục 2b.
+- **Một ngày ≈ 12 phút chơi**, có giờ sáng / tối. Muộn quá phải về ngủ, không thì sáng hôm sau ít sức. Mùa = 7 ngày game. Năm = 4 mùa.
+- Phiên 5–20 phút bằng khoảng một hoặc hai ngày game. Ngủ ở nhà để chốt ngày, lưu, và xem "kết quả ngày" (thu nhập, cây lớn, cây héo).
 - Mở phiên: cổng Quảng trường đưa tới vườn, đã có món sẵn để thu. Thẻ "3 điều mới" hiện khi bạn bè ghé, có quà tới, hoặc cầu lên mốc.
 - Khép phiên: nút **Về Quảng trường** ở bến, có góc ngắm thành quả và tổng kết. Nhắc nghỉ mắt sau 20 phút, tắt được.
 
