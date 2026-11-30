@@ -213,3 +213,17 @@ mây ngoài phương vị, tách lưới không đổ bóng, bóng đệm, chi t
 3. Cỏ: mảng ô liu / lục lam rõ hơn theo nhiễu thế giới + quay clip sóng gió (+1 tiêu chí 4–5).
 4. Tán: LOD1 + chia nhỏ mảng ở cận cảnh để hết lộ mặt phẳng; nhà nông đang 8,1k tam giác (ngân sách 6k) — giảm thêm.
 5. Đo GPU p95 trên điện thoại thật + laptop có GPU tham chiếu; nếu mid vẫn > 12 ms thì hạ bậc hậu kỳ chung (việc chung, không riêng map).
+
+## Cổng Mây ở Quảng trường (30/11/2026)
+
+Lối vào Làng Bến Mây từ Quảng trường (trước đây chỉ có móc dev `__go("farm")`).
+
+- **Vị trí:** mép vòng dạo phía **đông** (12,5°: giữa đình Gương 0° và lửa trại 20°), đúng lore "làng nép bên sườn núi trên biển mây phía đông Quảng trường". `FARM_DOOR` / `FARM_COLLIDERS` / `FARM_RETURN` trong `lib/world/hubLayout.ts`; bỏ một đèn đường 11,25° đứng chắn ngay trước cổng.
+- **Model:** `scripts/hub-farm-gate.py` (Blender 5.2 nền trên server 99, dùng lại khối cơ bản / mái ngói / đèn lồng của `farm-kit.py`) → `public/world/props/hub_farm_gate.glb` (meshopt `--lit`) + atlas `public/world/props/hub_farm_gate.webp` (2048², nướng từ texture vẽ tay).
+  - Cổng gỗ mật ong trên trụ đá cuội rêu; xà gỗ sẫm; biển gỗ khắc "Làng Bến Mây"; mái ngói chàm hai mái cong vút đầu đao, sống mái có cuộn mây hai đầu và vòng Bánh Xe Mùa nhỏ ở giữa; dây rơm võng trước xà, chuông gió ống tre, hai đèn lồng giấy (`glow_fk`).
+  - Hai bên: rào tre đan chéo, khóm tre có đốt (lá = thẻ alpha), anh đào trên mỏm đá (mảng tán lượn + thẻ chùm hoa), khóm hoa 2–3 màu.
+  - Sau cổng: mỏm núi nổi gắn mép đảo, núi đá dựng cao hơn mái (hình bóng "lối lên núi" nhìn từ giữa sân), bậc đá lượn lên, cột mốc rêu, tùng nhỏ, máng tre → bánh xe nước nhỏ (gợi Bánh Xe Mùa) → suối → dải thác, ba cụm mây thấp.
+  - Texture: Codex sinh 13 ảnh vẽ tay 1024² (gỗ mật ong, gỗ sẫm, ngói chàm, đá cuội rêu, vữa, dây rơm, giấy đèn, vỏ tre, cỏ, khối hoa anh đào; thẻ alpha lá tre / chùm hoa; biển chữ). Ảnh nguồn để trong `blender-src/farm-gate/tex` (không đưa vào repo). Mỗi mặt lấy mẫu theo UV "tile" (mét, hướng vân theo khối) × màu bảng §1, rồi nướng vào UV "atlas" riêng. COLOR_0.rgb = AO nướng, COLOR_0.a = trọng số gió (riêng nước: toạ độ dọc dòng).
+  - Ngân sách: ≤ 9k tam giác cả cụm (không cần LOD1), atlas WebP ≈ 0,65 MB.
+- **Game:** `components/world/scene/farmgate/FarmGate.tsx` + `farmGateRig.ts`: toon dải mềm, vùng tối ngả lilac (§6); lay gió theo `WIND` chung của Quảng trường; bánh xe quay, chuông lắc theo cơn gió, mây nhấp nhô, sọc nước trôi, cánh hoa bay (tắt khi giảm chuyển động), đèn lồng sáng hơn về đêm (không nhấp nháy). Bấm F → `go("farm")`. Trong farm, bấm F ở cổng làng để về Quảng trường; người chơi xuất hiện trước Cổng Mây, quay mặt vào sân. Bản đồ lớn có điểm "Làng Bến Mây · Cổng Mây" và dẫn đường.
+- **Chưa kiểm (chế độ tăng tốc):** chưa chạy test (`tests/world/hubFarmGate.test.ts` đã viết), chưa chơi thử / chụp trong trình duyệt, chưa chấm theo §11. Mới xem bằng render Cycles trên server 99.

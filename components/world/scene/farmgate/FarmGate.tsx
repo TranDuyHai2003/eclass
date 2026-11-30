@@ -45,7 +45,7 @@ function softRamp(): THREE.DataTexture {
  * Hình học GLB (meshopt + lượng tử hoá: vị trí SHORT, node mang tỉ lệ giải lượng tử) → float thường, áp ma trận node vào đỉnh
  * (để lay gió tính bằng mét); COLOR_0 RGBA → `color` (3) + `aSway` (1) (alpha màu đỉnh không lọt vào alphaTest).
  */
-function prepMesh(mesh: THREE.Mesh): THREE.BufferGeometry {
+function prepMesh(mesh: THREE.Mesh, M: THREE.Matrix4): THREE.BufferGeometry {
   const src = mesh.geometry as THREE.BufferGeometry;
   const P = src.getAttribute("position");
   const N = src.getAttribute("normal");
@@ -85,13 +85,9 @@ function prepMesh(mesh: THREE.Mesh): THREE.BufferGeometry {
   g.setAttribute("aSway", new THREE.BufferAttribute(sw, 1));
   if (src.index) g.setIndex(new THREE.BufferAttribute(Uint32Array.from(src.index.array as ArrayLike<number>), 1));
   for (const gr of src.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
-  mesh.updateMatrix();
-  g.applyMatrix4(mesh.matrix);
+  g.applyMatrix4(M);
   if (!N) g.computeVertexNormals();
   g.computeBoundingSphere();
-  mesh.position.set(0, 0, 0);
-  mesh.quaternion.identity();
-  mesh.scale.set(1, 1, 1);
   return g;
 }
 
@@ -165,10 +161,33 @@ function buildRig(scene: THREE.Object3D, atlas: THREE.Texture): Rig | null {
   };
   water.customProgramCacheKey = () => "farmgate-water-v1";
   owned.push(paint, glow, water);
+  // ma trận từ lưới lên tới pivot gần nhất (gốc / trục bánh xe / điểm treo chuông): GLTFLoader đặt tỉ lệ giải lượng tử ở node
+  // lưới — hoặc ở Group cha khi lưới có hai vật liệu (thân tĩnh) → nướng cả chuỗi vào đỉnh rồi đưa các node đó về đơn vị
+  const PIVOTS = new Set(["hx_farm_gate", "hfm_wheel", "hfm_chime"]);
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+  });
+  const reset = new Set<THREE.Object3D>();
+  const mats = new Map<THREE.Mesh, THREE.Matrix4>();
+  for (const m of meshes) {
+    const M = new THREE.Matrix4();
+    for (let o: THREE.Object3D | null = m; o && !PIVOTS.has(o.name); o = o.parent) {
+      o.updateMatrix();
+      M.premultiply(o.matrix);
+      reset.add(o);
+    }
+    mats.set(m, M);
+  }
+  for (const o of reset) {
+    o.position.set(0, 0, 0);
+    o.quaternion.identity();
+    o.scale.set(1, 1, 1);
+  }
   root.traverse((o) => {
     const m = o as THREE.Mesh;
     if (!m.isMesh) return;
-    const g = prepMesh(m);
+    const g = prepMesh(m, mats.get(m) ?? new THREE.Matrix4());
     owned.push(g);
     m.geometry = g;
     const isWater = m.name.startsWith("hfm_water") || m.parent?.name === "hfm_water";
