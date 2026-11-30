@@ -579,8 +579,16 @@ export const modelU = {
   uGlow: { value: 1.25 },
   /** cường độ lá EMIT (lửa / kính nóng, HDR — bloom bắt nhẹ) */
   uEmit: { value: 2.2 },
+  /**
+   * A1d: texture chi tiết tấm ốp vẽ tay (Codex — đường ghép tấm, đinh tán, mép sơn mòn, vết xước; xám trung tính lát liền) chiếu phẳng
+   * theo pháp tuyến như hạt sơn → điều biến màu sơn (0 = tắt). Xa thì mipmap về xám 50 % = không đổi màu.
+   */
+  uPanel: { value: null as THREE.Texture | null },
+  uPanelK: { value: 0 },
 };
 export const GRAIN_K = 0.14;
+/** độ đậm texture tấm ốp (A1d) */
+export const PANEL_K = 0.55;
 
 const VERT_PARS = /* glsl */ `
 uniform vec3 uRP[${MAX_PARTS}];
@@ -673,6 +681,8 @@ uniform sampler2D uGrain;
 uniform float uDecalOn;
 uniform float uLeafOn;
 uniform float uGrainK;
+uniform sampler2D uPanel;
+uniform float uPanelK;
 uniform float uGlow;
 uniform float uEmit;
 varying vec2 vFac;
@@ -696,8 +706,10 @@ if (facFl > 3.5) {
   diffuseColor.rgb = isLeaf ? d.rgb * vColor.rgb : d.rgb;
 } else if (facFl > 0.5) {
   diffuseColor.rgb *= 0.3;
-} else if (uGrainK > 0.0) {
-  diffuseColor.rgb *= 1.0 + (texture2D(uGrain, vGrain).r - 0.5) * uGrainK;
+} else {
+  if (uGrainK > 0.0) diffuseColor.rgb *= 1.0 + (texture2D(uGrain, vGrain).r - 0.5) * uGrainK;
+  // tấm ốp: ô 1,1 m (vGrain = toạ độ phẳng × 1,6)
+  if (uPanelK > 0.0) diffuseColor.rgb *= 1.0 + (texture2D(uPanel, vGrain * 0.5625).r - 0.5) * uPanelK;
 }`,
       )
       .replace(
@@ -709,7 +721,7 @@ if (facFl > 3.5) totalEmissiveRadiance += vColor.rgb * uEmit;`,
     // toon lai: dải specular + viền theo vai trò (sơn lì / gốm bóng / gỗ, đá nhám), decal như sơn, lá nhám; tiêu điểm theo bản sao
     hybridToon(sh, { pbr: "facFl > 3.5 ? vec2(1.0, 0.0) : facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
   };
-  m.customProgramCacheKey = () => "factory-model-v3";
+  m.customProgramCacheKey = () => "factory-model-v4";
   return m;
 }
 
@@ -783,6 +795,11 @@ function loadTextures(man: Manifest) {
     tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
     modelU.uGrain.value = tx;
     modelU.uGrainK.value = GRAIN_K;
+  });
+  get("panel_detail", false, (tx) => {
+    tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+    modelU.uPanel.value = tx;
+    modelU.uPanelK.value = PANEL_K;
   });
 }
 
