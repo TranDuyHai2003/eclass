@@ -147,7 +147,7 @@ export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
   for (const w of spec.water ?? []) {
     const [x, y] = w.split(",").map(Number);
     const c = sim.idx(x, y);
-    if (c >= 0) sim.land[c] = 0;
+    if (c >= 0) sim.setCellTerrain(c, { land: 0 });
   }
   for (const r of spec.terrain ?? [])
     for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) sim.setTerrain(x, y, { h: r.h, water: r.water, noBore: r.noBore, land: r.land, slot: r.slot });

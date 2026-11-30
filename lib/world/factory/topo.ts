@@ -63,6 +63,10 @@ function ensureSeg(sim: FactorySim, n: number) {
   sim.segFull = I(sim.segFull);
   sim.segDone = I(sim.segDone);
   sim.segOutCnt = I(sim.segOutCnt);
+  sim.segHS = I(sim.segHS);
+  sim.segLS = I(sim.segLS);
+  sim.segOS = I(sim.segOS);
+  sim.segKX = I(sim.segKX);
 }
 function ensureRing(sim: FactorySim, n: number) {
   if (sim.gap.length >= n) return;
@@ -84,7 +88,7 @@ function pickedFrom(sim: FactorySim, c: number): boolean {
     for (let r = 1; r <= 2; r++) {
       const h = sim.nbk(c, D, r);
       if (h < 0) continue;
-      const f = sim.cell[h];
+      const f = sim.cell[sim.at(h)];
       if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.insValid[f] && sim.dir[f] === D && INS_REACH[sim.p0[f]] === r) return true;
     }
   return false;
@@ -95,19 +99,20 @@ function pickedFrom(sim: FactorySim, c: number): boolean {
  * Bộ luật 1: đúng quy tắc giai đoạn 0 (cổng = hướng đi của các thực thể kề đẩy vào ô).
  */
 function classify(sim: FactorySim, c: number) {
-  const e = sim.cell[c];
-  sim.isCont[c] = 0;
-  sim.pred[c] = -1;
-  sim.headIn[c] = 0;
+  const ci = sim.at(c);
+  const e = sim.cell[ci];
+  sim.isCont[ci] = 0;
+  sim.pred[ci] = -1;
+  sim.headIn[ci] = 0;
   if (e < 0 || !isBeltLike(sim.kind[e])) return;
   const bd = sim.dir[e];
   const k = sim.kind[e];
   const rs2 = sim.ruleset === 2;
   if (isPairKind(k) && sim.p0[e] === 1) {
     // miệng ra: chỉ nhận từ lòng cặp
-    sim.isCont[c] = 1;
-    sim.pred[c] = sim.p1[e];
-    sim.entry[c] = bd;
+    sim.isCont[ci] = 1;
+    sim.pred[ci] = sim.p1[e];
+    sim.entry[ci] = bd;
     return;
   }
   const entryOnly = isPairKind(k);
@@ -121,7 +126,7 @@ function classify(sim: FactorySim, c: number) {
   for (let d = 0; d < 4; d++) {
     const n = sim.nb(c, d);
     if (n < 0) continue;
-    const f = sim.cell[n];
+    const f = sim.cell[sim.at(n)];
     if (f < 0) continue;
     const travel = opposite(d); // từ n sang c
     if (travel === opposite(bd)) continue; // vào từ phía trước của băng: không nhận
@@ -146,7 +151,7 @@ function classify(sim: FactorySim, c: number) {
       if (travel === opposite(bd)) continue;
       const n2 = sim.nbk(c, opposite(travel), 2);
       if (n2 < 0) continue;
-      const f = sim.cell[n2];
+      const f = sim.cell[sim.at(n2)];
       if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.insValid[f] && sim.dir[f] === travel && sim.p0[f] === INS.LONG) {
         mask |= 1 << (travel * 2 + 1);
         count++;
@@ -155,23 +160,23 @@ function classify(sim: FactorySim, c: number) {
         if (travel === bd) hasBd = true;
       }
     }
-  sim.headIn[c] = mask;
+  sim.headIn[ci] = mask;
   if (count === 1 && onlyAdj) {
-    const f = sim.cell[onlySrc];
-    const cont = rs2 ? isBeltLike(sim.kind[f]) && !sim.tailF[onlySrc] && sim.cellSpeed(f) === sim.cellSpeed(e) : sim.kind[f] === KIND.BELT;
+    const f = sim.cell[sim.at(onlySrc)];
+    const cont = rs2 ? isBeltLike(sim.kind[f]) && !sim.tailF[sim.at(onlySrc)] && sim.cellSpeed(f) === sim.cellSpeed(e) : sim.kind[f] === KIND.BELT;
     if (cont) {
-      sim.isCont[c] = 1;
-      sim.pred[c] = onlySrc;
-      sim.entry[c] = onlyTravel;
+      sim.isCont[ci] = 1;
+      sim.pred[ci] = onlySrc;
+      sim.entry[ci] = onlyTravel;
       return;
     }
   }
-  sim.entry[c] = count && !hasBd ? firstTravel : bd;
+  sim.entry[ci] = count && !hasBd ? firstTravel : bd;
 }
 
 /** ô kế tiếp mà ô kiểu băng c đổ vào (miệng vào → miệng ra) */
 function nextOf(sim: FactorySim, c: number): number {
-  const e = sim.cell[c];
+  const e = sim.cell[sim.at(c)];
   if (e < 0 || !isBeltLike(sim.kind[e])) return -1;
   if (isPairKind(sim.kind[e]) && sim.p0[e] === 0) return sim.p1[e];
   return sim.ruleset === 1 ? sim.nb(c, sim.dir[e]) : sim.outCell(c, sim.dir[e]);
@@ -188,9 +193,10 @@ function freeSeg(sim: FactorySim, s: number) {
   const n = sim.segTiles[s];
   for (let i = 0; i < n; i++) {
     const c = sim.tileList[st + i];
-    if (c >= 0 && sim.segOf[c] === s) sim.segOf[c] = -1;
+    if (c >= 0 && sim.segOf[sim.at(c)] === s) sim.segOf[sim.at(c)] = -1;
   }
-  if (sim.segAtKey[sim.segKey[s]] === s) sim.segAtKey[sim.segKey[s]] = -1;
+  const ki = sim.kx(sim.segKey[s]);
+  if (sim.segAtKey[ki] === s) sim.segAtKey[ki] = -1;
   sim.segAlive[s] = 0;
   sim.segTiles[s] = 0;
   sim.rbCnt[s] = 0;
@@ -212,10 +218,11 @@ function walk(sim: FactorySim, h: number, loop: boolean): number {
   let idx = 0;
   let out = -1;
   for (;;) {
-    sim.segOf[cur] = s;
-    sim.segIdx[cur] = idx++;
+    const ci = sim.at(cur);
+    sim.segOf[ci] = s;
+    sim.segIdx[ci] = idx++;
     pushTile(sim, cur);
-    const e = sim.cell[cur];
+    const e = sim.cell[ci];
     if (isPairKind(sim.kind[e]) && sim.p0[e] === 0) {
       // lòng cặp: d − 1 ô ẩn (không ghi segOf — ô mặt đất phía trên / dưới thuộc công trình khác)
       const d = sim.dir[e];
@@ -226,7 +233,8 @@ function walk(sim: FactorySim, h: number, loop: boolean): number {
       }
     }
     const nx = nextOf(sim, cur);
-    if (nx >= 0 && sim.isCont[nx] && sim.pred[nx] === cur && !sim.tailF[cur] && sim.segOf[nx] < 0) cur = nx;
+    const ni = nx >= 0 ? sim.at(nx) : -1;
+    if (nx >= 0 && sim.isCont[ni] && sim.pred[ni] === cur && !sim.tailF[ci] && sim.segOf[ni] < 0) cur = nx;
     else {
       out = nx;
       break;
@@ -235,13 +243,13 @@ function walk(sim: FactorySim, h: number, loop: boolean): number {
   const tiles = sim.tileTop - start;
   const key = loop ? sim.N + h : h;
   sim.segKey[s] = key;
-  sim.segAtKey[key] = s;
+  sim.segAtKey[sim.kx(key)] = s;
   sim.segAlive[s] = 1;
   sim.segStart[s] = start;
   sim.segTiles[s] = tiles;
   sim.segOut[s] = out;
   sim.segLen[s] = tiles * SUB;
-  sim.segSpd[s] = sim.cellSpeed(sim.cell[h]);
+  sim.segSpd[s] = sim.cellSpeed(sim.cell[sim.at(h)]);
   const cap = tiles * SLOTS + 2;
   ensureRing(sim, sim.rbTop + cap);
   sim.rbOff[s] = sim.rbTop;
@@ -256,6 +264,12 @@ function walk(sim: FactorySim, h: number, loop: boolean): number {
   sim.segFull[s] = 0;
   sim.segDone[s] = -1;
   sim.segOutCnt[s] = 0;
+  // chỉ số lưu tính sẵn cho vòng nóng (runSeg) — trang không bao giờ dời nên ổn định tới lần dựng lại kế
+  sim.segHS[s] = sim.at(h);
+  const last = sim.tileList[start + tiles - 1];
+  sim.segLS[s] = last >= 0 ? sim.at(last) : -1;
+  sim.segOS[s] = out >= 0 ? sim.at(out) : -1;
+  sim.segKX[s] = sim.kx(key);
   return s;
 }
 
@@ -309,9 +323,12 @@ export function rebuildTopo(sim: FactorySim) {
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   const N = sim.N;
   const full = sim.topoFull;
-  if (stampA.length < N) {
-    stampA = new Int32Array(N);
-    stampR = new Int32Array(N);
+  // tem theo chỉ số LƯU (lưới theo trang: số ô đã cấp)
+  const cap = sim.cell.length;
+  if (stampA.length < cap) {
+    stampA = new Int32Array(cap);
+    stampR = new Int32Array(cap);
+    // (giữ epoch: tem đoạn stampS còn giá trị cũ)
   }
   epoch++;
   if (epoch > 2e9) {
@@ -323,14 +340,17 @@ export function rebuildTopo(sim: FactorySim) {
   const ep = epoch;
   const cand: number[] = [];
   const addCand = (c: number) => {
-    if (c >= 0 && stampA[c] !== ep) {
-      stampA[c] = ep;
+    if (c < 0) return;
+    const i = sim.at(c);
+    if (stampA[i] !== ep) {
+      stampA[i] = ep;
       cand.push(c);
     }
   };
   const dirty = sim.dirtyList;
   if (full) {
-    for (let c = 0; c < N; c++) addCand(c);
+    if (sim.pg) for (const c of sim.pg.order()) addCand(c);
+    else for (let c = 0; c < N; c++) addCand(c);
   } else {
     // tay dài có ô trung gian bẩn → hợp lệ có thể đổi → bẩn cả ô lấy / thả
     for (let i = 0; i < dirty.length; i++) {
@@ -339,7 +359,7 @@ export function rebuildTopo(sim: FactorySim) {
         for (let d = 0; d < 4; d++) {
           const n = sim.nb(c, d);
           if (n < 0) continue;
-          const f = sim.cell[n];
+          const f = sim.cell[sim.at(n)];
           if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.p0[f] === INS.LONG && (sim.dir[f] & 1) === (d & 1)) {
             const was = sim.insValid[f];
             if (insGeomValid(sim, f) !== !!was) sim.touchEnt(f);
@@ -352,17 +372,17 @@ export function rebuildTopo(sim: FactorySim) {
       for (let d = 0; d < 4; d++) addCand(sim.nb(c, d));
     }
   }
-  for (const c of dirty) sim.dirtyMark[c] = 0;
+  for (const c of dirty) sim.dirtyMark[sim.at(c)] = 0;
   dirty.length = 0;
   // 1) hợp lệ của tay gắp trên ô ứng viên, rồi ép đuôi, rồi phân loại
   if (sim.ruleset === 2) {
     for (const c of cand) {
-      const f = sim.cell[c];
+      const f = sim.cell[sim.at(c)];
       if (f >= 0 && sim.kind[f] === KIND.INSERTER) sim.insValid[f] = insGeomValid(sim, f) ? 1 : 0;
     }
     for (const c of cand) {
-      const f = sim.cell[c];
-      sim.tailF[c] = f >= 0 && sim.kind[f] === KIND.BELT && pickedFrom(sim, c) ? 1 : 0;
+      const f = sim.cell[sim.at(c)];
+      sim.tailF[sim.at(c)] = f >= 0 && sim.kind[f] === KIND.BELT && pickedFrom(sim, c) ? 1 : 0;
     }
   }
   for (const c of cand) classify(sim, c);
@@ -375,7 +395,7 @@ export function rebuildTopo(sim: FactorySim) {
   const A: number[] = [];
   const addSeg = (c: number) => {
     if (c < 0) return;
-    const s = sim.segOf[c];
+    const s = sim.segOf[sim.at(c)];
     if (s >= 0 && stampS[s] !== ep) {
       stampS[s] = ep;
       A.push(s);
@@ -389,7 +409,7 @@ export function rebuildTopo(sim: FactorySim) {
   } else
     for (const c of cand) {
       addSeg(c);
-      addSeg(sim.pred[c]);
+      addSeg(sim.pred[sim.at(c)]);
       addSeg(nextOf(sim, c));
     }
   // 3) thu món, gỡ đoạn cũ, gom vùng đi lại
@@ -397,8 +417,9 @@ export function rebuildTopo(sim: FactorySim) {
   sim.pendingItems = null;
   const R: number[] = [];
   const addR = (c: number) => {
-    if (stampR[c] !== ep) {
-      stampR[c] = ep;
+    const i = sim.at(c);
+    if (stampR[i] !== ep) {
+      stampR[i] = ep;
       R.push(c);
     }
   };
@@ -413,21 +434,21 @@ export function rebuildTopo(sim: FactorySim) {
     freeSeg(sim, s);
   }
   for (const c of cand) {
-    const e = sim.cell[c];
-    if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[c] < 0) addR(c);
+    const e = sim.cell[sim.at(c)];
+    if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[sim.at(c)] < 0) addR(c);
   }
   const Rs = new Int32Array(R).sort();
   // 4) đi chuỗi: đầu đoạn theo thứ tự ô, rồi vòng kín còn lại (khoá = ô nhỏ nhất)
   const fresh: number[] = [];
   for (let i = 0; i < Rs.length; i++) {
     const c = Rs[i];
-    const e = sim.cell[c];
-    if (e >= 0 && isBeltLike(sim.kind[e]) && !sim.isCont[c] && sim.segOf[c] < 0) fresh.push(walk(sim, c, false));
+    const e = sim.cell[sim.at(c)];
+    if (e >= 0 && isBeltLike(sim.kind[e]) && !sim.isCont[sim.at(c)] && sim.segOf[sim.at(c)] < 0) fresh.push(walk(sim, c, false));
   }
   for (let i = 0; i < Rs.length; i++) {
     const c = Rs[i];
-    const e = sim.cell[c];
-    if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[c] < 0) fresh.push(walk(sim, c, true));
+    const e = sim.cell[sim.at(c)];
+    if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[sim.at(c)] < 0) fresh.push(walk(sim, c, true));
   }
   // 5) đặt lại món
   sim.placeItems(saved);
@@ -443,13 +464,13 @@ export function rebuildTopo(sim: FactorySim) {
     }
   }
   for (const c of cand) {
-    const e = sim.cell[c];
+    const e = sim.cell[sim.at(c)];
     if (e >= 0 && sim.kind[e] !== KIND.BELT) sim.wakeEnt(e);
     // tay dài cách 2 ô: ô lấy / thả của nó vừa đổi → thử lại
     if (sim.ruleset === 2)
       for (let d = 0; d < 4; d++) {
         const h = sim.nbk(c, d, 2);
-        const f = h >= 0 ? sim.cell[h] : -1;
+        const f = h >= 0 ? sim.cell[sim.at(h)] : -1;
         if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.p0[f] === INS.LONG) sim.wakeEnt(f);
       }
   }
@@ -465,9 +486,8 @@ export function rebuildTopo(sim: FactorySim) {
 /** mô tả cấu trúc + món theo khoá chính tắc (không phụ thuộc id đoạn / vị trí trong bể) — so tăng dần với toàn bộ */
 export function canonTopo(sim: FactorySim): string {
   const parts: string[] = [];
-  for (let key = 0; key < sim.segAtKey.length; key++) {
-    const s = sim.segAtKey[key];
-    if (s < 0) continue;
+  for (const key of sim.liveKeys()) {
+    const s = sim.segAtKey[sim.kx(key)];
     const st = sim.segStart[s];
     const tiles = Array.from(sim.tileList.subarray(st, st + sim.segTiles[s])).join(",");
     const items: number[] = [];
@@ -478,11 +498,11 @@ export function canonTopo(sim: FactorySim): string {
     parts.push(`${key}|${tiles}|${sim.segOut[s]}|${sim.segLen[s]}|${sim.segSpd[s]}|${items.join(",")}`);
   }
   const cells: string[] = [];
-  for (let c = 0; c < sim.N; c++) {
-    const e = sim.cell[c];
+  for (const c of sim.pg ? sim.pg.order() : Array.from({ length: sim.N }, (_, i) => i)) {
+    const e = sim.cell[sim.at(c)];
     if (e < 0 || !isBeltLike(sim.kind[e])) continue;
-    const s = sim.segOf[c];
-    cells.push(`${c}:${s >= 0 ? sim.segKey[s] : -1}:${sim.segIdx[c]}:${sim.entry[c]}:${sim.headIn[c]}:${sim.isCont[c]}:${sim.pred[c]}:${sim.tailF[c]}`);
+    const s = sim.segOf[sim.at(c)];
+    cells.push(`${c}:${s >= 0 ? sim.segKey[s] : -1}:${sim.segIdx[sim.at(c)]}:${sim.entry[sim.at(c)]}:${sim.headIn[sim.at(c)]}:${sim.isCont[sim.at(c)]}:${sim.pred[sim.at(c)]}:${sim.tailF[sim.at(c)]}`);
   }
   const ins: string[] = [];
   for (let e = 0; e < sim.maxId; e++) if (sim.kind[e] === KIND.INSERTER) ins.push(`${e}:${sim.insValid[e]}`);

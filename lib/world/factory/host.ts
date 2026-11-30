@@ -554,8 +554,8 @@ export class SimHost {
     out[o + 5] = sim.p0[e];
     out[o + 6] = sim.p1[e];
     out[o + 7] = sim.locked[e];
-    out[o + 8] = sim.entry[c];
-    out[o + 9] = kd === KIND.BELT || isPairKind(kd) ? sim.segOf[c] : -1;
+    out[o + 8] = sim.entry[sim.at(c)];
+    out[o + 9] = kd === KIND.BELT || isPairKind(kd) ? sim.segOf[sim.at(c)] : -1;
     out[o + 10] = sim.p2[e];
     out[o + 11] = kd === KIND.INSERTER ? sim.insValid[e] : isPairKind(kd) ? sim.p1[e] : -1;
     out[o + 12] = sim.comp[e];
@@ -714,7 +714,7 @@ export class SimHost {
       if (!sim.kind[e]) continue;
       const kd = sim.kind[e];
       const c = sim.ey[e] * sim.W + sim.ex[e];
-      ents.set([e, kd, sim.dir[e], sim.ex[e], sim.ey[e], sim.p0[e], sim.p1[e], sim.locked[e], sim.entry[c], kd === KIND.BELT || isPairKind(kd) ? sim.segOf[c] : -1], k);
+      ents.set([e, kd, sim.dir[e], sim.ex[e], sim.ey[e], sim.p0[e], sim.p1[e], sim.locked[e], sim.entry[sim.at(c)], kd === KIND.BELT || isPairKind(kd) ? sim.segOf[sim.at(c)] : -1], k);
       k += LAYOUT_STRIDE;
       if (ext) {
         ext[x] = sim.p2[e];
@@ -729,8 +729,10 @@ export class SimHost {
     this.segHist = new Int32Array(sim.segN * HIST);
     this.histN = 0;
     this.layoutRev++;
-    const msg: LayoutMsg = { t: "layout", rev: this.layoutRev, W: sim.W, H: sim.H, land: sim.land.slice(), ents, segN: sim.segN, segMid, segTiles: sim.segTiles.slice(0, sim.segN) };
-    if (rs2) Object.assign(msg, { ruleset: 2, ext, height: sim.height.slice(), tflags: sim.tflags.slice(), ramp: sim.ramp.slice() });
+    // địa hình dạng mảng W × H cho gương luồng chính (lõi theo trang: dựng từ nguồn + sổ sửa)
+    const ter = sim.denseTerrain();
+    const msg: LayoutMsg = { t: "layout", rev: this.layoutRev, W: sim.W, H: sim.H, land: ter.land, ents, segN: sim.segN, segMid, segTiles: sim.segTiles.slice(0, sim.segN) };
+    if (rs2) Object.assign(msg, { ruleset: 2, ext, height: ter.height, tflags: ter.tflags, ramp: ter.ramp });
     this.snapSent();
     this.tm.layoutFull = true;
     this.tm.layoutBytes = ents.byteLength + (ext?.byteLength ?? 0) + sim.N * (rs2 ? 4 : 1) + segMid.byteLength * 2;
@@ -949,7 +951,7 @@ export class SimHost {
   replayCheck(): FromHost {
     const sim = this.sim;
     // co-op: phát lại từ ảnh chụp máy chủ đã nạp
-    const r = this.world ? FactorySim.fromSnapshot(this.world.base) : this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
+    const r = this.world ? FactorySim.fromSnapshot(this.world.base, { paged: this.world.sim.pagedLike() }) : this.rBase ? simFromState(this.rBase).sim : this.stress ? makeStressSim(this.stress) : this.levelSim();
     for (const c of this.initLayout) r.setup(c);
     let i = 0;
     const log = sim.log;

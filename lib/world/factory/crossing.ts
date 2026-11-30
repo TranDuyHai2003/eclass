@@ -39,13 +39,13 @@ export function checkPair(sim: FactorySim, kind: number, x: number, y: number, d
   const b = sim.idx(ex, ey);
   if (a < 0 || b < 0) return { ok: false, err: "bounds", ex, ey };
   for (const c of [a, b]) {
-    if (!sim.land[c]) return { ok: false, err: "water", ex, ey };
-    if (sim.cell[c] >= 0) return { ok: false, err: "occupied", ex, ey };
-    if (sim.tflags[c] & TER.SLOT) return { ok: false, err: "slot", ex, ey };
-    if (sim.deck[c] >= 0 && sim.height[c] >= sim.deck[c]) return { ok: false, err: "clearance", ex, ey };
+    if (!sim.land[sim.at(c)]) return { ok: false, err: "water", ex, ey };
+    if (sim.cell[sim.at(c)] >= 0) return { ok: false, err: "occupied", ex, ey };
+    if (sim.tflags[sim.at(c)] & TER.SLOT) return { ok: false, err: "slot", ex, ey };
+    if (sim.deck[sim.at(c)] >= 0 && sim.height[sim.at(c)] >= sim.deck[sim.at(c)]) return { ok: false, err: "clearance", ex, ey };
   }
-  const ha = sim.height[a];
-  const hb = sim.height[b];
+  const ha = sim.height[sim.at(a)];
+  const hb = sim.height[sim.at(b)];
   const axis = dir & 1 ? 2 : 1;
   if (kind === KIND.TUNNEL) {
     if (ha !== hb) return { ok: false, err: "height", ex, ey };
@@ -53,8 +53,8 @@ export function checkPair(sim: FactorySim, kind: number, x: number, y: number, d
       const mx = x + DX[dir] * j;
       const my = y + DY[dir] * j;
       const m = sim.idx(mx, my);
-      if (sim.tflags[m] & (TER.WATER | TER.NOBORE) || sim.height[m] < ha) return { ok: false, err: "terrain", ex, ey, at: { x: mx, y: my } };
-      if (sim.under[m] & axis) return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
+      if (sim.tflags[sim.at(m)] & (TER.WATER | TER.NOBORE) || sim.height[sim.at(m)] < ha) return { ok: false, err: "terrain", ex, ey, at: { x: mx, y: my } };
+      if (sim.under[sim.at(m)] & axis) return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
     }
     return { ok: true, ex, ey };
   }
@@ -65,11 +65,11 @@ export function checkPair(sim: FactorySim, kind: number, x: number, y: number, d
     const mx = x + DX[dir] * j;
     const my = y + DY[dir] * j;
     const m = sim.idx(mx, my);
-    const h = sim.height[m];
-    if (sim.deck[m] >= 0) return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
+    const h = sim.height[sim.at(m)];
+    if (sim.deck[sim.at(m)] >= 0) return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
     if (h > deck) return { ok: false, err: "clearance", ex, ey, at: { x: mx, y: my } };
-    if (h === deck && !(sim.tflags[m] & TER.WATER) && sim.cell[m] >= 0) return { ok: false, err: "clearance", ex, ey, at: { x: mx, y: my } };
-    if (sim.tflags[m] & TER.WATER || h < deck) gap = true;
+    if (h === deck && !(sim.tflags[sim.at(m)] & TER.WATER) && sim.cell[sim.at(m)] >= 0) return { ok: false, err: "clearance", ex, ey, at: { x: mx, y: my } };
+    if (sim.tflags[sim.at(m)] & TER.WATER || h < deck) gap = true;
   }
   if (!gap) return { ok: false, err: "terrain", ex, ey };
   return { ok: true, ex, ey };
@@ -78,6 +78,8 @@ export function checkPair(sim: FactorySim, kind: number, x: number, y: number, d
 /** bóng ma: với miệng vào đã chọn, mọi ô ra trên trục (d = 1 … PAIR_MAX + 1) kèm hợp lệ / lý do */
 export function pairTargets(sim: FactorySim, kind: number, x: number, y: number, dir: number): { len: number; x: number; y: number; ok: boolean; err?: CmdError }[] {
   const out: { len: number; x: number; y: number; ok: boolean; err?: CmdError }[] = [];
+  // lưới theo trang: đọc địa hình tới PAIR_MAX + 1 ô → cấp trang (bộ đệm)
+  sim.ensureAround(x, y, PAIR_MAX + 2);
   for (let len = 1; len <= PAIR_MAX + 1; len++) {
     const r = checkPair(sim, kind, x, y, dir, len);
     out.push({ len, x: x + DX[dir] * len, y: y + DY[dir] * len, ok: r.ok, err: r.err });

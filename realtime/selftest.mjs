@@ -829,6 +829,34 @@ const j8 = g8?.out?.res?.g ? L4.judge({ g: g8.out.res.g, layout: g8.out.res.layo
 check(!!j8?.pass, `factory: chấm chính thức bố cục solo màn 4 (bản thiết kế) → đạt (${g8?.ms} ms ${g8?.err ?? ""} ${g8?.out?.res?.err ?? ""})`);
 const health = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
 check(health.factory?.rooms >= 2 && health.factory.tickMs >= 0, `factory: /health → ${JSON.stringify(health.factory)}`);
+// CHẾ ĐỘ CHIẾU (AOI — B2): không ảnh chụp lõi; chỉ chunk 32² giao khung nhìn, 5 Hz, chỉ phần đổi; tắt khung → huỷ đăng ký
+const fe = await fsock(FU(5));
+fs1(fe, { t: "fj", lv: "sandbox", room: ja.code, name: "Fe", pm: 1 });
+await sleep(300);
+const je = fe.of("fjd").pop();
+check(je?.pm === 1 && !je.st && !je.since && je.W === 24 && je.chunk === 32, `factory · AOI: vào chế độ chiếu → không gửi ảnh chụp lõi (${je ? Object.keys(je).join(",") : "?"})`);
+const eb0 = fe.bytes();
+fs1(fe, { t: "fv", x0: 0, y0: 0, x1: 12, y1: 8 });
+await sleep(800);
+const pcs = fe.of("fpc");
+const lay0 = pcs.flatMap((m) => m.a ?? []).find((w) => w[0] === 0 && w[1]);
+const dec0 = lay0 ? F.decodeChunkLayout(F.unb64url(lay0[1])) : null;
+const entsNow = repC ? (() => {
+  let n = 0;
+  for (let e = 0; e < repC.sim.maxId; e++) if (repC.sim.kind[e]) n++;
+  return n;
+})() : -1;
+check(!!dec0 && F.aoiHash(F.unb64url(lay0[1])) === lay0[3] && dec0.ents.length / 9 >= entsNow - 2, `factory · AOI: mốc chunk 0 giải mã đúng băm, ${dec0 ? dec0.ents.length / 9 : "?"} công trình (bản sao ~${entsNow})`);
+check(pcs.every((m) => m.ep === ja.epoch && Number.isInteger(m.se) && m.se >= 1), "factory · AOI: tin chiếu mang epoch phòng + lượt khung nhìn");
+await sleep(2000);
+const aoiBps = (fe.bytes() - eb0) / 2.8;
+check(aoiBps < 8 * 1024, `factory · AOI: băng thông xuống chế độ chiếu ${aoiBps.toFixed(0)} B/s (ngân sách 8 KB/s)`);
+fs1(fe, { t: "fv", v: null });
+await sleep(500);
+check(fe.of("fpc").some((m) => (m.u ?? []).includes(0)), "factory · AOI: tắt khung nhìn → huỷ đăng ký chunk 0");
+const h2 = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json();
+check(h2.factory?.aoiSubs >= 1, `factory · AOI: /health aoiSubs ${h2.factory?.aoiSubs}`);
+fe.ws.close();
 // SẬP: A đặt một công trình, nhận biên nhận, rồi tiến trình bị giết cứng
 fs1(fa, { t: "fc", cs: 50, b: 0, c: { k: "place", x: 10, y: 5, kind: S, dir: 0 } });
 await sleep(250);

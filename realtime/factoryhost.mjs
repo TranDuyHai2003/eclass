@@ -9,6 +9,9 @@
  *    hành + thế hệ trước, đổi tên nguyên tử). Sập giữa chừng → mở ảnh chụp + phát lại nhật ký (bỏ đuôi cắt ngang), epoch + 1.
  *    Ảnh chụp mỗi 60 s mô phỏng / nhật ký > 4 MiB / khi phòng trống bị dỡ khỏi RAM. Giữ 2 thế hệ.
  *  • chấm chính thức trong worker_threads (không chặn vòng 10 Hz của thế giới); hàng đợi ≤ 8.
+ *  • CHẾ ĐỘ CHIẾU (B2 — AOI, lib/world/factory/aoi.ts): `fj {…, pm: 1}` → không gửi ảnh chụp lõi; client gửi khung nhìn `fv {x0, y0, x1, y1}`
+ *    (≤ 5 / s), máy chủ chỉ gửi các chunk 32² đã đăng ký: `fpc {ep, T, se, a: [[chunk, bố cục?, động?, băm, băm]…], u: [chunk huỷ]}`
+ *    5 Hz, chỉ phần đổi. Lệnh / biên nhận / thành viên đi qua giao thức cũ. Nối lại = vào lại + gửi lại khung nhìn → nhận mốc mới.
  * Biến môi trường: FACTORY_ENABLED=0 tắt hẳn · FACTORY_FSYNC=0 (máy thử, không fsync) · FACTORY_TTL_DAYS (mặc định 14: xoá phòng
  * không ai vào) · FACTORY_MAX_ROOMS (mặc định 64 phòng trong RAM).
  */
@@ -16,7 +19,7 @@ import { mkdirSync, openSync, writeSync, closeSync, fsyncSync, readFileSync, wri
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { Worker } from "node:worker_threads";
-import { FactoryRoom, ROOM, roomLevelOk, actorKey, logLine, parseLog, recoverRoom, gradeLayout, layoutFromBlueprint, stateToWire } from "./factory.mjs";
+import { FactoryRoom, ROOM, AOI, AoiHub, roomLevelOk, actorKey, logLine, parseLog, recoverRoom, gradeLayout, layoutFromBlueprint, stateToWire } from "./factory.mjs";
 
 const CODE_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_RE = /^[A-HJ-NP-Z2-9]{4}$/;
@@ -193,7 +196,7 @@ export function createFactoryHost(o) {
       room = new FactoryRoom({ key, level, code });
       store.checkpoint(room.roomBytes());
     }
-    rt = { key, room, store, clients: new Set(), t0: performance.now(), steps: 0, lastSentT: room.tick, idleAt: Date.now() };
+    rt = { key, room, store, clients: new Set(), t0: performance.now(), steps: 0, lastSentT: room.tick, idleAt: Date.now(), aoi: null };
     rooms.set(key, rt);
     return rt;
   }
@@ -212,6 +215,7 @@ export function createFactoryHost(o) {
     ws.fRoom = null;
     if (!rt) return;
     rt.clients.delete(ws);
+    if (ws.fPm) rt.aoi?.drop(ws.fAoiId);
     if (![...rt.clients].some((c) => c.fActor === ws.fActor)) rt.room.leave(ws.fActor, Date.now());
     if (!rt.clients.size) rt.idleAt = Date.now();
     fanout(rt, membersMsg(rt));
@@ -251,6 +255,14 @@ export function createFactoryHost(o) {
     if (!mem) return send(ws, { t: "fer", e: "full", code });
     ws.fRoom = key;
     ws.fActor = actor;
+    // chế độ chiếu (AOI): không chạy bản sao, chỉ nhận chunk trong khung nhìn
+    if (ws.fAoiId) rt.aoi?.drop(ws.fAoiId);
+    ws.fAoiId = null;
+    ws.fPm = m.pm === 1;
+    if (ws.fPm) {
+      ws.fAoiId = `${actor}:${randomBytes(4).toString("hex")}`;
+      rt.aoi ??= new AoiHub(rt.room.sim.W, rt.room.sim.H);
+    }
     rt.clients.add(ws);
     if (rt.clients.size === 1) {
       // phòng đang ngủ → bắt nhịp lại từ bây giờ (không bùng tick)
@@ -261,7 +273,8 @@ export function createFactoryHost(o) {
     const base = { t: "fjd", key, level: lv, code, slot: mem.slot, rk: mem.rk, epoch: r.epoch, T: r.tick, rev: r.rev, tps: ROOM.TPS };
     // nối lại: cùng mã ghế + cùng epoch + lịch sử còn đủ → chỉ gửi các tick đã lỡ; còn lại → ảnh chụp
     const since = m.rk === mem.rk && m.ep === r.epoch && Number.isInteger(m.T) ? r.since(m.T) : null;
-    if (since) send(ws, { ...base, since: since.map(wireTick), from: m.T });
+    if (ws.fPm) send(ws, { ...base, pm: 1, W: r.sim.W, H: r.sim.H, chunk: AOI.CHUNK });
+    else if (since) send(ws, { ...base, since: since.map(wireTick), from: m.T });
     else send(ws, { ...base, st: stateToWire(r.stateBytes()) });
     fanout(rt, membersMsg(rt));
     const cur = [...r.members.values()].filter((x) => x.cursor).map((x) => [x.slot, x.cursor[0], x.cursor[1]]);
@@ -383,6 +396,16 @@ export function createFactoryHost(o) {
     }
     for (const [rt, ticks, digs] of out) {
       const r = rt.room;
+      // chiếu AOI: lượt gửi khi tick vừa chạy chạm bội AOI.EVERY (5 Hz)
+      if (rt.aoi?.subs.size && r.tick - (rt.aoiAt ?? -AOI.EVERY) >= AOI.EVERY) {
+        rt.aoiAt = r.tick;
+        const res = rt.aoi.collect(r.sim);
+        for (const c of rt.clients) {
+          if (!c.fPm) continue;
+          const o = res.get(c.fAoiId);
+          if (o) send(c, { t: "fpc", ep: r.epoch, T: r.tick, ...o });
+        }
+      }
       const cur = r.takeCursors();
       if (!ticks.length && !digs.length && !cur.length && r.tick - rt.lastSentT < ROOM.HEARTBEAT_TICKS) continue;
       rt.lastSentT = r.tick;
@@ -433,6 +456,13 @@ export function createFactoryHost(o) {
           if (rt && take(ws.fBudget.cur, now, 10, 10)) rt.room.setCursor(ws.fActor, m.x, m.y);
           return true;
         }
+        case "fv": {
+          // khung nhìn của client chiếu (AOI) — ≤ 5 / s
+          const rt = ws.fRoom ? rooms.get(ws.fRoom) : null;
+          ws.fBudget.view ??= { tokens: 5, at: now };
+          if (rt?.aoi && ws.fPm && take(ws.fBudget.view, now, 5, 5)) rt.aoi.setView(ws.fAoiId, m.v === null ? null : { x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 });
+          return true;
+        }
         case "fr": {
           const rt = ws.fRoom ? rooms.get(ws.fRoom) : null;
           if (rt && take(ws.fBudget.rs, now, 0.5, 2)) send(ws, snapMsg(rt));
@@ -466,7 +496,9 @@ export function createFactoryHost(o) {
     health() {
       let players = 0;
       for (const rt of rooms.values()) players += rt.clients.size;
-      return { rooms: rooms.size, players, tickMs: Math.round(stats.tickMs * 1000) / 1000, tickMsMax: Math.round(stats.tickMsMax * 100) / 100, ticks: stats.ticks, sentBytes: stats.sentBytes, recvBytes: stats.recvBytes, grades: stats.grades };
+      let aoiSubs = 0;
+      for (const rt of rooms.values()) aoiSubs += rt.aoi?.subs.size ?? 0;
+      return { rooms: rooms.size, players, aoiSubs, tickMs: Math.round(stats.tickMs * 1000) / 1000, tickMsMax: Math.round(stats.tickMsMax * 100) / 100, ticks: stats.ticks, sentBytes: stats.sentBytes, recvBytes: stats.recvBytes, grades: stats.grades };
     },
     /** dừng gọn (SIGTERM): chốt ảnh chụp mọi phòng */
     shutdown() {

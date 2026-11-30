@@ -22,7 +22,7 @@ const HID = (key: string, dflt = 0): VarDef => ({ key, sym: "", name: L("nội b
 function entOf(ctx: Ctx, kind: number): number {
   const sim = ctx.sim;
   if (!sim || ctx.at < 0 || ctx.at >= sim.N) return -1;
-  const e = sim.cell[ctx.at];
+  const e = sim.cell[sim.at(ctx.at)];
   return e >= 0 && sim.kind[e] === kind ? e : -1;
 }
 
@@ -62,7 +62,7 @@ export const beltMeter: ModelDef = {
     step(v, ctx) {
       const sim = ctx.sim!;
       const e = entOf(ctx, KIND.BELT);
-      const s = e >= 0 ? sim.segOf[ctx.at] : -1;
+      const s = e >= 0 ? sim.segOf[sim.at(ctx.at)] : -1;
       if (s < 0) {
         v[BX.seg] = -1;
         return;

@@ -62,13 +62,23 @@ export function updatePower(sim: FactorySim, restore = false, t = sim.tick) {
   const poles: number[] = [];
   const pix = new Int32Array(M);
   const cells = sim.cell;
-  for (let c = 0; c < sim.N; c++) {
-    const f = cells[c];
-    if (f >= 0 && sim.kind[f] === KIND.POLE) {
+  if (sim.pg) {
+    // lưới theo trang: cột theo thứ tự ô logic (sắp theo ô = đúng thứ tự quét lưới đặc) — O(thực thể), không quét lưới
+    const ps: number[] = [];
+    for (let e = 0; e < M; e++) if (sim.kind[e] === KIND.POLE) ps.push(e);
+    ps.sort((a, b) => sim.cellOf(a) - sim.cellOf(b));
+    for (const f of ps) {
       pix[f] = poles.length;
       poles.push(f);
     }
-  }
+  } else
+    for (let c = 0; c < sim.N; c++) {
+      const f = cells[c];
+      if (f >= 0 && sim.kind[f] === KIND.POLE) {
+        pix[f] = poles.length;
+        poles.push(f);
+      }
+    }
   const P = poles.length;
   const par = new Int32Array(P);
   for (let i = 0; i < P; i++) par[i] = i;
@@ -78,7 +88,7 @@ export function updatePower(sim: FactorySim, restore = false, t = sim.tick) {
     const c = sim.cellOf(poles[i]);
     const x = c % W;
     const y = (c / W) | 0;
-    const h = sim.height[c];
+    const h = sim.height[sim.at(c)];
     // chỉ nửa sau theo thứ tự ô (n > c) — mỗi cặp xét một lần
     for (let dy = 0; dy <= POLE_LINK; dy++) {
       const yy = y + dy;
@@ -88,8 +98,8 @@ export function updatePower(sim: FactorySim, restore = false, t = sim.tick) {
         const xx = x + dx;
         if (xx < 0 || xx >= W) continue;
         const n = yy * W + xx;
-        const f = cells[n];
-        if (f < 0 || sim.kind[f] !== KIND.POLE || Math.abs(sim.height[n] - h) > 1) continue;
+        const f = cells[sim.at(n)];
+        if (f < 0 || sim.kind[f] !== KIND.POLE || Math.abs(sim.height[sim.at(n)] - h) > 1) continue;
         const a = find(par, i);
         const b = find(par, pix[f]);
         if (a !== b) par[Math.max(a, b)] = Math.min(a, b);
@@ -130,8 +140,8 @@ export function updatePower(sim: FactorySim, restore = false, t = sim.tick) {
       for (let dx = -r; dx <= r; dx++) {
         const n = sim.idx(x + dx, y + dy);
         if (n < 0) continue;
-        const f = sim.cell[n];
-        if (f < 0 || sim.kind[f] !== KIND.POLE || sim.height[n] !== sim.height[c]) continue;
+        const f = sim.cell[sim.at(n)];
+        if (f < 0 || sim.kind[f] !== KIND.POLE || sim.height[sim.at(n)] !== sim.height[sim.at(c)]) continue;
         const dist = Math.abs(dx) + Math.abs(dy);
         if (dist < bd || (dist === bd && n < sim.cellOf(best))) {
           bd = dist;

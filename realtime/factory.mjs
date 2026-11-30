@@ -182,6 +182,161 @@ export const LAT_MAX = 6000;
 export const REASON = { NONE: 0, STARVED: 1, OUTFULL: 2, NOPOWER: 3, WORK: 4 };
 export const N_REASON = 5;
 
+// ─────────── lib/world/factory/paged.ts ───────────
+/**
+ * Lưới ô THEO TRANG cho lõi mô phỏng (Giai đoạn 2 — B2 kiến trúc; RESEARCH_ARCH_CODEX.md §4 "Layout TypeScript cho mốc 10×",
+ * RESEARCH_SANDBOX_CODEX.md §9.1 "Sparse pages theo tọa độ").
+ *
+ * Chỉ số ô LOGIC giữ nguyên nghĩa cũ `c = y·W + x` (khoá đoạn, thứ tự pha đoạn, băm, ảnh chụp, lệnh — không đổi gì). Chỉ chỗ CẤT
+ * mảng theo ô là thưa: thế giới chia trang `side × side` (mặc định 32 × 32 = chunk của bộ sinh / AOI); trang được cấp khi có công
+ * trình (kèm lề `PAGE_MARGIN` ô quanh nó) hoặc khi kiểm lệnh ở đó. Ô ở trang chưa cấp đọc ra TRANG RỖNG (khe 0, chỉ đọc: không
+ * công trình, không đoạn). Chỉ số lưu `S = khe · side² + (y mod side) · side + (x mod side)`.
+ *
+ * Việc cấp trang là BỘ ĐỆM thuần: trạng thái có nghĩa (băm, ảnh chụp, digest) không phụ thuộc trang nào đã cấp — địa hình của trang
+ * = nguồn địa hình (hàm của toạ độ, vd. bộ sinh theo seed) + các lệnh sửa địa hình đã ghi (`terr`). Bất biến lề: mọi ô cách một
+ * công trình ≤ PAGE_MARGIN (Chebyshev) đều đã cấp → mọi phép đọc địa hình / ghi của luật (tầm tay ≤ 2, cặp ≤ 6, cột ≤ 6) nằm trong
+ * trang thật.
+ */
+/** lề cấp trang quanh công trình (≥ tầm xa nhất của luật: cặp 6, cột 6, tay dài 2 + ô kề) */
+export const PAGE_MARGIN = 8;
+/** nguồn mặc định = như lưới đặc mới tạo: đất xây được, cao độ 0, không cờ, không dốc */
+export const flatTerrain = (_x0, _y0, w, h, out) => {
+    out.land.fill(1, 0, w * h);
+    out.height.fill(0, 0, w * h);
+    out.tflags.fill(0, 0, w * h);
+    out.ramp.fill(0, 0, w * h);
+};
+export class PageDir {
+    W;
+    H;
+    bits;
+    side;
+    mask;
+    /** ô / trang */
+    area;
+    PW;
+    PH;
+    /** log2 W nếu W là luỹ thừa 2 (dịch bit thay cho chia), −1 nếu không */
+    wb;
+    /** trang (py · PW + px) → khe (0 = chưa cấp = trang rỗng) */
+    slot;
+    /** khe → trang (khe 0 = −1) */
+    pages = [-1];
+    /** tăng mỗi lần cấp trang (vô hiệu bộ đệm thứ tự) */
+    version = 0;
+    ordV = -1;
+    ord = new Int32Array(0);
+    constructor(W, H, bits = 5) {
+        if (!(bits >= 2 && bits <= 8))
+            throw new Error("paged: bits ngoài [2, 8]");
+        this.W = W;
+        this.H = H;
+        this.bits = bits;
+        this.side = 1 << bits;
+        this.mask = this.side - 1;
+        this.area = this.side * this.side;
+        this.PW = Math.ceil(W / this.side);
+        this.PH = Math.ceil(H / this.side);
+        this.wb = W > 0 && (W & (W - 1)) === 0 ? Math.round(Math.log2(W)) : -1;
+        this.slot = new Int32Array(this.PW * this.PH);
+    }
+    /** số khe (kể cả khe rỗng 0) */
+    get n() {
+        return this.pages.length;
+    }
+    /** chỉ số LƯU của ô logic c (0 ≤ c < W·H); ô ở trang chưa cấp → trang rỗng (khe 0) */
+    at(c) {
+        let x;
+        let y;
+        if (this.wb >= 0) {
+            y = c >> this.wb;
+            x = c & (this.W - 1);
+        }
+        else {
+            y = (c / this.W) | 0;
+            x = c - y * this.W;
+        }
+        const b = this.bits;
+        return (this.slot[(y >> b) * this.PW + (x >> b)] << (b + b)) | ((y & this.mask) << b) | (x & this.mask);
+    }
+    /** trang của ô (x, y) */
+    pageAt(x, y) {
+        return (y >> this.bits) * this.PW + (x >> this.bits);
+    }
+    has(pid) {
+        return this.slot[pid] > 0;
+    }
+    /** cấp khe cho trang (trả khe mới; gọi qua FactorySim — lõi cấp mảng + điền địa hình) */
+    add(pid) {
+        const s = this.pages.length;
+        this.pages.push(pid);
+        this.slot[pid] = s;
+        this.version++;
+        return s;
+    }
+    /** các trang giao với hình vuông [x − r, x + r] × [y − r, y + r] (cắt theo lưới) chưa cấp — theo thứ tự trang tăng */
+    missingAround(x, y, r, out) {
+        const b = this.bits;
+        const px0 = Math.max(0, (x - r) >> b);
+        const py0 = Math.max(0, (y - r) >> b);
+        const px1 = Math.min(this.PW - 1, (x + r) >> b);
+        const py1 = Math.min(this.PH - 1, (y + r) >> b);
+        for (let py = py0; py <= py1; py++)
+            for (let px = px0; px <= px1; px++) {
+                const p = py * this.PW + px;
+                if (this.slot[p] === 0)
+                    out.push(p);
+            }
+        return out;
+    }
+    /** mọi ô logic (trong W × H) của các trang đã cấp, theo thứ tự logic tăng — cho các vòng quét toàn lưới (đặc: 0..N−1) */
+    order() {
+        if (this.ordV === this.version)
+            return this.ord;
+        const live = this.pages.slice(1).sort((a, b) => a - b);
+        let n = 0;
+        for (const p of live)
+            n += this.cellsIn(p);
+        const out = new Int32Array(n);
+        let k = 0;
+        // theo dải trang (py) → hàng ô → trang trong dải (px tăng) → cột
+        let i = 0;
+        while (i < live.length) {
+            const py = Math.floor(live[i] / this.PW);
+            let j = i;
+            while (j < live.length && Math.floor(live[j] / this.PW) === py)
+                j++;
+            const y0 = py << this.bits;
+            const y1 = Math.min(this.H, y0 + this.side);
+            for (let y = y0; y < y1; y++)
+                for (let q = i; q < j; q++) {
+                    const x0 = (live[q] % this.PW) << this.bits;
+                    const x1 = Math.min(this.W, x0 + this.side);
+                    for (let x = x0; x < x1; x++)
+                        out[k++] = y * this.W + x;
+                }
+            i = j;
+        }
+        this.ord = out;
+        this.ordV = this.version;
+        return out;
+    }
+    /** số ô hợp lệ (trong W × H) của trang */
+    cellsIn(pid) {
+        const x0 = (pid % this.PW) << this.bits;
+        const y0 = Math.floor(pid / this.PW) << this.bits;
+        return (Math.min(this.W, x0 + this.side) - x0) * (Math.min(this.H, y0 + this.side) - y0);
+    }
+    clone() {
+        const p = new PageDir(this.W, this.H, this.bits);
+        p.slot.set(this.slot);
+        p.pages.length = 0;
+        p.pages.push(...this.pages);
+        p.version = this.version;
+        return p;
+    }
+}
+
 // ─────────── lib/world/factory/crossing.ts ───────────
 /**
  * Đoạn vượt địa hình — Hầm đá và Cầu guồng (bộ luật 2 — RESEARCH_PHASE1_CODEX.md §1.3).
@@ -216,17 +371,17 @@ export function checkPair(sim, kind, x, y, dir, len) {
     if (a < 0 || b < 0)
         return { ok: false, err: "bounds", ex, ey };
     for (const c of [a, b]) {
-        if (!sim.land[c])
+        if (!sim.land[sim.at(c)])
             return { ok: false, err: "water", ex, ey };
-        if (sim.cell[c] >= 0)
+        if (sim.cell[sim.at(c)] >= 0)
             return { ok: false, err: "occupied", ex, ey };
-        if (sim.tflags[c] & TER.SLOT)
+        if (sim.tflags[sim.at(c)] & TER.SLOT)
             return { ok: false, err: "slot", ex, ey };
-        if (sim.deck[c] >= 0 && sim.height[c] >= sim.deck[c])
+        if (sim.deck[sim.at(c)] >= 0 && sim.height[sim.at(c)] >= sim.deck[sim.at(c)])
             return { ok: false, err: "clearance", ex, ey };
     }
-    const ha = sim.height[a];
-    const hb = sim.height[b];
+    const ha = sim.height[sim.at(a)];
+    const hb = sim.height[sim.at(b)];
     const axis = dir & 1 ? 2 : 1;
     if (kind === KIND.TUNNEL) {
         if (ha !== hb)
@@ -235,9 +390,9 @@ export function checkPair(sim, kind, x, y, dir, len) {
             const mx = x + DX[dir] * j;
             const my = y + DY[dir] * j;
             const m = sim.idx(mx, my);
-            if (sim.tflags[m] & (TER.WATER | TER.NOBORE) || sim.height[m] < ha)
+            if (sim.tflags[sim.at(m)] & (TER.WATER | TER.NOBORE) || sim.height[sim.at(m)] < ha)
                 return { ok: false, err: "terrain", ex, ey, at: { x: mx, y: my } };
-            if (sim.under[m] & axis)
+            if (sim.under[sim.at(m)] & axis)
                 return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
         }
         return { ok: true, ex, ey };
@@ -250,14 +405,14 @@ export function checkPair(sim, kind, x, y, dir, len) {
         const mx = x + DX[dir] * j;
         const my = y + DY[dir] * j;
         const m = sim.idx(mx, my);
-        const h = sim.height[m];
-        if (sim.deck[m] >= 0)
+        const h = sim.height[sim.at(m)];
+        if (sim.deck[sim.at(m)] >= 0)
             return { ok: false, err: "cross", ex, ey, at: { x: mx, y: my } };
         if (h > deck)
             return { ok: false, err: "clearance", ex, ey, at: { x: mx, y: my } };
-        if (h === deck && !(sim.tflags[m] & TER.WATER) && sim.cell[m] >= 0)
+        if (h === deck && !(sim.tflags[sim.at(m)] & TER.WATER) && sim.cell[sim.at(m)] >= 0)
             return { ok: false, err: "clearance", ex, ey, at: { x: mx, y: my } };
-        if (sim.tflags[m] & TER.WATER || h < deck)
+        if (sim.tflags[sim.at(m)] & TER.WATER || h < deck)
             gap = true;
     }
     if (!gap)
@@ -267,6 +422,8 @@ export function checkPair(sim, kind, x, y, dir, len) {
 /** bóng ma: với miệng vào đã chọn, mọi ô ra trên trục (d = 1 … PAIR_MAX + 1) kèm hợp lệ / lý do */
 export function pairTargets(sim, kind, x, y, dir) {
     const out = [];
+    // lưới theo trang: đọc địa hình tới PAIR_MAX + 1 ô → cấp trang (bộ đệm)
+    sim.ensureAround(x, y, PAIR_MAX + 2);
     for (let len = 1; len <= PAIR_MAX + 1; len++) {
         const r = checkPair(sim, kind, x, y, dir, len);
         out.push({ len, x: x + DX[dir] * len, y: y + DY[dir] * len, ok: r.ok, err: r.err });
@@ -435,13 +592,26 @@ export function updatePower(sim, restore = false, t = sim.tick) {
     const poles = [];
     const pix = new Int32Array(M);
     const cells = sim.cell;
-    for (let c = 0; c < sim.N; c++) {
-        const f = cells[c];
-        if (f >= 0 && sim.kind[f] === KIND.POLE) {
+    if (sim.pg) {
+        // lưới theo trang: cột theo thứ tự ô logic (sắp theo ô = đúng thứ tự quét lưới đặc) — O(thực thể), không quét lưới
+        const ps = [];
+        for (let e = 0; e < M; e++)
+            if (sim.kind[e] === KIND.POLE)
+                ps.push(e);
+        ps.sort((a, b) => sim.cellOf(a) - sim.cellOf(b));
+        for (const f of ps) {
             pix[f] = poles.length;
             poles.push(f);
         }
     }
+    else
+        for (let c = 0; c < sim.N; c++) {
+            const f = cells[c];
+            if (f >= 0 && sim.kind[f] === KIND.POLE) {
+                pix[f] = poles.length;
+                poles.push(f);
+            }
+        }
     const P = poles.length;
     const par = new Int32Array(P);
     for (let i = 0; i < P; i++)
@@ -452,7 +622,7 @@ export function updatePower(sim, restore = false, t = sim.tick) {
         const c = sim.cellOf(poles[i]);
         const x = c % W;
         const y = (c / W) | 0;
-        const h = sim.height[c];
+        const h = sim.height[sim.at(c)];
         // chỉ nửa sau theo thứ tự ô (n > c) — mỗi cặp xét một lần
         for (let dy = 0; dy <= POLE_LINK; dy++) {
             const yy = y + dy;
@@ -464,8 +634,8 @@ export function updatePower(sim, restore = false, t = sim.tick) {
                 if (xx < 0 || xx >= W)
                     continue;
                 const n = yy * W + xx;
-                const f = cells[n];
-                if (f < 0 || sim.kind[f] !== KIND.POLE || Math.abs(sim.height[n] - h) > 1)
+                const f = cells[sim.at(n)];
+                if (f < 0 || sim.kind[f] !== KIND.POLE || Math.abs(sim.height[sim.at(n)] - h) > 1)
                     continue;
                 const a = find(par, i);
                 const b = find(par, pix[f]);
@@ -511,8 +681,8 @@ export function updatePower(sim, restore = false, t = sim.tick) {
                 const n = sim.idx(x + dx, y + dy);
                 if (n < 0)
                     continue;
-                const f = sim.cell[n];
-                if (f < 0 || sim.kind[f] !== KIND.POLE || sim.height[n] !== sim.height[c])
+                const f = sim.cell[sim.at(n)];
+                if (f < 0 || sim.kind[f] !== KIND.POLE || sim.height[sim.at(n)] !== sim.height[sim.at(c)])
                     continue;
                 const dist = Math.abs(dx) + Math.abs(dy);
                 if (dist < bd || (dist === bd && n < sim.cellOf(best))) {
@@ -585,7 +755,7 @@ export function insGeomValid(sim, e) {
     if (r === 2)
         for (const k of [-1, 1]) {
             const m = sim.nbk(c, d, k);
-            const f = sim.cell[m];
+            const f = sim.cell[sim.at(m)];
             if (f >= 0 && sim.kind[f] !== KIND.BELT)
                 return false;
         }
@@ -603,7 +773,7 @@ export function dropAccepts(sim, e, item) {
     const t = insDropCell(sim, e);
     if (t < 0)
         return false;
-    const g = sim.cell[t];
+    const g = sim.cell[sim.at(t)];
     if (g < 0)
         return false;
     const d = sim.dir[e];
@@ -670,13 +840,13 @@ function tryPick(sim, e) {
     const P = insPickCell(sim, e);
     if (P < 0)
         return false;
-    const g = sim.cell[P];
+    const g = sim.cell[sim.at(P)];
     if (g < 0)
         return false;
     const d = sim.dir[e];
     switch (sim.kind[g]) {
         case KIND.BELT: {
-            const s = sim.segOf[P];
+            const s = sim.segOf[sim.at(P)];
             if (s < 0)
                 return false;
             const tiles = sim.segTiles[s];
@@ -793,7 +963,7 @@ export function runInserter(sim, e) {
         return;
     sim.setReason(e, REASON.STARVED);
     const P = insPickCell(sim, e);
-    const g = P >= 0 ? sim.cell[P] : -1;
+    const g = P >= 0 ? sim.cell[sim.at(P)] : -1;
     // bộ chia tự giao (không kéo) → không chờ ô lấy; còn lại chờ "có món"
     if (!(g >= 0 && sim.kind[g] === KIND.SPLIT))
         sim.waitPick(P, e);
@@ -878,6 +1048,10 @@ function ensureSeg(sim, n) {
     sim.segFull = I(sim.segFull);
     sim.segDone = I(sim.segDone);
     sim.segOutCnt = I(sim.segOutCnt);
+    sim.segHS = I(sim.segHS);
+    sim.segLS = I(sim.segLS);
+    sim.segOS = I(sim.segOS);
+    sim.segKX = I(sim.segKX);
 }
 function ensureRing(sim, n) {
     if (sim.gap.length >= n)
@@ -899,7 +1073,7 @@ function pickedFrom(sim, c) {
             const h = sim.nbk(c, D, r);
             if (h < 0)
                 continue;
-            const f = sim.cell[h];
+            const f = sim.cell[sim.at(h)];
             if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.insValid[f] && sim.dir[f] === D && INS_REACH[sim.p0[f]] === r)
                 return true;
         }
@@ -910,10 +1084,11 @@ function pickedFrom(sim, c) {
  * Bộ luật 1: đúng quy tắc giai đoạn 0 (cổng = hướng đi của các thực thể kề đẩy vào ô).
  */
 function classify(sim, c) {
-    const e = sim.cell[c];
-    sim.isCont[c] = 0;
-    sim.pred[c] = -1;
-    sim.headIn[c] = 0;
+    const ci = sim.at(c);
+    const e = sim.cell[ci];
+    sim.isCont[ci] = 0;
+    sim.pred[ci] = -1;
+    sim.headIn[ci] = 0;
     if (e < 0 || !isBeltLike(sim.kind[e]))
         return;
     const bd = sim.dir[e];
@@ -921,9 +1096,9 @@ function classify(sim, c) {
     const rs2 = sim.ruleset === 2;
     if (isPairKind(k) && sim.p0[e] === 1) {
         // miệng ra: chỉ nhận từ lòng cặp
-        sim.isCont[c] = 1;
-        sim.pred[c] = sim.p1[e];
-        sim.entry[c] = bd;
+        sim.isCont[ci] = 1;
+        sim.pred[ci] = sim.p1[e];
+        sim.entry[ci] = bd;
         return;
     }
     const entryOnly = isPairKind(k);
@@ -938,7 +1113,7 @@ function classify(sim, c) {
         const n = sim.nb(c, d);
         if (n < 0)
             continue;
-        const f = sim.cell[n];
+        const f = sim.cell[sim.at(n)];
         if (f < 0)
             continue;
         const travel = opposite(d); // từ n sang c
@@ -972,7 +1147,7 @@ function classify(sim, c) {
             const n2 = sim.nbk(c, opposite(travel), 2);
             if (n2 < 0)
                 continue;
-            const f = sim.cell[n2];
+            const f = sim.cell[sim.at(n2)];
             if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.insValid[f] && sim.dir[f] === travel && sim.p0[f] === INS.LONG) {
                 mask |= 1 << (travel * 2 + 1);
                 count++;
@@ -983,22 +1158,22 @@ function classify(sim, c) {
                     hasBd = true;
             }
         }
-    sim.headIn[c] = mask;
+    sim.headIn[ci] = mask;
     if (count === 1 && onlyAdj) {
-        const f = sim.cell[onlySrc];
-        const cont = rs2 ? isBeltLike(sim.kind[f]) && !sim.tailF[onlySrc] && sim.cellSpeed(f) === sim.cellSpeed(e) : sim.kind[f] === KIND.BELT;
+        const f = sim.cell[sim.at(onlySrc)];
+        const cont = rs2 ? isBeltLike(sim.kind[f]) && !sim.tailF[sim.at(onlySrc)] && sim.cellSpeed(f) === sim.cellSpeed(e) : sim.kind[f] === KIND.BELT;
         if (cont) {
-            sim.isCont[c] = 1;
-            sim.pred[c] = onlySrc;
-            sim.entry[c] = onlyTravel;
+            sim.isCont[ci] = 1;
+            sim.pred[ci] = onlySrc;
+            sim.entry[ci] = onlyTravel;
             return;
         }
     }
-    sim.entry[c] = count && !hasBd ? firstTravel : bd;
+    sim.entry[ci] = count && !hasBd ? firstTravel : bd;
 }
 /** ô kế tiếp mà ô kiểu băng c đổ vào (miệng vào → miệng ra) */
 function nextOf(sim, c) {
-    const e = sim.cell[c];
+    const e = sim.cell[sim.at(c)];
     if (e < 0 || !isBeltLike(sim.kind[e]))
         return -1;
     if (isPairKind(sim.kind[e]) && sim.p0[e] === 0)
@@ -1015,11 +1190,12 @@ function freeSeg(sim, s) {
     const n = sim.segTiles[s];
     for (let i = 0; i < n; i++) {
         const c = sim.tileList[st + i];
-        if (c >= 0 && sim.segOf[c] === s)
-            sim.segOf[c] = -1;
+        if (c >= 0 && sim.segOf[sim.at(c)] === s)
+            sim.segOf[sim.at(c)] = -1;
     }
-    if (sim.segAtKey[sim.segKey[s]] === s)
-        sim.segAtKey[sim.segKey[s]] = -1;
+    const ki = sim.kx(sim.segKey[s]);
+    if (sim.segAtKey[ki] === s)
+        sim.segAtKey[ki] = -1;
     sim.segAlive[s] = 0;
     sim.segTiles[s] = 0;
     sim.rbCnt[s] = 0;
@@ -1040,10 +1216,11 @@ function walk(sim, h, loop) {
     let idx = 0;
     let out = -1;
     for (;;) {
-        sim.segOf[cur] = s;
-        sim.segIdx[cur] = idx++;
+        const ci = sim.at(cur);
+        sim.segOf[ci] = s;
+        sim.segIdx[ci] = idx++;
         pushTile(sim, cur);
-        const e = sim.cell[cur];
+        const e = sim.cell[ci];
         if (isPairKind(sim.kind[e]) && sim.p0[e] === 0) {
             // lòng cặp: d − 1 ô ẩn (không ghi segOf — ô mặt đất phía trên / dưới thuộc công trình khác)
             const d = sim.dir[e];
@@ -1054,7 +1231,8 @@ function walk(sim, h, loop) {
             }
         }
         const nx = nextOf(sim, cur);
-        if (nx >= 0 && sim.isCont[nx] && sim.pred[nx] === cur && !sim.tailF[cur] && sim.segOf[nx] < 0)
+        const ni = nx >= 0 ? sim.at(nx) : -1;
+        if (nx >= 0 && sim.isCont[ni] && sim.pred[ni] === cur && !sim.tailF[ci] && sim.segOf[ni] < 0)
             cur = nx;
         else {
             out = nx;
@@ -1064,13 +1242,13 @@ function walk(sim, h, loop) {
     const tiles = sim.tileTop - start;
     const key = loop ? sim.N + h : h;
     sim.segKey[s] = key;
-    sim.segAtKey[key] = s;
+    sim.segAtKey[sim.kx(key)] = s;
     sim.segAlive[s] = 1;
     sim.segStart[s] = start;
     sim.segTiles[s] = tiles;
     sim.segOut[s] = out;
     sim.segLen[s] = tiles * SUB;
-    sim.segSpd[s] = sim.cellSpeed(sim.cell[h]);
+    sim.segSpd[s] = sim.cellSpeed(sim.cell[sim.at(h)]);
     const cap = tiles * SLOTS + 2;
     ensureRing(sim, sim.rbTop + cap);
     sim.rbOff[s] = sim.rbTop;
@@ -1085,6 +1263,12 @@ function walk(sim, h, loop) {
     sim.segFull[s] = 0;
     sim.segDone[s] = -1;
     sim.segOutCnt[s] = 0;
+    // chỉ số lưu tính sẵn cho vòng nóng (runSeg) — trang không bao giờ dời nên ổn định tới lần dựng lại kế
+    sim.segHS[s] = sim.at(h);
+    const last = sim.tileList[start + tiles - 1];
+    sim.segLS[s] = last >= 0 ? sim.at(last) : -1;
+    sim.segOS[s] = out >= 0 ? sim.at(out) : -1;
+    sim.segKX[s] = sim.kx(key);
     return s;
 }
 /** dồn bể ô / bể hàng đợi khi rác vượt phần đang dùng (thuần bộ nhớ — không đổi luật) */
@@ -1139,9 +1323,12 @@ export function rebuildTopo(sim) {
     const t0 = typeof performance !== "undefined" ? performance.now() : 0;
     const N = sim.N;
     const full = sim.topoFull;
-    if (stampA.length < N) {
-        stampA = new Int32Array(N);
-        stampR = new Int32Array(N);
+    // tem theo chỉ số LƯU (lưới theo trang: số ô đã cấp)
+    const cap = sim.cell.length;
+    if (stampA.length < cap) {
+        stampA = new Int32Array(cap);
+        stampR = new Int32Array(cap);
+        // (giữ epoch: tem đoạn stampS còn giá trị cũ)
     }
     epoch++;
     if (epoch > 2e9) {
@@ -1153,15 +1340,22 @@ export function rebuildTopo(sim) {
     const ep = epoch;
     const cand = [];
     const addCand = (c) => {
-        if (c >= 0 && stampA[c] !== ep) {
-            stampA[c] = ep;
+        if (c < 0)
+            return;
+        const i = sim.at(c);
+        if (stampA[i] !== ep) {
+            stampA[i] = ep;
             cand.push(c);
         }
     };
     const dirty = sim.dirtyList;
     if (full) {
-        for (let c = 0; c < N; c++)
-            addCand(c);
+        if (sim.pg)
+            for (const c of sim.pg.order())
+                addCand(c);
+        else
+            for (let c = 0; c < N; c++)
+                addCand(c);
     }
     else {
         // tay dài có ô trung gian bẩn → hợp lệ có thể đổi → bẩn cả ô lấy / thả
@@ -1172,7 +1366,7 @@ export function rebuildTopo(sim) {
                     const n = sim.nb(c, d);
                     if (n < 0)
                         continue;
-                    const f = sim.cell[n];
+                    const f = sim.cell[sim.at(n)];
                     if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.p0[f] === INS.LONG && (sim.dir[f] & 1) === (d & 1)) {
                         const was = sim.insValid[f];
                         if (insGeomValid(sim, f) !== !!was)
@@ -1188,18 +1382,18 @@ export function rebuildTopo(sim) {
         }
     }
     for (const c of dirty)
-        sim.dirtyMark[c] = 0;
+        sim.dirtyMark[sim.at(c)] = 0;
     dirty.length = 0;
     // 1) hợp lệ của tay gắp trên ô ứng viên, rồi ép đuôi, rồi phân loại
     if (sim.ruleset === 2) {
         for (const c of cand) {
-            const f = sim.cell[c];
+            const f = sim.cell[sim.at(c)];
             if (f >= 0 && sim.kind[f] === KIND.INSERTER)
                 sim.insValid[f] = insGeomValid(sim, f) ? 1 : 0;
         }
         for (const c of cand) {
-            const f = sim.cell[c];
-            sim.tailF[c] = f >= 0 && sim.kind[f] === KIND.BELT && pickedFrom(sim, c) ? 1 : 0;
+            const f = sim.cell[sim.at(c)];
+            sim.tailF[sim.at(c)] = f >= 0 && sim.kind[f] === KIND.BELT && pickedFrom(sim, c) ? 1 : 0;
         }
     }
     for (const c of cand)
@@ -1214,7 +1408,7 @@ export function rebuildTopo(sim) {
     const addSeg = (c) => {
         if (c < 0)
             return;
-        const s = sim.segOf[c];
+        const s = sim.segOf[sim.at(c)];
         if (s >= 0 && stampS[s] !== ep) {
             stampS[s] = ep;
             A.push(s);
@@ -1230,7 +1424,7 @@ export function rebuildTopo(sim) {
     else
         for (const c of cand) {
             addSeg(c);
-            addSeg(sim.pred[c]);
+            addSeg(sim.pred[sim.at(c)]);
             addSeg(nextOf(sim, c));
         }
     // 3) thu món, gỡ đoạn cũ, gom vùng đi lại
@@ -1238,8 +1432,9 @@ export function rebuildTopo(sim) {
     sim.pendingItems = null;
     const R = [];
     const addR = (c) => {
-        if (stampR[c] !== ep) {
-            stampR[c] = ep;
+        const i = sim.at(c);
+        if (stampR[i] !== ep) {
+            stampR[i] = ep;
             R.push(c);
         }
     };
@@ -1255,8 +1450,8 @@ export function rebuildTopo(sim) {
         freeSeg(sim, s);
     }
     for (const c of cand) {
-        const e = sim.cell[c];
-        if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[c] < 0)
+        const e = sim.cell[sim.at(c)];
+        if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[sim.at(c)] < 0)
             addR(c);
     }
     const Rs = new Int32Array(R).sort();
@@ -1264,14 +1459,14 @@ export function rebuildTopo(sim) {
     const fresh = [];
     for (let i = 0; i < Rs.length; i++) {
         const c = Rs[i];
-        const e = sim.cell[c];
-        if (e >= 0 && isBeltLike(sim.kind[e]) && !sim.isCont[c] && sim.segOf[c] < 0)
+        const e = sim.cell[sim.at(c)];
+        if (e >= 0 && isBeltLike(sim.kind[e]) && !sim.isCont[sim.at(c)] && sim.segOf[sim.at(c)] < 0)
             fresh.push(walk(sim, c, false));
     }
     for (let i = 0; i < Rs.length; i++) {
         const c = Rs[i];
-        const e = sim.cell[c];
-        if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[c] < 0)
+        const e = sim.cell[sim.at(c)];
+        if (e >= 0 && isBeltLike(sim.kind[e]) && sim.segOf[sim.at(c)] < 0)
             fresh.push(walk(sim, c, true));
     }
     // 5) đặt lại món
@@ -1289,14 +1484,14 @@ export function rebuildTopo(sim) {
         }
     }
     for (const c of cand) {
-        const e = sim.cell[c];
+        const e = sim.cell[sim.at(c)];
         if (e >= 0 && sim.kind[e] !== KIND.BELT)
             sim.wakeEnt(e);
         // tay dài cách 2 ô: ô lấy / thả của nó vừa đổi → thử lại
         if (sim.ruleset === 2)
             for (let d = 0; d < 4; d++) {
                 const h = sim.nbk(c, d, 2);
-                const f = h >= 0 ? sim.cell[h] : -1;
+                const f = h >= 0 ? sim.cell[sim.at(h)] : -1;
                 if (f >= 0 && sim.kind[f] === KIND.INSERTER && sim.p0[f] === INS.LONG)
                     sim.wakeEnt(f);
             }
@@ -1313,10 +1508,8 @@ export function rebuildTopo(sim) {
 /** mô tả cấu trúc + món theo khoá chính tắc (không phụ thuộc id đoạn / vị trí trong bể) — so tăng dần với toàn bộ */
 export function canonTopo(sim) {
     const parts = [];
-    for (let key = 0; key < sim.segAtKey.length; key++) {
-        const s = sim.segAtKey[key];
-        if (s < 0)
-            continue;
+    for (const key of sim.liveKeys()) {
+        const s = sim.segAtKey[sim.kx(key)];
         const st = sim.segStart[s];
         const tiles = Array.from(sim.tileList.subarray(st, st + sim.segTiles[s])).join(",");
         const items = [];
@@ -1327,12 +1520,12 @@ export function canonTopo(sim) {
         parts.push(`${key}|${tiles}|${sim.segOut[s]}|${sim.segLen[s]}|${sim.segSpd[s]}|${items.join(",")}`);
     }
     const cells = [];
-    for (let c = 0; c < sim.N; c++) {
-        const e = sim.cell[c];
+    for (const c of sim.pg ? sim.pg.order() : Array.from({ length: sim.N }, (_, i) => i)) {
+        const e = sim.cell[sim.at(c)];
         if (e < 0 || !isBeltLike(sim.kind[e]))
             continue;
-        const s = sim.segOf[c];
-        cells.push(`${c}:${s >= 0 ? sim.segKey[s] : -1}:${sim.segIdx[c]}:${sim.entry[c]}:${sim.headIn[c]}:${sim.isCont[c]}:${sim.pred[c]}:${sim.tailF[c]}`);
+        const s = sim.segOf[sim.at(c)];
+        cells.push(`${c}:${s >= 0 ? sim.segKey[s] : -1}:${sim.segIdx[sim.at(c)]}:${sim.entry[sim.at(c)]}:${sim.headIn[sim.at(c)]}:${sim.isCont[sim.at(c)]}:${sim.pred[sim.at(c)]}:${sim.tailF[sim.at(c)]}`);
     }
     const ins = [];
     for (let e = 0; e < sim.maxId; e++)
@@ -1361,6 +1554,7 @@ export function canonTopo(sim) {
  *    bến theo vé, công thức hai đầu vào, đồng sản phẩm, băng nhanh, địa hình (cao độ, nước, cấm khoan, cạnh dốc).
  *  • Lệnh xây có tick; nhật ký lệnh + trạng thái đầu = phát lại cho cùng băm; ảnh chụp JSON (v1 đọc được, v2 đầy đủ).
  */
+
 
 
 
@@ -1537,6 +1731,14 @@ export class CellWaiters {
         this.freeTop = -1;
         this.top = 0;
     }
+    /** lưới theo trang: nới mảng đầu danh sách (ô mới = rỗng) */
+    growTo(n) {
+        if (this.head.length >= n)
+            return;
+        const h = new Int32Array(n).fill(-1);
+        h.set(this.head);
+        this.head = h;
+    }
 }
 export class FactorySim {
     W;
@@ -1549,7 +1751,11 @@ export class FactorySim {
     checkTopo;
     gridPower;
     tick = 0;
-    /** 1 = xây được */
+    /**
+     * MẢNG THEO Ô: chỉ số = `at(c)` (c = ô logic y · W + x). Lưới đặc: at(c) = c. Lưới theo trang (`pg`): chỉ số lưu trong trang đã cấp —
+     * mảng có thể được CẤP LẠI (lớn hơn) khi cấp trang mới, đừng giữ tham chiếu mảng qua một lệnh / tick.
+     * 1 = xây được
+     */
     land;
     /** địa hình (bộ luật 2): cao độ bậc, cờ (TER), cạnh dốc (bit hướng) */
     height;
@@ -1562,6 +1768,12 @@ export class FactorySim {
     deck;
     /** ô → id thực thể (−1 trống) */
     cell;
+    /** lưới theo trang (null = lưới đặc W × H) */
+    pg = null;
+    /** lưới theo trang: nguồn địa hình + lệnh sửa địa hình đã ghi (ô logic → land | h << 8 | cờ << 16 | dốc << 24) */
+    terrSrc = flatTerrain;
+    terr = new Map();
+    pagedOpts = null;
     limits = {};
     /** số món bị mất (gỡ băng / máy đang chứa hàng / tay đang mang / thu hồi khi gỡ cặp) */
     lost = 0;
@@ -1677,6 +1889,14 @@ export class FactorySim {
     segDone = new Int32Array(0);
     /** số món đã ra khỏi đầu ra của đoạn (tích luỹ — đo thông lượng) */
     segOutCnt = new Int32Array(0);
+    /**
+     * chỉ số LƯU tính sẵn khi dựng đoạn (lưới theo trang: tránh dịch ô logic → ô lưu trong vòng nóng; lưới đặc: = chỉ số logic):
+     * ô đầu, ô cuối (đuôi — luôn là ô thật), ô đích (−1 nếu không có), khoá trong segAtKey
+     */
+    segHS = new Int32Array(0);
+    segLS = new Int32Array(0);
+    segOS = new Int32Array(0);
+    segKX = new Int32Array(0);
     rbTop = 0;
     rbGarbage = 0;
     gap = new Int32Array(0);
@@ -1710,6 +1930,12 @@ export class FactorySim {
     curK = -1;
     eHeap = new MinHeap();
     sHeap = new MinHeap();
+    /**
+     * khoá đoạn được đánh thức TRƯỚC pha đoạn (việc dồn, hẹn giờ, pha thực thể): gom mảng rồi SẮP một lần (sắp mảng kiểu số) thay vì đẩy
+     * vào đống từng cái; pha đoạn trộn mảng đã sắp với đống (chỉ chứa khoá đánh thức trong pha, > khoá đang chạy) → cùng thứ tự khoá.
+     */
+    sBatch = new Int32Array(64);
+    sBatchN = 0;
     eInCur = new Uint8Array(64);
     sInCurK;
     eNext = [];
@@ -1745,6 +1971,43 @@ export class FactorySim {
         this.trace = this.ruleset === 2 && !!opts.trace;
         this.gridPower = this.ruleset === 2 && !!opts.gridPower;
         this.checkTopo = !!opts.checkTopo;
+        if (opts.paged) {
+            // lưới theo trang: khe 0 = trang rỗng chỉ đọc (không xây được, không cạnh, không công trình); trang thật cấp khi cần
+            const pg = new PageDir(W, H, opts.paged.bits ?? 5);
+            this.pg = pg;
+            this.pagedOpts = { ...opts.paged };
+            if (opts.paged.terrain)
+                this.terrSrc = opts.paged.terrain;
+            const A = pg.area;
+            this.land = new Uint8Array(A);
+            this.height = new Uint8Array(A);
+            this.tflags = new Uint8Array(A);
+            this.ramp = new Uint8Array(A);
+            this.edge = new Uint8Array(A);
+            this.under = new Uint8Array(A);
+            this.deck = new Int8Array(A).fill(-1);
+            this.cell = new Int32Array(A).fill(-1);
+            this.segOf = new Int32Array(A).fill(-1);
+            this.segIdx = new Int32Array(A);
+            this.entry = new Uint8Array(A);
+            this.headIn = new Uint8Array(A);
+            this.headRr = new Uint8Array(A);
+            this.isCont = new Uint8Array(A);
+            this.pred = new Int32Array(A).fill(-1);
+            this.tailF = new Uint8Array(A);
+            this.segAtKey = new Int32Array(2 * A).fill(-1);
+            this.sInCurK = new Uint8Array(2 * A);
+            this.sInNextK = new Uint8Array(2 * A);
+            this.dirtyMark = new Uint8Array(A);
+            this.waiters = new CellWaiters(A);
+            this.pickWaiters = new CellWaiters(A);
+            if (opts.paged.all) {
+                const n = pg.PW * pg.PH;
+                for (let i = 0; i < n; i++)
+                    this.allocPage(opts.paged.reverse ? n - 1 - i : i);
+            }
+            return;
+        }
         this.land = new Uint8Array(N).fill(1);
         this.height = new Uint8Array(N);
         this.tflags = new Uint8Array(N);
@@ -1768,6 +2031,186 @@ export class FactorySim {
         this.waiters = new CellWaiters(N);
         this.pickWaiters = new CellWaiters(N);
     }
+    // ───────────── lưới theo trang ─────────────
+    /** chỉ số LƯU của ô logic c trong các mảng theo ô (lưới đặc: chính c) */
+    at(c) {
+        return this.pg === null ? c : this.pg.at(c);
+    }
+    /** chỉ số lưu của khoá đoạn k (đầu đoạn: k < N; vòng kín: N + ô) trong segAtKey / sInCurK / sInNextK */
+    kx(k) {
+        const pg = this.pg;
+        if (pg === null)
+            return k;
+        return k < this.N ? 2 * pg.at(k) : 2 * pg.at(k - this.N) + 1;
+    }
+    /**
+     * Địa hình THẬT của ô logic c: [land, height, tflags, ramp] — mã ngoài lõi đọc địa hình qua đây (lưới theo trang: cấp trang chứa ô
+     * trước khi đọc; đọc thẳng `tflags[at(c)]` ở trang chưa cấp ra trang rỗng = sai và làm kết quả phụ thuộc trang đã cấp).
+     */
+    terrainAt(c) {
+        if (c < 0 || c >= this.N)
+            return [0, 0, 0, 0];
+        if (this.pg)
+            this.ensureAround(c % this.W, (c / this.W) | 0, 0);
+        const i = this.at(c);
+        return [this.land[i], this.height[i], this.tflags[i], this.ramp[i]];
+    }
+    /** lưới theo trang: số ô đã cấp (không gồm trang rỗng) — đo bộ nhớ */
+    pagedCells() {
+        return this.pg ? (this.pg.n - 1) * this.pg.area : this.N;
+    }
+    /** cấp các trang quanh ô (x, y) bán kính r (lưới đặc: không làm gì) */
+    ensureAround(x, y, r = PAGE_MARGIN) {
+        const pg = this.pg;
+        if (pg === null || x < 0 || y < 0 || x >= this.W || y >= this.H)
+            return;
+        const miss = pg.missingAround(x, y, r, []);
+        for (const p of miss)
+            this.allocPage(p);
+    }
+    /** nới mọi mảng theo ô tới `cap` ô lưu (ô mới = giá trị rỗng) */
+    growCells(cap) {
+        const G = (a, n, fill) => {
+            if (a.length >= n)
+                return a;
+            const b = new a.constructor(n);
+            b.set(a);
+            if (fill)
+                b.fill(fill, a.length);
+            return b;
+        };
+        this.land = G(this.land, cap, 0);
+        this.height = G(this.height, cap, 0);
+        this.tflags = G(this.tflags, cap, 0);
+        this.ramp = G(this.ramp, cap, 0);
+        this.edge = G(this.edge, cap, 0);
+        this.under = G(this.under, cap, 0);
+        this.deck = G(this.deck, cap, -1);
+        this.cell = G(this.cell, cap, -1);
+        this.segOf = G(this.segOf, cap, -1);
+        this.segIdx = G(this.segIdx, cap, 0);
+        this.entry = G(this.entry, cap, 0);
+        this.headIn = G(this.headIn, cap, 0);
+        this.headRr = G(this.headRr, cap, 0);
+        this.isCont = G(this.isCont, cap, 0);
+        this.pred = G(this.pred, cap, -1);
+        this.tailF = G(this.tailF, cap, 0);
+        this.dirtyMark = G(this.dirtyMark, cap, 0);
+        this.segAtKey = G(this.segAtKey, 2 * cap, -1);
+        this.sInCurK = G(this.sInCurK, 2 * cap, 0);
+        this.sInNextK = G(this.sInNextK, 2 * cap, 0);
+        this.waiters.growTo(cap);
+        this.pickWaiters.growTo(cap);
+    }
+    /** cấp trang `pid`: mảng (nới gấp đôi khi cần), địa hình = nguồn + lệnh sửa đã ghi, cạnh dốc của trang */
+    allocPage(pid) {
+        const pg = this.pg;
+        if (pg.has(pid))
+            return;
+        const s = pg.add(pid);
+        const A = pg.area;
+        if (this.cell.length < (s + 1) * A)
+            this.growCells(Math.max((s + 1) * A, this.cell.length * 2));
+        const b = pg.bits;
+        const x0 = (pid % pg.PW) << b;
+        const y0 = Math.floor(pid / pg.PW) << b;
+        const x1 = Math.min(this.W, x0 + pg.side);
+        const y1 = Math.min(this.H, y0 + pg.side);
+        // khối có lề 1 ô (cắt theo lưới) — cao độ / dốc ô kề cho cạnh của ô mép trang
+        const bx0 = Math.max(0, x0 - 1);
+        const by0 = Math.max(0, y0 - 1);
+        const bw = Math.min(this.W, x1 + 1) - bx0;
+        const bh = Math.min(this.H, y1 + 1) - by0;
+        const blk = this.terrBlock(bx0, by0, bw, bh);
+        const rs2 = this.ruleset === 2;
+        for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+                const i = (y - by0) * bw + (x - bx0);
+                const si = (s << (b + b)) | ((y & pg.mask) << b) | (x & pg.mask);
+                this.land[si] = blk.land[i];
+                this.height[si] = blk.height[i];
+                this.tflags[si] = blk.tflags[i];
+                this.ramp[si] = blk.ramp[i];
+                if (!rs2) {
+                    this.edge[si] = 15;
+                    continue;
+                }
+                let m = 0;
+                for (let d = 0; d < 4; d++) {
+                    const nx = x + DX[d];
+                    const ny = y + DY[d];
+                    if (nx < 0 || ny < 0 || nx >= this.W || ny >= this.H)
+                        continue;
+                    const dh = blk.height[(ny - by0) * bw + (nx - bx0)] - blk.height[i];
+                    if (dh === 0 || ((dh === 1 || dh === -1) && (blk.ramp[i] >> d) & 1))
+                        m |= 1 << d;
+                }
+                this.edge[si] = m;
+            }
+    }
+    /** khối địa hình thật (nguồn + lệnh sửa đã ghi) */
+    terrBlock(x0, y0, w, h) {
+        const n = w * h;
+        const blk = { land: new Uint8Array(n), height: new Uint8Array(n), tflags: new Uint8Array(n), ramp: new Uint8Array(n) };
+        this.terrSrc(x0, y0, w, h, blk);
+        if (this.terr.size)
+            for (const [c, v] of this.terr) {
+                const y = (c / this.W) | 0;
+                const x = c - y * this.W;
+                if (x < x0 || y < y0 || x >= x0 + w || y >= y0 + h)
+                    continue;
+                const i = (y - y0) * w + (x - x0);
+                blk.land[i] = v & 255;
+                blk.height[i] = (v >>> 8) & 255;
+                blk.tflags[i] = (v >>> 16) & 255;
+                blk.ramp[i] = (v >>> 24) & 255;
+            }
+        return blk;
+    }
+    /** lưới theo trang: ghi địa hình ô c (đã cấp) vào sổ sửa + tính lại cạnh của c và 4 ô kề */
+    terrEdit(c) {
+        const i = this.at(c);
+        this.terr.set(c, (this.land[i] | (this.height[i] << 8) | (this.tflags[i] << 16) | (this.ramp[i] << 24)) >>> 0);
+        this.edgeAt(c);
+        for (let d = 0; d < 4; d++) {
+            const n = this.nb(c, d);
+            if (n >= 0)
+                this.edgeAt(n);
+        }
+    }
+    /**
+     * Địa hình dạng mảng đặc W × H, hàng-cột (xuất cho hiển thị / gương luồng chính). Lưới đặc: bản sao; lưới theo trang: nguồn + sổ sửa
+     * (O(W·H) — chỉ dùng cho khung cỡ giao diện).
+     */
+    denseTerrain() {
+        if (!this.pg)
+            return { land: this.land.slice(), height: this.height.slice(), tflags: this.tflags.slice(), ramp: this.ramp.slice() };
+        return this.terrBlock(0, 0, this.W, this.H);
+    }
+    /** lưới theo trang: tính lại cạnh của một ô (ô kề chưa cấp → địa hình thật từ nguồn) */
+    edgeAt(c) {
+        if (this.ruleset === 1)
+            return;
+        const i = this.at(c);
+        let m = 0;
+        for (let d = 0; d < 4; d++) {
+            const n = this.nb(c, d);
+            if (n < 0)
+                continue;
+            const dh = this.heightOf(n) - this.height[i];
+            if (dh === 0 || ((dh === 1 || dh === -1) && (this.ramp[i] >> d) & 1))
+                m |= 1 << d;
+        }
+        this.edge[i] = m;
+    }
+    heightOf(c) {
+        const y = (c / this.W) | 0;
+        const x = c - y * this.W;
+        const pg = this.pg;
+        if (pg.has(pg.pageAt(x, y)))
+            return this.height[this.at(c)];
+        return this.terrBlock(x, y, 1, 1).height[0];
+    }
     // ───────────── tiện ích ô ─────────────
     idx(x, y) {
         return x < 0 || y < 0 || x >= this.W || y >= this.H ? NO_CELL : y * this.W + x;
@@ -1786,13 +2229,13 @@ export class FactorySim {
     }
     /** ô kề theo hướng d nếu món đi qua được cạnh đó (địa hình) — −1 nếu không */
     outCell(c, d) {
-        if (!((this.edge[c] >> d) & 1))
+        if (!((this.edge[this.at(c)] >> d) & 1))
             return -1;
         return this.nb(c, d);
     }
     entAt(x, y) {
         const c = this.idx(x, y);
-        return c < 0 ? -1 : this.cell[c];
+        return c < 0 ? -1 : this.cell[this.at(c)];
     }
     cellOf(e) {
         return this.ey[e] * this.W + this.ex[e];
@@ -1820,7 +2263,7 @@ export class FactorySim {
     }
     /** thực thể f (ở ô n) đẩy hàng vào ô kề c theo hướng đi `travel` không (đúng như outCells, không cấp phát) */
     pushesInto(f, n, travel) {
-        if (!((this.edge[n] >> travel) & 1))
+        if (!((this.edge[this.at(n)] >> travel) & 1))
             return false;
         const k = this.kind[f];
         const d = this.dir[f];
@@ -1841,9 +2284,11 @@ export class FactorySim {
     }
     /** đặt địa hình một ô (dựng màn, trước khi đặt công trình) */
     setTerrain(x, y, t) {
-        const c = this.idx(x, y);
-        if (c < 0)
+        const c0 = this.idx(x, y);
+        if (c0 < 0)
             return;
+        this.ensureAround(x, y, 2);
+        const c = this.at(c0);
         if (t.h !== undefined)
             this.height[c] = t.h;
         if (t.water !== undefined)
@@ -1858,7 +2303,10 @@ export class FactorySim {
             this.land[c] = 0;
         if (t.ramp !== undefined)
             this.ramp[c] = t.ramp & 15;
-        this.computeEdges();
+        if (this.pg)
+            this.terrEdit(c0);
+        else
+            this.computeEdges();
         this.topoDirty = this.topoFull = true;
         this.powDirty = true;
     }
@@ -1868,14 +2316,46 @@ export class FactorySim {
         const n = c < 0 ? -1 : this.nb(c, d);
         if (n < 0)
             return;
-        this.ramp[c] |= 1 << d;
-        this.ramp[n] |= 1 << opposite(d);
-        this.computeEdges();
+        this.ensureAround(x, y, 3);
+        this.ramp[this.at(c)] |= 1 << d;
+        this.ramp[this.at(n)] |= 1 << opposite(d);
+        if (this.pg) {
+            this.terrEdit(c);
+            this.terrEdit(n);
+        }
+        else
+            this.computeEdges();
         this.topoDirty = this.topoFull = true;
+    }
+    /**
+     * Ghi địa hình một ô theo chỉ số logic (dựng màn / fixture vàng; như ghi thẳng vào mảng ở lưới đặc — bên gọi tự `computeEdges()`).
+     * Lưới theo trang: cấp trang + ghi vào sổ sửa địa hình (vào ảnh chụp) + tính lại cạnh quanh ô.
+     */
+    setCellTerrain(c, t) {
+        if (c < 0 || c >= this.N)
+            return;
+        if (this.pg)
+            this.ensureAround(c % this.W, (c / this.W) | 0, 2);
+        const i = this.at(c);
+        if (t.land !== undefined)
+            this.land[i] = t.land;
+        if (t.height !== undefined)
+            this.height[i] = t.height;
+        if (t.tflags !== undefined)
+            this.tflags[i] = t.tflags;
+        if (t.ramp !== undefined)
+            this.ramp[i] = t.ramp;
+        if (this.pg)
+            this.terrEdit(c);
     }
     computeEdges() {
         if (this.ruleset === 1)
             return;
+        if (this.pg) {
+            for (const c of this.pg.order())
+                this.edgeAt(c);
+            return;
+        }
         for (let c = 0; c < this.N; c++) {
             let m = 0;
             for (let d = 0; d < 4; d++) {
@@ -1944,11 +2424,11 @@ export class FactorySim {
     /** đặt sẵn một món lên ô băng (x, y), cách mép ra của ô `o` đơn vị con (dựng màn) */
     seed(x, y, item, o = SUB / 2) {
         const c = this.idx(x, y);
-        if (c < 0 || this.cell[c] < 0 || this.kind[this.cell[c]] !== KIND.BELT)
+        if (c < 0 || this.cell[this.at(c)] < 0 || this.kind[this.cell[this.at(c)]] !== KIND.BELT)
             return false;
         if (this.topoDirty)
             rebuildTopo(this);
-        const s = this.segOf[c];
+        const s = this.segOf[this.at(c)];
         if (s < 0)
             return false;
         const items = this.collectSegItems(s, []);
@@ -1973,14 +2453,18 @@ export class FactorySim {
         const c = this.idx(cmd.x, cmd.y);
         if (c < 0)
             return this.fail("bounds");
-        const e = this.cell[c];
+        // lưới theo trang: lệnh đặt cần địa hình thật quanh ô → cấp trang (bộ đệm — không đổi trạng thái có nghĩa)
+        if (this.pg && (cmd.k === "place" || cmd.k === "pair"))
+            this.ensureAround(cmd.x, cmd.y, PAGE_MARGIN + (cmd.k === "pair" ? PAIR_MAX : 0));
+        const ci = this.at(c);
+        const e = this.cell[ci];
         if (cmd.k === "remove") {
             if (e < 0)
                 return this.fail("empty");
             if (this.locked[e])
                 return this.fail("locked");
             if (isPairKind(this.kind[e])) {
-                const o = this.cell[this.p1[e]];
+                const o = this.cell[this.at(this.p1[e])];
                 if (o >= 0 && this.locked[o])
                     return this.fail("locked");
             }
@@ -2035,9 +2519,9 @@ export class FactorySim {
             return this.fail("ruleset");
         if (this.ruleset === 2 && isPairKind(cmd.kind))
             return this.fail("pair");
-        if (!this.land[c])
+        if (!this.land[ci])
             return this.fail("water");
-        if (this.ruleset === 2 && this.tflags[c] & TER.SLOT && cmd.kind !== KIND.INSERTER)
+        if (this.ruleset === 2 && this.tflags[ci] & TER.SLOT && cmd.kind !== KIND.INSERTER)
             return this.fail("slot");
         if (e >= 0) {
             if (cmd.kind === KIND.BELT && this.kind[e] === KIND.BELT) {
@@ -2048,7 +2532,7 @@ export class FactorySim {
             return this.fail("occupied");
         }
         if (this.ruleset === 2) {
-            if (this.deck[c] >= 0 && this.height[c] >= this.deck[c])
+            if (this.deck[ci] >= 0 && this.height[ci] >= this.deck[ci])
                 return this.fail("clearance");
             const p0 = cmd.p0 ?? (cmd.kind === KIND.CHEST ? CHEST_CAP : 0);
             if (!this.validParams(cmd.kind, p0, cmd.p1 ?? 0, cmd.p2 ?? 0))
@@ -2100,14 +2584,14 @@ export class FactorySim {
     /** lỗi hình học tay gắp: hai đầu trong lưới, bản lề + ô lấy + ô thả (+ ô trung gian tay dài) cùng cao độ */
     insGeomErr(c, d, variant) {
         const r = INS_REACH[variant] ?? 1;
-        const h = this.height[c];
+        const h = this.height[this.at(c)];
         for (let k = -r; k <= r; k++) {
             if (k === 0)
                 continue;
             const n = this.nbk(c, d, k);
             if (n < 0)
                 return "bounds";
-            if (this.height[n] !== h)
+            if (this.height[this.at(n)] !== h)
                 return "height";
         }
         return null;
@@ -2138,11 +2622,11 @@ export class FactorySim {
         if (!v.ok || v.applied === 0)
             return v;
         const c = this.idx(cmd.x, cmd.y);
-        const e = this.cell[c];
+        const e = this.cell[this.at(c)];
         switch (cmd.k) {
             case "remove":
                 if (isPairKind(this.kind[e])) {
-                    const o = this.cell[this.p1[e]];
+                    const o = this.cell[this.at(this.p1[e])];
                     this.destroy(e);
                     if (o >= 0)
                         this.destroy(o);
@@ -2212,6 +2696,24 @@ export class FactorySim {
      * ngầm / mặt cầu — không món, không cấu trúc đoạn, không điện. O(số thực thể + số ô), không chạm trạng thái thật.
      */
     layoutProbe() {
+        if (this.pg) {
+            // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
+            const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+            p.terr = new Map(this.terr);
+            p.tick = this.tick;
+            if (this.scheds.length)
+                p.setSchedules(this.scheds);
+            p.limits = { ...this.limits };
+            for (let e = 0; e < this.maxId; e++)
+                if (this.kind[e])
+                    p.create(this.cellOf(e), this.kind[e], this.dir[e], this.p0[e], this.p1[e], !!this.locked[e], e, this.p2[e]);
+            for (let e = 0; e < this.maxId; e++)
+                if (isPairKind(this.kind[e]) && this.p0[e] === 0)
+                    p.markPairSpan(e, true);
+            p.maxId = this.maxId;
+            p.free = [...this.free];
+            return p;
+        }
         const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower });
         p.land.set(this.land);
         p.height.set(this.height);
@@ -2282,6 +2784,9 @@ export class FactorySim {
     create(c, kind, dir, p0, p1, locked, id, p2 = 0) {
         const e = id ?? (this.free.length ? this.free.pop() : this.maxId++);
         this.ensureEnt(Math.max(e, this.maxId) + 1);
+        // lưới theo trang: bất biến lề — mọi ô cách công trình ≤ PAGE_MARGIN đã cấp
+        if (this.pg)
+            this.ensureAround(c % this.W, (c / this.W) | 0);
         this.kind[e] = kind;
         this.dir[e] = dir;
         this.ex[e] = c % this.W;
@@ -2314,7 +2819,7 @@ export class FactorySim {
         this.racc.fill(0, e * N_REASON, e * N_REASON + N_REASON);
         this.mBorn.fill(0, e * MB, e * MB + MB);
         this.got.fill(0, e * ITEM_COUNT, e * ITEM_COUNT + ITEM_COUNT);
-        this.cell[c] = e;
+        this.cell[this.at(c)] = e;
         if (kind === KIND.CHEST) {
             const cap = Math.max(0, p0);
             this.chest.set(e, { item: new Uint8Array(cap), born: new Int32Array(this.trace ? cap : 0), head: 0, n: 0 });
@@ -2371,7 +2876,7 @@ export class FactorySim {
         this.kind[e] = KIND.EMPTY;
         this.finish[e] = -1;
         this.held[e] = 0;
-        this.cell[c] = -1;
+        this.cell[this.at(c)] = -1;
         this.free.push(e);
         this.topoDirty = true;
     }
@@ -2381,11 +2886,12 @@ export class FactorySim {
         const d = this.dir[e];
         const len = this.p2[e];
         const axis = d & 1 ? 2 : 1;
-        const deck = Math.max(this.height[c], this.height[this.p1[e]]);
+        const deck = Math.max(this.height[this.at(c)], this.height[this.at(this.p1[e])]);
         for (let j = 1; j < len; j++) {
-            const m = this.nbk(c, d, j);
-            if (m < 0)
+            const m0 = this.nbk(c, d, j);
+            if (m0 < 0)
                 continue;
+            const m = this.at(m0);
             if (this.kind[e] === KIND.TUNNEL)
                 this.under[m] = on ? this.under[m] | axis : this.under[m] & ~axis;
             else
@@ -2394,9 +2900,9 @@ export class FactorySim {
     }
     /** đánh dấu ô bẩn (dựng lại cấu trúc quanh đó) */
     markDirty(c) {
-        if (c < 0 || this.dirtyMark[c])
+        if (c < 0 || this.dirtyMark[this.at(c)])
             return;
-        this.dirtyMark[c] = 1;
+        this.dirtyMark[this.at(c)] = 1;
         this.dirtyList.push(c);
         this.topoDirty = true;
     }
@@ -2426,17 +2932,29 @@ export class FactorySim {
         }
     }
     wakeSeg(s) {
-        this.wakeKey(this.segKey[s]);
+        this.wakeKeyAt(this.segKey[s], this.segKX[s]);
     }
     wakeKey(k) {
-        if (this.phase < 2 || k > this.curK) {
-            if (!this.sInCurK[k]) {
-                this.sInCurK[k] = 1;
+        this.wakeKeyAt(k, this.kx(k));
+    }
+    /** đánh thức khoá k (i = chỉ số lưu của khoá) */
+    wakeKeyAt(k, i) {
+        if (this.phase < 2) {
+            if (!this.sInCurK[i]) {
+                this.sInCurK[i] = 1;
+                if (this.sBatchN >= this.sBatch.length)
+                    this.sBatch = grow(this.sBatch, this.sBatchN + 1);
+                this.sBatch[this.sBatchN++] = k;
+            }
+        }
+        else if (k > this.curK) {
+            if (!this.sInCurK[i]) {
+                this.sInCurK[i] = 1;
                 this.sHeap.push(k);
             }
         }
-        else if (!this.sInNextK[k]) {
-            this.sInNextK[k] = 1;
+        else if (!this.sInNextK[i]) {
+            this.sInNextK[i] = 1;
             this.sNext.push(k);
         }
     }
@@ -2450,14 +2968,15 @@ export class FactorySim {
     wait(c, h) {
         if (c < 0 || this.noSleep)
             return;
-        this.waiters.add(c, h);
+        this.waiters.add(this.at(c), h);
     }
     /** ô c vừa có chỗ → đánh thức mọi kẻ đang chờ */
     wakeCell(c) {
         const W = this.waiters;
-        if (W.head[c] < 0)
+        const ci = this.at(c);
+        if (W.head[ci] < 0)
             return;
-        let i = W.take(c);
+        let i = W.take(ci);
         while (i >= 0) {
             const h = W.val[i];
             i = W.release(i);
@@ -2467,7 +2986,7 @@ export class FactorySim {
             }
             else {
                 const k = -h - 1;
-                if (this.segAtKey[k] >= 0)
+                if (this.segAtKey[this.kx(k)] >= 0)
                     this.wakeKey(k);
             }
         }
@@ -2476,14 +2995,15 @@ export class FactorySim {
     waitPick(c, e) {
         if (c < 0 || this.noSleep)
             return;
-        this.pickWaiters.add(c, e);
+        this.pickWaiters.add(this.at(c), e);
     }
     /** ô c vừa có món để lấy → đánh thức tay đang chờ */
     notifyPick(c) {
         const P = this.pickWaiters;
-        if (P.head[c] < 0)
+        const ci = this.at(c);
+        if (P.head[ci] < 0)
             return;
-        let i = P.take(c);
+        let i = P.take(ci);
         while (i >= 0) {
             const h = P.val[i];
             i = P.release(i);
@@ -2510,8 +3030,9 @@ export class FactorySim {
         }
         this.eNext.length = 0;
         for (const k of this.sNext) {
-            this.sInNextK[k] = 0;
-            if (this.segAtKey[k] >= 0)
+            const i = this.kx(k);
+            this.sInNextK[i] = 0;
+            if (this.segAtKey[i] >= 0)
                 this.wakeKey(k);
         }
         this.sNext.length = 0;
@@ -2562,16 +3083,28 @@ export class FactorySim {
         // pha đoạn băng (theo khoá chính tắc)
         this.phase = 2;
         this.workS = 0;
-        while (this.sHeap.n) {
-            const k = this.sHeap.pop();
-            this.sInCurK[k] = 0;
-            const s = this.segAtKey[k];
+        const B = this.sBatch;
+        const bn = this.sBatchN;
+        B.subarray(0, bn).sort();
+        let bi = 0;
+        for (;;) {
+            let k;
+            if (bi < bn && (this.sHeap.n === 0 || B[bi] < this.sHeap.a[0]))
+                k = B[bi++];
+            else if (this.sHeap.n)
+                k = this.sHeap.pop();
+            else
+                break;
+            const ki = this.kx(k);
+            this.sInCurK[ki] = 0;
+            const s = this.segAtKey[ki];
             if (s < 0)
                 continue;
             this.curK = k;
             this.workS++;
             this.runSeg(s);
         }
+        this.sBatchN = 0;
         this.phase = 0;
         this.curE = -1;
         this.curK = -1;
@@ -2899,7 +3432,7 @@ export class FactorySim {
         const t = this.outCell(c, d);
         if (t < 0)
             return false;
-        const f = this.cell[t];
+        const f = this.cell[this.at(t)];
         if (f >= 0 && this.kind[f] === KIND.INSERTER)
             return tryPushToInserter(this, f, c, item, this.heldBorn[e]);
         return this.offer(t, d, item, this.heldBorn[e], d * 2);
@@ -2941,8 +3474,8 @@ export class FactorySim {
      * Băng: chỉ nhận ở đầu đoạn, không nhận từ phía trước. Máy / kho / bộ chia: không nhận từ mặt đầu ra. Tay gắp không nhận (trừ
      * giao dịch với bộ chia — tryPushToInserter). Trả true nếu ô nhận.
      */
-    offer(t, d, item, bornT, port) {
-        const e = this.cell[t];
+    offer(t, d, item, bornT, port, ti = this.at(t)) {
+        const e = this.cell[ti];
         if (e < 0)
             return false;
         const k = this.kind[e];
@@ -2952,8 +3485,8 @@ export class FactorySim {
             case KIND.BRIDGE: {
                 if (d === opposite(this.dir[e]))
                     return false;
-                const s = this.segOf[t];
-                if (s < 0 || this.segIdx[t] !== 0)
+                const s = this.segOf[ti];
+                if (s < 0 || this.segIdx[ti] !== 0)
                     return false;
                 // miệng ra chỉ nhận từ lòng cặp; miệng vào nhận từ sau và nạp cạnh (giống ô băng — chơi thử C: B3)
                 if (k !== KIND.BELT && this.p0[e] !== 0)
@@ -2974,9 +3507,9 @@ export class FactorySim {
                     g = L;
                 }
                 // chỗ gộp: nhường cổng được ưu tiên hơn nếu nó đang có món chờ sát mép (luân phiên, không đói)
-                const mask = this.headIn[t];
+                const mask = this.headIn[ti];
                 if (mask & (mask - 1)) {
-                    const rr = this.headRr[t];
+                    const rr = this.headRr[ti];
                     const P = this.ruleset === 1 ? 4 : 8;
                     for (let kk = 0; kk < P; kk++) {
                         const pp = (rr + kk) % P;
@@ -2985,7 +3518,7 @@ export class FactorySim {
                         if ((mask >> pp) & 1 && this.portReady(t, pp))
                             return false;
                     }
-                    this.headRr[t] = (port + 1) % P;
+                    this.headRr[ti] = (port + 1) % P;
                 }
                 const i = this.rbOff[s] + ((this.rbHead[s] + n) % this.rbCap[s]);
                 this.gap[i] = g;
@@ -3083,7 +3616,7 @@ export class FactorySim {
         const src = this.nbk(t, opposite(d), (pp & 1) + 1);
         if (src < 0)
             return false;
-        const f = this.cell[src];
+        const f = this.cell[this.at(src)];
         if (f >= 0 && this.kind[f] === KIND.INSERTER)
             return insReady(this, f);
         return (pp & 1) === 0 && this.inputReady(t, d);
@@ -3093,14 +3626,15 @@ export class FactorySim {
         const n = this.nb(t, opposite(d));
         if (n < 0)
             return false;
-        const e = this.cell[n];
+        const ni = this.at(n);
+        const e = this.cell[ni];
         if (e < 0)
             return false;
         switch (this.kind[e]) {
             case KIND.BELT:
             case KIND.TUNNEL:
             case KIND.BRIDGE: {
-                const s = this.segOf[n];
+                const s = this.segOf[ni];
                 return s >= 0 && this.rbCnt[s] > 0 && this.gap[this.rbOff[s] + this.rbHead[s]] === 0;
             }
             case KIND.MACHINE:
@@ -3156,9 +3690,8 @@ export class FactorySim {
         const j0 = off + head;
         if (gap[j0] === 0) {
             const out = this.segOut[s];
-            const lastEnc = this.tileList[this.segStart[s] + this.segTiles[s] - 1];
-            const od = this.dir[this.cell[lastEnc]];
-            if (out >= 0 && this.offer(out, od, this.itm[j0], this.born[j0], this.ruleset === 1 ? od : od * 2)) {
+            const od = this.dir[this.cell[this.segLS[s]]];
+            if (out >= 0 && this.offer(out, od, this.itm[j0], this.born[j0], this.ruleset === 1 ? od : od * 2, this.segOS[s])) {
                 this.rbHead[s] = (head + 1) % cap;
                 this.rbCnt[s] = n - 1;
                 if (n === 1)
@@ -3185,12 +3718,12 @@ export class FactorySim {
         const cnt = this.rbCnt[s];
         // 3) đầu vào có chỗ → đánh thức kẻ chờ ở ô đầu đoạn
         const headCell = this.tileList[this.segStart[s]];
-        if (this.waiters.has(headCell) && (cnt === 0 || this.segSum[s] + GAP <= this.segLen[s] + spd))
+        if (this.waiters.has(this.segHS[s]) && (cnt === 0 || this.segSum[s] + GAP <= this.segLen[s] + spd))
             this.wakeCell(headCell);
         // 3b) ô đuôi có món → đánh thức tay gắp chờ lấy ở đó
         if (cnt > 0 && this.ruleset === 2) {
             const tail = this.tileList[this.segStart[s] + this.segTiles[s] - 1];
-            if (tail >= 0 && this.pickWaiters.has(tail) && (this.segTiles[s] === 1 || gap[off + this.rbHead[s]] < SUB))
+            if (tail >= 0 && this.pickWaiters.has(this.segLS[s]) && (this.segTiles[s] === 1 || gap[off + this.rbHead[s]] < SUB))
                 this.notifyPick(tail);
         }
         // 4) ngủ khi rỗng, hoặc đầu bị chặn và mọi món đã nén
@@ -3201,8 +3734,9 @@ export class FactorySim {
             return;
         }
         const key = this.segKey[s];
-        if (!this.sInNextK[key]) {
-            this.sInNextK[key] = 1;
+        const ki = this.segKX[s];
+        if (!this.sInNextK[ki]) {
+            this.sInNextK[ki] = 1;
             this.sNext.push(key);
         }
     }
@@ -3248,14 +3782,14 @@ export class FactorySim {
         const order = [];
         for (let q = 0; q < cnt; q++) {
             const c = items[q * 4];
-            const s = c >= 0 && c < this.N ? this.segOf[c] : -1;
+            const s = c >= 0 && c < this.N ? this.segOf[this.at(c)] : -1;
             if (s < 0) {
                 this.lost++;
                 segs[q] = -1;
                 continue;
             }
             segs[q] = s;
-            ps[q] = (this.segTiles[s] - 1 - this.segIdx[c]) * SUB + items[q * 4 + 1];
+            ps[q] = (this.segTiles[s] - 1 - this.segIdx[this.at(c)]) * SUB + items[q * 4 + 1];
             order.push(q);
         }
         order.sort((a, b) => segs[a] - segs[b] || ps[a] - ps[b] || items[a * 4 + 2] - items[b * 4 + 2] || items[a * 4 + 3] - items[b * 4 + 3]);
@@ -3372,8 +3906,43 @@ export class FactorySim {
     ports(e) {
         return entPorts(this, e);
     }
-    /** băm FNV-1a 32 bit của toàn bộ trạng thái có ý nghĩa (không gồm cờ lập lịch / số liệu hiển thị / truy dấu) */
-    hash() {
+    /**
+     * Khoá của mọi đoạn đang sống theo thứ tự tăng (= quét segAtKey theo khoá ở lưới đặc) — O(số đoạn), không phụ thuộc cỡ lưới.
+     */
+    liveKeys() {
+        let n = 0;
+        for (let s = 0; s < this.segN; s++)
+            if (this.segAlive[s])
+                n++;
+        const out = new Int32Array(n);
+        n = 0;
+        for (let s = 0; s < this.segN; s++)
+            if (this.segAlive[s])
+                out[n++] = this.segKey[s];
+        return out.sort();
+    }
+    /** con trỏ gộp khác 0 theo ô logic tăng: [ô, giá trị]… */
+    rrCells() {
+        const out = [];
+        if (this.pg) {
+            for (const c of this.pg.order()) {
+                const v = this.headRr[this.pg.at(c)];
+                if (v)
+                    out.push(c, v);
+            }
+        }
+        else
+            for (let c = 0; c < this.N; c++)
+                if (this.headRr[c])
+                    out.push(c, this.headRr[c]);
+        return out;
+    }
+    /**
+     * băm FNV-1a 32 bit của toàn bộ trạng thái có ý nghĩa (không gồm cờ lập lịch / số liệu hiển thị / truy dấu).
+     * `withTerrain = false` bỏ phần địa hình (bộ luật 2) — đối chiếu lưới theo trang với lưới đặc (lưới theo trang băm địa hình bằng sổ
+     * sửa địa hình, phần còn lại là hàm của nguồn địa hình nằm ngoài lõi).
+     */
+    hash(withTerrain = true) {
         // bộ luật 1: như giai đoạn 0 (băm cấu trúc đã dựng, không ép dựng lại); bộ luật 2: luôn băm cấu trúc hiện hành
         if (this.ruleset === 2 && this.topoDirty)
             rebuildTopo(this);
@@ -3428,16 +3997,13 @@ export class FactorySim {
                 mix(this.tkLast[e]);
             }
         }
-        for (let c = 0; c < this.headRr.length; c++)
-            if (this.headRr[c]) {
-                mix(c);
-                mix(this.headRr[c]);
-            }
+        const rr = this.rrCells();
+        for (let i = 0; i < rr.length; i++)
+            mix(rr[i]);
         // đoạn theo khoá chính tắc (= thứ tự id của giai đoạn 0)
-        for (let key = 0; key < this.segAtKey.length; key++) {
-            const s = this.segAtKey[key];
-            if (s < 0)
-                continue;
+        const keys = this.liveKeys();
+        for (let q = 0; q < keys.length; q++) {
+            const s = this.segAtKey[this.kx(keys[q])];
             const n = this.rbCnt[s];
             mix(n);
             for (let i = 0; i < n; i++) {
@@ -3448,13 +4014,26 @@ export class FactorySim {
         }
         if (rs2) {
             mix(this.gridPower ? 1 : 0);
-            for (let c = 0; c < this.N; c++) {
-                const t = this.height[c] | (this.tflags[c] << 8) | (this.ramp[c] << 16) | (this.land[c] << 24);
-                if (t) {
-                    mix(c);
-                    mix(t);
+            if (!withTerrain) {
+                // bỏ địa hình
+            }
+            else if (this.pg) {
+                for (const [c, v] of [...this.terr].sort((a, b) => a[0] - b[0])) {
+                    const t = ((v >>> 8) & 255) | (((v >>> 16) & 255) << 8) | (((v >>> 24) & 255) << 16) | ((v & 255) << 24);
+                    if (t) {
+                        mix(c);
+                        mix(t);
+                    }
                 }
             }
+            else
+                for (let c = 0; c < this.N; c++) {
+                    const t = this.height[c] | (this.tflags[c] << 8) | (this.ramp[c] << 16) | (this.land[c] << 24);
+                    if (t) {
+                        mix(c);
+                        mix(t);
+                    }
+                }
             mix(this.energyAcc % 4294967296);
             mix(Math.floor(this.energyAcc / 4294967296));
             mix(this.script.length - this.scriptAt);
@@ -3469,10 +4048,9 @@ export class FactorySim {
             rebuildTopo(this);
         const out = [];
         const tmp = [];
-        for (let key = 0; key < this.segAtKey.length; key++) {
-            const s = this.segAtKey[key];
-            if (s < 0)
-                continue;
+        const keys = this.liveKeys();
+        for (let q = 0; q < keys.length; q++) {
+            const s = this.segAtKey[this.kx(keys[q])];
             tmp.length = 0;
             this.collectSegItems(s, tmp);
             for (let i = 0; i < tmp.length; i += 4) {
@@ -3490,7 +4068,13 @@ export class FactorySim {
         for (let e = 0; e < this.maxId; e++)
             if (this.kind[e] === KIND.SINK)
                 got.push([e, Array.from(this.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + (this.ruleset === 1 ? ITEM_COUNT_V1 : ITEM_COUNT)))]);
-        const rr = [...this.headRr].map((v, c) => [c, v]).filter(([, v]) => v > 0);
+        const rrc = this.rrCells();
+        const rr = [];
+        for (let i = 0; i < rrc.length; i += 2)
+            rr.push([rrc[i], rrc[i + 1]]);
+        // lưới theo trang: địa hình = nguồn của bên gọi + sổ sửa (không chép mảng W × H)
+        const paged = this.pg ? { paged: { bits: this.pg.bits, terr: [...this.terr].sort((a, b) => a[0] - b[0]).flat() } } : {};
+        const terrain = (a) => (this.pg ? [] : Array.from(a));
         if (this.ruleset === 1) {
             const ents = [];
             for (let e = 0; e < this.maxId; e++) {
@@ -3503,7 +4087,8 @@ export class FactorySim {
                 W: this.W,
                 H: this.H,
                 tick: this.tick,
-                land: Array.from(this.land),
+                land: terrain(this.land),
+                ...paged,
                 maxId: this.maxId,
                 free: [...this.free],
                 ents,
@@ -3557,10 +4142,11 @@ export class FactorySim {
             W: this.W,
             H: this.H,
             tick: this.tick,
-            land: Array.from(this.land),
-            height: Array.from(this.height),
-            tflags: Array.from(this.tflags),
-            ramp: Array.from(this.ramp),
+            land: terrain(this.land),
+            height: terrain(this.height),
+            tflags: terrain(this.tflags),
+            ramp: terrain(this.ramp),
+            ...paged,
             gridPower: this.gridPower,
             trace: this.trace,
             maxId: this.maxId,
@@ -3586,16 +4172,42 @@ export class FactorySim {
     }
     static fromSnapshot(s, opts = {}) {
         const v2 = s.v === 2;
-        const sim = new FactorySim(s.W, s.H, { ...opts, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace });
-        sim.land.set(s.land);
+        const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
+        const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace });
+        if (sim.pg) {
+            // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
+            const t = s.paged?.terr ?? [];
+            for (let i = 0; i + 1 < t.length; i += 2)
+                sim.terr.set(t[i], t[i + 1] >>> 0);
+            if (!s.paged && s.land.length === s.W * s.H) {
+                const src = sim.terrBlock(0, 0, s.W, s.H);
+                for (let c = 0; c < s.W * s.H; c++) {
+                    const land = s.land[c];
+                    const height = v2 && s.height ? s.height[c] : src.height[c];
+                    const tflags = v2 && s.tflags ? s.tflags[c] : src.tflags[c];
+                    const ramp = v2 && s.ramp ? s.ramp[c] : src.ramp[c];
+                    if (land !== src.land[c] || height !== src.height[c] || tflags !== src.tflags[c] || ramp !== src.ramp[c])
+                        sim.terr.set(c, (land | (height << 8) | (tflags << 16) | (ramp << 24)) >>> 0);
+                }
+            }
+            if (sim.pagedOpts?.all) {
+                // trang cấp sẵn (đối chứng): điền lại địa hình theo sổ sửa vừa nạp
+                for (const [c, v] of sim.terr)
+                    sim.setCellTerrain(c, { land: v & 255, height: (v >>> 8) & 255, tflags: (v >>> 16) & 255, ramp: (v >>> 24) & 255 });
+            }
+        }
+        else
+            sim.land.set(s.land);
         if (v2) {
-            if (s.height)
-                sim.height.set(s.height);
-            if (s.tflags)
-                sim.tflags.set(s.tflags);
-            if (s.ramp)
-                sim.ramp.set(s.ramp);
-            sim.computeEdges();
+            if (!sim.pg) {
+                if (s.height)
+                    sim.height.set(s.height);
+                if (s.tflags)
+                    sim.tflags.set(s.tflags);
+                if (s.ramp)
+                    sim.ramp.set(s.ramp);
+                sim.computeEdges();
+            }
             sim.setSchedules(s.scheds ?? []);
             sim.script = (s.script ?? []).map((x) => ({ tick: x.tick, cmd: x.cmd }));
         }
@@ -3662,8 +4274,11 @@ export class FactorySim {
             sim.got.set(g, e * ITEM_COUNT);
         sim.eHeap = new MinHeap();
         sim.eInCur.fill(0);
-        for (const [c, v] of s.rr ?? [])
-            sim.headRr[c] = v;
+        for (const [c, v] of s.rr ?? []) {
+            if (sim.pg)
+                sim.ensureAround(c % s.W, (c / s.W) | 0, 0);
+            sim.headRr[sim.at(c)] = v;
+        }
         if (v2) {
             const r = s.reasons ?? [];
             for (let i = 0; i < r.length; i += 3 + N_REASON) {
@@ -3714,7 +4329,11 @@ export class FactorySim {
     }
     /** tạo bản sao bằng ảnh chụp */
     clone(opts = {}) {
-        return FactorySim.fromSnapshot(this.snapshot(), { noSleep: opts.noSleep, checkTopo: opts.checkTopo, trace: opts.trace });
+        return FactorySim.fromSnapshot(this.snapshot(), { noSleep: opts.noSleep, checkTopo: opts.checkTopo, trace: opts.trace, paged: this.pagedLike() });
+    }
+    /** tuỳ chọn lưới theo trang để dựng bản sao cùng nguồn địa hình (null → lưới đặc) */
+    pagedLike() {
+        return this.pagedOpts ? { ...this.pagedOpts, terrain: this.terrSrc } : undefined;
     }
     /** mô tả cấu trúc chính tắc (so dựng lại tăng dần với dựng toàn bộ) */
     canonTopo() {
@@ -3724,7 +4343,7 @@ export class FactorySim {
     topoChecks = 0;
     /** debug: dựng TOÀN BỘ trên bản sao (qua ảnh chụp) và so mô tả chính tắc với cấu trúc tăng dần hiện tại */
     verifyTopo() {
-        const ref = FactorySim.fromSnapshot(this.snapshot());
+        const ref = FactorySim.fromSnapshot(this.snapshot(), { paged: this.pagedLike() });
         const a = canonTopo(this);
         const b = canonTopo(ref);
         this.topoChecks++;
@@ -3818,7 +4437,7 @@ export class FactorySim {
             let a = tiles - 1 - fromTail;
             while (a > 0 && this.tileList[st + a] < 0)
                 a--;
-            const ent = this.cell[this.tileList[st + a]];
+            const ent = this.cell[this.at(this.tileList[st + a])];
             if (ent < 0 || this.kind[ent] === KIND.TUNNEL)
                 return false;
             const d = this.dir[ent];
@@ -3828,8 +4447,9 @@ export class FactorySim {
         }
         const cx = (c % W) + 0.5;
         const cy = ((c / W) | 0) + 0.5;
-        const d = this.dir[this.cell[c]];
-        const en = this.entry[c];
+        const ci = this.at(c);
+        const d = this.dir[this.cell[ci]];
+        const en = this.entry[ci];
         if (en === d || t < 0) {
             // thẳng: từ trung điểm mép vào tới mép ra; t < 0 (món vừa chồm sang từ ô trước) → ngoại suy lùi theo hướng vào
             out[o] = cx - DX[en] * 0.5 + DX[en] * t;
@@ -3904,9 +4524,14 @@ export function costFootprint(sim) {
 /** bố cục chỉ gồm công trình người chơi, theo thứ tự ô, kèm cấu hình (cặp = một lệnh "pair" ở miệng vào) */
 export function layoutCommands(sim) {
     const out = [];
-    for (let c = 0; c < sim.N; c++) {
-        const e = sim.cell[c];
-        if (e < 0 || sim.locked[e])
+    // theo thứ tự ô = thực thể sắp theo ô (mỗi ô một thực thể) — O(thực thể), không quét lưới (lưới theo trang 4 096²)
+    const ents = [];
+    for (let e = 0; e < sim.maxId; e++)
+        if (sim.kind[e])
+            ents.push(e);
+    ents.sort((a, b) => sim.cellOf(a) - sim.cellOf(b));
+    for (const e of ents) {
+        if (sim.locked[e])
             continue;
         const k = sim.kind[e];
         const x = sim.ex[e];
@@ -4238,7 +4863,7 @@ export function makeSim(spec, opts = {}) {
         const [x, y] = w.split(",").map(Number);
         const c = sim.idx(x, y);
         if (c >= 0)
-            sim.land[c] = 0;
+            sim.setCellTerrain(c, { land: 0 });
     }
     for (const r of spec.terrain ?? [])
         for (let y = r.y0; y <= r.y1; y++)
@@ -6887,7 +7512,9 @@ export function decodeState(b) {
     const snap = canonDecode(b, {}, s0, b.length - 4);
     if (!snap || typeof snap !== "object" || (snap.v !== 1 && snap.v !== 2) || !Number.isInteger(snap.W) || !Number.isInteger(snap.H))
         throw new Error("state: ảnh chụp hỏng");
-    if (snap.W < 1 || snap.H < 1 || snap.W * snap.H > 4096 * 4096 || !Array.isArray(snap.land) || snap.land.length !== snap.W * snap.H)
+    // lưới theo trang (B2): không mang mảng địa hình W × H, chỉ sổ sửa `paged.terr`
+    const pagedOk = !!snap.paged && snap.land?.length === 0 && Array.isArray(snap.paged.terr);
+    if (snap.W < 1 || snap.H < 1 || snap.W * snap.H > 4096 * 4096 || !Array.isArray(snap.land) || (!pagedOk && snap.land.length !== snap.W * snap.H))
         throw new Error("state: kích thước hỏng");
     return { meta: meta && typeof meta === "object" ? meta : {}, snap, digest: fnv64(b.subarray(s0, b.length - 4)) };
 }
@@ -6896,6 +7523,407 @@ export function simFromState(b, opts = {}) {
     const d = decodeState(b);
     return { sim: FactorySim.fromSnapshot(d.snap, opts), meta: d.meta, digest: d.digest };
 }
+
+// ─────────── lib/world/factory/aoi.ts ───────────
+/**
+ * VÙNG QUAN TÂM (AOI) cho phòng co-op nhà máy — chế độ CHIẾU (projection) cho bản đồ lớn / máy yếu (Giai đoạn 2 — B2;
+ * RESEARCH_ARCH_CODEX.md §2 "AOI, vào giữa chừng và reconnect", "Phép tính băng thông").
+ *
+ * Phòng authoritative vẫn chạy toàn bộ lõi. Client ở chế độ chiếu KHÔNG chạy bản sao: gửi khung nhìn (`fv`, ô), máy chủ đăng ký các
+ * chunk 32 × 32 giao khung (lề trễ 1 chunk khi huỷ — máy quay rung không làm đăng ký / huỷ liên tục; tối đa MAX_CHUNKS, mỗi lượt
+ * gửi tối đa NEW_PER_SEND chunk mới — giới hạn tải đồng thời) và chỉ gửi chunk ĐÃ ĐĂNG KÝ:
+ *  • phần BỐ CỤC của chunk (thực thể: id, loại, hướng | khoá, toạ độ trong chunk, p0, p1, p2) — gửi khi mới đăng ký và khi đổi;
+ *  • phần ĐỘNG (món trên băng lượng tử 1/8 ô + bit "đang chạy" + trạng thái / tiến độ máy) — khung khoá 1 Hz, chỉ khi đổi (băng dồn /
+ *    máy đứng không tốn gì); giữa hai khung client đẩy món đang chạy theo hướng + tốc độ băng của bố cục.
+ * Mỗi phần kèm băm 32 bit của chính byte đã gửi (client kiểm giải mã). Gói của một chunk dựng MỘT lần / lượt rồi dùng chung cho mọi
+ * client đăng ký chunk đó. Tin mang `ep` (epoch phòng) + `se` (lượt khung nhìn): client bỏ gói của khung nhìn cũ; nối lại / phòng
+ * phục hồi (epoch mới) = đăng ký lại từ đầu → nhận lại phần bố cục làm mốc. Lệnh xây, biên nhận, digest phòng đi qua giao thức cũ.
+ */
+
+
+export const AOI = {
+    CHUNK: 32,
+    /** nhịp gửi bố cục / đăng ký (tick): 4 = 5 Hz — phản hồi xây nhanh */
+    EVERY: 4,
+    /**
+     * nhịp KHUNG KHOÁ phần động (tick): 20 = 1 Hz. Món mang bit "đang chạy" → client đẩy món theo hướng băng (tốc độ băng từ bố cục, p0)
+     * giữa hai khung khoá; tiến độ máy nội suy. Chunk mới đăng ký nhận phần động ngay.
+     */
+    DYN_EVERY: 20,
+    /** lề đăng ký / lề huỷ (chunk) quanh khung nhìn — trễ chống rung */
+    PAD_IN: 0,
+    PAD_OUT: 1,
+    MAX_CHUNKS: 64,
+    NEW_PER_SEND: 12,
+    /** khung nhìn tối đa (ô / cạnh) — client gửi khung to hơn bị cắt */
+    MAX_VIEW: 256,
+};
+/** FNV-1a 32 bit của byte */
+export function aoiHash(b) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < b.length; i++) {
+        h ^= b[i];
+        h = Math.imul(h, 0x01000193);
+    }
+    return h >>> 0;
+}
+const AOI_STATUS = (k) => k !== KIND.BELT && k !== KIND.POLE && k !== KIND.EMPTY;
+/** lõi theo trang: chunk không giao trang đã cấp nào → chắc chắn không công trình (bỏ quét 1 024 ô) */
+function chunkEmpty(sim, x0, y0, x1, y1) {
+    const pg = sim.pg;
+    if (!pg)
+        return false;
+    for (let y = y0; y < y1; y += pg.side)
+        for (let x = x0; x < x1; x += pg.side)
+            if (pg.has(pg.pageAt(x, y)))
+                return false;
+    return !pg.has(pg.pageAt(x1 - 1, y1 - 1));
+}
+/** byte BỐ CỤC của chunk (cx, cy): thực thể có ô trong chunk, theo ô tăng */
+export function chunkLayoutBytes(sim, cx, cy) {
+    const C = AOI.CHUNK;
+    const w = new ByteWriter(256);
+    w.byte(1);
+    w.uv(cx);
+    w.uv(cy);
+    const ids = [];
+    const x0 = cx * C;
+    const y0 = cy * C;
+    const x1 = Math.min(sim.W, x0 + C);
+    const y1 = Math.min(sim.H, y0 + C);
+    // lõi theo trang: trang chưa cấp = không có công trình (đọc ra −1) — không cấp thêm trang
+    if (!chunkEmpty(sim, x0, y0, x1, y1))
+        for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+                const e = sim.cell[sim.at(y * sim.W + x)];
+                if (e >= 0)
+                    ids.push(e);
+            }
+    w.uv(ids.length);
+    for (const e of ids) {
+        w.uv(e);
+        w.byte(sim.kind[e]);
+        w.byte(sim.dir[e] | (sim.locked[e] ? 4 : 0));
+        w.byte(sim.ex[e] - x0);
+        w.byte(sim.ey[e] - y0);
+        w.uv(Math.max(0, sim.p0[e]));
+        w.uv(Math.max(0, sim.p1[e]));
+        w.uv(Math.max(0, sim.p2[e]));
+    }
+    return w.out();
+}
+/** byte ĐỘNG của chunk: món (qx, qy theo 1/8 ô trong chunk, loại | đang chạy << 7) + trạng thái thực thể không phải băng (id, trạng thái, tiến độ / 255) */
+export function chunkDynBytes(sim, cx, cy, items) {
+    const C = AOI.CHUNK;
+    const w = new ByteWriter(128);
+    w.byte(2);
+    w.uv(cx);
+    w.uv(cy);
+    const it = items ?? [];
+    w.uv(it.length / 3);
+    for (let i = 0; i < it.length; i++)
+        w.byte(it[i]);
+    const x0 = cx * C;
+    const y0 = cy * C;
+    const x1 = Math.min(sim.W, x0 + C);
+    const y1 = Math.min(sim.H, y0 + C);
+    const st = [];
+    if (!chunkEmpty(sim, x0, y0, x1, y1))
+        for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+                const e = sim.cell[sim.at(y * sim.W + x)];
+                if (e < 0 || !AOI_STATUS(sim.kind[e]))
+                    continue;
+                const [s, p] = sim.entState(e);
+                st.push(e, s, Math.max(0, Math.min(255, Math.round(p * 255))));
+            }
+    w.uv(st.length / 3);
+    for (let i = 0; i < st.length; i += 3) {
+        w.uv(st[i]);
+        w.byte(st[i + 1]);
+        w.byte(st[i + 2]);
+    }
+    return w.out();
+}
+/** đọc varint không dấu */
+function aoiRd(b, p) {
+    let v = 0;
+    let m = 1;
+    for (let k = 0; k < 6; k++) {
+        const c = b[p.i++];
+        v += (c & 127) * m;
+        if (!(c & 128))
+            return v;
+        m *= 128;
+    }
+    throw new Error("aoi: varint");
+}
+export function decodeChunkLayout(b) {
+    const p = { i: 0 };
+    if (b[p.i++] !== 1)
+        throw new Error("aoi: không phải bố cục");
+    const cx = aoiRd(b, p);
+    const cy = aoiRd(b, p);
+    const n = aoiRd(b, p);
+    const ents = [];
+    for (let k = 0; k < n; k++) {
+        const id = aoiRd(b, p);
+        const kind = b[p.i++];
+        const dl = b[p.i++];
+        const x = b[p.i++] + cx * AOI.CHUNK;
+        const y = b[p.i++] + cy * AOI.CHUNK;
+        ents.push(id, kind, dl & 3, x, y, dl >> 2, aoiRd(b, p), aoiRd(b, p), aoiRd(b, p));
+    }
+    return { cx, cy, ents };
+}
+export function decodeChunkDyn(b) {
+    const p = { i: 0 };
+    if (b[p.i++] !== 2)
+        throw new Error("aoi: không phải phần động");
+    const cx = aoiRd(b, p);
+    const cy = aoiRd(b, p);
+    const n = aoiRd(b, p);
+    const items = [];
+    for (let k = 0; k < n; k++) {
+        items.push(cx * AOI.CHUNK + b[p.i] / 8, cy * AOI.CHUNK + b[p.i + 1] / 8, b[p.i + 2] & 127, b[p.i + 2] >> 7);
+        p.i += 3;
+    }
+    const m = aoiRd(b, p);
+    const status = [];
+    for (let k = 0; k < m; k++) {
+        const id = aoiRd(b, p);
+        status.push(id, b[p.i], b[p.i + 1] / 255);
+        p.i += 2;
+    }
+    return { cx, cy, items, status };
+}
+/**
+ * Bộ đăng ký AOI của MỘT phòng: client (khoá chuỗi) → khung nhìn + chunk đã đăng ký; chunk → số người đăng ký.
+ * `collect(sim)` mỗi AOI.EVERY tick: dựng gói các chunk có người đăng ký (một lần / chunk) rồi trả tin riêng từng client.
+ */
+export class AoiHub {
+    W;
+    H;
+    subs = new Map();
+    /** chunk → số client đăng ký */
+    refs = new Map();
+    /** số đo: byte payload đã gửi theo loại */
+    stats = { layoutBytes: 0, dynBytes: 0, chunksBuilt: 0, msgs: 0 };
+    itemBuf = new Float32Array(0);
+    /** tick khung khoá phần động gần nhất */
+    dynAt = -1e9;
+    /** hạn mức (mặc định AOI.*; đối chứng "không AOI" bỏ hạn mức) */
+    lim;
+    constructor(W, H, lim = {}) {
+        this.W = W;
+        this.H = H;
+        this.lim = {
+            maxChunks: lim.maxChunks ?? AOI.MAX_CHUNKS,
+            maxView: lim.maxView ?? AOI.MAX_VIEW,
+            newPerSend: lim.newPerSend ?? AOI.NEW_PER_SEND,
+        };
+    }
+    get ncx() {
+        return Math.ceil(this.W / AOI.CHUNK);
+    }
+    /** đặt khung nhìn (ô; null = ẩn hết). Trả true nếu nhận */
+    setView(id, v) {
+        let s = this.subs.get(id);
+        if (!s)
+            this.subs.set(id, (s = { view: null, se: 0, chunks: new Map() }));
+        if (v && ![v.x0, v.y0, v.x1, v.y1].every(Number.isFinite))
+            return false;
+        if (v) {
+            const M = this.lim.maxView;
+            const x0 = Math.max(0, Math.floor(v.x0));
+            const y0 = Math.max(0, Math.floor(v.y0));
+            v = {
+                x0,
+                y0,
+                x1: Math.min(this.W, Math.ceil(v.x1), x0 + M),
+                y1: Math.min(this.H, Math.ceil(v.y1), y0 + M),
+            };
+        }
+        s.view = v;
+        s.se++;
+        return true;
+    }
+    /** client rời: bỏ đăng ký */
+    drop(id) {
+        const s = this.subs.get(id);
+        if (!s)
+            return;
+        for (const c of s.chunks.keys())
+            this.unref(c);
+        this.subs.delete(id);
+    }
+    unref(c) {
+        const n = (this.refs.get(c) ?? 0) - 1;
+        if (n > 0)
+            this.refs.set(c, n);
+        else
+            this.refs.delete(c);
+    }
+    /** các chunk giao khung (cx, cy theo hàng, gần tâm trước) mở rộng `pad` chunk */
+    chunksOf(v, pad) {
+        const C = AOI.CHUNK;
+        const ncx = this.ncx;
+        const nyc = Math.ceil(this.H / C);
+        const cx0 = Math.max(0, Math.floor(v.x0 / C) - pad);
+        const cy0 = Math.max(0, Math.floor(v.y0 / C) - pad);
+        const cx1 = Math.min(ncx - 1, Math.floor((v.x1 - 1) / C) + pad);
+        const cy1 = Math.min(nyc - 1, Math.floor((v.y1 - 1) / C) + pad);
+        const mx = (v.x0 + v.x1) / 2 / C;
+        const my = (v.y0 + v.y1) / 2 / C;
+        const out = [];
+        for (let cy = cy0; cy <= cy1; cy++)
+            for (let cx = cx0; cx <= cx1; cx++)
+                out.push(cy * ncx + cx);
+        const d = (c) => Math.abs((c % ncx) + 0.5 - mx) + Math.abs(Math.floor(c / ncx) + 0.5 - my);
+        return out.sort((a, b) => d(a) - d(b) || a - b);
+    }
+    /** một lượt gửi: tin cho từng client có thay đổi */
+    collect(sim) {
+        const out = new Map();
+        const unsub = new Map();
+        // 1) cập nhật đăng ký (trễ + hạn mức)
+        for (const [id, s] of this.subs) {
+            const u = [];
+            if (!s.view) {
+                for (const c of s.chunks.keys()) {
+                    u.push(c);
+                    this.unref(c);
+                }
+                s.chunks.clear();
+            }
+            else {
+                const keep = new Set(this.chunksOf(s.view, AOI.PAD_OUT));
+                for (const c of [...s.chunks.keys()])
+                    if (!keep.has(c)) {
+                        s.chunks.delete(c);
+                        this.unref(c);
+                        u.push(c);
+                    }
+                let fresh = 0;
+                for (const c of this.chunksOf(s.view, AOI.PAD_IN)) {
+                    if (s.chunks.has(c))
+                        continue;
+                    if (fresh >= this.lim.newPerSend || s.chunks.size >= this.lim.maxChunks)
+                        break;
+                    s.chunks.set(c, [-1, -1]);
+                    this.refs.set(c, (this.refs.get(c) ?? 0) + 1);
+                    fresh++;
+                }
+            }
+            if (u.length)
+                unsub.set(id, u.sort((a, b) => a - b));
+        }
+        // 2) phần động: ở khung khoá (1 Hz) cho mọi chunk có người đăng ký, ngoài ra chỉ chunk vừa đăng ký (chưa có phần động)
+        const ncx = this.ncx;
+        const C = AOI.CHUNK;
+        const dynAll = sim.tick - this.dynAt >= AOI.DYN_EVERY;
+        if (dynAll)
+            this.dynAt = sim.tick;
+        const dynNeed = new Set();
+        for (const s of this.subs.values())
+            for (const [c, sent] of s.chunks)
+                if (dynAll || sent[1] === -1)
+                    dynNeed.add(c);
+        // món trên băng: một lần (khung bao các chunk cần) → xô theo chunk, lượng tử 1/8 ô, bit 7 của loại = đang chạy
+        const bucket = new Map();
+        if (dynNeed.size) {
+            let bx0 = Infinity;
+            let by0 = Infinity;
+            let bx1 = -Infinity;
+            let by1 = -Infinity;
+            for (const c of dynNeed) {
+                const x = (c % ncx) * C;
+                const y = Math.floor(c / ncx) * C;
+                bx0 = Math.min(bx0, x);
+                by0 = Math.min(by0, y);
+                bx1 = Math.max(bx1, x + C);
+                by1 = Math.max(by1, y + C);
+            }
+            const need = Math.max(256, sim.itemsOnBelts()) * 5;
+            if (this.itemBuf.length < need)
+                this.itemBuf = new Float32Array(need * 1.5);
+            const n = sim.writeItems(this.itemBuf, {
+                x0: bx0,
+                y0: by0,
+                x1: bx1,
+                y1: by1,
+            });
+            const b = this.itemBuf;
+            for (let i = 0; i < n; i++) {
+                const x = b[i * 5];
+                const y = b[i * 5 + 1];
+                const cx = Math.floor(x / C);
+                const cy = Math.floor(y / C);
+                const c = cy * ncx + cx;
+                if (!dynNeed.has(c))
+                    continue;
+                let a = bucket.get(c);
+                if (!a)
+                    bucket.set(c, (a = []));
+                const moving = b[i * 5 + 2] !== x || b[i * 5 + 3] !== y ? 128 : 0;
+                a.push(Math.min(255, Math.floor((x - cx * C) * 8)), Math.min(255, Math.floor((y - cy * C) * 8)), b[i * 5 + 4] | moving);
+            }
+        }
+        // 3) gói từng chunk có người đăng ký — một lần, dùng chung
+        const built = new Map();
+        for (const c of [...this.refs.keys()].sort((a, b) => a - b)) {
+            const cx = c % ncx;
+            const cy = Math.floor(c / ncx);
+            const L = chunkLayoutBytes(sim, cx, cy);
+            const D = dynNeed.has(c) ? chunkDynBytes(sim, cx, cy, bucket.get(c)) : null;
+            built.set(c, [L, aoiHash(L), D, D ? aoiHash(D) : -1]);
+            this.stats.chunksBuilt++;
+        }
+        const enc = new Map();
+        const b64 = (u) => {
+            let s = enc.get(u);
+            if (s === undefined)
+                enc.set(u, (s = b64url(u)));
+            return s;
+        };
+        // 4) tin riêng: chỉ phần đã đổi so với lần gửi trước cho chính client đó
+        for (const [id, s] of this.subs) {
+            const a = [];
+            for (const [c, sent] of s.chunks) {
+                const g = built.get(c);
+                if (!g)
+                    continue;
+                const [L, hL, D, hD] = g;
+                const sendL = sent[0] !== hL;
+                const sendD = D !== null && sent[1] !== hD;
+                if (!sendL && !sendD)
+                    continue;
+                a.push([c, sendL ? b64(L) : null, sendD ? b64(D) : null, hL, sendD ? hD : sent[1]]);
+                if (sendL)
+                    this.stats.layoutBytes += L.length;
+                if (sendD)
+                    this.stats.dynBytes += D.length;
+                sent[0] = hL;
+                if (sendD)
+                    sent[1] = hD;
+            }
+            const u = unsub.get(id) ?? [];
+            if (!a.length && !u.length)
+                continue;
+            a.sort((x, y) => x[0] - y[0]);
+            out.set(id, { se: s.se, a, u });
+            this.stats.msgs++;
+        }
+        return out;
+    }
+}
+/** khung nhìn phủ cả bản đồ (đối chứng "không AOI") */
+export const fullView = (sim) => ({
+    x0: 0,
+    y0: 0,
+    x1: sim.W,
+    y1: sim.H,
+});
 
 // ─────────── lib/world/factory/blueprint.ts ───────────
 /**
@@ -7321,14 +8349,14 @@ export function cmdCells(sim, c, out = []) {
         }
         return out;
     }
-    const e = sim.cell[a];
+    const e = sim.cell[sim.at(a)];
     if (e >= 0 && isPairKind(sim.kind[e])) {
         // gỡ / sửa một miệng chạm cả cặp (miệng kia + nhịp giữa)
         const o = sim.p1[e];
         if (o >= 0)
             out.push(o);
         const entry = sim.p0[e] === 0 ? a : o;
-        const ent = sim.cell[entry];
+        const ent = sim.cell[sim.at(entry)];
         if (ent >= 0)
             for (let j = 1; j < sim.p2[ent]; j++) {
                 const m = sim.nbk(entry, sim.dir[ent], j);
@@ -7352,7 +8380,8 @@ export class FactoryRoom {
     seq = 0;
     /** tăng mỗi lần nạp lại từ đĩa (client cũ phải lấy ảnh chụp mới) */
     epoch = 1;
-    cellRev;
+    /** revision theo ô (thưa: chỉ ô đã có lệnh chạm — bản đồ lớn / lõi theo trang không cấp mảng W × H) */
+    cellRev = new Map();
     members = new Map();
     /** biên nhận theo người: cs → [biên nhận, khoá nội dung] */
     dedupe = new Map();
@@ -7369,7 +8398,6 @@ export class FactoryRoom {
             throw new Error(`màn lạ: ${info.level}`);
         this.spec = spec;
         this.sim = sim ?? roomSim(info.level);
-        this.cellRev = new Int32Array(this.sim.N);
         if (!sim)
             this.sim.ensureTopo();
         this.snapTick = this.sim.tick;
@@ -7548,7 +8576,7 @@ export class FactoryRoom {
         const enter = [];
         for (const x of picked) {
             const cells = cmdCells(this.sim, x.c);
-            if (x.strict && cells.some((c) => this.cellRev[c] > x.base || claimed.has(c))) {
+            if (x.strict && cells.some((c) => (this.cellRev.get(c) ?? 0) > x.base || claimed.has(c))) {
                 const rc = { cs: x.cs, ok: false, e: "stale" };
                 this.remember(x.actor, x.cs, rc, x.key);
                 rejects.push({ actor: x.actor, rc });
@@ -7578,7 +8606,7 @@ export class FactoryRoom {
         if (r.applied > 0) {
             this.rev++;
             for (const x of cells)
-                this.cellRev[x] = this.rev;
+                this.cellRev.set(x, this.rev);
         }
         const slot = this.members.get(actor)?.slot ?? -1;
         const rc = { q, s: slot, a: actor, cs, c, ok: r.ok, n: r.applied, r: this.rev };
@@ -7616,9 +8644,9 @@ export class FactoryRoom {
     /** ảnh chụp PHÒNG: MNR1 · meta (chính tắc) · gói trạng thái lõi · CRC32 */
     roomBytes() {
         const cr = [];
-        for (let c = 0; c < this.cellRev.length; c++)
-            if (this.cellRev[c])
-                cr.push(c, this.cellRev[c]);
+        for (const [c, v] of [...this.cellRev].sort((a, b) => a[0] - b[0]))
+            if (v)
+                cr.push(c, v);
         const dd = [];
         for (const [a, m] of this.dedupe)
             for (const [cs, [rc, key]] of m)
@@ -7668,8 +8696,8 @@ export class FactoryRoom {
         room.epoch = Number(meta.epoch) || 1;
         const cr = meta.cellRev ?? [];
         for (let k = 0; k + 1 < cr.length; k += 2)
-            if (cr[k] >= 0 && cr[k] < room.cellRev.length)
-                room.cellRev[cr[k]] = cr[k + 1];
+            if (cr[k] >= 0 && cr[k] < sim.N)
+                room.cellRev.set(cr[k], cr[k + 1]);
         for (const row of meta.dedupe ?? [])
             room.remember(row[0], row[1], JSON.parse(row[2]), row[3]);
         room.snapTick = sim.tick;
@@ -7717,7 +8745,7 @@ export function replayTick(room, rec) {
     rec.recs.forEach((r, i) => {
         if (r.n > 0)
             for (const c of cells[i])
-                room.cellRev[c] = r.r;
+                room.cellRev.set(c, r.r);
     });
 }
 // ───────────── nhật ký (dòng văn bản có CRC) ─────────────
@@ -7791,7 +8819,7 @@ export function gradeLayout(level, mode, layout) {
             continue;
         }
         // băng MỚI (ô đang trống — không tính băng dựng sẵn được xoay) cho tiêu chí sao 3 của màn 1
-        const fresh = s.c.k === "place" && s.c.kind === KIND.BELT && sim.cell[sim.idx(s.c.x, s.c.y)] < 0;
+        const fresh = s.c.k === "place" && s.c.kind === KIND.BELT && sim.entAt(s.c.x, s.c.y) < 0;
         if (!sim.setup(s.c).ok) {
             dropped++;
             continue;

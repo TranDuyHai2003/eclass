@@ -118,9 +118,12 @@ export function costFootprint(sim: FactorySim) {
 /** bố cục chỉ gồm công trình người chơi, theo thứ tự ô, kèm cấu hình (cặp = một lệnh "pair" ở miệng vào) */
 export function layoutCommands(sim: FactorySim): Command[] {
   const out: Command[] = [];
-  for (let c = 0; c < sim.N; c++) {
-    const e = sim.cell[c];
-    if (e < 0 || sim.locked[e]) continue;
+  // theo thứ tự ô = thực thể sắp theo ô (mỗi ô một thực thể) — O(thực thể), không quét lưới (lưới theo trang 4 096²)
+  const ents: number[] = [];
+  for (let e = 0; e < sim.maxId; e++) if (sim.kind[e]) ents.push(e);
+  ents.sort((a, b) => sim.cellOf(a) - sim.cellOf(b));
+  for (const e of ents) {
+    if (sim.locked[e]) continue;
     const k = sim.kind[e];
     const x = sim.ex[e];
     const y = sim.ey[e];

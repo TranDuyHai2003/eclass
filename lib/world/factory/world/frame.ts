@@ -7,6 +7,7 @@
  */
 import { KIND, isPairKind } from "../defs";
 import { ENT_FIELDS_V2, FactorySim, type Snapshot } from "../sim";
+import type { TerrainSource } from "../paged";
 import type { WorldGen } from "./gen";
 
 export interface Frame {
@@ -14,6 +15,37 @@ export interface Frame {
   y0: number;
   W: number;
   H: number;
+}
+
+/**
+ * Khung lớn hơn ngưỡng này dùng lõi LƯỚI THEO TRANG (paged.ts — B2): bộ nhớ lõi theo vùng đã xây, khung tới cả thế giới (4 096²);
+ * khung nhỏ giữ lưới đặc (≤ 8 MB lõi, như A2). Hai lưới cho cùng luật / cùng băm phần công trình (tests/world/factoryPaged.test.ts).
+ */
+export const DENSE_FRAME_MAX = 384;
+export const framePaged = (f: Frame) => f.W > DENSE_FRAME_MAX || f.H > DENSE_FRAME_MAX;
+
+/**
+ * Nguồn địa hình của khung cho lõi theo trang (hàm thuần của seed + toạ độ). Lấy khối có lề 1 ô (cắt theo khung) rồi chép phần trong:
+ * `gen.fill` gỡ bit dốc ở mép KHỐI — có lề thì chỉ mép KHUNG bị gỡ, đúng như lưới đặc của cả khung.
+ */
+export function frameTerrain(gen: WorldGen, f: Frame): TerrainSource {
+  return (x0, y0, w, h, out) => {
+    const bx0 = Math.max(0, x0 - 1);
+    const by0 = Math.max(0, y0 - 1);
+    const bw = Math.min(f.W, x0 + w + 1) - bx0;
+    const bh = Math.min(f.H, y0 + h + 1) - by0;
+    const n = bw * bh;
+    const t = { land: new Uint8Array(n), height: new Uint8Array(n), tflags: new Uint8Array(n), ramp: new Uint8Array(n) };
+    gen.fill(f.x0 + bx0, f.y0 + by0, bw, bh, t);
+    for (let j = 0; j < h; j++) {
+      const s = (y0 + j - by0) * bw + (x0 - bx0);
+      const d = j * w;
+      out.land.set(t.land.subarray(s, s + w), d);
+      out.height.set(t.height.subarray(s, s + w), d);
+      out.tflags.set(t.tflags.subarray(s, s + w), d);
+      out.ramp.set(t.ramp.subarray(s, s + w), d);
+    }
+  };
 }
 
 /** lịch "cạn": không có pha nào → nguồn mang p2 = DRY_SCHED không bao giờ phát (mỏ cạn) */
@@ -80,18 +112,38 @@ export function reframeSnapshot(s: Snapshot, a: Frame, b: Frame): Snapshot | nul
     const n = cell(c);
     if (n >= 0) rr.push([n, v]);
   }
-  return { ...s, W: b.W, H: b.H, ents, items, rr, land: [], height: [], tflags: [], ramp: [] };
+  // lõi theo trang: sổ sửa địa hình theo ô logic → đổi sang khung mới (ô rơi ra ngoài bỏ)
+  let paged = s.paged;
+  if (paged) {
+    const terr: number[] = [];
+    for (let i = 0; i + 1 < paged.terr.length; i += 2) {
+      const n = cell(paged.terr[i]);
+      if (n >= 0) terr.push(n, paged.terr[i + 1]);
+    }
+    paged = { bits: paged.bits, terr };
+  }
+  return { ...s, W: b.W, H: b.H, ents, items, rr, land: [], height: [], tflags: [], ramp: [], ...(paged ? { paged } : {}) };
 }
 
 /** dựng mô phỏng từ ảnh chụp đã bỏ địa hình + khung */
 export function simFromFrame(snap: Snapshot, gen: WorldGen, f: Frame): FactorySim {
   const s = { ...snap, W: f.W, H: f.H };
+  // khung lớn: lõi theo trang, địa hình từ nguồn (ảnh chụp không mang mảng W × H)
+  if (framePaged(f)) return FactorySim.fromSnapshot({ ...s, land: [], height: [], tflags: [], ramp: [] }, { paged: { bits: s.paged?.bits, terrain: frameTerrain(gen, f) } });
+  delete s.paged;
   terrainInto(s, gen, f);
   return FactorySim.fromSnapshot(s);
 }
 
 /** mô phỏng TRỐNG của khung: địa hình từ seed, lịch "cạn", lưới điện bật (bộ luật 2) */
 export function emptyFrameSim(gen: WorldGen, f: Frame): FactorySim {
+  if (framePaged(f)) {
+    const p = new FactorySim(f.W, f.H, { ruleset: 2, gridPower: true, paged: { terrain: frameTerrain(gen, f) } });
+    p.topoDirty = p.topoFull = true;
+    p.powDirty = true;
+    p.setSchedules(SANDBOX_SCHEDS);
+    return p;
+  }
   const sim = new FactorySim(f.W, f.H, { ruleset: 2, gridPower: true });
   gen.fill(f.x0, f.y0, f.W, f.H, sim);
   sim.computeEdges();

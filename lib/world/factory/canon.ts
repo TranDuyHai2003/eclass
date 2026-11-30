@@ -420,7 +420,9 @@ export function decodeState(b: Uint8Array): DecodedState {
   const s0 = r.i + ml;
   const snap = canonDecode(b, {}, s0, b.length - 4) as Snapshot;
   if (!snap || typeof snap !== "object" || (snap.v !== 1 && snap.v !== 2) || !Number.isInteger(snap.W) || !Number.isInteger(snap.H)) throw new Error("state: ảnh chụp hỏng");
-  if (snap.W < 1 || snap.H < 1 || snap.W * snap.H > 4096 * 4096 || !Array.isArray(snap.land) || snap.land.length !== snap.W * snap.H) throw new Error("state: kích thước hỏng");
+  // lưới theo trang (B2): không mang mảng địa hình W × H, chỉ sổ sửa `paged.terr`
+  const pagedOk = !!snap.paged && snap.land?.length === 0 && Array.isArray(snap.paged.terr);
+  if (snap.W < 1 || snap.H < 1 || snap.W * snap.H > 4096 * 4096 || !Array.isArray(snap.land) || (!pagedOk && snap.land.length !== snap.W * snap.H)) throw new Error("state: kích thước hỏng");
   return { meta: meta && typeof meta === "object" ? meta : {}, snap, digest: fnv64(b.subarray(s0, b.length - 4)) };
 }
 /** dựng mô phỏng từ gói ảnh chụp */
