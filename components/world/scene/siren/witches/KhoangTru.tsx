@@ -1,21 +1,25 @@
 "use client";
 /**
  * Phù thuỷ hoạ âm #4 — KHOẢNG TRỪ (giao thoa, hoàn toàn trừu tượng). Logic: lib/world/witchKhoangTru.ts (+ test).
- * 3 lệnh vẽ:
- *  1. DẢI SÓNG (InstancedMesh 3 dải giấy khắc 160 đoạn): nguồn 1 (lam), nguồn 2 (hồng — người chơi chỉnh) treo chồng nhau, dải
- *     TỔNG giấy trắng bên dưới; vertex shader uốn bằng CÙNG biểu thức KTR_SUM_EXPR với luật. Vân in khắc lật 10 Hz (giảm chuyển
- *     động: đứng yên). Vòng dự đoán: dải tổng thành giấy nháp gạch xoá (không lộ đáp án) tới lúc dập.
+ * 3 lệnh vẽ (tranh Codex: atlas siren/witches/khoangtru.webp — scripts/siren-cutsheet.py ktr, lib/world/witchKhoangTruAtlas.ts):
+ *  1. DẢI SÓNG (InstancedMesh 3 dải giấy khắc 160 đoạn): nguồn 1 (dải giấy lam), nguồn 2 (dải giấy hồng — người chơi chỉnh) treo
+ *     chồng nhau, dải TỔNG giấy kem bên dưới; vertex shader uốn bằng CÙNG biểu thức KTR_SUM_EXPR với luật. Dải tổng mang mép gợn
+ *     khắc lật hình 10 Hz (4 khung; giảm chuyển động: đứng yên); triệt tiêu → thành ĐƯỜNG MAY trắng phẳng. Vòng dự đoán: dải tổng
+ *     thành giấy nháp gạch xoá (không lộ đáp án) tới lúc dập.
  *  2. SÀN BÁO ĐÒN (KTR_DANGER_EXPR — chuỗi GLSL-cũng-là-JS, test so với luật): báo trước 5 phách; R = 0 → một đường trắng phẳng.
- *  3. SỨ GIẢ (InstancedMesh): Nêm Biên Độ — tam giác xếp tầng = A₂ (mỗi nêm ½); Vạch Đảo Pha — cặp vạch gãy chung gốc, vạch
- *     thứ hai lệch φ/360 bước sóng. Hai núm (phím F) ở hai đầu dải.
+ *  3. SỨ GIẢ (InstancedMesh hình cắt): Nêm Biên Độ — tam giác giấy xếp tầng = A₂ (mỗi nêm ½), nảy 8 Hz khi vừa chỉnh; Vạch Đảo
+ *     Pha — cặp vạch gãy chung gốc, vạch phải trượt lên φ/360 chiều cao (180° = nửa chu kỳ). Hai núm (phím F) ở hai đầu dải.
  * HUD riêng (DOM, gốc React trong .w-root) chỉ hiện khi tới gần / đã giao chiến. Không cấp phát mỗi khung; đọc HARMONIC.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useTexture } from "@react-three/drei";
 import { create } from "zustand";
 import { createRoot, type Root } from "react-dom/client";
 import { HARMONIC } from "@/lib/world/harmonicState";
+import { worldAsset } from "@/lib/world/avatars";
+import { KTR_CUT, KTR_CUT_ATLAS, type KtrCutName } from "@/lib/world/witchKhoangTruAtlas";
 import { fmtNum } from "@/lib/world/i18n";
 import {
   KEV,
@@ -112,30 +116,36 @@ uniform float uTime;
 uniform float uFlip;
 uniform float uHide;
 uniform float uFlat;
-uniform vec3 uC0; uniform vec3 uC1; uniform vec3 uC2; uniform vec3 uInk;
+uniform vec3 uInk;
+uniform sampler2D uMap;
+uniform vec4 uR0; uniform vec4 uR1; uniform vec4 uR2; uniform vec4 uSeam;
+uniform vec4 uRip0; uniform vec4 uRip1; uniform vec4 uRip2; uniform vec4 uRip3;
 uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;
 varying vec2 vUv;
 varying float vWhich;
 varying float vFogDepth;
-float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main(){
-  vec3 base = vWhich < 0.5 ? uC0 : vWhich < 1.5 ? uC1 : uC2;
-  // vân khắc (intaglio): gạch chéo theo dải, lật 10 Hz
-  float f = floor(uFlip);
-  float ang = 0.7 + 0.25 * (hsh(vec2(f, vWhich)) - 0.5);
-  vec2 q = vec2(vUv.x * 60.0, vUv.y * 6.0);
-  float hatch = 0.5 + 0.5 * sin((q.x * cos(ang) + q.y * sin(ang)) * 6.2831);
-  vec3 c = mix(base, base * 0.78, smoothstep(0.55, 0.9, hatch) * 0.55);
-  // mép mực
-  float edge = min(vUv.y, 1.0 - vUv.y);
-  c = mix(uInk, c, smoothstep(0.04, 0.09, edge));
+  // dải giấy khắc Codex lát dọc chiều dài (2 lần); dải tổng: mép gợn lật hình 10 Hz → triệt tiêu thì thành đường may phẳng
+  vec4 r = vWhich < 0.5 ? uR0 : vWhich < 1.5 ? uR1 : uR2;
+  float tiles = 2.0;
+  if (vWhich > 1.5) {
+    float f = mod(floor(uFlip), 4.0);
+    r = f < 0.5 ? uRip0 : f < 1.5 ? uRip1 : f < 2.5 ? uRip2 : uRip3;
+    if (uFlat > 0.5) { r = uSeam; tiles = 1.0; }
+    if (uHide > 0.5) r = uR2;
+  }
+  vec2 g = (r.zw - r.xy) * vec2(tiles, 1.0);
+  vec2 tuv = mix(r.xy, r.zw, vec2(fract(vUv.x * tiles), vUv.y));
+  vec4 tx = textureGrad(uMap, tuv, dFdx(vUv) * g, dFdy(vUv) * g);
+  if (tx.a < 0.5) discard;
+  vec3 c = tx.rgb;
   // dải tổng bị che (dự đoán): giấy nháp gạch xoá
   if (vWhich > 1.5 && uHide > 0.5) {
     float x = step(0.82, fract((vUv.x * 40.0 + vUv.y * 3.0)));
     c = mix(vec3(0.78, 0.76, 0.7), uInk, x * 0.6);
   }
-  // triệt tiêu: dải tổng phát sáng trắng
-  if (vWhich > 1.5) c = mix(c, vec3(1.35, 1.32, 1.2), uFlat);
+  // triệt tiêu: đường may phát sáng trắng
+  if (vWhich > 1.5) c = mix(c, c * 1.35 + 0.08, uFlat);
   c = mix(c, fogColor, smoothstep(fogNear, fogFar * 1.3, vFogDepth) * 0.9);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -193,6 +203,43 @@ function ktrUni() {
   };
 }
 
+const KTR_URL = worldAsset(KTR_CUT_ATLAS);
+useTexture.preload(KTR_URL);
+const rect = (n: KtrCutName) => new THREE.Vector4(...KTR_CUT[n].uv);
+
+/** sứ giả = hình cắt giấy (quad đáy-neo, mặt nhìn +z cục bộ), khung atlas theo instance */
+const MSG_VERT = /* glsl */ `
+attribute vec4 aUv;
+varying vec2 vUv;
+varying float vFogDepth;
+void main(){
+  vUv = mix(aUv.xy, aUv.zw, uv);
+  vec4 mv = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vFogDepth = -mv.z;
+  gl_Position = projectionMatrix * mv;
+}`;
+const MSG_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+uniform vec3 fogColor; uniform float fogNear; uniform float fogFar;
+varying vec2 vUv;
+varying float vFogDepth;
+void main(){
+  vec4 t = texture2D(uMap, vUv);
+  if (t.a < 0.5) discard;
+  gl_FragColor = vec4(mix(t.rgb, fogColor, smoothstep(fogNear, fogFar * 1.3, vFogDepth) * 0.9), 1.0);
+}`;
+/** khung uv (một nửa trái / phải của cặp vạch) */
+const halfRect = (n: KtrCutName, right: boolean): [number, number, number, number] => {
+  const [u0, v0, u1, v1] = KTR_CUT[n].uv;
+  const um = (u0 + u1) / 2;
+  return right ? [um, v0, u1, v1] : [u0, v0, um, v1];
+};
+/** độ trượt (phần chiều cao vạch) của vạch phải theo φ: 0 → 0, 90 → ¼, 180 → ½ (nửa chu kỳ), 270 → −¼ */
+const markShift = (ph: number) => (ph === 270 ? -0.25 : ph / 360);
+/** kích thước sứ giả (m): nêm rộng 1,0; cặp vạch cao 1,6 */
+const WEDGE_W = 1.0;
+const MARK_H = 1.6;
+
 // ───────────── HUD ─────────────
 const SW = 240;
 const SH = 54;
@@ -244,7 +291,22 @@ function KtrHud() {
 }
 
 // ───────────── Cảnh ─────────────
-export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
+/** tải lười atlas trong Suspense riêng (không làm cả khu chờ) */
+export function KhoangTru(props: KtrProps) {
+  return (
+    <Suspense fallback={null}>
+      <KhoangTruInner {...props} />
+    </Suspense>
+  );
+}
+
+function KhoangTruInner({ origin, yaw = 0 }: KtrProps) {
+  const tex = useTexture(KTR_URL);
+  useMemo(() => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+  }, [tex]);
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   /** cục bộ (lx dọc dải, lz trước dải) → thế giới */
@@ -269,13 +331,20 @@ export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
           uTime: { value: 0 },
           uFlip: { value: 0 },
           uFlat: { value: 0 },
-          uC0: { value: new THREE.Color(PAL.teal) },
-          uC1: { value: new THREE.Color(PAL.rose) },
-          uC2: { value: new THREE.Color(PAL.paper) },
           uInk: { value: new THREE.Color(PAL.ink) },
+          uMap: { value: null },
+          uR0: { value: rect("strip_teal") },
+          uR1: { value: rect("strip_rose") },
+          uR2: { value: rect("strip_paper") },
+          uSeam: { value: rect("seam") },
+          uRip0: { value: rect("ripple_0") },
+          uRip1: { value: rect("ripple_1") },
+          uRip2: { value: rect("ripple_2") },
+          uRip3: { value: rect("ripple_3") },
         },
       ]),
     });
+    ribMat.uniforms.uMap.value = tex;
     const rib = new THREE.InstancedMesh(geo, ribMat, 3);
     const M = new THREE.Matrix4();
     // dải dọc trục x cục bộ, tâm u = L/2 ↔ lx = 0
@@ -297,17 +366,26 @@ export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
     });
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(KTR.L, KTR.W).rotateX(-Math.PI / 2).translate(0, 0.035, KTR.W / 2), floorMat);
     floor.name = "perf:ktr-floor";
-    // 3) sứ giả: 3 nêm (tam giác) + 4 vạch (2 cặp) — lăng trụ tam giác / hộp mảnh, màu theo instance
-    const tri = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 0.62)]);
-    const wedgeGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.08, bevelEnabled: false }).translate(0, 0, -0.04);
-    const msgMat = new THREE.MeshLambertMaterial({ color: "#ffffff" });
-    const msg = new THREE.InstancedMesh(wedgeGeo, msgMat, 7);
+    // 3) sứ giả (hình cắt Codex): 3 Nêm Biên Độ (0…2) + cặp Vạch Đảo Pha tách hai nửa (3 = vạch gốc, 4 = vạch trượt)
+    const msgGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+    const msgUv = new THREE.InstancedBufferAttribute(new Float32Array(5 * 4), 4);
+    for (let i = 0; i < 3; i++) msgUv.set(KTR_CUT.wedge_a.uv, i * 4);
+    msgUv.set(halfRect("mark_a", false), 12);
+    msgUv.set(halfRect("mark_a", true), 16);
+    msgGeo.setAttribute("aUv", msgUv);
+    const msgMat = new THREE.ShaderMaterial({
+      vertexShader: MSG_VERT,
+      fragmentShader: MSG_FRAG,
+      side: THREE.DoubleSide,
+      fog: true,
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: null } }]),
+    });
+    msgMat.uniforms.uMap.value = tex;
+    const msg = new THREE.InstancedMesh(msgGeo, msgMat, 5);
     msg.frustumCulled = false;
     msg.name = "perf:ktr-messengers";
-    const C = new THREE.Color();
-    for (let i = 0; i < 7; i++) msg.setColorAt(i, C.set(i < 3 ? PAL.rose : i % 2 ? PAL.ink : PAL.teal));
-    return { rib, ribMat, floor, floorMat, msg, msgMat };
-  }, []);
+    return { rib, ribMat, floor, floorMat, msg, msgMat, msgUv };
+  }, [tex]);
   useEffect(
     () => () => {
       parts.rib.geometry.dispose();
@@ -381,7 +459,7 @@ export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const st = useRef({ uiAt: 0, flash: 0, flat: 0, wasDone: false });
+  const st = useRef({ uiAt: 0, flash: 0, flat: 0, wasDone: false, a2: -1, bumpAt: -1e9, wf: "" });
   const M = useMemo(() => new THREE.Matrix4(), []);
   const Q = useMemo(() => new THREE.Quaternion(), []);
   const P = useMemo(() => new THREE.Vector3(), []);
@@ -455,25 +533,34 @@ export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
     fu.uTele.value = hide ? 0 : teleK;
     fu.uFlash.value = S.flash;
     parts.floor.visible = sim.stage !== "dormant";
-    // ── sứ giả: nêm biên độ (số nêm = A₂ / ½) ở núm trái, cặp vạch pha ở núm phải
-    const nW = Math.round(ktrA2(sim) / 0.5);
+    // ── sứ giả: nêm biên độ (số nêm = A₂ / ½, nảy 8 Hz trong 0,6 s sau mỗi lần chỉnh) ở núm trái; cặp vạch pha ở núm phải
+    const a2 = ktrA2(sim);
+    if (a2 !== S.a2) {
+      if (S.a2 >= 0) S.bumpAt = t;
+      S.a2 = a2;
+    }
+    const wf = !calm && t - S.bumpAt < 0.6 && Math.floor(HARMONIC.stopTime * 8) % 2 ? "b" : "a";
+    if (wf !== S.wf) {
+      S.wf = wf;
+      for (let i = 0; i < 3; i++) parts.msgUv.set(KTR_CUT[wf === "b" ? "wedge_b" : "wedge_a"].uv, i * 4);
+      parts.msgUv.needsUpdate = true;
+    }
+    const nW = Math.round(a2 / 0.5);
+    const wh = WEDGE_W / KTR_CUT.wedge_a.aspect;
+    Q.identity();
     for (let i = 0; i < 3; i++) {
       const on = i < nW;
-      P.set(-KTR.L / 2 - 1.1, on ? 0.02 + i * 0.66 : -50, KTR.W * 0.55);
-      Q.identity();
-      SC.set(1, 1, 1);
+      P.set(-KTR.L / 2 - 1.1, on ? 0.02 + i * wh * 0.92 : -50, KTR.W * 0.55);
+      SC.set(WEDGE_W, wh, 1);
       parts.msg.setMatrixAt(i, M.compose(P, Q, SC));
     }
-    const off = (ktrPh(sim) / 360) * 1.6;
-    for (let k = 0; k < 2; k++)
-      for (let j = 0; j < 2; j++) {
-        // cặp vạch gãy chung gốc: vạch gốc (k = 0) đứng yên, vạch k = 1 lệch theo φ — nêm dựng đứng mảnh làm vạch
-        P.set(KTR.L / 2 + 0.5 + (k ? off : 0), j * 0.7, KTR.W * 0.55);
-        Q.setFromAxisAngle(AXZ, j ? Math.PI : 0);
-        if (j) P.y += 1.3;
-        SC.set(0.22, 1.1, 1);
-        parts.msg.setMatrixAt(3 + k * 2 + j, M.compose(P, Q, SC));
-      }
+    // vạch gốc (nửa trái) đứng yên trên đế chung; vạch phải trượt lên φ/360 chiều cao (180° = nửa chu kỳ)
+    const mw = (MARK_H * KTR_CUT.mark_a.aspect) / 2;
+    P.set(KTR.L / 2 + 0.6 - mw / 2, 0.02, KTR.W * 0.55);
+    SC.set(mw, MARK_H, 1);
+    parts.msg.setMatrixAt(3, M.compose(P, Q, SC));
+    P.set(KTR.L / 2 + 0.6 + mw / 2, 0.02 + markShift(ktrPh(sim)) * MARK_H, KTR.W * 0.55);
+    parts.msg.setMatrixAt(4, M.compose(P, Q, SC));
     parts.msg.instanceMatrix.needsUpdate = true;
     // ── HUD (≤ 8 lần / giây)
     const now = performance.now();
@@ -510,4 +597,3 @@ export function KhoangTru({ origin, yaw = 0 }: KtrProps) {
     </group>
   );
 }
-const AXZ = new THREE.Vector3(0, 0, 1);

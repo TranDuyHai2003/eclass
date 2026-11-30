@@ -29,13 +29,31 @@ import {
   PAGES,
   pagePos,
   pageNear,
-  presenceStep,
-  presenceRespawn,
   presenceCell,
-  PRESENCE_MIN,
+  nextPage,
+  guideTarget,
+  guideSpot,
+  guideAlpha,
+  GUIDE,
   SPAWN,
+  STAIRS,
+  FLOOD,
+  STAIR_HOLE,
+  stairsSpot,
+  stairsNear,
+  stairsDir,
+  isStairs,
+  setArchiveFloor,
+  archiveFloor,
+  inHallCells,
+  fillLightGrid,
+  sampleLightGrid,
+  DARK_FLOOR_CAL,
+  DARK_LEAK,
   type EpochFn,
 } from "../../lib/world/archiveLayout";
+import * as Layout from "../../lib/world/archiveLayout";
+import { maxFlashesPerSecond } from "../../lib/world/archiveFlicker";
 
 const R = 0.3;
 
@@ -123,6 +141,11 @@ function flood(ep?: EpochFn, lim = 6) {
 
 /** điểm đại diện của ô: tâm, hoặc (ô có bàn đọc chiếm giữa) hai điểm trên trục z cách tâm 1,45 m */
 function cellReach(reach: (x: number, z: number) => boolean, i: number, j: number, ep?: EpochFn) {
+  // giếng cầu thang: tâm là lỗ sàn → đứng ở chỗ tương tác đầu cầu thang
+  if (cellBits(i, j, ep) & STAIRS) {
+    const s = stairsSpot(i, j, false);
+    return reach(s.x, s.z);
+  }
   if (!(cellBits(i, j, ep) & DESK)) return reach(i * CELL, j * CELL);
   return reach(i * CELL, j * CELL + 1.45) || reach(i * CELL, j * CELL - 1.45) || reach(i * CELL + 1.45, j * CELL) || reach(i * CELL - 1.45, j * CELL);
 }
@@ -290,32 +313,238 @@ test("archive: 5 trang Hồi âm nằm trên sàn đi tới được, nhặt the
   assert.equal(pageNear(0, -10, 0), -1);
 });
 
-test("archive: hiện diện vô hình — đứng yên khi bị nhìn, mỗi bước ≤ 1 ô, không lại gần quá PRESENCE_MIN", () => {
-  let moved = 0;
-  for (let t = 0; t < 400; t++) {
-    const i = ((t * 7) % 23) - 11;
-    const j = ((t * 11) % 19) - 4;
-    if (!presenceCell(i, j)) continue;
-    const pi = ((t * 5) % 9) - 4;
-    const pj = ((t * 3) % 9) - 2;
-    assert.deepEqual(presenceStep(i, j, pi, pj, true, t), [i, j], "bị nhìn thì đứng yên");
-    const [ni, nj] = presenceStep(i, j, pi, pj, false, t);
-    assert.ok(Math.abs(ni - i) + Math.abs(nj - j) <= 1, "mỗi bước tối đa một ô");
-    assert.ok(presenceCell(ni, nj));
-    if (ni !== i || nj !== j) {
-      moved++;
-      assert.ok(Math.max(Math.abs(ni - pi), Math.abs(nj - pj)) >= PRESENCE_MIN, "không lại gần quá");
-    }
-  }
-  assert.ok(moved > 20, `ít di chuyển: ${moved}`);
-  // xuất hiện lại sau lưng (nhìn về −z → xuất hiện ở phía +z)
+test("archive: Người thủ thư — hiện ở nơi hồ sơ vừa đối soát, đứng yên, chỉ về trang kế tiếp, tan dần chậm", () => {
+  // bỏ hẳn quy tắc "chỉ di chuyển khi không bị nhìn" (trùng Weeping Angels / SCP-173): không còn API di chuyển / xuất hiện sau lưng
+  const L = Layout as unknown as Record<string, unknown>;
+  assert.equal(L.presenceStep, undefined);
+  assert.equal(L.presenceRespawn, undefined);
+  // trang kế tiếp theo thứ tự (sâu dần); đủ trang → chỉ về ô cửa trăng
+  assert.equal(nextPage(0), 0);
+  assert.equal(nextPage(0b00001), 1);
+  assert.equal(nextPage(0b11011), 2);
+  assert.equal(nextPage(0b11111), -1);
+  assert.deepEqual(guideTarget(0b00001), pagePos(1));
+  assert.deepEqual(guideTarget(0b11111), { x: EXIT.x, z: EXIT.z });
+  // vừa nhặt trang k (theo thứ tự) → đứng gần chỗ trang đó, nhìn thấy được, ưu tiên phía trang kế tiếp
+  let found = 0;
+  let toward = 0;
+  PAGES.forEach((_, k) => {
+    const got = (1 << (k + 1)) - 1;
+    const src = pagePos(k);
+    const tgt = guideTarget(got);
+    const r = guideSpot(src.x, src.z, tgt.x, tgt.z);
+    assert.deepEqual(guideSpot(src.x, src.z, tgt.x, tgt.z), r, "tất định");
+    if (!r) return;
+    found++;
+    if ((r[0] * CELL - src.x) * (tgt.x - src.x) + (r[1] * CELL - src.z) * (tgt.z - src.z) > 0) toward++;
+  });
+  assert.ok(found >= 4, `ít chỗ đứng: ${found}`);
+  assert.ok(toward >= found - 1, `không chỉ về phía đích: ${toward}/${found}`);
+  // mọi nơi đối soát: chỗ đứng là ô đứng được, cách 1–2 ô (không bao giờ là ô người chơi đứng), không bị tường che
   let n = 0;
-  for (let t = 0; t < 30; t++) {
-    const r = presenceRespawn(0, 6, 0, -1, t);
+  for (let t = 0; t < 300; t++) {
+    const sx = (((t * 37) % 41) - 20) * 1.3;
+    const sz = (((t * 23) % 37) - 4) * 1.4;
+    if (archiveBlocked(sx, sz, R) || inHall(sx, sz)) continue;
+    const r = guideSpot(sx, sz, sx + 10, sz - 7);
     if (!r) continue;
     n++;
-    assert.ok(r[1] > 6, `sau lưng: ${r}`);
+    const ch = Math.max(Math.abs(r[0] - Math.round(sx / CELL)), Math.abs(r[1] - Math.round(sz / CELL)));
+    assert.ok(ch >= 1 && ch <= 2, `xa / gần quá: ${ch}`);
     assert.ok(presenceCell(r[0], r[1]));
+    assert.ok(cameraReach(sx, sz, r[0] * CELL, r[1] * CELL, undefined, 0.05) >= 0.97, "nhìn thấy được từ chỗ đối soát");
   }
-  assert.ok(n > 20);
+  assert.ok(n > 100, `ít mẫu: ${n}`);
+  // hiện dần → đứng → tan dần → hết; đổi chậm (không chớp)
+  assert.equal(guideAlpha(-1), 0);
+  assert.equal(guideAlpha(0), 0);
+  assert.equal(guideAlpha(GUIDE.in + 1), 1);
+  assert.equal(guideAlpha(GUIDE.in + GUIDE.hold + GUIDE.out + 0.01), 0);
+  let prev = 0;
+  for (let a = 0; a < 15; a += 0.01) {
+    const v = guideAlpha(a);
+    assert.ok(Math.abs(v - prev) <= 0.01 / Math.min(GUIDE.in, GUIDE.out) + 1e-9, "đổi độ hiện chậm");
+    prev = v;
+  }
+  assert.ok(maxFlashesPerSecond(guideAlpha, -1, 15) <= 1);
+});
+
+test("archive: tầng sâu — tất định theo tầng, tầng 0 giữ bố cục gốc, càng sâu càng nhiều đèn hỏng, không có sảnh", () => {
+  const snap = () => {
+    const a: number[] = [];
+    for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) a.push(cellBits(i, j));
+    return a.join(",");
+  };
+  const darkRatio = () => {
+    let n = 0;
+    let d = 0;
+    for (let j = -15; j <= 15; j++)
+      for (let i = -15; i <= 15; i++) {
+        const b = cellBits(i, j);
+        if (!(b & OPEN)) continue;
+        n++;
+        if (b & DARK) d++;
+      }
+    return d / n;
+  };
+  try {
+    const f0 = snap();
+    const r0 = darkRatio();
+    setArchiveFloor(2);
+    assert.equal(archiveFloor(), 2);
+    const f2 = snap();
+    assert.notEqual(f2, f0, "tầng 2 phải khác tầng 0");
+    assert.equal(snap(), f2, "tất định");
+    assert.ok(darkRatio() > r0 + 0.1, `tầng 2 phải tối hơn: ${r0} → ${darkRatio()}`);
+    // không còn sảnh (ô sảnh thành ô thường), hành lang vẫn luôn mở
+    assert.ok(!inHallCells(0, -3));
+    assert.ok(!inHall(0, -10));
+    for (let k = -9; k <= 9; k++) assert.ok(cellBits(0, k) & OPEN);
+    setArchiveFloor(99);
+    assert.equal(archiveFloor(), 9, "kẹp tầng sâu nhất");
+    setArchiveFloor(0);
+    assert.equal(snap(), f0, "về tầng 0 → đúng bố cục gốc");
+  } finally {
+    setArchiveFloor(0);
+  }
+});
+
+test("archive: giếng cầu thang — cùng vị trí ở mọi tầng, ô phòng mở kề hành lang, lỗ sàn chặn, chỗ tương tác đứng được", () => {
+  const stairs: [number, number][] = [];
+  for (let j = -20; j <= 20; j++) for (let i = -20; i <= 20; i++) if (isStairs(i, j)) stairs.push([i, j]);
+  assert.ok(stairs.length >= 8, `quá ít giếng: ${stairs.length}`);
+  try {
+    for (const f of [0, 1, 3, 9]) {
+      setArchiveFloor(f);
+      for (const [i, j] of stairs) {
+        const b = cellBits(i, j);
+        assert.ok(b & OPEN && b & STAIRS, `giếng (${i},${j}) tầng ${f}`);
+        assert.equal(b & (SHELFC | DESK | FLOOD), 0);
+        assert.ok(!isCorridor(i, j));
+        // ô hành lang kề phía lối vào (không có tường giữa)
+        const w = stairsDir(i);
+        assert.ok(isCorridor(i + (w === 1 ? 1 : -1), j));
+        assert.equal(edgeKind(i, j, w), 0);
+        // tâm lỗ bị chặn; hai chỗ tương tác (xuống / lên) đứng được
+        assert.ok(archiveBlocked(i * CELL, j * CELL, R), "lỗ sàn phải chặn");
+        for (const up of [false, true]) {
+          const s = stairsSpot(i, j, up);
+          assert.ok(!archiveBlocked(s.x, s.z, R), `chỗ ${up ? "lên" : "xuống"} của (${i},${j}) bị chặn`);
+          assert.deepEqual(stairsNear(s.x, s.z), [i, j]);
+        }
+      }
+    }
+  } finally {
+    setArchiveFloor(0);
+  }
+  // không có giếng sát cửa
+  for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) assert.ok(!isStairs(i, j));
+  assert.ok(STAIR_HOLE.near + 0.9 <= CELL / 2 + 0.001);
+});
+
+test("archive: tầng sâu vẫn liên thông từ giếng cầu thang (không bị nhốt khi xuống)", () => {
+  try {
+    for (const f of [1, 4]) {
+      setArchiveFloor(f);
+      const s0 = stairsSpot(-2, -4, false);
+      assert.ok(isStairs(-2, -4));
+      // loang từ chỗ đứng ở đầu cầu thang
+      const S = 0.2;
+      const lim = 6;
+      const min = -lim * CELL - 1;
+      const n = Math.ceil((2 * lim * CELL + 2) / S);
+      const seen = new Uint8Array(n * n);
+      const idx = (x: number, z: number) => Math.round((z - min) / S) * n + Math.round((x - min) / S);
+      const q = [idx(s0.x, s0.z)];
+      seen[q[0]] = 1;
+      while (q.length) {
+        const k = q.pop()!;
+        const gx = k % n;
+        const gz = (k - gx) / n;
+        for (const [dx, dz] of [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]) {
+          const nx = gx + dx;
+          const nz = gz + dz;
+          if (nx < 0 || nz < 0 || nx >= n || nz >= n) continue;
+          const kk = nz * n + nx;
+          if (seen[kk] || archiveBlocked(min + nx * S, min + nz * S, R)) continue;
+          seen[kk] = 1;
+          q.push(kk);
+        }
+      }
+      const reach = (x: number, z: number) => seen[idx(x, z)] === 1;
+      for (let j = -5; j <= 5; j++)
+        for (let i = -5; i <= 5; i++) if (isOpen(i, j)) assert.ok(cellReach(reach, i, j), `tầng ${f}: ô (${i},${j}) bị bịt kín`);
+    }
+  } finally {
+    setArchiveFloor(0);
+  }
+});
+
+test("archive: lưới ánh sáng nội suy — liền mạch ở mép ô, đúng giá trị ở tâm ô, ô đặc lấp bằng ô mở kề", () => {
+  const n = 13;
+  const i0 = -6;
+  const j0 = -6;
+  const g = new Float32Array(n * n * 4);
+  fillLightGrid(g, i0, j0, n);
+  for (let j = j0 + 1; j < j0 + n - 1; j++)
+    for (let i = i0 + 1; i < i0 + n - 1; i++) {
+      const b = cellBits(i, j);
+      const atC = sampleLightGrid(g, i0, j0, n, i * CELL, j * CELL, 0);
+      if (b & OPEN) {
+        // tâm ô: đúng hệ số của ô (sáng 1; tối spill² / hiệu chỉnh)
+        const want = b & DARK ? spillAt(i, j) ** 2 / DARK_FLOOR_CAL : 1;
+        assert.ok(Math.abs(atC - want) < 1e-4, `tâm (${i},${j}) ${atC} ≠ ${want}`);
+        const atG = sampleLightGrid(g, i0, j0, n, i * CELL, j * CELL, 1);
+        assert.ok(Math.abs(atG - (b & DARK ? DARK_LEAK * spillAt(i, j) : 1)) < 1e-4);
+      } else {
+        // ô đặc: không tối đen giữa hai ô sáng (tường không bị kéo tối)
+        let c = 0;
+        for (let d = 0; d < 4; d++) if (lampOn(i + DIR4[d][0], j + DIR4[d][1])) c++;
+        if (c === 4) assert.ok(atC > 0.99);
+      }
+      // liền mạch: hai phía sát mép ô (±1 mm) gần như bằng nhau
+      for (const [dx, dz] of [
+        [CELL / 2, 0],
+        [0, CELL / 2],
+      ]) {
+        const a = sampleLightGrid(g, i0, j0, n, i * CELL + dx - 0.001, j * CELL + dz - 0.001, 0);
+        const c2 = sampleLightGrid(g, i0, j0, n, i * CELL + dx + 0.001, j * CELL + dz + 0.001, 0);
+        assert.ok(Math.abs(a - c2) < 0.01, `đường nối ở mép ô (${i},${j}): ${a} / ${c2}`);
+      }
+    }
+});
+const DIR4 = [
+  [0, -1],
+  [1, 0],
+  [0, 1],
+  [-1, 0],
+] as const;
+
+test("archive: vũng nước ngập — chỉ ô mở không đồ đạc, nhiều hơn ở tầng sâu", () => {
+  const count = () => {
+    let c = 0;
+    for (let j = -20; j <= 20; j++)
+      for (let i = -20; i <= 20; i++) {
+        const b = cellBits(i, j);
+        if (b & FLOOD) {
+          c++;
+          assert.ok(b & OPEN);
+          assert.equal(b & (SHELFC | DESK | STAIRS | HALLCELL), 0);
+        }
+      }
+    return c;
+  };
+  try {
+    const c0 = count();
+    setArchiveFloor(3);
+    const c3 = count();
+    assert.ok(c0 > 5 && c3 > c0 * 2, `${c0} → ${c3}`);
+  } finally {
+    setArchiveFloor(0);
+  }
 });

@@ -62,6 +62,22 @@ export const CABINET = 32;
 export const DESK = 64;
 /** nửa cạnh khối va chạm của bàn đọc (vuông, không phụ thuộc hướng xoay) */
 export const DESK_R = 0.95;
+/** giếng cầu thang xuống tầng sâu hơn (ô phòng, cùng vị trí ở MỌI tầng — một giếng thẳng đứng) */
+export const STAIRS = 128;
+/** ô ngập nước nông (vũng nước phản chiếu đèn pin) — chỉ là hình ảnh / âm thanh, vẫn đi được */
+export const FLOOD = 256;
+
+// ───────────── tầng (càng sâu càng tối, lạnh, sương dày, nhiều đèn hỏng; tất định theo tầng) ─────────────
+/** tầng sâu nhất */
+export const MAX_FLOOR = 9;
+let FLOOR = 0;
+/** tầng hiện tại (0 = tầng có sảnh vào) */
+export const archiveFloor = () => FLOOR;
+export function setArchiveFloor(f: number) {
+  FLOOR = Math.max(0, Math.min(MAX_FLOOR, Math.floor(f)));
+}
+/** hạt giống băm theo tầng (tầng 0 giữ nguyên bố cục gốc) */
+const fseed = () => FLOOR * 1013;
 
 /** epoch "bất khả" của từng ô phòng (0 = gốc) */
 export type EpochFn = (i: number, j: number) => number;
@@ -69,7 +85,7 @@ const NO_EPOCH: EpochFn = () => 0;
 
 const mod3 = (n: number) => ((n % 3) + 3) % 3;
 export const isCorridor = (i: number, j: number) => mod3(i) === 0 || mod3(j) === 0;
-export const inHallCells = (i: number, j: number) => i >= HALL.i0 && i <= HALL.i1 && j >= HALL.j0 && j <= HALL.j1;
+export const inHallCells = (i: number, j: number) => FLOOR === 0 && i >= HALL.i0 && i <= HALL.i1 && j >= HALL.j0 && j <= HALL.j1;
 
 /** băm số nguyên → [0, 1) (murmur3 fmix) */
 export function hash3(i: number, j: number, k: number): number {
@@ -85,23 +101,41 @@ export function hash3(i: number, j: number, k: number): number {
 /** độ sâu (số ô tính từ cửa sảnh) */
 export const depthOf = (i: number, j: number) => Math.hypot(i, j);
 
-/** Bit của ô (i, j): OPEN / HALLCELL / DARK / SHELFC / FLICKER */
+/**
+ * Ô (i, j) là giếng cầu thang? Ô phòng (không hành lang, không sảnh), cách cửa ≥ 3 ô, ~6 % — KHÔNG phụ thuộc tầng / epoch
+ * (giếng thẳng đứng xuyên mọi tầng, không bao giờ đổi dạng). Lối vào quay về ô hành lang kề theo trục x (stairsDir).
+ */
+export function isStairs(i: number, j: number): boolean {
+  if (isCorridor(i, j) || inHallCells(i, j) || depthOf(i, j) < 3) return false;
+  return hash3(i, j, 401) < 0.06;
+}
+/** hướng từ ô cầu thang về ô hành lang kề (1 = +x / đông nếu i ≡ 2, 3 = −x / tây nếu i ≡ 1 mod 3) */
+export const stairsDir = (i: number) => (mod3(i) === 1 ? 3 : 1);
+
+/** Bit của ô (i, j): OPEN / HALLCELL / DARK / SHELFC / FLICKER / CABINET / DESK / STAIRS / FLOOD */
 export function cellBits(i: number, j: number, ep: EpochFn = NO_EPOCH): number {
   if (inHallCells(i, j)) return HALLCELL;
   const corr = isCorridor(i, j);
+  // giếng cầu thang: đèn hỏng (chỉ đèn thoát hiểm xanh), không đồ đạc
+  if (!corr && isStairs(i, j)) return OPEN | STAIRS | DARK;
   const e = corr ? 0 : ep(i, j);
+  const f = fseed();
   // ô phòng: 42 % đặc
-  if (!corr && hash3(i, j, 11 + e * 7) < 0.42) return 0;
+  if (!corr && hash3(i, j, 11 + e * 7 + f) < 0.42) return 0;
   let b = OPEN;
   const d = depthOf(i, j);
-  // càng sâu càng nhiều đèn hỏng (tối dần): ~14 % gần cửa → tối đa 62 % — vũng sáng huỳnh quang ngăn bởi bóng tối
-  if (hash3(i, j, 23 + e * 5) < Math.min(0.62, 0.1 + d * 0.02) && !(i === 0 && j === 0)) b |= DARK;
-  else if (hash3(i, j, 31) < 0.1) b |= FLICKER;
+  // càng sâu càng nhiều đèn hỏng (tối dần): ~14 % gần cửa → tối đa 62 % — vũng sáng huỳnh quang ngăn bởi bóng tối;
+  // mỗi tầng sâu hơn: +9 % (tối đa 82 %)
+  const darkP = Math.min(0.62 + FLOOR * 0.04, 0.1 + d * 0.02 + FLOOR * 0.09);
+  if (hash3(i, j, 23 + e * 5 + f) < darkP && !(FLOOR === 0 && i === 0 && j === 0)) b |= DARK;
+  else if (hash3(i, j, 31 + f) < 0.1 + FLOOR * 0.03) b |= FLICKER;
   // kệ sách: chỉ trong phòng, lối đi dọc trục x; ~30 % thành dãy tủ hồ sơ
-  if (!corr && hash3(i, j, 47 + e * 3) < 0.5) {
+  if (!corr && hash3(i, j, 47 + e * 3 + f) < 0.5) {
     b |= SHELFC;
-    if (hash3(i, j, 53 + e * 3) < 0.3) b |= CABINET;
-  } else if (!corr && hash3(i, j, 61 + e * 3) < (b & DARK ? 0.6 : 0.12)) b |= DESK;
+    if (hash3(i, j, 53 + e * 3 + f) < 0.3) b |= CABINET;
+  } else if (!corr && hash3(i, j, 61 + e * 3 + f) < (b & DARK ? 0.6 : 0.12)) b |= DESK;
+  // nước ngập nông: ô không đồ đạc, ít ở tầng đầu, nhiều dần khi xuống sâu
+  else if (d >= 2 && hash3(i, j, 77 + f) < (FLOOR ? 0.1 + FLOOR * 0.04 : 0.045)) b |= FLOOD;
   return b;
 }
 export const isOpen = (i: number, j: number, ep: EpochFn = NO_EPOCH) => (cellBits(i, j, ep) & OPEN) !== 0;
@@ -112,7 +146,7 @@ export const DIR_Z = [-1, 0, 1, 0] as const;
 /** góc xoay quanh trục y để trục −z cục bộ của mô-đun (tường ở cạnh −z) quay về hướng d */
 export const DIR_ROT = [0, -Math.PI / 2, Math.PI, Math.PI / 2] as const;
 
-/** Cạnh d của ô mở (i, j): 0 = không có gì, 1 = tường, 2 = cửa hầm SCP. Ô đặc / sảnh → 0. */
+/** Cạnh d của ô mở (i, j): 0 = không có gì, 1 = tường, 2 = Cửa bàn giao niêm phong (cửa thép). Ô đặc / sảnh → 0. */
 export function edgeKind(i: number, j: number, d: number, ep: EpochFn = NO_EPOCH): 0 | 1 | 2 {
   if (!isOpen(i, j, ep)) return 0;
   const ni = i + DIR_X[d];
@@ -143,7 +177,7 @@ export function pillarAt(ci: number, cj: number, ep: EpochFn = NO_EPOCH): boolea
 const inBox = (x: number, z: number, x0: number, x1: number, z0: number, z1: number, r: number) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r;
 
 /** trong vùng sảnh? (các ô sảnh, phía sau mặt trong tường đầu sảnh) */
-export const inHall = (x: number, z: number) => z < HALL.front0 + 0.05 && z > (HALL.j0 - 0.5) * CELL && Math.abs(x) < (HALL.i1 + 0.5) * CELL;
+export const inHall = (x: number, z: number) => FLOOR === 0 && z < HALL.front0 + 0.05 && z > (HALL.j0 - 0.5) * CELL && Math.abs(x) < (HALL.i1 + 0.5) * CELL;
 
 /**
  * Va chạm: true nếu vòng tròn bán kính r tại (x, z) chạm tường / cửa / cột / kệ / khối đặc.
@@ -178,6 +212,12 @@ export function archiveBlocked(x: number, z: number, r: number, ep: EpochFn = NO
         if (inBox(x, z, cx - SHELF.len, cx + SHELF.len, cz + SHELF.in, cz + SHELF.out, r)) return true;
       }
       if (b & DESK && inBox(x, z, cx - DESK_R, cx + DESK_R, cz - DESK_R, cz + DESK_R, r)) return true;
+      // giếng cầu thang: lỗ sàn có lan can (không rơi xuống — xuống tầng bằng tương tác F)
+      if (b & STAIRS) {
+        const sx0 = stairsDir(i) === 1 ? -STAIR_HOLE.far : -STAIR_HOLE.near;
+        const sx1 = stairsDir(i) === 1 ? STAIR_HOLE.near : STAIR_HOLE.far;
+        if (inBox(x, z, cx + sx0, cx + sx1, cz - STAIR_HOLE.half, cz + STAIR_HOLE.half, r)) return true;
+      }
       // tường / cửa trên 4 cạnh của ô mở này
       for (let d = 0; d < 4; d++) {
         const k = edgeKind(i, j, d, ep);
@@ -200,6 +240,28 @@ export function archiveBlocked(x: number, z: number, r: number, ep: EpochFn = NO
       if (Math.abs(x - px) < PILLAR_R + r && Math.abs(z - pz) < PILLAR_R + r && pillarAt(gi, gj, ep)) return true;
     }
   return false;
+}
+
+/**
+ * Lỗ giếng cầu thang trong toạ độ cục bộ của mô-đun (three: lối vào ở +z): x ∈ ±half (ngang), z ∈ [−far, near]
+ * (near = phía lối vào; dải sàn 0,9 m giữa lỗ và mép ô phía hành lang để đứng). Đổi sang thế giới: trục cục bộ +z → stairsDir.
+ */
+export const STAIR_HOLE = { half: 1.4, near: 1.1, far: 1.5 };
+/** điểm tương tác ở đầu cầu thang: xuống (nửa phải, đầu đợt thang) / lên (nửa trái) — toạ độ thế giới */
+export function stairsSpot(i: number, j: number, up: boolean): { x: number; z: number } {
+  const w = stairsDir(i);
+  const along = 1.55; // từ tâm ô về phía hành lang
+  const side = up ? -0.72 : 0.72; // cục bộ +x
+  // cục bộ (x, z) → thế giới: w = 1 (θ = +π/2): (z, −x); w = 3 (θ = −π/2): (−z, x)
+  return w === 1 ? { x: i * CELL + along, z: j * CELL - side } : { x: i * CELL - along, z: j * CELL + side };
+}
+/** ô cầu thang gần (x, z) nhất trong cửa sổ ±r ô, hoặc null */
+export function stairsNear(x: number, z: number, r = 1): [number, number] | null {
+  const ci = Math.round(x / CELL);
+  const cj = Math.round(z / CELL);
+  if (isStairs(ci, cj)) return [ci, cj];
+  for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) if (isStairs(ci + di, cj + dj)) return [ci + di, cj + dj];
+  return null;
 }
 
 /** Trần tại (x, z): sảnh cao 5 m, lưới ô 3,2 m */
@@ -297,6 +359,77 @@ export function pillarLight(ci: number, cj: number, ep: EpochFn = NO_EPOCH): num
   }
   return n ? s / n : 0;
 }
+/**
+ * Lưới ánh sáng nội suy (thay hệ số hằng theo instance → hết đường nối sáng / tối thẳng tắp ở mép ô).
+ * Mỗi texel = một ô (tâm ô = tâm texel); shader lấy mẫu theo vị trí thế giới, nội suy song tuyến (trọng số smoothstep):
+ *  • R = trường SÀN / TRẦN: ô sáng 1, ô tối spill² / DARK_FLOOR_CAL (lưới ô tối nhân DARK_FLOOR_CAL theo instance để mép ô
+ *    tối khớp mép ô sáng: lightmap mép ô sáng ≈ 1,45 × mép ô tối — đo trong Blender);
+ *  • G = trường TƯỜNG / CỬA / CỘT / KỆ: ô sáng 1, ô tối DARK_LEAK × spill;
+ *  • ô đặc / sảnh: trung bình các ô mở kề (4 hướng) → tường (mẫu lấy lệch 2 m vào ô nó quay mặt) không bị kéo tối.
+ * data: RGBA Float32, n × n texel, texel (u, v) = ô (i0 + u, j0 + v). Không cấp phát.
+ */
+export const DARK_FLOOR_CAL = 1.45;
+export function fillLightGrid(data: Float32Array, i0: number, j0: number, n: number, ep: EpochFn = NO_EPOCH) {
+  for (let v = 0; v < n; v++)
+    for (let u = 0; u < n; u++) {
+      const i = i0 + u;
+      const j = j0 + v;
+      const b = cellBits(i, j, ep);
+      const o = (v * n + u) * 4;
+      if (!(b & OPEN)) {
+        data[o] = data[o + 1] = data[o + 2] = 0;
+        data[o + 3] = 0; // đánh dấu ô cần lấp
+        continue;
+      }
+      if (b & DARK) {
+        const sp = spillAt(i, j, ep);
+        data[o] = (sp * sp) / DARK_FLOOR_CAL;
+        data[o + 1] = DARK_LEAK * sp;
+        data[o + 2] = 0;
+      } else {
+        data[o] = data[o + 1] = data[o + 2] = 1;
+      }
+      data[o + 3] = 1;
+    }
+  // lấp ô đặc: trung bình 4 ô mở kề (A = 1); A của ô lấp = 0,5 (không lan tiếp)
+  for (let v = 0; v < n; v++)
+    for (let u = 0; u < n; u++) {
+      const o = (v * n + u) * 4;
+      if (data[o + 3] !== 0) continue;
+      let r = 0;
+      let g = 0;
+      let c = 0;
+      for (let d = 0; d < 4; d++) {
+        const uu = u + DIR_X[d];
+        const vv = v + DIR_Z[d];
+        if (uu < 0 || vv < 0 || uu >= n || vv >= n) continue;
+        const q = (vv * n + uu) * 4;
+        if (data[q + 3] !== 1) continue;
+        r += data[q];
+        g += data[q + 1];
+        c++;
+      }
+      data[o] = c ? r / c : 0;
+      data[o + 1] = c ? g / c : 0;
+      data[o + 3] = 0.5;
+    }
+}
+/** trọng số smoothstep của nội suy lưới (giống shader) — để test / CPU */
+export function sampleLightGrid(data: Float32Array, i0: number, j0: number, n: number, x: number, z: number, ch: number): number {
+  const px = Math.min(n - 1.001, Math.max(0, x / CELL - i0));
+  const pz = Math.min(n - 1.001, Math.max(0, z / CELL - j0));
+  const bu = Math.floor(px);
+  const bv = Math.floor(pz);
+  let fu = px - bu;
+  let fv = pz - bv;
+  fu = fu * fu * (3 - 2 * fu);
+  fv = fv * fv * (3 - 2 * fv);
+  const at = (u: number, v: number) => data[(v * n + u) * 4 + ch];
+  const a = at(bu, bv) + (at(bu + 1, bv) - at(bu, bv)) * fu;
+  const b = at(bu, bv + 1) + (at(bu + 1, bv + 1) - at(bu, bv + 1)) * fu;
+  return a + (b - a) * fv;
+}
+
 /** độ sâu chuẩn hoá 0…1 (≈ 70 m) — càng sâu đèn càng yếu + lạnh */
 export const depth01 = (x: number, z: number) => Math.min(1, Math.hypot(x, z) / 70);
 /** màu ánh sáng nướng theo độ sâu: ấm → lạnh, yếu dần (rgb tuyến tính, nhân vào lightmap) */
@@ -334,55 +467,69 @@ export function pageNear(x: number, z: number, got: number, r = 1.4): number {
   return best;
 }
 
-// ───────────── hiện diện vô hình (chỉ di chuyển khi không bị nhìn) ─────────────
-/** ô đứng được của "người thủ thư": mở, không sảnh, không kệ / bàn */
+// ───────────── Người thủ thư — người dẫn đường hiền (xuất hiện ở nơi hồ sơ vừa được đối soát) ─────────────
+// Thiết kế nguyên bản (docs/ai-reviews/archive-real/RESEARCH_EXPANSION.md §1, §6): KHÔNG dùng quy tắc "chỉ di chuyển khi không
+// bị nhìn". Nó chỉ hiện ra NGAY SAU khi một hồ sơ được đối soát (nhặt một trang Hồi âm…), đứng yên cạnh chỗ đó, giơ thẻ sổ và
+// chỉ về nơi lưu manh mối kế tiếp, rồi tan dần. Không đuổi, không lại gần, không doạ.
+
+/** ô đứng được của Người thủ thư: mở, không sảnh, không kệ / bàn */
 export const presenceCell = (i: number, j: number, ep: EpochFn = NO_EPOCH) => {
   const b = cellBits(i, j, ep);
   return (b & OPEN) !== 0 && (b & (SHELFC | DESK | HALLCELL)) === 0;
 };
-/** khoảng cách gần nhất (ô, Chebyshev) mà nó tự tiến tới */
-export const PRESENCE_MIN = 3;
-/**
- * Một bước của hiện diện: KHÔNG BAO GIỜ di chuyển khi đang bị nhìn thấy (seen); khi không bị nhìn, nhích tối đa 1 ô (4 hướng,
- * không qua tường / cửa) về phía người chơi (pi, pj) nhưng dừng ở khoảng cách ≥ PRESENCE_MIN ô. Tất định theo tick.
- * Trả ô mới [i, j].
- */
-export function presenceStep(i: number, j: number, pi: number, pj: number, seen: boolean, tick: number, ep: EpochFn = NO_EPOCH): [number, number] {
-  if (seen) return [i, j];
-  const cheb = (a: number, b: number) => Math.max(Math.abs(a - pi), Math.abs(b - pj));
-  const now = cheb(i, j);
-  let bi = i;
-  let bj = j;
-  let bs = now <= PRESENCE_MIN ? -1 : 0;
-  for (let d = 0; d < 4; d++) {
-    if (edgeKind(i, j, d, ep)) continue;
-    const ni = i + DIR_X[d];
-    const nj = j + DIR_Z[d];
-    if (!presenceCell(ni, nj, ep)) continue;
-    const c = cheb(ni, nj);
-    if (c < PRESENCE_MIN) continue;
-    // ưu tiên lại gần; hoà → băm theo tick (đi lang thang chứ không thẳng tắp)
-    const score = now - c + hash3(ni, nj, 131 + tick) * 0.5;
-    if (score > bs) {
-      bs = score;
-      bi = ni;
-      bj = nj;
-    }
-  }
-  return [bi, bj];
+
+/** trang kế tiếp cần tìm: trang chưa nhặt có chỉ số nhỏ nhất (trang xếp theo độ sâu), −1 khi đã đủ */
+export function nextPage(got: number): number {
+  for (let k = 0; k < PAGES.length; k++) if (!(got & (1 << k))) return k;
+  return -1;
 }
-/** chỗ xuất hiện lại: ô đứng được cách người chơi 4–6 ô, sau lưng hướng nhìn (fx, fz) — hoặc null */
-export function presenceRespawn(pi: number, pj: number, fx: number, fz: number, tick: number, ep: EpochFn = NO_EPOCH): [number, number] | null {
-  for (let t = 0; t < 40; t++) {
-    const a = hash3(pi, pj, 211 + tick * 41 + t) * Math.PI * 2;
-    const r = 4 + Math.floor(hash3(pi, pj, 223 + tick * 43 + t) * 3);
-    const i = pi + Math.round(Math.cos(a) * r);
-    const j = pj + Math.round(Math.sin(a) * r);
-    if (!presenceCell(i, j, ep) || inHallCells(i, j)) continue;
-    const dx = i - pi;
-    const dz = j - pj;
-    if ((dx * fx + dz * fz) / Math.hypot(dx, dz) > -0.2) continue;
-    return [i, j];
-  }
-  return null;
+/** điểm Người thủ thư chỉ tới: trang kế tiếp, hoặc ô cửa trăng (EXIT) khi hồ sơ đã đủ */
+export function guideTarget(got: number): { x: number; z: number } {
+  const k = nextPage(got);
+  return k < 0 ? { x: EXIT.x, z: EXIT.z } : pagePos(k);
+}
+
+/**
+ * Chỗ đứng của Người thủ thư khi hồ sơ ở (sx, sz) vừa được đối soát: ô đứng được cách ô đó 1–2 ô (Chebyshev, không bao giờ là ô
+ * người chơi đang đứng), nhìn thấy được từ chỗ đối soát (không bị tường / cửa chặn), ưu tiên phía đích (tx, tz) để cử chỉ chỉ
+ * đường đọc được ngay; hoà → gần hơn. Tất định. Không có ô hợp lệ → null (khi đó chỉ có phụ đề).
+ */
+export function guideSpot(sx: number, sz: number, tx: number, tz: number, ep: EpochFn = NO_EPOCH): [number, number] | null {
+  const si = Math.round(sx / CELL);
+  const sj = Math.round(sz / CELL);
+  let dx = tx - sx;
+  let dz = tz - sz;
+  const dl = Math.hypot(dx, dz) || 1;
+  dx /= dl;
+  dz /= dl;
+  let best: [number, number] | null = null;
+  let bs = -1e9;
+  for (let dj = -2; dj <= 2; dj++)
+    for (let di = -2; di <= 2; di++) {
+      if (!di && !dj) continue;
+      const i = si + di;
+      const j = sj + dj;
+      if (!presenceCell(i, j, ep)) continue;
+      const cx = i * CELL;
+      const cz = j * CELL;
+      if (cameraReach(sx, sz, cx, cz, ep, 0.05) < 0.97) continue;
+      const len = Math.hypot(cx - sx, cz - sz) || 1;
+      const score = ((cx - sx) * dx + (cz - sz) * dz) / len - 0.15 * Math.max(Math.abs(di), Math.abs(dj));
+      if (score > bs) {
+        bs = score;
+        best = [i, j];
+      }
+    }
+  return best;
+}
+
+/** nhịp hiện của Người thủ thư (s): hiện dần, đứng chỉ đường, tan dần — mọi thay đổi đều chậm (không chớp) */
+export const GUIDE = { in: 1.2, hold: 7, out: 2.2 } as const;
+/** độ hiện 0…1 theo tuổi (s) kể từ lúc xuất hiện; ngoài nhịp → 0 */
+export function guideAlpha(age: number): number {
+  if (!(age >= 0)) return 0;
+  if (age < GUIDE.in) return age / GUIDE.in;
+  if (age < GUIDE.in + GUIDE.hold) return 1;
+  const o = age - GUIDE.in - GUIDE.hold;
+  return o < GUIDE.out ? 1 - o / GUIDE.out : 0;
 }

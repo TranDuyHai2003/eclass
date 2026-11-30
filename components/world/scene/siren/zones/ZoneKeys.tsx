@@ -13,7 +13,7 @@ import * as THREE from "three";
 import { HARMONIC, springStep, type Spring } from "@/lib/world/harmonicState";
 import { fmtNum, t as tt, type Lang } from "@/lib/world/i18n";
 import { ZONE_DEFS, ZONE_DYN, ZONE_FLAGS, type V3 } from "@/lib/world/zoneGraph";
-import { CRAB_Z, DIKE, KB, KEY_DYN0, KEY_N, KEYS_HALF, OCTAVE_ROUNDS, PIER_E, PIER_W, SEA_Y, isBlack, isOctave, keyAt, keyFreq, keyX, noteName, pitchClass } from "@/lib/world/zones/keySea";
+import { CRAB_Z, DIKE, KB, KEY_DYN0, KEY_N, KEYS_HALF, OCTAVE_ROUNDS, PIER_E, PIER_W, SEA_Y, ambientPcAt, isBlack, isOctave, keyAt, keyFreq, keyX, noteName, pitchClass } from "@/lib/world/zones/keySea";
 import { useWorld } from "../../../store";
 import { netZoneFlag } from "../../../net";
 import { registerAction } from "../../../actions";
@@ -327,7 +327,7 @@ export function ZoneKeys() {
     const bi = Math.floor(HARMONIC.beat);
     if (bi !== st.beat) {
       st.beat = bi;
-      if (bi % 2 === 0) synth.pluck(keyFreq(12 + [0, 7, 4, 11, 9, 4, 7, 2][(bi / 2) % 8]), 0.1, 2.6);
+      if (bi % 2 === 0) synth.pluck(keyFreq(12 + ambientPcAt(bi)), 0.1, 2.6);
       if (bi % 4 === 0) synth.impact("glass", 1.1);
     }
   });

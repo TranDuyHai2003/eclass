@@ -79,5 +79,10 @@ export const KEYS_COLLIDERS: ZoneColliders = {
   cyls: [],
 };
 
+/** Âm nền đêm biển: mỗi 2 phách gõ một nốt (lớp cao độ) đi vòng quanh một hợp âm — ZoneKeys phát, xoắn ốc cao độ sáng cả cột
+ * cùng tên (ZoneVista) → hai bên đọc CÙNG một nguồn */
+export const AMBIENT_PC: readonly number[] = [0, 7, 4, 11, 9, 4, 7, 2];
+export const ambientPcAt = (beat: number) => AMBIENT_PC[Math.floor(Math.floor(beat) / 2) % AMBIENT_PC.length];
+
 /** Mặt biển giấy than (dưới mặt phím) — chân xuống dưới mức này = chìm, kéo về chỗ đứng an toàn */
 export const SEA_Y = -1.1;

@@ -50,6 +50,7 @@ import { ZoneHud } from "./ZoneHud";
 import { ZoneWait, waitLocal, waitNearby, waitShared } from "./ZoneWait";
 import { ZoneKeys, keysLocal, keysNearby, keysShared } from "./ZoneKeys";
 import { ZoneDesert, DESERT_SKY, desertLocal, desertNearby, desertShared } from "./ZoneDesert";
+import { ZoneVista } from "./ZoneVista";
 
 useTexture.preload(CUT_TEX);
 const lang = (): Lang => (useWorld.getState().lang === "vi" ? "vi" : "en");
@@ -471,6 +472,16 @@ class Guard extends Component<{ children: ReactNode }, { err: boolean }> {
   }
 }
 
+/** phông xa ba lớp + màn trình diễn (ẩn cùng khu) */
+function VistaGroup({ zone }: { zone: Exclude<ZoneId, "hub"> }) {
+  const g = useZoneGroup(zone);
+  return (
+    <group ref={g} position={ZONE_DEFS[zone].origin} name={`vista:${zone}`}>
+      <ZoneVista zone={zone} />
+    </group>
+  );
+}
+
 function ZoneMount({ id }: { id: Exclude<ZoneId, "hub"> }) {
   return (
     <Guard>
@@ -478,6 +489,7 @@ function ZoneMount({ id }: { id: Exclude<ZoneId, "hub"> }) {
         <group name={`zone:${id}`}>
           {id === "wait" ? <ZoneWait /> : id === "keys" ? <ZoneKeys /> : <ZoneDesert />}
           <DoorSet zone={id} />
+          <VistaGroup zone={id} />
         </group>
         <ReadyMark id={id} />
       </Suspense>

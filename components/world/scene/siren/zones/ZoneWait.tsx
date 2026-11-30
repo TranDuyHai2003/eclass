@@ -25,6 +25,11 @@ import { CutoutBatch, createCutoutMat, type CutItem } from "./zoneMats";
 import { useCutTex, useKit, useRepTex, useZoneGroup } from "./zoneHooks";
 import { ZONE_RT, useZones, zoneHint } from "./zoneRuntime";
 import { KhoangTru } from "../witches/KhoangTru";
+import { INVERTED, vh } from "@/lib/world/zones/vista";
+import { CUT } from "@/lib/world/zones/cutAtlas";
+
+/** phòng úp ngược trên trời (giai đoạn 3): điểm cục bộ của sảnh → bản sao ×3 treo ngược (sàn úp ở INVERTED.y) */
+const inv = (x: number, y: number, z: number): [number, number, number] => [INVERTED.cx + x * INVERTED.scale, INVERTED.y - y * INVERTED.scale, INVERTED.cz + z * INVERTED.scale];
 
 /** sân phù thuỷ Khoảng Trừ (cục bộ khu): tâm dải sàn; dải 8 m dọc z, chân dải treo ở x + 0,75 */
 export const KTR_SPOT = { x: 26.5, z: -8 };
@@ -96,7 +101,7 @@ export function ZoneWait() {
   // ── hình cắt giấy (một lệnh vẽ)
   const { batch, mat, idx } = useMemo(() => {
     const items: CutItem[] = [];
-    const idx = { board: 0, machine: 1, chairs: 2 };
+    const idx = { board: 0, machine: 1, chairs: 2, inv0: 0, invChairs: 0 };
     items.push({ cut: "board", at: [BOARD.x, BOARD.y0, BOARD.z], w: BOARD.w, yaw: 0 });
     items.push({ cut: "ticket_machine", at: [MACHINE.x, 0, MACHINE.z], w: 2.4, bill: 1 });
     for (const [x, z] of CHAIRS) items.push({ cut: "chair", at: [x, 0, z], w: 1.15, yaw: 0.08 * Math.sin(x * 3.1 + z) });
@@ -118,6 +123,27 @@ export function ZoneWait() {
     items.push({ cut: "tower", at: [-150, -10, -170], w: 26, yaw: 0.6, sil: 0.72 });
     items.push({ cut: "crab_a", at: [170, -8, -120], w: 46, yaw: -0.9, sil: 0.72 });
     items.push({ cut: "door", at: [60, -5, 190], w: 30, yaw: Math.PI + 0.3, sil: 0.6 });
+    // ── màn trình diễn: PHÒNG CHỜ ÚP NGƯỢC trên trời — bản sao ×3 của chính sảnh này treo ngược (cùng lô → 0 lệnh vẽ thêm);
+    //    mỗi ô nhịp vài chiếc ghế bị "xoá" rồi in lại (căn phòng in bản sao để xoá bản trước). Neo = điểm neo gốc lật qua
+    //    sàn úp; chiều cao âm → hình lật dọc (chân ghế dính trần, lưng ghế chúc xuống)
+    const K = INVERTED.scale;
+    const down = (cut: keyof typeof CUT, w: number) => -(w / CUT[cut].aspect);
+    idx.inv0 = items.length;
+    items.push({ cut: "board", at: inv(BOARD.x, BOARD.y0, BOARD.z), w: BOARD.w * K, h: down("board", BOARD.w * K), yaw: 0 });
+    items.push({ cut: "ticket_machine", at: inv(MACHINE.x, 0, MACHINE.z), w: 2.4 * K, h: down("ticket_machine", 2.4 * K), yaw: 0.4 });
+    items.push({ cut: "chair", at: inv(BELL.x, 0, BELL.z), w: 1.5 * K, h: down("chair", 1.5 * K), yaw: 0.5 });
+    idx.invChairs = items.length;
+    for (const [x, z] of CHAIRS) items.push({ cut: "chair", at: inv(x, 0, z), w: 1.15 * K, h: down("chair", 1.15 * K), yaw: 0.08 * Math.sin(x * 3.1 + z) });
+    const cw = 4.8 * K;
+    const ch = down("curtain", cw);
+    for (let x = -WAIT_HALF.x + 2; x <= WAIT_HALF.x - 1; x += step * 1.6) {
+      items.push({ cut: "curtain", at: inv(x, 0, -WAIT_HALF.z - 0.2), w: cw, h: ch, yaw: 0, sway: 0.02 });
+      items.push({ cut: "curtain", at: inv(x + 1.2, 0, WAIT_HALF.z + 0.2), w: cw, h: ch, yaw: Math.PI, sway: 0.02 });
+    }
+    for (let z = -WAIT_HALF.z + 2; z <= WAIT_HALF.z - 1; z += step * 1.6) {
+      items.push({ cut: "curtain", at: inv(-WAIT_HALF.x - 0.2, 0, z), w: cw, h: ch, yaw: Math.PI / 2, sway: 0.02 });
+      items.push({ cut: "curtain", at: inv(WAIT_HALF.x + 0.2, 0, z + 1.1), w: cw, h: ch, yaw: -Math.PI / 2, sway: 0.02 });
+    }
     const mat = createCutoutMat(tex, "#8a5a6a");
     return { batch: new CutoutBatch(items, mat), mat, idx };
   }, [tex]);
@@ -190,7 +216,7 @@ export function ZoneWait() {
     };
   }, []);
 
-  const mach = useRef({ x: { x: MACHINE.x, v: 0 } as Spring, z: { x: MACHINE.z, v: 0 } as Spring, out: [0, 0] as [number, number], beat: -1, introAt: -1e9 });
+  const mach = useRef({ x: { x: MACHINE.x, v: 0 } as Spring, z: { x: MACHINE.z, v: 0 } as Spring, out: [0, 0] as [number, number], beat: -1, introAt: -1e9, bar: -1 });
   useFrame((_, rawDt) => {
     if (ZONE_RT.id !== "wait") return;
     const dt = Math.min(0.05, rawDt);
@@ -207,6 +233,15 @@ export function ZoneWait() {
     springStep(M.z, M.out[1], 5, 0.9, dt);
     const bump = rm ? 0 : Math.max(0, Math.sin(HARMONIC.beatPhase * Math.PI)) * (HARMONIC.bar % 2 ? 0.08 : 0.03);
     batch.place(idx.machine, M.x.x, 0, M.z.x, 0, 2.4, 2.4 / 0.4056 + bump, false);
+    // phòng úp ngược: mỗi ô nhịp "xoá" vài chiếc ghế của bản sao (dời đi) rồi in lại ở ô sau — tắt khi giảm chuyển động
+    if (HARMONIC.bar !== M.bar) {
+      M.bar = HARMONIC.bar;
+      for (let i = 0; i < CHAIRS.length; i++) {
+        const it = batch.items[idx.invChairs + i];
+        const gone = !rm && vh(M.bar * 3.1 + i * 0.7) < 0.22;
+        batch.place(idx.invChairs + i, it.at[0], gone ? -400 : it.at[1], it.at[2], it.yaw ?? 0, it.w, it.h ?? 1);
+      }
+    }
     batch.needs();
     // lời dẫn khi vào khu
     if (performance.now() - M.introAt > 60000 && Math.hypot(lx - TIMELINE.x0, lz - TIMELINE.z) < 14 && !WT.done) {
@@ -320,6 +355,12 @@ export function ZoneWait() {
         <meshBasicMaterial map={board.t} toneMapped={false} />
       </mesh>
       <primitive object={batch.mesh} />
+      {/* mặt sàn úp của bản sao (terrazzo phóng ×3 — vênh tỉ lệ) */}
+      <mesh rotation-x={Math.PI / 2} position={[INVERTED.cx, INVERTED.y + 0.02, INVERTED.cz]} name="perf:wait:inverted">
+        <planeGeometry args={[(WAIT_HALF.x * 2 + 1) * INVERTED.scale, (WAIT_HALF.z * 2 + 1) * INVERTED.scale]} />
+        <meshBasicMaterial map={floorTex} color="#d9c2b4" fog={false} />
+      </mesh>
+      <Label3D text={tt(lang, "vsInverted")} position={[INVERTED.cx, INVERTED.y - 34, INVERTED.cz]} maxDist={260} />
       <Label3D text={ui.done ? tt(lang, "wtDone") : tt(lang, "wtRound", { r: ui.round + 1, a: ra, b: rb })} position={[BELL.x, 5, BELL.z]} maxDist={40} />
       <Label3D text={tt(lang, "wtBoard")} position={[BOARD.x, BOARD.y0 + 12.4, BOARD.z]} maxDist={70} />
     </group>

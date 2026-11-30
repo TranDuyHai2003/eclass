@@ -2,7 +2,9 @@
 /**
  * Đèn pin của người chơi trong Thư khố — nguồn sáng "nhân vật chính" của cảnh kinh dị:
  *  • SpotLight vật lý (candela, suy giảm bình phương) + cookie kính đèn (lõi nóng, vành, vệt bẩn) + bóng PCF mềm;
- *  • nhắm theo máy quay (hơi chúc xuống như cầm đèn soi đường), lắc nhẹ theo bước chân, thỉnh thoảng chập pin;
+ *  • nhắm theo máy quay (hơi chúc xuống như cầm đèn soi đường), lắc nhẹ theo bước chân, thỉnh thoảng chập pin — cấu hình an
+ *    toàn (mặc định, lib/world/archiveFlicker.ts): chỉ chùng xuống một nhịp mềm 1,6 s + phụ đề; nhấp nháy nhanh chỉ khi bật
+ *    "Ánh sáng chập chờn";
  *  • chùm sáng thể tích giả: nón cộng màu, sáng ở trục / mờ ở mép (fresnel), tắt dần theo chiều dài, nhiễu bụi trôi;
  *    chiều dài nón cắt ở tường / sàn gần nhất (dò bằng hàm va chạm thuần, không raycast lưới);
  *  • bụi lơ lửng: 1 lệnh vẽ Points, chỉ hạt nằm trong nón đèn mới lấp lánh (tán xạ theo chùm).
@@ -12,6 +14,10 @@ import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useWorld, type Quality } from "../../store";
+import { torchDip } from "@/lib/world/archiveFlicker";
+import { t as tt } from "@/lib/world/i18n";
+import { sfx } from "@/lib/world/sfx";
+import { archiveCue, archiveProfile, flashPref } from "./archiveSafety";
 
 /** góc nửa nón (rad) — dùng chung cho đèn, nón sáng, bụi */
 const ANGLE = 0.4;
@@ -157,7 +163,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 
 /**
  * reach(x, z, dx, dz, max): khoảng cách theo mặt đất tới vật cản đầu tiên (hàm thuần của cảnh).
- * power: 0…1 (cảnh điều khiển — sự kiện "pin yếu" / hiện diện vô hình).
+ * power: 0…1 (cảnh điều khiển — sự kiện kịch bản; đổi chậm, không dùng để nhấp nháy).
  */
 export function ArchiveTorch({ quality, reach, power }: { quality: Quality; reach: (x: number, z: number, dx: number, dz: number, max: number) => number; power: { v: number } }) {
   const { scene, size } = useThree();
@@ -222,7 +228,7 @@ export function ArchiveTorch({ quality, reach, power }: { quality: Quality; reac
     },
     [cookie, beam, dust, beamMat, dustMat],
   );
-  const st = useMemo(() => ({ sway: 0, stutter: 0, nextStutter: 14, scan: 0, off: [] as THREE.Object3D[] }), []);
+  const st = useMemo(() => ({ sway: 0, stutterAt: -99, nextStutter: 14, scan: 0, off: [] as THREE.Object3D[] }), []);
   // đèn ở ngay vai: tóc / thân nhân vật của chính người chơi bao quanh nguồn sáng → che kín bản đồ bóng. Nhân vật ở gần đèn
   // (≤ 1,2 m) không đổ bóng đèn pin; người khác / NPC phía trước vẫn đổ bóng lên tường. Trả lại khi rời cảnh.
   useEffect(
@@ -270,13 +276,18 @@ export function ArchiveTorch({ quality, reach, power }: { quality: Quality; reac
         }
       });
     }
-    // chập pin hiếm (≈ 14–40 s một lần) — cộng với power do cảnh điều khiển
+    // chập pin hiếm (≈ 14–40 s một lần) — cộng với power do cảnh điều khiển. An toàn: một nhịp chùng mềm + tiếng tách nhỏ +
+    // phụ đề; đầy đủ: nhấp nháy nhanh (sâu theo "Chớp màn hình")
+    const prof = archiveProfile();
     if (t > st.nextStutter) {
-      st.stutter = 0.5;
+      st.stutterAt = t;
       st.nextStutter = t + 14 + Math.random() * 26;
+      if (prof === "safe") {
+        sfx.zap(0.1);
+        archiveCue("torch", "\u{1F526}", tt(s.lang, "archiveCueTorch"), 30000);
+      }
     }
-    st.stutter = Math.max(0, st.stutter - dt);
-    const stut = st.stutter > 0 ? (Math.sin(t * 61) * Math.sin(t * 23) > 0 ? 0.25 : 1) : 1;
+    const stut = torchDip(t, t - st.stutterAt, prof, flashPref());
     const k = power.v * stut * (0.97 + 0.03 * Math.sin(t * 13.7));
     light.intensity = 600 * k;
     // nón sáng: cắt ở tường / sàn gần nhất
