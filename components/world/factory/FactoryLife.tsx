@@ -5,6 +5,10 @@
  * (scripts/factory-life.py) — chưa có / lỗi tải → không vẽ gì (cảnh vẫn chạy).
  * Ngân sách: drone + cánh quạt + chim = 3 lệnh vẽ instancing (thấp: 2 drone, không chim — 2 lệnh vẽ; LOD1). Giảm chuyển động: drone
  * đậu yên ở bến, không chim.
+ * Art lượt 2 (logic thuần ở factoryCrew.ts): ROBOT CÔNG NHÂN đi tuần theo ô trống giữa các máy (không giẫm băng / máy), dừng cạnh máy
+ * "sửa" (nhún + tia hàn mềm ≤ 2,5 Hz); CỜ GIÓ vẫy trong vertex shader + ĐÈN HIỆU nhịp chậm ≤ 1 Hz trên chân cổng mỗi bến. +3 lệnh vẽ
+ * (robot, cờ, đèn + tia hàn chung một lô phát sáng). Bậc thấp: 2 robot LOD1, ≤ 4 cờ không vẫy. Giảm chuyển động: robot đứng yên, cờ
+ * không vẫy, đèn hiệu sáng đứng, không tia hàn. Cảnh KHÔNG có chu kỳ ngày đêm → chưa có "đèn ca đêm" (xem PLAN).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -19,6 +23,7 @@ import { FACTORY_DIR } from "./factoryModels";
 import { toonVC } from "./factoryGeo";
 import { cellElev } from "./factoryLook";
 import { live, useFactory } from "./factoryState";
+import { beaconOffset, beaconPulse, crewBudget, crewPath, freeCellNear, repairSpots, walkable, weldFlicker, type CrewWorld } from "./factoryCrew";
 
 /** đầu tay drone (Blender x, y, z → three x, z, −y) — khớp ROTOR_AT của scripts/factory-life.py */
 const ROTOR_AT = [
@@ -32,7 +37,11 @@ interface LifeGeos {
   drone: THREE.BufferGeometry;
   rotor: THREE.BufferGeometry;
   gull: THREE.BufferGeometry;
-  low: { drone: THREE.BufferGeometry; rotor: THREE.BufferGeometry };
+  low: { drone: THREE.BufferGeometry; rotor: THREE.BufferGeometry; worker: THREE.BufferGeometry | null };
+  /** art lượt 2 (GLB cũ chưa có → null: bỏ phần đó) */
+  worker: THREE.BufferGeometry | null;
+  pennant: THREE.BufferGeometry | null;
+  beacon: THREE.BufferGeometry | null;
 }
 
 let cache: Promise<LifeGeos | null> | null = null;
@@ -90,7 +99,16 @@ function loadLife(): Promise<LifeGeos | null> {
       const rotor = merged(s, "lifeRotor");
       const gull = merged(s, "lifeGull");
       if (!drone || !rotor || !gull) return null;
-      return { drone, rotor, gull, low: { drone: merged(s, "lifeDrone_LOD1") ?? drone, rotor: merged(s, "lifeRotor_LOD1") ?? rotor } };
+      const worker = merged(s, "lifeWorker");
+      return {
+        drone,
+        rotor,
+        gull,
+        worker,
+        pennant: merged(s, "lifePennant"),
+        beacon: merged(s, "lifeBeacon"),
+        low: { drone: merged(s, "lifeDrone_LOD1") ?? drone, rotor: merged(s, "lifeRotor_LOD1") ?? rotor, worker: merged(s, "lifeWorker_LOD1") ?? worker },
+      };
     },
     (e) => {
       console.warn("[factory] chưa tải được factory_life.glb — bỏ drone / chim", e);
@@ -124,6 +142,68 @@ function gullMaterial(): THREE.Material {
   return m;
 }
 const flapT = { value: 0 };
+
+/** vật liệu cờ gió: toon + vẫy theo khoảng cách tới cột (x mẫu), sóng chạy ra đuôi cờ; uWave = 0 → đứng (bậc thấp / giảm chuyển động) */
+function pennantMaterial(): THREE.Material {
+  const m = toonVC(false) as THREE.MeshToonMaterial;
+  m.side = THREE.DoubleSide;
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    sh.uniforms.uFlapT = flapT;
+    sh.uniforms.uWave = waveK;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uFlapT; uniform float uWave;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+{
+  float ph = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.43;
+  float w = max(0.0, transformed.x - 0.014);
+  float gust = 0.75 + 0.25 * sin(uFlapT * 0.6 + ph);
+  transformed.z += sin(uFlapT * 6.5 - transformed.x * 16.0 + ph) * w * 0.32 * uWave * gust;
+  transformed.y -= w * w * 0.25 * (1.0 - 0.6 * uWave);
+}`,
+      );
+  };
+  m.customProgramCacheKey = () => "factory-pennant-v1";
+  return m;
+}
+const waveK = { value: 1 };
+
+interface Worker {
+  /** ô hiện tại (đứng / vừa rời) */
+  cx: number;
+  cy: number;
+  path: [number, number][];
+  /** chỉ số đoạn đang đi + tiến độ 0…1 trên đoạn */
+  seg: number;
+  u: number;
+  state: "walk" | "work" | "idle";
+  /** thời gian còn lại của trạng thái work / idle (s) */
+  left: number;
+  /** máy đang sửa (ô) */
+  mx: number;
+  my: number;
+  yaw: number;
+  seed: number;
+  pick: number;
+}
+
+/** điểm sân máy quay đang nhìn (giao tia nhìn với mặt y = 0) → toạ độ ô */
+function focusCell(cam: THREE.Camera): [number, number] {
+  cam.getWorldDirection(_r);
+  const t = _r.y < -0.05 ? -cam.position.y / _r.y : 20;
+  const x = cam.position.x + _r.x * t;
+  const z = cam.position.z + _r.z * t;
+  return [Math.round(x + live.W / 2 - 0.5), Math.round(z + live.H / 2 - 0.5)];
+}
+
+const crewWorld = (): CrewWorld => ({ W: live.W, H: live.H, land: live.land, grid: live.grid, elev: cellElev });
+const BEACON_COL = new THREE.Color("#ffb04a");
+const WELD_COL = new THREE.Color("#bfe8ff");
+const _c = new THREE.Color();
+const _w = new THREE.Vector3();
 
 interface Drone {
   a: THREE.Vector3;
@@ -175,8 +255,39 @@ export function FactoryLife() {
   const low = quality === "low";
   const nDrone = low ? 2 : quality === "high" ? 4 : 3;
   const nGull = low ? 0 : quality === "high" ? 5 : 3;
-  const mats = useMemo(() => ({ body: toonVC(false), gull: gullMaterial() }), []);
-  useEffect(() => () => void [mats.body, mats.gull].forEach((m) => m.dispose()), [mats]);
+  const crew = crewBudget(quality);
+  const mats = useMemo(
+    () => ({ body: toonVC(false), gull: gullMaterial(), flag: pennantMaterial(), glow: new THREE.MeshBasicMaterial({ toneMapped: false }) }),
+    [],
+  );
+  useEffect(() => () => void [mats.body, mats.gull, mats.flag, mats.glow].forEach((m) => m.dispose()), [mats]);
+  const workersRef = useRef<THREE.InstancedMesh>(null);
+  const flagsRef = useRef<THREE.InstancedMesh>(null);
+  const glowsRef = useRef<THREE.InstancedMesh>(null);
+  const crewSt = useRef<{ workers: Worker[]; sinks: { x: number; y: number; dir: number; ph: number }[]; dim: number }>({ workers: [], sinks: [], dim: 0 });
+  // bến (cờ + đèn hiệu): theo bố cục; robot: ô đứng bị xây đè → về ô trống gần nhất, bỏ đường cũ
+  useEffect(() => {
+    const sinks: { x: number; y: number; dir: number; ph: number }[] = [];
+    for (const e of live.grid.values()) {
+      if (e.kind !== KIND.SINK) continue;
+      sinks.push({ x: e.x, y: e.y, dir: e.dir, ph: ((e.x * 7 + e.y * 13) % 10) / 10 });
+      if (sinks.length >= 64) break;
+    }
+    crewSt.current.sinks = sinks;
+    // đổi màn / cỡ bản đồ → robot xuất phát lại gần điểm nhìn
+    if (crewSt.current.dim !== live.W * 100000 + live.H) crewSt.current.workers = [];
+    crewSt.current.dim = live.W * 100000 + live.H;
+    const w = crewWorld();
+    for (const k of crewSt.current.workers) {
+      if (!walkable(w, k.cx, k.cy)) {
+        const f = freeCellNear(w, k.cx, k.cy, 6);
+        if (f) [k.cx, k.cy] = f;
+      }
+      k.path = [];
+      k.state = "idle";
+      k.left = 0.3 + k.seed * 0.5;
+    }
+  }, [rev]);
   const dronesRef = useRef<THREE.InstancedMesh>(null);
   const rotorsRef = useRef<THREE.InstancedMesh>(null);
   const gullsRef = useRef<THREE.InstancedMesh>(null);
@@ -291,13 +402,169 @@ export function FactoryLife() {
       gm.count = n;
       gm.instanceMatrix.needsUpdate = true;
     }
+    stepCrew(s3.camera, t, dt, calm);
   });
+
+  /** robot công nhân + cờ gió + đèn hiệu / tia hàn */
+  function stepCrew(cam: THREE.Camera, t: number, dt: number, calm: boolean) {
+    const wm = workersRef.current;
+    const fm = flagsRef.current;
+    const gm = glowsRef.current;
+    if (!geos) return;
+    waveK.value = calm || !crew.wave ? 0 : 1;
+    const S = crewSt.current;
+    const w = crewWorld();
+    let ng = 0;
+    if (wm && geos.worker) {
+      const [fx, fy] = focusCell(cam);
+      while (S.workers.length < crew.workers) {
+        const i = S.workers.length;
+        const f = freeCellNear(w, fx, fy, 10, i * 5);
+        if (!f) break;
+        S.workers.push({ cx: f[0], cy: f[1], path: [], seg: 0, u: 0, state: "idle", left: 0.4 + i * 0.7, mx: f[0], my: f[1] + 1, yaw: 0, seed: (i * 0.618) % 1, pick: i * 3 });
+      }
+      S.workers.length = Math.min(S.workers.length, crew.workers);
+      for (let i = 0; i < S.workers.length; i++) {
+        const k = S.workers[i];
+        // điểm đang đứng (ô, liên tục)
+        let px = k.cx;
+        let py = k.cy;
+        let bob = 0;
+        let tilt = 0;
+        if (!calm) {
+          if (k.state === "walk") {
+            k.u += dt * 0.9;
+            while (k.u >= 1 && k.seg < k.path.length - 1) {
+              k.u -= 1;
+              k.seg++;
+              [k.cx, k.cy] = k.path[k.seg];
+            }
+            if (k.seg >= k.path.length - 1) {
+              k.state = "work";
+              k.left = 2.4 + ((k.seed * 7.3 + t) % 1) * 1.8;
+              k.u = 0;
+            } else {
+              const [nx, ny] = k.path[k.seg + 1];
+              if (!walkable(w, nx, ny)) {
+                // ô phía trước vừa bị xây → dừng, tìm đường khác
+                k.state = "idle";
+                k.left = 0.2;
+              } else {
+                px = k.cx + (nx - k.cx) * k.u;
+                py = k.cy + (ny - k.cy) * k.u;
+                const want = Math.atan2(-(ny - k.cy), nx - k.cx);
+                let d = want - k.yaw;
+                d = Math.atan2(Math.sin(d), Math.cos(d));
+                k.yaw += d * Math.min(1, dt * 10);
+                bob = Math.abs(Math.sin(t * 10 + k.seed * 6)) * 0.018;
+              }
+            }
+          } else {
+            k.left -= dt;
+            if (k.state === "work") {
+              const want = Math.atan2(-(k.my - k.cy), k.mx - k.cx);
+              let d = want - k.yaw;
+              d = Math.atan2(Math.sin(d), Math.cos(d));
+              k.yaw += d * Math.min(1, dt * 6);
+              tilt = 0.1 + Math.sin(t * 4 + k.seed * 9) * 0.05;
+              bob = Math.abs(Math.sin(t * 4 + k.seed * 9)) * 0.008;
+            }
+            if (k.left <= 0) {
+              // chặng mới: một máy gần điểm nhìn (khác máy vừa sửa), đường qua ô trống
+              const [fx, fy] = focusCell(cam);
+              const spots = repairSpots(w, fx, fy, 11);
+              let ok = false;
+              for (let tries = 0; tries < 5 && spots.length; tries++) {
+                k.pick = (k.pick * 7 + 3 + i) % 997;
+                const sp = spots[k.pick % spots.length];
+                if (sp.mx === k.mx && sp.my === k.my && spots.length > 1) continue;
+                const path = crewPath(w, [k.cx, k.cy], [sp.x, sp.y], 700);
+                if (!path) continue;
+                k.path = path;
+                k.seg = 0;
+                k.u = 0;
+                k.mx = sp.mx;
+                k.my = sp.my;
+                k.state = path.length > 1 ? "walk" : "work";
+                k.left = 2.5;
+                ok = true;
+                break;
+              }
+              if (!ok) {
+                k.state = "idle";
+                k.left = 1.5 + k.seed;
+              }
+            }
+          }
+        }
+        const gx = Math.round(px);
+        const gy = Math.round(py);
+        _p.set(px + 0.5 - live.W / 2, cellElev(gx, gy) + bob, py + 0.5 - live.H / 2);
+        _e.set(0, k.yaw, -tilt, "YXZ");
+        _q.setFromEuler(_e);
+        const cd = _p.distanceTo(cam.position);
+        const fade = Math.max(0, Math.min(1, (cd - 2.2) / 1.6));
+        _sd.setScalar(1.3 * fade * fade * (3 - 2 * fade));
+        _m.compose(_p, _q, _sd);
+        wm.setMatrixAt(i, _m);
+        // tia hàn ở đầu cờ lê khi đang sửa
+        if (gm && k.state === "work" && !calm) {
+          const f = weldFlicker(t, k.seed * 5, calm);
+          _w.set(0.18, 0.1, -0.09).applyMatrix4(_m);
+          _m2.compose(_w, _q, _r.setScalar(0.5 * (0.6 + 0.6 * f)));
+          gm.setMatrixAt(ng, _m2);
+          gm.setColorAt(ng, _c.copy(WELD_COL).multiplyScalar(0.8 + 2.6 * f));
+          ng++;
+        }
+      }
+      wm.count = S.workers.length;
+      wm.instanceMatrix.needsUpdate = true;
+    }
+    // cờ gió + đèn hiệu trên bến
+    let nf = 0;
+    const maxF = crew.pennants;
+    for (const sk of S.sinks) {
+      if (nf >= maxF) break;
+      const [ox, oy, oz] = beaconOffset(sk.dir);
+      const bx = sk.x + 0.5 - live.W / 2 + ox;
+      const by = cellElev(sk.x, sk.y) + oy;
+      const bz = sk.y + 0.5 - live.H / 2 + oz;
+      if (gm && geos.beacon) {
+        _p.set(bx, by - 0.03, bz);
+        _m2.compose(_p, _q.identity(), _sd.setScalar(1));
+        gm.setMatrixAt(ng, _m2);
+        gm.setColorAt(ng, _c.copy(BEACON_COL).multiplyScalar(0.6 + 2.4 * beaconPulse(t, sk.ph, calm)));
+        ng++;
+      }
+      if (fm && geos.pennant) {
+        // gió Tây → cờ bay về Đông (+x), lệch nhẹ theo bến
+        _p.set(bx, by + 0.04, bz);
+        _e.set(0, (sk.ph - 0.5) * 0.5, 0, "YXZ");
+        _q.setFromEuler(_e);
+        _m.compose(_p, _q, _sd.setScalar(1.15));
+        fm.setMatrixAt(nf, _m);
+      }
+      nf++;
+    }
+    if (fm) {
+      fm.count = geos.pennant ? nf : 0;
+      fm.instanceMatrix.needsUpdate = true;
+    }
+    if (gm) {
+      gm.count = ng;
+      gm.instanceMatrix.needsUpdate = true;
+      if (gm.instanceColor) gm.instanceColor.needsUpdate = true;
+    }
+  }
   if (!geos) return null;
   return (
     <group name="perf:life">
       <instancedMesh ref={dronesRef} args={[low ? geos.low.drone : geos.drone, mats.body, 4]} frustumCulled={false} castShadow={!low} />
       <instancedMesh ref={rotorsRef} args={[low ? geos.low.rotor : geos.rotor, mats.body, 16]} frustumCulled={false} />
       {nGull > 0 && <instancedMesh ref={gullsRef} args={[geos.gull, mats.gull, 6]} frustumCulled={false} />}
+      {geos.worker && <instancedMesh ref={workersRef} args={[low ? (geos.low.worker ?? geos.worker) : geos.worker, mats.body, 8]} frustumCulled={false} castShadow={!low} />}
+      {geos.pennant && <instancedMesh ref={flagsRef} args={[geos.pennant, mats.flag, 16]} frustumCulled={false} />}
+      {geos.beacon && <instancedMesh ref={glowsRef} args={[geos.beacon, mats.glow, 24]} frustumCulled={false} />}
     </group>
   );
 }

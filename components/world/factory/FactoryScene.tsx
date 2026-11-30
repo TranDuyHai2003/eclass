@@ -50,6 +50,7 @@ import { BORROW, FactoryRender, RCFG, famOf, type FamKey2, type RFamKey } from "
 import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
+import { FactoryWater } from "./FactoryWater";
 import { CoopLayer } from "./CoopLayer";
 // sandbox thế giới mở (Giai đoạn 2 — A2): vệt quặng + máy quay theo khung
 import { SandboxLayer } from "./sandbox/SandboxLayer";
@@ -150,6 +151,8 @@ export function FactoryScene() {
       <Batches />
       {/* Lượt Vui: thế giới sống — drone chở hàng giữa các bến, chim biển (FactoryLife.tsx) */}
       <FactoryLife />
+      {/* B4 · đường thuỷ: luồng, bến, đèn tín hiệu, sà lan (FactoryWater.tsx — chỉ dựng khi bản đồ có ô luồng) */}
+      <FactoryWater />
       {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
       <FactoryOverlays />
       <SandboxLayer />

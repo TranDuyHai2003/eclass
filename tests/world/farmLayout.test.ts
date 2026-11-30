@@ -78,7 +78,7 @@ test("ô trưng bày: 3 luống × đủ 7 trạng thái (5 giai đoạn + héo 
   const tiles = showcaseTiles();
   for (const c of CROPS) for (const s of CROP_STATES) assert.ok(tiles.some((t) => t.crop === c && t.state === s), `${c} ${s}`);
   for (const t of tiles) {
-    assert.equal(t.wet, wetFor(t.state));
+    assert.equal(t.wet, wetFor(t.state!));
     assert.equal(surfaceAt(t.x, t.z), "field");
     assert.equal(farmBlocked(t.x, t.z), false, "ô luống đi lại được");
   }

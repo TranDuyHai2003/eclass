@@ -752,7 +752,7 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | | A3 · Hộp kính khoa học | 4 lớp mở máy (hộp đen → đồng hồ → sơ đồ → mô hình), cây công nghệ dữ liệu, đợt đầu máy Toán + Vật lý, nhiệm vụ "mở hộp" đầu tiên, kiểm máy chạy đúng mô hình |
 | **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
-| | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên — **màn 13–21 xong, sà lan còn lại** (mục "Giai đoạn 2 — B3 màn mới") |
+| | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên — **màn 13–21 xong; sà lan + tín hiệu + màn 22–24 xong** (mục "Giai đoạn 2 — B3 màn mới", "B4 — sà lan + tín hiệu + bài 22–24") |
 | **D** (chờ B3 xong) | D1 · UX/UI kiểu game | người dùng 30/11: "tối ưu UX/UI trong map đó để chuẩn game, dễ thao tác, dễ hiểu, không cognitive load, đẹp chuẩn game, layout game, cấm giống web" — HUD theo bố cục game (thanh công cụ dưới kiểu hotbar, thẻ ngữ cảnh nổi cạnh vật, mục tiêu gọn góc trên, không bảng / form kiểu web), phím số + bánh xe chọn, phản hồi âm / hình khi đặt, hướng dẫn trong cảnh thay chữ dài; điện thoại / tay cầm — **xong** (mục "Giai đoạn 2 — D1") |
 | | D2 · Cổng Nhà máy lượt 2 | **xong** (mục "Cổng Nhà máy lượt 2") — dựng lại cổng ở Quảng trường: hình bóng công nghiệp cơ giới đọc được từ xa, bánh răng / pít-tông / xe con chuyển động, cửa sổ nhìn vào xưởng có chiều sâu |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
@@ -2034,3 +2034,201 @@ tsc 0; eslint sạch các file sửa; `factoryTutorial / Fun / Teacher / Levels2
 - Nhãn bến trong cảnh ("Bến A · đang chờ…") bị mép phải cắt — thuộc lớp nhãn của cảnh, không sửa trong lượt này.
 - Thẻ "Sâu" (DeepCard) vẫn dùng kiểu thẻ cũ (cuộn được, chưa có trạng thái riêng trong script); chưa có test hồi quy tự động cho UI
   (script dò tràn là công cụ chạy tay, cần dev server).
+
+## Art lượt 2 — kho / bộ chia / bến / tay gắp + atlas trim (30/11/2026)
+
+Người dùng: "factorio của ta còn đơn sơ, chưa thú vị … để ý kỹ UI/UX/Animation/Art/vfx game". Làm phần "Chưa làm" của A1d và Lượt Vui
+(dáng kho / bộ chia / bến / tay gắp / băng, atlas trim, công nhân robot, cờ gió + đèn hiệu, tia lửa ra món). Chỉ sửa nhóm hiển thị +
+script Blender; KHÔNG sửa `ui/*`, `FactoryUi.tsx`, `factory.css`, sandbox / science HUD, `lib/world/factory/*`, fixture vàng.
+
+### Đã làm
+1. **Dựng lại dáng theo ngôn ngữ A1d** (`scripts/factory-models.py`; mái phẳng sáng + lõi tối lộ cơ cấu + MỘT màu chức năng, màu nhóm
+   hậu cần mới `acLogi` vàng tín hiệu / `acTeal` ngọc lục / `acRose` hồng san hô):
+   - **Tay gắp / tay tầm xa / tay lọc**: robot công nghiệp — đế tối + mâm xoay KEM vành vàng, cẳng tay hộp VÀNG trên khớp tối, xi-lanh
+     thủy lực lộ ở mặt trước (phía máy quay), cổ tay mô-tơ, **kẹp hai ngón to + đệm cao su** (mở / đóng đọc được ở camera xây — kênh
+     `jawL / jawR` có sẵn: nghỉ mở 0,025, đang mang món đóng, bị chặn giữ đóng). Tay tầm xa: tháp lõi tối khung kem + ống bao cần vàng.
+     Tay lọc: phễu đỏ đặt lại trên tấm kem của đối trọng.
+   - **Bộ chia**: lõi bát giác đều tối thấp + **mái vành kem**, lỗ giữa lộ **mâm gạt thép + lá gạt vàng** (kênh `selector` cũ); ba cửa
+     ra có **guồng con lăn thép lộ dưới nắp kem** — 3 kênh mới `rollL / rollF / rollR` quay 1,2 vòng/s khi đang chia (tổng 4 kênh).
+   - **Kho đệm**: lõi tối + mái phẳng kem (dải ngọc lục), mặt trước là **khoang kệ mở** (hai cột kem, giá thép hai tầng chất kiện gỗ),
+     nắp hầm + quạt trên mái, **cột thước tồn** ở góc trước (kênh `fillGauge` cũ, cùng biên độ 0,62), nắp lật cửa ra (`outFlap`).
+   - **Bến nhận**: phễu lòng tối lộ **bàn con lăn thép**, cổng cẩu chân kem má tối, **dầm mái phẳng** có dải hồng san hô, đầu đếm vành
+     hồng, chụp đèn hiệu + neo `beaconAnchor` trên chân (+,+) cho cờ gió / đèn hiệu của FactoryLife.
+   - **Băng tải Blender** (`beltStraight` 212 / `beltCurve` 300 tam giác, `factory_infra.glb`): khung chữ C tối hai bên + **mép trùm thép
+     sáng** phủ mép cao su, **nắp trục con lăn** trên vách, **con lăn hồi** lộ dưới khung, chân đỡ. Lá `<id>_belt` (trắng) là mặt cao
+     su — `factoryModels.extractBelts` tính `aBelt` từ vị trí y hệt `factoryGeo`, cua trái = `mirrorZ` của cua phải;
+     `FactoryRender.setBelts` thay BẢN GẦN của 3 họ băng (bản xa giữ dải phẳng), bỏ mẫu → quay về thủ tục. Mặt cao su vẫn ở y = 0,1,
+     rộng 0,76 → món không đổi chỗ.
+   - Hợp đồng giữ: tên node / pivot / kênh cũ, `_port_*`, `handAnchor`, LOD1 một lưới, COLOR_0 vai trò, lá `*_led`, meshopt `--lit`.
+     `manifest()` giờ GIỮ mục đạo cụ của models.json cũ (không phải chạy lại `factory-props.py`).
+2. **Atlas trim vẽ tay** `tex/trim_atlas.webp` (1024², 4×4 ô 256², 172 KB; Codex sinh 7 ảnh nguồn ở `blender-src/factory/tex_src/trim/`
+   theo `BRIEF.md`; ghép bằng `scripts/factory-trim-atlas.py`; ảnh `shots/art2-trim-atlas.jpg`):
+   - hàng 0–1 (ô vân lát liền, xám chuẩn hoá trung bình TUYẾN TÍNH 0,5 — mã hoá sRGB vì atlas nạp sRGB): kim loại sơn mòn mép, thép chải,
+     lưới thép sàn, thép chống trượt, cao su băng, sọc cảnh báo;
+   - hàng 2–3 (alpha): số hiệu stencil 01–04 + 4 ký hiệu nguyên bản (kho, chia luồng, tay gắp, bến nhận) — lá `*_tdecal`, vật liệu
+     `decal_trim`, cờ mới `FLAG.TRIM = 5` (UV như decal cũ). Đặt trên tay gắp / tay xa / bộ chia / kho (02 + ký hiệu) / bến.
+   - Áp lên mặt lớn KHÔNG cần UV: `TRIM_GLSL.facTrim` chiếu phẳng theo pháp tuyến (như `panel_detail`), chọn ô theo vai trò + màu đỉnh
+     (vỏ / tấm ốp / màu nhấn → sơn mòn; thép xám → thép chải; thép tối mặt ngửa → lưới thép; tối mặt đứng → thép chải nhạt),
+     `textureGrad` theo toạ độ chưa fract (mipmap đúng, không đường nối), mờ về 1 khi ô < ~24 px. Tấm ốp A1d giảm 0,55 → 0,2 khi có trim.
+     Băng: ô cao su vẽ tay cuộn theo `beltClock` thay gân thủ tục. **0 lệnh vẽ thêm, 1 texture** dùng chung máy + băng.
+3. **Thế giới sống bổ sung** (`FactoryLife.tsx` + logic thuần `factoryCrew.ts`, mẫu mới trong `factory_life.glb`):
+   - **robot công nhân** `lifeWorker` (500 / 155 tam giác: xích, thân tối vỏ kem dải vàng, đầu cảm biến, cờ lê vàng): đi BFS qua ô
+     TRỐNG (không giẫm băng / máy / nước, không leo bậc) tới cạnh một máy gần điểm nhìn (ưu tiên phía Nam = phía máy quay), dừng "sửa"
+     2,4–4,2 s (cúi nhún + tia hàn mềm ≤ 2,5 Hz), rồi đi tiếp; ô phía trước bị xây đè → tìm đường khác; ẩn khi sát máy quay;
+   - **cờ gió** `lifePennant` (đuôi nheo hồng dải kem, vẫy trong vertex shader, sóng chạy ra đuôi + gió giật) + **đèn hiệu** `lifeBeacon`
+     (hổ phách HDR, sin 0,8 Hz) trên chân cổng mỗi bến (neo xoay theo hướng bến);
+   - bậc: thấp 2 robot LOD1, ≤ 4 cờ KHÔNG vẫy; vừa 4 / 10; cao 6 / 16. Giảm chuyển động: robot đứng, cờ không vẫy, đèn sáng đứng, không
+     tia hàn. +3 lệnh vẽ (robot, cờ, đèn + tia hàn chung một lô).
+   - **Đèn ca đêm: KHÔNG làm** — cảnh nhà máy không có chu kỳ ngày đêm (màn "Mẻ Hàng Đêm" vẫn chiếu sáng ban ngày); thêm khi có chu kỳ.
+4. **Tia lửa ra món** (`factoryRender.onCraft` + shader `factoryJuice`): 7 hạt (thấp 4) to hơn (0,09 → 0,14), **giữ cỡ trên màn hình khi
+   máy quay lùi** (× khoảng cách / 12 m, ≤ 2,6), **vệt kéo theo vận tốc màn hình**, lõi nóng trắng (đọc được trên mái kem), chớp tròn to hơn
+   (0,55 → 0,85) + **vòng sóng mỏng** sát cổng ra. Không loé toàn khung; nhịp ≤ 4 / s / máy như cũ.
+
+### Số đo (Chrome headless, GPU thật Iris Xe, `__perf` 3 s, sim chạy; "trước" = GLB / models.json cũ + không atlas, CÙNG mã mới)
+Desktop 1366×768 bậc vừa — FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác:
+
+| Cảnh | Trước | Sau |
+|---|---|---|
+| Màn 3 (lời giải mẫu) | 59,3 · 11,0 (12,3) · 78 · 67 k | 59,5 · 11,0 (12,8) · 82 · 76 k |
+| Màn 8 | 56,6 · 11,1 (12,2) · 76 · 89 k | 52,9 · 11,9 (12,9) · 79 · 98 k |
+| Màn 13 | 58,1 · 10,8 (12,4) · 76 · 72 k | 55,3 · 11,9 (13,2) · 79 · 75 k |
+| Thế giới mở | 49,8 · 12,5 (17,6) · 77 · 554 k | 50,3 · 13,0 (15,0) · 80 · 559 k |
+
+Điện thoại ngang 844×390 DPR 2 bậc thấp: màn 8 60 · 4,23 (4,39) · 41 · 59 k → 60 · 4,29 (4,42) · 44 · 65 k; thế giới mở 55 · 7,47 (8,03)
+· 47 · 441 k → 54 · 7,07 (7,84) · 50 · 444 k.
+- Đo NỐI TIẾP (không xen kẽ), máy có agent khác chạy: chênh GPU +0,0…+1,0 ms trung vị, p95 +0,4…+0,8 (thế giới mở p95 lại thấp hơn) —
+  cùng dải nhiễu ±1 ms của các lượt trước. +3 lệnh vẽ (robot / cờ / đèn) ở mọi cảnh; tam giác +3…+9 k (băng Blender + máy dày hơn).
+  Ngân sách mid p95 ≤ 12 ms đã bị chạm ở CẢ hai cột (máy bận) — cần đo A/B xen kẽ lúc máy rảnh.
+- Tam giác LOD0 (LOD1): tay gắp 726 → 1 186 (192 → 215), tay xa 882 → 1 138 (219 → 233), bộ chia 745 → 1 329 (172 → 237), kho 741 → 1 249
+  (182 → 260), bến 958 → 1 258 (276 → 296); băng thẳng thủ tục ~50 → 212, cua ~180 → 300 (bản xa giữ 6 / 36).
+- File: `factory_machines.glb` 812 → 886 KB, `factory_infra.glb` 619 → 642 KB, `models.json` 127 → 132 KB, `factory_life.glb` 53 → 84 KB,
+  `tex/trim_atlas.webp` +172 KB.
+
+### Ảnh (`shots/`, trái trước / phải sau)
+`art2-desk-{lv3,lv3c,lv8,lv13,world,worldc,lv10spark}.jpg`, `art2-land-low-{lv8,world}.jpg` (điện thoại ngang, bậc thấp), tờ mẫu Blender
+`art2-blender-{lod0,close,close-working}.jpg` (close-working: tay gắp đang mang món = kẹp đóng, guồng bộ chia quay), atlas
+`art2-trim-atlas.jpg`, `art2-spark-zoom.jpg` (hai lúc ra món, CẢ HAI là mã mới — không có A/B tia lửa).
+
+### Test — `tests/world/factoryArt2.test.ts` (5) + cả bộ `tests/world/factory*.test.ts` + `hubFactoryGate` 308 / 308; tsc 0; eslint sạch
+Robot: BFS chỉ qua ô trống / không leo bậc / chỗ sửa phía Nam; neo cờ / đèn theo hướng bến; nhịp đèn ≤ 1 Hz, tia hàn ≤ 2,5 Hz, đổi mềm,
+giảm chuyển động đứng; bậc thấp giảm. `aBelt` thẳng / cua + `mirrorZ`. models.json lượt 5 (kênh cũ giữ, guồng, decal trim, neo đèn, giữ đạo
+cụ). GLB thật: băng Blender nằm gọn ô, mặt cao su y = 0,1; decal trim cờ TRIM; kẹp mở / đóng theo trạng thái; FactoryRender đổi / trả bản
+gần của họ băng.
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+`factory/factory_machines.glb`, `factory/factory_infra.glb`, `factory/models.json`, `factory/factory_life.glb`, `factory/tex/trim_atlas.webp` (mới).
+CDN chưa có `trim_atlas` → máy / băng vẫn vẽ như A1d (cờ `uTrimOn` = 0); chưa có GLB mới → băng thủ tục, không robot / cờ.
+
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --meshopt` (≈ 7 s laptop, giữ đạo cụ),
+`blender -b --factory-startup -P scripts/factory-life.py -- --root <repo> --export --meshopt`, `python scripts/factory-trim-atlas.py`.
+
+### Tự đánh giá / còn lại
+- ✓ Ở cận cảnh, năm loại công trình hậu cần giờ cùng ngôn ngữ với máy A1d (mái sáng, lõi tối, cơ cấu lộ, một màu chức năng); kho đọc là
+  kho (kệ kiện), bộ chia có guồng quay, tay gắp là robot vàng có kẹp to; băng có khung / mép / con lăn thật.
+- ✓ Một atlas vẽ tay cho cả máy + băng, 0 lệnh vẽ thêm; số hiệu / ký hiệu nguyên bản.
+- ~ Ở góc xây MẶC ĐỊNH (toàn đảo, máy 25–40 px) khác biệt nhỏ: vân trim mờ dần theo thiết kế, robot ~8 px. Tia lửa to hơn nhưng vẫn là đốm
+  nhỏ ở khoảng cách đó — chưa có A/B sạch (đo "trước" đã chạy mã mới).
+- ~ Ô "sọc cảnh báo" của atlas chưa dùng tự động (dải cảnh báo vẫn là decal cũ); ô "chống trượt" chưa gán.
+- ✗ Đèn ca đêm: không có chu kỳ ngày đêm. ✗ Chưa chụp điện thoại dọc, chưa đo bậc cao, chưa thấy tận mắt kẹp tay gắp trong game (màn
+  chụp không có tay gắp — chỉ tờ mẫu Blender + test), chưa chơi thử mù, chưa `npm run test:e2e`.
+
+## B4 — sà lan + tín hiệu + bài 22–24 (30/11/2026)
+
+Người dùng: "tiếp tục làm tiếp plan … factorio lên đỉnh cao theo đúng kế hoạch … factorio của ta còn đơn sơ, chưa thú vị". Làm phần
+"Còn lại" của B3: sà lan + khối tín hiệu (đề 19) và bài 22–24 (đề 15 hàng đợi, đề 19 Petri / kẹt, đề 23–24 điều độ heuristic ↔ bộ giải).
+Code mới: `lib/world/factory/{rs4,levels4}.ts`, `components/world/factory/{FactoryWater.tsx,factoryBargeRig.ts}`, `scripts/factory-water.py`;
+test mới `tests/world/factory{Rs4,Levels4,Barge}.test.ts`.
+
+### Bộ luật 4 (`rs4` — cờ trên bộ luật 2; bộ luật 1 / 2 / 3 + fixture vàng KHÔNG đổi)
+- `SimOptions.rs4` / `LevelSpec.rs4` → `sim.x4` (rs4.ts). Không cờ: loại 18–21 → `ruleset`. Pha rs4 chạy CUỐI tick (sau pha đoạn + rs3).
+- **Loại**: LUỒNG 18 (p0 = 0 hai chiều / 1 một chiều theo dir — như băng: ra chỉ theo dir, không vào ngược đầu), BẾN 19 (dir chỉ vào ô
+  đất; p0 = 0 bốc từ KHO / 1 dỡ bằng `sim.offer` vào bến nhận / kho / máy; p1 = rời bến: 0 khi đầy, k = sau k giây), ĐÈN 20 (p0 = 0 khối,
+  1 xích; có hướng), Ô SÀ LAN 21 (một ô luồng + một sà lan xuất phát ở đó; gỡ ô = gỡ sà lan, hàng vào `lost`). Mọi loại chỉ đặt trên ô
+  NƯỚC (`dry`); không gỡ ô có sà lan khác đang đứng / đi vào (`busy`). Vật tư: luồng 1, bến 6, đèn 3 / xích 4, sà lan 10.
+- **Sà lan**: chở 12, đi 1 ô / 10 tick (2 ô/s — gấp đôi băng nhưng theo chuyến), bốc / dỡ 1 món / 5 tick. Muốn sang ô kế phải GIỮ ô đó
+  trước (đang đi = giữ hai ô) → không bao giờ chồng nhau; hai sà lan đối đầu trên một làn thì kẹt vĩnh viễn.
+- **Khối + đèn có hướng**: khối = thành phần liên thông của ô luồng không phải đèn. Sà lan đi CÙNG hướng đèn chỉ vào ô đèn khi khối đầu
+  tiên sau đèn trống và chưa ai giữ (đèn khối), hoặc MỌI khối còn lại tới bến đích (đèn xích = đặt chỗ nguyên tuyến); giữ NGUYÊN TỬ rồi
+  mới vào; nhả khi rời khối. Đi ngược hướng đèn = rời khối, qua tự do; quay đầu qua ô đèn vào lại chính khối đang đứng không phải giành.
+- **Điều độ có sẵn (heuristic tham lam)**: bốc ↔ dỡ luân phiên; chọn bến đúng vai có (đường ngắn nhất + 10 × số sà lan khác đang nhắm bến
+  đó) nhỏ nhất; Dijkstra trên ô luồng (tôn trọng một chiều); chờ quá 40 tick thì chọn lại bến + đường có phạt ô / khối bận; đổi đường thì
+  nhả khoá khối không còn trên đường.
+- **KẸT** = vòng trong đồ thị chờ (A chờ ô / khối của B, B chờ A…) mà mọi sà lan trên vòng đứng ≥ 200 tick → `x4.stuck`, đếm tick kẹt.
+- Băm + ảnh chụp mang toàn bộ trạng thái sà lan (đường, khoá, hàng, tick xuất phát từng món cho P95), kể cả ảnh chụp ngay sau lệnh đổi
+  luồng (chưa dựng lại khối). Hàng trên sà lan tính trong `itemsInside` → kiểm được bảo toàn.
+- Khung Worker có `barges` (Float32Array: [số sà lan, kẹt, …mỗi sà lan id / ô đi / ô tới / t0 / số món / trạng thái / vai / tick chờ,
+  …mỗi đèn id / đỏ]); số liệu `stats.rs4` (chuyến, đã chở, đã dỡ, kẹt). `realtime/factory.mjs` sinh lại (`gen-realtime --check` khớp).
+
+### Bảng màn 22–24 (đảo mới "Vịnh Thuỷ Lộ"; chấm 1 cửa sổ 4 phút vì sà lan giao theo chuyến 12 kiện — cửa sổ 1 phút nhảy 24 ↔ 36)
+
+| # | Màn | Ý chính · khoảnh khắc "à ra thế" | Ba lời giải (số đo chạy lạnh, có test) | ★1 / ★2 / ★3 biến thể | Bài Sâu |
+|---|---|---|---|---|---|
+| 22 | **Chờ Đầy Hay Chạy Đúng Giờ?** | thông lượng = 12 ÷ chu kỳ (dự đoán 31/phút = bàn thử); **chờ đầy KHÔNG tăng thông lượng khi mỏ chậm, chỉ làm hàng nằm chờ** (Little L = λW) | thẳng + 1 sà lan rời sau 3 s: 24,3/phút · P95 32,5 s · C 51; vòng một chiều + 2 sà lan chờ đầy: 24 · 39,2 s · C 81; băng dọc mũi đất + 1 sà lan rời sau 5 s: 25 · 38,3 s · C 59 (băng 1 ô/s chậm hơn sà lan) | ≥ 22/phút / P95 ≤ 35 s (chỉ lời giải 1) / mỏ 48: 33 · 48 · 45 | mỏ 36: ≥ 35/phút và P95 ≤ 32 s với ≤ 2 sà lan (vòng 2 sà lan: 36 · 30 s) |
+| 23 | **Một Luồng, Hai Chiều** | dự đoán "hai sà lan, một làn, không đèn": **0 kiện/phút** (kẹt vòng chờ); đèn đặt đúng mà chỗ chờ nằm trên đường ra vẫn kẹt | đèn khối có hướng hai miệng eo + tách làn ở vịnh, 2 sà lan: 57,8 · C 77; vòng một chiều qua lối Bắc, 3 sà lan, không đèn: 60 · C 99; hai tuyến riêng (eo + lối Bắc), mỗi tuyến 1 sà lan: 57 · C 124 | ≥ 45 / ≥ 55 với C ≤ 90 (chỉ lời giải 1) / mỏ 90: 55 · 76 · 55 | bốn điều kiện Coffman: máy đọc bố cục phá điều kiện nào (đèn → giữ-và-chờ, một chiều → vòng chờ, tuyến riêng → dùng chung) + ≥ 45 |
+| 24 | **Đội Sà Lan Ba Đảo** | dự đoán "vòng chung A → chợ → B, 3 sà lan, điều độ tham lam": **24/phút** — heuristic dồn cả đội về mỏ gần, bến bốc trên luồng chính chặn đường; LP (simplex) cho trần 60 | hai tuyến hai chiều riêng 1 + 1: 51 · C 117; vòng một chiều riêng cho A (2 sà lan) + tuyến B: 60 · C 147; vòng A (1) + tuyến B (1): 51 · C 137 | ≥ 45 / ≥ 57 (chỉ lời giải 2) / mỏ B 48: 72 · 81 · 72 | giá bóng của sà lan ở n = 1 (bộ giải: 26,7 = một sà lan trên tuyến A vì B đã bão hoà) + bố cục 3 sà lan ≥ 58 |
+
+Mọi màn: đáp án dự đoán = bàn thử trên lõi; trạng thái đầu không đạt; chữ hai thứ tiếng (Codex chuốt tiếng Việt, Claude kiểm diff);
+kiểm bố cục chặn công cụ ngoài màn / sà lan có tham số / luật rời bến ngoài [0, 600] / lệnh khoá; ngủ = không ngủ trên lời giải.
+Thứ tự mở màn: 22 → 23 → 24 nối sau 21 (`ORDER`), bộ chọn màn thêm đảo "Vịnh Thuỷ Lộ · sà lan".
+
+### Độ thú vị / phản hồi
+- 22: hai lựa chọn rời bến cùng thông lượng nhưng P95 khác nhau thấy được (hàng chất trong kho bến lúc chờ đầy). Biến thể mùa cao điểm lật
+  ngược: lúc đó chỉ đội đông / vòng một chiều mới theo kịp.
+- 23: cú "à ra thế" là CẢNH KẸT — hai sà lan mũi chạm mũi, vòng đỏ nhịp 1,2 Hz dưới thân, đèn sà lan đỏ nhịp 1 Hz, tiếng "cộc" một lần;
+  thẻ công trình hiện "Kẹt!". Đèn có hướng sáng đỏ / xanh theo khối phía trước (đứng, không nháy).
+- 24: số "đạt x % trần LP" + nA / nB phân số in cạnh số đo; câu "vì sao" nói rõ heuristic dồn đội về mỏ gần.
+- Sự kiện / hiệu ứng dùng lại: `line-online` (lô hàng đầu tiên tới chợ qua bến dỡ), `milestone` (cộng sản lượng), `unlock` (công cụ
+  luồng / bến / đèn / sà lan lần đầu), âm `craftThunk` (cập bến nhẹ, kẹt mạnh).
+
+### Hiển thị (`FactoryWater.tsx`, chỉ dựng khi bản đồ có ô luồng; ~14 lệnh vẽ instancing)
+- Mặt luồng: dải nước sáng viền mép; luồng một chiều có chữ V cuộn theo hướng (2 ô/s như sà lan), hai chiều có vạch giữa đứt + gợn.
+- Phao viền luồng (thưa một ô một, nhấp nhô), bến (bảng vai vàng = bốc / ngọc = dỡ, cẩu chĩa về bờ), đèn khối / đèn xích (vành + chóp tím),
+  bến đậu sà lan.
+- Sà lan: nội suy theo tick (khung Worker), quay mũi êm, nhấp nhô / lắc nhẹ (biên nhỏ, giảm chuyển động → đứng yên), xếp tới 12 kiện trên
+  khoang theo số món, vệt sóng chữ V sau đuôi khi chạy, đèn ca-bin (đi = ngọc, đậu = vàng, chờ / kẹt = đỏ nhịp 1 Hz). Mọi nhịp ≤ 1,2 Hz.
+- Mẫu Blender `factory_water.glb` (`scripts/factory-water.py`, dựng bằng bộ dựng của factory-models.py — chạy nền, KHÔNG Blender MCP):
+  waterBarge, waterCrate, waterDock, waterSignal, waterChain, waterBuoy, waterMoor (+ LOD1). Chưa có GLB → hình thủ tục dự phòng.
+
+### Giao diện (tối thiểu — agent UI gộp)
+- `ui/toolMeta.ts`: 7 công cụ (Luồng, Luồng 1 chiều, Bến bốc, Bến dỡ, Đèn khối, Đèn xích, Sà lan).
+- `FactoryUi.tsx`: 2 nhóm hotbar ("Sà lan", "Tín hiệu"); thẻ công trình cho bến / đèn / sà lan / luồng (bến bốc có 4 chip luật rời bến:
+  Đầy · 3 s · 5 s · 10 s); phím C trên bến bốc đổi luật. `factoryState.ts`: tên giới hạn + lỗi `dry` / `busy`.
+- `FactoryScene.tsx`: chỉ thêm `<FactoryWater />` sau `<FactoryLife />` (không đụng phần nhãn).
+- Hướng dẫn (`tutorial.ts`): `t-water` (chọn nhóm → đặt luồng / bến → đặt sà lan → C đổi luật rời bến), `t-signal` (đèn có hướng →
+  đèn xích giữ cả tuyến).
+- Bến tự quay mặt vào kho / bến nhận trên bờ khi hướng đang chọn không trúng (`factoryState.placeAt`, báo một dòng).
+- `scripts/ui-overflow-audit.mjs`: thêm trạng thái `l22 l23 l24 dock signal barge water unlock4`.
+
+### Test
+- `factoryRs4` 9 (cờ luật / `dry`, chu kỳ = công thức, luật rời bến, kẹt đối đầu, đèn có hướng + tách làn không kẹt / bỏ đèn kẹt, đèn xích
+  giữ ≥ 2 khối, ngủ = không ngủ + ảnh chụp giữa chừng kể cả lúc lớp luồng bẩn, bảo toàn + gỡ ô sà lan, `busy`), `factoryLevels4` 8 (danh
+  mục, đầu không đạt, bàn thử = đáp án, 9 lời giải đúng số đo, ★2 loại ≥ 1, biến thể viable + khác nhau, bài Sâu đạt / trượt, chặn lách,
+  ngủ = không ngủ), `factoryBarge` 5 (khung thật từ lõi, nội suy, hướng mũi, nhịp đèn ≤ 1 Hz + giảm chuyển động, kiện / phao / đèn).
+- Cả bộ `tests/world/factory*.test.ts` + `hubFactoryGate` 330 / 330 (fixture vàng rs1–rs3 giữ nguyên; sửa 2 test danh mục cũ vì ORDER dài
+  thêm 3 màn); tsc 0; eslint sạch; `gen-realtime --check` khớp (gói realtime thêm `rs4`, `levels4`).
+- Dò tràn (`ui-overflow-audit`, vi + en × 1366×768 · 1920×1080 · 390×844 · 844×390 × 8 trạng thái mới): **0 lỗi**; "có chủ ý" là mục tiêu
+  rút gọn (clamp) + nhãn hotbar tiếng Anh dài → đã rút ("Load", "Unload", "Signal", "Chain").
+
+### Ảnh (`shots/b4-*.jpg`, Chrome headless GPU thật, bố cục dựng bằng lệnh `issue` của chính game)
+`b4-22-desk` / `b4-22-close` (sà lan rẽ vào bến dỡ, vệt sóng, phao, cẩu bến) · `b4-22-phone` (844×390) · `b4-23-jam` / `b4-23-jam-close`
+(hai sà lan mũi chạm mũi giữa eo, vòng đỏ) · `b4-23-signals-close` (đèn hai miệng eo đỏ khi eo có sà lan) · `b4-23-phone-signal` (thẻ đèn
+khối, 844×390) · `b4-24-desk` (vòng A + tuyến B + đảo nhỏ) · `b4-24-portrait` (390×844) · `b4-24-phone-en` · `b4-dock-card` · `b4-map-desk`
+(bộ chọn màn: đảo "Vịnh Thuỷ Lộ", 3 màn khoá tới khi qua 21).
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+`factory/factory_water.glb` (122 KiB sau meshopt; 7 mẫu + LOD1: sà lan 747 / 1 700 tam giác, bến 944, đèn 414, đèn xích 444, kiện 72,
+phao 73, bến đậu 240). Chưa có trên CDN → cảnh dùng hình thủ tục dự phòng (vẫn chơi được).
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-water.py -- --root <repo> --export --meshopt` (≈ 5 s laptop).
+
+### Tự đánh giá / còn lại
+- ✓ Lõi đường thuỷ tất định, có băm / ảnh chụp / ngủ = không ngủ; ba màn có cú "à ra thế" đo được trên lõi thật (chờ đầy không tăng thông
+  lượng; hai sà lan một làn = 0; ba sà lan điều độ tham lam = 24 / 60).
+- ✓ Kẹt nhìn thấy được ngay trong cảnh (mũi chạm mũi + vòng đỏ); đèn đọc được từ máy quay cao (quả đèn trên đỉnh cột).
+- ~ Vách đá ở màn 23 hiện là bệ đất thấp có đạo cụ (bộ vẽ địa hình coi ô "đá" như bệ) — đọc được là chướng ngại nhưng chưa ra "vách".
+- ~ Tờ mẫu Blender (`--render`) lỗi ở bước ghép ô ảnh (Blender 5.2) và xếp các mẫu chồng nhau — mẫu mới chỉ kiểm trong game.
+- ~ Thẻ hướng dẫn (Coach) che thẻ công trình ở điện thoại ngang; chip "Dự đoán trước khi chấm" bị chip "Hướng: …" đè ở bảng mục tiêu —
+  phần của agent UI (có ở mọi màn, không do B4).
+- ✗ Chưa chơi thử mù (lớp 10 / SV), chưa chơi tay bằng chuột / chạm (ảnh dựng bằng lệnh `issue`), chưa đo GPU (`__perf`) với nhiều sà lan,
+  chưa `npm run test:e2e`. Bài Sâu màn 24 chưa có "seed kín" (đề 24 gốc: bot / RL trên seed giữ kín — đợt sau, dùng `api/env.ts`).
+- Việc sau: đèn xích kiểu Factorio (giữ tới khối sau đèn khối kế tiếp), bến ngoài luồng chính (nhánh tránh), thời khoá biểu tuyệt đối,
+  sà lan trong AOI co-op + blueprint `BP_KINDS`, nhiều loại hàng / sà lan chở lưu chất.

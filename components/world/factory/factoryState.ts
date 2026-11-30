@@ -591,6 +591,14 @@ const TOOL_NAME: Record<ToolKey, [string, string]> = {
   dryHot: ["buồng sấy", "heat dryers"],
   burner: ["lò đốt mảnh", "shard burners"],
   recycle: ["máy tái chế", "recyclers"],
+  // B4 · bộ luật 4
+  lane: ["ô luồng", "lane tiles"],
+  oneway: ["ô luồng một chiều", "one-way lane tiles"],
+  dockLoad: ["bến bốc", "loading docks"],
+  dockUnload: ["bến dỡ", "unloading docks"],
+  signal: ["đèn khối", "block signals"],
+  chain: ["đèn xích", "chain signals"],
+  barge: ["sà lan", "barges"],
 };
 /** lý do từ chối của lõi → một câu (đặt tại điểm lỗi) */
 export function errText(err: string, tool?: ToolKey): string {
@@ -619,6 +627,11 @@ export function errText(err: string, tool?: ToolKey): string {
       return T("Miệng hầm / cầu không xoay được. Gỡ cả cặp rồi đặt lại.", "Tunnel / bridge mouths can't be rotated — remove the pair and rebuild");
     case "bounds":
       return T("Ra ngoài bản đồ", "Off the map");
+    // ── bộ luật 4 (đường thuỷ) ──
+    case "dry":
+      return T("Luồng, bến, đèn và sà lan chỉ đặt trên nước", "Lanes, docks, signals and barges go on water only");
+    case "busy":
+      return T("Sà lan đang ở ô này — đợi nó đi qua rồi gỡ", "A barge is on this tile — wait for it to pass, then remove");
     // ── co-op (máy chủ phòng) ──
     case "stale":
       return T("Bạn cùng phòng đã sửa chỗ này — không thể hoàn tác", "A teammate changed this since — can't undo");
@@ -1298,6 +1311,22 @@ export function placeAt(x: number, y: number) {
     if (od !== null) {
       cmd.dir = od;
       qolToast(T("Đã tự xoay theo hướng băng đưa hàng vào", "Turned to take the belt feeding this tile"), { key: "factory-orient", ms: 2000 });
+    }
+    // B4: bến sà lan quay mặt vào ô bờ có kho (bốc) / bến nhận hoặc kho (dỡ) — hướng đang chọn không trúng thì tự xoay
+    if (cmd.kind === KIND.DOCK) {
+      const ok = (d: number) => {
+        const nx = x + [1, 0, -1, 0][d];
+        const ny = y + [0, 1, 0, -1][d];
+        const e = nx < 0 || ny < 0 || nx >= live.W || ny >= live.H ? undefined : live.grid.get(ny * live.W + nx);
+        return !!e && (e.kind === KIND.CHEST || ((cmd.p0 ?? 0) === 1 && (e.kind === KIND.SINK || e.kind === KIND.MACHINE)));
+      };
+      if (!ok(cmd.dir)) {
+        const d = [0, 1, 2, 3].find(ok);
+        if (d !== undefined) {
+          cmd.dir = d as Dir;
+          qolToast(T("Bến đã tự quay mặt vào kho / bến nhận trên bờ", "Dock turned to face the store / receiver on shore"), { key: "factory-orient", ms: 2000 });
+        }
+      }
     }
   }
   // đặt bộ chia / tay / máy lên ô BĂNG của mình = thay (gỡ băng + đặt, một bước hoàn tác) — như băng đè băng (chơi thử A)

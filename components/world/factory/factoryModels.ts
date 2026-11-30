@@ -55,7 +55,7 @@ export const MAX_PARTS = 8;
 /** số kênh animation tối đa mỗi mẫu (aAnim là vec4) */
 export const MAX_SLOTS = 4;
 /** A1d: EMIT = tự phát sáng theo màu đỉnh (lửa trong lò, kính nóng) — không theo trạng thái, ẩn / hiện bằng kênh scale */
-export const FLAG = { PAINT: 0, GLOW: 1, DECAL: 2, LEAF: 3, EMIT: 4 } as const;
+export const FLAG = { PAINT: 0, GLOW: 1, DECAL: 2, LEAF: 3, EMIT: 4, TRIM: 5 } as const;
 /** decal nằm sát mặt sơn: đẩy ra theo pháp tuyến (thay polygonOffset — cùng một vật liệu với thân) */
 const DECAL_LIFT = 0.004;
 
@@ -275,14 +275,14 @@ function emit(acc: Acc, geo: THREE.BufferGeometry, m: THREE.Matrix4, part: numbe
     _p.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m);
     if (N) _n.set(N.getX(i), N.getY(i), N.getZ(i)).applyMatrix3(_m3).normalize();
     else _n.set(0, 1, 0);
-    if (flag === FLAG.DECAL) _p.addScaledVector(_n, DECAL_LIFT);
+    if (flag === FLAG.DECAL || flag === FLAG.TRIM) _p.addScaledVector(_n, DECAL_LIFT);
     acc.pos.push(_p.x, _p.y, _p.z);
     acc.nor.push(_n.x, _n.y, _n.z);
     const r = C ? roleIndex(C.itemSize > 3 ? C.getW(i) : 1, roles) : 0;
     acc.col.push(C ? C.getX(i) : 1, C ? C.getY(i) : 1, C ? C.getZ(i) : 1);
     acc.role.push(r);
     acc.meta.push(part, flagOf ? flagOf(r) : flag);
-    if (U && (flag === FLAG.DECAL || flag === FLAG.LEAF)) acc.uv.push(U.getX(i), U.getY(i));
+    if (U && (flag === FLAG.DECAL || flag === FLAG.LEAF || flag === FLAG.TRIM)) acc.uv.push(U.getX(i), U.getY(i));
     else acc.uv.push(-1, -1);
   }
   const I = geo.index;
@@ -310,6 +310,8 @@ const leafFlag = (kind: string | undefined, mat: string | undefined) => {
   const k = kind ?? "";
   const m = mat ?? "";
   if (k === "emit" || m.includes("emit")) return FLAG.EMIT;
+  // art lượt 2: decal số hiệu / ký hiệu từ atlas trim (vật liệu decal_trim — xét TRƯỚC "decal")
+  if (k === "tdecal" || m.includes("trim")) return FLAG.TRIM;
   if (k === "glow" || m.includes("glow")) return FLAG.GLOW;
   if (k === "decal" || m.includes("decal")) return FLAG.DECAL;
   if (k === "leaf" || m.includes("leaf")) return FLAG.LEAF;
@@ -533,10 +535,112 @@ export const MODEL_OF: Record<string, string[]> = {
   oreShell: ["oreShell"],
 };
 
+// ───────────── băng tải Blender (art lượt 2) ─────────────
+
+/** bề rộng mặt cao su (khớp factoryGeo.RUBBER_W và BELT_W của scripts/factory-models.py) */
+export const BELT_RUBBER_W = 0.76;
+export interface BeltGeos {
+  s: THREE.BufferGeometry;
+  l: THREE.BufferGeometry;
+  r: THREE.BufferGeometry;
+}
+
+/**
+ * aBelt của một điểm trên mặt cao su (toạ độ ô, three) — y hệt factoryGeo: thẳng u = x + 0,5; cua (rẽ phải, tâm (−0,5; +0,5))
+ * u = 10 + góc / (π/2); v = vị trí ngang 0…1.
+ */
+export function beltUv(curve: boolean, x: number, z: number): [number, number] {
+  if (!curve) return [x + 0.5, (z + BELT_RUBBER_W / 2) / BELT_RUBBER_W];
+  const dx = x + 0.5;
+  const dz = 0.5 - z;
+  return [10 + Math.atan2(dx, dz) / (Math.PI / 2), (Math.hypot(dx, dz) - (0.5 - BELT_RUBBER_W / 2)) / BELT_RUBBER_W];
+}
+
+/** gộp lưới của mẫu băng `id` (thân + lá `_belt`) về toạ độ gốc mẫu: position, normal, color (RGB), aBelt (−1 = khung) */
+export function extractBelt(scene: THREE.Object3D, id: string, curve: boolean): THREE.BufferGeometry | null {
+  const root = scene.getObjectByName(id);
+  if (!root) return null;
+  scene.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const bu: number[] = [];
+  const idx: number[] = [];
+  const m = new THREE.Matrix4();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    m.multiplyMatrices(inv, mesh.matrixWorld);
+    _m3.getNormalMatrix(m);
+    const g = mesh.geometry;
+    const P = g.getAttribute("position") as THREE.BufferAttribute;
+    const N = g.getAttribute("normal") as THREE.BufferAttribute | undefined;
+    const C = g.getAttribute("color") as THREE.BufferAttribute | undefined;
+    const rubber = mesh.name.endsWith("_belt");
+    const base = pos.length / 3;
+    for (let i = 0; i < P.count; i++) {
+      _p.set(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m);
+      if (N) _n.set(N.getX(i), N.getY(i), N.getZ(i)).applyMatrix3(_m3).normalize();
+      else _n.set(0, 1, 0);
+      pos.push(_p.x, _p.y, _p.z);
+      nor.push(_n.x, _n.y, _n.z);
+      col.push(C ? C.getX(i) : 1, C ? C.getY(i) : 1, C ? C.getZ(i) : 1);
+      if (rubber) bu.push(...beltUv(curve, _p.x, _p.z));
+      else bu.push(-1, 0);
+    }
+    const I = g.index;
+    const n = I ? I.count : P.count;
+    for (let k = 0; k < n; k++) idx.push(base + (I ? I.getX(k) : k));
+  });
+  if (!pos.length) return null;
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  out.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute("aBelt", new THREE.Float32BufferAttribute(bu, 2));
+  out.setIndex(idx);
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** lật trục z (cua phải → cua trái): đổi dấu z của vị trí + pháp tuyến, đảo thứ tự tam giác; aBelt giữ nguyên (cùng tham số dọc cung) */
+export function mirrorZ(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = g.clone();
+  const p = out.getAttribute("position") as THREE.BufferAttribute;
+  const n = out.getAttribute("normal") as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    p.setZ(i, -p.getZ(i));
+    n.setZ(i, -n.getZ(i));
+  }
+  const a = out.index!.array as Uint16Array | Uint32Array;
+  for (let k = 0; k < a.length; k += 3) {
+    const t = a[k + 1];
+    a[k + 1] = a[k + 2];
+    a[k + 2] = t;
+  }
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** bộ băng từ các cây GLB (null nếu thiếu mẫu) */
+export function extractBelts(scenes: THREE.Object3D[]): BeltGeos | null {
+  const find = (id: string) => scenes.find((sc) => sc.getObjectByName(id));
+  const ss = find("beltStraight");
+  const sc = find("beltCurve");
+  if (!ss || !sc) return null;
+  const st = extractBelt(ss, "beltStraight", false);
+  const r = extractBelt(sc, "beltCurve", true);
+  if (!st || !r) return null;
+  return { s: st, r, l: mirrorZ(r) };
+}
+
 export interface ModelSet {
   man: Manifest;
   fams: Record<string, FactoryModel>;
   island: string;
+  /** art lượt 2: băng tải Blender (bản gần) — thẳng / cua trái / cua phải; thiếu → giữ hình thủ tục factoryGeo */
+  belts?: BeltGeos | null;
 }
 
 /** dựng bộ họ hình từ các cây GLB đã nạp (thuần — test được) */
@@ -554,7 +658,12 @@ export function buildModelSet(man: Manifest, scenes: THREE.Object3D[], island = 
       console.warn("[factory] bỏ mẫu", fam, e);
     }
   }
-  const set = { man, fams, island: ISLAND_BASE };
+  const set: ModelSet = { man, fams, island: ISLAND_BASE, belts: null };
+  try {
+    set.belts = extractBelts(scenes);
+  } catch (e) {
+    console.warn("[factory] bỏ băng Blender", e);
+  }
   if (island !== ISLAND_BASE) setIsland(set, island);
   return set;
 }
@@ -585,10 +694,56 @@ export const modelU = {
    */
   uPanel: { value: null as THREE.Texture | null },
   uPanelK: { value: 0 },
+  /**
+   * art lượt 2: atlas trim vẽ tay (Codex) `tex/trim_atlas.webp` 4×4 ô 256²: hàng 0 = kim loại sơn mòn mép · thép trần chải · lưới thép
+   * sàn · thép chống trượt; hàng 1 = cao su băng · sọc cảnh báo; hàng 2–3 = decal số hiệu / ký hiệu (cờ TRIM, qua UV). Ô vân chiếu phẳng
+   * theo pháp tuyến (như tấm ốp) và chọn theo vai trò + màu đỉnh: sơn (panel / housing / màu nhấn) → sơn mòn; thép xám → thép chải;
+   * thép tối mặt ngửa (bệ, sàn máy) → lưới thép; tối mặt đứng → thép chải nhạt. 0 lệnh vẽ, 0 UV mới; mờ dần theo cỡ điểm ảnh.
+   */
+  uTrim: { value: null as THREE.Texture | null },
+  uTrimOn: { value: 0 },
+  uTrimK: { value: 0 },
 };
 export const GRAIN_K = 0.14;
 /** độ đậm texture tấm ốp (A1d) */
 export const PANEL_K = 0.55;
+/** độ đậm vân trim (art lượt 2) — khi có trim thì tấm ốp A1d giảm còn TRIM_PANEL_K để không chồng hai lớp vân */
+export const TRIM_K = 0.75;
+export const TRIM_PANEL_K = 0.2;
+
+/**
+ * Chọn + đọc ô vân của atlas trim (4×4, ô 256²): trả hệ số nhân màu (quanh 1). textureGrad theo toạ độ CHƯA fract → mipmap đúng, không
+ * đường nối ở mép ô lát; lùi 1,5 % mép ô (tránh lấn ô bên ở mip thấp); mờ về 1 khi một ô lát < ~24 điểm ảnh (xa: không lấp lánh, không
+ * đổi màu). Ô: 0 sơn mòn · 1 thép chải · 2 lưới thép · 3 chống trượt.
+ */
+export const TRIM_GLSL = /* glsl */ `
+vec3 facTrimCell(vec2 p, float cell) {
+  vec2 c = vec2(mod(cell, 4.0), floor(cell / 4.0));
+  vec2 f = clamp(fract(p), 0.015, 0.985);
+  vec2 dx = dFdx(p) * 0.25;
+  vec2 dy = dFdy(p) * 0.25;
+  return textureGrad(uTrim, (c + f) * 0.25, dx, dy).rgb;
+}
+float facTrim(vec2 p, vec3 col, float role, float up) {
+  if (uTrimOn < 0.5) return 1.0;
+  float fw = max(length(fwidth(p)), 1e-5);
+  float near = 1.0 - smoothstep(0.035, 0.09, fw);
+  if (near <= 0.0) return 1.0;
+  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+  int ri = int(role + 0.5);
+  float cell = -1.0;
+  float k = uTrimK;
+  if (ri == 1 || ri == 2) cell = 0.0;
+  else if (ri == 0) {
+    if (sat > 0.12) cell = 0.0;
+    else if (lum < 0.09) { cell = up > 0.7 ? 2.0 : 1.0; k *= up > 0.7 ? 1.0 : 0.6; }
+    else cell = 1.0;
+  }
+  if (cell < 0.0) return 1.0;
+  float t = dot(facTrimCell(p * (cell == 2.0 ? 1.4 : 1.0), cell), vec3(0.3333));
+  return mix(1.0, max(0.15, 1.0 + (t - 0.5) * 2.0 * k), near);
+}`;
 
 const VERT_PARS = /* glsl */ `
 uniform vec3 uRP[${MAX_PARTS}];
@@ -601,6 +756,7 @@ varying vec2 vFac;
 varying vec2 vUv2;
 varying vec3 vStat;
 varying vec2 vGrain;
+varying float vUp;
 vec3 facQ(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 vec3 facRot(vec3 v, int ax, float c, float s) {
   if (ax == 0) return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
@@ -669,6 +825,7 @@ transformed = facP;
 {
   vec3 an = abs(objectNormal);
   vGrain = (an.y > max(an.x, an.z) ? facP.xz : an.x > an.z ? facP.zy : facP.xy) * 1.6;
+  vUp = objectNormal.y;
 }`,
       );
     sh.fragmentShader = sh.fragmentShader
@@ -685,16 +842,27 @@ uniform sampler2D uPanel;
 uniform float uPanelK;
 uniform float uGlow;
 uniform float uEmit;
+uniform sampler2D uTrim;
+uniform float uTrimOn;
+uniform float uTrimK;
 varying vec2 vFac;
 varying vec2 vUv2;
 varying vec3 vStat;
-varying vec2 vGrain;`,
+varying vec2 vGrain;
+varying float vUp;
+${TRIM_GLSL}`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
 float facFl = vFac.y;
-if (facFl > 3.5) {
+if (facFl > 4.5) {
+  // decal số hiệu / ký hiệu (atlas trim, alpha cắt)
+  if (uTrimOn < 0.5) discard;
+  vec4 d = texture2D(uTrim, vUv2);
+  if (d.a < 0.5) discard;
+  diffuseColor.rgb = d.rgb;
+} else if (facFl > 3.5) {
   // lửa / kính nóng: tối phần khuếch tán, ánh sáng đến từ phát xạ
   diffuseColor.rgb *= 0.35;
 } else if (facFl > 1.5) {
@@ -710,6 +878,7 @@ if (facFl > 3.5) {
   if (uGrainK > 0.0) diffuseColor.rgb *= 1.0 + (texture2D(uGrain, vGrain).r - 0.5) * uGrainK;
   // tấm ốp: ô 1,1 m (vGrain = toạ độ phẳng × 1,6)
   if (uPanelK > 0.0) diffuseColor.rgb *= 1.0 + (texture2D(uPanel, vGrain * 0.5625).r - 0.5) * uPanelK;
+  if (uTrimK > 0.0) diffuseColor.rgb *= facTrim(vGrain * 0.5625, diffuseColor.rgb, vRole, vUp);
 }`,
       )
       .replace(
@@ -719,9 +888,9 @@ if (facFl > 0.5 && facFl < 1.5) totalEmissiveRadiance += vStat * uGlow;
 if (facFl > 3.5) totalEmissiveRadiance += vColor.rgb * uEmit;`,
       );
     // toon lai: dải specular + viền theo vai trò (sơn lì / gốm bóng / gỗ, đá nhám), decal như sơn, lá nhám; tiêu điểm theo bản sao
-    hybridToon(sh, { pbr: "facFl > 3.5 ? vec2(1.0, 0.0) : facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
+    hybridToon(sh, { pbr: "facFl > 4.5 ? vec2(0.6, 0.25) : facFl > 3.5 ? vec2(1.0, 0.0) : facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
   };
-  m.customProgramCacheKey = () => "factory-model-v4";
+  m.customProgramCacheKey = () => "factory-model-v5";
   return m;
 }
 
@@ -799,7 +968,16 @@ function loadTextures(man: Manifest) {
   get("panel_detail", false, (tx) => {
     tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
     modelU.uPanel.value = tx;
-    modelU.uPanelK.value = PANEL_K;
+    modelU.uPanelK.value = modelU.uTrimOn.value > 0.5 ? TRIM_PANEL_K : PANEL_K;
+  });
+  get("trim_atlas", true, (tx) => {
+    // ô lát đọc bằng textureGrad + fract trong shader → ClampToEdge (không lặp ngoài atlas)
+    tx.wrapS = tx.wrapT = THREE.ClampToEdgeWrapping;
+    modelU.uTrim.value = tx;
+    modelU.uTrimOn.value = 1;
+    modelU.uTrimK.value = TRIM_K;
+    if (modelU.uPanel.value) modelU.uPanelK.value = TRIM_PANEL_K;
+    trimTex.value = tx;
   });
 }
 
@@ -827,6 +1005,9 @@ export function loadFactoryModels(): Promise<ModelSet> {
   }
   return pending;
 }
+
+/** atlas trim (art lượt 2) dùng chung cho vật liệu băng (factoryGeo.beltMaterial) — null khi chưa nạp */
+export const trimTex = { value: null as THREE.Texture | null };
 
 /** mẫu đã nạp xong (đọc trong useFrame — bóng ma xây) */
 export const factoryModels = { set: null as ModelSet | null, enabled: true };

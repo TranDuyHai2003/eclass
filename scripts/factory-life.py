@@ -6,6 +6,9 @@ alpha = vai trò) — cùng quy ước: 1 ô = 1 đơn vị, +X = hướng "trư
   lifeDrone  — drone chở kiện: thân lõi tối + mái kem, dải ngọc, 4 tay + bầu mô-tơ + vòng bảo vệ vàng, kiện gỗ treo bằng 2 dây.
                Gốc = tâm thân. Cánh quạt KHÔNG gắn ở đây (renderer quay riêng `lifeRotor` ở 4 đầu tay, xem ROTOR_AT).
   lifeRotor  — cánh quạt hai lá (gốc = trục), quay quanh trục đứng.
+  lifeWorker — (art lượt 2) robot bảo trì nhỏ đi tuần giữa các máy, dừng "sửa" (FactoryLife: đi theo ô trống, nhún, tia hàn).
+  lifePennant — (art lượt 2) cột + cờ đuôi nheo trên chân cổng bến (vẫy theo gió trong vertex shader).
+  lifeBeacon — (art lượt 2) chụp kính đèn hiệu trên bến (màu HDR, nhịp chậm ≤ 1 Hz; giảm chuyển động: sáng đứng).
   lifeGull   — chim biển: thân trắng, cánh xám đầu cánh than; sải cánh theo trục Y (Blender) — renderer vỗ cánh trong vertex
                shader theo khoảng cách tới trục thân (|z| sau khi xuất Y-up).
 
@@ -91,6 +94,66 @@ def build_gull(m):
         outer = [(0.03, s * 0.17), (-0.02, s * 0.3), (-0.05, s * 0.3), (-0.05, s * 0.17)]
         b.prism(inner, 0.0, 0.012, "steelLt", bevel=0.0)
         b.prism(outer, 0.0, 0.01, "dark", bevel=0.0)
+
+
+# ───────────────────────── art lượt 2: robot công nhân, cờ gió, đèn hiệu bến ─────────────────────────
+@life("lifeWorker", (0.24, 0.2, 0.34), (720, 160), "Robot Công Nhân")
+def build_worker(m):
+    """robot bảo trì nhỏ: xích tối hai bên + bánh thép, thân lõi tối + vỏ kem mái phẳng + dải vàng tín hiệu (nhóm hậu cần), cổ thép,
+    đầu cảm biến kem có kính đen + hai mắt ngọc, tay cầm cờ lê vàng ở bên +Y (phía trước = +X), ăng-ten đầu hồng. Gốc = mặt đất."""
+    b = m.part()
+    for s in (-1, 1):
+        b.box((0.17, 0.045, 0.055), (0, s * 0.062, 0.032), "rubber", bevel=0.018, bev="all")
+        for x in (-0.06, 0.06):
+            b.cyl(0.024, 0.024, 0.05, (x, s * 0.062, 0.03), "steel", segs=8, axis="y", bevel=0.0, detail=True)
+    b.box((0.13, 0.1, 0.08), (0, 0, 0.1), "bay", bevel=0.016)
+    b.box((0.15, 0.13, 0.05), (0, 0, 0.16), "roof", bevel=0.016, taper=(0.9, 0.88))
+    b.box((0.152, 0.03, 0.012), (0, 0, 0.183), "acLogi", bevel=0.0, bev="none")
+    b.box((0.012, 0.07, 0.04), (0.074, 0, 0.12), "acLogi", bevel=0.0, bev="none", detail=True)
+    b.cyl(0.016, 0.016, 0.05, (0, 0, 0.21), "steel", segs=8, bevel=0.0)
+    b.box((0.085, 0.1, 0.06), (0.01, 0, 0.26), "roof", bevel=0.018)
+    b.box((0.012, 0.08, 0.03), (0.054, 0, 0.262), "void", bevel=0.0, bev="none")
+    for s in (-1, 1):
+        b.cyl(0.009, 0.009, 0.006, (0.061, s * 0.02, 0.262), "acCyan", segs=8, axis="x", bevel=0.0)
+    b.cyl(0.004, 0.004, 0.07, (-0.02, -0.035, 0.32), "dark", segs=4, bevel=0.0, detail=True)
+    b.cyl(0.011, 0.011, 0.012, (-0.02, -0.035, 0.356), "acRose", segs=6, bevel=0.0, detail=True)
+    # tay: vai tối + cẳng thép + cờ lê vàng
+    b.cyl(0.022, 0.022, 0.03, (0.02, 0.078, 0.15), "bay", segs=8, axis="y", bevel=0.0)
+    b.sweep([(0.02, 0.085, 0.15), (0.09, 0.09, 0.12), (0.13, 0.09, 0.1)], circ(0.011, 6), "steelLt", side=(0, 0, 1), rnd=True)
+    b.box((0.05, 0.016, 0.016), (0.15, 0.09, 0.098), "acLogi", bevel=0.0, bev="none")
+    b.box((0.016, 0.03, 0.03), (0.177, 0.09, 0.098), "acLogi", bevel=0.0, bev="none", detail=True)
+
+
+@life("lifePennant", (0.32, 0.02, 0.44), (160, 60), "Cờ Gió Bến")
+def build_pennant(m):
+    """cột cờ mảnh + lá cờ đuôi nheo hồng san hô có dải kem (lưới 8 × 2 hai mặt — FactoryLife vẫy theo gió trong vertex shader theo
+    khoảng cách tới cột). Gốc = chân cột (đặt lên chụp đèn hiệu của bến)."""
+    b = m.part()
+    b.cyl(0.011, 0.009, 0.44, (0, 0, 0.22), "steel", segs=6, bevel=0.0)
+    b.cyl(0.018, 0.018, 0.02, (0, 0, 0.445), "acRose", segs=6, bevel=0.0)
+    nx, nz = 8, 2
+    x0, x1, z0, z1 = 0.012, 0.3, 0.27, 0.42
+    for i in range(nx):
+        for j in range(nz):
+            ua, ub = i / nx, (i + 1) / nx
+            va, vb = j / nz, (j + 1) / nz
+
+            def pt(u, v):
+                # đuôi nheo: mép dưới / trên thu về giữa ở cuối cờ
+                zc = (z0 + z1) / 2
+                hh = (z1 - z0) / 2 * (1 - 0.55 * u)
+                return (x0 + (x1 - x0) * u, 0.0, zc + (v * 2 - 1) * hh)
+            key = "roof" if abs(ua - 0.4) < 0.07 else "acRose"  # một dải kem dọc giữa cờ
+            q = [pt(ua, va), pt(ub, va), pt(ub, vb), pt(ua, vb)]
+            b.quad(q, key)
+            b.quad([(x, -0.002, z) for x, _, z in reversed(q)], key)  # mặt sau (lệch 2 mm — không bị gộp đỉnh)
+
+
+@life("lifeBeacon", (0.1, 0.1, 0.07), (90, 40), "Đèn Hiệu Bến")
+def build_beacon(m):
+    """chụp đèn hiệu (chỉ phần kính — FactoryLife tô màu HDR, nhịp chậm ≤ 1 Hz); đế nằm trong mẫu bến"""
+    b = m.part()
+    b.lathe([(0.042, 0.0), (0.042, 0.03), (0.036, 0.05), (0.02, 0.064), (0.0, 0.068)], (0, 0, 0), "white", segs=10, cap_bot=True)
 
 
 def export_life(res):

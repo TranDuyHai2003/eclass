@@ -100,7 +100,7 @@ Use one white `fk_paint` material with linear `COLOR_0.rgb` = palette × baked A
 | Crop stage | 300 |
 | Tree LOD0 | 2,500, with an authored LOD1 |
 
-The F0 prototype manifest contains over-budget assets, including `fk_house` (8,092 tris) and `cr_tomato_5` (2,016). Simplify tile profiles, fruit, and repeated leaf geometry before using those meshes at production density.
+F0.1 brought the kit inside budget: `fk_house` 5,948 tris, every crop stage ≤ 300 (single-sided crop leaves drawn with a double-sided bed material, 20-face fruit), and authored tree LOD1 (`fk_tree_*_l1`, 876 tris) for hill trees. Each face also carries a surface kind in TEXCOORD_0.x ((kind + 0.5) / 16) that the game uses for painted detail textures (`farmDetail.ts`).
 
 ## 3. Three.js r187 pipeline
 
