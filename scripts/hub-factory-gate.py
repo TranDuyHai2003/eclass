@@ -38,7 +38,9 @@ Màu: mỗi mặt mang màu bảng màu × AO nướng (Cycles GPU) trong COLOR_
 Xưởng trong: Cycles nướng ánh sáng (đèn trần, cửa sổ mái, cửa cuối xưởng, trời lọt qua cửa) vào COLOR_0 (÷ BAKE_GAIN).
 
 Chạy (server 99): blender -b --factory-startup -P scripts/hub-factory-gate.py -- --out <thư mục> [--samples 160]
-Sau đó: node scripts/glb-meshopt.mjs <out>/hub_factory_gate.glb --lit
+Sau đó (gỡ z-fighting rồi mới nén — mặt chồng phẳng của khối ghép, xem docs/ai-reviews/scenes-beauty/ZFIGHT.md):
+  node scripts/glb-zfight-fix.mjs <out>/hub_factory_gate.glb <out>/hub_factory_gate.glb
+  node scripts/glb-meshopt.mjs <out>/hub_factory_gate.glb --lit
 """
 import bpy
 import bmesh
