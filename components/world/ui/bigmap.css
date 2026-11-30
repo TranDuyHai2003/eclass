@@ -1,0 +1,49 @@
+/* Bản đồ lớn Quảng trường (ui/BigMap.tsx). Lưu ý preflight của trang: padding / margin / nền cần !important. */
+.w-bigmap__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; padding: 12px !important; }
+.w-bigmap__map { min-height: 0; display: flex; align-items: center; justify-content: center; }
+.w-bigmap__map svg { width: 100%; height: 100%; max-height: 100%; aspect-ratio: 1; }
+.w-bigmap__n { font: 900 3px/1 var(--font-chakra), sans-serif; fill: #ecd7a9; text-anchor: middle; }
+.w-bigmap__route { stroke: #fff; stroke-opacity: 0.7; stroke-width: 0.5; stroke-dasharray: 1.4 1.1; }
+.w-bigmap__pin { cursor: pointer; }
+.w-bigmap__pin.is-guided circle:first-child { animation: w-bigmap-pulse 1.4s ease-in-out infinite; }
+.w-bigmap__label { font: 800 2.3px/1 var(--font-chakra), sans-serif; fill: #fff; fill-opacity: 0.86; text-anchor: middle; paint-order: stroke; stroke: #12162b; stroke-width: 0.7px; pointer-events: none; }
+.w-bigmap__label.is-on { fill: #ffe08a; fill-opacity: 1; font-size: 2.7px; }
+@keyframes w-bigmap-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .w-bigmap__pin.is-guided circle:first-child { animation: none; } }
+
+.w-bigmap__side { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.w-bigmap__card { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px !important; border-radius: 14px !important; background: rgba(255, 255, 255, 0.06) !important; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.w-bigmap__cardhead { display: flex; align-items: center; gap: 8px; }
+.w-bigmap__cardhead i { flex: none; width: 12px; height: 12px; border-radius: 99px !important; background: var(--c) !important; }
+.w-bigmap__cardhead b { font-weight: 900; font-size: 15px; color: #fff; }
+.w-bigmap__card p { margin: 0 !important; font-size: 13px; line-height: 1.35; color: rgba(255, 255, 255, 0.78); }
+.w-bigmap__dir { display: flex; align-items: center; gap: 6px; font-weight: 800; color: #ffe08a !important; }
+.w-bigmap__dir svg { width: 15px; height: 15px; flex: none; }
+.w-bigmap__card .w-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
+.w-bigmap__card .w-btn svg { width: 16px; height: 16px; }
+.w-bigmap em { flex: none; padding: 1px 7px !important; border-radius: 99px !important; font: 900 10px/16px var(--font-chakra), sans-serif; font-style: normal; color: #fff; background: #ff4f86 !important; }
+
+.w-bigmap__list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px !important; }
+.w-bigmap__list section + section { margin-top: 8px !important; }
+.w-bigmap__list h4 { margin: 0 0 4px !important; font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(236, 215, 169, 0.7); }
+.w-bigmap__row { width: 100%; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 8px !important; border-radius: 10px !important; text-align: left; color: #fff !important; background: transparent !important; }
+.w-bigmap__row:hover { background: rgba(255, 255, 255, 0.06) !important; }
+.w-bigmap__row.is-on { background: rgba(127, 214, 255, 0.16) !important; }
+.w-bigmap__row i { flex: none; width: 10px; height: 10px; border-radius: 99px !important; }
+.w-bigmap__row span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
+.w-bigmap__row small { flex: none; font-size: 11px; color: rgba(255, 255, 255, 0.6); }
+
+/* điện thoại / màn hẹp: bản đồ trên, thẻ + danh sách dưới */
+@media (max-width: 760px) {
+  .w-bigmap__body { grid-template-columns: 1fr; grid-template-rows: minmax(0, 46%) minmax(0, 1fr); padding: 8px !important; gap: 8px; }
+}
+/* điện thoại xoay ngang: bản đồ trái, danh sách phải (thấp) */
+@media (max-height: 460px) and (orientation: landscape) {
+  .w-bigmap__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-template-rows: none; }
+  .w-bigmap__card p:not(.w-bigmap__dir) { display: none; }
+}
+
+/* điểm đang dẫn trên bản đồ nhỏ: nút xoá */
+.w-minimap__guide { position: absolute; left: 50%; bottom: calc(var(--u) * 6px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 4px; max-width: 160%; padding: 2px 8px !important; border-radius: 99px !important; font: 800 calc(var(--u) * 11px)/1.5 var(--font-chakra), sans-serif; white-space: nowrap; color: #12162b !important; background: #ffe08a !important; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); }
+.w-minimap__guide svg { width: calc(var(--u) * 11px); height: calc(var(--u) * 11px); }
+.w-bigmap__card .w-btn--gold { color: #3a2440 !important; }

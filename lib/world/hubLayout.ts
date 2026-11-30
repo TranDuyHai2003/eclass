@@ -273,6 +273,9 @@ export const COLLIDERS: Circle[] = (() => {
     // chừa lối vào phía đông (hướng về tâm sân)
     if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3) continue;
     c.push({ x: MUSEUM.x + Math.cos(a) * MUSEUM.colR, z: MUSEUM.z + Math.sin(a) * MUSEUM.colR, r: 0.42 });
+    // bịt khe giữa hai cột (khe ~1 m: chen vào được nhưng khó tìm đường ra → người chơi kẹt giữa cột) — trừ lối vào phía đông
+    const m = a + Math.PI / MUSEUM.cols;
+    if (Math.abs(Math.atan2(Math.sin(m), Math.cos(m))) > 0.5) c.push({ x: MUSEUM.x + Math.cos(m) * MUSEUM.colR, z: MUSEUM.z + Math.sin(m) * MUSEUM.colR, r: 0.5 });
   }
   c.push({ x: MUSEUM.x, z: MUSEUM.z, r: 1.1 });
   for (let i = 0; i < PAVILION.cols; i++) {
@@ -306,6 +309,9 @@ export function hubBlocked(x: number, z: number, pad = 0.3): boolean {
   for (const c of COLLIDERS) if ((x - c.x) ** 2 + (z - c.z) ** 2 < (c.r + pad) ** 2) return true;
   return false;
 }
+
+/** Bán kính vùng bấm F của các cửa ở mép vòng dạo (điểm đứng cách mép sân ~2 m → 2,8 phủ tới tận khung cửa) */
+export const DOOR_TRIGGER_R = 2.8;
 
 /** Điểm tương tác (bấm F) */
 export const INTERACT = {

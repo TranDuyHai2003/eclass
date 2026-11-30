@@ -61,7 +61,11 @@ const GEO = typeof document !== "undefined"
 type Spawner = { kind: "fixed"; points: { kind: EnemyKind; at: [number, number, number] }[] } | { kind: "ring"; count: number; min: number; max: number; kinds: EnemyKind[]; extra?: { kind: EnemyKind; at: [number, number, number] }[] };
 
 /** ground(x, z, y?): có y → mặt đất thật dưới độ cao đó (hang / phần nhô / đảo nổi trong thế giới voxel); không có y → mặt cột */
-export function Enemies({ ground, spawner, clampR, aggro = 10 }: { ground: (x: number, z: number, y?: number) => number; spawner: Spawner; clampR?: number; aggro?: number }) {
+/**
+ * aggro: bán kính tự lao vào người chơi (0 = chỉ đánh trả khi bị đánh — bãi tập ở Quảng trường).
+ * leash: quái không đuổi xa nhà quá số mét này (đi quá thì bỏ đuổi, về nhà) — giữ quái tập trong bãi tập.
+ */
+export function Enemies({ ground, spawner, clampR, aggro = 10, leash }: { ground: (x: number, z: number, y?: number) => number; spawner: Spawner; clampR?: number; aggro?: number; leash?: number }) {
   const [list, setList] = useState<Enemy[]>([]);
   useEffect(() => {
     ENV.ground = ground;
@@ -139,7 +143,8 @@ export function Enemies({ ground, spawner, clampR, aggro = 10 }: { ground: (x: n
       const stunned = now - e.hitAt < 280;
       // Bị đánh thì truy đuổi xa hơn (trả đũa); không thì chỉ để ý khi lại gần
       const provoked = now - e.hitAt < 6000;
-      const chasing = (d < aggro || (provoked && d < 18)) && c.hp > 0;
+      const tethered = leash == null || Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z) < leash;
+      const chasing = (d < aggro || (provoked && d < 18)) && c.hp > 0 && tethered;
       let mvx = 0;
       let mvz = 0;
       const rule = isRuleKind(e.kind);

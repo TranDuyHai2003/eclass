@@ -98,8 +98,8 @@ export function FactoryDoor() {
           <planeGeometry args={[3.34, 3.7]} />
         </mesh>
       </group>
-      <MagicCircle radius={1.5} position={[d.x, 0.05, d.z]} color="#5fd0ff" color2="#ffd27a" intensity={0.75} spin={0.5} />
-      <Label3D text={vi ? "Bến Bình Lưu" : "Binh Luu Port"} position={[d.dx, 5.6, d.dz]} maxDist={70} />
+      <MagicCircle radius={2.1} position={[d.x, 0.05, d.z]} color="#5fd0ff" color2="#ffd27a" intensity={0.75} spin={0.5} />
+      <Label3D text={vi ? "Nhà máy · Bến Bình Lưu" : "Factory · Binh Luu Port"} position={[d.dx, 5.2, d.dz]} maxDist={70} />
     </group>
   );
 }

@@ -87,13 +87,14 @@ import { Avatar, type Pose } from "../player/Avatar";
 import { MagicCircle, Shield } from "../fx/Effects";
 import { BlobShadow, useArchMaterials } from "./Architecture";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
-import { DUMMIES, GARDEN, GATES, GATE_BY_ID, HUB_WALK_R, INTERACT, MUSEUM, NPC, PAVILION, UPDRAFT, YARD, creatureSpot, hubBlocked as layoutBlocked, hubGround, type GateId } from "@/lib/world/hubLayout";
+import { DOOR_TRIGGER_R, DUMMIES, GARDEN, GATES, GATE_BY_ID, HUB_WALK_R, INTERACT, MUSEUM, NPC, PAVILION, UPDRAFT, YARD, creatureSpot, hubBlocked as layoutBlocked, hubGround, type GateId } from "@/lib/world/hubLayout";
 import { HubPlaza } from "./HubPlaza";
 import { VaultDoor } from "../vault/VaultDoor";
 import { TorusDoor } from "./torus/TorusDoor";
 import { CoastDoor } from "./coast/CoastDoor";
 import { BazaarDoor } from "./bazaar/BazaarDoor";
 import { FactoryDoor } from "../factory/FactoryDoor";
+import { HubWaypoint } from "./HubWaypoint";
 import { TITLES } from "../ui/AreaTitle";
 import { isSwimming, swimVy, wadeFactor } from "@/lib/world/swim";
 import type { CreatureView } from "@/lib/world/service";
@@ -118,6 +119,8 @@ export const SPOTS = {
   guide: V3(NPC.guide),
 };
 const INTERACT_R = 2.6;
+/** vùng bấm F trước các cửa ở mép vòng dạo: phủ hết dải đứng được trước khung cửa (tới mép sân), không chỉ tâm vòng phép */
+const DOOR_R = DOOR_TRIGGER_R;
 // Vector tạm dùng lại mỗi khung hình (tránh rác bộ nhớ)
 const TMP_DIR = new THREE.Vector3();
 const FREE = new THREE.Vector3();
@@ -156,6 +159,7 @@ export function Hub() {
       <CoastDoor />
       <BazaarDoor />
       <FactoryDoor />
+      <HubWaypoint />
       {/* NPC VRM ~20 MB mỗi model: bỏ trên máy yếu / điện thoại */}
       {quality !== "low" && (
         <>
@@ -168,9 +172,11 @@ export function Hub() {
       ))}
       <RemotePlayers />
       <Player armed avatarFile={AVATAR_BY_ID[avatar]?.file} clampR={HUB_WALK_R} ground={hubGround} blocked={(x, z) => layoutBlocked(x, z)} findNearby={(p) => nearest(p, useWorld.getState().state.creatures)} />
-      {/* Bãi tập (đông nam): vài quái toán học để thử vũ khí; thế giới mở có nhiều hơn */}
+      {/* Bãi tập (đông nam): vài quái toán học để thử vũ khí; thế giới mở có nhiều hơn.
+          Quảng trường là chỗ an toàn: quái tập không tự lao vào ai, chỉ đánh trả khi bị đánh, và không đuổi ra khỏi bãi tập. */}
       <Enemies
-        aggro={5}
+        aggro={0}
+        leash={7}
         ground={hubGround}
         clampR={HUB_WALK_R}
         spawner={{ kind: "fixed", points: [{ kind: "slime", at: [DUMMIES[0][0], 0, DUMMIES[0][1]] }, { kind: "mite", at: [DUMMIES[1][0], 0, DUMMIES[1][1]] }, { kind: "wisp", at: [DUMMIES[2][0], 0, DUMMIES[2][1]] }] }}
@@ -771,12 +777,12 @@ function nearest(p: THREE.Vector3, creatures: CreatureView[]) {
     { kind: "portal", id: "valley", label: tt(lang, "enterValley"), pos: V3(G.valley), r: G.valley.r - 0.4 },
     { kind: "portal", id: "expanse", label: tt(lang, "enterExpanse"), pos: V3(G.expanse), r: G.expanse.r - 0.4 },
     { kind: "portal", id: "impossible", label: tt(lang, "enterImpossible"), pos: V3(G.impossible), r: G.impossible.r - 0.4 },
-    { kind: "portal", id: "study", label: tt(lang, "enterStudy"), pos: V3(INTERACT.study), r: 2 },
-    { kind: "action", id: "vault:door", label: tt(lang, "enterVault"), pos: V3(INTERACT.vault), r: 2.2 },
-    { kind: "portal", id: "torus", label: tt(lang, "enterTorus"), pos: V3(INTERACT.torus), r: 2 },
-    { kind: "portal", id: "coast", label: tt(lang, "enterCoast"), pos: V3(INTERACT.coast), r: 2 },
-    { kind: "portal", id: "bazaar", label: tt(lang, "enterBazaar"), pos: V3(INTERACT.bazaar), r: 2 },
-    { kind: "portal", id: "factory", label: tt(lang, "enterFactory"), pos: V3(INTERACT.factory), r: 2 },
+    { kind: "portal", id: "study", label: tt(lang, "enterStudy"), pos: V3(INTERACT.study), r: DOOR_R },
+    { kind: "action", id: "vault:door", label: tt(lang, "enterVault"), pos: V3(INTERACT.vault), r: DOOR_R },
+    { kind: "portal", id: "torus", label: tt(lang, "enterTorus"), pos: V3(INTERACT.torus), r: DOOR_R },
+    { kind: "portal", id: "coast", label: tt(lang, "enterCoast"), pos: V3(INTERACT.coast), r: DOOR_R },
+    { kind: "portal", id: "bazaar", label: tt(lang, "enterBazaar"), pos: V3(INTERACT.bazaar), r: DOOR_R },
+    { kind: "portal", id: "factory", label: tt(lang, "enterFactory"), pos: V3(INTERACT.factory), r: DOOR_R },
     { kind: "portal", id: "siren", label: lang === "vi" ? "Vào Mê cung Hoạ âm (boss tổ đội)" : "Enter the Labyrinth of Harmonics (co-op boss)", pos: V3(G.siren), r: G.siren.r - 0.4 },
     { kind: "museum", label: tt(lang, "museum"), pos: V3(INTERACT.museum), r: 3.2 },
     { kind: "characters", label: tt(lang, "mirror"), pos: V3(INTERACT.mirror), r: 2.4 },

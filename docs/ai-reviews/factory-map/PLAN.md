@@ -712,3 +712,19 @@ Báo cáo: `playtest/D-lop9-round2/REPORT.md`. Ảnh kiểm chứng: `shots/p1-f
 - Máy chủ realtime cục bộ đang chạy bản cũ → nhãn "máy chủ đo khác" cho bố cục dùng luật mới (nạp cạnh, chỗ chờ). Cần khởi động lại máy chủ realtime (và khi triển khai: web + realtime cùng phiên bản lõi).
 - Bố cục màn 1–3 gỡ băng dựng sẵn không biểu diễn được trong bản thiết kế gửi máy chủ → máy chủ đo khác (nhãn đã nói đúng là "đo khác", không còn mâu thuẫn).
 - Overlay dev "No link element found for chunk …css" của Turbopack (HMR CSS) — không do mã nhà máy.
+
+## Quảng trường — sửa theo chơi thử mù (A · B · C · D)
+- **Bản đồ lớn** (phím M · chạm bản đồ nhỏ, `ui/BigMap.tsx`, dữ liệu `lib/world/hubMap.ts`): mọi cổng / cửa / địa điểm / người,
+  hướng 8 phương + khoảng cách từ chỗ đứng, "Mới" cho Nhà máy; nhãn khu đặt tham lam không đè chữ. **Dẫn đường**: cột sáng +
+  viên kim cương trên đỉnh cổng (vẽ xuyên cây), sao + vạch trên bản đồ nhỏ, chip "Nhà máy ×" để thôi; tới nơi tự tắt.
+  Bản đồ nhỏ ghim mọi cổng ở mép theo màu; chạm bản đồ nhỏ không còn tính là đòn đánh.
+- **Nhiệm vụ dẫn tới Nhà máy**: "q2f — Bến của những dòng chảy" sau q2 (Sương: cổng đông bắc, M mở bản đồ). Bản lưu giữ CHỈ SỐ
+  nên có `QUEST_VER` + `migrateQuestIndex` (v1 → v2: qi ≥ 2 dời +1). Lời dẫn nhiệm vụ kế chỉ mở ở Quảng trường (đang ở cảnh khác
+  thì để dành tới khi về). Thẻ nhiệm vụ có nút "Dẫn đường" khi mục tiêu ở Quảng trường.
+- **Cổng**: vùng bấm F các cửa ở mép vòng dạo 2 → 2,8 m (`DOOR_TRIGGER_R`) — phủ cả dải đứng được trước khung tới mép sân (test
+  quét lưới); vòng phép Nhà máy to theo; nhãn "Nhà máy · Bến Bình Lưu".
+- **Quái bãi tập**: `aggro 0` + `leash 7` — chỉ đánh trả khi bị đánh, không đuổi ra khỏi bãi tập (Quảng trường là chỗ an toàn).
+- **Thanh máu** hiện tên đã gõ (trước: tên nhân vật "Lữ Khách").
+- **Bảo tàng**: bịt khe ~1 m giữa các cột (chen vào được nhưng khó ra → kẹt); chỉ vào / ra bằng lối đông (test BFS tới điểm F).
+- Kiểm trên Chrome (headless, GPU): M / chạm bản đồ nhỏ mở bản đồ; "Dẫn đường" → kim cương thấy qua tán cây; đứng 7 vị trí
+  trước cổng đều hiện "F Vào Nhà máy"; đứng sát slime 6 s HP 100/100; điện thoại 390×844 bản đồ trên, thẻ + danh sách dưới.

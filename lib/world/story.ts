@@ -401,6 +401,11 @@ export const DIALOGUES: Record<string, Line[]> = {
     { who: "suong", text: { en: "Each Theorem held a law of the world. Their fragments became creatures — strange ones that obey only their own rule.", vi: "Mỗi Định lý giữ một quy luật của thế giới. Mảnh vỡ của chúng hoá thành sinh vật — kỳ lạ, chỉ tuân theo quy luật riêng." } },
     { who: "suong", text: { en: "You can't beat them by force alone. Watch them, find the rule, then use it. Try on the creatures at the edge of the plaza!", vi: "Chỉ dùng sức thì không thắng được. Hãy quan sát, tìm ra quy luật, rồi lợi dụng nó. Thử với mấy sinh vật ở rìa quảng trường xem!" } },
   ],
+  factory: [
+    { who: "suong", text: { en: "Nicely done! But not every broken Theorem is a creature you can hit.", vi: "Giỏi lắm! Nhưng không phải Định lý vỡ nào cũng là sinh vật để đánh." } },
+    { who: "suong", text: { en: "Through the north-east gate lies Binh Luu Port: goods pile up, belts jam, machines starve. The law of flow is broken there.", vi: "Qua cổng phía đông bắc là Bến Bình Lưu: hàng dồn ứ, băng tải tắc, máy chờ hàng. Quy luật của dòng chảy đã vỡ ở đó." } },
+    { who: "suong", text: { en: "Open the map (M, or tap the small map) and pick 'Guide me' — a beam of light will show the way.", vi: "Mở bản đồ (phím M, hoặc chạm bản đồ nhỏ) rồi chọn \"Dẫn đường\" — một cột sáng sẽ chỉ lối cho bạn." } },
+  ],
   mite: [
     { who: "suong", text: { en: "That beetle hops only along the grid — left, right, forward, back. Never diagonally.", vi: "Con bọ đó chỉ nhảy theo ô lưới — trái, phải, tiến, lùi. Không bao giờ đi chéo." } },
     { who: "suong", text: { en: "Its shell blocks hits from the front, and it only strikes along its row and column… where would YOU stand?", vi: "Mai của nó đỡ đòn phía trước, và nó chỉ đánh dọc hàng và cột… vậy bạn nên đứng ở đâu?" } },
@@ -456,6 +461,7 @@ export const CHAPTER1: { title: L; quests: Quest[] } = {
   quests: [
     { id: "q1", title: { en: "Waking in the Plaza", vi: "Tỉnh giấc ở Quảng trường" }, goal: { en: "Talk to Sương", vi: "Nói chuyện với Sương" }, obj: { type: "talk", npc: "suong", dialogue: "intro" }, reward: { codex: ["vector"] } },
     { id: "q2", title: { en: "Fragments at the Edge", vi: "Mảnh vỡ nơi rìa sảnh" }, goal: { en: "Defeat 3 creatures", vi: "Hạ 3 sinh vật" }, obj: { type: "kill", kind: "any", n: 3 }, reward: { mats: [["pi", 3]] } },
+    { id: "q2f", title: { en: "The Port of Flows", vi: "Bến của những dòng chảy" }, goal: { en: "Enter the Factory at Binh Luu Port (north-east gate · M: map)", vi: "Vào Nhà máy ở Bến Bình Lưu (cổng đông bắc · M: bản đồ)" }, intro: "factory", obj: { type: "enter", scene: "factory" }, reward: { mats: [["prime", 2]] } },
     { id: "q3", title: { en: "The Beetle That Can't Turn", vi: "Con bọ không biết đi chéo" }, goal: { en: "Defeat a Sierpiński Mite", vi: "Hạ một Bọ Sierpiński" }, intro: "mite", obj: { type: "kill", kind: "mite", n: 1 }, reward: { mats: [["fractal", 2]], codex: ["taxicab", "sierpinski"] } },
     { id: "q4", title: { en: "Out of Phase", vi: "Lệch pha" }, goal: { en: "Defeat a Möbius Wisp", vi: "Hạ một Hồn Möbius" }, intro: "wisp", obj: { type: "kill", kind: "wisp", n: 1 }, reward: { mats: [["mobius", 2]], codex: ["mobius", "phase"] } },
     { id: "q5", title: { en: "Write the Curve", vi: "Viết đường cong" }, goal: { en: "Cast a drawn spell with Good precision or better", vi: "Niệm phép vẽ đạt độ chính xác Good trở lên" }, intro: "sigil", obj: { type: "cast", minMult: 1.2, n: 1 }, reward: { mats: [["prime", 2]], codex: ["parabola"] } },
@@ -465,6 +471,17 @@ export const CHAPTER1: { title: L; quests: Quest[] } = {
     { id: "q9", title: { en: "Symmetry Speaks", vi: "Đối xứng lên tiếng" }, goal: { en: "Talk to Sương in the Plaza", vi: "Gặp lại Sương ở Quảng trường" }, obj: { type: "talk", npc: "suong", dialogue: "finale1" }, reward: { codex: ["noether", "turing"] } },
   ],
 };
+
+/**
+ * Phiên bản thứ tự nhiệm vụ. Bản lưu giữ CHỈ SỐ nhiệm vụ (qi) nên chèn nhiệm vụ vào giữa phải dời bản lưu cũ:
+ *  v1 → v2: thêm "q2f" (vào Nhà máy) ở chỉ số 2 → ai đã qua q2 (qi ≥ 2) dời lên 1 — không làm lại, không bị lùi.
+ */
+export const QUEST_VER = 2;
+export function migrateQuestIndex(qi: number, ver: number): number {
+  let i = Math.max(0, Math.floor(qi) || 0);
+  if (ver < 2 && i >= 2) i += 1;
+  return i;
+}
 
 /** Toàn bộ nhiệm vụ theo thứ tự + chương của nhiệm vụ thứ i */
 export function allQuests(): Quest[] {

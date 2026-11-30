@@ -5,7 +5,7 @@
  * (opening its intro dialogue). NPC talks route through talkTo().
  */
 import { create } from "zustand";
-import { allQuests, DIALOGUES, NPCS, type CodexId, type NpcId, type Quest } from "@/lib/world/story";
+import { allQuests, DIALOGUES, migrateQuestIndex, NPCS, QUEST_VER, type CodexId, type NpcId, type Quest } from "@/lib/world/story";
 import { addMat, type MatId } from "../combat/items";
 import { sfx } from "@/lib/world/sfx";
 import { useWorld } from "../store";
@@ -23,9 +23,16 @@ interface QuestState {
   done: { title: string; at: number } | null;
   /** Ghi chép thực địa mới (quy luật quái vừa khám phá) */
   note?: { id: CodexId; at: number } | null;
+  /** phiên bản thứ tự nhiệm vụ đã lưu (2: thêm "q2f" — vào Nhà máy — sau q2) */
+  ver?: number;
 }
 const KEY = "world.quest.v1";
-const START: QuestState = { qi: 0, progress: 0, codex: [], seenIntro: [], freshCodex: [], done: null };
+const START: QuestState = { qi: 0, progress: 0, codex: [], seenIntro: [], freshCodex: [], done: null, ver: QUEST_VER };
+
+/** Bản lưu cũ → thứ tự nhiệm vụ hiện tại (lib/world/story.ts migrateQuestIndex) */
+function migrateQuest(saved: Partial<QuestState>): Partial<QuestState> {
+  return { ...saved, qi: migrateQuestIndex(saved.qi ?? 0, saved.ver ?? 1), ver: QUEST_VER };
+}
 
 export const useQuest = create<QuestState>(() => START);
 let loaded = false;
@@ -34,8 +41,15 @@ export function initQuest() {
   loaded = true;
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) useQuest.setState({ ...START, ...(JSON.parse(raw) as Partial<QuestState>), done: null });
+    if (raw) useQuest.setState({ ...START, ...migrateQuest(JSON.parse(raw) as Partial<QuestState>), done: null });
   } catch {}
+  // lời dẫn nhiệm vụ để dành (nhiệm vụ mới bắt đầu khi đang ở cảnh khác) → mở khi về Quảng trường
+  useWorld.subscribe((w, prev) => {
+    if (w.scene !== "hub" || prev.scene === "hub") return;
+    window.setTimeout(() => {
+      if (useWorld.getState().scene === "hub") openPendingIntro();
+    }, 1600);
+  });
   useQuest.subscribe((s) => {
     try {
       const { done: _d, ...rest } = s;
@@ -155,13 +169,18 @@ export function questEvent(ev: QuestEvent) {
     done: { title: q.id, at: performance.now() },
   });
   sfx.levelUp();
-  const next = allQuests()[s.qi + 1];
-  if (next?.intro && !useQuest.getState().seenIntro.includes(next.id)) {
-    window.setTimeout(() => {
-      useQuest.setState((st) => ({ seenIntro: [...st.seenIntro, next.id] }));
-      openDialogue(next.intro!);
-    }, 2200);
-  }
+  // lời dẫn của nhiệm vụ kế: chỉ mở ở Quảng trường (Sương đứng đó) — đang ở cảnh khác (vd. vừa vào Nhà máy) thì để dành
+  window.setTimeout(() => {
+    if (useWorld.getState().scene === "hub") openPendingIntro();
+  }, 2200);
+}
+
+/** Mở lời dẫn của nhiệm vụ hiện tại nếu chưa xem (và không có hội thoại nào đang mở) */
+function openPendingIntro() {
+  const q = currentQuest();
+  if (!q?.intro || useQuest.getState().seenIntro.includes(q.id) || useDialogue.getState().id) return;
+  useQuest.setState((st) => ({ seenIntro: [...st.seenIntro, q.id] }));
+  openDialogue(q.intro);
 }
 
 export function questProgress(): { have: number; need: number } {

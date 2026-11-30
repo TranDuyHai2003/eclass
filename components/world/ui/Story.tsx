@@ -8,15 +8,26 @@
  */
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, ChevronDown, ChevronLeft, FastForward, Play, Pause } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronLeft, FastForward, Navigation, Play, Pause } from "lucide-react";
 import { useWorld } from "../store";
-import { allQuests, chapterOf, CODEX, DIALOGUES, NPCS, type CodexId } from "@/lib/world/story";
+import { allQuests, chapterOf, CODEX, DIALOGUES, NPCS, type CodexId, type Quest } from "@/lib/world/story";
 import { advanceDialogue, initQuest, questProgress, useDialogue, useQuest } from "../story/quest";
 import { worldAsset } from "@/lib/world/avatars";
 import { GamePanel, PagedGrid, Pager, useBox, useCompact } from "./Paged";
 import { fillKeys } from "@/lib/world/prefs";
 import { advancesDialogue, liveBinds } from "@/lib/world/keymap";
 import { addKeyLayer } from "../input/keyRemap";
+import { HUB_DEST_BY_ID, destForScene, type HubDestId } from "@/lib/world/hubMap";
+import { guideTo, useHubNav } from "./hubNav";
+
+/** Nhiệm vụ → điểm đến ở Quảng trường (nút "Dẫn đường" dưới thẻ nhiệm vụ) */
+export function questDest(q: Quest): HubDestId | null {
+  const o = q.obj;
+  if (o.type === "enter") return destForScene(o.scene);
+  if (o.type === "talk") return o.npc in HUB_DEST_BY_ID ? (o.npc as HubDestId) : null;
+  if (o.type === "kill" && o.kind !== "siren") return "yard";
+  return null;
+}
 
 function useLang(): "en" | "vi" {
   return useWorld((s) => (s.lang === "vi" ? "vi" : "en"));
@@ -50,6 +61,7 @@ export function QuestTracker() {
   const { have, need } = questProgress();
   const expanded = open ?? (!calm && (!compact || peek));
   return (
+    <>
     <AnimatePresence mode="wait">
       <motion.button
         type="button"
@@ -77,6 +89,21 @@ export function QuestTracker() {
         {expanded && <span className="w-quest__goal">{q.goal[lang]}</span>}
       </motion.button>
     </AnimatePresence>
+    <QuestGo q={q} lang={lang} />
+    </>
+  );
+}
+
+/** Nút "Dẫn đường" tới chỗ làm nhiệm vụ (chỉ ở Quảng trường) */
+function QuestGo({ q, lang }: { q: Quest; lang: "en" | "vi" }) {
+  const inHub = useWorld((s) => s.scene === "hub");
+  const guided = useHubNav((s) => s.dest);
+  const d = questDest(q);
+  if (!inHub || !d || guided === d) return null;
+  return (
+    <button type="button" className="w-quest__go" onPointerDown={(e) => e.stopPropagation()} onClick={() => guideTo(d)}>
+      <Navigation /> {lang === "vi" ? "Dẫn đường" : "Guide me"}
+    </button>
   );
 }
 

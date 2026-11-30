@@ -42,6 +42,7 @@ export const REBINDS: readonly Rebind[] = [
   { id: "bag", def: "KeyB", group: "world", label: { en: "Bag", vi: "Túi đồ" } },
   { id: "archive", def: "KeyJ", group: "world", label: { en: "Archive", vi: "Thư khố" } },
   { id: "craft", def: "KeyC", group: "world", label: { en: "Crafting", vi: "Chế tạo" } },
+  { id: "map", def: "KeyM", group: "world", label: { en: "Plaza map", vi: "Bản đồ" } },
   { id: "labels", def: "KeyL", group: "ui", label: { en: "Overhead text", vi: "Chữ trên đầu" } },
   { id: "photo", def: "KeyP", group: "ui", label: { en: "Photo mode", vi: "Chụp ảnh" } },
   { id: "shot", def: "KeyK", group: "ui", label: { en: "Screenshot", vi: "Lưu PNG" } },

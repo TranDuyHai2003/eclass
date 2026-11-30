@@ -114,7 +114,7 @@ export interface KeyBind {
   group: BindGroup;
   label: L;
   /** chỉ ở cảnh / tình huống riêng (cùng phím được dùng lại ở chỗ khác không đụng nhau) */
-  scope?: "global" | "vault" | "expanse" | "valley";
+  scope?: "global" | "vault" | "expanse" | "valley" | "hub";
 }
 
 export const KEYBINDS: KeyBind[] = [
@@ -138,6 +138,7 @@ export const KEYBINDS: KeyBind[] = [
   { id: "emotes", keys: ["G"], group: "world", label: { en: "Emotes", vi: "Động tác" } },
   { id: "bag", keys: ["B", "I"], group: "world", label: { en: "Bag", vi: "Túi đồ" } },
   { id: "archive", keys: ["J"], group: "world", label: { en: "Archive of Theorems", vi: "Thư khố Định lý" } },
+  { id: "map", keys: ["M"], group: "world", scope: "hub", label: { en: "Plaza map · guide me to a gate", vi: "Bản đồ Quảng trường · dẫn đường tới cổng" } },
   { id: "labels", keys: ["L"], group: "ui", label: { en: "Hide / show overhead text", vi: "Ẩn / hiện chữ trên đầu" } },
   { id: "photo", keys: ["P"], group: "ui", label: { en: "Photo mode (hide all UI)", vi: "Chế độ chụp ảnh (ẩn giao diện)" } },
   { id: "shot", keys: ["K"], group: "ui", label: { en: "Screenshot (PNG)", vi: "Chụp màn hình (PNG)" } },

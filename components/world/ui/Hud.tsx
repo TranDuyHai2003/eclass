@@ -36,7 +36,9 @@ import { NetPill } from "./NetPill";
 import { useEscLayer } from "./escStack";
 import { useTransit, worldVisible } from "./transit";
 import { PROMPT_HOLD_MS, stepPrompt, type PromptHold } from "@/lib/world/notify";
-import { SPOTS } from "../scene/Hub";
+import { HUB_DESTS, HUB_DEST_BY_ID } from "@/lib/world/hubMap";
+import { BigMap } from "./BigMap";
+import { guideTo, openHubMap, useHubNav } from "./hubNav";
 import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
@@ -71,7 +73,10 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       const typing = !!(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable=true]");
       if ((e.key === "i" || e.key === "I" || e.key === "b" || e.key === "B") && !typing) setBag((v) => !v);
       if ((e.key === "j" || e.key === "J") && !e.repeat && !typing) setArchive((v) => !v);
+      // bản đồ lớn Quảng trường (ui/BigMap.tsx)
+      if ((e.key === "m" || e.key === "M") && !e.repeat && !typing && useWorld.getState().scene === "hub") openHubMap(!useHubNav.getState().open);
       if (e.key === "Escape") {
+        openHubMap(false);
         setArchive(false);
         setBag(false);
         setSigil(false);
@@ -192,6 +197,9 @@ export function Hud({ onInteract, readOnly, rootRef, onFullscreen }: { onInterac
       <GrappleHud />
       <WeaponReveal />
       <AnimatePresence>{bag && <BagOverlay onClose={() => setBag(false)} />}</AnimatePresence>
+      <AnimatePresence>
+        <BigMap />
+      </AnimatePresence>
       <AnimatePresence>{sigil && armed && <SigilOverlay onClose={() => setSigil(false)} />}</AnimatePresence>
       <AnimatePresence>{archive && <ArchiveOverlay onClose={() => setArchive(false)} />}</AnimatePresence>
       <FpsMeter />
@@ -256,15 +264,58 @@ function Minimap({ feral = 0 }: { feral?: number }) {
         ctx.beginPath();
         ctx.arc(cx, cy, 15 * scale, 0, Math.PI * 2);
         ctx.stroke();
-        for (const s of [SPOTS.portal, SPOTS.gate, SPOTS.gate2, SPOTS.museum]) {
-          const [x, y] = toMap(s.x, s.z);
-          ctx.fillStyle = "#ffd27a";
+        // cổng / cửa các khu: ngoài tầm thì ghim ở mép (vẫn thấy hướng)
+        const edge = R - 6 * dpr;
+        for (const d of HUB_DESTS) {
+          if (d.kind !== "realm") continue;
+          let [x, y] = toMap(d.mx ?? d.x, d.mz ?? d.z);
+          const ox = x - R;
+          const oy = y - R;
+          const o = Math.hypot(ox, oy);
+          if (o > edge) {
+            x = R + (ox / o) * edge;
+            y = R + (oy / o) * edge;
+          }
+          ctx.fillStyle = d.color;
           ctx.beginPath();
           ctx.moveTo(x, y - 4 * dpr);
           ctx.lineTo(x + 4 * dpr, y);
           ctx.lineTo(x, y + 4 * dpr);
           ctx.lineTo(x - 4 * dpr, y);
           ctx.fill();
+        }
+        // điểm đang dẫn đường: sao vàng to + vạch tới đó (ngoài tầm: ghim mép)
+        const gd = useHubNav.getState().dest;
+        if (gd) {
+          const d = HUB_DEST_BY_ID[gd];
+          let [x, y] = toMap(d.x, d.z);
+          const ox = x - R;
+          const oy = y - R;
+          const o = Math.hypot(ox, oy);
+          if (o > edge) {
+            x = R + (ox / o) * edge;
+            y = R + (oy / o) * edge;
+          }
+          ctx.strokeStyle = "rgba(255,224,138,0.85)";
+          ctx.lineWidth = 2 * dpr;
+          ctx.setLineDash([4 * dpr, 3 * dpr]);
+          ctx.beginPath();
+          ctx.moveTo(R, R);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#ffe08a";
+          ctx.strokeStyle = "#12162b";
+          ctx.lineWidth = 1.5 * dpr;
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+            const rr = (i % 2 ? 3 : 7) * dpr;
+            ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         }
       }
       // Quái
@@ -326,9 +377,35 @@ function Minimap({ feral = 0 }: { feral?: number }) {
     const id = window.setInterval(draw, 100);
     return () => window.clearInterval(id);
   }, [scene]);
+  const vi = useWorld((s) => s.lang === "vi");
+  const guided = useHubNav((s) => s.dest);
+  const inHub = scene === "hub";
   return (
-    <div className="w-minimap">
+    <div
+      className="w-minimap"
+      role={inHub ? "button" : undefined}
+      aria-label={inHub ? (vi ? "Mở bản đồ (M)" : "Open map (M)") : undefined}
+      title={inHub ? (vi ? "Mở bản đồ (M)" : "Open map (M)") : undefined}
+      // chạm bản đồ nhỏ không được tính là đòn đánh / xoay máy quay bên dưới
+      onPointerDown={inHub ? (e) => e.stopPropagation() : undefined}
+      onClick={inHub ? () => openHubMap(true) : undefined}
+      style={inHub ? { cursor: "pointer" } : undefined}
+    >
       <canvas ref={cv} className="h-full w-full rounded-full" />
+      {inHub && guided && (
+        <button
+          type="button"
+          className="w-minimap__guide"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            guideTo(null);
+          }}
+          title={vi ? "Thôi dẫn đường" : "Stop guiding"}
+        >
+          {HUB_DEST_BY_ID[guided].name[vi ? "vi" : "en"].split(" · ")[0]} <X />
+        </button>
+      )}
       <span className="w-minimap__n">N</span>
       {/* sinh vật hoang dã: chấm đỏ có số (dải thông báo chỉ hiện lúc đầu) */}
       {feral > 0 && <span className="w-minimap__alert">{feral}</span>}
@@ -358,6 +435,8 @@ function HpBar({ raised }: { raised: boolean }) {
   const hp = useCombat((s) => s.hp);
   const maxHp = useCombat((s) => s.maxHp);
   const avatar = useWorld((s) => s.avatar);
+  // tên người chơi đã gõ (ô tên ở màn chọn nhân vật); chưa có thì mới dùng tên nhân vật
+  const playerName = useWorld((s) => s.playerName);
   const [trail, setTrail] = useState(hp);
   useEffect(() => {
     // Vệt trắng tụt chậm sau khi mất máu (thấy rõ lượng vừa mất)
@@ -373,7 +452,7 @@ function HpBar({ raised }: { raised: boolean }) {
   return (
     <div className={`w-hp ${raised ? "w-hp--raised" : ""}`}>
       <div className="w-hp__row">
-        <span className="w-hp__name">{a?.name ?? ""}</span>
+        <span className="w-hp__name">{playerName || a?.name || ""}</span>
         <span className="w-hp__num">
           {Math.ceil(hp)} <span className="opacity-60">/ {maxHp}</span>
         </span>
