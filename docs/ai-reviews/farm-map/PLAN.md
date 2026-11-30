@@ -207,7 +207,7 @@ mây ngoài phương vị, tách lưới không đổ bóng, bóng đệm, chi t
 | 9 | 5 giai đoạn, héo, chết, đất khô / ẩm rõ ở quy hoạch | 2 | C / C90 / phone-plan: đủ 7 trạng thái từng luống, đất ẩm sẫm vs khô, con trỏ ô + lưới |
 | 10 | Điện thoại: ô đọc được, ≤ 80 lệnh vẽ, p95 đạt, giảm chuyển động | 1 | 63–65 lệnh vẽ, ô đọc rõ ở dọc; GPU chỉ đo trên laptop giả lập điện thoại, chưa có máy thật / đo nóng 15–20 phút |
 
-### Chưa đạt / việc tiếp (F0.1 trước khi làm hàng loạt)
+### Chưa đạt / việc tiếp (F0.1 trước khi làm hàng loạt) — đã làm ở mục "F0.1" bên dưới
 1. Mây: thẻ impostor fbm có lỗ hổng + nhiều tầng (art bible §4), bụng tím cả buổi sáng (+1 tiêu chí 1).
 2. Bóng: thay ánh nảy lục của bán cầu bằng sắc lam tím ở vùng bóng (tách tông bóng mạnh hơn / Gooch lạnh → ấm) (+1 tiêu chí 2).
 3. Cỏ: mảng ô liu / lục lam rõ hơn theo nhiễu thế giới + quay clip sóng gió (+1 tiêu chí 4–5).
@@ -227,3 +227,67 @@ Lối vào Làng Bến Mây từ Quảng trường (trước đây chỉ có mó
   - Ngân sách: ≤ 9k tam giác cả cụm (không cần LOD1), atlas WebP ≈ 0,65 MB.
 - **Game:** `components/world/scene/farmgate/FarmGate.tsx` + `farmGateRig.ts`: toon dải mềm, vùng tối ngả lilac (§6); lay gió theo `WIND` chung của Quảng trường; bánh xe quay, chuông lắc theo cơn gió, mây nhấp nhô, sọc nước trôi, cánh hoa bay (tắt khi giảm chuyển động), đèn lồng sáng hơn về đêm (không nhấp nháy). Bấm F → `go("farm")`. Trong farm, bấm F ở cổng làng để về Quảng trường; người chơi xuất hiện trước Cổng Mây, quay mặt vào sân. Bản đồ lớn có điểm "Làng Bến Mây · Cổng Mây" và dẫn đường.
 - **Chưa kiểm (chế độ tăng tốc):** chưa chạy test (`tests/world/hubFarmGate.test.ts` đã viết), chưa chơi thử / chụp trong trình duyệt, chưa chấm theo §11. Mới xem bằng render Cycles trên server 99.
+
+## F0.1 — sửa 7 điểm yếu của cảnh mẫu (30/11 tối, offline, Blender MCP trên laptop)
+
+| # | Điểm yếu F0 | Đã làm | File |
+|---:|---|---|---|
+| 1 | Mây sáng phẳng như bông | Bỏ 9 cụm "khối cầu" vẽ trong shader trời. Thay bằng **~23 thẻ mây impostor ở 3 tầng** (360–820 m, cao 22–150 m — ngồi ngay trên dãy đồi xa ở tầm mắt), yaw-billboard, sắp xa → gần mỗi giây. Atlas dữ liệu 1024² **nướng một lần trên GPU lúc vào cảnh** (không thêm file): 8 dáng mây tích nguyên bản (múi elip + vai tháp + fbm gặm mép, đáy phẳng), R/B = pháp tuyến từ gradient mật độ, G = độ dày, A = độ phủ. **Relight theo nắng của giờ**: thân sáng ↔ bụng lam tím theo N·L có wrap, viền nắng ở mép mỏng phía mặt trời, xa / thấp hoà màu chân trời. Mây trôi chậm (tắt khi giảm chuyển động). | `farmClouds.tsx`, `farmFx.tsx` (trời) |
+| 2 | Bóng trên cỏ ngả lục sẫm | Vá chunk ánh sáng r187: tách hệ số bóng đèn nắng → **vùng bị che nắng trộn về (độ sáng × sắc lilac #7A6AA8)** 50 % (Gooch cool → warm, giữ độ sáng nên vẫn đọc chi tiết). Áp cho địa hình, đất ruộng, bộ kit, luống. **Lá cỏ giờ NHẬN BÓNG** (shadow map lấy ở gốc lá) và cũng ngả lilac. | `farmFx.tsx` `lilacShadow`, `farmGround.tsx` |
+| 3 | Tán cây nhìn gần lộ mặt phẳng | Pháp tuyến tán kéo về **proxy ELIP chung của cả tán** (gradient (P − tâm)/bán kính², trộn 0,85 thay 0,65 hướng cầu) → bóng tán thành một khối mềm; texture chi tiết **lá** vẽ tay phủ tán. **LOD1 riêng** `fk_tree_round_l1` / `fk_tree_sakura_l1` (876 tam giác) cho cây trên đồi. | `scripts/farm-kit.py`, `FarmScene.tsx` |
+| 4 | Cỏ gần hơi một màu | Hàm `farmMeadow(xz)` dùng chung cho đất và lá cỏ: mảng lớn 10–30 m (bảng mùa) + **mảng 2–8 m ô liu #8FA34A ở chỗ khô / lục lam #5FA88A gần nước** (khoảng cách thật tới ao, kênh, ruộng nước) + vệt cọ 0,3–2 m. | `farmGround.tsx` |
+| 5 | Mép lối đất răng cưa | Lối không còn tô theo màu đỉnh lưới 0,5 m: **mặt nạ lối 0,1 m / điểm ảnh** (nướng từ `pathK`) + ngưỡng nhiễu → mép lượn kiểu cọ, búi cỏ lấn vào, vành cỏ giẫm sẫm, giữa lối mòn sáng + sỏi. Lá cỏ không mọc giữa lối. | `farmGround.tsx` |
+| 6 | Nhà 8,1k tam giác, cà chua chín 2,0k | Nhà **5 948** (ngói ống 15/mái tiết diện 4 điểm, đèn lồng 8 cạnh, đá viền không vát, rêu 20 mặt…). **Mọi giai đoạn cây trồng ≤ 300** (cà chua chín 284, bắp cải chín 280): lá một mặt (luống vẽ bằng vật liệu hai mặt), quả 20 mặt, hoa 1 đĩa. Tre 5 452 → 2 920, giỏ 1 214 → ~800. Cả bộ 51,6k → ~42,4k. | `scripts/farm-kit.py` |
+| 7 | Model chỉ màu phẳng | **Texture chi tiết vẽ tay** nhân lên màu bảng × AO: mỗi mặt mang loại bề mặt (TEXCOORD_0 = gỗ / ngói / vữa / đá rêu / đất / vỏ cây / lá / rơm-tre), game gói 8 ảnh xám vào 2 texture RGBA 512² → chiếu ba mặt theo toạ độ thế giới, 0 lệnh vẽ thêm. Gỗ / đá / vữa dùng lại bộ chung `fx/tex/paint`; 5 ảnh riêng (đất, vỏ cây, lá, rơm, ngói) Codex sinh → `public/world/farm/tex/` (thiếu thì tạm dùng ảnh chung gần nghĩa). | `farmDetail.ts`, `farmFx.tsx`, `scripts/farm-kit.py` |
+
+**Số đo F0.1** (`__perf(5000)`, laptop iGPU Iris Xe, Chrome headless ANGLE d3d11, bậc mid, 1536×800 — cùng cách đo với F0):
+
+| Góc | GPU trung bình / p95 (ms) | CPU p95 | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| A tầm mắt làng | 8,4 / 9,3 | 10,5 | 71 | 409k |
+| C quy hoạch ruộng | 8,5 / 9,9 | 11,2 | 71 | 473k |
+| *F0 cùng máy (đối chứng)* | 15,5 / 17,4 | 18,5 | 95 | 621k |
+
+Lưu ý trung thực: lần đo này Chrome còn bật giả lập cảm ứng (HUD điện thoại) sau lượt chụp điện thoại; số tam giác giảm chủ yếu nhờ LOD1 cây đồi + cây trồng / nhà nhẹ hơn. Chưa đo trên điện thoại thật, chưa đo nóng 15–20 phút.
+
+### Checklist khoá phong cách (art bible §11) — **18 / 20, ĐẠT (≥ 16)**
+| # | Tiêu chí | Điểm | Nhận xét (ảnh `shots/f1-*.jpg`) |
+|---:|---|:-:|---|
+| 1 | Mây tích lớn, bụng lam tím, viền nắng, khớp chân trời | 2 | D sáng: tháp mây nhiều múi, bụng lam nhạt; D / A giờ vàng: bụng tím hồng, viền vàng phía nắng, thẻ xa hoà màu chân trời |
+| 2 | Mặt sáng ấm, bóng lam tím, chi tiết dưới mái | 2 | A giờ vàng / B / đêm: bóng đổ trên cỏ + lối chuyển lilac, vẫn thấy lá cỏ trong bóng |
+| 3 | Ba lớp đọc được, đồi xa nhạt + lạnh | 2 | giữ như F0 |
+| 4 | Cỏ sóng gió, cắt mượt, giảm chuyển động yên | 1 | sóng gió giữ như F0; vẫn chưa quay clip 8–12 s |
+| 5 | 3–4 sắc lục + mảng ô liu / lục lam, đất ↔ cỏ khớp | 2 | B (cạnh ao) lục lam rõ, dốc khô ô liu; đất và lá cỏ cùng một hàm màu. Cỏ sát máy quay ở A vẫn khá dịu |
+| 6 | Bão hoà diện rộng ≤ 0,65, điểm nhấn nhỏ | 2 | không đổi |
+| 7 | Mái, gỗ, cối gió phương Đông nguyên bản | 2 | + texture ngói / gỗ / vữa vẽ tay trên mặt |
+| 8 | Tán cây khối mềm, mép lởm chởm, rõ loài | 2 | pháp tuyến elip chung 0,85: mảng tối / sáng liền khối; texture lá vẽ tay phá mặt phẳng ở cận cảnh |
+| 9 | 5 giai đoạn, héo, chết, đất khô / ẩm rõ ở quy hoạch | 2 | C: + biểu tượng nổi (khát / sắp héo / héo / chín) |
+| 10 | Điện thoại: ô đọc được, ≤ 80 lệnh vẽ, p95 đạt, giảm chuyển động | 1 | 71 lệnh vẽ; HUD dọc + ngang không tràn, ô bấm ≥ 44 px (kiểm tự động); chưa đo máy thật, chưa thử giảm chuyển động lần này |
+
+## F1 — vòng chơi cốt lõi Luống Bắt Nắng (30/11 tối, offline)
+
+**Vòng:** cuốc → gieo (3 giống) → tưới → lớn 5 giai đoạn theo giờ game → đất khô thì ngừng lớn → héo → chết → thu vào giỏ → bán ở Sạp Cô Lam / thùng giao hàng lấy xu game → ngủ (hoặc ngất lúc 2:00) → tổng kết ngày → tự lưu.
+
+| Luật | Giá trị | File |
+|---|---|---|
+| Thời gian | chỉ trôi khi ĐANG CHƠI (đã vào game, thế giới hiện, không mở bảng, tab không ẩn); 6:00 → 24:00 = 12 phút chơi; mỗi khung tối đa 5 s (không nhảy ngày khi tab treo); mùa = 7 ngày | `lib/world/farm/farmSim.ts` |
+| Tưới / héo / chết | đất ẩm 24 giờ game; hết ẩm: không lớn; khô đủ 24 giờ → **héo**; đủ 48 giờ → **chết**. Hạt chưa từng tưới không héo. Tưới lúc héo → sống lại, **mất 1 sao** chất lượng | 〃 |
+| Cảnh báo công bằng | biểu tượng nổi trên ô (giọt xanh = đất khô · giọt cam "!" = sắp héo ≤ 12 giờ · lá héo đỏ = đang héo / sắp chết · sao vàng = chín); dải "N ô sắp héo / đang héo" trên HUD; thẻ ô ghi "Héo sau N giờ nếu không tưới"; thông báo khi đất khô, khi héo, khi chết (kèm nguyên nhân), khi gieo muộn mùa (cây sẽ chết khi sang mùa) | `farmPlay.tsx`, `FarmUi.tsx` |
+| Hết mùa | sang mùa, cây trái mùa chết (cà chua: Xuân / Hè; củ cải, bắp cải: Xuân / Thu / Đông); sạp chỉ bán hạt hợp mùa | `farmSim.ts` |
+| Sức lực | 150 / ngày; cuốc 3, tưới 1, gieo 1, nhổ 2; thu hoạch / bón miễn phí; hết sức: không làm nặng được + đi chậm (0,62×); ăn nông sản hồi sức (sao cao hồi nhiều); ngủ hồi đầy; ngất (2:00) → sáng sau 60 % | 〃 |
+| Ngày / đêm | trời, mây, nắng, bán cầu, sương, chỉnh màu, nước, dải toon, đèn lồng nội suy liên tục theo giờ (bình minh 6:15, sáng, trưa, chiều 15:30 = ảnh "sáng" F0, giờ vàng 17:30, giờ lam 19:30, đêm có sao + trăng); nhắc 22:00, 24:00, ngất 2:00 | `farmSeasons.ts` `farmLook`, `farmFx.tsx` |
+| Kinh tế (xu game) | hạt 10 / 22 / 30 xu; bán 30 / 75 / 18×3 xu; giá × 0,8 / 1 / 1,35 theo sao; cà chua ra lứa sau 2 ngày; cây chết nhổ → phân ủ → bón ô trống: vụ sau 3 sao + lớn nhanh 15 % | 〃 |
+| Lưu | localStorage `world.farm.v1` (như Bờ Sóng / nhà máy): tự lưu 1,5 s sau thay đổi, mỗi 12 s chơi, khi ẩn tab / rời cảnh; đọc lại kẹp mọi số, bỏ ô / món lạ | `farmState.ts`, `farmSim.ts` `parseSave` |
+| Ruộng ban đầu | ruộng bỏ hoang dạy đủ vòng ngay phút đầu: 3 củ cải chín, 2 bắp cải đang héo (cứu được), 2 cà chua chết (nhổ ủ phân), ô xới sẵn | `newFarm()` |
+
+**Điều khiển:** máy tính — phím 1–4 (cuốc · bình tưới · túi hạt, bấm lại để đổi giống · tay), F = làm việc ở ô đang nhắm (gợi ý nổi "[F] Tưới nước · bình cạn"), B = giỏ, Tab = quy hoạch. Điện thoại — nút LÀM lớn có vòng sức lực + 4 ô công cụ xếp vòng cung + nút giỏ (ô bấm ≥ 44 px), dòng gợi ý việc / lý do ngay trên. Sạp Cô Lam (trước sạp chợ) và thùng giao hàng (cạnh ruộng) mở bảng mua / bán; cửa nhà = đi ngủ.
+
+**Hoạt cảnh + VFX:** vung cuốc (Sword_Attack) có bụi đất bắn; tưới có tia nước 26 giọt theo cung parabol + bọt, đất **sẫm dần ~0,9 s** rồi nhạt dần theo độ ẩm (shader luống); gieo có hạt rơi + mầm "pop"; thu hoạch: nông sản nảy lên xoay rồi bay vào ô giỏ trên HUD, giỏ nảy, "+1"; lên giai đoạn: cây "pop" lò xo + lấp lánh; héo: cây rủ xuống, nghiêng; chết: sụp + vụn lá nâu. Giảm chuyển động: bỏ hoạt cảnh cây, bớt hạt. Mọi thứ 1–3 lệnh vẽ.
+
+**HUD:** đồng hồ mùa · ngày · giờ (mặt trời / trăng, đỏ nhịp khi quá 22:00), xu, dải khát; hotbar gỗ + giấy kem; thẻ ô (tên, n/5, sao, vạch ẩm, giờ còn lại); thông báo; bảng Sạp (Bán / Mua hạt), Giỏ (ăn, cầm hạt, bón), Đi ngủ, Hết ngày (tổng kết, sang mùa, ngất). Thời gian dừng khi mở bảng. Kiểm tự động 1366×768, 1536×800, 390×844, 844×390 (vi / en): không phần tử nào ra ngoài màn / bị cắt chữ, không nút < 44 px.
+
+**Test:** `tests/world/farmSim.test.ts` (13 ca: vòng đầy đủ, héo / chết / cứu, hạt chưa tưới, phân ủ, cà chua ra lứa, sức lực, ngất, hết mùa + gieo muộn, bình tưới, chợ, lưu / tải + dữ liệu hỏng, ruộng ban đầu), `tests/world/farmLook.test.ts` (4 ca ngày / đêm). Chơi thử trọn vòng trong Chrome bằng phím thật (F / 1–4): thu → cứu cây héo → nhổ cây chết → cuốc → bón → gieo → tưới → bình cạn → tua 26 giờ (cây lớn, một cây héo bỏ mặc chết, nhắc 22:00 / 24:00, ngất 2:00 → tổng kết, 60 % sức) → bán → lưu / tải lại trang giữ tiến độ (đồng hồ, ô, túi).
+
+**Asset mới cần tải lên CDN 99 (chưa tải):** `public/world/farm/farm_kit.glb` (mới, 0,92 MB), `public/world/farm/farm_kit.json`, `public/world/farm/tex/{soil,bark,leaf,thatch,rooftile}.webp` (≈ 252 KB). Ảnh nguồn Codex ở `blender-src/farm-detail/` (không đưa vào repo), `.blend` ở `blender-src/farm_kit.blend`.
+
+**Chưa làm / việc tiếp (F1.1):** NPC Cô Lam đứng sạp (đang là sạp không người), thú đồng hành, Bếp / Dỗ Rừng / Sổ Dấu Đường (phần còn lại của F1 trong lộ trình); âm thanh riêng cho cuốc / tưới; tay cầm (gamepad) cho hotbar; đo điện thoại thật; quay clip sóng cỏ + kiểm giảm chuyển động.

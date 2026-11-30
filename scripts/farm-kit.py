@@ -82,6 +82,28 @@ GLOW = {"glow_paper"}
 KEYS = list(P.keys())
 KI = {k: i for i, k in enumerate(KEYS)}
 
+# ───────── F0.1: loại bề mặt → texture CHI TIẾT vẽ tay trong game (components/world/scene/farm/farmDetail.ts) ─────────
+# ghi vào TEXCOORD_0.x = (loại + 0,5) / 16 của từng góc mặt: 0 không · 1 gỗ · 2 ngói · 3 vữa / giấy · 4 đá rêu · 5 đất ruộng ·
+# 6 vỏ cây / thân tre · 7 lá / tán · 8 rơm / tre đan / dây
+PAINT_KIND = {}
+for _k in ("woodL", "wood", "woodM", "woodD", "woodDark", "logEnd", "stake"):
+    PAINT_KIND[_k] = 1
+for _k in ("tile", "tileD", "tileL"):
+    PAINT_KIND[_k] = 2
+for _k in ("plaster", "paper", "clothW", "cream"):
+    PAINT_KIND[_k] = 3
+for _k in ("stone", "stoneL", "stoneD", "moss"):
+    PAINT_KIND[_k] = 4
+for _k in ("soil", "soilD", "soilL", "soilWet", "soilWetD"):
+    PAINT_KIND[_k] = 5
+for _k in ("trunk", "trunkD", "bambooC", "bambooCD", "dead"):
+    PAINT_KIND[_k] = 6
+for _k in ("leafL", "leaf", "leafD", "leafDeep", "sakuraL", "sakura", "sakuraD", "bambooLeaf", "bambooLeafD", "lily", "radishLeaf",
+           "radishLeafL", "cabbage", "cabbageL", "cabbageD", "tomLeaf", "tomLeafL", "wiltL", "wilt", "wiltD", "deadD", "deadL"):
+    PAINT_KIND[_k] = 7
+for _k in ("thatch", "thatchL", "thatchD", "straw", "strawD", "rope", "burlap", "hat", "bamboo", "bambooD"):
+    PAINT_KIND[_k] = 8
+
 
 def lin(h):
     h = h.lstrip("#")
@@ -275,7 +297,7 @@ def rect(w, h):
     return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
 
 
-def p_leaf(length, width, segs=4, curl=0.25, droop=0.0, thick=0.008, base_w=0.12, tip=1.0, lobes=0.0):
+def p_leaf(length, width, segs=4, curl=0.25, droop=0.0, thick=0.008, base_w=0.12, tip=1.0, lobes=0.0, single=False):
     """phiến lá hai mặt: gân dọc +X từ gốc (0, 0, 0), ngửa lên +Z; droop = cong rủ xuống theo chiều dài (rad), curl = lòng máng.
     lớp g theo chiều dài (0 gốc → 1 ngọn) để tô màu gốc sẫm → ngọn sáng"""
     t = bmesh.new()
@@ -310,9 +332,12 @@ def p_leaf(length, width, segs=4, curl=0.25, droop=0.0, thick=0.008, base_w=0.12
     for a, b in zip(top, top[1:]):
         for f in (t.faces.new([a[0], a[1], b[1], b[0]]), t.faces.new([a[1], a[2], b[2], b[1]])):
             f.smooth = True
-    for a, b in zip(bot, bot[1:]):
+    for a, b in ([] if single else zip(bot, bot[1:])):
         for f in (t.faces.new([b[0], b[1], a[1], a[0]]), t.faces.new([b[1], b[2], a[2], a[1]])):
             f.smooth = True
+    if single:
+        # F0.1: phiến lá MỘT mặt (game vẽ cây trồng bằng vật liệu hai mặt) — bỏ lớp dưới
+        bmesh.ops.delete(t, geom=[v for row in bot for v in row], context="VERTS")
     # lá ngửa: mặt trên hướng +Z — kiểm tra một mặt, lật cả bộ nếu ngược
     t.normal_update()
     t.faces.ensure_lookup_table()
@@ -422,7 +447,9 @@ class M:
         self.put(p_prism(pts, depth), key, M=xf(loc, rot), **kw)
 
     def leaf(self, base, yaw, pitch, length, width, key, key2=None, roll=0.0, **kw):
-        lk = {k: kw.pop(k) for k in ("segs", "curl", "droop", "thick", "base_w", "tip", "lobes") if k in kw}
+        lk = {k: kw.pop(k) for k in ("segs", "curl", "droop", "thick", "base_w", "tip", "lobes", "single") if k in kw}
+        if getattr(self, "single_leaves", False):
+            lk.setdefault("single", True)
         t = p_leaf(length, width, **lk)
         # ngả theo pitch quanh trục Y cục bộ rồi quay yaw quanh Z
         M = Matrix.Translation(Vector(base)) @ Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(-pitch, 4, "Y") @ Matrix.Rotation(roll, 4, "X")
@@ -451,14 +478,14 @@ def gable_roof(m, L, half_d, ridge_z, eave_z, thick, key="tile", rib_key="tileD"
             t_.faces.new([top[nx][j], top[nx][j + 1], bot[nx][j + 1], bot[nx][j]])
         m.put(t_, key, light=0.0)
         # vệt ngói ống (hình bán nguyệt kín) chạy theo dốc
-        half = [(-rib_r, 0.0), (-rib_r * 0.7, rib_r * 0.7), (0.0, rib_r), (rib_r * 0.7, rib_r * 0.7), (rib_r, 0.0)]
+        half = [(-rib_r, 0.0), (-rib_r * 0.6, rib_r * 0.8), (rib_r * 0.6, rib_r * 0.8), (rib_r, 0.0)]
         for k in range(ribs):
             x = -L / 2 + L * (k + 0.5) / ribs
             path = [(x, cy + s * half_d * (q / 4), z_at(x, q / 4) + 0.005) for q in range(5)]
             m.sweep(path, half, rib_key, smooth=True)
             # đầu ngói (noki): đĩa tròn nhô ở mép hiên — đọc được từ góc 2.5D
             ze = z_at(x, 1.0)
-            m.cyl(rib_r * 1.35, 0.05, (x, cy + s * (half_d + 0.01), ze + rib_r * 0.2), eave_key if eave_key != "tileD" else "tileL", segs=7,
+            m.cyl(rib_r * 1.35, 0.05, (x, cy + s * (half_d + 0.01), ze + rib_r * 0.2), eave_key if eave_key != "tileD" else "tileL", segs=6,
                   rot=(-s * math.pi / 2, 0, 0))
         # thanh mép hiên (dãy đầu ngói)
         pts = [(-L / 2 + L * i / nx, cy + s * half_d, z_at(-L / 2 + L * i / nx, 1.0) - thick * 0.5) for i in range(nx + 1)]
@@ -494,12 +521,12 @@ def lantern(m, c, r=0.17, h=0.4, band=True, cord=0.2):
     """đèn lồng giấy treo (thân phát sáng, nắp gỗ sẫm, đai đỏ son)"""
     x, y, z = c
     prof = [(0.0, -h / 2), (r * 0.62, -h / 2), (r * 0.92, -h * 0.32), (r, 0.0), (r * 0.92, h * 0.32), (r * 0.62, h / 2), (0.0, h / 2)]
-    m.lathe(prof, (x, y, z), "glow_paper", segs=10)
-    m.cyl(r * 0.66, 0.05, (x, y, z + h / 2 - 0.02), "woodDark", segs=10)
-    m.cyl(r * 0.66, 0.05, (x, y, z - h / 2 - 0.03), "woodDark", segs=10)
+    m.lathe(prof, (x, y, z), "glow_paper", segs=8)
+    m.cyl(r * 0.66, 0.05, (x, y, z + h / 2 - 0.02), "woodDark", segs=8)
+    m.cyl(r * 0.66, 0.05, (x, y, z - h / 2 - 0.03), "woodDark", segs=8)
     if band:
-        m.cyl(r * 1.015, 0.05, (x, y, z + h * 0.12), "verm", segs=10)
-        m.cyl(r * 1.015, 0.05, (x, y, z - h * 0.2), "verm", segs=10)
+        m.cyl(r * 1.015, 0.05, (x, y, z + h * 0.12), "verm", segs=8, caps=False)
+        m.cyl(r * 1.015, 0.05, (x, y, z - h * 0.2), "verm", segs=8, caps=False)
     if cord:
         m.rod((x, y, z + h / 2), (x, y, z + h / 2 + cord), 0.012, "woodDark", segs=4)
 
@@ -513,14 +540,14 @@ def build_house(m):
     m.box((7.4, 5.0, 0.5), (0, 0, 0.25), "stone", bevel=0.06)
     for i in range(9):
         w = 0.62 + rnd.random() * 0.2
-        m.box((w, 0.08, 0.16 + rnd.random() * 0.1), (-3.3 + i * 0.83 + rnd.random() * 0.06, -2.52, 0.24 + rnd.random() * 0.06), rnd.choice(["stoneL", "stoneD", "stone"]), bevel=0.03)
+        m.box((w, 0.08, 0.16 + rnd.random() * 0.1), (-3.3 + i * 0.83 + rnd.random() * 0.06, -2.52, 0.24 + rnd.random() * 0.06), rnd.choice(["stoneL", "stoneD", "stone"]))
     for i in range(7):
-        m.blob((0.3 + rnd.random() * 0.15, 0.12, 0.1), (-3.3 + i * 1.1 + rnd.uniform(-0.2, 0.2), -2.5, 0.02), "moss", subd=1, jitter=0.2, flat=-0.3)
+        m.blob((0.3 + rnd.random() * 0.15, 0.12, 0.1), (-3.3 + i * 1.1 + rnd.uniform(-0.2, 0.2), -2.5, 0.02), "moss", subd=0, jitter=0.2, flat=-0.3)
     z0, zt = 0.5, 3.0
     m.box((6.6, 4.2, zt - z0), (0, 0, (z0 + zt) / 2), "plaster")
     m.box((6.72, 4.32, 0.85), (0, 0, z0 + 0.425), "woodM")
-    for i in range(17):
-        x = -3.2 + i * 0.4
+    for i in range(12):
+        x = -3.08 + i * 0.56
         m.box((0.03, 0.012, 0.8), (x, -2.166, z0 + 0.42), "woodD")
     m.box((6.78, 4.38, 0.08), (0, 0, z0 + 0.87), "woodD")
     for y in (-2.15, 2.15):
@@ -540,7 +567,7 @@ def build_house(m):
         m.box((0.66, 0.03, 1.36), (x, y - 0.02, z0 + 1.02), "paper")
         for dx in (-0.22, 0.0, 0.22):
             m.box((0.025, 0.02, 1.36), (x + dx, y - 0.035, z0 + 1.02), "woodL")
-        for dz in (0.45, 0.8, 1.15, 1.5):
+        for dz in (0.5, 0.95, 1.4):
             m.box((0.66, 0.02, 0.025), (x, y - 0.035, z0 + 0.34 + dz), "woodL")
         m.box((0.66, 0.035, 0.3), (x, y - 0.01, z0 + 0.19), "woodM")
     # cửa sổ song gỗ hai bên
@@ -548,8 +575,8 @@ def build_house(m):
         m.box((1.1, 0.02, 0.62), (x, -2.17, 1.85), "woodDark")
         m.box((1.22, 0.06, 0.07), (x, -2.2, 2.19), "woodD")
         m.box((1.22, 0.06, 0.07), (x, -2.2, 1.52), "woodD")
-        for k in range(8):
-            m.box((0.035, 0.04, 0.6), (x - 0.49 + k * 0.14, -2.2, 1.85), "woodL")
+        for k in range(6):
+            m.box((0.035, 0.04, 0.6), (x - 0.45 + k * 0.18, -2.2, 1.85), "woodL")
     # hiên gỗ
     m.box((7.0, 1.2, 0.1), (0, -2.8, z0 - 0.03), "woodL", bevel=0.015)
     for i in range(9):
@@ -561,7 +588,7 @@ def build_house(m):
     m.box((1.1, 0.6, 0.25), (0, -3.78, 0.125), "stoneL", bevel=0.08)
     # mái ngói cong
     R, E = 5.0, 2.85
-    gable_roof(m, 8.4, 3.85, R, E, 0.17, ribs=18, rib_r=0.08, sag=0.32, lift=0.16)
+    gable_roof(m, 8.4, 3.85, R, E, 0.17, ribs=15, rib_r=0.09, sag=0.32, lift=0.16, nt=5)
     m.box((8.5, 0.4, 0.1), (0, 0, R + 0.02), "plaster")
     m.box((8.5, 0.46, 0.2), (0, 0, R + 0.17), "tileD", bevel=0.03)
     m.rod((-4.25, 0, R + 0.32), (4.25, 0, R + 0.32), 0.13, "tileL", segs=8)
@@ -594,8 +621,8 @@ def build_house(m):
         for k in range(4 - (row == 2)):
             x = -3.95 - k * 0.19 - (0.095 if row % 2 else 0)
             z = 0.09 + row * 0.165
-            m.rod((x, -0.35, z), (x, -0.9, z), 0.09, "woodM", segs=7)
-            m.cyl(0.08, 0.012, (x, -0.9, z), "logEnd", segs=7, rot=(math.pi / 2, 0, 0))
+            m.rod((x, -0.35, z), (x, -0.9, z), 0.09, "woodM", segs=5)
+            m.cyl(0.08, 0.012, (x, -0.9, z), "logEnd", segs=5, rot=(math.pi / 2, 0, 0))
     for x in (-2.75, 2.75):
         m.cyl(0.15, 0.24, (x, -3.0, z0 + 0.02), "terracotta", r2=0.18, segs=10)
         m.blob((0.22, 0.22, 0.2), (x, -3.0, z0 + 0.38), "leaf", key2="leafL", grad=(z0 + 0.25, z0 + 0.55), nc=(x, -3.0, z0 + 0.36), nk=0.7, sway=0.6)
@@ -870,15 +897,15 @@ def build_scarecrow(m):
 @model("fk_basket", ao=0.25, lo=0.5, group="props")
 def build_basket(m):
     """giỏ tre đầy củ cải (quai cong)"""
-    m.lathe([(0.0, 0.0), (0.17, 0.0), (0.22, 0.08), (0.25, 0.27), (0.225, 0.27), (0.2, 0.1), (0.0, 0.08)], (0, 0, 0), "bamboo", segs=14)
-    for k in range(14):
-        a = 2 * math.pi * k / 14
+    m.lathe([(0.0, 0.0), (0.17, 0.0), (0.22, 0.08), (0.25, 0.27), (0.225, 0.27), (0.2, 0.1), (0.0, 0.08)], (0, 0, 0), "bamboo", segs=12)
+    for k in range(10):
+        a = 2 * math.pi * k / 10
         m.beam((0.2 * math.cos(a), 0.2 * math.sin(a), 0.03), (0.252 * math.cos(a), 0.252 * math.sin(a), 0.26), 0.02, "bambooD", h=0.012)
     m.cyl(0.258, 0.03, (0, 0, 0.255), "bambooD", segs=14)
     m.sweep([(-0.24 * math.cos(t), 0, 0.27 + 0.32 * math.sin(t)) for t in [i * math.pi / 8 for i in range(9)]], circ(0.016, 5), "bambooD")
     for k, (x, y) in enumerate(((-0.08, -0.05), (0.07, 0.04), (0.02, -0.1), (-0.05, 0.09))):
-        m.ell((0.045, 0.045, 0.12), (x, y, 0.3), "radish", rot=(0.5, 0.2 * k, k * 1.6))
-        for j in range(3):
+        m.ell((0.045, 0.045, 0.12), (x, y, 0.3), "radish", rot=(0.5, 0.2 * k, k * 1.6), segs=7, rings=5)
+        for j in range(2):
             m.leaf((x + 0.02, y, 0.36), j * 2.1 + k, 1.0, 0.14, 0.05, "radishLeaf", key2="radishLeafL", droop=0.6, segs=3)
 
 
@@ -982,11 +1009,11 @@ def build_lily(m):
 # ═════════════════════════ CÂY TRỒNG (5 giai đoạn + héo + chết) ═════════════════════════
 def seed_mound(m, tag):
     """giai đoạn 1 (hạt vừa gieo): ụ đất nhỏ, ba hạt, que đánh dấu có thẻ màu theo loại cây"""
-    m.ell((0.16, 0.16, 0.05), (0, 0, 0.0), "soilL")
+    m.ell((0.16, 0.16, 0.05), (0, 0, 0.0), "soilL", segs=8, rings=4)
     for a in (0.3, 2.4, 4.4):
-        m.ell((0.022, 0.022, 0.016), (0.06 * math.cos(a), 0.06 * math.sin(a), 0.045), "seed", segs=6, rings=4)
-    m.rod((0.22, 0.18, 0.0), (0.22, 0.18, 0.34), 0.012, "stake", segs=5)
-    m.box((0.1, 0.012, 0.07), (0.22, 0.17, 0.3), tag, bevel=0.005)
+        m.blob((0.022, 0.022, 0.016), (0.06 * math.cos(a), 0.06 * math.sin(a), 0.045), "seed", subd=0, jitter=0.0)
+    m.rod((0.22, 0.18, 0.0), (0.22, 0.18, 0.34), 0.012, "stake", segs=4)
+    m.box((0.1, 0.012, 0.07), (0.22, 0.17, 0.3), tag)
 
 
 def rosette(m, n, length, width, pitch, key, key2, droop=0.4, z=0.0, curl=0.3, yaw0=0.0, sway=1.0, lobes=0.0, jit=0.15):
@@ -998,7 +1025,12 @@ def rosette(m, n, length, width, pitch, key, key2, droop=0.4, z=0.0, curl=0.3, y
 
 
 def crop_model(name, fn):
-    MODELS.append({"name": name, "fn": fn, "ao": 0.14, "lo": 0.62, "ground": 0.0, "group": "crops"})
+    def wrapped(m):
+        # F0.1: lá một mặt (game vẽ luống bằng vật liệu hai mặt) — ngân sách 300 tam giác / giai đoạn
+        m.single_leaves = True
+        fn(m)
+
+    MODELS.append({"name": name, "fn": wrapped, "ao": 0.14, "lo": 0.62, "ground": 0.0, "group": "crops"})
 
 
 def radish(stage):
@@ -1012,16 +1044,16 @@ def radish(stage):
         elif stage == 3:
             rosette(m, 5, 0.2, 0.07, 0.85, "radishLeaf", "radishLeafL", droop=0.5, lobes=0.15)
         elif stage == 4:
-            m.ell((0.055, 0.055, 0.05), (0, 0, 0.0), "radishTop")
+            m.ell((0.055, 0.055, 0.05), (0, 0, 0.0), "radishTop", segs=8, rings=5)
             rosette(m, 7, 0.32, 0.085, 0.95, "radishLeaf", "radishLeafL", droop=0.7, lobes=0.18)
         elif stage == 5:
-            m.ell((0.085, 0.085, 0.15), (0, 0, 0.02), "radish", key2="radishTop", grad=(0.05, 0.17))
+            m.ell((0.085, 0.085, 0.15), (0, 0, 0.02), "radish", key2="radishTop", grad=(0.05, 0.17), segs=9, rings=6)
             rosette(m, 8, 0.38, 0.095, 1.0, "radishLeaf", "radishLeafL", droop=0.75, z=0.15, lobes=0.18)
         elif stage == "wilt":
-            m.ell((0.05, 0.05, 0.04), (0, 0, 0.0), "radishTop")
+            m.ell((0.05, 0.05, 0.04), (0, 0, 0.0), "radishTop", segs=8, rings=5)
             rosette(m, 7, 0.3, 0.08, 0.25, "wiltD", "wiltL", droop=1.5, curl=0.6, lobes=0.12)
         else:
-            m.ell((0.1, 0.1, 0.03), (0, 0, 0), "soilD")
+            m.ell((0.1, 0.1, 0.03), (0, 0, 0), "soilD", segs=8, rings=4)
             rosette(m, 5, 0.22, 0.06, -0.05, "deadD", "deadL", droop=0.3, curl=0.9, sway=0.2, jit=0.5)
             m.rod((0, 0, 0), (0.03, 0.02, 0.1), 0.012, "dead", segs=4)
     return fn
@@ -1038,20 +1070,20 @@ def cabbage(stage):
         elif stage == 3:
             rosette(m, 5, 0.17, 0.14, 0.55, "cabbageD", "cabbage", droop=0.4, curl=0.55)
         elif stage == 4:
-            m.ell((0.08, 0.08, 0.07), (0, 0, 0.06), "cabbage", key2="cabbageL", grad=(0.0, 0.13))
+            m.ell((0.08, 0.08, 0.07), (0, 0, 0.06), "cabbage", key2="cabbageL", grad=(0.0, 0.13), segs=8, rings=6)
             rosette(m, 7, 0.27, 0.2, 0.5, "cabbageD", "cabbage", droop=0.55, curl=0.55)
         elif stage == 5:
-            m.ell((0.17, 0.17, 0.15), (0, 0, 0.13), "cabbage", key2="cabbageL", grad=(0.0, 0.28), segs=12, rings=8)
+            m.ell((0.17, 0.17, 0.15), (0, 0, 0.13), "cabbage", key2="cabbageL", grad=(0.0, 0.28), segs=10, rings=7)
             for i in range(4):
                 a = i * math.pi / 2 + 0.4
                 m.leaf((0.06 * math.cos(a), 0.06 * math.sin(a), 0.07), a, 1.15, 0.2, 0.2, "cabbageD", key2="cabbage", droop=0.5, curl=0.5,
                        segs=3, sway=0.4, roll=0.0)
             rosette(m, 7, 0.3, 0.22, 0.32, "cabbageD", "cabbage", droop=0.5, curl=0.5, yaw0=0.2)
         elif stage == "wilt":
-            m.ell((0.08, 0.08, 0.06), (0, 0, 0.04), "wiltL", key2="wilt", grad=(0.0, 0.1))
+            m.ell((0.08, 0.08, 0.06), (0, 0, 0.04), "wiltL", key2="wilt", grad=(0.0, 0.1), segs=8, rings=6)
             rosette(m, 7, 0.27, 0.19, 0.0, "wiltD", "wiltL", droop=0.7, curl=0.8)
         else:
-            m.ell((0.06, 0.06, 0.035), (0, 0, 0.02), "deadD")
+            m.ell((0.06, 0.06, 0.035), (0, 0, 0.02), "deadD", segs=8, rings=4)
             rosette(m, 6, 0.2, 0.13, -0.1, "deadD", "deadL", droop=0.2, curl=1.0, sway=0.2, jit=0.5)
     return fn
 
@@ -1070,14 +1102,13 @@ def tomato(stage):
         wilt = stage == "wilt"
         H = {3: 0.28, 4: 0.62, 5: 0.66, "wilt": 0.55, "dead": 0.5}[stage]
         stake_h = 0.4 if stage == 3 else 0.85
-        m.rod((0.06, 0.04, -0.05), (0.06, 0.04, stake_h), 0.014, "bamboo", segs=5)
-        m.cyl(0.018, 0.02, (0.06, 0.04, stake_h * 0.35), "rope", segs=5)
-        m.cyl(0.018, 0.02, (0.06, 0.04, stake_h * 0.7), "rope", segs=5)
+        m.rod((0.06, 0.04, -0.05), (0.06, 0.04, stake_h), 0.014, "bamboo", segs=4)
+        m.cyl(0.019, 0.02, (0.06, 0.04, stake_h * 0.6), "rope", segs=4, caps=False)
         lk, lk2 = ("deadD", "deadL") if dead else ("wiltD", "wiltL") if wilt else ("tomLeaf", "tomLeafL")
         lean = 0.12 if wilt else 0.2 if dead else 0.0
         pts = [(0.0, 0.0, 0.0), (0.02 + lean * 0.3, -0.01, H * 0.35), (-0.01 + lean * 0.7, 0.01, H * 0.7), (0.02 + lean, 0.0, H)]
-        m.sweep(pts, circ(0.016, 5), "dead" if dead else "tomLeaf", scale=[1.0, 0.9, 0.75, 0.55], sway=0.5)
-        nleaf = 3 if stage == 3 else 6
+        m.sweep(pts, circ(0.016, 4), "dead" if dead else "tomLeaf", scale=[1.0, 0.9, 0.75, 0.55], sway=0.5)
+        nleaf = 3 if stage == 3 else 5
         for i in range(nleaf):
             t = (i + 1) / (nleaf + 0.5)
             z = H * t
@@ -1089,24 +1120,20 @@ def tomato(stage):
                 continue
             pitch = -0.5 if wilt else 0.35
             droop = 1.2 if wilt else 0.5
-            for j, da in enumerate((-0.45, 0.0, 0.45)):
-                L = (0.11 if stage == 3 else 0.16) * (1.0 if j == 1 else 0.75)
-                m.leaf(base, a + da, pitch, L, 0.07 if j == 1 else 0.055, lk, key2=lk2, droop=droop, curl=0.35, segs=3, sway=1, lobes=0.12)
+            for j, da in enumerate((-0.5, 0.5) if stage != 3 else (-0.45, 0.0, 0.45)):
+                L = (0.11 if stage == 3 else 0.17) * (1.0 if j == 1 else 0.85)
+                m.leaf(base, a + da, pitch, L, 0.075 if stage != 3 else 0.06, lk, key2=lk2, droop=droop, curl=0.35, segs=3, sway=1, lobes=0.12)
         if stage in (4, 5):
-            for i in range(4 if stage == 4 else 2):
+            for i in range(3 if stage == 4 else 1):
                 a = i * 1.7 + 0.5
                 c = (0.09 * math.cos(a), 0.09 * math.sin(a), H * (0.45 + 0.12 * i))
-                for j in range(5):
-                    b = j * 2 * math.pi / 5
-                    m.ell((0.028, 0.014, 0.008), (c[0] + 0.022 * math.cos(b), c[1] + 0.022 * math.sin(b), c[2]), "flowerY", rot=(0, 0, b), segs=6, rings=3, sway=1)
+                m.cyl(0.035, 0.012, c, "flowerY", segs=5, sway=1)
         if stage == 5:
             for i, (a, z, ripe) in enumerate(((0.2, 0.3, 1), (2.3, 0.42, 1), (4.1, 0.52, 1), (1.2, 0.6, 0), (5.2, 0.24, 1))):
-                for j in range(2 if ripe else 1):
-                    c = (0.1 * math.cos(a) + 0.04 * j, 0.1 * math.sin(a), H * z - 0.045 * j)
-                    m.ell((0.05, 0.05, 0.046), c, "tomato" if ripe else "tomatoG", segs=10, rings=7, sway=0.8)
-                    m.ell((0.022, 0.022, 0.008), (c[0], c[1], c[2] + 0.045), "tomLeaf", segs=5, rings=3, sway=0.8)
+                c = (0.1 * math.cos(a), 0.1 * math.sin(a), H * z)
+                m.blob((0.056, 0.056, 0.05), c, "tomato" if ripe else "tomatoG", subd=0, jitter=0.0, sway=0.8)
         if wilt:
-            m.ell((0.045, 0.045, 0.04), (0.16, -0.08, 0.035), "wilt", segs=8, rings=6)
+            m.blob((0.045, 0.045, 0.04), (0.16, -0.08, 0.035), "wilt", subd=0, jitter=0.0)
         if dead:
             for k in range(3):
                 a = k * 2.1 + 0.4
@@ -1134,7 +1161,7 @@ def tree(m, canopy, top, bottom, trunk_h=2.2, spread=1.0, seed_off=0.0, light=(0
     (nk 0,65: cả tán đổ bóng thành khối mềm, rìa vẫn lởm chởm); vài mảng sáng / tối hơn (light) cho nhịp sáng tối rõ"""
     rnd = m.rnd
     pts = [(0, 0, 0), (0.07, 0.02, trunk_h * 0.35), (-0.09, 0.05, trunk_h * 0.7), (0.04, 0.0, trunk_h)]
-    m.sweep(pts, circ(1.0, 8), "trunk", scale=[0.25, 0.2, 0.16, 0.13], sway=0.0)
+    m.sweep(pts, circ(1.0, 6 if getattr(m, "lod1", False) else 8), "trunk", scale=[0.25, 0.2, 0.16, 0.13], sway=0.0)
     m.cyl(0.38, 0.32, (0, 0, -0.05), "trunkD", r2=0.18, segs=8)
     c = Vector((0.0, 0.0, trunk_h + 0.9 * spread))
     S = spread
@@ -1151,10 +1178,18 @@ def tree(m, canopy, top, bottom, trunk_h=2.2, spread=1.0, seed_off=0.0, light=(0
         q = c + Vector((math.cos(a) * 0.95, math.sin(a) * 0.95, -0.35)) * S
         m.sweep([(0.03, 0.0, trunk_h * 0.85), (q.x * 0.5, q.y * 0.5, (trunk_h * 0.85 + q.z) / 2), (q.x, q.y, q.z)], circ(1.0, 5), "trunk",
                 scale=[0.075, 0.055, 0.035], sway=0.15)
-    for off, R, H, lt in pieces:
+    # tâm + bán kính elip của cả tán (art bible §6: proxy = (P − tâm) / bán kính², trộn 0,85) — mảng tán đổ bóng như MỘT khối mềm
+    cc = c + Vector((0, 0, 0.25 * S))
+    key = tuple(round(x, 3) for x in cc)
+    if not hasattr(m, "radii"):
+        m.radii = {}
+    m.radii[key] = (2.0 * S, 2.0 * S, 1.45 * S)
+    lod1 = getattr(m, "lod1", False)
+    for off, R, H, lt in (pieces[:1] + pieces[1:6:2] + pieces[-1:] if lod1 else pieces):
         p = c + Vector(off) * S
-        m.puff(R * S, H * S, p, canopy, key2=top, grad=(c.z - 1.1 * S, c.z + 1.4 * S), nc=tuple(c), nk=0.65, sway=1.0, light=lt,
-               rot=(0, 0, rnd.random() * 6.28), lobes=5 + rnd.randrange(3), teeth=10 + rnd.randrange(3), jag=0.22)
+        k = 1.25 if lod1 and R < 1.5 else 1.0
+        m.puff(R * S * k, H * S * k, p, canopy, key2=top, grad=(c.z - 1.1 * S, c.z + 1.4 * S), nc=tuple(cc), nk=0.85, sway=1.0, light=lt,
+               rot=(0, 0, rnd.random() * 6.28), lobes=5 + rnd.randrange(3), teeth=(7 if lod1 else 10 + rnd.randrange(3)), jag=0.22)
     del bottom
 
 
@@ -1167,6 +1202,20 @@ def build_sakura(m):
 @model("fk_tree_round", ao=0.9, lo=0.55, group="nature")
 def build_round(m):
     """cây tán tròn lục Xuân"""
+    tree(m, "leafD", "leafL", "leafD", trunk_h=2.3, spread=1.08, seed_off=0.7, light=(0.1, -0.12))
+
+
+@model("fk_tree_sakura_l1", ao=0.9, lo=0.55, group="nature")
+def build_sakura_l1(m):
+    """LOD1 anh đào (≤ 1 000 tam giác): 5 mảng tán, ít răng cưa — cây trên đồi / xa"""
+    m.lod1 = True
+    tree(m, "sakuraD", "sakuraL", "sakuraD", trunk_h=2.0, spread=1.0, light=(0.08, -0.1))
+
+
+@model("fk_tree_round_l1", ao=0.9, lo=0.55, group="nature")
+def build_round_l1(m):
+    """LOD1 cây tán tròn"""
+    m.lod1 = True
     tree(m, "leafD", "leafL", "leafD", trunk_h=2.3, spread=1.08, seed_off=0.7, light=(0.1, -0.12))
 
 
@@ -1183,9 +1232,9 @@ def build_bamboo(m):
     """khóm tre: 8 cây nghiêng nhẹ ra ngoài, thân có đốt (khoanh sáng + gờ sẫm), ngọn cong; lá mảnh nhọn mọc thành chùm rủ ở 35 %
     trên (tán thưa, thấy trời xuyên qua)"""
     rnd = m.rnd
-    for i in range(8):
+    for i in range(6):
         a = i * 2.4 + rnd.random() * 0.5
-        r = 0.12 + 0.42 * math.sqrt((i + 0.5) / 8)
+        r = 0.12 + 0.42 * math.sqrt((i + 0.5) / 6)
         bx, by = r * math.cos(a), r * math.sin(a)
         H = 4.2 + rnd.random() * 1.6
         lean = 0.06 + 0.07 * rnd.random()
@@ -1195,27 +1244,27 @@ def build_bamboo(m):
 
         ts = [0, 0.2, 0.4, 0.6, 0.8, 0.92, 1.0]
         m.sweep([at(t) for t in ts], circ(0.055, 7), "bambooCD", scale=[1.0, 0.96, 0.9, 0.82, 0.7, 0.55, 0.3], key2="bambooC", grad=(0, H * 0.8), sway=0.4)
-        nodes = int(H / 0.5)
+        nodes = int(H / 0.7)
         for k in range(1, nodes):
             t = k / nodes
             if t > 0.86:
                 break
             p = at(t)
             rr = 0.055 * (1.0 - 0.3 * t)
-            m.cyl(rr * 1.2, 0.045, (p.x, p.y, p.z - 0.02), "bambooCD", r2=rr * 1.05, segs=6, caps=False, sway=0.4 * t)
+            m.cyl(rr * 1.2, 0.045, (p.x, p.y, p.z - 0.02), "bambooCD", r2=rr * 1.05, segs=5, caps=False, sway=0.4 * t)
         for k in range(4):
             t = 0.66 + 0.09 * k
             p = at(t)
             ya = a + rnd.uniform(-1.6, 1.6)
             tw = p + Vector((math.cos(ya) * 0.22, math.sin(ya) * 0.22, 0.12))
             m.rod(p, tw, 0.01, "bambooCD", segs=3, sway=0.8)
-            for j in range(6):
-                ly = ya + (j - 2.5) * 0.38 + rnd.uniform(-0.12, 0.12)
+            for j in range(4):
+                ly = ya + (j - 1.5) * 0.45 + rnd.uniform(-0.12, 0.12)
                 m.leaf(tw, ly, 0.15 + rnd.uniform(-0.25, 0.2), 0.32 + rnd.random() * 0.1, 0.05, "bambooLeafD", key2="bambooLeaf", droop=1.0,
                        curl=0.25, segs=2, sway=1.0, base_w=0.3, tip=0.15, nc=(0, 0, H * 0.8), nk=0.35)
         top = at(1.0)
-        for j in range(5):
-            m.leaf(top, a + j * 1.26, 0.6, 0.3, 0.045, "bambooLeafD", key2="bambooLeaf", droop=1.1, segs=2, sway=1.0, base_w=0.3, tip=0.15)
+        for j in range(3):
+            m.leaf(top, a + j * 2.1, 0.6, 0.3, 0.045, "bambooLeafD", key2="bambooLeaf", droop=1.1, segs=2, sway=1.0, base_w=0.3, tip=0.15)
 
 
 @model("fk_bush", ao=0.45, lo=0.55, group="nature")
@@ -1321,6 +1370,9 @@ def finish(sc, spec, mm):
                 n = cn[li]
                 if nk[vi] > 0:
                     d = (me.vertices[vi].co - nc[vi])
+                    rad = getattr(mm, "radii", {}).get(tuple(round(x, 3) for x in nc[vi]))
+                    if rad:
+                        d = Vector((d.x / (rad[0] * rad[0]), d.y / (rad[1] * rad[1]), d.z / (rad[2] * rad[2])))
                     if d.length > 1e-5:
                         n = n.lerp(d.normalized(), nk[vi]).normalized()
                 out.append(n)
@@ -1377,6 +1429,12 @@ def finish(sc, spec, mm):
             a = lo + (1 - lo) * min(1.0, ao[li] * 1.08)
             f = a * (1.0 + lt[p.index])
             ca.data[li].color = (c[0] * f, c[1] * f, c[2] * f, sw[p.index])
+    uvl = me.uv_layers.new(name="kind")
+    for p in me.polygons:
+        kind = PAINT_KIND.get(KEYS[kk[p.index]], 0)
+        u = (kind + 0.5) / 16.0
+        for li in p.loop_indices:
+            uvl.data[li].uv = (u, 0.5)
     for nm in ("k", "k2", "sw", "lt", "g", "nk", "nc"):
         if nm in me.attributes:
             me.attributes.remove(me.attributes[nm])
@@ -1575,4 +1633,5 @@ def render_sheets(sc, built):
             bpy.data.objects.remove(o, do_unlink=True)
 
 
-run()
+if not opt("--lib"):
+    run()

@@ -1,10 +1,10 @@
 {
  "models": {
   "fk_house": {
-   "tris": 8092,
+   "tris": 5948,
    "group": "buildings",
    "size": [
-    9.211,
+    9.209,
     5.752,
     7.99
    ]
@@ -19,7 +19,7 @@
    ]
   },
   "fk_windmill": {
-   "tris": 2956,
+   "tris": 2704,
    "group": "buildings",
    "size": [
     2.82,
@@ -46,7 +46,7 @@
    ]
   },
   "fk_stall_b": {
-   "tris": 2928,
+   "tris": 2852,
    "group": "buildings",
    "size": [
     3.091,
@@ -55,7 +55,7 @@
    ]
   },
   "fk_gate": {
-   "tris": 3860,
+   "tris": 3260,
    "group": "buildings",
    "size": [
     5.698,
@@ -100,7 +100,7 @@
    ]
   },
   "fk_basket": {
-   "tris": 1214,
+   "tris": 794,
    "group": "props",
    "size": [
     0.516,
@@ -172,97 +172,97 @@
    ]
   },
   "cr_radish_1": {
-   "tris": 288,
+   "tris": 132,
    "group": "crops",
    "size": [
-    0.418,
+    0.43,
     0.39,
-    0.346
+    0.352
    ]
   },
   "cr_radish_2": {
-   "tris": 60,
+   "tris": 36,
    "group": "crops",
    "size": [
-    0.175,
+    0.173,
     0.078,
     0.056
    ]
   },
   "cr_radish_3": {
-   "tris": 160,
+   "tris": 80,
    "group": "crops",
    "size": [
-    0.314,
-    0.143,
-    0.305
+    0.308,
+    0.137,
+    0.3
    ]
   },
   "cr_radish_4": {
-   "tris": 344,
+   "tris": 176,
    "group": "crops",
    "size": [
-    0.484,
+    0.481,
     0.251,
-    0.457
+    0.453
    ]
   },
   "cr_radish_5": {
-   "tris": 376,
+   "tris": 218,
    "group": "crops",
    "size": [
-    0.625,
+    0.623,
     0.56,
-    0.589
+    0.584
    ]
   },
   "cr_radish_wilt": {
-   "tris": 344,
+   "tris": 176,
    "group": "crops",
    "size": [
     0.564,
-    0.165,
+    0.163,
     0.489
    ]
   },
   "cr_radish_dead": {
-   "tris": 292,
+   "tris": 140,
    "group": "crops",
    "size": [
     0.402,
-    0.165,
+    0.157,
     0.423
    ]
   },
   "cr_cabbage_1": {
-   "tris": 288,
+   "tris": 132,
    "group": "crops",
    "size": [
-    0.418,
+    0.43,
     0.39,
-    0.346
+    0.352
    ]
   },
   "cr_cabbage_2": {
-   "tris": 60,
+   "tris": 36,
    "group": "crops",
    "size": [
-    0.139,
+    0.137,
     0.073,
-    0.113
+    0.111
    ]
   },
   "cr_cabbage_3": {
-   "tris": 160,
+   "tris": 80,
    "group": "crops",
    "size": [
-    0.308,
-    0.103,
-    0.325
+    0.306,
+    0.096,
+    0.323
    ]
   },
   "cr_cabbage_4": {
-   "tris": 344,
+   "tris": 192,
    "group": "crops",
    "size": [
     0.537,
@@ -271,7 +271,7 @@
    ]
   },
   "cr_cabbage_5": {
-   "tris": 488,
+   "tris": 280,
    "group": "crops",
    "size": [
     0.585,
@@ -280,79 +280,79 @@
    ]
   },
   "cr_cabbage_wilt": {
-   "tris": 344,
+   "tris": 192,
    "group": "crops",
    "size": [
     0.526,
-    0.193,
+    0.187,
     0.482
    ]
   },
   "cr_cabbage_dead": {
-   "tris": 312,
+   "tris": 144,
    "group": "crops",
    "size": [
     0.386,
-    0.124,
+    0.116,
     0.414
    ]
   },
   "cr_tomato_1": {
-   "tris": 288,
+   "tris": 132,
    "group": "crops",
    "size": [
-    0.418,
+    0.43,
     0.39,
-    0.346
+    0.352
    ]
   },
   "cr_tomato_2": {
-   "tris": 60,
+   "tris": 36,
    "group": "crops",
    "size": [
-    0.148,
+    0.146,
     0.094,
-    0.065
+    0.064
    ]
   },
   "cr_tomato_3": {
-   "tris": 300,
+   "tris": 156,
    "group": "crops",
    "size": [
-    0.205,
+    0.212,
     0.45,
-    0.199
+    0.209
    ]
   },
   "cr_tomato_4": {
-   "tris": 996,
+   "tris": 216,
    "group": "crops",
    "size": [
-    0.33,
+    0.325,
     0.9,
-    0.298
+    0.321
    ]
   },
   "cr_tomato_5": {
-   "tris": 2016,
+   "tris": 284,
    "group": "crops",
    "size": [
-    0.348,
+    0.325,
     0.9,
-    0.307
+    0.321
    ]
   },
   "cr_tomato_wilt": {
-   "tris": 596,
+   "tris": 188,
    "group": "crops",
    "size": [
-    0.279,
+    0.268,
     0.9,
-    0.228
+    0.229
    ]
   },
   "cr_tomato_dead": {
-   "tris": 228,
+   "tris": 120,
    "group": "crops",
    "size": [
     0.448,
@@ -387,6 +387,24 @@
     5.068
    ]
   },
+  "fk_tree_sakura_l1": {
+   "tris": 876,
+   "group": "nature",
+   "size": [
+    4.739,
+    4.705,
+    4.485
+   ]
+  },
+  "fk_tree_round_l1": {
+   "tris": 876,
+   "group": "nature",
+   "size": [
+    5.362,
+    5.217,
+    4.675
+   ]
+  },
   "fk_tree_cone": {
    "tris": 146,
    "group": "nature",
@@ -397,12 +415,12 @@
    ]
   },
   "fk_bamboo": {
-   "tris": 5452,
+   "tris": 2920,
    "group": "nature",
    "size": [
-    2.703,
-    5.583,
-    2.966
+    2.961,
+    5.715,
+    2.71
    ]
   },
   "fk_bush": {
@@ -450,5 +468,5 @@
   ]
  },
  "plotTop": 0.12,
- "tris": 51640
+ "tris": 42170
 }
