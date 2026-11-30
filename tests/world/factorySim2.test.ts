@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GEN_WIND, INS, INS_ST, ITEM, KIND, POWER_Q, RECIPE, SPLIT_MODE, SUB, TER, TPS, type Dir } from "@/lib/world/factory/defs";
+import { GEN_WIND, INS, INS_ST, ITEM, ITEM_COUNT, KIND, POWER_Q, RECIPE, SPLIT_MODE, SUB, TER, TPS, type Dir } from "@/lib/world/factory/defs";
 import { FactorySim, REASON, type Command, type SimOptions } from "@/lib/world/factory/sim";
 import { describePorts } from "@/lib/world/factory/ports";
 import { pairTargets } from "@/lib/world/factory/crossing";
@@ -198,11 +198,11 @@ test("tay thả lên chỗ gộp: luân phiên với băng nạp cạnh theo kho
   put(sim, 3, 1, KIND.INSERTER, 1);
   sim.run(400);
   const s = sim.entAt(7, 2);
-  const c0 = sim.got[s * 9 + ITEM.CRATE];
-  const s0 = sim.got[s * 9 + ITEM.SAND];
+  const c0 = sim.got[s * ITEM_COUNT + ITEM.CRATE];
+  const s0 = sim.got[s * ITEM_COUNT + ITEM.SAND];
   sim.run(1200);
-  const crate = ((sim.got[s * 9 + ITEM.CRATE] - c0) * 1200) / 1200;
-  const sand = ((sim.got[s * 9 + ITEM.SAND] - s0) * 1200) / 1200;
+  const crate = ((sim.got[s * ITEM_COUNT + ITEM.CRATE] - c0) * 1200) / 1200;
+  const sand = ((sim.got[s * ITEM_COUNT + ITEM.SAND] - s0) * 1200) / 1200;
   assert.equal(sand, 60, "tay vẫn thả đủ 60/phút (luân phiên, không đói)");
   assert.equal(crate + sand, 240, "băng đầy 240");
 });
@@ -517,7 +517,7 @@ test("bộ chia lọc: món khớp CHỈ đi ngả chỉ định (chặn đầu 
   put(sim, 2, 1, KIND.SINK, 0);
   put(sim, 2, 3, KIND.SINK, 0);
   sim.run(600);
-  const S = (x: number, y: number, it: number) => sim.got[sim.entAt(x, y) * 9 + it];
+  const S = (x: number, y: number, it: number) => sim.got[sim.entAt(x, y) * ITEM_COUNT + it];
   assert.equal(S(3, 2, ITEM.CRATE), 0, "kiện không đi ngả lọc");
   assert.ok(S(3, 2, ITEM.SAND) > 0);
   assert.equal(S(2, 1, ITEM.SAND) + S(2, 3, ITEM.SAND), 0, "cát chỉ đi ngả lọc");

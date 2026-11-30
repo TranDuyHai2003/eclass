@@ -48,3 +48,15 @@ export const place = (x: number, y: number, kind: number, dir: Dir, p0 = 0, p1 =
 export const ins = (x: number, y: number, dir: Dir, variant: number = INS.NORMAL, filter = 0): Command => place(x, y, KIND.INSERTER, dir, variant, filter);
 export const pole = (x: number, y: number): Command => place(x, y, KIND.POLE, 0);
 export const pair = (kind: number, x: number, y: number, dir: Dir, len: number): Command => ({ k: "pair", x, y, kind: kind as never, dir, len });
+
+// ── bộ luật 3 (B3) ──
+/** đường ỐNG qua các điểm góc (như `route` nhưng đặt ống; ống không có hướng) */
+export function pipeRoute(pts: [number, number][]): Command[] {
+  return route(pts, 0).map((c) => (c.k === "place" ? { ...c, kind: KIND.PIPE, dir: 0 as Dir, p0: 0 } : c));
+}
+export const pump = (x: number, y: number, dir: Dir): Command => place(x, y, KIND.PUMP, dir);
+export const tank = (x: number, y: number, cap: number): Command => place(x, y, KIND.TANK, 0, cap);
+export const valve = (x: number, y: number, dir: Dir, pct: number): Command => place(x, y, KIND.VALVE, dir, 0, pct);
+export const sensor = (x: number, y: number, dir: Dir, what: number, thr: number): Command => place(x, y, KIND.SENSOR, dir, what, thr);
+export const gate = (x: number, y: number, dir: Dir, op: number, p1 = 0): Command => place(x, y, KIND.GATE, dir, op, p1);
+export const machine = (x: number, y: number, dir: Dir, recipe: number): Command => place(x, y, KIND.MACHINE, dir, recipe);

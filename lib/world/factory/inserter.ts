@@ -16,6 +16,7 @@
  */
 import { INS, INS_REACH, INS_ST, INS_SWING, KIND, MB, REASON, RECIPES, SUB, TKEY, opposite } from "./defs";
 import type { FactorySim } from "./sim";
+import { ctlOff } from "./rs3";
 
 export function insPickCell(sim: FactorySim, e: number) {
   return sim.nbk(sim.cellOf(e), opposite(sim.dir[e]), INS_REACH[sim.p0[e]] ?? 1);
@@ -217,7 +218,11 @@ export function runInserter(sim: FactorySim, e: number) {
     }
     return;
   }
-  // READY
+  // READY — bộ luật 3: mạch logic tắt tay → không lấy (đổi tín hiệu đánh thức tay)
+  if (ctlOff(sim, e)) {
+    sim.setReason(e, REASON.STARVED);
+    return;
+  }
   if (tryPick(sim, e)) return;
   sim.setReason(e, REASON.STARVED);
   const P = insPickCell(sim, e);
@@ -235,6 +240,7 @@ export function tryPushToInserter(sim: FactorySim, f: number, src: number, item:
   const st = sim.iSt[f];
   if (!(st === INS_ST.READY || (st === INS_ST.BACK && sim.finish[f] <= sim.tick)) || !sim.insValid[f] || INS_REACH[sim.p0[f]] !== 1) return false;
   if (insPickCell(sim, f) !== src) return false;
+  if (ctlOff(sim, f)) return false;
   if (!passes(sim, f, item)) return false;
   startSwing(sim, f, item, bornT);
   return true;

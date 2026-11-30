@@ -578,6 +578,18 @@ const TOOL_NAME: Record<ToolKey, [string, string]> = {
   bridge: ["miệng cầu", "bridge ends"],
   pole: ["cột sứ", "poles"],
   gen: ["nguồn điện", "generators"],
+  // giai đoạn 2 · B3 (bộ luật 3)
+  pipe: ["ống", "pipes"],
+  pump: ["bơm", "pumps"],
+  tank: ["bể chứa", "tanks"],
+  valve: ["van tràn", "overflow valves"],
+  sensor: ["cảm biến", "sensors"],
+  gate: ["cổng logic", "logic gates"],
+  kiln: ["lò nung", "kilns"],
+  dryAir: ["giàn phơi", "drying racks"],
+  dryHot: ["buồng sấy", "heat dryers"],
+  burner: ["lò đốt mảnh", "shard burners"],
+  recycle: ["máy tái chế", "recyclers"],
 };
 /** lý do từ chối của lõi → một câu (đặt tại điểm lỗi) */
 export function errText(err: string, tool?: ToolKey): string {
