@@ -754,3 +754,100 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể |
 | | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
+## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
+
+Theo `RESEARCH_RENDER_CODEX.md` §3 (#11, #17, #18, #19), §4.3–4.7, §6 và các mục ✗ của "Giai đoạn 1 — hình ảnh / cảnh quan". Chỉ sửa
+nhóm hiển thị: `factoryLook.ts`, `dressPlan.ts`, `FactoryDress.tsx` (1 dòng), `FactoryScene.tsx`, `factoryLut.ts` (mới),
+`FactoryShafts.tsx` (mới), `fx/SceneAtmos.tsx` + `fx/sceneLook.ts` (LUT, dùng chung — không đổi hành vi map khác vì chỉ bật khi
+look có `lut`), `scripts/factory-props.py`, `public/world/factory/{factory_props.glb, models.json}`. Không đụng lõi
+`lib/world/factory/*`, `FactoryUi.tsx`, `WorldClient.tsx`. Test mới `tests/world/factoryA1.test.ts` (7).
+
+### Đã làm
+1. **Decal sàn "sơ đồ xưởng"** (`dressPlan.planPaint` + shader sàn `PAINT`, 0 lệnh vẽ thêm):
+   - **lối đi vành sân**: vạch lối trong đứt mảnh ở 0,86 ô song song vạch biên (thành làn đi bộ / xe nâng quanh sân) + **mũi tên đôi
+     `>>`** theo chiều kim đồng hồ mỗi 5 ô trên đoạn biên thẳng (bản đồ ≥ 120 ô; bỏ dải hẹp, góc, ô có công trình dựng sẵn);
+   - **mã khoang**: ô nền gợi ý (sân ≥ 300 ô: tới 4 khoang) có chữ stencil 7 đoạn **A1…A4** (thứ tự đọc) ở hàng đầu — vẽ giải tích
+     trong ô, nét sắc mọi mức phóng; chỉ chữ A (b / d 7 đoạn dễ nhầm 6 / 0 khi nhìn xiên);
+   - **không lấn băng / món**: mọi sơn phụ (lối đi, mũi tên, khoang, mã, biển mã) lùi 85 % trên ô đang có công trình / băng (đọc
+     texture chiếm chỗ — tự cập nhật khi người chơi xây), lớp Quan sát vẫn nhạt (×0,3);
+   - giữ nguyên: vạch biên, vạch vàng mép bậc, biển mã tuyến cạnh nguồn / bến.
+2. **LUT 3D theo đảo** (`factoryLut.ts`): 32³ half-float, **miền log2 HDR trước tone map** (−10…+5 stop) trong CHÍNH pass SceneAtmos
+   (một lần đọc texture 3D, 0 lượt mới, không sửa chuỗi hậu kỳ chung). LUT nướng toàn bộ chỉnh màu của đảo: chỉnh tham số cũ (cùng
+   công thức shader) + **chỉnh chọn dải màu** mà tham số không làm được — Bình Lưu: lục vàng sàn / cỏ → lục ngọc bớt gắt, nước lam
+   ngọc sâu hơn, cam tín hiệu giữ; Bậc Đá: lục → rêu xám, lam → thép lạnh, cam nắng chiều ấm thêm; màu gần xám gần như không đổi.
+   Bậc ≥ mid; điện thoại (`low`) giữ chỉnh tham số. Móc dev `__factoryLut(false)`.
+3. **Tia nắng** (`FactoryShafts.tsx`, chỉ bậc `high`): god rays màn hình không dùng được ở góc xây 56° (mặt trời không bao giờ trong
+   khung, không có vật che để cắt tia) → **14 bó tia thế giới**: quad quay mặt máy quay quanh trục hướng nắng, mỗi bó 3–5 sợi sắc
+   dọc trục, cộng sáng ≤ 0,3 đỉnh / ~0,05 trung bình, mờ hai đầu, bụi trôi rất chậm (giảm chuyển động → đứng), trên sân lùi còn 30 %,
+   tắt dần khi máy quay < 18 m. **1 lệnh vẽ**, không đọc depth, không nhấp nháy (cường độ không đổi theo thời gian).
+4. **AO màn hình bậc cao — cân nhắc, KHÔNG bật**: đo N8AO (`performance`, half-res) ở bậc `high` (DPR 1,5) màn 12: GPU 11,4 (p95 14,2)
+   → **24,6 (28,5) ms**, +16 lệnh vẽ — gấp đôi khung, vượt mọi ngân sách Iris Xe. Giữ N8AO ở Siêu / Đỉnh cao; factory dựa vào AO
+   đỉnh nướng trong mẫu + bóng tiếp xúc từ texture chiếm chỗ. Không sửa `WorldClient` / `gfxPresets`.
+5. **Cây / bụi / đá Blender + lan can** (`scripts/factory-props.py`, 16 mẫu trong `factory_props.glb`):
+   - `treeA` (Bình Lưu, 540 / 102 tam giác): thân cong ngả gió + rễ loe, **tán lưới 6 bông** icosphere dẹt đáy, lồi lõm, màu đỉnh tối
+     dưới → sáng trên (+ mặt hướng lên), AO đỉnh làm tối khe — kiểu tán "bông" anime thay thẻ lá alpha khổng lồ;
+   - `pineB` (mới, Eo Bậc Đá, 593 / 108): thông dáng gió, 4 tầng tán so le 2–3 cụm, kéo theo gió — thay cây lá rộng ở đảo đá;
+   - `shrub` (239 / 50): bụi tròn 3 bông trên gò; `rockSet` (mới, 168 / 30): cụm 3–4 tảng đá vát mặt (vai trò "stone" → đổi màu
+     theo đảo), đặt chìm nửa nước ở mép Đông / Tây — **thay đá đa diện thủ tục** (`decoGeo` chỉ còn làm dự phòng khi thiếu GLB);
+   - tán lá dùng vai trò "stone" (nhám 0,92) → không loé dải specular của toon lai (lượt đầu vai trò "fixed" bóng → vệt vàng trên tán);
+   - `railing` (mới, 168 / 58): **lan can mép bậc** theo đặc tả lan can cầu (cột hộp thép tối mỗi 0,5 ô, tay vịn ống vàng an toàn,
+     thanh giữa, tấm chắn chân) — `planRails`: mọi cạnh tụt ≥ 1 bậc giữa hai ô đất (không ở dốc) + cạnh giáp nước của ô ở bậc ≥ 1;
+     chỉ hình, không chiếm ô. Sơn mép bậc (vạch vàng đứt 0,24 ô + dải vàng trên mũ kè) giữ như cảnh quan.
+   - Dựng: `blender -b --factory-startup -P scripts/factory-props.py -- --root <thư mục> --export` trên máy chủ LAN (Blender 5.2.1),
+     nén `node scripts/glb-meshopt.mjs public/world/factory/factory_props.glb --lit` → **255 KiB** (trước 197 KiB); `models.json` chỉ
+     đổi mục `treeA` / `shrub` + thêm `pineB`, `rockSet`, `railing` (mục cũ giữ nguyên byte).
+6. **Shadow map: cache + mờ theo điểm ảnh** (`FactoryScene.FactoryLights`, `factoryLook.shadowFade`):
+   - `autoUpdate = false`; chỉ vẽ lại khi khung bóng (đã khoá texel) / đảo / mẫu GLB đã nạp đổi, 90 khung sau khi đổi bố cục, hoặc khi
+     mô phỏng đang chạy (bộ phận động: búa ép, kẹp, tay gắp) ở **30 Hz**. Máy quay + bố cục đứng yên, sim dừng → **0 lượt vẽ bóng**.
+     Móc dev `__factoryShadow(always?)` trả { khung, lần vẽ lại }.
+   - **Mờ bóng theo điểm ảnh**: vá `lights_fragment_begin` của mọi vật liệu nhà máy (toon lai, sàn, bãi cát, cỏ) — hệ số bóng của đèn
+     hướng nội suy về 1 khi toạ độ bóng của điểm ảnh ra 70 → 96 % nửa cạnh vùng shadow map (thay ranh cứng ở mép vùng); sàn dùng
+     CÙNG trọng số để chuyển mềm sang **bóng giả** (texture chiếm chỗ) ngoài vùng — ma trận bóng của map đang dùng (`uShMat`, khớp
+     cả khi cache). Mờ theo khoảng cách máy quay (30 → 44 m) giữ cho nhìn toàn cảnh.
+
+### Đo (Chrome headless, GPU thật Intel Iris Xe, `__perf` 3 s; cùng khung máy quay, sim dừng khi chụp, chạy khi đo)
+Lưu ý: lúc đo "sau" máy có thêm nhiều tiến trình Chrome của nhánh khác (61 tiến trình) → FPS / CPU p95 dao động mạnh (CPU p95
+17–29 ms cả khi tắt hiệu ứng mới); GPU trung vị đáng tin hơn. FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác:
+
+| Khung | Bậc | Trước | Sau |
+|---|---|---|---|
+| Màn 3 | mid 1280×720 | 59 · 9,2 (11,8) · 62 · 38 k | 60 · 9,2 (10,3) · 56 · 35 k |
+| Màn 8 gần (vai đá, lan can) | mid | 60 · 8,8 (11,5) · 57 · 50 k | 58 · 9,5 (11,0) · 54 · 56 k |
+| Màn 10 | mid | 60 · 9,2 (10,5) · 70 · 49 k | 56 · 9,6 (12,4) · 62 · 50 k |
+| Màn 12 | mid | 60 · 9,3 (10,3) · 70 · 50 k | 60 · 9,5 (10,9) · 64 · 55 k |
+| Màn 12 gần | mid | 60 · 9,1 (10,2) · 66 · 49 k | 60 · 9,2 (10,7) · 59 · 53 k |
+| Thử tải toàn cảnh | mid | 60 · 9,5 (11,4) · 42 · 359 k | 60 · 10,2 (11,2) · 43 · 355 k |
+| Màn 3 | high (DPR 1,5) | 56 · 13,2 (14,5) · 62 · 38 k | 49 · 13,7 (15,0) · 58 · 35 k |
+| Màn 12 | high | 56 · 13,6 (14,8) · 70 · 50 k | 43 · 13,8 (15,3) · 65 · 55 k |
+| Màn 12 gần | high | 58 · 13,4 (14,5) · 66 · 49 k | 44 · 13,8 (15,5) · 60 · 53 k |
+| Thử tải toàn cảnh | high | 60 · 12,5 (13,9) · 42 · 359 k | 55 · 13,3 (15,3) · 44 · 355 k |
+| Màn 3 | low 390×844 DPR 2 | 60 · 2,2 (2,7) · 30 · 22 k | 60 · 3,1 (3,3) · 31 · 25 k |
+| Màn 12 | low 390×844 DPR 2 | 60 · 3,3 (4,2) · 31 · 34 k | 60 · 3,4 (3,6) · 31 · 41 k |
+
+A/B riêng từng hạng mục (màn 12, mid, cùng phiên, `__perf` 4 s):
+- **Cache bóng** — sim dừng, máy quay đứng: vẽ lại mỗi khung 8,0 (9,0) ms · 74 lệnh · 65 k → cache **7,0 (8,1) ms · 54 lệnh · 43 k**,
+  0 / 241 khung vẽ bóng, CPU 5,5 → 3,4 ms. Sim chạy: 8,0 (9,0) · 74 → 7,4 (9,5) · 64 (120 / 240 khung vẽ bóng).
+- **LUT 3D**: tắt 7,5 (8,9) · bật 7,55 (9,1) ms — trong nhiễu đo (một lần đọc texture 3D).
+- **Tia nắng** (high): tắt 10,8 · bật 11,5 ms trung vị (p95 như nhau 13,3), +1 lệnh vẽ.
+- **N8AO** (high): +13 ms → không bật (mục 4).
+Ngân sách: mid GPU p95 ≤ 12 ms (màn 10 12,4 một lần đo — trước 10,5; các khung khác ≤ 11,2) và ≤ 150 lệnh; điện thoại ≤ 80 lệnh — đạt.
+Điện thoại màn 3 +0,9 ms GPU (sàn: đọc thêm texture chiếm chỗ + nhánh lối đi / chữ; tán lưới) — vẫn ~3 ms, xa ngân sách 14 ms.
+Lệnh vẽ giảm 4–8 ở mọi màn nhờ cache bóng (đo khi sim chạy; đứng yên giảm ~20). Bậc `high` (thiết kế cho GPU rời, ≤ 16 ms) trên Iris Xe
+13,7–13,8 ms.
+
+Ảnh (trái trước / phải sau): `shots/a1-desk-{lv3,lv8n,lv10,lv12,lv12n,lv10hut,stress}.jpg` (mid), `shots/a1-high-{lv3,lv12,lv12n,stress}.jpg`
+(LUT + tia nắng), `shots/a1-phone-{lv3,lv12}.jpg`, `shots/a1-lut-ab.jpg` (nửa trái LUT tắt / nửa phải LUT bật, Eo Bậc Đá); chỉ "sau":
+`shots/a1-lv6crane.jpg` (cây tán bông Bình Lưu), `shots/a1-lv10hut.jpg` (thông gió + bụi Bậc Đá).
+
+### Còn thiếu / tự đánh giá
+- ✓ Sân lớn (màn 10 / 12) đọc như sơ đồ xưởng: làn vành + mũi tên luồng, khoang mã A1…A4, biển mã tuyến; sơn tự lùi dưới công trình.
+- ✓ Cây / bụi / đá có hình anime riêng theo đảo, không còn khối thủ tục (trừ hải đăng / tháp nước — chưa thay); lan can mép bậc.
+- ✓ Shadow map không vẽ lại khi đứng yên; mép vùng bóng không còn ranh cứng.
+- ✗ Tia nắng nhìn từ góc xây chỉ là vệt sáng mảnh trên mặt biển — đúng "rẻ" nhưng chưa phải khoảnh khắc "wow"; cần góc khám phá
+  (máy quay thấp) mới có giá trị thật — chờ chế độ máy quay đó.
+- ✗ AO màn hình: N8AO quá đắt trên Iris Xe; phương án rẻ hơn (AO từ depth gộp vào pass SceneAtmos, ~8–12 mẫu, bậc high) chưa làm.
+- ✗ LUT được nướng thủ tục từ bảng dải sắc (chưa author trong phần mềm màu); chưa có chart kiểm (xám / gốm / màu cổng / emissive)
+  đo ΔY theo §6; điện thoại chưa có LUT.
+- ✗ Lan can đặt theo bậc KHOÁ của bản đồ — cầu người chơi tự xây từ ô bậc ≥ 1 qua nước sẽ xuyên lan can (hình, không chặn luật).
+- ✗ `rockSet` / cây chưa có LOD riêng theo chunk (đổi LOD toàn cục > 52 m như đạo cụ khác); hải đăng / tháp nước / phao vẫn thủ tục.
+- ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. File public/world mới cần tải CDN: `factory/factory_props.glb`, `factory/models.json`.

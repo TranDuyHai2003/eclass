@@ -44,6 +44,8 @@ import {
   type IslandId,
 } from "./factoryLook";
 import { FactoryRender, RCFG, famOf } from "./factoryRender";
+import { islandLut } from "./factoryLut";
+import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { CoopLayer } from "./CoopLayer";
 import { FactoryDress, useDressReady } from "./FactoryDress";
@@ -122,6 +124,8 @@ export function FactoryScene() {
       <Island />
       {/* Giai đoạn 1 — cảnh quan: kè bậc, cột basalt, gờ dốc, sơn sàn, đạo cụ quanh đảo (FactoryDress.tsx / dressPlan.ts) */}
       <DressLayer />
+      {/* A1 · mỹ thuật Endfield: tia nắng thế giới (bậc cao) — FactoryShafts.tsx */}
+      <ShaftLayer />
       <BuildCursor />
       <FocusPorts />
       <WorldLabels />
@@ -171,7 +175,7 @@ function Ocean() {
 // ───────────── look: đảo, đèn, bóng, tiêu điểm (Giai đoạn 1 — hình ảnh) ─────────────
 
 /** đảo ép bằng móc dev (`__factoryRender.island`) — null = theo màn */
-const useLookDev = create<{ island: IslandId | null }>(() => ({ island: null }));
+const useLookDev = create<{ island: IslandId | null; lut: boolean }>(() => ({ island: null, lut: true }));
 /** bậc chất lượng → shadow map: "low" (điện thoại) không có (bóng giả trên sàn), "mid" 1024², "high" 2048² */
 const SHADOW_MAP: Record<string, number> = { low: 0, mid: 1024, high: 2048 };
 /** trạng thái look đọc trong useFrame của các thành phần khác */
@@ -207,13 +211,17 @@ function FactoryLookDriver() {
     applyIslandLook(island);
     if (factoryModels.set) setIsland(factoryModels.set, island);
   }, [island]);
+  // LUT 3D theo đảo (factoryLut.ts) ở bậc ≥ mid; điện thoại giữ chỉnh tham số (RESEARCH_RENDER_CODEX §4.6). Móc dev: __factoryLut(false)
+  const quality = useWorld((s) => s.quality);
+  const lutDev = useLookDev((s) => s.lut);
   useEffect(() => {
     const L = ISLANDS[island];
     setAtmosOverride({
       fog: { sun: L.sun, away: L.fogAway, sunward: L.fogSun, sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5, yard: { hx: live.W / 2 + 1.5, hz: live.H / 2 + 1.5, cap: 0.1 } },
       grade: L.grade,
+      lut: quality !== "low" && lutDev ? islandLut(island, L) : null,
     });
-  }, [island, rev]);
+  }, [island, rev, quality, lutDev]);
   // texture chiếm chỗ + cao độ bậc: dựng lại theo bố cục
   useLayoutEffect(() => {
     const ts = terrainSrc();
@@ -258,6 +266,10 @@ function terrainSrc(): TerrainSrc | null {
 /** công trình đang được tô tiêu điểm (FocusPorts đọc) */
 const focus = { ent: null as MirrorEnt | null };
 
+/** thống kê cache bóng (móc dev __factoryShadow): số khung / số lần vẽ lại; `shAlways` = vẽ lại mỗi khung như trước A1 (đo so sánh) */
+const shStat = { frames: 0, updates: 0 };
+const shAlways = { on: false };
+let shFrame = 0;
 const _sun = new THREE.Vector3();
 const _tgt = new THREE.Vector3();
 const _r = new THREE.Vector3();
@@ -280,6 +292,14 @@ function FactoryLights() {
       gl.shadowMap.type = prevType;
     };
   }, [size, gl]);
+  // cache shadow map (A1): chỉ vẽ lại khi khung bóng (đã khoá texel) / bố cục / đảo đổi, vài khung sau khi tải, hoặc khi mô phỏng đang
+  // chạy (bộ phận động: búa ép, kẹp, tay gắp) — 30 Hz. Máy quay + bố cục đứng yên, sim dừng → 0 lượt vẽ bóng.
+  const rev = useFactory((s) => s.rev);
+  const shKey = useRef("");
+  const shWarm = useRef(0);
+  useEffect(() => {
+    shWarm.current = 90;
+  }, [rev, island, size]);
   useFrame(() => {
     const d = key.current;
     if (!d) return;
@@ -294,7 +314,7 @@ function FactoryLights() {
     if (size) {
       const sh = d.shadow;
       sh.intensity = k * 0.85;
-      sh.autoUpdate = k > 0.001;
+      sh.autoUpdate = false;
       // khoá tâm bóng theo texel trong hệ toạ độ của đèn → bóng không "bò" khi kéo máy quay
       const texel = (2 * half) / size;
       _r.crossVectors(Y, _sun).normalize();
@@ -313,6 +333,24 @@ function FactoryLights() {
     d.target.position.copy(_tgt);
     d.position.copy(_tgt).addScaledVector(_sun, 40);
     d.target.updateMatrixWorld();
+    if (size) {
+      const sh = d.shadow;
+      const on = k > 0.001;
+      // khoá: khung bóng + đảo + mẫu GLB / đạo cụ đã nạp (nạp xong → vẽ lại một lần)
+      const kk = on ? `${_tgt.x.toFixed(3)},${_tgt.y.toFixed(3)},${_tgt.z.toFixed(3)},${half.toFixed(3)},${island},${factoryModels.set ? 1 : 0}${useDressReady.getState().props ? 1 : 0}` : "off";
+      // sim đang chạy = khung lõi mới tới gần đây với tốc độ > 0 (dừng thì lõi ngừng gửi khung → khung cuối vẫn mang speed cũ)
+      const running = (live.frame?.speed ?? 0) > 0 && performance.now() - live.frameAt < 250;
+      if (on && (shAlways.on || kk !== shKey.current || shWarm.current > 0 || (running && (shFrame = (shFrame + 1) & 1) === 0))) {
+        sh.needsUpdate = true;
+        shStat.updates++;
+      }
+      shStat.frames++;
+      if (shWarm.current > 0) shWarm.current--;
+      shKey.current = kk;
+      // ma trận của map ĐANG dùng (cập nhật ở lượt vẽ bóng — cache thì giữ nguyên, khớp nội dung map)
+      lookU.uShMat.value.copy(sh.matrix);
+      lookU.uShOn.value = on ? 1 : 0;
+    } else lookU.uShOn.value = 0;
   });
   return (
     <>
@@ -417,6 +455,14 @@ function DressLayer() {
   return off ? null : <FactoryDress island={island} />;
 }
 
+/** A1: tia nắng (bậc "high") — dựng lại theo cỡ bản đồ */
+function ShaftLayer() {
+  const island = useIsland();
+  useFactory((s) => s.rev);
+  const off = useDressReady((s) => s.off || s.legacy);
+  return off ? null : <FactoryShafts island={island} W={live.W} H={live.H} />;
+}
+
 function Island() {
   const rev = useFactory((s) => s.rev);
   const island = useIsland();
@@ -430,7 +476,8 @@ function Island() {
   const decoMat = useMemo(() => toonVC(), []);
   useEffect(() => () => [mat, shoreMat, grassMat, decoMat].forEach((m) => m.dispose()), [mat, shoreMat, grassMat, decoMat]);
   const shore = useMemo(() => shoreRingGeo(W, H), [W, H]);
-  const deco = useMemo(() => decoGeo(W, H, false), [W, H]);
+  // đá chắn sóng: khi có đạo cụ GLB thì dùng cụm đá Blender `rockSet` (dressPlan.planProps) — bỏ đá đa diện thủ tục
+  const deco = useMemo(() => decoGeo(W, H, false, !propsReady), [W, H, propsReady]);
   // cây thủ tục cũ: chỉ khi chưa có cây mẫu (factory_props.glb) — dự phòng khi thiếu / lỗi GLB
   const trees = useMemo(() => decoGeo(W, H, true), [W, H]);
   useEffect(() => () => [shore, deco, trees].forEach((g) => g.dispose()), [shore, deco, trees]);
@@ -469,7 +516,7 @@ function Island() {
 }
 
 /** trang trí ven bờ (một lệnh vẽ): hải đăng, tháp nước gốm, đá kè, phao — `trees` = chỉ cây tán bè (dự phòng khi chưa có cây mẫu) */
-function decoGeo(W: number, H: number, trees: boolean) {
+function decoGeo(W: number, H: number, trees: boolean, rocks = true) {
   const parts: THREE.BufferGeometry[] = [];
   const add = (g: THREE.BufferGeometry, color: string, x: number, y: number, z: number) => {
     const ng = g.index ? g.toNonIndexed() : g;
@@ -513,7 +560,8 @@ function decoGeo(W: number, H: number, trees: boolean) {
     add(new THREE.CylinderGeometry(0.06, 0.06, 1.4, 6), "#566079", ex + dx, 0.6, -ez + dz);
   add(new THREE.SphereGeometry(0.52, 14, 10), "#3fa7b5", ex, 1.6, -ez);
   add(new THREE.CylinderGeometry(0.14, 0.14, 0.22, 8), "#2c7f8c", ex, 2.18, -ez);
-  // kè đá chắn sóng ở mép tây / đông: cụm đá dẹt chìm nửa trong nước (không còn "chấm" đá rời lơ lửng)
+  // kè đá chắn sóng ở mép tây / đông: cụm đá dẹt chìm nửa trong nước (không còn "chấm" đá rời lơ lửng) — dự phòng khi thiếu GLB
+  if (rocks)
   for (let k = 0; k < H; k += 3)
     for (const [sx, off] of [
       [-1, 0.6],
@@ -1272,6 +1320,15 @@ function DevHooks() {
       return [Math.round(((v.x + 1) / 2) * size.width), Math.round(((1 - v.y) / 2) * size.height)];
     };
     w.__factoryCam = cam;
+    /** so trước / sau A1: tắt LUT 3D (về chỉnh tham số) · bật lại */
+    w.__factoryLut = (on: boolean) => useLookDev.setState({ lut: on });
+    /** cache shadow map: { frames, updates } từ lần gọi trước (reset), `always` = vẽ lại mỗi khung như trước A1 (so sánh) */
+    w.__factoryShadow = (always?: boolean) => {
+      const r = { ...shStat };
+      shStat.frames = shStat.updates = 0;
+      if (always !== undefined) shAlways.on = always;
+      return r;
+    };
     w.__factoryLook = () => ({ focusOn: lookU.uFocusOn.value, focus: focus.ent?.id ?? null, sel: useFactory.getState().selected, grid: lookU.uGrid.value, fakeSh: lookU.uFakeSh.value, look: { ...look } });
   }, [camera, size]);
   return null;

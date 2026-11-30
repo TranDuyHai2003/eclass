@@ -7,6 +7,7 @@
  *  • Chỉnh màu trên ảnh HDR tuyến tính (trước tone map): tách tông tối / sáng (split-tone), tương phản quanh xám 18% (log),
  *    vibrance (tăng màu nhạt, không đẩy màu đã rực), nâng điểm đen có màu (tối không đen kịt mà mang sắc trời).
  *  • `day`: màu sương + hướng nắng lấy từ chu kỳ ngày đêm (DAY) — Vùng Kỳ quan.
+ *  • `lut` (nhà máy, bậc ≥ mid): LUT 3D trong miền log2 HDR thay bộ chỉnh tham số — một lần đọc texture 3D, cùng pass.
  */
 import { forwardRef, useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
@@ -21,6 +22,7 @@ uniform float uFogOn; uniform vec3 uSunDir; uniform vec3 uFogA; uniform vec3 uFo
 uniform float uStart; uniform float uDens; uniform float uY0; uniform float uInvH; uniform float uMax;
 uniform vec3 uShadow; uniform vec3 uHigh; uniform vec3 uLift; uniform float uVib; uniform float uCon; uniform float uSat; uniform float uOff;
 uniform vec4 uYard;
+uniform highp sampler3D uLut; uniform float uLutOn; uniform vec2 uLutLog;
 
 void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth, out vec4 outputColor) {
   vec3 col = inputColor.rgb;
@@ -45,6 +47,13 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, const in float depth,
       fmax = mix(min(uMax, uYard.z), uMax, out_);
     }
     col = mix(col, mix(uFogA, uFogS, mie), min(f, fmax));
+  }
+  if (uLutOn > 0.5) {
+    // LUT 3D (factory/factoryLut.ts): log2 trong [lo, hi] stop → tra 32³ (bù nửa texel) → exp2
+    vec3 t = clamp((log2(max(col, vec3(1e-6))) - uLutLog.x) / (uLutLog.y - uLutLog.x), 0.0, 1.0);
+    vec3 g = texture(uLut, t * (31.0 / 32.0) + 0.5 / 32.0).rgb;
+    outputColor = vec4(exp2(uLutLog.x + g * (uLutLog.y - uLutLog.x)), inputColor.a);
+    return;
   }
   // chỉnh màu (HDR tuyến tính)
   col = max(col + uLift * (1.0 - smoothstep(0.0, 0.12, col)), 0.0);
@@ -96,6 +105,9 @@ class SceneAtmosEffect extends Effect {
         ["uSat", new THREE.Uniform(1)],
         ["uOff", new THREE.Uniform(0)],
         ["uYard", new THREE.Uniform(new THREE.Vector4(0, 0, 1, 0))],
+        ["uLut", new THREE.Uniform(null)],
+        ["uLutOn", new THREE.Uniform(0)],
+        ["uLutLog", new THREE.Uniform(new THREE.Vector2(-10, 5))],
       ]),
     });
   }
@@ -138,6 +150,8 @@ class SceneAtmosEffect extends Effect {
     u.get("uCon")!.value = g.contrast ?? 0;
     u.get("uSat")!.value = g.saturation ?? 1;
     this.day = !!look.day;
+    u.get("uLut")!.value = look.lut ?? null;
+    u.get("uLutOn")!.value = look.lut ? 1 : 0;
   }
   update() {
     const u = this.uniforms;

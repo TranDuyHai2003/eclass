@@ -161,6 +161,9 @@ export const lookU = {
   uGrid: { value: 0 },
   /** bóng giả theo hướng nắng (1 khi KHÔNG có shadow map) · bóng tiếp xúc */
   uFakeSh: { value: 1 },
+  /** ma trận bóng của đèn nắng (thế giới → [0,1]³ của shadow map, khớp map đang dùng kể cả khi cache) + có shadow map thật */
+  uShMat: { value: new THREE.Matrix4() },
+  uShOn: { value: 0 },
   uAoK: { value: 1 },
   /** tiêu điểm đang bật (có công trình chọn / trỏ) */
   uFocusOn: { value: 0 },
@@ -445,6 +448,7 @@ export type HybridOpts = {
  * specular + viền, cộng directSpecular vào màu ra, đọc tiêu điểm từ texture chiếm chỗ (lùi phần ngoài tuyến khi có chọn).
  */
 export function hybridToon(sh: THREE.WebGLProgramParametersWithUniforms, o: HybridOpts) {
+  shadowFade(sh);
   Object.assign(sh.uniforms, {
     uSpecK: lookU.uSpecK,
     uRimK: lookU.uRimK,
@@ -546,21 +550,53 @@ vec4 flOcc(vec2 w) { return texture2D(uOcc, (w + uOccHalf + 1.0) / uOccSize); }`
  * 4 mẫu; cột cao h che điểm cách nó ≤ h·cot(độ cao nắng). Trả hệ số tối 0…1.
  */
 const SHADE = /* glsl */ `
-float flShade(vec2 w) {
+float flShade(vec3 p) {
+  vec2 w = p.xz;
   vec4 o0 = flOcc(w);
   float ao = smoothstep(0.08, 0.75, o0.r) * uAoK;
   float sh = 0.0;
-  if (uFakeSh > 0.5) {
+  // trọng số bóng giả: toàn cục theo khoảng cách máy quay (uFakeSh) + THEO ĐIỂM ẢNH ở mép vùng shadow map (cùng hàm mờ với bóng thật
+  // — SHADOW_FADE) → mép vùng bóng thật chuyển mềm sang bóng giả, không còn đường ranh
+  float fw = uFakeSh;
+  if (uShOn > 0.5) {
+    vec4 sc = uShMat * vec4(p, 1.0);
+    vec2 e = abs(sc.xy * 2.0 - 1.0);
+    fw = max(fw, smoothstep(0.7, 0.96, max(e.x, e.y)));
+  }
+  if (fw > 0.01) {
     vec2 s = normalize(uSunW.xz + 1e-5);
     float cotE = length(uSunW.xz) / max(uSunW.y, 0.15);
     for (int i = 1; i <= 4; i++) {
       float k = float(i) * 0.42;
       float h = flOcc(w + s * k).b * 2.5;
-      sh = max(sh, smoothstep(k - 0.25, k + 0.2, h * cotE) * 0.85);
+      sh = max(sh, smoothstep(k - 0.25, k + 0.2, h * cotE) * 0.85 * fw);
     }
   }
   return max(ao * 0.55, sh);
 }`;
+
+/**
+ * Bóng thật mờ THEO ĐIỂM ẢNH khi tới mép vùng shadow map (thay cho chỉ mờ theo khoảng cách máy quay): vá chunk ánh sáng của vật liệu
+ * nhà máy — hệ số bóng của đèn hướng i nội suy về 1 khi toạ độ bóng của điểm ảnh ra gần biên [0,1]² (70 % → 96 % nửa cạnh).
+ * Cùng ngưỡng với trọng số bóng giả trên sàn (SHADE). Không thêm uniform (dùng vDirectionalShadowCoord có sẵn).
+ */
+export function shadowFade(sh: THREE.WebGLProgramParametersWithUniforms) {
+  if (!sh.fragmentShader.includes("#include <lights_fragment_begin>")) return;
+  const chunk = THREE.ShaderChunk.lights_fragment_begin.replace(
+    /getShadow\( directionalShadowMap\[ i \],([^;]*?)vDirectionalShadowCoord\[ i \] \)/,
+    (m) => `flShFade( ${m}, vDirectionalShadowCoord[ i ] )`,
+  );
+  sh.fragmentShader = sh.fragmentShader
+    .replace(
+      "#include <shadowmap_pars_fragment>",
+      `#include <shadowmap_pars_fragment>
+float flShFade(float s, vec4 sc) {
+  vec2 e = abs(sc.xy / sc.w * 2.0 - 1.0);
+  return mix(s, 1.0, smoothstep(0.7, 0.96, max(e.x, e.y)));
+}`,
+    )
+    .replace("#include <lights_fragment_begin>", chunk);
+}
 
 /**
  * Vật liệu sàn xưởng (đất gộp): tấm sàn 2×2 ô có mạch mảnh, loang màu thấp tần, mép kè gốm sáng theo mặt nạ đất, lưới ô chỉ khi xây,
@@ -570,6 +606,7 @@ export function floorMaterial() {
   const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: GRADIENT });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, lookU);
+    shadowFade(sh);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aSpec; varying float vSpec; varying vec3 vLW; varying float vUp; varying vec2 vNxz;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLW = (modelMatrix * vec4(position, 1.0)).xyz;\nvUp = normal.y;\nvNxz = normal.xz;\nvSpec = aSpec;");
@@ -578,7 +615,7 @@ export function floorMaterial() {
         "#include <common>",
         `#include <common>
 varying float vSpec; varying vec2 vNxz;
-uniform sampler2D uOcc; uniform vec2 uOccHalf; uniform vec2 uOccSize; uniform float uGrid; uniform float uFakeSh; uniform float uAoK;
+uniform sampler2D uOcc; uniform vec2 uOccHalf; uniform vec2 uOccSize; uniform float uGrid; uniform float uFakeSh; uniform float uAoK; uniform mat4 uShMat; uniform float uShOn;
 uniform vec3 uSunW; uniform vec3 uGround; uniform vec3 uCurb; uniform vec3 uSide; uniform vec3 uShTint; uniform float uFocusOn; uniform float uStone;
 uniform sampler2D uDress; uniform float uDressOn; uniform float uDecalK; uniform sampler2D uAtlas; uniform float uAtlasOn;
 uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform float uLegacy;
@@ -670,7 +707,7 @@ if (vUp > 0.5) {
     g = flPaint(g, cc, px, detail);
   }
   diffuseColor.rgb = g;
-  flDark = flShade(vLW.xz);
+  flDark = flShade(vLW);
   if (uFocusOn > 0.5) diffuseColor.rgb *= mix(0.84, 1.0, smoothstep(0.1, 0.5, o.g));
 } else {
   // vách: đất phẳng dùng màu vách đảo; bậc địa hình dùng màu đỉnh (basalt / đá) + vân tầng ngang mảnh
@@ -687,7 +724,7 @@ reflectedLight.directDiffuse *= 1.0 - flDark;
 reflectedLight.indirectDiffuse *= mix(vec3(1.0), uShTint * 1.15, flDark * 0.6);`,
       );
   };
-  m.customProgramCacheKey = () => "factory-floor-v7";
+  m.customProgramCacheKey = () => "factory-floor-v8";
   return m;
 }
 
@@ -713,6 +750,34 @@ float flEdgeBand(vec2 cc, float px, float w) {
   if ((R & 4) != 0) m = min(m, f.x);
   if ((R & 8) != 0) m = min(m, f.y);
   return 1.0 - smoothstep(w, w + max(px, 0.004), m);
+}
+// chữ stencil 7 đoạn (a b c d e f g = bit 0–6): số 0–9, chữ A–F — mã khoang (dressPlan.GLYPH)
+const int FL_GLYPH[16] = int[16](63, 6, 91, 79, 102, 109, 125, 7, 127, 111, 119, 124, 57, 94, 121, 113);
+float flBoxD(vec2 p, vec2 c, vec2 hs) { vec2 q = abs(p - c) - hs; return max(q.x, q.y); }
+float flGlyph(vec2 f, int code, bool second, float aw) {
+  int m = FL_GLYPH[code & 15];
+  float x0 = second ? 0.1 : 0.42, x1 = x0 + 0.46, y0 = 0.16, y1 = 0.84, ym = 0.5, t = 0.05, gp = 0.03;
+  float d = 9.0;
+  if ((m & 1) != 0) d = min(d, flBoxD(f, vec2(0.5 * (x0 + x1), y0), vec2(0.5 * (x1 - x0) - gp, t)));
+  if ((m & 2) != 0) d = min(d, flBoxD(f, vec2(x1, 0.5 * (y0 + ym)), vec2(t, 0.5 * (ym - y0) - gp)));
+  if ((m & 4) != 0) d = min(d, flBoxD(f, vec2(x1, 0.5 * (ym + y1)), vec2(t, 0.5 * (y1 - ym) - gp)));
+  if ((m & 8) != 0) d = min(d, flBoxD(f, vec2(0.5 * (x0 + x1), y1), vec2(0.5 * (x1 - x0) - gp, t)));
+  if ((m & 16) != 0) d = min(d, flBoxD(f, vec2(x0, 0.5 * (ym + y1)), vec2(t, 0.5 * (y1 - ym) - gp)));
+  if ((m & 32) != 0) d = min(d, flBoxD(f, vec2(x0, 0.5 * (y0 + ym)), vec2(t, 0.5 * (ym - y0) - gp)));
+  if ((m & 64) != 0) d = min(d, flBoxD(f, vec2(0.5 * (x0 + x1), ym), vec2(0.5 * (x1 - x0) - gp, t)));
+  return 1.0 - smoothstep(0.0, aw, d);
+}
+float flSegD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; return length(pa - ba * clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0)); }
+// mũi tên đôi ">>" của lối đi, hướng d (E, S, W, N)
+float flChevron(vec2 f, int d, float aw) {
+  vec2 q = f - 0.5;
+  q = d == 0 ? q : d == 1 ? vec2(q.y, -q.x) : d == 2 ? -q : vec2(-q.y, q.x);
+  float m = 9.0;
+  for (int i = 0; i < 2; i++) {
+    vec2 o = vec2(float(i) * 0.17 - 0.05, 0.0);
+    m = min(m, min(flSegD(q, o + vec2(-0.1, -0.15), o + vec2(0.06, 0.0)), flSegD(q, o + vec2(-0.1, 0.15), o + vec2(0.06, 0.0))));
+  }
+  return 1.0 - smoothstep(0.032, 0.032 + aw, m);
 }
 vec3 flHatch(vec2 cc) {
   float st = smoothstep(0.48, 0.52, fract((cc.x + cc.y) * 3.0));
@@ -760,16 +825,37 @@ vec3 flPaint(vec3 g, vec2 cc, float px, float detail) {
     br = max(br, max(flLine(u.x, 0.18, 0.026, aw) * step(0.15, u.y) * step(u.y, 0.62), flLine(u.y, 0.18, 0.026, aw) * step(0.15, u.x) * step(u.x, 0.62)));
   }
   float K = uDecalK * (0.55 + 0.45 * detail);
-  if ((G & 16) != 0) g *= 1.0 + 0.03 * uDecalK;
+  // ô đang có công trình / băng: sơn phụ (lối đi, khoang, mã) lùi hẳn — không lấn món / băng
+  float occF = 1.0 - 0.85 * step(0.3, texelFetch(uOcc, clamp(ivec2(floor(cc)) + 1, ivec2(0), ivec2(uOccSize) - 1), 0).r);
+  // lối đi vành sân: vạch lối trong (đứt, mảnh) song song vạch biên ở 0,86 ô + mũi tên đôi theo chiều kim đồng hồ
+  float ln = 0.0;
+  if ((G & 32) != 0 && (R & 5) != 5 && (R & 10) != 10) {
+    for (int d = 0; d < 4; d++) {
+      if ((R & (1 << d)) == 0) continue;
+      float dd = d == 0 ? 1.0 - f.x : d == 1 ? 1.0 - f.y : d == 2 ? f.x : f.y;
+      float al = (d == 0 || d == 2) ? f.y : f.x;
+      int sb = (d == 0 || d == 2) ? 8 : 4;
+      int eb = (d == 0 || d == 2) ? 2 : 1;
+      float ok = ((R & sb) != 0 ? step(0.86 - LW, al) : 1.0) * ((R & eb) != 0 ? step(al, 0.14 + LW) : 1.0);
+      float ph = fract(al * 2.0 + 0.1);
+      ln = max(ln, flLine(dd, 0.86, 0.016, aw) * ok * step(0.42, ph));
+    }
+  }
+  float chev = (A & 16) != 0 ? flChevron(f, (A >> 5) & 3, aw) : 0.0;
+  if ((G & 16) != 0) g *= 1.0 + 0.03 * uDecalK * occF;
   g = mix(g, uCurb * 0.96, wl * K * 0.78);
   g = mix(g, vec3(0.9, 0.71, 0.36), yl * K * 0.7);
-  g = mix(g, uCurb * 0.98, br * K * 0.55);
-  // biển mã
+  g = mix(g, uCurb * 0.98, br * K * 0.55 * occF);
+  g = mix(g, uCurb * 0.97, ln * K * 0.5 * occF);
+  g = mix(g, uCurb * 0.97, chev * K * 0.55 * occF);
   int Bv = dm.b;
-  if ((Bv & 16) != 0) {
+  // mã khoang: chữ stencil kem
+  if ((Bv & 128) != 0) g = mix(g, uCurb * 0.98, flGlyph(f, Bv & 15, (Bv & 64) != 0, aw) * K * 0.62 * occF);
+  // biển mã
+  else if ((Bv & 16) != 0) {
     vec2 q = f - 0.5;
     float plate = 1.0 - smoothstep(0.34, 0.34 + aw, max(abs(q.x), abs(q.y)));
-    g = mix(g, g * 0.6 + vec3(0.02, 0.025, 0.035), plate * K * 0.75);
+    g = mix(g, g * 0.6 + vec3(0.02, 0.025, 0.035), plate * K * 0.75 * occF);
     vec2 gq = q / 0.6;
     int rot = (Bv >> 5) & 3;
     for (int i = 0; i < 3; i++) if (i < rot) gq = vec2(gq.y, -gq.x);
@@ -777,7 +863,7 @@ vec3 flPaint(vec3 g, vec2 cc, float px, float detail) {
     if (uAtlasOn > 0.5 && gq.x > 0.0 && gq.y > 0.0 && gq.x < 1.0 && gq.y < 1.0) {
       float cell = float(Bv & 15);
       vec4 ic = texture2D(uAtlas, (vec2(mod(cell, 4.0), floor(cell / 4.0)) + gq) * 0.25);
-      g = mix(g, ic.rgb * 0.92, ic.a * plate * K * 0.8);
+      g = mix(g, ic.rgb * 0.92, ic.a * plate * K * 0.8 * occF);
     }
   }
   return g;
@@ -849,6 +935,7 @@ export function shoreMaterial() {
   const m = new THREE.MeshToonMaterial({ gradientMap: GRADIENT });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, lookU);
+    shadowFade(sh);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLW;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLW = (modelMatrix * vec4(position, 1.0)).xyz;");
@@ -881,7 +968,7 @@ ${OCC_AT}`,
 }`,
       );
   };
-  m.customProgramCacheKey = () => "factory-shore-v5";
+  m.customProgramCacheKey = () => "factory-shore-v6";
   return m;
 }
 
@@ -1043,6 +1130,7 @@ export function grassMaterial() {
   const m = new THREE.MeshToonMaterial({ gradientMap: GRADIENT, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, lookU);
+    shadowFade(sh);
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aTip; varying float vTip; uniform float uTime; uniform float uMotion;")
       .replace(
@@ -1060,7 +1148,7 @@ vTip = aTip;
       .replace("#include <common>", "#include <common>\nuniform vec3 uGrassA; uniform vec3 uGrassB; varying float vTip;")
       .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(uGrassA * 0.8, uGrassB, vTip);");
   };
-  m.customProgramCacheKey = () => "factory-grass";
+  m.customProgramCacheKey = () => "factory-grass-v2";
   return m;
 }
 

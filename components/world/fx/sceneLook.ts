@@ -8,6 +8,7 @@
  *  • phía nguồn sáng: sương ấm sáng (tán xạ Mie); ngược sáng: lam khói;
  *  • tối mang sắc (lam / tím) thay vì xám bùn; sáng hơi ấm; vibrance nhẹ — không bão hoà gắt kiểu "đồ chơi nhựa".
  */
+import type { Data3DTexture } from "three";
 import type { SceneId } from "../store";
 
 export type SceneLook = {
@@ -45,6 +46,11 @@ export type SceneLook = {
   };
   /** màu sương + hướng nắng theo chu kỳ ngày đêm (DAY) */
   day?: boolean;
+  /**
+   * LUT 3D chỉnh màu (miền log2 HDR trước tone map — factory/factoryLut.ts): có thì THAY bộ chỉnh tham số `grade` (LUT đã nướng nó
+   * + chỉnh chọn dải màu). Chỉ cảnh tự dựng (nhà máy, bậc chất lượng ≥ mid) — điện thoại giữ chỉnh tham số.
+   */
+  lut?: Data3DTexture | null;
 };
 
 const LOOKS: Partial<Record<SceneId, SceneLook>> = {

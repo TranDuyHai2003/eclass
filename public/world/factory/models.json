@@ -3615,19 +3615,19 @@
    "file": "factory_props.glb",
    "family": "props",
    "sizeCells": {
-    "w": 1.6,
-    "d": 1.6,
-    "h": 2.3
+    "w": 1.7,
+    "d": 1.7,
+    "h": 2.4
    },
    "root": "treeA",
    "lod1": "treeA_LOD1",
    "tris": {
-    "lod0": 100,
-    "lod1": 67
+    "lod0": 540,
+    "lod1": 102
    },
    "budget": {
-    "lod0": 360,
-    "lod1": 110
+    "lod0": 900,
+    "lod1": 140
    },
    "lod1Decimated": false,
    "leaves": {
@@ -3637,9 +3637,9 @@
      "material": "fac_paint"
     },
     "treeA_sway_m": {
-     "kind": "leaf",
+     "kind": "paint",
      "parent": "treeA_sway",
-     "material": "leaf_atlas"
+     "material": "fac_paint"
     }
    },
    "pivots": {
@@ -3664,23 +3664,23 @@
    "channels": {}
   },
   "shrub": {
-   "label": "Bụi Lá Rộng",
+   "label": "Bụi Tròn",
    "file": "factory_props.glb",
    "family": "props",
    "sizeCells": {
-    "w": 0.8,
+    "w": 0.9,
     "d": 0.8,
-    "h": 0.6
+    "h": 0.55
    },
    "root": "shrub",
    "lod1": "shrub_LOD1",
    "tris": {
-    "lod0": 30,
-    "lod1": 28
+    "lod0": 239,
+    "lod1": 50
    },
    "budget": {
-    "lod0": 120,
-    "lod1": 40
+    "lod0": 420,
+    "lod1": 60
    },
    "lod1Decimated": false,
    "leaves": {
@@ -3690,9 +3690,9 @@
      "material": "fac_paint"
     },
     "shrub_sway_m": {
-     "kind": "leaf",
+     "kind": "paint",
      "parent": "shrub_sway",
-     "material": "leaf_atlas"
+     "material": "fac_paint"
     }
    },
    "pivots": {
@@ -3712,6 +3712,123 @@
      "mesh": "shrub_sway_m"
     }
    },
+   "ports": {},
+   "anchors": {},
+   "channels": {}
+  },
+  "pineB": {
+   "label": "Thông Gió Đá",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.6,
+    "d": 1.4,
+    "h": 2.7
+   },
+   "root": "pineB",
+   "lod1": "pineB_LOD1",
+   "tris": {
+    "lod0": 593,
+    "lod1": 108
+   },
+   "budget": {
+    "lod0": 900,
+    "lod1": 140
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "pineB_body": {
+     "kind": "paint",
+     "parent": "pineB",
+     "material": "fac_paint"
+    },
+    "pineB_sway_m": {
+     "kind": "paint",
+     "parent": "pineB_sway",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {
+    "sway": {
+     "node": "pineB_sway",
+     "parent": "pineB",
+     "pos": [
+      0.24,
+      1.4,
+      0.0
+     ],
+     "local": [
+      0.24,
+      1.4,
+      0.0
+     ],
+     "mesh": "pineB_sway_m"
+    }
+   },
+   "ports": {},
+   "anchors": {},
+   "channels": {}
+  },
+  "rockSet": {
+   "label": "Cụm Đá Chắn Sóng",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.8,
+    "d": 1.3,
+    "h": 0.9
+   },
+   "root": "rockSet",
+   "lod1": "rockSet_LOD1",
+   "tris": {
+    "lod0": 168,
+    "lod1": 30
+   },
+   "budget": {
+    "lod0": 500,
+    "lod1": 80
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "rockSet_body": {
+     "kind": "paint",
+     "parent": "rockSet",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {}
+  },
+  "railing": {
+   "label": "Lan Can Mép Bậc",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.0,
+    "d": 1.0,
+    "h": 0.5
+   },
+   "root": "railing",
+   "lod1": "railing_LOD1",
+   "tris": {
+    "lod0": 168,
+    "lod1": 58
+   },
+   "budget": {
+    "lod0": 220,
+    "lod1": 60
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "railing_body": {
+     "kind": "paint",
+     "parent": "railing",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
    "ports": {},
    "anchors": {},
    "channels": {}

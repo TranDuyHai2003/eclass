@@ -25,6 +25,7 @@ L = runpy.run_path(os.path.join(HERE, "factory-models.py"), run_name="fp1lib")
 G = L["manifest"].__globals__
 model, PAL, MODELS = L["model"], L["PAL"], L["MODELS"]
 Vector, Euler = L["Vector"], L["Euler"]
+xf, colour = L["xf"], L["colour"]
 LEAF = L["LEAF_CELLS"]
 TAU = math.tau
 
@@ -342,48 +343,166 @@ def build_hut(m):
 
 
 # ═════════════════════════ chung: cây / bụi ═════════════════════════
-@prop("treeA", (1.6, 1.6, 2.3), (360, 110), "Cây Tán Gió")
+# ═════════════════════════ cây / bụi / đá / lan can (A1 · mỹ thuật Endfield) ═════════════════════════
+# Tán LƯỚI kiểu anime (cụm "bông" icosphere dẹt đáy, lồi lõm nhẹ, màu đỉnh chuyển tối dưới → sáng trên theo độ cao + hướng mặt
+# lên, AO đỉnh làm tối khe giữa các bông) — thay thẻ lá alpha-cut cỡ lớn (nhìn từ trên thành "lá khổng lồ") và khối thủ tục.
+PAL.update({
+    # tán lá dùng vai trò "stone" (renderer: nhám 0,92, gần như không bóng → không loé dải specular trên tán; tỉ lệ màu đảo
+    # của "stone" ≈ 0,95 → gần như giữ nguyên màu)
+    "leafDk": ("#3E6340", "stone"),
+    "leafLt": ("#B4CF78", "stone"),
+    "pineDk": ("#27413A", "stone"),
+    "pineLt": ("#6F9466", "stone"),
+    "bushDk": ("#476B3E", "stone"),
+    "bushLt": ("#A9C56B", "stone"),
+    "mossTop": ("#7F9459", "stone"),
+})
+
+
+def _mix(a, b, t):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(4))
+
+
+def puff(mb, c, r, k_dark, k_light, seed, flat=0.78, sx=1.0, jit=0.1, under=0.55, lean=0.0):
+    """một "bông" tán: icosphere (LOD0 80 tam giác, LOD1 20) dẹt đáy, lồi lõm theo hạt giống, kéo sx theo +X (gió);
+    màu đỉnh: tối ở đáy → sáng ở đỉnh + mặt hướng lên sáng thêm"""
+    import bmesh as _bm
+    rnd = random.Random(seed)
+    r_ = _bm.ops.create_icosphere(mb.bm, subdivisions=2 if mb.lod == 0 else 1, radius=1.0)
+    for v in r_["verts"]:
+        d = v.co.normalized()
+        k = 1 + jit * (math.sin(d.x * 3.1 + seed) * math.sin(d.y * 2.7 + seed * 1.7) + rnd.uniform(-0.35, 0.35))
+        co = d * k
+        if co.z < 0:
+            co.z *= under
+        co.x += lean * max(co.z, 0)
+        v.co = Vector((co.x * r * sx, co.y * r, co.z * r * flat))
+    faces = mb._finish(k_dark, (), xf(c), rnd=True)
+    mb.bm.normal_update()
+    dk, lt = colour(k_dark), colour(k_light)
+    z0 = c[2] - r * flat * under
+    z1 = c[2] + r * flat
+    for f in faces:
+        for lo in f.loops:
+            t = (lo.vert.co.z - z0) / max(z1 - z0, 1e-4)
+            t = 0.62 * t + 0.38 * max(lo.vert.normal.z, 0.0)
+            t = max(0.0, min(1.0, t))
+            lo[mb.col] = _mix(dk, lt, t * t)
+    return faces
+
+
+def trunk(b, path, r0, r1, key="trunk"):
+    """thân thuôn: quét bát giác, bán kính r0 → r1 (nhiều đoạn)"""
+    n = len(path)
+    for i in range(n - 1):
+        ra = r0 + (r1 - r0) * i / (n - 1)
+        rb = r0 + (r1 - r0) * (i + 1) / (n - 1)
+        rr = (ra + rb) / 2
+        prof = [(math.cos(TAU * k / 6) * rr, math.sin(TAU * k / 6) * rr) for k in range(6)]
+        b.sweep([path[i], path[i + 1]], prof, key, side=(1, 0, 0), rnd=True)
+
+
+@prop("treeA", (1.7, 1.7, 2.4), (900, 140), "Cây Tán Gió")
 def build_tree(m):
-    """thân gỗ ngả theo gió + hai cành, tán gồm 3 cụm thẻ lá alpha-cut (bộ phận `sway`); LOD1: tán thành 2 khối thấp"""
+    """Bến Bình Lưu: cây lá rộng ven biển — thân cong ngả gió + rễ loe + 2 cành, tán 6 bông lưới (tối dưới / sáng trên),
+    bộ phận `sway` (renderer uốn theo độ cao); LOD1: 2 bông thô"""
     b = m.part()
-    trunk = [(0.0, 0.0, 0.0), (0.06, 0.02, 0.5), (0.16, 0.04, 1.05), (0.22, 0.06, 1.45)]
-    b.sweep(trunk, [(-0.07, -0.07), (0.07, -0.07), (0.07, 0.07), (-0.07, 0.07)], "trunk", side=(1, 0, 0), rnd=True)
-    b.sweep([(0.12, 0.03, 0.95), (-0.25, 0.12, 1.3)], [(-0.035, -0.035), (0.035, -0.035), (0.035, 0.035), (-0.035, 0.035)], "trunk", side=(0, 0, 1), detail=True)
-    b.sweep([(0.18, 0.05, 1.2), (0.45, -0.22, 1.5)], [(-0.03, -0.03), (0.03, -0.03), (0.03, 0.03), (-0.03, 0.03)], "trunk", side=(0, 0, 1), detail=True)
-    b.lathe([(0.16, 0.0), (0.09, 0.08), (0.0, 0.1)], (0, 0, 0), "trunk", segs=6, cap_bot=False)
-    clusters = ((0.22, 0.06, 1.55, 0.7), (-0.3, 0.14, 1.32, 0.52), (0.5, -0.24, 1.48, 0.5))
+    trunk(b, [(0.0, 0.0, 0.0), (0.05, 0.02, 0.5), (0.14, 0.04, 1.0), (0.22, 0.06, 1.4)], 0.085, 0.05)
+    b.lathe([(0.17, 0.0), (0.1, 0.07), (0.0, 0.1)], (0, 0, 0), "trunk", segs=6, cap_bot=False)
+    if m.lod == 0:
+        trunk(b, [(0.12, 0.03, 0.95), (-0.18, 0.1, 1.25)], 0.035, 0.022)
+        trunk(b, [(0.18, 0.05, 1.15), (0.45, -0.18, 1.42)], 0.03, 0.02)
     m.pivot("sway", (0.2, 0.05, 1.3))
-    if m.lod > 0:
-        for (x, y, z, r) in clusters[:2]:
-            m.one.cyl(r * 0.95, r * 0.55, r * 0.7, (x, y, z + 0.1), "leaf", segs=7, bevel=0.0)
-        return
-    lf = m.part("sway_m", "sway", "leaf")
-    rnd = random.Random(41)
-    cells = ("leafA", "leafB", "leafC")
-    for (x, y, z, r) in clusters:
-        n = 5 if r > 0.6 else 4
-        for k in range(n):
-            a = TAU * k / n + rnd.uniform(-0.3, 0.3)
-            ox, oy = math.cos(a) * r * 0.32, math.sin(a) * r * 0.32
-            leaf_card(lf, x + ox, y + oy, z - r * 0.45, a + math.pi / 2, r * 1.05, r * 1.05, cells[(k + int(z * 10)) % 3],
-                      lean=ox * 0.4, tilt=0.18)
-        leaf_card(lf, x, y, z + r * 0.05, rnd.uniform(0, TAU), r * 0.9, r * 0.6, "leafB", tilt=0.0)
+    lf = m.part("sway_m", "sway", "paint")
+    P = ((0.2, 0.05, 1.62, 0.56), (-0.22, 0.14, 1.42, 0.42), (0.55, -0.14, 1.46, 0.4), (0.1, -0.3, 1.82, 0.38),
+         (0.04, 0.34, 1.78, 0.36), (0.36, 0.1, 2.02, 0.32))
+    for i, (x, y, z, r) in enumerate(P if m.lod == 0 else P[:2]):
+        puff(lf, (x, y, z), r * (1.0 if m.lod == 0 else 1.25), "leafDk", "leafLt", 11 + i * 7)
 
 
-@prop("shrub", (0.8, 0.8, 0.6), (120, 40), "Bụi Lá Rộng")
-def build_shrub(m):
+@prop("pineB", (1.6, 1.4, 2.7), (900, 140), "Thông Gió Đá")
+def build_pine(m):
+    """Eo Bậc Đá: thông dáng gió — thân ngả về +X, 4 tầng tán dẹt kéo dài theo gió (lục tối ánh lam), rễ bám đá"""
     b = m.part()
-    b.lathe([(0.2, 0.0), (0.12, 0.05), (0.0, 0.07)], (0, 0, 0), "sandDk", segs=6, cap_bot=False)
+    trunk(b, [(0.0, 0.0, 0.0), (0.08, 0.0, 0.7), (0.24, 0.02, 1.45), (0.42, 0.03, 2.2)], 0.08, 0.035)
+    b.lathe([(0.16, 0.0), (0.09, 0.06), (0.0, 0.09)], (0, 0, 0), "trunk", segs=6, cap_bot=False)
+    m.pivot("sway", (0.24, 0.0, 1.4))
+    lf = m.part("sway_m", "sway", "paint")
+    # tầng tán so le: mỗi tầng 2–3 cụm lệch nhau, rủ đáy, kéo theo gió (+X) — tránh dáng "chồng bánh" đều tăm tắp
+    rnd = random.Random(77)
+    T = ((0.28, 0.95, 0.6, 3), (0.38, 1.38, 0.48, 3), (0.46, 1.76, 0.38, 2), (0.5, 2.12, 0.26, 1))
+    k = 0
+    for i, (x, z, r, n) in enumerate(T if m.lod == 0 else T[:3]):
+        for j in range(n if m.lod == 0 else 1):
+            a = rnd.uniform(0, TAU)
+            o = 0.0 if j == 0 else r * 0.45
+            puff(lf, (x + math.cos(a) * o + (0.12 if j else 0), math.sin(a) * o, z + rnd.uniform(-0.08, 0.06) - (0.05 if j else 0)),
+                 r * (1.0 if j == 0 else 0.7), "pineDk", "pineLt", 31 + k * 5, flat=0.5, sx=1.3, jit=0.2, under=0.35, lean=0.2)
+            k += 1
+
+
+@prop("shrub", (0.9, 0.8, 0.55), (420, 60), "Bụi Tròn")
+def build_shrub(m):
+    """bụi tròn 3 bông lưới trên gò đất; lay gió nhẹ"""
+    b = m.part()
+    b.lathe([(0.3, 0.0), (0.2, 0.04), (0.0, 0.06)], (0, 0, 0), "sandDk", segs=7, cap_bot=False)
     m.pivot("sway", (0, 0, 0.05))
-    if m.lod > 0:
-        m.one.cyl(0.34, 0.08, 0.42, (0, 0, 0.24), "leaf", segs=6, bevel=0.0)
-        return
-    lf = m.part("sway_m", "sway", "leaf")
-    for k, cell in enumerate(("leafA", "leafC", "leafB", "grass", "leafA", "grass")):
-        a = TAU * k / 6 + 0.2
-        r = 0.12
-        leaf_card(lf, math.cos(a) * r, math.sin(a) * r, 0.02, a + math.pi / 2, 0.42 if cell != "grass" else 0.36,
-                  0.5 if cell != "grass" else 0.34, cell, tilt=0.12)
+    lf = m.part("sway_m", "sway", "paint")
+    P = ((0.0, 0.0, 0.24, 0.3), (0.24, 0.1, 0.18, 0.22), (-0.18, -0.13, 0.17, 0.21))
+    for i, (x, y, z, r) in enumerate(P if m.lod == 0 else P[:2]):
+        puff(lf, (x, y, z), r, "bushDk", "bushLt", 51 + i * 3, flat=0.8)
+
+
+def boulder(b, c, size, rotz, seed, lod):
+    """đá tảng mặt vát (hộp vát cạnh + xô lệch đỉnh): mặt trên sáng (stoneLt / rêu), vách trung, đáy tối — vai trò "stone"
+    (đổi màu theo đảo)"""
+    import bmesh as _bm
+    rnd = random.Random(seed)
+    r_ = _bm.ops.create_cube(b.bm, size=1.0)
+    vs = r_["verts"]
+    for v in vs:
+        v.co = Vector((v.co.x * size[0] * (1 + rnd.uniform(-0.2, 0.2)), v.co.y * size[1] * (1 + rnd.uniform(-0.2, 0.2)),
+                       v.co.z * size[2]))
+        if v.co.z > 0:
+            v.co.x = v.co.x * rnd.uniform(0.55, 0.85) + rnd.uniform(-0.08, 0.08) * size[0]
+            v.co.y = v.co.y * rnd.uniform(0.6, 0.88) + rnd.uniform(-0.08, 0.08) * size[1]
+            v.co.z *= 1 + rnd.uniform(-0.3, 0.15)
+    edges = {e for v in vs for e in v.link_edges}
+    bf = b._bevel_edges(edges, min(size) * 0.28) if lod == 0 else []
+    faces = b._finish("stone", bf, xf(c, (rnd.uniform(-0.12, 0.12), rnd.uniform(-0.12, 0.12), rotz)))
+    b.bm.normal_update()
+    top, mid, low = colour("stoneLt"), colour("stone"), colour("stoneDk")
+    for f in faces:
+        nz = f.normal.z
+        col = top if nz > 0.6 else (_mix(top, mid, 0.5) if nz > 0.25 else (low if nz < -0.1 else _mix(mid, low, 0.35)))
+        for lo in f.loops:
+            lo[b.col] = col
+
+
+@prop("rockSet", (1.8, 1.3, 0.9), (500, 80), "Cụm Đá Chắn Sóng")
+def build_rocks(m):
+    """cụm 3 tảng đá vát mặt (đặt chìm nửa trong nước ở mép đảo) — thay đá đa diện thủ tục"""
+    b = m.part()
+    boulder(b, (0.0, 0.0, 0.32), (0.95, 0.75, 0.62), 0.3, 3, m.lod)
+    boulder(b, (0.62, 0.28, 0.22), (0.6, 0.55, 0.45), 1.1, 7, m.lod)
+    boulder(b, (-0.55, -0.25, 0.18), (0.55, 0.48, 0.38), 2.0, 9, m.lod)
+    if m.lod == 0:
+        boulder(b, (0.3, -0.45, 0.1), (0.3, 0.26, 0.22), 0.7, 13, m.lod)
+
+
+@prop("railing", (1.0, 1.0, 0.5), (220, 60), "Lan Can Mép Bậc")
+def build_railing(m):
+    """lan can mép bậc (một ô, chạy dọc cạnh +X ở x = 0,43): cột hộp thép tối mỗi 0,5 ô (ghép liền ô kề), tay vịn ống vàng
+    an toàn, thanh giữa thép, tấm chắn chân tối — cùng ngôn ngữ với lan can cầu (PLAN "model lượt 2")"""
+    b = m.part()
+    x = 0.43
+    for y in (-0.25, 0.25):
+        b.box((0.05, 0.05, 0.44), (x, y, 0.22), "dark", bevel=0.008)
+        b.box((0.09, 0.09, 0.02), (x, y, 0.01), "darkLt", bevel=0.004, detail=True)
+    oct_ = [(math.cos(TAU * k / 8) * 0.024, math.sin(TAU * k / 8) * 0.024) for k in range(8)]
+    b.sweep([(x, -0.5, 0.45), (x, 0.5, 0.45)], oct_, "stripe", side=(1, 0, 0), rnd=True)
+    b.box((0.022, 1.0, 0.022), (x, 0.0, 0.25), "steel", bevel=0.0)
+    b.box((0.018, 1.0, 0.06), (x, 0.0, 0.05), "dark", bevel=0.0, detail=True)
 
 
 # ───────────────────────── xuất ─────────────────────────
