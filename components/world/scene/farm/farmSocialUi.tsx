@@ -19,18 +19,18 @@ import { farmSfx } from "./farmAudio";
 
 /** câu mẫu của thư lá (chỉ số khớp FN.PHRASES ở máy chủ) */
 export const LEAF_PHRASES: { vi: string; en: string }[] = [
-  { vi: "Chào bạn! Vườn bạn xanh tốt ghê.", en: "Hi! Your garden looks lovely." },
-  { vi: "Cảm ơn bạn đã tưới hộ vườn mình nhé!", en: "Thanks for watering my garden!" },
-  { vi: "Gửi bạn chút quà quê từ vườn mình.", en: "A little gift from my garden." },
-  { vi: "Mai ghé vườn mình chơi nha!", en: "Come visit my garden tomorrow!" },
-  { vi: "Cà chua nhà bạn chín đỏ cả rồi kìa!", en: "Your tomatoes are ripe and red!" },
-  { vi: "Nhớ tưới cây mỗi ngày nhé, kẻo héo đấy.", en: "Water every day, or they'll wilt!" },
-  { vi: "Chúc bạn một mùa bội thu!", en: "Wishing you a bumper harvest!" },
-  { vi: "Mình vừa gieo một giống mới, hồi hộp ghê.", en: "I just planted something new. So excited!" },
-  { vi: "Ra chợ đổi nông sản với mình không?", en: "Want to trade crops at the market?" },
-  { vi: "Hôm nay trời Bến Mây đẹp quá.", en: "Ben May has such nice weather today." },
-  { vi: "Bạn có cần hạt giống không? Mình dư nè.", en: "Need seeds? I have extra." },
-  { vi: "Hẹn gặp bạn ở lễ thả đèn trôi bến!", en: "See you at the floating lantern festival!" },
+  { vi: "Chào bạn! Vườn bạn đẹp ghê!", en: "Hi! Your garden looks lovely." },
+  { vi: "Cảm ơn bạn tưới hộ vườn mình nha!", en: "Thanks for watering my garden!" },
+  { vi: "Gửi bạn chút quà từ vườn mình nè!", en: "A little gift from my garden." },
+  { vi: "Mai qua vườn mình chơi nhé!", en: "Come visit my garden tomorrow!" },
+  { vi: "Cà chua vườn bạn chín đỏ rồi kìa!", en: "Your tomatoes are ripe and red!" },
+  { vi: "Ngày nào cũng nhớ tưới, kẻo cây héo nha!", en: "Water every day, or they'll wilt!" },
+  { vi: "Chúc vườn bạn được mùa nha!", en: "Wishing you a bumper harvest!" },
+  { vi: "Mình vừa gieo giống mới, háo hức ghê!", en: "I just planted something new. So excited!" },
+  { vi: "Ra chợ đổi ít nông sản với mình không?", en: "Want to trade crops at the market?" },
+  { vi: "Bến Mây hôm nay trời đẹp ghê!", en: "Ben May has such nice weather today." },
+  { vi: "Cần hạt giống không? Mình còn dư nè!", en: "Need seeds? I have extra." },
+  { vi: "Hẹn gặp bạn ở hội thả đèn ngoài bến!", en: "See you at the floating lantern festival!" },
 ];
 if (LEAF_PHRASES.length !== FN.PHRASES) throw new Error("LEAF_PHRASES phải khớp FN.PHRASES");
 

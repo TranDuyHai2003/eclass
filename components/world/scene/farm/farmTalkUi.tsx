@@ -230,16 +230,16 @@ export function questText(q: Quest, vi: boolean): string {
   switch (q.kind) {
     case "deliver": {
       const c = CROP_TEXT[q.crop!][vi ? "vi" : "en"].toLowerCase();
-      return vi ? `Mang ${q.n} ${c}${q.q ? ` (từ ${q.q + 1} sao)` : ""} cho ${giver}` : `Bring ${q.n} ${c}${q.q ? ` (${q.q + 1}★ or better)` : ""} to ${giver}`;
+      return vi ? `Đem ${q.n} ${c}${q.q ? ` (${q.q + 1} sao trở lên)` : ""} cho ${giver}` : `Bring ${q.n} ${c}${q.q ? ` (${q.q + 1}★ or better)` : ""} to ${giver}`;
     }
     case "water":
-      return vi ? `Tưới ${q.n} ô ruộng trong hôm nay` : `Water ${q.n} plots today`;
+      return vi ? `Hôm nay tưới ${q.n} ô ruộng` : `Water ${q.n} plots today`;
     case "harvest":
-      return vi ? `Thu hoạch ${q.n} nông sản` : `Harvest ${q.n} crops`;
+      return vi ? `Thu hoạch đủ ${q.n} nông sản` : `Harvest ${q.n} crops`;
     case "sell":
-      return vi ? `Bán ${q.n} nông sản (sạp hoặc thùng giao hàng)` : `Sell ${q.n} crops (stall or shipping box)`;
+      return vi ? `Bán ${q.n} nông sản ở sạp hoặc qua thùng giao hàng` : `Sell ${q.n} crops (stall or shipping box)`;
     case "talk":
-      return vi ? `Ghé hỏi thăm ${NPCS[q.to!].name.vi} giúp ${giver}` : `Visit ${NPCS[q.to!].name.en} for ${giver}`;
+      return vi ? `Ghé thăm ${NPCS[q.to!].name.vi} giúp ${giver}` : `Visit ${NPCS[q.to!].name.en} for ${giver}`;
   }
 }
 export function BoardPanel() {

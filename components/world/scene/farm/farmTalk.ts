@@ -76,11 +76,11 @@ export const useVillage = create<{ talk: TalkState | null; rev: number; bubble: 
 
 /** việc "gặp người": người được gặp nhận lời nhắn */
 const RELAY: Record<NpcId, Line> = {
-  lam: { vi: "À, {who} nhờ em ghé hỏi thăm cô à? Cô cảm ơn nhé!", en: "Oh, {who} asked you to check on me? Thank you!" },
-  thoc: { vi: "{who} bảo cháu tới à? Ừ, ta biết rồi. Cảm ơn.", en: "{who} sent you? Mm, I understand. Thanks." },
-  gao: { vi: "{who} nhờ anh chị tìm em hả? Em đây nè!", en: "{who} asked you to find me? Here I am!" },
-  tung: { vi: "{who} gửi lời à? Ừ, chú nhận. Cảm ơn cháu.", en: "A message from {who}? Got it. Thanks, kid." },
-  gio: { vi: "{who} nhờ cháu ghé thăm bà à? Gió mang tin vui tới rồi.", en: "{who} asked you to visit me? The wind brings good news." },
+  lam: { vi: "Ủa, {who} nhờ em sang hỏi thăm cô à? Cô cảm ơn em!", en: "Oh, {who} asked you to check on me? Thank you!" },
+  thoc: { vi: "À, {who} nhờ cháu sang à? Ta hiểu rồi. Cảm ơn cháu.", en: "{who} sent you? Mm, I understand. Thanks." },
+  gao: { vi: "{who} nhờ anh chị đi tìm em hả? Em ở đây nè!", en: "{who} asked you to find me? Here I am!" },
+  tung: { vi: "{who} nhắn chú à? Chú nghe rồi. Cảm ơn cháu!", en: "A message from {who}? Got it. Thanks, kid." },
+  gio: { vi: "{who} nhờ cháu sang thăm bà à? Gió đưa tin vui về rồi.", en: "{who} asked you to visit me? The wind brings good news." },
 };
 const pick = <T>(a: T[], k: number) => a[((k % a.length) + a.length) % a.length];
 const vi = () => useWorld.getState().lang === "vi";

@@ -47,7 +47,7 @@ import { mergePlaced, type Kit } from "./farmKit";
 import { FX, LOOK, SIM, farmToast, loadFarm, pushFx, resetFarm, saveFarm, syncFarm, useFarm, type FxEvent } from "./farmState";
 import { CROP_TEXT, cropName } from "./farmText";
 import { farmSfx } from "./farmAudio";
-import { loadVillage, villageCount, villageDay } from "./farmTalk";
+import { VIL, loadVillage, villageCount, villageDay } from "./farmTalk";
 import { helpWater, useFarmNet } from "./farmNetClient";
 import { helpable } from "@/lib/world/farm/farmNet";
 
@@ -128,6 +128,7 @@ export function FarmLoop() {
     if (process.env.NODE_ENV !== "production")
       Object.assign(window, {
         __farmSim: SIM,
+        __farmVil: VIL,
         /** bản dev: tua `h` giờ game (cây lớn / héo theo luật thật) */
         __farmSkip: (h: number) => {
           const ev: SimEvent[] = [];

@@ -78,7 +78,7 @@ export function FarmScene() {
       registerAction("farm:closed", () => farmToast("Cô Lam chưa ra sạp (bán từ 7:00 đến 17:30). Thùng giao hàng cạnh ruộng vẫn nhận nông sản.", "Lam isn't at her stall (open 7:00–17:30). The shipping box by the field still takes produce.", "info")),
     ];
     const offNet = farmNetMount();
-    if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround });
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround, __farmNet: useFarmNet, __farmNpc: NPC_LIVE, __farmTalk: openTalk, __farmNear: NEAR });
     return () => {
       offs.forEach((f) => f());
       offNet();
