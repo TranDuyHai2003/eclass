@@ -282,7 +282,7 @@ export const LEVELS: LevelSpec[] = [
       vi: "Bộ chia luân phiên qua 3 ngả. 12 ÷ 3 = 4. Bến A nhận 2 ngả → 8, bến B nhận 1 ngả → 4. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
       en: "Turns across 3 ways: 12 ÷ 3 = 4. Dock A gets 2 ways → 8, dock B 1 way → 4. The 2 : 1 ratio holds when the source changes.",
     },
-    formula: "12 · ⅔ = 8   ·   12 · ⅓ = 4",
+    formula: "A = 12 · ⅔ = 8 ; B = 12 · ⅓ = 4",
     hint: { vi: "Nối cả 3 ngả ra của bộ chia (trái, trước, phải). Dẫn 2 ngả về bến A, 1 ngả về bến B.", en: "Use all 3 outputs (left, front, right): 2 ways to dock A, 1 way to dock B." },
     star3: { vi: "Nguồn giảm còn 9/phút. Dự đoán đúng, đo lại vẫn đạt 2 : 1", en: "Source drops to 9/min: predict, then re-measure — still 2 : 1" },
     variant: {
@@ -293,7 +293,7 @@ export const LEVELS: LevelSpec[] = [
         vi: "Vẫn chia đều qua 3 ngả. 9 ÷ 3 = 3. Bến A nhận 2 ngả → 6, bến B nhận 1 ngả → 3. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
         en: "Still turns across 3 ways: 9 ÷ 3 = 3. Dock A gets 2 ways → 6, dock B 1 way → 3. The source changed; the 2 : 1 ratio did not.",
       },
-      formula: "9 · ⅔ = 6   ·   9 · ⅓ = 3",
+      formula: "A = 9 · ⅔ = 6 ; B = 9 · ⅓ = 3",
       predict: {
         q: { vi: "Nguồn còn 9 kiện/phút. Giữ nguyên tuyến, bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
         options: [
@@ -652,6 +652,18 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
 export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt" || t === "pipe" || t === "lane" || t === "oneway";
+/** công cụ đặt TRÊN NƯỚC (bộ luật 4: luồng, bến, đèn, sà lan) — lõi từ chối chúng trên đất ("dry"), mọi loại khác trên nước ("water") */
+export const isWaterTool = (t: string) => t === "lane" || t === "oneway" || t === "dockLoad" || t === "dockUnload" || t === "barge" || t === "signal" || t === "chain";
+/**
+ * Lệnh đặt cho một nét kéo của công cụ rải (trừ ống — không hướng). Luồng / luồng một chiều là KIND.LANE (một chiều p0 = 1),
+ * KHÔNG phải băng: chơi thử mù 1/12 — kéo / chạm–chạm / Ⓐ với Luồng gửi lệnh BĂNG, ô nước bị lọc bỏ trước khi gửi → màn 22–24
+ * không đặt được luồng bằng thao tác thật, không một lời báo.
+ */
+export function strokeCmds(tool: string, path: readonly { x: number; y: number; dir: Dir }[]): Command[] {
+  if (tool === "lane" || tool === "oneway") return path.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.LANE, dir: p.dir, ...(tool === "oneway" ? { p0: 1 } : {}) }));
+  const p0 = tool === "fastBelt" ? 1 : undefined;
+  return path.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir, ...(p0 ? { p0 } : {}) }));
+}
 export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);
 
 /**

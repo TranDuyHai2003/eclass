@@ -175,7 +175,7 @@ test("bug 6 · màn 1–3 biến thể: bảng mục tiêu, giải thích, công
   assert.doesNotMatch(v.goal.vi, /cần 8|cần 4/);
   assert.match(v.explain.vi, /9 ÷ 3 = 3/);
   assert.doesNotMatch(v.explain.vi, /12 ÷ 3/);
-  assert.equal(v.formula, "9 · ⅔ = 6   ·   9 · ⅓ = 3");
+  assert.equal(v.formula, "A = 9 · ⅔ = 6 ; B = 9 · ⅓ = 3");
   // hợp đồng chính không đổi
   assert.match(specText(l2, false).goal.vi, /cần 8/);
   // quét: mọi màn 1–3 có biến thể đều có chữ riêng (khác hợp đồng chính) cho mục tiêu / giải thích / công thức

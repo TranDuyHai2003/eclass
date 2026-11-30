@@ -16,6 +16,7 @@ import { qolToast } from "../../ui/notes";
 import { loadLevel, specOf, useFactory } from "../factoryState";
 import { usePlan } from "../TeacherPanel";
 import { useSandbox } from "../sandbox/sandboxState";
+import { pickDown, pickPlays, type PickDown } from "./levelPick";
 
 type Tx = (vi: string, en: string) => string;
 type Lang = "vi" | "en";
@@ -40,6 +41,11 @@ export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang;
   const [shake, setShake] = useState<string | null>(null);
   const [edge, setEdge] = useState<{ l: boolean; r: boolean }>({ l: false, r: true });
   const track = useRef<HTMLDivElement>(null);
+  /** chạm: chặng đã được chọn TRƯỚC cú chạm này chưa (đọc lúc pointerdown, trước khi focus đổi `sel`) — xem levelPick.ts */
+  const down = useRef<PickDown>(null);
+  const onDown = (id: string) => (e: { pointerType: string }) => {
+    down.current = pickDown(e.pointerType, id, sel);
+  };
 
   const gateOf = (id: string) => levelGate(id, ORDER, stars, plan);
   const total = ORDER.reduce((a, id) => a + Math.min(3, stars[id] ?? 0), 0);
@@ -110,7 +116,9 @@ export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang;
     onClose();
   };
   const pick = (id: string) => {
-    if (sel === id) return play(id);
+    const d = down.current;
+    down.current = null;
+    if (pickPlays(id, sel, d)) return play(id);
     setSel(id);
     if (!isFree(id) && !gateOf(id).open) {
       setShake(id);
@@ -184,6 +192,7 @@ export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang;
                             role="option"
                             aria-selected={sel === id}
                             className={`w-lm__node ${id === level ? "is-cur" : ""} ${sel === id ? "is-sel" : ""} ${g.open ? "" : "is-lock"} ${n >= 3 ? "is-max" : n > 0 ? "is-done" : ""} ${shake === id ? "is-shake" : ""}`}
+                            onPointerDown={onDown(id)}
                             onClick={() => pick(id)}
                             onDoubleClick={() => play(id)}
                             onMouseEnter={() => g.open && setSel(id)}
@@ -207,11 +216,11 @@ export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang;
                 <span>{T("Tự do", "Free play")}</span>
               </h4>
               <div className="w-lm__frees">
-                <button type="button" role="option" aria-selected={sel === "sandbox"} className={`w-lm__free ${level === "sandbox" ? "is-cur" : ""} ${sel === "sandbox" ? "is-sel" : ""}`} onClick={() => pick("sandbox")} onDoubleClick={() => play("sandbox")} onFocus={() => setSel("sandbox")}>
+                <button type="button" role="option" aria-selected={sel === "sandbox"} className={`w-lm__free ${level === "sandbox" ? "is-cur" : ""} ${sel === "sandbox" ? "is-sel" : ""}`} onPointerDown={onDown("sandbox")} onClick={() => pick("sandbox")} onDoubleClick={() => play("sandbox")} onFocus={() => setSel("sandbox")}>
                   <Inf size={20} aria-hidden />
                   <span>{T("Xưởng", "Workshop")}</span>
                 </button>
-                <button type="button" role="option" aria-selected={sel === WORLD_ID} className={`w-lm__free ${level === WORLD_ID ? "is-cur" : ""} ${sel === WORLD_ID ? "is-sel" : ""}`} onClick={() => pick(WORLD_ID)} onDoubleClick={() => play(WORLD_ID)} onFocus={() => setSel(WORLD_ID)}>
+                <button type="button" role="option" aria-selected={sel === WORLD_ID} className={`w-lm__free ${level === WORLD_ID ? "is-cur" : ""} ${sel === WORLD_ID ? "is-sel" : ""}`} onPointerDown={onDown(WORLD_ID)} onClick={() => pick(WORLD_ID)} onDoubleClick={() => play(WORLD_ID)} onFocus={() => setSel(WORLD_ID)}>
                   <Globe2 size={20} aria-hidden />
                   <span>{T("Thế giới", "World")}</span>
                 </button>

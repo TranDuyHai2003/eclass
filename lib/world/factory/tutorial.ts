@@ -66,6 +66,17 @@ export interface Tutorial {
 }
 
 export const WORLD = "world";
+
+/**
+ * Công cụ cầm sẵn khi vào một màn (không phải Thế giới mở). Màn 1 lần đầu (hướng dẫn "basics" sẽ chạy) bắt đầu bằng Xem: bước 2
+ * bảo "chạm băng rồi Xoay" — cầm sẵn Băng thì chạm vào băng lại thành bắt đầu nối băng, không có thẻ Xoay (chơi thử mù 1/12);
+ * bước 3 mới bảo chọn Băng. Màn khác / đã có sao: cầm Băng nếu màn có.
+ */
+export function startTool(level: string, tools: readonly string[], stars: number): string {
+  if (level === "first" && !(stars > 0)) return "view";
+  return tools.includes("belt") ? "belt" : (tools[0] ?? "view");
+}
+
 const sum = (s: TutSnap, keys: readonly string[]) => keys.reduce((a, k) => a + (s.placed[k] ?? 0), 0);
 const placedMore = (keys: readonly string[], n = 1) => (s: TutSnap, b: TutSnap) => sum(s, keys) >= sum(b, keys) + n;
 const holding = (tools: readonly string[]) => (s: TutSnap) => tools.includes(s.tool);
@@ -126,7 +137,8 @@ export const TUTORIALS: readonly Tutorial[] = [
       },
       {
         id: "grade",
-        text: L("Đã nối tuyến. Bấm Chấm để đo một phút.", "The line is whole. Press Grade to measure a minute."),
+        // nút ở màn 1 ghi "Đo" / "Measure" (màn lớp 2 mới ghi "Chấm") — chơi thử mù 1/12: chữ hướng dẫn phải khớp nhãn nút
+        text: L("Đã nối tuyến. Bấm Đo để chạy thử một phút.", "The line is whole. Press Measure to run it for a minute."),
         target: { ui: "grade" },
         done: (s, b) => s.phase !== "build" || s.runs > b.runs,
       },

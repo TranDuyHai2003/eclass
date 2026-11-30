@@ -34,6 +34,7 @@ import { SimLink } from "./simLink";
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { WORLD_SPEC, toolCfgOf } from "@/lib/world/factory/world/spec";
 import { isBeltTool } from "@/lib/world/factory/levels";
+import { startTool } from "@/lib/world/factory/tutorial";
 import { onWorldMsg, worldAttach, worldInitMsg, worldLeave, worldStop } from "./sandbox/sandboxState";
 
 export type Tool = ToolId | "view" | "remove";
@@ -341,7 +342,7 @@ export function loadLevel(id: string, stress?: StressOpts) {
       live.link?.send({ t: "init", level: id, layout: sv.layout });
       qolToast(T(`Đã khôi phục bố cục (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
     });
-  const firstTool: Tool = id === WORLD_ID ? "drill" : spec?.tools.includes("belt") ? "belt" : ((spec?.tools[0] as Tool | undefined) ?? "view");
+  const firstTool: Tool = id === WORLD_ID ? "drill" : (startTool(id, spec?.tools ?? [], useFactory.getState().stars[id] ?? 0) as Tool);
   useFactory.setState({
     level: stress ? "stress" : id,
     mode: "main",

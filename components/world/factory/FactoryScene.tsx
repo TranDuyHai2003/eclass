@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { DX, DY, KIND, TER, opposite, type Dir } from "@/lib/world/factory/defs";
-import { beltPath, isBeltTool, toolCmd, type ToolId } from "@/lib/world/factory/levels";
+import { beltPath, isBeltTool, isWaterTool, strokeCmds, toolCmd, type ToolId } from "@/lib/world/factory/levels";
 import { acceptsTravel, connectLast, protectGates } from "@/lib/world/factory/diag";
 import { dragEnd } from "@/lib/world/factory/gesture";
 import { ARROWS, camQuarter, screenDir } from "@/lib/world/factory/facing";
@@ -108,10 +108,12 @@ export const cursor = {
 export function cellOk(x: number, y: number, belt: boolean) {
   if (x < 0 || y < 0 || x >= live.W || y >= live.H) return false;
   const c = y * live.W + x;
-  if (!live.land[c]) return false;
+  // bộ luật 4: luồng / bến / đèn / sà lan chỉ trên NƯỚC (cùng luật lõi) — trước: mọi công cụ đòi đất nên nét luồng bị lọc sạch
+  const wet = isWaterTool(useFactory.getState().tool);
+  if (wet ? !(live.layout?.tflags ? live.layout.tflags[c] & TER.WATER : !live.land[c]) : !live.land[c]) return false;
   const e = live.grid.get(c);
   if (!e) return true;
-  return belt && e.kind === KIND.BELT && !e.locked;
+  return belt && e.kind === (wet ? KIND.LANE : KIND.BELT) && !e.locked;
 }
 
 /** thực thể ở ô n có đẩy hàng vào ô (x, y) không */
@@ -1396,6 +1398,14 @@ export function commitBelt(path: { x: number; y: number; dir: Dir }[]) {
     if (ok.length) issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.PIPE, dir: 0 as Dir })));
     return;
   }
+  const tl = useFactory.getState().tool;
+  // luồng / luồng một chiều: lệnh LUỒNG trên ô nước (không nối cửa bến / giữ ô cửa — luật băng)
+  if (tl === "lane" || tl === "oneway") {
+    const ok = path.filter((p) => cellOk(p.x, p.y, true));
+    if (!ok.length) return errToastLane();
+    issue(strokeCmds(tl, ok));
+    return;
+  }
   const m = mirrorMap();
   const g = protectGates(connectLast(path, m), m);
   if (g.kept) qolToast(useWorld.getState().lang === "vi" ? "Giữ nguyên hướng ô cửa bến (băng đổ thẳng vào bến) — muốn đổi thì gỡ ô đó trước" : "Kept the dock gate tile's direction — remove it first to change it", { key: "factory-gate", ms: 2200 });
@@ -1403,8 +1413,11 @@ export function commitBelt(path: { x: number; y: number; dir: Dir }[]) {
   // KHÔNG đổi hướng nhớ theo nét kéo (chơi thử A / B: đổi công cụ thấy hướng "tự đặt lại") — nét kéo tự mang hướng của nó
   if (!ok.length) return;
   // băng nhanh (sandbox): p0 = 1 — kéo đè băng thường = nâng cấp
-  const p0 = useFactory.getState().tool === "fastBelt" ? 1 : undefined;
-  issue(ok.map((p) => ({ k: "place" as const, x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir, ...(p0 ? { p0 } : {}) })));
+  issue(strokeCmds(tl, ok));
+}
+/** nét luồng không có ô nước nào đặt được — nói rõ thay vì im lặng */
+function errToastLane() {
+  qolToast(useWorld.getState().lang === "vi" ? "Luồng chỉ kéo trên mặt nước (ô trống hoặc luồng của mình)" : "Lanes go on open water only (empty tiles or your own lanes)", { key: "factory-lane", kind: "warn", ms: 2200 });
 }
 
 /** hành động của tay cầm / phím Space ở ô đang trỏ */

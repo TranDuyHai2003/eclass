@@ -533,3 +533,37 @@ export function zoneAt(x: number, z: number): FarmZone {
   if (z < W1 + 1.5 || x < -8) return "field";
   return "village";
 }
+
+/**
+ * Chỉ đường tới ruộng rào cho người mới (chơi thử mù 1/12: từ chỗ xuất hiện, ruộng ở bậc giữa sau tường đá, lối lên duy nhất là bậc
+ * đá hẹp x = 4 — đi chéo là kẹt dọc tường, gợi ý chỉ ghi "Đến gần ô ruộng"). Trả điểm tới KẾ TIẾP theo bậc: bậc dưới → chân bậc đá W1;
+ * bậc trên → đầu bậc xuống W2; bậc giữa (hoặc đang trên bậc) → cổng đông của ruộng. null = đã ở trong ruộng.
+ */
+export function wayToField(x: number, z: number): { x: number; z: number; via: "stairs" | "gate" } | null {
+  if (x >= FIELD.x0 && x <= FIELD.x1 && z >= FIELD.z0 && z <= FIELD.z1) return null;
+  const [s1, s2] = STAIRS;
+  const on = (s: (typeof STAIRS)[number]) => Math.abs(x - s.x) <= STAIR_HALF && z >= s.wall - WALL_HALF && z <= s.wall + WALL_HALF + STAIR_RUN;
+  // bậc đá nằm phía +z của tường: chân bậc = mép +z, đỉnh = sau tường (−z)
+  const foot = (s: (typeof STAIRS)[number]) => ({ x: s.x, z: s.wall + WALL_HALF + STAIR_RUN + 0.6 });
+  const top = (s: (typeof STAIRS)[number]) => ({ x: s.x, z: s.wall - WALL_HALF - 0.8 });
+  const near = (p: { x: number; z: number }) => Math.hypot(x - p.x, z - p.z) <= 1.2;
+  // bậc dưới (hoặc đang leo bậc W1): tới chân bậc rồi leo thẳng lên
+  if (on(s1)) return { ...top(s1), via: "stairs" };
+  if (z > s1.wall + WALL_HALF) return { ...(near(foot(s1)) ? top(s1) : foot(s1)), via: "stairs" };
+  // bậc trên (hoặc đang xuống bậc W2): tới đầu bậc rồi xuống thẳng
+  if (on(s2)) return { ...foot(s2), via: "stairs" };
+  if (z < s2.wall - WALL_HALF) return { ...(near(top(s2)) ? foot(s2) : top(s2)), via: "stairs" };
+  // bậc giữa: cổng phía đông của ruộng, tới cổng rồi bước thẳng vào trong
+  const gz = (FIELD.gateZ0 + FIELD.gateZ1) / 2;
+  return near({ x: FIELD.x1 + 0.8, z: gz }) ? { x: FIELD.x1 - 1.2, z: gz, via: "gate" } : { x: FIELD.x1 + 0.8, z: gz, via: "gate" };
+}
+const WAY_ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"] as const;
+/** mũi tên theo MÀN HÌNH (máy quay: yaw 0 nhìn về −z, như store `camYaw`) + khoảng cách (m) từ (x, z) tới điểm (tx, tz) */
+export function wayArrow(x: number, z: number, tx: number, tz: number, camYaw: number): { arrow: string; m: number } {
+  const dx = tx - x;
+  const dz = tz - z;
+  const fwd = dx * -Math.sin(camYaw) + dz * -Math.cos(camYaw);
+  const right = dx * Math.cos(camYaw) + dz * -Math.sin(camYaw);
+  const k = (((Math.round(Math.atan2(right, fwd) / (Math.PI / 4)) % 8) + 8) % 8) as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  return { arrow: WAY_ARROWS[k], m: Math.max(1, Math.round(Math.hypot(dx, dz))) };
+}

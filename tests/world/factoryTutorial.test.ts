@@ -5,9 +5,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { KIND } from "@/lib/world/factory/defs";
-import { ALL_LEVELS } from "@/lib/world/factory/levels2";
+import { ALL_BY_ID, ALL_LEVELS, isLevel2 } from "@/lib/world/factory/levels2";
 import { WORLD_SPEC } from "@/lib/world/factory/world/spec";
-import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, parseTutSave, pickTutorial, stepAt, tutorialOfTool, type TutSnap } from "@/lib/world/factory/tutorial";
+import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, parseTutSave, pickTutorial, startTool, stepAt, tutorialOfTool, type TutSnap } from "@/lib/world/factory/tutorial";
 
 const snap = (o: Partial<TutSnap>): TutSnap => ({ ...EMPTY_SNAP, ...o });
 /** bảng ô nhỏ: "x,y" → [kind, dir] */
@@ -36,6 +36,26 @@ test("màn 1 lần đầu: dự đoán → xoay ô ngược → chọn Băng →
   assert.equal(stepAt(b, 4, { ...s4, phase: "measure" }, base), b.steps.length, "bấm Chấm → xong");
   // màn không có câu dự đoán: bỏ bước dự đoán
   assert.equal(b.steps[stepAt(b, 0, { ...base, hasPredict: false }, base)].id, "reverse");
+});
+
+test("chơi thử mù 1/12: màn 1 lần đầu cầm Xem (chạm băng ngược mở thẻ Xoay, không bắt đầu nối băng); bước cuối gọi đúng nút Đo", () => {
+  const first = ALL_BY_ID.first;
+  assert.ok(first && first.tools.includes("belt"));
+  assert.equal(startTool("first", first.tools, 0), "view", "lần đầu: bước 2 cần chạm vào băng có sẵn → phải cầm Xem");
+  assert.equal(startTool("first", first.tools, 3), "belt", "đã qua (không còn hướng dẫn): cầm Băng như mọi màn");
+  for (const l of ALL_LEVELS) {
+    if (l.id === "first") continue;
+    assert.equal(startTool(l.id, l.tools, 0), l.tools.includes("belt") ? "belt" : (l.tools[0] ?? "view"), l.id);
+  }
+  // bước "Chọn Băng" chỉ có nghĩa khi lúc vào chưa cầm Băng
+  const b = TUT_BY_ID.get("basics")!;
+  const base = snap({ level: "first", tools: first.tools, tool: startTool("first", first.tools, 0), cell: cells({ "4,3": [KIND.BELT, 0] }) });
+  assert.equal(b.steps[stepAt(b, 0, { ...base, predictOpen: false }, base)].id, "pick");
+  // màn 1 không phải màn lớp 2 → nút ghi "Đo" / "Measure" (FactoryUi), chữ hướng dẫn phải gọi đúng tên đó
+  assert.equal(isLevel2(first), false);
+  const grade = b.steps.find((s) => s.id === "grade")!;
+  assert.match(grade.text.vi, /Bấm Đo\b/);
+  assert.match(grade.text.en, /Press Measure\b/);
 });
 
 test("công cụ mới: bộ chia — chọn ở hotbar rồi đặt (đếm so với lúc bắt đầu, không tính công trình có sẵn)", () => {

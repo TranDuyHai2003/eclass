@@ -15,6 +15,7 @@ import { useWorld } from "../../store";
 import { sfx } from "@/lib/world/sfx";
 import { CROP_DEFS, CROP_IDS, MAX_STAMINA, CAN_MAX, DEAD_AT, WET_HOURS, WILT_AT, buy, buyPrice, eat, itemInfo, sell, sellPrice, shopSeeds, seasonOf, stageOf, tileAt, type CropId, type Tool } from "@/lib/world/farm/farmSim";
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
+import { wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
 import { BUSY, actionLabel, denyMsg, doUse, planFor, sleepNow, whyText } from "./farmPlay";
 import { CROP_TEXT, TOOL_TEXT } from "./farmText";
 import { BasketIcon, CoinIcon, CropIcon, DropIcon, EnergyIcon, ItemIcon, MoonIcon, SeasonIcon, StarIcon, SunIcon, ToolIcon } from "./farmIcons";
@@ -307,12 +308,20 @@ function TileCard({ vi }: { vi: boolean }) {
 }
 
 // ───────── hotbar (máy tính) ─────────
+/** không nhắm ô nào: chỉ đường tới ruộng theo màn hình ("Bậc đá ↖ 9 m" / "Ruộng ← 12 m"); trong ruộng thì nhắc quay mặt vào ô */
+function wayText(vi: boolean) {
+  const w = useWorld.getState();
+  const to = wayToField(w.player.x, w.player.z);
+  if (!to) return vi ? "Quay mặt vào một ô ruộng" : "Face a plot";
+  const { arrow, m } = wayArrow(w.player.x, w.player.z, to.x, to.z, w.camYaw);
+  return to.via === "stairs" ? (vi ? `Bậc đá ${arrow} ${m} m` : `Stone steps ${arrow} ${m} m`) : vi ? `Ruộng ${arrow} ${m} m` : `Field ${arrow} ${m} m`;
+}
 function useAction(vi: boolean) {
   const [a, setA] = useState<{ label: string; ok: boolean; why: string }>({ label: "", ok: false, why: "" });
   useEffect(() => {
     const id = window.setInterval(() => {
       const f = planFor();
-      const next = f ? { label: actionLabel(f.plan, vi), ok: f.plan.ok, why: f.plan.ok ? "" : whyText(f.plan)[vi ? 0 : 1] } : { label: "", ok: false, why: "" };
+      const next = f ? { label: actionLabel(f.plan, vi), ok: f.plan.ok, why: f.plan.ok ? "" : whyText(f.plan)[vi ? 0 : 1] } : { label: "", ok: false, why: wayText(vi) };
       setA((o) => (o.label === next.label && o.ok === next.ok && o.why === next.why ? o : next));
     }, 150);
     return () => window.clearInterval(id);

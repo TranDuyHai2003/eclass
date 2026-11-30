@@ -287,15 +287,19 @@
 
 /* ─── điện thoại ngang thấp (844×390): cụm thao tác thành cột 2 × 4 bên phải, hotbar 44 px ─── */
 @media (max-height: 500px) {
-  .w-fc { --acts-w: 98px; --slot: 46px; }
-  .w-fc .w-fc__acts { grid-template-columns: 40px 40px; grid-auto-rows: 40px; padding: 5px !important; gap: 4px; }
-  .w-fc .w-fc__acts .w-fc__btn { height: 40px; min-width: 40px; }
+  /* chơi thử mù 1/12: ô bấm ≥ 44 px trên điện thoại (trước 40 × 40: ‹, ⚗, ⊞, hoàn tác, xoay, toàn cảnh…). Chữ hotbar giữ 9 px: 10 px làm "Đèn khối" bị cắt */
+  .w-fc { --acts-w: 106px; --slot: 46px; }
+  .w-fc .w-fc__acts { grid-template-columns: 44px 44px; grid-auto-rows: 44px; padding: 5px !important; gap: 4px; }
+  .w-fc .w-fc__acts .w-fc__btn { height: 44px; min-width: 44px; }
   .w-fc .w-fc__acts .w-fc__btn--go { grid-column: 1 / span 2; grid-row: auto; min-height: 44px; flex-direction: row; letter-spacing: 0.04em; font-size: 13px; padding: 0 6px !important; }
   .w-hb { padding: 4px !important; gap: 3px; }
   .w-hb__name { font-size: 9px; }
   .w-fc .w-fc__top { max-width: min(460px, calc(100vw - 230px)); }
-  .w-fc .w-fc__icon { width: 40px; height: 40px; }
-  .w-fc .w-fc__lvl { height: 40px; }
+  .w-fc .w-fc__icon { width: 44px; height: 44px; }
+  .w-fc .w-fc__lvl { height: 44px; }
+  /* nút thu / mở mục tiêu nhỏ (28 × 24): vùng chạm vô hình 44 × 44 quanh nút, không đổi bố cục */
+  .w-fc .w-fc__goaltog { position: relative; }
+  .w-fc .w-fc__goaltog::after { content: ""; position: absolute; inset: -10px -8px; }
   .w-term__sheet { height: calc(100dvh - 12px); width: calc(100vw - 24px); grid-template-columns: 66px minmax(0, 1fr); grid-template-rows: 42px minmax(0, 1fr); }
   .w-term__tab { min-height: 48px; font-size: 9px; }
   .w-fc .w-fc__hoverdiag { bottom: calc(var(--fc-b) + 62px); }
