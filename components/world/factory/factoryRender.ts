@@ -1750,7 +1750,7 @@ void main() {
       if (!calm) {
         this.info.plus++;
         // trên nhãn DOM của bến (≈ 1,65) để không bị che
-        this.glyphs.text(`+${acc.n}`, x, y + 1.05, z, 0.42, GOLD);
+        this.glyphs.text(`+${acc.n}`, x, y + 1.05, z, 0.5, GOLD);
         const n = this.quality === "low" ? 3 : 6;
         for (let q = 0; q < n; q++) {
           const a = (q / n) * Math.PI * 2 + t * 3;

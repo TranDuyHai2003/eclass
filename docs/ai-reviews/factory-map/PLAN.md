@@ -1865,3 +1865,104 @@ tắt, Thế giới mở không xả bài, hộp kính 4 lớp, mọi công cụ
 - KHÔNG sửa FactoryScene / overlays của A1d. Thẻ ngữ cảnh và dấu hướng dẫn chiếu bằng `cam.obj` đọc từ ngoài.
 - Bánh xe chọn loại chưa có điều khiển cần phải tay cầm (dùng E / Q như cũ); hướng dẫn chưa có lồng tiếng.
 - Chơi thử mù lại với giao diện mới (lớp 7 máy tính, lớp 10 điện thoại) — chưa làm.
+
+
+## Lượt Vui — cảm giác chơi + VFX (30/11/2026)
+
+Người dùng: "factorio của ta còn đơn sơ, chưa thú vị … để ý kỹ UI/UX/Animation/Art/vfx game". Chơi thử (Chrome headless, GPU thật Iris Xe)
+màn 1 → 8 → 10 → 13 → thế giới mở rồi ghi chỗ nhàm, làm theo tác động. Luật chơi / chấm / fixture vàng KHÔNG đổi (không sửa `sim.ts`,
+`topo.ts`, `levels*.ts`); KHÔNG sửa `ui/*`, `FactoryUi.tsx`, `factory.css`, HUD sandbox / khoa học — chỉ phát sự kiện.
+
+### Chơi thử trước — chỗ nhàm / thiếu phản hồi
+| # | Quan sát | Tác động |
+|---|---|---|
+| 1 | Nối xong màn 1: kiện tới bến chỉ đổi số trên nhãn "Bến A · 12/ph · 4" — không có khoảnh khắc "chạy rồi!" | rất cao |
+| 2 | Lượt chấm ĐẠT: chỉ có thẻ kết quả + tiếng; cảnh đứng im | cao |
+| 3 | Máy ra món: không thấy gì ngoài món mới trên băng; nhịp máy không đọc được ở góc xây | cao |
+| 4 | Món trôi trên băng như dán (không nảy, không quán tính) | vừa |
+| 5 | Máy tắc / đói: huy hiệu nhỏ trên nóc, nhìn toàn cảnh khó thấy chỗ nghẽn | cao |
+| 6 | Không có mục tiêu dài hạn ngoài sao từng màn; không có "sản lượng xưởng" | vừa |
+| 7 | Đảo tĩnh: không gì chuyển động ngoài băng + khói | vừa |
+
+### Đã làm
+1. **"Mạch thông"** (`factoryJuice.upstreamCells` + `waveSchedule`, `FactoryRender.tickSinks / lineOnline`): món ĐẦU TIÊN tới một bến
+   trong lượt chơi màn → loang NGƯỢC từ bến qua băng / máy / bộ chia / kho / nguồn, tay gắp → ô nó nhặt, miệng ra hầm / cầu → miệng
+   vào; đốm vàng + tia nhỏ chạy từ đầu nguồn dọc cả tuyến về bến (≤ 1,6 s), tới bến thì vòng sóng vàng + ngọc + một chùm pháo sáng,
+   kèm hợp âm rải đi lên + tiếng ù máy mở (`factoryAudio.lineOnline`). Một lần / bến / lượt màn; bản lưu / chạy lại có sẵn hàng → không
+   phát. Sự kiện `line-online`.
+2. **Bến nhận món**: dồn món rồi hiện **"+N" bay lên** (atlas chữ dựng một lần bằng canvas, viền tối, luôn đọc được — đặt trên nhãn DOM
+   của bến), 6 hạt ngọc **hút vào** miệng bến + vòng sóng; ≤ 2 lần / s / bến; tiếng "ting" cao dần theo chuỗi (≤ 3 / s). Tua nhanh khi
+   chấm (×40): không hiệu ứng.
+3. **Máy ra món** (tiến độ vòng về 0 ở khung mới, chỉ bản gần, tốc độ thường): **tia lửa** bắn từ cổng ra theo màu chức năng của máy
+   (ép hổ phách, lắp ngọc, ghép tím, tách san hô, lò cam…) rơi theo trọng lực + đốm sáng + **"dập"** thân máy (nén dọc 7,5 % rồi bật lại
+   0,32 s, ghi đè ma trận bản gần như "bật khi đặt") + tiếng "cạch" kim loại (≤ 4 / s, cao độ theo loại máy).
+4. **Món nảy trên băng** (`itemMaterial` bản gần): nảy 2 nhịp / ô + nén / giãn nhẹ, tính theo VỊ TRÍ → món tắc đứng yên không nảy
+   (đọc được hàng dồn). 0 CPU.
+5. **Vòng cảnh báo nút thắt** (`WarnBatch`, mọi bản gần + xa): vòng nét đứt trên mặt đất quanh máy / nguồn **TẮC đầu ra** (đỏ, xoay chậm +
+   sóng lan 1 Hz biên độ thấp) và máy **ĐÓI liên tục ≥ 4 s** (hổ phách, mờ hơn) — nhìn toàn cảnh thấy ngay chỗ nghẽn. Giảm chuyển động: đứng yên.
+6. **Cinematic hoàn thành màn** (`factoryCine.ts`, ≈ 2,8 s, phát khi lượt chấm ĐẠT ở chế độ chính): máy **tăng tốc** (đồng hồ hoạt ảnh
+   ×2,2 → đèn tắc 1 Hz vẫn ≤ 2,2 Hz), đốm sáng chạy dọc MỌI tuyến, tiếng máy vút lên; **máy quay lướt** dọc tuyến dài nhất (nguồn → bến),
+   lại gần + xoay nhẹ rồi về chỗ cũ; **pháo sáng** 0,9 / 1,45 / 2,0 s (≤ 2 chùm / s, không loé toàn khung); **sao bật từng ngôi** trên bến
+   chính (0,4 s / ngôi, sao pha trộn thường có viền tối — đọc được trên nền sáng, xếp ngang theo trục màn hình). Chạm / phím / lăn chuột
+   = bỏ qua ngay. Giảm chuyển động: không lướt / pháo / đốm, sao vẫn hiện.
+7. **Sản lượng tổng + mốc** (`lib/world/factory/milestones.ts` thuần + `factoryEvents.ts`): đếm món giao tới bến ở tốc độ thường (mọi màn +
+   thế giới mở, lưu `world.factory.output.v1`), 13 mốc 1 → 100 000 (tên Codex chuốt: "Xưởng mở hàng", "Trăm kiện về bến", "Nghìn kiện xuôi
+   dòng", "Kỳ tích Mạch Nguồn"…), vượt mốc → pháo sáng ở bến (bậc 0 vòng sóng, 1 một chùm, 2 ba chùm) + sự kiện `milestone`. Không ngẫu
+   nhiên, không cờ bạc, không tiền thật.
+8. **Công cụ lần đầu gặp** → sự kiện `unlock` (lưu danh sách đã gặp) — móc cho khoảnh khắc trao công cụ của UI.
+9. **Thế giới sống** (`FactoryLife.tsx` + mẫu Blender mới `factory_life.glb` từ `scripts/factory-life.py`): **drone chở kiện** (thân lõi
+   tối + mái kem + dải ngọc, 4 tay + vòng bảo vệ vàng, kiện gỗ treo) bay vòng cung giữa kho phát / bến, nghiêng theo tốc độ, cánh quạt quay
+   (mẫu riêng, 4 / drone), bóng đổ trên sàn; thu nhỏ rồi ẩn khi sát máy quay (xem cận cảnh không bị che). **Chim biển** lượn vòng quanh
+   đảo, vỗ cánh trong vertex shader (có pha lượn). Thấp: 2 drone LOD1, không chim; vừa: 3 drone + 3 chim; cao: 4 + 5.
+
+### Móc cho agent UI (`components/world/factory/factoryEvents.ts`, KHÔNG sửa UI trong lượt này)
+`onFactoryEvent(fn)`: `line-online {sink,x,y,cells}` · `cine-start {stars,dur,level}` · `cine-star {i,of}` (bật sao i trên thẻ kết quả
+cùng nhịp) · `cine-end {aborted}` (nên hoãn / làm mờ thẻ kết quả tới đây — hiện thẻ đang bật ngay và che giữa màn khi cinematic chạy) ·
+`milestone {m,total}` (thẻ "Danh hiệu xưởng" + thanh tới mốc sau: `nextMilestone / milestoneProgress`) · `unlock {tools,level}`.
+Hook `useFactoryOutput` (zustand): `total`, `last`, `lastAt`, `tools`, `cine`. Dev: `__factoryOut()`, `__factoryRender.juice("fire" | "cine" | "online")`,
+`__factoryRender.info()` có `crafts / onlines / plus / warns`.
+
+### Ngân sách vẽ
+Lô mới: hạt cộng sáng (1), sao (1, chỉ khi cinematic), số bay (1, chỉ khi có), vòng cảnh báo (1, chỉ khi có), drone + cánh quạt + chim
+(3; thấp 2). Mọi lô instancing, mọi chuyển động hạt tính trong vertex shader (CPU chỉ ghi khi SINH hạt — bể vòng 512). Nặng nhất là
+cinematic (≤ 3 chùm × 36 hạt).
+
+### Đo (Chrome headless, GPU thật Iris Xe, `__perf` 3 s, máy có 2 agent khác chạy song song — nhiễu ±20 %)
+| Cảnh | Bậc | FPS | GPU ms trung vị (p95) | CPU ms | lệnh vẽ | tam giác |
+|---|---|---|---|---|---|---|
+| Màn 8 (lời giải tham chiếu, toàn cảnh) | medium | 52,5 | 12,4 (13,7) | 4,9 | 78 | 89,7 k |
+| Màn 8 | low | 60 | 5,6 (5,8) | 1,9 | 46 | 61,3 k |
+| Thế giới mở (vừa vào) | medium | 45,8 | 12,4 (14,6) | 5,1 | 128 | 332 k |
+| Thế giới mở | low | 55 | 7,4 (9,0) | 3,4 | 109 | 328 k |
+
+Không có cặp A/B sạch trong cùng phiên (lượt đo "trước" bị kẹt ở màn chờ vào thế giới): lượt hỏng đó ở màn 8 cho 66 lệnh vẽ / 73,8 k tam
+giác / GPU 10 ms nhưng KHÁC trạng thái (có tấm phủ, chưa nạp lời giải). Theo thiết kế, phần thêm: 3 lệnh vẽ drone / cánh quạt / chim
+(+ bóng đổ drone ở bậc có bóng), juice ≤ 4 lô chỉ khi đang có hạt. **Cần đo A/B lại** khi máy rảnh.
+
+### Kiểm
+- Trình duyệt (cổng 3151): màn 1 nối tuyến → mạch thông (`onlines` 1), "+1" hiện trên nhãn bến, sản lượng tổng → mốc "Xưởng mở hàng"
+  (pháo); chấm ĐẠT → cinematic (máy quay lướt dọc tuyến, khoảng cách 14,3 → 7,9 → 14,3, về đúng chỗ cũ sau 2,9 s — đo bằng rAF), 3 sao bật
+  lần lượt; điện thoại dọc 390 × 844: sao xếp ngang màn (theo trục máy quay); màn 10: 4 lần ra món / 10 s → tia lửa hổ phách ở cổng ra;
+  vòng đỏ ở kho phát bị tắc (màn 8). Không lỗi console mới.
+- `tests/world/factoryFun.test.ts` (7): mốc + cộng món (lần đầu chỉ ghi, chạy lại không trừ, tua nhanh không tính), tuyến mạch thông
+  (băng / máy / bộ chia / tay gắp / kho / hầm; nhánh lạc bị loại), lịch đốm sáng, "dập" liên tục, cinematic (đường lướt, pháo ≤ 2 chùm / s,
+  đèn tắc ≤ 3 Hz khi tăng tốc), FactoryRender: mạch thông đúng một lần + "+N" dồn + sản lượng + tua nhanh. Cả bộ `tests/world/factory*.test.ts`
+  **294 / 294**; tsc 0; eslint sạch các file sửa.
+- Ảnh: `shots/fun-line-online.jpg`, `fun-firework.jpg`, `fun-cine-camera.jpg`, `fun-cine-stars.jpg`, `fun-phone-cine.jpg`, `fun-craft-sparks.jpg`,
+  `fun-warn-ring.jpg`, `fun-plus-drones.jpg`, `fun-world.jpg`.
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+`factory/factory_life.glb` (52 KB, meshopt `--lit`; lifeDrone LOD0 1 170 / LOD1 224 tam giác, lifeRotor 62 / 20, lifeGull 151 / 106).
+CDN chưa có → FactoryLife không vẽ gì (cảnh chạy bình thường). Dựng lại: `blender -b --factory-startup -P scripts/factory-life.py -- --root
+<repo> --export --meshopt` (≈ 5 s trên laptop).
+
+### Còn lại / tự đánh giá thẳng thắn
+- ✓ Vòng lặp "nối → thấy chạy" giờ có khoảnh khắc rõ (mạch thông + pháo + hợp âm); máy ra món đọc được; nút thắt thấy từ toàn cảnh; hoàn
+  thành màn có cao trào ngắn; đảo có thứ chuyển động.
+- ~ Tia lửa ra món nhỏ ở góc xây mặc định (máy 25–40 px) — rõ khi lại gần; có thể thêm "phụt hơi" trắng ở bậc cao.
+- ~ Thẻ kết quả (agent UI) hiện NGAY và che giữa màn trong lúc cinematic → cần UI nối `cine-start / cine-end` (hoãn ~2,8 s hoặc thu nhỏ).
+- ✗ Chưa làm (lượt sau): dựng lại dáng **kho / bộ chia / bến / tay gắp** + **atlas trim** (kim loại mòn mép, lưới thép, cao su, decal số hiệu)
+  theo A1d; công nhân robot nhỏ; ánh đèn ca đêm; cờ gió trên bến; sản lượng tổng + mốc chưa có chỗ hiện trên HUD (chờ UI); khoảnh khắc trao
+  công cụ mới mới chỉ có sự kiện `unlock`.
+- ✗ Chưa kiểm: điện thoại thật / tay cầm; ngang 844 × 390 mới chụp, chưa soát kỹ; âm thanh (headless không nghe — chỉ kiểm không lỗi);
+  chơi thử mù.
