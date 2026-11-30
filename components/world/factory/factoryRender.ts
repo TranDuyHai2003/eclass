@@ -41,6 +41,9 @@ import { FLAG, MODEL_OF, modelDepthMaterial, modelMaterial, modelU, partXf, pose
 import type { FrameMsg, StatsMsg } from "@/lib/world/factory/host";
 import { TERRAIN, cellElev, pointElev } from "./factoryLook";
 import { FX_KIND, mkPuffBatch, mkSparkBatch, popScale, type FxBatch } from "./factoryFx";
+import { GlyphPool, JK, JuicePool, WarnBatch, kickScale, upstreamCells, waveSchedule, type GridEnt } from "./factoryJuice";
+import { craftThunk, fireworkPop, lineOnline, sinkTing } from "./factoryAudio";
+import { addDeliveries, emitFactoryEvent } from "./factoryEvents";
 import type { MirrorEnt } from "./factoryState";
 
 /** dữ liệu cảnh cần đọc (FactoryScene truyền `live` của factoryState; test truyền bản giả) */
@@ -467,7 +470,7 @@ export class FactoryRender {
   private overlay = false;
   private lastFrame: FrameMsg | null = null;
   /** số liệu (móc dev) */
-  info = { layoutMs: 0, rebuiltChunks: 0, compactMs: 0, compacts: 0, visChunks: 0, nearChunks: 0, farChunks: 0, chunks: 0, near: 0, far: 0, itemsNear: 0, itemsFar: 0, badges: 0, halos: 0 };
+  info = { crafts: 0, onlines: 0, plus: 0, warns: 0, layoutMs: 0, rebuiltChunks: 0, compactMs: 0, compacts: 0, visChunks: 0, nearChunks: 0, farChunks: 0, chunks: 0, near: 0, far: 0, itemsNear: 0, itemsFar: 0, badges: 0, halos: 0 };
 
   constructor(private src: RenderSrc) {
     this.group.add(this.gBelts, this.gMach, this.gItems);
@@ -496,7 +499,37 @@ export class FactoryRender {
     this.puffs = mkPuffBatch();
     this.sparks = mkSparkBatch();
     this.gItems.add(this.puffs.mesh, this.sparks.mesh);
+    this.jp = new JuicePool(512);
+    this.jpStar = new JuicePool(16, false);
+    this.glyphs = new GlyphPool(96);
+    this.warn = new WarnBatch();
+    this.gItems.add(this.jp.mesh, this.jpStar.mesh, this.glyphs.mesh, this.warn.mesh);
   }
+  // ───────────── Lượt Vui: juice (factoryJuice.ts) ─────────────
+  /** hạt (tia lửa ra món, hút vào bến, pháo sáng, sao, đốm mạch thông) · số bay "+N" · vòng cảnh báo trên mặt đất */
+  readonly jp: JuicePool;
+  /** sao (pha trộn thường, có viền tối — cộng sáng trên nền sáng bị loá) */
+  private jpStar: JuicePool;
+  private glyphs: GlyphPool;
+  private warn: WarnBatch;
+  /** bậc chất lượng ("low" → ít hạt hơn) */
+  quality: "low" | "mid" | "high" = "mid";
+  /** tiến độ máy ở khung trước (phát hiện "ra món": tiến độ vòng về 0) */
+  private lastP = new Map<number, number>();
+  /** "dập" khi ra món: id → lúc bắt đầu + ma trận gốc */
+  private kicks = new Map<number, { t: number; orig: Float32Array | null }>();
+  /** máy đói liên tục từ lúc nào (vòng hổ phách sau WARN_STARVE_S) */
+  private starveSince = new Map<number, number>();
+  /** bến: số đã nhận ở khung trước, món dồn chờ hiện "+N", lần hiện gần nhất */
+  private sinkSeen = new Map<number, number>();
+  private sinkAcc = new Map<number, { n: number; at: number }>();
+  /** bến đã có khoảnh khắc "mạch thông" trong lượt chơi màn này */
+  private online = new Set<number>();
+  private sinkIds: number[] = [];
+  private sinkEnt = new Map<number, MirrorEnt>();
+  private sinkCnt: number[] = [];
+  private juiceFrame: FrameMsg | null = null;
+  private lastSound = 0;
   /** A1d: khói / hơi / bụi (một lệnh vẽ) + tia nối (một lệnh vẽ, chỉ khi có) */
   private puffs: FxBatch;
   private sparks: FxBatch;
@@ -1014,13 +1047,21 @@ void main() {
 
   /** cssH: chiều cao khung vẽ (px CSS) — LOD theo cỡ nhìn thấy (px CSS); dpr chỉ dùng cho ngưỡng bỏ món (< 1 px thiết bị) */
   update(camera: THREE.PerspectiveCamera, cssH: number, t: number, calm: boolean, dpr = 1) {
+    this.jp.t = this.jpStar.t = this.glyphs.t = t;
     this.cull(camera, cssH, dpr);
     if (this.allDirty || this.dirty.size) this.compact();
     this.animate(t, calm);
     this.animateModels(t, calm);
     this.items();
     this.popBorn(t, calm);
+    this.applyKicks(t, calm);
     this.drawSparks(t, calm);
+    this.tickSinks(t, calm);
+    this.warn.commit(t, calm);
+    this.info.warns = this.warn.n;
+    this.jp.update(t);
+    this.jpStar.update(t);
+    this.glyphs.update(t);
     this.lastT = t;
   }
 
@@ -1220,6 +1261,8 @@ void main() {
     this.growItems(hl, nearTot);
     const pf = this.puffs;
     pf.n = 0;
+    this.warn.n = 0;
+    const slow = !!f && f.speed <= 2;
     if (!calm) this.growFx(pf, fxTot * FX_PER);
     this.indexRs3();
     for (let fi = F_MACH; fi < F_LAMP; fi++) {
@@ -1281,7 +1324,28 @@ void main() {
             last[i] = code;
             cDirty = true;
           }
+          // Lượt Vui: vòng cảnh báo trên mặt đất — máy / nguồn TẮC đầu ra (đỏ, đập 1 Hz), máy ĐÓI liên tục ≥ WARN_STARVE_S (hổ phách)
+          if (live && (k === KIND.MACHINE || k === KIND.SOURCE)) {
+            let warn = -1;
+            if (code === SC.BLOCK) warn = 0;
+            else if (code === SC.STARVE && k === KIND.MACHINE) {
+              const s0 = this.starveSince.get(e.id);
+              if (s0 === undefined) this.starveSince.set(e.id, t);
+              else if (t - s0 > WARN_STARVE_S) warn = 1;
+            }
+            if (code !== SC.STARVE) this.starveSince.delete(e.id);
+            if (warn >= 0) {
+              const m = i * 16;
+              this.warn.push(mat[m + 12], mat[m + 13] + 0.04, mat[m + 14], warn === 0, (e.id * 0.37) % 1, warn === 0 ? 1.9 : 1.6, warn === 0 ? 1 : 0.6);
+            }
+          }
           if (!isNear) continue;
+          // Lượt Vui: máy ra món (tiến độ vòng về 0 ở khung mới) → tia lửa ở cổng ra + "dập" + tiếng (tốc độ thường)
+          if (k === KIND.MACHINE && fresh) {
+            const lp = this.lastP.get(e.id);
+            this.lastP.set(e.id, p);
+            if (lp !== undefined && p < lp - 0.3 && slow && !calm) this.onCraft(fam, i, mat, e.id, t);
+          }
           // A1d: khói / hơi / bụi khi máy đang chạy (giảm chuyển động → không)
           if (fam.fx && code === SC.WORK && !calm && pf.n < pf.cap) {
             const a2 = fam.fx.at;
@@ -1540,6 +1604,232 @@ void main() {
     for (const [id, b] of this.born) if (b.t >= 0 && t - b.t > 1) this.born.delete(id);
   }
 
+  // ───────────── Lượt Vui: phản hồi sản xuất ─────────────
+
+  /** máy vừa ra món: tia lửa bắn từ cổng ra (màu chức năng của máy) + "dập" thân máy + tiếng cạch (giới hạn nhịp) */
+  private onCraft(fam: Fam, i: number, mat: Float32Array, id: number, t: number) {
+    this.info.crafts++;
+    const m = i * 16;
+    // cổng ra của mẫu: (0,52; 0,4; 0) theo hướng máy (+x cục bộ)
+    const lx = 0.52;
+    const ly = 0.4;
+    const x = mat[m] * lx + mat[m + 4] * ly + mat[m + 12];
+    const y = mat[m + 1] * lx + mat[m + 5] * ly + mat[m + 13];
+    const z = mat[m + 2] * lx + mat[m + 6] * ly + mat[m + 14];
+    // hướng ra (cột x của ma trận, chuẩn hoá)
+    const ox = mat[m];
+    const oz = mat[m + 2];
+    const ol = Math.hypot(ox, oz) || 1;
+    const key = fam.key ?? "press";
+    const col = CRAFT_COL[key] ?? CRAFT_COL.press;
+    const n = this.quality === "low" ? 4 : 8;
+    for (let q = 0; q < n; q++) {
+      const a = (q / n) * Math.PI * 2 + id;
+      const sp = 0.7 + ((q * 0.618 + id * 0.31) % 1) * 0.8;
+      this.jp.spawn(JK.SPARK, x, y, z, (ox / ol) * 1.1 + Math.cos(a) * sp * 0.6, 1.4 + sp * 0.9, (oz / ol) * 1.1 + Math.sin(a) * sp * 0.6, 0.42 + (q % 3) * 0.06, 0.09, col);
+    }
+    this.jp.spawn(JK.GLOW, x, y, z, 0, 0, 0, 0.3, 0.55, col);
+    if (!this.kicks.has(id) && !this.born.has(id)) this.kicks.set(id, { t, orig: null });
+    if (t - this.lastSound > 0.2) {
+      this.lastSound = t;
+      craftThunk(key === "press" ? 0 : key === "assemble" ? 1 : key === "fuser" ? 2 : key === "crack" ? 3 : 4, 0.8);
+    }
+  }
+
+  /** "dập" của máy ra món (bản gần): nén dọc rồi bật lại — ghi đè ma trận từ bản gốc như popBorn */
+  private applyKicks(t: number, calm: boolean) {
+    if (!this.kicks.size) return;
+    for (const fam of this.fams) {
+      const es = fam.nearEnts;
+      if (!es.length || !fam.model) continue;
+      const arr = fam.near.instanceMatrix.array as Float32Array;
+      let dirty = false;
+      for (let i = 0; i < es.length; i++) {
+        const k = this.kicks.get(es[i].id);
+        if (!k) continue;
+        const u = calm ? 1 : (t - k.t) / KICK_S;
+        const m = i * 16;
+        if (!k.orig) k.orig = arr.slice(m, m + 16);
+        const [sxz, sy] = kickScale(u);
+        for (let q = 0; q < 3; q++) {
+          arr[m + q] = k.orig[q] * sxz;
+          arr[m + 4 + q] = k.orig[4 + q] * sy;
+          arr[m + 8 + q] = k.orig[8 + q] * sxz;
+        }
+        dirty = true;
+        if (u >= 1) this.kicks.delete(es[i].id);
+      }
+      if (dirty) this.commit(fam.near, es.length, false);
+    }
+    for (const [id, k] of this.kicks) if (t - k.t > KICK_S * 2) this.kicks.delete(id);
+  }
+
+  /** màn mới / nạp lại: quên bến đã "thông", bộ đếm máy / bến */
+  resetSession() {
+    this.online.clear();
+    this.sinkSeen.clear();
+    this.sinkAcc.clear();
+    this.sinkEnt.clear();
+    this.lastP.clear();
+    this.starveSince.clear();
+  }
+
+  /** móc dev: cho "mạch thông" phát lại ở món kế tiếp */
+  forgetOnline() {
+    this.online.clear();
+  }
+
+  /** toạ độ thế giới tâm ô (x, y) ở độ cao h trên mặt ô */
+  cellPos(x: number, y: number, h: number): [number, number, number] {
+    return [x + 0.5 - this.src.W / 2, cellElev(x, y) + h, y + 0.5 - this.src.H / 2];
+  }
+
+  /**
+   * Bến (mọi bến, kể cả xa / khuất): món mới tới → dồn rồi hiện "+N" + hạt hút vào (≤ 2 lần / s / bến); món ĐẦU TIÊN trong lượt
+   * chơi màn này → "mạch thông" (đốm sáng chạy từ nguồn dọc cả tuyến về bến + hợp âm). Cộng sản lượng tổng
+   * (factoryEvents.addDeliveries) → vượt mốc thì bắn pháo sáng ở bến. Tua nhanh (chấm ×40): chỉ ghi số, không hiệu ứng.
+   */
+  private tickSinks(t: number, calm: boolean) {
+    const f = this.src.frame;
+    if (!f) return;
+    const fresh = f !== this.juiceFrame;
+    this.juiceFrame = f;
+    const ix = this.src.entIx;
+    const fast = f.speed > 2;
+    if (fresh) {
+      this.sinkIds.length = 0;
+      this.sinkCnt.length = 0;
+      let best: MirrorEnt | null = null;
+      let bestD = 0;
+      for (const e of this.src.grid.values()) {
+        if (e.kind !== KIND.SINK) continue;
+        const j = ix.get(e.id);
+        if (j === undefined) continue;
+        const c = f.ents[j + 3];
+        this.sinkIds.push(e.id);
+        this.sinkCnt.push(c);
+        this.sinkEnt.set(e.id, e);
+        const prev = this.sinkSeen.get(e.id);
+        this.sinkSeen.set(e.id, c);
+        if (prev === undefined) {
+          // lần đầu thấy bến này trong lượt: đã có hàng (bản lưu / chạy lại) → coi như đã thông, không ăn mừng
+          if (c > 0) this.online.add(e.id);
+          continue;
+        }
+        const d = c - prev;
+        if (d <= 0) continue;
+        if (d > bestD) {
+          bestD = d;
+          best = e;
+        }
+        if (!this.online.has(e.id)) {
+          this.online.add(e.id);
+          if (!fast) this.lineOnline(e, calm);
+        }
+        if (fast) continue;
+        const acc = this.sinkAcc.get(e.id) ?? { n: 0, at: -1 };
+        acc.n += d;
+        this.sinkAcc.set(e.id, acc);
+      }
+      const hit = addDeliveries(this.sinkIds, this.sinkCnt, fast);
+      if (hit.length && best && !calm) {
+        const tier = Math.max(...hit.map((h) => h.tier));
+        const [x, y, z] = this.cellPos(best.x, best.y, 1.4);
+        this.celebrate(x, y, z, tier + 1, 0.2);
+      }
+    }
+    // "+N" dồn: hiện khi đã ≥ 0,5 s từ lần trước
+    for (const [id, acc] of this.sinkAcc) {
+      if (!acc.n || t - acc.at < 0.5) continue;
+      const e = this.sinkEnt.get(id);
+      if (!e) {
+        this.sinkAcc.delete(id);
+        continue;
+      }
+      const [x, y, z] = this.cellPos(e.x, e.y, 1.05);
+      if (!calm) {
+        this.info.plus++;
+        // trên nhãn DOM của bến (≈ 1,65) để không bị che
+        this.glyphs.text(`+${acc.n}`, x, y + 1.05, z, 0.5, GOLD);
+        const n = this.quality === "low" ? 3 : 6;
+        for (let q = 0; q < n; q++) {
+          const a = (q / n) * Math.PI * 2 + t * 3;
+          this.jp.spawn(JK.SUCK, x + Math.cos(a) * 0.85, y - 0.6, z + Math.sin(a) * 0.85, x, y - 0.25, z, 0.5, 0.16, TEAL, q * 0.03);
+        }
+        this.jp.spawn(JK.RING, x, y - 0.5, z, 0, 0, 0, 0.45, 1.3, TEAL);
+      }
+      sinkTing();
+      acc.n = 0;
+      acc.at = t;
+    }
+  }
+
+  /** "mạch thông": đốm sáng chạy dọc mọi ô cấp hàng cho bến (từ nguồn → bến), vòng sóng + pháo nhỏ ở bến, hợp âm */
+  private lineOnline(sink: MirrorEnt, calm: boolean) {
+    const cells = upstreamCells(sink as GridEnt, this.src.grid as Map<number, GridEnt>, this.src.W, this.src.H);
+    this.info.onlines++;
+    emitFactoryEvent({ k: "line-online", sink: sink.id, x: sink.x, y: sink.y, cells: cells.length });
+    if (cells.length < 3) return;
+    const dur = Math.min(1.6, 0.25 + cells.length * 0.06);
+    lineOnline(dur);
+    if (calm) return;
+    this.wave(cells, dur, GOLD);
+    const [x, y, z] = this.cellPos(sink.x, sink.y, 1.2);
+    this.jp.spawn(JK.RING, x, y - 0.6, z, 0, 0, 0, 0.8, 3.2, GOLD, dur);
+    this.jp.spawn(JK.RING, x, y - 0.6, z, 0, 0, 0, 0.9, 2.2, TEAL, dur + 0.12);
+    this.firework(x, y + 0.9, z, 0, dur + 0.05);
+  }
+
+  /** đốm sáng chạy dọc danh sách ô (cinematic dùng lại) */
+  wave(cells: { x: number; y: number; d: number; kind: number }[], dur: number, col: THREE.Color, delay = 0) {
+    for (const w of waveSchedule(cells, this.src.W, this.src.H, dur)) {
+      this.jp.spawn(JK.GLOW, w.x, w.y, w.z, 0, 0, 0, 0.6, w.end ? 2.2 : 1.35, col, w.delay + delay);
+      this.jp.spawn(JK.SPARK, w.x, w.y, w.z, 0, 1.6, 0, 0.35, 0.12, col, w.delay + delay);
+    }
+  }
+
+  /** một chùm pháo sáng (mềm, không loé toàn khung) ở (x, y, z) sau `delay` giây */
+  firework(x: number, y: number, z: number, hue: number, delay = 0) {
+    const n = this.quality === "low" ? 18 : 36;
+    const c = FIRE_COL[hue % FIRE_COL.length];
+    const c2 = FIRE_COL[(hue + 2) % FIRE_COL.length];
+    for (let q = 0; q < n; q++) {
+      // phân bố đều trên cầu (xoắn Fibonacci)
+      const k = (q + 0.5) / n;
+      const ph = Math.acos(1 - 2 * k);
+      const th = Math.PI * (1 + Math.sqrt(5)) * q;
+      const sp = 3.2 + (q % 3) * 0.45;
+      this.jp.spawn(JK.FIRE, x, y, z, Math.cos(th) * Math.sin(ph) * sp, Math.cos(ph) * sp * 0.8 + 0.5, Math.sin(th) * Math.sin(ph) * sp, 1.4 + (q % 4) * 0.1, 0.24, q % 3 ? c : c2, delay);
+    }
+    this.jp.spawn(JK.GLOW, x, y, z, 0, 0, 0, 0.55, 2.4, c, delay);
+    if (delay < 0.05) fireworkPop(hue);
+    else setTimeout(() => fireworkPop(hue), delay * 1000);
+  }
+
+  /** ăn mừng ở (x, y, z): cấp 1 vòng sóng, 2 + một pháo, 3 + ba pháo lần lượt (≤ 2 chùm / s) */
+  celebrate(x: number, y: number, z: number, level: number, delay: number) {
+    this.jp.spawn(JK.RING, x, y - 0.8, z, 0, 0, 0, 0.9, 3.4, GOLD, delay);
+    if (level >= 2) this.firework(x, y + 1, z, 0, delay + 0.1);
+    if (level >= 3) {
+      this.firework(x - 1.2, y + 1.5, z + 0.4, 1, delay + 0.65);
+      this.firework(x + 1.1, y + 1.3, z - 0.3, 3, delay + 1.2);
+    }
+  }
+
+  /** ngôi sao bật trong cảnh (cinematic) */
+  star(x: number, y: number, z: number, delay: number) {
+    this.jpStar.spawn(JK.STAR, x, y, z, 0, 0, 0, 3.2, 1.35, GOLD, delay);
+    this.jp.spawn(JK.RING, x, y, z, 0, 0, 0, 0.6, 2.6, GOLD, delay);
+    this.jp.spawn(JK.GLOW, x, y, z, 0, 0, 0, 0.7, 2.4, GOLD, delay);
+  }
+
+  /** mọi bến + tuyến cấp hàng của nó (cinematic) */
+  sinkLines(): { sink: MirrorEnt; cells: { x: number; y: number; d: number; kind: number }[] }[] {
+    const out: { sink: MirrorEnt; cells: { x: number; y: number; d: number; kind: number }[] }[] = [];
+    for (const e of this.src.grid.values()) if (e.kind === KIND.SINK) out.push({ sink: e, cells: upstreamCells(e as GridEnt, this.src.grid as Map<number, GridEnt>, this.src.W, this.src.H) });
+    return out;
+  }
+
   /** tia sáng chạy dọc ống / băng (mỗi ô sáng lên lần lượt — một vệt, không chớp toàn khung) */
   private drawSparks(t: number, calm: boolean) {
     const sp = this.sparks;
@@ -1721,6 +2011,10 @@ void main() {
       b.geo.dispose();
       (b.mesh.material as THREE.Material).dispose();
     }
+    this.jp.dispose();
+    this.jpStar.dispose();
+    this.glyphs.dispose();
+    this.warn.dispose();
     [this.beltMat, this.machMat, this.lampMat, this.itemMatN, this.itemMatF, this.badge.mesh.material as THREE.Material, this.halo.mesh.material as THREE.Material, ...this.modelMats, ...this.depthMats.values()].forEach((m) => m.dispose());
   }
 
@@ -1730,6 +2024,24 @@ void main() {
   }
 }
 
+/** Lượt Vui: máy đói liên tục bao lâu (s) thì hiện vòng hổ phách; "dập" dài bao lâu */
+const WARN_STARVE_S = 4;
+const KICK_S = 0.32;
+const GOLD = new THREE.Color("#ffd84a");
+const TEAL = new THREE.Color("#5ff0d8");
+const FIRE_COL = [new THREE.Color("#ffd84a"), new THREE.Color("#5ff0d8"), new THREE.Color("#ff8a6b"), new THREE.Color("#b58cff"), new THREE.Color("#9dff7a")];
+/** màu tia lửa khi ra món theo họ máy (màu chức năng của A1d) */
+const CRAFT_COL: Record<string, THREE.Color> = {
+  press: new THREE.Color("#ffb347"),
+  assemble: new THREE.Color("#5ff0d8"),
+  fuser: new THREE.Color("#c58cff"),
+  crack: new THREE.Color("#ff8a6b"),
+  kiln: new THREE.Color("#ff7a3a"),
+  burner: new THREE.Color("#ff7a3a"),
+  dryer: new THREE.Color("#ffe0a0"),
+  dryRack: new THREE.Color("#9fd8ff"),
+  recycler: new THREE.Color("#8cff9a"),
+};
 /** A1d: số hạt khói / bụi mỗi máy đang chạy; tia nối: khoảng trễ giữa hai ô và đời một đốm */
 const FX_PER = 5;
 const SPARK_STEP = 0.05;

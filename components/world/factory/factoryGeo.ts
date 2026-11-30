@@ -428,13 +428,27 @@ export function itemMaterial(far: boolean) {
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>
 attribute vec3 aOff;${far ? " attribute vec3 aCol;" : ""}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>
-transformed += aOff;`)
+      .replace(
+        "#include <begin_vertex>",
+        far
+          ? `#include <begin_vertex>
+transformed += aOff;`
+          : // Lượt Vui: món nảy nhẹ khi lăn qua con lăn (2 nhịp / ô, theo VỊ TRÍ → món đứng yên khi tắc thì không nảy) + nghiêng theo nhịp
+            `#include <begin_vertex>
+{
+  float ph = (aOff.x + aOff.z) * 6.2831853;
+  float hop = abs(sin(ph));
+  transformed.y *= 1.0 - 0.06 * (1.0 - hop);
+  transformed.xz *= 1.0 + 0.03 * (1.0 - hop);
+  transformed.y += 0.022 * hop;
+}
+transformed += aOff;`,
+      )
       .replace("#include <color_vertex>", far ? `#include <color_vertex>
 vColor.rgb *= aCol;` : "#include <color_vertex>");
     hybridToon(sh, { pbr: "vec2(0.45, 0.55)", focus: "off" });
   };
-  m.customProgramCacheKey = () => (far ? "factory-item-far-v2" : "factory-item-v2");
+  m.customProgramCacheKey = () => (far ? "factory-item-far-v2" : "factory-item-v3");
   return m;
 }
 
