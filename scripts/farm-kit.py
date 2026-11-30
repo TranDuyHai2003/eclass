@@ -1015,8 +1015,9 @@ def build_plot_wet(m):
 
 @model("fk_lily", ao=0.1, lo=0.7, ground=None, group="nature")
 def build_lily(m):
+    # ba lá chồng mép nhau → mỗi lá nổi một độ cao riêng (cách 7 mm): mặt trên / đáy không đồng phẳng (1/12: 5 cặp z-fight)
     for k, (x, y, r) in enumerate(((0, 0, 0.26), (0.38, 0.12, 0.2), (-0.2, 0.32, 0.17))):
-        m.cyl(r, 0.025, (x, y, 0), "lily", segs=12, smooth=False, light=0.06 * k)
+        m.cyl(r, 0.025, (x, y, 0.007 * k), "lily", segs=12, smooth=False, light=0.06 * k)
     for j in range(6):
         a = j * math.pi / 3
         m.ell((0.07, 0.035, 0.03), (0.07 * math.cos(a), 0.07 * math.sin(a), 0.06), "pinkF", rot=(0, -0.5, a), segs=6, rings=4)
@@ -1364,8 +1365,10 @@ def build_cottage(m):
     ống khói đồng cong (mốc cottage_smoke), dây phơi, bồn hoa, cây leo — ~3 k tam giác"""
     rnd = m.rnd
     m.box((3.4, 2.8, 0.4), (0, 0, 0.2), "stone", bevel=0.05)
-    m.box((2.8, 2.3, 1.9), (0, 0.05, 0.4 + 0.95), "plaster")
-    m.box((2.88, 2.38, 0.45), (0, 0.05, 0.62), "woodM")
+    # đáy vách vữa / đai gỗ cắm sâu vào nền đá ở hai độ sâu khác nhau (6 cm / 3 cm): không còn đáy nào đồng phẳng với đáy cột
+    # (z = 0,4) — trước đây ba mặt đáy cùng hướng xuống nằm trong 5 mm (1/12: 6 cặp z-fight cùng chiều, Δ 1 mm)
+    m.box((2.8, 2.3, 1.96), (0, 0.05, 0.34 + 0.98), "plaster")
+    m.box((2.88, 2.38, 0.475), (0, 0.05, 0.37 + 0.2375), "woodM")
     _post_frame(m, 0, 0.05, 2.8, 2.3, 0.4, 1.9)
     # cửa + mái hiên nhỏ
     m.box((0.8, 0.06, 1.45), (-0.55, -1.13, 1.12), "woodM")
