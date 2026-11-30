@@ -179,7 +179,8 @@ export const STATE_NAMES: Record<CropState, { vi: string; en: string }> = {
 };
 /** đất đã tưới? (giai đoạn 2–5 đang được chăm; hạt vừa gieo, héo, chết = đất khô) */
 export const wetFor = (s: CropState) => s === "2" || s === "3" || s === "4" || s === "5";
-export type CropTile = { crop: CropId; state: CropState; x: number; z: number; wet: boolean };
+/** ô luống để vẽ (F1: crop / state null = đất đã xới, chưa gieo; moist 0…1 = độ ẩm còn lại → đất sẫm dần khi tưới, nhạt dần khi khô) */
+export type CropTile = { crop: CropId | null; state: CropState | null; x: number; z: number; wet: boolean; moist?: number; fert?: boolean };
 /** lưới ô ruộng 1 m: tâm ô ở (k + 0,5) — con trỏ ô (góc thứ ba) khoá theo lưới này */
 export const ROW_Z = [-7.5, -5.5, -3.5] as const;
 export const COL_X0 = -19.5;

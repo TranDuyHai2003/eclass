@@ -2,6 +2,7 @@
  * Bộ model Làng Bến Mây (public/world/farm/farm_kit.glb — scripts/farm-kit.py) → hình học float thường + gộp theo ô.
  *  • mỗi node `fk_*` / `cr_*` = một model ở gốc toạ độ; vật liệu `fk_paint` (toon) / `glow_fk` (đèn lồng phát sáng);
  *  • COLOR_0.rgb = màu × AO nướng, COLOR_0.a = trọng số lay gió → tách thành `color` (3) + `aSway` (1);
+ *  • TEXCOORD_0.x = (loại bề mặt + 0,5) / 16 (F0.1: texture chi tiết vẽ tay — farmDetail.ts) → `aKind` (1);
  *  • gộp: mọi vật đặt tĩnh của một ô 16 m → MỘT lưới toon + MỘT lưới phát sáng (thuộc tính `aBase` = gốc vật, cho pha gió /
  *    chiều cao uốn) — cả cảnh ≈ 15 lệnh vẽ cho công trình + cây + đạo cụ, vẫn cắt theo khung nhìn từng ô.
  */
@@ -26,11 +27,13 @@ export function extractKit(root: THREE.Object3D): Kit {
       const P = src.getAttribute("position");
       const Nn = src.getAttribute("normal");
       const C = src.getAttribute("color");
+      const UV = src.getAttribute("uv");
       const n = P.count;
       const pos = new Float32Array(n * 3);
       const nor = new Float32Array(n * 3);
       const col = new Float32Array(n * 3);
       const sw = new Float32Array(n);
+      const kd = new Float32Array(n);
       const v = new THREE.Vector3();
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(P, i).applyMatrix4(M);
@@ -45,12 +48,14 @@ export function extractKit(root: THREE.Object3D): Kit {
           col[i * 3 + 2] = C.getZ(i);
           sw[i] = C.itemSize > 3 ? C.getW(i) : 0;
         } else col.fill(1, i * 3, i * 3 + 3);
+        if (UV) kd[i] = Math.floor(UV.getX(i) * 16 + 1e-3);
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       g.setAttribute("color", new THREE.BufferAttribute(col, 3));
       g.setAttribute("aSway", new THREE.BufferAttribute(sw, 1));
+      g.setAttribute("aKind", new THREE.BufferAttribute(kd, 1));
       if (src.index) g.setIndex(Array.from(src.index.array as ArrayLike<number>));
       if (!Nn) g.computeVertexNormals();
       const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
@@ -87,6 +92,7 @@ export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.Buf
   const nor = new Float32Array(nv * 3);
   const col = new Float32Array(nv * 3);
   const sw = new Float32Array(nv);
+  const kd = new Float32Array(nv);
   const base = new Float32Array(nv * 3);
   const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
   let ov = 0;
@@ -98,6 +104,7 @@ export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.Buf
     const Nn = g.getAttribute("normal").array as Float32Array;
     const C = g.getAttribute("color").array as Float32Array;
     const S = g.getAttribute("aSway").array as Float32Array;
+    const K = g.getAttribute("aKind").array as Float32Array;
     const n = P.length / 3;
     N.getNormalMatrix(M);
     for (let i = 0; i < n; i++) {
@@ -107,6 +114,7 @@ export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.Buf
     }
     col.set(C, ov * 3);
     sw.set(S, ov);
+    kd.set(K, ov);
     if (g.index) {
       const I = g.index.array;
       for (let k = 0; k < I.length; k++) idx[oi + k] = I[k] + ov;
@@ -123,6 +131,7 @@ export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.Buf
   out.setAttribute("color", new THREE.BufferAttribute(col, 3));
   out.setAttribute("aSway", new THREE.BufferAttribute(sw, 1));
   out.setAttribute("aBase", new THREE.BufferAttribute(base, 3));
+  out.setAttribute("aKind", new THREE.BufferAttribute(kd, 1));
   out.setIndex(new THREE.BufferAttribute(idx, 1));
   out.computeBoundingBox();
   out.computeBoundingSphere();

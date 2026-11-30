@@ -1,11 +1,13 @@
 "use client";
 /**
- * Làng Bến Mây · F0 — cảnh mẫu khoá phong cách Azuma (docs/ai-reviews/farm-map/PLAN.md mục "F0 — cảnh mẫu").
- * Vào từ Cổng Mây ở mép đông Quảng trường (scene/farmgate/FarmGate.tsx); về bằng cổng làng (bấm F → "hub"). Bố cục / va chạm: lib/world/farm/farmLayout.ts;
- * máy quay 2.5D: lib/world/farm/farmCamera.ts; màu theo mùa: lib/world/farm/farmSeasons.ts; model: scripts/farm-kit.py.
+ * Làng Bến Mây — F0 cảnh mẫu khoá phong cách + F0.1 (mây impostor, bóng lilac, cỏ ô liu / lục lam, lối đất mép mềm, texture chi
+ * tiết vẽ tay, tán cây LOD1) + F1 vòng chơi (docs/ai-reviews/farm-map/PLAN.md mục "F0.1", "F1").
+ * Vào từ Cổng Mây ở mép đông Quảng trường (scene/farmgate/FarmGate.tsx); về bằng cổng làng (bấm F → "hub"). Bố cục / va chạm:
+ * lib/world/farm/farmLayout.ts; máy quay 2.5D: farmCamera.ts; màu theo mùa + ngày / đêm: farmSeasons.ts; vòng chơi: farmSim.ts;
+ * model: scripts/farm-kit.py.
  *
- * Lệnh vẽ (máy tính mid, ước lượng): trời 1 · địa hình 1 · nước 1 · cỏ 1 · cánh hoa 1 · công trình + cây theo ô 16 m (≈ 10–14,
- * cắt khung nhìn) · đèn lồng 2–3 · luống 1 · cánh cối gió 1 · nhân vật ≈ 10 + lượt bóng.
+ * Lệnh vẽ (máy tính mid, ước lượng): trời 1 · mây 1 · địa hình 1 · đất ruộng 1 · nước 1 · cỏ 1 · cánh hoa 1 · công trình + cây theo
+ * ô 24 m (≈ 10–14, cắt khung nhìn) · đèn lồng 2–3 · luống 2 · cánh cối gió 1 · hiệu ứng 1–3 · biểu tượng ô 1 · nhân vật ≈ 10 + lượt bóng.
  */
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -17,100 +19,111 @@ import { Player, type Nearby } from "../Hub";
 import { RemotePlayers } from "../RemotePlayers";
 import { CAM } from "../../combat/combat";
 import { PREFS } from "../../ui/prefs";
-import { paintTerrain, type TerrainPalette } from "../../fx/paintTerrain";
-import { FieldGrass, seedField } from "../../fx/FieldGrass";
 import { useRichSurfaces, type RichLook } from "../../fx/richToon";
 import { setAtmosOverride, sceneLook } from "../../fx/sceneLook";
 import { Label3D } from "../../ui/Labels";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { registerAction } from "../../actions";
-import {
-  BOUNDS,
-  CROP_NAMES,
-  FIELD,
-  GATE,
-  PLOT_TOP,
-  SPAWN,
-  STATE_NAMES,
-  TERRAIN,
-  W1,
-  W2,
-  WALL_HALF,
-  WINDMILL,
-  farmBlocked,
-  farmGround,
-  farmPlaces,
-  frontCell,
-  pathK,
-  smooth,
-  tillable,
-  surfaceAt,
-  waterAt,
-  zoneAt,
-  type CropTile,
-} from "@/lib/world/farm/farmLayout";
-import { SEASON_LOOK, withTime, type Season, type SeasonLook } from "@/lib/world/farm/farmSeasons";
+import { BOUNDS, GATE, HOUSE, PLOT_TOP, SPAWN, WINDMILL, farmBlocked, farmGround, farmPlaces, frontCell, tillable, zoneAt, type CropTile } from "@/lib/world/farm/farmLayout";
+import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
 import { farmView, stepYaw, yawToward } from "@/lib/world/farm/farmCamera";
+import { cellKey } from "@/lib/world/farm/farmSim";
 import { byCell, extractKit, mergePlaced, type Kit, type Placed } from "./farmKit";
-import { FarmSky, FarmWater, Petals, farmGlow, farmRamp, farmToon } from "./farmFx";
+import { FarmSky, FarmWater, Petals, farmGlow, farmRamp, farmToon, glowLevel, writeRamp } from "./farmFx";
+import { FarmClouds } from "./farmClouds";
+import { FarmGrass, FieldSoil, buildTerrain, terrainMaterial } from "./farmGround";
+import { ANIM, FarmFxLayer, FarmLoop, HandTool, KIT_REF, TileMarkers, WET_AT, actionLabel, cropYaw, doUse, planFor } from "./farmPlay";
 import { seasonLut } from "./farmLut";
-import { FARM, togglePlan, useFarm } from "./farmState";
+import { FARM, LOOK, togglePlan, useFarm } from "./farmState";
 
 export const FARM_KIT_GLB = () => worldAsset("farm/farm_kit.glb");
 /** mốc trục cánh cối gió (three, so với gốc cối gió) — farm_kit.json anchors.windmill_hub */
 const ROTOR_HUB: [number, number, number] = [0, 3.95, 1.02];
+/** điểm tương tác */
+export const SLEEP_AT = { x: HOUSE.x, z: HOUSE.z + 4.3 };
+export const SHOP_AT = { x: 9.4, z: 8.4 };
+export const SHIP_AT = { x: -3.0, z: -7.6 };
+const COARSE = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 export function FarmScene() {
   const avatar = useWorld((s) => s.avatar);
   const quality = useWorld((s) => s.quality);
   const season = useFarm((s) => s.season);
-  const time = useFarm((s) => s.time);
   const reduced = useMemo(() => fxReducedMotion(), []);
-  const L = useMemo(() => withTime(SEASON_LOOK[season], time), [season, time]);
+  const L = SEASON_LOOK[season];
   const root = useRef<THREE.Group>(null);
   const rich = useMemo<RichLook>(() => ({ k: L.rich.k, warm: L.rich.warm, cool: L.rich.cool, ground: 0, gradH: 1.6, base: L.rich.base, rim: L.rich.rim }), [L]);
   useRichSurfaces(root, rich, season);
-
-  // look: sương + chỉnh màu theo mùa; LUT ở bậc ≥ mid (điện thoại giữ chỉnh tham số)
-  useEffect(() => {
-    const base = sceneLook("farm", false);
-    if (!base) return;
-    // art bible §2b: màu sương = màu chân trời của trời (không tách đường chân trời)
-    setAtmosOverride({ fog: { sun: L.sun, ...L.fog, away: L.sky.hor }, grade: L.grade, lut: quality === "low" ? null : seasonLut(season) });
-    return () => setAtmosOverride(null);
-  }, [L, season, quality]);
+  /** dải toon dùng chung (địa hình, đất, bộ kit, luống) — ghi lại tại chỗ theo giờ */
+  const ramp = useMemo(() => farmRamp(LOOK.L), []);
+  useEffect(() => () => ramp.dispose(), [ramp]);
 
   useEffect(() => {
-    const s = useWorld.getState();
     useWorld.setState({ camPitch: TP.pitch, camDist: TP.dist });
-    const offs = [registerAction("farm:inspect", inspectNearest)];
+    const offs = [registerAction("farm:use", doUse), registerAction("farm:sleep", () => useFarm.setState({ panel: "sleep" })), registerAction("farm:shop", () => useFarm.setState({ panel: "shop" }))];
     if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround });
     return () => {
       offs.forEach((f) => f());
       CAM.fovKick = 0;
       FARM.on = false;
-      useFarm.setState({ hint: null, plan: false, cell: null });
+      setAtmosOverride(null);
+      useFarm.setState({ hint: null, plan: false, cell: null, panel: null });
     };
   }, []);
 
   return (
     <group ref={root}>
-      <color attach="background" args={[L.sky.hor]} />
-      <FarmLights L={L} />
-      <FarmSky L={L} />
+      <FarmLoop />
+      <LookApply quality={quality} ramp={ramp} />
+      <FarmLights />
+      <FarmSky />
+      <FarmClouds />
       <FarmCamRig />
       <TileCursor />
-      <Terrain season={season} />
-      <FieldSoil />
+      <Terrain ramp={ramp} />
+      <FieldSoil ramp={ramp} />
       <FarmGrass L={L} />
-      <FarmWater L={L} />
-      <KitScene quality={quality} />
+      <FarmWater />
+      <KitScene quality={quality} ramp={ramp} />
+      <TileMarkers />
+      <HandTool />
       {!reduced && <Petals count={quality === "low" ? 70 : 160} />}
       <RemotePlayers />
       <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmGround} blocked={farmBlocked} findNearby={farmNearby} />
       <Label3D text={useWorld.getState().lang === "vi" ? "Về Quảng trường" : "Back to the Plaza"} position={[GATE.x, 4.7, GATE.z]} maxDist={30} />
     </group>
   );
+}
+
+// ───────── nhìn theo giờ → sương / chỉnh màu / LUT / nền / dải toon ─────────
+function LookApply({ quality, ramp }: { quality: string; ramp: THREE.DataTexture }) {
+  const scene = useThree((s) => s.scene);
+  const season = useFarm((s) => s.season);
+  const seen = useRef({ rev: -1, season: "", quality: "" });
+  useEffect(() => {
+    if (!sceneLook("farm", false)) return;
+    seen.current.rev = -1;
+  }, [season, quality]);
+  useFrame(() => {
+    const o = seen.current;
+    if (o.rev === LOOK.rev && o.season === season && o.quality === quality) return;
+    o.rev = LOOK.rev;
+    o.season = season;
+    o.quality = quality;
+    const L = LOOK.L;
+    // art bible §7: màu sương = màu chân trời của trời
+    setAtmosOverride({ fog: { sun: L.sun, ...L.fog, away: L.sky.hor }, grade: L.grade, lut: quality === "low" ? null : seasonLut(season) });
+    if (scene.background instanceof THREE.Color) scene.background.set(L.sky.hor);
+    else scene.background = new THREE.Color(L.sky.hor);
+    writeRamp(ramp, L.ramp);
+  });
+  useEffect(
+    () => () => {
+      scene.background = null;
+    },
+    [scene],
+  );
+  return null;
 }
 
 // ───────── chế độ quy hoạch: máy quay 2.5D chéo (chạy TRƯỚC Player trong khung: gắn trước Player) ─────────
@@ -137,7 +150,6 @@ function FarmCamRig() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  // vào quy hoạch: bắt đầu từ góc hiện tại (nấc gần nhất với hướng máy quay); ra: về góc thứ ba sau lưng
   useEffect(() => {
     const s = useWorld.getState();
     if (plan) {
@@ -157,7 +169,6 @@ function FarmCamRig() {
   useFrame((_, dt) => {
     if (!FARM.on) return;
     const s = useWorld.getState();
-    // phóng / thu: Player đổi camDist (lăn chuột / chụm hai ngón) → đọc chiều đổi rồi ghi lại khoảng cách của mình
     if (FARM.written > 0 && Math.abs(s.camDist - FARM.written) > 1e-4) FARM.zoom = Math.min(1, Math.max(0, FARM.zoom + (s.camDist > FARM.written ? 0.09 : -0.09)));
     const v = farmView(zoneAt(s.player.x, s.player.z), FARM.zoom, size.width / Math.max(1, size.height));
     const k = Math.min(1, dt * 5);
@@ -174,7 +185,7 @@ function FarmCamRig() {
 }
 
 // ───────── con trỏ ô (khoá lưới 1 m trước mặt nhân vật) ─────────
-/** viền ô: khung vuông 4 dải mỏng nổi trên mặt đất; vàng khi ô có cây, trắng khi ô trống trồng được; quy hoạch: thêm lưới mờ quanh */
+/** viền ô: khung vuông 4 dải mỏng nổi trên mặt đất; vàng khi ô đã xới / có cây, trắng khi ô trống trồng được; quy hoạch: lưới mờ */
 function TileCursor() {
   const plan = useFarm((s) => s.plan);
   const { geo, mat, grid, gmat } = useMemo(() => {
@@ -190,7 +201,6 @@ function TileCursor() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(ring(0.5, 0.07), 3));
     const m = new THREE.MeshBasicMaterial({ color: "#fff6d8", transparent: true, opacity: 0.95, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    // lưới 7 × 7 ô quanh con trỏ (chỉ ở chế độ quy hoạch)
     const G: number[] = [];
     for (let i = -3; i <= 3; i++)
       for (let j = -3; j <= 3; j++) {
@@ -253,13 +263,14 @@ function targetCell(p: THREE.Vector3, yaw: number): { x: number; z: number; tile
   return best ? { x: best.x, z: best.z, tile: true } : null;
 }
 
-// ───────── ánh sáng + bóng ─────────
+// ───────── ánh sáng + bóng (theo giờ) ─────────
 const _t = new THREE.Vector3();
-const SH = { x: 1e9, y: 0, z: 0, n: 0 };
-function FarmLights({ L }: { L: SeasonLook }) {
+const SH = { x: 1e9, y: 0, z: 0, n: 0, rev: -1 };
+function FarmLights() {
   const quality = useWorld((s) => s.quality);
   const gl = useThree((s) => s.gl);
   const sun = useRef<THREE.DirectionalLight>(null);
+  const hemi = useRef<THREE.HemisphereLight>(null);
   const size = quality === "low" ? 0 : quality === "high" ? 2048 : 1024;
   useEffect(() => {
     const prev = gl.shadowMap.enabled;
@@ -269,10 +280,23 @@ function FarmLights({ L }: { L: SeasonLook }) {
       gl.shadowMap.enabled = prev;
     };
   }, [gl, size]);
-  const dir = useMemo(() => new THREE.Vector3(...L.sun).normalize(), [L]);
+  const dir = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   useFrame(() => {
     const d = sun.current;
     if (!d) return;
+    const L = LOOK.L;
+    const relit = SH.rev !== LOOK.rev;
+    if (relit) {
+      SH.rev = LOOK.rev;
+      dir.set(...L.sun).normalize();
+      d.color.set(L.sunCol);
+      d.intensity = L.sunI;
+      if (hemi.current) {
+        hemi.current.color.set(L.hemiSky);
+        hemi.current.groundColor.set(L.hemiGround);
+        hemi.current.intensity = L.hemiI;
+      }
+    }
     const p = useWorld.getState().player;
     // khung bóng theo người chơi, khoá theo texel (bóng không "bò")
     const half = 24;
@@ -281,11 +305,11 @@ function FarmLights({ L }: { L: SeasonLook }) {
     d.target.position.copy(_t);
     d.position.copy(_t).addScaledVector(dir, 50);
     d.target.updateMatrixWorld();
-    // bóng đệm sẵn (như nhà máy): chỉ vẽ lại lượt bóng khi nhân vật dịch chuyển / khung bóng đổi, hoặc 1 lần mỗi 20 khung (cánh cối gió)
+    // bóng đệm: chỉ vẽ lại khi nhân vật dịch chuyển / nắng đổi hướng, hoặc 1 lần mỗi 20 khung (cánh cối gió, cây lay)
     if (size) {
       const moved = Math.abs(p.x - SH.x) + Math.abs(p.z - SH.z) + Math.abs(p.y - SH.y) > 0.01;
       d.shadow.autoUpdate = false;
-      if (moved || ++SH.n >= 20) {
+      if (moved || relit || ++SH.n >= 20) {
         d.shadow.needsUpdate = true;
         SH.n = 0;
         SH.x = p.x;
@@ -296,12 +320,12 @@ function FarmLights({ L }: { L: SeasonLook }) {
   });
   return (
     <>
-      <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemiI]} />
+      <hemisphereLight ref={hemi} args={["#d4e8ff", "#8fbf6a", 1.2]} />
       <directionalLight
         key={size}
         ref={sun}
-        intensity={L.sunI}
-        color={L.sunCol}
+        intensity={2.5}
+        color="#fff1d6"
         castShadow={size > 0}
         shadow-mapSize={[size || 512, size || 512]}
         shadow-bias={-0.0005}
@@ -320,68 +344,13 @@ function FarmLights({ L }: { L: SeasonLook }) {
 }
 
 // ───────── địa hình ─────────
-const TERRAIN_GREEN = new THREE.Color("#7fbf5a");
-function terrainPalette(season: Season): TerrainPalette {
-  return SEASON_LOOK[season].terrain;
-}
-function buildTerrain(step: number, season: Season): THREE.BufferGeometry {
-  const G = SEASON_LOOK[season].ground;
-  const cs: Record<string, THREE.Color> = { grass: TERRAIN_GREEN, path: new THREE.Color(G.path), plaza: new THREE.Color(G.plaza), field: new THREE.Color(G.path), mud: new THREE.Color(G.mud), bed: new THREE.Color(G.bed) };
-  const xs: number[] = [];
-  for (let x = TERRAIN.x0; x <= TERRAIN.x1 + 1e-6; x += x > BOUNDS.x0 - 2 && x < BOUNDS.x1 + 2 ? step : step * 2) xs.push(+x.toFixed(3));
-  const zset = new Set<number>();
-  for (let z = TERRAIN.z0; z <= TERRAIN.z1 + 1e-6; z += z > BOUNDS.z0 - 2 && z < BOUNDS.z1 + 2 ? step : step * 2) zset.add(+z.toFixed(3));
-  // hàng đỉnh đúng mép tường đá (dốc 0,5 m nằm gọn trong lòng tường)
-  for (const w of [W1, W2]) for (const d of [-WALL_HALF, WALL_HALF]) zset.add(+(w + d).toFixed(3));
-  const zs = [...zset].sort((a, b) => a - b);
-  const nx = xs.length;
-  const nz = zs.length;
-  const pos = new Float32Array(nx * nz * 3);
-  const col = new Float32Array(nx * nz * 3);
-  const c = new THREE.Color();
-  for (let j = 0; j < nz; j++)
-    for (let i = 0; i < nx; i++) {
-      const x = xs[i];
-      const z = zs[j];
-      const o = (j * nx + i) * 3;
-      pos[o] = x;
-      pos[o + 1] = farmGround(x, z);
-      pos[o + 2] = z;
-      const sf = surfaceAt(x, z);
-      if (sf === "bed" || sf === "mud" || sf === "field") c.copy(cs[sf]);
-      else {
-        // lối / sân: trộn mềm theo độ "lối" (không răng cưa theo lưới)
-        const pk = Math.max(pathK(x, z), 1 - smooth(0.85, 1.05, ((x - 11.5) / 5.2) ** 2 + ((z - 8.8) / 3.4) ** 2));
-        c.copy(cs.grass).lerp(cs.path, smooth(0.25, 0.75, pk));
-      }
-      // chân tường đá / mép nước sẫm nhẹ (AO giả trong màu đỉnh)
-      const nearWall = Math.min(Math.abs(z - W1 - WALL_HALF), Math.abs(z - W2 - WALL_HALF));
-      if (nearWall < 0.8 && z > W2) c.multiplyScalar(0.82 + 0.18 * (nearWall / 0.8));
-      if (waterAt(x, z) !== null) c.multiplyScalar(0.8);
-      col.set([c.r, c.g, c.b], o);
-    }
-  const idx: number[] = [];
-  for (let j = 0; j < nz - 1; j++)
-    for (let i = 0; i < nx - 1; i++) {
-      const a = j * nx + i;
-      idx.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
-    }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  return g;
-}
-function Terrain({ season }: { season: Season }) {
+function Terrain({ ramp }: { ramp: THREE.Texture }) {
   const quality = useWorld((s) => s.quality);
+  const season = useFarm((s) => s.season);
   const t = useMemo(() => {
-    const geo = buildTerrain(quality === "low" ? 1 : 0.5, season);
-    const mat = paintTerrain(new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: farmRamp(SEASON_LOOK[season]) }), terrainPalette(season), { greenCliffs: true });
-    mat.userData.noRich = true;
-    return { geo, mat };
-  }, [quality, season]);
+    const L = SEASON_LOOK[season];
+    return { geo: buildTerrain(quality === "low" ? 1 : 0.5, L), mat: terrainMaterial(L, ramp) };
+  }, [quality, season, ramp]);
   useEffect(
     () => () => {
       t.geo.dispose();
@@ -392,92 +361,60 @@ function Terrain({ season }: { season: Season }) {
   return <mesh name="perf:terrain" geometry={t.geo} material={t.mat} receiveShadow />;
 }
 
-// ───────── đất ruộng đã xới (một mặt phẳng phủ lòng ruộng rào: nâu ấm + rãnh luống, không bị địa hình vẽ thành cát) ─────────
-function FieldSoil() {
-  const { geo, mat } = useMemo(() => {
-    const f = FIELD;
-    const g = new THREE.PlaneGeometry(f.x1 - f.x0 - 0.5, f.z1 - f.z0 - 0.5, 1, 1).rotateX(-Math.PI / 2);
-    g.translate((f.x0 + f.x1) / 2, farmGround((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2) + 0.012, (f.z0 + f.z1) / 2);
-    const m = new THREE.MeshToonMaterial({ color: "#ffffff", gradientMap: farmRamp(SEASON_LOOK.spring) });
-    m.onBeforeCompile = (sh) => {
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSW;")
-        .replace("#include <project_vertex>", "#include <project_vertex>\nvSW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vSW;").replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        float fur = 0.5 + 0.5 * sin(vSW.z * 6.2832 * 2.0);
-        float n = fract(sin(dot(floor(vSW.xz * 9.0), vec2(12.9898, 78.233))) * 43758.5453);
-        vec3 soil = mix(${"vec3(0.33, 0.19, 0.11)"}, ${"vec3(0.45, 0.28, 0.16)"}, smoothstep(0.3, 0.7, fur));
-        diffuseColor.rgb = soil * (0.94 + 0.1 * n);`,
-      );
-    };
-    m.userData.noRich = true;
-    return { geo: g, mat: m };
-  }, []);
-  useEffect(
-    () => () => {
-      geo.dispose();
-      mat.dispose();
-    },
-    [geo, mat],
-  );
-  return <mesh name="perf:soil" geometry={geo} material={mat} receiveShadow />;
-}
-
-// ───────── cỏ (một lệnh vẽ, cùng bảng màu đất) ─────────
-const grassCache = new Map<string, Float32Array>();
-function FarmGrass({ L }: { L: SeasonLook }) {
-  const blades = useMemo(() => {
-    const k = "b";
-    let b = grassCache.get(k);
-    if (!b)
-      grassCache.set(
-        k,
-        (b = seedField({
-          count: 30000,
-          x0: BOUNDS.x0 - 4,
-          x1: BOUNDS.x1 + 4,
-          z0: BOUNDS.z0 - 3,
-          z1: BOUNDS.z1 + 4,
-          seed: 23,
-          height: 1.25,
-          ground: (x, z) => {
-            if (surfaceAt(x, z) !== "grass" || waterAt(x, z) !== null) return null;
-            // không mọc trong lòng tường / dưới bậc / trong nhà
-            for (const w of [W1, W2]) if (Math.abs(z - w) < WALL_HALF + 0.05) return null;
-            if (farmBlocked(x, z) && x > BOUNDS.x0 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1) return null;
-            return farmGround(x, z);
-          },
-        })),
-      );
-    return b;
-  }, []);
-  const sun = useMemo(() => new THREE.Vector3(...L.sun).normalize(), [L]);
-  return <FieldGrass blades={blades} palette={L.terrain} sun={sun} sunCol={L.sunCol} amb={L.hemiSky} fadeNear={20} fadeFar={34} />;
-}
-
 // ───────── công trình + cây + đạo cụ + luống (gộp theo ô) ─────────
 /** chi tiết nhỏ: lưới riêng mỗi ô, tắt khi xa (LOD rẻ nhất: bớt tam giác + lượt vẽ ở góc nhìn xa) */
 const DETAIL = new Set(["fk_flowers", "fk_rock_b", "fk_lily", "fk_basket", "fk_fence", "fk_post", "fk_bush"]);
 const DETAIL_FAR = 42;
 /** không đổ bóng (vẫn nhận bóng) */
 const NO_SHADOW = new Set(["fk_wall", "fk_rice", "fk_rock_a", "fk_stairs", "fk_bridge", "fk_tree_cone"]);
-function KitScene({ quality }: { quality: string }) {
+/** cây trên đồi (ngoài vùng chơi, luôn xa máy quay ≥ 20 m) dùng LOD1 có sẵn trong bộ kit */
+const LOD1: Record<string, string> = { fk_tree_round: "fk_tree_round_l1", fk_tree_sakura: "fk_tree_sakura_l1" };
+
+/** luống: vật liệu HAI MẶT (lá cây trồng một mặt) + đất sẫm dần theo ẩm (aWet: ẩm, lúc tưới, loại ô) */
+function bedToon(ramp: THREE.Texture) {
+  const m = farmToon(ramp, true);
+  m.side = THREE.DoubleSide;
+  const prev = m.onBeforeCompile;
+  const U = { uNow: { value: 0 } };
+  m.onBeforeCompile = (sh, r) => {
+    prev.call(m, sh, r);
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aWet; varying vec3 vWet;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvWet = aWet;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vWet; uniform float uNow;").replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+{
+  // đất ẩm sẫm dần ~0,9 s sau khi tưới, nhạt dần theo độ ẩm còn lại; ô bón phân ủ lấm tấm vụn sáng
+  float plot = step(0.5, vWet.z);
+  float wk = plot * smoothstep(0.0, 0.3, vWet.x) * (0.55 + 0.45 * vWet.x) * smoothstep(vWet.y, vWet.y + 0.9, uNow);
+  diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.57, 0.86), wk);
+  if (vWet.z > 1.5) diffuseColor.rgb *= 0.9;
+}`,
+    );
+  };
+  m.customProgramCacheKey = () => "farm-bed-v1";
+  m.userData.bedU = U;
+  return m;
+}
+
+function KitScene({ quality, ramp }: { quality: string; ramp: THREE.Texture }) {
   const gltf = useGLTF(FARM_KIT_GLB());
-  const season = useFarm((s) => s.season);
   const tiles = useFarm((s) => s.tiles);
+  const animTick = useFarm((s) => s.animTick);
   const kit = useMemo<Kit>(() => extractKit(gltf.scene), [gltf]);
-  const ramp = useMemo(() => farmRamp(SEASON_LOOK[season]), [season]);
-  const mats = useMemo(() => ({ toon: farmToon(ramp), still: farmToon(ramp, false), glow: farmGlow() }), [ramp]);
+  useEffect(() => {
+    KIT_REF.kit = kit;
+    return () => {
+      KIT_REF.kit = null;
+    };
+  }, [kit]);
+  const mats = useMemo(() => ({ toon: farmToon(ramp), still: farmToon(ramp, false), glow: farmGlow(), bed: bedToon(ramp) }), [ramp]);
   const shadows = quality !== "low";
   const cells = useMemo(() => {
+    const inPlay = (x: number, z: number) => x > BOUNDS.x0 - 2 && x < BOUNDS.x1 + 2 && z > BOUNDS.z0 - 2 && z < BOUNDS.z1 + 2;
     const places: Placed[] = farmPlaces()
       .filter((p) => quality !== "low" || p.m !== "fk_rice" || Math.round(p.x * 3 + p.z * 7) % 2 === 0)
-      .map((p) => ({ m: p.m, x: p.x, z: p.z, y: p.y ?? farmGround(p.x, p.z) - (p.m.startsWith("fk_tree") || p.m === "fk_bamboo" ? 0.06 : 0), r: p.r, s: p.s }));
-    // LOD: chi tiết nhỏ (hoa, đá nhỏ, giỏ, súng, rào) tách lưới riêng theo ô, tắt khi xa máy quay > DETAIL_FAR
-    // mỗi ô 24 m: lưới đổ bóng (công trình, cây) · lưới KHÔNG đổ bóng (tường, mạ, đá, bậc — bóng của chúng gần như rơi lên chính
-    // chúng, bỏ khỏi lượt bóng tiết kiệm ~40 % tam giác lượt bóng) · chi tiết nhỏ (tắt khi xa) · đèn lồng
+      .map((p) => ({ m: LOD1[p.m] && !inPlay(p.x, p.z) && kit.has(LOD1[p.m]) ? LOD1[p.m] : p.m, x: p.x, z: p.z, y: p.y ?? farmGround(p.x, p.z) - (p.m.startsWith("fk_tree") || p.m === "fk_bamboo" ? 0.06 : 0), r: p.r, s: p.s }));
     return byCell(places, 24).map((list) => {
       const det = list.filter((p) => DETAIL.has(p.m));
       const flat = list.filter((p) => !DETAIL.has(p.m) && NO_SHADOW.has(p.m));
@@ -487,7 +424,7 @@ function KitScene({ quality }: { quality: string }) {
       return { paint: mergePlaced(kit, main, false), flat: mergePlaced(kit, flat, false), glow: mergePlaced(kit, list, true), detail: mergePlaced(kit, det, false), cx, cz };
     });
   }, [kit, quality]);
-  const bed = useMemo(() => buildBed(kit, tiles), [kit, tiles]);
+  const bed = useMemo(() => buildBed(kit, tiles), [kit, tiles, animTick]); // eslint-disable-line react-hooks/exhaustive-deps
   const rotor = useMemo(() => mergePlaced(kit, [{ m: "fk_windmill_rotor", x: 0, y: 0, z: 0 }], false), [kit]);
   useEffect(
     () => () => {
@@ -500,10 +437,17 @@ function KitScene({ quality }: { quality: string }) {
     },
     [cells],
   );
-  useEffect(() => () => bed?.dispose(), [bed]);
+  useEffect(
+    () => () => {
+      bed.plots?.dispose();
+      bed.crops?.dispose();
+    },
+    [bed],
+  );
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   const rot = useRef<THREE.Mesh>(null);
   const dets = useRef<(THREE.Mesh | null)[]>([]);
+  const glowRev = useRef(-1);
   useFrame(({ camera }, dt) => {
     if (rot.current) rot.current.rotation.z -= dt * 0.55;
     const far = quality === "low" ? DETAIL_FAR * 0.7 : DETAIL_FAR;
@@ -511,6 +455,11 @@ function KitScene({ quality }: { quality: string }) {
       const m = dets.current[i];
       if (m) m.visible = Math.hypot(camera.position.x - c.cx, camera.position.z - c.cz) < far;
     });
+    (mats.bed.userData.bedU as { uNow: { value: number } }).uNow.value = performance.now() / 1000;
+    if (glowRev.current !== LOOK.rev) {
+      glowRev.current = LOOK.rev;
+      glowLevel(mats.glow, LOOK.L.glow);
+    }
   });
   const wy = farmGround(WINDMILL.x, WINDMILL.z);
   return (
@@ -523,62 +472,71 @@ function KitScene({ quality }: { quality: string }) {
           {c.detail && <mesh ref={(m) => void (dets.current[i] = m)} geometry={c.detail} material={mats.toon} receiveShadow={shadows} />}
         </group>
       ))}
-      {bed && <mesh name="perf:bed" geometry={bed} material={mats.toon} castShadow={quality === "high"} receiveShadow={shadows} />}
+      {bed.plots && <mesh name="perf:bed" geometry={bed.plots} material={mats.bed} receiveShadow={shadows} />}
+      {bed.crops && <mesh name="perf:crops" geometry={bed.crops} material={mats.bed} castShadow={quality === "high"} receiveShadow={shadows} />}
       {rotor && <mesh ref={rot} geometry={rotor} material={mats.still} position={[WINDMILL.x + ROTOR_HUB[0], wy + ROTOR_HUB[1], WINDMILL.z + ROTOR_HUB[2]]} castShadow={shadows} />}
+      <FarmFxLayer bedMat={mats.bed} />
     </group>
   );
 }
 
-/** luống: ô đất (khô / ẩm) + cây theo trạng thái — dựng lại khi danh sách ô đổi (F1: cây lớn / héo / chết thật) */
-function buildBed(kit: Kit, tiles: CropTile[]): THREE.BufferGeometry | null {
-  const items: Placed[] = [];
+/** luống: ô đất (ẩm → shader sẫm dần) + cây theo giai đoạn; bỏ qua ô đang diễn hoạt cảnh (lớp FX vẽ riêng) */
+function buildBed(kit: Kit, tiles: CropTile[]): { plots: THREE.BufferGeometry | null; crops: THREE.BufferGeometry | null } {
+  const plots: Placed[] = [];
+  const crops: Placed[] = [];
+  const wet: number[] = [];
   for (const t of tiles) {
     const y = farmGround(t.x, t.z);
-    items.push({ m: t.wet ? "fk_plot_wet" : "fk_plot", x: t.x, y, z: t.z });
-    items.push({ m: `cr_${t.crop}_${t.state}`, x: t.x, y: y + PLOT_TOP, z: t.z, r: ((t.x * 13.7 + t.z * 7.1) % 6.28) * (t.crop === "tomato" ? 0.15 : 1) });
+    plots.push({ m: "fk_plot", x: t.x, y, z: t.z });
+    const k = cellKey(t.x, t.z);
+    wet.push(t.moist ?? (t.wet ? 1 : 0), WET_AT.get(k) ?? 0, t.fert ? 2 : 1);
+    if (t.crop && t.state && !ANIM.has(k)) crops.push({ m: `cr_${t.crop}_${t.state}`, x: t.x, y: y + PLOT_TOP, z: t.z, r: cropYaw(t.x, t.z, t.crop) });
   }
-  return mergePlaced(kit, items, false);
+  const pg = mergePlaced(kit, plots, false);
+  if (pg) {
+    const n = pg.getAttribute("position").count;
+    const per = n / Math.max(1, plots.length);
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const j = Math.floor(i / per) * 3;
+      a[i * 3] = wet[j];
+      a[i * 3 + 1] = wet[j + 1];
+      a[i * 3 + 2] = wet[j + 2];
+    }
+    pg.setAttribute("aWet", new THREE.BufferAttribute(a, 3));
+  }
+  return { plots: pg, crops: mergePlaced(kit, crops, false) };
 }
 
 // ───────── tương tác ─────────
-function nearestTile(): CropTile | null {
-  const c = useFarm.getState().cell;
-  if (!c?.tile) return null;
-  return useFarm.getState().tiles.find((t) => Math.abs(t.x - c.x) < 0.01 && Math.abs(t.z - c.z) < 0.01) ?? null;
-}
-function tileLabel(t: CropTile, vi: boolean) {
-  const name = CROP_NAMES[t.crop][vi ? "vi" : "en"];
-  const st = STATE_NAMES[t.state][vi ? "vi" : "en"];
-  const tip =
-    t.state === "wilt"
-      ? vi
-        ? " — tưới ngay để cứu"
-        : " — water now to save it"
-      : t.state === "dead"
-        ? vi
-          ? " — nhổ đi ủ phân"
-          : " — pull it up for compost"
-        : t.state === "5"
-          ? vi
-            ? " — thu hoạch được"
-            : " — ready to harvest"
-          : "";
-  return `${name} · ${st}${tip}`;
-}
-function inspectNearest() {
-  const t = nearestTile();
-  if (!t) return;
-  const vi = useWorld.getState().lang === "vi";
-  const at = performance.now();
-  useFarm.setState({ hint: { text: tileLabel(t, vi), at } });
-  window.setTimeout(() => useFarm.getState().hint?.at === at && useFarm.setState({ hint: null }), 4000);
+function shortWhy(why: string | null, vi: boolean): string {
+  const M: Record<string, [string, string]> = {
+    stamina: ["hết sức", "no energy"],
+    "empty-can": ["bình cạn", "can empty"],
+    "no-seed": ["hết hạt", "no seeds"],
+    tilled: ["đã xới", "tilled"],
+    planted: ["đã có cây", "planted"],
+    untilled: ["chưa xới", "untilled"],
+    "not-ready": ["chưa chín", "not ripe"],
+    "full-can": ["bình đầy", "can full"],
+    "no-compost": ["chưa có phân", "no compost"],
+    "wilted-wait": ["cần tưới", "needs water"],
+  };
+  const m = why ? M[why] : null;
+  return m ? m[vi ? 0 : 1] : "";
 }
 function farmNearby(p: THREE.Vector3): Nearby | null {
   const vi = useWorld.getState().lang === "vi";
   if (Math.hypot(p.x - GATE.x, p.z - (GATE.z + 0.6)) < 2.2) return { kind: "portal", id: "hub", label: vi ? "Về Quảng trường" : "Back to the Plaza" };
-  const t = nearestTile();
-  if (t) return { kind: "action", id: "farm:inspect", label: tileLabel(t, vi) };
-  return null;
+  if (Math.hypot(p.x - SLEEP_AT.x, p.z - SLEEP_AT.z) < 1.9) return { kind: "action", id: "farm:sleep", label: vi ? "Vào nhà ngủ" : "Go to bed" };
+  if (Math.hypot(p.x - SHOP_AT.x, p.z - SHOP_AT.z) < 2.2) return { kind: "action", id: "farm:shop", label: vi ? "Sạp Cô Lam · mua bán" : "Lam's stall · trade" };
+  if (Math.hypot(p.x - SHIP_AT.x, p.z - SHIP_AT.z) < 1.5) return { kind: "action", id: "farm:shop", label: vi ? "Thùng giao hàng · bán" : "Shipping box · sell" };
+  // tác vụ trên ô: điện thoại dùng nút lớn riêng (không trùng gợi ý)
+  if (COARSE()) return null;
+  const f = planFor();
+  if (!f) return null;
+  const why = f.plan.ok ? "" : shortWhy(f.plan.why, vi);
+  return { kind: "action", id: "farm:use", label: actionLabel(f.plan, vi) + (why ? ` · ${why}` : "") };
 }
 
 export { SPAWN as FARM_SPAWN };
