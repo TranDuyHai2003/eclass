@@ -67,7 +67,11 @@ function ghostFam(tool: string): RFamKey | null {
   return famOf({ id: -1, kind: c.kind, dir: 0, x: 0, y: 0, entry: 0, p0: c.p0 ?? 0, p1: c.p1 ?? 0, seg: -1, locked: false } as MirrorEnt);
 }
 import { GRAIN_K, factoryModels, loadFactoryModels, modelU, setIsland } from "./factoryModels";
-import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, specOf, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
+import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, specOf, stars2, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
+// Lượt Vui: juice sản xuất, cinematic hoàn thành màn, sản lượng tổng / mốc (factoryJuice.ts · factoryCine.ts · factoryEvents.ts)
+import { CINE_BOOST_MAX, cineActive, cineBoost, cineStep, endCine, startCine, type CineFx } from "./factoryCine";
+import { noteTools, resetSinkCounters, useFactoryOutput } from "./factoryEvents";
+import { FactoryLife } from "./FactoryLife";
 
 export { famOf };
 /** họ A1d chỉ có mẫu Blender (không hình thủ tục) */
@@ -84,6 +88,10 @@ const wz = (gy: number) => gy - live.H / 2;
 
 /** hướng xây → góc quay quanh trục y (hình dựng hướng +x) */
 const yawOf = (d: number) => (-d * Math.PI) / 2;
+
+/** cầu nối hiệu ứng cho cinematic (Batches đăng ký khi FactoryRender sẵn sàng) */
+const juiceFx: { fx: CineFx | null } = { fx: null };
+export const juiceBusy = () => cineActive();
 
 /** trạng thái con trỏ xây (đọc trong useFrame) */
 export const cursor = {
@@ -140,6 +148,8 @@ export function FactoryScene() {
       <CameraRig />
       {/* sau CameraRig: cắt khung nhìn theo vị trí máy quay của CHÍNH khung này */}
       <Batches />
+      {/* Lượt Vui: thế giới sống — drone chở hàng giữa các bến, chim biển (FactoryLife.tsx) */}
+      <FactoryLife />
       {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
       <FactoryOverlays />
       <SandboxLayer />
@@ -665,14 +675,50 @@ function Batches() {
   const statsAt = useFactory((s) => s.statsAt);
   const quality = useWorld((s) => s.quality);
   useEffect(() => r.setShadows((SHADOW_MAP[quality] ?? 0) > 0), [quality, r]);
+  useEffect(() => void (r.quality = quality === "low" ? "low" : quality === "high" ? "high" : "mid"), [quality, r]);
   useLayoutEffect(() => r.setLayout(), [rev, r]);
   useLayoutEffect(() => r.setColors(overlay), [overlay, statsAt, r]);
+  // Lượt Vui: nạp màn → quên bến đã "thông" + công cụ lần đầu gặp; màn ĐẠT → cinematic (camera lướt tuyến, pháo sáng, sao)
+  const level = useFactory((s) => s.level);
+  useEffect(() => {
+    r.resetSession();
+    resetSinkCounters();
+    const tools = (specOf(level) as { tools?: string[] } | undefined)?.tools;
+    if (tools?.length) noteTools(level, tools);
+    endCine(cam, true);
+  }, [level, r]);
+  useEffect(() => {
+    juiceFx.fx = {
+      lines: () => r.sinkLines(),
+      cellPos: (x, y, h) => r.cellPos(x, y, h),
+      wave: (cells, dur, col, delay) => r.wave(cells, dur, col as THREE.Color, delay),
+      firework: (x, y, z, hue, delay) => r.firework(x, y, z, hue, delay),
+      star: (x, y, z, delay) => r.star(x, y, z, delay),
+      gold: new THREE.Color("#ffd84a"),
+    };
+    const off = useFactory.subscribe((s, p) => {
+      if (s.phase !== "result" || p.phase === "result") return;
+      const pass = s.result ? s.result.v.pass : !!(s.res2 && s.res2.mode === "main" && s.res2.j?.pass);
+      if (!pass || !juiceFx.fx) return;
+      const stars = s.result ? s.result.stars : stars2(s.progress[s.level]);
+      startCine(juiceFx.fx, cam, live.W, live.H, stars, s.level, fxReducedMotion());
+    });
+    return () => {
+      off();
+      juiceFx.fx = null;
+      endCine(cam, true);
+    };
+  }, [r]);
+  // đồng hồ hoạt ảnh: chạy nhanh hơn khi cinematic "tăng tốc" (≤ ×2,2 → nhấp nháy đèn tắc vẫn ≤ 2,2 Hz)
+  const animT = useRef(0);
   useFrame((st, dt) => {
     // vạch chữ V cuộn theo đồng hồ mô phỏng (đứng khi tạm dừng / đang chuyển cảnh)
     const f = live.frame;
     const sp = f && !transitBusy() ? f.speed : 0;
-    beltClock.value = (beltClock.value + dt * Math.min(sp, 12)) % 1000;
-    r.update(camera as THREE.PerspectiveCamera, size.height, st.clock.elapsedTime, fxReducedMotion(), st.gl.getPixelRatio());
+    const boost = 1 + (CINE_BOOST_MAX - 1) * cineBoost();
+    beltClock.value = (beltClock.value + dt * Math.min(sp, 12) * boost) % 1000;
+    animT.current += Math.min(dt, 0.1) * boost;
+    r.update(camera as THREE.PerspectiveCamera, size.height, animT.current, fxReducedMotion(), st.gl.getPixelRatio());
   });
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
@@ -707,6 +753,17 @@ function Batches() {
         loadLevel(id);
         setTimeout(() => issue(L.refs[i]?.layout ?? []), 400);
         return L.refs.map((r) => r.id);
+      },
+      /** Lượt Vui: thử hiệu ứng — "fire" pháo ở tâm, "cine" chạy cinematic (3 sao), "online" mạch thông bến đầu tiên */
+      juice: (what: string) => {
+        const fx = juiceFx.fx;
+        if (!fx) return false;
+        if (what === "fire") {
+          const [x, y, z] = fx.cellPos(Math.floor(live.W / 2), Math.floor(live.H / 2), 2.5);
+          r.celebrate(x, y, z, 3, 0);
+        } else if (what === "cine") startCine(fx, cam, live.W, live.H, 3, useFactory.getState().level, fxReducedMotion());
+        else if (what === "online") r.forgetOnline();
+        return { pool: r.jp.busy };
       },
       /** thử tải lớn: k × bố cục thử tải mặc định (k = 4 → ~28 k thực thể; 16 → ~110 k) */
       stress: (k = 4) => loadLevel("stress", { prod: Math.round(250 * k), haul: Math.round(40 * k), cols: Math.round(6 * Math.sqrt(k)) }),
@@ -996,8 +1053,10 @@ function CameraRig() {
     }
   }, [rev, size.width, size.height]);
   useFrame((_, dt) => {
+    // Lượt Vui: cinematic hoàn thành màn điều khiển máy quay (người chơi chạm / bấm = bỏ qua)
+    const cine = cineStep(dt, juiceFx.fx, cam);
     // phím / cần trái: di chuyển tâm nhìn theo hướng màn hình
-    const inp = useWorld.getState().input;
+    const inp = cine ? { x: 0, y: 0 } : useWorld.getState().input;
     // đang kéo một nét xây / gỡ: máy quay đứng yên (không trượt dưới tay)
     const stroke = cursor.pressing && (!!cursor.path || !!cursor.removing);
     if ((inp.x || inp.y) && !transitBusy() && !stroke) {
@@ -1376,6 +1435,8 @@ function DevHooks() {
       return [Math.round(((v.x + 1) / 2) * size.width), Math.round(((1 - v.y) / 2) * size.height)];
     };
     w.__factoryCam = cam;
+    /** Lượt Vui: sản lượng tổng / mốc / công cụ đã gặp */
+    w.__factoryOut = () => ({ ...useFactoryOutput.getState() });
     /** so trước / sau A1: tắt LUT 3D (về chỉnh tham số) · bật lại */
     w.__factoryLut = (on: boolean) => useLookDev.setState({ lut: on });
     w.__factoryAo = (on: boolean) => useLookDev.setState({ ao: on });
