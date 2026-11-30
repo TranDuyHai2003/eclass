@@ -62,6 +62,9 @@ import { BazaarUi } from "./scene/bazaar/BazaarUi";
 import { SPAWN as BAZAAR_SPAWN } from "@/lib/world/bazaarWorld";
 import { FactoryScene } from "./factory/FactoryScene";
 import { FactoryUi } from "./factory/FactoryUi";
+import { FarmScene } from "./scene/farm/FarmScene";
+import { FarmUi } from "./scene/farm/FarmUi";
+import { SPAWN as FARM_SPAWN } from "@/lib/world/farm/farmLayout";
 // giai đoạn 1 — co-op / AOI / bản thiết kế: lớp cảnh riêng (khung nhìn cho Worker, con trỏ bạn cùng phòng, bóng ma chờ, chọn / dán)
 import { usePdx } from "./scene/paradoxData";
 import { penroseEye } from "./scene/ParadoxVoidFx";
@@ -261,7 +264,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
   function arrive(next: SceneId) {
     // từ Thư khố về: đứng trước cửa hầm ở mép đông sân, quay lưng vào cửa
     const fromArchive = next === "impossible" && useWorld.getState().scene === "archive";
-    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : next === "factory" ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
+    const spawn = next === "archive" ? new THREE.Vector3(ARCHIVE_SPAWN.x, 0, ARCHIVE_SPAWN.z) : fromArchive ? new THREE.Vector3(ARCHIVE_GATE.x - 0.6, 0, ARCHIVE_GATE.z) : next === "expanse" ? new THREE.Vector3(0, 0, 0) : next === "impossible" ? new THREE.Vector3(0, 0, 7) : next === "siren" ? new THREE.Vector3(0, 0, 10) : next === "babel" ? new THREE.Vector3(1.2, 0, 2.7) : next === "paradox" ? new THREE.Vector3(0, 0, 6.5) : next === "study" ? new THREE.Vector3(STUDY_SPAWN.x, 0, STUDY_SPAWN.z) : next === "torus" ? new THREE.Vector3(TORUS_SPAWN.x, 0.6, TORUS_SPAWN.z) : next === "coast" ? new THREE.Vector3(COAST_SPAWN.x, 1.3, COAST_SPAWN.z) : next === "bazaar" ? new THREE.Vector3(BAZAAR_SPAWN.x, 0, BAZAAR_SPAWN.z) : next === "factory" ? new THREE.Vector3(0, 0, 0) : next === "farm" ? new THREE.Vector3(FARM_SPAWN.x, 0, FARM_SPAWN.z) : new THREE.Vector3(HUB_SPAWN.x, 0, HUB_SPAWN.z);
     // Babel: quay về phía Thủ thư (tây) — máy quay phía sau thấy cả lan can giếng và giá sách
     const yaw = next === "expanse" ? Math.atan2(6, -10) : next === "babel" ? -Math.PI / 2 - 0.35 : fromArchive ? -Math.PI / 2 : Math.PI;
     useWorld.setState({ scene: next, overlay: null, challengeCubic: null, anchors: [], input: { x: 0, y: 0, run: false }, player: spawn, playerYaw: yaw, camYaw: yaw + Math.PI, camPitch: next === "babel" ? 0.18 : next === "archive" ? 0.12 : 0.28, camDist: next === "babel" ? 3.4 : next === "study" ? 3.6 : next === "archive" ? 3.4 : 4.6 });
@@ -483,13 +486,13 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           {/* giới hạn FPS · chụp PNG · bảng hiệu năng (ui/RenderTools.tsx) */}
           <RenderTools />
           <Suspense fallback={null}>
-            {scene !== "babel" && scene !== "paradox" && scene !== "impossible" && scene !== "hub" && scene !== "siren" && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "expanse" && scene !== "archive" && scene !== "factory" && <Sky panorama={worldAsset("art/sky_panorama.webp")} />}
+            {scene !== "babel" && scene !== "paradox" && scene !== "impossible" && scene !== "hub" && scene !== "siren" && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "expanse" && scene !== "archive" && scene !== "factory" && scene !== "farm" && <Sky panorama={worldAsset("art/sky_panorama.webp")} />}
             {process.env.NODE_ENV !== "production" && <PerfProbe />}
             {/* tán lá kiểu Genshin ở Quảng trường: mặt nạ để viền mực không vẽ bên trong tán */}
             {scene === "hub" && <InkMask />}
             {/* Bất Khả siêu thực tự đặt đèn (một mặt trời) — đèn chung thêm mặt trời thứ hai lệch hướng làm khối phẳng lỳ */}
-            {!(scene === "impossible" && pdxReal) && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "archive" && scene !== "factory" && <Lights fog={scene === "valley" || scene === "siren"} sun={scene === "hub" ? HUB_SUN_POS : undefined} warm={scene === "hub"} />}
-            {scene === "hub" ? <Hub /> : scene === "valley" ? <Valley /> : scene === "expanse" ? <Expanse /> : scene === "siren" ? <Siren /> : scene === "babel" ? <Babel /> : scene === "paradox" ? <ParadoxHall /> : scene === "study" ? <Study /> : scene === "vault" ? <Vault /> : scene === "torus" ? <Torus /> : scene === "coast" ? <Coast /> : scene === "bazaar" ? <Bazaar /> : scene === "archive" ? <Archive /> : scene === "factory" ? <FactoryScene /> : <Impossible />}
+            {!(scene === "impossible" && pdxReal) && scene !== "study" && scene !== "vault" && scene !== "torus" && scene !== "bazaar" && scene !== "coast" && scene !== "archive" && scene !== "factory" && scene !== "farm" && <Lights fog={scene === "valley" || scene === "siren"} sun={scene === "hub" ? HUB_SUN_POS : undefined} warm={scene === "hub"} />}
+            {scene === "hub" ? <Hub /> : scene === "valley" ? <Valley /> : scene === "expanse" ? <Expanse /> : scene === "siren" ? <Siren /> : scene === "babel" ? <Babel /> : scene === "paradox" ? <ParadoxHall /> : scene === "study" ? <Study /> : scene === "vault" ? <Vault /> : scene === "torus" ? <Torus /> : scene === "coast" ? <Coast /> : scene === "bazaar" ? <Bazaar /> : scene === "archive" ? <Archive /> : scene === "factory" ? <FactoryScene /> : scene === "farm" ? <FarmScene /> : <Impossible />}
             {scene === "hub" && overlay === "battle" && <BattleCircle />}
             <PlayerShield />
             {/* khiên phép (vẽ vòng tròn): bong bóng hiện suốt thời gian hiệu lực, mọi cảnh */}
@@ -520,7 +523,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
               {/* thấu kính hố đen / nhoè khi qua lỗ sâu (tự thoát sớm khi không dùng) */}
               <Lensing />
               {/* máy yếu: hoạt hình = 1 lượt viền mực; siêu thực = không viền, chỉ sương độ cao (1 lần đọc depth) */}
-              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={1.6} far={inkFar} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} /> : <></>}
+              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={1.6} far={inkFar} tone={scene === "hub" || scene === "farm" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : scene === "farm" ? 0.8 : 1} dedither={scene === "hub"} /> : <></>}
               {/* Quảng trường: sương độ cao + phối cảnh khí quyển + chỉnh màu (cùng EffectPass, 0 lệnh vẽ) */}
               {/* luôn gắn (tắt bằng uniform ngoài Quảng trường) — bộ hiệu ứng không đổi khi đổi cảnh → không dựng lại / biên dịch lại chuỗi hậu kỳ */}
               <HubAtmos on={scene === "hub"} />
@@ -544,7 +547,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
               <Lensing />
               {/* hoạt hình: viền mực; siêu thực (kiểu Endfield): KHÔNG viền, thay bằng sương theo độ cao (tách sân / đảo / trời) */}
               {/* Quảng trường kiểu Genshin: nét MÀU (sắc tối của chính bề mặt) thay nét gần đen trên cỏ / đèn / tán */}
-              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={quality === "high" ? 2.4 : 2} far={inkFar} tone={scene === "hub" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : 1} dedither={scene === "hub"} /> : <></>}
+              {pdxReal ? scene === "impossible" ? <HeightFog /> : <></> : gfx.ink ? <Ink width={quality === "high" ? 2.4 : 2} far={inkFar} tone={scene === "hub" || scene === "farm" ? 0.5 : 0.16} strength={scene === "hub" ? 0.85 : scene === "farm" ? 0.8 : 1} dedither={scene === "hub"} /> : <></>}
               {/* luôn gắn (tắt bằng uniform ngoài Quảng trường) — bộ hiệu ứng không đổi khi đổi cảnh → không dựng lại / biên dịch lại chuỗi hậu kỳ */}
               <HubAtmos on={scene === "hub"} />
               {/* các map khác: sương độ cao + phối cảnh khí quyển + chỉnh màu riêng (fx/sceneLook.ts, cùng EffectPass) */}
@@ -593,6 +596,7 @@ export function WorldClient({ initialState, api: rawApi, readOnly = false, defau
           {scene === "coast" && <CoastUi />}
           {scene === "bazaar" && <BazaarUi />}
           {scene === "factory" && <FactoryUi onExit={() => go("hub")} />}
+          {scene === "farm" && <FarmUi />}
         </UiGuard>
         {/* bảng phủ: lỗi → đóng bảng (không sập cả màn chơi); mở lại = thử lại */}
         <UiGuard name="overlay" resetKey={overlay} onError={() => useWorld.setState({ overlay: null, battleKc: null })}>
