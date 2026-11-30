@@ -94,7 +94,7 @@ import {
   type MirrorEnt,
   type Tool,
 } from "./factoryState";
-import { qolToast } from "../ui/notes";
+import { qolToast, useNotes } from "../ui/notes";
 import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
 import { GlassOpenButton, SciencePanels, ScienceButton } from "./science/ScienceHud";
@@ -122,6 +122,7 @@ import { CountUp, PopStars, useCine } from "./ui/juice";
 import { CineStrip, MilestoneBanner, OutputCounter, UnlockCard, useUnlockGlow } from "./ui/FunHud";
 import { emitFactoryEvent, useFactoryOutput } from "./factoryEvents";
 import { tileCenter } from "./ui/anchor";
+import { encodeReport, makeReport } from "@/lib/world/factory/teacher";
 import "./ui/gameui.css";
 import "./ui/ui2.css";
 
@@ -330,7 +331,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   // DEV: móc cho script kiểm thử trình duyệt
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach, sci: useSci, useSandbox, emit: emitFactoryEvent, out: useFactoryOutput, specOf, ORDER, WORLD_ID, setLang: (l: Lang) => useWorld.setState({ lang: l }) };
+    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach, sci: useSci, useSandbox, emit: emitFactoryEvent, out: useFactoryOutput, specOf, ORDER, WORLD_ID, setLang: (l: Lang) => useWorld.setState({ lang: l }), tileCenter, toast: qolToast, notes: useNotes, teacher: { makeReport, encodeReport } };
   }, []);
 
   const pickTool = useCallback(

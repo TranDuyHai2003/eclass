@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Dò chữ / khung TRÀN VIỀN của giao diện game (dùng lại được cho mọi map) — Chrome headless qua CDP.
+ * Dò chữ / khung TRÀN VIỀN và CHỒNG LẤN của giao diện game (dùng lại được cho mọi map) — Chrome headless qua CDP.
  *
  * Mỗi (ngôn ngữ × khổ màn × trạng thái): duyệt DOM trong vùng gốc (--root), báo:
  *   clip-x / clip-y  phần tử overflow hidden|clip có nội dung lớn hơn khung (chữ bị cắt mất)
@@ -10,14 +10,24 @@
  *                    (tức là đã có dấu hiệu nhìn thấy được là cuộn được); khi đó in là "scroll-ok", không tính lỗi
  *   spill            chữ tràn RA NGOÀI hộp chứa (overflow visible) — vd. nhãn nowrap dài hơn nút
  *   offscreen        phần nhìn thấy được của phần tử vượt ra ngoài viewport
+ *   overlap          (UI lượt 3) hai "lớp" HUD hiển thị (có nền / chữ / là nút) đè lên nhau. Lớp = tổ tiên gần nhất (kể cả chính nó)
+ *                    có position absolute|fixed; hai lớp lồng nhau (huy hiệu trong thẻ) không tính. Bỏ qua phần tử trong
+ *                    [data-overlay-ok] (tấm phủ có nền mờ — cố ý che cảnh / HUD phía sau). Nhãn trong cảnh (.w-labels) chỉ so với nhau.
+ *   clip-cut         (lượt 3) dòng chữ bị clip-path (polygon / inset) của chính nó hoặc tổ tiên cắt (góc vát cắt mất chữ)
+ *   mask-cut         (lượt 3) dòng chữ nằm ở vùng mask (linear-gradient) trong suốt < 50 %
+ *   notch            (lượt 3) chữ / nút lấn vào vùng an toàn (tai thỏ / thanh home) — điện thoại được giả lập
+ *                    env(safe-area-inset-*) bằng CDP Emulation.setSafeAreaInsetsOverride (ngang: trái / phải 47, đáy 21;
+ *                    dọc: trên 47, đáy 34). Chrome cũ không có lệnh này → bỏ kiểm notch (in cảnh báo).
  * Bỏ qua: phần tử ẩn (checkVisibility), [data-audit-skip] và con của nó, nội dung SVG / canvas.
  *
  * Chạy (Node ≥ 22, cần dev server đang chạy):
  *   node scripts/ui-overflow-audit.mjs --base http://localhost:3150 --preset factory \
- *     [--sizes 1366x768,1920x1080,390x844,844x390,667x375] [--langs vi,en] [--states l1,l8,picker] \
- *     [--shots docs/ai-reviews/factory-map/shots --prefix ui2-after] [--json out.json] [--port 9561] [--headful]
+ *     [--sizes 1366x768,1920x1080,390x844,844x390,667x375] [--langs vi,en] [--states l1,l8,picker] [--skip-states a,b] \
+ *     [--shots docs/ai-reviews/factory-map/shots --prefix ui2-after] [--shot-states l8,picker] [--json out.json] [--port 9561] \
+ *     [--no-safe] [--headful]
  * Map khác: --preset none --url "http://localhost:3150/world/preview#go-farm" --root ".w-farm" (một trạng thái "base").
  * Thoát mã 1 nếu còn lỗi (mọi loại trừ ellipsis / clamp / scroll-ok).
+ * Trạng thái có thể trả về chuỗi (lỗi → SKIP) hoặc { err?, note? } (note in kèm — vd. kết quả kiểm tay cầm).
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -36,18 +46,22 @@ const SIZES = String(arg("sizes", "1366x768,1920x1080,390x844,844x390,667x375"))
   .map((s) => s.split("x").map(Number));
 const LANGS = String(arg("langs", "vi,en")).split(",");
 const ONLY = arg("states", "") ? String(arg("states")).split(",") : null;
+const SKIP = arg("skip-states", "") ? String(arg("skip-states")).split(",") : [];
 const SHOTS = arg("shots", "");
+const SHOT_ONLY = arg("shot-states", "") ? String(arg("shot-states")).split(",") : null;
 const PREFIX = arg("prefix", "ui-audit");
 const JSON_OUT = arg("json", "");
 const PORT = Number(arg("port", 9561));
+const SAFE = !arg("no-safe", false);
 const CHROME = process.env.CHROME ?? "C:/Program Files/Google/Chrome/Application/chrome.exe";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ───────────── hàm dò chạy TRONG trang ─────────────
 /* eslint-disable no-undef */
-function auditInPage(rootSel) {
+function auditInPage(rootSel, opt) {
   const W = window.innerWidth;
   const H = window.innerHeight;
+  const ins = opt?.insets ?? { l: 0, t: 0, r: 0, b: 0 };
   const out = [];
   const roots = [...document.querySelectorAll(rootSel)];
   const name = (el) => {
@@ -85,7 +99,172 @@ function auditInPage(rootSel) {
     }
     return el;
   };
-  const push = (el, kind, extra) => out.push({ kind, el: name(el), ...extra });
+  const push = (el, kind, extra) => out.push({ kind, el: typeof el === "string" ? el : name(el), ...extra });
+
+  // ── clip-path / mask ──
+  const splitTop = (s, sep) => {
+    const parts = [];
+    let d = 0, cur = "";
+    for (const ch of s) {
+      if (ch === "(") d++;
+      if (ch === ")") d--;
+      if (d === 0 && (sep === " " ? /\s/.test(ch) : ch === sep)) {
+        if (cur.trim()) parts.push(cur.trim());
+        cur = "";
+      } else cur += ch;
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    return parts;
+  };
+  const len = (tok, size) => {
+    const e = tok.replace(/^calc/, "").replace(/(-?[\d.]+)%/g, (_, v) => `(${size}*${v}/100)`).replace(/(-?[\d.]+)px/g, "$1");
+    if (!/^[\d\s.+\-*/()]+$/.test(e)) return NaN;
+    try {
+      return Function(`return (${e})`)();
+    } catch {
+      return NaN;
+    }
+  };
+  /** đa giác cắt (toạ độ trang) của phần tử p; null = không đo được */
+  const clipPoly = (p, cp) => {
+    const r = p.getBoundingClientRect();
+    const m = cp.match(/^(polygon|inset)\((.*)\)$/s);
+    if (!m) return null;
+    if (m[1] === "inset") {
+      const v = splitTop(m[2].split(/\bround\b/)[0], " ").map((t, i) => len(t, i % 2 ? r.width : r.height));
+      const [t = 0, rr = t, b = t, l = rr] = v;
+      if ([t, rr, b, l].some((x) => !Number.isFinite(x))) return null;
+      return [
+        [r.left + l, r.top + t],
+        [r.right - rr, r.top + t],
+        [r.right - rr, r.bottom - b],
+        [r.left + l, r.bottom - b],
+      ];
+    }
+    const pts = splitTop(m[2], ",").filter((x) => !/^(nonzero|evenodd)$/.test(x));
+    const poly = pts.map((pt) => {
+      const [a, b] = splitTop(pt, " ");
+      return [r.left + len(a, r.width), r.top + len(b, r.height)];
+    });
+    return poly.length >= 3 && poly.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y)) ? poly : null;
+  };
+  const inPoly = (x, y, poly) => {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const segDist = (x, y, [x1, y1], [x2, y2]) => {
+    const dx = x2 - x1, dy = y2 - y1;
+    const t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+  };
+  const polyDist = (x, y, poly) => Math.min(...poly.map((p, i) => segDist(x, y, p, poly[(i + 1) % poly.length])));
+  const alphaOf = (c) => (/transparent/.test(c) ? 0 : (c.match(/rgba?\([^)]*[,/]\s*([\d.]+%?)\s*\)/)?.[1] ?? "1")).toString();
+  /** độ trong suốt của mask linear-gradient tại điểm (x, y); null = không đo được */
+  const maskAlpha = (p, mi, x, y) => {
+    const m = mi.match(/^linear-gradient\((.*)\)$/s);
+    if (!m) return null;
+    const r = p.getBoundingClientRect();
+    let parts = splitTop(m[1], ",");
+    let ang = 180;
+    if (/^(to |-?[\d.]+deg)/.test(parts[0])) {
+      const d = parts.shift();
+      ang = { "to top": 0, "to right": 90, "to bottom": 180, "to left": 270 }[d] ?? parseFloat(d);
+    }
+    if (![0, 90, 180, 270].includes(((ang % 360) + 360) % 360)) return null;
+    ang = ((ang % 360) + 360) % 360;
+    const horiz = ang === 90 || ang === 270;
+    const size = horiz ? r.width : r.height;
+    let t = horiz ? x - r.left : y - r.top;
+    if (ang === 270 || ang === 0) t = size - t;
+    const stops = parts.map((s, i) => {
+      const toks = splitTop(s, " ");
+      const col = toks[0];
+      const a = alphaOf(col);
+      const av = a.endsWith("%") ? parseFloat(a) / 100 : parseFloat(a);
+      const pos = toks[1] !== undefined ? len(toks[1], size) : (i / Math.max(1, parts.length - 1)) * size;
+      return { a: av, pos };
+    });
+    if (stops.some((s) => !Number.isFinite(s.a) || !Number.isFinite(s.pos))) return null;
+    if (t <= stops[0].pos) return stops[0].a;
+    for (let i = 1; i < stops.length; i++)
+      if (t <= stops[i].pos) {
+        const k = (t - stops[i - 1].pos) / Math.max(1e-6, stops[i].pos - stops[i - 1].pos);
+        return stops[i - 1].a + (stops[i].a - stops[i - 1].a) * k;
+      }
+    return stops[stops.length - 1].a;
+  };
+  const clipAnc = (el) => {
+    const list = [];
+    for (let p = el; p && p !== document.documentElement; p = p.parentElement) {
+      const c = getComputedStyle(p);
+      if (c.clipPath && c.clipPath !== "none") list.push({ p, clip: c.clipPath });
+      const mi = c.maskImage && c.maskImage !== "none" ? c.maskImage : c.webkitMaskImage && c.webkitMaskImage !== "none" ? c.webkitMaskImage : null;
+      if (mi) list.push({ p, mask: mi });
+    }
+    return list;
+  };
+  const textCut = (el, node) => {
+    const anc = clipAnc(el);
+    if (!anc.length) return;
+    const rg = document.createRange();
+    rg.selectNodeContents(node);
+    let cut = 0, mcut = 0, by = null;
+    for (const lr of rg.getClientRects()) {
+      if (lr.width < 2 || lr.height < 2) continue;
+      // hộp dòng gồm cả phần trống trên / dưới chữ → thu 18 % chiều cao, 1 px chiều ngang
+      const dy = lr.height * 0.18;
+      const pts = [
+        [lr.left + 1, lr.top + dy],
+        [lr.right - 1, lr.top + dy],
+        [lr.right - 1, lr.bottom - dy],
+        [lr.left + 1, lr.bottom - dy],
+        [lr.left + 1, (lr.top + lr.bottom) / 2],
+        [lr.right - 1, (lr.top + lr.bottom) / 2],
+      ];
+      for (const a of anc) {
+        if (a.clip) {
+          const poly = clipPoly(a.p, a.clip);
+          if (!poly) continue;
+          for (const [x, y] of pts)
+            if (!inPoly(x, y, poly)) {
+              const d = polyDist(x, y, poly);
+              if (d > cut) {
+                cut = d;
+                by = a.p;
+              }
+            }
+        } else {
+          for (const [x, y] of pts) {
+            const al = maskAlpha(a.p, a.mask, x, y);
+            if (al !== null && al < 0.5) mcut = Math.max(mcut, 1 - al);
+          }
+        }
+      }
+    }
+    if (cut > 1) push(el, "clip-cut", { by: Math.round(cut), at: by ? name(by).slice(0, 40) : "" });
+    if (mcut > 0) push(el, "mask-cut", { by: Math.round(mcut * 100) });
+  };
+
+  // ── chồng lấn ──
+  const widgetOf = (el, root) => {
+    for (let p = el; p && p !== root; p = p.parentElement) {
+      const pos = getComputedStyle(p).position;
+      if (pos === "absolute" || pos === "fixed") return p;
+    }
+    return root;
+  };
+  const bgPainted = (cs) => {
+    if (cs.backgroundImage && cs.backgroundImage !== "none") return true;
+    const a = alphaOf(cs.backgroundColor);
+    const av = a.endsWith("%") ? parseFloat(a) / 100 : parseFloat(a);
+    return /rgba?\(/.test(cs.backgroundColor) && av > 0.05;
+  };
+  const painted = [];
+
   const seen = new Set();
   for (const root of roots) {
     for (const el of [root, ...root.querySelectorAll("*")]) {
@@ -105,29 +284,64 @@ function auditInPage(rootSel) {
       if (el.clientHeight > 0 && hidY && dh > 1) push(el, cs.webkitLineClamp && cs.webkitLineClamp !== "none" ? "clamp" : "clip-y", { by: dh });
       if (el.clientWidth > 0 && scrX && dw > 1) push(el, ok ? "scroll-ok" : "scroll-x", { by: dw });
       if (el.clientHeight > 0 && scrY && dh > 1) push(el, ok ? "scroll-ok" : "scroll-y", { by: dh });
-      // chữ tràn ra ngoài hộp (overflow visible)
+      // chữ tràn ra ngoài hộp (overflow visible) + chữ bị clip-path / mask cắt
+      let txt = false;
       for (const n of el.childNodes) {
         if (n.nodeType !== 3 || !n.textContent.trim()) continue;
-        const rg = document.createRange();
-        rg.selectNodeContents(n);
-        const tr = rg.getBoundingClientRect();
-        const box = blockOf(el);
-        const br = box.getBoundingClientRect();
-        const over = Math.max(br.left - tr.left, tr.right - br.right, br.top - tr.top - 1, tr.bottom - br.bottom - 1);
-        if (over > 2 && !clipping(getComputedStyle(box))) push(box, "spill", { by: Math.round(over) });
-        break;
+        if (!txt) {
+          const rg = document.createRange();
+          rg.selectNodeContents(n);
+          const tr = rg.getBoundingClientRect();
+          const box = blockOf(el);
+          const br = box.getBoundingClientRect();
+          const over = Math.max(br.left - tr.left, tr.right - br.right, br.top - tr.top - 1, tr.bottom - br.bottom - 1);
+          if (over > 2 && !clipping(getComputedStyle(box))) push(box, "spill", { by: Math.round(over) });
+        }
+        txt = true;
+        textCut(el, n);
       }
-      // ra ngoài viewport (chỉ phần còn nhìn thấy sau khi tổ tiên cắt)
-      const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-      if (hasText || el.matches("button, input, img, [role=button], [role=tab]")) {
+      // ra ngoài viewport (chỉ phần còn nhìn thấy sau khi tổ tiên cắt) + lấn vùng an toàn
+      const ctl = el.matches("button, input, img, [role=button], [role=tab]");
+      if (txt || ctl) {
         const v = visRect(el, root);
         if (!v.empty) {
           const o = Math.max(-v.L, -v.T, v.R - W, v.B - H);
           if (o > 1) push(el, "offscreen", { by: Math.round(o) });
+          else if (ins.l + ins.t + ins.r + ins.b > 0) {
+            const n = Math.max(ins.l - v.L, ins.t - v.T, v.R - (W - ins.r), v.B - (H - ins.b));
+            if (n > 1) push(el, "notch", { by: Math.round(n) });
+          }
         }
+      }
+      if (txt || ctl || bgPainted(cs)) {
+        const v = visRect(el, root);
+        // khung nền phủ gần hết màn (tấm phủ / lớp gốc) không phải "thẻ HUD"
+        if (!v.empty && !((v.R - v.L) * (v.B - v.T) > W * H * 0.85 && !txt && !ctl)) painted.push({ el, w: widgetOf(el, root), v, scene: !!el.closest(".w-labels"), ok: !!el.closest("[data-overlay-ok]") });
       }
     }
   }
+  // chồng lấn giữa các lớp (gộp theo cặp lớp)
+  const pairs = new Map();
+  for (let i = 0; i < painted.length; i++) {
+    const a = painted[i];
+    if (a.ok) continue;
+    for (let j = i + 1; j < painted.length; j++) {
+      const b = painted[j];
+      if (b.ok || a.w === b.w || a.scene !== b.scene) continue;
+      if (a.w.contains(b.w) || b.w.contains(a.w)) continue;
+      const iw = Math.min(a.v.R, b.v.R) - Math.max(a.v.L, b.v.L);
+      const ih = Math.min(a.v.B, b.v.B) - Math.max(a.v.T, b.v.T);
+      if (iw < 4 || ih < 4) continue;
+      const k = a.w.compareDocumentPosition(b.w) & 4 ? [a.w, b.w] : [b.w, a.w];
+      const key = k;
+      let rec = null;
+      for (const [kk, vv] of pairs) if (kk[0] === key[0] && kk[1] === key[1]) rec = vv;
+      const by = Math.round(Math.min(iw, ih));
+      if (!rec) pairs.set(key, { by, a: a.el, b: b.el });
+      else if (by > rec.by) Object.assign(rec, { by, a: a.el, b: b.el });
+    }
+  }
+  for (const [, r] of pairs) push(`${name(r.a).slice(0, 48)}  ⟂  ${name(r.b).slice(0, 48)}`, "overlap", { by: r.by });
   // gộp trùng (spill có thể báo nhiều lần cho cùng hộp)
   const key = (x) => x.kind + "|" + x.el;
   const m = new Map();
@@ -140,22 +354,44 @@ const SOFT = new Set(["ellipsis", "clamp", "scroll-ok"]);
 
 // ───────────── trạng thái theo map ─────────────
 // mỗi trạng thái: thân hàm async chạy trong trang (trả chuỗi lỗi nếu không vào được); "reset" chạy trước mỗi trạng thái
+const wait = (ms) => `await new Promise(r => setTimeout(r, ${ms}));`;
+// tay cầm giả qua navigator.getGamepads (bố cục standard) — `pad(i)` bấm + nhả nút i, mỗi nhịp ≥ 2 khung
+const PAD = `const pad = window.__fakePad ??= { id: 'Fake Pad (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), vibrationActuator: null };
+  if (!window.__origPads) { window.__origPads = navigator.getGamepads.bind(navigator); navigator.getGamepads = () => [window.__fakePad, null, null, null]; window.dispatchEvent(new Event('gamepadconnected')); ${wait(120)} }
+  const tap = async (i) => { pad.buttons[i].pressed = true; pad.buttons[i].value = 1; pad.timestamp++; ${wait(90)} pad.buttons[i].pressed = false; pad.buttons[i].value = 0; pad.timestamp++; ${wait(110)} };
+  const B = { A: 0, B: 1, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+  const act = () => document.activeElement;
+  const desc = (e) => e && e !== document.body ? (e.className?.toString().split(' ')[0] ?? e.tagName) + (e.textContent ? ':' + e.textContent.trim().slice(0, 14) : '') : 'body';
+  const ring = (e) => { if (!e || e === document.body) return false; if (!e.matches(':focus-visible')) return false; const s = getComputedStyle(e), a = getComputedStyle(e, '::after'); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || a.content !== 'none' || /inset/.test(s.boxShadow) || e.closest('.has-pad, li')?.matches(':has(:focus-visible)'); };`;
 const PRESETS = {
   none: { url: "/", root: "body", prep: "", enter: "return true", ready: "return true", reset: "", states: { base: "" } },
   factory: {
     url: "/world/preview",
-    root: ".w-fc, .w-qtoasts",
+    root: ".w-fc, .w-qtoasts, .w-labels",
     // trước khi trang chạy: cảnh cuối = nhà máy, bỏ hướng dẫn chung của thế giới
     prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = 'factory'; v.tutDone = true; v.guide = false; localStorage.setItem(k, JSON.stringify(v)); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu'); document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'nextjs-portal{display:none!important}'; document.head.appendChild(st); });`,
     // màn mở đầu: bấm "Tiếp tục ở Bến B…" (true khi đã bấm)
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
+      if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      if (window.__dragId) { const cv = document.querySelector('canvas'); const o = { bubbles: true, clientX: 5, clientY: 5, pointerType: 'mouse' }; cv?.dispatchEvent(new PointerEvent('pointerdown', { ...o, pointerId: 77, isPrimary: false })); window.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: 77 })); window.dispatchEvent(new PointerEvent('pointerup', { ...o, pointerId: window.__dragId })); window.__dragId = 0; }
+      window.__sbInj?.(); window.__sbInj = null;
+      if (F.useCoop.getState().status !== 'off') { F.useCoop.setState({ status: 'off', code: '', slot: -1, members: [] }); F.coopLive.cursors?.clear?.(); }
+      F.notes?.setState({ shown: [], queue: [], seq: 0 });
+      document.querySelector('.w-fc__unlx')?.click();
+      for (let i = 0; i < 50 && document.querySelector('.w-fc__ms'); i++) ${wait(100)}
+      if (F.useFactory.getState().mode !== 'main') F.setMode('main');
       if (document.querySelector('.w-fc__pick, .w-lm')) document.querySelector('.w-fc__lvl')?.click(); F.useSandbox?.setState({ panel: null });
       F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view' });`,
     states: (() => {
-      const lvl = (n) => `const F = window.__factory; if (F.useFactory.getState().level !== F.ORDER[${n - 1}]) { F.loadLevel(F.ORDER[${n - 1}]); await new Promise(r => setTimeout(r, 2500)); }
+      const lvl = (n) => `const F = window.__factory; if (F.useFactory.getState().level !== F.ORDER[${n - 1}]) { F.loadLevel(F.ORDER[${n - 1}]); ${wait(2500)} }
         F.useFactory.setState({ predictOpen: true });`;
+      const world = `const F = window.__factory; if (F.useFactory.getState().level !== F.WORLD_ID) { F.loadLevel(F.WORLD_ID); ${wait(4000)} }`;
+      // giữ số liệu thế giới mở đã tiêm (Worker ghi đè mỗi lần gửi số liệu) — reset gỡ
+      const inject = (fn) => `const S = F.useSandbox; const inj = () => { const st = S.getState().stats; if (!st || st.__inj) return; S.setState({ stats: Object.assign((${fn})(st), { __inj: 1 }) }); };
+        window.__sbInj?.(); window.__sbInj = S.subscribe(inj); inj(); ${wait(300)} if (!S.getState().stats?.__inj) return 'no world stats';`;
       const st = {
         l1: lvl(1),
         l8: lvl(8),
@@ -165,25 +401,108 @@ const PRESETS = {
         // thẻ công trình nổi: chọn máy (không khoá) đầu tiên
         info: lvl(8) + ` F.useFactory.setState({ predictOpen: false }); const e = [...F.live.byId.values()].find(e => e.kind === 4) ?? [...F.live.byId.values()][0]; if (!e) return 'no ent'; F.useFactory.setState({ selected: e.id });`,
         // hộp kính: thử lần lượt công trình tới khi thẻ có nút mở hộp kính
-        glass: lvl(1) + ` F.useFactory.setState({ predictOpen: false }); let b = null; for (const e of F.live.byId.values()) { F.useFactory.setState({ selected: e.id }); await new Promise(r => setTimeout(r, 150)); b = document.querySelector('.w-sci__open button'); if (b) break; } if (!b) return 'no glass btn'; b.click();`,
+        glass: lvl(1) + ` F.useFactory.setState({ predictOpen: false }); let b = null; for (const e of F.live.byId.values()) { F.useFactory.setState({ selected: e.id }); ${wait(150)} b = document.querySelector('.w-sci__open button'); if (b) break; } if (!b) return 'no glass btn'; b.click();`,
         res1: lvl(1) + ` F.useFactory.setState({ phase: 'result', predict: '12', result: { v: { pass: true, star3: false, lines: [{ vi: 'Bến nhận 12 kiện/phút — đúng nhịp nguồn', en: 'The dock got 12 crates/min — matching the source' }, { vi: 'Băng thông suốt, không ô nào tắc', en: 'The belt flows, no jammed tiles' }] }, m: {}, stars: 2, predictedRight: true } });`,
-        res8: lvl(8) + ` const s = F.specOf(F.ORDER[7]); F.useFactory.setState({ predictOpen: false, predict: s.predict.answer }); F.issue(s.refs[0].layout, { atomic: true }); await new Promise(r => setTimeout(r, 800)); F.startMeasure();
-          for (let i = 0; i < 120 && F.useFactory.getState().phase !== 'result'; i++) await new Promise(r => setTimeout(r, 250));
+        res8: lvl(8) + ` const s = F.specOf(F.ORDER[7]); F.useFactory.setState({ predictOpen: false, predict: s.predict.answer }); F.issue(s.refs[0].layout, { atomic: true }); ${wait(800)} F.startMeasure();
+          for (let i = 0; i < 120 && F.useFactory.getState().phase !== 'result'; i++) ${wait(250)}
           if (F.useFactory.getState().phase !== 'result') return 'no result';
-          for (let i = 0; i < 40 && F.out.getState().cine; i++) await new Promise(r => setTimeout(r, 200));`,
+          for (let i = 0; i < 40 && F.out.getState().cine; i++) ${wait(200)}`,
         // trong lúc cinematic hoàn thành màn: dải ĐẠT + sao
         cine: lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ cine: true }); F.emit({ k: 'cine-start', stars: 3, dur: 2.8, level: F.ORDER[7] }); F.emit({ k: 'cine-star', i: 0, of: 3 }); F.emit({ k: 'cine-star', i: 1, of: 3 }); F.useFactory.setState({ phase: 'result' });`,
         // đang cầm công cụ: chip hướng + dải cấu hình bộ chia
         build: lvl(8) + ` F.useFactory.setState({ predictOpen: false, tool: 'split' });`,
-        world: `const F = window.__factory; if (F.useFactory.getState().level !== F.WORLD_ID) { F.loadLevel(F.WORLD_ID); await new Promise(r => setTimeout(r, 4000)); }`,
+        world,
       };
       // móc Lượt Vui: công cụ mới, danh hiệu xưởng (+ bộ đếm), dải cinematic
       st.unlock = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['tunnel', 'bridge'], level: F.ORDER[7] });`;
-      st.milestone = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ total: 1000 }); F.emit({ k: 'milestone', m: { at: 1000, vi: 'Nghìn kiện xuôi dòng', en: 'A thousand, smooth', tier: 2 }, total: 1000 }); await new Promise(r => setTimeout(r, 600));`;
+      st.milestone = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.out.setState({ total: 1000 }); F.emit({ k: 'milestone', m: { at: 1000, vi: 'Nghìn kiện xuôi dòng', en: 'A thousand, smooth', tier: 2 }, total: 1000 }); ${wait(600)}`;
       // bánh xe chọn loại: giữ ô nhóm nhiều loại ở thế giới mở
-      st.wheel = st.world + ` const b = [...document.querySelectorAll('.w-hb__slot.has-sub')].pop(); if (!b) return 'no multi slot'; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })); await new Promise(r => setTimeout(r, 500));`;
+      st.wheel = world + ` const b = [...document.querySelectorAll('.w-hb__slot.has-sub')].pop(); if (!b) return 'no multi slot'; b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1 })); ${wait(500)}`;
       for (const t of ["sci", "coop", "bp", "keys", "tut", "class"]) st[`term-${t}`] = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.openTerm('${t}');`;
-      for (const t of ["map", "board", "b1"]) st[`term-${t}`] = st.world + ` F.openTerm('${t}');`;
+      for (const t of ["map", "board", "b1"]) st[`term-${t}`] = world + ` F.openTerm('${t}');`;
+
+      // ── UI lượt 3: trạng thái mới ──
+      // đang kéo băng: nhấn trên canvas ở tâm một ô trống rồi kéo 4 ô (không thả — reset huỷ bằng cú chạm 2 ngón)
+      st.drag =
+        lvl(1) +
+        ` F.useFactory.setState({ predictOpen: false, tool: 'belt' }); ${wait(200)} const cv = document.querySelector('canvas'); let a = null, b = null;
+        for (let y = 1; y < F.live.H - 1 && !b; y++) for (let x = 1; x < F.live.W - 5 && !b; x++) {
+          let free = true; for (let k = 0; k <= 4; k++) if (F.live.grid.get(y * F.live.W + x + k) || !F.live.land[y * F.live.W + x + k]) free = false;
+          if (!free) continue; const p = F.tileCenter(x, y), q = F.tileCenter(x + 4, y);
+          if (p?.vis && q?.vis && document.elementFromPoint(p.x, p.y) === cv && document.elementFromPoint(q.x, q.y) === cv) { a = p; b = q; } }
+        if (!a) return 'no free run';
+        window.__dragId = 31; const o = { bubbles: true, pointerId: 31, isPrimary: true, button: 0, buttons: 1, pointerType: 'mouse' };
+        cv.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: a.x, clientY: a.y }));
+        for (let k = 1; k <= 8; k++) { window.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: a.x + (b.x - a.x) * k / 8, clientY: a.y + (b.y - a.y) * k / 8 })); ${wait(30)} }`;
+      // co-op: 3 bạn, con trỏ trên bản đồ (nhãn tên dài), chấm "đang nối"
+      st.coop =
+        lvl(8) +
+        ` F.useFactory.setState({ predictOpen: false }); F.useCoop.setState({ status: 'on', code: 'K7Q2', slot: 0, members: [{ slot: 0, name: 'Thu' }, { slot: 1, name: 'Nguyễn Hoàng Bảo Ngọc' }, { slot: 2, name: 'Trần Minh Khang' }] });
+        F.coopLive.cursors?.set?.(1, { x: F.live.W - 1, y: 2 }); F.coopLive.cursors?.set?.(2, { x: 3, y: Math.max(0, F.live.H - 2) }); ${wait(600)}`;
+      // bảng giáo viên: tab Lớp có 3 mã học sinh (bảng theo màn) / tab Giao màn
+      st["teach-class"] =
+        lvl(8) +
+        ` F.useFactory.setState({ predictOpen: false }); F.openTerm('class'); ${wait(200)}
+        const tabs = [...document.querySelectorAll('.w-fc__teacher [role=tab]')]; if (tabs.length < 3) return 'no teacher tabs'; tabs[1].click(); ${wait(150)}
+        const codes = ['Nguyễn Hoàng Bảo Ngọc', 'Lê Văn Tám', 'Phạm Thị Thanh Hương'].map((n, i) => F.teacher.encodeReport(F.teacher.makeReport(n, Object.fromEntries(F.ORDER.slice(0, 6 + i * 3).map((id, j) => [id, (j + i) % 4])), Object.fromEntries(F.ORDER.slice(0, 5).map(id => [id, { pass: true, opt: i > 0, insight: i > 1, deep: false, runs: 3 + i, best: { rate: 12.5 + i } }])))));
+        const ta = document.querySelector('.w-fc__teacher textarea'); if (!ta) return 'no textarea'; Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, codes.join('\\n')); ta.dispatchEvent(new Event('input', { bubbles: true })); ${wait(300)}`;
+      st["teach-plan"] = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.openTerm('class'); ${wait(200)} const tabs = [...document.querySelectorAll('.w-fc__teacher [role=tab]')]; if (tabs.length < 3) return 'no teacher tabs'; tabs[2].click();`;
+      // sandbox B1: thời tiết bão + bầy + lũ (cảnh báo trên HUD) / bảng Tình hình tab Thị trường
+      const b1 = inject(`(st) => ({ ...st, b1: { ...st.b1, swarmOn: true, wx: { ...st.b1.wx, state: 2, wl: 7 }, alerts: [...st.b1.alerts,
+          { id: 9001, kind: 'wave', at: st.b1.t, eta: st.b1.t + 1800, x: 0, y: 0, r: 0, dock: 0, seat: 1, obs: false, msg: { vi: 'Bầy Vân Rỗng đang kéo về Bến A từ phía đông — dựng tường chắn và tháp phun sương', en: 'A Hollow Cloud swarm is heading for Dock A from the east — raise walls and mist towers' } },
+          { id: 9002, kind: 'flood', at: st.b1.t, eta: st.b1.t + 2400, x: 0, y: 0, r: 0, dock: 1, seat: 1, obs: false, msg: { vi: 'Triều cường dâng — ô thấp ven bờ sẽ ngập, băng chuyền ở đó ngừng chạy', en: 'Spring tide rising — low shore tiles will flood and stop their belts' } },
+          { id: 9003, kind: 'storm', at: st.b1.t, eta: st.b1.t + 600, x: 0, y: 0, r: 0, dock: -1, seat: 1, obs: false, msg: { vi: 'Bão giật cấp 8 — tua-bin gió tự khoá, điện toàn căn cứ giảm', en: 'Gale force 8 — wind turbines lock, base power drops' } }] } })`);
+      st.b1 = world + b1;
+      st["b1-mkt"] = world + b1 + ` F.openTerm('b1'); ${wait(200)} const t = [...document.querySelectorAll('.w-b1__tabs button, .w-b1__tab')].find(b => /Thị trường|Market/.test(b.textContent)); t?.click();`;
+      // thế giới mở có 3 hợp đồng đang chạy (tên dài) — HUD + bảng Hợp đồng
+      const longC = inject(`(st) => { const src = st.offers.length ? st.offers : st.active; if (!src.length) return st; const t = st.tick;
+          const act = src.slice(0, 3).map((o, i) => ({ ...o, id: 8800 + i, at: t, due: t + 20 * 60 * 60 * (i + 1), base: 0, winAt: t, wins: [], got: 7 + i * 5, state: 'open' })); return { ...st, active: [...act, ...st.active] }; }`);
+      st["world-long"] = world + longC;
+      st["world-board"] = world + longC + ` F.openTerm('board');`;
+      // nhiều toast chồng nhau (5 cái, có cái dài) trên màn có thẻ dự đoán
+      st.toasts =
+        lvl(8) +
+        ` F.useFactory.setState({ predictOpen: false }); const L = F.useWorld?.getState?.().lang ?? 'vi';
+        for (const [i, t] of ['Đã cất công cụ — kéo để di chuyển bản đồ', 'Màn khoá: 9. Lò nung đôi — Qua màn 8 · Ba nhánh một băng để mở', 'Đang chấm — bố cục đang khoá. Đợi kết quả (vài giây) rồi sửa.', 'Đã lưu bản thiết kế "Nhánh chia ba có hầm vượt"', 'Bến A nhận kiện đầu tiên!'].entries()) F.toast(t, { key: 'audit-' + i, ms: 9000, kind: i === 2 ? 'warn' : undefined });
+        ${wait(400)}`;
+      // thẻ "Sâu" (câu hỏi / kỷ lục): màn đầu tiên có bài Sâu dạng quiz, dạng bests
+      const deep = (kind) => `const F = window.__factory; const id = F.ORDER.find(id => F.specOf(id)?.deep?.kind === '${kind}'); if (!id) return 'no ${kind} deep';
+        if (F.useFactory.getState().level !== id) { F.loadLevel(id); ${wait(2500)} } F.useFactory.setState({ predictOpen: false }); F.setMode('deep'); ${wait(500)}
+        if (!document.querySelector('.w-dq, .w-fc__card--q')) return 'no deep card';`;
+      st["deep-quiz"] = deep("quiz");
+      st["deep-bests"] = deep("bests");
+      // tay cầm: bản đồ chọn màn — D→ ×3 đổi chặng (vòng sáng thấy được), D↓ tới nút VÀO, Ⓑ đóng
+      st["pad-picker"] =
+        lvl(1) +
+        ` F.useFactory.setState({ predictOpen: false }); ${PAD} document.querySelector('.w-fc__lvl')?.click(); ${wait(400)}
+        if (!document.querySelector('.w-lm')) return 'no picker'; const log = [];
+        await tap(B.RIGHT); log.push(desc(act())); const f0 = act(); await tap(B.RIGHT); await tap(B.RIGHT); log.push(desc(act()));
+        if (act() === f0 || !act()?.closest('.w-lm')) return { err: 'D→ không đổi tiêu điểm: ' + log.join(' > ') };
+        const ringOk = ring(act()); await tap(B.DOWN); await tap(B.DOWN); log.push(desc(act())); const go = act()?.classList.contains('w-lm__go');
+        await tap(B.UP); log.push(desc(act()));
+        ${wait(300)}
+        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk + ' · tới VÀO=' + go, err: ringOk && go ? null : 'tay cầm: vòng=' + ringOk + ' VÀO=' + go };`;
+      // Ⓑ đóng bản đồ
+      st["pad-picker-b"] = lvl(1) + ` F.useFactory.setState({ predictOpen: false }); ${PAD} document.querySelector('.w-fc__lvl')?.click(); ${wait(400)} await tap(B.RIGHT); await tap(B.B); ${wait(300)} if (document.querySelector('.w-lm')) return { err: 'Ⓑ không đóng bản đồ' }; return { note: 'pad: Ⓑ đóng bản đồ' };`;
+      // tay cầm: thẻ dự đoán — D↓ vào thẻ, D→ đổi đáp án, Ⓐ chốt
+      st["pad-quest"] =
+        lvl(8) +
+        ` ${PAD} ${wait(500)} if (!document.querySelector('.w-qc')) return 'no quest card'; const log = [];
+        await tap(B.DOWN); log.push(desc(act())); if (!act()?.closest('.w-qc')) return { err: 'D↓ không vào thẻ: ' + desc(act()) };
+        const f0 = act(); await tap(B.RIGHT); log.push(desc(act())); const moved = act() !== f0 && act()?.classList.contains('w-qc__opt');
+        const ringOk = ring(act()); await tap(B.DOWN); log.push(desc(act()));
+        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk, err: moved && ringOk ? null : 'tay cầm: đổi=' + moved + ' vòng=' + ringOk };`;
+      st["pad-quest-a"] =
+        lvl(8) +
+        ` ${PAD} ${wait(500)} const before = F.useFactory.getState().predict; await tap(B.DOWN); await tap(B.RIGHT); const want = act()?.textContent; await tap(B.A); ${wait(900)}
+        const p = F.useFactory.getState().predict; if (document.querySelector('.w-qc') || !p || p === before && !want?.includes(p)) return { err: 'Ⓐ không chốt: ' + p };
+        return { note: 'pad: Ⓐ chốt ' + p };`;
+      // tay cầm: thẻ Sâu — D↓ vào, D-pad qua đáp án / câu, Ⓐ chọn
+      st["pad-deep"] =
+        deep("quiz") +
+        ` ${PAD} const log = []; await tap(B.DOWN); log.push(desc(act())); if (!act()?.closest('.w-dq')) return { err: 'D↓ không vào thẻ Sâu: ' + desc(act()) };
+        await tap(B.RIGHT); log.push(desc(act())); const ringOk = ring(act()); await tap(B.A); ${wait(500)} log.push(desc(act()));
+        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk, err: ringOk && act()?.closest('.w-dq') ? null : 'tay cầm Sâu: vòng=' + ringOk + ' tiêu điểm=' + desc(act()) };`;
       return st;
     })(),
   },
@@ -195,7 +514,7 @@ async function main() {
   if (!P) throw new Error(`preset? ${PRESET}`);
   const url = String(arg("url", BASE + P.url));
   const root = String(arg("root", P.root));
-  const states = Object.entries(P.states).filter(([k]) => !ONLY || ONLY.includes(k));
+  const states = Object.entries(P.states).filter(([k]) => (!ONLY || ONLY.includes(k)) && !SKIP.includes(k));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ui-audit-"));
   const chrome = spawn(CHROME, [...(arg("headful") ? [] : ["--headless=new"]), `--remote-debugging-port=${PORT}`, "--no-first-run", "--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist", "--mute-audio", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--window-size=1366,768", `--user-data-dir=${dir}`, "about:blank"], { stdio: "ignore" });
   const cleanup = () => {
@@ -238,10 +557,22 @@ async function main() {
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description?.slice(0, 300) ?? "eval");
     return r.result?.result?.value;
   };
+  let safeOk = SAFE;
+  let insets = { l: 0, t: 0, r: 0, b: 0 };
   const size = async (w, h) => {
     const mobile = Math.min(w, h) < 500;
     await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile, screenOrientation: { type: w > h ? "landscapePrimary" : "portraitPrimary", angle: w > h ? 90 : 0 } });
     await send("Emulation.setTouchEmulationEnabled", { enabled: mobile, maxTouchPoints: mobile ? 5 : 0 });
+    // vùng an toàn kiểu iPhone có tai thỏ: ngang = hai bên 47 + đáy 21; dọc = trên 47 + đáy 34
+    insets = !mobile ? { l: 0, t: 0, r: 0, b: 0 } : w > h ? { l: 47, t: 0, r: 47, b: 21 } : { l: 0, t: 47, r: 0, b: 34 };
+    if (safeOk) {
+      const r = await send("Emulation.setSafeAreaInsetsOverride", { insets: { top: insets.t, left: insets.l, bottom: insets.b, right: insets.r } });
+      if (r.error) {
+        console.log(`(không giả lập được safe-area: ${r.error.message} — bỏ kiểm notch)`);
+        safeOk = false;
+      }
+    }
+    if (!safeOk) insets = { l: 0, t: 0, r: 0, b: 0 };
   };
   const settle = () => evaluate(`await new Promise(r => setTimeout(r, 700)); for (const a of document.getAnimations()) { try { const tm = a.effect?.getTiming(); if (tm && tm.iterations !== Infinity && Number(tm.delay) < 1000) a.finish(); } catch {} } await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));`);
   await send("Page.enable");
@@ -274,19 +605,25 @@ async function main() {
       await size(w, h);
       for (const [sname, body] of states) {
         let err = null;
+        let note = null;
         try {
           if (P.reset) await evaluate(P.reset);
-          err = (await evaluate(body)) || null;
+          const r = await evaluate(body);
+          if (r && typeof r === "object") {
+            err = r.err || null;
+            note = r.note || null;
+          } else err = r || null;
         } catch (e) {
           err = String(e.message ?? e);
         }
         await settle();
-        const issues = err ? [] : await evaluate(`return (${auditInPage.toString()})(${JSON.stringify(root)})`);
+        const issues = err && !note ? [] : await evaluate(`return (${auditInPage.toString()})(${JSON.stringify(root)}, ${JSON.stringify({ insets })})`);
+        if (err && note) issues.push({ kind: "pad", by: 0, el: err });
         const hard = issues.filter((x) => !SOFT.has(x.kind));
-        report.push({ lang, size: `${w}x${h}`, state: sname, err, hard: hard.length, soft: issues.length - hard.length, issues });
-        console.log(`${lang} ${w}x${h} ${sname.padEnd(11)} ${err ? "SKIP " + err : `lỗi ${hard.length} · có chủ ý ${issues.length - hard.length}`}`);
-        for (const x of issues) console.log(`    ${SOFT.has(x.kind) ? " " : "!"} ${x.kind.padEnd(9)} ${String(x.by).padStart(4)}px  ${x.el}`);
-        if (SHOTS && !err) {
+        report.push({ lang, size: `${w}x${h}`, state: sname, err: note ? null : err, note, hard: hard.length, soft: issues.length - hard.length, issues });
+        console.log(`${lang} ${w}x${h} ${sname.padEnd(12)} ${err && !note ? "SKIP " + err : `lỗi ${hard.length} · có chủ ý ${issues.length - hard.length}`}${note ? "  · " + note : ""}`);
+        for (const x of issues) console.log(`    ${SOFT.has(x.kind) ? " " : "!"} ${x.kind.padEnd(9)} ${String(x.by).padStart(4)}px  ${x.el}${x.at ? "  (cắt bởi " + x.at + ")" : ""}`);
+        if (SHOTS && !(err && !note) && (!SHOT_ONLY || SHOT_ONLY.includes(sname))) {
           const r = await send("Page.captureScreenshot", { format: "jpeg", quality: 78 });
           fs.mkdirSync(SHOTS, { recursive: true });
           fs.writeFileSync(path.join(SHOTS, `${PREFIX}-${lang}-${w}x${h}-${sname}.jpg`), Buffer.from(r.result.data, "base64"));
@@ -294,18 +631,22 @@ async function main() {
       }
     }
   }
-  // bảng tóm tắt theo khổ màn
+  // bảng tóm tắt theo khổ màn (tách tràn / chồng lấn)
   const by = {};
+  const OVL = new Set(["overlap", "clip-cut", "mask-cut", "notch"]);
   for (const r of report) {
-    by[r.size] ??= { hard: 0, soft: 0, skip: 0 };
+    by[r.size] ??= { hard: 0, ovl: 0, soft: 0, skip: 0 };
     if (r.err) by[r.size].skip++;
     else {
-      by[r.size].hard += r.hard;
-      by[r.size].soft += r.soft;
+      for (const x of r.issues) {
+        if (SOFT.has(x.kind)) by[r.size].soft++;
+        else if (OVL.has(x.kind)) by[r.size].ovl++;
+        else by[r.size].hard++;
+      }
     }
   }
-  console.log("\nkhổ màn      lỗi  có-chủ-ý  bỏ-qua");
-  for (const [k, v] of Object.entries(by)) console.log(`${k.padEnd(11)} ${String(v.hard).padStart(5)} ${String(v.soft).padStart(9)} ${String(v.skip).padStart(7)}`);
+  console.log("\nkhổ màn      tràn  chồng/cắt/notch  có-chủ-ý  bỏ-qua");
+  for (const [k, v] of Object.entries(by)) console.log(`${k.padEnd(11)} ${String(v.hard).padStart(5)} ${String(v.ovl).padStart(16)} ${String(v.soft).padStart(9)} ${String(v.skip).padStart(7)}`);
   if (JSON_OUT) fs.writeFileSync(String(JSON_OUT), JSON.stringify(report, null, 1));
   ws.close();
   cleanup();
