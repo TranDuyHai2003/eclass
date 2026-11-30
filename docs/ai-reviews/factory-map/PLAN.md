@@ -2034,3 +2034,100 @@ tsc 0; eslint sạch các file sửa; `factoryTutorial / Fun / Teacher / Levels2
 - Nhãn bến trong cảnh ("Bến A · đang chờ…") bị mép phải cắt — thuộc lớp nhãn của cảnh, không sửa trong lượt này.
 - Thẻ "Sâu" (DeepCard) vẫn dùng kiểu thẻ cũ (cuộn được, chưa có trạng thái riêng trong script); chưa có test hồi quy tự động cho UI
   (script dò tràn là công cụ chạy tay, cần dev server).
+
+## Art lượt 2 — kho / bộ chia / bến / tay gắp + atlas trim (30/11/2026)
+
+Người dùng: "factorio của ta còn đơn sơ, chưa thú vị … để ý kỹ UI/UX/Animation/Art/vfx game". Làm phần "Chưa làm" của A1d và Lượt Vui
+(dáng kho / bộ chia / bến / tay gắp / băng, atlas trim, công nhân robot, cờ gió + đèn hiệu, tia lửa ra món). Chỉ sửa nhóm hiển thị +
+script Blender; KHÔNG sửa `ui/*`, `FactoryUi.tsx`, `factory.css`, sandbox / science HUD, `lib/world/factory/*`, fixture vàng.
+
+### Đã làm
+1. **Dựng lại dáng theo ngôn ngữ A1d** (`scripts/factory-models.py`; mái phẳng sáng + lõi tối lộ cơ cấu + MỘT màu chức năng, màu nhóm
+   hậu cần mới `acLogi` vàng tín hiệu / `acTeal` ngọc lục / `acRose` hồng san hô):
+   - **Tay gắp / tay tầm xa / tay lọc**: robot công nghiệp — đế tối + mâm xoay KEM vành vàng, cẳng tay hộp VÀNG trên khớp tối, xi-lanh
+     thủy lực lộ ở mặt trước (phía máy quay), cổ tay mô-tơ, **kẹp hai ngón to + đệm cao su** (mở / đóng đọc được ở camera xây — kênh
+     `jawL / jawR` có sẵn: nghỉ mở 0,025, đang mang món đóng, bị chặn giữ đóng). Tay tầm xa: tháp lõi tối khung kem + ống bao cần vàng.
+     Tay lọc: phễu đỏ đặt lại trên tấm kem của đối trọng.
+   - **Bộ chia**: lõi bát giác đều tối thấp + **mái vành kem**, lỗ giữa lộ **mâm gạt thép + lá gạt vàng** (kênh `selector` cũ); ba cửa
+     ra có **guồng con lăn thép lộ dưới nắp kem** — 3 kênh mới `rollL / rollF / rollR` quay 1,2 vòng/s khi đang chia (tổng 4 kênh).
+   - **Kho đệm**: lõi tối + mái phẳng kem (dải ngọc lục), mặt trước là **khoang kệ mở** (hai cột kem, giá thép hai tầng chất kiện gỗ),
+     nắp hầm + quạt trên mái, **cột thước tồn** ở góc trước (kênh `fillGauge` cũ, cùng biên độ 0,62), nắp lật cửa ra (`outFlap`).
+   - **Bến nhận**: phễu lòng tối lộ **bàn con lăn thép**, cổng cẩu chân kem má tối, **dầm mái phẳng** có dải hồng san hô, đầu đếm vành
+     hồng, chụp đèn hiệu + neo `beaconAnchor` trên chân (+,+) cho cờ gió / đèn hiệu của FactoryLife.
+   - **Băng tải Blender** (`beltStraight` 212 / `beltCurve` 300 tam giác, `factory_infra.glb`): khung chữ C tối hai bên + **mép trùm thép
+     sáng** phủ mép cao su, **nắp trục con lăn** trên vách, **con lăn hồi** lộ dưới khung, chân đỡ. Lá `<id>_belt` (trắng) là mặt cao
+     su — `factoryModels.extractBelts` tính `aBelt` từ vị trí y hệt `factoryGeo`, cua trái = `mirrorZ` của cua phải;
+     `FactoryRender.setBelts` thay BẢN GẦN của 3 họ băng (bản xa giữ dải phẳng), bỏ mẫu → quay về thủ tục. Mặt cao su vẫn ở y = 0,1,
+     rộng 0,76 → món không đổi chỗ.
+   - Hợp đồng giữ: tên node / pivot / kênh cũ, `_port_*`, `handAnchor`, LOD1 một lưới, COLOR_0 vai trò, lá `*_led`, meshopt `--lit`.
+     `manifest()` giờ GIỮ mục đạo cụ của models.json cũ (không phải chạy lại `factory-props.py`).
+2. **Atlas trim vẽ tay** `tex/trim_atlas.webp` (1024², 4×4 ô 256², 172 KB; Codex sinh 7 ảnh nguồn ở `blender-src/factory/tex_src/trim/`
+   theo `BRIEF.md`; ghép bằng `scripts/factory-trim-atlas.py`; ảnh `shots/art2-trim-atlas.jpg`):
+   - hàng 0–1 (ô vân lát liền, xám chuẩn hoá trung bình TUYẾN TÍNH 0,5 — mã hoá sRGB vì atlas nạp sRGB): kim loại sơn mòn mép, thép chải,
+     lưới thép sàn, thép chống trượt, cao su băng, sọc cảnh báo;
+   - hàng 2–3 (alpha): số hiệu stencil 01–04 + 4 ký hiệu nguyên bản (kho, chia luồng, tay gắp, bến nhận) — lá `*_tdecal`, vật liệu
+     `decal_trim`, cờ mới `FLAG.TRIM = 5` (UV như decal cũ). Đặt trên tay gắp / tay xa / bộ chia / kho (02 + ký hiệu) / bến.
+   - Áp lên mặt lớn KHÔNG cần UV: `TRIM_GLSL.facTrim` chiếu phẳng theo pháp tuyến (như `panel_detail`), chọn ô theo vai trò + màu đỉnh
+     (vỏ / tấm ốp / màu nhấn → sơn mòn; thép xám → thép chải; thép tối mặt ngửa → lưới thép; tối mặt đứng → thép chải nhạt),
+     `textureGrad` theo toạ độ chưa fract (mipmap đúng, không đường nối), mờ về 1 khi ô < ~24 px. Tấm ốp A1d giảm 0,55 → 0,2 khi có trim.
+     Băng: ô cao su vẽ tay cuộn theo `beltClock` thay gân thủ tục. **0 lệnh vẽ thêm, 1 texture** dùng chung máy + băng.
+3. **Thế giới sống bổ sung** (`FactoryLife.tsx` + logic thuần `factoryCrew.ts`, mẫu mới trong `factory_life.glb`):
+   - **robot công nhân** `lifeWorker` (500 / 155 tam giác: xích, thân tối vỏ kem dải vàng, đầu cảm biến, cờ lê vàng): đi BFS qua ô
+     TRỐNG (không giẫm băng / máy / nước, không leo bậc) tới cạnh một máy gần điểm nhìn (ưu tiên phía Nam = phía máy quay), dừng "sửa"
+     2,4–4,2 s (cúi nhún + tia hàn mềm ≤ 2,5 Hz), rồi đi tiếp; ô phía trước bị xây đè → tìm đường khác; ẩn khi sát máy quay;
+   - **cờ gió** `lifePennant` (đuôi nheo hồng dải kem, vẫy trong vertex shader, sóng chạy ra đuôi + gió giật) + **đèn hiệu** `lifeBeacon`
+     (hổ phách HDR, sin 0,8 Hz) trên chân cổng mỗi bến (neo xoay theo hướng bến);
+   - bậc: thấp 2 robot LOD1, ≤ 4 cờ KHÔNG vẫy; vừa 4 / 10; cao 6 / 16. Giảm chuyển động: robot đứng, cờ không vẫy, đèn sáng đứng, không
+     tia hàn. +3 lệnh vẽ (robot, cờ, đèn + tia hàn chung một lô).
+   - **Đèn ca đêm: KHÔNG làm** — cảnh nhà máy không có chu kỳ ngày đêm (màn "Mẻ Hàng Đêm" vẫn chiếu sáng ban ngày); thêm khi có chu kỳ.
+4. **Tia lửa ra món** (`factoryRender.onCraft` + shader `factoryJuice`): 7 hạt (thấp 4) to hơn (0,09 → 0,14), **giữ cỡ trên màn hình khi
+   máy quay lùi** (× khoảng cách / 12 m, ≤ 2,6), **vệt kéo theo vận tốc màn hình**, lõi nóng trắng (đọc được trên mái kem), chớp tròn to hơn
+   (0,55 → 0,85) + **vòng sóng mỏng** sát cổng ra. Không loé toàn khung; nhịp ≤ 4 / s / máy như cũ.
+
+### Số đo (Chrome headless, GPU thật Iris Xe, `__perf` 3 s, sim chạy; "trước" = GLB / models.json cũ + không atlas, CÙNG mã mới)
+Desktop 1366×768 bậc vừa — FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác:
+
+| Cảnh | Trước | Sau |
+|---|---|---|
+| Màn 3 (lời giải mẫu) | 59,3 · 11,0 (12,3) · 78 · 67 k | 59,5 · 11,0 (12,8) · 82 · 76 k |
+| Màn 8 | 56,6 · 11,1 (12,2) · 76 · 89 k | 52,9 · 11,9 (12,9) · 79 · 98 k |
+| Màn 13 | 58,1 · 10,8 (12,4) · 76 · 72 k | 55,3 · 11,9 (13,2) · 79 · 75 k |
+| Thế giới mở | 49,8 · 12,5 (17,6) · 77 · 554 k | 50,3 · 13,0 (15,0) · 80 · 559 k |
+
+Điện thoại ngang 844×390 DPR 2 bậc thấp: màn 8 60 · 4,23 (4,39) · 41 · 59 k → 60 · 4,29 (4,42) · 44 · 65 k; thế giới mở 55 · 7,47 (8,03)
+· 47 · 441 k → 54 · 7,07 (7,84) · 50 · 444 k.
+- Đo NỐI TIẾP (không xen kẽ), máy có agent khác chạy: chênh GPU +0,0…+1,0 ms trung vị, p95 +0,4…+0,8 (thế giới mở p95 lại thấp hơn) —
+  cùng dải nhiễu ±1 ms của các lượt trước. +3 lệnh vẽ (robot / cờ / đèn) ở mọi cảnh; tam giác +3…+9 k (băng Blender + máy dày hơn).
+  Ngân sách mid p95 ≤ 12 ms đã bị chạm ở CẢ hai cột (máy bận) — cần đo A/B xen kẽ lúc máy rảnh.
+- Tam giác LOD0 (LOD1): tay gắp 726 → 1 186 (192 → 215), tay xa 882 → 1 138 (219 → 233), bộ chia 745 → 1 329 (172 → 237), kho 741 → 1 249
+  (182 → 260), bến 958 → 1 258 (276 → 296); băng thẳng thủ tục ~50 → 212, cua ~180 → 300 (bản xa giữ 6 / 36).
+- File: `factory_machines.glb` 812 → 886 KB, `factory_infra.glb` 619 → 642 KB, `models.json` 127 → 132 KB, `factory_life.glb` 53 → 84 KB,
+  `tex/trim_atlas.webp` +172 KB.
+
+### Ảnh (`shots/`, trái trước / phải sau)
+`art2-desk-{lv3,lv3c,lv8,lv13,world,worldc,lv10spark}.jpg`, `art2-land-low-{lv8,world}.jpg` (điện thoại ngang, bậc thấp), tờ mẫu Blender
+`art2-blender-{lod0,close,close-working}.jpg` (close-working: tay gắp đang mang món = kẹp đóng, guồng bộ chia quay), atlas
+`art2-trim-atlas.jpg`, `art2-spark-zoom.jpg` (hai lúc ra món, CẢ HAI là mã mới — không có A/B tia lửa).
+
+### Test — `tests/world/factoryArt2.test.ts` (5) + cả bộ `tests/world/factory*.test.ts` + `hubFactoryGate` 308 / 308; tsc 0; eslint sạch
+Robot: BFS chỉ qua ô trống / không leo bậc / chỗ sửa phía Nam; neo cờ / đèn theo hướng bến; nhịp đèn ≤ 1 Hz, tia hàn ≤ 2,5 Hz, đổi mềm,
+giảm chuyển động đứng; bậc thấp giảm. `aBelt` thẳng / cua + `mirrorZ`. models.json lượt 5 (kênh cũ giữ, guồng, decal trim, neo đèn, giữ đạo
+cụ). GLB thật: băng Blender nằm gọn ô, mặt cao su y = 0,1; decal trim cờ TRIM; kẹp mở / đóng theo trạng thái; FactoryRender đổi / trả bản
+gần của họ băng.
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+`factory/factory_machines.glb`, `factory/factory_infra.glb`, `factory/models.json`, `factory/factory_life.glb`, `factory/tex/trim_atlas.webp` (mới).
+CDN chưa có `trim_atlas` → máy / băng vẫn vẽ như A1d (cờ `uTrimOn` = 0); chưa có GLB mới → băng thủ tục, không robot / cờ.
+
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --meshopt` (≈ 7 s laptop, giữ đạo cụ),
+`blender -b --factory-startup -P scripts/factory-life.py -- --root <repo> --export --meshopt`, `python scripts/factory-trim-atlas.py`.
+
+### Tự đánh giá / còn lại
+- ✓ Ở cận cảnh, năm loại công trình hậu cần giờ cùng ngôn ngữ với máy A1d (mái sáng, lõi tối, cơ cấu lộ, một màu chức năng); kho đọc là
+  kho (kệ kiện), bộ chia có guồng quay, tay gắp là robot vàng có kẹp to; băng có khung / mép / con lăn thật.
+- ✓ Một atlas vẽ tay cho cả máy + băng, 0 lệnh vẽ thêm; số hiệu / ký hiệu nguyên bản.
+- ~ Ở góc xây MẶC ĐỊNH (toàn đảo, máy 25–40 px) khác biệt nhỏ: vân trim mờ dần theo thiết kế, robot ~8 px. Tia lửa to hơn nhưng vẫn là đốm
+  nhỏ ở khoảng cách đó — chưa có A/B sạch (đo "trước" đã chạy mã mới).
+- ~ Ô "sọc cảnh báo" của atlas chưa dùng tự động (dải cảnh báo vẫn là decal cũ); ô "chống trượt" chưa gán.
+- ✗ Đèn ca đêm: không có chu kỳ ngày đêm. ✗ Chưa chụp điện thoại dọc, chưa đo bậc cao, chưa thấy tận mắt kẹp tay gắp trong game (màn
+  chụp không có tay gắp — chỉ tờ mẫu Blender + test), chưa chơi thử mù, chưa `npm run test:e2e`.

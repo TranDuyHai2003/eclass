@@ -487,6 +487,7 @@ export class FactoryRender {
       [beltCurveGeo(true), beltFarGeo("l")],
       [beltCurveGeo(false), beltFarGeo("r")],
     ];
+    this.beltProc = beltGeos.map(([n]) => n);
     beltGeos.forEach(([n, f]) => this.fams.push(this.mkFam(n, f, this.beltMat, true, false, this.gBelts)));
     FAMS.forEach((k, i) => this.fams.push(this.mkFam(geoOf(k, false), geoOf(k, true), this.machMat, false, F_MACH + i === F_PRESS || F_MACH + i === F_ASSEMBLE, this.gMach, k)));
     this.fams.push(this.mkFam(lampGeo(), lampFarGeo(), this.lampMat, true, true, this.gMach));
@@ -648,6 +649,30 @@ export class FactoryRender {
 
   private models: ModelSet | null = null;
   private modelMats: THREE.Material[] = [];
+  /** hình thủ tục bản gần của 3 họ băng (giữ để quay về khi bỏ mẫu Blender) */
+  private beltProc: THREE.BufferGeometry[] = [];
+  /**
+   * art lượt 2: băng Blender (khung chữ C, mép trùm, nắp con lăn, con lăn hồi, chân) thay bản GẦN của 3 họ băng; bản xa giữ dải phẳng.
+   * Hình bọc (chung thuộc tính với ModelSet) — dispose của FactoryRender không phá dữ liệu gốc.
+   */
+  private setBelts(set: ModelSet | null) {
+    const bg = set?.belts ?? null;
+    for (let i = 0; i < 3; i++) {
+      const f = this.fams[i];
+      const src = bg ? [bg.s, bg.l, bg.r][i] : null;
+      let next: THREE.BufferGeometry;
+      if (src) {
+        next = new THREE.BufferGeometry();
+        for (const [name, a] of Object.entries(src.attributes)) next.setAttribute(name, a);
+        next.setIndex(src.index);
+        next.boundingSphere = src.boundingSphere;
+      } else next = this.beltProc[i];
+      if (f.geoN === next) continue;
+      if (!this.beltProc.includes(f.geoN)) f.geoN.dispose();
+      f.geoN = next;
+      f.near.geometry = next;
+    }
+  }
   /**
    * Dùng bộ mẫu Blender (null = quay về hình thủ tục). Họ thiếu mẫu giữ hình thủ tục. Dựng lại toàn bộ (đèn rời chỉ còn cho họ thủ tục).
    */
@@ -693,6 +718,7 @@ export class FactoryRender {
       this.fams[F_MACH + i] = f;
     }
     oldMats.forEach((m) => m.dispose());
+    this.setBelts(set);
     modelFamKeys.set = new Set(this.fams.filter((f) => f.model && f.key).map((f) => f.key as string));
     modelFamKeys.rev++;
     this.setLayout(true);
@@ -1622,13 +1648,16 @@ void main() {
     const ol = Math.hypot(ox, oz) || 1;
     const key = fam.key ?? "press";
     const col = CRAFT_COL[key] ?? CRAFT_COL.press;
-    const n = this.quality === "low" ? 4 : 8;
+    // art lượt 2: ít hạt hơn nhưng TO + vệt kéo theo vận tốc (shader), cỡ bù khoảng cách máy quay → đọc được ở góc xây mặc định
+    // (máy 25–40 px); một chớp tròn ngắn + vòng sóng mỏng sát cổng ra cho "nhịp" máy — không loé toàn khung (≤ 4 lần / s / máy)
+    const n = this.quality === "low" ? 4 : 7;
     for (let q = 0; q < n; q++) {
       const a = (q / n) * Math.PI * 2 + id;
       const sp = 0.7 + ((q * 0.618 + id * 0.31) % 1) * 0.8;
-      this.jp.spawn(JK.SPARK, x, y, z, (ox / ol) * 1.1 + Math.cos(a) * sp * 0.6, 1.4 + sp * 0.9, (oz / ol) * 1.1 + Math.sin(a) * sp * 0.6, 0.42 + (q % 3) * 0.06, 0.09, col);
+      this.jp.spawn(JK.SPARK, x, y, z, (ox / ol) * 1.25 + Math.cos(a) * sp * 0.55, 1.6 + sp * 0.9, (oz / ol) * 1.25 + Math.sin(a) * sp * 0.55, 0.5 + (q % 3) * 0.06, 0.14, col);
     }
-    this.jp.spawn(JK.GLOW, x, y, z, 0, 0, 0, 0.3, 0.55, col);
+    this.jp.spawn(JK.GLOW, x, y, z, 0, 0, 0, 0.26, 0.85, col);
+    this.jp.spawn(JK.RING, x + (ox / ol) * 0.06, y - 0.28, z + (oz / ol) * 0.06, 0, 0, 0, 0.38, 0.9, col);
     if (!this.kicks.has(id) && !this.born.has(id)) this.kicks.set(id, { t, orig: null });
     if (t - this.lastSound > 0.2) {
       this.lastSound = t;
@@ -2003,6 +2032,7 @@ void main() {
       f.geoN.dispose();
       f.geoF.dispose();
     }
+    for (const g of this.beltProc) g.dispose();
     for (const b of [...this.itemsN, this.itemF, this.badge, this.halo]) {
       b.geo.dispose();
       b.base.dispose();
