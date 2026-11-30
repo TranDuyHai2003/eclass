@@ -9,8 +9,8 @@ năng (hậu cần = vàng tín hiệu acLogi; nước = ngọc acCyan), mép v�
                  theo số món), ca-bin lái phía đuôi (−X) kính ngọc + cột đèn + đèn trạng thái (`waterBarge_glow`), lốp chắn va
                  hai mạn. Gốc = mặt nước (mạn nổi ~0,16).
   waterCrate   — kiện hàng trên sà lan (renderer xếp 3 × 4 theo số món đang chở).
-  waterDock    — bến sà lan: cọc bê tông + sàn thép lưới có viền vàng, cần cẩu nhỏ quay về bờ (+X), cọc buộc, lốp chắn va mép
-                 nước; bảng vai (`waterDock_glow` — renderer tô vàng = bốc, ngọc = dỡ).
+  waterDock    — bến CẬP MẠN (lượt 5): cầu tàu thép lưới dọc mép bờ (+X), khoang nước trống cho sà lan đậu ngang, lốp chắn va,
+                 trụ neo ngoài khoang, cần cẩu vươn ra trên khoang; bảng vai (`waterDock_glow` — renderer tô vàng = bốc, ngọc = dỡ).
   waterSignal  — đèn khối: phao trụ + cột + đầu đèn HAI mặt (`waterSignal_lampA` nhìn về +X, `waterSignal_lampB` về −X — renderer
                  tô đỏ / xanh theo khối phía bên kia).
   waterChain   — đèn xích (đặt chỗ nguyên tuyến): như đèn khối + vành tím ba tầng + chóp mũi tên (đọc khác đèn khối từ xa).
@@ -120,37 +120,50 @@ def build_crate(m):
 
 @water("waterDock", (1.0, 1.0, 1.1), (1900, 360), "Bến Sà Lan")
 def build_dock(m):
+    """lượt 5: BẾN CẬP MẠN — cầu tàu là dải sàn dọc mép +X (phía bờ), khoang nước giữa ô để trống cho sà lan đậu ngang (trước: sàn lưới
+    phủ kín ô → sà lan đậu bị sàn che mất, chỉ thấy kiện lòi lên)."""
     b = m.part()
     top = 0.16
-    # cọc bê tông bốn góc + giằng
-    for x in (-0.36, 0.36):
-        for y in (-0.36, 0.36):
-            b.cyl(0.07, 0.08, 0.5, (x, y, top - 0.27), "conc", segs=10, bevel=0.01)
-            b.cyl(0.085, 0.085, 0.04, (x, y, -0.03), "concDk", segs=10, bevel=0.0, detail=True)
-    # sàn lưới thép + viền vàng + mép gỗ chắn
-    b.box((0.94, 0.94, 0.05), (0, 0, top - 0.025), "grate", bevel=0.012)
+    px0, px1 = 0.2, 0.47           # cầu tàu: x ∈ [0,2; 0,47]
+    pc = (px0 + px1) / 2
+    # cọc bê tông dưới cầu tàu + giằng
+    for y in (-0.38, 0.0, 0.38):
+        b.cyl(0.06, 0.07, 0.5, (pc, y, top - 0.27), "conc", segs=10, bevel=0.01)
+        b.cyl(0.075, 0.075, 0.04, (pc, y, -0.03), "concDk", segs=10, bevel=0.0, detail=True)
+    b.box((0.04, 0.8, 0.05), (pc, 0, -0.06), "concDk", bevel=0.008)
+    # sàn lưới thép + viền vàng mép nước + mép gỗ chắn va
+    b.box((px1 - px0, 0.94, 0.05), (pc, 0, top - 0.025), "grate", bevel=0.012)
+    b.box((0.035, 0.94, 0.035), (px0 + 0.018, 0, top + 0.012), "stripe", bevel=0.006)
     for s in (-1, 1):
-        b.box((0.94, 0.04, 0.035), (0, s * 0.45, top + 0.012), "stripe", bevel=0.006)
-        b.box((0.04, 0.94, 0.035), (s * 0.45, 0, top + 0.012), "stripe", bevel=0.006)
-    b.box((0.06, 0.9, 0.08), (-0.47, 0, top - 0.06), "woodDk", bevel=0.01)
-    fenders(b, (-0.3, 0.0, 0.3), 0.0, top - 0.08)
+        b.box((px1 - px0, 0.035, 0.035), (pc, s * 0.452, top + 0.012), "stripe", bevel=0.006)
+    b.box((0.05, 0.9, 0.09), (px0 - 0.02, 0, top - 0.07), "woodDk", bevel=0.01)
+    # lốp chắn va treo mặt nước của cầu tàu (sà lan tì vào đây)
+    for y in (-0.3, 0.0, 0.3):
+        b.cyl(0.042, 0.042, 0.05, (px0 - 0.055, y, top - 0.09), "rubber", segs=8, axis="x", bevel=0.0, detail=True)
+    # trụ neo ngoài khoang (hai đầu phía biển) — đọc thành "ô đậu" kể cả khi chưa có sà lan
+    for y in (-0.41, 0.41):
+        b.cyl(0.05, 0.06, 0.36, (-0.41, y, top - 0.2), "conc", segs=10, bevel=0.008)
+        b.cyl(0.03, 0.035, 0.05, (-0.41, y, top + 0.0), "hull", segs=8, bevel=0.006)
+        b.cyl(0.042, 0.042, 0.012, (-0.41, y, top + 0.03), "steelLt", segs=8, bevel=0.0, detail=True)
     # bảng vai (glow — renderer tô vàng bốc / ngọc dỡ) trên trụ thấp cạnh bờ
-    b.box((0.06, 0.06, 0.22), (0.34, -0.34, top + 0.11), "hull", bevel=0.01)
+    b.box((0.05, 0.05, 0.22), (0.41, -0.36, top + 0.11), "hull", bevel=0.01)
     g = m.glow()
-    g.box((0.16, 0.03, 0.1), (0.34, -0.34, top + 0.27), "status", bevel=0.008)
-    # cần cẩu nhỏ: chân + tháp + cần chĩa về bờ (+X) + móc
-    b.cyl(0.09, 0.1, 0.06, (0.12, 0.28, top + 0.03), "hull", segs=10, bevel=0.01)
-    b.box((0.1, 0.1, 0.5), (0.12, 0.28, top + 0.3), "acLogi", bevel=0.014)
-    b.box((0.12, 0.12, 0.08), (0.12, 0.28, top + 0.56), "roof", bevel=0.014)
-    b.box((0.62, 0.06, 0.05), (-0.06, 0.28, top + 0.62), "acLogi", bevel=0.01)
-    b.box((0.1, 0.07, 0.07), (0.27, 0.28, top + 0.62), "hull", bevel=0.01)
-    b.cyl(0.006, 0.006, 0.26, (-0.32, 0.28, top + 0.47), "dark", segs=4, bevel=0.0)
-    b.box((0.06, 0.06, 0.04), (-0.32, 0.28, top + 0.33), "steelLt", bevel=0.006)
-    # cọc buộc
-    for y in (-0.2, 0.06):
-        b.cyl(0.03, 0.035, 0.07, (-0.38, y, top + 0.035), "hull", segs=8, bevel=0.006)
-        b.cyl(0.045, 0.045, 0.015, (-0.38, y, top + 0.075), "steelLt", segs=8, bevel=0.0, detail=True)
-    m.notes.append("bến sà lan; mặt +X quay vào bờ (kho / bến nhận); sàn z = 0,16; sà lan đậu ở tâm ô")
+    g.box((0.03, 0.16, 0.1), (0.41, -0.36, top + 0.27), "status", bevel=0.008)
+    # cần cẩu nhỏ trên cầu tàu: chân + tháp + cần VƯƠN RA khoang nước (−X, trên sà lan) + móc
+    cx, cy = 0.36, 0.3
+    b.cyl(0.08, 0.09, 0.06, (cx, cy, top + 0.03), "hull", segs=10, bevel=0.01)
+    b.box((0.09, 0.09, 0.5), (cx, cy, top + 0.3), "acLogi", bevel=0.014)
+    b.box((0.12, 0.12, 0.08), (cx, cy, top + 0.56), "roof", bevel=0.014)
+    b.box((0.6, 0.06, 0.05), (cx - 0.24, cy, top + 0.62), "acLogi", bevel=0.01)
+    b.box((0.12, 0.07, 0.07), (cx + 0.09, cy, top + 0.62), "hull", bevel=0.01)
+    b.cyl(0.006, 0.006, 0.24, (-0.13, cy, top + 0.48), "dark", segs=4, bevel=0.0)
+    b.box((0.06, 0.06, 0.04), (-0.13, cy, top + 0.35), "steelLt", bevel=0.006)
+    # cọc buộc trên mép cầu tàu
+    for y in (-0.2, 0.1):
+        b.cyl(0.028, 0.032, 0.07, (px0 + 0.06, y, top + 0.035), "hull", segs=8, bevel=0.006)
+        b.cyl(0.042, 0.042, 0.015, (px0 + 0.06, y, top + 0.075), "steelLt", segs=8, bevel=0.0, detail=True)
+    m.notes.append("bến cập mạn (lượt 5): mặt +X quay vào bờ; cầu tàu x ∈ [0,2; 0,47], sàn z = 0,16; khoang nước x ∈ [−0,47; 0,2] — "
+                   "sà lan đậu NGANG ở tâm khoang (x ≈ −0,13, mũi theo trục y)")
 
 
 def signal_head(m, b, z, chain):
@@ -247,7 +260,12 @@ def main():
         # gỡ z-fighting (mặt khuất / decal sát thân) trước khi nén — docs/ai-reviews/scenes-beauty/ZFIGHT.md
         subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-zfight-fix.mjs"), f, f], cwd=L["ROOT"], check=True)
         if "--meshopt" in argv:
-            subprocess.run([os.environ.get("FP1_NODE", "node"), os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"], cwd=L["ROOT"], check=True)
+            node = os.environ.get("FP1_NODE", "node")
+            subprocess.run([node, os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"], cwd=L["ROOT"], check=True)
+            # lượt 5: lượng tử hoá của meshopt làm lộ lại cặp mặt đồng phẳng (~2 mm: đèn khối / đèn xích LOD1, kiện) → gỡ lần hai trên
+            # GLB đã nén (script tự giải nén) rồi nén lại; tests/world/factoryZfight.test.ts đo trên GLB cuối
+            subprocess.run([node, os.path.join("scripts", "glb-zfight-fix.mjs"), f, f], cwd=L["ROOT"], check=True)
+            subprocess.run([node, os.path.join("scripts", "glb-meshopt.mjs"), f, "--lit"], cwd=L["ROOT"], check=True)
     if "--render" in argv:
         i = argv.index("--render")
         shots = argv[i + 1] if len(argv) > i + 1 and not argv[i + 1].startswith("--") else None

@@ -15,10 +15,10 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { worldAsset } from "@/lib/world/avatars";
 import { useWorld } from "../store";
 import { toonVC } from "./factoryGeo";
-import { ISLANDS, lookU, type IslandId } from "./factoryLook";
+import { ISLANDS, cliffRocks, lookU, type IslandId } from "./factoryLook";
 import { FACTORY_DIR, applyIsland, extractModel, factoryModels, loadFactoryModels, modelDepthMaterial, modelMaterial, modelU, type FactoryModel, type Manifest } from "./factoryModels";
 import { A1C_PROPS, columnGeo, columnMaterial, kerbGeo, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
-import { live, useFactory } from "./factoryState";
+import { live, specOf, useFactory } from "./factoryState";
 
 /** đạo cụ GLB đã sẵn sàng (Island ẩn cây thủ tục cũ khi có cây mẫu) */
 export const useDressReady = create<{ props: boolean; off: boolean; legacy: boolean; a1b: boolean; a1c: boolean; landmarks: boolean }>(() => ({
@@ -89,6 +89,7 @@ function dressSrc(island: IslandId, level: string): DressSrc {
     ents,
     island,
     level,
+    cliff: cliffRocks(specOf(level)),
   };
 }
 
@@ -230,7 +231,8 @@ function Columns({ plan, island, shadows }: { plan: DressPlan; island: IslandId;
     const n = plan.columns.length;
     if (!n) return null;
     const m = new THREE.InstancedMesh(geo, mat, n);
-    const top = new THREE.Color(ISLANDS[island].rockTop);
+    // vách đá Vịnh Thuỷ Lộ (lượt 5): basalt Bậc Đá trên nền Bình Lưu
+    const top = new THREE.Color(ISLANDS[plan.cliff ? "eoBacDa" : island].rockTop);
     const c = new THREE.Color();
     plan.columns.forEach((k, i) => {
       _p.set(k.x, k.y0, k.z);

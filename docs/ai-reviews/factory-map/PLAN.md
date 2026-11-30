@@ -2397,3 +2397,108 @@ thẻ "Công cụ mới" chiếm gần hết khe ở 667 (ô 64 px), khi khe có
 - Băng rôn chương (`components/world/ui/AreaTitle.tsx`) không sửa (ngoài phạm vi) — chỉ cho dòng mục tiêu / nhãn cảnh mờ đi và thẻ dự
   đoán đợi nó tắt.
 - Điện thoại thật (tai thỏ thật, chạm thật lên tab chờ), tay cầm thật trên tab chờ / khe, âm thanh, `npm run test:e2e`.
+
+## UI lượt 5 + bến có nhịp + vách đá Thuỷ Lộ (01/12/2026)
+
+Người dùng: "tiếp tục làm tiếp plan … factorio lên đỉnh cao … nhiều chỗ UI/UX có chữ tràn viền … để ý kỹ UI/UX trên mobile màn ngang".
+Server 99 tắt: không deploy / push / CDN. Phạm vi: `components/world/factory/ui/*` + `FactoryUi.tsx` (import CSS), `FactoryWater.tsx`,
+`factoryBargeRig.ts`, `dressPlan.ts` / `FactoryDress.tsx` / `FactoryScene.tsx` (một chỗ: bảng màu đá) / `factoryLook.ts` / `overlays/terrainMesh.ts`,
+`scripts/factory-water.py`, `scripts/ui-overflow-audit.mjs`. Không sửa lõi (`lib/world/factory/*`), fixture vàng, farm.
+
+### Việc 1 — các điểm lượt 4 tự chấm "chưa ưng"
+| Điểm | Trước | Sau |
+|---|---|---|
+| Tab chờ chỉ có biểu tượng | người chơi phải đoán | nhãn ngắn ("Cảnh báo", "Hướng dẫn", "Công cụ", "Công trình" / en) khi đủ chỗ cạnh hotbar (844); LẦN ĐẦU gặp một loại tab trên máy: tab hiện CÓ NHÃN ở hàng cuối khe 4,5 s, viền nháy 2 nhịp, rồi trượt về cạnh hotbar (`laneTabsPlan`, `laneHintIds`, lưu `world.factory.laneSeen.v1`); 667: về chỉ biểu tượng (2 × 44 vừa, nhãn không vừa) |
+| Ô bánh xe chọn loại to (667) | 54 px, icon trên chữ, chữ **14 px** | 44 px một hàng (icon trái + chữ 12 px); hàng cách nhau theo cao đo thật |
+| Thẻ "Công cụ mới" gần hết khe (667) | 135 px, ô 82 px, chữ 14 px; khi khe chừa hàng tab thì đáy thẻ BỊ CẮT | 97 px (ô 61 px, chữ 11,5 px), nút đóng thành cột phải, "+N" trên dòng nhãn |
+| Toast khi khe có thẻ (667) | ~170 px giữa khe và cụm thao tác, 3 dòng | thế CHỖ dòng mục tiêu ở dải trên (như băng rôn danh hiệu) — 1 dòng ~440 px; khe có thẻ → 1 toast mới nhất, khe trống → 2; tấm lớn / băng rôn đang mở → giữ chỗ cũ |
+| (mới thấy) thế giới mở ngang, đang cầm công cụ | hàng chip "Hướng" của dòng mục tiêu đè thanh thế giới mở 17 px (khi bộ đếm chưa hiện) | dòng mục tiêu + toast chừa bề ngang thanh (đo `--fc-trw`) |
+| (mới thấy) "Bỏ qua" của thẻ hướng dẫn trong khe | 14 px, nặng hơn tiêu đề | 11,5 px |
+
+**Nguyên nhân gốc chữ to**: preflight Tailwind (`button { font-size: 100%; line-height: inherit }`) thắng mọi `font-size` KHÔNG `!important`
+đặt trên `<button>` → ô bánh xe, ô "Công cụ mới", "Bỏ qua" đều lấy 14 px của `.w-fc` (lượt 2–4 tưởng đã đặt 10,5–11,5 px). Đã thêm
+`!important` cho các nút trong khe / bánh xe ngang; CÒN các nút khác cùng lỗi trên máy tính (ô bánh xe máy tính, CHẤM / ĐO) — trông vẫn ổn, chưa đổi.
+
+Script dò: trạng thái mới `lane-toast` (khe có thẻ + 2 toast dài).
+
+### Việc 2 — chọn gì và vì sao
+Bốn mục để ngỏ của PLAN: chơi thử mù, đo GPU nhiều sà lan, vách đá màn 23, "seed kín" Bài Sâu màn 24.
+1. **"Seed kín" màn 24 — đã THỬ trên lõi thật rồi KHÔNG làm** (thử tạm, không commit): sinh "mùa" cho hai mỏ bằng lịch nguồn xung (nguồn
+   p2 = lịch, có sẵn trong lõi — không đổi luật): khe 20 / 40 s, hệ số theo cặp cân bằng (0, 2) / (0,5, 1,5) / (1, 1), 6 seed. Kết quả (kiện/phút
+   · món mất ở mỏ), khe 20 s gắt: `loop2` 60 / 60 / 60 / 60,5 / 57 / 62,5 / 62,5 · 0 mất; `shuttles` 51 / 51 / 49,5 / 51,5 / 46,8 / 53,5 / 52,3 · 31–47
+   mất; `loop1` như `shuttles`; đổi luật rời bến (đầy / 3 / 5 / 10 s) chênh ≤ ±3. **Xếp hạng bố cục không đổi theo seed**, chênh giữa seed
+   (±4) đến từ lượng cung trong cửa sổ 4 phút chứ không từ thiết kế → không có khoảnh khắc "à ra thế" kiểu "học thuộc seed công khai". Cần biến
+   ẩn tác động lên thiết kế (sà lan hỏng, đóng luồng theo bão) = luật mới → đợt sau.
+2. **Chọn: "bến có nhịp" (juice + art) + vách đá** — vì chơi thử thấy lỗi hình thật ở CẢ BA màn sà lan: sàn bến phủ kín ô nên **sà lan đậu
+   bến bị sàn che mất** (chỉ thấy kiện lòi lên), kiện "nhảy" lên khoang không có chuyển động, rời bến không có phản hồi. Khoảnh khắc "à ra thế"
+   của màn 22 (chờ đầy hay chạy theo giờ) giờ NHÌN thấy được: kiện bay lên từng kiện, rời bến hiện "+N" — rời theo giờ "+3 / +8", chờ đầy "+12".
+3. Đo GPU nhiều sà lan (bên dưới). 4. Chơi thử mù: CHƯA (không có người chơi / agent rảnh — giới hạn 3 agent).
+
+### Đã làm (Việc 2)
+- **Bến cập mạn** (`scripts/factory-water.py` → `factory_water.glb`, Blender NỀN `blender -b`): cầu tàu thép lưới dọc mép bờ (+X), khoang
+  nước trống x ∈ [−0,47; 0,2], lốp chắn va, trụ neo ngoài khoang, cần cẩu vươn ra trên khoang. Renderer: sà lan đậu quay NGANG cầu tàu
+  (chọn hướng vuông góc gần mũi nhất, không quay đầu) + dạt vào tâm khoang, vào / rời êm (`berthYaw`, `berthOffset`). Hình dự phòng cùng dáng.
+- **Kiện bay** bờ ↔ khoang theo cung (đỉnh +0,42, nén khi chạm), lệch nhịp khi khung nhảy nhiều kiện; kiện đang bay tới chưa vẽ trên khoang
+  (`bargeEvents`, `crateArc`). **"+N" vàng** khi rời bến có hàng; **cập bến**: vòng nước + 5 giọt bắn. Bể hạt / số riêng, chỉ vẽ khi có
+  (+0–3 lệnh vẽ). Tua nhanh / giảm chuyển động: không bay, không hạt (kiện hiện thẳng như trước).
+- **Vách đá Vịnh Thuỷ Lộ** (màn 22–24, `cliffRocks(spec)`): ô đá dùng cột basalt lục giác CAO (lõi khối nhô 0,6–1,3 ô, mép giáp eo thấp để
+  không che sà lan), đỉnh basalt (mã mặt mới `SPEC.CLIFF`: không dải LED, không vạch "cấm xây"), vách màu basalt Bậc Đá, không kiện / cọc
+  trên khối. Trước: kè gốm kem lát tấm + kiện + vạch chéo vàng → đọc như bệ đất.
+- **Xuất water**: lượng tử hoá meshopt làm lộ lại 46 cặp mặt đồng phẳng cùng chiều (đèn khối / xích LOD1, kiện) dù đã gỡ trước khi nén →
+  thêm lượt `glb-zfight-fix` sau meshopt rồi nén lại (giữ nguyên các bước cũ). `factoryZfight.test` đạt.
+
+### Số đo
+DOM thật (Chrome headless, 667×375, tai thỏ giả 47 px): thẻ "Công cụ mới" 7 công cụ cao 135 → 97 px, ô 82 → 61 px, chữ 14 → 11,5 px;
+ô bánh xe 54 → 44 px.
+
+GPU (Chrome headless, Iris Xe, bậc vừa, `__perf` 3 s, màn 24) — FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác:
+| Cảnh | 1366×768 | 844×390 DPR 2 |
+|---|---|---|
+| 3 sà lan (lời giải `loop2`, Worker) | 53,6 · 10,9 (13,7) · 87 · 85 k | — |
+| 3 sà lan (luồng chính `?factoryMain=1`) | 49,2 · 12,4 (13,1) · 87 · 85 k | — |
+| 15 sà lan (nới giới hạn trong trang, luồng chính) | 50,1 · 12,5 (13,3) · 87 · 100 k | 55,5 · 5,2 (12,7) · 87 · 100 k |
+Số lệnh vẽ không đổi theo số sà lan (instancing); +12 sà lan ≈ +15 k tam giác, GPU trong dải nhiễu (máy có agent khác). Tick lõi không đo riêng.
+
+### Dò tràn (script dò, đủ trạng thái 52)
+Lần chạy đầu lượt này (667 vi, 7 trạng thái khe): 0 tràn / 1 chồng (`wheel`: dòng mục tiêu đè thanh thế giới mở 17 px). Lần cuối, SAU
+mọi sửa, đủ trạng thái của script (51 dòng kết quả mỗi khổ × ngôn ngữ, gồm `lane-toast` mới):
+
+| Khổ | vi: tràn · chồng/cắt/notch · có chủ ý | en |
+|---|---|---|
+| 667 × 375 | 0 · 0 · 44 | 0 · 0 · 50 |
+| 844 × 390 | 0 · 0 · 44 | 0 · 0 · 50 |
+| 390 × 844 | 0 · 0 · 39 | 0 · 0 · 47 |
+| 1366 × 768 | 0 · 0 · 5 | 0 · 0 · 5 |
+| 1920 × 1080 | 0 · 0 · 5 | 0 · 0 · 5 |
+
+Giữa chừng 390 × 844 vi bắt được 1 lỗi mới nhờ trạng thái `lane-toast`: toast "Đang chấm…" đè thẻ "Công cụ mới" 52 px ở điện thoại dọc →
+toast lên dưới cụm trên khi thẻ đó mở (như thẻ dự đoán); chạy lại đủ 390 vi + en: 0 / 0. "Có chủ ý" = dòng mục tiêu rút gọn (clamp), mô tả
+thẻ công trình 3 dòng (chạm mở), thân Trạm / bảng / hộp kính cuộn có thanh cuộn.
+
+### Ảnh
+- `shots/ui5-after-{vi,en}-{667x375,844x390}-*` (19 trạng thái ngang mỗi khổ: l1, l8, res1, drag, build, glass, unlock, milestone, toasts,
+  lane-toast, dock, signal, unlock4, barge, world, wheel, b1, lane-q, lane-pin) — chụp lại SAU sửa nút CHẤM / ĐO lượt 4 và sau lượt này.
+- `shots/l5-dock-load-seq.jpg` (6 khung lúc bốc: sà lan đậu ngang cầu tàu, kiện bay, vòng nước khi cập), `l5-dock-load.jpg`,
+  `l5-dock-depart.jpg` ("+8" khi rời bến theo giờ 3 s), `l5-dock-unload.jpg` (dỡ vào chợ), `l5-cliff-23-desk.jpg` / `l5-cliff-23-close.jpg` /
+  `l5-cliff-23-844.jpg` (trước: `b4-23-jam.jpg`), `l5-perf-15-barges.jpg`. KHÔNG có ảnh "trước" của sà lan bị sàn bến che (ảnh lần chạy
+  đầu bị ghi đè) — thấy lại được bằng `factory_water.glb` cũ.
+
+### Test — `tests/world/factoryUi5.test.ts` (6)
+Tab chờ (667 chỉ biểu tượng, 844 có nhãn, gợi ý → khe có nhãn, chỉ gợi ý tab chưa gặp); cung bay; sự kiện bốc / dỡ / rời bến / cập bến từ
+khung Worker THẬT của lõi màn 22 (≥ 24 kiện bốc, ≥ 12 dỡ, mỗi khung đổi đúng 1 kiện); khung thưa nhảy nhiều kiện; bến cập mạn (4 hướng: ngang
+cầu tàu, dời ra phía biển, quay ≤ 90°); vách đá màn 23 (cột chỉ trên ô đá, trung vị nhô ≥ 0,45, cao nhất ≥ 0,9, mép eo thấp hơn lõi, không đạo
+cụ; màn khác không bật). Cả bộ `tests/world/factory*` + `hubFactoryGate`: 350 / 350 (lần đầu 349 / 350: `factoryZfight` bắt 46 cặp mặt đồng phẳng của GLB water mới → sửa pipeline, chạy lại đạt); tsc 0; eslint sạch các file sửa. Lõi không đổi →
+không cần `gen-realtime --check`.
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+`factory/factory_water.glb` (122 → 127,6 KB; bến cập mạn). Chưa có trên CDN → production vẫn dùng bến cũ (sàn kín) — renderer vẫn cho sà
+lan đậu ngang + dạt 0,13 ô, nên với GLB cũ sà lan vẫn bị sàn che một phần cho tới khi tải bản mới.
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-water.py -- --root <repo> --export --meshopt` (≈ 5 s laptop).
+
+### Chưa kiểm / còn mở
+- Chơi thử mù (lớp 10 / SV) cho màn 22–24 + khe ngang; điện thoại thật (tai thỏ, chạm lên tab chờ), tay cầm thật trên tab, âm thanh,
+  `npm run test:e2e`.
+- Nút khác vẫn dính lỗi preflight cỡ chữ (máy tính: ô bánh xe 14 px, CHẤM / ĐO) — không tràn, chưa đổi.
+- Gợi ý nhãn khi có 3 tab chờ cùng lúc: hàng cuối khe 280 px không đủ → chỉ biểu tượng (+ `title`).
+- Vách đá: vách đứng vẫn thẳng (khối), chưa có bọt sóng vỗ chân vách / chim; chưa xem ở bậc cao.
+- "Seed kín" màn 24: cần biến ẩn ảnh hưởng thiết kế (sà lan hỏng / đóng luồng) — luật mới, đợt sau.

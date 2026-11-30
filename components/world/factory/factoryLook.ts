@@ -174,6 +174,8 @@ export function setA1bLook(on: boolean) {
 
 /** đảo của màn (levels2: "binhluu" / "bacda") → id look */
 /** đảo → bộ nhìn: Cao nguyên Gốm + Bãi Dấu Tích (đá, bậc) mượn Eo Bậc Đá; Đầm Vọng Triều (đầm nước) mượn Bến Bình Lưu — bộ nhìn riêng chờ đợt mỹ thuật */
+/** lượt 5: Vịnh Thuỷ Lộ (màn 22–24) — khối chắn là vách đá tự nhiên (cột basalt + màu đá Bậc Đá), không phải bệ kè gốm */
+export const cliffRocks = (spec: object | undefined): boolean => !!spec && "island" in spec && spec.island === "thuylo";
 export const islandOf = (spec: object | undefined): IslandId => (spec && "island" in spec && (spec.island === "bacda" || spec.island === "caonguyen" || spec.island === "dautich") ? "eoBacDa" : "binhLuu");
 
 // ───────────── uniform dùng chung ─────────────
@@ -755,7 +757,14 @@ if (vUp > 0.5) {
   g *= 1.0 - smoothstep(0.62, 0.5, o.a) * 0.25;
   // bậc cao sáng hơn chút (đọc cao độ từ trên)
   g *= 1.0 + 0.07 * clamp(vLW.y, -1.0, 2.5);
-  if (vSpec > 2.5) {
+  if (vSpec > 3.5) {
+    // lượt 5 — vách đá Vịnh Thuỷ Lộ: đỉnh basalt lục giác như Bậc Đá (cột thật dựng ở dressPlan), không dải LED / vạch "cấm xây" của sân
+    vec2 hx = flHex(vLW.xz * 2.2);
+    float gap = 1.0 - smoothstep(0.02, 0.02 + px * 2.2 + 0.015, hx.x);
+    float stn = flN(vLW.xz * 3.1) * 0.5 + 0.5;
+    g = diffuseColor.rgb * (0.8 + 0.2 * hx.y + 0.08 * stn) * (1.0 - 0.36 * gap * detail);
+    flLed = 0.0;
+  } else if (vSpec > 2.5) {
     // dốc: bê tông kem, gờ chống trượt ngang dốc, vạch chéo vàng / tối ở hai mép bên; dải ở mép bậc cao = vạch chéo
     vec3 rc = diffuseColor.rgb;
     float slope = length(vNxz);

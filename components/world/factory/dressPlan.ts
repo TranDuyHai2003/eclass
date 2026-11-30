@@ -42,6 +42,11 @@ export interface DressSrc {
   ents: DressEnt[];
   island: IslandId;
   level: string;
+  /**
+   * lượt 5: khối chắn là VÁCH ĐÁ tự nhiên (Vịnh Thuỷ Lộ, màn 22–24 — eo giữa hai mỏm đá): cột basalt cao kiểu mỏm đá biển thay "bệ đất có
+   * kiện" của Bến Bình Lưu; không đạo cụ trên khối. Sàn / bờ vẫn theo `island`.
+   */
+  cliff?: boolean;
 }
 
 export interface WallPiece {
@@ -113,6 +118,8 @@ export interface DressPlan {
   armor: PropPlace[];
   /** A1c: kiến trúc lớn hậu cảnh trên trụ bê tông ngoài nước (nhà xưởng, cẩu giàn, si-lô, tháp làm mát, tháp điều phối) */
   skyline: PropPlace[];
+  /** lượt 5: khối chắn là vách đá (cột basalt màu Bậc Đá) */
+  cliff: boolean;
 }
 export interface Kerb {
   cx: number;
@@ -227,7 +234,7 @@ export const COL_STEP = 0.42;
  */
 export function planColumns(src: DressSrc): Column[] {
   const k = cellKit(src);
-  if (!k.terrain || src.island !== "eoBacDa") return [];
+  if (!k.terrain || (src.island !== "eoBacDa" && !src.cliff)) return [];
   const s = COL_STEP;
   const r = (s / Math.sqrt(3)) * 0.97;
   const rowH = (s * Math.sqrt(3)) / 2;
@@ -262,7 +269,8 @@ export function planColumns(src: DressSrc): Column[] {
       const t0 = k.top(c)!;
       const e = Math.min(1, edgeDist(gx, gy) / 1.4);
       const n = hash2(i, j, 3) * 0.55 + hash2(i >> 1, j >> 1, 9) * 0.45;
-      const lift = 0.03 + (0.05 + 0.8 * Math.pow(n, 1.6)) * (0.3 + 0.7 * e);
+      // vách đá (lượt 5): cao hơn hẳn, lởm chởm — lõi khối nhô 0,6–1,3 ô, mép giáp luồng thấp (không che eo / sà lan phía sau)
+      const lift = src.cliff ? 0.1 + (0.22 + 1.0 * Math.pow(n, 1.3)) * (0.2 + 0.8 * e * e) : 0.03 + (0.05 + 0.8 * Math.pow(n, 1.6)) * (0.3 + 0.7 * e);
       out.push({ x: gx - k.W / 2, z: gy - k.H / 2, y0: t0 - 0.32, h: 0.32 + lift, r, tone: 0.66 + 0.3 * hash2(i, j, 5) + 0.12 * n });
     }
   return out;
@@ -659,7 +667,7 @@ export function planProps(src: DressSrc): PropPlace[] {
 /** đạo cụ trên khối chắn của Bến Bình Lưu (kiện, cọc bích, đèn): chỉ ô đá có ô Bắc cũng là đá / ngoài lưới (không che sân phía sau) */
 export function planBlockProps(src: DressSrc): PropPlace[] {
   const k = cellKit(src);
-  if (!k.terrain || src.island !== "binhLuu") return [];
+  if (!k.terrain || src.island !== "binhLuu" || src.cliff) return [];
   const out: PropPlace[] = [];
   const rock = (x: number, y: number) => k.inside(x, y) && k.isRock(y * k.W + x);
   for (let y = 0; y < k.H; y++)
@@ -890,6 +898,7 @@ export function planDress(src: DressSrc): DressPlan {
     landmarks: planLandmarks(src),
     armor: planArmor(src, props),
     skyline: planSkyline(src),
+    cliff: !!src.cliff,
   };
 }
 

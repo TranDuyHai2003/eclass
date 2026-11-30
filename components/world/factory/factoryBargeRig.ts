@@ -118,3 +118,81 @@ export function buoyEdges(x: number, y: number, isLane: (x: number, y: number) =
   }
   return out;
 }
+
+// ───────────── bốc / dỡ thấy được (lượt 5: "bến có nhịp") ─────────────
+
+/** trạng thái sà lan ở khung trước (để so) */
+export interface BargePrev {
+  n: number;
+  st: number;
+}
+/** sự kiện cảnh từ hai khung liên tiếp: kiện bay lên / xuống sà lan, sà lan rời bến có hàng ("+N"), sà lan cập bến (vòng nước) */
+export interface BargeEvents {
+  /** dir +1 = bốc (bờ → khoang), −1 = dỡ (khoang → bờ); `from` = số kiện trên khoang TRƯỚC lần đổi (chọn chỗ xếp) */
+  flights: { id: number; dir: 1 | -1; count: number; from: number }[];
+  departs: { id: number; n: number }[];
+  docks: number[];
+}
+
+/**
+ * So khung trước / sau của từng sà lan. Số kiện tăng / giảm khi đang ĐẬU = bốc / dỡ (khung thưa hoặc tua nhanh có thể nhảy nhiều kiện
+ * một lần → `count` > 1, cảnh rải các kiện bay lệch nhịp). Sà lan mới xuất hiện (chưa có khung trước) không sinh sự kiện.
+ * Rời bến = đang đậu → không đậu mà khoang còn hàng (đi từ bến bốc); cập bến = không đậu → đậu.
+ */
+export function bargeEvents(prev: ReadonlyMap<number, BargePrev>, cur: readonly BargeView[]): BargeEvents {
+  const out: BargeEvents = { flights: [], departs: [], docks: [] };
+  for (const b of cur) {
+    const p = prev.get(b.id);
+    if (!p) continue;
+    const dn = b.n - p.n;
+    if (dn !== 0 && (b.st === BST.DOCK || p.st === BST.DOCK)) out.flights.push({ id: b.id, dir: dn > 0 ? 1 : -1, count: Math.abs(dn), from: p.n });
+    if (p.st === BST.DOCK && b.st !== BST.DOCK && b.n > 0) out.departs.push({ id: b.id, n: b.n });
+    if (p.st !== BST.DOCK && b.st === BST.DOCK) out.docks.push(b.id);
+  }
+  return out;
+}
+
+/** thời gian một kiện bay giữa bờ và khoang (s) — ngắn hơn nhịp bốc 1 kiện / 5 tick (0,25 s) để không dồn đống */
+export const CRATE_FLIGHT = 0.22;
+
+/**
+ * Vị trí + cỡ của kiện đang bay ở tiến độ u ∈ [0, 1] trên cung parabol từ `a` tới `b` (đỉnh cao hơn điểm cao hơn `h`), xoay nhẹ;
+ * chạm đích thì nén dẹt rồi bật lại (u > 0,82). Trả null khi ngoài [0, 1].
+ */
+export function crateArc(u: number, a: [number, number, number], b: [number, number, number], h = 0.42): { p: [number, number, number]; sx: number; sy: number; spin: number } | null {
+  if (!(u >= 0 && u <= 1)) return null;
+  const top = Math.max(a[1], b[1]) + h;
+  // parabol qua a (u = 0), đỉnh, b (u = 1): y = (1−u)²·a + 2u(1−u)·c + u²·b với c chọn để cực đại ≈ top
+  const c = 2 * top - (a[1] + b[1]) / 2;
+  const y = (1 - u) * (1 - u) * a[1] + 2 * u * (1 - u) * c + u * u * b[1];
+  const p: [number, number, number] = [a[0] + (b[0] - a[0]) * u, y, a[2] + (b[2] - a[2]) * u];
+  const land = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) : 0;
+  return { p, sx: 1 + 0.22 * land, sy: 1 - 0.3 * land, spin: (1 - u) * 1.2 };
+}
+
+// ───────────── bến cập mạn (lượt 5) ─────────────
+
+/** tâm khoang nước của bến (ô, theo trục +X của mẫu bến = phía bờ): cầu tàu x ∈ [0,2; 0,47], khoang [−0,47; 0,2] */
+export const BERTH_X = -0.13;
+/** góc quay (three rotation.y) của mẫu bến hướng `dir` — như FactoryWater (−dir · π/2) */
+export const dockYaw = (dir: number) => (-dir * Math.PI) / 2;
+
+/**
+ * Hướng mũi sà lan khi đậu bến hướng `dir` (−1 = không đậu → null): NGANG cầu tàu, chọn trong hai hướng vuông góc cái gần mũi hiện tại
+ * nhất (không quay đầu 180°).
+ */
+export function berthYaw(dir: number, cur: number): number | null {
+  if (dir < 0) return null;
+  const a = dockYaw(dir) + Math.PI / 2;
+  const b = dockYaw(dir) - Math.PI / 2;
+  const d = (x: number) => Math.abs(Math.atan2(Math.sin(x - cur), Math.cos(x - cur)));
+  return d(a) <= d(b) ? a : b;
+}
+
+/** độ dời (thế giới x, z) tới tâm khoang nước của bến hướng `dir`, nhân độ cập `k` ∈ [0, 1] (dir < 0 → 0) */
+export function berthOffset(dir: number, k: number): [number, number] {
+  if (dir < 0 || k <= 0) return [0, 0];
+  const t = dockYaw(dir);
+  // three: rotation.y = θ đưa +X cục bộ về (cos θ, 0, −sin θ)
+  return [BERTH_X * Math.cos(t) * k, -BERTH_X * Math.sin(t) * k];
+}

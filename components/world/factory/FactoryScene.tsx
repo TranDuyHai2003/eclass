@@ -36,6 +36,7 @@ import {
   floorMaterial,
   grassGeo,
   grassMaterial,
+  cliffRocks,
   islandOf,
   lookU,
   oceanMaterial,
@@ -532,8 +533,11 @@ function Island() {
     const ts = terrainSrc();
     // khối chắn theo đảo (Bình Lưu: kè gốm kem; Bậc Đá: basalt); vách ô đất lùi 4 cm — kè mẫu Blender (FactoryDress) phủ đúng mép
     const I = ISLANDS[island];
+    // lượt 5: vách đá Vịnh Thuỷ Lộ — vách / đỉnh khối chắn màu basalt Bậc Đá (trước: kè gốm kem → đọc như bệ đất)
+    const cliff = cliffRocks(specOf(useFactory.getState().level));
+    const R = cliff ? ISLANDS.eoBacDa : I;
     if (legacy && ts) return buildTerrainChunks(ts, { elevate: true, base: terrainBaseCommon(ts) }).filter((c) => c.geo);
-    return ts ? buildTerrainChunks(ts, { elevate: true, wallInset: 0.04, palette: { rock: I.rockSide, rockTop: I.rockTop } }).filter((c) => c.geo) : [];
+    return ts ? buildTerrainChunks(ts, { elevate: true, wallInset: 0.04, palette: { rock: R.rockSide, rockTop: R.rockTop }, cliff }).filter((c) => c.geo) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tsig đại diện cho địa hình của live.layout
   }, [tsig, island, legacy]);
   useEffect(() => () => terrain.forEach((c) => c.geo?.dispose()), [terrain]);

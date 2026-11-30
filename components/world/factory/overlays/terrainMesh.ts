@@ -32,9 +32,11 @@ export interface TerrainOpts {
   palette?: Partial<typeof PALETTE>;
   /** (elevate) lùi vách đứng của ô ĐẤT vào trong ô (m) — kè mẫu Blender (dressPlan) phủ đúng mép, vách lưới làm nền phía sau */
   wallInset?: number;
+  /** lượt 5: ô đá là VÁCH ĐÁ tự nhiên (Vịnh Thuỷ Lộ) — đỉnh basalt lục giác, không vạch "cấm xây" / dải LED (mã SPEC.CLIFF) */
+  cliff?: boolean;
 }
 /** mã bề mặt (thuộc tính aSpec — factoryLook.floorMaterial tô theo mã) */
-export const SPEC = { FLOOR: 0, ROCK: 1, PAINT: 2, RAMP: 3 } as const;
+export const SPEC = { FLOOR: 0, ROCK: 1, PAINT: 2, RAMP: 3, CLIFF: 4 } as const;
 export const PALETTE = {
   /** mặt đất theo bậc (thấp → cao) */
   tops: ["#9fb38a", "#a9b6a2", "#b8bfb4", "#c9ccc4"],
@@ -188,7 +190,7 @@ export function buildTerrainChunks(src: TerrainSrc, o: TerrainOpts = {}, only?: 
           if (!draw) continue;
           let tc = rock ? C.rockTop : h < base && !o.elevate ? C.low : C.tops[Math.min(C.tops.length - 1, Math.max(0, h))];
           if (fl[c] & TER.NOBORE) tc = tc.clone().lerp(C.noBore, 0.55);
-          top(b, x0, z0, x0 + 1, z0 + 1, yTop, tc, rock ? SPEC.ROCK : fl[c] & TER.NOBORE || !o.elevate ? SPEC.PAINT : SPEC.FLOOR);
+          top(b, x0, z0, x0 + 1, z0 + 1, yTop, tc, rock ? (o.cliff ? SPEC.CLIFF : SPEC.ROCK) : fl[c] & TER.NOBORE || !o.elevate ? SPEC.PAINT : SPEC.FLOOR);
           // vạch chéo cấm khoan
           if (fl[c] & TER.NOBORE) {
             const yy = yTop + 0.004;
