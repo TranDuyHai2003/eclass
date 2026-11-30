@@ -155,8 +155,8 @@
   .w-fc .w-qc:not(.w-dq).is-full .w-qc__q { grid-row: 2; max-height: calc(min(218px, calc(100dvh - var(--fc-t) - var(--fc-b) - 120px)) - 106px); }
   .w-fc .w-qc:not(.w-dq).is-full .w-qc__more { grid-column: 1; grid-row: 3; justify-self: start; }
 
-  /* nút CHẤM / ĐO (cột 2 ô của cụm thao tác, 88 px): chữ "MEASURE" từng bị rút "MEASU…" — bỏ giãn chữ, biểu tượng nhỏ lại */
-  .w-fc .w-fc__acts .w-fc__btn--go { gap: 4px; letter-spacing: 0; padding: 0 4px !important; font-size: 12px; }
+  /* nút CHẤM / ĐO (cột 2 ô của cụm thao tác, 88 px): biểu tượng trên, chữ dưới — chữ có trọn bề ngang (trước "MEASURE" bị rút "MEASU…") */
+  .w-fc .w-fc__acts .w-fc__btn--go { flex-direction: column; gap: 2px; letter-spacing: 0.02em; padding: 0 4px !important; font-size: 12.5px; line-height: 1; }
   .w-fc .w-fc__acts .w-fc__btn--go > svg { width: 17px; height: 17px; flex: none; }
 
   /* băng rôn chương của thế giới (vài giây khi vào nhà máy) đè ngang dải trên: dòng mục tiêu + nhãn cảnh mờ đi nhường nó; thẻ dự đoán
@@ -189,4 +189,12 @@
 .w-fc__unlmore {
   align-self: center; height: 24px; display: inline-flex; align-items: center; padding: 0 8px !important; font-size: 12px; font-weight: 900;
   color: var(--ef-ink) !important; background: var(--ef-cy) !important; clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
+/* điện thoại dọc: không có khe, nhưng thẻ công trình / cảnh báo / công cụ mới vẫn MỘT lớp một lúc (Lane.tsx) — trước: thẻ "Công cụ mới"
+   đè thẻ công trình 118 px, cảnh báo B1 đè thẻ công trình 56 px; lưới điện trống "Chưa có lưới điện" ẩn như bản ngang (nút lớp Điện
+   đã nói trạng thái — trước: bản tiếng Anh đè dòng mục tiêu 4–14 px) */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-fc [data-lane="wait"] { display: none !important; }
+  .w-fc__tr .w-fc__pow.is-empty { display: none; }
 }

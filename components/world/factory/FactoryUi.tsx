@@ -1873,7 +1873,15 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
       // không đè cụm mục tiêu trên trái (thẻ màn + dòng mục tiêu) khi thẻ nằm cùng cột với nó
       const tl = document.querySelector(".w-fc__top")?.getBoundingClientRect();
       const minTop = tl && left < tl.right ? Math.max(64, tl.bottom + 8) : 64;
-      const top = Math.max(minTop, Math.min(H - h - sa.b - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      let top = Math.max(minTop, Math.min(H - h - sa.b - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      // không chui xuống cụm thao tác dưới phải (UI lượt 4 — thẻ sà lan bản tiếng Anh đè nút CHẤM 8 px ở 1366): nâng lên trên cụm,
+      // không đủ chỗ thì dời sang trái cụm
+      const acts = document.querySelector(".w-fc__acts")?.getBoundingClientRect();
+      if (acts && acts.width && left < acts.right && left + w > acts.left && top + h > acts.top - 8) {
+        const up = acts.top - 8 - h;
+        if (up >= minTop) top = up;
+        else left = Math.max(mL, acts.left - 8 - w);
+      }
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
       el.style.setProperty("--py", `${Math.round(Math.max(14, Math.min(h - 14, p.y - top)))}px`);
@@ -1888,7 +1896,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
   useFactory((s) => s.statsAt);
   const box = useRef<HTMLDivElement>(null);
   const ent0 = live.byId.get(id);
-  const { lane, shown } = useLaneSlot("info", true);
+  const { lane, attr } = useLaneSlot("info", true);
   const [more, setMore] = useState(false);
   const det = useRef<HTMLParagraphElement>(null);
   const [clip, setClip] = useState(false);
@@ -2115,7 +2123,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
       ref={box}
       data-padnav
       className={`w-fc__card w-fc__card--info w-fc__glass ${more ? "is-more" : ""}`}
-      data-lane={lane ? (shown ? "on" : "wait") : undefined}
+      data-lane={attr}
       data-label-avoid
       role="dialog"
       data-nonmodal

@@ -81,7 +81,7 @@ export function B1Alerts({ T, lang }: { T: Tx; lang: Lang }) {
   const list = !v || panel ? [] : v.alerts.filter((a) => LOSS_KINDS.has(a.kind) && a.seat === 1 && a.eta > v.t - 10 * TPS && !hidden.includes(a.id)).slice(-3);
   // UI lượt 4 — điện thoại ngang: cảnh báo vào khe thông tin (cột trái), MỘT thẻ (gấp nhất trước) + nút lật "1/3 ▸" thay vì 3 dải chồng
   // lên thanh thế giới mở / hotbar
-  const { lane, shown } = useLaneSlot("alert", list.length > 0);
+  const { lane, shown, attr } = useLaneSlot("alert", list.length > 0);
   if (!v || !list.length) return null;
   if (lane) {
     const sorted = [...list].sort((a, b) => a.eta - b.eta);
@@ -114,7 +114,7 @@ export function B1Alerts({ T, lang }: { T: Tx; lang: Lang }) {
     );
   }
   return (
-    <div className="w-b1__alerts" role="status" aria-live="polite">
+    <div className="w-b1__alerts" data-lane={attr} role="status" aria-live="polite">
       {list.map((a) => {
         const I = iconOf(a.kind);
         const left = a.eta - v.t;

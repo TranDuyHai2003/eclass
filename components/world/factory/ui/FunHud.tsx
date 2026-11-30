@@ -114,11 +114,11 @@ export function UnlockCard({ tools, T, lang, onTry, onClose }: { tools: Tool[]; 
     if (tools.length) sfx.pickup(true);
   }, [tools]);
   // UI lượt 4: điện thoại ngang — thẻ vào khe thông tin (cột trái), ô công cụ thành lưới 3 cột, còn lại "+N" (ô hotbar vẫn loé)
-  const { lane, shown: on } = useLaneSlot("unlock", tools.length > 0);
+  const { attr } = useLaneSlot("unlock", tools.length > 0);
   if (!tools.length) return null;
   const shown = tools.slice(0, 3);
   return (
-    <div className="w-fc__unl" data-lane={lane ? (on ? "on" : "wait") : undefined} data-label-avoid role="status" aria-live="polite">
+    <div className="w-fc__unl" data-lane={attr} data-label-avoid role="status" aria-live="polite">
       <span className="w-fc__unltag">{tools.length > 1 ? T("Công cụ mới", "New tools") : T("Công cụ mới", "New tool")}</span>
       <div className="w-fc__unlrow">
         {shown.map((t) => {

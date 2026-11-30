@@ -2312,3 +2312,88 @@ tsc 0, eslint sạch các file sửa, `tests/world/factory*.test.ts` 327/327 (sa
   cảnh báo B1 ngang đè thanh thế giới mở / hotbar, hàng bánh xe chọn loại đè cụm thao tác ở 667, chip hộp kính lệch 15 px khỏi đáy,
   thẻ công trình B4 (bến dỡ / đèn khối) sát cụm thao tác / bộ đếm, thẻ "Công cụ mới" B4 (7 công cụ) đè cụm thao tác.
 - Điện thoại thật (tai thỏ thật, cuộn quán tính), tay cầm thật, âm thanh (headless không nghe), `npm run test:e2e`.
+
+## UI lượt 4 — điện thoại NGANG là bố cục riêng (01/12/2026)
+
+Người dùng: "để ý kỹ UI/UX trên mobile màn ngang, ngay khi vô màn factorio đã thấy scroll chọn 1 trong 4 đáp án rồi, rất xấu không
+giống UI game". Phạm vi: `components/world/factory/ui/*`, `FactoryUi.tsx`, CSS, `scripts/ui-overflow-audit.mjs`, thêm một chỗ nhỏ ở
+`sandbox/B1Hud.tsx` (dải cảnh báo dùng khe). Không đụng sim / levels / cảnh 3D / farm / GLB.
+
+### Nguyên tắc bố cục ngang (375–390 px cao)
+- Mép trái = thẻ màn + dòng mục tiêu + **khe thông tin**; mép phải = nút hệ thống + bộ đếm + thanh thế giới mở + cụm thao tác; đáy giữa =
+  hotbar. Giữa màn để trống cho cảnh.
+- **Một lớp thông tin chính mỗi lúc** (`ui/Lane.tsx`, logic thuần `ui/laneLogic.ts`): thẻ công trình > cảnh báo B1 > công cụ mới > hướng
+  dẫn dùng chung MỘT khe ở cột trái (dưới dòng mục tiêu / băng rôn danh hiệu, trên hotbar, đo theo khung thật → `--lane-t/-h/-w`). Lớp
+  chờ thành tab 44 px (biểu tượng + chấm màu) cạnh trái hotbar — bấm tab = đưa lớp đó lên khe; lớp mới xin chỗ thì bỏ ghim. Khe quá thấp
+  (< 96 px) → tắt, các lớp hiện như cũ. Khe nhường khi thẻ dự đoán / Bài Sâu / kết quả / bản đồ chọn màn / bánh xe đang mở.
+- Máy tính / điện thoại dọc: khe tắt, giữ bố cục lượt 3.
+
+### Đã làm
+1. **Khe thông tin** (`Lane.tsx`: `useLaneSlot` / `useLaneHost` / `LaneTabs`): vào bằng trượt từ trái (token `--ui-dur-3`), tab bật lần
+   lượt, giảm chuyển động = tức thời. Toast dời sang phải khe khi khe có thẻ. Thẻ trong khe có `data-label-avoid` (nhãn cảnh nhường).
+2. **Thẻ hướng dẫn** trong khe: "Bỏ qua" lên góc trên phải (trước: một hàng 44 px riêng → nửa dưới thẻ rỗng), không mũi nhọn, vòng sáng vẫn
+   chỉ đích; khe nhường tấm lớn thì tắt cả vòng. Đợi băng rôn chương của thế giới tắt.
+3. **Cảnh báo B1** trong khe: MỘT thẻ (gấp nhất trước) — đầu thẻ "⚠ CẢNH BÁO · 0:30 · 1/3 ▸ · ✕", thân là câu cảnh báo (trước: 3 dải chồng
+   lên thanh thế giới mở + hotbar).
+4. **Thẻ "Công cụ mới"** trong khe: lưới 3 ô (biểu tượng trên, tên dưới) + chip "+N" cạnh nút đóng (bản máy tính cũng có "+N" — trước 7
+   công cụ chỉ thấy 3, không báo còn).
+5. **Thẻ công trình** trong khe: KHÔNG cuộn (trước `overflow-y: auto`); mô tả 3 dòng, có dấu ▾ khi bị rút → chạm mở đủ (dòng phụ ẩn tạm);
+   Xoay / Gỡ thành 2 nút biểu tượng 44 px trên đầu thẻ cạnh nút đóng; chip cấu hình một hàng. Máy tính: thẻ nổi cạnh vật không chui xuống
+   cụm thao tác (nâng lên / dời trái).
+6. **Thẻ dự đoán ngang**: cao theo nội dung (trước luôn 218 px, nửa dưới trống, đáp án lơ lửng); đề trái co chữ trong giới hạn riêng, đáp
+   án phải, "Xem đề đầy đủ" dưới đáp án; nhãn phụ chỉ "MÀN 01" (trước "MÀN 08 · TRƯỚC …" bị rút). Thẻ đợi băng rôn chương "Bến Bình Lưu"
+   tắt mới trượt vào (trước: hai tấm lớn chồng nhau ngay khi vào màn, "Chạm để bỏ qua" đè đầu thẻ); trong lúc băng rôn hiện, dòng mục
+   tiêu + nhãn cảnh mờ đi nhường nó.
+7. **Bánh xe chọn loại** (điện thoại): hàng ô kẹp giữa mép an toàn trái và cụm thao tác (`wheelRows`, có test; trước ô "Kho" đè cụm thao
+   tác 54 px ở 667).
+8. **Thanh thế giới mở** ở cột phải: chỉ biểu tượng 44 px (trước 5 nút có chữ trải gần hết giữa màn ở 667). Nút CHẤM / ĐO: bỏ giãn chữ
+   (trước "MEASU…"). Hộp kính trừ chiều cao bộ đếm (trước đáy tràn khỏi màn 15 px ở 844).
+9. **Bản đồ chọn màn + tay cầm**: nút VÀO của chặng khoá dùng `aria-disabled` thay `disabled` — trông tắt nhưng tay cầm tới được, bấm thì
+   rung chặng + báo lý do (trước: chặng khoá ở hàng dưới làm D↓ kẹt, script báo "tới VÀO=false" ở cả 2 khổ ngang).
+10. **Script dò**: trạng thái `lane-q` (cảnh báo + hướng dẫn + thẻ công trình cùng lúc) và `lane-pin` (bấm tab Cảnh báo); mọi trạng thái
+    đợi băng rôn chương tắt (trước trạng thái `drag` bị bỏ qua ở 844, `l1` chụp phải băng rôn).
+
+### Trước → sau (script dò, trạng thái: trước 49, sau 51)
+| Khổ · ngôn ngữ | Tràn trước → sau | Chồng / cắt / notch trước → sau |
+|---|---|---|
+| 667 × 375 · vi | 1 → 0 | 57 → 0 |
+| 667 × 375 · en | 1 → 0 | 60 → 0 |
+| 844 × 390 · vi | 4 → 0 | 3 → 0 |
+| 844 × 390 · en | 4 → 0 | 22 → 0 |
+| 390 × 844 · vi + en | — → 0 | (giữa chừng 19) → 0 |
+| 1366 × 768 · vi + en | — → 0 | — → 0 |
+| 1920 × 1080 · vi + en | — → 0 | — → 0 |
+"Trước" = lần chạy đầu lượt này (cùng script, cùng 49 trạng thái). "Tràn" trước gồm 1 lỗi tay cầm (`pad-picker` "tới VÀO=false") + hộp kính
+844 tràn đáy 15 px / lấn thanh home. Số 44 / 9 trong ghi chú lượt 3 khác số đo ở đây vì lần đó chưa gộp đủ trạng thái B4. Dọc 390: sau khi
+có khe ngang, lần chạy giữa chừng thấy 19 chồng (thẻ "Công cụ mới" / cảnh báo đè thẻ công trình, lưới điện trống bản en đè dòng mục tiêu —
+phần lớn có từ trước) → sửa bằng chế độ xếp hàng cho dọc. Còn lại "có chủ ý": dòng mục tiêu thu gọn (clamp), mô tả thẻ công trình rút 3
+dòng (clamp, chạm mở), thân Trạm / bảng / hộp kính cuộn có thanh cuộn (`scroll-ok`). Không dùng `data-overlay-ok` mới.
+
+### Ảnh (`shots/ui4-before-*` → `ui4-after-*`, tự xem từng ảnh)
+- Vào màn 1 (667): `ui4-before-vi-667x375-l1` (băng rôn chương + thẻ dự đoán 218 px chồng nhau) → `ui4-after-vi-667x375-l1` (thẻ gọn
+  theo nội dung, vào sau băng rôn). Đề dài: `ui4-before-vi-844x390-l8` → `ui4-after-vi-844x390-l8`.
+- Thế giới mở: `ui4-before-vi-844x390-world` / `ui4-before-en-667x375-world` → `ui4-after-vi-844x390-world`, `ui4-after-en-667x375-world`;
+  B1: `ui4-before-vi-667x375-b1` → `ui4-after-vi-667x375-b1`; khe + tab: `ui4-after-vi-667x375-lane-q`, `-lane-pin`,
+  `ui4-after-en-844x390-lane-pin`.
+- Bánh xe: `ui4-before-vi-667x375-wheel` → `ui4-after-vi-667x375-wheel`. B4: `ui4-before-vi-667x375-dock` / `-signal` →
+  `ui4-after-vi-667x375-dock` / `-signal` / `-unlock4`, `ui4-after-vi-844x390-dock`. Danh hiệu: `ui4-after-vi-667x375-milestone`.
+- Hộp kính: `ui4-before-vi-844x390-glass` → `ui4-after-vi-844x390-glass`. Nút MEASURE (biểu tượng trên chữ): `ui4-after-en-667x375-drag`.
+  Dọc: `ui4-after-vi-390x844-dock`.
+
+Tự chấm (như người chơi): ngang giờ đọc ra hai cột rõ ràng, giữa màn thoáng; thẻ trong khe cùng một kiểu (than chì, vạch nhấn màu theo
+loại), không còn hộp trôi giữa cảnh. Chưa ưng: tab chờ chỉ có biểu tượng (cần học một lần), ô bánh xe chọn loại vẫn to so với hotbar ở 667,
+thẻ "Công cụ mới" chiếm gần hết khe ở 667 (ô 64 px), khi khe có thẻ thì toast ở 667 chỉ rộng ~170 px (xuống 2–3 dòng).
+
+### Kiểm
+- tsc 0; eslint sạch các file sửa (script dò bị eslint bỏ qua theo cấu hình); `tests/world/factory*.test.ts` 333 / 333 (có
+  `factoryUi4.test.ts` 6 test mới: ưu tiên / ghim / đếm tham chiếu của khe, hình học khe 667 / 844, hàng bánh xe kẹp trong [lo, hi]).
+- Script dò (Chrome headless, cổng 9595 / 9596): ngang 667 + 844 × vi + en lần cuối đủ 51 trạng thái; 390 × 844 vi + en; 1366 / 1920 vi + en.
+
+### Chưa kiểm / còn mở
+- Lần chạy 1366 / 1920 bị ngắt 3 trạng thái cuối (en 1920 `term-map/board/b1`) vì giới hạn thời gian giữ khoá → chạy bù riêng 3 trạng
+  thái đó: 0 lỗi. Sau sửa "thẻ nổi né cụm thao tác" chỉ chạy lại 1366 en các trạng thái thẻ công trình (barge / info / dock / signal) + dọc.
+- Sửa cuối (nút CHẤM / ĐO xếp biểu tượng trên chữ) chỉ chạy lại 667 / 844 en `l1 / res1 / build / drag / glass` (+ vi 667) — 0 lỗi; ảnh
+  ngang khác trong `ui4-after-*` chụp trước sửa này (nút còn một hàng).
+- Băng rôn chương (`components/world/ui/AreaTitle.tsx`) không sửa (ngoài phạm vi) — chỉ cho dòng mục tiêu / nhãn cảnh mờ đi và thẻ dự
+  đoán đợi nó tắt.
+- Điện thoại thật (tai thỏ thật, chạm thật lên tab chờ), tay cầm thật trên tab chờ / khe, âm thanh, `npm run test:e2e`.

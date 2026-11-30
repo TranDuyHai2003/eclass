@@ -2,7 +2,8 @@
 /**
  * UI lượt 4 — KHE THÔNG TIN của điện thoại ngang (logic thuần: ./laneLogic.ts). Chỉ bật ở màn thấp (max-height 500 px): thẻ công trình,
  * cảnh báo B1, thẻ "Công cụ mới" và thẻ hướng dẫn dùng chung MỘT khe ở cột trái; lớp ưu tiên cao nhất hiện, lớp khác thành tab chờ dưới
- * khe (bấm tab = đưa lớp đó lên). Máy tính / điện thoại dọc: mọi lớp hiện như cũ (khe tắt).
+ * khe (bấm tab = đưa lớp đó lên). Điện thoại dọc: không có khe (giữ chỗ của từng thẻ) nhưng vẫn MỘT lớp một lúc giữa thẻ công trình /
+ * cảnh báo / công cụ mới (đóng lớp trên thì lớp dưới hiện; hướng dẫn giữ cách né riêng). Máy tính: mọi lớp hiện như cũ.
  * Hình học khe đo theo khung thật mỗi lần HUD đổi cỡ → biến CSS --lane-t / --lane-h / --lane-w trên .w-fc (ui4.css dùng).
  */
 import { useEffect, useLayoutEffect, type CSSProperties } from "react";
@@ -13,29 +14,41 @@ import { safeInsets } from "./anchor";
 import { laneActive, laneAdd, laneBox, laneDrop, laneQueue, laneTabsAt, type LaneId, type LaneWant } from "./laneLogic";
 
 export const LANE_MQ = "(max-height: 500px)";
+export const TALL_MQ = "(orientation: portrait) and (max-width: 640px)";
 
-export const useLane = create<{ want: LaneWant; pin: LaneId | null; compact: boolean; ok: boolean }>(() => ({ want: {}, pin: null, compact: false, ok: true }));
+export const useLane = create<{ want: LaneWant; pin: LaneId | null; compact: boolean; tall: boolean; ok: boolean }>(() => ({ want: {}, pin: null, compact: false, tall: false, ok: true }));
 
-/** một lớp xin chỗ trong khe khi `on`; trả `shown` (khe tắt → luôn true) và `lane` (đang nằm trong khe) */
-export function useLaneSlot(id: LaneId, on: boolean): { shown: boolean; lane: boolean } {
+/**
+ * một lớp xin chỗ khi `on`. Trả `lane` (đang nằm trong khe — điện thoại ngang), `shown` (đến lượt hiện; không xếp hàng → luôn true) và
+ * `attr` cho thuộc tính data-lane ("on" / "wait"; không xếp hàng → undefined)
+ */
+export function useLaneSlot(id: LaneId, on: boolean): { shown: boolean; lane: boolean; attr: "on" | "wait" | undefined } {
+  const lane = useLane((s) => s.compact && s.ok);
+  const tall = useLane((s) => s.tall);
+  const reg = on && (lane || (tall && id !== "coach"));
   useEffect(() => {
-    if (!on) return;
+    if (!reg) return;
     useLane.setState((s) => ({ want: laneAdd(s.want, id), pin: null }));
     return () => useLane.setState((s) => ({ want: laneDrop(s.want, id), pin: s.pin === id ? null : s.pin }));
-  }, [id, on]);
-  const lane = useLane((s) => s.compact && s.ok);
+  }, [id, reg]);
   const active = useLane((s) => laneActive(s.want, s.pin));
-  return { lane: lane && on, shown: !lane || !on || active === id };
+  const shown = !reg || active === id;
+  return { lane: lane && on, shown, attr: reg ? (shown ? "on" : "wait") : undefined };
 }
 
 /** FactoryUi: theo dõi khổ màn + đo khe (đáy cụm mục tiêu, đỉnh hotbar, cụm thao tác) → biến CSS trên .w-fc */
 export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
   useEffect(() => {
     const mq = window.matchMedia(LANE_MQ);
-    const sync = () => useLane.setState({ compact: mq.matches });
+    const mt = window.matchMedia(TALL_MQ);
+    const sync = () => useLane.setState({ compact: mq.matches, tall: mt.matches });
     sync();
     mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
+    mt.addEventListener("change", sync);
+    return () => {
+      mq.removeEventListener("change", sync);
+      mt.removeEventListener("change", sync);
+    };
   }, []);
   useLayoutEffect(() => {
     const el = root.current;

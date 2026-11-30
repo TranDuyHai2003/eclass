@@ -111,7 +111,7 @@ export function Coach({ lang }: { lang: Lang }) {
   const card = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   // UI lượt 4: điện thoại ngang — thẻ nằm trong khe thông tin (cột trái), nhường lớp ưu tiên cao hơn (thẻ công trình, cảnh báo…)
-  const { lane, shown } = useLaneSlot("coach", !!view);
+  const { lane, shown, attr } = useLaneSlot("coach", !!view);
   const laneRef = useRef({ lane, shown });
   laneRef.current = { lane, shown };
 
@@ -312,7 +312,7 @@ export function Coach({ lang }: { lang: Lang }) {
   return (
     <>
       <div ref={ring} className="w-coach__ring" aria-hidden />
-      <div ref={card} className="w-coach" data-lane={lane ? (shown ? "on" : "wait") : undefined} data-label-avoid role="status" aria-live="polite">
+      <div ref={card} className="w-coach" data-lane={attr} data-label-avoid role="status" aria-live="polite">
         <div className="w-coach__h">
           <GraduationCap size={14} aria-hidden />
           <span>{t.title[lang]}</span>
