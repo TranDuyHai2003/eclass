@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { ITEM, KIND } from "../../lib/world/factory/defs";
 import { ITEM_STRIDE, type FrameMsg } from "../../lib/world/factory/host";
 import { beltCurveGeo, beltFarGeo, beltStraightGeo, famFarGeo, famGeo, landMergedGeo, type FamKey } from "../../components/world/factory/factoryGeo";
-import { BLINK_HZ, FAMS, FactoryRender, RCFG, SC, SC_BADGE, blinkK, statusCode, type RenderSrc } from "../../components/world/factory/factoryRender";
+import { BLINK_HZ, FAMS, FAMS2, FactoryRender, RCFG, SC, SC_BADGE, blinkK, statusCode, type RenderSrc } from "../../components/world/factory/factoryRender";
 import {
   FLAG,
   MODEL_OF,
@@ -96,7 +96,8 @@ test("đất gộp: mặt trên phủ đúng các ô đất, vách đúng mép �
 test("LOD xa rẻ hơn nhiều so với hình gần (công trình, băng)", () => {
   let sn = 0;
   let sf = 0;
-  for (const k of FAMS as FamKey[]) {
+  // họ A1d (FAMS2) chỉ có mẫu Blender — hình thủ tục của chúng là hình mượn / rỗng, không thuộc phép so này
+  for (const k of FAMS.filter((f) => !(FAMS2 as string[]).includes(f)) as FamKey[]) {
     const n = tri(famGeo(k));
     const f = tri(famFarGeo(k));
     assert.ok(f * 2 <= n, `${k}: xa ${f} vs gần ${n}`);

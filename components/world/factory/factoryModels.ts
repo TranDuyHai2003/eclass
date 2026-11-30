@@ -54,7 +54,8 @@ export const ISLAND_BASE = "binhLuu";
 export const MAX_PARTS = 8;
 /** số kênh animation tối đa mỗi mẫu (aAnim là vec4) */
 export const MAX_SLOTS = 4;
-export const FLAG = { PAINT: 0, GLOW: 1, DECAL: 2, LEAF: 3 } as const;
+/** A1d: EMIT = tự phát sáng theo màu đỉnh (lửa trong lò, kính nóng) — không theo trạng thái, ẩn / hiện bằng kênh scale */
+export const FLAG = { PAINT: 0, GLOW: 1, DECAL: 2, LEAF: 3, EMIT: 4 } as const;
 /** decal nằm sát mặt sơn: đẩy ra theo pháp tuyến (thay polygonOffset — cùng một vật liệu với thân) */
 const DECAL_LIFT = 0.004;
 
@@ -308,6 +309,7 @@ function emit(acc: Acc, geo: THREE.BufferGeometry, m: THREE.Matrix4, part: numbe
 const leafFlag = (kind: string | undefined, mat: string | undefined) => {
   const k = kind ?? "";
   const m = mat ?? "";
+  if (k === "emit" || m.includes("emit")) return FLAG.EMIT;
   if (k === "glow" || m.includes("glow")) return FLAG.GLOW;
   if (k === "decal" || m.includes("decal")) return FLAG.DECAL;
   if (k === "leaf" || m.includes("leaf")) return FLAG.LEAF;
@@ -509,6 +511,26 @@ export const MODEL_OF: Record<string, string[]> = {
   mooringReeds: ["mooringReeds"],
   crack: ["cracker"],
   tunnelExit: ["tunnelExit"],
+  // A1d: lưu chất / mạch / lò mẻ / tái chế / máy khoan (factoryRender.FAMS2)
+  pipeO: ["pipeO"],
+  pipeI: ["pipeI"],
+  pipeL: ["pipeL"],
+  pipeT: ["pipeT"],
+  pipeX: ["pipeX"],
+  tank: ["tank"],
+  pump: ["pump"],
+  intake: ["intake"],
+  valve: ["valve"],
+  sensor: ["sensor"],
+  gate: ["gate"],
+  kiln: ["kiln"],
+  dryRack: ["dryRack"],
+  dryer: ["dryer"],
+  burner: ["burner"],
+  recycler: ["recycler"],
+  drill: ["drill"],
+  oreSand: ["oreSand"],
+  oreShell: ["oreShell"],
 };
 
 export interface ModelSet {
@@ -555,6 +577,8 @@ export const modelU = {
   uGrainK: { value: 0 },
   /** cường độ đèn trạng thái (HDR) */
   uGlow: { value: 1.25 },
+  /** cường độ lá EMIT (lửa / kính nóng, HDR — bloom bắt nhẹ) */
+  uEmit: { value: 2.2 },
 };
 export const GRAIN_K = 0.14;
 
@@ -650,6 +674,7 @@ uniform float uDecalOn;
 uniform float uLeafOn;
 uniform float uGrainK;
 uniform float uGlow;
+uniform float uEmit;
 varying vec2 vFac;
 varying vec2 vUv2;
 varying vec3 vStat;
@@ -659,7 +684,10 @@ varying vec2 vGrain;`,
         "#include <color_fragment>",
         `#include <color_fragment>
 float facFl = vFac.y;
-if (facFl > 1.5) {
+if (facFl > 3.5) {
+  // lửa / kính nóng: tối phần khuếch tán, ánh sáng đến từ phát xạ
+  diffuseColor.rgb *= 0.35;
+} else if (facFl > 1.5) {
   // decal / lá: alpha cắt (atlas), tắt nếu chưa nạp được ảnh
   bool isLeaf = facFl > 2.5;
   if ((isLeaf ? uLeafOn : uDecalOn) < 0.5) discard;
@@ -675,12 +703,13 @@ if (facFl > 1.5) {
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-if (facFl > 0.5 && facFl < 1.5) totalEmissiveRadiance += vStat * uGlow;`,
+if (facFl > 0.5 && facFl < 1.5) totalEmissiveRadiance += vStat * uGlow;
+if (facFl > 3.5) totalEmissiveRadiance += vColor.rgb * uEmit;`,
       );
     // toon lai: dải specular + viền theo vai trò (sơn lì / gốm bóng / gỗ, đá nhám), decal như sơn, lá nhám; tiêu điểm theo bản sao
-    hybridToon(sh, { pbr: "facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
+    hybridToon(sh, { pbr: "facFl > 3.5 ? vec2(1.0, 0.0) : facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
   };
-  m.customProgramCacheKey = () => "factory-model-v2";
+  m.customProgramCacheKey = () => "factory-model-v3";
   return m;
 }
 

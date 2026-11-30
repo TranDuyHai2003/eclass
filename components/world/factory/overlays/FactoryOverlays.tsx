@@ -10,7 +10,7 @@
  *    ô lấy (xanh dương) / ô thả (xanh lá) theo hướng + tầm, cả cho tay đang chọn.
  * Mọi chuyển động bám tick mô phỏng; giảm chuyển động (fxReducedMotion) → rô-to đứng yên, cần tay nhảy thẳng tới tư thế.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { DX, DY, INS, INS_REACH, ITEM, ITEMS, KIND, POLE_LINK, POLE_SUPPLY, isRs3Kind, opposite } from "@/lib/world/factory/defs";
@@ -21,7 +21,7 @@ import { useWorld } from "../../store";
 import { POW_STRIDE } from "@/lib/world/factory/host";
 import { errText, insVariantOf, live, pairExits, useFactory, type MirrorEnt } from "../factoryState";
 import { buildTerrainChunks, terrainMaterial, terrainNeeded, toonGradient } from "./terrainMesh";
-import { famOf } from "../factoryRender";
+import { famOf, modelFamKeys, rs3HasModel } from "../factoryRender";
 import { cellElev, pickGround } from "../factoryLook";
 import { DiagLayer } from "./DiagLayer";
 import { pairTimeHidden } from "@/lib/world/factory/levels2";
@@ -113,13 +113,20 @@ const yawOf = (d: number) => -Math.atan2(DY[d], DX[d]) + Math.PI / 2; // +z củ
 
 function FallbackEnts() {
   const rev = useFactory((s) => s.rev);
+  // họ mẫu Blender nạp xong / bật tắt → lọc lại (A1d: lưu chất / mạch có mẫu thì lô vẽ của cảnh lo)
+  const [mrev, setMrev] = useState(modelFamKeys.rev);
+  useFrame(() => {
+    if (modelFamKeys.rev !== mrev) setMrev(modelFamKeys.rev);
+  });
   const ents = useMemo(() => {
     const out: MirrorEnt[] = [];
-    // chỉ vẽ loại mà bộ vẽ lô của cảnh CHƯA có họ hình (famOf → null) — tránh vẽ chồng khi họ GLB đã nối
-    for (const e of live.grid.values()) if ((e.kind === KIND.INSERTER || e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE || e.kind === KIND.POLE || e.kind === KIND.GEN || isRs3Kind(e.kind)) && !famOf(e)) out.push(e);
+    // chỉ vẽ loại mà bộ vẽ lô của cảnh CHƯA có họ hình (famOf → null; bộ luật 3: họ chưa có mẫu GLB) — tránh vẽ chồng
+    for (const e of live.grid.values()) {
+      if (isRs3Kind(e.kind) ? !rs3HasModel(e) : (e.kind === KIND.INSERTER || e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE || e.kind === KIND.POLE || e.kind === KIND.GEN) && !famOf(e)) out.push(e);
+    }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- live.grid đổi tại chỗ theo rev
-  }, [rev]);
+  }, [rev, mrev]);
   return (
     <group>
       {ents.map((e) => (
@@ -211,7 +218,7 @@ function toonCache(c: string) {
   return m;
 }
 
-// ───────────── B3 · bộ luật 3: hình thủ tục (chưa có mẫu Blender — đợt mỹ thuật sau) ─────────────
+// ───────────── B3 · bộ luật 3: hình thủ tục DỰ PHÒNG (A1d: mẫu Blender trong factoryRender; chỉ vẽ khi GLB chưa có họ đó) ─────────────
 
 const FLUID_COL: Record<number, string> = { [ITEM.WATER]: "#4aa8ff", [ITEM.HEAT]: "#ff8a4a" };
 const R3MAT = {
