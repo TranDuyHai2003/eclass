@@ -47,7 +47,7 @@ import { fedFrom, outIssue, type OutIssue } from "@/lib/world/factory/diag";
 import { facingChip } from "@/lib/world/factory/facing";
 import { INS_STAT_STRIDE, MACH_STAT_STRIDE, POW_STRIDE, SINK_STAT_STRIDE } from "@/lib/world/factory/host";
 import { sfx } from "@/lib/world/sfx";
-import { lastDevice } from "@/lib/world/prefs";
+import { lastDevice, onDeviceChange } from "@/lib/world/prefs";
 import { useLang, useWorld } from "../store";
 import { useCompact } from "../ui/Paged";
 import { useEscLayer } from "../ui/escStack";
@@ -94,7 +94,7 @@ import {
   type MirrorEnt,
   type Tool,
 } from "./factoryState";
-import { qolToast } from "../ui/notes";
+import { qolToast, useNotes } from "../ui/notes";
 import { COOP_COLORS, coopCaps, coopLive, useCoop } from "./coop";
 import { useParty } from "../party/party";
 import { GlassOpenButton, SciencePanels, ScienceButton } from "./science/ScienceHud";
@@ -105,7 +105,7 @@ import "./factory.css";
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { toolCfgOf, type ToolCfg } from "@/lib/world/factory/world/spec";
 import { BoardPanel, MapPanel, SandboxBar, SandboxPanels } from "./sandbox/SandboxHud";
-import { B1Panel } from "./sandbox/B1Hud";
+import { B1Alerts, B1Panel } from "./sandbox/B1Hud";
 import { useSandbox } from "./sandbox/sandboxState";
 import { ScienceHub } from "./science/ScienceHub";
 // D1 · bố cục game: hotbar, tấm phủ Trạm điều hành, hướng dẫn trong cảnh, phản hồi bám cảnh
@@ -117,13 +117,16 @@ import { Coach, TutorialList } from "./ui/Coach";
 import { useCoach } from "./ui/coachStore";
 import { WorldMarks } from "./ui/WorldMarks";
 import { QuestCard } from "./ui/QuestCard";
+import { DeepCard, DeepChip, useDeepUi } from "./ui/DeepCard";
 import { LevelMap } from "./ui/LevelMap";
 import { CountUp, PopStars, useCine } from "./ui/juice";
 import { CineStrip, MilestoneBanner, OutputCounter, UnlockCard, useUnlockGlow } from "./ui/FunHud";
 import { emitFactoryEvent, useFactoryOutput } from "./factoryEvents";
-import { tileCenter } from "./ui/anchor";
+import { safeInsets, tileCenter } from "./ui/anchor";
+import { encodeReport, makeReport } from "@/lib/world/factory/teacher";
 import "./ui/gameui.css";
 import "./ui/ui2.css";
+import "./ui/ui3.css";
 
 type Tx = (vi: string, en: string) => string;
 type Lang = "vi" | "en";
@@ -278,6 +281,20 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   const paused = useFactory((s) => s.paused);
   const measureP = useFactory((s) => s.measureP);
   const jobP = useJobPct();
+  // UI lượt 3: thiết bị đang dùng → <html data-input> (CSS vẽ vòng tiêu điểm cho tay cầm cả khi trình duyệt không coi tiêu điểm
+  // bằng mã là :focus-visible — tay cầm không phải bàn phím)
+  useEffect(() => {
+    const root = document.documentElement;
+    const set = (d: string) => {
+      root.dataset.input = d;
+    };
+    set(lastDevice());
+    const off = onDeviceChange(set);
+    return () => {
+      off();
+      delete root.dataset.input;
+    };
+  }, []);
   // kết quả tới khi đang dùng tay cầm: tiêu điểm vào thẻ kết quả ngay (Ⓐ bấm nút, D-pad chuyển, Ⓑ đóng)
   useEffect(() => {
     if (phase !== "result" || lastDevice() !== "pad") return;
@@ -296,6 +313,25 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   const viewQ = useFactory((s) => s.viewQ);
   const variantRs1 = useFactory((s) => s.variant) && !l2Of(level);
   const [picker, setPicker] = useState(false);
+  // bản đồ chọn màn đóng có hoạt ảnh ra (dur-3) rồi mới bỏ khỏi DOM; mở lại giữa chừng = huỷ đóng
+  const [pickerOut, setPickerOut] = useState(false);
+  const pickerT = useRef(0);
+  const closePicker = useCallback(() => {
+    window.clearTimeout(pickerT.current);
+    setPickerOut(true);
+    pickerT.current = window.setTimeout(
+      () => {
+        setPicker(false);
+        setPickerOut(false);
+      },
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 200,
+    );
+  }, []);
+  const openPicker = () => {
+    window.clearTimeout(pickerT.current);
+    setPickerOut(false);
+    setPicker(true);
+  };
   /** nhóm đang mở bánh xe chọn loại */
   const [sub, setSub] = useState<string | null>(null);
   // dòng mục tiêu thu gọn được (điện thoại: tự thu một dòng khi cầm công cụ xây — chơi thử D); gợi ý mới → mở
@@ -323,17 +359,23 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   useEscLayer(picker || sub !== null || selected !== null || !!pairStart || !!bp, () => {
     if (pairStart) return useFactory.setState({ pairStart: null });
     if (bp) return bpMode(null);
-    if (picker) return setPicker(false);
+    if (picker) return closePicker();
     if (sub !== null) return setSub(null);
     useFactory.setState({ selected: null });
   });
   // thẻ dự đoán: Esc chỉ THU GỌN thành chip "Dự đoán" trên dòng mục tiêu (mở lại được), không bỏ qua
   useEscLayer(predictOpen && !!spec?.predict && phase === "build" && mode === "main" && !picker, () => useFactory.setState({ predictOpen: false }));
+  // thẻ Bài Sâu: vào chế độ sâu = mở thẻ; Esc thu gọn thành chip (xây tiếp được)
+  const deepMin = useDeepUi((s) => s.min);
+  useEffect(() => {
+    if (mode === "deep") useDeepUi.setState({ min: false });
+  }, [mode, level]);
+  useEscLayer(mode === "deep" && !deepMin && phase === "build" && !!l2Of(level) && !picker, () => useDeepUi.setState({ min: true }));
 
   // DEV: móc cho script kiểm thử trình duyệt
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
-    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach, sci: useSci, useSandbox, emit: emitFactoryEvent, out: useFactoryOutput, specOf, ORDER, WORLD_ID, setLang: (l: Lang) => useWorld.setState({ lang: l }) };
+    (window as unknown as Record<string, unknown>).__factory = { useFactory, live, loadLevel, startMeasure, cancelMeasure, choosePredict, runVariant, issue, requestCheck, setMode, runBench, runDeep, answerWhy, useCoop, coopLive, coopStart, bpMode, bpSaveSel, openTerm, closeTerm, coach: useCoach, sci: useSci, useSandbox, emit: emitFactoryEvent, out: useFactoryOutput, specOf, ORDER, WORLD_ID, setLang: (l: Lang) => useWorld.setState({ lang: l }), tileCenter, toast: qolToast, notes: useNotes, teacher: { makeReport, encodeReport } };
   }, []);
 
   const pickTool = useCallback(
@@ -476,12 +518,12 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   return (
     <div className={`w-fc ${term ? "has-term" : ""}`}>
       {/* data-padnav: tay cầm D↓ đưa tiêu điểm vào hàng nút trên / thẻ đang mở (padFocusCard) */}
-      <div className="w-fc__top" data-padnav>
+      <div className="w-fc__top" data-padnav data-label-avoid>
         <div className="w-fc__row">
           <button type="button" className="w-fc__icon w-fc__glass" onClick={onExit} aria-label={T("Về Quảng trường", "Back to the plaza")} title={T("Về Quảng trường", "Back to the plaza")}>
             <ChevronLeft size={20} />
           </button>
-          <button type="button" className="w-fc__lvl w-fc__glass" onClick={() => setPicker((p) => !p)} aria-expanded={picker} title={T("Chọn màn", "Choose a level")}>
+          <button type="button" className="w-fc__lvl w-fc__glass" onClick={() => (picker && !pickerOut ? closePicker() : openPicker())} aria-expanded={picker} title={T("Chọn màn", "Choose a level")}>
             <b className="w-fc__lvlno">{spec?.n ? String(spec.n).padStart(2, "0") : "∞"}</b>
             <span className="n">{spec ? spec.name[lang] : T("Thử tải", "Stress test")}</span>
             {mode !== "main" && <span className={`w-fc__mode m-${mode}`}>{mode === "deep" ? T("sâu", "deep") : T("biến thể", "variant")}</span>}
@@ -531,6 +573,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                 </button>
               )}
               {l2 && answered && !predictOpen && phase === "build" && mode === "main" && <BenchChip spec={l2} T={T} lang={lang} />}
+              {l2 && mode === "deep" && deepMin && phase === "build" && l2.deep.kind !== "play" && <DeepChip spec={l2} T={T} />}
               {phase === "build" && tool !== "view" && tool !== "remove" && tool !== "pole" && tool !== "wind" && tool !== "wheel" && !isPair && (
                 <span className="w-fc__predchip w-fc__facing" title={T("Đang giữ hướng đặt (mũi tên theo màn hình) — R để xoay", "Remembered placement direction (arrows as on screen) — R to rotate")}>
                   {T("Hướng", "Facing")}: <b>{facingOf(tool, dirNow, viewQ)[lang]}</b> · R
@@ -539,10 +582,10 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             </div>
         )}
       </div>
-      {picker && <LevelMap T={T} lang={lang} onClose={() => setPicker(false)} />}
+      {picker && <LevelMap T={T} lang={lang} out={pickerOut} onClose={closePicker} />}
 
       {/* trên phải: hệ thống (Khoa học · Trạm điều hành) + trạng thái thế giới mở + lưới điện */}
-      <div className="w-fc__tr">
+      <div className="w-fc__tr" data-label-avoid>
         <div className="w-fc__row w-fc__sys">
           <ScienceButton T={T} />
           <button
@@ -560,6 +603,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
         <OutputCounter T={T} lang={lang} />
         {isWorld && <SandboxBar T={T} lang={lang} />}
         {power && gridLevel && <PowerPanel T={T} />}
+        {/* UI lượt 3: cảnh báo B1 trong cột (máy tính) — không còn đè bảng lưới điện; điện thoại: bản ở SandboxPanels */}
+        {isWorld && <B1Alerts T={T} lang={lang} />}
       </div>
 
       <SandboxPanels T={T} lang={lang} />
@@ -577,7 +622,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
           T={T}
         />
       )}
-      {l2 && mode === "deep" && phase === "build" && l2.deep.kind !== "play" && <DeepCard spec={l2} T={T} lang={lang} />}
+      {l2 && mode === "deep" && phase === "build" && l2.deep.kind !== "play" && !deepMin && !picker && <DeepCard key={l2.id} spec={l2} T={T} lang={lang} />}
 
       {phase === "result" &&
         (cine.active ? (
@@ -588,7 +633,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
           <ResultCard T={T} lang={lang} played={cine.played} />
         ))}
       <MilestoneBanner T={T} lang={lang} />
-      {phase === "build" && !picker && !(spec?.predict && predictOpen && mode === "main") && (
+      {phase === "build" && !picker && !(spec?.predict && predictOpen && mode === "main") && !(l2 && mode === "deep" && !deepMin && l2.deep.kind !== "play") && (
         <UnlockCard
           tools={unlock.fresh}
           T={T}
@@ -607,7 +652,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       <WorldMarks />
 
       {/* dưới phải: cụm thao tác + CHẤM */}
-      <div className="w-fc__acts" role="group" aria-label={T("Thao tác", "Actions")}>
+      <div className="w-fc__acts" role="group" aria-label={T("Thao tác", "Actions")} data-label-avoid>
         <button type="button" className="w-fc__btn" onClick={undo} disabled={!canUndo} aria-label={T("Hoàn tác", "Undo")} title={`${T("Hoàn tác", "Undo")} (Ctrl+Z)`}>
           <Undo2 size={18} />
         </button>
@@ -681,7 +726,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       </div>
 
       {/* dưới giữa: hotbar + dải cấu hình của công cụ đang cầm */}
-      <div className="w-fc__dock">
+      <div className="w-fc__dock" data-label-avoid>
         {showCfg && <SubBar T={T} lang={lang} spec={cfg} />}
         <Hotbar
           slots={slots}
@@ -1128,7 +1173,7 @@ function SubBar({ T, lang, spec }: { T: Tx; lang: Lang; spec: ToolCfg | null }) 
 function PowerPanel({ T }: { T: Tx }) {
   useFactory((s) => s.statsAt);
   const p = live.stats?.power;
-  if (!p || !p.length) return <div className="w-fc__pow w-fc__glass">{T("Chưa có lưới điện", "No power network yet")}</div>;
+  if (!p || !p.length) return <div className="w-fc__pow w-fc__glass is-empty">{T("Chưa có lưới điện", "No power network yet")}</div>;
   const rows: { S: number; D: number; r: number; poles: number; users: number; gens: number }[] = [];
   for (let i = 0; i < p.length; i += POW_STRIDE) rows.push({ S: p[i], D: p[i + 1], r: p[i + 2], poles: p[i + 3], users: p[i + 4], gens: p[i + 5] });
   return (
@@ -1163,44 +1208,6 @@ function BenchChip({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
           {T("Bàn thử đo", "Bench")}: <b>{bench.option}</b> · {right ? T("đúng ✓", "match ✓") : T(`dự đoán ${predict}`, `you guessed ${predict}`)}
         </span>
       )}
-    </div>
-  );
-}
-
-// ───────────── biến thể sâu dạng câu hỏi ─────────────
-
-function DeepCard({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
-  const answers = useFactory((s) => s.deepAnswers);
-  const d = spec.deep;
-  return (
-    <div data-padnav className="w-fc__card w-fc__card--q w-fc__glass" role="dialog" data-nonmodal aria-label={d.label[lang]}>
-      <h3>
-        <GraduationCap size={14} /> {d.label[lang]}
-        <button type="button" onClick={() => setMode("main")} aria-label={T("Về hợp đồng chính", "Back to the main contract")}>
-          <X size={16} />
-        </button>
-      </h3>
-      {d.kind === "bests" ? (
-        <p>{T("Dựa vào kỷ lục từng trục ở hợp đồng chính.", "Uses your per-axis bests from the main contract.")}</p>
-      ) : (
-        d.quiz?.map((q) => (
-          <div key={q.id} className="w-fc__dq">
-            <span>{q.q[lang]}</span>
-            <div className="w-fc__opts">
-              {q.options.map((o) => (
-                <button key={o.id} type="button" className={`w-fc__opt w-fc__opt--s ${answers[q.id] === o.id ? "is-sel" : ""}`} onClick={() => useFactory.setState({ deepAnswers: { ...answers, [q.id]: o.id } })}>
-                  {o.label.split(" / ")[lang === "vi" ? 0 : 1] ?? o.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))
-      )}
-      <div className="w-fc__cardacts">
-        <button type="button" className="w-fc__btn w-fc__btn--go" onClick={runDeep} disabled={d.kind === "quiz" && (d.quiz ?? []).some((q) => !answers[q.id])}>
-          {T("Kiểm chứng bằng mô phỏng", "Verify with the sim")} <ArrowRight size={16} />
-        </button>
-      </div>
     </div>
   );
 }
@@ -1833,17 +1840,21 @@ function useFloatNear(ref: React.RefObject<HTMLDivElement | null>, x: number, y:
       const w = el.offsetWidth;
       const h = el.offsetHeight;
       const gap = 34;
+      // lề = vùng an toàn (tai thỏ khi cầm ngang) + 12 px — UI lượt 3
+      const sa = safeInsets();
+      const mL = 12 + sa.l;
+      const mR = 12 + sa.r;
       let side = "r";
       let left = p.x + gap;
-      if (left + w > W - 12) {
+      if (left + w > W - mR) {
         side = "l";
         left = p.x - gap - w;
       }
-      left = Math.max(12, Math.min(W - w - 12, left));
+      left = Math.max(mL, Math.min(W - w - mR, left));
       // không đè cụm mục tiêu trên trái (thẻ màn + dòng mục tiêu) khi thẻ nằm cùng cột với nó
       const tl = document.querySelector(".w-fc__top")?.getBoundingClientRect();
       const minTop = tl && left < tl.right ? Math.max(64, tl.bottom + 8) : 64;
-      const top = Math.max(minTop, Math.min(H - h - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
+      const top = Math.max(minTop, Math.min(H - h - sa.b - (H < 500 ? 64 : 96), p.y - Math.min(56, h / 2)));
       el.style.left = `${Math.round(left)}px`;
       el.style.top = `${Math.round(top)}px`;
       el.style.setProperty("--py", `${Math.round(Math.max(14, Math.min(h - 14, p.y - top)))}px`);

@@ -35,7 +35,7 @@ const DEF = new Map(REBINDS.map((r) => [r.id, r.def]));
 const TAB_ORDER: SettingsTab[] = ["menu", "display", "graphics", "effects", "audio", "controls", "social", "access"];
 
 // ───────────── Menu / bảng ─────────────
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="button"], [role="tab"], [role="switch"], [role="radio"], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="button"], [role="tab"], [role="switch"], [role="radio"], [tabindex]:not([tabindex="-1"])';
 const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]');
 
 /** bảng đang mở trên cùng (null = không có bảng nhận tiêu điểm). Thẻ không chặn (data-nonmodal: thẻ hướng dẫn) không tính —
@@ -107,6 +107,26 @@ function navigate(dir: NavDir) {
   const list = focusables(root).filter((e) => e !== cur);
   const i = spatialPick(box(cur), list.map(box), dir);
   if (i >= 0) return focusEl(list[i]);
+  // lên / xuống không có ô trong nón hướng (vd. nút VÀO ở góc dưới phải bản đồ chọn màn khi đang đứng ở chặng bên trái):
+  // lấy ô gần nhất phía dưới / trên theo chiều dọc (lệch ngang tính nhẹ) — trước: D↓ kẹt ở hàng chặng cuối
+  if (dir === "up" || dir === "down") {
+    const c = box(cur);
+    const cx = c.x + c.w / 2;
+    const cy = c.y + c.h / 2;
+    let best: HTMLElement | null = null;
+    let bd = Infinity;
+    for (const el of list) {
+      const b = box(el);
+      const dy = dir === "down" ? b.y + b.h / 2 - cy : cy - (b.y + b.h / 2);
+      if (dy <= 8) continue;
+      const d = dy + Math.abs(b.x + b.w / 2 - cx) * 0.25;
+      if (d < bd) {
+        bd = d;
+        best = el;
+      }
+    }
+    if (best) return focusEl(best);
+  }
   // hết ô theo hướng ngang: Cài đặt → đổi thẻ; bảng khác → lật trang (← →)
   if (dir === "left" || dir === "right") {
     if (!switchTab(dir === "left" ? -1 : 1)) tapKey(dir === "left" ? "ArrowLeft" : "ArrowRight");

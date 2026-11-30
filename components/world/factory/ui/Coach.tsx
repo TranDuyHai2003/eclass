@@ -15,9 +15,13 @@ import { live, specOf, useFactory } from "../factoryState";
 import { useSandbox } from "../sandbox/sandboxState";
 import { useB1 } from "../sandbox/B1Hud";
 import { useSci } from "../science/scienceStore";
-import { tileCenter } from "./anchor";
+import { safeInsets, tileCenter } from "./anchor";
 import { loadCoach, markSeen, replayTut, resetTuts, setTutOff, useCoach } from "./coachStore";
 import { termTab } from "./termStore";
+
+/** khối HUD thẻ hướng dẫn phải tránh (UI lượt 3 — chồng lấn) */
+const COACH_AVOID = ".w-qtoast, .w-b1__alert, .w-fc__ms, .w-fc__cine, .w-fc__card--info, .w-hb, .w-hb__wi, .w-fc__acts, .w-fc__goal, .w-fc__lvl, .w-fc__sys, .w-fc__out, .w-sb__bar, .w-fc__pow, .w-fc__unl, .w-sci__glass, .w-sci__pins";
+
 
 type Lang = "vi" | "en";
 
@@ -206,8 +210,14 @@ export function Coach({ lang }: { lang: Lang }) {
         left = ax - cw / 2;
         top = below ? ay : ay - ch;
       }
-      left = Math.max(10, Math.min(W - cw - 10, left));
-      top = Math.max(56, Math.min(H - ch - 10, top));
+      // lề = vùng an toàn (tai thỏ / thanh home) — UI lượt 3
+      const sa = safeInsets();
+      const minL = 10 + sa.l;
+      const maxL = W - cw - 10 - sa.r;
+      const minT = Math.max(56, 8 + sa.t);
+      const maxT = H - ch - 10 - sa.b;
+      left = Math.max(minL, Math.min(maxL, left));
+      top = Math.max(minT, Math.min(maxT, top));
       // màn thấp (điện thoại ngang): đích lớn (thẻ dự đoán…) không chừa chỗ trên / dưới → đặt cạnh bên nếu đủ rộng,
       // không thì ẩn thẻ hướng dẫn (đích đã tự nói việc cần làm) thay vì đè lên nó (UI lượt 2)
       // thẻ dự đoán đang mở (ui/QuestCard) và bước này không chỉ vào nó: tạm ẩn (hotbar đang ẩn dưới thẻ, tránh chồng hai hộp thoại)
@@ -221,13 +231,44 @@ export function Coach({ lang }: { lang: Lang }) {
         if (side === null) hide = true;
         else {
           left = side;
-          top = Math.max(56, Math.min(H - ch - 10, tr.top));
+          top = Math.max(minT, Math.min(maxT, tr.top));
+        }
+      }
+      // UI lượt 3: tránh các khối HUD khác (toast, cảnh báo B1, băng rôn, thẻ công trình, bánh xe, dòng mục tiêu…) — trừ chính
+      // đích đang chỉ. Đè → thử ngay trên / dưới / trái / phải khối đó, chọn chỗ trống gần chỗ cũ nhất; mũi nhọn tắt khi đã dời.
+      let moved = false;
+      if (!hide) {
+        const obs: { r: DOMRect; toast: boolean }[] = [];
+        for (const o of document.querySelectorAll<HTMLElement>(COACH_AVOID)) {
+          if (tEl && (tEl.contains(o) || (o.contains(tEl) && o.matches(".w-fc__card--info")))) continue;
+          const r = o.getBoundingClientRect();
+          // toast / thẻ công trình đang mở = việc người chơi đang xem → không né được thì thẻ hướng dẫn nhường (báo từ B4: che thẻ công
+          // trình trên điện thoại ngang)
+          if (r.width > 0 && r.height > 0 && getComputedStyle(o).visibility !== "hidden") obs.push({ r, toast: o.matches(".w-qtoast, .w-fc__card--info") });
+        }
+        const ovl = (l: number, t: number, r: DOMRect) => Math.max(0, Math.min(l + cw, r.right + 6) - Math.max(l, r.left - 6)) * Math.max(0, Math.min(t + ch, r.bottom + 6) - Math.max(t, r.top - 6));
+        const cost = (l: number, t: number) => obs.reduce((a, o) => a + ovl(l, t, o.r), 0);
+        if (cost(left, top) > 0) {
+          const cl = (l: number) => Math.max(minL, Math.min(maxL, l));
+          const ct = (t: number) => Math.max(minT, Math.min(maxT, t));
+          const cands: [number, number][] = [];
+          for (const { r } of obs) cands.push([cl(left), ct(r.top - ch - 8)], [cl(left), ct(r.bottom + 8)], [cl(r.left - cw - 8), ct(top)], [cl(r.right + 8), ct(top)]);
+          // chỗ trống gần nhất; không có chỗ trống (màn chật) → chỗ đè ít nhất
+          const scored = cands.map(([l, t]) => ({ l, t, c: cost(l, t), d: Math.hypot(l - left, t - top) })).sort((a, b) => a.c - b.c || a.d - b.d);
+          const best = scored[0];
+          if (best && best.c < cost(left, top)) {
+            moved = best.d > 24;
+            left = best.l;
+            top = best.t;
+          }
+          // vẫn đè thông báo (toast — vài giây) / thẻ công trình: nhường, thẻ hướng dẫn tạm ẩn
+          if (obs.some((o) => o.toast && ovl(left, top, o.r) > 0)) hide = true;
         }
       }
       c.style.visibility = hide ? "hidden" : "";
       if (hide) rg.style.display = "none";
       c.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-      c.dataset.side = below ? "below" : "above";
+      c.dataset.side = moved ? "free" : below ? "below" : "above";
       if (ax !== null) c.style.setProperty("--ax", `${Math.round(Math.max(18, Math.min(cw - 18, ax - left)))}px`);
       else c.style.removeProperty("--ax");
     };

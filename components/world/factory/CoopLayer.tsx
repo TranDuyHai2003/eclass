@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { Label3D } from "../ui/Labels";
 import { live, useFactory, bpPasteAt, bpPlacement, bpProbe, bpProbeKey, bpSetSel } from "./factoryState";
 import { COOP_COLORS, coopCursor, coopLive, pendingCells, useCoop } from "./coop";
 import { cellElev } from "./factoryLook";
@@ -221,9 +221,8 @@ function Cursor({ slot, x, y, name }: { slot: number; x: number; y: number; name
         <ringGeometry args={[0.5, 0.64, 4]} />
         <meshBasicMaterial color={col} transparent opacity={0.95} depthTest={false} toneMapped={false} />
       </mesh>
-      <Html position={[0, 0.9, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: "none" }}>
-        <div style={{ background: col, color: "#10131a", font: "600 11px/1.2 system-ui, sans-serif", padding: "2px 6px", borderRadius: 8, whiteSpace: "nowrap", boxShadow: "0 1px 3px #0006" }}>{name || `#${slot + 1}`}</div>
-      </Html>
+      {/* UI lượt 3: tên bạn cùng phòng = nhãn kiểu thẻ (viền màu ghế) tự kẹp vào màn, thu gọn khi neo ra khỏi màn */}
+      <Label3D position={[0, 0.9, 0]} text={name || `#${slot + 1}`} short={`#${slot + 1}`} variant="tag" fit prio={4} maxDist={200} onEl={(el) => el.style.setProperty("--lc", col)} />
     </group>
   );
 }

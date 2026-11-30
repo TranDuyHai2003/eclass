@@ -939,7 +939,7 @@ function WorldLabels() {
   const vi = lang === "vi";
   const fmt = (v: number) => (vi ? (Math.round(v * 10) / 10).toString().replace(".", ",") : (Math.round(v * 10) / 10).toString());
   const sinks = useMemo(() => {
-    const out: { e: MirrorEnt; text: string }[] = [];
+    const out: { e: MirrorEnt; text: string; short: string }[] = [];
     const st = live.stats;
     let nSink = 0;
     for (const e of live.grid.values()) if (e.kind === KIND.SINK) nSink++;
@@ -957,7 +957,12 @@ function WorldLabels() {
           }
       const name = `${vi ? "Bến" : "Dock"} ${"ABCD"[e.p1] ?? ""}`.trim();
       // chưa có món nào: nói rõ đang chờ (chơi thử B: "0/ph" trong 22 s đầu trông như hỏng); số nguyên, không lẫn dấu thập phân
-      out.push({ e, text: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"} · ${total}` : `${name} · ${vi ? "đang chờ món đầu…" : "waiting for the first item…"}` });
+      // UI lượt 3: nhãn kiểu thẻ tự kẹp vào màn; neo ra ngoài màn → chữ gọn
+      out.push({
+        e,
+        text: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"} · ${total}` : `${name} · ${vi ? "đang chờ món đầu…" : "waiting for the first item…"}`,
+        short: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"}` : `${name} · ${vi ? "chờ…" : "waiting…"}`,
+      });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -984,11 +989,11 @@ function WorldLabels() {
   }, [overlay, statsAt, rev, vi]);
   return (
     <group>
-      {sinks.map(({ e, text }) => (
-        <Label3D key={`k${e.id}`} text={text} position={[wx(e.x + 0.5), 1.65 + cellElev(e.x, e.y), wz(e.y + 0.5)]} variant="small" maxDist={200} />
+      {sinks.map(({ e, text, short }) => (
+        <Label3D key={`k${e.id}`} text={text} short={short} position={[wx(e.x + 0.5), 1.65 + cellElev(e.x, e.y), wz(e.y + 0.5)]} variant="tag" fit prio={2} maxDist={200} />
       ))}
       {flows.map((f) => (
-        <Label3D key={f.k} text={f.text} position={[wx(f.x), 0.75 + cellElev(Math.floor(f.x), Math.floor(f.z)), wz(f.z)]} variant="small" scale={0.9} maxDist={200} />
+        <Label3D key={f.k} text={f.text} position={[wx(f.x), 0.75 + cellElev(Math.floor(f.x), Math.floor(f.z)), wz(f.z)]} variant="tag" fit prio={f.text.startsWith("⚠") ? 1 : 0} scale={0.9} maxDist={200} />
       ))}
     </group>
   );
