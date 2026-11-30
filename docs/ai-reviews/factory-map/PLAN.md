@@ -738,3 +738,19 @@ Báo cáo: `playtest/D-lop9-round2/REPORT.md`. Ảnh kiểm chứng: `shots/p1-f
   tên dòng chảy, băng tải trên đỉnh dầm (kiện hàng do code chạy ở `CRATE_Y`), xe con + móc cẩu, hai đèn pha, cáp võng, đèn hiệu
   hổ phách, thang, ống + van, tủ điều khiển, thùng gỗ / phuy / công-te-nơ.
 - `FactoryDoor.tsx`: `useGLTF` + `toonize`, khung thủ tục cũ chỉ còn là dự phòng khi thiếu node. Ảnh: `shots/hub-gate-*.jpg`.
+
+## Giai đoạn 2 — lộ trình thực thi toàn bộ nghiên cứu (30/11, người dùng: "làm tiếp tất cả plan đã nghiên cứu … rồi push một thế")
+Nguồn: RESEARCH_CODEX (tầm nhìn, 24 bài), RESEARCH_PHASE1 (còn mở), RESEARCH_RENDER (20 khoảng cách Endfield), RESEARCH_SANDBOX
+(thế giới mở, Bầy Vân Rỗng, AI, thiên tai, kinh tế), RESEARCH_SCIENCE (hộp đen → hộp kính, cây công nghệ, 52 máy),
+RESEARCH_ARCH (netcode, ECS 10×, API nghiên cứu). Làm theo đợt, mỗi đợt tối đa 3 nhánh song song (worktree riêng, khoá việc nặng),
+gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần khi xong đợt cuối của lượt này.
+
+| Đợt | Nhánh | Phạm vi (tối thiểu phải đạt) |
+|---|---|---|
+| **A** | A1 · Mỹ thuật Endfield | decal sàn (vạch lối đi, mã tuyến, ô nền), god rays, LUT 3D, AO màn hình bậc cao, cụm cây / đá Blender (alpha-cut), lan can + sơn mép bậc, cache shadow khi đứng yên |
+| | A2 · Sandbox nền | Xưởng tự do → đảo sinh theo seed ≥ 2 048² theo chunk (tất định), mỏ hữu hạn + khảo sát, hợp đồng trong thế giới, đủ công cụ (tay gắp, hầm / cầu, điện), chế độ Hoà bình, lưu / tải |
+| | A3 · Hộp kính khoa học | 4 lớp mở máy (hộp đen → đồng hồ → sơ đồ → mô hình), cây công nghệ dữ liệu, đợt đầu máy Toán + Vật lý, nhiệm vụ "mở hộp" đầu tiên, kiểm máy chạy đúng mô hình |
+| **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
+| | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể |
+| | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
+| **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
