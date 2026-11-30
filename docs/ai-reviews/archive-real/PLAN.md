@@ -155,3 +155,36 @@ tam giác desktop; texture KTX2 / WebP khi đóng gói.
     `22-librarian-guide.jpg`, `23-sealed-door-plaque.jpg`.
 - Còn: đo lại `__perf` + thời gian biên dịch khi vào cảnh; biển trên cửa trong Thư khố hơi cháy sáng khi rọi đèn pin sát (giảm
   độ sáng map / nhám hơn); cửa bàn phím = sự kiện "giải cửa" thứ hai gọi `recordReconciled`.
+
+- 30/11 (vòng 6 — phản hồi người chơi: "không thấy chỗ thoát"; chế độ tăng tốc: chỉ tsc + vào cảnh không lỗi, CHƯA chạy test / chơi
+  thử / chụp ảnh / đo perf):
+  - **Lối thoát rõ ràng** (nguyên nhân: chỗ xuất hiện quay mặt vào lưới, ô cửa trăng ở SAU LƯNG 17 m, không có chỉ dẫn; tầng sâu không
+    có gì chỉ về cầu thang). Đường thoát tất định `lib/world/archiveExit.ts`: BFS nhiều nguồn chỉ trên ô hành lang (luôn mở, không đổi
+    theo epoch) + ô giếng (chỉ nối phía lối vào); tầng 0 → cửa sảnh → ô cửa trăng, tầng sâu → giếng cầu thang gần nhất theo đường đi
+    (điểm "Leo lên lại"). Trong cảnh (`ArchiveEgress.tsx`): mũi tên sơn dạ quang trên sàn mọi ô hành lang quanh người chơi (phát lục
+    nhạt, thấy cả trong ô tối), hộp đèn "LỐI RA" bốn mặt treo ở ngã tư + 2 hộp trong sảnh (mỗi mặt vẽ đi thẳng / rẽ trái / rẽ phải /
+    quay lại theo hướng người nhìn, quầng lục hắt xuống sàn, chữ theo ngôn ngữ), vệt trăng in khung cửa vòm trên sàn sảnh, bầu trời sau
+    ô cửa sáng hơn (× 2,1). Không thêm đèn thật (giữ biến thể shader).
+  - HUD (`ArchiveHud.tsx`, gắn tối thiểu trong `ui/Hud.tsx`): la bàn giữa trên (góc rẽ kế tiếp + quãng đường: "Ô cửa trăng 17 m" /
+    "Lối ra · cửa sảnh" / "Cầu thang lên · B3"), nút "Rời Thư khố" (bấm hai lần) → cổng chung `world:portal` về sân Bất Khả từ MỌI
+    tầng, gợi ý lần đầu vào (localStorage); bản đồ nhỏ vẽ ô mở quanh, sảnh, giếng, đường tới điểm kế tiếp + sao lối ra ghim mép.
+    "Kẹt? Về chỗ an toàn" ở tầng sâu giờ đưa về tầng 0 (trước: đặt vào toạ độ sảnh của tầng sâu = giữa khối đặc). BigMap chỉ có ở
+    Quảng trường → không gắn.
+  - **Cửa bàn phím** (`lib/world/archiveKeypad.ts`, `ArchiveKeypad.tsx`): ~45 % Cửa bàn giao niêm phong có bàn phím thép + đèn LED
+    (hổ phách → lục). Bảng nhập mã: phiếu đối soát in đề, 6 họ câu đố theo RESEARCH_EXPANSION §5 (dãy cách đều, vòng pha mô-đun, luỹ
+    thừa, vectơ cộng, tổ hợp chọn 2, BCNN; tầng 0–1 chỉ 4 họ dễ, sâu hơn khó dần), sai 2 lần → gợi ý "điều cần so", sai 4 lần → ví dụ
+    nhỏ, không khoá. Đúng → khe bàn giao nhả phiếu, đèn xanh, `recordReconciled` (Người thủ thư hiện ra chỉ đường).
+  - Biển men cửa: albedo × 0,62, nhám 0,45 → 0,82 (giảm cháy sáng khi rọi đèn pin sát — chưa kiểm bằng ảnh).
+  - Test mới (viết đủ, CHƯA chạy): `tests/world/archiveExit.test.ts` (tầng 0 / tầng sâu: đi theo đường từ mọi ô mở tới đích, mỗi
+    bước qua mép không bị chặn; ô sau lưng sảnh đi vòng; giếng đủ dày; loang va chạm 0,2 m từ ô cửa trăng / điểm leo lên; chỉ dẫn +
+    prompt thoát), `tests/world/archiveKeypad.test.ts` (đáp số khớp lời giải độc lập, ≤ 4 chữ số, đủ họ, kiểm mã, gợi ý, tìm cửa gần).
+  - Đã kiểm: tsc sạch (server 99); Chrome headless vào `/world/preview#go-archive` không lỗi console: 43 mũi tên, 10 hộp đèn, la bàn
+    "Moonlit window 17 m"; `setFloor(3)` → "Stairs up · B3 20 m"; `world:unstuck` → về tầng 0, sảnh hiện lại.
+- Còn:
+  - CHẠY test archive*; chơi thử như người mới (tìm lối ra, xuống tầng sâu rồi về, giải cửa bàn phím); chụp ảnh vào `shots/`; chỉnh
+    độ sáng mũi tên / hộp đèn / vệt trăng bằng mắt; kiểm HUD ở màn điện thoại.
+  - Đo lại `__perf` + thời gian biên dịch khi vào cảnh (thêm ~11 lệnh vẽ: mũi tên 1, mặt biển 4, hộp 1, thanh treo 1, quầng 1, vệt
+    trăng 1, bàn phím 2).
+  - Chuốt chữ Việt mới (i18n archive*, đề bàn phím) qua Codex; texture Codex (bẩn mica / sơn mòn / mặt bàn phím) — brief sẵn ở
+    `blender-src/archive-egress/BRIEF.md` (worktree), chưa sinh; hiện vẽ canvas.
+  - Mục cũ: giếng cầu thang dưới sàn quá sáng, nước phản chiếu yếu, hành lang lặp (Penrose), kệ đổ, WebGPU, `ktx2.test.ts` CRLF.
