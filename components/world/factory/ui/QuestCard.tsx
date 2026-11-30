@@ -49,6 +49,7 @@ export function QuestCard({ title, q, lang, cur, levelNo, onPick, onLater, T }: 
   return (
     <div
       data-padnav
+      data-label-avoid
       data-tut="predict"
       className={`w-qc w-fc__card--q ${full ? "is-full" : ""} ${picked ? "is-picked" : ""} ${out ? "is-out" : ""}`}
       role="dialog"

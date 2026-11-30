@@ -11,6 +11,7 @@ import { ISLANDS, ORDER } from "@/lib/world/factory/levels2";
 import { levelGate } from "@/lib/world/factory/teacher";
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { sfx } from "@/lib/world/sfx";
+import { lastDevice } from "@/lib/world/prefs";
 import { qolToast } from "../../ui/notes";
 import { loadLevel, specOf, useFactory } from "../factoryState";
 import { usePlan } from "../TeacherPanel";
@@ -31,7 +32,7 @@ function MiniStars({ n }: { n: number }) {
   );
 }
 
-export function LevelMap({ T, lang, onClose }: { T: Tx; lang: Lang; onClose: () => void }) {
+export function LevelMap({ T, lang, onClose, out = false }: { T: Tx; lang: Lang; onClose: () => void; out?: boolean }) {
   const stars = useFactory((s) => s.stars);
   const level = useFactory((s) => s.level);
   const plan = usePlan((s) => s.plan);
@@ -49,7 +50,8 @@ export function LevelMap({ T, lang, onClose }: { T: Tx; lang: Lang; onClose: () 
     const b = t?.querySelector<HTMLElement>(".w-lm__node.is-cur, .w-lm__free.is-cur");
     const isl = b?.closest<HTMLElement>(".w-lm__isl");
     if (t && isl) t.scrollLeft = Math.max(0, isl.offsetLeft - (t.clientWidth - isl.offsetWidth) / 2);
-    b?.focus({ preventScroll: true });
+    // tay cầm: vòng tiêu điểm thấy ngay (focusVisible); chuột / chạm: tiêu điểm lặng (không vẽ vòng)
+    b?.focus({ preventScroll: true, focusVisible: lastDevice() === "pad" } as FocusOptions);
   }, []);
   useEffect(() => {
     sfx.uiOpen();
@@ -137,7 +139,7 @@ export function LevelMap({ T, lang, onClose }: { T: Tx; lang: Lang; onClose: () 
           : whyOf(sel);
 
   return (
-    <div className="w-lm" role="dialog" aria-label={T("Chọn màn", "Choose a level")} data-padnav onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className={`w-lm ${out ? "is-out" : ""}`} role="dialog" aria-label={T("Chọn màn", "Choose a level")} data-padnav data-overlay-ok onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-lm__sheet">
         <header className="w-lm__head">
           <b className="w-lm__ttl">
@@ -226,7 +228,7 @@ export function LevelMap({ T, lang, onClose }: { T: Tx; lang: Lang; onClose: () 
 
         <footer className={`w-lm__detail ${selOpen ? "" : "is-lock"}`} aria-live="polite">
           <b className="w-lm__no">{sel === WORLD_ID ? <Globe2 size={20} /> : sel === "sandbox" ? "∞" : selOpen ? String(sp?.n ?? "").padStart(2, "0") : <Lock size={18} />}</b>
-          <span className="w-lm__info">
+          <span className="w-lm__info" key={sel}>
             <span className="w-lm__name">{detailName}</span>
             <small>
               {!isFree(sel) && selOpen && <MiniStars n={stars[sel] ?? 0} />}

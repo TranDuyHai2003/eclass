@@ -35,7 +35,7 @@ const DEF = new Map(REBINDS.map((r) => [r.id, r.def]));
 const TAB_ORDER: SettingsTab[] = ["menu", "display", "graphics", "effects", "audio", "controls", "social", "access"];
 
 // ───────────── Menu / bảng ─────────────
-const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="button"], [role="tab"], [role="switch"], [role="radio"], [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), a[href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [role="button"], [role="tab"], [role="switch"], [role="radio"], [tabindex]:not([tabindex="-1"])';
 const visible = (el: Element) => el.getClientRects().length > 0 && !el.closest('[aria-hidden="true"]');
 
 /** bảng đang mở trên cùng (null = không có bảng nhận tiêu điểm). Thẻ không chặn (data-nonmodal: thẻ hướng dẫn) không tính —

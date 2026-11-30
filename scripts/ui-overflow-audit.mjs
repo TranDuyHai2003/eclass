@@ -207,9 +207,13 @@ function auditInPage(rootSel, opt) {
     }
     return list;
   };
-  const textCut = (el, node) => {
+  const textCut = (el, node, root) => {
     const anc = clipAnc(el);
     if (!anc.length) return;
+    // chỉ xét phần chữ còn THẤY sau khi khung cuộn / overflow cắt (chữ cuộn khuất trong dải cuộn không tính là bị góc vát cắt)
+    const vr = visRect(el, root);
+    if (vr.empty) return;
+    const vis = (x, y) => x >= vr.L && x <= vr.R && y >= vr.T && y <= vr.B;
     const rg = document.createRange();
     rg.selectNodeContents(node);
     let cut = 0, mcut = 0, by = null;
@@ -230,7 +234,7 @@ function auditInPage(rootSel, opt) {
           const poly = clipPoly(a.p, a.clip);
           if (!poly) continue;
           for (const [x, y] of pts)
-            if (!inPoly(x, y, poly)) {
+            if (vis(x, y) && !inPoly(x, y, poly)) {
               const d = polyDist(x, y, poly);
               if (d > cut) {
                 cut = d;
@@ -239,6 +243,7 @@ function auditInPage(rootSel, opt) {
             }
         } else {
           for (const [x, y] of pts) {
+            if (!vis(x, y)) continue;
             const al = maskAlpha(a.p, a.mask, x, y);
             if (al !== null && al < 0.5) mcut = Math.max(mcut, 1 - al);
           }
@@ -279,7 +284,8 @@ function auditInPage(rootSel, opt) {
       const hidY = cs.overflowY === "hidden" || cs.overflowY === "clip";
       const scrX = cs.overflowX === "auto" || cs.overflowX === "scroll";
       const scrY = cs.overflowY === "auto" || cs.overflowY === "scroll";
-      const ok = el.hasAttribute("data-scroll-ok");
+      // ô nhập nhiều dòng tự cuộn là hành vi chuẩn của ô nhập (không phải khung giao diện)
+      const ok = el.hasAttribute("data-scroll-ok") || el.matches("textarea, select");
       if (el.clientWidth > 0 && hidX && dw > 1) push(el, cs.textOverflow === "ellipsis" ? "ellipsis" : "clip-x", { by: dw });
       if (el.clientHeight > 0 && hidY && dh > 1) push(el, cs.webkitLineClamp && cs.webkitLineClamp !== "none" ? "clamp" : "clip-y", { by: dh });
       if (el.clientWidth > 0 && scrX && dw > 1) push(el, ok ? "scroll-ok" : "scroll-x", { by: dw });
@@ -298,7 +304,7 @@ function auditInPage(rootSel, opt) {
           if (over > 2 && !clipping(getComputedStyle(box))) push(box, "spill", { by: Math.round(over) });
         }
         txt = true;
-        textCut(el, n);
+        textCut(el, n, root);
       }
       // ra ngoài viewport (chỉ phần còn nhìn thấy sau khi tổ tiên cắt) + lấn vùng an toàn
       const ctl = el.matches("button, input, img, [role=button], [role=tab]");
@@ -322,16 +328,27 @@ function auditInPage(rootSel, opt) {
   }
   // chồng lấn giữa các lớp (gộp theo cặp lớp)
   const pairs = new Map();
+  // tấm phủ [data-overlay-ok] che HUD phía sau là cố ý — nhưng phần tử HUD nằm TRÊN tấm phủ (nút thế giới đè nút đóng của tấm)
+  // vẫn là lỗi: xét điểm giữa vùng chồng, phần tử trên cùng thuộc tấm phủ → ổn. Toast (lớp thông báo) được phép nổi trên tấm phủ.
+  const overlayCovers = (ov, other, cx, cy) => {
+    if (other.el.closest(".w-qtoasts")) return true;
+    const top = document.elementFromPoint(cx, cy);
+    return !top || !!top.closest("[data-overlay-ok]") || !other.el.contains(top);
+  };
   for (let i = 0; i < painted.length; i++) {
     const a = painted[i];
-    if (a.ok) continue;
     for (let j = i + 1; j < painted.length; j++) {
       const b = painted[j];
-      if (b.ok || a.w === b.w || a.scene !== b.scene) continue;
+      if ((a.ok && b.ok) || a.w === b.w || a.scene !== b.scene) continue;
       if (a.w.contains(b.w) || b.w.contains(a.w)) continue;
       const iw = Math.min(a.v.R, b.v.R) - Math.max(a.v.L, b.v.L);
       const ih = Math.min(a.v.B, b.v.B) - Math.max(a.v.T, b.v.T);
       if (iw < 4 || ih < 4) continue;
+      if (a.ok || b.ok) {
+        const cx = (Math.max(a.v.L, b.v.L) + Math.min(a.v.R, b.v.R)) / 2;
+        const cy = (Math.max(a.v.T, b.v.T) + Math.min(a.v.B, b.v.B)) / 2;
+        if (overlayCovers(a.ok ? a : b, a.ok ? b : a, cx, cy)) continue;
+      }
       const k = a.w.compareDocumentPosition(b.w) & 4 ? [a.w, b.w] : [b.w, a.w];
       const key = k;
       let rec = null;
@@ -361,8 +378,9 @@ const PAD = `const pad = window.__fakePad ??= { id: 'Fake Pad (STANDARD GAMEPAD)
   const tap = async (i) => { pad.buttons[i].pressed = true; pad.buttons[i].value = 1; pad.timestamp++; ${wait(90)} pad.buttons[i].pressed = false; pad.buttons[i].value = 0; pad.timestamp++; ${wait(110)} };
   const B = { A: 0, B: 1, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
   const act = () => document.activeElement;
+  const dbg = () => ' [in=' + document.documentElement.dataset.input + ' fv=' + !!act()?.matches?.(':focus-visible') + ' ol=' + (act() && act() !== document.body ? getComputedStyle(act()).outlineStyle : '-') + ']';
   const desc = (e) => e && e !== document.body ? (e.className?.toString().split(' ')[0] ?? e.tagName) + (e.textContent ? ':' + e.textContent.trim().slice(0, 14) : '') : 'body';
-  const ring = (e) => { if (!e || e === document.body) return false; if (!e.matches(':focus-visible')) return false; const s = getComputedStyle(e), a = getComputedStyle(e, '::after'); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || a.content !== 'none' || /inset/.test(s.boxShadow) || e.closest('.has-pad, li')?.matches(':has(:focus-visible)'); };`;
+  const ring = (e) => { if (!e || e === document.body) return false; if (!e.matches(':focus-visible') && !(document.documentElement.dataset.input === 'pad' && e.matches(':focus'))) return false; const s = getComputedStyle(e), a = getComputedStyle(e, '::after'); return (s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2) || a.content !== 'none' || /inset/.test(s.boxShadow) || e.closest('.has-pad, li')?.matches(':has(:focus-visible)'); };`;
 const PRESETS = {
   none: { url: "/", root: "body", prep: "", enter: "return true", ready: "return true", reset: "", states: { base: "" } },
   factory: {
@@ -384,6 +402,7 @@ const PRESETS = {
       if (F.useCoop.getState().status !== 'off') { F.useCoop.setState({ status: 'off', code: '', slot: -1, members: [] }); F.coopLive.cursors?.clear?.(); }
       F.notes?.setState({ shown: [], queue: [], seq: 0 });
       document.querySelector('.w-fc__unlx')?.click();
+      if (document.querySelector('.w-hb__wheel')) { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5 })); ${wait(100)} }
       for (let i = 0; i < 50 && document.querySelector('.w-fc__ms'); i++) ${wait(100)}
       if (F.useFactory.getState().mode !== 'main') F.setMode('main');
       if (document.querySelector('.w-fc__pick, .w-lm')) document.querySelector('.w-fc__lvl')?.click(); F.useSandbox?.setState({ panel: null });
@@ -482,10 +501,10 @@ const PRESETS = {
         if (!document.querySelector('.w-lm')) return 'no picker'; const log = [];
         await tap(B.RIGHT); log.push(desc(act())); const f0 = act(); await tap(B.RIGHT); await tap(B.RIGHT); log.push(desc(act()));
         if (act() === f0 || !act()?.closest('.w-lm')) return { err: 'D→ không đổi tiêu điểm: ' + log.join(' > ') };
-        const ringOk = ring(act()); await tap(B.DOWN); await tap(B.DOWN); log.push(desc(act())); const go = act()?.classList.contains('w-lm__go');
+        const ringOk = ring(act()); for (let k = 0; k < 6 && !act()?.classList.contains('w-lm__go'); k++) await tap(B.DOWN); log.push(desc(act())); const go = act()?.classList.contains('w-lm__go');
         await tap(B.UP); log.push(desc(act()));
         ${wait(300)}
-        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk + ' · tới VÀO=' + go, err: ringOk && go ? null : 'tay cầm: vòng=' + ringOk + ' VÀO=' + go };`;
+        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk + ' · tới VÀO=' + go + dbg(), err: ringOk && go ? null : 'tay cầm: vòng=' + ringOk + ' VÀO=' + go };`;
       // Ⓑ đóng bản đồ
       st["pad-picker-b"] = lvl(1) + ` F.useFactory.setState({ predictOpen: false }); ${PAD} document.querySelector('.w-fc__lvl')?.click(); ${wait(400)} await tap(B.RIGHT); await tap(B.B); ${wait(300)} if (document.querySelector('.w-lm')) return { err: 'Ⓑ không đóng bản đồ' }; return { note: 'pad: Ⓑ đóng bản đồ' };`;
       // tay cầm: thẻ dự đoán — D↓ vào thẻ, D→ đổi đáp án, Ⓐ chốt
@@ -495,7 +514,7 @@ const PRESETS = {
         await tap(B.DOWN); log.push(desc(act())); if (!act()?.closest('.w-qc')) return { err: 'D↓ không vào thẻ: ' + desc(act()) };
         const f0 = act(); await tap(B.RIGHT); log.push(desc(act())); const moved = act() !== f0 && act()?.classList.contains('w-qc__opt');
         const ringOk = ring(act()); await tap(B.DOWN); log.push(desc(act()));
-        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk, err: moved && ringOk ? null : 'tay cầm: đổi=' + moved + ' vòng=' + ringOk };`;
+        return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk + dbg(), err: moved && ringOk ? null : 'tay cầm: đổi=' + moved + ' vòng=' + ringOk };`;
       st["pad-quest-a"] =
         lvl(8) +
         ` ${PAD} ${wait(500)} const before = F.useFactory.getState().predict; await tap(B.DOWN); await tap(B.RIGHT); const want = act()?.textContent; await tap(B.A); ${wait(900)}

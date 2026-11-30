@@ -443,7 +443,7 @@ function PowerLayer() {
     <group>
       {geo && <lineSegments geometry={geo} material={mat} renderOrder={5} />}
       {labels.slice(0, 10).map((l) => (
-        <Label3D key={l.k} text={l.t} position={l.p} variant={l.v} />
+        <Label3D key={l.k} text={l.t} short={l.v === "warn" && l.k.startsWith("m") ? (vi ? "⚡✕ chưa nối" : "⚡✕ unlinked") : undefined} position={l.p} variant={l.v === "warn" ? "tagWarn" : "tag"} fit prio={l.v === "warn" ? 3 : 1} />
       ))}
     </group>
   );

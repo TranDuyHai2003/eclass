@@ -142,17 +142,22 @@ export function Hotbar({
   );
 }
 
-/** bánh xe loại: các loại xoè thành cung phía trên ô của nhóm; chạm ngoài để đóng */
+/** bánh xe loại: các loại xoè thành cung phía trên ô của nhóm (điện thoại: một hàng); chạm ngoài để đóng */
 function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; lang: Lang; onPick: (t: Tool) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ x: number; y: number; bx: number; W: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; bx: number; W: number; row: boolean; up: number } | null>(null);
   useLayoutEffect(() => {
     const el = document.querySelector<HTMLElement>(`.w-hb__slot[data-tools="${slot.tools.join(" ")}"]`);
     const bar = box.current?.parentElement;
     if (!el || !bar) return;
     const r = el.getBoundingClientRect();
     const b = bar.getBoundingClientRect();
-    setPos({ x: r.left + r.width / 2 - b.left, y: r.top - b.top, bx: b.left, W: window.innerWidth });
+    // màn thấp / hẹp (điện thoại): MỘT hàng ngay trên hotbar thay vì cung (cung cao chạm thanh thế giới mở / thẻ hướng dẫn);
+    // cụm thao tác nằm ngay trên hotbar (điện thoại dọc) → hàng nâng lên trên cụm đó
+    const row = window.innerHeight < 501 || window.innerWidth < 641;
+    const acts = document.querySelector(".w-fc__acts")?.getBoundingClientRect();
+    const up = acts && acts.bottom <= r.top + 4 && acts.top < r.top ? r.top - acts.top : 0;
+    setPos({ x: r.left + r.width / 2 - b.left, y: r.top - b.top, bx: b.left, W: window.innerWidth, row, up });
   }, [slot]);
   useEffect(() => {
     const h = (e: PointerEvent) => {
@@ -163,22 +168,60 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
     return () => window.removeEventListener("pointerdown", h, true);
   }, [onClose]);
   const n = slot.tools.length;
-  // cung 150° phía trên; bán kính nới theo số loại
-  const R = n <= 2 ? 62 : n <= 3 ? 72 : 86;
+  // bề ngang thật của từng ô (đo sau lần vẽ đầu) — UI lượt 3: hai ô "Tháp ổn định 30 xu" / "Lọc nhiễu 20 xu" từng đè nhau 54 px
+  const [ws, setWs] = useState<number[] | null>(null);
+  useLayoutEffect(() => {
+    const els = box.current?.querySelectorAll<HTMLElement>(".w-hb__wi");
+    if (els && els.length === n) setWs([...els].map((e) => e.offsetWidth));
+  }, [n, lang, slot]);
+  // cung phía trên; bán kính nới đủ để hai ô kề nhau không chạm (dây cung ≥ bề ngang ô lớn nhất + 8 px)
   const span = n <= 2 ? 70 : n <= 3 ? 110 : 150;
+  const step = n > 1 ? ((span / (n - 1)) * Math.PI) / 180 : Math.PI;
+  const maxW = ws ? Math.max(...ws) : 66;
+  const R = Math.max(n <= 2 ? 62 : n <= 3 ? 72 : 86, (maxW + 8) / (2 * Math.sin(step / 2)));
+  const pts =
+    pos?.row && ws
+      ? (() => {
+          // xếp hàng; không vừa bề ngang màn thì xuống thêm hàng (hàng trên cùng xa hotbar nhất)
+          const gap = 6;
+          const avail = pos.W - 16;
+          const rows: number[][] = [[]];
+          let wRow = 0;
+          ws.forEach((w, k) => {
+            if (rows[rows.length - 1].length && wRow + gap + w > avail) {
+              rows.push([]);
+              wRow = 0;
+            }
+            rows[rows.length - 1].push(k);
+            wRow += (rows[rows.length - 1].length > 1 ? gap : 0) + w;
+          });
+          const out: { dx: number; dy: number }[] = new Array(n);
+          rows.forEach((ks, ri) => {
+            const total = ks.reduce((a, k) => a + ws[k], 0) + gap * (ks.length - 1);
+            let x = -total / 2;
+            for (const k of ks) {
+              out[k] = { dx: x + ws[k] / 2, dy: -36 - pos.up - (rows.length - 1 - ri) * 60 };
+              x += ws[k] + gap;
+            }
+          });
+          return out;
+        })()
+      : slot.tools.map((_, k) => {
+          const a = ((-90 - span / 2 + (n === 1 ? span / 2 : (span * k) / (n - 1))) * Math.PI) / 180;
+          return { dx: Math.cos(a) * R, dy: Math.sin(a) * R - 8 };
+        });
+  // giữ trong màn hình: dời CẢ cung (dời từng ô làm các ô dồn vào nhau)
+  if (pos && ws) {
+    const lo = Math.min(...pts.map((p, k) => pos.bx + pos.x + p.dx - ws[k] / 2));
+    const hi = Math.max(...pts.map((p, k) => pos.bx + pos.x + p.dx + ws[k] / 2));
+    const shift = lo < 8 ? 8 - lo : hi > pos.W - 8 ? pos.W - 8 - hi : 0;
+    for (const p of pts) p.dx += shift;
+  }
   return (
-    <div ref={box} className="w-hb__wheel" style={pos ? { left: pos.x, top: pos.y } : { visibility: "hidden" }} role="menu" aria-label={lang === "vi" ? "Chọn loại" : "Choose a variant"}>
-      <i className="w-hb__hub" aria-hidden />
+    <div ref={box} className="w-hb__wheel" style={pos && ws ? { left: pos.x, top: pos.y } : { left: pos?.x ?? 0, top: pos?.y ?? 0, visibility: "hidden" }} role="menu" aria-label={lang === "vi" ? "Chọn loại" : "Choose a variant"}>
+      <i className="w-hb__hub" aria-hidden data-audit-skip />
       {slot.tools.map((t, k) => {
-        const a = ((-90 - span / 2 + (n === 1 ? span / 2 : (span * k) / (n - 1))) * Math.PI) / 180;
-        let dx = Math.cos(a) * R;
-        const dy = Math.sin(a) * R - 8;
-        // giữ trong màn hình (ô sát mép trái / phải trên điện thoại)
-        if (pos) {
-          const abs = pos.bx + pos.x + dx;
-          if (abs < 34) dx += 34 - abs;
-          if (abs > pos.W - 34) dx -= abs - (pos.W - 34);
-        }
+        const { dx, dy } = pts[k];
         const m = TOOL_META[t];
         const Icon = m.icon;
         return (

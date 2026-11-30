@@ -49,6 +49,21 @@ export function tileQuad(x: number, y: number, lift = 0.06, inset = 0.06): strin
   if (pts.some((p) => !p)) return null;
   return pts.map((p) => `${p!.x.toFixed(1)},${p!.y.toFixed(1)}`).join(" ");
 }
+/** vùng an toàn (tai thỏ / thanh home) theo env(safe-area-inset-*) — đo bằng phần tử dò, nhớ theo cỡ màn (UI lượt 3) */
+const SAFE = { w: -1, h: -1, l: 0, t: 0, r: 0, b: 0 };
+export function safeInsets(): { l: number; t: number; r: number; b: number } {
+  if (typeof document === "undefined") return SAFE;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (SAFE.w === w && SAFE.h === h) return SAFE;
+  const p = document.createElement("div");
+  p.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+  document.body.appendChild(p);
+  const cs = getComputedStyle(p);
+  Object.assign(SAFE, { w, h, l: parseFloat(cs.paddingLeft) || 0, t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0 });
+  p.remove();
+  return SAFE;
+}
 /** cỡ một ô trên màn hình (px) quanh ô (x, y) — để chỉnh cỡ dấu */
 export function tilePx(x: number, y: number): number {
   const a = gridToScreen(x, y + 0.5, 0);
