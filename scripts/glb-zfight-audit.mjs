@@ -20,6 +20,8 @@ const ANG = opt("--ang", 1);
 const MIN_AREA = opt("--min", 0.0004);
 // --kit: GLB là "bộ mảnh" (mọi mảnh ở gốc, game đặt từng mảnh riêng) → chỉ so tam giác trong CÙNG mảnh gốc; bỏ cặp LOD
 const KIT = args.includes("--kit");
+const LOD_RE = /_(l|lod)\d+$|_far$/i;
+const lodTag = (owner) => owner.split("/").map((seg) => (LOD_RE.test(seg) ? seg.match(LOD_RE)[0].toLowerCase() : "")).join("");
 const jsonOut = args.includes("--json") ? args[args.indexOf("--json") + 1] : null;
 const targets = args.filter((a, i) => !a.startsWith("--") && !(i > 0 && ["--eps", "--ang", "--min", "--json"].includes(args[i - 1])));
 if (!targets.length) {
@@ -231,6 +233,7 @@ function audit(file) {
   });
   const pairs = new Map();
   let total = 0;
+  let sameFacing = 0;
   const seen = new Set();
   const neighbourKeys = (t) => {
     const keys = [];
@@ -249,8 +252,9 @@ function audit(file) {
         const c = dot(t.cn, s.cn);
         if (c < cosA) continue;
         if (Math.abs(t.cd - s.cd) > EPS) continue;
-        if (KIT && t.owner.split("/")[0].replace(/_(l|lod)\d+$/i, "") !== s.owner.split("/")[0].replace(/_(l|lod)\d+$/i, "")) continue;
-        if (KIT && /_(l|lod)\d+$/i.test(t.owner.split("/")[0]) !== /_(l|lod)\d+$/i.test(s.owner.split("/")[0])) continue;
+        if (KIT && t.owner.split("/")[0].replace(LOD_RE, "") !== s.owner.split("/")[0].replace(LOD_RE, "")) continue;
+        // hai bậc LOD không bao giờ hiện cùng lúc (tên có _l1 / _lod1 / _far ở BẤT KỲ cấp nào)
+        if (lodTag(t.owner) !== lodTag(s.owner)) continue;
         // AABB nhanh
         let sep = false;
         for (let k = 0; k < 3 && !sep; k++) {
@@ -271,6 +275,7 @@ function audit(file) {
         const same = dot(t.n, s.n) > 0;
         if (!same && !t.ds && !s.ds) continue; // ngược chiều, cả hai 1 mặt → không thấy cùng lúc
         total++;
+        if (same) sameFacing++;
         const a = t.owner < s.owner ? t : s;
         const b = a === t ? s : t;
         const key2 = `${a.owner} [${a.mat}] ⟷ ${b.owner} [${b.mat}]${same ? "" : " (2 mặt)"}`;
@@ -283,7 +288,7 @@ function audit(file) {
       }
     }
   });
-  return { tris: tris.length, total, pairs: [...pairs.entries()].sort((a, b) => b[1].area - a[1].area) };
+  return { tris: tris.length, total, sameFacing, pairs: [...pairs.entries()].sort((a, b) => b[1].area - a[1].area) };
 }
 
 const files = [];
@@ -298,9 +303,9 @@ const report = {};
 for (const f of files) {
   try {
     const r = audit(f);
-    report[f] = { tris: r.tris, pairs: r.total, top: r.pairs.slice(0, 12).map(([k, e]) => ({ k, ...e, area: +e.area.toFixed(4), gap: +e.gap.toFixed(4) })) };
+    report[f] = { tris: r.tris, pairs: r.total, same: r.sameFacing, top: r.pairs.slice(0, 12).map(([k, e]) => ({ k, ...e, area: +e.area.toFixed(4), gap: +e.gap.toFixed(4) })) };
     if (!r.total) continue;
-    console.log(`\n${f}  — ${r.total} cặp tam giác z-fight (${r.tris} tam giác)`);
+    console.log(`\n${f}  — ${r.total} cặp tam giác z-fight, ${r.sameFacing} cùng chiều = chắc chắn (${r.tris} tam giác)`);
     for (const [k, e] of r.pairs.slice(0, 12)) console.log(`  ${e.n}× ${e.area.toFixed(3)} m² Δ${(e.gap * 1000).toFixed(1)} mm @${e.at.join(",")}  ${k}`);
   } catch (err) {
     console.log(`\n${f}  — LỖI: ${err.message}`);
