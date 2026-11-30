@@ -514,7 +514,7 @@ const PRESETS = {
         if (!document.querySelector('.w-lm')) return 'no picker'; const log = [];
         await tap(B.RIGHT); log.push(desc(act())); const f0 = act(); await tap(B.RIGHT); await tap(B.RIGHT); log.push(desc(act()));
         if (act() === f0 || !act()?.closest('.w-lm')) return { err: 'D→ không đổi tiêu điểm: ' + log.join(' > ') };
-        const ringOk = ring(act()); for (let k = 0; k < 6 && !act()?.classList.contains('w-lm__go'); k++) await tap(B.DOWN); log.push(desc(act())); const go = act()?.classList.contains('w-lm__go');
+        const ringOk = ring(act()); /* chặng khoá → nút VÀO tắt (đúng luật) → quay về chặng đang chơi rồi mới xuống */ await tap(B.LEFT); await tap(B.LEFT); await tap(B.LEFT); for (let k = 0; k < 6 && !act()?.classList.contains('w-lm__go'); k++) await tap(B.DOWN); log.push(desc(act())); const go = act()?.classList.contains('w-lm__go');
         await tap(B.UP); log.push(desc(act()));
         ${wait(300)}
         return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk + ' · tới VÀO=' + go + dbg(), err: ringOk && go ? null : 'tay cầm: vòng=' + ringOk + ' VÀO=' + go };`;
@@ -615,6 +615,8 @@ async function main() {
   const settle = () => evaluate(`await new Promise(r => setTimeout(r, 700)); for (const a of document.getAnimations()) { try { const tm = a.effect?.getTiming(); if (tm && tm.iterations !== Infinity && Number(tm.delay) < 1000) a.finish(); } catch {} } await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));`);
   await send("Page.enable");
   await send("Runtime.enable");
+  // headless: trang không có tiêu điểm cửa sổ → :focus / :focus-visible không bao giờ khớp (vòng tiêu điểm "không hiện" giả)
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true });
   const report = [];
   let langScript = null;
   for (const lang of LANGS) {

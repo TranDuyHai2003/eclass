@@ -2232,3 +2232,83 @@ phao 73, bến đậu 240). Chưa có trên CDN → cảnh dùng hình thủ t�
   chưa `npm run test:e2e`. Bài Sâu màn 24 chưa có "seed kín" (đề 24 gốc: bot / RL trên seed giữ kín — đợt sau, dùng `api/env.ts`).
 - Việc sau: đèn xích kiểu Factorio (giữ tới khối sau đèn khối kế tiếp), bến ngoài luồng chính (nhánh tránh), thời khoá biểu tuyệt đối,
   sà lan trong AOI co-op + blueprint `BP_KINDS`, nhiều loại hàng / sà lan chở lưu chất.
+
+## UI lượt 3 — chồng lấn, nhãn cảnh, DeepCard, tay cầm (30/11–01/12/2026)
+
+Phạm vi: `components/world/factory/ui/*`, `FactoryUi.tsx`, `ui/Labels.tsx` (tuỳ chọn `fit`, mặc định giữ hành vi cũ), `input/gamepad.ts`
+(2 chỗ nhỏ), và PHẦN NHÃN của `FactoryScene.tsx` (WorldLabels: nhãn bến + nhãn dòng hàng), `CoopLayer.tsx` (tên bạn cùng phòng:
+drei `<Html>` → `Label3D fit`), `overlays/FactoryOverlays.tsx` (nhãn lưới điện). `factoryState.ts` không sửa. Luật chấm / fixture / levels*
+không đổi.
+
+### Script dò — `scripts/ui-overflow-audit.mjs` (mở rộng)
+- `overlap`: hai "lớp" HUD hiển thị (có nền / chữ / là nút) đè nhau; lớp = tổ tiên gần nhất position absolute|fixed, lớp lồng nhau
+  không tính. `[data-overlay-ok]` (bản đồ chọn màn, Trạm điều hành) = cố ý che HUD phía sau; nhưng phần tử HUD nằm TRÊN tấm phủ
+  (kiểm `elementFromPoint`) vẫn là lỗi. Nhãn cảnh (`.w-labels`) chỉ so với nhau.
+- `clip-cut` (dòng chữ bị clip-path polygon / inset cắt, chỉ tính phần chữ còn thấy sau khung cuộn), `mask-cut` (mask linear-gradient
+  < 50 %), `notch` (chữ / nút lấn vùng an toàn — CDP `Emulation.setSafeAreaInsetsOverride`: ngang trái/phải 47 + đáy 21, dọc
+  trên 47 + đáy 34). `Emulation.setFocusEmulationEnabled` để `:focus-visible` khớp trong headless.
+- Gốc dò thêm `.w-labels` (nhãn cảnh) và `.w-hud` (nút hệ thống của thế giới). Trạng thái mới: `drag` (đang kéo băng), `coop`,
+  `teach-class` / `teach-plan`, `b1` / `b1-mkt` (thời tiết bão + bầy + lũ tiêm vào số liệu), `world-long` / `world-board` (3 hợp
+  đồng đang chạy), `toasts` (5 toast), `deep-quiz` / `deep-bests`, tay cầm giả `pad-picker` / `pad-picker-b` / `pad-quest` /
+  `pad-quest-a` / `pad-deep` (qua `navigator.getGamepads`), cộng các trạng thái B4 (l22–24, dock, signal, barge, water, unlock4).
+  Gom trạng thái theo màn (`order`), reset đóng bánh xe / gỡ tay cầm giả / huỷ nét kéo.
+
+### Trước → sau (vi; trạng thái: trước 40, sau 48 = thêm 8 trạng thái B4)
+| Khổ | Tràn trước → sau | Chồng / cắt / notch trước → sau |
+|---|---|---|
+| 1366 × 768 | 1 → 0 | 203 → 1 |
+| 1920 × 1080 | 1 → 0 | 15 → 1 |
+| 390 × 844 | 2 → 0 | 298 → 1 |
+| 844 × 390 | 28 → 3 | 559 → 9 |
+| 667 × 375 | 7 → 2 | 622 → 44 |
+"Trước" đã tính cả che-bởi-tấm-phủ (Trạm / bản đồ) vì lúc đó chưa có `data-overlay-ok` — phần lớn số 200–600 là thế; lỗi thật trước:
+băng rôn danh hiệu đè dòng mục tiêu (667 / 844), dải ĐẠT đè thẻ màn (667), thẻ kết quả đè dòng mục tiêu (1366), hai ô bánh xe chọn
+loại đè nhau 54 px (mọi khổ), cảnh báo B1 đè bảng lưới điện / hotbar, thẻ hướng dẫn đè hotbar / cụm thao tác / toast / thẻ công
+trình / cảnh báo, toast đè bộ đếm sản lượng, Trạm điều hành lấn tai thỏ, nút ≡ … của thế giới nằm ĐÈ nút đóng của Trạm, nhãn
+"Bến A · đang chờ…" bị khung nhãn cắt ở mép phải + lấn tai thỏ, hộp kính đè hotbar. en (chạy tới 390×844 trước khi trả khoá):
+1366 0 tràn / 2, 1920 0 / 1, 390 0 / 1.
+
+### Đã làm
+1. **Nhãn cảnh kiểu thẻ** (`Label3D fit` + `lib/world/labelFit.ts` thuần + `tests/world/factoryUi3.test.ts`): thẻ than chì vạch nhấn
+   trái, mũi nhọn trỏ neo; kẹp vào màn trừ vùng an toàn (đo `env(safe-area-inset-*)`), mũi nhọn trượt theo neo; sát mép trên lật xuống;
+   neo ra khỏi màn → chữ gọn (`Bến A · chờ…`, `⚡✕ chưa nối`, `#2`) + mũi tên chỉ hướng (trễ 14 px chống nhấp nháy); nhãn trùng nhau
+   / đè HUD (`[data-label-avoid]`, nút thế giới) → giữ ưu tiên cao rồi gần hơn, phần còn lại mờ đi (trễ 6 px).
+2. **Thẻ Bài Sâu** (`ui/DeepCard.tsx`) cùng khung thẻ dự đoán: đề co chữ + "Xem đề đầy đủ", vạch tiến độ tím, từng câu (◂ ▸, câu trượt
+   vào theo hướng), chọn → ô loé + vòng toả + tự sang câu chưa trả lời, đủ câu → nút KIỂM CHỨNG bừng sáng (nảy + vệt sáng); bài kỷ lục
+   hiện kỷ lục từng trục; nút thu gọn (Esc) → chip "Bài Sâu 2/4 · mở" trên dòng mục tiêu để xây tiếp. Không cuộn; điện thoại ngang dải
+   đáy (hotbar / cụm thao tác / bộ đếm tạm ẩn), dọc tấm dưới. Thẻ "Công cụ mới" chờ khi thẻ Sâu mở.
+3. **Chồng lấn**: băng rôn danh hiệu + dải ĐẠT trên điện thoại thế CHỖ dòng mục tiêu (dòng mục tiêu mờ đi rồi hiện lại); thẻ kết quả
+   máy tính → dòng mục tiêu co lại; điện thoại ngang: thẻ kết quả giấu dòng mục tiêu + cột phải, hộp kính giấu hotbar (thân hộp kính co
+   được), lưới điện trống ẩn / chỉ dòng đầu; cảnh báo B1 vào cột phải (máy tính) / cột trái dưới mục tiêu (ngang); bánh xe chọn loại đo
+   bề ngang thật (máy tính: cung nới bán kính; điện thoại: một hàng trên hotbar, quá rộng thì 2 hàng, nâng lên trên cụm thao tác ở
+   màn dọc; cả cụm dời vào màn); thẻ hướng dẫn tránh khối HUD (chỗ trống gần nhất, không có thì chỗ đè ít nhất, vẫn đè toast / thẻ
+   công trình thì tạm ẩn — sửa luôn lỗi B4 báo) + chừa vùng an toàn; thẻ công trình chừa vùng an toàn; toast máy tính góc dưới trái
+   (đối xứng cụm thao tác), ngang giữa trên hotbar tối đa 2, dọc dưới cột phải khi có thẻ; Trạm điều hành chừa tai thỏ / thanh home;
+   nút ≡ … của thế giới trong nhà máy thành tấm than chì góc vát, ẩn khi tấm phủ của nhà máy mở; dòng mục tiêu xếp chip thành hàng
+   riêng có khe (lỗi B4: chip "Hướng: …" đè chip "Dự đoán trước khi chấm").
+4. **Tay cầm**: vòng tiêu điểm vẽ TRONG khung (outline âm — clip-path góc vát không cắt), nút nền vàng vòng trắng; nút lục giác chặng:
+   vòng lục giác trắng + con trỏ vàng nhún; `<html data-input="pad">` (FactoryUi) để tiêu điểm bằng mã cũng có vòng; bản đồ chọn màn mở
+   bằng tay cầm thì tiêu điểm thấy ngay; `gamepad.ts`: nút `tabindex=-1` (mũi tên cuộn dải đảo) ra khỏi điều hướng, D↑/D↓ không có ô
+   trong nón hướng thì lấy ô gần nhất theo chiều dọc; thẻ Sâu giữ tiêu điểm khi sang câu.
+5. **Chuyển động**: token `--ui-dur-1..4` (80 / 140 / 220 / 380 ms) + `--ui-ease-out/pop/in/std` trên `.w-root`, về 0 ms khi giảm
+   chuyển động; hover / nhấn / tiêu điểm của mọi nút ui/* dùng token; bản đồ chọn màn + Trạm điều hành có hoạt ảnh RA (mở lại giữa
+   chừng = huỷ); đổi tab Trạm trượt vào; dải chi tiết chặng đổi có nhịp; toast trong nhà máy thành tấm Endfield.
+
+### Ảnh (`shots/ui3-before-*` → `ui3-after-*`)
+Danh hiệu 667: `ui3-before-vi-667x375-milestone` → `ui3-after-vi-667x375-milestone`; co-op + nhãn bến 844: `…-844x390-coop`; thẻ Sâu:
+`…-1366x768-deep-quiz`, `…-844x390-deep-quiz`; tay cầm: `ui3-before-vi-1366x768-pad-picker` → `ui3-after-vi-1366x768-pad-picker`,
+`ui3-after-vi-844x390-pad-quest`; B1: `…-844x390-b1`, `ui3-after-vi-390x844-b1`; bánh xe: `ui3-after-vi-1366x768-wheel`,
+`ui3-after-vi-390x844-wheel`; `ui3-after-vi-844x390-build`, `ui3-after-en-1366x768-l8`; trước: `ui3-before-vi-390x844-world-long`.
+
+### Kiểm
+tsc 0, eslint sạch các file sửa, `tests/world/factory*.test.ts` 327/327 (sau khi gộp B4). Tay cầm giả: dự đoán (D↓ vào thẻ, D→ đổi,
+Ⓐ chốt, vòng thấy), thẻ Sâu (Ⓐ chọn → tiêu điểm sang câu kế, vòng thấy), bản đồ (D→ đổi chặng có vòng, Ⓑ đóng).
+
+### Chưa kiểm / còn mở
+- Lần chạy cuối (vi + en) bị dừng giữa chừng để trả khoá: vi đủ 5 khổ, en mới tới 390×844 (844 / 667 en chưa chạy sau lần sửa cuối).
+  Hai sửa nhỏ SAU lần chạy đó chưa chạy lại: nhãn cảnh tránh nút ≡ … của thế giới; test tay cầm bản đồ quay về chặng đang chơi trước khi
+  xuống nút VÀO (chặng khoá thì VÀO tắt — đúng luật, test cũ hiểu nhầm là lỗi).
+- Còn lại ở 667×375 (44) / 844×390 (9): thẻ hướng dẫn bước "Thế giới mở 1/6" vẫn đè hotbar (màn quá chật, không còn chỗ trống),
+  cảnh báo B1 ngang đè thanh thế giới mở / hotbar, hàng bánh xe chọn loại đè cụm thao tác ở 667, chip hộp kính lệch 15 px khỏi đáy,
+  thẻ công trình B4 (bến dỡ / đèn khối) sát cụm thao tác / bộ đếm, thẻ "Công cụ mới" B4 (7 công cụ) đè cụm thao tác.
+- Điện thoại thật (tai thỏ thật, cuộn quán tính), tay cầm thật, âm thanh (headless không nghe), `npm run test:e2e`.

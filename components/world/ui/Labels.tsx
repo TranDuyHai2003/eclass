@@ -253,7 +253,7 @@ export function LabelProjector() {
     measureSafe(size.width, size.height);
     if (++avoidTick % 12 === 0) {
       avoid = [];
-      for (const a of document.querySelectorAll<HTMLElement>("[data-label-avoid]")) {
+      for (const a of document.querySelectorAll<HTMLElement>("[data-label-avoid], .w-hud .w-round")) {
         const r = a.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== "hidden") avoid.push({ L: r.left, T: r.top, R: r.right, B: r.bottom });
       }
