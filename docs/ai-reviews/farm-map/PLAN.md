@@ -105,7 +105,8 @@ Mục 1 đối chiếu hai bản, các mục sau là quyết định chốt. Chu
 - Dùng lại: hotbar và bố cục từ đợt **D1 (UX/UI kiểu game của nhà máy)**; bản đồ lớn + dẫn đường của Quảng trường.
 
 ## 7. Mỹ thuật (chuẩn: Rune Factory: Guardians of Azuma)
-- 2.5D: 3D low-poly toon, máy quay chéo cố định theo khu (xoay theo nấc 90°).
+- **Máy quay (chốt 30/11):** **3D góc nhìn thứ ba làm mặc định** (như Quảng trường, như Rune Factory). Khi trồng trọt, ô lưới trước mặt nhân vật tự sáng viền; bấm để làm, giữ để làm cả hàng; trên điện thoại tự nhắm ô gần nhất. Có **chế độ quy hoạch** (máy quay chéo từ trên, xoay theo nấc 90°) bật khi cần để bố trí ruộng, rào, máng nước, nhà kính. Lý do: đúng chuẩn Azuma, khám phá nhập tâm, điều khiển giống các map khác, mà trồng vẫn chính xác và quy hoạch vẫn dễ.
+- Model: 3D low-poly toon.
 - Bối cảnh phương Đông nguyên bản: mái ngói, ruộng bậc thang, tre, đèn lồng, cổng gỗ, cối gió. Bảng màu theo mùa đổi bằng LUT / uniform (đã có `factoryLut.ts`).
 - Shader dùng lại: toon + viền sáng, AO nướng vào màu đỉnh, cỏ / cây đung đưa vẽ hàng loạt, nước anime, trời vẽ kiểu tranh.
 - Model tự dựng bằng Blender trên server 99: nhà, kho, cối gió, rào, cầu, chợ, đạo cụ, cây trồng 5 giai đoạn. Động vật: cân nhắc gói CC0 Quaternius rồi chỉnh lại phong cách; tải gói nào cũng xin người dùng đồng ý trước.
