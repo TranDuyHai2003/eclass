@@ -269,7 +269,8 @@ export class FactoryRoom {
   seq = 0;
   /** tăng mỗi lần nạp lại từ đĩa (client cũ phải lấy ảnh chụp mới) */
   epoch = 1;
-  cellRev: Int32Array;
+  /** revision theo ô (thưa: chỉ ô đã có lệnh chạm — bản đồ lớn / lõi theo trang không cấp mảng W × H) */
+  cellRev = new Map<number, number>();
   members = new Map<string, Member>();
   /** biên nhận theo người: cs → [biên nhận, khoá nội dung] */
   private dedupe = new Map<string, Map<number, [Receipt, string]>>();
@@ -288,7 +289,6 @@ export class FactoryRoom {
     if (!spec) throw new Error(`màn lạ: ${info.level}`);
     this.spec = spec;
     this.sim = sim ?? roomSim(info.level);
-    this.cellRev = new Int32Array(this.sim.N);
     if (!sim) this.sim.ensureTopo();
     this.snapTick = this.sim.tick;
   }
@@ -451,7 +451,7 @@ export class FactoryRoom {
     const enter: { x: Queued; cells: number[] }[] = [];
     for (const x of picked) {
       const cells = cmdCells(this.sim, x.c);
-      if (x.strict && cells.some((c) => this.cellRev[c] > x.base || claimed.has(c))) {
+      if (x.strict && cells.some((c) => (this.cellRev.get(c) ?? 0) > x.base || claimed.has(c))) {
         const rc: Receipt = { cs: x.cs, ok: false, e: "stale" };
         this.remember(x.actor, x.cs, rc, x.key);
         rejects.push({ actor: x.actor, rc });
@@ -480,7 +480,7 @@ export class FactoryRoom {
     const q = ++this.seq;
     if (r.applied > 0) {
       this.rev++;
-      for (const x of cells) this.cellRev[x] = this.rev;
+      for (const x of cells) this.cellRev.set(x, this.rev);
     }
     const slot = this.members.get(actor)?.slot ?? -1;
     const rc: CmdRec = { q, s: slot, a: actor, cs, c, ok: r.ok, n: r.applied, r: this.rev };
@@ -521,7 +521,7 @@ export class FactoryRoom {
   /** ảnh chụp PHÒNG: MNR1 · meta (chính tắc) · gói trạng thái lõi · CRC32 */
   roomBytes(): Uint8Array {
     const cr: number[] = [];
-    for (let c = 0; c < this.cellRev.length; c++) if (this.cellRev[c]) cr.push(c, this.cellRev[c]);
+    for (const [c, v] of [...this.cellRev].sort((a, b) => a[0] - b[0])) if (v) cr.push(c, v);
     const dd: [string, number, Receipt, string][] = [];
     for (const [a, m] of this.dedupe) for (const [cs, [rc, key]] of m) dd.push([a, cs, rc, key]);
     const meta = canonEncode({ v: 1, key: this.info.key, level: this.info.level, code: this.info.code, rev: this.rev, seq: this.seq, epoch: this.epoch, cellRev: cr, dedupe: dd.map(([a, cs, rc, key]) => [a, cs, JSON.stringify(rc), key]) });
@@ -565,7 +565,7 @@ export class FactoryRoom {
     room.seq = Number(meta.seq) || 0;
     room.epoch = Number(meta.epoch) || 1;
     const cr = (meta.cellRev as number[]) ?? [];
-    for (let k = 0; k + 1 < cr.length; k += 2) if (cr[k] >= 0 && cr[k] < room.cellRev.length) room.cellRev[cr[k]] = cr[k + 1];
+    for (let k = 0; k + 1 < cr.length; k += 2) if (cr[k] >= 0 && cr[k] < sim.N) room.cellRev.set(cr[k], cr[k + 1]);
     for (const row of (meta.dedupe as [string, number, string, string][]) ?? []) room.remember(row[0], row[1], JSON.parse(row[2]) as Receipt, row[3]);
     room.snapTick = sim.tick;
     return room;
@@ -604,7 +604,7 @@ export function replayTick(room: FactoryRoom, rec: TickRec) {
   const cells = rec.recs.map((r) => cmdCells(room.sim, r.c));
   room.replay(rec);
   rec.recs.forEach((r, i) => {
-    if (r.n > 0) for (const c of cells[i]) room.cellRev[c] = r.r;
+    if (r.n > 0) for (const c of cells[i]) room.cellRev.set(c, r.r);
   });
 }
 

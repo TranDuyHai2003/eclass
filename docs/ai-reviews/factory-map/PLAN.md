@@ -751,7 +751,7 @@ gộp + kiểm + chơi thử mù rồi mới sang đợt sau; đẩy một lần
 | | A2 · Sandbox nền | Xưởng tự do → đảo sinh theo seed ≥ 2 048² theo chunk (tất định), mỏ hữu hạn + khảo sát, hợp đồng trong thế giới, đủ công cụ (tay gắp, hầm / cầu, điện), chế độ Hoà bình, lưu / tải |
 | | A3 · Hộp kính khoa học | 4 lớp mở máy (hộp đen → đồng hồ → sơ đồ → mô hình), cây công nghệ dữ liệu, đợt đầu máy Toán + Vật lý, nhiệm vụ "mở hộp" đầu tiên, kiểm máy chạy đúng mô hình |
 | **B** | B1 · Thế giới phản ứng | Bầy Vân Rỗng (trường khuếch tán + đợt, tắt được = Hoà bình), triều + bão có dự báo / cảnh báo trước, AI kinh tế một phe, thị trường vùng |
-| | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể |
+| | B2 · Kiến trúc | API headless `reset / observe / apply / step` + bot chạy lô, AOI cho phòng lớn, ngân sách 10× thực thể — **xong** (mục "Giai đoạn 2 — B2 kiến trúc") |
 | | B3 · Màn mới | Đầm Vọng Triều / Cao nguyên Gốm / Bãi Dấu Tích, ống lưu chất, sà lan, mạch logic, đối chiếu LP / min-cost, bài 13–24, bảng giáo viên |
 | **C** | sửa nhỏ còn mở | nét kéo lệch một cột (C #9), D-pad tay cầm trong thẻ kết quả, báo tiến độ bài Sâu màn 7, `CoopLayer` về đúng chỗ, sương `SceneAtmos` |
 ## Giai đoạn 2 — A1 mỹ thuật Endfield (30/11/2026)
@@ -1112,3 +1112,109 @@ và `components/world/factory/science/`; file dùng chung chỉ có móc tối t
 - Hàng nút trên trái chật trên điện thoại 390 px (thêm nút bình thí nghiệm → chip màn chỉ còn "1/12"); nên gom co-op / bản thiết kế /
   phím tắt vào một menu khi gộp với A2.
 - Hộp kính của công trình hiện số 0 trước khi bấm Đo (chưa có kênh sống cho mọi biến); mở L1 → Đo là có số.
+
+## Giai đoạn 2 — B2 kiến trúc (30/11/2026)
+
+Theo `RESEARCH_ARCH_CODEX.md` §1, §2 (AOI), §4 (layout / lập lịch), §5 (giữ TypeScript), §7 (API nghiên cứu) và `RESEARCH_SANDBOX_CODEX.md` §9.
+Code mới: `lib/world/factory/{paged,aoi}.ts`, `lib/world/factory/api/{env,bot}.ts`, `scripts/factory-run.mjs`, `scripts/factory-bench.ts`;
+test mới `tests/world/factory{Paged,Api,Aoi}.test.ts`.
+
+### Quyết định
+- **Giữ TypeScript** (§5 phương án A). Lõi theo trang + bỏ đống ở pha đoạn đưa 100 k thực thể vào ngân sách → chưa có hệ nào chạm cổng
+  mở prototype WASM (p95 `step()` > 8 ms, một hệ ≥ 30 % đường nóng sau tối ưu). Đo lại khi có tải megabase (2 triệu món, 2 000 đơn vị).
+- **Lưới theo trang thay vì đổi chỉ số ô**: chỉ số ô LOGIC giữ nguyên `c = y·W + x` (khoá đoạn, thứ tự pha đoạn, băm, ảnh chụp, lệnh,
+  `p1` của cặp, `tileList` — KHÔNG đổi); chỉ chỗ cất mảng theo ô là thưa: `sim.at(c)` → chỉ số lưu `khe · 1024 + (y mod 32) · 32 + x mod 32`.
+  Lưới đặc: `at(c) = c` (đường cũ nguyên vẹn). Khe 0 = trang rỗng chỉ đọc (không công trình, không đất). Nhờ giữ chỉ số logic, mọi
+  fixture vàng + fuzz chạy được ở lưới theo trang và phải cho CÙNG băm từng tick — một chỗ quên đổi `at()` lộ ra ngay ở test.
+- **Trang là bộ đệm**: địa hình của trang = nguồn địa hình (hàm của toạ độ — bộ sinh theo seed; mặc định phẳng) + sổ sửa địa hình
+  (`terr`, ghi mọi `setTerrain / setRamp / setCellTerrain`, vào ảnh chụp + băm). Trang cấp khi đặt / kiểm lệnh / đọc `terrainAt`, kèm
+  **lề 8 ô** quanh mỗi công trình (≥ tầm xa nhất của luật: cặp 6, cột 6, tay dài 2 + ô kề) → mọi phép đọc địa hình / ghi của luật nằm
+  trong trang thật. Băm / digest / ảnh chụp không phụ thuộc trang nào đã cấp (test: bóng ma rải rác cấp thêm trang → cùng băm, cùng
+  digest; bản nạp lại cấp ít trang hơn → chạy tiếp y hệt). Lỗi tìm ra nhờ API: vỏ sandbox đọc `tflags` ở trang chưa cấp → máy khoan bị từ
+  chối khi phát lại (không có bóng ma cấp trang) → thêm `sim.terrainAt(c)` cho mã ngoài lõi + test hồi quy.
+- Băm bộ luật 2 ở lưới theo trang: phần địa hình = sổ sửa (phần còn lại là hàm của nguồn nằm ngoài lõi — seed của thế giới). `hash(false)`
+  bỏ phần địa hình để đối chiếu hai lưới. Bộ luật 1 (fixture vàng) không băm địa hình → lưới theo trang cho đúng băm vàng.
+- **Pha đoạn gom-sắp**: khoá đoạn được đánh thức trước pha đoạn (việc dồn, hẹn giờ, pha thực thể) gom vào mảng rồi sắp MỘT lần (sắp mảng
+  kiểu số), trộn với đống chỉ chứa khoá đánh thức trong pha (> khoá đang chạy) → cùng thứ tự khoá, bỏ ~5 500 lần đẩy / rút đống mỗi tick.
+  Chỉ số lưu của đoạn (ô đầu, ô cuối, ô đích, khoá) tính sẵn khi dựng đoạn → vòng nóng không dịch toạ độ.
+- **Thế giới mở**: khung > 384² (`frame.ts` `framePaged`) chạy lõi theo trang, nguồn = bộ sinh (khối có lề 1 ô để gỡ dốc đúng mép khung);
+  mở rộng qua ngưỡng giữ nguyên trạng thái (bất biến tịnh tiến, test). Vỏ chạy có `RuntimeOpts { frameMax, fullFrame }`: headless (API, bot)
+  dùng khung = cả thế giới (2 048² / 4 096², tiền đồn ở mỏ xa, không cần mở rộng). **Giao diện vẫn trần 384²** (`FRAME_MAX`): gương luồng
+  chính + lưới địa hình / trang trí còn dựng mảng W × H (terrainMesh, dressPlan, factoryLook) — cần cửa sổ hiển thị theo chunk (nhánh hiển
+  thị) trước khi mở trần ở trình duyệt; lõi + Worker đã sẵn (host xuất địa hình đặc từ nguồn cho khung cỡ giao diện).
+
+### Số đo (Node 24, i5-1135G7, máy có 2–3 agent khác chạy song song — nhiễu ±30 %; `scripts/factory-bench.ts`)
+Thử tải bộ luật 2, 3 000 mô-đun = **102 000 thực thể**, 51 000 món, 1 200 tick đo sau 60 s làm nóng:
+
+| | Tick trung vị / p95 / p99 | Việc / tick | writeItems (cả bản đồ) | Băm | Dựng lại nét 16 ô | ArrayBuffer |
+|---|---|---|---|---|---|---|
+| Trước (lưới đặc 448 × 564) | 1,41 / 4,07 / 5,92 ms | 478 thực thể + 5 530 đoạn | 3,0 ms | 72 ms | 0,3–2,2 ms | 58 MB |
+| Lưới theo trang 4 096², trước tối ưu pha đoạn | 3,59 / 9,98 / 17,0 ms | như trên | 5,3 ms | 87 ms | 0,5–5,4 ms | 86 MB |
+| **Sau — lưới đặc** | **1,00 / 3,87 / 6,7 ms** | như trên | 2,5–5 ms | 66–81 ms | 0,2–1,2 ms | 58 MB |
+| **Sau — lưới theo trang 4 096²** | **1,42 / 4,9 / 7,1 ms** | như trên | 4–6 ms | 76–88 ms | 0,3–1,3 ms | 86 MB (278 trang; lưới đặc 4 096² sẽ là ~1 GB) |
+
+→ Đạt ngân sách 10× (trung vị ≤ 2 ms, p95 ≤ 8 ms) ở cả hai lưới. p95 cao hơn trung vị ~3× vì 3 000 mô-đun giống hệt nhau xong mẻ cùng
+tick (đỉnh đồng bộ). Bộ nhớ lõi theo trang ≈ 61 B / ô đã cấp (mảng nới gấp đôi theo số trang). 5 tiền đồn trên 4 096²: 58 trang
+(0,35 % thế giới), mảng theo ô 3,8 MB thay vì 976 MB.
+Còn lại / đề xuất (chưa cần ở mức này): băm 70–90 ms ở 100 k thực thể (digest phòng mỗi 2 s → nên băm theo chunk bẩn tăng dần §2);
+`writeItems` cả bản đồ 3–6 ms (AOI chỉ xuất khung nhìn); nếu megabase trượt: tách băng theo nhóm độc lập sang 2–4 Worker
+(SharedArrayBuffer, §4) trước, WASM chỉ cho hệ chiếm ≥ 30 %.
+
+### API nghiên cứu (`lib/world/factory/api/env.ts`)
+- `FactoryEnv.reset(seed, spec)` với `spec` = `{kind: "world", size, preset, fullFrame}` | `{kind: "level", level, mode}` | `{kind: "stress"}`;
+  `observe({rect, entities, terrain})` thuần (tổng giao theo món, mất, món trên băng, năng lượng; thế giới: xu, bến, mỏ đã biết + ước lượng,
+  bảng đơn, đơn đang làm; khung: thực thể + địa hình ≤ 128² gồm `edge` = luật cạnh của lõi); `apply(actions)` (lệnh xây hoặc thao tác
+  thế giới — kiểm trước, có hiệu lực ở ĐẦU tick kế); `step(n)`. Ngân sách tách: quan sát (1 + ô/1 024 + thực thể/256), hành động, tick.
+- Gói chạy `mn-run/1`: API + `ENGINE_VERSION` + `RULES_HASH` (FNV-64 bảng luật dữ liệu) + `WORLD_GEN_VERSION` + kịch bản + seed + nhật ký
+  `[tick biên, hành động]` + số tick + digest (lõi + thế giới, bỏ thời gian thật). `replayBundle` từ chối khác phiên bản, phát lại → so digest.
+- Bot mẫu `api/bot.ts` (`contract-greedy/1`): BFS ngược từ bến theo luật cạnh trên địa hình quan sát → máy khoan ở ô quặng gần nhất + băng,
+  nạp cạnh thêm máy khoan; nhận đơn khớp (món, bến) mỗi 20 s. Seed 7 (2 048², Hoà bình, 8 phút): 4 tuyến (24–50 ô băng), giao 418 cát + 434
+  vỏ, 2 đơn xong / 0 quá hạn, 155 hành động. Thế giới 4 096² khung cả thế giới chạy được, phát lại khớp.
+- CLI `node scripts/factory-run.mjs --seeds 1-8 --ticks 12000 --workers 2 --out runs.jsonl --bundles runs/` (worker_threads, JSONL; tự chạy
+  lại với `--no-experimental-strip-types`, ts-node transpile — cùng mã TS với Worker); `--replay runs/run-7.json` → thoát 1 nếu lệch.
+
+### AOI phòng co-op (`lib/world/factory/aoi.ts` + `realtime/factoryhost.mjs`)
+Giao thức (chế độ CHIẾU — bên cạnh chế độ bản sao cũ, không đổi tin cũ):
+- `fj {…, pm: 1}` → `fjd {…, pm: 1, W, H, chunk: 32}` (không ảnh chụp lõi). Client gửi khung nhìn `fv {x0, y0, x1, y1}` (ô; `{v: null}` = ẩn;
+  ≤ 5 / s; cạnh ≤ 256 ô).
+- Máy chủ đăng ký chunk 32² giao khung (lề trễ 1 chunk khi HUỶ — rung máy quay không đăng ký / huỷ liên tục; ≤ 64 chunk / client,
+  ≤ 12 chunk mới / lượt — giới hạn tải đồng thời), giữ `client → chunk` + `chunk → số người đăng ký`.
+- Mỗi 4 tick (5 Hz): gói mỗi chunk có người đăng ký dựng MỘT lần (bố cục: id, loại, hướng | khoá, toạ độ, p0–p2; động: món lượng tử 1/8 ô +
+  trạng thái / tiến độ thực thể không phải băng) + FNV-32 của byte; mỗi client chỉ nhận phần ĐÃ ĐỔI so với lần gửi trước cho chính nó:
+  `fpc {ep, T, se, a: [[chunk, bố cục b64 | null, động b64 | null, băm bố cục, băm động]…], u: [chunk huỷ]}`. Băng dồn / máy đứng = 0 byte.
+- `ep` = epoch phòng (phục hồi sau sập → epoch mới), `se` = lượt khung nhìn (client bỏ gói của khung cũ). Nối lại = vào lại + gửi khung →
+  mốc mới. Lệnh, biên nhận, thành viên, con trỏ, digest phòng đi qua giao thức cũ (`fc` / `fst` / `frj`).
+- Revision theo ô của phòng chuyển sang Map thưa (bản đồ lớn không cấp `Int32Array(W·H)`).
+
+Băng thông (`tests/world/factoryAoi.test.ts`; 4 tiền đồn thử tải × 1 360 thực thể trên 2 048², khung nhìn 64 × 40 ô quanh một tiền đồn, JSON trên dây):
+
+| | Mốc khi vào | Ổn định (10 s) |
+|---|---|---|
+| Bản sao đầy đủ (giao thức cũ: ảnh chụp lõi base64) | 250,7 KB | lệnh + digest (~0,15 KB/s) nhưng client chạy CẢ lõi |
+| Chiếu cả bản đồ (không AOI) | 269,7 KB | 91,6 KB/s ở 5 Hz → 18,3 KB/s với khung khoá 1 Hz |
+| **Chiếu AOI** | **17,6 KB** | 21,4 KB/s ở 5 Hz → **4,3 KB/s** với khung khoá 1 Hz + bit "đang chạy" (≤ 8 KB/s ngân sách Wi-Fi §1) |
+
+Vùng tĩnh (không công trình / băng dồn): 0 tin sau mốc. Lõi theo trang không cấp trang cho chunk trống khi chiếu.
+
+### Test
+- `factoryPaged` (10): fixture vàng bộ luật 1 ở lưới theo trang (trang 8², cấp NGƯỢC) đúng băm vàng; mọi fixture + 6 hạt fuzz: lưới theo trang
+  (cấp sẵn / cấp dần, trang 8² / 32², noSleep, checkTopo) = lưới đặc từng tick; ảnh chụp giữa chừng nạp lại; trang là bộ đệm (băm, digest,
+  ảnh chụp không đổi); trang rỗng không bị ghi; 4 096² 5 tiền đồn (bộ nhớ, = tiền đồn trên lưới đặc, nạp lại); nguồn địa hình + cạnh mép
+  trang + sổ sửa; Thế giới mở mở rộng qua 384² (bất biến tịnh tiến); headless khung cả thế giới, mỏ xa > 800 ô, lưu / tải, máy khoan ở trang
+  chưa cấp (hồi quy).
+- `factoryApi` (5), `factoryAoi` (3), `realtime/selftest.mjs` thêm 6 kiểm chế độ chiếu.
+
+### API công khai đã đổi (nhánh B1 / hiển thị lưu ý)
+- `FactorySim`: mảng theo ô (`land, height, tflags, ramp, edge, cell, segOf…`) đánh chỉ số bằng **`sim.at(c)`** (lưới đặc = c, mã cũ chạy
+  nguyên) và có thể được cấp lại khi cấp trang — đừng giữ tham chiếu mảng qua lệnh / tick. Đọc địa hình từ ngoài lõi: `sim.terrainAt(c)`;
+  ghi: `setTerrain / setCellTerrain`. Mới: `pg`, `ensureAround`, `pagedCells`, `denseTerrain`, `liveKeys`, `rrCells`, `pagedLike`,
+  `hash(withTerrain = true)`. `SimOptions.paged`, `Snapshot.paged`. `SimExt` / `afterTick` không đổi.
+- `world/frame.ts`: API cũ giữ nguyên; thêm `DENSE_FRAME_MAX`, `framePaged`, `frameTerrain`. `world/runtime.ts`: `new SandboxRuntime(init,
+  opts?: RuntimeOpts)`, `frameMax`, `worldSaveFromBytes(b, frameMax = FRAME_MAX)`; dòng kiểm quặng của máy khoan dùng `terrainAt`.
+- `FactoryRoom.cellRev`: `Int32Array` → `Map<number, number>`.
+- `scripts/gen-realtime.mjs`: gói `realtime/factory.mjs` thêm `paged`, `aoi`.
+
+### Còn lại
+- Client chiếu trong trình duyệt (vẽ từ `fpc` thay vì bản sao) + cửa sổ hiển thị theo chunk để mở trần khung 384² ở giao diện.
+- Hướng / tốc độ tuyến thay cho vị trí từng món ở phần động (đường cong §2 — giảm thêm băng thông khi băng chạy tự do); quyền xem / fog-of-war
+  theo chunk; nhiều Worker cho băng; băm tăng dần theo chunk; GC trang trống lâu không dùng (hiện trang chỉ cấp, không thu hồi).

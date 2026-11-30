@@ -5,7 +5,7 @@
 //   realtime/chat.mjs ← lib/world/chatRules.ts (chat an toàn + ping: lọc, giới hạn tần suất, kiểm thông điệp, kênh Gần)
 //   realtime/party.mjs ← lib/world/party.ts (tổ đội: mời / nhận / rời / mời ra, tối đa 4, giữ chỗ khi mất kết nối, hạt giống)
 //   realtime/coopnet.mjs ← lib/world/coopNet.ts (dây tơ nhện "gr", mã thẻ mặt, luật kéo bạn "yank")
-//   realtime/factory.mjs ← lib/world/factory/*.ts (lõi mô phỏng nhà máy + màn + chấm + phòng co-op authoritative — CÙNG mã với Worker)
+//   realtime/factory.mjs ← lib/world/factory/*.ts (lõi mô phỏng nhà máy + lưới theo trang + màn + chấm + phòng co-op authoritative + AOI chiếu — CÙNG mã với Worker)
 //   node scripts/gen-realtime.mjs          → ghi lại các file trên
 //   node scripts/gen-realtime.mjs --check  → thoát 1 nếu file đang có đã cũ (tests/world/vaultSync.test.ts dùng)
 // Quy ước cho lib/world/vault: chỉ import lẫn nhau bằng "./x" (named import), không import gì ngoài thư mục, không trùng tên
@@ -30,7 +30,7 @@ const TARGETS = [
   // khai báo một dòng TRÙNG HỆT giữa hai file (vd. `const per = …` ở levels.ts + levels2.ts) chỉ giữ bản đầu
   {
     dir: "lib/world/factory",
-    modules: ["defs", "crossing", "ports", "power", "inserter", "topo", "sim", "grading", "layoutKit", "levels", "levels2", "canon", "blueprint", "room"],
+    modules: ["defs", "paged", "crossing", "ports", "power", "inserter", "topo", "sim", "grading", "layoutKit", "levels", "levels2", "canon", "aoi", "blueprint", "room"],
     out: "realtime/factory.mjs",
     from: "lib/world/factory/*.ts",
     dropReexports: true,
