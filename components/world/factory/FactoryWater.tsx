@@ -5,6 +5,9 @@
  * sóng mũi / đuôi khi chạy, đèn trạng thái (đi = ngọc, đậu = vàng, chờ / kẹt = đỏ nhịp 1 Hz). KẸT (vòng chờ) → vòng đỏ dưới các sà
  * lan đang đứng chờ + tiếng "cộc" một lần. Mẫu Blender `public/world/factory/factory_water.glb` (scripts/factory-water.py) — chưa có /
  * lỗi tải → hình dự phòng thủ tục (cảnh vẫn chạy).
+ * Lượt 5 "bến có nhịp": mỗi kiện bốc / dỡ BAY theo cung từ bờ (kho / chợ) lên khoang và ngược lại (≤ 48 kiện bay, 1 lệnh vẽ khi có),
+ * sà lan rời bến bốc có hàng → "+N" vàng nổi trên khoang, cập bến → vòng nước + vài giọt bắn (bể hạt riêng, chỉ vẽ khi có). Tua nhanh /
+ * giảm chuyển động: không bay / không hạt (kiện hiện thẳng trên khoang như trước).
  * Ngân sách: ~12 lệnh vẽ instancing (luồng, phao, bến + bảng vai, đèn khối, đèn xích, mặt đèn, bến đậu, thân sà lan, đèn sà lan,
  * kiện, vệt sóng, vòng kẹt). Giảm chuyển động: không nhấp nhô, luồng không chảy, đèn đứng, không vệt sóng.
  */
@@ -14,14 +17,16 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { worldAsset } from "@/lib/world/avatars";
-import { KIND } from "@/lib/world/factory/defs";
+import { DX, DY, KIND } from "@/lib/world/factory/defs";
 import { BST } from "@/lib/world/factory/rs4";
 import { fxReducedMotion } from "../fx/fxClock";
 import { FACTORY_DIR } from "./factoryModels";
 import { toonVC } from "./factoryGeo";
 import { craftThunk } from "./factoryAudio";
 import { live, useFactory, type MirrorEnt } from "./factoryState";
-import { SEA_Y, bargeAt, bargeLamp, bob, buoyEdges, crateSlots, headingOf, laneAxis, signalYaw, readWater, turnToward } from "./factoryBargeRig";
+import { cellElev } from "./factoryLook";
+import { GlyphPool, JK, JuicePool } from "./factoryJuice";
+import { CRATE_FLIGHT, SEA_Y, bargeAt, bargeEvents, bargeLamp, berthOffset, berthYaw, bob, buoyEdges, crateArc, crateSlots, headingOf, laneAxis, signalYaw, readWater, turnToward, type BargePrev } from "./factoryBargeRig";
 
 const MODELS = ["waterBarge", "waterCrate", "waterDock", "waterSignal", "waterChain", "waterBuoy", "waterMoor"] as const;
 type MKey = (typeof MODELS)[number];
@@ -110,7 +115,11 @@ function fallbackGeos(): Geos {
   return {
     waterBarge: { body: mergeGeos([boxGeo(0.88, 0.16, 0.54, 0.04, "#2a3138"), boxGeo(0.18, 0.16, 0.34, 0.2, "#f2eee4", -0.33)]), glow: { glow: boxGeo(0.08, 0.08, 0.08, 0.34, "#ffffff", -0.38) } },
     waterCrate: { body: boxGeo(0.13, 0.1, 0.115, 0.05, "#a57e5c"), glow: {} },
-    waterDock: { body: mergeGeos([boxGeo(0.94, 0.05, 0.94, 0.14, "#59636c"), boxGeo(0.1, 0.5, 0.1, 0.4, "#f2c230", 0.12, -0.28)]), glow: { glow: boxGeo(0.16, 0.1, 0.03, 0.43, "#ffffff", 0.34, 0.34) } },
+    // bến cập mạn (lượt 5): cầu tàu dọc mép bờ (+X), khoang nước trống cho sà lan đậu ngang
+    waterDock: {
+      body: mergeGeos([boxGeo(0.27, 0.05, 0.94, 0.135, "#59636c", 0.335), boxGeo(0.09, 0.5, 0.09, 0.41, "#f2c230", 0.36, -0.3), boxGeo(0.6, 0.05, 0.06, 0.78, "#f2c230", 0.12, -0.3), boxGeo(0.1, 0.36, 0.1, -0.04, "#c2bdb0", -0.41, 0.41), boxGeo(0.1, 0.36, 0.1, -0.04, "#c2bdb0", -0.41, -0.41)]),
+      glow: { glow: boxGeo(0.03, 0.1, 0.16, 0.43, "#ffffff", 0.41, 0.36) },
+    },
     waterSignal: { body: mergeGeos([boxGeo(0.4, 0.2, 0.4, 0.0, "#2a3138"), boxGeo(0.05, 0.62, 0.05, 0.41, "#8a979e"), boxGeo(0.12, 0.2, 0.16, 0.78, "#2a3138")]), glow: { lampA: lamp(0.07, 0.78), lampB: lamp(-0.07, 0.78) } },
     waterChain: { body: mergeGeos([boxGeo(0.4, 0.2, 0.4, 0.0, "#2a3138"), boxGeo(0.05, 0.62, 0.05, 0.41, "#9884e0"), boxGeo(0.12, 0.2, 0.16, 0.78, "#2a3138")]), glow: { lampA: lamp(0.07, 0.78), lampB: lamp(-0.07, 0.78) } },
     waterBuoy: { body: boxGeo(0.12, 0.18, 0.12, 0.03, "#e5684c"), glow: {} },
@@ -248,6 +257,9 @@ const BASE = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const WS = new THREE.Vector3(1.1, 1, 0.9);
 const RS = new THREE.Vector3();
+const FS = new THREE.Vector3();
+const GOLD = new THREE.Color(1.0, 0.85, 0.3);
+const FOAM = new THREE.Color(0.75, 0.95, 1.0);
 const wx = (gx: number) => gx - live.W / 2;
 const wz = (gy: number) => gy - live.H / 2;
 
@@ -316,6 +328,15 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     [laneGeo, wakeGeo, ringGeo],
   );
   const MAXB = 32;
+  const MAXFLY = 48;
+  const fx = useMemo(() => ({ jp: new JuicePool(96), gp: new GlyphPool(24) }), []);
+  useEffect(
+    () => () => {
+      fx.jp.dispose();
+      fx.gp.dispose();
+    },
+    [fx],
+  );
   const meshes = useMemo(() => {
     const sigBlock = st.sigs.filter((s) => !s.chain).length;
     const sigChain = st.sigs.length - sigBlock;
@@ -340,6 +361,7 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
       hull: inst(geos.waterBarge.body, mats.toon, MAXB),
       hullGlow: inst(geos.waterBarge.glow.glow ?? fallbackGeos().waterBarge.glow.glow, mats.glow, MAXB, true),
       crates: inst(geos.waterCrate.body, mats.toon, MAXB * 12),
+      fly: inst(geos.waterCrate.body, mats.toon, MAXFLY),
       wake,
       rings: inst(ringGeo, mats.ring, MAXB),
     };
@@ -399,8 +421,19 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
   }, [meshes, st]);
 
   const heads = useRef(new Map<number, number>());
+  /** độ "cập mạn" 0..1 của từng sà lan (êm khi vào / rời bến) */
+  const berth = useRef(new Map<number, number>());
   const prevStuck = useRef(false);
   const prevSt = useRef(new Map<number, number>());
+  const prevB = useRef(new Map<number, BargePrev>());
+  const lastDock = useRef(new Map<number, number>());
+  /** kiện đang bay: bờ ↔ khoang (toạ độ thế giới chốt lúc sinh — sà lan đứng yên khi đậu) */
+  const flights = useRef<{ id: number; t0: number; a: [number, number, number]; b: [number, number, number]; load: boolean }[]>([]);
+  const dockAt = useMemo(() => {
+    const m = new Map<number, { x: number; y: number; dir: number; load: boolean }>();
+    for (const d of st.docks) m.set(d.y * 100000 + d.x, d);
+    return m;
+  }, [st]);
   useFrame((s3, dt0) => {
     const dt = Math.min(dt0, 0.1);
     const t = s3.clock.elapsedTime;
@@ -408,6 +441,34 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     if (!calm) waterT.value = t;
     const f = live.frame;
     const w = readWater(f?.barges);
+    fx.jp.update(t);
+    fx.gp.update(t);
+    // bốc / dỡ thấy được: so khung trước — tua nhanh / giảm chuyển động thì bỏ (kiện hiện thẳng trên khoang)
+    const lively = !calm && !!f && f.speed <= 2;
+    const ev = bargeEvents(prevB.current, w.barges);
+    prevB.current.clear();
+    for (const b of w.barges) prevB.current.set(b.id, { n: b.n, st: b.st });
+    const evFlights = lively ? ev.flights : [];
+    if (lively) {
+      for (const id of ev.departs) {
+        const b = w.barges.find((x) => x.id === id.id);
+        if (b) fx.gp.text(`+${id.n}`, wx(b.x0 + 0.5), SEA_Y + 0.75, wz(b.y0 + 0.5), 0.42, GOLD);
+      }
+      for (const id of ev.docks) {
+        const b = w.barges.find((x) => x.id === id);
+        if (!b) continue;
+        const X = wx(b.x0 + 0.5);
+        const Z = wz(b.y0 + 0.5);
+        fx.jp.spawn(JK.RING, X, SEA_Y + 0.05, Z, 0, 0, 0, 0.55, 1.5, FOAM);
+        for (let k = 0; k < 5; k++) {
+          const a0 = (k / 5) * Math.PI * 2 + b.id;
+          fx.jp.spawn(JK.SPARK, X + Math.cos(a0) * 0.35, SEA_Y + 0.05, Z + Math.sin(a0) * 0.35, Math.cos(a0) * 0.6, 1.6 + (k % 2) * 0.5, Math.sin(a0) * 0.6, 0.45, 0.07, FOAM);
+        }
+      }
+    }
+    // kiện đang bay tới khoang (bốc) chưa vẽ trên khoang
+    const incoming = new Map<number, number>();
+    for (const fl of flights.current) if (fl.load && t - fl.t0 < CRATE_FLIGHT) incoming.set(fl.id, (incoming.get(fl.id) ?? 0) + 1);
     // phao nhấp nhô
     const { buoys, lampA, lampB, hull, hullGlow, crates, wake, rings } = meshes;
     st.buoys.forEach((b, i) => {
@@ -438,22 +499,51 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     for (let i = 0; i < n; i++) {
       const b = w.barges[i];
       const p = bargeAt(b, tick);
-      const want = headingOf(b.x1 - b.x0, b.y1 - b.y0);
+      // bến cập mạn (lượt 5): đậu ở bến → quay NGANG cầu tàu + dạt vào tâm khoang nước (trước: đậu giữa ô, bị sàn bến che mất)
+      const dk = b.st === BST.DOCK && b.t0 < 0 ? dockAt.get(b.y0 * 100000 + b.x0) : undefined;
+      let want = headingOf(b.x1 - b.x0, b.y1 - b.y0);
       let h = heads.current.get(b.id) ?? want ?? 0;
-      if (want !== null) h = calm ? want : turnToward(h, want, dt);
+      const bt = berthYaw(dk ? dk.dir : -1, h);
+      if (bt !== null) want = bt;
+      if (want !== null) h = calm ? want : turnToward(h, want, dt, 4);
       heads.current.set(b.id, h);
+      const kb0 = berth.current.get(b.id) ?? 0;
+      const kb = calm ? (dk ? 1 : 0) : Math.max(0, Math.min(1, kb0 + (dk ? 1 : -1) * dt * 2.6));
+      berth.current.set(b.id, kb);
       const moving = b.t0 >= 0;
       const bb = bob(t, b.id, calm, moving);
       Q.setFromEuler(E.set(bb.roll, h, bb.pitch, "YXZ"));
-      const X = wx(p.gx + 0.5);
-      const Z = wz(p.gy + 0.5);
+      const off = berthOffset(dk ? dk.dir : lastDock.current.get(b.id) ?? -1, kb);
+      if (dk) lastDock.current.set(b.id, dk.dir);
+      const X = wx(p.gx + 0.5) + off[0];
+      const Z = wz(p.gy + 0.5) + off[1];
       M4.compose(P.set(X, SEA_Y + bb.dy, Z), Q, S1);
       hull.setMatrixAt(i, M4);
       hullGlow.setMatrixAt(i, M4);
       hullGlow.setColorAt(i, COL.setRGB(...bargeLamp(b.st, t, calm, w.stuck && b.wait > 0)));
       // kiện trên khoang (theo số món)
       BASE.copy(M4);
-      for (const [cx, cz] of crateSlots(b.n)) crates.setMatrixAt(nc++, CM.makeTranslation(cx, 0.1, cz).premultiply(BASE));
+      // bốc / dỡ: kiện bay giữa bờ (ô đất mà bến chĩa vào) và chỗ xếp trên khoang
+      for (const e of evFlights) {
+        if (e.id !== b.id) continue;
+        const dk = dockAt.get(b.y0 * 100000 + b.x0);
+        if (!dk) continue;
+        const lx = dk.x + DX[dk.dir];
+        const ly = dk.y + DY[dk.dir];
+        const shore: [number, number, number] = [wx(dk.x + 0.5 + DX[dk.dir] * 0.72), cellElev(lx, ly) + 0.38, wz(dk.y + 0.5 + DY[dk.dir] * 0.72)];
+        const slots = crateSlots(12);
+        for (let k = 0; k < Math.min(e.count, 12); k++) {
+          const si = e.dir > 0 ? e.from + k : e.from - 1 - k;
+          const sl = slots[Math.max(0, Math.min(11, si))];
+          P.set(sl[0], 0.1, sl[1]).applyMatrix4(BASE);
+          const deck: [number, number, number] = [P.x, P.y, P.z];
+          const delay = (k * 0.25) / Math.max(1, e.count);
+          if (flights.current.length >= MAXFLY) flights.current.shift();
+          flights.current.push({ id: b.id, t0: t + delay, a: e.dir > 0 ? shore : deck, b: e.dir > 0 ? deck : shore, load: e.dir > 0 });
+          if (e.dir > 0) incoming.set(b.id, (incoming.get(b.id) ?? 0) + 1);
+        }
+      }
+      for (const [cx, cz] of crateSlots(b.n - (incoming.get(b.id) ?? 0))) crates.setMatrixAt(nc++, CM.makeTranslation(cx, 0.1, cz).premultiply(BASE));
       // vệt sóng sau đuôi (dài theo tốc độ)
       const k = moving && !calm ? 1 : 0;
       wk.setX(i, k);
@@ -474,6 +564,18 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     }
     hull.count = hullGlow.count = n;
     crates.count = nc;
+    // kiện đang bay (chưa tới lượt thì chưa vẽ; tới nơi thì bỏ)
+    let nf = 0;
+    flights.current = flights.current.filter((fl) => t - fl.t0 <= CRATE_FLIGHT);
+    for (const fl of flights.current) {
+      const r = crateArc((t - fl.t0) / CRATE_FLIGHT, fl.a, fl.b);
+      if (!r) continue;
+      Q.setFromEuler(E.set(0, r.spin, r.spin * 0.4));
+      M4.compose(P.set(r.p[0], r.p[1] - 0.05, r.p[2]), Q, FS.set(r.sx, r.sy, r.sx));
+      meshes.fly.setMatrixAt(nf++, M4);
+    }
+    meshes.fly.count = nf;
+    meshes.fly.instanceMatrix.needsUpdate = true;
     wake.count = n;
     rings.count = nr;
     wk.needsUpdate = true;
@@ -487,6 +589,8 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
       {Object.entries(meshes).map(([k, m]) => (
         <primitive key={k} object={m} />
       ))}
+      <primitive object={fx.jp.mesh} />
+      <primitive object={fx.gp.mesh} />
     </group>
   );
 }
