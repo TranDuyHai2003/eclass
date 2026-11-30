@@ -233,7 +233,7 @@ export const NPCS: Record<NpcId, NpcDef> = {
     color: "#6b8f3a",
     voice: 260,
     speed: 1.15,
-    loves: ["radish"],
+    loves: ["radish", "wood"],
     likes: ["tomato", "compost"],
     dislikes: [],
     sched: [

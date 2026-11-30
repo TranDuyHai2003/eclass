@@ -224,6 +224,81 @@ try {
   B.send({ t: "fmTr", op: "cancel" });
   check(!!(await A.wait((m) => m.t === "fmTrEnd" && m.why === "cancel")), "huỷ phiên đổi: bên kia được báo");
 
+  // ── F2 cộng đồng: Cầu Gom Gỗ ──
+  A.clear();
+  await sleep(2100);
+  A.send({ t: "fmHi", name: "An", av: "adventurer" });
+  await A.wait((m) => m.t === "fmStalls");
+  check(A.got.some((m) => m.t === "fmBridge" && m.total === 0) && A.got.some((m) => m.t === "fmLanSt" && m.chain?.n === 2) && A.got.some((m) => m.t === "fmStalls"), "vào làng nhận tiến độ cầu, dòng đèn (Bà Gió thả sẵn 2 đèn), khăn chợ");
+  A.clear();
+  B.clear();
+  A.send({ t: "fmWood", n: 12 });
+  const wr = await A.wait((m) => m.t === "fmWoodRes");
+  check(wr?.ok === true && wr.n === 12, "góp 12 gỗ cho cầu: được");
+  const bb = await B.wait((m) => m.t === "fmBridge" && m.total === 12);
+  check(!!bb && bb.top?.[0]?.name === "An" && bb.top[0].n === 12 && bb.by === "An", "cả làng thấy cầu lên 12 gỗ + bia đá ghi tên An");
+  A.clear();
+  A.send({ t: "fmWood", n: 99 });
+  check((await A.wait((m) => m.t === "fmWoodRes"))?.ok === false, "góp quá 20 gỗ một lần: từ chối");
+  for (let i = 0; i < 2; i++) {
+    await sleep(1100);
+    A.send({ t: "fmWood", n: 20 });
+  }
+  await sleep(300);
+  const wr3 = A.got.filter((m) => m.t === "fmWoodRes").pop();
+  check(wr3?.ok === true && wr3.n === 8 && wr3.mine === 40, "hạn mức 40 gỗ / người / ngày: lần cuối chỉ nhận 8");
+
+  // ── Đèn Trôi Bến ──
+  A.clear();
+  B.clear();
+  A.send({ t: "fmLan", c: 0 });
+  const l1 = await B.wait((m) => m.t === "fmLan");
+  check(l1?.d?.ok === true && l1.d.by === "An" && l1.chain.n === 3, "thả đèn đúng mẫu (son sau lam): dòng dài thêm, cả làng thấy");
+  await sleep(2100);
+  B.send({ t: "fmLan", c: 3 });
+  const l2 = await A.wait((m) => m.t === "fmLan" && m.d.by === "Bình");
+  check(l2?.d?.ok === false && l2.chain.n === 2, "thả sai màu: đèn tắt, dòng tan về lượt mẫu đầu");
+  B.send({ t: "fmLan", c: 9 });
+  check(!!(await B.wait((m) => m.t === "fmErr" && /^lan:/.test(m.why))), "màu đèn lạ / thả dồn dập: từ chối");
+  check(l2?.top?.[0]?.name === "An" && l2.top[0].n === 1, "bảng đêm nay đếm đèn đúng");
+
+  // ── Chợ Trải Khăn ──
+  A.clear();
+  B.clear();
+  B.send({ t: "fmBack" });
+  await A.at(10, 12);
+  await B.at(11, 12);
+  A.send({ t: "fmStall", op: "open", spot: 0, items: [{ k: "radish:1", n: 2, p: 999 }] });
+  check((await A.wait((m) => m.t === "fmStallRes"))?.why === "bad", "giá ngoài dải: không trải được khăn");
+  A.clear();
+  A.send({ t: "fmStall", op: "open", spot: 0, items: [{ k: "radish:1", n: 2, p: 36 }, { k: "wood", n: 1, p: 6 }] });
+  check((await A.wait((m) => m.t === "fmStallRes"))?.ok === true, "trải khăn bày củ cải + gỗ");
+  const ss = await B.wait((m) => m.t === "fmStalls" && m.s.length === 1);
+  check(ss?.s?.[0]?.name === "An" && ss.s[0].items.length === 2, "người khác thấy khăn của An");
+  B.clear();
+  B.send({ t: "fmStall", op: "open", spot: 0, items: [{ k: "compost", n: 1, p: 4 }] });
+  check((await B.wait((m) => m.t === "fmStallRes"))?.why === "taken", "chỗ đã có khăn: không trải chồng");
+  A.clear();
+  B.clear();
+  B.send({ t: "fmStall", op: "buy", spot: 0, k: "radish:1" });
+  const br = await B.wait((m) => m.t === "fmBuyRes");
+  const sd = await A.wait((m) => m.t === "fmSold");
+  check(br?.ok === true && br.p === 36 && sd?.p === 36 && sd.name === "Bình", "Bình mua 1 củ cải 36 xu, An được báo đã bán");
+  A.send({ t: "fmStall", op: "buy", spot: 0, k: "wood" });
+  check((await A.wait((m) => m.t === "fmBuyRes"))?.ok === false, "không tự mua khăn của mình");
+  await B.at(40, 12);
+  B.clear();
+  await sleep(200);
+  B.send({ t: "fmStall", op: "buy", spot: 0, k: "wood" });
+  check((await B.wait((m) => m.t === "fmBuyRes"))?.why === "far", "đứng xa khăn: không mua được");
+  await B.at(11, 12);
+  B.clear();
+  A.send({ t: "fmStall", op: "close" });
+  check(!!(await B.wait((m) => m.t === "fmStalls" && m.s.length === 0)), "gấp khăn: khăn biến mất với cả làng");
+  A.send({ t: "fmStall", op: "open", spot: 1, items: [{ k: "wood", n: 1, p: 6 }] });
+  await B.wait((m) => m.t === "fmStalls" && m.s.length === 1);
+  B.clear();
+
   // ── rác / khung lớn ──
   const t0 = Date.now();
   for (let i = 0; i < 300; i++) B.send(i % 3 ? { t: "fmWater", gid: 1, x: "a" } : i % 2 ? '{"t":"fmPub","g":' : { t: "fmTr", op: { x: 1 } });
@@ -235,6 +310,7 @@ try {
 
   // ── khởi động lại: vườn + thư còn ──
   A.ws.close();
+  check(!!(await B.wait((m) => m.t === "fmStalls" && m.s.length === 0)), "người bán rời làng: khăn tự gấp");
   B.ws.close();
   await stop();
   await start();
@@ -246,6 +322,7 @@ try {
   const C = await client(ticket("user-c", "Chi"), "Chi");
   C.send({ t: "fmList" });
   check(!!(await C.wait((m) => m.t === "fmList" && m.gs.some((g) => g.gid === gidA && g.thirsty === 0))), "khởi động lại: vườn còn, ô đã được tưới hộ");
+  check(C.got.some((m) => m.t === "fmBridge" && m.total === 40 && m.top?.[0]?.name === "An"), "khởi động lại: Cầu Gom Gỗ còn 40 gỗ + tên người góp");
   A2.ws.close();
   C.ws.close();
 } catch (e) {

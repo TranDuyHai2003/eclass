@@ -19,9 +19,9 @@ test("farm_kit.glb: 0 cặp mặt đồng phẳng cùng chiều (z-fighting)", (
     const rep = JSON.parse(readFileSync(json, "utf8")) as Record<string, { same: number; sameGlow?: number; top: { k: string }[]; tris: number }>;
     const r = rep[GLB] ?? Object.values(rep)[0];
     assert.equal(r.same, 0, `còn ${r.same} cặp cùng chiều: ${r.top.map((x) => x.k).join("; ")}`);
-    // farm_kit.json khớp GLB (dựng lại kit thì phải dựng cả json)
+    // farm_kit.json khớp GLB (dựng lại kit thì phải dựng cả json). Audit bỏ tam giác suy biến (diện tích ≈ 0) nên cho lệch ≤ 0,05 %
     const kit = JSON.parse(readFileSync("public/world/farm/farm_kit.json", "utf8")) as { tris: number };
-    assert.equal(kit.tris, r.tris, "farm_kit.json lệch số tam giác của farm_kit.glb");
+    assert.ok(Math.abs(kit.tris - r.tris) <= Math.max(3, kit.tris * 0.0005), `farm_kit.json (${kit.tris}) lệch số tam giác của farm_kit.glb (${r.tris})`);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

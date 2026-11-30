@@ -19,13 +19,19 @@
  *   fmClaim {id}                         → fmClaim {id, ok, g?}   (quà chỉ nhận được MỘT lần — máy chủ giữ cờ)
  *   fmTr {op: ask, to} | {op: yes|no, from} | {op: set, items} | {op: lock|unlock|ok|cancel}
  *                                        → fmTrAsk {from, name} · fmTrNo {name} · fmTr {view} · fmTrDone {give, get} · fmTrEnd {why}
- * Lưu: <DATA>/farm/gardens.json, <DATA>/farm/mail.json (ghi gộp 2 s, ghi tạm rồi đổi tên). Không có tiền thật / xu được chuyển.
+ * F2 cộng đồng (1/12):
+ *   fmWood {n}                           → fmWoodRes {ok, n, why?} + fmBridge {total, top[{name, n}]} cho cả làng   (Cầu Gom Gỗ)
+ *   fmLan {c}                            → fmLan {chain, d{id, c, ok, by, complete}, top} cho cả làng · lúc vào: fmLanSt {chain, recent, top}
+ *   fmStall {op: open, spot, items} | {op: set, items} | {op: close} | {op: buy, spot, k}
+ *                                        → fmStalls {s[{spot, id, name, items}]} cho cả làng · fmStallRes {ok, why?} · fmBuyRes {ok, k, p} ·
+ *                                          fmSold {k, p, name} cho người bán   (Chợ Trải Khăn: khăn của người đang online; rời làng = gấp khăn)
+ * Lưu: <DATA>/farm/gardens.json, <DATA>/farm/mail.json, <DATA>/farm/village.json (Cầu Gom Gỗ) (ghi gộp 2 s, ghi tạm rồi đổi tên). Không có tiền thật / xu được chuyển.
  * Giới hạn tin cậy (F2): túi đồ vẫn ở máy người chơi (localStorage) — máy chủ chốt LUẬT (tưới hộ, nhận quà một lần, đổi 1–1 hai
  * bước xác nhận, hạn mức) nhưng chưa chốt TỒN KHO; chuyển túi đồ lên máy chủ là việc F3 (ghi trong PLAN).
  */
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
-import { FN, validGarden, applyHelp, gardenStats, validLetter, newTrade, tradeAct, tradeView, take, cleanFarmName } from "./farmnet.mjs";
+import { FN, validGarden, applyHelp, gardenStats, validLetter, newTrade, tradeAct, tradeView, take, cleanFarmName, GB, woodAccept, bridgeView, LAN, lanNew, lanDrop, MKT, validStall, stallTake } from "./farmnet.mjs";
 
 const MAX_GARDENS = 3000;
 const MAX_RAW = 10 * 1024;
@@ -80,6 +86,19 @@ export function createFarm(o) {
       console.error("[farm] đọc lỗi", file, e?.message);
     }
   };
+  /** Cầu Gom Gỗ chung: tổng gỗ + người góp (gid → {name, n}) + hạn mức ngày ("gid|ngày" → n) */
+  const village = { bridge: { total: 0, by: {} }, day: {} };
+  try {
+    const f = `${DIR}/village.json`;
+    if (existsSync(f)) {
+      const v = JSON.parse(readFileSync(f, "utf8"));
+      if (v?.bridge && Number.isInteger(v.bridge.total)) village.bridge.total = Math.max(0, Math.min(GB.GOAL, v.bridge.total));
+      if (v?.bridge?.by && typeof v.bridge.by === "object") village.bridge.by = v.bridge.by;
+      if (v?.day && typeof v.day === "object") village.day = v.day;
+    }
+  } catch (e) {
+    console.error("[farm] đọc lỗi village.json", e?.message);
+  }
   load(`${DIR}/gardens.json`, gardens);
   load(`${DIR}/mail.json`, mail);
   for (const [k, v] of gardens) if (!validGarden(v.g)) gardens.delete(k);
@@ -97,6 +116,10 @@ export function createFarm(o) {
         writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(map)));
         renameSync(`${file}.tmp`, file);
       }
+      const today = dayKey();
+      for (const k of Object.keys(village.day)) if (!k.endsWith(today)) delete village.day[k];
+      writeFileSync(`${DIR}/village.json.tmp`, JSON.stringify(village));
+      renameSync(`${DIR}/village.json.tmp`, `${DIR}/village.json`);
     } catch (e) {
       console.error("[farm] ghi lỗi", e?.message);
     }
@@ -162,7 +185,81 @@ export function createFarm(o) {
     return !!s && !!q && Math.hypot(s[0] - q[0], s[2] - q[2]) <= FN.TRADE_R;
   };
 
-  const TYPES = new Set(["fmHi", "fmPub", "fmHelpAck", "fmList", "fmVisit", "fmBack", "fmWater", "fmMail", "fmBox", "fmRead", "fmDel", "fmClaim", "fmTr"]);
+  const TYPES = new Set(["fmHi", "fmPub", "fmHelpAck", "fmList", "fmVisit", "fmBack", "fmWater", "fmMail", "fmBox", "fmRead", "fmDel", "fmClaim", "fmTr", "fmWood", "fmLan", "fmStall"]);
+
+  // ───────── F2 cộng đồng: Cầu Gom Gỗ · Đèn Trôi Bến · Chợ Trải Khăn ─────────
+  const toAll = (msg) => {
+    for (const set of online.values()) for (const c of set) o.send(c, msg);
+  };
+  const bridgeTop = () =>
+    Object.values(village.bridge.by)
+      .filter((x) => x && typeof x.n === "number")
+      .sort((a, b) => b.n - a.n)
+      .slice(0, GB.TOP)
+      .map((x) => ({ name: String(x.name).slice(0, FN.NAME), n: x.n }));
+  const bridgeMsg = () => ({ t: "fmBridge", total: village.bridge.total, top: bridgeTop() });
+  /** dòng đèn của làng (RAM): nghỉ quá LAN.IDLE thì tan, bảng đêm nay xoá */
+  let lan = { chain: lanNew(0), recent: [], top: new Map(), at: Date.now(), seq: 1 };
+  const lanFresh = () => {
+    if (Date.now() - lan.at > LAN.IDLE) lan = { chain: lanNew(0), recent: [], top: new Map(), at: Date.now(), seq: lan.seq };
+  };
+  const lanTop = () => [...lan.top.entries()].sort((a, b) => b[1] - a[1]).slice(0, LAN.TOP).map(([name, n]) => ({ name, n }));
+  const lanState = () => ({ t: "fmLanSt", chain: lan.chain, recent: lan.recent.map((x) => ({ id: x.id, c: x.c, ok: x.ok, by: x.by, age: Date.now() - x.at })), top: lanTop() });
+  /** khăn đang trải: spot → {id (kết nối), gid, name, items} */
+  const stalls = new Map();
+  const stallsMsg = () => ({ t: "fmStalls", s: [...stalls.entries()].map(([spot, v]) => ({ spot, id: v.id, name: v.name, items: v.items })) });
+  function closeStall(ws, tell = true) {
+    let any = false;
+    for (const [spot, v] of stalls)
+      if (v.id === ws.id) {
+        stalls.delete(spot);
+        any = true;
+      }
+    if (any && tell) toAll(stallsMsg());
+  }
+  function onStall(ws, m) {
+    if (!bucket(ws, "stall", 3, 6)) return;
+    const me = ws.fm.gid;
+    if (m.op === "open") {
+      const spot = Number.isInteger(m.spot) && m.spot >= 0 && m.spot < MKT.SPOTS ? m.spot : -1;
+      const items = validStall(m.items);
+      if (spot < 0 || !items || !items.length) return o.send(ws, { t: "fmStallRes", ok: false, why: "bad" });
+      if (!ws.room || ws.room.realm !== "farm" || ws.fm.visit) return o.send(ws, { t: "fmStallRes", ok: false, why: "away" });
+      const cur = stalls.get(spot);
+      if (cur && cur.id !== ws.id) return o.send(ws, { t: "fmStallRes", ok: false, why: "taken", spot });
+      closeStall(ws, false);
+      stalls.set(spot, { id: ws.id, gid: me, name: ws.fm.name, items });
+      o.send(ws, { t: "fmStallRes", ok: true, spot });
+      return toAll(stallsMsg());
+    }
+    if (m.op === "set") {
+      const items = validStall(m.items);
+      const mine = [...stalls.entries()].find(([, v]) => v.id === ws.id);
+      if (!items || !mine) return o.send(ws, { t: "fmStallRes", ok: false, why: "bad" });
+      if (!items.length) stalls.delete(mine[0]);
+      else mine[1].items = items;
+      return toAll(stallsMsg());
+    }
+    if (m.op === "close") return closeStall(ws);
+    if (m.op === "buy") {
+      const st = stalls.get(m.spot);
+      if (!st || st.id === ws.id) return o.send(ws, { t: "fmBuyRes", ok: false, why: "gone", k: m.k });
+      const seller = o.conns.get(st.id);
+      if (!seller) {
+        stalls.delete(m.spot);
+        toAll(stallsMsg());
+        return o.send(ws, { t: "fmBuyRes", ok: false, why: "gone", k: m.k });
+      }
+      if (!near(ws, seller)) return o.send(ws, { t: "fmBuyRes", ok: false, why: "far", k: m.k });
+      const p = stallTake(st.items, m.k);
+      if (!p) return o.send(ws, { t: "fmBuyRes", ok: false, why: "gone", k: m.k });
+      if (!st.items.length) stalls.delete(m.spot);
+      o.send(seller, { t: "fmSold", k: m.k, p, name: ws.fm.name });
+      o.send(ws, { t: "fmBuyRes", ok: true, k: m.k, p, name: st.name });
+      console.log(`[farm] chợ: ${ws.fm.name} mua ${m.k} của ${st.name} ${p} xu game`);
+      return toAll(stallsMsg());
+    }
+  }
 
   function handle(ws, m) {
     if (m.t === "fmHi") {
@@ -176,7 +273,11 @@ export function createFarm(o) {
         gd.name = ws.fm.name;
         gd.av = ws.fm.av;
       }
-      return o.send(ws, { t: "fmMe", gid, unread: unread(gid), help: gd?.help ?? [] });
+      o.send(ws, { t: "fmMe", gid, unread: unread(gid), help: gd?.help ?? [] });
+      lanFresh();
+      o.send(ws, bridgeMsg());
+      o.send(ws, lanState());
+      return o.send(ws, stallsMsg());
     }
     if (!ws.fm) return o.send(ws, { t: "fmErr", why: "hi" });
     const me = ws.fm.gid;
@@ -306,6 +407,40 @@ export function createFarm(o) {
       }
       case "fmTr":
         return onTrade(ws, m);
+      case "fmWood": {
+        if (!bucket(ws, "wood", 1, 3)) return o.send(ws, { t: "fmWoodRes", ok: false, why: "rate" });
+        const dk = `${me}|${dayKey()}`;
+        const k = woodAccept(village.bridge.total, village.day[dk] ?? 0, m.n);
+        if (!k) return o.send(ws, { t: "fmWoodRes", ok: false, n: 0, why: village.bridge.total >= GB.GOAL ? "done" : Number.isInteger(m.n) && m.n > 0 ? "day" : "bad" });
+        const before = bridgeView(village.bridge.total);
+        village.bridge.total += k;
+        village.day[dk] = (village.day[dk] ?? 0) + k;
+        const row = (village.bridge.by[me] ??= { name: ws.fm.name, n: 0 });
+        row.name = ws.fm.name;
+        row.n += k;
+        touch();
+        const after = bridgeView(village.bridge.total);
+        o.send(ws, { t: "fmWoodRes", ok: true, n: k, mine: row.n });
+        toAll({ ...bridgeMsg(), by: ws.fm.name, n: k, up: after.stage > before.stage || after.planks > before.planks });
+        return;
+      }
+      case "fmLan": {
+        if (!bucket(ws, "lan", 0.5, 2)) return o.send(ws, { t: "fmErr", why: "lan:rate" });
+        if (!ws.room || ws.room.realm !== "farm") return;
+        lanFresh();
+        const r = lanDrop(lan.chain, m.c);
+        if (!r.valid) return o.send(ws, { t: "fmErr", why: "lan:bad" });
+        lan.at = Date.now();
+        const d = { id: lan.seq++, c: m.c, ok: r.ok, by: ws.fm.name, complete: r.complete };
+        lan.recent.push({ ...d, at: Date.now() });
+        if (lan.recent.length > LAN.KEEP) lan.recent.splice(0, lan.recent.length - LAN.KEEP);
+        if (r.ok) lan.top.set(ws.fm.name, (lan.top.get(ws.fm.name) ?? 0) + 1);
+        if (lan.top.size > 200) lan.top = new Map(lanTop().map((x) => [x.name, x.n]));
+        toAll({ t: "fmLan", chain: lan.chain, d, top: lanTop() });
+        return;
+      }
+      case "fmStall":
+        return onStall(ws, m);
     }
   }
 
@@ -387,10 +522,12 @@ export function createFarm(o) {
     onLeaveRealm(ws) {
       endTrade(ws, "left");
       leaveVisit(ws);
+      closeStall(ws);
     },
     onClose(ws) {
       endTrade(ws, "left");
       leaveVisit(ws);
+      closeStall(ws);
       if (ws.fm) del(online, ws.fm.gid, ws);
     },
     /** "join" với `with` = id kết nối chủ vườn đang ghé → vào chung kênh (thấy nhau trong vườn) */
@@ -398,7 +535,7 @@ export function createFarm(o) {
       const c = o.conns.get(id);
       return c && ws.fm?.visit && c.fm?.gid === ws.fm.visit ? c : null;
     },
-    health: () => ({ on: true, gardens: gardens.size, online: online.size, trades: trades.size }),
+    health: () => ({ on: true, gardens: gardens.size, online: online.size, trades: trades.size, bridge: village.bridge.total, stalls: stalls.size, lanterns: lan.chain.n }),
     shutdown() {
       clearInterval(saveTimer);
       clearInterval(sweep);

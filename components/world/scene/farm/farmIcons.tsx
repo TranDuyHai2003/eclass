@@ -185,8 +185,41 @@ export function ToolIcon({ tool, ...p }: P & { tool: Tool }) {
   if (tool === "seed") return <SeedIcon {...p} />;
   return <HandIcon {...p} />;
 }
+/** F2 cộng đồng: bó gỗ cành khô buộc dây */
+export function WoodIcon(p: P) {
+  return (
+    <S {...p}>
+      <path d="M5 20 L27 13" stroke={O} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M5 20 L27 13" stroke="#a7744a" strokeWidth="4" strokeLinecap="round" />
+      <path d="M6 25 L28 19" stroke={O} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M6 25 L28 19" stroke="#c8955b" strokeWidth="4" strokeLinecap="round" />
+      <circle cx="27.4" cy="13" r="2.2" fill="#e6c79a" stroke={O} strokeWidth="1.2" />
+      <circle cx="28.2" cy="19" r="2.2" fill="#e6c79a" stroke={O} strokeWidth="1.2" />
+      <path d="M13 14.5 L15 25" stroke="#d8c18f" strokeWidth="2.2" />
+      <path d="M20 12.5 L22 23" stroke="#d8c18f" strokeWidth="2.2" />
+      <path d="M11 17.6 q2 -6 7 -8" fill="none" stroke={O} strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M17 9.5 q3 -2 5 0 q-3 2 -5 0 Z" fill="#7fbf4f" stroke={O} strokeWidth="1" />
+    </S>
+  );
+}
+/** F2 cộng đồng: đèn hoa sen giấy thả nước (màu theo quy luật) — dim = đèn tắt (thả sai nhịp) */
+export function LotusLanternIcon({ color = "#ffd35c", dim = false, ...p }: P & { color?: string; dim?: boolean }) {
+  const c = dim ? "#59606e" : color;
+  return (
+    <S {...p}>
+      {!dim && <circle cx="16" cy="17" r="13" fill={color} opacity="0.28" />}
+      <ellipse cx="16" cy="25.5" rx="10" ry="2.6" fill="#a7744a" stroke={O} strokeWidth="1.3" />
+      <path d="M5.5 22 Q8 15 13 20 Z M26.5 22 Q24 15 19 20 Z" fill={c} stroke={O} strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M9.5 23 Q10.5 13 16 18 Q21.5 13 22.5 23 Z" fill={c} stroke={O} strokeWidth="1.3" strokeLinejoin="round" />
+      <rect x="12.6" y="9.5" width="6.8" height="9" rx="2.4" fill={dim ? "#8a909c" : "#fffaf0"} stroke={O} strokeWidth="1.3" />
+      <path d="M13 12.5 h6 M13 15.5 h6" stroke={c} strokeWidth="1.1" />
+      <path d="M14 9.5 h4 v-1.6 h-4 Z" fill="#45302a" />
+    </S>
+  );
+}
 export function ItemIcon({ item, ...p }: P & { item: string }) {
   if (item === "compost") return <CompostIcon {...p} />;
+  if (item === "wood") return <WoodIcon {...p} />;
   const [a, b] = item.split(":");
   // hạt giống: túi hạt + nông sản nhỏ ở góc (biết ngay là hạt gì — F2: thư lá / khay đổi đồ chỉ có biểu tượng)
   if (a === "seed") {

@@ -27,6 +27,7 @@ import { farmSfx } from "./farmAudio";
 import { installFarmPad } from "./farmPad";
 import { helpable } from "@/lib/world/farm/farmNet";
 import { fxReducedMotion } from "../../fx/fxClock";
+import { BridgePanel, LanternPanel, StallPanel, StallViewPanel } from "./farmCommunityUi";
 import "./farmui.css";
 import "./farmui-village.css";
 
@@ -133,6 +134,10 @@ export function FarmUi() {
       {panel === "board" && <BoardPanel />}
       {panel === "post" && <PostPanel />}
       {panel === "trade" && <TradePanel />}
+      {panel === "bridge" && <BridgePanel />}
+      {panel === "lantern" && <LanternPanel />}
+      {panel === "stall" && <StallPanel />}
+      {panel === "stallv" && <StallViewPanel />}
     </div>
   );
 }
@@ -635,6 +640,7 @@ function itemName(k: string, vi: boolean) {
   const i = itemInfo(k);
   if (!i) return k;
   if (i.kind === "compost") return vi ? "Phân ủ" : "Compost";
+  if (i.kind === "wood") return vi ? "Gỗ cành khô" : "Dry wood";
   const n = CROP_TEXT[i.crop!][vi ? "vi" : "en"];
   return i.kind === "seed" ? (vi ? `Hạt ${n.toLowerCase()}` : `${n} seeds`) : n;
 }
@@ -666,7 +672,7 @@ function BagPanel({ vi }: { vi: boolean }) {
         <div className="fm-grid">
           {items.map(([k, n]) => {
             const i = itemInfo(k)!;
-            const hint = i.kind === "crop" ? (vi ? "Ăn" : "Eat") : i.kind === "seed" ? (s.tool === "seed" && s.seed === i.crop ? (vi ? "Đang cầm" : "In hand") : vi ? "Cầm" : "Hold") : vi ? "Bón" : "Use";
+            const hint = i.kind === "crop" ? (vi ? "Ăn" : "Eat") : i.kind === "seed" ? (s.tool === "seed" && s.seed === i.crop ? (vi ? "Đang cầm" : "In hand") : vi ? "Cầm" : "Hold") : i.kind === "wood" ? (vi ? "Góp cầu" : "Bridge") : vi ? "Bón" : "Use";
             return (
               <button
                 key={k}
@@ -684,6 +690,9 @@ function BagPanel({ vi }: { vi: boolean }) {
                     s.seed = i.crop!;
                     s.tool = "seed";
                     sfx.click();
+                  } else if (i.kind === "wood") {
+                    farmToast("Mang gỗ ra Cầu Gom Gỗ ở mép tây làng (qua cầu nhỏ trên kênh) để góp.", "Take the wood to the Gathering Bridge on the west edge (past the little canal bridge).", "info");
+                    useFarm.setState({ panel: null });
                   } else {
                     s.tool = "hand";
                     farmToast("Để tay không, đứng trước ô đã xới rồi bấm bón phân ủ.", "With empty hands, face a tilled plot and press to add compost.", "info");

@@ -10,6 +10,7 @@
  *  • HandTool: cuốc / bình tưới / túi hạt hiện trong tay phải lúc làm.
  * Logic thuần: lib/world/farm/farmSim.ts (test: tests/world/farmSim.test.ts).
  */
+import { communityNewDay } from "./farmCommunityClient";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -199,6 +200,7 @@ function toHouse() {
   w.playerYaw = 0;
 }
 export function sleepNow() {
+  communityNewDay();
   const ev: SimEvent[] = [];
   const rep = sleep(SIM.s, false, ev);
   handleSleepEvents(ev);
@@ -211,6 +213,7 @@ export function sleepNow() {
   sfx.chime(2);
 }
 function faint() {
+  communityNewDay();
   const ev: SimEvent[] = [];
   const rep = sleep(SIM.s, true, ev);
   handleSleepEvents(ev);
@@ -466,6 +469,13 @@ function produceMesh(item: string): THREE.Object3D {
   if (info?.kind === "compost") {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), toon("#6a503b"));
     g.add(m);
+  } else if (info?.kind === "wood") {
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.32, 6), toon(i === 1 ? "#80604a" : "#a7744a"));
+      b.rotation.z = Math.PI / 2;
+      b.position.set(0, i * 0.045, (i - 1) * 0.04);
+      g.add(b);
+    }
   } else if (crop === "tomato") {
     g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 1), toon("#e64838")));
     const k = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.03, 5), toon("#5daa45"));

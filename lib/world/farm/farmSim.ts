@@ -364,9 +364,11 @@ export function act(s: FarmState, tool: Tool, x: number, z: number, canTill: boo
 }
 
 // ───────── túi / chợ ─────────
-export type ItemInfo = { kind: "seed" | "crop" | "compost"; crop?: CropId; q?: number };
+export type ItemInfo = { kind: "seed" | "crop" | "compost" | "wood"; crop?: CropId; q?: number };
 export function itemInfo(key: string): ItemInfo | null {
   if (key === "compost") return { kind: "compost" };
+  // F2 cộng đồng: gỗ cành khô nhặt quanh làng — vật liệu góp Cầu Gom Gỗ (bán / đổi / tặng được)
+  if (key === "wood") return { kind: "wood" };
   const [a, b] = key.split(":");
   if (a === "seed" && CROP_IDS.includes(b as CropId)) return { kind: "seed", crop: b as CropId };
   if (CROP_IDS.includes(a as CropId)) {
@@ -380,6 +382,7 @@ export function sellPrice(key: string): number {
   const i = itemInfo(key);
   if (!i) return 0;
   if (i.kind === "compost") return 4;
+  if (i.kind === "wood") return 6;
   if (i.kind === "seed") return Math.floor(CROP_DEFS[i.crop!].seed / 2);
   return Math.round(CROP_DEFS[i.crop!].sell * [0.8, 1, 1.35][i.q!]);
 }

@@ -13,8 +13,9 @@ import { ZOOM_DEFAULT } from "@/lib/world/farm/farmCamera";
 import { SAVE_KEY, newFarm, parseSave, seasonOf, serialize, stageOf, worstThirst, type DayReport, type FarmState, type Tool } from "@/lib/world/farm/farmSim";
 
 export type FarmToast = { id: number; vi: string; en: string; kind: "info" | "good" | "warn" | "bad"; icon?: string; at: number };
-/** F1.5: talk = hộp thoại NPC, board = Bảng Việc Làng · F2: post = Hộp Thư Lá (thư / viết / ghé vườn), trade = đổi 1–1 */
-export type FarmPanel = "shop" | "bag" | "sleep" | "day" | "talk" | "board" | "post" | "trade" | null;
+/** F1.5: talk = hộp thoại NPC, board = Bảng Việc Làng · F2: post = Hộp Thư Lá (thư / viết / ghé vườn), trade = đổi 1–1 ·
+ *  F2 cộng đồng: bridge = Cầu Gom Gỗ, lantern = Đèn Trôi Bến, stall = khăn của mình, stallv = xem khăn người khác */
+export type FarmPanel = "shop" | "bag" | "sleep" | "day" | "talk" | "board" | "post" | "trade" | "bridge" | "lantern" | "stall" | "stallv" | null;
 export type Hud = { day: number; min10: number; stamina: number; coins: number; can: number; tool: Tool; seed: string; seeds: number; thirst: number; thirstN: number; bagN: number };
 
 export const useFarm = create<{

@@ -84,8 +84,10 @@ P = {
     "nest": "#9a7a4e", "bird": "#f7f4ee",
     # phát sáng (đèn lồng giấy · cửa sổ tròn ấm)
     "glow_paper": "#ffcf8a", "glow_win": "#ffd98f",
+    # F2 cộng đồng: giấy đèn hoa sen thả nước (gần trắng — game nhuộm màu từng đèn theo quy luật màu của Đèn Trôi Bến)
+    "glow_lan": "#fff3df",
 }
-GLOW = {"glow_paper", "glow_win"}
+GLOW = {"glow_paper", "glow_win", "glow_lan"}
 KEYS = list(P.keys())
 KI = {k: i for i, k in enumerate(KEYS)}
 
@@ -1357,6 +1359,10 @@ def _round_window(m, c, r, normal_rot, frame="woodD", lit=True):
 _WH_SRC = os.path.join(globals().get("FK_DIR") or os.path.dirname(os.path.abspath(globals().get("__file__") or "scripts/farm-kit.py")), "farm-windhouse.py")
 with open(_WH_SRC, encoding="utf-8") as _f:
     exec(compile(_f.read(), _WH_SRC, "exec"), globals())
+# F2 cộng đồng (Cầu Gom Gỗ, Bến Đèn Trôi, Chợ Trải Khăn, bó cành khô): scripts/farm-community.py, cùng cách chạy như trên
+_CM_SRC = os.path.join(os.path.dirname(_WH_SRC), "farm-community.py")
+with open(_CM_SRC, encoding="utf-8") as _f:
+    exec(compile(_f.read(), _CM_SRC, "exec"), globals())
 
 
 @model("fk_cottage", ao=1.0, lo=0.42, group="buildings")

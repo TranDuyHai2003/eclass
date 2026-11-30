@@ -486,6 +486,96 @@
     0.258
    ]
   },
+  "fk_gb_base": {
+   "tris": 4978,
+   "group": "community",
+   "size": [
+    9.642,
+    4.567,
+    3.348
+   ]
+  },
+  "fk_gb_frame": {
+   "tris": 416,
+   "group": "community",
+   "size": [
+    8.15,
+    3.398,
+    2.277
+   ]
+  },
+  "fk_gb_plank": {
+   "tris": 84,
+   "group": "community",
+   "size": [
+    0.27,
+    0.07,
+    1.6
+   ]
+  },
+  "fk_gb_rail": {
+   "tris": 1608,
+   "group": "community",
+   "size": [
+    6.13,
+    1.405,
+    1.81
+   ]
+  },
+  "fk_gb_roof": {
+   "tris": 4988,
+   "group": "community",
+   "size": [
+    9.06,
+    3.67,
+    3.67
+   ]
+  },
+  "fk_gb_stele": {
+   "tris": 720,
+   "group": "community",
+   "size": [
+    1.258,
+    1.845,
+    0.742
+   ]
+  },
+  "fk_jetty": {
+   "tris": 2356,
+   "group": "community",
+   "size": [
+    5.65,
+    3.838,
+    3.374
+   ]
+  },
+  "fk_flantern": {
+   "tris": 496,
+   "group": "community",
+   "size": [
+    0.37,
+    0.268,
+    0.37
+   ]
+  },
+  "fk_mat": {
+   "tris": 1672,
+   "group": "community",
+   "size": [
+    2.753,
+    2.107,
+    2.451
+   ]
+  },
+  "fk_twigs": {
+   "tris": 356,
+   "group": "community",
+   "size": [
+    0.897,
+    0.264,
+    0.445
+   ]
+  },
   "fk_cottage": {
    "tris": 2248,
    "group": "buildings",
@@ -517,6 +607,26 @@
    8.3761,
    -1.7222
   ],
+  "jetty_release": [
+   -4.4,
+   -0.32,
+   -0.0
+  ],
+  "mat_slot0": [
+   -0.55,
+   0.05,
+   0.05
+  ],
+  "mat_slot1": [
+   0.0,
+   0.05,
+   0.05
+  ],
+  "mat_slot2": [
+   0.55,
+   0.05,
+   0.05
+  ],
   "cottage_smoke": [
    0.65,
    5.05,
@@ -524,5 +634,5 @@
   ]
  },
  "plotTop": 0.12,
- "tris": 57481
+ "tris": 75155
 }

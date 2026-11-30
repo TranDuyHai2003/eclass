@@ -16,7 +16,7 @@ import { useWorld } from "../../store";
 import { useGfx } from "../../gfx";
 import { WIND, tickWind } from "../../fx/water";
 import { FIELD_STRIDE, seedField } from "../../fx/FieldGrass";
-import { BOUNDS, CHANNEL, FIELD, PADDY, POND, TERRAIN, W1, W2, WALL_HALF, farmBlocked, farmGround, pathK, smooth, surfaceAt, waterAt } from "@/lib/world/farm/farmLayout";
+import { BOUNDS, CHANNEL, FIELD, PADDY, POND, TERRAIN, W1, W2, WALL_HALF, farmBlocked, farmGround, matK, pathK, smooth, surfaceAt, waterAt } from "@/lib/world/farm/farmLayout";
 import type { SeasonLook } from "@/lib/world/farm/farmSeasons";
 import { DETAIL_GLSL } from "./farmDetail";
 import { FU, lilacShadow } from "./farmFx";
@@ -80,7 +80,7 @@ export function pathMask(): THREE.DataTexture {
     for (let i = 0; i < w; i++) {
       const x = R.x0 + (i + 0.5) / R.res;
       const z = R.z0 + (j + 0.5) / R.res;
-      const pk = Math.max(pathK(x, z), 1 - smooth(0.85, 1.05, ((x - 11.5) / 5.2) ** 2 + ((z - 8.8) / 3.4) ** 2));
+      const pk = Math.max(pathK(x, z), matK(x, z), 1 - smooth(0.85, 1.05, ((x - 11.5) / 5.2) ** 2 + ((z - 8.8) / 3.4) ** 2));
       d[j * w + i] = Math.round(pk * 255);
     }
   const t = new THREE.DataTexture(d, w, h, THREE.RedFormat, THREE.UnsignedByteType);
@@ -332,7 +332,7 @@ export function FarmGrass({ L }: { L: SeasonLook }) {
           ground: (x, z) => {
             if (surfaceAt(x, z) !== "grass" || waterAt(x, z) !== null) return null;
             // lối đất: chỉ còn búi lưa thưa sát mép
-            if (pathK(x, z) > 0.42) return null;
+            if (pathK(x, z) > 0.42 || matK(x, z) > 0.3) return null;
             for (const w of [W1, W2]) if (Math.abs(z - w) < WALL_HALF + 0.05) return null;
             if (farmBlocked(x, z) && x > BOUNDS.x0 && x < BOUNDS.x1 && z > BOUNDS.z0 && z < BOUNDS.z1) return null;
             return farmGround(x, z);

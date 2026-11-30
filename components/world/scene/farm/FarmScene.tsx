@@ -24,7 +24,10 @@ import { setAtmosOverride, sceneLook } from "../../fx/sceneLook";
 import { Label3D } from "../../ui/Labels";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { registerAction } from "../../actions";
-import { BOARD, BOUNDS, GATE, HOUSE, MAILBOX, PLOT_TOP, SPAWN, WINDMILL, farmBlocked, farmGround, farmPlaces, frontCell, frontOf, tillable, zoneAt, type CropTile } from "@/lib/world/farm/farmLayout";
+import { BOARD, BOUNDS, GATE, GBRIDGE, GB_AT, GB_ARC, GB_OPEN, GB_STELE, HOUSE, LAN_AT, MAILBOX, MAT_SPOTS, PLOT_TOP, SPAWN, WINDMILL, farmBlocked, farmGround, farmPlaces, farmStandY, frontCell, frontOf, tillable, zoneAt, type CropTile } from "@/lib/world/farm/farmLayout";
+import { woodLeft } from "@/lib/world/farm/farmCommunity";
+import { FarmCommunity } from "./farmCommunity";
+import { CM, communityMount, lanternOpen, pickWoodAt, useCommunity } from "./farmCommunityClient";
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
 import { farmView, stepYaw, yawToward } from "@/lib/world/farm/farmCamera";
 import { cellKey } from "@/lib/world/farm/farmSim";
@@ -76,13 +79,31 @@ export function FarmScene() {
       registerAction("farm:board", () => idle() && useFarm.setState({ panel: "board" })),
       registerAction("farm:post", () => idle() && useFarm.setState({ panel: "post" })),
       registerAction("farm:trade", () => idle() && NEAR.peer && tradeAsk(NEAR.peer)),
+      // F2 cộng đồng: nhặt cành khô · Cầu Gom Gỗ · Đèn Trôi Bến · Chợ Trải Khăn
+      registerAction("farm:wood", () => idle() && NEAR.wood && pickWoodAt(NEAR.wood.i, NEAR.wood.x, NEAR.wood.z)),
+      registerAction("farm:bridge", () => idle() && useFarm.setState({ panel: "bridge" })),
+      registerAction("farm:lantern", () => idle() && useFarm.setState({ panel: "lantern" })),
+      registerAction("farm:stall", () => {
+        if (!idle() || NEAR.spot === null) return;
+        useCommunity.setState({ spot: NEAR.spot });
+        useFarm.setState({ panel: "stall" });
+      }),
+      registerAction("farm:stallv", () => {
+        if (!idle() || NEAR.spot === null) return;
+        useCommunity.setState({ view: NEAR.spot });
+        useFarm.setState({ panel: "stallv" });
+      }),
+      registerAction("farm:forest", () => farmToast("Rừng Lặng còn ngủ yên. Chú Tùng bảo đợi mùa sau rồi hẵng vào.", "The Silent Forest is still asleep. Uncle Tung says wait until next season.", "info")),
       registerAction("farm:closed", () => farmToast("Cô Lam chưa ra sạp (bán từ 7:00 đến 17:30). Thùng giao hàng cạnh ruộng vẫn nhận nông sản.", "Lam isn't at her stall (open 7:00–17:30). The shipping box by the field still takes produce.", "info")),
     ];
     const offNet = farmNetMount();
-    if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround, __farmNet: useFarmNet, __farmNpc: NPC_LIVE, __farmTalk: openTalk, __farmNear: NEAR });
+    const offCommunity = communityMount();
+    if (process.env.NODE_ENV !== "production") Object.assign(window, { __farm: useFarm, __farmCam: FARM, __farmGround: farmGround, __farmNet: useFarmNet, __farmNpc: NPC_LIVE, __farmTalk: openTalk, __farmNear: NEAR, __farmCm: useCommunity, __farmCM: CM });
     return () => {
       offs.forEach((f) => f());
       offNet();
+      offCommunity();
+      GB_OPEN.on = false;
       CAM.fovKick = 0;
       FARM.on = false;
       setAtmosOverride(null);
@@ -109,7 +130,7 @@ export function FarmScene() {
       <HandTool />
       {!reduced && <Petals count={quality === "low" ? 70 : 160} />}
       <RemotePlayers />
-      <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmGround} blocked={farmBlocked} findNearby={farmNearby} />
+      <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmStandY} blocked={farmBlocked} findNearby={farmNearby} />
       <Label3D text={useWorld.getState().lang === "vi" ? "Về Quảng trường" : "Back to the Plaza"} position={[GATE.x, 4.7, GATE.z]} maxDist={30} />
     </group>
   );
@@ -497,6 +518,7 @@ function KitScene({ quality, ramp }: { quality: string; ramp: THREE.Texture }) {
       {rotor && <mesh ref={rot} geometry={rotor} material={mats.still} position={[WINDMILL.x + ROTOR_HUB[0], wy + ROTOR_HUB[1], WINDMILL.z + ROTOR_HUB[2]]} castShadow={shadows} />}
       <FarmFxLayer bedMat={mats.bed} />
       <FarmHouses kit={kit} ramp={ramp} shadows={shadows} />
+      <FarmCommunity kit={kit} ramp={ramp} shadows={shadows} />
     </group>
   );
 }
@@ -549,7 +571,7 @@ function shortWhy(why: string | null, vi: boolean): string {
   return m ? m[vi ? 0 : 1] : "";
 }
 /** đối tượng đang ở gần (farmNearby ghi, hành động farm:talk / farm:trade đọc) */
-const NEAR: { npc: NpcId | null; peer: string | null } = { npc: null, peer: null };
+const NEAR: { npc: NpcId | null; peer: string | null; wood: { i: number; x: number; z: number } | null; spot: number | null } = { npc: null, peer: null, wood: null, spot: null };
 const _pp = { x: 0, y: 0, z: 0, zone: "" };
 /** Cô Lam có đang đứng sạp không (để sạp mở / đóng) */
 function lamAtStall(): boolean {
@@ -560,6 +582,8 @@ function farmNearby(p: THREE.Vector3): Nearby | null {
   const vi = useWorld.getState().lang === "vi";
   NEAR.npc = null;
   NEAR.peer = null;
+  NEAR.wood = null;
+  NEAR.spot = null;
   // đang mở bảng / hộp thoại: không gợi ý "[F] …" (F đang dùng cho hộp thoại)
   if (useFarm.getState().panel) return null;
   if (Math.hypot(p.x - GATE.x, p.z - (GATE.z + 0.6)) < 2.2) return { kind: "portal", id: "hub", label: vi ? "Về Quảng trường" : "Back to the Plaza" };
@@ -588,6 +612,8 @@ function farmNearby(p: THREE.Vector3): Nearby | null {
     NEAR.npc = best;
     return { kind: "action", id: "farm:talk", label: vi ? `Nói chuyện với ${NPCS[best].name.vi}` : `Talk to ${NPCS[best].name.en}` };
   }
+  const cm = communityNear(p, vi);
+  if (cm) return cm;
   const bf = frontOf(BOARD, 1.1);
   if (Math.hypot(p.x - bf.x, p.z - bf.z) < 1.6) return { kind: "action", id: "farm:board", label: vi ? "Bảng Việc Làng" : "Village Job Board" };
   const mf = frontOf(MAILBOX, 0.9);
@@ -616,6 +642,36 @@ function farmNearby(p: THREE.Vector3): Nearby | null {
   if (!f) return null;
   const why = f.plan.ok ? "" : shortWhy(f.plan.why, vi);
   return { kind: "action", id: "farm:use", label: actionLabel(f.plan, vi) + (why ? ` · ${why}` : "") };
+}
+
+/** F2 cộng đồng: bó cành khô · đầu Cầu Gom Gỗ / bia đá · đầu bến thả đèn · chỗ trải khăn · đầu cầu bên kia (Rừng Lặng) */
+function communityNear(p: THREE.Vector3, vi: boolean): Nearby | null {
+  const day = useFarm.getState().hud.day;
+  for (const w of woodLeft(CM.c, day))
+    if (Math.hypot(p.x - w.x, p.z - w.z) < 1.35) {
+      NEAR.wood = { i: w.i, x: w.x, z: w.z };
+      return { kind: "action", id: "farm:wood", label: vi ? `Nhặt cành khô · ${w.n} gỗ` : `Pick up dry wood · ${w.n}` };
+    }
+  if (GB_OPEN.on && p.x < GBRIDGE.x + GB_ARC.x1 + 0.2 && Math.abs(p.z - GBRIDGE.z) < 1) return { kind: "action", id: "farm:forest", label: vi ? "Rừng Lặng · chưa mở" : "Silent Forest · not open yet" };
+  if (Math.hypot(p.x - GB_AT.x, p.z - GB_AT.z) < 1.7 || Math.hypot(p.x - GB_STELE.x, p.z - GB_STELE.z) < 1.5) {
+    return { kind: "action", id: "farm:bridge", label: vi ? "Cầu Gom Gỗ · góp gỗ" : "Gathering Bridge · give wood" };
+  }
+  if (Math.hypot(p.x - LAN_AT.x, p.z - LAN_AT.z) < 1.4) return { kind: "action", id: "farm:lantern", label: lanternOpen() ? (vi ? "Thả đèn hoa sen" : "Float a lantern") : vi ? "Bến Đèn Trôi · thả từ 18:00" : "Lantern Pier · from 18:00" };
+  const st = useCommunity.getState();
+  for (let i = 0; i < MAT_SPOTS.length; i++) {
+    const sp = MAT_SPOTS[i];
+    if (Math.hypot(p.x - sp.x, p.z - sp.z) > 1.6) continue;
+    NEAR.spot = i;
+    if (st.mine?.spot === i) return { kind: "action", id: "farm:stall", label: vi ? "Khăn của em · xem / gấp" : "Your cloth · view / pack" };
+    const other = st.stalls.find((r) => r.spot === i);
+    if (other) return { kind: "action", id: "farm:stallv", label: vi ? `Xem khăn của ${other.name}` : `Browse ${other.name}'s cloth` };
+    if (st.mine) {
+      NEAR.spot = null;
+      return null;
+    }
+    return { kind: "action", id: "farm:stall", label: vi ? "Trải khăn bán hàng" : "Lay out a market cloth" };
+  }
+  return null;
 }
 
 export { SPAWN as FARM_SPAWN };

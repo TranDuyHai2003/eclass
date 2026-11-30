@@ -34,7 +34,7 @@ export const LEAF_PHRASES: { vi: string; en: string }[] = [
 ];
 if (LEAF_PHRASES.length !== FN.PHRASES) throw new Error("LEAF_PHRASES phải khớp FN.PHRASES");
 
-function Modal({ title, onClose, children, wide = true, vi }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; wide?: boolean; vi: boolean }) {
+export function Modal({ title, onClose, children, wide = true, vi }: { title: React.ReactNode; onClose: () => void; children: React.ReactNode; wide?: boolean; vi: boolean }) {
   useEffect(() => {
     farmSfx.tick();
   }, []);

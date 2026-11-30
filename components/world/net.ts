@@ -268,7 +268,7 @@ let farmFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
 export function setNetFarm(fn: typeof farmFn) {
   farmFn = fn;
 }
-const FARM_IN = new Set(["fmMe", "fmErr", "fmList", "fmGarden", "fmGuest", "fmWaterRes", "fmTile", "fmHelp", "fmMailRes", "fmMailNew", "fmBox", "fmClaim", "fmTrAsk", "fmTrNo", "fmTr", "fmTrDone", "fmTrEnd"]);
+const FARM_IN = new Set(["fmMe", "fmErr", "fmList", "fmGarden", "fmGuest", "fmWaterRes", "fmTile", "fmHelp", "fmMailRes", "fmMailNew", "fmBox", "fmClaim", "fmTrAsk", "fmTrNo", "fmTr", "fmTrDone", "fmTrEnd", "fmBridge", "fmWoodRes", "fmLan", "fmLanSt", "fmStalls", "fmStallRes", "fmBuyRes", "fmSold"]);
 export function netFarm(m: { t: string; [k: string]: unknown }): boolean {
   if (ws?.readyState !== 1 || !features.has("farm")) return false;
   ws.send(JSON.stringify(m));

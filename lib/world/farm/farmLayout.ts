@@ -52,6 +52,61 @@ export const COTTAGES = [
   { x: -5.6, z: 16.2, r: Math.PI + 0.3 },
   { x: 20.8, z: -11.6, r: -1.25 },
 ] as const;
+/**
+ * F2 cộng đồng (1/12). Cầu Gom Gỗ: gốc model = mép mố phía làng (mặt ván y = 0), cầu chạy theo −X qua KHE NÚI phía tây (khe khoét
+ * trong farmGround), ván theo cung y = GB_ARC.h · sin(π t) từ x = gốc − 1 tới gốc − 7 (khớp scripts/farm-community.py). Đứng ở đầu
+ * cầu (GB_AT) để góp gỗ; bia đá khắc tên (GB_STELE) bên bắc. Trọn cầu → đi lên được tới đầu kia (Rừng Lặng còn đóng).
+ */
+export const GBRIDGE = { x: -26.3, z: 1.4 } as const;
+export const GB_ARC = { x0: -1, x1: -7, h: 0.45, planks: 20, half: 0.62 } as const;
+export const GB_AT = { x: -25.7, z: 1.4 } as const;
+export const GB_STELE = { x: -25.5, z: 3.5, r: Math.PI / 2 } as const;
+/** khe núi: tâm x, nửa bề rộng, sâu (m) */
+export const GORGE = { x: -30.3, half: 3.0, depth: 2.9 } as const;
+/** cầu đã trọn (cảnh đặt theo tiến độ góp gỗ) → mặt cầu đi được */
+export const GB_OPEN = { on: false };
+/** cao độ mặt cầu tại x (null = ngoài nhịp) — tính cả hai mố */
+export function bridgeDeckY(x: number): number | null {
+  const lx = x - GBRIDGE.x;
+  if (lx > 0.35 || lx < GB_ARC.x1 - 1.3) return null;
+  const t = (lx - GB_ARC.x0) / (GB_ARC.x1 - GB_ARC.x0);
+  return t <= 0 || t >= 1 ? 0 : GB_ARC.h * Math.sin(Math.PI * t);
+}
+/** Bến Đèn Trôi: cầu tàu từ mép bờ ao (x, z) chìa theo −X `len` m, mặt ván cao `top` */
+export const JETTY = { x: -10.4, z: 9.6, len: 4.2, half: 0.62, top: 0.16 } as const;
+/** điểm đứng thả đèn (đầu bến) */
+export const LAN_AT = { x: JETTY.x - JETTY.len + 0.5, z: JETTY.z } as const;
+export const onJetty = (x: number, z: number) => x <= JETTY.x + 0.1 && x >= JETTY.x - JETTY.len + 0.15 && Math.abs(z - JETTY.z) <= JETTY.half;
+/** Chợ Trải Khăn: chỗ trải khăn quanh mép sân chợ (r = hướng mặt trước, quay về sân) */
+export const MAT_SPOTS = [
+  { x: 8.4, z: 12.2, r: Math.PI },
+  { x: 15.6, z: 11.7, r: Math.PI + 0.25 },
+  { x: 11.7, z: 14.5, r: Math.PI - 0.12 },
+] as const;
+/** 0 … 1: bãi đất nện quanh chỗ trải khăn (vẽ như lối đất, không mọc cỏ — nhìn là biết chỗ bày hàng) */
+export function matK(x: number, z: number): number {
+  let k = 0;
+  for (const s of MAT_SPOTS) k = Math.max(k, 1 - smooth(1.05, 1.5, Math.hypot((x - s.x) / 1.25, (z - s.z) / 1.0)));
+  return k;
+}
+/** chỗ có thể có bó cành khô (mỗi ngày game 5 chỗ — lib/world/farm/farmCommunity.ts woodToday) */
+export const WOOD_SPOTS: readonly (readonly [number, number])[] = [
+  [-23.0, -13.6],
+  [-25.4, -6.3],
+  [-22.6, -2.9],
+  [-0.4, -20.2],
+  [7.2, -20.4],
+  [23.2, -11.2],
+  [23.6, 1.6],
+  [-22.4, 12.8],
+  [-7.9, 13.4],
+  [21.8, 15.2],
+  [17.4, -14.4],
+  [-13.6, -0.6],
+  [0.6, 15.8],
+  [24.4, 7.6],
+];
+
 /** chỗ đứng để dùng (trước mặt đạo cụ) */
 export const frontOf = (o: { x: number; z: number; r: number }, d = 1.2) => ({ x: o.x + Math.sin(o.r) * d, z: o.z + Math.cos(o.r) * d });
 /** mặt luống (fk_plot cao 0,12) — cây trồng đặt gốc ở đây */
@@ -121,7 +176,31 @@ export function farmGround(x: number, z: number): number {
     const m = Math.min(x - PADDY.x0, PADDY.x1 - x, z - PADDY.z0, PADDY.z1 - z);
     y -= (LV.top - PADDY.floor) * smooth(-0.1, 0.35, m);
   }
-  return y;
+  return y - gorgeCut(x, z, y);
+}
+
+/** khe núi phía tây (Cầu Gom Gỗ bắc qua): độ khoét (m) — bãi đầu cầu bên kia được san phẳng ngang mặt mố cầu */
+function gorgeCut(x: number, z: number, y: number): number {
+  if (x > GORGE.x + GORGE.half + 0.6 || x < GORGE.x - GORGE.half - 5) return 0;
+  const ex = Math.max(0, -36.2 - x, x - (GBRIDGE.x + GB_ARC.x1 - 1.3));
+  const ez = Math.max(0, Math.abs(z - GBRIDGE.z) - 1.6);
+  const land = 1 - smooth(0.4, 3.2, Math.hypot(ex, ez));
+  const flat = y * land;
+  const zk = 1 - smooth(8, 14, Math.abs(z - GBRIDGE.z));
+  const wob = 0.25 * Math.sin(z * 0.9) + 0.15 * Math.sin(z * 2.3 + 1);
+  const inner = 1 - smooth(GORGE.half - 0.9 + wob, GORGE.half + 0.15 + wob, Math.abs(x - GORGE.x));
+  return flat + (y - flat + GORGE.depth) * inner * zk;
+}
+export const gorgeAt = (x: number, z: number) => gorgeCut(x, z, 0) > 0.3;
+
+/** cao độ chỗ ĐỨNG (nhân vật): mặt ván cầu tàu / mặt cầu Gom Gỗ đã trọn, không thì mặt đất */
+export function farmStandY(x: number, z: number): number {
+  if (onJetty(x, z)) return JETTY.top;
+  if (GB_OPEN.on && Math.abs(z - GBRIDGE.z) < GB_ARC.half + 0.1) {
+    const d = bridgeDeckY(x);
+    if (d !== null) return d;
+  }
+  return farmGround(x, z);
 }
 
 /** mặt nước tại (x, z) (null = không có nước) */
@@ -288,6 +367,8 @@ export function farmPlaces(): Place[] {
     for (let x = -30; x <= 30; x += 2) {
       // khe tường cho thác của kênh
       if (Math.abs(x - CHANNEL.x) < 1.01) continue;
+      // khe núi tây: tường dừng ở mép khe
+      if (Math.abs(x - GORGE.x) < GORGE.half + 1.1) continue;
       add("fk_wall", x, w, 0, 1, yLow + hill(x, w + 0.5));
     }
   }
@@ -323,7 +404,11 @@ export function farmPlaces(): Place[] {
     const a = (i / 16) * Math.PI * 2 + pr() * 0.2;
     if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.atan2(-0.95, -0.3)) < 0.25) continue; // chỗ kênh đổ vào
     const k = 1.02 + pr() * 0.06;
-    add(i % 3 ? "fk_rock_b" : "fk_rock_a", POND.x + Math.cos(a) * POND.rx * k, POND.z + Math.sin(a) * POND.rz * k, pr() * 6, 0.7 + pr() * 0.5, -0.12);
+    const rr = pr() * 6;
+    const rs = 0.7 + pr() * 0.5;
+    // chân Bến Đèn Trôi: bỏ đá (rút đủ số ngẫu nhiên trước khi bỏ → các đá khác giữ nguyên chỗ cũ)
+    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - Math.atan2((JETTY.z - POND.z) / POND.rz, (JETTY.x - POND.x) / POND.rx)) < 0.3) continue;
+    add(i % 3 ? "fk_rock_b" : "fk_rock_a", POND.x + Math.cos(a) * POND.rx * k, POND.z + Math.sin(a) * POND.rz * k, rr, rs, -0.12);
   }
   for (const w of [W1, W2]) {
     add("fk_rock_a", CHANNEL.x - 1.15, w + 0.55, 0.4, 0.65);
@@ -333,7 +418,24 @@ export function farmPlaces(): Place[] {
   add("fk_rock_b", CHANNEL.x - 1.0, CHANNEL.z0 - 0.4, 2.3, 1.3);
   for (const [x, z, s] of [[-7.0, -0.4, 0.8], [22.8, 9.8, 1.1], [17.6, -9.0, 0.9], [-22, -9.6, 0.8]] as const) add("fk_rock_a", x, z, x, s);
   // súng trên ao
-  for (const [x, z] of [[-16.4, 7.2], [-19.6, 10.2], [-14.2, 9.6]] as const) add("fk_lily", x, z, x, 1, POND.water + 0.01);
+  for (const [x, z] of [[-16.4, 7.2], [-19.6, 10.2], [-15.4, 11.7]] as const) add("fk_lily", x, z, x, 1, POND.water + 0.01);
+  // F2 cộng đồng: Cầu Gom Gỗ (mố + cọc gãy luôn có; khung / ván / lan can / cổng do farmCommunity.tsx vẽ theo tiến độ), bia đá,
+  // Bến Đèn Trôi; đá rải hai vách khe núi
+  add("fk_gb_base", GBRIDGE.x, GBRIDGE.z, 0, 1, 0);
+  add("fk_gb_stele", GB_STELE.x, GB_STELE.z, GB_STELE.r, 1);
+  add("fk_jetty", JETTY.x, JETTY.z, 0, 1, 0);
+  const gr = rng(1717);
+  // vách khe: đá lớn xếp lởm chởm hai bên (đọc là vách đá, không phải dốc cỏ trơn) + vài tảng nhỏ dưới lòng khe
+  for (let i = 0; i < 40; i++) {
+    const side = i % 2 ? 1 : -1;
+    const z = GBRIDGE.z + (gr() - 0.5) * 24;
+    const depth = gr();
+    const sc = 1.1 + gr() * 1.4;
+    const rot = gr() * 6.28;
+    if (Math.abs(z - GBRIDGE.z) < 1.9) continue;
+    const x = i % 5 === 4 ? GORGE.x + (depth - 0.5) * 2.4 : GORGE.x + side * (GORGE.half - 0.4 - depth * 1.5);
+    add(i % 3 ? "fk_rock_b" : "fk_rock_a", x, z, rot, i % 5 === 4 ? sc * 0.6 : sc);
+  }
   // hoa dại + bụi rải trên cỏ (thiên nhiên dày, lốm đốm trắng / vàng / hồng) — tránh lối, nước, chỗ chặn
   const fr = rng(404);
   let nf = 0;
@@ -344,7 +446,11 @@ export function farmPlaces(): Place[] {
     if (Math.abs(z - W1) < 1 || Math.abs(z - W2) < 1) continue;
     if (COTTAGES.some((c) => Math.hypot(x - c.x, z - c.z) < 2.6)) continue;
     nf++;
-    add(nf % 4 === 0 ? "fk_bush" : "fk_flowers", x, z, fr() * 6.28, nf % 5 === 0 ? 0.7 + fr() * 0.4 : 0.8 + fr() * 0.5);
+    const rr = fr() * 6.28;
+    const sc = nf % 5 === 0 ? 0.7 + fr() * 0.4 : 0.8 + fr() * 0.5;
+    // F2: chừa chỗ trải khăn + bó cành khô (bỏ SAU khi rút số ngẫu nhiên → hoa / bụi khác giữ nguyên chỗ, không chắn lối NPC mới)
+    if (MAT_SPOTS.some((c) => Math.hypot(x - c.x, z - c.z) < 1.6) || WOOD_SPOTS.some(([wx, wz]) => Math.hypot(x - wx, z - wz) < 1)) continue;
+    add(nf % 4 === 0 ? "fk_bush" : "fk_flowers", x, z, rr, sc);
   }
   // đồi bao quanh: tùng + cây tròn + tre, không đè vùng chơi
   const r = rng(2026);
@@ -353,6 +459,7 @@ export function farmPlaces(): Place[] {
     const z = TERRAIN.z0 + 4 + r() * (TERRAIN.z1 - TERRAIN.z0 - 8);
     if (x > BOUNDS.x0 - 1.5 && x < BOUNDS.x1 + 1.5 && z > BOUNDS.z0 - 1.2 && z < BOUNDS.z1 + 1.5) continue;
     if (Math.hypot(x - WINDHOUSE.x, z - WINDHOUSE.z) < 7) continue;
+    if (gorgeAt(x, z) || (x < GBRIDGE.x && x > -40 && Math.abs(z - GBRIDGE.z) < 3.2)) continue;
     const far = Math.max(-z - 23, -x - 28, x - 28, z - 22);
     const kind = r();
     add(kind < 0.84 ? "fk_tree_cone" : kind < 0.96 ? "fk_tree_round" : "fk_tree_sakura", x, z, r() * 6.28, 0.85 + r() * 0.5 + Math.min(0.5, Math.max(0, far) * 0.02));
@@ -381,6 +488,7 @@ export function solidCircles(places = farmPlaces()): Circle[] {
   // Bảng Việc Làng: hai cột + mặt bảng; Hộp Thư Lá: một cột
   for (const k of [-0.78, 0, 0.78]) out.push({ x: BOARD.x + Math.cos(BOARD.r) * k, z: BOARD.z - Math.sin(BOARD.r) * k, r: 0.3 });
   out.push({ x: MAILBOX.x, z: MAILBOX.z, r: 0.3 });
+  out.push({ x: GB_STELE.x, z: GB_STELE.z, r: 0.45 });
   return out;
 }
 let CIRCLES: Circle[] | null = null;
@@ -393,7 +501,11 @@ export function farmBlocked(x: number, z: number): boolean {
 }
 /** va chạm trừ vật tròn (cây, cột…) — dùng được khi đang dựng danh sách đặt model */
 function blockedBase(x: number, z: number): boolean {
+  // cầu Gom Gỗ đã trọn: đi trên mặt cầu tới mố bên kia (Rừng Lặng chưa mở)
+  if (GB_OPEN.on && Math.abs(z - GBRIDGE.z) < GB_ARC.half && x <= BOUNDS.x0 + 0.2 && x > GBRIDGE.x + GB_ARC.x1 - 0.8) return false;
   if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
+  // cầu tàu Bến Đèn Trôi: đi được trên mặt ván (nước hai bên chặn)
+  if (onJetty(x, z)) return false;
   // tường bậc: chặn trừ đúng bậc đá (kể cả dải 12 cm ngay sau đỉnh tường phía trên — trước đây NPC / người chơi kẹt ở mép bậc trên)
   for (const w of [W1, W2]) if (Math.abs(z - w) < WALL_HALF + 0.12 && stairAt(x, z) === null && stairAt(x, z + 0.15) === null) return true;
   // bậc đá: không bước ngang ra khỏi má bậc (chỉ lên / xuống theo z)

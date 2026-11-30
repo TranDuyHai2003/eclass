@@ -104,6 +104,7 @@ function onMsg(m: { t: string; [k: string]: unknown }) {
       useFarmNet.setState({ on, ...(on ? {} : { trade: null, ask: null }) });
       if (on && useWorld.getState().scene === "farm") hello();
       if (!on && st.visit) leaveVisit(true);
+      communityFn?.(m);
       return;
     }
     case "fmMe":
@@ -262,8 +263,16 @@ function onMsg(m: { t: string; [k: string]: unknown }) {
     }
     case "fmErr":
       if (String(m.why).startsWith("trade:")) farmSfx.deny();
+      communityFn?.(m);
       return;
+    default:
+      // F2 cộng đồng (Cầu Gom Gỗ, Đèn Trôi Bến, Chợ Trải Khăn): farmCommunityClient.ts
+      communityFn?.(m);
   }
+}
+let communityFn: ((m: { t: string; [k: string]: unknown }) => void) | null = null;
+export function setCommunityMsg(fn: typeof communityFn) {
+  communityFn = fn;
 }
 
 let installed = false;

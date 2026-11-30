@@ -223,6 +223,7 @@ export function itemLabel(k: string, vi: boolean) {
   const i = itemInfo(k);
   if (!i) return k;
   if (i.kind === "compost") return vi ? "Phân ủ" : "Compost";
+  if (i.kind === "wood") return vi ? "Gỗ cành khô" : "Dry wood";
   const n = CROP_TEXT[i.crop!][vi ? "vi" : "en"];
   return i.kind === "seed" ? (vi ? `Hạt ${n.toLowerCase()}` : `${n} seeds`) : n;
 }

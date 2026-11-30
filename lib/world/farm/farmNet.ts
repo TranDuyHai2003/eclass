@@ -36,10 +36,10 @@ export const FN = {
 } as const;
 
 const CROPS = ["radish", "cabbage", "tomato"];
-/** khoá món hợp lệ trong giỏ: "radish:0…2" | "seed:radish" | "compost" */
+/** khoá món hợp lệ trong giỏ: "radish:0…2" | "seed:radish" | "compost" | "wood" (gỗ cành khô — vật liệu Cầu Gom Gỗ) */
 export function validItem(k: unknown): k is string {
   if (typeof k !== "string" || k.length > 16) return false;
-  if (k === "compost") return true;
+  if (k === "compost" || k === "wood") return true;
   const [a, b] = k.split(":");
   if (a === "seed") return CROPS.includes(b);
   return CROPS.includes(a) && (b === "0" || b === "1" || b === "2");
@@ -228,3 +228,139 @@ export function cleanFarmName(raw: unknown): string {
   const s = raw.normalize("NFC").replace(/\s+/g, " ").replace(/[^\p{L}\p{M}\p{N} ._'-]/gu, "").replace(/ +/g, " ").trim();
   return Array.from(s).slice(0, FN.NAME).join("").trim();
 }
+
+// ═══════════ F2 cộng đồng (1/12): Cầu Gom Gỗ · Đèn Trôi Bến · Chợ Trải Khăn ═══════════
+
+// ───────── Cầu Gom Gỗ: cả làng góp gỗ, cầu hiện dần theo mốc ─────────
+/** mốc (gỗ): khung 16 → 20 thanh ván × 2 gỗ → lan can 24 → cổng + đèn 20 = 100 */
+export const GB = { FRAME: 16, PLANKS: 20, PER_PLANK: 2, RAIL: 24, ROOF: 20, GOAL: 100, MSG_MAX: 20, DAY_MAX: 40, TOP: 8 } as const;
+export type BridgeView = {
+  /** 0 mố đá + cọc gãy · 1 có khung (đang lát ván) · 2 lát xong ván · 3 có lan can · 4 trọn cầu (cổng + đèn) */
+  stage: 0 | 1 | 2 | 3 | 4;
+  /** số thanh ván đã lát 0…20 */
+  planks: number;
+  total: number;
+  /** gỗ cần tới mốc kế (null = xong) */
+  next: number | null;
+};
+export function bridgeView(total: number): BridgeView {
+  const t = Math.max(0, Math.min(GB.GOAL, Math.floor(Number.isFinite(total) ? total : 0)));
+  const deckEnd = GB.FRAME + GB.PLANKS * GB.PER_PLANK;
+  const railEnd = deckEnd + GB.RAIL;
+  const planks = t < GB.FRAME ? 0 : Math.min(GB.PLANKS, Math.floor((t - GB.FRAME) / GB.PER_PLANK));
+  const stage = t >= GB.GOAL ? 4 : t >= railEnd ? 3 : t >= deckEnd ? 2 : t >= GB.FRAME ? 1 : 0;
+  const next = stage === 0 ? GB.FRAME : stage === 1 ? GB.FRAME + (planks + 1) * GB.PER_PLANK : stage === 2 ? railEnd : stage === 3 ? GB.GOAL : null;
+  return { stage, planks, total: t, next };
+}
+/** góp n gỗ (đã kiểm hạn mức ngày `today` của người góp): trả số gỗ THẬT được nhận (không vượt mục tiêu / hạn mức) */
+export function woodAccept(total: number, today: number, n: unknown): number {
+  const k = int(n, 1, GB.MSG_MAX);
+  if (k === null) return 0;
+  return Math.max(0, Math.min(k, GB.DAY_MAX - today, GB.GOAL - total));
+}
+
+// ───────── Đèn Trôi Bến: thả đèn hoa sen nối dòng theo quy luật màu ─────────
+/** 0 son · 1 vàng · 2 lam · 3 trắng */
+export const LAN_COLORS = 4;
+/** mẫu lặp theo bậc (dễ → khó). Bà Gió thả trước một lượt mẫu; dòng trọn khi đủ LAN_REPS lượt */
+export const MOTIFS: number[][] = [
+  [0, 2],
+  [1, 1, 2],
+  [0, 1, 3],
+  [2, 0, 0, 1],
+  [3, 1, 2, 1],
+  [0, 2, 1, 2, 3],
+];
+export const LAN_REPS = 4;
+/** giá một đèn (xu game) · đèn tối đa hiện trên mặt nước · nghỉ quá lâu (ms) thì dòng đèn tan, bảng đêm nay xoá */
+export const LAN = { COST: 5, KEEP: 40, IDLE: 20 * 60 * 1000, TOP: 5 } as const;
+export type LanChain = { lv: number; n: number; done: number; best: number };
+export const lanMotif = (c: LanChain) => MOTIFS[Math.max(0, Math.min(MOTIFS.length - 1, c.lv))];
+export const lanGoal = (c: LanChain) => lanMotif(c).length * LAN_REPS;
+/** dòng mới: Bà Gió thả sẵn một lượt mẫu */
+export function lanNew(lv = 0): LanChain {
+  const c = { lv: Math.max(0, Math.min(MOTIFS.length - 1, lv)), n: 0, done: 0, best: 0 };
+  c.n = lanMotif(c).length;
+  return c;
+}
+export const lanExpect = (c: LanChain) => lanMotif(c)[c.n % lanMotif(c).length];
+/** màu của đèn thứ i trong dòng hiện tại (để vẽ dòng đèn trên giao diện) */
+export const lanColorAt = (c: LanChain, i: number) => lanMotif(c)[i % lanMotif(c).length];
+/**
+ * Thả một đèn màu `color`. Đúng quy luật → dòng dài thêm; đủ LAN_REPS lượt → "dòng trọn": lên bậc mẫu mới (Bà Gió thả lượt mẫu đầu).
+ * Sai → đèn vẫn trôi nhưng tắt, dòng TAN (về lại lượt mẫu đầu của bậc này) — hậu quả thật, nhưng không mất bậc.
+ */
+export function lanDrop(c: LanChain, color: unknown): { ok: boolean; complete: boolean; valid: boolean } {
+  const k = int(color, 0, LAN_COLORS - 1);
+  if (k === null) return { ok: false, complete: false, valid: false };
+  if (k !== lanExpect(c)) {
+    c.n = lanMotif(c).length;
+    return { ok: false, complete: false, valid: true };
+  }
+  c.n++;
+  c.best = Math.max(c.best, c.n);
+  if (c.n >= lanGoal(c)) {
+    c.done++;
+    c.lv = Math.min(MOTIFS.length - 1, c.lv + 1);
+    c.n = lanMotif(c).length;
+    return { ok: true, complete: true, valid: true };
+  }
+  return { ok: true, complete: false, valid: true };
+}
+export function validChain(o: unknown): LanChain | null {
+  if (!o || typeof o !== "object") return null;
+  const c = o as Record<string, unknown>;
+  const lv = int(c.lv, 0, MOTIFS.length - 1);
+  const n = int(c.n, 0, 999);
+  const done = int(c.done, 0, 1e6);
+  const best = int(c.best, 0, 1e6);
+  return lv === null || n === null || done === null || best === null ? null : { lv, n, done, best };
+}
+
+// ───────── Chợ Trải Khăn: trải khăn bày ≤ 3 món, tự đặt giá trong dải ─────────
+/** giá gốc (xu game) — PHẢI khớp sellPrice() của farmSim (test farmCommunity so từng món) */
+const SELL: Record<string, number> = { radish: 30, cabbage: 75, tomato: 18 };
+const SEED: Record<string, number> = { radish: 10, cabbage: 22, tomato: 30 };
+export function basePrice(k: string): number {
+  if (!validItem(k)) return 0;
+  if (k === "compost") return 4;
+  if (k === "wood") return 6;
+  const [a, b] = k.split(":");
+  if (a === "seed") return Math.floor(SEED[b] / 2);
+  return Math.round(SELL[a] * [0.8, 1, 1.35][Number(b)]);
+}
+export const MKT = { SPOTS: 3, SLOTS: 3, N: 5, PMIN: 0.8, PMAX: 1.6 } as const;
+/** dải giá được phép của một món */
+export function priceBand(k: string): [number, number] {
+  const b = basePrice(k);
+  return [Math.max(1, Math.floor(b * MKT.PMIN)), Math.max(1, Math.ceil(b * MKT.PMAX))];
+}
+export type StallItem = { k: string; n: number; p: number };
+/** khăn bày: ≤ SLOTS món khác nhau, mỗi món 1…N, giá nguyên trong dải; rỗng hợp lệ (gấp khăn) */
+export function validStall(o: unknown): StallItem[] | null {
+  if (!Array.isArray(o) || o.length > MKT.SLOTS) return null;
+  const out: StallItem[] = [];
+  const seen = new Set<string>();
+  for (const r of o as unknown[]) {
+    if (!r || typeof r !== "object") return null;
+    const it = r as Record<string, unknown>;
+    if (!validItem(it.k) || seen.has(it.k)) return null;
+    const n = int(it.n, 1, MKT.N);
+    const [lo, hi] = priceBand(it.k);
+    const p = int(it.p, lo, hi);
+    if (n === null || p === null) return null;
+    seen.add(it.k);
+    out.push({ k: it.k, n, p });
+  }
+  return out;
+}
+/** khách mua 1 món `k` ở khăn: trả giá đã bán (0 = không còn) — sửa khăn tại chỗ */
+export function stallTake(items: StallItem[], k: unknown): number {
+  const i = items.findIndex((x) => x.k === k);
+  if (i < 0) return 0;
+  const p = items[i].p;
+  items[i].n--;
+  if (items[i].n <= 0) items.splice(i, 1);
+  return p;
+}
+

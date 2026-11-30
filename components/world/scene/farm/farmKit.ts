@@ -66,7 +66,8 @@ export function extractKit(root: THREE.Object3D): Kit {
   return kit;
 }
 
-export type Placed = { m: string; x: number; y: number; z: number; r?: number; s?: number };
+/** M (tuỳ chọn): ma trận đặt đầy đủ (nghiêng / cúi — vd. ván Cầu Gom Gỗ theo cung), thay cho x/y/z/r/s */
+export type Placed = { m: string; x: number; y: number; z: number; r?: number; s?: number; M?: THREE.Matrix4 };
 
 /** gộp các vật đặt (cùng loại vật liệu) thành một hình học: position / normal / color / aSway / aBase / index */
 export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.BufferGeometry | null {
@@ -79,7 +80,7 @@ export function mergePlaced(kit: Kit, items: Placed[], glow: boolean): THREE.Buf
     const ps = kit.get(it.m);
     if (!ps) continue;
     const s = it.s ?? 1;
-    const M = new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(Y, it.r ?? 0).clone(), new THREE.Vector3(s, s, s));
+    const M = it.M ?? new THREE.Matrix4().compose(new THREE.Vector3(it.x, it.y, it.z), q.setFromAxisAngle(Y, it.r ?? 0).clone(), new THREE.Vector3(s, s, s));
     for (const p of ps) {
       if (p.glow !== glow) continue;
       parts.push({ g: p.geo, M, base: new THREE.Vector3(it.x, it.y, it.z) });
