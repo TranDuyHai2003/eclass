@@ -81,7 +81,7 @@ function Mine({ T }: { T: Tx }) {
   return (
     <div className="w-fc__teacher-body">
       <label>
-        {T("Tên em", "Your name")}{" "}
+        {T("Họ tên", "Your name")}{" "}
         <input
           value={name}
           maxLength={40}
@@ -95,9 +95,9 @@ function Mine({ T }: { T: Tx }) {
           }}
         />
       </label>
-      <p>{T("Mã tiến độ — sao chép rồi gửi giáo viên:", "Progress code — copy and send to your teacher:")}</p>
+      <p>{T("Sao chép mã tiến độ để gửi giáo viên:", "Progress code — copy and send to your teacher:")}</p>
       <textarea readOnly value={code} rows={3} onFocus={(e) => e.currentTarget.select()} aria-label={T("Mã tiến độ", "Progress code")} />
-      <p>{T("Mã kế hoạch của giáo viên (giao / khoá màn):", "Your teacher's plan code (assign / lock levels):")}</p>
+      <p>{T("Mã giáo viên gửi (giao / khoá màn):", "Your teacher's plan code (assign / lock levels):")}</p>
       <textarea value={planCode} rows={2} onChange={(e) => setPlanCode(e.target.value)} aria-label={T("Mã kế hoạch", "Plan code")} />
       <div className="w-fc__cfg">
         <button
@@ -127,8 +127,8 @@ function ClassView({ T, lang }: { T: Tx; lang: "vi" | "en" }) {
   const names = Object.fromEntries(ORDER.map((id) => [id, specOf(id)?.name[lang] ?? id]));
   return (
     <div className="w-fc__teacher-body">
-      <p>{T("Dán mã tiến độ của học sinh (mỗi dòng một mã):", "Paste students' progress codes (one per line):")}</p>
-      <textarea value={raw} rows={4} onChange={(e) => setRaw(e.target.value)} aria-label={T("Mã tiến độ của lớp", "Class progress codes")} />
+      <p>{T("Dán mã tiến độ học sinh, mỗi dòng một mã:", "Paste students' progress codes (one per line):")}</p>
+      <textarea value={raw} rows={4} onChange={(e) => setRaw(e.target.value)} aria-label={T("Mã tiến độ cả lớp", "Class progress codes")} />
       <p>
         {T(`${sum.students} học sinh`, `${sum.students} students`)}
         {sum.students > 0 && (
@@ -193,7 +193,7 @@ function PlanView({ T, lang }: { T: Tx; lang: "vi" | "en" }) {
         {T("Tên kế hoạch", "Plan title")} <input value={title} maxLength={60} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label>
-        <input type="checkbox" checked={openAll} onChange={(e) => setOpenAll(e.target.checked)} /> {T("Mở mọi màn (không cần theo thứ tự)", "Open every level (no order required)")}
+        <input type="checkbox" checked={openAll} onChange={(e) => setOpenAll(e.target.checked)} /> {T("Mở mọi màn (chơi tuỳ thứ tự)", "Open every level (no order required)")}
       </label>
       <div className="w-fc__teacher-table" role="table">
         <div role="row">
@@ -211,7 +211,7 @@ function PlanView({ T, lang }: { T: Tx; lang: "vi" | "en" }) {
           </div>
         ))}
       </div>
-      <p>{T("Mã kế hoạch — gửi học sinh (họ dán ở thẻ \"Của em\"):", "Plan code — send to students (they paste it under \"Mine\"):")}</p>
+      <p>{T("Gửi mã cho học sinh dán vào thẻ \"Của em\":", "Plan code — send to students (they paste it under \"Mine\"):")}</p>
       <textarea readOnly value={code} rows={2} onFocus={(e) => e.currentTarget.select()} aria-label={T("Mã kế hoạch", "Plan code")} />
     </div>
   );

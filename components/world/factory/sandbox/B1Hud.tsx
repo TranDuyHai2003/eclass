@@ -62,7 +62,7 @@ export function B1BarChips({ T, lang }: { T: Tx; lang: Lang }) {
           <Waves size={12} /> {v.wx.wl}
         </small>
       </button>
-      <button type="button" className={`w-sb__btn ${panel === "b1" && tab !== "wx" ? "is-on" : ""}`} onClick={() => (panel === "b1" ? useSandbox.setState({ panel: null }) : openTab(upcoming ? "alerts" : "mkt"))} aria-expanded={panel === "b1"}>
+      <button type="button" data-tut="b1-sit" className={`w-sb__btn ${panel === "b1" && tab !== "wx" ? "is-on" : ""}`} onClick={() => (panel === "b1" ? useSandbox.setState({ panel: null }) : openTab(upcoming ? "alerts" : "mkt"))} aria-expanded={panel === "b1"}>
         <Store size={17} /> <span>{T("Tình hình", "Situation")}</span>
         {upcoming > 0 && <b className="w-sb__badge w-b1__badge">{upcoming}</b>}
       </button>
@@ -91,7 +91,7 @@ export function B1Alerts({ T, lang }: { T: Tx; lang: Lang }) {
               {tx(a.msg, lang)}
               {a.obs && <em> {T("(Hoà bình: chỉ quan sát)", "(Peaceful: observe only)")}</em>}
             </p>
-            <b className="w-b1__eta" title={T("Còn tới lúc tác động", "Time until impact")}>
+            <b className="w-b1__eta" title={T("Còn bao lâu", "Time until impact")}>
               {left > 0 ? fmtT(left) : T("đang diễn ra", "now")}
             </b>
             <button type="button" className="w-b1__x" onClick={() => setHidden((h) => [...h, a.id])} aria-label={T("Ẩn cảnh báo", "Hide alert")}>
@@ -150,10 +150,10 @@ function AlertsTab({ v, T, lang }: P) {
       <p className="w-sb__note">
         {v.hazards
           ? T(
-              `Mọi tổn thất được báo trước ít nhất ${Math.round(v.minWarn / TPS)} s. Đã ghi ${v.losses} tổn thất. Chuẩn bị: kho đệm, bến thứ hai, guồng nước (không phụ thuộc gió), tháp ổn định, bảo hiểm.`,
+              `Cảnh báo đến trước mỗi tổn thất ít nhất ${Math.round(v.minWarn / TPS)} s. Đã có ${v.losses} tổn thất. Sẵn sàng với kho đệm, bến thứ hai, guồng nước (không cần gió), tháp ổn định, bảo hiểm.`,
               `Every loss is announced at least ${Math.round(v.minWarn / TPS)} s ahead. ${v.losses} losses so far. Prepare: buffers, the second dock, water wheels (wind-proof), stabilizers, insurance.`,
             )
-          : T("Hoà bình: không bầy, không thiệt hại. Thời tiết + triều vẫn hiện để quan sát và luyện dự báo.", "Peaceful: no swarm, no damage. Weather + tide still show so you can observe and practise forecasting.")}
+          : T("Hoà bình: không có bầy hay thiệt hại. Vẫn xem thời tiết + triều để luyện dự báo.", "Peaceful: no swarm, no damage. Weather + tide still show so you can observe and practise forecasting.")}
       </p>
       {v.swarm.repair > 0 && (
         <div className="w-sb__row">
@@ -196,14 +196,14 @@ function WeatherTab({ v, T, lang }: P) {
           <Icon size={16} style={{ color: WX_COL[w.state] }} /> {tx(WS_NAME[w.state], lang)} · {T("mực nước", "water")} {w.wl} ({T("triều", "tide")} {w.tide})
         </b>
         <p>
-          {T("Đang áp: ", "In effect: ")}
+          {T("Đang có: ", "In effect: ")}
           {w.applied.flood ? T("bãi thấp ngập · ", "low beach flooded · ") : ""}
           {w.applied.dock.map((d, i) => (d ? T(`bến ${"AB"[i]} đóng · `, `dock ${"AB"[i]} closed · `) : "")).join("")}
           {T(`gió ${w.applied.wind / 10}% · máy khoan ${w.applied.drill / 10}%`, `wind ${w.applied.wind / 10}% · drills ${w.applied.drill / 10}%`)}
         </p>
         <small>
           {T(
-            `Trạng thái đã XÁC NHẬN tới ${fmtT(w.confirmed.at - v.t)} nữa: ${tx(WS_NAME[w.confirmed.state], lang)}. Xa hơn là xác suất (chuỗi Markov mỗi 30 s).`,
+            `XÁC NHẬN tới ${fmtT(w.confirmed.at - v.t)} nữa: ${tx(WS_NAME[w.confirmed.state], lang)}. Xa hơn: xác suất theo chuỗi Markov mỗi 30 s.`,
             `State CONFIRMED up to ${fmtT(w.confirmed.at - v.t)} ahead: ${tx(WS_NAME[w.confirmed.state], lang)}. Beyond that: probabilities (Markov chain every 30 s).`,
           )}
         </small>
@@ -237,8 +237,8 @@ function WeatherTab({ v, T, lang }: P) {
         </table>
         <small>
           {w.brierN
-            ? T(`Điểm Brier dự báo Bão (+1 phút sau xác nhận): ${w.brier.toFixed(3)} trên ${w.brierN} lần — càng nhỏ càng tốt.`, `Brier score of storm forecasts (+1 min past confirmed): ${w.brier.toFixed(3)} over ${w.brierN} — lower is better.`)
-            : T("Điểm Brier sẽ có sau vài phút.", "Brier score appears after a few minutes.")}
+            ? T(`Điểm Brier dự báo Bão (+1 phút sau xác nhận): ${w.brier.toFixed(3)} qua ${w.brierN} lần — càng thấp càng tốt.`, `Brier score of storm forecasts (+1 min past confirmed): ${w.brier.toFixed(3)} over ${w.brierN} — lower is better.`)
+            : T("Vài phút nữa có điểm Brier.", "Brier score appears after a few minutes.")}
         </small>
         <div className="w-sb__row">
           {[1, 2].map((lv) => (
@@ -278,12 +278,12 @@ function WeatherTab({ v, T, lang }: P) {
         </b>
         {v.hazards ? (
           w.policy ? (
-            <p>{T(`Đang có: trần ${xu(w.policy.cap, lang)} xu, đã bồi thường ${xu(w.policy.paid, lang)} xu, còn ${fmtT(w.policy.to - v.t)}.`, `Active: cap ${xu(w.policy.cap, lang)} cr, paid ${xu(w.policy.paid, lang)} cr, ${fmtT(w.policy.to - v.t)} left.`)}</p>
+            <p>{T(`Trần ${xu(w.policy.cap, lang)} xu, đã đền ${xu(w.policy.paid, lang)} xu, còn ${fmtT(w.policy.to - v.t)}.`, `Active: cap ${xu(w.policy.cap, lang)} cr, paid ${xu(w.policy.paid, lang)} cr, ${fmtT(w.policy.to - v.t)} left.`)}</p>
           ) : (
             <>
               <p>
                 {T(
-                  `Phí ${xu(w.quote, lang)} xu = xác suất đóng bến (mô hình bến) × trần 50 xu × 1,25 + 1. Bồi thường = số giây đóng × giá trị giao trung bình, tối đa trần.`,
+                  `Phí ${xu(w.quote, lang)} xu = xác suất đóng bến (mô hình bến) × trần 50 xu × 1,25 + 1. Bồi thường = giây bến đóng × giá trị giao trung bình, tới trần.`,
                   `Premium ${xu(w.quote, lang)} cr = closure probability (port model) × 50 cr cap × 1.25 + 1. Payout = closed seconds × average delivery value, up to the cap.`,
                 )}
                 {w.pDock >= 0 && T(` Tin cấp 2: xác suất ${pct(w.pDock)}.`, ` Feed L2: probability ${pct(w.pDock)}.`)}
@@ -298,7 +298,7 @@ function WeatherTab({ v, T, lang }: P) {
         )}
       </div>
       <div className="w-sb__card">
-        <b>{T("Hồ sơ seed (biến số)", "Seed profile (variables)")}</b>
+        <b>{T("Thông số seed", "Seed profile (variables)")}</b>
         <ul className="w-b1__sheet">
           {v.seed.sheet.map((s) => (
             <li key={s.k}>
@@ -331,7 +331,7 @@ function MarketTab({ v, T, lang }: P) {
     <>
       <p className="w-sb__note">
         {T(
-          `Hàng giao tới bến vào KHO BẾN rồi bán ở phiên khớp lệnh (mỗi 6 s, còn ${fmtT(m.next - v.t)}). Giá = mức làm khối lượng khớp lớn nhất giữa cầu của bến công, hàng của bạn và của đối thủ. Phí sàn 1 % (tối thiểu 0,1 xu).`,
+          `Đưa hàng tới KHO BẾN, chờ khớp lệnh (mỗi 6 s, còn ${fmtT(m.next - v.t)}). Giá = mức bán nhiều hàng nhất theo cầu của bến công và hàng của hai phe. Phí sàn 1 % (tối thiểu 0,1 xu).`,
           `Goods reaching a dock go to DOCK STOCK, then sell at the call auction (every 6 s, next in ${fmtT(m.next - v.t)}). Price = the level that clears the most volume across port demand, your goods and the rival's. Venue fee 1% (min 0.1 cr).`,
         )}
       </p>
@@ -382,7 +382,7 @@ function MarketTab({ v, T, lang }: P) {
       <h5 className="w-sb__h5">
         <Gavel size={14} /> {T("Gói thầu (nộp giá kín, ký quỹ 10 %)", "Tenders (sealed bids, 10% bond)")}
       </h5>
-      {!m.tenders.length && <p className="w-sb__note">{T("Gói đầu tiên mở ở phút thứ 3.", "The first tender opens at minute 3.")}</p>}
+      {!m.tenders.length && <p className="w-sb__note">{T("Gói đầu mở ở phút thứ 3.", "The first tender opens at minute 3.")}</p>}
       {m.tenders
         .slice()
         .reverse()
@@ -393,7 +393,7 @@ function MarketTab({ v, T, lang }: P) {
           return (
             <div key={td.id} className="w-sb__offer">
               <span>
-                <b>#{td.id}</b> {T(`${td.qty} ${nm} → bến ${"AB"[td.dock]}, giao trong ${Math.round(td.span / TPS / 60)} phút sau khi trúng; trần ${xu(td.ceil, lang)} xu/món`, `${td.qty} ${nm} → dock ${"AB"[td.dock]}, deliver within ${Math.round(td.span / TPS / 60)} min of award; ceiling ${xu(td.ceil, lang)} cr/unit`)}
+                <b>#{td.id}</b> {T(`${td.qty} ${nm} → bến ${"AB"[td.dock]}, giao trong ${Math.round(td.span / TPS / 60)} phút từ lúc trúng, trần ${xu(td.ceil, lang)} xu/món`, `${td.qty} ${nm} → dock ${"AB"[td.dock]}, deliver within ${Math.round(td.span / TPS / 60)} min of award; ceiling ${xu(td.ceil, lang)} cr/unit`)}
                 <small>
                   {" · "}
                   {open
@@ -504,9 +504,9 @@ function NoiseTab({ v, T, lang }: P) {
     <div className="w-b1__grid">
       <div className="w-sb__card">
         <b>
-          <AudioLines size={15} /> {T("Bản đồ nhiễu theo chunk (32 × 32 ô)", "Noise map by chunk (32 × 32 tiles)")}
+          <AudioLines size={15} /> {T("Bản đồ nhiễu (vùng 32 × 32 ô)", "Noise map by chunk (32 × 32 tiles)")}
         </b>
-        <canvas ref={ref} className="w-b1__noise" role="img" aria-label={T("Bản đồ nhiệt nhiễu quanh vùng xây", "Noise heat map around the build area")} />
+        <canvas ref={ref} className="w-b1__noise" role="img" aria-label={T("Bản đồ nhiễu vùng xây", "Noise heat map around the build area")} />
         <p className="w-sb__legend">
           <i className="sq" style={{ background: "rgb(255,210,120)" }} /> {T("nhiễu cao", "high noise")} <i className="fr" /> {T("vùng xây", "build area")}{" "}
           {v.swarmOn && (
@@ -518,7 +518,7 @@ function NoiseTab({ v, T, lang }: P) {
         </p>
         <small>
           {T(
-            `Sổ bảo toàn: tổng hiện ${n.total} = nguồn ${src} − tiêu tán ${diss} − bộ lọc hút ${abs} − tràn ${over}. Máy phát nhiễu theo công đã làm (lò ép 24 / 2 s); nhiễu lan sang chunk kề (∂C/∂t = D∇²C − κC + E), vách và địa hình cao cản lan.`,
+            `Sổ bảo toàn: tổng ${n.total} = nguồn ${src} − tiêu tán ${diss} − bộ lọc hút ${abs} − tràn ${over}. Máy càng làm càng gây nhiễu (lò ép 24 / 2 s). Nhiễu lan qua vùng kề (∂C/∂t = D∇²C − κC + E), gặp vách và vùng cao thì chậm.`,
             `Conservation ledger: total ${n.total} = sources ${src} − dissipated ${diss} − absorbed ${abs} − overflow ${over}. Machines emit by work done (press 24 / 2 s); noise spreads to neighbouring chunks (∂C/∂t = D∇²C − κC + E); cliffs and high ground slow it.`,
           )}
         </small>
@@ -531,7 +531,7 @@ function NoiseTab({ v, T, lang }: P) {
             </b>
             <p>
               {T(
-                v.grace > v.t ? `Ân hạn còn ${fmtT(v.grace - v.t)}: tổ chỉ tích ngân sách từ nhiễu lan tới.` : "Tổ tích ngân sách khi nhiễu lan tới; đủ thì lập đợt (cảnh báo trước) nhắm máy khoan / cột điện ở chunk ồn nhất.",
+                v.grace > v.t ? `Còn ${fmtT(v.grace - v.t)} an toàn: tổ chỉ gom nhiễu để tích điểm.` : "Tổ tích điểm nhờ nhiễu lan tới. Đủ điểm, tổ báo trước rồi đánh máy khoan / cột điện ở vùng nhiễu nhất.",
                 v.grace > v.t ? `Grace for ${fmtT(v.grace - v.t)}: nests only bank budget from noise that reaches them.` : "Nests bank budget as noise reaches them; then they plan a wave (announced ahead) at drills / poles in the noisiest chunk.",
               )}
             </p>
@@ -546,7 +546,7 @@ function NoiseTab({ v, T, lang }: P) {
             </p>
             <small>
               {T(
-                "Phòng thủ: Tháp ổn định (30 xu, cần lưới có trạm phát) làm tan mây trong 6 ô; Bộ lọc nhiễu (20 xu) hút nhiễu tại chunk; giảm phát thải để tổ không tích ngân sách. Mây làm nhiễu máy khoan (ngừng) và làm đổ cột — sửa ở tab Cảnh báo.",
+                "Phòng hộ: Tháp ổn định (30 xu, cần lưới có máy phát) làm tan mây trong 6 ô. Bộ lọc nhiễu (20 xu) hút nhiễu trong vùng. Giảm phát thải để tổ khó tích điểm. Mây làm máy khoan ngừng và cột đổ. Sửa ở tab Cảnh báo.",
                 "Defense: Stabilizer (30 cr, needs a grid with a generator) dissolves clouds within 6 tiles; Silencer (20 cr) absorbs noise in its chunk; emit less so nests can't bank budget. Clouds jam drills (stop) and topple poles — repair in Alerts.",
               )}
             </small>
@@ -564,7 +564,7 @@ function NoiseTab({ v, T, lang }: P) {
             </ul>
           </>
         ) : (
-          <p>{T("Hoà bình: không có bầy. Nhiễu vẫn đo được — thử đặt Bộ lọc nhiễu và xem sổ bảo toàn thay đổi.", "Peaceful: no swarm. Noise is still measured — try a Silencer and watch the ledger change.")}</p>
+          <p>{T("Hoà bình: không có bầy. Nhiễu vẫn đo được. Thử đặt Bộ lọc nhiễu rồi xem sổ bảo toàn.", "Peaceful: no swarm. Noise is still measured — try a Silencer and watch the ledger change.")}</p>
         )}
         <label className="w-b1__toggle">
           <input type="checkbox" checked={showNoise} onChange={(e) => useB1.setState({ showNoise: e.target.checked })} /> {T("Hiện nhiễu trên mặt đất", "Show noise on the ground")}
@@ -590,31 +590,31 @@ function RivalTab({ v, T, lang }: P) {
     <div className="w-b1__grid">
       <div className="w-sb__card">
         <b>
-          <Landmark size={15} /> {tx(r.name, lang)} · {T(`đảo nhà (${r.home[0]}, ${r.home[1]})`, `home island (${r.home[0]}, ${r.home[1]})`)}
+          <Landmark size={15} /> {tx(r.name, lang)} · {T(`đảo gốc (${r.home[0]}, ${r.home[1]})`, `home island (${r.home[0]}, ${r.home[1]})`)}
         </b>
         <p>
           {T(
-            "Một phe AI kinh tế dùng cùng luật như bạn: khảo sát, khoan mỏ thật (trữ lượng chung), xây theo thời gian, bán ở cùng phiên khớp lệnh, nộp giá thầu kín. Nó chỉ thấy thông tin công khai — không thấy giá thầu của bạn.",
+            "Đối thủ AI chơi cùng luật: khảo sát, khai thác mỏ chung, xây dần, bán cùng phiên và nộp giá thầu kín. Phe này chỉ thấy tin công khai, không thấy giá thầu của bạn.",
             "One economic AI faction under your rules: it surveys, drills real deposits (shared reserves), builds over time, sells in the same auctions and places sealed tender bids. It only sees public information — never your bids.",
           )}
         </p>
         <small>
           {T("Đã bán (sổ bến công): ", "Sold (port ledger): ")}
           {items.map((it, i) => (r.sold[i] ? `${tx(ITEMS[it.item]?.name ?? { vi: "?", en: "?" }, lang)} ${r.sold[i]} · ` : "")).join("")}
-          {T(`gói thầu đã trúng: ${r.won}`, `tenders won: ${r.won}`)}
+          {T(`gói trúng: ${r.won}`, `tenders won: ${r.won}`)}
         </small>
         {r.facs ? (
           <small>
-            {T("Trinh sát (đã khảo sát vùng nhà của họ): ", "Scouted (you surveyed their home region): ")}
+            {T("Trinh sát (đã khảo sát quanh đối thủ): ", "Scouted (you surveyed their home region): ")}
             {r.facs.map((n, i) => (n ? `${n} ${T(FN[i][0], FN[i][1])}` : "")).filter(Boolean).join(" · ") || "—"}
           </small>
         ) : (
-          <small>{T("Khảo sát vùng nhà của họ trên Bản đồ để thấy công trình.", "Survey their home region on the Map to see their buildings.")}</small>
+          <small>{T("Khảo sát quanh đối thủ trên Bản đồ để xem công trình.", "Survey their home region on the Map to see their buildings.")}</small>
         )}
       </div>
       <div className="w-sb__card">
-        <b>{T("Quyết định đã giải mật (trễ 5 phút)", "Declassified decisions (5 min delay)")}</b>
-        {!r.log.length && <p>{T("Chưa có — lý do của phe được công bố sau 6 000 tick.", "None yet — the faction's reasons are published after 6,000 ticks.")}</p>}
+        <b>{T("Quyết định đã công bố (trễ 5 phút)", "Declassified decisions (5 min delay)")}</b>
+        {!r.log.length && <p>{T("Chưa có — phe công bố lý do sau 6 000 tick.", "None yet — the faction's reasons are published after 6,000 ticks.")}</p>}
         <ul className="w-b1__list">
           {r.log
             .slice()

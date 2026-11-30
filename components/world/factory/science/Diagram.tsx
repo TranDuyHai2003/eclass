@@ -30,7 +30,7 @@ export function Diagram({ def, v, lang }: { def: ModelDef; v: number[]; lang: La
       {def.id === "lens.thin@1" ? (
         <LensRays get={get} lang={lang} />
       ) : (
-        <svg viewBox={`0 0 ${Wd} 96`} className="w-sci__parts" role="group" aria-label={lang === "vi" ? "Sơ đồ bộ phận" : "Part diagram"}>
+        <svg viewBox={`0 0 ${Wd} 96`} className="w-sci__parts" role="group" aria-label={lang === "vi" ? "Sơ đồ cấu tạo" : "Part diagram"}>
           <defs>
             <marker id="sci-arr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
               <path d="M0,0 L8,4 L0,8 z" fill="rgba(236,215,169,0.7)" />

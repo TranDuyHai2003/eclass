@@ -15,6 +15,7 @@ import { DX, DY, INS, ITEM, KIND, PAIR_MAX, TER, isPairKind, type Dir } from "@/
 import { landmarkOf, layoutIssue, orientToFeed, type DMap } from "@/lib/world/factory/diag";
 import { judge, starsOf, toolCmd, type Measurement, type ToolId, type Verdict } from "@/lib/world/factory/levels";
 import { ALL_BY_ID, AXES, ORDER, axisValue, insightEarned, isLevel2, type AxisKey, type JudgeCtx, type Judge2, type Mode, type ScenResult } from "@/lib/world/factory/levels2";
+import { emitFx } from "./ui/feedback";
 import { toolKey, type CmdError, type Command, type FactorySim, type ToolKey } from "@/lib/world/factory/sim";
 import { checkPair } from "@/lib/world/factory/crossing";
 import { EXT_STRIDE, LAYOUT_STRIDE, type FrameMsg, type FromHost, type LayoutDeltaMsg, type LayoutMsg, type StatsMsg } from "@/lib/world/factory/host";
@@ -338,7 +339,7 @@ export function loadLevel(id: string, stress?: StressOpts) {
     void loadSlot(saveSlot(id, "main")).then((sv) => {
       if (tok !== loadTok || coopOn() || !sv || sv.level !== id || !sv.layout.length) return;
       live.link?.send({ t: "init", level: id, layout: sv.layout });
-      qolToast(T(`Đã khôi phục bố cục đã lưu (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
+      qolToast(T(`Đã khôi phục bố cục (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
     });
   const firstTool: Tool = id === WORLD_ID ? "drill" : spec?.tools.includes("belt") ? "belt" : ((spec?.tools[0] as Tool | undefined) ?? "view");
   useFactory.setState({
@@ -387,7 +388,7 @@ export function setMode(mode: Mode) {
   if (!isLevel2(specOf(s.level)) || s.mode === mode) return;
   if (coopOn()) {
     // phòng co-op giữ MỘT bản đồ chung: biến thể / biến thể sâu chấm trên máy chủ bằng bố cục chung (không đổi bản đồ của cả phòng)
-    qolToast(T("Phòng chung giữ bản đồ chính — biến thể được chấm trên máy chủ", "The shared room keeps the main map — variants are graded on the server"), { key: "factory-coop", ms: 2600 });
+    qolToast(T("Phòng chung dùng bản đồ chính — máy chủ chấm biến thể", "The shared room keeps the main map — variants are graded on the server"), { key: "factory-coop", ms: 2600 });
     return;
   }
   live.link?.send({ t: "init", level: s.level, mode, keep: true });
@@ -488,7 +489,7 @@ function onMsg(m: FromHost) {
         useFactory.setState({ undo: [], redo: [] });
         qolToast(
           T(
-            `${m.dropped} công trình không hợp lệ ở bản đồ này đã được gỡ — xây lại rồi bấm Chấm${hadUndo ? " (lịch sử hoàn tác đã xoá vì bố cục đổi)" : ""}`,
+            `Đã gỡ ${m.dropped} công trình không hợp lệ — xây lại rồi bấm Chấm${hadUndo ? " (lịch sử hoàn tác đã xoá vì bố cục đổi)" : ""}`,
             `${m.dropped} structure(s) invalid on this map were removed — rebuild, then Grade${hadUndo ? " (undo history cleared: the layout changed)" : ""}`,
           ),
           { key: "factory-drop", kind: "warn", ms: 4200 },
@@ -572,16 +573,16 @@ const TOOL_NAME: Record<ToolKey, [string, string]> = {
   seal: ["máy dán màng", "sealers"],
   crack: ["máy tách vỏ", "crackers"],
   inserter: ["tay gắp", "inserters"],
-  filterInserter: ["tay gắp lọc", "filter inserters"],
-  longInserter: ["tay gắp tầm xa", "long inserters"],
+  filterInserter: ["tay lọc", "filter inserters"],
+  longInserter: ["tay xa", "long inserters"],
   tunnel: ["miệng hầm", "tunnel ends"],
   bridge: ["miệng cầu", "bridge ends"],
   pole: ["cột sứ", "poles"],
-  gen: ["nguồn điện", "generators"],
+  gen: ["máy phát", "generators"],
   // giai đoạn 2 · B3 (bộ luật 3)
   pipe: ["ống", "pipes"],
   pump: ["bơm", "pumps"],
-  tank: ["bể chứa", "tanks"],
+  tank: ["bể", "tanks"],
   valve: ["van tràn", "overflow valves"],
   sensor: ["cảm biến", "sensors"],
   gate: ["cổng logic", "logic gates"],
@@ -596,43 +597,43 @@ export function errText(err: string, tool?: ToolKey): string {
   const spec = specOf(useFactory.getState().level);
   switch (err) {
     case "water":
-      return T("Ô này là nước hoặc vách đá — không xây được", "Water or rock — can't build here");
+      return T("Không xây trên nước hoặc vách đá", "Water or rock — can't build here");
     case "occupied":
       return T("Ô đã có công trình", "Tile is occupied");
     case "locked":
       // băng / công trình khoá là một phần bản đồ của đề (bản chấm dựng lại đúng chúng) — hàng kẹt trên đó dọn bằng "Chạy lại" (T)
-      return T("Công trình cố định của bản đồ — không sửa được (hàng kẹt: bấm Chạy lại · T)", "Fixed map structure — can't be changed (jammed items: press Restart · T)");
+      return T("Công trình cố định, không sửa được (hàng tắc: bấm Chạy lại · T)", "Fixed map structure — can't be changed (jammed items: press Restart · T)");
     case "slot":
-      return T("Ổ trong vách chỉ lắp được TAY GẮP", "Wall slots take INSERTERS only");
+      return T("Ổ trên vách chỉ lắp TAY GẮP", "Wall slots take INSERTERS only");
     case "height":
-      return T("Lệch cao độ: tay gắp / miệng hầm cần cùng bậc; cầu chênh tối đa 1 bậc", "Height mismatch: inserters / tunnel mouths need the same step; bridges at most 1 step");
+      return T("Tay gắp / miệng hầm cần cùng bậc, cầu lệch tối đa 1 bậc", "Height mismatch: inserters / tunnel mouths need the same step; bridges at most 1 step");
     case "range":
-      return T(`Hai miệng phải cách 2–${PAIR_MAX} ô (tối đa ${PAIR_MAX - 1} ô ở giữa)`, `Mouths must be 2–${PAIR_MAX} tiles apart (at most ${PAIR_MAX - 1} between)`);
+      return T(`Hai miệng cách 2–${PAIR_MAX} ô (ở giữa tối đa ${PAIR_MAX - 1} ô)`, `Mouths must be 2–${PAIR_MAX} tiles apart (at most ${PAIR_MAX - 1} between)`);
     case "terrain":
-      return T("Nền giữa không hợp: hầm không qua nước / đá cấm khoan / nền thấp; cầu cần ít nhất một ô nước hoặc thấp hơn", "Bad ground between: tunnels can't pass water / no-bore rock / lower ground; bridges need water or lower ground below");
+      return T("Hầm không qua nước / đá cấm khoan / nền thấp. Cầu cần ít nhất một ô nước hoặc ô thấp.", "Bad ground between: tunnels can't pass water / no-bore rock / lower ground; bridges need water or lower ground below");
     case "clearance":
       return T("Không đủ khoảng trống dưới cầu", "Not enough clearance under the bridge");
     case "cross":
-      return T("Chồng lên hầm / cầu khác cùng trục", "Overlaps another tunnel / bridge on the same axis");
+      return T("Trùng trục với hầm / cầu khác", "Overlaps another tunnel / bridge on the same axis");
     case "pair":
-      return T("Miệng hầm / cầu: gỡ cả cặp rồi đặt lại (không xoay được)", "Tunnel / bridge mouths can't be rotated — remove the pair and rebuild");
+      return T("Miệng hầm / cầu không xoay được. Gỡ cả cặp rồi đặt lại.", "Tunnel / bridge mouths can't be rotated — remove the pair and rebuild");
     case "bounds":
       return T("Ra ngoài bản đồ", "Off the map");
     // ── co-op (máy chủ phòng) ──
     case "stale":
-      return T("Bạn cùng phòng đã sửa chỗ này — không hoàn tác được", "A teammate changed this since — can't undo");
+      return T("Bạn cùng phòng đã sửa chỗ này — không thể hoàn tác", "A teammate changed this since — can't undo");
     case "rate":
-      return T("Chậm lại một chút — máy chủ đang xử lý", "Slow down a little — the server is catching up");
+      return T("Chờ máy chủ xử lý xong", "Slow down a little — the server is catching up");
     case "queue":
-      return T("Phòng đang bận — thử lại sau giây lát", "The room is busy — try again in a moment");
+      return T("Phòng đang bận — thử lại sau", "The room is busy — try again in a moment");
     case "tool":
-      return T("Công trình này không có trong màn", "That structure isn't available in this level");
+      return T("Màn này không có công trình đó", "That structure isn't available in this level");
     case "bp":
       return T("Bản thiết kế hỏng", "Broken blueprint");
     case "ruleset":
       return T("Bản thiết kế thuộc bộ luật khác (màn 1–3 ↔ 4–12)", "Blueprint is for the other ruleset (levels 1–3 ↔ 4–12)");
     case "view":
-      return T("Bạn đang không ở trong phòng", "You're not in the room");
+      return T("Chưa vào phòng", "You're not in the room");
     case "form":
     case "dup":
     case "param":
@@ -652,7 +653,7 @@ let lastErr = 0;
  */
 export function measureLocked(): boolean {
   if (useFactory.getState().phase !== "measure") return false;
-  qolToast(T("Đang chấm — bố cục đang khoá. Đợi kết quả (vài giây) hoặc bấm ✕ để huỷ rồi sửa.", "Grading — the layout is frozen. Wait for the result (a few seconds) or press ✕ to cancel, then edit."), { key: "factory-measure", kind: "warn", ms: 2200 });
+  qolToast(T("Đang chấm, đã khoá bố cục. Đợi vài giây hoặc bấm ✕ huỷ để sửa.", "Grading — the layout is frozen. Wait for the result (a few seconds) or press ✕ to cancel, then edit."), { key: "factory-measure", kind: "warn", ms: 2200 });
   return true;
 }
 function errToast(err: string, tool?: ToolKey) {
@@ -662,6 +663,8 @@ function errToast(err: string, tool?: ToolKey) {
   if (!text) return;
   lastErr = now;
   sfx.miss();
+  // D1: dấu đỏ rung tại ô đang trỏ (ui/WorldMarks)
+  emitFx("bad");
   qolToast(text, { key: "factory-err", kind: "warn", ms: 2600 });
 }
 
@@ -822,7 +825,7 @@ function freshHint(s: FS): Partial<FS> {
 function coopStep(cmds: Command[], from: "undo" | "redo"): boolean {
   const meta = undoMeta.get(cmds);
   if (!meta || meta.wait > 0) {
-    qolToast(T("Chờ máy chủ xác nhận bước này…", "Waiting for the server to confirm that step…"), { key: "factory-coop", ms: 1600 });
+    qolToast(T("Chờ máy chủ xác nhận…", "Waiting for the server to confirm that step…"), { key: "factory-coop", ms: 1600 });
     return false;
   }
   const back: Command[] = [];
@@ -876,12 +879,12 @@ function staleResult(s: FS): Partial<FS> {
 export function restartRun() {
   const s = useFactory.getState();
   if (!specOf(s.level) || coopOn()) {
-    if (coopOn()) qolToast(T("Phòng chung chạy liên tục (máy chủ giữ nhịp)", "The shared room runs continuously (server-paced)"), { key: "factory-coop", ms: 2000 });
+    if (coopOn()) qolToast(T("Phòng chung chạy liên tục theo nhịp máy chủ", "The shared room runs continuously (server-paced)"), { key: "factory-coop", ms: 2000 });
     return;
   }
   live.link?.send({ t: "init", level: s.level, mode: s.mode, keep: true });
   useFactory.setState({ phase: "build", measureP: 0, result: null, res2: null, paused: false });
-  qolToast(T("Đã chạy lại từ đầu — bố cục giữ nguyên, hàng kẹt đã được dọn", "Restarted — layout kept, jammed items cleared"), { key: "factory-restart", ms: 2000 });
+  qolToast(T("Đã chạy lại từ đầu — giữ bố cục, dọn hàng tắc", "Restarted — layout kept, jammed items cleared"), { key: "factory-restart", ms: 2000 });
   sfx.click();
 }
 
@@ -916,11 +919,11 @@ const coopHooks = {
     live.stats = null;
     live.bpProbe = null;
     useFactory.setState({ mode: "main", phase: "build", res2: null, result: null, official: null, undo: [], redo: [], selected: null, pairStart: null, tapStart: null, paused: false, bp: null, bpSel: null });
-    qolToast(T("Đã vào phòng chung — mọi thao tác do máy chủ xác nhận", "Joined the shared room — every action is confirmed by the server"), { key: "factory-coop", ms: 2600 });
+    qolToast(T("Đã vào phòng chung — máy chủ xác nhận mọi thao tác", "Joined the shared room — every action is confirmed by the server"), { key: "factory-coop", ms: 2600 });
   },
   onLeft: (why: string) => {
     if (why === "level" || why === "exit") return;
-    if (why === "nofeature") qolToast(T("Máy chủ không còn hỗ trợ co-op — chơi một mình", "Server no longer supports co-op — playing solo"), { key: "factory-coop", kind: "warn", ms: 3000 });
+    if (why === "nofeature") qolToast(T("Máy chủ ngừng hỗ trợ cùng xây — chơi một mình", "Server no longer supports co-op — playing solo"), { key: "factory-coop", kind: "warn", ms: 3000 });
     useFactory.setState({ undo: [], redo: [] });
     loadLevel(useFactory.getState().level);
   },
@@ -1043,7 +1046,7 @@ export function exportLayoutFile() {
 export function importLayoutFile(text: string): boolean {
   const sv = importSave(text);
   if (!sv || !specOf(sv.level)) {
-    qolToast(T("Tệp bố cục hỏng hoặc không đúng định dạng", "That layout file is damaged or not a layout"), { key: "factory-save", kind: "warn", ms: 2600 });
+    qolToast(T("Tệp bố cục hỏng hoặc sai định dạng", "That layout file is damaged or not a layout"), { key: "factory-save", kind: "warn", ms: 2600 });
     return false;
   }
   if (coopOn()) {
@@ -1086,7 +1089,7 @@ export function bpSaveSel(): boolean {
   if (!r || !spec) return false;
   const bp = capture(mirrorEnts(), r.x0, r.y0, r.x1, r.y1, (spec.ruleset ?? 1) as 1 | 2);
   if (!bp) {
-    qolToast(T("Vùng chọn không có công trình của bạn", "No structures of yours in that area"), { key: "factory-bp", kind: "warn", ms: 2200 });
+    qolToast(T("Không có công trình tự xây trong vùng", "No structures of yours in that area"), { key: "factory-bp", kind: "warn", ms: 2200 });
     return false;
   }
   const str = encodeBlueprint(bp);
@@ -1118,7 +1121,7 @@ export function bpDelete(i: number) {
 export function bpImport(text: string): boolean {
   const d = decodeBlueprint(text);
   if (!d.ok) {
-    qolToast(T("Chuỗi bản thiết kế không hợp lệ", "That blueprint string isn't valid"), { key: "factory-bp", kind: "warn", ms: 2200 });
+    qolToast(T("Mã bản thiết kế không hợp lệ", "That blueprint string isn't valid"), { key: "factory-bp", kind: "warn", ms: 2200 });
     return false;
   }
   const s = useFactory.getState();
@@ -1294,7 +1297,7 @@ export function placeAt(x: number, y: number) {
     const od = orientToFeed(mirrorMap(), cmd.kind, cmd.p0 ?? 0, x, y, s.dir);
     if (od !== null) {
       cmd.dir = od;
-      qolToast(T("Đã tự quay để nhận băng đang đổ vào ô này", "Turned to take the belt feeding this tile"), { key: "factory-orient", ms: 2000 });
+      qolToast(T("Đã tự xoay theo hướng băng đưa hàng vào", "Turned to take the belt feeding this tile"), { key: "factory-orient", ms: 2000 });
     }
   }
   // đặt bộ chia / tay / máy lên ô BĂNG của mình = thay (gỡ băng + đặt, một bước hoàn tác) — như băng đè băng (chơi thử A)
@@ -1325,18 +1328,18 @@ export function layoutHint(): { vi: string; en: string; at: { x: number; y: numb
   switch (i.k) {
     case "dead":
       return {
-        vi: `Một đầu ra ${vAt} ${i.why === "edge" ? "quay ra mép bản đồ" : i.why === "cliff" ? "đâm vào vách bậc không dốc" : i.why === "refuse" ? "đâm vào mặt không nhận của công trình phía trước" : "đổ vào ô trống"} — hàng dừng ở đó. Xoay (R) hoặc nối tiếp băng (đầu đỏ trên cảnh).`,
+        vi: `Đầu ra ${vAt} ${i.why === "edge" ? "quay ra mép bản đồ" : i.why === "cliff" ? "đâm vào vách bậc không dốc" : i.why === "refuse" ? "đâm vào mặt không nhận của công trình phía trước" : "đổ vào ô trống"} — hàng tắc. Xoay (R) hoặc nối băng ở đầu đỏ.`,
         en: `An output ${eAt} ${i.why === "edge" ? "faces the map edge" : i.why === "cliff" ? "hits a step with no ramp" : i.why === "refuse" ? "hits a face that doesn't accept" : "faces an empty tile"} — items stop there. Rotate (R) or extend the belt (red end in the scene).`,
         at,
       };
     case "loop":
-      return { vi: `Băng ${vAt} chạy thành vòng kín không có lối ra — hàng quay mãi, không tới bến.`, en: `The belt ${eAt} forms a closed loop with no exit — items circle forever.`, at };
+      return { vi: `Băng ${vAt} chạy vòng kín — hàng quay mãi, không tới bến.`, en: `The belt ${eAt} forms a closed loop with no exit — items circle forever.`, at };
     case "drop":
-      return { vi: `Tay gắp ${vAt} thả vào ô trống phía trước nó — đặt băng / máy ở ô thả (nhãn THẢ).`, en: `The inserter ${eAt} drops into an empty tile — put a belt / machine on its DROP tile.`, at };
+      return { vi: `Tay gắp ${vAt} thả vào ô trống — đặt băng / máy ở ô có nhãn THẢ.`, en: `The inserter ${eAt} drops into an empty tile — put a belt / machine on its DROP tile.`, at };
     case "unfed":
-      return { vi: `Máy ${vAt} chưa có băng / tay nào đổ vào mặt nhận (chấm xanh).`, en: `Nothing feeds the machine ${eAt} on its input faces (green dots).`, at };
+      return { vi: `Máy ${vAt} thiếu băng / tay gắp vào mặt nhận (chấm xanh).`, en: `Nothing feeds the machine ${eAt} on its input faces (green dots).`, at };
     case "stub":
-      return { vi: `Cuống bến ${vAt} chưa có băng nào đổ vào — kéo băng vào TẬN ô đó, đừng dừng sát bên.`, en: `The dock stub ${eAt} gets nothing — drag your belt INTO that tile, not just next to it.`, at };
+      return { vi: `Chưa có băng đưa hàng vào cuống bến ${vAt} — kéo vào TẬN ô đó.`, en: `The dock stub ${eAt} gets nothing — drag your belt INTO that tile, not just next to it.`, at };
   }
 }
 export function removeAt(cells: { x: number; y: number }[]) {
@@ -1378,7 +1381,7 @@ export function configAt(x: number, y: number, p0: number | undefined, p1: numbe
 
 export function setSpeed(paused: boolean) {
   if (coopOn()) {
-    qolToast(T("Phòng chung chạy liên tục (máy chủ giữ nhịp)", "The shared room runs continuously (server-paced)"), { key: "factory-coop", ms: 2000 });
+    qolToast(T("Phòng chung chạy liên tục theo nhịp máy chủ", "The shared room runs continuously (server-paced)"), { key: "factory-coop", ms: 2000 });
     return;
   }
   useFactory.setState({ paused });
@@ -1484,7 +1487,7 @@ function onGraded(mode: Mode, g: Grade | null, layout: Command[], scen: ScenResu
   // gợi ý theo bố cục thật (luật riêng của màn, rồi chẩn đoán nối chung) thay cho gợi ý chung
   const hintText = mode === "main" && !j.pass ? (spec.hintOf?.(ctx) ?? layoutHint()) : null;
   if (j.pass && live.stats?.sinks.some((v, i) => i % 5 === 3 && v < 0.5))
-    qolToast(T("Bản chấm chạy lạnh từ đầu. Cảnh đang chạy có thể còn kẹt hàng cũ — bấm Chạy lại (T) để cảnh khớp kết quả.", "Grading cold-runs from scratch. The live scene may still hold old jammed items — press Restart (T) to match."), { key: "factory-stale", ms: 4200 });
+    qolToast(T("Lượt chấm chạy lại từ đầu. Cảnh có thể còn hàng tắc — bấm Chạy lại (T) để khớp kết quả.", "Grading cold-runs from scratch. The live scene may still hold old jammed items — press Restart (T) to match."), { key: "factory-stale", ms: 4200 });
   useFactory.setState({ phase: "result", res2: res, progress, stars, runs: s.runs + 1, hint: mode === "main" && !j.pass && (s.runs + 1 >= 2 || !!hintText), hintText, whyAnswer: null });
   if (j.pass) sfx.levelUp();
   else sfx.miss();

@@ -23,7 +23,7 @@ import { cam } from "../FactoryScene";
 import { camFocus, loadWorldBytes, randomSeed, refreshSaveMeta, requestSave, setWorldInit, setWorldSave, useSandbox, worldOp } from "./sandboxState";
 import { MAP_N, cachedMap, worldMap } from "./worldMap";
 // B1 · thế giới phản ứng (thời tiết, cảnh báo, thị trường, nhiễu / bầy, đối thủ)
-import { B1Alerts, B1BarChips, B1Panel } from "./B1Hud";
+import { B1Alerts, B1BarChips } from "./B1Hud";
 import "./sandbox.css";
 
 type Tx = (vi: string, en: string) => string;
@@ -45,7 +45,7 @@ export function SandboxBar({ T, lang }: { T: Tx; lang: Lang }) {
   const open = st.active.filter((a) => a.state === "open").length;
   return (
     <div className="w-sb__bar w-fc__glass" role="group" aria-label={T("Thế giới mở", "Open world")}>
-      <span className="w-sb__coins" title={T(`Bán tại bến ${st.income} + thưởng ${st.rewards} − chi ${st.spent}`, `Dock sales ${st.income} + rewards ${st.rewards} − spent ${st.spent}`)}>
+      <span className="w-sb__coins" title={T(`Bán ở bến ${st.income} + thưởng ${st.rewards} − chi ${st.spent}`, `Dock sales ${st.income} + rewards ${st.rewards} − spent ${st.spent}`)}>
         <Coins size={16} /> {num(st.credits, lang)} <small>{T("xu", "cr")}</small>
       </span>
       {st.ops.map((o) => (
@@ -55,10 +55,10 @@ export function SandboxBar({ T, lang }: { T: Tx; lang: Lang }) {
           {fmtT(o.end - st.tick)}
         </span>
       ))}
-      <button type="button" className={`w-sb__btn ${panel === "map" ? "is-on" : ""}`} onClick={() => useSandbox.setState({ panel: panel === "map" ? null : "map" })} aria-expanded={panel === "map"}>
+      <button type="button" data-tut="sb-map" className={`w-sb__btn ${panel === "map" ? "is-on" : ""}`} onClick={() => useSandbox.setState({ panel: panel === "map" ? null : "map" })} aria-expanded={panel === "map"}>
         <MapIcon size={17} /> <span>{T("Bản đồ", "Map")}</span>
       </button>
-      <button type="button" className={`w-sb__btn ${panel === "board" ? "is-on" : ""}`} onClick={() => useSandbox.setState({ panel: panel === "board" ? null : "board" })} aria-expanded={panel === "board"}>
+      <button type="button" data-tut="sb-board" className={`w-sb__btn ${panel === "board" ? "is-on" : ""}`} onClick={() => useSandbox.setState({ panel: panel === "board" ? null : "board" })} aria-expanded={panel === "board"}>
         <ClipboardList size={17} /> <span>{T("Hợp đồng", "Contracts")}</span>
         {open > 0 && <b className="w-sb__badge">{open}</b>}
       </button>
@@ -79,7 +79,7 @@ export function WorldEntry({ T, onPick }: { T: Tx; onPick: () => void }) {
         onPick();
         sfx.click();
       }}
-      title={T("Thế giới mở: đảo sinh theo seed, mỏ hữu hạn, khảo sát, hợp đồng", "Open world: seeded islands, finite deposits, surveys, contracts")}
+      title={T("Thế giới mở: tạo đảo từ seed, mỏ hữu hạn, khảo sát, hợp đồng", "Open world: seeded islands, finite deposits, surveys, contracts")}
     >
       <span>
         <Globe2 size={15} />
@@ -97,9 +97,8 @@ export function SandboxPanels({ T, lang }: { T: Tx; lang: Lang }) {
   useEscLayer(panel !== null, () => useSandbox.setState({ panel: null }));
   if (!panel) return level === WORLD_ID ? <B1Alerts T={T} lang={lang} /> : null;
   if (panel === "setup") return <SetupPanel T={T} lang={lang} />;
-  if (level !== WORLD_ID) return null;
-  if (panel === "b1") return <B1Panel T={T} lang={lang} />;
-  return panel === "map" ? <MapPanel T={T} lang={lang} /> : <BoardPanel T={T} lang={lang} />;
+  // bản đồ / hợp đồng / tình hình: tab của Trạm điều hành (ui/Terminal — D1), không còn bảng nổi riêng
+  return null;
 }
 
 function Head({ icon, title, T }: { icon: React.ReactNode; title: string; T: Tx }) {
@@ -135,7 +134,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
   const cont = async () => {
     const b = await loadWorldBytes();
     if (!b || !setWorldSave(b)) {
-      qolToast(T("Không đọc được bản lưu thế giới", "Couldn't read the world save"), { key: "sb-save", kind: "warn", ms: 2600 });
+      qolToast(T("Không đọc được bản lưu", "Couldn't read the world save"), { key: "sb-save", kind: "warn", ms: 2600 });
       return;
     }
     loadLevel(WORLD_ID);
@@ -154,7 +153,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
   const importText = (text: string) => {
     const sv = importWorldSave(text);
     if (!sv || !setWorldSave(worldSaveBytes(sv))) {
-      qolToast(T("Tệp thế giới hỏng hoặc khác phiên bản", "World file is damaged or from another version"), { key: "sb-save", kind: "warn", ms: 2800 });
+      qolToast(T("Tệp hỏng hoặc khác phiên bản", "World file is damaged or from another version"), { key: "sb-save", kind: "warn", ms: 2800 });
       return;
     }
     loadLevel(WORLD_ID);
@@ -165,7 +164,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
       <Head icon={<Globe2 size={16} />} title={T("Thế giới mở — Quần đảo Mạch Nguồn", "Open world — Mach Nguon Isles")} T={T} />
       <p className="w-sb__note">
         {T(
-          "Đảo sinh theo seed (cùng seed = cùng thế giới). Mỏ hữu hạn, trữ lượng / tốc độ / độ tinh khiết là ẩn số — khảo sát để biết. Hợp đồng là mục tiêu tự chọn.",
+          "Cùng seed = cùng thế giới. Mỏ có hạn. Khảo sát để biết trữ lượng / tốc độ / độ tinh khiết. Hợp đồng là mục tiêu tự chọn.",
           "Islands come from a seed (same seed = same world). Deposits are finite; reserve / speed / purity are hidden — survey to learn them. Contracts are optional goals.",
         )}
       </p>
@@ -198,7 +197,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
         ))}
       </div>
       <p className="w-sb__note">{PRESETS[preset].desc[lang]}</p>
-      <div className="w-sb__lbl">{T("Cỡ thế giới", "World size")}</div>
+      <div className="w-sb__lbl">{T("Cỡ bản đồ", "World size")}</div>
       <div className="w-sb__chips" role="radiogroup">
         {WORLD_SIZES.map((n) => (
           <button key={n} type="button" role="radio" aria-checked={size === n} className={`w-sb__chip ${size === n ? "is-on" : ""}`} onClick={() => setSize(n)}>
@@ -207,7 +206,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
         ))}
       </div>
       <button type="button" className="w-sb__go w-sb__go--big" onClick={start}>
-        <Compass size={18} /> {save ? T("Thế giới mới (thay bản lưu)", "New world (replaces the save)") : T("Vào thế giới", "Enter the world")}
+        <Compass size={18} /> {save ? T("Tạo mới (thay bản lưu)", "New world (replaces the save)") : T("Vào thế giới", "Enter the world")}
       </button>
       <div className="w-sb__row">
         <button type="button" className="w-sb__chip" onClick={() => void exportFile()}>
@@ -228,10 +227,10 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
           }}
         />
       </div>
-      <textarea className="w-sb__paste" rows={2} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={T("…hoặc dán chuỗi MNW1. vào đây", "…or paste an MNW1. string here")} />
+      <textarea className="w-sb__paste" rows={2} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={T("…hoặc dán mã MNW1. vào đây", "…or paste an MNW1. string here")} />
       {paste.trim().startsWith("MNW1.") && (
         <button type="button" className="w-sb__chip" onClick={() => importText(paste)}>
-          {T("Mở thế giới đã dán", "Open the pasted world")}
+          {T("Mở từ mã đã dán", "Open the pasted world")}
         </button>
       )}
     </div>
@@ -242,7 +241,7 @@ function SetupPanel({ T, lang }: { T: Tx; lang: Lang }) {
 
 const ITEM_COL: Record<number, string> = { 2: "#ffe27a", 5: "#ff9a6a" };
 
-function MapPanel({ T, lang }: { T: Tx; lang: Lang }) {
+export function MapPanel({ T, lang }: { T: Tx; lang: Lang }) {
   const st = useSandbox((s) => s.stats)!;
   const sel = useSandbox((s) => s.sel);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -369,7 +368,7 @@ function MapPanel({ T, lang }: { T: Tx; lang: Lang }) {
       <div className="w-sb__mapwrap">
         <canvas ref={cv} width={512} height={512} className="w-sb__map" onPointerDown={pick} aria-label={T("Bản đồ: chạm vùng để khảo sát, chạm mỏ để xem", "Map: tap a region to survey, a deposit to inspect")} />
         <div className="w-sb__side">
-          {dep ? <DepCard d={dep} st={st} T={T} lang={lang} /> : sel?.kind === "region" ? <RegionCard rx={sel.rx} ry={sel.ry} st={st} T={T} /> : <p className="w-sb__note">{T("Chạm một vùng tối để gửi đội khảo sát, chạm chấm màu để xem mỏ.", "Tap a dark region to send a survey crew, tap a coloured dot to inspect a deposit.")}</p>}
+          {dep ? <DepCard d={dep} st={st} T={T} lang={lang} /> : sel?.kind === "region" ? <RegionCard rx={sel.rx} ry={sel.ry} st={st} T={T} /> : <p className="w-sb__note">{T("Chạm vùng tối để khảo sát, chạm chấm màu để xem mỏ.", "Tap a dark region to send a survey crew, tap a coloured dot to inspect a deposit.")}</p>}
           <ExpandCard st={st} T={T} />
           <p className="w-sb__legend">
             <i style={{ background: ITEM_COL[2] }} /> {T("cát", "sand")} <i style={{ background: ITEM_COL[5] }} /> {T("vỏ", "shell")} <i style={{ background: "#777" }} /> {T("cạn", "dry")} <i className="sq" /> {T("bến", "dock")} <i className="fr" /> {T("vùng xây", "build area")}
@@ -400,9 +399,9 @@ function RegionCard({ rx, ry, st, T }: { rx: number; ry: number; st: WorldStatsM
         <p>{n ? T(`Đã khảo sát · ${n} mỏ`, `Surveyed · ${n} deposit(s)`) : T("Đã khảo sát · biển trống", "Surveyed · open sea")}</p>
       ) : (
         <>
-          <p>{T(`Chưa biết gì. Đội khảo sát: ${cost} xu · ${secs} s (xa vùng xuất phát ${dist})`, `Unknown. Survey crew: ${cost} cr · ${secs} s (distance from start ${dist})`)}</p>
+          <p>{T(`Chưa khảo sát. Đội khảo sát: ${cost} xu · ${secs} s (cách vùng đầu ${dist})`, `Unknown. Survey crew: ${cost} cr · ${secs} s (distance from start ${dist})`)}</p>
           <button type="button" className="w-sb__go" disabled={busy || st.credits < cost} onClick={() => worldOp({ op: "scout", rx, ry })}>
-            <Radar size={16} /> {busy ? T("Đang khảo sát…", "Surveying…") : T("Khảo sát vùng", "Survey region")}
+            <Radar size={16} /> {busy ? T("Đang khảo sát…", "Surveying…") : T("Khảo sát", "Survey region")}
           </button>
         </>
       )}
@@ -426,7 +425,7 @@ function DepCard({ d, st, T, lang }: { d: DepView; st: WorldStatsMsg; T: Tx; lan
         <i className="w-sb__dot" style={{ background: d.dry ? "#777" : ITEM_COL[d.item] }} /> {T("Mỏ", "Deposit")} {it?.name[lang]} · ({d.x}, {d.y})
       </b>
       <p>
-        {inside ? T("Trong vùng xây", "Inside the build area") : T(`Cách vùng xây ${away} ô`, `${away} tiles outside the build area`)} · {T("máy khoan", "drills")} {d.drills} · {T("đã khai thác", "mined")} {num(d.mined, lang)}
+        {inside ? T("Trong vùng xây", "Inside the build area") : T(`Cách vùng xây ${away} ô`, `${away} tiles outside the build area`)} · {T("máy khoan", "drills")} {d.drills} · {T("đã đào", "mined")} {num(d.mined, lang)}
         {d.dry ? T(" · ĐÃ CẠN", " · EXHAUSTED") : ""}
       </p>
       <ul className="w-sb__est">
@@ -439,7 +438,7 @@ function DepCard({ d, st, T, lang }: { d: DepView; st: WorldStatsMsg; T: Tx; lan
         <li>
           {T("Tốc độ / máy khoan", "Per-drill speed")}: {e ? ci(e.rate, 1) : "?"} {T("món/phút", "items/min")}
         </li>
-        <li className="w-sb__ci">{e ? T(`${e.n} mẫu · khoảng tin cậy t 95 % (khoảng hẹp dần khi thêm mẫu)`, `${e.n} samples · 95 % t-interval (narrows as you add samples)`) : T("Chưa lấy mẫu", "Not sampled yet")}</li>
+        <li className="w-sb__ci">{e ? T(`${e.n} mẫu · khoảng tin cậy t 95 % (hẹp dần khi thêm mẫu)`, `${e.n} samples · 95 % t-interval (narrows as you add samples)`) : T("Chưa lấy mẫu", "Not sampled yet")}</li>
       </ul>
       <div className="w-sb__row">
         <button type="button" className="w-sb__go" disabled={busy || d.dry || st.credits < cost} onClick={() => worldOp({ op: "assay", dep: d.id })}>
@@ -457,7 +456,7 @@ function DepCard({ d, st, T, lang }: { d: DepView; st: WorldStatsMsg; T: Tx; lan
               useFactory.setState({ tool: "drill" });
             }}
           >
-            <LocateFixed size={15} /> {T("Tới mỏ + máy khoan", "Go + drill tool")}
+            <LocateFixed size={15} /> {T("Tới mỏ + đặt khoan", "Go + drill tool")}
           </button>
         )}
       </div>
@@ -500,24 +499,24 @@ function ExpandCard({ st, T }: { st: WorldStatsMsg; T: Tx }) {
         {btn(1, <ArrowDown size={15} />, T("Mở rộng về Nam", "Expand south"))}
         {btn(0, <ArrowRight size={15} />, T("Mở rộng về Đông", "Expand east"))}
       </div>
-      <small>{T("Mỗi lần thêm một dải chunk 32 ô (giá xu ghi trên nút).", "Each step adds one 32-tile chunk strip (credit cost on the button).")}</small>
+      <small>{T("Mỗi lần thêm một dải 32 ô (xem giá xu trên nút).", "Each step adds one 32-tile chunk strip (credit cost on the button).")}</small>
     </div>
   );
 }
 
 // ───────────── bảng hợp đồng ─────────────
 
-function BoardPanel({ T, lang }: { T: Tx; lang: Lang }) {
+export function BoardPanel({ T, lang }: { T: Tx; lang: Lang }) {
   const st = useSandbox((s) => s.stats)!;
   const open = st.active.filter((a) => a.state === "open");
   const closed = st.active.filter((a) => a.state !== "open");
   const name = (i: number) => ITEMS[i]?.name ?? { vi: "?", en: "?" };
   return (
     <div className="w-sb__panel w-fc__glass" role="dialog" aria-label={T("Hợp đồng", "Contracts")}>
-      <Head icon={<ClipboardList size={16} />} title={T("Hợp đồng trong thế giới", "World contracts")} T={T} />
+      <Head icon={<ClipboardList size={16} />} title={T("Hợp đồng", "World contracts")} T={T} />
       <p className="w-sb__note">
         {T(
-          `Tự chọn mục tiêu: chấm bằng số món THẬT bến nhận. Đã xong ${st.done} · quá hạn ${st.failed} · bậc ${st.tier + 1}/4. Mọi món tới bến còn được trả giá chuẩn.`,
+          `Tự chọn hợp đồng. Chấm theo số món THẬT tới bến. Xong ${st.done} · quá hạn ${st.failed} · bậc ${st.tier + 1}/4. Mọi món tới bến đều bán theo giá chuẩn.`,
           `Pick your own goals — graded by what the dock REALLY receives. Done ${st.done} · expired ${st.failed} · tier ${st.tier + 1}/4. Every item delivered also sells at the base price.`,
         )}
       </p>
@@ -526,9 +525,9 @@ function BoardPanel({ T, lang }: { T: Tx; lang: Lang }) {
         <ActiveRow key={a.key} a={a} st={st} T={T} lang={lang} />
       ))}
       <h5 className="w-sb__h5">
-        {T("Bảng đơn", "Offers")} <small>{T(`làm mới sau ${fmtT(st.boardEnds - st.tick)}`, `refresh in ${fmtT(st.boardEnds - st.tick)}`)}</small>
+        {T("Đơn mới", "Offers")} <small>{T(`đổi đơn sau ${fmtT(st.boardEnds - st.tick)}`, `refresh in ${fmtT(st.boardEnds - st.tick)}`)}</small>
       </h5>
-      {st.offers.length === 0 && <p className="w-sb__note">{T("Đã nhận hết đơn kỳ này.", "All offers taken this round.")}</p>}
+      {st.offers.length === 0 && <p className="w-sb__note">{T("Đã nhận hết đơn đợt này", "All offers taken this round.")}</p>}
       {st.offers.map((o: Offer) => (
         <div key={o.key} className="w-sb__offer">
           <span>
@@ -565,8 +564,8 @@ function ActiveRow({ a, st, T, lang }: { a: Active; st: WorldStatsMsg; T: Tx; la
       </div>
       <small>
         {a.kind === "qty"
-          ? T(`${a.got}/${a.n} đã giao`, `${a.got}/${a.n} delivered`)
-          : T(`cửa đo: ${a.wins.map((w) => `${w}/phút`).join(" · ") || "—"} · cửa hiện tại ${Math.round(winP * 100)} %`, `windows: ${a.wins.map((w) => `${w}/min`).join(" · ") || "—"} · current window ${Math.round(winP * 100)} %`)}{" "}
+          ? T(`Giao ${a.got}/${a.n}`, `${a.got}/${a.n} delivered`)
+          : T(`kỳ đo: ${a.wins.map((w) => `${w}/phút`).join(" · ") || "—"} · kỳ này ${Math.round(winP * 100)} %`, `windows: ${a.wins.map((w) => `${w}/min`).join(" · ") || "—"} · current window ${Math.round(winP * 100)} %`)}{" "}
         · {T("còn", "left")} {fmtT(left)} · +{a.reward}
         <button type="button" className="w-sb__x" onClick={() => worldOp({ op: "abandon", key: a.key })} aria-label={T("Huỷ hợp đồng", "Drop contract")}>
           <X size={13} />
