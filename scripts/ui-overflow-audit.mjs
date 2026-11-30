@@ -391,7 +391,7 @@ const PRESETS = {
     // màn mở đầu: bấm "Tiếp tục ở Bến B…" (true khi đã bấm)
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
-    order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "pad-quest", "pad-quest-a",
+    order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "lane-toast", "pad-quest", "pad-quest-a",
       "l22", "dock", "water", "l23", "signal", "unlock4", "l24", "barge", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
       "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "lane-q", "lane-pin", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
@@ -503,6 +503,12 @@ const PRESETS = {
       st["lane-q"] = laneQ;
       st["lane-pin"] = laneQ + ` const t = document.querySelector('.w-lane__tab.k-alert'); if (!t) return { note: 'khe tắt (không phải điện thoại ngang)' }; t.click(); ${wait(400)}
         if (!document.querySelector('.w-b1__alerts.is-lane[data-lane="on"]')) return { err: 'bấm tab Cảnh báo: cảnh báo không lên khe', note: 'lane' }; return { note: 'khe: tab Cảnh báo → cảnh báo lên khe' };`;
+      // UI lượt 5 — khe có thẻ (công cụ mới) + 2 toast dài cùng lúc: toast ở cột giữa phải đọc được (trước: ~170 px, 3 dòng ở 667)
+      st["lane-toast"] =
+        lvl(8) +
+        ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['tunnel', 'bridge'], level: F.ORDER[7] }); ${wait(300)}
+        for (const [i, t] of ['Đã cất công cụ — kéo để di chuyển bản đồ', 'Đang chấm — bố cục đang khoá. Đợi kết quả (vài giây) rồi sửa.'].entries()) F.toast(t, { key: 'lt-' + i, ms: 9000, kind: i ? 'warn' : undefined });
+        ${wait(400)}`;
       // nhiều toast chồng nhau (5 cái, có cái dài) trên màn có thẻ dự đoán
       st.toasts =
         lvl(8) +

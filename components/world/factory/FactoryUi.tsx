@@ -128,6 +128,7 @@ import "./ui/gameui.css";
 import "./ui/ui2.css";
 import "./ui/ui3.css";
 import "./ui/ui4.css";
+import "./ui/ui5.css";
 import { LaneTabs, useLaneHost, useLaneSlot } from "./ui/Lane";
 
 type Tx = (vi: string, en: string) => string;

@@ -6,17 +6,25 @@
  * cảnh báo / công cụ mới (đóng lớp trên thì lớp dưới hiện; hướng dẫn giữ cách né riêng). Máy tính: mọi lớp hiện như cũ.
  * Hình học khe đo theo khung thật mỗi lần HUD đổi cỡ → biến CSS --lane-t / --lane-h / --lane-w trên .w-fc (ui4.css dùng).
  */
-import { useEffect, useLayoutEffect, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { create } from "zustand";
 import { AlertTriangle, GraduationCap, Info, Sparkles } from "lucide-react";
 import { sfx } from "@/lib/world/sfx";
 import { safeInsets } from "./anchor";
-import { laneActive, laneAdd, laneBox, laneDrop, laneQueue, laneTabsAt, type LaneId, type LaneWant } from "./laneLogic";
+import { laneActive, laneAdd, laneBox, laneDrop, laneHintIds, laneQueue, laneTabsPlan, type LaneId, type LaneWant } from "./laneLogic";
 
 export const LANE_MQ = "(max-height: 500px)";
 export const TALL_MQ = "(orientation: portrait) and (max-width: 640px)";
 
-export const useLane = create<{ want: LaneWant; pin: LaneId | null; compact: boolean; tall: boolean; ok: boolean }>(() => ({ want: {}, pin: null, compact: false, tall: false, ok: true }));
+/** `hint`: tab chờ đang hiện nhãn lần đầu (UI lượt 5) — tab nằm hàng cuối khe, có chữ, rồi "về chỗ" cạnh hotbar */
+export const useLane = create<{ want: LaneWant; pin: LaneId | null; compact: boolean; tall: boolean; ok: boolean; hint: boolean }>(() => ({
+  want: {},
+  pin: null,
+  compact: false,
+  tall: false,
+  ok: true,
+  hint: false,
+}));
 
 /**
  * một lớp xin chỗ khi `on`. Trả `lane` (đang nằm trong khe — điện thoại ngang), `shown` (đến lượt hiện; không xếp hàng → luôn true) và
@@ -76,11 +84,24 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
       const tops = [r(".w-fc__top"), r(".w-fc > .w-fc__ms"), r(".w-fc > .w-fc__cine")].filter((b): b is NonNullable<typeof b> => !!b);
       const top = tops.length ? tops.reduce((a, b) => (b.bottom > a.bottom ? b : a)) : null;
       const hotbar = r(".w-fc__dock .w-hb");
+      // UI lượt 5: bề ngang thanh thế giới mở (cột phải) → dòng mục tiêu + toast ở dải trên chừa nó (biến trên .w-root vì toast ở ngoài .w-fc)
+      const bar = r(".w-fc__tr .w-sb__bar");
+      const trw = bar ? Math.round(bar.right - bar.left) : 0;
+      const host = el.parentElement;
+      if (host && host.dataset.trw !== String(trw)) {
+        host.dataset.trw = String(trw);
+        if (trw) host.style.setProperty("--fc-trw", `${trw}px`);
+        else host.style.removeProperty("--fc-trw");
+      }
       const box = laneBox({ W: window.innerWidth, H: window.innerHeight, left, bottomInset: Math.max(10, sa.b) + 4, top, hotbar, acts: r(".w-fc__acts") });
       const st = useLane.getState();
       const n = laneQueue(st.want, st.pin).length;
-      const tabs = laneTabsAt(n, left, hotbar);
-      const key = box ? `${box.top}|${box.height}|${box.width}|${n}|${tabs ? `${tabs.x},${tabs.y}` : "lane"}` : "x";
+      // bề ngang tab khi có nhãn: đệm 13 + biểu tượng 18 + khe 7 + chữ (đo scrollWidth của nhãn đang thu) + đệm 13 ≈ 52 + chữ
+      const full = [...el.querySelectorAll<HTMLElement>(".w-lane__tab")].slice(0, n).map((t) => 52 + (t.querySelector<HTMLElement>(".w-lane__tl")?.scrollWidth ?? 0));
+      let plan = n && full.length === n ? laneTabsPlan(full, left, hotbar, st.hint) : null;
+      // hàng cuối của khe hẹp hơn tổng nhãn → chỉ biểu tượng
+      if (plan && box && plan.at === "lane" && full.reduce((a, w) => a + w, 0) + 6 * (n - 1) > box.width) plan = { ...plan, label: false };
+      const key = box ? `${box.top}|${box.height}|${box.width}|${n}|${plan ? `${plan.at},${plan.label},${plan.x},${plan.y}` : "-"}` : "x";
       if (key === last) return;
       last = key;
       if (box) {
@@ -88,16 +109,16 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
         el.style.setProperty("--lane-h", `${box.height}px`);
         el.style.setProperty("--lane-w", `${box.width}px`);
         // tab chờ: cạnh trái hotbar nếu vừa (khe giữ nguyên chiều cao), không thì hàng dưới cùng của khe (thẻ chừa 52 px)
-        if (tabs) {
-          el.style.setProperty("--lt-x", `${tabs.x}px`);
-          el.style.setProperty("--lt-y", `${tabs.y}px`);
-        } else {
-          el.style.setProperty("--lt-x", `${left}px`);
-          el.style.setProperty("--lt-y", `${box.top + box.height - 44}px`);
-        }
+        el.style.setProperty("--lt-x", `${plan?.x ?? left}px`);
+        el.style.setProperty("--lt-y", `${plan?.at === "row" ? plan.y : box.top + box.height - 44}px`);
       }
-      if (n && box) el.dataset.lq = tabs ? "row" : "lane";
-      else delete el.dataset.lq;
+      if (plan && box) {
+        el.dataset.lq = plan.at;
+        el.dataset.lt = plan.label ? "label" : "icon";
+      } else {
+        delete el.dataset.lq;
+        delete el.dataset.lt;
+      }
       if (st.ok !== !!box) useLane.setState({ ok: !!box });
     };
     const kick = () => {
@@ -107,7 +128,7 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
     const watch = () => {
       ro.disconnect();
       ro.observe(el);
-      for (const s of [".w-fc__top", ".w-fc__dock", ".w-fc__acts"]) {
+      for (const s of [".w-fc__top", ".w-fc__dock", ".w-fc__acts", ".w-fc__tr"]) {
         const e = el.querySelector(s);
         if (e) ro.observe(e);
       }
@@ -120,7 +141,7 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
     if (top) mo.observe(top, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
     const unsub = useLane.subscribe((s, p) => {
       if (s.compact !== p.compact) last = "-";
-      if (s.compact !== p.compact || s.want !== p.want || s.pin !== p.pin) kick();
+      if (s.compact !== p.compact || s.want !== p.want || s.pin !== p.pin || s.hint !== p.hint) kick();
     });
     window.addEventListener("resize", kick);
     kick();
@@ -134,18 +155,61 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
   }, [root]);
 }
 
-const META: Record<LaneId, { icon: typeof Info; vi: string; en: string; c: string }> = {
-  info: { icon: Info, vi: "Thẻ công trình", en: "Structure card", c: "#ffd84a" },
-  alert: { icon: AlertTriangle, vi: "Cảnh báo", en: "Alerts", c: "#ffb266" },
-  unlock: { icon: Sparkles, vi: "Công cụ mới", en: "New tools", c: "#58d5e6" },
-  coach: { icon: GraduationCap, vi: "Hướng dẫn", en: "Tutorial", c: "#ffd84a" },
+/** tên đủ (aria / title) + nhãn ngắn trên tab (UI lượt 5: trước tab chỉ có biểu tượng — người chơi phải đoán) */
+const META: Record<LaneId, { icon: typeof Info; vi: string; en: string; sv: string; se: string; c: string }> = {
+  info: { icon: Info, vi: "Thẻ công trình", en: "Structure card", sv: "Công trình", se: "Building", c: "#ffd84a" },
+  alert: { icon: AlertTriangle, vi: "Cảnh báo", en: "Alerts", sv: "Cảnh báo", se: "Alerts", c: "#ffb266" },
+  unlock: { icon: Sparkles, vi: "Công cụ mới", en: "New tools", sv: "Công cụ", se: "Tools", c: "#58d5e6" },
+  coach: { icon: GraduationCap, vi: "Hướng dẫn", en: "Tutorial", sv: "Hướng dẫn", se: "Guide", c: "#ffd84a" },
 };
 
-/** tab chờ dưới khe: mỗi lớp đang chờ một ô 44 px (biểu tượng + chấm màu), bấm = đưa lên khe */
+/** các tab đã được gợi ý nhãn lần đầu (lưu trên máy; lỗi / chế độ riêng tư → coi như chưa gặp, chỉ mất lần gợi ý) */
+const SEEN_KEY = "world.factory.laneSeen.v1";
+const HINT_MS = 4500;
+function readSeen(): LaneId[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]");
+    return Array.isArray(v) ? (v.filter((x) => typeof x === "string") as LaneId[]) : [];
+  } catch {
+    return [];
+  }
+}
+function addSeen(ids: readonly LaneId[]) {
+  try {
+    const s = new Set([...readSeen(), ...ids]);
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...s]));
+  } catch {
+    /* không lưu được: lần sau gợi ý lại */
+  }
+}
+
+/**
+ * tab chờ dưới khe: mỗi lớp đang chờ một ô (biểu tượng + chấm màu + nhãn ngắn khi đủ chỗ), bấm = đưa lên khe.
+ * Lần đầu một loại tab xuất hiện trên máy: tab hiện CÓ NHÃN ở hàng cuối của khe trong 4,5 s rồi trượt về cạnh hotbar (gợi ý lần đầu).
+ */
 export function LaneTabs({ lang }: { lang: "vi" | "en" }) {
   const lane = useLane((s) => s.compact && s.ok);
   const q = useLane((s) => laneQueue(s.want, s.pin).join(" "));
-  const ids = (q ? q.split(" ") : []) as LaneId[];
+  const ids = useMemo(() => (q ? q.split(" ") : []) as LaneId[], [q]);
+  const timer = useRef(0);
+  useEffect(() => {
+    if (!lane || !ids.length) return;
+    const fresh = laneHintIds(ids, readSeen());
+    if (!fresh.length) return;
+    useLane.setState({ hint: true });
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      addSeen(fresh);
+      useLane.setState({ hint: false });
+    }, HINT_MS);
+  }, [lane, ids]);
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      useLane.setState({ hint: false });
+    },
+    [],
+  );
   if (!lane || !ids.length) return null;
   return (
     <div className="w-lane__tabs" role="group" aria-label={lang === "vi" ? "Thông tin đang chờ" : "Waiting info"} data-label-avoid>
@@ -159,13 +223,18 @@ export function LaneTabs({ lang }: { lang: "vi" | "en" }) {
             className={`w-lane__tab k-${id}`}
             style={{ "--lc": m.c, "--i": i } as CSSProperties}
             onClick={() => {
-              useLane.setState({ pin: id });
+              window.clearTimeout(timer.current);
+              addSeen(ids);
+              useLane.setState({ pin: id, hint: false });
               sfx.click();
             }}
             aria-label={`${lang === "vi" ? "Xem" : "Show"}: ${lang === "vi" ? m.vi : m.en}`}
             title={lang === "vi" ? m.vi : m.en}
           >
             <I size={18} aria-hidden />
+            <span className="w-lane__tl" aria-hidden>
+              {lang === "vi" ? m.sv : m.se}
+            </span>
             <i aria-hidden />
           </button>
         );

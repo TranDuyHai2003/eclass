@@ -67,6 +67,32 @@ export function laneTabsAt(n: number, left: number, hotbar: Box | null): { x: nu
 }
 
 /**
+ * UI lượt 5 — tab chờ CÓ NHÃN. `full[i]` = bề ngang tab i khi có nhãn ("⚠ Cảnh báo"), tab không nhãn 44 px. Thứ tự thử:
+ *  1. đang gợi ý lần đầu (`hint`) → hàng cuối của khe, CÓ nhãn (khe chừa 52 px — người chơi đọc được tab nào là gì), sau đó tab
+ *     "về chỗ" cạnh hotbar;
+ *  2. cạnh trái hotbar có nhãn nếu vừa (màn rộng, vd. 844);
+ *  3. cạnh trái hotbar chỉ biểu tượng (667: chỉ vừa 2 × 44);
+ *  4. không vừa → hàng cuối của khe, có nhãn.
+ */
+export type LaneTabsPlan = { at: "row" | "lane"; label: boolean; x: number; y: number } | null;
+export function laneTabsPlan(full: readonly number[], left: number, hotbar: Box | null, hint: boolean, gap = 6): LaneTabsPlan {
+  const n = full.length;
+  if (!n) return null;
+  const room = hotbar ? hotbar.left - 8 - left : -1;
+  const wFull = full.reduce((a, w) => a + w, 0) + gap * (n - 1);
+  const wIcon = n * 44 + gap * (n - 1);
+  const y = hotbar ? Math.round(hotbar.bottom - 44) : 0;
+  if (!hint && hotbar && room >= wFull) return { at: "row", label: true, x: Math.round(left), y };
+  if (!hint && hotbar && room >= wIcon) return { at: "row", label: false, x: Math.round(left), y };
+  return { at: "lane", label: true, x: Math.round(left), y: 0 };
+}
+
+/** tab nào chưa từng được gợi ý (nhãn lần đầu) — `seen` lưu trên máy */
+export function laneHintIds(ids: readonly LaneId[], seen: readonly LaneId[]): LaneId[] {
+  return ids.filter((id) => !seen.includes(id));
+}
+
+/**
  * Xếp các ô bánh xe chọn loại thành hàng (điện thoại): mỗi hàng ≤ bề ngang [lo, hi] được phép; tâm hàng gần cx nhất có thể nhưng KHÔNG
  * vượt [lo, hi] (trước: chỉ kẹp mép màn 8 px → ô "Kho" đè cụm thao tác 54 px ở 667). Trả toạ độ tâm từng ô theo màn (x) + số hàng
  * tính từ hàng sát hotbar (row 0).

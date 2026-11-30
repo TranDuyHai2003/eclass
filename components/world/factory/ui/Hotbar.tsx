@@ -179,9 +179,14 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
   const n = slot.tools.length;
   // bề ngang thật của từng ô (đo sau lần vẽ đầu) — UI lượt 3: hai ô "Tháp ổn định 30 xu" / "Lọc nhiễu 20 xu" từng đè nhau 54 px
   const [ws, setWs] = useState<number[] | null>(null);
+  // cao thật của ô (UI lượt 5: điện thoại ngang ô 44 px một hàng biểu tượng + chữ — trước 54 px, hàng cách 60 px cố định)
+  const [wh, setWh] = useState(54);
   useLayoutEffect(() => {
     const els = box.current?.querySelectorAll<HTMLElement>(".w-hb__wi");
-    if (els && els.length === n) setWs([...els].map((e) => e.offsetWidth));
+    if (els && els.length === n) {
+      setWs([...els].map((e) => e.offsetWidth));
+      setWh(els[0].offsetHeight || 54);
+    }
   }, [n, lang, slot]);
   // cung phía trên; bán kính nới đủ để hai ô kề nhau không chạm (dây cung ≥ bề ngang ô lớn nhất + 8 px)
   const span = n <= 2 ? 70 : n <= 3 ? 110 : 150;
@@ -191,7 +196,7 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
   const pts =
     pos?.row && ws
       ? // xếp hàng trong [lo, hi]; không vừa thì xuống thêm hàng (hàng trên cùng xa hotbar nhất) — laneLogic.wheelRows (có test)
-        wheelRows(ws, pos.bx + pos.x, pos.lo, pos.hi).map((p) => ({ dx: p.x - pos.bx - pos.x, dy: -36 - pos.up - p.row * 60 }))
+        wheelRows(ws, pos.bx + pos.x, pos.lo, pos.hi).map((p) => ({ dx: p.x - pos.bx - pos.x, dy: -(wh / 2 + 9) - pos.up - p.row * (wh + 6) }))
       : slot.tools.map((_, k) => {
           const a = ((-90 - span / 2 + (n === 1 ? span / 2 : (span * k) / (n - 1))) * Math.PI) / 180;
           return { dx: Math.cos(a) * R, dy: Math.sin(a) * R - 8 };
