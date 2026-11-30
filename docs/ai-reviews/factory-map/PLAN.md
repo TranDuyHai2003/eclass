@@ -1012,3 +1012,99 @@ GPU ms trung vị (p95) · lệnh vẽ; sim chạy, `__perf` 3 s, mỗi cặp l�
 - Môi trường: lúc làm, `node_modules/@prisma/client` và `node_modules/@aws-sdk/client-s3` của repo chính bị RỖNG (thư mục sửa lúc 11:14
   ngày 30/11, không phải nhánh này) → dev server 500. Nhánh này dùng `node_modules` phủ riêng trong worktree (junction từng gói + bản
   giải nén hai gói thiếu); repo chính cần cài lại hai gói đó.
+
+## Giai đoạn 2 — A1c mỹ thuật Endfield lượt 3 (30/11/2026)
+
+Lý do: tự đánh giá A1b "một nửa đường tới Endfield" — bốn khoảng cách theo ảnh hưởng tới khung hình: (1) bộ máy vẫn là mẫu Giai
+đoạn 1, (2) bãi cát vàng quanh sân kéo về "bãi biển đồ chơi", (3) không có kiến trúc lớn hậu cảnh, (4) đạo cụ mới chưa có biến thể.
+Theo `RESEARCH_RENDER_CODEX.md` §1 / §4.2 / §5 và `RESEARCH_PHASE1_CODEX.md` §3 (máy đọc được chức năng, cổng vào / ra rõ). Thiết kế
+gốc, không lấy hình / logo / tên Endfield. Chỉ sửa nhóm hiển thị + script Blender: `scripts/factory-models.py`, `scripts/factory-props.py`,
+`factoryLook.ts`, `dressPlan.ts`, `FactoryDress.tsx`, `factoryModels.ts` (1 chỗ), `public/world/factory/{factory_machines, factory_infra,
+factory_props}.glb + models.json`. Không đụng `lib/world/factory/*`, `FactoryUi.tsx`, `sandbox/*`, `science/*`. Test mới
+`tests/world/factoryA1c.test.ts` (6). Cả bộ `tests/world/factory*.test.ts` 184/184.
+
+### Đã làm
+1. **Bộ máy lượt 3** (`factory-models.py`, ngôn ngữ chung với cổng `hx_factory_gate`): bộ chi tiết dùng chung
+   - `base_deck` thay `plinth` ở mọi máy / hạ tầng có đế: **bệ thép tối hai tầng** (khối tối + tấm mặt thép lùi vào), **dải cảnh báo
+     vàng / đen hai bên miệng băng** (decal, ô con giữ đúng tỉ lệ nên vạch không méo — `decal_uv_sub`), **dải LED bạc hà** trên mặt
+     đứng ±Y của bệ + **vạch LED nằm trên mặt bệ** (đọc được từ camera xây nhìn xuống);
+   - `posts` (khung góc xanh ngọc ôm tấm ốp), `band` / `seam` (rãnh ghép ngang / đứng), `code_plate` (**nhãn mã máy**: tấm tối + vạch
+     kem kiểu mã vạch + mấu vàng — không dùng số để khỏi lẫn với số đầu ra 1 / 2 của máy tách), `led` / `led_v` / `led_h`;
+   - phối màu theo AIC: thân lớn chuyển sang **tấm ốp kem** có rãnh ghép, xanh ngọc lùi về **khung / gờ mái** (máy lắp, máy tách, máy
+     ghép, bộ chia, kho đệm, tay tầm xa); mái kho phát thành tấm kem + nẹp nóc / mép mái xanh ngọc + **hai ô cửa trời tối**; vòng LED
+     ở cổ phễu mỏ cát, chân thân máy ghép, vành kho đệm, chân cột tay gắp, thân đế trạm gió, mũ cột sứ; LED đứng ở chân vòm lò ép,
+     mặt trước kho phát, chân vòm miệng hầm; LED dọc dầm dốc đầu cầu và liền nhịp dọc dầm nhịp cầu; tay gắp có dải cảnh báo vùng tay
+     quét; mép vát sáng hơn (`HL` 0,16 → 0,2);
+   - **dải LED ở lá riêng `<id>_led`** (vật liệu glow → đổi màu theo trạng thái máy như đèn; cường độ không đổi theo thời gian, nhấp
+     nháy khi tắc vẫn theo `blinkK` ≤ 3 Hz). `factoryModels.extractModel`: bát diện "đèn xa" (khi LOD1 không giữ đèn) chỉ tính theo
+     đỉnh đèn trạng thái, bỏ lá `*_led` — nếu không bát diện phình theo dải LED (đầu cầu: ra ngoài ô, test bắt được).
+   - Hợp đồng giữ nguyên: tên node, pivot, `_port_*`, kênh, LOD1 một lưới, COLOR_0 vai trò, ô 1 m, nằm gọn trong ô (test GLB thật đạt).
+2. **Sân đỗ bê tông + kè khối đá thay bãi cát** (`factoryLook.shoreY` / `shoreRingGeo` / `shoreMaterial`, 0 lệnh vẽ thêm):
+   - hình vành: **sân đỗ gần phẳng** 1,0 m (dốc thoát nước 2 cm) → **mũ kè phẳng** 0,12 m → **kè dốc ~30°** cắt mặt biển đúng
+     `WATERLINE` (bọt bờ của biển khớp như cũ) → chân kè sâu;
+   - shader (nhánh `uA1c`): tấm bê tông 2 × 0,5 m (mạch cắt, đổi tông theo tấm, vết ố, vệt bánh xe nâng mờ), **vạch vàng an toàn liền**
+     trước mũ kè, mũ kè sáng có mép trước tối, **kè khối đá xếp so le** (đổi màu theo khối, mạch tối, mép trên bắt nắng), ướt + rêu sát
+     đường nước; màu theo đảo (`apron` / `revet` / `paintY` trong `ISLANDS`);
+   - cỏ ven bờ chỉ còn mọc ở khe giữa mũ kè và kè khối đá (thưa hơn).
+3. **Khối chắn sóng bốn chân** (`tetrapod`, 85 / 42 tam giác; `dressPlan.planArmor`): hai hàng so le quanh đường nước, gom cụm có khoảng
+   trống, bờ Nam thưa hơn; tránh cửa eo và cụm đá A1. Một lệnh vẽ instancing.
+4. **Kiến trúc lớn hậu cảnh** (`dressPlan.planSkyline`, mẫu Blender trên trụ bê tông nổi): `warehouseHall` (nhà xưởng cảng: tường ốp tấm
+   mạch dọc, cột khung xanh ngọc, mái thép tối có giếng trời, cửa cuốn + dải cảnh báo, dải cửa sổ, quạt hút, biển mã lớn — 1 642 / 410),
+   `gantryCraneXL` (cẩu giàn bờ: chân xanh ngọc, cần hộp kem có LED, khung chữ A + dây giằng, buồng máy, xe con + cabin — 1 254 / 495),
+   `siloCluster` (4 si-lô kem đai xanh ngọc, hành lang băng tải + nhà tháp đầu — 1 668 / 414), `coolingTower` (hyperboloid bê tông hai
+   đai — 730 / 244), `centralTower` (tháp điều phối, mốc chân trời — 792 / 348). Chỉ phía Bắc (xa máy quay — ở góc 56° không bao giờ
+   che sân), mép gần nhất cách lưới ≥ 6 m; Eo Bậc Đá đặt gương + thêm tháp làm mát. Lô riêng, **không đổ / nhận bóng**, LOD1 sớm hơn
+   (34 m), điện thoại luôn LOD1.
+5. **Biến thể đạo cụ**: `containerStackB` (hai container chồng thẳng + một container cam nằm cạnh), `powerCabinetB` (trạm biến áp nhỏ: cánh
+   tản nhiệt, ba sứ xuyên, rào chắn vàng). THÊM (không thay) trên bản đồ vừa / lớn; `box20` tách ra dùng chung.
+6. **Móc so sánh**: `__factoryDress.setState({ a1c: false })` trả lại bãi cát A1b, ẩn khối chắn sóng / hậu cảnh / biến thể (mẫu máy
+   không đổi được bằng móc — so máy bằng ảnh trước / sau và cận cảnh Blender).
+
+### Đo (Chrome headless, Iris Xe, `__perf` 3 s, sim chạy). GPU ms trung vị (p95) · lệnh vẽ · tam giác
+"Trước" = đầu phiên, GLB + cảnh A1b (đo nối tiếp). "A1c tắt / bật" = cùng phiên, GLB lượt 3, móc `a1c`.
+
+| Khung | Bậc | Trước (A1b) | A1c tắt (máy mới) | A1c bật |
+|---|---|---|---|---|
+| Màn 3 | mid 1280×720 | 9,1 (11,8) · 66 · 43 k | 10,3 (11,6) · 66 · 45 k | 10,1 (11,1) · 73 · 57 k |
+| Màn 8 gần | mid | 9,1 (9,9) · 59 · 61 k | 9,9 (10,8) · 58 · 60 k | 10,2 (11,3) · 63 · 73 k |
+| Màn 10 | mid | 9,0 (10,7) · 74 · 60 k | 10,1 (11,7) · 74 · 59 k | 10,8 (11,8) · 83 · 77 k |
+| Màn 12 | mid | 9,1 (10,6) · 76 · 67 k | 11,1 (12,3) · 76 · 67 k | 10,4 (12,5) · 84 · 88 k |
+| Màn 12 gần | mid | 9,3 (13,2) · 66 · 59 k | 9,7 (11,5) · 66 · 60 k | 10,6 (11,9) · 71 · 75 k |
+| Thử tải | mid | 9,3 (13,8) · 52 · 362 k | 10,0 (10,8) · 52 · 366 k | 10,5 (13,9) · 60 · 386 k |
+| Màn 3 | high (DPR 1,5) | 13,5 (16,6) · 67 | 12,9 (14,6) · 67 | 12,9 (14,6) · 75 |
+| Màn 12 | high | 13,9 (16,8) · 76 | 13,8 (15,7) · 77 | 13,6 (15,3) · 85 |
+| Thử tải | high | 16,0 (18,7) · 53 | 11,5 (12,5) · 53 | 11,7 (12,5) · 61 |
+| Màn 3 | low 390×844 DPR 2 | 2,2 (2,6) · 37 · 29 k | 3,5 (3,6) · 37 · 30 k | 3,6 (3,9) · 39 · 35 k |
+| Màn 12 | low | 2,7 (4,0) · 36 · 46 k | 4,0 (4,1) · 36 · 46 k | 4,1 (4,3) · 39 · 55 k |
+
+- Đo nối tiếp dao động ±1–2 ms p95 giữa hai lần cùng biến thể (máy có tiến trình của nhánh khác; cột "Trước" đo ở đầu phiên lúc máy
+  nhẹ hơn — chênh "Trước" ↔ "A1c tắt" ở điện thoại / mid phần lớn là tải nền, không phải mẫu máy: tam giác chỉ +1…+2 k). **A/B xen kẽ 3
+  lần** (trung vị, A1c tắt → bật): thử tải 10,0 (10,9) → 9,8 (10,8); màn 12 9,1 (10,8) → 9,7 (10,9); màn 10 9,4 (10,4) → 10,1 (11,4) ms.
+  Ngân sách mid p95 ≤ 12 ms — đạt khi xen kẽ (≤ 11,4); hai lần đo nối tiếp chạm 12,5 (màn 12) / 13,9 (thử tải) trong cùng dải nhiễu
+  với "trước" (13,8). Lệnh vẽ ≤ 85 (≤ 150); điện thoại ≤ 39 (≤ 80), GPU ~4 ms.
+- Chi phí: tam giác LOD0 bộ máy 16 647 → 18 509 (+11 %), LOD1 4 370 → 4 420; hậu cảnh + khối chắn sóng +12…+21 k tam giác / khung,
+  +5…+9 lệnh vẽ (mỗi loại một lô). Shader vành: vài phép tính / điểm ảnh, không texture.
+- File (meshopt `--lit`): `factory_machines.glb` 431 → 495 KiB, `factory_infra.glb` 256 → 273 KiB, `factory_props.glb` 504 → 780 KiB.
+- Giảm chuyển động / chớp: không thêm gì chuyển động; LED cường độ cố định, đổi màu theo trạng thái như đèn (nhấp nháy khi tắc ≤ 3 Hz).
+
+Ảnh (trái trước / phải sau, cùng khung): `shots/a1c-desk-{lv3,lv8n,lv10,lv12,lv12n,lv10hut,stress}.jpg` (mid), cận cảnh trong game
+`shots/a1c-desk-{lv3c,lv8c,lv10c,stressc}.jpg`, nhìn xa về phía Bắc (trái = móc `a1c: false`) `shots/a1c-desk-{lv3far,lv10far}.jpg`,
+`shots/a1c-high-{lv3,lv12n,stress,lv3c}.jpg`, `shots/a1c-phone-{lv3,lv12}.jpg`; **cận cảnh từng mẫu** (Blender, cùng camera — trái
+lượt 2 / phải lượt 3) `shots/a1c-closeup-{machines,infra}.jpg`; tờ mẫu lượt 3 `shots/p1-models3-{lod0,lod1,30m}.jpg`; đạo cụ mới
+`shots/a1c-props-blender.jpg`.
+
+### Tự đánh giá / còn lại
+- ✓ Mảng lớn nhất quanh sân không còn "bãi biển": sân đỗ bê tông + vạch vàng + mũ kè + kè khối đá + khối chắn sóng đọc như bến cảng
+  công nghiệp; nhìn xa có chiều sâu (nhà xưởng, cẩu giàn, si-lô, tháp làm mát, tháp điều phối).
+- ~ Bộ máy: ở cận cảnh đã có bệ tối hai tầng, LED, dải cảnh báo, khung xanh ngọc, nhãn mã; ở camera xây mặc định (máy ~25–40 px) khác
+  biệt còn nhỏ — chủ yếu đọc được vạch LED trạng thái quanh bệ + dải cảnh báo miệng băng. Silhouette vẫn là mẫu Giai đoạn 1; muốn
+  "ra chất AIC" ở tầm xa cần làm lại khối lớn (mái phẳng sáng + hộp máy tối lộ cơ cấu, tỉ lệ kem / tối / màu nhấn rõ hơn) — chưa làm.
+- ~ Hậu cảnh: đúng vai trò chiều sâu nhưng trụ bê tông nổi trên mặt biển chưa có bọt / vệt ướt quanh chân (biển chỉ tính bọt theo mép
+  lưới) và chưa có sương xa riêng — nhìn hơi "đồ chơi đặt trên nước"; ở khung xây mặc định chỉ thấy phần đáy ở mép trên màn hình.
+- ✗ Góc bo của vành: toạ độ dọc cạnh đổi trục ở đường chéo → mạch tấm bê tông / khối đá gãy ở 4 góc (mốc ven bờ che phần lớn).
+- ✗ Chưa đo điện thoại thật; chưa chạy `npm run test:e2e`. File public/world cần tải CDN + cập nhật dấu `lib/world/assetVersions.json`:
+  `factory/factory_machines.glb`, `factory/factory_infra.glb`, `factory/factory_props.glb`, `factory/models.json`.
+
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --render` rồi
+`blender -b --factory-startup -P scripts/factory-props.py -- --root <repo> --export` (props GỘP vào models.json → chạy sau), nén
+`node scripts/glb-meshopt.mjs public/world/factory/<file>.glb --lit` cho ba GLB.

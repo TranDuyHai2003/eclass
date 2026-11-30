@@ -17,16 +17,18 @@ import { useWorld } from "../store";
 import { toonVC } from "./factoryGeo";
 import { ISLANDS, lookU, type IslandId } from "./factoryLook";
 import { FACTORY_DIR, applyIsland, extractModel, factoryModels, loadFactoryModels, modelDepthMaterial, modelMaterial, modelU, type FactoryModel, type Manifest } from "./factoryModels";
-import { columnGeo, columnMaterial, kerbGeo, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
+import { A1C_PROPS, columnGeo, columnMaterial, kerbGeo, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
 import { live, useFactory } from "./factoryState";
 
 /** đạo cụ GLB đã sẵn sàng (Island ẩn cây thủ tục cũ khi có cây mẫu) */
-export const useDressReady = create<{ props: boolean; off: boolean; legacy: boolean; a1b: boolean; landmarks: boolean }>(() => ({
+export const useDressReady = create<{ props: boolean; off: boolean; legacy: boolean; a1b: boolean; a1c: boolean; landmarks: boolean }>(() => ({
   props: false,
   off: false,
   legacy: false,
   /** A1b (sàn AIC, gờ + LED mép sân, khung cảnh công nghiệp, mốc ven bờ Blender, AO rẻ) — false = khung hình A1 để so sánh */
   a1b: true,
+  /** A1c (sân đỗ bê tông + kè khối đá thay bãi cát, khối chắn sóng, kiến trúc hậu cảnh, biến thể đạo cụ) — false = khung hình A1b */
+  a1c: true,
   /** đạo cụ GLB có đủ mốc ven bờ (hải đăng / tháp nước / giàn ăng-ten / phao) → FactoryScene bỏ khối thủ tục cũ */
   landmarks: false,
 }));
@@ -155,13 +157,19 @@ export function FactoryDress({ island }: { island: IslandId }) {
   });
 
   const a1b = useDressReady((s) => s.a1b);
+  const a1c = useDressReady((s) => s.a1c);
   const propList = useMemo(() => {
-    const all = plan.props.concat(plan.blockProps, plan.rails, plan.landmarks);
-    return a1b ? all : all.filter((p) => !A1B_PROPS.has(p.id));
-  }, [plan, a1b]);
+    const all = plan.props.concat(plan.blockProps, plan.rails, plan.landmarks, a1c ? plan.armor : []);
+    return all.filter((p) => (a1b || !A1B_PROPS.has(p.id)) && (a1c || !A1C_PROPS.has(p.id)));
+  }, [plan, a1b, a1c]);
+  // A1c: kiến trúc hậu cảnh — lô riêng, không đổ / nhận bóng (xa vùng shadow map), luôn LOD theo khoảng cách như đạo cụ
+  const skyList = useMemo(() => (a1c ? plan.skyline : []), [plan, a1c]);
   useEffect(() => {
     lookU.uDeck.value = a1b ? 1 : 0;
   }, [a1b]);
+  useEffect(() => {
+    lookU.uA1c.value = a1c ? 1 : 0;
+  }, [a1c]);
   // mẫu máy (kè) + đạo cụ
   const [models, setModels] = useState<Record<string, FactoryModel> | null>(factoryModels.set?.fams ?? null);
   const [props, setProps] = useState<Record<string, FactoryModel> | null>(null);
@@ -201,6 +209,7 @@ export function FactoryDress({ island }: { island: IslandId }) {
       <Wet plan={plan} />
       {a1b && <Kerbs plan={plan} />}
       {props && <Props list={propList} props={props} shadows={shadows} />}
+      {props && skyList.length > 0 && <Props list={skyList} props={props} shadows={false} far={quality === "low" ? 0 : SKY_FAR} name="perf:dress-sky" />}
     </group>
   );
 }
@@ -323,9 +332,11 @@ function Kerbs({ plan }: { plan: DressPlan }) {
 // ───────────── đạo cụ GLB ─────────────
 
 const FAR_DIST = 52;
+/** A1c: kiến trúc hậu cảnh đổi LOD1 sớm hơn (luôn ở xa sân); điện thoại (low) luôn LOD1 */
+const SKY_FAR = 34;
 const LAMP = new THREE.Color(1.25, 0.86, 0.5);
 
-function Props({ list, props, shadows }: { list: PropPlace[]; props: Record<string, FactoryModel>; shadows: boolean }) {
+function Props({ list, props, shadows, far: farDist = FAR_DIST, name = "perf:dress-props" }: { list: PropPlace[]; props: Record<string, FactoryModel>; shadows: boolean; far?: number; name?: string }) {
   const camera = useThree((s) => s.camera);
   const sets = useMemo(() => {
     const by = new Map<string, PropPlace[]>();
@@ -376,7 +387,7 @@ function Props({ list, props, shadows }: { list: PropPlace[]; props: Record<stri
   );
   const far = useRef(false);
   useFrame(() => {
-    const f = camera.position.length() > (far.current ? FAR_DIST - 4 : FAR_DIST);
+    const f = camera.position.length() > (far.current ? farDist - 4 : farDist);
     if (f === far.current) return;
     far.current = f;
     for (const s of sets) {
@@ -385,7 +396,7 @@ function Props({ list, props, shadows }: { list: PropPlace[]; props: Record<stri
     }
   });
   return (
-    <group name="perf:dress-props">
+    <group name={name}>
       {sets.map((s, i) => (
         <group key={i}>
           <primitive object={s.near} visible={!far.current} />
