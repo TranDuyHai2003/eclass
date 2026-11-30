@@ -173,7 +173,8 @@ export function setA1bLook(on: boolean) {
 }
 
 /** đảo của màn (levels2: "binhluu" / "bacda") → id look */
-export const islandOf = (spec: object | undefined): IslandId => (spec && "island" in spec && spec.island === "bacda" ? "eoBacDa" : "binhLuu");
+/** đảo → bộ nhìn: Cao nguyên Gốm + Bãi Dấu Tích (đá, bậc) mượn Eo Bậc Đá; Đầm Vọng Triều (đầm nước) mượn Bến Bình Lưu — bộ nhìn riêng chờ đợt mỹ thuật */
+export const islandOf = (spec: object | undefined): IslandId => (spec && "island" in spec && (spec.island === "bacda" || spec.island === "caonguyen" || spec.island === "dautich") ? "eoBacDa" : "binhLuu");
 
 // ───────────── uniform dùng chung ─────────────
 

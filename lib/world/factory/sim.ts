@@ -35,6 +35,7 @@ import {
   TKEY,
   ITEM_COUNT,
   ITEM_COUNT_V1,
+  ITEM_COUNT_V2,
   KIND,
   KINDS_V1,
   OUT_CAP,
@@ -46,6 +47,11 @@ import {
   TER,
   isBeltLike,
   isPairKind,
+  isFluidCell,
+  isFluidItem,
+  isFluidKind,
+  isRs3Kind,
+  outCapOf,
   opposite,
   sourceGap,
   type Dir,
@@ -56,6 +62,7 @@ import { insPickCell, insDropCell, runInserter, tryPushToInserter, insReady } fr
 import { updatePower } from "./power";
 import { checkPair, pairCells } from "./crossing";
 import { entPorts, type PortInfo } from "./ports";
+import { Rs3, fluidPut, fluidRemoved, fluidRoom, fluidTake, rebuildFluid, rs3Hash, rs3Load, rs3Snap, rs3Tick, type Rs3Snap, type Tide } from "./rs3";
 import { PAGE_MARGIN, PageDir, flatTerrain, type PagedOptions, type TerrainBlock, type TerrainSource } from "./paged";
 
 /**
@@ -131,7 +138,20 @@ export type ToolKey =
   | "tunnel"
   | "bridge"
   | "pole"
-  | "gen";
+  | "gen"
+  // ── bộ luật 3 ──
+  | "pipe"
+  | "pump"
+  | "tank"
+  | "valve"
+  | "sensor"
+  | "gate"
+  | "kiln"
+  | "dryAir"
+  | "dryHot"
+  | "burner"
+  | "recycle";
+const MACHINE_KEYS: ToolKey[] = ["press", "assemble", "seal", "crack", "kiln", "dryAir", "dryHot", "burner", "recycle"];
 export function toolKey(kind: number, p0: number): ToolKey {
   switch (kind) {
     case KIND.BELT:
@@ -139,9 +159,21 @@ export function toolKey(kind: number, p0: number): ToolKey {
     case KIND.SPLIT:
       return "split";
     case KIND.MACHINE:
-      return p0 === 1 ? "assemble" : p0 === 2 ? "seal" : p0 === 3 ? "crack" : "press";
+      return MACHINE_KEYS[p0] ?? "press";
     case KIND.CHEST:
       return "chest";
+    case KIND.PIPE:
+      return "pipe";
+    case KIND.PUMP:
+      return "pump";
+    case KIND.TANK:
+      return "tank";
+    case KIND.VALVE:
+      return "valve";
+    case KIND.SENSOR:
+      return "sensor";
+    case KIND.GATE:
+      return "gate";
     case KIND.SOURCE:
       return "source";
     case KIND.INSERTER:
@@ -184,6 +216,13 @@ export interface SimOptions {
    * xây). Địa hình = `terrain` (hàm của toạ độ) + lệnh sửa địa hình đã ghi. Hành vi + băm (trừ phần địa hình) y hệt lưới đặc.
    */
   paged?: PagedOptions;
+  /**
+   * BỘ LUẬT 3 (cờ trên bộ luật 2 — Giai đoạn 2 · B3, rs3.ts): ống / bơm / bể / van, cửa lấy nước theo triều, máy mẻ / nhiệt / lưu chất,
+   * mạch logic. Tắt (mặc định) = bộ luật 2 nguyên vẹn (băm, ảnh chụp, fixture vàng không đổi); loại / công thức rs3 bị từ chối "ruleset".
+   */
+  rs3?: boolean;
+  /** bộ luật 3: lịch triều (cửa lấy nước) */
+  tide?: Tide;
 }
 
 /**
@@ -240,6 +279,8 @@ export interface Snapshot {
   flow?: [number, number, number, number];
   /** phần mở rộng khoa học (SimExt.snap) — chỉ có khi đã gắn */
   sci?: unknown;
+  /** bộ luật 3: lưu chất, lò, mạch logic, triều (chỉ có khi cờ rs3) */
+  rs3?: Rs3Snap;
   /**
    * lưới theo trang (B2): land / height / tflags / ramp để trống; địa hình = nguồn của bên gọi + `terr` (lệnh sửa địa hình đã ghi:
    * [ô logic, land | cao độ << 8 | cờ << 16 | dốc << 24]…, ô tăng dần). Không mang danh sách trang (trang là bộ đệm).
@@ -402,6 +443,10 @@ export class FactorySim {
   readonly N: number;
   readonly noSleep: boolean;
   readonly ruleset: 1 | 2;
+  /** bộ luật 3 (cờ trên bộ luật 2) — `x3` khác null */
+  readonly rs3: boolean;
+  /** trạng thái bộ luật 3 (lưu chất, lò, logic) — null ở bộ luật 1 / 2 */
+  x3: Rs3 | null = null;
   readonly trace: boolean;
   readonly checkTopo: boolean;
   gridPower: boolean;
@@ -629,6 +674,11 @@ export class FactorySim {
     this.N = N;
     this.noSleep = !!opts.noSleep;
     this.ruleset = opts.ruleset ?? 1;
+    this.rs3 = this.ruleset === 2 && !!opts.rs3;
+    if (this.rs3) {
+      this.x3 = new Rs3();
+      if (opts.tide) this.x3.tide = { period: opts.tide.period, levels: [...opts.tide.levels] };
+    }
     this.trace = this.ruleset === 2 && !!opts.trace;
     this.gridPower = this.ruleset === 2 && !!opts.gridPower;
     this.checkTopo = !!opts.checkTopo;
@@ -1085,6 +1135,8 @@ export class FactorySim {
       const k = this.kind[e];
       if (k === KIND.INSERTER) return this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       if (k === KIND.SPLIT) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+      // bộ luật 3: phép của cổng, đại lượng / ngưỡng cảm biến, ngưỡng van tràn
+      if (this.rs3 && (k === KIND.GATE || k === KIND.SENSOR || k === KIND.VALVE)) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       return this.fail("param");
     }
     if (cmd.k === "rotate") {
@@ -1112,6 +1164,7 @@ export class FactorySim {
     }
     // place
     if (this.ruleset === 1 && !KINDS_V1.includes(cmd.kind)) return this.fail("ruleset");
+    if (!this.rs3 && isRs3Kind(cmd.kind)) return this.fail("ruleset");
     if (this.ruleset === 2 && isPairKind(cmd.kind)) return this.fail("pair");
     if (!this.land[ci]) return this.fail("water");
     if (this.ruleset === 2 && this.tflags[ci] & TER.SLOT && cmd.kind !== KIND.INSERTER) return this.fail("slot");
@@ -1147,7 +1200,7 @@ export class FactorySim {
       case KIND.BELT:
         return p0 === 0 || p0 === 1;
       case KIND.MACHINE:
-        return !!RECIPES[p0];
+        return !!RECIPES[p0] && (this.rs3 || !RECIPES[p0].rs3);
       case KIND.INSERTER:
         return p0 >= 0 && p0 <= 2 && p1 >= 0 && p1 < ITEM_COUNT;
       case KIND.SPLIT:
@@ -1156,12 +1209,26 @@ export class FactorySim {
         if (p0 === SPLIT_MODE.FILTER) return (p1 & 3) <= 2 && p1 >> 2 > 0 && p1 >> 2 < ITEM_COUNT;
         return false;
       case KIND.SOURCE:
+        return (p2 === 0 || !!this.scheds[p2 - 1]) && !isFluidItem(p0);
       case KIND.SINK:
+        // bến lưu chất (bộ luật 3): p2 = nhu cầu / tick (0 = hút hết) thay cho lịch vé
+        if (isFluidItem(p0)) return this.rs3 && p2 >= 0 && p2 <= 100000;
         return p2 === 0 || !!this.scheds[p2 - 1];
       case KIND.CHEST:
         return p0 >= 0;
       case KIND.GEN:
         return p0 >= 0;
+      case KIND.PIPE:
+      case KIND.PUMP:
+        return p0 === 0;
+      case KIND.TANK:
+        return p0 > 0 && p0 <= 1000000;
+      case KIND.VALVE:
+        return p1 >= 0 && p1 <= 100;
+      case KIND.SENSOR:
+        return p0 >= 0 && p0 <= 4 && p1 >= 0 && p1 <= 1000000;
+      case KIND.GATE:
+        return p0 >= 0 && p0 <= 5 && p1 >= 0 && p1 <= 1000;
     }
     return true;
   }
@@ -1272,7 +1339,7 @@ export class FactorySim {
   layoutProbe(): FactorySim {
     if (this.pg) {
       // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
-      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
       p.terr = new Map(this.terr);
       p.tick = this.tick;
       if (this.scheds.length) p.setSchedules(this.scheds);
@@ -1283,7 +1350,7 @@ export class FactorySim {
       p.free = [...this.free];
       return p;
     }
-    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower });
+    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3 });
     p.land.set(this.land);
     p.height.set(this.height);
     p.tflags.set(this.tflags);
@@ -1308,6 +1375,7 @@ export class FactorySim {
   }
 
   private ensureEnt(n: number) {
+    this.x3?.ensure(n);
     if (this.kind.length >= n) return;
     this.kind = grow(this.kind, n);
     this.dir = grow(this.dir, n);
@@ -1390,6 +1458,20 @@ export class FactorySim {
       this.chest.set(e, { item: new Uint8Array(cap), born: new Int32Array(this.trace ? cap : 0), head: 0, n: 0 });
     }
     if (kind === KIND.SINK && this.trace) this.lat.set(e, new Int32Array(LAT_MAX + 1));
+    if (this.x3) {
+      const x = this.x3;
+      x.lastEnd[e] = -1;
+      x.fv[e] = 0;
+      x.ft[e] = 0;
+      x.lv[e] = 0;
+      x.ls[e] = 0;
+      x.ctl[e] = -1;
+      x.moved[e] = 0;
+      x.movedSum[e] = 0;
+      x.carT[e] = 0;
+      x.carP[e] = 0;
+      if (isFluidKind(kind)) x.dirty = true;
+    }
     if (kind === KIND.SOURCE && !(this.ruleset === 2 && p2 > 0)) {
       this.finish[e] = this.tick + 1;
       this.timers.push((this.tick + 1) * TKEY + e);
@@ -1405,7 +1487,7 @@ export class FactorySim {
   reschedule(e: number) {
     const k = this.kind[e];
     const sc = this.p2[e] - 1;
-    if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK)) return;
+    if (sc < 0 || (k !== KIND.SOURCE && k !== KIND.SINK) || (k === KIND.SINK && isFluidItem(this.p0[e]))) return;
     const t = this.nextEvent(sc, this.tick + 1);
     this.finish[e] = t;
     if (t >= 0) this.timers.push(t * TKEY + e);
@@ -1429,6 +1511,14 @@ export class FactorySim {
     if (k === KIND.CHEST) this.lost += this.chest.get(e)?.n ?? 0;
     if (isPairKind(k) && this.p0[e] === 0) this.markPairSpan(e, false);
     if (k === KIND.POLE || k === KIND.GEN || k === KIND.MACHINE) this.powDirty = true;
+    if (this.x3) {
+      if (isFluidCell(k)) fluidRemoved(this, e);
+      if (isFluidKind(k)) this.x3.dirty = true;
+      this.x3.waitF.delete(e);
+      this.x3.ctl[e] = -1;
+      this.x3.lv[e] = 0;
+      this.x3.ls[e] = 0;
+    }
     this.chest.delete(e);
     this.lat.delete(e);
     this.kind[e] = KIND.EMPTY;
@@ -1590,6 +1680,7 @@ export class FactorySim {
     }
     if (this.topoDirty) rebuildTopo(this);
     if (this.powDirty) updatePower(this);
+    if (this.x3?.dirty) rebuildFluid(this);
     if (this.noSleep) this.wakeAll();
     // hẹn giờ tới hạn
     while (this.timers.peek() < (this.tick + 1) * TKEY) {
@@ -1639,6 +1730,8 @@ export class FactorySim {
     this.phase = 0;
     this.curE = -1;
     this.curK = -1;
+    // bộ luật 3: logic → lưu chất → bến lưu chất → đánh thức máy chờ lưu chất (rs3.ts)
+    if (this.x3) rs3Tick(this);
     if (this.ext) this.ext.afterTick(this);
   }
 
@@ -1650,6 +1743,7 @@ export class FactorySim {
   ensureTopo() {
     if (this.topoDirty) rebuildTopo(this);
     if (this.powDirty) updatePower(this, false, this.tick + 1);
+    if (this.x3?.dirty) rebuildFluid(this);
   }
 
   // ───────────── thực thể ─────────────
@@ -1776,6 +1870,10 @@ export class FactorySim {
         this.crafts[e]++;
         this.nProduced += r.outN + (r.out2 ? (r.out2N ?? 1) : 0);
         if (this.trace) this.mbCraftDone(e, r.outN, r.out2 ? (r.out2N ?? 1) : 0);
+        if (this.x3) {
+          this.x3.lastEnd[e] = this.tick;
+          if (r.fout) fluidPut(this, e, r);
+        }
         this.notifyPick(c);
       } else {
         // (không xảy ra: hẹn đúng hạn) — hẹn lại theo tỷ lệ hiện tại
@@ -1788,7 +1886,8 @@ export class FactorySim {
       const t = this.outCell(c, d);
       if (t >= 0 && this.offer(t, d, r.out, this.trace ? this.mBorn[e * MB + 8] : 0, d * 2)) {
         this.outN[e]--;
-        if (this.trace) this.mbShift(e, 8, 1, this.outN[e] + 1);
+        // hàng tick xuất phát của thành phẩm có 2 ô: mẻ lớn (lò nung, bộ luật 3) kẹp lại — bộ luật 2 luôn ≤ 2 (không đổi)
+        if (this.trace) this.mbShift(e, 8, 1, Math.min(2, this.outN[e] + 1));
         if (this.outN[e] > 0) this.stayEnt(e);
       } else this.wait(t, e);
     }
@@ -1797,19 +1896,27 @@ export class FactorySim {
       const t = this.outCell(c, d2);
       if (t >= 0 && this.offer(t, d2, r.out2, this.trace ? this.mBorn[e * MB + 10] : 0, d2 * 2)) {
         this.outB[e]--;
-        if (this.trace) this.mbShift(e, 10, 1, this.outB[e] + 1);
+        if (this.trace) this.mbShift(e, 10, 1, Math.min(2, this.outB[e] + 1));
         if (this.outB[e] > 0) this.stayEnt(e);
       } else this.wait(t, e);
     }
-    if (this.finish[e] === -1 && this.outN[e] + r.outN <= OUT_CAP && (!r.out2 || this.outB[e] + (r.out2N ?? 1) <= OUT_CAP)) {
+    if (this.finish[e] === -1 && this.outN[e] + r.outN <= outCapOf(r) && (!r.out2 || this.outB[e] + (r.out2N ?? 1) <= OUT_CAP)) {
       const a = r.inputs[0];
       const b = r.inputs[1];
-      if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1])) {
+      // lò mẻ (bộ luật 3): nguội (chưa chạy / rảnh quá `cool` tick) → làm nóng lại: thêm `preheat` tick + `preheatFin` lưu chất
+      let cold = false;
+      if (r.preheat && this.x3) {
+        const le = this.x3.lastEnd[e];
+        cold = le < 0 || this.tick - le > (r.cool ?? 0);
+      }
+      // bộ luật 3: lưu chất vào (fin) trừ nguyên tử CÙNG lúc với nguyên liệu — kiểm sau cùng (chỉ trừ khi món đã đủ)
+      if (a && this.bufA[e] >= a[1] && (!b || this.bufB[e] >= b[1]) && (!r.fout || fluidRoom(this, e, r)) && (!r.fin || fluidTake(this, e, r, cold ? (r.preheatFin ?? 0) : 0))) {
         if (this.trace) this.mbStart(e, a[1], b ? b[1] : 0);
         this.bufA[e] -= a[1];
         if (b) this.bufB[e] -= b[1];
         this.nConsumed += a[1] + (b ? b[1] : 0);
-        this.wRem[e] = r.ticks * POWER_Q;
+        const tk = r.ticks + (cold ? (r.preheat ?? 0) : 0);
+        this.wRem[e] = tk * POWER_Q;
         this.wLast[e] = this.tick;
         const s = this.wRate[e];
         this.finish[e] = s > 0 ? this.tick + Math.ceil(this.wRem[e] / s) : -2;
@@ -1823,7 +1930,7 @@ export class FactorySim {
   machineReason(e: number, r = RECIPES[this.p0[e]]): number {
     if (!r) return REASON.STARVED;
     if (this.finish[e] !== -1) return this.wRate[e] > 0 ? REASON.WORK : REASON.NOPOWER;
-    if (this.outN[e] + r.outN > OUT_CAP || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP)) return REASON.OUTFULL;
+    if (this.outN[e] + r.outN > outCapOf(r) || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP)) return REASON.OUTFULL;
     return REASON.STARVED;
   }
   /** đổi lý do (bộ đếm theo sự kiện: cộng dồn số tick của lý do cũ) */
@@ -1888,6 +1995,12 @@ export class FactorySim {
   private runSplit2(e: number) {
     const item = this.held[e];
     if (!item) return;
+    // bộ luật 3: bộ chia có mạch logic trỏ vào = GHI ĐƯỜNG — tín hiệu 1 → chỉ ngả trái, 0 → chỉ ngả phải
+    if (this.x3 && this.x3.ctl[e] >= 0) {
+      const o = this.x3.ctl[e] ? 0 : 2;
+      if (this.splitTry(e, o, item)) return this.splitDone(e);
+      return this.wait(this.outCell(this.cellOf(e), (this.dir[e] + 3 + o) & 3), e);
+    }
     const mode = this.p0[e];
     if (mode === SPLIT_MODE.RR) {
       for (let k = 0; k < 3; k++) {
@@ -2312,7 +2425,7 @@ export class FactorySim {
         return [this.wRate[e] > 0 ? ST.WORK : ST.BLOCKED, Math.max(0, Math.min(1, 1 - rem / total))];
       }
       if (this.finish[e] >= 0) return [ST.WORK, r ? 1 - (this.finish[e] - this.tick) / r.ticks : 0];
-      if (r && (this.outN[e] + r.outN > OUT_CAP || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP))) return [ST.BLOCKED, 1];
+      if (r && (this.outN[e] + r.outN > outCapOf(r) || (r.out2 && this.outB[e] + (r.out2N ?? 1) > OUT_CAP))) return [ST.BLOCKED, 1];
       return [ST.IDLE, 0];
     }
     if (k === KIND.SOURCE) {
@@ -2413,7 +2526,7 @@ export class FactorySim {
       mix(this.rr[e]);
       mix(this.held[e]);
       mix(this.crafts[e]);
-      for (let i = 0; i < (rs2 ? ITEM_COUNT : ITEM_COUNT_V1); i++) mix(this.got[e * ITEM_COUNT + i]);
+      for (let i = 0; i < (rs2 ? (this.rs3 ? ITEM_COUNT : ITEM_COUNT_V2) : ITEM_COUNT_V1); i++) mix(this.got[e * ITEM_COUNT + i]);
       const q = this.chest.get(e);
       if (q) {
         mix(q.n);
@@ -2470,6 +2583,7 @@ export class FactorySim {
       mix(Math.floor(this.energyAcc / 4294967296));
       mix(this.script.length - this.scriptAt);
     }
+    if (this.x3) rs3Hash(this, mix);
     if (this.ext) mix(this.ext.hash());
     return h >>> 0;
   }
@@ -2495,7 +2609,8 @@ export class FactorySim {
   snapshot(): Snapshot {
     if (this.topoDirty) rebuildTopo(this);
     const got: [number, number[]][] = [];
-    for (let e = 0; e < this.maxId; e++) if (this.kind[e] === KIND.SINK) got.push([e, Array.from(this.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + (this.ruleset === 1 ? ITEM_COUNT_V1 : ITEM_COUNT)))]);
+    const gotN = this.ruleset === 1 ? ITEM_COUNT_V1 : this.rs3 ? ITEM_COUNT : ITEM_COUNT_V2;
+    for (let e = 0; e < this.maxId; e++) if (this.kind[e] === KIND.SINK) got.push([e, Array.from(this.got.subarray(e * ITEM_COUNT, e * ITEM_COUNT + gotN))]);
     const rrc = this.rrCells();
     const rr: [number, number][] = [];
     for (let i = 0; i < rrc.length; i += 2) rr.push([rrc[i], rrc[i + 1]]);
@@ -2616,13 +2731,14 @@ export class FactorySim {
       mborn,
       lat,
       ...(this.ext ? { sci: this.ext.snap() } : {}),
+      ...(this.x3 ? { rs3: rs3Snap(this) } : {}),
     };
   }
 
   static fromSnapshot(s: Snapshot, opts: SimOptions = {}): FactorySim {
     const v2 = s.v === 2;
     const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
-    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace });
+    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3 });
     if (sim.pg) {
       // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
       const t = s.paged?.terr ?? [];
@@ -2708,6 +2824,7 @@ export class FactorySim {
       c.n = Math.min(q.length, c.item.length);
     }
     for (const [e, g] of s.got) sim.got.set(g, e * ITEM_COUNT);
+    if (sim.x3 && s.rs3) rs3Load(sim, s.rs3);
     sim.eHeap = new MinHeap();
     sim.eInCur.fill(0);
     for (const [c, v] of s.rr ?? []) {

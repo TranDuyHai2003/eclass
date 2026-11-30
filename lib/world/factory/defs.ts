@@ -68,6 +68,19 @@ export const KIND = {
   POLE: 10,
   /** nguồn điện (bộ luật 2): p0 = watt cấp tối đa (80 Trạm Gió Vòm, 40 Guồng Máng) */
   GEN: 11,
+  // ── bộ luật 3 (rs3 — cờ trên bộ luật 2, Giai đoạn 2 · B3): lưu chất + mạch logic. Bộ luật 1 / 2 từ chối các loại này ("ruleset") ──
+  /** ống: nối 4 phía với ống / bể kề → một MẠNG = một bể chung (mức đều). p0 = 0 */
+  PIPE: 12,
+  /** bơm: hút từ ô SAU (mạng ống, hoặc ô nước = cửa lấy nước theo triều) đẩy sang ô TRƯỚC (mạng ống / bến lưu chất) */
+  PUMP: 13,
+  /** bể chứa: thuộc mạng như ống, sức chứa p0 (đơn vị lưu chất) */
+  TANK: 14,
+  /** van tràn: một chiều sau → trước, chỉ cho qua phần mạng sau VƯỢT ngưỡng p1 % (ưu tiên làm đầy mạng sau trước) */
+  VALVE: 15,
+  /** cảm biến (mạch logic): đọc ô TRƯỚC — p0 = đại lượng (SENSE), p1 = ngưỡng; xuất 0/1 sang ô SAU */
+  SENSOR: 16,
+  /** cổng logic: p0 = phép (GATE); nhận tín hiệu từ các ô logic kề TRỎ vào nó, xuất ra ô trước — điều khiển bơm / van / bộ chia / tay gắp ở ô đó */
+  GATE: 17,
 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
 /** các loại thực thể bộ luật 1 chấp nhận */
@@ -75,10 +88,25 @@ export const KINDS_V1: readonly number[] = [KIND.BELT, KIND.SPLIT, KIND.SOURCE, 
 /** ô "kiểu băng" (thuộc đoạn vận chuyển) */
 export const isBeltLike = (k: number) => k === KIND.BELT || k === KIND.TUNNEL || k === KIND.BRIDGE;
 export const isPairKind = (k: number) => k === KIND.TUNNEL || k === KIND.BRIDGE;
+/** loại của bộ luật 3 (rs3) */
+export const isRs3Kind = (k: number) => k >= KIND.PIPE && k <= KIND.GATE;
+/** ô thuộc mạng lưu chất (ống / bể) */
+export const isFluidCell = (k: number) => k === KIND.PIPE || k === KIND.TANK;
+/** loại có mặt trong lớp lưu chất (dựng lại mạng khi đặt / gỡ) */
+export const isFluidKind = (k: number) => k === KIND.PIPE || k === KIND.TANK || k === KIND.PUMP || k === KIND.VALVE;
+export const isLogicKind = (k: number) => k === KIND.SENSOR || k === KIND.GATE;
 
-export const ITEM = { NONE: 0, CRATE: 1, SAND: 2, CORE: 3, FILTER: 4, SHELL: 5, MEMBRANE: 6, PLATE: 7, SHARD: 8 } as const;
+/**
+ * Món. 9–10 (đất sét, phôi gốm) chỉ có ở bộ luật 3; 11–12 là LƯU CHẤT (nước, khí nóng): không đi trên băng, chỉ trong ống / bể; bến
+ * lưu chất đếm vào `got` như món (đơn vị = 1 lít / 1 đơn vị nhiệt) nên chấm thông lượng dùng chung đường của bến.
+ */
+export const ITEM = { NONE: 0, CRATE: 1, SAND: 2, CORE: 3, FILTER: 4, SHELL: 5, MEMBRANE: 6, PLATE: 7, SHARD: 8, CLAY: 9, BLANK: 10, WATER: 11, HEAT: 12 } as const;
 export type ItemId = (typeof ITEM)[keyof typeof ITEM];
-export const ITEM_COUNT = 9;
+/** sải mảng `got` theo thực thể (mọi món + lưu chất) */
+export const ITEM_COUNT = 13;
+/** số loại món của bộ luật 2 (băm / ảnh chụp bộ luật 2 trộn đúng 9 ô `got` — fixture vàng không đổi) */
+export const ITEM_COUNT_V2 = 9;
+export const isFluidItem = (it: number) => it === ITEM.WATER || it === ITEM.HEAT;
 /** số loại món của bộ luật 1 (băm giai đoạn 0 trộn đúng 5 ô `got` mỗi bến) */
 export const ITEM_COUNT_V1 = 5;
 
@@ -101,11 +129,15 @@ export const ITEMS: Record<number, ItemDef> = {
   [ITEM.MEMBRANE]: { id: ITEM.MEMBRANE, key: "membrane", name: { vi: "Màng lọc", en: "Membrane" }, color: "#b48cf0" },
   [ITEM.PLATE]: { id: ITEM.PLATE, key: "plate", name: { vi: "Tấm vỏ", en: "Shell plate" }, color: "#e0b090" },
   [ITEM.SHARD]: { id: ITEM.SHARD, key: "shard", name: { vi: "Mảnh vỏ", en: "Shell shard" }, color: "#9a6a52" },
+  [ITEM.CLAY]: { id: ITEM.CLAY, key: "clay", name: { vi: "Đất sét ướt", en: "Wet clay" }, color: "#a07858" },
+  [ITEM.BLANK]: { id: ITEM.BLANK, key: "blank", name: { vi: "Phôi gốm", en: "Greenware blank" }, color: "#d8c3a0" },
+  [ITEM.WATER]: { id: ITEM.WATER, key: "water", name: { vi: "Nước", en: "Water" }, color: "#4aa8ff" },
+  [ITEM.HEAT]: { id: ITEM.HEAT, key: "heat", name: { vi: "Khí nóng", en: "Hot air" }, color: "#ff8a4a" },
 };
 
 export interface Recipe {
   id: number;
-  key: "press" | "assemble" | "seal" | "crack";
+  key: "press" | "assemble" | "seal" | "crack" | "kiln" | "dryAir" | "dryHot" | "burner" | "recycle";
   name: L2;
   /** nguyên liệu mỗi mẻ (tối đa 2 loại: bufA, bufB) */
   inputs: readonly (readonly [ItemId, number])[];
@@ -118,6 +150,18 @@ export interface Recipe {
   ticks: number;
   /** phụ tải định mức (W) — bộ luật 2, chỉ khi mô phỏng bật lưới điện */
   watts: number;
+  // ── bộ luật 3 (mẻ, nhiệt, lưu chất) — công thức có `rs3` bị bộ luật 2 từ chối ──
+  rs3?: true;
+  /** sức chứa đầu ra (mặc định OUT_CAP) — mẻ lớn (lò nung 4 phôi → 4 vỏ) */
+  cap?: number;
+  /** lưu chất vào mỗi mẻ: trừ NGUYÊN TỬ từ mạng ống kề khi bắt đầu mẻ (thiếu → chờ) */
+  fin?: readonly [ItemId, number];
+  /** lưu chất ra mỗi mẻ: khi xong mẻ đẩy vào mạng ống ở MẶT TRÁI của máy (cổng xả); thiếu chỗ / không có ống → xả ra trời */
+  fout?: readonly [ItemId, number];
+  /** lò nguội: rảnh quá `cool` tick (hoặc chưa chạy lần nào) thì mẻ kế cần thêm `preheat` tick và thêm `preheatFin` lưu chất (làm nóng lại) */
+  preheat?: number;
+  preheatFin?: number;
+  cool?: number;
 }
 export const RECIPES: readonly Recipe[] = [
   { id: 0, key: "press", name: { vi: "Lò ép lõi", en: "Core press" }, inputs: [[ITEM.SAND, 1]], out: ITEM.CORE, outN: 1, ticks: 80, watts: 60 },
@@ -136,8 +180,25 @@ export const RECIPES: readonly Recipe[] = [
     watts: 60,
   },
   { id: 3, key: "crack", name: { vi: "Máy tách vỏ", en: "Shell cracker" }, inputs: [[ITEM.SHELL, 2]], out: ITEM.PLATE, outN: 1, out2: ITEM.SHARD, out2N: 1, ticks: 80, watts: 60 },
+  // ── bộ luật 3 ──
+  /**
+   * Lò nung (Cao nguyên Gốm): mẻ 4 phôi → 4 vỏ gốm trong 12 s, đốt 240 khí nóng / mẻ (vào từ ống kề bất kỳ phía); lò nguội (rảnh > 6 s
+   * hoặc chưa chạy) cần thêm 12 s và 240 khí nóng làm nóng lại; khói thải mang 120 / mẻ ra cổng xả (mặt trái) — thu hồi được.
+   * Giữ được 2 mẻ thành phẩm → nạp đủ thì chạy liền (không nguội).
+   */
+  { id: 4, key: "kiln", name: { vi: "Lò nung mẻ", en: "Batch kiln" }, inputs: [[ITEM.BLANK, 4]], out: ITEM.SHELL, outN: 4, ticks: 240, watts: 120, rs3: true, cap: 8, preheat: 240, preheatFin: 240, cool: 120, fin: [ITEM.HEAT, 240], fout: [ITEM.HEAT, 120] },
+  /** Giàn phơi gió: 1 đất sét → 1 phôi trong 12 s (chậm, không tốn gì) */
+  { id: 5, key: "dryAir", name: { vi: "Giàn phơi gió", en: "Air drying rack" }, inputs: [[ITEM.CLAY, 1]], out: ITEM.BLANK, outN: 1, ticks: 240, watts: 0, rs3: true },
+  /** Buồng sấy nhiệt: 1 đất sét + 60 khí nóng → 1 phôi trong 3 s */
+  { id: 6, key: "dryHot", name: { vi: "Buồng sấy nhiệt", en: "Heat dryer" }, inputs: [[ITEM.CLAY, 1]], out: ITEM.BLANK, outN: 1, ticks: 60, watts: 20, rs3: true, fin: [ITEM.HEAT, 60] },
+  /** Lò đốt mảnh: 1 mảnh vỏ → 120 khí nóng trong 2 s (mảnh — đồng sản phẩm của máy tách — thành nhiên liệu) */
+  { id: 7, key: "burner", name: { vi: "Lò đốt mảnh", en: "Shard burner" }, inputs: [[ITEM.SHARD, 1]], out: ITEM.NONE, outN: 0, ticks: 40, watts: 0, rs3: true, fout: [ITEM.HEAT, 120] },
+  /** Máy tái chế: 3 mảnh + 40 nước → 1 vỏ gốm trong 6 s (khép vòng đồng sản phẩm) */
+  { id: 8, key: "recycle", name: { vi: "Máy tái chế", en: "Recycler" }, inputs: [[ITEM.SHARD, 3]], out: ITEM.SHELL, outN: 1, ticks: 120, watts: 60, rs3: true, fin: [ITEM.WATER, 40] },
 ];
-export const RECIPE = { PRESS: 0, ASSEMBLE: 1, SEAL: 2, CRACK: 3 } as const;
+export const RECIPE = { PRESS: 0, ASSEMBLE: 1, SEAL: 2, CRACK: 3, KILN: 4, DRY_AIR: 5, DRY_HOT: 6, BURNER: 7, RECYCLE: 8 } as const;
+/** sức chứa đầu ra của công thức */
+export const outCapOf = (r: Recipe) => r.cap ?? OUT_CAP;
 
 /** sản lượng lý thuyết của một máy (món / phút) ở điện đủ */
 export const recipePerMin = (r: Recipe) => (r.outN * TPS * 60) / r.ticks;
@@ -208,9 +269,57 @@ export function costOf(kind: number, p0: number): number {
       return p0 > GEN_WHEEL ? 20 : 12;
     case KIND.MACHINE:
       return 12;
+    case KIND.PIPE:
+      return 1;
+    case KIND.PUMP:
+      return 6;
+    case KIND.TANK:
+      return 10;
+    case KIND.VALVE:
+      return 4;
+    case KIND.SENSOR:
+      return 3;
+    case KIND.GATE:
+      return 2;
   }
   return 0;
 }
+
+// ───────────── bộ luật 3: lưu chất + mạch logic ─────────────
+
+/**
+ * Mô hình lưu chất (đọc được, số nguyên, tất định — PLAN "Giai đoạn 2 — B3"):
+ *  • MẠNG = thành phần liên thông của ống + bể (4 phía). Một mạng là MỘT bể chung: thể tích V, sức chứa Σ (ống PIPE_CAP, bể p0),
+ *    mức = V / Σ (như Factorio 2.0: không mô phỏng áp từng đoạn ống — đọc được bằng một con số).
+ *  • Bơm chuyển tối đa PUMP_RATE / tick từ mạng sau sang mạng trước (hoặc bến). Mạng nguồn thiếu → các bơm hút nó chia theo TỶ LỆ công
+ *    suất; mạng đích thiếu chỗ → các bơm đổ vào chia chỗ theo tỷ lệ (như s = S / D của điện). Lượng chuyển = min(hai phần) → bảo toàn đúng.
+ *  • Cửa lấy nước = bơm có ô sau là NƯỚC: chỉ hút khi mực triều > cao độ đáy của ô nước đó.
+ *  • Van tràn: cho qua phần V mạng sau vượt ngưỡng p1 % sức chứa (tối đa VALVE_RATE / tick) — "làm đầy chỗ này trước".
+ *  • Máy: lấy / đẩy lưu chất ở mạng ống kề (4 phía); bến lưu chất (p0 = nước / khí nóng) hút cạn mạng kề mỗi tick + nhận bơm đổ thẳng.
+ */
+export const PIPE_CAP = 50;
+export const TANK_CAP = 2400;
+/** bơm: 5 đơn vị / tick = 100 / s = 6 000 / phút */
+export const PUMP_RATE = 5;
+export const VALVE_RATE = 10;
+/** cảm biến: đại lượng đo ở ô trước */
+export const SENSE = {
+  /** mức mạng lưu chất (%) ≥ ngưỡng */
+  LEVEL: 0,
+  /** số món trong kho ≥ ngưỡng */
+  STOCK: 1,
+  /** ô băng có ≥ ngưỡng món */
+  ITEM: 2,
+  /** mực triều ≥ ngưỡng */
+  TIDE: 3,
+  /**
+   * GOM MẺ (có trễ): số món ô sau (kho / thành phẩm máy / đoạn băng) ≥ ngưỡng → bật; bật rồi giữ tới khi RỖNG mới tắt — một cảm
+   * biến đủ để "đợi đủ mẻ rồi xả hết" (vòng trễ hysteresis)
+   */
+  BATCH: 4,
+} as const;
+/** cổng logic: AND / OR / XOR trên các tín hiệu vào; NOT đảo; LATCH = chốt SR (vào trái = đặt, phải = xoá); COUNT = đếm sườn lên, xuất 1 khi đếm ≥ p1 */
+export const GATE = { AND: 0, OR: 1, NOT: 2, XOR: 3, LATCH: 4, COUNT: 5 } as const;
 
 // ───────────── hằng số lõi dùng chung giữa các mô-đun (sim / topo / inserter / power) ─────────────
 

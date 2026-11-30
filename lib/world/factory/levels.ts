@@ -4,8 +4,9 @@
  * cửa sổ ĐO (khởi động + đo, tính bằng tick mô phỏng), cách CHẤM và lời GIẢI THÍCH ngắn.
  * Thuần dữ liệu + hàm thuần: worker, luồng chính và test dùng chung; sau này máy chủ chấm lại bằng chính các hàm này.
  */
-import { GEN_WHEEL, GEN_WIND, INS, ITEM, ITEM_COUNT, KIND, POWER_Q, RECIPE, RECIPES, TPS, recipePerMin, type Dir, type L2 } from "./defs";
+import { GEN_WHEEL, GEN_WIND, INS, ITEM, ITEM_COUNT, KIND, POWER_Q, RECIPE, RECIPES, TANK_CAP, TPS, recipePerMin, type Dir, type L2 } from "./defs";
 import { FactorySim, toolKey, type Command, type LogEntry, type Schedule, type SimOptions, type ToolKey } from "./sim";
+import { seedFluid, type Tide } from "./rs3";
 
 /**
  * Công cụ xây. Giai đoạn 0: belt / split / press / assemble / chest. Giai đoạn 1 (bộ luật 2, màn 4–12): tay gắp thường / lọc / tầm xa,
@@ -37,7 +38,19 @@ export type ToolId =
   /** Tháp ổn định (cột p0 = 1): làm tan Vân Rỗng trong 6 ô khi lưới có điện */
   | "stab"
   /** Bộ lọc nhiễu (cột p0 = 2): hút tối đa 24 nhiễu / chunk / 2 s khi có điện */
-  | "silencer";
+  | "silencer"
+  // ── B3 · bộ luật 3: lưu chất, lò mẻ, mạch logic ──
+  | "pipe"
+  | "pump"
+  | "tank"
+  | "valve"
+  | "sensor"
+  | "gate"
+  | "kiln"
+  | "dryAir"
+  | "dryHot"
+  | "burner"
+  | "recycle";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -131,6 +144,13 @@ export interface LevelSpec {
   script?: LogEntry[];
   /** cặp hầm / cầu dựng sẵn */
   pairs?: { kind: (typeof KIND)[keyof typeof KIND]; x: number; y: number; dir: Dir; len: number; locked?: boolean }[];
+  // ── bộ luật 3 (B3, màn 13–24) ──
+  /** bật bộ luật 3 (lưu chất, lò mẻ, mạch logic) — cờ trên bộ luật 2 */
+  rs3?: boolean;
+  /** lịch triều (cửa lấy nước) */
+  tide?: Tide;
+  /** lưu chất đặt sẵn trong bể / ống khoá: [x, y, món, thể tích] */
+  fluidSeeds?: [number, number, number, number][];
 }
 
 const per = (perMin: number) => perMin * 60; // món / giờ
@@ -143,7 +163,7 @@ export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain
 
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
-  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, ...opts });
+  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, tide: spec.tide, ...opts });
   for (const w of spec.water ?? []) {
     const [x, y] = w.split(",").map(Number);
     const c = sim.idx(x, y);
@@ -157,6 +177,7 @@ export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
   for (const p of spec.pairs ?? []) sim.setup({ k: "pair", x: p.x, y: p.y, kind: p.kind, dir: p.dir, len: p.len, locked: p.locked });
   for (const p of spec.pre) sim.setup({ k: "place", x: p.x, y: p.y, kind: p.kind, dir: p.dir, p0: p.p0, p1: p.p1, p2: p.p2, locked: p.locked });
   for (const [x, y, item, o] of spec.seeds ?? []) sim.seed(x, y, item, o);
+  for (const [x, y, fl, v] of spec.fluidSeeds ?? []) seedFluid(sim, x, y, fl, v);
   sim.limits = { ...(spec.limits ?? {}) };
   return sim;
 }
@@ -534,7 +555,7 @@ export function starsOf(pass: boolean, predictedRight: boolean, star3: boolean) 
 }
 
 /** công cụ → lệnh đặt (hướng, tham số). `filter` = món lọc của tay gắp lọc. Hầm / cầu: lệnh "pair" cần độ dài → `len` (mặc định 2). */
-export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number } = {}): Command {
+export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number; pct?: number; sense?: number; thr?: number; op?: number } = {}): Command {
   switch (tool) {
     case "belt":
       return { k: "place", x, y, kind: KIND.BELT, dir };
@@ -575,10 +596,32 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
       return { k: "place", x, y, kind: KIND.POLE, dir, p0: 1 };
     case "silencer":
       return { k: "place", x, y, kind: KIND.POLE, dir, p0: 2 };
+    case "pipe":
+      return { k: "place", x, y, kind: KIND.PIPE, dir: 0 };
+    case "pump":
+      return { k: "place", x, y, kind: KIND.PUMP, dir };
+    case "tank":
+      return { k: "place", x, y, kind: KIND.TANK, dir: 0, p0: TANK_CAP };
+    case "valve":
+      return { k: "place", x, y, kind: KIND.VALVE, dir, p1: o.pct ?? 50 };
+    case "sensor":
+      return { k: "place", x, y, kind: KIND.SENSOR, dir, p0: o.sense ?? 0, p1: o.thr ?? 50 };
+    case "gate":
+      return { k: "place", x, y, kind: KIND.GATE, dir, p0: o.op ?? 0, p1: o.op === 5 ? (o.thr ?? 4) : 0 };
+    case "kiln":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.KILN };
+    case "dryAir":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.DRY_AIR };
+    case "dryHot":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.DRY_HOT };
+    case "burner":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.BURNER };
+    case "recycle":
+      return { k: "place", x, y, kind: KIND.MACHINE, dir, p0: RECIPE.RECYCLE };
   }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
-export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt";
+export const isBeltTool = (t: string) => t === "belt" || t === "fastBelt" || t === "pipe";
 export const toolOfEnt = (kind: number, p0: number): ToolKey => toolKey(kind, p0);
 
 /**
