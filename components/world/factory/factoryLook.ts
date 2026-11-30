@@ -58,6 +58,11 @@ export interface IslandLook {
   /** khối chắn (ô đá) — đỉnh / vách (Bình Lưu: kè gốm kem; Bậc Đá: basalt) */
   rockTop: string;
   rockSide: string;
+  /** A1b — sàn xưởng kiểu AIC: tấm composite sáng (deck), viền thép mô-đun 4×4 (trim), vùng sơn chức năng (zone), dải LED mép sân */
+  deck: string;
+  trim: string;
+  zone: string;
+  led: string;
 }
 
 /**
@@ -68,12 +73,12 @@ export interface IslandLook {
 export const ISLANDS: Record<IslandId, IslandLook> = {
   binhLuu: {
     sun: [-0.62, 0.7, 0.34],
-    sunCol: "#fff0d8",
-    key: 2.05,
-    hemiSky: "#d6ecf0",
-    hemiGround: "#7d8a63",
-    hemi: 0.95,
-    amb: 0.1,
+    sunCol: "#fff3e0",
+    key: 2.2,
+    hemiSky: "#d9eef6",
+    hemiGround: "#8a917a",
+    hemi: 1.0,
+    amb: 0.08,
     ground: "#aab59a",
     curb: "#e2d8c0",
     side: "#9a8a72",
@@ -81,28 +86,32 @@ export const ISLANDS: Record<IslandId, IslandLook> = {
     wet: "#b49d74",
     grassA: "#6f8f4c",
     grassB: "#a9bd6a",
-    shallow: "#77b4ac",
-    deep: "#2f7c88",
+    shallow: "#62c0b8",
+    deep: "#1e7a90",
     foam: "#f6f2e6",
-    skyZen: "#79b4cc",
-    skyHor: "#f2e7d3",
-    fogAway: "#c3d8de",
-    fogSun: "#ffe2bd",
-    grade: { shadow: [0.95, 0.98, 1.05], high: [1.035, 1.0, 0.955], lift: [0.002, 0.004, 0.007], vibrance: 0.1, contrast: 0.06 },
+    skyZen: "#5ea8d6",
+    skyHor: "#eef2ea",
+    fogAway: "#cadfe8",
+    fogSun: "#ffe6c4",
+    grade: { shadow: [0.95, 0.98, 1.05], high: [1.03, 1.0, 0.96], lift: [0.002, 0.004, 0.007], vibrance: 0.12, contrast: 0.08 },
     shadowTint: "#7f86a8",
     stone: 0.25,
     leafTint: "#ffffff",
     rockTop: "#ddd3bd",
     rockSide: "#a99c84",
+    deck: "#c4c8bb",
+    trim: "#596470",
+    zone: "#9fc4b6",
+    led: "#9af5d6",
   },
   eoBacDa: {
     sun: [0.7, 0.52, 0.3],
-    sunCol: "#ffd9ae",
-    key: 2.15,
-    hemiSky: "#c7d3e2",
-    hemiGround: "#4c535d",
-    hemi: 0.9,
-    amb: 0.1,
+    sunCol: "#ffdcb4",
+    key: 2.25,
+    hemiSky: "#cbd8e8",
+    hemiGround: "#555d68",
+    hemi: 0.95,
+    amb: 0.08,
     ground: "#8c99a3",
     curb: "#b6bfbf",
     side: "#414957",
@@ -110,11 +119,11 @@ export const ISLANDS: Record<IslandId, IslandLook> = {
     wet: "#6f7774",
     grassA: "#5d6b48",
     grassB: "#7f8d5c",
-    shallow: "#4f7f8a",
-    deep: "#2b4b5a",
+    shallow: "#4a8e9a",
+    deep: "#21506a",
     foam: "#e7eef0",
-    skyZen: "#7d93ad",
-    skyHor: "#ead7c0",
+    skyZen: "#6b93c0",
+    skyHor: "#efdcc4",
     fogAway: "#a8b6c6",
     fogSun: "#ffcfa0",
     grade: { shadow: [0.93, 0.97, 1.08], high: [1.05, 1.0, 0.94], lift: [0.002, 0.004, 0.01], vibrance: 0.08, contrast: 0.08 },
@@ -123,8 +132,36 @@ export const ISLANDS: Record<IslandId, IslandLook> = {
     leafTint: "#c9d2a4",
     rockTop: "#abb5b6",
     rockSide: "#84929e",
+    deck: "#b3bdc6",
+    trim: "#4f5966",
+    zone: "#93b5c0",
+    led: "#9fe8f5",
   },
 };
+/**
+ * A1b: ánh sáng / nước / trời sáng trong hơn (kiểu anime "Endfield": nắng trắng ấm, trời lam trong, nước ngọc bão hoà, ambient đều
+ * thấp hơn để mặt khuất có khối) + viền sáng máy rõ hơn. Giá trị A1 cũ giữ ở đây CHỈ cho móc dev so sánh (`a1b: false`).
+ */
+const A1_PREV: Record<IslandId, Partial<IslandLook>> = {
+  binhLuu: {
+    sunCol: "#fff0d8", key: 2.05, hemiSky: "#d6ecf0", hemiGround: "#7d8a63", hemi: 0.95, amb: 0.1, shallow: "#77b4ac", deep: "#2f7c88",
+    skyZen: "#79b4cc", skyHor: "#f2e7d3", fogAway: "#c3d8de", fogSun: "#ffe2bd",
+    grade: { shadow: [0.95, 0.98, 1.05], high: [1.035, 1.0, 0.955], lift: [0.002, 0.004, 0.007], vibrance: 0.1, contrast: 0.06 },
+  },
+  eoBacDa: { sunCol: "#ffd9ae", key: 2.15, hemiSky: "#c7d3e2", hemiGround: "#4c535d", hemi: 0.9, amb: 0.1, shallow: "#4f7f8a", deep: "#2b4b5a", skyZen: "#7d93ad", skyHor: "#ead7c0" },
+};
+const A1B_NOW: Record<IslandId, Partial<IslandLook>> = {
+  binhLuu: Object.fromEntries(Object.keys(A1_PREV.binhLuu).map((k) => [k, ISLANDS.binhLuu[k as keyof IslandLook]])),
+  eoBacDa: Object.fromEntries(Object.keys(A1_PREV.eoBacDa).map((k) => [k, ISLANDS.eoBacDa[k as keyof IslandLook]])),
+};
+/** viền sáng máy (uRimK) của A1b */
+export const A1B_RIM = 1.45;
+/** bật / tắt bảng sáng A1b (móc dev so sánh); gọi applyIslandLook sau đó */
+export function setA1bLook(on: boolean) {
+  for (const id of ["binhLuu", "eoBacDa"] as IslandId[]) Object.assign(ISLANDS[id], on ? A1B_NOW[id] : A1_PREV[id]);
+  lookU.uRimK.value = on ? A1B_RIM : 1;
+}
+
 /** đảo của màn (levels2: "binhluu" / "bacda") → id look */
 export const islandOf = (spec: object | undefined): IslandId => (spec && "island" in spec && spec.island === "bacda" ? "eoBacDa" : "binhLuu");
 
@@ -170,7 +207,7 @@ export const lookU = {
   uSelCol: { value: col("#ffd27a") },
   /** cường độ dải specular / viền sáng (0 = toon thuần) */
   uSpecK: { value: 0.8 },
-  uRimK: { value: 1 },
+  uRimK: { value: 1.45 },
   // ── cảnh quan (dressPlan): bản đồ sơn sàn (W+2)×(H+2), độ đậm sơn (lớp Quan sát → nhạt), atlas decal cho biển mã
   uDress: { value: null as THREE.DataTexture | null },
   uDressOn: { value: 0 },
@@ -182,6 +219,12 @@ export const lookU = {
   uMouth: { value: 0 },
   /** móc dev so sánh trước / sau: 1 = sàn kiểu cũ (tấm 2×2 cho cả hai đảo, không vũng nước) */
   uLegacy: { value: 0 },
+  // ── A1b: sàn kiểu AIC (0 = sàn A1 — móc dev so sánh `__factoryDress.setState({ a1b: false })`)
+  uDeck: { value: 1 },
+  uDeckCol: { value: col(ISLANDS.binhLuu.deck) },
+  uTrim: { value: col(ISLANDS.binhLuu.trim) },
+  uZone: { value: col(ISLANDS.binhLuu.zone) },
+  uLed: { value: col(ISLANDS.binhLuu.led) },
 };
 
 /** đặt bảng màu đảo vào uniform (đèn / sương do FactoryScene + SceneAtmos tự đọc ISLANDS) */
@@ -204,6 +247,10 @@ export function applyIslandLook(id: IslandId) {
   set("uGrassA", L.grassA);
   set("uGrassB", L.grassB);
   set("uLeafTint", L.leafTint);
+  set("uDeckCol", L.deck);
+  set("uTrim", L.trim);
+  set("uZone", L.zone);
+  set("uLed", L.led);
   lookU.uStone.value = L.stone;
 }
 
@@ -619,23 +666,29 @@ uniform sampler2D uOcc; uniform vec2 uOccHalf; uniform vec2 uOccSize; uniform fl
 uniform vec3 uSunW; uniform vec3 uGround; uniform vec3 uCurb; uniform vec3 uSide; uniform vec3 uShTint; uniform float uFocusOn; uniform float uStone;
 uniform sampler2D uDress; uniform float uDressOn; uniform float uDecalK; uniform sampler2D uAtlas; uniform float uAtlasOn;
 uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform float uLegacy;
+uniform float uDeck; uniform vec3 uDeckCol; uniform vec3 uTrim; uniform vec3 uZone; uniform vec3 uLed;
 varying vec3 vLW; varying float vUp;
 ${NOISE}
 ${OCC_AT}
 ${SHADE}
-${PAINT}`,
+${PAINT}
+${DECK}`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
 float flDark = 0.0;
+float flLed = 0.0;
 if (vUp > 0.5) {
   vec2 cc = vLW.xz + uOccHalf;
   float px = fwidth(cc.x);
   float detail = 1.0 - smoothstep(0.08, 0.35, px);
   vec2 slab = floor(cc * 0.5);
   vec3 g;
-  if (uStone > 0.5 && uLegacy < 0.5) {
+  bool deck = uDeck > 0.5 && uLegacy < 0.5;
+  if (deck) {
+    g = flDeck(cc, px, detail);
+  } else if (uStone > 0.5 && uLegacy < 0.5) {
     // Eo Bậc Đá: đá lát basalt không đều (Voronoi ~0,9 ô), mạch tối mảnh, mỗi viên một sắc
     vec2 vo = flVor(cc * 1.1);
     g = uGround * (0.94 + 0.1 * vo.y);
@@ -659,14 +712,27 @@ if (vUp > 0.5) {
     g *= 1.0 - wet * 0.07;
     g = mix(g, mix(uSkyHor, uSkyZen, 0.55) * 0.8, pm * 0.18 * uDecalK);
   }
-  // lưới ô: CHỈ khi đang xây
+  // lưới ô: CHỈ khi đang xây (sàn AIC: mạch tấm đã là lưới — khi xây chỉ đậm mạch thêm + ánh xanh mảnh)
   vec2 f = abs(fract(cc) - 0.5);
   float line = 1.0 - smoothstep(0.47, 0.485 - px * 0.2, max(f.x, f.y));
-  g = mix(g, g * 0.78, line * uGrid * (0.35 + 0.65 * detail));
+  if (deck) g = mix(g, mix(g * 0.7, uLed * 0.55, 0.35), line * uGrid * (0.35 + 0.65 * detail));
+  else g = mix(g, g * 0.78, line * uGrid * (0.35 + 0.65 * detail));
   // mép kè: dải gốm sáng sát nước (mặt nạ đất song tuyến)
   vec4 o = flOcc(vLW.xz);
-  float curb = smoothstep(0.8, 0.74, o.a) * step(0.4, o.a);
-  g = mix(g, uCurb, curb);
+  if (deck) {
+    // sàn AIC: mũ gờ thép tối sát mép (gờ nổi dựng ở dressPlan.kerbGeo) + dải LED liền (không nhấp nháy) + vạch kem trong
+    float a = o.a;
+    float cap = smoothstep(0.66, 0.6, a) * step(0.4, a);
+    float led = (1.0 - smoothstep(0.012, 0.012 + max(fwidth(a), 0.004), abs(a - 0.685))) * step(0.4, a);
+    float inner = (1.0 - smoothstep(0.008, 0.008 + max(fwidth(a), 0.003), abs(a - 0.735))) * step(0.4, a);
+    g = mix(g, uTrim * 0.9, cap);
+    g = mix(g, uCurb * 0.95, inner * 0.8);
+    g = mix(g, uLed, led);
+    flLed = led * uDecalK;
+  } else {
+    float curb = smoothstep(0.8, 0.74, o.a) * step(0.4, o.a);
+    g = mix(g, uCurb, curb);
+  }
   g *= 1.0 - smoothstep(0.62, 0.5, o.a) * 0.25;
   // bậc cao sáng hơn chút (đọc cao độ từ trên)
   g *= 1.0 + 0.07 * clamp(vLW.y, -1.0, 2.5);
@@ -722,9 +788,15 @@ if (vUp > 0.5) {
 // bóng giả / tiếp xúc: tối cả ánh trực tiếp lẫn gián tiếp, ngả màu bóng của đảo (không xám bùn)
 reflectedLight.directDiffuse *= 1.0 - flDark;
 reflectedLight.indirectDiffuse *= mix(vec3(1.0), uShTint * 1.15, flDark * 0.6);`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+// A1b: dải LED mép sân (cường độ cố định — không nhấp nháy)
+totalEmissiveRadiance += uLed * flLed * 0.9;`,
       );
   };
-  m.customProgramCacheKey = () => "factory-floor-v8";
+  m.customProgramCacheKey = () => "factory-floor-v9";
   return m;
 }
 
@@ -842,7 +914,19 @@ vec3 flPaint(vec3 g, vec2 cc, float px, float detail) {
     }
   }
   float chev = (A & 16) != 0 ? flChevron(f, (A >> 5) & 3, aw) : 0.0;
-  if ((G & 16) != 0) g *= 1.0 + 0.03 * uDecalK * occF;
+  if (uDeck > 0.5 && uLegacy < 0.5) {
+    // A1b sàn AIC: khoang (ô nền gợi ý) sơn epoxy màu vùng; làn vành sân sơn tối (vạch kem nổi trên nền tối)
+    if ((G & 16) != 0) g = mix(g, uZone * (0.92 + 0.08 * dot(g, vec3(0.333)) / max(dot(uDeckCol, vec3(0.333)), 0.01)), 0.3 * uDecalK);
+    if ((G & 32) != 0) {
+      float lf = 0.0;
+      for (int d = 0; d < 4; d++) {
+        if ((R & (1 << d)) == 0) continue;
+        float dd = d == 0 ? 1.0 - f.x : d == 1 ? 1.0 - f.y : d == 2 ? f.x : f.y;
+        lf = max(lf, smoothstep(IN + LW, IN + LW + aw, dd) * (1.0 - smoothstep(0.86 - aw, 0.86, dd)));
+      }
+      g = mix(g, uTrim * 1.15, lf * 0.55 * uDecalK);
+    }
+  } else if ((G & 16) != 0) g *= 1.0 + 0.03 * uDecalK * occF;
   g = mix(g, uCurb * 0.96, wl * K * 0.78);
   g = mix(g, vec3(0.9, 0.71, 0.36), yl * K * 0.7);
   g = mix(g, uCurb * 0.98, br * K * 0.55 * occF);
@@ -866,6 +950,83 @@ vec3 flPaint(vec3 g, vec2 cc, float px, float detail) {
       g = mix(g, ic.rgb * 0.92, ic.a * plate * K * 0.8 * occF);
     }
   }
+  return g;
+}`;
+
+/**
+ * A1b — sàn xưởng kiểu AIC (thay "đá lát xám" / "tấm sage"): MỖI Ô LÀ MỘT TẤM composite sáng có mạch ghép + vát mép sáng / tối theo
+ * hướng nắng (lưới xây luôn đọc được mà tương phản thấp), bu lông góc, viền thép mô-đun 4×4, tấm chống trượt / nắp kỹ thuật thưa,
+ * lưới thoát nước theo nhịp mô-đun. Mọi hoạ tiết giải tích trong ô + mờ theo footprint điểm ảnh (`detail`) → không lấp lánh khi xa;
+ * 0 texture, 0 lệnh vẽ thêm.
+ */
+const DECK = /* glsl */ `
+vec3 flDeck(vec2 cc, float px, float detail) {
+  vec2 ci = floor(cc);
+  vec2 f = cc - ci;
+  float aw = max(px, 0.002);
+  float h0 = flH(ci + 3.7);
+  float h1 = flH(ci * 1.31 + vec2(11.2, 4.9));
+  vec2 mi = floor(cc * 0.25);
+  // nền: tấm composite sáng, mỗi mô-đun / tấm lệch sắc rất nhẹ; loang bẩn thấp tần rất mờ; vân sợi mịn (mờ theo footprint)
+  vec3 g = uDeckCol * (0.98 + 0.04 * flH(mi + 5.0)) * (0.99 + 0.018 * h0);
+  float n = flN(cc * 0.21) * 0.6 + flN(cc * 0.83 + 3.0) * 0.4;
+  g *= 0.965 + 0.06 * n;
+  g *= 1.0 - 0.025 * (flN(vec2(cc.x * 3.0, cc.y * 24.0) + h0 * 40.0) - 0.5) * detail;
+  vec2 sun2 = normalize(uSunW.xz + 1e-5);
+  vec2 q = f - 0.5;
+  vec2 mm = mod(ci, 4.0);
+  bool grate = mm.x == 1.0 && mm.y == 2.0 && flH(mi + 9.1) < 0.3;
+  bool tread = !grate && h1 < 0.06;
+  bool hatch = !grate && !tread && h1 > 0.95;
+  if (tread) {
+    // thép chống trượt: gân hạt gạo xen hướng, lạnh + sẫm hơn, gân sáng phía nắng
+    vec3 tc = mix(uTrim, uDeckCol, 0.82);
+    vec2 r = vec2(cc.x + cc.y, cc.x - cc.y) * 7.0;
+    vec2 rf = fract(r) - 0.5;
+    vec2 qq = mod(floor(r.x) + floor(r.y), 2.0) < 0.5 ? rf : rf.yx;
+    float bump = 1.0 - smoothstep(0.17, 0.17 + aw * 10.0, length(vec2(qq.x * 0.42, qq.y * 1.5)));
+    g = tc * (1.0 + bump * (0.08 + 0.06 * dot(vec2(0.7071), sun2)) * detail);
+  }
+  if (grate) {
+    // lưới thoát nước: khung thép sáng + lòng tối có nan
+    float b = max(abs(q.x), abs(q.y));
+    float frame = 1.0 - smoothstep(0.25, 0.25 + aw, b);
+    float hole = 1.0 - smoothstep(0.21, 0.21 + aw, b);
+    float slat = smoothstep(0.3, 0.3 + aw * 12.0, abs(fract(f.x * 10.0) - 0.5));
+    g = mix(g, mix(uTrim, vec3(0.92), 0.35), frame);
+    g = mix(g, mix(uTrim * 0.75, mix(uTrim, uDeckCol, 0.5), slat * detail), hole);
+  }
+  if (hatch) {
+    // nắp kỹ thuật: rãnh vuông lồng trong + khe tay nắm
+    float b = max(abs(q.x), abs(q.y));
+    float gr = 1.0 - smoothstep(0.012, 0.012 + aw, abs(b - 0.32));
+    float hd = (1.0 - smoothstep(0.014, 0.014 + aw, abs(q.y))) * step(0.17, abs(q.x)) * step(abs(q.x), 0.25);
+    g *= (1.0 - (gr * 0.32 + hd * 0.4) * (0.5 + 0.5 * detail)) * (1.0 + 0.035 * step(b, 0.32));
+  }
+  // mạch ghép tấm + vát mép (sáng phía nắng, tối phía khuất)
+  vec2 e = min(f, 1.0 - f);
+  float ed = min(e.x, e.y);
+  const float SW = 0.016;
+  float groove = 1.0 - smoothstep(SW, SW + aw, ed);
+  vec2 on = e.x < e.y ? vec2(f.x < 0.5 ? -1.0 : 1.0, 0.0) : vec2(0.0, f.y < 0.5 ? -1.0 : 1.0);
+  float bev = (1.0 - smoothstep(SW + 0.03, SW + 0.03 + aw, ed)) * (1.0 - groove);
+  g *= 1.0 + bev * 0.13 * dot(on, sun2) * detail;
+  g = mix(g, g * 0.74, groove * (0.3 + 0.7 * detail));
+  // bu lông 4 góc tấm (chỉ gần)
+  if (!grate) {
+    vec2 bq = abs(q) - 0.41;
+    float bolt = (1.0 - smoothstep(0.018, 0.018 + aw, length(bq))) * detail;
+    float spec = (1.0 - smoothstep(0.006, 0.006 + aw, length(bq + sign(q) * sun2 * 0.007))) * detail;
+    g *= 1.0 - bolt * 0.2;
+    g = mix(g, vec3(0.95), spec * 0.5);
+  }
+  // viền thép mô-đun 4×4 (khe giữa sắc ở gần)
+  vec2 mf = fract(cc * 0.25);
+  vec2 me = min(mf, 1.0 - mf) * 4.0;
+  float md = min(me.x, me.y);
+  float trim = 1.0 - smoothstep(0.026, 0.026 + aw, md);
+  g = mix(g, uTrim * (1.0 + 0.15 * detail), trim * (0.22 + 0.28 * detail));
+  g = mix(g, uTrim * 0.5, (1.0 - smoothstep(0.005, 0.005 + aw, md)) * detail * 0.6);
   return g;
 }`;
 

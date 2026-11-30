@@ -3832,6 +3832,356 @@
    "ports": {},
    "anchors": {},
    "channels": {}
+  },
+  "lightMast": {
+   "label": "Cột Đèn Pha",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 0.9,
+    "d": 0.6,
+    "h": 3.1
+   },
+   "root": "lightMast",
+   "lod1": "lightMast_LOD1",
+   "tris": {
+    "lod0": 566,
+    "lod1": 136
+   },
+   "budget": {
+    "lod0": 900,
+    "lod1": 140
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "lightMast_body": {
+     "kind": "paint",
+     "parent": "lightMast",
+     "material": "fac_paint"
+    },
+    "lightMast_glow": {
+     "kind": "glow",
+     "parent": "lightMast",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "cột đèn pha; đặt bằng along(): đèn chiếu vào sân (+Y)"
+   ]
+  },
+  "cableTray": {
+   "label": "Máng Cáp",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 2.0,
+    "d": 0.5,
+    "h": 0.5
+   },
+   "root": "cableTray",
+   "lod1": "cableTray_LOD1",
+   "tris": {
+    "lod0": 650,
+    "lod1": 100
+   },
+   "budget": {
+    "lod0": 700,
+    "lod1": 170
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "cableTray_body": {
+     "kind": "paint",
+     "parent": "cableTray",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "máng cáp nối tiếp theo +X mỗi 2 ô; đặt bằng along()"
+   ]
+  },
+  "powerCabinet": {
+   "label": "Tủ Điện",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 0.95,
+    "d": 0.6,
+    "h": 1.1
+   },
+   "root": "powerCabinet",
+   "lod1": "powerCabinet_LOD1",
+   "tris": {
+    "lod0": 480,
+    "lod1": 123
+   },
+   "budget": {
+    "lod0": 900,
+    "lod1": 140
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "powerCabinet_body": {
+     "kind": "paint",
+     "parent": "powerCabinet",
+     "material": "fac_paint"
+    },
+    "powerCabinet_glow": {
+     "kind": "glow",
+     "parent": "powerCabinet",
+     "material": "glow_status"
+    },
+    "powerCabinet_decal": {
+     "kind": "decal",
+     "parent": "powerCabinet",
+     "material": "decal_atlas"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "tủ điện; cánh quay +Y (vào sân khi đặt bằng along())"
+   ]
+  },
+  "pipeRun": {
+   "label": "Tuyến Ống",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 2.0,
+    "d": 0.7,
+    "h": 0.8
+   },
+   "root": "pipeRun",
+   "lod1": "pipeRun_LOD1",
+   "tris": {
+    "lod0": 768,
+    "lod1": 146
+   },
+   "budget": {
+    "lod0": 1000,
+    "lod1": 150
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "pipeRun_body": {
+     "kind": "paint",
+     "parent": "pipeRun",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "giá ống nối tiếp theo +X mỗi 2 ô; đặt bằng along()"
+   ]
+  },
+  "antennaMast": {
+   "label": "Giàn Ăng-ten",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.3,
+    "d": 1.3,
+    "h": 4.6
+   },
+   "root": "antennaMast",
+   "lod1": "antennaMast_LOD1",
+   "tris": {
+    "lod0": 1306,
+    "lod1": 319
+   },
+   "budget": {
+    "lod0": 1700,
+    "lod1": 320
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "antennaMast_body": {
+     "kind": "paint",
+     "parent": "antennaMast",
+     "material": "fac_paint"
+    },
+    "antennaMast_glow": {
+     "kind": "glow",
+     "parent": "antennaMast",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "giàn ăng-ten; chảo quay +Y"
+   ]
+  },
+  "containerStack": {
+   "label": "Container Xếp Chồng",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.8,
+    "d": 1.4,
+    "h": 1.35
+   },
+   "root": "containerStack",
+   "lod1": "containerStack_LOD1",
+   "tris": {
+    "lod0": 1110,
+    "lod1": 260
+   },
+   "budget": {
+    "lod0": 1500,
+    "lod1": 260
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "containerStack_body": {
+     "kind": "paint",
+     "parent": "containerStack",
+     "material": "fac_paint"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "chồng container; đặt bằng along() — dài theo cạnh sân"
+   ]
+  },
+  "lighthouse": {
+   "label": "Hải Đăng Bến",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.5,
+    "d": 1.5,
+    "h": 3.9
+   },
+   "root": "lighthouse",
+   "lod1": "lighthouse_LOD1",
+   "tris": {
+    "lod0": 844,
+    "lod1": 380
+   },
+   "budget": {
+    "lod0": 1700,
+    "lod1": 380
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "lighthouse_body": {
+     "kind": "paint",
+     "parent": "lighthouse",
+     "material": "fac_paint"
+    },
+    "lighthouse_glow": {
+     "kind": "glow",
+     "parent": "lighthouse",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "hải đăng; cửa phía −X"
+   ]
+  },
+  "waterTower": {
+   "label": "Tháp Nước",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 1.5,
+    "d": 1.5,
+    "h": 3.3
+   },
+   "root": "waterTower",
+   "lod1": "waterTower_LOD1",
+   "tris": {
+    "lod0": 1132,
+    "lod1": 412
+   },
+   "budget": {
+    "lod0": 1600,
+    "lod1": 420
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "waterTower_body": {
+     "kind": "paint",
+     "parent": "waterTower",
+     "material": "fac_paint"
+    },
+    "waterTower_glow": {
+     "kind": "glow",
+     "parent": "waterTower",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "tháp nước; thang phía −X"
+   ]
+  },
+  "navBuoy": {
+   "label": "Phao Tiêu",
+   "file": "factory_props.glb",
+   "family": "props",
+   "sizeCells": {
+    "w": 0.7,
+    "d": 0.7,
+    "h": 1.3
+   },
+   "root": "navBuoy",
+   "lod1": "navBuoy_LOD1",
+   "tris": {
+    "lod0": 380,
+    "lod1": 102
+   },
+   "budget": {
+    "lod0": 700,
+    "lod1": 110
+   },
+   "lod1Decimated": false,
+   "leaves": {
+    "navBuoy_body": {
+     "kind": "paint",
+     "parent": "navBuoy",
+     "material": "fac_paint"
+    },
+    "navBuoy_glow": {
+     "kind": "glow",
+     "parent": "navBuoy",
+     "material": "glow_status"
+    }
+   },
+   "pivots": {},
+   "ports": {},
+   "anchors": {},
+   "channels": {},
+   "notes": [
+    "phao tiêu; gốc tại mặt nước"
+   ]
   }
  },
  "propsGenerator": "scripts/factory-props.py (Blender bpy/bmesh, thiết kế gốc)"

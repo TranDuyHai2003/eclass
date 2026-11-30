@@ -136,10 +136,12 @@ export function lutData(L: IslandLook, id: IslandId, n = LUT_N): Float32Array {
   return out;
 }
 
-const cache = new Map<IslandId, THREE.Data3DTexture>();
+/** khoá = đảo + bộ chỉnh tham số (A1b đổi grade → nướng lại; bảng A1 vẫn giữ cho móc so sánh) */
+const cache = new Map<string, THREE.Data3DTexture>();
 /** texture LUT của đảo (half-float, lọc tuyến tính — WebGL2 lọc được half-float không cần extension) */
 export function islandLut(id: IslandId, L: IslandLook): THREE.Data3DTexture {
-  const hit = cache.get(id);
+  const key = `${id}:${JSON.stringify(L.grade)}`;
+  const hit = cache.get(key);
   if (hit) return hit;
   const f = lutData(L, id);
   const h = new Uint16Array(f.length);
@@ -152,6 +154,6 @@ export function islandLut(id: IslandId, L: IslandLook): THREE.Data3DTexture {
   t.generateMipmaps = false;
   t.unpackAlignment = 1;
   t.needsUpdate = true;
-  cache.set(id, t);
+  cache.set(key, t);
   return t;
 }

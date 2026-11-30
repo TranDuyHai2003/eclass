@@ -505,6 +505,344 @@ def build_railing(m):
     b.box((0.018, 1.0, 0.06), (x, 0.0, 0.05), "dark", bevel=0.0, detail=True)
 
 
+# ═════════════════════════ A1b · khung cảnh công nghiệp ═════════════════════════
+# Thiết kế gốc theo hướng AIC: vỏ kem sạch, khung thép tối, dải xanh ngọc, vàng an toàn CHỈ ở chỗ nguy hiểm, đèn LED.
+# Đặt ngoài vùng xây (dressPlan.planProps). Quy ước hướng khi đặt bằng along(): +X chạy DỌC cạnh sân, +Y quay VÀO sân.
+PAL.update({
+    "panelLt": ("#F1EBDD", "panel"),
+    "graphite": ("#3A414A", "fixed"),
+    "graphiteLt": ("#56606B", "fixed"),
+    "cableDk": ("#262B31", "fixed"),
+    "cableTl": ("#2F7F78", "fixed"),
+    "cableOr": ("#D9783E", "fixed"),
+    "navRed": ("#C9473A", "fixed"),
+})
+
+
+def sq(w, h=None):
+    h = w if h is None else h
+    return [(-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)]
+
+
+def led_strip(m, a, b_, r=0.012, name="glow"):
+    """dải LED mảnh (vật liệu glow — renderer tô màu HDR)"""
+    g = m.glow(name)
+    g.sweep([a, b_], sq(r * 2, r), "status", side=(0, 0, 1))
+    if g is not m.one:
+        g.no_ao = True
+
+
+@prop("lightMast", (0.9, 0.6, 3.1), (900, 140), "Cột Đèn Pha")
+def build_light_mast(m):
+    """cột đèn pha công nghiệp: móng bê tông + vòng chắn va vàng / tối, thân thép tối thuôn có hai vòng xanh, hộp đấu điện
+    kem, xà ngang mang hai đèn pha LED dẹt chiếu VÀO sân (+Y, chúc xuống), đèn hiệu đỉnh"""
+    b = m.part()
+    b.box((0.46, 0.46, 0.1), (0, 0, 0.05), "concrete", bevel=0.02)
+    b.box((0.36, 0.36, 0.05), (0, 0, 0.125), "graphite", bevel=0.01, bev="top")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.cyl(0.016, 0.014, 0.03, (sx * 0.12, sy * 0.12, 0.165), "steelLt", segs=6, bevel=0.0, detail=True)
+    b.lathe([(0.09, 0.15), (0.09, 0.22), (0.09, 0.29)], (0, 0, 0), "stripe", segs=8, cap_bot=False, cap_top=False,
+            row_keys={1: "graphite"})
+    b.cyl(0.075, 0.05, 2.62, (0, 0, 1.57), "graphite", segs=8, bevel=0.0)
+    for z in (0.9, 2.1):
+        b.cyl(0.072, 0.07, 0.06, (0, 0, z), "housingLt", segs=8, bevel=0.0)
+    # hộp đấu điện + ống luồn
+    b.box((0.14, 0.1, 0.24), (0, 0.11, 0.62), "panelLt", bevel=0.015)
+    b.box((0.1, 0.012, 0.16), (0, 0.162, 0.63), "creamDk", bevel=0.0, bev="none", detail=True)
+    b.cyl(0.014, 0.014, 0.4, (0, 0.11, 0.3), "graphiteLt", segs=6, bevel=0.0, detail=True)
+    # xà + giằng + hai đèn pha (thân kem dẹt, mặt LED quay +Y chúc xuống)
+    top = 2.86
+    b.box((0.86, 0.08, 0.07), (0, 0, top), "housingDk", bevel=0.015)
+    rot = (math.radians(-38), 0, 0)
+    for sx in (-1, 1):
+        b.sweep([(sx * 0.05, 0, top - 0.34), (sx * 0.3, 0, top - 0.04)], sq(0.025), "graphiteLt", side=(0, 1, 0), detail=True)
+        b.box((0.26, 0.1, 0.17), (sx * 0.3, 0.07, top - 0.02), "panelLt", bevel=0.02, rot=rot)
+        b.box((0.27, 0.03, 0.18), (sx * 0.3, 0.02, top), "graphite", bevel=0.0, bev="none", rot=rot, detail=True)
+        g = m.glow()
+        g.box((0.22, 0.012, 0.13), (sx * 0.3, 0.125, top - 0.065), "status", bevel=0.0, bev="none", rot=rot)
+        if g is not m.one:
+            g.no_ao = True
+    b.cyl(0.03, 0.03, 0.12, (0, 0, top + 0.08), "graphite", segs=6, bevel=0.0)
+    L["status_lamp"](m, (0, 0, top + 0.14), r=0.045, collar="graphite")
+    m.notes.append("cột đèn pha; đặt bằng along(): đèn chiếu vào sân (+Y)")
+
+
+@prop("cableTray", (2.0, 0.5, 0.5), (700, 170), "Máng Cáp")
+def build_cable_tray(m):
+    """máng cáp đặt nổi dài 2 ô (+X): chân chữ H mỗi 1 ô trên đế bê tông, lòng máng thép có mép gấp, bó cáp 3 màu
+    (tối / xanh / cam) gợn nhẹ, nắp che một nửa có vạch vàng mảnh"""
+    b = m.part()
+    z = 0.34
+    for x in (-0.75, 0.25):
+        b.box((0.12, 0.42, 0.05), (x, 0, 0.025), "concrete", bevel=0.01)
+        for sy in (-1, 1):
+            b.box((0.045, 0.045, z), (x, sy * 0.15, z / 2 + 0.04), "graphite", bevel=0.006)
+        b.box((0.06, 0.38, 0.04), (x, 0, z + 0.02), "graphiteLt", bevel=0.006)
+    b.box((2.0, 0.3, 0.018), (0, 0, z + 0.05), "steel", bevel=0.0, bev="none")
+    for sy in (-1, 1):
+        b.box((2.0, 0.018, 0.08), (0, sy * 0.15, z + 0.09), "steel", bevel=0.0)
+        b.box((2.0, 0.035, 0.012), (0, sy * 0.135, z + 0.13), "steelLt", bevel=0.0, bev="none", detail=True)
+    for k, (yy, rr, key) in enumerate(((-0.08, 0.032, "cableDk"), (-0.01, 0.028, "cableTl"), (0.06, 0.026, "cableOr"),
+                                       (0.02, 0.022, "cableDk"))):
+        pts = [(-1.0 + 2.0 * i / 6, yy + 0.008 * math.sin(i * 1.7 + k), z + 0.085 + rr + 0.006 * math.sin(i * 2.3 + k * 2))
+               for i in range(7)]
+        b.sweep(pts, L["circ"](rr, 6), key, side=(0, 0, 1), rnd=True, detail=(k == 3))
+    b.box((0.9, 0.32, 0.02), (0.5, 0, z + 0.14), "creamDk", bevel=0.006)
+    b.box((0.9, 0.03, 0.021), (0.5, -0.12, z + 0.141), "stripe", bevel=0.0, bev="none", detail=True)
+    m.notes.append("máng cáp nối tiếp theo +X mỗi 2 ô; đặt bằng along()")
+
+
+@prop("powerCabinet", (0.95, 0.6, 1.1), (900, 140), "Tủ Điện")
+def build_power_cabinet(m):
+    """tủ điện ngoài trời: bệ tối, thân kem hai cánh (+Y) có tay nắm, khe gió hai bên, mái hắt xanh đậm, dải LED dưới mái
+    + đèn báo, ống luồn cáp xuống đất phía sau, biển cảnh báo (decal)"""
+    b = m.part()
+    b.box((0.9, 0.5, 0.08), (0, 0, 0.04), "graphite", bevel=0.015, bev="top")
+    b.box((0.82, 0.42, 0.86), (0, 0, 0.51), "panelLt", bevel=0.025)
+    b.box((0.92, 0.52, 0.06), (0, 0.01, 0.97), "housingDk", bevel=0.02, taper=(0.97, 0.94))
+    b.box((0.84, 0.44, 0.03), (0, 0, 0.93), "housing", bevel=0.0, bev="none")
+    for sx in (-1, 1):
+        b.box((0.37, 0.012, 0.7), (sx * 0.2, 0.214, 0.5), "panelLt", bevel=0.008, drop=("-y",))
+        b.box((0.006, 0.014, 0.7), (sx * 0.003, 0.216, 0.5), "graphite", bevel=0.0, bev="none", detail=True)
+        b.box((0.02, 0.03, 0.14), (sx * 0.05, 0.235, 0.56), "steel", bevel=0.006, detail=True)
+        L["vent"](b, (sx * 0.41, 0, 0.7), 0.24, 0.16, "+x" if sx > 0 else "-x", n=3, key="graphite", slat="steelLt")
+    b.box((0.8, 0.014, 0.06), (0, 0.215, 0.86), "housingLt", bevel=0.0, bev="none")
+    led_strip(m, (-0.36, 0.232, 0.905), (0.36, 0.232, 0.905), r=0.008)
+    L["status_lamp"](m, (0.3, 0.0, 1.0), r=0.035, collar="graphite")
+    L["decal"](m, "warn", (-0.2, 0.226, 0.72), 0.12, face="+y")
+    for x in (-0.22, 0.0, 0.22):
+        L["tube"](b, [(x, -0.21, 0.25), (x, -0.27, 0.12), (x, -0.27, -0.05)], 0.028, "graphiteLt", n=6)
+    m.notes.append("tủ điện; cánh quay +Y (vào sân khi đặt bằng along())")
+
+
+@prop("pipeRun", (2.0, 0.7, 0.8), (1000, 150), "Tuyến Ống")
+def build_pipe_run(m):
+    """giá ống dài 2 ô (+X): khung chữ H thép tối trên đế bê tông, ống lớn bọc gốm kem có đai xanh, ống nhỏ xanh ngọc,
+    mặt bích thép ở hai đầu, van tay đỏ ở giữa ống lớn"""
+    b = m.part()
+    zb, zs = 0.46, 0.3
+    for x in (-0.6, 0.6):
+        b.box((0.16, 0.6, 0.06), (x, 0, 0.03), "concrete", bevel=0.012)
+        for sy in (-1, 1):
+            b.box((0.05, 0.05, 0.58), (x, sy * 0.24, 0.35), "graphite", bevel=0.006)
+        b.box((0.06, 0.56, 0.045), (x, 0, zb - 0.12), "graphiteLt", bevel=0.006)
+        b.box((0.06, 0.56, 0.045), (x, 0, zs - 0.07), "graphiteLt", bevel=0.006)
+    L["tube"](b, [(-1.0, -0.08, zb), (1.0, -0.08, zb)], 0.1, "ceramic", n=12, side=(0, 1, 0))
+    L["tube"](b, [(-1.0, 0.14, zs), (1.0, 0.14, zs)], 0.05, "housingLt", n=8, side=(0, 1, 0))
+    for x in (-0.6, 0.6):
+        b.cyl(0.106, 0.106, 0.06, (x, -0.08, zb), "housing", segs=12, axis="x", bevel=0.0)
+        b.cyl(0.056, 0.056, 0.04, (x, 0.14, zs), "graphite", segs=8, axis="x", bevel=0.0, detail=True)
+    for x in (-0.98, 0.98):
+        b.cyl(0.13, 0.13, 0.035, (x, -0.08, zb), "steel", segs=12, axis="x", bevel=0.0)
+        b.cyl(0.07, 0.07, 0.03, (x, 0.14, zs), "steel", segs=8, axis="x", bevel=0.0)
+    b.cyl(0.035, 0.035, 0.14, (0.0, -0.08, zb + 0.15), "graphite", segs=6, bevel=0.0)
+    ring = [(0.075 * math.cos(TAU * i / 10), -0.08 + 0.075 * math.sin(TAU * i / 10), zb + 0.23) for i in range(10)]
+    b.sweep(ring, L["circ"](0.012, 4), "navRed", side=(0, 0, 1), closed_path=True, rnd=True)
+    b.box((0.15, 0.012, 0.012), (0.0, -0.08, zb + 0.23), "navRed", bevel=0.0, bev="none", detail=True)
+    b.cyl(0.06, 0.06, 0.08, (0.0, -0.08, zb + 0.09), "graphiteLt", segs=8, bevel=0.0)
+    m.notes.append("giá ống nối tiếp theo +X mỗi 2 ô; đặt bằng along()")
+
+
+@prop("antennaMast", (1.3, 1.3, 4.6), (1700, 320), "Giàn Ăng-ten")
+def build_antenna(m):
+    """giàn ăng-ten ba chân thép: chân thuôn xanh, giằng chéo kem theo tầng, sàn công tác có lan can vàng, chảo thu quay
+    vào sân, panel ăng-ten + cột thu sét + đèn hiệu, hộp thiết bị kem dưới chân"""
+    b = m.part()
+    b.box((1.2, 1.2, 0.1), (0, 0, 0.05), "concrete", bevel=0.02)
+    H = 3.7
+    angs = (math.pi / 2, math.pi / 2 + TAU / 3, math.pi / 2 + 2 * TAU / 3)
+    base = [Vector((0.5 * math.cos(a), 0.5 * math.sin(a), 0.1)) for a in angs]
+    tops = [Vector((0.14 * math.cos(a), 0.14 * math.sin(a), H)) for a in angs]
+
+    def leg(i, t):
+        return base[i].lerp(tops[i], t)
+
+    for i in range(3):
+        b.sweep([leg(i, 0), leg(i, 1)], sq(0.05), "housing", side=(0, 0, 1))
+        b.box((0.12, 0.12, 0.06), (base[i].x, base[i].y, 0.13), "graphite", bevel=0.01)
+    tiers = 6
+    for k in range(tiers):
+        t0, t1 = k / tiers, (k + 1) / tiers
+        for i in range(3):
+            j = (i + 1) % 3
+            b.sweep([leg(i, t0), leg(j, t1)], sq(0.022), "cream", side=(0, 0, 1), detail=(k % 2 == 1))
+            b.sweep([leg(j, t0), leg(i, t1)], sq(0.022), "cream", side=(0, 0, 1), detail=True)
+            b.sweep([leg(i, t1), leg(j, t1)], sq(0.026), "housingDk", side=(0, 0, 1))
+    zp = H * 0.72
+    rp = 0.5 * 0.28 + 0.14 * 0.72 + 0.16
+    b.cyl(rp, rp, 0.04, (0, 0, zp), "graphite", segs=10, bevel=0.0)
+    for i in range(8):
+        a = TAU * i / 8
+        b.cyl(0.012, 0.012, 0.28, (rp * 0.95 * math.cos(a), rp * 0.95 * math.sin(a), zp + 0.14), "graphiteLt", segs=4,
+              bevel=0.0, detail=True)
+    rail = [(rp * 0.95 * math.cos(TAU * i / 12), rp * 0.95 * math.sin(TAU * i / 12), zp + 0.28) for i in range(12)]
+    b.sweep(rail, L["circ"](0.014, 4), "stripe", side=(0, 0, 1), closed_path=True, rnd=True)
+    # chảo thu (mặt lõm quay +Y, ngửa lên)
+    b.lathe([(0.0, 0.0), (0.12, 0.012), (0.24, 0.05), (0.32, 0.1), (0.31, 0.11), (0.0, 0.03)],
+            (0, rp + 0.08, zp + 0.42), "ceramic", segs=14, rot=(math.radians(-72), 0, 0), cap_bot=False, cap_top=False,
+            row_keys={3: "housing"})
+    b.box((0.06, 0.2, 0.06), (0, rp - 0.02, zp + 0.4), "graphite", bevel=0.01)
+    for i in range(3):
+        a = TAU * i / 3 + 0.3
+        b.box((0.06, 0.16, 0.5), (0.2 * math.cos(a), 0.2 * math.sin(a), H - 0.1), "panelLt", bevel=0.012, rot=(0, 0, a))
+    b.cyl(0.02, 0.012, 0.7, (0, 0, H + 0.35), "graphite", segs=6, bevel=0.0)
+    g = m.glow()
+    g.cyl(0.04, 0.04, 0.06, (0, 0, H + 0.73), "status", segs=8, bevel=0.0)
+    if g is not m.one:
+        g.no_ao = True
+    b.box((0.36, 0.3, 0.42), (0.0, 0.0, 0.31), "panelLt", bevel=0.02)
+    b.box((0.38, 0.32, 0.04), (0.0, 0.0, 0.54), "housingDk", bevel=0.01)
+    led_strip(m, (-0.14, 0.155, 0.47), (0.14, 0.155, 0.47), r=0.007)
+    m.notes.append("giàn ăng-ten; chảo quay +Y")
+
+
+@prop("containerStack", (1.8, 1.4, 1.35), (1500, 260), "Container Xếp Chồng")
+def build_containers(m):
+    """ba container nhỏ (1,6 × 0,62 × 0,6): hai dưới song song (kem / xanh ngọc), một trên lệch (graphite); gân vách,
+    khung góc tối, cửa + thanh khoá ở đầu +X, sọc nhận diện, đế kê"""
+    b = m.part()
+
+    def box20(cx, cy, cz, key, keyDk, yaw=0.0):
+        Lx, Wy, Hz = 1.6, 0.62, 0.6
+        ca, sa = math.cos(yaw), math.sin(yaw)
+
+        def P(x, y):
+            return (cx + x * ca - y * sa, cy + x * sa + y * ca)
+
+        R = (0, 0, yaw)
+        x0, y0 = P(0, 0)
+        b.box((Lx, Wy, Hz), (x0, y0, cz + Hz / 2), key, bevel=0.012, rot=R)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                px, py = P(sx * (Lx / 2 - 0.025), sy * (Wy / 2 - 0.025))
+                b.box((0.055, 0.055, Hz + 0.01), (px, py, cz + Hz / 2), keyDk, bevel=0.0, rot=R)
+        for sz in (0, 1):
+            for sy in (-1, 1):
+                px, py = P(0, sy * (Wy / 2 - 0.02))
+                b.box((Lx, 0.05, 0.05), (px, py, cz + 0.025 + sz * (Hz - 0.05)), keyDk, bevel=0.0, rot=R)
+        for i in range(9):
+            x = -Lx / 2 + 0.12 + i * (Lx - 0.24) / 8
+            for sy in (-1, 1):
+                px, py = P(x, sy * (Wy / 2 + 0.006))
+                b.box((0.05, 0.014, Hz - 0.1), (px, py, cz + Hz / 2), keyDk if i % 4 == 0 else key, bevel=0.0, bev="none",
+                      rot=R, detail=(i % 2 == 1))
+        px, py = P(Lx / 2 + 0.006, 0)
+        b.box((0.012, Wy - 0.08, Hz - 0.08), (px, py, cz + Hz / 2), keyDk, bevel=0.0, bev="none", rot=R)
+        for y in (-0.2, -0.07, 0.07, 0.2):
+            px, py = P(Lx / 2 + 0.018, y)
+            b.box((0.016, 0.016, Hz - 0.12), (px, py, cz + Hz / 2), "steelLt", bevel=0.0, bev="none", rot=R, detail=True)
+        px, py = P(-0.35, Wy / 2 + 0.012)
+        b.box((0.5, 0.01, 0.07), (px, py, cz + Hz - 0.14), "housing" if key == "panelLt" else "panelLt", bevel=0.0,
+              bev="none", rot=R)
+
+    for x in (-0.55, 0.55):
+        b.box((0.12, 1.3, 0.05), (x, 0, 0.025), "graphite", bevel=0.008)
+    box20(0, -0.33, 0.05, "panelLt", "graphite")
+    box20(0, 0.33, 0.05, "housing", "housingDk")
+    box20(0.08, -0.02, 0.66, "graphiteLt", "graphite", yaw=0.06)
+    m.notes.append("chồng container; đặt bằng along() — dài theo cạnh sân")
+
+
+@prop("lighthouse", (1.5, 1.5, 3.9), (1700, 380), "Hải Đăng Bến")
+def build_lighthouse(m):
+    """hải đăng công nghiệp: bệ bát giác bậc thềm, thân thuôn bát giác kem có hai dải xanh + một dải đỏ hàng hải, cửa thép
+    tối + ô cửa sổ, ban công thép lan can vàng, phòng đèn kính với thấu kính phát sáng, mái vòm xanh đậm, cột thu sét"""
+    b = m.part()
+    b.lathe([(0.72, 0.0), (0.72, 0.12), (0.62, 0.12), (0.62, 0.22), (0.0, 0.22)], (0, 0, 0), "concrete", segs=8,
+            row_keys={2: "stoneLt"})
+    H = 2.75
+    prof = [(0.5, 0.22), (0.47, 0.6), (0.45, 0.75), (0.43, 1.2), (0.4, 1.4), (0.37, 1.9), (0.35, 2.15), (0.32, H)]
+    b.lathe(prof, (0, 0, 0), "panelLt", segs=8, cap_bot=False, row_keys={1: "housing", 3: "navRed", 5: "housing"})
+    b.box((0.06, 0.26, 0.42), (-0.47, 0, 0.44), "graphite", bevel=0.015, drop=("+x",))
+    b.box((0.08, 0.32, 0.05), (-0.48, 0, 0.67), "housingDk", bevel=0.01)
+    for z, r in ((1.62, 0.385), (2.35, 0.335)):
+        b.box((0.04, 0.12, 0.18), (-r, 0, z), "void", bevel=0.0, bev="none", drop=("+x",))
+        b.box((0.05, 0.15, 0.03), (-r - 0.005, 0, z + 0.105), "graphite", bevel=0.0, bev="none", detail=True)
+    b.cyl(0.56, 0.5, 0.07, (0, 0, H + 0.035), "graphite", segs=12, bevel=0.0)
+    for i in range(12):
+        a = TAU * i / 12
+        b.cyl(0.012, 0.012, 0.22, (0.52 * math.cos(a), 0.52 * math.sin(a), H + 0.18), "graphiteLt", segs=4, bevel=0.0, detail=True)
+    rail = [(0.52 * math.cos(TAU * i / 16), 0.52 * math.sin(TAU * i / 16), H + 0.29) for i in range(16)]
+    b.sweep(rail, L["circ"](0.016, 4), "stripe", side=(0, 0, 1), closed_path=True, rnd=True)
+    b.cyl(0.3, 0.3, 0.05, (0, 0, H + 0.095), "housingDk", segs=12, bevel=0.0)
+    b.lathe([(0.27, H + 0.12), (0.27, H + 0.5)], (0, 0, 0), "glass", segs=12, cap_bot=False, cap_top=False)
+    for i in range(6):
+        a = TAU * i / 6
+        b.box((0.025, 0.025, 0.38), (0.272 * math.cos(a), 0.272 * math.sin(a), H + 0.31), "graphite", bevel=0.0, bev="none")
+    g = m.glow()
+    g.lathe([(0.0, H + 0.16), (0.15, H + 0.2), (0.17, H + 0.31), (0.15, H + 0.42), (0.0, H + 0.46)], (0, 0, 0), "status",
+            segs=10, cap_bot=False, cap_top=False)
+    if g is not m.one:
+        g.no_ao = True
+    b.lathe([(0.34, H + 0.5), (0.34, H + 0.55), (0.28, H + 0.68), (0.12, H + 0.8), (0.06, H + 0.84), (0.0, H + 0.85)], (0, 0, 0),
+            "housingDk", segs=12, cap_bot=True)
+    b.lathe([(0.0, H + 0.84), (0.06, H + 0.88), (0.0, H + 0.94)], (0, 0, 0), "graphite", segs=8)
+    b.cyl(0.01, 0.006, 0.28, (0, 0, H + 1.06), "graphite", segs=4, bevel=0.0, detail=True)
+    m.notes.append("hải đăng; cửa phía −X")
+
+
+@prop("waterTower", (1.5, 1.5, 3.3), (1600, 420), "Tháp Nước")
+def build_water_tower(m):
+    """tháp nước: bốn chân thép xanh trên móng, giằng chéo kem hai tầng, sàn vòng tối + lan can vàng, bồn gốm men đáy cầu
+    hai đai xanh, mái nón xanh đậm, thang ở chân −X, ống xuống giữa, đèn báo đỉnh"""
+    b = m.part()
+    zt = 1.85
+    legs = [(sx * 0.42, sy * 0.42) for sx in (-1, 1) for sy in (-1, 1)]
+    for x, y in legs:
+        b.box((0.2, 0.2, 0.1), (x * 1.08, y * 1.08, 0.05), "concrete", bevel=0.015)
+        b.sweep([(x * 1.08, y * 1.08, 0.1), (x * 0.82, y * 0.82, zt)], sq(0.06), "housing", side=(0, 0, 1))
+    order = [legs[0], legs[1], legs[3], legs[2]]
+    for k, (z0, z1) in enumerate(((0.15, 0.95), (0.95, zt - 0.05))):
+        for i in range(4):
+            a = order[i]
+            c = order[(i + 1) % 4]
+            s0 = 1.08 - 0.26 * (z0 - 0.1) / (zt - 0.1)
+            s1 = 1.08 - 0.26 * (z1 - 0.1) / (zt - 0.1)
+            b.sweep([(a[0] * s0, a[1] * s0, z0), (c[0] * s1, c[1] * s1, z1)], sq(0.024), "cream", side=(0, 0, 1),
+                    detail=(k == 0 and i % 2 == 1))
+            b.sweep([(a[0] * s1, a[1] * s1, z1), (c[0] * s1, c[1] * s1, z1)], sq(0.03), "housingDk", side=(0, 0, 1))
+    for sy in (-1, 1):
+        b.box((0.02, 0.02, zt + 0.1), (-0.5, sy * 0.1, zt / 2 + 0.05), "graphiteLt", bevel=0.0, bev="none")
+    for i in range(9):
+        b.box((0.02, 0.2, 0.018), (-0.5, 0, 0.2 + i * 0.2), "graphiteLt", bevel=0.0, bev="none", detail=True)
+    L["tube"](b, [(0, 0, 0.1), (0, 0, zt)], 0.06, "steel", n=8)
+    b.cyl(0.72, 0.72, 0.05, (0, 0, zt + 0.02), "graphite", segs=12, bevel=0.0)
+    for i in range(12):
+        a = TAU * i / 12
+        b.cyl(0.011, 0.011, 0.2, (0.7 * math.cos(a), 0.7 * math.sin(a), zt + 0.14), "graphiteLt", segs=4, bevel=0.0, detail=True)
+    rail = [(0.7 * math.cos(TAU * i / 16), 0.7 * math.sin(TAU * i / 16), zt + 0.24) for i in range(16)]
+    b.sweep(rail, L["circ"](0.014, 4), "stripe", side=(0, 0, 1), closed_path=True, rnd=True)
+    prof = [(0.0, zt + 0.05), (0.28, zt + 0.1), (0.48, zt + 0.22), (0.56, zt + 0.38), (0.56, zt + 0.62), (0.56, zt + 0.9),
+            (0.56, zt + 1.06)]
+    b.lathe(prof, (0, 0, 0), "ceramic", segs=16, cap_top=False, row_keys={3: "housing", 5: "housing"})
+    b.lathe([(0.6, zt + 1.04), (0.6, zt + 1.08), (0.3, zt + 1.3), (0.1, zt + 1.38), (0.0, zt + 1.39)], (0, 0, 0), "housingDk",
+            segs=16, cap_bot=True)
+    b.cyl(0.09, 0.09, 0.1, (0, 0, zt + 1.43), "graphite", segs=8, bevel=0.0)
+    L["status_lamp"](m, (0, 0, zt + 1.48), r=0.045, collar="graphite")
+    m.notes.append("tháp nước; thang phía −X")
+
+
+@prop("navBuoy", (0.7, 0.7, 1.3), (700, 110), "Phao Tiêu")
+def build_buoy(m):
+    """phao tiêu hàng hải: thân nổi vàng (đáy tối), lồng bốn thanh tối, mặt tiêu chữ thập xanh, đèn hiệu trên đỉnh;
+    gốc tại mặt nước (thân chìm 0,22)"""
+    b = m.part()
+    b.lathe([(0.0, -0.22), (0.26, -0.2), (0.33, -0.05), (0.34, 0.08), (0.3, 0.14), (0.12, 0.18), (0.0, 0.18)], (0, 0, 0),
+            "stripe", segs=14, row_keys={0: "graphite", 1: "graphite"})
+    b.cyl(0.35, 0.35, 0.05, (0, 0, 0.1), "graphite", segs=14, bevel=0.0)
+    for i in range(4):
+        a = TAU * i / 4 + TAU / 8
+        b.sweep([(0.22 * math.cos(a), 0.22 * math.sin(a), 0.16), (0.07 * math.cos(a), 0.07 * math.sin(a), 0.9)], sq(0.03),
+                "graphite", side=(0, 0, 1))
+    for z, r in ((0.45, 0.16), (0.78, 0.09)):
+        b.cyl(r, r, 0.03, (0, 0, z), "graphite", segs=8, bevel=0.0)
+    b.box((0.02, 0.24, 0.2), (0, 0, 0.6), "housingLt", bevel=0.0, bev="none")
+    b.box((0.24, 0.02, 0.2), (0, 0, 0.6), "housingLt", bevel=0.0, bev="none")
+    L["status_lamp"](m, (0, 0, 0.92), r=0.05, collar="graphite")
+    m.notes.append("phao tiêu; gốc tại mặt nước")
+
+
 # ───────────────────────── xuất ─────────────────────────
 OUT_NAME = "factory_props.glb"
 
