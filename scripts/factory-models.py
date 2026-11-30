@@ -3563,7 +3563,7 @@ def manifest(res):
         if m.notes:
             models[mid]["notes"] = m.notes
     tex = ["paint_grain", "belt_rubber", "terrace_basalt", "sand_gravel", "factory_floor", "water_foam", "leaf_atlas",
-           "decal_atlas", "fx_steam_dust"]
+           "decal_atlas", "fx_steam_dust", "panel_detail"]
     doc = {
         "version": 1,
         "revision": 2,

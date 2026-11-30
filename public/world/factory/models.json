@@ -101,7 +101,8 @@
   "water_foam": "tex/water_foam.webp",
   "leaf_atlas": "tex/leaf_atlas.webp",
   "decal_atlas": "tex/decal_atlas.webp",
-  "fx_steam_dust": "tex/fx_steam_dust.webp"
+  "fx_steam_dust": "tex/fx_steam_dust.webp",
+  "panel_detail": "tex/panel_detail.webp"
  },
  "models": {
   "crateSrc": {

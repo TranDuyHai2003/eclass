@@ -1649,3 +1649,116 @@ Worker, ngủ = không ngủ), `factorySolver` 4, `factoryTeacher` 3. Cả bộ 
 - Mạch logic: dây tín hiệu có tầm (hiện nối kề + cổng OR làm dây), bảng chân trị trực quan, hiển thị tín hiệu trên cảnh khi bật lớp Xem.
 - Bơm tiêu thụ điện (hiện không); lưu chất trong khung chiếu AOI (`aoi.ts` chưa gửi mức mạng); blueprint cho loại rs3 (`BP_KINDS`).
 - Chơi thử mù màn 13–21 (lớp 7 / lớp 10 điện thoại / SV) — chưa làm; e2e trình duyệt mới ở mức khói.
+## Giai đoạn 2 — A1d art + animation (30/11/2026)
+
+Lý do: tự đánh giá A1c "~60–65 % Endfield — khoảng cách lớn nhất: dáng khối máy vẫn mẫu Giai đoạn 1 (ở góc xây chỉ thấy thêm LED +
+sọc)"; B3 thêm 11 loại thực thể (lưu chất / mạch / lò mẻ / tái chế) đang mượn mẫu gần nhất hoặc vẽ thủ tục (`FactoryOverlays.Rs3Body` —
+mỗi ống / bể là vài mesh React riêng); A2 máy khoan + vệt quặng là hình tạm. Theo `RESEARCH_RENDER_CODEX.md` §1 (mảng sáng / tối / tín
+hiệu), §5 (AO, mép vát), `RESEARCH_PHASE1_CODEX.md` §3 (máy đọc được chức năng, cổng hiển nhiên). Thiết kế gốc, không lấy hình / tên
+Endfield. Chỉ sửa nhóm hiển thị + script Blender: `scripts/factory-models.py`, `factoryModels.ts`, `factoryRender.ts`, `factoryFx.ts`
+(mới), `overlays/FactoryOverlays.tsx` (lọc lớp dự phòng), `FactoryScene.tsx` (bóng ma công cụ), `public/world/factory/{factory_machines,
+factory_infra}.glb + models.json`; test `tests/world/factoryA1d.test.ts` (mới, 6) + 1 dòng lọc trong `factoryRender.test.ts`. Không đụng
+`lib/world/factory/*`, `FactoryUi.tsx`, `factoryState.ts`, `sandbox/*`, `science/*`, `DiagLayer.tsx`.
+
+### Đã làm
+1. **Ngôn ngữ khối lượt 4** (`roof_slab`, `gear`, bảng màu `roof / bay / ac*`): ở 25–40 px chỉ đọc được MẢNG → mỗi máy = **mái phẳng sáng**
+   (kem trắng `#F2EEE4`, có khe bóng tối dưới mái) nổi trên **lõi máy tối** (`#262B33`), khoảng hở lộ **cơ cấu** (bánh răng thép / màu
+   nhấn trên mặt trước, piston, phễu, con lăn) và **một màu chức năng** (dải mép mái 0,075 ô + vấu góc): nguồn lục chanh, ép hổ phách, lắp
+   lam ngọc, ghép tím, tách san hô, nhiệt đỏ cam, lưu chất lam, mạch hồng tím, tái chế lục, giàn phơi lam trời, khoan vàng an toàn.
+   - **Lò ép** dựng lại: khung bốn cột kem đỡ xà đầu = mái phẳng (dải hổ phách), mặt trước **hở** → búa ép + khuôn thấy được từ camera
+     xây, xi-lanh thủy lực thép + hai bình tích áp trên mái, rèm an toàn hai cột vàng, cặp bánh răng ở bàn ép;
+   - **Kho phát kiện** dựng lại: mái gập → lõi kho tối + mái phẳng (lục chanh) + **cẩu dầm** trên mái vươn ra bãi kiện có kiện treo,
+     ô cửa sổ lộ kiện bên trong, khung cửa cuốn kem;
+   - mỏ cát (phễu tối, vành sáng, cabin mái phẳng thay hộp đèn), máy lắp (thân tối, vỏ kẹp sáng, gân giữa lam ngọc, bánh răng mặt trước),
+     máy ghép (trụ tối + mâm sáng + vòng tím), máy tách (lõi tối, phễu V sáng, bánh đà sọc san hô, bánh răng) — **giữ silhouette nhận diện
+     cũ**, đảo tương phản sáng / tối.
+   - Hợp đồng giữ nguyên: tên node + pivot + kênh của máy cũ (test kiểm), `_port_*` (cổng ra `[0.5, 0.1, 0]`), LOD1 một lưới, COLOR_0 vai
+     trò, nằm gọn trong ô; ngân sách tăng vừa phải (lò ép 1 450 → 2 000, máy lắp 1 650 → 2 300, máy tách 1 650 → 2 000, kho 1 100 → 1 300).
+2. **19 mẫu mới** (cùng ngôn ngữ, `factory_infra.glb` / `factory_machines.glb`):
+   - **ống** `pipeO / pipeI / pipeL / pipeT / pipeX` (thép sáng Ø 0,17, mặt bích + bu lông ở mép ô, hộp nối giữa có ô kính glow, giá đỡ
+     chữ U, **dải chỉ thị lưu chất** glow trên đỉnh mỗi nhánh) — renderer **tự nối theo hàng xóm** như băng: mặt nạ 4 bit (`pipeMask`:
+     ống / bể 4 phía, bơm / van chỉ theo trục, máy chỉ khi có lưu chất vào / ra, bến chỉ bến lưu chất) → `pipeShape` = (hình, hướng);
+   - **bể** (trụ kem, khe kính phía trước luôn quay về máy quay, **cột lưu chất glow co theo mức**, mái vòm, thang, 4 cổng ống);
+     **bơm** (thân xoắn tối, mô-tơ kem cánh tản nhiệt, **piston** đứng, **bánh đà** mặt trước); **cửa lấy nước** (bơm + ống hút cong
+     thả xuống nước + rọ lọc — tự chọn khi ô sau là nước); **van tràn** (thân cầu tối, **vô lăng đỏ** quay mở / đóng, **đồng hồ ngưỡng
+     có kim** theo p1 %);
+   - **cảm biến** (đầu dò kính hướng ô sau, cột + đèn, **cờ hiệu** giơ khi tín hiệu 1, dây tín hiệu sáng trên nền tới mũi tên ra);
+     **cổng logic** (bàn điều khiển tối khung kem + **trống sáu mặt** in biểu tượng AND / OR / NOT / XOR / CHỐT / ĐẾM, quay tới mặt
+     của phép p0, ổ vào sau + hai bên, dây glow);
+   - **lò nung mẻ** (buồng gạch + đai, mái phẳng đỏ cam, **ống khói gạch cao** góc sau — hình bóng nhận diện, cửa vòm + lỗ nhìn **lửa
+     phát sáng**, **cửa lò nâng** khi chờ nạp, ống xả khói ra cổng mặt trái + mặt bích), **giàn phơi gió** (khung hở, giá nan có phôi,
+     mái che nửa sau, **tua-bin gió** trục đứng, khay trượt theo mẻ), **buồng sấy nhiệt** (buồng cách nhiệt kem, cuộn ống đồng trên mái,
+     **quạt tuần hoàn**, **cửa kính nóng** phát sáng), **lò đốt mảnh** (buồng trụ tối, phễu nạp, **lửa** cửa trước, ống khói thép mảnh,
+     ống khí nóng ra mặt trái), **máy tái chế** (lõi tối + mái chữ U quanh phễu lớn, **hai con lăn nghiền** quay ngược nhau thấy từ trên,
+     bình nước lam), **máy khoan** (tháp giàn thuôn chân vàng, **đầu khoan nhún** + **mũi khoan xoắn quay**, miệng giếng có vụn quặng,
+     băng xả ngắn), **vệt quặng** `oreSand / oreShell` (cụm đá vát + tinh thể quặng vàng / đất nung).
+   - **Lá EMIT** mới (`*_fx`, vật liệu `emit_fire`, cờ `FLAG.EMIT = 4` trong `factoryModels`): tự phát sáng theo màu đỉnh (lửa, kính
+     nóng), không theo trạng thái, ẩn / hiện bằng kênh `scale` của pivot (than → cháy).
+3. **Lắp vào lô vẽ** (`factoryRender`): 19 họ mới nối cuối `FAMS` (giữ chỉ số họ cũ), mỗi họ vẫn ≤ 2 lệnh vẽ instancing (gần / xa) cho
+   mọi bản sao; `famOf(e, ctx)` nhận ngữ cảnh lưới (hàng xóm ống, đất cho cửa lấy nước, cờ quặng cho máy khoan); **vệt quặng = "thực thể
+   ảo"** (như nhịp cầu) cho mọi ô quặng trống — ô có máy khoan không vẽ quặng chồng. CDN chưa có GLB mới → `resolve` **mượn họ cũ có mẫu**
+   như B3 (lò nung ← máy ghép…), họ lưu chất / mạch → lớp dự phòng thủ tục (`FallbackEnts` chỉ vẽ khi họ chưa có mẫu — `rs3HasModel`).
+   Bóng ma công cụ dùng LOD1 của mẫu mới (ống / bơm / cổng… trước đây không có bóng ma).
+4. **Animation theo trạng thái** (kênh trong GLB → `aAnim` theo bản sao, không thêm lệnh vẽ):
+   - máy bộ luật 3 (khung Worker): lò nung cửa nâng / hạ + lửa thở chậm theo mẻ; lò đốt lửa + ghi lò; buồng sấy quạt + kính nóng; giàn phơi
+     tua-bin (luôn quay chậm theo gió, nhanh khi phơi) + khay trượt; máy tái chế hai con lăn; máy khoan mũi xoắn quay + đầu nhún;
+   - lưu chất / mạch (`stats.rs3`, ~4 lần/s, `animateRs3`): **ống / bể** màu lưu chất (nước lam, khí nóng cam) × độ sáng theo mức, cột trong
+     bể **dâng / hạ mềm** (lọc mũ 5/s); **bơm** chạy = piston + bánh đà, mạch tắt = đỏ; **van** vô lăng vặn mở khi tràn (mềm), kim theo p1;
+     **cảm biến** cờ giơ + hồng sáng khi 1; **cổng** trống quay tới mặt phép. Không có nhấp nháy ở nhánh này (màu đổi theo số liệu).
+5. **VFX + phản hồi** (`factoryFx.ts`, mỗi loại MỘT lệnh vẽ, chỉ khi có):
+   - **khói** (lò nung / lò đốt, xám ấm, bốc 1,5 m, nở to), **hơi** (buồng sấy, trắng, tan nhanh), **bụi** (máy khoan / tái chế, vàng đất,
+     thấp, toả ngang): 5 hạt / máy đang chạy, vị trí + cỡ + độ mờ tính trong vertex shader (CPU chỉ ghi neo từ `smokeAnchor` /
+     `dustAnchor` của manifest), mép bông giải tích, mờ hai đầu đời;
+   - **bật nhẹ khi đặt**: công trình vừa đặt (≤ 6 cái / lần, không tính lúc nạp màn) co 0,85 → vượt 1,05 → 1 trong 0,4 s;
+   - **tia nối đúng**: đặt ống / bể / bơm / van có hàng xóm lưu chất → đốm sáng chạy lần lượt dọc mạng (BFS ≤ 24 ô, gần trước); đặt băng →
+     chạy xuôi tới công trình đầu tiên. Mỗi ô sáng 0,32 s, trễ 0,05 s / ô — một vệt đi qua, không chớp toàn vùng (≤ 1 lần / lần đặt);
+   - **giảm chuyển động**: không khói / tia / bật; kênh quay / theo đồng hồ đứng yên (như các máy cũ), mức bể nhảy thẳng.
+6. **Texture vẽ tay (Codex, theo yêu cầu bổ sung "không chỉ màu phẳng")**: `tex/panel_detail.webp` (512², 5,4 KB, nguồn 1024² ở
+   `blender-src/factory/tex_src/panel_detail.png`): tấm ốp kim loại sơn 4 × 4 lát liền — đường ghép tấm, đinh tán góc, nắp kỹ thuật,
+   mép sơn mòn, vết xước nhẹ, xám trung tính (90–170, trung vị 128). Chiếu phẳng theo pháp tuyến như hạt sơn (ô 1,1 m), điều biến màu sơn
+   `× (1 + (t − 0,5) · 0,55)` → **0 lệnh vẽ, 0 UV mới**, xa thì mipmap về xám 50 % = không đổi màu (`modelU.uPanel / uPanelK`).
+
+### Số đo
+- Tam giác LOD0 (LOD1): kho phát 1 061 → 1 165 (186 → 256), mỏ cát 1 149 → 1 205, lò ép 1 299 → 1 621 (293 → 335), máy lắp 1 487 → 1 885,
+  máy ghép 1 525 → 1 557, máy tách 1 482 → 1 726. Mẫu mới: ống 364–646 (106–124), bể 948 (320), bơm 1 153 / cửa lấy nước 1 303, van 987,
+  cảm biến 559, cổng 791, lò nung 1 415 (360), giàn phơi 1 391, buồng sấy 977, lò đốt 974, tái chế 1 571, máy khoan 979, vệt quặng 462 (72).
+  Mọi mẫu ≤ ngân sách (bảng `budget` trong models.json).
+- File (meshopt `--lit`): `factory_machines.glb` 495 → **813 KB**, `factory_infra.glb` 273 → **619 KB** (19 mẫu mới × 2 LOD), `models.json`
+  84 → ~100 KB, `tex/panel_detail.webp` +5,4 KB.
+- Lệnh vẽ (theo thiết kế, CHƯA đo trong trình duyệt): mỗi họ mới ≤ 2 (gần / xa) chỉ khi có bản sao; khói / bụi +1, tia nối +1 chỉ khi đang
+  có. Màn 13–19 trước đây vẽ mỗi ống / bể / bơm bằng 2–4 mesh React riêng → nay instancing (giảm lệnh vẽ ở màn lưu chất).
+- **CHƯA ĐO `__perf`** (người dùng: "tăng tốc, bỏ chụp ảnh / đo / chơi thử, sẽ tự kiểm") — bảng trước / sau desktop mid / high / điện thoại
+  cho màn 3, 8, 12, 13, 16, 19, thử tải, sandbox để lượt sau. Kịch bản đo sẵn: scratchpad `a1d/cap.mjs` (cùng khung với A1c).
+
+### Ảnh
+`shots/a1d-closeup-machines.jpg` (trên lượt 3 / dưới lượt 4, Blender cùng camera), `shots/a1d-cam-machines.jpg` (camera game 13 m, trái
+trước / phải sau), `shots/a1d-blender-new.jpg` (19 mẫu mới), tờ mẫu `shots/p1-models4-{lod0,lod1,poses,30m}.jpg` (poses: lò nung, bơm,
+máy khoan, lò đốt), một ảnh trong game `shots/a1d-desk-lv16c.jpg` (màn 16: lò nung + bể khí nóng + ống + cổng — GLB lượt 4, không lỗi
+console), `shots/a1d-desk-lv3-before.jpg` (màn 3 trước khi đổi mẫu).
+
+### Test
+`tests/world/factoryA1d.test.ts` (6): ống tự nối đủ 15 mặt nạ + luật nối (bơm / van theo trục, máy / bến lưu chất); họ hình (máy bộ luật 3,
+cửa lấy nước, máy khoan trên quặng); tia nối (băng xuôi, ống BFS, không nối → không tia); bật khi đặt (0,85 → ≤ 1,08 → 1, liên tục);
+models.json lượt 4 (đủ mẫu, ngân sách, ≤ 7 pivot / 4 kênh, cổng ra, lá emit, neo khói, kênh máy cũ giữ nguyên); lô GLB thật (bbox trong ô,
+trống cổng = XOR, mực bể 50 %, màu nước / bơm chạy / mạch tắt, không nhấp nháy, quặng ảo + máy khoan). `factoryRender.test.ts`: phép so
+LOD thủ tục bỏ qua họ A1d. Lần chạy cuối trước bước texture: `tests/world/factory*.test.ts` + `hubFactoryGate` **288 / 288**; sau bước
+texture + quặng chỉ chạy `tsc` (yêu cầu tăng tốc).
+
+### Tự đánh giá thẳng thắn (Endfield ~70 %?)
+- ✓ Ở góc xây, máy giờ là **mảng sáng trên nền tối** + một màu chức năng → phân biệt loại máy bằng màu / dáng ở 30 px (lò ép đọc là khung ép
+  thấy búa, kho phát có cẩu dầm, lò nung có ống khói gạch, máy khoan là tháp giàn); lưu chất / mạch / lò mẻ không còn mượn hình.
+- ✓ Lưu chất đọc được bằng mắt: ống tự nối, dải chỉ thị màu lưu chất, bể có cột dâng / hạ; mạch có cờ hiệu + dây sáng + trống phép.
+- ~ Vẫn là màu đỉnh + một texture chi tiết chung; chưa có atlas vật liệu riêng (kim loại mòn mép theo cạnh, lưới thép, cao su) như AIC —
+  bước tiếp: atlas trim 4 ô (Codex) + UV hộp cho mặt lớn.
+- ~ Kho / bộ chia / bến / tay gắp chỉ đổi màu, chưa dựng lại dáng; cổng Nhà máy giữ nguyên (đã làm ở D2).
+- ✗ Chưa kiểm trong trình duyệt ngoài một ảnh màn 16: khói / tia / bật chưa nhìn tận mắt, chưa đo GPU / lệnh vẽ, chưa kiểm điện thoại.
+- ✗ Lớp sandbox (`sandbox/SandboxLayer.OrePatches`, của D1) vẫn vẽ đá tạm dưới cụm quặng mới → **đề xuất** D1 bỏ `rocks` (giữ viền ô).
+- ✗ GLB tăng ~660 KB; có thể giảm bằng LOD0 ít mặt bích / bu lông hơn ở ống hoặc tách `factory_rs3.glb` nạp lười.
+
+### File public/world đổi (người điều phối tải CDN + cập nhật `lib/world/assetVersions.json`)
+`factory/factory_machines.glb`, `factory/factory_infra.glb`, `factory/models.json`, `factory/tex/panel_detail.webp` (mới).
+
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-models.py -- --root <repo> --export --render` → gộp lại mục đạo cụ
+(family `props`, `files.props`) từ models.json cũ (hoặc chạy `factory-props.py --export` sau) → `node scripts/glb-meshopt.mjs
+public/world/factory/<file>.glb --lit`.
+
