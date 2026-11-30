@@ -32,7 +32,12 @@ export type ToolId =
   /** máy tách vỏ (đồng sản phẩm: tấm + mảnh) */
   | "crack"
   /** máy khoan: nguồn trên ô quặng — món + tốc độ do vỏ sandbox gán theo mỏ (lib/world/factory/world/runtime.ts) */
-  | "drill";
+  | "drill"
+  // ── B1 · thế giới phản ứng: cột điện mang vai trò (p0) — lõi coi như cột thường, vỏ B1 (world/reactive.ts) đọc p0 ──
+  /** Tháp ổn định (cột p0 = 1): làm tan Vân Rỗng trong 6 ô khi lưới có điện */
+  | "stab"
+  /** Bộ lọc nhiễu (cột p0 = 2): hút tối đa 24 nhiễu / chunk / 2 s khi có điện */
+  | "silencer";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -566,6 +571,10 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
     case "drill":
       // món / tốc độ thật do vỏ sandbox gán (luồng chính không biết ẩn số của mỏ)
       return { k: "place", x, y, kind: KIND.SOURCE, dir, p0: ITEM.SAND, p1: 60 };
+    case "stab":
+      return { k: "place", x, y, kind: KIND.POLE, dir, p0: 1 };
+    case "silencer":
+      return { k: "place", x, y, kind: KIND.POLE, dir, p0: 2 };
   }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */

@@ -33,6 +33,8 @@ export const WORLD_TOOLS: ToolId[] = [
   "seal",
   "crack",
   "chest",
+  "stab",
+  "silencer",
 ];
 
 export const WORLD_SPEC: LevelSpec & ToolCfg = {

@@ -16,9 +16,12 @@ import { ITEM, ITEM_COUNT, ITEMS, KIND, TPS, type L2 } from "../defs";
 import { FactorySim, type Command, type CmdError, type Snapshot } from "../sim";
 import { b64url, canonDecode, canonEncode, crc32, unb64url } from "../canon";
 import { CHUNK, ORE_MASK, PRESETS, REGION, WORLD_GEN_VERSION, WorldGen, type Deposit, type PresetId, type WorldCfg } from "./gen";
-import { DRY_SCHED, emptyFrameSim, reframeSnapshot, simFromFrame, stripTerrain, touchedChunks, type Frame } from "./frame";
+import { emptyFrameSim, reframeSnapshot, simFromFrame, stripTerrain, touchedChunks, type Frame } from "./frame";
 import { ASSAY_SAMPLES, MAX_SAMPLES, estimate, type DepositEstimate } from "./survey";
 import { BOARD_PERIOD, MAX_ACTIVE, PRICE, acceptOffer, boardOffers, tierOf, updateActive, type Active, type Offer } from "./contracts";
+// B1 · thế giới phản ứng (bầy Vân Rỗng, thời tiết + triều, thị trường vùng, gói thầu, đối thủ AI)
+import { WorldB1, type B1Op, type B1Save, type B1View } from "./reactive";
+import type { B1Overrides } from "./b1cfg";
 
 export const WORLD_ID = "world";
 /** khung đầu (ô) và trần khung (lõi lưới đặc — xem PLAN.md "A2 · quyết định") */
@@ -34,12 +37,15 @@ export type WorldOp =
   | { op: "assay"; dep: number }
   | { op: "expand"; dir: 0 | 1 | 2 | 3 }
   | { op: "accept"; key: string }
-  | { op: "abandon"; key: string };
+  | { op: "abandon"; key: string }
+  | B1Op;
 
 export interface WorldInit {
   seed: number;
   size: number;
   preset: PresetId;
+  /** ghi đè thông số B1 (test / manifest nghiên cứu) — lưu theo bản lưu */
+  b1o?: B1Overrides;
 }
 
 interface DepState {
@@ -109,6 +115,8 @@ export interface WorldStatsMsg {
   chunks: number;
   /** sự kiện mới (thông báo) */
   ev: L2[];
+  /** B1 · thế giới phản ứng */
+  b1: B1View;
 }
 export interface WorldResMsg {
   t: "worldRes";
@@ -127,7 +135,8 @@ const itemName = (i: number) => ITEMS[i]?.name ?? L("?", "?");
 
 /** trạng thái lưu (canon + CRC) */
 export interface WorldSave {
-  v: 1;
+  /** 1 = A2 (chuyển sang khi nạp), 2 = + B1 */
+  v: 1 | 2;
   gen: number;
   seed: number;
   size: number;
@@ -146,6 +155,9 @@ export interface WorldSave {
   chunks: number[];
   sim: Snapshot;
   at: number;
+  /** v2: trạng thái B1 + ghi đè thông số */
+  b1?: B1Save;
+  b1o?: B1Overrides;
 }
 
 export class SandboxRuntime {
@@ -167,7 +179,12 @@ export class SandboxRuntime {
   /** đơn đã nhận (khoá kỳ:k) — không hiện lại trên bảng */
   taken = new Set<string>();
   events: L2[] = [];
-  private docks: { e: number; label: number }[] = [];
+  docks: { e: number; label: number }[] = [];
+  /** B1 · thế giới phản ứng */
+  b1: WorldB1;
+  readonly b1o: B1Overrides | undefined;
+  /** nhật ký thao tác thế giới + lệnh xây của người chơi (phát lại tất định ở mức thế giới) */
+  journal: { t: number; k: "op" | "cmd"; v: WorldOp | Command }[] = [];
 
   constructor(init: WorldInit | WorldSave) {
     const save = "v" in init ? init : null;
@@ -199,6 +216,15 @@ export class SandboxRuntime {
     this.sim.ensureTopo();
     this.base = this.sim.snapshot();
     this.findDocks();
+    this.b1o = init.b1o;
+    this.b1 = new WorldB1(this, init.b1o ?? {});
+    if (save?.b1) this.b1.load(save.b1);
+    else if (save) {
+      // bản lưu A2 (v1): bán lẻ cũ giữ thành thu nhập, hàng đã giao coi như đã bán
+      let legacy = 0;
+      for (const d of this.docks) for (let i = 1; i < ITEM_COUNT; i++) legacy += this.sim.got[d.e * ITEM_COUNT + i] * (PRICE[i] ?? 0);
+      this.b1.migrateV1(legacy);
+    }
   }
 
   // ───────────── tiện ích ─────────────
@@ -219,14 +245,17 @@ export class SandboxRuntime {
   get tick() {
     return this.sim.tick;
   }
-  /** xu: khởi đầu + bán lẻ tại bến + thưởng − chi */
+  /** thu nhập bán hàng (xu): bán lẻ cũ (bản lưu A2) + bán qua thị trường vùng (B1) */
   income(): number {
-    let v = 0;
-    for (const d of this.docks) for (let i = 1; i < ITEM_COUNT; i++) v += this.sim.got[d.e * ITEM_COUNT + i] * (PRICE[i] ?? 0);
-    return v;
+    return this.b1.legacy + Math.floor(this.b1.sales / 10);
   }
+  /** xu: khởi đầu + sổ B1 (bán, thầu, bảo hiểm − ký quỹ − chi B1) + thưởng − chi */
   credits(): number {
-    return this.gen.preset.credits + this.income() + this.rewards - this.spent;
+    return this.gen.preset.credits + this.b1.legacy + Math.floor(this.b1.cash / 10) + this.rewards - this.spent;
+  }
+  /** băm cả thế giới (lõi + B1) */
+  worldHash(): number {
+    return (Math.imul(this.sim.hash() ^ 0x9e3779b9, 16777619) ^ this.b1.hash()) >>> 0;
   }
   private dockGot(label: number, item: number) {
     const d = this.docks.find((x) => x.label === label);
@@ -288,14 +317,22 @@ export class SandboxRuntime {
     if (cmd.k === "param") return { err: "locked", msg: L("Không đổi được thông số công trình của thế giới", "World structures' parameters can't be changed") };
     if (cmd.k !== "place") return { cmd };
     if (cmd.kind === KIND.SINK) return { err: "param", msg: L("Bến do thế giới đặt sẵn — không xây thêm được", "Docks are placed by the world — you can't build more") };
-    if (cmd.kind !== KIND.SOURCE) return { cmd };
+    if (cmd.kind !== KIND.SOURCE) return this.b1.filter(cmd);
     const c = this.sim.idx(cmd.x, cmd.y);
     if (c < 0) return { err: "bounds", msg: L("Ngoài vùng xây", "Outside the build area") };
     const d = this.gen.depositAt(this.frame.x0 + cmd.x, this.frame.y0 + cmd.y);
     if (!d || !(this.sim.tflags[c] & ORE_MASK)) return { err: "param", msg: L("Máy khoan chỉ đặt trên ô quặng (vệt cát / vỏ)", "Drills go on ore tiles only (sand / shell patches)") };
     const s = this.dep(d.id);
     if (s.dry) return { err: "param", msg: L("Mỏ này đã cạn", "This deposit is exhausted") };
-    return { cmd: { k: "place", x: cmd.x, y: cmd.y, kind: KIND.SOURCE, dir: cmd.dir, p0: d.item, p1: this.drillRate(d, s), p2: 0 } };
+    return this.b1.filter({ k: "place", x: cmd.x, y: cmd.y, kind: KIND.SOURCE, dir: cmd.dir, p0: d.item, p1: this.drillRate(d, s), p2: 0 });
+  }
+  /** lệnh xây của người chơi: lọc → hàng đợi lõi → nhật ký thế giới */
+  cmd(c: Command): { ok: true } | { err: CmdError; msg: L2 } {
+    const r = this.filterCmd(c);
+    if ("err" in r) return r;
+    this.sim.enqueue(r.cmd);
+    this.journal.push({ t: this.sim.tick + 1, k: "cmd", v: c });
+    return { ok: true };
   }
 
   // ───────────── sau mỗi tick ─────────────
@@ -327,6 +364,7 @@ export class SandboxRuntime {
       for (const o of due) this.finishOp(o);
     }
     if (this.active.length) this.updateContracts();
+    this.b1.afterStep();
   }
 
   private rescanDrills() {
@@ -348,22 +386,21 @@ export class SandboxRuntime {
     }
   }
 
-  private updateDeposit(id: number) {
+  updateDeposit(id: number) {
     const d = this.gen.depositById(id);
     const s = this.dep(id);
     if (!d || s.dry) return;
     if (s.mined >= d.R0) {
       s.dry = true;
       s.stage = STAGES;
-      for (const r of this.sortedDrills(id)) this.sim.enqueue({ k: "param", x: this.sim.ex[r.e], y: this.sim.ey[r.e], p2: DRY_SCHED });
+      for (const r of this.sortedDrills(id)) this.b1.syncDrill(r.e);
       this.events.push(L(`Mỏ ${itemName(d.item).vi.toLowerCase()} (${d.x}, ${d.y}) đã cạn — dời máy khoan sang mỏ khác`, `The ${itemName(d.item).en.toLowerCase()} deposit at (${d.x}, ${d.y}) is exhausted — move your drills`));
       return;
     }
     const stage = Math.min(STAGES - 1, Math.floor((STAGES * s.mined) / d.R0));
     if (stage !== s.stage) {
       s.stage = stage;
-      const p1 = this.drillRate(d, s);
-      for (const r of this.sortedDrills(id)) this.sim.enqueue({ k: "param", x: this.sim.ex[r.e], y: this.sim.ey[r.e], p1 });
+      for (const r of this.sortedDrills(id)) this.b1.syncDrill(r.e);
       if (stage === STAGES / 2) this.events.push(L(`Mỏ (${d.x}, ${d.y}) đã khai thác quá nửa — tốc độ khoan giảm dần`, `Deposit (${d.x}, ${d.y}) is past half — drill speed is falling`));
     }
   }
@@ -427,6 +464,8 @@ export class SandboxRuntime {
   /** thao tác của người chơi; `reframed` = khung đổi (host thay mô phỏng) */
   op(o: WorldOp): { ok: boolean; msg?: L2; reframed?: boolean } {
     const no = (vi: string, en: string) => ({ ok: false, msg: L(vi, en) });
+    this.journal.push({ t: this.sim.tick, k: "op", v: o });
+    if (o.op === "repair" || o.op === "sell" || o.op === "bid" || o.op === "insure" || o.op === "feed" || o.op === "purge") return this.b1.op(o);
     const cr = this.credits();
     switch (o.op) {
       case "scout": {
@@ -505,6 +544,7 @@ export class SandboxRuntime {
     this.sim.ensureTopo();
     this.base = this.sim.snapshot();
     this.findDocks();
+    this.b1?.onReframe();
     // vùng trong khung coi như đã khảo sát (thấy tận mắt)
     for (let ry = Math.floor(n.y0 / REGION); ry * REGION < n.y0 + n.H; ry++) for (let rx = Math.floor(n.x0 / REGION); rx * REGION < n.x0 + n.W; rx++) this.scouted.add(ry * this.gen.regions + rx);
     return true;
@@ -539,7 +579,7 @@ export class SandboxRuntime {
       preset: this.gen.preset.id,
       frame: { ...this.frame },
       framesMax: FRAME_MAX,
-      credits: this.gen.preset.credits + income + this.rewards - this.spent,
+      credits: this.credits(),
       income,
       rewards: this.rewards,
       spent: this.spent,
@@ -556,13 +596,14 @@ export class SandboxRuntime {
       tier: tierOf(this.done),
       chunks: touchedChunks(this.sim, this.frame).length,
       ev,
+      b1: this.b1.view(),
     };
   }
 
   toSave(): WorldSave {
     const f = this.frame;
     return {
-      v: 1,
+      v: 2,
       gen: WORLD_GEN_VERSION,
       seed: this.cfg.seed,
       size: this.gen.size,
@@ -581,6 +622,8 @@ export class SandboxRuntime {
       chunks: touchedChunks(this.sim, f),
       sim: stripTerrain(this.sim.snapshot()),
       at: Date.now(),
+      b1: this.b1.save(),
+      ...(this.b1o ? { b1o: this.b1o } : {}),
     };
   }
 }
@@ -637,7 +680,7 @@ export function worldSaveFromBytes(b: Uint8Array): WorldSave | null {
     return null;
   }
   const s = o as WorldSave;
-  if (!s || typeof s !== "object" || s.v !== 1 || s.gen !== WORLD_GEN_VERSION || !PRESETS[s.preset]) return null;
+  if (!s || typeof s !== "object" || (s.v !== 1 && s.v !== 2) || s.gen !== WORLD_GEN_VERSION || !PRESETS[s.preset]) return null;
   if (!Array.isArray(s.frame) || s.frame.length !== 4 || !s.sim || typeof s.sim !== "object" || s.sim.v !== 2) return null;
   const [x0, y0, W, H] = s.frame;
   if (![x0, y0, W, H].every((v) => Number.isInteger(v) && v >= 0) || W > FRAME_MAX || H > FRAME_MAX || W % CHUNK || H % CHUNK) return null;

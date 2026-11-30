@@ -22,6 +22,8 @@ import { loadLevel, useFactory } from "../factoryState";
 import { cam } from "../FactoryScene";
 import { camFocus, loadWorldBytes, randomSeed, refreshSaveMeta, requestSave, setWorldInit, setWorldSave, useSandbox, worldOp } from "./sandboxState";
 import { MAP_N, cachedMap, worldMap } from "./worldMap";
+// B1 · thế giới phản ứng (thời tiết, cảnh báo, thị trường, nhiễu / bầy, đối thủ)
+import { B1Alerts, B1BarChips, B1Panel } from "./B1Hud";
 import "./sandbox.css";
 
 type Tx = (vi: string, en: string) => string;
@@ -60,6 +62,7 @@ export function SandboxBar({ T, lang }: { T: Tx; lang: Lang }) {
         <ClipboardList size={17} /> <span>{T("Hợp đồng", "Contracts")}</span>
         {open > 0 && <b className="w-sb__badge">{open}</b>}
       </button>
+      <B1BarChips T={T} lang={lang} />
     </div>
   );
 }
@@ -92,9 +95,10 @@ export function SandboxPanels({ T, lang }: { T: Tx; lang: Lang }) {
   const panel = useSandbox((s) => s.panel);
   const level = useFactory((s) => s.level);
   useEscLayer(panel !== null, () => useSandbox.setState({ panel: null }));
-  if (!panel) return null;
+  if (!panel) return level === WORLD_ID ? <B1Alerts T={T} lang={lang} /> : null;
   if (panel === "setup") return <SetupPanel T={T} lang={lang} />;
   if (level !== WORLD_ID) return null;
+  if (panel === "b1") return <B1Panel T={T} lang={lang} />;
   return panel === "map" ? <MapPanel T={T} lang={lang} /> : <BoardPanel T={T} lang={lang} />;
 }
 

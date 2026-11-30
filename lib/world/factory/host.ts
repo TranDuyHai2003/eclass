@@ -390,18 +390,16 @@ export class SimHost {
       case "cmd": {
         // bản sao co-op không nhận lệnh cục bộ (lệnh đi qua máy chủ phòng)
         if (this.replica) return;
-        let cmd = m.cmd;
         if (this.world) {
-          // sandbox: máy khoan nhận món + tốc độ của mỏ dưới ô; bến / "param" bị chặn
-          const r = this.world.filterCmd(cmd);
+          // sandbox: máy khoan nhận món + tốc độ của mỏ dưới ô; bến / "param" bị chặn; B1: tháp tốn xu, trạm gió theo thời tiết
+          // (lọc + hàng đợi lõi + nhật ký thế giới)
+          const r = this.world.cmd(m.cmd);
           if ("err" in r) {
             this.post({ t: "result", id: m.id, res: { ok: false, applied: 0, err: r.err } });
             this.post({ t: "worldRes", id: -1, ok: false, msg: r.msg });
             return;
           }
-          cmd = r.cmd;
-        }
-        this.sim.enqueue(cmd);
+        } else this.sim.enqueue(m.cmd);
         this.pendingIds.push(m.id);
         // đang tạm dừng: áp dụng ngay bằng một tick (xây khi dừng vẫn thấy kết quả)
         if (this.speed === 0) this.tickN(1, now);

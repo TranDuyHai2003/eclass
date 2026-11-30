@@ -4635,6 +4635,10 @@ export function toolCmd(tool, x, y, dir, o = {}) {
         case "drill":
             // món / tốc độ thật do vỏ sandbox gán (luồng chính không biết ẩn số của mỏ)
             return { k: "place", x, y, kind: KIND.SOURCE, dir, p0: ITEM.SAND, p1: 60 };
+        case "stab":
+            return { k: "place", x, y, kind: KIND.POLE, dir, p0: 1 };
+        case "silencer":
+            return { k: "place", x, y, kind: KIND.POLE, dir, p0: 2 };
     }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */

@@ -47,6 +47,8 @@ import {
   Wind,
   X,
   Zap,
+  ShieldHalf,
+  AudioLines,
 } from "lucide-react";
 import { INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, RECIPES, REASON, SPLIT_MODE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
 import { CHALLENGES, LEVEL_BY_ID, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
@@ -136,6 +138,8 @@ const TOOL_META: Record<Tool, { icon: typeof Hand; vi: string; en: string }> = {
   fastBelt: { icon: ChevronsRight, vi: "Băng nhanh", en: "Fast belt" },
   crack: { icon: Scissors, vi: "Máy tách", en: "Cracker" },
   drill: { icon: Pickaxe, vi: "Khoan", en: "Drill" },
+  stab: { icon: ShieldHalf, vi: "Tháp ổn định 30 xu", en: "Stabilizer 30 cr" },
+  silencer: { icon: AudioLines, vi: "Lọc nhiễu 20 xu", en: "Silencer 20 cr" },
   remove: { icon: Eraser, vi: "Gỡ", en: "Remove" },
 };
 /** nhóm công cụ: nhóm nhiều biến thể mở dải chọn phía trên thanh */
@@ -162,11 +166,12 @@ const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] 
   { id: "drill", tools: ["drill"] },
   { id: "mach", tools: ["press", "assemble", "seal", "crack"], vi: "Máy", en: "Machine" },
   { id: "chest", tools: ["chest"] },
+  { id: "def", tools: ["stab", "silencer"], vi: "Phòng hộ", en: "Defense" },
 ];
 const WORLD_GROUPS_COMPACT: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   { id: "belt", tools: ["belt", "fastBelt", "split", "tunnel", "bridge"], vi: "Băng", en: "Belt" },
   { id: "ins", tools: ["inserter", "filterInserter", "longInserter"], vi: "Tay", en: "Arm" },
-  { id: "gen", tools: ["pole", "wind", "wheel"], vi: "Điện", en: "Power" },
+  { id: "gen", tools: ["pole", "wind", "wheel", "stab", "silencer"], vi: "Điện", en: "Power" },
   { id: "drill", tools: ["drill"] },
   { id: "mach", tools: ["press", "assemble", "seal", "crack", "chest"], vi: "Máy", en: "Make" },
 ];
