@@ -72,10 +72,8 @@ describe("Trang Điểm thưởng của học sinh", () => {
 
   test("tiến độ tuần: đếm số lần nộp bài tuần này", async () => {
     const s = await fx.user();
-    await prisma.pointLedger.createMany({ data: [
-      { userId: s.id, amount: 2, source: "TEST_SUBMIT" },
-      { userId: s.id, amount: 3, source: "TEST_SCORE" },
-    ] });
+    await fx.attempt((await fx.test()).id, s.id, 8);
+    await prisma.pointLedger.createMany({ data: [{ userId: s.id, amount: 3, source: "TEST_SCORE" }] });
     const d = await getStudentPointsPage(s.id);
     assert.equal(d.wallet.weekActivities, 1);
     assert.equal(d.wallet.weekTarget, POINTS.streak.minActivities);
@@ -179,12 +177,9 @@ describe("Chip điểm trên header", () => {
 describe("Thẻ chào trang chủ: tiến độ tuần", () => {
   test("đếm lần nộp bài tuần này, chưa tính chuỗi", async () => {
     const s = await fx.user();
-    await prisma.pointLedger.createMany({ data: [
-      { userId: s.id, amount: 2, source: "TEST_SUBMIT" },
-      { userId: s.id, amount: 1, source: "HOMEWORK_SUBMIT" },
-      { userId: s.id, amount: 3, source: "TEST_SCORE" },
-      { userId: s.id, amount: 2, source: "TEST_SUBMIT", createdAt: new Date(Date.now() - 9 * 86400000) },
-    ] });
+    await fx.attempt((await fx.test()).id, s.id, 8);
+    await prisma.homeworkSubmission.create({ data: { userId: s.id, lessonId: (await fx.homeworkLesson()).id, attachments: [] } });
+    await fx.attempt((await fx.test()).id, s.id, 8, new Date(Date.now() - 9 * 86400000)); // tuần trước
     const card = await getPointsCard(s.id);
     assert.equal(card.weekActivities, 2);
     assert.equal(card.thisWeekCounted, false);

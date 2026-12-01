@@ -41,7 +41,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
         id: true,
         title: true,
         position: true,
-        chapter: { select: { title: true, position: true, course: { select: { id: true, title: true, createdAt: true } } } },
+        chapter: { select: { title: true, position: true, course: { select: { id: true, title: true, createdAt: true, level: true, classes: { select: { id: true } } } } } },
         createdAt: true,
         test: { select: { id: true, title: true, type: true, createdAt: true, duration: true, dueDate: true, deadlines: { select: { classId: true, dueDate: true } } } },
       },
@@ -57,7 +57,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
         test: { select: { title: true, lesson: { select: { id: true, title: true } } } },
       },
     }),
-    prisma.user.findUnique({ where: { id: userId }, select: { classId: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { classId: true, level: true } }),
   ]);
   const classId = me?.classId ?? null;
   const dueOf = (l: (typeof lessons)[number]) => (l.test ? effectiveDueDate(l.test, classId) : null);
@@ -66,6 +66,9 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
   // Huy hiệu "+xu" đúng luật thật (lib/points/hooks.ts): chỉ đề BTVN, nộp trước hạn / chưa hạn mà bài còn mới
   const xuNow = (l: (typeof lessons)[number]) => {
     if (l.test?.type !== "HOMEWORK") return false;
+    // Cùng luật với courseCountsForXu: khoá gắn lớp → phải đúng lớp mình; khoá không gắn lớp → đúng trình độ
+    const course = l.chapter.course;
+    if (course.classes.length > 0 ? !classId || !course.classes.some((c) => c.id === classId) : course.level !== me?.level) return false;
     const due = dueOf(l);
     if (due) return due.getTime() >= Date.now();
     return isFreshWork(new Date(Math.max(l.createdAt.getTime(), l.test.createdAt.getTime())));
@@ -130,6 +133,8 @@ export async function getVisibleCourseIds(userId: string): Promise<string[]> {
     !user || user.role !== "STUDENT" || !user.classId
       ? {}
       : { OR: [{ classes: { some: { id: user.classId } } }, { classes: { none: {} }, level: user.level }] };
-  const rows = await prisma.course.findMany({ where: { ...where, isPublished: true }, select: { id: true } });
+  // Không lọc isPublished: trên web mọi khoá đều isPublished=false (01/12/2026) → danh sách "Nộp bài tập nhận xu" ở Tiệm quà
+  // luôn trống; trang chủ cũng không lọc (actions/course.ts)
+  const rows = await prisma.course.findMany({ where, select: { id: true } });
   return rows.map((r) => r.id);
 }

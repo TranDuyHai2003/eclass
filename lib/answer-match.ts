@@ -2,12 +2,17 @@
  * Chấm đáp án trắc nghiệm / đúng-sai / trả lời ngắn (dùng chung khi nộp bài và khi chấm lại cả đề).
  *
  * Trả lời ngắn có nhiều đáp án đúng (29/11/2026, thầy báo "520/519,62" bị chấm sai khi học sinh ghi 519,62):
- *  - thầy ngăn các đáp án bằng "/" (hoặc "|", ";") → khớp MỘT trong số đó là đúng;
- *  - nhưng "1/2" vẫn là phân số: "/" chỉ là dấu ngăn khi có từ 3 phần trở lên, có dấu cách quanh "/",
- *    hoặc một phần là số thập phân (vd 520/519,62) — đề trả lời ngắn THPT ghi số thập phân, không ghi phân số.
+ *  - thầy ngăn các đáp án bằng "/" (hoặc "|") → khớp MỘT trong số đó là đúng;
+ *  - nhưng "1/2", "1 / 2" vẫn là phân số: "/" chỉ là dấu ngăn khi có từ 3 phần trở lên hoặc một phần là số thập phân
+ *    (vd 520/519,62) — đề trả lời ngắn THPT ghi số thập phân, không ghi phân số.
+ *  - KHÔNG tách ";" (rà soát 01/12: đáp án toạ độ / khoảng "(1;2)", "[-1;3]" bị tách hỏng → ghi đúng bị chấm Sai).
  */
 
-const stripUrl = (s: string) => {
+/** Bài nháp khôi phục từ máy khác có thể là mảng / số (JSON.parse) → đưa về chuỗi, không làm hỏng lượt nộp (rà soát 01/12) */
+const asText = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : Array.isArray(v) ? v.join(",") : String(v));
+
+const stripUrl = (raw: string) => {
+  const s = asText(raw);
   if (!(s.startsWith("http://") || s.startsWith("https://"))) return s;
   try {
     return decodeURIComponent(new URL(s).pathname.split("/").pop() || s);
@@ -16,7 +21,7 @@ const stripUrl = (s: string) => {
   }
 };
 
-const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+const norm = (s: string | null | undefined) => asText(s).trim().toLowerCase();
 
 /** "0,50" → "0.5"; "1/2" → "0.5"; "-3" → "-3"; chữ để nguyên */
 export function parseMathValue(raw: string): string {
@@ -37,11 +42,11 @@ const isDecimal = (s: string) => /^\s*[-+]?\d*[.,]\d+\s*$/.test(s);
 /** Tách các đáp án đúng của câu trả lời ngắn */
 export function shortAnswerOptions(expected: string): string[] {
   const out: string[] = [];
-  for (const part of expected.split(/[|;]/)) {
+  for (const part of expected.split("|")) {
     const p = part.trim();
     if (!p) continue;
     const slash = p.split("/");
-    const alternatives = slash.length >= 3 || /\s\/|\/\s/.test(p) || (slash.length === 2 && slash.some(isDecimal));
+    const alternatives = slash.length >= 3 || (slash.length === 2 && slash.some(isDecimal));
     if (alternatives) out.push(...slash.map((s) => s.trim()).filter(Boolean));
     else out.push(p);
   }

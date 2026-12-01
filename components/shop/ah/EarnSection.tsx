@@ -8,13 +8,11 @@ import { LEVELS } from "@/lib/points/levels";
 import type { HomeTodoItem } from "@/lib/home/student-home";
 import type { RecentDone } from "../TasksModal";
 import { fmt } from "./parts";
+import { dueLabel } from "@/lib/due-label";
 
 const fmtDue = (d: Date | string, now: number) => {
-  const t = new Date(d).getTime() - now;
-  if (t < 0) return "Quá hạn";
-  const days = Math.floor(t / 86400000);
-  if (days === 0) return `Hạn nộp: hôm nay ${new Date(d).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })}`;
-  return `Hạn nộp: còn ${days} ngày`;
+  const l = dueLabel(d, now);
+  return l.overdue ? l.text : `Hạn nộp: ${l.text}`;
 };
 
 /** Mục "Nộp bài tập nhận xu" (canvas v2): danh sách bài chưa nộp / đã nộp + thang Cấp độ & danh hiệu */

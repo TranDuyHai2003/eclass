@@ -66,8 +66,8 @@ export async function GET(
         testTitle: a.test.title || a.test.lesson?.title || a.test.course?.title || "N/A",
         courseTitle: a.test.course?.title || "Bài lẻ",
         score: a.score !== null ? a.score.toFixed(2) : "Chưa chấm",
-        startedAt: a.startedAt.toLocaleString("vi-VN"),
-        completedAt: a.completedAt?.toLocaleString("vi-VN") || "N/A",
+        startedAt: a.startedAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
+        completedAt: a.completedAt?.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) || "N/A",
       });
     });
 

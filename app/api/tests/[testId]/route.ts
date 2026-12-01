@@ -3,6 +3,7 @@ import { applyTestDeadlines } from "@/lib/test-deadlines";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { commitTempFile } from "@/lib/b2";
+import { reconcileXuSafely } from "@/lib/points/reconcile";
 
 async function requireTestAccess(
   testId: string,
@@ -67,6 +68,7 @@ export async function GET(
       accessCode: test.accessCode,
       pdfUrl: test.pdfUrl,
       duration: test.duration,
+      dueDate: test.dueDate,
       showAnswers: test.showAnswers,
       type: test.type,
       lessonId: test.lessonId,
@@ -105,6 +107,8 @@ export async function PATCH(
   if (Array.isArray(body.deadlines)) {
     const r = await applyTestDeadlines(test.id, body.deadlines);
     if (!r.ok) return new NextResponse(r.error, { status: 400 });
+    // Gia hạn cho lớp → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới (lib/points/reconcile.ts)
+    await reconcileXuSafely({ testId: test.id, lessonId: test.lessonId });
     if (Object.keys(body).length === 1) return NextResponse.json(r);
   }
   const title = typeof body.title === "string" ? body.title.trim() : undefined;
@@ -123,7 +127,9 @@ export async function PATCH(
     typeof body.accessCode === "string" ? body.accessCode.trim() : undefined;
   const showAnswers =
     typeof body.showAnswers === "boolean" ? body.showAnswers : undefined;
-  const dueDate = body.dueDate ? new Date(body.dueDate) : undefined;
+  // null = bỏ hạn chung (trước đây null bị bỏ qua: thầy xoá hạn, báo "Đã cập nhật" mà hạn vẫn còn — rà soát 01/12)
+  const dueDate = body.dueDate === null ? null : body.dueDate ? new Date(body.dueDate) : undefined;
+  if (dueDate instanceof Date && Number.isNaN(dueDate.getTime())) return new NextResponse("Invalid dueDate", { status: 400 });
   const type =
     body.type === "EXAM"
       ? "EXAM"
@@ -187,6 +193,8 @@ export async function PATCH(
     },
   });
 
+  // Đổi hạn chung của đề (gia hạn) → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới
+  if (dueDate !== undefined) await reconcileXuSafely({ testId: updated.id, lessonId: updated.lessonId });
   return NextResponse.json({ testId: updated.id });
 }
 

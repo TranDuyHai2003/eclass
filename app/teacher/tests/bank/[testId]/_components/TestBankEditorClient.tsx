@@ -31,6 +31,7 @@ import { getTeacherCoursesWithLessons, mapTestToLesson, unmapTest } from "@/acti
 import { toast } from "sonner";
 import UnifiedTestBuilder from "@/components/teacher/test-builder/UnifiedTestBuilder";
 import type { UnifiedSaveData } from "@/components/teacher/test-builder/UnifiedTestBuilder";
+import { toLocalInput } from "@/lib/datetime-local";
 
 type TabKey = "config" | "content" | "mapping" | "analytics";
 
@@ -129,7 +130,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
         setMappedLessonId(test?.lessonId || null);
         setMappedCourseId(test?.courseId || null);
         if (test?.dueDate) {
-          setDueDate(new Date(test.dueDate).toISOString().slice(0, 16));
+          setDueDate(toLocalInput(test.dueDate));
         }
         setTestType(test?.type || "HOMEWORK");
 

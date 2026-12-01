@@ -9,6 +9,7 @@ import { isPointsEnabled } from "@/lib/points/config";
 import { loadGameConfig } from "@/lib/game/game-config";
 import { REVIEW_LEVELS, isHomeworkLesson, setHomeworkReviewInTx } from "@/lib/points/homework";
 import { parseVnDateTime } from "@/lib/game/giftcode-shared";
+import { reconcileXuSafely } from "@/lib/points/reconcile";
 
 /**
  * Trang "Duyệt chữa bài" (giáo viên + admin): đặt hạn nộp BTVN cho lớp, duyệt chữa bài từng học sinh (0 / +280 / +400).
@@ -50,7 +51,7 @@ export async function setHomeworkDeadline(input: { lessonId: string; classId: st
   if (blocked) return blocked;
   if (!(await requireStaff())) return { success: false, error: "Chỉ giáo viên được đặt hạn." };
   const [lesson, cls] = await Promise.all([
-    prisma.lesson.findUnique({ where: { id: String(input.lessonId) }, select: { hasHomework: true, test: { select: { id: true, type: true } } } }),
+    prisma.lesson.findUnique({ where: { id: String(input.lessonId) }, select: { hasHomework: true, test: { select: { id: true, type: true, dueDate: true } } } }),
     prisma.studyClass.findUnique({ where: { id: String(input.classId) }, select: { id: true } }),
   ]);
   const testId = lesson?.test?.type === "HOMEWORK" ? lesson.test.id : null;
@@ -61,8 +62,17 @@ export async function setHomeworkDeadline(input: { lessonId: string; classId: st
       prisma.homeworkDeadline.deleteMany({ where: { lessonId: input.lessonId, classId: input.classId } }),
       ...(testId ? [prisma.testDeadline.deleteMany({ where: { testId, classId: input.classId } })] : []),
     ]);
+    await reconcileXuSafely({ testId, lessonId: lesson.hasHomework ? input.lessonId : null });
     revalidatePath("/teacher/homework/check");
-    return { success: true, message: "Đã bỏ hạn nộp — bài giao trong 30 ngày nộp lúc nào cũng được +xu.", dueDate: null };
+    // Đề còn hạn chung → lớp này tính theo hạn chung (trước báo "nộp lúc nào cũng được" trong khi vẫn bị tính trễ — rà soát 01/12)
+    const general = lesson.test?.type === "HOMEWORK" ? lesson.test.dueDate : null;
+    return {
+      success: true,
+      message: general
+        ? `Đã bỏ hạn riêng của lớp — lớp này giờ theo hạn chung của đề (${general.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })}).`
+        : "Đã bỏ hạn nộp — bài giao trong 30 ngày nộp lúc nào cũng được +xu.",
+      dueDate: null,
+    };
   }
   const due = parseVnDateTime(input.dueDate);
   if (!due) return { success: false, error: "Hạn nộp không hợp lệ." };
@@ -73,6 +83,8 @@ export async function setHomeworkDeadline(input: { lessonId: string; classId: st
       ? [prisma.testDeadline.upsert({ where: { testId_classId: { testId, classId: input.classId } }, create: { testId, classId: input.classId, dueDate: due }, update: { dueDate: due } })]
       : []),
   ]);
+  // Hạn mới / gia hạn → cộng bù +xu cho bạn đã nộp trước hạn mới (trước đây bị tính trễ theo hạn cũ)
+  const extra = await reconcileXuSafely({ testId, lessonId: lesson.hasHomework ? input.lessonId : null });
   revalidatePath("/teacher/homework/check");
-  return { success: true, message: "Đã lưu hạn nộp.", dueDate: due.toISOString() };
+  return { success: true, message: extra > 0 ? `Đã lưu hạn nộp · cộng bù +xu cho ${extra} bạn đã nộp trước hạn mới.` : "Đã lưu hạn nộp.", dueDate: due.toISOString() };
 }

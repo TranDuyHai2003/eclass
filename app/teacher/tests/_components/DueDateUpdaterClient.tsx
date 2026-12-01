@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Loader2, Calendar } from "lucide-react";
+import { toLocalInput } from "@/lib/datetime-local";
 
 interface DueDateUpdaterClientProps {
   testId: string;
@@ -45,7 +46,7 @@ export default function DueDateUpdaterClient({
   };
 
   const formattedInitial = initialDueDate
-    ? new Date(initialDueDate).toISOString().slice(0, 16)
+    ? toLocalInput(initialDueDate)
     : "";
 
   return (

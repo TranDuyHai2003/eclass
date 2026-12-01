@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import ExcelJS from "exceljs";
+import { effectiveDueDate } from "@/lib/deadline";
 
 export async function GET(
   req: NextRequest,
@@ -26,6 +27,7 @@ export async function GET(
         }
       },
       course: { select: { id: true } },
+      deadlines: { select: { classId: true, dueDate: true } },
       sections: {
     include: {
       questions: true,
@@ -35,7 +37,7 @@ export async function GET(
     where: { completedAt: { not: null } },
     include: {
       user: {
-        select: { id: true, name: true, email: true },
+        select: { id: true, name: true, email: true, classId: true },
       },
       answers: {
         select: { isCorrect: true }
@@ -102,7 +104,9 @@ export async function GET(
       duration = `${mins} phút ${secs} giây`;
     }
 
-    const isLate = test.dueDate && attempt.completedAt && attempt.completedAt > test.dueDate;
+    // Hạn hiệu lực của lớp học sinh (hạn riêng lớp → hạn chung), khớp cách tính xu "đúng hạn" (rà soát 01/12)
+    const due = effectiveDueDate(test, student.classId);
+    const isLate = !!(due && attempt.completedAt && attempt.completedAt > due);
 
     studentDataMap.set(student.id, {
       id: student.id,
@@ -111,7 +115,7 @@ export async function GET(
       status: attempt.completedAt ? (isLate ? "Nộp trễ" : "Đã nộp") : "Chưa làm",
       score: attempt.score !== null ? attempt.score.toFixed(2) : "0",
       duration,
-      completedAt: attempt.completedAt ? attempt.completedAt.toLocaleString("vi-VN") : "N/A",
+      completedAt: attempt.completedAt ? attempt.completedAt.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "N/A",
       correctTotal: `${correctCount}/${totalQuestions}`
     });
   });
