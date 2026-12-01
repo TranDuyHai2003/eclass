@@ -8,7 +8,7 @@
  * Art lượt 2 (logic thuần ở factoryCrew.ts): ROBOT CÔNG NHÂN đi tuần theo ô trống giữa các máy (không giẫm băng / máy), dừng cạnh máy
  * "sửa" (nhún + tia hàn mềm ≤ 2,5 Hz); CỜ GIÓ vẫy trong vertex shader + ĐÈN HIỆU nhịp chậm ≤ 1 Hz trên chân cổng mỗi bến. +3 lệnh vẽ
  * (robot, cờ, đèn + tia hàn chung một lô phát sáng). Bậc thấp: 2 robot LOD1, ≤ 4 cờ không vẫy. Giảm chuyển động: robot đứng yên, cờ
- * không vẫy, đèn hiệu sáng đứng, không tia hàn. Cảnh KHÔNG có chu kỳ ngày đêm → chưa có "đèn ca đêm" (xem PLAN).
+ * không vẫy, đèn hiệu sáng đứng, không tia hàn. Đèn ca đêm: lượt "Sống động" (FactoryDayNight.tsx — tăng phát sáng chung, không đèn thật).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";

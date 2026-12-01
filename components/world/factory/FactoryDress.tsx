@@ -15,7 +15,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { worldAsset } from "@/lib/world/avatars";
 import { useWorld } from "../store";
 import { toonVC } from "./factoryGeo";
-import { ISLANDS, cliffRocks, lookU, type IslandId } from "./factoryLook";
+import { ISLANDS, cliffRocks, lookU, setPools, type IslandId } from "./factoryLook";
 import { FACTORY_DIR, applyIsland, extractModel, factoryModels, loadFactoryModels, modelDepthMaterial, modelMaterial, modelU, type FactoryModel, type Manifest } from "./factoryModels";
 import { A1C_PROPS, columnGeo, columnMaterial, kerbGeo, planDress, propMaterial, rampTrimGeo, stripMossIndex, wetGeo, wetMaterial, type DressPlan, type DressSrc, type PropPlace, type WallPiece } from "./dressPlan";
 import { live, specOf, useFactory } from "./factoryState";
@@ -40,7 +40,7 @@ if (typeof window !== "undefined" && process.env.NODE_ENV !== "production") (win
 // ───────────── nạp đạo cụ ─────────────
 
 let propsP: Promise<Record<string, FactoryModel>> | null = null;
-function loadProps(man: Manifest): Promise<Record<string, FactoryModel>> {
+export function loadProps(man: Manifest): Promise<Record<string, FactoryModel>> {
   if (!propsP) {
     const file = (man.files as Record<string, string>).props;
     propsP = (async () => {
@@ -201,6 +201,20 @@ export function FactoryDress({ island }: { island: IslandId }) {
   useEffect(() => {
     if (props && man) for (const md of Object.values(props)) applyIsland(md, man, island);
   }, [props, man, island]);
+  // lượt "Sống động": vệt đèn ca đêm dưới cột đèn pha (chỉ khi mẫu cột đã nạp) — tâm lùi 2,3 m vào phía sân
+  const lit = !!props?.lightMast;
+  useEffect(() => {
+    if (!lit) return setPools([]);
+    setPools(
+      propList
+        .filter((p) => p.id === "lightMast")
+        .map((p) => {
+          const l = Math.hypot(p.x, p.z) || 1;
+          return { x: p.x - (p.x / l) * 2.3, z: p.z - (p.z / l) * 2.3, r: 3.6, k: 0.6 };
+        }),
+    );
+    return () => setPools([]);
+  }, [propList, lit]);
 
   return (
     <group>

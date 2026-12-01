@@ -1303,7 +1303,7 @@ export function placeAt(x: number, y: number) {
     if (rm.length) issue([...rm, pc], { atomic: true });
     else issue([pc]);
     useFactory.setState({ pairStart: null, dir });
-    sfx.block("place", 1);
+    // tiếng đặt: FactorySound (so bố cục trước – sau, theo loại công trình)
     return;
   }
   const cmd = toolCmd(s.tool, x, y, s.dir, { filter: s.filterItem });
@@ -1336,7 +1336,7 @@ export function placeAt(x: number, y: number) {
   const cur = live.grid.get(y * live.W + x);
   if (cur && cur.kind === KIND.BELT && !cur.locked && !isBeltTool(s.tool)) issue([{ k: "remove", x, y }, cmd]);
   else issue([cmd]);
-  sfx.block("place", 1);
+  // tiếng đặt: FactorySound (so bố cục trước – sau, theo loại công trình)
 }
 
 /** màn 1–3: rời biến thể ★3 (nguồn đổi) → dựng lại bản đồ gốc GIỮ bố cục (chơi thử A: nguồn giữ 9/phút, mục tiêu âm thầm đổi) */
@@ -1383,7 +1383,7 @@ export function removeAt(cells: { x: number; y: number }[]) {
   }
   if (cmds.length) {
     issue(cmds);
-    sfx.block("break", 1);
+    // tiếng gỡ: FactorySound (so bố cục)
   }
 }
 export function rotateAt(x: number, y: number, steps: 1 | 2 = 1) {
@@ -1398,7 +1398,7 @@ export function rotateAt(x: number, y: number, steps: 1 | 2 = 1) {
     return true;
   }
   issue([steps === 1 ? { k: "rotate", x, y } : { k: "rotate", x, y, dir: ((e.dir + steps) & 3) as Dir }]);
-  sfx.click();
+  // tiếng xoay: FactorySound (so bố cục) — bánh cóc của nhà máy
   return true;
 }
 /** cấu hình bộ chia (chế độ + ngả) / tay lọc (món) — lệnh "config" của người chơi */

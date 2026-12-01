@@ -243,7 +243,37 @@ export const lookU = {
   uApron: { value: col(ISLANDS.binhLuu.apron) },
   uRevet: { value: col(ISLANDS.binhLuu.revet) },
   uPaintY: { value: col(ISLANDS.binhLuu.paintY) },
+  // ── lượt "Sống động": ngày – đêm (factoryDay.ts / FactoryDayNight.tsx). uNight 0…1: sao, cửa sổ, vệt đèn sàn, phản chiếu đèn bờ.
+  uNight: { value: 0 },
+  /** vệt sáng dưới cột đèn pha (≤ POOL_MAX): xz tâm, bán kính, cường độ (w ≤ 0 = hết danh sách) — chỉ hiện khi uNight > 0 */
+  uPools: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, 1, 0)) },
+  uPoolCol: { value: new THREE.Color(1.0, 0.72, 0.42) },
 };
+export const POOL_MAX = 12;
+/** đặt vệt đèn sàn (cột đèn pha): tâm lùi vào sân để vệt rơi trên sàn, không trên mép nước */
+export function setPools(list: { x: number; z: number; r: number; k: number }[]) {
+  const a = lookU.uPools.value;
+  for (let i = 0; i < POOL_MAX; i++) {
+    const p = list[i];
+    if (p) a[i].set(p.x, p.z, p.r, p.k);
+    else a[i].set(0, 0, 1, 0);
+  }
+}
+/** GLSL: ánh đèn ca đêm hắt xuống mặt (nhân albedo ở nơi gọi) — vòng lặp dừng ở mục w ≤ 0 */
+const POOL = /* glsl */ `
+uniform vec4 uPools[${12}]; uniform vec3 uPoolCol; uniform float uNight;
+vec3 flPool(vec3 p) {
+  if (uNight < 0.01) return vec3(0.0);
+  float a = 0.0;
+  for (int i = 0; i < ${12}; i++) {
+    vec4 q = uPools[i];
+    if (q.w <= 0.0) break;
+    vec2 d = (p.xz - q.xy) / q.z;
+    float r = max(0.0, 1.0 - dot(d, d));
+    a += q.w * r * r;
+  }
+  return uPoolCol * min(a, 1.6) * uNight;
+}`;
 
 /** đặt bảng màu đảo vào uniform (đèn / sương do FactoryScene + SceneAtmos tự đọc ISLANDS) */
 export function applyIslandLook(id: IslandId) {
@@ -693,7 +723,8 @@ ${NOISE}
 ${OCC_AT}
 ${SHADE}
 ${PAINT}
-${DECK}`,
+${DECK}
+${POOL}`,
       )
       .replace(
         "#include <color_fragment>",
@@ -820,11 +851,13 @@ reflectedLight.indirectDiffuse *= mix(vec3(1.0), uShTint * 1.15, flDark * 0.6);`
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-// A1b: dải LED mép sân (cường độ cố định — không nhấp nháy)
-totalEmissiveRadiance += uLed * flLed * 0.9;`,
+// A1b: dải LED mép sân (cường độ cố định — không nhấp nháy); đêm sáng hơn (ca đêm)
+totalEmissiveRadiance += uLed * flLed * 0.9 * (1.0 + 1.2 * uNight);
+// đêm: vệt đèn pha hắt xuống sàn (không đèn thật — phát xạ theo albedo, bloom có sẵn lo phần loá)
+totalEmissiveRadiance += diffuseColor.rgb * flPool(vLW);`,
       );
   };
-  m.customProgramCacheKey = () => "factory-floor-v9";
+  m.customProgramCacheKey = () => "factory-floor-v10";
   return m;
 }
 
@@ -1145,7 +1178,13 @@ uniform vec2 uOccHalf; uniform vec3 uSand; uniform vec3 uWet; uniform vec3 uCurb
 uniform float uA1c; uniform vec3 uApron; uniform vec3 uRevet; uniform vec3 uPaintY;
 varying vec3 vLW;
 ${NOISE}
-${OCC_AT}`,
+${OCC_AT}
+${POOL}`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * flPool(vLW);`,
       )
       .replace(
         "#include <color_fragment>",
@@ -1207,7 +1246,7 @@ ${OCC_AT}`,
 }`,
       );
   };
-  m.customProgramCacheKey = () => "factory-shore-v7";
+  m.customProgramCacheKey = () => "factory-shore-v8";
   return m;
 }
 
@@ -1219,7 +1258,7 @@ export function oceanMaterial() {
     vertexShader: "varying vec2 vP; varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
     fragmentShader: /* glsl */ `
 uniform float uTime; uniform float uMotion; uniform float uMouth; uniform vec2 uOccHalf; uniform sampler2D uOcc; uniform vec2 uOccSize; uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uFoam;
-uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform vec3 uSunW; uniform vec3 uSunCol;
+uniform vec3 uSkyHor; uniform vec3 uSkyZen; uniform vec3 uSunW; uniform vec3 uSunCol; uniform float uNight; uniform vec3 uPoolCol;
 varying vec2 vP; varying vec3 vW;
 ${NOISE}
 ${OCC_AT}
@@ -1254,7 +1293,13 @@ void main(){
   float glint = smoothstep(0.985, 0.998, dot(R, normalize(uSunW)));
   // chi tiết mảnh tắt dần khi một điểm ảnh phủ quá rộng (tránh lấm tấm khi nhìn xa / điện thoại)
   float fade = 1.0 - smoothstep(0.06, 0.22, px);
-  c += uSunCol * glint * 0.35 * fade;
+  c += uSunCol * glint * (0.35 + 0.45 * uNight) * fade;
+  // đêm: ánh đèn bờ in xuống nước sát kè — vệt ấm đứt đoạn theo gợn (trôi chậm, không nhấp nháy)
+  if (uNight > 0.01) {
+    float band = (1.0 - smoothstep(0.1, 1.5, d)) * step(-0.05, d);
+    float br2 = smoothstep(0.62, 0.85, flN(vec2(vP.x * 2.6 + vP.y * 0.4, vP.y * 2.6 - vP.x * 0.4) * 1.8 + vec2(t * 0.25, -t * 0.18)));
+    c += uPoolCol * band * band * (0.03 + 0.12 * br2) * uNight * fade;
+  }
   // gợn mảnh thưa (không lặp đều), mờ theo khoảng cách
   float rip = smoothstep(0.62, 0.7, flN(vP * 1.1 + vec2(t * 0.12, -t * 0.09))) * (1.0 - smoothstep(0.62, 0.7, flN(vP * 1.1 + vec2(t * 0.12, -t * 0.09) + 0.07)));
   c += uFoam * rip * 0.04 * fade * (0.4 + 0.6 * sh);
@@ -1275,10 +1320,10 @@ export function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
-    uniforms: { uSunW: lookU.uSunW, uSkyZen: lookU.uSkyZen, uSkyHor: lookU.uSkyHor, uSunCol: lookU.uSunCol, uTime: lookU.uTime, uMotion: lookU.uMotion },
+    uniforms: { uSunW: lookU.uSunW, uSkyZen: lookU.uSkyZen, uSkyHor: lookU.uSkyHor, uSunCol: lookU.uSunCol, uTime: lookU.uTime, uMotion: lookU.uMotion, uNight: lookU.uNight },
     vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: /* glsl */ `
-uniform vec3 uSunW; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunCol; uniform float uTime; uniform float uMotion;
+uniform vec3 uSunW; uniform vec3 uSkyZen; uniform vec3 uSkyHor; uniform vec3 uSunCol; uniform float uTime; uniform float uMotion; uniform float uNight;
 varying vec3 vD;
 ${NOISE}
 void main(){
@@ -1294,7 +1339,22 @@ void main(){
   vec2 uv = d.xz / max(d.y + 0.12, 0.05);
   float cl = flN(uv * 1.6 + vec2(uTime * uMotion * 0.004, 0.0)) * 0.65 + flN(uv * 4.1 - 2.0) * 0.35;
   float band = smoothstep(0.02, 0.1, h) * (1.0 - smoothstep(0.16, 0.42, h));
-  c = mix(c, mix(uSkyHor, vec3(1.0), 0.6), smoothstep(0.52, 0.78, cl) * band * 0.7);
+  c = mix(c, mix(uSkyHor, vec3(1.0), 0.6 * (1.0 - 0.75 * uNight)), smoothstep(0.52, 0.78, cl) * band * 0.7);
+  if (uNight > 0.01) {
+    // đêm: trăng (đĩa sắc + quầng) cùng hướng "nắng" (đèn trăng) + sao: lưới chiếu nổi theo hướng nhìn, ~1,5 % ô có sao,
+    // lấp lánh RẤT chậm (≤ 0,15 Hz, biên độ 30 %, không chớp); giảm chuyển động → đứng; mây che sao
+    c += uSunCol * smoothstep(0.99955, 0.99975, mu) * 1.4 * uNight;
+    vec2 sp = d.xz / (d.y + 1.0) * 70.0;
+    vec2 cid = floor(sp);
+    float hs = flH(cid + 11.0);
+    if (hs > 0.985) {
+      vec2 o = vec2(flH(cid + 3.1), flH(cid + 7.7)) * 0.6 + 0.2;
+      float r = length(fract(sp) - o);
+      float tw = 0.85 + 0.15 * sin(uTime * uMotion * (0.3 + 0.6 * flH(cid)) + hs * 40.0);
+      float star = (1.0 - smoothstep(0.03, 0.11, r)) * (0.5 + 0.5 * flH(cid + 5.0)) * tw;
+      c += vec3(0.85, 0.9, 1.0) * star * smoothstep(0.04, 0.25, h) * (1.0 - smoothstep(0.45, 0.7, cl) * band) * uNight * 1.6;
+    }
+  }
   gl_FragColor = vec4(c, 1.0);
 }`,
   });

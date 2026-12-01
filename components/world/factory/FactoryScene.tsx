@@ -22,7 +22,11 @@ import { Label3D } from "../ui/Labels";
 import { transitBusy } from "../ui/transit";
 import { useWorld } from "../store";
 import { beltClock, famGeo, landMergedGeo, toonVC, type FamKey } from "./factoryGeo";
-import { setAtmosOverride } from "../fx/sceneLook";
+import { setAtmosOverride, type SceneLook } from "../fx/sceneLook";
+// lượt "Sống động": ngày – đêm, âm thanh nhà máy, biển sống (thuyền, sóng vỗ vách đá)
+import { FactoryDayNight, dayLive } from "./FactoryDayNight";
+import { FactorySound, soundLive } from "./FactorySound";
+import { FactorySea, seaLive } from "./FactorySea";
 import { create } from "zustand";
 import {
   ISLANDS,
@@ -156,6 +160,9 @@ export function FactoryScene() {
       <FactoryLife />
       {/* B4 · đường thuỷ: luồng, bến, đèn tín hiệu, sà lan (FactoryWater.tsx — chỉ dựng khi bản đồ có ô luồng) */}
       <FactoryWater />
+      {/* lượt "Sống động": thuyền ngoài khơi + vệt sóng đuôi, sóng bọt vỗ chân vách đá (FactorySea.tsx); âm thanh (FactorySound.tsx) */}
+      <FactorySea />
+      <FactorySound />
       {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
       <FactoryOverlays />
       <SandboxLayer />
@@ -247,13 +254,16 @@ function FactoryLookDriver() {
   const aoDev = useLookDev((s) => s.ao);
   useEffect(() => {
     const L = ISLANDS[island];
-    setAtmosOverride({
+    const atmos: SceneLook = {
       fog: { sun: L.sun, away: L.fogAway, sunward: L.fogSun, sunPow: 5, start: 30, density: 0.009, y0: -0.5, height: 8, max: 0.5, yard: { hx: live.W / 2 + 1.5, hz: live.H / 2 + 1.5, cap: 0.1 } },
       grade: L.grade,
       lut: quality !== "low" && lutDev ? islandLut(island, L) : null,
       // A1b: AO rẻ từ depth (SceneAtmos) — chỉ bậc high; móc dev __factoryAo(false)
       ao: quality === "high" && a1b && aoDev ? AO_LOOK : null,
-    });
+    };
+    setAtmosOverride(atmos);
+    // ngày – đêm (FactoryDayNight): sửa màu / hướng sương tại chỗ theo giờ
+    dayLive.atmos = atmos;
   }, [island, rev, quality, lutDev, a1b, aoDev]);
   // texture chiếm chỗ + cao độ bậc: dựng lại theo bố cục
   useLayoutEffect(() => {
@@ -287,7 +297,7 @@ function FactoryLookDriver() {
     occ.setFocus(target ? routeCells(live.W, live.H, live.grid, target) : new Map());
     focus.ent = target ?? null;
   });
-  return null;
+  return <FactoryDayNight island={island} />;
 }
 /** địa hình bậc của bản đồ bộ luật 2 (null = đất phẳng như giai đoạn 0) */
 function terrainSrc(): TerrainSrc | null {
@@ -315,6 +325,9 @@ function FactoryLights() {
   const L = ISLANDS[island];
   const size = SHADOW_MAP[quality] ?? 0;
   const key = useRef<THREE.DirectionalLight>(null);
+  // ngày – đêm: cường độ / màu đèn theo bảng sống (FactoryDayNight chạy trước trong cây → giá trị của chính khung này)
+  const hemiRef = useRef<THREE.HemisphereLight>(null);
+  const ambRef = useRef<THREE.AmbientLight>(null);
   const gl = useThree((s) => s.gl);
   useEffect(() => {
     look.shadowSize = size;
@@ -338,7 +351,17 @@ function FactoryLights() {
   useFrame(() => {
     const d = key.current;
     if (!d) return;
-    _sun.set(...L.sun).normalize();
+    const dl = dayLive.look;
+    _sun.copy(dayLive.dir);
+    d.intensity = dl.key;
+    d.color.copy(dl.sunCol);
+    const hm = hemiRef.current;
+    if (hm) {
+      hm.color.copy(dl.hemiSky);
+      hm.groundColor.copy(dl.hemiGround);
+      hm.intensity = dl.hemi;
+    }
+    if (ambRef.current) ambRef.current.intensity = dl.amb;
     // bóng chỉ cho vùng đang thao tác: tâm = tâm nhìn của máy quay, nửa cạnh theo khoảng cách (kẹp 7–24 m); nhìn quá xa → tắt dần
     // (bản xa không đổ bóng), sàn dùng bóng giả từ texture chiếm chỗ thay thế
     const half = THREE.MathUtils.clamp(cam.dist * 0.72, 7, 24);
@@ -348,7 +371,7 @@ function FactoryLights() {
     _tgt.set(cam.tx, 0, cam.tz);
     if (size) {
       const sh = d.shadow;
-      sh.intensity = k * 0.85;
+      sh.intensity = k * 0.85 * dl.shadowK;
       sh.autoUpdate = false;
       // khoá tâm bóng theo texel trong hệ toạ độ của đèn → bóng không "bò" khi kéo máy quay
       const texel = (2 * half) / size;
@@ -389,7 +412,7 @@ function FactoryLights() {
   });
   return (
     <>
-      <hemisphereLight args={[L.hemiSky, L.hemiGround, L.hemi]} />
+      <hemisphereLight ref={hemiRef} args={[L.hemiSky, L.hemiGround, L.hemi]} />
       <directionalLight
         key={size}
         ref={key}
@@ -402,7 +425,7 @@ function FactoryLights() {
         shadow-camera-near={1}
         shadow-camera-far={90}
       />
-      <ambientLight intensity={L.amb} />
+      <ambientLight ref={ambRef} intensity={L.amb} />
     </>
   );
 }
@@ -725,7 +748,7 @@ function Batches() {
     const f = live.frame;
     const sp = f && !transitBusy() ? f.speed : 0;
     const boost = 1 + (CINE_BOOST_MAX - 1) * cineBoost();
-    beltClock.value = (beltClock.value + dt * Math.min(sp, 12) * boost) % 1000;
+    beltClock.value = (beltClock.value + dt * Math.min(sp, 12) * boost) % 960; // 960: chia hết cho chu kỳ nhịp sáng (3 ô)
     animT.current += Math.min(dt, 0.1) * boost;
     r.update(camera as THREE.PerspectiveCamera, size.height, animT.current, fxReducedMotion(), st.gl.getPixelRatio());
   });
@@ -735,6 +758,12 @@ function Batches() {
     w.__factoryRender = {
       cfg: RCFG,
       info: () => ({ ...r.info, tris: r.triangles(), models: r.modelFams().length, tex: [modelU.uDecalOn.value, modelU.uLeafOn.value, modelU.uGrainK.value] }),
+      /** lượt "Sống động": bật / tắt nhịp sáng chạy dọc băng */
+      pulse: (on: boolean) => {
+        r.pulse = on;
+        r.setColors(useFactory.getState().overlay, true);
+        return on;
+      },
       /** bật / tắt model Blender (so sánh với hình thủ tục) */
       useModels: (on: boolean) => {
         factoryModels.enabled = on;
@@ -1474,6 +1503,22 @@ function DevHooks() {
       return r;
     };
     w.__factoryLook = () => ({ focusOn: lookU.uFocusOn.value, focus: focus.ent?.id ?? null, sel: useFactory.getState().selected, grid: lookU.uGrid.value, fakeSh: lookU.uFakeSh.value, look: { ...look } });
+    /** lượt "Sống động": ép giờ (0…24, null = theo chế độ) · trạng thái ngày – đêm */
+    const dayHook = (h: number | null) => {
+      dayLive.force = h;
+      return dayHook.state();
+    };
+    dayHook.state = () => ({ h: +dayLive.h.toFixed(2), mode: dayLive.mode, w: dayLive.w, key: +dayLive.look.key.toFixed(3), glowK: +dayLive.look.glowK.toFixed(3), dir: dayLive.dir.toArray().map((v) => +v.toFixed(3)), on: dayLive.on });
+    w.__factoryDay = dayHook;
+    /** so trước / sau cả lượt: tắt ngày – đêm (ban ngày nguyên bản), nhịp sáng băng, biển sống, ô trim mới, âm nền */
+    w.__factoryLive = (on: boolean) => {
+      dayLive.on = on;
+      (w.__factoryRender as { pulse?: (on: boolean) => void } | undefined)?.pulse?.(on);
+      modelU.uTrim2.value = on ? 1 : 0;
+      seaLive.on = on;
+      soundLive.on = on;
+      return on;
+    };
   }, [camera, size]);
   return null;
 }

@@ -11,6 +11,7 @@
  * Giảm chuyển động: FactoryRender không phát khói / tia, không bật (công trình hiện ngay ở cỡ thật).
  */
 import * as THREE from "three";
+import { lookU } from "./factoryLook";
 
 export const FX_KIND = { SMOKE: 0, STEAM: 1, DUST: 2 } as const;
 
@@ -59,13 +60,15 @@ vec4 fxBillboard(vec3 wp, vec2 corner, float size) {
 /** khói / hơi / bụi — một lệnh vẽ (alpha thường, không ghi độ sâu) */
 export function mkPuffBatch(): FxBatch {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uT: { value: 0 } },
+    // lượt "Sống động": uNight — khói / hơi tối đi ban đêm (không thành đốm trắng phát sáng), giữ cỡ trên màn khi máy quay lùi
+    uniforms: { uT: { value: 0 }, uNight: lookU.uNight },
     transparent: true,
     depthWrite: false,
     vertexShader: /* glsl */ `
 attribute vec3 aOff;
 attribute vec4 aPar;
 uniform float uT;
+uniform float uNight;
 varying vec2 vUv;
 varying float vA;
 varying vec3 vCol;
@@ -73,6 +76,9 @@ varying float vSeed;
 ${BILLBOARD}
 void main() {
   float kind = aPar.y;
+  // góc xây toàn đảo (máy quay ≥ 14 m): bông khói to dần theo khoảng cách (≤ ×1,7) + đậm hơn chút → vẫn đọc được "máy đang chạy"
+  float dcam = length(cameraPosition - aOff);
+  float farK = clamp(dcam / 14.0, 1.0, 1.7);
   // nhịp (vòng / s), độ bốc (m / đời), cỡ đầu → cuối, gió ngang
   float rate = kind < 0.5 ? 0.22 : kind < 1.5 ? 0.45 : 0.6;
   float rise = kind < 0.5 ? 1.5 : kind < 1.5 ? 0.9 : 0.18;
@@ -85,9 +91,12 @@ void main() {
   vA = smoothstep(0.0, 0.12, ph) * (1.0 - smoothstep(0.55, 1.0, ph)) * aPar.z;
   vCol = kind < 0.5 ? vec3(0.62, 0.6, 0.58) : kind < 1.5 ? vec3(0.95, 0.97, 1.0) : vec3(0.85, 0.74, 0.52);
   vA *= kind < 0.5 ? 0.55 : kind < 1.5 ? 0.4 : 0.5;
+  vA *= mix(1.0, 1.25, (farK - 1.0) / 0.7);
+  // đêm: khói nhận ánh đèn ca đêm (tối + ấm), không thành đốm trắng sáng giữa nền tối
+  vCol = vCol * mix(1.0, 0.36, uNight) + vec3(0.06, 0.04, 0.02) * uNight;
   vSeed = sd;
   vUv = uv;
-  gl_Position = fxBillboard(wp, position.xy, size);
+  gl_Position = fxBillboard(wp, position.xy, size * farK);
 }`,
     fragmentShader: /* glsl */ `
 varying vec2 vUv;

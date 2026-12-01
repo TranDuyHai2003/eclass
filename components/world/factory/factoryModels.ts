@@ -18,7 +18,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { worldAsset } from "@/lib/world/avatars";
 import { GRADIENT } from "../fx/shaders";
-import { hybridToon } from "./factoryLook";
+import { hybridToon, lookU } from "./factoryLook";
 
 // ───────────── manifest ─────────────
 
@@ -703,6 +703,14 @@ export const modelU = {
   uTrim: { value: null as THREE.Texture | null },
   uTrimOn: { value: 0 },
   uTrimK: { value: 0 },
+  /**
+   * lượt "Sống động": dùng thêm hai ô atlas trim còn trống — ô 5 "sọc cảnh báo" thay ảnh dải cảnh báo cũ của decal_atlas (ô 2) bằng
+   * sọc vẽ tay lát theo chiều dài dải; ô 3 "chống trượt" cho mặt NGỬA thép tối vừa (tấm mặt bệ `darkLt`, sàn cầu) — thép rất tối giữ lưới.
+   * 0 = như art lượt 2 (móc so sánh).
+   */
+  uTrim2: { value: 1 },
+  /** đêm 0…1 (dùng chung uniform với sàn / trời — factoryLook.lookU.uNight): cửa sổ kính sáng ấm */
+  uNight: lookU.uNight,
 };
 export const GRAIN_K = 0.14;
 /** độ đậm texture tấm ốp (A1d) */
@@ -737,11 +745,16 @@ float facTrim(vec2 p, vec3 col, float role, float up) {
   if (ri == 1 || ri == 2) cell = 0.0;
   else if (ri == 0) {
     if (sat > 0.12) cell = 0.0;
-    else if (lum < 0.09) { cell = up > 0.7 ? 2.0 : 1.0; k *= up > 0.7 ? 1.0 : 0.6; }
+    else if (lum < 0.09) {
+      // mặt ngửa: thép tối vừa (tấm mặt bệ, sàn cầu) → tấm chống trượt (ô 3); rất tối (khối đế, khung) → lưới thép (ô 2)
+      bool tread = uTrim2 > 0.5 && up > 0.7 && lum > 0.045;
+      cell = up > 0.7 ? (tread ? 3.0 : 2.0) : 1.0;
+      k *= up > 0.7 ? (tread ? 0.85 : 1.0) : 0.6;
+    }
     else cell = 1.0;
   }
   if (cell < 0.0) return 1.0;
-  float t = dot(facTrimCell(p * (cell == 2.0 ? 1.4 : 1.0), cell), vec3(0.3333));
+  float t = dot(facTrimCell(p * (cell == 2.0 ? 1.4 : cell == 3.0 ? 1.8 : 1.0), cell), vec3(0.3333));
   return mix(1.0, max(0.15, 1.0 + (t - 0.5) * 2.0 * k), near);
 }`;
 
@@ -845,6 +858,8 @@ uniform float uEmit;
 uniform sampler2D uTrim;
 uniform float uTrimOn;
 uniform float uTrimK;
+uniform float uTrim2;
+uniform float uNight;
 varying vec2 vFac;
 varying vec2 vUv2;
 varying vec3 vStat;
@@ -872,6 +887,8 @@ if (facFl > 4.5) {
   vec4 d = isLeaf ? texture2D(uLeaf, vUv2) : texture2D(uDecal, vUv2);
   if (d.a < 0.5) discard;
   diffuseColor.rgb = isLeaf ? d.rgb * vColor.rgb : d.rgb;
+  // dải cảnh báo (ô 2 của decal_atlas: u 0,5–0,75, v 0–0,25 theo UV glTF) → sọc vẽ tay ô 5 của atlas trim, lát theo chiều dài dải
+  if (!isLeaf && uTrim2 > 0.5 && uTrimOn > 0.5 && vUv2.x > 0.5 && vUv2.x < 0.75 && vUv2.y < 0.25) diffuseColor.rgb = facTrimCell((vUv2 - vec2(0.625, 0.125)) * 3.6, 5.0);
 } else if (facFl > 0.5) {
   diffuseColor.rgb *= 0.3;
 } else {
@@ -885,12 +902,25 @@ if (facFl > 4.5) {
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
 if (facFl > 0.5 && facFl < 1.5) totalEmissiveRadiance += vStat * uGlow;
-if (facFl > 3.5) totalEmissiveRadiance += vColor.rgb * uEmit;`,
+if (facFl > 3.5) totalEmissiveRadiance += vColor.rgb * uEmit;
+// đêm: kính (cửa sổ cabin / phòng đèn / dải cửa sổ nhà xưởng) sáng ấm — nhận theo màu đỉnh vai trò "fixed": kính sáng #8ECFC8 hoặc kính
+// tối #24323D (tỉ lệ kênh giữ nguyên dưới AO đỉnh); ô kính sáng / tắt theo hạt giống vị trí (không nhấp nháy)
+if (uNight > 0.01 && facFl < 0.5 && vRole < 0.5) {
+  vec3 vc = vColor.rgb;
+  bool gl1 = vc.g > 0.33 && vc.r > vc.g * 0.25 && vc.r < vc.g * 0.62 && vc.b > vc.g * 0.78 && vc.b < vc.g * 1.08;
+  bool gl2 = max(vc.r, max(vc.g, vc.b)) < 0.07 && vc.b > vc.r * 2.2 && vc.b > 0.008;
+  if (gl1 || gl2) {
+    vec2 wc = floor(vGrain * 1.3);
+    float hw = fract(sin(dot(wc, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 win = hw > 0.82 ? vec3(0.75, 0.88, 1.0) : vec3(1.0, 0.74, 0.42);
+    totalEmissiveRadiance += win * step(0.28, hw) * (gl2 ? 1.6 : 0.9) * uNight;
+  }
+}`,
       );
     // toon lai: dải specular + viền theo vai trò (sơn lì / gốm bóng / gỗ, đá nhám), decal như sơn, lá nhám; tiêu điểm theo bản sao
     hybridToon(sh, { pbr: "facFl > 4.5 ? vec2(0.6, 0.25) : facFl > 3.5 ? vec2(1.0, 0.0) : facFl > 2.5 ? vec2(0.9, 0.08) : facFl > 1.5 ? vec2(0.6, 0.25) : facFl > 0.5 ? vec2(1.0, 0.0) : flRolePbr(vRole)", focus: "inst", role: true });
   };
-  m.customProgramCacheKey = () => "factory-model-v5";
+  m.customProgramCacheKey = () => "factory-model-v6";
   return m;
 }
 
