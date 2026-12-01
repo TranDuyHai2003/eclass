@@ -6,20 +6,13 @@ import { toast } from "sonner";
 import { CalendarClock, Loader2, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { toLocalInput } from "@/lib/datetime-local";
 
 export interface ClassDeadline {
   classId: string;
   className: string;
   /** ISO hoặc null (dùng hạn chung) */
   dueDate: string | null;
-}
-
-/** Chuyển ISO → giá trị cho <input type="datetime-local"> theo giờ máy thầy */
-function toLocalInput(iso: string | null) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 /** Hạn nộp riêng theo lớp của một đề (popover trong trang Quản lý bài kiểm tra) */

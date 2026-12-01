@@ -49,6 +49,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Sparkles, FileWarning } from "lucide-react";
+import { toLocalInput } from "@/lib/datetime-local";
 
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
   ssr: false,
@@ -108,7 +109,7 @@ export default function UnifiedTestBuilder({
   const [duration, setDuration] = useState(initialTest?.duration || 45);
   const [dueDate, setDueDate] = useState(
     initialTest?.dueDate
-      ? new Date(initialTest.dueDate).toISOString().slice(0, 16)
+      ? toLocalInput(initialTest.dueDate)
       : "",
   );
   const [showAnswers, setShowAnswers] = useState(
@@ -169,7 +170,7 @@ export default function UnifiedTestBuilder({
     setDuration(initialTest?.duration || 45);
     setDueDate(
       initialTest?.dueDate
-        ? new Date(initialTest.dueDate).toISOString().slice(0, 16)
+        ? toLocalInput(initialTest.dueDate)
         : "",
     );
     setShowAnswers(initialTest?.showAnswers ?? true);
