@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { KTX2_READY, ktx2Url } from "../../lib/world/ktx2";
 import { AVATARS } from "../../lib/world/avatars";
+import { NPCS } from "../../lib/world/farm/farmNpc";
 
 const ROOT = join(__dirname, "..", "..");
 type Mod = Record<string, (...a: unknown[]) => unknown>;
@@ -18,8 +19,8 @@ test("ktx2Url: asset có bản KTX2 → thư mục con ktx2/, giữ nguyên gố
   assert.equal(ktx2Url("/world/avatars/ktx2/ki.vrm"), null, "không lồng ktx2/ktx2");
 });
 
-test("KTX2_READY chỉ gồm file nhân vật có thật trong danh mục", () => {
-  const files = new Set(AVATARS.map((a) => a.file));
+test("KTX2_READY chỉ gồm file nhân vật có thật trong danh mục (avatar người chơi + người làng Bến Mây)", () => {
+  const files = new Set([...AVATARS.map((a) => a.file), ...Object.values(NPCS).map((n) => n.file)]);
   for (const f of KTX2_READY) assert.ok(files.has(f), f);
 });
 
