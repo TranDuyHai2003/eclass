@@ -9,6 +9,7 @@ import { isPointsEnabled } from "@/lib/points/config";
 import { loadGameConfig } from "@/lib/game/game-config";
 import { REVIEW_LEVELS, isHomeworkLesson, setHomeworkReviewInTx } from "@/lib/points/homework";
 import { parseVnDateTime } from "@/lib/game/giftcode-shared";
+import { reconcileXuSafely } from "@/lib/points/reconcile";
 
 /**
  * Trang "Duyệt chữa bài" (giáo viên + admin): đặt hạn nộp BTVN cho lớp, duyệt chữa bài từng học sinh (0 / +280 / +400).
@@ -61,6 +62,7 @@ export async function setHomeworkDeadline(input: { lessonId: string; classId: st
       prisma.homeworkDeadline.deleteMany({ where: { lessonId: input.lessonId, classId: input.classId } }),
       ...(testId ? [prisma.testDeadline.deleteMany({ where: { testId, classId: input.classId } })] : []),
     ]);
+    await reconcileXuSafely({ testId, lessonId: lesson.hasHomework ? input.lessonId : null });
     revalidatePath("/teacher/homework/check");
     return { success: true, message: "Đã bỏ hạn nộp — bài giao trong 30 ngày nộp lúc nào cũng được +xu.", dueDate: null };
   }
@@ -73,6 +75,8 @@ export async function setHomeworkDeadline(input: { lessonId: string; classId: st
       ? [prisma.testDeadline.upsert({ where: { testId_classId: { testId, classId: input.classId } }, create: { testId, classId: input.classId, dueDate: due }, update: { dueDate: due } })]
       : []),
   ]);
+  // Hạn mới / gia hạn → cộng bù +xu cho bạn đã nộp trước hạn mới (trước đây bị tính trễ theo hạn cũ)
+  const extra = await reconcileXuSafely({ testId, lessonId: lesson.hasHomework ? input.lessonId : null });
   revalidatePath("/teacher/homework/check");
-  return { success: true, message: "Đã lưu hạn nộp.", dueDate: due.toISOString() };
+  return { success: true, message: extra > 0 ? `Đã lưu hạn nộp · cộng bù +xu cho ${extra} bạn đã nộp trước hạn mới.` : "Đã lưu hạn nộp.", dueDate: due.toISOString() };
 }

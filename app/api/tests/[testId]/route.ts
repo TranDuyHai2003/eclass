@@ -3,6 +3,7 @@ import { applyTestDeadlines } from "@/lib/test-deadlines";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { commitTempFile } from "@/lib/b2";
+import { reconcileXuSafely } from "@/lib/points/reconcile";
 
 async function requireTestAccess(
   testId: string,
@@ -105,6 +106,8 @@ export async function PATCH(
   if (Array.isArray(body.deadlines)) {
     const r = await applyTestDeadlines(test.id, body.deadlines);
     if (!r.ok) return new NextResponse(r.error, { status: 400 });
+    // Gia hạn cho lớp → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới (lib/points/reconcile.ts)
+    await reconcileXuSafely({ testId: test.id });
     if (Object.keys(body).length === 1) return NextResponse.json(r);
   }
   const title = typeof body.title === "string" ? body.title.trim() : undefined;
@@ -187,6 +190,8 @@ export async function PATCH(
     },
   });
 
+  // Đổi hạn chung của đề (gia hạn) → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới
+  if (dueDate) await reconcileXuSafely({ testId: updated.id });
   return NextResponse.json({ testId: updated.id });
 }
 
