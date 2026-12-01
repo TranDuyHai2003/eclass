@@ -62,6 +62,9 @@ export type Crop = {
   q: number;
   /** vì sao chết (để báo đúng nguyên nhân) */
   cause?: "dry" | "season";
+  /** cây CỦA NGƯỜI CHƠI (tự gieo, hoặc đã tưới — nhận chăm). Cây sẵn của ruộng bỏ hoang không có cờ này → dải HUD
+   *  "N ô sắp héo / đang héo" bỏ qua (chơi thử mù 1/12 · G5: vừa vào ngày 1 đã báo "2 ô đang héo!" cho cây chưa từng gieo) */
+  mine?: true;
 };
 export type Tile = { x: number; z: number; wet: number; fert: boolean; crop: Crop | null };
 export type DayStats = { harvested: number; earned: number; wilted: number; died: number; saved: number; grew: number };
@@ -81,6 +84,8 @@ export type FarmState = {
   total: { harvested: number; earned: number; died: number };
   /** đã ngất đêm qua (sáng nay ít sức) */
   fainted: boolean;
+  /** bản lưu đã ghi cờ `mine` của cây (bản lưu cũ không có → đoán khi tải, xem parseSave) */
+  mk?: 1;
 };
 
 export type Stage = "1" | "2" | "3" | "4" | "5" | "wilt" | "dead";
@@ -159,7 +164,12 @@ export function newFarm(): FarmState {
     today: emptyDay(),
     total: { harvested: 0, earned: 0, died: 0 },
     fainted: false,
+    mk: 1,
   };
+}
+/** ô có cây sẵn của ruộng bỏ hoang lúc mới vào (để nhận ra cây "không phải của mình" trong bản lưu cũ) */
+function starterAt(x: number, z: number, id: CropId): boolean {
+  return newFarm().tiles.some((t) => t.crop?.id === id && Math.abs(t.x - x) < 0.01 && Math.abs(t.z - z) < 0.01);
 }
 
 // ───────── tìm ô ─────────
@@ -320,6 +330,8 @@ export function act(s: FarmState, tool: Tool, x: number, z: number, canTill: boo
       let saved = false;
       if (c && !c.dead) {
         c.dry = 0;
+        // tưới = nhận chăm cây (kể cả cây sẵn của ruộng bỏ hoang): từ đây khô / héo được báo trên HUD
+        c.mine = true;
         if (c.wilt) {
           c.wilt = false;
           c.q = Math.max(0, c.q - 1);
@@ -333,7 +345,7 @@ export function act(s: FarmState, tool: Tool, x: number, z: number, canTill: boo
       const key = `seed:${s.seed}`;
       s.bag[key] -= 1;
       if (s.bag[key] <= 0) delete s.bag[key];
-      t!.crop = { id: s.seed, g: 0, dry: 0, wilt: false, dead: false, q: t!.fert ? 2 : 1 };
+      t!.crop = { id: s.seed, g: 0, dry: 0, wilt: false, dead: false, q: t!.fert ? 2 : 1, mine: true };
       t!.fert = false;
       const late = CROP_DEFS[s.seed].days > daysLeft(s.day) - (s.min > 18 * 60 ? 1 : 0);
       return { ok: true, kind: "plant", why: null, warn: late ? "late-season" : undefined };
@@ -345,7 +357,11 @@ export function act(s: FarmState, tool: Tool, x: number, z: number, canTill: boo
       s.bag[item] = (s.bag[item] ?? 0) + d.yield;
       s.today.harvested += d.yield;
       s.total.harvested += d.yield;
-      if (d.regrow > 0) c.g = growHours(c.id) - d.regrow * 24;
+      if (d.regrow > 0) {
+        c.g = growHours(c.id) - d.regrow * 24;
+        // hái xong cây còn ra lứa sau = cây đã thành của người chơi
+        c.mine = true;
+      }
       else t!.crop = null;
       return { ok: true, kind: "harvest", why: null, gained: { item, n: d.yield } };
     }
@@ -446,6 +462,8 @@ export function parseSave(raw: string | null): FarmState | null {
     }
   const tiles: Tile[] = [];
   const seen = new Set<string>();
+  // bản lưu cũ (trước cờ `mine`): mọi cây là của người chơi, trừ cây sẵn của ruộng bỏ hoang còn nguyên chỗ
+  const legacy = o.mk !== 1;
   for (const r of o.tiles as unknown[]) {
     if (!r || typeof r !== "object") continue;
     const t = r as Record<string, unknown>;
@@ -459,6 +477,7 @@ export function parseSave(raw: string | null): FarmState | null {
       const id = c.id as CropId;
       crop = { id, g: num(c.g, 0, 0, growHours(id)), dry: num(c.dry, 0, 0, 1e4), wilt: c.wilt === true, dead: c.dead === true, q: Math.round(num(c.q, 1, 0, 2)) };
       if (c.cause === "dry" || c.cause === "season") crop.cause = c.cause;
+      if (c.mine === true || (legacy && !starterAt(x, z, id))) crop.mine = true;
     }
     tiles.push({ x, z, wet: num(t.wet, 0, 0, 1), fert: t.fert === true, crop });
   }
@@ -479,17 +498,36 @@ export function parseSave(raw: string | null): FarmState | null {
     today,
     total: { harvested: Math.floor(num(tot.harvested, 0, 0, 1e7)), earned: Math.floor(num(tot.earned, 0, 0, 1e9)), died: Math.floor(num(tot.died, 0, 0, 1e7)) },
     fainted: o.fainted === true,
+    mk: 1,
   };
 }
 
-/** ô nào đang cần nước gấp nhất (cho dải cảnh báo trên HUD) */
+/** ô nào đang cần nước gấp nhất (cho dải cảnh báo trên HUD) — chỉ cây của người chơi (`mine`), không báo cây chưa từng gieo */
 export function worstThirst(s: FarmState): { level: number; count: number } {
   let level = 0;
   let count = 0;
   for (const t of s.tiles) {
+    if (!t.crop?.mine) continue;
     const k = thirst(t);
     if (k >= 2) count++;
     level = Math.max(level, k);
   }
   return { level, count };
+}
+
+/**
+ * Ô khát gần (x, z) nhất để chỉ đường khi chạm dải cảnh báo trên HUD: ưu tiên mức nặng nhất đang báo (héo trước, rồi sắp héo, rồi
+ * đất khô), cùng mức thì gần nhất. Chỉ cây của người chơi. null = không có ô nào khát.
+ */
+export function nearestThirsty(s: FarmState, x: number, z: number): { x: number; z: number; level: number; d: number } | null {
+  let best: { x: number; z: number; level: number; d: number } | null = null;
+  for (const t of s.tiles) {
+    if (!t.crop?.mine) continue;
+    const k = thirst(t);
+    if (!k) continue;
+    const lv = Math.min(3, k);
+    const d = Math.hypot(t.x - x, t.z - z);
+    if (!best || lv > best.level || (lv === best.level && d < best.d)) best = { x: t.x, z: t.z, level: lv, d };
+  }
+  return best;
 }

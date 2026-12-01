@@ -15,5 +15,6 @@ export const TOOL_TEXT: Record<Tool, { vi: string; en: string }> = {
   hoe: { vi: "Cuốc", en: "Hoe" },
   can: { vi: "Bình tưới", en: "Watering can" },
   seed: { vi: "Hạt giống", en: "Seeds" },
-  hand: { vi: "Tay không", en: "Hands" },
+  // G6 (chơi thử mù 1/12): tên + biểu tượng riêng (nhổ củ), không còn ✋ trùng bong bóng tương tác của thế giới
+  hand: { vi: "Thu hoạch", en: "Harvest" },
 };

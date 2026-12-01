@@ -51,6 +51,7 @@ import { farmSfx } from "./farmAudio";
 import { VIL, loadVillage, villageCount, villageDay } from "./farmTalk";
 import { helpWater, useFarmNet } from "./farmNetClient";
 import { helpable } from "@/lib/world/farm/farmNet";
+import { tutAct } from "./farmTut";
 
 /** thời điểm tưới từng ô (giây, performance) → shader luống sẫm dần trong ~0,9 s */
 export const WET_AT = new Map<string, number>();
@@ -81,18 +82,20 @@ function handleEvents(ev: SimEvent[]) {
   let dry = false;
   for (const e of ev) {
     const t = tileAt(SIM.s, e.x, e.z);
+    // G5 (chơi thử mù 1/12): cây sẵn của ruộng bỏ hoang mà người chơi chưa từng gieo / tưới → vẫn diễn hoạt cảnh, KHÔNG báo
+    const own = !!t?.crop?.mine;
     if (e.k === "stage" && t?.crop) {
       if (!reduced) startAnim("pop", e.x, e.z, `cr_${t.crop.id}_${e.stage}`, 520);
       pushFx({ k: "sparkle", x: e.x, y: farmGround(e.x, e.z) + PLOT_TOP + 0.25, z: e.z, at: performance.now() });
     } else if (e.k === "ripe") ripe = e.id;
     else if (e.k === "wilt") {
-      wilt = e.id;
+      if (own) wilt = e.id;
       if (!reduced) startAnim("wilt", e.x, e.z, `cr_${e.id}_wilt`, 900);
     } else if (e.k === "die") {
-      die = { id: e.id, cause: e.cause };
+      if (own) die = { id: e.id, cause: e.cause };
       if (!reduced) startAnim("die", e.x, e.z, `cr_${e.id}_dead`, 900);
       pushFx({ k: "die", x: e.x, z: e.z, at: performance.now() });
-    } else if (e.k === "dry") dry = true;
+    } else if (e.k === "dry" && own) dry = true;
   }
   if (die) {
     const n = cropName(die.id);
@@ -377,6 +380,7 @@ export function doUse() {
   window.setTimeout(() => {
     const r = act(SIM.s, tool, x, z, canTill, refill);
     if (!r.ok) return;
+    tutAct(r.kind, x, z);
     const t = performance.now();
     switch (r.kind) {
       case "till":

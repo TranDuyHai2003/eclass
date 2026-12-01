@@ -29,7 +29,7 @@ import { woodLeft } from "@/lib/world/farm/farmCommunity";
 import { FarmCommunity } from "./farmCommunity";
 import { CM, communityMount, lanternOpen, pickWoodAt, useCommunity } from "./farmCommunityClient";
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
-import { farmView, stepYaw, yawToward } from "@/lib/world/farm/farmCamera";
+import { camAvoid, farmOccluders, farmView, liftCam, pullStep, stepYaw, yawToward, type Occluder } from "@/lib/world/farm/farmCamera";
 import { cellKey } from "@/lib/world/farm/farmSim";
 import { byCell, extractKit, mergePlaced, type Kit, type Placed } from "./farmKit";
 import { FarmSky, FarmWater, Petals, farmGlow, farmRamp, farmToon, glowLevel, writeRamp } from "./farmFx";
@@ -44,6 +44,8 @@ import { NPC_LIVE, openTalk } from "./farmTalk";
 import { farmNetMount, tradeAsk, useFarmNet } from "./farmNetClient";
 import { NODES, NPCS, NPC_IDS, type NpcId } from "@/lib/world/farm/farmNpc";
 import { netPeers, samplePeerPos } from "../../net";
+import { FarmBeacon } from "./farmTut";
+import { FarmBubbles } from "./farmBubbles";
 
 export const FARM_KIT_GLB = () => worldAsset("farm/farm_kit.glb");
 /** mốc trục cánh cối gió (three, so với gốc cối gió) — farm_kit.json anchors.windmill_hub */
@@ -130,7 +132,9 @@ export function FarmScene() {
       <HandTool />
       {!reduced && <Petals count={quality === "low" ? 70 : 160} />}
       <RemotePlayers />
-      <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmStandY} blocked={farmBlocked} findNearby={farmNearby} />
+      <FarmBeacon />
+      <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmStandY} blocked={farmBlocked} findNearby={farmNearby} camClamp={farmCamClamp} />
+      <FarmBubbles />
       <Label3D text={useWorld.getState().lang === "vi" ? "Về Quảng trường" : "Back to the Plaza"} position={[GATE.x, 4.7, GATE.z]} maxDist={30} />
     </group>
   );
@@ -223,6 +227,32 @@ function FarmCamRig() {
     CAM.fovKick = v.fov - PREFS.fov;
   });
   return null;
+}
+
+// ───────── máy quay góc thứ ba không bị nhà / bảng che (G7) ─────────
+/** Player gọi mỗi khung với chỗ máy quay muốn đặt (pos) + điểm nhìn (target): vướng khối che → kéo máy quay vào trước vật, hết vướng
+ *  thì lùi ra từ từ (lib/world/farm/farmCamera.ts). Chỉ ở farm (prop camClamp) — Quảng trường / nhà máy không đổi. */
+const OCC: { list: Occluder[] | null; k: number; lift: number; at: number } = { list: null, k: 1, lift: 0, at: 0 };
+function farmCamClamp(pos: THREE.Vector3, target: THREE.Vector3) {
+  const now = performance.now();
+  const dt = Math.min(0.1, Math.max(0, (now - OCC.at) / 1000));
+  OCC.at = now;
+  // quy hoạch: máy quay chéo từ trên cao, không kéo
+  if (FARM.on) {
+    OCC.k = 1;
+    OCC.lift = 0;
+    return;
+  }
+  if (pos.distanceToSquared(target) < 1e-4) return;
+  const want = camAvoid(target.x, target.y, target.z, pos.x, pos.y, pos.z, (OCC.list ??= farmOccluders(farmGround)));
+  // vật che sát lưng: nâng máy quay qua đỉnh vật; xa hơn: kéo máy quay vào trước vật (cùng luật mượt: vào ngay, ra từ từ)
+  OCC.lift = -pullStep(-OCC.lift, -want.lift, dt);
+  OCC.k = pullStep(OCC.k, want.k, dt);
+  if (OCC.lift > 1e-3) {
+    const [x, y, z] = liftCam(target.x, target.y, target.z, pos.x, pos.y, pos.z, OCC.lift);
+    pos.set(x, y, z);
+  }
+  if (OCC.k < 0.999) pos.sub(target).multiplyScalar(OCC.k).add(target);
 }
 
 // ───────── con trỏ ô (khoá lưới 1 m trước mặt nhân vật) ─────────

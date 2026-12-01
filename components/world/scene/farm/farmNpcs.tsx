@@ -13,6 +13,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { useWorld } from "../../store";
 import { Avatar } from "../../player/Avatar";
 import { Label3D } from "../../ui/Labels";
+import { BubbleAnchor } from "./farmBubbles";
 import { worldAsset } from "@/lib/world/avatars";
 import { BOARD, MAILBOX, POND, CHANNEL, farmGround } from "@/lib/world/farm/farmLayout";
 import { NPCS, NPC_IDS, npcPose, type NpcId } from "@/lib/world/farm/farmNpc";
@@ -154,18 +155,8 @@ function NpcLabels({ id }: { id: NpcId }) {
   return (
     <>
       <Label3D text={`${quest ? "❗ " : ""}${NPCS[id].name[vi ? "vi" : "en"]}`} position={[0, h + 0.2, 0]} variant="name" maxDist={16} />
-      {on && (
-        <Label3D
-          key={b!.at}
-          text={b!.text[vi ? "vi" : "en"]}
-          position={[0, h + 0.62, 0]}
-          variant="small"
-          maxDist={22}
-          onEl={(el) => {
-            el.className = "absolute left-0 top-0 will-change-transform fm-bubble";
-          }}
-        />
-      )}
+      {/* bong bóng tự kẹp vào vùng an toàn + né nút HUD (farmBubbles.tsx — chơi thử mù 1/12) */}
+      {on && <BubbleAnchor key={b!.at} text={b!.text[vi ? "vi" : "en"]} position={[0, h + 0.62, 0]} />}
     </>
   );
 }
