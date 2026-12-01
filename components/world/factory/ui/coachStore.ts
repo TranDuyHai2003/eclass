@@ -1,14 +1,16 @@
 "use client";
 /** trạng thái hướng dẫn trong cảnh dùng chung: dấu đang chỉ (WorldMarks vẽ), bản lưu đã xem, yêu cầu xem lại */
 import { create } from "zustand";
-import { TUT_KEY, parseTutSave, type TutSave, type TutTarget } from "@/lib/world/factory/tutorial";
+import { NO_PACE, TUT_KEY, parseTutSave, type TutPace, type TutSave, type TutTarget } from "@/lib/world/factory/tutorial";
 
-export const useCoach = create<{ target: TutTarget | null; save: TutSave; loaded: boolean; force: string | null; active: string | null }>(() => ({
+/** `pace`: nhịp nghỉ giữa các bài (không lưu — mỗi lần vào nhà máy bắt đầu lại; tutorial.ts tutRest / pickTutorial) */
+export const useCoach = create<{ target: TutTarget | null; save: TutSave; loaded: boolean; force: string | null; active: string | null; pace: TutPace }>(() => ({
   target: null,
   save: { seen: [], off: false },
   loaded: false,
   force: null,
   active: null,
+  pace: NO_PACE,
 }));
 
 export function loadCoach() {

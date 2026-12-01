@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ITEMS } from "@/lib/world/factory/defs";
 import { sfx } from "@/lib/world/sfx";
 import { useFactory, type Tool } from "../factoryState";
+import { TOOL_COST } from "@/lib/world/factory/toolNames";
 import { TOOL_META } from "./toolMeta";
 import { safeInsets } from "./anchor";
 import { wheelRows } from "./laneLogic";
@@ -100,7 +101,11 @@ export function Hotbar({
         const multi = slot.tools.length > 1;
         const key = slot.id === "remove" ? "X" : i < 9 ? String(i + 1) : "";
         const fresh = !!used && slot.id !== "view" && slot.id !== "remove" && !slot.tools.some((t) => used.has(t));
-        const name = multi && !active && slot.vi ? (vi ? slot.vi : slot.en) : vi ? m.vi : m.en;
+        // ô luôn ghi tên CÔNG CỤ đang hiện trên ô (loại đang cầm / dùng gần nhất của nhóm) — cùng tên với thẻ "Công cụ mới", thẻ công
+        // trình, chữ hướng dẫn (lib/world/factory/toolNames.ts). Trước: ô nhóm chưa cầm ghi tên NHÓM ("Sà lan") còn thẻ ghi "Luồng"
+        // (chơi thử mù 1/12). Tên nhóm vẫn ở title; góc ◢ báo ô có nhiều loại.
+        const name = vi ? m.vi : m.en;
+        const group = multi && slot.vi ? ` · ${vi ? slot.vi : slot.en}` : "";
         return (
           <button
             key={slot.id}
@@ -126,7 +131,7 @@ export function Hotbar({
             }}
             aria-pressed={active}
             aria-label={`${vi ? m.vi : m.en}${key ? ` (${key})` : ""}`}
-            title={`${vi ? m.vi : m.en}${key ? ` (${key})` : ""}${multi ? (vi ? " · chạm lại / giữ để chọn" : " · tap again / hold for variants") : ""}`}
+            title={`${vi ? m.vi : m.en}${group}${key ? ` (${key})` : ""}${multi ? (vi ? " · chạm lại / giữ để chọn" : " · tap again / hold for variants") : ""}`}
           >
             {key && <kbd className="w-hb__key">{key}</kbd>}
             {fresh && <em className="w-hb__new">{vi ? "MỚI" : "NEW"}</em>}
@@ -231,6 +236,7 @@ function Wheel({ slot, tool, lang, onPick, onClose }: { slot: Slot; tool: Tool; 
           >
             <Icon size={18} aria-hidden />
             <span>{lang === "vi" ? m.vi : m.en}</span>
+            {TOOL_COST[t] && <small className="w-hb__cost">{TOOL_COST[t]![lang]}</small>}
           </button>
         );
       })}

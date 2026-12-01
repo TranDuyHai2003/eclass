@@ -1,0 +1,127 @@
+/* Sửa lỗi CHƠI THỬ MÙ 1/12 trên điện thoại ngang có chạm (docs/ai-reviews/qa-blind/REPORT.md — F7 / F8 / F11 + lỗi nhỏ).
+     • F7  thẻ hướng dẫn gọn, thu thành CHIP; thân thẻ không nuốt chạm (chỉ nút bấm được); dòng mục tiêu MỘT hàng (chip "Hướng" cùng
+           hàng); thẻ "Công cụ mới" ôm nội dung; nhịp ✓ giữa hai bước (Coach.tsx)
+     • F8  ô đặt sà lan viền ngọc (WorldMarks .s)
+     • F11 thẻ kết quả màn 1–3 hai cột trên điện thoại ngang (lời giải + "Màn tiếp" không còn bị đẩy khuất); thẻ nào buộc phải cuộn
+           có dấu "▾ Còn nữa" ở đáy
+     • tên phím (R, Esc, số phím hotbar) ẩn trên màn cảm ứng; chữ hotbar ≥ 10 px (2 dòng theo từ — "Đèn / khối" không bị cắt);
+       nút ✕ của thẻ kết quả không đè ô số liệu "Vật liệu (C)"
+   Tailwind preflight → !important cho padding / margin / nền / bo góc / cỡ chữ của <button>. */
+
+/* ═════════════ phím chỉ dành cho bàn phím: ẩn trên màn cảm ứng ═════════════ */
+@media (pointer: coarse) {
+  .w-fc .w-kbd, .w-fc kbd, .w-lm kbd, .w-term kbd, .w-fc .w-hb__key { display: none !important; }
+}
+
+/* ═════════════ hướng dẫn (mọi khổ) ═════════════ */
+/* thân thẻ không bắt chạm / chuột — nét kéo bắt đầu dưới thẻ vẫn tới cảnh; nút trong thẻ vẫn bấm được */
+.w-coach { pointer-events: none !important; }
+.w-coach button { pointer-events: auto; }
+/* chữ bước mới trượt vào (key đổi theo bước) */
+@keyframes w-coach-txt { from { opacity: 0; translate: 0 5px; } }
+.w-coach p, .w-coach__chip > span { animation: w-coach-txt var(--ui-dur-3, 0.22s) var(--ui-ease-out, ease-out) both; }
+/* nhịp ✓: bước vừa xong — vạch nhấn xanh, chữ gạch mờ */
+.w-coach.is-done { box-shadow: inset 3px 0 0 var(--ef-grn), inset 0 0 0 1px rgba(115, 227, 160, 0.45), 0 10px 26px rgba(0, 0, 0, 0.5); }
+.w-coach.is-done .w-coach__h, .w-coach.is-done .w-coach__h em, .w-coach.is-done .w-coach__ci { color: var(--ef-grn) !important; }
+.w-coach.is-done p, .w-coach.is-done .w-coach__chip > span { opacity: 0.62; text-decoration: line-through; text-decoration-color: rgba(115, 227, 160, 0.75); }
+.w-coach__min { display: none; }
+
+/* ═════════════ dấu cảnh: chỗ đặt (sà lan / đích "spots" của hướng dẫn) ═════════════ */
+.w-wm .s { fill: rgba(88, 213, 230, 0.16); stroke: var(--ef-cy, #58d5e6); stroke-width: 2; stroke-dasharray: 6 4; animation: w-wm-dash 0.9s linear infinite, w-wm-spot 1.6s ease-in-out infinite; }
+@keyframes w-wm-spot { 50% { fill: rgba(88, 213, 230, 0.32); } }
+
+/* ═════════════ dấu "còn nữa" của thẻ cuộn được ═════════════ */
+.w-fc__more { display: none; }
+.w-fc .w-fc__card > .w-fc__more.is-on {
+  position: sticky; bottom: 0; z-index: 3; display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 34px; margin: -34px 0 0 !important;
+  padding: 0 0 4px !important; font-size: 11.5px !important; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.2 !important;
+  color: var(--ef-y) !important; background: linear-gradient(180deg, rgba(20, 23, 29, 0), var(--ef-bg2, #14171d) 70%) !important; border-radius: 0 !important; flex: none;
+}
+.w-fc .w-fc__card > .w-fc__more.is-on svg { animation: w-more-bob 1.1s ease-in-out infinite; }
+@keyframes w-more-bob { 50% { translate: 0 3px; } }
+
+/* ═════════════ thẻ kết quả: hai cột chỉ ở điện thoại ngang (máy tính / dọc giữ bố cục cũ) ═════════════ */
+.w-fc__rcol { display: contents; }
+.w-hb__cost { font-size: 10.5px !important; font-weight: 800; color: var(--ef-y) !important; opacity: 0.9; }
+
+@media (max-height: 500px) {
+  /* ── F7: dòng mục tiêu MỘT hàng — chip "Hướng" cùng hàng với chữ mục tiêu (trước: hàng thứ hai riêng, khối 460 × 76 px) ── */
+  .w-fc .w-fc__goal.is-min { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 36px; }
+  .w-fc .w-fc__goal.is-min .w-fc__goaltxt { flex: 1 1 auto; min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .w-fc .w-fc__goal.is-min .w-fc__facing { flex: none; margin: 0 !important; white-space: nowrap; flex-wrap: nowrap; }
+  .w-fc .w-fc__goal.is-min .w-fc__goaltog { order: 9; float: none; flex: none; margin: 0 -4px 0 0 !important; }
+  /* hộp kính đang mở (tấm lớn cột phải): dòng mục tiêu nhường — màn 1 lần đầu cầm Xem nên dòng mục tiêu MỞ (2 hàng) và đè hộp 17 px */
+  .w-fc:has(.w-sci__glass) .w-fc__goal { opacity: 0; visibility: hidden; }
+
+  /* ── F7: thẻ hướng dẫn trong khe — gọn (≤ 290 px), nút Bỏ qua + thu gọn trên đầu thẻ ── */
+  .w-fc .w-coach[data-lane] { width: min(var(--lane-w, 280px), 290px) !important; }
+  .w-fc .w-coach[data-lane] .w-coach__h { padding-right: 118px !important; }
+  .w-fc .w-coach[data-lane] .w-coach__skip { right: 44px !important; min-width: 70px; }
+  .w-fc .w-coach[data-lane] .w-coach__min {
+    display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 44px; height: 44px; padding: 0 !important; color: var(--ef-dim) !important;
+    background: transparent !important; border-radius: 0 !important;
+  }
+  .w-fc .w-coach[data-lane] .w-coach__min:hover { color: #fff !important; background: rgba(255, 255, 255, 0.08) !important; }
+  .w-fc .w-coach[data-lane] .w-coach__acts:not(:has(.w-coach__next)) { display: contents; }
+
+  /* ── F7: CHIP — một ô 44 px: biểu tượng + bước n/N + chữ bước (≤ 2 dòng). Chạm để mở thẻ ── */
+  .w-fc .w-coach[data-lane].is-chip {
+    width: auto !important; max-width: min(var(--lane-w, 280px), 268px); max-height: none; padding: 0 !important; overflow: visible;
+    background: transparent !important; box-shadow: none !important; clip-path: none;
+  }
+  .w-coach__chip {
+    display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 5px 12px 5px 9px !important; text-align: left;
+    font-size: 12px !important; font-weight: 700; line-height: 1.3 !important; color: #fff !important; border-radius: 0 !important;
+    background: rgba(13, 15, 19, 0.9) !important; box-shadow: inset 3px 0 0 var(--ef-y), inset 0 0 0 1px var(--ef-line), 0 8px 18px rgba(0, 0, 0, 0.4) !important;
+    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    transition: transform var(--ui-dur-2) var(--ui-ease-out), background var(--ui-dur-2) var(--ui-ease-std);
+  }
+  .w-coach__chip:hover { background: rgba(30, 34, 42, 0.95) !important; }
+  .w-coach__chip:active { transform: scale(0.97); transition-duration: var(--ui-dur-1); }
+  .w-coach__chip > span { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .w-coach__ci { flex: none; display: inline-flex; flex-direction: column; align-items: center; gap: 1px; font-style: normal; color: var(--ef-y) !important; }
+  .w-coach__ci b { font-size: 10px; font-weight: 900; letter-spacing: 0.02em; color: var(--ef-dim) !important; }
+  .w-coach.is-done .w-coach__chip { box-shadow: inset 3px 0 0 var(--ef-grn), inset 0 0 0 1px rgba(115, 227, 160, 0.45), 0 8px 18px rgba(0, 0, 0, 0.4) !important; }
+  .w-fc .w-coach[data-lane].is-chip { animation: w-lane-in var(--ui-dur-3) var(--ui-ease-out) both; }
+
+  /* ── F7: thẻ "Công cụ mới" ôm nội dung (trước: luôn 300 px dù chỉ 1 công cụ) + thân không nuốt chạm ── */
+  .w-fc .w-fc__unl[data-lane] { width: auto !important; max-width: var(--lane-w, 280px); pointer-events: none; }
+  .w-fc .w-fc__unl[data-lane] :is(button, .w-fc__unlmore) { pointer-events: auto; }
+  .w-fc .w-fc__unl[data-lane][data-n="1"] .w-fc__unlrow { grid-template-columns: 84px; }
+  .w-fc .w-fc__unl[data-lane][data-n="2"] .w-fc__unlrow { grid-template-columns: repeat(2, 84px); }
+
+  /* ── chữ hotbar 10 px (trước 9 px): tên dài xuống 2 dòng theo TỪ (không cắt giữa chữ) ── */
+  .w-fc .w-hb__slot { gap: 2px; padding: 0 1px !important; }
+  .w-fc .w-hb__slot > svg { width: 18px; height: 18px; flex: none; }
+  .w-fc .w-hb__name {
+    max-width: 100%; font-size: 10px; line-height: 1.15 !important; padding: 0 !important; white-space: normal; text-align: center; overflow-wrap: normal;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; letter-spacing: 0;
+  }
+
+  /* ── ✕ của thẻ kết quả nằm TRONG hàng tiêu đề (trước: nút 44 px thò xuống đè ô số liệu "Vật liệu (C)") ── */
+  .w-fc .w-fc__card--res > h3 { min-height: 44px; align-items: center; }
+  .w-fc .w-fc__card--res > h3 > button.w-fc__x { top: 0; right: 6px; }
+
+  /* ── F11: thẻ kết quả màn 1–3 hai cột — trái: số liệu + vì sao; phải: bài áp dụng + lời giải + nút. Không phải cuộn ── */
+  .w-fc .w-fc__card--r1 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 16px; row-gap: 6px; align-content: start; }
+  .w-fc .w-fc__card--r1 > h3 { grid-column: 1 / -1; }
+  .w-fc .w-fc__card--r1 > .w-fc__rcol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .w-fc .w-fc__card--r1 > .w-fc__rcol--b { padding-left: 14px !important; box-shadow: inset 1px 0 0 var(--ef-line); }
+  .w-fc .w-fc__card--r1 > .w-fc__rcol--b:empty { display: none; }
+  .w-fc .w-fc__card--r1 .w-fc__lines { gap: 2px; }
+  .w-fc .w-fc__card--r1 .w-fc__lines li { font-size: 12.5px; line-height: 1.35; }
+  .w-fc .w-fc__card--r1 .w-fc__why { font-size: 12px; line-height: 1.4; }
+  .w-fc .w-fc__card--r1 .w-fc__quiz { border-top: 0; padding-top: 0 !important; gap: 6px; }
+  .w-fc .w-fc__card--r1 .w-fc__quiz > p { font-size: 12.5px !important; line-height: 1.35; }
+  .w-fc .w-fc__card--r1 .w-fc__quiz .w-fc__opts { flex-direction: row; gap: 6px; }
+  .w-fc .w-fc__card--r1 .w-fc__quiz .w-fc__opt { min-height: 44px; font-size: 16px !important; }
+  .w-fc .w-fc__card--r1 .w-fc__note { font-size: 12px; line-height: 1.4; }
+  .w-fc .w-fc__card--r1 .w-fc__cardacts { margin-top: auto !important; flex-wrap: nowrap; gap: 6px; }
+  .w-fc .w-fc__card--r1 .w-fc__cardacts .w-fc__btn { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 10px !important; font-size: 13px !important; white-space: nowrap; }
+  .w-fc .w-fc__card--r1 .w-fc__cardacts .w-fc__btn--go { flex-grow: 1.4; }
+  .w-fc .w-fc__card--r1 > .w-fc__more { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w-coach p, .w-coach__chip > span, .w-fc .w-coach[data-lane].is-chip, .w-wm .s, .w-fc .w-fc__card > .w-fc__more.is-on svg { animation: none !important; }
+}

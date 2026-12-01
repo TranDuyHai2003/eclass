@@ -608,6 +608,8 @@ export function errText(err: string, tool?: ToolKey): string {
     case "water":
       return T("Không xây trên nước hoặc vách đá", "Water or rock — can't build here");
     case "occupied":
+      // chơi thử mù 1/12 (F8): chạm sà lan lên chính ô luồng → chỉ chỗ đúng (ô viền ngọc — ui/WorldMarks khi cầm Sà lan)
+      if (useFactory.getState().tool === "barge") return T("Sà lan đặt ở ô nước TRỐNG sát luồng (ô viền xanh), không đặt lên luồng", "Barges go on an EMPTY water tile next to the lane (outlined), not on the lane");
       return T("Ô đã có công trình", "Tile is occupied");
     case "locked":
       // băng / công trình khoá là một phần bản đồ của đề (bản chấm dựng lại đúng chúng) — hàng kẹt trên đó dọn bằng "Chạy lại" (T)

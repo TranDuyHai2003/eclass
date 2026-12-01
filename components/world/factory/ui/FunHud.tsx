@@ -118,7 +118,7 @@ export function UnlockCard({ tools, T, lang, onTry, onClose }: { tools: Tool[]; 
   if (!tools.length) return null;
   const shown = tools.slice(0, 3);
   return (
-    <div className="w-fc__unl" data-lane={attr} data-label-avoid role="status" aria-live="polite">
+    <div className="w-fc__unl" data-lane={attr} data-n={shown.length} data-label-avoid role="status" aria-live="polite">
       <span className="w-fc__unltag">{tools.length > 1 ? T("Công cụ mới", "New tools") : T("Công cụ mới", "New tool")}</span>
       <div className="w-fc__unlrow">
         {shown.map((t) => {

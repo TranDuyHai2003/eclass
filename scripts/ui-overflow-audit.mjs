@@ -391,8 +391,8 @@ const PRESETS = {
     // màn mở đầu: bấm "Tiếp tục ở Bến B…" (true khi đã bấm)
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
-    order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "lane-toast", "pad-quest", "pad-quest-a",
-      "l22", "dock", "water", "l23", "signal", "unlock4", "l24", "barge", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
+    order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "res3-quiz", "coach", "coach-chip", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "lane-toast", "pad-quest", "pad-quest-a",
+      "l22", "dock", "water", "barge-hint", "l23", "signal", "unlock4", "l24", "barge", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
       "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "lane-q", "lane-pin", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
       if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
@@ -553,6 +553,23 @@ const PRESETS = {
         ` ${PAD} const log = []; await tap(B.DOWN); log.push(desc(act())); if (!act()?.closest('.w-dq')) return { err: 'D↓ không vào thẻ Sâu: ' + desc(act()) };
         await tap(B.RIGHT); log.push(desc(act())); const ringOk = ring(act()); await tap(B.A); ${wait(500)} log.push(desc(act()));
         return { note: 'pad: ' + log.join(' > ') + ' · vòng=' + ringOk, err: ringOk && act()?.closest('.w-dq') ? null : 'tay cầm Sâu: vòng=' + ringOk + ' tiêu điểm=' + desc(act()) };`;
+      // chơi thử mù 1/12 (F7 / F8 / F11): thẻ hướng dẫn mở / thu thành chip (màn 2 — bài Bộ chia), cầm Sà lan (gợi ý chỗ đặt + nhắc kéo
+      // luồng), thẻ kết quả màn 3 có bài áp dụng đã trả lời (lời giải + "Màn tiếp" phải thấy mà không cuộn)
+      const coach = lvl(2) + ` F.useFactory.setState({ predictOpen: false }); document.querySelector('.w-fc__unlx')?.click();
+        const cs = F.coach.getState(); F.coach.setState({ save: { ...cs.save, seen: cs.save.seen.filter((x) => x !== 't-split'), off: false }, force: 't-split', pace: { until: 0, calm: null } });
+        for (let i = 0; i < 20 && !document.querySelector('.w-coach'); i++) ${wait(150)} ${wait(500)} if (!document.querySelector('.w-coach')) return 'no coach';`;
+      st.coach = coach;
+      st["coach-chip"] = coach + ` const m = document.querySelector('.w-coach__min'); if (!m) return { note: 'không có nút thu (khe tắt)' }; m.click(); ${wait(400)}
+        if (!document.querySelector('.w-coach.is-chip')) return { err: 'bấm thu: thẻ hướng dẫn không thành chip' }; return { note: 'chip' };`;
+      st["res3-quiz"] =
+        lvl(3) +
+        ` F.useFactory.setState({ predictOpen: false }); const s = F.specOf(F.ORDER[2]); if (!s.quiz) return 'no quiz';
+        F.useFactory.setState({ phase: 'result', predict: s.predict?.answer ?? null, quiz: s.quiz.answer, result: { v: { pass: true, star3: true, lines: [{ vi: 'Bến nhận 30 bộ lọc/phút (cần 30)', en: 'The dock got 30 filters/min (needs 30)' }, { vi: 'Lõi: lò ép làm 30/phút · máy lắp dùng 30/phút', en: 'Cores: presses make 30/min · assemblers use 30/min' }, { vi: '3 máy lắp · độ bận thấp nhất 100%', en: '3 assemblers · lowest utilisation 100%' }] }, m: {}, stars: 3, predictedRight: true } });
+        for (let i = 0; i < 40 && !document.querySelector('.w-fc__card--res'); i++) ${wait(200)} ${wait(500)}
+        const c = document.querySelector('.w-fc__card--res'); const go = [...document.querySelectorAll('.w-fc__card--res .w-fc__btn--go')].pop(); if (!c || !go) return 'no result';
+        const cr = c.getBoundingClientRect(); const g = go.getBoundingClientRect(); const seen = g.bottom <= cr.bottom + 1 && g.top >= cr.top;
+        return { note: 'Màn tiếp ' + (seen ? 'thấy' : 'KHUẤT') + ' · cuộn ' + (c.scrollHeight > c.clientHeight + 2 ? 'có' : 'không'), err: seen || document.querySelector('.w-fc__more.is-on') ? null : '"Màn tiếp" khuất mà không có dấu còn nữa' };`;
+      st["barge-hint"] = lvl(22) + ` F.useFactory.setState({ predictOpen: false, tool: 'barge' }); ${wait(600)}`;
       return st;
     })(),
   },

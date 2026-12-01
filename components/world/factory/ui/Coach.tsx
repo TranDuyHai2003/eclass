@@ -2,13 +2,16 @@
 /**
  * Hướng dẫn trong cảnh (D1): thẻ nhiệm vụ nhỏ + mũi tên / vòng sáng chỉ đúng nút HUD hoặc ô trong cảnh (WorldMarks vẽ phần cảnh).
  * Làm được thì tự qua bước; "Bỏ qua" / "Tiếp"; xong hoặc bỏ qua thì lưu đã xem (lib/world/factory/tutorial.ts — thuần, có test).
+ * Chơi thử mù 1/12 (F7): giữa hai bước có nhịp ✓, giữa hai bài có nhịp nghỉ (Bỏ qua = nghỉ lâu); điện thoại ngang thẻ thu thành chip khi
+ * người chơi chạm cảnh, thân thẻ không nuốt chạm (chỉ nút bấm được); bước có đích trong cảnh thì tô sáng ô (WorldMarks), không chỉ có chữ.
  * Xem lại / tắt hết: tab "Hướng dẫn" của Trạm điều hành (TutorialList).
  */
 import { useEffect, useRef, useState } from "react";
-import { Check, GraduationCap, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, GraduationCap, RotateCcw } from "lucide-react";
 import { isLevel2 } from "@/lib/world/factory/levels2";
 import { toolKey } from "@/lib/world/factory/sim";
-import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, pickTutorial, stepAt, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
+import { TER } from "@/lib/world/factory/defs";
+import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, TUT_STEP_GAP_MS, pickTutorial, stepAt, stepTarget, stepText, tutRest, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
 import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../../ui/notes";
 import { live, specOf, useFactory } from "../factoryState";
@@ -19,6 +22,7 @@ import { safeInsets, tileCenter } from "./anchor";
 import { loadCoach, markSeen, replayTut, resetTuts, setTutOff, useCoach } from "./coachStore";
 import { termTab } from "./termStore";
 import { useLaneSlot } from "./Lane";
+import { useCoarse } from "./coarse";
 
 /** khối HUD thẻ hướng dẫn phải tránh (UI lượt 3 — chồng lấn) */
 const COACH_AVOID = ".w-qtoast, .w-b1__alert, .w-fc__ms, .w-fc__cine, .w-fc__card--info, .w-hb, .w-hb__wi, .w-fc__acts, .w-fc__goal, .w-fc__lvl, .w-fc__sys, .w-fc__out, .w-sb__bar, .w-fc__pow, .w-fc__unl, .w-sci__glass, .w-sci__pins";
@@ -89,6 +93,13 @@ function buildSnap(): TutSnap {
           }
         : null,
     glass: sci.glass ? { layer: sci.layer } : null,
+    W: live.W,
+    H: live.H,
+    water: (x, y) => {
+      const c = y * live.W + x;
+      const tf = live.layout?.tflags;
+      return tf ? !!(tf[c] & TER.WATER) : !live.land[c];
+    },
   };
 }
 
@@ -106,8 +117,13 @@ export function Coach({ lang }: { lang: Lang }) {
   const T = (a: string, b: string) => (lang === "vi" ? a : b);
   const save = useCoach((s) => s.save);
   const loaded = useCoach((s) => s.loaded);
-  const run = useRef<{ t: Tutorial; i: number; base: TutSnap } | null>(null);
-  const [view, setView] = useState<{ id: string; i: number } | null>(null);
+  const coarse = useCoarse();
+  // gap: mốc hết nhịp nghỉ ✓ giữa hai bước (0 = không nghỉ), next: bước sẽ sang khi hết nghỉ, tk: khoá đích đang chỉ (đích động đổi theo cảnh)
+  const run = useRef<{ t: Tutorial; i: number; base: TutSnap; gap: number; next: number; tk: string } | null>(null);
+  // done = đang báo ✓ cho bước vừa xong (chơi thử mù 1/12, F7: bước kế hiện NGAY, không kịp thấy mình vừa làm đúng)
+  const [view, setView] = useState<{ id: string; i: number; done?: boolean } | null>(null);
+  // điện thoại ngang: thẻ thu thành CHIP (một dòng biểu tượng + chữ bước) — chạm cảnh / sau 9 s tự thu, chạm chip để mở lại
+  const [chip, setChip] = useState(false);
   const card = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   // UI lượt 4: điện thoại ngang — thẻ nằm trong khe thông tin (cột trái), nhường lớp ưu tiên cao hơn (thẻ công trình, cảnh báo…)
@@ -120,43 +136,73 @@ export function Coach({ lang }: { lang: Lang }) {
   // nhịp ¼ s: chọn / tiến bước
   useEffect(() => {
     if (!loaded) return;
+    const clearTarget = () => {
+      if (useCoach.getState().target) useCoach.setState({ target: null });
+    };
     const tick = () => {
+      const now = performance.now();
       const s = buildSnap();
       const st = useCoach.getState();
       let r = run.current;
+      // "xem lại" đúng bài đang chạy: đã chạy rồi → bỏ cờ (trước: cờ treo mãi, bài chạy tiếp cả ở màn không có công cụ đó)
+      if (r && st.force === r.t.id && r.t.when(s)) {
+        useCoach.setState({ force: null });
+        setChip(false);
+      }
       if (r && !r.t.when(s) && st.force !== r.t.id) {
         // rời màn / chế độ: tạm dừng, chưa tính là đã xem
         r = run.current = null;
       }
       if (!r) {
         const forced = st.force ? TUT_BY_ID.get(st.force) : undefined;
-        const t = forced && forced.when(s) ? forced : pickTutorial(s, new Set(st.save.seen), st.save.off);
+        // nhịp nghỉ (tutorial.ts tutRest): sau một bài / sau Bỏ qua không mở ngay bài khác; xem lại (force) thì chạy luôn
+        const t = forced && forced.when(s) ? forced : pickTutorial(s, new Set(st.save.seen), st.save.off, st.pace, now);
         if (forced && forced.when(s)) useCoach.setState({ force: null });
         if (!t) {
           if (view) setView(null);
           if (st.target) useCoach.setState({ target: null, active: null });
           return;
         }
-        r = run.current = { t, i: 0, base: s };
+        r = run.current = { t, i: 0, base: s, gap: 0, next: 0, tk: "" };
+        setChip(false);
         sfx.uiOpen();
       }
+      // đang báo ✓: giữ chữ bước cũ, chưa chỉ đích mới
+      if (r.gap) {
+        if (now < r.gap) return;
+        r.gap = 0;
+        r.i = r.next;
+      }
       const i = stepAt(r.t, r.i, s, r.base);
+      // người chơi vừa làm xong bước đang HIỆN → nghỉ TUT_STEP_GAP_MS với dấu ✓ rồi mới sang bước kế / kết thúc bài
+      if (i !== r.i && view && view.id === r.t.id && !view.done) {
+        r.gap = now + TUT_STEP_GAP_MS;
+        r.next = i;
+        r.tk = "";
+        setView({ id: r.t.id, i: r.i, done: true });
+        clearTarget();
+        sfx.click();
+        return;
+      }
       if (i >= r.t.steps.length) {
         markSeen(r.t.id);
         qolToast(`✓ ${T("Xong hướng dẫn", "Tutorial done")}: ${r.t.title[lang]}`, { key: "factory-tut", ms: 2200 });
         sfx.chime(1);
+        useCoach.setState({ target: null, active: null, pace: tutRest("done", now, s.level, st.pace) });
         run.current = null;
         setView(null);
-        useCoach.setState({ target: null, active: null });
         return;
       }
-      if (i !== r.i) {
-        r.i = i;
-        sfx.click();
-      }
+      r.i = i;
       const step = r.t.steps[i];
-      if (!view || view.id !== r.t.id || view.i !== i) setView({ id: r.t.id, i });
-      if (useCoach.getState().target !== (step.target ?? null)) useCoach.setState({ target: step.target ?? null, active: r.t.id });
+      if (!view || view.id !== r.t.id || view.i !== i || view.done) setView({ id: r.t.id, i });
+      // đích: động theo cảnh (ô nước sát luồng khi cầm sà lan…) hoặc cố định
+      const tg = stepTarget(step, s);
+      const key = tg ? JSON.stringify(tg) : "";
+      if (r.tk !== key || st.active !== r.t.id) {
+        r.tk = key;
+        useCoach.setState({ target: tg, active: r.t.id });
+      }
     };
     tick();
     const id = window.setInterval(tick, 250);
@@ -164,17 +210,30 @@ export function Coach({ lang }: { lang: Lang }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- view đọc qua closure mỗi nhịp; lang đổi thì dựng lại
   }, [loaded, lang, view, save.off]);
 
+  // khe (điện thoại ngang): thẻ mở → tự thu thành chip khi người chơi chạm cảnh (bắt đầu làm) hoặc sau 9 s
+  // (đếm giờ chỉ khi thẻ ĐANG HIỆN trong khe — trước đó có thể đang chờ sau thẻ "Công cụ mới")
+  useEffect(() => {
+    if (!lane || !view || chip || !shown) return;
+    const down = (e: PointerEvent) => {
+      if ((e.target as Element | null)?.tagName === "CANVAS") setChip(true);
+    };
+    window.addEventListener("pointerdown", down, true);
+    const tm = window.setTimeout(() => setChip(true), 9000);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.clearTimeout(tm);
+    };
+  }, [lane, view, chip, shown]);
+
   // đặt thẻ + vòng sáng theo đích (mỗi khung: máy quay trượt, HUD đổi bố cục)
   useEffect(() => {
     if (!view) return;
-    const t = TUT_BY_ID.get(view.id);
-    const step = t?.steps[view.i];
     let raf = 0;
     const place = () => {
       raf = requestAnimationFrame(place);
       const c = card.current;
       const rg = ring.current;
-      if (!c || !rg || !step) return;
+      if (!c || !rg) return;
       const W = window.innerWidth;
       const H = window.innerHeight;
       const cw = c.offsetWidth;
@@ -183,7 +242,8 @@ export function Coach({ lang }: { lang: Lang }) {
       let ay = 0;
       let below = false;
       let tr: DOMRect | null = null;
-      const tg = step.target;
+      // đích hiện tại (Coach.tick đặt — có thể là đích động theo cảnh); đang báo ✓ thì không có
+      const tg = view.done ? null : useCoach.getState().target;
       if (tg && "ui" in tg) {
         const el = findUi(tg.ui);
         if (el) {
@@ -197,7 +257,7 @@ export function Coach({ lang }: { lang: Lang }) {
       } else {
         rg.style.display = "none";
         if (tg) {
-          const [x, y] = "cell" in tg ? tg.cell : tg.ghost[0];
+          const [x, y] = "cell" in tg ? tg.cell : "ghost" in tg ? tg.ghost[0] : tg.spots[0];
           const p = tileCenter(x, y, 0.9);
           if (p && p.vis) {
             ax = p.x;
@@ -306,40 +366,72 @@ export function Coach({ lang }: { lang: Lang }) {
     markSeen(t.id);
     run.current = null;
     setView(null);
-    useCoach.setState({ target: null, active: null });
+    // Bỏ qua = "để tôi tự chơi": nghỉ lâu, bài công cụ khác trong màn này chỉ mở khi tự cầm công cụ đó (F7)
+    const st = useCoach.getState();
+    useCoach.setState({ target: null, active: null, pace: tutRest("skip", performance.now(), useFactory.getState().level, st.pace) });
     sfx.uiBack();
   };
+  const text = stepText(step, lang, coarse);
+  const isChip = lane && chip;
+  const Mark = view.done ? Check : GraduationCap;
   return (
     <>
       <div ref={ring} className="w-coach__ring" aria-hidden />
-      <div ref={card} className="w-coach" data-lane={attr} data-label-avoid role="status" aria-live="polite">
-        <div className="w-coach__h">
-          <GraduationCap size={14} aria-hidden />
-          <span>{t.title[lang]}</span>
-          <em>
-            {view.i + 1}/{t.steps.length}
-          </em>
-        </div>
-        <p>{step.text[lang]}</p>
-        <div className="w-coach__acts">
-          <button type="button" className="w-coach__skip" onClick={skip}>
-            {T("Bỏ qua", "Skip")}
+      <div ref={card} className={`w-coach${view.done ? " is-done" : ""}${isChip ? " is-chip" : ""}`} data-lane={attr} data-label-avoid role="status" aria-live="polite">
+        {isChip ? (
+          <button
+            type="button"
+            className="w-coach__chip"
+            onClick={() => {
+              setChip(false);
+              sfx.click();
+            }}
+            aria-label={`${T("Mở hướng dẫn", "Open the tutorial")}: ${text}`}
+          >
+            <i className="w-coach__ci" aria-hidden>
+              <Mark size={15} />
+              <b>
+                {view.i + 1}/{t.steps.length}
+              </b>
+            </i>
+            <span key={`${view.id}:${view.i}:${view.done ? 1 : 0}`}>{text}</span>
           </button>
-          {step.ack && (
-            <button
-              type="button"
-              className="w-coach__next"
-              onClick={() => {
-                const r = run.current;
-                if (!r) return;
-                r.i = view.i + 1;
-                setView(null);
-              }}
-            >
-              {T("Tiếp", "Next")}
-            </button>
-          )}
-        </div>
+        ) : (
+          <>
+            <div className="w-coach__h">
+              <Mark size={14} aria-hidden />
+              <span>{t.title[lang]}</span>
+              <em>
+                {view.i + 1}/{t.steps.length}
+              </em>
+            </div>
+            <p key={`${view.id}:${view.i}:${view.done ? 1 : 0}`}>{text}</p>
+            <div className="w-coach__acts">
+              <button type="button" className="w-coach__skip" onClick={skip}>
+                {T("Bỏ qua", "Skip")}
+              </button>
+              {lane && (
+                <button type="button" className="w-coach__min" onClick={() => setChip(true)} aria-label={T("Thu gọn hướng dẫn", "Collapse the tutorial")} title={T("Thu gọn", "Collapse")}>
+                  <ChevronDown size={18} aria-hidden />
+                </button>
+              )}
+              {step.ack && (
+                <button
+                  type="button"
+                  className="w-coach__next"
+                  onClick={() => {
+                    const r = run.current;
+                    if (!r) return;
+                    r.i = view.i + 1;
+                    setView(null);
+                  }}
+                >
+                  {T("Tiếp", "Next")}
+                </button>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </>
   );

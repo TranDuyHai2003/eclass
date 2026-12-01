@@ -11,6 +11,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import {
   ArrowRight,
   ChartBar,
+  ChevronDown,
   ChevronLeft,
   ClipboardList,
   Eraser,
@@ -111,6 +112,7 @@ import { ScienceHub } from "./science/ScienceHub";
 // D1 · bố cục game: hotbar, tấm phủ Trạm điều hành, hướng dẫn trong cảnh, phản hồi bám cảnh
 import { Hotbar, type Slot } from "./ui/Hotbar";
 import { TOOL_META } from "./ui/toolMeta";
+import { toolName } from "@/lib/world/factory/toolNames";
 import { Terminal, type TermDef } from "./ui/Terminal";
 import { closeTerm, openTerm, toggleTerm, useTermTab } from "./ui/termStore";
 import { Coach, TutorialList } from "./ui/Coach";
@@ -129,6 +131,7 @@ import "./ui/ui2.css";
 import "./ui/ui3.css";
 import "./ui/ui4.css";
 import "./ui/ui5.css";
+import "./ui/ui6.css";
 import { LaneTabs, useLaneHost, useLaneSlot } from "./ui/Lane";
 
 type Tx = (vi: string, en: string) => string;
@@ -594,7 +597,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
               {l2 && mode === "deep" && deepMin && phase === "build" && l2.deep.kind !== "play" && <DeepChip spec={l2} T={T} />}
               {phase === "build" && tool !== "view" && tool !== "remove" && tool !== "pole" && tool !== "wind" && tool !== "wheel" && !isPair && (
                 <span className="w-fc__predchip w-fc__facing" title={T("Đang giữ hướng đặt (mũi tên theo màn hình) — R để xoay", "Remembered placement direction (arrows as on screen) — R to rotate")}>
-                  {T("Hướng", "Facing")}: <b>{facingOf(tool, dirNow, viewQ)[lang]}</b> · R
+                  {T("Hướng", "Facing")}: <b>{facingOf(tool, dirNow, viewQ)[lang]}</b>
+                  <kbd className="w-kbd"> · R</kbd>
                 </span>
               )}
             </div>
@@ -1070,11 +1074,13 @@ function BpHint({ T }: { T: Tx }) {
   const sel = useFactory((s) => s.bpSel);
   return (
     <div className="w-fc__goal w-fc__glass">
+      {/* tên phím trong <kbd class="w-kbd"> — màn cảm ứng ẩn (chơi thử mù 1/12) */}
       {bp === "sel"
         ? sel
-          ? T(`Vùng ${sel.x1 - sel.x0 + 1}×${sel.y1 - sel.y0 + 1} — mở ▤ để lưu · Esc thoát`, `Area ${sel.x1 - sel.x0 + 1}×${sel.y1 - sel.y0 + 1} — open ▤ to save · Esc to exit`)
-          : T("Kéo chọn vùng cần lưu · Esc thoát", "Drag to select an area to save · Esc to exit")
-        : T("Chạm để dán (xanh = dán, đỏ = chặn) · R xoay · Esc thoát", "Tap to paste (green = ok, red = blocked) · R rotate · Esc to exit")}
+          ? T(`Vùng ${sel.x1 - sel.x0 + 1}×${sel.y1 - sel.y0 + 1} — mở ▤ để lưu`, `Area ${sel.x1 - sel.x0 + 1}×${sel.y1 - sel.y0 + 1} — open ▤ to save`)
+          : T("Kéo chọn vùng cần lưu", "Drag to select an area to save")
+        : T("Chạm để dán (xanh = dán, đỏ = chặn)", "Tap to paste (green = ok, red = blocked)")}
+      <kbd className="w-kbd">{bp === "sel" ? T(" · Esc thoát", " · Esc to exit") : T(" · R xoay · Esc thoát", " · R rotate · Esc to exit")}</kbd>
       {bp === "sel" && sel && (
         <button type="button" className="w-fc__pbtn" style={{ marginLeft: 8 }} onClick={() => bpSaveSel()}>
           {T("Lưu", "Save")}
@@ -1245,13 +1251,18 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
   const [askVariant, setAskVariant] = useState(false);
   useEffect(() => setAskVariant(false), [res]);
   useEscLayer(!!res, () => useFactory.setState({ phase: "build", result: null }));
+  const box = useRef<HTMLDivElement>(null);
+  // trả lời bài áp dụng → lời giải + "Màn tiếp" mọc thêm: đưa chúng vào tầm nhìn (chơi thử mù 1/12, F11: bị đẩy khuất, không biết phải cuộn)
+  useEffect(() => {
+    if (quiz) box.current?.querySelector(".w-fc__cardacts")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [quiz]);
   if (!res || !spec) return null;
   const { v, stars, predictedRight } = res;
   const idx = ORDER.indexOf(spec.id);
   const next = idx >= 0 && idx < ORDER.length - 1 ? ORDER[idx + 1] : spec.n === CHALLENGES.length ? "sandbox" : null;
   const ans = spec.predict?.options.find((o) => o.id === spec.predict!.answer)?.label;
   return (
-    <div data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div ref={box} data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__card--r1 w-fc__glass ${v.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">{v.pass ? T("Đạt!", "Passed!") : T("Chưa đạt", "Not yet")}</span>
         {v.pass && <PopStars n={stars} size={15} instant={played} />}
@@ -1260,6 +1271,7 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
           <X size={16} />
         </button>
       </h3>
+      <div className="w-fc__rcol w-fc__rcol--a">
       <ul className="w-fc__lines">
         {v.lines.map((l, i) => (
           <li key={i}>{l[lang]}</li>
@@ -1281,6 +1293,9 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
           {specText(spec, variant).explain[lang]} <code>{specText(spec, variant).formula}</code>
         </p>
       )}
+      {!v.pass && <p className="w-fc__why">{(hintText ?? specText(spec, variant).hint)[lang]}</p>}
+      </div>
+      <div className="w-fc__rcol w-fc__rcol--b">
       {v.pass && spec.quiz && (
         <div className="w-fc__quiz">
           <p>{spec.quiz.q[lang]}</p>
@@ -1324,7 +1339,6 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
           )}
         </div>
       )}
-      {!v.pass && <p className="w-fc__why">{(hintText ?? specText(spec, variant).hint)[lang]}</p>}
       {v.pass && !spec.variant && stars < 3 && spec.star3[lang] && <p className="w-fc__note">★3: {spec.star3[lang]}</p>}
       <div className="w-fc__cardacts">
         <button type="button" data-padfirst className="w-fc__btn" onClick={() => useFactory.setState({ phase: "build", result: null })}>
@@ -1332,11 +1346,48 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
         </button>
         {v.pass && next && (
           <button type="button" className="w-fc__btn w-fc__btn--go" onClick={() => loadLevel(next)}>
-            {next === "sandbox" ? T("Xưởng tự do", "Free workshop") : T("Màn tiếp", "Next challenge")} <ArrowRight size={16} />
+            {next === "sandbox" ? T("Xưởng tự do", "Free workshop") : T("Màn tiếp", "Next level")} <ArrowRight size={16} />
           </button>
         )}
       </div>
+      </div>
+      <ScrollHint box={box} T={T} />
     </div>
+  );
+}
+
+/**
+ * Dấu "còn nữa ▾" ở đáy thẻ cuộn được khi phần dưới đang khuất (F11: lời giải + "Màn tiếp" bị đẩy khuất mà không có dấu hiệu cuộn).
+ * Chạm = cuộn xuống. Đo lại khi thẻ đổi cỡ / nội dung / cuộn.
+ */
+function ScrollHint({ box, T }: { box: React.RefObject<HTMLDivElement | null>; T: Tx }) {
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setMore(el.scrollHeight - el.clientHeight - el.scrollTop > 6);
+    check();
+    el.addEventListener("scroll", check, { passive: true });
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    const mo = new MutationObserver(check);
+    mo.observe(el, { childList: true, subtree: true });
+    return () => {
+      el.removeEventListener("scroll", check);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [box]);
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      className={`w-fc__more ${more ? "is-on" : ""}`}
+      aria-hidden={!more}
+      onClick={() => box.current?.scrollBy({ top: box.current.clientHeight * 0.7, behavior: "smooth" })}
+    >
+      <ChevronDown size={15} aria-hidden /> {T("Còn nữa", "More")}
+    </button>
   );
 }
 
@@ -1373,6 +1424,7 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
     setAskDeep(false);
   }, [res, compact]);
   const close = () => useFactory.setState({ phase: "build", res2: null });
+  const box2 = useRef<HTMLDivElement>(null);
   // Esc đóng thẻ kết quả (đang hỏi ★3 thì Esc chỉ bỏ câu hỏi)
   useEscLayer(!!res, () => (askVariant ? setAskVariant(false) : close()));
   if (!res) return null;
@@ -1439,7 +1491,7 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
   const ans = spec.predict.answer;
 
   return (
-    <div data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
+    <div ref={box2} data-padnav data-scroll-ok className={`w-fc__card w-fc__card--res w-fc__card--tabs w-fc__glass ${j.pass ? "is-ok" : "is-bad"}`} role="status">
       <h3>
         <span className="t">
           {variantRun
@@ -1662,6 +1714,7 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
           </button>
         )}
       </div>
+      <ScrollHint box={box2} T={T} />
     </div>
   );
 }
@@ -1968,7 +2021,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     }
     pill = { t: STATE_TEXT[st]?.[lang === "vi" ? 0 : 1] ?? "", c: `s${st}` };
   } else if (e.kind === KIND.SPLIT) {
-    name = T("Bộ chia", "Splitter");
+    name = toolName("split", lang);
     const modes = l2?.splitModes ?? [SPLIT_MODE.RR];
     detail =
       e.p0 === SPLIT_MODE.PRIORITY
@@ -1991,7 +2044,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
         </div>
       );
   } else if (e.kind === KIND.CHEST) {
-    name = T("Kho đệm", "Buffer");
+    name = toolName("chest", lang);
     detail = `${extra}/${e.p0} · FIFO`;
   } else if (e.kind === KIND.SINK) {
     name = `${T("Bến", "Dock")} ${"ABCD"[e.p1] ?? ""}`;
@@ -2000,7 +2053,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     if (sx) for (let i = 0; i < sx.length; i += SINK_STAT_STRIDE) if (sx[i] === id && sx[i + 2] > 0) detail += T(` · vé trống ${sx[i + 2]}`, ` · empty tickets ${sx[i + 2]}`);
   } else if (e.kind === KIND.INSERTER) {
     const v = e.p0;
-    name = v === INS.LONG ? T("Tay xa", "Long inserter") : v === INS.FILTER ? T("Tay lọc", "Filter inserter") : T("Tay gắp", "Inserter");
+    name = toolName(v === INS.LONG ? "longInserter" : v === INS.FILTER ? "filterInserter" : "inserter", lang);
     const r = INS_REACH[v] ?? 1;
     const ins = stats?.ins;
     let state = 0;
@@ -2024,7 +2077,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     const r4 = live.stats?.rs4;
     if (e.kind === KIND.DOCK) {
       const load = e.p0 === 0;
-      name = load ? T("Bến bốc", "Loading dock") : T("Bến dỡ", "Unloading dock");
+      name = toolName(load ? "dockLoad" : "dockUnload", lang);
       detail = load
         ? T(`Bốc từ kho trên bờ (4 kiện/s) · rời bến: ${e.p1 ? `sau ${e.p1} s (hoặc khi đầy)` : "khi đầy 12 kiện"}`, `Loads from the shore store (4 crates/s) · leaves: ${e.p1 ? `after ${e.p1} s (or when full)` : "when full (12 crates)"}`)
         : T("Dỡ vào bến nhận / kho trên bờ (4 kiện/s) · rời bến khi rỗng", "Unloads into the shore receiver / store (4 crates/s) · leaves when empty");
@@ -2040,15 +2093,15 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
           </div>
         );
     } else if (e.kind === KIND.SIGNAL) {
-      name = e.p0 ? T("Đèn xích", "Chain signal") : T("Đèn khối", "Block signal");
+      name = toolName(e.p0 ? "chain" : "signal", lang);
       detail = e.p0
         ? T("Chỉ cho qua khi MỌI khối tới bến đích đều trống (đặt chỗ nguyên tuyến): chờ lâu hơn nhưng không kẹt.", "Lets a barge in only when EVERY block to its dock is free (books the whole route): longer waits, no deadlock.")
         : T("Cắt luồng thành khối. Sà lan đi THEO mũi tên chỉ qua khi khối sau đèn trống — mỗi khối một sà lan; đi ngược mũi tên thì qua tự do (R xoay).", "Cuts the lane into blocks. A barge going WITH the arrow passes only if the block beyond is empty — one barge per block; against the arrow it passes freely (R rotates).");
     } else if (e.kind === KIND.BARGE) {
-      name = T("Sà lan", "Barge");
+      name = toolName("barge", lang);
       detail = T("Chở 12 kiện, đi 2 ô/s, tự chạy bốc ↔ dỡ theo đường ngắn nhất. Gỡ ô này = gỡ sà lan.", "Carries 12 crates at 2 tiles/s, shuttles load ↔ unload on the shortest route. Removing this tile removes the barge.");
     } else {
-      name = e.p0 ? T("Luồng một chiều", "One-way lane") : T("Luồng", "Lane");
+      name = toolName(e.p0 ? "oneway" : "lane", lang);
       detail = e.p0 ? T("Sà lan chỉ đi theo mũi tên — hai luồng ngược chiều thì không bao giờ đối đầu.", "Barges follow the arrow only — two opposite lanes never meet head-on.") : T("Hai chiều. Hai sà lan đối đầu trên một làn sẽ kẹt.", "Two-way. Two barges meeting head-on in one lane jam.");
     }
     if (r4?.stuck) pill = { t: T("Kẹt!", "Jammed!"), c: "s2" };
@@ -2059,7 +2112,7 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     if (e.kind === KIND.TANK) detail += ` · ${T("bể", "tank")} ${e.p0}`;
   } else if (e.kind === KIND.PUMP || e.kind === KIND.VALVE) {
     const [moved, ctl] = r3 ?? [0, -1];
-    name = e.kind === KIND.PUMP ? T("Bơm", "Pump") : T("Van tràn", "Overflow valve");
+    name = toolName(e.kind === KIND.PUMP ? "pump" : "valve", lang);
     detail =
       e.kind === KIND.PUMP
         ? T(`Hút ô SAU (mạng ống, nước = lấy theo triều), đẩy ô TRƯỚC · tối đa ${PUMP_RATE * 1200} / phút · đang ${Math.round(moved * 1200)} / phút`, `Draws from BEHIND (pipe network, or water = tidal intake), pushes AHEAD · max ${PUMP_RATE * 1200} / min · now ${Math.round(moved * 1200)} / min`)
@@ -2100,6 +2153,17 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
         "Takes signals from logic tiles pointing in (latch: left / back = set, right = reset), outputs ahead — drives pumps / valves / splitters (1 left · 0 right) / inserters. One tick delay per gate. C = next op.",
       );
       if (e.p0 === GATE.COUNT) detail += T(` · phát 1 mỗi ${e.p1} cạnh lên`, ` · outputs 1 every ${e.p1} rising edges`);
+      // chạm: chip đổi phép (phím C vẫn dùng được) — trước: màn cảm ứng không có cách đổi phép
+      if (!e.locked)
+        actions = (
+          <div className="w-fc__cfg" role="group" aria-label={T("Phép logic", "Logic op")}>
+            {["AND", "OR", "NOT", "XOR", T("CHỐT", "LATCH"), T("ĐẾM", "COUNT")].map((op, k) => (
+              <button key={k} type="button" className={`w-fc__chip ${e.p0 === k ? "is-on" : ""}`} onClick={() => configAt(e.x, e.y, k, k === GATE.COUNT ? Math.max(1, e.p1 || 4) : 0)}>
+                {op}
+              </button>
+            ))}
+          </div>
+        );
     }
   } else if (e.kind === KIND.TUNNEL || e.kind === KIND.BRIDGE) {
     const len = e.p2 ?? 0;
