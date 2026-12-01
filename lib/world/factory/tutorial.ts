@@ -9,7 +9,7 @@ import { KIND } from "./defs";
 import type { ToolId } from "./levels";
 import { bargeSpots } from "./placeHint";
 import { toolKey, type Command } from "./sim";
-import { TOOL_NAMES, type ToolName } from "./toolNames";
+import { TOOL_NAMES, byPointer, type ToolName } from "./toolNames";
 
 export type L2 = { vi: string; en: string };
 const L = (vi: string, en: string): L2 => ({ vi, en });
@@ -561,9 +561,24 @@ export function stepTarget(step: TutStep, s: TutSnap): TutTarget | null {
   return step.targetOf?.(s) ?? step.target ?? null;
 }
 
-/** chữ của bước: màn cảm ứng dùng bản không nhắc phím (nếu có) */
-export function stepText(step: TutStep, lang: "vi" | "en", touch: boolean): string {
-  return (touch && step.touch ? step.touch : step.text)[lang];
+/**
+ * chữ của bước: màn cảm ứng dùng bản không nhắc phím (nếu có); dùng chuột (`fine`) thì "Chạm" / "Tap" → "Nhấp" / "Click"
+ * (toolNames.byPointer — chơi thử mù đợt 5: máy tính vẫn ghi "Chạm")
+ */
+export function stepText(step: TutStep, lang: "vi" | "en", touch: boolean, fine = !touch): string {
+  return byPointer((touch && step.touch ? step.touch : step.text)[lang], fine);
+}
+
+/** số ký tự tối đa của chữ trong CHIP hướng dẫn (khe trái điện thoại ngang: ~34 ký tự / dòng × 3 dòng, chừa lề) */
+export const CHIP_MAX = 96;
+/**
+ * chữ của chip hướng dẫn (thẻ thu gọn ở khe trái): đủ câu nếu vừa, không thì CÂU ĐẦU (việc cần làm) — chơi thử mù đợt 5: chip rút
+ * 2 dòng cắt "Sà lan tự ch…", "mỗi lầ…". Câu đầu vẫn quá dài thì trả nguyên (CSS rút 3 dòng — test giữ mọi bước ≤ CHIP_MAX).
+ */
+export function chipText(text: string): string {
+  if (text.length <= CHIP_MAX) return text;
+  const m = /^.+?[.!?](?=\s|$)/u.exec(text);
+  return m && m[0].length <= CHIP_MAX ? m[0] : text;
 }
 
 /** bước đang dở từ bước i: bỏ qua bước đã xong / không áp dụng (không bỏ bước đọc). ≥ steps.length = hết */

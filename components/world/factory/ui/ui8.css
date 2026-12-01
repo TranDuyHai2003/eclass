@@ -1,0 +1,51 @@
+/* Chơi thử mù ĐỢT 6 — sửa các mục đợt 5 còn mở (docs/ai-reviews/qa-blind/REPORT.md "Đợt 6"):
+     • nút XOAY TRƯỚC KHI ĐẶT trên màn cảm ứng (ui/TurnButton.tsx) — cạnh cụm thao tác
+     • chip hướng dẫn ở khe trái: 3 dòng (chipText ≤ 96 ký tự), không cắt "…" giữa câu
+   Tailwind preflight → !important cho padding / margin / nền / bo góc của <button>. */
+
+/* ═════════════ nút xoay trước khi đặt ═════════════ */
+/* anh em của cụm thao tác (cụm có clip-path nên không đặt trong cụm được) — vị trí theo cỡ cụm (gameui.css: --act, --acts-w, --slot).
+   Mặc định (máy tính bảng / màn rộng có cảm ứng): nổi TRÊN cụm (2 hàng nút + đệm), sát mép phải */
+.w-fc .w-fc__turn {
+  position: absolute; right: var(--fc-r); bottom: calc(var(--fc-b) + 2 * var(--act) + 24px); z-index: 3; width: 52px; height: 52px; min-width: 52px;
+  display: grid; place-items: center; padding: 0 !important; border-radius: 999px !important; color: var(--ef-ink) !important;
+  background: radial-gradient(circle at 35% 30%, #fff3b0 0 18%, var(--ef-y) 60%, #c9a32a 100%) !important;
+  box-shadow: 0 0 0 2px rgba(13, 15, 19, 0.85), 0 0 0 4px rgba(255, 216, 74, 0.35), 0 8px 18px rgba(0, 0, 0, 0.45) !important;
+  pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  animation: w-turn-in var(--ui-dur-3, 0.22s) var(--ui-ease-out, ease-out) both;
+  transition: transform var(--ui-dur-1, 0.08s) var(--ui-ease-out, ease-out);
+}
+.w-fc .w-fc__turn:active { transform: scale(0.9); }
+.w-fc__turnarr { display: grid; place-items: center; width: 30px; height: 30px; transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.w-fc__turnbadge {
+  position: absolute; right: -2px; top: -2px; width: 20px; height: 20px; padding: 3px; border-radius: 999px; color: var(--ef-y);
+  background: rgba(13, 15, 19, 0.95); box-shadow: 0 0 0 1px rgba(255, 216, 74, 0.6);
+}
+.w-fc__turnfx {
+  position: absolute; inset: -2px; border-radius: 999px; pointer-events: none; box-shadow: 0 0 0 2px var(--ef-y);
+  animation: w-turn-fx 0.42s var(--ui-ease-out, ease-out) both;
+}
+@keyframes w-turn-in { from { opacity: 0; scale: 0.6; } }
+@keyframes w-turn-fx { from { opacity: 0.95; scale: 1; } to { opacity: 0; scale: 1.45; } }
+
+/* điện thoại ngang: cụm thao tác là cột bên phải → nút nằm BÊN TRÁI cụm, ngang hàng nút CHẤM (khoảng trống giữa hotbar và cụm) */
+@media (max-height: 500px) {
+  .w-fc .w-fc__turn { right: calc(var(--fc-r) + var(--acts-w) + 10px); bottom: calc(var(--fc-b) + 4px); }
+}
+/* điện thoại dọc: cụm thao tác là một hàng (44 + 8 px) trên hotbar → nút nổi trên hàng đó, mép phải */
+@media (orientation: portrait) and (max-width: 640px) {
+  .w-fc .w-fc__turn { right: calc(var(--fc-r) + 4px); bottom: calc(var(--fc-b) + var(--slot) + 18px + 52px + 10px); }
+}
+/* lớp khác chiếm đáy (thẻ dự đoán, kết quả, Bài Sâu, bản đồ, Trạm, bánh xe chọn loại): nút nhường như cụm thao tác */
+.w-fc:has(.w-qc, .w-dq, .w-fc__card--res, .w-lm, .w-term, .w-hb__wheel) .w-fc__turn { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .w-fc__turnarr, .w-fc .w-fc__turn { transition: none !important; }
+  .w-fc .w-fc__turn, .w-fc__turnfx { animation: none !important; }
+  .w-fc__turnfx { display: none; }
+}
+
+/* ═════════════ chip hướng dẫn (khe trái, điện thoại ngang): 3 dòng thay vì 2 — chữ đã rút về câu đầu nếu dài (tutorial.chipText) ═════════════ */
+@media (max-height: 500px) {
+  .w-coach__chip > span { -webkit-line-clamp: 3; line-clamp: 3; }
+}

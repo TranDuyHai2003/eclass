@@ -12,6 +12,7 @@ import { TOOL_COST } from "@/lib/world/factory/toolNames";
 import { TOOL_META } from "./toolMeta";
 import { safeInsets } from "./anchor";
 import { wheelRows } from "./laneLogic";
+import { ptr } from "./coarse";
 
 export type Slot = { id: string; tools: Tool[]; vi?: string; en?: string };
 type Lang = "vi" | "en";
@@ -131,7 +132,7 @@ export function Hotbar({
             }}
             aria-pressed={active}
             aria-label={`${vi ? m.vi : m.en}${key ? ` (${key})` : ""}`}
-            title={`${vi ? m.vi : m.en}${group}${key ? ` (${key})` : ""}${multi ? (vi ? " · chạm lại / giữ để chọn" : " · tap again / hold for variants") : ""}`}
+            title={`${vi ? m.vi : m.en}${group}${key ? ` (${key})` : ""}${multi ? ptr(vi ? " · chạm lại / giữ để chọn" : " · tap again / hold for variants") : ""}`}
           >
             {key && <kbd className="w-hb__key">{key}</kbd>}
             {fresh && <em className="w-hb__new">{vi ? "MỚI" : "NEW"}</em>}
