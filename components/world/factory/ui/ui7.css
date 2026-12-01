@@ -11,9 +11,10 @@
 }
 
 /* ═════════════ nút CHẤM / ĐO ═════════════ */
-.w-fc .w-fc__acts .w-fc__btn--go { font-size: 15px !important; line-height: 1.1 !important; }
+.w-fc .w-fc__acts .w-fc__btn--go { font-size: 15px !important; line-height: 1.25 !important; }
 @media (max-height: 500px) {
-  .w-fc .w-fc__acts .w-fc__btn--go { font-size: 12.5px !important; line-height: 1 !important; }
+  /* line-height ≥ 1,25: chữ HOA có hai dấu ("CHẤM") — 1 làm mất dấu (chơi thử đợt 3) */
+  .w-fc .w-fc__acts .w-fc__btn--go { font-size: 12.5px !important; line-height: 1.25 !important; }
 }
 
 /* ═════════════ thẻ màn: dấu mở bảng chọn màn ═════════════ */
@@ -39,3 +40,14 @@
 .w-fc .w-fc__card--res.w-fc__card--tabs > h3 > .w-fc__tabs { margin-left: auto !important; }
 /* đệm phải chừa chỗ ✕ (factory.css đặt 54 px nhưng KHÔNG !important → preflight thắng, đo được 0 px) */
 .w-fc .w-fc__card--res > h3 { padding-right: 52px !important; }
+
+/* ═════════════ hotbar máy tính / điện thoại dọc: tên dài xuống 2 dòng theo TỪ ═════════════
+   Trước (máy tính 1366, màn 22–24): "Luồng 1 chiều" bị rút còn "Luồng …" (ellipsis 1 dòng). Điện thoại ngang đã có luật này (ui6.css). */
+@media (min-height: 501px) {
+  .w-fc .w-hb__slot { gap: 2px; }
+  .w-fc .w-hb__slot > svg { flex: none; }
+  .w-fc .w-hb__name {
+    font-size: 10px; line-height: 1.12 !important; padding: 0 !important; white-space: normal; text-align: center; overflow-wrap: normal; text-overflow: clip;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; letter-spacing: 0;
+  }
+}

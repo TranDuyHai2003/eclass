@@ -45,7 +45,7 @@ import { CHALLENGES, LEVEL_BY_ID, fmla, specText, toolCmd, type Question, type T
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
 import { AXES, AXIS_ORDER, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
 import { fedFrom, outIssue, type OutIssue } from "@/lib/world/factory/diag";
-import { facingChip } from "@/lib/world/factory/facing";
+import { ARROWS, facingChip, screenDir } from "@/lib/world/factory/facing";
 import { INS_STAT_STRIDE, MACH_STAT_STRIDE, POW_STRIDE, SINK_STAT_STRIDE } from "@/lib/world/factory/host";
 import { sfx } from "@/lib/world/sfx";
 import { lastDevice, onDeviceChange } from "@/lib/world/prefs";
@@ -505,7 +505,12 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       : isPair
         ? T("Chạm MIỆNG VÀO nơi băng tới, rồi chạm ô ra", "Tap the ENTRY tile (where the belt arrives), then the exit")
         : tapStart
-          ? T("Chạm ô cuối để nối băng (chạm lại ô đầu = 1 ô)", "Tap the end tile to lay the belt (tap the start again = 1 tile)")
+          ? // đang cầm Ống / Luồng thì gọi đúng tên (chơi thử mù đợt 3, màn 13: cầm Ống mà chữ bảo "nối băng")
+            tool === "pipe"
+            ? T("Chạm ô cuối để nối ống (chạm lại ô đầu = 1 ô)", "Tap the end tile to lay the pipe (tap the start again = 1 tile)")
+            : tool === "lane" || tool === "oneway"
+              ? T("Chạm ô cuối để vạch luồng (chạm lại ô đầu = 1 ô)", "Tap the end tile to mark the lane (tap the start again = 1 tile)")
+              : T("Chạm ô cuối để nối băng (chạm lại ô đầu = 1 ô)", "Tap the end tile to lay the belt (tap the start again = 1 tile)")
           : mode === "deep" && l2
             ? l2.deep.label[lang] + " · " + l2.deep.goal[lang]
             : mode === "variant" && l2
@@ -2229,6 +2234,15 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
       {(e.kind === KIND.MACHINE || e.kind === KIND.CHEST || e.kind === KIND.SPLIT) && (
         <p className="w-fc__note w-fc__faces">
           {facingChip(e.kind, e.dir, viewQ, e.p0)[lang]} · {T("▲ trắng = mặt xuất, chấm xanh = mặt nhận", "in the scene: white ▲ = output face, green dot = input face")}
+        </p>
+      )}
+      {/* bến / luồng một chiều: HƯỚNG theo màn hình (chơi thử mù đợt 3, màn 23: thẻ không nói bến đang quay về đâu, luồng chạy chiều nào —
+          người chơi phải đoán từ hình chevron) */}
+      {(e.kind === KIND.DOCK || (e.kind === KIND.LANE && !!e.p0)) && (
+        <p className="w-fc__note w-fc__faces">
+          {e.kind === KIND.DOCK
+            ? T(`Quay về bờ ${ARROWS[screenDir(e.dir, viewQ)]} — kho / bến nhận phải ở ô phía đó (Xoay để đổi)`, `Faces the shore ${ARROWS[screenDir(e.dir, viewQ)]} — the store / receiver must be on that side (Rotate to change)`)
+            : T(`Chạy ${ARROWS[screenDir(e.dir, viewQ)]}`, `Runs ${ARROWS[screenDir(e.dir, viewQ)]}`)}
         </p>
       )}
       <DiagLine e={e} T={T} />

@@ -9,7 +9,7 @@ import { KIND } from "@/lib/world/factory/defs";
 import { checkPair } from "@/lib/world/factory/crossing";
 import { pairMirror } from "@/components/world/factory/pairMirror";
 import { laneHintOn, laneStackW, laneTabsFit } from "@/components/world/factory/ui/laneLogic";
-import { EMPTY_SNAP, TUT_BY_ID, stepAt, type TutSnap } from "@/lib/world/factory/tutorial";
+import { EMPTY_SNAP, TUT_BY_ID, intakeTargets, stepAt, stepTarget, type TutSnap } from "@/lib/world/factory/tutorial";
 
 /** gương lưới tối thiểu như màn 8 (vai đá giữa hai bãi): lưới 12×5, cột 4–6 là đá cao 1 */
 function fakeShoulder() {
@@ -64,7 +64,8 @@ test("preflight cỡ chữ (PLAN lượt 5): ô bánh xe máy tính + nút CHẤ
   const css = read("components/world/factory/ui/ui7.css");
   assert.match(css, /\.w-hb__wi \{ font-size: 11px !important/);
   assert.match(css, /\.w-fc__btn--go \{ font-size: 15px !important/);
-  assert.match(css, /\.w-fc__btn--go \{ font-size: 12\.5px !important/);
+  assert.match(css, /\.w-fc__btn--go \{ font-size: 12\.5px !important; line-height: 1\.25 !important/, "chữ HOA hai dấu (CHẤM) không mất dấu");
+  assert.match(css, /\.w-hb__name \{[^}]*-webkit-line-clamp: 2/, "tên hotbar dài (Luồng 1 chiều) xuống 2 dòng trên máy tính");
   assert.match(read("components/world/factory/FactoryUi.tsx"), /import "\.\/ui\/ui7\.css"/);
 });
 
@@ -73,4 +74,30 @@ test("thẻ kết quả có tab: hàng tiêu đề xuống dòng (tab không tr�
   const ui = read("components/world/factory/FactoryUi.tsx");
   assert.doesNotMatch(ui, /ChevronLeft/);
   assert.match(ui, /w-fc__lvlcaret/);
+  assert.match(ui, /Chạm ô cuối để nối ống/, "cầm Ống: chữ chạm–chạm nói 'ống', không 'băng'");
+  assert.match(ui, /Quay về bờ \$\{ARROWS\[screenDir\(e\.dir, viewQ\)\]\}/, "thẻ bến nói hướng quay về bờ (theo màn hình)");
+});
+
+test("F15 màn 13: bài Lưu chất chỉ vào CỬA LẤY NƯỚC (ô đất trống sát nước) — trước cảnh không đánh dấu chỗ đặt bơm", () => {
+  // lưới 6×4, nước ở (0,1) và (0,2) (vịnh nhỏ mép tây), một ống đã đặt ở (1,2)
+  const wet = new Set(["0,1", "0,2"]);
+  const s: TutSnap = {
+    ...EMPTY_SNAP,
+    level: "tidetank",
+    tools: ["pipe", "pump", "tank"],
+    W: 6,
+    H: 4,
+    water: (x, y) => wet.has(`${x},${y}`),
+    cell: (x, y) => (x === 1 && y === 2 ? { kind: 0, dir: 0, locked: false } : null),
+  };
+  const spots = intakeTargets(s);
+  assert.deepEqual(
+    spots.map(([x, y]) => `${x},${y}`).sort(),
+    ["0,0", "0,3", "1,1"],
+    "ô sát nước: (0,0) (0,3) (1,1); (1,2) đã có ống → bỏ",
+  );
+  const fl = TUT_BY_ID.get("t-fluid")!;
+  const place = fl.steps.find((st) => st.id === "place")!;
+  assert.deepEqual(stepTarget(place, s), { spots }, "bước đặt chỉ vào các cửa lấy nước");
+  assert.equal(intakeTargets({ ...s, water: undefined }).length, 0, "snapshot không có nước → không có đích");
 });
