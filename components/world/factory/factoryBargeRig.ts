@@ -196,3 +196,48 @@ export function berthOffset(dir: number, k: number): [number, number] {
   // three: rotation.y = θ đưa +X cục bộ về (cos θ, 0, −sin θ)
   return [BERTH_X * Math.cos(t) * k, -BERTH_X * Math.sin(t) * k];
 }
+
+// ───────────── chơi thử mù đợt 3 (F18 · F19) ─────────────
+
+/**
+ * F18 — mũi tên trên luồng một chiều: chữ ">" dày, ĐỈNH ở PHÍA TRƯỚC theo chiều chảy (+u của mặt luồng = hướng `dir`), một mũi mỗi ô.
+ * Trước: đỉnh chữ V nằm phía SAU (u − 0,5 − v·0,9) → luồng chạy đông hiện "‹ ‹ ‹", người chơi đọc ngược. Hằng số dùng chung cho
+ * shader (FactoryWater.laneMaterial) và bản JS dưới đây (test).
+ */
+export const CHEV = { apex: 0.66, slope: 1.15, width: 0.22, half: 0.3 } as const;
+/** độ phủ mũi tên tại (u ∈ [0, 1) dọc ô theo chiều chảy, v = |y − 0,5|) — 1 = trong nét (không làm mềm mép) */
+export function laneChevron(u: number, v: number): number {
+  if (v > CHEV.half) return 0;
+  const d = u - CHEV.apex + v * CHEV.slope;
+  return d <= 0 && d >= -CHEV.width ? 1 : 0;
+}
+
+/** F19 — sà lan đứng yên (không có đường) bao lâu mới gắn nhãn / vòng vàng trong cảnh (giây) */
+export const IDLE_HOLD = 1.5;
+export interface BargeTrouble {
+  id: number;
+  x: number;
+  y: number;
+  /** "jam" = trong vòng chờ (kẹt), "route" = đứng yên vì không có đường tới bến đúng vai */
+  kind: "jam" | "route";
+  phase: number;
+}
+/**
+ * Sà lan có vấn đề để chỉ ra TRONG CẢNH (vòng + nhãn): kẹt khi lõi báo vòng chờ; "không có đường" khi đứng ở trạng thái IDLE (lõi: không
+ * tìm được bến đúng vai trên mạng luồng) liên tục ≥ IDLE_HOLD giây. `idle` giữ mốc bắt đầu đứng yên theo id (cập nhật tại chỗ).
+ */
+export function bargeTroubles(w: WaterFrame, idle: Map<number, number>, now: number): BargeTrouble[] {
+  const out: BargeTrouble[] = [];
+  const seen = new Set<number>();
+  for (const b of w.barges) {
+    seen.add(b.id);
+    const still = b.t0 < 0 && b.st === BST.IDLE;
+    if (!still) idle.delete(b.id);
+    else if (!idle.has(b.id)) idle.set(b.id, now);
+    const jam = w.stuck && b.wait > 0 && (b.st === BST.BLOCKED || b.st === BST.SIGNAL);
+    const t = idle.get(b.id);
+    if (jam || (t !== undefined && now - t >= IDLE_HOLD)) out.push({ id: b.id, x: b.x0, y: b.y0, kind: jam ? "jam" : "route", phase: b.phase });
+  }
+  for (const k of [...idle.keys()]) if (!seen.has(k)) idle.delete(k);
+  return out;
+}

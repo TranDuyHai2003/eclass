@@ -51,6 +51,17 @@ export function pickedAt(m: DMap, x: number, y: number): boolean {
     }
   return false;
 }
+/**
+ * bộ luật 4: có bến BỐC quay mặt vào ô (x, y) không — bến tự lấy hàng khỏi kho, mặt xuất của kho không cần đổ vào đâu (chơi thử mù đợt
+ * 3 · F19: kho xuất về ô bến (nước, thấp hơn bờ) bị báo "đâm vào vách bậc không dốc" trong khi lỗi thật nằm ở đường thuỷ)
+ */
+export function dockDrains(m: DMap, x: number, y: number): boolean {
+  for (let d = 0; d < 4; d++) {
+    const f = m.at(x - DX[d], y - DY[d]);
+    if (f && f.kind === KIND.DOCK && f.p0 === 0 && f.dir === d) return true;
+  }
+  return false;
+}
 /** hướng xuất (một) của băng / miệng ra / kho / nguồn; null = không xuất một hướng (bộ chia, máy, miệng vào…) */
 function outDirOf(e: DEnt): number | null {
   if (e.kind === KIND.BELT || e.kind === KIND.CHEST || e.kind === KIND.SOURCE) return e.dir;
@@ -62,6 +73,7 @@ export function outIssue(m: DMap, e: DEnt): OutIssue | null {
   const d = outDirOf(e);
   if (d === null) return null;
   if (pickedAt(m, e.x, e.y)) return null;
+  if (e.kind === KIND.CHEST && dockDrains(m, e.x, e.y)) return null;
   const nx = e.x + DX[d];
   const ny = e.y + DY[d];
   if (nx < 0 || ny < 0 || nx >= m.W || ny >= m.H) return "edge";

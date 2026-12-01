@@ -6,7 +6,7 @@
  *  • Đo theo cửa sổ (Measurer) ngay trên mô phỏng đang chạy, tạm tăng tốc; kiểm tra phát lại (băm) tại chỗ.
  * Không phụ thuộc DOM / three: chỉ cần hàm gửi tin.
  */
-import { INS_ST, ITEM_COUNT, KIND, LAT_MAX, N_REASON, POWER_Q, REASON, RECIPES, TPS, isPairKind } from "./defs";
+import { INS_ST, ITEM_COUNT, KIND, LAT_MAX, N_REASON, POWER_Q, REASON, RECIPES, TPS, isFluidItem, isPairKind } from "./defs";
 import { LEVEL_BY_ID, Measurer, makeSim, type LevelSpec, type Measurement } from "./levels";
 import { ALL_BY_ID, LEVEL2_BY_ID, buildSim, isLevel2, modOf, runContract, type Mode, type RunResult } from "./levels2";
 import { rs3Stats } from "./rs3";
@@ -865,7 +865,8 @@ export class SimHost {
         }
         // nhãn sống: chưa đủ 10 s mẫu → 0 (chưa ước lượng); không vượt tổng tốc độ nguồn (hàng tồn xả ra trong cửa sổ ngắn từng đẩy
         // nhãn lên 140–147/phút khi nguồn chỉ 120 — chơi thử C · B9)
-        sinks.push(e, sim.p1[e], sim.crafts[e], liveRate(d, secs, srcCap), item);
+        // lưu chất (lít) không kẹp theo tốc độ nguồn KIỆN (F26: màn có cả nguồn kiện lẫn bến nước)
+        sinks.push(e, sim.p1[e], sim.crafts[e], liveRate(d, secs, isFluidItem(sim.p0[e] || item) ? 0 : srcCap), item);
       } else if (k === KIND.MACHINE) {
         const [d, secs] = this.delta(this.craftHist.get(e) ?? []);
         const r = RECIPES[sim.p0[e]]?.ticks ?? 1;

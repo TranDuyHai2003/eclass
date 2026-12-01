@@ -782,10 +782,11 @@ export function planRails(src: DressSrc, walls: WallPiece[]): PropPlace[] {
 export function planKerbs(src: DressSrc): Kerb[] {
   const k = cellKit(src);
   const out: Kerb[] = [];
+  const piers = new Set(planPiers(src).map((p) => p.y * k.W + p.x));
   for (let y = 0; y < k.H; y++)
     for (let x = 0; x < k.W; x++) {
       const c = y * k.W + x;
-      if (!src.land[c]) continue;
+      if (!src.land[c] || piers.has(c)) continue;
       const t = k.top(c);
       if (t === null) continue;
       for (let d = 0; d < 4; d++) {
@@ -796,6 +797,123 @@ export function planKerbs(src: DressSrc): Kerb[] {
       }
     }
   return out;
+}
+
+/** ô cầu tàu: ô ĐẤT chìa ra nước, nước ở HAI phía đối nhau (Bắc + Nam → cầu chạy Đông–Tây, `ew`; Đông + Tây → Bắc–Nam) */
+export interface Pier {
+  x: number;
+  y: number;
+  ew: boolean;
+  /** mặt trên của ô (m) */
+  top: number;
+  /** cạnh giáp nước theo hướng d (bit d) — chân cọc + dầm mép ở các cạnh này */
+  wet: number;
+}
+/**
+ * Chơi thử mù đợt 3 · F16 (màn 13): cầu tàu một ô bề ngang vẽ như sân (gờ thép hai bên + dải LED cong theo mép nước) → nhìn ra một
+ * thanh mảnh lệch nửa ô, chạm vào lại trúng ô nước bên cạnh. Ô cầu tàu được phủ SÀN GỖ kín đúng một ô lưới (pierGeo) + cọc ở mép
+ * nước, không gờ thép sân.
+ */
+export const PIER_MAX = 3;
+export function planPiers(src: DressSrc): Pier[] {
+  const k = cellKit(src);
+  const out: Pier[] = [];
+  if (!k.terrain) return out;
+  const wetAt = (x: number, y: number) => k.inside(x, y) && k.isWater(y * k.W + x);
+  const land = (x: number, y: number) => k.inside(x, y) && !!src.land[y * k.W + x];
+  const ewAt = (x: number, y: number) => land(x, y) && wetAt(x, y - 1) && wetAt(x, y + 1);
+  const nsAt = (x: number, y: number) => land(x, y) && wetAt(x - 1, y) && wetAt(x + 1, y);
+  /** độ dài dải ô hẹp liền nhau theo trục cầu (mũi đất dài — màn 22 — vẫn là đất, không thành cầu gỗ) */
+  const run = (x: number, y: number, ew: boolean) => {
+    const f = ew ? ewAt : nsAt;
+    let n = 1;
+    for (let i = 1; f(ew ? x + i : x, ew ? y : y + i); i++) n++;
+    for (let i = 1; f(ew ? x - i : x, ew ? y : y - i); i++) n++;
+    return n;
+  };
+  for (let y = 0; y < k.H; y++)
+    for (let x = 0; x < k.W; x++) {
+      const c = y * k.W + x;
+      const ew = ewAt(x, y);
+      if (!ew && !nsAt(x, y)) continue;
+      if (run(x, y, ew) > PIER_MAX) continue;
+      let wet = 0;
+      [wetAt(x + 1, y), wetAt(x, y + 1), wetAt(x - 1, y), wetAt(x, y - 1)].forEach((v, d) => (wet |= v ? 1 << d : 0));
+      out.push({ x, y, ew, top: k.top(c) ?? 0, wet });
+    }
+  return out;
+}
+
+/**
+ * sàn gỗ cầu tàu (một hình gộp màu đỉnh): ván ngang hướng cầu, khít đúng ô lưới (0,5 mỗi phía từ tâm ô — không lệch), dầm mép sẫm ở cạnh
+ * giáp nước, hai cọc tròn mỗi cạnh giáp nước cắm xuống nước
+ */
+export function pierGeo(piers: Pier[], W: number, H: number): THREE.BufferGeometry | null {
+  if (!piers.length) return null;
+  const parts: THREE.BufferGeometry[] = [];
+  const woodA = new THREE.Color("#a77b4f");
+  const woodB = new THREE.Color("#8f6640");
+  const beam = new THREE.Color("#5b4330");
+  const post = new THREE.Color("#4a3a2c");
+  const add = (g: THREE.BufferGeometry, c: THREE.Color, x: number, y: number, z: number) => {
+    const ng = g.index ? g.toNonIndexed() : g;
+    ng.deleteAttribute("uv");
+    ng.translate(x, y, z);
+    const col = new Float32Array(ng.attributes.position.count * 3);
+    for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+    ng.setAttribute("color", new THREE.BufferAttribute(col, 3));
+    parts.push(ng);
+  };
+  const N = 6;
+  const T = 0.05;
+  for (const p of piers) {
+    const cx = p.x + 0.5 - W / 2;
+    const cz = p.y + 0.5 - H / 2;
+    const y = p.top + 0.012 + T / 2;
+    // ván: chạy NGANG chiều dài cầu (cầu Đông–Tây → ván dọc trục z), khe 0,012
+    for (let i = 0; i < N; i++) {
+      const o = -0.5 + (i + 0.5) / N;
+      const wv = 1 / N - 0.012;
+      if (p.ew) add(new THREE.BoxGeometry(wv, T, 1), i % 2 ? woodB : woodA, cx + o, y, cz);
+      else add(new THREE.BoxGeometry(1, T, wv), i % 2 ? woodB : woodA, cx, y, cz + o);
+    }
+    for (let d = 0; d < 4; d++) {
+      if (!((p.wet >> d) & 1)) continue;
+      const ux = [1, 0, -1, 0][d];
+      const uz = [0, 1, 0, -1][d];
+      // dầm mép (sẫm, thấp hơn mặt ván — viền rõ ô) + hai cọc
+      const along = ux === 0;
+      add(new THREE.BoxGeometry(along ? 1 : 0.07, 0.12, along ? 0.07 : 1), beam, cx + ux * 0.465, p.top - 0.03, cz + uz * 0.465);
+      for (const v of [-0.36, 0.36]) {
+        const px = cx + ux * 0.43 + (along ? v : 0);
+        const pz = cz + uz * 0.43 + (along ? 0 : v);
+        add(new THREE.CylinderGeometry(0.055, 0.065, 1.1, 8), post, px, p.top - 0.5, pz);
+      }
+    }
+  }
+  const out = mergeVC(parts);
+  parts.forEach((g) => g.dispose());
+  return out;
+}
+function mergeVC(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  let n = 0;
+  for (const g of parts) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3);
+  const nor = new Float32Array(n * 3);
+  const col = new Float32Array(n * 3);
+  let o = 0;
+  for (const g of parts) {
+    pos.set(g.attributes.position.array as Float32Array, o * 3);
+    nor.set(g.attributes.normal.array as Float32Array, o * 3);
+    col.set(g.attributes.color.array as Float32Array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  g.computeBoundingSphere();
+  return g;
 }
 
 /**

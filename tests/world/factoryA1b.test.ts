@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { LEVELS2, buildSim } from "../../lib/world/factory/levels2";
 import { LEVELS } from "../../lib/world/factory/levels";
-import { PROP_R, cellKit, kerbGeo, planDress, planKerbs, planLandmarks, type DressSrc } from "../../components/world/factory/dressPlan";
+import { PROP_R, cellKit, kerbGeo, planDress, planKerbs, planLandmarks, planPiers, type DressSrc } from "../../components/world/factory/dressPlan";
 import { A1B_RIM, ISLANDS, islandOf, lookU, setA1bLook } from "../../components/world/factory/factoryLook";
 
 function srcOf(id: string): DressSrc {
@@ -48,11 +48,12 @@ test("gờ mép sân: đúng mọi cạnh ô đất kề nước / ngoài lướ
       const ny = e.cy + DY[e.d];
       assert.ok(!k.inside(nx, ny) || k.isWater(ny * s.W + nx), `${id} gờ giữa hai ô đất`);
     }
-    // đủ: đếm lại mọi cạnh mép
+    // đủ: đếm lại mọi cạnh mép (trừ ô cầu tàu — sàn gỗ + dầm mép riêng, chơi thử mù đợt 4)
+    const piers = new Set(planPiers(s).map((p) => p.y * s.W + p.x));
     let n = 0;
     for (let y = 0; y < s.H; y++)
       for (let x = 0; x < s.W; x++)
-        if (s.land[y * s.W + x])
+        if (s.land[y * s.W + x] && !piers.has(y * s.W + x))
           for (let d = 0; d < 4; d++) {
             const nx = x + DX[d];
             const ny = y + DY[d];

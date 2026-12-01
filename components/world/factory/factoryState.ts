@@ -11,7 +11,7 @@
  * (máy chủ chạy lạnh cùng hàm), tự lưu IndexedDB + xuất / nhập tệp, thư viện bản thiết kế cá nhân (chọn vùng → MN1, dán nguyên tử).
  */
 import { create } from "zustand";
-import { DX, DY, INS, ITEM, KIND, PAIR_MAX, TER, isPairKind, type Dir } from "@/lib/world/factory/defs";
+import { DX, DY, INS, ITEM, KIND, PAIR_MAX, TER, isPairKind, isRs4Kind, type Dir } from "@/lib/world/factory/defs";
 import { landmarkOf, layoutIssue, orientToFeed, type DMap } from "@/lib/world/factory/diag";
 import { judge, starsOf, toolCmd, type Measurement, type ToolId, type Verdict } from "@/lib/world/factory/levels";
 import { ALL_BY_ID, AXES, ORDER, axisValue, insightEarned, isLevel2, type AxisKey, type JudgeCtx, type Judge2, type Mode, type ScenResult } from "@/lib/world/factory/levels2";
@@ -31,6 +31,7 @@ import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../ui/notes";
 import { useWorld } from "../store";
 import { SimLink } from "./simLink";
+import { readPredicts, restoredPredict, writePredict } from "./predictMemo";
 // sandbox thế giới mở (Giai đoạn 2 — A2): đặc tả công cụ + trạng thái thế giới ở components/world/factory/sandbox/
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { WORLD_SPEC, toolCfgOf } from "@/lib/world/factory/world/spec";
@@ -182,6 +183,14 @@ interface FS {
 }
 
 const SAVE = "world.factory.v1";
+/** localStorage (null khi không có / bị chặn) */
+function lsOrNull(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 function loadSave(): { stars: Record<string, number>; p2: Record<string, Prog> } {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE) || "{}");
@@ -343,6 +352,8 @@ export function loadLevel(id: string, stress?: StressOpts) {
       live.link?.send({ t: "init", level: id, layout: sv.layout });
       qolToast(T(`Đã khôi phục bố cục (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
     });
+  // F27 (chơi thử mù đợt 3): câu dự đoán đã trả lời giữ theo màn — tải lại trang không hỏi lại
+  const pred = stress ? null : restoredPredict(id, readPredicts(lsOrNull()), useFactory.getState().progress[id]?.firstPredict, spec?.predict?.options);
   const firstTool: Tool = id === WORLD_ID ? "drill" : (startTool(id, spec?.tools ?? [], useFactory.getState().stars[id] ?? 0) as Tool);
   useFactory.setState({
     level: stress ? "stress" : id,
@@ -351,8 +362,8 @@ export function loadLevel(id: string, stress?: StressOpts) {
     dir: 0,
     phase: "build",
     measureP: 0,
-    predict: null,
-    predictOpen: !!spec?.predict,
+    predict: pred,
+    predictOpen: !!spec?.predict && !pred,
     variant: false,
     variantPredict: null,
     quiz: null,
@@ -706,7 +717,9 @@ function mirrorApply(cmd: Command, inv: Command[], grid: Map<number, MirrorEnt> 
   const cur = grid.get(c);
   if (cmd.k === "place") {
     if (!cur) {
-      if (!live.land[c]) return;
+      // B4: luồng / bến / đèn / sà lan đặt trên ô NƯỚC (chơi thử mù đợt 4: trước bỏ qua mọi ô không phải đất → hoàn tác công trình
+      // đường thuỷ không làm gì, bấm ↶ lại gỡ băng / kho đặt TRƯỚC đó)
+      if (!live.land[c] && !(isRs4Kind(cmd.kind) && !!live.layout?.tflags && (live.layout.tflags[c] & TER.WATER) !== 0)) return;
       grid.set(c, { id: -1, kind: cmd.kind, dir: cmd.dir, x: cmd.x, y: cmd.y, p0: cmd.p0 ?? 0, p1: cmd.p1 ?? 0, locked: false, entry: cmd.dir, seg: -1 });
       inv.push({ k: "remove", x: cmd.x, y: cmd.y });
     } else if (cur.kind === KIND.BELT && cmd.kind === KIND.BELT && !cur.locked && cur.dir !== cmd.dir) {
@@ -1301,7 +1314,15 @@ export function placeAt(x: number, y: number) {
         if (d !== undefined) {
           cmd.dir = d as Dir;
           qolToast(T("Bến đã tự quay mặt vào kho / bến nhận trên bờ", "Dock turned to face the store / receiver on shore"), { key: "factory-orient", ms: 2000 });
-        }
+        } else
+          // F19 (chơi thử mù đợt 3–4): ô nước sát bờ đất cao dễ chạm lệch một hàng → bến không sát kho / chợ nào, sà lan cập mà không bốc
+          // / dỡ được. Báo ngay lúc đặt thay vì để tới lúc chấm ra 0
+          qolToast(
+            (cmd.p0 ?? 0) === 0
+              ? T("Bến bốc này không sát kho đệm nào — sà lan sẽ không có hàng để bốc. Đặt bến trên ô nước NGAY CẠNH kho.", "This loading dock isn't next to any buffer — barges will have nothing to load. Put it on the water tile RIGHT NEXT to a buffer.")
+              : T("Bến dỡ này không sát chợ / kho nào — sà lan sẽ không dỡ được. Đặt bến trên ô nước NGAY CẠNH chợ.", "This unloading dock isn't next to the market or a buffer — barges can't unload. Put it on the water tile RIGHT NEXT to the market."),
+            { key: "factory-orient", kind: "warn", ms: 3600 },
+          );
       }
     }
   }
@@ -1543,6 +1564,7 @@ export function answerWhy(id: string) {
 
 export function choosePredict(id: string) {
   useFactory.setState({ predict: id, predictOpen: false });
+  writePredict(lsOrNull(), useFactory.getState().level, id);
   sfx.click();
 }
 /** màn 4–12: chạy bàn thử của câu dự đoán (Worker) */

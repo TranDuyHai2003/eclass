@@ -46,6 +46,7 @@ import { CHALLENGES, LEVEL_BY_ID, fmla, specText, toolCmd, type Question, type T
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
 import { AXES, AXIS_ORDER, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
 import { fedFrom, outIssue, type OutIssue } from "@/lib/world/factory/diag";
+import { bargeNames, dockEntry, dockFacesOk, reachFrom } from "@/lib/world/factory/waterDiag";
 import { ARROWS, facingChip, screenDir } from "@/lib/world/factory/facing";
 import { INS_STAT_STRIDE, MACH_STAT_STRIDE, POW_STRIDE, SINK_STAT_STRIDE } from "@/lib/world/factory/host";
 import { sfx } from "@/lib/world/sfx";
@@ -2099,6 +2100,18 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
         ? T(`Bốc từ kho trên bờ (4 kiện/s) · rời bến: ${e.p1 ? `sau ${e.p1} s (hoặc khi đầy)` : "khi đầy 12 kiện"}`, `Loads from the shore store (4 crates/s) · leaves: ${e.p1 ? `after ${e.p1} s (or when full)` : "when full (12 crates)"}`)
         : T("Dỡ vào bến nhận / kho trên bờ (4 kiện/s) · rời bến khi rỗng", "Unloads into the shore receiver / store (4 crates/s) · leaves when empty");
       if (r4) detail += T(` · ${r4.trips} chuyến, ${r4.landed} kiện đã dỡ`, ` · ${r4.trips} trips, ${r4.landed} crates landed`);
+      // F19 (chơi thử mù đợt 3): bến không quay vào kho / chợ, hoặc không luồng nào chạy VÀO bến → nói thẳng trên thẻ
+      const mm = mirrorMap();
+      const en = dockEntry(mm, e);
+      if (!dockFacesOk(mm, e)) {
+        pill = { t: load ? T("Không thấy kho", "No buffer") : T("Không thấy chợ", "No market"), c: "s2" };
+        detail += load ? T(" · ⚠ Ô bờ trước mặt bến không có kho đệm — sà lan không có gì để bốc.", " · ⚠ No buffer on the shore tile it faces — nothing to load.") : T(" · ⚠ Ô bờ trước mặt bến không có chợ / kho — sà lan không dỡ được.", " · ⚠ No market / buffer on the shore tile it faces — can't unload.");
+      } else if (!en.ok) {
+        pill = { t: T("Không luồng vào", "No way in"), c: "s2" };
+        detail += en.side
+          ? T(" · ⚠ Luồng một chiều cạnh bến chạy ngang qua, không rẽ vào — sà lan không tới được bến. Cho luồng đi xuyên qua ô bến.", " · ⚠ The one-way lane beside it runs past, never in — barges can't reach it. Run the lane through the dock tile.")
+          : T(" · ⚠ Chưa nối với luồng nào.", " · ⚠ Not connected to any lane.");
+      }
       if (load && !e.locked)
         actions = (
           <div className="w-fc__cfg" role="group" aria-label={T("Luật rời bến", "Departure rule")}>
@@ -2115,8 +2128,18 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
         ? T("Chỉ cho qua khi MỌI khối tới bến đích đều trống (đặt chỗ nguyên tuyến): chờ lâu hơn nhưng không kẹt.", "Lets a barge in only when EVERY block to its dock is free (books the whole route): longer waits, no deadlock.")
         : T("Cắt luồng thành khối. Sà lan đi THEO mũi tên chỉ qua khi khối sau đèn trống — mỗi khối một sà lan; đi ngược mũi tên thì qua tự do (R xoay).", "Cuts the lane into blocks. A barge going WITH the arrow passes only if the block beyond is empty — one barge per block; against the arrow it passes freely (R rotates).");
     } else if (e.kind === KIND.BARGE) {
-      name = toolName("barge", lang);
+      // tên theo thứ tự ô nhà (waterDiag.bargeNames) — cùng tên với nhãn trong cảnh và thẻ kết quả (F19)
+      const homes: number[] = [];
+      for (const g of live.grid.values()) if (g.kind === KIND.BARGE) homes.push(g.y * live.W + g.x);
+      name = `${toolName("barge", lang)} ${bargeNames(homes).get(e.y * live.W + e.x) ?? ""}`.trim();
       detail = T("Chở 12 kiện, đi 2 ô/s, tự chạy bốc ↔ dỡ theo đường ngắn nhất. Gỡ ô này = gỡ sà lan.", "Carries 12 crates at 2 tiles/s, shuttles load ↔ unload on the shortest route. Removing this tile removes the barge.");
+      const mm = mirrorMap();
+      const reach = reachFrom(mm, e.x, e.y);
+      const toLoad = [...live.grid.values()].some((g) => g.kind === KIND.DOCK && g.p0 === 0 && reach.has(g.y * live.W + g.x));
+      if (!toLoad) {
+        pill = { t: T("Không có đường", "No route"), c: "s2" };
+        detail += T(" · ⚠ Không có đường luồng tới bến bốc nào, nên sà lan đứng yên.", " · ⚠ No lane route to any loading dock, so it sits still.");
+      }
     } else {
       name = toolName(e.p0 ? "oneway" : "lane", lang);
       detail = e.p0 ? T("Sà lan chỉ đi theo mũi tên — hai luồng ngược chiều thì không bao giờ đối đầu.", "Barges follow the arrow only — two opposite lanes never meet head-on.") : T("Hai chiều. Hai sà lan đối đầu trên một làn sẽ kẹt.", "Two-way. Two barges meeting head-on in one lane jam.");
