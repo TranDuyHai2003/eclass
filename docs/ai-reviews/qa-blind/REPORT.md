@@ -29,10 +29,10 @@ Bỏ cả 4 spec: `points`, `anchor-editor`, `lesson-page`, `landing`.
 | G2 | Farm không chỉ đường tới ruộng (lối lên là bậc đá hẹp). | khó chịu | **Đã sửa.** Gợi ý có hướng, ví dụ "Bậc đá ↑ 8 m". |
 | G3 | Farm: nút đang tắt trông vẫn như bật (preflight Tailwind ép opacity 1). | khó chịu | **Đã sửa.** Dùng `!important`. |
 | F7 | Thẻ hướng dẫn và mục tiêu che 40–60 % nửa trái màn; nét kéo bắt đầu dưới thẻ bị nuốt; "Bỏ qua" xong lại hiện ngay hướng dẫn khác. | khó chịu | **Đã sửa** (xem "Đợt sửa F7 / F8 / F11"). Kéo băng bắt đầu dưới thẻ đặt được 7 ô. |
-| G4 | Hướng dẫn trong farm là hướng dẫn chung của thế giới, không dạy cuốc / tưới / gieo. | khó chịu | Chưa sửa. |
-| G5 | Chip "2 ô đang héo" hiện ngay ngày 1; chạm vào không có tác dụng. | khó chịu | Chưa sửa. |
-| G6 | Hai biểu tượng ✋ trùng nghĩa. | khó chịu | Chưa sửa. |
-| G7 | Máy quay bị nhà / bảng che khuất. | khó chịu | Chưa sửa. |
+| G4 | Hướng dẫn trong farm là hướng dẫn chung của thế giới, không dạy cuốc / tưới / gieo. | khó chịu | **Đã sửa** (`75a46be`): thẻ 5 bước ra ruộng → cuốc → gieo → tưới → đợi lớn, mũi tên chỉ ô / lối lên, bỏ qua được. |
+| G5 | Chip "2 ô đang héo" hiện ngay ngày 1; chạm vào không có tác dụng. | khó chịu | **Đã sửa:** chỉ tính cây của người chơi; chạm dải → máy quay về ô khát gần nhất + cầm bình tưới. |
+| G6 | Hai biểu tượng ✋ trùng nghĩa. | khó chịu | **Đã sửa:** công cụ "Thu hoạch" có biểu tượng riêng. |
+| G7 | Máy quay bị nhà / bảng che khuất. | khó chịu | **Đã sửa** trừ tán cây: bảng tự mờ, nhà / kho / sạp kéo máy quay vào hoặc nâng lên. |
 | F8 | Màn 22: đặt sà lan lên luồng chỉ báo "Ô đã có công trình", không gợi ý đặt vào ô nước trống cạnh luồng. | khó chịu | **Đã sửa.** Cầm Sà lan thì ô đặt được viền ngọc; chạm lên luồng báo đúng chỗ. Chạm ô viền đặt được sà lan. |
 | F11 | Màn 3, bài áp dụng: lời giải và nút "Màn tiếp" bị đẩy khuất, phải cuộn mà không có dấu hiệu cuộn. | khó chịu | **Đã sửa.** Điện thoại ngang: thẻ hai cột, không phải cuộn (844 và 667, vi + en). Thẻ nào buộc phải cuộn có dấu "▾ Còn nữa". |
 
@@ -42,7 +42,7 @@ Bỏ cả 4 spec: `points`, `anchor-editor`, `lesson-page`, `landing`.
 - Tên công cụ trên thẻ khác tên trên thanh dưới. **Đã sửa:** một nguồn tên `lib/world/factory/toolNames.ts`.
 - Máy quay tự nhảy khung. Chưa sửa (ngoài phạm vi đợt này).
 - Nút ✕ đè lên ô "Vật liệu". **Đã sửa:** ✕ nằm trong hàng tiêu đề.
-- Bong bóng lời NPC bị mép màn hoặc nút che. Chưa sửa (farm).
+- Bong bóng lời NPC bị mép màn hoặc nút che. **Đã sửa:** kẹp vào vùng an toàn, né HUD. Cụm vòng công cụ farm 7 → 0 chỗ chồng.
 - Bố cục nhảy khi tải xong. **Không tái hiện được trong nhà máy:** đo vị trí HUD mỗi 0,5 s trong 6 s sau khi vào, không khối nào xê dịch. Ghi chép QA (g11 / g18) cho thấy chỗ nhảy là màn mở đầu của thế giới (nút "Vào thế giới" tụt khi tải xong), nằm ngoài phạm vi nhà máy. Đo lại màn mở đầu (đã có tên lưu sẵn) cũng không thấy nhảy.
 
 ## Đợt sửa F7 / F8 / F11 (1/12/2026, chạm giả lập 844×390)
