@@ -68,6 +68,10 @@ export interface GetRankingOptions {
   studyClassId?: string;
 }
 
+/** Câu trả lời tự luận đã viết mà thầy chưa chấm */
+const PENDING_ESSAY = { isCorrect: null, question: { type: "ESSAY" as const }, AND: [{ answerProvided: { not: null } }, { answerProvided: { not: "" } }] };
+const isPendingAttempt = (a: { _count?: { answers?: number } }) => (a._count?.answers ?? 0) > 0;
+
 import { unstable_cache } from "next/cache";
 import { getAvatars } from "@/lib/game/inventory";
 import type { AvatarConfig } from "@/lib/game/avatar";
@@ -114,6 +118,7 @@ const fetchRawRankingBaseData = unstable_cache(
             completedAt: true,
             startedAt: true,
             testId: true,
+            _count: { select: { answers: { where: PENDING_ESSAY } } },
             test: {
               select: {
                 title: true,
@@ -301,7 +306,9 @@ export async function getRankingData(options: GetRankingOptions = {}) {
 
   // 1. Calculate metrics & activity per student
   const studentMetrics = studentsInClass.map((student) => {
-    const validAttempts = student.attempts || [];
+    const allAttempts = student.attempts || [];
+    // Bài còn câu tự luận chờ chấm: CHƯA tính vào điểm / xếp hạng (thầy chốt 01/12 — tính 0 làm tụt hạng oan); ma trận vẫn ghi "đã làm"
+    const validAttempts = allAttempts.filter((a: any) => !isPendingAttempt(a));
 
     // Calculate real activity metrics using Activity Engine (VN Timezone)
     const activity = calculateActivityEngine(validAttempts, new Date(), BUSINESS_TIMEZONE);
@@ -348,14 +355,14 @@ export async function getRankingData(options: GetRankingOptions = {}) {
 
     // 8-Test Matrix Calculation
     const recent8Matrix = recent8TestsList.map((t: any, idx) => {
-      const att = validAttempts.find((a: any) => a.testId === t.id);
+      const att = allAttempts.find((a: any) => a.testId === t.id);
       return {
         testId: t.id,
         testTitle: t.title || `Bài ${String(idx + 1).padStart(2, "0")}`,
         lessonId: t.lessonId,
         courseId: t.courseId,
         isCompleted: !!att,
-        score: att ? parseFloat((att.score || 0).toFixed(1)) : null,
+        score: att && !isPendingAttempt(att) ? parseFloat((att.score || 0).toFixed(1)) : null,
       };
     });
 
@@ -556,7 +563,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
   const isClassEmpty = studentsInClass.length === 0 || eligibleStudents.length === 0;
 
   // 6. Session Progress & Weekly Progress Engine (Buổi 1, 2, 3, 4 progress & Weekly Summary for current user)
-  const currentUserRawAttempts = (studentsInClass.find((s) => s.id === currentUserId)?.attempts || []) as any[];
+  const currentUserRawAttempts = ((studentsInClass.find((s) => s.id === currentUserId)?.attempts || []) as any[]).filter((a) => !isPendingAttempt(a));
   const classMemberAvgs = studentMetrics.map((s) => ({ id: s.id, avgScore: s.avgScore }));
   const sessionProgress = calculateSessionProgressEngine(currentUserRawAttempts, classMemberAvgs, 4);
   const weeklyProgress = calculateWeeklyProgressEngine(sessionProgress.sessions, 4);
@@ -630,7 +637,7 @@ function computeTimeframeLeaderboard(
   currentUserId: string
 ): RankingUser[] {
   const metrics = studentsInClass.map((student) => {
-    let validAttempts = student.attempts || [];
+    let validAttempts = (student.attempts || []).filter((a: any) => !isPendingAttempt(a));
     if (filterStartDate) {
       validAttempts = validAttempts.filter((att: any) => {
         const attDate = att.completedAt ? new Date(att.completedAt) : att.startedAt ? new Date(att.startedAt) : null;
@@ -726,7 +733,7 @@ export async function freezeWeeklySnapshot(studyClassId?: string) {
       classId: true,
       attempts: {
         where: { score: { not: null } },
-        select: { score: true, completedAt: true, startedAt: true, testId: true },
+        select: { score: true, completedAt: true, startedAt: true, testId: true, _count: { select: { answers: { where: PENDING_ESSAY } } } },
         orderBy: { completedAt: "desc" },
         take: MAX_ATTEMPTS_PER_STUDENT,
       },
@@ -736,7 +743,8 @@ export async function freezeWeeklySnapshot(studyClassId?: string) {
   const MIN_REQUIRED_TESTS = DEFAULT_RANKING_CONFIG.minRequiredTests;
   const calculated = students.map((s) => {
     const testScoreMap = new Map<string, number>();
-    s.attempts.forEach((a) => {
+    const attempts = s.attempts.filter((a) => !isPendingAttempt(a)); // bài còn tự luận chờ chấm chưa tính
+    attempts.forEach((a) => {
       if (a.testId && !testScoreMap.has(a.testId)) {
         testScoreMap.set(a.testId, a.score || 0);
       }
@@ -748,7 +756,7 @@ export async function freezeWeeklySnapshot(studyClassId?: string) {
       total += sc;
     });
     const avgScore = completedTests > 0 ? parseFloat((total / completedTests).toFixed(1)) : 0;
-    const activity = calculateActivityEngine(s.attempts, new Date(), BUSINESS_TIMEZONE);
+    const activity = calculateActivityEngine(attempts, new Date(), BUSINESS_TIMEZONE);
     const rankingScore = calculateRankingScore(avgScore, completedTests, activity.currentStreak).totalScore;
 
     const isEligible = completedTests >= MIN_REQUIRED_TESTS;
