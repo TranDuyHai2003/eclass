@@ -2502,3 +2502,100 @@ lan đậu ngang + dạt 0,13 ô, nên với GLB cũ sà lan vẫn bị sàn che
 - Gợi ý nhãn khi có 3 tab chờ cùng lúc: hàng cuối khe 280 px không đủ → chỉ biểu tượng (+ `title`).
 - Vách đá: vách đứng vẫn thẳng (khối), chưa có bọt sóng vỗ chân vách / chim; chưa xem ở bậc cao.
 - "Seed kín" màn 24: cần biến ẩn ảnh hưởng thiết kế (sà lan hỏng / đóng luồng) — luật mới, đợt sau.
+
+## Sống động: ngày đêm + âm thanh + VFX (01/12/2026)
+
+Người dùng: "tiếp tục hoàn thiện nhà máy" (+ "để ý kỹ UI/UX/Animation/Art/vfx game", "factorio của ta còn đơn sơ, chưa thú vị"). Mục tiêu:
+nhà máy SỐNG ĐỘNG ở **góc xây mặc định** (toàn đảo, máy 25–40 px) — đúng chỗ các lượt A1c / Art lượt 2 tự chấm còn thiếu. Chỉ sửa
+cảnh / ánh sáng / VFX / âm thanh trong `components/world/factory/*` + 2 hàng trong Cài đặt có sẵn (`components/world/ui/Settings.tsx`).
+KHÔNG đổi `lib/world/factory/*`, levels, `FactoryUi.tsx`, CSS. Không thêm asset (thuyền dùng lại mẫu `fishBoat` có sẵn). Test mới
+`tests/world/factoryLive.test.ts` (9).
+
+### Đã làm
+1. **Ngày – đêm nhẹ** (`factoryDay.ts` thuần + `FactoryDayNight.tsx`, 0 lệnh vẽ, 0 đèn thật mới):
+   - chế độ (Cài đặt › Hiệu ứng, chỉ hiện ở nhà máy): **Chu kỳ** (mặc định — vào cảnh lúc 9:30; ngày 6–18 h chạy 60 s / giờ, đêm 30 s / giờ →
+     trọn vòng 18 phút, đêm ≈ 1/3) · **Giờ thật** (đồng hồ máy) · **Tắt** (= ban ngày nguyên bản, từng byte như trước lượt này);
+   - bảng màu sống = bảng ĐẢO → nắng vàng hoàng hôn → đêm trăng lam (nước / sương trộn từ màu đảo — hai đảo vẫn khác màu lúc đêm); trời có
+     trăng + sao (lưới chiếu nổi, lấp lánh ≤ 0,15 Hz, giảm chuyển động → đứng), mây tối đi;
+   - hướng sáng GIỮ phương vị nắng của đảo (bóng đổ cùng hướng đã dàn cảnh), chỉ hạ độ cao sáng sớm / chiều (bóng dài lúc hoàng hôn); đêm =
+     trăng 52°, đổi hướng ở lúc sáng yếu nhất. Độ cao **lượng tử hoá 1,5°** → shadow map (cache A1) chỉ vẽ lại ≤ 60 lần / 18 phút (test);
+   - **đèn ca đêm** bằng emissive + bloom có sẵn: đèn trạng thái / LED máy ×1,9, lá EMIT ×1,5, dải LED mép sân ×2,2, **cửa sổ kính sáng ấm**
+     (nhận theo màu đỉnh kính `#8ECFC8` / `#24323D` của mẫu Blender — cabin cẩu, phòng đèn hải đăng, dải cửa sổ nhà xưởng; ô sáng / tắt theo
+     hạt giống, không nhấp nháy), **vệt đèn pha hắt xuống sàn** dưới mỗi cột đèn (`lookU.uPools`, ≤ 12 vệt, phát xạ theo albedo sàn / sân đỗ),
+     ánh đèn bờ in xuống nước sát kè (vệt ấm đứt đoạn theo gợn), khói / hơi tối + ấm đi (không thành đốm trắng);
+   - **trạng thái xanh / vàng / đỏ đọc rõ ở mọi giờ**: màu đèn không đổi tông theo giờ; test so tương phản đèn ↔ sàn mỗi 30 phút game ≥ ban
+     ngày (đêm gấp > 2,5 lần). Luồng nước (B4) tối theo mặt nước, mũi tên chảy giữ sáng.
+2. **Âm thanh** (WebAudio thủ tục, không file / không âm có bản quyền; `factoryAudio.ts`, trộn thuần `factoryAmbMix.ts`, `FactorySound.tsx`):
+   - **nền liên tục**: biển (thông thấp + nhịp thở sóng 0,09 Hz), sóng vỗ, gió có cơn, **tiếng máy theo MẬT ĐỘ máy đang chạy** (ù 55 / 82,5 /
+     110 Hz qua thông thấp, bão hoà 1 − e^(−n/6), nhịp đập theo tốc độ mô phỏng), lạch cạch băng theo số ô băng có hàng chạy, chim biển ban
+     ngày + chuông phao (thưa). Tạm dừng → máy / băng lặng; đêm gió dịu, không chim; cinematic hạ nền ½; mọi lớp ≤ trần 0,12 + thông thấp;
+   - **sự kiện**: đặt (cộp + chốt thép, trầm theo loại — máy / nguồn / kho / bến nặng), **kéo băng** (chuỗi tách tách cao dần, trước đây IM
+     LẶNG), gỡ (nhả chốt), xoay (bánh cóc hai nấc), **kẹt** (hai nốt trầm, chỉ khi số công trình bị chặn TĂNG, ≥ 3 s), máy xong mẻ / bến
+     nhận / mạch thông / pháo sáng / sao (Lượt Vui, giờ qua âm lượng nhà máy). Dò bằng so bố cục trước – sau mỗi `rev` → thay `sfx.block` /
+     `sfx.click` chung (3 chỗ trong `factoryState.ts`); nạp màn / dán > 40 ô im;
+   - **UI**: tiếng lướt (hover) cho mọi nút HUD nhà máy chưa có tiếng riêng (một bộ nghe uỷ quyền, ≤ 1 / 60 ms; chạm không kêu); mở thẻ / bấm
+     giữ tiếng có sẵn;
+   - **hai thanh âm lượng riêng** (Cài đặt › Âm thanh, chỉ ở nhà máy): "Nhà máy" (sự kiện) + "Tiếng nền"; 0 % = tắt (nền giải phóng nút);
+     công tắc âm thanh chung + ẩn tab (lõi tạm dừng AudioContext) vẫn áp dụng. Nhật ký âm `__factorySfx.log()` / `.counts()` / `.mix()`.
+3. **VFX đọc được ở góc xa**:
+   - **nhịp sáng chạy dọc băng có hàng**: đốm ngọc bạc hà dài ~0,6 ô chạy cùng tốc độ băng, mỗi 3 ô (toạ độ dọc băng liên tục qua các ô thẳng),
+     đậm hơn khi xa, đêm sáng hơn; chỉ đoạn ĐANG CHẠY (đoạn dồn / rỗng không) — cờ mã hoá trong `instanceColor.r + 2` (shader giải mã trả màu
+     gốc) → 0 thuộc tính / lệnh vẽ mới; giảm chuyển động → dải sáng đứng mờ;
+   - **khói / hơi máy đang chạy** giữ cỡ trên màn khi máy quay lùi (× khoảng cách / 14 m, ≤ 1,7) + đậm hơn chút ở xa;
+   - **sóng bọt vỗ chân vách đá** (màn có vách — Vịnh Thuỷ Lộ 22–24): bụi nước bông mềm bắn lên rồi rơi ở mỗi cạnh ô đá giáp ô nước trong lưới,
+     nhịp 2,6–4,2 s lệch pha (không đồng loạt, không chớp), ≤ 72 chỗ (thấp 28), 1 lệnh vẽ; giảm chuyển động → tắt;
+   - **thuyền ngoài khơi**: 3 thuyền đánh cá (mẫu `fishBoat` có sẵn; thấp 2) chạy chậm trên luồng Đông / Tây cách lưới ≥ 9 m, ngoài kiến trúc hậu
+     cảnh, hai đầu luồng ngoài khung; bồng bềnh + **vệt sóng đuôi chữ V** bọt đứt đoạn; giảm chuyển động → neo đứng, không vệt. Chim biển có sẵn
+     (Lượt Vui);
+   - **đạt sao**: pháo sáng của cinematic (Lượt Vui) đã đạt yêu cầu (≤ 2 chùm / s, không loé toàn khung, giảm chuyển động → tắt) — giữ nguyên.
+4. **Atlas trim — hai ô còn trống** (`factoryModels.TRIM_GLSL`, móc `modelU.uTrim2`): ô 5 **sọc cảnh báo** vẽ tay thay ảnh dải cảnh báo cũ
+   (ô 2 của `decal_atlas`) — sọc lát theo chiều dài dải (miệng băng, vùng tay quét, tường cánh hầm); ô 3 **chống trượt** cho mặt NGỬA thép tối
+   vừa (tấm mặt bệ `darkLt`, sàn cầu), thép rất tối giữ lưới thép. 0 texture / lệnh vẽ mới.
+5. **Móc so sánh**: `__factoryLive(false)` tắt cả lượt (ban ngày nguyên bản, không nhịp băng / biển sống / ô trim mới / âm nền);
+   `__factoryDay(h)` ép giờ; `__factoryRender.pulse(on)`.
+
+### Đo (Chrome headless, GPU thật Iris Xe, 1366×768 bậc vừa, `__perf` 3 s, sim chạy; A/B XEN KẼ cùng phiên, cùng khung máy quay mặc định)
+FPS · GPU ms trung vị (p95) · lệnh vẽ · tam giác; "tắt" = `__factoryLive(false)` (≈ trước lượt). Máy có 2 agent khác chạy song song →
+FPS < 60 ở CẢ hai cột.
+
+| Cảnh | Tắt (lần 1 / 2) | Bật, ban ngày 11 h | Bật, đêm 0:30 |
+|---|---|---|---|
+| Màn 3 (lời giải mẫu) | 54,6 / 55,2 · 11,0 / 11,3 (14,9 / 15,1) · 82 · 76 k | 55,3 / 53,9 · 11,4 / 11,4 (15,1 / 15,7) · 83–84 · 78 k | 51,5 / 53,2 · 11,7 / 11,1 (15,6 / 15,5) · 83 · 78 k |
+| Màn 23 (vách đá, sà lan) | 53,6 / 56,0 · 10,9 / 10,7 (15,9 / 12,2) · 90–91 · 85 k | 53,5 / 52,0 · 10,9 / 11,4 (15,3 / 15,2) · 94–95 · 87 k | 55,3 / 53,5 · 10,9 / 10,7 (14,4 / 14,3) · 93 · 87 k |
+
+- Lệnh vẽ +1…+4 (≤ 4,4 %; ngân sách ≤ +10 %): thuyền 1 + vệt sóng 1 (+ bụi nước 1 ở màn vách). Ngày – đêm, nhịp băng, ô trim: 0.
+- FPS: chênh −3,1 … +1,7 giữa các lần — trong dải nhiễu của máy bận (hai lần "tắt" lệch nhau 0,6 / 2,4 fps); trung bình bật − tắt:
+  màn 3 −1,6 fps, màn 23 −1,0 fps (ngân sách ≤ 3). GPU trung vị +0,0…+0,4 ms.
+- Shadow map: hướng sáng đứng yên 10–14 h, đổi ≤ 60 lần / vòng 18 phút (test) → cache bóng gần như giữ nguyên lợi ích A1.
+- Điện thoại ngang 844×390 DPR 2 bậc thấp, màn 3 ĐÊM: 59,3 fps · GPU 4,14 (4,27) ms · 52 lệnh vẽ (≤ 80).
+
+### Ảnh (`shots/live-*.jpg`, góc xây MẶC ĐỊNH trừ `close-*`; "before" = `__factoryLive(false)` cùng khung — tự xem từng ảnh)
+`live-lv3-{before,day,dusk,night,close-day,close-night}`, `live-lv23-{before,day,dusk,night,close-day,close-night}` (vách đá + sóng vỗ),
+`live-lv13-{before,day,dusk,night}` (Eo Bậc Đá), `live-phone-land-{night,dusk}`, `live-settings-{audio,fx,fx-phone}` (hai thanh âm lượng +
+nút Ngày – đêm, không tràn chữ ở 1366×768 và 844×390).
+Đã sửa sau khi xem ảnh: phản chiếu đèn bờ quá rộng / loang (thu hẹp 1,5 m, nhạt), nước trong lưới + mặt luồng còn sáng lúc đêm (trộn sâu hơn),
+vệt sóng đuôi thành hai vạch thẳng (đứt đoạn theo nhiễu), bụi nước vỡ ô vuông khi nhìn gần (bông mềm hai lớp nhiễu), bụi nước bắn lên sân
+đỗ bê tông ở mép lưới (chỉ cạnh giáp ô nước TRONG lưới).
+
+### Âm thanh — kiểm (Chrome headless, AudioContext chạy thật sau thao tác CDP; **chưa nghe thật bằng tai**)
+Nhật ký `__factorySfx`: đặt bộ chia → `place`, xoay → `rotate`, gỡ → `remove`, kéo 3 ô băng → `belt-lay` (lần chạy 1), máy xong mẻ → `craft`
+(gain 0,64 = 0,8² × giọng); âm lượng "Nhà máy" 0 → `craft:0 (muted)`, "Tiếng nền" 0 → nền tắt (`amb:false`). Bảng trộn nền: chạy (3 máy, 8 ô
+băng) hum 0,017 · belt 0,007 · sea 0,064; **tạm dừng → hum 0, belt 0**; đêm → gió 0,023 → 0,014, không chim. Lần chạy 2 không thấy `belt-lay`
+(3 ô băng trong kịch bản trùng ô đã có của màn — chưa điều tra thêm). Test logic trộn / luật kẹt / so bố cục trong `factoryLive.test.ts`.
+
+### Test — `tests/world/factoryLive.test.ts` (9) + cả bộ `tests/world/factory*.test.ts` + `hubFactoryGate` 360 / 360; tsc 0; eslint sạch
+Chu kỳ (giờ, 1/3 đêm, đơn điệu) · trọng số + "tắt" trả đúng bảng đảo · hướng sáng lượng tử hoá / phương vị / ≤ 60 lần đổi · tương phản đèn
+trạng thái mọi giờ · trộn nền (bão hoà, trần, tạm dừng, đêm, cinematic) · luật kẹt + so bố cục · luồng thuyền · chỗ sóng vỗ · cờ nhịp sáng băng
+trong instanceColor (FactoryRender thật).
+
+### Asset mới
+KHÔNG có (thuyền dùng `fishBoat` trong `factory_props.glb` đã có; mọi hiệu ứng là shader / WebAudio thủ tục). Không cần tải CDN cho lượt này.
+
+### Chưa kiểm / còn mở
+- **Chưa nghe thật** (máy headless) — độ to tương đối giữa lớp nền / sự kiện, cảm giác "không chói" mới dựa vào trần gain + lọc + log.
+- Đo FPS trên máy bận (2 agent khác) — FPS < 60 ở cả cột tắt; chưa đo bậc cao, chưa đo điện thoại thật.
+- Thuyền: một mẫu duy nhất (fishBoat) cho cả 3 luồng; chưa có tàu kéo / thuyền buồm riêng (cần Blender lượt sau). Bụi nước nhìn gần vẫn giống
+  "bông" hơn là tia nước.
+- Đêm: biển ngoài có vệt gợn sáng (Fresnel trời) khá rõ — chủ ý "ánh trăng", chưa hỏi người chơi. Ô chống trượt / sọc cảnh báo chỉ thấy ở
+  cận cảnh (góc xây mặc định mờ theo thiết kế của trim).
+- Chưa chơi thử mù, chưa `npm run test:e2e`.

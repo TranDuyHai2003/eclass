@@ -243,9 +243,10 @@ float n1(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 void main() {
   vec2 q = vUv * 2.0 - 1.0;
   // cụm bọt: đáy rộng đặc, ngọn tơi; vỡ theo nhiễu
-  float body = 1.0 - smoothstep(0.55, 1.0, length(vec2(q.x * (1.0 + 0.4 * vUv.y), q.y * 0.9 + 0.1)));
-  float tex = n1(vUv * vec2(6.0, 5.0) + vSeed * 31.0 + vLife * 3.0);
-  float a = body * smoothstep(0.25 + 0.5 * vLife, 0.9, tex + 0.35 * (1.0 - vUv.y));
+  // bông mềm (không cắt ngưỡng cứng → không ra mảng vuông khi nhìn gần): thân tròn mờ mép, hai lớp nhiễu làm tơi, tan dần từ ngọn
+  float body = 1.0 - smoothstep(0.2, 1.0, length(vec2(q.x * (1.0 + 0.4 * vUv.y), q.y * 0.9 + 0.1)));
+  float tex = 0.6 * n1(vUv * vec2(4.0, 3.5) + vSeed * 31.0 + vLife * 2.0) + 0.4 * n1(vUv * vec2(9.0, 8.0) - vSeed * 17.0 - vLife * 3.0);
+  float a = body * body * (0.45 + 0.55 * tex) * (1.0 - 0.6 * vLife * vUv.y);
   // tắt dần cuối đợt, mờ lúc mới dâng (không bật đột ngột)
   a *= smoothstep(0.0, 0.08, vLife) * (1.0 - smoothstep(0.55, 1.0, vLife));
   if (a < 0.02) discard;

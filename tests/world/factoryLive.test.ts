@@ -212,11 +212,14 @@ test("sóng vỗ: chỉ ở cạnh ô ĐÁ giáp nước / mép lưới, pháp t
     assert.ok(surfPeriod(s.phase) >= 2.6 && surfPeriod(s.phase) <= 4.2, "nhịp ≤ 0,4 Hz — không chớp");
   }
   assert.equal(surfSpots({ ...src, height: null, tflags: null }).length, 0);
-  // khối đá ở mép lưới → vỗ cả phía biển ngoài
+  // ô đá ở mép lưới, kề ngoài lưới = vành bờ bê tông (không phải biển) → không vỗ
   const land2 = new Uint8Array(W * H).fill(1);
   land2[0] = 0;
-  assert.equal(surfSpots({ ...src, land: land2, tflags: new Uint8Array(W * H) }).length, 2);
-  assert.ok(surfSpots({ ...src, land: new Uint8Array(W * H), tflags: new Uint8Array(W * H) }, 10).length === 10, "giới hạn số chỗ");
+  assert.equal(surfSpots({ ...src, land: land2, tflags: new Uint8Array(W * H) }).length, 0);
+  // bàn cờ đá / nước → rất nhiều cạnh, bị giới hạn
+  const tf3 = new Uint8Array(W * H);
+  for (let c = 0; c < W * H; c++) if (((c % W) + Math.floor(c / W)) % 2) tf3[c] = TER.WATER;
+  assert.ok(surfSpots({ ...src, land: new Uint8Array(W * H), tflags: tf3 }, 10).length === 10, "giới hạn số chỗ");
 });
 
 test("nhịp sáng băng: đoạn đang chạy → instanceColor.r + 2 (shader giải mã trả màu gốc); rỗng / dồn / tắt → màu gốc", () => {

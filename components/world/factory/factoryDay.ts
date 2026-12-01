@@ -154,7 +154,7 @@ const NIGHT = {
   skyHor: new THREE.Color("#34497a"),
   fogAway: new THREE.Color("#243453"),
   fogSun: new THREE.Color("#3e5488"),
-  shallow: new THREE.Color("#165264"),
+  shallow: new THREE.Color("#12485a"),
   deep: new THREE.Color("#08203a"),
   foam: new THREE.Color("#93a8c0"),
   shTint: new THREE.Color("#323d6c"),
@@ -178,8 +178,8 @@ export function blendLook(L: IslandLook, w: DayW, out: LiveLook): LiveLook {
   out.skyZen.set(L.skyZen).lerp(GOLD.skyZen, g * 0.6).lerp(NIGHT.skyZen, n);
   out.skyHor.set(L.skyHor).lerp(GOLD.skyHor, g * 0.85).lerp(NIGHT.skyHor, n);
   // nước: giữ màu đảo, trộn về lam đêm (không thay hẳn → hai đảo vẫn khác nhau)
-  out.shallow.set(L.shallow).lerp(GOLD.shallow, g * 0.18).lerp(NIGHT.shallow, n * 0.82);
-  out.deep.set(L.deep).lerp(NIGHT.deep, n * 0.85);
+  out.shallow.set(L.shallow).lerp(GOLD.shallow, g * 0.18).lerp(NIGHT.shallow, n * 0.94);
+  out.deep.set(L.deep).lerp(NIGHT.deep, n * 0.92);
   out.foam.set(L.foam).lerp(_c.set(L.foam).multiply(GOLD.sunCol), g * 0.35).lerp(NIGHT.foam, n);
   out.fogAway.set(L.fogAway).lerp(GOLD.fogAway, g * 0.7).lerp(NIGHT.fogAway, n);
   out.fogSun.set(L.fogSun).lerp(GOLD.fogSun, g * 0.8).lerp(NIGHT.fogSun, n);

@@ -4,7 +4,7 @@
  *  • Thuyền: chạy trên các LUỒNG thẳng dọc bờ Đông / Tây, cách lưới ≥ 9 m (ngoài đạo cụ ven nước, ngoài kiến trúc hậu cảnh phía Bắc —
  *    xem dressPlan.planSkyline: xa nhất |x| = W/2 + 7), hai đầu luồng nằm ngoài khung nhìn (Bắc sâu trong sương, Nam quá mép dưới) → đi
  *    hết luồng thì vòng lại đầu mà không thấy "hiện ra từ hư không". Bồng bềnh nhẹ; giảm chuyển động → thuyền neo đứng.
- *  • Sóng vỗ: trung điểm mỗi cạnh ô ĐÁ (vách) giáp ô nước / ngoài lưới; giới hạn số chỗ, rải pha / cỡ theo hạt giống cố định.
+ *  • Sóng vỗ: trung điểm mỗi cạnh ô ĐÁ (vách) giáp ô nước trong lưới; giới hạn số chỗ, rải pha / cỡ theo hạt giống cố định.
  */
 import { cellKit, hash2, type DressSrc } from "./dressPlan";
 
@@ -62,7 +62,7 @@ const DXY = [
   [0, -1],
 ] as const;
 
-/** chỗ sóng vỗ: cạnh ô đá giáp nước (trong lưới) hoặc giáp mép lưới (biển ngoài); ≤ max chỗ, mỗi chỗ một pha / cỡ cố định */
+/** chỗ sóng vỗ: cạnh ô đá giáp ô nước trong lưới (mép lưới là vành bờ bê tông — không vỗ); ≤ max chỗ, mỗi chỗ một pha / cỡ cố định */
 export function surfSpots(src: DressSrc, max = 72): SurfSpot[] {
   const k = cellKit(src);
   if (!k.terrain) return [];
@@ -74,7 +74,8 @@ export function surfSpots(src: DressSrc, max = 72): SurfSpot[] {
       for (let d = 0; d < 4; d++) {
         const nx = x + DXY[d][0];
         const ny = y + DXY[d][1];
-        const water = !k.inside(nx, ny) || k.isWater(ny * k.W + nx);
+        // chỉ ô nước TRONG lưới: ngoài lưới là sân đỗ / kè của vành bờ (không phải mặt biển)
+        const water = k.inside(nx, ny) && k.isWater(ny * k.W + nx);
         if (!water) continue;
         const h = hash2(x * 4 + d, y, 31);
         out.push({
