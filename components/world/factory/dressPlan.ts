@@ -1230,7 +1230,7 @@ export function propMaterial(parts: PartTable, sway: number[]) {
       .replace("#include <common>", "#include <common>\nuniform vec3 uLeafTint;")
       .replace("diffuseColor.rgb = isLeaf ? d.rgb * vColor.rgb : d.rgb;", "diffuseColor.rgb = isLeaf ? d.rgb * vColor.rgb * uLeafTint : d.rgb;");
   };
-  m.customProgramCacheKey = () => "factory-prop-v1";
+  m.customProgramCacheKey = () => "factory-prop-v2";
   return m;
 }
 

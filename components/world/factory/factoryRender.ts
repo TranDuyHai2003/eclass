@@ -968,7 +968,7 @@ void main() {
     this.info.rebuiltChunks = rebuilt;
     this.info.chunks = this.chunks.length;
     // màu lớp Quan sát đọc e.seg (đoạn đánh số lại sau mỗi bố cục) → tô lại; lớp tắt: chunk mới dựng đã trắng
-    if (this.overlay) this.setColors(true, true);
+    if (this.overlay || this.pulse) this.setColors(this.overlay, this.overlay);
   }
 
   private ctx(): FamCtx {
@@ -1033,10 +1033,16 @@ void main() {
     }
   }
 
-  /** màu băng theo lớp Quan sát (xanh chạy · đỏ dồn · xám rỗng); tắt = trắng */
+  /**
+   * Nhịp sáng chạy dọc băng khi đoạn băng ĐANG CÓ HÀNG CHẠY (lượt "Sống động"): cờ mã hoá vào instanceColor.r (+2) — shader băng
+   * (factoryGeo.beltMaterial) giải mã ở vertex rồi trả màu gốc → 0 thuộc tính / lệnh vẽ mới. false = tắt (móc so sánh).
+   */
+  pulse = true;
+  /** màu băng theo lớp Quan sát (xanh chạy · đỏ dồn · xám rỗng); tắt = trắng. Kèm cờ nhịp sáng (đoạn đang chạy) */
   setColors(overlay: boolean, force = false) {
-    if (!force && !overlay && !this.overlay) return;
+    if (!force && !overlay && !this.overlay && !this.pulse && !this.pulseWas) return;
     this.overlay = overlay;
+    this.pulseWas = this.pulse;
     const segs = this.src.stats?.segs;
     for (let ci = 0; ci < this.chunks.length; ci++) {
       const ch = this.chunks[ci];
@@ -1045,29 +1051,38 @@ void main() {
         const col = ch.col[f];
         const es = ch.ents[f];
         if (!col || !es.length) continue;
-        any = true;
-        ch.touch[f] = 1;
+        let changed = false;
         for (let i = 0; i < es.length; i++) {
           const e = es[i];
           let r = 1;
           let g = 1;
           let b = 1;
-          if (overlay && segs && e.seg >= 0 && e.seg * 3 + 1 < segs.length) {
-            const c = FLOW_COL[segs[e.seg * 3 + 1]];
-            if (c) {
+          const flow = segs && e.seg >= 0 && e.seg * 3 + 1 < segs.length ? segs[e.seg * 3 + 1] : 0;
+          if (overlay) {
+            const c = FLOW_COL[flow];
+            if (c && segs) {
               r = c.r;
               g = c.g;
               b = c.b;
             }
           }
-          col[i * 3] = r;
-          col[i * 3 + 1] = g;
-          col[i * 3 + 2] = b;
+          if (this.pulse && flow === 1) r += 2;
+          if (col[i * 3] !== r || col[i * 3 + 1] !== g || col[i * 3 + 2] !== b) {
+            col[i * 3] = r;
+            col[i * 3 + 1] = g;
+            col[i * 3 + 2] = b;
+            changed = true;
+          }
+        }
+        if (changed || force) {
+          any = true;
+          ch.touch[f] = 1;
         }
       }
       if (any) this.dirty.add(ci);
     }
   }
+  private pulseWas = true;
 
   // ───────────── mỗi khung ─────────────
 

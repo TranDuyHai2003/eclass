@@ -9,7 +9,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Accessibility, BookOpen, Camera, Captions, CaptionsOff, Gamepad2, GraduationCap, Home, Info, Keyboard, LayoutGrid, LifeBuoy, Lightbulb, Monitor, MonitorCog, MousePointer2, Music, Music2, AudioLines, RotateCcw, Scaling, ScrollText, Sparkles, Users, Vibrate, Volume2, VolumeX, X, Zap, Move3d, Languages, Gauge, Cpu, Activity, Contact, Spline, MessageCircle, MessageSquare, Type, UserX, ShieldCheck, Smartphone, type LucideIcon } from "lucide-react";
+import { Accessibility, BookOpen, Camera, Captions, CaptionsOff, Gamepad2, GraduationCap, Home, Info, Keyboard, LayoutGrid, LifeBuoy, Lightbulb, Monitor, MonitorCog, MousePointer2, Music, Music2, AudioLines, RotateCcw, Scaling, ScrollText, Sparkles, Users, Vibrate, Volume2, VolumeX, X, Zap, Move3d, Languages, Gauge, Cpu, Activity, Contact, Spline, MessageCircle, MessageSquare, Type, UserX, ShieldCheck, Smartphone, Sun, Factory, Waves, type LucideIcon } from "lucide-react";
 import { useWorld } from "../store";
 import { applyPreset, autoLowered, setGfx, useGfx, type Gfx } from "../gfx";
 import { GFX_COST, PRESET_IDS, type PresetId } from "@/lib/world/gfxPresets";
@@ -27,6 +27,8 @@ import { isSfxEnabled, setSfxEnabled } from "@/lib/world/sfx";
 import { getVol, onAudioChange, setVol, soundOn } from "../audio/engine";
 import { reduceMotion, setReduceMotion } from "../scene/siren/SirenGravity";
 import { setSirenVolume, sirenVolume } from "../scene/siren/sirenSynth";
+import { factoryVol, onFactoryVol, setFactoryVol } from "../factory/factoryAudio";
+import { dayMode, onDayMode, setDayMode, type DayMode } from "../factory/factoryDay";
 import { NameField } from "./NameField";
 import { FacePhotoReports, FacePhotoRow } from "./FacePhotoPanel";
 import { useFacePhoto } from "../player/faceConfig";
@@ -319,8 +321,31 @@ function EffectsTab({ L }: { L: Tr }) {
   const g = useGfx();
   const sh = !g.shadows ? 0 : g.shadowHq ? 2 : 1;
   const ao = !g.ao ? 0 : g.aoHq ? 2 : 1;
+  const factory = useWorld((s) => s.scene === "factory");
+  const [dn, setDn] = useState<DayMode>("cycle");
+  useEffect(() => {
+    const read = () => setDn(dayMode());
+    read();
+    return onDayMode(read);
+  }, []);
   return (
     <>
+      {factory && (
+        <Seg
+          id="daynight"
+          L={L}
+          icon={Sun}
+          label={L("Ngày – đêm", "Day / night")}
+          tip={L("Chu kỳ chậm (18 phút) hoặc theo giờ máy. Đêm: đèn máy, đèn băng, cửa sổ sáng; trạng thái máy vẫn rõ.", "Slow cycle (18 min) or your clock. Night: machine, belt and window lights glow; machine status stays clear.")}
+          value={dn}
+          options={[
+            { v: "cycle" as DayMode, label: L("Chu kỳ", "Cycle") },
+            { v: "clock" as DayMode, label: L("Giờ thật", "Clock") },
+            { v: "off" as DayMode, label: L("Tắt", "Off") },
+          ]}
+          onPick={(v) => setDayMode(v)}
+        />
+      )}
       <Seg id="sh" L={L} label={L("Bóng đổ", "Shadows")} tip={L("Hư Không / sân Bất Khả (siêu thực). Cao = 2048² mềm.", "Paradox Void / Impossible court (hyper-real). High = soft 2048².")} cost={sh === 2 ? "shadowHq" : "shadows"} value={sh} options={[{ v: 0, label: L("Tắt", "Off") }, { v: 1, label: L("Thấp", "Low") }, { v: 2, label: L("Cao", "High") }]} onPick={(v) => setGfx({ shadows: v > 0, shadowHq: v === 2 })} />
       <Seg id="ao" L={L} label={L("Che khuất (AO)", "Ambient occl.")} tip={L("N8AO: góc, khe tối tự nhiên. Rất nặng trên GPU tích hợp.", "N8AO contact shadows. Very heavy on integrated GPUs.")} cost={ao === 2 ? "aoHq" : "ao"} value={ao} options={[{ v: 0, label: L("Tắt", "Off") }, { v: 1, label: L("Nhanh", "Fast") }, { v: 2, label: L("Đẹp", "Best") }]} onPick={(v) => setGfx({ ao: v > 0, aoHq: v === 2 })} />
       <Sw id="bloom" L={L} label={L("Quầng sáng", "Bloom")} cost="bloom" on={g.bloom} onClick={() => setGfx({ bloom: !g.bloom })} />
@@ -337,11 +362,16 @@ function EffectsTab({ L }: { L: Tr }) {
 // ───────────── Âm thanh ─────────────
 function AudioTab({ L }: { L: Tr }) {
   const scene = useWorld((s) => s.scene);
-  const [st, setSt] = useState({ sound: true, on: true, music: 0.55, sfx: 0.85, maze: 0.8 });
+  const [st, setSt] = useState({ sound: true, on: true, music: 0.55, sfx: 0.85, maze: 0.8, fac: 0.8, facAmb: 0.7 });
   useEffect(() => {
-    const read = () => setSt({ sound: isSfxEnabled(), on: soundOn(), music: getVol("music"), sfx: getVol("sfx"), maze: sirenVolume() });
+    const read = () => setSt({ sound: isSfxEnabled(), on: soundOn(), music: getVol("music"), sfx: getVol("sfx"), maze: sirenVolume(), fac: factoryVol("sfx"), facAmb: factoryVol("amb") });
     read();
-    return onAudioChange(read);
+    const off1 = onAudioChange(read);
+    const off2 = onFactoryVol(read);
+    return () => {
+      off1();
+      off2();
+    };
   }, []);
   const pct = (v: number) => `${Math.round(v * 100)}%`;
   return (
@@ -350,6 +380,12 @@ function AudioTab({ L }: { L: Tr }) {
       <Sl id="music" L={L} icon={Music2} label={L("Nhạc nền", "Music")} value={st.music} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => (setVol("music", v), setSt({ ...st, music: v }))} />
       <Sl id="sfx" L={L} icon={AudioLines} label={L("Hiệu ứng", "Effects")} value={st.sfx} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => (setVol("sfx", v), setSt({ ...st, sfx: v }))} />
       {scene === "siren" && <Sl id="maze" L={L} icon={Music} label={L("Mê cung", "Labyrinth")} value={st.maze} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => (setSirenVolume(v), setSt({ ...st, maze: v }))} />}
+      {scene === "factory" && (
+        <>
+          <Sl id="fac" L={L} icon={Factory} label={L("Nhà máy", "Factory")} tip={L("Tiếng đặt / gỡ / xoay, máy xong mẻ, bến nhận, kẹt, đạt sao. 0% = tắt.", "Place / remove / rotate, crafts, docks, jams, stars. 0% = off.")} value={st.fac} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => (setFactoryVol("sfx", v), setSt({ ...st, fac: v }))} />
+          <Sl id="facAmb" L={L} icon={Waves} label={L("Tiếng nền", "Ambience")} tip={L("Biển, gió, tiếng máy chạy, băng chuyền. 0% = tắt.", "Sea, wind, running machines, belts. 0% = off.")} value={st.facAmb} min={0} max={1} step={0.05} fmt={pct} onChange={(v) => (setFactoryVol("amb", v), setSt({ ...st, facAmb: v }))} />
+        </>
+      )}
     </>
   );
 }

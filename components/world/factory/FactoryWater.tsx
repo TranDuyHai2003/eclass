@@ -24,7 +24,7 @@ import { FACTORY_DIR } from "./factoryModels";
 import { toonVC } from "./factoryGeo";
 import { craftThunk } from "./factoryAudio";
 import { live, useFactory, type MirrorEnt } from "./factoryState";
-import { cellElev } from "./factoryLook";
+import { cellElev, lookU } from "./factoryLook";
 import { GlyphPool, JK, JuicePool } from "./factoryJuice";
 import { CRATE_FLIGHT, SEA_Y, bargeAt, bargeEvents, bargeLamp, berthOffset, berthYaw, bob, buoyEdges, crateArc, crateSlots, headingOf, laneAxis, signalYaw, readWater, turnToward, type BargePrev } from "./factoryBargeRig";
 
@@ -163,16 +163,17 @@ function laneMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { uT: waterT },
+    // lượt "Sống động": đêm — nền luồng tối theo mặt nước, mũi tên chảy giữ sáng (đọc hướng luồng ở mọi giờ)
+    uniforms: { uT: waterT, uNight: lookU.uNight },
     vertexShader: /* glsl */ `
       attribute float aOne;
       varying vec2 vUv; varying float vOne;
       void main() { vUv = uv; vOne = aOne; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
-      uniform float uT; varying vec2 vUv; varying float vOne;
+      uniform float uT; uniform float uNight; varying vec2 vUv; varying float vOne;
       void main() {
         float edge = smoothstep(0.5, 0.36, abs(vUv.y - 0.5));
-        vec3 base = vec3(0.16, 0.62, 0.72);
+        vec3 base = vec3(0.16, 0.62, 0.72) * mix(1.0, 0.45, uNight);
         float a = 0.16 * edge + 0.22 * (1.0 - edge) * step(0.36, abs(vUv.y - 0.5));
         float g = 0.0;
         if (vOne > 0.5) {

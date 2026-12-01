@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GRADIENT } from "../fx/shaders";
-import { hybridToon } from "./factoryLook";
+import { hybridToon, lookU } from "./factoryLook";
 import { modelU, trimTex } from "./factoryModels";
 
 type Part = THREE.BufferGeometry;
@@ -171,15 +171,54 @@ export function beltMaterial() {
     // art lượt 2: ô cao su vẽ tay của atlas trim (ô 4: gân đúc + vệt mòn) thay gân thủ tục khi đã nạp
     sh.uniforms.uTrim = trimTex;
     sh.uniforms.uTrimOn = modelU.uTrimOn;
+    // lượt "Sống động": nhịp sáng chạy dọc băng đang có hàng (cờ trong instanceColor.r, xem FactoryRender.setColors)
+    sh.uniforms.uNight = lookU.uNight;
+    sh.uniforms.uLedB = lookU.uLed;
+    sh.uniforms.uMotion = lookU.uMotion;
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec2 aBelt; varying vec2 vBelt;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBelt = aBelt;");
+      .replace("#include <common>", "#include <common>\nattribute vec2 aBelt; varying vec2 vBelt; varying float vFlow; varying float vAlong0;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvBelt = aBelt;")
+      .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+vFlow = 0.0;
+vAlong0 = 0.0;
+#ifdef USE_INSTANCING_COLOR
+// cờ "đoạn đang chạy" = instanceColor.r + 2 → giải mã, trả màu gốc
+if (instanceColor.r > 1.5) { vFlow = 1.0; vColor.r *= (instanceColor.r - 2.0) / instanceColor.r; }
+#endif
+#ifdef USE_INSTANCING
+{
+  // toạ độ DỌC băng liên tục qua các ô thẳng cùng hàng: gốc bản sao chiếu lên hướng +x của bản sao
+  vec3 io = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+  vec2 dx = normalize((modelMatrix * instanceMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xz);
+  vAlong0 = dot(io.xz, dx);
+}
+#endif`,
+      );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uBeltT; uniform sampler2D uTrim; uniform float uTrimOn; varying vec2 vBelt;")
+      .replace("#include <common>", "#include <common>\nuniform float uBeltT; uniform sampler2D uTrim; uniform float uTrimOn; uniform float uNight; uniform vec3 uLedB; uniform float uMotion; varying vec2 vBelt; varying float vFlow; varying float vAlong0;\nfloat flPulse = 0.0;")
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += uLedB * flPulse;`,
+      )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
 if (vBelt.x >= 0.0) {
+  if (vFlow > 0.5) {
+    // nhịp sáng: một "đốm" ngọc bạc hà dài ~0,6 ô chạy cùng tốc độ băng, mỗi 3 ô — đọc được ở góc xây toàn đảo (ô ~25 px); gần thì
+    // nhạt (đã thấy từng món); đêm sáng hơn (đèn băng ca đêm). Giảm chuyển động → dải sáng đứng, mờ.
+    float vv = clamp(vBelt.y, 0.0, 1.0);
+    float farK = smoothstep(0.03, 0.16, fwidth(vBelt.x));
+    float along = vAlong0 + (vBelt.x > 9.5 ? fract(vBelt.x) : vBelt.x) - 0.5;
+    float ph = fract((along - uBeltT) / 3.0);
+    float head = smoothstep(0.0, 0.035, ph) * (1.0 - smoothstep(0.035, 0.22, ph));
+    float lane = smoothstep(0.08, 0.3, vv) * smoothstep(0.08, 0.3, 1.0 - vv);
+    float pk = uMotion > 0.5 ? head : 0.3;
+    flPulse = pk * lane * (0.22 + 0.5 * farK) * (1.0 + 0.9 * uNight);
+  }
   float v = clamp(vBelt.y, 0.0, 1.0);
   float pxu = fwidth(vBelt.x);
   float near = 1.0 - smoothstep(0.05, 0.22, pxu);
@@ -208,7 +247,7 @@ if (vBelt.x >= 0.0) {
     // cao su nhám, ray / khung thép hơi bóng
     hybridToon(sh, { pbr: "vBelt.x >= 0.0 ? vec2(0.85, 0.18) : vec2(0.4, 0.6)", focus: "inst" });
   };
-  m.customProgramCacheKey = () => "factory-belt-v3";
+  m.customProgramCacheKey = () => "factory-belt-v4";
   return m;
 }
 
