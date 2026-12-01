@@ -47,10 +47,11 @@ export async function GET(
 
   const { testId } = await params;
 
+  // Giáo viên nào cũng xem / sửa được đề (thầy chốt 02/12/2026: nhóm nhỏ dùng chung; mọi khoá do admin tạo). Xoá đề: chủ khoá / admin.
   const test = await requireTestAccess(
     testId,
     session.user.id,
-    session.user.role === "ADMIN",
+    session.user.role === "ADMIN" || session.user.role === "TEACHER",
     true,
   );
 
@@ -95,7 +96,7 @@ export async function PATCH(
   const test = await requireTestAccess(
     testId,
     session.user.id,
-    session.user.role === "ADMIN",
+    session.user.role === "ADMIN" || session.user.role === "TEACHER",
   );
 
   if (!test) {

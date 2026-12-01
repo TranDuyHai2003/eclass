@@ -33,7 +33,8 @@ export default async function TeacherTestResultsPage({ params }: { params: Promi
 
   // Teacher authorization check
   const ownerId = test.lesson?.chapter?.course?.userId ?? test.course?.userId ?? test.userId;
-  if (ownerId !== session.user.id && session.user.role !== "ADMIN") {
+  // Giáo viên nào cũng xem / chấm được (thầy chốt 02/12/2026)
+  if (ownerId !== session.user.id && session.user.role !== "ADMIN" && session.user.role !== "TEACHER") {
     redirect("/teacher/courses");
   }
 
