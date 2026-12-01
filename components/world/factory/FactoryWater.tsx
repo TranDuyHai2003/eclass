@@ -26,7 +26,10 @@ import { craftThunk } from "./factoryAudio";
 import { live, useFactory, type MirrorEnt } from "./factoryState";
 import { cellElev, lookU } from "./factoryLook";
 import { GlyphPool, JK, JuicePool } from "./factoryJuice";
-import { CRATE_FLIGHT, SEA_Y, bargeAt, bargeEvents, bargeLamp, berthOffset, berthYaw, bob, buoyEdges, crateArc, crateSlots, headingOf, laneAxis, signalYaw, readWater, turnToward, type BargePrev } from "./factoryBargeRig";
+import { Label3D } from "../ui/Labels";
+import { useWorld } from "../store";
+import { bargeNames } from "@/lib/world/factory/waterDiag";
+import { CHEV, CRATE_FLIGHT, SEA_Y, bargeAt, bargeTroubles, bargeEvents, bargeLamp, berthOffset, berthYaw, bob, buoyEdges, crateArc, crateSlots, headingOf, laneAxis, signalYaw, readWater, turnToward, type BargePrev, type BargeTrouble } from "./factoryBargeRig";
 
 const MODELS = ["waterBarge", "waterCrate", "waterDock", "waterSignal", "waterChain", "waterBuoy", "waterMoor"] as const;
 type MKey = (typeof MODELS)[number];
@@ -177,17 +180,19 @@ function laneMaterial(): THREE.ShaderMaterial {
         float a = 0.16 * edge + 0.22 * (1.0 - edge) * step(0.36, abs(vUv.y - 0.5));
         float g = 0.0;
         if (vOne > 0.5) {
-          // mũi tên chữ V cuộn theo hướng chảy (2 ô / s như sà lan)
-          float u = fract(vUv.x * 2.0 - uT * 2.0);
+          // F18: mũi tên ">" dày, ĐỈNH phía trước theo chiều chảy (trước: đỉnh chữ V ở phía sau → luồng chạy đông hiện "‹ ‹ ‹"),
+          // một mũi mỗi ô, cuộn theo hướng chảy (2 ô / s như sà lan) — hằng số dùng chung với laneChevron (factoryBargeRig, có test)
+          float u = fract(vUv.x - uT * 2.0);
           float v = abs(vUv.y - 0.5);
-          float chev = smoothstep(0.09, 0.0, abs(u - 0.5 - v * 0.9)) * step(v, 0.22);
+          float d = u - ${CHEV.apex.toFixed(3)} + v * ${CHEV.slope.toFixed(3)};
+          float chev = smoothstep(-0.03, 0.0, -d) * smoothstep(-0.03, 0.0, d + ${CHEV.width.toFixed(3)}) * smoothstep(${CHEV.half.toFixed(3)}, ${(CHEV.half - 0.03).toFixed(3)}, v);
           g = chev;
         } else {
           float dash = step(0.5, fract(vUv.x * 2.0)) * smoothstep(0.05, 0.0, abs(vUv.y - 0.5));
           float rip = 0.5 + 0.5 * sin((vUv.y * 9.0 + uT * 1.4) * 6.2831);
           g = dash * 0.8 + rip * 0.08 * edge;
         }
-        gl_FragColor = vec4(mix(base, vec3(0.75, 1.0, 0.95), g), a + g * 0.55);
+        gl_FragColor = vec4(mix(base, vec3(0.92, 1.0, 0.97), g), a + g * (vOne > 0.5 ? 0.82 : 0.55));
       }`,
   });
 }
@@ -300,7 +305,7 @@ export function FactoryWater() {
 
 function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
   const st = useMemo(() => buildStatic(), [rev]); // eslint-disable-line react-hooks/exhaustive-deps -- dựng lại theo bố cục
-  const mats = useMemo(() => ({ toon: toonVC(false), glow: glowMat(), lane: laneMaterial(), wake: wakeMaterial(), ring: new THREE.MeshBasicMaterial({ color: "#ff4a3d", transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false }) }), []);
+  const mats = useMemo(() => ({ toon: toonVC(false), glow: glowMat(), lane: laneMaterial(), wake: wakeMaterial(), ring: new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.66, depthWrite: false, toneMapped: false }) }), []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   const laneGeo = useMemo(() => {
     const g = new THREE.PlaneGeometry(1, 1);
@@ -364,7 +369,7 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
       crates: inst(geos.waterCrate.body, mats.toon, MAXB * 12),
       fly: inst(geos.waterCrate.body, mats.toon, MAXFLY),
       wake,
-      rings: inst(ringGeo, mats.ring, MAXB),
+      rings: inst(ringGeo, mats.ring, MAXB, true),
     };
   }, [st, geos, mats, laneGeo, wakeGeo, ringGeo, haloGeo]);
   useEffect(
@@ -425,6 +430,8 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
   /** độ "cập mạn" 0..1 của từng sà lan (êm khi vào / rời bến) */
   const berth = useRef(new Map<number, number>());
   const prevStuck = useRef(false);
+  /** F19: mốc bắt đầu đứng yên (không có đường) theo id sà lan */
+  const idleAt = useRef(new Map<number, number>());
   const prevSt = useRef(new Map<number, number>());
   const prevB = useRef(new Map<number, BargePrev>());
   const lastDock = useRef(new Map<number, number>());
@@ -447,6 +454,10 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     // bốc / dỡ thấy được: so khung trước — tua nhanh / giảm chuyển động thì bỏ (kiện hiện thẳng trên khoang)
     const lively = !calm && !!f && f.speed <= 2;
     const ev = bargeEvents(prevB.current, w.barges);
+    // F19: sà lan kẹt / đứng yên vì không có đường → vòng (đỏ / hổ phách) + nhãn tên (BargeTags)
+    const trouble = new Map<number, BargeTrouble>();
+    for (const tr of bargeTroubles(w, idleAt.current, t)) trouble.set(tr.id, tr);
+    waterTroubles.list = [...trouble.values()];
     prevB.current.clear();
     for (const b of w.barges) prevB.current.set(b.id, { n: b.n, st: b.st });
     const evFlights = lively ? ev.flights : [];
@@ -552,10 +563,13 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
       P.set(X - Math.cos(h) * 0.85, SEA_Y + 0.02, Z + Math.sin(h) * 0.85);
       M4.compose(P, Q, WS);
       wake.setMatrixAt(i, M4);
-      // kẹt: vòng đỏ dưới sà lan đang chờ
-      if (w.stuck && (b.st === BST.BLOCKED || b.st === BST.SIGNAL)) {
-        const pulse = calm ? 1 : 1 + 0.12 * Math.sin(t * Math.PI * 2 * 1.2);
+      // kẹt: vòng đỏ dưới sà lan đang chờ; đứng yên vì không có đường (F19): vòng hổ phách, nhịp chậm
+      const tr = trouble.get(b.id);
+      if ((w.stuck && (b.st === BST.BLOCKED || b.st === BST.SIGNAL)) || tr) {
+        const jam = !tr || tr.kind === "jam";
+        const pulse = calm ? 1 : 1 + 0.12 * Math.sin(t * Math.PI * 2 * (jam ? 1.2 : 0.6));
         M4.compose(P.set(X, SEA_Y + 0.03, Z), Q.identity(), RS.set(pulse, 1, pulse));
+        rings.setColorAt(nr, COL.set(jam ? "#ff4a3d" : "#ffb627"));
         rings.setMatrixAt(nr++, M4);
       }
       // cập bến: tiếng "cộc" nhẹ (một lần mỗi lần đổi sang đậu)
@@ -582,6 +596,7 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
     wk.needsUpdate = true;
     for (const m of [hull, hullGlow, crates, wake, rings]) m.instanceMatrix.needsUpdate = true;
     if (hullGlow.instanceColor) hullGlow.instanceColor.needsUpdate = true;
+    if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
     if (w.stuck && !prevStuck.current && f && f.speed <= 2) craftThunk(KIND.MACHINE, 0.8);
     prevStuck.current = w.stuck;
   });
@@ -592,6 +607,63 @@ function WaterLayer({ geos, rev }: { geos: Geos; rev: number }) {
       ))}
       <primitive object={fx.jp.mesh} />
       <primitive object={fx.gp.mesh} />
+      <BargeTags />
     </group>
+  );
+}
+
+/** F19: sà lan có vấn đề của khung gần nhất (useFrame ghi, BargeTags đọc theo nhịp số liệu) */
+const waterTroubles: { list: BargeTrouble[] } = { list: [] };
+
+/**
+ * F19 (chơi thử mù đợt 3, màn 23): sà lan đứng yên mà không có lý do → nhãn tên ngay trên sà lan có vấn đề: "Sà lan A · kẹt" (vòng
+ * chờ) / "Sà lan A · không có đường tới bến bốc". Tên theo thứ tự ô nhà (waterDiag.bargeNames) — trùng tên trên thẻ kết quả.
+ */
+function BargeTags() {
+  const lang = useWorld((s) => s.lang);
+  const statsAt = useFactory((s) => s.statsAt);
+  const vi = lang === "vi";
+  const tags = useMemo(() => {
+    const list = waterTroubles.list;
+    if (!list.length) return [];
+    const homes: number[] = [];
+    const home = new Map<number, number>();
+    for (const e of live.grid.values())
+      if (e.kind === KIND.BARGE) {
+        homes.push(e.y * live.W + e.x);
+        home.set(e.id, e.y * live.W + e.x);
+      }
+    const names = bargeNames(homes);
+    return list.slice(0, 6).map((tr) => {
+      const nm = names.get(home.get(tr.id) ?? -1) ?? "";
+      const what =
+        tr.kind === "jam"
+          ? vi
+            ? "kẹt — chờ nhau"
+            : "jammed — waiting on each other"
+          : tr.phase === 1
+            ? vi
+              ? "không có đường tới bến dỡ"
+              : "no route to an unloading dock"
+            : vi
+              ? "không có đường tới bến bốc"
+              : "no route to a loading dock";
+      return {
+        k: `${tr.id}:${tr.kind}`,
+        x: tr.x,
+        y: tr.y,
+        prio: tr.kind === "jam" ? 3 : 2,
+        text: `${vi ? "Sà lan" : "Barge"} ${nm} · ${what}`,
+        short: `${nm} · ${tr.kind === "jam" ? (vi ? "kẹt" : "jammed") : vi ? "không đường" : "no route"}`,
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- đọc khung theo nhịp số liệu (4 Hz)
+  }, [statsAt, vi]);
+  return (
+    <>
+      {tags.map((g) => (
+        <Label3D key={g.k} text={g.text} short={g.short} position={[wx(g.x + 0.5), SEA_Y + 1.25, wz(g.y + 0.5)]} variant="tag" fit prio={g.prio} maxDist={200} />
+      ))}
+    </>
   );
 }

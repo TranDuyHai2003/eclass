@@ -56,6 +56,7 @@ import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { FactoryWater } from "./FactoryWater";
+import { sinkLabel } from "./sinkLabel";
 import { FactoryOrbit } from "./FactoryOrbit";
 import { CoopLayer } from "./CoopLayer";
 // sandbox thế giới mở (Giai đoạn 2 — A2): vệt quặng + máy quay theo khung
@@ -987,20 +988,19 @@ function WorldLabels() {
       if (e.kind !== KIND.SINK) continue;
       let rate = 0;
       let total = 0;
+      let item = e.p0;
       if (st)
         for (let i = 0; i < st.sinks.length; i += 5)
           if (st.sinks[i] === e.id) {
             total = st.sinks[i + 2];
             rate = st.sinks[i + 3];
+            if (!item) item = st.sinks[i + 4];
           }
       const name = `${vi ? "Bến" : "Dock"} ${"ABCD"[e.p1] ?? ""}`.trim();
       // chưa có món nào: nói rõ đang chờ (chơi thử B: "0/ph" trong 22 s đầu trông như hỏng); số nguyên, không lẫn dấu thập phân
       // UI lượt 3: nhãn kiểu thẻ tự kẹp vào màn; neo ra ngoài màn → chữ gọn
-      out.push({
-        e,
-        text: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"} · ${total}` : `${name} · ${vi ? "đang chờ món đầu…" : "waiting for the first item…"}`,
-        short: total ? `${name} · ${Math.round(rate)}/${vi ? "ph" : "min"}` : `${name} · ${vi ? "chờ…" : "waiting…"}`,
-      });
+      // F26 (chơi thử mù đợt 3): đơn vị theo loại hàng của bến — nước "L/ph" như đề (trước: "36/ph" cạnh đề ghi L/phút)
+      out.push({ e, ...sinkLabel(name, rate, total, item, vi) });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1080,6 +1080,7 @@ function CameraRig() {
       cam.H = H;
       cam.dist = fit;
       cam.yaw = portrait ? Math.PI / 2 : 0;
+      cam.free = false;
       if (useFactory.getState().viewQ !== camQuarter(cam.yaw)) useFactory.setState({ viewQ: camQuarter(cam.yaw) });
       // dời tâm để vùng không bị HUD che nằm giữa
       const shift = ((ins.bottom - ins.top) / 2 / size.height) * visH;
@@ -1135,7 +1136,7 @@ function clampCam() {
   cam.tx = Math.max(-mx, Math.min(mx, cam.tx));
   cam.tz = Math.max(-mz, Math.min(mz, cam.tz));
   // màn cảm ứng + đang cầm công cụ xây: ô lưới ≥ 32 px CSS (chơi thử B: ô 14–25 px, chạm lệch) — xem toàn cảnh bằng nút "Toàn cảnh"
-  // "Toàn cảnh" (cam.free) bỏ kẹp tới khi chụm / cuộn hoặc đổi công cụ
+  // "Toàn cảnh" (cam.free) bỏ kẹp tới khi chụm / cuộn hoặc sang màn khác — đổi công cụ KHÔNG bỏ (F21)
   const build = cam.touch && cam.vh > 0 && useFactory.getState().tool !== "view" && !cam.free;
   const maxD = build ? Math.max(6, cam.vh / (2 * 32 * FOV_T)) : Infinity;
   cam.dist = Math.max(Math.min(6, cam.fit * 0.5), Math.min(cam.fit * 1.8, maxD, cam.dist));
@@ -1148,11 +1149,8 @@ export function overviewCam() {
   cam.tx = 0;
   cam.tz = 0;
 }
-// đổi công cụ → máy quay lại kẹp ô ≥ 32 px khi xây trên cảm ứng
-if (typeof window !== "undefined")
-  useFactory.subscribe((s, p) => {
-    if (s.tool !== p.tool) cam.free = false;
-  });
+// F21 (chơi thử mù đợt 3): trước đây đổi công cụ / mở bánh xe là bỏ "Toàn cảnh" → máy quay tự phóng to lại, mất khung người chơi đã
+// chọn. Giờ "Toàn cảnh" giữ tới khi người chơi tự chụm / cuộn (hoặc sang màn khác); chỉ khi CHƯA bấm Toàn cảnh mới kẹp ô ≥ 32 px.
 
 // ───────────── điều khiển xây ─────────────
 

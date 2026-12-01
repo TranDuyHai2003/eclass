@@ -31,6 +31,7 @@ import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../ui/notes";
 import { useWorld } from "../store";
 import { SimLink } from "./simLink";
+import { readPredicts, restoredPredict, writePredict } from "./predictMemo";
 // sandbox thế giới mở (Giai đoạn 2 — A2): đặc tả công cụ + trạng thái thế giới ở components/world/factory/sandbox/
 import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { WORLD_SPEC, toolCfgOf } from "@/lib/world/factory/world/spec";
@@ -182,6 +183,14 @@ interface FS {
 }
 
 const SAVE = "world.factory.v1";
+/** localStorage (null khi không có / bị chặn) */
+function lsOrNull(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
 function loadSave(): { stars: Record<string, number>; p2: Record<string, Prog> } {
   try {
     const v = JSON.parse(localStorage.getItem(SAVE) || "{}");
@@ -343,6 +352,8 @@ export function loadLevel(id: string, stress?: StressOpts) {
       live.link?.send({ t: "init", level: id, layout: sv.layout });
       qolToast(T(`Đã khôi phục bố cục (${sv.layout.length} công trình)`, `Restored your saved layout (${sv.layout.length} structures)`), { key: "factory-restore", ms: 2600 });
     });
+  // F27 (chơi thử mù đợt 3): câu dự đoán đã trả lời giữ theo màn — tải lại trang không hỏi lại
+  const pred = stress ? null : restoredPredict(id, readPredicts(lsOrNull()), useFactory.getState().progress[id]?.firstPredict, spec?.predict?.options);
   const firstTool: Tool = id === WORLD_ID ? "drill" : (startTool(id, spec?.tools ?? [], useFactory.getState().stars[id] ?? 0) as Tool);
   useFactory.setState({
     level: stress ? "stress" : id,
@@ -351,8 +362,8 @@ export function loadLevel(id: string, stress?: StressOpts) {
     dir: 0,
     phase: "build",
     measureP: 0,
-    predict: null,
-    predictOpen: !!spec?.predict,
+    predict: pred,
+    predictOpen: !!spec?.predict && !pred,
     variant: false,
     variantPredict: null,
     quiz: null,
@@ -1543,6 +1554,7 @@ export function answerWhy(id: string) {
 
 export function choosePredict(id: string) {
   useFactory.setState({ predict: id, predictOpen: false });
+  writePredict(lsOrNull(), useFactory.getState().level, id);
   sfx.click();
 }
 /** màn 4–12: chạy bàn thử của câu dự đoán (Worker) */
