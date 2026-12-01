@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ALL_LEVELS, LEVEL2_BY_ID, buildSim } from "@/lib/world/factory/levels2";
-import { LEVELS, beltPath, isWaterTool, specText, strokeCmds } from "@/lib/world/factory/levels";
+import { LEVELS, beltPath, fmla, isWaterTool, specText, strokeCmds, type Formula } from "@/lib/world/factory/levels";
 import { KIND } from "@/lib/world/factory/defs";
 import { pickDown, pickPlays } from "../../components/world/factory/ui/levelPick";
 import { FIELD, SPAWN, W1, farmBlocked, wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
@@ -15,8 +15,8 @@ import { slideStep } from "@/lib/world/collide";
 test("công thức trong thẻ kết quả không dựa vào nhiều dấu cách (HTML gộp lại → '12 · ⅔ = 8 · 12 · ⅓ = 4' đọc thành một phép nhân)", () => {
   const seen: string[] = [];
   for (const l of ALL_LEVELS) {
-    const x = l as unknown as { id: string; formula?: string; variant?: { formula?: string }; variant2?: { formula?: string } };
-    for (const f of [x.formula, x.variant?.formula, x.variant2?.formula]) if (f) seen.push(`${x.id}: ${f}`);
+    const x = l as unknown as { id: string; formula?: Formula; variant?: { formula?: Formula }; variant2?: { formula?: Formula } };
+    for (const f of [x.formula, x.variant?.formula, x.variant2?.formula]) for (const lang of ["vi", "en"] as const) if (fmla(f, lang)) seen.push(`${x.id} ${lang}: ${fmla(f, lang)}`);
   }
   assert.ok(seen.length > 5);
   for (const f of seen) assert.doesNotMatch(f, /\S\s{2,}\S/, f);
@@ -155,4 +155,12 @@ test("farm: nút tắt (.fm-btn:disabled) phải mờ hẳn — preflight Tailwi
   const rule = css.match(/\.fm-btn:disabled\s*\{([^}]*)\}/);
   assert.ok(rule, "có quy tắc .fm-btn:disabled");
   assert.match(rule![1], /opacity:\s*0\.\d+\s*!important/);
+});
+
+test("bản en không hiện chữ Việt trong công thức (QA: màn 3 en hiện 'BCNN… lõi')", () => {
+  const vi = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]|BCNN|ƯCLN/i;
+  for (const l of ALL_LEVELS) {
+    const x = l as unknown as { id: string; formula?: Formula; variant?: { formula?: Formula }; variant2?: { formula?: Formula } };
+    for (const f of [x.formula, x.variant?.formula, x.variant2?.formula]) assert.doesNotMatch(fmla(f, "en"), vi, `${x.id}: ${fmla(f, "en")}`);
+  }
 });

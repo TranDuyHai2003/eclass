@@ -142,7 +142,7 @@ export const L22: Level2 = {
         : `A full ${fmt(r)} crates/min, but 95 % of crates take up to ${fmt(p)} s. Waiting until full: the first crate waits for 11 more — 11 ÷ 0.4 ≈ 28 s at the dock. Throughput can't rise (still the quarry's 24); only the queue grows. Little: L = λ·W.`,
     );
   },
-  formula: "thông lượng = 12 ÷ chu kỳ · chu kỳ = 2·quãng ÷ 2 ô/s + bốc + dỡ · Little: L = λ·W",
+  formula: { vi: "thông lượng = 12 ÷ chu kỳ · chu kỳ = 2·quãng ÷ 2 ô/s + bốc + dỡ · Little: L = λ·W", en: "throughput = 12 ÷ cycle · cycle = 2·distance ÷ 2 tiles/s + load + unload · Little: L = λ·W" },
   hint: L(
     "Nối băng từ mỏ đến kho. Xoay kho ra phía nước. Đặt bến bốc ngay trước kho, quay mặt vào kho. Kéo luồng đến ô nước sát chợ. Đặt bến dỡ quay vào chợ. Đặt sà lan cạnh luồng. Chạm bến bốc rồi bấm C để đổi cách rời bến.",
     "Belt from the quarry → a store (facing the water) → a loading dock right in front, facing the store. Drag a lane to the water tile by the market, add an unloading dock facing it, then a barge beside the lane. Tap the loading dock and press C to change its departure rule.",
@@ -163,7 +163,7 @@ export const L22: Level2 = {
       ],
       answer: "a",
     },
-    formula: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 kiện/phút",
+    formula: { vi: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 kiện/phút", en: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 crates/min" },
   },
   transfer: {
     q: L("Bài áp dụng. Phà chở 40 xe. Một chuyến đi về mất 20 phút, tính cả lúc xe lên và xuống phà. Mỗi giờ phà đưa được tối đa bao nhiêu xe qua sông?", "Transfer: a ferry takes 40 cars; a round trip (loading included) takes 20 min. At most how many cars cross per hour?"),
@@ -335,7 +335,7 @@ export const L23: Level2 = {
         : `${fmt(r)} crates/min with no signals: one-way lanes (or separate routes) keep every barge moving the same way, so a circular wait can't form — paid for with longer lanes or extra docks.`,
     );
   },
-  formula: "kẹt ⇔ vòng chờ · đèn = giữ khối trước khi vào (token) · một chiều = bỏ vòng",
+  formula: { vi: "kẹt ⇔ vòng chờ · đèn = giữ khối trước khi vào (token) · một chiều = bỏ vòng", en: "deadlock ⇔ circular wait · signal = hold the block before entering (token) · one-way = break the cycle" },
   hint: L(
     "Đèn chỉ chặn sà lan đi theo chiều mũi tên. Đặt một đèn ở mỗi miệng eo. Xoay mũi tên vào eo. Dùng luồng một chiều để tách lối vào và lối ra ở vịnh. Sà lan chờ đèn sẽ không chắn đường sà lan đang ra.",
     "A signal only stops barges moving WITH its arrow: one at each mouth, arrows pointing into the strait. In each bay split the in- and out-lanes (one-way) so a barge waiting at a red light never sits on the path of one coming out.",

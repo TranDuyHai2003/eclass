@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CHEST_CAP, ITEM, KIND } from "@/lib/world/factory/defs";
 import { FactorySim, type Command } from "@/lib/world/factory/sim";
-import { LEVEL_BY_ID } from "@/lib/world/factory/levels";
+import { LEVEL_BY_ID, fmla } from "@/lib/world/factory/levels";
 import { LEVEL2_BY_ID, LEVELS2, insightEarned, runContract, variantViable, type JudgeCtx, type Level2, type Mode } from "@/lib/world/factory/levels2";
 import { liveRate, sourceCapPerMin } from "@/lib/world/factory/host";
 import { belt, pair, place, route } from "@/lib/world/factory/layoutKit";
@@ -206,7 +206,7 @@ test("A4 · mọi màn × biến thể: lời giải thích / dòng chấm / cô
     const r = runContract(l, l.refs[0].layout, "variant");
     assert.ok(r.g, `${l.id}: ${r.err}`);
     const c: JudgeCtx = { g: r.g!, layout: l.refs[0].layout, scen: r.scen, mode: "variant" };
-    const text = [l.why(c).vi, ...l.judge(c).lines.map((x) => x.vi), l.variant2.formula ?? l.formula].join(" | ");
+    const text = [l.why(c).vi, ...l.judge(c).lines.map((x) => x.vi), fmla(l.variant2.formula ?? l.formula, "vi")].join(" | ");
     for (const re of w.has) assert.match(text, re, `${l.id}: thiếu ${re} trong "${text}"`);
     for (const re of w.not) assert.doesNotMatch(text, re, `${l.id}: còn số cũ ${re} trong "${text}"`);
   }

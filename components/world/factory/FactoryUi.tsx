@@ -41,7 +41,7 @@ import {
 import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
 import { RS3_STAT_STRIDE } from "@/lib/world/factory/rs3";
 import { TeacherPanel } from "./TeacherPanel";
-import { CHALLENGES, LEVEL_BY_ID, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
+import { CHALLENGES, LEVEL_BY_ID, fmla, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
 import { gradeKey, officialStatus } from "@/lib/world/factory/grading";
 import { AXES, AXIS_ORDER, ORDER, axisValue, isLevel2, pairTimeHidden, variantViable, type AxisKey, type Level2 } from "@/lib/world/factory/levels2";
 import { fedFrom, outIssue, type OutIssue } from "@/lib/world/factory/diag";
@@ -1290,7 +1290,7 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
       </ul>
       {v.pass && (
         <p className="w-fc__why">
-          {specText(spec, variant).explain[lang]} <code>{specText(spec, variant).formula}</code>
+          {specText(spec, variant).explain[lang]} <code>{fmla(specText(spec, variant).formula, lang)}</code>
         </p>
       )}
       {!v.pass && <p className="w-fc__why">{(hintText ?? specText(spec, variant).hint)[lang]}</p>}
@@ -1486,7 +1486,7 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
   const vRight = variantRun && res.variantAnswer === variantPredict;
   // biến thể: bố cục giao số đo xa mọi lựa chọn (vd. 0/phút vì tắc) → không hỏi "vì sao", mời sửa rồi chạy lại (chơi thử C · B2)
   const viable = !variantRun || variantViable(spec, res.variantAnswer);
-  const formula = variantRun ? (spec.variant2.formula ?? spec.formula) : spec.formula;
+  const formula = fmla(variantRun ? (spec.variant2.formula ?? spec.formula) : spec.formula, lang);
   const hintNow = (hintText ?? spec.hint)[lang];
   const ans = spec.predict.answer;
 

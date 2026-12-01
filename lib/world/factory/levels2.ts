@@ -12,7 +12,7 @@
 import { CHEST_CAP, DX, DY, GEN_WHEEL, GEN_WIND, INS, ITEM, KIND, RECIPE, RECIPES, SPLIT_MODE, TANK_CAP, TPS, type Dir, type L2 } from "./defs";
 import { FactorySim, type Command, type LogEntry, type Schedule, type SimOptions } from "./sim";
 import { coldRun, grade, type Grade, type GradeOpts } from "./grading";
-import { LEVELS, makeSim, type Choice, type LevelSpec, type PreEnt, type Question, type TerrainRect, type ToolId } from "./levels";
+import { LEVELS, makeSim, type Choice, type Formula, type LevelSpec, type PreEnt, type Question, type TerrainRect, type ToolId } from "./levels";
 import { belt, ins, pair, place, pole, route } from "./layoutKit";
 import { ISLANDS3, LEVELS3, bindLevels3 } from "./levels3";
 import { ISLANDS4, LEVELS4, bindLevels4 } from "./levels4";
@@ -104,7 +104,7 @@ export interface Level2 extends LevelSpec {
     answerOf: (c: JudgeCtx) => string;
     why: Question;
     /** công thức một dòng của bản đồ biến thể (mặc định: `formula` của màn) */
-    formula?: string;
+    formula?: Formula;
   };
   transfer: Question;
   deep: Deep;
@@ -904,7 +904,7 @@ const L6: Level2 = {
       const [x, y] = id.split("/").map(Number);
       return Math.abs(x - a) + Math.abs(y - b) <= 3 ? id : `${fmtVi(a)}/${fmtVi(b)}`;
     },
-    formula: "ưu tiên: 24 − min(24, 15) = 9 · luân phiên 2 ngả: 24 ÷ 2 = 12",
+    formula: { vi: "ưu tiên: 24 − min(24, 15) = 9 · luân phiên 2 ngả: 24 ÷ 2 = 12", en: "priority: 24 − min(24, 15) = 9 · round-robin, 2 ways: 24 ÷ 2 = 12" },
     why: {
       q: L("Sao chia ưu tiên cho 15/9, còn luân phiên hai ngả cho 12/12?", "Why does priority give 15/9 but a two-way round-robin 12/12?"),
       options: [
@@ -1567,7 +1567,7 @@ const L10: Level2 = {
     q: L("Trạm có sẵn còn 40 W. Giữ bố cục CỦA BẠN, bến nhận bao nhiêu lõi/phút?", "The existing station drops to 40 W, YOUR layout unchanged. Cores/min at the dock?"),
     options: opt("10", "15", "20", "25"),
     answerOf: ({ g }) => nearestWithin(opt("10", "15", "20", "25"), g.minPerMin, 2.4),
-    formula: "s = min(1, S/D) = (40 + nguồn mới) / 120",
+    formula: { vi: "s = min(1, S/D) = (40 + nguồn mới) / 120", en: "s = min(1, S/D) = (40 + new source) / 120" },
     why: {
       q: L("Khi lưới thiếu điện, máy nào chậm lại?", "In an underpowered network, which machines slow down?"),
       options: [

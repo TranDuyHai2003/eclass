@@ -157,7 +157,7 @@ const L13: Level2 = {
       `A full ${big(worst, false)} L every minute with ${tanks} tanks. While the tide covers the intake the store rises (in − out)·t; dry, it falls 3,600·t — the capacity needed is the CUMULATIVE shortfall over the dry spell. A deep-channel intake never runs dry, so it needs no tank.`,
     );
   },
-  formula: "S(t) = S₀ + (vào − ra)·t · V_bể ≥ 3 600 × t_cạn",
+  formula: { vi: "S(t) = S₀ + (vào − ra)·t · V_bể ≥ 3 600 × t_cạn", en: "S(t) = S₀ + (in − out)·t · V_tank ≥ 3,600 × t_dry" },
   hint: L("Chọn Bơm, đặt trên bờ và xoay về đất (ô SAU bơm là nước). Nối ống tới cạnh làng. Cửa ở bãi cạn chỉ hút 1 phút nên cần bể. Cầu tàu Tây Bắc chạm lạch sâu.", "Pick the Pump, place it on the shore facing inland (the tile BEHIND it is water). Pipe to the village. Flats intakes pump 1 minute only — add tanks; the north-west jetty reaches the deep channel."),
   variant2: {
     label: L("Triều ròng 2 phút", "Two-minute low tide"),
@@ -291,7 +291,7 @@ const L14: Level2 = {
       `The clinic got ${big(c, false)} L every minute; the village averaged ${big(meanOf(g, 1), false)} L. Priority = the order of service when SHORT: the priority user keeps a reserve (≥ 2,400 × dry minutes) the other cannot touch.`,
     );
   },
-  formula: "thiếu nước: phần_i = cung × nhu_cầu_i / Σ nhu_cầu · dự trữ ưu tiên ≥ 2 400 × t_cạn",
+  formula: { vi: "thiếu nước: phần_i = cung × nhu_cầu_i / Σ nhu_cầu · dự trữ ưu tiên ≥ 2 400 × t_cạn", en: "shortage: share_i = supply × demand_i / Σ demand · priority reserve ≥ 2,400 × t_dry" },
   hint: L("Đặt van tràn giữa hai mạng, chọn ngưỡng (C). Nước chỉ sang mạng sau khi mạng trước vượt ngưỡng. Nối bệnh xá vào mạng TRƯỚC van.", "Overflow valve: place it between two networks and set a threshold (C) — water only crosses once the first network is above it. Put the clinic on the network BEFORE the valve."),
   variant2: {
     label: L("Triều ròng 2 phút", "Two-minute low tide"),
@@ -457,7 +457,7 @@ const L15: Level2 = {
       `Fuel ${fmt(f)} shards / shell = (kiln 240 + drying 4 × 60 − recovered smoke) ÷ 120 ÷ 4 per batch. No recovery: 480 / 4 / 120 = 1; all smoke reused: 360 → 0.75; air racks: kiln heat only → 0.5 but four racks.`,
     );
   },
-  formula: "Q_cấp = Q_lò + Q_sấy − Q_thu_hồi = 240 + 240 − 120 (mỗi mẻ 4 vỏ)",
+  formula: { vi: "Q_cấp = Q_lò + Q_sấy − Q_thu_hồi = 240 + 240 − 120 (mỗi mẻ 4 vỏ)", en: "Q_supply = Q_kiln + Q_dryer − Q_recovered = 240 + 240 − 120 (per batch of 4 shells)" },
   hint: L("Nối lò nung với mạng ống chứa ≥ 480 khí nóng (thêm bể), cho ống chạm cạnh lò. Lò đốt mảnh xả khí nóng qua cổng bên TRÁI. Để thu hồi khói, nối cổng xả LÒ NUNG (phía Bắc) vào mạng của buồng sấy.", "The kiln needs a pipe network touching it that holds ≥ 480 hot air (add a tank). A shard burner pushes hot air out of its LEFT side. Pipe the KILN's exhaust (north side) into the dryer's network to recover smoke."),
   variant2: {
     label: L("Đất sét 10/phút", "Clay 10/min"),
@@ -609,7 +609,7 @@ const L16: Level2 = {
       `Hot air ${Number.isFinite(f) ? Math.round(f) : "—"} / shell, P95 ${fmt(p)} s. Batch n blanks (n a multiple of 4): only the first sub-batch is cold → (480 + 240 × (n/4 − 1)) / n. n = 4 → 120, n = 8 → 90, n = 12 → 80 — but blanks wait for the batch: delivery time grows with n (fuel ↔ waiting trade-off).`,
     );
   },
-  formula: "nhiên_liệu / vỏ = (480 + 240·(n/4 − 1)) / n",
+  formula: { vi: "nhiên_liệu / vỏ = (480 + 240·(n/4 − 1)) / n", en: "fuel / shell = (480 + 240·(n/4 − 1)) / n" },
   hint: L("Đặt TAY GẮP ở lối ra để kho giữ phôi (kho không tự đẩy hàng vào tay). Đặt cảm biến GOM MẺ sát kho (bấm C để đổi đại lượng). Tín hiệu bật khi kho ≥ ngưỡng và giữ đến khi kho rỗng. Dùng cổng OR để nối tín hiệu tới tay gắp.", "A buffer holds blanks if its exit is an INSERTER (buffers don't push into inserters). Put a BATCH sensor (C cycles the quantity) next to the buffer: on at ≥ threshold, held until empty. Carry the signal to the inserter with OR gates as wire."),
   variant2: {
     label: L("Phôi 16/phút", "Blanks 16/min"),
@@ -1148,7 +1148,7 @@ const L19: Level2 = {
       `The well stays ≥ ${Math.round(mn)} %, the village gets ${big(meanOf(g, 0), false)} L/min ≈ the 1,200 refill: with the level held, LONG-RUN outflow = inflow. ${tg > 30 ? `The pump switched ${tg} times — a single threshold chatters; use a LATCH with two thresholds (on ≥ 60 %, off < 25 %) for hysteresis.` : "Hysteresis / the valve keep switching low."}`,
     );
   },
-  formula: "dòng ra dài hạn = dòng vào · bật khi ≥ cao, tắt khi < thấp (trễ)",
+  formula: { vi: "dòng ra dài hạn = dòng vào · bật khi ≥ cao, tắt khi < thấp (trễ)", en: "long-run outflow = inflow · on at ≥ high, off below low (hysteresis)" },
   hint: L("Đặt cảm biến cạnh ống / bể của giếng. Cảm biến đọc ô SAU và phát tín hiệu ra ô TRƯỚC. Xoay mũi tên về phía bơm (hoặc nối qua cổng OR). Tín hiệu 0 = bơm tắt.", "A sensor reads the tile BEHIND it and outputs AHEAD: put it against a pipe / tank tile of the well, arrow towards the pump (or chain OR gates as wire). Signal 0 = pump off."),
   variant2: {
     label: L("Mạch nước yếu", "Weak spring"),

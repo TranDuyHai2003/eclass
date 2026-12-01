@@ -131,7 +131,7 @@ export interface LevelSpec {
   win: number;
   /** giải thích ngắn sau khi đo (1–2 dòng) + công thức một dòng */
   explain: L2;
-  formula: string;
+  formula: Formula;
   /** gợi ý một dòng (sau 2 lần đo chưa đạt) */
   hint: L2;
   /** tiêu chí sao 3 (mô tả) */
@@ -141,7 +141,7 @@ export interface LevelSpec {
    * biến thể sao 3 (C2: đổi tốc độ nguồn) + chữ RIÊNG của bản đồ biến thể (mục tiêu, giải thích, công thức) — chơi thử D · bug 6:
    * biến thể nguồn 9/phút vẫn in "12 ÷ 3 = 4 … 8 … 4" và "A cần 8, B cần 4"
    */
-  variant?: { label: L2; cmds: Command[]; predict: Question; goal?: L2; explain?: L2; formula?: string; hint?: L2 };
+  variant?: { label: L2; cmds: Command[]; predict: Question; goal?: L2; explain?: L2; formula?: Formula; hint?: L2 };
   // ── bộ luật 2 (màn 4–12, RESEARCH_PHASE1_CODEX.md §2) ──
   /** bộ luật lõi: 1 = giai đoạn 0 (mặc định, màn 1–3 + replay cũ), 2 = giai đoạn 1 */
   ruleset?: 1 | 2;
@@ -171,8 +171,12 @@ export interface LevelSpec {
 
 const per = (perMin: number) => perMin * 60; // món / giờ
 
+/** công thức một dòng: chuỗi ký hiệu chung cho cả hai ngôn ngữ, hoặc { vi, en } khi có chữ (bản en từng hiện "BCNN… lõi") */
+export type Formula = string | L2;
+export const fmla = (f: Formula | undefined, lang: keyof L2): string => (f == null ? "" : typeof f === "string" ? f : f[lang]);
+
 /** chữ của màn theo bản đồ đang chơi (biến thể có chữ riêng thì dùng chữ đó) — bảng mục tiêu, thẻ kết quả, gợi ý */
-export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain: L2; formula: string; hint: L2 } {
+export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain: L2; formula: Formula; hint: L2 } {
   const v = variant ? spec.variant : undefined;
   return { goal: v?.goal ?? spec.goal, explain: v?.explain ?? spec.explain, formula: v?.formula ?? spec.formula, hint: v?.hint ?? spec.hint };
 }
@@ -361,7 +365,7 @@ export const LEVELS: LevelSpec[] = [
     },
     // chỉ hiện SAU khi đã trả lời câu chuyển giao (chơi thử C · B5: trước in sẵn đáp án ngay trên câu hỏi)
     quizExplain: { vi: "Số nhóm giống nhau tối đa = ƯCLN(18; 24) = 6 nhóm, mỗi nhóm 3 lõi + 4 vỏ.", en: "Most identical groups = GCD(18, 24) = 6 groups of 3 cores + 4 casings." },
-    formula: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2",
+    formula: { vi: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2", en: "LCM(4, 6) = 12 s → 6 cores = 3 · 2" },
     hint: { vi: "Dùng bộ chia 3 ngả cấp đều cho 3 máy lắp, rồi gộp các đầu ra về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
     star3: { vi: "Đúng 3 máy lắp, mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
   },
