@@ -100,10 +100,10 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
       const full = [...el.querySelectorAll<HTMLElement>(".w-lane__tab")].slice(0, n).map((t) => 52 + (t.querySelector<HTMLElement>(".w-lane__tl")?.scrollWidth ?? 0));
       // thẻ công trình đang hiện → không gợi ý nhãn ở hàng cuối khe (thẻ không bị thu thấp, nút "Thước băng" không khuất)
       const plan = n && full.length === n ? laneTabsPlan(full, left, hotbar, laneHintOn(st.hint, laneActive(st.want, st.pin))) : null;
-      // nhãn ngang không vừa (hàng cuối khe / cạnh hotbar) → thử nhãn dưới biểu tượng, không vừa nữa mới chỉ biểu tượng
+      // hàng cuối khe: nhãn ngang không vừa → nhãn dưới biểu tượng, không vừa nữa mới chỉ biểu tượng. Cạnh hotbar giữ như cũ (nhãn ngang
+      // hoặc chỉ biểu tượng) — chỗ cạnh hotbar sát mép an toàn, nhãn xếp dưới làm tab chạm ô "Xem" ở 667 (script dò, lane-q)
       let lt: "label" | "stack" | "icon" = plan?.label ? "label" : "icon";
       if (plan && box && plan.at === "lane") lt = laneTabsFit(full, box.width);
-      else if (plan && hotbar && plan.at === "row" && !plan.label) lt = laneTabsFit(full, hotbar.left - 8 - left) === "stack" ? "stack" : "icon";
       const key = box ? `${box.top}|${box.height}|${box.width}|${n}|${plan ? `${plan.at},${lt},${plan.x},${plan.y}` : "-"}` : "x";
       if (key === last) return;
       last = key;
