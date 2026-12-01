@@ -49,7 +49,7 @@ export async function redeemReward(rewardId: string): Promise<PointsResult> {
   const me = (await auth())?.user;
   const userId = me?.id;
   if (!userId) return LOGIN;
-  if (!canUseShop(me)) return { success: false, error: "Tiệm quà đang mở thử cho lớp offline." };
+  if (!canUseShop(me)) return { success: false, error: "Tiệm quà dành cho học sinh đã được xếp lớp — em nhờ thầy xếp lớp nhé." };
   try {
     const res = await prisma.$transaction((tx) => redeemInTx(tx, userId, rewardId));
     if (res.success) {

@@ -18,7 +18,7 @@ export async function openChest(chestId: ChestId): Promise<PullResult> {
   const me = (await auth())?.user;
   const userId = me?.id;
   if (!userId) return { success: false, error: "Vui lòng đăng nhập." };
-  if (!canUseShop(me)) return { success: false, error: "Tiệm quà đang mở thử cho lớp offline." };
+  if (!canUseShop(me)) return { success: false, error: "Tiệm quà dành cho học sinh đã được xếp lớp — em nhờ thầy xếp lớp nhé." };
   if (chestId !== "xu" && chestId !== "gem") return { success: false, error: "Rương không tồn tại." };
   try {
     await loadGameConfig(); // giá rương / lượt mỗi ngày admin sửa

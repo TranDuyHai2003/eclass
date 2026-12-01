@@ -7,6 +7,8 @@ export type ExtendedUser = DefaultSession["user"] & {
   studentType: StudentType;
   level: Level;
   isDemo?: boolean;
+  /** Lớp đang học (null = chưa xếp lớp) */
+  classId?: string | null;
 };
 
 declare module "next-auth" {
