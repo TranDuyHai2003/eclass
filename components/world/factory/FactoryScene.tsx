@@ -57,6 +57,8 @@ import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { FactoryWater } from "./FactoryWater";
 import { sinkLabel } from "./sinkLabel";
+import { pierGeo, planPiers } from "./dressPlan";
+import { SEA_Y } from "./factoryBargeRig";
 import { FactoryOrbit } from "./FactoryOrbit";
 import { CoopLayer } from "./CoopLayer";
 // sandbox thế giới mở (Giai đoạn 2 — A2): vệt quặng + máy quay theo khung
@@ -88,6 +90,7 @@ const MODEL_OF2: Record<string, true> = { pipeO: true, pipeI: true, pipeL: true,
 const tmpM = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpS = new THREE.Vector3(1, 1, 1);
+const tmpV3 = new THREE.Vector3();
 const tmpP = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
 const tmpCol = new THREE.Color();
@@ -570,10 +573,20 @@ function Island() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tsig đại diện cho địa hình của live.layout
   }, [tsig, island, legacy]);
   useEffect(() => () => terrain.forEach((c) => c.geo?.dispose()), [terrain]);
+  // chơi thử mù đợt 3 · F16 (màn 13): cầu tàu một ô bề ngang → sàn gỗ kín đúng ô lưới + cọc (trước: gờ thép hai bên + dải LED cong → thanh
+  // mảnh lệch nửa ô)
+  const piers = useMemo(() => {
+    const L2 = live.layout;
+    if (!L2 || L2.ruleset !== 2 || !L2.height || !L2.tflags) return null;
+    return pierGeo(planPiers({ W, H, land: live.land, height: L2.height, tflags: L2.tflags, ramp: L2.ramp ?? null, ents: [], island, level: "" }), W, H);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tsig đại diện cho địa hình của live.layout
+  }, [tsig, island]);
+  useEffect(() => () => piers?.dispose(), [piers]);
   // groupOrder 1: sau băng / công trình / món (che phần lớn mặt đất), trước biển
   return (
     <group renderOrder={1}>
       {terrain.length ? terrain.map((c) => <mesh key={c.key} geometry={c.geo!} material={mat} castShadow receiveShadow />) : <mesh geometry={landGeo} material={mat} receiveShadow />}
+      {piers && <mesh geometry={piers} material={decoMat} castShadow receiveShadow name="perf:pier" />}
       <mesh geometry={shore} material={shoreMat} receiveShadow />
       <mesh geometry={grass} material={grassMat} frustumCulled={false} />
       <mesh geometry={deco} material={decoMat} castShadow receiveShadow />
@@ -866,20 +879,22 @@ function BuildCursor() {
     if (!a || !r || !fm || !sq.current || !sel.current || !tap.current) return;
     let na = 0;
     let nr = 0;
-    const ring = (x: number, y: number, ok: boolean, col?: string) => {
+    const ring = (x: number, y: number, ok: boolean, col?: string, k = 1) => {
       if (nr >= 8) return;
-      tmpM.makeTranslation(wx(x + 0.5), cellElev(x, y) + 0.06 + 0.02 * Math.sin(st.clock.elapsedTime * 6), wz(y + 0.5));
+      tmpM.makeTranslation(wx(x + 0.5), surfElev(x, y) + 0.06 + 0.02 * Math.sin(st.clock.elapsedTime * 6), wz(y + 0.5));
+      if (k !== 1) tmpM.scale(tmpV3.set(k, k, k));
       r.setMatrixAt(nr, tmpM);
       r.setColorAt(nr, tmpCol.set(col ?? (ok ? "#7dffb2" : "#ff7a7a")));
       nr++;
     };
     // ô mà gợi ý nói tới: vòng vàng nhấp nháy (gợi ý không in toạ độ lưới — chơi thử D · bug 7)
     const hat = s.hint ? s.hintText?.at : undefined;
-    if (hat && Math.sin(st.clock.elapsedTime * 5) > -0.6) ring(hat.x, hat.y, true, "#ffd27a");
+    // chơi thử mù đợt 4: ở khung Toàn cảnh (ô ~17 px) vòng cỡ thường gần như không thấy → vòng gợi ý to + dày hơn, nhịp phồng chậm
+    if (hat && Math.sin(st.clock.elapsedTime * 5) > -0.6) ring(hat.x, hat.y, true, "#ffd27a", 1.45 + 0.12 * Math.sin(st.clock.elapsedTime * 3));
     const arrow = (x: number, y: number, dir: number, ok: boolean, col?: string, lift = 0) => {
       if (na >= 128) return;
       tmpQ.setFromAxisAngle(Y, yawOf(dir));
-      tmpP.set(wx(x + 0.5), cellElev(x, y) + lift, wz(y + 0.5));
+      tmpP.set(wx(x + 0.5), surfElev(x, y) + lift, wz(y + 0.5));
       tmpM.compose(tmpP, tmpQ, tmpS);
       a.setMatrixAt(na, tmpM);
       a.setColorAt(na, tmpCol.set(col ?? (ok ? "#8dffb9" : "#ff6b6b")));
@@ -966,6 +981,14 @@ function BuildCursor() {
       <mesh ref={tap} geometry={ringGeo} material={ringMat} />
     </group>
   );
+}
+
+/**
+ * mặt nhìn thấy của ô: ô nước có đáy thấp hơn mặt biển (đáy 0 → −0,65) thì vòng / mũi tên nổi trên MẶT BIỂN (chơi thử mù đợt 4: vòng
+ * vàng của gợi ý đường thuỷ và mũi tên bóng ma khi kéo luồng nằm dưới mặt nước — không thấy)
+ */
+function surfElev(x: number, y: number) {
+  return Math.max(cellElev(x, y), SEA_Y);
 }
 
 // ───────────── nhãn trong thế giới ─────────────

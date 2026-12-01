@@ -18,6 +18,8 @@ import { CHEV, IDLE_HOLD, bargeTroubles, laneChevron, type WaterFrame } from "@/
 import { sinkLabel } from "@/components/world/factory/sinkLabel";
 import { PREDICT_KEY, readPredicts, restoredPredict, writePredict } from "@/components/world/factory/predictMemo";
 import type { Command } from "@/lib/world/factory/sim";
+import { pierGeo, planKerbs, planPiers, type DressSrc } from "@/components/world/factory/dressPlan";
+import { islandOf } from "@/components/world/factory/factoryLook";
 
 const root = path.resolve(__dirname, "../..");
 const L23 = LEVEL2_BY_ID["onelane"] as Level2;
@@ -121,6 +123,39 @@ test("F19: bố cục sai thường gặp ở màn 22–24 — mỗi nguyên nh�
     }
 });
 
+test("F19 (chơi lại đợt 4, chạm 844×390): vòng một chiều hở ở góc — chỉ đúng ô CỤT, không chỉ chung chung", () => {
+  // bố cục chạm thật (giải mã bản tự lưu): cột 6 xuống, hàng 0 chạy tây, hàng 7 chạy đông, cột 23 lên tới hàng 3 rồi ô (23, 2) lỡ quay đông
+  const one = (x: number, y: number, dir: 0 | 1 | 2 | 3) => place(x, y, KIND.LANE, dir, 1);
+  const lay: Command[] = [
+    ...quay,
+    ...Array.from({ length: 7 }, (_, y) => one(6, y, 1)),
+    ...Array.from({ length: 17 }, (_, i) => one(7 + i, 0, 2)),
+    ...Array.from({ length: 16 }, (_, i) => one(7 + i, 7, 0)),
+    dock(23, 7, 0, 1),
+    one(23, 2, 0),
+    ...[3, 4, 5, 6].map((y) => one(23, y, 3)),
+    barge(8, 8),
+    barge(10, 8),
+    barge(20, 8),
+  ];
+  const ctx = grade(L23, lay);
+  assert.equal(ctx.g.sinks[0].minPerMin, 0);
+  const h = L23.hintOf!(ctx)! as { vi: string; at: { x: number; y: number } };
+  assert.deepEqual(h.at, { x: 23, y: 2 }, "vòng vàng ở ô cụt");
+  assert.match(h.vi, /CỤT ở ô vòng vàng/);
+  // sửa đúng chỗ (nối (23, 2) lên (23, 1) rồi sang hàng 0) → đạt
+  const fixed = lay.map((c) => (c.k === "place" && c.x === 23 && c.y === 2 ? one(23, 2, 3) : c)).concat([one(23, 1, 3), one(23, 0, 2)]);
+  const ok = grade(L23, fixed);
+  assert.ok(L23.judge(ok).pass, `sau khi nối góc: ${ok.g.sinks[0].minPerMin}/phút`);
+  assert.equal(L23.hintOf!(ok), null);
+});
+
+test("Hoàn tác công trình đường thuỷ: gương lưới nhận ô NƯỚC cho luồng / bến / sà lan (trước ↶ bỏ qua, gỡ nhầm băng đặt trước)", () => {
+  const src = readFileSync(path.join(root, "components/world/factory/factoryState.ts"), "utf8");
+  assert.match(src, /!live\.land\[c\] && !\(isRs4Kind\(cmd\.kind\)/);
+  assert.match(src, /Bến bốc này không sát kho đệm nào/, "đặt bến lệch kho: báo ngay lúc đặt");
+});
+
 test("F19: kẹt — tên sà lan theo ô nhà (cảnh và thẻ cùng tên), ô giữa vòng là chiếc đang chở hàng", () => {
   const lay = [...quay, ...laneRoute([[7, 7], [22, 7]]), dock(23, 7, 0, 1), barge(8, 8), barge(22, 8)];
   const s = buildSim(L23);
@@ -201,4 +236,34 @@ test("F27: câu dự đoán đã trả lời được nhớ theo màn qua lần 
   const src = readFileSync(path.join(root, "components/world/factory/factoryState.ts"), "utf8");
   assert.match(src, /predictOpen: !!spec\?\.predict && !pred/);
   assert.match(src, /writePredict\(lsOrNull\(\), useFactory\.getState\(\)\.level, id\)/);
+});
+
+test("Cầu tàu màn 13: ô đất chìa ra nước một ô bề ngang = cầu gỗ KÍN ĐÚNG ô lưới, không gờ thép; mũi đất dài (màn 22) vẫn là đất", () => {
+  const srcOf = (id: string): DressSrc => {
+    const spec = LEVEL2_BY_ID[id];
+    const sim = buildSim(spec);
+    return { W: spec.W, H: spec.H, land: sim.land, height: sim.height, tflags: sim.tflags, ramp: sim.ramp, ents: [], island: islandOf(spec), level: id };
+  };
+  const s13 = srcOf("tidetank");
+  const piers = planPiers(s13);
+  assert.deepEqual(
+    piers.map((p) => [p.x, p.y, p.ew]),
+    [
+      [1, 1, true],
+      [2, 1, true],
+      [2, 8, true],
+    ],
+  );
+  const pierCells = new Set(piers.map((p) => p.y * s13.W + p.x));
+  assert.ok(!planKerbs(s13).some((k) => pierCells.has(k.cy * s13.W + k.cx)), "không gờ thép sân trên ô cầu");
+  // sàn gỗ nằm trong đúng ô (2, 8): x ∈ [2 − W/2, 3 − W/2], z ∈ [8 − H/2, 9 − H/2] (cọc / dầm mép được phép sát mép)
+  const g = pierGeo(piers.filter((p) => p.x === 2 && p.y === 8), s13.W, s13.H)!;
+  g.computeBoundingBox();
+  const b = g.boundingBox!;
+  const x0 = 2 - s13.W / 2;
+  const z0 = 8 - s13.H / 2;
+  assert.ok(b.min.x >= x0 - 1e-6 && b.max.x <= x0 + 1 + 1e-6, `x ${b.min.x}..${b.max.x}`);
+  assert.ok(b.min.z >= z0 - 1e-6 && b.max.z <= z0 + 1 + 1e-6, `z ${b.min.z}..${b.max.z}`);
+  assert.ok(b.max.x - b.min.x > 0.99 && b.max.z - b.min.z > 0.99, "sàn phủ trọn bề ngang ô (trước: thanh mảnh)");
+  assert.equal(planPiers(srcOf("bargeclock")).length, 0, "mũi đất 9 ô của màn 22 không thành cầu gỗ");
 });

@@ -22,7 +22,7 @@ export type WaterIssue =
   /** không ô luồng nào đi VÀO được bến (`side` = có luồng một chiều chạy ngang qua bến) */
   | { k: "hang"; x: number; y: number; role: Role; side: boolean }
   /** từ ô (x, y) (sà lan / bến bốc / bến dỡ) không có đường tới bến vai `role` */
-  | { k: "noroute"; x: number; y: number; role: Role; from: "barge" | "load" | "unload"; name?: string };
+  | { k: "noroute"; x: number; y: number; role: Role; from: "barge" | "load" | "unload"; name?: string; dead?: { x: number; y: number } };
 
 export interface JamBarge {
   name: string;
@@ -52,12 +52,12 @@ export function stepOn(m: DMap, x: number, y: number, d: number): [number, numbe
   return [nx, ny];
 }
 
-/** mọi ô luồng tới được từ (x, y) (khoá y·W + x) */
+/** mọi ô luồng tới được từ (x, y) (khoá y·W + x), theo thứ tự loang (gần trước) */
 export function reachFrom(m: DMap, x: number, y: number): Set<number> {
   const seen = new Set<number>([y * m.W + x]);
   const st: [number, number][] = [[x, y]];
-  while (st.length) {
-    const [cx, cy] = st.pop()!;
+  for (let h = 0; h < st.length; h++) {
+    const [cx, cy] = st[h];
     for (let d = 0; d < 4; d++) {
       const n = stepOn(m, cx, cy, d);
       if (!n) continue;
@@ -68,6 +68,20 @@ export function reachFrom(m: DMap, x: number, y: number): Set<number> {
     }
   }
   return seen;
+}
+
+/**
+ * ô CỤT gần nhất trong vùng tới được: luồng một chiều mà mũi tên chỉ ra chỗ không đi tiếp được (không có luồng, hoặc luồng một chiều
+ * ngược đầu) — chỗ mạng luồng đứt thật (chơi thử đợt 4: vòng một chiều hở ở góc, sà lan đi tới góc là hết đường)
+ */
+export function deadEnd(m: DMap, reach: Set<number>): { x: number; y: number } | null {
+  for (const c of reach) {
+    const x = c % m.W;
+    const y = (c / m.W) | 0;
+    const e = m.at(x, y);
+    if (e && e.kind === KIND.LANE && e.p0 === 1 && !stepOn(m, x, y, e.dir)) return { x, y };
+  }
+  return null;
 }
 
 /** bến quay vào đúng thứ trên bờ: bốc ← kho; dỡ → bến nhận / kho / máy */
@@ -112,6 +126,10 @@ export function waterIssue(m: DMap, ents: Iterable<DEnt>): WaterIssue | null {
   for (const role of [0, 1] as Role[]) if (!docks.some((d) => d.p0 === role)) return { k: "nodock", role };
   for (const d of docks) if (!dockFacesOk(m, d)) return { k: "face", x: d.x, y: d.y, role: d.p0 as Role };
   const names = bargeNames(barges.map((b) => b.y * m.W + b.x));
+  const dead = (r: Set<number>) => {
+    const d = deadEnd(m, r);
+    return d ? { dead: d } : {};
+  };
   const has = (r: Set<number>, role: Role) => docks.filter((d) => d.p0 === role && r.has(d.y * m.W + d.x));
   const hung = (role: Role) => {
     for (const d of docks) {
@@ -124,23 +142,30 @@ export function waterIssue(m: DMap, ents: Iterable<DEnt>): WaterIssue | null {
   // 1. sà lan → bến bốc
   const loads = new Map<number, DEnt>();
   let stray: DEnt | null = null;
+  let strayReach: Set<number> | null = null;
   for (const b of barges) {
-    const got = has(reachFrom(m, b.x, b.y), 0);
-    if (!got.length) stray ??= b;
+    const r = reachFrom(m, b.x, b.y);
+    const got = has(r, 0);
+    if (!got.length && !stray) [stray, strayReach] = [b, r];
     for (const d of got) loads.set(d.y * m.W + d.x, d);
   }
-  if (!loads.size) return hung(0) ?? { k: "noroute", x: stray!.x, y: stray!.y, role: 0, from: "barge", name: names.get(stray!.y * m.W + stray!.x) };
+  if (!loads.size) return hung(0) ?? { k: "noroute", x: stray!.x, y: stray!.y, role: 0, from: "barge", name: names.get(stray!.y * m.W + stray!.x), ...dead(strayReach!) };
   // 2. bến bốc → bến dỡ
   const unloads = new Map<number, DEnt>();
   let dry: DEnt | null = null;
+  let dryReach: Set<number> | null = null;
   for (const l of loads.values()) {
-    const got = has(reachFrom(m, l.x, l.y), 1);
-    if (!got.length) dry ??= l;
+    const r = reachFrom(m, l.x, l.y);
+    const got = has(r, 1);
+    if (!got.length && !dry) [dry, dryReach] = [l, r];
     for (const d of got) unloads.set(d.y * m.W + d.x, d);
   }
-  if (!unloads.size) return hung(1) ?? { k: "noroute", x: dry!.x, y: dry!.y, role: 1, from: "load" };
+  if (!unloads.size) return hung(1) ?? { k: "noroute", x: dry!.x, y: dry!.y, role: 1, from: "load", ...dead(dryReach!) };
   // 3. bến dỡ → về bến bốc (một chiều không khép vòng: chỉ một chuyến)
-  for (const u of unloads.values()) if (!has(reachFrom(m, u.x, u.y), 0).length) return { k: "noroute", x: u.x, y: u.y, role: 0, from: "unload" };
+  for (const u of unloads.values()) {
+    const r = reachFrom(m, u.x, u.y);
+    if (!has(r, 0).length) return { k: "noroute", x: u.x, y: u.y, role: 0, from: "unload", ...dead(r) };
+  }
   return null;
 }
 
@@ -249,6 +274,14 @@ export function issueText(i: WaterIssue): WaterHint {
         at: { x: i.x, y: i.y },
       };
     case "noroute":
+      if (i.dead)
+        return {
+          ...L(
+            `${i.from === "barge" ? `Sà lan ${i.name ?? ""}`.trim() : i.from === "load" ? "Sà lan rời bến bốc" : "Sà lan rời bến dỡ"} không có đường tới ${dock(i.role).vi}: luồng một chiều CỤT ở ô vòng vàng (mũi tên chỉ ra chỗ không có luồng đi tiếp, hoặc đâm vào luồng ngược chiều), đi tới đó là hết đường. Nối tiếp luồng ở đó hoặc xoay ô đó cho vòng khép kín về ${dock(i.role).vi}.`,
+            `${i.from === "barge" ? `Barge ${i.name ?? ""}`.trim() : i.from === "load" ? "A barge leaving the loading dock" : "A barge leaving the unloading dock"} has no route to the ${dock(i.role).en}: a one-way lane DEAD-ENDS at the amber ring (its arrow points where no lane continues, or into an opposing lane). Extend the lane there, or rotate that tile so the loop closes back to the ${dock(i.role).en}.`,
+          ),
+          at: i.dead,
+        };
       return {
         ...(i.from === "barge"
           ? L(

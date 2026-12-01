@@ -215,18 +215,18 @@ Nhà máy bản en 844×390 đủ 55 trạng thái: 0 / 0.
 | F13 | 4 → 5 | Đặt 3 tay gắp đúng hướng ngay | Bài "Tay gắp" xong | Bước "Bấm Xoay (R)" treo suốt màn 4, theo sang màn 5, che bài "Tay lọc" | khó chịu | **Đã sửa.** Đặt thêm tay cũng tính xong; sang màn khác thì bài bắt đầu lại theo màn mới |
 | F14 | 4, 5, 8, 9 (máy tính) | Mở tab "Tiếp" của thẻ kết quả | Tab và ✕ tách nhau | Hàng tiêu đề dài hơn 440 px, tab "Tiếp" nằm dưới ✕ (đè 21 px). Đệm phải 54 px của tiêu đề bị preflight ép về 0 | khó chịu | **Đã sửa.** Hàng tab xuống dòng, đệm phải `!important`. Script dò thêm kiểu lỗi "hai nút cùng lớp đè nhau" (trước không bắt được) |
 | F15 | 5 → 8 | Bấm "‹" cạnh thẻ màn để về chọn màn | Mở bản đồ màn | Rời nhà máy về Quảng trường, tải lại ~30 s. Thẻ màn không có dấu gì cho biết chạm vào để chọn màn | khó chịu | **Đã sửa.** Nút rời dùng biểu tượng cửa ra; thẻ màn có dấu ▾ (xoay khi mở) |
-| F16 | 13 | Đọc đề "lạch sâu Tây Bắc / cầu tàu giữa / bãi cạn" rồi tìm chỗ đặt bơm | Cảnh chỉ chỗ hút được nước | Không có dấu gì. Chạm vào cầu tàu (mô hình mảnh, lệch nửa ô) báo "Không xây trên nước" 3 lần | khó chịu | **Đã sửa một phần.** Bài Lưu chất chỉ vào các ô đất trống sát nước. **Chưa:** chưa phân biệt sâu / cạn; cầu tàu mỏng lệch ô (mô hình cảnh, ngoài phạm vi) |
+| F16 | 13 | Đọc đề "lạch sâu Tây Bắc / cầu tàu giữa / bãi cạn" rồi tìm chỗ đặt bơm | Cảnh chỉ chỗ hút được nước | Không có dấu gì. Chạm vào cầu tàu (mô hình mảnh, lệch nửa ô) báo "Không xây trên nước" 3 lần | khó chịu | **Đã sửa (đợt 4).** Đợt 3: bài Lưu chất chỉ ô đất trống sát nước. Đợt 4: ô đất chìa ra nước một ô bề ngang (cầu tàu) phủ sàn gỗ kín đúng ô lưới + cọc, bỏ gờ thép sân (`dressPlan.planPiers` / `pierGeo`), ảnh `f4-m-51/52-l13-pier`. **Chưa:** chưa phân biệt sâu / cạn bằng hình |
 | F17 | 23 | Đặt Bến bốc rồi đọc thẻ | Biết bến đang quay về đâu | Thẻ không nói hướng; mặc định quay ra nước. Lời bài "Xoay bến về phía kho" không đủ | khó chịu | **Đã sửa.** Thẻ bến: "Quay về bờ ← — kho / bến nhận phải ở ô phía đó"; thẻ luồng một chiều: "Chạy →" |
-| F18 | 23 | Nhìn luồng một chiều vừa kéo | Thấy chiều chạy | Chevron "‹ ‹ ‹" trên luồng kéo từ tây sang đông; không rõ chevron chỉ chiều chạy hay ngược lại | khó chịu | **Chưa** (vẽ cảnh). Thẻ luồng giờ ghi chiều chạy (F17) |
-| F19 | 23 | Chấm (bến quay về kho, 2 sà lan, vòng một chiều) | Có kiện tới chợ, hoặc lý do rõ | 0 kiện/phút. Lời giải thích chỉ nói "đầu ra cách nguồn 5 ô đâm vào vách bậc không dốc"; sà lan đứng yên, không báo vì sao | **chặn** (với người mới) | **Chưa.** Cần agent B4 xem chẩn đoán đường thuỷ. Tôi chưa tìm ra bố cục đạt |
+| F18 | 23 | Nhìn luồng một chiều vừa kéo | Thấy chiều chạy | Chevron "‹ ‹ ‹" trên luồng kéo từ tây sang đông; không rõ chevron chỉ chiều chạy hay ngược lại | khó chịu | **Đã sửa (đợt 4).** Shader mặt luồng vẽ đỉnh chữ V ở phía SAU (luồng chạy đông hiện "‹ ‹ ‹") → mũi ">" dày, đỉnh phía trước, một mũi mỗi ô (`factoryBargeRig.CHEV` / `laneChevron`, có test). Ảnh `f4-m-11-lane`, `f4-m-35-loop` |
+| F19 | 23 | Chấm (bến quay về kho, 2 sà lan, vòng một chiều) | Có kiện tới chợ, hoặc lý do rõ | 0 kiện/phút. Lời giải thích chỉ nói "đầu ra cách nguồn 5 ô đâm vào vách bậc không dốc"; sà lan đứng yên, không báo vì sao | **chặn** (với người mới) | **Đã sửa (đợt 4).** Không phải lỗi lõi: bố cục người chơi (tái hiện từ ảnh) để bến bốc / bến dỡ TREO cạnh vòng một chiều — không ô luồng nào chạy VÀO bến → sà lan IDLE, không tìm được bến (luật đúng, fixture vàng không đổi). Gợi ý cũ "đầu ra đâm vách bậc" là chẩn đoán SAI (kho xuất về ô bến). Đã: `waterDiag.ts` chẩn đoán trên bố cục chạy lạnh cho thẻ kết quả + thẻ "Vì sao" màn 22–24; vòng vàng đúng ô; nhãn trong cảnh "Sà lan A · không có đường tới bến bốc" / "· kẹt" + vòng hổ phách / đỏ; thẻ bến / sà lan báo lỗi; đặt bến lệch kho báo ngay. Chơi lại bằng chạm 844×390: ★1 (60/phút) — xem mục Đợt 4 |
 | F20 | 13 | Cầm Ống, chạm–chạm | Chữ nói "ống" | "Chạm ô cuối để nối **băng**" | nhỏ | **Đã sửa.** "nối ống" / "vạch luồng" theo công cụ |
-| F21 | 13, 19, 23 (điện thoại) | Chạm "Toàn cảnh" rồi chọn công cụ | Máy quay giữ khung | Chọn công cụ / mở bánh xe là máy quay tự phóng to lại | khó chịu | **Chưa** (máy quay thuộc cảnh, ngoài phạm vi; đã có trong danh sách "máy quay tự nhảy khung") |
+| F21 | 13, 19, 23 (điện thoại) | Chạm "Toàn cảnh" rồi chọn công cụ | Máy quay giữ khung | Chọn công cụ / mở bánh xe là máy quay tự phóng to lại | khó chịu | **Đã sửa (đợt 4).** "Toàn cảnh" giữ tới khi người chơi tự chụm / cuộn (hoặc sang màn); đổi công cụ / mở bánh xe không phóng lại. Chưa bấm Toàn cảnh thì vẫn kẹp ô ≥ 32 px khi cầm công cụ (độ chính xác chạm) |
 | F22 | 13 (điện thoại) | Nhìn nút CHẤM sau khi sửa preflight | "CHẤM" | "CHAM": line-height 1 làm mất dấu chữ HOA (lỗi do chính đợt này) | khó chịu | **Đã sửa** trước khi commit: line-height 1,25 |
 | F23 | 22–24 (máy tính) | Đọc hotbar | "Luồng 1 chiều" | "Luồng …" (cắt 1 dòng) | nhỏ | **Đã sửa.** Tên hotbar xuống 2 dòng theo từ trên máy tính / dọc |
 | F24 | 19 | Đọc đề | Biết mức đạt | Đề "Làng cần 3 600 L/phút", nhưng mạch chỉ bù 1 200 → tưởng không thể đạt. Hàm chấm cần ≥ 1 000 | khó chịu | **Đã sửa** (chỉ chữ): "Làng muốn 3 600 L/phút, nhưng giao trung bình ≥ 1 000 L/phút là đạt" |
 | F25 | 7 | Thẻ kết quả khi chưa có hàng tới | Số đo hoặc "—" | "chờ nhiều nhất **?** kiện" | nhỏ | **Đã sửa:** "—" |
-| F26 | 19 | Đọc nhãn bến khi nước tới | Cùng đơn vị với đề (L/phút) | Nhãn "Bến A · 36/ph" trong khi đề ghi 3 600 L/phút | nhỏ | **Chưa** (nhãn cảnh, ngoài phạm vi) |
-| F27 | 9, 23 | Tải lại trang giữa màn | Giữ câu dự đoán đã trả lời | Thẻ dự đoán hỏi lại; thẻ kết quả ghi "Chưa dự đoán (bàn thử: 0)" | nhỏ | **Chưa** (trạng thái lõi `factoryState`) |
+| F26 | 19 | Đọc nhãn bến khi nước tới | Cùng đơn vị với đề (L/phút) | Nhãn "Bến A · 36/ph" trong khi đề ghi 3 600 L/phút | nhỏ | **Đã sửa (đợt 4).** Nhãn bến theo loại hàng: nước "3.600 L/ph · 54.000 L", kiện "36 kiện/ph" (gọn: "/ph"); lưu chất không bị kẹp theo tốc độ nguồn kiện (`sinkLabel.ts`, `host.ts`) |
+| F27 | 9, 23 | Tải lại trang giữa màn | Giữ câu dự đoán đã trả lời | Thẻ dự đoán hỏi lại; thẻ kết quả ghi "Chưa dự đoán (bàn thử: 0)" | nhỏ | **Đã sửa (đợt 4).** Dự đoán đã trả lời lưu theo màn (`predictMemo.ts`, localStorage), khôi phục khi vào lại màn (hoặc lấy dự đoán đầu đã ghi trong tiến độ); ảnh `f4-m-25-reload` |
 | F28 | 5 | Kéo băng trước khi đặt tay lọc | Bến A nhận kiện | Cát đứng đầu băng chặn bến A ("0/ph"); nhãn bến không nói "món sai loại ở cửa bến". Chấm chạy lạnh nên vẫn đạt; sau khi chấm có toast "cảnh đang chạy còn hàng tắc cũ — bấm Chạy lại (T)" | nhỏ | **Chưa** (nhãn bến thuộc cảnh) |
 | F29 | 5 (máy tính) | Bấm lại ô "Băng" đang chọn | Vẫn cầm Băng | Về "Xem"; nét kéo sau đó thành xoay máy quay | nhỏ | **Chưa** (hành vi bật / tắt có chủ ý) |
 | F30 | 4 | Bài "Bộ chia" khi chưa có băng | Chỉ chỗ đặt | "Đặt lên ô băng" khi chưa có ô băng nào | nhỏ | **Chưa** (mũi tên hiện ngay khi có băng) |
@@ -274,12 +274,43 @@ Nhà máy bản en 844×390 đủ 55 trạng thái: 0 / 0.
 - Ảnh script dò: `shots/f3-audit-{vi,en}-{667x375,844x390}-{lane-q,res8,wheel}`, `shots/f3-audit-en-{1366x768,1920x1080,390x844}-{res8,wheel}`.
 
 **Còn mở / chưa kiểm (đợt 3):**
-- Màn 23 chưa đạt (F19), màn 24 chưa chơi trọn. Màn 6, 11, 12, 14–18, 20, 21 chưa chơi.
+- Màn 23 chưa đạt (F19 — đợt 4: đã đạt ★1 bằng chạm), màn 24 chưa chơi trọn. Màn 6, 11, 12, 14–18, 20, 21 chưa chơi.
 - Bản en: chỉ chạy script dò, chưa chơi tay màn 4–24.
 - Điện thoại thật; tay cầm trên các màn mới; âm thanh.
 - Gợi ý nhãn 3 tab ở hàng cuối khe: mới kiểm bằng test thuần và script dò, chưa chụp đúng lúc 3 tab cùng gợi ý lần đầu.
 - Không đổi luật lõi, fixture vàng, GLB, cảnh / ánh sáng / âm thanh. Chữ trong `levels2/3.ts` chỉ đổi lời, không đổi số. Không có asset mới.
 - `factoryState.ts` (F12) nằm ngoài danh sách file được sửa của đợt. Đã sửa vì lỗi chặn: tách phần thuần sang `pairMirror.ts`, không đổi hành vi khác.
+
+## Đợt 4 — sửa các mục còn mở của đợt 3 (1/12/2026)
+
+**F19 — vì sao màn 23 chấm 0.** Tái hiện đúng bố cục người chơi (ảnh `f3-d-58/59/78`: vòng một chiều hàng 7 → cột 22 → hàng 1 → cột 7, bến bốc (6, 7) và bến dỡ (23, 7) nằm CẠNH vòng) trên lõi: 0 kiện/phút, hai sà lan ở trạng thái IDLE, không kẹt. Nguyên nhân thật: không ô luồng nào chạy VÀO bến (luồng một chiều cạnh bến chỉ chạy ngang qua) → sà lan không tìm được bến. Đây là **luật đúng** (bến là một ô của tuyến), không sửa lõi, fixture vàng giữ nguyên. Lời gợi ý cũ "đầu ra đâm vào vách bậc không dốc" là **chẩn đoán sai**: kho xuất về ô bến (nước, thấp hơn bờ), trong khi bến tự lấy hàng khỏi kho.
+
+Đã làm:
+- `lib/world/factory/waterDiag.ts` (thuần): chẩn đoán trên bố cục chạy lạnh, theo thứ tự thiếu sà lan / bến → bến không quay vào kho / chợ → không luồng vào bến → sà lan / bến bốc / bến dỡ không có đường (chỉ đúng ô luồng một chiều CỤT nếu có) → KẸT (vòng chờ của lõi: tên sà lan theo ô nhà + chỗ "ở bến bốc / ngay trước bến / trong eo hẹp / cách bến N ô").
+- Màn 22–24: `hintOf` + câu "Vì sao" dùng chẩn đoán này; màn 23 thôi nói "vòng đỏ" khi không kẹt (một sà lan: nói về sức chở ~31/phút).
+- Trong cảnh: nhãn "Sà lan A · không có đường tới bến bốc" / "Sà lan A · kẹt — chờ nhau" + vòng hổ phách (không đường, sau 1,5 s) / đỏ (kẹt); vòng vàng gợi ý to hơn và nổi trên mặt biển (trước nằm dưới mặt nước ở ô nước — không thấy).
+- Thẻ bến: "Không thấy kho" / "Không thấy chợ" / "Không luồng vào"; thẻ sà lan có tên + "Không có đường". Đặt bến không sát kho / chợ → báo ngay lúc đặt.
+- `diag.ts`: kho có bến bốc quay vào thì không báo "đầu ra cụt".
+- Lỗi phụ tìm thấy khi chơi lại: ↶ không hoàn tác được công trình trên ô nước (gương lưới bỏ qua ô không phải đất) → bấm ↶ lại gỡ băng / kho đặt trước đó. Đã sửa.
+
+**Chơi lại màn 23 bằng chạm giả lập 844×390** (không gọi hàm game; JS chỉ để đo / đọc bản tự lưu):
+1. Dựng sai do chạm lệch một hàng (ô nước sát bờ cao): bến bốc nằm cạnh luồng. Thẻ bến dỡ báo "Không thấy chợ"; chấm → "Bến bốc (vòng vàng) không quay vào kho đệm nào…" (`f4-m-16`, `f4-m-20-l23-res1`). Sà lan gắn nhãn "không có đường tới bến bốc" + vòng hổ phách (`f4-m-19-barges`).
+2. Dựng lại vòng một chiều qua lối Bắc, bến nằm trên vòng; góc Đông Bắc lỡ quay ra bờ → chấm: "luồng một chiều CỤT ở ô vòng vàng" (`f4-m-37-res2`), vòng vàng đúng ô góc (`f4-m-40-deadend-ring`).
+3. Gỡ ô cụt, kéo lại lên → 3 sà lan chạy vòng (`f4-m-42-running`) → **Đạt ★1, 60 kiện/phút** (`f4-m-43-l23-pass`).
+
+**F18:** mũi tên luồng đổi thành ">" dày, đỉnh phía trước, một mũi mỗi ô (`f4-m-11-lane`, `f4-m-35-loop`). **F21:** đổi công cụ giữ "Toàn cảnh" (`f4-m-06-f21-tool`). **F26:** nhãn bến theo loại hàng ("3.600 L/ph", "36 kiện/ph"). **F27:** tải lại trang không hỏi lại dự đoán (`f4-m-25-reload`). **Cầu tàu màn 13:** sàn gỗ kín đúng ô + cọc, không gờ thép (`f4-m-51-l13-pier-zoom`, `f4-m-52-l13-pier-over`). Cùng luật áp cho 4 chỗ neo một ô giữa kênh của màn 12 (đúng là cầu tàu theo đề); mũi đất dài > 3 ô (màn 22) giữ là đất. Test gờ mép sân (`factoryA1b`) đếm trừ ô cầu tàu.
+
+**Màn 22 / 24 với bố cục sai thường gặp** (test `qaBlindFix4`): chưa có sà lan, sà lan đặt ở vũng nước tách luồng, bến dỡ quay ra biển (24), hai sà lan một làn (kẹt ở bến), đèn hướng đúng nhưng không tách làn (vẫn kẹt), không có kho, luồng một chiều không khép vòng, luồng một chiều chạy ngang bến — mỗi ca một lời đúng nguyên nhân; 9 lời giải tham chiếu của màn 22–24 không bị báo nhầm.
+
+**Kiểm (đợt 4):**
+- tsc 0; eslint sạch các file sửa; `tests/world/{factory*, qaBlind*}` đạt hết (thêm `qaBlindFix4`, 12 test); `gen-realtime --check` khớp (đã sinh lại `realtime/factory.mjs`).
+- `ui-overflow-audit` 13 trạng thái liên quan (l13, l19, l22, dock, water, barge-hint, l23, signal, l24, barge, res8, wheel, lane-q) × 5 khổ: vi 0 tràn / 0 chồng ở cả 5 khổ; en 0 / 0 ở 4 khổ, 390×844 lần đầu báo 2 "clip-x" (nhãn "Dock A · waiting for the first item…" ở l22 / dock), chạy lại riêng và theo chuỗi l13 → l19 → l22 → dock đều 0 — nghi đo lúc máy quay đang chuyển, chưa tìm ra nguyên nhân chắc chắn.
+
+**Còn mở / chưa kiểm (đợt 4):**
+- Ô nước sát bờ cao dễ chạm lệch một hàng trên điện thoại (thị sai giữa mặt đất và mặt biển). Đã có báo ngay khi đặt bến lệch + chẩn đoán, chưa sửa cách chọn ô.
+- Gợi ý (vòng vàng) có thể nằm dưới thẻ mục tiêu mở rộng ở điện thoại ngang; máy quay không tự đưa vòng vào khung.
+- Chưa chơi tay màn 22 / 24 trên trình duyệt (chỉ test lõi + script dò). Bản en chưa chơi tay. Điện thoại thật, âm thanh chưa kiểm.
+- Không asset mới, không đổi luật lõi / fixture vàng.
 
 ## Chạy tốt
 
