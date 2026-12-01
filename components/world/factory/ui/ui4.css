@@ -121,6 +121,8 @@
   .w-fc .w-fc__card--info[data-lane].is-more .w-fc__detail.is-tog::after { transform: rotate(180deg); }
   .w-fc .w-fc__card--info[data-lane].is-more > :not(h3, .w-fc__detail) { display: none; }
   .w-fc .w-fc__card--info[data-lane] :is(.w-fc__faces, .w-fc__diag) { font-size: 11.5px !important; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+  /* dòng chẩn đoán "vì sao tắc" là thông tin chính của thẻ → 2 dòng (chơi thử bản en · đợt sửa 2: 1 dòng cắt mất nửa lý do) */
+  .w-fc .w-fc__card--info[data-lane] .w-fc__diag { -webkit-line-clamp: 2; }
   .w-fc .w-fc__card--info[data-lane] .w-fc__idle small { display: none; }
   /* nhóm nút (chế độ / ngưỡng / mở hộp kính / Xoay · Gỡ) cùng chia một hàng, xuống hàng khi chật */
   .w-fc .w-fc__card--info[data-lane] > :is(.w-fc__cfg, .w-fc__cardacts, .w-sci__open) { flex: 1 1 auto; }

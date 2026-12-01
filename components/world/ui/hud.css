@@ -793,7 +793,9 @@
 /* --tb: chiều cao thanh nút trên (cảm ứng ≥ 44 px) → UI riêng của khu đặt NGAY DƯỚI thanh nút, không đè */
 .w-root { --tb: calc(var(--u) * 42px); --top0: max(10px, env(safe-area-inset-top)); }
 @media (pointer: coarse) { .w-root { --tb: max(44px, calc(var(--u) * 42px)); } }
-.w-topleft { position: absolute; left: var(--pl); top: var(--pt); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 6px); max-width: calc(50% - var(--pl)); }
+/* nhãn "N" của bản đồ nhỏ nhô 7 px trên mép bản đồ → máy có tai thỏ (safe-area-inset-top > 0) hạ cụm 8 px cho chữ N khỏi lấn vào vùng tai
+   thỏ (chơi thử mù · đợt sửa 2); máy không tai thỏ: max(10px, 0 + 8px) = 10px như cũ */
+.w-topleft { position: absolute; left: var(--pl); top: max(var(--pt), calc(env(safe-area-inset-top) + 8px)); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--u) * 6px); max-width: calc(50% - var(--pl)); }
 .w-topbar { position: absolute; right: var(--pr); top: var(--pt); display: flex; align-items: center; gap: calc(var(--u) * 8px); }
 .w-topbar__more {
   position: absolute; right: 0; top: calc(100% + 8px); z-index: 2; display: grid; grid-template-columns: auto; gap: 8px;

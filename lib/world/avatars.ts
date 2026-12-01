@@ -73,6 +73,39 @@ export const AVATARS: AvatarDef[] = [
   { id: "cute-girl", name: "Sương", file: "avatars/cute-girl.vrm", color: "#7ab8ff", tagline: "Hướng dẫn viên sảnh", npcOnly: true },
 ];
 
+/**
+ * Bản tiếng Anh: dòng giới thiệu + tên MANG NGHĨA ("Lữ Khách" → "Traveler"); tên riêng (Kỳ, Sa Vi…) giữ nguyên.
+ * Chơi thử bản en (đợt sửa 2): thanh máu ghi "Lữ Khách", màn chọn nhân vật hiện dòng giới thiệu tiếng Việt.
+ */
+const AVATAR_EN: Record<string, { name?: string; tagline: string }> = {
+  adventurer: { name: "Traveler", tagline: "Explorer in a blue cloak" },
+  ki: { tagline: "Mage in a classic red dress" },
+  savi: { tagline: "Knight in midnight formalwear" },
+  jitome: { tagline: "Moonlit mage with violet hair" },
+  "sample-a": { tagline: "Energetic classmate" },
+  "sample-b": { tagline: "Calm class monitor" },
+  "sample-c": { tagline: "Star hunter of winter nights" },
+  "school-girl": { tagline: "Student with a blue bow" },
+  "cute-cat": { tagline: "Cat girl with twin braids" },
+  fumiriya: { tagline: "Boy in an orange tie and vest" },
+  kokia: { tagline: "Fire-haired teen" },
+  mono: { tagline: "Platinum-haired student in a gakuran" },
+  hoodie: { tagline: "Guy in a white hoodie" },
+  boy02: { tagline: "Silver-haired scholar" },
+  rougan: { name: "Professor Lao", tagline: "Spectacles and a moss-green suit" },
+  tvhead: { name: "Telly", tagline: "Robot with a TV for a head" },
+  spacesuit: { name: "Kỳ · Astronaut", tagline: "Spacesuit with cat ears" },
+  kimono: { tagline: "Ash-grey kimono" },
+  elf: { tagline: "Elf lady in a red coat" },
+  virdira: { tagline: "Keeper of the Museum" },
+  "cute-girl": { tagline: "Plaza guide" },
+};
+/** tên + dòng giới thiệu theo ngôn ngữ giao diện */
+export function avatarText(a: AvatarDef, lang: string): { name: string; tagline: string } {
+  const e = lang === "vi" ? undefined : AVATAR_EN[a.id];
+  return { name: e?.name ?? a.name, tagline: e?.tagline ?? a.tagline };
+}
+
 export const PLAYABLE = AVATARS.filter((a) => !a.npcOnly);
 export const AVATAR_BY_ID: Record<string, AvatarDef> = Object.fromEntries(AVATARS.map((a) => [a.id, a]));
 export const DEFAULT_AVATAR = "adventurer";

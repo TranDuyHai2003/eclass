@@ -8,7 +8,7 @@ import { tr } from "@/lib/world/i18n";
 import { useApi } from "../api";
 import { ChallengePanel } from "./ChallengePanel";
 import { DISCOVERIES, KCS, type KcId } from "@/lib/world/kcs";
-import { PLAYABLE, worldAsset } from "@/lib/world/avatars";
+import { PLAYABLE, avatarText, worldAsset } from "@/lib/world/avatars";
 import type { IssuedChallenge, SubmitResult } from "@/lib/world/service";
 import { creatureHome } from "../scene/Hub";
 import { sfx } from "@/lib/world/sfx";
@@ -258,6 +258,7 @@ export function MuseumOverlay({ onClose }: { onClose: () => void }) {
 
 export function CharacterOverlay({ onClose }: { onClose: () => void }) {
   const avatar = useWorld((s) => s.avatar);
+  const lang = useLang();
   const t = useT();
   function pick(id: string) {
     useWorld.setState({ avatar: id });
@@ -289,8 +290,8 @@ export function CharacterOverlay({ onClose }: { onClose: () => void }) {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={worldAsset(`portraits/avatar_${a.id}.webp`)} alt="" loading="lazy" draggable={false} style={{ filter: `drop-shadow(0 0 14px ${a.color})` }} />
               <span className="w-avatar__txt">
-                <b>{a.name}</b>
-                <small>{avatar === a.id ? t("transforming") : a.tagline}</small>
+                <b>{avatarText(a, lang).name}</b>
+                <small>{avatar === a.id ? t("transforming") : avatarText(a, lang).tagline}</small>
               </span>
             </button>
           )}

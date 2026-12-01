@@ -70,7 +70,7 @@ export function BridgePanel() {
         <i style={{ width: `${(v.total / GB.GOAL) * 100}%` }} />
         <span>
           {v.total}/{GB.GOAL} {L(vi, "gỗ", "wood")}
-          {v.next !== null && ` · ${L(vi, "mốc kế", "next")}: ${v.next - v.total}`}
+          {v.next !== null && ` · ${L(vi, `còn ${v.next - v.total} tới mốc kế`, `${v.next - v.total} more for the next stage`)}`}
         </span>
       </div>
       {v.stage >= 4 ? (

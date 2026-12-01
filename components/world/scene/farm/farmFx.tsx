@@ -20,6 +20,7 @@ import { CHANNEL, POND, PADDY, W1, W2, WALL_HALF, rng, terraceLevel } from "@/li
 import type { SeasonLook } from "@/lib/world/farm/farmSeasons";
 import { DETAIL_AMP, DETAIL_GLSL, DETAIL_SCALE, farmDetail } from "./farmDetail";
 import { LOOK } from "./farmState";
+import { CANOPY_DISCARD, CANOPY_GLSL } from "@/lib/world/farm/canopyFade";
 
 const col = (h: string) => new THREE.Color(h);
 
@@ -114,13 +115,24 @@ export function lilacShadow(sh: THREE.WebGLProgramParametersWithUniforms) {
     );
 }
 
-/** toon + lay gió (aSway = trọng số, aBase = gốc vật) + chi tiết vẽ tay (aKind) + bóng lilac */
+/**
+ * Tán / thân cây chắn giữa máy quay và nhân vật mờ đi (đục lỗ Bayer — công thức + GLSL ở lib/world/farm/canopyFade.ts).
+ * FarmScene (CanopyFade) ghi uniform mỗi khung.
+ */
+export const OCC_U = {
+  uOccCam: { value: new THREE.Vector3(0, -1e4, 0) },
+  uOccEye: { value: new THREE.Vector3(0, -1e4, 0) },
+  /** 0 = tắt, 1 = bật hẳn (nội suy khi vào cảnh) */
+  uOccK: { value: 0 },
+};
+
+/** toon + lay gió (aSway = trọng số, aBase = gốc vật) + chi tiết vẽ tay (aKind) + bóng lilac + tán cây chắn máy quay mờ đi (OCC_U) */
 export function farmToon(ramp: THREE.Texture, sway = true): THREE.MeshToonMaterial {
   detailReady();
   const m = new THREE.MeshToonMaterial({ color: "#ffffff", vertexColors: true, gradientMap: ramp });
   m.name = "farm-toon";
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uT: WIND.t, uWindDir: WIND.dir, uGust: WIND.gust, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetC: FU.uDetC, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap });
+    Object.assign(sh.uniforms, { uT: WIND.t, uWindDir: WIND.dir, uGust: WIND.gust, uDetA: FU.uDetA, uDetB: FU.uDetB, uDetC: FU.uDetC, uDetScale: FU.uDetScale, uDetAmp: FU.uDetAmp, uDetCheap: FU.uDetCheap, ...OCC_U });
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float aSway; attribute vec3 aBase; attribute float aKind; uniform float uT; uniform vec2 uWindDir; uniform float uGust; varying vec3 vFW; varying vec3 vFN; varying float vKind;")
       .replace(
@@ -139,7 +151,11 @@ export function farmToon(ramp: THREE.Texture, sway = true): THREE.MeshToonMateri
       )
       .replace("#include <project_vertex>", "#include <project_vertex>\nvFW = (modelMatrix * vec4(transformed, 1.0)).xyz; vFN = normalize(mat3(modelMatrix) * objectNormal); vKind = aKind;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", `#include <common>\nvarying vec3 vFW; varying vec3 vFN; varying float vKind;\n${DETAIL_GLSL}`)
+      .replace("#include <common>", `#include <common>\nvarying vec3 vFW; varying vec3 vFN; varying float vKind;\n${DETAIL_GLSL}\n${CANOPY_GLSL}`)
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>\n${CANOPY_DISCARD}`,
+      )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -150,7 +166,7 @@ export function farmToon(ramp: THREE.Texture, sway = true): THREE.MeshToonMateri
       );
     lilacShadow(sh);
   };
-  m.customProgramCacheKey = () => `farm-toon-v3-${sway ? "s" : "n"}`;
+  m.customProgramCacheKey = () => `farm-toon-v4-${sway ? "s" : "n"}`;
   return m;
 }
 

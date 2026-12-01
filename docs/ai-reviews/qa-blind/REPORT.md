@@ -32,7 +32,7 @@ Bỏ cả 4 spec: `points`, `anchor-editor`, `lesson-page`, `landing`.
 | G4 | Hướng dẫn trong farm là hướng dẫn chung của thế giới, không dạy cuốc / tưới / gieo. | khó chịu | **Đã sửa** (`75a46be`): thẻ 5 bước ra ruộng → cuốc → gieo → tưới → đợi lớn, mũi tên chỉ ô / lối lên, bỏ qua được. |
 | G5 | Chip "2 ô đang héo" hiện ngay ngày 1; chạm vào không có tác dụng. | khó chịu | **Đã sửa:** chỉ tính cây của người chơi; chạm dải → máy quay về ô khát gần nhất + cầm bình tưới. |
 | G6 | Hai biểu tượng ✋ trùng nghĩa. | khó chịu | **Đã sửa:** công cụ "Thu hoạch" có biểu tượng riêng. |
-| G7 | Máy quay bị nhà / bảng che khuất. | khó chịu | **Đã sửa** trừ tán cây: bảng tự mờ, nhà / kho / sạp kéo máy quay vào hoặc nâng lên. |
+| G7 | Máy quay bị nhà / bảng / cây che khuất. | khó chịu | **Đã sửa:** bảng tự mờ; nhà / kho / sạp kéo máy quay vào hoặc nâng lên; tán và thân cây đục lỗ mờ (Đợt sửa 2). |
 | F8 | Màn 22: đặt sà lan lên luồng chỉ báo "Ô đã có công trình", không gợi ý đặt vào ô nước trống cạnh luồng. | khó chịu | **Đã sửa.** Cầm Sà lan thì ô đặt được viền ngọc; chạm lên luồng báo đúng chỗ. Chạm ô viền đặt được sà lan. |
 | F11 | Màn 3, bài áp dụng: lời giải và nút "Màn tiếp" bị đẩy khuất, phải cuộn mà không có dấu hiệu cuộn. | khó chịu | **Đã sửa.** Điện thoại ngang: thẻ hai cột, không phải cuộn (844 và 667, vi + en). Thẻ nào buộc phải cuộn có dấu "▾ Còn nữa". |
 
@@ -93,6 +93,94 @@ Lần chạy đầu bắt được hai lỗi, đã sửa và chạy lại:
 - Điện thoại thật.
 - Chữ công thức màn 3 bản en vẫn là tiếng Việt ("BCNN… lõi"). Lỗi dữ liệu màn, ngoài phạm vi UI.
 - Máy quay tự nhảy khung.
+
+## Đợt sửa 2 (1/12/2026): tán cây, Bảng Việc Làng, HUD dọc, chơi tay bản tiếng Anh
+
+Làm tiếp phần dở của agent trước (thay đổi chưa commit). Đã đọc lại từng phần trước khi áp:
+- giữ: shader đục tán, ẩn HUD khi bảng farm mở, bảng 1 cột ở điện thoại dọc, hạ cụm bản đồ nhỏ khỏi tai thỏ, xu + dải khát xếp cột, hai preset `farm` / `hud` của script dò;
+- sửa thêm: đục cả **thân** cây (thân chắn nhân vật ở góc thấp); dải khát giữ một dòng (bản cũ cho xuống 2 dòng → đè nút ⊞ 5 px ở vi 390×844); script dò đợi màn tải tắt hẳn (bản cũ chụp nhầm màn tải ở Quảng trường).
+
+**1. Tán / thân cây chắn máy quay** (`lib/world/farm/canopyFade.ts`, `farmFx.farmToon`, `FarmScene.CanopyFade`):
+- Mặt lá / vỏ cây (aKind 6–7) nằm trong "ống nhìn" từ máy quay tới ngực nhân vật bị đục lỗ Bayer 4×4. Mức đục tăng mượt theo khoảng cách tới trục, nên lỗ trượt theo khi người / máy quay di chuyển, không bật tắt.
+- Trong ống giữ ~1/8 lá để vẫn thấy dáng tán. Lá sát ống kính (< 1,1 m) đục hết. Phần thấp hơn ngực − 0,6 m (luống rau, bụi) giữ nguyên. Bóng đổ không đổi.
+- Vào cảnh thì bật dần trong 0,4 s.
+- Ảnh: `fix2-tree-before-1366-a` / `-b` → `fix2-tree-after-1366-a` / `-b` (a: thân chắn; b: máy quay chui trong tán). Ảnh trước của agent cũ: `fix2-tree-before-844*`, `fix2-tree-before-1366`.
+
+**Hiệu năng** (`__perf`, Iris Xe, 1366×768, trung vị 3 × 4 s; đo trước / sau trong CÙNG phiên, đổi shader bằng cách nạp lại):
+
+| Góc | Trước | Sau |
+|---|---|---|
+| O: chỗ xuất phát, không có cây | 59,2 fps · GPU 15,6 ms | 59,0–59,9 fps · 15,4–15,7 ms |
+| A: thân cây chắn | 51,0 fps · 16,4 ms (nhiễu) | 56,2–59,2 fps · 15,5–16,3 ms |
+| B: máy quay trong tán, tán phủ kín màn | 56,4 fps · 16,2 ms | 46,5–51,2 fps · 18,1–19,8 ms |
+
+- Góc thường: không đổi.
+- Trường hợp xấu nhất (B): GPU +2…3,5 ms, vì cảnh phía sau tán giờ phải vẽ (trước đó tán che kín nên GPU bỏ qua). Mức này ngang chi phí nhìn cảnh đó bình thường. Vẫn ≥ 46 fps.
+- Máy nhiễu nhiều giữa các phiên: cùng góc O, có phiên đo được 45–51 fps. Chưa đo trên điện thoại.
+
+**2. Bảng Việc Làng (`board`)** (`farmui-village.css`):
+- Bảng farm mở thì ẩn HUD bên dưới: bảng giờ, ⊞, cụm trên trái / phải. Bảng nào cần số xu (sạp, chợ, đèn trôi) tự hiện số xu trong bảng.
+- Điện thoại dọc: một cột, bớt khoảng chừa của dòng việc → 3 tờ vừa 390×844, hết thanh cuộn 2 px.
+- Thanh cuộn (nếu có) tô màu gỗ.
+- Ảnh: `fix2-board-before-en-{844x390,390x844}` → `fix2-audit-after-{vi,en}-{5 khổ}-board`.
+
+**3. HUD dọc** (`hud.css`, `farmui.css`, `Hud.tsx`):
+- Cụm bản đồ nhỏ hạ 8 px khi có tai thỏ: chữ "N" không còn lấn vùng an toàn. Máy không tai thỏ giữ nguyên.
+- Farm dọc: xu và dải "cần tưới" xếp thành cột bên phải, không dồn sang trái đè nhiệm vụ ghim. Dải khát giữ một dòng.
+- Vệt máu (`w-hp__trail`) nằm chồng dưới thanh máu là cố ý → đánh dấu `data-audit-skip`. Script dò từng báo nhầm là chồng lấn ở Quảng trường.
+- Kiểm lại ở 390×844 vi + en: Quảng trường, nhà máy, farm, Thung lũng Hàm số (`valley`) đều 0 / 0.
+- Ảnh: `fix2-hud-before-en-390x844-{hub,farm,factory}` → `fix2-hud-after-{hub,factory,valley}-*`, `fix2-audit-after-*-390x844-{base,thirst}`.
+
+**4. Chơi tay bản TIẾNG ANH** (chạm giả lập 844×390, mobile, DPR 2, tai thỏ):
+
+Đã chơi bằng chạm:
+- Farm: hướng dẫn 5 bước (ra ruộng → cuốc → gieo → tưới → đợi lớn), Chợ Trải Khăn, Cầu Gom Gỗ.
+- Nhà máy: màn 1 (dự đoán, chạm băng ngược).
+- Màn 2, 3 và 22: soát chữ qua script dò. Script đặt sẵn trạng thái (hướng dẫn, dự đoán, kết quả + bài áp dụng màn 3, gợi ý sà lan màn 22) rồi chụp; tôi tự đọc từng ảnh.
+
+Mỗi màn đều quét DOM tìm chữ có dấu tiếng Việt. Chỉ còn tên riêng "Sương" trong nhiệm vụ cốt truyện.
+
+| Lỗi | Sửa |
+|---|---|
+| Thanh máu ghi "Lữ Khách" khi chưa gõ tên. Màn chọn nhân vật hiện dòng giới thiệu tiếng Việt. | `avatarText()`: tên mang nghĩa có bản en ("Traveler", "Professor Lao", "Telly", "Kỳ · Astronaut"), tên riêng giữ nguyên; 21 dòng giới thiệu en. |
+| Màn mở đầu trên cảm ứng bảo "press Esc to exit". | Câu riêng cho `pointer: coarse`: "The game opens in fullscreen." |
+| Thẻ hướng dẫn farm bước 1 ghi "Field ← 8 m" trong khi chip cạnh nút ghi "↙ 3 m": thẻ chỉ vẽ lại theo phút game. | Bước 1 dò 250 ms, vẽ lại khi chữ đổi. |
+| Cầu Gom Gỗ: "0/100 wood · next: 16" khó hiểu. | "16 more for the next stage" / "còn 16 tới mốc kế". |
+| Nhà máy, thẻ công trình: dòng "vì sao tắc" bị cắt còn 1 dòng ("…doesn't accept from this…"). | Cho 2 dòng; câu en / vi ngắn lại ("the tile ahead won't take items from here (output face, belt front, splitter side)"). |
+| Nhà máy: chip "Facing: runs →" đọc lủng củng. | "Direction: runs →". |
+
+Chạy tốt, không phải sửa:
+- Các thẻ dự đoán / kết quả / bài áp dụng màn 1–3 và 22.
+- Bản đồ chọn màn ("Binh Luu Wharf").
+- Thẻ Chợ Trải Khăn.
+- Năm bước hướng dẫn farm bằng chạm. Chỉ chạy quá bậc đá một lần, vì cần ảo đẩy hết cỡ là chạy.
+
+Ảnh: `fix2-en-before-*` → `fix2-en-after-*`, `fix2-en-farm-*`.
+
+**Script dò** `ui-overflow-audit.mjs`:
+- Preset `farm` (12 trạng thái) và `hud` (`--scene`).
+- Chờ màn tải tắt yên 2,5 s mới đo.
+
+| | farm vi | farm en | nhà máy (11 trạng thái liên quan) vi / en |
+|---|---|---|---|
+| 844 × 390 | 0 / 0 | 0 / 0 | 0 / 0 · 0 / 0 |
+| 667 × 375 | 0 / 0 | 0 / 0 | 0 / 0 · 0 / 0 |
+| 390 × 844 | 0 / 0 | 0 / 0 | |
+| 1366 × 768 | 0 / 0 | 0 / 0 | |
+| 1920 × 1080 | 0 / 0 | 0 / 0 | |
+
+Nhà máy bản en 844×390 đủ 55 trạng thái: 0 / 0.
+
+**Kiểm:**
+- tsc 0 lỗi; eslint sạch các file đã sửa.
+- Test `tests/world/{farm*, factory*, qaBlind*, collide*, hub*Gate}`: 449 / 449. Có `qaBlindFix2.test.ts` mới, 7 test hồi quy.
+
+**Còn mở / chưa kiểm:**
+- Điện thoại thật; hiệu năng đục tán trên điện thoại (mới đo laptop 1366).
+- Nhà máy màn 2–3 và 22: chưa chơi trọn bằng tay ở bản en (QA trước đã chơi bản vi).
+- Farm bản en: Đèn Trôi Bến, ngủ, thư, ghé vườn.
+- Thẻ công trình lúc tab "Hướng dẫn" vừa hiện lần đầu (4,5 s): thẻ thu thấp lại, nút "Thước băng" tạm khuất. Đây là thiết kế cũ của khe, sau 4,5 s tự trở lại.
+- Không đổi luật lõi nhà máy, fixture vàng hay GLB. Không có asset mới.
 
 ## Chạy tốt
 

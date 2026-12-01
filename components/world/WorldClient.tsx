@@ -734,7 +734,9 @@ function StartScreen({ onStart, onResume }: { onStart: () => void; onResume: (id
           </button>
         ))}
       </div>
-      <p className="text-[11px] text-white/60">{t("fullscreenNote")}</p>
+      {/* màn cảm ứng không có phím Esc → câu riêng (chơi thử bản en · đợt sửa 2) */}
+      <p className="text-[11px] text-white/60 pointer-coarse:hidden">{t("fullscreenNote")}</p>
+      <p className="hidden text-[11px] text-white/60 pointer-coarse:block">{t("fullscreenNoteTouch")}</p>
       <Credit />
     </div>
   );

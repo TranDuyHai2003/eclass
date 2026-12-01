@@ -7,7 +7,7 @@
  *  • G5: chạm dải "N ô đang héo" → máy quay quay về ô khát gần nhất + mũi tên cam trên ô + thông báo có hướng / khoảng cách,
  *    tay cầm sẵn bình tưới.
  */
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useReducer, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { create } from "zustand";
@@ -235,6 +235,21 @@ export function FarmTutCard({ vi, touch }: { vi: boolean; touch: boolean }) {
   // chữ chỉ đường đổi theo bước chân / góc máy quay → vẽ lại theo vòng 200 ms của target
   useFarmTut((s) => s.target);
   useFarm((s) => s.hud.min10);
+  // bước "Ra ruộng": khoảng cách / mũi tên đổi theo từng bước chân — trước chỉ vẽ lại theo phút game nên thẻ ghi "Ruộng ← 8 m"
+  // trong khi chip cạnh nút ghi "↙ 3 m" (chơi thử bản en · đợt sửa 2). Dò 250 ms, chỉ vẽ lại khi chữ thật sự đổi.
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
+  const wayRef = useRef("");
+  useEffect(() => {
+    if (step !== 0) return;
+    const id = window.setInterval(() => {
+      const w = wayText(vi);
+      if (w !== wayRef.current) {
+        wayRef.current = w;
+        redraw();
+      }
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [step, vi]);
   const chap = useTransit((s) => s.chap);
   useTutPlace(ref, step >= 0 && !chap, step);
   if (step < 0 || chap) return null;

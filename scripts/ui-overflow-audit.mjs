@@ -573,6 +573,58 @@ const PRESETS = {
       return st;
     })(),
   },
+  // Làng Bến Mây (chơi thử mù · đợt sửa 2): HUD farm + HUD chung + các bảng farm
+  farm: {
+    url: "/world/preview",
+    root: ".fm-root, .w-hud",
+    prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = 'farm'; v.tutDone = true; v.guide = ${arg("guide") ? "true" : "false"}; localStorage.setItem(k, JSON.stringify(v)); localStorage.setItem('world.farm.tut', 'done'); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu'); document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'nextjs-portal{display:none!important}'; document.head.appendChild(st); });`,
+    enter: `const b = [...document.querySelectorAll('button')].find((b) => /Continue|Tiếp tục|Vào thế giới|Enter the world/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
+    ready: `const w = window.__world?.getState(); if (!w) return false;
+      if (w.scene !== 'farm') { if (!window.__goOnce) { window.__goOnce = 1; window.__go?.('farm'); } return false; }
+      [...document.querySelectorAll('button')].filter((b) => /^(Enter now|Vào ngay|Skip|Bỏ qua)$/.test(b.textContent.trim())).forEach((b) => b.click());
+      return !!(window.__farmSim?.loaded && document.querySelector('[data-farm-ui]') && window.__farmTut && !document.querySelector('.w-load'));`,
+    order: ["base", "quest", "thirst", "thirst3", "tut", "tut2", "board", "shop", "bag", "bridge", "lantern", "sleep"],
+    reset: `window.__thInj?.(); window.__thInj = null; window.__farm.setState({ panel: null }); window.__farmTut?.setState({ step: -1, target: null }); window.__farmCm?.setState({ view: null });
+      if (document.querySelector('.w-quest.is-open')) document.querySelector('.w-quest.is-open').click();
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); ${wait(300)}`,
+    states: {
+      base: "",
+      quest: `const q = document.querySelector('.w-hud .w-quest'); if (!q) return 'no quest'; q.click(); ${wait(400)}`,
+      // dải "cần tưới" (G5) — giữ mức khát đã tiêm (vòng farm ghi lại hud mỗi nhịp); reset gỡ
+      thirst: `const F = window.__farm; const inj = () => { const h = F.getState().hud; if (h.thirst !== 1) F.setState({ hud: { ...h, thirst: 1, thirstN: 2 } }); }; window.__thInj = F.subscribe(inj); inj(); ${wait(500)}`,
+      thirst3: `const F = window.__farm; const inj = () => { const h = F.getState().hud; if (h.thirst !== 3) F.setState({ hud: { ...h, thirst: 3, thirstN: 12 } }); }; window.__thInj = F.subscribe(inj); inj(); ${wait(500)}`,
+      tut: `window.__farmTut.setState({ step: 0, target: null }); ${wait(700)}`,
+      tut2: `window.__farmTut.setState({ step: 1, target: null }); ${wait(700)}`,
+      board: `window.__farm.setState({ panel: 'board' }); ${wait(600)}`,
+      shop: `window.__farm.setState({ panel: 'shop', ship: false }); ${wait(600)}`,
+      bag: `window.__farm.setState({ panel: 'bag' }); ${wait(600)}`,
+      bridge: `window.__farm.setState({ panel: 'bridge' }); ${wait(600)}`,
+      lantern: `window.__farm.setState({ panel: 'lantern' }); ${wait(600)}`,
+      sleep: `window.__farm.setState({ panel: 'sleep' }); ${wait(600)}`,
+    },
+  },
+  // HUD chung ở một cảnh bất kỳ (--scene hub | study | babel …): bản đồ nhỏ, nhiệm vụ ghim, thanh nút góc phải
+  hud: {
+    url: "/world/preview",
+    root: ".w-hud",
+    prep: `const k = 'world.prefs'; const v = JSON.parse(localStorage.getItem(k) || '{}'); v.lastScene = ${JSON.stringify(String(arg("scene", "hub")))}; v.tutDone = true; v.guide = ${arg("guide") ? "true" : "false"}; localStorage.setItem(k, JSON.stringify(v)); if (!localStorage.getItem('world.name')) localStorage.setItem('world.name', 'Thu'); document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'nextjs-portal{display:none!important}'; document.head.appendChild(st); });`,
+    enter: `const b = [...document.querySelectorAll('button')].find((b) => /Continue|Tiếp tục|Vào thế giới|Enter the world/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
+    ready: `const want = ${JSON.stringify(String(arg("scene", "hub")))}; const w = window.__world?.getState(); if (!w) return false;
+      if (w.scene !== want) { if (!window.__goOnce) { window.__goOnce = 1; window.__go?.(want); } return false; }
+      [...document.querySelectorAll('button')].filter((b) => /^(Enter now|Vào ngay|Skip|Bỏ qua)$/.test(b.textContent.trim())).forEach((b) => b.click());
+      // màn tải (.w-load) phải tắt hẳn và yên ≥ 2,5 s — màn tải của Quảng trường hiện SAU khi cảnh đã là 'hub' (ảnh chụp ra màn tải)
+      if (document.querySelector('.w-load')) { window.__noLoad = 0; return false; }
+      window.__noLoad = window.__noLoad || Date.now();
+      return Date.now() - window.__noLoad > 2500 && !!document.querySelector('.w-hud .w-topbar');`,
+    order: ["base", "quest", "more"],
+    reset: `if (document.querySelector('.w-quest.is-open')) document.querySelector('.w-quest.is-open').click();
+      if (document.querySelector('.w-topbar__more')) document.querySelector('.w-topbar [aria-pressed], .w-topbar button:last-of-type')?.click(); ${wait(300)}`,
+    states: {
+      base: "",
+      quest: `const q = document.querySelector('.w-hud .w-quest'); if (!q) return 'no quest'; q.click(); ${wait(400)}`,
+      more: `const b = [...document.querySelectorAll('.w-topbar button')].find((b) => /More|Thêm/.test(b.getAttribute('aria-label') || '')); if (!b) return 'no more (desktop)'; b.click(); ${wait(400)}`,
+    },
+  },
 };
 
 // ───────────── CDP ─────────────

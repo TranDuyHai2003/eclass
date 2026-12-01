@@ -283,6 +283,18 @@ button.fm-thirst:active { transform: scale(0.95); }
   .fm-seed__buy .fm-btn { flex: none; padding: 0 12px !important; }
   .fm-report { grid-template-columns: 1fr; }
 }
+/* điện thoại dọc: cụm trên trái của HUD chung (bản đồ · tên khu · nhiệm vụ ghim) chiếm ≤ 48vw (hud.css) → từ hàng 2 trở đi, xu và dải
+   "cần tưới" xếp thành CỘT bên phải ≤ 46vw. Trước: xu + dải khát cùng hàng 2, dồn sang trái đè nhiệm vụ ghim (chơi thử mù · đợt sửa 2).
+   Hàng 1 (đồng hồ) vẫn rộng: nằm trên nhiệm vụ, bên phải bản đồ nhỏ. */
+@media (max-width: 700px) and (orientation: portrait) {
+  .fm-status { flex-direction: column; align-items: flex-end; }
+  .fm-status > .fm-coins { max-width: 46vw; }
+  /* dải khát giữ MỘT dòng (≤ 190 px: "Đất khô, cần tưới ›" ≈ 180 px) — xuống 2 dòng thì viên cao gấp đôi và đè nút ⊞ (dò lần 1: 5 px) */
+  .fm-status > .fm-thirst { max-width: calc(100vw - 2 * var(--pr) - 176px); padding-left: 10px !important; padding-right: 10px !important; gap: 4px; }
+  /* có dải khát (thêm một hàng) → nút ⊞ lùi xuống theo */
+  .fm-root:has(.fm-thirst) .fm-side { top: calc(var(--pt) + var(--u) * 150px + 44px); }
+  .fm-root:has(.fm-thirst) .fm-toasts { top: calc(var(--pt) + var(--u) * 140px + 44px); }
+}
 @media (max-height: 480px) {
   .fm-status { top: var(--pt); }
   .fm-toasts { top: calc(var(--pt) + var(--u) * 46px); width: min(420px, calc(100% - 2 * var(--pr) - 320px)); }

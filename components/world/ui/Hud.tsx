@@ -39,7 +39,7 @@ import { PROMPT_HOLD_MS, stepPrompt, type PromptHold } from "@/lib/world/notify"
 import { HUB_DESTS, HUB_DEST_BY_ID } from "@/lib/world/hubMap";
 import { BigMap } from "./BigMap";
 import { guideTo, openHubMap, useHubNav } from "./hubNav";
-import { AVATAR_BY_ID, worldAsset } from "@/lib/world/avatars";
+import { AVATAR_BY_ID, avatarText, worldAsset } from "@/lib/world/avatars";
 import type { Lang } from "@/lib/world/i18n";
 import { GrappleHud } from "../grapple/GrappleHud";
 import { HoldButton } from "./HoldButton";
@@ -445,6 +445,7 @@ function HpBar({ raised }: { raised: boolean }) {
   const avatar = useWorld((s) => s.avatar);
   // tên người chơi đã gõ (ô tên ở màn chọn nhân vật); chưa có thì mới dùng tên nhân vật
   const playerName = useWorld((s) => s.playerName);
+  const lang = useWorld((s) => s.lang);
   const [trail, setTrail] = useState(hp);
   useEffect(() => {
     // Vệt trắng tụt chậm sau khi mất máu (thấy rõ lượng vừa mất)
@@ -460,13 +461,14 @@ function HpBar({ raised }: { raised: boolean }) {
   return (
     <div className={`w-hp ${raised ? "w-hp--raised" : ""}`}>
       <div className="w-hp__row">
-        <span className="w-hp__name">{playerName || a?.name || ""}</span>
+        <span className="w-hp__name">{playerName || (a ? avatarText(a, lang).name : "")}</span>
         <span className="w-hp__num">
           {Math.ceil(hp)} <span className="opacity-60">/ {maxHp}</span>
         </span>
       </div>
       <div className="w-hp__track">
-        <div className="w-hp__trail" style={{ width: `${(trail / maxHp) * 100}%` }} />
+        {/* vệt máu vừa mất nằm CHỒNG dưới thanh máu là cố ý → script dò chồng lấn bỏ qua */}
+        <div className="w-hp__trail" data-audit-skip aria-hidden="true" style={{ width: `${(trail / maxHp) * 100}%` }} />
         <div className={`w-hp__fill ${r < 0.3 ? "w-hp__fill--low" : ""}`} style={{ width: `${r * 100}%` }} />
       </div>
     </div>

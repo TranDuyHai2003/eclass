@@ -216,6 +216,7 @@ export const UI: Dict = {
   namePh: { en: "Type your name…", vi: "Nhập tên của em…" },
   tagline: { en: "Explore, discover the hidden laws of mathematics, and tame the creatures of memory.", vi: "Khám phá, tự tìm ra quy luật ẩn của toán học và thuần hoá những sinh vật của trí nhớ." },
   fullscreenNote: { en: "The game opens in fullscreen — press Esc to exit.", vi: "Game mở toàn màn hình — bấm Esc để thoát." },
+  fullscreenNoteTouch: { en: "The game opens in fullscreen.", vi: "Game mở toàn màn hình." },
   fullscreen: { en: "Toggle fullscreen", vi: "Bật/tắt toàn màn hình" },
   // ── Boss + sự kiện Vùng Kỳ quan (components/world/bosses/*) ──
   bxSurveyor: { en: "Foldback Surveyor", vi: "Kẻ Khảo sát Gấp" },

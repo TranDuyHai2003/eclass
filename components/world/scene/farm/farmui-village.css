@@ -10,6 +10,10 @@
 .fm-round.has-new { animation: fm-throb 1.6s ease-in-out infinite; }
 /* bảng / hộp thoại farm mở: nổi trên cần ảo + nút chat của HUD chung (như .w-hud:has(.w-modal)) */
 .fm-root:has(.fm-modal, .fm-talk) { z-index: 41; }
+/* bảng farm (.fm-modal) mở: ẩn HUD nằm bên dưới — trước đây mép / mái Bảng Việc Làng cắt ngang bảng giờ, nút ⊞, bản đồ nhỏ và thanh nút
+   góc phải (chơi thử mù · đợt sửa 2). Bảng nào cần số xu (sạp, đèn trôi…) tự hiện số xu trong bảng. */
+.fm-root:has(.fm-modal) .fm-status, .fm-root:has(.fm-modal) .fm-side { visibility: hidden; }
+.w-root:has(.fm-modal) .w-hud > .w-topleft, .w-root:has(.fm-modal) .w-hud > .w-topbar { visibility: hidden; }
 .fm-hearts { display: inline-flex; gap: 1px; align-items: center; }
 
 /* bong bóng chào trên đầu NPC (farmBubbles.tsx: kẹp vào vùng an toàn, né nút HUD; mũi nhọn trượt theo --tx để vẫn trỏ về đầu NPC) */
@@ -110,7 +114,9 @@
 .fm-board__title { flex: 1; min-width: 0; font-size: max(16px, calc(var(--u) * 21px)); font-weight: 900; text-shadow: 0 2px 0 #3b2a20; overflow-wrap: anywhere; }
 .fm-board__slots { padding: 4px 10px !important; border-radius: 99px !important; background: rgba(59, 42, 32, 0.6) !important; font-weight: 900; font-size: 13px; white-space: nowrap; }
 .fm-board .fm-x { color: #3b2a20; font-size: 22px; font-weight: 900; }
-.fm-board__notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-height: 0; overflow: auto; padding: 8px 4px 6px !important; }
+.fm-board__notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; min-height: 0; overflow: auto; padding: 8px 4px 6px !important; scrollbar-width: thin; scrollbar-color: #6b4a33 rgba(59, 42, 32, 0.25); }
+.fm-board__notes::-webkit-scrollbar { width: 8px; }
+.fm-board__notes::-webkit-scrollbar-thumb { background: #6b4a33; border-radius: 8px; }
 .fm-note {
   position: relative; display: flex; flex-direction: column; gap: 8px; padding: 18px 12px 12px !important; transform: rotate(var(--tilt));
   border-radius: 4px 4px 10px 4px !important; background: linear-gradient(180deg, #fffdf5, #f4ead2) !important; color: #3b2a20;
@@ -230,8 +236,11 @@
   .fm-talk__text { min-height: 120px; padding: 24px 44px 14px 10px !important; font-size: 15px; }
   .fm-talk__x { right: 6px; top: 8px; }
   .fm-choices { width: 100%; margin-right: 0 !important; }
-  .fm-board__notes { grid-template-columns: 1fr; }
-  .fm-note { transform: none; }
+  .fm-board__notes { grid-template-columns: 1fr; gap: 10px; }
+  /* điện thoại dọc: một cột → không cần giữ chỗ 2 dòng cho đầu việc; 3 tờ vừa khung 390 × 844 không phải cuộn (trước: thừa 2 px → thanh cuộn) */
+  .fm-board { gap: 8px; }
+  .fm-note { transform: none; padding: 16px 12px 10px !important; gap: 6px; }
+  .fm-note__task { min-height: 0; }
   .fm-trays { grid-template-columns: minmax(0, 1fr); }
   .fm-trays__arrow { justify-self: center; transform: rotate(90deg); }
   .fm-visit { top: auto; bottom: calc(var(--pb) + var(--u) * 210px); right: var(--pr); left: var(--pl); max-width: none; }

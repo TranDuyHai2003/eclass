@@ -597,7 +597,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
               {l2 && mode === "deep" && deepMin && phase === "build" && l2.deep.kind !== "play" && <DeepChip spec={l2} T={T} />}
               {phase === "build" && tool !== "view" && tool !== "remove" && tool !== "pole" && tool !== "wind" && tool !== "wheel" && !isPair && (
                 <span className="w-fc__predchip w-fc__facing" title={T("Đang giữ hướng đặt (mũi tên theo màn hình) — R để xoay", "Remembered placement direction (arrows as on screen) — R to rotate")}>
-                  {T("Hướng", "Facing")}: <b>{facingOf(tool, dirNow, viewQ)[lang]}</b>
+                  {T("Hướng", "Direction")}: <b>{facingOf(tool, dirNow, viewQ)[lang]}</b>
                   <kbd className="w-kbd"> · R</kbd>
                 </span>
               )}
@@ -1794,7 +1794,7 @@ const OUT_TEXT: Record<OutIssue, [string, string]> = {
   nothing: ["đầu ra chưa nối, đổ vào ô trống", "the output faces an empty tile — not connected"],
   edge: ["đầu ra hướng khỏi bản đồ", "the output faces the map edge"],
   cliff: ["đầu ra vướng vách không có dốc", "the output hits a step with no ramp"],
-  refuse: ["phía trước không nhận hàng từ hướng này (mặt xuất / đầu băng / cạnh bộ chia)", "the structure ahead doesn't accept from this side (its output face / a belt's front / a splitter's side)"],
+  refuse: ["ô phía trước không nhận hàng từ phía này (mặt xuất, đầu băng, cạnh bộ chia)", "the tile ahead won't take items from here (output face, belt front, splitter side)"],
 };
 /** lý do một ô đứng yên: lỗi nối tĩnh (gương bố cục) trước, rồi trạng thái sống của lõi (lý do rảnh của máy, tay gắp, đoạn băng tắc) */
 function diagOf(e: MirrorEnt, T: Tx): { t: string; ok: boolean } | null {

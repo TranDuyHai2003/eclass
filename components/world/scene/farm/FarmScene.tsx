@@ -31,8 +31,9 @@ import { CM, communityMount, lanternOpen, pickWoodAt, useCommunity } from "./far
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
 import { camAvoid, farmOccluders, farmView, liftCam, pullStep, stepYaw, yawToward, type Occluder } from "@/lib/world/farm/farmCamera";
 import { cellKey } from "@/lib/world/farm/farmSim";
+import { CANOPY_FADE } from "@/lib/world/farm/canopyFade";
 import { byCell, extractKit, mergePlaced, type Kit, type Placed } from "./farmKit";
-import { FarmSky, FarmWater, Petals, farmGlow, farmRamp, farmToon, glowLevel, writeRamp } from "./farmFx";
+import { FarmSky, FarmWater, OCC_U, Petals, farmGlow, farmRamp, farmToon, glowLevel, writeRamp } from "./farmFx";
 import { FarmClouds } from "./farmClouds";
 import { FarmGrass, FieldSoil, buildTerrain, terrainMaterial } from "./farmGround";
 import { ANIM, FarmFxLayer, FarmLoop, HandTool, KIT_REF, TileMarkers, WET_AT, actionLabel, cropYaw, doUse, planFor } from "./farmPlay";
@@ -134,6 +135,7 @@ export function FarmScene() {
       <RemotePlayers />
       <FarmBeacon />
       <Player avatarFile={AVATAR_BY_ID[avatar]?.file} ground={farmStandY} blocked={farmBlocked} findNearby={farmNearby} camClamp={farmCamClamp} />
+      <CanopyFade />
       <FarmBubbles />
       <Label3D text={useWorld.getState().lang === "vi" ? "Về Quảng trường" : "Back to the Plaza"} position={[GATE.x, 4.7, GATE.z]} maxDist={30} />
     </group>
@@ -253,6 +255,25 @@ function farmCamClamp(pos: THREE.Vector3, target: THREE.Vector3) {
     pos.set(x, y, z);
   }
   if (OCC.k < 0.999) pos.sub(target).multiplyScalar(OCC.k).add(target);
+}
+
+// ───────── tán / thân cây chắn máy quay → đục lỗ mờ (đợt sửa 2 · G7 phần cây; lib/world/farm/canopyFade.ts) ─────────
+/** đặt SAU <Player> (useFrame chạy theo thứ tự gắn) để đọc vị trí máy quay của chính khung này; ngực = chân + CANOPY_FADE.chest */
+function CanopyFade() {
+  useEffect(
+    () => () => {
+      OCC_U.uOccK.value = 0;
+    },
+    [],
+  );
+  useFrame(({ camera }, dt) => {
+    const p = useWorld.getState().player;
+    OCC_U.uOccCam.value.copy(camera.position);
+    OCC_U.uOccEye.value.set(p.x, p.y + CANOPY_FADE.chest, p.z);
+    // vào cảnh: bật dần 0,4 s (không bật phụt cả mảng lá)
+    OCC_U.uOccK.value = Math.min(1, OCC_U.uOccK.value + Math.min(0.1, dt) * 2.5);
+  });
+  return null;
 }
 
 // ───────── con trỏ ô (khoá lưới 1 m trước mặt nhân vật) ─────────
