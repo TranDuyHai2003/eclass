@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { matchesQuery } from "@/lib/text-fold";
 
 export type PerformanceFilter = "all" | "excellent" | "passed" | "failed" | "completed-all" | "missing-tests";
 
@@ -25,8 +26,7 @@ export function filterStudents<T extends { studentName?: string; name?: string; 
     }
 
     // 2. Search Filter
-    const name = (student.studentName || student.name || "").toLowerCase();
-    const matchesSearch = name.includes(query);
+    const matchesSearch = !query || matchesQuery(student.studentName || student.name, query);
     if (!matchesSearch) return false;
 
     // 3. Performance Filter

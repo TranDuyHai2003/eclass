@@ -7,6 +7,7 @@ import { Download, Search, Award, Lock, ShieldAlert, CheckCircle2, Loader2 } fro
 import Image from "next/image";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { matchesQuery } from "@/lib/text-fold";
 
 interface TeacherAdminTableProps {
   leaderboard: RankingUser[];
@@ -37,9 +38,9 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
   );
 
   const filteredList = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = searchTerm.trim();
     return processedStudents.filter(({ user, gameRank }) => {
-      const matchesSearch = !q || (user.name || "").toLowerCase().includes(q);
+      const matchesSearch = !q || matchesQuery(user.name, q);
       const matchesRank = selectedRankFilter === "ALL" || gameRank.rank === selectedRankFilter;
       return matchesSearch && matchesRank;
     });

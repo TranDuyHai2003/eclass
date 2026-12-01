@@ -26,6 +26,7 @@ import TestTypeSwitcherClient from "./_components/TestTypeSwitcherClient";
 import DueDateUpdaterClient from "./_components/DueDateUpdaterClient";
 import { DeleteTestButton } from "./_components/DeleteTestButton";
 import CourseTestListClient, { TestItem } from "./_components/CourseTestListClient";
+import { matchesQuery } from "@/lib/text-fold";
 
 export default async function TeacherTestsPage({ searchParams }: { searchParams: Promise<{ sort?: "desc" | "asc" | "default"; q?: string }> }) {
   const session = await auth();
@@ -44,17 +45,27 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
   const sortOrder = params.sort === "asc" ? "asc" : (params.sort === "desc" ? "desc" : "default");
   const searchQuery = params.q || "";
 
+  // Tìm không dấu (02/12/2026: "thanh" khớp "Thành"): lấy danh sách tên gọn, lọc trên máy chủ bằng lib/text-fold → id khớp
+  let match: { bank: string[]; lessons: string[]; courses: string[] } | null = null;
+  if (searchQuery.trim()) {
+    const [bank, lessons, courseRows] = await Promise.all([
+      prisma.test.findMany({ where: { lessonId: null, courseId: null }, select: { id: true, title: true, subject: true } }),
+      prisma.lesson.findMany({ where: { test: { isNot: null } }, select: { id: true, title: true, test: { select: { title: true, subject: true } } } }),
+      prisma.course.findMany({ select: { id: true, title: true, finalTest: { select: { title: true, subject: true } } } }),
+    ]);
+    match = {
+      bank: bank.filter((t) => matchesQuery(`${t.title ?? ""} ${t.subject ?? ""}`, searchQuery)).map((t) => t.id),
+      lessons: lessons.filter((l) => matchesQuery(`${l.title} ${l.test?.title ?? ""} ${l.test?.subject ?? ""}`, searchQuery)).map((l) => l.id),
+      courses: courseRows.filter((c) => matchesQuery(`${c.title} ${c.finalTest?.title ?? ""} ${c.finalTest?.subject ?? ""}`, searchQuery)).map((c) => c.id),
+    };
+  }
+
   const testBankRecords = await prisma.test.findMany({
     where: {
       lessonId: null,
       courseId: null,
       userId: isAdminOrTeacher ? undefined : session.user.id,
-      ...(searchQuery ? {
-        OR: [
-          { title: { contains: searchQuery, mode: "insensitive" } },
-          { subject: { contains: searchQuery, mode: "insensitive" } }
-        ]
-      } : {})
+      ...(match ? { id: { in: match.bank } } : {})
     },
     include: {
       sections: {
@@ -89,32 +100,10 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
   const courses = await prisma.course.findMany({
     where: {
       ...(isAdminOrTeacher ? {} : { userId: session.user.id }),
-      ...(searchQuery ? {
+      ...(match ? {
         OR: [
-          { title: { contains: searchQuery, mode: "insensitive" } },
-          {
-            finalTest: {
-              OR: [
-                { title: { contains: searchQuery, mode: "insensitive" } },
-                { subject: { contains: searchQuery, mode: "insensitive" } }
-              ]
-            }
-          },
-          {
-            chapters: {
-              some: {
-                lessons: {
-                  some: {
-                    OR: [
-                      { title: { contains: searchQuery, mode: "insensitive" } },
-                      { test: { title: { contains: searchQuery, mode: "insensitive" } } },
-                      { test: { subject: { contains: searchQuery, mode: "insensitive" } } }
-                    ]
-                  }
-                }
-              }
-            }
-          }
+          { id: { in: match.courses } },
+          { chapters: { some: { lessons: { some: { id: { in: match.lessons } } } } } },
         ]
       } : {})
     },
@@ -131,13 +120,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
           lessons: {
             where: {
               test: { isNot: null },
-              ...(searchQuery ? {
-                OR: [
-                  { title: { contains: searchQuery, mode: "insensitive" } },
-                  { test: { title: { contains: searchQuery, mode: "insensitive" } } },
-                  { test: { subject: { contains: searchQuery, mode: "insensitive" } } }
-                ]
-              } : {})
+              ...(match ? { id: { in: match.lessons } } : {})
             },
             include: {
               test: {

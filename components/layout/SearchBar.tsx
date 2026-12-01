@@ -1,58 +1,39 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Search, Loader2, BookOpen, X } from "lucide-react";
-import { getCourses } from "@/actions/course";
+import { Search, Loader2, BookOpen, X, PlayCircle } from "lucide-react";
+import { getSearchIndex, type SearchIndex } from "@/actions/search";
+import { matchesQuery } from "@/lib/text-fold";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 
-type CourseResult = {
-  id: string;
-  title: string;
-  thumbnail: string | null;
-  price: number | null;
-  category?: { name: string } | null;
-  user?: { name: string | null } | null;
-};
+/**
+ * Ô tìm kiếm thanh trên (02/12/2026 thầy báo lag): trước mỗi lần gõ gọi máy chủ (tải cả chương + bài học mọi khoá).
+ * Giờ tải danh sách gọn MỘT lần khi bấm vào ô, lọc ngay trên máy, không dấu ("thanh" khớp "Thành"), có cả bài học.
+ */
+let indexPromise: Promise<SearchIndex> | null = null;
+const loadIndex = () => (indexPromise ??= getSearchIndex().catch((e) => {
+  indexPromise = null;
+  throw e;
+}));
 
 export function SearchBar() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { data: session } = useSession();
-  const isAdminOrTeacher =
-    session?.user?.role === "ADMIN" || session?.user?.role === "TEACHER";
-  const userLevel = (session?.user as any)?.level;
   const [query, setQuery] = useState(searchParams?.get("query") || "");
-  const [results, setResults] = useState<CourseResult[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [index, setIndex] = useState<SearchIndex | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Debounced search
-  useEffect(() => {
-    if (!query.trim()) {
-      setResults([]);
-      setIsOpen(false);
-      return;
-    }
-
-    setIsOpen(true);
-    setIsLoading(true);
-
-    const delayDebounceFn = setTimeout(async () => {
-      try {
-        const data = await getCourses({ search: query, level: isAdminOrTeacher ? undefined : (userLevel || undefined) });
-        setResults(data as CourseResult[]);
-      } catch (error) {
-        console.error("Search failed:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    }, 400); // 400ms debounce
-
-    return () => clearTimeout(delayDebounceFn);
-  }, [query]);
+  const warm = () => {
+    if (!index) loadIndex().then(setIndex).catch((e) => console.error("Search index failed:", e));
+  };
+  const isLoading = !!query.trim() && !index;
+  const results = useMemo(() => (index && query.trim() ? index.courses.filter((c) => matchesQuery(`${c.title} ${c.category?.name ?? ""}`, query)) : []), [index, query]);
+  const lessonResults = useMemo(
+    () => (index && query.trim() ? index.lessons.filter((l) => matchesQuery(`${l.title} ${l.chapter}`, query)).slice(0, 8) : []),
+    [index, query],
+  );
 
   // Click outside to close dropdown
   useEffect(() => {
@@ -81,7 +62,6 @@ export function SearchBar() {
 
   const clearSearch = () => {
     setQuery("");
-    setResults([]);
     setIsOpen(false);
   };
 
@@ -94,8 +74,15 @@ export function SearchBar() {
           type="text"
           placeholder="Tìm kiếm khóa học..."
           value={query}
-          onFocus={() => query.trim() && setIsOpen(true)}
-          onChange={(e) => setQuery(e.target.value)}
+          onFocus={() => {
+            warm();
+            if (query.trim()) setIsOpen(true);
+          }}
+          onChange={(e) => {
+            warm();
+            setQuery(e.target.value);
+            setIsOpen(!!e.target.value.trim());
+          }}
           className="w-full h-11 sm:h-12 pl-6 pr-24 rounded-2xl bg-slate-50 border border-slate-200 focus:bg-white focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 focus:outline-none transition-all text-sm font-bold text-slate-700 shadow-inner"
         />
         
@@ -127,12 +114,14 @@ export function SearchBar() {
                 <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
                 <span className="text-xs font-bold uppercase tracking-widest">Đang tìm kiếm...</span>
               </div>
-            ) : results.length > 0 ? (
+            ) : results.length > 0 || lessonResults.length > 0 ? (
               <>
-                <div className="px-2 py-1 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 flex items-center justify-between">
-                  <span>Kết quả tìm kiếm ({results.length})</span>
-                  <span className="text-blue-600">eClass Course</span>
-                </div>
+                {results.length > 0 && (
+                  <div className="px-2 py-1 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 flex items-center justify-between">
+                    <span>Khoá học ({results.length})</span>
+                    <span className="text-blue-600">eClass Course</span>
+                  </div>
+                )}
                 
                 <div className="flex flex-col gap-1.5">
                   {results.slice(0, 5).map((course) => (
@@ -183,6 +172,30 @@ export function SearchBar() {
                   ))}
                 </div>
                 
+                {lessonResults.length > 0 && (
+                  <>
+                    <div className="px-2 pt-2 py-1 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50">
+                      Bài học
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      {lessonResults.map((l) => (
+                        <Link
+                          key={l.id}
+                          href={`/watch/${l.id}`}
+                          onClick={() => setIsOpen(false)}
+                          className="flex items-center gap-3 rounded-2xl p-2.5 transition-all hover:bg-blue-50/50 group"
+                        >
+                          <PlayCircle className="h-5 w-5 shrink-0 text-blue-500" />
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-1 text-[13px] font-black text-slate-800 group-hover:text-blue-600">{l.title}</p>
+                            <p className="line-clamp-1 text-[10px] font-bold text-slate-400">{l.course} · {l.chapter}</p>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  </>
+                )}
+
                 {results.length > 5 && (
                   <div className="pt-2 border-t border-slate-50 text-center">
                     <button

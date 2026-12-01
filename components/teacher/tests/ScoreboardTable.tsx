@@ -20,6 +20,7 @@ import { deleteStudentAttempt } from "@/actions/test";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { getAvatarThumbUrl } from "@/lib/game-rank";
+import { matchesQuery } from "@/lib/text-fold";
 
 export interface ScoreboardAttempt {
   id: string;
@@ -87,9 +88,7 @@ export default function ScoreboardTable({
       })
       .filter((attempt) => {
         if (!normalizedSearch) return true;
-        const name = attempt.user.name?.toLowerCase() || "";
-        const email = attempt.user.email?.toLowerCase() || "";
-        return name.includes(normalizedSearch) || email.includes(normalizedSearch);
+        return matchesQuery(`${attempt.user.name ?? ""} ${attempt.user.email ?? ""}`, normalizedSearch);
       });
   }, [attempts, search, status, classFilter]);
 

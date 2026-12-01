@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useTransition, useMemo, useDeferredValue } from "react";
 import {
   getUsers,
   toggleUserApproval,
@@ -44,6 +44,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { foldText } from "@/lib/text-fold";
 import {
   Dialog,
   DialogContent,
@@ -60,7 +61,6 @@ const USERS_PAGE_SIZE = 30;
 export default function UserManagementPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [classes, setClasses] = useState<any[]>([]);
-  const [filteredUsers, setFilteredUsers] = useState<AdminUser[]>([]);
   const [resetResult, setResetResult] = useState<{
     name: string;
     email: string;
@@ -82,36 +82,26 @@ export default function UserManagementPage() {
     loadUsers();
   }, []);
 
+  // Tìm kiếm mượt (02/12/2026 thầy báo lag): ô nhập cập nhật ngay, danh sách (hơn 100 ô chọn) vẽ lại sau ở mức ưu tiên thấp;
+  // tên + email bỏ dấu sẵn một lần → "thanh" khớp "Thành"
+  const deferredSearch = useDeferredValue(search);
+  const searchKeys = useMemo(() => new Map(users.map((u) => [u.id, foldText(`${u.name ?? ""} ${u.email}`)])), [users]);
+  const filteredUsers = useMemo(() => {
+    const words = foldText(deferredSearch).split(" ").filter(Boolean);
+    return users.filter(
+      (u) =>
+        (words.length === 0 || words.every((w) => (searchKeys.get(u.id) ?? "").includes(w))) &&
+        (roleFilter === "ALL" || u.role === roleFilter) &&
+        (typeFilter === "ALL" || u.studentType === typeFilter) &&
+        (levelFilter === "ALL" || u.level === levelFilter) &&
+        (classFilter === "ALL" || u.classId === classFilter),
+    );
+  }, [users, searchKeys, deferredSearch, roleFilter, typeFilter, levelFilter, classFilter]);
+
+  // Đổi bộ lọc → về trang đầu của danh sách
   useEffect(() => {
-    let result = users;
-
-    if (search) {
-      result = result.filter(
-        (u) =>
-          u.name?.toLowerCase().includes(search.toLowerCase()) ||
-          u.email.toLowerCase().includes(search.toLowerCase()),
-      );
-    }
-
-    if (roleFilter !== "ALL") {
-      result = result.filter((u) => u.role === roleFilter);
-    }
-
-    if (typeFilter !== "ALL") {
-      result = result.filter((u) => u.studentType === typeFilter);
-    }
-
-    if (levelFilter !== "ALL") {
-      result = result.filter((u) => u.level === levelFilter);
-    }
-
-    if (classFilter !== "ALL") {
-      result = result.filter((u) => u.classId === classFilter);
-    }
-
-    setFilteredUsers(result);
     setVisibleCount(USERS_PAGE_SIZE);
-  }, [search, roleFilter, typeFilter, levelFilter, classFilter, users]);
+  }, [deferredSearch, roleFilter, typeFilter, levelFilter, classFilter]);
 
   const loadUsers = async () => {
     try {

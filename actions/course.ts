@@ -8,6 +8,7 @@ import { redirect } from "next/navigation";
 import { s3Client } from "@/lib/s3";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { Prisma, User } from "@prisma/client";
+import { matchesQuery } from "@/lib/text-fold";
 
 function buildCourseVisibilityWhere(user: User | null): Prisma.CourseWhereInput {
   if (!user || user.role === 'ADMIN' || user.role === 'TEACHER') return {};
@@ -162,18 +163,13 @@ export async function getCourses(options?: {
 
   const courses = await prisma.course.findMany({
     where: {
-      ...buildCourseVisibilityWhere(viewerUser as unknown as User),
-      ...(isPublished !== undefined ? { isPublished } : {}),
-      ...(userId ? { userId } : {}),
-      ...(level ? { level } : {}),
-      ...(search
-        ? {
-            OR: [
-              { title: { contains: search, mode: "insensitive" } },
-              { description: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+      // AND: trước đây điều kiện tìm kiếm (OR) ghi đè điều kiện "khoá của lớp mình" (cũng là OR) → học sinh tìm thấy khoá lớp khác
+      AND: [
+        buildCourseVisibilityWhere(viewerUser as unknown as User),
+        isPublished !== undefined ? { isPublished } : {},
+        userId ? { userId } : {},
+        level ? { level } : {},
+      ],
     },
     include: {
       chapters: {
@@ -201,7 +197,8 @@ export async function getCourses(options?: {
     },
     orderBy: sort === "default" ? { createdAt: "desc" } : { updatedAt: sort },
   });
-  return courses;
+  // Tìm không dấu (lib/text-fold.ts): "dao ham" khớp "Đạo hàm" — lọc sau khi lấy (ít khoá)
+  return search?.trim() ? courses.filter((c) => matchesQuery(`${c.title} ${c.description ?? ""}`, search)) : courses;
 }
 
 export async function getCourseById(courseId: string) {

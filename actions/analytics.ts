@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 import { StudentType, Level } from "@prisma/client"
 import { compareVietnameseName } from "@/lib/utils"
+import { matchesQuery } from "@/lib/text-fold"
 
 export async function getAnalytics() {
     const session = await auth()
@@ -382,6 +383,12 @@ export async function getGlobalTestAnalytics(filters: {
     }
 
     // 1. Get all approved students (universal access model) with optional search
+    // Tìm tên / email không dấu (02/12/2026): lọc id khớp trước, "thanh" khớp "Thành"
+    const searchIds = search?.trim()
+        ? (await prisma.user.findMany({ where: { role: 'STUDENT', isApproved: true }, select: { id: true, name: true, email: true } }))
+            .filter((u) => matchesQuery(`${u.name ?? ""} ${u.email ?? ""}`, search))
+            .map((u) => u.id)
+        : null;
     const students = await prisma.user.findMany({
         where: {
             role: 'STUDENT',
@@ -389,10 +396,7 @@ export async function getGlobalTestAnalytics(filters: {
             studentType: studentType ? studentType : undefined,
             level: level ? level : undefined,
             ...(classIds && classIds.length > 0 ? { classId: { in: classIds } } : {}),
-            OR: search ? [
-                { name: { contains: search, mode: 'insensitive' } },
-                { email: { contains: search, mode: 'insensitive' } }
-            ] : undefined
+            ...(searchIds ? { id: { in: searchIds } } : {}),
         },
         select: {
             id: true,

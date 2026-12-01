@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import axios from "axios";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { matchesQuery } from "@/lib/text-fold";
 
 interface FolderItem {
   name: string;
@@ -82,13 +83,9 @@ export function VideoExplorer({ onSelect, className }: VideoExplorerProps) {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   };
 
-  const filteredFolders = folders.filter(f => 
-    f.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-  
-  const filteredFiles = files.filter(f => 
-    f.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredFolders = searchQuery.trim() ? folders.filter((f) => matchesQuery(f.name, searchQuery)) : folders;
+
+  const filteredFiles = searchQuery.trim() ? files.filter((f) => matchesQuery(f.name, searchQuery)) : files;
 
   const breadcrumbs = currentPrefix.split("/").filter(Boolean);
 
