@@ -70,9 +70,18 @@ export function farmOccluders(ground: (x: number, z: number) => number): Occlude
   for (const s of [-1, 1]) add(GATE.x + s * 1.9, GATE.z, 0.38, 0.38, 0, 4.4);
   add(GATE.x, GATE.z, 2.85, 1.1, 3.2, 4.45);
   for (const c of COTTAGES) add(c.x, c.z, 2.1, 1.67, 0, 5.1, c.r);
-  // Bảng Việc Làng: mặt bảng + mái nhỏ (1,72 × 1,5 m, cột 2,05 m)
-  add(BOARD.x, BOARD.z, 1.08, 0.24, 0.7, 2.25, BOARD.r);
+  // Bảng Việc Làng KHÔNG ở đây: bảng thấp, người chơi hay đứng sát trước bảng → nâng máy quay thành nhìn thẳng từ trên xuống;
+  // thay vào đó bảng tự mờ đi khi chắn (boardOccluder + farmNpcs.tsx)
   return out;
+}
+/** khối Bảng Việc Làng (mặt bảng + mái nhỏ hai mái chìa ±0,4 m; mặt 1,72 × 1,5 m, cột 2,05 m) — để làm mờ bảng khi chắn nhân vật */
+export function boardOccluder(ground: (x: number, z: number) => number): Occluder {
+  const g = ground(BOARD.x, BOARD.z);
+  return { x: BOARD.x, z: BOARD.z, hx: 1.1, hz: 0.42, r: BOARD.r, y0: g + 0.7, y1: g + 2.25 };
+}
+/** vật che mỏng (bảng) có chắn đường nhìn từ máy quay tới vai HOẶC thân dưới nhân vật không */
+export function blocksView(o: Occluder, hx: number, hy: number, hz: number, cx: number, cy: number, cz: number): boolean {
+  return occludeT(hx, hy, hz, cx, cy, cz, [o]) < 1 || occludeT(hx, hy - CAM_PULL.body, hz, cx, cy, cz, [o]) < 1;
 }
 
 /**
@@ -114,9 +123,9 @@ export function occludeT(ax: number, ay: number, az: number, bx: number, by: num
 /**
  * comfy: kéo vào mà máy quay còn cách nhân vật ≥ comfy (m) thì chỉ kéo; gần hơn (vật che sát lưng, vd. đứng ngay trước Bảng Việc Làng)
  * thì NÂNG máy quay lên cho đường nhìn vượt qua đỉnh vật (tối đa maxPitch); vẫn không được mới kéo sát (≥ min).
- * pad: khoảng chừa trước mặt vật che.
+ * pad: khoảng chừa trước mặt vật che. body: thân dưới thấp hơn điểm nhìn bao nhiêu (m) — cũng phải nhìn thấy.
  */
-export const CAM_PULL = { comfy: 2.2, min: 0.75, pad: 0.3, maxPitch: 1.2 } as const;
+export const CAM_PULL = { comfy: 2.2, min: 0.75, pad: 0.3, maxPitch: 1.25, body: 0.85 } as const;
 /** tỉ lệ khoảng cách máy quay nên giữ (0…1 của khoảng đầy đủ `len`) khi đoạn nhìn vướng vật ở phần `t` */
 export function camPullK(len: number, t: number): number {
   if (t >= 1 || len <= 0) return 1;
@@ -140,19 +149,23 @@ export function liftCam(hx: number, hy: number, hz: number, cx: number, cy: numb
  */
 export function camAvoid(hx: number, hy: number, hz: number, cx: number, cy: number, cz: number, occ: Occluder[]): { lift: number; k: number } {
   const len = Math.hypot(cx - hx, cy - hy, cz - hz);
-  const t = occludeT(hx, hy, hz, cx, cy, cz, occ);
+  // nhìn thấy cả người: đường nhìn tới điểm nhìn (ngang vai) VÀ tới thân dưới (thấp hơn CAM_PULL.body) — chỉ thấy đỉnh đầu nhô
+  // trên mép bảng vẫn là bị che (ảnh fix-g7: nâng vừa đủ cho đầu thì thân vẫn khuất sau Bảng Việc Làng)
+  const ly = hy - CAM_PULL.body;
+  const seen = (x: number, y: number, z: number) => Math.min(occludeT(hx, hy, hz, x, y, z, occ), occludeT(hx, ly, hz, x, y, z, occ));
+  const t = seen(cx, cy, cz);
   if (t >= 1) return { lift: 0, k: 1 };
   if (t * len - CAM_PULL.pad >= CAM_PULL.comfy) return { lift: 0, k: camPullK(len, t) };
   // vật che sát: thử nâng dần (mỗi nấc ~6°) tới khi đường nhìn trống
   const p0 = Math.atan2(cy - hy, Math.hypot(cx - hx, cz - hz));
   for (let lift = 0.1; p0 + lift <= CAM_PULL.maxPitch + 1e-6; lift += 0.1) {
     const [x, y, z] = liftCam(hx, hy, hz, cx, cy, cz, lift);
-    if (occludeT(hx, hy, hz, x, y, z, occ) >= 1) return { lift, k: 1 };
+    if (seen(x, y, z) >= 1) return { lift, k: 1 };
   }
   // nâng hết cỡ vẫn vướng (vd. đứng sát sau lưng nhà cao): nâng hết cỡ rồi kéo vào trước vật
   const lift = Math.max(0, CAM_PULL.maxPitch - p0);
   const [x, y, z] = liftCam(hx, hy, hz, cx, cy, cz, lift);
-  return { lift, k: camPullK(len, occludeT(hx, hy, hz, x, y, z, occ)) };
+  return { lift, k: camPullK(len, seen(x, y, z)) };
 }
 /**
  * Làm mượt một đại lượng "tránh che" (k: 1 = không kéo, nhỏ hơn = kéo vào; dùng -lift cho góc nâng):

@@ -9,8 +9,8 @@ import path from "node:path";
 import { COL0, ROWS, act, growTiles, newFarm, nearestThirsty, parseSave, serialize, tileAt, worstThirst, type FarmState } from "@/lib/world/farm/farmSim";
 import { BARN, BOARD, FIELD, HOUSE, SPAWN, farmGround, frontOf, tillable, wayToField } from "@/lib/world/farm/farmLayout";
 import { TUT_DONE, parseTut, tutAfterAct, tutAfterMove, tutStart, tutTarget } from "@/lib/world/farm/farmTut";
-import { CAM_PULL, camAvoid, camPullK, farmOccluders, liftCam, occludeT, pullStep } from "@/lib/world/farm/farmCamera";
-import { placeBubble } from "@/lib/world/farm/farmBubble";
+import { CAM_PULL, blocksView, boardOccluder, camAvoid, camPullK, farmOccluders, liftCam, occludeT, pullStep } from "@/lib/world/farm/farmCamera";
+import { fitBand, placeBubble } from "@/lib/world/farm/farmBubble";
 
 const ROOT = process.cwd();
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
@@ -142,18 +142,29 @@ test("G6: công cụ 'hand' có biểu tượng + tên riêng (không còn bàn 
 
 // ───────── G7: máy quay bị nhà / bảng che ─────────
 const OCC = farmOccluders(farmGround);
-test("G7: đứng sát trước Bảng Việc Làng, máy quay lùi ra sau bảng → bị che; máy quay NÂNG lên cho đường nhìn vượt đỉnh bảng", () => {
+test("G7: đứng sát trước Bảng Việc Làng, máy quay ở sau bảng → bảng bị nhận là vật chắn (làm mờ), máy quay KHÔNG bị kéo / nâng", () => {
   const f = frontOf(BOARD, 1.1);
   const head = { x: f.x, y: farmGround(f.x, f.z) + 1.3, z: f.z };
-  // máy quay ở phía sau bảng (ngược hướng mặt bảng), cao hơn đầu 1,5 m, cách 5,2 m (như ảnh g08 / fix-g7-before)
+  // máy quay ở phía sau bảng (ngược hướng mặt bảng), cao hơn đầu 1,5 m, cách 5 m (như ảnh g08 / fix-g7-before)
   const back = { x: f.x - Math.sin(BOARD.r) * 5, y: head.y + 1.5, z: f.z - Math.cos(BOARD.r) * 5 };
-  const t = occludeT(head.x, head.y, head.z, back.x, back.y, back.z, OCC);
-  assert.ok(t < 0.3, `bảng che ngay sau lưng (t = ${t})`);
-  const a = camAvoid(head.x, head.y, head.z, back.x, back.y, back.z, OCC);
+  const board = boardOccluder(farmGround);
+  assert.equal(blocksView(board, head.x, head.y, head.z, back.x, back.y, back.z), true);
+  assert.deepEqual(camAvoid(head.x, head.y, head.z, back.x, back.y, back.z, OCC), { lift: 0, k: 1 });
+  // máy quay lệch sang phía nam (khoảng trống giữa bảng và sạp Cô Lam): bảng không chắn
+  const side = { x: f.x, y: head.y + 1.5, z: f.z + 5.2 };
+  assert.equal(blocksView(board, head.x, head.y, head.z, side.x, side.y, side.z), false);
+});
+
+test("G7: vật che sát lưng (khối thấp 2,7 m) → NÂNG máy quay cho đường nhìn tới cả vai lẫn thân dưới vượt đỉnh vật", () => {
+  const box = { x: 0, z: -1.2, hx: 1.5, hz: 0.4, r: 0, y0: 0, y1: 2.7 };
+  const head = { x: 0, y: 1.3, z: 0 };
+  const cam = { x: 0, y: 2.8, z: -5 };
+  const a = camAvoid(head.x, head.y, head.z, cam.x, cam.y, cam.z, [box]);
   assert.ok(a.lift > 0 && a.k === 1, JSON.stringify(a));
-  const [x, y, z] = liftCam(head.x, head.y, head.z, back.x, back.y, back.z, a.lift);
-  assert.equal(occludeT(head.x, head.y, head.z, x, y, z, OCC), 1, "đường nhìn sau khi nâng không vướng");
-  assert.ok(Math.abs(Math.hypot(x - head.x, y - head.y, z - head.z) - Math.hypot(back.x - head.x, back.y - head.y, back.z - head.z)) < 1e-6, "giữ khoảng cách");
+  const [x, y, z] = liftCam(head.x, head.y, head.z, cam.x, cam.y, cam.z, a.lift);
+  assert.equal(occludeT(head.x, head.y, head.z, x, y, z, [box]), 1, "đường nhìn tới vai sau khi nâng không vướng");
+  assert.equal(occludeT(head.x, head.y - CAM_PULL.body, head.z, x, y, z, [box]), 1, "thân dưới cũng thấy (không chỉ nhô đỉnh đầu)");
+  assert.ok(Math.abs(Math.hypot(x - head.x, y - head.y, z - head.z) - Math.hypot(cam.x, cam.y - head.y, cam.z)) < 1e-6, "giữ khoảng cách");
   // vật che cách xa (đứng cách kho thóc 3 m, máy quay ở sau kho): kéo máy quay vào trước vách kho thay vì nâng
   const h2 = { x: BARN.x, y: farmGround(BARN.x, BARN.z + 5.25) + 1.3, z: BARN.z + 5.25 };
   const c2 = { x: BARN.x, y: h2.y + 1.5, z: h2.z - 6 };
@@ -161,9 +172,6 @@ test("G7: đứng sát trước Bảng Việc Làng, máy quay lùi ra sau bản
   const b2 = camAvoid(h2.x, h2.y, h2.z, c2.x, c2.y, c2.z, OCC);
   const len2 = Math.hypot(c2.x - h2.x, c2.y - h2.y, c2.z - h2.z);
   assert.ok(t2 < 1 && b2.lift === 0 && b2.k < t2 && b2.k * len2 >= CAM_PULL.comfy - 1e-6, JSON.stringify({ t2, b2 }));
-  // máy quay lệch sang phía nam (khoảng trống giữa bảng và sạp Cô Lam): không vướng → giữ nguyên
-  const front = { x: f.x, y: head.y + 1.5, z: f.z + 5.2 };
-  assert.deepEqual(camAvoid(head.x, head.y, head.z, front.x, front.y, front.z, OCC), { lift: 0, k: 1 });
 });
 
 test("G7: nhà nông che khi máy quay ở sau nhà; nhân vật đứng dưới hiên (trong khối) không kéo; khoảng trống thì không đổi", () => {
@@ -210,25 +218,26 @@ test("bong bóng NPC: kẹp vào vùng an toàn (tai thỏ) và né nút HUD; h�
 });
 
 // ───────── cụm vòng công cụ (điện thoại) ─────────
-test("vòng công cụ: các ô tròn không tì / đè nhau ở mọi --u (ô kẹp 44 px), số sức lực nằm dưới nút LÀM", () => {
+test("vòng công cụ: các ô không tì / đè nhau ở mọi --u (ô kẹp 44 px) — cả hộp chữ nhật, kể cả ô đang chọn phóng 1,08; số sức lực nằm dưới nút LÀM", () => {
   const css = read("components/world/scene/farm/farmui.css");
-  const mul = (i: string) => {
-    const m = css.match(new RegExp(`\\.fm-pslot--${i} \\{ left: calc\\(50% ([+-]) var\\(--Rb?\\) \\* ([\\d.]+)\\); top: calc\\(50% ([+-]) var\\(--Rb?\\) \\* ([\\d.]+)\\);`));
+  const pos = (i: string) => {
+    const m = css.match(new RegExp(`\\.fm-pslot--${i} \\{ left: calc\\(50% ([+-]) var\\(--ps\\) \\* ([\\d.]+)\\); top: calc\\(50% ([+-]) var\\(--ps\\) \\* ([\\d.]+)\\);`));
     assert.ok(m, `fm-pslot--${i}`);
     return [(m[1] === "-" ? -1 : 1) * Number(m[2]), (m[3] === "-" ? -1 : 1) * Number(m[4])];
   };
-  const slots = ["0", "1", "2", "3"].map(mul);
-  const bag = mul("bag");
-  for (const u of [0.6, 0.7, 0.8, 0.9, 1, 1.15]) {
+  const order = ["bag", "0", "1", "2", "3"].map(pos);
+  for (const u of [0.6, 0.72, 0.8, 1, 1.2]) {
     const ps = Math.max(44, u * 54);
-    const R = Math.max(u * 104, ps * 2.1);
-    const Rb = R + ps + 6;
-    const P = slots.map(([a, b]) => [a * R, b * R]);
-    for (let i = 1; i < P.length; i++) assert.ok(Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) >= ps + 2, `u=${u} ô ${i - 1}/${i}`);
-    // không đè vòng sức quanh nút LÀM (bán kính nút 46u + vòng 7 px)
-    for (const [x, y] of P) assert.ok(Math.hypot(x, y) - ps / 2 >= u * 46 + 7, `u=${u} chạm vòng sức`);
-    const B = [bag[0] * Rb, bag[1] * Rb];
-    assert.ok(Math.hypot(B[0] - P[0][0], B[1] - P[0][1]) >= (ps + 44) / 2 + 2, `u=${u} giỏ`);
+    const P = order.map(([a, b], i) => ({ x: a * ps, y: b * ps, h: (i === 0 ? 44 : ps * 1.08) / 2 }));
+    for (let i = 0; i < P.length; i++)
+      for (let j = i + 1; j < P.length; j++) {
+        const a = P[i];
+        const b = P[j];
+        const apart = Math.abs(a.x - b.x) >= a.h + b.h + 2 || Math.abs(a.y - b.y) >= a.h + b.h + 2;
+        assert.ok(apart, `u=${u} ô ${i}/${j}`);
+      }
+    // không đè nút LÀM + vòng sức (bán kính 46u + 7 px)
+    for (const p of P.slice(1)) assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) - p.h >= u * 46 + 7, `u=${u} chạm nút LÀM`);
   }
   assert.match(css, /\.fm-use__st \{[^}]*top: calc\(100% \+ 9px\)/);
 });

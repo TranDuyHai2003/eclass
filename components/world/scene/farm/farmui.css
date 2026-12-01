@@ -47,7 +47,7 @@
 button.fm-thirst { position: relative; pointer-events: auto; border: 0 !important; cursor: pointer; transition: transform 0.12s; }
 button.fm-thirst::before { content: ""; position: absolute; inset: -5px -4px; }
 button.fm-thirst:active { transform: scale(0.95); }
-.fm-thirst__go { font-weight: 900; font-size: 1.15em; line-height: 1; margin-left: -2px !important; opacity: 0.7; }
+.fm-thirst__go { font-weight: 900; opacity: 0.7; }
 .fm-thirst.lv2 { background: linear-gradient(180deg, #fff1dc, #ffd9a8) !important; }
 .fm-thirst.lv3, .fm-thirst.lv4 { background: linear-gradient(180deg, #ffe4de, #ffb7a6) !important; animation: fm-throb 1.2s ease-in-out infinite; }
 
@@ -147,10 +147,11 @@ button.fm-thirst:active { transform: scale(0.95); }
 .fm-energy.is-low { animation: fm-throb 1.4s ease-in-out infinite; }
 
 /* ── nút LÀM + vòng công cụ (điện thoại) ── */
-/* --ps: cỡ ô vòng (≥ 44 px); --R: bán kính vòng cung tính theo --ps (trước: theo --u → điện thoại ngang --u nhỏ, ô kẹp 44 px mà khoảng
-   cách co lại → các ô tì / đè nhau, dò tràn báo chồng). Góc 184° → 88°, cách 32°: dây cung ≥ --ps + 4 px. */
+/* --ps: cỡ ô vòng (≥ 44 px). Ô xếp hình chữ L ôm nút LÀM, toạ độ theo bội của --ps (trước: theo --u → điện thoại ngang --u nhỏ,
+   ô kẹp 44 px mà khoảng cách co lại → các ô tì / đè nhau, dò tràn báo 7 chỗ chồng). Hai ô kề nhau luôn cách ≥ 1,18 --ps theo một
+   trục → hộp chữ nhật của ô (kể cả ô đang chọn phóng 1,08) không giao nhau. */
 .fm-pad {
-  --ps: max(44px, calc(var(--u) * 54px)); --R: max(calc(var(--u) * 104px), calc(var(--ps) * 2.1)); --Rb: calc(var(--R) + var(--ps) + 6px);
+  --ps: max(44px, calc(var(--u) * 54px));
   position: absolute; right: calc(var(--pr) + 4px); bottom: calc(var(--pb) + 24px); width: calc(var(--u) * 92px); height: calc(var(--u) * 92px);
 }
 .fm-use {
@@ -175,15 +176,15 @@ button.fm-thirst:active { transform: scale(0.95); }
 }
 .fm-pslot.is-on { box-shadow: inset 0 0 0 3px var(--gold), 0 0 0 2px #3b2a20, 0 0 14px rgba(255, 210, 110, 0.8); transform: translate(-50%, -50%) scale(1.08); }
 /* vòng cung quanh nút LÀM (tâm nút = 50% 50%) */
-.fm-pslot--0 { left: calc(50% - var(--R) * 0.9976); top: calc(50% + var(--R) * 0.0698); }
-.fm-pslot--1 { left: calc(50% - var(--R) * 0.8829); top: calc(50% - var(--R) * 0.4695); }
-.fm-pslot--2 { left: calc(50% - var(--R) * 0.5); top: calc(50% - var(--R) * 0.866); }
-.fm-pslot--3 { left: calc(50% + var(--R) * 0.0349); top: calc(50% - var(--R) * 0.9994); }
-.fm-pslot--bag { left: calc(50% - var(--Rb) * 0.9945); top: calc(50% + var(--Rb) * 0.1045); width: 44px; height: 44px; background: linear-gradient(180deg, #efe0bb, #e2cd9c) !important; }
+.fm-pslot--0 { left: calc(50% - var(--ps) * 1.86); top: calc(50% + var(--ps) * 0.32); }
+.fm-pslot--1 { left: calc(50% - var(--ps) * 1.86); top: calc(50% - var(--ps) * 0.91); }
+.fm-pslot--2 { left: calc(50% - var(--ps) * 1.05); top: calc(50% - var(--ps) * 2.09); }
+.fm-pslot--3 { left: calc(50% + var(--ps) * 0.14); top: calc(50% - var(--ps) * 2.09); }
+.fm-pslot--bag { left: calc(50% - var(--ps) * 3.1); top: calc(50% + var(--ps) * 0.32); width: 44px; height: 44px; background: linear-gradient(180deg, #efe0bb, #e2cd9c) !important; }
 .fm-pslot .fm-slot__n { right: -4px; bottom: -4px; }
 .fm-pslot .fm-slot__mini { left: -4px; bottom: -4px; }
 .fm-pslot .fm-slot__gauge { right: 2px; top: 10px; bottom: 10px; width: 5px; }
-.fm-pad__hint { position: absolute; right: 0; bottom: calc(100% + var(--u) * 128px); white-space: normal; width: max-content; max-width: min(260px, calc(100vw - 2 * var(--pr) - 8px)); }
+.fm-pad__hint { position: absolute; right: 0; bottom: calc(50% + var(--ps) * 2.59 + 10px); white-space: normal; width: max-content; max-width: min(260px, calc(100vw - 2 * var(--pr) - 8px)); }
 .is-pop { animation: fm-bump 0.36s ease-out; }
 
 /* ── nút phụ (quy hoạch / xoay) ── */
@@ -271,8 +272,6 @@ button.fm-thirst:active { transform: scale(0.95); }
 @media (max-width: 700px) {
   .fm-status { top: calc(var(--pt) + var(--u) * 58px); left: auto; right: var(--pr); transform: none; justify-content: flex-end; max-width: calc(100% - var(--pr) - 120px); }
   .fm-toasts { top: calc(var(--pt) + var(--u) * 140px); width: calc(100% - 2 * var(--pr)); }
-  .fm-tut { top: calc(var(--pt) + var(--u) * 140px); width: calc(100% - 2 * var(--pr)); }
-  .has-tut .fm-toasts { top: calc(var(--pt) + var(--u) * 140px + 72px); }
   .fm-side { top: calc(var(--pt) + var(--u) * 150px); }
   .fm-tile { bottom: calc(var(--pb) + var(--u) * 250px); }
   .fm-grid.is-seeds { grid-template-columns: 1fr; }
@@ -287,9 +286,6 @@ button.fm-thirst:active { transform: scale(0.95); }
 @media (max-height: 480px) {
   .fm-status { top: var(--pt); }
   .fm-toasts { top: calc(var(--pt) + var(--u) * 46px); width: min(420px, calc(100% - 2 * var(--pr) - 320px)); }
-  .fm-tut { top: calc(var(--pt) + 44px); width: min(440px, calc(100% - 2 * var(--pr) - 330px)); padding: 4px 4px 4px 6px !important; }
-  .fm-tut__ico { width: 32px; height: 32px; }
-  .has-tut .fm-toasts { top: calc(var(--pt) + 44px + 62px); }
   .fm-tile { bottom: auto; top: calc(var(--pt) + 164px); left: var(--pl); transform: none; max-width: min(300px, 36vw); }
   .fm-side { top: calc(var(--pt) + 52px); }
   .fm-panel { padding: 8px 10px 10px !important; }
@@ -334,10 +330,24 @@ button.fm-thirst:active { transform: scale(0.95); }
 .fm-slot.is-tut, .fm-pslot.is-tut, .fm-use.is-tut { animation: fm-tutglow 1.1s ease-in-out infinite; }
 .fm-still .fm-slot.is-tut, .fm-still .fm-pslot.is-tut, .fm-still .fm-use.is-tut { animation: none; outline: 3px solid #ffd36a !important; outline-offset: 2px; }
 .fm-still .fm-tut, .fm-still .fm-tut__ico { animation: none; }
+@media (max-width: 700px) {
+  .fm-tut { top: calc(var(--pt) + var(--u) * 140px); width: calc(100% - 2 * var(--pr)); }
+  .has-tut .fm-toasts { top: calc(var(--pt) + var(--u) * 140px + 72px); }
+}
+@media (max-height: 480px) {
+  /* điện thoại ngang: đủ chỗ (≥ 844 px) thì bảng giờ + xu + dải cảnh báo một dòng; hẹp hơn thì xuống dòng — thẻ hướng dẫn / thông báo
+     tự xếp xuống dưới bảng giờ (farmTut.tsx placeTut) nên không che dải "ô đang héo" */
+  /* (667 px rộng thì @media max-width 700 kéo bảng giờ sang phải, đè cụm nút góc phải của thế giới → giữ ở giữa) */
+  .fm-status { left: 50%; right: auto; transform: translateX(-50%); justify-content: center; max-width: calc(100% - 2 * var(--pr) - 236px); }
+  .fm-tut { top: calc(var(--pt) + 44px); width: min(440px, calc(100% - 2 * var(--pr) - 330px)); padding: 4px 4px 4px 6px !important; }
+  .fm-tut__ico { width: 32px; height: 32px; }
+  .has-tut .fm-toasts { top: calc(var(--pt) + 44px + 62px); }
+}
 /* trong farm, thẻ hướng dẫn CHUNG của thế giới nhường chỗ cho hướng dẫn trồng trọt (về Quảng trường thì hiện tiếp) */
 body:has(.fm-root) .w-tut { display: none !important; }
 
-@keyframes fm-tutin { from { opacity: 0; transform: translate(-50%, -10px) scale(0.96); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* chỉ dùng `translate` / `scale` riêng (không đụng `transform`): vị trí thẻ do farmTut.tsx đặt (transform: none) */
+@keyframes fm-tutin { from { opacity: 0; translate: 0 -10px; scale: 0.96; } to { opacity: 1; translate: 0 0; scale: 1; } }
 @keyframes fm-tutbob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes fm-tutglow { 0%, 100% { box-shadow: inset 0 0 0 2px #3b2a20, 0 0 0 0 rgba(255, 211, 106, 0); } 50% { box-shadow: inset 0 0 0 3px #ffd36a, 0 0 0 4px rgba(255, 211, 106, 0.55), 0 0 18px rgba(255, 200, 80, 0.9); } }
 @keyframes fm-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }

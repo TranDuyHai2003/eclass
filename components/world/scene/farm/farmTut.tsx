@@ -7,7 +7,7 @@
  *  • G5: chạm dải "N ô đang héo" → máy quay quay về ô khát gần nhất + mũi tên cam trên ô + thông báo có hướng / khoảng cách,
  *    tay cầm sẵn bình tưới.
  */
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { create } from "zustand";
@@ -19,6 +19,8 @@ import { fxReducedMotion } from "../../fx/fxClock";
 import { PLOT_TOP, farmGround, wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
 import { yawToward } from "@/lib/world/farm/farmCamera";
 import { nearestThirsty, tileAt, type ActionKind, type Tool } from "@/lib/world/farm/farmSim";
+import { fitBand } from "@/lib/world/farm/farmBubble";
+import type { Box } from "@/lib/world/labelFit";
 import { TUT_DONE, TUT_KEY, TUT_STEPS, parseTut, tutAfterAct, tutAfterMove, tutStart, tutTarget, type Cell } from "@/lib/world/farm/farmTut";
 import { FARM, SIM, farmToast, syncFarm, useFarm } from "./farmState";
 import { Footprints, Sprout } from "lucide-react";
@@ -97,18 +99,20 @@ export function focusThirsty() {
   const n = nearestThirsty(SIM.s, w.player.x, w.player.z);
   if (!n) return;
   const now = performance.now();
-  BEACON.warn = { x: n.x, z: n.z, until: now + 8000 };
-  FOCUS.x = n.x;
-  FOCUS.z = n.z;
+  // mũi tên cam ở lại tới khi tưới xong ô (hoặc 30 s); người chơi còn ở bậc khác → mũi tên + máy quay chỉ LỐI lên ruộng trước
+  BEACON.warn = { x: n.x, z: n.z, until: now + 30000 };
+  const to = wayToField(w.player.x, w.player.z);
+  const aim = to ?? n;
+  FOCUS.x = aim.x;
+  FOCUS.z = aim.z;
   FOCUS.until = now + 1100;
   if (SIM.s.tool !== "can") {
     SIM.s.tool = "can";
     syncFarm(true);
   }
   sfx.click();
-  const to = wayToField(w.player.x, w.player.z);
-  // máy quay sẽ quay về phía ô → mũi tên tính theo hướng nhìn SAU khi quay
-  const yaw = Math.atan2(-(n.x - w.player.x), -(n.z - w.player.z));
+  // máy quay sẽ quay về phía điểm cần tới → mũi tên chữ tính theo hướng nhìn SAU khi quay
+  const yaw = Math.atan2(-(aim.x - w.player.x), -(aim.z - w.player.z));
   if (to) {
     const a = wayArrow(w.player.x, w.player.z, to.x, to.z, yaw);
     const via = to.via === "stairs" ? (vi ? "bậc đá" : "the stone steps") : vi ? "cổng ruộng" : "the field gate";
@@ -178,21 +182,67 @@ function stepText(step: number, vi: boolean, touch: boolean, tool: Tool, can: nu
 }
 
 /** thẻ hướng dẫn (HUD farm, dải trên — không che giữa màn) */
+/** ô HUD thẻ hướng dẫn / cột thông báo phải tránh (bản đồ nhỏ, nhiệm vụ ghim, nút góc phải của thế giới, nút phụ farm, thẻ ô) */
+const AVOID_HUD = ".w-hud .w-round, .w-minimap, .w-quest, .fm-side > *, .fm-tile, .fm-pad > *";
+/** xếp thẻ (và cột thông báo ngay dưới) vào khe trống dưới bảng giờ — lib/world/farm/farmBubble.ts fitBand */
+function placeTut(el: HTMLElement) {
+  const root = el.closest<HTMLElement>(".fm-root");
+  if (!root) return;
+  const R = root.getBoundingClientRect();
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:absolute;left:0;top:0;width:0;height:0;visibility:hidden;padding:0 env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)";
+  root.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const margin = 12 + Math.max(parseFloat(cs.paddingLeft) || 0, parseFloat(cs.paddingRight) || 0);
+  probe.remove();
+  const st = root.querySelector(".fm-status")?.getBoundingClientRect();
+  const top0 = (st && st.height ? st.bottom - R.top : 10) + 6;
+  const avoid: Box[] = [];
+  for (const a of document.querySelectorAll<HTMLElement>(AVOID_HUD)) {
+    const r = a.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) avoid.push({ L: r.left - R.left, T: r.top - R.top, R: r.right - R.left, B: r.bottom - R.top });
+  }
+  const p = fitBand(R.width, top0, el.offsetHeight || 52, avoid, Math.min(300, R.width - 2 * margin), 480, margin);
+  Object.assign(el.style, { left: `${p.x}px`, top: `${p.top}px`, width: `${p.w}px`, transform: "none" });
+  const ts = root.querySelector<HTMLElement>(".fm-toasts");
+  if (ts) {
+    const t = fitBand(R.width, p.top + el.offsetHeight + 6, 90, avoid, Math.min(260, R.width - 2 * margin), 440, margin);
+    Object.assign(ts.style, { left: `${t.x}px`, top: `${t.top}px`, width: `${t.w}px`, transform: "none" });
+  }
+}
+function useTutPlace(ref: RefObject<HTMLDivElement | null>, on: boolean, step: number) {
+  useEffect(() => {
+    if (!on) return;
+    const run = () => ref.current && placeTut(ref.current);
+    const raf = requestAnimationFrame(run);
+    const id = window.setInterval(run, 250);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearInterval(id);
+      // thẻ tắt: trả cột thông báo về chỗ mặc định (CSS)
+      const ts = document.querySelector<HTMLElement>(".fm-toasts");
+      if (ts) for (const k of ["left", "top", "width", "transform"] as const) ts.style[k] = "";
+    };
+  }, [ref, on, step]);
+}
+
 export function FarmTutCard({ vi, touch }: { vi: boolean; touch: boolean }) {
   useTutLoop();
   const step = useFarmTut((s) => s.step);
+  const ref = useRef<HTMLDivElement>(null);
   const tool = useFarm((s) => s.hud.tool);
   const can = useFarm((s) => s.hud.can);
   // chữ chỉ đường đổi theo bước chân / góc máy quay → vẽ lại theo vòng 200 ms của target
   useFarmTut((s) => s.target);
   useFarm((s) => s.hud.min10);
   const chap = useTransit((s) => s.chap);
+  useTutPlace(ref, step >= 0 && !chap, step);
   if (step < 0 || chap) return null;
   const { title, body } = stepText(step, vi, touch, tool, can);
   const last = step === TUT_STEPS.length - 1;
   const need = tutTool(step);
   return (
-    <div className="fm-tut pointer-events-auto" role="status" aria-live="polite" key={step}>
+    <div ref={ref} className="fm-tut pointer-events-auto" role="status" aria-live="polite" key={step}>
       <span className="fm-tut__ico" aria-hidden="true">
         {need ? <ToolIcon tool={need} size={26} /> : last ? <Sprout size={22} /> : <Footprints size={22} />}
       </span>
@@ -290,8 +340,12 @@ export function FarmBeacon() {
       const want = Math.atan2(-(FOCUS.x - s.player.x), -(FOCUS.z - s.player.z));
       s.camYaw = fxReducedMotion() ? want : yawToward(s.camYaw, want, Math.min(1, rawDt * 6));
     }
-    if (BEACON.warn && BEACON.warn.until < now) BEACON.warn = null;
-    const b = BEACON.warn ?? BEACON.tut;
+    const wt = BEACON.warn ? tileAt(SIM.s, BEACON.warn.x, BEACON.warn.z) : null;
+    // hết hạn / ô đã tưới (hoặc không còn cây) → tắt mũi tên cam
+    if (BEACON.warn && (BEACON.warn.until < now || !wt?.crop || wt.crop.dead || wt.wet > 0)) BEACON.warn = null;
+    // ô khát ở ruộng mà người chơi còn ở bậc khác: mũi tên cam đứng ở lối lên (bậc đá / cổng ruộng) trước
+    const way = BEACON.warn ? wayToField(s.player.x, s.player.z) : null;
+    const b = way ? { x: way.x, z: way.z } : (BEACON.warn ?? BEACON.tut);
     const g = grp.current;
     if (!g) return;
     g.visible = !!b;
