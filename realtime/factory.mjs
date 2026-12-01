@@ -10199,10 +10199,10 @@ const l27Relay = (y0, y) => [...l27Lead(y0, y), launch(7, y, 0), catcher(12, y, 
 const L27_A_ROW = L27_A[1];
 const L27_B_ROW = L27_B[1];
 const L27_REFS = [
-    { id: "south", name: L("Một cửa lớn ở hành lang Nam (né cơn bão đã thấy)", "One large gate in the South corridor (dodging the storm you saw)"), layout: l27Big(L27_B_ROW, 12), expect: { rate: 90 } },
-    { id: "twobig", name: L("Mỗi mỏ một cửa lớn: Bắc + Nam", "A large gate per quarry: North + South"), layout: [...l27Big(L27_A_ROW, 2), ...l27Big(L27_B_ROW, 12)], expect: { rate: 90 } },
-    { id: "bigrelay", name: L("Cửa lớn Nam + chuỗi trung chuyển nhỏ Bắc", "Large gate South + small relay chain North"), layout: [...l27Big(L27_B_ROW, 12), ...l27Relay(L27_A_ROW, 2)], expect: { rate: 90 } },
-    { id: "samelane", name: L("Hai cửa lớn chung hành lang Giữa", "Two large gates sharing the Middle corridor"), layout: [...l27Big(L27_A_ROW, 6), ...l27Big(L27_B_ROW, 8)], expect: { rate: 180 } },
+    { id: "south", name: L("Một cửa lớn ở hành lang Nam (né cơn bão đã thấy)", "One large gate in the South corridor (dodging the storm you saw)"), layout: l27Big(L27_B_ROW, 12), expect: { rate: 90, robust: 28, cost: 54 } },
+    { id: "twobig", name: L("Mỗi mỏ một cửa lớn: Bắc + Nam", "A large gate per quarry: North + South"), layout: [...l27Big(L27_A_ROW, 2), ...l27Big(L27_B_ROW, 12)], expect: { rate: 105, robust: 105, cost: 107 } },
+    { id: "bigrelay", name: L("Cửa lớn Nam + chuỗi trung chuyển nhỏ Bắc", "Large gate South + small relay chain North"), layout: [...l27Big(L27_B_ROW, 12), ...l27Relay(L27_A_ROW, 2)], expect: { rate: 102, robust: 83, cost: 113 } },
+    { id: "samelane", name: L("Hai cửa lớn chung hành lang Giữa", "Two large gates sharing the Middle corridor"), layout: [...l27Big(L27_A_ROW, 6), ...l27Big(L27_B_ROW, 8)], expect: { rate: 180, robust: 59, cost: 107 } },
 ];
 const L27_DEEP_COST = 120;
 export const L27 = {
