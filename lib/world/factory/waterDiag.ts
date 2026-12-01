@@ -235,20 +235,36 @@ export function waterPlace(m: DMap, ents: Iterable<DEnt>, x: number, y: number, 
   return best ? L(`cách ${dn(best).vi} ${bd} ô`, `${bd} tiles from ${dn(best).en}`) : L("", "");
 }
 
-export type WaterHint = L2 & { at?: { x: number; y: number } };
+/**
+ * `short`: câu NGẮN (≤ ~55 ký tự) nói ý chính — dòng mục tiêu một hàng của điện thoại ngang hiện câu này thay vì cắt "…" giữa lời dài
+ * (chơi thử mù đợt 4, ảnh f4-m-40: "Sà lan A không có đường tới bến bốc: luồng một chiều CỤT …"); mở ▾ / thẻ kết quả mới hiện đủ lời.
+ */
+export type WaterHint = L2 & { at?: { x: number; y: number }; short?: L2 };
+/** gắn câu ngắn vào lời đầy đủ */
+const withShort = (full: L2, short: L2): L2 & { short: L2 } => ({ ...full, short });
 
 /** lời giải thích + chỗ tô vòng vàng cho một lỗi tĩnh */
 export function issueText(i: WaterIssue): WaterHint {
   const dock = (r: Role) => (r === 0 ? L("bến bốc", "loading dock") : L("bến dỡ", "unloading dock"));
   switch (i.k) {
     case "nobarge":
-      return L("Chưa có sà lan nào. Chọn Sà lan rồi chạm một ô nước sát luồng.", "No barge yet. Pick Barge and tap a water tile next to your lane.");
+      return withShort(
+        L("Chưa có sà lan nào. Chọn Sà lan rồi chạm một ô nước sát luồng.", "No barge yet. Pick Barge and tap a water tile next to your lane."),
+        L("Chưa có sà lan: đặt Sà lan cạnh luồng.", "No barge yet: put one next to the lane."),
+      );
     case "nodock":
       return i.role === 0
-        ? L("Chưa có bến bốc. Đặt Bến bốc trên ô nước sát kho đệm ở bờ, mặt quay vào kho.", "No loading dock yet. Put one on the water tile next to a shore buffer, facing it.")
-        : L("Chưa có bến dỡ. Đặt Bến dỡ trên ô nước sát chợ, mặt quay vào chợ.", "No unloading dock yet. Put one on the water tile next to the market, facing it.");
+        ? withShort(
+            L("Chưa có bến bốc. Đặt Bến bốc trên ô nước sát kho đệm ở bờ, mặt quay vào kho.", "No loading dock yet. Put one on the water tile next to a shore buffer, facing it."),
+            L("Chưa có bến bốc: đặt sát kho đệm ở bờ.", "No loading dock: put one by a shore buffer."),
+          )
+        : withShort(
+            L("Chưa có bến dỡ. Đặt Bến dỡ trên ô nước sát chợ, mặt quay vào chợ.", "No unloading dock yet. Put one on the water tile next to the market, facing it."),
+            L("Chưa có bến dỡ: đặt sát chợ.", "No unloading dock: put one by the market."),
+          );
     case "face":
       return {
+        short: i.role === 0 ? L("Bến bốc (vòng vàng) không quay vào kho đệm.", "Loading dock (ring) doesn't face a buffer.") : L("Bến dỡ (vòng vàng) không quay vào chợ.", "Unloading dock (ring) doesn't face the market."),
         ...(i.role === 0
           ? L(
               "Bến bốc (vòng vàng) không quay vào kho đệm nào, nên sà lan cập bến mà không có hàng để bốc. Bến chỉ bốc từ KHO ĐỆM ở ô bờ ngay trước mặt: đặt kho ở đó cho băng đổ vào, hoặc Xoay bến về phía kho.",
@@ -262,6 +278,9 @@ export function issueText(i: WaterIssue): WaterHint {
       };
     case "hang":
       return {
+        short: i.side
+          ? L(`Không luồng nào chạy VÀO ${dock(i.role).vi} (vòng vàng).`, `No lane runs INTO the ${dock(i.role).en} (ring).`)
+          : L(`${dock(i.role).vi[0].toUpperCase()}${dock(i.role).vi.slice(1)} (vòng vàng) chưa nối luồng.`, `The ${dock(i.role).en} (ring) isn't on a lane.`),
         ...(i.side
           ? L(
               `Không có luồng nào chạy VÀO ${dock(i.role).vi} (vòng vàng): luồng một chiều bên cạnh chỉ chạy ngang qua, không rẽ vào bến. Sà lan không tới được bến nên đứng yên. Bến là một ô của tuyến: cho luồng đi xuyên qua ô bến (vào một phía, ra phía kia), hoặc nối bến bằng luồng hai chiều.`,
@@ -276,6 +295,7 @@ export function issueText(i: WaterIssue): WaterHint {
     case "noroute":
       if (i.dead)
         return {
+          short: L("Luồng một chiều CỤT ở vòng vàng: nối tiếp hoặc xoay ô.", "One-way lane dead-ends at the ring: extend or rotate it."),
           ...L(
             `${i.from === "barge" ? `Sà lan ${i.name ?? ""}`.trim() : i.from === "load" ? "Sà lan rời bến bốc" : "Sà lan rời bến dỡ"} không có đường tới ${dock(i.role).vi}: luồng một chiều CỤT ở ô vòng vàng (mũi tên chỉ ra chỗ không có luồng đi tiếp, hoặc đâm vào luồng ngược chiều), đi tới đó là hết đường. Nối tiếp luồng ở đó hoặc xoay ô đó cho vòng khép kín về ${dock(i.role).vi}.`,
             `${i.from === "barge" ? `Barge ${i.name ?? ""}`.trim() : i.from === "load" ? "A barge leaving the loading dock" : "A barge leaving the unloading dock"} has no route to the ${dock(i.role).en}: a one-way lane DEAD-ENDS at the amber ring (its arrow points where no lane continues, or into an opposing lane). Extend the lane there, or rotate that tile so the loop closes back to the ${dock(i.role).en}.`,
@@ -283,6 +303,12 @@ export function issueText(i: WaterIssue): WaterHint {
           at: i.dead,
         };
       return {
+        short:
+          i.from === "barge"
+            ? L(`Sà lan ${i.name ?? ""} (vòng vàng) không có luồng tới bến bốc.`.replace("  ", " "), `Barge ${i.name ?? ""} (ring) has no lane to a loading dock.`.replace("  ", " "))
+            : i.from === "load"
+              ? L("Không có luồng từ bến bốc (vòng vàng) tới bến dỡ.", "No lane from the loading dock (ring) to unloading.")
+              : L("Không có lối từ bến dỡ (vòng vàng) về bến bốc.", "No way back from the unloading dock (ring)."),
         ...(i.from === "barge"
           ? L(
               `Sà lan ${i.name ?? ""} (vòng vàng) không có đường luồng tới bến bốc, nên đứng yên. Sà lan chỉ đi trên ô luồng và theo mũi tên của luồng một chiều. Nối ô sà lan vào luồng dẫn tới bến bốc.`,
@@ -311,6 +337,7 @@ export function jamText(j: WaterJam, place: L2): WaterHint {
   const role = (b: JamBarge) => (b.phase === 1 ? L(`${b.name} chở hàng muốn đi tiếp`, `${b.name} is loaded and wants to go on`) : L(`${b.name} rỗng muốn vào bốc`, `${b.name} is empty and wants to load`));
   const roles = j.barges.slice(0, 2).map(role);
   return {
+    short: L(`Kẹt: sà lan ${who} mũi chạm mũi (vòng vàng).`, `Jam: barges ${whoEn} nose to nose (ring).`),
     ...L(
       `Sà lan ${who} mũi chạm mũi ${place.vi} (vòng vàng): ${roles.map((r) => r.vi).join(", ")}, chiếc nào cũng chờ ô của chiếc kia. Không ai lùi được nên kẹt mãi, chợ nhận 0 kiện. Sửa: tách lối vào và lối ra bằng luồng một chiều khép vòng, hoặc đặt đèn khối ở miệng đoạn hẹp (mũi tên chỉ vào đoạn đó) và chừa chỗ chờ ngoài lối ra.`,
       `Barges ${whoEn} are nose to nose ${place.en} (amber ring): ${roles.map((r) => r.en).join("; ")} — each waits for the other's tile. Neither can back up, so they're jammed for good and the market gets 0. Fix: split the way in and the way out with a closed one-way loop, or put block signals at the mouth of the narrow part (arrow pointing in) with a waiting spot off the exit path.`,

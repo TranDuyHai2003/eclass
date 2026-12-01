@@ -580,7 +580,9 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                 <i className="w-fc__goalmark" aria-hidden>
                   {hint ? <Lightbulb size={13} /> : "◆"}
                 </i>
-                {hint ? (hintText ?? specText(spec, variantRs1).hint)[lang] : goalText}
+                {/* dòng thu một hàng (điện thoại ngang): câu NGẮN nói ý chính thay vì cắt "…" lời chẩn đoán dài (chơi thử mù đợt 4,
+                    màn 23) — mở ▾ hiện đủ lời */}
+                {hint ? ((!goalOpen && hintText?.short) || hintText || specText(spec, variantRs1).hint)[lang] : goalText}
               </span>
               {answered && !predictOpen && mode === "main" && (
                 <button

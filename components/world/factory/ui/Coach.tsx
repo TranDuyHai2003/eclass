@@ -8,10 +8,10 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, GraduationCap, RotateCcw } from "lucide-react";
-import { isLevel2 } from "@/lib/world/factory/levels2";
+import { ALL_BY_ID, ORDER, isLevel2 } from "@/lib/world/factory/levels2";
 import { toolKey } from "@/lib/world/factory/sim";
 import { TER } from "@/lib/world/factory/defs";
-import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, TUT_STEP_GAP_MS, pickTutorial, stepAt, stepTarget, stepText, tutRest, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
+import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, TUT_STEP_GAP_MS, debutOf, focusOf, pickTutorial, stepAt, stepTarget, stepText, tutRest, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
 import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../../ui/notes";
 import { live, specOf, useFactory } from "../factoryState";
@@ -41,6 +41,22 @@ export function toolsOf(level: string, mode: string): string[] {
   return tools;
 }
 
+/** khoá công cụ mà lời giải tham chiếu của màn dùng (+ công cụ thêm của biến thể / bài Sâu) — lọc bài "công cụ mới" (tutorial.ts) */
+const focusMemo = new Map<string, string[] | undefined>();
+function levelFocus(level: string, mode: string): string[] | undefined {
+  const k = `${level}|${mode}`;
+  if (focusMemo.has(k)) return focusMemo.get(k);
+  const spec = specOf(level);
+  let f: string[] | undefined;
+  if (isLevel2(spec)) {
+    const extra = mode === "variant" ? spec.variant2.mods.tools : mode === "deep" ? spec.deep.mods?.tools : undefined;
+    const order = ORDER.map((id) => ({ id, tools: (ALL_BY_ID[id]?.tools ?? []) as readonly string[] }));
+    f = focusOf(spec.refs, extra ?? [], debutOf(order, level));
+  }
+  focusMemo.set(k, f);
+  return f;
+}
+
 let dirTurns = 0;
 if (typeof window !== "undefined")
   useFactory.subscribe((s, p) => {
@@ -66,10 +82,11 @@ function buildSnap(): TutSnap {
     phase: f.phase,
     tool: f.tool,
     tools: toolsOf(f.level, f.mode),
+    focus: levelFocus(f.level, f.mode),
     placed,
     cell: (x, y) => {
       const e = x >= 0 && y >= 0 && x < live.W && y < live.H ? live.grid.get(y * live.W + x) : undefined;
-      return e ? { kind: e.kind, dir: e.dir, locked: e.locked } : null;
+      return e ? { kind: e.kind, dir: e.dir, locked: e.locked, p0: e.p0 } : null;
     },
     predict: f.predict,
     predictOpen: f.predictOpen,

@@ -8,6 +8,7 @@
 import { KIND } from "./defs";
 import type { ToolId } from "./levels";
 import { bargeSpots } from "./placeHint";
+import { toolKey, type Command } from "./sim";
 import { TOOL_NAMES, type ToolName } from "./toolNames";
 
 export type L2 = { vi: string; en: string };
@@ -33,8 +34,8 @@ export interface TutSnap {
   tools: readonly string[];
   /** số công trình CỦA NGƯỜI CHƠI theo khoá công cụ (lõi `toolKey`: belt, split, inserter, tunnel, pole, gen, source = máy khoan…) */
   placed: Readonly<Record<string, number>>;
-  /** ô (x, y): loại / hướng / khoá, null = trống */
-  cell: (x: number, y: number) => { kind: number; dir: number; locked: boolean } | null;
+  /** ô (x, y): loại / hướng / khoá (+ tham số p0 nếu biết: bến bốc 0 / dỡ 1…), null = trống */
+  cell: (x: number, y: number) => { kind: number; dir: number; locked: boolean; p0?: number } | null;
   predict: string | null;
   predictOpen: boolean;
   /** màn có câu dự đoán */
@@ -54,6 +55,12 @@ export interface TutSnap {
   W?: number;
   H?: number;
   water?: (x: number, y: number) => boolean;
+  /**
+   * khoá công cụ (lõi `toolKey`) mà lời giải tham chiếu của màn THẬT SỰ dùng (`focusOf`) — undefined = không biết (màn lớp 1, Thế giới
+   * mở, test cũ): coi như màn dùng mọi công cụ có trên hotbar. Chơi thử mù đợt 4: màn 23 (sà lan) có ô Bộ chia trên hotbar nhưng không
+   * lời giải nào cần, vậy mà thẻ "Chọn Bộ chia mới ở thanh dưới" chiếm khe trái suốt lúc người chơi đang dựng luồng.
+   */
+  focus?: readonly string[];
 }
 
 export interface TutStep {
@@ -95,6 +102,9 @@ export function startTool(level: string, tools: readonly string[], stars: number
   return tools.includes("belt") ? "belt" : (tools[0] ?? "view");
 }
 
+/** màn có dùng một trong các khoá công cụ này không (không biết `focus` → có) */
+const usesAny = (s: TutSnap, keys: readonly string[]) => !s.focus || keys.some((k) => s.focus!.includes(k));
+
 const sum = (s: TutSnap, keys: readonly string[]) => keys.reduce((a, k) => a + (s.placed[k] ?? 0), 0);
 const placedMore = (keys: readonly string[], n = 1) => (s: TutSnap, b: TutSnap) => sum(s, keys) >= sum(b, keys) + n;
 const holding = (tools: readonly string[]) => (s: TutSnap) => tools.includes(s.tool);
@@ -104,7 +114,7 @@ const isBelt = (s: TutSnap, x: number, y: number, dir?: number) => {
 };
 
 /** các ô (x, y) thoả `ok` — đích "spots" (giới hạn số ô để dấu trong cảnh không rối) */
-function cellsWhere(s: TutSnap, ok: (c: { kind: number; dir: number; locked: boolean }) => boolean, max = 24): [number, number][] {
+function cellsWhere(s: TutSnap, ok: (c: { kind: number; dir: number; locked: boolean; p0?: number }) => boolean, max = 24): [number, number][] {
   const out: [number, number][] = [];
   if (!s.W || !s.H) return out;
   for (let y = 0; y < s.H && out.length < max; y++)
@@ -146,13 +156,17 @@ export function bargeTargets(s: TutSnap, max = 40): [number, number][] {
  * Giới thiệu công cụ mới: chọn ở thanh dưới → đặt một cái (→ một bước riêng nếu có). Màn có sẵn công cụ đó thì chạy lần đầu
  * thấy nó; Thế giới mở (có đủ công cụ một lúc) chỉ chạy khi người chơi CẦM công cụ đó lần đầu — không xả cả chục hướng dẫn.
  */
+/** khoá lõi (`toolKey`) của từng bài công cụ — focusOf đếm lời giải theo bài */
+const TUT_KEYS = new Map<string, readonly string[]>();
 function toolTut(id: string, prio: number, title: L2, group: readonly ToolId[], keys: readonly string[], pick: L2, place: L2, ...extra: TutStep[]): Tutorial {
+  TUT_KEYS.set(id, keys);
   return {
     id,
     title,
     prio,
     group,
-    when: (s) => group.some((t) => s.tools.includes(t)) && (s.level !== WORLD || group.includes(s.tool as ToolId)),
+    // Thế giới mở / màn không dùng công cụ này (không lời giải tham chiếu nào đặt nó): chỉ chạy khi người chơi TỰ CẦM công cụ đó
+    when: (s) => group.some((t) => s.tools.includes(t)) && ((s.level !== WORLD && (usesAny(s, keys) || usesAny(s, group))) || group.includes(s.tool as ToolId)),
     steps: [
       { id: "pick", text: pick, target: { ui: `tool:${group.join(",")}` }, done: holding(group) },
       { id: "place", text: place, done: placedMore(keys) },
@@ -359,7 +373,9 @@ export const TUTORIALS: readonly Tutorial[] = [
       id: "rule",
       text: L("Chạm bến bốc rồi bấm C. Chọn chờ đầy hoặc rời bến theo giờ.", "Tap a loading dock, press C: leave when full, or on a timer."),
       touch: L("Chạm bến bốc, chọn chờ đầy hay rời bến theo giờ trên thẻ của nó.", "Tap a loading dock and pick on its card: leave when full, or on a timer."),
-      targetOf: (s) => spotsOr(cellsWhere(s, (c) => c.kind === KIND.DOCK, 6)),
+      // chỉ BẾN BỐC (p0 = 0) — chơi thử mù đợt 5, màn 22: mũi tên "Chạm bến bốc" chỉ vào bến DỠ cạnh chợ (bến dỡ là ô DOCK đầu tiên
+      // theo thứ tự quét), bến bốc thật nằm dưới thẻ hướng dẫn
+      targetOf: (s) => spotsOr(cellsWhere(s, (c) => c.kind === KIND.DOCK && (c.p0 ?? 0) === 0, 6)),
       done: (s) => s.selectedKind === KIND.DOCK,
       skip: (s) => !s.tools.includes("dockLoad"),
     },
@@ -442,6 +458,50 @@ export const TUTORIALS: readonly Tutorial[] = [
   },
 ];
 export const TUT_BY_ID = new Map(TUTORIALS.map((t) => [t.id, t]));
+
+/** công cụ màn `id` RA MẮT: có trên hotbar màn này mà chưa có ở màn nào đứng trước trong thứ tự mở màn */
+export function debutOf(order: readonly { id: string; tools: readonly string[] }[], id: string): string[] {
+  const seen = new Set<string>();
+  for (const l of order) {
+    if (l.id === id) return l.tools.filter((t) => !seen.has(t));
+    for (const t of l.tools) seen.add(t);
+  }
+  return [];
+}
+
+/** mã công cụ + khoá lõi của một bài giới thiệu công cụ (rỗng với bài không phải công cụ) */
+function tutKeys(t: Tutorial): readonly string[] {
+  return t.group ? [...t.group, ...(TUT_KEYS.get(t.id) ?? [])] : [];
+}
+
+/**
+ * Công cụ màn THẬT SỰ dùng (lọc bài "công cụ mới" — chơi thử mù đợt 4: màn 23 có ô Bộ chia nhưng thẻ "Chọn Bộ chia mới" chiếm khe trái
+ * suốt lúc người chơi dựng luồng). Một bài công cụ tính là "màn dùng" khi:
+ *  - ít nhất một nửa số lời giải tham chiếu đặt công cụ của bài (đếm theo BÀI: hầm hoặc cầu đều là bài "Hầm và cầu"); hoặc
+ *  - màn RA MẮT công cụ đó (`debut`: công cụ chưa có ở màn nào trước — đèn ở màn 23 chỉ một lời giải dùng nhưng là ý chính của màn); hoặc
+ *  - công cụ thêm của biến thể / bài Sâu (`extra`).
+ * Còn lại (bộ chia ở màn 23: một trong ba lời giải) chỉ mở khi người chơi tự cầm. Không có lời giải nào → undefined (không lọc).
+ */
+export function focusOf(refs: readonly { layout: readonly Command[] }[] | undefined, extra: readonly string[] = [], debut: readonly string[] = []): string[] | undefined {
+  if (!refs?.length) return undefined;
+  const tuts = TUTORIALS.filter((t) => t.group);
+  const cnt = new Map<string, number>();
+  for (const r of refs) {
+    const keys = new Set<string>();
+    const walk = (cs: readonly Command[]) => {
+      for (const c of cs) {
+        if (c.k === "place" || c.k === "pair") {
+          if (!c.locked) keys.add(toolKey(c.kind, c.k === "place" ? (c.p0 ?? 0) : 0));
+        } else if (c.k === "batch") walk(c.cmds);
+      }
+    };
+    walk(r.layout);
+    for (const t of tuts) if (tutKeys(t).some((k) => keys.has(k))) cnt.set(t.id, (cnt.get(t.id) ?? 0) + 1);
+  }
+  const out = new Set<string>([...extra, ...debut]);
+  for (const t of tuts) if ((cnt.get(t.id) ?? 0) * 2 >= refs.length) for (const k of tutKeys(t)) out.add(k);
+  return [...out];
+}
 
 /** công cụ → hướng dẫn giới thiệu nó (test: mọi công cụ của mọi màn đều có) */
 export function tutorialOfTool(tool: string): Tutorial | undefined {

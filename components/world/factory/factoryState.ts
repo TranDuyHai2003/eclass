@@ -156,7 +156,7 @@ interface FS {
   mode2: "worker" | "main";
   hint: boolean;
   /** gợi ý theo bố cục thật của lượt chấm gần nhất (null → gợi ý chung của màn) */
-  hintText: { vi: string; en: string; at?: { x: number; y: number } } | null;
+  hintText: { vi: string; en: string; at?: { x: number; y: number }; short?: { vi: string; en: string } } | null;
   /** bảng phím tắt riêng của nhà máy (phím ?) */
   help: boolean;
   /** cấu hình bộ chia khi ĐẶT (màn mở nhiều chế độ: luân phiên / ưu tiên trái · trước · phải) */

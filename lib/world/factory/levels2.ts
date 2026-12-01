@@ -44,7 +44,8 @@ export interface SpecMod {
 }
 export type Mode = "main" | "variant" | "deep";
 /** gợi ý theo bố cục: chữ KHÔNG chứa toạ độ lưới; `at` = ô được tô vòng nhấp nháy trên bản đồ (chơi thử D · bug 7) */
-export type HintL2 = L2 & { at?: { x: number; y: number } };
+/** `short`: câu ngắn cho dòng mục tiêu một hàng (điện thoại ngang) — lời đủ hiện khi mở ▾ / thẻ kết quả */
+export type HintL2 = L2 & { at?: { x: number; y: number }; short?: L2 };
 
 export interface Judge2 {
   pass: boolean;

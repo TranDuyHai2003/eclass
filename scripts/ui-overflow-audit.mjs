@@ -404,7 +404,7 @@ const PRESETS = {
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
     order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "res3-quiz", "coach", "coach-chip", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "lane-toast", "pad-quest", "pad-quest-a",
-      "l22", "dock", "water", "barge-hint", "l23", "signal", "unlock4", "l24", "barge", "l25", "launch", "catch", "orbit", "l26", "unlock5", "l27", "storm", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
+      "l22", "dock", "water", "barge-hint", "l23", "hint-short", "signal", "unlock4", "l24", "barge", "l25", "launch", "catch", "orbit", "l26", "unlock5", "l27", "storm", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
       "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "lane-q", "lane-pin", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
       if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
@@ -418,7 +418,7 @@ const PRESETS = {
       for (let i = 0; i < 50 && document.querySelector('.w-fc__ms'); i++) ${wait(100)}
       if (F.useFactory.getState().mode !== 'main') F.setMode('main');
       if (document.querySelector('.w-fc__pick, .w-lm')) document.querySelector('.w-fc__lvl')?.click(); F.useSandbox?.setState({ panel: null });
-      F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view' });
+      F.useFactory.setState({ selected: null, phase: 'build', result: null, res2: null, tool: 'view', hint: false, hintText: null });
       for (let i = 0; i < 20 && document.querySelector('.w-lm, .w-term.is-out'); i++) ${wait(50)}`,
     states: (() => {
       // băng rôn chương của thế giới (.w-chap) hiện khi sang đảo mới — đợi tắt (UI lượt 4: thẻ dự đoán đợi băng rôn tắt mới vào)
@@ -591,6 +591,15 @@ const PRESETS = {
         const cr = c.getBoundingClientRect(); const g = go.getBoundingClientRect(); const seen = g.bottom <= cr.bottom + 1 && g.top >= cr.top;
         return { note: 'Màn tiếp ' + (seen ? 'thấy' : 'KHUẤT') + ' · cuộn ' + (c.scrollHeight > c.clientHeight + 2 ? 'có' : 'không'), err: seen || document.querySelector('.w-fc__more.is-on') ? null : '"Màn tiếp" khuất mà không có dấu còn nữa' };`;
       st["barge-hint"] = lvl(22) + ` F.useFactory.setState({ predictOpen: false, tool: 'barge' }); ${wait(600)}`;
+      // chơi thử mù đợt 5: lời chẩn đoán đường thuỷ dài ở dòng mục tiêu THU một hàng (đang cầm công cụ) → phải hiện câu NGẮN, đọc hết
+      // được không cắt "…" ở điện thoại ngang (trước: "Sà lan A không có đường tới bến bốc: luồng một chiều CỤT …" — ảnh f4-m-40)
+      st["hint-short"] =
+        lvl(23) +
+        ` F.useFactory.setState({ predictOpen: false, tool: 'lane', phase: 'build', hint: true, hintText: { vi: 'Sà lan A không có đường tới bến bốc: luồng một chiều CỤT ở ô vòng vàng (mũi tên chỉ ra chỗ không có luồng đi tiếp, hoặc đâm vào luồng ngược chiều), đi tới đó là hết đường. Nối tiếp luồng ở đó hoặc xoay ô đó cho vòng khép kín về bến bốc.', en: 'Barge A has no route to the loading dock: a one-way lane DEAD-ENDS at the amber ring (its arrow points where no lane continues, or into an opposing lane). Extend the lane there, or rotate that tile so the loop closes back to the loading dock.', short: { vi: 'Luồng một chiều CỤT ở vòng vàng: nối tiếp hoặc xoay ô.', en: 'One-way lane dead-ends at the ring: extend or rotate it.' } } }); ${wait(700)}
+        const g = document.querySelector('.w-fc__goal'); const t = g?.querySelector('.w-fc__goaltxt'); if (!g || !t) return 'no goal';
+        const min = g.classList.contains('is-min'); const cut = t.scrollWidth - t.clientWidth; const land = innerHeight <= 500;
+        const shown = (t.textContent || '').includes('CỤT ở vòng') || (t.textContent || '').includes('dead-ends at the ring') ? 'ngắn' : 'đầy đủ';
+        return { note: 'dòng mục tiêu ' + (min ? 'thu' : 'mở') + ' · câu ' + shown + (cut > 1 ? ' · cắt ' + cut + 'px' : ' · vừa'), err: min && land && (shown !== 'ngắn' || cut > 1) ? 'dòng thu một hàng không hiện trọn câu ngắn' : null };`;
       return st;
     })(),
   },

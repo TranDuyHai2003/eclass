@@ -14,7 +14,8 @@ import type { Choice, PreEnt, TerrainRect } from "./levels";
 import type { DeepCtx, Island, Level2 } from "./levels2";
 import type * as L2M from "./levels2";
 import { barge, dock, laneRoute, place, route, signal } from "./layoutKit";
-import { issueText, jamText, simMap, waterIssue, waterJam, waterPlace, type WaterHint } from "./waterDiag";
+import { bargeNames, deadEnd, issueText, jamText, reachFrom, simMap, waterIssue, waterJam, waterPlace, type WaterHint } from "./waterDiag";
+import type { DEnt, DMap } from "./diag";
 
 type Kit = Pick<typeof L2M, "runContract" | "countLayout" | "nearestWithin" | "nearestOpt" | "buildSim">;
 let K: Kit;
@@ -66,8 +67,9 @@ export function waterHint(spec: Level2, layout: Command[]): WaterHint | null {
     for (const c of layout) s.setup(c);
     const { m, ents } = simMap(s);
     const st = waterIssue(m, ents);
-    if (st) out = issueText(st);
-    else {
+    // lỗi tĩnh của cả mạng → một tuyến đứt trong khi tuyến khác chạy được (waterPartial) → kẹt
+    out = st ? issueText(st) : waterPartial(m, ents);
+    if (!out) {
       s.run(spec.warm);
       const j = waterJam(s);
       if (j) out = jamText(j, waterPlace(m, ents, j.at.x, j.at.y, (x, y) => !!(s.terrainAt(y * s.W + x)[2] & TER.WATER)));
@@ -77,6 +79,32 @@ export function waterHint(spec: Level2, layout: Command[]): WaterHint | null {
   }
   diagMemo.set(layout, out);
   return out;
+}
+/**
+ * Chơi thử mù đợt 5 (màn 24): MỘT tuyến chạy được nhưng tuyến kia đứt — bến bốc của mỏ B không có đường luồng tới bến dỡ nào, sà lan B
+ * đứng yên ở bến B. `waterIssue` chỉ báo khi KHÔNG tuyến nào chạy được, nên thẻ kết quả chỉ lặp gợi ý chung. Ở đây báo cả lỗi một phần
+ * (sà lan không tới được bến bốc nào / bến bốc không tới được bến dỡ nào), dùng lại lời của waterDiag. Chỉ đọc bố cục, không đổi luật.
+ */
+function waterPartial(m: DMap, ents: DEnt[]): WaterHint | null {
+  const cell = (e: { x: number; y: number }) => e.y * m.W + e.x;
+  const loads = ents.filter((e) => e.kind === KIND.DOCK && e.p0 === 0);
+  const drops = ents.filter((e) => e.kind === KIND.DOCK && e.p0 === 1);
+  if (!loads.length || !drops.length) return null;
+  const barges = ents.filter((e) => e.kind === KIND.BARGE);
+  const names = bargeNames(barges.map(cell));
+  const dead = (r: Set<number>) => {
+    const d = deadEnd(m, r);
+    return d ? { dead: d } : {};
+  };
+  for (const b of barges) {
+    const r = reachFrom(m, b.x, b.y);
+    if (!loads.some((d) => r.has(cell(d)))) return issueText({ k: "noroute", x: b.x, y: b.y, role: 0, from: "barge", name: names.get(cell(b)), ...dead(r) });
+  }
+  for (const l of loads) {
+    const r = reachFrom(m, l.x, l.y);
+    if (!drops.some((d) => r.has(cell(d)))) return issueText({ k: "noroute", x: l.x, y: l.y, role: 1, from: "load", ...dead(r) });
+  }
+  return null;
 }
 /** câu "vì sao" khi chưa đạt: nguyên nhân thật của đường thuỷ (nếu có) thay cho lời chung */
 const whyWater = (spec: Level2, layout: Command[]): L2 | null => {
@@ -290,12 +318,15 @@ function l23Breaks(layout: Command[]): "hold" | "circ" | "share" {
   return "share";
 }
 /** không kẹt, không lỗi đường thuỷ mà vẫn thiếu: một sà lan chỉ chở ~31/phút (chơi thử mù đợt 3 — lời cũ luôn nói "vòng đỏ") */
-function l23Few(r: number, layout: Command[]): L2 | null {
+function l23Few(r: number, layout: Command[]): (L2 & { short?: L2 }) | null {
   if (r >= L23_PASS || bargesOf(layout) >= 2) return null;
-  return L(
+  // chưa có sà lan nào (chấm bố cục trống): nói "chưa có sà lan", không "0 sà lan chỉ chở được ~31 kiện/phút" (chơi thử mù đợt 5)
+  if (bargesOf(layout) === 0) return issueText({ k: "nobarge" });
+  const short = L(`${fmtVi(r)} kiện/phút: cần ≥ 2 sà lan tránh được nhau.`, `${fmt(r)}/min: you need ≥ 2 barges that can pass.`);
+  return { short, ...L(
     `Chợ nhận ${fmtVi(r)} kiện/phút và không có kẹt, nhưng ${bargesOf(layout)} sà lan chỉ chở được ~31 kiện/phút trên tuyến này. Cần ít nhất 2 sà lan, và phải cho chúng tránh nhau: luồng một chiều khép vòng, đèn khối ở hai miệng eo, hoặc mỗi sà lan một tuyến riêng.`,
     `The market gets ${fmt(r)} crates/min with no jam, but ${bargesOf(layout)} barge(s) carry only ~31/min on this route. You need at least 2 barges — and a way for them to pass: a closed one-way loop, block signals at both mouths of the strait, or one private route per barge.`,
-  );
+  ) };
 }
 export const L23: Level2 = {
   id: "onelane",
@@ -536,6 +567,42 @@ const l24Ring: Command[] = [
   barge(12, 4),
   barge(16, 4),
 ];
+/**
+ * Chơi thử mù đợt 5, màn 24: người chơi kéo HAI tuyến (mỗi mỏ một luồng) nhưng cả hai cùng vào MỘT bến dỡ trước chợ (chợ chỉ giáp nước
+ * một mặt) → hai tuyến chạm nhau thành một mạng chung, bộ điều độ tham lam dồn cả đội về mỏ B → 24 kiện/phút. Không có lỗi tĩnh / kẹt
+ * nên thẻ kết quả chỉ lặp gợi ý chung "làm mạng luồng riêng" — người chơi tưởng mình đã làm đúng. Nhận ra mạng chung (một sà lan tới
+ * được ≥ 2 bến bốc) và chỉ ô hai tuyến gặp nhau (bến dỡ chung). Chỉ là chữ: luật / số đo không đổi.
+ */
+function l24Herd(r: number, layout: Command[]): WaterHint | null {
+  if (r >= L24_PASS) return null;
+  try {
+    const s = K.buildSim(L24);
+    for (const c of layout) s.setup(c);
+    const { m, ents } = simMap(s);
+    const loads = ents.filter((e) => e.kind === KIND.DOCK && e.p0 === 0);
+    const drops = ents.filter((e) => e.kind === KIND.DOCK && e.p0 === 1);
+    const barges = ents.filter((e) => e.kind === KIND.BARGE);
+    if (loads.length < 2 || barges.length < 2) return null;
+    const cell = (e: { x: number; y: number }) => e.y * m.W + e.x;
+    const shared = barges.some((b) => {
+      const R = reachFrom(m, b.x, b.y);
+      return loads.filter((d) => R.has(cell(d))).length >= 2;
+    });
+    if (!shared) return null;
+    // chỗ hai tuyến gặp nhau: bến dỡ mà từ ≥ 2 bến bốc đều tới được
+    const meet = drops.find((d) => loads.filter((l) => reachFrom(m, l.x, l.y).has(cell(d))).length >= 2);
+    return {
+      short: L("Hai tuyến chạm nhau: sà lan dồn về mỏ B, mỏ A ứ hàng.", "Your routes touch: barges crowd to B, A piles up."),
+      ...L(
+        `Hai tuyến của bạn chạm nhau${meet ? " ở bến dỡ chung (vòng vàng)" : ""} nên thành MỘT mạng luồng. Trên mạng chung, bộ điều độ tham lam dồn mọi sà lan về mỏ B gần chợ, mỏ A ứ hàng (chợ chỉ nhận ${fmtVi(r)} kiện/phút). Tách thành hai mạng không chạm nhau, mỗi mạng một bến dỡ riêng. Chợ chỉ giáp nước một mặt: đặt kho đệm ở ô bờ ngay trên hoặc dưới chợ, mũi tên kho chỉ vào chợ, rồi cho bến dỡ thứ hai quay vào kho đó.`,
+        `Your two routes touch${meet ? " at the shared unloading dock (amber ring)" : ""}, so they form ONE lane network. On a shared network the greedy dispatcher sends every barge to quarry B, near the market, while A piles up (the market gets only ${fmt(r)} crates/min). Split them into two networks that never touch, each with its own unloading dock. The market has one water side only: put a buffer on the shore tile just above or below the market, arrow into the market, and face the second unloading dock at it.`,
+      ),
+      ...(meet ? { at: { x: meet.x, y: meet.y } } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
 export const L24: Level2 = {
   id: "fleet",
   n: 24,
@@ -600,7 +667,7 @@ export const L24: Level2 = {
     const n = bargesOf(layout);
     const b = l24Bound(Math.max(1, n), 36, l24SB(mode));
     if (r < L24_PASS)
-      return whyWater(L24, layout) ?? L(
+      return whyWater(L24, layout) ?? l24Herd(r, layout) ?? L(
         `Chỉ giao được ${fmtVi(r)} kiện/phút. Khi sà lan dùng chung mạng luồng, bộ điều độ tham lam dồn cả đội về mỏ B vì gần hơn. Mỏ A ứ hàng. Bến bốc trên luồng chính còn chắn đường sà lan phía sau. Hãy tự chia tuyến, mỗi mỏ một mạng luồng riêng. Mạng nào có từ 2 sà lan trở lên thì làm luồng một chiều khép vòng.`,
         `Only ${fmt(r)} crates/min. On one shared network the greedy dispatcher herds every barge to the near quarry (B) while A piles up — and a loading dock on the main line blocks the barges behind it. Assign routes yourself: one lane network per quarry, and a one-way loop wherever a network carries 2+ barges.`,
       );
@@ -610,7 +677,7 @@ export const L24: Level2 = {
     );
   },
   formula: "max xA + xB · xA ≤ 36, xB ≤ 24, xA ≤ rA·nA, xB ≤ rB·nB, nA + nB ≤ n",
-  hintOf: ({ layout }) => waterHint(L24, layout),
+  hintOf: ({ g, layout }) => waterHint(L24, layout) ?? l24Herd(crateRate(g), layout),
   hint: L(
     "Ở mỗi mỏ, kéo băng tải đến kho rồi đặt bến bốc. Gần chợ, đặt bến dỡ hướng vào kho cấp hàng thẳng cho chợ hoặc hướng thẳng vào chợ. Làm mạng luồng riêng cho từng mỏ. Nếu 2 sà lan dùng chung một mạng, hãy làm luồng một chiều khép vòng để tránh kẹt như màn trước.",
     "At each quarry: belt → store → loading dock. Near the market put an unloading dock facing a store that feeds the market (or the market itself). Give each quarry its own lane network; two barges on one network need a one-way loop, or they jam as in the last level.",
