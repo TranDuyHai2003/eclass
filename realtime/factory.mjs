@@ -92,6 +92,14 @@ export const KIND = {
     SIGNAL: 20,
     /** ô sà lan: ô luồng hai chiều + MỘT sà lan xuất phát tại đây (gỡ ô = gỡ sà lan) */
     BARGE: 21,
+    // ── bộ luật 5 (rs5 — cờ trên bộ luật 2, Giai đoạn 3 · B5): TRẠM KINH TUYẾN — cửa phóng theo cửa sổ + bệ đón. Đặt TRÊN ĐẤT ──
+    /**
+     * cửa phóng: phễu nhận hàng từ sau / hai bên (sức chứa = một khoang); mỗi CỬA SỔ (chu kỳ theo cỡ, lệch pha p1 giây) phóng một khoang
+     * tối đa N kiện theo `dir` tới BỆ ĐÓN đầu tiên trên đường bay trong tầm. p0 = cỡ (0 thường, 1 lớn — LAUNCH_SPEC), p1 = pha (giây)
+     */
+    LAUNCH: 22,
+    /** bệ đón: nhận khoang (mỗi lần đáp cần dọn sàn — hai khoang đáp sát nhau thì khoang sau hoãn chuyến), xuất hàng ra phía trước */
+    CATCH: 23,
 };
 /** các loại thực thể bộ luật 1 chấp nhận */
 export const KINDS_V1 = [KIND.BELT, KIND.SPLIT, KIND.SOURCE, KIND.MACHINE, KIND.CHEST, KIND.SINK];
@@ -107,6 +115,8 @@ export const isFluidKind = (k) => k === KIND.PIPE || k === KIND.TANK || k === KI
 export const isLogicKind = (k) => k === KIND.SENSOR || k === KIND.GATE;
 /** loại của bộ luật 4 (rs4) — mọi loại này là Ô LUỒNG (sà lan đi qua được) và chỉ đặt trên ô nước */
 export const isRs4Kind = (k) => k >= KIND.LANE && k <= KIND.BARGE;
+/** loại của bộ luật 5 (rs5) — cửa phóng / bệ đón, đặt trên đất */
+export const isRs5Kind = (k) => k === KIND.LAUNCH || k === KIND.CATCH;
 /**
  * Món. 9–10 (đất sét, phôi gốm) chỉ có ở bộ luật 3; 11–12 là LƯU CHẤT (nước, khí nóng): không đi trên băng, chỉ trong ống / bể; bến
  * lưu chất đếm vào `got` như món (đơn vị = 1 lít / 1 đơn vị nhiệt) nên chấm thông lượng dùng chung đường của bến.
@@ -251,6 +261,10 @@ export function costOf(kind, p0) {
             return p0 ? 4 : 3;
         case KIND.BARGE:
             return 10;
+        case KIND.LAUNCH:
+            return LAUNCH_SPEC[p0 ? 1 : 0].cost;
+        case KIND.CATCH:
+            return 8;
     }
     return 0;
 }
@@ -309,6 +323,30 @@ export const DOCK_TICKS = 5;
 export const BARGE_REPATH = 40;
 /** mọi sà lan có việc đều đứng yên quá số tick này = KẸT (deadlock) */
 export const BARGE_STUCK = 200;
+// ───────────── bộ luật 5: Trạm Kinh Tuyến (cửa phóng theo cửa sổ — rs5.ts) ─────────────
+/**
+ * Mô hình cửa phóng (đọc được, số nguyên, tất định — PLAN "B5"):
+ *  • CỬA SỔ: cửa cỡ k mở ở các tick t có (t − pha·TPS) chia hết cho chu kỳ·TPS — lịch TUYỆT ĐỐI theo đồng hồ mô phỏng (không theo
+ *    lúc xây), nên hai cửa chu kỳ a, b trùng nhịp lặp lại sau BCNN(a, b) và chỉ trùng khi độ lệch pha chia hết cho ƯCLN(a, b).
+ *  • Mỗi cửa sổ phóng MỘT khoang: n = min(phễu, N, chỗ trống của bệ đón trừ khoang đang bay tới) kiện, bay FLIGHT_TICKS rồi đáp.
+ *    Bỏ lỡ cửa sổ (phễu rỗng / chưa ngắm bệ / sàn đáp bận / bão) thì chờ cửa sổ sau — dung lượng mất là mất hẳn.
+ *  • Bệ đón cần CATCH_COOL tick dọn sàn giữa hai lần đáp: khoang thứ hai đáp sát (|Δ| < dọn sàn) bị HOÃN (không phóng, hàng ở lại phễu).
+ *  • Bão (tuỳ chọn màn `rs5.faults`): trong [from, to) mọi khoang có đường bay cắt vùng bão đều hoãn.
+ */
+export const LAUNCH_SPEC = [
+    /** cửa phóng thường: 6 kiện mỗi 6 s = 60 / phút, tầm 10 ô */
+    { n: 6, period: 6, range: 10, cost: 12 },
+    /** cửa phóng lớn: 15 kiện mỗi 10 s = 90 / phút, tầm 16 ô */
+    { n: 15, period: 10, range: 16, cost: 26 },
+];
+/** khoang bay 2 s (mọi quãng — đồng hồ đọc được bằng một số) */
+export const FLIGHT_TICKS = 40;
+/** dọn sàn đáp: 1 s */
+export const CATCH_COOL = 20;
+/** sức chứa bệ đón (kiện, gồm cả khoang đang bay tới) */
+export const CATCH_CAP = 24;
+/** thông lượng tối đa của một cửa phóng (kiện / phút) */
+export const launchRate = (tier) => (LAUNCH_SPEC[tier ? 1 : 0].n * 60) / LAUNCH_SPEC[tier ? 1 : 0].period;
 // ───────────── hằng số lõi dùng chung giữa các mô-đun (sim / topo / inserter / power) ─────────────
 /** khoá hẹn giờ: tick · 2^21 + id (chính xác tới ~4·10⁹ tick) */
 export const TKEY = 2097152;
@@ -640,6 +678,11 @@ export function describePorts(kind, dir, x, y, p0 = 0, p1 = 0, p2 = 0) {
             return { ...base, supplyR: POLE_SUPPLY, linkR: POLE_LINK };
         case KIND.GEN:
             return { ...base, needsPole: POLE_SUPPLY };
+        // bộ luật 5: cửa phóng nhận vào phễu từ sau / hai bên (mặt phóng không nhận); bệ đón xuất ra phía trước như kho
+        case KIND.LAUNCH:
+            return { ...base, inDirs: all.filter((d) => d !== back), accepts: null };
+        case KIND.CATCH:
+            return { ...base, outs: [{ ...at(x, y, dir), dir, role: "main" }] };
     }
     return base;
 }
@@ -2299,6 +2342,388 @@ export function rs4Stats(sim) {
     return { trips: x.trips, shipped: x.shipped, landed: x.landed, stuck: x.stuck, stuckAt: x.stuckAt, barges: x.barges.length, cargo: x.cargo() };
 }
 
+// ─────────── lib/world/factory/rs5.ts ───────────
+/**
+ * Bộ luật 5 (rs5 — cờ `rs5` trên bộ luật 2, Giai đoạn 3 · B5): TRẠM KINH TUYẾN — cửa phóng theo cửa sổ + bệ đón + bão từ (tuỳ chọn).
+ * Mô hình: xem chú thích ở defs.ts ("bộ luật 5"). Số nguyên, tất định; mọi trạng thái nằm trong băm + ảnh chụp; bộ luật 1 / 2 / 3 / 4
+ * không chạm tới mô-đun này (sim.x5 = null) → fixture vàng y nguyên.
+ *
+ * Pha rs5 chạy CUỐI tick (sau pha đoạn + rs3 + rs4), theo thứ tự:
+ *   1. khoang tới hạn ĐÁP (thứ tự phóng) → vào hàng đợi bệ đón (bệ đã bị gỡ → hàng mất, `lost`);
+ *   2. mỗi bệ đón (id tăng) xuất tối đa MỘT kiện ra ô trước (`sim.offer` — như kho);
+ *   3. mỗi cửa phóng (id tăng) đúng tick cửa sổ: ngắm bệ đón → kiểm bão → kiểm sàn đáp → phóng n = min(phễu, N, chỗ trống) kiện.
+ * Phễu nhận hàng qua `sim.offer` (băng / tay gắp / bộ chia đổ vào; không nhận từ mặt phóng). Cửa phóng không có lượt thực thể; phóng
+ * xong đánh thức ô của nó (băng đang chờ phễu có chỗ) → ngủ = không ngủ.
+ */
+
+/** lý do bỏ lỡ cửa sổ (thẻ công trình + chấm) */
+export const MISS = { NONE: 0, EMPTY: 1, NOTARGET: 2, COLLIDE: 3, STORM: 4, FULL: 5 };
+const SPEC = (tier) => LAUNCH_SPEC[tier ? 1 : 0];
+export class Rs5 {
+    faults;
+    cool;
+    /** phễu cửa phóng / hàng đợi bệ đón (id thực thể → FIFO) */
+    q = new Map();
+    flights = [];
+    /** cửa phóng → [tick phóng gần nhất, số kiện, tick bỏ lỡ gần nhất, lý do, bỏ lỡ do sàn, bỏ lỡ do bão] */
+    info = new Map();
+    // ── số liệu (vào băm + ảnh chụp) ──
+    launches = 0;
+    sent = 0;
+    landed = 0;
+    /** cửa sổ bị hoãn vì sàn đáp bận / vì bão / bỏ trống (phễu rỗng hoặc chưa ngắm bệ) */
+    collide = 0;
+    storm = 0;
+    idle = 0;
+    constructor(o) {
+        const opts = typeof o === "object" ? o : {};
+        this.faults = (opts.faults ?? []).map((f) => ({ ...f }));
+        this.cool = opts.cool ?? CATCH_COOL;
+    }
+    opts() {
+        return { faults: this.faults.map((f) => ({ ...f })), cool: this.cool };
+    }
+    /** tổng món đang nằm trong phễu / bệ đón / khoang (bảo toàn) */
+    cargo() {
+        let n = 0;
+        for (const v of this.q.values())
+            n += v.it.length;
+        for (const f of this.flights)
+            n += f.it.length;
+        return n;
+    }
+}
+const qOf = (x, e) => {
+    let v = x.q.get(e);
+    if (!v) {
+        v = { it: [], born: [] };
+        x.q.set(e, v);
+    }
+    return v;
+};
+const infoOf = (x, e) => {
+    let v = x.info.get(e);
+    if (!v) {
+        v = [-1, 0, -1, 0, 0, 0];
+        x.info.set(e, v);
+    }
+    return v;
+};
+/** cửa sổ của cửa phóng e mở đúng tick t? (lịch tuyệt đối: (t − pha) chia hết cho chu kỳ) */
+export function windowOpen(sim, e, t) {
+    const s = SPEC(sim.p0[e]);
+    const P = s.period * TPS;
+    const r = (t - sim.p1[e] * TPS) % P;
+    return t > 0 && r === 0;
+}
+/** số tick tới cửa sổ kế (> t) */
+export function nextWindow(sim, e, t) {
+    const P = SPEC(sim.p0[e]).period * TPS;
+    const ph = sim.p1[e] * TPS;
+    let r = (((ph - t) % P) + P) % P;
+    if (r === 0)
+        r = P;
+    return r;
+}
+/** bệ đón đầu tiên trên đường bay của cửa phóng e (ô logic, −1 = không có trong tầm); khoảng cách ≥ 2 ô */
+export function launchTarget(sim, e) {
+    const c = sim.cellOf(e);
+    const d = sim.dir[e];
+    const x0 = c % sim.W;
+    const y0 = (c / sim.W) | 0;
+    const R = SPEC(sim.p0[e]).range;
+    for (let k = 2; k <= R; k++) {
+        const x = x0 + DX[d] * k;
+        const y = y0 + DY[d] * k;
+        if (x < 0 || y < 0 || x >= sim.W || y >= sim.H)
+            return -1;
+        const t = y * sim.W + x;
+        const f = sim.cell[sim.at(t)];
+        if (f >= 0 && sim.kind[f] === KIND.CATCH)
+            return t;
+    }
+    return -1;
+}
+/** đường bay a → b (thẳng theo trục) có cắt vùng bão đang hoạt động ở tick t không */
+function stormOn(sim, a, b, t) {
+    const x = sim.x5;
+    if (!x.faults.length)
+        return false;
+    const ax = a % sim.W;
+    const ay = (a / sim.W) | 0;
+    const bx = b % sim.W;
+    const by = (b / sim.W) | 0;
+    const lx = Math.min(ax, bx);
+    const hx = Math.max(ax, bx);
+    const ly = Math.min(ay, by);
+    const hy = Math.max(ay, by);
+    for (const f of x.faults)
+        if (t >= f.from && t < f.to && f.x0 <= hx && f.x1 >= lx && f.y0 <= hy && f.y1 >= ly)
+            return true;
+    return false;
+}
+/** vùng bão đang hoạt động ở tick t (hiển thị) */
+export function activeStorms(sim, t = sim.tick) {
+    return sim.x5 ? sim.x5.faults.filter((f) => t >= f.from && t < f.to) : [];
+}
+// ───────────── vào / gỡ ─────────────
+/** sim.offer → phễu cửa phóng (không nhận từ mặt phóng; tối đa một khoang) */
+export function launchOffer(sim, e, d, item, bornT) {
+    if (d === opposite(sim.dir[e]))
+        return false;
+    const v = qOf(sim.x5, e);
+    if (v.it.length >= SPEC(sim.p0[e]).n)
+        return false;
+    v.it.push(item);
+    v.born.push(sim.trace ? bornT : 0);
+    return true;
+}
+/** phễu / bệ đón có món đang chờ ra (inputReady của chỗ gộp) */
+export function rs5Ready(sim, e) {
+    return sim.kind[e] === KIND.CATCH && (sim.x5?.q.get(e)?.it.length ?? 0) > 0;
+}
+export function rs5Count(sim, e) {
+    return sim.x5?.q.get(e)?.it.length ?? 0;
+}
+/** gỡ cửa phóng / bệ đón: hàng trong đó mất (khoang đang bay tới bệ đã gỡ sẽ mất khi đáp) */
+export function rs5Removed(sim, e) {
+    const x = sim.x5;
+    const v = x.q.get(e);
+    if (v)
+        sim.lost += v.it.length;
+    x.q.delete(e);
+    x.info.delete(e);
+}
+// ───────────── pha tick ─────────────
+export function rs5Tick(sim) {
+    const x = sim.x5;
+    const T = sim.tick;
+    // 1. đáp
+    if (x.flights.length) {
+        const keep = [];
+        for (const f of x.flights) {
+            if (f.land > T) {
+                keep.push(f);
+                continue;
+            }
+            const g = sim.cell[sim.at(f.to)];
+            if (g >= 0 && sim.kind[g] === KIND.CATCH) {
+                const v = qOf(x, g);
+                for (let i = 0; i < f.it.length; i++) {
+                    v.it.push(f.it[i]);
+                    v.born.push(f.born[i]);
+                }
+                x.landed += f.it.length;
+            }
+            else
+                sim.lost += f.it.length;
+        }
+        x.flights = keep;
+    }
+    // 2. bệ đón xuất ra ô trước + 3. cửa sổ phóng (id tăng)
+    for (let e = 0; e < sim.maxId; e++) {
+        const k = sim.kind[e];
+        if (k === KIND.CATCH) {
+            const v = x.q.get(e);
+            if (!v || !v.it.length)
+                continue;
+            const t = sim.outCell(sim.cellOf(e), sim.dir[e]);
+            if (t >= 0 && sim.offer(t, sim.dir[e], v.it[0], v.born[0], sim.dir[e] * 2)) {
+                v.it.shift();
+                v.born.shift();
+                sim.crafts[e]++;
+            }
+            continue;
+        }
+        if (k !== KIND.LAUNCH || !windowOpen(sim, e, T))
+            continue;
+        const inf = infoOf(x, e);
+        const miss = (why) => {
+            inf[2] = T;
+            inf[3] = why;
+            if (why === MISS.COLLIDE) {
+                inf[4]++;
+                x.collide++;
+            }
+            else if (why === MISS.STORM) {
+                inf[5]++;
+                x.storm++;
+            }
+            else
+                x.idle++;
+        };
+        const hop = x.q.get(e);
+        if (!hop || !hop.it.length) {
+            miss(MISS.EMPTY);
+            continue;
+        }
+        const tc = launchTarget(sim, e);
+        if (tc < 0) {
+            miss(MISS.NOTARGET);
+            continue;
+        }
+        const c = sim.cellOf(e);
+        if (stormOn(sim, c, tc, T)) {
+            miss(MISS.STORM);
+            continue;
+        }
+        const land = T + FLIGHT_TICKS;
+        let inAir = 0;
+        let clash = false;
+        for (const f of x.flights) {
+            if (f.to !== tc)
+                continue;
+            inAir += f.it.length;
+            if (Math.abs(f.land - land) < x.cool)
+                clash = true;
+        }
+        if (clash) {
+            miss(MISS.COLLIDE);
+            continue;
+        }
+        const g = sim.cell[sim.at(tc)];
+        const free = CATCH_CAP - (x.q.get(g)?.it.length ?? 0) - inAir;
+        const n = Math.min(hop.it.length, SPEC(sim.p0[e]).n, free);
+        if (n <= 0) {
+            miss(MISS.FULL);
+            continue;
+        }
+        const it = hop.it.splice(0, n);
+        const born = hop.born.splice(0, n);
+        x.flights.push({ from: e, to: tc, t0: T, land, it, born });
+        x.launches++;
+        x.sent += n;
+        inf[0] = T;
+        inf[1] = n;
+        inf[3] = MISS.NONE;
+        sim.wakeCell(c);
+    }
+}
+// ───────────── băm / ảnh chụp / số liệu ─────────────
+export function rs5Hash(sim, mix) {
+    const x = sim.x5;
+    mix(0x52533500);
+    mix(x.cool);
+    mix(x.faults.length);
+    for (const f of x.faults)
+        for (const v of [f.x0, f.y0, f.x1, f.y1, f.from, f.to])
+            mix(v);
+    const ids = [...x.q.keys()].sort((a, b) => a - b);
+    for (const e of ids) {
+        const v = x.q.get(e);
+        if (!v.it.length)
+            continue;
+        mix(e);
+        mix(v.it.length);
+        for (const i of v.it)
+            mix(i);
+        for (const b of v.born)
+            mix(b);
+    }
+    mix(x.flights.length);
+    for (const f of x.flights) {
+        for (const v of [f.from, f.to, f.t0, f.land, f.it.length])
+            mix(v);
+        for (const i of f.it)
+            mix(i);
+        for (const b of f.born)
+            mix(b);
+    }
+    const ls = [...x.info.keys()].sort((a, b) => a - b);
+    for (const e of ls) {
+        mix(e);
+        for (const v of x.info.get(e))
+            mix(v);
+    }
+    for (const v of [x.launches, x.sent, x.landed, x.collide, x.storm, x.idle])
+        mix(v);
+}
+export function rs5Snap(sim) {
+    const x = sim.x5;
+    const q = [];
+    for (const e of [...x.q.keys()].sort((a, b) => a - b)) {
+        const v = x.q.get(e);
+        if (v.it.length)
+            q.push(e, v.it.length, ...v.it, ...v.born);
+    }
+    const f = [];
+    for (const fl of x.flights)
+        f.push(fl.from, fl.to, fl.t0, fl.land, fl.it.length, ...fl.it, ...fl.born);
+    const l = [];
+    for (const e of [...x.info.keys()].sort((a, b) => a - b))
+        l.push(e, ...x.info.get(e));
+    return { q, f, l, cnt: [x.launches, x.sent, x.landed, x.collide, x.storm, x.idle], opts: x.opts() };
+}
+export function rs5Load(sim, s) {
+    const x = sim.x5;
+    x.faults = (s.opts.faults ?? []).map((f) => ({ ...f }));
+    x.cool = s.opts.cool ?? CATCH_COOL;
+    x.q.clear();
+    x.flights = [];
+    x.info.clear();
+    let i = 0;
+    while (i < s.q.length) {
+        const e = s.q[i];
+        const n = s.q[i + 1];
+        x.q.set(e, { it: s.q.slice(i + 2, i + 2 + n), born: s.q.slice(i + 2 + n, i + 2 + 2 * n) });
+        i += 2 + 2 * n;
+    }
+    i = 0;
+    while (i < s.f.length) {
+        const [from, to, t0, land, n] = s.f.slice(i, i + 5);
+        x.flights.push({ from, to, t0, land, it: s.f.slice(i + 5, i + 5 + n), born: s.f.slice(i + 5 + n, i + 5 + 2 * n) });
+        i += 5 + 2 * n;
+    }
+    for (let j = 0; j + 7 <= s.l.length; j += 7)
+        x.info.set(s.l[j], s.l.slice(j + 1, j + 7));
+    [x.launches, x.sent, x.landed, x.collide, x.storm, x.idle] = s.cnt;
+}
+/** số liệu khung cho cảnh: mỗi cửa phóng LAUNCH_FRAME số, mỗi khoang FLIGHT_FRAME số, mỗi vùng bão 4 số */
+export const LAUNCH_FRAME = 11;
+export const FLIGHT_FRAME = 7;
+/**
+ * [số cửa phóng, số khoang, số vùng bão, …mỗi cửa [id, x, y, đích x, đích y (−1), phễu, N, tick tới cửa sổ, tick phóng gần nhất, tick
+ * bỏ lỡ gần nhất, lý do], …mỗi khoang [x0, y0, x1, y1, t0, tick đáp, số kiện], …mỗi vùng bão đang / sắp (≤ 5 s) hoạt động [x0, y0, x1,
+ * y1]] — cảnh vẽ khoang theo cung (t − t0) / (đáp − t0)
+ */
+export function rs5Frame(sim) {
+    const x = sim.x5;
+    const L = [];
+    for (let e = 0; e < sim.maxId; e++) {
+        if (sim.kind[e] !== KIND.LAUNCH)
+            continue;
+        const c = sim.cellOf(e);
+        const tc = launchTarget(sim, e);
+        const inf = x.info.get(e) ?? [-1, 0, -1, 0, 0, 0];
+        L.push(e, c % sim.W, (c / sim.W) | 0, tc < 0 ? -1 : tc % sim.W, tc < 0 ? -1 : (tc / sim.W) | 0, x.q.get(e)?.it.length ?? 0, SPEC(sim.p0[e]).n, nextWindow(sim, e, sim.tick), inf[0], inf[2], inf[3]);
+    }
+    const F = [];
+    for (const f of x.flights) {
+        const a = sim.cellOf(f.from);
+        F.push(a % sim.W, (a / sim.W) | 0, f.to % sim.W, (f.to / sim.W) | 0, f.t0, f.land, f.it.length);
+    }
+    const S = [];
+    for (const f of x.faults)
+        if (sim.tick + 5 * TPS >= f.from && sim.tick < f.to)
+            S.push(f.x0, f.y0, f.x1, f.y1);
+    const out = new Float32Array(3 + L.length + F.length + S.length);
+    out[0] = L.length / LAUNCH_FRAME;
+    out[1] = F.length / FLIGHT_FRAME;
+    out[2] = S.length / 4;
+    out.set(L, 3);
+    out.set(F, 3 + L.length);
+    out.set(S, 3 + L.length + F.length);
+    return out;
+}
+/** số liệu tổng (thẻ công trình / HUD): khoang đã phóng, kiện đã chở / đã đáp, cửa sổ hoãn vì sàn / bão, bỏ trống; theo từng cửa phóng */
+export function rs5Stats(sim) {
+    const x = sim.x5;
+    const per = [];
+    for (const [e, v] of [...x.info.entries()].sort((a, b) => a[0] - b[0]))
+        per.push(e, v[1], v[4], v[5], v[3]);
+    return { launches: x.launches, sent: x.sent, landed: x.landed, collide: x.collide, storm: x.storm, idle: x.idle, storming: activeStorms(sim).length > 0, per };
+}
+
 // ─────────── lib/world/factory/inserter.ts ───────────
 /**
  * Tay gắp (bộ luật 2 — RESEARCH_PHASE1_CODEX.md §1.2).
@@ -3148,6 +3573,7 @@ export function canonTopo(sim) {
 
 
 
+
 const MACHINE_KEYS = ["press", "assemble", "seal", "crack", "kiln", "dryAir", "dryHot", "burner", "recycle"];
 export function toolKey(kind, p0) {
     switch (kind) {
@@ -3191,6 +3617,10 @@ export function toolKey(kind, p0) {
             return p0 === 1 ? "chain" : "signal";
         case KIND.BARGE:
             return "barge";
+        case KIND.LAUNCH:
+            return p0 ? "launchBig" : "launch";
+        case KIND.CATCH:
+            return "catch";
     }
     return "sink";
 }
@@ -3363,6 +3793,10 @@ export class FactorySim {
     rs4;
     /** trạng thái bộ luật 4 (đường thuỷ) — null ở bộ luật 1 / 2 / 3 */
     x4 = null;
+    /** bộ luật 5 (cờ trên bộ luật 2) — `x5` khác null */
+    rs5;
+    /** trạng thái bộ luật 5 (cửa phóng, bệ đón, khoang bay) — null khi tắt */
+    x5 = null;
     trace;
     checkTopo;
     gridPower;
@@ -3593,6 +4027,9 @@ export class FactorySim {
         this.rs4 = this.ruleset === 2 && !!opts.rs4;
         if (this.rs4)
             this.x4 = new Rs4();
+        this.rs5 = this.ruleset === 2 && !!opts.rs5;
+        if (this.rs5)
+            this.x5 = new Rs5(opts.rs5);
         this.trace = this.ruleset === 2 && !!opts.trace;
         this.gridPower = this.ruleset === 2 && !!opts.gridPower;
         this.checkTopo = !!opts.checkTopo;
@@ -3878,7 +4315,7 @@ export class FactorySim {
         const d = this.dir[e];
         if (k === KIND.SPLIT)
             return [this.outCell(c, (d + 3) & 3), this.outCell(c, d), this.outCell(c, (d + 1) & 3)];
-        if (k === KIND.SINK || k === KIND.INSERTER || k === KIND.POLE || k === KIND.GEN)
+        if (k === KIND.SINK || k === KIND.INSERTER || k === KIND.POLE || k === KIND.GEN || k === KIND.LAUNCH)
             return [];
         if (isPairKind(k) && this.p0[e] === 0)
             return [];
@@ -3896,6 +4333,7 @@ export class FactorySim {
             case KIND.BELT:
             case KIND.SOURCE:
             case KIND.CHEST:
+            case KIND.CATCH:
                 return d === travel;
             case KIND.SPLIT:
                 return travel !== opposite(d);
@@ -4117,6 +4555,9 @@ export class FactorySim {
             // bộ luật 4: luật rời bến (p1) — vai bến (p0) đổi = đổi công cụ → không cấu hình
             if (this.rs4 && k === KIND.DOCK)
                 return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+            // bộ luật 5: pha cửa phóng (p1) — cỡ (p0) đổi = đổi công cụ → không cấu hình
+            if (this.rs5 && k === KIND.LAUNCH)
+                return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
             return this.fail("param");
         }
         if (cmd.k === "rotate") {
@@ -4154,6 +4595,8 @@ export class FactorySim {
         if (!this.rs3 && isRs3Kind(cmd.kind))
             return this.fail("ruleset");
         if (!this.rs4 && isRs4Kind(cmd.kind))
+            return this.fail("ruleset");
+        if (!this.rs5 && isRs5Kind(cmd.kind))
             return this.fail("ruleset");
         if (this.ruleset === 2 && isPairKind(cmd.kind))
             return this.fail("pair");
@@ -4244,6 +4687,10 @@ export class FactorySim {
                 return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 <= 600;
             case KIND.BARGE:
                 return p0 === 0 && p1 === 0;
+            case KIND.LAUNCH:
+                return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 < LAUNCH_SPEC[p0].period && p2 === 0;
+            case KIND.CATCH:
+                return p0 === 0 && p1 === 0 && p2 === 0;
         }
         return true;
     }
@@ -4364,7 +4811,7 @@ export class FactorySim {
     layoutProbe() {
         if (this.pg) {
             // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
-            const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+            const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, rs5: this.rs5, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
             p.terr = new Map(this.terr);
             p.tick = this.tick;
             if (this.scheds.length)
@@ -4380,7 +4827,7 @@ export class FactorySim {
             p.free = [...this.free];
             return p;
         }
-        const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4 });
+        const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, rs5: this.rs5 });
         p.land.set(this.land);
         p.height.set(this.height);
         p.tflags.set(this.tflags);
@@ -4570,6 +5017,8 @@ export class FactorySim {
         }
         if (this.x4 && isRs4Kind(k))
             laneRemoved(this, e);
+        if (this.x5 && isRs5Kind(k))
+            rs5Removed(this, e);
         this.chest.delete(e);
         this.lat.delete(e);
         this.kind[e] = KIND.EMPTY;
@@ -4818,6 +5267,9 @@ export class FactorySim {
         // bộ luật 4: sà lan (tới ô / bến / đèn / bước) theo id tăng dần (rs4.ts)
         if (this.x4)
             rs4Tick(this);
+        // bộ luật 5: khoang đáp → bệ đón xuất → cửa sổ phóng (rs5.ts)
+        if (this.x5)
+            rs5Tick(this);
         if (this.ext)
             this.ext.afterTick(this);
     }
@@ -5315,6 +5767,8 @@ export class FactorySim {
                     this.notifyPick(t);
                 return true;
             }
+            case KIND.LAUNCH:
+                return !!this.x5 && launchOffer(this, e, d, item, bornT);
             case KIND.SINK: {
                 if (this.p0[e] && this.p0[e] !== item)
                     return false;
@@ -5380,6 +5834,8 @@ export class FactorySim {
                 return this.held[e] > 0;
             case KIND.CHEST:
                 return (this.chest.get(e)?.n ?? 0) > 0;
+            case KIND.CATCH:
+                return rs5Ready(this, e);
         }
         return false;
     }
@@ -5579,6 +6035,8 @@ export class FactorySim {
         }
         if (this.x4)
             n += this.x4.cargo();
+        if (this.x5)
+            n += this.x5.cargo();
         return n;
     }
     /** trạng thái hiển thị + tiến độ (0..1) */
@@ -5777,6 +6235,8 @@ export class FactorySim {
             rs3Hash(this, mix);
         if (this.x4)
             rs4Hash(this, mix);
+        if (this.x5)
+            rs5Hash(this, mix);
         if (this.ext)
             mix(this.ext.hash());
         return h >>> 0;
@@ -5910,12 +6370,13 @@ export class FactorySim {
             ...(this.ext ? { sci: this.ext.snap() } : {}),
             ...(this.x3 ? { rs3: rs3Snap(this) } : {}),
             ...(this.x4 ? { rs4: rs4Snap(this) } : {}),
+            ...(this.x5 ? { rs5: rs5Snap(this) } : {}),
         };
     }
     static fromSnapshot(s, opts = {}) {
         const v2 = s.v === 2;
         const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
-        const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4 });
+        const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4, rs5: v2 && s.rs5 ? s.rs5.opts : false });
         if (sim.pg) {
             // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
             const t = s.paged?.terr ?? [];
@@ -6018,6 +6479,8 @@ export class FactorySim {
             rs3Load(sim, s.rs3);
         if (sim.x4 && s.rs4)
             rs4Load(sim, s.rs4);
+        if (sim.x5 && s.rs5)
+            rs5Load(sim, s.rs5);
         sim.eHeap = new MinHeap();
         sim.eInCur.fill(0);
         for (const [c, v] of s.rr ?? []) {
@@ -6783,7 +7246,7 @@ export function specText(spec, variant) {
 }
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec, opts = {}) {
-    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, tide: spec.tide, ...opts });
+    const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, rs5: spec.rs5, tide: spec.tide, ...opts });
     for (const w of spec.water ?? []) {
         const [x, y] = w.split(",").map(Number);
         const c = sim.idx(x, y);
@@ -7227,6 +7690,12 @@ export function toolCmd(tool, x, y, dir, o = {}) {
             return { k: "place", x, y, kind: KIND.SIGNAL, dir, p0: 1 };
         case "barge":
             return { k: "place", x, y, kind: KIND.BARGE, dir };
+        case "launch":
+            return { k: "place", x, y, kind: KIND.LAUNCH, dir, p1: o.phase ?? 0 };
+        case "launchBig":
+            return { k: "place", x, y, kind: KIND.LAUNCH, dir, p0: 1, p1: o.phase ?? 0 };
+        case "catch":
+            return { k: "place", x, y, kind: KIND.CATCH, dir };
     }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
@@ -9280,6 +9749,590 @@ export const L24 = {
 export const LEVELS4 = [L22, L23, L24];
 export const ISLANDS4 = [{ id: "thuylo", name: L("Vịnh Thuỷ Lộ", "Waterway Bay"), levels: ["bargeclock", "onelane", "fleet"] }];
 
+// ─────────── lib/world/factory/levels5.ts ───────────
+/**
+ * Quần đảo Mạch Nguồn — màn 25–27 (Giai đoạn 3 · B5, BỘ LUẬT 5: Trạm Kinh Tuyến — cửa phóng theo cửa sổ, bệ đón, bão từ). Đặc tả:
+ * RESEARCH_CODEX.md §3 ("Trạm Kinh Tuyến": cửa sổ vận chuyển, dung lượng tải, mạng có dự phòng), §7 (giai đoạn 3 "Endgame liên vùng":
+ * thử thách Pareto, lịch vận tải), đề 23–24 (kế hoạch tốt theo trung bình mà mong manh; seed giữ kín). PLAN.md mục "B5".
+ * Cùng khuôn màn 13–24: dự đoán có BÀN THỬ trên lõi thật → chấm LẠNH → 3 sao độc lập → câu chuyển giao → bài Sâu → ≥ 3 lời giải tham
+ * chiếu khác cấu trúc (test đối chiếu số đo, tests/world/factoryLevels5.test.ts).
+ *
+ * KHÔNG import levels2 lúc chạy (chỉ kiểu): levels2 gọi `bindLevels5` trao hàm chấm — phụ thuộc một chiều như levels3 / levels4.
+ */
+
+
+// (trùng hệt levels3.ts) let K;
+/** levels2 trao hàm chấm / tiện ích (gọi một lần khi nạp levels2) */
+export function bindLevels5(kit) {
+    K = kit;
+}
+// (trùng hệt levels3.ts) const SEC = TPS;
+// (trùng hệt levels3.ts) const MIN = 60 * TPS;
+// (trùng hệt levels.ts) const per = (perMin) => perMin * 60;
+// (trùng hệt levels.ts) const fmt = (v) => (Math.round(v * 10) / 10).toString();
+// (trùng hệt levels3.ts) const fmtVi = (v) => fmt(v).replace(".", ",");
+// (trùng hệt levels3.ts) const L = (vi, en) => ({ vi, en });
+// (trùng hệt levels3.ts) const opt = (...ids) => ids.map((id) => ({ id, label: id }));
+// (trùng hệt levels3.ts) const NO_TEXT = { explain: L("", ""), star3: L("", "") };
+// (trùng hệt levels3.ts) const lock = (kind, x, y, dir, p0 = 0, p1 = 0, p2 = 0) => ({ kind, x, y, dir, p0, p1, p2, locked: true });
+const quarry5 = (x, y, perMin, dir = 0) => lock(KIND.SOURCE, x, y, dir, ITEM.CRATE, per(perMin));
+// (trùng hệt levels4.ts) const crateSink = (x, y, label = 0) => lock(KIND.SINK, x, y, 0, ITEM.CRATE, label);
+const rate5 = (g, label = 0) => g.sinks.find((s) => s.label === label)?.minPerMin ?? 0;
+/** cửa phóng (cỡ 0 thường / 1 lớn, pha giây) và bệ đón */
+export const launch = (x, y, dir, big = false, phase = 0) => place(x, y, KIND.LAUNCH, dir, big ? 1 : 0, phase);
+export const catcher = (x, y, dir) => place(x, y, KIND.CATCH, dir);
+const launchesOf = (layout, big) => (big === undefined ? K.countLayout(layout, KIND.LAUNCH) : K.countLayout(layout, KIND.LAUNCH, big ? 1 : 0));
+const catchesOf = (layout) => K.countLayout(layout, KIND.CATCH);
+const RATE_S = launchRate(0);
+const RATE_B = launchRate(1);
+const PER_S = LAUNCH_SPEC[0].period;
+const PER_B = LAUNCH_SPEC[1].period;
+/** nền đất cả bản đồ (cao 1) + các dải "vực gió" (nước, đáy 0) + đất thêm */
+function station(W, H, voids, extra = []) {
+    return [{ x0: 0, y0: 0, x1: W - 1, y1: H - 1, h: 1 }, ...voids.map((v) => ({ ...v, water: true, h: 0 })), ...extra];
+}
+const land = (x0, y0, x1, y1) => ({ x0, y0, x1, y1, water: false, land: true, h: 1 });
+// ═════════════════════════ MÀN 25 · Rẻ Hay Nhiều? ═════════════════════════
+// Bãi đá phía Tây xuất 120 kiện / phút; cảng Kinh Tuyến bên kia vực gió 8 ô. Cửa thường 6 kiện / 6 s (60 / phút), cửa lớn 15 kiện / 10 s
+// (90 / phút). Ý: thông lượng = N ÷ P (cửa lớn chở 2,5 lần mỗi lượt nhưng chỉ giao 1,5 lần), và KHÔNG có thiết kế tốt nhất — chỉ có thiết kế
+// KHÔNG BỊ TRỘI (đường biên Pareto chi phí ↔ thông lượng). ★2 = không lời giải tham chiếu nào vừa rẻ hơn vừa giao nhiều hơn (hoặc bằng).
+const L25_SRC = [1, 5];
+const L25_PASS = 58;
+const L25_VAR_OPTS = ["60", "90", "120", "150"];
+const l25Out = (y) => (y === 5 ? route([[18, 5], [24, 5]]) : route([[18, y], [25, y], [25, y < 5 ? 4 : 6]]));
+const l25One = (big) => [...route([[2, 5], [7, 5]]), launch(8, 5, 0, big), catcher(17, 5, 0), ...l25Out(5)];
+/** bộ chia ở cửa bãi → hai hàng 3 / 7, mỗi hàng một cửa phóng + một bệ đón, gộp vào cảng từ Bắc / Nam */
+const l25Two = (bigN, bigS) => [
+    place(2, 5, KIND.SPLIT, 0),
+    ...route([[2, 4], [2, 3], [7, 3]]),
+    launch(8, 3, 0, bigN),
+    catcher(17, 3, 0),
+    ...l25Out(3),
+    ...route([[2, 6], [2, 7], [7, 7]]),
+    launch(8, 7, 0, bigS),
+    catcher(17, 7, 0),
+    ...l25Out(7),
+];
+export const L25_REFS = [
+    { id: "one", name: L("Một cửa thường", "One standard gate"), layout: l25One(false), expect: { rate: 60, cost: 33 } },
+    { id: "big", name: L("Một cửa lớn", "One large gate"), layout: l25One(true), expect: { rate: 90, cost: 47 } },
+    { id: "two", name: L("Hai cửa thường, hai hàng", "Two standard gates, two rows"), layout: l25Two(false, false), expect: { rate: 120, cost: 76 } },
+    { id: "bigsmall", name: L("Cửa lớn + cửa thường, hai hàng", "Large + standard gate, two rows"), layout: l25Two(true, false), expect: { rate: 120, cost: 90 } },
+];
+/** lời giải tham chiếu nào TRỘI (giao ≥ và vật tư ≤, ít nhất một vế hơn hẳn) bố cục (rate, cost)? */
+export function l25DominatedBy(rate, cost) {
+    for (const r of L25_REFS) {
+        const rr = r.expect.rate ?? 0;
+        const rc = r.expect.cost ?? Infinity;
+        if (rr >= rate - 0.5 && rc <= cost && (rr > rate + 0.5 || rc < cost))
+            return r;
+    }
+    return null;
+}
+export const L25 = {
+    id: "paretogate",
+    n: 25,
+    island: "kinhphong",
+    ruleset: 2,
+    rs5: true,
+    name: L("Rẻ Hay Nhiều?", "Cheap or Plenty?"),
+    goal: L("Bãi đá phía tây gửi 120 kiện/phút. Cảng Kinh Tuyến ở bên kia vực gió. Đặt cửa phóng ở mép vực, hướng về cảng, rồi đặt bệ đón trên đường bay. Cửa thường chở 6 kiện mỗi 6 s, cửa phóng lớn chở 15 kiện mỗi 10 s. Giao ≥ 58 kiện/phút, tốn ít vật tư nhất.", "The west quarry ships 120 crates/min; Meridian Port is across the wind gorge. Put a launch gate on the cliff edge facing the port and a catch pad on its flight line. A standard gate throws 6 crates every 6 s, a large one 15 every 10 s. Deliver ≥ 58/min using as few materials as you can."),
+    band: L("Lớp 7–10 (tỉ số, tốc độ trung bình, so sánh hai tiêu chí)", "Grades 7–10 (ratios, average rate, two criteria)"),
+    W: 28,
+    H: 11,
+    terrain: station(28, 11, [{ x0: 9, y0: 0, x1: 16, y1: 10 }]),
+    pre: [quarry5(L25_SRC[0], L25_SRC[1], 120), crateSink(25, 5)],
+    tools: ["belt", "split", "chest", "launch", "launchBig", "catch"],
+    limits: { launch: 2, launchBig: 2, catch: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 90 * SEC,
+    win: MIN,
+    gradeOpts: { warm: 90 * SEC, windows: 2, win: MIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["rate", "cost"],
+    predict: {
+        q: L("Mỗi lượt, cửa lớn chở 15 kiện, gấp 2,5 lần cửa thường (6 kiện). Nhưng cửa lớn mở mỗi 10 s, cửa thường mỗi 6 s. Kho luôn đủ hàng. Cửa lớn giao gấp mấy lần cửa thường?", "A large gate throws 15 crates per launch, 2.5× a standard gate's 6 — but it opens every 10 s instead of every 6 s. With plenty of stock, how many times more does the large gate deliver?"),
+        options: opt("1", "1,5", "2,5", "4"),
+        answer: "1,5",
+    },
+    bench: {
+        note: L("Bàn thử: bãi gửi 240 kiện/phút. Trên cùng tuyến, chạy một cửa thường rồi một cửa lớn. So số kiện mỗi phút.", "Bench: quarry at 240/min; one standard gate, then one large gate on the same line; compare crates/min"),
+        run: () => {
+            const mod = { params: [{ k: "param", x: L25_SRC[0], y: L25_SRC[1], p1: per(240) }] };
+            const g = (big) => {
+                const s = K.buildSim(L25, mod);
+                for (const c of l25One(big))
+                    s.setup(c);
+                s.run(90 * SEC);
+                const e = s.entAt(25, 5);
+                const a = s.got[e * 13 + ITEM.CRATE];
+                s.run(2 * MIN);
+                return (s.got[e * 13 + ITEM.CRATE] - a) / 2;
+            };
+            return g(true) / Math.max(1, g(false));
+        },
+        option: (v) => K.nearestOpt(opt("1", "1,5", "2,5", "4"), v),
+        unit: L("(lần)", "(times)"),
+    },
+    judge: ({ g }) => {
+        const r = rate5(g);
+        const dom = r >= L25_PASS ? l25DominatedBy(r, g.cost) : null;
+        return {
+            pass: r >= L25_PASS,
+            opt: r >= L25_PASS && !dom,
+            lines: [
+                L(`Phút cảng nhận ít nhất: ${fmtVi(r)} kiện/phút (cần ≥ ${L25_PASS}) · vật tư C = ${g.cost}`, `Port's worst minute: ${fmt(r)} crates/min (need ≥ ${L25_PASS}) · materials C = ${g.cost}`),
+                dom
+                    ? L(`Bị trội: “${dom.name.vi}” giao ${dom.expect.rate}/phút với C = ${dom.expect.cost}. Rẻ hơn hoặc bằng, giao nhiều hơn hoặc bằng.`, `Dominated: "${dom.name.en}" delivers ${dom.expect.rate}/min for C = ${dom.expect.cost} — no more cost, no less cargo.`)
+                    : L("Không bị trội: không lời giải mẫu nào vừa rẻ hơn vừa giao nhiều hơn bạn (★2: nằm trên đường biên Pareto).", "Not dominated: no sample solution is both cheaper and delivers more (★2: on the Pareto frontier)."),
+            ],
+        };
+    },
+    stars: {
+        pass: L(`Cảng nhận ≥ ${L25_PASS} kiện mỗi phút`, `Port ≥ ${L25_PASS} crates every minute`),
+        opt: L("Không bị trội: không lời giải mẫu nào vừa rẻ hơn vừa giao nhiều hơn", "Not dominated: no sample solution is both cheaper and delivers more"),
+        insight: L("Bãi tăng lên 180 kiện/phút. Đoán xem tuyến của bạn giao được mấy kiện mỗi phút.", "The quarry rises to 180/min: predict what your layout delivers"),
+    },
+    why: ({ g, layout }) => {
+        const r = rate5(g);
+        const nS = launchesOf(layout, false);
+        const nB = launchesOf(layout, true);
+        const cap = nS * RATE_S + nB * RATE_B;
+        const dom = l25DominatedBy(r, g.cost);
+        if (r < L25_PASS)
+            return L(`Cảng chỉ nhận ${fmtVi(r)} kiện/phút. Cửa phóng chỉ bắn khi cửa sổ mở. Mỗi lượt chở tối đa N kiện. Thông lượng = N ÷ chu kỳ: cửa thường 6 ÷ 6 s = 60/phút, cửa lớn 15 ÷ 10 s = 90/phút. Kiểm tra xem cửa có hướng về cảng, bệ đón có đúng đường bay và trong tầm không?`, `The port got only ${fmt(r)} crates/min. A gate fires only when its window opens, at most N crates a time: throughput = N ÷ period — standard 6 ÷ 6 s = 60/min, large 15 ÷ 10 s = 90/min. Check: does the gate face the port, and is the catch pad on its flight line and in range?`);
+        return L(`${fmtVi(r)} kiện/phút với C = ${g.cost}. Công suất các cửa: ${cap}/phút (${nS} thường × 60 + ${nB} lớn × 90), bãi gửi 120. Thông lượng = min(bãi, Σ N ÷ P). ${dom ? `Bố cục "${dom.name.vi}" giao ≥ mà rẻ hơn: phần vật tư dư không đổi ra kiện hàng nào.` : "Không có lời giải mẫu nào trội hơn bạn. Muốn nhiều hàng hơn thì phải trả thêm vật tư. Đó là đường biên Pareto."}`, `${fmt(r)} crates/min for C = ${g.cost}. Gate capacity ${cap}/min (${nS} standard × 60 + ${nB} large × 90) against a 120 quarry: throughput = min(quarry, Σ N ÷ P). ${dom ? `"${dom.name.en}" delivers at least as much for less — your extra materials buy no crates.` : "No sample solution beats you on both: more cargo costs more materials. That is the Pareto frontier."}`);
+    },
+    formula: { vi: "thông lượng = min(nguồn, Σ N ÷ P) · trội: rẻ hơn VÀ giao không ít hơn", en: "throughput = min(source, Σ N ÷ P) · dominated: cheaper AND no less cargo" },
+    hint: L("Kéo băng từ bãi đến mép vực. Đặt cửa phóng ở ô cuối, mũi tên hướng về cảng. Bên kia vực, đặt bệ đón cùng hàng, trong tầm bay (cửa thường 10 ô, cửa lớn 16 ô). Nối băng từ bệ đón đến cảng. Bộ chia tách luồng sang hai hàng.", "Belt from the quarry to the cliff edge; put a launch gate on the last tile with its arrow toward the port. Across the gorge, a catch pad on the same row within range (standard 10 tiles, large 16), then a belt to the port. A splitter makes two rows."),
+    variant2: {
+        label: L("Bãi tăng lên 180 kiện/phút", "Quarry up to 180/min"),
+        desc: L("Bãi gửi 180 kiện/phút. Cửa phóng của bạn có chở kịp không?", "The quarry ships 180 crates/min. Can your gates keep up?"),
+        mods: { params: [{ k: "param", x: L25_SRC[0], y: L25_SRC[1], p1: per(180) }] },
+        q: L("Bãi gửi 180 kiện/phút. Tuyến của bạn giao mấy kiện mỗi phút?", "Quarry at 180/min. How many crates/min does YOUR layout deliver?"),
+        options: opt(...L25_VAR_OPTS),
+        answerOf: ({ g }) => K.nearestWithin(opt(...L25_VAR_OPTS), rate5(g), 4),
+        why: {
+            q: L("Bãi gửi thêm mà cảng vẫn nhận như cũ. Vì sao?", "More supply, but the port doesn't get more. Why?"),
+            options: [
+                { id: "a", label: "Các cửa chạy hết công suất Σ N ÷ P. Muốn giao thêm phải thêm cửa / The gates already run at Σ N ÷ P — more cargo needs more gates" },
+                { id: "b", label: "Bệ đón chậm lại khi đông hàng / Catch pads slow down when busy" },
+                { id: "c", label: "Băng tải không chở nổi 180 / The belt can't carry 180" },
+            ],
+            answer: "a",
+        },
+        formula: { vi: "min(180, Σ N ÷ P): 1 thường 60 · 1 lớn 90 · 2 thường 120", en: "min(180, Σ N ÷ P): 1 standard 60 · 1 large 90 · 2 standard 120" },
+    },
+    transfer: {
+        q: L("Bài áp dụng. Xe A chở 40 người, 20 phút một chuyến. Xe B chở 25 người, 10 phút một chuyến. Giá thuê A gấp đôi B. Mỗi giờ, xe nào chở được nhiều người hơn?", "Transfer: bus A carries 40 people every 20 min, bus B carries 25 every 10 min; A costs twice as much. Which moves more people per hour?"),
+        options: [
+            { id: "b", label: "Xe B: 150 người/giờ, hơn A (120) và rẻ hơn. A bị trội / Bus B: 150/h beats A's 120 and is cheaper — A is dominated" },
+            { id: "a", label: "Xe A, vì mỗi chuyến chở nhiều hơn / Bus A, it carries more per trip" },
+            { id: "eq", label: "Bằng nhau / The same" },
+        ],
+        answer: "b",
+    },
+    deep: {
+        label: L("Đường biên Pareto", "The Pareto frontier"),
+        goal: L("Bãi tăng lên 150 kiện/phút. Hãy giao ≥ 140 kiện/phút với vật tư C ≤ 100. Có thể dùng cả cửa thường lẫn cửa lớn. Bộ chia luân phiên bỏ qua nhánh đầy, nên cửa còn chỗ sẽ nhận hàng dư.", "The quarry rises to 150/min. Deliver ≥ 140/min with materials C ≤ 100. You may mix standard and large gates; a round-robin splitter skips a full branch, so whichever gate has room takes the overflow."),
+        kind: "play",
+        mods: { params: [{ k: "param", x: L25_SRC[0], y: L25_SRC[1], p1: per(150) }] },
+        evaluate: ({ layout }) => {
+            const r = K.runContract(L25, layout, "deep");
+            if (!r.g)
+                return { ok: false, lines: [L(`Bố trí chưa hợp lệ: ${r.err}`, `Invalid layout: ${r.err}`)] };
+            const v = rate5(r.g);
+            return {
+                ok: v >= 140 && r.g.cost <= 100,
+                lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ 140) · vật tư C = ${r.g.cost} (cần ≤ 100)`, `${fmt(v)} crates/min (need ≥ 140) · materials C = ${r.g.cost} (need ≤ 100)`)],
+            };
+        },
+        solution: L("Một cửa lớn (90) và một cửa thường (60) vừa đủ 150. Hai cửa lớn phí vật tư vì thừa công suất, hai cửa thường chỉ chở được 120. Điểm này nằm trên đường biên: muốn rẻ hơn thì phải giao ít hàng hơn.", "One large gate (90) plus one standard (60) is exactly 150. Two large gates waste materials on spare capacity; two standard gates cap at 120. This point sits on the frontier: anything cheaper must carry less."),
+    },
+    refs: L25_REFS,
+    ...NO_TEXT,
+};
+// ═════════════════════════ MÀN 26 · Hai Nhịp Phóng ═════════════════════════
+// Mỏ A (đảo Tây, 60 / phút) dùng cửa thường (chu kỳ 6 s), mỏ B (đảo Bắc, 90 / phút) dùng cửa lớn (chu kỳ 10 s). Cả hai bắn vào MỘT bệ đón
+// ở trạm. Bệ cần 1 s dọn sàn: hai khoang đáp cách nhau < 1 s thì khoang sau hoãn → mất hẳn một lượt.
+// Ý (BCNN / ƯCLN — định lý số dư Trung Hoa): hai lịch 6 s và 10 s trùng lại sau BCNN(6, 10) = 30 s; trùng được KHI VÀ CHỈ KHI độ lệch pha
+// chia hết cho ƯCLN(6, 10) = 2 → lệch pha LẺ thì không bao giờ tranh sàn.
+const L26_A = [1, 8];
+const L26_B = [14, 0];
+const L26_PASS = 130;
+const L26_OPT = 148;
+const L26_VAR_OPTS = ["90", "108", "120", "150"];
+const l26Out = route([[15, 8], [18, 8]]);
+const l26Feed = (phaseA, phaseB, bigA = false) => [
+    ...route([[2, 8], [5, 8]]),
+    launch(6, 8, 0, bigA, phaseA),
+    ...route([[14, 1], [14, 2]]),
+    launch(14, 3, 1, true, phaseB),
+];
+/** một bệ đón chung ở (14, 8) */
+const l26Shared = (phaseA, phaseB, bigA = false) => [...l26Feed(phaseA, phaseB, bigA), catcher(14, 8, 0), ...l26Out];
+export const L26 = {
+    id: "twobeats",
+    n: 26,
+    island: "kinhphong",
+    ruleset: 2,
+    rs5: true,
+    name: L("Hai Nhịp Phóng", "Two Launch Rhythms"),
+    goal: L("Mỏ A ở đảo tây gửi 60 kiện/phút qua cửa thường (mở mỗi 6 s). Mỏ B ở đảo bắc gửi 90 kiện/phút qua cửa phóng lớn (mở mỗi 10 s). Hai khoang đáp cách nhau dưới 1 s thì khoang sau phải chờ và mất lượt đó. Chạm cửa phóng để chỉnh pha. Giao cho trạm ≥ 130 kiện/phút.", "Quarry A (west isle) ships 60 crates/min through a standard gate that opens every 6 s; quarry B (north isle) ships 90/min through a large gate every 10 s. If two capsules land less than 1 s apart, the later one is postponed and that launch is lost. Tap a gate to set its phase. Deliver ≥ 130/min to the station."),
+    band: L("Lớp 6–9 (BCNN, ƯCLN, lịch tuần hoàn)", "Grades 6–9 (LCM, GCD, periodic schedules)"),
+    W: 24,
+    H: 16,
+    terrain: [{ x0: 0, y0: 0, x1: 23, y1: 15, water: true, h: 0 }, land(0, 6, 6, 10), land(9, 0, 17, 3), land(13, 6, 21, 12)],
+    pre: [quarry5(L26_A[0], L26_A[1], 60), quarry5(L26_B[0], L26_B[1], 90, 1), crateSink(19, 8)],
+    tools: ["belt", "split", "chest", "launch", "launchBig", "catch"],
+    limits: { launch: 2, launchBig: 2, catch: 2 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: 90 * SEC,
+    win: MIN,
+    gradeOpts: { warm: 90 * SEC, windows: 2, win: MIN, targets: [{ label: 0, item: ITEM.CRATE }], probe: (sim) => sim.x5?.collide ?? 0 },
+    axes: ["rate", "cost"],
+    predict: {
+        q: L("Cửa A phóng mỗi 6 s, cửa B mỗi 10 s. Cả hai bắt đầu ở giây 0 và nhắm cùng một bệ đón. Cứ bao nhiêu giây thì hai khoang lại tranh chỗ đáp?", "Gate A fires every 6 s, gate B every 10 s, both starting at second 0 and aimed at ONE catch pad. Every how many seconds do two capsules fight for the pad?"),
+        options: opt("6", "10", "16", "30", "60"),
+        answer: "30",
+    },
+    bench: {
+        note: L("Bàn thử: hai cửa cùng pha 0, chung một bệ đón. Ghi lại lúc hai khoang tranh chỗ đáp rồi đo thời gian giữa hai lần liên tiếp.", "Bench: one shared catch pad, both gates at phase 0; record each landing clash and measure the gap between clashes"),
+        run: () => {
+            const s = K.buildSim(L26);
+            for (const c of l26Shared(0, 0))
+                s.setup(c);
+            const at = [];
+            let last = 0;
+            for (let t = 0; t < 3 * MIN; t++) {
+                s.step();
+                const c = s.x5?.collide ?? 0;
+                if (c > last)
+                    at.push(s.tick);
+                last = c;
+            }
+            return at.length >= 2 ? (at[at.length - 1] - at[at.length - 2]) / SEC : 0;
+        },
+        option: (v) => K.nearestOpt(opt("6", "10", "16", "30", "60"), v),
+        unit: L("(giây)", "(seconds)"),
+    },
+    judge: ({ g, layout }) => {
+        const r = rate5(g);
+        const clash = g.probe ? g.probe.max - g.probe.min : 0;
+        return {
+            pass: r >= L26_PASS,
+            opt: r >= L26_OPT && clash === 0 && catchesOf(layout) === 1,
+            lines: [
+                L(`Phút trạm nhận ít nhất: ${fmtVi(r)} kiện/phút (cần ≥ ${L26_PASS})`, `Station's worst minute: ${fmt(r)} crates/min (need ≥ ${L26_PASS})`),
+                L(`Tranh chỗ đáp trong 2 phút đo: ${clash} lần · ${catchesOf(layout)} bệ đón · vật tư C = ${g.cost} (★2: ≥ ${L26_OPT}/phút, 0 lần tranh, chỉ 1 bệ đón)`, `Landing clashes in the 2 measured minutes: ${clash} · ${catchesOf(layout)} catch pad(s) · materials C = ${g.cost} (★2: ≥ ${L26_OPT}/min, 0 clashes, a single catch pad)`),
+            ],
+        };
+    },
+    stars: {
+        pass: L(`Trạm nhận ≥ ${L26_PASS} kiện mỗi phút`, `Station ≥ ${L26_PASS} crates every minute`),
+        opt: L(`≥ ${L26_OPT}/phút, không lần nào tranh chỗ đáp, chỉ dùng MỘT bệ đón`, `≥ ${L26_OPT}/min, zero landing clashes, with ONE catch pad`),
+        insight: L("Bệ đón cũ hơn, cần 2 s dọn sàn. Đoán xem tuyến của bạn còn giao mấy kiện mỗi phút.", "An older catch pad needs 2 s to clear: predict what your layout delivers"),
+    },
+    why: ({ g, layout }) => {
+        const r = rate5(g);
+        const clash = g.probe ? g.probe.max - g.probe.min : 0;
+        if (clash > 0)
+            return L(`${fmtVi(r)} kiện/phút, có ${clash} lần tranh chỗ đáp trong 2 phút. Hai lịch 6 s và 10 s cứ sau BCNN(6, 10) = 30 s lại trùng, mỗi lần mất cả một lượt phóng. Hai lịch chỉ trùng khi độ lệch pha chia hết cho ƯCLN(6, 10) = 2. Hãy chọn độ lệch pha LẺ.`, `${fmt(r)} crates/min with ${clash} landing clash(es) in 2 min. A 6 s and a 10 s schedule realign every LCM(6, 10) = 30 s and each clash costs a whole launch. They can only coincide when the phase gap is a multiple of GCD(6, 10) = 2 — pick an ODD gap.`);
+        return L(catchesOf(layout) > 1
+            ? `${fmtVi(r)} kiện/phút, không tranh chỗ đáp. Mỗi cửa có bệ đón riêng nên pha nào cũng được. Bạn tốn thêm một bệ và băng gộp (C = ${g.cost}).`
+            : `${fmtVi(r)} kiện/phút, không tranh chỗ đáp dù chung một bệ đón. Khoảng cách giữa hai lần đáp luôn có dạng (độ lệch pha + bội của 2). Độ lệch pha lẻ nên khoảng cách luôn ≥ 1 s.`, catchesOf(layout) > 1
+            ? `${fmt(r)} crates/min, zero clashes: each gate has its own pad, so any phase works — at the price of an extra pad and a merge belt (C = ${g.cost}).`
+            : `${fmt(r)} crates/min, zero clashes on one shared pad: every landing gap has the form (phase gap + a multiple of 2), and an odd phase gap keeps it ≥ 1 s.`);
+    },
+    formula: { vi: "trùng mỗi BCNN(6, 10) = 30 s · trùng ⇔ độ lệch pha ⋮ ƯCLN(6, 10) = 2", en: "realign every LCM(6, 10) = 30 s · clash ⇔ phase gap divisible by GCD(6, 10) = 2" },
+    hint: L("Mỏ A: kéo băng ra mép đảo tây, đặt cửa thường hướng đông. Mỏ B: kéo băng xuống mép đảo bắc, đặt cửa lớn hướng nam. Đặt bệ đón ở ô hai đường bay giao nhau trên trạm rồi nối băng đến cảng. Chạm cửa phóng (hoặc bấm C) để đổi pha.", "Quarry A: belt to the west isle's edge, a standard gate facing east. Quarry B: belt to the north isle's edge, a large gate facing south. Their flight lines cross on one station tile — put the catch pad there and belt it to the port. Tap a gate (or press C) to change its phase."),
+    variant2: {
+        label: L("Bệ đón cần 2 s dọn sàn", "Catch pad needs 2 s to clear"),
+        desc: L("Bệ đón cũ hơn, cần 2 s để dọn sàn. Lệch pha lẻ còn đủ để khỏi tranh chỗ đáp?", "An older pad needs 2 s between landings. Is an odd phase gap still enough?"),
+        mods: { rs5: { cool: 2 * SEC } },
+        q: L("Bệ cần 2 s dọn sàn. Bạn giao được mấy kiện mỗi phút?", "With 2 s to clear, how many crates/min does YOUR layout deliver?"),
+        options: opt(...L26_VAR_OPTS),
+        answerOf: ({ g }) => K.nearestWithin(opt(...L26_VAR_OPTS), rate5(g), 4),
+        why: {
+            q: L("Vì sao dọn sàn mất 2 s thì chung một bệ sẽ tranh chỗ đáp?", "Why can't a shared pad avoid clashes once clearing takes 2 s?"),
+            options: [
+                { id: "a", label: "Khoảng cách ngắn nhất giữa hai lần đáp chỉ là 0 hoặc 1 s (ƯCLN = 2). Cả hai đều < 2 s / The closest landing gap can only be 0 or 1 s (GCD = 2) — both under 2 s" },
+                { id: "b", label: "Khoang bay chậm hơn / Capsules fly slower" },
+                { id: "c", label: "Cửa lớn phóng nhiều hàng hơn / The large gate throws more" },
+            ],
+            answer: "a",
+        },
+        formula: { vi: "khoảng cách nhỏ nhất = khoảng cách từ độ lệch pha đến bội ƯCLN gần nhất ≤ ƯCLN ÷ 2 = 1 s < 2 s", en: "smallest gap = distance from the phase gap to the nearest multiple of the GCD ≤ GCD ÷ 2 = 1 s < 2 s" },
+    },
+    transfer: {
+        q: L("Bài áp dụng. Đèn A nháy mỗi 4 s, đèn B nháy mỗi 6 s. B nháy sau A 1 s. Hai đèn có bao giờ nháy cùng lúc không?", "Transfer: lamp A blinks every 4 s, lamp B every 6 s, B starting 1 s after A. Do they ever blink together?"),
+        options: [
+            { id: "never", label: "Không bao giờ: 1 không chia hết cho ƯCLN(4, 6) = 2 / Never: 1 is not a multiple of GCD(4, 6) = 2" },
+            { id: "12", label: "Cứ 12 s một lần (BCNN) / Every 12 s (the LCM)" },
+            { id: "24", label: "Cứ 24 s một lần / Every 24 s" },
+        ],
+        answer: "never",
+    },
+    deep: {
+        label: L("Lịch tuần hoàn và ƯCLN", "Periodic schedules and the GCD"),
+        goal: L("Ghép thử cửa mới có chu kỳ 9 s với cửa 6 s, dùng chung bệ cần 1 s dọn sàn. Trong 9 độ lệch pha 0, 1, …, 8 s, mấy độ lệch giúp tránh tranh chỗ đáp hoàn toàn? Rồi dựng tuyến của bạn: ≥ 148 kiện/phút, 0 lần tranh, chỉ một bệ đón.", "Suppose a new 9 s gate pairs with a 6 s gate on one pad that needs 1 s to clear. Of the 9 phase gaps 0, 1, …, 8 s, how many NEVER clash? Then build yours: ≥ 148/min, zero clashes, a single catch pad."),
+        kind: "quiz",
+        quiz: [{ id: "gaps", q: L("Mấy độ lệch pha (0–8 s) giúp tránh tranh chỗ đáp?", "How many phase gaps (0–8 s) never clash?"), options: opt("0", "3", "6", "9") }],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L26, layout);
+            const v = r.g ? rate5(r.g) : 0;
+            const clash = r.g?.probe ? r.g.probe.max - r.g.probe.min : 1;
+            const want = String(clashFreeGaps(6, 9, 1));
+            return {
+                ok: answers?.gaps === want && v >= L26_OPT && clash === 0 && catchesOf(layout) === 1,
+                lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ ${L26_OPT}) · ${clash} lần tranh · ${catchesOf(layout)} bệ đón`, `${fmt(v)} crates/min (need ≥ ${L26_OPT}) · ${clash} clash(es) · ${catchesOf(layout)} catch pad(s)`)],
+            };
+        },
+        solution: L("ƯCLN(6, 9) = 3. Khoảng cách giữa hai lần đáp có dạng (độ lệch + bội của 3). Độ lệch chia hết cho 3 (0, 3, 6) sẽ có lúc trùng. Các độ lệch còn lại (1, 2, 4, 5, 7, 8) luôn cách ≥ 1 s. Vậy có 6 độ lệch an toàn.", "GCD(6, 9) = 3, so landing gaps look like (phase gap + a multiple of 3): gaps divisible by 3 (0, 3, 6) eventually coincide; the other six (1, 2, 4, 5, 7, 8) always stay ≥ 1 s apart — 6 safe gaps."),
+    },
+    refs: [
+        {
+            id: "twopads",
+            name: L("Mỗi cửa một bệ đón, pha tuỳ ý", "A pad per gate, any phase"),
+            layout: [...route([[2, 8], [5, 8]]), launch(6, 8, 0), ...route([[14, 1], [16, 1], [16, 2]]), launch(16, 3, 1, true), catcher(16, 7, 1), catcher(14, 8, 0), ...l26Out],
+            expect: { rate: 150, cost: 66 },
+        },
+        { id: "odd", name: L("Chung một bệ, lệch pha 1 s", "One shared pad, 1 s phase gap"), layout: l26Shared(0, 1), expect: { rate: 150, cost: 56 } },
+        { id: "bigbig", name: L("Hai cửa lớn, lệch pha 5 s", "Two large gates, 5 s phase gap"), layout: l26Shared(0, 5, true), expect: { rate: 150, cost: 70 } },
+    ],
+    ...NO_TEXT,
+};
+/** số độ lệch pha d ∈ [0, b) (giây) để hai lịch chu kỳ a, b KHÔNG BAO GIỜ có hai lần cách nhau < cool giây — duyệt một chu kỳ BCNN */
+export function clashFreeGaps(a, b, cool) {
+    const gcd = (x, y) => (y ? gcd(y, x % y) : x);
+    const lcm = (a * b) / gcd(a, b);
+    let n = 0;
+    for (let d = 0; d < b; d++) {
+        let ok = true;
+        for (let i = 0; i < lcm / a && ok; i++)
+            for (let j = -1; j <= lcm / b && ok; j++) {
+                const dt = Math.abs(i * a - (j * b + d));
+                if (dt < cool)
+                    ok = false;
+            }
+        if (ok)
+            n++;
+    }
+    return n;
+}
+// ═════════════════════════ MÀN 27 · Bão Từ Không Báo Trước ═════════════════════════
+// Hai mỏ phía Tây (A ở Bắc, B ở Nam — mỗi mỏ 90 kiện / phút) → cảng Đông bên kia vực 10 ô; giữa vực có ba đảo con. Vực chia ba HÀNH LANG
+// (hàng 0–4 · 5–9 · 10–14); bão từ đóng MỘT hành lang 40–60 s. Bản đồ công khai: bão ở hành lang BẮC. Chấm ★2 trên 6 SEED KÍN: mỗi seed một
+// cơn bão — hành lang, thời điểm, độ dài giữ kín (mỗi hành lang hai lần).
+// Ý (n − 1, học thuộc seed): bố cục né đúng cơn bão đã thấy (chỉ chạy tuyến Nam) đạt bản đồ công khai nhưng rớt khi bão đổi chỗ. Dự phòng
+// thật: bỏ đi BẤT KỲ một tuyến, tuyến còn lại vẫn đủ 88 — và các tuyến phải ở HÀNH LANG KHÁC NHAU (chung hành lang = hỏng cùng lúc).
+// Hai mỏ độc lập → dự phòng không đi qua bộ chia (bộ chia luân phiên vẫn đổ nửa dòng vào nhánh tắc tới khi nhánh đầy — đo ở PLAN "B5").
+const L27_A = [1, 2];
+const L27_B = [1, 12];
+const L27_W = 32;
+const L27_H = 15;
+const L27_PASS = 88;
+const L27_GAP = [8, 17];
+/** ba hành lang (hàng) */
+export const L27_BANDS = [
+    [0, 4],
+    [5, 9],
+    [10, 14],
+];
+const L27_WARM = 2 * MIN;
+const L27_WIN = MIN;
+const L27_WINDOWS = 4;
+const storm = (band, from, dur) => ({ x0: L27_GAP[0], x1: L27_GAP[1], y0: L27_BANDS[band][0], y1: L27_BANDS[band][1], from, to: from + dur });
+/** cơn bão công khai: hành lang Bắc, 50 s, bắt đầu 50 s sau khởi động */
+export const L27_PUBLIC = [storm(0, L27_WARM + 50 * SEC, 50 * SEC)];
+/** mulberry32 — số giả ngẫu nhiên tất định */
+function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+/** hạt giống kín của bộ chấm (không hiện trong trò chơi) */
+const HIDDEN_SEED = 0x6b742705;
+/** 6 cơn bão kín: mỗi hành lang hai lần (xáo thứ tự), bắt đầu trong cửa sổ đo, dài 40–60 s — tất định theo `seed` */
+export function l27HiddenStorms(seed = HIDDEN_SEED, n = 6) {
+    const r = rng(seed);
+    const bands = Array.from({ length: n }, (_, i) => i % 3);
+    for (let i = bands.length - 1; i > 0; i--) {
+        const j = Math.floor(r() * (i + 1));
+        [bands[i], bands[j]] = [bands[j], bands[i]];
+    }
+    return bands.map((b) => {
+        const dur = (40 + Math.floor(r() * 21)) * SEC;
+        const lo = L27_WARM + 5 * SEC;
+        const hi = L27_WARM + L27_WINDOWS * L27_WIN - dur - 5 * SEC;
+        return storm(b, lo + Math.floor(r() * (hi - lo)), dur);
+    });
+}
+const l27Scen = (layout) => l27HiddenStorms().map((f, i) => ({ id: `s${i + 1}`, label: L(`Seed kín ${i + 1}`, `Hidden seed ${i + 1}`), layout, mod: { rs5: { faults: [f] } } }));
+const worstOf = (scen) => (scen?.length ? Math.min(...scen.map((s) => s.min)) : 0);
+const passedOf = (scen) => scen?.filter((s) => s.min >= L27_PASS).length ?? 0;
+/** hành lang của mỗi cửa phóng bắn qua vực (theo hàng) — cửa nhỏ, cửa lớn */
+function routesOf(layout) {
+    const out = [];
+    for (const c of layout)
+        if (c.k === "place" && c.kind === KIND.LAUNCH && c.x < L27_GAP[0]) {
+            const band = L27_BANDS.findIndex(([a, b]) => c.y >= a && c.y <= b);
+            if (band >= 0)
+                out.push({ band, big: (c.p0 ?? 0) === 1 });
+        }
+    return out;
+}
+const bandsUsed = (layout) => [...new Set(routesOf(layout).map((r) => r.band))].sort();
+const BAND_NAME = [L("Bắc", "North"), L("Giữa", "Middle"), L("Nam", "South")];
+/** từ cửa mỏ (2, y0) tới hàng y rồi sang đông tới x = 6 */
+const l27Lead = (y0, y) => (y === y0 ? route([[2, y], [6, y]]) : route([[2, y0], [2, y], [6, y]]));
+/** cảng (29, 7): băng từ bệ đón ở (18, y) sang đông tới cột 28 rồi dọc vào ô (28, 7) — trỏ đông vào cảng */
+const l27Tail = (y) => route([[19, y], [28, y], [28, 7]], 0);
+/** mỏ (A: hàng 2 · B: hàng 12) → một cửa lớn bắn thẳng qua vực ở hàng y */
+const l27Big = (y0, y) => [...l27Lead(y0, y), launch(7, y, 0, true), catcher(18, y, 0), ...l27Tail(y)];
+/** chuỗi trung chuyển qua đảo con ở hàng y: cửa thường (7) → bệ đón (12) → cửa thường (13) → bệ đón (18) */
+const l27Relay = (y0, y) => [...l27Lead(y0, y), launch(7, y, 0), catcher(12, y, 0), launch(13, y, 0), catcher(18, y, 0), ...l27Tail(y)];
+const L27_A_ROW = L27_A[1];
+const L27_B_ROW = L27_B[1];
+const L27_REFS = [
+    { id: "south", name: L("Một cửa lớn ở hành lang Nam (né cơn bão đã thấy)", "One large gate in the South corridor (dodging the storm you saw)"), layout: l27Big(L27_B_ROW, 12), expect: { rate: 90 } },
+    { id: "twobig", name: L("Mỗi mỏ một cửa lớn: Bắc + Nam", "A large gate per quarry: North + South"), layout: [...l27Big(L27_A_ROW, 2), ...l27Big(L27_B_ROW, 12)], expect: { rate: 90 } },
+    { id: "bigrelay", name: L("Cửa lớn Nam + chuỗi trung chuyển nhỏ Bắc", "Large gate South + small relay chain North"), layout: [...l27Big(L27_B_ROW, 12), ...l27Relay(L27_A_ROW, 2)], expect: { rate: 90 } },
+    { id: "samelane", name: L("Hai cửa lớn chung hành lang Giữa", "Two large gates sharing the Middle corridor"), layout: [...l27Big(L27_A_ROW, 6), ...l27Big(L27_B_ROW, 8)], expect: { rate: 180 } },
+];
+const L27_DEEP_COST = 120;
+export const L27 = {
+    id: "hiddenstorm",
+    n: 27,
+    island: "kinhphong",
+    ruleset: 2,
+    rs5: { faults: L27_PUBLIC },
+    name: L("Bão Từ Không Báo Trước", "The Unannounced Storm"),
+    goal: L(`Mỏ A (bắc) và mỏ B (nam) đều gửi 90 kiện/phút. Cảng ở bên kia vực rộng 10 ô. Bão từ đóng một hành lang (Bắc, Giữa hoặc Nam) trong 40–60 s, mọi khoang bay qua đó đều phải chờ. Trên bản đồ này, bão đánh vào hành lang Bắc. Khi chấm ★2, game thử thêm 6 seed kín, mỗi seed có bão ở một nơi khác. Cảng cần ≥ ${L27_PASS} kiện mỗi phút.`, `Quarry A (north) and quarry B (south) each ship 90 crates/min to a port across a 10-tile gorge. A magnetic storm closes ONE corridor (North, Middle or South) for 40–60 s and every capsule crossing it is postponed. On this map the storm hits the North — but the ★2 grader also runs 6 HIDDEN seeds, each with the storm somewhere else. The port needs ≥ ${L27_PASS} crates every minute.`),
+    band: L("Lớp 10 đến đại học (độ tin cậy, dự phòng n − 1, quá khớp)", "Grade 10 → university (reliability, n − 1 redundancy, overfitting)"),
+    W: L27_W,
+    H: L27_H,
+    terrain: station(L27_W, L27_H, [{ x0: L27_GAP[0], y0: 0, x1: L27_GAP[1], y1: L27_H - 1 }], [land(12, 1, 13, 3), land(12, 6, 13, 8), land(12, 11, 13, 13)]),
+    pre: [quarry5(L27_A[0], L27_A[1], 90), quarry5(L27_B[0], L27_B[1], 90), crateSink(29, 7)],
+    tools: ["belt", "split", "chest", "launch", "launchBig", "catch"],
+    limits: { launch: 6, launchBig: 3, catch: 6 },
+    splitModes: [SPLIT_MODE.RR],
+    warm: L27_WARM,
+    win: L27_WIN,
+    gradeOpts: { warm: L27_WARM, windows: L27_WINDOWS, win: L27_WIN, targets: [{ label: 0, item: ITEM.CRATE }] },
+    axes: ["rate", "robust"],
+    scenarios: (layout) => l27Scen(layout),
+    predict: {
+        q: L("Chỉ chạy mỏ B với một cửa lớn phóng qua hành lang Nam. Bão trên bản đồ này ở hành lang Bắc nên cảng vẫn nhận đủ 90 kiện/phút. Thử thêm 6 seed kín, mỗi hành lang gặp bão hai lần. Mấy seed kín mà phút nào cũng ≥ 88 kiện?", "Run quarry B only: one large gate across the South corridor. On this map the storm hits the North, so the port gets a full 90/min. The grader runs 6 hidden seeds, each corridor stormed twice. How many hidden seeds stay ≥ 88 every minute?"),
+        options: opt("6", "4", "2", "0"),
+        answer: "4",
+    },
+    bench: {
+        note: L("Bàn thử: chỉ một cửa lớn ở hành lang Nam. Thử 6 seed kín rồi đếm số seed mà phút nào cũng ≥ 88 kiện.", "Bench: one large gate in the South corridor, graded on the 6 hidden seeds; count the seeds with ≥ 88 every minute"),
+        run: () => passedOf(K.runContract(L27, l27Big(L27_B_ROW, 12)).scen),
+        option: (v) => K.nearestOpt(opt("6", "4", "2", "0"), v),
+        unit: L("(seed đạt)", "(seeds passed)"),
+    },
+    judge: ({ g, layout, scen }) => {
+        const r = rate5(g);
+        const w = worstOf(scen);
+        const ok = passedOf(scen);
+        const used = bandsUsed(layout);
+        return {
+            pass: r >= L27_PASS,
+            opt: r >= L27_PASS && !!scen?.length && w >= L27_PASS,
+            lines: [
+                L(`Bản đồ công khai: phút ít hàng nhất ở cảng ${fmtVi(r)} kiện/phút (cần ≥ ${L27_PASS}) · hành lang: ${used.map((b) => BAND_NAME[b].vi).join(", ") || "—"}`, `Public map: port's worst minute ${fmt(r)} crates/min (need ≥ ${L27_PASS}) · corridors used: ${used.map((b) => BAND_NAME[b].en).join(", ") || "—"}`),
+                L(`Seed kín: ${ok}/${scen?.length ?? 0} đạt · phút ít hàng nhất ${fmtVi(w)} kiện/phút (★2: cả 6 seed ≥ ${L27_PASS}) · vật tư C = ${g.cost}`, `Hidden seeds: ${ok}/${scen?.length ?? 0} passed · worst minute ${fmt(w)} crates/min (★2: all 6 seeds ≥ ${L27_PASS}) · materials C = ${g.cost}`),
+            ],
+        };
+    },
+    stars: {
+        pass: L(`Bản đồ công khai: cảng nhận ≥ ${L27_PASS} kiện mỗi phút`, `Public map: port ≥ ${L27_PASS} crates every minute`),
+        opt: L(`Cả 6 seed kín đạt ≥ ${L27_PASS} kiện mỗi phút, dù bão ở hành lang nào`, `All 6 hidden seeds ≥ ${L27_PASS} every minute, wherever the storm strikes`),
+        insight: L("Mùa bão: Bắc và Nam cùng gặp bão 70 s. Đoán xem tuyến của bạn có trụ nổi không.", "Storm season: North and South storm together for 70 s — predict whether your network holds"),
+    },
+    why: ({ g, layout, scen }) => {
+        const r = rate5(g);
+        const routes = routesOf(layout);
+        const used = bandsUsed(layout);
+        const ok = passedOf(scen);
+        const w = worstOf(scen);
+        if (r < L27_PASS)
+            return L(`Bản đồ công khai chỉ được ${fmtVi(r)} kiện/phút. Bão ở hành lang Bắc giữ khoang bay qua đó lại 50 s. Một cửa thường chỉ chở 60 kiện/phút, chưa đủ ${L27_PASS}. Hãy dùng cửa lớn, hoặc chạy cả hai mỏ.`, `Only ${fmt(r)} crates/min on the public map: the North storm holds capsules crossing it for 50 s, and a standard gate carries only 60/min (< ${L27_PASS}). Use a large gate, or run both quarries.`);
+        if (scen?.length && w < L27_PASS) {
+            const same = routes.length > 1 && used.length === 1;
+            const weak = used.length > 1 && routes.some((x) => !x.big);
+            return L(`Bản đồ công khai đạt ${fmtVi(r)}, nhưng chỉ ${ok}/${scen.length} seed kín đạt (phút ít hàng nhất ${fmtVi(w)}). ${same
+                ? "Hai tuyến cùng đi một hành lang. Một cơn bão hạ cả hai, nên đó chưa phải dự phòng."
+                : weak
+                    ? `Có hai hành lang, nhưng khi tuyến cửa lớn gặp bão, tuyến còn lại chỉ chở 60 kiện/phút, chưa đủ ${L27_PASS}.`
+                    : "Bạn đã né đúng cơn bão mình thấy. Đó là “học thuộc seed”: bão đến hành lang của bạn là mất hàng."} Dự phòng n − 1: mất tuyến nào thì các tuyến còn lại vẫn phải đủ ${L27_PASS} kiện/phút, và không được chung hành lang.`, `${fmt(r)} on the public map, but only ${ok}/${scen.length} hidden seeds pass (worst minute ${fmt(w)}). ${same
+                ? "Both routes share one corridor: a single storm takes out both — that is not redundancy."
+                : weak
+                    ? `Two corridors, but when the large-gate route storms, the other carries only 60/min (< ${L27_PASS}).`
+                    : "You dodged the storm you saw — “memorising the seed”: a storm in your corridor stops everything."} n − 1 redundancy: remove ANY one route and the rest must still carry ${L27_PASS}/min, through different corridors.`);
+        }
+        return L(`Qua bản đồ công khai (${fmtVi(r)}) và ${ok}/${scen?.length ?? 0} seed kín (phút ít hàng nhất ${fmtVi(w)}), dùng ${used.length} hành lang. Bão ở hành lang nào, tuyến kia vẫn đủ ${L27_PASS} kiện/phút. Đó là dự phòng n − 1. Mỗi mỏ có tuyến riêng nên hàng không bị dồn vào nhánh đang tắc.`, `Passes the public map (${fmt(r)}) and ${ok}/${scen?.length ?? 0} hidden seeds (worst minute ${fmt(w)}) with ${used.length} corridors: whichever corridor storms, the other still carries ${L27_PASS}/min — n − 1 redundancy, and with one route per quarry no cargo gets stuck in a jammed branch.`);
+    },
+    formula: { vi: "n − 1: với mọi tuyến k, Σ công suất các tuyến còn lại ≥ 88 · đạt seed công khai ≠ đạt seed kín", en: "n − 1: for every route k, Σ capacity of the other routes ≥ 88 · passing the public seed ≠ passing hidden seeds" },
+    hint: L("Cửa lớn có tầm 16 ô, đủ vượt thẳng qua vực. Cửa thường chỉ phóng xa 10 ô nên phải ghé đảo con: đặt bệ đón hướng đông, ngay sau đó là cửa thường. Mỗi mỏ có thể có tuyến riêng. Đổi hàng đặt băng để chọn hành lang (Bắc: hàng 0–4, Giữa: 5–9, Nam: 10–14).", "Large gates fly 16 tiles and cross in one go; standard gates fly 10, so they hop via an islet: a catch pad facing east with a standard gate right behind it. Each quarry can have its own route — the row you run the belt on picks the corridor (North rows 0–4, Middle 5–9, South 10–14)."),
+    variant2: {
+        label: L("Mùa bão: Bắc và Nam cùng lúc", "Storm season: North and South at once"),
+        desc: L("Hai cơn bão cùng đóng hành lang Bắc và Nam trong 70 s. Tuyến của bạn còn chạy không?", "Two storms close North and South together for 70 s. Does your network survive?"),
+        mods: { rs5: { faults: [storm(0, L27_WARM + 55 * SEC, 70 * SEC), storm(2, L27_WARM + 55 * SEC, 70 * SEC)] } },
+        q: L(`Bắc và Nam cùng gặp bão 70 s. Tuyến bạn có giữ ≥ ${L27_PASS} kiện mỗi phút không?`, `North and South stormed together for 70 s. Does YOUR network keep ≥ ${L27_PASS} crates every minute?`),
+        options: [
+            { id: "ok", label: `Vẫn ≥ ${L27_PASS} mỗi phút / Still ≥ ${L27_PASS} every minute` },
+            { id: "fail", label: `Có phút tụt dưới ${L27_PASS} / Some minute drops below ${L27_PASS}` },
+        ],
+        answerOf: ({ g }) => (rate5(g) >= L27_PASS ? "ok" : "fail"),
+        why: {
+            q: L("Vì sao dự phòng n − 1 không đủ khi hai hành lang cùng gặp bão?", "Why doesn't n − 1 redundancy save you when two corridors storm at once?"),
+            options: [
+                { id: "a", label: "n − 1 chỉ chịu được mất MỘT tuyến. Mất hai tuyến cần n − 2 (thêm tuyến hoặc kho đệm đủ lâu) / n − 1 only covers losing ONE route; two at once needs n − 2 (more routes or a long enough buffer)" },
+                { id: "b", label: "Bộ chia hỏng khi có bão / Splitters break in storms" },
+                { id: "c", label: "Bão làm cửa phóng chậm lại vĩnh viễn / Storms slow the gates forever" },
+            ],
+            answer: "a",
+        },
+    },
+    transfer: {
+        q: L("Bài áp dụng. Một bệnh viện cần 90 kW. Hai máy phát chạy song song, mỗi máy 60 kW. Một máy hỏng thì sao?", "Transfer: a hospital needs 90 kW and runs two 60 kW generators in parallel. What happens if one fails?"),
+        options: [
+            { id: "short", label: "Thiếu 30 kW. Hai máy 60 kW chưa phải dự phòng n − 1 cho tải 90 kW / 30 kW short — two 60 kW units are NOT n − 1 for a 90 kW load" },
+            { id: "ok", label: "Vẫn đủ vì có hai máy / Fine, there are two" },
+            { id: "half", label: "Còn 45 kW / 45 kW left" },
+        ],
+        answer: "short",
+    },
+    deep: {
+        label: L("Dự phòng n − 1 rẻ nhất", "The cheapest n − 1 network"),
+        goal: L(`Dựng mạng đạt cả 6 seed kín (≥ ${L27_PASS} kiện mỗi phút) với vật tư C ≤ ${L27_DEEP_COST}. Câu hỏi thêm: mỗi hành lang gặp bão 10% thời gian, độc lập với nhau. Nếu hai tuyến đi khác hành lang, xác suất cả hai cùng hỏng là bao nhiêu?`, `Build a network that passes all 6 hidden seeds (≥ ${L27_PASS} every minute) with materials C ≤ ${L27_DEEP_COST}. Plus: each corridor is stormed 10 % of the time, independently. With two routes in two different corridors, how likely is it that both are down at once?`),
+        kind: "quiz",
+        quiz: [{ id: "p", q: L("Xác suất cả hai tuyến cùng hỏng?", "Chance both routes are down?"), options: opt("20%", "10%", "1%", "0,1%") }],
+        evaluate: ({ layout, answers }) => {
+            const r = K.runContract(L27, layout);
+            const w = worstOf(r.scen);
+            const c = r.g?.cost ?? Infinity;
+            return {
+                ok: answers?.p === "1%" && !!r.g && rate5(r.g) >= L27_PASS && w >= L27_PASS && c <= L27_DEEP_COST,
+                lines: [L(`Seed kín: phút tệ nhất ${fmtVi(w)} (cần ≥ ${L27_PASS}) · vật tư C = ${Number.isFinite(c) ? c : "—"} (cần ≤ ${L27_DEEP_COST})`, `Hidden seeds: worst minute ${fmt(w)} (need ≥ ${L27_PASS}) · materials C = ${Number.isFinite(c) ? c : "—"} (need ≤ ${L27_DEEP_COST})`)],
+            };
+        },
+        solution: L("0,1 × 0,1 = 0,01 = 1%. Mỗi mỏ một cửa lớn, đặt ở hai hành lang khác nhau. Một cửa đủ 90 kiện/phút nên mất một tuyến vẫn đủ hàng. Chuỗi trung chuyển nhỏ đắt hơn mà chỉ chở 60. Hai tuyến chung hành lang không độc lập: một cơn bão hạ cả hai.", "0.1 × 0.1 = 0.01 = 1 %. One large gate per quarry, in two different corridors: either alone carries 90/min. A small relay chain costs more and carries only 60; two routes in one corridor aren't independent — one storm takes both."),
+    },
+    refs: L27_REFS,
+    ...NO_TEXT,
+};
+// ───────────── danh mục ─────────────
+export const LEVELS5 = [L25, L26, L27];
+export const ISLANDS5 = [{ id: "kinhphong", name: L("Trạm Kinh Tuyến · cửa phóng", "Meridian Station · launch gates"), levels: ["paretogate", "twobeats", "hiddenstorm"] }];
+
 // ─────────── lib/world/factory/levels2.ts ───────────
 /**
  * Quần đảo Mạch Nguồn — màn 4–12 (giai đoạn 1, bộ luật 2). Đặc tả: docs/ai-reviews/factory-map/RESEARCH_PHASE1_CODEX.md §2,
@@ -9292,6 +10345,7 @@ export const ISLANDS4 = [{ id: "thuylo", name: L("Vịnh Thuỷ Lộ", "Waterway
  *
  * Thuần dữ liệu + hàm thuần: Worker (chấm), luồng chính (sao, thẻ kết quả), test và sau này máy chủ dùng chung.
  */
+
 
 
 
@@ -9380,6 +10434,7 @@ export function withMod(spec, mod) {
         scheds: mod.scheds ?? spec.scheds,
         script: mod.script ?? spec.script,
         tide: mod.tide ?? spec.tide,
+        rs5: mod.rs5 ?? spec.rs5,
         pre: [...spec.pre, ...(mod.pre ?? [])],
         tools: (mod.tools ? [...new Set([...spec.tools, ...mod.tools])] : spec.tools).filter((t) => !mod.ban?.includes(t)),
         limits: { ...(spec.limits ?? {}), ...(mod.limits ?? {}) },
@@ -9495,6 +10550,15 @@ export function validateLayout(spec, layout, mod) {
                 if (!tools.has("barge") || p0 || p1)
                     return "tool:barge";
                 break;
+            // ── bộ luật 5 ──
+            case KIND.LAUNCH:
+                if (!tools.has(p0 === 1 ? "launchBig" : "launch") || (p0 !== 0 && p0 !== 1) || p1 < 0 || p1 >= LAUNCH_SPEC[p0].period || !Number.isInteger(p1))
+                    return `tool:${p0 === 1 ? "launchBig" : "launch"}`;
+                break;
+            case KIND.CATCH:
+                if (!tools.has("catch") || p0 || p1)
+                    return "tool:catch";
+                break;
             default:
                 return `kind:${c.kind}`;
         }
@@ -9516,7 +10580,7 @@ export function runContract(spec, layout, mode = "main") {
     }
     const scen = spec.scenarios?.(layout, spec).map((s) => {
         try {
-            return { id: s.id, label: s.label, min: coldRun((o) => buildSim(spec, mod, o), s.layout, spec.gradeOpts).minPerMin };
+            return { id: s.id, label: s.label, min: coldRun((o) => buildSim(spec, s.mod ?? mod, o), s.layout, spec.gradeOpts).minPerMin };
         }
         catch (e) {
             return { id: s.id, label: s.label, min: 0, err: String(e.message ?? e) };
@@ -11095,9 +12159,9 @@ const L12 = {
 export const LEVELS2 = [L4, L5, L6, L7, L8, L9, L10, L11, L12];
 /** màn 13–24 (giai đoạn 2 · B3, bộ luật 3) — CHỈ nạp qua đây (levels3.ts dùng hàm của tệp này lúc chạy, không lúc nạp) */
 
-export const LEVEL2_BY_ID = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4].map((l) => [l.id, l]));
+export const LEVEL2_BY_ID = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS5].map((l) => [l.id, l]));
 /** mọi màn (giai đoạn 0 + 1 + 2) theo id */
-export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS.filter((l) => l.n === 0)];
+export const ALL_LEVELS = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS5, ...LEVELS.filter((l) => l.n === 0)];
 export const ALL_BY_ID = Object.fromEntries(ALL_LEVELS.map((l) => [l.id, l]));
 /** thứ tự chơi 1–12 */
 export const ORDER = ALL_LEVELS.filter((l) => l.n > 0).map((l) => l.id);
@@ -11106,11 +12170,13 @@ export const ISLANDS = [
     { id: "bacda", name: L("Eo Bậc Đá", "Stepstone Strait"), levels: ["shoulder", "wires", "brownout", "membrane", "seaways"] },
     ...ISLANDS3,
     ...ISLANDS4,
+    ...ISLANDS5,
 ];
 export const isLevel2 = (s) => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
 bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
 bindLevels4({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
+bindLevels5({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
 
 // ─────────── lib/world/factory/canon.ts ───────────
 /**

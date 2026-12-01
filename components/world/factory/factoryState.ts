@@ -600,6 +600,10 @@ const TOOL_NAME: Record<ToolKey, [string, string]> = {
   signal: ["đèn khối", "block signals"],
   chain: ["đèn xích", "chain signals"],
   barge: ["sà lan", "barges"],
+  // B5 · bộ luật 5
+  launch: ["cửa phóng", "launchers"],
+  launchBig: ["cửa phóng lớn", "big launchers"],
+  catch: ["bệ đón", "catch pads"],
 };
 /** lý do từ chối của lõi → một câu (đặt tại điểm lỗi) */
 export function errText(err: string, tool?: ToolKey): string {

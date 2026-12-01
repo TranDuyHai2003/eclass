@@ -93,6 +93,14 @@ export const KIND = {
   SIGNAL: 20,
   /** ô sà lan: ô luồng hai chiều + MỘT sà lan xuất phát tại đây (gỡ ô = gỡ sà lan) */
   BARGE: 21,
+  // ── bộ luật 5 (rs5 — cờ trên bộ luật 2, Giai đoạn 3 · B5): TRẠM KINH TUYẾN — cửa phóng theo cửa sổ + bệ đón. Đặt TRÊN ĐẤT ──
+  /**
+   * cửa phóng: phễu nhận hàng từ sau / hai bên (sức chứa = một khoang); mỗi CỬA SỔ (chu kỳ theo cỡ, lệch pha p1 giây) phóng một khoang
+   * tối đa N kiện theo `dir` tới BỆ ĐÓN đầu tiên trên đường bay trong tầm. p0 = cỡ (0 thường, 1 lớn — LAUNCH_SPEC), p1 = pha (giây)
+   */
+  LAUNCH: 22,
+  /** bệ đón: nhận khoang (mỗi lần đáp cần dọn sàn — hai khoang đáp sát nhau thì khoang sau hoãn chuyến), xuất hàng ra phía trước */
+  CATCH: 23,
 } as const;
 export type Kind = (typeof KIND)[keyof typeof KIND];
 /** các loại thực thể bộ luật 1 chấp nhận */
@@ -109,6 +117,8 @@ export const isFluidKind = (k: number) => k === KIND.PIPE || k === KIND.TANK || 
 export const isLogicKind = (k: number) => k === KIND.SENSOR || k === KIND.GATE;
 /** loại của bộ luật 4 (rs4) — mọi loại này là Ô LUỒNG (sà lan đi qua được) và chỉ đặt trên ô nước */
 export const isRs4Kind = (k: number) => k >= KIND.LANE && k <= KIND.BARGE;
+/** loại của bộ luật 5 (rs5) — cửa phóng / bệ đón, đặt trên đất */
+export const isRs5Kind = (k: number) => k === KIND.LAUNCH || k === KIND.CATCH;
 
 /**
  * Món. 9–10 (đất sét, phôi gốm) chỉ có ở bộ luật 3; 11–12 là LƯU CHẤT (nước, khí nóng): không đi trên băng, chỉ trong ống / bể; bến
@@ -303,6 +313,10 @@ export function costOf(kind: number, p0: number): number {
       return p0 ? 4 : 3;
     case KIND.BARGE:
       return 10;
+    case KIND.LAUNCH:
+      return LAUNCH_SPEC[p0 ? 1 : 0].cost;
+    case KIND.CATCH:
+      return 8;
   }
   return 0;
 }
@@ -365,6 +379,32 @@ export const DOCK_TICKS = 5;
 export const BARGE_REPATH = 40;
 /** mọi sà lan có việc đều đứng yên quá số tick này = KẸT (deadlock) */
 export const BARGE_STUCK = 200;
+
+// ───────────── bộ luật 5: Trạm Kinh Tuyến (cửa phóng theo cửa sổ — rs5.ts) ─────────────
+
+/**
+ * Mô hình cửa phóng (đọc được, số nguyên, tất định — PLAN "B5"):
+ *  • CỬA SỔ: cửa cỡ k mở ở các tick t có (t − pha·TPS) chia hết cho chu kỳ·TPS — lịch TUYỆT ĐỐI theo đồng hồ mô phỏng (không theo
+ *    lúc xây), nên hai cửa chu kỳ a, b trùng nhịp lặp lại sau BCNN(a, b) và chỉ trùng khi độ lệch pha chia hết cho ƯCLN(a, b).
+ *  • Mỗi cửa sổ phóng MỘT khoang: n = min(phễu, N, chỗ trống của bệ đón trừ khoang đang bay tới) kiện, bay FLIGHT_TICKS rồi đáp.
+ *    Bỏ lỡ cửa sổ (phễu rỗng / chưa ngắm bệ / sàn đáp bận / bão) thì chờ cửa sổ sau — dung lượng mất là mất hẳn.
+ *  • Bệ đón cần CATCH_COOL tick dọn sàn giữa hai lần đáp: khoang thứ hai đáp sát (|Δ| < dọn sàn) bị HOÃN (không phóng, hàng ở lại phễu).
+ *  • Bão (tuỳ chọn màn `rs5.faults`): trong [from, to) mọi khoang có đường bay cắt vùng bão đều hoãn.
+ */
+export const LAUNCH_SPEC = [
+  /** cửa phóng thường: 6 kiện mỗi 6 s = 60 / phút, tầm 10 ô */
+  { n: 6, period: 6, range: 10, cost: 12 },
+  /** cửa phóng lớn: 15 kiện mỗi 10 s = 90 / phút, tầm 16 ô */
+  { n: 15, period: 10, range: 16, cost: 26 },
+] as const;
+/** khoang bay 2 s (mọi quãng — đồng hồ đọc được bằng một số) */
+export const FLIGHT_TICKS = 40;
+/** dọn sàn đáp: 1 s */
+export const CATCH_COOL = 20;
+/** sức chứa bệ đón (kiện, gồm cả khoang đang bay tới) */
+export const CATCH_CAP = 24;
+/** thông lượng tối đa của một cửa phóng (kiện / phút) */
+export const launchRate = (tier: number) => (LAUNCH_SPEC[tier ? 1 : 0].n * 60) / LAUNCH_SPEC[tier ? 1 : 0].period;
 
 // ───────────── hằng số lõi dùng chung giữa các mô-đun (sim / topo / inserter / power) ─────────────
 

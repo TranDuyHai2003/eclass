@@ -52,6 +52,7 @@ import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { FactoryWater } from "./FactoryWater";
+import { FactoryOrbit } from "./FactoryOrbit";
 import { CoopLayer } from "./CoopLayer";
 // sandbox thế giới mở (Giai đoạn 2 — A2): vệt quặng + máy quay theo khung
 import { SandboxLayer } from "./sandbox/SandboxLayer";
@@ -156,6 +157,8 @@ export function FactoryScene() {
       <FactoryLife />
       {/* B4 · đường thuỷ: luồng, bến, đèn tín hiệu, sà lan (FactoryWater.tsx — chỉ dựng khi bản đồ có ô luồng) */}
       <FactoryWater />
+      {/* B5 · Trạm Kinh Tuyến: cửa phóng, bệ đón, khoang bay, bão từ (FactoryOrbit.tsx — chỉ dựng khi bản đồ có bộ luật 5) */}
+      <FactoryOrbit />
       {/* màn 4–12: lớp Điện, bóng ma hầm / cầu / tay gắp, công trình dự phòng (overlays/FactoryOverlays.tsx) */}
       <FactoryOverlays />
       <SandboxLayer />

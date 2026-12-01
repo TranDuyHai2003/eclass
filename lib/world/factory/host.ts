@@ -11,6 +11,7 @@ import { LEVEL_BY_ID, Measurer, makeSim, type LevelSpec, type Measurement } from
 import { ALL_BY_ID, LEVEL2_BY_ID, buildSim, isLevel2, modOf, runContract, type Mode, type RunResult } from "./levels2";
 import { rs3Stats } from "./rs3";
 import { rs4Frame, rs4Stats } from "./rs4";
+import { rs5Frame, rs5Stats } from "./rs5";
 import { layoutCommands } from "./grading";
 import { FactorySim, type CmdResult, type Command } from "./sim";
 import { makeStressSim, type StressOpts } from "./stress";
@@ -141,6 +142,8 @@ export interface FrameMsg {
   wm?: number;
   /** bộ luật 4: sà lan + đèn tín hiệu (rs4.ts rs4Frame) — chỉ khi cờ rs4 */
   barges?: Float32Array;
+  /** bộ luật 5: cửa phóng + khoang đang bay + vùng bão (rs5.ts rs5Frame) — chỉ khi cờ rs5 */
+  launch?: Float32Array;
 }
 export interface StatsMsg {
   t: "stats";
@@ -165,6 +168,8 @@ export interface StatsMsg {
   rs3?: { tide: number; ent: number[] };
   /** bộ luật 4 (B4): chuyến, món chở đi / đã dỡ, kẹt (rs4.ts rs4Stats) */
   rs4?: ReturnType<typeof rs4Stats>;
+  /** bộ luật 5 (B5): khoang đã phóng, kiện đã chở / đáp, cửa sổ hoãn vì sàn / bão, từng cửa phóng (rs5.ts rs5Stats) */
+  rs5?: ReturnType<typeof rs5Stats>;
 }
 export type FromHost =
   | LayoutMsg
@@ -792,6 +797,10 @@ export class SimHost {
       msg.barges = rs4Frame(sim);
       tr.push(msg.barges.buffer);
     }
+    if (sim.x5) {
+      msg.launch = rs5Frame(sim);
+      tr.push(msg.launch.buffer);
+    }
     this.post(msg, tr);
     this.ema("frame", t0);
   }
@@ -878,6 +887,7 @@ export class SimHost {
       for (const a of [x.ins, x.power, x.mach, x.sinkx]) transfer.push(a.buffer);
       if (sim.x3) msg.rs3 = rs3Stats(sim);
       if (sim.x4) msg.rs4 = rs4Stats(sim);
+      if (sim.x5) msg.rs5 = rs5Stats(sim);
     }
     this.post(msg, transfer);
     if (this.world) this.post(this.world.stats());

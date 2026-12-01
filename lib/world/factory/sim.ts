@@ -29,6 +29,7 @@ import {
   INS_ST,
   IN_MULT,
   LAT_MAX,
+  LAUNCH_SPEC,
   MB,
   N_REASON,
   REASON,
@@ -52,6 +53,7 @@ import {
   isFluidKind,
   isRs3Kind,
   isRs4Kind,
+  isRs5Kind,
   outCapOf,
   opposite,
   sourceGap,
@@ -64,6 +66,7 @@ import { updatePower } from "./power";
 import { checkPair, pairCells } from "./crossing";
 import { entPorts, type PortInfo } from "./ports";
 import { Rs4, bargeAt, bargeCreated, laneRemoved, rs4Hash, rs4Load, rs4Snap, rs4Tick, type Rs4Snap } from "./rs4";
+import { Rs5, launchOffer, rs5Hash, rs5Load, rs5Ready, rs5Removed, rs5Snap, rs5Tick, type Rs5Opts, type Rs5Snap } from "./rs5";
 import { Rs3, fluidPut, fluidRemoved, fluidRoom, fluidTake, rebuildFluid, rs3Hash, rs3Load, rs3Snap, rs3Tick, type Rs3Snap, type Tide } from "./rs3";
 import { PAGE_MARGIN, PageDir, flatTerrain, type PagedOptions, type TerrainBlock, type TerrainSource } from "./paged";
 
@@ -164,7 +167,11 @@ export type ToolKey =
   | "dockUnload"
   | "signal"
   | "chain"
-  | "barge";
+  | "barge"
+  // ── bộ luật 5 ──
+  | "launch"
+  | "launchBig"
+  | "catch";
 const MACHINE_KEYS: ToolKey[] = ["press", "assemble", "seal", "crack", "kiln", "dryAir", "dryHot", "burner", "recycle"];
 export function toolKey(kind: number, p0: number): ToolKey {
   switch (kind) {
@@ -208,6 +215,10 @@ export function toolKey(kind: number, p0: number): ToolKey {
       return p0 === 1 ? "chain" : "signal";
     case KIND.BARGE:
       return "barge";
+    case KIND.LAUNCH:
+      return p0 ? "launchBig" : "launch";
+    case KIND.CATCH:
+      return "catch";
   }
   return "sink";
 }
@@ -250,6 +261,11 @@ export interface SimOptions {
    * bộ luật 2 / 3 nguyên vẹn (băm, ảnh chụp, fixture vàng không đổi); loại rs4 bị từ chối "ruleset".
    */
   rs4?: boolean;
+  /**
+   * BỘ LUẬT 5 (cờ trên bộ luật 2 — Giai đoạn 3 · B5, rs5.ts): Trạm Kinh Tuyến — cửa phóng theo cửa sổ, bệ đón, bão từ theo kịch bản
+   * (`faults`). Tắt (mặc định) = bộ luật 2 / 3 / 4 nguyên vẹn (băm, ảnh chụp, fixture vàng không đổi); loại rs5 bị từ chối "ruleset".
+   */
+  rs5?: boolean | Rs5Opts;
 }
 
 /**
@@ -310,6 +326,8 @@ export interface Snapshot {
   rs3?: Rs3Snap;
   /** bộ luật 4: sà lan, khoá khối, số liệu đường thuỷ (chỉ có khi cờ rs4) */
   rs4?: Rs4Snap;
+  /** bộ luật 5: phễu, bệ đón, khoang đang bay, tuỳ chọn bão (chỉ có khi cờ rs5) */
+  rs5?: Rs5Snap;
   /**
    * lưới theo trang (B2): land / height / tflags / ramp để trống; địa hình = nguồn của bên gọi + `terr` (lệnh sửa địa hình đã ghi:
    * [ô logic, land | cao độ << 8 | cờ << 16 | dốc << 24]…, ô tăng dần). Không mang danh sách trang (trang là bộ đệm).
@@ -480,6 +498,10 @@ export class FactorySim {
   readonly rs4: boolean;
   /** trạng thái bộ luật 4 (đường thuỷ) — null ở bộ luật 1 / 2 / 3 */
   x4: Rs4 | null = null;
+  /** bộ luật 5 (cờ trên bộ luật 2) — `x5` khác null */
+  readonly rs5: boolean;
+  /** trạng thái bộ luật 5 (cửa phóng, bệ đón, khoang bay) — null khi tắt */
+  x5: Rs5 | null = null;
   readonly trace: boolean;
   readonly checkTopo: boolean;
   gridPower: boolean;
@@ -714,6 +736,8 @@ export class FactorySim {
     }
     this.rs4 = this.ruleset === 2 && !!opts.rs4;
     if (this.rs4) this.x4 = new Rs4();
+    this.rs5 = this.ruleset === 2 && !!opts.rs5;
+    if (this.rs5) this.x5 = new Rs5(opts.rs5);
     this.trace = this.ruleset === 2 && !!opts.trace;
     this.gridPower = this.ruleset === 2 && !!opts.gridPower;
     this.checkTopo = !!opts.checkTopo;
@@ -980,7 +1004,7 @@ export class FactorySim {
     const c = this.cellOf(e);
     const d = this.dir[e];
     if (k === KIND.SPLIT) return [this.outCell(c, (d + 3) & 3), this.outCell(c, d), this.outCell(c, (d + 1) & 3)];
-    if (k === KIND.SINK || k === KIND.INSERTER || k === KIND.POLE || k === KIND.GEN) return [];
+    if (k === KIND.SINK || k === KIND.INSERTER || k === KIND.POLE || k === KIND.GEN || k === KIND.LAUNCH) return [];
     if (isPairKind(k) && this.p0[e] === 0) return [];
     if (k === KIND.MACHINE && RECIPES[this.p0[e]]?.out2) return [this.outCell(c, d), this.outCell(c, (d + 1) & 3)];
     return [this.outCell(c, d)];
@@ -994,6 +1018,7 @@ export class FactorySim {
       case KIND.BELT:
       case KIND.SOURCE:
       case KIND.CHEST:
+      case KIND.CATCH:
         return d === travel;
       case KIND.SPLIT:
         return travel !== opposite(d);
@@ -1176,6 +1201,8 @@ export class FactorySim {
       if (this.rs3 && (k === KIND.GATE || k === KIND.SENSOR || k === KIND.VALVE)) return this.validParams(k, cmd.p0 ?? this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       // bộ luật 4: luật rời bến (p1) — vai bến (p0) đổi = đổi công cụ → không cấu hình
       if (this.rs4 && k === KIND.DOCK) return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
+      // bộ luật 5: pha cửa phóng (p1) — cỡ (p0) đổi = đổi công cụ → không cấu hình
+      if (this.rs5 && k === KIND.LAUNCH) return cmd.p0 === undefined && this.validParams(k, this.p0[e], cmd.p1 ?? this.p1[e], 0) ? this.ok() : this.fail("param");
       return this.fail("param");
     }
     if (cmd.k === "rotate") {
@@ -1205,6 +1232,7 @@ export class FactorySim {
     if (this.ruleset === 1 && !KINDS_V1.includes(cmd.kind)) return this.fail("ruleset");
     if (!this.rs3 && isRs3Kind(cmd.kind)) return this.fail("ruleset");
     if (!this.rs4 && isRs4Kind(cmd.kind)) return this.fail("ruleset");
+    if (!this.rs5 && isRs5Kind(cmd.kind)) return this.fail("ruleset");
     if (this.ruleset === 2 && isPairKind(cmd.kind)) return this.fail("pair");
     // bộ luật 4: ô luồng chỉ trên nước; mọi loại khác chỉ trên đất
     if (isRs4Kind(cmd.kind)) {
@@ -1280,6 +1308,10 @@ export class FactorySim {
         return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 <= 600;
       case KIND.BARGE:
         return p0 === 0 && p1 === 0;
+      case KIND.LAUNCH:
+        return (p0 === 0 || p0 === 1) && p1 >= 0 && p1 < LAUNCH_SPEC[p0].period && p2 === 0;
+      case KIND.CATCH:
+        return p0 === 0 && p1 === 0 && p2 === 0;
     }
     return true;
   }
@@ -1390,7 +1422,7 @@ export class FactorySim {
   layoutProbe(): FactorySim {
     if (this.pg) {
       // lưới theo trang: cùng nguồn + sổ sửa địa hình; trang cấp theo công trình (create) — O(thực thể + trang)
-      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
+      const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, rs5: this.rs5, paged: { bits: this.pg.bits, terrain: this.terrSrc } });
       p.terr = new Map(this.terr);
       p.tick = this.tick;
       if (this.scheds.length) p.setSchedules(this.scheds);
@@ -1401,7 +1433,7 @@ export class FactorySim {
       p.free = [...this.free];
       return p;
     }
-    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4 });
+    const p = new FactorySim(this.W, this.H, { ruleset: this.ruleset, gridPower: this.gridPower, rs3: this.rs3, rs4: this.rs4, rs5: this.rs5 });
     p.land.set(this.land);
     p.height.set(this.height);
     p.tflags.set(this.tflags);
@@ -1575,6 +1607,7 @@ export class FactorySim {
       this.x3.ls[e] = 0;
     }
     if (this.x4 && isRs4Kind(k)) laneRemoved(this, e);
+    if (this.x5 && isRs5Kind(k)) rs5Removed(this, e);
     this.chest.delete(e);
     this.lat.delete(e);
     this.kind[e] = KIND.EMPTY;
@@ -1792,6 +1825,8 @@ export class FactorySim {
     if (this.x3) rs3Tick(this);
     // bộ luật 4: sà lan (tới ô / bến / đèn / bước) theo id tăng dần (rs4.ts)
     if (this.x4) rs4Tick(this);
+    // bộ luật 5: khoang đáp → bệ đón xuất → cửa sổ phóng (rs5.ts)
+    if (this.x5) rs5Tick(this);
     if (this.ext) this.ext.afterTick(this);
   }
 
@@ -2225,6 +2260,8 @@ export class FactorySim {
         if (this.ruleset === 2) this.notifyPick(t);
         return true;
       }
+      case KIND.LAUNCH:
+        return !!this.x5 && launchOffer(this, e, d, item, bornT);
       case KIND.SINK: {
         if (this.p0[e] && this.p0[e] !== item) return false;
         if (this.ruleset === 2 && this.p2[e]) {
@@ -2282,6 +2319,8 @@ export class FactorySim {
         return this.held[e] > 0;
       case KIND.CHEST:
         return (this.chest.get(e)?.n ?? 0) > 0;
+      case KIND.CATCH:
+        return rs5Ready(this, e);
     }
     return false;
   }
@@ -2472,6 +2511,7 @@ export class FactorySim {
       else if (k === KIND.CHEST) n += this.chest.get(e)?.n ?? 0;
     }
     if (this.x4) n += this.x4.cargo();
+    if (this.x5) n += this.x5.cargo();
     return n;
   }
 
@@ -2646,6 +2686,7 @@ export class FactorySim {
     }
     if (this.x3) rs3Hash(this, mix);
     if (this.x4) rs4Hash(this, mix);
+    if (this.x5) rs5Hash(this, mix);
     if (this.ext) mix(this.ext.hash());
     return h >>> 0;
   }
@@ -2795,13 +2836,14 @@ export class FactorySim {
       ...(this.ext ? { sci: this.ext.snap() } : {}),
       ...(this.x3 ? { rs3: rs3Snap(this) } : {}),
       ...(this.x4 ? { rs4: rs4Snap(this) } : {}),
+      ...(this.x5 ? { rs5: rs5Snap(this) } : {}),
     };
   }
 
   static fromSnapshot(s: Snapshot, opts: SimOptions = {}): FactorySim {
     const v2 = s.v === 2;
     const paged = s.paged ? { ...(opts.paged ?? {}), bits: s.paged.bits } : opts.paged;
-    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4 });
+    const sim = new FactorySim(s.W, s.H, { ...opts, paged, ruleset: v2 ? (s.ruleset ?? 2) : 1, gridPower: !!s.gridPower, trace: opts.trace ?? !!s.trace, rs3: v2 && !!s.rs3, rs4: v2 && !!s.rs4, rs5: v2 && s.rs5 ? s.rs5.opts : false });
     if (sim.pg) {
       // lưới theo trang: sổ sửa địa hình; ảnh chụp lưới đặc (có mảng địa hình) → ghi các ô khác nguồn thành lệnh sửa
       const t = s.paged?.terr ?? [];
@@ -2889,6 +2931,7 @@ export class FactorySim {
     for (const [e, g] of s.got) sim.got.set(g, e * ITEM_COUNT);
     if (sim.x3 && s.rs3) rs3Load(sim, s.rs3);
     if (sim.x4 && s.rs4) rs4Load(sim, s.rs4);
+    if (sim.x5 && s.rs5) rs5Load(sim, s.rs5);
     sim.eHeap = new MinHeap();
     sim.eInCur.fill(0);
     for (const [c, v] of s.rr ?? []) {

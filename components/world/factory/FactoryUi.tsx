@@ -38,7 +38,8 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, recipePerMin, type Dir } from "@/lib/world/factory/defs";
+import { GATE, INS, INS_REACH, ITEM, ITEMS, KIND, LAUNCH_SPEC, POWER_Q, PUMP_RATE, RECIPES, REASON, SENSE, SPLIT_MODE, VALVE_RATE, launchRate, recipePerMin, type Dir } from "@/lib/world/factory/defs";
+import { LAUNCH_FRAME, MISS } from "@/lib/world/factory/rs5";
 import { RS3_STAT_STRIDE } from "@/lib/world/factory/rs3";
 import { TeacherPanel } from "./TeacherPanel";
 import { CHALLENGES, LEVEL_BY_ID, fmla, specText, toolCmd, type Question, type ToolId } from "@/lib/world/factory/levels";
@@ -157,6 +158,8 @@ const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   // B4 · đường thuỷ
   { id: "water", tools: ["lane", "oneway", "dockLoad", "dockUnload", "barge"], vi: "Sà lan", en: "Barges" },
   { id: "signal", tools: ["signal", "chain"], vi: "Tín hiệu", en: "Signals" },
+  // B5 · Trạm Kinh Tuyến
+  { id: "launch", tools: ["launch", "launchBig", "catch"], vi: "Cửa phóng", en: "Launch" },
 ];
 /** sandbox thế giới mở: thêm máy khoan, gộp máy (điện thoại: gộp thêm để 7 nút vừa 360 px, nút ≥ 44 px) */
 const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
@@ -1117,6 +1120,11 @@ function cycleConfig(): boolean {
   }
   if (sel && !sel.locked && sel.kind === KIND.VALVE) {
     configAt(sel.x, sel.y, undefined, (sel.p1 + 10) % 110);
+    return true;
+  }
+  // B5: cửa phóng → pha kế (+1 s, vòng theo chu kỳ)
+  if (sel && !sel.locked && sel.kind === KIND.LAUNCH) {
+    configAt(sel.x, sel.y, undefined, (sel.p1 + 1) % LAUNCH_SPEC[sel.p0 ? 1 : 0].period);
     return true;
   }
   // B4: bến bốc → luật rời bến kế (đầy → 3 s → 5 s → 10 s)
@@ -2105,6 +2113,56 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
       detail = e.p0 ? T("Sà lan chỉ đi theo mũi tên — hai luồng ngược chiều thì không bao giờ đối đầu.", "Barges follow the arrow only — two opposite lanes never meet head-on.") : T("Hai chiều. Hai sà lan đối đầu trên một làn sẽ kẹt.", "Two-way. Two barges meeting head-on in one lane jam.");
     }
     if (r4?.stuck) pill = { t: T("Kẹt!", "Jammed!"), c: "s2" };
+  } else if (e.kind === KIND.LAUNCH || e.kind === KIND.CATCH) {
+    // B5 · Trạm Kinh Tuyến (khung sống: frame.launch, số liệu: stats.rs5)
+    const r5 = live.stats?.rs5;
+    if (e.kind === KIND.LAUNCH) {
+      const big = e.p0 === 1;
+      const sp = LAUNCH_SPEC[big ? 1 : 0];
+      name = toolName(big ? "launchBig" : "launch", lang);
+      const fr = live.frame?.launch;
+      let lf: number[] | null = null;
+      if (fr) for (let i = 0, k = 3; i < fr[0]; i++, k += LAUNCH_FRAME) if (fr[k] === id) lf = Array.from(fr.subarray(k, k + LAUNCH_FRAME));
+      const aimed = !!lf && lf[3] >= 0;
+      detail = T(
+        `${sp.n} kiện mỗi ${sp.period} s = ${launchRate(e.p0)}/phút · tầm ${sp.range} ô · pha ${e.p1} s`,
+        `${sp.n} crates every ${sp.period} s = ${launchRate(e.p0)}/min · range ${sp.range} · phase ${e.p1} s`,
+      );
+      if (lf) detail += T(` · phễu ${lf[5]}/${lf[6]} · mở sau ${Math.ceil(lf[7] / 20)} s`, ` · hopper ${lf[5]}/${lf[6]} · opens in ${Math.ceil(lf[7] / 20)} s`);
+      if (!aimed) detail += T(" · ✕ chưa ngắm bệ đón (cùng hàng / cột, cách 2–" + sp.range + " ô)", ` · ✕ no catch pad in line (same row / column, 2–${sp.range} tiles)`);
+      const why = lf ? lf[10] : MISS.NONE;
+      const recent = !!lf && lf[9] >= 0 && (live.frame?.tick ?? 0) - lf[9] < sp.period * 20 + 5;
+      pill = !aimed
+        ? { t: T("Chưa ngắm", "No target"), c: "s2" }
+        : recent && why === MISS.STORM
+          ? { t: T("Hoãn: bão", "Held: storm"), c: "s2" }
+          : recent && why === MISS.COLLIDE
+            ? { t: T("Hoãn: tranh sàn", "Held: clash"), c: "s2" }
+            : { t: T("Sẵn sàng", "Ready"), c: "s1" };
+      if (r5) {
+        for (let i = 0; i < r5.per.length; i += 5)
+          if (r5.per[i] === id && (r5.per[i + 2] || r5.per[i + 3])) detail += T(` · đã hoãn: ${r5.per[i + 2]} vì tranh sàn, ${r5.per[i + 3]} vì bão`, ` · held: ${r5.per[i + 2]} clash, ${r5.per[i + 3]} storm`);
+      }
+      if (!e.locked)
+        actions = (
+          <div className="w-fc__cfg" role="group" aria-label={T("Pha phóng", "Launch phase")}>
+            <button type="button" className="w-fc__chip" aria-label={T("Lùi pha 1 s", "Phase −1 s")} onClick={() => configAt(e.x, e.y, undefined, (e.p1 + sp.period - 1) % sp.period)}>
+              −1 s
+            </button>
+            <span className="w-fc__chip is-on" aria-live="polite">
+              {T(`Pha ${e.p1} s`, `Phase ${e.p1} s`)}
+            </span>
+            <button type="button" className="w-fc__chip" aria-label={T("Tiến pha 1 s", "Phase +1 s")} onClick={() => configAt(e.x, e.y, undefined, (e.p1 + 1) % sp.period)}>
+              +1 s
+            </button>
+          </div>
+        );
+    } else {
+      name = toolName("catch", lang);
+      detail = T("Đón khoang từ cửa phóng cùng hàng / cột rồi đẩy hàng ra phía trước. Mỗi lần đáp cần 1 s dọn sàn: khoang đáp sát hơn phải hoãn.", "Catches capsules from launchers in the same row / column and pushes cargo out the front. Each landing needs 1 s to clear: a closer landing is held.");
+      if (r5) detail += T(` · đã đáp ${r5.landed} kiện · tranh sàn ${r5.collide} lần`, ` · ${r5.landed} crates landed · ${r5.collide} clashes`);
+    }
+    if (r5?.storming) pill = { t: T("Bão từ!", "Storm!"), c: "s2" };
   } else if (e.kind === KIND.PIPE || e.kind === KIND.TANK) {
     name = e.kind === KIND.PIPE ? T("Ống", "Pipe") : T("Bể", "Tank");
     const [vol, cap, fl] = r3 ?? [0, 0, 0];

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const DIR = "public/world/factory";
-const FILES = ["factory_machines.glb", "factory_infra.glb", "factory_props.glb", "factory_life.glb", "factory_water.glb"];
+const FILES = ["factory_machines.glb", "factory_infra.glb", "factory_props.glb", "factory_life.glb", "factory_water.glb", "factory_orbit.glb"];
 
 test("models.json: tris.lod0 / lod1 khớp số tam giác của GLB nhà máy", (t) => {
   if (!existsSync(join(DIR, "models.json"))) return t.skip("chưa có models.json");

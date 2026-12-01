@@ -392,7 +392,7 @@ const PRESETS = {
     enter: `const b = [...document.querySelectorAll('button')].find((b) => /Bến B|Continue in|Tiếp tục/.test(b.textContent)); if (!b) return false; b.click(); return true;`,
     ready: "return !!window.__factory && !!window.__factory.live.layout && !!document.querySelector('.w-fc__acts')",
     order: ["l1", "picker", "pad-picker", "pad-picker-b", "glass", "res1", "res3-quiz", "coach", "coach-chip", "drag", "l8", "info", "build", "unlock", "milestone", "cine", "coop", "toasts", "lane-toast", "pad-quest", "pad-quest-a",
-      "l22", "dock", "water", "barge-hint", "l23", "signal", "unlock4", "l24", "barge", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
+      "l22", "dock", "water", "barge-hint", "l23", "signal", "unlock4", "l24", "barge", "l25", "launch", "catch", "orbit", "l26", "unlock5", "l27", "storm", "term-sci", "term-coop", "term-bp", "term-keys", "term-tut", "term-class", "teach-class", "teach-plan", "res8", "l13", "l19", "deep-quiz", "pad-deep", "deep-bests",
       "world", "wheel", "b1", "b1-mkt", "world-long", "world-board", "lane-q", "lane-pin", "term-map", "term-board", "term-b1"],
     reset: `const F = window.__factory; F.closeTerm(); F.sci.setState({ glass: null, hub: null });
       if (window.__origPads) { navigator.getGamepads = window.__origPads; window.__origPads = null; window.__fakePad = null; window.dispatchEvent(new Event('gamepaddisconnected')); }
@@ -456,6 +456,15 @@ const PRESETS = {
       st.barge = pick4(24, "loop2", 21);
       st.water = lvl(22) + ` F.useFactory.setState({ predictOpen: false, tool: 'dockLoad' });`;
       st.unlock4 = lvl(23) + ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['lane', 'oneway', 'dockLoad', 'dockUnload', 'signal', 'chain', 'barge'], level: F.ORDER[22] });`;
+      // B5 · Trạm Kinh Tuyến: màn 25–27 (thẻ dự đoán), thẻ cửa phóng / bệ đón (+ lúc bão), cầm công cụ cửa phóng, công cụ mới
+      st.l25 = lvl(25);
+      st.l26 = lvl(26);
+      st.l27 = lvl(27);
+      st.launch = pick4(26, "odd", 22);
+      st.catch = pick4(26, "odd", 23);
+      st.storm = pick4(27, "twobig", 22);
+      st.orbit = lvl(25) + ` F.useFactory.setState({ predictOpen: false, tool: 'launchBig' });`;
+      st.unlock5 = lvl(26) + ` F.useFactory.setState({ predictOpen: false }); F.emit({ k: 'unlock', tools: ['launch', 'launchBig', 'catch'], level: F.ORDER[25] });`;
       for (const t of ["sci", "coop", "bp", "keys", "tut", "class"]) st[`term-${t}`] = lvl(8) + ` F.useFactory.setState({ predictOpen: false }); F.openTerm('${t}');`;
       for (const t of ["map", "board", "b1"]) st[`term-${t}`] = world + ` F.openTerm('${t}');`;
 

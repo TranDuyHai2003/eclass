@@ -114,6 +114,11 @@ export function describePorts(kind: number, dir: number, x: number, y: number, p
       return { ...base, supplyR: POLE_SUPPLY, linkR: POLE_LINK };
     case KIND.GEN:
       return { ...base, needsPole: POLE_SUPPLY };
+    // bộ luật 5: cửa phóng nhận vào phễu từ sau / hai bên (mặt phóng không nhận); bệ đón xuất ra phía trước như kho
+    case KIND.LAUNCH:
+      return { ...base, inDirs: all.filter((d) => d !== back), accepts: null };
+    case KIND.CATCH:
+      return { ...base, outs: [{ ...at(x, y, dir), dir, role: "main" }] };
   }
   return base;
 }

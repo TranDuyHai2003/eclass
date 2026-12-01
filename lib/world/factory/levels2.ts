@@ -9,16 +9,17 @@
  *
  * Thuần dữ liệu + hàm thuần: Worker (chấm), luồng chính (sao, thẻ kết quả), test và sau này máy chủ dùng chung.
  */
-import { CHEST_CAP, DX, DY, GEN_WHEEL, GEN_WIND, INS, ITEM, KIND, RECIPE, RECIPES, SPLIT_MODE, TANK_CAP, TPS, type Dir, type L2 } from "./defs";
+import { CHEST_CAP, DX, DY, GEN_WHEEL, GEN_WIND, INS, ITEM, KIND, LAUNCH_SPEC, RECIPE, RECIPES, SPLIT_MODE, TANK_CAP, TPS, type Dir, type L2 } from "./defs";
 import { FactorySim, type Command, type LogEntry, type Schedule, type SimOptions } from "./sim";
 import { coldRun, grade, type Grade, type GradeOpts } from "./grading";
 import { LEVELS, makeSim, type Choice, type Formula, type LevelSpec, type PreEnt, type Question, type TerrainRect, type ToolId } from "./levels";
 import { belt, ins, pair, place, pole, route } from "./layoutKit";
 import { ISLANDS3, LEVELS3, bindLevels3 } from "./levels3";
 import { ISLANDS4, LEVELS4, bindLevels4 } from "./levels4";
+import { ISLANDS5, LEVELS5, bindLevels5 } from "./levels5";
 
 /** đảo: Bến Bình Lưu, Eo Bậc Đá (giai đoạn 1); Đầm Vọng Triều, Cao nguyên Gốm, Bãi Dấu Tích (giai đoạn 2 · B3 — levels3.ts) */
-export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich" | "kinhtuyen" | "thuylo";
+export type Island = "binhluu" | "bacda" | "damvong" | "caonguyen" | "dautich" | "kinhtuyen" | "thuylo" | "kinhphong";
 /** trục chấm (§1.6) — thẻ kết quả ghim 2 trục liên quan, "So sánh" mở hết */
 export type AxisKey = "rate" | "cost" | "foot" | "tFirst" | "p95" | "newW" | "load" | "jPerItem" | "idle" | "stock" | "missed" | "poles" | "inserters" | "robust" | "tanks" | "waste" | "logic";
 
@@ -38,6 +39,8 @@ export interface SpecMod {
   limits?: LevelSpec["limits"];
   /** bộ luật 3: lịch triều khác */
   tide?: LevelSpec["tide"];
+  /** bộ luật 5: tuỳ chọn khác (bão từ theo seed, dọn sàn đáp) */
+  rs5?: LevelSpec["rs5"];
 }
 export type Mode = "main" | "variant" | "deep";
 /** gợi ý theo bố cục: chữ KHÔNG chứa toạ độ lưới; `at` = ô được tô vòng nhấp nháy trên bản đồ (chơi thử D · bug 7) */
@@ -67,6 +70,8 @@ export interface Scenario {
   id: string;
   label: L2;
   layout: Command[];
+  /** bản đồ riêng của ca (vd. bão từ theo seed kín — B5); mặc định = bản đồ đang chấm */
+  mod?: SpecMod;
 }
 
 export interface Level2 extends LevelSpec {
@@ -219,6 +224,7 @@ export function withMod(spec: LevelSpec, mod?: SpecMod): LevelSpec {
     scheds: mod.scheds ?? spec.scheds,
     script: mod.script ?? spec.script,
     tide: mod.tide ?? spec.tide,
+    rs5: mod.rs5 ?? spec.rs5,
     pre: [...spec.pre, ...(mod.pre ?? [])],
     tools: (mod.tools ? [...new Set([...spec.tools, ...mod.tools])] : spec.tools).filter((t) => !mod.ban?.includes(t)),
     limits: { ...(spec.limits ?? {}), ...(mod.limits ?? {}) },
@@ -311,6 +317,13 @@ export function validateLayout(spec: Level2, layout: Command[], mod?: SpecMod): 
       case KIND.BARGE:
         if (!tools.has("barge") || p0 || p1) return "tool:barge";
         break;
+      // ── bộ luật 5 ──
+      case KIND.LAUNCH:
+        if (!tools.has(p0 === 1 ? "launchBig" : "launch") || (p0 !== 0 && p0 !== 1) || p1 < 0 || p1 >= LAUNCH_SPEC[p0].period || !Number.isInteger(p1)) return `tool:${p0 === 1 ? "launchBig" : "launch"}`;
+        break;
+      case KIND.CATCH:
+        if (!tools.has("catch") || p0 || p1) return "tool:catch";
+        break;
       default:
         return `kind:${c.kind}`;
     }
@@ -337,7 +350,7 @@ export function runContract(spec: Level2, layout: Command[], mode: Mode = "main"
   }
   const scen = spec.scenarios?.(layout, spec).map((s) => {
     try {
-      return { id: s.id, label: s.label, min: coldRun((o) => buildSim(spec, mod, o), s.layout, spec.gradeOpts).minPerMin };
+      return { id: s.id, label: s.label, min: coldRun((o) => buildSim(spec, s.mod ?? mod, o), s.layout, spec.gradeOpts).minPerMin };
     } catch (e) {
       return { id: s.id, label: s.label, min: 0, err: String((e as Error).message ?? e) };
     }
@@ -1997,10 +2010,10 @@ const L12: Level2 = {
 
 export const LEVELS2: Level2[] = [L4, L5, L6, L7, L8, L9, L10, L11, L12];
 /** màn 13–24 (giai đoạn 2 · B3, bộ luật 3) — CHỈ nạp qua đây (levels3.ts dùng hàm của tệp này lúc chạy, không lúc nạp) */
-export { LEVELS3, LEVELS4 };
-export const LEVEL2_BY_ID: Record<string, Level2> = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4].map((l) => [l.id, l]));
+export { LEVELS3, LEVELS4, LEVELS5 };
+export const LEVEL2_BY_ID: Record<string, Level2> = Object.fromEntries([...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS5].map((l) => [l.id, l]));
 /** mọi màn (giai đoạn 0 + 1 + 2) theo id */
-export const ALL_LEVELS: LevelSpec[] = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS.filter((l) => l.n === 0)];
+export const ALL_LEVELS: LevelSpec[] = [...LEVELS.filter((l) => l.n > 0), ...LEVELS2, ...LEVELS3, ...LEVELS4, ...LEVELS5, ...LEVELS.filter((l) => l.n === 0)];
 export const ALL_BY_ID: Record<string, LevelSpec> = Object.fromEntries(ALL_LEVELS.map((l) => [l.id, l]));
 /** thứ tự chơi 1–12 */
 export const ORDER: string[] = ALL_LEVELS.filter((l) => l.n > 0).map((l) => l.id);
@@ -2009,8 +2022,10 @@ export const ISLANDS: { id: Island; name: L2; levels: string[] }[] = [
   { id: "bacda", name: L("Eo Bậc Đá", "Stepstone Strait"), levels: ["shoulder", "wires", "brownout", "membrane", "seaways"] },
   ...ISLANDS3,
   ...ISLANDS4,
+  ...ISLANDS5,
 ];
 export const isLevel2 = (s: LevelSpec | undefined): s is Level2 => !!s && s.ruleset === 2 && "gradeOpts" in s;
 // màn 13+ dùng hàm chấm của tệp này lúc chạy (phụ thuộc một chiều levels2 → levels3)
 bindLevels3({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
 bindLevels4({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });
+bindLevels5({ runContract, countLayout, nearestWithin, nearestOpt, buildSim });

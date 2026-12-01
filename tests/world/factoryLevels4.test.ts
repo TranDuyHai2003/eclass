@@ -23,7 +23,7 @@ const ctxOf = (spec: Level2, layout: Command[], mode: "main" | "variant" | "deep
 
 test("danh mục: màn 22–24 nối sau 21, bộ luật 4 bật, đủ chữ hai thứ tiếng, đảo Vịnh Thuỷ Lộ", () => {
   assert.equal(LEVELS4.length, 3);
-  assert.deepEqual(ORDER.slice(12 + LEVELS3.length), LEVELS4.map((l) => l.id));
+  assert.deepEqual(ORDER.slice(12 + LEVELS3.length, 12 + LEVELS3.length + LEVELS4.length), LEVELS4.map((l) => l.id));
   assert.equal(new Set(ALL_LEVELS.map((l) => l.id)).size, ALL_LEVELS.length);
   const isl = ISLANDS.find((i) => i.id === "thuylo");
   assert.ok(isl && isl.levels.length === 3);

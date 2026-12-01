@@ -26,8 +26,10 @@ import {
   PackagePlus,
   Pickaxe,
   Recycle,
+  Rocket,
   Scissors,
   ShieldHalf,
+  Target,
   Ship,
   Siren,
   Split,
@@ -79,6 +81,9 @@ const ICON: Record<Tool, typeof Hand> = {
   signal: Siren,
   chain: Link2,
   barge: Ship,
+  launch: Rocket,
+  launchBig: Rocket,
+  catch: Target,
   remove: Eraser,
 };
 

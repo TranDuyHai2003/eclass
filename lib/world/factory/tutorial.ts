@@ -358,6 +358,24 @@ export const TUTORIALS: readonly Tutorial[] = [
       skip: (s) => !s.tools.includes("chain"),
     },
   ),
+  // ── B5 · Trạm Kinh Tuyến ──
+  toolTut(
+    "t-launch",
+    23,
+    L("Cửa phóng và bệ đón", "Launchers and catch pads"),
+    ["launch", "launchBig", "catch"],
+    ["launch", "launchBig", "catch"],
+    L(`Chọn ${N("launch").vi}, đặt ở mép vực, mũi tên chỉ sang bờ kia. Chạm lại ô đó để có ${N("catch").vi}.`, `Pick the ${N("launch").en}; place it at the cliff edge facing across. Tap the slot again for the ${N("catch").en}.`),
+    L("Đặt bệ đón cùng hàng, trong tầm bay. Cửa chỉ phóng khi cửa sổ mở, mỗi lần một khoang.", "Put a catch pad in line and in range. A gate fires only when its window opens, one capsule each time."),
+    {
+      id: "phase",
+      text: L("Chạm cửa phóng rồi bấm C để dời pha 1 s.", "Tap a launcher, press C to shift its phase by 1 s."),
+      touch: L("Chạm cửa phóng, chỉnh pha −1 s / +1 s trên thẻ của nó.", "Tap a launcher and nudge its phase −1 s / +1 s on its card."),
+      targetOf: (s) => spotsOr(cellsWhere(s, (c) => c.kind === KIND.LAUNCH, 6)),
+      done: (s) => s.selectedKind === KIND.LAUNCH,
+      skip: (s) => !s.tools.includes("launch") && !s.tools.includes("launchBig"),
+    },
+  ),
   {
     id: "world",
     title: L("Thế giới mở", "Open world"),

@@ -7,6 +7,7 @@
 import { GEN_WHEEL, GEN_WIND, INS, ITEM, ITEM_COUNT, KIND, POWER_Q, RECIPE, RECIPES, TANK_CAP, TPS, recipePerMin, type Dir, type L2 } from "./defs";
 import { FactorySim, toolKey, type Command, type LogEntry, type Schedule, type SimOptions, type ToolKey } from "./sim";
 import { seedFluid, type Tide } from "./rs3";
+import type { Rs5Opts } from "./rs5";
 
 /**
  * Công cụ xây. Giai đoạn 0: belt / split / press / assemble / chest. Giai đoạn 1 (bộ luật 2, màn 4–12): tay gắp thường / lọc / tầm xa,
@@ -63,7 +64,13 @@ export type ToolId =
   | "signal"
   | "chain"
   /** sà lan (đặt trên nước: một ô luồng + một sà lan) */
-  | "barge";
+  | "barge"
+  // ── B5 · bộ luật 5: Trạm Kinh Tuyến ──
+  /** cửa phóng thường (6 kiện / 6 s) / cửa phóng lớn (15 kiện / 10 s) — p1 = pha (giây) */
+  | "launch"
+  | "launchBig"
+  /** bệ đón (nhận khoang, xuất hàng ra phía trước) */
+  | "catch";
 
 export interface PreEnt {
   kind: (typeof KIND)[keyof typeof KIND];
@@ -167,6 +174,9 @@ export interface LevelSpec {
   // ── bộ luật 4 (B4, màn 22–24) ──
   /** bật bộ luật 4 (đường thuỷ: luồng, bến sà lan, đèn tín hiệu, sà lan) — cờ trên bộ luật 2 */
   rs4?: boolean;
+  // ── bộ luật 5 (B5, màn 25–27) ──
+  /** bật bộ luật 5 (cửa phóng theo cửa sổ, bệ đón, bão từ theo kịch bản) — cờ trên bộ luật 2 */
+  rs5?: boolean | Rs5Opts;
 }
 
 const per = (perMin: number) => perMin * 60; // món / giờ
@@ -183,7 +193,7 @@ export function specText(spec: LevelSpec, variant: boolean): { goal: L2; explain
 
 /** tạo mô phỏng cho màn: đất, thực thể dựng sẵn, món đặt sẵn, giới hạn */
 export function makeSim(spec: LevelSpec, opts: SimOptions = {}): FactorySim {
-  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, tide: spec.tide, ...opts });
+  const sim = new FactorySim(spec.W, spec.H, { ruleset: spec.ruleset ?? 1, gridPower: spec.gridPower, rs3: spec.rs3, rs4: spec.rs4, rs5: spec.rs5, tide: spec.tide, ...opts });
   for (const w of spec.water ?? []) {
     const [x, y] = w.split(",").map(Number);
     const c = sim.idx(x, y);
@@ -575,7 +585,7 @@ export function starsOf(pass: boolean, predictedRight: boolean, star3: boolean) 
 }
 
 /** công cụ → lệnh đặt (hướng, tham số). `filter` = món lọc của tay gắp lọc. Hầm / cầu: lệnh "pair" cần độ dài → `len` (mặc định 2). */
-export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number; pct?: number; sense?: number; thr?: number; op?: number; secs?: number } = {}): Command {
+export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filter?: number; len?: number; pct?: number; sense?: number; thr?: number; op?: number; secs?: number; phase?: number } = {}): Command {
   switch (tool) {
     case "belt":
       return { k: "place", x, y, kind: KIND.BELT, dir };
@@ -652,6 +662,12 @@ export function toolCmd(tool: ToolId, x: number, y: number, dir: Dir, o: { filte
       return { k: "place", x, y, kind: KIND.SIGNAL, dir, p0: 1 };
     case "barge":
       return { k: "place", x, y, kind: KIND.BARGE, dir };
+    case "launch":
+      return { k: "place", x, y, kind: KIND.LAUNCH, dir, p1: o.phase ?? 0 };
+    case "launchBig":
+      return { k: "place", x, y, kind: KIND.LAUNCH, dir, p0: 1, p1: o.phase ?? 0 };
+    case "catch":
+      return { k: "place", x, y, kind: KIND.CATCH, dir };
   }
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */

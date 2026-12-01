@@ -17,6 +17,7 @@ import {
   LEVELS2,
   LEVELS3,
   LEVELS4,
+  LEVELS5,
   LEVEL2_BY_ID,
   ORDER,
   axisValue,
@@ -38,7 +39,7 @@ const ctxOf = (spec: Level2, layout: Command[], mode: "main" | "variant" | "deep
 };
 
 test("danh mục: 12 màn theo thứ tự, mỗi màn 4–12 đủ dữ liệu (dự đoán có đáp án trong lựa chọn, 2 trục, 3 lời giải, chuyển giao, biến thể sâu)", () => {
-  assert.equal(ORDER.length, 12 + LEVELS3.length + LEVELS4.length);
+  assert.equal(ORDER.length, 12 + LEVELS3.length + LEVELS4.length + LEVELS5.length);
   assert.deepEqual(ORDER.slice(3, 12), LEVELS2.map((l) => l.id));
   assert.equal(new Set(ALL_LEVELS.map((l) => l.id)).size, ALL_LEVELS.length);
   for (const l of LEVELS2) {

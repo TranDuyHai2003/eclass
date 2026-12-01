@@ -35,7 +35,7 @@ const TARGETS = [
   // khai báo một dòng TRÙNG HỆT giữa hai file (vd. `const per = …` ở levels.ts + levels2.ts) chỉ giữ bản đầu
   {
     dir: "lib/world/factory",
-    modules: ["defs", "paged", "crossing", "ports", "power", "rs3", "rs4", "inserter", "topo", "sim", "grading", "layoutKit", "solver", "levels", "levels3", "levels4", "levels2", "canon", "aoi", "blueprint", "room"],
+    modules: ["defs", "paged", "crossing", "ports", "power", "rs3", "rs4", "rs5", "inserter", "topo", "sim", "grading", "layoutKit", "solver", "levels", "levels3", "levels4", "levels5", "levels2", "canon", "aoi", "blueprint", "room"],
     out: "realtime/factory.mjs",
     from: "lib/world/factory/*.ts",
     dropReexports: true,
