@@ -67,6 +67,22 @@ export function HandIcon(p: P) {
     </S>
   );
 }
+/**
+ * Công cụ "Thu hái" (id "hand": thu hoạch, nhổ cây chết, bón phân ủ) — củ cải đang được nhổ lên khỏi ụ đất, hai vệt nhấc.
+ * Chơi thử mù 1/12 · G6: trước là bàn tay ✋, trùng nghĩa với bong bóng tương tác "✋ Bảng Việc Làng" của thế giới.
+ */
+export function HarvestIcon(p: P) {
+  return (
+    <S {...p}>
+      <ellipse cx="16" cy="27" rx="11.5" ry="3.4" fill="#9a6a45" stroke={O} strokeWidth="1.5" />
+      <path d="M9.5 26 q1.5 -1.6 3 0 M19.5 26 q1.5 -1.6 3 0" stroke="#6b4a33" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      <path d="M16 11.5 C22.5 11.5 22.5 19.5 16 25.5 C9.5 19.5 9.5 11.5 16 11.5 Z" fill="#f7f4ec" stroke={O} strokeWidth="1.6" />
+      <path d="M16 11.5 C20.6 11.6 21.6 15.6 19.6 19" fill="none" stroke="#e46b9a" strokeWidth="1.6" strokeLinecap="round" />
+      <path d="M16 11.5 Q11 3 8.5 5 Q12 8.5 16 11.5 Q16 2 19 2.5 Q18 7.5 16 11.5 Q21.5 4.5 24.5 6.5 Q20 9 16 11.5" fill="#74c24c" stroke={O} strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M5.5 19 V12 M3.4 14 L5.5 11.6 L7.6 14 M26.5 19 V12 M24.4 14 L26.5 11.6 L28.6 14" stroke="#4f9a3a" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </S>
+  );
+}
 export function CoinIcon(p: P) {
   return (
     <S {...p}>
@@ -183,7 +199,7 @@ export function ToolIcon({ tool, ...p }: P & { tool: Tool }) {
   if (tool === "hoe") return <HoeIcon {...p} />;
   if (tool === "can") return <CanIcon {...p} />;
   if (tool === "seed") return <SeedIcon {...p} />;
-  return <HandIcon {...p} />;
+  return <HarvestIcon {...p} />;
 }
 /** F2 cộng đồng: bó gỗ cành khô buộc dây */
 export function WoodIcon(p: P) {

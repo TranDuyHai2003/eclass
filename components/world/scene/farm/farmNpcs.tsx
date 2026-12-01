@@ -13,8 +13,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { useWorld } from "../../store";
 import { Avatar } from "../../player/Avatar";
 import { Label3D } from "../../ui/Labels";
+import { BubbleAnchor } from "./farmBubbles";
 import { worldAsset } from "@/lib/world/avatars";
 import { BOARD, MAILBOX, POND, CHANNEL, farmGround } from "@/lib/world/farm/farmLayout";
+import { blocksView, boardOccluder } from "@/lib/world/farm/farmCamera";
 import { NPCS, NPC_IDS, npcPose, type NpcId } from "@/lib/world/farm/farmNpc";
 import { GAME_MIN_PER_SEC } from "@/lib/world/farm/farmSim";
 import { activeQuests } from "@/lib/world/farm/farmVillage";
@@ -154,18 +156,8 @@ function NpcLabels({ id }: { id: NpcId }) {
   return (
     <>
       <Label3D text={`${quest ? "❗ " : ""}${NPCS[id].name[vi ? "vi" : "en"]}`} position={[0, h + 0.2, 0]} variant="name" maxDist={16} />
-      {on && (
-        <Label3D
-          key={b!.at}
-          text={b!.text[vi ? "vi" : "en"]}
-          position={[0, h + 0.62, 0]}
-          variant="small"
-          maxDist={22}
-          onEl={(el) => {
-            el.className = "absolute left-0 top-0 will-change-transform fm-bubble";
-          }}
-        />
-      )}
+      {/* bong bóng tự kẹp vào vùng an toàn + né nút HUD (farmBubbles.tsx — chơi thử mù 1/12) */}
+      {on && <BubbleAnchor key={b!.at} text={b!.text[vi ? "vi" : "en"]} position={[0, h + 0.62, 0]} />}
     </>
   );
 }
@@ -253,16 +245,26 @@ function VillageProps({ ramp }: { ramp: THREE.Texture }) {
     m.side = THREE.DoubleSide;
     return m;
   }, [ramp]);
+  // G7 (chơi thử mù 1/12): bảng chắn giữa máy quay và nhân vật → bảng (và tờ việc) mờ dần, máy quay giữ nguyên chỗ người chơi chọn
+  const boardMat = useMemo(() => {
+    const m = farmToon(ramp, false);
+    m.side = THREE.DoubleSide;
+    return m;
+  }, [ramp]);
+  const camera = useThree((s) => s.camera);
+  const occ = useMemo(() => boardOccluder(farmGround), []);
+  const fade = useRef(1);
   const geo = useMemo(() => ({ board: boardGeo(), notes: [0, 1, 2].map(noteGeo), mail: mailboxGeo(), leaf: leafGeo() }), []);
   useEffect(
     () => () => {
       mat.dispose();
+      boardMat.dispose();
       geo.board.dispose();
       geo.notes.forEach((g) => g.dispose());
       geo.mail.dispose();
       geo.leaf.dispose();
     },
-    [mat, geo],
+    [mat, boardMat, geo],
   );
   const notes = useRef<(THREE.Mesh | null)[]>([]);
   const flag = useRef<THREE.Group>(null);
@@ -279,15 +281,30 @@ function VillageProps({ ramp }: { ramp: THREE.Texture }) {
     // lá cờ hộp thư dựng lên khi có thư chưa đọc
     flagUp.current += ((unread > 0 ? 1 : 0) - flagUp.current) * Math.min(1, dt * 4);
     if (flag.current) flag.current.rotation.z = -Math.PI / 2 + flagUp.current * (Math.PI / 2);
+    const p = useWorld.getState().player;
+    const cp = camera.position;
+    const hit = Math.hypot(p.x - BOARD.x, p.z - BOARD.z) < 9 && blocksView(occ, p.x, p.y + 1.3, p.z, cp.x, cp.y, cp.z);
+    const want = hit ? 0.22 : 1;
+    if (Math.abs(fade.current - want) > 0.002) {
+      fade.current += (want - fade.current) * Math.min(1, dt * 8);
+      if (Math.abs(fade.current - want) < 0.01) fade.current = want;
+      boardMat.opacity = fade.current;
+      const see = fade.current < 0.99;
+      if (boardMat.transparent !== see) {
+        boardMat.transparent = see;
+        boardMat.depthWrite = !see;
+        boardMat.needsUpdate = true;
+      }
+    }
   });
   const by = farmGround(BOARD.x, BOARD.z);
   const my = farmGround(MAILBOX.x, MAILBOX.z);
   return (
     <group name="perf:village-props">
       <group position={[BOARD.x, by, BOARD.z]} rotation-y={BOARD.r}>
-        <mesh geometry={geo.board} material={mat} castShadow receiveShadow />
+        <mesh geometry={geo.board} material={boardMat} castShadow receiveShadow />
         {geo.notes.map((g, i) => (
-          <mesh key={i} ref={(m) => void (notes.current[i] = m)} geometry={g} material={mat} />
+          <mesh key={i} ref={(m) => void (notes.current[i] = m)} geometry={g} material={boardMat} />
         ))}
       </group>
       <group position={[MAILBOX.x, my, MAILBOX.z]} rotation-y={MAILBOX.r}>

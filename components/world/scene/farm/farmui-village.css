@@ -12,13 +12,16 @@
 .fm-root:has(.fm-modal, .fm-talk) { z-index: 41; }
 .fm-hearts { display: inline-flex; gap: 1px; align-items: center; }
 
-/* bong bóng chào trên đầu NPC (Label3D) */
+/* bong bóng chào trên đầu NPC (farmBubbles.tsx: kẹp vào vùng an toàn, né nút HUD; mũi nhọn trượt theo --tx để vẫn trỏ về đầu NPC) */
 .fm-bubble {
+  position: absolute; left: 0; top: 0; width: max-content; will-change: transform; transition: opacity 0.22s;
   max-width: 220px; padding: 6px 12px !important; border-radius: 14px !important; white-space: normal; text-align: center;
   background: #fffaf0 !important; color: #3b2a20; font-weight: 800; font-size: 13px; line-height: 1.3;
   box-shadow: inset 0 0 0 2px #6b4a33, 0 4px 10px rgba(20, 14, 8, 0.25); pointer-events: none;
 }
-.fm-bubble::after { content: ""; position: absolute; left: 50%; bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fffaf0; border-right: 2px solid #6b4a33; border-bottom: 2px solid #6b4a33; transform: rotate(45deg); }
+.fm-bubble::after { content: ""; position: absolute; left: calc(50% + var(--tx, 0px)); bottom: -7px; width: 12px; height: 12px; margin-left: -6px; background: #fffaf0; border-right: 2px solid #6b4a33; border-bottom: 2px solid #6b4a33; transform: rotate(45deg); }
+/* lật xuống dưới đầu NPC (sát mép trên / né HUD): mũi nhọn ở trên */
+.fm-bubble[data-side="b"]::after, .fm-bubble[data-side="t"]::after { bottom: auto; top: -7px; transform: rotate(-135deg); }
 
 /* ── hộp thoại ── */
 .fm-talk {

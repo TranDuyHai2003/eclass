@@ -15,7 +15,6 @@ import { useWorld } from "../../store";
 import { sfx } from "@/lib/world/sfx";
 import { CROP_DEFS, CROP_IDS, MAX_STAMINA, CAN_MAX, DEAD_AT, WET_HOURS, WILT_AT, buy, buyPrice, eat, itemInfo, sell, sellPrice, shopSeeds, seasonOf, stageOf, tileAt, type CropId, type Tool } from "@/lib/world/farm/farmSim";
 import { SEASON_LOOK } from "@/lib/world/farm/farmSeasons";
-import { wayArrow, wayToField } from "@/lib/world/farm/farmLayout";
 import { BUSY, actionLabel, denyMsg, doUse, planFor, sleepNow, whyText } from "./farmPlay";
 import { CROP_TEXT, TOOL_TEXT } from "./farmText";
 import { BasketIcon, CoinIcon, CropIcon, DropIcon, EnergyIcon, ItemIcon, MoonIcon, SeasonIcon, StarIcon, SunIcon, ToolIcon } from "./farmIcons";
@@ -29,6 +28,7 @@ import { installFarmPad } from "./farmPad";
 import { helpable } from "@/lib/world/farm/farmNet";
 import { fxReducedMotion } from "../../fx/fxClock";
 import { BridgePanel, LanternPanel, StallPanel, StallViewPanel } from "./farmCommunityUi";
+import { FarmTutCard, focusThirsty, tutTool, useFarmTut, wayText } from "./farmTut";
 import "./farmui.css";
 import "./farmui-village.css";
 
@@ -96,10 +96,12 @@ export function FarmUi() {
   const netOn = useFarmNet((s) => s.on);
   const unread = useFarmNet((s) => s.unread);
   const visiting = useFarmNet((s) => !!s.visit);
+  const tut = useFarmTut((s) => s.step >= 0);
 
   return (
-    <div className={`fm-root${touch ? " fm-touch" : ""}${still ? " fm-still" : ""}`} data-farm-ui>
+    <div className={`fm-root${touch ? " fm-touch" : ""}${still ? " fm-still" : ""}${tut && !panel ? " has-tut" : ""}`} data-farm-ui>
       <StatusPlate vi={vi} />
+      {!panel && !visiting && <FarmTutCard vi={vi} touch={touch} />}
       {!panel && <VisitBanner />}
       <TradeAsk />
       <Toasts vi={vi} />
@@ -171,7 +173,8 @@ function StatusPlate({ vi }: { vi: boolean }) {
         <b>{hud.coins}</b>
       </div>
       {hud.thirst >= 1 && (
-        <div className={`fm-thirst lv${hud.thirst}`} role="status">
+        // G5 (chơi thử mù 1/12): chạm dải → máy quay quay về ô khát gần nhất + mũi tên cam + chỉ đường (farmTut.focusThirsty)
+        <button type="button" className={`fm-thirst lv${hud.thirst}`} aria-label={vi ? "Chỉ đường đến ô cần tưới gần nhất" : "Show the nearest thirsty plot"} onClick={() => focusThirsty()}>
           <DropIcon size={18} color={hud.thirst >= 3 ? "#e0571c" : hud.thirst === 2 ? "#f29a3a" : "#3d9be0"} />
           <span>
             {hud.thirst >= 3
@@ -186,7 +189,10 @@ function StatusPlate({ vi }: { vi: boolean }) {
                   ? "Đất khô, cần tưới"
                   : "Soil is dry"}
           </span>
-        </div>
+          <span className="fm-thirst__go" aria-hidden="true">
+            ›
+          </span>
+        </button>
       )}
     </div>
   );
@@ -308,13 +314,9 @@ function TileCard({ vi }: { vi: boolean }) {
 }
 
 // ───────── hotbar (máy tính) ─────────
-/** không nhắm ô nào: chỉ đường tới ruộng theo màn hình ("Bậc đá ↖ 9 m" / "Ruộng ← 12 m"); trong ruộng thì nhắc quay mặt vào ô */
-function wayText(vi: boolean) {
-  const w = useWorld.getState();
-  const to = wayToField(w.player.x, w.player.z);
-  if (!to) return vi ? "Quay mặt vào một ô ruộng" : "Face a plot";
-  const { arrow, m } = wayArrow(w.player.x, w.player.z, to.x, to.z, w.camYaw);
-  return to.via === "stairs" ? (vi ? `Bậc đá ${arrow} ${m} m` : `Stone steps ${arrow} ${m} m`) : vi ? `Ruộng ${arrow} ${m} m` : `Field ${arrow} ${m} m`;
+/** hướng dẫn đang cần cầm công cụ này mà chưa cầm → ô sáng nhịp (farmTut) */
+function useTutWant(): Tool | null {
+  return useFarmTut((s) => (s.step >= 0 ? tutTool(s.step) : null));
 }
 function useAction(vi: boolean) {
   const [a, setA] = useState<{ label: string; ok: boolean; why: string }>({ label: "", ok: false, why: "" });
@@ -370,6 +372,7 @@ function Hotbar({ vi }: { vi: boolean }) {
   const hud = useFarm((s) => s.hud);
   useFarm((s) => s.deny);
   const a = useAction(vi);
+  const want = useTutWant();
   const name = TOOL_TEXT[hud.tool][vi ? "vi" : "en"];
   const extra = hud.tool === "can" ? ` · ${hud.can}/${CAN_MAX}` : hud.tool === "seed" ? ` · ${CROP_TEXT[hud.seed as CropId][vi ? "vi" : "en"]}` : "";
   return (
@@ -389,7 +392,7 @@ function Hotbar({ vi }: { vi: boolean }) {
             key={t}
             type="button"
             data-farm-bag={t === "hand" ? "" : undefined}
-            className={`fm-slot${hud.tool === t ? " is-on" : ""}${t === "can" ? denyClass("can") : t === "seed" ? denyClass("seed") : ""}`}
+            className={`fm-slot${hud.tool === t ? " is-on" : ""}${want === t && hud.tool !== t ? " is-tut" : ""}${t === "can" ? denyClass("can") : t === "seed" ? denyClass("seed") : ""}`}
             aria-pressed={hud.tool === t}
             aria-label={`${TOOL_TEXT[t][vi ? "vi" : "en"]} (${i + 1})`}
             title={`${TOOL_TEXT[t][vi ? "vi" : "en"]} (${i + 1})`}
@@ -414,6 +417,7 @@ function TouchPad({ vi }: { vi: boolean }) {
   const hud = useFarm((s) => s.hud);
   useFarm((s) => s.deny);
   const a = useAction(vi);
+  const want = useTutWant();
   const k = hud.stamina / MAX_STAMINA;
   const R = 26;
   const C = 2 * Math.PI * R;
@@ -422,7 +426,7 @@ function TouchPad({ vi }: { vi: boolean }) {
       {(a.label || !a.ok) && <div className={`fm-pad__hint${a.ok ? "" : " is-off"}`}>{a.ok ? a.label : a.why || (vi ? "Đến gần ô ruộng" : "Walk up to a plot")}</div>}
       <button
         type="button"
-        className={`fm-use${a.ok ? "" : " is-off"}${denyClass("stamina")}`}
+        className={`fm-use${a.ok ? "" : " is-off"}${want && want === hud.tool && a.ok ? " is-tut" : ""}${denyClass("stamina")}`}
         aria-label={a.label || (vi ? "Làm" : "Use")}
         onPointerDown={(e) => {
           e.preventDefault();
@@ -443,7 +447,7 @@ function TouchPad({ vi }: { vi: boolean }) {
           key={t}
           type="button"
           data-farm-bag={t === "hand" ? "" : undefined}
-          className={`fm-pslot fm-pslot--${i}${hud.tool === t ? " is-on" : ""}${t === "can" ? denyClass("can") : t === "seed" ? denyClass("seed") : ""}`}
+          className={`fm-pslot fm-pslot--${i}${hud.tool === t ? " is-on" : ""}${want === t && hud.tool !== t ? " is-tut" : ""}${t === "can" ? denyClass("can") : t === "seed" ? denyClass("seed") : ""}`}
           aria-pressed={hud.tool === t}
           aria-label={TOOL_TEXT[t][vi ? "vi" : "en"]}
           onClick={() => (t === "hand" && hud.tool === "hand" ? useFarm.setState({ panel: "bag" }) : setTool(t))}
@@ -704,7 +708,7 @@ function BagPanel({ vi }: { vi: boolean }) {
                     useFarm.setState({ panel: null });
                   } else {
                     s.tool = "hand";
-                    farmToast("Để tay không, đứng trước ô đã xới rồi bấm bón phân ủ.", "With empty hands, face a tilled plot and press to add compost.", "info");
+                    farmToast("Đã chọn Thu hoạch. Quay mặt về ô đã cuốc rồi bấm để bón phân ủ.", "Harvest is selected. Face a tilled plot and press to add compost.", "info");
                     useFarm.setState({ panel: null });
                   }
                   syncFarm(true);
