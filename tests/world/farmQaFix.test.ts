@@ -241,3 +241,26 @@ test("vòng công cụ: các ô không tì / đè nhau ở mọi --u (ô kẹp 4
   }
   assert.match(css, /\.fm-use__st \{[^}]*top: calc\(100% \+ 9px\)/);
 });
+
+test("G4: thẻ hướng dẫn / cột thông báo xếp vào khe trống — không đè nhiệm vụ ghim, nút ⊞, nút góc phải (điện thoại dọc + ngang)", () => {
+  const hit = (p: { x: number; w: number; top: number }, h: number, a: { L: number; T: number; R: number; B: number }[]) =>
+    a.some((b) => p.x < b.R && b.L < p.x + p.w && p.top < b.B && b.T < p.top + h);
+  // dọc 390×844 (ảnh shots/fix-g4-after-390x844): nhiệm vụ ghim trái + nút ⊞ phải ở ngay dưới bảng giờ
+  const portrait = [
+    { L: 12, T: 175, R: 220, B: 200 },
+    { L: 334, T: 190, R: 378, B: 234 },
+  ];
+  const p = fitBand(390, 182, 56, portrait, 300, 480, 12);
+  assert.ok(!hit(p, 56, portrait), JSON.stringify(p));
+  assert.ok(p.w >= 300 && p.x >= 12 && p.x + p.w <= 378);
+  // ngang 844×390: bản đồ nhỏ + nhiệm vụ ghim bên trái, nút góc phải: thẻ nằm giữa, không đè
+  const land = [
+    { L: 45, T: 5, R: 130, B: 115 },
+    { L: 47, T: 125, R: 227, B: 152 },
+    { L: 755, T: 62, R: 799, B: 106 },
+  ];
+  const q = fitBand(844, 50, 52, land, 300, 480, 59);
+  assert.ok(!hit(q, 52, land) && q.top === 50, JSON.stringify(q));
+  const t = fitBand(844, 108, 90, land, 260, 440, 59);
+  assert.ok(!hit(t, 90, land), JSON.stringify(t));
+});
