@@ -159,7 +159,7 @@ const GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
   { id: "water", tools: ["lane", "oneway", "dockLoad", "dockUnload", "barge"], vi: "Sà lan", en: "Barges" },
   { id: "signal", tools: ["signal", "chain"], vi: "Tín hiệu", en: "Signals" },
   // B5 · Trạm Kinh Tuyến
-  { id: "launch", tools: ["launch", "launchBig", "catch"], vi: "Cửa phóng", en: "Launch" },
+  { id: "launch", tools: ["launch", "launchBig", "catch"], vi: "Phóng", en: "Launch" },
 ];
 /** sandbox thế giới mở: thêm máy khoan, gộp máy (điện thoại: gộp thêm để 7 nút vừa 360 px, nút ≥ 44 px) */
 const WORLD_GROUPS: { id: string; tools: ToolId[]; vi?: string; en?: string }[] = [
@@ -2119,16 +2119,16 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     if (e.kind === KIND.LAUNCH) {
       const big = e.p0 === 1;
       const sp = LAUNCH_SPEC[big ? 1 : 0];
-      name = toolName(big ? "launchBig" : "launch", lang);
+      name = big ? T("Cửa lớn", "Big launcher") : T("Cửa phóng", "Launcher");
       const fr = live.frame?.launch;
       let lf: number[] | null = null;
       if (fr) for (let i = 0, k = 3; i < fr[0]; i++, k += LAUNCH_FRAME) if (fr[k] === id) lf = Array.from(fr.subarray(k, k + LAUNCH_FRAME));
       const aimed = !!lf && lf[3] >= 0;
       detail = T(
-        `${sp.n} kiện mỗi ${sp.period} s = ${launchRate(e.p0)}/phút · tầm ${sp.range} ô · pha ${e.p1} s`,
-        `${sp.n} crates every ${sp.period} s = ${launchRate(e.p0)}/min · range ${sp.range} · phase ${e.p1} s`,
+        `${sp.n} kiện mỗi ${sp.period} s = ${launchRate(e.p0)}/phút · tầm ${sp.range} ô · pha ${e.p1} s`,
+        `${sp.n} crates every ${sp.period} s = ${launchRate(e.p0)}/min · range ${sp.range} · phase ${e.p1} s`,
       );
-      if (lf) detail += T(` · phễu ${lf[5]}/${lf[6]} · mở sau ${Math.ceil(lf[7] / 20)} s`, ` · hopper ${lf[5]}/${lf[6]} · opens in ${Math.ceil(lf[7] / 20)} s`);
+      if (lf) detail += T(` · phễu ${lf[5]}/${lf[6]} · mở sau ${Math.ceil(lf[7] / 20)} s`, ` · hopper ${lf[5]}/${lf[6]} · opens in ${Math.ceil(lf[7] / 20)} s`);
       if (!aimed) detail += T(" · ✕ chưa ngắm bệ đón (cùng hàng / cột, cách 2–" + sp.range + " ô)", ` · ✕ no catch pad in line (same row / column, 2–${sp.range} tiles)`);
       const why = lf ? lf[10] : MISS.NONE;
       const recent = !!lf && lf[9] >= 0 && (live.frame?.tick ?? 0) - lf[9] < sp.period * 20 + 5;

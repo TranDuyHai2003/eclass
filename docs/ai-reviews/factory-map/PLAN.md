@@ -2502,3 +2502,105 @@ lan đậu ngang + dạt 0,13 ô, nên với GLB cũ sà lan vẫn bị sàn che
 - Gợi ý nhãn khi có 3 tab chờ cùng lúc: hàng cuối khe 280 px không đủ → chỉ biểu tượng (+ `title`).
 - Vách đá: vách đứng vẫn thẳng (khối), chưa có bọt sóng vỗ chân vách / chim; chưa xem ở bậc cao.
 - "Seed kín" màn 24: cần biến ẩn ảnh hưởng thiết kế (sà lan hỏng / đóng luồng) — luật mới, đợt sau.
+
+## B5 — Trạm Kinh Tuyến, bài 25–27 (01/12/2026) · mở đầu Giai đoạn 3
+
+Người dùng: "tiếp tục hoàn thiện nhà máy" (trước đó: "factorio của ta còn đơn sơ, chưa thú vị … lên đỉnh cao theo đúng kế hoạch").
+Phạm vi: vùng mới của RESEARCH_CODEX §3 "Trạm Kinh Tuyến" (cửa sổ vận chuyển, dung lượng tải, mạng có dự phòng) + giai đoạn 3 "Endgame liên
+vùng" (thử thách Pareto, lịch vận tải). Code mới: `lib/world/factory/{rs5,levels5}.ts`, `components/world/factory/{FactoryOrbit.tsx,
+factoryOrbitRig.ts}`, `scripts/factory-orbit.py`; test mới `tests/world/factory{Rs5,Levels5,Orbit}.test.ts`.
+
+### Bộ luật 5 (`rs5` — cờ trên bộ luật 2; bộ luật 1 / 2 / 3 / 4 + fixture vàng KHÔNG đổi)
+- `SimOptions.rs5` / `LevelSpec.rs5` (`true` hoặc `{ faults, cool }`) → `sim.x5` (rs5.ts). Không cờ: loại 22–23 → `ruleset`. Pha rs5 chạy
+  CUỐI tick (sau rs3, rs4): khoang tới hạn đáp → bệ đón xuất (≤ 1 kiện / tick qua `sim.offer`) → cửa sổ phóng (id tăng).
+- **CỬA PHÓNG 22** (đất; dir = hướng phóng; p0 = cỡ, p1 = pha giây): phễu = một khoang (nhận từ sau / hai bên qua `offer`, như kho);
+  cửa sổ theo lịch TUYỆT ĐỐI t ≡ pha (mod chu kỳ) — thường 6 kiện / 6 s = 60 / phút, tầm 10 ô, C 12; lớn 15 kiện / 10 s = 90 / phút, tầm 16 ô,
+  C 26. Ngắm bệ đón ĐẦU TIÊN trên đường bay (cách 2…tầm ô, bay qua mọi thứ). Khoang bay 2 s.
+- **BỆ ĐÓN 23** (đất; xuất ra phía trước như kho; C 8): chứa 24 (gồm khoang đang bay tới — phóng chỉ lượng còn chỗ); cần 1 s DỌN SÀN: khoang
+  đáp cách khoang khác < 1 s thì cửa sau HOÃN (mất trọn lượt — dung lượng không bù lại được).
+- **Bão từ** (`rs5.faults` của màn = vùng ô + [from, to) tick): khoang có đường bay cắt vùng đang bão thì hoãn. Bão nằm trong băm + ảnh chụp.
+- Lý do bỏ lỡ cửa sổ (`MISS`: rỗng / chưa ngắm / tranh sàn / bão / bệ đầy) đếm theo cửa → thẻ công trình + chấm (`probe` = số lần tranh).
+- Băm + ảnh chụp mang phễu, hàng đợi bệ đón, khoang đang bay (tick xuất phát từng kiện cho P95), số liệu từng cửa, tuỳ chọn bão. Hàng trong
+  phễu / bệ / khoang tính trong `itemsInside` → bảo toàn kiểm được. Gỡ bệ khi có khoang đang bay tới → hàng mất (`lost`) đúng số.
+- Khung Worker `launch` (Float32Array: [số cửa, số khoang, số vùng bão, …mỗi cửa 11 số, …mỗi khoang 7 số, …mỗi vùng bão đang / sắp (≤ 5 s)
+  hoạt động 4 số]); số liệu `stats.rs5`. `realtime/factory.mjs` sinh lại (gói thêm `rs5`, `levels5`).
+- Kịch bản chấm theo bản đồ riêng: `Scenario.mod` (B5) — ca kịch bản chạy trên bản đồ khác (seed bão kín) mà không đổi bố cục.
+
+### Bảng màn 25–27 (đảo mới "Trạm Kinh Tuyến · cửa phóng"; số đo chạy lạnh trên lõi thật, có test)
+| # | Màn | Khoảnh khắc "à ra thế" (dự đoán = bàn thử trên lõi) | Lời giải tham chiếu (kiện/phút · vật tư C; chạy lạnh, có test) | ★1 / ★2 / ★3 biến thể | Bài Sâu |
+|---|---|---|---|---|---|
+| 25 | **Rẻ Hay Nhiều?** (Pareto) | cửa lớn chở gấp 2,5 lần mỗi lượt nhưng chỉ giao **1,5 lần** (thông lượng = N ÷ P); không có thiết kế "tốt nhất", chỉ có thiết kế **không bị trội** | 1 cửa thường 60 · C 33; 1 cửa lớn 90 · C 47; 2 cửa thường hai hàng 120 · C 76; cửa lớn + cửa thường 120 · C 90 (**bị trội** bởi "2 cửa thường") | ≥ 58 / không lời giải mẫu nào trội hơn (thẻ kết quả nêu tên lời giải trội) / bãi 180: 60 · 90 · 120 · 150 | bãi 150: ≥ 140 với C ≤ 100 (chỉ cửa lớn + cửa thường: 142 · C 90; hai cửa lớn C 104 quá giá, hai cửa thường 120) |
+| 26 | **Hai Nhịp Phóng** (BCNN / ƯCLN) | hai cửa 6 s và 10 s chung một bệ đón, cùng pha 0: tranh chỗ đáp **mỗi 30 s = BCNN(6, 10)**; độ lệch pha LẺ thì **không bao giờ** (trùng ⇔ độ lệch chia hết cho ƯCLN = 2) | mỗi cửa một bệ 150 · C 66 (★2 ✗: hai bệ); chung bệ lệch 1 s 150 · C 56 · 0 lần tranh; hai cửa lớn lệch 5 s 150 · C 70 | ≥ 130 / ≥ 148 + 0 lần tranh + MỘT bệ đón / bệ cần 2 s dọn sàn: 108 · 150 · 150 (khoảng cách gần nhất chỉ 0 hoặc 1 s) | chu kỳ 6 và 9, dọn sàn 1 s: mấy độ lệch 0–8 không bao giờ tranh? (6 — kiểm bằng `clashFreeGaps`) + dựng ≥ 148, 0 tranh, 1 bệ |
+| 27 | **Bão Từ Không Báo Trước** (seed kín, n − 1) | bố cục rẻ nhất né đúng cơn bão đã thấy đạt bản đồ công khai nhưng chỉ **4/6 seed kín**; hai tuyến chung hành lang vẫn rớt (hỏng chung); tuyến nhỏ 60 không phải dự phòng cho 88 | 1 cửa lớn Nam: công khai 90 · seed kín 4/6, phút tệ nhất 28 · C 54; mỗi mỏ một cửa lớn Bắc + Nam: 105 · 6/6, 105 · C 107; cửa lớn Nam + chuỗi trung chuyển nhỏ Bắc: 102 · 5/6, 83 · C 113; hai cửa lớn chung hành lang Giữa: 180 · 4/6, 59 · C 107 | công khai ≥ 88 mọi phút / cả 6 seed kín ≥ 88 / Bắc + Nam cùng bão 70 s: chỉ bố cục chung hành lang Giữa còn đủ (đáp án "trụ / rớt") | xác suất hai tuyến khác hành lang cùng hỏng (10 % × 10 % = 1 %) + mạng đạt 6/6 seed kín với C ≤ 120 |
+
+Mọi màn: trạng thái đầu không đạt; chữ hai thứ tiếng (Codex chuốt tiếng Việt, Claude kiểm diff — giữ nguyên `${…}`); `formula` song ngữ
+`{ vi, en }`; kiểm bố cục chặn công cụ ngoài màn / pha ngoài chu kỳ / cửa phóng có p2 / lệnh khoá; ngủ = không ngủ trên lời giải. Thứ tự mở
+màn: 25 → 26 → 27 nối sau 24 (`ORDER`); bộ chọn màn thêm đảo "Trạm Kinh Tuyến · cửa phóng" (`kinhphong`, khác `kinhtuyen` của màn 20–21).
+
+### Màn 27 — "seed kín" (khoản PLAN còn nợ từ màn 24) và bài học từ lần thử thất bại
+- Lần thử màn 24 thất bại vì biến ẩn (mùa cung theo seed) chỉ đổi LƯỢNG cung, không đổi XẾP HẠNG thiết kế. Ở đây biến ẩn là CHỖ hỏng (hành
+  lang nào bão, lúc nào, bao lâu) → tác động trực tiếp lên tô-pô: bố cục rẻ nhất trên seed công khai ("south", C 54) đạt ★1 nhưng chỉ 4/6 seed
+  kín; dự phòng n − 1 ("twobig", C 107) 6/6. Test khẳng định xếp hạng ĐẢO giữa seed công khai và seed kín.
+- Seed kín: 6 cơn bão sinh tất định (mulberry32) từ hạt giống của bộ chấm, mỗi hành lang đúng hai lần, 40–60 s, nằm trọn trong cửa sổ đo.
+  Người chơi chỉ thấy "k/6 seed đạt · phút tệ nhất", không thấy hành lang / thời điểm. (Hạt giống nằm trong mã nguồn — "kín" với người chơi,
+  không kín với người đọc mã; máy chủ có thể đổi hạt giống mà không đổi luật.)
+- Thử nghiệm trên lõi thật trước khi chốt: phiên bản đầu (một mỏ + bộ chia luân phiên tách 2–3 hành lang) KHÔNG cho thấy n − 1 rõ: bộ chia
+  vẫn đổ nửa dòng vào nhánh đang bão tới khi nhánh đầy (~50 kiện ≈ 68 s với băng 9 ô) → hai cửa lớn chỉ còn 60–73 / phút ở phút bão, ba chuỗi
+  nhỏ cũng rớt ngay bản đồ công khai (66). Đổi sang HAI MỎ độc lập (dự phòng không qua bộ chia) → n − 1 sạch: tuyến còn lại gánh trọn.
+  Hiện tượng "nhánh tắc nuốt hàng" ghi lại cho một bài sau (vị trí bộ chia, kho đệm chết).
+
+### Hiển thị (`FactoryOrbit.tsx`, chỉ dựng khi bản đồ có bộ luật 5; ~9 lệnh vẽ instancing)
+- Mẫu Blender `factory_orbit.glb` (`scripts/factory-orbit.py`, bộ dựng của factory-models.py, chạy NỀN `blender -b` — KHÔNG Blender MCP):
+  orbitLauncher (bệ tối + phễu kem + ray dốc ba vòng cuộn từ phát sáng), orbitLauncherBig (ray dài, năm vòng, hai tủ tụ điện), orbitCatch
+  (sàn tròn vòng đồng tâm, chữ V hướng xuất, bốn cột đèn), orbitCapsule (thân thoi, vạch ngọc, cánh tím) + LOD1; 3 845 tam giác. Pipeline xuất
+  như factory-water.py: `glb-zfight-fix` → meshopt → gỡ lần hai → nén lại (0 cặp mặt đồng phẳng; `factoryZfight.test` thêm GLB này).
+- Texture VẼ TAY `tex/orbit_plates.webp` (512², 13 KB; nguồn 1024² do Codex sinh, tileable, mép khớp 0 lệch — `blender-src/factory-orbit/`):
+  tấm thép sơn kem mòn, đinh tán, vệt gỉ — phủ theo chiếu hộp (UV tính khi gộp lưới) nhân với bảng màu × AO trong màu đỉnh, toon chung.
+- Vòng cuộn sáng dần theo độ đầy phễu, chớp trắng ngọc một lần khi phóng (< 0,45 s), cam ĐỨNG khi vừa bị hoãn (bão / tranh sàn), xám khi chưa
+  ngắm bệ. Khoang bay theo cung parabol từ mặt bệ phóng tới mặt bệ đón (đỉnh 0,9 + 0,12 × quãng), chúc theo tiếp tuyến; vòng sóng trên bệ lúc
+  sắp đáp; đèn bệ cam trong 1 s dọn sàn. Vùng bão: mặt sương tím có vân xoáy + viền, hiện trước 5 s (báo trước), chớp ≤ 1,5 lần / s; giảm
+  chuyển động → không chớp, không xoáy.
+- Gắn cảnh: chỉ một dòng `<FactoryOrbit />` trong FactoryScene (như FactoryWater của B4). Chưa có GLB / texture → hình dự phòng cùng dáng.
+
+### Giao diện (tối thiểu — agent UI gộp)
+- Nhóm hotbar "Cửa phóng / Launch" (cửa phóng, cửa phóng lớn, bệ đón); `toolMeta` (Rocket / Target), `toolNames`, tên giới hạn.
+- Thẻ công trình: cửa phóng — "N kiện mỗi P s = …/phút · tầm · pha · phễu x/N · mở sau k s", nhãn trạng thái (Sẵn sàng / Chưa ngắm / Hoãn:
+  bão / Hoãn: tranh sàn), số lần hoãn; nút pha −1 s / +1 s (C cũng đổi pha). Bệ đón: luật dọn sàn + số kiện đã đáp / lần tranh. Có bão → "Bão từ!".
+- `ports.ts`: bóng ma nối cửa phóng (nhận từ sau / hai bên) và bệ đón (xuất trước).
+- `scripts/ui-overflow-audit.mjs`: thêm trạng thái `l25 launch catch orbit l26 unlock5 l27 storm`.
+
+### Test
+- `factoryRs5` 8 (cờ luật / đất / pha, N ÷ P = 60 · 90, lịch tuyệt đối + bay 2 s, tầm, tranh sàn mỗi 30 s / lệch lẻ 0 / dọn sàn 2 s, bão theo
+  vùng + thời gian, ngủ = không ngủ + ảnh chụp lúc có khoang bay + bão, bảo toàn + gỡ bệ khi khoang đang bay), `factoryLevels5` 10 (danh mục,
+  id đảo không trùng, đầu không đạt, bàn thử = đáp án, lời giải đúng số đo + ★2 loại ≥ 1, biến thể phân biệt, bài Sâu đạt / trượt, Pareto,
+  seed kín đảo xếp hạng, chặn lách, ngủ = không ngủ), `factoryOrbit` 4 (khung THẬT từ lõi, cung bay, màu vòng cuộn, chớp bão ≤ 3 / s).
+- Cả bộ `tests/world/factory*` + `hubFactoryGate` (Node 24): 373 test — lần đầu 371 đạt; 2 trượt: hướng dẫn chưa có bài cho công cụ mới (thêm
+  `t-launch`, rút chữ ≤ 110 ký tự) và thử tải bộ luật 2 (p95 nhiễu do máy có agent khác — chạy lại đạt; đường nóng rs2 không đổi). Sau sửa chạy
+  lại các tệp bị ảnh hưởng (Tutorial, Perf, Levels5, Zfight, Orbit, Ui5): đạt. Sửa test cũ: `factoryLevels2` (độ dài ORDER), `factoryLevels4`
+  (lát ORDER của màn 22–24). Fixture vàng rs1–rs4 giữ nguyên.
+- tsc 0; eslint sạch các tệp sửa; `gen-realtime` sinh lại + `--check` khớp (gói thêm `rs5`, `levels5`; đổi tên hai trợ hàm trùng tên cấp cao
+  nhất với levels4 vì bộ gộp không cho trùng).
+- Dò tràn (`ui-overflow-audit`, vi + en × 1366×768 · 1920×1080 · 390×844 · 844×390 · 667×375 × 8 trạng thái B5): **0 tràn, 0 chồng / cắt /
+  notch**. Lần đầu bắt được tên hotbar bị cắt ("Cửa phóng lớn" 24 px, "Cửa phóng" 4 px, "Launcher" 2 px) và nhãn "Sẵn sàng" xuống hai dòng ở
+  điện thoại → đổi tên ngắn (Cửa nhỏ / Cửa lớn / Bệ đón · Launch / Big gate / Catch pad; tên đầy đủ trong thẻ), nhóm "Phóng"; chạy lại: hết.
+  "Có chủ ý" còn lại = dòng mục tiêu rút gọn + mô tả thẻ 1 dòng ở khe ngang (chạm mở).
+
+### Ảnh
+`shots/b5-26-desk.jpg` (màn 26: cửa thường đảo tây, cửa lớn đảo bắc, bệ đón chung trên trạm) · `b5-26-mid.jpg` / `b5-26-close.jpg` (khoang đang
+bay, vòng cuộn ngọc, bệ đón) · `b5-26-card-vi.jpg` (thẻ cửa phóng lớn + nút pha) · `b5-26-card-844-vi.jpg` (thẻ trong khe ngang, trước khi rút
+tên) · `b5-27-storm-desk.jpg` (bão từ phủ hành lang Bắc, tuyến Nam vẫn bay) · `b5-audit-{vi,en}-*` (bộ dò tràn: thẻ cửa phóng ở 390×844,
+844×390, 667×375 lúc bão…). Chrome headless GPU thật, bố cục dựng bằng lệnh `issue` của chính game.
+
+### Asset mới (tải CDN + dấu `lib/world/assetVersions.json` trước khi push)
+- `factory/factory_orbit.glb` (97 KB sau meshopt; 4 mẫu + LOD1).
+- `factory/tex/orbit_plates.webp` (13 KB).
+**Dựng lại**: `blender -b --factory-startup -P scripts/factory-orbit.py -- --root <repo> --export --meshopt` (≈ 30 s laptop).
+Chưa có trên CDN → production dùng hình dự phòng (vẫn chơi được).
+
+### Chưa kiểm / còn mở
+- Chơi thử mù (lớp 7 cho màn 25–26, SV cho 27); chưa đặt cửa phóng bằng chuột / chạm thật (ảnh dựng bằng `issue`); chưa `npm run test:e2e`.
+- Tay cầm, âm thanh (không thêm âm — phần của agent âm thanh), `__perf` GPU với nhiều khoang bay.
+- Thẻ ở khe ngang (667 / 844) chỉ hiện mô tả 1 dòng; nút pha hiện khi mở thẻ (theo khuôn chung của agent UI) — chưa chơi thử xem có đủ rõ.
+- Hạt giống "kín" nằm trong mã nguồn (kín với người chơi, không kín với người đọc mã); máy chủ realtime có thể đổi hạt giống — chưa làm.
+- Hiện tượng "nhánh tắc nuốt hàng" của bộ chia luân phiên (đo ở trên) chưa thành bài; cửa phóng chưa có trong blueprint (`BP_KINDS`) / AOI co-op.
+- Giữ khoá việc nặng 23 phút một lần (vượt mục tiêu 10 phút) vì phải dựng lại `.next` (worker PostCSS chạy nhầm Node 20).

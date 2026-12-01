@@ -173,7 +173,7 @@ function stormMaterial(): THREE.ShaderMaterial {
     uniforms: { uT: { value: 0 }, uFlash: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec3 vP; varying vec2 vUv;
-      void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      void main() { vUv = uv; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       uniform float uT; uniform float uFlash; varying vec3 vP; varying vec2 vUv;
       float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
@@ -182,10 +182,12 @@ function stormMaterial(): THREE.ShaderMaterial {
       void main() {
         vec2 q = vP.xz * 0.6 + vec2(uT * 0.25, -uT * 0.18);
         float sw = n(q) * 0.6 + n(q * 2.3 + 7.0) * 0.4;
-        float fall = smoothstep(1.0, 0.0, vUv.y);
-        float edge = smoothstep(0.0, 0.12, min(vUv.x, 1.0 - vUv.x));
+        // mép mềm bốn phía + vân xoáy; giữa vùng đặc hơn một chút để đọc được "hành lang đang đóng" từ máy quay cao
+        float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
+        float edge = smoothstep(0.0, 0.08, e);
+        float rim = smoothstep(0.06, 0.0, abs(e - 0.05));
         vec3 c = mix(vec3(0.33, 0.2, 0.62), vec3(0.72, 0.58, 1.0), sw) + uFlash * vec3(0.9, 0.85, 1.2);
-        gl_FragColor = vec4(c, (0.12 + 0.22 * sw) * fall * edge + uFlash * 0.18 * fall);
+        gl_FragColor = vec4(c + rim * vec3(0.4, 0.3, 0.6), (0.28 + 0.3 * sw) * edge + rim * 0.35 + uFlash * 0.25 * edge);
       }`,
   });
 }
@@ -264,8 +266,8 @@ function OrbitLayer({ geos, rev }: { geos: Geos; rev: number }) {
   const mats = useMemo(() => ({ toon: paintedToon(), glow: new THREE.MeshBasicMaterial({ toneMapped: false, color: "#ffffff" }), storm: stormMaterial(), ring: new THREE.MeshBasicMaterial({ color: "#9fe8ff", transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }) }), []);
   useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
   const stormGeo = useMemo(() => {
-    const g = new THREE.BoxGeometry(1, 1, 1);
-    g.translate(0, 0.5, 0);
+    const g = new THREE.PlaneGeometry(1, 1);
+    g.rotateX(-Math.PI / 2);
     return g;
   }, []);
   const ringGeo = useMemo(() => {
@@ -347,7 +349,8 @@ function OrbitLayer({ geos, rev }: { geos: Geos; rev: number }) {
       if (n >= MAXF) break;
       const c = capsuleAt(fl, tick);
       const yaw = Math.atan2(-(fl.y1 - fl.y0), fl.x1 - fl.x0) || 0;
-      const base = elev(c.gx, c.gy);
+      // cung bay tính từ mặt bệ phóng → mặt bệ đón (không theo ô bên dưới — bay qua vực thì đáy vực thấp hơn)
+      const base = elev(fl.x0, fl.y0) + (elev(fl.x1, fl.y1) - elev(fl.x0, fl.y0)) * c.u;
       Q.setFromEuler(E.set(0, yaw, calm ? 0 : c.pitch, "YXZ"));
       SV.setScalar(0.8 + 0.04 * Math.min(15, fl.n));
       M4.compose(P.set(wx(c.gx + 0.5), base + c.h, wz(c.gy + 0.5)), Q, SV);
@@ -376,7 +379,7 @@ function OrbitLayer({ geos, rev }: { geos: Geos; rev: number }) {
       if (ns >= MAXS) break;
       const w = s.x1 - s.x0 + 1;
       const d = s.y1 - s.y0 + 1;
-      M4.compose(P.set(wx(s.x0 + w / 2), -0.6, wz(s.y0 + d / 2)), Q.identity(), SV.set(w, 3.2, d));
+      M4.compose(P.set(wx(s.x0 + w / 2), 0.9, wz(s.y0 + d / 2)), Q.identity(), SV.set(w, 1, d));
       meshes.storms.setMatrixAt(ns++, M4);
     }
     meshes.storms.count = ns;

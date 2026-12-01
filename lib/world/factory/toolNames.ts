@@ -50,8 +50,8 @@ export const TOOL_NAMES = {
   chain: { vi: "Đèn xích", en: "Chain" },
   barge: { vi: "Sà lan", en: "Barge" },
   // B5 · Trạm Kinh Tuyến
-  launch: { vi: "Cửa phóng", en: "Launcher" },
-  launchBig: { vi: "Cửa phóng lớn", en: "Big launcher" },
+  launch: { vi: "Cửa nhỏ", en: "Launch" },
+  launchBig: { vi: "Cửa lớn", en: "Big gate" },
   catch: { vi: "Bệ đón", en: "Catch pad" },
   remove: { vi: "Gỡ", en: "Remove" },
 } as const satisfies Record<string, Name2>;

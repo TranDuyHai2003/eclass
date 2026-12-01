@@ -365,7 +365,7 @@ export const TUTORIALS: readonly Tutorial[] = [
     L("Cửa phóng và bệ đón", "Launchers and catch pads"),
     ["launch", "launchBig", "catch"],
     ["launch", "launchBig", "catch"],
-    L(`Chọn ${N("launch").vi}, đặt ở mép vực, mũi tên chỉ sang bờ kia. Chạm lại ô đó để có ${N("catch").vi}.`, `Pick the ${N("launch").en}; place it at the cliff edge facing across. Tap the slot again for the ${N("catch").en}.`),
+    L(`Chọn cửa phóng, đặt ở mép vực, mũi tên chỉ sang bờ kia. Chạm lại ô đó để có ${N("catch").vi}.`, `Pick the ${N("launch").en}; place it at the cliff edge facing across. Tap the slot again for the ${N("catch").en}.`),
     L("Đặt bệ đón cùng hàng, trong tầm bay. Cửa chỉ phóng khi cửa sổ mở, mỗi lần một khoang.", "Put a catch pad in line and in range. A gate fires only when its window opens, one capsule each time."),
     {
       id: "phase",
