@@ -12,12 +12,18 @@ describe("Trả lời ngắn nhiều đáp án đúng", () => {
     for (const g of ["520", "519,62", "519.62", " 519,62 "]) assert.equal(SA(g, "520/519,62"), true, g);
     for (const g of ["519", "1", "1,0007", ""]) assert.equal(SA(g, "520/519,62"), false, g);
   });
-  test('ngăn bằng "|", ";", " / " hoặc từ 3 đáp án trở lên', () => {
+  test('ngăn bằng "|" hoặc từ 3 đáp án trở lên', () => {
     assert.equal(SA("7", "6|7"), true);
-    assert.equal(SA("7", "6;7"), true);
-    assert.equal(SA("12", "11 / 12"), true);
     assert.equal(SA("2", "1/2/3"), true);
     assert.deepEqual(shortAnswerOptions("520/519,62"), ["520", "519,62"]);
+  });
+  test('rà soát 01/12: toạ độ / khoảng có ";" không bị tách — "(1;2)" đúng, "2)" sai; "1 / 2" là phân số', () => {
+    assert.equal(SA("(1;2)", "(1;2)"), true);
+    assert.equal(SA("2)", "(1;2)"), false);
+    assert.equal(SA("[-1;3]", "[-1;3]"), true);
+    assert.equal(SA("3]", "[-1;3]"), false);
+    assert.equal(SA("0,5", "1 / 2"), true);
+    assert.equal(SA("1", "1 / 2"), false);
   });
   test('"1/2" vẫn là phân số: ghi 0,5 / 1/2 đúng; ghi 1 hay 2 sai', () => {
     assert.equal(SA("0,5", "1/2"), true);

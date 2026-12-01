@@ -151,7 +151,9 @@ export default function TestTakerClient({
               } else if (a.answerProvided) {
                 try {
                   const parsed = JSON.parse(a.answerProvided);
-                  serverAnswers[a.questionId] = typeof parsed === 'object' && parsed !== null ? parsed : a.answerProvided;
+                  // Chỉ đối tượng (ý con câu nhóm) mới giải JSON; đáp án ngắn "[1,2]" / "(1;2)" giữ nguyên chuỗi
+                  // (rà soát 01/12: "[1,2]" thành mảng → nộp bài lỗi 500 khi khôi phục nháp ở máy khác)
+                  serverAnswers[a.questionId] = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed : a.answerProvided;
                 } catch (e) {
                   serverAnswers[a.questionId] = a.answerProvided;
                 }

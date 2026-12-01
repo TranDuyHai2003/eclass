@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { commitTempFile } from "@/lib/b2";
 import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
+import { reconcileXuSafely } from "@/lib/points/reconcile";
+import { applyTestMatrix } from "@/lib/test-matrix";
 import { onAttemptDeleted, onEssayGraded, onTestSubmitted } from "@/lib/points/hooks";
 
 // =============================================
@@ -125,6 +127,9 @@ export async function upsertTest(
     },
   });
 
+  // Đổi / gia hạn hạn chung trong trình soạn đề → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới (rà soát 01/12)
+  await reconcileXuSafely({ testId: test.id, lessonId });
+
   revalidatePath(`/teacher/courses/${lesson?.chapter.courseId}`);
   revalidatePath(`/watch/${lessonId}`);
   revalidatePath(`/watch/${lessonId}/quiz`);
@@ -196,20 +201,6 @@ export async function saveTestMatrix(testId: string, sections: any[]) {
 
   const session = await requireTeacherOrAdmin();
 
-  const normalizeType = (raw: unknown) => {
-    if (typeof raw !== "string") return "MULTIPLE_CHOICE";
-    const type = raw.trim().toUpperCase();
-    if (type === "MCQ" || type === "MULTIPLE_CHOICE_SINGLE") return "MULTIPLE_CHOICE";
-    if (type === "TRUE_FALSE" || type === "SHORT_ANSWER" || type === "ESSAY" || type === "MULTIPLE_CHOICE" || type === "MULTIPLE_CHOICE_GROUP") return type;
-    return "MULTIPLE_CHOICE";
-  };
-
-  const normalizeAnswer = (raw: unknown) => {
-    if (typeof raw !== "string") return null;
-    const value = raw.trim();
-    return value.length > 0 ? value.toUpperCase() : null;
-  };
-
   // Course ownership validation — supports both lesson-level and course-level tests
   const test = await prisma.test.findUnique({
     where: { id: testId },
@@ -226,129 +217,8 @@ export async function saveTestMatrix(testId: string, sections: any[]) {
     throw new Error("Unauthorized access to this test");
   }
 
-  // 3. Update sections and questions non-destructively
-  await prisma.$transaction(async (tx) => {
-    const existingSections = await tx.testSection.findMany({
-      where: { testId },
-      include: { questions: true }
-    });
-
-    const existingSectionIds = existingSections.map(s => s.id);
-    const newSectionIds = sections.filter(s => s.id && !s.id.startsWith('temp-') && !s.id.startsWith('section-')).map(s => s.id);
-    
-    // Sections to delete
-    const sectionIdsToDelete = existingSectionIds.filter(id => !newSectionIds.includes(id));
-    if (sectionIdsToDelete.length > 0) {
-      await tx.testSection.deleteMany({
-        where: { id: { in: sectionIdsToDelete } }
-      });
-    }
-
-    for (const [sectionIndex, section] of sections.entries()) {
-      let sectionId = section.id;
-      const isTempSection = !sectionId || sectionId.startsWith('temp-') || sectionId.startsWith('section-');
-
-      if (isTempSection || !existingSectionIds.includes(sectionId)) {
-        // Create new section
-        const createdSection = await tx.testSection.create({
-          data: {
-            testId,
-            name: section.name,
-            position: sectionIndex,
-          }
-        });
-        sectionId = createdSection.id;
-      } else {
-        // Update existing section
-        await tx.testSection.update({
-          where: { id: sectionId },
-          data: {
-            name: section.name,
-            position: sectionIndex,
-          }
-        });
-      }
-
-      // Handle questions for this section
-      const existingQuestions = existingSections.find(s => s.id === sectionId)?.questions || [];
-      const existingQuestionIds = existingQuestions.map(q => q.id);
-      const newQuestions = section.questions || [];
-      const newQuestionIds = newQuestions.filter((q: any) => q.id && !q.id.startsWith('temp-') && !q.id.startsWith('parsed-')).map((q: any) => q.id);
-
-      // Questions to delete in this section
-      const questionIdsToDelete = existingQuestionIds.filter(id => !newQuestionIds.includes(id));
-      if (questionIdsToDelete.length > 0) {
-        await tx.question.deleteMany({
-          where: { id: { in: questionIdsToDelete } }
-        });
-      }
-
-      // Update or Create questions
-      for (const [qIndex, q] of newQuestions.entries()) {
-        const isTempQuestion = !q.id || q.id.startsWith('temp-') || q.id.startsWith('parsed-');
-        
-        // Commit any temp files attached to the question
-        const committedExplanation = await commitTempFile(q.explanation) || q.explanation;
-        const committedVideoUrl = await commitTempFile(q.videoUrl) || q.videoUrl;
-        const committedAudioUrl = await commitTempFile(q.audioUrl) || q.audioUrl;
-
-        const questionData: any = {
-          sectionId,
-          position: qIndex,
-          category: q.category ?? q.question_category ?? null,
-          type: normalizeType(q.type),
-          correctAnswer: normalizeAnswer(q.correctAnswer),
-          points: Number.isFinite(q.points) ? q.points : 1.0,
-          explanation: committedExplanation,
-          videoUrl: committedVideoUrl,
-          audioUrl: committedAudioUrl,
-          needsManualGrading: q.needsManualGrading || false,
-        };
-
-        if (isTempQuestion || !existingQuestionIds.includes(q.id)) {
-          await tx.question.create({
-            data: {
-              ...questionData,
-              subQuestions: q.type === 'MULTIPLE_CHOICE_GROUP' && Array.isArray(q.subQuestions) ? {
-                create: q.subQuestions.map((sq: any, sqIdx: number) => ({
-                  content: sq.content || `Ý ${sqIdx + 1}`,
-                  type: 'TRUE_FALSE',
-                  correctAnswer: normalizeAnswer(sq.correctAnswer) || "T",
-                  position: sqIdx
-                }))
-              } : undefined
-            }
-          });
-        } else {
-          await tx.question.update({
-            where: { id: q.id },
-            data: {
-              ...questionData,
-              subQuestions: q.type === 'MULTIPLE_CHOICE_GROUP' && Array.isArray(q.subQuestions) ? {
-                deleteMany: {
-                  id: { notIn: q.subQuestions.map((s: any) => s.id).filter((id: any) => id && !id.startsWith('temp-') && !id.startsWith('parsed-')) }
-                },
-                upsert: q.subQuestions.map((sq: any, sqIdx: number) => ({
-                  where: { id: (sq.id && !sq.id.startsWith('temp-') && !sq.id.startsWith('parsed-')) ? sq.id : 'fake-non-existent-id' },
-                  update: {
-                    content: sq.content || `Ý ${sqIdx + 1}`,
-                    correctAnswer: normalizeAnswer(sq.correctAnswer) || "T",
-                    position: sqIdx
-                  },
-                  create: {
-                    content: sq.content || `Ý ${sqIdx + 1}`,
-                    type: 'TRUE_FALSE',
-                    correctAnswer: normalizeAnswer(sq.correctAnswer) || "T",
-                    position: sqIdx
-                  }
-                }))
-              } : undefined
-            }
-          });
-        }
-      }
-    }
-  }, { timeout: 30000, maxWait: 10000 });
+  // 3. Lưu phần / câu KHÔNG phá bài làm (lib/test-matrix.ts)
+  await prisma.$transaction((tx) => applyTestMatrix(tx, testId, sections, commitTempFile), { timeout: 30000, maxWait: 10000 });
 
   // 4. Re-calculate scores for all existing attempts if keys changed
   await reCalculateAllAttempts(testId);
@@ -429,7 +299,8 @@ async function reCalculateAllAttempts(testId: string) {
             continue;
           }
           isCorrect = ans.isCorrect;
-          pointsAwarded = ans.pointsAwarded;
+          // Thầy hạ điểm / tắt tính điểm câu tự luận sau khi đã chấm → không cho điểm câu vượt điểm tối đa mới (trước: điểm bài > 10)
+          pointsAwarded = Math.min(ans.pointsAwarded ?? 0, Math.max(0, q.points || 0));
         } else if (q.type === 'MULTIPLE_CHOICE_GROUP') {
           const subAnsInput = ans.subAnswers || [];
           const subQuestions = q.subQuestions || [];
@@ -482,7 +353,7 @@ async function reCalculateAllAttempts(testId: string) {
         }
       }
 
-      const finalScore = maxPointsPossible > 0 ? Math.round((rawTotalScore / maxPointsPossible) * 10 * 100) / 100 : 0;
+      const finalScore = maxPointsPossible > 0 ? Math.min(10, Math.round((rawTotalScore / maxPointsPossible) * 10 * 100) / 100) : 0;
 
       // Run answer updates and attempt update in parallel for this attempt
       await Promise.all([
@@ -526,38 +397,22 @@ export async function startTestAttempt(testId: string) {
     throw new Error("Test not found");
   }
 
-  // Check if there is already an uncompleted attempt
-  const existingAttempt = await prisma.studentAttempt.findFirst({
-    where: {
-      testId,
-      userId: session.user.id,
-      completedAt: null,
+  // Khoá theo (học sinh, đề) trong giao dịch: hai tab / hai lần bấm cùng lúc không tạo được 2 lượt làm
+  // (rà soát 01/12/2026: 2 lượt song song → nộp lượt A xong vẫn mở được lượt B để làm lại sau khi đã xem đáp án)
+  const userId = session.user.id;
+  const attempt = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attempt:${userId}:${testId}`}))`;
+    // Đang có lượt chưa nộp (kể cả lượt thầy mở lại) → làm tiếp lượt đó
+    const existingAttempt = await tx.studentAttempt.findFirst({ where: { testId, userId, completedAt: null }, orderBy: { startedAt: "desc" } });
+    if (existingAttempt) {
+      // Lượt thừa sinh ra cùng lúc với lượt đã nộp (có lượt nộp SAU khi lượt này được tạo) → không cho làm lại, về kết quả
+      const submittedAfter = await tx.studentAttempt.findFirst({ where: { testId, userId, completedAt: { gt: existingAttempt.startedAt } }, orderBy: { completedAt: "desc" } });
+      return submittedAfter ?? existingAttempt;
     }
-  });
-
-  if (existingAttempt) {
-    return { success: true, attempt: existingAttempt };
-  }
-
-  // Check if there is already a completed attempt → redirect to results
-  const completedAttempt = await prisma.studentAttempt.findFirst({
-    where: {
-      testId,
-      userId: session.user.id,
-      completedAt: { not: null },
-    },
-    orderBy: { completedAt: "desc" },
-  });
-
-  if (completedAttempt) {
-    return { success: true, attempt: completedAttempt };
-  }
-
-  const attempt = await prisma.studentAttempt.create({
-    data: {
-      testId,
-      userId: session.user.id,
-    }
+    // Đã nộp → về trang kết quả
+    const completedAttempt = await tx.studentAttempt.findFirst({ where: { testId, userId, completedAt: { not: null } }, orderBy: { completedAt: "desc" } });
+    if (completedAttempt) return completedAttempt;
+    return tx.studentAttempt.create({ data: { testId, userId } });
   });
 
   return { success: true, attempt };
@@ -595,7 +450,12 @@ export async function deleteStudentAttempt(attemptId: string) {
   await prisma.studentAttempt.delete({
     where: { id: attemptId }
   });
-  await onAttemptDeleted({ userId: attempt.userId, testId: attempt.testId, teacherId: session.user.id! });
+  // Chỉ thu hồi xu khi xoá lượt ĐÃ NỘP và không còn lượt đã nộp nào khác của đề (rà soát 01/12: xoá lượt thừa chưa nộp
+  // từng thu hồi luôn +100 của lượt nộp thật)
+  const stillSubmitted = await prisma.studentAttempt.count({ where: { userId: attempt.userId, testId: attempt.testId, completedAt: { not: null } } });
+  if (attempt.completedAt && stillSubmitted === 0) {
+    await onAttemptDeleted({ userId: attempt.userId, testId: attempt.testId, teacherId: session.user.id! });
+  }
 
   // Revalidate relevant paths
   if (attempt.test.lessonId) {
