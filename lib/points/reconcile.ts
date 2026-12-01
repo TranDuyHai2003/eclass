@@ -3,6 +3,7 @@ import { POINTS, homeworkXuOpen, isPointsEnabled } from "./config";
 import { effectiveDueDate } from "@/lib/deadline";
 import { awardOnce, isEligibleStudent, lockWallet, type Tx } from "./engine";
 import { courseCountsForXu, homeworkOnTimeForXu } from "./xu-eligibility";
+import { lessonDue } from "./homework";
 import { loadGameConfig } from "@/lib/game/game-config";
 
 type Opts = { dryRun?: boolean };
@@ -66,6 +67,8 @@ export async function reconcileHomeworkTestXu(testId: string, opts: Opts = {}): 
     const status = !due ? "none" : at <= due ? "on-time" : "late";
     if (!homeworkOnTimeForXu(status, assignedAt(lesson.createdAt, test.createdAt), at)) continue;
     const got = await prisma.$transaction(async (tx) => {
+      // Khoá ví TRƯỚC khi kiểm: bài nộp ảnh / đề online của chính bạn đó đang ghi cùng lúc không thể cộng trùng +100 (rà soát 01/12)
+      if (!opts.dryRun) await lockWallet(tx, a.userId);
       if ((await keyNet(tx, a.userId, hwTestKey(testId))) > 0) return 0;
       if (!(await isEligibleStudent(tx, a.userId))) return 0;
       if (lesson.hasHomework && (await keyNet(tx, a.userId, hwPhotoKey(lesson.id))) > 0) return 0;
@@ -75,7 +78,6 @@ export async function reconcileHomeworkTestXu(testId: string, opts: Opts = {}): 
       }
       if (!(await courseCountsForXu(tx, a.userId, lesson.chapter.courseId))) return 0;
       if (opts.dryRun) return POINTS.homeworkSubmit;
-      await lockWallet(tx, a.userId);
       return awardOnce(tx, {
         userId: a.userId,
         amount: POINTS.homeworkSubmit,
@@ -102,7 +104,7 @@ export async function reconcilePhotoHomeworkXu(lessonId: string, opts: Opts = {}
       createdAt: true,
       chapter: { select: { courseId: true } },
       homeworkDeadlines: { select: { classId: true, dueDate: true } },
-      test: { select: { id: true, type: true, createdAt: true } },
+      test: { select: { id: true, type: true, createdAt: true, dueDate: true, deadlines: { select: { classId: true, dueDate: true } } } },
     },
   });
   if (!lesson?.hasHomework) return 0;
@@ -115,16 +117,21 @@ export async function reconcilePhotoHomeworkXu(lessonId: string, opts: Opts = {}
   for (const s of subs) {
     const at = s.createdAt; // lần nộp đầu (nộp lại chỉ cập nhật bản ghi)
     if (!homeworkXuOpen(at)) continue;
-    const due = s.user.classId ? (lesson.homeworkDeadlines.find((d) => d.classId === s.user.classId)?.dueDate ?? null) : null;
+    const cid = s.user.classId;
+    const due = lessonDue({
+      homeworkDeadlines: cid ? lesson.homeworkDeadlines.filter((d) => d.classId === cid) : false,
+      test: lesson.test ? { ...lesson.test, deadlines: cid ? lesson.test.deadlines.filter((d) => d.classId === cid) : false } : null,
+    });
     const status = !due ? "none" : at <= due ? "on-time" : "late";
     if (!homeworkOnTimeForXu(status, assignedAt(lesson.createdAt, hwTest?.createdAt), at)) continue;
     const got = await prisma.$transaction(async (tx) => {
+      // Khoá ví TRƯỚC khi kiểm: bài nộp ảnh / đề online của chính bạn đó đang ghi cùng lúc không thể cộng trùng +100 (rà soát 01/12)
+      if (!opts.dryRun) await lockWallet(tx, s.userId);
       if ((await keyNet(tx, s.userId, hwPhotoKey(lessonId))) > 0) return 0;
       if (!(await isEligibleStudent(tx, s.userId))) return 0;
       if (hwTest && (await keyNet(tx, s.userId, hwTestKey(hwTest.id))) > 0) return 0;
       if (!(await courseCountsForXu(tx, s.userId, lesson.chapter.courseId))) return 0;
       if (opts.dryRun) return POINTS.homeworkSubmit;
-      await lockWallet(tx, s.userId);
       return awardOnce(tx, {
         userId: s.userId,
         amount: POINTS.homeworkSubmit,

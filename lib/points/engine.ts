@@ -1,7 +1,7 @@
 import type { Currency, PointSource } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getVietnamWeekStart, getWeekCode, VN_UTC_OFFSET_MS } from "@/lib/ranking/history-engine";
-import { AUTO_CAPPED_SOURCES, EARNING_SOURCES, POINTS, STREAK_ACTIVITY_SOURCES, isPointsEnabled } from "./config";
+import { AUTO_CAPPED_SOURCES, EARNING_SOURCES, POINTS, isPointsEnabled } from "./config";
 import { loadGameConfig } from "@/lib/game/game-config";
 
 /**
@@ -164,19 +164,26 @@ export async function revokeKey(tx: Tx, userId: string, key: string, reason: str
  * Lỡ đúng 1 tuần mà còn thẻ giữ chuỗi → tự dùng thẻ, chuỗi không đứt.
  * Trả về điểm thưởng mốc (nếu có).
  */
+/**
+ * Số lần nộp bài trong tuần (từ Thứ Hai 00:00 giờ VN): mỗi đề đã nộp + mỗi bài tập về nhà nộp ảnh.
+ * Rà soát 01/12/2026: trước đếm các dòng xu > 0 → nộp trễ / bài kiểm tra (0 xu từ 26/11) không được tính,
+ * học sinh nộp 3 bài vẫn thấy "nộp thêm 2 bài", chuỗi tuần không lên.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function weekSubmissionCount(db: any, userId: string, weekStart: Date): Promise<number> {
+  const [tests, photos] = await Promise.all([
+    db.studentAttempt.findMany({ where: { userId, completedAt: { gte: weekStart } }, distinct: ["testId"], select: { testId: true } }),
+    db.homeworkSubmission.count({ where: { userId, createdAt: { gte: weekStart } } }),
+  ]);
+  return tests.length + photos;
+}
+
 export async function updateWeekStreak(tx: Tx, wallet: WalletRow, now: Date = new Date()) {
   const thisWeek = getWeekCode(now);
   if (wallet.lastStreakWeek === thisWeek) return 0;
 
   const weekStart = getVietnamWeekStart(now);
-  const activities = await tx.pointLedger.count({
-    where: {
-      userId: wallet.userId,
-      source: { in: [...STREAK_ACTIVITY_SOURCES] },
-      amount: { gt: 0 },
-      createdAt: { gte: weekStart },
-    },
-  });
+  const activities = await weekSubmissionCount(tx, wallet.userId, weekStart);
   if (activities < POINTS.streak.minActivities) return 0;
 
   let streak = 1;

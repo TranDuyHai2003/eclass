@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getVietnamMonthStart, getVietnamWeekStart, getWeekCode } from "@/lib/ranking/history-engine";
-import { EARNING_SOURCES, POINTS, STREAK_ACTIVITY_SOURCES } from "./config";
+import { EARNING_SOURCES, POINTS } from "./config";
+import { weekSubmissionCount } from "./engine";
 import { visibleRewardWhere } from "./redemption";
 import { earningPeriodStart } from "./epoch";
 import { getAvatar } from "@/lib/game/inventory";
@@ -59,9 +60,7 @@ export async function getStudentPointsPage(userId: string) {
       take: 60,
       select: { id: true, amount: true, source: true, reason: true, createdAt: true },
     }),
-    prisma.pointLedger.count({
-      where: { userId, source: { in: [...STREAK_ACTIVITY_SOURCES] }, amount: { gt: 0 }, createdAt: { gte: getVietnamWeekStart() } },
-    }),
+    weekSubmissionCount(prisma, userId, getVietnamWeekStart()),
     prisma.redemption.groupBy({
       by: ["rewardId"],
       where: { userId, status: { in: ["PENDING", "DELIVERED"] }, createdAt: { gte: monthStart } },
@@ -111,9 +110,7 @@ export async function getPointsCard(userId: string) {
       where: { userId },
       select: { balance: true, gems: true, lifetimeEarned: true, weekStreak: true, lastStreakWeek: true, streakFreezes: true, goalRewardId: true },
     }),
-    prisma.pointLedger.count({
-      where: { userId, source: { in: [...STREAK_ACTIVITY_SOURCES] }, amount: { gt: 0 }, createdAt: { gte: getVietnamWeekStart() } },
-    }),
+    weekSubmissionCount(prisma, userId, getVietnamWeekStart()),
     prisma.user.findUnique({ where: { id: userId }, select: { classId: true, studentType: true } }),
   ]);
   // Vòng 2 (song song): quà mục tiêu (vẫn phải dành cho học sinh — khớp với /rewards) + quà gợi ý + lượt đã đổi tháng này

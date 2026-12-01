@@ -9,6 +9,7 @@ import { onAttemptDeleted, onEssayGraded, onHomeworkGraded, onHomeworkSubmitted,
 import { createFixture, disconnect, withPoints } from "../helpers/fixtures";
 import { applyLegacyEarning } from "../helpers/legacy-earning";
 import { reconcileHomeworkTestXu, reconcilePhotoHomeworkXu } from "@/lib/points/reconcile";
+import { applyTestDeadlines } from "@/lib/test-deadlines";
 
 // Cơ chế xu bài kiểm tra / điểm cao… mặc định tắt từ 26/11 — kiểm logic với mức cũ (admin bật lại được)
 applyLegacyEarning();
@@ -429,5 +430,36 @@ describe("Thầy đặt / gia hạn hạn nộp SAU khi học sinh đã nộp �
     assert.equal(await reconcilePhotoHomeworkXu(lesson.id), 1);
     assert.equal(await reconcilePhotoHomeworkXu(lesson.id), 0);
     assert.equal(await hwKey(s.id, "HW:"), P.homeworkSubmit);
+  });
+});
+
+describe("Rà soát 01/12: một hạn duy nhất cho bài nộp ảnh và đề online của cùng bài học", () => {
+  const DAY = 86_400_000;
+  const photoXu = async (userId: string) => (await prisma.pointLedger.aggregate({ where: { userId, key: { startsWith: "HW:" } }, _sum: { amount: true } }))._sum.amount ?? 0;
+  const photo = async (userId: string, lessonId: string) => {
+    const sub = await prisma.homeworkSubmission.create({ data: { userId, lessonId, attachments: [] } });
+    await onHomeworkSubmitted({ userId, lessonId, submissionId: sub.id });
+  };
+
+  test("chỉ có hạn chung của đề BTVN (đã qua) → nộp ảnh cũng trễ, 0 xu (trước: nộp ảnh không xét hạn → né được hạn)", async () => {
+    const cls = await fx.cls();
+    const s = await fx.user({ classId: cls.id });
+    const { lesson } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date(Date.now() - DAY) });
+    await photo(s.id, lesson.id);
+    assert.equal(await photoXu(s.id), 0);
+  });
+
+  test("hạn lớp đặt ở trang đề (Hạn theo lớp) cũng ghi cho bài nộp ảnh; gia hạn ở đó → bài nộp ảnh trễ được cộng bù", async () => {
+    const cls = await fx.cls();
+    const s = await fx.user({ classId: cls.id });
+    const { lesson, test: t } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date(Date.now() - DAY) });
+    await photo(s.id, lesson.id);
+    assert.equal(await photoXu(s.id), 0, "trễ hạn chung");
+    const r = await applyTestDeadlines(t.id, [{ classId: cls.id, dueDate: new Date(Date.now() + DAY) }]);
+    assert.equal(r.ok, true);
+    const hd = await prisma.homeworkDeadline.findUnique({ where: { lessonId_classId: { lessonId: lesson.id, classId: cls.id } } });
+    assert.ok(hd, "đã đồng bộ hạn lớp sang bài nộp ảnh");
+    assert.equal(await reconcilePhotoHomeworkXu(lesson.id), 1);
+    assert.equal(await photoXu(s.id), P.homeworkSubmit);
   });
 });

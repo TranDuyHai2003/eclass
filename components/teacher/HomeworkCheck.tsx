@@ -66,6 +66,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
   const wanted = useRef(new Map<string, HomeworkReviewLevel>());
   /** Mức đã lưu thành công trên server (để hoàn lại khi lỗi) */
   const savedLevel = useRef(new Map<string, HomeworkReviewLevel | null>((list?.students ?? []).map((s) => [s.id, s.level])));
+  const [unpaid, setUnpaid] = useState(() => new Set<string>((list?.students ?? []).filter((s) => s.unpaid).map((s) => s.id)));
 
   const review = async (r: Row, level: HomeworkReviewLevel) => {
     if (!lessonId) return;
@@ -74,7 +75,8 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
       wanted.current.set(r.id, level);
       return;
     }
-    if ((savedLevel.current.get(r.id) ?? null) === level) return;
+    // Cùng mức đã lưu: bỏ qua — trừ khi học sinh từng chưa được duyệt TK (mức đã lưu mà chưa có xu; giờ bấm lại để cộng)
+    if ((savedLevel.current.get(r.id) ?? null) === level && !unpaid.has(r.id)) return;
     setBusy((b) => new Set(b).add(r.id));
     let next: HomeworkReviewLevel | undefined = level;
     let total = 0;
@@ -90,6 +92,12 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
         break;
       }
       savedLevel.current.set(r.id, lv);
+      setUnpaid((u) => {
+        if (!u.has(r.id)) return u;
+        const n = new Set(u);
+        n.delete(r.id);
+        return n;
+      });
       total += res.delta;
       const w = wanted.current.get(r.id);
       next = w && w !== lv ? w : undefined;
@@ -157,7 +165,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
             <p className="w-full text-[12px] font-semibold text-sky-800">
               {savedDue ? (
                 <>Nộp {list.online ? "(làm online hoặc nộp ảnh) " : ""}trước <b>{vnText(savedDue)}</b> được <b>+{xu.submit} xu</b> (lần nộp đầu); nộp sau hạn không được xu.</>
-              ) : lesson.recent ? (
+              ) : lesson.fresh ? (
                 <>Chưa đặt hạn — bài giao trong 30 ngày nên nộp lần đầu được <b>+{xu.submit} xu</b>.</>
               ) : (
                 <>Bài cũ hơn 30 ngày, chưa đặt hạn → nộp <b>không</b> được xu. Muốn cho xu thì đặt hạn mới.</>
@@ -180,7 +188,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
               {shown.map((r) => (
                 <li key={r.id} data-testid="hc-row" data-user={r.id} data-level={r.level ?? ""} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-black text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-[11px] font-bold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}</p>
+                    <p className="truncate text-[15px] font-black text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-[11px] font-bold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}{r.approved && unpaid.has(r.id) && <span className="ml-1 text-[11px] font-bold text-amber-600">(mức này chưa được xu — bấm lại để cộng)</span>}</p>
                     <p className="text-[12px] font-semibold">
                       {r.doneAt && (
                         <span className={cn("mr-2", r.doneLate ? "text-rose-600" : "text-emerald-700")} data-testid="hc-done">

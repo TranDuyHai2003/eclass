@@ -20,9 +20,8 @@ const W = (offset: number) => getWeekCode(new Date(), offset);
 async function student(wallet: Partial<{ weekStreak: number; bestWeekStreak: number; lastStreakWeek: string | null; streakFreezes: number }> = {}, activities: number = POINTS.streak.minActivities) {
   const s = await fx.user();
   await prisma.pointWallet.create({ data: { userId: s.id, ...wallet } });
-  for (let i = 0; i < activities; i++) {
-    await prisma.pointLedger.create({ data: { userId: s.id, amount: 1, source: i % 2 ? "HOMEWORK_SUBMIT" : "TEST_SUBMIT" } });
-  }
+  // Hoạt động = lần nộp bài thật (01/12: đếm lượt nộp đề + bài nộp ảnh, không đếm dòng xu — nộp trễ 0 xu vẫn tính)
+  for (let i = 0; i < activities; i++) await fx.attempt((await fx.test()).id, s.id, 5);
   return s.id;
 }
 const run = (userId: string) => prisma.$transaction(async (tx) => updateWeekStreak(tx, await lockWallet(tx, userId)));
@@ -30,6 +29,20 @@ const streakBonus = async (userId: string) =>
   (await prisma.pointLedger.aggregate({ where: { userId, source: "STREAK" }, _sum: { amount: true } }))._sum.amount ?? 0;
 
 describe("Chuỗi tuần", () => {
+  test("rà soát 01/12: nộp trễ / bài kiểm tra 0 xu vẫn tính là hoạt động; làm lại cùng đề chỉ tính 1; bài nộp ảnh tính", async () => {
+    const u = await student({}, 0);
+    const t = await fx.test();
+    await fx.attempt(t.id, u, 5);
+    await fx.attempt(t.id, u, 6); // làm lại cùng đề
+    let w = await prisma.$transaction(async (tx) => updateWeekStreak(tx, await lockWallet(tx, u)));
+    assert.equal((await fx.wallet(u))!.weekStreak, 0, "1 đề (làm 2 lần) chưa đủ 2 hoạt động");
+    const lesson = await fx.homeworkLesson();
+    await prisma.homeworkSubmission.create({ data: { userId: u, lessonId: lesson.id, attachments: [] } });
+    w = await prisma.$transaction(async (tx) => updateWeekStreak(tx, await lockWallet(tx, u)));
+    void w;
+    assert.equal((await fx.wallet(u))!.weekStreak, 1);
+  });
+
   test("chưa đủ số bài trong tuần → chưa tính", async () => {
     const u = await student({}, POINTS.streak.minActivities - 1);
     await run(u);
@@ -37,9 +50,8 @@ describe("Chuỗi tuần", () => {
   });
 
   test("chỉ lần nộp bài mới tính là hoạt động (điểm cao, thưởng tay không tính)", async () => {
-    const u = await student({}, 0);
+    const u = await student({}, 1);
     await prisma.pointLedger.createMany({ data: [
-      { userId: u, amount: 1, source: "TEST_SUBMIT" },
       { userId: u, amount: 5, source: "MANUAL" },
       { userId: u, amount: 2, source: "TEST_SCORE" },
     ] });
@@ -49,7 +61,7 @@ describe("Chuỗi tuần", () => {
 
   test("hoạt động của tuần trước không tính cho tuần này", async () => {
     const u = await student({}, 0);
-    for (let i = 0; i < 3; i++) await prisma.pointLedger.create({ data: { userId: u, amount: 1, source: "TEST_SUBMIT", createdAt: new Date(Date.now() - 8 * 86400000) } });
+    for (let i = 0; i < 3; i++) await fx.attempt((await fx.test()).id, u, 5, new Date(Date.now() - 8 * 86400000));
     await run(u);
     assert.equal((await fx.wallet(u))!.weekStreak, 0);
   });

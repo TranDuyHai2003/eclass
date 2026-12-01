@@ -21,9 +21,36 @@ export const REVIEW_LABEL: Record<HomeworkReviewLevel, string> = { NONE: "Chưa 
 /** Hạn nộp BTVN của học sinh (theo lớp); null = chưa đặt hạn */
 export async function homeworkDueFor(tx: Tx, lessonId: string, userId: string): Promise<Date | null> {
   const u = await tx.user.findUnique({ where: { id: userId }, select: { classId: true } });
-  if (!u?.classId) return null;
-  const d = await tx.homeworkDeadline.findUnique({ where: { lessonId_classId: { lessonId, classId: u.classId } }, select: { dueDate: true } });
-  return d?.dueDate ?? null;
+  const lesson = await tx.lesson.findUnique({
+    where: { id: lessonId },
+    select: {
+      homeworkDeadlines: u?.classId ? { where: { classId: u.classId }, select: { dueDate: true } } : false,
+      test: { select: { type: true, dueDate: true, deadlines: u?.classId ? { where: { classId: u.classId }, select: { dueDate: true } } : false } },
+    },
+  });
+  return lessonDue(lesson);
+}
+
+/**
+ * Hạn nộp BTVN của một bài học với một lớp — MỘT hạn cho cả nộp ảnh lẫn làm đề online (rà soát 01/12/2026: trước đây
+ * nộp ảnh chỉ xét hạn ở trang Duyệt chữa bài, đề online xét hạn của đề → đặt hạn ở trang này mà xu tính theo trang kia).
+ * Thứ tự: hạn riêng lớp (trang Duyệt chữa bài) → hạn riêng lớp của đề BTVN → hạn chung của đề BTVN.
+ */
+export function lessonDue(
+  lesson:
+    | {
+        homeworkDeadlines?: { dueDate: Date }[] | false;
+        test?: { type: string; dueDate: Date | null; deadlines?: { dueDate: Date }[] | false } | null;
+      }
+    | null
+    | undefined,
+): Date | null {
+  if (!lesson) return null;
+  const own = lesson.homeworkDeadlines ? lesson.homeworkDeadlines[0]?.dueDate : undefined;
+  if (own) return own;
+  if (lesson.test?.type !== "HOMEWORK") return null;
+  const cls = lesson.test.deadlines ? lesson.test.deadlines[0]?.dueDate : undefined;
+  return cls ?? lesson.test.dueDate ?? null;
 }
 
 /**
