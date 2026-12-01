@@ -353,8 +353,12 @@ export async function getGlobalTestAnalytics(filters: {
     }
 
     const { startDate, endDate, courseIds, classIds, studentType, level, search, sortBy } = filters;
-    const start = startDate ? new Date(startDate) : undefined;
-    const end = endDate ? new Date(endDate) : undefined;
+    // Ngày lọc "YYYY-MM-DD" theo giờ VN: từ 00:00 ngày đầu tới hết 23:59:59 ngày cuối
+    // (rà soát 01/12: new Date("YYYY-MM-DD") = 07:00 giờ VN → mất bài nộp 0h–7h ngày đầu và sau 7h ngày cuối)
+    const vnDay = (d: string, endOfDay: boolean) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(`${d}T${endOfDay ? "23:59:59.999" : "00:00:00"}+07:00`) : new Date(d);
+    const start = startDate ? vnDay(startDate, false) : undefined;
+    const end = endDate ? vnDay(endDate, true) : undefined;
 
     let effectiveCourseIds: string[] | undefined = courseIds;
 

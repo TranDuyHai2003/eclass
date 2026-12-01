@@ -121,7 +121,7 @@ export async function GET(
             studentName: student.studentName,
             testTitle: testInfo?.title || "N/A",
             score: status.score,
-            completedAt: status.completedAt ? new Date(status.completedAt).toLocaleString('vi-VN') : "N/A"
+            completedAt: status.completedAt ? new Date(status.completedAt).toLocaleString('vi-VN', { timeZone: "Asia/Ho_Chi_Minh" }) : "N/A"
           });
         }
       });

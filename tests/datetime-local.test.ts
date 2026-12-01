@@ -22,3 +22,12 @@ test("rỗng / sai → chuỗi rỗng", () => {
   assert.equal(toLocalInput(null), "");
   assert.equal(toLocalInput("abc"), "");
 });
+
+test("nhãn hạn nộp theo ngày lịch VN: 20:00 thứ Hai, hạn 19:00 thứ Ba là 'ngày mai', không phải 'hôm nay'", async () => {
+  const { dueLabel } = await import("@/lib/due-label");
+  const now = new Date("2026-11-30T20:00:00+07:00").getTime();
+  assert.equal(dueLabel("2026-12-01T19:00:00+07:00", now).text, "ngày mai 19:00");
+  assert.equal(dueLabel("2026-11-30T23:59:00+07:00", now).text, "hôm nay 23:59");
+  assert.equal(dueLabel("2026-12-03T08:00:00+07:00", now).text, "còn 3 ngày");
+  assert.equal(dueLabel("2026-11-30T19:00:00+07:00", now).overdue, true);
+});

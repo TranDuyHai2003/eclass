@@ -132,7 +132,7 @@ export default async function TeacherTestResultsPage({ params }: { params: Promi
                       <span className="font-bold text-blue-600">{attempt.score}</span>
                     </td>
                     <td className="px-6 py-4 text-gray-500">
-                      {attempt.completedAt ? new Date(attempt.completedAt).toLocaleString() : "Đang làm..."}
+                      {attempt.completedAt ? new Date(attempt.completedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "Đang làm..."}
                     </td>
                     <td className="px-6 py-4">
                       {attempt.completedAt ? (
