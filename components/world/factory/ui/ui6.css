@@ -125,3 +125,9 @@
 @media (prefers-reduced-motion: reduce) {
   .w-coach p, .w-coach__chip > span, .w-fc .w-coach[data-lane].is-chip, .w-wm .s, .w-fc .w-fc__card > .w-fc__more.is-on svg { animation: none !important; }
 }
+
+/* chơi thử mù đợt 5: dòng mục tiêu THU đang hiện câu chẩn đoán ngắn → nhường chỗ của chip "Hướng" (chip làm câu ngắn bị cắt 56 px ở
+   844 px, còn hẹp hơn ở điện thoại dọc); chip hướng hiện lại khi hết gợi ý hoặc mở ▾ */
+.w-fc .w-fc__goal.is-min.is-hint .w-fc__facing { display: none !important; }
+/* điện thoại dọc (dòng thu dùng line-clamp, hẹp ~240 px): câu chẩn đoán ngắn được 2 dòng thay vì cắt "…" sau 4–5 chữ */
+.w-fc .w-fc__goal.is-min.is-hint .w-fc__goaltxt { -webkit-line-clamp: 2; line-clamp: 2; }

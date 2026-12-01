@@ -79,7 +79,8 @@
 .w-fc__lines li.ok { color: #8ff0c4 !important; }
 .w-fc__lines li.no { color: #ffcf8a !important; }
 .w-fc__why { font-size: 13px !important; font-weight: 600 !important; color: rgba(255, 255, 255, 0.92) !important; }
-.w-fc__why code { display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 7px; font: inherit; font-weight: 900; color: var(--fc-gold) !important; background: rgba(236, 215, 169, 0.14) !important; white-space: nowrap; }
+/* công thức dài (màn 22 bản en: "throughput = 12 ÷ cycle · cycle = 2·distance ÷ …") xuống dòng trong thẻ, không đẩy thẻ cuộn ngang — chơi thử mù đợt 5 */
+.w-fc__why code { display: inline-block; max-width: 100%; margin-top: 3px; padding: 1px 7px; border-radius: 7px; font: inherit; font-weight: 900; color: var(--fc-gold) !important; background: rgba(236, 215, 169, 0.14) !important; white-space: normal; overflow-wrap: anywhere; }
 .w-fc__quiz { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.14); }
 .w-fc__quiz p { font-size: 13px !important; }
 .w-fc__quiz .w-fc__opt { min-height: 40px; font-size: 16px; }

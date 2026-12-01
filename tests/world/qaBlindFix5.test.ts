@@ -13,6 +13,7 @@ import { barge, dock, laneRoute, place, route } from "@/lib/world/factory/layout
 import type { Command } from "@/lib/world/factory/sim";
 import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, debutOf, focusOf, pickTutorial, type TutSnap } from "@/lib/world/factory/tutorial";
 import { issueText, jamText, type WaterIssue } from "@/lib/world/factory/waterDiag";
+import { optNum } from "@/components/world/factory/ui/QuestCard";
 
 const root = path.resolve(__dirname, "../..");
 const order = ORDER.map((id) => ({ id, tools: (ALL_BY_ID[id]?.tools ?? []) as readonly string[] }));
@@ -150,6 +151,53 @@ test("Đợt 5 · màn 24: mạng chung không kẹt (vòng một chiều qua A 
   assert.ok(h.short && h.short.vi.length <= 62);
   // lời giải tham chiếu (mạng riêng / vòng riêng) không bị báo nhầm
   for (const ref of L24.refs) assert.equal(L24.hintOf!(grade24(ref.layout)), null, ref.id);
+});
+
+test("Đợt 5 · màn ra mắt công cụ: bài công cụ MỚI chạy trước bài công cụ cũ (màn 25: Cửa phóng trước Bộ chia)", () => {
+  const s = { ...snapOf("paretogate"), debut: debutOf(order, "paretogate") };
+  assert.ok(s.debut!.includes("launch"));
+  const seen = new Set(["basics", "t-machine", "t-chest", "t-ins", "t-filter", "t-cross", "t-power", "t-fast", "t-fluid", "t-logic", "t-heat", "t-water", "t-signal"]);
+  assert.equal(pickTutorial(s, seen)?.id, "t-launch", "trước: t-split (ưu tiên 10) chiếm khe suốt màn 25");
+  // không có thông tin ra mắt (test cũ / Thế giới mở): giữ thứ tự ưu tiên cũ
+  assert.equal(pickTutorial(snapOf("paretogate"), seen)?.id, "t-split");
+});
+
+test("Đợt 5 · thẻ cửa phóng: phễu rỗng lúc cửa sổ mở → nhãn 'Phễu rỗng' + lời chỉ cách (trước: 'Sẵn sàng' xanh với phễu 0/15)", () => {
+  const ui = readFileSync(path.join(root, "components/world/factory/FactoryUi.tsx"), "utf8");
+  assert.match(ui, /why === MISS\.EMPTY\s*\n?\s*\? \{ t: T\("Phễu rỗng", "Hopper empty"\), c: "s2" \}/);
+  assert.match(ui, /why === MISS\.FULL\s*\n?\s*\? \{ t: T\("Hoãn: bệ đầy", "Held: pad full"\)/);
+  assert.match(ui, /phễu rỗng: chưa có hàng vào/);
+});
+
+test("Đợt 5 · màn 27: sửa xong lỗi thì dòng mục tiêu không bung khối gợi ý chung; đóng thẻ kết quả trên điện thoại về một hàng; chữ cảm ứng không nhắc phím R", () => {
+  const ui = readFileSync(path.join(root, "components/world/factory/FactoryUi.tsx"), "utf8");
+  // chỉ mở khi gợi ý vừa bật hoặc có lời chẩn đoán MỚI (không mở khi lời chẩn đoán vừa hết)
+  assert.match(ui, /if \(hint && \(!hintWas\.current \|\| hintText\)\) setGoalOpen\(!\(compact && tool !== "view" && hintText\?\.short\)\);/);
+  assert.match(ui, /if \(phase === "build" && compact && tool !== "view"\) setGoalOpen\(false\);/);
+  const st = readFileSync(path.join(root, "components/world/factory/factoryState.ts"), "utf8");
+  assert.match(st, /const rotVi = touch \? "Chạm ô đó rồi bấm Xoay ↻" : "Xoay \(R\)";/);
+  assert.doesNotMatch(st, /hàng tắc\. Xoay \(R\) hoặc nối băng/);
+});
+
+test("Đợt 5 · bản tiếng Anh: đáp án thập phân dùng dấu chấm, '1 barge' số ít, công thức dài xuống dòng trong thẻ", () => {
+  assert.equal(optNum("1,5", "en"), "1.5");
+  assert.equal(optNum("2,5", "en"), "2.5");
+  assert.equal(optNum("1,5", "vi"), "1,5");
+  assert.equal(optNum("3,600", "en"), "3,600", "không đụng dấu phẩy hàng nghìn của tiếng Anh");
+  assert.equal(optNum("24", "en"), "24");
+  // màn 25: các nhãn đáp án bản en không còn dấu phẩy thập phân
+  const L25 = LEVEL2_BY_ID["paretogate"] as Level2;
+  for (const o of L25.predict!.options) assert.doesNotMatch(optNum(o.label, "en"), /^\d+,\d+$/);
+  // màn 22: một sà lan → "1 barge"
+  const L22 = LEVEL2_BY_ID["bargeclock"] as Level2;
+  const one = [...route([[2, 4], [4, 4]]), chest(5, 4, 0), dock(6, 4, 2, 0, 3), ...laneRoute([[7, 4], [20, 4], [20, 6]]), dock(21, 6, 0, 1), barge(8, 5)];
+  const r = runContract(L22, one);
+  assert.ok(r.g, r.err);
+  const lines = L22.judge({ g: r.g!, layout: one, scen: r.scen, mode: "main" }).lines.map((l) => l.en).join(" | ");
+  assert.match(lines, /· 1 barge ·/);
+  assert.doesNotMatch(lines, /1 barges/);
+  const css = readFileSync(path.join(root, "components/world/factory/factory.css"), "utf8");
+  assert.match(css, /\.w-fc__why code \{[^}]*white-space: normal;[^}]*overflow-wrap: anywhere;/);
 });
 
 test("Đợt 5 · bước 'Chạm bến bốc' chỉ vào bến BỐC, không vào bến dỡ quét trước", () => {

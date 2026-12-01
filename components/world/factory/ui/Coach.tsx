@@ -42,19 +42,22 @@ export function toolsOf(level: string, mode: string): string[] {
 }
 
 /** khoá công cụ mà lời giải tham chiếu của màn dùng (+ công cụ thêm của biến thể / bài Sâu) — lọc bài "công cụ mới" (tutorial.ts) */
-const focusMemo = new Map<string, string[] | undefined>();
-function levelFocus(level: string, mode: string): string[] | undefined {
+const focusMemo = new Map<string, { focus?: string[]; debut: string[] }>();
+function levelFocus(level: string, mode: string): { focus?: string[]; debut: string[] } {
   const k = `${level}|${mode}`;
-  if (focusMemo.has(k)) return focusMemo.get(k);
+  const hit = focusMemo.get(k);
+  if (hit) return hit;
   const spec = specOf(level);
-  let f: string[] | undefined;
+  const order = ORDER.map((id) => ({ id, tools: (ALL_BY_ID[id]?.tools ?? []) as readonly string[] }));
+  const debut = debutOf(order, level);
+  let focus: string[] | undefined;
   if (isLevel2(spec)) {
     const extra = mode === "variant" ? spec.variant2.mods.tools : mode === "deep" ? spec.deep.mods?.tools : undefined;
-    const order = ORDER.map((id) => ({ id, tools: (ALL_BY_ID[id]?.tools ?? []) as readonly string[] }));
-    f = focusOf(spec.refs, extra ?? [], debutOf(order, level));
+    focus = focusOf(spec.refs, extra ?? [], debut);
   }
-  focusMemo.set(k, f);
-  return f;
+  const out = { focus, debut };
+  focusMemo.set(k, out);
+  return out;
 }
 
 let dirTurns = 0;
@@ -82,7 +85,7 @@ function buildSnap(): TutSnap {
     phase: f.phase,
     tool: f.tool,
     tools: toolsOf(f.level, f.mode),
-    focus: levelFocus(f.level, f.mode),
+    ...levelFocus(f.level, f.mode),
     placed,
     cell: (x, y) => {
       const e = x >= 0 && y >= 0 && x < live.W && y < live.H ? live.grid.get(y * live.W + x) : undefined;

@@ -1346,6 +1346,10 @@ export function exitVariant() {
 export function layoutHint(): { vi: string; en: string; at: { x: number; y: number } } | null {
   const i = layoutIssue(mirrorMap(), live.grid.values());
   if (!i) return null;
+  // màn cảm ứng không có phím R (chơi thử mù đợt 5, màn 27: "Xoay (R) hoặc nối băng" trên điện thoại) → gọi tên nút trên thẻ
+  const touch = typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches;
+  const rotVi = touch ? "Chạm ô đó rồi bấm Xoay ↻" : "Xoay (R)";
+  const rotEn = touch ? "Tap it and press Rotate ↻" : "Rotate (R)";
   // không in toạ độ lưới (chơi thử D · bug 7): nói theo mốc gần nhất + tô vòng vàng nhấp nháy ở ô đó (`at`, FactoryScene)
   const lm = landmarkOf(live.grid.values(), i.x, i.y);
   const vAt = `(vòng vàng${lm.vi ? ", " + lm.vi : ""})`;
@@ -1354,8 +1358,8 @@ export function layoutHint(): { vi: string; en: string; at: { x: number; y: numb
   switch (i.k) {
     case "dead":
       return {
-        vi: `Đầu ra ${vAt} ${i.why === "edge" ? "quay ra mép bản đồ" : i.why === "cliff" ? "đâm vào vách bậc không dốc" : i.why === "refuse" ? "đâm vào mặt không nhận của công trình phía trước" : "đổ vào ô trống"} — hàng tắc. Xoay (R) hoặc nối băng ở đầu đỏ.`,
-        en: `An output ${eAt} ${i.why === "edge" ? "faces the map edge" : i.why === "cliff" ? "hits a step with no ramp" : i.why === "refuse" ? "hits a face that doesn't accept" : "faces an empty tile"} — items stop there. Rotate (R) or extend the belt (red end in the scene).`,
+        vi: `Đầu ra ${vAt} ${i.why === "edge" ? "quay ra mép bản đồ" : i.why === "cliff" ? "đâm vào vách bậc không dốc" : i.why === "refuse" ? "đâm vào mặt không nhận của công trình phía trước" : "đổ vào ô trống"} — hàng tắc. ${rotVi} hoặc nối băng ở đầu đỏ.`,
+        en: `An output ${eAt} ${i.why === "edge" ? "faces the map edge" : i.why === "cliff" ? "hits a step with no ramp" : i.why === "refuse" ? "hits a face that doesn't accept" : "faces an empty tile"} — items stop there. ${rotEn} or extend the belt (red end in the scene).`,
         at,
       };
     case "loop":

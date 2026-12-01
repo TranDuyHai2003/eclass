@@ -29,6 +29,8 @@ const MIN = 60 * TPS;
 const per = (perMin: number) => perMin * 60;
 const fmt = (v: number) => (Math.round(v * 10) / 10).toString();
 const fmtVi = (v: number) => fmt(v).replace(".", ",");
+/** "1 barge" / "2 barges" (chơi thử mù đợt 5: thẻ kết quả bản en ghi "1 barges") */
+const nBarges = (n: number) => `${n} barge${n === 1 ? "" : "s"}`;
 const L = (vi: string, en: string): L2 => ({ vi, en });
 const opt = (...ids: string[]): Choice[] => ids.map((id) => ({ id, label: id }));
 const NO_TEXT = { explain: L("", ""), star3: L("", "") };
@@ -176,7 +178,7 @@ export const L22: Level2 = {
         L(`Phút chợ nhận ít hàng nhất: ${fmtVi(r)} kiện/phút (cần ≥ 22)`, `Market got ${fmt(r)} crates/min in its worst minute (need ≥ 22)`),
         L(
           `95% số kiện đến chợ trong ${Number.isFinite(p) ? fmtVi(p) : "—"} s tính từ lúc rời mỏ (★2: ≤ ${L22_P95} s) · ${bargesOf(layout)} sà lan · vật tư C = ${g.cost}`,
-          `95 % of crates reach the market within ${Number.isFinite(p) ? fmt(p) : "—"} s of leaving the quarry (★2: ≤ ${L22_P95} s) · ${bargesOf(layout)} barges · materials C = ${g.cost}`,
+          `95 % of crates reach the market within ${Number.isFinite(p) ? fmt(p) : "—"} s of leaving the quarry (★2: ≤ ${L22_P95} s) · ${nBarges(bargesOf(layout))} · materials C = ${g.cost}`,
         ),
       ],
     };
@@ -248,7 +250,7 @@ export const L22: Level2 = {
       const p = p95Of(r.g);
       return {
         ok: v >= 35 && p <= 32 && bargesOf(layout) <= 2,
-        lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ 35) · 95% số kiện đến nơi trong ${Number.isFinite(p) ? fmtVi(p) : "—"} s (cần ≤ 32) · ${bargesOf(layout)} sà lan`, `${fmt(v)} crates/min (need ≥ 35) · 95 % within ${Number.isFinite(p) ? fmt(p) : "—"} s (need ≤ 32) · ${bargesOf(layout)} barges`)],
+        lines: [L(`${fmtVi(v)} kiện/phút (cần ≥ 35) · 95% số kiện đến nơi trong ${Number.isFinite(p) ? fmtVi(p) : "—"} s (cần ≤ 32) · ${bargesOf(layout)} sà lan`, `${fmt(v)} crates/min (need ≥ 35) · 95 % within ${Number.isFinite(p) ? fmt(p) : "—"} s (need ≤ 32) · ${nBarges(bargesOf(layout))}`)],
       };
     },
     solution: L(
@@ -325,7 +327,7 @@ function l23Few(r: number, layout: Command[]): (L2 & { short?: L2 }) | null {
   const short = L(`${fmtVi(r)} kiện/phút: cần ≥ 2 sà lan tránh được nhau.`, `${fmt(r)}/min: you need ≥ 2 barges that can pass.`);
   return { short, ...L(
     `Chợ nhận ${fmtVi(r)} kiện/phút và không có kẹt, nhưng ${bargesOf(layout)} sà lan chỉ chở được ~31 kiện/phút trên tuyến này. Cần ít nhất 2 sà lan, và phải cho chúng tránh nhau: luồng một chiều khép vòng, đèn khối ở hai miệng eo, hoặc mỗi sà lan một tuyến riêng.`,
-    `The market gets ${fmt(r)} crates/min with no jam, but ${bargesOf(layout)} barge(s) carry only ~31/min on this route. You need at least 2 barges — and a way for them to pass: a closed one-way loop, block signals at both mouths of the strait, or one private route per barge.`,
+    `The market gets ${fmt(r)} crates/min with no jam, but ${nBarges(bargesOf(layout))} carry only ~31/min on this route. You need at least 2 barges — and a way for them to pass: a closed one-way loop, block signals at both mouths of the strait, or one private route per barge.`,
   ) };
 }
 export const L23: Level2 = {
@@ -382,7 +384,7 @@ export const L23: Level2 = {
         L(`Phút chợ nhận ít hàng nhất: ${fmtVi(r)} kiện/phút (cần ≥ ${L23_PASS})`, `Market got ${fmt(r)} crates/min in its worst minute (need ≥ ${L23_PASS})`),
         L(
           `${bargesOf(layout)} sà lan · ${K.countLayout(layout, KIND.SIGNAL)} đèn · vật tư C = ${g.cost} (★2: ≥ ${L23_OPT_RATE}/phút với C ≤ ${L23_OPT_COST})`,
-          `${bargesOf(layout)} barges · ${K.countLayout(layout, KIND.SIGNAL)} signals · materials C = ${g.cost} (★2: ≥ ${L23_OPT_RATE}/min with C ≤ ${L23_OPT_COST})`,
+          `${nBarges(bargesOf(layout))} · ${K.countLayout(layout, KIND.SIGNAL)} signals · materials C = ${g.cost} (★2: ≥ ${L23_OPT_RATE}/min with C ≤ ${L23_OPT_COST})`,
         ),
       ],
     };
@@ -649,10 +651,10 @@ export const L24: Level2 = {
       pass: r >= L24_PASS,
       opt: r >= L24_OPT,
       lines: [
-        L(`Chợ nhận ${fmtVi(r)} kiện/phút (cần ≥ ${L24_PASS}) · ${n} sà lan`, `Market ${fmt(r)} crates/min (need ≥ ${L24_PASS}) · ${n} barges`),
+        L(`Chợ nhận ${fmtVi(r)} kiện/phút (cần ≥ ${L24_PASS}) · ${n} sà lan`, `Market ${fmt(r)} crates/min (need ≥ ${L24_PASS}) · ${nBarges(n)}`),
         L(
           `Với ${n} sà lan, LP tính mức tối đa là ${fmtVi(b.value)} (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}) · đạt ${Math.round(pct)}% · vật tư C = ${g.cost}`,
-          `LP ceiling with ${n} barges: ${fmt(b.value)} (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}) → ${Math.round(pct)} % reached · materials C = ${g.cost}`,
+          `LP ceiling with ${nBarges(n)}: ${fmt(b.value)} (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}) → ${Math.round(pct)} % reached · materials C = ${g.cost}`,
         ),
       ],
     };
@@ -673,7 +675,7 @@ export const L24: Level2 = {
       );
     return L(
       `${fmtVi(r)} kiện/phút với ${n} sà lan, đạt ${Math.round((100 * r) / Math.max(1, b.value))}% mức tối đa theo LP (${fmtVi(b.value)}). LP cho phép tính "phần lẻ của sà lan" (nA = ${fmtVi(b.nA)}, nB = ${fmtVi(b.nB)}). Thực tế phải làm tròn vì sà lan tính theo chiếc. Theo giá bóng, thêm 1 sà lan sẽ giao thêm ${fmtVi(b.price)} kiện/phút.`,
-      `${fmt(r)} crates/min with ${n} barges — ${Math.round((100 * r) / Math.max(1, b.value))} % of the LP ceiling (${fmt(b.value)}). The LP may use "fractional barges" (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}); real barges come whole, so you round. The shadow price says what one more barge is worth: ${fmt(b.price)} crates/min.`,
+      `${fmt(r)} crates/min with ${nBarges(n)} — ${Math.round((100 * r) / Math.max(1, b.value))} % of the LP ceiling (${fmt(b.value)}). The LP may use "fractional barges" (nA = ${fmt(b.nA)}, nB = ${fmt(b.nB)}); real barges come whole, so you round. The shadow price says what one more barge is worth: ${fmt(b.price)} crates/min.`,
     );
   },
   formula: "max xA + xB · xA ≤ 36, xB ≤ 24, xA ≤ rA·nA, xB ≤ rB·nB, nA + nB ≤ n",

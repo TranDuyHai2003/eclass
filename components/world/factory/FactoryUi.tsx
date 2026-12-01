@@ -120,7 +120,7 @@ import { closeTerm, openTerm, toggleTerm, useTermTab } from "./ui/termStore";
 import { Coach, TutorialList } from "./ui/Coach";
 import { useCoach } from "./ui/coachStore";
 import { WorldMarks } from "./ui/WorldMarks";
-import { QuestCard } from "./ui/QuestCard";
+import { QuestCard, optNum } from "./ui/QuestCard";
 import { DeepCard, DeepChip, useDeepUi } from "./ui/DeepCard";
 import { LevelMap } from "./ui/LevelMap";
 import { CountUp, PopStars, useCine } from "./ui/juice";
@@ -365,9 +365,20 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     if (compact && tool !== "view") setGoalOpen(false);
   }, [compact, tool]);
+  // gợi ý MỚI (vừa bật / đổi sang lời chẩn đoán khác) → mở. Chơi thử mù đợt 5: (1) lời chẩn đoán vừa HẾT vì người chơi sửa xong → không
+  // bung khối gợi ý chung 5–6 dòng che nửa cảnh (màn 27); (2) điện thoại đang cầm công cụ xây + lời chẩn đoán có câu ngắn → giữ một hàng
+  // (câu ngắn đã nói ý chính, ▾ mở đủ lời)
+  const hintWas = useRef(false);
   useEffect(() => {
-    if (hint) setGoalOpen(true);
+    if (hint && (!hintWas.current || hintText)) setGoalOpen(!(compact && tool !== "view" && hintText?.short));
+    hintWas.current = hint;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ phản ứng khi gợi ý đổi, không khi đổi công cụ
   }, [hint, hintText]);
+  // đóng thẻ kết quả về lại xây (điện thoại, đang cầm công cụ): dòng mục tiêu về một hàng như lúc trước khi chấm
+  useEffect(() => {
+    if (phase === "build" && compact && tool !== "view") setGoalOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ khi đổi pha
+  }, [phase]);
   const term = useTermTab();
   const narrow = useNarrow();
   const bp = useFactory((s) => s.bp);
@@ -592,7 +603,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                   onClick={() => useFactory.setState({ predictOpen: true })}
                   title={bench ? T("Đã chạy bàn thử, khoá dự đoán", "Bench already run — prediction locked") : T("Đổi dự đoán", "Change prediction")}
                 >
-                  {T("Dự đoán", "You guessed")}: <b>{answered.label}</b>
+                  {T("Dự đoán", "You guessed")}: <b>{optNum(answered.label, lang)}</b>
                 </button>
               )}
               {variantRs1 && (
@@ -1602,9 +1613,9 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
                 {predict
                   ? predict === ans
                     ? j.pass
-                      ? T(`Dự đoán ${ans} — đúng`, `Prediction ${ans} — right`)
-                      : T(`Dự đoán ${ans} đúng với bàn thử, nhưng bố cục chưa đạt nên số đo khác.`, `Prediction ${ans} matches the bench — but your layout hasn't passed, so it measures differently`)
-                    : T(`Dự đoán ${predict}, bàn thử đo ${ans}`, `You guessed ${predict}; the bench measures ${ans}`)
+                      ? T(`Dự đoán ${ans} — đúng`, `Prediction ${optNum(ans, "en")} — right`)
+                      : T(`Dự đoán ${ans} đúng với bàn thử, nhưng bố cục chưa đạt nên số đo khác.`, `Prediction ${optNum(ans, "en")} matches the bench — but your layout hasn't passed, so it measures differently`)
+                    : T(`Dự đoán ${predict}, bàn thử đo ${ans}`, `You guessed ${optNum(predict ?? "", "en")}; the bench measures ${optNum(ans, "en")}`)
                   : T(`Chưa dự đoán (bàn thử: ${ans})`, `No prediction (bench: ${ans})`)}
               </li>
             )}
@@ -2172,7 +2183,14 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
           ? { t: T("Hoãn: bão", "Held: storm"), c: "s2" }
           : recent && why === MISS.COLLIDE
             ? { t: T("Hoãn: tranh sàn", "Held: clash"), c: "s2" }
-            : { t: T("Sẵn sàng", "Ready"), c: "s1" };
+            : recent && why === MISS.FULL
+              ? { t: T("Hoãn: bệ đầy", "Held: pad full"), c: "s2" }
+              : // chơi thử mù đợt 5, màn 26: cửa lớn đặt cạnh mỏ nhưng mỏ không xuất vào phễu — thẻ vẫn "Sẵn sàng" xanh với "phễu 0/15"
+                recent && why === MISS.EMPTY
+                ? { t: T("Phễu rỗng", "Hopper empty"), c: "s2" }
+                : { t: T("Sẵn sàng", "Ready"), c: "s1" };
+      if (aimed && recent && why === MISS.EMPTY)
+        detail += T(" · ⚠ Cửa sổ mở mà phễu rỗng: chưa có hàng vào. Nối băng vào phía sau hoặc hai bên cửa.", " · ⚠ The window opened with an empty hopper: nothing feeds it. Run a belt into its back or sides.");
       if (r5) {
         for (let i = 0; i < r5.per.length; i += 5)
           if (r5.per[i] === id && (r5.per[i + 2] || r5.per[i + 3])) detail += T(` · đã hoãn: ${r5.per[i + 2]} vì tranh sàn, ${r5.per[i + 3]} vì bão`, ` · held: ${r5.per[i + 2]} clash, ${r5.per[i + 3]} storm`);

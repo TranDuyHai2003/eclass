@@ -18,6 +18,14 @@ type Lang = "vi" | "en";
 
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/**
+ * nhãn đáp án số thập phân viết theo tiếng Việt ("1,5") → bản tiếng Anh dùng dấu chấm ("1.5") — chơi thử mù đợt 5, màn 25 bản en hiện
+ * "1,5 / 2,5". Chỉ đổi nhãn CẢ chuỗi là một số có 1–2 chữ số thập phân (không đụng "3,600" kiểu nghìn của tiếng Anh); id giữ nguyên.
+ */
+export function optNum(label: string, lang: Lang): string {
+  return lang === "en" ? label.replace(/^(\d+),(\d{1,2})$/, "$1.$2") : label;
+}
+
 export function QuestCard({ title, q, lang, cur, levelNo, onPick, onLater, T }: { title: string; q: Question; lang: Lang; cur?: string | null; levelNo?: number; onPick: (id: string) => void; onLater?: () => void; T: Tx }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [full, setFull] = useState(false);
@@ -100,7 +108,7 @@ export function QuestCard({ title, q, lang, cur, levelNo, onPick, onLater, T }: 
             <i className="w-qc__key" aria-hidden>
               {"ABCDEF"[i]}
             </i>
-            <b className="w-qc__val">{o.label}</b>
+            <b className="w-qc__val">{optNum(o.label, lang)}</b>
             {cur === o.id && !picked && <em className="w-qc__curmark">{T("đang chọn", "current")}</em>}
             {picked === o.id && <span className="w-qc__burst" aria-hidden />}
           </button>

@@ -309,8 +309,80 @@ Nhà máy bản en 844×390 đủ 55 trạng thái: 0 / 0.
 **Còn mở / chưa kiểm (đợt 4):**
 - Ô nước sát bờ cao dễ chạm lệch một hàng trên điện thoại (thị sai giữa mặt đất và mặt biển). Đã có báo ngay khi đặt bến lệch + chẩn đoán, chưa sửa cách chọn ô.
 - Gợi ý (vòng vàng) có thể nằm dưới thẻ mục tiêu mở rộng ở điện thoại ngang; máy quay không tự đưa vòng vào khung.
-- Chưa chơi tay màn 22 / 24 trên trình duyệt (chỉ test lõi + script dò). Bản en chưa chơi tay. Điện thoại thật, âm thanh chưa kiểm.
+- Chưa chơi tay màn 22 / 24 trên trình duyệt (chỉ test lõi + script dò). Bản en chưa chơi tay. Điện thoại thật, âm thanh chưa kiểm. *(Đợt 5: đã chơi.)*
 - Không asset mới, không đổi luật lõi / fixture vàng.
+
+## Đợt 5 — màn 22, 24–27 bằng chạm, bản tiếng Anh trên máy tính (1/12/2026)
+
+**Cách chơi:**
+- Điện thoại ngang 844×390: chạm giả lập CDP (mobile, DPR 2, tai thỏ 47 px), chỉ theo ảnh chụp. JS trong trang chỉ để đo (vị trí nút trong bánh xe, nội dung dòng mục tiêu).
+- Máy tính 1366×768 bản tiếng Anh: chỉ chuột / phím.
+- Thiết lập ngoài lúc chơi: ghi 1 sao màn 1–21 (và 23, 24 khi cần mở màn sau) + đánh dấu "đã xem" các bài hướng dẫn của màn 1–21, như người chơi thật đã đi qua. Bản en: xoá tiến độ để chơi màn 1 từ đầu, rồi ghi sao như trên.
+- Lưu ý công cụ: sửa mã khi trang đang mở → HMR của Next nạp lại store nhà máy về trạng thái đầu (màn 1, 0 sao) — không phải lỗi game; sau mỗi lần sửa đều tải lại trang.
+
+**Kết quả:**
+
+| Màn | Khổ | Sao | Ghi chú |
+|---|---|---|---|
+| 22 Chờ Đầy Hay Chạy Đúng Giờ? | điện thoại | **★★** (P95 24 s, C 37) | 1 sà lan, rời bến sau 3 s |
+| 23 | điện thoại | — | chỉ kiểm hai lỗi đã biết (thẻ hướng dẫn, câu ngắn) |
+| 24 Đội Sà Lan Ba Đảo | điện thoại | chưa đạt (24/phút) | tuyến B đứt một ô trước bến dỡ chung — thẻ kết quả chỉ lặp gợi ý chung (F36) |
+| 25 Rẻ Hay Nhiều? | điện thoại | **★★** (60/phút, C 33) | 1 cửa thường |
+| 26 Hai Nhịp Phóng | điện thoại | **★★** (150/phút, C 58) | một bệ đón chung, cửa lớn lệch pha +1 s, 0 lần tranh |
+| 27 Bão Từ Không Báo Trước | điện thoại | **★** (công khai 90, phút tệ nhất 28) | 1 cửa lớn Nam; lần đầu 0/phút vì băng hụt cảng 2 ô |
+| 1 The First Crate (en) | 1366 | **★★★** | hướng dẫn 5 bước bằng chuột + phím R |
+| 22 (en) | 1366 | **★★** | |
+| 25 (en) | 1366 | **★★** | |
+
+**Bảng lỗi:**
+
+| # | Màn | Thấy gì | Mức | Đã sửa / chưa |
+|---|---|---|---|---|
+| F32 | 23 (điện thoại ngang) | Lời chẩn đoán dài ở dòng mục tiêu thu một hàng bị cắt "…" (`f4-m-40`) | khó chịu | **Đã sửa.** Lời chẩn đoán đường thuỷ có câu NGẮN (`short`, ≤ 62 ký tự): dòng thu hiện câu ngắn, ▾ / thẻ kết quả hiện đủ lời. Dòng thu đang có gợi ý thì nhường chỗ của chip "Hướng"; điện thoại dọc cho câu ngắn 2 dòng. Ảnh `f5-m-07`, `f5-audit2-*-hint-short` |
+| F33 | 23, 25 | Thẻ "Chọn Bộ chia mới ở thanh dưới" ở màn sà lan (23) và chiếm khe suốt màn ra mắt cửa phóng (25) — bài Cửa phóng tới màn 26 mới hiện | khó chịu | **Đã sửa.** `focusOf` (bài công cụ chỉ tự mở khi ≥ một nửa lời giải tham chiếu dùng công cụ đó, đếm theo bài) + `debutOf` (màn ra mắt luôn giới thiệu) + bài của công cụ ra mắt chạy trước. Còn lại chỉ mở khi người chơi tự cầm. Ảnh `f5-m-05` (23: "Đèn khối mới"), `f5-m-11` (25, trước khi sửa thứ tự) |
+| F34 | 22 | Bước "Chạm bến bốc…" — mũi tên và vòng sáng chỉ vào bến DỠ cạnh chợ; bến bốc thật nằm dưới thẻ | khó chịu | **Đã sửa.** Đích chỉ bến có p0 = 0 |
+| F35 | 23 | Chấm bố cục trống: "…nhưng 0 sà lan chỉ chở được ~31 kiện/phút" (`f5-m-06`) | nhỏ | **Đã sửa:** "Chưa có sà lan…" |
+| F36 | 24 | Tuyến A chạy, tuyến B dừng một ô trước bến dỡ chung → 24/phút; thẻ kết quả và tab "Vì sao" chỉ lặp gợi ý chung "làm mạng luồng riêng" (`f5-m-08`, `-09`). `waterIssue` chỉ báo khi KHÔNG tuyến nào chạy | **chặn** | **Đã sửa.** `waterPartial` (levels4): bến bốc không tới được bến dỡ nào / sà lan không tới được bến bốc nào → lời của waterDiag + vòng vàng đúng bến (màn 22–24) |
+| F37 | 24 | Hai tuyến chạm nhau (chung bến dỡ) thành một mạng → điều độ dồn về mỏ B; không lời nào nói vì sao | khó chịu | **Đã sửa.** `l24Herd`: "Hai tuyến của bạn chạm nhau ở bến dỡ chung (vòng vàng)… Chợ chỉ giáp nước một mặt: đặt kho đệm ở ô bờ ngay trên / dưới chợ…" |
+| F38 | 26 | Cửa lớn đặt cạnh mỏ nhưng mỏ xuất xuống ô trống → phễu 0/15, thẻ vẫn "Sẵn sàng" xanh (`f5-m-14`) | khó chịu | **Đã sửa.** Nhãn "Phễu rỗng" + "⚠ Cửa sổ mở mà phễu rỗng: chưa có hàng vào…"; thêm "Hoãn: bệ đầy" |
+| F39 | 27 (điện thoại) | Lời chẩn đoán "Xoay (R) hoặc nối băng…" trên màn cảm ứng (`f5-m-17`) | nhỏ | **Đã sửa:** "Chạm ô đó rồi bấm Xoay ↻" |
+| F40 | 27 | Sửa xong lỗi → dòng mục tiêu tự bung khối gợi ý chung 5–6 dòng che nửa cảnh; đóng thẻ kết quả vẫn mở (`f5-m-18`, `f5-m-20`) | khó chịu | **Đã sửa.** Chỉ mở khi có gợi ý / chẩn đoán MỚI; điện thoại đang cầm công cụ + có câu ngắn thì giữ một hàng; về pha xây thì thu lại |
+| F41 | 25 (en) | Đáp án "1,5" / "2,5" (dấu phẩy thập phân tiếng Việt) (`f5-d-04`) | khó chịu | **Đã sửa:** `optNum` → "1.5", "Prediction 1.5 — right" (`f5-d-06`) |
+| F42 | 22 (en) | "· 1 barges ·" | nhỏ | **Đã sửa:** "1 barge" |
+| F43 | 22 (en, 1366) | Công thức dài trong thẻ kết quả nowrap → thẻ cuộn ngang, công thức bị cắt (`f5-d-03`) | khó chịu | **Đã sửa:** công thức xuống dòng trong thẻ (`f5-d-06`) |
+| F44 | 25 (en) | "Pick the Launch; place it…" | nhỏ | **Đã sửa:** "Pick Launch on the bar below; …" |
+
+**Ghi lại, chưa sửa (lớn / cần bàn):**
+- Điện thoại: chọn công cụ là máy quay tự phóng to (F21: giữ ô ≥ 32 px) — khung người chơi vừa chụm / kéo bị mất; chỉ "Toàn cảnh" giữ khung. Khựng nhiều lần ở 22, 24.
+- Thẻ hướng dẫn ở khe trái (điện thoại ngang) có lúc không tự thu thành chip, che bến bốc ở mép trái (22); chữ thẻ rút 2 dòng cắt "…" ("Sà lan tự ch…", "mỗi lầ…").
+- Nhãn trong cảnh "Bến A · đang chờ món đầu…" nằm đè đầu luồng / ô cần chạm (22, 24).
+- Đặt cửa phóng / công trình có hướng trên điện thoại: không xoay trước khi đặt được, phải đặt rồi chạm → Xoay.
+- Màn 24: chợ chỉ giáp nước một mặt nên hai tuyến riêng cần kho đệm ở bờ — giờ chỉ biết qua lời chẩn đoán, cảnh không gợi ý.
+- Máy tính: chữ hướng dẫn vẫn nói "Chạm" / "Tap" khi dùng chuột. Thẻ băng màn 1 (en): "Backed up: the tile ahead is full or refuses (filtered dock…)" khi thật ra cuối đoạn băng đổ vào ô trống.
+- Tên gọi lệch: thẻ mỏ ghi "Kho hàng"; cảng ghi "Bến A" trong nhãn / lời chẩn đoán, đề gọi "cảng / Meridian Port". "seed kín" (27) là thuật ngữ khó với học sinh.
+- Chưa thấy cảnh bão từ khi chơi (tuyến Nam không qua bão); chưa chơi ★2 / ★3 của 24, 27.
+
+**Test hồi quy** `tests/world/qaBlindFix5.test.ts` (12 test): lọc bài công cụ (23, 24, 25, màn ra mắt, màn lớp 1), thứ tự bài ra mắt, câu ngắn của mọi lời chẩn đoán (≤ 62 ký tự), dòng mục tiêu, bố cục trống màn 23, bến bốc đúng, màn 24 tuyến đứt một phần + mạng chung (9 lời giải tham chiếu không bị báo nhầm), nhãn "Phễu rỗng", dòng mục tiêu không bung lại / chữ cảm ứng, bản en (dấu thập phân, "1 barge", công thức xuống dòng).
+
+**Script dò** `ui-overflow-audit` (64 trạng thái mỗi khổ × vi + en; thêm trạng thái `hint-short`: dòng mục tiêu thu một hàng phải hiện trọn câu ngắn ở điện thoại ngang; bước reset xoá gợi ý cũ):
+
+| Khổ | vi (tràn / chồng) | en (tràn / chồng) |
+|---|---|---|
+| 844 × 390 | 0 / 0 | 0 / 0 |
+| 667 × 375 | 0 / 0 | 0 / 0 |
+| 390 × 844 | 0 / 0 | 0 / 0 |
+| 1366 × 768 | 0 / 0 | 0 / 0 |
+| 1920 × 1080 | 0 / 0 | 0 / 0 |
+
+- Lần chạy 844 đầu tiên bắt được đúng lỗi của đợt này: `hint-short` câu ngắn bị chip "Hướng" đẩy cắt 56 px (vi) / 80 px (en) → dòng thu có gợi ý nhường chỗ chip hướng; chạy lại `hint-short` ở 844 và 390: 0 / 0.
+- Điện thoại dọc: câu ngắn được 2 dòng (dòng mục tiêu chỉ ~240 px), câu dài nhất vẫn rút "…" ở cuối (tính là "có chủ ý").
+- Ảnh: `shots/f5-audit-*` (res8, l23, l25, hint-short), `f5-audit2-*-844x390-hint-short`.
+
+**Kiểm:** tsc 0; eslint sạch các file sửa; `tests/world/{factory*, qaBlind*}` 425 / 425; `gen-realtime` sinh lại, `--check` khớp (levels4 đổi chữ / chẩn đoán).
+
+**Phạm vi đã đụng:** `components/world/factory/**`, `lib/world/factory/{tutorial, waterDiag}.ts` (waterDiag chỉ thêm câu ngắn), chuỗi + chẩn đoán hiển thị trong `levels4.ts` (`waterPartial`, `l24Herd`, câu "chưa có sà lan", "1 barge"), kiểu `HintL2` trong `levels2.ts` (thêm trường tuỳ chọn `short`), `scripts/ui-overflow-audit.mjs`. Không đổi luật lõi, số đo, fixture vàng; không asset mới.
+
+**Chưa kiểm:** điện thoại thật, âm thanh, tay cầm; ★2 / ★3 / bài Sâu của 23, 24, 27; cảnh bão từ lúc chơi.
 
 ## Chạy tốt
 

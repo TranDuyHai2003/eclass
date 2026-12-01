@@ -61,6 +61,11 @@ export interface TutSnap {
    * lời giải nào cần, vậy mà thẻ "Chọn Bộ chia mới ở thanh dưới" chiếm khe trái suốt lúc người chơi đang dựng luồng.
    */
   focus?: readonly string[];
+  /**
+   * mã công cụ RA MẮT ở màn này (`debutOf`) — bài của chúng chạy TRƯỚC bài công cụ cũ (chơi thử mù đợt 5, màn 25: thẻ "Chọn Bộ chia mới"
+   * chiếm khe suốt màn ra mắt cửa phóng, bài Cửa phóng tới màn 26 mới hiện)
+   */
+  debut?: readonly string[];
 }
 
 export interface TutStep {
@@ -402,7 +407,7 @@ export const TUTORIALS: readonly Tutorial[] = [
     L("Cửa phóng và bệ đón", "Launchers and catch pads"),
     ["launch", "launchBig", "catch"],
     ["launch", "launchBig", "catch"],
-    L(`Chọn cửa phóng, đặt ở mép vực, mũi tên chỉ sang bờ kia. Chạm lại ô đó để có ${N("catch").vi}.`, `Pick the ${N("launch").en}; place it at the cliff edge facing across. Tap the slot again for the ${N("catch").en}.`),
+    L(`Chọn cửa phóng, đặt ở mép vực, mũi tên chỉ sang bờ kia. Chạm lại ô đó để có ${N("catch").vi}.`, `Pick ${N("launch").en} on the bar below; place it at the cliff edge facing across. Tap the slot again for the ${N("catch").en}.`),
     L("Đặt bệ đón cùng hàng, trong tầm bay. Cửa chỉ phóng khi cửa sổ mở, mỗi lần một khoang.", "Put a catch pad in line and in range. A gate fires only when its window opens, one capsule each time."),
     {
       id: "phase",
@@ -536,6 +541,8 @@ export function tutRest(kind: "done" | "skip", now: number, level: string, prev:
 
 /** hướng dẫn nên chạy bây giờ: chưa xem, đủ điều kiện, ưu tiên nhỏ nhất — tôn trọng nhịp nghỉ `pace` (nếu có `now`) */
 export function pickTutorial(s: TutSnap, seen: ReadonlySet<string>, off = false, pace: TutPace = NO_PACE, now?: number): Tutorial | null {
+  // bài của công cụ RA MẮT ở màn này đứng trước (−1000), rồi mới theo ưu tiên
+  const rank = (t: Tutorial) => t.prio - (s.debut && t.group?.some((g) => s.debut!.includes(g)) ? 1000 : 0);
   if (off) return null;
   if (now !== undefined && now < pace.until) return null;
   const calm = pace.calm !== null && pace.calm === s.level;
@@ -544,7 +551,7 @@ export function pickTutorial(s: TutSnap, seen: ReadonlySet<string>, off = false,
     if (seen.has(t.id) || !t.when(s)) continue;
     // đang nghỉ sau Bỏ qua: chỉ bài của công cụ người chơi đang cầm
     if (calm && !t.group?.includes(s.tool)) continue;
-    if (!best || t.prio < best.prio) best = t;
+    if (!best || rank(t) < rank(best)) best = t;
   }
   return best;
 }
