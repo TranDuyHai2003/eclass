@@ -11,7 +11,7 @@ import { create } from "zustand";
 import { AlertTriangle, GraduationCap, Info, Sparkles } from "lucide-react";
 import { sfx } from "@/lib/world/sfx";
 import { safeInsets } from "./anchor";
-import { laneActive, laneAdd, laneBox, laneDrop, laneHintIds, laneQueue, laneTabsPlan, type LaneId, type LaneWant } from "./laneLogic";
+import { laneActive, laneAdd, laneBox, laneDrop, laneHintIds, laneHintOn, laneQueue, laneTabsFit, laneTabsPlan, type LaneId, type LaneWant } from "./laneLogic";
 
 export const LANE_MQ = "(max-height: 500px)";
 export const TALL_MQ = "(orientation: portrait) and (max-width: 640px)";
@@ -98,10 +98,13 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
       const n = laneQueue(st.want, st.pin).length;
       // bề ngang tab khi có nhãn: đệm 13 + biểu tượng 18 + khe 7 + chữ (đo scrollWidth của nhãn đang thu) + đệm 13 ≈ 52 + chữ
       const full = [...el.querySelectorAll<HTMLElement>(".w-lane__tab")].slice(0, n).map((t) => 52 + (t.querySelector<HTMLElement>(".w-lane__tl")?.scrollWidth ?? 0));
-      let plan = n && full.length === n ? laneTabsPlan(full, left, hotbar, st.hint) : null;
-      // hàng cuối của khe hẹp hơn tổng nhãn → chỉ biểu tượng
-      if (plan && box && plan.at === "lane" && full.reduce((a, w) => a + w, 0) + 6 * (n - 1) > box.width) plan = { ...plan, label: false };
-      const key = box ? `${box.top}|${box.height}|${box.width}|${n}|${plan ? `${plan.at},${plan.label},${plan.x},${plan.y}` : "-"}` : "x";
+      // thẻ công trình đang hiện → không gợi ý nhãn ở hàng cuối khe (thẻ không bị thu thấp, nút "Thước băng" không khuất)
+      const plan = n && full.length === n ? laneTabsPlan(full, left, hotbar, laneHintOn(st.hint, laneActive(st.want, st.pin))) : null;
+      // nhãn ngang không vừa (hàng cuối khe / cạnh hotbar) → thử nhãn dưới biểu tượng, không vừa nữa mới chỉ biểu tượng
+      let lt: "label" | "stack" | "icon" = plan?.label ? "label" : "icon";
+      if (plan && box && plan.at === "lane") lt = laneTabsFit(full, box.width);
+      else if (plan && hotbar && plan.at === "row" && !plan.label) lt = laneTabsFit(full, hotbar.left - 8 - left) === "stack" ? "stack" : "icon";
+      const key = box ? `${box.top}|${box.height}|${box.width}|${n}|${plan ? `${plan.at},${lt},${plan.x},${plan.y}` : "-"}` : "x";
       if (key === last) return;
       last = key;
       if (box) {
@@ -114,7 +117,7 @@ export function useLaneHost(root: React.RefObject<HTMLDivElement | null>) {
       }
       if (plan && box) {
         el.dataset.lq = plan.at;
-        el.dataset.lt = plan.label ? "label" : "icon";
+        el.dataset.lt = lt;
       } else {
         delete el.dataset.lq;
         delete el.dataset.lt;
@@ -192,8 +195,10 @@ export function LaneTabs({ lang }: { lang: "vi" | "en" }) {
   const q = useLane((s) => laneQueue(s.want, s.pin).join(" "));
   const ids = useMemo(() => (q ? q.split(" ") : []) as LaneId[], [q]);
   const timer = useRef(0);
+  const active = useLane((s) => laneActive(s.want, s.pin));
   useEffect(() => {
-    if (!lane || !ids.length) return;
+    // thẻ công trình đang hiện: hoãn gợi ý (không đánh dấu đã gặp) — laneHintOn
+    if (!lane || !ids.length || active === "info") return;
     const fresh = laneHintIds(ids, readSeen());
     if (!fresh.length) return;
     useLane.setState({ hint: true });
@@ -202,7 +207,7 @@ export function LaneTabs({ lang }: { lang: "vi" | "en" }) {
       addSeen(fresh);
       useLane.setState({ hint: false });
     }, HINT_MS);
-  }, [lane, ids]);
+  }, [lane, ids, active]);
   useEffect(
     () => () => {
       window.clearTimeout(timer.current);

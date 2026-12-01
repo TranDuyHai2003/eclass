@@ -359,6 +359,18 @@ function auditInPage(rootSel, opt) {
     }
   }
   for (const [, r] of pairs) push(`${name(r.a).slice(0, 48)}  ⟂  ${name(r.b).slice(0, 48)}`, "overlap", { by: r.by });
+  // (chơi thử mù đợt 3) hai NÚT trong CÙNG một lớp đè nhau — vd. ✕ của thẻ kết quả nằm trên tab "Tiếp" khi hàng tab tràn sang phải.
+  // Phép so lớp-với-lớp ở trên bỏ qua trường hợp này (cùng lớp).
+  const ctls = painted.filter((p) => !p.scene && p.el.matches("button, [role=button], [role=tab], a[href]"));
+  for (let i = 0; i < ctls.length; i++)
+    for (let j = i + 1; j < ctls.length; j++) {
+      const a = ctls[i];
+      const b = ctls[j];
+      if (a.w !== b.w || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+      const iw = Math.min(a.v.R, b.v.R) - Math.max(a.v.L, b.v.L);
+      const ih = Math.min(a.v.B, b.v.B) - Math.max(a.v.T, b.v.T);
+      if (iw >= 4 && ih >= 4) push(`${name(a.el).slice(0, 48)}  ⟂  ${name(b.el).slice(0, 48)}`, "overlap", { by: Math.round(Math.min(iw, ih)) });
+    }
   // gộp trùng (spill có thể báo nhiều lần cho cùng hộp)
   const key = (x) => x.kind + "|" + x.el;
   const m = new Map();

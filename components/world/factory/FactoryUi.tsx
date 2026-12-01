@@ -12,7 +12,7 @@ import {
   ArrowRight,
   ChartBar,
   ChevronDown,
-  ChevronLeft,
+  LogOut,
   ClipboardList,
   Eraser,
   Eye,
@@ -132,6 +132,7 @@ import "./ui/ui3.css";
 import "./ui/ui4.css";
 import "./ui/ui5.css";
 import "./ui/ui6.css";
+import "./ui/ui7.css";
 import { LaneTabs, useLaneHost, useLaneSlot } from "./ui/Lane";
 
 type Tx = (vi: string, en: string) => string;
@@ -542,13 +543,16 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       <div className="w-fc__top" data-padnav data-label-avoid>
         <div className="w-fc__row">
           <button type="button" className="w-fc__icon w-fc__glass" onClick={onExit} aria-label={T("Về Quảng trường", "Back to the plaza")} title={T("Về Quảng trường", "Back to the plaza")}>
-            <ChevronLeft size={20} />
+            {/* biểu tượng CỬA RA, không phải "‹" — đứng cạnh thẻ màn, "‹" bị hiểu là "về chọn màn" rồi rời nhà máy luôn (chơi thử mù đợt 3) */}
+            <LogOut size={19} style={{ transform: "scaleX(-1)" }} />
           </button>
           <button type="button" className="w-fc__lvl w-fc__glass" onClick={() => (picker && !pickerOut ? closePicker() : openPicker())} aria-expanded={picker} title={T("Chọn màn", "Choose a level")}>
             <b className="w-fc__lvlno">{spec?.n ? String(spec.n).padStart(2, "0") : "∞"}</b>
             <span className="n">{spec ? spec.name[lang] : T("Thử tải", "Stress test")}</span>
             {mode !== "main" && <span className={`w-fc__mode m-${mode}`}>{mode === "deep" ? T("sâu", "deep") : T("biến thể", "variant")}</span>}
             {!!spec?.n && !narrow && <Stars n={myStars} />}
+            {/* dấu mở bảng chọn màn — trước thẻ màn trông như nhãn tĩnh, người chơi không biết chạm vào để đổi màn */}
+            <ChevronDown className="w-fc__lvlcaret" size={14} aria-hidden />
           </button>
         </div>
         {/* điện thoại dọc: thanh thế giới mở dưới thẻ màn (trên phải đã có nút hệ thống của thế giới) — CSS chọn chỗ hiện */}

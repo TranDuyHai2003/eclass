@@ -236,7 +236,9 @@ export const TUTORIALS: readonly Tutorial[] = [
       id: "turn",
       text: L("Bấm Xoay (R) để đổi hướng lấy → thả.", "Press Rotate (R) to turn the pick → drop direction."),
       touch: L("Bấm nút Xoay ↻ để đổi hướng lấy → thả.", "Tap Rotate ↻ to turn the pick → drop direction."),
-      done: (s, b) => s.dirTurns > b.dirTurns,
+      // đặt đúng hướng ngay từ đầu thì không cần xoay: đặt thêm tay nữa cũng tính là xong (chơi thử mù đợt 3: bước này treo suốt màn 4
+      // rồi theo sang màn 5, che bài "Tay lọc")
+      done: (s, b) => s.dirTurns > b.dirTurns || placedMore(["inserter", "longInserter"], 2)(s, b),
     },
   ),
   toolTut(
@@ -254,7 +256,8 @@ export const TUTORIALS: readonly Tutorial[] = [
     L("Hầm và cầu", "Tunnels and bridges"),
     ["tunnel", "bridge"],
     ["tunnel", "bridge"],
-    L(`${N("tunnel").vi} / ${N("bridge").vi} mới — cho băng vượt nhau.`, `New tool: ${N("tunnel").en} / ${N("bridge").en} — belts cross each other.`),
+    // màn 8 dùng hầm / cầu để vượt VAI ĐÁ / vịnh, không phải để hai băng vượt nhau (chơi thử mù đợt 3) — nói cả hai công dụng
+    L(`${N("tunnel").vi} / ${N("bridge").vi} mới — đưa băng qua đá, qua nước hay qua băng khác.`, `New tool: ${N("tunnel").en} / ${N("bridge").en} — carry a belt through rock, over water or across another belt.`),
     L("Chạm miệng vào nơi băng tới, rồi chạm miệng ra xanh cùng hàng.", "Tap the entry (where the belt arrives), then a green exit in line."),
   ),
   toolTut(
