@@ -18,6 +18,7 @@ import { ALL_BY_ID, AXES, ORDER, axisValue, insightEarned, isLevel2, type AxisKe
 import { emitFx } from "./ui/feedback";
 import { toolKey, type CmdError, type Command, type FactorySim, type ToolKey } from "@/lib/world/factory/sim";
 import { checkPair } from "@/lib/world/factory/crossing";
+import { pairMirror } from "./pairMirror";
 import { EXT_STRIDE, LAYOUT_STRIDE, type FrameMsg, type FromHost, type LayoutDeltaMsg, type LayoutMsg, type StatsMsg } from "@/lib/world/factory/host";
 import { capture, decodeBlueprint, encodeBlueprint, rotateBlueprint, blueprintCommands, type Blueprint, type BpSrcEnt } from "@/lib/world/factory/blueprint";
 import { cleanLayout, exportSave, importSave, saveSlot } from "@/lib/world/factory/save";
@@ -1223,40 +1224,8 @@ function checkPairFree(a: FactorySim, kind: number, x: number, y: number, dir: D
 export function pairAdapter(): FactorySim | null {
   const L = live.layout;
   if (!L || L.ruleset !== 2) return null;
-  const W = live.W;
-  const H = live.H;
-  const N = W * H;
-  const cell = new Int32Array(N).fill(-1);
-  const under = new Uint8Array(N);
-  const deck = new Int8Array(N).fill(-1);
-  const height = L.height ?? new Uint8Array(N);
-  for (const [c, e] of live.grid) {
-    cell[c] = Math.max(0, e.id);
-    if (isPairKind(e.kind) && e.p0 === 0) {
-      const len = e.p2 ?? 2;
-      const ex = e.x + DX[e.dir] * len;
-      const ey = e.y + DY[e.dir] * len;
-      const dk = Math.max(height[c], height[ey * W + ex] ?? 0);
-      for (let j = 1; j < len; j++) {
-        const m = (e.y + DY[e.dir] * j) * W + e.x + DX[e.dir] * j;
-        if (e.kind === KIND.TUNNEL) under[m] |= e.dir & 1 ? 2 : 1;
-        else deck[m] = dk;
-      }
-    }
-  }
-  return {
-    ruleset: 2,
-    W,
-    H,
-    N,
-    land: live.land,
-    height,
-    tflags: L.tflags ?? new Uint8Array(N),
-    cell,
-    under,
-    deck,
-    idx: (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? -1 : y * W + x),
-  } as unknown as FactorySim;
+  // thuần, có test (pairMirror.ts — chơi thử mù đợt 3: thiếu `at` làm sập thế giới khi chạm miệng hầm)
+  return pairMirror({ W: live.W, H: live.H, land: live.land, height: L.height, tflags: L.tflags, grid: live.grid });
 }
 /** các ô ra theo 4 hướng từ miệng vào (x, y): hợp lệ / lý do (bóng ma) */
 export function pairExits(kind: number, x: number, y: number): { x: number; y: number; dir: Dir; len: number; ok: boolean; err?: CmdError }[] {

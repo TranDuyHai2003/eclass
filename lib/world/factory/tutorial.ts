@@ -116,6 +116,22 @@ function cellsWhere(s: TutSnap, ok: (c: { kind: number; dir: number; locked: boo
 }
 const spotsOr = (cells: [number, number][]): TutTarget | null => (cells.length ? { spots: cells } : null);
 
+/** ô đất TRỐNG sát nước trong lưới — cửa lấy nước: bơm đặt ở đây, lưng quay ra nước (màn lưu chất) */
+export function intakeTargets(s: TutSnap, max = 16): [number, number][] {
+  const out: [number, number][] = [];
+  const wet = s.water;
+  if (!s.W || !s.H || !wet) return out;
+  const W = s.W;
+  const H = s.H;
+  const isWet = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H && wet(x, y);
+  for (let y = 0; y < H && out.length < max; y++)
+    for (let x = 0; x < W && out.length < max; x++) {
+      if (wet(x, y) || s.cell(x, y)) continue;
+      if (isWet(x + 1, y) || isWet(x - 1, y) || isWet(x, y + 1) || isWet(x, y - 1)) out.push([x, y]);
+    }
+  return out;
+}
+
 /** ô nước TRỐNG sát luồng / bến / đèn — chỗ đặt sà lan chạy được (placeHint.bargeSpots) */
 export function bargeTargets(s: TutSnap, max = 40): [number, number][] {
   const { W, H, water } = s;
@@ -236,7 +252,9 @@ export const TUTORIALS: readonly Tutorial[] = [
       id: "turn",
       text: L("Bấm Xoay (R) để đổi hướng lấy → thả.", "Press Rotate (R) to turn the pick → drop direction."),
       touch: L("Bấm nút Xoay ↻ để đổi hướng lấy → thả.", "Tap Rotate ↻ to turn the pick → drop direction."),
-      done: (s, b) => s.dirTurns > b.dirTurns,
+      // đặt đúng hướng ngay từ đầu thì không cần xoay: đặt thêm tay nữa cũng tính là xong (chơi thử mù đợt 3: bước này treo suốt màn 4
+      // rồi theo sang màn 5, che bài "Tay lọc")
+      done: (s, b) => s.dirTurns > b.dirTurns || placedMore(["inserter", "longInserter"], 2)(s, b),
     },
   ),
   toolTut(
@@ -254,7 +272,8 @@ export const TUTORIALS: readonly Tutorial[] = [
     L("Hầm và cầu", "Tunnels and bridges"),
     ["tunnel", "bridge"],
     ["tunnel", "bridge"],
-    L(`${N("tunnel").vi} / ${N("bridge").vi} mới — cho băng vượt nhau.`, `New tool: ${N("tunnel").en} / ${N("bridge").en} — belts cross each other.`),
+    // màn 8 dùng hầm / cầu để vượt VAI ĐÁ / vịnh, không phải để hai băng vượt nhau (chơi thử mù đợt 3) — nói cả hai công dụng
+    L(`${N("tunnel").vi} / ${N("bridge").vi} mới — đưa băng qua đá, qua nước hay qua băng khác.`, `New tool: ${N("tunnel").en} / ${N("bridge").en} — carry a belt through rock, over water or across another belt.`),
     L("Chạm miệng vào nơi băng tới, rồi chạm miệng ra xanh cùng hàng.", "Tap the entry (where the belt arrives), then a green exit in line."),
   ),
   toolTut(
@@ -282,15 +301,17 @@ export const TUTORIALS: readonly Tutorial[] = [
     L(`${N("fastBelt").vi} mới — chạm lại ô ${N("belt").vi} để chọn.`, `New tool: ${N("fastBelt").en} — tap the ${N("belt").en} slot again to choose it.`),
     L("Băng nhanh chở gấp đôi, tốn thêm vật tư.", "Twice the speed, more materials."),
   ),
-  toolTut(
+  // bước "đặt" chỉ vào CỬA LẤY NƯỚC trong cảnh (ô đất sát nước) — chơi thử mù đợt 3, màn 13: đề nói "lạch sâu góc Tây Bắc / cầu tàu
+  // giữa / bãi cạn" nhưng cảnh không đánh dấu chỗ nào hút được nước, người chơi không biết đặt bơm ở đâu
+  withPlaceTarget(toolTut(
     "t-fluid",
     18,
     L("Lưu chất", "Fluids"),
     ["pipe", "pump", "tank", "valve"],
     ["pipe", "pump", "tank", "valve"],
     L(`Có ống, bơm, bể mới. Chọn ô ${N("pipe").vi}, chạm lại ô đó để đổi loại.`, `New tools: pipe, pump, tank. Pick the ${N("pipe").en} slot; tap it again for the others.`),
-    L("Ống nối thành bể chung. Bơm đẩy từ ô sau sang ô trước.", "Connected pipes form one shared tank; a pump pushes from behind to ahead."),
-  ),
+    L("Bơm đặt ở ô sáng sát nước, lưng quay ra nước. Ống nối thành bể chung.", "Put a pump on a lit tile by the water, its back to the water. Connected pipes form one shared tank."),
+  ), (s) => spotsOr(intakeTargets(s))),
   toolTut(
     "t-logic",
     19,

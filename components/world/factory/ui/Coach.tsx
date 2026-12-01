@@ -149,8 +149,9 @@ export function Coach({ lang }: { lang: Lang }) {
         useCoach.setState({ force: null });
         setChip(false);
       }
-      if (r && !r.t.when(s) && st.force !== r.t.id) {
-        // rời màn / chế độ: tạm dừng, chưa tính là đã xem
+      if (r && ((!r.t.when(s) && st.force !== r.t.id) || r.base.level !== s.level)) {
+        // rời màn / chế độ: tạm dừng, chưa tính là đã xem. Sang màn khác mà bài vẫn hợp lệ → bắt đầu lại theo cảnh màn mới (chơi thử
+        // mù đợt 3: bước "Bấm Xoay" của màn 4 theo sang màn 5, đếm so với ảnh chụp của màn cũ)
         r = run.current = null;
       }
       if (!r) {

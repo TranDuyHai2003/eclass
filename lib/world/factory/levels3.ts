@@ -1080,8 +1080,8 @@ const L19: Level2 = {
   rs3: true,
   name: L("Giếng Không Được Cạn", "Never Run the Well Dry"),
   goal: L(
-    "Giếng ngọt chứa 6 000 L. Mạch nước bù theo từng đợt, trung bình 1 200 L/phút. Làng cần 3 600 L/phút. Dưới 20 %, nước mặn tràn vào giếng. KHÔNG để giếng xuống mức đó. Dùng van tràn hoặc cảm biến mức + cổng logic để điều khiển bơm.",
-    "A 6,000 L freshwater well is refilled by a spring at 1,200 L/min on average (in bursts). The village wants 3,600 L/min. Below 20 % salt water seeps in — that must NEVER happen. Use an overflow valve, or a level sensor + logic gates driving the pump.",
+    "Giếng ngọt chứa 6 000 L. Mạch nước bù theo từng đợt, trung bình 1 200 L/phút. Làng muốn 3 600 L/phút, nhưng giao trung bình ≥ 1 000 L/phút là đạt. Dưới 20 %, nước mặn tràn vào giếng. KHÔNG để giếng xuống mức đó. Dùng van tràn hoặc cảm biến mức + cổng logic để điều khiển bơm.",
+    "A 6,000 L freshwater well is refilled by a spring at 1,200 L/min on average (in bursts). The village wants 3,600 L/min, but a mean of ≥ 1,000 L/min passes. Below 20 % salt water seeps in — that must NEVER happen. Use an overflow valve, or a level sensor + logic gates driving the pump.",
   ),
   band: L("Lớp 8–11 (logic, điều khiển phản hồi)", "Grades 8–11 (logic, feedback control)"),
   W: 26,

@@ -1,0 +1,53 @@
+/* Chơi thử mù ĐỢT 3 — nhà máy màn 4–24 (docs/ai-reviews/qa-blind/REPORT.md "Đợt 3") + các mục PLAN "UI lượt 5" còn mở.
+     • preflight Tailwind (button { font-size: 100%; line-height: inherit }) thắng cỡ chữ không !important: ô bánh xe chọn loại trên máy
+       tính chữ 14 px (thiết kế 10,5–11), nút CHẤM / ĐO 14 px (thiết kế 15 px máy tính, 12,5 px điện thoại ngang)
+     • tab chờ của khe: nhãn dưới biểu tượng khi hàng không đủ chỗ cho nhãn ngang (3 tab) — Lane.tsx / laneLogic.laneTabsFit
+     • thẻ màn có dấu ▾ (mở bảng chọn màn)
+   Tailwind preflight → !important cho padding / margin / nền / bo góc / cỡ chữ của <button>. */
+
+/* ═════════════ ô bánh xe chọn loại (máy tính + điện thoại dọc) ═════════════ */
+@media (min-height: 501px) {
+  .w-fc .w-hb__wi { font-size: 11px !important; line-height: 1.1 !important; letter-spacing: 0.01em; }
+}
+
+/* ═════════════ nút CHẤM / ĐO ═════════════ */
+.w-fc .w-fc__acts .w-fc__btn--go { font-size: 15px !important; line-height: 1.25 !important; }
+@media (max-height: 500px) {
+  /* line-height ≥ 1,25: chữ HOA có hai dấu ("CHẤM") — 1 làm mất dấu (chơi thử đợt 3) */
+  .w-fc .w-fc__acts .w-fc__btn--go { font-size: 12.5px !important; line-height: 1.25 !important; }
+}
+
+/* ═════════════ thẻ màn: dấu mở bảng chọn màn ═════════════ */
+.w-fc .w-fc__lvlcaret { flex: none; margin-left: -4px !important; opacity: 0.7; transition: transform var(--ui-dur-2, 140ms) var(--ui-ease-out, ease-out); }
+.w-fc .w-fc__lvl[aria-expanded="true"] .w-fc__lvlcaret { transform: rotate(180deg); opacity: 1; }
+
+/* ═════════════ tab chờ: nhãn DƯỚI biểu tượng khi nhãn ngang không vừa ═════════════ */
+@media (max-height: 500px) {
+  .w-fc[data-lt="stack"] .w-lane__tab { flex-direction: column; gap: 2px; padding: 3px 6px 0 !important; }
+  .w-fc[data-lt="stack"] .w-lane__tab svg { width: 16px; height: 16px; }
+  .w-fc[data-lt="stack"] .w-lane__tl { max-width: 96px; opacity: 1; margin: 0 !important; font-size: 10px; line-height: 1.1; letter-spacing: 0; }
+  .w-fc[data-lq="lane"][data-lt="stack"] .w-lane__tab { animation: w-lane-tab-in var(--ui-dur-3) var(--ui-ease-pop) both, w-lane-tab-hi 1.1s var(--ui-ease-std) 0.3s 2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-fc[data-lq="lane"][data-lt="stack"] .w-lane__tab { animation: none !important; }
+  .w-fc .w-fc__lvlcaret { transition: none !important; }
+}
+
+/* ═════════════ thẻ kết quả có tab (màn 4+): hàng tab xuống dòng khi không đủ chỗ ═════════════
+   Trước (máy tính 1366, màn 4–8): "Đạt! · TẠM TÍNH · kỷ lục ★★☆ · Kết quả · So sánh · Tiếp" dài hơn 440 px → hàng tab tràn sang phải,
+   tab "Tiếp" nằm DƯỚI nút ✕ (đè 21 px), bấm vào mép phải tab lại thành đóng thẻ. Giờ tab xuống hàng thứ hai, canh phải. */
+.w-fc .w-fc__card--res.w-fc__card--tabs > h3 { flex-wrap: wrap; row-gap: 6px; }
+.w-fc .w-fc__card--res.w-fc__card--tabs > h3 > .w-fc__tabs { margin-left: auto !important; }
+/* đệm phải chừa chỗ ✕ (factory.css đặt 54 px nhưng KHÔNG !important → preflight thắng, đo được 0 px) */
+.w-fc .w-fc__card--res > h3 { padding-right: 52px !important; }
+
+/* ═════════════ hotbar máy tính / điện thoại dọc: tên dài xuống 2 dòng theo TỪ ═════════════
+   Trước (máy tính 1366, màn 22–24): "Luồng 1 chiều" bị rút còn "Luồng …" (ellipsis 1 dòng). Điện thoại ngang đã có luật này (ui6.css). */
+@media (min-height: 501px) {
+  .w-fc .w-hb__slot { gap: 2px; }
+  .w-fc .w-hb__slot > svg { flex: none; }
+  .w-fc .w-hb__name {
+    font-size: 10px; line-height: 1.12 !important; padding: 0 !important; white-space: normal; text-align: center; overflow-wrap: normal; text-overflow: clip;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; letter-spacing: 0;
+  }
+}

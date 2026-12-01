@@ -87,6 +87,26 @@ export function laneTabsPlan(full: readonly number[], left: number, hotbar: Box 
   return { at: "lane", label: true, x: Math.round(left), y: 0 };
 }
 
+/**
+ * Chơi thử mù đợt 3 — tab chờ khi hàng KHÔNG đủ chỗ cho nhãn ngang (vd. 3 tab "Cảnh báo / Công cụ / Hướng dẫn" ở hàng cuối khe 280 px):
+ * trước rơi về chỉ biểu tượng (người chơi lại phải đoán); giờ thử xếp NHÃN DƯỚI BIỂU TƯỢNG (chữ 10 px, đệm 6) trước khi bỏ chữ.
+ * `full[i]` = bề ngang tab i khi có nhãn ngang (52 + chữ 12 px, như laneTabsPlan).
+ */
+export const laneStackW = (full: number) => Math.max(44, Math.ceil(((full - 52) * 10) / 12) + 12);
+export function laneTabsFit(full: readonly number[], width: number, gap = 6): "label" | "stack" | "icon" {
+  const n = full.length;
+  if (!n) return "icon";
+  const g = gap * (n - 1);
+  if (full.reduce((a, w) => a + w, 0) + g <= width) return "label";
+  if (full.reduce((a, w) => a + laneStackW(w), 0) + g <= width) return "stack";
+  return "icon";
+}
+/**
+ * gợi ý nhãn lần đầu có được chiếm hàng cuối khe không: KHÔNG khi thẻ công trình đang hiện — người chơi vừa chạm vật để xem / thao tác,
+ * thẻ bị thu thấp 52 px làm nút "Thước băng" khuất 4,5 s (PLAN "UI lượt 5" còn mở). Gợi ý chờ tới lúc khe không có thẻ công trình.
+ */
+export const laneHintOn = (hint: boolean, active: LaneId | null) => hint && active !== "info";
+
 /** tab nào chưa từng được gợi ý (nhãn lần đầu) — `seen` lưu trên máy */
 export function laneHintIds(ids: readonly LaneId[], seen: readonly LaneId[]): LaneId[] {
   return ids.filter((id) => !seen.includes(id));

@@ -1028,8 +1028,9 @@ const L7: Level2 = {
       lines: [
         L(`Giao theo chu kỳ: ${cyc.join(" · ")} (cần ≥ ${N - 1}/${N}) · phát hụt ${g.missedRelease}`, `Delivered per cycle: ${cyc.join(" · ")} (need ≥ ${N - 1}/${N}) · missed releases ${g.missedRelease}`),
         L(
-          `Mặt bằng F = ${g.footprint} ô · vật tư C = ${g.cost} · chờ nhiều nhất ${g.inventory.queuePeak ?? "?"} kiện (tính cả hàng đang đi: ${g.inventory.peak ?? "?"})`,
-          `Footprint F = ${g.footprint} tiles · materials C = ${g.cost} · peak queue ${g.inventory.queuePeak ?? "?"} crates (with items riding: ${g.inventory.peak ?? "?"})`,
+          // chưa đo được (không có hàng tới bến) → "—" thay vì "?" (chơi thử mù đợt 3: "chờ nhiều nhất ? kiện" trông như lỗi)
+          `Mặt bằng F = ${g.footprint} ô · vật tư C = ${g.cost} · chờ nhiều nhất ${g.inventory.queuePeak ?? "—"} kiện (tính cả hàng đang đi: ${g.inventory.peak ?? "—"})`,
+          `Footprint F = ${g.footprint} tiles · materials C = ${g.cost} · peak queue ${g.inventory.queuePeak ?? "—"} crates (with items riding: ${g.inventory.peak ?? "—"})`,
         ),
         // biến thể: bến vẫn mở vé 1/s (24 vé / chu kỳ) nhưng chỉ 18 kiện tới → 45/phút là đúng, 6 vé trống (chơi thử D · bug 2)
         ...(mode === "variant"
@@ -1147,7 +1148,7 @@ const L7: Level2 = {
         ok,
         lines: [
           L(`Giao theo chu kỳ: ${cyc.join(" · ")} (cần ${L7_DEEP_N}) · phát hụt ${g.missedRelease} (cần 0)`, `Delivered per cycle: ${cyc.join(" · ")} (need ${L7_DEEP_N}) · missed releases ${g.missedRelease} (need 0)`),
-          L(`P95 đầu–cuối ${Number.isFinite(p95) ? fmtVi(p95) + " s" : "—"} (cần ≤ ${L7_DEEP_P95} s) · P50 ${p50 === null ? "—" : fmtVi(p50) + " s"} · tồn đỉnh ${g.inventory.peak ?? "?"} · C = ${g.cost}`, `P95 end-to-end ${Number.isFinite(p95) ? fmt(p95) + " s" : "—"} (need ≤ ${L7_DEEP_P95} s) · P50 ${p50 === null ? "—" : fmt(p50) + " s"} · peak stock ${g.inventory.peak ?? "?"} · C = ${g.cost}`),
+          L(`P95 đầu–cuối ${Number.isFinite(p95) ? fmtVi(p95) + " s" : "—"} (cần ≤ ${L7_DEEP_P95} s) · P50 ${p50 === null ? "—" : fmtVi(p50) + " s"} · tồn đỉnh ${g.inventory.peak ?? "—"} · C = ${g.cost}`, `P95 end-to-end ${Number.isFinite(p95) ? fmt(p95) + " s" : "—"} (need ≤ ${L7_DEEP_P95} s) · P50 ${p50 === null ? "—" : fmt(p50) + " s"} · peak stock ${g.inventory.peak ?? "—"} · C = ${g.cost}`),
           L(`Theo Little, tồn trung bình ≈ λ · W = 2 kiện/s × thời gian trong bãi. Vẫn đủ chỗ chờ mà ít ô nối tiếp hơn thì W giảm.`, `Little: mean stock ≈ λ · W = 2 crates/s × time in the yard — the same waiting room with fewer tiles in series gives a smaller W.`),
         ],
       };

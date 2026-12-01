@@ -179,8 +179,107 @@ Nhà máy bản en 844×390 đủ 55 trạng thái: 0 / 0.
 - Điện thoại thật; hiệu năng đục tán trên điện thoại (mới đo laptop 1366).
 - Nhà máy màn 2–3 và 22: chưa chơi trọn bằng tay ở bản en (QA trước đã chơi bản vi).
 - Farm bản en: Đèn Trôi Bến, ngủ, thư, ghé vườn.
-- Thẻ công trình lúc tab "Hướng dẫn" vừa hiện lần đầu (4,5 s): thẻ thu thấp lại, nút "Thước băng" tạm khuất. Đây là thiết kế cũ của khe, sau 4,5 s tự trở lại.
+- Thẻ công trình lúc tab "Hướng dẫn" vừa hiện lần đầu (4,5 s): thẻ thu thấp lại, nút "Thước băng" tạm khuất. Đây là thiết kế cũ của khe, sau 4,5 s tự trở lại. *(Đợt 3: đã sửa.)*
 - Không đổi luật lõi nhà máy, fixture vàng hay GLB. Không có asset mới.
+
+## Đợt 3 — nhà máy màn 4–24 (1/12/2026)
+
+**Cách chơi:**
+- Máy tính 1366×768: chỉ chuột / phím, theo những gì thấy trên ảnh.
+- Điện thoại ngang 844×390: chạm giả lập CDP (mobile, DPR 2, tai thỏ 47 px), không gọi hàm nội bộ. JS trong trang chỉ để đo.
+- Thiết lập ngoài lúc chơi (một lần): ghi sao màn 1–23 để mở bản đồ; ẩn huy hiệu "Issues" của Next khi chụp điện thoại.
+- Hai chỗ phải đọc mã màn để đi tiếp (ghi rõ trong bảng): vị trí cửa lấy nước màn 13, cách đặt bến màn 23. Đây chính là chỗ khựng của người chơi thật.
+
+**Kết quả từng màn** (đại diện các cơ chế):
+
+| Màn | Cơ chế | Khổ | Sao | Ghi chú |
+|---|---|---|---|---|
+| 4 Nhịp Qua Khe | tay gắp, bộ chia | máy tính | ★ | |
+| 5 Màu Đi, Màu Ở | tay lọc | máy tính | ★★ | |
+| 7 Mẽ Hàng Đêm | kho đệm | máy tính | ★★ | lần đầu chưa đạt (hở 1 ô) |
+| 8 Qua Vai Đá | hầm / cầu | máy tính | ★★ | lần đầu **sập thế giới** (F12) |
+| 9 Đường Dây Qua Mù | điện (cột) | máy tính | ★★ | |
+| 10 Chia Một Luồng Gió | điện (gió 80 W) | máy tính | ★ | |
+| 13 Bể Đầy Lúc Nào? | ống, bơm (triều) | điện thoại | ★★ | lần đầu chưa đạt (bơm đặt ở bãi cạn) |
+| 19 Giếng Không Được Cạn | van tràn / logic | điện thoại | ★★ | |
+| 23 Một Luồng, Hai Chiều | luồng, bến, sà lan, đèn | máy tính + điện thoại | **chưa đạt** | 3 lần chấm 0 kiện/phút, xem F17–F19 |
+| 24 Đội Sà Lan Ba Đảo | đội sà lan | điện thoại | chưa chơi trọn | chỉ xem đề, bánh xe Luồng, máy quay |
+
+8 màn đạt ít nhất ★; màn 23 và 24 chưa đạt.
+
+**Bảng lỗi:**
+
+| # | Màn | Bước | Kỳ vọng | Thực tế | Mức | Đã sửa / chưa |
+|---|---|---|---|---|---|---|
+| F12 | 8 (và mọi màn có hầm / cầu: 8, 11, 12) | Chạm miệng vào của hầm | Miệng vào sáng, hiện ô ra xanh | **"Thế giới vừa bị gián đoạn"**, phải tải lại trang. `TypeError: sim.at is not a function`: lõi lưới theo trang (`015c46e`, 30/11) đọc mảng qua `sim.at()`, còn gương lưới của giao diện thiếu hàm này | **chặn** | **Đã sửa.** `pairMirror.ts` (thuần) có `at` / `ensureAround`. Chơi lại màn 8: đặt hầm qua vai đá, ★★ |
+| F13 | 4 → 5 | Đặt 3 tay gắp đúng hướng ngay | Bài "Tay gắp" xong | Bước "Bấm Xoay (R)" treo suốt màn 4, theo sang màn 5, che bài "Tay lọc" | khó chịu | **Đã sửa.** Đặt thêm tay cũng tính xong; sang màn khác thì bài bắt đầu lại theo màn mới |
+| F14 | 4, 5, 8, 9 (máy tính) | Mở tab "Tiếp" của thẻ kết quả | Tab và ✕ tách nhau | Hàng tiêu đề dài hơn 440 px, tab "Tiếp" nằm dưới ✕ (đè 21 px). Đệm phải 54 px của tiêu đề bị preflight ép về 0 | khó chịu | **Đã sửa.** Hàng tab xuống dòng, đệm phải `!important`. Script dò thêm kiểu lỗi "hai nút cùng lớp đè nhau" (trước không bắt được) |
+| F15 | 5 → 8 | Bấm "‹" cạnh thẻ màn để về chọn màn | Mở bản đồ màn | Rời nhà máy về Quảng trường, tải lại ~30 s. Thẻ màn không có dấu gì cho biết chạm vào để chọn màn | khó chịu | **Đã sửa.** Nút rời dùng biểu tượng cửa ra; thẻ màn có dấu ▾ (xoay khi mở) |
+| F16 | 13 | Đọc đề "lạch sâu Tây Bắc / cầu tàu giữa / bãi cạn" rồi tìm chỗ đặt bơm | Cảnh chỉ chỗ hút được nước | Không có dấu gì. Chạm vào cầu tàu (mô hình mảnh, lệch nửa ô) báo "Không xây trên nước" 3 lần | khó chịu | **Đã sửa một phần.** Bài Lưu chất chỉ vào các ô đất trống sát nước. **Chưa:** chưa phân biệt sâu / cạn; cầu tàu mỏng lệch ô (mô hình cảnh, ngoài phạm vi) |
+| F17 | 23 | Đặt Bến bốc rồi đọc thẻ | Biết bến đang quay về đâu | Thẻ không nói hướng; mặc định quay ra nước. Lời bài "Xoay bến về phía kho" không đủ | khó chịu | **Đã sửa.** Thẻ bến: "Quay về bờ ← — kho / bến nhận phải ở ô phía đó"; thẻ luồng một chiều: "Chạy →" |
+| F18 | 23 | Nhìn luồng một chiều vừa kéo | Thấy chiều chạy | Chevron "‹ ‹ ‹" trên luồng kéo từ tây sang đông; không rõ chevron chỉ chiều chạy hay ngược lại | khó chịu | **Chưa** (vẽ cảnh). Thẻ luồng giờ ghi chiều chạy (F17) |
+| F19 | 23 | Chấm (bến quay về kho, 2 sà lan, vòng một chiều) | Có kiện tới chợ, hoặc lý do rõ | 0 kiện/phút. Lời giải thích chỉ nói "đầu ra cách nguồn 5 ô đâm vào vách bậc không dốc"; sà lan đứng yên, không báo vì sao | **chặn** (với người mới) | **Chưa.** Cần agent B4 xem chẩn đoán đường thuỷ. Tôi chưa tìm ra bố cục đạt |
+| F20 | 13 | Cầm Ống, chạm–chạm | Chữ nói "ống" | "Chạm ô cuối để nối **băng**" | nhỏ | **Đã sửa.** "nối ống" / "vạch luồng" theo công cụ |
+| F21 | 13, 19, 23 (điện thoại) | Chạm "Toàn cảnh" rồi chọn công cụ | Máy quay giữ khung | Chọn công cụ / mở bánh xe là máy quay tự phóng to lại | khó chịu | **Chưa** (máy quay thuộc cảnh, ngoài phạm vi; đã có trong danh sách "máy quay tự nhảy khung") |
+| F22 | 13 (điện thoại) | Nhìn nút CHẤM sau khi sửa preflight | "CHẤM" | "CHAM": line-height 1 làm mất dấu chữ HOA (lỗi do chính đợt này) | khó chịu | **Đã sửa** trước khi commit: line-height 1,25 |
+| F23 | 22–24 (máy tính) | Đọc hotbar | "Luồng 1 chiều" | "Luồng …" (cắt 1 dòng) | nhỏ | **Đã sửa.** Tên hotbar xuống 2 dòng theo từ trên máy tính / dọc |
+| F24 | 19 | Đọc đề | Biết mức đạt | Đề "Làng cần 3 600 L/phút", nhưng mạch chỉ bù 1 200 → tưởng không thể đạt. Hàm chấm cần ≥ 1 000 | khó chịu | **Đã sửa** (chỉ chữ): "Làng muốn 3 600 L/phút, nhưng giao trung bình ≥ 1 000 L/phút là đạt" |
+| F25 | 7 | Thẻ kết quả khi chưa có hàng tới | Số đo hoặc "—" | "chờ nhiều nhất **?** kiện" | nhỏ | **Đã sửa:** "—" |
+| F26 | 19 | Đọc nhãn bến khi nước tới | Cùng đơn vị với đề (L/phút) | Nhãn "Bến A · 36/ph" trong khi đề ghi 3 600 L/phút | nhỏ | **Chưa** (nhãn cảnh, ngoài phạm vi) |
+| F27 | 9, 23 | Tải lại trang giữa màn | Giữ câu dự đoán đã trả lời | Thẻ dự đoán hỏi lại; thẻ kết quả ghi "Chưa dự đoán (bàn thử: 0)" | nhỏ | **Chưa** (trạng thái lõi `factoryState`) |
+| F28 | 5 | Kéo băng trước khi đặt tay lọc | Bến A nhận kiện | Cát đứng đầu băng chặn bến A ("0/ph"); nhãn bến không nói "món sai loại ở cửa bến". Chấm chạy lạnh nên vẫn đạt; sau khi chấm có toast "cảnh đang chạy còn hàng tắc cũ — bấm Chạy lại (T)" | nhỏ | **Chưa** (nhãn bến thuộc cảnh) |
+| F29 | 5 (máy tính) | Bấm lại ô "Băng" đang chọn | Vẫn cầm Băng | Về "Xem"; nét kéo sau đó thành xoay máy quay | nhỏ | **Chưa** (hành vi bật / tắt có chủ ý) |
+| F30 | 4 | Bài "Bộ chia" khi chưa có băng | Chỉ chỗ đặt | "Đặt lên ô băng" khi chưa có ô băng nào | nhỏ | **Chưa** (mũi tên hiện ngay khi có băng) |
+| F31 | 8 | Đọc bài Hầm / Cầu | Đúng công dụng màn này | "cho băng vượt nhau" (màn 8 dùng để vượt vai đá) | nhỏ | **Đã sửa:** "đưa băng qua đá, qua nước hay qua băng khác" |
+
+**Các mục PLAN "UI lượt 5" còn mở:**
+
+| Mục | Đã làm |
+|---|---|
+| Preflight cỡ chữ: ô bánh xe máy tính 14 px, nút CHẤM / ĐO | `ui7.css`: ô bánh xe 11 px `!important` (máy tính + dọc), CHẤM / ĐO 15 px máy tính, 12,5 px điện thoại ngang (line-height 1,25). Đo lại: CHẤM 15 px |
+| 3 tab chờ: nhãn không đủ chỗ ở hàng cuối khe | `laneTabsFit`: nhãn ngang không vừa → nhãn 10 px **dưới** biểu tượng, vẫn không vừa mới chỉ biểu tượng. Chỉ áp ở hàng cuối khe; cạnh hotbar giữ như cũ (bản đầu áp cả cạnh hotbar → tab chạm ô "Xem" 14 px ở 667, script dò bắt được, đã lùi) |
+| Thẻ công trình thu thấp, "Thước băng" khuất 4,5 s khi tab "Hướng dẫn" hiện lần đầu | `laneHintOn`: thẻ công trình đang hiện thì hoãn gợi ý nhãn (không đánh dấu đã gặp); gợi ý chạy lần sau khi khe không có thẻ công trình |
+
+**Test hồi quy** `tests/world/qaBlindFix3.test.ts` (7 test):
+- F12: gương lưới có `at`, `checkPair` không ném;
+- F13: bước Xoay;
+- F16: cửa lấy nước;
+- tab xếp nhãn dưới biểu tượng;
+- hoãn gợi ý nhãn khi có thẻ công trình;
+- cỡ chữ `!important`, CHẤM không mất dấu, tên hotbar 2 dòng;
+- tab thẻ kết quả xuống dòng, nút rời, chữ chạm–chạm, hướng bến.
+
+**Ảnh** (`shots/f3-*`, đã lọc còn 52):
+- `f3-d-*` máy tính, `f3-m-*` điện thoại;
+- F12: `f3-d-36-l8` (trước khi sửa, sập) → `f3-d-43-l8`, `f3-d-45-l8-res`;
+- F14: `f3-d-14-l4-tiep` → `f3-fix-res-tabs-1366`;
+- F17: `f3-d-74-dockcard` → `f3-d-75-dockrot`;
+- F16: `f3-m-15-l13` → `f3-m-20-l13` (ô sáng sát nước), `f3-m-36-l13`.
+
+**Kiểm (đợt 3):**
+- tsc 0 lỗi; eslint sạch các file đã sửa.
+- Test `tests/world/{factory*, qaBlind*, hubFactoryGate*}`: 379 / 379.
+- Script dò `ui-overflow-audit` (55 trạng thái mỗi khổ, có kiểu lỗi mới "hai nút cùng lớp đè nhau"):
+
+| Khổ | vi (tràn / chồng) | en (tràn / chồng) |
+|---|---|---|
+| 844 × 390 | 0 / 0 | 0 / 0 |
+| 667 × 375 | 0 / 0 | 0 / 0 |
+| 390 × 844 | 0 / 0 | 0 / 0 |
+| 1366 × 768 | 0 / 0 | 0 / 0 |
+| 1920 × 1080 | 0 / 0 | 0 / 0 |
+
+- Lần chạy giữa chừng bắt được 1 lỗi do chính đợt này: 667 vi `lane-q`, tab chờ xếp nhãn cạnh hotbar chạm ô "Xem" 14 px → bỏ xếp nhãn ở chỗ cạnh hotbar, chạy lại 0 / 0.
+- Có chủ ý mới: tiêu đề phụ "KIỆN HÀNG ĐẦU TIÊN" của thẻ kết quả màn 1 bị rút 19–29 px ở điện thoại ngang, vì hàng tiêu đề giờ chừa chỗ cho ✕ (trước chữ chạy xuống dưới ✕).
+- Ảnh script dò: `shots/f3-audit-{vi,en}-{667x375,844x390}-{lane-q,res8,wheel}`, `shots/f3-audit-en-{1366x768,1920x1080,390x844}-{res8,wheel}`.
+
+**Còn mở / chưa kiểm (đợt 3):**
+- Màn 23 chưa đạt (F19), màn 24 chưa chơi trọn. Màn 6, 11, 12, 14–18, 20, 21 chưa chơi.
+- Bản en: chỉ chạy script dò, chưa chơi tay màn 4–24.
+- Điện thoại thật; tay cầm trên các màn mới; âm thanh.
+- Gợi ý nhãn 3 tab ở hàng cuối khe: mới kiểm bằng test thuần và script dò, chưa chụp đúng lúc 3 tab cùng gợi ý lần đầu.
+- Không đổi luật lõi, fixture vàng, GLB, cảnh / ánh sáng / âm thanh. Chữ trong `levels2/3.ts` chỉ đổi lời, không đổi số. Không có asset mới.
+- `factoryState.ts` (F12) nằm ngoài danh sách file được sửa của đợt. Đã sửa vì lỗi chặn: tách phần thuần sang `pairMirror.ts`, không đổi hành vi khác.
 
 ## Chạy tốt
 
