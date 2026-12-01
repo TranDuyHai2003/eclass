@@ -6775,6 +6775,7 @@ export const pctOf = (measured, optimum) => (optimum > 0 ? Math.max(0, Math.min(
 
 
 const per = (perMin) => perMin * 60; // món / giờ
+export const fmla = (f, lang) => (f == null ? "" : typeof f === "string" ? f : f[lang]);
 /** chữ của màn theo bản đồ đang chơi (biến thể có chữ riêng thì dùng chữ đó) — bảng mục tiêu, thẻ kết quả, gợi ý */
 export function specText(spec, variant) {
     const v = variant ? spec.variant : undefined;
@@ -6892,7 +6893,7 @@ export const LEVELS = [
             vi: "Bộ chia luân phiên qua 3 ngả. 12 ÷ 3 = 4. Bến A nhận 2 ngả → 8, bến B nhận 1 ngả → 4. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
             en: "Turns across 3 ways: 12 ÷ 3 = 4. Dock A gets 2 ways → 8, dock B 1 way → 4. The 2 : 1 ratio holds when the source changes.",
         },
-        formula: "12 · ⅔ = 8   ·   12 · ⅓ = 4",
+        formula: "A = 12 · ⅔ = 8 ; B = 12 · ⅓ = 4",
         hint: { vi: "Nối cả 3 ngả ra của bộ chia (trái, trước, phải). Dẫn 2 ngả về bến A, 1 ngả về bến B.", en: "Use all 3 outputs (left, front, right): 2 ways to dock A, 1 way to dock B." },
         star3: { vi: "Nguồn giảm còn 9/phút. Dự đoán đúng, đo lại vẫn đạt 2 : 1", en: "Source drops to 9/min: predict, then re-measure — still 2 : 1" },
         variant: {
@@ -6903,7 +6904,7 @@ export const LEVELS = [
                 vi: "Vẫn chia đều qua 3 ngả. 9 ÷ 3 = 3. Bến A nhận 2 ngả → 6, bến B nhận 1 ngả → 3. Nguồn đổi, tỉ lệ 2 : 1 vẫn giữ nguyên.",
                 en: "Still turns across 3 ways: 9 ÷ 3 = 3. Dock A gets 2 ways → 6, dock B 1 way → 3. The source changed; the 2 : 1 ratio did not.",
             },
-            formula: "9 · ⅔ = 6   ·   9 · ⅓ = 3",
+            formula: "A = 9 · ⅔ = 6 ; B = 9 · ⅓ = 3",
             predict: {
                 q: { vi: "Nguồn còn 9 kiện/phút. Giữ nguyên tuyến, bến A nhận mấy kiện/phút?", en: "The source drops to 9 crates/min, same layout. How many reach dock A per minute?" },
                 options: [
@@ -6971,7 +6972,7 @@ export const LEVELS = [
         },
         // chỉ hiện SAU khi đã trả lời câu chuyển giao (chơi thử C · B5: trước in sẵn đáp án ngay trên câu hỏi)
         quizExplain: { vi: "Số nhóm giống nhau tối đa = ƯCLN(18; 24) = 6 nhóm, mỗi nhóm 3 lõi + 4 vỏ.", en: "Most identical groups = GCD(18, 24) = 6 groups of 3 cores + 4 casings." },
-        formula: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2",
+        formula: { vi: "BCNN(4; 6) = 12 s → 6 lõi = 3 · 2", en: "LCM(4, 6) = 12 s → 6 cores = 3 · 2" },
         hint: { vi: "Dùng bộ chia 3 ngả cấp đều cho 3 máy lắp, rồi gộp các đầu ra về bến.", en: "A 3-way splitter feeds 3 assemblers evenly; merge their outputs to the dock." },
         star3: { vi: "Đúng 3 máy lắp, mọi máy bận ≥ 90%", en: "Exactly 3 assemblers and every machine ≥ 90% busy" },
     },
@@ -7230,6 +7231,19 @@ export function toolCmd(tool, x, y, dir, o = {}) {
 }
 /** công cụ rải băng theo nét kéo (băng thường / băng nhanh) */
 export const isBeltTool = (t) => t === "belt" || t === "fastBelt" || t === "pipe" || t === "lane" || t === "oneway";
+/** công cụ đặt TRÊN NƯỚC (bộ luật 4: luồng, bến, đèn, sà lan) — lõi từ chối chúng trên đất ("dry"), mọi loại khác trên nước ("water") */
+export const isWaterTool = (t) => t === "lane" || t === "oneway" || t === "dockLoad" || t === "dockUnload" || t === "barge" || t === "signal" || t === "chain";
+/**
+ * Lệnh đặt cho một nét kéo của công cụ rải (trừ ống — không hướng). Luồng / luồng một chiều là KIND.LANE (một chiều p0 = 1),
+ * KHÔNG phải băng: chơi thử mù 1/12 — kéo / chạm–chạm / Ⓐ với Luồng gửi lệnh BĂNG, ô nước bị lọc bỏ trước khi gửi → màn 22–24
+ * không đặt được luồng bằng thao tác thật, không một lời báo.
+ */
+export function strokeCmds(tool, path) {
+    if (tool === "lane" || tool === "oneway")
+        return path.map((p) => ({ k: "place", x: p.x, y: p.y, kind: KIND.LANE, dir: p.dir, ...(tool === "oneway" ? { p0: 1 } : {}) }));
+    const p0 = tool === "fastBelt" ? 1 : undefined;
+    return path.map((p) => ({ k: "place", x: p.x, y: p.y, kind: KIND.BELT, dir: p.dir, ...(p0 ? { p0 } : {}) }));
+}
 export const toolOfEnt = (kind, p0) => toolKey(kind, p0);
 /**
  * Đường kéo băng từ ô a tới ô b: đi theo trục dài trước rồi rẽ (chữ L), hướng mỗi ô theo bước kế tiếp;
@@ -7418,7 +7432,7 @@ const L13 = {
             return L(`Vào phút ít nước nhất, làng chỉ nhận ${big(worst, true)} L. Khi cửa lấy cạn, bể mất đúng 3 600 L/phút: S(t) = S₀ − 3 600·t. Lúc bắt đầu cạn, bể cần ≥ 3 600 × (số phút cửa cạn) L. Hoặc kéo cửa lấy ra chỗ sâu hơn.`, `In the worst minute the village got only ${big(worst, false)} L. While the intake is dry the store falls by exactly 3,600 L/min: S(t) = S₀ − 3,600·t — hold ≥ 3,600 × (dry minutes) L when the dry spell starts, or move the intake deeper.`);
         return L(`Làng nhận đủ ${big(worst, true)} L mỗi phút nhờ ${tanks} bể. Khi triều phủ cửa, nước tăng (vào − ra)·t. Lúc cạn, nước giảm 3 600·t. Dung tích cần = phần thiếu LŨY KẾ lúc cạn. Cửa ở lạch sâu luôn ngập nên không cần bể.`, `A full ${big(worst, false)} L every minute with ${tanks} tanks. While the tide covers the intake the store rises (in − out)·t; dry, it falls 3,600·t — the capacity needed is the CUMULATIVE shortfall over the dry spell. A deep-channel intake never runs dry, so it needs no tank.`);
     },
-    formula: "S(t) = S₀ + (vào − ra)·t · V_bể ≥ 3 600 × t_cạn",
+    formula: { vi: "S(t) = S₀ + (vào − ra)·t · V_bể ≥ 3 600 × t_cạn", en: "S(t) = S₀ + (in − out)·t · V_tank ≥ 3,600 × t_dry" },
     hint: L("Chọn Bơm, đặt trên bờ và xoay về đất (ô SAU bơm là nước). Nối ống tới cạnh làng. Cửa ở bãi cạn chỉ hút 1 phút nên cần bể. Cầu tàu Tây Bắc chạm lạch sâu.", "Pick the Pump, place it on the shore facing inland (the tile BEHIND it is water). Pipe to the village. Flats intakes pump 1 minute only — add tanks; the north-west jetty reaches the deep channel."),
     variant2: {
         label: L("Triều ròng 2 phút", "Two-minute low tide"),
@@ -7538,7 +7552,7 @@ const L14 = {
             return L(`Phút ít nước nhất, bệnh xá chỉ nhận ${big(c, true)} L. Khi thiếu nước, hai nơi chung mạng chia theo tỉ lệ nhu cầu (2 : 5), bệnh xá chỉ nhận 2/7. Hãy ƯU TIÊN bằng van tràn (làng chỉ lấy phần vượt ngưỡng), cửa lấy riêng hoặc mạch tắt bơm làng khi nước xuống thấp.`, `The clinic's worst minute was only ${big(c, false)} L: short of water, two users on one network share in proportion to demand (2 : 5) — the clinic gets 2/7. You need PRIORITY: an overflow valve (the village gets only what's above a threshold), a dedicated intake, or a circuit that cuts the village pump when the level is low.`);
         return L(`Bệnh xá nhận đủ ${big(c, true)} L mỗi phút, làng nhận trung bình ${big(meanOf(g, 1), true)} L. Ưu tiên = thứ tự cấp nước khi THIẾU. Nơi ưu tiên giữ riêng một phần dự trữ (≥ 2 400 × số phút cạn).`, `The clinic got ${big(c, false)} L every minute; the village averaged ${big(meanOf(g, 1), false)} L. Priority = the order of service when SHORT: the priority user keeps a reserve (≥ 2,400 × dry minutes) the other cannot touch.`);
     },
-    formula: "thiếu nước: phần_i = cung × nhu_cầu_i / Σ nhu_cầu · dự trữ ưu tiên ≥ 2 400 × t_cạn",
+    formula: { vi: "thiếu nước: phần_i = cung × nhu_cầu_i / Σ nhu_cầu · dự trữ ưu tiên ≥ 2 400 × t_cạn", en: "shortage: share_i = supply × demand_i / Σ demand · priority reserve ≥ 2,400 × t_dry" },
     hint: L("Đặt van tràn giữa hai mạng, chọn ngưỡng (C). Nước chỉ sang mạng sau khi mạng trước vượt ngưỡng. Nối bệnh xá vào mạng TRƯỚC van.", "Overflow valve: place it between two networks and set a threshold (C) — water only crosses once the first network is above it. Put the clinic on the network BEFORE the valve."),
     variant2: {
         label: L("Triều ròng 2 phút", "Two-minute low tide"),
@@ -7687,7 +7701,7 @@ const L15 = {
             return L(`Bến nhận ${fmtVi(rateOf(g, 0))} vỏ/phút. Lò cần 20 phôi/phút VÀ 240 khí nóng mỗi mẻ trong MỘT mạng ống kề lò (ống chứa 50 / ô, mạng chứa dưới 240 thì lò không đủ nhiên liệu, mẻ nguội cần 480).`, `Dock ${fmt(rateOf(g, 0))} shells/min: the kiln needs 20 blanks/min AND 240 hot air per batch in ONE pipe network touching it (pipes hold 50 per tile — a network under 240 never fuels a batch; a cold batch needs 480).`);
         return L(`Nhiên liệu ${fmtVi(f)} mảnh / vỏ = (nhiệt lò 240 + nhiệt sấy 4 × 60 − khói thu hồi) ÷ 120 ÷ 4 cho mỗi mẻ. Không thu hồi: 480 / 4 / 120 = 1. Thu hết khói: 360 → 0,75. Phơi gió: chỉ cần nhiệt lò → 0,5 nhưng cần 4 giàn.`, `Fuel ${fmt(f)} shards / shell = (kiln 240 + drying 4 × 60 − recovered smoke) ÷ 120 ÷ 4 per batch. No recovery: 480 / 4 / 120 = 1; all smoke reused: 360 → 0.75; air racks: kiln heat only → 0.5 but four racks.`);
     },
-    formula: "Q_cấp = Q_lò + Q_sấy − Q_thu_hồi = 240 + 240 − 120 (mỗi mẻ 4 vỏ)",
+    formula: { vi: "Q_cấp = Q_lò + Q_sấy − Q_thu_hồi = 240 + 240 − 120 (mỗi mẻ 4 vỏ)", en: "Q_supply = Q_kiln + Q_dryer − Q_recovered = 240 + 240 − 120 (per batch of 4 shells)" },
     hint: L("Nối lò nung với mạng ống chứa ≥ 480 khí nóng (thêm bể), cho ống chạm cạnh lò. Lò đốt mảnh xả khí nóng qua cổng bên TRÁI. Để thu hồi khói, nối cổng xả LÒ NUNG (phía Bắc) vào mạng của buồng sấy.", "The kiln needs a pipe network touching it that holds ≥ 480 hot air (add a tank). A shard burner pushes hot air out of its LEFT side. Pipe the KILN's exhaust (north side) into the dryer's network to recover smoke."),
     variant2: {
         label: L("Đất sét 10/phút", "Clay 10/min"),
@@ -7828,7 +7842,7 @@ const L16 = {
         const p = g.latency.p95 === null ? 0 : g.latency.p95 / SEC;
         return L(`Khí nóng ${Number.isFinite(f) ? Math.round(f) : "—"} / vỏ, P95 ${fmtVi(p)} s. Gom lô n phôi (n chia hết cho 4), chỉ mẻ đầu nguội → (480 + 240 × (n/4 − 1)) / n. n = 4 → 120, n = 8 → 90, n = 12 → 80. Lô càng lớn, càng lâu đủ phôi (nhiên liệu ↔ thời gian chờ).`, `Hot air ${Number.isFinite(f) ? Math.round(f) : "—"} / shell, P95 ${fmt(p)} s. Batch n blanks (n a multiple of 4): only the first sub-batch is cold → (480 + 240 × (n/4 − 1)) / n. n = 4 → 120, n = 8 → 90, n = 12 → 80 — but blanks wait for the batch: delivery time grows with n (fuel ↔ waiting trade-off).`);
     },
-    formula: "nhiên_liệu / vỏ = (480 + 240·(n/4 − 1)) / n",
+    formula: { vi: "nhiên_liệu / vỏ = (480 + 240·(n/4 − 1)) / n", en: "fuel / shell = (480 + 240·(n/4 − 1)) / n" },
     hint: L("Đặt TAY GẮP ở lối ra để kho giữ phôi (kho không tự đẩy hàng vào tay). Đặt cảm biến GOM MẺ sát kho (bấm C để đổi đại lượng). Tín hiệu bật khi kho ≥ ngưỡng và giữ đến khi kho rỗng. Dùng cổng OR để nối tín hiệu tới tay gắp.", "A buffer holds blanks if its exit is an INSERTER (buffers don't push into inserters). Put a BATCH sensor (C cycles the quantity) next to the buffer: on at ≥ threshold, held until empty. Carry the signal to the inserter with OR gates as wire."),
     variant2: {
         label: L("Phôi 16/phút", "Blanks 16/min"),
@@ -8322,7 +8336,7 @@ const L19 = {
         const tg = g.fluid?.toggles ?? 0;
         return L(`Giếng giữ ≥ ${Math.round(mn)} %, làng nhận ${big(meanOf(g, 0), true)} L/phút ≈ mức bù 1 200. Nếu giữ được mực nước, dòng ra DÀI HẠN = dòng vào. ${tg > 30 ? `Bơm bật tắt ${tg} lần — một ngưỡng duy nhất gây "rung"; dùng CHỐT với hai ngưỡng (bật ≥ 60 %, tắt < 25 %) để có vùng trễ.` : "Vùng trễ / van giữ số lần bật tắt thấp."}`, `The well stays ≥ ${Math.round(mn)} %, the village gets ${big(meanOf(g, 0), false)} L/min ≈ the 1,200 refill: with the level held, LONG-RUN outflow = inflow. ${tg > 30 ? `The pump switched ${tg} times — a single threshold chatters; use a LATCH with two thresholds (on ≥ 60 %, off < 25 %) for hysteresis.` : "Hysteresis / the valve keep switching low."}`);
     },
-    formula: "dòng ra dài hạn = dòng vào · bật khi ≥ cao, tắt khi < thấp (trễ)",
+    formula: { vi: "dòng ra dài hạn = dòng vào · bật khi ≥ cao, tắt khi < thấp (trễ)", en: "long-run outflow = inflow · on at ≥ high, off below low (hysteresis)" },
     hint: L("Đặt cảm biến cạnh ống / bể của giếng. Cảm biến đọc ô SAU và phát tín hiệu ra ô TRƯỚC. Xoay mũi tên về phía bơm (hoặc nối qua cổng OR). Tín hiệu 0 = bơm tắt.", "A sensor reads the tile BEHIND it and outputs AHEAD: put it against a pipe / tank tile of the well, arrow towards the pump (or chain OR gates as wire). Signal 0 = pump off."),
     variant2: {
         label: L("Mạch nước yếu", "Weak spring"),
@@ -8841,7 +8855,7 @@ export const L22 = {
             ? `A full ${fmt(r)} crates/min, 95 % within ${fmt(p)} s. Sailing on a timer: smaller loads, but no crate waits for 11 more. Throughput still equals the quarry's 24 because the barge has spare capacity.`
             : `A full ${fmt(r)} crates/min, but 95 % of crates take up to ${fmt(p)} s. Waiting until full: the first crate waits for 11 more — 11 ÷ 0.4 ≈ 28 s at the dock. Throughput can't rise (still the quarry's 24); only the queue grows. Little: L = λ·W.`);
     },
-    formula: "thông lượng = 12 ÷ chu kỳ · chu kỳ = 2·quãng ÷ 2 ô/s + bốc + dỡ · Little: L = λ·W",
+    formula: { vi: "thông lượng = 12 ÷ chu kỳ · chu kỳ = 2·quãng ÷ 2 ô/s + bốc + dỡ · Little: L = λ·W", en: "throughput = 12 ÷ cycle · cycle = 2·distance ÷ 2 tiles/s + load + unload · Little: L = λ·W" },
     hint: L("Nối băng từ mỏ đến kho. Xoay kho ra phía nước. Đặt bến bốc ngay trước kho, quay mặt vào kho. Kéo luồng đến ô nước sát chợ. Đặt bến dỡ quay vào chợ. Đặt sà lan cạnh luồng. Chạm bến bốc rồi bấm C để đổi cách rời bến.", "Belt from the quarry → a store (facing the water) → a loading dock right in front, facing the store. Drag a lane to the water tile by the market, add an unloading dock facing it, then a barge beside the lane. Tap the loading dock and press C to change its departure rule."),
     variant2: {
         label: L("Mùa cao điểm · 48 kiện/phút", "Peak season: 48/min"),
@@ -8859,7 +8873,7 @@ export const L22 = {
             ],
             answer: "a",
         },
-        formula: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 kiện/phút",
+        formula: { vi: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 kiện/phút", en: "12 ÷ (2·17 ÷ 2 + 3 + 3) s × 60 ≈ 31 crates/min" },
     },
     transfer: {
         q: L("Bài áp dụng. Phà chở 40 xe. Một chuyến đi về mất 20 phút, tính cả lúc xe lên và xuống phà. Mỗi giờ phà đưa được tối đa bao nhiêu xe qua sông?", "Transfer: a ferry takes 40 cars; a round trip (loading included) takes 20 min. At most how many cars cross per hour?"),
@@ -9012,7 +9026,7 @@ export const L23 = {
             ? `${fmt(r)} crates/min. Directional signals book the whole strait before a barge enters: the strait is a Petri-net token held by one barge at a time, and the waiting spots in the bays are off the exit path — no circular wait.`
             : `${fmt(r)} crates/min with no signals: one-way lanes (or separate routes) keep every barge moving the same way, so a circular wait can't form — paid for with longer lanes or extra docks.`);
     },
-    formula: "kẹt ⇔ vòng chờ · đèn = giữ khối trước khi vào (token) · một chiều = bỏ vòng",
+    formula: { vi: "kẹt ⇔ vòng chờ · đèn = giữ khối trước khi vào (token) · một chiều = bỏ vòng", en: "deadlock ⇔ circular wait · signal = hold the block before entering (token) · one-way = break the cycle" },
     hint: L("Đèn chỉ chặn sà lan đi theo chiều mũi tên. Đặt một đèn ở mỗi miệng eo. Xoay mũi tên vào eo. Dùng luồng một chiều để tách lối vào và lối ra ở vịnh. Sà lan chờ đèn sẽ không chắn đường sà lan đang ra.", "A signal only stops barges moving WITH its arrow: one at each mouth, arrows pointing into the strait. In each bay split the in- and out-lanes (one-way) so a barge waiting at a red light never sits on the path of one coming out."),
     variant2: {
         label: L("Mỏ tăng lên 90 kiện/phút", "Quarry up to 90/min"),
@@ -10052,7 +10066,7 @@ const L6 = {
             const [x, y] = id.split("/").map(Number);
             return Math.abs(x - a) + Math.abs(y - b) <= 3 ? id : `${fmtVi(a)}/${fmtVi(b)}`;
         },
-        formula: "ưu tiên: 24 − min(24, 15) = 9 · luân phiên 2 ngả: 24 ÷ 2 = 12",
+        formula: { vi: "ưu tiên: 24 − min(24, 15) = 9 · luân phiên 2 ngả: 24 ÷ 2 = 12", en: "priority: 24 − min(24, 15) = 9 · round-robin, 2 ways: 24 ÷ 2 = 12" },
         why: {
             q: L("Sao chia ưu tiên cho 15/9, còn luân phiên hai ngả cho 12/12?", "Why does priority give 15/9 but a two-way round-robin 12/12?"),
             options: [
@@ -10676,7 +10690,7 @@ const L10 = {
         q: L("Trạm có sẵn còn 40 W. Giữ bố cục CỦA BẠN, bến nhận bao nhiêu lõi/phút?", "The existing station drops to 40 W, YOUR layout unchanged. Cores/min at the dock?"),
         options: opt("10", "15", "20", "25"),
         answerOf: ({ g }) => nearestWithin(opt("10", "15", "20", "25"), g.minPerMin, 2.4),
-        formula: "s = min(1, S/D) = (40 + nguồn mới) / 120",
+        formula: { vi: "s = min(1, S/D) = (40 + nguồn mới) / 120", en: "s = min(1, S/D) = (40 + new source) / 120" },
         why: {
             q: L("Khi lưới thiếu điện, máy nào chậm lại?", "In an underpowered network, which machines slow down?"),
             options: [
