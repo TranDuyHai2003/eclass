@@ -26,6 +26,7 @@ import { FrameRing } from "./FrameRing";
 import { FrameFx } from "@/components/avatar/FrameFx";
 import { FrameCut, PetImage, faceBoxStyle, hasCutFrame } from "@/components/studio/CutArt";
 import { applyGameConfig, type GameConfigData } from "@/lib/game/game-config-shared";
+import { faceCenterDx } from "@/components/studio/AvatarFace";
 
 export interface DecorStudioProps {
   /** Giá đồ admin sửa (GameConfig) — áp trước khi vẽ */
@@ -723,7 +724,11 @@ function HairCards({ gender, config, has, put, hot, saved }: { gender: Gender; c
               <span className={cn("absolute left-1.5 top-1.5 z-10 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold text-white shadow", badge === "Hot" ? "bg-[#E5484D]" : "bg-[#2F80ED]")}>{badge}</span>
             )}
             <span className="relative block aspect-square overflow-hidden bg-gradient-to-b from-[#EEF2FF] to-[#F8F6FF]" aria-hidden>
-              <span className="block h-full w-full" style={{ transform: "scale(1.38) translateY(13%)" }}>
+              <span className="block h-full w-full" style={{ transform: (() => {
+                // căn giữa theo mắt (đầu vẽ tay lệch trái trong ô tranh — 02/12/2026)
+                const l = paintedLook({ ...config, hair: it.id, gender });
+                return l ? `scale(1.38) translate(${faceCenterDx(l.index)}%, 13%)` : "scale(1.38) translateY(13%)";
+              })() }}>
                 <Chibi config={{ ...config, hair: it.id, gender, accessory: null, background: null, frame: null, effect: null }} size={96} className="h-full w-full" />
               </span>
             </span>

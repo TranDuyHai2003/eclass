@@ -8,6 +8,7 @@ import { commitTempFile } from "@/lib/b2";
 import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
 import { reconcileXuSafely } from "@/lib/points/reconcile";
 import { applyTestMatrix } from "@/lib/test-matrix";
+import { keepEssayGrade, type GradedEssay } from "@/lib/essay-keep";
 import { onAttemptDeleted, onEssayGraded, onTestSubmitted } from "@/lib/points/hooks";
 
 // =============================================
@@ -527,6 +528,13 @@ export async function submitTestAttempt(
 
   let rawTotalScore = 0;
   const answersData: any[] = [];
+  // Bài thầy mở lại: điểm / nhận xét tự luận đã chấm (lib/essay-keep.ts)
+  const prevEssays = new Map(
+    (await prisma.studentAnswer.findMany({
+      where: { attemptId, question: { type: "ESSAY" } },
+      select: { questionId: true, answerProvided: true, isCorrect: true, pointsAwarded: true, feedback: true },
+    })).map((a) => [a.questionId, a]),
+  );
   
   for (const ans of studentAnswers) {
     const q = questionMap.get(ans.questionId);
@@ -539,12 +547,16 @@ export async function submitTestAttempt(
 
     let isCorrect: boolean | null = false;
     let pointsAwarded = 0;
+    let feedback: string | null = null;
     const subAnswersData: any[] = [];
 
     if (q.type === 'MULTIPLE_CHOICE' || q.type === 'TRUE_FALSE' || q.type === 'SHORT_ANSWER') {
       isCorrect = checkAnswerMatch(ans.answerProvided, q.correctAnswer, q.type);
     } else if (q.type === 'ESSAY') {
-      isCorrect = null;
+      const kept = keepEssayGrade(prevEssays.get(q.id), ans.answerProvided, q.points || 0);
+      isCorrect = kept.isCorrect;
+      pointsAwarded = kept.pointsAwarded;
+      feedback = kept.feedback;
     } else if (q.type === 'MULTIPLE_CHOICE_GROUP') {
       const subAnsInput = ans.subAnswers || [];
       const subQuestions = q.subQuestions || [];
@@ -595,6 +607,7 @@ export async function submitTestAttempt(
       answerProvided: ans.answerProvided,
       isCorrect,
       pointsAwarded,
+      feedback,
       subAnswersData
     });
   }
@@ -635,6 +648,7 @@ export async function submitTestAttempt(
           answerProvided: ansData.answerProvided,
           isCorrect: ansData.isCorrect,
           pointsAwarded: ansData.pointsAwarded,
+          feedback: ansData.feedback ?? null,
           subAnswers: ansData.subAnswersData && ansData.subAnswersData.length > 0 ? {
             create: ansData.subAnswersData
           } : undefined
@@ -889,6 +903,7 @@ export async function gradeStudentAnswer(
   await onEssayGraded(answer.attemptId);
 
   revalidatePath(`/watch/${answer.attempt.test.lessonId}/results/${answer.attemptId}`);
+  revalidatePath("/ranking"); // chấm xong tự luận → bài được tính vào bảng xếp hạng
   return { success: true };
 }
 
@@ -995,18 +1010,27 @@ export async function saveTestDraft(attemptId: string, answers: { questionId: st
     `;
     if (locked.length === 0 || locked[0].completedAt) return;
 
+    // Bài thầy mở lại: giữ điểm / nhận xét tự luận đã chấm qua các lần lưu nháp (lib/essay-keep.ts)
+    const prevEssays = new Map<string, GradedEssay>(
+      (await tx.studentAnswer.findMany({
+        where: { attemptId, question: { type: "ESSAY" } },
+        select: { questionId: true, answerProvided: true, isCorrect: true, pointsAwarded: true, feedback: true },
+      })).map((a: GradedEssay) => [a.questionId, a]),
+    );
+
     await tx.studentAnswer.deleteMany({
       where: { attemptId }
     });
 
     if (answers.length > 0) {
       await tx.studentAnswer.createMany({
-        data: answers.map(ans => ({
-          attemptId,
-          questionId: ans.questionId,
-          answerProvided: ans.answerProvided,
-          pointsAwarded: 0,
-        }))
+        data: answers.map((ans) => {
+          const prev = prevEssays.get(ans.questionId);
+          if (!prev) return { attemptId, questionId: ans.questionId, answerProvided: ans.answerProvided, pointsAwarded: 0 };
+          // Câu chưa sửa giữ nguyên kết quả chấm; câu đã sửa → chờ chấm lại, nhận xét cũ kèm nhãn "đã nộp lại · điểm cũ"
+          const kept = keepEssayGrade(prev, ans.answerProvided, Number.POSITIVE_INFINITY);
+          return { attemptId, questionId: ans.questionId, answerProvided: ans.answerProvided, ...kept };
+        }),
       });
     }
   });
