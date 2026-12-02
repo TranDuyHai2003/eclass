@@ -267,3 +267,12 @@ test("Cầu tàu màn 13: ô đất chìa ra nước một ô bề ngang = cầu
   assert.ok(b.max.x - b.min.x > 0.99 && b.max.z - b.min.z > 0.99, "sàn phủ trọn bề ngang ô (trước: thanh mảnh)");
   assert.equal(planPiers(srcOf("bargeclock")).length, 0, "mũi đất 9 ô của màn 22 không thành cầu gỗ");
 });
+
+test("người dùng 02/12: cầm công cụ xây KHÔNG tự phóng to máy quay — ô nhỏ chỉ nhắc chụm một lần", () => {
+  const src = readFileSync(path.join(root, "components/world/factory/FactoryScene.tsx"), "utf8");
+  const clamp = /function clampCam\(\) \{([\s\S]*?)\n\}/.exec(src)?.[1] ?? "";
+  assert.ok(clamp.length > 0);
+  assert.doesNotMatch(clamp, /tool|32 \* FOV_T/);
+  assert.match(src, /function smallCellHint\(\)[\s\S]{0,300}qolToast/);
+  assert.match(src, /s\.tool !== p\.tool && s\.tool !== "view"\) smallCellHint\(\)/);
+});

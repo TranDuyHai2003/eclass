@@ -1223,6 +1223,10 @@ function CameraRig() {
     cam.obj = camera;
     return () => void (cam.obj = null);
   }, [camera]);
+  // cầm công cụ xây trên màn cảm ứng mà ô quá nhỏ → gợi ý chụm (không tự phóng to)
+  useEffect(() => useFactory.subscribe((s, p) => {
+    if (s.tool !== p.tool && s.tool !== "view") smallCellHint();
+  }), []);
   useEffect(() => {
     cam.vh = size.height;
     cam.touch = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -1300,11 +1304,18 @@ function clampCam() {
   const mz = live.H / 2 + 3;
   cam.tx = Math.max(-mx, Math.min(mx, cam.tx));
   cam.tz = Math.max(-mz, Math.min(mz, cam.tz));
-  // màn cảm ứng + đang cầm công cụ xây: ô lưới ≥ 32 px CSS (chơi thử B: ô 14–25 px, chạm lệch) — xem toàn cảnh bằng nút "Toàn cảnh"
-  // "Toàn cảnh" (cam.free) bỏ kẹp tới khi chụm / cuộn hoặc sang màn khác — đổi công cụ KHÔNG bỏ (F21)
-  const build = cam.touch && cam.vh > 0 && useFactory.getState().tool !== "view" && !cam.free;
-  const maxD = build ? Math.max(6, cam.vh / (2 * 32 * FOV_T)) : Infinity;
-  cam.dist = Math.max(Math.min(6, cam.fit * 0.5), Math.min(cam.fit * 1.8, maxD, cam.dist));
+  // KHÔNG tự phóng to khi cầm công cụ xây (người dùng 02/12: mất khung vừa chỉnh) — ô nhỏ thì chỉ gợi ý chụm (smallCellHint)
+  cam.dist = Math.max(Math.min(6, cam.fit * 0.5), Math.min(cam.fit * 1.8, cam.dist));
+}
+/** cỡ ô lưới (px CSS) ở khoảng cách hiện tại */
+export const cellPx = () => (cam.vh > 0 ? cam.vh / (2 * cam.dist * FOV_T) : 99);
+let smallHintShown = false;
+/** màn cảm ứng + cầm công cụ xây + ô < 28 px → nhắc một lần mỗi phiên "chụm hai ngón để phóng to" (thay cho tự phóng to) */
+function smallCellHint() {
+  if (smallHintShown || !cam.touch || cellPx() >= 28) return;
+  smallHintShown = true;
+  const vi = useWorld.getState().lang === "vi";
+  qolToast(vi ? "Ô hơi nhỏ — chụm hai ngón để phóng to cho dễ đặt" : "Tiles are small — pinch with two fingers to zoom in", { key: "factory-zoom", ms: 3000 });
 }
 /** nút "Toàn cảnh": lùi máy quay về khung vừa cả bản đồ — GIỮ công cụ đang cầm (chơi thử D: trước tự đổi sang Xem, không báo) */
 export function overviewCam() {
@@ -1314,8 +1325,7 @@ export function overviewCam() {
   cam.tx = 0;
   cam.tz = 0;
 }
-// F21 (chơi thử mù đợt 3): trước đây đổi công cụ / mở bánh xe là bỏ "Toàn cảnh" → máy quay tự phóng to lại, mất khung người chơi đã
-// chọn. Giờ "Toàn cảnh" giữ tới khi người chơi tự chụm / cuộn (hoặc sang màn khác); chỉ khi CHƯA bấm Toàn cảnh mới kẹp ô ≥ 32 px.
+// F21 + người dùng 02/12: đổi công cụ KHÔNG bao giờ tự phóng to máy quay; cam.free chỉ còn đánh dấu đã bấm "Toàn cảnh".
 
 // ───────────── điều khiển xây ─────────────
 
