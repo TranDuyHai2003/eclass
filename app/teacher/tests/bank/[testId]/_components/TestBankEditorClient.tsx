@@ -31,7 +31,7 @@ import { getTeacherCoursesWithLessons, mapTestToLesson, unmapTest } from "@/acti
 import { toast } from "sonner";
 import UnifiedTestBuilder from "@/components/teacher/test-builder/UnifiedTestBuilder";
 import type { UnifiedSaveData } from "@/components/teacher/test-builder/UnifiedTestBuilder";
-import { toLocalInput } from "@/lib/datetime-local";
+import { fromLocalInput, toLocalInput } from "@/lib/datetime-local";
 
 type TabKey = "config" | "content" | "mapping" | "analytics";
 
@@ -208,7 +208,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
           pdfUrl,
           duration: Number(duration),
           passScore: passScore ? Number(passScore) : null,
-          dueDate: dueDate ? new Date(dueDate).toISOString() : null,
+          dueDate: fromLocalInput(dueDate)?.toISOString() ?? null,
           type: testType,
         }),
       });
@@ -246,7 +246,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
     explanation: testData?.explanation || "",
     videoUrl: testData?.videoUrl || "",
     audioUrl: testData?.audioUrl || "",
-    dueDate: dueDate ? new Date(dueDate) : null,
+    dueDate: fromLocalInput(dueDate),
     sections: testData?.sections || [],
   }), [testId, pdfUrl, duration, dueDate, testData, testType]);
 

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { CalendarClock, Loader2, Trash2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { toLocalInput } from "@/lib/datetime-local";
+import { fromLocalInput, toLocalInput } from "@/lib/datetime-local";
 
 export interface ClassDeadline {
   classId: string;
@@ -26,7 +26,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
   const save = async () => {
     setPending(true);
     try {
-      const deadlines = rows.map((r) => ({ classId: r.classId, dueDate: r.value ? new Date(r.value).toISOString() : null }));
+      const deadlines = rows.map((r) => ({ classId: r.classId, dueDate: fromLocalInput(r.value)?.toISOString() ?? null }));
       const res = await fetch(`/api/tests/${testId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deadlines }) });
       if (!res.ok) throw new Error(await res.text());
       toast.success("Đã lưu hạn theo lớp.");

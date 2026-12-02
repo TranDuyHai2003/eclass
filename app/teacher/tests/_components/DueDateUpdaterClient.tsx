@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { Loader2, Calendar } from "lucide-react";
-import { toLocalInput } from "@/lib/datetime-local";
+import { fromLocalInput, toLocalInput } from "@/lib/datetime-local";
 
 interface DueDateUpdaterClientProps {
   testId: string;
@@ -22,7 +22,7 @@ export default function DueDateUpdaterClient({
   const handleDateChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const newDateStr = e.target.value;
     // Allow clearing the date as well
-    const payload = newDateStr ? new Date(newDateStr).toISOString() : null;
+    const payload = fromLocalInput(newDateStr)?.toISOString() ?? null;
 
     setIsPending(true);
     try {

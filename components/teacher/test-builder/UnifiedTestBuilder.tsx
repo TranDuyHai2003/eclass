@@ -49,7 +49,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Sparkles, FileWarning } from "lucide-react";
-import { toLocalInput } from "@/lib/datetime-local";
+import { fromLocalInput, toLocalInput } from "@/lib/datetime-local";
 
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
   ssr: false,
@@ -589,7 +589,7 @@ export default function UnifiedTestBuilder({
           explanation,
           solutionVideos: processedVideos,
           audioUrl,
-          dueDate: dueDate ? new Date(dueDate) : null,
+          dueDate: fromLocalInput(dueDate),
         });
 
         if (!resSave.success) throw new Error("Lỗi khi lưu thông tin chung");
