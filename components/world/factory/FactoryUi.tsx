@@ -75,6 +75,7 @@ import {
   setFilterItem,
   setMode,
   setSpeed,
+  sitesNow,
   specOf,
   stars2,
   startMeasure,
@@ -114,7 +115,8 @@ import { ScienceHub } from "./science/ScienceHub";
 // D1 · bố cục game: hotbar, tấm phủ Trạm điều hành, hướng dẫn trong cảnh, phản hồi bám cảnh
 import { Hotbar, type Slot } from "./ui/Hotbar";
 import { TOOL_META } from "./ui/toolMeta";
-import { toolName } from "@/lib/world/factory/toolNames";
+import { SITE_NAMES, lowerFirst, sinkName, sitesOf, toolName, type SinkSite } from "@/lib/world/factory/toolNames";
+import { usePtr } from "./ui/coarse";
 import { Terminal, type TermDef } from "./ui/Terminal";
 import { closeTerm, openTerm, toggleTerm, useTermTab } from "./ui/termStore";
 import { Coach, TutorialList } from "./ui/Coach";
@@ -135,6 +137,8 @@ import "./ui/ui4.css";
 import "./ui/ui5.css";
 import "./ui/ui6.css";
 import "./ui/ui7.css";
+import "./ui/ui8.css";
+import { TurnButton } from "./ui/TurnButton";
 import { LaneTabs, useLaneHost, useLaneSlot } from "./ui/Lane";
 
 type Tx = (vi: string, en: string) => string;
@@ -289,7 +293,9 @@ function useJobPct(): number | null {
 export function FactoryUi({ onExit }: { onExit: () => void }) {
   const lang = useLang() as Lang;
   const vi = lang === "vi";
-  const T: Tx = (a, b) => (vi ? a : b);
+  // dùng chuột: "Chạm" / "Tap" → "Nhấp" / "Click" ở MỌI chữ của HUD (toolNames.byPointer — chơi thử mù đợt 5)
+  const P = usePtr();
+  const T: Tx = (a, b) => P(vi ? a : b);
   const compact = useCompact();
   const level = useFactory((s) => s.level);
   const mode = useFactory((s) => s.mode);
@@ -526,11 +532,13 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
             : tool === "lane" || tool === "oneway"
               ? T("Chạm ô cuối để vạch luồng (chạm lại ô đầu = 1 ô)", "Tap the end tile to mark the lane (tap the start again = 1 tile)")
               : T("Chạm ô cuối để nối băng (chạm lại ô đầu = 1 ô)", "Tap the end tile to lay the belt (tap the start again = 1 tile)")
-          : mode === "deep" && l2
-            ? l2.deep.label[lang] + " · " + l2.deep.goal[lang]
-            : mode === "variant" && l2
-              ? l2.variant2.desc[lang]
-              : spec && specText(spec, variantRs1).goal[lang];
+          : P(
+              mode === "deep" && l2
+                ? l2.deep.label[lang] + " · " + l2.deep.goal[lang]
+                : mode === "variant" && l2
+                  ? l2.variant2.desc[lang]
+                  : ((spec && specText(spec, variantRs1).goal[lang]) ?? ""),
+            );
   const cfg = toolCfgOf(spec);
   const gridLevel = !!(cfg && (cfg.gridPower || cfg.tools.includes("pole")));
   const obsLabel = power ? T("Điện", "Power") : overlay ? T("Dòng", "Flow") : T("Quan sát", "View");
@@ -593,7 +601,7 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
                 </i>
                 {/* dòng thu một hàng (điện thoại ngang): câu NGẮN nói ý chính thay vì cắt "…" lời chẩn đoán dài (chơi thử mù đợt 4,
                     màn 23) — mở ▾ hiện đủ lời */}
-                {hint ? ((!goalOpen && hintText?.short) || hintText || specText(spec, variantRs1).hint)[lang] : goalText}
+                {hint ? P(((!goalOpen && hintText?.short) || hintText || specText(spec, variantRs1).hint)[lang]) : goalText}
               </span>
               {answered && !predictOpen && mode === "main" && (
                 <button
@@ -699,6 +707,8 @@ export function FactoryUi({ onExit }: { onExit: () => void }) {
       <SciencePanels lang={lang} />
       <WorldMarks />
 
+      {/* màn cảm ứng, cầm công cụ có hướng: nút xoay TRƯỚC khi đặt (cạnh cụm thao tác) */}
+      <TurnButton T={T} />
       {/* dưới phải: cụm thao tác + CHẤM */}
       <div className="w-fc__acts" role="group" aria-label={T("Thao tác", "Actions")} data-label-avoid>
         <button type="button" className="w-fc__btn" onClick={undo} disabled={!canUndo} aria-label={T("Hoàn tác", "Undo")} title={`${T("Hoàn tác", "Undo")} (Ctrl+Z)`}>
@@ -1324,7 +1334,7 @@ function ResultCard({ T, lang, played }: { T: Tx; lang: Lang; played?: boolean }
           {specText(spec, variant).explain[lang]} <code>{fmla(specText(spec, variant).formula, lang)}</code>
         </p>
       )}
-      {!v.pass && <p className="w-fc__why">{(hintText ?? specText(spec, variant).hint)[lang]}</p>}
+      {!v.pass && <p className="w-fc__why">{T((hintText ?? specText(spec, variant).hint).vi, (hintText ?? specText(spec, variant).hint).en)}</p>}
       </div>
       <div className="w-fc__rcol w-fc__rcol--b">
       {v.pass && spec.quiz && (
@@ -1425,8 +1435,10 @@ function ScrollHint({ box, T }: { box: React.RefObject<HTMLDivElement | null>; T
 // ───────────── kết quả màn 4–12: nhiều trục ─────────────
 
 /** tên trục: "Hàng tới bến" là bến THẤP nhất — màn nhiều bến ghi rõ (chơi thử D: "Hàng tới bến 30" khi bến B nhận 40) */
-function axisName(k: AxisKey, docks: number, lang: Lang) {
-  if (k === "rate" && docks > 1) return lang === "vi" ? "Bến thấp nhất" : "Lowest dock";
+function axisName(k: AxisKey, docks: number, lang: Lang, sink: SinkSite = "dock") {
+  if (k === "rate" && docks > 1) return lang === "vi" ? `${SITE_NAMES[sink].vi} thấp nhất` : `Lowest ${lowerFirst(SITE_NAMES[sink].en)}`;
+  // chợ / cảng (màn 22–27): "Hàng tới chợ" — cùng tên với đề và nhãn trong cảnh (chơi thử mù đợt 5: "Hàng tới bến" ở màn không có bến nhận)
+  if (k === "rate" && sink !== "dock" && lang === "vi") return `Hàng tới ${lowerFirst(SITE_NAMES[sink].vi)}`;
   return AXES[k].name[lang];
 }
 
@@ -1518,7 +1530,8 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
   // biến thể: bố cục giao số đo xa mọi lựa chọn (vd. 0/phút vì tắc) → không hỏi "vì sao", mời sửa rồi chạy lại (chơi thử C · B2)
   const viable = !variantRun || variantViable(spec, res.variantAnswer);
   const formula = fmla(variantRun ? (spec.variant2.formula ?? spec.formula) : spec.formula, lang);
-  const hintNow = (hintText ?? spec.hint)[lang];
+  // T đổi "Chạm" → "Nhấp" khi dùng chuột (lời gợi ý của màn viết theo cảm ứng)
+  const hintNow = T((hintText ?? spec.hint).vi, (hintText ?? spec.hint).en);
   const ans = spec.predict.answer;
 
   return (
@@ -1575,7 +1588,7 @@ function ResultCard2({ spec, T, lang, played }: { spec: Level2; T: Tx; lang: Lan
               const better = j.pass && !variantRun && b !== undefined && v !== null && (AXES[k].better > 0 ? v > b + 1e-9 : v < b - 1e-9);
               return (
                 <div key={k} className="w-fc__axis">
-                  <small title={AXES[k].term?.[lang]}>{axisName(k, ctx.g.sinks.length, lang)}</small>
+                  <small title={AXES[k].term?.[lang]}>{axisName(k, ctx.g.sinks.length, lang, sitesOf(spec.island).sink)}</small>
                   <b>
                     <CountUp v={v} fmt={(x) => fmtAxis(k, x, lang)} />
                   </b>
@@ -1792,7 +1805,7 @@ function Compare({ spec, T, lang }: { spec: Level2; T: Tx; lang: Lang }) {
             const pos = (x: number) => (hi === lo ? 50 : 4 + ((x - lo) / (hi - lo)) * 92);
             return (
               <tr key={k} className={spec.axes.includes(k) ? "is-pin" : ""}>
-                <td title={AXES[k].term?.[lang]}>{axisName(k, ctx.g.sinks.length, lang)}</td>
+                <td title={AXES[k].term?.[lang]}>{axisName(k, ctx.g.sinks.length, lang, sitesOf(spec.island).sink)}</td>
                 <td>
                   <b>{fmtAxis(k, v, lang)}</b>
                 </td>
@@ -2043,7 +2056,9 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
             ? { t: STATE_TEXT[2][lang === "vi" ? 0 : 1], c: "s2" }
             : { t: STATE_TEXT[st]?.[lang === "vi" ? 0 : 1] ?? "", c: `s${st}` };
   } else if (e.kind === KIND.SOURCE) {
-    name = e.p0 === ITEM.SAND ? T("Mỏ cát", "Sand pit") : e.p0 === ITEM.CORE ? T("Kho lõi", "Core store") : e.p0 === ITEM.SHELL ? T("Kho vỏ", "Shell store") : T("Kho hàng", "Crate yard");
+    // một tên cho nguồn hàng (chơi thử mù đợt 5: thẻ mỏ ghi "Kho hàng", trùng "Kho đệm" trên hotbar) — màn 22–27 gọi "Mỏ" như đề
+    const src = SITE_NAMES[sitesNow(level).src];
+    name = e.p0 === ITEM.SAND ? T("Mỏ cát", "Sand pit") : e.p0 === ITEM.CORE ? T("Nguồn lõi", "Core source") : e.p0 === ITEM.SHELL ? T("Nguồn vỏ", "Shell source") : T(src.vi, src.en);
     detail = e.p2 ? T("Nguồn theo nhịp xung", "Scheduled (pulsed) source") : `${ITEMS[e.p0].name[lang]} · ${Math.round((e.p1 / 60) * 10) / 10}/${T("phút", "min")}`;
     // sandbox: máy khoan của người chơi trên mỏ hữu hạn (p2 = lịch "cạn" khi mỏ hết)
     if (level === WORLD_ID && !e.locked) {
@@ -2078,7 +2093,10 @@ function InfoCard({ id, T, lang }: { id: number; T: Tx; lang: Lang }) {
     name = toolName("chest", lang);
     detail = `${extra}/${e.p0} · FIFO`;
   } else if (e.kind === KIND.SINK) {
-    name = `${T("Bến", "Dock")} ${"ABCD"[e.p1] ?? ""}`;
+    // chợ / cảng / bến A — cùng tên với đề và nhãn trong cảnh (FactoryScene.WorldLabels)
+    let nSink = 0;
+    for (const x of live.grid.values()) if (x.kind === KIND.SINK) nSink++;
+    name = sinkName(sitesNow(level).sink, e.p1, nSink, lang);
     detail = (e.p0 ? `${T("Nhận", "Accepts")}: ${ITEMS[e.p0].name[lang]}` : T("Nhận mọi món", "Accepts anything")) + (e.p2 ? T(" · theo vé (1 món mỗi vé)", " · ticketed (1 item per ticket)") : "");
     const sx = stats?.sinkx;
     if (sx) for (let i = 0; i < sx.length; i += SINK_STAT_STRIDE) if (sx[i] === id && sx[i + 2] > 0) detail += T(` · vé trống ${sx[i + 2]}`, ` · empty tickets ${sx[i + 2]}`);

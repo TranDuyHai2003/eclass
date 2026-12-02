@@ -37,6 +37,8 @@ import { WORLD_ID } from "@/lib/world/factory/world/runtime";
 import { WORLD_SPEC, toolCfgOf } from "@/lib/world/factory/world/spec";
 import { isBeltTool } from "@/lib/world/factory/levels";
 import { startTool } from "@/lib/world/factory/tutorial";
+import { SITE_NAMES, lowerFirst, sinkName, sitesOf, type Sites } from "@/lib/world/factory/toolNames";
+import { ptr } from "./ui/coarse";
 import { onWorldMsg, worldAttach, worldInitMsg, worldLeave, worldStop } from "./sandbox/sandboxState";
 
 export type Tool = ToolId | "view" | "remove";
@@ -255,8 +257,14 @@ export const useFactory = create<FS>(() => ({
 }));
 
 const vi = () => useWorld.getState().lang === "vi";
-const T = (a: string, b: string) => (vi() ? a : b);
+// chữ toast / gợi ý: dùng chuột thì "Chạm" → "Nhấp" (toolNames.byPointer — chơi thử mù đợt 5)
+const T = (a: string, b: string) => ptr(vi() ? a : b);
 export const specOf = (id: string) => ALL_BY_ID[id] ?? (id === WORLD_ID ? WORLD_SPEC : undefined);
+/** loại nơi nhận / nguồn của màn đang chơi (chợ / cảng / bến; mỏ / nguồn) — một tên cho nhãn cảnh, thẻ, lời chẩn đoán */
+export function sitesNow(level = useFactory.getState().level): Sites {
+  const sp = specOf(level);
+  return sitesOf(sp && isLevel2(sp) ? sp.island : undefined);
+}
 
 // ───────────── vòng đời ─────────────
 
@@ -1342,6 +1350,23 @@ export function exitVariant() {
   sfx.uiBack();
 }
 
+/**
+ * mốc của lời gợi ý (diag.landmarkOf nói "bến A" / "nguồn") đổi sang tên nơi nhận / nguồn CỦA MÀN: "cạnh chợ", "cách cảng 2 ô", "cạnh mỏ"
+ * (chơi thử mù đợt 5, màn 27: "cách bến A 2 ô" trong khi đề và thẻ gọi là cảng)
+ */
+function siteWords(lm: { vi: string; en: string }): { vi: string; en: string } {
+  const st = sitesNow();
+  if (st.sink === "dock" && st.src === "source") return lm;
+  let n = 0;
+  for (const e of live.grid.values()) if (e.kind === KIND.SINK) n++;
+  const sink = (lang: "vi" | "en") => (_m: string, l: string) => lowerFirst(sinkName(st.sink, Math.max(0, "ABCD".indexOf(l)), n, lang));
+  const src = SITE_NAMES[st.src];
+  return {
+    vi: lm.vi.replace(/bến ?([A-D]?)\b/u, sink("vi")).replace(/nguồn/u, lowerFirst(src.vi)),
+    en: lm.en.replace(/dock ?([A-D]?)\b/, sink("en")).replace(/the source/, `the ${lowerFirst(src.en)}`),
+  };
+}
+
 /** gợi ý theo bố cục thật (diag.layoutIssue) — null nếu không thấy lỗi nối */
 export function layoutHint(): { vi: string; en: string; at: { x: number; y: number } } | null {
   const i = layoutIssue(mirrorMap(), live.grid.values());
@@ -1351,7 +1376,7 @@ export function layoutHint(): { vi: string; en: string; at: { x: number; y: numb
   const rotVi = touch ? "Chạm ô đó rồi bấm Xoay ↻" : "Xoay (R)";
   const rotEn = touch ? "Tap it and press Rotate ↻" : "Rotate (R)";
   // không in toạ độ lưới (chơi thử D · bug 7): nói theo mốc gần nhất + tô vòng vàng nhấp nháy ở ô đó (`at`, FactoryScene)
-  const lm = landmarkOf(live.grid.values(), i.x, i.y);
+  const lm = siteWords(landmarkOf(live.grid.values(), i.x, i.y));
   const vAt = `(vòng vàng${lm.vi ? ", " + lm.vi : ""})`;
   const eAt = `(amber ring${lm.en ? ", " + lm.en : ""})`;
   const at = { x: i.x, y: i.y };

@@ -11,7 +11,7 @@ import { Check, ChevronDown, GraduationCap, RotateCcw } from "lucide-react";
 import { ALL_BY_ID, ORDER, isLevel2 } from "@/lib/world/factory/levels2";
 import { toolKey } from "@/lib/world/factory/sim";
 import { TER } from "@/lib/world/factory/defs";
-import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, TUT_STEP_GAP_MS, debutOf, focusOf, pickTutorial, stepAt, stepTarget, stepText, tutRest, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
+import { EMPTY_SNAP, TUTORIALS, TUT_BY_ID, TUT_STEP_GAP_MS, chipText, debutOf, focusOf, pickTutorial, stepAt, stepTarget, stepText, tutRest, type Tutorial, type TutSnap } from "@/lib/world/factory/tutorial";
 import { sfx } from "@/lib/world/sfx";
 import { qolToast } from "../../ui/notes";
 import { live, specOf, useFactory } from "../factoryState";
@@ -22,7 +22,7 @@ import { safeInsets, tileCenter } from "./anchor";
 import { loadCoach, markSeen, replayTut, resetTuts, setTutOff, useCoach } from "./coachStore";
 import { termTab } from "./termStore";
 import { useLaneSlot } from "./Lane";
-import { useCoarse } from "./coarse";
+import { useCoarse, useFine } from "./coarse";
 
 /** khối HUD thẻ hướng dẫn phải tránh (UI lượt 3 — chồng lấn) */
 const COACH_AVOID = ".w-qtoast, .w-b1__alert, .w-fc__ms, .w-fc__cine, .w-fc__card--info, .w-hb, .w-hb__wi, .w-fc__acts, .w-fc__goal, .w-fc__lvl, .w-fc__sys, .w-fc__out, .w-sb__bar, .w-fc__pow, .w-fc__unl, .w-sci__glass, .w-sci__pins";
@@ -138,12 +138,15 @@ export function Coach({ lang }: { lang: Lang }) {
   const save = useCoach((s) => s.save);
   const loaded = useCoach((s) => s.loaded);
   const coarse = useCoarse();
+  const fine = useFine();
   // gap: mốc hết nhịp nghỉ ✓ giữa hai bước (0 = không nghỉ), next: bước sẽ sang khi hết nghỉ, tk: khoá đích đang chỉ (đích động đổi theo cảnh)
   const run = useRef<{ t: Tutorial; i: number; base: TutSnap; gap: number; next: number; tk: string } | null>(null);
   // done = đang báo ✓ cho bước vừa xong (chơi thử mù 1/12, F7: bước kế hiện NGAY, không kịp thấy mình vừa làm đúng)
   const [view, setView] = useState<{ id: string; i: number; done?: boolean } | null>(null);
   // điện thoại ngang: thẻ thu thành CHIP (một dòng biểu tượng + chữ bước) — chạm cảnh / sau 9 s tự thu, chạm chip để mở lại
   const [chip, setChip] = useState(false);
+  const chipRef = useRef(chip);
+  chipRef.current = chip;
   const card = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   // UI lượt 4: điện thoại ngang — thẻ nằm trong khe thông tin (cột trái), nhường lớp ưu tiên cao hơn (thẻ công trình, cảnh báo…)
@@ -233,10 +236,16 @@ export function Coach({ lang }: { lang: Lang }) {
 
   // khe (điện thoại ngang): thẻ mở → tự thu thành chip khi người chơi chạm cảnh (bắt đầu làm) hoặc sau 9 s
   // (đếm giờ chỉ khi thẻ ĐANG HIỆN trong khe — trước đó có thể đang chờ sau thẻ "Công cụ mới")
+  // Chơi thử mù đợt 5 (màn 22): thẻ có lúc không tự thu, che bến bốc ở mép trái — đồng hồ 9 s phụ thuộc `view` (đối tượng mới mỗi
+  // bước / mỗi nhịp ✓) nên bước nào cũng đếm lại từ đầu; chạm hotbar / thẻ công trình (không phải canvas) cũng không thu. Giờ: đếm
+  // theo BÀI (id), chạm cảnh HAY chạm thanh công cụ đều thu; thẻ đè lên chính ô nó chỉ → thu ngay (place()).
+  const hasView = !!view;
+  const viewId = view?.id;
   useEffect(() => {
-    if (!lane || !view || chip || !shown) return;
+    if (!lane || !hasView || chip || !shown) return;
     const down = (e: PointerEvent) => {
-      if ((e.target as Element | null)?.tagName === "CANVAS") setChip(true);
+      const t = e.target as Element | null;
+      if (t?.tagName === "CANVAS" || t?.closest?.(".w-hb, .w-fc__acts, .w-fc__turn")) setChip(true);
     };
     window.addEventListener("pointerdown", down, true);
     const tm = window.setTimeout(() => setChip(true), 9000);
@@ -244,7 +253,7 @@ export function Coach({ lang }: { lang: Lang }) {
       window.removeEventListener("pointerdown", down, true);
       window.clearTimeout(tm);
     };
-  }, [lane, view, chip, shown]);
+  }, [lane, hasView, viewId, chip, shown]);
 
   // đặt thẻ + vòng sáng theo đích (mỗi khung: máy quay trượt, HUD đổi bố cục)
   useEffect(() => {
@@ -319,6 +328,17 @@ export function Coach({ lang }: { lang: Lang }) {
         // khe đang nhường tấm lớn (thẻ dự đoán / Bài Sâu / kết quả / bản đồ / bánh xe — ui4.css) → tắt cả vòng sáng
         const yield_ = !!document.querySelector(".w-qc, .w-dq, .w-fc__card--res, .w-lm, .w-hb__wheel");
         const vis = ln.shown && !hide && !yield_;
+        // thẻ mở đang ĐÈ lên chính ô nó chỉ trong cảnh (bến bốc ở mép trái — màn 22) → thu thành chip ngay
+        if (vis && !chipRef.current && tg && !("ui" in tg)) {
+          const cr = c.getBoundingClientRect();
+          const cells = "cell" in tg ? [tg.cell] : "ghost" in tg ? tg.ghost : tg.spots;
+          const under = cells.filter(([x, y]) => {
+            const p = tileCenter(x, y, 0.4);
+            return !!p && p.vis && p.x > cr.left - 8 && p.x < cr.right + 8 && p.y > cr.top - 8 && p.y < cr.bottom + 8;
+          }).length;
+          // một vài ô: đè ô nào cũng thu; nhiều chỗ sáng (ô nước sát luồng…): thu khi đè từ một nửa trở lên
+          if (cells.length <= 3 ? under > 0 : under * 2 >= cells.length) setChip(true);
+        }
         c.style.visibility = vis ? "" : "hidden";
         // "idle" = giữ khe nhưng đang tự ẩn (đích chưa có / tấm phủ mở) — CSS không coi là thẻ đang hiện (toast không phải né)
         if (ln.shown) c.dataset.lane = vis ? "on" : "idle";
@@ -392,7 +412,8 @@ export function Coach({ lang }: { lang: Lang }) {
     useCoach.setState({ target: null, active: null, pace: tutRest("skip", performance.now(), useFactory.getState().level, st.pace) });
     sfx.uiBack();
   };
-  const text = stepText(step, lang, coarse);
+  // dùng chuột: "Chạm" → "Nhấp" (toolNames.byPointer); chip: câu đầu nếu cả bước quá dài (chipText — không cắt "…" giữa câu)
+  const text = stepText(step, lang, coarse, fine);
   const isChip = lane && chip;
   const Mark = view.done ? Check : GraduationCap;
   return (
@@ -415,7 +436,7 @@ export function Coach({ lang }: { lang: Lang }) {
                 {view.i + 1}/{t.steps.length}
               </b>
             </i>
-            <span key={`${view.id}:${view.i}:${view.done ? 1 : 0}`}>{text}</span>
+            <span key={`${view.id}:${view.i}:${view.done ? 1 : 0}`}>{chipText(text)}</span>
           </button>
         ) : (
           <>

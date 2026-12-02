@@ -22,6 +22,7 @@ import { Chart } from "./Chart";
 import { Diagram } from "./Diagram";
 import { entRig, labRig, useBenchRun, type Rig } from "./benchRun";
 import { sciSet, useSci, type GlassTarget } from "./scienceStore";
+import { usePtr } from "../ui/coarse";
 
 type Lang = "vi" | "en";
 /** thời lượng bàn thử theo mô hình (tick) */
@@ -65,7 +66,9 @@ export function liveWatchKey(model: string, x: number, y: number): string | null
 }
 
 export function GlassBox({ target, lang, onClose }: { target: GlassTarget; lang: Lang; onClose: () => void }) {
-  const T = (a: string, b: string) => (lang === "vi" ? a : b);
+  // dùng chuột: "Chạm" → "Nhấp" (toolNames.byPointer)
+  const P = usePtr();
+  const T = (a: string, b: string) => P(lang === "vi" ? a : b);
   const def = MODEL_BY_ID.get(target.model)!;
   const s = useSci((st) => st.s);
   const layer = useSci((st) => st.layer);

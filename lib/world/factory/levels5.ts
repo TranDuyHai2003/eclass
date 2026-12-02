@@ -96,7 +96,7 @@ export const L25: Level2 = {
   rs5: true,
   name: L("Rẻ Hay Nhiều?", "Cheap or Plenty?"),
   goal: L(
-    "Bãi đá phía tây gửi 120 kiện/phút. Cảng Kinh Tuyến ở bên kia vực gió. Đặt cửa phóng ở mép vực, hướng về cảng, rồi đặt bệ đón trên đường bay. Cửa thường chở 6 kiện mỗi 6 s, cửa phóng lớn chở 15 kiện mỗi 10 s. Giao ≥ 58 kiện/phút, tốn ít vật tư nhất.",
+    "Mỏ đá phía tây gửi 120 kiện/phút. Cảng Kinh Tuyến ở bên kia vực gió. Đặt cửa phóng ở mép vực, hướng về cảng, rồi đặt bệ đón trên đường bay. Cửa thường chở 6 kiện mỗi 6 s, cửa phóng lớn chở 15 kiện mỗi 10 s. Giao ≥ 58 kiện/phút, tốn ít vật tư nhất.",
     "The west quarry ships 120 crates/min; Meridian Port is across the wind gorge. Put a launch gate on the cliff edge facing the port and a catch pad on its flight line. A standard gate throws 6 crates every 6 s, a large one 15 every 10 s. Deliver ≥ 58/min using as few materials as you can.",
   ),
   band: L("Lớp 7–10 (tỉ số, tốc độ trung bình, so sánh hai tiêu chí)", "Grades 7–10 (ratios, average rate, two criteria)"),
@@ -120,7 +120,7 @@ export const L25: Level2 = {
     answer: "1,5",
   },
   bench: {
-    note: L("Bàn thử: bãi gửi 240 kiện/phút. Trên cùng tuyến, chạy một cửa thường rồi một cửa lớn. So số kiện mỗi phút.", "Bench: quarry at 240/min; one standard gate, then one large gate on the same line; compare crates/min"),
+    note: L("Bàn thử: mỏ gửi 240 kiện/phút. Trên cùng tuyến, chạy một cửa thường rồi một cửa lớn. So số kiện mỗi phút.", "Bench: quarry at 240/min; one standard gate, then one large gate on the same line; compare crates/min"),
     run: () => {
       const mod = { params: [{ k: "param" as const, x: L25_SRC[0], y: L25_SRC[1], p1: per(240) }] };
       const g = (big: boolean) => {
@@ -154,7 +154,7 @@ export const L25: Level2 = {
   stars: {
     pass: L(`Cảng nhận ≥ ${L25_PASS} kiện mỗi phút`, `Port ≥ ${L25_PASS} crates every minute`),
     opt: L("Không bị trội: không lời giải mẫu nào vừa rẻ hơn vừa giao nhiều hơn", "Not dominated: no sample solution is both cheaper and delivers more"),
-    insight: L("Bãi tăng lên 180 kiện/phút. Đoán xem tuyến của bạn giao được mấy kiện mỗi phút.", "The quarry rises to 180/min: predict what your layout delivers"),
+    insight: L("Mỏ tăng lên 180 kiện/phút. Đoán xem tuyến của bạn giao được mấy kiện mỗi phút.", "The quarry rises to 180/min: predict what your layout delivers"),
   },
   why: ({ g, layout }) => {
     const r = rate5(g);
@@ -168,24 +168,24 @@ export const L25: Level2 = {
         `The port got only ${fmt(r)} crates/min. A gate fires only when its window opens, at most N crates a time: throughput = N ÷ period — standard 6 ÷ 6 s = 60/min, large 15 ÷ 10 s = 90/min. Check: does the gate face the port, and is the catch pad on its flight line and in range?`,
       );
     return L(
-      `${fmtVi(r)} kiện/phút với C = ${g.cost}. Công suất các cửa: ${cap}/phút (${nS} thường × 60 + ${nB} lớn × 90), bãi gửi 120. Thông lượng = min(bãi, Σ N ÷ P). ${dom ? `Bố cục "${dom.name.vi}" giao ≥ mà rẻ hơn: phần vật tư dư không đổi ra kiện hàng nào.` : "Không có lời giải mẫu nào trội hơn bạn. Muốn nhiều hàng hơn thì phải trả thêm vật tư. Đó là đường biên Pareto."}`,
+      `${fmtVi(r)} kiện/phút với C = ${g.cost}. Công suất các cửa: ${cap}/phút (${nS} thường × 60 + ${nB} lớn × 90), mỏ gửi 120. Thông lượng = min(mỏ, Σ N ÷ P). ${dom ? `Bố cục "${dom.name.vi}" giao ≥ mà rẻ hơn: phần vật tư dư không đổi ra kiện hàng nào.` : "Không có lời giải mẫu nào trội hơn bạn. Muốn nhiều hàng hơn thì phải trả thêm vật tư. Đó là đường biên Pareto."}`,
       `${fmt(r)} crates/min for C = ${g.cost}. Gate capacity ${cap}/min (${nS} standard × 60 + ${nB} large × 90) against a 120 quarry: throughput = min(quarry, Σ N ÷ P). ${dom ? `"${dom.name.en}" delivers at least as much for less — your extra materials buy no crates.` : "No sample solution beats you on both: more cargo costs more materials. That is the Pareto frontier."}`,
     );
   },
   formula: { vi: "thông lượng = min(nguồn, Σ N ÷ P) · trội: rẻ hơn VÀ giao không ít hơn", en: "throughput = min(source, Σ N ÷ P) · dominated: cheaper AND no less cargo" },
   hint: L(
-    "Kéo băng từ bãi đến mép vực. Đặt cửa phóng ở ô cuối, mũi tên hướng về cảng. Bên kia vực, đặt bệ đón cùng hàng, trong tầm bay (cửa thường 10 ô, cửa lớn 16 ô). Nối băng từ bệ đón đến cảng. Bộ chia tách luồng sang hai hàng.",
+    "Kéo băng từ mỏ đến mép vực. Đặt cửa phóng ở ô cuối, mũi tên hướng về cảng. Bên kia vực, đặt bệ đón cùng hàng, trong tầm bay (cửa thường 10 ô, cửa lớn 16 ô). Nối băng từ bệ đón đến cảng. Bộ chia tách luồng sang hai hàng.",
     "Belt from the quarry to the cliff edge; put a launch gate on the last tile with its arrow toward the port. Across the gorge, a catch pad on the same row within range (standard 10 tiles, large 16), then a belt to the port. A splitter makes two rows.",
   ),
   variant2: {
-    label: L("Bãi tăng lên 180 kiện/phút", "Quarry up to 180/min"),
-    desc: L("Bãi gửi 180 kiện/phút. Cửa phóng của bạn có chở kịp không?", "The quarry ships 180 crates/min. Can your gates keep up?"),
+    label: L("Mỏ tăng lên 180 kiện/phút", "Quarry up to 180/min"),
+    desc: L("Mỏ gửi 180 kiện/phút. Cửa phóng của bạn có chở kịp không?", "The quarry ships 180 crates/min. Can your gates keep up?"),
     mods: { params: [{ k: "param", x: L25_SRC[0], y: L25_SRC[1], p1: per(180) }] },
-    q: L("Bãi gửi 180 kiện/phút. Tuyến của bạn giao mấy kiện mỗi phút?", "Quarry at 180/min. How many crates/min does YOUR layout deliver?"),
+    q: L("Mỏ gửi 180 kiện/phút. Tuyến của bạn giao mấy kiện mỗi phút?", "Quarry at 180/min. How many crates/min does YOUR layout deliver?"),
     options: opt(...L25_VAR_OPTS),
     answerOf: ({ g }) => K.nearestWithin(opt(...L25_VAR_OPTS), rate5(g), 4),
     why: {
-      q: L("Bãi gửi thêm mà cảng vẫn nhận như cũ. Vì sao?", "More supply, but the port doesn't get more. Why?"),
+      q: L("Mỏ gửi thêm mà cảng vẫn nhận như cũ. Vì sao?", "More supply, but the port doesn't get more. Why?"),
       options: [
         { id: "a", label: "Các cửa chạy hết công suất Σ N ÷ P. Muốn giao thêm phải thêm cửa / The gates already run at Σ N ÷ P — more cargo needs more gates" },
         { id: "b", label: "Bệ đón chậm lại khi đông hàng / Catch pads slow down when busy" },
@@ -210,7 +210,7 @@ export const L25: Level2 = {
   deep: {
     label: L("Đường biên Pareto", "The Pareto frontier"),
     goal: L(
-      "Bãi tăng lên 150 kiện/phút. Hãy giao ≥ 140 kiện/phút với vật tư C ≤ 100. Có thể dùng cả cửa thường lẫn cửa lớn. Bộ chia luân phiên bỏ qua nhánh đầy, nên cửa còn chỗ sẽ nhận hàng dư.",
+      "Mỏ tăng lên 150 kiện/phút. Hãy giao ≥ 140 kiện/phút với vật tư C ≤ 100. Có thể dùng cả cửa thường lẫn cửa lớn. Bộ chia luân phiên bỏ qua nhánh đầy, nên cửa còn chỗ sẽ nhận hàng dư.",
       "The quarry rises to 150/min. Deliver ≥ 140/min with materials C ≤ 100. You may mix standard and large gates; a round-robin splitter skips a full branch, so whichever gate has room takes the overflow.",
     ),
     kind: "play",
@@ -481,7 +481,7 @@ export function l27HiddenStorms(seed = HIDDEN_SEED, n = 6): Rs5Fault[] {
   });
 }
 const l27Scen = (layout: Command[]): Scenario[] =>
-  l27HiddenStorms().map((f, i) => ({ id: `s${i + 1}`, label: L(`Seed kín ${i + 1}`, `Hidden seed ${i + 1}`), layout, mod: { rs5: { faults: [f] } } }));
+  l27HiddenStorms().map((f, i) => ({ id: `s${i + 1}`, label: L(`Bão bất ngờ ${i + 1}`, `Surprise storm ${i + 1}`), layout, mod: { rs5: { faults: [f] } } }));
 const worstOf = (scen?: { min: number }[]) => (scen?.length ? Math.min(...scen.map((s) => s.min)) : 0);
 const passedOf = (scen?: { min: number }[]) => scen?.filter((s) => s.min >= L27_PASS).length ?? 0;
 /** hành lang của mỗi cửa phóng bắn qua vực (theo hàng) — cửa nhỏ, cửa lớn */
@@ -521,8 +521,8 @@ export const L27: Level2 = {
   rs5: { faults: L27_PUBLIC },
   name: L("Bão Từ Không Báo Trước", "The Unannounced Storm"),
   goal: L(
-    `Mỏ A (bắc) và mỏ B (nam) đều gửi 90 kiện/phút. Cảng ở bên kia vực rộng 10 ô. Bão từ đóng một hành lang (Bắc, Giữa hoặc Nam) trong 40–60 s, mọi khoang bay qua đó đều phải chờ. Trên bản đồ này, bão đánh vào hành lang Bắc. Khi chấm ★2, game thử thêm 6 seed kín, mỗi seed có bão ở một nơi khác. Cảng cần ≥ ${L27_PASS} kiện mỗi phút.`,
-    `Quarry A (north) and quarry B (south) each ship 90 crates/min to a port across a 10-tile gorge. A magnetic storm closes ONE corridor (North, Middle or South) for 40–60 s and every capsule crossing it is postponed. On this map the storm hits the North — but the ★2 grader also runs 6 HIDDEN seeds, each with the storm somewhere else. The port needs ≥ ${L27_PASS} crates every minute.`,
+    `Mỏ A (bắc) và mỏ B (nam) đều gửi 90 kiện/phút. Cảng ở bên kia vực rộng 10 ô. Bão từ đóng một hành lang (Bắc, Giữa hoặc Nam) trong 40–60 s, mọi khoang bay qua đó đều phải chờ. Trên bản đồ này, bão đánh vào hành lang Bắc. Khi chấm ★2, game thử thêm 6 cơn bão bất ngờ, mỗi cơn đánh vào một nơi khác. Cảng cần ≥ ${L27_PASS} kiện mỗi phút.`,
+    `Quarry A (north) and quarry B (south) each ship 90 crates/min to a port across a 10-tile gorge. A magnetic storm closes ONE corridor (North, Middle or South) for 40–60 s and every capsule crossing it is postponed. On this map the storm hits the North — but the ★2 grader also runs 6 SURPRISE storms, each striking somewhere else. The port needs ≥ ${L27_PASS} crates every minute.`,
   ),
   band: L("Lớp 10 đến đại học (độ tin cậy, dự phòng n − 1, quá khớp)", "Grade 10 → university (reliability, n − 1 redundancy, overfitting)"),
   W: L27_W,
@@ -539,17 +539,17 @@ export const L27: Level2 = {
   scenarios: (layout) => l27Scen(layout),
   predict: {
     q: L(
-      "Chỉ chạy mỏ B với một cửa lớn phóng qua hành lang Nam. Bão trên bản đồ này ở hành lang Bắc nên cảng vẫn nhận đủ 90 kiện/phút. Thử thêm 6 seed kín, mỗi hành lang gặp bão hai lần. Mấy seed kín mà phút nào cũng ≥ 88 kiện?",
-      "Run quarry B only: one large gate across the South corridor. On this map the storm hits the North, so the port gets a full 90/min. The grader runs 6 hidden seeds, each corridor stormed twice. How many hidden seeds stay ≥ 88 every minute?",
+      "Chỉ chạy mỏ B với một cửa lớn phóng qua hành lang Nam. Bão trên bản đồ này ở hành lang Bắc nên cảng vẫn nhận đủ 90 kiện/phút. Thử thêm 6 cơn bão bất ngờ, mỗi hành lang gặp bão hai lần. Qua bao nhiêu cơn bão mà phút nào cũng ≥ 88 kiện?",
+      "Run quarry B only: one large gate across the South corridor. On this map the storm hits the North, so the port gets a full 90/min. The grader runs 6 surprise storms, each corridor stormed twice. In how many storms does it stay ≥ 88 every minute?",
     ),
     options: opt("6", "4", "2", "0"),
     answer: "4",
   },
   bench: {
-    note: L("Bàn thử: chỉ một cửa lớn ở hành lang Nam. Thử 6 seed kín rồi đếm số seed mà phút nào cũng ≥ 88 kiện.", "Bench: one large gate in the South corridor, graded on the 6 hidden seeds; count the seeds with ≥ 88 every minute"),
+    note: L("Bàn thử: chỉ một cửa lớn ở hành lang Nam. Thử 6 cơn bão bất ngờ rồi đếm số cơn bão mà phút nào cũng ≥ 88 kiện.", "Bench: one large gate in the South corridor, graded on the 6 surprise storms; count the storms with ≥ 88 every minute"),
     run: () => passedOf(K.runContract(L27, l27Big(L27_B_ROW, 12)).scen),
     option: (v) => K.nearestOpt(opt("6", "4", "2", "0"), v),
-    unit: L("(seed đạt)", "(seeds passed)"),
+    unit: L("(cơn bão qua được)", "(storms passed)"),
   },
   judge: ({ g, layout, scen }) => {
     const r = rate5(g);
@@ -561,13 +561,13 @@ export const L27: Level2 = {
       opt: r >= L27_PASS && !!scen?.length && w >= L27_PASS,
       lines: [
         L(`Bản đồ công khai: phút ít hàng nhất ở cảng ${fmtVi(r)} kiện/phút (cần ≥ ${L27_PASS}) · hành lang: ${used.map((b) => BAND_NAME[b].vi).join(", ") || "—"}`, `Public map: port's worst minute ${fmt(r)} crates/min (need ≥ ${L27_PASS}) · corridors used: ${used.map((b) => BAND_NAME[b].en).join(", ") || "—"}`),
-        L(`Seed kín: ${ok}/${scen?.length ?? 0} đạt · phút ít hàng nhất ${fmtVi(w)} kiện/phút (★2: cả 6 seed ≥ ${L27_PASS}) · vật tư C = ${g.cost}`, `Hidden seeds: ${ok}/${scen?.length ?? 0} passed · worst minute ${fmt(w)} crates/min (★2: all 6 seeds ≥ ${L27_PASS}) · materials C = ${g.cost}`),
+        L(`Bão bất ngờ: qua ${ok}/${scen?.length ?? 0} · phút ít hàng nhất ${fmtVi(w)} kiện/phút (★2: cả 6 cơn ≥ ${L27_PASS}) · vật tư C = ${g.cost}`, `Surprise storms: ${ok}/${scen?.length ?? 0} passed · worst minute ${fmt(w)} crates/min (★2: all 6 ≥ ${L27_PASS}) · materials C = ${g.cost}`),
       ],
     };
   },
   stars: {
     pass: L(`Bản đồ công khai: cảng nhận ≥ ${L27_PASS} kiện mỗi phút`, `Public map: port ≥ ${L27_PASS} crates every minute`),
-    opt: L(`Cả 6 seed kín đạt ≥ ${L27_PASS} kiện mỗi phút, dù bão ở hành lang nào`, `All 6 hidden seeds ≥ ${L27_PASS} every minute, wherever the storm strikes`),
+    opt: L(`Qua cả 6 cơn bão bất ngờ: ≥ ${L27_PASS} kiện mỗi phút, dù bão ở hành lang nào`, `All 6 surprise storms ≥ ${L27_PASS} every minute, wherever the storm strikes`),
     insight: L("Mùa bão: Bắc và Nam cùng gặp bão 70 s. Đoán xem tuyến của bạn có trụ nổi không.", "Storm season: North and South storm together for 70 s — predict whether your network holds"),
   },
   why: ({ g, layout, scen }) => {
@@ -585,28 +585,28 @@ export const L27: Level2 = {
       const same = routes.length > 1 && used.length === 1;
       const weak = used.length > 1 && routes.some((x) => !x.big);
       return L(
-        `Bản đồ công khai đạt ${fmtVi(r)}, nhưng chỉ ${ok}/${scen.length} seed kín đạt (phút ít hàng nhất ${fmtVi(w)}). ${
+        `Bản đồ công khai đạt ${fmtVi(r)}, nhưng chỉ qua ${ok}/${scen.length} cơn bão bất ngờ (phút ít hàng nhất ${fmtVi(w)}). ${
           same
             ? "Hai tuyến cùng đi một hành lang. Một cơn bão hạ cả hai, nên đó chưa phải dự phòng."
             : weak
               ? `Có hai hành lang, nhưng khi tuyến cửa lớn gặp bão, tuyến còn lại chỉ chở 60 kiện/phút, chưa đủ ${L27_PASS}.`
-              : "Bạn đã né đúng cơn bão mình thấy. Đó là “học thuộc seed”: bão đến hành lang của bạn là mất hàng."
+              : "Bạn đã né đúng cơn bão mình thấy. Đó là “học tủ”: bão đến hành lang của bạn là mất hàng."
         } Dự phòng n − 1: mất tuyến nào thì các tuyến còn lại vẫn phải đủ ${L27_PASS} kiện/phút, và không được chung hành lang.`,
-        `${fmt(r)} on the public map, but only ${ok}/${scen.length} hidden seeds pass (worst minute ${fmt(w)}). ${
+        `${fmt(r)} on the public map, but only ${ok}/${scen.length} surprise storms pass (worst minute ${fmt(w)}). ${
           same
             ? "Both routes share one corridor: a single storm takes out both — that is not redundancy."
             : weak
               ? `Two corridors, but when the large-gate route storms, the other carries only 60/min (< ${L27_PASS}).`
-              : "You dodged the storm you saw — “memorising the seed”: a storm in your corridor stops everything."
+              : "You dodged the storm you saw — “studying for one test”: a storm in your corridor stops everything."
         } n − 1 redundancy: remove ANY one route and the rest must still carry ${L27_PASS}/min, through different corridors.`,
       );
     }
     return L(
-      `Qua bản đồ công khai (${fmtVi(r)}) và ${ok}/${scen?.length ?? 0} seed kín (phút ít hàng nhất ${fmtVi(w)}), dùng ${used.length} hành lang. Bão ở hành lang nào, tuyến kia vẫn đủ ${L27_PASS} kiện/phút. Đó là dự phòng n − 1. Mỗi mỏ có tuyến riêng nên hàng không bị dồn vào nhánh đang tắc.`,
-      `Passes the public map (${fmt(r)}) and ${ok}/${scen?.length ?? 0} hidden seeds (worst minute ${fmt(w)}) with ${used.length} corridors: whichever corridor storms, the other still carries ${L27_PASS}/min — n − 1 redundancy, and with one route per quarry no cargo gets stuck in a jammed branch.`,
+      `Qua bản đồ công khai (${fmtVi(r)}) và ${ok}/${scen?.length ?? 0} cơn bão bất ngờ (phút ít hàng nhất ${fmtVi(w)}), dùng ${used.length} hành lang. Bão ở hành lang nào, tuyến kia vẫn đủ ${L27_PASS} kiện/phút. Đó là dự phòng n − 1. Mỗi mỏ có tuyến riêng nên hàng không bị dồn vào nhánh đang tắc.`,
+      `Passes the public map (${fmt(r)}) and ${ok}/${scen?.length ?? 0} surprise storms (worst minute ${fmt(w)}) with ${used.length} corridors: whichever corridor storms, the other still carries ${L27_PASS}/min — n − 1 redundancy, and with one route per quarry no cargo gets stuck in a jammed branch.`,
     );
   },
-  formula: { vi: "n − 1: với mọi tuyến k, Σ công suất các tuyến còn lại ≥ 88 · đạt seed công khai ≠ đạt seed kín", en: "n − 1: for every route k, Σ capacity of the other routes ≥ 88 · passing the public seed ≠ passing hidden seeds" },
+  formula: { vi: "n − 1: với mọi tuyến k, Σ công suất các tuyến còn lại ≥ 88 · đạt bản đồ công khai ≠ qua bão bất ngờ", en: "n − 1: for every route k, Σ capacity of the other routes ≥ 88 · passing the public map ≠ passing surprise storms" },
   hint: L(
     "Cửa lớn có tầm 16 ô, đủ vượt thẳng qua vực. Cửa thường chỉ phóng xa 10 ô nên phải ghé đảo con: đặt bệ đón hướng đông, ngay sau đó là cửa thường. Mỗi mỏ có thể có tuyến riêng. Đổi hàng đặt băng để chọn hành lang (Bắc: hàng 0–4, Giữa: 5–9, Nam: 10–14).",
     "Large gates fly 16 tiles and cross in one go; standard gates fly 10, so they hop via an islet: a catch pad facing east with a standard gate right behind it. Each quarry can have its own route — the row you run the belt on picks the corridor (North rows 0–4, Middle 5–9, South 10–14).",
@@ -646,8 +646,8 @@ export const L27: Level2 = {
   deep: {
     label: L("Dự phòng n − 1 rẻ nhất", "The cheapest n − 1 network"),
     goal: L(
-      `Dựng mạng đạt cả 6 seed kín (≥ ${L27_PASS} kiện mỗi phút) với vật tư C ≤ ${L27_DEEP_COST}. Câu hỏi thêm: mỗi hành lang gặp bão 10% thời gian, độc lập với nhau. Nếu hai tuyến đi khác hành lang, xác suất cả hai cùng hỏng là bao nhiêu?`,
-      `Build a network that passes all 6 hidden seeds (≥ ${L27_PASS} every minute) with materials C ≤ ${L27_DEEP_COST}. Plus: each corridor is stormed 10 % of the time, independently. With two routes in two different corridors, how likely is it that both are down at once?`,
+      `Dựng mạng qua cả 6 cơn bão bất ngờ (≥ ${L27_PASS} kiện mỗi phút) với vật tư C ≤ ${L27_DEEP_COST}. Câu hỏi thêm: mỗi hành lang gặp bão 10% thời gian, độc lập với nhau. Nếu hai tuyến đi khác hành lang, xác suất cả hai cùng hỏng là bao nhiêu?`,
+      `Build a network that passes all 6 surprise storms (≥ ${L27_PASS} every minute) with materials C ≤ ${L27_DEEP_COST}. Plus: each corridor is stormed 10 % of the time, independently. With two routes in two different corridors, how likely is it that both are down at once?`,
     ),
     kind: "quiz",
     quiz: [{ id: "p", q: L("Xác suất cả hai tuyến cùng hỏng?", "Chance both routes are down?"), options: opt("20%", "10%", "1%", "0,1%") }],
@@ -657,7 +657,7 @@ export const L27: Level2 = {
       const c = r.g?.cost ?? Infinity;
       return {
         ok: answers?.p === "1%" && !!r.g && rate5(r.g) >= L27_PASS && w >= L27_PASS && c <= L27_DEEP_COST,
-        lines: [L(`Seed kín: phút tệ nhất ${fmtVi(w)} (cần ≥ ${L27_PASS}) · vật tư C = ${Number.isFinite(c) ? c : "—"} (cần ≤ ${L27_DEEP_COST})`, `Hidden seeds: worst minute ${fmt(w)} (need ≥ ${L27_PASS}) · materials C = ${Number.isFinite(c) ? c : "—"} (need ≤ ${L27_DEEP_COST})`)],
+        lines: [L(`Bão bất ngờ: phút tệ nhất ${fmtVi(w)} (cần ≥ ${L27_PASS}) · vật tư C = ${Number.isFinite(c) ? c : "—"} (cần ≤ ${L27_DEEP_COST})`, `Surprise storms: worst minute ${fmt(w)} (need ≥ ${L27_PASS}) · materials C = ${Number.isFinite(c) ? c : "—"} (need ≤ ${L27_DEEP_COST})`)],
       };
     },
     solution: L(

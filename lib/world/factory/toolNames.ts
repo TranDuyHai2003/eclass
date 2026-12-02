@@ -68,3 +68,76 @@ export const TOOL_COST: Partial<Record<ToolName, Name2>> = {
 export function toolName(t: string, lang: "vi" | "en"): string {
   return (TOOL_NAMES as Record<string, Name2>)[t]?.[lang] ?? t;
 }
+
+/**
+ * Công cụ đặt MỘT công trình có hướng (máy, kho, bộ chia, tay gắp, bến, đèn, cửa phóng…) — có nút Xoay trước khi đặt trên màn cảm
+ * ứng (chơi thử mù đợt 5). Không tính: nét kéo (băng / luồng / ống — hướng theo nét), cặp hầm / cầu (hướng theo hai đầu), công trình
+ * không hướng (cột, máy phát, bể, sà lan), Xem / Gỡ.
+ */
+const NOT_TURNABLE = new Set(["view", "remove", "belt", "fastBelt", "lane", "oneway", "pipe", "tunnel", "bridge", "pole", "wind", "wheel", "stab", "silencer", "tank", "barge"]);
+export const turnable = (t: string) => !NOT_TURNABLE.has(t);
+
+// ───────────── công trình CỐ ĐỊNH của màn (không có trên hotbar) ─────────────
+
+/**
+ * Tên nơi nhận hàng / nguồn hàng của màn — MỘT tên cho mỗi loại, cùng chữ với đề (chơi thử mù đợt 5: thẻ mỏ ghi "Kho hàng", trùng
+ * với "Kho đệm" trên hotbar; nhãn trong cảnh gọi chợ / cảng là "Bến A", trùng với "Bến bốc / Bến dỡ" của màn đường thuỷ).
+ * Màn 1–21: nơi nhận hàng "Bến A / B…", nguồn "Nguồn". Đường thuỷ (22–24): "Chợ" + "Mỏ". Trạm Kinh Tuyến (25–27): "Cảng" + "Mỏ".
+ */
+export const SITE_NAMES = {
+  dock: { vi: "Bến", en: "Dock" },
+  market: { vi: "Chợ", en: "Market" },
+  port: { vi: "Cảng", en: "Port" },
+  source: { vi: "Nguồn", en: "Source" },
+  quarry: { vi: "Mỏ", en: "Quarry" },
+} as const satisfies Record<string, Name2>;
+export type SinkSite = "dock" | "market" | "port";
+export type SrcSite = "source" | "quarry";
+/** loại nơi nhận / nguồn của một màn */
+export interface Sites {
+  sink: SinkSite;
+  src: SrcSite;
+}
+export const DEFAULT_SITES: Sites = { sink: "dock", src: "source" };
+/** loại nơi nhận / nguồn theo đảo của màn (levels2 `Island`): đường thuỷ = chợ + mỏ, Trạm Kinh Tuyến = cảng + mỏ */
+export function sitesOf(island: string | undefined): Sites {
+  if (island === "thuylo") return { sink: "market", src: "quarry" };
+  if (island === "kinhphong") return { sink: "port", src: "quarry" };
+  return DEFAULT_SITES;
+}
+
+/** tên nơi nhận hàng nhãn `label` (0 = A…) khi màn có `count` nơi nhận: bến luôn kèm chữ cái (đề gọi "bến A / bến B"); chợ / cảng duy nhất thì không */
+export function sinkName(site: SinkSite, label: number, count: number, lang: "vi" | "en"): string {
+  const base = SITE_NAMES[site][lang];
+  return site === "dock" || count > 1 ? `${base} ${"ABCD"[label] ?? ""}`.trim() : base;
+}
+
+/** viết thường chữ cái đầu (tên nằm giữa câu: "cạnh chợ") */
+export const lowerFirst = (s: string) => (s ? s[0].toLowerCase() + s.slice(1) : s);
+
+// ───────────── chữ theo thiết bị trỏ ─────────────
+
+/** sau "chạm" là các từ này → nghĩa TIẾP XÚC (hai tuyến chạm nhau, mũi chạm mũi, ống chạm cạnh lò…), không phải thao tác trỏ */
+const VI_CONTACT = new Set(["nhau", "mũi", "cạnh", "lạch", "trần", "đất", "đáy", "đỉnh", "tới", "mặt"]);
+/** sau "chạm" là các từ này → không thêm "vào" ("nhấp để mở", "nhấp lại ô đó", "nhấp / bấm") */
+const VI_BARE = new Set(["để", "lại", "rồi", "và", "hoặc", "lần", "/", "=", "·", "—", "vào", "thử", "giữ"]);
+
+/**
+ * "Chạm" / "Tap" (màn cảm ứng) ↔ "Nhấp" / "Click" (chuột, `pointer: fine`): MỘT chỗ chọn từ cho mọi chữ hướng dẫn / gợi ý / thẻ
+ * (chơi thử mù đợt 5: máy tính vẫn ghi "Chạm" / "Tap"). Chữ nguồn viết theo cảm ứng; `fine` thì đổi động từ trỏ, giữ "chạm" nghĩa
+ * tiếp xúc (VI_CONTACT). Động từ đứng trước tân ngữ thì thêm "vào": "Chạm bến bốc" → "Nhấp vào bến bốc".
+ */
+export function byPointer(text: string, fine: boolean): string {
+  if (!fine || !text) return text;
+  const vi = text.replace(/(^|[^\p{L}])([Cc])hạm(?![\p{L}])/gu, (m: string, pre: string, c: string, off: number, src: string) => {
+    const rest = src.slice(off + m.length);
+    const words = rest.trimStart().split(/\s+/);
+    const next = (words[0] ?? "").replace(/[,.;:!?)]+$/, "").toLowerCase();
+    if (VI_CONTACT.has(next)) return m;
+    const verb = c === "C" ? "Nhấp" : "nhấp";
+    // hết câu / dấu câu ngay sau, từ không cần "vào", hoặc "vào" đã có trong 3 từ tới ("chạm miệng vào nơi…")
+    const bare = !/^\s/.test(rest) || !next || VI_BARE.has(next) || words.slice(0, 3).includes("vào");
+    return `${pre}${verb}${bare ? "" : " vào"}`;
+  });
+  return vi.replace(/\b([Tt])ap(s|ped|ping)?\b/g, (_m: string, t: string, suf?: string) => `${t === "T" ? "C" : "c"}lick${suf === "ped" ? "ed" : suf === "ping" ? "ing" : (suf ?? "")}`);
+}

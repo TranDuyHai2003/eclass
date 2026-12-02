@@ -10,11 +10,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { DX, DY, KIND, TER, opposite, type Dir } from "@/lib/world/factory/defs";
+import { DX, DY, KIND, TER, isRs4Kind, opposite, type Dir } from "@/lib/world/factory/defs";
 import { beltPath, isBeltTool, isWaterTool, strokeCmds, toolCmd, type ToolId } from "@/lib/world/factory/levels";
 import { acceptsTravel, connectLast, protectGates } from "@/lib/world/factory/diag";
 import { dragEnd } from "@/lib/world/factory/gesture";
 import { ARROWS, camQuarter, screenDir } from "@/lib/world/factory/facing";
+import { sinkName, turnable } from "@/lib/world/factory/toolNames";
 import { qolToast } from "../ui/notes";
 import { lastDevice } from "@/lib/world/prefs";
 import { fxReducedMotion } from "../fx/fxClock";
@@ -26,6 +27,7 @@ import { setAtmosOverride, type SceneLook } from "../fx/sceneLook";
 // lượt "Sống động": ngày – đêm, âm thanh nhà máy, biển sống (thuyền, sóng vỗ vách đá)
 import { FactoryDayNight, dayLive } from "./FactoryDayNight";
 import { FactorySound, soundLive } from "./FactorySound";
+import { rotateSfx } from "./factoryAudio";
 import { FactorySea, seaLive } from "./FactorySea";
 import { create } from "zustand";
 import {
@@ -56,7 +58,8 @@ import { islandLut } from "./factoryLut";
 import { FactoryShafts } from "./FactoryShafts";
 import { FactoryOverlays } from "./overlays/FactoryOverlays";
 import { FactoryWater } from "./FactoryWater";
-import { sinkLabel } from "./sinkLabel";
+import { pickTagAnchor, sinkLabel, type AvoidPt, type TagCand } from "./sinkLabel";
+import { useCoach } from "./ui/coachStore";
 import { pierGeo, planPiers } from "./dressPlan";
 import { SEA_Y } from "./factoryBargeRig";
 import { FactoryOrbit } from "./FactoryOrbit";
@@ -77,7 +80,7 @@ function ghostFam(tool: string): RFamKey | null {
   return famOf({ id: -1, kind: c.kind, dir: 0, x: 0, y: 0, entry: 0, p0: c.p0 ?? 0, p1: c.p1 ?? 0, seg: -1, locked: false } as MirrorEnt);
 }
 import { GRAIN_K, factoryModels, loadFactoryModels, modelU, setIsland } from "./factoryModels";
-import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, specOf, stars2, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
+import { issue, live, loadLevel, mirrorMap, placeAt, removeAt, rotateAt, sitesNow, specOf, stars2, startFactory, stopFactory, useFactory, type MirrorEnt } from "./factoryState";
 // Lượt Vui: juice sản xuất, cinematic hoàn thành màn, sản lượng tổng / mốc (factoryJuice.ts · factoryCine.ts · factoryEvents.ts)
 import { CINE_BOOST_MAX, cineActive, cineBoost, cineStep, endCine, startCine, type CineFx } from "./factoryCine";
 import { noteTools, resetSinkCounters, useFactoryOutput } from "./factoryEvents";
@@ -111,7 +114,14 @@ export const cursor = {
   path: null as null | { x: number; y: number; dir: Dir }[],
   removing: null as null | { x: number; y: number }[],
   pressing: false,
+  /**
+   * màn cảm ứng không có con trỏ lơ lửng → không thấy bóng ma trước khi chạm (chơi thử mù đợt 5: không xoay trước khi đặt được). Bấm
+   * nút Xoay (ui/TurnButton) → bóng ma XEM TRƯỚC hiện ở ô trống gần tâm màn (`aim`) tới `until` (ms, performance.now) để thấy nó quay
+   */
+  aim: null as null | { x: number; y: number; until: number },
 };
+/** thời gian bóng ma xem trước còn hiện sau lần bấm Xoay cuối (ms) */
+export const AIM_MS = 3200;
 
 /** ô (x, y) đặt được công cụ hiện tại? */
 export function cellOk(x: number, y: number, belt: boolean) {
@@ -871,7 +881,9 @@ function BuildCursor() {
   const sq = useRef<THREE.LineSegments>(null);
   const sel = useRef<THREE.LineSegments>(null);
   const tap = useRef<THREE.Mesh>(null);
-  useFrame((st) => {
+  // góc bóng ma đang hiện (quay mượt tới hướng đặt) · on = khung trước có vẽ bóng ma (vừa hiện lại → đặt thẳng, không quay)
+  const ghostSpin = useRef({ yaw: 0, dir: -1, bump: 0, on: false });
+  useFrame((st, delta) => {
     const s = useFactory.getState();
     const a = arrows.current;
     const r = rings.current;
@@ -891,18 +903,35 @@ function BuildCursor() {
     const hat = s.hint ? s.hintText?.at : undefined;
     // chơi thử mù đợt 4: ở khung Toàn cảnh (ô ~17 px) vòng cỡ thường gần như không thấy → vòng gợi ý to + dày hơn, nhịp phồng chậm
     if (hat && Math.sin(st.clock.elapsedTime * 5) > -0.6) ring(hat.x, hat.y, true, "#ffd27a", 1.45 + 0.12 * Math.sin(st.clock.elapsedTime * 3));
-    const arrow = (x: number, y: number, dir: number, ok: boolean, col?: string, lift = 0) => {
+    const arrow = (x: number, y: number, dir: number, ok: boolean, col?: string, lift = 0, yaw = yawOf(dir), k = 1) => {
       if (na >= 128) return;
-      tmpQ.setFromAxisAngle(Y, yawOf(dir));
+      tmpQ.setFromAxisAngle(Y, yaw);
       tmpP.set(wx(x + 0.5), surfElev(x, y) + lift, wz(y + 0.5));
-      tmpM.compose(tmpP, tmpQ, tmpS);
+      tmpM.compose(tmpP, tmpQ, k === 1 ? tmpS : tmpV3.set(k, k, k));
       a.setMatrixAt(na, tmpM);
       a.setColorAt(na, tmpCol.set(col ?? (ok ? "#8dffb9" : "#ff6b6b")));
       na++;
     };
     fm.visible = false;
-    const h = cursor.hover;
-    const showHover = !!h && (cursor.over || cursor.pressing) && !transitBusy();
+    // bóng ma XEM TRƯỚC của màn cảm ứng (nút Xoay — turnPlacement): hiện ở ô `aim` khi không có ngón tay trên cảnh
+    const now = performance.now();
+    let aim = cursor.aim;
+    if (aim && (now > aim.until || s.phase !== "build" || !turnable(s.tool) || !cellOk(aim.x, aim.y, false))) aim = cursor.aim = null;
+    if (aim && (cursor.pressing || cursor.over)) aim = null;
+    const h = aim ?? cursor.hover;
+    const showHover = !!h && (!!aim || cursor.over || cursor.pressing) && !transitBusy();
+    // hướng bóng ma QUAY MƯỢT tới hướng đặt (R / nút Xoay — chơi thử mù đợt 5: kèm hoạt cảnh xoay) + nảy nhẹ mỗi lần đổi hướng
+    const gs = ghostSpin.current;
+    const want = yawOf(s.dir);
+    const dt = Math.min(0.05, delta);
+    if (!gs.on || fxReducedMotion()) gs.yaw = want;
+    else gs.yaw += Math.atan2(Math.sin(want - gs.yaw), Math.cos(want - gs.yaw)) * Math.min(1, dt * 16);
+    if (gs.dir !== s.dir) {
+      if (gs.on && !fxReducedMotion()) gs.bump = 1;
+      gs.dir = s.dir;
+    }
+    gs.bump = Math.max(0, gs.bump - dt * 5);
+    gs.on = false;
     if (cursor.path) {
       for (const p of cursor.path) arrow(p.x, p.y, p.dir, cellOk(p.x, p.y, true));
       const last = cursor.path[cursor.path.length - 1];
@@ -930,16 +959,19 @@ function BuildCursor() {
         // bóng ma = LOD1 của mẫu Blender (tư thế nghỉ, rẻ) nếu đã nạp, không thì hình thủ tục (họ A1d chưa có mẫu: hình mượn / không có)
         const md = fam0 && factoryModels.enabled ? factoryModels.set?.fams[fam0] : undefined;
         const fam = md ? fam0 : fam0 && fam0 in BORROW ? BORROW[fam0 as FamKey2]! : fam0 && !(fam0 in MODEL_OF2) ? (fam0 as FamKey) : null;
+        const pop = 1 + 0.14 * Math.sin(Math.PI * gs.bump);
         if (fam) {
           fm.geometry = md ? md.far : (famGeos[fam as FamKey] ??= famGeo(fam as FamKey));
           fm.position.set(wx(h.x + 0.5), cellElev(h.x, h.y) + 0.02, wz(h.y + 0.5));
-          fm.rotation.y = yawOf(s.dir);
+          fm.rotation.y = gs.yaw;
+          fm.scale.setScalar(pop);
         }
         fm.visible = ok && !!fam;
+        gs.on = ok;
         // hướng đặt đang nhớ: mũi tên nổi trên bóng ma (mọi công cụ có hướng; cột / nguồn điện / hầm–cầu không cần)
         const directional = s.tool !== "pole" && s.tool !== "wind" && s.tool !== "wheel" && s.tool !== "tunnel" && s.tool !== "bridge" && s.tool !== "tank";
         if (!ok) arrow(h.x, h.y, s.dir, false);
-        else if (directional) arrow(h.x, h.y, s.dir, true, "#ffe27a", 0.85);
+        else if (directional) arrow(h.x, h.y, s.dir, true, "#ffe27a", 0.85, gs.yaw, aim ? 1.25 * pop : pop);
         // đầu ra: nối được với công trình phía trước?
         const outs = s.tool === "split" ? [(s.dir + 3) & 3, s.dir, (s.dir + 1) & 3] : [s.dir];
         for (const d of outs) {
@@ -998,6 +1030,8 @@ function WorldLabels() {
   const statsAt = useFactory((s) => s.statsAt);
   const overlay = useFactory((s) => s.overlay);
   const rev = useFactory((s) => s.rev);
+  const level = useFactory((s) => s.level);
+  const sites = sitesNow(level);
   const vi = lang === "vi";
   const fmt = (v: number) => (vi ? (Math.round(v * 10) / 10).toString().replace(".", ",") : (Math.round(v * 10) / 10).toString());
   const sinks = useMemo(() => {
@@ -1019,7 +1053,8 @@ function WorldLabels() {
             rate = st.sinks[i + 3];
             if (!item) item = st.sinks[i + 4];
           }
-      const name = `${vi ? "Bến" : "Dock"} ${"ABCD"[e.p1] ?? ""}`.trim();
+      // tên theo màn (chợ / cảng / bến A) — cùng chữ với đề và thẻ (chơi thử mù đợt 5: cảng bị gọi "Bến A")
+      const name = sinkName(sites.sink, e.p1, nSink, lang);
       // chưa có món nào: nói rõ đang chờ (chơi thử B: "0/ph" trong 22 s đầu trông như hỏng); số nguyên, không lẫn dấu thập phân
       // UI lượt 3: nhãn kiểu thẻ tự kẹp vào màn; neo ra ngoài màn → chữ gọn
       // F26 (chơi thử mù đợt 3): đơn vị theo loại hàng của bến — nước "L/ph" như đề (trước: "36/ph" cạnh đề ghi L/phút)
@@ -1027,7 +1062,7 @@ function WorldLabels() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statsAt, rev, vi]);
+  }, [statsAt, rev, vi, sites.sink]);
   const flows = useMemo(() => {
     if (!overlay || !live.layout || !live.stats) return [];
     const L = live.layout;
@@ -1051,11 +1086,118 @@ function WorldLabels() {
   return (
     <group>
       {sinks.map(({ e, text, short }) => (
-        <Label3D key={`k${e.id}`} text={text} short={short} position={[wx(e.x + 0.5), 1.65 + cellElev(e.x, e.y), wz(e.y + 0.5)]} variant="tag" fit prio={2} maxDist={200} />
+        <SinkTag key={`k${e.id}`} x={e.x} y={e.y} text={text} short={short} />
       ))}
       {flows.map((f) => (
         <Label3D key={f.k} text={f.text} position={[wx(f.x), 0.75 + cellElev(Math.floor(f.x), Math.floor(f.z)), wz(f.z)]} variant="tag" fit prio={f.text.startsWith("⚠") ? 1 : 0} scale={0.9} maxDist={200} />
       ))}
+    </group>
+  );
+}
+
+const TAG_SAFE = { l: 8, t: 8, r: 8, b: 8 };
+const tagP = new THREE.Vector3();
+const tagC = new THREE.Vector3();
+/** ô (x, y) → điểm trên màn (px) + khoảng cách tới máy quay; null nếu sau máy quay */
+function toScreen(camera: THREE.Camera, W: number, H: number, x: number, y: number, z: number) {
+  tagP.set(x, y, z);
+  const d = tagP.distanceTo(tagC);
+  tagP.project(camera);
+  if (tagP.z >= 1) return null;
+  return { x: (tagP.x * 0.5 + 0.5) * W, y: (-tagP.y * 0.5 + 0.5) * H, d };
+}
+
+/**
+ * Nhãn nơi nhận hàng — chỗ neo tự NÉ các ô người chơi cần thấy / chạm (luồng, bến, ô nước sát nơi nhận, vòng gợi ý, đích hướng dẫn):
+ * thử neo trên chính ô nơi nhận và các ô đất quanh nó (≤ 2 ô), chọn chỗ mà thẻ (cùng hình học labelFit.placeTag) đè ít nhất — chơi thử
+ * mù đợt 5, màn 22 / 24: "Bến A · đang chờ món đầu…" nằm đè đầu luồng. Tính lại mỗi ~10 khung, giữ chỗ cũ khi ngang điểm.
+ */
+function SinkTag({ x, y, text, short }: { x: number; y: number; text: string; short: string }) {
+  const { camera, size } = useThree();
+  const g = useRef<THREE.Group>(null);
+  const el = useRef<HTMLDivElement | null>(null);
+  const st = useRef({ tick: 0, cur: 0, key: "" });
+  const lift = 1.65 + cellElev(x, y);
+  useFrame(() => {
+    const gr = g.current;
+    const lb = el.current;
+    const k = st.current;
+    if (!gr || !lb || ++k.tick % 10 !== 1) return;
+    const w = lb.offsetWidth;
+    const h = lb.offsetHeight;
+    if (!w || !h) return;
+    camera.getWorldPosition(tagC);
+    const W = size.width;
+    const H = size.height;
+    const wet = (cx: number, cy: number) => {
+      const tf = live.layout?.tflags;
+      const c = cy * live.W + cx;
+      return tf ? !!(tf[c] & TER.WATER) : !live.land[c];
+    };
+    const inG = (cx: number, cy: number) => cx >= 0 && cy >= 0 && cx < live.W && cy < live.H;
+    // ứng viên: chính ô nơi nhận + ô đất quanh (≤ 2 ô); xa hơn → đắt hơn (mũi nhọn vẫn gần nơi nhận)
+    const offs: [number, number][] = [];
+    const cands: TagCand[] = [];
+    for (let dy = -2; dy <= 2; dy++)
+      for (let dx = -2; dx <= 2; dx++) {
+        const cx = x + dx;
+        const cy = y + dy;
+        if (!inG(cx, cy) || ((dx || dy) && (wet(cx, cy) || live.grid.get(cy * live.W + cx)?.kind === KIND.SINK))) continue;
+        const p = toScreen(camera, W, H, wx(cx + 0.5), lift, wz(cy + 0.5));
+        if (!p) continue;
+        offs.push([dx, dy]);
+        cands.push({ ax: p.x, ay: p.y, s: Math.max(0.55, Math.min(1.15, 9 / Math.max(1, p.d) + 0.35)), cost: 0.9 * Math.max(Math.abs(dx), Math.abs(dy)) + 0.25 * (Math.abs(dx) + Math.abs(dy)) });
+      }
+    if (!cands.length) return;
+    // ô cần thấy quanh nơi nhận (≤ 5 ô): công trình đường thuỷ / của người chơi, ô nước sát nơi nhận (đầu luồng / chỗ đặt bến)
+    const s = useFactory.getState();
+    const want = new Map<number, number>();
+    const add = (cx: number, cy: number, wt: number) => {
+      if (!inG(cx, cy)) return;
+      const c = cy * live.W + cx;
+      want.set(c, Math.max(want.get(c) ?? 0, wt));
+    };
+    for (let dy = -5; dy <= 5; dy++)
+      for (let dx = -5; dx <= 5; dx++) {
+        const cx = x + dx;
+        const cy = y + dy;
+        if (!inG(cx, cy) || (!dx && !dy)) continue;
+        const e = live.grid.get(cy * live.W + cx);
+        const near = Math.max(Math.abs(dx), Math.abs(dy)) <= 1;
+        if (e && e.kind !== KIND.SINK) add(cx, cy, isRs4Kind(e.kind) ? 3 : e.kind === KIND.BELT ? 0.6 : 1.2);
+        else if (!e && wet(cx, cy)) add(cx, cy, near ? 2.2 : 0.35);
+      }
+    const hat = s.hint ? s.hintText?.at : undefined;
+    if (hat) add(hat.x, hat.y, 6);
+    const tg = useCoach.getState().target;
+    if (tg && !("ui" in tg)) for (const [cx, cy] of "cell" in tg ? [tg.cell] : "ghost" in tg ? tg.ghost : tg.spots) add(cx, cy, 5);
+    // nửa cỡ ô trên màn: khoảng cách giữa tâm ô nơi nhận và ô kề
+    const c0 = toScreen(camera, W, H, wx(x + 0.5), cellElev(x, y), wz(y + 0.5));
+    const c1 = toScreen(camera, W, H, wx(x + 1.5), cellElev(x, y), wz(y + 0.5));
+    const r = c0 && c1 ? Math.max(6, Math.hypot(c1.x - c0.x, c1.y - c0.y) * 0.45) : 12;
+    const pts: AvoidPt[] = [];
+    for (const [c, wt] of want) {
+      const cx = c % live.W;
+      const cy = Math.floor(c / live.W);
+      const p = toScreen(camera, W, H, wx(cx + 0.5), Math.max(cellElev(cx, cy), SEA_Y), wz(cy + 0.5));
+      if (p) pts.push({ x: p.x, y: p.y, r, w: wt });
+    }
+    const curKey = k.key;
+    const curIdx = offs.findIndex(([dx, dy]) => `${dx},${dy}` === curKey);
+    const best = pickTagAnchor(cands, pts, w, h, W, H, TAG_SAFE, curIdx);
+    const [bx, by] = offs[best];
+    const key = `${bx},${by}`;
+    if (key !== k.key) {
+      k.key = key;
+      gr.position.set(wx(x + bx + 0.5), lift, wz(y + by + 0.5));
+    }
+  });
+  return (
+    <group ref={g} position={[wx(x + 0.5), lift, wz(y + 0.5)]}>
+      <Label3D text={text} short={short} variant="tag" fit prio={2} maxDist={200} onEl={(d) => {
+          el.current = d;
+        }}
+      />
     </group>
   );
 }
@@ -1238,6 +1380,8 @@ function InputController() {
       const touch = e.pointerType === "touch";
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, btn: e.button, touch });
       moved = false;
+      // chạm cảnh: bóng ma xem trước (nút Xoay) xong việc — từ giờ bóng ma theo ngón tay
+      cursor.aim = null;
       if (pts.size >= 2) multi = true;
       if (pts.size === 2) {
         cancelBuild();
@@ -1496,8 +1640,36 @@ export function rotateKey(steps: 1 | 2 = 1) {
   }
   const dir = ((s.dir + steps) & 3) as Dir;
   useFactory.setState({ dir });
+  // tiếng "tách" xoay có sẵn (factoryAudio) — trước: đổi hướng đặt im lặng, chỉ xoay công trình có tiếng (FactorySound so bố cục)
+  rotateSfx();
   // công cụ Xem, không trỏ vào công trình nào: báo hướng đặt đã nhớ (trước: bấm ↻ "không thấy gì")
   if (s.tool === "view") qolToast(`${useWorld.getState().lang === "vi" ? "Hướng đặt" : "Placement facing"}: ${ARROWS[screenDir(dir, camQuarter(cam.yaw))]} (R)`, { key: "factory-dir", ms: 1400 });
+}
+
+/**
+ * nút Xoay trên màn cảm ứng (ui/TurnButton): xoay hướng đặt + hiện bóng ma XEM TRƯỚC ở ô trống gần tâm màn (giữ ô cũ nếu còn trống)
+ * để người chơi thấy công trình quay trước khi chạm đặt (chơi thử mù đợt 5)
+ */
+export function turnPlacement() {
+  rotateKey();
+  const now = performance.now();
+  const a = cursor.aim;
+  if (a && cellOk(a.x, a.y, false)) {
+    a.until = now + AIM_MS;
+    return;
+  }
+  const c = aimCell(Math.floor(cam.tx + live.W / 2), Math.floor(cam.tz + live.H / 2));
+  cursor.aim = c ? { ...c, until: now + AIM_MS } : null;
+}
+/** ô trống đặt được gần (cx, cy) nhất (xoắn ra tới 8 ô) — null nếu không có */
+function aimCell(cx: number, cy: number): { x: number; y: number } | null {
+  for (let r = 0; r <= 8; r++)
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (cellOk(cx + dx, cy + dy, false)) return { x: cx + dx, y: cy + dy };
+      }
+  return null;
 }
 
 // ───────────── DEV ─────────────
