@@ -9,6 +9,8 @@ export type ExtendedUser = DefaultSession["user"] & {
   isDemo?: boolean;
   /** Lớp đang học (null = chưa xếp lớp) */
   classId?: string | null;
+  /** Học sinh online được nhận xu (admin bật) */
+  xuEnabled?: boolean;
 };
 
 declare module "next-auth" {

@@ -14,7 +14,7 @@ import { cache } from "react";
 const sessionUser = cache((id: string) =>
   prisma.user.findUnique({
     where: { id },
-    select: { name: true, image: true, role: true, studentType: true, level: true, isApproved: true, isDemo: true, classId: true },
+    select: { name: true, image: true, role: true, studentType: true, level: true, isApproved: true, isDemo: true, classId: true, xuEnabled: true },
   }),
 );
 
@@ -99,6 +99,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           session.user.studentType = dbUser.studentType;
           // Lớp (02/12/2026: học sinh online đã xếp lớp dùng Tiệm quà / nhiệm vụ như offline — lib/points/shop-access.ts)
           session.user.classId = dbUser.classId;
+          session.user.xuEnabled = dbUser.xuEnabled;
           (session.user as any).level = dbUser.level;
           (session.user as any).isApproved = dbUser.isApproved;
           // Cờ demo trong token (đặt lúc đăng nhập) vẫn giữ hiệu lực dù DB đổi

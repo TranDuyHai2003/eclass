@@ -25,13 +25,15 @@ import { getLevel } from "@/lib/points/levels";
 import { canUseShop } from "@/lib/points/shop-access";
 import { CoinIcon, GemIcon } from "@/components/game/CurrencyIcons";
 import { SoundToggle } from "@/components/game/SoundToggle";
+import { hasXu } from "@/lib/points/shop-access";
 
 export default async function Header() {
   const session = await auth();
   const isAdmin = session?.user?.role === "ADMIN";
   const isTeacher = session?.user?.role === "TEACHER" || isAdmin;
   // Chip điểm thưởng: chỉ học sinh (1 truy vấn theo khoá chính)
-  const showPoints = isPointsEnabled() && session?.user?.role === "STUDENT" && !!session.user.id;
+  // Học sinh online chưa được bật "Nhận xu" → không hiện chip xu (02/12/2026)
+  const showPoints = isPointsEnabled() && session?.user?.role === "STUDENT" && !!session.user.id && hasXu(session.user);
   const headerPoints = showPoints ? await getHeaderPoints(session!.user!.id!).catch(() => null) : null;
   const pointsLevel = headerPoints ? getLevel(headerPoints.lifetimeEarned) : null;
 

@@ -52,9 +52,10 @@ export async function lockWallet(tx: Tx, userId: string): Promise<WalletRow> {
 export async function isEligibleStudent(tx: Tx, userId: string) {
   const user = await tx.user.findUnique({
     where: { id: userId },
-    select: { role: true, isApproved: true, isDemo: true },
+    select: { role: true, isApproved: true, isDemo: true, studentType: true, xuEnabled: true },
   });
-  return !!user && user.role === "STUDENT" && user.isApproved && !user.isDemo;
+  // Học sinh online chỉ nhận xu khi admin bật "Nhận xu" (02/12/2026)
+  return !!user && user.role === "STUDENT" && user.isApproved && !user.isDemo && (user.studentType === "OFFLINE" || user.xuEnabled);
 }
 
 interface EntryInput {

@@ -7,6 +7,7 @@ import {
   deleteUser,
   updateUserRole,
   updateStudentType,
+  updateUserXuEnabled,
   updateUserLevel,
   updateUserClass,
   adminResetPassword,
@@ -182,6 +183,27 @@ export default function UserManagementPage() {
       }
     });
   };
+
+  // Học sinh online được nhận xu (02/12/2026): chưa bật thì không cộng xu, không thấy mọi phần xu
+  const handleXuToggle = (userId: string, enabled: boolean) => {
+    setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, xuEnabled: enabled } : u)));
+    startTransition(async () => {
+      const res = await updateUserXuEnabled(userId, enabled);
+      if (res.success) toast.success(enabled ? "Đã bật nhận xu" : "Đã tắt nhận xu");
+      else {
+        setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, xuEnabled: !enabled } : u)));
+        toast.error(res.error || "Không cập nhật được");
+      }
+    });
+  };
+  const xuToggle = (user: AdminUser) =>
+    user.role === "STUDENT" && user.studentType === "ONLINE" ? (
+      <label className="mt-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-slate-600" data-testid={`xu-toggle-${user.id}`}>
+        <input type="checkbox" checked={!!user.xuEnabled} onChange={(e) => handleXuToggle(user.id, e.target.checked)} className="h-3.5 w-3.5 accent-amber-500" />
+        Nhận xu
+        {user.xuEnabled && !user.classId && <span className="text-amber-600">· cần xếp lớp</span>}
+      </label>
+    ) : null;
 
   const handleTypeChange = async (userId: string, newType: StudentType) => {
     startTransition(async () => {
@@ -497,6 +519,7 @@ export default function UserManagementPage() {
                               </SelectItem>
                             </SelectContent>
                           </Select>
+                          {xuToggle(user)}
                           <Select
                             defaultValue={user.level}
                             onValueChange={(val) =>
@@ -643,6 +666,7 @@ export default function UserManagementPage() {
                         N/A
                       </span>
                     )}
+                    {xuToggle(user)}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {user.role === "STUDENT" ? (

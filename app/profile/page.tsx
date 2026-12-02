@@ -13,6 +13,7 @@ import type { DecorStudioProps } from "@/components/profile/DecorStudio";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { beVietnam } from "@/lib/fonts/be-vietnam";
 import { loadGameConfig } from "@/lib/game/game-config";
+import { hasXu } from "@/lib/points/shop-access";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ try?: string }> }) {
   const session = await auth();
@@ -34,7 +35,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   if (user.id && user.role === "STUDENT") {
     const [completedLessons, wallet, av] = await Promise.all([
       prisma.progress.count({ where: { userId: user.id, isCompleted: true } }),
-      isPointsEnabled() ? getHeaderPoints(user.id).catch(() => null) : Promise.resolve(null),
+      // Học sinh online chưa được bật "Nhận xu": không hiện xu / trang trí bằng xu (02/12/2026)
+      isPointsEnabled() && hasXu(user) ? getHeaderPoints(user.id).catch(() => null) : Promise.resolve(null),
       isPointsEnabled() ? getAvatar(user.id).catch(() => null) : Promise.resolve(null),
     ]);
     const lv = wallet ? getLevel(wallet.lifetimeEarned) : null;

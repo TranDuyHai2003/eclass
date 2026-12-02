@@ -106,6 +106,22 @@ export async function updateStudentType(userId: string, newType: StudentType) {
     }
 }
 
+/** Bật / tắt "Nhận xu" cho học sinh online (02/12/2026) */
+export async function updateUserXuEnabled(userId: string, enabled: boolean) {
+  const demoBlocked = await demoGuard();
+  if (demoBlocked) return demoBlocked;
+  const session = await auth();
+  if (!session || session.user.role !== "ADMIN") return { success: false, error: "Unauthorized" };
+  try {
+    await prisma.user.update({ where: { id: String(userId) }, data: { xuEnabled: !!enabled } });
+    revalidatePath("/admin/users");
+    return { success: true };
+  } catch (error) {
+    console.error(error);
+    return { success: false, error: "Không cập nhật được" };
+  }
+}
+
 export async function updateUserLevel(userId: string, newLevel: Level) {
   const demoBlocked = await demoGuard();
   if (demoBlocked) return demoBlocked;

@@ -20,6 +20,8 @@ model User {
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   studentType          StudentType           @default(ONLINE)
+  /// Học sinh ONLINE được nhận xu + thấy Tiệm quà / nhiệm vụ (admin bật từng bạn — 02/12/2026). OFFLINE luôn được.
+  xuEnabled            Boolean               @default(false)
   level                Level                 @default(BASIC)
   accounts             Account[]
   comments             Comment[]

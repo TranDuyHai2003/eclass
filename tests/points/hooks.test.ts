@@ -463,3 +463,18 @@ describe("Rà soát 01/12: một hạn duy nhất cho bài nộp ảnh và đề
     assert.equal(await photoXu(s.id), P.homeworkSubmit);
   });
 });
+
+describe("Học sinh online chỉ nhận xu khi admin bật 'Nhận xu' (02/12/2026)", () => {
+  test("online chưa bật → 0 xu; bật → +100 (cùng luật lớp / hạn như offline)", async () => {
+    const cls = await fx.cls();
+    const off = await fx.user({ classId: cls.id, studentType: "ONLINE" });
+    const on = await fx.user({ classId: cls.id, studentType: "ONLINE" });
+    await prisma.user.update({ where: { id: on.id }, data: { xuEnabled: true } });
+    for (const u of [off, on]) {
+      const lesson = await fx.homeworkLesson({ classIds: [cls.id] });
+      await onHomeworkSubmitted({ userId: u.id, lessonId: lesson.id, submissionId: "x" });
+    }
+    assert.equal(await fx.balance(off.id), 0, "online chưa bật");
+    assert.equal(await fx.balance(on.id), P.homeworkSubmit, "online đã bật");
+  });
+});

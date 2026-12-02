@@ -12,6 +12,7 @@ import { maskUsersForDemo } from "@/lib/demo-privacy";
 import { prisma, prismaBase } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
 import { loadGameConfig } from "@/lib/game/game-config";
+import { hasXu } from "@/lib/points/shop-access";
 
 /** Quà đang mở cho mọi lớp (không gắn lớp riêng) — hiện ở trang chủ khách, cache 60 giây */
 const getGuestRewards = unstable_cache(
@@ -45,11 +46,13 @@ export default async function Home() {
   const session = await auth();
   const { courses, lastLesson, stats } = await getDashboardData();
   const isStudent = session?.user?.role === "STUDENT" && !!session.user.id;
+  // Học sinh online chưa được bật "Nhận xu": không hiện thẻ xu / Bảng Vàng (02/12/2026)
+  const xuOn = isStudent && hasXu(session?.user);
   const guestRewards = !session?.user && isPointsEnabled() ? await getGuestRewards().catch(() => []) : [];
   const uid = session?.user?.id ?? "";
   // Các truy vấn của học sinh chạy song song (xu, bài cần làm, nhân vật)
   const [points, extras, avatar, me] = await Promise.all([
-    isStudent && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
+    xuOn && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id)).catch(() => null) : Promise.resolve(null),
     isStudent && isPointsEnabled() ? getAvatar(uid).then((a) => a.config).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { isApproved: true, isDemo: true, studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
@@ -57,7 +60,7 @@ export default async function Home() {
   // Top 3 Bảng Vàng khối mình (cache 60 giây, che tên demo ngoài cache) + câu thoại NPC (tính ở server, xác định)
   const grade = me?.studyClass?.grade ?? null;
   const top3 =
-    isStudent && isPointsEnabled() && grade
+    xuOn && isPointsEnabled() && grade
       ? await getLeaderboard({ grade }, "all", 3)
           .then((r) => maskUsersForDemo(r.map((x) => ({ ...x, id: x.userId })), prismaBase))
           .then((r) => r.map(({ id: _id, ...x }) => x))
