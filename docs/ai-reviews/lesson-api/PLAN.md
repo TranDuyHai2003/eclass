@@ -30,8 +30,8 @@ chỉ cần **mã API do web cấp**.
 
 Lỗi trả JSON `{ error }` + mã 400 / 401 / 403 / 404 / 429. Link video chỉ nhận YouTube (youtube.com / youtu.be, https).
 
-## Quản lý (admin)
-Trang `/admin/api-keys`: tạo mã (tên, chủ mã, khoá được phép), hiện mã 1 lần + nút chép, danh sách mã, thu hồi.
+## Quản lý mã
+Thầy chốt (03/12): không cần trang quản lý. Tạo / xem / thu hồi mã bằng `scripts/api-key.ts` (chạy tay với DB web thật).
 
 ## Kiểm thử
 - Logic trong `lib/lesson-api.ts` (tách khỏi route) → test DB local: xác thực (sai / thu hồi / đúng), giới hạn khoá,

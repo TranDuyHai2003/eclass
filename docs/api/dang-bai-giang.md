@@ -4,15 +4,15 @@ Dùng để công cụ của giảng viên tự đăng **chương** và **bài h
 
 ## 1. Mã API
 
-- Admin cấp mã ở trang **Mã API đăng bài** (`/admin/api-keys`). Mã có dạng `tdk_` + 40 ký tự.
+- Mã do quản trị web cấp, dạng `tdk_` + 40 ký tự.
 - Mỗi yêu cầu gửi kèm header:
 
   ```
   Authorization: Bearer tdk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
   ```
 
-- Mã chỉ đăng / sửa được bài giảng ở các khoá admin cho phép. Không xem hay sửa được học sinh, điểm, xu.
-- **Giữ mã bí mật.** Lộ mã thì báo admin thu hồi và cấp mã mới.
+- Mã chỉ đăng / sửa được bài giảng ở các khoá được cho phép. Không xem hay sửa được học sinh, điểm, xu.
+- **Giữ mã bí mật.** Lộ mã thì báo quản trị web thu hồi và cấp mã mới.
 - Tối đa 120 yêu cầu mỗi phút.
 
 Địa chỉ gốc: `https://teacherduc.me/api/v1`
@@ -46,7 +46,7 @@ POST /api/v1/chapters
 { "courseId": "cm…", "title": "Chương 3: Hàm số", "hidden": false }
 ```
 
-`hidden: true` thì học sinh chưa thấy chương (admin bật lại trong trang quản lý khoá).
+`hidden: true` thì học sinh chưa thấy chương (quản trị web bật lại trong trang quản lý khoá).
 
 ### Xem bài học trong chương
 
@@ -82,7 +82,7 @@ PATCH /api/v1/lessons/{lessonId}
 
 Chỉ gửi các trường cần sửa. `"videoUrl": ""` = bỏ video.
 
-> API không có lệnh xoá. Muốn xoá bài, giảng viên báo admin xoá trong trang quản lý.
+> API không có lệnh xoá. Muốn xoá bài, báo quản trị web xoá trong trang quản lý khoá học.
 
 ## 3. Lỗi
 
