@@ -27,6 +27,7 @@ import {
   Trophy,
   Gift,
   Gamepad2,
+  KeyRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
@@ -100,6 +101,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     { href: "/admin/users", label: "Quản lý Người dùng", icon: Users },
     { href: "/admin/classes", label: "Quản lý Lớp học", icon: School },
     { href: "/admin/finance", label: "Quản lý Ghi danh", icon: CreditCard },
+    { href: "/admin/api-keys", label: "Mã API đăng bài", icon: KeyRound },
     { href: "/admin/settings", label: "Cấu hình hệ thống", icon: Settings },
   ];
 

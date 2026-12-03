@@ -22,6 +22,8 @@ model User {
   studentType          StudentType           @default(ONLINE)
   /// Học sinh ONLINE được nhận xu + thấy Tiệm quà / nhiệm vụ (admin bật từng bạn — 02/12/2026). OFFLINE luôn được.
   xuEnabled            Boolean               @default(false)
+  /// Mã API đăng bài giảng (03/12/2026, docs/ai-reviews/lesson-api/PLAN.md)
+  apiKeys              ApiKey[]              @relation("ApiKeyOwner")
   level                Level                 @default(BASIC)
   accounts             Account[]
   comments             Comment[]
@@ -838,10 +840,10 @@ model WorldDiscovery {
   stage       String
   prediction  String?
   explanation String?
-  firstAt     DateTime @default(now())
+  firstAt     DateTime  @default(now())
   confirmedAt DateTime?
-  updatedAt   DateTime @updatedAt
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt   DateTime  @updatedAt
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([userId, discoveryId])
 }
@@ -857,16 +859,16 @@ enum FacePhotoStatus {
 /// Ảnh thẻ mặt tự tải trong Thế giới Toán (docs/ai-reviews/cdn-assets/PLAN.md). File ở CDN 99: u/faces/<file>.
 /// Chỉ chính chủ thấy ngay; người khác chỉ thấy khi APPROVED (giáo viên / admin duyệt — /teacher/face-photos).
 model WorldFacePhoto {
-  id           String          @id @default(cuid())
+  id           String                 @id @default(cuid())
   userId       String
   /// tên file ngẫu nhiên trên CDN 99 (22 ký tự base64url + đuôi) — cũng là mã mờ gửi qua realtime
-  file         String          @unique
-  status       FacePhotoStatus @default(PENDING)
-  reportCount  Int             @default(0)
+  file         String                 @unique
+  status       FacePhotoStatus        @default(PENDING)
+  reportCount  Int                    @default(0)
   reviewedById String?
   reviewedAt   DateTime?
-  createdAt    DateTime        @default(now())
-  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime               @default(now())
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   reports      WorldFacePhotoReport[]
 
   @@index([userId, createdAt])
@@ -883,4 +885,24 @@ model WorldFacePhotoReport {
 
   @@unique([photoId, reporterId])
   @@index([reporterId, createdAt])
+}
+
+/// Mã API cho công cụ ngoài đăng bài giảng (03/12/2026). Chỉ lưu SHA-256 của mã; mã gốc hiện 1 lần lúc tạo.
+model ApiKey {
+  id          String    @id @default(cuid())
+  name        String
+  /// 12 ký tự đầu của mã (tdk_xxxxxxxx) để nhận diện
+  prefix      String
+  keyHash     String    @unique
+  /// Chủ mã (giáo viên / admin) — bài đăng qua mã ghi nhận người này
+  userId      String
+  /// Khoá được phép đăng; rỗng = mọi khoá
+  courseIds   String[]
+  createdById String?
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation("ApiKeyOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
