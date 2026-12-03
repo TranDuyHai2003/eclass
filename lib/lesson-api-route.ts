@@ -6,7 +6,7 @@ import { ApiError, authenticateApiKey, checkRateLimit, type ApiCtx } from "@/lib
 export async function handleApi(req: Request, fn: (ctx: ApiCtx) => Promise<unknown>, status = 200) {
   try {
     const ctx = await authenticateApiKey(req.headers.get("authorization"));
-    checkRateLimit(ctx.keyId);
+    checkRateLimit(ctx.keyId, Date.now(), 120, !!ctx.admin);
     const data = await fn(ctx);
     return NextResponse.json(data, { status });
   } catch (e) {

@@ -13,7 +13,8 @@ Dùng để công cụ của giảng viên tự đăng **chương** và **bài h
 
 - Mã chỉ đăng / sửa được bài giảng ở các khoá được cho phép. Không xem hay sửa được học sinh, điểm, xu.
 - **Giữ mã bí mật.** Lộ mã thì báo quản trị web thu hồi và cấp mã mới.
-- Tối đa 120 yêu cầu mỗi phút.
+- Mã giáo viên: tối đa 120 yêu cầu mỗi phút, link video chỉ YouTube.
+- **Mã quản trị (chủ web)**: không giới hạn số yêu cầu, nhận mọi link video http(s), được sửa / xoá chương và xoá bài (mục 2b).
 
 Địa chỉ gốc: `https://teacherduc.me/api/v1`
 
@@ -64,7 +65,7 @@ POST /api/v1/lessons
 |---|---|---|
 | `chapterId` | có | id chương (lấy từ `GET /courses`) |
 | `title` | có | tối đa 200 ký tự |
-| `videoUrl` | không | **chỉ link YouTube**: `https://www.youtube.com/watch?v=…` hoặc `https://youtu.be/…` |
+| `videoUrl` | không | link video. Mã giáo viên: chỉ YouTube (`https://www.youtube.com/watch?v=…`, `https://youtu.be/…`); mã quản trị: mọi link http(s) |
 | `description` | không | mô tả bài, tối đa 5000 ký tự |
 | `isFree` | không | `true` = cho học thử miễn phí (mặc định `false`) |
 | `hasHomework` | không | `true` = bài có bài tập về nhà nộp ảnh (mặc định `false`) |
@@ -82,7 +83,28 @@ PATCH /api/v1/lessons/{lessonId}
 
 Chỉ gửi các trường cần sửa. `"videoUrl": ""` = bỏ video.
 
-> API không có lệnh xoá. Muốn xoá bài, báo quản trị web xoá trong trang quản lý khoá học.
+> Mã giáo viên không xoá được. Mã quản trị xoá được — xem mục 2b.
+
+## 2b. Chỉ mã quản trị (chủ web)
+
+### Sửa chương: đổi tên, ẩn / hiện, đổi vị trí
+
+```
+PATCH /api/v1/chapters/{chapterId}
+{ "title": "Chương 3 (mới)", "hidden": false, "position": 0 }
+```
+
+`position`: vị trí chương trong khoá (0 = đầu), các chương khác tự đánh số lại.
+
+### Xoá bài học / chương
+
+```
+DELETE /api/v1/lessons/{lessonId}
+DELETE /api/v1/chapters/{chapterId}        (xoá cả các bài trong chương)
+```
+
+Nếu bài / chương **đã có dữ liệu học sinh** (bài nộp, lượt làm đề, tiến độ học) thì bị chặn với mã `409` để tránh lỡ tay —
+chắc chắn muốn xoá thì thêm `?force=1`, ví dụ `DELETE /api/v1/lessons/{lessonId}?force=1`. Dữ liệu học sinh của bài đó mất theo.
 
 ## 3. Lỗi
 
@@ -94,6 +116,7 @@ Mọi lỗi trả JSON `{ "error": "…" }` (tiếng Việt):
 | 401 | thiếu mã / mã sai / mã đã thu hồi |
 | 403 | mã không được đăng vào khoá đó |
 | 404 | không tìm thấy khoá / chương / bài |
+| 409 | xoá bài / chương đã có dữ liệu học sinh mà chưa thêm `?force=1` |
 | 429 | gửi quá nhanh |
 
 ## 4. Ví dụ (curl)

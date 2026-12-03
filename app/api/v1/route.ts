@@ -11,7 +11,10 @@ export function GET() {
       "GET /api/v1/chapters/{chapterId}/lessons": "bài học trong chương",
       "POST /api/v1/lessons": "{ chapterId, title, videoUrl?, description?, isFree?, hasHomework?, homeworkVideoUrl?, position? }",
       "PATCH /api/v1/lessons/{lessonId}": "sửa một phần các trường trên",
+      "DELETE /api/v1/lessons/{lessonId}": "(mã admin) xoá bài; có dữ liệu học sinh → ?force=1",
+      "PATCH /api/v1/chapters/{chapterId}": "(mã admin) { title?, hidden?, position? }",
+      "DELETE /api/v1/chapters/{chapterId}": "(mã admin) xoá chương; có dữ liệu học sinh → ?force=1",
     },
-    videoUrl: "chỉ nhận link YouTube https://www.youtube.com/watch?v=… hoặc https://youtu.be/…",
+    videoUrl: "mã giáo viên: chỉ link YouTube; mã admin: mọi link http(s)",
   });
 }

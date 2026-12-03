@@ -6,7 +6,8 @@ Cách dùng:
   2. Điền file bai-giang.csv (mở bằng Excel, lưu dạng CSV UTF-8) với các cột:
        khoa, chuong, ten_bai, link_youtube, mo_ta, co_btvn, hoc_thu
      - khoa:  tên khoá học (đúng như trên web, không phân biệt hoa thường)
-     - chuong: tên chương; chưa có thì công cụ tự tạo chương mới (ẩn với học sinh cho tới khi quản trị bật)
+     - chuong: tên chương; chưa có thì công cụ tự tạo chương mới (hiện ngay với học sinh;
+               muốn tạo ở chế độ ẩn thì đặt thêm biến môi trường TDK_AN_CHUONG=1)
      - co_btvn / hoc_thu: "x" hoặc "có" = bật, để trống = tắt
   3. Đặt mã API vào biến môi trường rồi chạy:
        Windows:  set TDK_API_KEY=tdk_...   &&  python cong-cu-mau.py bai-giang.csv
@@ -24,6 +25,7 @@ import requests
 API = os.environ.get("TDK_API_URL", "https://teacherduc.me/api/v1")
 KEY = os.environ.get("TDK_API_KEY", "")
 DRY = "--thu" in sys.argv
+HIDE_NEW_CHAPTERS = os.environ.get("TDK_AN_CHUONG") == "1"
 
 
 def call(method, path, body=None):
@@ -64,9 +66,9 @@ def main():
             if DRY:
                 print(f"Dòng {i}: [thử] sẽ tạo chương '{chap_title}'")
                 continue
-            chapter = call("POST", "/chapters", {"courseId": course["id"], "title": chap_title, "hidden": True})["chapter"]
+            chapter = call("POST", "/chapters", {"courseId": course["id"], "title": chap_title, "hidden": HIDE_NEW_CHAPTERS})["chapter"]
             course["chapters"].append(chapter)
-            print(f"Dòng {i}: tạo chương '{chap_title}' (đang ẩn)")
+            print(f"Dòng {i}: tạo chương '{chap_title}'" + (" (đang ẩn)" if HIDE_NEW_CHAPTERS else ""))
 
         if chapter["id"] not in lesson_cache:
             lessons = call("GET", f"/chapters/{chapter['id']}/lessons")["lessons"]
