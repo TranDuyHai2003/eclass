@@ -100,12 +100,19 @@ describe("Tỉ lệ và bể quà (thuần)", () => {
     assert.equal(roll("gem", alwaysCommon, 9, new Set()).pityAfter, 9);
   });
 
-  test("trùng đồ → đánh dấu duplicate và trả xu theo bậc", () => {
+  test("07/12: trúng món đã có mà cùng bậc còn món chưa có → đổi sang món chưa có (không trùng)", () => {
     const rngItemFirst = () => 0.001;
     const first = roll("xu", rngItemFirst, 0, new Set());
     assert.equal(first.outcome.kind, "item");
     const id = first.outcome.kind === "item" ? first.outcome.itemId : "";
     const again = roll("xu", rngItemFirst, 0, new Set([id]));
+    assert.ok(again.outcome.kind === "item" && !again.outcome.duplicate && again.outcome.itemId !== id);
+  });
+
+  test("đã có đủ cả bậc → đồ trùng, đánh dấu duplicate và trả xu theo bậc", () => {
+    const rngItemFirst = () => 0.001;
+    const allCommon = new Set(poolFor("xu", "common").flatMap((p) => (p.kind === "item" ? [p.item.id] : [])));
+    const again = roll("xu", rngItemFirst, 0, allCommon);
     assert.ok(again.outcome.kind === "item" && again.outcome.duplicate && again.outcome.refundXu === DUPLICATE_REFUND.common);
   });
 });
@@ -131,15 +138,19 @@ describe("Mở rương (DB)", () => {
     assert.equal(await pullsToday(s.id), 1);
   });
 
-  test("trùng đồ ở DB → không tạo thêm UserItem, nhận lại xu", async () => {
+  test("trùng đồ ở DB (đã có đủ đồ cùng bậc) → không tạo thêm UserItem, nhận lại xu", async () => {
     const s = await fx.user();
     await fx.give(s.id, 3000);
     const rng = () => 0.001;
     const r1 = await pull(s.id, "xu", rng);
     assert.ok(r1.success && r1.outcome?.kind === "item" && !r1.outcome.duplicate);
+    // có đủ mọi đồ Phổ thông → lượt sau trúng Phổ thông chắc chắn là đồ trùng
+    const commons = poolFor("xu", "common").flatMap((p) => (p.kind === "item" ? [p.item.id] : []));
+    await prisma.userItem.createMany({ data: commons.map((itemId) => ({ userId: s.id, itemId })), skipDuplicates: true });
+    const before = await prisma.userItem.count({ where: { userId: s.id } });
     const r2 = await pull(s.id, "xu", rng);
     assert.ok(r2.success && r2.outcome?.kind === "item" && r2.outcome.duplicate);
-    assert.equal(await prisma.userItem.count({ where: { userId: s.id } }), 1);
+    assert.equal(await prisma.userItem.count({ where: { userId: s.id } }), before);
     assert.equal(await fx.balance(s.id), 3000 - 1200 + DUPLICATE_REFUND.common);
     await consistent(s.id);
   });

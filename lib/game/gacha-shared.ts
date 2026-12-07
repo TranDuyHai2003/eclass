@@ -27,20 +27,22 @@ export const CHESTS: Record<ChestId, Chest> = {
     name: "Rương Xu",
     emoji: "🧰",
     cost: { xu: 600 },
-    rates: { common: 60, rare: 28, epic: 10, legendary: 2 },
+    // 07/12/2026 thầy: tăng tỉ lệ "vào đồ" (trước 60 / 28 / 10 / 2). Giữ trung bình hoàn xu khi đã có đủ đồ < 500
+    // (giá thấp nhất cho phép) — tests/game/gacha.test.ts "không phải máy in xu"
+    rates: { common: 50, rare: 34, epic: 13, legendary: 3 },
     pity: 5,
     dailyLimit: 3,
-    description: "Mở bằng xu. Lần mở thứ 5 liên tiếp chưa ra Sử thi sẽ chắc chắn Sử thi trở lên.",
+    description: "Mở bằng xu. Ưu tiên ra đồ bạn chưa có. Lần mở thứ 5 liên tiếp chưa ra Sử thi sẽ chắc chắn Sử thi trở lên.",
   },
   gem: {
     id: "gem",
     name: "Rương Ngọc",
     emoji: "💎",
     cost: { gem: 3 },
-    rates: { rare: 55, epic: 35, legendary: 10 },
+    rates: { rare: 45, epic: 40, legendary: 15 }, // 07/12/2026 (trước 55 / 35 / 10)
     pity: null,
     dailyLimit: null,
-    description: "Mở bằng ngọc thầy phát. Không có đồ Phổ thông.",
+    description: "Mở bằng ngọc thầy phát. Không có đồ Phổ thông, ưu tiên ra đồ bạn chưa có.",
   },
 };
 
@@ -98,7 +100,13 @@ export function roll(chestId: ChestId, rng: () => number, pityCount: number, own
   const guaranteed = chest.pity !== null && pityCount >= chest.pity - 1;
   const rarity = rollRarity(chest, rng, guaranteed);
   const pool = poolFor(chestId, rarity);
-  const prize = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  let prize = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+  // Ưu tiên đồ chưa có (07/12/2026 thầy: tăng tỉ lệ "vào đồ"): trúng món đã có mà cùng bậc còn món chưa có → đổi sang món chưa có.
+  // Chỉ khi đã có đủ cả bậc mới ra đồ trùng (hoàn xu như cũ).
+  if (prize.kind === "item" && owned.has(prize.item.id)) {
+    const fresh = pool.filter((p): p is Extract<Prize, { kind: "item" }> => p.kind === "item" && !owned.has(p.item.id));
+    if (fresh.length) prize = fresh[Math.min(fresh.length - 1, Math.floor(rng() * fresh.length))];
+  }
   const outcome: Outcome =
     prize.kind === "item"
       ? {
