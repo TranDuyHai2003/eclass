@@ -272,3 +272,182 @@ export async function deleteLesson(ctx: ApiCtx, lessonId: string, force: boolean
   ]);
   return { deleted: { lessonId }, courseId: ch.courseId };
 }
+
+// ---------- File PDF + đề kiểm tra của bài (07/12/2026: công cụ ngoài làm đề trọn gói, khỏi bấm "Allow" tải PDF) ----------
+const MAX_PDF = 64 * 1024 * 1024;
+
+/** Tải PDF (đề / lời giải) lên kho CDN → trả link để gắn vào đề. Uploader mặc định là B2 thật; test truyền hàm giả. */
+export async function uploadPdf(
+  ctx: ApiCtx,
+  fileName: string | null,
+  bytes: Buffer,
+  put: (key: string, body: Buffer) => Promise<void> = putB2,
+): Promise<{ url: string; size: number }> {
+  void ctx;
+  const name = str(fileName, "fileName", 200, true)!;
+  if (!/\.pdf$/i.test(name)) throw new ApiError(400, '"fileName" phải là file .pdf');
+  if (bytes.length === 0) throw new ApiError(400, "File rỗng.");
+  if (bytes.length > MAX_PDF) throw new ApiError(413, "File vượt quá 64MB.");
+  if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") throw new ApiError(400, "Nội dung không phải file PDF.");
+  const { sanitizeFileName } = await import("@/lib/b2");
+  const key = `documents/${randomBytes(10).toString("hex")}-${sanitizeFileName(name)}`;
+  await put(key, bytes);
+  return { url: `https://cdn.teacherduc.me/${key}`, size: bytes.length };
+}
+
+async function putB2(key: string, body: Buffer) {
+  const { b2Client, B2_BUCKET_NAME, validateB2Config } = await import("@/lib/b2");
+  const err = validateB2Config();
+  if (err) throw new ApiError(500, `Kho file chưa cấu hình: ${err}`);
+  const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+  await b2Client.send(new PutObjectCommand({ Bucket: B2_BUCKET_NAME, Key: key, Body: body, ContentType: "application/pdf", CacheControl: "public, max-age=31536000" }));
+}
+
+const fileUrl = (v: unknown, field: string, required = false) => {
+  const s = str(v, field, 1000, required);
+  if (s === undefined || s === "") return s;
+  try {
+    if (new URL(s).protocol !== "https:") throw new Error();
+  } catch {
+    throw new ApiError(400, `"${field}" phải là link https (lấy từ PUT /api/v1/files).`);
+  }
+  return s;
+};
+
+const QTYPES = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "ESSAY", "MULTIPLE_CHOICE_GROUP"] as const;
+
+/** Kiểm tra ma trận đáp án gửi lên → dạng applyTestMatrix nhận (câu không gửi id = câu mới; giữ thứ tự để giữ bài làm cũ) */
+function parseSections(v: unknown) {
+  if (!Array.isArray(v) || v.length === 0) throw new ApiError(400, '"sections" phải là mảng ít nhất 1 phần.');
+  if (v.length > 20) throw new ApiError(400, "Tối đa 20 phần.");
+  let total = 0;
+  return v.map((sec, si) => {
+    if (!sec || typeof sec !== "object") throw new ApiError(400, `sections[${si}] không hợp lệ.`);
+    const s = sec as Record<string, unknown>;
+    const qs = s.questions;
+    if (!Array.isArray(qs) || qs.length === 0) throw new ApiError(400, `sections[${si}].questions phải có ít nhất 1 câu.`);
+    total += qs.length;
+    if (total > 300) throw new ApiError(400, "Tối đa 300 câu mỗi đề.");
+    return {
+      id: `section-api-${si}`,
+      name: str(s.name, `sections[${si}].name`, 200) || `Phần ${si + 1}`,
+      questions: qs.map((q, qi) => {
+        const at = `sections[${si}].questions[${qi}]`;
+        if (!q || typeof q !== "object") throw new ApiError(400, `${at} không hợp lệ.`);
+        const o = q as Record<string, unknown>;
+        const type = typeof o.type === "string" ? o.type.toUpperCase() : "MULTIPLE_CHOICE";
+        if (!(QTYPES as readonly string[]).includes(type)) throw new ApiError(400, `${at}.type phải là một trong ${QTYPES.join(", ")}.`);
+        const points = o.points === undefined ? 1 : o.points;
+        if (typeof points !== "number" || !Number.isFinite(points) || points < 0 || points > 100) throw new ApiError(400, `${at}.points phải là số 0–100.`);
+        const subs = o.subQuestions;
+        if (type === "MULTIPLE_CHOICE_GROUP") {
+          if (!Array.isArray(subs) || subs.length === 0 || subs.length > 10) throw new ApiError(400, `${at}.subQuestions: câu nhóm đúng / sai cần 1–10 ý.`);
+        }
+        const answer = str(o.correctAnswer, `${at}.correctAnswer`, 500);
+        if (type !== "ESSAY" && type !== "MULTIPLE_CHOICE_GROUP" && !answer) throw new ApiError(400, `${at}.correctAnswer bị trống.`);
+        return {
+          id: `parsed-api-${si}-${qi}`,
+          type,
+          correctAnswer: answer ?? null,
+          points,
+          needsManualGrading: type === "ESSAY",
+          subQuestions:
+            type === "MULTIPLE_CHOICE_GROUP"
+              ? (subs as unknown[]).map((sq, k) => {
+                  const a = str((sq as Record<string, unknown>)?.correctAnswer, `${at}.subQuestions[${k}].correctAnswer`, 5, true)!.toUpperCase();
+                  if (!["T", "F", "Đ", "S"].includes(a)) throw new ApiError(400, `${at}.subQuestions[${k}].correctAnswer phải là T (đúng) hoặc F (sai).`);
+                  return { id: `parsed-api-${si}-${qi}-${k}`, content: str((sq as Record<string, unknown>)?.content, "content", 300) || `Ý ${String.fromCharCode(97 + k)}`, correctAnswer: a === "Đ" ? "T" : a === "S" ? "F" : a };
+                })
+              : undefined,
+        };
+      }),
+    };
+  });
+}
+
+async function lessonFor(ctx: ApiCtx, lessonId: string) {
+  const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true, chapterId: true } });
+  if (!lesson) throw new ApiError(404, "Không tìm thấy bài học.");
+  const ch = await chapterFor(ctx, lesson.chapterId);
+  return { ...lesson, courseId: ch.courseId };
+}
+
+export async function getLessonTest(ctx: ApiCtx, lessonId: string) {
+  await lessonFor(ctx, lessonId);
+  const t = await prisma.test.findUnique({
+    where: { lessonId },
+    select: {
+      id: true, title: true, pdfUrl: true, explanation: true, duration: true, type: true, showAnswers: true, dueDate: true,
+      _count: { select: { attempts: true } },
+      sections: {
+        orderBy: { position: "asc" },
+        select: {
+          name: true,
+          questions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true, points: true, subQuestions: { orderBy: { position: "asc" }, select: { content: true, correctAnswer: true } } } },
+        },
+      },
+    },
+  });
+  if (!t) return { test: null };
+  const { _count, ...rest } = t;
+  return { test: { ...rest, attemptCount: _count.attempts } };
+}
+
+/**
+ * Tạo / sửa đề của bài học. Gửi "sections" = thay toàn bộ ma trận đáp án (câu thứ i giữ id câu cũ thứ i → bài làm cũ
+ * của học sinh vẫn gắn đúng câu, được chấm lại theo đáp án mới). Không gửi "sections" = chỉ sửa thông tin đề.
+ */
+export async function upsertLessonTest(ctx: ApiCtx, lessonId: string, body: Record<string, unknown>) {
+  const lesson = await lessonFor(ctx, lessonId);
+  const existing = await prisma.test.findUnique({ where: { lessonId }, select: { id: true } });
+  const pdfUrl = fileUrl(body.pdfUrl, "pdfUrl", !existing);
+  const explanation = fileUrl(body.explanation, "explanation");
+  const title = str(body.title, "title", 200);
+  const duration = body.duration;
+  if (duration !== undefined && (typeof duration !== "number" || !Number.isInteger(duration) || duration < 1 || duration > 600)) throw new ApiError(400, '"duration" (phút) phải là số nguyên 1–600.');
+  const type = body.type === undefined ? undefined : String(body.type).toUpperCase();
+  if (type !== undefined && type !== "HOMEWORK" && type !== "EXAM") throw new ApiError(400, '"type" phải là HOMEWORK (BTVN) hoặc EXAM (đề kiểm tra).');
+  const showAnswers = bool(body.showAnswers, "showAnswers");
+  let dueDate: Date | null | undefined;
+  if (body.dueDate === null || body.dueDate === "") dueDate = null;
+  else if (body.dueDate !== undefined) {
+    const raw = str(body.dueDate, "dueDate", 40)!;
+    // "YYYY-MM-DDTHH:mm" không có múi giờ = giờ Việt Nam
+    const d = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(raw) ? new Date(`${raw.length === 16 ? raw + ":00" : raw}+07:00`) : new Date(raw);
+    if (Number.isNaN(d.getTime())) throw new ApiError(400, '"dueDate" không hợp lệ (vd "2026-12-20T23:59" giờ Việt Nam).');
+    dueDate = d;
+  }
+  const sections = body.sections === undefined ? undefined : parseSections(body.sections);
+  if (!existing && !sections) throw new ApiError(400, 'Đề mới cần "sections" (ma trận đáp án).');
+
+  const data = {
+    ...(title !== undefined ? { title: title || null } : {}),
+    ...(pdfUrl ? { pdfUrl } : {}),
+    ...(explanation !== undefined ? { explanation: explanation || null } : {}),
+    ...(duration !== undefined ? { duration: duration as number } : {}),
+    ...(type ? { type: type as "HOMEWORK" | "EXAM" } : {}),
+    ...(showAnswers !== undefined ? { showAnswers } : {}),
+    ...(dueDate !== undefined ? { dueDate } : {}),
+  };
+  const test = existing
+    ? await prisma.test.update({ where: { id: existing.id }, data })
+    : await prisma.test.create({
+        data: { lessonId, pdfUrl: pdfUrl!, duration: (duration as number) ?? 45, showAnswers: showAnswers ?? true, type: (type as "HOMEWORK" | "EXAM") ?? "HOMEWORK", title: title || null, explanation: explanation || null, dueDate: dueDate ?? null, userId: ctx.userId },
+      });
+  if (sections) {
+    const { applyTestMatrix } = await import("@/lib/test-matrix");
+    const { commitTempFile } = await import("@/lib/b2");
+    await prisma.$transaction((tx) => applyTestMatrix(tx, test.id, sections, commitTempFile), { timeout: 30000, maxWait: 10000 });
+  }
+  // Có bài làm rồi → chấm lại theo đáp án mới; đổi hạn → cộng bù xu BTVN như khi sửa trên web
+  const attempts = await prisma.studentAttempt.count({ where: { testId: test.id, completedAt: { not: null } } });
+  if (sections && attempts > 0) {
+    const { regradeAllAttempts } = await import("@/lib/test-regrade");
+    await regradeAllAttempts(test.id);
+  }
+  if (dueDate !== undefined) {
+    const { reconcileXuSafely } = await import("@/lib/points/reconcile");
+    await reconcileXuSafely({ testId: test.id, lessonId });
+  }
+  return { ...(await getLessonTest(ctx, lessonId)), courseId: lesson.courseId, regraded: !!sections && attempts > 0 };
+}

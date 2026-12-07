@@ -4,7 +4,7 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
-import { ApiError, authenticateApiKey, checkRateLimit, createChapter, createLesson, deleteChapter, deleteLesson, generateApiKey, listCourses, listLessons, updateChapter, updateLesson, youtubeUrl } from "@/lib/lesson-api";
+import { ApiError, authenticateApiKey, checkRateLimit, createChapter, createLesson, deleteChapter, deleteLesson, generateApiKey, getLessonTest, listCourses, listLessons, updateChapter, updateLesson, uploadPdf, upsertLessonTest, youtubeUrl } from "@/lib/lesson-api";
 import { createFixture, disconnect } from "./helpers/fixtures";
 
 const fx = createFixture();
@@ -143,5 +143,74 @@ describe("Mã của admin (chủ web) — bỏ giới hạn (thầy chốt 03/12
     await rejects(deleteChapter(admin, chapterId, false), 409);
     await deleteLesson(admin, seed.id, true);
     assert.equal(await prisma.lesson.count({ where: { id: seed.id } }), 0);
+  });
+});
+
+describe("Tải PDF + tạo / sửa đề kèm ma trận đáp án (07/12/2026)", () => {
+  const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+  const setup = async () => {
+    const lesson = await fx.homeworkLesson();
+    const admin = await authenticateApiKey(`Bearer ${(await keyFor({ role: "ADMIN" })).key}`);
+    return { lessonId: lesson.id, admin };
+  };
+  const matrix = (k22 = "A") => [
+    { name: "Phần 1: Trắc nghiệm", questions: [{ type: "MULTIPLE_CHOICE", correctAnswer: k22, points: 0.25 }, { type: "MULTIPLE_CHOICE", correctAnswer: "B", points: 0.25 }] },
+    { name: "Phần 2: Đúng sai", questions: [{ type: "MULTIPLE_CHOICE_GROUP", points: 1, subQuestions: [{ correctAnswer: "T" }, { correctAnswer: "F" }, { correctAnswer: "Đ" }, { correctAnswer: "S" }] }] },
+    { name: "Phần 3: Trả lời ngắn", questions: [{ type: "SHORT_ANSWER", correctAnswer: "520/519,62", points: 0.5 }] },
+  ];
+
+  test("tải PDF: chỉ nhận .pdf có nội dung PDF thật, trả link CDN documents/", async () => {
+    const { admin } = await setup();
+    let stored = "";
+    const r = await uploadPdf(admin, "Đề Tinh Hoa Số 08.pdf", PDF, async (key) => { stored = key; });
+    assert.match(stored, /^documents\/[0-9a-f]{20}-/);
+    assert.equal(r.url, `https://cdn.teacherduc.me/${stored}`);
+    await rejects(uploadPdf(admin, "a.docx", PDF, async () => undefined), 400);
+    await rejects(uploadPdf(admin, "a.pdf", Buffer.from("hello"), async () => undefined), 400);
+    await rejects(uploadPdf(admin, null, PDF, async () => undefined), 400);
+  });
+
+  test("tạo đề mới kèm ma trận; đọc lại đúng thứ tự, đáp án nhóm Đ/S đổi thành T/F", async () => {
+    const { lessonId, admin } = await setup();
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: "https://cdn.teacherduc.me/documents/x.pdf" }), 400); // thiếu sections
+    const r = await upsertLessonTest(admin, lessonId, { pdfUrl: "https://cdn.teacherduc.me/documents/de.pdf", title: "Đề 08", duration: 90, type: "EXAM", dueDate: "2026-12-20T23:59", sections: matrix() });
+    const t = r.test!;
+    assert.equal(t.title, "Đề 08");
+    assert.equal(t.type, "EXAM");
+    assert.equal(t.dueDate?.toISOString(), "2026-12-20T16:59:00.000Z", "giờ Việt Nam");
+    assert.deepEqual(t.sections.map((x) => x.questions.length), [2, 1, 1]);
+    assert.deepEqual(t.sections[1].questions[0].subQuestions.map((x) => x.correctAnswer), ["T", "F", "T", "F"]);
+    assert.equal(t.sections[2].questions[0].correctAnswer, "520/519,62");
+  });
+
+  test("sửa ma trận khi đã có bài làm: giữ câu cũ, chấm lại theo đáp án mới", async () => {
+    const { lessonId, admin } = await setup();
+    const first = (await upsertLessonTest(admin, lessonId, { pdfUrl: "https://cdn.teacherduc.me/documents/de.pdf", sections: matrix("A") })).test!;
+    const q1 = first.sections[0].questions[0];
+    const s = await fx.user();
+    const at = await prisma.studentAttempt.create({ data: { testId: first.id, userId: s.id, score: 0, completedAt: new Date() } });
+    await prisma.studentAnswer.create({ data: { attemptId: at.id, questionId: q1.id, answerProvided: "C", isCorrect: false, pointsAwarded: 0 } });
+    const r = await upsertLessonTest(admin, lessonId, { sections: matrix("C") }); // sửa đáp án câu 1: A → C
+    assert.equal(r.regraded, true);
+    const after = (await getLessonTest(admin, lessonId)).test!;
+    assert.equal(after.sections[0].questions[0].id, q1.id, "giữ id câu cũ");
+    const ans = await prisma.studentAnswer.findFirstOrThrow({ where: { attemptId: at.id } });
+    assert.equal(ans.isCorrect, true, "chấm lại theo đáp án mới");
+    assert.ok(((await prisma.studentAttempt.findUniqueOrThrow({ where: { id: at.id } })).score ?? 0) > 0);
+  });
+
+  test("kiểm tra dữ liệu ma trận + quyền theo khoá", async () => {
+    const { lessonId, admin } = await setup();
+    const url = "https://cdn.teacherduc.me/documents/de.pdf";
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: url, sections: [] }), 400);
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: url, sections: [{ questions: [{ type: "ABC", correctAnswer: "A" }] }] }), 400);
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: url, sections: [{ questions: [{ type: "MULTIPLE_CHOICE" }] }] }), 400);
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: url, sections: [{ questions: [{ type: "MULTIPLE_CHOICE_GROUP", subQuestions: [{ correctAnswer: "X" }] }] }] }), 400);
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: "http://a/b.pdf", sections: matrix() }), 400);
+    await rejects(upsertLessonTest(admin, lessonId, { pdfUrl: url, duration: 0, sections: matrix() }), 400);
+    const other = await fx.homeworkLesson();
+    const otherCourse = (await prisma.lesson.findUniqueOrThrow({ where: { id: other.id }, select: { chapter: { select: { courseId: true } } } })).chapter.courseId;
+    const limited = await authenticateApiKey(`Bearer ${(await keyFor({ courseIds: [otherCourse] })).key}`);
+    await rejects(upsertLessonTest(limited, lessonId, { pdfUrl: url, sections: matrix() }), 403);
   });
 });
