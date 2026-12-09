@@ -1,0 +1,240 @@
+"use client";
+
+import { useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { AttendanceClass, MonthDay, RosterData } from "@/lib/attendance/queries";
+import { sessionsOnDay, unmarkedScheduledDays, type ScheduleItem } from "@/lib/attendance/schedule";
+import { addMonths, daysOfMonth, formatDM, formatMonth, formatVnTime, weekdayOf, WEEKDAY_SHORT, type Weekday } from "@/shared/vn-date";
+import { AttendanceRoster } from "./AttendanceRoster";
+import { ScheduleEditor } from "./ScheduleEditor";
+
+export interface AttendanceManagerProps {
+  classes: AttendanceClass[];
+  classId: string | null;
+  day: string;
+  month: string;
+  today: string;
+  tab: "attendance" | "schedule";
+  roster: RosterData | null;
+  monthDays: MonthDay[];
+  schedule: ScheduleItem[];
+  /** Buổi hôm nay đã lưu lúc (ISO) hay chưa */
+  todaySaved: string | null;
+}
+
+/**
+ * Trang Điểm danh & Lịch học: chọn lớp → tab Điểm danh (danh sách theo ngày + lịch tháng) / tab Lịch học (buổi cố định theo tuần).
+ * Trạng thái (lớp, ngày, tháng, tab) nằm trên URL; sau khi lưu gọi router.refresh() để lấy dữ liệu mới từ server.
+ */
+export function AttendanceManager(p: AttendanceManagerProps) {
+  const router = useRouter();
+  const go = useCallback(
+    (patch: Partial<{ class: string; day: string; month: string; tab: string }>) => {
+      const q = new URLSearchParams();
+      const next = { class: p.classId ?? "", day: p.day, month: p.month, tab: p.tab, ...patch };
+      if (next.class) q.set("class", next.class);
+      if (next.day !== p.today || patch.day) q.set("day", next.day);
+      if (next.month !== next.day.slice(0, 7) || patch.month) q.set("month", next.month);
+      if (next.tab === "schedule") q.set("tab", "schedule");
+      router.push(`/teacher/attendance${q.size ? `?${q}` : ""}`);
+    },
+    [router, p.classId, p.day, p.month, p.tab, p.today],
+  );
+
+  const cls = p.classes.find((c) => c.id === p.classId) ?? null;
+  const todayOffline = sessionsOnDay(p.schedule, p.today).filter((s) => s.mode === "OFFLINE");
+  const markedDays = p.monthDays.map((d) => d.day);
+  const unmarked = unmarkedScheduledDays(p.schedule, markedDays, p.month, p.today).filter((d) => !(d === p.today && p.todaySaved));
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* Đầu trang */}
+      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col gap-2">
+          <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
+            <CalendarCheck className="w-6 h-6" />
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Điểm danh &amp; Lịch học</h1>
+          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Phụ huynh xem được điểm danh và ghi chú qua app</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
+            Lớp
+            <select
+              value={p.classId ?? ""}
+              onChange={(e) => go({ class: e.target.value })}
+              className="h-11 min-w-0 max-w-full flex-1 rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-extrabold text-slate-800 focus:border-blue-400 focus:outline-none"
+              aria-label="Chọn lớp"
+            >
+              {p.classes.length === 0 && <option value="">Chưa có lớp</option>}
+              {p.classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.offlineCount} HS tại lớp
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex rounded-2xl bg-slate-100 p-1" role="tablist">
+            {(
+              [
+                { id: "attendance", label: "Điểm danh", icon: ClipboardList },
+                { id: "schedule", label: "Lịch học", icon: CalendarDays },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={p.tab === t.id}
+                onClick={() => go({ tab: t.id })}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl px-4 h-10 text-sm font-extrabold transition-colors",
+                  p.tab === t.id ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800",
+                )}
+              >
+                <t.icon className="w-4 h-4" /> {t.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {!cls || !p.roster ? (
+        <div className="bg-white p-8 rounded-[2.5rem] border border-blue-100 text-slate-500 font-semibold">
+          Chưa có lớp nào. Tạo lớp ở <span className="font-bold">Quản lý Lớp học</span> rồi xếp học sinh vào lớp.
+        </div>
+      ) : p.tab === "schedule" ? (
+        <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
+      ) : (
+        <>
+          {/* Gợi ý theo lịch học — chỉ thầy thấy */}
+          {todayOffline.length > 0 && (
+            <div
+              className={cn(
+                "rounded-2xl border-2 px-5 py-4 flex flex-col sm:flex-row sm:items-center gap-3 justify-between",
+                p.todaySaved ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-300 bg-amber-50 text-amber-900",
+              )}
+              data-testid="today-hint"
+            >
+              <div className="font-bold">
+                Hôm nay lớp {cls.name} có buổi {todayOffline.map((s) => `${s.startTime}–${s.endTime}`).join(", ")}
+                {p.todaySaved ? ` · đã điểm danh lúc ${formatVnTime(p.todaySaved)}` : " · chưa điểm danh"}
+              </div>
+              {!p.todaySaved && p.day !== p.today && (
+                <button onClick={() => go({ day: p.today, month: p.today.slice(0, 7) })} className="h-10 rounded-xl bg-amber-500 px-4 text-sm font-extrabold text-white hover:bg-amber-600">
+                  Điểm danh hôm nay
+                </button>
+              )}
+            </div>
+          )}
+          {unmarked.filter((d) => d !== p.today).length > 0 && (
+            <div className="rounded-2xl border-2 border-orange-200 bg-orange-50 px-5 py-3 text-sm font-semibold text-orange-900 flex flex-wrap items-center gap-2" data-testid="unmarked-hint">
+              <span>Có lịch mà chưa điểm danh ({formatMonth(p.month)}):</span>
+              {unmarked
+                .filter((d) => d !== p.today)
+                .map((d) => (
+                  <button key={d} onClick={() => go({ day: d, month: p.month })} className="rounded-lg border border-orange-300 bg-white px-2 py-0.5 font-extrabold hover:bg-orange-100">
+                    {WEEKDAY_SHORT[weekdayOf(d)]} {formatDM(d)}
+                  </button>
+                ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
+            <AttendanceRoster
+              key={`${cls.id}-${p.day}-${p.roster.session?.updatedAt ?? "new"}`}
+              roster={p.roster}
+              today={p.today}
+              className={cls.name}
+              onPickDay={(d) => go({ day: d, month: d.slice(0, 7) })}
+              onSaved={() => router.refresh()}
+            />
+            <MonthCalendar month={p.month} day={p.day} today={p.today} monthDays={p.monthDays} schedule={p.schedule} unmarked={unmarked} onPickDay={(d) => go({ day: d, month: p.month })} onPickMonth={(m) => go({ month: m })} />
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function MonthCalendar(p: {
+  month: string;
+  day: string;
+  today: string;
+  monthDays: MonthDay[];
+  schedule: ScheduleItem[];
+  unmarked: string[];
+  onPickDay: (d: string) => void;
+  onPickMonth: (m: string) => void;
+}) {
+  const marked = new Map(p.monthDays.map((d) => [d.day, d]));
+  const unmarkedSet = new Set(p.unmarked);
+  const scheduledWd = new Set(p.schedule.filter((s) => s.mode === "OFFLINE").map((s) => s.weekday));
+  const days = daysOfMonth(p.month);
+  const lead = weekdayOf(days[0]) - 1;
+  const canNext = p.month < p.today.slice(0, 7);
+  return (
+    <div className="bg-white p-5 rounded-[2rem] border border-blue-100 shadow-sm" data-testid="month-calendar">
+      <div className="flex items-center justify-between mb-3">
+        <button onClick={() => p.onPickMonth(addMonths(p.month, -1))} className="h-9 w-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50" aria-label="Tháng trước">
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <div className="font-black text-slate-800">{formatMonth(p.month)}</div>
+        <button onClick={() => canNext && p.onPickMonth(addMonths(p.month, 1))} disabled={!canNext} className="h-9 w-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-30" aria-label="Tháng sau">
+          <ChevronRight className="w-4 h-4" />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-black uppercase text-slate-400 mb-1">
+        {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
+          <div key={w}>{WEEKDAY_SHORT[w]}</div>
+        ))}
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: lead }).map((_, i) => (
+          <div key={`b${i}`} />
+        ))}
+        {days.map((d) => {
+          const m = marked.get(d);
+          const future = d > p.today;
+          const absent = m ? m.counts.ABSENT_UNEXCUSED + m.counts.ABSENT_EXCUSED : 0;
+          const title = m
+            ? `${formatDM(d)}: có mặt ${m.counts.PRESENT}, muộn ${m.counts.LATE}, có phép ${m.counts.ABSENT_EXCUSED}, vắng ${m.counts.ABSENT_UNEXCUSED}`
+            : unmarkedSet.has(d)
+              ? `${formatDM(d)}: có lịch, chưa điểm danh`
+              : scheduledWd.has(weekdayOf(d))
+                ? `${formatDM(d)}: có lịch`
+                : formatDM(d);
+          return (
+            <button
+              key={d}
+              onClick={() => !future && p.onPickDay(d)}
+              disabled={future}
+              title={title}
+              aria-label={title}
+              data-day={d}
+              data-state={m ? "saved" : unmarkedSet.has(d) ? "unmarked" : undefined}
+              className={cn(
+                "relative h-10 rounded-xl text-sm font-bold border-2 transition-colors",
+                m ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700" : "border-transparent text-slate-700 hover:bg-slate-100",
+                !m && unmarkedSet.has(d) && "border-orange-400 text-orange-700 bg-orange-50",
+                future && "opacity-30 cursor-default hover:bg-transparent",
+                d === p.day && "ring-2 ring-offset-1 ring-blue-400",
+                d === p.today && "underline underline-offset-4",
+              )}
+            >
+              {Number(d.slice(8))}
+              {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-[10px] leading-4 px-1 text-white">{absent}</span>}
+              {!m && !unmarkedSet.has(d) && scheduledWd.has(weekdayOf(d)) && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-slate-400" />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-600" /> đã điểm danh</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-orange-400 bg-orange-50" /> có lịch, chưa điểm danh</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-rose-500" /> số bạn nghỉ</span>
+      </div>
+    </div>
+  );
+}

@@ -27,6 +27,7 @@ import {
   Trophy,
   Gift,
   Gamepad2,
+  CalendarCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
@@ -85,6 +86,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     },
     { href: "/teacher/homework", label: "Duyệt Bài tự luận", icon: FileText },
     { href: "/teacher/homework/check", label: "Duyệt chữa bài (xu)", icon: ClipboardCheck },
+    { href: "/teacher/attendance", label: "Điểm danh & Lịch học", icon: CalendarCheck },
     { href: "/teacher/face-photos", label: "Duyệt ảnh thẻ mặt", icon: ScanFace },
     ...(pointsEnabled ? [{ href: "/rewards?manage=1", label: "Quà & Xu", icon: Gift }] : []),
     { href: "/teacher/videos", label: "Thư viện Video", icon: PlaySquare },

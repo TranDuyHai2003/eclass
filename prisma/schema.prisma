@@ -51,6 +51,8 @@ model User {
   worldChallenges      WorldChallenge[]
   worldDiscoveries     WorldDiscovery[]
   worldFacePhotos      WorldFacePhoto[]
+  /// Điểm danh tại lớp (09/12/2026, docs/ai-reviews/parent-app/PLAN.md)
+  attendances          Attendance[]          @relation("Attendances")
 
   @@index([classId])
 }
@@ -477,6 +479,8 @@ model StudyClass {
   deadlines            TestDeadline[]
   giftCodes            GiftCode[]
   homeworkDeadlines    HomeworkDeadline[]
+  sessions             ClassSession[]
+  schedules            ClassSchedule[]
 }
 
 /// Hạn nộp riêng của một đề cho một lớp
@@ -905,4 +909,82 @@ model ApiKey {
   user        User      @relation("ApiKeyOwner", fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// ---------------------------------------------------------------------------
+// Điểm danh & lịch học theo tuần (09/12/2026, docs/ai-reviews/parent-app/PLAN.md mục 4)
+// ---------------------------------------------------------------------------
+
+enum AttendanceStatus {
+  /// Có mặt
+  PRESENT
+  /// Đi muộn
+  LATE
+  /// Vắng có phép
+  ABSENT_EXCUSED
+  /// Vắng không phép
+  ABSENT_UNEXCUSED
+}
+
+enum ClassMode {
+  ONLINE
+  OFFLINE
+}
+
+/// Một buổi học đã điểm danh của một lớp
+model ClassSession {
+  id          String       @id @default(cuid())
+  classId     String
+  /// Ngày theo GIỜ VIỆT NAM dạng "YYYY-MM-DD" — chuỗi để không bao giờ lệch múi giờ
+  day         String
+  /// Ca trong ngày, mặc định 1 (dự phòng lớp học 2 ca/ngày)
+  slot        Int          @default(1)
+  note        String?
+  createdById String
+  updatedById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  studyClass  StudyClass   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
+
+  @@unique([classId, day, slot])
+  @@index([classId, day])
+}
+
+/// Điểm danh của một học sinh trong một buổi (gắn với học sinh, chuyển lớp vẫn giữ lịch sử)
+model Attendance {
+  id         String           @id @default(cuid())
+  sessionId  String
+  studentId  String
+  status     AttendanceStatus
+  /// Tối đa 200 ký tự, PHỤ HUYNH THẤY ĐƯỢC
+  note       String?
+  markedById String
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  session    ClassSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student    User             @relation("Attendances", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, studentId])
+  @@index([studentId])
+}
+
+/// Lịch học cố định theo tuần của lớp. Mỗi dòng là một buổi trong tuần. Chưa có ngoại lệ (nghỉ lễ, học bù).
+model ClassSchedule {
+  id          String     @id @default(cuid())
+  classId     String
+  /// 1 = Thứ 2 … 6 = Thứ 7, 7 = Chủ nhật (giờ VN)
+  weekday     Int
+  /// "HH:mm" giờ VN; endTime > startTime, cùng ngày
+  startTime   String
+  endTime     String
+  /// Buổi tại lớp (có điểm danh) hay học online (chưa điểm danh ở Đợt 1)
+  mode        ClassMode  @default(OFFLINE)
+  updatedById String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  studyClass  StudyClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, weekday, startTime])
+  @@index([classId])
 }

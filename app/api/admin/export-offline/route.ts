@@ -5,6 +5,8 @@ import ExcelJS from "exceljs";
 import { getWeekOfMonth } from "date-fns";
 import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 import { compareVietnameseName } from "@/lib/utils";
+import { STATUS_LABEL } from "@/lib/attendance/shared";
+import { isValidDay } from "@/shared/vn-date";
 
 const TIMEZONE = "Asia/Ho_Chi_Minh";
 
@@ -61,6 +63,16 @@ export async function GET(req: NextRequest) {
     });
 
     students.sort((a, b) => compareVietnameseName(a.name, b.name));
+
+    // Điểm danh thật của từng ngày (09/12/2026): khoá "studentId|YYYY-MM-DD" → trạng thái; không có bản ghi → ô để trống
+    const attendanceByDay = new Map<string, string>();
+    if (isValidDay(startDateStr) && isValidDay(endDateStr)) {
+      const marks = await prisma.attendance.findMany({
+        where: { studentId: { in: students.map((s) => s.id) }, session: { day: { gte: startDateStr, lte: endDateStr } } },
+        select: { studentId: true, status: true, session: { select: { day: true } } },
+      });
+      for (const m of marks) attendanceByDay.set(`${m.studentId}|${m.session.day}`, STATUS_LABEL[m.status]);
+    }
 
     // Helper: Determine student class name
     const getStudentClassName = (s: any) => {
@@ -443,10 +455,11 @@ export async function GET(req: NextRequest) {
             const maxExamScore = examAttempts.length > 0 ? Math.max(...examAttempts.map((a) => a.score!)) : null;
 
             const attCell = sheet.getCell(currentRowIndex, dataColIdx);
-            attCell.value = "ĐỦ"; // From image
+            const att = attendanceByDay.get(`${student.id}|${dGroup.dateStr}`) ?? "";
+            attCell.value = att;
             attCell.border = headerStyle.border;
             attCell.alignment = { vertical: "middle", horizontal: "center" };
-            attCell.font = { name: "Arial", size: 10 };
+            attCell.font = att === "Vắng" ? { name: "Arial", size: 10, bold: true, color: { argb: "FFFF0000" } } : { name: "Arial", size: 10 };
 
             const hwCell = sheet.getCell(currentRowIndex, dataColIdx + 1);
             if (maxHomeworkScore !== null) {
