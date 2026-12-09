@@ -546,7 +546,7 @@ try {
   await step("Học sinh: rương bí ẩn — xem tỉ lệ, mở Rương Xu (600 xu) → có kết quả, sổ khớp ví, bảo hiểm cập nhật", async () => {
     await s.goto("/rewards/gacha", /Rương kho báu bí ẩn/i);
     await s.click(/^Tỉ lệ rơi quà$/, "button");
-    expect(await s.waitText(/60%/), "bảng tỉ lệ không hiện 60% Phổ thông");
+    expect(await s.waitText(/50%/), "bảng tỉ lệ không hiện 50% Phổ thông");
     expect(await s.ev(`return document.querySelectorAll('[data-testid="rates-table"] > div').length >= 4`), "bảng tỉ lệ thiếu bậc");
     await s.ev(`document.querySelector('[role="dialog"] button[aria-label], [role="dialog"] [data-slot="dialog-close"]')?.click()`);
     await sleep(400);
@@ -712,7 +712,7 @@ try {
     await sleep(300);
     expect(await s.ev(`return document.querySelectorAll('[data-testid="chest-card"]').length === 2`), "Hộp bí ẩn thiếu thẻ rương");
     expect(await s.waitText(/Còn 2\/3 lượt hôm nay/), "lượt/ngày sai (đã mở 1 lượt ở trang rương)");
-    expect(await s.waitText(/60%/), "thiếu thanh tỉ lệ rơi");
+    expect(await s.waitText(/50%/), "thiếu thanh tỉ lệ rơi");
     const ok = await s.ev(`const b=document.querySelector('[data-testid="chest-open-xu"]'); if(!b||b.disabled) return false; b.click(); return true;`);
     expect(ok, "không bấm được Cầu nguyện Hộp Sao Mèo");
     // Cảnh sao băng (canvas v2) hiện ra, "Bỏ qua" lật thẻ ngay
