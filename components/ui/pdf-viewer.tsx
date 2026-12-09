@@ -340,7 +340,9 @@ export default function PDFViewer({
       {/* PDF Content Area */}
       <div
         ref={scrollAreaRef}
-        className={cn("flex-1 relative bg-slate-300/20 overflow-auto overscroll-contain", !noScroll ? "h-full" : "overflow-y-visible")}
+        // noScroll: KHÔNG được là khung cuộn (09/12/2026: overflow-x:auto + overscroll-contain biến khung này thành khung cuộn
+        // không cuộn được, Chrome không chuyền lăn chuột ra khung ngoài → lăn chuột trên đề không chạy, phải kéo thanh cuộn)
+        className={cn("flex-1 relative bg-slate-300/20", !noScroll ? "h-full overflow-auto overscroll-contain" : "overflow-visible")}
       >
         <div className="flex justify-center min-w-fit">
           <Document
@@ -355,6 +357,7 @@ export default function PDFViewer({
               >
                 <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
                 <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Đang tải tài liệu...</p>
+                <SlowLoadHint href={typeof fileUrl === "string" ? fileUrl : url} />
               </div>
             }
             onLoadError={(error) => console.error("Lỗi tải PDF chi tiết:", error)}
@@ -530,6 +533,32 @@ export default function PDFViewer({
             </div>
           </Document>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Tải PDF quá 20 giây (mạng yếu / máy cũ — 09/12/2026 thầy báo học sinh "cứ xoay loading mãi"): gợi ý mở đề trực tiếp
+ * trong tab mới (trình đọc PDF của máy) hoặc tải lại trang, thay vì quay mãi không biết làm gì.
+ */
+function SlowLoadHint({ href }: { href: string }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 20_000);
+    return () => clearTimeout(t);
+  }, []);
+  if (!slow) return null;
+  return (
+    <div className="mt-2 flex max-w-xs flex-col items-center gap-2 text-center" data-testid="pdf-slow">
+      <p className="text-xs font-semibold text-slate-500">Đề tải lâu hơn bình thường. Em có thể mở đề trực tiếp hoặc thử tải lại.</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <a href={href} target="_blank" rel="noopener noreferrer" className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white">
+          Mở đề trực tiếp
+        </a>
+        <button type="button" onClick={() => window.location.reload()} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">
+          Thử lại
+        </button>
       </div>
     </div>
   );

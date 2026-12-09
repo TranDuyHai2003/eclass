@@ -13,6 +13,20 @@ import 'core-js/features/promise/finally';
 import 'core-js/features/object/from-entries';
 import 'core-js/features/global-this';
 
+// pdf.js 5 (react-pdf) gọi Promise.withResolvers — chỉ có từ Chrome 119 / Safari, iOS 17.4 → máy cũ quay "Đang tải tài liệu…" mãi
+// (09/12/2026 thầy báo học sinh không tải được đề). Worker PDF có polyfill riêng ở public/pdf.worker.wrapper.js.
+if (typeof Promise !== 'undefined' && typeof (Promise as any).withResolvers !== 'function') {
+  (Promise as any).withResolvers = function () {
+    let resolve: (v: unknown) => void = () => {};
+    let reject: (e: unknown) => void = () => {};
+    const promise = new Promise((res, rej) => {
+      resolve = res;
+      reject = rej;
+    });
+    return { promise, resolve, reject };
+  };
+}
+
 if (typeof window !== 'undefined') {
   if (!window.requestIdleCallback) {
     window.requestIdleCallback = function (cb: any) {
