@@ -4,8 +4,9 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { heavyAssetBase, setHeavyAssetBase, worldAsset } from "@/lib/world/avatars";
 import V from "@/lib/world/assetVersions.json";
-import { SPRITE_ITEMS, frameSpriteStyle, spriteStyle } from "@/components/studio/Sprite";
+import { SPRITE_ITEMS, frameSpriteStyle, localShopArt, spriteStyle } from "@/components/studio/Sprite";
 import { cutSrc } from "@/components/studio/CutArt";
+import { PET_ART_LOCAL } from "@/lib/game/pet-art";
 
 const ver = (p: string) => ((V as Record<string, string>)[p] ? `?v=${(V as Record<string, string>)[p]}` : "");
 const ROOT = process.cwd();
@@ -64,7 +65,18 @@ test("tranh game (public/world/studio: sprite tiệm / chibi / khung / thú cưn
     assert.equal(worldAsset(SPRITE_ITEMS), "https://cdn.example.test/world/studio/items.webp" + ver("studio/items.webp"));
     assert.match(String(spriteStyle("preset-student")?.backgroundImage), /^url\(https:\/\/cdn\.example\.test\/world\/studio\/items\.webp\?v=[0-9a-f]{8}\)$/);
     assert.match(String(frameSpriteStyle("frame-ice")?.backgroundImage), /cdn\.example\.test\/world\/studio\/items\.webp/);
-    assert.equal(cutSrc("pet-shiba"), "https://cdn.example.test/world/studio/cut/pet-shiba.webp" + ver("studio/cut/pet-shiba.webp"));
+    assert.equal(cutSrc("pet-owl"), "https://cdn.example.test/world/studio/cut/pet-owl.webp" + ver("studio/cut/pet-owl.webp"));
+    // 09/12: bộ tranh thú cưng mới, CDN chưa có → lấy từ public/pets/ của Heroku (kể cả khi đã đặt CDN)
+    for (const id of PET_ART_LOCAL) {
+      assert.equal(cutSrc(id), `/pets/${id}.webp`);
+      assert.ok(existsSync(join(ROOT, "public", "pets", `${id}.webp`)), `thiếu public/pets/${id}.webp`);
+    }
+    // Bi + Shiba: tranh gốc cụt → bản ghép đầu gốc + thân đủ chân (scripts/studio/compose-pets.py)
+    for (const id of ["pet-bi", "pet-shiba", "pet-snow", "pet-peanut", "pet-shadow", "pet-redpanda"]) assert.ok(PET_ART_LOCAL.has(id), id);
+    // Kính học bá: ô tiệm 24 cụt → tranh vẽ lại ở public/shop-art/ (không qua CDN)
+    assert.equal(localShopArt("acc-glasses"), "/shop-art/acc-glasses.webp");
+    assert.ok(existsSync(join(ROOT, "public", "shop-art", "acc-glasses.webp")));
+    assert.equal(localShopArt("acc-crown"), undefined);
   } finally {
     setHeavyAssetBase(null);
   }

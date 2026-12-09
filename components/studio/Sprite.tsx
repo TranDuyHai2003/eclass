@@ -134,6 +134,13 @@ export function rewardArtIndex(title: string, kind: "PHYSICAL" | "VIRTUAL") {
 }
 export const shopItemIndex = (id: string): number | undefined => SHOP_ITEM[id];
 
+/**
+ * Món có tranh vẽ lại riêng ở public/shop-art/<id>.webp (Heroku phục vụ), ưu tiên hơn ô tiệm: ô 24 (Kính học bá) vẽ tràn
+ * khỏi ô — mắt kính trái và 2 càng bị cụt (thầy báo 09/12/2026). Vẽ bằng scripts/studio/draw-glasses.py.
+ */
+const LOCAL_SHOP_ART = new Set(["acc-glasses"]);
+export const localShopArt = (id: string): string | undefined => (LOCAL_SHOP_ART.has(id) ? `/shop-art/${id}.webp` : undefined);
+
 /** Một ô ảnh tiệm (vuông), viền mờ tròn như canvas để che mép ô */
 export function ShopArt({ index, className, style }: { index: number; className?: string; style?: React.CSSProperties }) {
   const col = index % 8;

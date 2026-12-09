@@ -212,6 +212,14 @@ export const ITEMS: Item[] = [
   { id: "pet-robot", slot: "pet", name: "Robot trợ thủ", rarity: "epic", gachaOnly: true, v: "robot" },
   { id: "pet-phoenix", slot: "pet", name: "Phượng hoàng lửa", rarity: "legendary", studio: true, price: { gem: 10 }, v: "phoenix" },
   { id: "pet-redpanda", slot: "pet", name: "Gấu Trúc Đỏ Bông Xù", rarity: "epic", studio: true, price: { xu: 3000 }, v: "redpanda" },
+  // 09/12: bộ tranh "Bộ sưu tập bạn đồng hành" thầy gửi (tranh ở public/pets/, scripts/studio/cut-companion-sheet.py).
+  // Bậc theo tranh; giá theo thang hiện có của từng bậc (thầy đổi được ở Tiệm quà → Quản lý giá). Chỉ bán ở tiệm, không vào rương.
+  { id: "pet-hamster", slot: "pet", name: "Hamster Hạt Dưa", rarity: "common", studio: true, isNew: true, price: { xu: 450 } },
+  { id: "pet-duck", slot: "pet", name: "Vịt Con Phao Bơi", rarity: "common", studio: true, isNew: true, price: { xu: 450 } },
+  { id: "pet-corgi", slot: "pet", name: "Corgi Đeo Nơ", rarity: "common", studio: true, isNew: true, price: { xu: 600 } },
+  { id: "pet-penguin", slot: "pet", name: "Cánh Cụt Trượt Băng", rarity: "rare", studio: true, isNew: true, price: { xu: 900 } },
+  { id: "pet-otter", slot: "pet", name: "Rái Cá Ôm Vỏ Sò", rarity: "rare", studio: true, isNew: true, price: { xu: 1200 } },
+  { id: "pet-fox", slot: "pet", name: "Cáo Tuyết Ngủ Đông", rarity: "epic", studio: true, isNew: true, price: { xu: 3000 } },
 ];
 
 export const ITEM_BY_ID: Record<string, Item> = Object.fromEntries(ITEMS.map((i) => [i.id, i]));

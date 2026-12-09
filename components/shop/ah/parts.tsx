@@ -10,7 +10,7 @@ import { Nameplate } from "@/components/studio/Nameplate";
 import { FrameRing } from "@/components/profile/FrameRing";
 import { FrameFx } from "@/components/avatar/FrameFx";
 import { Chibi } from "@/components/avatar/Chibi";
-import { ShopArt, Sprite, V2Art, hasSprite, shopItemIndex, v2Index } from "@/components/studio/Sprite";
+import { ShopArt, Sprite, V2Art, hasSprite, localShopArt, shopItemIndex, v2Index } from "@/components/studio/Sprite";
 import { FrameCut, PetImage, faceBoxStyle, hasCutFrame, hasFaceSpot } from "@/components/studio/CutArt";
 
 /* Mảnh giao diện dùng chung của Tiệm quà v2 "Adorable Home" (canvas ShopV2.dc.html) */
@@ -91,6 +91,9 @@ export function ItemArt({ it, avatar, name, withFace }: { it: Item; avatar: Avat
   if (it.slot === "pet") return <PetPic id={it.id} className="relative h-[84%] w-auto" />;
   const v2 = v2Index(it.id);
   if (v2 !== undefined) return <V2Art index={v2} className="relative h-[82%]" />;
+  const local = localShopArt(it.id);
+  // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ trong public/
+  if (local) return <img src={local} alt="" draggable={false} className="relative max-h-[78%] max-w-[88%] object-contain" />;
   const idx = shopItemIndex(it.id);
   if (idx !== undefined) return <ShopArt index={idx} className="relative h-[86%]" />;
   if (hasSprite(it.id)) return <Sprite id={it.id} className="relative w-[78%] rounded-lg" />;

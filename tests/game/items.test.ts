@@ -60,7 +60,7 @@ describe("Đủ món của canvas Tiệm quà v2", () => {
   });
 
   test("món mới chỉ bán ở tiệm (có giá, không vào rương)", () => {
-    for (const id of ["frame-butterfly", "frame-rose", "pet-redpanda", "frame-diamond", "frame-master", "frame-challenger", "frame-galaxy", "frame-fairy", "frame-phoenix"]) {
+    for (const id of ["frame-butterfly", "frame-rose", "pet-redpanda", "frame-diamond", "frame-master", "frame-challenger", "frame-galaxy", "frame-fairy", "frame-phoenix", "pet-hamster", "pet-duck", "pet-corgi", "pet-penguin", "pet-otter", "pet-fox"]) {
       const it = ITEM_BY_ID[id];
       assert.ok(it?.studio && it.price, id);
       const inPool = (["xu", "gem"] as const).some((c) => RARITY_ORDER.some((r) => poolFor(c, r).some((p) => p.kind === "item" && p.item.id === id)));

@@ -17,7 +17,7 @@ import { play } from "@/lib/sound";
 import { Chibi, FxShape } from "@/components/avatar/Chibi";
 import { CoinBurst } from "@/components/game/CoinBurst";
 import { Confetti } from "@/components/points/Confetti";
-import { ShopArt, Sprite, faceStyle, hasSprite, shopItemIndex } from "@/components/studio/Sprite";
+import { ShopArt, Sprite, faceStyle, hasSprite, localShopArt, shopItemIndex } from "@/components/studio/Sprite";
 import { Nameplate } from "@/components/studio/Nameplate";
 import { AvatarFace } from "@/components/studio/AvatarFace";
 import { ProfileBanner } from "./ProfileBanner";
@@ -246,6 +246,9 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
         </span>
       );
     if (hasSprite(it.id)) return <Sprite id={it.id} className={cn("w-full", small && "h-full")} />;
+    const local = localShopArt(it.id);
+    // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ trong public/
+    if (local) return <img src={local} alt="" draggable={false} className={cn("object-contain", small ? "h-[52px] w-[52px]" : "h-full w-full")} />;
     const shopIdx = shopItemIndex(it.id);
     if (shopIdx !== undefined) return <ShopArt index={shopIdx} className={small ? "h-[52px] w-[52px]" : "h-full"} />;
     if (it.slot === "background") return <ProfileScene bgId={it.id} className="h-full w-full" />;
