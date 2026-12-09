@@ -1,0 +1,59 @@
+# Số đã có tài khoản → đăng nhập; thêm con bằng mã; đổi con; bỏ theo dõi.
+# Chạy: maestro test maestro/02-login-add-child.yaml -e PHONE=0912000001 -e PASSWORD=matkhau123 -e CODE2=ABCD2345
+appId: me.teacherduc.parent
+env:
+  PHONE: "0912000001"
+  PASSWORD: matkhau123
+  CODE2: ABCD2345
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: have-account
+- tapOn:
+    id: phone
+- inputText: ${PHONE}
+- tapOn:
+    id: password
+- inputText: "saimatkhau"
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: login-error
+- assertVisible: "Còn .* lần thử"
+- tapOn:
+    id: password
+- eraseText
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: today-card
+# Thêm con khác
+- tapOn:
+    id: tab-account
+- tapOn:
+    id: add-child
+- assertNotVisible: "Bước 1 / 3"
+- tapOn:
+    id: code-input
+- inputText: ${CODE2}
+- tapOn:
+    id: code-next
+- tapOn:
+    id: "relation-Bố"
+- tapOn:
+    id: confirm-yes
+- assertVisible:
+    id: today-card
+# Đổi con
+- tapOn:
+    id: child-switch
+- assertVisible: "Đang xem con nào?"
+- tapOn:
+    text: ".*"
+    index: 1
+- assertVisible:
+    id: today-card

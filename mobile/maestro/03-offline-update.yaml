@@ -1,0 +1,23 @@
+# Mất mạng rồi có mạng lại (dữ liệu cũ vẫn hiện, dải vàng); bắt cập nhật (bật trên web: phiên bản tối thiểu > bản app).
+# Chạy sau 02 (đã đăng nhập): maestro test maestro/03-offline-update.yaml
+appId: me.teacherduc.parent
+---
+- launchApp
+- assertVisible:
+    id: today-card
+- setAirplaneMode: enabled
+- tapOn:
+    id: refresh
+- assertVisible:
+    id: offline-banner
+- assertVisible:
+    id: today-card
+- setAirplaneMode: disabled
+- tapOn:
+    id: refresh
+- assertNotVisible:
+    id: offline-banner
+# Khi thầy bật "Phiên bản tối thiểu" cao hơn bản đang chạy rồi mở lại app:
+# - assertVisible: "Cần cập nhật app"
+# - assertVisible:
+#     id: update-now

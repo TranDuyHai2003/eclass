@@ -1,0 +1,84 @@
+# Luồng chính (PLAN mục 11.3): Bắt đầu → gõ mã → xác nhận → tạo tài khoản → hướng dẫn → xem đủ 4 mục → đăng xuất.
+# Chạy: maestro test maestro/01-onboarding.yaml -e CODE=K7MX4P2Q -e PHONE=0912000001
+# Cần server có mã liên kết còn hạn (tạo ở /teacher/parents) và app trỏ EXPO_PUBLIC_API_URL về server đó.
+appId: me.teacherduc.parent
+env:
+  CODE: K7MX4P2Q
+  PHONE: "0912000001"
+  PASSWORD: matkhau123
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Theo dõi việc học của con"
+- tapOn:
+    id: start
+- assertVisible: "Bước 1 / 3"
+- tapOn:
+    id: code-input
+- inputText: ${CODE}
+- tapOn:
+    id: code-next
+- assertVisible: "Đây có phải con của bạn?"
+- tapOn:
+    id: "relation-Mẹ"
+- tapOn:
+    id: confirm-yes
+- assertVisible: "Bước 3 / 3"
+- tapOn:
+    id: name
+- inputText: "Nguyễn Thị Hoa"
+- tapOn:
+    id: phone
+- inputText: ${PHONE}
+- tapOn:
+    id: password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: register-submit
+# Hướng dẫn nhanh 4 thẻ
+- assertVisible:
+    id: guide
+- tapOn:
+    id: guide-next
+- tapOn:
+    id: guide-next
+- tapOn:
+    id: guide-next
+- tapOn:
+    id: guide-done
+# 4 mục
+- assertVisible:
+    id: today-card
+- assertVisible: "CẦN CHÚ Ý"
+- tapOn:
+    id: tab-attendance
+- assertVisible:
+    id: schedule-card
+- tapOn:
+    id: tab-work
+- assertVisible:
+    id: filter-todo
+- tapOn:
+    id: tab-account
+- assertVisible: "Con bạn đang theo dõi"
+# Cỡ chữ Rất lớn không vỡ màn
+- tapOn:
+    id: font-xlarge
+- tapOn:
+    id: tab-index
+- assertVisible:
+    id: today-card
+- tapOn:
+    id: tab-account
+# Đăng xuất hỏi lại
+- tapOn:
+    id: logout
+- assertVisible: "Đăng xuất khỏi app?"
+- tapOn: "Không, giữ lại"
+- tapOn:
+    id: logout
+- tapOn:
+    text: "Đăng xuất"
+    index: 1
+- assertVisible: "Theo dõi việc học của con"

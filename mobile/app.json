@@ -1,0 +1,90 @@
+{
+  "expo": {
+    "name": "Teacher Đức – Phụ huynh",
+    "slug": "teacherduc-parent",
+    "version": "1.0.0",
+    "scheme": "teacherduc",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EBF3FF"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "me.teacherduc.parent",
+      "infoPlist": {
+        "NSCameraUsageDescription": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép.",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "associatedDomains": [
+        "applinks:teacherduc.me"
+      ]
+    },
+    "android": {
+      "package": "me.teacherduc.parent",
+      "adaptiveIcon": {
+        "backgroundColor": "#EBF3FF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "teacherduc.me",
+              "pathPrefix": "/p/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#EBF3FF"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    },
+    "updates": {
+      "enabled": false
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
+  }
+}

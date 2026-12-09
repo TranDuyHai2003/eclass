@@ -1,6 +1,6 @@
 # App phụ huynh (Android + iOS) — kế hoạch chi tiết (09/12/2026)
 
-> **Trạng thái:** đang code theo mục 13 (bắt đầu 09/12/2026 sau khi thầy yêu cầu "code toàn bộ"). Tiến độ ghi ở bảng mục 13.
+> **Trạng thái:** đã code xong giai đoạn 1–5 (09/12/2026); còn giai đoạn 6–7 cần thầy (máy thật, tài khoản store). Tiến độ ghi ở bảng mục 13.
 > - Bản 1 (09/12): danh sách tính năng theo đợt. Thầy chốt theo toàn bộ đề xuất.
 > - Bản 2 (09/12): viết lại chi tiết theo yêu cầu "app cho phụ huynh tuyệt đối không được lỗi" — luồng web ↔ app, quy tắc số liệu, giao diện từng màn, tình huống lỗi, kiểm thử, phát hành.
 >
@@ -664,10 +664,10 @@ Không làm CMS riêng. App không tự lưu dữ liệu, mọi thứ lấy từ
 | 1 | ✅ (09/12) Bảng `ClassSession` / `Attendance` / `ClassSchedule`, trang **/teacher/attendance** (điểm danh + lịch học + gợi ý buổi sót), sửa file Excel. Logic thuần ở `shared/vn-date.ts`, `lib/attendance/schedule.ts`; ghi ở `lib/attendance/save.ts`; test `tests/attendance*.test.ts`, `tests/vn-date.test.ts`, e2e `tests/e2e/attendance.e2e.mjs` | điểm danh và lịch học trên web ngay, chưa cần app |
 | 2 | ✅ (09/12) Bảng `Parent*`, trang **/teacher/parents** (in phiếu có QR), thẻ mã trong Hồ sơ học sinh (tab Cài đặt tài khoản), đặt lại mật khẩu phụ huynh, trang **Cài đặt app phụ huynh** (`/admin/settings`), trang `/p/{mã}` chỉ cách tải app, `/privacy`. Logic ở `lib/parent/*`; action `actions/parent.ts`; test `tests/parent-links.test.ts`, e2e `tests/e2e/parents.e2e.mjs` | phát phiếu cho phụ huynh trước |
 | 3 | ✅ (09/12) `shared/parent-api.ts` (hợp đồng zod dùng chung web + app), `lib/parent-api/*` (phiên, giới hạn tần suất, điểm, BTVN, điểm danh, tổng quan), các route `/api/m/v1/*`, test `tests/parent-api.test.ts` | — |
-| 4 | App: khung, kiểm tra phiên bản, bắt đầu từ phiếu mã (quét QR / gõ mã → xác nhận → tạo tài khoản), đăng nhập, hướng dẫn nhanh, Tài khoản (cỡ chữ, gọi thầy) | — |
-| 5 | App: Trang chính (Hôm nay, Cần chú ý), Đi học, Bài và điểm, các màn chi tiết, đủ trạng thái lỗi | — |
+| 4 | ✅ (09/12) App `mobile/` (Expo SDK 58, expo-router): cổng cập nhật / bảo trì / hết phiên / thầy gỡ con (`src/state/gate.tsx`), Chào mừng → Bước 1 nhập mã (quét QR `expo-camera` / gõ) → Bước 2 xác nhận con + quan hệ → Bước 3 tạo tài khoản (số đã có → Đăng nhập bằng số này, con được thêm sau), Đăng nhập, Đặt mật khẩu mới, Hướng dẫn nhanh, Tài khoản (cỡ chữ ×1/1,12/1,25 qua `src/ui/Text.tsx`, gọi thầy, Zalo, đổi mật khẩu, quyền riêng tư, đăng xuất, xoá tài khoản) | — |
+| 5 | ✅ (09/12) Trang chính (câu Hôm nay `src/lib/today.ts`, Cần chú ý, bài đã chấm, đi học tháng), Đi học (lịch tuần, chuyển tháng, từng buổi, lịch tháng + bảng chi tiết ngày `src/lib/calendar.ts`), Bài và điểm (gộp đề web + BTVN `src/lib/work.ts`, 3 nút đếm), chi tiết bài web / BTVN, Mọi thay đổi gần đây; trạng thái mục 9 qua `src/components/DataState.tsx` (khung xương, lỗi + Thử lại, dải vàng mất mạng giữ dữ liệu cũ, dải đỏ làm mới lỗi, câu trống). Test: 68 Jest + RNTL (`mobile/__tests__`), Maestro (`mobile/maestro`), `tests/shared-sync.test.ts` giữ `mobile/src/shared` khớp `shared/`. Đã export bundle Android bằng Metro (1473 module) | — |
 | 6 | Test máy thật + 2 tuần thử với phụ huynh, sửa lỗi | — |
-| 7 | Trang `/privacy`, nộp store, phát hành dần | phụ huynh tải app |
+| 7 | Trang `/privacy` ✅ (web + màn trong app); còn: `eas init`, build preview, ảnh chụp màn hình, nộp store, phát hành dần; điền `NEXT_PUBLIC_PARENT_APP_IOS_URL` / `NEXT_PUBLIC_PARENT_APP_ANDROID_URL` trên Heroku để trang `/p/{mã}` có link tải | phụ huynh tải app |
 
 Đợt 2 (push, xin nghỉ, biểu đồ, nhận xét định kỳ, thông báo của thầy) và Đợt 3 (nghỉ lễ / học bù / đổi buổi lẻ, học phí, nhắn tin…) giữ như bản 1, sẽ viết kế hoạch riêng sau khi Đợt 1 chạy ổn.
 
