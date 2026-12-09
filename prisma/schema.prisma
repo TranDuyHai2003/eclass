@@ -53,6 +53,9 @@ model User {
   worldFacePhotos      WorldFacePhoto[]
   /// Điểm danh tại lớp (09/12/2026, docs/ai-reviews/parent-app/PLAN.md)
   attendances          Attendance[]          @relation("Attendances")
+  /// Phụ huynh theo dõi (app phụ huynh)
+  parentLinks          ParentLink[]          @relation("ParentLinks")
+  parentLinkCodes      ParentLinkCode[]      @relation("ParentLinkCodes")
 
   @@index([classId])
 }
@@ -987,4 +990,75 @@ model ClassSchedule {
 
   @@unique([classId, weekday, startTime])
   @@index([classId])
+}
+
+// ---------------------------------------------------------------------------
+// App phụ huynh (09/12/2026, docs/ai-reviews/parent-app/PLAN.md mục 4) — bảng RIÊNG, không đụng User / NextAuth
+// ---------------------------------------------------------------------------
+
+/// Phụ huynh — tài khoản riêng, đăng nhập bằng số điện thoại trong app, không đăng nhập web
+model Parent {
+  id                 String          @id @default(cuid())
+  name               String
+  /// Số điện thoại chuẩn hoá "0912345678" (10 số, đầu 0)
+  phone              String          @unique
+  /// bcrypt cost 10
+  passwordHash       String
+  /// Đang dùng mật khẩu tạm thầy cấp → app bắt đổi ngay sau khi đăng nhập
+  mustChangePassword Boolean         @default(false)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  links              ParentLink[]
+  sessions           ParentSession[]
+}
+
+/// Phụ huynh ↔ con. Một con tối đa 4 phụ huynh; một phụ huynh tối đa 6 con.
+model ParentLink {
+  id        String   @id @default(cuid())
+  parentId  String
+  studentId String
+  /// "Bố" | "Mẹ" | "Ông" | "Bà" | "Người giám hộ" | "Khác"
+  relation  String
+  createdAt DateTime @default(now())
+  parent    Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student   User     @relation("ParentLinks", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, studentId])
+  @@index([studentId])
+}
+
+/// Mã liên kết — chỉ lưu bản băm SHA-256. Tạo mã mới thì mã cũ chưa dùng của học sinh đó bị thu hồi.
+model ParentLinkCode {
+  id          String    @id @default(cuid())
+  studentId   String
+  codeHash    String    @unique
+  /// Thầy hoặc chính học sinh
+  createdById String
+  /// +7 ngày
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  student     User      @relation("ParentLinkCodes", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+}
+
+/// Phiên đăng nhập của phụ huynh trên một máy (giống ApiKey: chỉ lưu SHA-256 của token tdp_…)
+model ParentSession {
+  id         String    @id @default(cuid())
+  parentId   String
+  tokenHash  String    @unique
+  /// 12 ký tự đầu "tdp_xxxxxxxx" để nhận diện
+  prefix     String
+  deviceName String?
+  appVersion String?
+  lastUsedAt DateTime  @default(now())
+  /// 90 ngày, tự gia hạn khi còn < 60 ngày và có dùng
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  parent     Parent    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@index([parentId])
 }

@@ -12,7 +12,7 @@
     "lint": "eslint",
     "db:push": "prisma db push",
     "test": "node --no-experimental-strip-types --test --test-reporter=spec -r ./tests/setup/register.cjs \"tests/**/*.test.ts\"",
-    "test:e2e": "node tests/e2e/points.e2e.mjs && node tests/e2e/anchor-editor.e2e.mjs && node tests/e2e/lesson-page.e2e.mjs && node tests/e2e/landing.e2e.mjs && node tests/e2e/attendance.e2e.mjs",
+    "test:e2e": "node tests/e2e/points.e2e.mjs && node tests/e2e/anchor-editor.e2e.mjs && node tests/e2e/lesson-page.e2e.mjs && node tests/e2e/landing.e2e.mjs && node tests/e2e/attendance.e2e.mjs && node tests/e2e/parents.e2e.mjs",
     "test:audit": "node tests/e2e/site-audit.mjs"
   },
   "browserslist": [
@@ -65,6 +65,7 @@
     "postcss-preset-env": "^11.3.0",
     "postprocessing": "^6.39.6",
     "prisma": "^6.19.2",
+    "qrcode": "^1.5.4",
     "radix-ui": "^1.4.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -88,6 +89,7 @@
     "@types/katex": "^0.16.8",
     "@types/node": "^20.19.43",
     "@types/pdf-parse": "^1.1.5",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",

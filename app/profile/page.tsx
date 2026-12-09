@@ -3,6 +3,9 @@ import { redirect } from "next/navigation";
 import { HomeSidebar } from "@/components/home/HomeSidebar";
 import ProfileClient from "@/components/profile/ProfileClient";
 import ChangePasswordCard from "@/components/profile/ChangePasswordCard";
+import ParentLinkCard from "@/components/profile/ParentLinkCard";
+import { getMyParentCard } from "@/actions/parent";
+import { readParentAppConfig } from "@/lib/parent/app-config";
 import { prisma } from "@/lib/prisma";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { isPointsEnabled } from "@/lib/points/config";
@@ -28,6 +31,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const account = user.id
     ? await prisma.user.findUnique({ where: { id: user.id }, select: { password: true, isApproved: true, isDemo: true } })
     : null;
+
+  // Thẻ "Mã cho phụ huynh" (app phụ huynh, 09/12/2026) — chỉ học sinh
+  const parentCard = user.id && user.role === "STUDENT" ? await Promise.all([getMyParentCard(user.id), readParentAppConfig()]) : null;
 
   // Số liệu học tập cho thẻ tóm tắt (chỉ học sinh)
   let decor: Omit<DecorStudioProps, "user"> | undefined;
@@ -91,6 +97,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             stats={stats}
             decor={decor}
           >
+            {parentCard && (
+              <ParentLinkCard parents={parentCard[0].parents} activeCodeUntil={parentCard[0].activeCodeUntil} canCreate={!!account?.isApproved && !account?.isDemo} contactPhone={parentCard[1].contactPhone} />
+            )}
             <ChangePasswordCard hasPassword={!!account?.password} />
           </ProfileClient>
         </main>
