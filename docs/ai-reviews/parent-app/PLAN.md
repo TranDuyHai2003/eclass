@@ -662,8 +662,8 @@ Không làm CMS riêng. App không tự lưu dữ liệu, mọi thứ lấy từ
 |---|---|---|
 | 0 | ✅ Thầy chốt mục 14 · bản mẫu bấm thử được (https://claude.ai/artifact/FgJpfbqU6wNAifBC7Hxae8) để duyệt giao diện trước khi code | duyệt giao diện |
 | 1 | ✅ (09/12) Bảng `ClassSession` / `Attendance` / `ClassSchedule`, trang **/teacher/attendance** (điểm danh + lịch học + gợi ý buổi sót), sửa file Excel. Logic thuần ở `shared/vn-date.ts`, `lib/attendance/schedule.ts`; ghi ở `lib/attendance/save.ts`; test `tests/attendance*.test.ts`, `tests/vn-date.test.ts`, e2e `tests/e2e/attendance.e2e.mjs` | điểm danh và lịch học trên web ngay, chưa cần app |
-| 2 | Bảng `Parent*`, trang **/teacher/parents** (in phiếu có QR), thẻ mã trong Hồ sơ học sinh, đặt lại mật khẩu phụ huynh, trang **Cài đặt app phụ huynh**, trang `/p/{mã}` chỉ cách tải app | phát phiếu cho phụ huynh trước |
-| 3 | `shared/parent-api.ts`, `lib/parent-api/*`, các route `/api/m/v1/*`, test phân quyền và đối chiếu số liệu | — |
+| 2 | ✅ (09/12) Bảng `Parent*`, trang **/teacher/parents** (in phiếu có QR), thẻ mã trong Hồ sơ học sinh (tab Cài đặt tài khoản), đặt lại mật khẩu phụ huynh, trang **Cài đặt app phụ huynh** (`/admin/settings`), trang `/p/{mã}` chỉ cách tải app, `/privacy`. Logic ở `lib/parent/*`; action `actions/parent.ts`; test `tests/parent-links.test.ts`, e2e `tests/e2e/parents.e2e.mjs` | phát phiếu cho phụ huynh trước |
+| 3 | ✅ (09/12) `shared/parent-api.ts` (hợp đồng zod dùng chung web + app), `lib/parent-api/*` (phiên, giới hạn tần suất, điểm, BTVN, điểm danh, tổng quan), các route `/api/m/v1/*`, test `tests/parent-api.test.ts` | — |
 | 4 | App: khung, kiểm tra phiên bản, bắt đầu từ phiếu mã (quét QR / gõ mã → xác nhận → tạo tài khoản), đăng nhập, hướng dẫn nhanh, Tài khoản (cỡ chữ, gọi thầy) | — |
 | 5 | App: Trang chính (Hôm nay, Cần chú ý), Đi học, Bài và điểm, các màn chi tiết, đủ trạng thái lỗi | — |
 | 6 | Test máy thật + 2 tuần thử với phụ huynh, sửa lỗi | — |
