@@ -62,7 +62,7 @@ export interface RequestOptions<T> {
 export async function request<T>(path: string, opts: RequestOptions<T>): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  opts.signal?.addEventListener("abort", () => controller.abort());
+  opts.signal?.addEventListener("abort", () => controller.abort(), { once: true });
   const headers: Record<string, string> = {
     Accept: "application/json",
     "X-App-Version": APP_VERSION,
@@ -85,13 +85,15 @@ export async function request<T>(path: string, opts: RequestOptions<T>): Promise
     const aborted = controller.signal.aborted && !opts.signal?.aborted;
     throw new ApiError(aborted ? "TIMEOUT" : "NETWORK", aborted ? "Máy chủ trả lời quá chậm." : "Hãy bật Wi-Fi hoặc 4G rồi bấm Thử lại.");
   }
-  clearTimeout(timer);
   let data: unknown = null;
   try {
-    data = await res.json();
+    data = await res.json(); // phần thân cũng tính trong 10 giây
   } catch {
+    clearTimeout(timer);
+    if (controller.signal.aborted && !opts.signal?.aborted) throw new ApiError("TIMEOUT", "Máy chủ trả lời quá chậm.");
     if (res.ok) throw new ApiError("BAD_RESPONSE", "Chưa tải được. Hãy thử lại sau.", res.status);
   }
+  clearTimeout(timer);
   if (!res.ok) {
     const parsed = errorResponse.safeParse(data);
     const err = parsed.success

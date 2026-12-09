@@ -41,7 +41,7 @@ export default function TestDetail() {
             <Divider />
             <Line k="Khoá học" v={g.courseTitle} />
             <Divider />
-            <Line k="Hạn nộp" v={due ? due.text : "Không có hạn"} color={due?.tone === "red" ? colors.red : due?.tone === "amber" ? colors.amber : undefined} />
+            <Line k="Hạn nộp" v={due ? due.text.replace(/^Hạn nộp: /, "") : "Không có hạn"} color={due?.tone === "red" ? colors.red : due?.tone === "amber" ? colors.amber : undefined} />
             <Divider />
             <Line k="Số lần làm" v={g.attempts ? `${g.attempts} lần` : "Chưa làm"} />
           </Card>

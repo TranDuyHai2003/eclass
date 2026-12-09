@@ -2,7 +2,7 @@
  * Cổng toàn app (PLAN mục 8.2, 9): cần cập nhật (426) · đang bảo trì (503, vẫn xem được dữ liệu cũ) ·
  * hết phiên (401 → xoá và về Đăng nhập) · thầy gỡ con (404 → hộp báo, đổi con / về nhập mã).
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "expo-router";
 import { setGlobalErrorHandler, type ApiError } from "@/api/client";
 import { useAuth } from "./auth";
@@ -40,24 +40,31 @@ export function GateProvider({ children }: { children: React.ReactNode }) {
   const viewOld = viewOldKey === configKey;
   const setViewOld = useCallback((v: boolean) => setViewOldKey(v ? configKey : null), [configKey]);
 
+  const { children: authChildren, dropChild, signOut } = auth;
   const reportChildNotFound = useCallback(
     (childId: string) => {
-      const c = auth.children.find((x) => x.id === childId);
+      const c = authChildren.find((x) => x.id === childId);
       setRemovedChild({ name: c?.firstName ?? "con" });
-      auth.dropChild(childId);
+      dropChild(childId);
     },
-    [auth],
+    [authChildren, dropChild],
   );
 
+  const expiring = useRef(false);
   useEffect(() => {
     setGlobalErrorHandler((err: ApiError) => {
       if (err.code === "UPDATE_REQUIRED") setFromServer({ kind: "update", key: configKey });
       else if (err.code === "MAINTENANCE") setFromServer({ kind: "maintenance", key: configKey });
-      else if (err.code === "SESSION_EXPIRED") {
-        auth.signOut({ notice: "Vì lý do an toàn, bạn cần đăng nhập lại." }).then(() => router.replace("/login"));
+      else if (err.code === "SESSION_EXPIRED" && !expiring.current) {
+        expiring.current = true; // nhiều truy vấn cùng 401 → một lần đăng xuất, một lần chuyển màn
+        signOut({ notice: "Vì lý do an toàn, bạn cần đăng nhập lại." })
+          .then(() => router.replace("/login"))
+          .finally(() => {
+            expiring.current = false;
+          });
       }
     });
-  }, [auth, router, configKey]);
+  }, [signOut, router, configKey]);
 
   const value = useMemo<GateCtx>(
     () => ({ gate, viewOld, setViewOld, removedChild, ackRemovedChild: () => setRemovedChild(null), reportChildNotFound }),

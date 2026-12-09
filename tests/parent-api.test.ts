@@ -9,7 +9,7 @@ import { ParentError } from "@/lib/parent/errors";
 import { createLinkCode } from "@/lib/parent/link-code";
 import { linkByCode } from "@/lib/parent/links";
 import { createParent } from "@/lib/parent/account";
-import { DEFAULT_PARENT_APP_CONFIG, PARENT_APP_CONFIG_KEY, readParentAppConfig, writeParentAppConfig } from "@/lib/parent/app-config";
+import { DEFAULT_PARENT_APP_CONFIG, PARENT_APP_CONFIG_KEY, invalidateParentAppConfigCache, readParentAppConfig, writeParentAppConfig } from "@/lib/parent/app-config";
 import { authenticate, createSession, hashToken, SESSION_DAYS } from "@/lib/parent-api/session";
 import { LIMITS, hit, remaining, resetRateLimitsForTests } from "@/lib/parent-api/rate-limit";
 import { addChild, changePassword, deleteMe, login, logout, me, preview, register, removeChild } from "@/lib/parent-api/auth";
@@ -17,12 +17,13 @@ import { listChildren, requireChild } from "@/lib/parent-api/children";
 import { childGrades } from "@/lib/parent-api/grades";
 import { childHomework } from "@/lib/parent-api/homework";
 import { childAttendanceMonth, countStatuses } from "@/lib/parent-api/attendance";
-import { childActivity, childSummary } from "@/lib/parent-api/summary";
+import { buildActivity, childActivity, childSummary, parseCursor } from "@/lib/parent-api/summary";
 import { handle } from "@/lib/parent-api/route";
 import { effectiveDueDate } from "@/lib/deadline";
 import { lessonDue } from "@/lib/points/homework";
 import { saveAttendance, saveSchedule } from "@/lib/attendance/save";
 import * as S from "@/shared/parent-api";
+import { vnMonth } from "@/shared/vn-date";
 import { createFixture, disconnect } from "./helpers/fixtures";
 import { GET as configGET } from "@/app/api/m/v1/config/route";
 import { GET as childrenGET } from "@/app/api/m/v1/children/route";
@@ -46,10 +47,12 @@ let savedConfig: unknown = null;
 before(async () => {
   savedConfig = (await prisma.gameConfig.findUnique({ where: { key: PARENT_APP_CONFIG_KEY } }))?.value ?? null;
   await prisma.gameConfig.deleteMany({ where: { key: PARENT_APP_CONFIG_KEY } });
+  invalidateParentAppConfigCache();
 });
 after(async () => {
   await prisma.parent.deleteMany({ where: { phone: { in: phones } } });
   await prisma.gameConfig.deleteMany({ where: { key: PARENT_APP_CONFIG_KEY } });
+  invalidateParentAppConfigCache();
   if (savedConfig) await prisma.gameConfig.create({ data: { key: PARENT_APP_CONFIG_KEY, value: savedConfig as object } });
   await fx.cleanup();
   await disconnect();
@@ -116,6 +119,10 @@ describe("giới hạn tốc độ và đăng nhập", () => {
     for (let i = 0; i < 20; i++) await rejects(preview("ABCDEFGH", meta("9.9.9.9")), "LINK_CODE_INVALID");
     await rejects(preview("ABCDEFGH", meta("9.9.9.9")), "RATE_LIMITED");
     assert.equal(LIMITS.ip.max, 20);
+    resetRateLimitsForTests();
+    // Chỉ đếm lần SAI: 25 lần đăng nhập đúng cùng IP (họp phụ huynh chung Wi-Fi) vẫn không bị chặn; đăng nhập sai sau đó báo AUTH_INVALID chứ không RATE_LIMITED
+    for (let i = 0; i < 25; i++) await login({ phone: parent.phone, password: "matkhau123" }, meta("8.8.8.8", later));
+    await rejects(login({ phone: parent.phone, password: "sai-roi" }, meta("8.8.8.8", later)), "AUTH_INVALID");
     resetRateLimitsForTests();
   });
 });
@@ -307,6 +314,7 @@ describe("đối chiếu số liệu với web", () => {
     await mark("2026-12-04", "ABSENT_UNEXCUSED", "Không báo");
     await mark("2026-12-07", "LATE");
     await mark("2026-12-09", "LATE", "Muộn 10 phút");
+    await prisma.attendance.updateMany({ where: { studentId: s.id }, data: { updatedAt: new Date("2026-12-09T12:05:00Z") } }); // 19:05 VN, trước NOW
     const days = await childAttendanceMonth(s.id, "2026-12");
     assert.deepEqual(days.map((d) => d.day), ["2026-12-09", "2026-12-07", "2026-12-04", "2026-12-02"]);
     const { counts, rate } = countStatuses(days);
@@ -330,6 +338,14 @@ describe("đối chiếu số liệu với web", () => {
     const types = sum.attention.map((a) => a.type);
     assert.deepEqual(types, ["overdue_test", "absent", "late_today"]);
     assert.equal(sum.attention[0].ref.id, tt.id);
+    assert.equal(sum.attention[0].detail, "Đã quá hạn từ 05/12");
+    // Sắp hết hạn: nói "hôm nay"/"ngày mai" kèm giờ
+    const soon = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-10T14:30:00Z") }); // 21:30 VN ngày mai
+    await prisma.lesson.update({ where: { id: soon.lesson.id }, data: { hasHomework: false } });
+    const sumSoon = await childSummary(child, NOW, null);
+    const dueSoon = sumSoon.attention.find((a) => a.type === "due_soon_test");
+    assert.equal(dueSoon?.ref.id, soon.test.id);
+    assert.equal(dueSoon?.detail, "Hạn nộp ngày mai, 21:30");
     assert.ok(sum.activity.length > 0 && sum.activity.every((a, i, arr) => i === 0 || arr[i - 1].at >= a.at), "hoạt động mới nhất trước");
     const act = await childActivity(child, NOW);
     S.activityResponse.parse({ ...act, serverTime: NOW.toISOString() });
@@ -346,11 +362,33 @@ describe("đối chiếu số liệu với web", () => {
   });
 });
 
+describe("hoạt động: phân trang", () => {
+  test("35 đề cùng hạn quá hạn → trang 1 có 30, con trỏ gồm cả ref, trang 2 có 5 còn lại, không trùng không sót; con trỏ dạng cũ (chỉ ISO) vẫn nhận", () => {
+    const dueAt = "2026-12-01T12:00:00.000Z";
+    const grades = Array.from({ length: 35 }, (_, i) => ({
+      testId: `t${String(i).padStart(2, "0")}`, lessonId: null, title: `Đề ${i}`, courseTitle: "Toán", kind: "HOMEWORK" as const, dueAt, state: "overdue" as const,
+      bestScore: null, latestScore: null, attempts: 0, firstSubmittedAt: null, latestSubmittedAt: null, onTime: null, pendingNew: false, submissions: [],
+    }));
+    const p1 = buildActivity(grades, [], [], NOW);
+    assert.equal(p1.items.length, 30);
+    assert.ok(p1.nextBefore?.startsWith(`${dueAt}|test:`), p1.nextBefore ?? "null");
+    const p2 = buildActivity(grades, [], [], NOW, parseCursor(p1.nextBefore));
+    assert.equal(p2.items.length, 5);
+    assert.equal(p2.nextBefore, null);
+    const ids = [...p1.items, ...p2.items].map((i) => i.ref!.id);
+    assert.equal(new Set(ids).size, 35, "không trùng, không sót");
+    assert.equal(parseCursor("rác"), undefined);
+    assert.deepEqual(parseCursor(dueAt), { at: dueAt, key: null });
+    assert.equal(buildActivity(grades, [], [], NOW, parseCursor(dueAt)).items.length, 0, "con trỏ cũ: mọi mục cùng mốc bị bỏ (hành vi cũ, chấp nhận)");
+  });
+});
+
 describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu vào", () => {
   test("GET /config không cần đăng nhập, đúng schema, không lộ gì thêm; bảo trì → 503 (config vẫn trả); app cũ → 426; body sai → 400", async () => {
     resetRateLimitsForTests();
     const admin = await fx.user({ role: "ADMIN" });
     await prisma.gameConfig.deleteMany({ where: { key: PARENT_APP_CONFIG_KEY } });
+  invalidateParentAppConfigCache();
     assert.deepEqual(await readParentAppConfig(), DEFAULT_PARENT_APP_CONFIG);
     let res = await configGET(req("/api/m/v1/config"));
     assert.equal(res.status, 200);
@@ -359,7 +397,13 @@ describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu
     assert.equal(body.contact.phone, DEFAULT_PARENT_APP_CONFIG.contactPhone);
     // Dòng hỏng trong DB → mặc định
     await prisma.gameConfig.create({ data: { key: PARENT_APP_CONFIG_KEY, value: { minVersion: "x" } } });
+    invalidateParentAppConfigCache();
     assert.deepEqual(await readParentAppConfig(), DEFAULT_PARENT_APP_CONFIG);
+    // Cache 15 giây: sửa DB trực tiếp chưa thấy, ghi qua writeParentAppConfig thì thấy ngay
+    await prisma.gameConfig.update({ where: { key: PARENT_APP_CONFIG_KEY }, data: { value: { ...DEFAULT_PARENT_APP_CONFIG, contactPhone: "0999999999" } } });
+    assert.equal((await readParentAppConfig()).contactPhone, DEFAULT_PARENT_APP_CONFIG.contactPhone, "còn cache");
+    invalidateParentAppConfigCache();
+    assert.equal((await readParentAppConfig()).contactPhone, "0999999999");
     await writeParentAppConfig({ ...DEFAULT_PARENT_APP_CONFIG, minVersion: "1.2.0", latestVersion: "1.3.0", maintenance: true, maintenanceMessage: "Đang nâng cấp" }, admin.id);
     const { token, child } = await parentWithChild();
     res = await summaryGET(req(`/api/m/v1/children/${child.id}/summary`, { token }), params(child.id));
@@ -378,6 +422,17 @@ describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu
     res = await loginPOST(req("/api/m/v1/auth/login", { method: "POST", body: "{bad" }));
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error.code, "VALIDATION");
+    // Điểm danh: thiếu hoặc rỗng `month` → tháng hiện tại; sai dạng / tương lai → 400 (hồi quy: app gửi ?month= rỗng bị 400)
+    for (const qs of ["", "?month=", `?month=${vnMonth()}`]) {
+      res = await attendanceGET(req(`/api/m/v1/children/${child.id}/attendance${qs}`, { token }), params(child.id));
+      assert.equal(res.status, 200, `qs=${JSON.stringify(qs)}`);
+      assert.equal(S.attendanceResponse.parse(await res.json()).month, vnMonth());
+    }
+    for (const qs of ["?month=2026-13", "?month=12/2026", "?month=2099-01"]) {
+      res = await attendanceGET(req(`/api/m/v1/children/${child.id}/attendance${qs}`, { token }), params(child.id));
+      assert.equal(res.status, 400, qs);
+      assert.equal((await res.json()).error.code, "VALIDATION");
+    }
     res = await loginPOST(req("/api/m/v1/auth/login", { method: "POST", body: JSON.stringify({ phone: "0912345678" }) }));
     assert.equal(res.status, 400);
     res = await previewPOST(req("/api/m/v1/links/preview", { method: "POST", body: JSON.stringify({ code: "ZZZZ-ZZZZ" }) }));
@@ -390,6 +445,7 @@ describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu
     for (let i = 0; i < 59; i++) await handle(req("/api/m/v1/x", { token }), {}, async () => ({ ok: true }));
     assert.equal((await handle(req("/api/m/v1/x", { token }), {}, async () => ({ ok: true }))).status, 429);
     await prisma.gameConfig.deleteMany({ where: { key: PARENT_APP_CONFIG_KEY } });
+  invalidateParentAppConfigCache();
     resetRateLimitsForTests();
   });
 });

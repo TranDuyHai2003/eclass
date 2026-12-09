@@ -3,7 +3,7 @@
  * tự thử lại 2 lần (1 giây rồi 3 giây) khi lỗi tạm, giữ dữ liệu cũ khi mất mạng (PLAN mục 9, 10).
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { QueryClient, keepPreviousData, onlineManager, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
 import { isApiError } from "./client";
 import { api } from "./endpoints";
@@ -22,7 +22,9 @@ export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        retry: shouldRetry,
+        // Đang mất mạng thì không thử lại: với networkMode offlineFirst, thử lại sẽ bị TanStack "tạm dừng" chờ mạng →
+        // lần mở đầu chưa có cache cứ hiện khung xương mãi thay vì màn "Điện thoại chưa có mạng"
+        retry: (count, err) => onlineManager.isOnline() && shouldRetry(count, err),
         retryDelay,
         staleTime: 60_000,
         gcTime: 7 * DAY_MS,
@@ -54,8 +56,9 @@ export const useSummary = (childId: string | null) =>
 export const useAttendance = (childId: string | null, month: string | null) =>
   useQuery({
     queryKey: qk.attendance(childId ?? "-", month ?? "current"),
-    queryFn: ({ signal }) => api.attendance(childId!, month ?? "", signal),
+    queryFn: ({ signal }) => api.attendance(childId!, month, signal),
     enabled: !!childId,
+    placeholderData: keepPreviousData,
   });
 
 export const useGrades = (childId: string | null) => useQuery({ queryKey: qk.grades(childId ?? "-"), queryFn: ({ signal }) => api.grades(childId!, signal), enabled: !!childId });

@@ -8,14 +8,14 @@ import { codeFromQr } from "@/lib/validate";
 
 export default function Scan() {
   const router = useRouter();
-  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const { mode, first } = useLocalSearchParams<{ mode?: string; first?: string }>();
   const [permission, requestPermission] = useCameraPermissions();
   const [bad, setBad] = useState(false);
   const done = useRef(false);
 
   const backToType = (scanned?: string) => {
     // Về màn gõ mã (đã có trong ngăn xếp) và đưa mã quét được
-    router.dismissTo({ pathname: "/code", params: { mode: mode ?? "", scanned: scanned ?? "" } });
+    router.dismissTo({ pathname: "/code", params: { mode: mode ?? "", first: first ?? "", scanned: scanned ?? "", t: String(Date.now()) } });
   };
 
   const onScanned = ({ data }: { data: string }) => {

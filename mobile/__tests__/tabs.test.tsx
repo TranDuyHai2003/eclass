@@ -61,6 +61,8 @@ describe("Đi học", () => {
     api.attendance.mockResolvedValueOnce(attendance).mockResolvedValueOnce({ ...attendance, month: "2026-11", days: [], counts: { present: 0, late: 0, excused: 0, unexcused: 0 }, rate: null });
     await renderApp(<Attendance />);
     await screen.findByTestId("attended");
+    // Lần đầu chưa chọn tháng → null (endpoint bỏ ?month=, server lấy tháng hiện tại); hồi quy: từng gửi "" → 400
+    expect(api.attendance).toHaveBeenCalledWith("c1", null, expect.anything());
     await fireEvent.press(screen.getByTestId("prev-month"));
     await waitFor(() => expect(api.attendance).toHaveBeenLastCalledWith("c1", "2026-11", expect.anything()));
     await screen.findByTestId("attendance-empty");

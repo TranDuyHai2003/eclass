@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Home from "../app/(tabs)/index";
 import { ApiError } from "@/api/client";
@@ -38,7 +39,7 @@ describe("Trang chính", () => {
     await fireEvent.press(await screen.findByText("Chưa làm: Đề 10 – Cực trị"));
     expect(router.push).toHaveBeenCalledWith("/test/t10");
     await fireEvent.press(screen.getByText("Nghỉ không phép · Thứ 2, 07/12"));
-    expect(router.push).toHaveBeenCalledWith("/attendance?day=2026-12-07");
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/attendance\?day=2026-12-07&t=\d+$/)); // t: bấm lại cùng ngày vẫn mở
   });
 
   it("không có gì cần chú ý → ✓; con online → câu giải thích; con mới → câu trống cụ thể", async () => {
@@ -58,6 +59,18 @@ describe("Trang chính", () => {
     expect(screen.getByText("An học online nên không có điểm danh tại lớp.")).toBeTruthy();
     expect(screen.getByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.")).toBeTruthy();
     expect(screen.getByText("Chưa có lịch học của An")).toBeTruthy();
+  });
+
+  it("mở lần đầu khi mất mạng với QueryClient THẬT: báo 'chưa có mạng' chứ không tạm dừng thử lại rồi hiện khung xương mãi", async () => {
+    onlineManager.setOnline(false);
+    try {
+      api.summary.mockRejectedValue(new ApiError("NETWORK", "x"));
+      await renderApp(<Home />, { online: false, realQueryClient: true });
+      await screen.findByText("Điện thoại chưa có mạng", {}, { timeout: 3000 });
+      expect(api.summary).toHaveBeenCalledTimes(1);
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("lỗi mạng chưa có dữ liệu → màn 'Điện thoại chưa có mạng' + Thử lại gọi lại API", async () => {

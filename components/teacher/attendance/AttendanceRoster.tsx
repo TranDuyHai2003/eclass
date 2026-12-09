@@ -23,7 +23,7 @@ type Row = { studentId: string; name: string; status: AttendanceStatus; note: st
  * Danh sách điểm danh một ngày. Ngày chưa lưu: mọi bạn mặc định "Có mặt", nhãn "Chưa lưu".
  * Rời trang khi có thay đổi chưa lưu → trình duyệt hỏi. Lưu bị từ chối vì người khác vừa lưu → báo, bắt tải lại.
  */
-export function AttendanceRoster(p: { roster: RosterData; today: string; className: string; onPickDay: (d: string) => void; onSaved: () => void }) {
+export function AttendanceRoster(p: { roster: RosterData; today: string; className: string; onPickDay: (d: string) => void; onDirty?: (dirty: boolean) => void; onSaved: () => void }) {
   const initial = useMemo<Row[]>(
     () => p.roster.rows.map((r) => ({ studentId: r.studentId, name: r.name, status: r.status ?? "PRESENT", note: r.note, left: r.left })),
     [p.roster],
@@ -34,6 +34,11 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
   const dirty = useMemo(() => rows.some((r, i) => r.status !== initial[i].status || r.note !== initial[i].note), [rows, initial]);
   const editable = rows.filter((r) => !r.left);
 
+  const onDirty = p.onDirty;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => {

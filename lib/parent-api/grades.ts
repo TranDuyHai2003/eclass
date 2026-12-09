@@ -100,7 +100,9 @@ export async function childGrades(childId: string, now: Date = new Date(), cours
   });
 
   const graded = items.filter((i) => i.state === "graded");
-  const courses = courseIds.length ? await prisma.course.findMany({ where: { id: { in: courseIds } }, select: { id: true, title: true } }) : [];
+  // Chưa xếp lớp: getVisibleCourseIds trả MỌI khoá → bộ lọc chỉ gồm khoá của đề con đã làm
+  const shownCourseIds = classId ? courseIds : [...new Set(tests.map((t) => (t.lesson?.chapter.course ?? t.course)?.id).filter((x): x is string => !!x))];
+  const courses = shownCourseIds.length ? await prisma.course.findMany({ where: { id: { in: shownCourseIds } }, select: { id: true, title: true } }) : [];
   courses.sort((a, b) => (courseOrder.get(a.id) ?? 0) - (courseOrder.get(b.id) ?? 0));
   return {
     courses,

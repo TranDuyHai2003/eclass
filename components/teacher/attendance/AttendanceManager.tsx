@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,8 +30,11 @@ export interface AttendanceManagerProps {
  */
 export function AttendanceManager(p: AttendanceManagerProps) {
   const router = useRouter();
+  const dirtyRef = useRef(false);
   const go = useCallback(
     (patch: Partial<{ class: string; day: string; month: string; tab: string }>) => {
+      if (dirtyRef.current && !window.confirm("Bảng điểm danh có thay đổi chưa lưu. Rời đi và bỏ thay đổi?")) return;
+      dirtyRef.current = false;
       const q = new URLSearchParams();
       const next = { class: p.classId ?? "", day: p.day, month: p.month, tab: p.tab, ...patch };
       if (next.class) q.set("class", next.class);
@@ -148,6 +151,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
               today={p.today}
               className={cls.name}
               onPickDay={(d) => go({ day: d, month: d.slice(0, 7) })}
+              onDirty={(d) => (dirtyRef.current = d)}
               onSaved={() => router.refresh()}
             />
             <MonthCalendar month={p.month} day={p.day} today={p.today} monthDays={p.monthDays} schedule={p.schedule} unmarked={unmarked} onPickDay={(d) => go({ day: d, month: p.month })} onPickMonth={(m) => go({ month: m })} />

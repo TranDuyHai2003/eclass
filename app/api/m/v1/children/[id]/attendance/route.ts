@@ -11,7 +11,7 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
   return handle(req, {}, async (c) => {
     const child = await requireChild(c.session.parentId, (await params).id);
     const q = c.query("month");
-    const month = q ?? vnMonth(c.now);
+    const month = q || vnMonth(c.now); // thiếu hoặc rỗng → tháng này
     if (!isValidMonth(month) || month > vnMonth(c.now)) throw new ParentError("VALIDATION", "Tháng không hợp lệ.");
     const days = await childAttendanceMonth(child.id, month);
     const { counts, rate } = countStatuses(days);

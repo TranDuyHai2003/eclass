@@ -23,6 +23,7 @@ export default function Register() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     const e = { name: nameError(name), phone: phoneError(phone), password: passwordError(password), form: agree ? null : "Hãy đánh dấu đồng ý chính sách quyền riêng tư." };
     setErrs(e);
     if (e.name || e.phone || e.password || e.form) return;
@@ -39,7 +40,8 @@ export default function Register() {
       });
       await auth.signIn(r);
       router.dismissAll();
-      router.replace(prefs.guideSeen ? "/(tabs)" : "/guide");
+      router.replace("/(tabs)");
+      if (!prefs.guideSeen) router.push("/guide"); // 4 thẻ đè lên Trang chính
     } catch (ex) {
       if (isApiError(ex) && ex.code === "PHONE_TAKEN") {
         setTaken(true);

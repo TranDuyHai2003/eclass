@@ -15,8 +15,9 @@ export const api = {
   addChild: (body: z.infer<typeof S.linkRequest>) => request("/links", { method: "POST", body, schema: S.linkResponse }),
   removeChild: (childId: string) => request(`/links/${encodeURIComponent(childId)}`, { method: "DELETE", schema: S.okResponse }),
   summary: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/summary`, { schema: S.summaryResponse, signal }),
-  attendance: (childId: string, month: string, signal?: AbortSignal) =>
-    request(`/children/${encodeURIComponent(childId)}/attendance?month=${month}`, { schema: S.attendanceResponse, signal }),
+  /** month null → tháng hiện tại theo giờ server */
+  attendance: (childId: string, month: string | null, signal?: AbortSignal) =>
+    request(`/children/${encodeURIComponent(childId)}/attendance${month ? `?month=${month}` : ""}`, { schema: S.attendanceResponse, signal }),
   grades: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/grades`, { schema: S.gradesResponse, signal }),
   homework: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/homework`, { schema: S.homeworkResponse, signal }),
   activity: (childId: string, before: string | null, signal?: AbortSignal) =>

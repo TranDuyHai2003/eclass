@@ -74,7 +74,12 @@ export async function saveAttendance(input: SaveAttendanceInput, now: Date = new
     const session = existing
       ? await tx.classSession.update({ where: { id: existing.id }, data: { updatedById: input.userId }, select: { id: true, updatedAt: true } })
       : await tx.classSession.create({ data: { classId: input.classId, day: input.day, slot, createdById: input.userId }, select: { id: true, updatedAt: true } });
+    // Chỉ ghi dòng mới hoặc dòng đổi: updatedAt là mốc "thầy điểm danh lúc" phụ huynh thấy, lưu lại y nguyên không được làm nó nhảy
+    const current = existing ? await tx.attendance.findMany({ where: { sessionId: session.id }, select: { studentId: true, status: true, note: true } }) : [];
+    const byStudent = new Map(current.map((a) => [a.studentId, a]));
     for (const r of rows) {
+      const old = byStudent.get(r.studentId);
+      if (old && old.status === r.status && old.note === r.note) continue;
       await tx.attendance.upsert({
         where: { sessionId_studentId: { sessionId: session.id, studentId: r.studentId } },
         create: { sessionId: session.id, studentId: r.studentId, status: r.status, note: r.note, markedById: input.userId },

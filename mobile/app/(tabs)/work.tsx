@@ -59,7 +59,7 @@ export default function Work() {
                   style={[st.filter, on && { backgroundColor: GROUP_COLOR[k], borderColor: GROUP_COLOR[k] }]}
                   testID={`filter-${k}`}
                 >
-                  <T v="small" bold color={on ? "#FFFFFF" : GROUP_COLOR[k]} center numberOfLines={1}>
+                  <T v="small" bold color={on ? "#FFFFFF" : GROUP_COLOR[k]} center>
                     {GROUP_LABEL[k]}
                   </T>
                   <T v="title" color={on ? "#FFFFFF" : colors.text} center>

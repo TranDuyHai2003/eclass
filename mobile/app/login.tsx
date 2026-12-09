@@ -5,6 +5,7 @@ import { Screen, T, Button, Field, Banner, CallTeacher, colors } from "@/ui";
 import { api } from "@/api/endpoints";
 import { isApiError } from "@/api/client";
 import { useAuth } from "@/state/auth";
+import type { Child } from "@/shared/parent-api";
 import { normalizePhone, phoneError } from "@/lib/validate";
 
 export default function Login() {
@@ -20,6 +21,7 @@ export default function Login() {
   useEffect(() => () => clearNotice(), [clearNotice]);
 
   const submit = async () => {
+    if (busy) return;
     const e = { phone: phoneError(phone), password: password ? null : "Hãy nhập mật khẩu." };
     setErrs(e);
     if (e.phone || e.password) return;
@@ -27,15 +29,16 @@ export default function Login() {
     try {
       const r = await api.login({ phone: normalizePhone(phone), password, deviceName: auth.deviceName });
       await auth.signIn(r);
-      let children = r.child ? [r.child] : [];
+      let children: Child[];
       let pendingErr: string | null = null;
       try {
-        const me = await api.me();
-        children = me.children;
-      } catch {
-        /* dùng danh sách trống, Trang chính sẽ tải lại */
+        children = (await api.me()).children;
+      } catch (ex) {
+        // Không biết danh sách con → không được đưa sang màn "chưa có con"; huỷ phiên vừa mở và báo thử lại
+        await auth.signOut({ callServer: true });
+        throw ex;
       }
-      if (p.pendingCode && p.pendingRelation && !r.mustChangePassword) {
+      if (p.pendingCode && p.pendingRelation) {
         try {
           const added = await api.addChild({ code: p.pendingCode, relation: p.pendingRelation as never });
           children = [...children.filter((c) => c.id !== added.child.id), added.child];
@@ -46,8 +49,7 @@ export default function Login() {
       auth.setChildren(children);
       router.dismissAll();
       if (pendingErr) {
-        setErrs({ form: `Đã đăng nhập, nhưng chưa thêm được con: ${pendingErr}` });
-        router.replace("/code?mode=add");
+        router.replace({ pathname: "/code", params: { mode: "add", notice: `Đã đăng nhập, nhưng chưa thêm được con: ${pendingErr}` } });
         return;
       }
       router.replace("/");

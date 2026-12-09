@@ -1,4 +1,4 @@
-import { attendedText, buildCells, explainDay, leadingBlanks } from "@/lib/calendar";
+import { attendedText, buildCells, explainDay, leadingBlanks, weekRows } from "@/lib/calendar";
 import { groupSchedule } from "@/lib/schedule";
 
 const data = {
@@ -32,6 +32,16 @@ describe("lịch tháng", () => {
     expect(explainDay(by["2026-12-09"])).toBe("Có buổi học nhưng thầy chưa điểm danh. Đây không phải là nghỉ học.");
     expect(explainDay(by["2026-12-14"])).toBe("Buổi này chưa tới.");
     expect(explainDay(by["2026-12-01"])).toBe("Hôm đó lớp không có buổi học tại lớp.");
+  });
+  it("weekRows: mỗi hàng đúng 7 ô (T2→CN), ô trống = null, hàng cuối cũng đủ 7 — tháng 12/2026: 5 hàng, ô đầu trống, 31 ở cột T5", () => {
+    const cells = buildCells({ month: "2026-12", days: [], schedule: { items: [], next: null, notice: null }, today: "2026-12-09" });
+    const rows = weekRows(cells, "2026-12");
+    expect(rows).toHaveLength(5);
+    expect(rows.every((r) => r.length === 7)).toBe(true);
+    expect(rows[0][0]).toBeNull();
+    expect(rows[0][1]?.day).toBe("2026-12-01");
+    expect(rows[4][3]?.day).toBe("2026-12-31");
+    expect(rows[4].slice(4)).toEqual([null, null, null]);
   });
   it("tháng 12/2026 bắt đầu Thứ 3 → 1 ô trống", () => {
     expect(leadingBlanks("2026-12")).toBe(1);

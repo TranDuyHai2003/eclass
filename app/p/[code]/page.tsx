@@ -13,9 +13,18 @@ const ANDROID_URL = process.env.NEXT_PUBLIC_PARENT_APP_ANDROID_URL || "";
  * Trang trong mã QR trên phiếu (PLAN L4): quét bằng camera thường khi chưa cài app → chỉ hướng dẫn tải app và nhắc lại mã.
  * KHÔNG hiện thông tin học sinh.
  */
+/** Next đã giải mã params; "%" lẻ (vd /p/%25) làm decodeURIComponent ném → coi là mã sai thay vì trang 500 */
+function safeDecode(s: string) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
 export default async function ParentCodePage({ params }: { params: Promise<{ code: string }> }) {
   const { code: raw } = await params;
-  const code = normalizeLinkCode(decodeURIComponent(raw));
+  const code = normalizeLinkCode(safeDecode(raw));
   const valid = isLinkCodeShape(code);
   const config = await readParentAppConfig();
   const step = "flex gap-3 items-start";

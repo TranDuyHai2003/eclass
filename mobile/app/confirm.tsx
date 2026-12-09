@@ -21,6 +21,7 @@ export default function Confirm() {
   const [busy, setBusy] = useState(false);
 
   const next = async () => {
+    if (busy) return;
     if (!relation) return setErr(`Hãy chọn bạn là gì của ${p.childFirstName}.`);
     setErr(null);
     if (!adding) {

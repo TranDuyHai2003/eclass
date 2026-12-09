@@ -53,7 +53,8 @@ export function openPrintWindow(slips: SlipData[], contactPhone: string) {
   <div class="toolbar"><button onclick="window.print()">🖨 In (${slips.length} phiếu)</button> &nbsp; Giấy A4, 6 phiếu một trang, cắt theo đường đứt.</div>
   <div class="grid" style="padding:10mm">${slips.map(slip).join("")}</div>
   </body></html>`;
-  const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=1000");
+  // KHÔNG dùng "noopener": theo chuẩn, có noopener thì window.open trả null → không ghi được HTML vào cửa sổ mới
+  const w = window.open("", "_blank", "width=900,height=1000");
   if (!w) return false;
   w.document.open();
   w.document.write(html);

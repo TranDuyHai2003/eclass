@@ -39,7 +39,7 @@ export default function HomeworkDetail() {
             <Divider />
             <Line k="Khoá học" v={h.courseTitle} />
             <Divider />
-            <Line k="Hạn nộp" v={due ? due.text : "Không có hạn"} color={due?.tone === "red" ? colors.red : due?.tone === "amber" ? colors.amber : undefined} />
+            <Line k="Hạn nộp" v={due ? due.text.replace(/^Hạn nộp: /, "") : "Không có hạn"} color={due?.tone === "red" ? colors.red : due?.tone === "amber" ? colors.amber : undefined} />
             <Divider />
             <Line k="Giờ nộp" v={h.submittedAt ? `${fmtDateTime(h.submittedAt)}${h.onTime == null ? "" : h.onTime ? " · đúng hạn" : " · trễ hạn"}` : "Chưa nộp"} />
             {h.review ? (

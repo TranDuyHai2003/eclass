@@ -14,21 +14,24 @@ import { formatLinkCode, linkCodeError, normalizeLinkCode } from "@/lib/validate
 export default function Code() {
   const router = useRouter();
   const auth = useAuth();
-  const params = useLocalSearchParams<{ mode?: string; first?: string; scanned?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; first?: string; scanned?: string; t?: string; notice?: string }>();
   const adding = params.mode === "add";
   const [code, setCode] = useState("");
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(params.notice ?? null);
   const [busy, setBusy] = useState(false);
 
-  // Về từ màn quét QR: nhận mã một lần cho mỗi lần quét
+  // Về từ màn quét QR: nhận mã một lần cho mỗi lần quét (t = mốc quét, để quét lại cùng mã vẫn điền)
   const [applied, setApplied] = useState<string | undefined>();
-  if (params.scanned && params.scanned !== applied) {
-    setApplied(params.scanned);
-    setCode(formatLinkCode(params.scanned));
+  const scanned = params.scanned;
+  const scanKey = scanned ? `${scanned}|${params.t ?? ""}` : undefined;
+  if (scanned && scanKey && scanKey !== applied) {
+    setApplied(scanKey);
+    setCode(formatLinkCode(scanned));
     setErr(null);
   }
 
   const submit = async () => {
+    if (busy) return;
     const e = linkCodeError(code);
     if (e) return setErr(e);
     setErr(null);
@@ -75,7 +78,7 @@ export default function Code() {
         </View>
         <T v="tiny">Mã in trên phiếu thầy phát cho con. Mỗi mã dùng một lần.</T>
       </View>
-      <Button title="Quét mã QR trên phiếu" icon="qr" onPress={() => router.push({ pathname: "/scan", params: { mode: adding ? "add" : "onboard" } })} testID="scan" />
+      <Button title="Quét mã QR trên phiếu" icon="qr" onPress={() => router.push({ pathname: "/scan", params: { mode: adding ? "add" : "onboard", first: params.first ?? "" } })} testID="scan" />
       <T v="small" center>
         hoặc gõ mã 8 ký tự
       </T>

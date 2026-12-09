@@ -49,6 +49,15 @@ describe("saveAttendance", () => {
     assert.equal((await getRoster(cls.id, "2026-12-09")).rows.find((r) => r.studentId === a.id)?.status, "PRESENT", "bạn không gửi lại vẫn giữ");
     assert.ok(await getDaySaved(cls.id, "2026-12-09"));
     assert.equal(await getDaySaved(cls.id, "2026-12-08"), null);
+    // Lưu lại y nguyên → updatedAt (mốc "thầy điểm danh lúc" phụ huynh thấy) KHÔNG nhảy; chỉ dòng đổi mới được ghi
+    const before = await prisma.attendance.findMany({ where: { sessionId: r1.sessionId }, select: { studentId: true, updatedAt: true } });
+    await new Promise((r) => setTimeout(r, 5));
+    await saveAttendance({ classId: cls.id, day: "2026-12-09", rows: [{ studentId: a.id, status: "PRESENT" }, { studentId: b.id, status: "ABSENT_EXCUSED" }, { studentId: c.id, status: "LATE", note: "Muộn" }], userId: teacher.id }, NOW);
+    const after = await prisma.attendance.findMany({ where: { sessionId: r1.sessionId }, select: { studentId: true, updatedAt: true } });
+    const at = (xs: typeof before, id: string) => xs.find((x) => x.studentId === id)!.updatedAt.getTime();
+    assert.equal(at(after, a.id), at(before, a.id), "a không đổi → giữ updatedAt");
+    assert.equal(at(after, b.id), at(before, b.id), "b không đổi → giữ updatedAt");
+    assert.ok(at(after, c.id) > at(before, c.id), "c thêm ghi chú → updatedAt mới");
   });
 
   test("ngày chưa lưu: danh sách chỉ học sinh OFFLINE đã duyệt của lớp, trạng thái null", async () => {

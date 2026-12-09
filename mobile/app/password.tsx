@@ -15,6 +15,7 @@ export default function Password() {
   const [done, setDone] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     const e = { old: oldPassword ? null : "Hãy nhập mật khẩu hiện tại.", pw: passwordError(password) ?? (password === oldPassword ? "Mật khẩu mới cần khác mật khẩu cũ." : null) };
     setErrs(e);
     if (e.old || e.pw) return;

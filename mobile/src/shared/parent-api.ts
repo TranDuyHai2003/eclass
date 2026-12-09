@@ -150,7 +150,8 @@ export const activityItem = z.object({
   /** Mở chi tiết: bài trên web (testId) / bài tập (lessonId) / ngày điểm danh */
   ref: z.object({ kind: z.enum(["test", "homework", "attendance"]), id: z.string() }).nullable(),
 });
-export const activityResponse = z.object({ ...base, items: z.array(activityItem), nextBefore: iso.nullable() });
+/** nextBefore: con trỏ mờ (gửi lại y nguyên vào ?before=) */
+export const activityResponse = z.object({ ...base, items: z.array(activityItem), nextBefore: z.string().nullable() });
 
 export const attentionItem = z.object({
   /** Mức: red = cần làm ngay, amber = sắp tới */

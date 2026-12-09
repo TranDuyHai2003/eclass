@@ -20,7 +20,7 @@ export default function Account() {
   const me = useMe(!!auth.token);
   // Danh sách con mới nhất từ server (thầy gỡ / tên lớp đổi)
   const { setChildren } = auth;
-  const meData = me.data;
+  const meData = me.isFetchedAfterMount ? me.data : undefined; // cache cũ không được ghi đè danh sách vừa thêm/bỏ
   useEffect(() => {
     if (meData) setChildren(meData.children, meData.parent);
   }, [meData, setChildren]);

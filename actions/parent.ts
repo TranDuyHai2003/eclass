@@ -132,6 +132,9 @@ export async function unlinkMyParentAction(parentId: string): Promise<Ok<object>
 
 /** Dữ liệu thẻ "Mã cho phụ huynh" ở Hồ sơ (gọi từ trang server) */
 export async function getMyParentCard(userId: string) {
+  // File "use server": mọi export là endpoint → chỉ chính học sinh (hoặc thầy) mới xem được
+  const u = await me();
+  if (!u || (u.id !== userId && u.role !== "TEACHER" && u.role !== "ADMIN")) return { parents: [], activeCodeUntil: null };
   const [parents, active] = await Promise.all([getParentsOfStudent(userId), activeCodeOf(userId)]);
   return { parents: parents.map((p) => ({ ...p, createdAt: p.createdAt.toISOString() })), activeCodeUntil: active?.expiresAt.toISOString() ?? null };
 }

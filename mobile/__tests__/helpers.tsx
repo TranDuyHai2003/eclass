@@ -1,6 +1,7 @@
 /** Dựng màn trong test: router giả, API giả, trạng thái sẵn (không đọc máy) */
 import { render } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { makeQueryClient } from "@/api/queries";
 import { SafeAreaProvider, type Metrics } from "react-native-safe-area-context";
 import type { Child, Config, Parent, Summary } from "@/shared/parent-api";
 import { PrefsProvider, type FontSize } from "@/state/prefs";
@@ -76,10 +77,12 @@ export interface Env {
   guideSeen?: boolean;
   /** Nạp sẵn cache (mô phỏng dữ liệu lần trước) */
   seed?: (qc: QueryClient) => void;
+  /** Dùng QueryClient thật của app (retry, networkMode…) thay vì bản retry:false */
+  realQueryClient?: boolean;
 }
 
 export async function renderApp(ui: React.ReactElement, env: Env = {}) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+  const qc = env.realQueryClient ? makeQueryClient() : new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   const children = env.children ?? [child];
   env.seed?.(qc);
   const metrics: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };

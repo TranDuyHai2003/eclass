@@ -19,6 +19,9 @@ export function generateToken(): { token: string; prefix: string; tokenHash: str
 
 export async function createSession(parentId: string, meta: { deviceName?: string | null; appVersion?: string | null }, now: Date = new Date()): Promise<string> {
   const t = generateToken();
+  // Dọn phiên đã hết hạn / đã thu hồi quá 30 ngày của chính phụ huynh này (không có cron riêng)
+  const old = new Date(now.getTime() - 30 * 86_400_000);
+  await prisma.parentSession.deleteMany({ where: { parentId, OR: [{ expiresAt: { lt: old } }, { revokedAt: { lt: old } }] } });
   await prisma.parentSession.create({
     data: {
       parentId,

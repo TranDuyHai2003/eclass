@@ -8,11 +8,23 @@ import { DEFAULT_PARENT_APP_CONFIG, PARENT_APP_CONFIG_KEY, normalizeParentAppCon
 
 export * from "./app-config-shared";
 
+const CACHE_MS = 15_000;
+let cache: { at: number; value: ParentAppConfig } | null = null;
+
+/** Gọi sau khi sửa GameConfig ngoài writeParentAppConfig (test) */
+export function invalidateParentAppConfigCache() {
+  cache = null;
+}
+
+/** Mỗi yêu cầu API đều đọc cấu hình → cache 15 giây trong tiến trình (một dyno; ghi qua writeParentAppConfig thì xoá ngay) */
 export async function readParentAppConfig(): Promise<ParentAppConfig> {
+  if (cache && Date.now() - cache.at < CACHE_MS) return cache.value;
   try {
     const row = await prisma.gameConfig.findUnique({ where: { key: PARENT_APP_CONFIG_KEY } });
     const parsed = parentAppConfigSchema.safeParse(row?.value);
-    return parsed.success ? parsed.data : DEFAULT_PARENT_APP_CONFIG;
+    const value = parsed.success ? parsed.data : DEFAULT_PARENT_APP_CONFIG;
+    cache = { at: Date.now(), value };
+    return value;
   } catch (err) {
     // Lỗi nội bộ của Next (vd đánh dấu trang phải dựng động khi build) phải ném lại, không được nuốt
     unstable_rethrow(err);
@@ -29,5 +41,6 @@ export async function writeParentAppConfig(input: unknown, userId: string): Prom
     create: { key: PARENT_APP_CONFIG_KEY, value: n.data, updatedById: userId },
     update: { value: n.data, updatedById: userId },
   });
+  cache = null;
   return n.data;
 }

@@ -25,8 +25,9 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 14 * scale, fontWeight: "700", marginTop: 2 },
-        tabBarStyle: { height: 64 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, backgroundColor: colors.card, borderTopColor: colors.border },
+        tabBarLabelStyle: { fontSize: 14 * scale, lineHeight: 18 * scale, fontWeight: "700", marginTop: 2 },
+        // Cao đủ cho biểu tượng (~30) + chữ (18×hệ số) + lề; 64 làm nhãn bị ép còn 11 px và cắt mất nửa chữ
+        tabBarStyle: { height: 58 + 20 * scale + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, backgroundColor: colors.card, borderTopColor: colors.border },
         tabBarItemStyle: { minHeight: 48 },
         sceneStyle: { backgroundColor: colors.bg },
         lazy: true,

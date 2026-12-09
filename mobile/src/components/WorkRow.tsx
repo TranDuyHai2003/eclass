@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { T, Icon, Row, colors } from "@/ui";
 import { dueLabel } from "@/lib/format";
 import type { WorkItem } from "@/lib/work";
+import { useFontScale } from "@/state/prefs";
 
 const RIGHT_COLOR: Record<WorkItem["rightTone"], string> = {
   score: colors.text,
@@ -14,6 +15,7 @@ const RIGHT_COLOR: Record<WorkItem["rightTone"], string> = {
 
 export function WorkRow({ item, serverTime, onPress }: { item: WorkItem; serverTime: string; onPress: () => void }) {
   const due = dueLabel(item.dueAt, serverTime, item.group !== "todo");
+  const wide = useFontScale() > 1;
   const dueColor = due?.tone === "red" ? colors.red : due?.tone === "amber" ? colors.amber : colors.muted;
   return (
     <Row onPress={onPress} testID={`work-${item.key}`} accessibilityLabel={`${item.title}, ${item.right}`}>
@@ -22,10 +24,10 @@ export function WorkRow({ item, serverTime, onPress }: { item: WorkItem; serverT
           <Icon name={item.kind === "test" ? "monitor" : "camera"} size={24} color={colors.primary} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <T bold numberOfLines={2}>
+          <T bold numberOfLines={wide ? 3 : 2}>
             {item.title}
           </T>
-          <T v="small" numberOfLines={1}>
+          <T v="small" numberOfLines={2}>
             {item.typeLine}
           </T>
           {due ? (

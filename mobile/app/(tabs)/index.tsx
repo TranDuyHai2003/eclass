@@ -8,6 +8,7 @@ import { ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/compo
 import { WorkRow } from "@/components/WorkRow";
 import { useSummary } from "@/api/queries";
 import { useAuth } from "@/state/auth";
+import { useFontScale } from "@/state/prefs";
 import { todayCard, type TodayTone } from "@/lib/today";
 import { fmtScore } from "@/lib/format";
 import { fromGrade, fromHomework } from "@/lib/work";
@@ -29,6 +30,12 @@ export default function Home() {
   const q = useSummary(childId);
   useChildNotFound(childId, q.error);
   const s = q.data;
+  const done = s
+    ? [...s.grades.latest.map(fromGrade), ...s.homework.latest.map(fromHomework)]
+        .filter((w) => w.group === "done")
+        .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
+        .slice(0, 3)
+    : [];
   const today = s ? todayCard(s) : null;
   const tone = today ? TONE_BG[today.tone] : null;
 
@@ -68,19 +75,13 @@ export default function Home() {
               <T color={colors.muted}>Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.</T>
             ) : (
               <>
-                {[...s.grades.latest.map(fromGrade), ...s.homework.latest.map(fromHomework)]
-                  .filter((w) => w.group === "done")
-                  .sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""))
-                  .slice(0, 3)
-                  .map((w, i) => (
-                    <View key={w.key}>
-                      {i > 0 ? <Divider /> : null}
-                      <WorkRow item={w} serverTime={s.serverTime} onPress={() => router.push((w.kind === "test" ? `/test/${w.id}` : `/homework/${w.id}`) as never)} />
-                    </View>
-                  ))}
-                {s.grades.gradedCount === 0 && s.grades.latest.filter((g) => g.state === "graded").length === 0 && s.homework.latest.every((h) => h.state !== "passed" && h.state !== "failed") ? (
-                  <T color={colors.muted}>Chưa có bài nào được chấm.</T>
-                ) : null}
+                {done.map((w, i) => (
+                  <View key={w.key}>
+                    {i > 0 ? <Divider /> : null}
+                    <WorkRow item={w} serverTime={s.serverTime} onPress={() => router.push((w.kind === "test" ? `/test/${w.id}` : `/homework/${w.id}`) as never)} />
+                  </View>
+                ))}
+                {done.length === 0 ? <T color={colors.muted}>Chưa có bài nào được chấm.</T> : null}
                 <Divider />
                 <View style={st.avgRow}>
                   <T>Điểm trung bình (bài trên web)</T>
@@ -133,10 +134,11 @@ export default function Home() {
 
 function Count({ status, n }: { status: keyof typeof STATUS_UI; n: number }) {
   const u = STATUS_UI[status];
+  const wide = useFontScale() > 1;
   return (
-    <View style={[st.count, { backgroundColor: u.bg }]} accessibilityLabel={`${u.label}: ${n}`}>
+    <View style={[st.count, { backgroundColor: u.bg, flexBasis: wide ? "46%" : "22%" }]} accessibilityLabel={`${u.label}: ${n}`}>
       <Icon name={u.icon} size={18} color={u.fg} />
-      <T v="tiny" bold color={u.fg} numberOfLines={1}>
+      <T v="tiny" bold color={u.fg} numberOfLines={2} center>
         {u.short}
       </T>
       <T bold color={u.fg}>
@@ -151,5 +153,5 @@ const st = StyleSheet.create({
   todayHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   avgRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   counts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  count: { flexGrow: 1, flexBasis: "22%", alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.md },
+  count: { flexGrow: 1, alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.md },
 });

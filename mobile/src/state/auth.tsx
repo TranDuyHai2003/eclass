@@ -74,6 +74,7 @@ export function AuthProvider({ children: kids, initial }: { children: React.Reac
   const signIn = useCallback<AuthCtx["signIn"]>(
     async (r) => {
       await setToken(r.token);
+      tokenRef.current = r.token; // api.me() ngay sau signIn cần token trước khi React commit state
       const children = r.child ? [r.child] : [];
       const next: AuthState = { token: r.token, parent: { ...r.parent, mustChangePassword: r.mustChangePassword }, children, selectedChildId: r.child?.id ?? null };
       setState(next);
@@ -130,14 +131,22 @@ export function AuthProvider({ children: kids, initial }: { children: React.Reac
     [persist],
   );
 
+  const signingOut = useRef<Promise<void> | null>(null);
   const signOut = useCallback<AuthCtx["signOut"]>(
-    async (opts) => {
-      if (opts?.callServer && tokenRef.current) await api.logout().catch(() => {});
-      tokenRef.current = null;
-      setState(EMPTY);
-      if (opts?.notice) setNotice(opts.notice);
-      qc.clear();
-      await Promise.all([wipeUserData(), persister.removeClient()]);
+    (opts) => {
+      // Nhiều truy vấn cùng nhận SESSION_EXPIRED → chỉ xoá một lần, các lần sau dùng chung lời hứa
+      if (signingOut.current) return signingOut.current;
+      signingOut.current = (async () => {
+        if (opts?.callServer && tokenRef.current) await api.logout().catch(() => {});
+        tokenRef.current = null;
+        setState(EMPTY);
+        if (opts?.notice) setNotice(opts.notice);
+        qc.clear();
+        await Promise.all([wipeUserData(), persister.removeClient()]);
+      })().finally(() => {
+        signingOut.current = null;
+      });
+      return signingOut.current;
     },
     [qc],
   );

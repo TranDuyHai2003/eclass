@@ -1,6 +1,10 @@
 /** Lưu trên máy: token vào Keychain/Keystore (SecureStore), phần còn lại AsyncStorage. Đăng xuất xoá sạch (PLAN mục 9). */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
+
+/** Trên web (chỉ để xem thử giao diện) không có Keychain → dùng AsyncStorage */
+const secure = Platform.OS !== "web";
 
 const TOKEN_KEY = "tdp.token";
 export const KEYS = {
@@ -15,12 +19,17 @@ export const KEYS = {
 
 export async function getToken(): Promise<string | null> {
   try {
-    return await SecureStore.getItemAsync(TOKEN_KEY);
+    return secure ? await SecureStore.getItemAsync(TOKEN_KEY) : await AsyncStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 export async function setToken(token: string | null) {
+  if (!secure) {
+    if (token) await AsyncStorage.setItem(TOKEN_KEY, token);
+    else await AsyncStorage.removeItem(TOKEN_KEY);
+    return;
+  }
   if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
   else await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
 }

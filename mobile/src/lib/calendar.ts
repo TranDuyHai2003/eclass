@@ -39,6 +39,15 @@ export function buildCells(data: Pick<AttendanceMonth, "month" | "days" | "sched
 const RANK: Record<AttendanceStatus, number> = { PRESENT: 0, LATE: 1, ABSENT_EXCUSED: 2, ABSENT_UNEXCUSED: 3 };
 
 /** Ô trống đầu tháng để ngày 1 rơi đúng cột thứ (cột đầu = Thứ 2) */
+/** Chia ô thành các hàng 7 ô (Thứ 2 → Chủ nhật), ô trống = null; hàng cuối cũng đủ 7 để các cột thẳng nhau */
+export function weekRows(cells: DayCell[], month: string): (DayCell | null)[][] {
+  const padded: (DayCell | null)[] = [...Array.from({ length: leadingBlanks(month) }, () => null), ...cells];
+  while (padded.length % 7) padded.push(null);
+  const rows: (DayCell | null)[][] = [];
+  for (let i = 0; i < padded.length; i += 7) rows.push(padded.slice(i, i + 7));
+  return rows;
+}
+
 export function leadingBlanks(month: string): number {
   return weekdayOf(`${month}-01`) - 1;
 }

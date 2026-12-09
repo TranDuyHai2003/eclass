@@ -1,3 +1,4 @@
+import { AppState, type AppStateStatus } from "react-native";
 /** Cấu hình app đọc từ web (`GET /config`): SĐT thầy, Zalo, bảo trì, phiên bản (PLAN mục 8.5). Lưu bản gần nhất để dùng khi mất mạng. */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Config } from "@/shared/parent-api";
@@ -38,6 +39,13 @@ export function ConfigProvider({ children, initial }: { children: React.ReactNod
   }, []);
   useEffect(() => {
     if (initial) return;
+    let last = Date.now();
+    const sub = AppState.addEventListener("change", (s: AppStateStatus) => {
+      if (s === "active" && Date.now() - last > 5 * 60_000) {
+        last = Date.now();
+        refresh();
+      }
+    });
     readJson<Config>(KEYS.config).then((c) => {
       if (c) {
         setConfig(c);
@@ -45,6 +53,7 @@ export function ConfigProvider({ children, initial }: { children: React.ReactNod
       }
       refresh();
     });
+    return () => sub.remove();
   }, [initial, refresh]);
   const value = useMemo(() => ({ config, loaded, refresh }), [config, loaded, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

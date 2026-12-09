@@ -49,7 +49,8 @@ export async function handle(req: Request, opts: HandleOptions, fn: (ctx: ApiReq
       throw new ParentError("UPDATE_REQUIRED", "Bạn cần cập nhật app lên bản mới để tiếp tục.");
     }
     if (config.maintenance && !opts.ignoreMaintenance) throw new ParentError("MAINTENANCE", config.maintenanceMessage || "App đang được nâng cấp, hãy quay lại sau.");
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "local";
+    // Heroku router nối IP thật vào CUỐI danh sách; phần đầu do client tự gửi được → lấy phần cuối
+    const ip = (req.headers.get("x-forwarded-for") || "").split(",").pop()!.trim() || "local";
     let session = NO_SESSION;
     if (opts.auth !== false) {
       session = await authenticate(req.headers.get("authorization"), appVersion, now);

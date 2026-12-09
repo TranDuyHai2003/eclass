@@ -16,6 +16,7 @@ export default function DeleteAccount() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (busy) return;
     if (!password) return setErr("Hãy nhập mật khẩu để xác nhận.");
     if (!agree) return setErr("Hãy đánh dấu ô 'Tôi hiểu' trước khi xoá.");
     setErr(null);

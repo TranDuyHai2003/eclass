@@ -54,6 +54,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       setSlip(r.slip);
       router.refresh();
     });
+  const [blockedSlips, setBlockedSlips] = useState<SlipData[] | null>(null);
   const printAll = () =>
     run("print-all", async () => {
       if (!cls) return;
@@ -61,7 +62,11 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       const r = await createClassLinkCodesAction(cls.id);
       if (!r.success) return void toast.error(r.error);
       if (r.slips.length === 0) return void toast.error("Lớp chưa có học sinh đã duyệt.");
-      if (!openPrintWindow(r.slips, p.contactPhone)) toast.error("Trình duyệt chặn cửa sổ in — hãy cho phép mở cửa sổ mới rồi bấm lại.");
+      if (openPrintWindow(r.slips, p.contactPhone)) setBlockedSlips(null);
+      else {
+        setBlockedSlips(r.slips); // mã mới đã thay mã cũ — không được để mất
+        toast.error("Trình duyệt chặn cửa sổ in — hãy cho phép mở cửa sổ mới rồi bấm \"In lại phiếu vừa tạo\".");
+      }
       router.refresh();
     });
   const doUnlink = (s: StudentRow, pr: ParentRow) =>
@@ -178,7 +183,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       )}
 
       {slip && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setSlip(null)} role="dialog" aria-modal="true" aria-label="Phiếu mã cho phụ huynh">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Phiếu mã cho phụ huynh">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()} data-testid="slip-dialog">
             <div className="text-xs font-black tracking-[0.15em] text-blue-700 uppercase">Phiếu theo dõi việc học</div>
             <div className="text-lg font-black text-slate-800">
@@ -209,7 +214,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       )}
 
       {temp && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" onClick={() => setTemp(null)} role="dialog" aria-modal="true" aria-label="Mật khẩu tạm">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Mật khẩu tạm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()} data-testid="temp-dialog">
             <div className="text-lg font-black text-slate-800">Mật khẩu tạm cho {temp.name}</div>
             <div className="inline-block rounded-lg bg-amber-200 px-3 py-1 font-mono text-2xl font-black tracking-[0.15em]" data-testid="temp-password">

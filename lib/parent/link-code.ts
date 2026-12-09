@@ -32,6 +32,8 @@ export async function createLinkCode(studentId: string, createdById: string, now
   const code = generateLinkCode();
   const expiresAt = new Date(now.getTime() + LINK_CODE_TTL_DAYS * 86_400_000);
   await prisma.$transaction([
+    // Dọn mã chưa dùng đã hết hạn / bị thu hồi quá 30 ngày của học sinh này (không có cron riêng)
+    prisma.parentLinkCode.deleteMany({ where: { studentId, usedAt: null, OR: [{ expiresAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } }, { revokedAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } }] } }),
     prisma.parentLinkCode.updateMany({ where: { studentId, usedAt: null, revokedAt: null }, data: { revokedAt: now } }),
     prisma.parentLinkCode.create({ data: { studentId, codeHash: hashLinkCode(code), createdById, expiresAt } }),
   ]);

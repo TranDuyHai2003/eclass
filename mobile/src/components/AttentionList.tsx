@@ -16,7 +16,7 @@ const ICON: Record<AttentionItem["type"], IconName> = {
 export function refHref(ref: { kind: "test" | "homework" | "attendance"; id: string }): string {
   if (ref.kind === "test") return `/test/${encodeURIComponent(ref.id)}`;
   if (ref.kind === "homework") return `/homework/${encodeURIComponent(ref.id)}`;
-  return `/attendance?day=${encodeURIComponent(ref.id)}`;
+  return `/attendance?day=${encodeURIComponent(ref.id)}&t=${Date.now()}`; // t: bấm lại cùng ngày vẫn mở
 }
 
 export function AttentionList({ items }: { items: AttentionItem[] }) {

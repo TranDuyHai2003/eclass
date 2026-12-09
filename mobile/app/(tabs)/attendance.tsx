@@ -7,7 +7,8 @@ import { ChildHeader } from "@/components/ChildHeader";
 import { ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/components/DataState";
 import { useAttendance } from "@/api/queries";
 import { useAuth } from "@/state/auth";
-import { attendedText, buildCells, explainDay, leadingBlanks, type DayCell } from "@/lib/calendar";
+import { useFontScale } from "@/state/prefs";
+import { attendedText, buildCells, explainDay, weekRows, type DayCell } from "@/lib/calendar";
 import { fmtNextDay, fmtTime, fmtWeekdays } from "@/lib/format";
 import { groupSchedule } from "@/lib/schedule";
 import { WEEKDAY_SHORT, addMonths, formatMonth, formatWeekdayDM, vnMonth, type Weekday } from "@/shared/vn-date";
@@ -15,7 +16,7 @@ import { WEEKDAY_SHORT, addMonths, formatMonth, formatWeekdayDM, vnMonth, type W
 export default function Attendance() {
   const auth = useAuth();
   const childId = auth.child?.id ?? null;
-  const params = useLocalSearchParams<{ day?: string }>();
+  const params = useLocalSearchParams<{ day?: string; t?: string }>();
   const [month, setMonth] = useState<string | null>(null);
   const q = useAttendance(childId, month);
   useChildNotFound(childId, q.error);
@@ -23,18 +24,23 @@ export default function Attendance() {
   const [openDay, setOpenDay] = useState<string | null>(null);
   // Mở từ "Cần chú ý" với ?day= → chọn đúng tháng và mở bảng ngày (một lần cho mỗi giá trị)
   const [appliedDay, setAppliedDay] = useState<string | undefined>();
-  if (params.day && params.day !== appliedDay) {
-    setAppliedDay(params.day);
-    setMonth(params.day.slice(0, 7));
-    setOpenDay(params.day);
+  const day = params.day;
+  const dayKey = day ? `${day}|${params.t ?? ""}` : undefined;
+  if (day && dayKey && dayKey !== appliedDay) {
+    setAppliedDay(dayKey);
+    setMonth(day.slice(0, 7));
+    setOpenDay(day);
   }
 
   const cells = useMemo(() => (d ? buildCells(d) : []), [d]);
   const cell = cells.find((c) => c.day === openDay) ?? null;
   const currentMonth = d ? d.today.slice(0, 7) : vnMonth();
-  const shown = d?.month ?? month ?? currentMonth;
+  const shown = month ?? d?.month ?? currentMonth;
+  const loadingMonth = q.isPlaceholderData || (!!d && d.month !== shown);
+  const weeks = useMemo(() => (d ? weekRows(cells, d.month) : []), [cells, d]);
   const canNext = shown < currentMonth;
   const online = auth.child?.studentType === "ONLINE";
+  const wide = useFontScale() > 1;
 
   return (
     <Screen refreshing={q.isFetching && !!d} onRefresh={() => q.refetch()} top={<StaleBanner q={q} />} testID="attendance">
@@ -83,9 +89,9 @@ export default function Attendance() {
                       const u = STATUS_UI[s];
                       const n = s === "PRESENT" ? d.counts.present : s === "LATE" ? d.counts.late : s === "ABSENT_EXCUSED" ? d.counts.excused : d.counts.unexcused;
                       return (
-                        <View key={s} style={[st.count, { backgroundColor: u.bg }]} accessibilityLabel={`${u.label}: ${n}`}>
+                        <View key={s} style={[st.count, { backgroundColor: u.bg, flexBasis: wide ? "46%" : "22%" }]} accessibilityLabel={`${u.label}: ${n}`}>
                           <Icon name={u.icon} size={20} color={u.fg} />
-                          <T v="tiny" bold color={u.fg} numberOfLines={1}>
+                          <T v="tiny" bold color={u.fg} numberOfLines={2} center>
                             {u.short}
                           </T>
                           <T v="title" color={u.fg}>
@@ -125,17 +131,18 @@ export default function Attendance() {
           {!online ? (
             <Card>
               <SectionTitle title="Lịch tháng" />
-              <View style={st.grid} testID="calendar">
-                {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
-                  <T key={w} v="tiny" bold center style={st.cellHead}>
-                    {WEEKDAY_SHORT[w]}
-                  </T>
-                ))}
-                {Array.from({ length: leadingBlanks(shown) }).map((_, i) => (
-                  <View key={`b${i}`} style={st.cell} />
-                ))}
-                {cells.map((c) => (
-                  <CalendarCell key={c.day} cell={c} onPress={() => setOpenDay(c.day)} />
+              <View style={[st.grid, loadingMonth && { opacity: 0.5 }]} testID="calendar">
+                <View style={st.week}>
+                  {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
+                    <T key={w} v="tiny" bold center style={st.cellHead}>
+                      {WEEKDAY_SHORT[w]}
+                    </T>
+                  ))}
+                </View>
+                {weeks.map((week, wi) => (
+                  <View key={wi} style={st.week}>
+                    {week.map((c, i) => (c ? <CalendarCell key={c.day} cell={c} onPress={() => setOpenDay(c.day)} /> : <View key={`b${wi}-${i}`} style={st.cell} />))}
+                  </View>
                 ))}
               </View>
               <T v="small">
@@ -220,10 +227,11 @@ function DayDetail({ cell, onClose }: { cell: DayCell; onClose: () => void }) {
 const st = StyleSheet.create({
   monthRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   counts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  count: { flexGrow: 1, flexBasis: "22%", alignItems: "center", gap: 2, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md },
+  count: { flexGrow: 1, alignItems: "center", gap: 2, paddingVertical: 10, paddingHorizontal: 4, borderRadius: radius.md },
   dayLine: { flexDirection: "row", alignItems: "center", gap: 10 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  cellHead: { width: "13.2%", color: colors.muted },
-  cell: { width: "13.2%", aspectRatio: 0.9, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center", gap: 2, minHeight: 48 },
+  grid: { gap: 4 },
+  week: { flexDirection: "row", gap: 4 },
+  cellHead: { flex: 1, color: colors.muted },
+  cell: { flex: 1, aspectRatio: 0.9, borderRadius: 10, borderWidth: 1.5, borderColor: colors.line, alignItems: "center", justifyContent: "center", gap: 2, minHeight: 48 },
   dotFuture: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
 });

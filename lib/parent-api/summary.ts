@@ -4,7 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { STATUS_LABEL_PARENT } from "@/lib/attendance/shared";
-import { formatWeekdayDM, vnDay, vnMonth, formatDM } from "@/shared/vn-date";
+import { addDays, formatVnTime, formatWeekdayDM, vnDay, vnMonth, formatDM } from "@/shared/vn-date";
 import type { ActivityItem, AttentionItem, GradeItem, HomeworkItem, Summary } from "@/shared/parent-api";
 import { childAttendanceMonth, childLastAttendance, childSchedule, countStatuses } from "./attendance";
 import type { ChildCtx } from "./children";
@@ -18,18 +18,29 @@ export const ACTIVITY_PAGE = 30;
 /** 8.5 → "8,5" (người Việt viết dấu phẩy) */
 export const fmtScore = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
+/** "Hạn nộp hôm nay, 21:00" / "Hạn nộp ngày mai (T5 10/12)" / "Hạn nộp Thứ Bảy, 12/12" */
+function dueSoonDetail(dueAt: string, now: Date): string {
+  const d = new Date(dueAt);
+  const day = vnDay(d);
+  const today = vnDay(now);
+  const hhmm = formatVnTime(d);
+  if (day === today) return `Hạn nộp hôm nay, ${hhmm}`;
+  if (day === addDays(today, 1)) return `Hạn nộp ngày mai, ${hhmm}`;
+  return `Hạn nộp ${formatWeekdayDM(day)}, ${hhmm}`;
+}
+
 function attention(grades: GradeItem[], homework: HomeworkItem[], attendance: { day: string; status: string; note: string | null }[], today: string, now: Date): AttentionItem[] {
   const red: AttentionItem[] = [];
   const amber: AttentionItem[] = [];
   for (const g of grades) {
     if (g.state === "overdue") red.push({ level: "red", type: "overdue_test", title: `Chưa làm: ${g.title}`, detail: `Đã quá hạn từ ${formatDM(vnDay(new Date(g.dueAt!)))}`, ref: { kind: "test", id: g.testId } });
     else if (g.state === "not_done" && g.dueAt && new Date(g.dueAt).getTime() - now.getTime() < DUE_SOON_MS)
-      amber.push({ level: "amber", type: "due_soon_test", title: `Sắp hết hạn: ${g.title}`, detail: `Hạn nộp ${formatWeekdayDM(vnDay(new Date(g.dueAt)))}`, ref: { kind: "test", id: g.testId } });
+      amber.push({ level: "amber", type: "due_soon_test", title: `Sắp hết hạn: ${g.title}`, detail: dueSoonDetail(g.dueAt, now), ref: { kind: "test", id: g.testId } });
   }
   for (const h of homework) {
     if (h.state === "overdue") red.push({ level: "red", type: "overdue_homework", title: `Chưa nộp bài tập: ${h.title}`, detail: `Đã quá hạn từ ${formatDM(vnDay(new Date(h.dueAt!)))}`, ref: { kind: "homework", id: h.lessonId } });
     else if (h.state === "not_submitted" && h.dueAt && new Date(h.dueAt).getTime() - now.getTime() < DUE_SOON_MS)
-      amber.push({ level: "amber", type: "due_soon_homework", title: `Sắp hết hạn nộp: ${h.title}`, detail: `Hạn nộp ${formatWeekdayDM(vnDay(new Date(h.dueAt)))}`, ref: { kind: "homework", id: h.lessonId } });
+      amber.push({ level: "amber", type: "due_soon_homework", title: `Sắp hết hạn nộp: ${h.title}`, detail: dueSoonDetail(h.dueAt, now), ref: { kind: "homework", id: h.lessonId } });
   }
   for (const a of attendance) {
     if (a.status === "ABSENT_UNEXCUSED") red.push({ level: "red", type: "absent", title: `Nghỉ không phép · ${formatWeekdayDM(a.day)}`, detail: a.note ? `Thầy ghi: ${a.note}` : null, ref: { kind: "attendance", id: a.day } });
@@ -39,12 +50,29 @@ function attention(grades: GradeItem[], homework: HomeworkItem[], attendance: { 
 }
 
 /** Dòng hoạt động 30 ngày (PLAN L2: mốc "đã nộp lúc", không có mốc chấm) */
+/** Con trỏ phân trang `before`: "ISO" (bản cũ) hoặc "ISO|kind:id" — nhiều mục cùng mốc (cả lớp chung hạn nộp) không bị bỏ sót */
+export interface Cursor {
+  at: string;
+  key: string | null;
+}
+export function parseCursor(before: string | null | undefined): Cursor | undefined {
+  if (!before) return undefined;
+  const [at, key] = before.split("|");
+  if (Number.isNaN(new Date(at).getTime())) return undefined;
+  return { at: new Date(at).toISOString(), key: key || null };
+}
+const keyOf = (i: ActivityItem) => (i.ref ? `${i.ref.kind}:${i.ref.id}` : "");
+/** Mới nhất trước; cùng mốc thì theo khoá giảm dần (ổn định giữa các trang) */
+export const byNewest = (a: ActivityItem, b: ActivityItem) => b.at.localeCompare(a.at) || keyOf(b).localeCompare(keyOf(a));
+export const afterCursor = (i: ActivityItem, c?: Cursor) => !c || i.at < c.at || (i.at === c.at && c.key !== null && keyOf(i) < c.key);
+export const cursorOf = (i: ActivityItem) => `${i.at}|${keyOf(i)}`;
+
 export function buildActivity(
   grades: GradeItem[],
   homework: HomeworkItem[],
   attendance: { day: string; status: string; note: string | null; markedAt: string }[],
   now: Date,
-  before?: string,
+  before?: Cursor,
   limit: number = ACTIVITY_PAGE,
 ): { items: ActivityItem[]; nextBefore: string | null } {
   const since = now.getTime() - ACTIVITY_WINDOW_MS;
@@ -63,15 +91,13 @@ export function buildActivity(
     if (h.submittedAt) out.push({ at: h.submittedAt, type: "homework_submitted", title: `Đã nộp bài tập: ${h.title}`, detail: `${h.attachmentCount} ảnh${h.onTime === false ? " · nộp trễ" : ""}`, ref: { kind: "homework", id: h.lessonId } });
     if (h.state === "overdue") out.push({ at: h.dueAt!, type: "overdue", title: `Quá hạn chưa nộp: ${h.title}`, detail: h.courseTitle, ref: { kind: "homework", id: h.lessonId } });
   }
-  const filtered = out
-    .filter((i) => new Date(i.at).getTime() >= since && new Date(i.at).getTime() <= now.getTime() && (!before || i.at < before))
-    .sort((a, b) => b.at.localeCompare(a.at));
+  const filtered = out.filter((i) => new Date(i.at).getTime() >= since && new Date(i.at).getTime() <= now.getTime() && afterCursor(i, before)).sort(byNewest);
   const page = filtered.slice(0, limit);
-  return { items: page, nextBefore: filtered.length > limit ? page[page.length - 1].at : null };
+  return { items: page, nextBefore: filtered.length > limit ? cursorOf(page[page.length - 1]) : null };
 }
 
 /** Hoạt động gần đây (30 ngày, phân trang bằng `before`). Kết quả BTVN thầy chấm lấy mốc updatedAt của bài nộp (gần đúng). */
-export async function childActivity(child: ChildCtx, now: Date, before?: string) {
+export async function childActivity(child: ChildCtx, now: Date, before?: Cursor) {
   const [grades, homework, att, subs] = await Promise.all([
     childGrades(child.id, now),
     childHomework(child.id, now),
@@ -82,13 +108,14 @@ export async function childActivity(child: ChildCtx, now: Date, before?: string)
   const all = buildActivity(grades.items, homework.items, att, now, before, Number.MAX_SAFE_INTEGER).items;
   for (const h of homework.items) {
     const at = gradedAt.get(h.lessonId);
-    if (at && (h.state === "passed" || h.state === "failed") && new Date(at).getTime() >= now.getTime() - ACTIVITY_WINDOW_MS && (!before || at < before)) {
-      all.push({ at, type: "homework_result", title: `Thầy chấm bài tập: ${h.title} — ${h.state === "passed" ? "Đạt" : "Chưa đạt"}`, detail: h.feedback, ref: { kind: "homework", id: h.lessonId } });
+    if (at && (h.state === "passed" || h.state === "failed") && new Date(at).getTime() >= now.getTime() - ACTIVITY_WINDOW_MS) {
+      const item: ActivityItem = { at, type: "homework_result", title: `Thầy chấm bài tập: ${h.title} — ${h.state === "passed" ? "Đạt" : "Chưa đạt"}`, detail: h.feedback, ref: { kind: "homework", id: h.lessonId } };
+      if (afterCursor(item, before)) all.push(item);
     }
   }
-  all.sort((a, b) => b.at.localeCompare(a.at));
+  all.sort(byNewest);
   const page = all.slice(0, ACTIVITY_PAGE);
-  return { items: page, nextBefore: all.length > ACTIVITY_PAGE ? page[page.length - 1].at : null };
+  return { items: page, nextBefore: all.length > ACTIVITY_PAGE ? cursorOf(page[page.length - 1]) : null };
 }
 
 async function recentAttendance(childId: string, now: Date) {
@@ -101,16 +128,18 @@ async function recentAttendance(childId: string, now: Date) {
 export async function childSummary(child: ChildCtx, now: Date, notice: string | null): Promise<Omit<Summary, "serverTime">> {
   const today = vnDay(now);
   const month = vnMonth(now);
-  const [schedule, grades, homework, monthDays, last] = await Promise.all([
+  const prevMonth = vnMonth(now.getTime() - 31 * 86_400_000);
+  const [schedule, grades, homework, monthDays, last, prevDays] = await Promise.all([
     childSchedule(child.classId, now, notice),
     childGrades(child.id, now),
     childHomework(child.id, now),
     child.studentType === "OFFLINE" ? childAttendanceMonth(child.id, month) : Promise.resolve([]),
     child.studentType === "OFFLINE" ? childLastAttendance(child.id) : Promise.resolve(null),
+    child.studentType === "OFFLINE" && prevMonth !== month ? childAttendanceMonth(child.id, prevMonth) : Promise.resolve([]),
   ]);
   const { counts, rate } = countStatuses(monthDays);
   const recent = (xs: GradeItem[]) => xs.filter((g) => g.state === "graded" || g.state === "pending").sort((a, b) => (b.latestSubmittedAt ?? "").localeCompare(a.latestSubmittedAt ?? "")).slice(0, 3);
-  const activity = buildActivity(grades.items, homework.items, monthDays, now).items.slice(0, 5);
+  const activity = buildActivity(grades.items, homework.items, [...monthDays, ...prevDays], now).items.slice(0, 5);
   const { id, name, firstName, className, studentType, avatarUrl, relation } = child;
   return {
     child: { id, name, firstName, className, studentType, avatarUrl, relation },
@@ -125,7 +154,10 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
       notSubmittedCount: homework.notSubmittedCount,
       overdueCount: homework.items.filter((h) => h.state === "overdue").length,
       pendingCount: homework.pendingCount,
-      latest: homework.items.filter((h) => h.state !== "not_submitted" && h.state !== "overdue").slice(0, 3),
+      latest: homework.items
+        .filter((h) => h.state !== "not_submitted" && h.state !== "overdue")
+        .sort((a, b) => (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""))
+        .slice(0, 3),
     },
     attention: attention(grades.items, homework.items, monthDays, today, now),
     activity,
