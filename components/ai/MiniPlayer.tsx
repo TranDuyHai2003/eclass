@@ -9,13 +9,13 @@ import { fmtSec, isMiniPlayerPage, PLAY_VIDEO_EVENT, watchHref, type VideoCardDa
 type Loaded = { key: string; url: string; lessonTitle: string };
 
 /**
- * Mini-Player (PLAN mục 6.1): hộp nhỏ góc trái dưới ở trang làm đề / màn kết quả, mở khi học sinh bấm thẻ video
- * trong ô Hỏi AI. Cùng bài + cùng video → chỉ tua; khác → tải link video (qua /api/ai/video, kiểm quyền) rồi phát.
- * Rộng 400 px → player 400×225: YouTube không phát khi iframe dưới 200×200 px. Điện thoại (< 640 px) không dùng
- * Mini-Player (AskAiPanel chuyển sang trang bài học).
+ * Mini-Player (PLAN mục 6.1): phát đoạn video ngay trong trang làm đề / màn kết quả khi học sinh bấm thẻ video trong
+ * ô Hỏi AI. Máy tính: hộp 400 px góc trái dưới. Điện thoại: thanh ngang sát mép trên (rộng hết màn → player ≥ 200 px
+ * cao, mức tối thiểu YouTube chịu phát). Cùng bài + cùng video → chỉ tua; khác → lấy link qua /api/ai/video (kiểm quyền).
+ * Được tải lười từ AskAiFab khi có thẻ đầu tiên (`initial`); các thẻ sau tự nghe sự kiện.
  */
-export function MiniPlayer() {
-  const [card, setCard] = useState<VideoCardData | null>(null);
+export function MiniPlayer({ initial }: { initial: VideoCardData }) {
+  const [card, setCard] = useState<VideoCardData | null>(initial);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const playerRef = useRef<VideoPlayerHandle>(null);
@@ -36,7 +36,8 @@ export function MiniPlayer() {
       const v = (e as CustomEvent<VideoCardData>).detail;
       if (!v) return;
       setError(null);
-      setCard(v);
+      // Bản sao mới: bấm lại đúng thẻ đang phát (cùng object) vẫn chạy lại effect bên dưới để tua về đầu đoạn
+      setCard({ ...v });
     };
     window.addEventListener(PLAY_VIDEO_EVENT, onPlay);
     return () => window.removeEventListener(PLAY_VIDEO_EVENT, onPlay);
@@ -60,7 +61,6 @@ export function MiniPlayer() {
         if (cancelled) return;
         if (!r.ok || !data.url) {
           setError(data.error || "Không mở được video.");
-          setLoaded(null);
           return;
         }
         setLoaded({ key, url: data.url, lessonTitle: data.lessonTitle || card.lessonTitle });
@@ -87,7 +87,9 @@ export function MiniPlayer() {
   return (
     <div
       data-testid="mini-player"
-      className="fixed z-[65] left-4 bottom-4 w-[400px] max-w-[calc(100vw-2rem)] rounded-2xl bg-slate-900 text-white shadow-2xl shadow-black/40 border border-slate-700 overflow-hidden"
+      role="region"
+      aria-label="Video thầy giảng"
+      className="fixed z-[65] inset-x-0 top-0 pt-[env(safe-area-inset-top)] rounded-b-2xl sm:pt-0 sm:inset-x-auto sm:top-auto sm:left-4 sm:bottom-4 sm:w-[400px] sm:rounded-2xl bg-slate-900 text-white shadow-2xl shadow-black/40 border border-slate-700 overflow-hidden"
     >
       <div className="flex items-center gap-2 px-3 py-2">
         <div className="min-w-0 flex-1">
@@ -98,17 +100,22 @@ export function MiniPlayer() {
             {card.title} · phút {fmtSec(card.startSec)}
           </div>
         </div>
-        <button type="button" onClick={openBig} aria-label="Mở trang bài học" title="Mở trang bài học (phát tiếp từ chỗ đang xem)" data-testid="mini-player-max" className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
+        <button type="button" onClick={openBig} aria-label="Mở trang bài học" title="Mở trang bài học (phát tiếp từ chỗ đang xem)" data-testid="mini-player-max" className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-white/10 shrink-0">
           <Maximize2 className="w-4 h-4" />
         </button>
-        <button type="button" onClick={close} aria-label="Đóng video" data-testid="mini-player-close" className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
+        <button type="button" onClick={close} aria-label="Đóng video" data-testid="mini-player-close" className="h-9 w-9 flex items-center justify-center rounded-lg hover:bg-white/10 shrink-0">
           <X className="w-4 h-4" />
         </button>
       </div>
       {error ? (
-        <div className="px-3 pb-3 text-xs font-semibold text-amber-300">{error}</div>
+        <div className="px-3 pb-3 text-xs font-semibold text-amber-300" role="alert">
+          {error}
+        </div>
       ) : loaded ? (
-        <VideoPlayer ref={playerRef} src={loaded.url} title={card.title} startSec={card.startSec} />
+        // Màn rất hẹp (< 356 px): giữ player cao tối thiểu 202 px, dưới 200 px YouTube không phát
+        <div className="[&_[data-testid=youtube-player]]:min-h-[202px] [&_[data-testid=youtube-player]]:rounded-none">
+          <VideoPlayer ref={playerRef} src={loaded.url} title={card.title} startSec={card.startSec} />
+        </div>
       ) : (
         <div className="aspect-video w-full bg-slate-800 animate-pulse" />
       )}

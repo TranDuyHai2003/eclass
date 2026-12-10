@@ -3,7 +3,8 @@ import { unstable_rethrow } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
 /** Cấu hình Trợ lý AI admin sửa ở /admin/settings: một dòng GameConfig khoá "aiAssistant" (mẫu app phụ huynh). */
-export const AI_CONFIG_KEY = "aiAssistant";
+// Test: mỗi tiến trình test dùng một khoá riêng (tests/setup/register.cjs) để các file chạy song song không ghi đè cấu hình của nhau
+export const AI_CONFIG_KEY = process.env.AI_CONFIG_KEY_OVERRIDE || "aiAssistant";
 
 export const aiConfigSchema = z.object({
   /** Tắt → nút Hỏi AI ẩn, API trả 503 (đoạn video / map vẫn dùng được cho nút "Xem thầy giảng") */

@@ -6,6 +6,11 @@ export type AskAiOpenDetail = {
   /** Nhãn hiện trên ô, vd "Câu 7 · Đề Tổng ôn chương Hàm số" */
   label?: string;
   prefill?: string;
+  /**
+   * Ảnh câu hỏi cắt từ đề (màn kết quả có sẵn vùng PDF của câu) — ô hỏi tự đính kèm khi câu chưa nối video,
+   * học sinh chỉ việc bấm Gửi (PLAN mục 5.3). Trả null nếu không cắt được.
+   */
+  getImage?: () => Promise<Blob | null>;
 };
 
 export function openAskAi(detail: AskAiOpenDetail = {}) {
@@ -42,5 +47,8 @@ export function playInMiniPlayer(v: VideoCardData) {
   window.dispatchEvent(new CustomEvent<VideoCardData>(PLAY_VIDEO_EVENT, { detail: v }));
 }
 
-/** Trang đang làm bài: rời trang là mất mạch làm bài → bấm thẻ video mở Mini-Player (màn ≥ 640 px) */
+/** Trang đang làm đề (chưa nộp): mỗi câu đã có nút riêng → ẩn nút nổi để không che phiếu trả lời */
+export const isQuizTakingPage = (pathname: string) => /^\/watch\/[^/]+\/quiz(\/|$)/.test(pathname) || /^\/courses\/[^/]+\/final-test(\/|$)/.test(pathname);
+
+/** Trang đang làm bài / xem kết quả: rời trang là mất mạch làm bài → bấm thẻ video mở Mini-Player ngay trong trang */
 export const isMiniPlayerPage = (pathname: string) => /^\/watch\/[^/]+\/(quiz|results)(\/|$)/.test(pathname) || /^\/courses\/[^/]+\/final-test(\/|$)/.test(pathname);

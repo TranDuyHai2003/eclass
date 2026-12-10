@@ -9,14 +9,14 @@ import { test, describe, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import { ask, AskError, askStatus, recordClick } from "@/lib/ai/ask";
-import { lessonVideoFor, questionMapStatus } from "@/lib/ai/lookup";
+import { inLiveExam, lessonVideoFor, questionMapStatus } from "@/lib/ai/lookup";
 import { aiStats, setAiLogFlag } from "@/lib/ai/stats";
 import { createFakeProvider } from "@/lib/ai/fake";
 import { getAi, setAiProvider } from "@/lib/ai/provider";
 import { configureEmbedQueue, embedPending, readEmbedding } from "@/lib/ai/embed-queue";
 import { invalidateAiConfigCache, writeAiConfig, AI_CONFIG_KEY } from "@/lib/ai/config";
 import { resetIpRate, startOfDayVN } from "@/lib/ai/quota";
-import { findCandidates, visibleCourseIds } from "@/lib/ai/search";
+import { findCandidates, mergeRanked, visibleCourseIds } from "@/lib/ai/search";
 import { ApiError, authenticateApiKey, generateApiKey, upsertLessonTest, type ApiCtx } from "@/lib/lesson-api";
 import { deleteSegments, getTestVideoMap, listSegments, replaceSegments, replaceTestVideoMap, segmentHash } from "@/lib/segment-api";
 import { fmtSec, isMiniPlayerPage, watchHref } from "@/components/ai/ask-ui";
@@ -626,5 +626,214 @@ describe("GĐ 3 — thống kê thầy, cờ gợi ý sai, tắt AI", () => {
     await writeAiConfig({ enabled: true, dailyLimit: 200 }, S.admin.id);
     assert.equal((await ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" })).remaining, 200 - used - 1);
     await writeAiConfig({ enabled: true, dailyLimit: LIMIT }, S.admin.id);
+  });
+});
+
+describe("Đợt hoàn thiện — gợi ý theo đoạn nối sẵn, bài kiểm tra đang làm, thứ tự thẻ, đẩy đoạn trùng lúc, tìm theo chữ", () => {
+  const X = {} as { lesson: string; testId: string; q: string[]; lec: string[]; hw: string[]; stu: U };
+
+  test("chuẩn bị: bài mới có 2 nguồn video, đề 2 câu; câu 1 nối HOMEWORK trước rồi LECTURE (thứ tự gửi ngược)", async () => {
+    await writeAiConfig({ enabled: true, dailyLimit: LIMIT }, S.admin.id);
+    resetIpRate();
+    const ch = await prisma.lesson.findUniqueOrThrow({ where: { id: S.L1 }, select: { chapterId: true } });
+    X.lesson = (await lessonIn(ch.chapterId, "Bài 4: Nguyên hàm", YT, { homeworkVideoUrl: YT_HW })).id;
+    X.stu = await fx.user({ classId: S.clsA.id });
+    const lec = await replaceSegments(S.ctx, X.lesson, {
+      videoSource: "LECTURE",
+      segments: [
+        { startSec: 10, endSec: 200, title: "VD1: Nguyên hàm đổi biến", exampleLatex: "Tìm nguyên hàm $\\int 2x(x^2+1)^5 dx$", tags: ["nguyên hàm", "đổi biến"] },
+        { startSec: 210, endSec: 400, title: "VD2: Nguyên hàm hàm lượng giác", exampleLatex: "Tìm $\\int \\sin 2x dx$", tags: ["nguyên hàm", "lượng giác"] },
+      ],
+    });
+    const hw = await replaceSegments(S.ctx, X.lesson, { videoSource: "HOMEWORK", segments: [{ startSec: 5, endSec: 90, title: "Chữa câu 1: nguyên hàm đổi biến", exampleLatex: "Tìm $\\int x\\sqrt{x^2+3} dx$", tags: ["nguyên hàm"] }] });
+    X.lec = lec.segments.map((s) => s.id);
+    X.hw = hw.segments.map((s) => s.id);
+    await embedPending();
+    await upsertLessonTest(S.ctx, X.lesson, { pdfUrl: "https://cdn.teacherduc.me/de4.pdf", sections: [{ name: "Phần 1", questions: [{ type: "MULTIPLE_CHOICE", correctAnswer: "A" }, { type: "MULTIPLE_CHOICE", correctAnswer: "C" }] }] });
+    const t = await prisma.test.findUniqueOrThrow({ where: { lessonId: X.lesson }, select: { id: true, type: true, sections: { select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } });
+    assert.equal(t.type, "HOMEWORK");
+    X.testId = t.id;
+    X.q = t.sections.flatMap((s) => s.questions.map((q) => q.id));
+    await replaceTestVideoMap(S.ctx, X.lesson, {
+      map: [
+        { question: 1, videoSource: "HOMEWORK", segmentIndex: 0 },
+        { question: 1, segmentIndex: 1 },
+        { question: 1, segmentIndex: 0 },
+      ],
+    });
+  });
+
+  test("thẻ nối sẵn: video bài giảng trước (theo thứ tự đoạn), video chữa BTVN sau — không theo thứ tự thầy gửi", async () => {
+    const r = await ask({ userId: X.stu.id, source: "button", questionId: X.q[0] });
+    assert.equal(r.kind, "map");
+    assert.deepEqual(r.videos.map((v) => v.segmentId), [X.lec[0], X.lec[1], X.hw[0]]);
+    assert.deepEqual(r.videos.map((v) => v.videoSource), ["LECTURE", "LECTURE", "HOMEWORK"]);
+    assert.equal(r.remaining, LIMIT);
+  });
+
+  test("'Gợi ý hướng giải' ở câu đã nối, không gõ gì: AI dùng đề ví dụ của đoạn nối đầu → có gợi ý, trừ 1 lượt, đoạn nối sẵn đứng trước, log không ghi đề ví dụ thành đề học sinh hỏi", async () => {
+    const r = await ask({ userId: X.stu.id, source: "button", questionId: X.q[0], wantGuide: true });
+    assert.equal(r.kind, "ai");
+    assert.ok(r.guide && r.guide.length > 0, "có gợi ý hướng giải");
+    assert.deepEqual(r.videos.slice(0, 3).map((v) => v.segmentId), [X.lec[0], X.lec[1], X.hw[0]]);
+    assert.equal(r.problem, null, "không phải đề đọc từ ảnh");
+    assert.equal(r.remaining, LIMIT - 1);
+    const log = await prisma.aiChatLog.findUniqueOrThrow({ where: { id: r.logId } });
+    assert.equal(log.usedAi, true);
+    assert.equal(log.questionId, X.q[0]);
+    assert.equal(log.inputText, null);
+    // Câu chưa nối + wantGuide mà không gõ / không ảnh → vẫn phải nhập đề, không trừ lượt
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: X.q[1], wantGuide: true }), "INPUT", /Gõ đề bài hoặc gửi ảnh/);
+    assert.equal((await askStatus(X.stu.id)).remaining, LIMIT - 1);
+    // Lịch sử: lượt gợi ý không có đề → giao diện hiện tên đoạn video
+    const h = (await askStatus(X.stu.id)).history.find((x) => x.id === r.logId)!;
+    assert.equal(h.inputText, null);
+    assert.equal(h.videos[0].segmentId, X.lec[0]);
+  });
+
+  test("bài kiểm tra (EXAM) đang làm dở: nút cạnh câu tắt hết, hỏi theo câu → FORBIDDEN (cả đường map 0 đ), không ghi log; thầy không bị chặn; nộp xong → dùng lại bình thường", async () => {
+    await prisma.test.update({ where: { id: X.testId }, data: { type: "EXAM" } });
+    // Chưa bắt đầu làm: màn kết quả / xem trước vẫn thấy nút; trang làm đề (taking) thì tắt ngay
+    assert.deepEqual((await questionMapStatus(X.stu.id, X.testId)).mapped, [X.q[0]]);
+    assert.deepEqual(await questionMapStatus(X.stu.id, X.testId, { taking: true }), { enabled: false, mapped: [] });
+    assert.equal((await questionMapStatus(S.teacher.id, X.testId, { taking: true })).mapped.length, 1, "thầy xem trước đề không bị tắt");
+
+    const attempt = await prisma.studentAttempt.create({ data: { userId: X.stu.id, testId: X.testId } });
+    const before = await prisma.aiChatLog.count({ where: { userId: X.stu.id } });
+    assert.deepEqual(await questionMapStatus(X.stu.id, X.testId), { enabled: false, mapped: [] }, "máy chủ tự kiểm lượt chưa nộp, không tin cờ taking của trang");
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: X.q[0] }), "FORBIDDEN", /nộp bài xong/);
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: X.q[1], text: "Tìm nguyên hàm" }), "FORBIDDEN", /nộp bài xong/);
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: X.q[0], wantGuide: true }), "FORBIDDEN");
+    assert.equal(await prisma.aiChatLog.count({ where: { userId: X.stu.id } }), before, "bị chặn → không ghi log, không trừ lượt");
+    assert.equal((await ask({ userId: S.teacher.id, source: "button", questionId: X.q[0] })).kind, "map");
+    // Bạn khác cùng lớp chưa làm bài → không bị ảnh hưởng
+    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: X.q[0] })).kind, "map");
+
+    await prisma.studentAttempt.update({ where: { id: attempt.id }, data: { completedAt: new Date(), score: 5 } });
+    assert.deepEqual((await questionMapStatus(X.stu.id, X.testId)).mapped, [X.q[0]]);
+    assert.equal((await ask({ userId: X.stu.id, source: "button", questionId: X.q[0] })).kind, "map");
+
+    // Lượt thừa (hai tab mở cùng lúc): lượt chưa nộp nhưng đã có lượt nộp SAU nó → coi như đã nộp (như startTestAttempt)
+    await prisma.studentAttempt.create({ data: { userId: X.stu.id, testId: X.testId, startedAt: new Date(Date.now() - 3600_000) } });
+    assert.equal((await ask({ userId: X.stu.id, source: "button", questionId: X.q[0] })).kind, "map");
+    // Thầy mở lại bài (lượt chưa nộp mới hơn lượt đã nộp) → lại chặn
+    await prisma.studentAttempt.create({ data: { userId: X.stu.id, testId: X.testId, startedAt: new Date(Date.now() + 1000) } });
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: X.q[0] }), "FORBIDDEN");
+  });
+
+  test("trong GIỜ làm bài kiểm tra: ô chat tự do và câu của đề khác cũng bị chặn (không ghi log, không trừ lượt); hết giờ + 10 phút thì thôi; thầy / bạn khác không ảnh hưởng", async () => {
+    // Trạng thái từ test trước: đề X là EXAM, X.stu có lượt chưa nộp vừa bắt đầu ("thầy mở lại")
+    const t = await prisma.test.findUniqueOrThrow({ where: { id: X.testId }, select: { type: true, duration: true } });
+    assert.equal(t.type, "EXAM");
+    assert.equal(await inLiveExam(X.stu.id), true);
+    assert.equal(await inLiveExam(S.sA.id), false);
+    const before = await prisma.aiChatLog.count({ where: { userId: X.stu.id } });
+    const remaining = (await askStatus(X.stu.id)).remaining;
+    await rejects(ask({ userId: X.stu.id, source: "chat", text: "Tìm nguyên hàm đổi biến" }), "FORBIDDEN", /giờ làm bài kiểm tra/);
+    await rejects(ask({ userId: X.stu.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/de.jpg" }), "FORBIDDEN", /giờ làm bài kiểm tra/);
+    // Câu của một đề BTVN khác (đã nối video) cũng là đường lách
+    await rejects(ask({ userId: X.stu.id, source: "button", questionId: S.q[0] }), "FORBIDDEN", /giờ làm bài kiểm tra/);
+    assert.equal(await prisma.aiChatLog.count({ where: { userId: X.stu.id } }), before);
+    assert.equal((await askStatus(X.stu.id)).remaining, remaining);
+    assert.equal((await ask({ userId: S.teacher.id, source: "chat", text: "Tìm nguyên hàm đổi biến" })).kind, "ai");
+    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: X.q[0] })).kind, "map");
+
+    // Hết thời lượng đề + 10 phút mà chưa nộp (bỏ dở): ô chat dùng lại được, riêng câu của đề đó vẫn chờ nộp
+    const late = new Date(Date.now() + (t.duration + 11) * 60_000);
+    assert.equal(await inLiveExam(X.stu.id, late), false);
+    assert.equal(await inLiveExam(X.stu.id, new Date(Date.now() + (t.duration + 5) * 60_000)), true, "còn trong 10 phút ân hạn");
+    await prisma.studentAttempt.updateMany({ where: { userId: X.stu.id, testId: X.testId, completedAt: null }, data: { startedAt: new Date(Date.now() - (t.duration + 11) * 60_000) } });
+    assert.equal(await inLiveExam(X.stu.id), false);
+    assert.equal((await ask({ userId: X.stu.id, source: "chat", text: "Tìm nguyên hàm đổi biến" })).kind, "ai");
+    // (lượt chưa nộp giờ cũ hơn lượt đã nộp → theo quy tắc lượt thừa thì câu của đề này cũng mở lại)
+    assert.equal((await ask({ userId: X.stu.id, source: "button", questionId: X.q[0] })).kind, "map");
+  });
+
+  test("BTVN (HOMEWORK) đang làm dở thì không chặn: vừa làm vừa xem thầy giảng", async () => {
+    await prisma.studentAttempt.create({ data: { userId: X.stu.id, testId: X.testId } });
+    await prisma.test.update({ where: { id: X.testId }, data: { type: "HOMEWORK" } });
+    assert.deepEqual((await questionMapStatus(X.stu.id, X.testId, { taking: true })).mapped, [X.q[0]]);
+    assert.equal((await ask({ userId: X.stu.id, source: "button", questionId: X.q[0] })).kind, "map");
+    assert.equal(await inLiveExam(X.stu.id), false);
+    assert.equal((await ask({ userId: X.stu.id, source: "chat", text: "Tìm nguyên hàm đổi biến" })).kind, "ai");
+    await prisma.studentAttempt.deleteMany({ where: { userId: X.stu.id, testId: X.testId } });
+  });
+
+  test("tdk.py gửi dồn 4 lần PUT cùng bài + nguồn cùng lúc → xếp hàng, không dư đoạn trùng, id đoạn cũ giữ nguyên (map không mất)", async () => {
+    const body = {
+      videoSource: "LECTURE",
+      segments: [
+        { startSec: 10, endSec: 200, title: "VD1: Nguyên hàm đổi biến", exampleLatex: "Tìm nguyên hàm $\\int 2x(x^2+1)^5 dx$", tags: ["nguyên hàm", "đổi biến"] },
+        { startSec: 210, endSec: 400, title: "VD2: Nguyên hàm hàm lượng giác", exampleLatex: "Tìm $\\int \\sin 2x dx$", tags: ["nguyên hàm", "lượng giác"] },
+        { startSec: 410, endSec: 600, title: "VD3: Nguyên hàm từng phần", exampleLatex: "Tìm $\\int x \\ln x dx$", tags: ["nguyên hàm", "từng phần"] },
+      ],
+    };
+    const rs = await Promise.all([1, 2, 3, 4].map(() => replaceSegments(S.ctx, X.lesson, body)));
+    assert.equal(rs.reduce((n, r) => n + r.created, 0), 1, "VD3 chỉ được tạo đúng một lần");
+    const rows = await prisma.videoSegment.findMany({ where: { lessonId: X.lesson, videoSource: "LECTURE" }, orderBy: { position: "asc" }, select: { id: true, position: true, title: true } });
+    assert.deepEqual(rows.map((r) => r.position), [0, 1, 2]);
+    assert.deepEqual(rows.slice(0, 2).map((r) => r.id), X.lec, "đoạn cũ giữ id");
+    assert.equal((await prisma.questionVideoMap.count({ where: { questionId: X.q[0] } })), 3, "map câu 1 còn nguyên");
+    assert.equal(await prisma.videoSegment.count({ where: { lessonId: X.lesson, videoSource: "HOMEWORK" } }), 1, "nguồn kia không đụng");
+  });
+
+  test("tìm theo chữ: gõ không dấu vẫn khớp; đề dài hơn cả đoạn (AI đọc từ ảnh) vẫn ra đúng đoạn; đề 5 000 ký tự không lỗi; không có khoá → rỗng; tìm theo nghĩa chỉ trả đoạn trong khoá, không chương ẩn", async () => {
+    const cid = [S.courseA];
+    const short = await findCandidates({ text: "nguyen ham doi bien", courseIds: cid, limit: 5 });
+    assert.ok(short.some((h) => h.id === X.lec[0]), "gõ không dấu vẫn ra đoạn đổi biến");
+    assert.ok(short.every((h) => h.score > 0.15 && h.score <= 1));
+    const longQ = `Cho hàm số f(x) liên tục trên R thoả mãn nhiều điều kiện phụ rất dài dòng khác nhau, hãy tìm nguyên hàm $\\int 2x(x^2+1)^5 dx$ bằng phương pháp đổi biến số, sau đó so sánh với kết quả khai triển trực tiếp và nhận xét\nNguyên hàm\nnguyên hàm đổi biến`;
+    assert.ok(longQ.length > 150);
+    const long = await findCandidates({ text: longQ, courseIds: cid, limit: 5 });
+    assert.equal(long[0]?.id, X.lec[0], "đề dài hơn cả đoạn vẫn tìm ra đúng đoạn");
+    const huge = await findCandidates({ text: `Tìm nguyên hàm đổi biến ${"x".repeat(5000)}`, courseIds: cid, limit: 5 });
+    assert.ok(huge.some((h) => h.id === X.lec[0]), "đề quá dài vẫn tìm ra (phần đầu đủ nhận dạng), không lỗi");
+    assert.deepEqual(await findCandidates({ text: "nguyên hàm", courseIds: [], limit: 5 }), [], "không có khoá nào → rỗng, không truy vấn");
+    const [v] = await getAi()!.embed(["Tìm nguyên hàm $\\int 2x(x^2+1)^5 dx$ VD1: Nguyên hàm đổi biến"], "query");
+    const filtered = await findCandidates({ vector: v, courseIds: cid, limit: 3 });
+    assert.equal(filtered[0]?.id, X.lec[0], "đoạn gần nghĩa nhất đứng đầu");
+    assert.ok(filtered.every((h) => h.lessonId !== S.LB && h.lessonId !== S.L3), "chỉ đoạn trong khoá A, không chương ẩn");
+    // Người thấy mọi khoá (thầy, học sinh chưa xếp lớp): chương ẩn vẫn bị loại, kể cả khi đoạn trong chương ẩn gần nghĩa nhất
+    const [vHidden] = await getAi()!.embed(["Đơn điệu nâng cao (chương ẩn) Xét tính đơn điệu của hàm số có tham số"], "query");
+    const open = await findCandidates({ vector: vHidden, courseIds: null, limit: 12 });
+    assert.equal(open.length, 12, "quét chính xác: đủ 12 ứng viên dù đoạn gần nhất nằm trong chương ẩn");
+    assert.ok(!open.some((h) => h.id === S.l3seg), "không trả đoạn trong chương ẩn");
+  });
+
+  test("gộp nghĩa + chữ theo thứ hạng: 20 đoạn cùng trùng cụm từ (điểm chữ đều 1,0) không đẩy đoạn gần nghĩa nhất ra khỏi 12 ứng viên", async () => {
+    const cls = await fx.cls();
+    const l = await fx.homeworkLesson({ classIds: [cls.id] });
+    await prisma.lesson.update({ where: { id: l.id }, data: { videoUrl: YT } });
+    const courseId = (await prisma.chapter.findUniqueOrThrow({ where: { id: l.chapterId } })).courseId;
+    const special = "Giải bất phương trình mũ chứa tham số m bằng cách đặt ẩn phụ rồi lập bảng biến thiên";
+    const r = await replaceSegments(S.ctx, l.id, {
+      videoSource: "LECTURE",
+      segments: [
+        ...Array.from({ length: 20 }, (_, i) => ({ startSec: i * 100, endSec: i * 100 + 90, title: "Bất phương trình mũ — ví dụ " + (i + 1), exampleLatex: "Giải bất phương trình mũ, cơ số " + (i + 2) })),
+        // Đoạn đúng dạng nằm cuối video → theo chữ nó xếp sau 20 đoạn kia (điểm bằng nhau, xếp theo giây)
+        { startSec: 5000, endSec: 5300, title: "VD khó", exampleLatex: special },
+      ],
+    });
+    const target = r.segments[20].id;
+    await embedPending();
+    const text = "bất phương trình mũ";
+    const byText = await findCandidates({ text, courseIds: [courseId], limit: 12 });
+    assert.equal(byText.length, 12);
+    assert.ok(!byText.some((h) => h.id === target), "chỉ theo chữ thì đoạn đúng dạng bị 12 đoạn trùng chữ che mất (tiền đề của test)");
+    const [vector] = await getAi()!.embed([special], "query");
+    const both = await findCandidates({ vector, text, courseIds: [courseId], limit: 12 });
+    assert.equal(both.length, 12);
+    assert.equal(both[0].id, target, "đoạn gần nghĩa nhất đứng đầu");
+    assert.ok(both.filter((h) => byText.slice(0, 6).some((t) => t.id === h.id)).length >= 5, "nửa đầu danh sách theo chữ vẫn có mặt");
+    assert.ok(both.every((h) => h.score > 0 && h.score <= 1.0001));
+    assert.equal(new Set(both.map((h) => h.id)).size, 12, "không trùng");
+    // mergeRanked: lấy xen kẽ, bỏ trùng, giữ điểm thô cao nhất
+    const mk = (id: string, score: number) => ({ ...both[0], id, score });
+    assert.deepEqual(
+      mergeRanked([[mk("a", 0.7), mk("b", 0.6), mk("c", 0.5)], [mk("x", 1), mk("a", 0.9), mk("y", 0.8)]], 4).map((h) => [h.id, h.score]),
+      [["a", 0.9], ["x", 1], ["b", 0.6], ["c", 0.5]],
+    );
+    assert.deepEqual(mergeRanked([], 5), []);
+    assert.deepEqual(mergeRanked([[mk("a", 0.7)]], 0), []);
   });
 });

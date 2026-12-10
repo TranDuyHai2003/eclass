@@ -3,6 +3,7 @@ import { normalizeCdnUrl } from "@/lib/cdn-url";
 import { readAiConfig } from "./config";
 import { getAi, type Problem } from "./provider";
 import { aiUsesToday, checkIpRate } from "./quota";
+import { examInProgress, inLiveExam } from "./lookup";
 import { findCandidates, videoCards, visibleCourseIds, type VideoCard } from "./search";
 
 /**
@@ -76,26 +77,45 @@ async function fetchImage(url: string): Promise<{ data: string; mimeType: string
 }
 
 export async function ask(input: AskInput, now = new Date()): Promise<AskResult> {
-  const user = await prisma.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, isApproved: true, classId: true, level: true } });
+  const questionId = input.questionId?.trim() || null;
+  const text = (input.text ?? "").trim().slice(0, MAX_TEXT);
+  // Các truy vấn không phụ thuộc nhau → chạy song song (đường tắt map là lượt nhiều nhất, cần nhanh)
+  const [user, config, liveExam, q] = await Promise.all([
+    prisma.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, isApproved: true, classId: true, level: true } }),
+    readAiConfig(),
+    inLiveExam(input.userId, now),
+    questionId
+      ? prisma.question.findUnique({
+          where: { id: questionId },
+          select: {
+            section: { select: { test: { select: { id: true, type: true, lesson: { select: { chapter: { select: { courseId: true } } } }, course: { select: { id: true } } } } } },
+            videoMaps: { select: { segmentId: true, segment: { select: { position: true, videoSource: true, title: true, exampleLatex: true, summary: true, tags: true, lesson: { select: { title: true } } } } } },
+          },
+        })
+      : null,
+  ]);
   if (!user) throw new AskError("FORBIDDEN", "Chưa đăng nhập.");
   const isTeacher = user.role === "TEACHER" || user.role === "ADMIN";
   if (!user.isApproved && !isTeacher) throw new AskError("FORBIDDEN", "Tài khoản chưa được duyệt.");
-  const config = await readAiConfig();
+  // Đang trong giờ làm một bài kiểm tra → không hỏi gì cả (ô chat tự do, câu của đề khác cũng là đường lách)
+  if (!isTeacher && liveExam) throw new AskError("FORBIDDEN", "Đang trong giờ làm bài kiểm tra — nộp bài xong rồi hỏi nhé.");
   const courseIds = await visibleCourseIds(user);
-  const text = (input.text ?? "").trim().slice(0, MAX_TEXT);
-  const questionId = input.questionId?.trim() || null;
 
-  // Câu trong đề → kiểm câu thuộc khoá được xem, lấy đoạn thầy đã nối
+  // Câu trong đề → kiểm câu thuộc khoá được xem, lấy đoạn thầy đã nối (bài giảng trước, chữa BTVN sau; trong mỗi video theo thứ tự đoạn)
   let mapped: string[] = [];
+  let mappedProblem: Problem | null = null;
   if (questionId) {
-    const q = await prisma.question.findUnique({
-      where: { id: questionId },
-      select: { section: { select: { test: { select: { lesson: { select: { chapter: { select: { courseId: true } } } }, course: { select: { id: true } } } } } }, videoMaps: { select: { segmentId: true, segment: { select: { position: true } } } } },
-    });
     if (!q) throw new AskError("INPUT", "Không tìm thấy câu hỏi.");
-    const courseId = q.section.test.lesson?.chapter.courseId ?? q.section.test.course?.id ?? null;
+    const test = q.section.test;
+    const courseId = test.lesson?.chapter.courseId ?? test.course?.id ?? null;
     if (courseIds !== null && (!courseId || !courseIds.includes(courseId))) throw new AskError("FORBIDDEN", "Câu này không thuộc khoá học của bạn.");
-    mapped = q.videoMaps.sort((a, b) => a.segment.position - b.segment.position).map((m) => m.segmentId);
+    // Đang làm bài kiểm tra (EXAM chưa nộp) → không gợi ý, không chỉ video; nộp bài xong xem ở màn kết quả
+    if (!isTeacher && test.type === "EXAM" && (await examInProgress(user.id, test.id))) throw new AskError("FORBIDDEN", "Đang làm bài kiểm tra — nộp bài xong rồi hỏi nhé.");
+    const maps = [...q.videoMaps].sort((a, b) => (a.segment.videoSource === b.segment.videoSource ? a.segment.position - b.segment.position : a.segment.videoSource === "LECTURE" ? -1 : 1));
+    mapped = maps.map((m) => m.segmentId);
+    const first = maps[0]?.segment;
+    // Học sinh bấm "Gợi ý hướng giải" ở câu đã nối mà không gõ đề → lấy đề ví dụ thầy giảng trong đoạn làm đề bài
+    if (first) mappedProblem = { latex: first.exampleLatex || first.title, topic: first.lesson.title, keywords: first.tags.slice(0, 10) };
   }
 
   // Đường tắt 0 đ: câu đã nối sẵn và không đòi gợi ý
@@ -108,7 +128,8 @@ export async function ask(input: AskInput, now = new Date()): Promise<AskResult>
 
   const ai = getAi();
   if (!config.enabled || !ai) throw new AskError("DISABLED", "Trợ lý AI chưa bật.");
-  if (!text && !input.imageUrl) throw new AskError("INPUT", "Gõ đề bài hoặc gửi ảnh chụp đề.");
+  const fromMapped = !text && !input.imageUrl && !!input.wantGuide && !!mappedProblem;
+  if (!text && !input.imageUrl && !fromMapped) throw new AskError("INPUT", "Gõ đề bài hoặc gửi ảnh chụp đề.");
   const used = await aiUsesToday(user.id, now);
   if (used >= config.dailyLimit) throw new AskError("QUOTA", `Hôm nay bạn đã dùng hết ${config.dailyLimit} lượt hỏi AI. Mai hỏi tiếp nhé!`);
   // Chặn gửi dồn theo IP chỉ với lượt gọi AI (tốn tiền); lượt map / lỗi đầu vào không tính — cả lớp chung Wi-Fi vẫn đủ
@@ -124,6 +145,8 @@ export async function ask(input: AskInput, now = new Date()): Promise<AskResult>
       tokens += r.tokens;
       problem = { latex: r.latex, topic: r.topic, keywords: r.keywords };
       if (!problem.latex) throw new AskError("INPUT", "AI không đọc được đề trong ảnh — chụp rõ hơn hoặc gõ đề giúp mình.");
+    } else if (fromMapped) {
+      problem = mappedProblem!;
     } else {
       problem = { latex: text, topic: "", keywords: [] };
     }
@@ -136,7 +159,7 @@ export async function ask(input: AskInput, now = new Date()): Promise<AskResult>
     const ids = [...new Set([...mapped, ...r.picks.map((p) => p.segmentId)])];
     const whyBy = new Map(r.picks.map((p) => [p.segmentId, p.why]));
     const videos = (await videoCards(ids)).map((v) => ({ ...v, why: whyBy.get(v.segmentId) }));
-    await prisma.aiChatLog.update({ where: { id: log.id }, data: { inputText: problem.latex || text || null, answer: r.guide, segmentIds: ids, tokens, ok: true } });
+    await prisma.aiChatLog.update({ where: { id: log.id }, data: { inputText: fromMapped ? null : problem.latex || text || null, answer: r.guide, segmentIds: ids, tokens, ok: true } });
     return { logId: log.id, kind: "ai", guide: r.guide, videos, problem: input.imageUrl ? problem.latex : null, remaining: Math.max(0, config.dailyLimit - used - 1), limit: config.dailyLimit };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -155,10 +178,12 @@ export async function recordClick(userId: string, logId: string, segmentId: stri
 
 /** Trạng thái cho ô Hỏi AI: bật chưa, còn mấy lượt, 20 lượt gần nhất */
 export async function askStatus(userId: string, now = new Date()) {
-  const config = await readAiConfig();
+  const [config, used, logs] = await Promise.all([
+    readAiConfig(),
+    aiUsesToday(userId, now),
+    prisma.aiChatLog.findMany({ where: { userId, ok: true }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, inputText: true, answer: true, segmentIds: true, usedAi: true, createdAt: true } }),
+  ]);
   const enabled = config.enabled && !!getAi();
-  const used = await aiUsesToday(userId, now);
-  const logs = await prisma.aiChatLog.findMany({ where: { userId, ok: true }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, inputText: true, answer: true, segmentIds: true, usedAi: true, createdAt: true } });
   const cards = await videoCards([...new Set(logs.flatMap((l) => l.segmentIds))]);
   const by = new Map(cards.map((c) => [c.segmentId, c]));
   return {

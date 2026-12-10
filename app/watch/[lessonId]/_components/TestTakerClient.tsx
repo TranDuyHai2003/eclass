@@ -57,7 +57,7 @@ export default function TestTakerClient({
 }) {
   const router = useRouter();
   // Trợ lý AI: câu nào đã nối video / AI bật → nút "Xem thầy giảng" / "Hỏi AI" cạnh câu (PLAN ai-tim-bai mục 6.2)
-  const aiMap = useQuestionMap(test?.id);
+  const aiMap = useQuestionMap(test?.id, true);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<Date | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -813,7 +813,7 @@ export default function TestTakerClient({
                             </div>
                           )}
                         </div>
-                        <AskQuestionButton questionId={q.id} label={`Câu ${qNumber} · ${test?.title || lesson?.title || "Đề"}`} status={aiMap} compact />
+                        <AskQuestionButton questionId={q.id} label={`${test.sections.length > 1 && section.name ? `${section.name} · ` : ""}Câu ${qNumber} · ${test?.title || lesson?.title || "Đề"}`} status={aiMap} compact />
                       </div>
                     );
                   })}

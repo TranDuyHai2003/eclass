@@ -208,7 +208,8 @@ export async function getCourseById(courseId: string) {
       chapters: {
         include: {
           lessons: {
-            include: { attachments: true },
+            // _count.videoSegments: nhãn "N đoạn AI" ở trang quản lý bài (PLAN ai-tim-bai mục 6.4)
+            include: { attachments: true, _count: { select: { videoSegments: true } } },
             orderBy: { position: "asc" },
           },
         },

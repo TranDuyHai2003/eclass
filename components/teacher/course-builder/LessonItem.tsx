@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Draggable } from "@hello-pangea/dnd";
-import { GripVertical, Pencil, Trash2, Film, FileText } from "lucide-react";
+import { GripVertical, Pencil, Trash2, Film, FileText, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
@@ -67,6 +67,13 @@ export function LessonItem({
             </span>
 
             <div className="ml-auto flex shrink-0 items-center gap-x-1 sm:gap-x-2">
+              {/* Bài đã có phân đoạn video cho Trợ lý AI (tdk.py gửi lên) */}
+              {lesson._count?.videoSegments > 0 && (
+                <Badge className="hidden sm:inline-flex text-[10px] bg-indigo-50 text-indigo-700 gap-1" title="Số đoạn video đã đánh dấu cho Trợ lý AI" data-testid="lesson-ai-segments">
+                  <Sparkles className="h-3 w-3" />
+                  {lesson._count.videoSegments} đoạn AI
+                </Badge>
+              )}
               {lesson.isFree && (
                 <Badge variant="secondary" className="text-xs">
                   Học thử

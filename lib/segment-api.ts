@@ -113,6 +113,8 @@ export async function replaceSegments(ctx: ApiCtx, lessonId: string, body: Recor
   }
   let created = 0;
   await prisma.$transaction(async (tx) => {
+    // tdk.py gửi dồn hai lần PUT cho cùng bài + nguồn → xếp hàng (khoá hết khi transaction xong), không để dư đoạn trùng
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`segments:${lessonId}:${videoSource}`}))`;
     const existing = await tx.videoSegment.findMany({ where: { lessonId, videoSource }, select: { id: true, textHash: true } });
     const free = new Map<string, string[]>();
     for (const e of existing) free.set(e.textHash, [...(free.get(e.textHash) ?? []), e.id]);

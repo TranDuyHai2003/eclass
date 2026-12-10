@@ -5,6 +5,8 @@ export type CourseWithRelations = Course & {
   chapters: (Chapter & {
     lessons: (Lesson & {
       attachments: Attachment[];
+      /** Số đoạn video đã đánh dấu cho Trợ lý AI (tdk.py gửi lên) */
+      _count?: { videoSegments: number };
     })[];
   })[];
   attachments: Attachment[];

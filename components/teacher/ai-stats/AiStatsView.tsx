@@ -70,7 +70,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
               {d} ngày
             </Link>
           ))}
-          <span className="font-bold text-slate-600 ml-3">Lớp:</span>
+          <span className="font-bold text-slate-600 sm:ml-3">Lớp:</span>
           <select
             value={stats.classId ?? ""}
             onChange={(e) => router.push(hrefFor(stats.days, e.target.value || null))}
@@ -148,9 +148,10 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
         {stats.recent.length === 0 ? (
           <p className="text-sm text-slate-500">Chưa có lượt hỏi nào trong khoảng này.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="ai-recent">
-              <thead>
+          // Điện thoại: mỗi lượt là một thẻ dọc (bảng 5 cột không đủ chỗ → chữ vỡ từng từ); từ 640 px trở lên mới là bảng
+          <div className="sm:overflow-x-auto">
+            <table className="block sm:table w-full text-sm" data-testid="ai-recent">
+              <thead className="hidden sm:table-header-group">
                 <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 border-b">
                   <th className="py-2 pr-3">Lúc</th>
                   <th className="py-2 pr-3">Học sinh</th>
@@ -159,15 +160,25 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                   <th className="py-2 pr-3 text-right">Đánh dấu</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block sm:table-row-group space-y-2 sm:space-y-0">
                 {stats.recent.map((r) => (
-                  <tr key={r.id} className={cn("border-b border-slate-100 align-top", flags[r.id] && "bg-rose-50/60")} data-testid="ai-log-row">
-                    <td className="py-2 pr-3 whitespace-nowrap text-slate-500">{formatVnDateTime(r.at)}</td>
-                    <td className="py-2 pr-3">
-                      <div className="font-bold text-slate-800">{r.student}</div>
-                      {r.className && <div className="text-[11px] text-slate-500">{r.className}</div>}
+                  <tr
+                    key={r.id}
+                    className={cn(
+                      "block sm:table-row rounded-2xl border border-slate-100 p-3 space-y-1.5 sm:space-y-0 sm:p-0 sm:rounded-none sm:border-0 sm:border-b sm:border-slate-100 align-top",
+                      flags[r.id] && "bg-rose-50/60 border-rose-100",
+                    )}
+                    data-testid="ai-log-row"
+                  >
+                    <td className="block sm:table-cell sm:py-2 sm:pr-3 whitespace-nowrap text-[11px] sm:text-sm text-slate-500">{formatVnDateTime(r.at)}</td>
+                    <td className="block sm:table-cell sm:py-2 sm:pr-3">
+                      <span className="font-bold text-slate-800 sm:block">{r.student}</span>
+                      {r.className && <span className="text-[11px] text-slate-500 sm:block">
+                          <span className="sm:hidden"> · </span>
+                          {r.className}
+                        </span>}
                     </td>
-                    <td className="py-2 pr-3 max-w-[260px]">
+                    <td className="block sm:table-cell sm:py-2 sm:pr-3 sm:max-w-[260px]">
                       {r.question && (
                         <div className="text-[11px] font-bold text-indigo-600">
                           {r.question.label} · {r.question.testTitle}
@@ -175,8 +186,9 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                       )}
                       {r.inputText && <div className="text-slate-700 line-clamp-3 break-words">{r.inputText}</div>}
                       {!r.question && !r.inputText && <span className="text-slate-400">(ảnh)</span>}
+                      {r.question && !r.inputText && r.usedAi && <div className="text-[11px] text-slate-400">xin gợi ý hướng giải</div>}
                     </td>
-                    <td className="py-2 pr-3 max-w-[360px]">
+                    <td className="block sm:table-cell sm:py-2 sm:pr-3 sm:max-w-[360px]">
                       {!r.ok ? (
                         <span className="text-rose-600 font-semibold">Lỗi: {r.error || "?"}</span>
                       ) : (
@@ -194,14 +206,14 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                         </>
                       )}
                     </td>
-                    <td className="py-2 pr-1 text-right whitespace-nowrap">
+                    <td className="block sm:table-cell pt-1 sm:py-2 sm:pr-1 sm:text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => toggleFlag(r.id)}
                         disabled={pending && busyId === r.id}
                         data-testid="ai-flag-btn"
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-black",
+                          "inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 sm:px-2 sm:py-1 text-[11px] font-black",
                           flags[r.id] ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-600 border-slate-200 hover:border-rose-300",
                         )}
                       >

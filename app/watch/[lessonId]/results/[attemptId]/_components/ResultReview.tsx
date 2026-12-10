@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AskQuestionButton, useQuestionMap, type QuestionMapStatus } from "@/components/ai/AskQuestionButton";
+import { renderRegionImage } from "@/lib/pdf-region-image";
 import VideoPlayer from "@/components/player/VideoPlayer";
 import { GradeEssay } from "@/components/teacher/test-builder/GradeEssay";
 import { cn } from "@/lib/utils";
@@ -668,7 +669,8 @@ export function ResultReview({
                         isTeacher={isTeacher}
                         attemptId={attemptId}
                         aiMap={aiMap}
-                        aiLabel={`Câu ${selected.number} · ${title}`}
+                        aiLabel={`${sections.length > 1 && selected.sectionName ? `${selected.sectionName} · ` : ""}Câu ${selected.number} · ${title}`}
+                        aiImage={reviewPdf && questionSegments ? () => renderRegionImage(reviewPdf, questionSegments, layout) : undefined}
                         hasSolutionFile={!!solutionPdfUrl}
                         solutionOpen={
                           !solutionPdfUrl ? showAnswerOnly : solutionSegments ? showSolution : showWholeFile
@@ -1023,6 +1025,7 @@ function QuestionCard({
   onToggleVideo,
   aiMap,
   aiLabel,
+  aiImage,
   children,
 }: {
   item: FlatQuestion;
@@ -1031,6 +1034,8 @@ function QuestionCard({
   /** Trợ lý AI: câu đã nối video / AI bật (null = ẩn nút) */
   aiMap: QuestionMapStatus | null;
   aiLabel: string;
+  /** Ảnh phần đề của câu cắt từ PDF → ô Hỏi AI đính kèm sẵn khi câu chưa nối video (PLAN ai-tim-bai mục 5.3) */
+  aiImage?: () => Promise<Blob | null>;
   /** Có file lời giải → nút "Xem đáp án chi tiết"; không có → nút "Xem đáp án" */
   hasSolutionFile: boolean;
   /** Đã bấm xem → mới hiện đáp án đúng (trước đó chỉ hiện đáp án học sinh đã chọn) */
@@ -1175,7 +1180,7 @@ function QuestionCard({
                 {videoOpen ? "Ẩn video hướng dẫn giải" : "Xem video hướng dẫn giải"}
               </button>
             )}
-            <AskQuestionButton questionId={q.id} label={aiLabel} status={aiMap} />
+            <AskQuestionButton questionId={q.id} label={aiLabel} status={aiMap} getImage={aiImage} />
           </div>
         )}
 

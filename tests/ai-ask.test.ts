@@ -88,7 +88,8 @@ describe("Tìm ứng viên", () => {
     assert.ok(hits.every((h) => h.lessonId === lesson.id));
     assert.deepEqual(await findCandidates({ vector: bagOfWordsVector(q), text: q, courseIds: ["khoa-khac"] }), []);
     assert.deepEqual(await findCandidates({ vector: bagOfWordsVector(q), text: q, courseIds: [] }), []);
-    const all = await findCandidates({ text: "đơn điệu", courseIds: null, limit: 5 });
+    // limit rộng: DB test dùng chung, các file chạy song song cũng có đoạn "đơn điệu" (điểm chữ bằng nhau)
+    const all = await findCandidates({ text: "đơn điệu", courseIds: null, limit: 500 });
     assert.ok(all.some((h) => h.id === segs[0].id), "courseIds null = mọi khoá");
   });
 });
