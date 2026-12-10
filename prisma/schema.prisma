@@ -24,6 +24,8 @@ model User {
   xuEnabled            Boolean               @default(false)
   /// Mã API đăng bài giảng (03/12/2026, docs/ai-reviews/lesson-api/PLAN.md)
   apiKeys              ApiKey[]              @relation("ApiKeyOwner")
+  /// Lượt hỏi Trợ lý AI (12/2026, docs/ai-reviews/ai-tim-bai/PLAN.md)
+  aiChatLogs           AiChatLog[]
   level                Level                 @default(BASIC)
   accounts             Account[]
   comments             Comment[]
@@ -170,6 +172,8 @@ model Lesson {
   chapter             Chapter              @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   progress            Progress[]
   test                Test?
+  /// Phân đoạn video (Trợ lý AI định vị video, 12/2026)
+  videoSegments       VideoSegment[]
 
   @@index([chapterId])
 }
@@ -348,6 +352,8 @@ model Question {
   section            TestSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   studentAnswers     StudentAnswer[]
   subQuestions       SubQuestion[]
+  /// Câu ↔ đoạn video thầy giảng (Trợ lý AI, 12/2026)
+  videoMaps          QuestionVideoMap[]
 
   @@index([sectionId])
 }
@@ -1264,4 +1270,83 @@ model Message {
   thread     MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Trợ lý AI định vị video giảng bài (12/2026, docs/ai-reviews/ai-tim-bai/PLAN.md)
+// ---------------------------------------------------------------------------
+
+/// Đoạn thuộc video bài giảng chính (Lesson.videoUrl) hay video chữa BTVN (Lesson.homeworkVideoUrl)
+enum VideoSource {
+  LECTURE
+  HOMEWORK
+}
+
+/// Một phân đoạn video (ví dụ / dạng bài) do công cụ tdk.py ở máy thầy cắt và gửi lên qua API v1
+model VideoSegment {
+  id           String      @id @default(cuid())
+  lessonId     String
+  videoSource  VideoSource
+  startSec     Int
+  endSec       Int
+  title        String
+  /// Đề ví dụ thầy giảng trong đoạn, LaTeX
+  exampleLatex String?
+  /// Tóm tắt cách giải
+  summary      String?
+  tags         String[]    @default([])
+  difficulty   String?
+  position     Int         @default(0)
+  /// Vector nghĩa (gemini-embedding-001, 768 chiều); null = chưa tính. Prisma không hỗ trợ kiểu vector → đọc/ghi bằng SQL thô
+  embedding    Unsupported("vector(768)")?
+  embedModel   String?
+  /// Băm nội dung (title + exampleLatex + summary + tags): gửi lại không đổi nội dung thì giữ id + embedding
+  textHash     String
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  lesson       Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questionMaps QuestionVideoMap[]
+
+  @@index([lessonId, videoSource, position])
+}
+
+/// Câu trong đề / BTVN online ↔ đoạn video thầy giảng: học sinh bấm xem ngay, không tốn lượt AI
+model QuestionVideoMap {
+  questionId String
+  segmentId  String
+  note       String?
+  createdAt  DateTime     @default(now())
+  question   Question     @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  segment    VideoSegment @relation(fields: [segmentId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, segmentId])
+  @@index([segmentId])
+}
+
+/// Lượt hỏi Trợ lý AI của học sinh (hạn mức theo ngày, thống kê cho thầy)
+model AiChatLog {
+  id         String   @id @default(cuid())
+  userId     String
+  /// "button" (bấm cạnh câu) | "chat" (ô Hỏi AI)
+  source     String
+  questionId String?
+  /// Chữ học sinh gõ hoặc chữ AI đọc từ ảnh
+  inputText  String?
+  imageUrl   String?
+  /// Hướng dẫn AI trả lời (markdown + LaTeX)
+  answer     String?
+  /// Đoạn video đã gợi ý
+  segmentIds String[] @default([])
+  /// Đoạn học sinh bấm xem
+  clickedId  String?
+  /// Có gọi AI (tính vào hạn mức) hay chỉ trả map sẵn
+  usedAi     Boolean  @default(false)
+  tokens     Int?
+  ok         Boolean  @default(true)
+  error      String?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }

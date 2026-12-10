@@ -170,6 +170,67 @@ Sửa ma trận khi học sinh đã làm: câu thứ i giữ nguyên câu cũ th
 
 Ví dụ: đề 22 câu (12 trắc nghiệm, 4 đúng sai, 6 trả lời ngắn) — xem `cong-cu-mau-de.py`.
 
+## 2d. Phân đoạn video cho Trợ lý AI (12/12/2026)
+
+Công cụ ở máy thầy cắt mỗi video thành các đoạn (ví dụ / dạng bài) và gửi lên; web dùng để học sinh bấm "Xem thầy giảng"
+mở đúng phút, và để Trợ lý AI tìm đoạn khi học sinh hỏi. Kế hoạch: `docs/ai-reviews/ai-tim-bai/PLAN.md`. Mẫu Python: `cong-cu-mau-segments.py`.
+
+### Xem đoạn của bài
+
+```
+GET /api/v1/lessons/{lessonId}/segments
+```
+
+Trả về `{ "segments": [ { "id", "videoSource", "startSec", "endSec", "title", "exampleLatex", "summary", "tags", "difficulty", "position", "embedded", "mapped": ["questionId", …] } ] }`
+(`embedded` = web đã tính xong vector tìm kiếm; `mapped` = các câu trong đề đã nối với đoạn).
+
+### Gửi đoạn (thay toàn bộ đoạn của một video)
+
+```
+PUT /api/v1/lessons/{lessonId}/segments
+{
+  "videoSource": "LECTURE",
+  "segments": [
+    { "startSec": 1393, "endSec": 1710, "title": "VD3: Xét tính đơn điệu bằng đạo hàm",
+      "exampleLatex": "Xét tính đơn điệu của hàm số $y = x^3 - 3x^2 + 2$.",
+      "summary": "Tính y', xét dấu y' trên từng khoảng, kết luận đồng biến / nghịch biến.",
+      "tags": ["đơn điệu", "đạo hàm", "hàm bậc ba"], "difficulty": "vừa" }
+  ]
+}
+```
+
+| Trường | Bắt buộc | Ghi chú |
+|---|---|---|
+| `videoSource` | có | `LECTURE` = video bài giảng (`videoUrl`), `HOMEWORK` = video chữa BTVN (`homeworkVideoUrl`). Bài phải có video đó |
+| `segments` | có | tối đa 200 đoạn, theo thứ tự thời gian; mảng rỗng = xoá hết đoạn của video đó |
+| `startSec`, `endSec` | có | giây, số nguyên, `endSec` > `startSec` |
+| `title` | có | tối đa 200 ký tự |
+| `exampleLatex` | không | đề ví dụ thầy giảng trong đoạn, viết LaTeX trong `$…$` — **nên luôn điền**, AI tìm theo đây là chính |
+| `summary` | không | tóm tắt cách giải, tối đa 2000 ký tự |
+| `tags` | không | tối đa 20 từ khoá |
+| `difficulty` | không | chuỗi tự do, vd `dễ` / `vừa` / `khó` |
+
+Gửi lại cùng bài: đoạn có **nội dung chữ không đổi** (title + exampleLatex + summary + tags) giữ nguyên `id`, vector và các câu đã nối;
+chỉ đổi mốc giây thì không phải tính lại gì. Đoạn không còn trong mảng mới bị xoá (câu nối với nó mất nối).
+Trả về như `GET` kèm `"created"` = số đoạn mới. Vector tìm kiếm tính nền sau vài giây (cần web có khoá Gemini; chưa có thì tính sau).
+
+Xoá đoạn một video: `DELETE /api/v1/lessons/{lessonId}/segments?videoSource=LECTURE`.
+
+### Nối câu trong đề với đoạn video (học sinh bấm xem ngay, không tốn lượt AI)
+
+```
+PUT /api/v1/lessons/{lessonId}/test-video-map
+{ "map": [
+  { "question": 7, "segmentIndex": 2 },
+  { "section": 2, "index": 1, "videoSource": "HOMEWORK", "segmentIndex": 0, "note": "chữa ở video BTVN" },
+  { "questionId": "cm…", "segmentId": "cm…" }
+] }
+```
+
+Chọn câu bằng một trong: `question` (số câu 1…n liên tục cả đề, như học sinh thấy), `section` + `index` (phần thứ mấy, câu thứ mấy trong phần, đếm từ 1),
+hoặc `questionId` (từ `GET /lessons/{id}/test`). Chọn đoạn bằng `segmentIndex` (vị trí trong mảng `segments` đã gửi, **đếm từ 0**, kèm `videoSource`, mặc định `LECTURE`)
+hoặc `segmentId`. Một câu nối được nhiều đoạn. Gửi là **thay toàn bộ** map của đề; `GET` cùng địa chỉ để xem. Bài phải có đề (mục 2c) và đoạn (ở trên) trước.
+
 ## 3. Lỗi
 
 Mọi lỗi trả JSON `{ "error": "…" }` (tiếng Việt):

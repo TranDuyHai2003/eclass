@@ -1,0 +1,274 @@
+# Kế hoạch: Trợ lý AI định vị video giảng bài — "câu này thầy giảng ở video nào, phút mấy?"
+
+> Claude Code · 10/12/2026 · Trạng thái: **thầy chốt 10/12 (Gemini 2.5 Flash, làm GĐ 1→3); GĐ 1 xong 10/12** — mục 8 lấy mặc định như đề nghị (hạn mức chỉ tính lượt gọi AI; AI chỉ gợi ý hướng; chấp nhận iframe như trước; local đổi image `pgvector/pgvector:pg15` giữ nguyên volume, không cần restore; `difficulty` chuỗi tự do)
+>
+> Thay cho bản nháp đầu (cùng ngày) vốn định lập kho bằng cách OCR PDF đề. Bản này dùng dữ liệu phân đoạn video do công cụ `tdk.py` ở máy thầy bơm lên qua API v1.
+
+## 0. Mục tiêu
+
+Học sinh không biết làm một câu Toán (bấm nút ngay cạnh câu trong đề / BTVN, hoặc gõ chữ / gửi ảnh vào ô Hỏi AI) → hệ thống:
+1. **Hướng dẫn ngắn gọn** cách giải (công thức hiện bằng KaTeX đã có sẵn).
+2. **Chỉ đúng video và đoạn** thầy giảng dạng đó (từ `startSec` đến `endSec`), bấm là phát đúng đoạn trên web. Không in link YouTube ra giao diện.
+
+AI chỉ *tìm trong video của thầy* và gợi ý hướng; không chấm bài, không trò chuyện tự do.
+
+## 1. Phân chia việc
+
+| Bên | Việc |
+|---|---|
+| **Máy thầy (`tdk.py`)** | Bóc phụ đề, cắt mỗi video thành 20–35 phân đoạn `{ videoSource, startSec, endSec, title, exampleLatex, summary, tags, difficulty }`, bắn lên qua API v1 (mã `tdk_` hiện có). Gắn sẵn câu BTVN/đề ↔ đoạn video. |
+| **Repo eclass (Hải)** | Bảng + API nhận dữ liệu, tạo embedding, API hỏi AI, player tua giây, nút cạnh câu, ô Hỏi AI, thống kê cho thầy. |
+
+## 2. Hiện trạng đã kiểm tra (10/12/2026)
+
+- **Postgres Heroku 17.10 (essential-0)** có sẵn extension `vector 0.8.2`, `pg_trgm`, `unaccent` (chưa bật). **Local** đang chạy `postgres:15-alpine` **không có `vector`** → phải đổi image trong `docker-compose.yml` sang `pgvector/pgvector:pg17` (tiện thể đồng bộ bản PG với Heroku; cần dump/restore DB local một lần).
+- **Player YouTube** ([VideoPlayer.tsx](../../../components/player/VideoPlayer.tsx)) là `<iframe>` embed thường, chưa có YouTube IFrame API → chưa tua được bằng code. Phát từ giây N chỉ cần thêm `start=N` vào URL embed; nhưng "bấm thẻ khác → tua ngay không tải lại" và Mini-Player cần nạp IFrame API (`player.seekTo`).
+- **Về "không lộ link YouTube":** iframe embed hiện tại đã để lộ mã video trong HTML trang (ai mở DevTools đều thấy) — đây là tình trạng từ trước, không phải do tính năng này. Tính năng mới chỉ cam kết: API trả về `lessonId` + giây, **không bao giờ trả `videoUrl`**; giao diện không in link. Muốn giấu hẳn phải đổi cách phát video (ngoài phạm vi).
+- Trang watch đã có `?v=homework` để chọn video chữa BTVN → tham số mới `?t=` dùng chung: `/watch/{lessonId}?t=1393` (bài giảng) và `/watch/{lessonId}?v=homework&t=1393`.
+- API v1 (`lib/lesson-api.ts`): đã có `GET/PUT /lessons/{id}/test`; `GET` trả `questions[].id` theo thứ tự → `tdk.py` lấy được `questionId`. Khuyến nghị cho `test-video-map` nhận **cả** `questionId` lẫn `{ section, index }` (số thứ tự) để công cụ không phải tra id.
+- KaTeX đã có (`katex` ^0.19). Nén ảnh + tải lên đã có (`/api/upload/image`, dùng cho BTVN).
+- Giới hạn tần suất theo phiên/IP đã có ở `/api/m/v1` → tái dùng cho `/api/ai/ask`.
+- Chưa có tích hợp LLM nào trong repo; `GEMINI.md` chỉ là quy trình review.
+
+## 3. Dữ liệu (Prisma, migration `…_video_segments`)
+
+```prisma
+enum VideoSource { LECTURE HOMEWORK }   // bài giảng chính / video chữa BTVN
+
+model VideoSegment {
+  id           String      @id @default(cuid())
+  lessonId     String
+  videoSource  VideoSource
+  startSec     Int
+  endSec       Int
+  title        String                  // "VD3: Xét tính đơn điệu bằng đạo hàm"
+  exampleLatex String?                 // đề ví dụ, LaTeX
+  summary      String?                 // tóm tắt cách giải
+  tags         String[]
+  difficulty   String?                 // dễ / vừa / khó
+  position     Int         @default(0)
+  /// gemini-embedding, 768 chiều — Prisma chưa hỗ trợ kiểu vector, khai báo Unsupported
+  embedding    Unsupported("vector(768)")?
+  embedModel   String?                 // model + phiên bản đã dùng
+  textHash     String?                 // hash(title+exampleLatex+summary+tags) → chỉ embed lại khi đổi
+  createdAt / updatedAt
+  lesson       Lesson @relation(onDelete: Cascade)
+  questionMaps QuestionVideoMap[]
+  @@index([lessonId, videoSource])
+}
+
+model QuestionVideoMap {           // 0 đ tiền AI: câu có sẵn trên web → đoạn video
+  questionId String
+  segmentId  String
+  note       String?
+  @@id([questionId, segmentId])
+  question Question    @relation(onDelete: Cascade)
+  segment  VideoSegment @relation(onDelete: Cascade)
+}
+
+model AiChatLog {
+  id          String   @id @default(cuid())
+  userId      String
+  source      String   // "button" | "chat"
+  questionId  String?
+  inputText   String?  // chữ học sinh gõ hoặc chữ AI đọc từ ảnh
+  imageUrl    String?
+  answer      String?  // hướng dẫn (markdown + LaTeX)
+  segmentIds  String[] // đoạn đã gợi ý
+  clickedId   String?  // đoạn học sinh bấm xem (cho thống kê)
+  tokens      Int?
+  ok          Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+```
+
+- Migration SQL tay: `CREATE EXTENSION IF NOT EXISTS vector; … unaccent; … pg_trgm;` + cột vector + index `hnsw (embedding vector_cosine_ops)` + index GIN trigram trên `unaccent(title || exampleLatex || summary)`. Chạy được cả local (sau khi đổi image) và Heroku (`release: prisma migrate deploy` đã có).
+- `tdk.py` gửi lại đề → `questionId` giữ nguyên theo thứ tự (quy tắc `applyTestMatrix` hiện có) nên map không gãy; câu bị xoá → map tự xoá (Cascade).
+
+## 4. API v1 cho `tdk.py` (Bearer `tdk_…`, cùng quyền khoá như bài giảng)
+
+| | |
+|---|---|
+| `GET /api/v1/lessons/{id}/segments` | `{ segments: [{ id, videoSource, startSec, endSec, title, … , mapped: [questionId] }] }` |
+| `PUT /api/v1/lessons/{id}/segments` | Body `{ videoSource: "LECTURE"\|"HOMEWORK", segments: [...] }` → **thay toàn bộ** đoạn của nguồn đó (như `sections` của put-test). Kiểm tra: `0 ≤ startSec < endSec`, ≤ 200 đoạn, chuỗi ≤ 2000 ký tự, bài phải có video tương ứng. Đoạn cũ có `textHash` trùng giữ nguyên id + embedding (map không mất); đoạn mới → xếp hàng embed. |
+| `PUT /api/v1/lessons/{id}/test-video-map` | Body `{ map: [{ questionId?, section?, index?, segmentIndex | segmentId }] }` → thay toàn bộ map của đề bài này. `segmentIndex` = vị trí đoạn trong lần PUT segments gần nhất (0-based). |
+| `DELETE …/segments?videoSource=` | xoá đoạn một nguồn. |
+
+Embedding tạo **sau khi trả lời** (`after()`), theo lô 50, bằng Gemini Embedding; thiếu khoá API hoặc lỗi → đoạn vẫn lưu, cột `embedding` null, cron `/api/cron/embed-segments` bù (mẫu cron push phụ huynh). Tài liệu bổ sung vào `docs/api/dang-bai-giang.md` + mẫu Python `docs/api/cong-cu-mau-segments.py`.
+
+## 5. Hỏi AI — `POST /api/ai/ask` (học sinh đăng nhập)
+
+Vào: `{ questionId? , text?, imageUrl? }` (ít nhất một), nguồn `button | chat`.
+
+1. **Quyền & hạn mức:** tài khoản đã duyệt; hạn mức 15 lượt/ngày (cấu hình ở Cài đặt admin, như app phụ huynh), giới hạn IP; ảnh ≤ 1 MB đã nén. Tập bài được tìm = bài trong khoá học sinh được xem (cùng luật với trang watch: đã duyệt → mọi khoá đã công bố; cộng bài `isFree`).
+2. **Đường tắt 0 đ:** có `questionId` và `QuestionVideoMap` có dòng → trả ngay thẻ video, không gọi AI (vẫn ghi log, không trừ lượt). Chỉ khi học sinh bấm thêm "Hướng dẫn cách giải" mới gọi AI.
+3. **Đọc đề:** Gemini (Flash, có ảnh) → `{ latex, topic, keywords }` (JSON schema). Có `questionId` nhưng chưa map → gửi kèm ảnh câu cắt từ PDF đề (mốc cắt câu đã có) để AI đọc.
+4. **Tìm ứng viên:** embed chữ đã đọc → `ORDER BY embedding <=> $1` top 8, hợp với top 8 trigram/full-text (unaccent) → gộp ≤ 12, **lọc theo lessonId được phép** ngay trong SQL.
+5. **Chọn + hướng dẫn:** Gemini (chữ) nhận đề + ≤ 12 đoạn (title, exampleLatex, summary) → JSON `{ picks: [{ segmentId, why }] (0–2), guide: "markdown+LaTeX" }`. Không khớp → `picks: []`, `guide` vẫn gợi hướng và nói rõ "chưa thấy video thầy giảng đúng dạng này".
+6. Trả `{ guide, videos: [{ lessonId, lessonTitle, videoSource, startSec, endSec, title }], remaining }` — **không có URL video**. Ghi `AiChatLog`.
+7. `POST /api/ai/ask/{logId}/click` ghi `clickedId` khi học sinh bấm thẻ (cho thống kê).
+
+**Model:** theo thầy chọn Gemini Flash qua `@google/genai` (SDK chính thức), khoá `GEMINI_API_KEY` trên Heroku; không có khoá → nút ẩn, API trả 503 "AI chưa bật". Tên model để trong biến môi trường `GEMINI_MODEL` (mặc định bản Flash mới nhất tại thời điểm làm — em sẽ kiểm tra lại danh sách model lúc code, "2.5 Flash" có thể đã có bản mới hơn). Embedding: `gemini-embedding-001` (768 chiều, cắt bớt từ 3072 để index nhẹ). Prompt hệ thống cố định; mọi lỗi/refusal → "AI đang bận", không trừ lượt.
+
+Chi phí: thầy ước 150–350k VND/tháng; em sẽ ghi `tokens` vào log để sau 1 tuần có số thật.
+
+## 6. Giao diện
+
+### 6.1. Player tua giây (`/watch/[lessonId]?t=&v=`)
+- Đổi `VideoPlayer` YouTube sang **YouTube IFrame API** (script `https://www.youtube.com/iframe_api`, `new YT.Player`), giữ giao diện cũ; prop `startSec`; hàm `seekTo` qua ref. Drive/CDN giữ nguyên.
+- `?t=` đọc ở server, truyền xuống player. Thẻ video trong cùng bài → `seekTo`, khác bài → chuyển trang với `?t=`.
+- **Mini-Player** (giai đoạn 3): hộp nhỏ góc phải dưới ở trang làm BTVN/đề (`TestTakerClient`), cùng component player, có nút phóng to / đóng; chỉ hiện khi học sinh bấm thẻ video.
+
+### 6.2. Nút cạnh từng câu
+- Trong `TestTakerClient` (đề/BTVN online) và màn kết quả `ResultReview`: nút nhỏ "🎬 Xem thầy giảng" nếu câu có map (lấy map theo `testId` một lần khi tải trang), nếu không thì "💡 Hỏi AI" → gọi `/api/ai/ask` với `questionId`.
+- Chỗ hiện kết quả: panel trượt bên phải (desktop) / bottom sheet (mobile): hướng dẫn (KaTeX) + thẻ video.
+
+### 6.3. Ô Hỏi AI nổi
+- Nút tròn góc phải dưới ở mọi trang học sinh (trừ trang world/game); mở hộp chat: ô chữ + dán/tải ảnh (crop sẵn có) + lịch sử 20 lượt gần nhất + số lượt còn lại. Trả lời hiện dần (stream) nếu SDK hỗ trợ, không thì khung xương 5–15 giây.
+- Ghi rõ: "AI chỉ gợi ý và tìm video thầy đã giảng; lời giải chuẩn là của thầy."
+
+### 6.4. Trang giáo viên `/teacher/ai-stats`
+- 7 ngày / 30 ngày: top câu (đề + số câu) được hỏi nhiều, top đoạn video được bấm, số lượt không tìm thấy (để thầy biết dạng nào thiếu video), bảng log gần nhất (lọc theo lớp). Nút đánh dấu "gợi ý sai" để em chỉnh prompt.
+- Thêm cột "đoạn video" vào trang quản lý bài học để thầy thấy bài nào đã có phân đoạn.
+
+## 7. Giai đoạn (mỗi giai đoạn một commit, `npm test` + `tsc` + eslint; có UI thì `test:e2e`)
+
+| GĐ | Việc | Thầy nhận được |
+|---|---|---|
+| **1** ✅ 10/12 | Image Postgres local `pgvector/pgvector:pg15`; migration `20261212000000_ai_video` (extension vector/pg_trgm/unaccent, hàm `immutable_unaccent` + `segment_search_text`, 3 bảng, index hnsw + gin trigram); `lib/segment-api.ts` + API v1 `segments` (GET/PUT/DELETE) + `test-video-map` (GET/PUT); `lib/ai/provider.ts` + `gemini.ts` + `embed-queue.ts` + cron `/api/cron/embed-segments`; `VideoPlayer` YouTube IFrame API (`startSec`, `ref.seekTo`, fallback iframe) + `?t=` trên `/watch`; tài liệu mục 2d + `cong-cu-mau-segments.py`; test `tests/segment-api.test.ts` (9) + e2e `video-seek.e2e.mjs` (4 bước, phát thật từ giây 30) | **bơm dữ liệu bài ôn HK1 10-11-12 lên được ngay**; mở `/watch/{id}?t=1393` là phát đúng giây |
+| **2** | `/api/ai/ask` (đường tắt map → đọc đề → vector+trigram → chọn+hướng dẫn), hạn mức, log; ô Hỏi AI nổi (chữ + ảnh, KaTeX); thẻ video tua trong trang; bộ đo 30 câu thử | học sinh hỏi được; em báo tỉ lệ tìm đúng + token/lượt |
+| **3** | Nút cạnh từng câu trong đề/BTVN + màn kết quả; Mini-Player góc màn hình; trang `/teacher/ai-stats` | thầy xem tuần này lớp hổng chỗ nào |
+| sau | Ảnh câu cắt từ PDF làm đầu vào khi chưa map; streaming trả lời; app phụ huynh không liên quan | |
+
+GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị hoãn tới khi có khoá).
+
+## 8. Cần thầy chốt
+
+1. **Khoá Gemini API**: thầy tạo ở Google AI Studio rồi đặt `GEMINI_API_KEY` vào Heroku (em hướng dẫn), hay đưa em đặt? Gemini API có bậc miễn phí nhưng giới hạn lượt/phút, chắc đủ cho thử nghiệm; dùng thật nên bật trả phí.
+2. **Hạn mức** 15 lượt/ngày: tính cả lượt "đường tắt" (có map, 0 đ) hay chỉ lượt gọi AI? Em đề nghị chỉ tính lượt gọi AI.
+3. **Hướng dẫn cách giải**: chỉ gợi ý hướng (2–4 dòng) hay cho phép AI giải chi tiết? Em đề nghị chỉ hướng + công thức cần dùng, để học sinh vẫn phải xem video.
+4. **Lộ mã video**: chấp nhận hiện trạng iframe (mã video có trong HTML) như trước, đúng không?
+5. **Local DB**: em đổi `docker-compose.yml` sang `pgvector/pgvector:pg17` và restore lại DB local — thầy OK?
+6. `difficulty` dùng giá trị gì: `de | vua | kho`?
+
+## 9. Test
+
+- Logic: kiểm tra đầu vào segments (start<end, đoạn chồng lấn vẫn cho phép?), giữ id khi textHash trùng, map theo `{section,index}` ↔ `questionId`, lọc quyền khoá trong SQL, hạn mức ngày (giờ VN), đường tắt không trừ lượt, parse JSON AI thiếu trường, không có khoá → 503.
+- Mock Gemini trong test (không gọi mạng); `tests/tools/eval-ask.ts` chạy bộ 30 câu thật khi có khoá, in bảng đúng/sai + token.
+- e2e: `/watch/{id}?t=` phát đúng giây (kiểm tra `player.getCurrentTime()` ≥ t); ô Hỏi AI với API mock trả thẻ video → bấm → Mini-Player hiện.
+
+## 10. Rủi ro
+
+- **Đọc ảnh sai công thức** → tìm sai đoạn. Giảm bằng: khi có `questionId`, ưu tiên ảnh cắt từ PDF đề (sạch) hơn ảnh học sinh chụp.
+- **Phân đoạn thiếu `exampleLatex`** → embedding chỉ dựa title/summary, kém. Khuyến nghị `tdk.py` luôn điền exampleLatex.
+- **IFrame API bị chặn** (học sinh dùng trình duyệt chặn script YouTube) → fallback iframe thường với `start=`.
+- **Chi phí/lạm dụng**: hạn mức + IP + ảnh ≤ 1 MB; theo dõi `tokens` tuần đầu.
+
+---
+
+## 11. Nghiệp vụ 2: AI chấm nháp bài tự luận (giai đoạn 4, làm sau GĐ 3)
+
+Nguyên tắc: **AI chấm nháp, thầy chốt.** Xu, điểm, xếp hạng chỉ thay đổi khi thầy bấm duyệt (luật xu hiện có giữ nguyên).
+
+### 11.1. Áp dụng cho
+- **BTVN nộp ảnh** (`HomeworkSubmission`, trạng thái PENDING → SATISFACTORY / UNSATISFACTORY, màn Duyệt bài của thầy).
+- **Câu tự luận trong đề online** (`Question.type = ESSAY`, `StudentAnswer.isCorrect = null` chờ chấm; đáp án tự luận là chữ gõ hoặc ảnh tải lên).
+
+### 11.2. Đáp án để AI so
+Theo thứ tự ưu tiên: (1) đoạn video đã nối với câu (`QuestionVideoMap` → `summary`, `exampleLatex`); (2) vùng lời giải trong PDF lời giải đã cắt câu (`solutionAnchors`) → cắt ảnh gửi kèm; (3) `Question.explanation`/`correctAnswer`; (4) không có gì → AI chỉ chép lời giải của học sinh và đánh dấu "Cần thầy xem", không đề xuất mức.
+
+### 11.3. Luồng
+1. **Học sinh nộp** như hiện nay. Nộp xong, web xếp bài vào hàng đợi chấm nháp (`AiGradeJob`), trả lời ngay "Đã nộp, AI đang xem trước, thầy sẽ chốt".
+2. **Chạy nền** (`after()` + cron bù `/api/cron/ai-grade`, tối đa N bài/phút):
+   a. Tải ảnh (≤ 5 ảnh/bài, nén về ≤ 1 MB mỗi ảnh); ảnh BTVN nhiều câu thì gửi kèm danh sách câu của bài để AI tách theo câu.
+   b. Gemini (vision) → JSON: `{ perQuestion: [{ label, transcript (LaTeX), steps: [{ text, ok: true|false|unsure, note }], verdict: "pass"|"fail"|"unsure", confidence 0–1 }], overall: { verdict, confidence, feedbackDraft, copiedSuspect: bool } }`.
+   c. Lưu `AiGrade` (một dòng cho mỗi bài nộp / mỗi câu tự luận): JSON trên + model + token. Lỗi → `status = ERROR`, cron thử lại tối đa 3 lần, hết thì hiện "AI chưa xem được".
+3. **Thầy duyệt** ở màn Duyệt bài (BTVN) và màn chấm đề (tự luận):
+   - Mỗi bài có khối "AI chấm nháp": mức đề xuất, lời giải đã chép ra, bước sai tô đỏ, nhận xét nháp, cờ "nghi chép bài".
+   - Ba tab lọc: **Chắc đạt** (pass, confidence ≥ 0,85) · **Chắc chưa đạt** · **Cần thầy xem** (unsure / confidence thấp / không có đáp án / lỗi).
+   - Nút **Đồng ý** = ghi đúng mức AI đề xuất + nhận xét nháp (sửa được trước khi lưu) → chạy đúng hàm chấm hiện có (cộng xu như thầy chấm tay). Nút **Duyệt cả tab "Chắc đạt"** = đồng ý hàng loạt, có hộp xác nhận ghi rõ số bài và số xu sẽ cộng.
+   - Thầy sửa khác AI → lưu `teacherVerdict` để đo độ khớp.
+4. **Học sinh** thấy ngay sau khi AI chạy xong (chưa cần thầy): phản hồi nháp ghi rõ "AI xem trước, thầy sẽ chốt", bước sai + thẻ video đoạn thầy giảng bước đó (dùng cùng bộ tìm đoạn của nghiệp vụ 1, 0 đ nếu câu đã nối). Chưa cộng xu. Học sinh nộp lại → AI chấm nháp lại bản mới, bản cũ lưu lịch sử.
+5. **Đo lường**: trang `/teacher/ai-stats` thêm bảng "AI vs thầy": tỉ lệ đồng ý theo tuần, theo lớp, theo mức. Dưới 90 % → em chỉnh prompt / đổi model cho bước chấm. Chỉ khi ≥ 95 % liên tục 4 tuần mới bàn tự động chốt cho tab "Chắc đạt" (vẫn có thời gian 24 giờ để thầy huỷ).
+
+### 11.4. Quy tắc
+- Không gửi tên/ảnh mặt học sinh cho AI; ảnh vở gửi nguyên (không cắt được tên viết trên vở, chấp nhận).
+- Bài nộp quá hạn, bài của học sinh chưa duyệt: vẫn chấm nháp, luật xu như cũ.
+- Thầy tắt/bật AI chấm nháp theo khoá học trong Cài đặt; tắt thì luồng y như hiện nay.
+- Mọi quyết định cộng xu đi qua đúng hàm hiện có (`lib/points/homework.ts`, `hooks.ts`), không thêm đường cộng xu mới.
+
+### 11.5. Dữ liệu
+```prisma
+model AiGrade {
+  id              String   @id @default(cuid())
+  submissionId    String?  // BTVN ảnh
+  studentAnswerId String?  // câu tự luận trong đề
+  status          String   // QUEUED | DONE | ERROR
+  result          Json?    // JSON mục 11.3.2b
+  verdict         String?  // pass | fail | unsure
+  confidence      Float?
+  teacherVerdict  String?  // mức thầy chốt, để đo khớp
+  model           String?
+  tokens          Int?
+  attempts        Int      @default(0)
+  createdAt / updatedAt
+  @@index([status, createdAt])
+  @@index([submissionId]) @@index([studentAnswerId])
+}
+```
+
+### 11.6. Chi phí & rủi ro
+- 100 bài/ngày × 3 ảnh: Gemini Flash ≈ vài trăm nghìn đến 1 triệu đồng/tháng; ghi `tokens` để có số thật sau tuần đầu.
+- Chữ xấu / ảnh mờ → "Cần thầy xem", không đoán. Lời giải đúng nhưng khác cách thầy → prompt yêu cầu chấm theo đúng/sai toán học, đáp án của thầy chỉ là tham chiếu; vẫn dễ sai nên mức tin cậy phải thấp hơn khi khác cách.
+- Học sinh biết AI xem trước có thể "thử" nộp bừa để xem nhận xét → nộp lại tính là lượt mới, giới hạn 3 lần chấm nháp/bài/ngày.
+
+### 11.7. Test
+- Mock Gemini; test: xếp hàng khi nộp, thử lại 3 lần, "Đồng ý" gọi đúng hàm chấm hiện có và cộng xu đúng một lần, duyệt hàng loạt không cộng trùng, tắt theo khoá thì không xếp hàng, nộp lại tạo bản mới, giới hạn 3 lần/ngày.
+- Bộ 30 bài nộp thật (thầy đã chấm) → so AI với thầy trước khi bật.
+
+---
+
+## 12. Cách code, API dùng, chi phí cho 200 học sinh (10/12/2026)
+
+### 12.1. Thư viện & cấu hình
+- `@google/genai` (SDK chính thức của Gemini API, Node). Biến môi trường: `GEMINI_API_KEY`, `GEMINI_MODEL` (mặc định bản Flash mới nhất), `GEMINI_EMBED_MODEL` (`gemini-embedding-001`, 768 chiều).
+- `lib/ai/provider.ts`: giao diện `readProblem`, `pickSegments`, `gradeDraft`, `embed` → `lib/ai/gemini.ts` hiện thực. Đổi nhà cung cấp = viết file hiện thực khác.
+- Mọi lời gọi: `responseMimeType: "application/json"` + `responseSchema` (JSON có cấu trúc), `maxOutputTokens` thấp (≤ 1 500), timeout 30 giây, thử lại 1 lần khi 429/5xx. Prompt hệ thống cố định trong `lib/ai/prompts.ts`.
+- Test: `lib/ai/provider.ts` được mock trong `tests/`; không test nào gọi mạng.
+
+### 12.2. File sẽ thêm / sửa
+| Việc | File |
+|---|---|
+| Schema + migration (extension vector/pg_trgm/unaccent, 4 bảng) | `prisma/schema.prisma`, `prisma/migrations/…_ai_video/migration.sql` |
+| DB local có pgvector | `docker-compose.yml` → `pgvector/pgvector:pg17` |
+| API v1 nhận đoạn + map | `app/api/v1/lessons/[lessonId]/segments/route.ts`, `…/test-video-map/route.ts`, logic trong `lib/segment-api.ts` |
+| Embedding nền + cron bù | `lib/ai/embed-queue.ts`, `app/api/cron/embed-segments/route.ts` |
+| Tìm kiếm (vector + trigram, lọc quyền) | `lib/ai/search.ts` (SQL thô qua `prisma.$queryRaw`) |
+| Hỏi AI | `app/api/ai/ask/route.ts`, `app/api/ai/ask/[logId]/click/route.ts`, hạn mức `lib/ai/quota.ts` |
+| Player tua giây | `components/player/VideoPlayer.tsx` (YouTube IFrame API, prop `startSec`, ref `seekTo`), `app/watch/[lessonId]/page.tsx` đọc `?t=` |
+| Mini-Player + ô Hỏi AI + nút cạnh câu | `components/ai/AskAiFab.tsx`, `components/ai/AskAiPanel.tsx`, `components/ai/MiniPlayer.tsx`, sửa `TestTakerClient.tsx`, `ResultReview.tsx` |
+| Thống kê thầy | `app/teacher/ai-stats/page.tsx`, `actions/ai-stats.ts` |
+| Chấm nháp (GĐ 4) | `lib/ai/grade-queue.ts`, `app/api/cron/ai-grade/route.ts`, sửa màn Duyệt bài + chấm đề |
+| Tài liệu cho tdk.py | `docs/api/dang-bai-giang.md` (mục mới), `docs/api/cong-cu-mau-segments.py` |
+
+### 12.3. Chi phí Gemini (giá chính thức 12/2026)
+| Model | Vào $/1M | Ra $/1M | Ghi chú |
+|---|---|---|---|
+| Gemini 3.8 Flash (mới nhất) | 0,75 | 3,75 | giá giới thiệu đến 31/12/2026; **từ 01/01/2027: 1,5 / 7,5** |
+| Gemini 2.5 Flash | 0,30 | 2,50 | ổn định, vẫn dùng được |
+| Gemini 2.5 Flash-Lite | 0,10 | 0,40 | rẻ nhất, đọc công thức kém hơn |
+| gemini-embedding-001 | 0,15 | — | kho 1 500 đoạn ≈ 0,07 $ một lần |
+
+Token mỗi lượt (ước): hỏi AI ≈ 5 500 vào + 600 ra (ảnh 1 MB ≈ 1 500 token; 12 đoạn ứng viên ≈ 3 000); chấm nháp một bài 3 ảnh ≈ 6 500 vào + 1 200 ra.
+
+| Kịch bản 200 HS | Lượt/tháng | 2.5 Flash | 3.8 Flash (2026) | 3.8 Flash (2027) |
+|---|---|---|---|---|
+| Hỏi AI, 30 % HS hỏi 1 lượt/ngày | 1 800 | ≈ 6 $ | ≈ 12 $ | ≈ 23 $ |
+| Hỏi AI, dùng nhiều (150 lượt/ngày) | 4 500 | ≈ 14 $ | ≈ 29 $ | ≈ 58 $ |
+| Chấm nháp, 2 BTVN/tuần/HS + nộp lại ×1,5 | 2 700 bài | ≈ 14 $ | ≈ 25 $ | ≈ 51 $ |
+| **Cả hai, mức thường** | | **≈ 20 $ (≈ 0,5 triệu)** | **≈ 37 $ (≈ 1 triệu)** | **≈ 74 $ (≈ 1,9 triệu)** |
+
+Trần tuyệt đối do hạn mức 15 lượt/ngày: 200 × 15 × 30 = 90 000 lượt ≈ 290 $ (2.5 Flash) — không xảy ra thực tế nhưng là mức lỗ tối đa; đặt thêm trần chi tiêu trong Google AI Studio.
+Heroku: pgvector trên essential-0 không tốn thêm; ảnh lưu B2 như BTVN.

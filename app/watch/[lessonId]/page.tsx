@@ -17,13 +17,15 @@ export default async function WatchPage({
   searchParams,
 }: {
   params: Promise<{ lessonId: string }>;
-  searchParams: Promise<{ v?: string }>;
+  searchParams: Promise<{ v?: string; t?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) return redirect("/login");
 
   const { lessonId } = await params;
-  const { v } = await searchParams;
+  const { v, t } = await searchParams;
+  // ?t=1393 → phát video từ giây 1393 (thẻ "Xem thầy giảng" của Trợ lý AI); giá trị lạ → bỏ qua
+  const startSec = /^\d{1,6}$/.test(t ?? "") ? Number(t) : undefined;
 
   // 1. Fetch Lesson with course ownership
   const lesson = await prisma.lesson.findUnique({
@@ -197,7 +199,7 @@ export default async function WatchPage({
             )}
           >
             {activeVideoUrl ? (
-              <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} />
+              <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} startSec={startSec} />
             ) : lesson.type === "QUIZ" ? (
               <QuizEntryCard
                 lessonId={lessonId}

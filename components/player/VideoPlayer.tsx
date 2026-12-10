@@ -7,8 +7,15 @@ import {
   defaultLayoutIcons,
   DefaultVideoLayout,
 } from "@vidstack/react/player/layouts/default";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useImperativeHandle, type Ref } from "react";
 import { ExternalLink, HardDrive } from "lucide-react";
+
+/** Điều khiển từ ngoài (Trợ lý AI: bấm thẻ video → tua tới đoạn thầy giảng). Chỉ video YouTube hỗ trợ. */
+export type VideoPlayerHandle = {
+  /** Tua tới giây và phát; false = player chưa sẵn sàng / không phải YouTube */
+  seekTo: (sec: number) => boolean;
+  getCurrentTime: () => number | null;
+};
 
 export default function VideoPlayer({
   src,
@@ -16,12 +23,17 @@ export default function VideoPlayer({
   poster,
   autoPlay = false,
   muted = false,
+  startSec,
+  ref,
 }: {
   src: string;
   title: string;
   poster?: string;
   autoPlay?: boolean;
   muted?: boolean;
+  /** Phát từ giây này (?t= trên trang bài học); đổi giá trị khi đã mở → tua ngay */
+  startSec?: number;
+  ref?: Ref<VideoPlayerHandle>;
 }) {
   const [isMounted, setIsMounted] = useState(false);
 
@@ -55,24 +67,7 @@ export default function VideoPlayer({
     );
 
   if (youtubeId) {
-    const params = new URLSearchParams({
-      rel: "0",
-      modestbranding: "1",
-      ...(autoPlay ? { autoplay: "1" } : {}),
-      ...(muted ? { mute: "1" } : {}),
-    });
-
-    return (
-      <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200">
-        <iframe
-          src={`https://www.youtube.com/embed/${youtubeId}?${params.toString()}`}
-          title={title}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-          allowFullScreen
-          className="absolute inset-0 w-full h-full border-0"
-        />
-      </div>
-    );
+    return <YouTubePlayer videoId={youtubeId} title={title} autoPlay={autoPlay} muted={muted} startSec={startSec} handleRef={ref} />;
   }
 
   if (driveId) {
@@ -126,6 +121,166 @@ export default function VideoPlayer({
           smallLayoutWhen={({ width }) => width < 576}
         />
       </MediaPlayer>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// YouTube qua IFrame Player API: tua được bằng code (seekTo) — cần cho ?t= và thẻ "Xem thầy giảng".
+// Không nạp được API (chặn script / mạng) → rơi về iframe thường với start=.
+// ---------------------------------------------------------------------------
+
+type YtPlayer = {
+  seekTo: (sec: number, allowSeekAhead: boolean) => void;
+  playVideo: () => void;
+  getCurrentTime: () => number;
+  destroy: () => void;
+};
+type YtApi = { Player: new (el: HTMLElement, opts: Record<string, unknown>) => YtPlayer };
+declare global {
+  interface Window {
+    YT?: YtApi;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+let ytApi: Promise<YtApi> | null = null;
+function loadYouTubeApi(): Promise<YtApi> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!ytApi) {
+    ytApi = new Promise<YtApi>((resolve, reject) => {
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prev?.();
+        if (window.YT) resolve(window.YT);
+      };
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.async = true;
+      s.onerror = () => reject(new Error("Không nạp được YouTube IFrame API"));
+      document.head.appendChild(s);
+      setTimeout(() => reject(new Error("YouTube IFrame API quá 8 giây")), 8000);
+    });
+    ytApi.catch(() => {
+      ytApi = null; // lần sau thử lại
+    });
+  }
+  return ytApi;
+}
+
+function YouTubePlayer({
+  videoId,
+  title,
+  autoPlay,
+  muted,
+  startSec,
+  handleRef,
+}: {
+  videoId: string;
+  title: string;
+  autoPlay: boolean;
+  muted: boolean;
+  startSec?: number;
+  handleRef?: Ref<VideoPlayerHandle>;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const playerRef = useRef<YtPlayer | null>(null);
+  const [ready, setReady] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const start = startSec && startSec > 0 ? Math.floor(startSec) : 0;
+  const wantAutoplay = autoPlay || start > 0;
+  // Giá trị lúc tạo player — đổi startSec sau đó xử lý bằng seekTo, không tạo lại player
+  const initial = useRef({ start, wantAutoplay, muted });
+
+  useEffect(() => {
+    let cancelled = false;
+    let player: YtPlayer | null = null;
+    setReady(false);
+    loadYouTubeApi()
+      .then((YT) => {
+        if (cancelled || !hostRef.current) return;
+        const el = document.createElement("div");
+        hostRef.current.replaceChildren(el);
+        const { start, wantAutoplay, muted } = initial.current;
+        player = new YT.Player(el, {
+          videoId,
+          width: "100%",
+          height: "100%",
+          playerVars: { rel: 0, modestbranding: 1, playsinline: 1, start, autoplay: wantAutoplay ? 1 : 0, mute: muted ? 1 : 0 },
+          events: {
+            onReady: () => {
+              if (!cancelled) setReady(true);
+            },
+          },
+        });
+        playerRef.current = player;
+      })
+      .catch(() => {
+        if (!cancelled) setFallback(true);
+      });
+    return () => {
+      cancelled = true;
+      try {
+        player?.destroy();
+      } catch {
+        // player chưa tạo xong
+      }
+      playerRef.current = null;
+    };
+  }, [videoId]);
+
+  // ?t= đổi khi player đã mở (cùng bài, bấm thẻ video khác) → tua
+  useEffect(() => {
+    if (!ready || start <= 0) return;
+    const p = playerRef.current;
+    if (!p) return;
+    p.seekTo(start, true);
+    p.playVideo();
+  }, [start, ready]);
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      seekTo(sec) {
+        const p = playerRef.current;
+        if (!p || !ready) return false;
+        p.seekTo(Math.max(0, Math.floor(sec)), true);
+        p.playVideo();
+        return true;
+      },
+      getCurrentTime() {
+        const p = playerRef.current;
+        return p && ready ? p.getCurrentTime() : null;
+      },
+    }),
+    [ready],
+  );
+
+  if (fallback) {
+    const params = new URLSearchParams({
+      rel: "0",
+      modestbranding: "1",
+      playsinline: "1",
+      ...(start > 0 ? { start: String(start) } : {}),
+      ...(wantAutoplay ? { autoplay: "1" } : {}),
+      ...(muted ? { mute: "1" } : {}),
+    });
+    return (
+      <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200">
+        <iframe
+          src={`https://www.youtube.com/embed/${videoId}?${params.toString()}`}
+          title={title}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="absolute inset-0 w-full h-full border-0"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200" data-testid="youtube-player" data-ready={ready ? "1" : "0"}>
+      <div ref={hostRef} title={title} className="absolute inset-0 [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0" />
     </div>
   );
 }

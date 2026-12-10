@@ -365,7 +365,7 @@ function parseSections(v: unknown) {
   });
 }
 
-async function lessonFor(ctx: ApiCtx, lessonId: string) {
+export async function lessonFor(ctx: ApiCtx, lessonId: string) {
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true, chapterId: true } });
   if (!lesson) throw new ApiError(404, "Không tìm thấy bài học.");
   const ch = await chapterFor(ctx, lesson.chapterId);
