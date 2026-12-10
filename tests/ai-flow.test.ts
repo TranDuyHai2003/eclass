@@ -1,0 +1,621 @@
+/**
+ * Luồng nghiệp vụ Trợ lý AI định vị video (docs/ai-reviews/ai-tim-bai/PLAN.md, GĐ 1→3) chạy nối tiếp như đời thật:
+ *   thầy đẩy đoạn video từ tdk.py (API v1) → embedding → nối câu ↔ đoạn → học sinh bấm nút cạnh câu / gõ đề / gửi ảnh
+ *   → hạn mức theo ngày → bấm xem video → thầy đẩy lại đoạn (giữ id, mất map khi đổi chữ) → xoá đoạn → thống kê thầy
+ *   → đánh dấu gợi ý sai → tắt AI. Kèm các ca biên: khoá lớp khác, chương ẩn, chưa duyệt, thầy hỏi, ảnh lỗi, IP dồn.
+ * AI giả lập (lib/ai/fake.ts), không gọi mạng; ảnh được giả bằng fetch stub.
+ */
+import { test, describe, after, before } from "node:test";
+import assert from "node:assert/strict";
+import { prisma } from "@/lib/prisma";
+import { ask, AskError, askStatus, recordClick } from "@/lib/ai/ask";
+import { lessonVideoFor, questionMapStatus } from "@/lib/ai/lookup";
+import { aiStats, setAiLogFlag } from "@/lib/ai/stats";
+import { createFakeProvider } from "@/lib/ai/fake";
+import { getAi, setAiProvider } from "@/lib/ai/provider";
+import { configureEmbedQueue, embedPending, readEmbedding } from "@/lib/ai/embed-queue";
+import { invalidateAiConfigCache, writeAiConfig, AI_CONFIG_KEY } from "@/lib/ai/config";
+import { resetIpRate, startOfDayVN } from "@/lib/ai/quota";
+import { findCandidates, visibleCourseIds } from "@/lib/ai/search";
+import { ApiError, authenticateApiKey, generateApiKey, upsertLessonTest, type ApiCtx } from "@/lib/lesson-api";
+import { deleteSegments, getTestVideoMap, listSegments, replaceSegments, replaceTestVideoMap, segmentHash } from "@/lib/segment-api";
+import { fmtSec, isMiniPlayerPage, watchHref } from "@/components/ai/ask-ui";
+import { createFixture, disconnect } from "./helpers/fixtures";
+
+const fx = createFixture();
+const LIMIT = 15;
+let savedConfig: unknown = null;
+const realFetch = globalThis.fetch;
+
+before(async () => {
+  configureEmbedQueue({ autoSweep: false });
+  setAiProvider(createFakeProvider());
+  savedConfig = (await prisma.gameConfig.findUnique({ where: { key: AI_CONFIG_KEY } }))?.value ?? null;
+  resetIpRate();
+});
+after(async () => {
+  setAiProvider(undefined);
+  globalThis.fetch = realFetch;
+  if (savedConfig) await prisma.gameConfig.upsert({ where: { key: AI_CONFIG_KEY }, create: { key: AI_CONFIG_KEY, value: savedConfig as object }, update: { value: savedConfig as object } });
+  else await prisma.gameConfig.deleteMany({ where: { key: AI_CONFIG_KEY } });
+  invalidateAiConfigCache();
+  await fx.cleanup();
+  await disconnect();
+});
+
+const rejects = async (p: Promise<unknown>, code: string, msgRe?: RegExp) => {
+  await assert.rejects(p, (e: unknown) => {
+    if (!(e instanceof AskError) || e.code !== code) return false;
+    if (msgRe) assert.match(e.message, msgRe);
+    return true;
+  }, `cần lỗi ${code}`);
+};
+const apiRejects = async (p: Promise<unknown>, status: number, msgRe?: RegExp) => {
+  await assert.rejects(p, (e: unknown) => e instanceof ApiError && e.status === status && (!msgRe || msgRe.test(e.message)), `cần ApiError ${status}`);
+};
+const YT = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
+const YT_HW = "https://youtu.be/dQw4w9WgXcQ";
+
+// ---------- Dữ liệu dùng chung cả luồng ----------
+type U = { id: string; role: string };
+const S = {} as {
+  clsA: { id: string; name: string };
+  clsB: { id: string; name: string };
+  ctx: ApiCtx;
+  courseA: string;
+  L1: string; // bài giảng + video chữa BTVN, có đề
+  L2: string; // bài khác cùng khoá (tích phân)
+  L3: string; // bài trong chương ẩn (cũng "đơn điệu")
+  LB: string; // khoá lớp B ("đơn điệu")
+  testId: string;
+  q: string[]; // 3 câu: P1 câu 1, P1 câu 2, P2 câu 1
+  lec: { id: string; title: string }[]; // 3 đoạn LECTURE của L1
+  hw: { id: string; title: string }[]; // 2 đoạn HOMEWORK của L1
+  l2seg: string;
+  l3seg: string;
+  lbseg: string;
+  sA: U;
+  sB: U;
+  sNone: U;
+  pending: U;
+  teacher: U;
+  admin: U;
+  logs: { mapQ1?: string; aiA?: string; aiL2?: string; q2?: string; q1guide?: string; img?: string };
+};
+
+async function lessonIn(chapterId: string, title: string, videoUrl: string | null, extra: Record<string, unknown> = {}) {
+  return prisma.lesson.create({ data: { title, chapterId, isPublished: true, videoUrl, ...extra } });
+}
+
+describe("Chuẩn bị dữ liệu (thầy, lớp, khoá, bài, học sinh)", () => {
+  test("tạo khoá lớp A (3 bài, 1 chương ẩn), khoá lớp B, học sinh các loại, mã API", async () => {
+    S.clsA = await fx.cls();
+    S.clsB = await fx.cls();
+    const l1 = await fx.homeworkLesson({ classIds: [S.clsA.id] });
+    await prisma.lesson.update({ where: { id: l1.id }, data: { title: "Bài 1: Tính đơn điệu", videoUrl: YT } });
+    const ch1 = await prisma.chapter.findUniqueOrThrow({ where: { id: l1.chapterId } });
+    S.courseA = ch1.courseId;
+    S.L1 = l1.id;
+    S.L2 = (await lessonIn(ch1.id, "Bài 2: Tích phân", YT)).id;
+    const hidden = await prisma.chapter.create({ data: { title: `${fx.tag} chương ẩn`, courseId: ch1.courseId, isPublished: true, isHidden: true } });
+    S.L3 = (await lessonIn(hidden.id, "Bài ẩn: Đơn điệu nâng cao", YT)).id;
+    const lb = await fx.homeworkLesson({ classIds: [S.clsB.id] });
+    await prisma.lesson.update({ where: { id: lb.id }, data: { title: "Lớp B: Đơn điệu", videoUrl: YT } });
+    S.LB = lb.id;
+
+    const owner = await fx.user({ role: "TEACHER" });
+    const k = generateApiKey();
+    await prisma.apiKey.create({ data: { name: "tdk.py", prefix: k.prefix, keyHash: k.keyHash, userId: owner.id } });
+    S.ctx = await authenticateApiKey(`Bearer ${k.key}`);
+
+    S.sA = await fx.user({ classId: S.clsA.id });
+    S.sB = await fx.user({ classId: S.clsB.id });
+    S.sNone = await fx.user();
+    S.pending = await fx.user({ isApproved: false, classId: S.clsA.id });
+    S.teacher = await fx.user({ role: "TEACHER" });
+    S.admin = await fx.user({ role: "ADMIN" });
+    S.logs = {};
+    await writeAiConfig({ enabled: true, dailyLimit: LIMIT }, S.admin.id);
+    assert.ok(getAi(), "có AI giả lập");
+  });
+});
+
+describe("GĐ 1 — thầy đẩy đoạn video từ tdk.py, embedding, nối câu ↔ đoạn", () => {
+  test("PUT segments LECTURE cho L1: 3 đoạn, chưa embed; HOMEWORK khi chưa có video chữa → 400; mảng rỗng khi chưa có video → được", async () => {
+    const r = await replaceSegments(S.ctx, S.L1, {
+      videoSource: "LECTURE",
+      segments: [
+        { startSec: 100, endSec: 400, title: "VD1: Xét tính đơn điệu bằng đạo hàm", exampleLatex: "Xét tính đơn điệu của hàm số $y = x^3 - 3x^2 + 2$", summary: "Tính đạo hàm, xét dấu", tags: ["đơn điệu", "đạo hàm"], difficulty: "TB" },
+        { startSec: 500, endSec: 800, title: "VD2: Cực trị của hàm số", exampleLatex: "Tìm cực trị của $y = x^4 - 2x^2$", summary: "Đạo hàm bằng 0, đổi dấu", tags: ["cực trị"] },
+        { startSec: 900, endSec: 1200, title: "VD3: Góc giữa đường thẳng và mặt phẳng", exampleLatex: "Cho hình chóp S.ABCD", summary: "Hình chiếu vuông góc", tags: ["hình không gian"] },
+      ],
+    });
+    assert.equal(r.created, 3);
+    assert.equal(r.courseId, S.courseA);
+    assert.deepEqual(r.segments.map((s) => s.position), [0, 1, 2]);
+    assert.ok(r.segments.every((s) => !s.embedded && s.mapped.length === 0));
+    S.lec = r.segments.map((s) => ({ id: s.id, title: s.title }));
+    assert.equal(S.lec[0].title, "VD1: Xét tính đơn điệu bằng đạo hàm");
+
+    await apiRejects(replaceSegments(S.ctx, S.L1, { videoSource: "HOMEWORK", segments: [{ startSec: 0, endSec: 10, title: "x" }] }), 400, /homeworkVideoUrl/);
+    const empty = await replaceSegments(S.ctx, S.L1, { videoSource: "HOMEWORK", segments: [] });
+    assert.equal(empty.segments.length, 0);
+  });
+
+  test("đăng video chữa BTVN rồi PUT HOMEWORK: 2 đoạn; bài khác / chương ẩn / khoá lớp B cũng có đoạn", async () => {
+    await prisma.lesson.update({ where: { id: S.L1 }, data: { homeworkVideoUrl: YT_HW } });
+    const hw = await replaceSegments(S.ctx, S.L1, {
+      videoSource: "HOMEWORK",
+      segments: [
+        { startSec: 30, endSec: 120, title: "Chữa câu 1: đơn điệu", exampleLatex: "Xét tính đơn điệu $y = x^3 - 3x$", tags: ["đơn điệu"] },
+        { startSec: 130, endSec: 300, title: "Chữa câu 3: thể tích khối chóp", exampleLatex: "Tính thể tích khối chóp S.ABC", tags: ["thể tích"] },
+      ],
+    });
+    assert.equal(hw.created, 2);
+    S.hw = hw.segments.map((s) => ({ id: s.id, title: s.title }));
+    const all = await listSegments(S.ctx, S.L1);
+    assert.equal(all.segments.length, 5, "2 nguồn video tách riêng, không ghi đè nhau");
+
+    S.l2seg = (await replaceSegments(S.ctx, S.L2, { videoSource: "LECTURE", segments: [{ startSec: 60, endSec: 300, title: "VD1: Tích phân từng phần", exampleLatex: "Tính $\\int x e^x dx$", tags: ["tích phân"] }] })).segments[0].id;
+    S.l3seg = (await replaceSegments(S.ctx, S.L3, { videoSource: "LECTURE", segments: [{ startSec: 10, endSec: 90, title: "Đơn điệu nâng cao (chương ẩn)", exampleLatex: "Xét tính đơn điệu của hàm số có tham số", tags: ["đơn điệu"] }] })).segments[0].id;
+    S.lbseg = (await replaceSegments(S.ctx, S.LB, { videoSource: "LECTURE", segments: [{ startSec: 20, endSec: 200, title: "Lớp B: Xét tính đơn điệu", exampleLatex: "Xét tính đơn điệu của hàm số $y = x^3 - 3x^2$", tags: ["đơn điệu"] }] })).segments[0].id;
+  });
+
+  test("chưa có khoá AI → embed bị hoãn (skipped no-key), đoạn vẫn tìm được bằng chữ; có khoá → embed hết", async () => {
+    setAiProvider(undefined);
+    const r0 = await embedPending();
+    assert.equal(r0.skipped, "no-key");
+    assert.ok(r0.pending >= 8);
+    const byText = await findCandidates({ text: "Xét tính đơn điệu của hàm số", courseIds: [S.courseA], limit: 10 });
+    assert.ok(byText.some((h) => h.id === S.lec[0].id), "chưa embed vẫn tìm được theo chữ (trigram)");
+    setAiProvider(createFakeProvider());
+    const r1 = await embedPending();
+    // hàng đợi embed là toàn cục: test khác chạy song song có thể đã embed hộ / chèn thêm đoạn → chỉ kiểm đoạn của mình
+    assert.equal(r1.skipped, undefined);
+    for (const id of [S.lec[0].id, S.lec[2].id, S.hw[1].id, S.l2seg, S.l3seg, S.lbseg]) assert.equal((await readEmbedding(id))?.length, 768, `đoạn ${id} phải có vector 768 chiều`);
+    assert.ok((await listSegments(S.ctx, S.L1)).segments.every((s) => s.embedded));
+  });
+
+  test("đề L1 (2 phần: 2 câu + 1 câu); map câu 1 → LECTURE#0, phần 2 câu 1 → HOMEWORK#1; map sai → 400; GET map đánh số như học sinh thấy", async () => {
+    await upsertLessonTest(S.ctx, S.L1, {
+      pdfUrl: "https://cdn.teacherduc.me/de.pdf",
+      sections: [
+        { name: "Phần 1", questions: [{ type: "MULTIPLE_CHOICE", correctAnswer: "A" }, { type: "MULTIPLE_CHOICE", correctAnswer: "B" }] },
+        { name: "Phần 2", questions: [{ type: "SHORT_ANSWER", correctAnswer: "12" }] },
+      ],
+    });
+    const t = await prisma.test.findUniqueOrThrow({ where: { lessonId: S.L1 }, select: { id: true, sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } });
+    S.testId = t.id;
+    S.q = t.sections.flatMap((s) => s.questions.map((q) => q.id));
+    assert.equal(S.q.length, 3);
+
+    await apiRejects(replaceTestVideoMap(S.ctx, S.L1, { map: [{ question: 4, segmentIndex: 0 }] }), 400, /question/);
+    await apiRejects(replaceTestVideoMap(S.ctx, S.L1, { map: [{ question: 1, segmentIndex: 7 }] }), 400, /đoạn thứ 7/);
+    await apiRejects(replaceTestVideoMap(S.ctx, S.L1, { map: [{ question: 1, segmentId: S.lbseg }] }), 400, /không thuộc bài này/);
+    await apiRejects(replaceTestVideoMap(S.ctx, S.L2, { map: [] }), 404, /chưa có đề/);
+
+    const m = await replaceTestVideoMap(S.ctx, S.L1, {
+      map: [
+        { question: 1, segmentIndex: 0, note: "VD1" },
+        { question: 1, segmentIndex: 0 }, // trùng → bỏ
+        { section: 2, index: 1, videoSource: "HOMEWORK", segmentIndex: 1 },
+      ],
+    });
+    assert.deepEqual(
+      m.map.map((x) => [x.question, x.section, x.index, x.segmentId, x.videoSource]),
+      [
+        [1, 1, 1, S.lec[0].id, "LECTURE"],
+        [3, 2, 1, S.hw[1].id, "HOMEWORK"],
+      ],
+    );
+    assert.equal(m.map[0].note, "VD1");
+    const got = await getTestVideoMap(S.ctx, S.L1);
+    assert.equal(got.map.length, 2);
+    const ls = await listSegments(S.ctx, S.L1);
+    assert.deepEqual(ls.segments.find((s) => s.id === S.lec[0].id)!.mapped, [S.q[0]]);
+    assert.deepEqual(ls.segments.find((s) => s.id === S.hw[1].id)!.mapped, [S.q[2]]);
+  });
+});
+
+describe("GĐ 3 (tra cứu) — nút cạnh câu & Mini-Player: ai thấy gì", () => {
+  test("questionMapStatus: lớp A thấy câu 1 + câu 3 đã nối; lớp B không thấy đề; chưa xếp lớp thấy; chưa duyệt → tắt, rỗng; thầy thấy", async () => {
+    const a = await questionMapStatus(S.sA.id, S.testId);
+    assert.equal(a.enabled, true);
+    assert.deepEqual([...a.mapped].sort(), [S.q[0], S.q[2]].sort());
+    assert.deepEqual((await questionMapStatus(S.sB.id, S.testId)).mapped, []);
+    assert.deepEqual([...(await questionMapStatus(S.sNone.id, S.testId)).mapped].sort(), [S.q[0], S.q[2]].sort());
+    assert.deepEqual(await questionMapStatus(S.pending.id, S.testId), { enabled: false, mapped: [] });
+    assert.equal((await questionMapStatus(S.teacher.id, S.testId)).mapped.length, 2);
+  });
+
+  test("lessonVideoFor: đúng link theo nguồn và quyền; helper watchHref / isMiniPlayerPage / fmtSec", async () => {
+    assert.equal((await lessonVideoFor(S.sA.id, S.L1, "LECTURE"))?.url, YT);
+    assert.equal((await lessonVideoFor(S.sA.id, S.L1, "HOMEWORK"))?.url, YT_HW);
+    assert.equal((await lessonVideoFor(S.sA.id, S.L2, "HOMEWORK")), null, "L2 không có video chữa");
+    assert.equal(await lessonVideoFor(S.sB.id, S.L1, "LECTURE"), null, "lớp B không xem khoá A");
+    assert.equal((await lessonVideoFor(S.sNone.id, S.LB, "LECTURE"))?.url, YT, "chưa xếp lớp xem mọi khoá");
+    assert.equal(await lessonVideoFor(S.pending.id, S.L1, "LECTURE"), null);
+    assert.equal((await lessonVideoFor(S.teacher.id, S.LB, "LECTURE"))?.lessonTitle, "Lớp B: Đơn điệu");
+
+    assert.equal(watchHref({ lessonId: "L", videoSource: "LECTURE", startSec: 100 }), "/watch/L?t=100");
+    assert.equal(watchHref({ lessonId: "L", videoSource: "HOMEWORK", startSec: 0 }), "/watch/L?v=homework&t=0");
+    assert.ok(isMiniPlayerPage("/watch/abc/quiz") && isMiniPlayerPage("/watch/abc/results/xyz") && isMiniPlayerPage("/courses/c1/final-test"));
+    assert.ok(!isMiniPlayerPage("/watch/abc") && !isMiniPlayerPage("/courses/c1") && !isMiniPlayerPage("/"));
+    assert.equal(fmtSec(100), "1:40");
+    assert.equal(fmtSec(3725), "1:02:05");
+  });
+});
+
+describe("GĐ 2 — học sinh hỏi: nút cạnh câu (0 đ), gõ đề (AI), gửi ảnh, quyền theo khoá", () => {
+  test("bấm 'Xem thầy giảng' câu 1 → map, thẻ LECTURE 1:40, không trừ lượt; câu 3 → thẻ HOMEWORK; nhãn thẻ không lộ link", async () => {
+    const r = await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] });
+    assert.equal(r.kind, "map");
+    assert.equal(r.guide, null);
+    assert.equal(r.videos.length, 1);
+    assert.equal(r.videos[0].segmentId, S.lec[0].id);
+    assert.equal(r.videos[0].lessonId, S.L1);
+    assert.equal(r.videos[0].videoSource, "LECTURE");
+    assert.equal(r.videos[0].startSec, 100);
+    assert.equal(r.remaining, LIMIT);
+    assert.ok(!JSON.stringify(r).includes("youtu"));
+    S.logs.mapQ1 = r.logId;
+    const r3 = await ask({ userId: S.sA.id, source: "button", questionId: S.q[2] });
+    assert.equal(r3.kind, "map");
+    assert.equal(r3.videos[0].segmentId, S.hw[1].id);
+    assert.equal(r3.videos[0].videoSource, "HOMEWORK");
+    assert.equal(watchHref(r3.videos[0]), `/watch/${S.L1}?v=homework&t=130`);
+    const st = await askStatus(S.sA.id);
+    assert.equal(st.remaining, LIMIT, "map không trừ lượt");
+    assert.equal(st.history.length, 2);
+    assert.equal(st.history[0].id, r3.logId, "lượt mới nhất đứng đầu");
+  });
+
+  test("gõ đề đơn điệu → AI chọn đoạn L1 (không lấy chương ẩn, không lấy khoá lớp B), có hướng giải, trừ 1 lượt; đề tích phân → bài L2", async () => {
+    const r = await ask({ userId: S.sA.id, source: "chat", text: "Xét tính đơn điệu của hàm số y = x^3 - 3x^2 + 1" });
+    assert.equal(r.kind, "ai");
+    assert.ok(r.guide && /Gợi ý/.test(r.guide));
+    assert.ok(r.videos.length >= 1);
+    assert.equal(r.videos[0].segmentId, S.lec[0].id, `đoạn đầu phải là VD1, nhận ${r.videos[0].title}`);
+    const ids = r.videos.map((v) => v.segmentId);
+    assert.ok(!ids.includes(S.l3seg), "không gợi ý đoạn trong chương ẩn");
+    assert.ok(!ids.includes(S.lbseg), "không gợi ý đoạn khoá lớp B");
+    assert.ok(r.videos.every((v) => v.why), "mỗi thẻ AI chọn có lý do");
+    assert.equal(r.remaining, LIMIT - 1);
+    assert.equal(r.problem, null, "gõ chữ → không cần hiện 'AI đọc đề là'");
+    S.logs.aiA = r.logId;
+    const log = await prisma.aiChatLog.findUniqueOrThrow({ where: { id: r.logId } });
+    assert.equal(log.usedAi, true);
+    assert.equal(log.ok, true);
+    assert.equal(log.source, "chat");
+    assert.equal(log.answer, r.guide);
+    assert.deepEqual(log.segmentIds, ids);
+
+    const r2 = await ask({ userId: S.sA.id, source: "chat", text: "Tính tích phân từng phần của x e^x" });
+    assert.equal(r2.videos[0]?.segmentId, S.l2seg);
+    assert.equal(r2.videos[0].lessonId, S.L2);
+    assert.equal(r2.remaining, LIMIT - 2);
+    S.logs.aiL2 = r2.logId;
+  });
+
+  test("học sinh lớp B hỏi cùng đề → chỉ thấy đoạn khoá B; chưa xếp lớp → thấy cả hai khoá nhưng không thấy chương ẩn; thầy hỏi được", async () => {
+    const b = await ask({ userId: S.sB.id, source: "chat", text: "Xét tính đơn điệu của hàm số y = x^3 - 3x^2" });
+    assert.deepEqual(b.videos.map((v) => v.segmentId), [S.lbseg]);
+    // chưa xếp lớp → thấy mọi khoá (kể cả khoá của test khác chạy song song, cũng chữ "đơn điệu") → chỉ kiểm quyền + chương ẩn
+    assert.equal(await visibleCourseIds({ role: "STUDENT", classId: null, level: null }), null, "chưa xếp lớp → không giới hạn khoá");
+    const n = await ask({ userId: S.sNone.id, source: "chat", text: "Xét tính đơn điệu của hàm số y = x^3 - 3x^2" });
+    const nIds = n.videos.map((v) => v.segmentId);
+    assert.ok(nIds.length >= 1, "chưa xếp lớp vẫn có gợi ý");
+    assert.ok(!nIds.includes(S.l3seg), "chương ẩn không gợi ý cho ai");
+    const allSeen = await findCandidates({ text: "Xét tính đơn điệu của hàm số", courseIds: null, limit: 200 });
+    const seenIds = new Set(allSeen.map((c) => c.id));
+    assert.ok(seenIds.has(S.lec[0].id) && seenIds.has(S.lbseg), "thấy cả khoá lớp A lẫn lớp B");
+    assert.ok(!seenIds.has(S.l3seg), "ứng viên không có đoạn chương ẩn");
+    const t = await ask({ userId: S.teacher.id, source: "chat", text: "Xét tính đơn điệu của hàm số" });
+    assert.ok(t.videos.length >= 1, "thầy hỏi được, thấy mọi khoá");
+    await rejects(ask({ userId: S.sB.id, source: "button", questionId: S.q[0] }), "FORBIDDEN", /không thuộc khoá/);
+    await rejects(ask({ userId: S.pending.id, source: "chat", text: "đơn điệu" }), "FORBIDDEN", /chưa được duyệt/);
+    await rejects(ask({ userId: S.sA.id, source: "button", questionId: "khong-co" }), "INPUT", /Không tìm thấy câu/);
+    await rejects(ask({ userId: "khong-co", source: "chat", text: "x" }), "FORBIDDEN");
+  });
+
+  test("đề không khớp gì → AI trả 'chưa thấy video', không thẻ, vẫn trừ lượt (log usedAi, segmentIds rỗng)", async () => {
+    const r = await ask({ userId: S.sA.id, source: "chat", text: "zzzz qqqq wwww" });
+    assert.equal(r.kind, "ai");
+    assert.deepEqual(r.videos, []);
+    assert.match(r.guide ?? "", /Chưa thấy video/);
+    assert.equal(r.remaining, LIMIT - 3);
+    const log = await prisma.aiChatLog.findUniqueOrThrow({ where: { id: r.logId } });
+    assert.deepEqual(log.segmentIds, []);
+    assert.equal(log.ok, true);
+  });
+
+  test("câu 2 chưa nối + gõ đề → AI, log có questionId; câu 1 đã nối + muốn gợi ý (wantGuide) → AI, đoạn nối sẵn đứng trước; thiếu cả chữ lẫn ảnh → INPUT", async () => {
+    const r2 = await ask({ userId: S.sA.id, source: "button", questionId: S.q[1], text: "Tìm cực trị của hàm số y = x^4 - 2x^2" });
+    assert.equal(r2.kind, "ai");
+    assert.equal(r2.videos[0]?.segmentId, S.lec[1].id);
+    assert.equal((await prisma.aiChatLog.findUniqueOrThrow({ where: { id: r2.logId } })).questionId, S.q[1]);
+    S.logs.q2 = r2.logId;
+    const r1 = await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], text: "Tính tích phân từng phần", wantGuide: true });
+    assert.equal(r1.kind, "ai");
+    assert.equal(r1.videos[0].segmentId, S.lec[0].id, "đoạn thầy nối sẵn đứng trước");
+    assert.ok(r1.videos.some((v) => v.segmentId === S.l2seg), "rồi tới đoạn AI chọn");
+    assert.equal(r1.videos[0].why, undefined, "đoạn nối sẵn không có 'lý do AI'");
+    S.logs.q1guide = r1.logId;
+    await rejects(ask({ userId: S.sA.id, source: "button", questionId: S.q[1] }), "INPUT", /Gõ đề bài hoặc gửi ảnh/);
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "   " }), "INPUT");
+    assert.equal((await askStatus(S.sA.id)).remaining, LIMIT - 5);
+  });
+
+  test("gửi ảnh: ảnh trên CDN → AI đọc đề (problem trả về); ảnh ngoài CDN / 404 / không phải ảnh / quá 2 MB → INPUT, lượt không trừ, log ghi lỗi", async () => {
+    const png = new Uint8Array(64);
+    const calls: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const u = String(input);
+      calls.push(u);
+      if (u.endsWith("/ok.png")) return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
+      if (u.endsWith("/big.jpg")) return new Response(new Uint8Array(2 * 1024 * 1024 + 1), { status: 200, headers: { "content-type": "image/jpeg" } });
+      if (u.endsWith("/text.txt")) return new Response("x", { status: 200, headers: { "content-type": "text/plain" } });
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    try {
+      const before = (await askStatus(S.sA.id)).remaining;
+      const ok = await ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/ok.png" });
+      assert.equal(ok.kind, "ai");
+      assert.match(ok.problem ?? "", /ảnh đề bài/, "problem = chữ AI đọc được để học sinh kiểm");
+      assert.equal(ok.remaining, before - 1);
+      S.logs.img = ok.logId;
+      const log = await prisma.aiChatLog.findUniqueOrThrow({ where: { id: ok.logId } });
+      assert.equal(log.imageUrl, "https://cdn.teacherduc.me/homework/ok.png");
+      assert.equal(log.inputText, ok.problem);
+      // ảnh + chữ: chữ là đề, ảnh chỉ bổ sung
+      const both = await ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/ok.png", text: "Tính tích phân từng phần" });
+      assert.equal(both.problem, "Tính tích phân từng phần");
+      assert.equal(both.videos[0]?.segmentId, S.l2seg);
+
+      calls.splice(0);
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://evil.example/x.png" }), "INPUT", /ảnh đã tải lên web/);
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me.evil.example/ok.png" }), "INPUT", /ảnh đã tải lên web/);
+      assert.equal(calls.length, 0, "ảnh ngoài CDN không được tải");
+      // link http:// của CDN được chuẩn hoá về https (normalizeCdnUrl) rồi mới tải
+      await ask({ userId: S.sA.id, source: "chat", imageUrl: "http://cdn.teacherduc.me/homework/ok.png" });
+      const fetched = calls.splice(0);
+      assert.ok(fetched.length === 1 && fetched[0].startsWith("https://"), `link http CDN phải chuẩn hoá sang https: ${fetched.join(",")}`);
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/missing.png" }), "INPUT", /Không tải được ảnh/);
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/text.txt" }), "INPUT", /JPG, PNG hoặc WEBP/);
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/big.jpg" }), "INPUT", /2 MB/);
+      assert.equal((await askStatus(S.sA.id)).remaining, before - 3, "5 lượt lỗi ảnh không trừ");
+      const failed = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id, ok: false }, select: { error: true, usedAi: true } });
+      assert.equal(failed.length, 5);
+      assert.ok(failed.every((f) => f.usedAi && f.error));
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  test("AI lỗi giữa chừng (UPSTREAM) → log ok=false kèm lỗi, không trừ lượt, câu đã nối vẫn trả map", async () => {
+    const broken = createFakeProvider();
+    broken.answer = async () => {
+      throw new Error("Gemini 503");
+    };
+    setAiProvider(broken);
+    try {
+      const before = (await askStatus(S.sA.id)).remaining;
+      await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" }), "UPSTREAM", /không bị trừ/);
+      assert.equal((await askStatus(S.sA.id)).remaining, before);
+      const last = await prisma.aiChatLog.findFirst({ where: { userId: S.sA.id }, orderBy: { createdAt: "desc" } });
+      assert.equal(last?.ok, false);
+      assert.match(last?.error ?? "", /Gemini 503/);
+      assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] })).kind, "map");
+    } finally {
+      setAiProvider(createFakeProvider());
+    }
+  });
+
+  test("hạn mức: dùng hết 15 lượt trong ngày VN → QUOTA (map vẫn được, remaining 0); sang 0h VN hôm sau hỏi lại được; lượt cũ không tính", async () => {
+    const now = new Date();
+    const st = await askStatus(S.sA.id, now);
+    // Đổ thêm log cho đủ hạn mức (cùng ngày VN)
+    const fill = st.limit - st.remaining;
+    const used = fill;
+    assert.ok(used < LIMIT);
+    await prisma.aiChatLog.createMany({ data: Array.from({ length: LIMIT - used }, () => ({ userId: S.sA.id, source: "chat", usedAi: true, ok: true, inputText: "đổ hạn mức", createdAt: now })) });
+    assert.equal((await askStatus(S.sA.id, now)).remaining, 0);
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" }, now), "QUOTA", /hết 15 lượt/);
+    const m = await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] }, now);
+    assert.equal(m.kind, "map");
+    assert.equal(m.remaining, 0);
+    await rejects(ask({ userId: S.sA.id, source: "button", questionId: S.q[0], text: "x", wantGuide: true }, now), "QUOTA");
+    // 00:00 giờ VN hôm sau
+    const tomorrow = new Date(startOfDayVN(now).getTime() + 86_400_000 + 60_000);
+    assert.equal((await askStatus(S.sA.id, tomorrow)).remaining, LIMIT);
+    const r = await ask({ userId: S.sA.id, source: "chat", text: "Xét tính đơn điệu" }, tomorrow);
+    assert.equal(r.remaining, LIMIT - 1);
+    // Dọn: xoá log "đổ hạn mức" và lượt ngày mai để các bước sau tính đúng
+    await prisma.aiChatLog.deleteMany({ where: { userId: S.sA.id, OR: [{ inputText: "đổ hạn mức" }, { id: r.logId }] } });
+    assert.equal((await askStatus(S.sA.id, now)).remaining, LIMIT - fill);
+  });
+
+  test("gửi dồn từ một IP: lượt 61 trong 15 phút → RATE (không ghi log); IP khác vẫn được", async () => {
+    resetIpRate();
+    const before = await prisma.aiChatLog.count({ where: { userId: S.sA.id } });
+    for (let i = 0; i < 60; i++) await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" });
+    await rejects(ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" }), "RATE");
+    assert.equal(await prisma.aiChatLog.count({ where: { userId: S.sA.id } }), before + 60);
+    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.10" })).kind, "map");
+    resetIpRate();
+    // dọn 61 lượt map vừa tạo để thống kê bên dưới dễ đọc
+    const extra = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id, questionId: S.q[0], usedAi: false }, orderBy: { createdAt: "desc" }, take: 61, select: { id: true } });
+    await prisma.aiChatLog.deleteMany({ where: { id: { in: extra.map((x) => x.id) } } });
+  });
+
+  test("bấm thẻ video: chỉ ghi được đoạn thuộc lượt của chính mình; lịch sử 20 lượt gần nhất kèm thẻ", async () => {
+    assert.equal(await recordClick(S.sA.id, S.logs.aiA!, S.lec[0].id), true);
+    assert.equal(await recordClick(S.sA.id, S.logs.aiA!, S.l2seg), false, "đoạn không có trong lượt");
+    assert.equal(await recordClick(S.sB.id, S.logs.aiA!, S.lec[0].id), false, "lượt của người khác");
+    assert.equal(await recordClick(S.sA.id, S.logs.mapQ1!, S.lec[0].id), true, "bấm thẻ ở lượt map cũng ghi");
+    assert.equal(await recordClick(S.sA.id, S.logs.aiL2!, S.l2seg), true);
+    const st = await askStatus(S.sA.id);
+    assert.ok(st.history.length <= 20);
+    assert.ok(st.history.every((h) => h.videos.every((v) => !("url" in v))));
+    assert.ok(!JSON.stringify(st).includes("youtu"));
+    const mapRow = st.history.find((h) => h.id === S.logs.mapQ1);
+    assert.equal(mapRow?.usedAi, false);
+    assert.equal(mapRow?.videos[0]?.startSec, 100);
+  });
+});
+
+describe("GĐ 1 (tiếp) — thầy đẩy lại đoạn: giữ id/embedding/map khi chữ không đổi, mất map khi đổi chữ, xoá đoạn", () => {
+  test("PUT lại LECTURE L1: VD1 giữ chữ đổi giây → giữ id + embedding + map; VD3 đổi chữ → id mới, chưa embed; VD2 bỏ → xoá", async () => {
+    const before = await readEmbedding(S.lec[0].id);
+    const r = await replaceSegments(S.ctx, S.L1, {
+      videoSource: "LECTURE",
+      segments: [
+        { startSec: 95, endSec: 410, title: "VD1: Xét tính đơn điệu bằng đạo hàm", exampleLatex: "Xét tính đơn điệu của hàm số $y = x^3 - 3x^2 + 2$", summary: "Tính đạo hàm, xét dấu", tags: ["đơn điệu", "đạo hàm"], difficulty: "TB" },
+        { startSec: 900, endSec: 1300, title: "VD3: Góc giữa đường thẳng và mặt phẳng (bản mới)", exampleLatex: "Cho hình chóp S.ABCD", summary: "Hình chiếu vuông góc", tags: ["hình không gian"] },
+      ],
+    });
+    assert.equal(r.created, 1);
+    assert.equal(r.segments.length, 2);
+    assert.equal(r.segments[0].id, S.lec[0].id, "VD1 giữ id");
+    assert.equal(r.segments[0].startSec, 95);
+    assert.equal(r.segments[0].embedded, true);
+    assert.deepEqual(r.segments[0].mapped, [S.q[0]], "map câu 1 còn nguyên");
+    assert.deepEqual(await readEmbedding(S.lec[0].id), before, "embedding không tính lại");
+    assert.notEqual(r.segments[1].id, S.lec[2].id, "VD3 đổi chữ → đoạn mới");
+    assert.equal(r.segments[1].embedded, false);
+    assert.equal(await prisma.videoSegment.findUnique({ where: { id: S.lec[1].id } }), null, "VD2 bị xoá");
+    assert.equal(await prisma.videoSegment.findUnique({ where: { id: S.lec[2].id } }), null);
+    await embedPending();
+    assert.equal((await listSegments(S.ctx, S.L1)).segments.filter((s) => !s.embedded).length, 0);
+    S.lec = r.segments.map((s) => ({ id: s.id, title: s.title }));
+
+    // Học sinh bấm câu 1 vẫn ra đoạn cũ với giây mới; lượt cũ đã nhắc VD2 → thẻ VD2 biến mất khỏi lịch sử
+    const m = await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] });
+    assert.equal(m.videos[0].segmentId, S.lec[0].id);
+    assert.equal(m.videos[0].startSec, 95);
+    const st = await askStatus(S.sA.id);
+    const q2row = st.history.find((h) => h.id === S.logs.q2);
+    assert.ok(q2row && q2row.videos.every((v) => v.segmentId !== S.lec[1]?.id), "thẻ của đoạn đã xoá không còn");
+  });
+
+  test("đổi chữ của VD1 → map câu 1 mất theo (cascade) → nút cạnh câu đổi sang 'Hỏi AI', bấm câu 1 giờ đi đường AI", async () => {
+    const r = await replaceSegments(S.ctx, S.L1, {
+      videoSource: "LECTURE",
+      segments: [
+        { startSec: 95, endSec: 410, title: "VD1: Xét tính đơn điệu bằng đạo hàm (sửa)", exampleLatex: "Xét tính đơn điệu của hàm số $y = x^3 - 3x^2 + 2$", tags: ["đơn điệu"] },
+        { startSec: 900, endSec: 1300, title: "VD3: Góc giữa đường thẳng và mặt phẳng (bản mới)", exampleLatex: "Cho hình chóp S.ABCD", summary: "Hình chiếu vuông góc", tags: ["hình không gian"] },
+      ],
+    });
+    assert.equal(r.created, 1);
+    assert.equal(await prisma.questionVideoMap.count({ where: { questionId: S.q[0] } }), 0, "map mất theo đoạn cũ");
+    assert.deepEqual((await questionMapStatus(S.sA.id, S.testId)).mapped, [S.q[2]]);
+    await embedPending();
+    S.lec = r.segments.map((s) => ({ id: s.id, title: s.title }));
+    await rejects(ask({ userId: S.sA.id, source: "button", questionId: S.q[0] }), "INPUT", /Gõ đề bài/);
+    const ai = await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], text: "Xét tính đơn điệu của hàm số" });
+    assert.equal(ai.kind, "ai");
+    assert.equal(ai.videos[0]?.segmentId, S.lec[0].id, "AI vẫn tìm ra đoạn mới theo nội dung");
+    // thầy nối lại bằng segmentId
+    const m = await replaceTestVideoMap(S.ctx, S.L1, { map: [{ questionId: S.q[0], segmentId: S.lec[0].id }, { question: 3, segmentId: S.hw[1].id }] });
+    assert.equal(m.map.length, 2);
+  });
+
+  test("DELETE đoạn HOMEWORK → map câu 3 mất, video chữa vẫn còn cho Mini-Player; đoạn LECTURE không ảnh hưởng; đẩy lại đoạn cho bài không tồn tại → 404", async () => {
+    const d = await deleteSegments(S.ctx, S.L1, "homework");
+    assert.equal(d.deleted, 2);
+    assert.deepEqual((await questionMapStatus(S.sA.id, S.testId)).mapped, [S.q[0]]);
+    assert.equal((await lessonVideoFor(S.sA.id, S.L1, "HOMEWORK"))?.url, YT_HW);
+    assert.equal((await listSegments(S.ctx, S.L1)).segments.length, 2);
+    await apiRejects(replaceSegments(S.ctx, "khong-co", { videoSource: "LECTURE", segments: [] }), 404);
+    assert.equal(segmentHash({ title: "a", exampleLatex: null, summary: null, tags: [] }), segmentHash({ title: " a ", exampleLatex: "", summary: undefined as unknown as null, tags: [] }), "băm bỏ khoảng trắng / rỗng");
+  });
+});
+
+describe("GĐ 3 — thống kê thầy, cờ gợi ý sai, tắt AI", () => {
+  test("aiStats lớp A 7 ngày: tổng, nối sẵn, gọi AI, không tìm thấy, lỗi, bấm xem, học sinh; top câu (Câu 1 nhiều nhất) + top đoạn; log gần nhất đủ trường", async () => {
+    const logsA = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id } });
+    const s = await aiStats({ days: 7, classId: S.clsA.id });
+    assert.equal(s.totals.asks, logsA.length);
+    assert.equal(s.totals.mapHits, logsA.filter((l) => !l.usedAi && l.ok).length);
+    assert.equal(s.totals.aiCalls, logsA.filter((l) => l.usedAi && l.ok).length);
+    assert.equal(s.totals.notFound, logsA.filter((l) => l.usedAi && l.ok && l.segmentIds.length === 0).length);
+    assert.equal(s.totals.errors, logsA.filter((l) => !l.ok).length);
+    assert.equal(s.totals.clicks, 3);
+    assert.equal(s.totals.students, 1, "học sinh chưa duyệt không có log");
+    assert.ok(s.totals.notFound >= 1, "lượt 'zzzz qqqq' không tìm thấy");
+    assert.ok(s.totals.errors >= 6, "5 lỗi ảnh + 1 lỗi AI");
+    assert.equal(s.topQuestions[0]?.questionId, S.q[0]);
+    assert.equal(s.topQuestions[0]?.label, "Phần 1 · Câu 1");
+    assert.equal(s.topQuestions[0]?.lessonId, S.L1);
+    assert.ok(s.topQuestions.some((q) => q.questionId === S.q[2] && q.label === "Phần 2 · Câu 1"));
+    // 2 lượt bấm vào VD1 cũ (đoạn đã bị thay khi thầy đổi chữ) vẫn đếm vào "bấm xem" nhưng không còn thẻ để xếp top
+    assert.equal(s.topSegments[0]?.segmentId, S.l2seg, "đoạn còn tồn tại được bấm nhiều nhất");
+    assert.equal(s.topSegments[0]?.count, 1);
+    assert.ok(s.topSegments.every((x) => x.segmentId !== S.lec[0].id), "VD1 mới chưa ai bấm");
+    assert.ok(s.recent.length >= 10 && s.recent.length <= 50);
+    assert.ok(s.recent.every((r) => r.className === S.clsA.name));
+    const img = s.recent.find((r) => r.id === S.logs.img)!;
+    assert.equal(img.source, "chat");
+    assert.match(img.inputText ?? "", /ảnh đề bài/);
+    const q2 = s.recent.find((r) => r.id === S.logs.q2)!;
+    assert.equal(q2.question?.label, "Phần 1 · Câu 2");
+    assert.equal(q2.usedAi, true);
+    const err = s.recent.find((r) => !r.ok)!;
+    assert.ok(err.error);
+    assert.ok(!JSON.stringify(s).includes("youtu"), "thống kê không chứa link video");
+    // Lớp B: 1 lượt, đoạn lớp B; lọc lớp không lẫn
+    const b = await aiStats({ days: 30, classId: S.clsB.id });
+    assert.equal(b.totals.asks, 1);
+    assert.equal(b.totals.students, 1);
+    assert.equal(b.recent[0].videos[0]?.segmentId, S.lbseg);
+    // Không lọc: gồm cả học sinh chưa xếp lớp + thầy
+    const all = await aiStats({ days: 7 });
+    assert.ok(all.totals.asks >= s.totals.asks + b.totals.asks + 2);
+    assert.ok(all.recent.some((r) => r.className === null));
+  });
+
+  test("lượt cũ hơn 7 ngày chỉ vào thống kê 30 ngày; cờ gợi ý sai bật/tắt, lượt không tồn tại → lỗi", async () => {
+    const old = await prisma.aiChatLog.create({ data: { userId: S.sA.id, source: "chat", usedAi: true, ok: true, inputText: "cũ", createdAt: new Date(Date.now() - 10 * 86_400_000) } });
+    assert.ok(!(await aiStats({ days: 7, classId: S.clsA.id })).recent.some((r) => r.id === old.id));
+    assert.ok((await aiStats({ days: 30, classId: S.clsA.id })).recent.some((r) => r.id === old.id));
+    await setAiLogFlag(S.logs.aiA!, true);
+    const s = await aiStats({ days: 7, classId: S.clsA.id });
+    assert.equal(s.totals.flagged, 1);
+    assert.equal(s.recent.find((r) => r.id === S.logs.aiA)?.flagged, true);
+    await setAiLogFlag(S.logs.aiA!, false);
+    assert.equal((await aiStats({ days: 7, classId: S.clsA.id })).totals.flagged, 0);
+    await assert.rejects(setAiLogFlag("khong-co", true), /Không tìm thấy/);
+  });
+
+  test("admin tắt AI: hỏi chữ → DISABLED, nút cạnh câu đã nối vẫn mở video (map), trạng thái enabled=false; bật lại → hỏi được; không có khoá cũng vậy", async () => {
+    await writeAiConfig({ enabled: false, dailyLimit: LIMIT }, S.admin.id);
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" }), "DISABLED");
+    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] })).kind, "map");
+    assert.equal((await askStatus(S.sA.id)).enabled, false);
+    assert.equal((await questionMapStatus(S.sA.id, S.testId)).enabled, false);
+    await writeAiConfig({ enabled: true, dailyLimit: LIMIT }, S.admin.id);
+    assert.equal((await askStatus(S.sA.id)).enabled, true);
+    setAiProvider(undefined);
+    try {
+      await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" }), "DISABLED");
+      assert.equal((await questionMapStatus(S.sA.id, S.testId)).enabled, false);
+      assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0] })).kind, "map");
+    } finally {
+      setAiProvider(createFakeProvider());
+    }
+    assert.equal((await ask({ userId: S.sA.id, source: "chat", text: "Xét tính đơn điệu" })).kind, "ai");
+  });
+
+  test("hạn mức admin đổi xuống thấp hơn số đã dùng → remaining 0 và QUOTA ngay; đổi lên → hỏi tiếp được", async () => {
+    const used = LIMIT - (await askStatus(S.sA.id)).remaining;
+    assert.ok(used >= 2);
+    await writeAiConfig({ enabled: true, dailyLimit: used - 1 }, S.admin.id);
+    const st = await askStatus(S.sA.id);
+    assert.equal(st.limit, used - 1);
+    assert.equal(st.remaining, 0);
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" }), "QUOTA");
+    await writeAiConfig({ enabled: true, dailyLimit: 200 }, S.admin.id);
+    assert.equal((await ask({ userId: S.sA.id, source: "chat", text: "đơn điệu" })).remaining, 200 - used - 1);
+    await writeAiConfig({ enabled: true, dailyLimit: LIMIT }, S.admin.id);
+  });
+});

@@ -35,6 +35,8 @@ export async function visibleCourseIds(user: VisUser): Promise<string[] | null> 
 
 const SELECT = Prisma.sql`s.id, s."lessonId", l.title AS "lessonTitle", s."videoSource", s."startSec", s."endSec", s.title, s."exampleLatex", s.summary, s.tags`;
 const FROM = Prisma.sql`FROM "VideoSegment" s JOIN "Lesson" l ON l.id = s."lessonId" JOIN "Chapter" c ON c.id = l."chapterId"`;
+/** Chương thầy ẩn (isHidden) chưa giao cho học sinh → AI không gợi ý đoạn trong đó (cùng luật với BTVN app phụ huynh) */
+const NOT_HIDDEN = Prisma.sql`AND c."isHidden" = false`;
 
 function courseFilter(courseIds: string[] | null) {
   return courseIds === null ? Prisma.empty : Prisma.sql`AND c."courseId" IN (${Prisma.join(courseIds)})`;
@@ -56,7 +58,7 @@ export async function findCandidates(opts: { vector?: number[] | null; text?: st
     add(
       await prisma.$queryRaw<SegmentHit[]>`
         SELECT ${SELECT}, (1 - (s.embedding <=> ${v}::vector))::float AS score ${FROM}
-        WHERE s.embedding IS NOT NULL ${filter}
+        WHERE s.embedding IS NOT NULL ${NOT_HIDDEN} ${filter}
         ORDER BY s.embedding <=> ${v}::vector ASC LIMIT ${limit}`,
     );
   }
@@ -65,7 +67,7 @@ export async function findCandidates(opts: { vector?: number[] | null; text?: st
     add(
       await prisma.$queryRaw<SegmentHit[]>`
         SELECT ${SELECT}, word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags))::float AS score ${FROM}
-        WHERE word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags)) > 0.15 ${filter}
+        WHERE word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags)) > 0.15 ${NOT_HIDDEN} ${filter}
         ORDER BY score DESC LIMIT ${limit}`,
     );
   }

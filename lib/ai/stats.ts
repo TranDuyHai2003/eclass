@@ -41,13 +41,18 @@ async function questionLabels(ids: string[]): Promise<Map<string, QuestionLabel>
   if (!ids.length) return out;
   const qs = await prisma.question.findMany({
     where: { id: { in: ids } },
-    select: { id: true, position: true, section: { select: { name: true, test: { select: { title: true, lessonId: true, lesson: { select: { title: true } }, sections: { select: { name: true } } } } } } },
+    select: {
+      id: true,
+      section: { select: { name: true, questions: { orderBy: { position: "asc" }, select: { id: true } }, test: { select: { title: true, lessonId: true, lesson: { select: { title: true } }, sections: { select: { name: true } } } } } },
+    },
   });
   for (const q of qs) {
     const t = q.section.test;
     const testTitle = t.title || t.lesson?.title || "Đề";
     const prefix = t.sections.length > 1 ? `${q.section.name} · ` : "";
-    out.set(q.id, { questionId: q.id, label: `${prefix}Câu ${q.position + 1}`, testTitle, lessonId: t.lessonId });
+    // Số câu = thứ tự trong phần (như học sinh thấy ở TestTakerClient / ResultReview), không dùng position thô (có thể hở số)
+    const no = q.section.questions.findIndex((x) => x.id === q.id) + 1;
+    out.set(q.id, { questionId: q.id, label: `${prefix}Câu ${no}`, testTitle, lessonId: t.lessonId });
   }
   return out;
 }

@@ -158,6 +158,9 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
 - Logic: kiểm tra đầu vào segments (start<end, đoạn chồng lấn vẫn cho phép?), giữ id khi textHash trùng, map theo `{section,index}` ↔ `questionId`, lọc quyền khoá trong SQL, hạn mức ngày (giờ VN), đường tắt không trừ lượt, parse JSON AI thiếu trường, không có khoá → 503.
 - Mock Gemini trong test (không gọi mạng); `tests/tools/eval-ask.ts` chạy bộ 30 câu thật khi có khoá, in bảng đúng/sai + token.
 - e2e: `/watch/{id}?t=` phát đúng giây (kiểm tra `player.getCurrentTime()` ≥ t); ô Hỏi AI với API mock trả thẻ video → bấm → Mini-Player hiện.
+- **Bộ test luồng nghiệp vụ GĐ 1–3 (10/12/2026)**: `tests/ai-flow.test.ts` (24 test, một bộ dữ liệu xuyên suốt: 2 lớp, khoá lớp A có chương ẩn, khoá lớp B, học sinh lớp A / lớp B / chưa xếp lớp / chưa duyệt, thầy, admin) đi theo thứ tự thầy đẩy đoạn → nối câu ↔ đoạn → học sinh bấm nút / gõ đề / gửi ảnh → thầy đẩy lại đoạn → thống kê. Kiểm: giữ id + embedding + map khi chữ không đổi, mất map khi đổi chữ, xoá đoạn HOMEWORK không ảnh hưởng LECTURE; quyền theo khoá + chương ẩn trong SQL; đường tắt map không trừ lượt; hạn mức theo ngày VN; giới hạn IP; ảnh ngoài CDN / 404 / sai loại / quá 2 MB → không trừ lượt; AI lỗi → UPSTREAM không trừ lượt; ghi click chỉ đoạn thuộc lượt của mình; thống kê đếm đúng theo lớp / 7 vs 30 ngày, nhãn câu theo số thứ tự học sinh thấy, cờ gợi ý sai; admin tắt AI / đổi hạn mức.
+  - Hai lỗi tìm ra khi rà + viết test (đã sửa): thống kê đánh số câu theo `position + 1` (lệch khi position không liên tục) → đổi sang thứ tự trong phần như học sinh thấy; tìm đoạn không loại chương ẩn (`Chapter.isHidden`) → thêm điều kiện trong cả nhánh vector lẫn trigram.
+  - Test này chạy song song với `tests/ai-ask.test.ts` trong `npm test`: học sinh chưa xếp lớp thấy mọi khoá (kể cả dữ liệu test khác) và hàng đợi embed là toàn cục → các kỳ vọng ở hai chỗ đó chỉ kiểm đoạn của chính mình.
 
 ## 10. Rủi ro
 
