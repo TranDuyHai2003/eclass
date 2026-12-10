@@ -7,7 +7,7 @@ appId: me.teacherduc.parent
     id: today-card
 # Thầy nhắn: gửi một tin, tin hiện bên phải
 - tapOn:
-    id: tab-messages
+    id: quick-message
 - tapOn:
     id: message-input
 - inputText: "Thầy ơi, mai con đi học muộn 15 phút ạ"
@@ -16,12 +16,9 @@ appId: me.teacherduc.parent
 - assertVisible: "Thầy ơi, mai con đi học muộn 15 phút ạ"
 # Xin nghỉ: chọn buổi gần nhất, lý do "Con ốm", gửi → thấy dòng Đã gửi đơn
 - tapOn:
-    id: tab-attendance
+    id: page-back
 - tapOn:
-    id: seg-leave
-- scrollUntilVisible:
-    element:
-      id: leave-open
+    id: quick-leave
 - tapOn:
     id: leave-open
 - assertVisible:
@@ -41,9 +38,9 @@ appId: me.teacherduc.parent
     id: leave-submit
 - assertVisible:
     id: leave-sent
-# Thông báo: mở chuông, danh sách hiện
+# Thông báo: về Lịch học, mở chuông, danh sách hiện
 - tapOn:
-    id: tab-index
+    id: page-back
 - tapOn:
     id: bell
 - assertVisible:

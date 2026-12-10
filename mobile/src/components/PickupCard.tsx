@@ -1,4 +1,4 @@
-/** Thẻ "Lớp về muộn" dùng ở Trang chính và màn /pickup/[id]: giờ ra cổng mới + 2 nút một chạm (bấm lại thì đổi) */
+/** Thẻ "Lớp về muộn" dùng ở trang Lịch học và màn /pickup/[id]: giờ ra cổng mới + 2 nút một chạm (bấm lại thì đổi) */
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";

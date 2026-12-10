@@ -18,6 +18,9 @@ export function BackButton({ onPress, label = "Quay lại" }: { onPress?: () => 
   );
 }
 
+const EDGES = ["top", "left", "right"] as const;
+const EDGES_HEADER = ["left", "right"] as const;
+
 export interface ScreenProps {
   children?: React.ReactNode;
   title?: string;
@@ -33,9 +36,13 @@ export interface ScreenProps {
   top?: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
   testID?: string;
+  /** Dải đầu trang có màu (PageHeader): nằm ngoài vùng cuộn nên tên trang luôn thấy; tự lo vùng an toàn phía trên */
+  header?: React.ReactNode;
+  /** Màu nền cả trang (màu nhạt của trang) */
+  bg?: string;
 }
 
-export function Screen({ children, title, back, onBack, right, scroll = true, refreshing, onRefresh, top, contentStyle, testID }: ScreenProps) {
+export function Screen({ children, title, back, onBack, right, scroll = true, refreshing, onRefresh, top, contentStyle, testID, header: pageHeader, bg }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const header =
     back || title || right ? (
@@ -58,7 +65,8 @@ export function Screen({ children, title, back, onBack, right, scroll = true, re
     </>
   );
   return (
-    <SafeAreaView edges={["top", "left", "right"]} style={st.safe} testID={testID}>
+    <SafeAreaView edges={pageHeader ? EDGES_HEADER : EDGES} style={[st.safe, bg ? { backgroundColor: bg } : null]} testID={testID}>
+      {pageHeader}
       {top}
       {scroll ? (
         <ScrollView

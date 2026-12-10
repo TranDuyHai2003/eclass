@@ -9,6 +9,4 @@ export { Skeleton, SkeletonCard } from "./Skeleton";
 export { Dialog, Sheet } from "./Dialog";
 export { StatusBadge, STATUS_UI } from "./StatusBadge";
 export { CallTeacher } from "./CallTeacher";
-export { Segmented, type Segment } from "./Segmented";
-export { Tile, TileGrid, TILE_TONE_FG, type TileTone } from "./Tile";
-export { colors, space, radius, hit, shadow } from "./theme";
+export { colors, space, radius, hit, shadow, pages, type PageKey } from "./theme";

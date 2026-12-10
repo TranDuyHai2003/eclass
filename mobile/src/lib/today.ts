@@ -1,5 +1,5 @@
 /**
- * Câu "Hôm nay" ở Trang chính (PLAN mục 8.3), theo thứ tự ưu tiên:
+ * Thẻ "Hôm nay" ở đầu trang Lịch học (PLAN mục 8.3, giao diện 3.0), theo thứ tự ưu tiên:
  * đã điểm danh hôm nay → có buổi chưa kết thúc → không có buổi (buổi tới) → chưa có lịch.
  * Hàm thuần để test từng trường hợp.
  */
@@ -20,6 +20,20 @@ export interface TodayCard {
   status: AttendanceStatus | null;
   /** Ghi chú lịch của thầy (vd Nghỉ Tết) */
   notice: string | null;
+  /** Hôm nay có buổi chưa điểm danh → giờ học vẽ chữ lớn "19:00 ── 21:00" */
+  time: { start: string; end: string } | null;
+  /** Nhãn nhỏ cạnh ngày: "Còn 1 giờ 30 phút" / "Đang học" */
+  badge: string | null;
+}
+
+/** "17:30" → "19:00": "Còn 1 giờ 30 phút"; đã tới giờ → null */
+export function countdownLabel(now: string, start: string): string | null {
+  const m = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const d = m(start) - m(now);
+  if (!Number.isFinite(d) || d <= 0) return null;
+  const h = Math.floor(d / 60);
+  const r = d % 60;
+  return `Còn ${h ? `${h} giờ` : ""}${h && r ? " " : ""}${r ? `${r} phút` : ""}`;
 }
 
 const TONE_OF: Record<AttendanceStatus, TodayTone> = { PRESENT: "green", LATE: "amber", ABSENT_EXCUSED: "blue", ABSENT_UNEXCUSED: "red" };
@@ -30,7 +44,7 @@ const SENTENCE: Record<AttendanceStatus, (n: string) => string> = {
   ABSENT_UNEXCUSED: (n) => `${n} nghỉ học không phép`,
 };
 
-export function todayCard(s: Pick<Summary, "child" | "today" | "schedule" | "attendance">): TodayCard {
+export function todayCard(s: Pick<Summary, "child" | "today" | "schedule" | "attendance"> & { serverTime?: string }): TodayCard {
   const name = s.child.firstName;
   const heading = `Hôm nay · ${formatWeekdayDM(s.today)}`;
   const notice = s.schedule.notice;
@@ -44,18 +58,21 @@ export function todayCard(s: Pick<Summary, "child" | "today" | "schedule" | "att
       sub: [`Thầy điểm danh lúc ${fmtTime(marked.markedAt)}`, marked.note ? `Thầy ghi: ${marked.note}` : null].filter(Boolean).join(" · "),
       status: marked.status,
       notice,
+      time: null,
+      badge: null,
     };
   }
   const next = s.schedule.next;
   if (next && next.date === s.today) {
-    const when = next.ongoing ? `đang có buổi học (${next.startTime} đến ${next.endTime})` : `có buổi học lúc ${next.startTime}`;
     return {
       tone: "blue",
       heading,
-      title: `Hôm nay ${name} ${when}`,
-      sub: online || next.mode === "ONLINE" ? "Buổi học online, không điểm danh tại lớp." : "Thầy điểm danh xong, app sẽ báo ở đây.",
+      title: next.ongoing ? `${name} đang trong giờ học` : `Hôm nay ${name} có buổi học`,
+      sub: online || next.mode === "ONLINE" ? "Buổi học online, không điểm danh tại lớp." : "Học tại lớp. Thầy điểm danh xong, app sẽ báo ở đây.",
       status: null,
       notice,
+      time: { start: next.startTime, end: next.endTime },
+      badge: next.ongoing ? "Đang học" : s.serverTime ? countdownLabel(fmtTime(s.serverTime), next.startTime) : null,
     };
   }
   if (next) {
@@ -66,10 +83,12 @@ export function todayCard(s: Pick<Summary, "child" | "today" | "schedule" | "att
       sub: `Buổi tới: ${fmtNextDay(next.date, s.today)} lúc ${next.startTime}${next.mode === "ONLINE" ? " (online)" : ""}`,
       status: null,
       notice,
+      time: null,
+      badge: null,
     };
   }
   if (s.schedule.items.length === 0) {
-    return { tone: "muted", heading, title: `Chưa có lịch học của ${name}`, sub: "Khi thầy xếp lịch, app sẽ hiện ở đây.", status: null, notice };
+    return { tone: "muted", heading, title: `Chưa có lịch học của ${name}`, sub: "Khi thầy xếp lịch, app sẽ hiện ở đây.", status: null, notice, time: null, badge: null };
   }
-  return { tone: "muted", heading, title: `Hôm nay ${name} không có buổi học`, sub: null, status: null, notice };
+  return { tone: "muted", heading, title: `Hôm nay ${name} không có buổi học`, sub: null, status: null, notice, time: null, badge: null };
 }

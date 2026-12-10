@@ -36,7 +36,7 @@ env:
 - hideKeyboard
 - tapOn:
     id: register-submit
-# Hướng dẫn nhanh 4 thẻ
+# Hướng dẫn nhanh 5 thẻ
 - assertVisible:
     id: guide
 - tapOn:
@@ -46,39 +46,52 @@ env:
 - tapOn:
     id: guide-next
 - tapOn:
+    id: guide-next
+- tapOn:
     id: guide-done
-# 4 mục
+# 5 trang (giao diện 3.0): Lịch học · Điểm danh · Điểm số · Bài tập · Thêm
 - assertVisible:
     id: today-card
-- assertVisible: "Cần chú ý"
 - assertVisible:
-    id: home-tiles
+    id: quick-actions
+- scrollUntilVisible:
+    element:
+      id: schedule-card
 - tapOn:
     id: tab-attendance
-- tapOn:
-    id: seg-schedule
 - assertVisible:
-    id: schedule-card
+    id: page-head-att
 - tapOn:
     id: tab-work
 - assertVisible:
     id: grades-summary
 - tapOn:
-    id: seg-homework
+    id: tab-tasks
 - assertVisible:
     id: filter-todo
 - tapOn:
     id: tab-account
+- tapOn:
+    id: open-settings
 - assertVisible: "Con bạn đang theo dõi"
 # Cỡ chữ Rất lớn không vỡ màn
+- scrollUntilVisible:
+    element:
+      id: font-xlarge
 - tapOn:
     id: font-xlarge
+- back
 - tapOn:
     id: tab-index
 - assertVisible:
     id: today-card
 - tapOn:
     id: tab-account
+- tapOn:
+    id: open-settings
+- scrollUntilVisible:
+    element:
+      id: logout
 # Đăng xuất hỏi lại
 - tapOn:
     id: logout

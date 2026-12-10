@@ -1,65 +1,34 @@
 /**
- * Đi học (PLAN mục 8.3 + PLAN-ui2 mục 1): ba mục riêng — Lịch học · Điểm danh · Xin nghỉ — chọn bằng thanh trên cùng.
- * `?tab=` chọn mục; `?day=` mở bảng chi tiết ngày (mục Điểm danh); `?leaves=1` sang mục Xin nghỉ.
+ * Điểm danh (giao diện 3.0, PLAN-ui2 mục 6): một trang riêng — vòng tròn tỉ lệ đi học, lịch tháng, từng buổi, 6 tháng gần đây.
+ * `?day=` mở bảng chi tiết ngày (từ thông báo). Lịch học nằm ở trang mở đầu, Xin nghỉ là trang con `/leave`.
  */
 import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { Screen, T, Card, Button, Sheet, Dialog, StatusBadge, Segmented, type Segment, colors, space } from "@/ui";
-import { ChildHeader } from "@/components/ChildHeader";
+import { Screen, T, Icon, Card, Button, Sheet, StatusBadge, colors, pages, space } from "@/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/components/DataState";
-import { LeaveSheet } from "@/components/LeaveSheet";
-import { ScheduleSection } from "@/components/attendance/ScheduleSection";
 import { AttendanceSection } from "@/components/attendance/AttendanceSection";
-import { LeaveSection } from "@/components/attendance/LeaveSection";
-import { api } from "@/api/endpoints";
-import { isApiError } from "@/api/client";
-import { qk, useAttendance, useAttendanceHistory, useLeaves } from "@/api/queries";
+import { useAttendance, useAttendanceHistory, useLeaves } from "@/api/queries";
 import { useAuth } from "@/state/auth";
-import type { LeaveItem } from "@/shared/parent-api";
 import { buildCells, explainDay, leaveText, type DayCell } from "@/lib/calendar";
 import { fmtTime } from "@/lib/format";
 import { formatWeekdayDM, vnMonth } from "@/shared/vn-date";
-
-export type AttendanceTab = "schedule" | "attendance" | "leave";
-const TABS: AttendanceTab[] = ["schedule", "attendance", "leave"];
-export const isAttendanceTab = (v: unknown): v is AttendanceTab => TABS.includes(v as AttendanceTab);
 
 export default function Attendance() {
   const auth = useAuth();
   const childId = auth.child?.id ?? null;
   const online = auth.child?.studentType === "ONLINE";
-  const params = useLocalSearchParams<{ tab?: string; day?: string; t?: string; leaves?: string }>();
-  const [tab, setTab] = useState<AttendanceTab>(isAttendanceTab(params.tab) ? params.tab : "attendance");
+  const params = useLocalSearchParams<{ day?: string; t?: string }>();
   const [month, setMonth] = useState<string | null>(null);
   const q = useAttendance(childId, month);
   useChildNotFound(childId, q.error);
   const d = q.data;
   const [openDay, setOpenDay] = useState<string | null>(null);
-  const qc = useQueryClient();
   const lv = useLeaves(childId);
   const hist = useAttendanceHistory(childId);
-  const [leaveOpen, setLeaveOpen] = useState(false);
-  const [cancelLeave, setCancelLeave] = useState<LeaveItem | null>(null);
-  const [cancelBusy, setCancelBusy] = useState(false);
-  const [cancelErr, setCancelErr] = useState<string | null>(null);
-  const [justSent, setJustSent] = useState<string | null>(null);
 
-  // Tham số mở màn (mỗi giá trị áp dụng một lần): ?tab= → chọn mục; ?leaves= → mục Xin nghỉ; ?day= → mục Điểm danh + bảng ngày
-  const [appliedTab, setAppliedTab] = useState<string | undefined>();
-  const tabKey = params.tab ? `${params.tab}|${params.t ?? ""}` : undefined;
-  if (tabKey && tabKey !== appliedTab) {
-    setAppliedTab(tabKey);
-    if (isAttendanceTab(params.tab)) setTab(params.tab);
-  }
-  const [appliedLeaves, setAppliedLeaves] = useState<string | undefined>();
-  const leavesKey = params.leaves ? `${params.leaves}|${params.t ?? ""}` : undefined;
-  if (leavesKey && leavesKey !== appliedLeaves) {
-    setAppliedLeaves(leavesKey);
-    setLeaveOpen(false);
-    setTab("leave");
-  }
+  // ?day= (mỗi giá trị áp dụng một lần; &t= để bấm lại cùng ngày vẫn mở) → sang đúng tháng + mở bảng ngày
   const [appliedDay, setAppliedDay] = useState<string | undefined>();
   const day = params.day;
   const dayKey = day ? `${day}|${params.t ?? ""}` : undefined;
@@ -67,25 +36,7 @@ export default function Attendance() {
     setAppliedDay(dayKey);
     setMonth(day.slice(0, 7));
     setOpenDay(day);
-    setTab("attendance");
   }
-
-  const doCancel = async () => {
-    if (!cancelLeave || !childId) return;
-    setCancelBusy(true);
-    setCancelErr(null);
-    try {
-      await api.cancelLeave(childId, cancelLeave.id);
-      qc.invalidateQueries({ queryKey: qk.leaves(childId) });
-      qc.invalidateQueries({ queryKey: qk.attendance(childId, cancelLeave.day.slice(0, 7)) });
-      qc.invalidateQueries({ queryKey: qk.summary(childId) });
-      setCancelLeave(null);
-    } catch (ex) {
-      setCancelErr(isApiError(ex) ? ex.message : "Chưa rút được đơn. Hãy thử lại.");
-    } finally {
-      setCancelBusy(false);
-    }
-  };
 
   const leaves = lv.data?.items;
   const cells = useMemo(() => (d ? buildCells({ ...d, leaves: [...(d.leaves ?? []), ...(leaves ?? [])] }) : []), [d, leaves]);
@@ -94,69 +45,37 @@ export default function Attendance() {
   const shown = month ?? d?.month ?? currentMonth;
   const loadingMonth = q.isPlaceholderData || (!!d && d.month !== shown);
   const canNext = shown < currentMonth;
-  const pendingLeaves = (leaves ?? []).filter((l) => l.status === "PENDING").length;
   const onOpenDay = useCallback((dd: string) => setOpenDay(dd), []);
-  const onCancel = useCallback((l: LeaveItem) => setCancelLeave(l), []);
-  const onLeaveOpen = useCallback(() => setLeaveOpen(true), []);
   const firstName = auth.child?.firstName ?? "con";
-
-  const segments: Segment<AttendanceTab>[] = [
-    { key: "schedule", label: "Lịch học", icon: "calendar" },
-    { key: "attendance", label: "Điểm danh", icon: "calendarCheck" },
-    ...(online ? [] : [{ key: "leave" as const, label: "Xin nghỉ", icon: "calendarOff" as const, badge: pendingLeaves }]),
-  ];
-  const shownTab: AttendanceTab = online && tab === "leave" ? "attendance" : tab;
+  const refetch = () => q.refetch();
 
   return (
-    <Screen refreshing={q.isFetching && !!d} onRefresh={() => q.refetch()} top={<StaleBanner q={q} />} testID="attendance">
-      <ChildHeader updatedAt={q.dataUpdatedAt} fetching={q.isFetching} onRefresh={() => q.refetch()} />
-      <Segmented items={segments} value={shownTab} onChange={setTab} testID="seg" />
+    <Screen
+      header={<PageHeader page="att" updatedAt={q.dataUpdatedAt} fetching={q.isFetching} onRefresh={refetch} />}
+      bg={pages.att.tint}
+      refreshing={q.isFetching && !!d}
+      onRefresh={refetch}
+      top={<StaleBanner q={q} />}
+      testID="attendance"
+    >
       {!d && q.isPending ? <LoadingCards /> : null}
-      {!d && q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} /> : null}
-      {d && shownTab === "schedule" ? <ScheduleSection schedule={d.schedule} today={d.today} firstName={firstName} /> : null}
-      {d && shownTab === "attendance" ? (
+      {!d && q.error ? <ErrorState error={q.error} onRetry={refetch} retrying={q.isFetching} /> : null}
+      {d ? (
         online ? (
-          <Card>
-            <T color={colors.muted}>{firstName} học online nên không có điểm danh tại lớp.</T>
+          <Card testID="attendance-online">
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: pages.att.soft, alignItems: "center", justifyContent: "center" }}>
+                <Icon name="monitor" size={24} color={pages.att.fg} />
+              </View>
+              <T color={colors.muted} style={{ flex: 1 }}>
+                {firstName} học online nên không có điểm danh tại lớp. Bài làm và điểm của con vẫn xem ở trang Điểm số và Bài tập.
+              </T>
+            </View>
           </Card>
         ) : (
           <AttendanceSection d={d} cells={cells} shown={shown} canNext={canNext} loadingMonth={loadingMonth} onMonth={setMonth} onOpenDay={onOpenDay} history={hist.data} firstName={firstName} />
         )
       ) : null}
-      {d && shownTab === "leave" ? <LeaveSection items={leaves ?? []} today={d.today} firstName={firstName} justSent={justSent} onOpen={onLeaveOpen} onCancel={onCancel} /> : null}
-
-      {childId && d ? (
-        <LeaveSheet
-          visible={leaveOpen}
-          onClose={() => setLeaveOpen(false)}
-          childId={childId}
-          childFirstName={firstName}
-          today={d.today}
-          allowedDays={lv.data?.allowedDays ?? []}
-          reasons={lv.data?.reasons ?? ["Con ốm", "Việc gia đình", "Lý do khác"]}
-          onCreated={(l) => setJustSent(l.day)}
-        />
-      ) : null}
-      <Dialog
-        visible={!!cancelLeave}
-        title={`Rút đơn xin nghỉ ${cancelLeave ? formatWeekdayDM(cancelLeave.day) : ""}?`}
-        message="Thầy sẽ không thấy đơn này nữa. Bạn có thể gửi lại sau."
-        confirmText="Rút đơn"
-        danger
-        busy={cancelBusy}
-        onConfirm={doCancel}
-        onCancel={() => {
-          setCancelLeave(null);
-          setCancelErr(null);
-        }}
-      >
-        {cancelErr ? (
-          <T v="small" bold color={colors.red}>
-            {cancelErr}
-          </T>
-        ) : null}
-      </Dialog>
-
       <Sheet visible={!!cell} onClose={() => setOpenDay(null)}>
         {cell ? <DayDetail cell={cell} onClose={() => setOpenDay(null)} /> : null}
       </Sheet>

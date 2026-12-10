@@ -1,4 +1,4 @@
-import { todayCard } from "@/lib/today";
+import { countdownLabel, todayCard } from "@/lib/today";
 import type { Summary } from "@/shared/parent-api";
 
 const child: Summary["child"] = { id: "c1", name: "Nguyễn Văn An", firstName: "An", className: "12A1", studentType: "OFFLINE", avatarUrl: null, relation: "Mẹ" };
@@ -26,9 +26,14 @@ describe("câu Hôm nay", () => {
   });
   it("có buổi hôm nay chưa kết thúc → xanh, nói giờ", () => {
     const s = base({ schedule: { ...base().schedule, next: { date: "2026-12-09", weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false } } });
-    expect(todayCard(s)).toMatchObject({ tone: "blue", title: "Hôm nay An có buổi học lúc 19:00", sub: "Thầy điểm danh xong, app sẽ báo ở đây." });
+    expect(todayCard(s)).toMatchObject({ tone: "blue", title: "Hôm nay An có buổi học", sub: "Học tại lớp. Thầy điểm danh xong, app sẽ báo ở đây.", time: { start: "19:00", end: "21:00" } });
+    // đếm ngược theo giờ máy chủ (giờ VN)
+    expect(todayCard({ ...s, serverTime: "2026-12-09T10:30:00.000Z" }).badge).toBe("Còn 1 giờ 30 phút");
+    expect(todayCard({ ...s, serverTime: "2026-12-09T11:45:00.000Z" }).badge).toBe("Còn 15 phút");
+    expect(countdownLabel("17:00", "19:00")).toBe("Còn 2 giờ");
+    expect(countdownLabel("19:10", "19:00")).toBeNull();
     const on = base({ schedule: { ...base().schedule, next: { date: "2026-12-09", weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: true } } });
-    expect(todayCard(on).title).toBe("Hôm nay An đang có buổi học (19:00 đến 21:00)");
+    expect(todayCard(on)).toMatchObject({ title: "An đang trong giờ học", badge: "Đang học", time: { start: "19:00", end: "21:00" } });
   });
   it("không có buổi → buổi tới (ngày mai / thứ)", () => {
     const s = base({ schedule: { ...base().schedule, next: { date: "2026-12-11", weekday: 5, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false } } });

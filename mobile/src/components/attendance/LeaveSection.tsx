@@ -1,4 +1,4 @@
-/** Mục "Xin nghỉ" (đợt 2 + PLAN-ui2): đơn sắp tới / chờ duyệt, nút mở tấm gửi đơn, lịch sử đơn đã xong */
+/** Nội dung trang con "Xin nghỉ cho con" (đợt 2; giao diện 3.0 mở từ Lịch học hoặc Thêm): đơn sắp tới / chờ duyệt, nút mở tấm gửi đơn, lịch sử đơn đã xong */
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
 import { T, Icon, Card, SectionTitle, Divider, Button, colors } from "@/ui";
@@ -19,7 +19,7 @@ export const LeaveSection = memo(function LeaveSection({ items, today, firstName
   return (
     <>
       <Card testID="leave-card">
-        <SectionTitle title={`Xin nghỉ cho ${firstName}`} icon="calendarOff" iconColor={colors.rose} />
+        <SectionTitle title={`Gửi đơn xin nghỉ cho ${firstName}`} icon="calendarOff" iconColor={colors.primary} iconBg={colors.primarySoft} />
         <T v="small">Chọn buổi, chọn lý do, thầy duyệt xong app sẽ báo. Chỉ xin được buổi tại lớp trong 30 ngày tới.</T>
         {justSent ? (
           <View style={st.sent} testID="leave-sent">
@@ -29,10 +29,10 @@ export const LeaveSection = memo(function LeaveSection({ items, today, firstName
             </T>
           </View>
         ) : null}
-        <Button title="Xin nghỉ cho con" kind="primary" icon="calendarOff" onPress={onOpen} testID="leave-open" />
+        <Button title="Viết đơn xin nghỉ" kind="primary" icon="calendarCheck" onPress={onOpen} testID="leave-open" />
       </Card>
       <Card>
-        <SectionTitle title="Đơn sắp tới" icon="hourglass" iconColor={colors.amber} />
+        <SectionTitle title="Đơn sắp tới" icon="hourglass" iconColor={colors.amber} iconBg={colors.amberSoft} />
         {active.length === 0 ? <T color={colors.muted}>Không có đơn nào đang chờ hay sắp tới.</T> : null}
         {active.map((l, i) => (
           <View key={l.id}>
@@ -50,7 +50,7 @@ export const LeaveSection = memo(function LeaveSection({ items, today, firstName
       </Card>
       {past.length > 0 ? (
         <Card testID="leave-history">
-          <SectionTitle title="Đơn đã qua" icon="doc" iconColor={colors.muted} />
+          <SectionTitle title="Đơn đã qua" icon="doc" iconColor={colors.muted} iconBg={colors.slateSoft} />
           {past.map((l, i) => (
             <View key={l.id}>
               {i > 0 ? <Divider /> : null}

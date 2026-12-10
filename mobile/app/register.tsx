@@ -41,7 +41,7 @@ export default function Register() {
       await auth.signIn(r);
       router.dismissAll();
       router.replace("/(tabs)");
-      if (!prefs.guideSeen) router.push("/guide"); // 4 thẻ đè lên Trang chính
+      if (!prefs.guideSeen) router.push("/guide"); // các thẻ hướng dẫn đè lên trang Lịch học
     } catch (ex) {
       if (isApiError(ex) && ex.code === "PHONE_TAKEN") {
         setTaken(true);

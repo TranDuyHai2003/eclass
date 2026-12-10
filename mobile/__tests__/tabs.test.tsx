@@ -1,12 +1,13 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Attendance from "../app/(tabs)/attendance";
 import Work from "../app/(tabs)/work";
-import Account from "../app/(tabs)/account";
+import Tasks from "../app/(tabs)/tasks";
+import Settings from "../app/settings";
 import { StyleSheet } from "react-native";
 import { T } from "@/ui";
 import { child, child2, parent, renderApp, router, serverTime, setParams } from "./helpers";
 
-jest.mock("@/api/endpoints", () => ({ api: { attendance: jest.fn(), grades: jest.fn(), homework: jest.fn(), me: jest.fn(), removeChild: jest.fn(), logout: jest.fn(), config: jest.fn(), leaves: jest.fn(), attendanceHistory: jest.fn(), fees: jest.fn(), remarks: jest.fn() } }));
+jest.mock("@/api/endpoints", () => ({ api: { summary: jest.fn(), attendance: jest.fn(), grades: jest.fn(), homework: jest.fn(), me: jest.fn(), removeChild: jest.fn(), logout: jest.fn(), config: jest.fn(), leaves: jest.fn(), attendanceHistory: jest.fn(), fees: jest.fn(), remarks: jest.fn() } }));
 const { api } = jest.requireMock("@/api/endpoints") as { api: Record<string, jest.Mock> };
 
 beforeEach(() => {
@@ -36,18 +37,16 @@ const attendance = {
   leaves: [],
 };
 
-describe("Đi học", () => {
-  it("lịch tuần đủ thứ, Đi học 1 / 2 buổi, từng buổi, lịch tháng; bấm ngày mở chi tiết; không sang tháng tương lai", async () => {
+describe("Điểm danh", () => {
+  it("tên trang, Đi học 1 / 2 buổi, từng buổi, lịch tháng; bấm ngày mở chi tiết; không sang tháng tương lai", async () => {
     api.attendance.mockResolvedValue(attendance);
     await renderApp(<Attendance />);
     await screen.findByTestId("attended");
-    // Mục Lịch học riêng
-    await fireEvent.press(screen.getByTestId("seg-schedule"));
-    expect(screen.getByText(/Thứ 2, Thứ 4/)).toBeTruthy();
-    expect(screen.getByTestId("next-session")).toHaveTextContent("Hôm nay lúc 19:00");
-    expect(screen.getByText("Thầy nhắn: Nghỉ Tết 25/01–02/02")).toBeTruthy();
-    expect(screen.queryByTestId("calendar")).toBeNull();
-    await fireEvent.press(screen.getByTestId("seg-attendance"));
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Điểm danh");
+    // Lịch học đã sang trang mở đầu, ở đây không còn thanh chọn mục
+    expect(screen.queryByTestId("seg-schedule")).toBeNull();
+    expect(screen.queryByTestId("schedule-card")).toBeNull();
+    expect(screen.getByText("Từng buổi trong tháng")).toBeTruthy();
     expect(screen.getByTestId("attended")).toHaveTextContent("Đi học 1 / 2 buổi");
     expect(screen.getByText("Thầy ghi: Không báo trước")).toBeTruthy();
     expect(screen.getByTestId("month-title")).toHaveTextContent("Tháng 12/2026");
@@ -85,13 +84,12 @@ describe("Đi học", () => {
   it("con học online → câu giải thích, không có lịch tháng", async () => {
     api.attendance.mockResolvedValue({ ...attendance, days: [] });
     await renderApp(<Attendance />, { children: [child2] });
-    await screen.findByText("Bình học online nên không có điểm danh tại lớp.");
+    await screen.findByText(/Bình học online nên không có điểm danh tại lớp\./);
     expect(screen.queryByTestId("calendar")).toBeNull();
-    expect(screen.queryByTestId("seg-leave")).toBeNull(); // học online không xin nghỉ
   });
 });
 
-describe("Bài và điểm", () => {
+describe("Điểm số · Bài tập", () => {
   const grades = {
     serverTime,
     courses: [{ id: "k", title: "Toán 12" }],
@@ -114,50 +112,85 @@ describe("Bài và điểm", () => {
       { lessonId: "l2", title: "Bài 14", courseTitle: "Toán 12", dueAt: "2026-12-12T14:00:00.000Z", state: "not_submitted", feedback: null, submittedAt: null, attachmentCount: 0, onTime: null, review: null },
     ],
   };
-  it("mục Điểm số: điểm trung bình + bài đã chấm theo khoá; mục Bài tập: ba nút có đếm, danh sách gộp đúng thứ tự, lọc Chưa làm", async () => {
+  it("Điểm số: tên trang, điểm trung bình, ba ô số, bài đã chấm gom theo khoá; không có bộ lọc bài tập", async () => {
     api.grades.mockResolvedValue(grades);
     api.homework.mockResolvedValue(homework);
     await renderApp(<Work />);
     await screen.findByTestId("average");
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Điểm số");
     expect(screen.getByTestId("average")).toHaveTextContent("8,1");
-    // Điểm số chỉ có bài đã chấm, gom theo khoá
-    expect(screen.getAllByTestId(/^work-/).map((r) => r.props.testID)).toEqual(["work-h:l1", "work-t:t1"]);
-    expect(screen.getByTestId("course-Toán 12")).toBeTruthy();
+    expect(screen.getByTestId("grade-stats")).toHaveTextContent(/8,5Cao nhất8,5Thấp nhất1Chờ chấm/);
+    // chỉ có bài đã chấm, gom theo khoá
+    expect(screen.getAllByTestId(/^work-[th]:/).map((r) => r.props.testID)).toEqual(["work-h:l1", "work-t:t1"]);
+    expect(screen.getByTestId("course-Toán 12")).toHaveTextContent(/Toán 122 bài/);
     expect(screen.queryByTestId("filter-todo")).toBeNull();
-    await fireEvent.press(screen.getByTestId("seg-homework"));
-    expect(screen.getByTestId("filter-todo")).toHaveTextContent("Chưa làm2bài");
-    expect(screen.getByTestId("filter-pending")).toHaveTextContent("Chờ chấm1bài");
-    expect(screen.getByTestId("filter-done")).toHaveTextContent("Đã chấm2bài");
-    const rows = screen.getAllByTestId(/^work-/).map((r) => r.props.testID);
-    expect(rows).toEqual(["work-t:t2", "work-h:l2", "work-t:t3", "work-h:l1", "work-t:t1"]);
+    await fireEvent.press(screen.getByTestId("work-t:t1"));
+    expect(router.push).toHaveBeenCalledWith("/test/t1");
+  });
+  it("Bài tập: ba ô có đếm, mở trang là thấy Chưa làm; đổi ô → đổi danh sách và tên mục", async () => {
+    api.grades.mockResolvedValue(grades);
+    api.homework.mockResolvedValue(homework);
+    await renderApp(<Tasks />);
+    await screen.findByTestId("filter-todo");
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Bài tập");
+    expect(screen.getByTestId("filter-todo")).toHaveTextContent("2Chưa làm");
+    expect(screen.getByTestId("filter-pending")).toHaveTextContent("1Chờ chấm");
+    expect(screen.getByTestId("filter-done")).toHaveTextContent("2Đã chấm");
+    expect(screen.getByTestId("filter-todo")).toBeSelected();
+    const ids = () => screen.getAllByTestId(/^work-[th]:/).map((r) => r.props.testID);
+    expect(ids()).toEqual(["work-t:t2", "work-h:l2"]);
+    expect(screen.getByText("Bài chưa làm")).toBeTruthy();
     expect(screen.getByText("Đã quá hạn từ 05/12")).toBeTruthy();
     expect(screen.getByText("Hạn nộp: còn 3 ngày (đến 12/12)")).toBeTruthy();
-    expect(screen.getByText("Đạt")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("filter-todo"));
-    expect(screen.getAllByTestId(/^work-/).length).toBe(2);
     await fireEvent.press(screen.getByTestId("work-t:t2"));
     expect(router.push).toHaveBeenCalledWith("/test/t2");
-    await fireEvent.press(screen.getByTestId("filter-todo"));
-    expect(screen.getAllByTestId(/^work-/).length).toBe(5);
+    await fireEvent.press(screen.getByTestId("filter-pending"));
+    expect(ids()).toEqual(["work-t:t3"]);
+    expect(screen.getByText("Bài đang chờ thầy chấm")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("filter-done"));
+    expect(ids()).toEqual(["work-h:l1", "work-t:t1"]);
+    expect(screen.getByText("Đạt")).toBeTruthy();
+    // bấm lại ô đang chọn vẫn giữ nguyên (luôn có một nhóm được chọn)
+    await fireEvent.press(screen.getByTestId("filter-done"));
+    expect(ids()).toEqual(["work-h:l1", "work-t:t1"]);
   });
-  it("không có bài → câu trống cụ thể", async () => {
+  it("Bài tập: danh sách dài chỉ vẽ 10 bài đầu, bấm Xem thêm mới vẽ tiếp", async () => {
+    const many = Array.from({ length: 23 }, (_, i) => ({ ...grades.items[1], testId: `x${i}`, title: `Đề thử ${i}` }));
+    api.grades.mockResolvedValue({ ...grades, items: many });
+    api.homework.mockResolvedValue({ ...homework, items: [] });
+    await renderApp(<Tasks />);
+    await screen.findByTestId("work-more");
+    expect(screen.getAllByTestId(/^work-[th]:/).length).toBe(10);
+    expect(screen.getByTestId("work-more")).toHaveTextContent("Xem thêm 10 bài (còn 13)");
+    await fireEvent.press(screen.getByTestId("work-more"));
+    expect(screen.getAllByTestId(/^work-[th]:/).length).toBe(20);
+    await fireEvent.press(screen.getByTestId("work-more"));
+    expect(screen.getAllByTestId(/^work-[th]:/).length).toBe(23);
+    expect(screen.queryByTestId("work-more")).toBeNull();
+  });
+  it("Điểm số trống → câu trống cụ thể", async () => {
     api.grades.mockResolvedValue({ ...grades, average: null, gradedCount: 0, pendingCount: 0, notDoneCount: 0, items: [] });
     api.homework.mockResolvedValue({ ...homework, notSubmittedCount: 0, items: [] });
     await renderApp(<Work />);
     await screen.findByText("Chưa có bài nào được chấm. Bài có điểm sẽ xếp ở đây theo từng khoá học.");
     expect(screen.getByTestId("average")).toHaveTextContent("—");
-    await fireEvent.press(screen.getByTestId("seg-homework"));
-    expect(screen.getByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.")).toBeTruthy();
+    expect(screen.queryByTestId("grade-stats")).toBeNull();
+  });
+  it("Bài tập trống → câu trống cụ thể", async () => {
+    api.grades.mockResolvedValue({ ...grades, average: null, gradedCount: 0, pendingCount: 0, notDoneCount: 0, items: [] });
+    api.homework.mockResolvedValue({ ...homework, notSubmittedCount: 0, items: [] });
+    await renderApp(<Tasks />);
+    await screen.findByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.");
   });
 });
 
-describe("Tài khoản", () => {
+describe("Tài khoản và cài đặt (trang con mở từ Thêm)", () => {
   it("tên + SĐT che giữa, con đang theo dõi, bỏ theo dõi hỏi lại với nút 'Không, giữ lại', cỡ chữ đổi là thấy ngay", async () => {
     api.me.mockResolvedValue({ serverTime, parent, children: [child, child2] });
     api.removeChild.mockResolvedValue({ serverTime, ok: true });
     await renderApp(
       <>
-        <Account />
+        <Settings />
         <T testID="probe">x</T>
       </>,
       { children: [child, child2] },
@@ -179,7 +212,7 @@ describe("Tài khoản", () => {
   it("đăng xuất hỏi lại rồi gọi server và về Chào mừng", async () => {
     api.me.mockResolvedValue({ serverTime, parent, children: [child] });
     api.logout.mockResolvedValue({ serverTime, ok: true });
-    await renderApp(<Account />);
+    await renderApp(<Settings />);
     await fireEvent.press(screen.getByTestId("logout"));
     expect(screen.getByText("Đăng xuất khỏi app?")).toBeTruthy();
     await fireEvent.press(screen.getAllByText("Đăng xuất").at(-1)!);

@@ -1,23 +1,41 @@
-/** Tài khoản (PLAN mục 8.3 + PLAN-ui2): thẻ tôi · Con bạn đang theo dõi · Cỡ chữ · Liên hệ thầy · Xem thêm (học phí, thông báo, nhận xét, mọi thay đổi) · Cài đặt (hướng dẫn, mật khẩu, quyền riêng tư) · Đăng xuất · Xoá tài khoản */
-import { useEffect, useState } from "react";
+/**
+ * Thêm (giao diện 3.0, PLAN-ui2 mục 6): mọi mục còn lại, mỗi dòng có biểu tượng + một câu tình trạng + số đỏ khi có việc mới.
+ * Thẻ hồ sơ → Tài khoản và cài đặt · Liên lạc với thầy (Thầy nhắn, Xin nghỉ, Thông báo chung, Nhận xét)
+ * · Học phí và thông báo (Học phí, Thông báo đã nhận, Thay đổi gần đây) · Gọi thầy / Zalo.
+ */
+import { useEffect } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Screen, T, Card, SectionTitle, Row, Divider, Button, Dialog, CallTeacher, colors, radius, space } from "@/ui";
-import { Avatar } from "@/components/ChildHeader";
+import { Screen, T, Icon, Card, SectionTitle, Divider, Button, CallTeacher, colors, pages, type IconName } from "@/ui";
+import { PageHeader } from "@/components/PageHeader";
+import { greeting } from "@/components/ChildHeader";
 import { useAuth } from "@/state/auth";
 import { useConfig } from "@/state/config";
-import { FONT_LABEL, FONT_SCALE, usePrefs, type FontSize } from "@/state/prefs";
-import { api } from "@/api/endpoints";
-import { APP_VERSION, isApiError } from "@/api/client";
-import { maskPhone } from "@/lib/format";
-import { useMe } from "@/api/queries";
-import { unregisterPush } from "@/lib/push";
+import { useLeaves, useMe, useSummary, useUnread } from "@/api/queries";
+import { summaryLines } from "@/lib/summary-lines";
+import { cap } from "@/shared/pronouns";
+import { formatMonth } from "@/shared/vn-date";
+import { initialOf } from "@/lib/format";
 
-export default function Account() {
+const P = pages.more;
+const TONE_FG = { green: colors.green, amber: colors.amber, red: colors.red, muted: colors.muted } as const;
+
+interface Item {
+  key: string;
+  label: string;
+  sub: string;
+  subColor?: string;
+  icon: IconName;
+  color: string;
+  bg: string;
+  pill?: string;
+  href: string;
+}
+
+export default function More() {
   const router = useRouter();
   const auth = useAuth();
   const { config } = useConfig();
-  const { prefs, setFontSize } = usePrefs();
   const me = useMe(!!auth.token);
   // Danh sách con mới nhất từ server (thầy gỡ / tên lớp đổi)
   const { setChildren } = auth;
@@ -25,189 +43,105 @@ export default function Account() {
   useEffect(() => {
     if (meData) setChildren(meData.children, meData.parent);
   }, [meData, setChildren]);
-  const [unlink, setUnlink] = useState<{ id: string; name: string } | null>(null);
-  const [logout, setLogout] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const child = auth.child;
+  const childId = child?.id ?? null;
+  const online = child?.studentType === "ONLINE";
+  const sum = useSummary(childId); // cùng cache với Lịch học
+  const unread = useUnread(!!auth.token);
+  const lv = useLeaves(online ? null : childId);
+  const s = sum.data;
+  const msgs = unread.data?.messages ?? 0;
+  const notifs = unread.data?.notifications ?? 0;
+  const pending = (lv.data?.items ?? []).filter((l) => l.status === "PENDING").length;
+  const ann = s?.announcement && !s.announcement.read ? s.announcement : null;
+  const fee = s ? summaryLines(s).find((l) => l.key === "fee") : undefined;
+  const firstName = child?.firstName ?? "con";
 
-  const doUnlink = async () => {
-    if (!unlink) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await api.removeChild(unlink.id);
-      auth.dropChild(unlink.id);
-      setUnlink(null);
-    } catch (ex) {
-      if (isApiError(ex) && ex.code === "CHILD_NOT_FOUND") {
-        auth.dropChild(unlink.id);
-        setUnlink(null);
-      } else setErr(isApiError(ex) ? ex.message : "Chưa bỏ theo dõi được. Hãy thử lại.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  const doLogout = async () => {
-    setBusy(true);
-    await unregisterPush(); // máy này không nhận push của tài khoản cũ nữa
-    await auth.signOut({ callServer: true });
-    setBusy(false);
-    setLogout(false);
-    router.replace("/welcome");
-  };
+  const contact: Item[] = [
+    { key: "messages", label: "Thầy nhắn", sub: msgs ? `${msgs} tin mới của thầy` : "Nhắn cho thầy việc của con", subColor: msgs ? colors.red : undefined, icon: "chat", color: colors.primary, bg: colors.primarySoft, pill: msgs ? String(msgs) : undefined, href: "/messages" },
+    ...(online ? [] : [{ key: "leave", label: `Xin nghỉ cho ${firstName}`, sub: pending ? `${pending} đơn đang chờ thầy duyệt` : "Con ốm hay nhà có việc", subColor: pending ? colors.amber : undefined, icon: "calendarOff" as const, color: colors.rose, bg: colors.roseSoft, pill: pending ? String(pending) : undefined, href: "/leave" }]),
+    { key: "announcements", label: "Thông báo chung", sub: ann ? `Mới: ${ann.title}` : "Thông báo thầy gửi cả lớp", subColor: ann ? colors.primary : undefined, icon: "megaphone", color: colors.amber, bg: colors.amberSoft, pill: ann ? "Mới" : undefined, href: ann ? `/announcements?open=${encodeURIComponent(ann.id)}` : "/announcements" },
+    { key: "remarks", label: "Nhận xét của thầy", sub: s?.remark ? `Mới nhất: ${formatMonth(s.remark.period).toLowerCase()}` : "Thầy nhận xét việc học từng tháng", icon: "star", color: colors.purple, bg: colors.purpleSoft, href: "/remarks" },
+  ];
+  const other: Item[] = [
+    ...(child?.canViewBilling === false ? [] : [{ key: "fees", label: "Học phí", sub: fee ? fee.value : "Các khoản theo tháng, cách chuyển khoản", subColor: fee ? TONE_FG[fee.tone] : undefined, icon: "wallet" as const, color: colors.teal, bg: colors.tealSoft, href: "/fees" }]),
+    { key: "notifications", label: "Thông báo đã nhận", sub: notifs ? `${notifs} thông báo chưa đọc` : "Mọi thông báo app đã gửi", subColor: notifs ? colors.red : undefined, icon: "bell", color: colors.primary, bg: colors.primarySoft, pill: notifs ? String(notifs) : undefined, href: "/notifications" },
+    { key: "activity", label: "Thay đổi gần đây", sub: "Điểm danh, điểm, bài nộp trong 30 ngày", icon: "activity", color: colors.sky, bg: colors.skySoft, href: "/activity" },
+  ];
   const zalo = config.contact.zalo;
   const zaloUrl = zalo ? (zalo.startsWith("http") ? zalo : `https://zalo.me/${zalo.replace(/\D/g, "")}`) : null;
+  const group = (items: Item[]) =>
+    items.map((it, i) => (
+      <View key={it.key}>
+        {i > 0 ? <Divider /> : null}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${it.label}. ${it.sub}`} onPress={() => router.push(it.href as never)} style={({ pressed }) => [st.row, pressed && { opacity: 0.7 }]} testID={`open-${it.key}`}>
+          <View style={[st.iconBox, { backgroundColor: it.bg }]}>
+            <Icon name={it.icon} size={24} color={it.color} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T bold>{it.label}</T>
+            <T v="small" bold={!!it.subColor} color={it.subColor} numberOfLines={2} testID={`sub-${it.key}`}>
+              {it.sub}
+            </T>
+          </View>
+          {it.pill ? (
+            <View style={st.pill} testID={`pill-${it.key}`}>
+              <T v="tiny" bold color="#FFFFFF">
+                {it.pill}
+              </T>
+            </View>
+          ) : null}
+          <Icon name="chevronRight" size={22} color={colors.faint} />
+        </Pressable>
+      </View>
+    ));
 
   return (
-    <Screen title="Tài khoản" testID="account">
-      <Card>
-        <View style={st.me}>
-          <Avatar name={auth.parent?.name ?? "?"} size={60} color={colors.purple} />
-          <View style={{ flex: 1 }}>
-            <T v="title" testID="parent-name">
+    <Screen header={<PageHeader page="more" updatedAt={sum.dataUpdatedAt} fetching={sum.isFetching} onRefresh={() => sum.refetch()} />} bg={P.tint} testID="more">
+      <Pressable accessibilityRole="button" accessibilityLabel="Tài khoản và cài đặt" onPress={() => router.push("/settings")} testID="open-settings">
+        <Card style={st.me}>
+          <View style={st.avatar}>
+            <T bold color="#FFFFFF" style={{ fontSize: 25, lineHeight: 32 }}>
+              {initialOf(auth.parent?.name ?? "?")}
+            </T>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <T v="small" testID="greeting">
+              {cap(greeting(auth.parent?.name, child?.relation))}
+            </T>
+            <T v="section" numberOfLines={1} testID="parent-name">
               {auth.parent?.name}
             </T>
-            <T v="small">Số điện thoại: {auth.parent ? maskPhone(auth.parent.phone) : ""}</T>
+            <T v="small" bold color={P.fg}>
+              Tài khoản và cài đặt ›
+            </T>
           </View>
-        </View>
-      </Card>
-
-      <Card>
-        <SectionTitle title="Con bạn đang theo dõi" icon="users" iconColor={colors.primary} />
-        {auth.children.map((c, i) => (
-          <View key={c.id}>
-            {i > 0 ? <Divider /> : null}
-            <View style={st.childRow} testID={`child-${c.id}`}>
-              <Avatar name={c.name} size={40} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T bold>{c.name}</T>
-                <T v="small">
-                  {c.className ? `Lớp ${c.className} · ` : ""}bạn là {c.relation}
-                </T>
-              </View>
-              <Button title="Bỏ theo dõi" kind="danger" small onPress={() => setUnlink({ id: c.id, name: c.firstName })} testID={`unlink-${c.id}`} />
-            </View>
-          </View>
-        ))}
-        <Button title="Thêm con khác" kind="secondary" icon="plus" onPress={() => router.push("/code?mode=add")} testID="add-child" />
-      </Card>
-
-      <Card>
-        <SectionTitle title="Cỡ chữ trong app" icon="textSize" iconColor={colors.teal} />
-        <View style={st.fontRow}>
-          {(Object.keys(FONT_LABEL) as FontSize[]).map((k) => {
-            const on = prefs.fontSize === k;
-            return (
-              <Pressable
-                key={k}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`Cỡ chữ ${FONT_LABEL[k]}`}
-                onPress={() => setFontSize(k)}
-                style={[st.font, on && st.fontOn]}
-                testID={`font-${k}`}
-              >
-                <T bold color={on ? "#FFFFFF" : colors.text} style={{ fontSize: 18 * FONT_SCALE[k], lineHeight: 26 * FONT_SCALE[k] }}>
-                  Aa
-                </T>
-                <T v="tiny" bold color={on ? "#FFFFFF" : colors.muted}>
-                  {FONT_LABEL[k]}
-                </T>
-              </Pressable>
-            );
-          })}
-        </View>
-        <T v="small">Đổi là thấy ngay. Chữ cũng to lên theo cài đặt cỡ chữ của điện thoại.</T>
-      </Card>
-
-      <Card>
-        <SectionTitle title="Liên hệ thầy" icon="phone" iconColor={colors.green} />
-        <CallTeacher />
-        {zaloUrl ? <Button title="Nhắn Zalo cho thầy" kind="secondary" icon="zalo" onPress={() => Linking.openURL(zaloUrl).catch(() => {})} /> : null}
-      </Card>
-
-      <Card>
-        <SectionTitle title="Xem thêm" />
-        {auth.child?.canViewBilling === false ? null : (
-          <>
-            <Row onPress={() => router.push("/fees")} icon="wallet" iconColor={colors.teal} iconBg={colors.tealSoft} testID="open-fees">
-              <T bold>Học phí</T>
-              <T v="small">Các khoản theo tháng, cách chuyển khoản</T>
-            </Row>
-            <Divider />
-          </>
-        )}
-        <Row onPress={() => router.push("/announcements")} icon="megaphone" iconColor={colors.rose} iconBg={colors.roseSoft} testID="open-announcements-account">
-          <T bold>Thông báo chung của thầy</T>
-        </Row>
-        <Divider />
-        <Row onPress={() => router.push("/remarks")} icon="star" iconColor={colors.amber} iconBg={colors.amberSoft} testID="open-remarks-account">
-          <T bold>Nhận xét của thầy</T>
-        </Row>
-        <Divider />
-        <Row onPress={() => router.push("/notifications")} icon="bell" iconColor={colors.primary} iconBg={colors.primarySoft} testID="open-notifications-account">
-          <T bold>Mọi thông báo đã nhận</T>
-        </Row>
-        <Divider />
-        <Row onPress={() => router.push("/activity")} icon="activity" iconColor={colors.sky} iconBg={colors.skySoft} testID="open-activity-account">
-          <T bold>Mọi thay đổi gần đây</T>
-        </Row>
-      </Card>
-
-      <Card>
-        <SectionTitle title="Cài đặt" />
-        <Row onPress={() => router.push("/guide?review=1")} icon="help" iconColor={colors.primary} iconBg={colors.primarySoft} testID="guide-again">
-          <T bold>Xem lại hướng dẫn</T>
-        </Row>
-        <Divider />
-        <Row onPress={() => router.push("/password")} icon="key" iconColor={colors.amber} iconBg={colors.amberSoft} testID="change-password">
-          <T bold>Đổi mật khẩu</T>
-        </Row>
-        <Divider />
-        <Row onPress={() => router.push("/privacy")} icon="shield" iconColor={colors.green} iconBg={colors.greenSoft} testID="privacy">
-          <T bold>Quyền riêng tư</T>
-        </Row>
-      </Card>
-
-      <Button title="Đăng xuất" kind="secondary" icon="logout" onPress={() => setLogout(true)} testID="logout" />
-      <Pressable accessibilityRole="button" onPress={() => router.push("/delete-account")} style={st.delete} testID="delete-account">
-        <T v="small" bold color={colors.red}>
-          Xoá tài khoản
-        </T>
+        </Card>
       </Pressable>
-      <T v="tiny" center>
-        Thật dễ học Toán · phiên bản {APP_VERSION}
-      </T>
 
-      <Dialog
-        visible={!!unlink}
-        title={`Bỏ theo dõi ${unlink?.name ?? ""}?`}
-        message={`Bạn sẽ không xem được việc học của ${unlink?.name ?? "con"} nữa. Muốn xem lại, cần thầy cấp mã mới.`}
-        confirmText="Bỏ theo dõi"
-        danger
-        busy={busy}
-        onConfirm={doUnlink}
-        onCancel={() => {
-          setUnlink(null);
-          setErr(null);
-        }}
-      >
-        {err ? (
-          <T v="small" bold color={colors.red}>
-            {err}
-          </T>
-        ) : null}
-      </Dialog>
-      <Dialog visible={logout} title="Đăng xuất khỏi app?" message="Lần sau mở app, bạn cần nhập số điện thoại và mật khẩu." confirmText="Đăng xuất" busy={busy} onConfirm={doLogout} onCancel={() => setLogout(false)} />
+      <SectionTitle title="Liên lạc với thầy" icon="chat" iconColor={P.fg} iconBg={P.soft} />
+      <Card style={st.group}>{group(contact)}</Card>
+
+      <SectionTitle title="Học phí và thông báo" icon="wallet" iconColor={P.fg} iconBg={P.soft} />
+      <Card style={st.group}>{group(other)}</Card>
+
+      <Card style={st.call}>
+        <T bold color={colors.greenDark}>
+          Có thắc mắc về việc học của con?
+        </T>
+        <CallTeacher />
+        {zaloUrl ? <Button title="Nhắn Zalo cho thầy" kind="secondary" icon="zalo" onPress={() => Linking.openURL(zaloUrl).catch(() => {})} testID="zalo" /> : null}
+      </Card>
     </Screen>
   );
 }
 
 const st = StyleSheet.create({
   me: { flexDirection: "row", alignItems: "center", gap: 14 },
-  childRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 6 },
-  fontRow: { flexDirection: "row", gap: 8 },
-  font: { flex: 1, minHeight: 72, borderRadius: radius.md, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center", gap: 2 },
-  fontOn: { backgroundColor: colors.primary, borderColor: colors.primary },
-  delete: { alignSelf: "center", minHeight: 48, justifyContent: "center", paddingHorizontal: space.lg },
+  avatar: { width: 58, height: 58, borderRadius: 29, backgroundColor: P.fg, alignItems: "center", justifyContent: "center" },
+  group: { paddingVertical: 4, paddingHorizontal: 14, gap: 0 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 70, paddingVertical: 10 },
+  iconBox: { width: 46, height: 46, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  pill: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 8, backgroundColor: "#DC2626", alignItems: "center", justifyContent: "center" },
+  call: { backgroundColor: "#F0FDF4", borderColor: "#BBF7D0" },
 });

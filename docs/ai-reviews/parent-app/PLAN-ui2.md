@@ -40,4 +40,42 @@ Thanh dưới giữ 5 tab quen thuộc. Mỗi tab có **thanh chọn mục** (se
   - Mỗi mục trong trang có tên mục kèm ô biểu tượng màu (Lịch hằng tuần, Lớp nghỉ · học bù sắp tới, Lịch tháng 12, Từng buổi trong tháng, 6 tháng qua, Điểm các bài gần đây, tên khoá, Bài chưa làm…).
   - Nội dung Trang chính cũ chia lại: thẻ "Hôm nay", nút báo lý do vắng, thẻ đón con → đầu trang Lịch học; nhận xét của thầy → cuối trang Điểm số; "Cần chú ý" bỏ, thay bằng số đỏ ở thanh dưới và chuông; Thầy nhắn, Xin nghỉ cho con, Thông báo chung, Nhận xét, Học phí, Thông báo đã nhận, Thay đổi gần đây, Gọi thầy → trang Thêm (mỗi dòng có một câu tình trạng + số đỏ). Thầy nhắn và Xin nghỉ là trang con có nút "‹ Quay lại"; Xin nghỉ mở được từ cả Lịch học lẫn Thêm và quay về đúng nơi đã mở. Tài khoản (con đang theo dõi, cỡ chữ, cài đặt, đăng xuất) thành trang con "Tài khoản và cài đặt" mở từ thẻ hồ sơ ở Thêm.
   - Vẫn 49 màn (bỏ "Trang chính", thêm "Tài khoản và cài đặt"). Kiểm: script mô phỏng chạy mọi màn + 54 phép thử luồng 3.0 + chuỗi Đợt 2–4 cũ; dựng tĩnh 33 màn chụp ảnh ở 3 cỡ chữ; mở bản thật trên trình duyệt bấm thử 5 trang + Thầy nhắn, không lỗi console. Lỗi tìm ra và đã sửa: cỡ chữ Rất lớn làm giờ học trong dải tuần bị cắt, dòng giải thích ở trang con quá dài.
-- Chưa làm: đưa giao diện 3.0 vào app thật (`mobile/` hiện vẫn theo 2.0 ở commit 1659f92, chờ thầy duyệt bản mẫu 3.0); thử trên điện thoại thật.
+- Bản mẫu HTML lên giao diện 3.1 (10/12/2026, tối) theo yêu cầu "cải thiện cho đẹp hơn nữa, tối ưu ui ux": thẻ Hôm nay có giờ học chữ lớn + đếm ngược tới giờ học, ba nút tắt Xin nghỉ · Nhắn thầy · Gọi thầy ngay dưới, nền trang nhuộm nhẹ màu của trang, nút "Tải lại" có chữ, Điểm số có ô Cao nhất / Thấp nhất / Chờ chấm, dòng bài có nhãn tình trạng màu, thanh dưới bo góc. Phiên bản artifact `1796899835-86f8`.
+- Giao diện 3.1 đã vào app thật, xem mục 6. Chưa làm: thử trên điện thoại thật; chạy Maestro.
+
+## 6. Giao diện 3.x trong app thật (`mobile/`, 10/12/2026 tối)
+Làm theo bản mẫu 3.1. Thầy chưa duyệt riêng bản mẫu 3.1, nên phần này mới commit cục bộ, chưa push.
+
+### 6.1 Kiến trúc màn
+- Thanh dưới 5 trang (`app/(tabs)/_layout.tsx`, hằng `TABS`): `index` Lịch học · `attendance` Điểm danh · `work` Điểm số · `tasks` Bài tập · `account` Thêm. Mỗi trang một màu (`pages` trong `src/ui/theme.ts`), mục đang xem tô màu trang đó. Số đỏ: Bài tập = bài chưa làm + bài chưa nộp, Thêm = tin thầy chưa đọc + thông báo chung chưa xem (lấy từ cache `/summary` và `/me`, không gọi thêm API).
+- `PageHeader` (`src/components/PageHeader.tsx`): dải màu chuyển sắc vẽ bằng `react-native-svg` (không thêm thư viện native), tên trang chữ lớn, dòng giải thích, chuông, ô đổi con, nút "Tải lại". Nằm ngoài vùng cuộn nên cuộn tới đâu cũng thấy đang ở trang nào. Trang con dùng cùng thành phần với nút "Quay lại".
+- Lịch học (`app/(tabs)/index.tsx`): thẻ Hôm nay (`TodayHero`, giờ học chữ lớn + đếm ngược theo giờ máy chủ, nút báo lý do khi vắng) · thẻ lớp về muộn · `QuickActions` · lịch hằng tuần · lớp nghỉ, học bù. Lời thầy nhắn về lịch chỉ hiện một lần ở thẻ Hôm nay.
+- Điểm danh: chỉ còn lịch tháng, từng buổi, 6 tháng gần đây; `?day=` vẫn mở bảng ngày.
+- Điểm số (`work.tsx`): nhận xét mới nhất của thầy, điểm trung bình, ba ô Cao nhất / Thấp nhất / Chờ chấm (`gradeStats`), biểu đồ, bài đã chấm gom theo khoá.
+- Bài tập (`tasks.tsx`): ba ô lọc có đếm, mở trang là thấy "Chưa làm".
+- Thêm (`account.tsx`): thẻ hồ sơ mở `app/settings.tsx`, nhóm "Liên lạc với thầy" và "Học phí và thông báo", mỗi dòng có câu tình trạng + số đỏ.
+- Trang con mới: `app/messages.tsx` (Thầy nhắn, rời thanh dưới), `app/leave.tsx` (Xin nghỉ cho con), `app/settings.tsx` (Tài khoản và cài đặt).
+- Bỏ: Trang chính, lưới 6 ô (`Tile`), thanh chọn mục (`Segmented`), danh sách "Cần chú ý" (`AttentionList`), tham số `?tab=` và `?leaves=`. Đường dẫn từ thông báo đẩy: đơn nghỉ mở `/leave`, bài tập mở `/tasks` (`src/lib/links.ts`, `src/lib/push.ts`).
+
+### 6.2 Hiệu năng
+- Trang mở đầu chỉ cần một lần gọi `/summary` (trong đó đã có lịch tuần, lớp nghỉ, học bù); trước đây mục Lịch học phải chờ thêm `/attendance`.
+- Tải xong trang mở đầu thì nạp sẵn Điểm danh, Điểm số, Bài tập, Xin nghỉ (`prefetchChild`), chuyển trang là có dữ liệu ngay. Mất mạng thì không nạp.
+- Điểm số, Bài tập, Thêm dùng chung cache với trang khác (`useGrades`, `useHomework`, `useSummary`, `useUnread`), không gọi trùng.
+- Danh sách bài dài chỉ vẽ một đợt đầu (5 bài mỗi khoá ở Điểm số, 10 bài ở Bài tập), bấm "Xem thêm" mới vẽ tiếp (`WorkList`).
+- Giữ `lazy` + `freezeOnBlur` ở thanh dưới: trang chưa mở thì chưa dựng, trang không xem thì không vẽ lại. Các khối nặng bọc `memo`.
+
+### 6.3 Kiểm tra
+- Jest 15 bộ / 123 test xanh (`ui2.test.tsx` thay bằng `ui3.test.tsx`; sửa `tabs`, `home`, `today`, `v2-screens`, `v4`), `tsc`, `eslint app src __tests__` sạch.
+- Chạy thật bằng bản web export + API local + tài khoản mẫu: chụp 12 màn (5 trang, Thầy nhắn, Xin nghỉ, Tài khoản, đổi con, cỡ chữ Rất lớn), không lỗi JS. Lỗi tìm ra và đã sửa: lời thầy nhắn lặp hai lần trên trang Lịch học; nhãn điểm đầu tiên của biểu đồ đè lên số "10" ở trục.
+- Maestro 01 / 02 / 04 đã sửa theo trang mới nhưng chưa chạy trên máy thật.
+
+## 7. Gắn web teacherduc.me vào app bằng WebView (thầy hỏi 10/12/2026, chưa làm)
+Làm được. Đây là kế hoạch để thầy duyệt trước khi code.
+- Kỹ thuật: thêm `react-native-webview` (thư viện native, phải build bản app mới, không cập nhật nóng được). Một màn `app/web.tsx` nhận đường dẫn, có thanh tên trang + nút Quay lại + thanh tải, mất mạng thì hiện màn báo lỗi của app. Chỉ cho mở tên miền teacherduc.me, liên kết ngoài mở bằng trình duyệt.
+- Việc chính là đăng nhập: app phụ huynh dùng mã `tdp_…`, web dùng phiên NextAuth của học sinh / giáo viên. Phụ huynh không có tài khoản web. Hai cách:
+  1. Trang web riêng cho phụ huynh, chỉ đọc (ví dụ `/parent-view/…`: bài làm chi tiết của con, lời giải, video chữa bài), xác thực bằng mã đổi một lần lấy từ API của app. Nên làm cách này.
+  2. Cho phụ huynh vào thẳng phiên học sinh của con. Không nên: phụ huynh sẽ làm được việc thay con (nộp bài, tiêu xu).
+- Nên gắn gì: các trang mà viết lại bằng native tốn công và ít dùng, ví dụ xem lại bài làm từng câu, video chữa bài, bảng xếp hạng. Năm trang chính vẫn native để nhanh và dùng được khi mạng yếu.
+- Web cần thêm chế độ `?app=1`: ẩn đầu trang, chân trang, nút đăng nhập; chữ to theo cỡ chữ của app.
+- Duyệt cửa hàng: app đã có chức năng native nên không vướng quy định "app chỉ là web bọc lại" (Apple 4.2). Nếu trang gắn vào có bán khoá học hay vật phẩm số thì trên iOS phải ẩn phần mua hoặc dùng thanh toán của Apple (3.1.1); Google Play cũng có quy định tương tự.
+- Ước lượng: API đổi mã + trang chỉ đọc đầu tiên + màn WebView + test khoảng 2 đến 3 ngày làm việc; mỗi trang thêm sau khoảng nửa ngày.

@@ -116,7 +116,7 @@ export const useUnread = (enabled = true) =>
   useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled, refetchInterval: enabled ? 60_000 : false, select: (d) => d.unread ?? { notifications: 0, messages: 0 } });
 
 /**
- * Bản 2.0: Trang chính tải xong thì nạp sẵn dữ liệu các tab còn lại (Đi học, Bài và điểm, Xin nghỉ) để chuyển tab là có ngay.
+ * Trang mở đầu (Lịch học) tải xong thì nạp sẵn dữ liệu các trang còn lại (Điểm danh, Điểm số, Bài tập, Xin nghỉ) để chuyển trang là có ngay.
  * Chỉ nạp khi cache chưa có / đã cũ (prefetchQuery tự bỏ qua nếu còn tươi), lỗi thì im lặng.
  */
 export function prefetchChild(qc: QueryClient, childId: string) {
@@ -129,5 +129,5 @@ export function prefetchChild(qc: QueryClient, childId: string) {
   ]).catch(() => {});
 }
 
-/** Đợt 4: thông báo lớp về muộn (mở từ push / Trang chính) */
+/** Đợt 4: thông báo lớp về muộn (mở từ push / trang Lịch học) */
 export const usePickup = (id: string | null) => useQuery({ queryKey: qk.pickup(id ?? "-"), queryFn: ({ signal }) => api.pickup(id!, signal), enabled: !!id, staleTime: 15_000 });

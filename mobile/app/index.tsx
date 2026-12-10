@@ -1,4 +1,4 @@
-/** Điểm vào: chưa đăng nhập → Chào mừng; mật khẩu tạm → Đặt mật khẩu mới; chưa có con → Nhập mã; còn lại → Trang chính */
+/** Điểm vào: chưa đăng nhập → Chào mừng; mật khẩu tạm → Đặt mật khẩu mới; chưa có con → Nhập mã; còn lại → Lịch học (trang mở đầu) */
 import { Redirect } from "expo-router";
 import { useAuth } from "@/state/auth";
 

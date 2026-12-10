@@ -109,7 +109,7 @@ describe("Bước 3: Tạo tài khoản", () => {
     await fireEvent.press(screen.getByTestId("register-submit"));
     await waitFor(() => expect(api.register).toHaveBeenCalledWith(expect.objectContaining({ name: "Nguyễn Thị Hoa", phone: "0912345678", password: "matkhau123", linkCode: "K7MX4P2Q", relation: "Mẹ" })));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/(tabs)"));
-    expect(router.push).toHaveBeenCalledWith("/guide"); // hướng dẫn đè lên Trang chính
+    expect(router.push).toHaveBeenCalledWith("/guide"); // hướng dẫn đè lên trang Lịch học
   });
   it("số đã có tài khoản → nút Đăng nhập bằng số này mang theo mã", async () => {
     api.register.mockRejectedValue(new ApiError("PHONE_TAKEN", "Số này đã có tài khoản.", 409));

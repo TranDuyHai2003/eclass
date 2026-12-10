@@ -13,39 +13,47 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-describe("Trang chính", () => {
-  it("đã điểm danh hôm nay → câu Hôm nay xanh, Cần chú ý đỏ lên đầu, bài đã chấm, đi học 3 / 4 buổi", async () => {
+describe("Lịch học (trang mở đầu, thay Trang chính)", () => {
+  it("đã điểm danh hôm nay → tên trang, thẻ Hôm nay, ba nút tắt mở đúng chỗ, lịch tuần + buổi tới", async () => {
     api.summary.mockResolvedValue(summary());
     await renderApp(<Home />);
     expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
     await screen.findByText("An đã có mặt ở lớp");
+    expect(screen.getByTestId("page-title")).toHaveTextContent("Lịch học");
+    expect(screen.getByTestId("page-head-sched")).toBeTruthy();
     expect(screen.getByText("Hôm nay · Thứ 4, 09/12")).toBeTruthy();
-    expect(screen.getByTestId("greeting")).toHaveTextContent("Chào chị Hoa");
     expect(screen.getByText("Thầy điểm danh lúc 17:32")).toBeTruthy();
-    const list = screen.getByTestId("attention-list");
-    expect(list).toBeTruthy();
-    expect(screen.getByText("Nghỉ không phép · Thứ 2, 07/12")).toBeTruthy();
-    expect(screen.getByText("Chưa làm: Đề 10 – Cực trị")).toBeTruthy();
-    expect(screen.getByText("Sắp hết hạn: Đề 14")).toBeTruthy();
-    expect(screen.getByText("8,5")).toBeTruthy();
-    expect(screen.getByTestId("home-tile-grades")).toHaveTextContent(/Trung bình 8,1 · 5 bài · 1 chờ chấm/);
-    expect(screen.getByTestId("home-tile-attendance")).toHaveTextContent(/3\/4 buổi tháng này · 1 nghỉ không phép/);
-    expect(screen.getByTestId("home-tile-schedule")).toHaveTextContent(/Buổi tới: Thứ 6, 11\/12 · 19:00/);
-    expect(screen.getByTestId("home-tile-work")).toHaveTextContent(/3 bài chưa làm · 1 quá hạn/);
-    expect(screen.getByText("Thầy điểm danh lúc 17:32")).toBeTruthy();
-    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Gọi thầy 024 8999 8668");
+    expect(screen.queryByTestId("today-time")).toBeNull(); // đã điểm danh thì không vẽ giờ học nữa
+    expect(screen.getByTestId("child-switch")).toHaveTextContent(/An · Lớp 12A1/);
+    // không còn lưới ô mục / Cần chú ý của Trang chính
+    expect(screen.queryByTestId("home-tiles")).toBeNull();
+    expect(screen.queryByTestId("attention-list")).toBeNull();
+    expect(screen.getByTestId("week-3")).toBeTruthy();
+    expect(screen.getByTestId("next-session")).toHaveTextContent(/Buổi tới: .*11\/12 lúc 19:00/);
+    await fireEvent.press(screen.getByTestId("quick-leave"));
+    expect(router.push).toHaveBeenCalledWith("/leave");
+    await fireEvent.press(screen.getByTestId("quick-message"));
+    expect(router.push).toHaveBeenCalledWith("/messages");
+    expect(screen.getByTestId("quick-call")).toHaveTextContent("Gọi thầy");
+    await fireEvent.press(screen.getByTestId("bell"));
+    expect(router.push).toHaveBeenCalledWith("/notifications");
   });
 
-  it("bấm dòng Cần chú ý mở đúng chi tiết", async () => {
-    api.summary.mockResolvedValue(summary());
+  it("hôm nay có buổi chưa điểm danh → giờ học chữ lớn + đếm ngược theo giờ máy chủ", async () => {
+    api.summary.mockResolvedValue(
+      summary({
+        attendance: { ...summary().attendance!, today: null },
+        schedule: { ...summary().schedule, next: { date: "2026-12-09", weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false } },
+      }),
+    );
     await renderApp(<Home />);
-    await fireEvent.press(await screen.findByText("Chưa làm: Đề 10 – Cực trị"));
-    expect(router.push).toHaveBeenCalledWith("/test/t10");
-    await fireEvent.press(screen.getByText("Nghỉ không phép · Thứ 2, 07/12"));
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/attendance\?day=2026-12-07&t=\d+$/)); // t: bấm lại cùng ngày vẫn mở
+    await screen.findByText("Hôm nay An có buổi học");
+    expect(screen.getByTestId("today-time")).toHaveTextContent(/19:00.*21:00/);
+    expect(screen.getByTestId("today-badge")).toHaveTextContent("Còn 1 giờ 30 phút"); // máy chủ 17:30 → 19:00
+    expect(screen.getByText("Học tại lớp. Thầy điểm danh xong, app sẽ báo ở đây.")).toBeTruthy();
   });
 
-  it("không có gì cần chú ý → ✓; con online → câu giải thích; con mới → câu trống cụ thể", async () => {
+  it("con online → không có nút Xin nghỉ; con mới → câu trống cụ thể", async () => {
     api.summary.mockResolvedValue(
       summary({
         child: { ...child, studentType: "ONLINE" },
@@ -57,11 +65,11 @@ describe("Trang chính", () => {
       }),
     );
     await renderApp(<Home />);
-    await screen.findByTestId("attention-none");
-    expect(screen.getByText("Không có gì cần chú ý")).toBeTruthy();
-    expect(screen.getByTestId("home-tile-attendance")).toHaveTextContent(/Học online, không điểm danh/);
-    expect(screen.getByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.")).toBeTruthy();
-    expect(screen.getByText("Chưa có lịch học của An")).toBeTruthy();
+    await screen.findByText("Chưa có lịch học của An");
+    expect(screen.queryByTestId("quick-leave")).toBeNull();
+    expect(screen.getByTestId("quick-message")).toBeTruthy();
+    expect(screen.getByText("Chưa có lịch học. Khi thầy xếp lịch, app sẽ hiện ở đây.")).toBeTruthy();
+    expect(screen.getByText(/Không có thay đổi lịch nào sắp tới/)).toBeTruthy();
   });
 
   it("mở lần đầu khi mất mạng với QueryClient THẬT: báo 'chưa có mạng' chứ không tạm dừng thử lại rồi hiện khung xương mãi", async () => {

@@ -1,7 +1,7 @@
 /** Mục "Điểm danh" (PLAN mục 8.3): chuyển tháng, "Đi học 3 / 4 buổi" + 4 ô đếm, lịch tháng mỗi ô là nút, từng buổi, 6 tháng gần đây */
 import { memo, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { T, Icon, Card, SectionTitle, Row, Divider, Button, StatusBadge, STATUS_UI, colors, radius } from "@/ui";
+import { T, Icon, Card, SectionTitle, Row, Divider, Button, StatusBadge, STATUS_UI, colors, pages, radius } from "@/ui";
 import { AttendanceBarChart } from "@/components/Charts";
 import { useFontScale } from "@/state/prefs";
 import type { AttendanceHistory, AttendanceMonth } from "@/shared/parent-api";
@@ -90,7 +90,7 @@ export const AttendanceSection = memo(function AttendanceSection({
       </Card>
 
       <Card>
-        <SectionTitle title="Lịch tháng" icon="calendar" iconColor={colors.sky} />
+        <SectionTitle title="Lịch tháng" icon="calendar" iconColor={pages.att.fg} iconBg={pages.att.soft} />
         <View style={[st.grid, loadingMonth && { opacity: 0.5 }]} testID="calendar">
           <View style={st.week}>
             {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
@@ -118,7 +118,7 @@ export const AttendanceSection = memo(function AttendanceSection({
 
       {days.length > 0 ? (
         <Card>
-          <SectionTitle title="Từng buổi" icon="calendarCheck" iconColor={colors.green} />
+          <SectionTitle title="Từng buổi trong tháng" icon="calendarCheck" iconColor={pages.att.fg} iconBg={pages.att.soft} />
           {days.map((r, i) => (
             <View key={`${r.day}-${r.slot}`}>
               {i > 0 ? <Divider /> : null}
@@ -138,7 +138,7 @@ export const AttendanceSection = memo(function AttendanceSection({
 
       {history && history.months.some((m) => m.markedCount > 0) ? (
         <Card testID="history-card">
-          <SectionTitle title="6 tháng gần đây" icon="activity" iconColor={colors.purple} />
+          <SectionTitle title="6 tháng gần đây" icon="bars" iconColor={pages.att.fg} iconBg={pages.att.soft} />
           <AttendanceBarChart months={history.months} firstName={firstName} />
         </Card>
       ) : null}

@@ -7,7 +7,7 @@ const ITEMS: { icon: "lock" | "eye" | "user" | "x" | "doc"; title: string; text:
   { icon: "user", title: "Ai xem được", text: "Chỉ phụ huynh đã nhập đúng mã thầy phát cho con. Mỗi con tối đa 4 phụ huynh. Thầy có thể gỡ phụ huynh bất cứ lúc nào." },
   { icon: "lock", title: "App lưu gì trên máy", text: "Mã đăng nhập (trong kho an toàn của điện thoại) và bản sao thông tin lần xem gần nhất để mở nhanh khi mất mạng. Đăng xuất là xoá hết." },
   { icon: "eye", title: "App lưu gì trên máy chủ", text: "Họ tên, số điện thoại, mật khẩu (đã mã hoá), tên điện thoại đang đăng nhập. Không lưu danh bạ, vị trí hay ảnh." },
-  { icon: "x", title: "Không quảng cáo, không bán dữ liệu", text: "App không có quảng cáo, không gửi thông tin cho bên nào khác. Xoá tài khoản ở mục Tài khoản là xoá hết liên kết và phiên đăng nhập." },
+  { icon: "x", title: "Không quảng cáo, không bán dữ liệu", text: "App không có quảng cáo, không gửi thông tin cho bên nào khác. Xoá tài khoản ở Thêm, Tài khoản và cài đặt là xoá hết liên kết và phiên đăng nhập." },
 ];
 
 export default function Privacy() {

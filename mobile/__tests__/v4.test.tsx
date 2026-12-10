@@ -1,7 +1,7 @@
 /** Đợt 4 (note app v3.0): cổng thông báo, báo lý do sau buổi vắng, lớp về muộn, thẻ 3 dòng, học phí QR + "Tôi vừa chuyển khoản", ẩn học phí */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react-native";
+import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Home from "../app/(tabs)/index";
-import Account from "../app/(tabs)/account";
+import More from "../app/(tabs)/account";
 import Absence from "../app/absence";
 import Pickup from "../app/pickup/[id]";
 import Fees, { claimLocked } from "../app/fees";
@@ -10,7 +10,7 @@ import { notificationGate } from "@/lib/notification-gate";
 import { hrefOf } from "@/lib/push";
 import { summaryLines } from "@/lib/summary-lines";
 import { pronouns } from "@/shared/pronouns";
-import { child, renderApp, router, serverTime, setParams, summary } from "./helpers";
+import { child, parent, renderApp, router, serverTime, setParams, summary } from "./helpers";
 import type { PickupItem } from "@/shared/parent-api";
 
 jest.mock("@/api/endpoints", () => ({
@@ -131,9 +131,10 @@ describe("Báo lý do sau buổi vắng", () => {
     expect(await screen.findByTestId("absence-error")).toBeTruthy();
     expect(screen.queryByTestId("absence-done")).toBeNull();
   });
-  it("không có ?day → hướng dẫn mở lịch", async () => {
+  it("không có ?day → hướng dẫn mở trang Điểm danh", async () => {
     await renderApp(<Absence />);
-    expect(screen.getByText("Xem lịch đi học")).toBeTruthy();
+    await fireEvent.press(screen.getByText("Xem điểm danh"));
+    expect(router.replace).toHaveBeenCalledWith("/attendance");
     expect(screen.queryByTestId("absence-Con ốm")).toBeNull();
   });
 });
@@ -150,46 +151,45 @@ describe("Lớp về muộn", () => {
     await waitFor(() => expect(api.replyPickup).toHaveBeenCalledWith("pk1", "WAITING"));
     expect(await screen.findByTestId("pickup-replied")).toHaveTextContent(/Xe đang đợi sẵn ở cổng/);
   });
-  it("Trang chính: có thông báo về muộn hôm nay → thẻ hiện trên cùng với 2 nút", async () => {
+  it("Lịch học: có thông báo về muộn hôm nay → thẻ hiện ngay dưới thẻ Hôm nay với 2 nút", async () => {
     api.summary.mockResolvedValue(summary({ pickup }));
     await renderApp(<Home />);
     expect(await screen.findByTestId("pickup-card")).toBeTruthy();
     expect(screen.getByTestId("pickup-ok")).toBeTruthy();
     expect(screen.getByTestId("pickup-waiting")).toBeTruthy();
   });
-  it("Trang chính: thông báo về muộn của ngày khác → không hiện", async () => {
+  it("Lịch học: thông báo về muộn của ngày khác → không hiện", async () => {
     api.summary.mockResolvedValue(summary({ pickup: { ...pickup, day: "2026-12-08" } }));
     await renderApp(<Home />);
-    expect(await screen.findByTestId("home-tiles")).toBeTruthy();
+    expect(await screen.findByTestId("today-card")).toBeTruthy();
     expect(screen.queryByTestId("pickup-card")).toBeNull();
   });
 });
 
-describe("Trang chính Đợt 4", () => {
-  it("ô mục bấm mở đúng mục; hôm nay nghỉ không phép → nút báo lý do", async () => {
+describe("Lịch học và Thêm, Đợt 4", () => {
+  it("hôm nay nghỉ không phép → thẻ Hôm nay đỏ có nút báo lý do", async () => {
     const s = summary({ attendance: { ...summary().attendance!, today: { day: "2026-12-09", slot: 1, status: "ABSENT_UNEXCUSED", note: null, markedAt: "2026-12-09T12:05:00.000Z" } } });
     api.summary.mockResolvedValue(s);
     await renderApp(<Home />);
-    const lines = await screen.findByTestId("home-tiles");
-    expect(within(lines).getByText("3/4 buổi tháng này · 1 nghỉ không phép")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("home-tile-work"));
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/work\?tab=homework&t=\d+$/));
-    await fireEvent.press(screen.getByTestId("home-explain"));
+    await fireEvent.press(await screen.findByTestId("home-explain"));
     expect(router.push).toHaveBeenCalledWith("/absence?day=2026-12-09");
   });
-  it("không được xem học phí → không có dòng/thẻ học phí ở Trang chính", async () => {
-    const hidden = { ...child, canViewBilling: false };
-    api.summary.mockResolvedValue(summary({ child: hidden, fee: { id: "f1", month: "2026-12", amount: 1500000, paidAmount: 0, dueDay: "2026-12-15", note: null, paidAt: null, status: "due_soon" } }));
-    await renderApp(<Home />, { children: [hidden] });
-    await screen.findByTestId("home-tiles");
-    expect(screen.queryByTestId("home-tile-fee")).toBeNull();
-    expect(screen.queryByTestId("home-fee")).toBeNull();
+  it("có mặt → không có nút báo lý do", async () => {
+    api.summary.mockResolvedValue(summary());
+    await renderApp(<Home />);
+    await screen.findByTestId("today-card");
+    expect(screen.queryByTestId("home-explain")).toBeNull();
   });
-  it("không được xem học phí → Tài khoản không có dòng Học phí", async () => {
+  it("không được xem học phí → trang Thêm không có dòng Học phí, các dòng khác vẫn đủ", async () => {
     const hidden = { ...child, canViewBilling: false };
-    await renderApp(<Account />, { children: [hidden] });
+    api.me.mockResolvedValue({ serverTime, parent, children: [hidden], unread: { notifications: 0, messages: 0 } });
+    api.leaves.mockResolvedValue({ serverTime, items: [], allowedDays: [], reasons: [] });
+    api.summary.mockResolvedValue(summary({ child: hidden, fee: { id: "f1", month: "2026-12", amount: 1500000, paidAmount: 0, dueDay: "2026-12-15", note: null, paidAt: null, status: "due_soon" } }));
+    await renderApp(<More />, { children: [hidden] });
+    await waitFor(() => expect(api.summary).toHaveBeenCalled());
     expect(screen.queryByTestId("open-fees")).toBeNull();
-    expect(screen.getByTestId("open-announcements-account")).toBeTruthy();
+    expect(screen.getByTestId("open-announcements")).toBeTruthy();
+    expect(screen.getByTestId("open-notifications")).toBeTruthy();
   });
 });
 

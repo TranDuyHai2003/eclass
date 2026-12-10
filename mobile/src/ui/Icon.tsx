@@ -50,7 +50,9 @@ export type IconName =
   | "trash"
   | "key"
   | "users"
-  | "activity";
+  | "activity"
+  | "grid"
+  | "bars";
 
 const strokeProps = { fill: "none", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
@@ -168,6 +170,10 @@ export function Icon({ name, size = 24, color = colors.text }: { name: IconName;
         );
       case "activity":
         return <Polyline points="3 12 7 12 10 5 14 19 17 12 21 12" {...p} />;
+      case "grid":
+        return <Path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" {...p} />;
+      case "bars":
+        return <Path d="M5 20V10M12 20V4M19 20v-7" {...p} />;
       case "circleCheck":
         return (
           <>

@@ -1,46 +1,44 @@
 /**
- * Bài và điểm (PLAN mục 8.3 + PLAN-ui2 mục 1): hai mục riêng — Điểm số (điểm TB, biểu đồ, bài đã chấm theo khoá)
- * · Bài tập (Chưa làm / Chờ chấm / Đã chấm, một danh sách gộp đề web + BTVN). `?tab=grades|homework` chọn mục.
+ * Điểm số (giao diện 3.0, PLAN-ui2 mục 6): điểm trung bình trong ô tím + ba ô Cao nhất / Thấp nhất / Chờ chấm,
+ * biểu đồ điểm, bài đã chấm gom theo khoá học, nhận xét mới nhất của thầy ở cuối trang.
  */
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Screen, T, Icon, Card, SectionTitle, Divider, Segmented, type Segment, colors, radius } from "@/ui";
-import { ChildHeader } from "@/components/ChildHeader";
+import { useRouter } from "expo-router";
+import { Screen, T, Icon, Card, SectionTitle, colors, pages, radius } from "@/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { EmptyState, ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/components/DataState";
-import { ScoreBlock } from "@/components/ScoreBlock";
 import { ScoreLineChart } from "@/components/Charts";
-import { WorkRow } from "@/components/WorkRow";
-import { useGrades, useHomework } from "@/api/queries";
+import { WorkList } from "@/components/WorkList";
+import { useGrades, useHomework, useSummary } from "@/api/queries";
 import { useAuth } from "@/state/auth";
-import { GROUP_LABEL, countBy, mergeWork, type WorkGroup, type WorkItem } from "@/lib/work";
+import { fmtScore } from "@/lib/format";
+import { mergeWork, type WorkItem } from "@/lib/work";
+import type { GradeItem } from "@/shared/parent-api";
+import { formatMonth } from "@/shared/vn-date";
 
-export type WorkTab = "grades" | "homework";
-const isWorkTab = (v: unknown): v is WorkTab => v === "grades" || v === "homework";
-const GROUPS: WorkGroup[] = ["todo", "pending", "done"];
-const GROUP_COLOR: Record<WorkGroup, string> = { todo: colors.red, pending: colors.amber, done: colors.greenDark };
-const GROUP_ICON = { todo: "clipboard", pending: "hourglass", done: "circleCheck" } as const;
+const P = pages.grades;
 
-export default function Work() {
+/** Ba ô số nhỏ dưới điểm trung bình (thuần, có test) */
+export function gradeStats(items: GradeItem[], pendingCount: number): { key: string; label: string; value: string; bg: string; fg: string }[] {
+  const scores = items.filter((g) => g.state === "graded" && g.bestScore != null).map((g) => g.bestScore as number);
+  if (scores.length === 0) return [];
+  return [
+    { key: "max", label: "Cao nhất", value: fmtScore(Math.max(...scores)), bg: "#DCFCE7", fg: "#166534" },
+    { key: "min", label: "Thấp nhất", value: fmtScore(Math.min(...scores)), bg: "#FEF3C7", fg: "#92400E" },
+    { key: "pending", label: "Chờ chấm", value: String(pendingCount), bg: P.soft, fg: "#5B21B6" },
+  ];
+}
+
+export default function Grades() {
   const router = useRouter();
   const auth = useAuth();
   const childId = auth.child?.id ?? null;
-  const params = useLocalSearchParams<{ tab?: string; t?: string }>();
-  const [tab, setTab] = useState<WorkTab>(isWorkTab(params.tab) ? params.tab : "grades");
-  const [appliedTab, setAppliedTab] = useState<string | undefined>();
-  const tabKey = params.tab ? `${params.tab}|${params.t ?? ""}` : undefined;
-  if (tabKey && tabKey !== appliedTab) {
-    setAppliedTab(tabKey);
-    if (isWorkTab(params.tab)) setTab(params.tab);
-  }
   const g = useGrades(childId);
   const h = useHomework(childId);
+  const sum = useSummary(childId); // đã có trong cache từ trang Lịch học → lấy nhận xét mới nhất, không gọi thêm API
   useChildNotFound(childId, g.error ?? h.error);
-  const [filter, setFilter] = useState<WorkGroup | null>(null);
   const items = useMemo(() => mergeWork(g.data?.items ?? [], h.data?.items ?? []), [g.data, h.data]);
-  const counts = useMemo(() => countBy(items), [items]);
-  const shown = useMemo(() => (filter ? items.filter((i) => i.group === filter) : items), [items, filter]);
-  const loaded = !!g.data && !!h.data;
   const anyData = !!g.data || !!h.data;
   const err = g.error ?? h.error;
   const refetch = () => {
@@ -49,89 +47,32 @@ export default function Work() {
   };
   const serverTime = g.data?.serverTime ?? h.data?.serverTime ?? new Date().toISOString();
   const fetching = g.isFetching || h.isFetching;
-  const stale = { data: anyData ? items : undefined, error: err, dataUpdatedAt: Math.max(g.dataUpdatedAt, h.dataUpdatedAt), refetch, isFetching: fetching };
+  const updatedAt = Math.max(g.dataUpdatedAt, h.dataUpdatedAt);
+  const stale = { data: anyData ? items : undefined, error: err, dataUpdatedAt: updatedAt, refetch, isFetching: fetching };
   const open = useCallback((w: WorkItem) => router.push((w.kind === "test" ? `/test/${w.id}` : `/homework/${w.id}`) as never), [router]);
-  const todoCount = counts.todo;
-  const segments: Segment<WorkTab>[] = [
-    { key: "grades", label: "Điểm số", icon: "award" },
-    { key: "homework", label: "Bài tập", icon: "clipboard", badge: todoCount },
-  ];
+  const remark = sum.data?.remark ?? null;
 
   return (
-    <Screen refreshing={fetching && anyData} onRefresh={refetch} top={<StaleBanner q={stale} />} testID="work">
-      <ChildHeader updatedAt={stale.dataUpdatedAt || undefined} fetching={fetching} onRefresh={refetch} />
-      <Segmented items={segments} value={tab} onChange={setTab} testID="seg" />
+    <Screen header={<PageHeader page="grades" updatedAt={updatedAt || undefined} fetching={fetching} onRefresh={refetch} />} bg={P.tint} refreshing={fetching && anyData} onRefresh={refetch} top={<StaleBanner q={stale} />} testID="work">
       {!anyData && (g.isPending || h.isPending) && !err ? <LoadingCards /> : null}
       {!anyData && err ? <ErrorState error={err} onRetry={refetch} retrying={fetching} /> : null}
-      {anyData && tab === "grades" ? <GradesSection average={g.data?.average ?? null} gradedCount={g.data?.gradedCount ?? 0} pendingCount={g.data?.pendingCount ?? 0} gradeItems={g.data?.items ?? []} items={items} serverTime={serverTime} onOpen={open} /> : null}
-      {anyData && tab === "homework" ? (
-        <>
-          <View style={st.filters} accessibilityRole="tablist">
-            {GROUPS.map((k) => {
-              const on = filter === k;
-              return (
-                <Pressable
-                  key={k}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${GROUP_LABEL[k]} ${counts[k]} bài`}
-                  onPress={() => setFilter(on ? null : k)}
-                  style={[st.filter, on && { backgroundColor: GROUP_COLOR[k], borderColor: GROUP_COLOR[k] }]}
-                  testID={`filter-${k}`}
-                >
-                  <Icon name={GROUP_ICON[k]} size={20} color={on ? "#FFFFFF" : GROUP_COLOR[k]} />
-                  <T v="small" bold color={on ? "#FFFFFF" : GROUP_COLOR[k]} center>
-                    {GROUP_LABEL[k]}
-                  </T>
-                  <T v="title" color={on ? "#FFFFFF" : colors.text} center>
-                    {counts[k]}
-                  </T>
-                  <T v="tiny" color={on ? "#FFFFFF" : colors.muted} center>
-                    bài
-                  </T>
-                </Pressable>
-              );
-            })}
-          </View>
-          {!loaded && !err ? <T v="small">Đang tải phần còn lại…</T> : null}
+      {anyData ? <GradesSection average={g.data?.average ?? null} gradedCount={g.data?.gradedCount ?? 0} pendingCount={g.data?.pendingCount ?? 0} gradeItems={g.data?.items ?? EMPTY} items={items} serverTime={serverTime} onOpen={open} /> : null}
+      {anyData && remark ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`Thầy nhận xét ${formatMonth(remark.period).toLowerCase()}. Bấm để xem các tháng trước`} onPress={() => router.push("/remarks")} testID="grades-remark">
           <Card>
-            {shown.length === 0 ? (
-              <EmptyState
-                icon={filter ? "circleCheck" : "book"}
-                text={
-                  filter === "todo"
-                    ? "Không còn bài nào chưa làm."
-                    : filter === "pending"
-                      ? "Không có bài nào đang chờ chấm."
-                      : filter === "done"
-                        ? "Chưa có bài nào được chấm."
-                        : "Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây."
-                }
-              />
-            ) : (
-              <WorkList items={shown} serverTime={serverTime} onOpen={open} />
-            )}
+            <SectionTitle title={`Thầy nhận xét ${formatMonth(remark.period).toLowerCase()}`} icon="star" iconColor={P.fg} iconBg={P.soft} right={<Icon name="chevronRight" size={22} color={colors.faint} />} />
+            <View style={st.quote}>
+              <T numberOfLines={6}>{remark.content}</T>
+            </View>
           </Card>
-        </>
+        </Pressable>
       ) : null}
     </Screen>
   );
 }
+const EMPTY: GradeItem[] = [];
 
-const WorkList = memo(function WorkList({ items, serverTime, onOpen }: { items: WorkItem[]; serverTime: string; onOpen: (w: WorkItem) => void }) {
-  return (
-    <>
-      {items.map((w, i) => (
-        <View key={w.key}>
-          {i > 0 ? <Divider /> : null}
-          <WorkRow item={w} serverTime={serverTime} onPress={onOpen} />
-        </View>
-      ))}
-    </>
-  );
-});
-
-/** Mục Điểm số: điểm TB + biểu đồ, rồi bài đã chấm gom theo khoá học (đề web có điểm, BTVN Đạt / Chưa đạt) */
+/** Điểm TB + ba ô số + biểu đồ, rồi bài đã chấm gom theo khoá học (đề web có điểm, BTVN Đạt / Chưa đạt) */
 const GradesSection = memo(function GradesSection({
   average,
   gradedCount,
@@ -144,23 +85,48 @@ const GradesSection = memo(function GradesSection({
   average: number | null;
   gradedCount: number;
   pendingCount: number;
-  gradeItems: Parameters<typeof ScoreLineChart>[0]["items"];
+  gradeItems: GradeItem[];
   items: WorkItem[];
   serverTime: string;
   onOpen: (w: WorkItem) => void;
 }) {
-  const done = useMemo(() => items.filter((w) => w.group === "done"), [items]);
   const byCourse = useMemo(() => {
     const m = new Map<string, WorkItem[]>();
-    for (const w of done) m.set(w.courseTitle, [...(m.get(w.courseTitle) ?? []), w]);
+    for (const w of items) if (w.group === "done") m.set(w.courseTitle, [...(m.get(w.courseTitle) ?? []), w]);
     return [...m.entries()];
-  }, [done]);
+  }, [items]);
+  const stats = useMemo(() => gradeStats(gradeItems, pendingCount), [gradeItems, pendingCount]);
   return (
     <>
       <Card testID="grades-summary">
-        <ScoreBlock average={average} gradedCount={gradedCount} />
-        {gradedCount >= 2 ? <ScoreLineChart items={gradeItems} /> : null}
-        {pendingCount > 0 ? (
+        <View style={st.avgRow}>
+          <View style={[st.avgBox, average == null && { backgroundColor: colors.slateSoft }]}>
+            <T bold color={average == null ? colors.faint : "#FFFFFF"} style={{ fontSize: 36, lineHeight: 42 }} testID="average">
+              {average == null ? "—" : fmtScore(average)}
+            </T>
+            <T v="tiny" bold color={average == null ? colors.muted : "#FFFFFF"}>
+              trên 10
+            </T>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <T v="section">Điểm trung bình</T>
+            <T v="small">{gradedCount > 0 ? `${gradedCount} bài trên web có điểm. Con làm nhiều lần thì lấy điểm cao nhất.` : "Chưa có bài nào trên web được chấm điểm."}</T>
+          </View>
+        </View>
+        {stats.length ? (
+          <View style={st.stats} testID="grade-stats">
+            {stats.map((x) => (
+              <View key={x.key} style={[st.stat, { backgroundColor: x.bg }]} accessibilityLabel={`${x.label}: ${x.value}`}>
+                <T bold color={x.fg} center style={{ fontSize: 20, lineHeight: 26 }}>
+                  {x.value}
+                </T>
+                <T v="tiny" bold color={x.fg} center>
+                  {x.label}
+                </T>
+              </View>
+            ))}
+          </View>
+        ) : pendingCount > 0 ? (
           <View style={st.pendingRow}>
             <Icon name="hourglass" size={20} color={colors.amber} />
             <T v="small" color={colors.amber} style={{ flex: 1 }}>
@@ -169,15 +135,33 @@ const GradesSection = memo(function GradesSection({
           </View>
         ) : null}
       </Card>
-      {done.length === 0 ? (
+      {gradedCount >= 2 ? (
+        <Card testID="grades-chart">
+          <SectionTitle title="Điểm các bài gần đây" icon="bars" iconColor={P.fg} iconBg={P.soft} />
+          <ScoreLineChart items={gradeItems} />
+        </Card>
+      ) : null}
+      {byCourse.length === 0 ? (
         <Card>
           <EmptyState icon="book" text="Chưa có bài nào được chấm. Bài có điểm sẽ xếp ở đây theo từng khoá học." />
         </Card>
       ) : (
         byCourse.map(([course, list]) => (
           <Card key={course} testID={`course-${course}`}>
-            <SectionTitle title={course} icon="book" iconColor={colors.purple} />
-            <WorkList items={list} serverTime={serverTime} onOpen={onOpen} />
+            <SectionTitle
+              title={course}
+              icon="book"
+              iconColor={P.fg}
+              iconBg={P.soft}
+              right={
+                <View style={st.count}>
+                  <T v="tiny" bold>
+                    {list.length} bài
+                  </T>
+                </View>
+              }
+            />
+            <WorkList items={list} serverTime={serverTime} onOpen={onOpen} step={5} />
           </Card>
         ))
       )}
@@ -186,7 +170,11 @@ const GradesSection = memo(function GradesSection({
 });
 
 const st = StyleSheet.create({
-  filters: { flexDirection: "row", gap: 8 },
-  filter: { flex: 1, minHeight: 96, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center", paddingVertical: 8, paddingHorizontal: 4, gap: 2 },
+  avgRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avgBox: { minWidth: 100, paddingVertical: 12, paddingHorizontal: 10, borderRadius: 22, backgroundColor: P.fg, alignItems: "center" },
+  stats: { flexDirection: "row", gap: 8 },
+  stat: { flex: 1, paddingVertical: 8, paddingHorizontal: 4, borderRadius: 16, alignItems: "center" },
   pendingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  count: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.slateSoft },
+  quote: { backgroundColor: "#F5F3FF", borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 12 },
 });

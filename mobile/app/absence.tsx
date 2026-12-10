@@ -54,8 +54,8 @@ export default function Absence() {
       <ChildHeader />
       {!day ? (
         <Card>
-          <T>Không rõ buổi nào. Hãy mở từ thông báo của thầy hoặc xem lịch Đi học.</T>
-          <Button title="Xem lịch đi học" kind="secondary" onPress={() => router.replace("/attendance")} />
+          <T>Không rõ buổi nào. Hãy mở từ thông báo của thầy hoặc xem trang Điểm danh.</T>
+          <Button title="Xem điểm danh" kind="secondary" onPress={() => router.replace("/attendance")} />
         </Card>
       ) : done ? (
         <Card style={{ backgroundColor: colors.greenSoft, borderColor: colors.greenSoft }} testID="absence-done">
@@ -66,7 +66,7 @@ export default function Absence() {
             </T>
           </View>
           <T color={colors.greenDark}>Lý do: {done}. {cap(w.you)} không cần làm gì thêm. Khi {name} đi học lại, thầy sẽ hướng dẫn bù bài.</T>
-          <Button title="Về Trang chính" onPress={() => router.replace("/")} testID="absence-home" />
+          <Button title="Xong, về Lịch học" onPress={() => router.replace("/")} testID="absence-home" />
         </Card>
       ) : (
         <>

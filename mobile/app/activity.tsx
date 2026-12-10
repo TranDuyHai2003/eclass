@@ -5,7 +5,7 @@ import type { ActivityItem } from "@/shared/parent-api";
 import { Screen, T, Icon, Card, Row, Divider, Button, colors, type IconName } from "@/ui";
 import { ChildHeader } from "@/components/ChildHeader";
 import { EmptyState, ErrorState, LoadingCards, useChildNotFound } from "@/components/DataState";
-import { refHref } from "@/components/AttentionList";
+import { refHref } from "@/lib/links";
 import { useActivity } from "@/api/queries";
 import { useAuth } from "@/state/auth";
 import { fmtRelativeDay, fmtTime } from "@/lib/format";

@@ -1,4 +1,4 @@
-/** Đầu các tab: [A  An · Lớp 12A1  Đổi con ▾] [🔔] [⟳ Mới nhất lúc 17:30]; Trang chính có thêm lời chào theo xưng hô (PLAN mục 8.2, PLAN-ui2) */
+/** Đầu các trang con nền sáng (Học phí, Nhận xét, Thay đổi gần đây…): [A  An · Lớp 12A1  Đổi con ▾] [🔔] [⟳ Mới nhất lúc 17:30]. Năm trang chính dùng PageHeader (dải màu có tên trang). Ở đây còn có Avatar và lời chào theo xưng hô (PLAN mục 8.2, PLAN-ui2). */
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";

@@ -121,7 +121,7 @@ export function ScoreLineChart({ items }: { items: GradeItem[] }) {
         {pts.map((p, i) => (
           <G key={`${p.at}-${i}`}>
             <Circle cx={x(i)} cy={y(p.score)} r={5} fill={p.score >= 8 ? colors.green : p.score >= 5 ? colors.primary : colors.red} />
-            <SvgText x={x(i)} y={y(p.score) - 9} fontSize={12} fontWeight="700" fill={colors.text} textAnchor="middle">
+            <SvgText x={x(i)} y={y(p.score) - 9} fontSize={12} fontWeight="700" fill={colors.text} textAnchor={pts.length > 1 && i === 0 ? "start" : pts.length > 1 && i === pts.length - 1 ? "end" : "middle"}>
               {fmtScore(p.score)}
             </SvgText>
             {(i === 0 || i === pts.length - 1) && (

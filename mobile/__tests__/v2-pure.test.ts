@@ -2,7 +2,7 @@
 import { buildCells, explainDay, leaveText } from "@/lib/calendar";
 import { attendanceBars, attendanceSummaryText, scorePoints, scoreSummaryText } from "@/components/Charts";
 import { hrefOf } from "@/lib/push";
-import { withDayLabels } from "../app/(tabs)/messages";
+import { withDayLabels } from "../app/messages";
 import type { GradeItem, LeaveItem } from "@/shared/parent-api";
 
 const base = {

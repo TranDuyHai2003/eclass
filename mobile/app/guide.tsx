@@ -14,11 +14,11 @@ export default function Guide() {
   const { review } = useLocalSearchParams<{ review?: string }>();
   const [i, setI] = useState(0);
   const CARDS: { icon: IconName; title: string; text: string }[] = [
-    { icon: "home", title: "Trang chính", text: "Mở app là thấy ngay hôm nay con có đi học không và những việc cần chú ý." },
-    { icon: "calendar", title: "Đi học", text: "Lịch học hằng tuần và điểm danh từng buổi trong tháng. Bấm vào ngày để xem chi tiết." },
-    { icon: "book", title: "Bài và điểm", text: "Bài con làm trên web và bài tập về nhà nộp ảnh: bài nào chưa làm, chờ chấm, đã có điểm." },
-    { icon: "chat", title: "Thầy nhắn", text: "Nhắn tin cho thầy, xem thông báo chung, xin nghỉ cho con ngay trong app. Có gì mới, điện thoại sẽ báo." },
-    { icon: "phone", title: "Cần hỏi gì?", text: `Bấm nút xanh Gọi thầy ${config.contact.phone}. Muốn chữ to hơn: vào Tài khoản → Cỡ chữ.` },
+    { icon: "calendar", title: "Lịch học", text: "Mở app là thấy ngay hôm nay con có buổi học không, lịch hằng tuần và các buổi lớp nghỉ, học bù." },
+    { icon: "calendarCheck", title: "Điểm danh", text: "Từng buổi con có mặt, đi muộn hay nghỉ. Thầy điểm danh xong là app hiện ngay." },
+    { icon: "award", title: "Điểm số và Bài tập", text: "Điểm số: điểm trung bình và điểm từng bài. Bài tập: bài con chưa làm, đang chờ chấm, đã chấm." },
+    { icon: "chat", title: "Thêm", text: "Nhắn tin cho thầy, xin nghỉ cho con, xem học phí và thông báo. Có gì mới, điện thoại sẽ báo." },
+    { icon: "phone", title: "Cần hỏi gì?", text: `Bấm nút xanh Gọi thầy ${config.contact.phone}. Muốn chữ to hơn: Thêm → Tài khoản và cài đặt → Cỡ chữ.` },
   ];
   const finish = () => {
     if (!prefs.guideSeen) setGuideSeen(true);

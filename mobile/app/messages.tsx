@@ -1,9 +1,10 @@
-/** Thầy nhắn (đợt 3): một cuộc trò chuyện với thầy, tin thầy bên trái, tin mình bên phải; hỏi máy chủ mỗi 15 giây khi đang mở */
+/** Thầy nhắn — trang con (đợt 3; giao diện 3.0 mở từ nút "Nhắn thầy" ở Lịch học hoặc dòng ở trang Thêm): một cuộc trò chuyện với thầy, tin thầy bên trái, tin mình bên phải; hỏi máy chủ mỗi 15 giây khi đang mở */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, TextInput, View } from "react-native";
+import { useFocusEffect } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Screen, T, Icon, Button, CallTeacher, colors, radius, hit } from "@/ui";
+import { Screen, T, Icon, Button, CallTeacher, colors, pages, radius, hit } from "@/ui";
+import { PageHeader } from "@/components/PageHeader";
 import { ErrorState, LoadingCards, StaleBanner } from "@/components/DataState";
 import { api } from "@/api/endpoints";
 import { isApiError } from "@/api/client";
@@ -17,7 +18,6 @@ import { vnDay } from "@/shared/vn-date";
 const MAX = 2000;
 
 export default function Messages() {
-  const router = useRouter();
   const auth = useAuth();
   const qc = useQueryClient();
   const [focused, setFocused] = useState(false);
@@ -80,21 +80,13 @@ export default function Messages() {
   const scale = useFontScale();
   const rows: Row[] = withDayLabels(items, today);
   return (
-    <Screen scroll={false} top={<StaleBanner q={{ data: q.data, error: q.error, dataUpdatedAt: q.dataUpdatedAt, refetch: q.refetch, isFetching: q.isFetching }} />} testID="messages">
-      <View style={st.head}>
-        <View style={{ flex: 1 }}>
-          <T v="heading" accessibilityRole="header">
-            Thầy nhắn
-          </T>
-          <T v="small">Nhắn cho thầy việc của con. Thầy trả lời trong giờ làm việc.</T>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Thông báo chung của thầy" onPress={() => router.push("/announcements")} style={st.annBtn} testID="open-announcements">
-          <Icon name="megaphone" size={22} color={colors.primary} />
-          <T v="tiny" bold color={colors.primary}>
-            Thông báo chung
-          </T>
-        </Pressable>
-      </View>
+    <Screen
+      scroll={false}
+      header={<PageHeader page="more" back title="Thầy nhắn" note="Thầy trả lời trong giờ làm việc" showChild={false} />}
+      bg={pages.more.tint}
+      top={<StaleBanner q={{ data: q.data, error: q.error, dataUpdatedAt: q.dataUpdatedAt, refetch: q.refetch, isFetching: q.isFetching }} />}
+      testID="messages"
+    >
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
         {!q.data && q.isPending ? <LoadingCards /> : null}
         {!q.data && q.error ? <ErrorState error={q.error} onRetry={() => q.refetch()} retrying={q.isFetching} /> : null}
@@ -197,8 +189,6 @@ const Bubble = memo(function Bubble({ m }: { m: MessageItem }) {
 });
 
 const st = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 8 },
-  annBtn: { alignItems: "center", justifyContent: "center", gap: 2, minHeight: 56, minWidth: 92, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   listContent: { paddingVertical: 8, gap: 6, flexGrow: 1 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 24, transform: [{ scaleY: -1 }] },
   bubbleWrap: { maxWidth: "85%", gap: 2 },

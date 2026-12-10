@@ -20,7 +20,7 @@ export default function Pickup() {
             <T color={colors.muted}>Thầy sẽ thấy câu trả lời của {`gia đình`} ngay trên bảng điểm danh. Nếu cần gấp, hãy gọi thầy.</T>
             <CallTeacher kind="secondary" />
           </Card>
-          <Button title="Về Trang chính" kind="ghost" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />
+          <Button title="Về Lịch học" kind="ghost" onPress={() => router.replace("/")} style={{ marginTop: space.sm }} />
         </>
       ) : null}
     </Screen>

@@ -17,7 +17,7 @@ export function hrefOf(data: PushData | null | undefined): string {
     case "test":
       return data.id ? `/test/${encodeURIComponent(data.id)}` : "/work";
     case "homework":
-      return data.id ? `/homework/${encodeURIComponent(data.id)}` : "/work";
+      return data.id ? `/homework/${encodeURIComponent(data.id)}` : "/tasks";
     case "messages":
       return "/messages";
     case "announcement":
