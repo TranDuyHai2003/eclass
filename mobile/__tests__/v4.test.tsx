@@ -24,6 +24,10 @@ jest.mock("@/api/endpoints", () => ({
     replyPickup: jest.fn(),
     config: jest.fn(),
     unregisterDevice: jest.fn(),
+    attendance: jest.fn(),
+    grades: jest.fn(),
+    homework: jest.fn(),
+    leaves: jest.fn(),
   },
 }));
 const { api } = jest.requireMock("@/api/endpoints") as { api: Record<string, jest.Mock> };
@@ -156,20 +160,20 @@ describe("Lớp về muộn", () => {
   it("Trang chính: thông báo về muộn của ngày khác → không hiện", async () => {
     api.summary.mockResolvedValue(summary({ pickup: { ...pickup, day: "2026-12-08" } }));
     await renderApp(<Home />);
-    expect(await screen.findByTestId("home-lines")).toBeTruthy();
+    expect(await screen.findByTestId("home-tiles")).toBeTruthy();
     expect(screen.queryByTestId("pickup-card")).toBeNull();
   });
 });
 
 describe("Trang chính Đợt 4", () => {
-  it("thẻ 3 dòng bấm mở đúng màn; hôm nay nghỉ không phép → nút báo lý do", async () => {
+  it("ô mục bấm mở đúng mục; hôm nay nghỉ không phép → nút báo lý do", async () => {
     const s = summary({ attendance: { ...summary().attendance!, today: { day: "2026-12-09", slot: 1, status: "ABSENT_UNEXCUSED", note: null, markedAt: "2026-12-09T12:05:00.000Z" } } });
     api.summary.mockResolvedValue(s);
     await renderApp(<Home />);
-    const lines = await screen.findByTestId("home-lines");
+    const lines = await screen.findByTestId("home-tiles");
     expect(within(lines).getByText("3/4 buổi tháng này · 1 nghỉ không phép")).toBeTruthy();
-    await fireEvent.press(screen.getByTestId("home-line-work"));
-    expect(router.push).toHaveBeenCalledWith("/work");
+    await fireEvent.press(screen.getByTestId("home-tile-work"));
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/work\?tab=homework&t=\d+$/));
     await fireEvent.press(screen.getByTestId("home-explain"));
     expect(router.push).toHaveBeenCalledWith("/absence?day=2026-12-09");
   });
@@ -177,8 +181,8 @@ describe("Trang chính Đợt 4", () => {
     const hidden = { ...child, canViewBilling: false };
     api.summary.mockResolvedValue(summary({ child: hidden, fee: { id: "f1", month: "2026-12", amount: 1500000, paidAmount: 0, dueDay: "2026-12-15", note: null, paidAt: null, status: "due_soon" } }));
     await renderApp(<Home />, { children: [hidden] });
-    await screen.findByTestId("home-lines");
-    expect(screen.queryByTestId("home-line-fee")).toBeNull();
+    await screen.findByTestId("home-tiles");
+    expect(screen.queryByTestId("home-tile-fee")).toBeNull();
     expect(screen.queryByTestId("home-fee")).toBeNull();
   });
   it("không được xem học phí → Tài khoản không có dòng Học phí", async () => {

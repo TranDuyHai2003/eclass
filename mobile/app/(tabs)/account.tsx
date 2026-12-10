@@ -1,4 +1,4 @@
-/** Tài khoản (PLAN mục 8.3): tên + SĐT che · Con bạn đang theo dõi (Bỏ theo dõi, + Thêm con) · Cỡ chữ · Liên hệ thầy · Hướng dẫn · Đổi mật khẩu · Quyền riêng tư · Đăng xuất · Xoá tài khoản · phiên bản */
+/** Tài khoản (PLAN mục 8.3 + PLAN-ui2): thẻ tôi · Con bạn đang theo dõi · Cỡ chữ · Liên hệ thầy · Xem thêm (học phí, thông báo, nhận xét, mọi thay đổi) · Cài đặt (hướng dẫn, mật khẩu, quyền riêng tư) · Đăng xuất · Xoá tài khoản */
 import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -62,7 +62,7 @@ export default function Account() {
     <Screen title="Tài khoản" testID="account">
       <Card>
         <View style={st.me}>
-          <Avatar name={auth.parent?.name ?? "?"} size={56} />
+          <Avatar name={auth.parent?.name ?? "?"} size={60} color={colors.purple} />
           <View style={{ flex: 1 }}>
             <T v="title" testID="parent-name">
               {auth.parent?.name}
@@ -73,7 +73,7 @@ export default function Account() {
       </Card>
 
       <Card>
-        <SectionTitle title="Con bạn đang theo dõi" />
+        <SectionTitle title="Con bạn đang theo dõi" icon="users" iconColor={colors.primary} />
         {auth.children.map((c, i) => (
           <View key={c.id}>
             {i > 0 ? <Divider /> : null}
@@ -93,7 +93,7 @@ export default function Account() {
       </Card>
 
       <Card>
-        <SectionTitle title="Cỡ chữ trong app" />
+        <SectionTitle title="Cỡ chữ trong app" icon="textSize" iconColor={colors.teal} />
         <View style={st.fontRow}>
           {(Object.keys(FONT_LABEL) as FontSize[]).map((k) => {
             const on = prefs.fontSize === k;
@@ -121,40 +121,50 @@ export default function Account() {
       </Card>
 
       <Card>
-        <SectionTitle title="Liên hệ thầy" />
+        <SectionTitle title="Liên hệ thầy" icon="phone" iconColor={colors.green} />
         <CallTeacher />
         {zaloUrl ? <Button title="Nhắn Zalo cho thầy" kind="secondary" icon="zalo" onPress={() => Linking.openURL(zaloUrl).catch(() => {})} /> : null}
       </Card>
 
       <Card>
+        <SectionTitle title="Xem thêm" />
         {auth.child?.canViewBilling === false ? null : (
           <>
-            <Row onPress={() => router.push("/fees")} testID="open-fees">
+            <Row onPress={() => router.push("/fees")} icon="wallet" iconColor={colors.teal} iconBg={colors.tealSoft} testID="open-fees">
               <T bold>Học phí</T>
-              <T v="small">Các khoản theo tháng, hạn đóng, đã đóng hay chưa</T>
+              <T v="small">Các khoản theo tháng, cách chuyển khoản</T>
             </Row>
             <Divider />
           </>
         )}
-        <Row onPress={() => router.push("/announcements")} testID="open-announcements-account">
+        <Row onPress={() => router.push("/announcements")} icon="megaphone" iconColor={colors.rose} iconBg={colors.roseSoft} testID="open-announcements-account">
           <T bold>Thông báo chung của thầy</T>
         </Row>
         <Divider />
-        <Row onPress={() => router.push("/notifications")} testID="open-notifications-account">
+        <Row onPress={() => router.push("/remarks")} icon="star" iconColor={colors.amber} iconBg={colors.amberSoft} testID="open-remarks-account">
+          <T bold>Nhận xét của thầy</T>
+        </Row>
+        <Divider />
+        <Row onPress={() => router.push("/notifications")} icon="bell" iconColor={colors.primary} iconBg={colors.primarySoft} testID="open-notifications-account">
           <T bold>Mọi thông báo đã nhận</T>
+        </Row>
+        <Divider />
+        <Row onPress={() => router.push("/activity")} icon="activity" iconColor={colors.sky} iconBg={colors.skySoft} testID="open-activity-account">
+          <T bold>Mọi thay đổi gần đây</T>
         </Row>
       </Card>
 
       <Card>
-        <Row onPress={() => router.push("/guide?review=1")} testID="guide-again">
+        <SectionTitle title="Cài đặt" />
+        <Row onPress={() => router.push("/guide?review=1")} icon="help" iconColor={colors.primary} iconBg={colors.primarySoft} testID="guide-again">
           <T bold>Xem lại hướng dẫn</T>
         </Row>
         <Divider />
-        <Row onPress={() => router.push("/password")} testID="change-password">
+        <Row onPress={() => router.push("/password")} icon="key" iconColor={colors.amber} iconBg={colors.amberSoft} testID="change-password">
           <T bold>Đổi mật khẩu</T>
         </Row>
         <Divider />
-        <Row onPress={() => router.push("/privacy")} testID="privacy">
+        <Row onPress={() => router.push("/privacy")} icon="shield" iconColor={colors.green} iconBg={colors.greenSoft} testID="privacy">
           <T bold>Quyền riêng tư</T>
         </Row>
       </Card>

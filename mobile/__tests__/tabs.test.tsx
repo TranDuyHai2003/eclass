@@ -41,9 +41,13 @@ describe("Đi học", () => {
     api.attendance.mockResolvedValue(attendance);
     await renderApp(<Attendance />);
     await screen.findByTestId("attended");
+    // Mục Lịch học riêng
+    await fireEvent.press(screen.getByTestId("seg-schedule"));
     expect(screen.getByText(/Thứ 2, Thứ 4/)).toBeTruthy();
-    expect(screen.getByTestId("next-session")).toHaveTextContent("Buổi tới: Hôm nay lúc 19:00");
+    expect(screen.getByTestId("next-session")).toHaveTextContent("Hôm nay lúc 19:00");
     expect(screen.getByText("Thầy nhắn: Nghỉ Tết 25/01–02/02")).toBeTruthy();
+    expect(screen.queryByTestId("calendar")).toBeNull();
+    await fireEvent.press(screen.getByTestId("seg-attendance"));
     expect(screen.getByTestId("attended")).toHaveTextContent("Đi học 1 / 2 buổi");
     expect(screen.getByText("Thầy ghi: Không báo trước")).toBeTruthy();
     expect(screen.getByTestId("month-title")).toHaveTextContent("Tháng 12/2026");
@@ -83,6 +87,7 @@ describe("Đi học", () => {
     await renderApp(<Attendance />, { children: [child2] });
     await screen.findByText("Bình học online nên không có điểm danh tại lớp.");
     expect(screen.queryByTestId("calendar")).toBeNull();
+    expect(screen.queryByTestId("seg-leave")).toBeNull(); // học online không xin nghỉ
   });
 });
 
@@ -109,12 +114,17 @@ describe("Bài và điểm", () => {
       { lessonId: "l2", title: "Bài 14", courseTitle: "Toán 12", dueAt: "2026-12-12T14:00:00.000Z", state: "not_submitted", feedback: null, submittedAt: null, attachmentCount: 0, onTime: null, review: null },
     ],
   };
-  it("điểm trung bình, ba nút có đếm, danh sách gộp đúng thứ tự, lọc Chưa làm", async () => {
+  it("mục Điểm số: điểm trung bình + bài đã chấm theo khoá; mục Bài tập: ba nút có đếm, danh sách gộp đúng thứ tự, lọc Chưa làm", async () => {
     api.grades.mockResolvedValue(grades);
     api.homework.mockResolvedValue(homework);
     await renderApp(<Work />);
     await screen.findByTestId("average");
     expect(screen.getByTestId("average")).toHaveTextContent("8,1");
+    // Điểm số chỉ có bài đã chấm, gom theo khoá
+    expect(screen.getAllByTestId(/^work-/).map((r) => r.props.testID)).toEqual(["work-h:l1", "work-t:t1"]);
+    expect(screen.getByTestId("course-Toán 12")).toBeTruthy();
+    expect(screen.queryByTestId("filter-todo")).toBeNull();
+    await fireEvent.press(screen.getByTestId("seg-homework"));
     expect(screen.getByTestId("filter-todo")).toHaveTextContent("Chưa làm2bài");
     expect(screen.getByTestId("filter-pending")).toHaveTextContent("Chờ chấm1bài");
     expect(screen.getByTestId("filter-done")).toHaveTextContent("Đã chấm2bài");
@@ -134,8 +144,10 @@ describe("Bài và điểm", () => {
     api.grades.mockResolvedValue({ ...grades, average: null, gradedCount: 0, pendingCount: 0, notDoneCount: 0, items: [] });
     api.homework.mockResolvedValue({ ...homework, notSubmittedCount: 0, items: [] });
     await renderApp(<Work />);
-    await screen.findByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.");
+    await screen.findByText("Chưa có bài nào được chấm. Bài có điểm sẽ xếp ở đây theo từng khoá học.");
     expect(screen.getByTestId("average")).toHaveTextContent("—");
+    await fireEvent.press(screen.getByTestId("seg-homework"));
+    expect(screen.getByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.")).toBeTruthy();
   });
 });
 

@@ -1,7 +1,7 @@
-/** Thanh dưới 5 mục, chữ 14 + biểu tượng 26: Trang chính · Đi học · Bài và điểm · Thầy nhắn (có số chưa đọc) · Tài khoản */
+/** Thanh dưới 5 mục, chữ 12 (tối đa ×1,12 kẻo cắt chữ ở màn 390) + biểu tượng 26: Trang chính · Đi học · Bài và điểm · Thầy nhắn (có số chưa đọc) · Tài khoản */
 import { Redirect, Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Icon, colors, type IconName } from "@/ui";
+import { Icon, T, colors, type IconName } from "@/ui";
 import { useFontScale } from "@/state/prefs";
 import { useAuth } from "@/state/auth";
 import { useUnread } from "@/api/queries";
@@ -23,18 +23,21 @@ export default function TabsLayout() {
   if (auth.parent?.mustChangePassword) return <Redirect href="/new-password" />;
   if (auth.children.length === 0) return <Redirect href="/code?mode=add&first=1" />;
   const msgs = unread.data?.messages ?? 0;
+  // Nhãn tab tự vẽ: 12 px (tối đa ×1,12), được xuống 2 dòng thay vì cắt "Trang chí…" ở màn 390
+  const labelScale = Math.min(scale, 1.12);
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarLabelStyle: { fontSize: 13 * scale, lineHeight: 17 * scale, fontWeight: "700", marginTop: 2 },
-        // Cao đủ cho biểu tượng (~30) + chữ (17×hệ số) + lề; 64 làm nhãn bị ép còn 11 px và cắt mất nửa chữ
-        tabBarStyle: { height: 58 + 20 * scale + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6, backgroundColor: colors.card, borderTopColor: colors.border },
-        tabBarItemStyle: { minHeight: 48 },
+        // Cao đủ cho biểu tượng (~30) + nhãn 2 dòng (2×15×hệ số) + lề
+        tabBarStyle: { height: 48 + 34 * labelScale + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 4, backgroundColor: colors.card, borderTopColor: colors.border, borderTopWidth: 1 },
+        tabBarItemStyle: { minHeight: 48, paddingHorizontal: 0 },
         sceneStyle: { backgroundColor: colors.bg },
         lazy: true,
+        // Tab không mở thì "đóng băng" (không render lại khi dữ liệu đổi) → chuyển tab mượt hơn trên máy yếu
+        freezeOnBlur: true,
       }}
     >
       {TABS.map((t) => (
@@ -46,6 +49,11 @@ export default function TabsLayout() {
             tabBarAccessibilityLabel: t.name === "messages" && msgs > 0 ? `${t.title}, ${msgs} tin chưa đọc` : t.title,
             tabBarButtonTestID: `tab-${t.name}`,
             tabBarIcon: ({ color }) => <Icon name={t.icon} size={26} color={String(color ?? colors.muted)} />,
+            tabBarLabel: ({ color }) => (
+              <T v="tiny" bold center numberOfLines={2} color={String(color ?? colors.muted)} style={{ fontSize: 12 * labelScale, lineHeight: 15 * labelScale, marginTop: 2, paddingHorizontal: 2 }}>
+                {t.title}
+              </T>
+            ),
             ...(t.name === "messages" && msgs > 0 ? { tabBarBadge: msgs > 99 ? "99+" : msgs, tabBarBadgeStyle: { backgroundColor: colors.red, color: "#FFFFFF", fontWeight: "700" } } : {}),
           }}
         />

@@ -1,9 +1,10 @@
 /**
  * Biểu đồ đơn giản bằng SVG (PLAN-dot2-3 mục 3.5): cột đi học 6 tháng, đường điểm theo thời gian.
  * Luôn kèm câu chữ tóm tắt để người không quen đọc biểu đồ vẫn hiểu; số liệu thuần tách ra để test.
+ * Lưu ý: trong <Svg> chỉ được bọc bằng <G>, bọc bằng <View> thì cột / điểm / nhãn không vẽ (lỗi đã gặp 10/12).
  */
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
+import Svg, { Circle, G, Line, Polyline, Rect, Text as SvgText } from "react-native-svg";
 import type { AttendanceHistory, GradeItem } from "@/shared/parent-api";
 import { formatDM } from "@/shared/vn-date";
 import { T, colors, radius } from "@/ui";
@@ -49,7 +50,7 @@ export function AttendanceBarChart({ months, firstName }: { months: AttendanceHi
           const x = i * bw + bw * 0.2;
           const fill = b.pct == null ? colors.line : b.pct >= 90 ? colors.green : b.pct >= 70 ? colors.amberLine : colors.red;
           return (
-            <View key={b.month}>
+            <G key={b.month}>
               <Rect x={x} y={H - padB - h} width={bw * 0.6} height={Math.max(h, b.pct == null ? 3 : 0)} rx={6} fill={fill} />
               <SvgText x={x + bw * 0.3} y={H - padB - h - 5} fontSize={13} fontWeight="700" fill={colors.text} textAnchor="middle">
                 {b.pct == null ? "–" : `${b.attended}/${b.total}`}
@@ -57,7 +58,7 @@ export function AttendanceBarChart({ months, firstName }: { months: AttendanceHi
               <SvgText x={x + bw * 0.3} y={H - 8} fontSize={13} fill={colors.muted} textAnchor="middle">
                 {b.label}
               </SvgText>
-            </View>
+            </G>
           );
         })}
       </Svg>
@@ -109,16 +110,16 @@ export function ScoreLineChart({ items }: { items: GradeItem[] }) {
     <View style={{ gap: 8 }} accessibilityLabel={scoreSummaryText(pts)} testID="score-chart">
       <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
         {[0, 5, 10].map((v) => (
-          <View key={v}>
+          <G key={v}>
             <Line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} stroke={colors.line} strokeWidth={1} />
             <SvgText x={padL - 6} y={y(v) + 4} fontSize={11} fill={colors.muted} textAnchor="end">
               {v}
             </SvgText>
-          </View>
+          </G>
         ))}
         <Polyline points={pts.map((p, i) => `${x(i)},${y(p.score)}`).join(" ")} fill="none" stroke={colors.primary} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => (
-          <View key={`${p.at}-${i}`}>
+          <G key={`${p.at}-${i}`}>
             <Circle cx={x(i)} cy={y(p.score)} r={5} fill={p.score >= 8 ? colors.green : p.score >= 5 ? colors.primary : colors.red} />
             <SvgText x={x(i)} y={y(p.score) - 9} fontSize={12} fontWeight="700" fill={colors.text} textAnchor="middle">
               {fmtScore(p.score)}
@@ -128,7 +129,7 @@ export function ScoreLineChart({ items }: { items: GradeItem[] }) {
                 {formatDM(p.at.slice(0, 10))}
               </SvgText>
             )}
-          </View>
+          </G>
         ))}
       </Svg>
       <T v="small">{scoreSummaryText(pts)}</T>

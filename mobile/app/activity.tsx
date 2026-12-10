@@ -43,7 +43,7 @@ export default function Activity() {
       {q.data && items.length === 0 ? <EmptyState text="30 ngày qua chưa có thay đổi nào. Khi thầy điểm danh, chấm bài hay con nộp bài, app sẽ ghi ở đây." /> : null}
       {[...byDay.entries()].map(([day, list]) => (
         <Card key={day}>
-          <T v="label">{fmtRelativeDay(day, today).toUpperCase()}</T>
+          <T v="section">{fmtRelativeDay(day, today)}</T>
           {list.map((it, i) => {
             const u = ICON[it.type];
             return (

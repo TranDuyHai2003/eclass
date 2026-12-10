@@ -57,7 +57,7 @@ export default function Notifications() {
       {q.data && items.length === 0 ? <EmptyState text="Chưa có thông báo nào. Khi thầy điểm danh, chấm bài, nhắn tin hay báo lịch, app sẽ ghi ở đây." /> : null}
       {[...byDay.entries()].map(([day, list]) => (
         <Card key={day}>
-          <T v="label">{fmtRelativeDay(day, today).toUpperCase()}</T>
+          <T v="section">{fmtRelativeDay(day, today)}</T>
           {list.map((it, i) => {
             const u = ICON[it.type] ?? { icon: "info" as IconName, color: colors.muted };
             const c = it.studentId ? children.get(it.studentId) : null;

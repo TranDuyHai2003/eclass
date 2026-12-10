@@ -17,6 +17,8 @@ appId: me.teacherduc.parent
 # Xin nghỉ: chọn buổi gần nhất, lý do "Con ốm", gửi → thấy dòng Đã gửi đơn
 - tapOn:
     id: tab-attendance
+- tapOn:
+    id: seg-leave
 - scrollUntilVisible:
     element:
       id: leave-open

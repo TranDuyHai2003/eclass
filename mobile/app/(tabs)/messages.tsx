@@ -1,5 +1,5 @@
 /** Thầy nhắn (đợt 3): một cuộc trò chuyện với thầy, tin thầy bên trái, tin mình bên phải; hỏi máy chủ mỗi 15 giây khi đang mở */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -109,6 +109,10 @@ export default function Messages() {
             keyboardShouldPersistTaps="handled"
             onEndReached={() => q.hasNextPage && !q.isFetchingNextPage && q.fetchNextPage()}
             onEndReachedThreshold={0.4}
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === "android"}
             ListEmptyComponent={
               <View style={st.empty} testID="messages-empty">
                 <Icon name="chat" size={40} color={colors.faint} />
@@ -119,15 +123,7 @@ export default function Messages() {
               </View>
             }
             ListFooterComponent={q.isFetchingNextPage ? <T v="small" center>Đang tải tin cũ…</T> : undefined}
-            renderItem={({ item }) =>
-              item.kind === "label" ? (
-                <T v="tiny" bold center style={st.dayLabel}>
-                  {item.text.toUpperCase()}
-                </T>
-              ) : (
-                <Bubble m={item.m} />
-              )
-            }
+            renderItem={renderRow}
             testID="message-list"
           />
         ) : null}
@@ -169,7 +165,16 @@ export function withDayLabels(items: MessageItem[], today: string): Row[] {
   return out;
 }
 
-function Bubble({ m }: { m: MessageItem }) {
+const renderRow = ({ item }: { item: Row }) =>
+  item.kind === "label" ? (
+    <T v="tiny" bold center style={st.dayLabel}>
+      {item.text}
+    </T>
+  ) : (
+    <Bubble m={item.m} />
+  );
+
+const Bubble = memo(function Bubble({ m }: { m: MessageItem }) {
   const mine = m.from === "PARENT";
   return (
     <View style={[st.bubbleWrap, mine ? st.right : st.left]} accessibilityLabel={`${mine ? "Bạn" : "Thầy"} nhắn lúc ${fmtTime(m.at)}: ${m.text}`} testID={`msg-${m.from}`}>
@@ -189,20 +194,20 @@ function Bubble({ m }: { m: MessageItem }) {
       </T>
     </View>
   );
-}
+});
 
 const st = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
-  annBtn: { alignItems: "center", justifyContent: "center", gap: 2, minHeight: 56, minWidth: 92, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 2, borderColor: colors.primarySoft, backgroundColor: colors.card },
+  annBtn: { alignItems: "center", justifyContent: "center", gap: 2, minHeight: 56, minWidth: 92, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   listContent: { paddingVertical: 8, gap: 6, flexGrow: 1 },
   empty: { alignItems: "center", gap: 10, paddingVertical: 24, transform: [{ scaleY: -1 }] },
-  dayLabel: { marginVertical: 8 },
   bubbleWrap: { maxWidth: "85%", gap: 2 },
   left: { alignSelf: "flex-start" },
   right: { alignSelf: "flex-end", alignItems: "flex-end" },
   bubble: { borderRadius: radius.lg, paddingHorizontal: 14, paddingVertical: 10 },
   bubbleMine: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
   bubbleTeacher: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 4 },
+  dayLabel: { marginVertical: 8 },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingTop: 8 },
   input: { flex: 1, minHeight: hit.input, maxHeight: 140, borderWidth: 2, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.card, paddingHorizontal: 14, paddingVertical: 12, color: colors.text },
 });

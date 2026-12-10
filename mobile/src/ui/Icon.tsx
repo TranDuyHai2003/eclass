@@ -39,7 +39,18 @@ export type IconName =
   | "wallet"
   | "star"
   | "send"
-  | "calendarOff";
+  | "calendarOff"
+  | "award"
+  | "clipboard"
+  | "calendarCheck"
+  | "chevronDown"
+  | "settings"
+  | "help"
+  | "shield"
+  | "trash"
+  | "key"
+  | "users"
+  | "activity";
 
 const strokeProps = { fill: "none", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
@@ -90,6 +101,73 @@ export function Icon({ name, size = 24, color = colors.text }: { name: IconName;
             <Line x1={15} y1={13} x2={9} y2={19} {...p} />
           </>
         );
+      case "award":
+        return (
+          <>
+            <Circle cx={12} cy={9} r={6} {...p} />
+            <Path d="M8.5 14 7 21l5-2.5L17 21l-1.5-7" {...p} />
+          </>
+        );
+      case "clipboard":
+        return (
+          <>
+            <Rect x={5} y={4} width={14} height={17} rx={2} {...p} />
+            <Path d="M9 4V3h6v1M9 11h6M9 15h4" {...p} />
+          </>
+        );
+      case "calendarCheck":
+        return (
+          <>
+            <Rect x={3} y={5} width={18} height={16} rx={2} {...p} />
+            <Line x1={3} y1={10} x2={21} y2={10} {...p} />
+            <Line x1={8} y1={3} x2={8} y2={7} {...p} />
+            <Line x1={16} y1={3} x2={16} y2={7} {...p} />
+            <Polyline points="8.5 15 11 17.5 15.5 13" {...p} />
+          </>
+        );
+      case "chevronDown":
+        return <Polyline points="5 9 12 16 19 9" {...p} />;
+      case "settings":
+        return (
+          <>
+            <Circle cx={12} cy={12} r={3} {...p} />
+            <Path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" {...p} />
+          </>
+        );
+      case "help":
+        return (
+          <>
+            <Circle cx={12} cy={12} r={9.5} {...p} />
+            <Path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7" {...p} />
+            <Circle cx={12} cy={17} r={0.6} fill={color} stroke={color} />
+          </>
+        );
+      case "shield":
+        return <Path d="M12 3 4.5 6v5c0 4.5 3 8.5 7.5 10 4.5-1.5 7.5-5.5 7.5-10V6z" {...p} />;
+      case "trash":
+        return (
+          <>
+            <Path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" {...p} />
+            <Line x1={10} y1={11} x2={10} y2={16} {...p} />
+            <Line x1={14} y1={11} x2={14} y2={16} {...p} />
+          </>
+        );
+      case "key":
+        return (
+          <>
+            <Circle cx={8} cy={14} r={4.5} {...p} />
+            <Path d="M11.5 11.5 20 3M16 7l2.5 2.5M13.5 9.5 16 12" {...p} />
+          </>
+        );
+      case "users":
+        return (
+          <>
+            <Circle cx={9} cy={8} r={3.5} {...p} />
+            <Path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a6 6 0 0 1 3.5 5.5" {...p} />
+          </>
+        );
+      case "activity":
+        return <Polyline points="3 12 7 12 10 5 14 19 17 12 21 12" {...p} />;
       case "circleCheck":
         return (
           <>

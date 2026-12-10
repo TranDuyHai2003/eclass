@@ -50,13 +50,21 @@ env:
 # 4 mục
 - assertVisible:
     id: today-card
-- assertVisible: "CẦN CHÚ Ý"
+- assertVisible: "Cần chú ý"
+- assertVisible:
+    id: home-tiles
 - tapOn:
     id: tab-attendance
+- tapOn:
+    id: seg-schedule
 - assertVisible:
     id: schedule-card
 - tapOn:
     id: tab-work
+- assertVisible:
+    id: grades-summary
+- tapOn:
+    id: seg-homework
 - assertVisible:
     id: filter-todo
 - tapOn:

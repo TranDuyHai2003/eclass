@@ -6,13 +6,15 @@ import { Text as RNText, type TextProps, type TextStyle, StyleSheet } from "reac
 import { useFontScale } from "@/state/prefs";
 import { colors } from "./theme";
 
-type Variant = "body" | "small" | "tiny" | "title" | "heading" | "big" | "label";
+type Variant = "body" | "small" | "tiny" | "title" | "section" | "heading" | "big" | "label";
 
 const BASE: Record<Variant, TextStyle> = {
   body: { fontSize: 17, lineHeight: 24, color: colors.text },
   small: { fontSize: 15, lineHeight: 21, color: colors.muted },
   tiny: { fontSize: 13, lineHeight: 18, color: colors.muted },
   label: { fontSize: 14, lineHeight: 18, fontWeight: "700", color: colors.muted, letterSpacing: 0.4 },
+  /** Tiêu đề khối: chữ thường đậm (dễ đọc hơn VIẾT HOA với người lớn tuổi) */
+  section: { fontSize: 19, lineHeight: 25, fontWeight: "800", color: colors.text },
   title: { fontSize: 22, lineHeight: 28, fontWeight: "800", color: colors.text },
   heading: { fontSize: 26, lineHeight: 32, fontWeight: "800", color: colors.text },
   big: { fontSize: 34, lineHeight: 40, fontWeight: "800", color: colors.text },

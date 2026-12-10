@@ -6,7 +6,7 @@ import { RemovedChildDialog } from "@/components/GateScreens";
 import { qk } from "@/api/queries";
 import { child, renderApp, router, summary } from "./helpers";
 
-jest.mock("@/api/endpoints", () => ({ api: { summary: jest.fn(), config: jest.fn() } }));
+jest.mock("@/api/endpoints", () => ({ api: { summary: jest.fn(), config: jest.fn(), attendance: jest.fn(), grades: jest.fn(), homework: jest.fn(), leaves: jest.fn() } }));
 const { api } = jest.requireMock("@/api/endpoints") as { api: { summary: jest.Mock } };
 
 beforeEach(() => {
@@ -19,7 +19,8 @@ describe("Trang chính", () => {
     await renderApp(<Home />);
     expect(screen.getAllByTestId("skeleton").length).toBeGreaterThan(0);
     await screen.findByText("An đã có mặt ở lớp");
-    expect(screen.getByText("HÔM NAY · THỨ 4, 09/12")).toBeTruthy();
+    expect(screen.getByText("Hôm nay · Thứ 4, 09/12")).toBeTruthy();
+    expect(screen.getByTestId("greeting")).toHaveTextContent("Chào chị Hoa");
     expect(screen.getByText("Thầy điểm danh lúc 17:32")).toBeTruthy();
     const list = screen.getByTestId("attention-list");
     expect(list).toBeTruthy();
@@ -27,8 +28,10 @@ describe("Trang chính", () => {
     expect(screen.getByText("Chưa làm: Đề 10 – Cực trị")).toBeTruthy();
     expect(screen.getByText("Sắp hết hạn: Đề 14")).toBeTruthy();
     expect(screen.getByText("8,5")).toBeTruthy();
-    expect(screen.getByTestId("home-average")).toHaveTextContent("8,1");
-    expect(screen.getByTestId("home-attended")).toHaveTextContent("Đi học 3 / 4 buổi");
+    expect(screen.getByTestId("home-tile-grades")).toHaveTextContent(/Trung bình 8,1 · 5 bài · 1 chờ chấm/);
+    expect(screen.getByTestId("home-tile-attendance")).toHaveTextContent(/3\/4 buổi tháng này · 1 nghỉ không phép/);
+    expect(screen.getByTestId("home-tile-schedule")).toHaveTextContent(/Buổi tới: Thứ 6, 11\/12 · 19:00/);
+    expect(screen.getByTestId("home-tile-work")).toHaveTextContent(/3 bài chưa làm · 1 quá hạn/);
     expect(screen.getByText("Thầy điểm danh lúc 17:32")).toBeTruthy();
     expect(screen.getByTestId("call-teacher")).toHaveTextContent("Gọi thầy 024 8999 8668");
   });
@@ -56,7 +59,7 @@ describe("Trang chính", () => {
     await renderApp(<Home />);
     await screen.findByTestId("attention-none");
     expect(screen.getByText("Không có gì cần chú ý")).toBeTruthy();
-    expect(screen.getByText("An học online nên không có điểm danh tại lớp.")).toBeTruthy();
+    expect(screen.getByTestId("home-tile-attendance")).toHaveTextContent(/Học online, không điểm danh/);
     expect(screen.getByText("Con chưa có bài nào. Khi thầy giao bài, bài sẽ hiện ở đây.")).toBeTruthy();
     expect(screen.getByText("Chưa có lịch học của An")).toBeTruthy();
   });

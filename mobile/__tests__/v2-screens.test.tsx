@@ -16,6 +16,8 @@ jest.mock("@/api/endpoints", () => ({
     notifications: jest.fn(),
     readNotifications: jest.fn(),
     attendance: jest.fn(),
+    grades: jest.fn(),
+    homework: jest.fn(),
     leaves: jest.fn(),
     createLeave: jest.fn(),
     cancelLeave: jest.fn(),
@@ -77,8 +79,8 @@ describe("Thông báo", () => {
     });
     const r = await renderApp(<Notifications />, { children: [child, child2] });
     expect(await screen.findByText("Bình được 9 điểm: Đề 5")).toBeTruthy();
-    expect(screen.getByText("HÔM NAY")).toBeTruthy();
-    expect(screen.getByText("HÔM QUA")).toBeTruthy();
+    expect(screen.getByText("Hôm nay")).toBeTruthy();
+    expect(screen.getByText("Hôm qua")).toBeTruthy();
     await waitFor(() => expect(api.readNotifications).toHaveBeenCalledWith("all"));
     await fireEvent.press(screen.getByTestId("notif-n1"));
     expect(router.push).toHaveBeenCalledWith("/test/t5");
@@ -112,14 +114,18 @@ describe("Đi học: xin nghỉ, lịch nghỉ, biểu đồ", () => {
     api.createLeave.mockResolvedValue({ serverTime, leave: { id: "l1", day: "2026-12-10", reason: "Con ốm", note: "Sốt", status: "PENDING", teacherNote: null, createdAt: serverTime, decidedAt: null } });
     api.cancelLeave.mockResolvedValue({ ok: true, serverTime });
     await renderApp(<Attendance />);
-    expect(await screen.findByTestId("override-2026-12-16")).toHaveTextContent("Lớp nghỉ Thứ 4, 16/12 (Thầy đi họp)");
-    expect(within(await screen.findByTestId("leave-l0")).getByText(/đang chờ thầy duyệt/)).toBeTruthy();
     expect(within(await screen.findByTestId("history-card")).getByText(/1 tháng qua An đi 4\/5 buổi \(80%\)/)).toBeTruthy();
     // Ô ngày nghỉ bấm → giải thích
     await fireEvent.press(screen.getByTestId("cal-2026-12-16"));
     expect(await screen.findByText("Thầy báo lớp nghỉ hôm này: Thầy đi họp")).toBeTruthy();
     await fireEvent.press(screen.getByText("Đóng"));
-    // Xin nghỉ
+    // Mục Lịch học: lớp nghỉ sắp tới
+    await fireEvent.press(screen.getByTestId("seg-schedule"));
+    expect(await screen.findByTestId("override-2026-12-16")).toHaveTextContent("Lớp nghỉ Thứ 4, 16/12 (Thầy đi họp)");
+    // Mục Xin nghỉ: đơn chờ duyệt có số trên thanh chọn
+    expect(screen.getByTestId("seg-leave")).toHaveTextContent(/Xin nghỉ1/);
+    await fireEvent.press(screen.getByTestId("seg-leave"));
+    expect(within(await screen.findByTestId("leave-l0")).getByText(/đang chờ thầy duyệt/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId("leave-open"));
     await fireEvent.press(await screen.findByTestId("leave-submit"));
     expect(await screen.findByText("Hãy chọn ngày nghỉ.")).toBeTruthy();
@@ -149,8 +155,9 @@ describe("Trang chính: thẻ mới", () => {
     );
     await renderApp(<Home />);
     expect(within(await screen.findByTestId("home-announcement")).getByText("Nghỉ Tết")).toBeTruthy();
-    expect(within(screen.getByTestId("home-remark")).getByText("THẦY NHẬN XÉT THÁNG 11/2026")).toBeTruthy();
-    expect(within(screen.getByTestId("home-fee")).getByText(/Quá hạn/)).toBeTruthy();
+    expect(within(screen.getByTestId("home-remark")).getByText("Thầy nhận xét tháng 11/2026")).toBeTruthy();
+    expect(screen.getByTestId("home-tile-fee")).toHaveTextContent(/Còn 1\.500\.000 đ · hạn 05\/12\/2026/);
+    expect(screen.getByTestId("home-tile-announcements")).toHaveTextContent(/Nghỉ Tết/);
     expect(await screen.findByTestId("bell-badge")).toHaveTextContent("2");
     await fireEvent.press(screen.getByText("Học phí tháng 12/2026 đã quá hạn"));
     expect(router.push).toHaveBeenCalledWith("/fees");

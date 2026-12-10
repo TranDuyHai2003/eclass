@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import { T } from "./Text";
-import { Icon } from "./Icon";
-import { colors, radius, space } from "./theme";
+import { Icon, type IconName } from "./Icon";
+import { colors, radius, shadow, space } from "./theme";
 
 export function Card({ style, children, ...rest }: ViewProps) {
   return (
@@ -11,12 +11,13 @@ export function Card({ style, children, ...rest }: ViewProps) {
   );
 }
 
-/** Tiêu đề khối (VIẾT HOA nhỏ) kèm nút "Xem hết ›" tuỳ chọn */
-export function SectionTitle({ title, action, onAction, color }: { title: string; action?: string; onAction?: () => void; color?: string }) {
+/** Tiêu đề khối (chữ thường đậm, có thể kèm biểu tượng) + nút "Xem hết ›" tuỳ chọn */
+export function SectionTitle({ title, action, onAction, color, icon, iconColor }: { title: string; action?: string; onAction?: () => void; color?: string; icon?: IconName; iconColor?: string }) {
   return (
     <View style={st.titleRow}>
-      <T v="label" color={color} style={{ flex: 1 }}>
-        {title.toUpperCase()}
+      {icon ? <Icon name={icon} size={22} color={iconColor ?? colors.primary} /> : null}
+      <T v="section" color={color} style={{ flex: 1 }} accessibilityRole="header">
+        {title}
       </T>
       {action && onAction ? (
         <Pressable accessibilityRole="button" onPress={onAction} hitSlop={10} style={st.action}>
@@ -30,22 +31,33 @@ export function SectionTitle({ title, action, onAction, color }: { title: string
   );
 }
 
-/** Dòng bấm được có mũi tên › bên phải, vùng bấm ≥ 48 */
+/** Dòng bấm được có mũi tên › bên phải, vùng bấm ≥ 48; `icon` vẽ biểu tượng trong ô màu bên trái */
 export function Row({
   children,
   onPress,
   style,
   testID,
   accessibilityLabel,
+  icon,
+  iconColor,
+  iconBg,
 }: {
   children: React.ReactNode;
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityLabel?: string;
+  icon?: IconName;
+  iconColor?: string;
+  iconBg?: string;
 }) {
   const inner = (
     <View style={[st.row, style]}>
+      {icon ? (
+        <View style={[st.iconBox, { backgroundColor: iconBg ?? colors.primarySoft }]}>
+          <Icon name={icon} size={22} color={iconColor ?? colors.primary} />
+        </View>
+      ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>{children}</View>
       {onPress ? <Icon name="chevronRight" size={22} color={colors.faint} /> : null}
     </View>
@@ -63,9 +75,10 @@ export function Divider() {
 }
 
 const st = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: space.md },
+  card: { backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: space.lg, gap: space.md, ...shadow },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
   action: { flexDirection: "row", alignItems: "center", minHeight: 40, paddingLeft: 8 },
-  row: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 48, paddingVertical: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52, paddingVertical: 6 },
+  iconBox: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   divider: { height: 1, backgroundColor: colors.line },
 });

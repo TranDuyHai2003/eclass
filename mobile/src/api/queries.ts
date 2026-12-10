@@ -115,5 +115,19 @@ export const useMessages = (enabled = true, pollMs: number | false = false) =>
 export const useUnread = (enabled = true) =>
   useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled, refetchInterval: enabled ? 60_000 : false, select: (d) => d.unread ?? { notifications: 0, messages: 0 } });
 
+/**
+ * Bản 2.0: Trang chính tải xong thì nạp sẵn dữ liệu các tab còn lại (Đi học, Bài và điểm, Xin nghỉ) để chuyển tab là có ngay.
+ * Chỉ nạp khi cache chưa có / đã cũ (prefetchQuery tự bỏ qua nếu còn tươi), lỗi thì im lặng.
+ */
+export function prefetchChild(qc: QueryClient, childId: string) {
+  const opts = { staleTime: 60_000 };
+  return Promise.all([
+    qc.prefetchQuery({ queryKey: qk.attendance(childId, "current"), queryFn: ({ signal }) => api.attendance(childId, null, signal), ...opts }),
+    qc.prefetchQuery({ queryKey: qk.grades(childId), queryFn: ({ signal }) => api.grades(childId, signal), ...opts }),
+    qc.prefetchQuery({ queryKey: qk.homework(childId), queryFn: ({ signal }) => api.homework(childId, signal), ...opts }),
+    qc.prefetchQuery({ queryKey: qk.leaves(childId), queryFn: ({ signal }) => api.leaves(childId, signal), ...opts }),
+  ]).catch(() => {});
+}
+
 /** Đợt 4: thông báo lớp về muộn (mở từ push / Trang chính) */
 export const usePickup = (id: string | null) => useQuery({ queryKey: qk.pickup(id ?? "-"), queryFn: ({ signal }) => api.pickup(id!, signal), enabled: !!id, staleTime: 15_000 });
