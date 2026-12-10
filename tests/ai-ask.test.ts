@@ -70,7 +70,7 @@ describe("Hạn mức & giờ VN", () => {
   });
   test("giới hạn IP 60 / 15 phút", () => {
     resetIpRate();
-    for (let i = 0; i < 60; i++) assert.ok(checkIpRate("1.2.3.4", 1000));
+    for (let i = 0; i < 200; i++) assert.ok(checkIpRate("1.2.3.4", 1000));
     assert.equal(checkIpRate("1.2.3.4", 1000), false);
     assert.ok(checkIpRate("1.2.3.4", 1000 + 16 * 60_000));
     resetIpRate();

@@ -61,6 +61,9 @@ async function fetchImage(url: string): Promise<{ data: string; mimeType: string
     if (!res.ok) throw new AskError("INPUT", "Không tải được ảnh.");
     const mimeType = (res.headers.get("content-type") || "").split(";")[0].trim();
     if (!/^image\/(jpeg|png|webp)$/.test(mimeType)) throw new AskError("INPUT", "Ảnh phải là JPG, PNG hoặc WEBP.");
+    // Biết trước kích thước thì chặn ngay, không tải cả tệp lớn về rồi mới bỏ
+    const declared = Number(res.headers.get("content-length") || 0);
+    if (declared > MAX_IMAGE_BYTES) throw new AskError("INPUT", "Ảnh quá lớn (tối đa 2 MB).");
     const buf = Buffer.from(await res.arrayBuffer());
     if (buf.length > MAX_IMAGE_BYTES) throw new AskError("INPUT", "Ảnh quá lớn (tối đa 2 MB).");
     return { data: buf.toString("base64"), mimeType };
@@ -73,7 +76,6 @@ async function fetchImage(url: string): Promise<{ data: string; mimeType: string
 }
 
 export async function ask(input: AskInput, now = new Date()): Promise<AskResult> {
-  if (input.ip && !checkIpRate(input.ip, now.getTime())) throw new AskError("RATE", "Gửi quá nhanh, đợi một lát rồi thử lại.");
   const user = await prisma.user.findUnique({ where: { id: input.userId }, select: { id: true, role: true, isApproved: true, classId: true, level: true } });
   if (!user) throw new AskError("FORBIDDEN", "Chưa đăng nhập.");
   const isTeacher = user.role === "TEACHER" || user.role === "ADMIN";
@@ -109,6 +111,8 @@ export async function ask(input: AskInput, now = new Date()): Promise<AskResult>
   if (!text && !input.imageUrl) throw new AskError("INPUT", "Gõ đề bài hoặc gửi ảnh chụp đề.");
   const used = await aiUsesToday(user.id, now);
   if (used >= config.dailyLimit) throw new AskError("QUOTA", `Hôm nay bạn đã dùng hết ${config.dailyLimit} lượt hỏi AI. Mai hỏi tiếp nhé!`);
+  // Chặn gửi dồn theo IP chỉ với lượt gọi AI (tốn tiền); lượt map / lỗi đầu vào không tính — cả lớp chung Wi-Fi vẫn đủ
+  if (input.ip && !checkIpRate(input.ip, now.getTime())) throw new AskError("RATE", "Gửi quá nhanh, đợi một lát rồi thử lại.");
 
   const log = await prisma.aiChatLog.create({ data: { userId: user.id, source: input.source, questionId, inputText: text || null, imageUrl: input.imageUrl || null, usedAi: true, ok: false, createdAt: now } });
   try {

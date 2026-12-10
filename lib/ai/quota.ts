@@ -14,18 +14,22 @@ export async function aiUsesToday(userId: string, now = new Date()): Promise<num
   return prisma.aiChatLog.count({ where: { userId, usedAi: true, ok: true, createdAt: { gte: startOfDayVN(now) } } });
 }
 
-// 60 yêu cầu / 15 phút / IP (trong bộ nhớ mỗi dyno) — nhiều học sinh chung Wi-Fi vẫn đủ
-const IP_LIMIT = 60;
+// 200 lượt gọi AI / 15 phút / IP (trong bộ nhớ mỗi dyno): cả lớp 40 em chung Wi-Fi trường, mỗi em hỏi 5 lượt
+// trong một tiết vẫn đủ; chặn kịch bản nhiều tài khoản giả từ một máy (mỗi tài khoản đã có hạn mức ngày riêng)
+const DEFAULT_IP_LIMIT = 200;
+let ipLimit = DEFAULT_IP_LIMIT;
 const IP_WINDOW_MS = 15 * 60_000;
 const ipHits = new Map<string, number[]>();
 export function checkIpRate(ip: string, now = Date.now()): boolean {
   const recent = (ipHits.get(ip) ?? []).filter((t) => now - t < IP_WINDOW_MS);
-  if (recent.length >= IP_LIMIT) return false;
+  if (recent.length >= ipLimit) return false;
   recent.push(now);
   ipHits.set(ip, recent);
   if (ipHits.size > 5000) for (const [k, v] of ipHits) if (!v.some((t) => now - t < IP_WINDOW_MS)) ipHits.delete(k);
   return true;
 }
-export function resetIpRate() {
+/** Test: xoá bộ đếm, tuỳ chọn đặt hạn mức nhỏ để thử nhanh (bỏ limit → về mặc định) */
+export function resetIpRate(limit = DEFAULT_IP_LIMIT) {
   ipHits.clear();
+  ipLimit = limit;
 }

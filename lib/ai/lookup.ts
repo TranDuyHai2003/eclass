@@ -29,7 +29,8 @@ export async function questionMapStatus(userId: string, testId: string): Promise
   });
   if (!test) return { enabled, mapped: [] };
   const courseId = test.lesson?.chapter.courseId ?? test.course?.id ?? null;
-  if (vis.courseIds !== null && (!courseId || !vis.courseIds.includes(courseId))) return { enabled, mapped: [] };
+  // Đề ngoài khoá được xem (trang watch cho mở mọi bài qua URL) → tắt cả nút "Hỏi AI", vì ask() sẽ từ chối 403
+  if (vis.courseIds !== null && (!courseId || !vis.courseIds.includes(courseId))) return { enabled: false, mapped: [] };
   return { enabled, mapped: test.sections.flatMap((s) => s.questions.filter((q) => q.videoMaps.length > 0).map((q) => q.id)) };
 }
 

@@ -222,7 +222,7 @@ describe("GĐ 3 (tra cứu) — nút cạnh câu & Mini-Player: ai thấy gì", 
     const a = await questionMapStatus(S.sA.id, S.testId);
     assert.equal(a.enabled, true);
     assert.deepEqual([...a.mapped].sort(), [S.q[0], S.q[2]].sort());
-    assert.deepEqual((await questionMapStatus(S.sB.id, S.testId)).mapped, []);
+    assert.deepEqual(await questionMapStatus(S.sB.id, S.testId), { enabled: false, mapped: [] }, "đề ngoài khoá → tắt cả nút Hỏi AI (ask sẽ 403)");
     assert.deepEqual([...(await questionMapStatus(S.sNone.id, S.testId)).mapped].sort(), [S.q[0], S.q[2]].sort());
     assert.deepEqual(await questionMapStatus(S.pending.id, S.testId), { enabled: false, mapped: [] });
     assert.equal((await questionMapStatus(S.teacher.id, S.testId)).mapped.length, 2);
@@ -355,6 +355,8 @@ describe("GĐ 2 — học sinh hỏi: nút cạnh câu (0 đ), gõ đề (AI), g
       if (u.endsWith("/ok.png")) return new Response(png, { status: 200, headers: { "content-type": "image/png" } });
       if (u.endsWith("/big.jpg")) return new Response(new Uint8Array(2 * 1024 * 1024 + 1), { status: 200, headers: { "content-type": "image/jpeg" } });
       if (u.endsWith("/text.txt")) return new Response("x", { status: 200, headers: { "content-type": "text/plain" } });
+      if (u.endsWith("/huge.png"))
+        return { ok: true, headers: new Headers({ "content-type": "image/png", "content-length": String(50 * 1024 * 1024) }), arrayBuffer: async () => { throw new Error("không được tải thân ảnh 50 MB"); } } as unknown as Response;
       return new Response("", { status: 404 });
     }) as typeof fetch;
     try {
@@ -383,9 +385,11 @@ describe("GĐ 2 — học sinh hỏi: nút cạnh câu (0 đ), gõ đề (AI), g
       await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/missing.png" }), "INPUT", /Không tải được ảnh/);
       await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/text.txt" }), "INPUT", /JPG, PNG hoặc WEBP/);
       await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/big.jpg" }), "INPUT", /2 MB/);
-      assert.equal((await askStatus(S.sA.id)).remaining, before - 3, "5 lượt lỗi ảnh không trừ");
+      // content-length báo trước 50 MB → chặn ngay, không đọc thân (arrayBuffer ném lỗi nếu bị gọi → sẽ ra "Không tải được ảnh" thay vì "2 MB")
+      await rejects(ask({ userId: S.sA.id, source: "chat", imageUrl: "https://cdn.teacherduc.me/homework/huge.png" }), "INPUT", /2 MB/);
+      assert.equal((await askStatus(S.sA.id)).remaining, before - 3, "6 lượt lỗi ảnh không trừ");
       const failed = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id, ok: false }, select: { error: true, usedAi: true } });
-      assert.equal(failed.length, 5);
+      assert.equal(failed.length, 6);
       assert.ok(failed.every((f) => f.usedAi && f.error));
     } finally {
       globalThis.fetch = realFetch;
@@ -435,16 +439,21 @@ describe("GĐ 2 — học sinh hỏi: nút cạnh câu (0 đ), gõ đề (AI), g
     assert.equal((await askStatus(S.sA.id, now)).remaining, LIMIT - fill);
   });
 
-  test("gửi dồn từ một IP: lượt 61 trong 15 phút → RATE (không ghi log); IP khác vẫn được", async () => {
-    resetIpRate();
+  test("gửi dồn từ một IP (cả lớp chung Wi-Fi): chỉ lượt gọi AI tính vào hạn mức IP — lượt map / lỗi đầu vào không tính; quá hạn → RATE không ghi log; IP khác vẫn được", async () => {
+    resetIpRate(3); // hạn mức 3 lượt AI / 15 phút cho test (mặc định 200)
     const before = await prisma.aiChatLog.count({ where: { userId: S.sA.id } });
-    for (let i = 0; i < 60; i++) await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" });
-    await rejects(ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" }), "RATE");
-    assert.equal(await prisma.aiChatLog.count({ where: { userId: S.sA.id } }), before + 60);
-    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.10" })).kind, "map");
+    const usedBefore = (await askStatus(S.sA.id)).remaining;
+    for (let i = 0; i < 5; i++) assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" })).kind, "map", "map không tính IP");
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "   ", ip: "10.0.0.9" }), "INPUT");
+    for (let i = 0; i < 3; i++) assert.equal((await ask({ userId: S.sA.id, source: "chat", text: "đơn điệu", ip: "10.0.0.9" })).kind, "ai");
+    await rejects(ask({ userId: S.sA.id, source: "chat", text: "đơn điệu", ip: "10.0.0.9" }), "RATE");
+    assert.equal(await prisma.aiChatLog.count({ where: { userId: S.sA.id } }), before + 8, "RATE không ghi log");
+    assert.equal((await askStatus(S.sA.id)).remaining, usedBefore - 3, "RATE không trừ lượt");
+    assert.equal((await ask({ userId: S.sA.id, source: "button", questionId: S.q[0], ip: "10.0.0.9" })).kind, "map", "bị chặn AI vẫn xem được đoạn nối sẵn");
+    assert.equal((await ask({ userId: S.sA.id, source: "chat", text: "đơn điệu", ip: "10.0.0.10" })).kind, "ai", "IP khác vẫn được");
     resetIpRate();
-    // dọn 61 lượt map vừa tạo để thống kê bên dưới dễ đọc
-    const extra = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id, questionId: S.q[0], usedAi: false }, orderBy: { createdAt: "desc" }, take: 61, select: { id: true } });
+    // dọn 6 lượt map vừa tạo để thống kê bên dưới dễ đọc
+    const extra = await prisma.aiChatLog.findMany({ where: { userId: S.sA.id, questionId: S.q[0], usedAi: false }, orderBy: { createdAt: "desc" }, take: 6, select: { id: true } });
     await prisma.aiChatLog.deleteMany({ where: { id: { in: extra.map((x) => x.id) } } });
   });
 
@@ -543,7 +552,7 @@ describe("GĐ 3 — thống kê thầy, cờ gợi ý sai, tắt AI", () => {
     assert.equal(s.totals.clicks, 3);
     assert.equal(s.totals.students, 1, "học sinh chưa duyệt không có log");
     assert.ok(s.totals.notFound >= 1, "lượt 'zzzz qqqq' không tìm thấy");
-    assert.ok(s.totals.errors >= 6, "5 lỗi ảnh + 1 lỗi AI");
+    assert.ok(s.totals.errors >= 7, "6 lỗi ảnh + 1 lỗi AI");
     assert.equal(s.topQuestions[0]?.questionId, S.q[0]);
     assert.equal(s.topQuestions[0]?.label, "Phần 1 · Câu 1");
     assert.equal(s.topQuestions[0]?.lessonId, S.L1);

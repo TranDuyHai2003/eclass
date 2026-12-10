@@ -31,6 +31,8 @@ const { encode } = await import(require.resolve("@auth/core/jwt"));
 const prisma = new PrismaClient();
 const TAG = "e2e-video-seek-";
 const VIDEO = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"; // Big Buck Bunny (public, 10 phút)
+const HW_ID = "dQw4w9WgXcQ";
+const VIDEO_HW = `https://www.youtube.com/watch?v=${HW_ID}`;
 const T = 30;
 
 let failed = 0;
@@ -59,7 +61,7 @@ const course = await prisma.course.create({
     title: `${TAG}Khoá thử tua video`,
     userId: teacher.id,
     isPublished: true,
-    chapters: { create: [{ title: "Chương 1", position: 0, isPublished: true, lessons: { create: [{ title: "Bài 1: Video có tua", position: 0, isPublished: true, type: "VIDEO", videoUrl: VIDEO, homeworkVideoUrl: VIDEO }] } }] },
+    chapters: { create: [{ title: "Chương 1", position: 0, isPublished: true, lessons: { create: [{ title: "Bài 1: Video có tua", position: 0, isPublished: true, type: "VIDEO", videoUrl: VIDEO, homeworkVideoUrl: VIDEO_HW }] } }] },
   },
   include: { chapters: { include: { lessons: true } } },
 });
@@ -106,6 +108,28 @@ try {
     expect((await waitReady()) === "1", "player không sẵn sàng với ?t=abc");
     const src2 = await b.ev(`return document.querySelector('[data-testid="youtube-player"] iframe')?.src || ''`);
     expect(!/[?&]start=/.test(src2) || /[?&]start=0(&|$)/.test(src2), `?t=abc lại thành start: ${src2}`);
+  });
+
+  await step("Đổi video cùng trang (bài giảng ?t=30 → bấm 'Video chữa BTVN' ở sidebar, không tải lại trang): player mới KHÔNG mang start=30 cũ", async () => {
+    await b.goto(`/watch/${lesson.id}?t=30`, /Bài 1: Video có tua/);
+    expect((await waitReady()) === "1", "player không sẵn sàng");
+    // Sidebar mở chương thu gọn khi vào lần đầu → bấm tiêu đề chương hiện tại rồi bấm link (Link của Next → điều hướng client)
+    await b.ev(`document.querySelector('button[data-current-chapter]')?.click()`);
+    let clicked = false;
+    for (let i = 0; i < 20 && !clicked; i++) {
+      clicked = await b.ev(`const a=document.querySelector('a[href="/watch/${lesson.id}?v=homework"]'); if(!a) return false; a.click(); return true`);
+      if (!clicked) await sleep(250);
+    }
+    expect(clicked, "không thấy link 'Video chữa BTVN' ở sidebar");
+    let src = "";
+    for (let i = 0; i < 60; i++) {
+      src = await b.ev(`return document.querySelector('[data-testid="youtube-player"] iframe')?.src || ''`);
+      if (src.includes(HW_ID)) break;
+      await sleep(500);
+    }
+    expect(src.includes(HW_ID), `player chưa đổi sang video chữa BTVN: ${src}`);
+    expect(!/[?&]start=30(&|$)/.test(src), `video chữa BTVN bị phát từ giây 30 của bài giảng: ${src}`);
+    expect(!/[?&]autoplay=1/.test(src), `video chữa BTVN tự phát dù không có ?t=: ${src}`);
   });
 
   await step("Không lỗi JS khi tải trang", async () => {

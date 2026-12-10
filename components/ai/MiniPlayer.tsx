@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { Maximize2, X } from "lucide-react";
 import VideoPlayer, { type VideoPlayerHandle } from "@/components/player/VideoPlayer";
-import { fmtSec, PLAY_VIDEO_EVENT, watchHref, type VideoCardData } from "./ask-ui";
+import { fmtSec, isMiniPlayerPage, PLAY_VIDEO_EVENT, watchHref, type VideoCardData } from "./ask-ui";
 
 type Loaded = { key: string; url: string; lessonTitle: string };
 
@@ -19,6 +19,17 @@ export function MiniPlayer() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<string | null>(null);
   const playerRef = useRef<VideoPlayerHandle>(null);
+  const router = useRouter();
+  const pathname = usePathname() ?? "";
+  // Mini-Player nằm ở layout gốc nên đi theo mọi trang → rời trang làm đề / kết quả thì tự đóng
+  const onMiniPage = isMiniPlayerPage(pathname);
+  useEffect(() => {
+    if (!onMiniPage) {
+      setCard(null);
+      setLoaded(null);
+      setError(null);
+    }
+  }, [onMiniPage]);
 
   useEffect(() => {
     const onPlay = (e: Event) => {
@@ -39,6 +50,8 @@ export function MiniPlayer() {
       playerRef.current?.seekTo(card.startSec);
       return;
     }
+    // Khác bài / khác nguồn → bỏ video cũ ngay (không để video cũ tua tới giây của đoạn mới trong lúc tải)
+    setLoaded(null);
     let cancelled = false;
     (async () => {
       try {
@@ -68,7 +81,8 @@ export function MiniPlayer() {
     setLoaded(null);
     setError(null);
   };
-  const bigHref = watchHref({ lessonId: card.lessonId, videoSource: card.videoSource, startSec: Math.floor(playerRef.current?.getCurrentTime() ?? card.startSec) });
+  // Giây đang xem lấy lúc bấm (không phải lúc render) để trang bài học phát tiếp đúng chỗ
+  const openBig = () => router.push(watchHref({ lessonId: card.lessonId, videoSource: card.videoSource, startSec: Math.floor(playerRef.current?.getCurrentTime() || card.startSec) }));
 
   return (
     <div
@@ -84,9 +98,9 @@ export function MiniPlayer() {
             {card.title} · phút {fmtSec(card.startSec)}
           </div>
         </div>
-        <Link href={bigHref} aria-label="Mở trang bài học" title="Mở trang bài học (phát tiếp từ chỗ đang xem)" className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
+        <button type="button" onClick={openBig} aria-label="Mở trang bài học" title="Mở trang bài học (phát tiếp từ chỗ đang xem)" data-testid="mini-player-max" className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
           <Maximize2 className="w-4 h-4" />
-        </Link>
+        </button>
         <button type="button" onClick={close} aria-label="Đóng video" data-testid="mini-player-close" className="p-1.5 rounded-lg hover:bg-white/10 shrink-0">
           <X className="w-4 h-4" />
         </button>

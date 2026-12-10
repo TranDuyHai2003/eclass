@@ -44,7 +44,8 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
         systemInstruction: system,
         responseMimeType: "application/json",
         responseSchema: schema,
-        maxOutputTokens: 1500,
+        // Gemini 2.5 tính cả token "suy nghĩ" vào maxOutputTokens → cộng thêm ngân sách suy nghĩ, kẻo JSON bị cắt giữa chừng
+        maxOutputTokens: 1500 + thinkingBudget,
         temperature: 0.2,
         thinkingConfig: { thinkingBudget },
       },

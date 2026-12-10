@@ -17,13 +17,13 @@ export default async function WatchPage({
   searchParams,
 }: {
   params: Promise<{ lessonId: string }>;
-  searchParams: Promise<{ v?: string; t?: string }>;
+  searchParams: Promise<{ v?: string; t?: string; n?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) return redirect("/login");
 
   const { lessonId } = await params;
-  const { v, t } = await searchParams;
+  const { v, t, n } = await searchParams;
   // ?t=1393 → phát video từ giây 1393 (thẻ "Xem thầy giảng" của Trợ lý AI); giá trị lạ → bỏ qua
   const startSec = /^\d{1,6}$/.test(t ?? "") ? Number(t) : undefined;
 
@@ -199,7 +199,7 @@ export default async function WatchPage({
             )}
           >
             {activeVideoUrl ? (
-              <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} startSec={startSec} />
+              <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} startSec={startSec} seekKey={n} />
             ) : lesson.type === "QUIZ" ? (
               <QuizEntryCard
                 lessonId={lessonId}

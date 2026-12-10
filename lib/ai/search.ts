@@ -64,10 +64,15 @@ export async function findCandidates(opts: { vector?: number[] | null; text?: st
   }
   const q = (opts.text ?? "").trim().slice(0, 1000);
   if (q) {
+    // word_similarity(a, b) = phần trigram của a khớp một đoạn liên tục của b → lấy chiều tốt hơn: đề ngắn so với đoạn dài
+    // và đề dài (AI đọc từ ảnh: đề + chủ đề + từ khoá) so với đoạn ngắn đều chấm được
+    const sim = Prisma.sql`greatest(
+      word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags)),
+      word_similarity(segment_search_text(s.title, s."exampleLatex", s.summary, s.tags), lower(immutable_unaccent(${q}))))`;
     add(
       await prisma.$queryRaw<SegmentHit[]>`
-        SELECT ${SELECT}, word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags))::float AS score ${FROM}
-        WHERE word_similarity(lower(immutable_unaccent(${q})), segment_search_text(s.title, s."exampleLatex", s.summary, s.tags)) > 0.15 ${NOT_HIDDEN} ${filter}
+        SELECT ${SELECT}, (${sim})::float AS score ${FROM}
+        WHERE ${sim} > 0.15 ${NOT_HIDDEN} ${filter}
         ORDER BY score DESC LIMIT ${limit}`,
     );
   }

@@ -24,6 +24,7 @@ export default function VideoPlayer({
   autoPlay = false,
   muted = false,
   startSec,
+  seekKey,
   ref,
 }: {
   src: string;
@@ -33,6 +34,8 @@ export default function VideoPlayer({
   muted?: boolean;
   /** Phát từ giây này (?t= trên trang bài học); đổi giá trị khi đã mở → tua ngay */
   startSec?: number;
+  /** Đổi giá trị → tua lại tới startSec dù startSec không đổi (bấm lại cùng thẻ video) */
+  seekKey?: string | number;
   ref?: Ref<VideoPlayerHandle>;
 }) {
   const [isMounted, setIsMounted] = useState(false);
@@ -67,7 +70,7 @@ export default function VideoPlayer({
     );
 
   if (youtubeId) {
-    return <YouTubePlayer videoId={youtubeId} title={title} autoPlay={autoPlay} muted={muted} startSec={startSec} handleRef={ref} />;
+    return <YouTubePlayer videoId={youtubeId} title={title} autoPlay={autoPlay} muted={muted} startSec={startSec} seekKey={seekKey} handleRef={ref} />;
   }
 
   if (driveId) {
@@ -189,6 +192,7 @@ function YouTubePlayer({
   autoPlay,
   muted,
   startSec,
+  seekKey,
   handleRef,
 }: {
   videoId: string;
@@ -196,6 +200,7 @@ function YouTubePlayer({
   autoPlay: boolean;
   muted: boolean;
   startSec?: number;
+  seekKey?: string | number;
   handleRef?: Ref<VideoPlayerHandle>;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -206,8 +211,12 @@ function YouTubePlayer({
   const [fallback, setFallback] = useState(false);
   const start = startSec && startSec > 0 ? Math.floor(startSec) : 0;
   const wantAutoplay = autoPlay || start > 0;
-  // Giá trị lúc tạo player — đổi startSec sau đó xử lý bằng seekTo, không tạo lại player
-  const initial = useRef({ start, wantAutoplay, muted });
+  // Giá trị lúc TẠO player (mount hoặc đổi video cùng trang, vd bài giảng → video chữa BTVN) — cập nhật mỗi render
+  // để player mới không dùng start/autoplay cũ; đổi startSec khi đã mở thì xử lý bằng seekTo, không tạo lại player
+  const latest = useRef({ start, wantAutoplay, muted });
+  useEffect(() => {
+    latest.current = { start, wantAutoplay, muted };
+  }); // sau mỗi render, trước effect tạo player bên dưới (effect chạy theo thứ tự khai báo)
 
   useEffect(() => {
     let cancelled = false;
@@ -218,7 +227,7 @@ function YouTubePlayer({
         if (cancelled || !hostRef.current) return;
         const el = document.createElement("div");
         hostRef.current.replaceChildren(el);
-        const { start, wantAutoplay, muted } = initial.current;
+        const { start, wantAutoplay, muted } = latest.current;
         player = new YT.Player(el, {
           videoId,
           width: "100%",
@@ -249,13 +258,13 @@ function YouTubePlayer({
     };
   }, [videoId]);
 
-  // ?t= đổi khi player đã mở (cùng bài, bấm thẻ video khác) → tua
+  // ?t= đổi khi player đã mở (cùng bài, bấm thẻ video khác) → tua; seekKey đổi → tua lại dù cùng giây
   useEffect(() => {
     if (!ready || start <= 0) return;
     const p = playerRef.current;
     if (!p) return;
     jumpTo(p, videoId, start);
-  }, [start, ready, videoId]);
+  }, [start, ready, videoId, seekKey]);
 
   useImperativeHandle(
     handleRef,

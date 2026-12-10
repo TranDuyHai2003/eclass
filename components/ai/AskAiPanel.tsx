@@ -132,7 +132,11 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
   function play(v: VideoCardData, logId?: string) {
     if (logId) void fetch(`/api/ai/ask/${logId}/click`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ segmentId: v.segmentId }) }).catch(() => undefined);
     const href = watchHref(v);
-    if (pathname === `/watch/${v.lessonId}`) router.replace(href, { scroll: true });
+    if (pathname === `/watch/${v.lessonId}`) {
+      // Cùng URL (bấm lại thẻ cũ sau khi đã tua đi chỗ khác) → thêm ?n= để VideoPlayer tua lại
+      const same = typeof window !== "undefined" && window.location.search.includes(`t=${v.startSec}`);
+      router.replace(same ? `${href}&n=${Date.now()}` : href, { scroll: true });
+    }
     else if (isMiniPlayerPage(pathname ?? "") && window.innerWidth >= 640) playInMiniPlayer(v); // điện thoại: Mini-Player quá nhỏ (YouTube cần ≥ 200×200)
     else router.push(href);
   }

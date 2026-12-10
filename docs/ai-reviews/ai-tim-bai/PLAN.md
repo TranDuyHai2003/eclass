@@ -160,6 +160,17 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
 - e2e: `/watch/{id}?t=` phát đúng giây (kiểm tra `player.getCurrentTime()` ≥ t); ô Hỏi AI với API mock trả thẻ video → bấm → Mini-Player hiện.
 - **Bộ test luồng nghiệp vụ GĐ 1–3 (10/12/2026)**: `tests/ai-flow.test.ts` (24 test, một bộ dữ liệu xuyên suốt: 2 lớp, khoá lớp A có chương ẩn, khoá lớp B, học sinh lớp A / lớp B / chưa xếp lớp / chưa duyệt, thầy, admin) đi theo thứ tự thầy đẩy đoạn → nối câu ↔ đoạn → học sinh bấm nút / gõ đề / gửi ảnh → thầy đẩy lại đoạn → thống kê. Kiểm: giữ id + embedding + map khi chữ không đổi, mất map khi đổi chữ, xoá đoạn HOMEWORK không ảnh hưởng LECTURE; quyền theo khoá + chương ẩn trong SQL; đường tắt map không trừ lượt; hạn mức theo ngày VN; giới hạn IP; ảnh ngoài CDN / 404 / sai loại / quá 2 MB → không trừ lượt; AI lỗi → UPSTREAM không trừ lượt; ghi click chỉ đoạn thuộc lượt của mình; thống kê đếm đúng theo lớp / 7 vs 30 ngày, nhãn câu theo số thứ tự học sinh thấy, cờ gợi ý sai; admin tắt AI / đổi hạn mức.
   - Hai lỗi tìm ra khi rà + viết test (đã sửa): thống kê đánh số câu theo `position + 1` (lệch khi position không liên tục) → đổi sang thứ tự trong phần như học sinh thấy; tìm đoạn không loại chương ẩn (`Chapter.isHidden`) → thêm điều kiện trong cả nhánh vector lẫn trigram.
+  - **Rà lại lần 2 + reviewer độc lập (10/12/2026, tối)** — đã sửa kèm test:
+    - Trang bài học đổi video không tải lại trang (bài giảng `?t=` → "Video chữa BTVN" ở sidebar): player mới mang `start`/`autoplay` của lần mở trước → `VideoPlayer` đọc giá trị hiện tại khi tạo player (e2e `video-seek` bước 4, đã thử ngược: bỏ sửa thì bước này đỏ).
+    - Giới hạn IP tính cả lượt map 0 đ và lượt lỗi đầu vào, 60 lượt/15 phút → cả lớp chung Wi-Fi dễ bị chặn. Giờ chỉ lượt gọi AI mới tính, 200 lượt/15 phút/IP; bị chặn vẫn xem được đoạn nối sẵn.
+    - Gemini 2.5 tính token "suy nghĩ" vào `maxOutputTokens` → lượt chọn đoạn (thinkingBudget 1024) có thể bị cắt JSON → `maxOutputTokens = 1500 + thinkingBudget`. **Cần xác nhận lại khi đo 30 câu thử với khoá thật.**
+    - Tìm theo chữ: lấy chiều tốt hơn của `word_similarity` (đề dài AI đọc từ ảnh so với đoạn ngắn vẫn chấm được).
+    - `questionMapStatus`: đề ngoài khoá được xem → `enabled=false` (trước đây vẫn hiện nút "Hỏi AI" rồi báo 403).
+    - Bấm lại cùng thẻ video trên chính trang bài học → thêm `?n=` (`seekKey`) để tua lại.
+    - Mini-Player: link phóng to lấy giây lúc bấm; đổi bài thì bỏ video cũ ngay; rời trang làm đề / kết quả thì tự đóng.
+    - Ảnh: `content-length` > 2 MB → từ chối ngay, không tải thân.
+    - Chưa làm (ghi nhận): mục 5.3 "câu chưa nối → gửi kèm ảnh câu cắt từ PDF" (hiện học sinh tự gõ / chụp); hai PUT segments song song cùng bài có thể dư đoạn trùng tới lần PUT sau; nhãn câu trong ô hỏi chưa có tên phần.
+  - **Thử tay**: `scripts/ai-demo.ts` tạo lớp + học sinh/thầy có mật khẩu + khoá 3 bài có đoạn video + đề đã nối câu + mã API v1 trên DB local (in sẵn link và lệnh curl; `--xoa` để dọn).
   - Test này chạy song song với `tests/ai-ask.test.ts` trong `npm test`: học sinh chưa xếp lớp thấy mọi khoá (kể cả dữ liệu test khác) và hàng đợi embed là toàn cục → các kỳ vọng ở hai chỗ đó chỉ kiểm đoạn của chính mình.
 
 ## 10. Rủi ro
