@@ -28,6 +28,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { AskQuestionButton, useQuestionMap, type QuestionMapStatus } from "@/components/ai/AskQuestionButton";
 import VideoPlayer from "@/components/player/VideoPlayer";
 import { GradeEssay } from "@/components/teacher/test-builder/GradeEssay";
 import { cn } from "@/lib/utils";
@@ -246,6 +247,8 @@ export function ResultReview({
   headerAction,
 }: ResultReviewProps) {
   const answerMap = useMemo(() => new Map(answers.map((a) => [a.questionId, a])), [answers]);
+  // Trợ lý AI: nút "Xem thầy giảng" / "Hỏi AI" trong chi tiết câu (PLAN ai-tim-bai mục 6.2)
+  const aiMap = useQuestionMap(testId);
 
   const flat: FlatQuestion[] = useMemo(
     () =>
@@ -664,6 +667,8 @@ export function ResultReview({
                         item={selected}
                         isTeacher={isTeacher}
                         attemptId={attemptId}
+                        aiMap={aiMap}
+                        aiLabel={`Câu ${selected.number} · ${title}`}
                         hasSolutionFile={!!solutionPdfUrl}
                         solutionOpen={
                           !solutionPdfUrl ? showAnswerOnly : solutionSegments ? showSolution : showWholeFile
@@ -1016,11 +1021,16 @@ function QuestionCard({
   hasVideo,
   videoOpen,
   onToggleVideo,
+  aiMap,
+  aiLabel,
   children,
 }: {
   item: FlatQuestion;
   isTeacher: boolean;
   attemptId: string;
+  /** Trợ lý AI: câu đã nối video / AI bật (null = ẩn nút) */
+  aiMap: QuestionMapStatus | null;
+  aiLabel: string;
   /** Có file lời giải → nút "Xem đáp án chi tiết"; không có → nút "Xem đáp án" */
   hasSolutionFile: boolean;
   /** Đã bấm xem → mới hiện đáp án đúng (trước đó chỉ hiện đáp án học sinh đã chọn) */
@@ -1141,7 +1151,7 @@ function QuestionCard({
           </p>
         )}
 
-        {(q.type !== "ESSAY" || hasSolutionFile || hasVideo) && (
+        {(q.type !== "ESSAY" || hasSolutionFile || hasVideo || aiMap) && (
           <div className="flex flex-wrap gap-2">
             {(q.type !== "ESSAY" || hasSolutionFile) && (
               <button
@@ -1165,6 +1175,7 @@ function QuestionCard({
                 {videoOpen ? "Ẩn video hướng dẫn giải" : "Xem video hướng dẫn giải"}
               </button>
             )}
+            <AskQuestionButton questionId={q.id} label={aiLabel} status={aiMap} />
           </div>
         )}
 

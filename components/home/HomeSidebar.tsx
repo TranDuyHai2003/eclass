@@ -13,6 +13,7 @@ import {
   Settings,
   CreditCard,
   PlaySquare,
+  Sparkles,
   ClipboardList,
   TrendingUp,
   School,
@@ -97,6 +98,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     { href: "/teacher/face-photos", label: "Duyệt ảnh thẻ mặt", icon: ScanFace },
     ...(pointsEnabled ? [{ href: "/rewards?manage=1", label: "Quà & Xu", icon: Gift }] : []),
     { href: "/teacher/videos", label: "Thư viện Video", icon: PlaySquare },
+    { href: "/teacher/ai-stats", label: "Trợ lý AI", icon: Sparkles },
   ];
 
   const adminLinks = [

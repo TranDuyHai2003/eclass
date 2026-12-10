@@ -6,6 +6,8 @@ import { test, describe, after, before } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import { ask, AskError, askStatus, recordClick } from "@/lib/ai/ask";
+import { lessonVideoFor, questionMapStatus } from "@/lib/ai/lookup";
+import { aiStats, setAiLogFlag } from "@/lib/ai/stats";
 import { createFakeProvider, bagOfWordsVector } from "@/lib/ai/fake";
 import { setAiProvider } from "@/lib/ai/provider";
 import { configureEmbedQueue, embedPending } from "@/lib/ai/embed-queue";
@@ -181,5 +183,82 @@ describe("Hỏi AI", () => {
     assert.equal(st.history[0].id, r.logId);
     assert.equal(st.history[0].videos[0].segmentId, segs[0].id);
     assert.ok(!JSON.stringify(st).includes("youtu"), "trạng thái không lộ link video");
+  });
+});
+
+describe("GĐ 3: nút cạnh câu, Mini-Player, thống kê thầy", () => {
+  test("questionMapStatus: câu 1 đã nối, câu 2 chưa; lớp khác → rỗng; AI tắt → enabled=false nhưng map vẫn trả", async () => {
+    const { lesson, qs, studentA, studentB } = await setup();
+    const testId = (await prisma.test.findUniqueOrThrow({ where: { lessonId: lesson.id }, select: { id: true } })).id;
+    await writeAiConfig({ enabled: true, dailyLimit: 15 }, studentA.id);
+    const a = await questionMapStatus(studentA.id, testId);
+    assert.equal(a.enabled, true);
+    assert.deepEqual(a.mapped, [qs[0].id]);
+    assert.deepEqual((await questionMapStatus(studentB.id, testId)).mapped, [], "lớp B không thấy đề của khoá lớp A");
+    assert.deepEqual((await questionMapStatus(studentA.id, "khong-co")).mapped, []);
+    await writeAiConfig({ enabled: false, dailyLimit: 15 }, studentA.id);
+    const off = await questionMapStatus(studentA.id, testId);
+    assert.equal(off.enabled, false);
+    assert.deepEqual(off.mapped, [qs[0].id]);
+    await writeAiConfig({ enabled: true, dailyLimit: 15 }, studentA.id);
+  });
+
+  test("lessonVideoFor: trả link video bài giảng / BTVN theo quyền khoá; không có video → null", async () => {
+    const { lesson, studentA, studentB } = await setup();
+    const v = await lessonVideoFor(studentA.id, lesson.id, "LECTURE");
+    assert.equal(v?.url, "https://youtu.be/abc123def45");
+    assert.equal(await lessonVideoFor(studentA.id, lesson.id, "HOMEWORK"), null, "bài chưa có video chữa BTVN");
+    assert.equal(await lessonVideoFor(studentB.id, lesson.id, "LECTURE"), null, "lớp B không được xem");
+    assert.equal(await lessonVideoFor(studentA.id, "khong-co", "LECTURE"), null);
+  });
+
+  test("aiStats: đếm lượt / gọi AI / nối sẵn / không tìm thấy / click, top câu + top đoạn, lọc lớp, cờ gợi ý sai", async () => {
+    const { qs, segs, studentA, studentB, clsA } = await setup();
+    const now = new Date();
+    const r1 = await ask({ userId: studentA.id, source: "button", questionId: qs[0].id }, now); // map, 0 đ
+    const r2 = await ask({ userId: studentA.id, source: "chat", text: "Xét tính đơn điệu của hàm số" }, now); // AI, có đoạn
+    await recordClick(studentA.id, r2.logId, segs[0].id);
+    await ask({ userId: studentA.id, source: "button", questionId: qs[0].id }, now); // map lần 2
+    await ask({ userId: studentA.id, source: "button", questionId: qs[1].id, text: "Giải phương trình lượng giác" }, now); // câu 2 chưa nối → AI
+    await ask({ userId: studentA.id, source: "chat", text: "zzzz qqqq" }, now); // AI không tìm thấy
+    // Học sinh lớp B: không có đoạn nào trong kho của bạn ấy → không tìm thấy, lượt tính vào lớp B
+    await ask({ userId: studentB.id, source: "chat", text: "đơn điệu" }, now);
+    // Lượt cũ ngoài 7 ngày không tính
+    await prisma.aiChatLog.create({ data: { userId: studentA.id, source: "chat", usedAi: true, ok: true, createdAt: new Date(now.getTime() - 8 * 86_400_000) } });
+
+    const all = await aiStats({ days: 7 }, new Date(now.getTime() + 1000));
+    assert.ok(all.totals.asks >= 6);
+    const a = await aiStats({ days: 7, classId: clsA.id }, new Date(now.getTime() + 1000));
+    assert.equal(a.totals.asks, 5);
+    assert.equal(a.totals.mapHits, 2);
+    assert.equal(a.totals.aiCalls, 3);
+    assert.equal(a.totals.notFound, 1);
+    assert.equal(a.totals.clicks, 1);
+    assert.equal(a.totals.students, 1);
+    assert.equal(a.topQuestions[0]?.questionId, qs[0].id);
+    assert.equal(a.topQuestions[0]?.count, 2);
+    assert.match(a.topQuestions[0]?.label ?? "", /Câu 1/);
+    assert.equal(a.topQuestions[1]?.questionId, qs[1].id);
+    assert.equal(a.topSegments[0]?.segmentId, segs[0].id);
+    assert.equal(a.topSegments[0]?.count, 1);
+    assert.equal(a.recent.length, 5);
+    assert.equal(a.recent[0].className, clsA.name);
+    const mapRow = a.recent.find((r) => r.id === r1.logId)!;
+    assert.equal(mapRow.usedAi, false);
+    assert.equal(mapRow.videos[0]?.segmentId, segs[0].id);
+    assert.match(mapRow.question?.label ?? "", /Câu 1/);
+    assert.ok(!JSON.stringify(a).includes("youtu"), "thống kê không chứa link video");
+
+    const b = await aiStats({ days: 30, classId: (await prisma.user.findUniqueOrThrow({ where: { id: studentB.id }, select: { classId: true } })).classId }, new Date(now.getTime() + 1000));
+    assert.equal(b.totals.asks, 1);
+    assert.equal(b.totals.notFound, 1);
+    assert.deepEqual(b.topSegments, []);
+
+    await setAiLogFlag(r2.logId, true);
+    assert.equal((await prisma.aiChatLog.findUniqueOrThrow({ where: { id: r2.logId } })).flagged, true);
+    assert.equal((await aiStats({ days: 7, classId: clsA.id }, new Date(now.getTime() + 1000))).totals.flagged, 1);
+    await setAiLogFlag(r2.logId, false);
+    assert.equal((await aiStats({ days: 7, classId: clsA.id }, new Date(now.getTime() + 1000))).totals.flagged, 0);
+    await assert.rejects(setAiLogFlag("khong-co", true));
   });
 });

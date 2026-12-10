@@ -5,12 +5,16 @@ import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { Sparkles } from "lucide-react";
 import { AskAiPanel } from "./AskAiPanel";
+import { MiniPlayer } from "./MiniPlayer";
 import { ASK_AI_EVENT, type AskAiOpenDetail } from "./ask-ui";
 
 /** Trang đứng riêng / không phải trang học → không hiện nút Hỏi AI */
 const HIDE_PREFIX = ["/world", "/rewards", "/login", "/register", "/p/", "/admin", "/privacy"];
 
-/** Nút nổi "Hỏi AI" góc phải dưới (mọi trang học sinh) + ô hỏi. `enabled` do layout server tính (có khoá + admin bật). */
+/**
+ * Nút nổi "Hỏi AI" góc phải dưới (mọi trang học sinh) + ô hỏi + Mini-Player. `enabled` do layout server tính (có khoá + admin bật).
+ * AI tắt vẫn mở được ô từ nút "Xem thầy giảng" cạnh câu (đường tắt map, 0 đ) — chỉ ẩn nút nổi.
+ */
 export function AskAiFab({ enabled }: { enabled: boolean }) {
   const { data: session } = useSession();
   const pathname = usePathname() ?? "";
@@ -26,11 +30,12 @@ export function AskAiFab({ enabled }: { enabled: boolean }) {
     return () => window.removeEventListener(ASK_AI_EVENT, onOpen);
   }, []);
 
-  if (!enabled || !session?.user?.id) return null;
+  if (!session?.user?.id) return null;
   if (HIDE_PREFIX.some((p) => pathname.startsWith(p))) return null;
 
   return (
     <>
+      <MiniPlayer />
       {open ? (
         <AskAiPanel
           key={detail?.questionId ?? "chat"}
@@ -40,7 +45,7 @@ export function AskAiFab({ enabled }: { enabled: boolean }) {
             setDetail(null);
           }}
         />
-      ) : (
+      ) : enabled && (
         <button
           type="button"
           onClick={() => {

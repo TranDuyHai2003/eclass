@@ -40,8 +40,15 @@ const seg = (startSec: number, title: string, extra: Record<string, unknown> = {
 function fakeAi(): AiProvider & { calls: string[][] } {
   const calls: string[][] = [];
   return {
+    name: "fake-onehot",
     embedModel: "fake/768",
     calls,
+    async readProblem() {
+      throw new Error("không dùng trong test này");
+    },
+    async answer() {
+      throw new Error("không dùng trong test này");
+    },
     async embed(texts) {
       calls.push(texts);
       return texts.map((t) => {

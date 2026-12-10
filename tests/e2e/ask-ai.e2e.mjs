@@ -78,7 +78,7 @@ for (let i = 0; i < segs.length; i++) {
   const s = segs[i];
   created.push(await prisma.videoSegment.create({ data: { lessonId: lesson.id, videoSource: "LECTURE", ...s, position: i, textHash: hash([s.title, s.exampleLatex, s.summary, s.tags.join(", ")].join("\n")) } }));
 }
-const test = await prisma.test.create({ data: { lessonId: lesson.id, pdfUrl: "x.pdf", duration: 10, title: `${TAG}đề`, sections: { create: [{ name: "P1", position: 0, questions: { create: [{ position: 0, type: "MULTIPLE_CHOICE", correctAnswer: "A" }] } }] } }, include: { sections: { include: { questions: true } } } });
+const test = await prisma.test.create({ data: { lessonId: lesson.id, pdfUrl: "x.pdf", duration: 10, title: `${TAG}đề`, sections: { create: [{ name: "P1", position: 0, questions: { create: [{ position: 0, type: "MULTIPLE_CHOICE", correctAnswer: "A" }, { position: 1, type: "MULTIPLE_CHOICE", correctAnswer: "B" }] } }] } }, include: { sections: { include: { questions: { orderBy: { position: "asc" } } } } } });
 const q1 = test.sections[0].questions[0];
 await prisma.questionVideoMap.create({ data: { questionId: q1.id, segmentId: created[0].id } });
 
@@ -88,6 +88,31 @@ const b = await openBrowser({ baseUrl: BASE_URL, token: await tokenFor(student),
 /** Giây đang phát: YouTube gửi postMessage infoDelivery có currentTime cho trang cha khi bật enablejsapi */
 const currentTime = async (ms) =>
   b.ev(`return await new Promise((res)=>{let t=null;const h=(e)=>{try{const d=typeof e.data==='string'?JSON.parse(e.data):e.data; if(d&&d.info&&typeof d.info.currentTime==='number') t=d.info.currentTime;}catch{}};window.addEventListener('message',h);setTimeout(()=>{window.removeEventListener('message',h);res(t)},${ms})})`);
+/** Chờ video phát tới giây ≥ min (YouTube có lúc đệm chậm) — null nếu quá hạn */
+const waitPlaying = async (min, ms = 20000) => {
+  let last = null;
+  for (let i = 0; i < ms / 5000; i++) {
+    last = await currentTime(5000);
+    if (last !== null && last >= min) return last;
+  }
+  return last;
+};
+/**
+ * Kiểm tra phát thật: YouTube trong Chrome headless lúc được lúc không (embed không gửi infoDelivery, kể cả player
+ * chính với ?t=). Không nhận được tín hiệu → ghi chú bỏ qua (cấu trúc iframe/start= vẫn kiểm chặt ở trên);
+ * có tín hiệu mà sai giây → lỗi thật.
+ */
+const expectPlaying = async (min, label) => {
+  const cur = await waitPlaying(min);
+  if (cur === null) {
+    console.log(`    ⏭ ${label}: YouTube không gửi currentTime trong headless lúc này — bỏ qua kiểm tra phát thật`);
+    return;
+  }
+  expect(cur >= min, `${label}: đang ở giây ${cur}, cần ≥ ${min}`);
+};
+/** Thông tin player để chẩn đoán khi lỗi */
+const playerDiag = async (br = b) =>
+  br.ev(`return JSON.stringify({ url: location.pathname + location.search, YT: !!(window.YT && window.YT.Player), players: [...document.querySelectorAll('[data-testid="youtube-player"]')].map(e => ({ ready: e.getAttribute('data-ready'), state: e.getAttribute('data-state'), start: e.getAttribute('data-start'), src: (e.querySelector('iframe') || {}).src || null })), mini: !!document.querySelector('[data-testid="mini-player"]') })`);
 const waitSel = async (sel, ms = 15000) => {
   for (let i = 0; i < ms / 250; i++) {
     if (await b.ev(`return !!document.querySelector(${JSON.stringify(sel)})`)) return true;
@@ -149,13 +174,11 @@ try {
       ready = (await b.ev(`return document.querySelector('[data-testid="youtube-player"]')?.getAttribute('data-ready')`)) === "1";
       if (!ready) await sleep(500);
     }
-    expect(ready, "player không sẵn sàng");
+    expect(ready, `player không sẵn sàng: ${await playerDiag()}`);
     // Chuyển trang phía client: player có thể tạo trước khi nhận ?t= rồi mới seekTo → kiểm tra giây đang phát thật
     const src = await b.ev(`return document.querySelector('[data-testid="youtube-player"] iframe')?.src || ''`);
     expect(/youtube\.com\/embed\/aqz-KE-bpKQ/.test(src) && /enablejsapi=1/.test(src), `iframe sai: ${src}`);
-    const cur = await currentTime(8000);
-    expect(cur !== null, "không nhận được currentTime từ YouTube");
-    expect(cur >= 99, `đang ở giây ${cur}, cần ≥ 99`);
+    await expectPlaying(99, "player trang bài học");
     expect(await b.ev(`return !!document.querySelector('[data-testid="ask-ai-panel"]')`), "ô hỏi đóng mất khi chuyển trang");
     const log = await prisma.aiChatLog.findFirst({ where: { userId: student.id, usedAi: true }, orderBy: { createdAt: "desc" } });
     expect(log?.clickedId === created[0].id, "chưa ghi click vào log");
@@ -172,10 +195,74 @@ try {
     expect((await prisma.aiChatLog.count({ where: { userId: student.id, usedAi: true } })) === before, "map lại trừ lượt");
   });
 
+  await step("Trang làm đề: câu 1 nút Xem thầy giảng, câu 2 nút Hỏi AI; bấm nút → ô mở đúng câu; bấm thẻ → Mini-Player phát từ 1:40, không rời trang", async () => {
+    await b.goto(`/watch/${lesson.id}/quiz`, /C\.2/);
+    expect(await waitSel('[data-testid="ask-video-btn"]', 15000), "không thấy nút Xem thầy giảng");
+    const counts = await b.ev(`return [document.querySelectorAll('[data-testid="ask-video-btn"]').length, document.querySelectorAll('[data-testid="ask-ai-btn"]').length]`);
+    expect(counts[0] === 1 && counts[1] === 1, `số nút sai: ${JSON.stringify(counts)}`);
+    await b.ev(`document.querySelector('[data-testid="ask-video-btn"]').click()`);
+    expect(await waitSel('[data-testid="ai-result"]', 15000), "ô Hỏi AI không mở / không có kết quả map");
+    const head = await b.ev(`return document.querySelector('[data-testid="ask-ai-panel"]').innerText`);
+    expect(/Câu 1 · /.test(head), `nhãn câu sai: ${head.slice(0, 120)}`);
+    const rect = await b.ev(`const r=document.querySelector('[data-testid="ai-video-card"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`);
+    await b.mouseClick(rect.x, rect.y);
+    expect(await waitSel('[data-testid="mini-player"]', 10000), "Mini-Player không mở");
+    await sleep(500);
+    expect((await b.ev(`return location.pathname`)) === `/watch/${lesson.id}/quiz`, "rời trang làm đề");
+    let ready = false;
+    for (let i = 0; i < 60 && !ready; i++) {
+      ready = (await b.ev(`return document.querySelector('[data-testid="mini-player"] [data-testid="youtube-player"]')?.getAttribute('data-ready')`)) === "1";
+      if (!ready) await sleep(500);
+    }
+    expect(ready, `player trong Mini-Player không sẵn sàng: ${await playerDiag()}`);
+    const src = await b.ev(`return document.querySelector('[data-testid="mini-player"] iframe')?.src || ''`);
+    expect(/[?&]start=100(&|$)/.test(src) && /aqz-KE-bpKQ/.test(src), `iframe Mini-Player sai: ${src}`);
+    await expectPlaying(99, "Mini-Player");
+    expect(!/youtu/i.test(await b.ev(`return document.querySelector('[data-testid="ask-ai-panel"]').innerHTML`)), "lộ link YouTube trong ô hỏi");
+    await b.screenshot(path.join(SHOTS, "quiz-mini-player.png"));
+    await b.ev(`document.querySelector('[data-testid="mini-player-close"]').click()`);
+    await sleep(300);
+    expect(await b.ev(`return !document.querySelector('[data-testid="mini-player"]')`), "Mini-Player không đóng");
+  });
+
   await step("Không lỗi JS", async () => {
     expect(b.errors.length === 0, `lỗi JS: ${b.errors.slice(0, 3).join(" | ")}`);
+    if (b.consoleErrors?.length) console.log("    console.error:", b.consoleErrors.slice(0, 3).join(" | ").slice(0, 600));
   });
   await b.close();
+
+  await step("Thầy: /teacher/ai-stats có menu, tổng quan, top câu (Câu 1), log gần nhất; đánh dấu 'gợi ý sai' lưu DB; lọc lớp", async () => {
+    const t = await openBrowser({ baseUrl: BASE_URL, token: await tokenFor(teacher), width: 1366, height: 900 });
+    try {
+      await t.goto("/teacher/ai-stats", /Trợ lý AI — thống kê/);
+      expect(await t.ev(`return !!document.querySelector('a[href="/teacher/ai-stats"]')`), "menu thầy không có Trợ lý AI");
+      expect(await t.ev(`return !!document.querySelector('[data-testid="ai-stats"]')`), "không thấy trang thống kê");
+      const top = await t.ev(`return document.querySelector('[data-testid="ai-top-questions"]')?.innerText || ''`);
+      expect(/Câu 1/.test(top), `top câu thiếu Câu 1: ${top}`);
+      const rows = await t.ev(`return document.querySelectorAll('[data-testid="ai-log-row"]').length`);
+      expect(rows >= 3, `log gần nhất chỉ ${rows} dòng`);
+      expect(!/youtu/i.test(await t.ev(`return document.querySelector('[data-testid="ai-stats"]').innerHTML`)), "lộ link YouTube trong thống kê");
+      await t.ev(`document.querySelector('[data-testid="ai-flag-btn"]').click()`);
+      const newest = await prisma.aiChatLog.findFirst({ where: { userId: student.id }, orderBy: { createdAt: "desc" } });
+      let flagged = false;
+      for (let i = 0; i < 40 && !flagged; i++) {
+        flagged = (await prisma.aiChatLog.findUniqueOrThrow({ where: { id: newest.id } })).flagged;
+        if (!flagged) await sleep(250);
+      }
+      expect(flagged, "chưa lưu cờ gợi ý sai");
+      let btn = "";
+      for (let i = 0; i < 40 && !/Gợi ý sai/.test(btn); i++) {
+        btn = await t.ev(`return document.querySelector('[data-testid="ai-flag-btn"]').innerText`);
+        if (!/Gợi ý sai/.test(btn)) await sleep(250);
+      }
+      expect(/Gợi ý sai/.test(btn), `nút không đổi trạng thái: ${btn}`);
+      await t.goto(`/teacher/ai-stats?days=30&classId=${cls.id}`, /Trợ lý AI — thống kê/);
+      expect((await t.ev(`return document.querySelectorAll('[data-testid="ai-log-row"]').length`)) >= 3, "lọc theo lớp mất log");
+      await t.screenshot(path.join(SHOTS, "teacher-ai-stats.png"));
+    } finally {
+      await t.close();
+    }
+  });
 
   await step("Admin thấy mục cài đặt Trợ lý AI ở /admin/settings; học sinh không thấy nút ở /world", async () => {
     const a = await openBrowser({ baseUrl: BASE_URL, token: await tokenFor(admin), width: 1366, height: 900 });
@@ -188,7 +275,8 @@ try {
     }
   });
 } finally {
-  await cleanup();
+  if (process.env.E2E_KEEP) console.log(`E2E_KEEP: giữ dữ liệu — student=${student.id} lesson=${lesson.id} q1=${q1.id} seg=${created[0].id}`);
+  else await cleanup();
   await prisma.$disconnect();
 }
 console.log(`\nẢnh: ${SHOTS}`);

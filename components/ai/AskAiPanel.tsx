@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/compressImage";
 import { MathText } from "@/components/world/ui/MathText";
 import { VideoCard } from "./VideoCard";
-import { watchHref, type AskAiOpenDetail, type VideoCardData } from "./ask-ui";
+import { isMiniPlayerPage, playInMiniPlayer, watchHref, type AskAiOpenDetail, type VideoCardData } from "./ask-ui";
 
 type AskResponse = {
   logId: string;
@@ -133,6 +133,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
     if (logId) void fetch(`/api/ai/ask/${logId}/click`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ segmentId: v.segmentId }) }).catch(() => undefined);
     const href = watchHref(v);
     if (pathname === `/watch/${v.lessonId}`) router.replace(href, { scroll: true });
+    else if (isMiniPlayerPage(pathname ?? "") && window.innerWidth >= 640) playInMiniPlayer(v); // điện thoại: Mini-Player quá nhỏ (YouTube cần ≥ 200×200)
     else router.push(href);
   }
 
@@ -237,6 +238,11 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
         )}
       </div>
 
+      {status && !status.enabled ? (
+        <div className="border-t border-blue-50 p-3 text-xs font-semibold text-slate-500 bg-slate-50" data-testid="ai-disabled">
+          Trợ lý AI đang tắt — chỉ xem được đoạn video thầy đã nối sẵn với câu hỏi.
+        </div>
+      ) : (
       <div className="border-t border-blue-50 p-3 space-y-2 bg-white">
         {preview && (
           <div className="flex items-center gap-2">
@@ -291,6 +297,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 }

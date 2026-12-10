@@ -133,9 +133,24 @@ export default function VideoPlayer({
 type YtPlayer = {
   seekTo: (sec: number, allowSeekAhead: boolean) => void;
   playVideo: () => void;
+  /** -1 chưa bắt đầu, 0 hết, 1 đang phát, 2 tạm dừng, 3 đang đệm, 5 đã nạp (cued) */
+  getPlayerState: () => number;
+  loadVideoById: (opts: { videoId: string; startSeconds?: number }) => void;
   getCurrentTime: () => number;
   destroy: () => void;
 };
+
+/** Tua tới giây và phát. Video chưa bắt đầu → nạp lại với startSeconds (như tham số start=, đệm nhẹ hơn seekTo từ 0). */
+function jumpTo(p: YtPlayer, videoId: string, sec: number) {
+  const s = Math.max(0, Math.floor(sec));
+  const st = p.getPlayerState();
+  if (st === -1 || st === 5) {
+    p.loadVideoById({ videoId, startSeconds: s });
+    return;
+  }
+  p.seekTo(s, true);
+  p.playVideo();
+}
 type YtApi = { Player: new (el: HTMLElement, opts: Record<string, unknown>) => YtPlayer };
 declare global {
   interface Window {
@@ -186,6 +201,8 @@ function YouTubePlayer({
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YtPlayer | null>(null);
   const [ready, setReady] = useState(false);
+  /** Trạng thái YouTube (-1 chưa bắt đầu, 1 phát, 2 dừng, 3 đệm, 5 cued) — để e2e / debug đọc qua data-state */
+  const [ytState, setYtState] = useState<number | null>(null);
   const [fallback, setFallback] = useState(false);
   const start = startSec && startSec > 0 ? Math.floor(startSec) : 0;
   const wantAutoplay = autoPlay || start > 0;
@@ -211,6 +228,9 @@ function YouTubePlayer({
             onReady: () => {
               if (!cancelled) setReady(true);
             },
+            onStateChange: (e: { data: number }) => {
+              if (!cancelled) setYtState(e.data);
+            },
           },
         });
         playerRef.current = player;
@@ -234,9 +254,8 @@ function YouTubePlayer({
     if (!ready || start <= 0) return;
     const p = playerRef.current;
     if (!p) return;
-    p.seekTo(start, true);
-    p.playVideo();
-  }, [start, ready]);
+    jumpTo(p, videoId, start);
+  }, [start, ready, videoId]);
 
   useImperativeHandle(
     handleRef,
@@ -244,8 +263,7 @@ function YouTubePlayer({
       seekTo(sec) {
         const p = playerRef.current;
         if (!p || !ready) return false;
-        p.seekTo(Math.max(0, Math.floor(sec)), true);
-        p.playVideo();
+        jumpTo(p, videoId, sec);
         return true;
       },
       getCurrentTime() {
@@ -253,7 +271,7 @@ function YouTubePlayer({
         return p && ready ? p.getCurrentTime() : null;
       },
     }),
-    [ready],
+    [ready, videoId],
   );
 
   if (fallback) {
@@ -279,7 +297,7 @@ function YouTubePlayer({
   }
 
   return (
-    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200" data-testid="youtube-player" data-ready={ready ? "1" : "0"} data-start={start}>
+    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200" data-testid="youtube-player" data-ready={ready ? "1" : "0"} data-start={start} data-state={ytState ?? undefined}>
       <div ref={hostRef} title={title} className="absolute inset-0 [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0" />
     </div>
   );
