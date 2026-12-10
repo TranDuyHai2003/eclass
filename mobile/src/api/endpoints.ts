@@ -22,5 +22,21 @@ export const api = {
   homework: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/homework`, { schema: S.homeworkResponse, signal }),
   activity: (childId: string, before: string | null, signal?: AbortSignal) =>
     request(`/children/${encodeURIComponent(childId)}/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`, { schema: S.activityResponse, signal }),
+  // ---- Đợt 2–3 ----
+  registerDevice: (body: z.infer<typeof S.deviceRequest>) => request("/devices", { method: "POST", body, schema: S.okResponse }),
+  unregisterDevice: (expoToken: string) => request("/devices", { method: "DELETE", body: { expoToken } satisfies z.infer<typeof S.deviceDeleteRequest>, schema: S.okResponse }),
+  notifications: (before: string | null, signal?: AbortSignal) => request(`/notifications${before ? `?before=${encodeURIComponent(before)}` : ""}`, { schema: S.notificationsResponse, signal }),
+  readNotifications: (ids: string[] | "all") => request("/notifications/read", { method: "POST", body: { ids } satisfies z.infer<typeof S.notificationsReadRequest>, schema: S.okResponse.extend({ unread: S.unread }) }),
+  announcements: (signal?: AbortSignal) => request("/announcements", { schema: S.announcementsResponse, signal }),
+  readAnnouncement: (id: string) => request(`/announcements/${encodeURIComponent(id)}/read`, { method: "POST", schema: S.okResponse }),
+  leaves: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/leaves`, { schema: S.leavesResponse, signal }),
+  createLeave: (childId: string, body: z.infer<typeof S.leaveCreateRequest>) => request(`/children/${encodeURIComponent(childId)}/leaves`, { method: "POST", body, schema: S.leaveResponse }),
+  cancelLeave: (childId: string, leaveId: string) => request(`/children/${encodeURIComponent(childId)}/leaves/${encodeURIComponent(leaveId)}`, { method: "DELETE", schema: S.okResponse }),
+  remarks: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/remarks`, { schema: S.remarksResponse, signal }),
+  attendanceHistory: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/attendance/history`, { schema: S.attendanceHistoryResponse, signal }),
+  fees: (childId: string, signal?: AbortSignal) => request(`/children/${encodeURIComponent(childId)}/fees`, { schema: S.feesResponse, signal }),
+  messages: (before: string | null, signal?: AbortSignal) => request(`/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`, { schema: S.messagesResponse, signal }),
+  sendMessage: (text: string) => request("/messages", { method: "POST", body: { text } satisfies z.infer<typeof S.messageSendRequest>, schema: S.messageSendResponse }),
+  readMessages: () => request("/messages/read", { method: "POST", schema: S.okResponse.extend({ unread: S.unread }) }),
 };
 export type Api = typeof api;

@@ -11,6 +11,7 @@ import { applyTestMatrix } from "@/lib/test-matrix";
 import { regradeAllAttempts } from "@/lib/test-regrade";
 import { keepEssayGrade, type GradedEssay } from "@/lib/essay-keep";
 import { onAttemptDeleted, onEssayGraded, onTestSubmitted } from "@/lib/points/hooks";
+import { notifyTestGraded } from "@/lib/parent-app/hooks";
 
 // =============================================
 // TEACHER ACTIONS
@@ -585,6 +586,8 @@ export async function submitTestAttempt(
     // Câu tự luận bỏ trống không cần chấm → không coi là "chờ chấm"
     hasPendingEssay: answersData.some((a) => a.isCorrect === null && isAnswered(a)),
   });
+  // App phụ huynh: báo "có điểm" ngay khi không còn câu tự luận chờ chấm
+  await notifyTestGraded(attemptId);
 
   if (attempt.test.lessonId) {
     revalidatePath(`/watch/${attempt.test.lessonId}`);
@@ -782,6 +785,7 @@ export async function gradeStudentAnswer(
   });
 
   await onEssayGraded(answer.attemptId);
+  await notifyTestGraded(answer.attemptId); // app phụ huynh: báo điểm khi mọi câu tự luận đã chấm
 
   revalidatePath(`/watch/${answer.attempt.test.lessonId}/results/${answer.attemptId}`);
   revalidatePath("/ranking"); // chấm xong tự luận → bài được tính vào bảng xếp hạng

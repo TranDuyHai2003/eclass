@@ -16,6 +16,7 @@ const data = {
     ],
     next: null,
     notice: null,
+    overrides: [],
   },
 };
 
@@ -34,7 +35,7 @@ describe("lịch tháng", () => {
     expect(explainDay(by["2026-12-01"])).toBe("Hôm đó lớp không có buổi học tại lớp.");
   });
   it("weekRows: mỗi hàng đúng 7 ô (T2→CN), ô trống = null, hàng cuối cũng đủ 7 — tháng 12/2026: 5 hàng, ô đầu trống, 31 ở cột T5", () => {
-    const cells = buildCells({ month: "2026-12", days: [], schedule: { items: [], next: null, notice: null }, today: "2026-12-09" });
+    const cells = buildCells({ month: "2026-12", days: [], schedule: { items: [], next: null, notice: null, overrides: [] }, today: "2026-12-09" });
     const rows = weekRows(cells, "2026-12");
     expect(rows).toHaveLength(5);
     expect(rows.every((r) => r.length === 7)).toBe(true);

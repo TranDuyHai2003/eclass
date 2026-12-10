@@ -3,12 +3,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Loader2, Printer, QrCode, Users, X } from "lucide-react";
+import { KeyRound, Loader2, MessageSquareText, Printer, QrCode, Users, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClassLinkCodesAction, createLinkCodeAction, resetParentPasswordAction, unlinkParentAction, type SlipData } from "@/actions/parent";
 import { LINK_CODE_TTL_DAYS, MAX_PARENTS_PER_CHILD } from "@/lib/parent/shared";
 import { formatDMY, vnDay } from "@/shared/vn-date";
 import { openPrintWindow } from "./PrintSlips";
+import { RemarkDialog } from "./RemarkDialog";
 
 interface ParentRow {
   parentId: string;
@@ -24,6 +25,8 @@ interface StudentRow {
   linkable: boolean;
   parents: ParentRow[];
   activeCodeUntil: string | null;
+  /** Đã có nhận xét tháng này (đợt 2) */
+  remarkedThisMonth: boolean;
 }
 
 /**
@@ -36,6 +39,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
   const [busy, setBusy] = useState<string | null>(null);
   const [slip, setSlip] = useState<SlipData | null>(null);
   const [temp, setTemp] = useState<{ name: string; tempPassword: string } | null>(null);
+  const [remarkFor, setRemarkFor] = useState<{ id: string; name: string } | null>(null);
   const cls = p.classes.find((c) => c.id === p.classId) ?? null;
   const linked = p.students.filter((s) => s.parents.length > 0).length;
 
@@ -166,7 +170,16 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                       ))
                     )}
                   </div>
-                  <div className="col-start-2 md:col-start-4 md:justify-self-end">
+                  <div className="col-start-2 md:col-start-4 md:justify-self-end flex flex-wrap gap-2">
+                    <button
+                      onClick={() => setRemarkFor({ id: s.id, name: s.name })}
+                      disabled={busy !== null || s.parents.length === 0}
+                      title={s.parents.length === 0 ? "Chưa có phụ huynh để nhận" : s.remarkedThisMonth ? "Đã nhận xét tháng này — bấm để xem / sửa" : "Viết nhận xét gửi phụ huynh"}
+                      className={cn("h-10 rounded-xl border-2 px-3 text-sm font-extrabold disabled:opacity-40 inline-flex items-center gap-2", s.remarkedThisMonth ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50" : "border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700")}
+                      data-testid="remark-open"
+                    >
+                      <MessageSquareText className="w-4 h-4" /> {s.remarkedThisMonth ? "Đã nhận xét" : "Nhận xét"}
+                    </button>
                     <button
                       onClick={() => createOne(s)}
                       disabled={!s.linkable || busy !== null || s.parents.length >= MAX_PARENTS_PER_CHILD}
@@ -212,6 +225,8 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
           </div>
         </div>
       )}
+
+      {remarkFor && <RemarkDialog student={remarkFor} onClose={() => setRemarkFor(null)} onSaved={() => router.refresh()} />}
 
       {temp && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Mật khẩu tạm">

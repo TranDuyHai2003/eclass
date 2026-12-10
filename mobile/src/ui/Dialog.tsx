@@ -27,7 +27,7 @@ export function Dialog({ visible, title, message, confirmText, cancelText, dange
           {message ? <T>{message}</T> : null}
           {children}
           <View style={{ gap: space.sm }}>
-            <Button title={confirmText} kind={danger ? "danger" : "primary"} onPress={onConfirm} busy={busy} />
+            <Button title={confirmText} kind={danger ? "danger" : "primary"} onPress={onConfirm} busy={busy} testID="dialog-confirm" />
             {onCancel ? <Button title={cancelText ?? "Không, giữ lại"} kind="ghost" onPress={onCancel} disabled={busy} /> : null}
           </View>
         </View>

@@ -1,0 +1,49 @@
+# Đợt 2–3: nhắn thầy, xin nghỉ cho con, xem thông báo. Chạy sau 02 (đã đăng nhập, con là học sinh offline).
+# maestro test maestro/04-messages-leave.yaml
+appId: me.teacherduc.parent
+---
+- launchApp
+- assertVisible:
+    id: today-card
+# Thầy nhắn: gửi một tin, tin hiện bên phải
+- tapOn:
+    id: tab-messages
+- tapOn:
+    id: message-input
+- inputText: "Thầy ơi, mai con đi học muộn 15 phút ạ"
+- tapOn:
+    id: message-send
+- assertVisible: "Thầy ơi, mai con đi học muộn 15 phút ạ"
+# Xin nghỉ: chọn buổi gần nhất, lý do "Con ốm", gửi → thấy dòng Đã gửi đơn
+- tapOn:
+    id: tab-attendance
+- scrollUntilVisible:
+    element:
+      id: leave-open
+- tapOn:
+    id: leave-open
+- assertVisible:
+    id: leave-sheet
+- tapOn:
+    id: leave-submit
+- assertVisible: "Hãy chọn ngày nghỉ."
+- tapOn:
+    id: "leave-day-.*"
+    index: 0
+- tapOn:
+    id: "leave-reason-Con ốm"
+- tapOn:
+    id: leave-note
+- inputText: "Con sốt nhẹ"
+- tapOn:
+    id: leave-submit
+- assertVisible:
+    id: leave-sent
+# Thông báo: mở chuông, danh sách hiện
+- tapOn:
+    id: tab-index
+- tapOn:
+    id: bell
+- assertVisible:
+    id: notifications
+- back

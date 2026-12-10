@@ -11,6 +11,7 @@ import { api } from "@/api/endpoints";
 import { APP_VERSION, isApiError } from "@/api/client";
 import { maskPhone } from "@/lib/format";
 import { useMe } from "@/api/queries";
+import { unregisterPush } from "@/lib/push";
 
 export default function Account() {
   const router = useRouter();
@@ -48,6 +49,7 @@ export default function Account() {
   };
   const doLogout = async () => {
     setBusy(true);
+    await unregisterPush(); // máy này không nhận push của tài khoản cũ nữa
     await auth.signOut({ callServer: true });
     setBusy(false);
     setLogout(false);
@@ -125,6 +127,21 @@ export default function Account() {
       </Card>
 
       <Card>
+        <Row onPress={() => router.push("/fees")} testID="open-fees">
+          <T bold>Học phí</T>
+          <T v="small">Các khoản theo tháng, hạn đóng, đã đóng hay chưa</T>
+        </Row>
+        <Divider />
+        <Row onPress={() => router.push("/announcements")} testID="open-announcements-account">
+          <T bold>Thông báo chung của thầy</T>
+        </Row>
+        <Divider />
+        <Row onPress={() => router.push("/notifications")} testID="open-notifications-account">
+          <T bold>Mọi thông báo đã nhận</T>
+        </Row>
+      </Card>
+
+      <Card>
         <Row onPress={() => router.push("/guide?review=1")} testID="guide-again">
           <T bold>Xem lại hướng dẫn</T>
         </Row>
@@ -145,7 +162,7 @@ export default function Account() {
         </T>
       </Pressable>
       <T v="tiny" center>
-        Teacher Đức – Phụ huynh · phiên bản {APP_VERSION}
+        Thật dễ học Toán · phiên bản {APP_VERSION}
       </T>
 
       <Dialog

@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { compareVietnameseName } from "@/lib/utils";
 import { daysOfMonth } from "@/shared/vn-date";
 import type { ScheduleItem } from "./schedule";
+import { leavesOnDay } from "@/lib/parent-app/leaves";
 
 export { STATUS_LABEL, STATUS_LABEL_PARENT, STATUSES, MAX_NOTE } from "./shared";
 
@@ -33,6 +34,8 @@ export interface RosterRow {
   note: string;
   /** Đã rời lớp (chuyển lớp / chuyển online) nhưng có bản ghi trong buổi này — chỉ xem */
   left: boolean;
+  /** Đơn xin nghỉ của phụ huynh cho ngày này (đợt 2): đã duyệt → điền sẵn "Nghỉ có phép" khi chưa lưu */
+  leave: { status: "PENDING" | "APPROVED"; reason: string; note: string | null } | null;
 }
 
 export interface RosterData {
@@ -63,13 +66,15 @@ export async function getRoster(classId: string, day: string, slot = 1): Promise
   ]);
   students.sort((a, b) => compareVietnameseName(a.name, b.name));
   const byStudent = new Map(session?.attendances.map((a) => [a.studentId, a]) ?? []);
+  const leaves = await leavesOnDay(students.map((s) => s.id), day);
   const rows: RosterRow[] = students.map((s) => {
     const a = byStudent.get(s.id);
-    return { studentId: s.id, name: s.name ?? "Học sinh", image: s.image, status: a?.status ?? null, note: a?.note ?? "", left: false };
+    const lv = leaves.get(s.id);
+    return { studentId: s.id, name: s.name ?? "Học sinh", image: s.image, status: a?.status ?? null, note: a?.note ?? "", left: false, leave: lv && lv.status !== "CANCELLED" && lv.status !== "REJECTED" ? { status: lv.status, reason: lv.reason, note: lv.note } : null };
   });
   const inClass = new Set(students.map((s) => s.id));
   for (const a of session?.attendances ?? []) {
-    if (!inClass.has(a.studentId)) rows.push({ studentId: a.studentId, name: a.student.name ?? "Học sinh", image: a.student.image, status: a.status, note: a.note ?? "", left: true });
+    if (!inClass.has(a.studentId)) rows.push({ studentId: a.studentId, name: a.student.name ?? "Học sinh", image: a.student.image, status: a.status, note: a.note ?? "", left: true, leave: null });
   }
   let savedBy: string | null = null;
   if (session) {

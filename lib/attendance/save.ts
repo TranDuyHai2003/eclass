@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { formatVnTime, isValidDay, vnDay } from "@/shared/vn-date";
 import { MAX_NOTE, STATUSES } from "./shared";
 import { validateSchedule, type ScheduleItem } from "./schedule";
+import { notifyAttendanceChanges } from "@/lib/parent-app/hooks";
 
 export class AttendanceError extends Error {
   constructor(message: string, public readonly code: "VALIDATION" | "CONFLICT" | "NOT_FOUND" = "VALIDATION") {
@@ -58,7 +59,7 @@ export async function saveAttendance(input: SaveAttendanceInput, now: Date = new
   });
   if (valid.length !== rows.length) throw new AttendanceError("Có học sinh không thuộc lớp này (đã chuyển lớp hoặc học online). Hãy tải lại trang.");
 
-  return prisma.$transaction(async (tx) => {
+  const saved = await prisma.$transaction(async (tx) => {
     const where = { classId_day_slot: { classId: input.classId, day: input.day, slot } };
     const existing = await tx.classSession.findUnique({ where, select: { id: true, updatedAt: true, updatedById: true, createdById: true } });
     if (input.expectedUpdatedAt !== undefined) {
@@ -77,17 +78,22 @@ export async function saveAttendance(input: SaveAttendanceInput, now: Date = new
     // Chỉ ghi dòng mới hoặc dòng đổi: updatedAt là mốc "thầy điểm danh lúc" phụ huynh thấy, lưu lại y nguyên không được làm nó nhảy
     const current = existing ? await tx.attendance.findMany({ where: { sessionId: session.id }, select: { studentId: true, status: true, note: true } }) : [];
     const byStudent = new Map(current.map((a) => [a.studentId, a]));
+    const changed: typeof rows = [];
     for (const r of rows) {
       const old = byStudent.get(r.studentId);
       if (old && old.status === r.status && old.note === r.note) continue;
+      if (old?.status !== r.status) changed.push(r); // chỉ đổi ghi chú thì không báo phụ huynh
       await tx.attendance.upsert({
         where: { sessionId_studentId: { sessionId: session.id, studentId: r.studentId } },
         create: { sessionId: session.id, studentId: r.studentId, status: r.status, note: r.note, markedById: input.userId },
         update: { status: r.status, note: r.note, markedById: input.userId },
       });
     }
-    return { sessionId: session.id, updatedAt: session.updatedAt.toISOString() };
+    return { sessionId: session.id, updatedAt: session.updatedAt.toISOString(), changed };
   });
+  // Báo phụ huynh (app) những dòng vừa đổi sang muộn / nghỉ — sau giao dịch, lỗi không ảnh hưởng điểm danh
+  await notifyAttendanceChanges(saved.sessionId, input.day, saved.changed, now);
+  return { sessionId: saved.sessionId, updatedAt: saved.updatedAt };
 }
 
 /** Thay toàn bộ lịch tuần của lớp trong một giao dịch */

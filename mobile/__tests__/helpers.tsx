@@ -22,7 +22,7 @@ export const summary = (over: Partial<Summary> = {}): Summary => ({
   serverTime,
   child,
   today: "2026-12-09",
-  schedule: { items: [{ weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }], next: { date: "2026-12-11", weekday: 5, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false }, notice: null },
+  schedule: { items: [{ weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }], next: { date: "2026-12-11", weekday: 5, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false }, notice: null, overrides: [] },
   attendance: {
     month: "2026-12",
     counts: { present: 2, late: 1, excused: 0, unexcused: 1 },
@@ -63,6 +63,10 @@ export const summary = (over: Partial<Summary> = {}): Summary => ({
     { level: "amber", type: "due_soon_test", title: "Sắp hết hạn: Đề 14", detail: "Hạn nộp: còn 3 ngày (đến 12/12)", ref: { kind: "test", id: "t14" } },
   ],
   activity: [],
+  remark: null,
+  announcement: null,
+  fee: null,
+  unread: { notifications: 0, messages: 0 },
   ...over,
 });
 

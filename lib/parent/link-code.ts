@@ -17,7 +17,8 @@ export function generateLinkCode(): string {
 export const hashLinkCode = (code: string) => createHash("sha256").update(normalizeLinkCode(code)).digest("hex");
 
 /** Học sinh được tạo mã / liên kết: đã duyệt, không demo, đúng vai học sinh */
-const linkableWhere = { role: "STUDENT" as const, isApproved: true, isDemo: false };
+/** Chốt 10/12: app chỉ cho học sinh học tại lớp (OFFLINE); online không tạo được mã */
+const linkableWhere = { role: "STUDENT" as const, isApproved: true, isDemo: false, studentType: "OFFLINE" as const };
 
 export interface CreatedCode {
   studentId: string;

@@ -1,0 +1,92 @@
+/**
+ * Push qua Expo (PLAN-dot2-3 mục 3.1): xin quyền, lấy ExponentPushToken, gửi lên /devices; bấm vào thông báo
+ * → mở đúng màn theo data.screen. Thiếu projectId (chạy Expo Go / web) hay máy ảo → bỏ qua, không lỗi.
+ */
+import { Platform } from "react-native";
+import Constants from "expo-constants";
+import { api } from "@/api/endpoints";
+import { APP_VERSION } from "@/api/client";
+
+export type PushData = { screen?: string; id?: string; day?: string };
+
+/** Đường dẫn trong app ứng với data của thông báo (thuần, có test) */
+export function hrefOf(data: PushData | null | undefined): string {
+  switch (data?.screen) {
+    case "attendance":
+      return data.day ? `/attendance?day=${encodeURIComponent(data.day)}&t=${Date.now()}` : "/attendance";
+    case "test":
+      return data.id ? `/test/${encodeURIComponent(data.id)}` : "/work";
+    case "homework":
+      return data.id ? `/homework/${encodeURIComponent(data.id)}` : "/work";
+    case "messages":
+      return "/messages";
+    case "announcement":
+      return data.id ? `/announcements?open=${encodeURIComponent(data.id)}` : "/announcements";
+    case "remarks":
+      return "/remarks";
+    case "fees":
+      return "/fees";
+    default:
+      return "/notifications";
+  }
+}
+
+let lastToken: string | null = null;
+export const getRegisteredToken = () => lastToken;
+
+type Notif = typeof import("expo-notifications");
+async function loadNotifications(): Promise<Notif | null> {
+  if (Platform.OS === "web") return null;
+  try {
+    return await import("expo-notifications");
+  } catch {
+    return null;
+  }
+}
+
+/** Gọi sau khi đăng nhập và mỗi lần app mở có phiên. Trả token hoặc null. */
+export async function registerForPush(): Promise<string | null> {
+  const N = await loadNotifications();
+  if (!N) return null;
+  try {
+    const Device = await import("expo-device");
+    if (!Device.isDevice) return null;
+    const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+    if (!projectId) return null; // chưa gắn dự án EAS → chưa có push (sẽ có khi tạo tài khoản Expo)
+    if (Platform.OS === "android") {
+      await N.setNotificationChannelAsync("default", { name: "Thông báo của thầy", importance: N.AndroidImportance.HIGH, sound: "default", vibrationPattern: [0, 250, 250, 250] });
+    }
+    let { status } = await N.getPermissionsAsync();
+    if (status !== "granted") status = (await N.requestPermissionsAsync()).status;
+    if (status !== "granted") return null;
+    const token = (await N.getExpoPushTokenAsync({ projectId })).data;
+    await api.registerDevice({ expoToken: token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION });
+    lastToken = token;
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+/** Gọi trước khi đăng xuất: bỏ máy này khỏi danh sách nhận push */
+export async function unregisterPush() {
+  if (!lastToken) return;
+  const t = lastToken;
+  lastToken = null;
+  await api.unregisterDevice(t).catch(() => {});
+}
+
+/** Thông báo đến khi app đang mở: vẫn hiện dải trên cùng; bấm vào → mở màn */
+export async function setupNotificationHandlers(onOpen: (href: string) => void): Promise<() => void> {
+  const N = await loadNotifications();
+  if (!N) return () => {};
+  N.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
+  const sub = N.addNotificationResponseReceivedListener((r) => onOpen(hrefOf(r.notification.request.content.data as PushData)));
+  // App mở từ trạng thái tắt do bấm thông báo
+  N.getLastNotificationResponseAsync()
+    .then((r) => {
+      if (r) onOpen(hrefOf(r.notification.request.content.data as PushData));
+    })
+    .catch(() => {});
+  return () => sub.remove();
+}

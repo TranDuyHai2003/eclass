@@ -1,4 +1,4 @@
-# Teacher Đức – Phụ huynh (app Android + iOS)
+# Thật dễ học Toán — app phụ huynh (Android + iOS)
 
 App cho phụ huynh xem điểm danh, lịch học, điểm và bài tập của con, lấy dữ liệu từ web qua `/api/m/v1` (kế hoạch: `docs/ai-reviews/parent-app/PLAN.md`, giao diện mục 8, trạng thái lỗi mục 9).
 

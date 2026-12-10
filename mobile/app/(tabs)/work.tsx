@@ -6,6 +6,7 @@ import { Screen, T, Card, Divider, colors, radius } from "@/ui";
 import { ChildHeader } from "@/components/ChildHeader";
 import { EmptyState, ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/components/DataState";
 import { ScoreBlock } from "@/components/ScoreBlock";
+import { ScoreLineChart } from "@/components/Charts";
 import { WorkRow } from "@/components/WorkRow";
 import { useGrades, useHomework } from "@/api/queries";
 import { useAuth } from "@/state/auth";
@@ -45,6 +46,7 @@ export default function Work() {
         <>
           <Card>
             <ScoreBlock average={g.data?.average ?? null} gradedCount={g.data?.gradedCount ?? 0} />
+            {g.data && g.data.gradedCount >= 2 ? <ScoreLineChart items={g.data.items} /> : null}
           </Card>
           <View style={st.filters} accessibilityRole="tablist">
             {GROUPS.map((k) => {

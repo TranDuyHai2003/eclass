@@ -56,6 +56,9 @@ model User {
   /// Phụ huynh theo dõi (app phụ huynh)
   parentLinks          ParentLink[]          @relation("ParentLinks")
   parentLinkCodes      ParentLinkCode[]      @relation("ParentLinkCodes")
+  leaveRequests        LeaveRequest[]        @relation("LeaveRequests")
+  remarks              StudentRemark[]       @relation("StudentRemarks")
+  tuitionFees          TuitionFee[]          @relation("TuitionFees")
 
   @@index([classId])
 }
@@ -484,6 +487,8 @@ model StudyClass {
   homeworkDeadlines    HomeworkDeadline[]
   sessions             ClassSession[]
   schedules            ClassSchedule[]
+  announcements        Announcement[]
+  sessionOverrides     SessionOverride[]
 }
 
 /// Hạn nộp riêng của một đề cho một lớp
@@ -998,18 +1003,23 @@ model ClassSchedule {
 
 /// Phụ huynh — tài khoản riêng, đăng nhập bằng số điện thoại trong app, không đăng nhập web
 model Parent {
-  id                 String          @id @default(cuid())
+  id                 String               @id @default(cuid())
   name               String
   /// Số điện thoại chuẩn hoá "0912345678" (10 số, đầu 0)
-  phone              String          @unique
+  phone              String               @unique
   /// bcrypt cost 10
   passwordHash       String
   /// Đang dùng mật khẩu tạm thầy cấp → app bắt đổi ngay sau khi đăng nhập
-  mustChangePassword Boolean         @default(false)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  mustChangePassword Boolean              @default(false)
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
   links              ParentLink[]
   sessions           ParentSession[]
+  devices            ParentDevice[]
+  notifications      ParentNotification[]
+  announcementReads  AnnouncementRead[]
+  leaveRequests      LeaveRequest[]
+  thread             MessageThread?
 }
 
 /// Phụ huynh ↔ con. Một con tối đa 4 phụ huynh; một phụ huynh tối đa 6 con.
@@ -1061,4 +1071,197 @@ model ParentSession {
   parent     Parent    @relation(fields: [parentId], references: [id], onDelete: Cascade)
 
   @@index([parentId])
+}
+
+// ---------------------------------------------------------------------------
+// App phụ huynh Đợt 2–3 (10/12/2026, docs/ai-reviews/parent-app/PLAN-dot2-3.md mục 4)
+// ---------------------------------------------------------------------------
+
+/// Máy đã đăng ký nhận push (Expo push token); đăng xuất thì xoá
+model ParentDevice {
+  id         String   @id @default(cuid())
+  parentId   String
+  expoToken  String   @unique
+  platform   String
+  appVersion String?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  parent     Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@index([parentId])
+}
+
+/// Một thông báo cho một phụ huynh: vừa là dòng trong màn "Thông báo" của app, vừa là hàng đợi push (sentAt null = chưa gửi)
+model ParentNotification {
+  id        String    @id @default(cuid())
+  parentId  String
+  studentId String?
+  /// attendance | graded | homework_result | announcement | remark | leave | schedule | fee | message | due_soon
+  type      String
+  title     String
+  body      String
+  /// Mở đúng màn: { screen, params }
+  data      Json?
+  /// Khoá chống trùng (vd "attendance:<attendanceId>:LATE")
+  dedupeKey String?
+  createdAt DateTime  @default(now())
+  /// Giờ yên lặng 21:30–06:30 → đẩy lùi tới 06:30
+  sendAfter DateTime  @default(now())
+  sentAt    DateTime?
+  pushError String?
+  readAt    DateTime?
+  parent    Parent    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@unique([parentId, dedupeKey])
+  @@index([parentId, createdAt])
+  @@index([sentAt, sendAfter])
+}
+
+/// Thông báo thầy soạn; classId null = mọi lớp
+model Announcement {
+  id          String             @id @default(cuid())
+  title       String
+  body        String
+  classId     String?
+  pinned      Boolean            @default(false)
+  createdById String
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+  deletedAt   DateTime?
+  studyClass  StudyClass?        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  reads       AnnouncementRead[]
+
+  @@index([classId, createdAt])
+}
+
+model AnnouncementRead {
+  announcementId String
+  parentId       String
+  readAt         DateTime     @default(now())
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  parent         Parent       @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@id([announcementId, parentId])
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+/// Đơn xin nghỉ một ngày của một học sinh (phụ huynh gửi, thầy duyệt)
+model LeaveRequest {
+  id          String      @id @default(cuid())
+  studentId   String
+  parentId    String
+  /// "YYYY-MM-DD" giờ VN
+  day         String
+  /// Con ốm | Việc gia đình | Lý do khác
+  reason      String
+  note        String?
+  status      LeaveStatus @default(PENDING)
+  teacherNote String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  student     User        @relation("LeaveRequests", fields: [studentId], references: [id], onDelete: Cascade)
+  parent      Parent      @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, day])
+  @@index([status, day])
+}
+
+/// Nhận xét định kỳ của thầy về một học sinh, theo tháng "YYYY-MM"
+model StudentRemark {
+  id          String   @id @default(cuid())
+  studentId   String
+  period      String
+  content     String
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  student     User     @relation("StudentRemarks", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, period])
+}
+
+enum OverrideKind {
+  CANCELLED
+  EXTRA
+}
+
+/// Ngoại lệ lịch: nghỉ (lễ, thầy bận) hoặc buổi học bù / thêm
+model SessionOverride {
+  id          String       @id @default(cuid())
+  classId     String
+  day         String
+  kind        OverrideKind
+  startTime   String?
+  endTime     String?
+  mode        ClassMode?
+  note        String?
+  createdById String
+  createdAt   DateTime     @default(now())
+  studyClass  StudyClass   @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, day, kind])
+  @@index([classId, day])
+}
+
+/// Học phí một tháng của một học sinh (ghi nhận + nhắc, không thanh toán trong app)
+model TuitionFee {
+  id          String    @id @default(cuid())
+  studentId   String
+  month       String
+  amount      Int
+  paidAmount  Int       @default(0)
+  /// "YYYY-MM-DD" hạn đóng (tuỳ chọn)
+  dueDay      String?
+  note        String?
+  paidAt      DateTime?
+  createdById String
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  student     User      @relation("TuitionFees", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, month])
+  @@index([month])
+}
+
+enum MessageSender {
+  PARENT
+  TEACHER
+}
+
+/// Một luồng nhắn tin cho mỗi phụ huynh (với thầy)
+model MessageThread {
+  id            String    @id @default(cuid())
+  parentId      String    @unique
+  lastMessageAt DateTime  @default(now())
+  lastPreview   String?
+  parentUnread  Int       @default(0)
+  teacherUnread Int       @default(0)
+  createdAt     DateTime  @default(now())
+  parent        Parent    @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  messages      Message[]
+
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id         String        @id @default(cuid())
+  threadId   String
+  senderType MessageSender
+  /// parentId hoặc userId của thầy
+  senderId   String
+  text       String
+  createdAt  DateTime      @default(now())
+  readAt     DateTime?
+  thread     MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
 }

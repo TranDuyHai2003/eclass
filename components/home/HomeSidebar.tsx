@@ -29,6 +29,8 @@ import {
   Gamepad2,
   CalendarCheck,
   UsersRound,
+  Megaphone,
+  Wallet,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
@@ -89,6 +91,9 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     { href: "/teacher/homework/check", label: "Duyệt chữa bài (xu)", icon: ClipboardCheck },
     { href: "/teacher/attendance", label: "Điểm danh & Lịch học", icon: CalendarCheck },
     { href: "/teacher/parents", label: "Phụ huynh", icon: UsersRound },
+    { href: "/teacher/announcements", label: "Thông báo phụ huynh", icon: Megaphone },
+    { href: "/teacher/fees", label: "Học phí", icon: Wallet },
+    { href: "/teacher/messages", label: "Tin nhắn phụ huynh", icon: MessageSquare },
     { href: "/teacher/face-photos", label: "Duyệt ảnh thẻ mặt", icon: ScanFace },
     ...(pointsEnabled ? [{ href: "/rewards?manage=1", label: "Quà & Xu", icon: Gift }] : []),
     { href: "/teacher/videos", label: "Thư viện Video", icon: PlaySquare },

@@ -13,7 +13,8 @@ import { todayCard, type TodayTone } from "@/lib/today";
 import { fmtScore } from "@/lib/format";
 import { fromGrade, fromHomework } from "@/lib/work";
 import { attendedText } from "@/lib/calendar";
-import { formatMonth } from "@/shared/vn-date";
+import { formatDMY, formatMonth } from "@/shared/vn-date";
+import { FEE_UI, fmtVnd } from "../fees";
 
 const TONE_BG: Record<TodayTone, { bg: string; fg: string }> = {
   green: { bg: colors.greenSoft, fg: colors.greenDark },
@@ -69,6 +70,35 @@ export default function Home() {
             <AttentionList items={s.attention} />
           </Card>
 
+          {s.announcement ? (
+            <Card style={!s.announcement.read ? { borderColor: colors.primary } : undefined} testID="home-announcement">
+              <SectionTitle title={s.announcement.read ? "Thông báo chung" : "Thông báo mới của thầy"} action="Xem hết" onAction={() => router.push("/announcements")} />
+              <Row onPress={() => router.push(`/announcements?open=${encodeURIComponent(s.announcement!.id)}` as never)}>
+                <View style={st.lineRow}>
+                  <Icon name="megaphone" size={24} color={colors.primary} />
+                  <View style={{ flex: 1 }}>
+                    <T bold>{s.announcement.title}</T>
+                    <T v="small" numberOfLines={2}>
+                      {s.announcement.body}
+                    </T>
+                  </View>
+                </View>
+              </Row>
+            </Card>
+          ) : null}
+
+          {s.remark ? (
+            <Card testID="home-remark">
+              <SectionTitle title={`Thầy nhận xét ${formatMonth(s.remark.period).toLowerCase()}`} action="Các tháng trước" onAction={() => router.push("/remarks")} />
+              <View style={st.lineRow}>
+                <Icon name="star" size={24} color={colors.amber} />
+                <T style={{ flex: 1 }} numberOfLines={6}>
+                  {s.remark.content}
+                </T>
+              </View>
+            </Card>
+          ) : null}
+
           <Card>
             <SectionTitle title="Bài đã chấm gần đây" action="Xem hết" onAction={() => router.push("/work")} />
             {s.grades.latest.length === 0 && s.homework.latest.length === 0 ? (
@@ -121,6 +151,23 @@ export default function Home() {
             )}
           </Card>
 
+          {s.fee ? (
+            <Card testID="home-fee">
+              <SectionTitle title={`Học phí ${formatMonth(s.fee.month).toLowerCase()}`} action="Chi tiết" onAction={() => router.push("/fees")} />
+              <Row onPress={() => router.push("/fees")}>
+                <View style={st.lineRow}>
+                  <Icon name={FEE_UI[s.fee.status].icon} size={24} color={FEE_UI[s.fee.status].fg} />
+                  <View style={{ flex: 1 }}>
+                    <T bold>
+                      {fmtVnd(s.fee.amount)} · {FEE_UI[s.fee.status].label}
+                    </T>
+                    {s.fee.status !== "paid" && s.fee.dueDay ? <T v="small">Hạn đóng {formatDMY(s.fee.dueDay)} · đóng trực tiếp cho thầy</T> : null}
+                  </View>
+                </View>
+              </Row>
+            </Card>
+          ) : null}
+
           <Button title="Xem mọi thay đổi gần đây" kind="secondary" onPress={() => router.push("/activity")} testID="see-activity" />
           <View style={{ gap: space.sm }}>
             <T center>Có thắc mắc về việc học?</T>
@@ -152,6 +199,7 @@ const st = StyleSheet.create({
   today: { borderRadius: radius.lg, padding: space.lg, gap: 6 },
   todayHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   avgRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  lineRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   counts: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   count: { flexGrow: 1, alignItems: "center", gap: 2, paddingVertical: 8, paddingHorizontal: 4, borderRadius: radius.md },
 });

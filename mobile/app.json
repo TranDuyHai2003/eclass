@@ -1,9 +1,9 @@
 {
   "expo": {
-    "name": "Teacher Đức – Phụ huynh",
-    "slug": "teacherduc-parent",
+    "name": "Thật dễ học Toán",
+    "slug": "thatdehoctoan",
     "version": "1.0.0",
-    "scheme": "teacherduc",
+    "scheme": "thatdehoctoan",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "me.teacherduc.parent",
+      "bundleIdentifier": "me.teacherduc.thatdehoctoan",
       "infoPlist": {
         "NSCameraUsageDescription": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép.",
         "ITSAppUsesNonExemptEncryption": false
@@ -25,7 +25,7 @@
       ]
     },
     "android": {
-      "package": "me.teacherduc.parent",
+      "package": "me.teacherduc.thatdehoctoan",
       "adaptiveIcon": {
         "backgroundColor": "#EBF3FF",
         "foregroundImage": "./assets/android-icon-foreground.png",

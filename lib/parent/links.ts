@@ -89,7 +89,7 @@ export interface StudentWithParents {
 /** Trang Phụ huynh của thầy: học sinh của một lớp kèm phụ huynh và mã còn hạn */
 export async function getStudentsWithParents(classId: string, now: Date = new Date()): Promise<StudentWithParents[]> {
   const students = await prisma.user.findMany({
-    where: { classId, role: "STUDENT", isDemo: false },
+    where: { classId, role: "STUDENT", isDemo: false, studentType: "OFFLINE" }, // chốt 10/12: chỉ học sinh học tại lớp
     select: {
       id: true,
       name: true,

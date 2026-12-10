@@ -147,26 +147,6 @@ try {
   await b.close();
 }
 
-// ---- Học sinh: Hồ sơ
-b = await openBrowser({ baseUrl: BASE_URL, token: await token(d.student) });
-try {
-  await step("Học sinh: thẻ 'Mã cho phụ huynh' → Tạo mã hiện mã + hạn; mã cũ của thầy bị thu hồi", async () => {
-    await b.goto("/profile", /Cài đặt tài khoản/i);
-    await b.click(/Cài đặt tài khoản/);
-    expect(await b.waitText(/Mã cho phụ huynh/i), "không thấy thẻ Mã cho phụ huynh trong tab Cài đặt tài khoản");
-    await b.ev(`[...document.querySelectorAll('[data-testid=parent-link-card] button')].find(e=>/Tạo mã/.test(e.innerText)).click()`);
-    expect(await b.waitText(/chỉ hiện lần này/), "không hiện mã");
-    const code = await b.ev(`return document.querySelector('[data-testid=my-code] .font-mono').innerText.trim()`);
-    expect(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code), `mã: ${code}`);
-    const active = await prisma.parentLinkCode.findMany({ where: { studentId: d.student.id, revokedAt: null, usedAt: null } });
-    expect(active.length === 1, `mã còn hiệu lực: ${active.length} (mã của thầy phải bị thu hồi)`);
-    expect(b.errors.length === 0, `lỗi JS: ${b.errors.join(" | ")}`);
-    await b.screenshot(path.join(SHOTS, "04-profile.png"), { fullPage: true });
-  });
-} finally {
-  await b.close();
-}
-
 // ---- Admin: cài đặt app
 b = await openBrowser({ baseUrl: BASE_URL, token: await token(d.admin) });
 try {

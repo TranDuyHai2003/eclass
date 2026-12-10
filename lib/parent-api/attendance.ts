@@ -3,7 +3,8 @@ import type { AttendanceStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { nextSession, type ScheduleItem } from "@/lib/attendance/schedule";
 import { getSchedule } from "@/lib/attendance/queries";
-import { daysOfMonth } from "@/shared/vn-date";
+import { addDays, addMonths, daysOfMonth, vnDay, vnMonth } from "@/shared/vn-date";
+import { listOverrides } from "@/lib/parent-app/overrides";
 import type { Schedule } from "@/shared/parent-api";
 
 export interface AttendanceDayView {
@@ -54,7 +55,22 @@ export async function childLastAttendance(childId: string): Promise<AttendanceDa
   return r ? { day: r.session.day, slot: r.session.slot, status: r.status, note: r.note, markedAt: r.updatedAt.toISOString() } : null;
 }
 
+/** Lịch + ngoại lệ (nghỉ / học bù) từ 35 ngày trước tới 60 ngày sau, đủ cho lịch tháng này và tháng trước / sau */
 export async function childSchedule(classId: string | null, now: Date, notice: string | null): Promise<Schedule> {
-  const items: ScheduleItem[] = classId ? await getSchedule(classId) : [];
-  return { items, next: nextSession(items, now), notice };
+  const today = vnDay(now);
+  const [items, overrides] = classId ? await Promise.all([getSchedule(classId), listOverrides(classId, addDays(today, -35), addDays(today, 60))]) : [[] as ScheduleItem[], []];
+  return { items, next: nextSession(items, now, overrides), notice, overrides };
+}
+
+/** 6 tháng gần nhất (cũ → mới) cho biểu đồ đi học */
+export async function childAttendanceHistory(childId: string, now: Date, months = 6) {
+  const out: { month: string; counts: AttendanceCounts; rate: number | null; markedCount: number }[] = [];
+  const cur = vnMonth(now);
+  for (let i = months - 1; i >= 0; i--) {
+    const month = addMonths(cur, -i);
+    const days = await childAttendanceMonth(childId, month);
+    const { counts, rate } = countStatuses(days);
+    out.push({ month, counts, rate, markedCount: days.length });
+  }
+  return out;
 }

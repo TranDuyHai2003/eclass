@@ -106,39 +106,6 @@ export async function resetParentPasswordAction(parentId: string): Promise<Ok<{ 
 
 // ---- Học sinh (Hồ sơ) ----
 
-export async function createMyLinkCodeAction(): Promise<Ok<{ code: string; expiresAt: string }> | Fail> {
-  const blocked = await demoGuard();
-  if (blocked) return blocked;
-  const u = await me();
-  if (!u || u.role !== "STUDENT") return { success: false, error: "Chỉ học sinh mới tạo mã cho phụ huynh." };
-  try {
-    const c = await createLinkCode(u.id!, u.id!);
-    revalidatePath("/profile");
-    return { success: true, code: formatLinkCode(c.code), expiresAt: c.expiresAt.toISOString() };
-  } catch (err) {
-    return fail(err);
-  }
-}
-
-export async function unlinkMyParentAction(parentId: string): Promise<Ok<object> | Fail> {
-  const blocked = await demoGuard();
-  if (blocked) return blocked;
-  const u = await me();
-  if (!u || u.role !== "STUDENT") return { success: false, error: "Không có quyền." };
-  await unlink(parentId, u.id!);
-  revalidatePath("/profile");
-  return { success: true };
-}
-
-/** Dữ liệu thẻ "Mã cho phụ huynh" ở Hồ sơ (gọi từ trang server) */
-export async function getMyParentCard(userId: string) {
-  // File "use server": mọi export là endpoint → chỉ chính học sinh (hoặc thầy) mới xem được
-  const u = await me();
-  if (!u || (u.id !== userId && u.role !== "TEACHER" && u.role !== "ADMIN")) return { parents: [], activeCodeUntil: null };
-  const [parents, active] = await Promise.all([getParentsOfStudent(userId), activeCodeOf(userId)]);
-  return { parents: parents.map((p) => ({ ...p, createdAt: p.createdAt.toISOString() })), activeCodeUntil: active?.expiresAt.toISOString() ?? null };
-}
-
 // ---- Admin ----
 
 export async function saveParentAppConfigAction(input: unknown): Promise<Ok<{ message: string }> | Fail> {

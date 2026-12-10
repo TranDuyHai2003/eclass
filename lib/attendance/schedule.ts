@@ -15,6 +15,29 @@ export interface ScheduleItem {
 
 export const MAX_SCHEDULE_ITEMS = 14;
 
+/** Ngoại lệ lịch (Đợt 3): nghỉ một ngày (CANCELLED) hoặc buổi học bù / thêm (EXTRA, có giờ) */
+export interface ScheduleOverride {
+  day: string;
+  kind: "CANCELLED" | "EXTRA";
+  startTime?: string | null;
+  endTime?: string | null;
+  mode?: ScheduleMode | null;
+  note?: string | null;
+}
+
+/** Ngày đó có bị nghỉ không (CANCELLED) */
+export function isCancelled(overrides: ScheduleOverride[], day: string): ScheduleOverride | undefined {
+  return overrides.find((o) => o.day === day && o.kind === "CANCELLED");
+}
+
+/** Các buổi học bù / thêm của một ngày */
+export function extrasOnDay(overrides: ScheduleOverride[], day: string): ScheduleItem[] {
+  return overrides
+    .filter((o) => o.day === day && o.kind === "EXTRA" && o.startTime && o.endTime)
+    .map((o) => ({ weekday: weekdayOf(day), startTime: o.startTime!, endTime: o.endTime!, mode: o.mode ?? "OFFLINE" }))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
 /** Kiểm tra một bộ lịch; trả về danh sách lỗi (rỗng = hợp lệ). Lịch được sắp lại theo thứ rồi giờ. */
 export function validateSchedule(input: unknown): { ok: true; items: ScheduleItem[] } | { ok: false; error: string } {
   if (!Array.isArray(input)) return { ok: false, error: "Lịch học không đúng định dạng." };
@@ -62,16 +85,17 @@ export interface NextSession {
  * Buổi gần nhất theo lịch tính từ `now` (giờ VN), gồm cả hôm nay nếu chưa tới giờ kết thúc.
  * Lịch rỗng → null. Tìm trong 14 ngày (lịch tuần luôn lặp lại trong 7 ngày).
  */
-export function nextSession(items: ScheduleItem[], now: Date | number = Date.now()): NextSession | null {
-  if (items.length === 0) return null;
+export function nextSession(items: ScheduleItem[], now: Date | number = Date.now(), overrides: ScheduleOverride[] = []): NextSession | null {
+  if (items.length === 0 && overrides.length === 0) return null;
   const today = vnDay(now);
   const nowMin = vnMinuteOfDay(now);
-  const sorted = [...items].sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
-  for (let offset = 0; offset < 14; offset++) {
+  // Ngoại lệ xa hơn 14 ngày (học bù) vẫn phải thấy → quét tới ngày ngoại lệ xa nhất
+  const farthest = overrides.reduce((m, o) => (o.day > m ? o.day : m), addDays(today, 13));
+  for (let offset = 0; ; offset++) {
     const date = addDays(today, offset);
+    if (date > farthest) break;
     const wd = weekdayOf(date);
-    for (const it of sorted) {
-      if (it.weekday !== wd) continue;
+    for (const it of sessionsOnDay(items, date, overrides)) {
       const s = minutesOf(it.startTime) ?? 0;
       const e = minutesOf(it.endTime) ?? 0;
       if (offset === 0 && e <= nowMin) continue;
@@ -81,21 +105,20 @@ export function nextSession(items: ScheduleItem[], now: Date | number = Date.now
   return null;
 }
 
-/** Các buổi của một ngày theo lịch (sắp theo giờ) */
-export function sessionsOnDay(items: ScheduleItem[], day: string): ScheduleItem[] {
+/** Các buổi của một ngày theo lịch (sắp theo giờ); ngày nghỉ → [] ; ngày học bù → thêm buổi bù */
+export function sessionsOnDay(items: ScheduleItem[], day: string, overrides: ScheduleOverride[] = []): ScheduleItem[] {
+  if (isCancelled(overrides, day)) return [];
   const wd = weekdayOf(day);
-  return items.filter((it) => it.weekday === wd).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  return [...items.filter((it) => it.weekday === wd), ...extrasOnDay(overrides, day)].sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 /**
  * Gợi ý cho thầy: ngày trong tháng, ≤ hôm nay, có buổi OFFLINE theo lịch, mà chưa có buổi điểm danh.
  * Chỉ thầy thấy; phụ huynh không bao giờ thấy.
  */
-export function unmarkedScheduledDays(items: ScheduleItem[], markedDays: Iterable<string>, month: string, today: string): string[] {
-  const offline = new Set(items.filter((it) => it.mode === "OFFLINE").map((it) => it.weekday));
-  if (offline.size === 0) return [];
+export function unmarkedScheduledDays(items: ScheduleItem[], markedDays: Iterable<string>, month: string, today: string, overrides: ScheduleOverride[] = []): string[] {
   const marked = new Set(markedDays);
-  return daysOfMonth(month).filter((d) => d <= today && offline.has(weekdayOf(d)) && !marked.has(d));
+  return daysOfMonth(month).filter((d) => d <= today && !marked.has(d) && sessionsOnDay(items, d, overrides).some((s) => s.mode === "OFFLINE"));
 }
 
 /**

@@ -32,7 +32,14 @@ export type IconName =
   | "circleCheck"
   | "minus"
   | "logout"
-  | "textSize";
+  | "textSize"
+  | "bell"
+  | "chat"
+  | "megaphone"
+  | "wallet"
+  | "star"
+  | "send"
+  | "calendarOff";
 
 const strokeProps = { fill: "none", strokeWidth: 2.2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 
@@ -42,6 +49,47 @@ export function Icon({ name, size = 24, color = colors.text }: { name: IconName;
     switch (name) {
       case "check":
         return <Polyline points="4 12.5 9.5 18 20 6.5" {...p} />;
+      case "bell":
+        return (
+          <>
+            <Path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z" {...p} />
+            <Path d="M10 21a2 2 0 0 0 4 0" {...p} />
+          </>
+        );
+      case "chat":
+        return <Path d="M4 5h16v11H9l-5 4z" {...p} />;
+      case "megaphone":
+        return (
+          <>
+            <Path d="M3 10v4h3l9 5V5L6 10z" {...p} />
+            <Path d="M18 9.5a3.5 3.5 0 0 1 0 5" {...p} />
+          </>
+        );
+      case "wallet":
+        return (
+          <>
+            <Rect x={3} y={6} width={18} height={14} rx={2} {...p} />
+            <Path d="M3 10h18M16 15h2" {...p} />
+          </>
+        );
+      case "star":
+        return <Path d="M12 3.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.8l6.1-.7z" {...p} />;
+      case "send":
+        return (
+          <>
+            <Path d="M21 3 10.5 13.5" {...p} />
+            <Path d="M21 3 14 21l-3.5-7.5L3 10z" {...p} />
+          </>
+        );
+      case "calendarOff":
+        return (
+          <>
+            <Rect x={3} y={5} width={18} height={16} rx={2} {...p} />
+            <Line x1={3} y1={10} x2={21} y2={10} {...p} />
+            <Line x1={9} y1={13} x2={15} y2={19} {...p} />
+            <Line x1={15} y1={13} x2={9} y2={19} {...p} />
+          </>
+        );
       case "circleCheck":
         return (
           <>

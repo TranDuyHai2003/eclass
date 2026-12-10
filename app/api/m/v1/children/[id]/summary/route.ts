@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(req, {}, async (c) => {
     const child = await requireChild(c.session.parentId, (await params).id);
-    return childSummary(child, c.now, c.config.scheduleNotice);
+    return childSummary(child, c.now, c.config.scheduleNotice, c.session.parentId);
   });
 }

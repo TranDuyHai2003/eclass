@@ -6,7 +6,7 @@ import { StyleSheet } from "react-native";
 import { T } from "@/ui";
 import { child, child2, parent, renderApp, router, serverTime, setParams } from "./helpers";
 
-jest.mock("@/api/endpoints", () => ({ api: { attendance: jest.fn(), grades: jest.fn(), homework: jest.fn(), me: jest.fn(), removeChild: jest.fn(), logout: jest.fn(), config: jest.fn() } }));
+jest.mock("@/api/endpoints", () => ({ api: { attendance: jest.fn(), grades: jest.fn(), homework: jest.fn(), me: jest.fn(), removeChild: jest.fn(), logout: jest.fn(), config: jest.fn(), leaves: jest.fn(), attendanceHistory: jest.fn(), fees: jest.fn(), remarks: jest.fn() } }));
 const { api } = jest.requireMock("@/api/endpoints") as { api: Record<string, jest.Mock> };
 
 beforeEach(() => {
@@ -31,7 +31,9 @@ const attendance = {
     ],
     next: { date: "2026-12-09", weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE", ongoing: false },
     notice: "Nghỉ Tết 25/01–02/02",
+    overrides: [],
   },
+  leaves: [],
 };
 
 describe("Đi học", () => {

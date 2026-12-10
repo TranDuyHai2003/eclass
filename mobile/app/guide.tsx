@@ -1,4 +1,4 @@
-/** (Hướng dẫn nhanh): 4 thẻ, mỗi thẻ một biểu tượng + một câu; [Tiếp] / [Bỏ qua hướng dẫn], thẻ cuối [Bắt đầu dùng]. Chỉ hiện sau lần tạo tài khoản đầu (cờ trên máy) hoặc khi xem lại (PLAN mục 8.3) */
+/** (Hướng dẫn nhanh): 5 thẻ, mỗi thẻ một biểu tượng + một câu; [Tiếp] / [Bỏ qua hướng dẫn], thẻ cuối [Bắt đầu dùng]. Chỉ hiện sau lần tạo tài khoản đầu (cờ trên máy) hoặc khi xem lại (PLAN mục 8.3) */
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,6 +17,7 @@ export default function Guide() {
     { icon: "home", title: "Trang chính", text: "Mở app là thấy ngay hôm nay con có đi học không và những việc cần chú ý." },
     { icon: "calendar", title: "Đi học", text: "Lịch học hằng tuần và điểm danh từng buổi trong tháng. Bấm vào ngày để xem chi tiết." },
     { icon: "book", title: "Bài và điểm", text: "Bài con làm trên web và bài tập về nhà nộp ảnh: bài nào chưa làm, chờ chấm, đã có điểm." },
+    { icon: "chat", title: "Thầy nhắn", text: "Nhắn tin cho thầy, xem thông báo chung, xin nghỉ cho con ngay trong app. Có gì mới, điện thoại sẽ báo." },
     { icon: "phone", title: "Cần hỏi gì?", text: `Bấm nút xanh Gọi thầy ${config.contact.phone}. Muốn chữ to hơn: vào Tài khoản → Cỡ chữ.` },
   ];
   const finish = () => {

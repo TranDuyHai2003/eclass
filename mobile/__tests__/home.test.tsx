@@ -50,7 +50,7 @@ describe("Trang chính", () => {
         attention: [],
         grades: { average: null, gradedCount: 0, pendingCount: 0, notDoneCount: 0, latest: [] },
         homework: { notSubmittedCount: 0, overdueCount: 0, pendingCount: 0, latest: [] },
-        schedule: { items: [], next: null, notice: null },
+        schedule: { items: [], next: null, notice: null, overrides: [] },
       }),
     );
     await renderApp(<Home />);

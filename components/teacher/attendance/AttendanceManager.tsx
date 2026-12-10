@@ -2,13 +2,17 @@
 
 import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AttendanceClass, MonthDay, RosterData } from "@/lib/attendance/queries";
 import { sessionsOnDay, unmarkedScheduledDays, type ScheduleItem } from "@/lib/attendance/schedule";
 import { addMonths, daysOfMonth, formatDM, formatMonth, formatVnTime, weekdayOf, WEEKDAY_SHORT, type Weekday } from "@/shared/vn-date";
+import type { PendingLeave } from "@/lib/parent-app/leaves";
+import type { OverrideRow } from "@/lib/parent-app/overrides";
 import { AttendanceRoster } from "./AttendanceRoster";
 import { ScheduleEditor } from "./ScheduleEditor";
+import { OverridesEditor } from "./OverridesEditor";
+import { LeavesPanel } from "./LeavesPanel";
 
 export interface AttendanceManagerProps {
   classes: AttendanceClass[];
@@ -16,12 +20,15 @@ export interface AttendanceManagerProps {
   day: string;
   month: string;
   today: string;
-  tab: "attendance" | "schedule";
+  tab: "attendance" | "schedule" | "leaves";
   roster: RosterData | null;
   monthDays: MonthDay[];
   schedule: ScheduleItem[];
   /** Buổi hôm nay đã lưu lúc (ISO) hay chưa */
   todaySaved: string | null;
+  /** Đợt 2: nghỉ / học bù của lớp (7 ngày trước → 90 ngày sau) và đơn xin nghỉ (mọi lớp) */
+  overrides: OverrideRow[];
+  leaves: PendingLeave[];
 }
 
 /**
@@ -40,16 +47,17 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       if (next.class) q.set("class", next.class);
       if (next.day !== p.today || patch.day) q.set("day", next.day);
       if (next.month !== next.day.slice(0, 7) || patch.month) q.set("month", next.month);
-      if (next.tab === "schedule") q.set("tab", "schedule");
+      if (next.tab !== "attendance") q.set("tab", next.tab);
       router.push(`/teacher/attendance${q.size ? `?${q}` : ""}`);
     },
     [router, p.classId, p.day, p.month, p.tab, p.today],
   );
 
   const cls = p.classes.find((c) => c.id === p.classId) ?? null;
-  const todayOffline = sessionsOnDay(p.schedule, p.today).filter((s) => s.mode === "OFFLINE");
+  const todayOffline = sessionsOnDay(p.schedule, p.today, p.overrides).filter((s) => s.mode === "OFFLINE");
   const markedDays = p.monthDays.map((d) => d.day);
-  const unmarked = unmarkedScheduledDays(p.schedule, markedDays, p.month, p.today).filter((d) => !(d === p.today && p.todaySaved));
+  const unmarked = unmarkedScheduledDays(p.schedule, markedDays, p.month, p.today, p.overrides).filter((d) => !(d === p.today && p.todaySaved));
+  const pendingLeaves = p.leaves.filter((l) => l.status === "PENDING").length;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -84,6 +92,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
               [
                 { id: "attendance", label: "Điểm danh", icon: ClipboardList },
                 { id: "schedule", label: "Lịch học", icon: CalendarDays },
+                { id: "leaves", label: "Xin nghỉ", icon: Inbox },
               ] as const
             ).map((t) => (
               <button
@@ -97,6 +106,11 @@ export function AttendanceManager(p: AttendanceManagerProps) {
                 )}
               >
                 <t.icon className="w-4 h-4" /> {t.label}
+                {t.id === "leaves" && pendingLeaves > 0 && (
+                  <span className="min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-[11px] leading-5 text-white" data-testid="leaves-badge">
+                    {pendingLeaves}
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -108,7 +122,12 @@ export function AttendanceManager(p: AttendanceManagerProps) {
           Chưa có lớp nào. Tạo lớp ở <span className="font-bold">Quản lý Lớp học</span> rồi xếp học sinh vào lớp.
         </div>
       ) : p.tab === "schedule" ? (
-        <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
+        <>
+          <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
+          <OverridesEditor key={`ov-${cls.id}`} classId={cls.id} className={cls.name} classes={p.classes} overrides={p.overrides} today={p.today} />
+        </>
+      ) : p.tab === "leaves" ? (
+        <LeavesPanel leaves={p.leaves} onPickDay={(d, classId) => go({ class: classId, day: d <= p.today ? d : p.today, month: d.slice(0, 7) <= p.today.slice(0, 7) ? d.slice(0, 7) : p.today.slice(0, 7), tab: "attendance" })} />
       ) : (
         <>
           {/* Gợi ý theo lịch học — chỉ thầy thấy */}
@@ -154,7 +173,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
               onDirty={(d) => (dirtyRef.current = d)}
               onSaved={() => router.refresh()}
             />
-            <MonthCalendar month={p.month} day={p.day} today={p.today} monthDays={p.monthDays} schedule={p.schedule} unmarked={unmarked} onPickDay={(d) => go({ day: d, month: p.month })} onPickMonth={(m) => go({ month: m })} />
+            <MonthCalendar month={p.month} day={p.day} today={p.today} monthDays={p.monthDays} schedule={p.schedule} overrides={p.overrides} unmarked={unmarked} onPickDay={(d) => go({ day: d, month: p.month })} onPickMonth={(m) => go({ month: m })} />
           </div>
         </>
       )}
@@ -168,13 +187,16 @@ function MonthCalendar(p: {
   today: string;
   monthDays: MonthDay[];
   schedule: ScheduleItem[];
+  overrides: OverrideRow[];
   unmarked: string[];
   onPickDay: (d: string) => void;
   onPickMonth: (m: string) => void;
 }) {
   const marked = new Map(p.monthDays.map((d) => [d.day, d]));
   const unmarkedSet = new Set(p.unmarked);
-  const scheduledWd = new Set(p.schedule.filter((s) => s.mode === "OFFLINE").map((s) => s.weekday));
+  const cancelled = new Set(p.overrides.filter((o) => o.kind === "CANCELLED").map((o) => o.day));
+  const extra = new Set(p.overrides.filter((o) => o.kind === "EXTRA").map((o) => o.day));
+  const scheduledOn = (d: string) => sessionsOnDay(p.schedule, d, p.overrides).some((s) => s.mode === "OFFLINE");
   const days = daysOfMonth(p.month);
   const lead = weekdayOf(days[0]) - 1;
   const canNext = p.month < p.today.slice(0, 7);
@@ -204,11 +226,13 @@ function MonthCalendar(p: {
           const absent = m ? m.counts.ABSENT_UNEXCUSED + m.counts.ABSENT_EXCUSED : 0;
           const title = m
             ? `${formatDM(d)}: có mặt ${m.counts.PRESENT}, muộn ${m.counts.LATE}, có phép ${m.counts.ABSENT_EXCUSED}, vắng ${m.counts.ABSENT_UNEXCUSED}`
-            : unmarkedSet.has(d)
-              ? `${formatDM(d)}: có lịch, chưa điểm danh`
-              : scheduledWd.has(weekdayOf(d))
-                ? `${formatDM(d)}: có lịch`
-                : formatDM(d);
+            : cancelled.has(d)
+              ? `${formatDM(d)}: lớp nghỉ`
+              : unmarkedSet.has(d)
+                ? `${formatDM(d)}: có lịch, chưa điểm danh`
+                : scheduledOn(d)
+                  ? `${formatDM(d)}: ${extra.has(d) ? "học bù" : "có lịch"}`
+                  : formatDM(d);
           return (
             <button
               key={d}
@@ -217,11 +241,13 @@ function MonthCalendar(p: {
               title={title}
               aria-label={title}
               data-day={d}
-              data-state={m ? "saved" : unmarkedSet.has(d) ? "unmarked" : undefined}
+              data-state={m ? "saved" : cancelled.has(d) ? "cancelled" : unmarkedSet.has(d) ? "unmarked" : extra.has(d) ? "extra" : undefined}
               className={cn(
                 "relative h-10 rounded-xl text-sm font-bold border-2 transition-colors",
                 m ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700" : "border-transparent text-slate-700 hover:bg-slate-100",
                 !m && unmarkedSet.has(d) && "border-orange-400 text-orange-700 bg-orange-50",
+                !m && cancelled.has(d) && "line-through text-rose-500 bg-rose-50",
+                !m && extra.has(d) && !unmarkedSet.has(d) && "border-emerald-300 bg-emerald-50 text-emerald-800",
                 future && "opacity-30 cursor-default hover:bg-transparent",
                 d === p.day && "ring-2 ring-offset-1 ring-blue-400",
                 d === p.today && "underline underline-offset-4",
@@ -229,7 +255,7 @@ function MonthCalendar(p: {
             >
               {Number(d.slice(8))}
               {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-[10px] leading-4 px-1 text-white">{absent}</span>}
-              {!m && !unmarkedSet.has(d) && scheduledWd.has(weekdayOf(d)) && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-slate-400" />}
+              {!m && !unmarkedSet.has(d) && scheduledOn(d) && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-slate-400" />}
             </button>
           );
         })}
@@ -238,6 +264,8 @@ function MonthCalendar(p: {
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-600" /> đã điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-orange-400 bg-orange-50" /> có lịch, chưa điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-rose-500" /> số bạn nghỉ</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-50 text-rose-500 line-through text-[9px] leading-3 text-center">1</span> lớp nghỉ</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-emerald-300 bg-emerald-50" /> học bù</span>
       </div>
     </div>
   );

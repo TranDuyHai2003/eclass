@@ -10,6 +10,12 @@ import { childAttendanceMonth, childLastAttendance, childSchedule, countStatuses
 import type { ChildCtx } from "./children";
 import { childGrades } from "./grades";
 import { childHomework } from "./homework";
+import { listAnnouncementsForParent } from "@/lib/parent-app/announcements";
+import { unreadCounts } from "@/lib/parent-app/devices";
+import { fmtVnd, listFeesForChild } from "@/lib/parent-app/fees";
+import { listLeavesForChild } from "@/lib/parent-app/leaves";
+import { listRemarksForChild } from "@/lib/parent-app/remarks";
+import { formatDMY, formatMonth } from "@/shared/vn-date";
 
 const DUE_SOON_MS = 3 * 86_400_000;
 const ACTIVITY_WINDOW_MS = 30 * 86_400_000;
@@ -125,18 +131,33 @@ async function recentAttendance(childId: string, now: Date) {
   return [...a, ...b];
 }
 
-export async function childSummary(child: ChildCtx, now: Date, notice: string | null): Promise<Omit<Summary, "serverTime">> {
+const REMARK_RECENT_MS = 60 * 86_400_000;
+
+export async function childSummary(child: ChildCtx, now: Date, notice: string | null, parentId: string): Promise<Omit<Summary, "serverTime">> {
   const today = vnDay(now);
   const month = vnMonth(now);
   const prevMonth = vnMonth(now.getTime() - 31 * 86_400_000);
-  const [schedule, grades, homework, monthDays, last, prevDays] = await Promise.all([
+  const [schedule, grades, homework, monthDays, last, prevDays, remarks, announcements, fees, unread, leaves] = await Promise.all([
     childSchedule(child.classId, now, notice),
     childGrades(child.id, now),
     childHomework(child.id, now),
     child.studentType === "OFFLINE" ? childAttendanceMonth(child.id, month) : Promise.resolve([]),
     child.studentType === "OFFLINE" ? childLastAttendance(child.id) : Promise.resolve(null),
     child.studentType === "OFFLINE" && prevMonth !== month ? childAttendanceMonth(child.id, prevMonth) : Promise.resolve([]),
+    listRemarksForChild(child.id, 1),
+    listAnnouncementsForParent(parentId, 10),
+    listFeesForChild(child.id, now),
+    unreadCounts(parentId),
+    listLeavesForChild(child.id, today),
   ]);
+  const remark = remarks[0] && now.getTime() - new Date(remarks[0].createdAt).getTime() < REMARK_RECENT_MS ? remarks[0] : null;
+  const announcement = announcements.find((a) => !a.read) ?? announcements.find((a) => a.pinned) ?? null;
+  // Khoản cần chú ý: quá hạn trước, rồi sắp hạn, rồi chưa đóng của tháng này
+  const fee = fees.find((f) => f.status === "overdue") ?? fees.find((f) => f.status === "due_soon") ?? fees.find((f) => f.status === "unpaid" && f.month === month) ?? null;
+  const extra: AttentionItem[] = [];
+  if (fee?.status === "overdue") extra.push({ level: "red", type: "fee_overdue", title: `Học phí ${formatMonth(fee.month).toLowerCase()} đã quá hạn`, detail: `${fmtVnd(fee.amount - fee.paidAmount)} · hạn ${formatDMY(fee.dueDay!)}`, ref: { kind: "fee", id: fee.id } });
+  else if (fee?.status === "due_soon") extra.push({ level: "amber", type: "fee_due_soon", title: `Sắp tới hạn học phí ${formatMonth(fee.month).toLowerCase()}`, detail: `${fmtVnd(fee.amount - fee.paidAmount)} · hạn ${formatDMY(fee.dueDay!)}`, ref: { kind: "fee", id: fee.id } });
+  for (const l of leaves) if (l.status === "PENDING") extra.push({ level: "amber", type: "leave_pending", title: `Đơn xin nghỉ ${formatWeekdayDM(l.day)} đang chờ thầy duyệt`, detail: l.reason, ref: { kind: "leave", id: l.id } });
   const { counts, rate } = countStatuses(monthDays);
   const recent = (xs: GradeItem[]) => xs.filter((g) => g.state === "graded" || g.state === "pending").sort((a, b) => (b.latestSubmittedAt ?? "").localeCompare(a.latestSubmittedAt ?? "")).slice(0, 3);
   const activity = buildActivity(grades.items, homework.items, [...monthDays, ...prevDays], now).items.slice(0, 5);
@@ -159,7 +180,11 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
         .sort((a, b) => (b.submittedAt ?? "").localeCompare(a.submittedAt ?? ""))
         .slice(0, 3),
     },
-    attention: attention(grades.items, homework.items, monthDays, today, now),
+    attention: [...attention(grades.items, homework.items, monthDays, today, now), ...extra],
     activity,
+    remark,
+    announcement,
+    fee,
+    unread,
   };
 }

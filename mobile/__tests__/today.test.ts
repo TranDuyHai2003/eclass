@@ -5,7 +5,7 @@ const child: Summary["child"] = { id: "c1", name: "Nguyễn Văn An", firstName:
 const base = (over: Partial<Pick<Summary, "schedule" | "attendance" | "child">> = {}): Pick<Summary, "child" | "today" | "schedule" | "attendance"> => ({
   child,
   today: "2026-12-09",
-  schedule: { items: [{ weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }], next: null, notice: null },
+  schedule: { items: [{ weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }], next: null, notice: null, overrides: [] },
   attendance: { month: "2026-12", counts: { present: 2, late: 1, excused: 0, unexcused: 0 }, rate: 100, markedCount: 3, today: null, last: null },
   ...over,
 });
@@ -35,11 +35,11 @@ describe("câu Hôm nay", () => {
     expect(todayCard(s)).toMatchObject({ tone: "muted", title: "Hôm nay An không có buổi học", sub: "Buổi tới: Thứ 6, 11/12 lúc 19:00" });
   });
   it("chưa có lịch", () => {
-    const s = base({ schedule: { items: [], next: null, notice: null } });
+    const s = base({ schedule: { items: [], next: null, notice: null, overrides: [] } });
     expect(todayCard(s).title).toBe("Chưa có lịch học của An");
   });
   it("ghi chú lịch của thầy đi kèm", () => {
-    const s = base({ schedule: { items: [], next: null, notice: "Nghỉ Tết 25/01–02/02" } });
+    const s = base({ schedule: { items: [], next: null, notice: "Nghỉ Tết 25/01–02/02", overrides: [] } });
     expect(todayCard(s).notice).toBe("Nghỉ Tết 25/01–02/02");
   });
   it("con học online: buổi online không điểm danh", () => {

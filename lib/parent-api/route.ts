@@ -8,6 +8,8 @@ import { ParentError } from "@/lib/parent/errors";
 import { compareVersion, readParentAppConfig, type ParentAppConfig } from "@/lib/parent/app-config";
 import { LIMITS, hit } from "./rate-limit";
 import { authenticate, type SessionCtx } from "./session";
+import { maybeSweep } from "@/lib/parent-app/push";
+import { maybeRunDaily } from "@/lib/parent-app/reminders";
 
 export interface ApiReq {
   now: Date;
@@ -77,6 +79,9 @@ export async function handle(req: Request, opts: HandleOptions, fn: (ctx: ApiReq
       query: (name) => url.searchParams.get(name),
     };
     const data = await fn(ctx);
+    // Hàng đợi push + nhắc hằng ngày chạy "nhờ" lưu lượng app (không chờ, không ảnh hưởng phản hồi)
+    maybeSweep(now);
+    maybeRunDaily(now);
     return json(data, opts.status ?? 200, now);
   } catch (e) {
     if (e instanceof ParentError) return errorJson(e.code, e.message, e.status, now);

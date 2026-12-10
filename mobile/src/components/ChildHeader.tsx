@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import { T, Icon, Sheet, Button, colors, radius } from "@/ui";
 import { useAuth } from "@/state/auth";
 import { fmtUpdatedAt, initialOf } from "@/lib/format";
+import { useUnread } from "@/api/queries";
 
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   return (
@@ -16,13 +17,15 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   );
 }
 
-export function ChildHeader({ updatedAt, fetching, onRefresh }: { updatedAt?: number; fetching?: boolean; onRefresh?: () => void }) {
+export function ChildHeader({ updatedAt, fetching, onRefresh, bell = true }: { updatedAt?: number; fetching?: boolean; onRefresh?: () => void; bell?: boolean }) {
   const auth = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const unread = useUnread(bell && !!auth.token);
   const child = auth.child;
   if (!child) return null;
   const many = auth.children.length > 1;
+  const n = unread.data?.notifications ?? 0;
   return (
     <View style={st.wrap}>
       <Pressable
@@ -49,6 +52,18 @@ export function ChildHeader({ updatedAt, fetching, onRefresh }: { updatedAt?: nu
           )}
         </View>
       </Pressable>
+      {bell ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={n > 0 ? `Thông báo, ${n} chưa đọc` : "Thông báo"} onPress={() => router.push("/notifications")} style={st.bell} testID="bell">
+          <Icon name="bell" size={24} color={colors.primary} />
+          {n > 0 ? (
+            <View style={st.badge} testID="bell-badge">
+              <T v="tiny" bold color="#FFFFFF" style={{ fontSize: 11, lineHeight: 14 }}>
+                {n > 99 ? "99+" : n}
+              </T>
+            </View>
+          ) : null}
+        </Pressable>
+      ) : null}
       {onRefresh ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Tải lại" onPress={onRefresh} style={st.refresh} testID="refresh">
           {fetching ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="refresh" size={20} color={colors.primary} />}
@@ -100,6 +115,8 @@ const st = StyleSheet.create({
   left: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48 },
   avatar: { backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   refresh: { alignItems: "center", justifyContent: "center", gap: 2, minHeight: 48, minWidth: 64, paddingHorizontal: 6 },
+  bell: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },
+  badge: { position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.red, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
   childRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, borderRadius: radius.md, minHeight: 56 },
   childRowOn: { backgroundColor: colors.primarySoft },
 });

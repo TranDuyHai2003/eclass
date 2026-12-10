@@ -16,6 +16,8 @@ export const LIMITS = {
   ip: { max: 20, windowMs: 15 * 60_000 },
   /** nhập mã sai theo tài khoản */
   linkParent: { max: 5, windowMs: 15 * 60_000 },
+  /** gửi tin nhắn / đơn xin nghỉ theo phụ huynh */
+  message: { max: 30, windowMs: 15 * 60_000 },
 } as const;
 
 /** Số lần còn lại trong cửa sổ (chưa tính lần này) */

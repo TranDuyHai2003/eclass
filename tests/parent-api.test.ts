@@ -326,7 +326,7 @@ describe("đối chiếu số liệu với web", () => {
     const { lesson, test: tt } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-05T12:00:00Z") });
     await prisma.lesson.update({ where: { id: lesson.id }, data: { hasHomework: false } });
     const child = await requireChild(parent.id, s.id);
-    const sum = await childSummary(child, NOW, "Nghỉ Tết 25/01–02/02");
+    const sum = await childSummary(child, NOW, "Nghỉ Tết 25/01–02/02", parent.id);
     S.summaryResponse.parse({ ...sum, serverTime: NOW.toISOString() });
     assert.equal(sum.today, "2026-12-09");
     assert.equal(sum.attendance?.today?.status, "LATE");
@@ -342,7 +342,7 @@ describe("đối chiếu số liệu với web", () => {
     // Sắp hết hạn: nói "hôm nay"/"ngày mai" kèm giờ
     const soon = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-10T14:30:00Z") }); // 21:30 VN ngày mai
     await prisma.lesson.update({ where: { id: soon.lesson.id }, data: { hasHomework: false } });
-    const sumSoon = await childSummary(child, NOW, null);
+    const sumSoon = await childSummary(child, NOW, null, parent.id);
     const dueSoon = sumSoon.attention.find((a) => a.type === "due_soon_test");
     assert.equal(dueSoon?.ref.id, soon.test.id);
     assert.equal(dueSoon?.detail, "Hạn nộp ngày mai, 21:30");
@@ -356,7 +356,7 @@ describe("đối chiếu số liệu với web", () => {
     for (const bad of [s.email, "answers", "correctAnswer", "balance", "xu", "pdfUrl"]) assert.ok(!blob.includes(bad), `lộ ${bad}`);
     // Con online: không điểm danh
     await prisma.user.update({ where: { id: s.id }, data: { studentType: "ONLINE" } });
-    const sum2 = await childSummary(await requireChild(parent.id, s.id), NOW, null);
+    const sum2 = await childSummary(await requireChild(parent.id, s.id), NOW, null, parent.id);
     assert.equal(sum2.attendance, null);
     assert.ok(!sum2.attention.some((a) => a.type === "absent"));
   });

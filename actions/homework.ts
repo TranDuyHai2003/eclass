@@ -15,6 +15,7 @@ import { S3Client, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { cleanHomeworkAttachments, homeworkKeyOf } from "@/lib/homework-files";
 import { findReusedHomeworkFile } from "@/lib/homework-reuse";
 import { revokeKey, lockWallet } from "@/lib/points/engine";
+import { notifyHomeworkGraded } from "@/lib/parent-app/hooks";
 
 // ----------------------------------------------------------------------
 // 1. CẤU HÌNH S3 CLIENT CHUẨN ĐỂ GỌI TRỰC TIẾP TỪ SERVER ACTION
@@ -204,6 +205,7 @@ export async function gradeHomework(
     status,
     teacherId: session.user.id!,
   });
+  await notifyHomeworkGraded({ userId: submission.userId, lessonId: submission.lessonId, status, feedback });
 
   revalidatePath(`/watch/${submission.lessonId}`);
   return { success: true as const, submission };

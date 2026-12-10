@@ -11,11 +11,16 @@ const ICON: Record<AttentionItem["type"], IconName> = {
   overdue_homework: "warning",
   due_soon_test: "hourglass",
   due_soon_homework: "hourglass",
+  fee_overdue: "wallet",
+  fee_due_soon: "wallet",
+  leave_pending: "hourglass",
 };
 
-export function refHref(ref: { kind: "test" | "homework" | "attendance"; id: string }): string {
+export function refHref(ref: { kind: "test" | "homework" | "attendance" | "fee" | "leave"; id: string }): string {
   if (ref.kind === "test") return `/test/${encodeURIComponent(ref.id)}`;
   if (ref.kind === "homework") return `/homework/${encodeURIComponent(ref.id)}`;
+  if (ref.kind === "fee") return "/fees";
+  if (ref.kind === "leave") return `/attendance?leaves=1&t=${Date.now()}`;
   return `/attendance?day=${encodeURIComponent(ref.id)}&t=${Date.now()}`; // t: bấm lại cùng ngày vẫn mở
 }
 

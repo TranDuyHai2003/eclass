@@ -17,15 +17,19 @@ const STYLE: Record<AttendanceStatus, { on: string; dot: string }> = {
   ABSENT_UNEXCUSED: { on: "bg-rose-600 border-rose-600 text-white", dot: "bg-rose-500" },
 };
 
-type Row = { studentId: string; name: string; status: AttendanceStatus; note: string; left: boolean };
+type Row = { studentId: string; name: string; status: AttendanceStatus; note: string; left: boolean; leave: RosterData["rows"][number]["leave"] };
 
 /**
- * Danh sách điểm danh một ngày. Ngày chưa lưu: mọi bạn mặc định "Có mặt", nhãn "Chưa lưu".
+ * Danh sách điểm danh một ngày. Ngày chưa lưu: mọi bạn mặc định "Có mặt" (đơn xin nghỉ đã duyệt → "Nghỉ có phép" + lý do), nhãn "Chưa lưu".
  * Rời trang khi có thay đổi chưa lưu → trình duyệt hỏi. Lưu bị từ chối vì người khác vừa lưu → báo, bắt tải lại.
  */
 export function AttendanceRoster(p: { roster: RosterData; today: string; className: string; onPickDay: (d: string) => void; onDirty?: (dirty: boolean) => void; onSaved: () => void }) {
   const initial = useMemo<Row[]>(
-    () => p.roster.rows.map((r) => ({ studentId: r.studentId, name: r.name, status: r.status ?? "PRESENT", note: r.note, left: r.left })),
+    () =>
+      p.roster.rows.map((r) => {
+        const approved = !p.roster.session && r.leave?.status === "APPROVED";
+        return { studentId: r.studentId, name: r.name, status: r.status ?? (approved ? "ABSENT_EXCUSED" : "PRESENT"), note: r.note || (approved ? `Xin nghỉ: ${r.leave!.reason}` : ""), left: r.left, leave: r.leave };
+      }),
     [p.roster],
   );
   const [rows, setRows] = useState<Row[]>(initial);
@@ -146,6 +150,11 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800 truncate">{r.name}</div>
                 {r.left && <div className="text-[11px] font-bold text-slate-500">đã rời lớp · chỉ xem</div>}
+                {r.leave && (
+                  <div className={cn("text-[11px] font-bold", r.leave.status === "APPROVED" ? "text-sky-700" : "text-amber-700")} data-testid="row-leave">
+                    {r.leave.status === "APPROVED" ? "Phụ huynh xin nghỉ · đã đồng ý" : "Phụ huynh xin nghỉ · chờ duyệt"} · {r.leave.reason}
+                  </div>
+                )}
               </div>
               <div className="col-start-2 md:col-start-3 flex rounded-xl bg-slate-100 p-1 w-fit" role="radiogroup" aria-label={`Điểm danh ${r.name}`}>
                 {STATUSES.map((s) => (

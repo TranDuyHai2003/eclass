@@ -76,13 +76,17 @@ export const parent = z.object({ id: z.string(), name: z.string(), phone: z.stri
 export const previewResponse = z.object({ ...base, childFirstName: z.string(), childName: z.string(), className: z.string().nullable(), studentType: z.enum(studentTypes) });
 export const authResponse = z.object({ ...base, token: z.string(), parent, child: child.optional(), mustChangePassword: z.boolean() });
 export const okResponse = z.object({ ...base, ok: z.literal(true) });
-export const meResponse = z.object({ ...base, parent, children: z.array(child) });
+/** unread: thêm ở đợt 2 (app cũ bỏ qua) */
+export const meResponse = z.object({ ...base, parent, children: z.array(child), unread: z.object({ notifications: z.number().int(), messages: z.number().int() }).optional() });
 export const childrenResponse = z.object({ ...base, children: z.array(child) });
 export const linkResponse = z.object({ ...base, child });
 
 export const scheduleItem = z.object({ weekday: z.number().int().min(1).max(7), startTime: time, endTime: time, mode: z.enum(studentTypes) });
 export const nextSession = z.object({ date: day, weekday: z.number().int(), startTime: time, endTime: time, mode: z.enum(studentTypes), ongoing: z.boolean() });
-export const schedule = z.object({ items: z.array(scheduleItem), next: nextSession.nullable(), notice: z.string().nullable() });
+/** Ngoại lệ lịch (đợt 2): nghỉ một ngày hoặc buổi học bù / thêm */
+export const overrideKinds = ["CANCELLED", "EXTRA"] as const;
+export const scheduleOverride = z.object({ day, kind: z.enum(overrideKinds), startTime: time.nullable(), endTime: time.nullable(), mode: z.enum(studentTypes).nullable(), note: z.string().nullable() });
+export const schedule = z.object({ items: z.array(scheduleItem), next: nextSession.nullable(), notice: z.string().nullable(), overrides: z.array(scheduleOverride) });
 
 export const attendanceDay = z.object({ day, slot: z.number().int(), status: z.enum(attendanceStatuses), note: z.string().nullable(), markedAt: iso });
 export const attendanceCounts = z.object({ present: z.number().int(), late: z.number().int(), excused: z.number().int(), unexcused: z.number().int() });
@@ -93,7 +97,14 @@ export const attendanceMonth = z.object({
   /** (có mặt + muộn) / số buổi đã điểm danh, 0–100; null khi chưa có buổi nào */
   rate: z.number().nullable(),
 });
-export const attendanceResponse = z.object({ ...base, ...attendanceMonth.shape, schedule, today: day });
+export const leaveStatuses = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"] as const;
+export const leaveItem = z.object({ id: z.string(), day, reason: z.string(), note: z.string().nullable(), status: z.enum(leaveStatuses), teacherNote: z.string().nullable(), createdAt: iso, decidedAt: iso.nullable() });
+export const attendanceResponse = z.object({ ...base, ...attendanceMonth.shape, schedule, today: day, leaves: z.array(leaveItem) });
+/** 6 tháng gần nhất, cũ → mới (biểu đồ) */
+export const attendanceHistoryResponse = z.object({ ...base, months: z.array(z.object({ month, counts: attendanceCounts, rate: z.number().nullable(), markedCount: z.number().int() })) });
+export const leaveCreateRequest = z.object({ day, reason: z.string().min(1).max(40), note: z.string().max(200).optional() });
+export const leavesResponse = z.object({ ...base, items: z.array(leaveItem), allowedDays: z.array(day), reasons: z.array(z.string()) });
+export const leaveResponse = z.object({ ...base, leave: leaveItem });
 
 export const gradeStates = ["graded", "pending", "not_done", "overdue"] as const;
 export const gradeItem = z.object({
@@ -155,11 +166,39 @@ export const activityResponse = z.object({ ...base, items: z.array(activityItem)
 export const attentionItem = z.object({
   /** Mức: red = cần làm ngay, amber = sắp tới */
   level: z.enum(["red", "amber"]),
-  type: z.enum(["absent", "late_today", "overdue_test", "overdue_homework", "due_soon_test", "due_soon_homework"]),
+  type: z.enum(["absent", "late_today", "overdue_test", "overdue_homework", "due_soon_test", "due_soon_homework", "fee_overdue", "fee_due_soon", "leave_pending"]),
   title: z.string(),
   detail: z.string().nullable(),
-  ref: z.object({ kind: z.enum(["test", "homework", "attendance"]), id: z.string() }),
+  ref: z.object({ kind: z.enum(["test", "homework", "attendance", "fee", "leave"]), id: z.string() }),
 });
+export const remarkItem = z.object({ id: z.string(), period: month, content: z.string(), createdAt: iso, updatedAt: iso });
+export const remarksResponse = z.object({ ...base, items: z.array(remarkItem) });
+export const feeStatuses = ["paid", "due_soon", "overdue", "unpaid"] as const;
+export const feeItem = z.object({ id: z.string(), month, amount: z.number().int(), paidAmount: z.number().int(), dueDay: day.nullable(), note: z.string().nullable(), paidAt: iso.nullable(), status: z.enum(feeStatuses) });
+export const feesResponse = z.object({ ...base, items: z.array(feeItem), unpaidTotal: z.number().int() });
+export const announcementItem = z.object({ id: z.string(), title: z.string(), body: z.string(), pinned: z.boolean(), className: z.string().nullable(), at: iso, read: z.boolean() });
+export const announcementsResponse = z.object({ ...base, items: z.array(announcementItem) });
+export const notificationTypes = ["attendance", "graded", "homework_result", "announcement", "remark", "leave", "schedule", "fee", "message", "due_soon"] as const;
+export const notificationItem = z.object({
+  id: z.string(),
+  studentId: z.string().nullable(),
+  type: z.string(),
+  title: z.string(),
+  body: z.string(),
+  /** { screen, id?, day? } để mở đúng màn */
+  data: z.record(z.string(), z.unknown()).nullable(),
+  at: iso,
+  read: z.boolean(),
+});
+export const notificationsResponse = z.object({ ...base, items: z.array(notificationItem), nextBefore: z.string().nullable() });
+export const notificationsReadRequest = z.object({ ids: z.union([z.array(z.string()).max(200), z.literal("all")]) });
+export const deviceRequest = z.object({ expoToken: z.string().min(1).max(200), platform: z.enum(["ios", "android", "web"]), appVersion: z.string().max(20).optional() });
+export const deviceDeleteRequest = z.object({ expoToken: z.string().min(1).max(200) });
+export const messageItem = z.object({ id: z.string(), from: z.enum(["PARENT", "TEACHER"]), text: z.string(), at: iso, read: z.boolean() });
+export const messagesResponse = z.object({ ...base, items: z.array(messageItem), nextBefore: z.string().nullable() });
+export const messageSendRequest = z.object({ text: z.string().min(1).max(2000) });
+export const messageSendResponse = z.object({ ...base, message: messageItem });
+export const unread = z.object({ notifications: z.number().int(), messages: z.number().int() });
 export const summaryResponse = z.object({
   ...base,
   child,
@@ -180,6 +219,11 @@ export const summaryResponse = z.object({
   homework: z.object({ notSubmittedCount: z.number().int(), overdueCount: z.number().int(), pendingCount: z.number().int(), latest: z.array(homeworkItem) }),
   attention: z.array(attentionItem),
   activity: z.array(activityItem),
+  /** Đợt 2: nhận xét mới nhất (≤ 60 ngày), thông báo chung chưa xem / ghim, học phí đang cần chú ý, số chưa đọc */
+  remark: remarkItem.nullable(),
+  announcement: announcementItem.nullable(),
+  fee: feeItem.nullable(),
+  unread,
 });
 
 export type Config = z.infer<typeof configResponse>;
@@ -195,3 +239,18 @@ export type Activity = z.infer<typeof activityResponse>;
 export type ActivityItem = z.infer<typeof activityItem>;
 export type AttentionItem = z.infer<typeof attentionItem>;
 export type Schedule = z.infer<typeof schedule>;
+export type ScheduleOverride = z.infer<typeof scheduleOverride>;
+export type LeaveItem = z.infer<typeof leaveItem>;
+export type Leaves = z.infer<typeof leavesResponse>;
+export type AttendanceHistory = z.infer<typeof attendanceHistoryResponse>;
+export type RemarkItem = z.infer<typeof remarkItem>;
+export type Remarks = z.infer<typeof remarksResponse>;
+export type FeeItem = z.infer<typeof feeItem>;
+export type Fees = z.infer<typeof feesResponse>;
+export type AnnouncementItem = z.infer<typeof announcementItem>;
+export type Announcements = z.infer<typeof announcementsResponse>;
+export type NotificationItem = z.infer<typeof notificationItem>;
+export type Notifications = z.infer<typeof notificationsResponse>;
+export type MessageItem = z.infer<typeof messageItem>;
+export type Messages = z.infer<typeof messagesResponse>;
+export type Unread = z.infer<typeof unread>;

@@ -1,7 +1,7 @@
 /** Lịch học theo tuần — logic thuần (lib/attendance/schedule.ts), PLAN mục 5 và 11.1 "Lịch học" */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { groupSchedule, nextSession, unmarkedScheduledDays, validateSchedule, type ScheduleItem } from "@/lib/attendance/schedule";
+import { groupSchedule, nextSession, sessionsOnDay, unmarkedScheduledDays, validateSchedule, type ScheduleItem, type ScheduleOverride } from "@/lib/attendance/schedule";
 
 // 2026-12-09 là Thứ 4. Lịch T2 · T4 · T6 19:00–21:00 tại lớp, CN 08:00–10:00 online
 const SCHED: ScheduleItem[] = [
@@ -89,5 +89,27 @@ describe("groupSchedule", () => {
       ],
     );
     assert.equal(g[0].daysLong, "Thứ 2, Thứ 4, Thứ 6");
+  });
+});
+
+describe("ngoại lệ lịch (đợt 2): nghỉ một ngày / học bù", () => {
+  const OV: ScheduleOverride[] = [
+    { day: "2026-12-11", kind: "CANCELLED", note: "Thầy bận" }, // Thứ 6 nghỉ
+    { day: "2026-12-12", kind: "EXTRA", startTime: "14:00", endTime: "16:00", mode: "OFFLINE" }, // Thứ 7 học bù
+    { day: "2027-01-09", kind: "EXTRA", startTime: "09:00", endTime: "11:00", mode: "OFFLINE" }, // xa hơn 14 ngày
+  ];
+  test("sessionsOnDay: ngày nghỉ → rỗng; ngày học bù → thêm buổi bù (sắp theo giờ)", () => {
+    assert.deepEqual(sessionsOnDay(SCHED, "2026-12-11", OV), []);
+    assert.deepEqual(sessionsOnDay(SCHED, "2026-12-12", OV), [{ weekday: 6, startTime: "14:00", endTime: "16:00", mode: "OFFLINE" }]);
+    assert.equal(sessionsOnDay(SCHED, "2026-12-09", OV).length, 1); // ngày thường không đổi
+  });
+  test("nextSession bỏ qua ngày nghỉ, lấy buổi bù; buổi bù xa hơn 14 ngày vẫn thấy khi lịch tuần rỗng", () => {
+    // Tối T4 09/12 sau giờ học → T6 11 nghỉ → T7 12 học bù 14:00
+    assert.deepEqual(nextSession(SCHED, vn("2026-12-09T21:30:00"), OV), { date: "2026-12-12", weekday: 6, startTime: "14:00", endTime: "16:00", mode: "OFFLINE", ongoing: false });
+    assert.equal(nextSession([], vn("2026-12-20T10:00:00"), OV)?.date, "2027-01-09");
+    assert.equal(nextSession([], vn("2026-12-20T10:00:00"), [OV[0]]), null); // chỉ có ngày nghỉ → không có buổi tới
+  });
+  test("unmarkedScheduledDays không gợi ý ngày nghỉ, có gợi ý ngày học bù", () => {
+    assert.deepEqual(unmarkedScheduledDays(SCHED, ["2026-12-02", "2026-12-04", "2026-12-07", "2026-12-09"], "2026-12", "2026-12-13", OV), ["2026-12-12"]);
   });
 });

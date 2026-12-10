@@ -46,6 +46,13 @@ export const qk = {
   grades: (childId: string) => ["child", childId, "grades"] as const,
   homework: (childId: string) => ["child", childId, "homework"] as const,
   activity: (childId: string) => ["child", childId, "activity"] as const,
+  leaves: (childId: string) => ["child", childId, "leaves"] as const,
+  remarks: (childId: string) => ["child", childId, "remarks"] as const,
+  fees: (childId: string) => ["child", childId, "fees"] as const,
+  history: (childId: string) => ["child", childId, "history"] as const,
+  notifications: ["notifications"] as const,
+  announcements: ["announcements"] as const,
+  messages: ["messages"] as const,
 };
 
 export const useMe = (enabled = true) => useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled });
@@ -74,3 +81,35 @@ export const useActivity = (childId: string | null) =>
     getNextPageParam: (last) => last.nextBefore,
     enabled: !!childId,
   });
+
+// ---- Đợt 2–3 ----
+export const useLeaves = (childId: string | null) => useQuery({ queryKey: qk.leaves(childId ?? "-"), queryFn: ({ signal }) => api.leaves(childId!, signal), enabled: !!childId, staleTime: 15_000 });
+export const useRemarks = (childId: string | null) => useQuery({ queryKey: qk.remarks(childId ?? "-"), queryFn: ({ signal }) => api.remarks(childId!, signal), enabled: !!childId });
+export const useFees = (childId: string | null) => useQuery({ queryKey: qk.fees(childId ?? "-"), queryFn: ({ signal }) => api.fees(childId!, signal), enabled: !!childId });
+export const useAttendanceHistory = (childId: string | null) => useQuery({ queryKey: qk.history(childId ?? "-"), queryFn: ({ signal }) => api.attendanceHistory(childId!, signal), enabled: !!childId });
+export const useAnnouncements = (enabled = true) => useQuery({ queryKey: qk.announcements, queryFn: ({ signal }) => api.announcements(signal), enabled, staleTime: 30_000 });
+export const useNotifications = (enabled = true) =>
+  useInfiniteQuery({
+    queryKey: qk.notifications,
+    queryFn: ({ pageParam, signal }) => api.notifications(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextBefore,
+    enabled,
+    staleTime: 15_000,
+  });
+/** Khung chat: trang mới nhất trước; khi mở màn, hỏi lại mỗi 15 giây */
+export const useMessages = (enabled = true, pollMs: number | false = false) =>
+  useInfiniteQuery({
+    queryKey: qk.messages,
+    queryFn: ({ pageParam, signal }) => api.messages(pageParam, signal),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextBefore,
+    enabled,
+    staleTime: 5_000,
+    refetchInterval: pollMs,
+    // Chỉ tải lại trang đầu khi hỏi định kỳ (trang cũ không đổi)
+    refetchOnWindowFocus: true,
+  });
+/** Số chưa đọc (chuông + tab Thầy nhắn) lấy từ /me, hỏi lại mỗi phút khi app mở */
+export const useUnread = (enabled = true) =>
+  useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled, refetchInterval: enabled ? 60_000 : false, select: (d) => d.unread ?? { notifications: 0, messages: 0 } });
