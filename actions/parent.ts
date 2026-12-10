@@ -6,7 +6,7 @@ import { demoGuard } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
 import { ParentError } from "@/lib/parent/errors";
 import { activeCodeOf, createLinkCode, createLinkCodes } from "@/lib/parent/link-code";
-import { getParentsOfStudent, unlink } from "@/lib/parent/links";
+import { getParentsOfStudent, setCanViewBilling, unlink } from "@/lib/parent/links";
 import { resetParentPassword } from "@/lib/parent/account";
 import { formatLinkCode, linkCodeUrl } from "@/lib/parent/shared";
 import { qrSvg } from "@/lib/parent/qr";
@@ -86,6 +86,17 @@ export async function unlinkParentAction(parentId: string, studentId: string): P
   const u = await me();
   if (!isTeacher(u)) return { success: false, error: "Chỉ giáo viên mới gỡ được." };
   await unlink(parentId, studentId);
+  revalidatePath("/teacher/parents");
+  return { success: true };
+}
+
+/** Đợt 4: thầy bật / tắt quyền xem học phí của một phụ huynh (vd ông bà chỉ xem việc học) */
+export async function setCanViewBillingAction(parentId: string, studentId: string, canViewBilling: boolean): Promise<Ok<object> | Fail> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const u = await me();
+  if (!isTeacher(u)) return { success: false, error: "Chỉ giáo viên mới đổi được." };
+  if (!(await setCanViewBilling(parentId, studentId, canViewBilling))) return { success: false, error: "Không tìm thấy liên kết này." };
   revalidatePath("/teacher/parents");
   return { success: true };
 }

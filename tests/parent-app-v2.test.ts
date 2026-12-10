@@ -89,19 +89,19 @@ const schedule = (classId: string, userId: string) =>
   saveSchedule({ classId, userId, items: [1, 3, 5].map((weekday) => ({ weekday, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" as const })) });
 
 describe("giờ yên lặng", () => {
-  test("21:30–06:30 VN dồn tới 06:30; ngoài giờ gửi ngay", () => {
-    assert.equal(inQuietHours(vn("2026-12-09T20:00:00")), false);
-    assert.equal(inQuietHours(vn("2026-12-09T21:30:00")), true);
-    assert.equal(inQuietHours(vn("2026-12-10T06:29:00")), true);
-    assert.equal(inQuietHours(vn("2026-12-10T06:30:00")), false);
+  test("Đợt 4: 22:00–07:00 VN dồn tới 07:15; ngoài giờ gửi ngay", () => {
+    assert.equal(inQuietHours(vn("2026-12-09T21:59:00")), false);
+    assert.equal(inQuietHours(vn("2026-12-09T22:00:00")), true);
+    assert.equal(inQuietHours(vn("2026-12-10T06:59:00")), true);
+    assert.equal(inQuietHours(vn("2026-12-10T07:00:00")), false);
     assert.equal(sendAfterFor(vn("2026-12-09T20:00:00")).toISOString(), vn("2026-12-09T20:00:00").toISOString());
-    assert.equal(sendAfterFor(vn("2026-12-09T22:00:00")).toISOString(), vn("2026-12-10T06:30:00").toISOString());
-    assert.equal(sendAfterFor(vn("2026-12-10T05:00:00")).toISOString(), vn("2026-12-10T06:30:00").toISOString());
+    assert.equal(sendAfterFor(vn("2026-12-09T22:00:00")).toISOString(), vn("2026-12-10T07:15:00").toISOString());
+    assert.equal(sendAfterFor(vn("2026-12-10T05:00:00")).toISOString(), vn("2026-12-10T07:15:00").toISOString());
   });
 });
 
 describe("thông báo + push", () => {
-  test("mỗi phụ huynh một dòng; dedupeKey chặn trùng; giờ yên lặng → sendAfter 06:30; immediate bỏ qua giờ yên lặng", async () => {
+  test("mỗi phụ huynh một dòng; dedupeKey chặn trùng; giờ yên lặng → sendAfter 07:15; immediate bỏ qua giờ yên lặng", async () => {
     const a = await family();
     const n1 = await notifyStudentParents(a.child.id, { type: "graded", title: "T", body: "B", dedupeKey: "k1", now: vn("2026-12-09T22:00:00") });
     assert.equal(n1, 1);
@@ -109,7 +109,7 @@ describe("thông báo + push", () => {
     await notifyStudentParents(a.child.id, { type: "message", title: "Ngay", body: "B", immediate: true, now: vn("2026-12-09T22:00:00") });
     const rows = await notifs(a.parent.id);
     assert.equal(rows.length, 2);
-    assert.equal(rows[0].sendAfter.toISOString(), vn("2026-12-10T06:30:00").toISOString());
+    assert.equal(rows[0].sendAfter.toISOString(), vn("2026-12-10T07:15:00").toISOString());
     assert.equal(rows[1].sendAfter.toISOString(), vn("2026-12-09T22:00:00").toISOString());
     // Học sinh không có phụ huynh → 0, không lỗi
     assert.equal(await notifyStudentParents((await fx.user()).id, { type: "graded", title: "T", body: "B" }), 0);
@@ -119,8 +119,8 @@ describe("thông báo + push", () => {
     await registerDevice(a.parent.id, "ExponentPushToken[ok-1]", "android", "1.1.0");
     await registerDevice(a.parent.id, "ExponentPushToken[dead-1]", "ios", null);
     await rejects(registerDevice(a.parent.id, "abc", "ios", null), "VALIDATION");
-    await notifyParents([a.parent.id], a.child.id, { type: "graded", title: "Đến hạn", body: "B", now: vn("2026-12-09T20:00:00") });
-    await notifyParents([a.parent.id], a.child.id, { type: "graded", title: "Chưa đến", body: "B", now: vn("2026-12-09T22:00:00") });
+    await notifyParents([a.parent.id], a.child.id, { type: "announcement", title: "Đến hạn", body: "B", now: vn("2026-12-09T20:00:00") });
+    await notifyParents([a.parent.id], a.child.id, { type: "announcement", title: "Chưa đến", body: "B", now: vn("2026-12-09T22:00:00") });
     sent = [];
     const r = await sweepPush(vn("2026-12-09T20:30:00"));
     assert.ok(r.notifications >= 1); // thông báo của test khác (không có máy) cũng được quét
@@ -135,18 +135,18 @@ describe("thông báo + push", () => {
     assert.ok(rows[0].sentAt && !rows[1].sentAt);
     // Sáng hôm sau mục thứ hai được gửi
     sent = [];
-    await sweepPush(vn("2026-12-10T06:31:00"));
+    await sweepPush(vn("2026-12-10T07:16:00"));
     assert.deepEqual(sent.flat().map((m) => m.title), ["Chưa đến"]);
     // Gửi lỗi mạng → không đánh dấu, ghi pushError, lần sau thử lại
-    await notifyParents([a.parent.id], null, { type: "graded", title: "Lỗi", body: "B", now: vn("2026-12-10T07:00:00") });
+    await notifyParents([a.parent.id], null, { type: "schedule", title: "Lỗi", body: "B", now: vn("2026-12-10T07:20:00") });
     configurePush({ transport: async () => { throw new Error("ECONNRESET"); } });
-    await sweepPush(vn("2026-12-10T07:01:00"));
+    await sweepPush(vn("2026-12-10T07:21:00"));
     const failed = (await notifs(a.parent.id)).at(-1)!;
     assert.equal(failed.sentAt, null);
     assert.match(failed.pushError ?? "", /ECONNRESET/);
     sent = [];
     configurePush({ transport: async (msgs) => (sent.push(msgs), msgs.map(() => ({ status: "ok" as const }))) });
-    await sweepPush(vn("2026-12-10T07:02:00"));
+    await sweepPush(vn("2026-12-10T07:22:00"));
     assert.deepEqual(sent.flat().map((m) => m.title), ["Lỗi"]);
   });
   test("trung tâm thông báo: phân trang, đánh dấu đã đọc theo id / tất cả, đếm chưa đọc", async () => {
@@ -200,7 +200,12 @@ describe("điểm móc nghiệp vụ", () => {
     await save([{ studentId: a.child.id, status: "ABSENT_UNEXCUSED" }, { studentId: b.child.id, status: "PRESENT" }]);
     ra = await notifs(a.parent.id);
     assert.equal(ra.length, 2);
-    assert.match(ra[1].title, /nghỉ không phép/);
+    // hai bản ghi có thể cùng mili-giây → tìm theo nội dung thay vì thứ tự
+    const late = ra.find((r) => /đi muộn/.test(r.title))!;
+    const absent = ra.find((r) => /chưa đến lớp/.test(r.title))!; // Đợt 4: lời hỏi ấm, 3 nút trong app
+    assert.ok(late && absent, JSON.stringify(ra.map((r) => r.title)));
+    assert.equal(absent.silent, false);
+    assert.equal(late.silent, true); // đi muộn chỉ ghi trong app
   });
   test("bài web: báo điểm khi không còn tự luận chờ chấm; chấm lại đổi điểm → báo lại; chưa nộp → im", async () => {
     const cls = await fx.cls();

@@ -17,3 +17,10 @@ export const ANNOUNCEMENT_TITLE_MAX = 120;
 export const ANNOUNCEMENT_BODY_MAX = 2000;
 export const FEE_NOTE_MAX = 200;
 export const MESSAGE_MAX = 2000;
+
+/** Đợt 4 — đón con: số phút về muộn cho phép, trần giờ tan (22:00), ghi chú */
+export const PICKUP_MINUTES = [10, 15] as const;
+export const PICKUP_CAP_MIN = 22 * 60;
+export const PICKUP_NOTE_MAX = 120;
+/** Đợt 4 — vắng không phép: lý do phụ huynh chọn nhanh */
+export const EXPLAIN_REASONS = ["Con ốm", "Việc gia đình"] as const;

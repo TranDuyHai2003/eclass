@@ -127,11 +127,15 @@ export default function Account() {
       </Card>
 
       <Card>
-        <Row onPress={() => router.push("/fees")} testID="open-fees">
-          <T bold>Học phí</T>
-          <T v="small">Các khoản theo tháng, hạn đóng, đã đóng hay chưa</T>
-        </Row>
-        <Divider />
+        {auth.child?.canViewBilling === false ? null : (
+          <>
+            <Row onPress={() => router.push("/fees")} testID="open-fees">
+              <T bold>Học phí</T>
+              <T v="small">Các khoản theo tháng, hạn đóng, đã đóng hay chưa</T>
+            </Row>
+            <Divider />
+          </>
+        )}
         <Row onPress={() => router.push("/announcements")} testID="open-announcements-account">
           <T bold>Thông báo chung của thầy</T>
         </Row>

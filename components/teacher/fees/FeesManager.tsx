@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Loader2, Trash2, Undo2, Wallet } from "lucide-react";
+import { BellRing, Check, Loader2, Trash2, Undo2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { deleteFeeAction, markFeePaidAction, setFeesAction } from "@/actions/parent-app";
 import type { ClassFeeRow, FeeStatus } from "@/lib/parent-app/fees";
@@ -48,6 +48,7 @@ export function FeesManager(p: Props) {
   const withFee = p.rows.filter((r) => r.fee);
   const paidCount = withFee.filter((r) => r.fee!.status === "paid").length;
   const remaining = withFee.reduce((s, r) => s + Math.max(0, r.fee!.amount - r.fee!.paidAmount), 0);
+  const claimedCount = withFee.filter((r) => r.fee!.status !== "paid" && r.fee!.claimedAt).length;
   const amountNum = Number(amount);
   const amountOk = amount.trim() !== "" && Number.isInteger(amountNum) && amountNum > 0;
   const allSelected = p.rows.length > 0 && p.rows.every((r) => selected.has(r.studentId));
@@ -196,6 +197,7 @@ export function FeesManager(p: Props) {
               </h2>
               <p className="text-sm font-bold text-slate-600" data-testid="fees-summary">
                 {paidCount}/{withFee.length} đã đóng · còn thiếu {fmtVnd(remaining)}
+                {claimedCount > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">{claimedCount} phụ huynh báo đã chuyển</span>}
               </p>
             </div>
             {p.rows.length === 0 ? (
@@ -216,6 +218,11 @@ export function FeesManager(p: Props) {
                         <div className="min-w-0">
                           <div className="font-extrabold text-slate-800 truncate">{row.name}</div>
                           {f?.note && <div className="text-[11px] font-semibold text-slate-500 truncate">{f.note}</div>}
+                          {f && f.status !== "paid" && f.claimedAt && (
+                            <div className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-1" data-testid="fee-claimed">
+                              <BellRing className="w-3 h-3" /> Phụ huynh báo đã chuyển lúc {formatVnDateTime(f.claimedAt)} — kiểm tra tài khoản rồi bấm Đã đóng
+                            </div>
+                          )}
                         </div>
                         <div className="col-start-3 md:col-start-4 text-sm font-extrabold text-slate-800">{f ? fmtVnd(f.amount) : <span className="text-slate-400 font-semibold">Chưa đặt</span>}</div>
                         <div className="col-start-3 md:col-start-5 text-sm font-semibold text-slate-600">{f ? (f.dueDay ? `Hạn ${formatDMY(f.dueDay)}` : "Không hạn") : "—"}</div>

@@ -3,6 +3,7 @@ import { isValidDay, isValidMonth, vnDay } from "@/shared/vn-date";
 import { AttendanceManager } from "@/components/teacher/attendance/AttendanceManager";
 import { listLeavesForTeacher } from "@/lib/parent-app/leaves";
 import { listOverridesForTeacher } from "@/lib/parent-app/overrides";
+import { pickupReplies, pickupToday } from "@/lib/parent-app/pickup";
 
 /**
  * Điểm danh & lịch học của lớp (09/12/2026, docs/ai-reviews/parent-app/PLAN.md mục 8.4).
@@ -20,7 +21,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     ? await Promise.all([getRoster(classId, day), getClassMonth(classId, month), getSchedule(classId), getDaySaved(classId, today), listOverridesForTeacher(classId)])
     : [null, [], [], null, []];
   const leaves = await listLeavesForTeacher();
+  const notice = await pickupToday(classId);
+  const pickup = { notice, replies: notice ? await pickupReplies(notice.id) : [] };
   return (
-    <AttendanceManager classes={classes} classId={classId} day={day} month={month} today={today} tab={tab} roster={roster} monthDays={monthDays} schedule={schedule} todaySaved={todaySaved} overrides={overrides} leaves={leaves} />
+    <AttendanceManager classes={classes} classId={classId} day={day} month={month} today={today} tab={tab} roster={roster} monthDays={monthDays} schedule={schedule} todaySaved={todaySaved} overrides={overrides} leaves={leaves} pickup={pickup} />
   );
 }

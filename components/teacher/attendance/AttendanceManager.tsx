@@ -13,6 +13,8 @@ import { AttendanceRoster } from "./AttendanceRoster";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { OverridesEditor } from "./OverridesEditor";
 import { LeavesPanel } from "./LeavesPanel";
+import { PickupPanel } from "./PickupPanel";
+import type { PickupReplyRow, PickupView } from "@/lib/parent-app/pickup";
 
 export interface AttendanceManagerProps {
   classes: AttendanceClass[];
@@ -29,6 +31,8 @@ export interface AttendanceManagerProps {
   /** Đợt 2: nghỉ / học bù của lớp (7 ngày trước → 90 ngày sau) và đơn xin nghỉ (mọi lớp) */
   overrides: OverrideRow[];
   leaves: PendingLeave[];
+  /** Đợt 4: báo về muộn hôm nay của lớp (nếu có) + phụ huynh đã trả lời */
+  pickup: { notice: PickupView | null; replies: PickupReplyRow[] };
 }
 
 /**
@@ -163,6 +167,9 @@ export function AttendanceManager(p: AttendanceManagerProps) {
             </div>
           )}
 
+          {p.day === p.today && (
+            <PickupPanel classId={cls.id} className={cls.name} session={todayOffline[0] ?? null} notice={p.pickup.notice} replies={p.pickup.replies} onChanged={() => router.refresh()} />
+          )}
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
             <AttendanceRoster
               key={`${cls.id}-${p.day}-${p.roster.session?.updatedAt ?? "new"}`}

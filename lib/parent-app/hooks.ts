@@ -1,11 +1,15 @@
 /**
- * Điểm móc từ nghiệp vụ web sang thông báo phụ huynh (PLAN-dot2-3 mục 3.1). Mọi hàm nuốt lỗi:
+ * Điểm móc từ nghiệp vụ web sang thông báo phụ huynh (PLAN-dot2-3 mục 3.1, Đợt 4 "Luật 2–3"). Mọi hàm nuốt lỗi:
  * không bao giờ làm hỏng thao tác chính (điểm danh, chấm bài) chỉ vì push lỗi.
+ *
+ * Đợt 4: chỉ VẮNG KHÔNG PHÉP đẩy ngay (lời hỏi ấm, có 3 nút trong app); đi muộn / nghỉ có phép / có điểm / chấm BTVN
+ * chỉ ghi trong app (gom vào bản tin tuần).
  */
 import type { AttendanceStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { STATUS_LABEL_PARENT } from "@/lib/attendance/shared";
 import { formatWeekdayDM } from "@/shared/vn-date";
+import { cap, pronouns } from "@/shared/pronouns";
 import { fmtScore } from "@/lib/parent-api/summary";
 import { notifyStudentParents } from "./notify";
 
@@ -28,12 +32,29 @@ export function notifyAttendanceChanges(sessionId: string, day: string, changed:
     const names = new Map(students.map((s) => [s.id, s.name]));
     for (const r of rows) {
       const first = firstName(names.get(r.studentId));
+      if (r.status === "ABSENT_UNEXCUSED") {
+        // Luật 3: hỏi ấm, không trách; app hiện 3 nút (Con ốm / Nhà có việc / Nhắn thầy) → tự ghi Nghỉ có phép
+        await notifyStudentParents(r.studentId, {
+          type: "attendance",
+          title: `${first} chưa đến lớp ${formatWeekdayDM(day)}`,
+          body: (p) => {
+            const w = pronouns(p.relation);
+            return `${cap(w.you)} ơi, hôm nay thầy chưa thấy ${first} ở lớp. Nếu ${first} ốm hay nhà có việc, ${w.you} bấm chọn bên dưới để thầy ghi nghỉ có phép nhé.${r.note ? ` Thầy ghi: ${r.note}` : ""}`;
+          },
+          data: { screen: "absence", day },
+          dedupeKey: `attendance:${sessionId}:${r.studentId}:${r.status}`,
+          push: "immediate",
+          now,
+        });
+        continue;
+      }
       await notifyStudentParents(r.studentId, {
         type: "attendance",
         title: `${first} ${STATUS_LABEL_PARENT[r.status].toLowerCase()} · ${formatWeekdayDM(day)}`,
-        body: r.note ? `Thầy ghi: ${r.note}` : r.status === "LATE" ? "Thầy đã điểm danh buổi hôm nay." : "Nếu có lý do, hãy nhắn cho thầy trong app.",
+        body: r.note ? `Thầy ghi: ${r.note}` : r.status === "LATE" ? "Thầy đã điểm danh buổi hôm nay." : "Thầy đã ghi nhận buổi nghỉ có phép.",
         data: { screen: "attendance", day },
         dedupeKey: `attendance:${sessionId}:${r.studentId}:${r.status}`,
+        push: "silent",
         now,
       });
     }
@@ -42,7 +63,7 @@ export function notifyAttendanceChanges(sessionId: string, day: string, changed:
 
 /**
  * Bài trên web có điểm: gọi sau khi nộp (đề không có tự luận) và sau mỗi lần thầy chấm tự luận
- * (báo khi mọi câu tự luận đã chấm). Chấm lại đổi điểm → báo lại với điểm mới.
+ * (báo khi mọi câu tự luận đã chấm). Chấm lại đổi điểm → báo lại với điểm mới. Chỉ ghi trong app (Đợt 4).
  */
 export function notifyTestGraded(attemptId: string, now = new Date()) {
   return safely("graded", async () => {
@@ -71,7 +92,7 @@ export function notifyTestGraded(attemptId: string, now = new Date()) {
   });
 }
 
-/** Thầy chấm bài tập về nhà (ảnh) */
+/** Thầy chấm bài tập về nhà (ảnh) — chỉ ghi trong app (Đợt 4) */
 export function notifyHomeworkGraded(p: { userId: string; lessonId: string; status: "SATISFACTORY" | "UNSATISFACTORY"; feedback?: string | null }, now = new Date()) {
   return safely("homework", async () => {
     const [student, lesson] = await Promise.all([

@@ -128,7 +128,10 @@ try {
   // ---- Điểm danh: tab Xin nghỉ
   await step("Điểm danh: tab Xin nghỉ có số đơn chờ; đơn hiện tên con, lý do, ghi chú; Đồng ý kèm lời nhắn → DB APPROVED + phụ huynh được báo", async () => {
     await b.goto(`/teacher/attendance?class=${d.cls.id}&tab=leaves`, /Đơn xin nghỉ từ app phụ huynh/);
-    expect((await b.ev(`return document.querySelector('[data-testid=leaves-badge]')?.innerText.trim()`)) === "1", "thiếu số đơn chờ trên tab");
+    // Số trên tab = mọi đơn chờ của mọi lớp (DB local có thể còn đơn mẫu / đơn của bộ test khác)
+    const pendingAll = await prisma.leaveRequest.count({ where: { status: "PENDING" } });
+    const badge = await b.ev(`return document.querySelector('[data-testid=leaves-badge]')?.innerText.trim()`);
+    expect(badge === String(pendingAll) && pendingAll >= 1, `số đơn chờ trên tab: ${badge} (DB ${pendingAll})`);
     const row = await b.ev(`return document.querySelector('[data-leave="${d.leave.id}"]')?.innerText || ''`);
     expect(row.includes(d.student.name) && /Con ốm/.test(row) && /Sốt nhẹ/.test(row) && /Chờ duyệt/i.test(row), `đơn: ${row}`);
     await b.fill(`[data-leave="${d.leave.id}"] input`, "Con khỏi thì đi học lại nhé");
@@ -139,7 +142,15 @@ try {
     expect(l.status === "APPROVED" && l.teacherNote === "Con khỏi thì đi học lại nhé" && l.decidedById === d.teacher.id, `DB: ${JSON.stringify(l)}`);
     const n = await notifs(d.parent.id, "leave");
     expect(n.length === 1 && /đồng ý/i.test(n[0].title) && n[0].body.includes("Con khỏi thì đi học lại nhé"), `thông báo: ${JSON.stringify(n)}`);
-    expect(await b.waitText(/Không có đơn nào đang chờ/), "danh sách chờ chưa trống");
+    if (pendingAll === 1) expect(await b.waitText(/Không có đơn nào đang chờ/), "danh sách chờ chưa trống");
+    else {
+      let gone = false;
+      for (let i = 0; i < 40 && !gone; i++) {
+        gone = await b.ev(`const e = document.querySelector('[data-leave="${d.leave.id}"]'); return !e || !/Chờ duyệt/i.test(e.innerText)`);
+        if (!gone) await sleep(250);
+      }
+      expect(gone, "đơn vừa duyệt vẫn ở trạng thái chờ");
+    }
     expect(/Đã đồng ý/i.test(await b.text()), "đơn đã duyệt không hiện ở mục vừa xử lý");
   });
 
@@ -287,6 +298,70 @@ try {
     expect(n.length === 1 && n[0].body.includes("Được em nhé"), `thông báo: ${JSON.stringify(n)}`);
     await b.screenshot(path.join(SHOTS, "07-messages.png"), { fullPage: true });
     await checkPage(b, "Tin nhắn", "07b-messages-mobile.png");
+  });
+
+  // ---- Đợt 4: Về muộn (đón con), công tắc xem học phí, nhãn "PH báo đã chuyển"
+  await step("Đợt 4 · Điểm danh hôm nay: nút Về muộn +15 → DB PickupNotice + phụ huynh được báo ngay (kèm giờ tan mới); phụ huynh trả lời → thầy thấy; Huỷ → báo tan đúng giờ", async () => {
+    // Buổi tại lớp đang diễn ra ngay lúc chạy test (lịch tạm, xoá cuối bước); trần 22:00 → sau 21:15 chỉ kiểm tra có bảng
+    const nowMin = Math.floor(((Date.now() + 7 * 3600_000) % 86_400_000) / 60_000);
+    const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    const canClick = nowMin >= 30 && nowMin + 30 + 15 <= 22 * 60;
+    const tmp = canClick ? await prisma.classSchedule.create({ data: { classId: d.cls.id, weekday: weekdayOf(today), startTime: hhmm(nowMin - 30), endTime: hhmm(nowMin + 30), mode: "OFFLINE" } }) : null;
+    try {
+      await b.goto(`/teacher/attendance?class=${d.cls.id}&day=${today}`, /Điểm danh/);
+      await autoConfirm();
+      expect(await b.ev(`return !!document.querySelector('[data-testid=pickup-panel]')`), "thiếu bảng Về muộn ở ngày hôm nay");
+      expect(await b.ev(`return !!document.querySelector('[data-testid=pickup-15]')`), "thiếu nút +15");
+      if (!canClick) return;
+      await b.ev(`document.querySelector('[data-testid=pickup-15]').click(); return true`);
+      await sleep(2500);
+      const n = await prisma.pickupNotice.findFirst({ where: { classId: d.cls.id, day: today } });
+      expect(n && n.minutes === 15 && n.endTime === hhmm(nowMin + 45), `DB: ${JSON.stringify(n)}`);
+      const pn = await notifs(d.parent.id, "pickup");
+      expect(pn.length === 1 && pn[0].title.includes("về muộn 15 phút") && pn[0].title.includes(hhmm(nowMin + 45)) && !pn[0].silent, `thông báo: ${JSON.stringify(pn)}`);
+      await prisma.pickupReply.create({ data: { noticeId: n.id, parentId: d.parent.id, studentId: d.student.id, reply: "WAITING" } });
+      await b.goto(`/teacher/attendance?class=${d.cls.id}&day=${today}`, /Điểm danh/);
+      await sleep(800);
+      const replies = await b.ev(`return document.querySelector('[data-testid=pickup-replies]')?.innerText || ''`);
+      expect(replies.includes(d.parent.name) || replies.includes("đợi"), `bảng trả lời: ${replies}`);
+      await b.screenshot(path.join(SHOTS, "08-pickup.png"), { fullPage: true });
+      await autoConfirm();
+      await b.click(/Huỷ/, "[data-testid=pickup-panel] button");
+      await sleep(2500);
+      expect((await prisma.pickupNotice.count({ where: { classId: d.cls.id, day: today } })) === 0, "chưa xoá PickupNotice");
+      const pn2 = await notifs(d.parent.id, "pickup");
+      expect(pn2.length === 2 && /đúng giờ/.test(pn2[1].title + pn2[1].body), `thông báo huỷ: ${JSON.stringify(pn2.map((x) => x.title))}`);
+    } finally {
+      if (tmp) await prisma.classSchedule.delete({ where: { id: tmp.id } }).catch(() => {});
+    }
+  });
+
+  await step("Đợt 4 · Phụ huynh: công tắc Học phí đang bật → bấm → tắt (DB canViewBilling=false) → bấm lại → bật", async () => {
+    await b.goto(`/teacher/parents?class=${d.cls.id}`, /Phụ huynh/i);
+    await autoConfirm();
+    const sel = `[data-parent="${d.parent.id}"] [data-testid=billing-toggle]`;
+    expect((await b.ev(`return document.querySelector('${sel}')?.getAttribute('data-on')`)) === "1", "mặc định phải đang xem được học phí");
+    await b.ev(`document.querySelector('${sel}').click(); return true`);
+    await sleep(2000);
+    let link = await prisma.parentLink.findUniqueOrThrow({ where: { parentId_studentId: { parentId: d.parent.id, studentId: d.student.id } } });
+    expect(link.canViewBilling === false, `DB sau tắt: ${link.canViewBilling}`);
+    expect((await b.ev(`return document.querySelector('${sel}')?.getAttribute('data-on')`)) === "0", "nút chưa đổi sang tắt");
+    await b.ev(`document.querySelector('${sel}').click(); return true`);
+    await sleep(2000);
+    link = await prisma.parentLink.findUniqueOrThrow({ where: { parentId_studentId: { parentId: d.parent.id, studentId: d.student.id } } });
+    expect(link.canViewBilling === true, `DB sau bật lại: ${link.canViewBilling}`);
+    await checkPage(b, "Phụ huynh (công tắc học phí)", "09-billing-toggle-mobile.png");
+  });
+
+  await step("Đợt 4 · Học phí: phụ huynh đã bấm 'Tôi vừa chuyển khoản' → thầy thấy nhãn kèm giờ ở dòng học sinh + số đếm ở tổng kết", async () => {
+    const month = addDays(today, 40).slice(0, 7);
+    await prisma.tuitionFee.create({ data: { studentId: d.student.id, month, amount: 1200000, dueDay: addDays(today, 40), claimedAt: new Date(), createdById: d.teacher.id } });
+    await b.goto(`/teacher/fees?class=${d.cls.id}&month=${month}`, /Học phí/);
+    await sleep(500);
+    const badge = await b.ev(`return document.querySelector('[data-testid=fees-rows] [data-student="${d.student.id}"] [data-testid=fee-claimed]')?.innerText || ''`);
+    expect(/báo đã chuyển/.test(badge), `thiếu nhãn PH báo đã chuyển: ${badge}`);
+    expect(/báo đã chuyển/.test(await b.ev(`return document.querySelector('[data-testid=fees-summary]')?.innerText || ''`)), "tổng kết thiếu số phụ huynh đã báo");
+    await checkPage(b, "Học phí (đã báo chuyển)", "10-fee-claimed-mobile.png");
   });
 
   await step("Menu: có 3 đường dẫn Thông báo chung / Học phí / Tin nhắn", async () => {

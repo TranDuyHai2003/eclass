@@ -22,7 +22,7 @@ export async function readParentAppConfig(): Promise<ParentAppConfig> {
   try {
     const row = await prisma.gameConfig.findUnique({ where: { key: PARENT_APP_CONFIG_KEY } });
     const parsed = parentAppConfigSchema.safeParse(row?.value);
-    const value = parsed.success ? parsed.data : DEFAULT_PARENT_APP_CONFIG;
+    const value = parsed.success ? parsed.data : parentAppConfigSchema.safeParse({ ...DEFAULT_PARENT_APP_CONFIG, ...((row?.value as object) ?? {}) }).data ?? DEFAULT_PARENT_APP_CONFIG;
     cache = { at: Date.now(), value };
     return value;
   } catch (err) {

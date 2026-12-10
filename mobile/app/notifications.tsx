@@ -21,6 +21,8 @@ const ICON: Record<string, { icon: IconName; color: string }> = {
   leave: { icon: "calendarOff", color: colors.primary },
   schedule: { icon: "calendar", color: colors.amber },
   fee: { icon: "wallet", color: colors.amber },
+  pickup: { icon: "clock", color: colors.amber },
+  digest: { icon: "star", color: colors.primary },
   message: { icon: "chat", color: colors.primary },
   due_soon: { icon: "hourglass", color: colors.amber },
 };
@@ -73,7 +75,7 @@ export default function Notifications() {
                     <Icon name={u.icon} size={24} color={u.color} />
                     <View style={{ flex: 1 }}>
                       <T bold={!it.read}>{it.title}</T>
-                      <T v="small" numberOfLines={3}>
+                      <T v="small" numberOfLines={it.type === "digest" ? undefined : 3}>
                         {it.body}
                       </T>
                       <T v="tiny">

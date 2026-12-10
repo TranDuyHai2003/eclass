@@ -6,6 +6,8 @@ import { ChildHeader } from "@/components/ChildHeader";
 import { AttentionList } from "@/components/AttentionList";
 import { ErrorState, LoadingCards, StaleBanner, useChildNotFound } from "@/components/DataState";
 import { WorkRow } from "@/components/WorkRow";
+import { PickupCard } from "@/components/PickupCard";
+import { summaryLines, type SummaryLine } from "@/lib/summary-lines";
 import { useSummary } from "@/api/queries";
 import { useAuth } from "@/state/auth";
 import { useFontScale } from "@/state/prefs";
@@ -16,6 +18,7 @@ import { attendedText } from "@/lib/calendar";
 import { formatDMY, formatMonth } from "@/shared/vn-date";
 import { FEE_UI, fmtVnd } from "../fees";
 
+const LINE_FG: Record<SummaryLine["tone"], string> = { green: colors.greenDark, amber: colors.amber, red: colors.red, muted: colors.muted };
 const TONE_BG: Record<TodayTone, { bg: string; fg: string }> = {
   green: { bg: colors.greenSoft, fg: colors.greenDark },
   amber: { bg: colors.amberSoft, fg: colors.amber },
@@ -63,7 +66,29 @@ export default function Home() {
                 Thầy nhắn: {today.notice}
               </T>
             ) : null}
+            {today.status === "ABSENT_UNEXCUSED" ? (
+              <Button title="Báo lý do nghỉ cho thầy" kind="secondary" icon="chat" onPress={() => router.push(`/absence?day=${s.today}` as never)} testID="home-explain" />
+            ) : null}
           </View>
+
+          {s.pickup && s.pickup.day === s.today ? <PickupCard p={s.pickup} today={s.today} /> : null}
+
+          <Card testID="home-lines">
+            {summaryLines(s).map((l, i) => (
+              <View key={l.key}>
+                {i > 0 ? <Divider /> : null}
+                <Row onPress={() => router.push(l.href as never)} testID={`home-line-${l.key}`}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <T v="label">{l.label.toUpperCase()}</T>
+                    <T bold color={LINE_FG[l.tone]}>
+                      {l.value}
+                    </T>
+                  </View>
+                  <Icon name="chevronRight" size={22} color={colors.faint} />
+                </Row>
+              </View>
+            ))}
+          </Card>
 
           <Card>
             <SectionTitle title="Cần chú ý" />
@@ -151,7 +176,7 @@ export default function Home() {
             )}
           </Card>
 
-          {s.fee ? (
+          {s.fee && s.child.canViewBilling !== false ? (
             <Card testID="home-fee">
               <SectionTitle title={`Học phí ${formatMonth(s.fee.month).toLowerCase()}`} action="Chi tiết" onAction={() => router.push("/fees")} />
               <Row onPress={() => router.push("/fees")}>
@@ -161,7 +186,7 @@ export default function Home() {
                     <T bold>
                       {fmtVnd(s.fee.amount)} · {FEE_UI[s.fee.status].label}
                     </T>
-                    {s.fee.status !== "paid" && s.fee.dueDay ? <T v="small">Hạn đóng {formatDMY(s.fee.dueDay)} · đóng trực tiếp cho thầy</T> : null}
+                    {s.fee.status !== "paid" && s.fee.dueDay ? <T v="small">Hạn đóng {formatDMY(s.fee.dueDay)} · bấm để xem cách chuyển khoản</T> : null}
                   </View>
                 </View>
               </Row>

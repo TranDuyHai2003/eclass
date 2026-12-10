@@ -4,8 +4,8 @@ import { compareVietnameseName } from "@/lib/utils";
 import { ParentError } from "./errors";
 import { consumeLinkCode } from "./link-code";
 import { MAX_CHILDREN_PER_PARENT, MAX_PARENTS_PER_CHILD, isRelation, maskPhone, type Relation } from "./shared";
-
-import type { Tx } from "@/lib/points/engine";
+import { awardOnce, lockWallet, runPointsSafely, type Tx } from "@/lib/points/engine";
+import { POINTS } from "@/lib/points/config";
 
 export interface LinkedChild {
   id: string;
@@ -14,6 +14,10 @@ export interface LinkedChild {
   studentType: "ONLINE" | "OFFLINE";
   image: string | null;
   relation: string;
+  /** Đợt 4: thầy tắt → không thấy học phí */
+  canViewBilling: boolean;
+  /** Liên kết đầu tiên của học sinh này (để cộng xu một lần, sau giao dịch) */
+  firstLink?: boolean;
 }
 
 /**
@@ -41,15 +45,35 @@ export async function createLink(tx: Tx, parentId: string, studentId: string, re
     if ((e as { code?: string }).code === "P2002") throw new ParentError("ALREADY_LINKED", `Bạn đã theo dõi ${student.name || "bạn này"} rồi.`);
     throw e;
   }
-  return { id: student.id, name: student.name || "Học sinh", className: student.studyClass?.name ?? null, studentType: student.studentType, image: student.image, relation };
+  return { id: student.id, name: student.name || "Học sinh", className: student.studyClass?.name ?? null, studentType: student.studentType, image: student.image, relation, canViewBilling: true, firstLink: student._count.parentLinks === 0 };
+}
+
+/**
+ * Đợt 4: lần đầu học sinh có phụ huynh dùng app → +xu một lần (khoá theo học sinh). Gọi SAU giao dịch tạo liên kết
+ * (runPointsSafely nuốt lỗi, không bao giờ làm hỏng việc liên kết).
+ */
+export async function awardFirstLink(child: Pick<LinkedChild, "id" | "firstLink">) {
+  if (!child.firstLink || POINTS.parentLink <= 0) return;
+  await runPointsSafely("parent-link", async (tx) => {
+    await lockWallet(tx, child.id); // tạo ví nếu chưa có + khoá dòng
+    await awardOnce(tx, { userId: child.id, amount: POINTS.parentLink, source: "PARENT_LINK", key: `parent-link:${child.id}`, reason: "Bố mẹ cài app phụ huynh" });
+  });
+}
+
+/** Thầy bật / tắt quyền xem học phí của một phụ huynh với một con */
+export async function setCanViewBilling(parentId: string, studentId: string, canViewBilling: boolean): Promise<boolean> {
+  const r = await prisma.parentLink.updateMany({ where: { parentId, studentId }, data: { canViewBilling } });
+  return r.count > 0;
 }
 
 /** Nhập mã → liên kết, một giao dịch (mã hỏng giữa chừng thì không có liên kết; hai người cùng mã thì một người được) */
 export async function linkByCode(parentId: string, code: string, relation: Relation, now: Date = new Date()): Promise<LinkedChild> {
-  return prisma.$transaction(async (tx) => {
+  const child = await prisma.$transaction(async (tx) => {
     const studentId = await consumeLinkCode(tx, code, now);
     return createLink(tx, parentId, studentId, relation);
   });
+  await awardFirstLink(child);
+  return child;
 }
 
 /** Gỡ liên kết (thầy, học sinh hoặc chính phụ huynh). Không có → false. */
@@ -64,15 +88,16 @@ export interface ParentOfStudent {
   relation: string;
   phoneMasked: string;
   createdAt: Date;
+  canViewBilling: boolean;
 }
 
 export async function getParentsOfStudent(studentId: string): Promise<ParentOfStudent[]> {
   const rows = await prisma.parentLink.findMany({
     where: { studentId },
     orderBy: { createdAt: "asc" },
-    select: { relation: true, createdAt: true, parent: { select: { id: true, name: true, phone: true } } },
+    select: { relation: true, createdAt: true, canViewBilling: true, parent: { select: { id: true, name: true, phone: true } } },
   });
-  return rows.map((r) => ({ parentId: r.parent.id, name: r.parent.name, relation: r.relation, phoneMasked: maskPhone(r.parent.phone), createdAt: r.createdAt }));
+  return rows.map((r) => ({ parentId: r.parent.id, name: r.parent.name, relation: r.relation, phoneMasked: maskPhone(r.parent.phone), createdAt: r.createdAt, canViewBilling: r.canViewBilling }));
 }
 
 export interface StudentWithParents {
@@ -95,7 +120,7 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
       name: true,
       studentType: true,
       isApproved: true,
-      parentLinks: { orderBy: { createdAt: "asc" }, select: { relation: true, createdAt: true, parent: { select: { id: true, name: true, phone: true } } } },
+      parentLinks: { orderBy: { createdAt: "asc" }, select: { relation: true, createdAt: true, canViewBilling: true, parent: { select: { id: true, name: true, phone: true } } } },
       parentLinkCodes: { where: { usedAt: null, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 1, select: { expiresAt: true } },
     },
   });
@@ -105,7 +130,7 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
     name: s.name || "Học sinh",
     studentType: s.studentType,
     linkable: s.isApproved,
-    parents: s.parentLinks.map((r) => ({ parentId: r.parent.id, name: r.parent.name, relation: r.relation, phoneMasked: maskPhone(r.parent.phone), createdAt: r.createdAt })),
+    parents: s.parentLinks.map((r) => ({ parentId: r.parent.id, name: r.parent.name, relation: r.relation, phoneMasked: maskPhone(r.parent.phone), createdAt: r.createdAt, canViewBilling: r.canViewBilling })),
     activeCodeUntil: s.parentLinkCodes[0]?.expiresAt.toISOString() ?? null,
   }));
 }
@@ -115,7 +140,7 @@ export async function getChildren(parentId: string): Promise<LinkedChild[]> {
   const rows = await prisma.parentLink.findMany({
     where: { parentId },
     orderBy: { createdAt: "asc" },
-    select: { relation: true, student: { select: { id: true, name: true, image: true, studentType: true, studyClass: { select: { name: true } } } } },
+    select: { relation: true, canViewBilling: true, student: { select: { id: true, name: true, image: true, studentType: true, studyClass: { select: { name: true } } } } },
   });
-  return rows.map((r) => ({ id: r.student.id, name: r.student.name || "Học sinh", className: r.student.studyClass?.name ?? null, studentType: r.student.studentType, image: r.student.image, relation: r.relation }));
+  return rows.map((r) => ({ id: r.student.id, name: r.student.name || "Học sinh", className: r.student.studyClass?.name ?? null, studentType: r.student.studentType, image: r.student.image, relation: r.relation, canViewBilling: r.canViewBilling }));
 }

@@ -4,12 +4,12 @@ import { prisma } from "@/lib/prisma";
 import { ParentError } from "@/lib/parent/errors";
 import { getSchedule } from "@/lib/attendance/queries";
 import { sessionsOnDay } from "@/lib/attendance/schedule";
-import { addDays, formatWeekdayDM, isValidDay, minutesOf, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
+import { addDays, diffDays, formatWeekdayDM, isValidDay, minutesOf, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
 import { listOverrides } from "./overrides";
 import { notifyParents, notifyTeachers } from "./notify";
 
-import { LEAVE_DAYS_AHEAD, LEAVE_NOTE_MAX, LEAVE_REASONS } from "./shared";
-export { LEAVE_DAYS_AHEAD, LEAVE_NOTE_MAX, LEAVE_REASONS, type LeaveReason } from "./shared";
+import { EXPLAIN_REASONS, LEAVE_DAYS_AHEAD, LEAVE_NOTE_MAX, LEAVE_REASONS } from "./shared";
+export { EXPLAIN_REASONS, LEAVE_DAYS_AHEAD, LEAVE_NOTE_MAX, LEAVE_REASONS, type LeaveReason } from "./shared";
 
 export interface LeaveView {
   id: string;
@@ -126,6 +126,8 @@ export async function decideLeave(id: string, status: "APPROVED" | "REJECTED", t
   const row = await prisma.leaveRequest.findUnique({ where: { id }, select: { id: true, status: true, day: true, parentId: true, studentId: true, student: { select: { name: true } } } });
   if (!row || row.status !== "PENDING") throw new LeaveError("Đơn này không còn chờ duyệt.");
   await prisma.leaveRequest.update({ where: { id }, data: { status, teacherNote: note, decidedById: teacherId, decidedAt: now } });
+  // Đợt 4: duyệt sau khi đã điểm danh "Vắng" → sửa thành Nghỉ có phép (không phải điểm danh lại)
+  if (status === "APPROVED") await excuseAttendance(row.studentId, row.day, teacherId);
   const first = (row.student.name ?? "con").trim().split(/\s+/).pop();
   await notifyParents([row.parentId], row.studentId, {
     type: "leave",
@@ -147,4 +149,38 @@ export async function leavesOnDay(studentIds: string[], day: string): Promise<Ma
 
 export async function pendingLeaveCount(): Promise<number> {
   return prisma.leaveRequest.count({ where: { status: "PENDING" } });
+}
+
+/** Buổi đã điểm danh "Vắng" của ngày đó → "Nghỉ có phép" (giữ ghi chú thầy). Trả true nếu có dòng đổi. */
+export async function excuseAttendance(studentId: string, day: string, markedById?: string): Promise<boolean> {
+  const r = await prisma.attendance.updateMany({ where: { studentId, status: "ABSENT_UNEXCUSED", session: { day } }, data: { status: "ABSENT_EXCUSED", ...(markedById ? { markedById } : {}) } });
+  return r.count > 0;
+}
+
+/** Sau buổi vắng, phụ huynh được giải thích trong bao nhiêu ngày (Luật 3: hỏi ấm ngay sau buổi, không để lâu) */
+export const EXPLAIN_DAYS = 7;
+
+/**
+ * Luật 3 (Đợt 4): thầy tích "Vắng" → app hỏi ấm → phụ huynh bấm "Con ốm" / "Nhà có việc" → tự ghi Nghỉ có phép:
+ * đơn xin nghỉ APPROVED (không cần thầy duyệt), điểm danh buổi đó thành ABSENT_EXCUSED, chuông cho thầy.
+ * Chỉ cho ngày đã có bản ghi "Vắng" của chính con, trong EXPLAIN_DAYS ngày.
+ */
+export async function explainAbsence(input: { parentId: string; studentId: string; childName: string; day: string; reason: string; note: string | null }, now = new Date()): Promise<LeaveView> {
+  if (!isValidDay(input.day)) throw new ParentError("VALIDATION", "Ngày không hợp lệ.");
+  if (!(EXPLAIN_REASONS as readonly string[]).includes(input.reason)) throw new ParentError("VALIDATION", "Hãy chọn lý do.");
+  const note = input.note?.trim() || null;
+  if (note && note.length > LEAVE_NOTE_MAX) throw new ParentError("VALIDATION", `Ghi thêm tối đa ${LEAVE_NOTE_MAX} ký tự.`);
+  const today = vnDay(now);
+  if (input.day > today || diffDays(input.day, today) > EXPLAIN_DAYS) throw new ParentError("VALIDATION", "Buổi này đã quá 7 ngày. Nếu cần, hãy nhắn cho thầy.");
+  const absent = await prisma.attendance.findFirst({ where: { studentId: input.studentId, session: { day: input.day }, status: { in: ["ABSENT_UNEXCUSED", "ABSENT_EXCUSED"] } }, select: { id: true, status: true } });
+  if (!absent) throw new ParentError("NOT_FOUND", "Buổi này thầy không ghi vắng, không cần báo lý do.");
+  const existing = await prisma.leaveRequest.findUnique({ where: { studentId_day: { studentId: input.studentId, day: input.day } } });
+  if (existing?.status === "APPROVED") throw new ParentError("VALIDATION", "Buổi này đã được ghi nghỉ có phép rồi.");
+  const data = { parentId: input.parentId, reason: input.reason, note, status: "APPROVED" as const, teacherNote: "Phụ huynh báo lý do sau buổi vắng", decidedById: null, decidedAt: now, createdAt: now };
+  const row = existing
+    ? await prisma.leaveRequest.update({ where: { id: existing.id }, data })
+    : await prisma.leaveRequest.create({ data: { ...data, studentId: input.studentId, day: input.day } });
+  await excuseAttendance(input.studentId, input.day);
+  await notifyTeachers("Phụ huynh báo lý do nghỉ", `${input.childName} nghỉ ${formatWeekdayDM(input.day)}: ${input.reason}${note ? ` — ${note}` : ""}. Đã tự ghi Nghỉ có phép.`, `/teacher/attendance?day=${input.day}`);
+  return toView(row);
 }

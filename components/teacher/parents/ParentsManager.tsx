@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Loader2, MessageSquareText, Printer, QrCode, Users, X } from "lucide-react";
+import { KeyRound, Loader2, MessageSquareText, Printer, QrCode, Users, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createClassLinkCodesAction, createLinkCodeAction, resetParentPasswordAction, unlinkParentAction, type SlipData } from "@/actions/parent";
+import { createClassLinkCodesAction, createLinkCodeAction, resetParentPasswordAction, setCanViewBillingAction, unlinkParentAction, type SlipData } from "@/actions/parent";
 import { LINK_CODE_TTL_DAYS, MAX_PARENTS_PER_CHILD } from "@/lib/parent/shared";
 import { formatDMY, vnDay } from "@/shared/vn-date";
 import { openPrintWindow } from "./PrintSlips";
@@ -17,6 +17,8 @@ interface ParentRow {
   relation: string;
   phoneMasked: string;
   createdAt: string;
+  /** Đợt 4: được xem học phí trong app */
+  canViewBilling: boolean;
 }
 interface StudentRow {
   id: string;
@@ -51,6 +53,13 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       setBusy(null);
     }
   };
+  const toggleBilling = (s: StudentRow, pr: ParentRow) =>
+    run(`billing-${pr.parentId}-${s.id}`, async () => {
+      const r = await setCanViewBillingAction(pr.parentId, s.id, !pr.canViewBilling);
+      if (!r.success) return void toast.error(r.error);
+      toast.success(pr.canViewBilling ? `${pr.name} sẽ không thấy học phí của ${s.name} nữa.` : `${pr.name} xem được học phí của ${s.name}.`);
+      router.refresh();
+    });
   const createOne = (s: StudentRow) =>
     run(`code-${s.id}`, async () => {
       const r = await createLinkCodeAction(s.id);
@@ -162,6 +171,16 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                           <span className="text-slate-500 font-semibold">{pr.phoneMasked}</span>
                           <button onClick={() => reset(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40">
                             <KeyRound className="w-3.5 h-3.5" /> Đặt lại mật khẩu
+                          </button>
+                          <button
+                            onClick={() => toggleBilling(s, pr)}
+                            disabled={busy !== null}
+                            title={pr.canViewBilling ? "Đang xem được học phí — bấm để ẩn (vd ông bà chỉ xem việc học)" : "Đang ẩn học phí — bấm để cho xem"}
+                            className={cn("text-[12px] font-bold inline-flex items-center gap-1 disabled:opacity-40", pr.canViewBilling ? "text-emerald-700 hover:underline" : "text-slate-400 hover:text-slate-700 line-through")}
+                            data-testid="billing-toggle"
+                            data-on={pr.canViewBilling ? "1" : "0"}
+                          >
+                            {busy === `billing-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />} Học phí
                           </button>
                           <button onClick={() => doUnlink(s, pr)} disabled={busy !== null} className="text-[12px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-40">
                             <X className="w-3.5 h-3.5" /> Gỡ

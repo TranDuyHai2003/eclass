@@ -13,6 +13,7 @@ import { prisma, prismaBase } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
 import { loadGameConfig } from "@/lib/game/game-config";
 import { hasXu } from "@/lib/points/shop-access";
+import { studentPickupState } from "@/lib/parent-app/pickup";
 
 /** Quà đang mở cho mọi lớp (không gắn lớp riêng) — hiện ở trang chủ khách, cache 60 giây */
 const getGuestRewards = unstable_cache(
@@ -51,11 +52,12 @@ export default async function Home() {
   const guestRewards = !session?.user && isPointsEnabled() ? await getGuestRewards().catch(() => []) : [];
   const uid = session?.user?.id ?? "";
   // Các truy vấn của học sinh chạy song song (xu, bài cần làm, nhân vật)
-  const [points, extras, avatar, me] = await Promise.all([
+  const [points, extras, avatar, me, pickup] = await Promise.all([
     xuOn && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id)).catch(() => null) : Promise.resolve(null),
     isStudent && isPointsEnabled() ? getAvatar(uid).then((a) => a.config).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { isApproved: true, isDemo: true, studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
+    isStudent ? studentPickupState(uid).catch(() => null) : Promise.resolve(null),
   ]);
   // Top 3 Bảng Vàng khối mình (cache 60 giây, che tên demo ngoài cache) + câu thoại NPC (tính ở server, xác định)
   const grade = me?.studyClass?.grade ?? null;
@@ -98,6 +100,7 @@ export default async function Home() {
       grade={grade}
       guestRewards={guestRewards}
       gameConfig={gameConfig}
+      pickup={pickup}
     />
   );
 }

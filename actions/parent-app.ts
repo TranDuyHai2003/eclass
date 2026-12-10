@@ -9,6 +9,7 @@ import { OverrideError, createOverride, deleteOverride } from "@/lib/parent-app/
 import { RemarkError, saveRemark } from "@/lib/parent-app/remarks";
 import { FeeError, deleteFee, markFeePaid, setFees } from "@/lib/parent-app/fees";
 import { MessageError, listMessages, markReadByTeacher, sendFromTeacher } from "@/lib/parent-app/messages";
+import { PickupError, createPickupNotice, deletePickupNotice, studentPickupPing } from "@/lib/parent-app/pickup";
 
 /**
  * Web làm CMS cho app phụ huynh đợt 2–3 (docs/ai-reviews/parent-app/PLAN-dot2-3.md): duyệt đơn xin nghỉ, nghỉ / học bù,
@@ -23,7 +24,7 @@ async function requireTeacher(): Promise<string | null> {
   if (!u?.id || (u.role !== "TEACHER" && u.role !== "ADMIN")) return null;
   return u.id;
 }
-const KNOWN = [AnnouncementError, LeaveError, OverrideError, RemarkError, FeeError, MessageError];
+const KNOWN = [AnnouncementError, LeaveError, OverrideError, RemarkError, FeeError, MessageError, PickupError];
 function fail(err: unknown): Fail {
   if (KNOWN.some((K) => err instanceof K)) return { success: false, error: (err as Error).message };
   console.error("[parent-app]", err);
@@ -140,4 +141,36 @@ export async function listOlderMessagesAction(threadId: string, before: string) 
     const { items, nextBefore } = await listMessages(threadId, before);
     return { items, nextBefore };
   });
+}
+
+// ---- Đón con (Đợt 4) ----
+/** Thầy báo lớp về muộn +10 / +15 phút cho buổi hôm nay → push ngay cho phụ huynh */
+export async function createPickupAction(input: { classId: string; minutes: number; note: string | null }) {
+  return guarded(async (teacherId) => {
+    const pickup = await createPickupNotice({ ...input, teacherId });
+    revalidatePath("/teacher/attendance");
+    return { message: `Đã báo phụ huynh: lớp tan lúc ${pickup.endTime}.`, pickup };
+  });
+}
+export async function deletePickupAction(id: string) {
+  return guarded(async () => {
+    await deletePickupNotice(id);
+    revalidatePath("/teacher/attendance");
+    return { message: "Đã huỷ báo về muộn, phụ huynh được báo lại." };
+  });
+}
+/** Học sinh bấm "Con đang ra cổng" trên trang chủ → push ngay cho bố mẹ (một lần mỗi buổi) */
+export async function studentPickupPingAction(): Promise<Ok<{ sent: boolean; message: string }> | Fail> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const s = await auth();
+  const u = s?.user;
+  if (!u?.id || u.role !== "STUDENT") return { success: false, error: "Chỉ học sinh mới bấm được." };
+  try {
+    const r = await studentPickupPing(u.id);
+    revalidatePath("/");
+    return { success: true, ...r };
+  } catch (err) {
+    return fail(err);
+  }
 }

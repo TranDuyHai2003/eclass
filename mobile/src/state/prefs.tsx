@@ -9,16 +9,21 @@ export const FONT_LABEL: Record<FontSize, string> = { normal: "Vừa", large: "L
 interface Prefs {
   fontSize: FontSize;
   guideSeen: boolean;
+  /** Người dùng đã tự chọn cỡ chữ (Đợt 4: ông bà chưa chọn → mặc định Rất lớn) */
+  fontSizeChosen: boolean;
+  /** iOS: đã bấm "Để sau" ở màn bật thông báo (Android không có nút này) */
+  pushSkipped: boolean;
 }
-const DEFAULT: Prefs = { fontSize: "normal", guideSeen: false };
+const DEFAULT: Prefs = { fontSize: "normal", guideSeen: false, fontSizeChosen: false, pushSkipped: false };
 
 interface PrefsCtx {
   prefs: Prefs;
   ready: boolean;
-  setFontSize: (f: FontSize) => void;
+  setFontSize: (f: FontSize, chosen?: boolean) => void;
   setGuideSeen: (v: boolean) => void;
+  setPushSkipped: (v: boolean) => void;
 }
-const Ctx = createContext<PrefsCtx>({ prefs: DEFAULT, ready: false, setFontSize: () => {}, setGuideSeen: () => {} });
+const Ctx = createContext<PrefsCtx>({ prefs: DEFAULT, ready: false, setFontSize: () => {}, setGuideSeen: () => {}, setPushSkipped: () => {} });
 
 export function PrefsProvider({ children, initial }: { children: React.ReactNode; initial?: Partial<Prefs> }) {
   const [prefs, setPrefs] = useState<Prefs>({ ...DEFAULT, ...initial });
@@ -38,7 +43,7 @@ export function PrefsProvider({ children, initial }: { children: React.ReactNode
     });
   }, []);
   const value = useMemo<PrefsCtx>(
-    () => ({ prefs, ready, setFontSize: (fontSize) => update({ fontSize }), setGuideSeen: (guideSeen) => update({ guideSeen }) }),
+    () => ({ prefs, ready, setFontSize: (fontSize, chosen = true) => update(chosen ? { fontSize, fontSizeChosen: true } : { fontSize }), setGuideSeen: (guideSeen) => update({ guideSeen }), setPushSkipped: (pushSkipped) => update({ pushSkipped }) }),
     [prefs, ready, update],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

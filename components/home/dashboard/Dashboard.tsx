@@ -18,6 +18,8 @@ import type { AvatarConfig } from "@/lib/game/avatar";
 import type { LeaderboardRow } from "@/lib/game/leaderboard";
 import { HomeNpcRow } from "./HomeNpcRow";
 import { StudentTasks } from "./StudentTasks";
+import { PickupPing } from "./PickupPing";
+import type { StudentPickupState } from "@/lib/parent-app/pickup";
 import { GuestLanding, type LandingReward } from "../landing/GuestLanding";
 
 import { SortSelect } from "@/components/ui/SortSelect";
@@ -36,6 +38,7 @@ export function Dashboard({
   grade,
   guestRewards,
   gameConfig,
+  pickup,
 }: {
   user: any;
   courses: any[];
@@ -56,6 +59,8 @@ export function Dashboard({
   guestRewards?: LandingReward[];
   /** Mức xu admin sửa (GameConfig) — áp trước khi vẽ (trang chủ khách ghi "+300 xu nộp bài"…) */
   gameConfig?: GameConfigData;
+  /** Đợt 4 app phụ huynh: thẻ "Con đang ra cổng" (null = không hiện) */
+  pickup?: StudentPickupState | null;
 }) {
   applyGameConfig(gameConfig);
   const searchParams = useSearchParams();
@@ -108,6 +113,8 @@ export function Dashboard({
               shopOpen={canUseShop(user)}
             />
           )}
+
+          {user?.role === "STUDENT" && pickup && <PickupPing state={pickup} />}
 
           {user?.role === "STUDENT" && extras && <StudentTasks todo={extras.todo} todoTotal={extras.todoTotal} recent={extras.recent} />}
 

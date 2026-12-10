@@ -26,6 +26,13 @@ export function hrefOf(data: PushData | null | undefined): string {
       return "/remarks";
     case "fees":
       return "/fees";
+    // Đợt 4
+    case "absence":
+      return data.day ? `/absence?day=${encodeURIComponent(data.day)}` : "/attendance";
+    case "pickup":
+      return data.id ? `/pickup/${encodeURIComponent(data.id)}` : "/";
+    case "digest":
+      return "/notifications";
     default:
       return "/notifications";
   }
@@ -33,6 +40,47 @@ export function hrefOf(data: PushData | null | undefined): string {
 
 let lastToken: string | null = null;
 export const getRegisteredToken = () => lastToken;
+
+/** Trạng thái quyền thông báo (Đợt 4 "Luật 1"): unavailable = web / Expo Go / máy ảo → không chặn */
+export type PermState = "granted" | "undetermined" | "denied" | "unavailable";
+
+async function pushAvailable(): Promise<Notif | null> {
+  const N = await loadNotifications();
+  if (!N) return null;
+  try {
+    const Device = await import("expo-device");
+    if (!Device.isDevice) return null;
+    const projectId = (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ?? (Constants as unknown as { easConfig?: { projectId?: string } }).easConfig?.projectId;
+    return projectId ? N : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getPushPermission(): Promise<PermState> {
+  const N = await pushAvailable();
+  if (!N) return "unavailable";
+  try {
+    const p = await N.getPermissionsAsync();
+    if (p.status === "granted") return "granted";
+    return p.status === "undetermined" || p.canAskAgain ? "undetermined" : "denied";
+  } catch {
+    return "unavailable";
+  }
+}
+
+/** Hỏi quyền (hệ điều hành hiện hộp); trả trạng thái sau khi hỏi */
+export async function requestPushPermission(): Promise<PermState> {
+  const N = await pushAvailable();
+  if (!N) return "unavailable";
+  try {
+    const p = await N.requestPermissionsAsync();
+    if (p.status === "granted") return "granted";
+    return p.canAskAgain ? "undetermined" : "denied";
+  } catch {
+    return "unavailable";
+  }
+}
 
 type Notif = typeof import("expo-notifications");
 async function loadNotifications(): Promise<Notif | null> {

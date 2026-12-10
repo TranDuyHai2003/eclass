@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { changeParentPassword, createParent, deleteParent, verifyPassword } from "@/lib/parent/account";
 import { ParentError } from "@/lib/parent/errors";
 import { consumeLinkCode, previewLinkCode } from "@/lib/parent/link-code";
-import { createLink, linkByCode, unlink } from "@/lib/parent/links";
+import { awardFirstLink, createLink, linkByCode, unlink } from "@/lib/parent/links";
 import { normalizePhone, type Relation } from "@/lib/parent/shared";
 import type { Child, Parent } from "@/shared/parent-api";
 import { toChild } from "./children";
@@ -69,9 +69,10 @@ export async function register(input: { name: string; phone: string; password: s
       ip.fail(e);
       throw e;
     });
+  await awardFirstLink(r.child);
   const token = await createSession(r.parent.id, meta, meta.now);
   const student = await prisma.user.findUniqueOrThrow({ where: { id: r.child.id }, select: { id: true, name: true, image: true, studentType: true, classId: true, studyClass: { select: { name: true } } } });
-  return { token, parent: toParent(r.parent), child: toChild(student, input.relation), mustChangePassword: false };
+  return { token, parent: toParent(r.parent), child: toChild(student, input.relation, true), mustChangePassword: false };
 }
 
 /** Đăng nhập: sai 5 lần / 15 phút theo số → khoá 15 phút; câu báo kèm số lần còn lại */

@@ -10,7 +10,7 @@ import { normalizeParentAppConfig, type ParentAppConfig } from "@/lib/parent/app
 /** Cài đặt app phụ huynh (PLAN L11): liên hệ, ghi chú lịch, bảo trì, phiên bản. Chỉ admin. */
 export function ParentAppSettings({ initial }: { initial: ParentAppConfig }) {
   const router = useRouter();
-  const [f, setF] = useState({ ...initial, contactZalo: initial.contactZalo ?? "", scheduleNotice: initial.scheduleNotice ?? "", maintenanceMessage: initial.maintenanceMessage ?? "" });
+  const [f, setF] = useState({ ...initial, contactZalo: initial.contactZalo ?? "", scheduleNotice: initial.scheduleNotice ?? "", maintenanceMessage: initial.maintenanceMessage ?? "", bankCode: initial.bankCode ?? "", bankAccount: initial.bankAccount ?? "", accountHolder: initial.accountHolder ?? "" });
   const [saving, setSaving] = useState(false);
   const check = normalizeParentAppConfig(f);
   const dirty = JSON.stringify(check.ok ? check.data : null) !== JSON.stringify(initial);
@@ -67,6 +67,24 @@ export function ParentAppSettings({ initial }: { initial: ParentAppConfig }) {
             Bật chế độ bảo trì (app chặn dùng, vẫn xem được dữ liệu đã lưu)
           </label>
           <input value={f.maintenanceMessage} onChange={(e) => set("maintenanceMessage", e.target.value)} className={input} placeholder="Lời nhắn cho phụ huynh, ví dụ: App đang được nâng cấp, quay lại sau 30 phút" maxLength={300} />
+        </div>
+        <div className="md:col-span-2 rounded-2xl border-2 border-emerald-200 bg-emerald-50/60 p-4 space-y-3" data-testid="bank-settings">
+          <p className="font-extrabold text-emerald-900">Tài khoản nhận học phí (Đợt 4)</p>
+          <p className="text-xs text-slate-600">Điền đủ ba ô thì app hiện mã VietQR + nội dung chuyển khoản chuẩn cho từng khoản phí (ảnh QR lấy từ img.vietqr.io, không cần tài khoản dịch vụ). Để trống cả ba thì app chỉ ghi &quot;đóng trực tiếp cho thầy&quot;.</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="space-y-1">
+              <label className={label} htmlFor="pa-bank">Ngân hàng (mã ngắn)</label>
+              <input id="pa-bank" value={f.bankCode} onChange={(e) => set("bankCode", e.target.value)} className={input} placeholder="MB" maxLength={20} />
+            </div>
+            <div className="space-y-1">
+              <label className={label} htmlFor="pa-account">Số tài khoản</label>
+              <input id="pa-account" value={f.bankAccount} onChange={(e) => set("bankAccount", e.target.value)} className={input} placeholder="0123456789" inputMode="numeric" maxLength={30} />
+            </div>
+            <div className="space-y-1">
+              <label className={label} htmlFor="pa-holder">Tên chủ tài khoản</label>
+              <input id="pa-holder" value={f.accountHolder} onChange={(e) => set("accountHolder", e.target.value)} className={input} placeholder="TRAN DUY HAI" maxLength={80} />
+            </div>
+          </div>
         </div>
         <label className="md:col-span-2 flex items-center gap-3 text-sm font-bold text-slate-700 cursor-pointer">
           <input type="checkbox" checked={f.attendanceOnline} onChange={(e) => set("attendanceOnline", e.target.checked)} className="w-5 h-5 accent-blue-600" />

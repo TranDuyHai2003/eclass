@@ -1,6 +1,6 @@
 /**
  * Gửi push qua Expo Push API (PLAN-dot2-3 mục 3.1). Hàng đợi là bảng ParentNotification (sentAt null).
- * - sweepPush(): gửi mọi thông báo đến hạn (sendAfter ≤ now) tới các máy của phụ huynh, theo lô 100.
+ * - sweepPush(): gửi mọi thông báo đến hạn (sendAfter ≤ now, không im lặng) tới các máy của phụ huynh, theo lô 100.
  * - Token hỏng (DeviceNotRegistered) → xoá máy.
  * - maybeSweep(): tự chạy tối đa 1 lần / 5 phút nhân lúc có request API (không cần Scheduler).
  * - Test thay transport bằng configurePush({ transport }).
@@ -66,7 +66,7 @@ export function sweepPush(now: Date = new Date()): Promise<SweepResult> {
 async function doSweep(now: Date): Promise<SweepResult> {
   const result: SweepResult = { notifications: 0, pushed: 0, removedDevices: 0 };
   const due = await prisma.parentNotification.findMany({
-    where: { sentAt: null, sendAfter: { lte: now } },
+    where: { sentAt: null, silent: false, sendAfter: { lte: now } },
     orderBy: { createdAt: "asc" },
     take: 500,
     select: { id: true, parentId: true, title: true, body: true, data: true },

@@ -38,5 +38,11 @@ export const api = {
   messages: (before: string | null, signal?: AbortSignal) => request(`/messages${before ? `?before=${encodeURIComponent(before)}` : ""}`, { schema: S.messagesResponse, signal }),
   sendMessage: (text: string) => request("/messages", { method: "POST", body: { text } satisfies z.infer<typeof S.messageSendRequest>, schema: S.messageSendResponse }),
   readMessages: () => request("/messages/read", { method: "POST", schema: S.okResponse.extend({ unread: S.unread }) }),
+  // ---- Đợt 4 ----
+  /** Sau buổi vắng: phụ huynh chọn lý do → tự ghi nghỉ có phép */
+  explainAbsence: (childId: string, body: z.infer<typeof S.explainRequest>) => request(`/children/${encodeURIComponent(childId)}/attendance/explain`, { method: "POST", body, schema: S.leaveResponse }),
+  claimFee: (childId: string, feeId: string) => request(`/children/${encodeURIComponent(childId)}/fees/${encodeURIComponent(feeId)}/claim`, { method: "POST", schema: S.feeClaimResponse }),
+  pickup: (id: string, signal?: AbortSignal) => request(`/pickup/${encodeURIComponent(id)}`, { schema: S.pickupResponse, signal }),
+  replyPickup: (id: string, reply: S.PickupReply) => request(`/pickup/${encodeURIComponent(id)}/reply`, { method: "POST", body: { reply } satisfies z.infer<typeof S.pickupReplyRequest>, schema: S.pickupResponse }),
 };
 export type Api = typeof api;

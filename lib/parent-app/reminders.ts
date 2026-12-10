@@ -1,12 +1,13 @@
 /**
  * Việc nhắc hằng ngày (PLAN-dot2-3 mục 3.1): sau 18:00 giờ VN nhắc bài / bài tập hết hạn trong ngày mai
- * (mỗi bài một lần nhờ dedupeKey) và học phí sắp tới hạn. Chạy nhờ maybeSweep (tối đa 1 lần / giờ) hoặc cron.
+ * (mỗi bài một lần nhờ dedupeKey, Đợt 4: chỉ ghi trong app), học phí sắp / quá hạn và bản tin tuần (CN 19:30). Chạy nhờ maybeSweep (tối đa 1 lần / giờ) hoặc cron.
  */
 import { prisma } from "@/lib/prisma";
 import { childGrades } from "@/lib/parent-api/grades";
 import { childHomework } from "@/lib/parent-api/homework";
 import { addDays, formatVnTime, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
 import { sendFeeReminders } from "./fees";
+import { sendWeeklyDigests } from "./digest";
 import { notifyParents } from "./notify";
 
 export const REMIND_AFTER_MIN = 18 * 60;
@@ -58,10 +59,11 @@ export async function sendDueSoonReminders(now = new Date()): Promise<number> {
   return n;
 }
 
-export async function runDailyReminders(now = new Date()): Promise<{ dueSoon: number; fees: number }> {
+export async function runDailyReminders(now = new Date()): Promise<{ dueSoon: number; fees: number; digests: number }> {
   const fees = await sendFeeReminders(now);
   const dueSoon = vnMinuteOfDay(now) >= REMIND_AFTER_MIN ? await sendDueSoonReminders(now) : 0;
-  return { dueSoon, fees };
+  const digests = await sendWeeklyDigests(now); // Đợt 4: bản tin tuần CN 19:30
+  return { dueSoon, fees, digests };
 }
 
 /** Gọi kèm maybeSweep: chạy nền tối đa 1 lần / giờ */

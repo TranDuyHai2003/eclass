@@ -53,6 +53,7 @@ export const qk = {
   notifications: ["notifications"] as const,
   announcements: ["announcements"] as const,
   messages: ["messages"] as const,
+  pickup: (id: string) => ["pickup", id] as const,
 };
 
 export const useMe = (enabled = true) => useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled });
@@ -113,3 +114,6 @@ export const useMessages = (enabled = true, pollMs: number | false = false) =>
 /** Số chưa đọc (chuông + tab Thầy nhắn) lấy từ /me, hỏi lại mỗi phút khi app mở */
 export const useUnread = (enabled = true) =>
   useQuery({ queryKey: qk.me, queryFn: ({ signal }) => api.me(signal), enabled, refetchInterval: enabled ? 60_000 : false, select: (d) => d.unread ?? { notifications: 0, messages: 0 } });
+
+/** Đợt 4: thông báo lớp về muộn (mở từ push / Trang chính) */
+export const usePickup = (id: string | null) => useQuery({ queryKey: qk.pickup(id ?? "-"), queryFn: ({ signal }) => api.pickup(id!, signal), enabled: !!id, staleTime: 15_000 });

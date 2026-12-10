@@ -71,6 +71,8 @@ export const child = z.object({
   studentType: z.enum(studentTypes),
   avatarUrl: z.string().nullable(),
   relation: z.string(),
+  /** Đợt 4: thầy tắt → app ẩn học phí (thiếu = true, app cũ) */
+  canViewBilling: z.boolean().optional(),
 });
 export const parent = z.object({ id: z.string(), name: z.string(), phone: z.string(), mustChangePassword: z.boolean() });
 
@@ -175,11 +177,48 @@ export const attentionItem = z.object({
 export const remarkItem = z.object({ id: z.string(), period: month, content: z.string(), createdAt: iso, updatedAt: iso });
 export const remarksResponse = z.object({ ...base, items: z.array(remarkItem) });
 export const feeStatuses = ["paid", "due_soon", "overdue", "unpaid"] as const;
-export const feeItem = z.object({ id: z.string(), month, amount: z.number().int(), paidAmount: z.number().int(), dueDay: day.nullable(), note: z.string().nullable(), paidAt: iso.nullable(), status: z.enum(feeStatuses) });
-export const feesResponse = z.object({ ...base, items: z.array(feeItem), unpaidTotal: z.number().int() });
+export const feeItem = z.object({
+  id: z.string(),
+  month,
+  amount: z.number().int(),
+  paidAmount: z.number().int(),
+  dueDay: day.nullable(),
+  note: z.string().nullable(),
+  paidAt: iso.nullable(),
+  status: z.enum(feeStatuses),
+  /** Đợt 4 (thiếu ở server cũ): phụ huynh đã báo chuyển lúc, nội dung CK, ảnh VietQR, số buổi đã học / đã điểm danh trong tháng */
+  claimedAt: iso.nullable().optional(),
+  transferContent: z.string().nullable().optional(),
+  qrUrl: z.string().nullable().optional(),
+  attended: z.number().int().optional(),
+  sessions: z.number().int().optional(),
+});
+export const bankInfo = z.object({ bankCode: z.string(), account: z.string(), holder: z.string() });
+/** hidden: phụ huynh này không được xem học phí (items rỗng); bank: tài khoản nhận (null = đóng trực tiếp) */
+export const feesResponse = z.object({ ...base, items: z.array(feeItem), unpaidTotal: z.number().int(), hidden: z.boolean().optional(), bank: bankInfo.nullable().optional() });
+export const feeClaimResponse = z.object({ ...base, fee: feeItem });
+/** Đợt 4: phụ huynh báo lý do sau buổi vắng (tự ghi nghỉ có phép) */
+export const explainRequest = z.object({ day, reason: z.string().min(1).max(40), note: z.string().max(200).optional() });
+/** Đợt 4: đón con — thầy báo về muộn, phụ huynh trả lời một chạm */
+export const pickupReplies = ["OK", "WAITING"] as const;
+export const pickupItem = z.object({
+  id: z.string(),
+  className: z.string(),
+  day,
+  minutes: z.number().int(),
+  /** Giờ tan mới / giờ tan theo lịch */
+  endTime: time,
+  originalEndTime: time,
+  note: z.string().nullable(),
+  at: iso,
+  myReply: z.enum(pickupReplies).nullable(),
+  childFirstName: z.string(),
+});
+export const pickupResponse = z.object({ ...base, pickup: pickupItem });
+export const pickupReplyRequest = z.object({ reply: z.enum(pickupReplies) });
 export const announcementItem = z.object({ id: z.string(), title: z.string(), body: z.string(), pinned: z.boolean(), className: z.string().nullable(), at: iso, read: z.boolean() });
 export const announcementsResponse = z.object({ ...base, items: z.array(announcementItem) });
-export const notificationTypes = ["attendance", "graded", "homework_result", "announcement", "remark", "leave", "schedule", "fee", "message", "due_soon"] as const;
+export const notificationTypes = ["attendance", "graded", "homework_result", "announcement", "remark", "leave", "schedule", "fee", "message", "due_soon", "pickup", "digest"] as const;
 export const notificationItem = z.object({
   id: z.string(),
   studentId: z.string().nullable(),
@@ -225,6 +264,8 @@ export const summaryResponse = z.object({
   announcement: announcementItem.nullable(),
   fee: feeItem.nullable(),
   unread,
+  /** Đợt 4: lớp về muộn hôm nay (null = không) */
+  pickup: pickupItem.nullable().optional(),
 });
 
 export type Config = z.infer<typeof configResponse>;
@@ -247,6 +288,8 @@ export type AttendanceHistory = z.infer<typeof attendanceHistoryResponse>;
 export type RemarkItem = z.infer<typeof remarkItem>;
 export type Remarks = z.infer<typeof remarksResponse>;
 export type FeeItem = z.infer<typeof feeItem>;
+export type PickupItem = z.infer<typeof pickupItem>;
+export type PickupReply = (typeof pickupReplies)[number];
 export type Fees = z.infer<typeof feesResponse>;
 export type AnnouncementItem = z.infer<typeof announcementItem>;
 export type Announcements = z.infer<typeof announcementsResponse>;

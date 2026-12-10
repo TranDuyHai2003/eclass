@@ -13,6 +13,10 @@ export const parentAppConfigSchema = z.object({
   minVersion: z.string().trim().regex(VERSION_RE, "Phiên bản phải dạng 1.2.3."),
   latestVersion: z.string().trim().regex(VERSION_RE, "Phiên bản phải dạng 1.2.3."),
   attendanceOnline: z.boolean(),
+  /** Đợt 4: tài khoản nhận học phí (hiện trong app kèm VietQR); để trống = app chỉ ghi "đóng trực tiếp cho thầy" */
+  bankCode: z.string().trim().max(20, "Mã ngân hàng tối đa 20 ký tự (vd MB, VCB, TCB).").nullable(),
+  bankAccount: z.string().trim().regex(/^[0-9A-Za-z]{4,30}$/, "Số tài khoản chỉ gồm chữ số / chữ cái (4–30 ký tự).").nullable(),
+  accountHolder: z.string().trim().max(80).nullable(),
 });
 export type ParentAppConfig = z.infer<typeof parentAppConfigSchema>;
 
@@ -25,6 +29,9 @@ export const DEFAULT_PARENT_APP_CONFIG: ParentAppConfig = {
   minVersion: "1.0.0",
   latestVersion: "1.0.0",
   attendanceOnline: false,
+  bankCode: null,
+  bankAccount: null,
+  accountHolder: null,
 };
 
 export const PARENT_APP_CONFIG_KEY = "parentApp";
@@ -51,8 +58,18 @@ export function normalizeParentAppConfig(input: unknown): { ok: true; data: Pare
     minVersion: str(r.minVersion),
     latestVersion: str(r.latestVersion),
     attendanceOnline: r.attendanceOnline === true || r.attendanceOnline === "true" || r.attendanceOnline === "on",
+    bankCode: opt(r.bankCode)?.toUpperCase() ?? null,
+    bankAccount: opt(r.bankAccount)?.replace(/[\s.-]/g, "") ?? null,
+    accountHolder: opt(r.accountHolder)?.toUpperCase() ?? null,
   });
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu chưa đúng." };
   if (compareVersion(parsed.data.minVersion, parsed.data.latestVersion) > 0) return { ok: false, error: "Phiên bản tối thiểu không được lớn hơn phiên bản mới nhất." };
+  const b = parsed.data;
+  if ((b.bankCode || b.bankAccount || b.accountHolder) && !(b.bankCode && b.bankAccount && b.accountHolder)) return { ok: false, error: "Tài khoản nhận học phí cần đủ ba ô: ngân hàng, số tài khoản, tên chủ tài khoản (hoặc để trống cả ba)." };
   return { ok: true, data: parsed.data };
+}
+
+/** Tài khoản nhận học phí (null khi chưa cấu hình) */
+export function bankOf(c: ParentAppConfig): { bankCode: string; account: string; holder: string } | null {
+  return c.bankCode && c.bankAccount && c.accountHolder ? { bankCode: c.bankCode, account: c.bankAccount, holder: c.accountHolder } : null;
 }

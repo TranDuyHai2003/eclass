@@ -64,6 +64,8 @@ export const POINTS = {
   manual: { maxPerGrant: 500, dailyCapPerStudent: 500 },
   /** Yêu cầu đổi quà chưa trao sau số ngày này thì tự hết hạn và hoàn xu */
   pendingExpiryDays: 30,
+  /** Đợt 4 app phụ huynh (11/12/2026): lần đầu học sinh có bố mẹ liên kết app → cộng một lần (spec note app ghi +30 ở thang cũ) */
+  parentLink: 100,
 } as const;
 
 /** Các nguồn xu tự động tính vào giới hạn mỗi ngày */
@@ -78,7 +80,7 @@ export const STREAK_ACTIVITY_SOURCES = ["TEST_SUBMIT", "FINAL_TEST", "HOMEWORK_S
  * gacha, mua đồ, đổi/hoàn quà không ảnh hưởng. REVOKE (âm) trừ lại phần đã kiếm. Ngọc (GEM) không bao giờ tính.
  */
 export const EARNING_SOURCES = [
-  "TEST_SUBMIT", "ON_TIME", "TEST_SCORE", "BREAKTHROUGH", "FINAL_TEST", "HOMEWORK_SUBMIT", "HOMEWORK_PASS", "HOMEWORK_REVIEW", "STREAK", "MANUAL", "GIFTCODE", "REVOKE",
+  "TEST_SUBMIT", "ON_TIME", "TEST_SCORE", "BREAKTHROUGH", "FINAL_TEST", "HOMEWORK_SUBMIT", "HOMEWORK_PASS", "HOMEWORK_REVIEW", "STREAK", "MANUAL", "GIFTCODE", "REVOKE", "PARENT_LINK",
 ] as const;
 
 export const SOURCE_LABEL: Record<string, string> = {
@@ -99,6 +101,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   GACHA: "Rương bí ẩn",
   ITEM: "Mua đồ trang trí",
   RESET: "Reset xu (bắt đầu tính lại)",
+  PARENT_LINK: "Bố mẹ cài app phụ huynh",
 };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");

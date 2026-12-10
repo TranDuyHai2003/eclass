@@ -495,6 +495,7 @@ model StudyClass {
   schedules            ClassSchedule[]
   announcements        Announcement[]
   sessionOverrides     SessionOverride[]
+  pickupNotices        PickupNotice[]
 }
 
 /// Hạn nộp riêng của một đề cho một lớp
@@ -557,6 +558,8 @@ enum PointSource {
   ITEM
   /// Thầy cho reset xu toàn bộ học sinh (26/11/2026): dòng âm đưa số dư về 0, không tính vào xu tích luỹ
   RESET
+  /// Lần đầu học sinh có phụ huynh liên kết app (Đợt 4, 11/12/2026): +xu một lần
+  PARENT_LINK
 }
 
 /// Loại tiền: Xu (học mà có) và Ngọc (mã quà tặng thầy phát)
@@ -1026,18 +1029,21 @@ model Parent {
   announcementReads  AnnouncementRead[]
   leaveRequests      LeaveRequest[]
   thread             MessageThread?
+  pickupReplies      PickupReply[]
 }
 
 /// Phụ huynh ↔ con. Một con tối đa 4 phụ huynh; một phụ huynh tối đa 6 con.
 model ParentLink {
-  id        String   @id @default(cuid())
-  parentId  String
-  studentId String
+  id             String   @id @default(cuid())
+  parentId       String
+  studentId      String
   /// "Bố" | "Mẹ" | "Ông" | "Bà" | "Người giám hộ" | "Khác"
-  relation  String
-  createdAt DateTime @default(now())
-  parent    Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
-  student   User     @relation("ParentLinks", fields: [studentId], references: [id], onDelete: Cascade)
+  relation       String
+  /// Đợt 4: thầy tắt → phụ huynh này không thấy học phí (vd ông bà chỉ xem việc học)
+  canViewBilling Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  parent         Parent   @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  student        User     @relation("ParentLinks", fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([parentId, studentId])
   @@index([studentId])
@@ -1111,8 +1117,10 @@ model ParentNotification {
   /// Khoá chống trùng (vd "attendance:<attendanceId>:LATE")
   dedupeKey String?
   createdAt DateTime  @default(now())
-  /// Giờ yên lặng 21:30–06:30 → đẩy lùi tới 06:30
+  /// Giờ yên lặng 22:00–07:00 → đẩy lùi tới 07:15 (Đợt 4)
   sendAfter DateTime  @default(now())
+  /// Đợt 4: im lặng = chỉ hiện trong app, không đẩy (việc thường ngày gom vào bản tin tuần)
+  silent    Boolean   @default(false)
   sentAt    DateTime?
   pushError String?
   readAt    DateTime?
@@ -1228,6 +1236,8 @@ model TuitionFee {
   dueDay      String?
   note        String?
   paidAt      DateTime?
+  /// Đợt 4: phụ huynh bấm "Tôi vừa chuyển khoản" (khoá 24 giờ)
+  claimedAt   DateTime?
   createdById String
   updatedById String?
   createdAt   DateTime  @default(now())
@@ -1241,6 +1251,47 @@ model TuitionFee {
 enum MessageSender {
   PARENT
   TEACHER
+}
+
+/// Đợt 4 "Đón con êm ái": thầy báo lớp về muộn +10/+15 phút cho một buổi (tối đa một lần mỗi buổi)
+model PickupNotice {
+  id          String        @id @default(cuid())
+  classId     String
+  /// "YYYY-MM-DD" giờ VN
+  day         String
+  slot        Int           @default(1)
+  /// Số phút về muộn (10 hoặc 15)
+  minutes     Int
+  /// Giờ ra cổng mới "HH:MM"
+  endTime     String
+  note        String?
+  createdById String
+  createdAt   DateTime      @default(now())
+  studyClass  StudyClass    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  replies     PickupReply[]
+
+  @@unique([classId, day, slot])
+}
+
+enum PickupReplyKind {
+  /// "Đã biết, con cứ học nốt"
+  OK
+  /// "Xe đang đợi sẵn ở cổng"
+  WAITING
+}
+
+/// Phụ huynh trả lời một chạm (một lần mỗi phụ huynh mỗi thông báo; bấm lại thì đổi)
+model PickupReply {
+  id        String          @id @default(cuid())
+  noticeId  String
+  parentId  String
+  studentId String
+  reply     PickupReplyKind
+  createdAt DateTime        @default(now())
+  notice    PickupNotice    @relation(fields: [noticeId], references: [id], onDelete: Cascade)
+  parent    Parent          @relation(fields: [parentId], references: [id], onDelete: Cascade)
+
+  @@unique([noticeId, parentId])
 }
 
 /// Một luồng nhắn tin cho mỗi phụ huynh (với thầy)
@@ -1344,6 +1395,8 @@ model AiChatLog {
   tokens     Int?
   ok         Boolean  @default(true)
   error      String?
+  /// Thầy đánh dấu "gợi ý sai" ở /teacher/ai-stats để chỉnh prompt / dữ liệu đoạn
+  flagged    Boolean  @default(false)
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 

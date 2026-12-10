@@ -15,6 +15,8 @@ import { unreadCounts } from "@/lib/parent-app/devices";
 import { fmtVnd, listFeesForChild } from "@/lib/parent-app/fees";
 import { listLeavesForChild } from "@/lib/parent-app/leaves";
 import { listRemarksForChild } from "@/lib/parent-app/remarks";
+import { pickupToday } from "@/lib/parent-app/pickup";
+import { prisma as db } from "@/lib/prisma";
 import { formatDMY, formatMonth } from "@/shared/vn-date";
 
 const DUE_SOON_MS = 3 * 86_400_000;
@@ -137,7 +139,7 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
   const today = vnDay(now);
   const month = vnMonth(now);
   const prevMonth = vnMonth(now.getTime() - 31 * 86_400_000);
-  const [schedule, grades, homework, monthDays, last, prevDays, remarks, announcements, fees, unread, leaves] = await Promise.all([
+  const [schedule, grades, homework, monthDays, last, prevDays, remarks, announcements, fees, unread, leaves, pickup] = await Promise.all([
     childSchedule(child.classId, now, notice),
     childGrades(child.id, now),
     childHomework(child.id, now),
@@ -146,10 +148,13 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
     child.studentType === "OFFLINE" && prevMonth !== month ? childAttendanceMonth(child.id, prevMonth) : Promise.resolve([]),
     listRemarksForChild(child.id, 1),
     listAnnouncementsForParent(parentId, 10),
-    listFeesForChild(child.id, now),
+    child.canViewBilling ? listFeesForChild(child.id, now) : Promise.resolve([]),
     unreadCounts(parentId),
     listLeavesForChild(child.id, today),
+    child.studentType === "OFFLINE" ? pickupToday(child.classId, now) : Promise.resolve(null),
   ]);
+  // Đợt 4: báo về muộn hôm nay (kèm câu trả lời của phụ huynh này)
+  const myReply = pickup ? (await db.pickupReply.findUnique({ where: { noticeId_parentId: { noticeId: pickup.id, parentId } }, select: { reply: true } }))?.reply ?? null : null;
   const remark = remarks[0] && now.getTime() - new Date(remarks[0].createdAt).getTime() < REMARK_RECENT_MS ? remarks[0] : null;
   const announcement = announcements.find((a) => !a.read) ?? announcements.find((a) => a.pinned) ?? null;
   // Khoản cần chú ý: quá hạn trước, rồi sắp hạn, rồi chưa đóng của tháng này
@@ -161,9 +166,9 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
   const { counts, rate } = countStatuses(monthDays);
   const recent = (xs: GradeItem[]) => xs.filter((g) => g.state === "graded" || g.state === "pending").sort((a, b) => (b.latestSubmittedAt ?? "").localeCompare(a.latestSubmittedAt ?? "")).slice(0, 3);
   const activity = buildActivity(grades.items, homework.items, [...monthDays, ...prevDays], now).items.slice(0, 5);
-  const { id, name, firstName, className, studentType, avatarUrl, relation } = child;
+  const { id, name, firstName, className, studentType, avatarUrl, relation, canViewBilling } = child;
   return {
-    child: { id, name, firstName, className, studentType, avatarUrl, relation },
+    child: { id, name, firstName, className, studentType, avatarUrl, relation, canViewBilling },
     today,
     schedule,
     attendance:
@@ -186,5 +191,6 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
     announcement,
     fee,
     unread,
+    pickup: pickup ? { id: pickup.id, className: pickup.className, day: pickup.day, minutes: pickup.minutes, endTime: pickup.endTime, originalEndTime: pickup.originalEndTime, note: pickup.note, at: pickup.at, myReply, childFirstName: firstName } : null,
   };
 }
