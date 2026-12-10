@@ -279,7 +279,7 @@ function YouTubePlayer({
   }
 
   return (
-    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200" data-testid="youtube-player" data-ready={ready ? "1" : "0"}>
+    <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-black border border-slate-200" data-testid="youtube-player" data-ready={ready ? "1" : "0"} data-start={start}>
       <div ref={hostRef} title={title} className="absolute inset-0 [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:h-full [&>iframe]:w-full [&>iframe]:border-0" />
     </div>
   );

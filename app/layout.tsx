@@ -10,6 +10,9 @@ import { WatchRouteTracker } from "@/components/layout/WatchRouteTracker";
 import { GameAssetBase } from "@/components/layout/GameAssetBase";
 import "./globals.css";
 import { isPointsEnabled } from "@/lib/points/config";
+import { AskAiFab } from "@/components/ai/AskAiFab";
+import { getAi } from "@/lib/ai/provider";
+import { readAiConfig } from "@/lib/ai/config";
 import { auth } from "@/auth";
 
 
@@ -137,6 +140,8 @@ export default async function RootLayout({
               <Header />
             </HideOnStandalone>
             {children}
+            {/* Trợ lý AI "Hỏi bài" (docs/ai-reviews/ai-tim-bai/PLAN.md): chỉ hiện khi có khoá Gemini và admin bật */}
+            <AskAiFab enabled={!!getAi() && (await readAiConfig()).enabled} />
           </AntiInspectLayout>
         </Providers>
       </body>

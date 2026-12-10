@@ -1,6 +1,6 @@
 # Kế hoạch: Trợ lý AI định vị video giảng bài — "câu này thầy giảng ở video nào, phút mấy?"
 
-> Claude Code · 10/12/2026 · Trạng thái: **thầy chốt 10/12 (Gemini 2.5 Flash, làm GĐ 1→3); GĐ 1 xong 10/12** — mục 8 lấy mặc định như đề nghị (hạn mức chỉ tính lượt gọi AI; AI chỉ gợi ý hướng; chấp nhận iframe như trước; local đổi image `pgvector/pgvector:pg15` giữ nguyên volume, không cần restore; `difficulty` chuỗi tự do)
+> Claude Code · 10/12/2026 · Trạng thái: **thầy chốt 10/12 (Gemini 2.5 Flash, làm GĐ 1→3); GĐ 1 + GĐ 2 xong 10/12 (chưa deploy; cần `GEMINI_API_KEY` trên Heroku)** — mục 8 lấy mặc định như đề nghị (hạn mức chỉ tính lượt gọi AI; AI chỉ gợi ý hướng; chấp nhận iframe như trước; local đổi image `pgvector/pgvector:pg15` giữ nguyên volume, không cần restore; `difficulty` chuỗi tự do)
 >
 > Thay cho bản nháp đầu (cùng ngày) vốn định lập kho bằng cách OCR PDF đề. Bản này dùng dữ liệu phân đoạn video do công cụ `tdk.py` ở máy thầy bơm lên qua API v1.
 
@@ -138,7 +138,7 @@ Chi phí: thầy ước 150–350k VND/tháng; em sẽ ghi `tokens` vào log đ�
 | GĐ | Việc | Thầy nhận được |
 |---|---|---|
 | **1** ✅ 10/12 | Image Postgres local `pgvector/pgvector:pg15`; migration `20261212000000_ai_video` (extension vector/pg_trgm/unaccent, hàm `immutable_unaccent` + `segment_search_text`, 3 bảng, index hnsw + gin trigram); `lib/segment-api.ts` + API v1 `segments` (GET/PUT/DELETE) + `test-video-map` (GET/PUT); `lib/ai/provider.ts` + `gemini.ts` + `embed-queue.ts` + cron `/api/cron/embed-segments`; `VideoPlayer` YouTube IFrame API (`startSec`, `ref.seekTo`, fallback iframe) + `?t=` trên `/watch`; tài liệu mục 2d + `cong-cu-mau-segments.py`; test `tests/segment-api.test.ts` (9) + e2e `video-seek.e2e.mjs` (4 bước, phát thật từ giây 30) | **bơm dữ liệu bài ôn HK1 10-11-12 lên được ngay**; mở `/watch/{id}?t=1393` là phát đúng giây |
-| **2** | `/api/ai/ask` (đường tắt map → đọc đề → vector+trigram → chọn+hướng dẫn), hạn mức, log; ô Hỏi AI nổi (chữ + ảnh, KaTeX); thẻ video tua trong trang; bộ đo 30 câu thử | học sinh hỏi được; em báo tỉ lệ tìm đúng + token/lượt |
+| **2** ✅ 10/12 | `lib/ai/ask.ts` + `POST/GET /api/ai/ask` + `/api/ai/ask/[logId]/click` (đường tắt map không tốn AI/lượt → đọc đề (ảnh qua Gemini, chữ bỏ qua) → embedding + `lib/ai/search.ts` cosine ∪ trigram top 8 → AI chọn ≤2 + hướng 2–4 dòng), hạn mức theo ngày VN (`lib/ai/quota.ts`, mặc định 15, admin đổi ở `/admin/settings` → `aiAssistant` trong GameConfig, `lib/ai/config.ts`), giới hạn IP 60/15′, log `AiChatLog`; nhà cung cấp giả lập `AI_FAKE=1` (`lib/ai/fake.ts`, cho dev/e2e); ô Hỏi AI nổi `components/ai/AskAiFab` + `AskAiPanel` (chữ + ảnh nén qua `/api/upload/homework`, KaTeX, lịch sử 20 lượt, sự kiện `tdk:ask-ai` để GĐ 3 mở từ câu hỏi) + `VideoCard` (không lộ link YouTube) → `/watch?t=` tua trong trang; test `tests/ai-ask.test.ts` (9) + e2e `ask-ai.e2e.mjs` (6 bước, bấm chuột thật qua CDP để player tự phát sau chuyển trang). Chưa làm: bộ đo 30 câu thử (cần khoá Gemini thật + dữ liệu đoạn video của thầy) | học sinh hỏi được; tỉ lệ tìm đúng + token/lượt đo khi có khoá |
 | **3** | Nút cạnh từng câu trong đề/BTVN + màn kết quả; Mini-Player góc màn hình; trang `/teacher/ai-stats` | thầy xem tuần này lớp hổng chỗ nào |
 | sau | Ảnh câu cắt từ PDF làm đầu vào khi chưa map; streaming trả lời; app phụ huynh không liên quan | |
 
