@@ -32,7 +32,9 @@ async function main() {
   if (!ai) throw new Error("Chưa có GEMINI_API_KEY (hoặc AI_FAKE=1 để thử công cụ).");
   const cases = JSON.parse(readFileSync(file, "utf8")) as Case[];
   if (!Array.isArray(cases) || cases.length === 0) throw new Error("File phải là mảng câu thử.");
-  const total = await prisma.videoSegment.count({ where: { embedModel: { not: null } } });
+  const total = await prisma.videoSegment.count({ where: { embedModel: ai.embedModel } });
+  const other = await prisma.videoSegment.count({ where: { NOT: { embedModel: ai.embedModel } } });
+  if (other > 0) console.log(`⚠ ${other} đoạn chưa có embedding của model ${ai.embedModel} (chưa tính / tính bằng model khác) — gọi /api/cron/embed-segments trước khi đo, nếu không các đoạn này chỉ được tìm theo chữ.`);
   console.log(`AI: ${ai.name} · ${total} đoạn video đã embed${courseIds ? ` · chỉ khoá ${courseIds[0]}` : ""} · ${cases.length} câu thử\n`);
 
   let right = 0;
@@ -58,7 +60,7 @@ async function main() {
       if (!problem.latex) throw new Error("không đọc được đề");
       const queryText = [problem.latex, problem.topic, problem.keywords.join(" ")].filter(Boolean).join("\n");
       const [vector] = await ai.embed([queryText], "query");
-      const cands = await findCandidates({ vector, text: queryText, courseIds, limit: 12 });
+      const cands = await findCandidates({ vector, embedModel: ai.embedModel, text: queryText, courseIds, limit: 12 });
       const r = await ai.answer(problem, cands.map((x) => ({ id: x.id, lessonTitle: x.lessonTitle, title: x.title, exampleLatex: x.exampleLatex, summary: x.summary, tags: x.tags })));
       used += r.tokens;
       const label = (id: string) => {

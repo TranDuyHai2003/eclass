@@ -836,4 +836,35 @@ describe("Đợt hoàn thiện — gợi ý theo đoạn nối sẵn, bài kiể
     assert.deepEqual(mergeRanked([], 5), []);
     assert.deepEqual(mergeRanked([[mk("a", 0.7)]], 0), []);
   });
+
+  test("đổi model embedding (hay DB local chuyển từ AI giả lập sang khoá thật): tìm theo nghĩa bỏ qua vector của model khác; cron (refresh) tính lại, hàng đợi thường thì không đụng", async () => {
+    const cls = await fx.cls();
+    const l = await fx.homeworkLesson({ classIds: [cls.id] });
+    await prisma.lesson.update({ where: { id: l.id }, data: { videoUrl: YT } });
+    const courseId = (await prisma.chapter.findUniqueOrThrow({ where: { id: l.chapterId } })).courseId;
+    const texts = ["Cấp số cộng: tìm số hạng tổng quát", "Cấp số nhân: tính tổng n số hạng đầu"];
+    const r = await replaceSegments(S.ctx, l.id, { videoSource: "LECTURE", segments: texts.map((t, i) => ({ startSec: i * 100, endSec: i * 100 + 90, title: t })) });
+    const [a, b] = r.segments.map((s) => s.id);
+    await embedPending(200, { lessonId: l.id });
+    const model = getAi()!.embedModel;
+    const modelOf = async (id: string) => (await prisma.videoSegment.findUniqueOrThrow({ where: { id }, select: { embedModel: true } })).embedModel;
+    assert.equal(await modelOf(a), model);
+    // Đoạn a mang vector của một model cũ
+    const oldVec = await readEmbedding(a);
+    await prisma.videoSegment.update({ where: { id: a }, data: { embedModel: "model-cu/768" } });
+    const [vector] = await getAi()!.embed([texts[0]], "query");
+    const strict = await findCandidates({ vector, embedModel: model, courseIds: [courseId], limit: 5 });
+    assert.deepEqual(strict.map((h) => h.id), [b], "vector của model khác không được đem ra so");
+    const withText = await findCandidates({ vector, embedModel: model, text: texts[0], courseIds: [courseId], limit: 5 });
+    assert.ok(withText.some((h) => h.id === a), "đoạn đó vẫn tìm được theo chữ trong lúc chờ tính lại");
+    // Hàng đợi thường (sau khi nhận đoạn) chỉ tính đoạn chưa có embedding
+    assert.equal((await embedPending(200, { lessonId: l.id })).embedded, 0);
+    assert.equal(await modelOf(a), "model-cu/768");
+    // Cron: tính lại đoạn lệch model, không đụng đoạn đã đúng
+    const fixed = await embedPending(200, { lessonId: l.id, refresh: true });
+    assert.deepEqual([fixed.embedded, fixed.pending], [1, 0]);
+    assert.equal(await modelOf(a), model);
+    assert.deepEqual(await readEmbedding(a), oldVec, "cùng chữ, cùng model → cùng vector");
+    assert.equal((await findCandidates({ vector, embedModel: model, courseIds: [courseId], limit: 5 }))[0].id, a);
+  });
 });

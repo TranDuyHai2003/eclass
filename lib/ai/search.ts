@@ -46,7 +46,14 @@ function courseFilter(courseIds: string[] | null) {
   return courseIds === null ? Prisma.empty : Prisma.sql`AND c."courseId" IN (${Prisma.join(courseIds)})`;
 }
 
-export async function findCandidates(opts: { vector?: number[] | null; text?: string | null; courseIds: string[] | null; limit?: number }): Promise<SegmentHit[]> {
+export async function findCandidates(opts: {
+  vector?: number[] | null;
+  /** Model đã tạo `vector` — chỉ so với đoạn embed bằng đúng model đó (vector của model khác cho điểm vô nghĩa) */
+  embedModel?: string | null;
+  text?: string | null;
+  courseIds: string[] | null;
+  limit?: number;
+}): Promise<SegmentHit[]> {
   const limit = opts.limit ?? 12;
   if (opts.courseIds !== null && opts.courseIds.length === 0) return [];
   const filter = courseFilter(opts.courseIds);
@@ -57,10 +64,11 @@ export async function findCandidates(opts: { vector?: number[] | null; text?: st
     // khi lọc khoá / chương ẩn → học sinh ít khoá (hay kho có nhiều chương ẩn) nhận thiếu ứng viên. Kho đoạn video chỉ
     // vài nghìn dòng; đo 10 000 đoạn: quét chính xác ~40 ms.
     const order = Prisma.sql`(s.embedding <=> ${v}::vector) + 0`;
+    const sameModel = opts.embedModel ? Prisma.sql`AND s."embedModel" = ${opts.embedModel}` : Prisma.empty;
     jobs.push(
       prisma.$queryRaw<SegmentHit[]>`
         SELECT ${SELECT}, (1 - (s.embedding <=> ${v}::vector))::float AS score ${FROM}
-        WHERE s.embedding IS NOT NULL ${NOT_HIDDEN} ${filter}
+        WHERE s.embedding IS NOT NULL ${sameModel} ${NOT_HIDDEN} ${filter}
         ORDER BY ${order} ASC LIMIT ${limit}`,
     );
   }

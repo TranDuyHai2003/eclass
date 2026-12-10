@@ -26,27 +26,40 @@ export function configureEmbedQueue(opts: { autoSweep?: boolean; resetThrottle?:
   if (opts.resetThrottle) lastSweep = 0;
 }
 
-export function embedPending(limit = 200): Promise<EmbedResult> {
+export type EmbedOptions = {
+  /**
+   * Tính lại cả đoạn có embedding của MODEL KHÁC model đang dùng (đổi GEMINI_EMBED_MODEL, hay DB local vừa chuyển từ AI
+   * giả lập sang khoá thật). Vector của hai model không so được với nhau. Chỉ cron bật cờ này.
+   */
+  refresh?: boolean;
+  /** Chỉ xét đoạn của một bài (test, hoặc tính lại riêng một bài) */
+  lessonId?: string;
+};
+
+export function embedPending(limit = 200, opts: EmbedOptions = {}): Promise<EmbedResult> {
   if (running) return running;
-  running = doEmbed(limit).finally(() => {
+  running = doEmbed(limit, opts).finally(() => {
     running = null;
   });
   return running;
 }
 
-async function doEmbed(limit: number): Promise<EmbedResult> {
+async function doEmbed(limit: number, opts: EmbedOptions): Promise<EmbedResult> {
   const ai = getAi();
-  const pendingCount = async () => Number((await prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM "VideoSegment" WHERE embedding IS NULL`)[0]?.n ?? 0);
+  const scope = opts.lessonId ? Prisma.sql`AND "lessonId" = ${opts.lessonId}` : Prisma.empty;
+  // Chưa có khoá thì không biết model hiện tại → chỉ đếm đoạn chưa có embedding
+  const stale = ai && opts.refresh ? Prisma.sql`(embedding IS NULL OR "embedModel" IS DISTINCT FROM ${ai.embedModel})` : Prisma.sql`embedding IS NULL`;
+  const pendingCount = async () => Number((await prisma.$queryRaw<{ n: bigint }[]>`SELECT count(*)::bigint AS n FROM "VideoSegment" WHERE ${stale} ${scope}`)[0]?.n ?? 0);
   if (!ai) return { embedded: 0, pending: await pendingCount(), skipped: "no-key" };
   const rows = await prisma.$queryRaw<{ id: string; title: string; exampleLatex: string | null; summary: string | null; tags: string[] }[]>`
-    SELECT id, title, "exampleLatex", summary, tags FROM "VideoSegment" WHERE embedding IS NULL ORDER BY "createdAt" ASC LIMIT ${limit}`;
+    SELECT id, title, "exampleLatex", summary, tags FROM "VideoSegment" WHERE ${stale} ${scope} ORDER BY "createdAt" ASC LIMIT ${limit}`;
   let embedded = 0;
   for (let i = 0; i < rows.length; i += 50) {
     const chunk = rows.slice(i, i + 50);
     const vecs = await ai.embed(chunk.map(segmentText), "document");
     await prisma.$transaction(
       chunk.map((r, j) =>
-        prisma.$executeRaw`UPDATE "VideoSegment" SET embedding = ${toVectorLiteral(vecs[j])}::vector, "embedModel" = ${ai.embedModel} WHERE id = ${r.id} AND embedding IS NULL`,
+        prisma.$executeRaw`UPDATE "VideoSegment" SET embedding = ${toVectorLiteral(vecs[j])}::vector, "embedModel" = ${ai.embedModel} WHERE id = ${r.id} AND ${stale}`,
       ),
     );
     embedded += chunk.length;

@@ -152,7 +152,7 @@ export async function ask(input: AskInput, now = new Date()): Promise<AskResult>
     }
     const queryText = [problem.latex, problem.topic, problem.keywords.join(" ")].filter(Boolean).join("\n");
     const [vector] = await ai.embed([queryText], "query");
-    const candidates = await findCandidates({ vector, text: queryText, courseIds, limit: 12 });
+    const candidates = await findCandidates({ vector, embedModel: ai.embedModel, text: queryText, courseIds, limit: 12 });
     const r = await ai.answer(problem, candidates.map((c) => ({ id: c.id, lessonTitle: c.lessonTitle, title: c.title, exampleLatex: c.exampleLatex, summary: c.summary, tags: c.tags })));
     tokens += r.tokens;
     // Đoạn thầy nối sẵn (nếu có) đứng trước, rồi tới đoạn AI chọn

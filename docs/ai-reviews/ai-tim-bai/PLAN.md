@@ -153,6 +153,18 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
 5. **Local DB**: em đổi `docker-compose.yml` sang `pgvector/pgvector:pg17` và restore lại DB local — thầy OK?
 6. `difficulty` dùng giá trị gì: `de | vua | kho`?
 
+7. ✅ **Thầy chốt 10/12/2026:** bài kiểm tra (EXAM) đang làm dở → ẩn nút cạnh câu, máy chủ từ chối hỏi theo câu; trong giờ làm bài (thời lượng đề + 10 phút) chặn cả ô chat tự do; BTVN vẫn vừa làm vừa xem video; thầy không bị chặn. Nút nổi "Hỏi AI" ẩn ở mọi trang làm đề và các trang `/teacher`.
+
+### 8.1. Thử bằng khoá Gemini miễn phí trên máy local (chưa cần khoá trả phí)
+
+Gemini API có bậc miễn phí: tạo khoá ở Google AI Studio (`https://aistudio.google.com/apikey`, đăng nhập Google, không cần thẻ). Giới hạn theo phút / theo ngày thấp (cỡ chục lượt / phút, vài trăm lượt / ngày với 2.5 Flash; con số Google đổi luôn — xem trong AI Studio) → đủ để thử tay và chạy bộ 30 câu, **không đủ cho 200 học sinh**. Bậc miễn phí Google được dùng nội dung gửi lên để cải thiện sản phẩm → chỉ dùng thử ở local với đề toán, không dùng cho production.
+
+1. Thêm vào `.env` local (không commit): `GEMINI_API_KEY=<khoá>` và `CRON_SECRET=thu-local`.
+2. Bật web **không** kèm `AI_FAKE=1`: `npm run dev`.
+3. Tính lại embedding bằng model thật: mở `http://localhost:3000/api/cron/embed-segments?key=thu-local` (dữ liệu `scripts/ai-demo.ts` trước đó mang vector của AI giả lập; cron tự tính lại mọi đoạn lệch model, và tìm theo nghĩa chỉ so vector cùng model). Kết quả `pending: 0` là xong.
+4. Đăng nhập `hs.ai.demo@test.local` / `demo1234` → hỏi thử bằng chữ và ảnh; hoặc đo cả bộ: `node --no-experimental-strip-types -r ./tests/setup/register.cjs tests/tools/eval-ask.ts bo-cau.json`.
+5. Thử xong muốn quay lại AI giả lập: bỏ `GEMINI_API_KEY` khỏi `.env`, bật lại với `AI_FAKE=1` rồi gọi cron lần nữa. `npm test` không đụng tới vector thật (hàng đợi thường chỉ tính đoạn chưa có embedding).
+
 ## 9. Test
 
 - Logic: kiểm tra đầu vào segments (start<end, đoạn chồng lấn vẫn cho phép?), giữ id khi textHash trùng, map theo `{section,index}` ↔ `questionId`, lọc quyền khoá trong SQL, hạn mức ngày (giờ VN), đường tắt không trừ lượt, parse JSON AI thiếu trường, không có khoá → 503.
@@ -173,17 +185,18 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
   - **Đợt hoàn thiện (10/12/2026, đêm)** — nghiệp vụ, giao diện, hiệu năng; mỗi mục có test:
     - *Nghiệp vụ*
       - **Gợi ý hướng giải ở câu đã nối**: ô hỏi có nút "Gợi ý hướng giải (1 lượt)" — không phải gõ gì, AI lấy đề ví dụ của đoạn nối đầu tiên làm đề (trước đây phải "gõ chữ bất kỳ"). Log lượt này để `inputText` rỗng (không ghi đề ví dụ của thầy thành đề học sinh hỏi); thống kê hiện "xin gợi ý hướng giải".
-      - **Bài kiểm tra (`Test.type = EXAM`) đang làm dở**: `questionMapStatus` tắt hết nút và `ask()` từ chối mọi lượt hỏi theo câu (`FORBIDDEN` "nộp bài xong rồi hỏi nhé", không ghi log, không trừ lượt). Máy chủ tự kiểm lượt chưa nộp (`examInProgress`, cùng quy tắc "lượt thừa" với `startTestAttempt`), không tin cờ `taking=1` của trang; thầy không bị chặn; BTVN (`HOMEWORK`) vẫn vừa làm vừa xem. Thêm: **trong giờ làm một bài kiểm tra bất kỳ** (lượt chưa nộp, bắt đầu chưa quá thời lượng đề + 10 phút — `inLiveExam`) thì ô chat tự do và câu của đề khác cũng bị từ chối; quá giờ mà bỏ dở thì ô chat dùng lại được (không khoá AI mãi). **Mặc định em chọn — thầy xác nhận.**
+      - **Bài kiểm tra (`Test.type = EXAM`) đang làm dở**: `questionMapStatus` tắt hết nút và `ask()` từ chối mọi lượt hỏi theo câu (`FORBIDDEN` "nộp bài xong rồi hỏi nhé", không ghi log, không trừ lượt). Máy chủ tự kiểm lượt chưa nộp (`examInProgress`, cùng quy tắc "lượt thừa" với `startTestAttempt`), không tin cờ `taking=1` của trang; thầy không bị chặn; BTVN (`HOMEWORK`) vẫn vừa làm vừa xem. Thêm: **trong giờ làm một bài kiểm tra bất kỳ** (lượt chưa nộp, bắt đầu chưa quá thời lượng đề + 10 phút — `inLiveExam`) thì ô chat tự do và câu của đề khác cũng bị từ chối; quá giờ mà bỏ dở thì ô chat dùng lại được (không khoá AI mãi). **Thầy chốt 10/12/2026.**
       - **Ảnh câu cắt từ PDF (mục 5.3)**: màn kết quả có sẵn vùng cắt câu → bấm "Hỏi AI" ở câu chưa nối thì ô hỏi tự đính kèm ảnh phần đề của câu (`lib/pdf-region-image.ts`, JPEG rộng 1100 px, ~15–300 KB), học sinh chỉ bấm Gửi. Trang làm đề chưa có vùng cắt câu nên vẫn gõ / chụp.
       - Thẻ nối sẵn xếp: video bài giảng trước (theo thứ tự đoạn), video chữa BTVN sau — không theo thứ tự thầy gửi.
       - `PUT segments` khoá theo (bài, nguồn) bằng `pg_advisory_xact_lock` → tdk.py gửi dồn không sinh đoạn trùng (test 4 lượt cùng lúc; bỏ khoá thì test đỏ).
       - Nhãn câu trong ô hỏi có tên phần khi đề nhiều phần ("Phần 2 · Câu 1 · …").
       - **Gộp ứng viên theo thứ hạng** (`mergeRanked`): trước đây so thẳng điểm cosine với điểm chữ — đề là cụm từ ngắn thì 12 đoạn trùng chữ (điểm 1,0) đẩy đoạn gần nghĩa nhất ra ngoài. Giờ lấy xen kẽ hai danh sách (nghĩa trước), nửa đầu mỗi danh sách luôn có mặt.
       - Trang quản lý khoá: nhãn "N đoạn AI" ở từng bài đã có phân đoạn (mục 6.4).
+      - **Đổi model embedding** (hay DB local chuyển từ AI giả lập sang khoá thật): tìm theo nghĩa chỉ so với đoạn embed bằng đúng model đang dùng (`findCandidates({ embedModel })`); cron `embed-segments` tính lại đoạn lệch model (`embedPending(…, { refresh: true })`), hàng đợi sau khi nhận đoạn vẫn chỉ tính đoạn chưa có. Trước đây vector hai model lẫn nhau cho điểm vô nghĩa và không bao giờ được tính lại.
       - `tests/tools/eval-ask.ts`: đo bộ câu thử (chữ / ảnh) — chỉ đọc DB, in bảng đúng/sai, tách "không lọt ứng viên" với "AI không chọn", token và ước phí. Chờ khoá Gemini thật.
     - *Giao diện*
       - Ô hỏi: tiêu đề gọn + nhãn câu một dòng; Esc đóng; dán ảnh (Ctrl+V) và kéo thả; bấm lượt cũ trong lịch sử để mở lại; hết lượt thì thay ô nhập bằng ghi chú (đoạn nối sẵn vẫn xem được); chữ chờ riêng cho từng bước (tìm đoạn nối / tải ảnh / AI đang đọc); không tự bật bàn phím trên điện thoại; ô nhập 16 px trên điện thoại (iOS không tự phóng to).
-      - Nút nổi: điện thoại chỉ còn nút tròn 48 px, chừa vùng an toàn đáy; **ẩn ở trang làm đề** (mỗi câu đã có nút riêng, nút nổi che phiếu trả lời) và ở các trang `/teacher`.
+      - Nút nổi: điện thoại chỉ còn nút tròn 48 px, chừa vùng an toàn đáy; **ẩn ở trang làm đề** (mỗi câu đã có nút riêng, nút nổi che phiếu trả lời) và ở các trang `/teacher`. **Thầy chốt 10/12/2026.**
       - Mini-Player chạy cả trên điện thoại: thanh dính mép trên, rộng hết màn (trình phát ≥ 200 px để YouTube chịu phát), ô hỏi tự đóng → học sinh xem video mà không rời bài đang làm. Trước đây điện thoại bị chuyển sang trang bài học.
       - Nút cạnh câu trên điện thoại ≥ 36 px, có `aria-label`.
       - `/teacher/ai-stats` trên điện thoại: mỗi lượt là một thẻ dọc (bảng 5 cột trước đây vỡ chữ).
@@ -200,7 +213,7 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
       | 2 | Gói tải lười không tải được (mất mạng, vừa deploy) làm sập cả trang vì nút nổi ở layout gốc | Đúng | `LazyBoundary` trong `AskAiFab`: bỏ phần lỗi, báo một dòng, nút nổi hiện lại; có khung chờ lúc gói đang tải; e2e chặn đúng các tệp JS của ô hỏi (gỡ bản vá thì đỏ) |
       | 3 | Bấm lại nút của cùng câu khi ô đang mở → tra cứu lại (ghi đè gợi ý vừa trả lượt, gỡ khoá nút Gửi, đính lại ảnh đã bỏ) | Đúng | `getImage` giữ qua ref, effect tra cứu chỉ phụ thuộc câu |
       | 4 | Ảnh câu dài bị nén lại (cạnh dài 1600 px) thành mờ chữ | Đúng | Ảnh cắt từ đề ≤ 1,5 MB gửi thẳng, không nén lại |
-      | 5 | Đang thi vẫn hỏi được qua ô chat tự do / câu của đề khác | Đúng — là quyết định nghiệp vụ | Chặn mọi lượt hỏi trong giờ kiểm tra (`inLiveExam`, có giới hạn thời gian); test + e2e; chờ thầy xác nhận |
+      | 5 | Đang thi vẫn hỏi được qua ô chat tự do / câu của đề khác | Đúng — là quyết định nghiệp vụ | Chặn mọi lượt hỏi trong giờ kiểm tra (`inLiveExam`, có giới hạn thời gian); test + e2e; thầy chốt 10/12 |
       | 6 | Hai file test chạy song song ghi chung dòng cấu hình AI → dễ nhiễu | Đúng | Mỗi tiến trình test một khoá cấu hình riêng (`AI_CONFIG_KEY_OVERRIDE` đặt ở `tests/setup/register.cjs`), không đụng dòng thật |
       | 7 | Vài khẳng định trong test tìm kiếm không kiểm đúng điều ghi ở tên test; nhánh không lọc khoá đi qua HNSW dễ chập chờn | Đúng | Đổi tên test theo đúng cái nó kiểm, bỏ khẳng định phụ thuộc HNSW, thêm kiểm chương ẩn với người thấy mọi khoá |
       | 8 | Thầy / học sinh chưa xếp lớp dùng HNSW rồi mới lọc chương ẩn → có thể thiếu ứng viên | Đúng | Tìm theo nghĩa luôn quét chính xác |
