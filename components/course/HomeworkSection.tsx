@@ -19,6 +19,7 @@ import { submitHomework, deleteDraftFile } from "@/actions/homework";
 import { compressImage } from "@/lib/compressImage";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
+import { attachmentName, isImageName } from "@/lib/attachment-name";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
@@ -166,10 +167,10 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                     {(submission.attachments as any[]).map((file, idx) => (
                        <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl">
                           <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm border border-slate-100">
-                             {file.name.match(/\.(jpg|jpeg|png|gif)$/i) ? <ImageIcon className="w-5 h-5 text-blue-500" /> : <FileText className="w-5 h-5 text-blue-500" />}
+                             {isImageName(attachmentName(file)) ? <ImageIcon className="w-5 h-5 text-blue-500" /> : <FileText className="w-5 h-5 text-blue-500" />}
                           </div>
                           <div className="flex-1 min-w-0">
-                             <p className="text-xs font-bold text-slate-700 truncate">{file.name}</p>
+                             <p className="text-xs font-bold text-slate-700 truncate">{attachmentName(file)}</p>
                              <a href={file.url} target="_blank" className="text-[9px] font-black text-blue-600 uppercase hover:underline">Xem tệp</a>
                           </div>
                        </div>
@@ -208,10 +209,10 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                        {attachments.map((file, idx) => (
                           <div key={idx} className="group relative flex items-center gap-3 p-3 bg-blue-50/30 border border-blue-100 rounded-2xl transition-all">
                              <div className="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm">
-                                {file.name.match(/\.(jpg|jpeg|png|gif)$/i) ? <ImageIcon className="w-5 h-5 text-blue-500" /> : <FileText className="w-5 h-5 text-blue-500" />}
+                                {isImageName(attachmentName(file)) ? <ImageIcon className="w-5 h-5 text-blue-500" /> : <FileText className="w-5 h-5 text-blue-500" />}
                              </div>
                              <div className="flex-1 min-w-0">
-                                <p className="text-xs font-bold text-blue-700 truncate">{file.name}</p>
+                                <p className="text-xs font-bold text-blue-700 truncate">{attachmentName(file)}</p>
                                 <span className="text-[9px] font-black text-blue-400 uppercase">Mới thêm</span>
                              </div>
                              <button 
