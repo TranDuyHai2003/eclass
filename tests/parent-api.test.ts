@@ -392,6 +392,17 @@ describe("hoạt động: phân trang", () => {
   });
 });
 
+describe("route: tên máy trong header", () => {
+  test("app gửi encodeURIComponent (header chỉ ASCII, OkHttp Android từ chối chữ có dấu) → giải mã; chữ thô / chuỗi hỏng giữ nguyên", async () => {
+    const seen: (string | null)[] = [];
+    for (const v of [encodeURIComponent("Điện thoại của Hải · Android 34"), "Pixel 8 · Android 34", "%E0%A4%A", null]) {
+      const headers: Record<string, string> = v === null ? {} : { "x-device-name": v };
+      await handle(req("/api/m/v1/x", { headers }), { auth: false }, async (ctx) => (seen.push(ctx.deviceName), { ok: true }));
+    }
+    assert.deepEqual(seen, ["Điện thoại của Hải · Android 34", "Pixel 8 · Android 34", "%E0%A4%A", null]);
+  });
+});
+
 describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu vào", () => {
   test("GET /config không cần đăng nhập, đúng schema, không lộ gì thêm; bảo trì → 503 (config vẫn trả); app cũ → 426; body sai → 400", async () => {
     resetRateLimitsForTests();

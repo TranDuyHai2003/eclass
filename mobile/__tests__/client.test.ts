@@ -18,6 +18,20 @@ describe("api client", () => {
     expect(h["X-App-Version"]).toMatch(/^\d+\.\d+\.\d+$/);
     expect(h["X-Platform"]).toBeTruthy();
   });
+  it("mọi header chỉ ASCII kể cả tên máy có dấu (OkHttp Android từ chối gửi → app báo nhầm mất mạng, bản 1.0.0)", async () => {
+    const Constants = jest.requireMock("expo-constants").default as { deviceName?: string };
+    const saved = Constants.deviceName;
+    Constants.deviceName = "Điện thoại của Hải";
+    try {
+      const f = ok({ serverTime: "2026-12-09T00:00:00.000Z", value: 1 });
+      await request("/x", { schema, fetchImpl: f as unknown as typeof fetch });
+      const h = (f.mock.calls as unknown as [string, RequestInit][])[0][1].headers as Record<string, string>;
+      for (const [k, v] of Object.entries(h)) expect([k, /^[\x20-\x7e]*$/.test(v)]).toEqual([k, true]);
+      expect(decodeURIComponent(h["X-Device-Name"])).toMatch(/^Điện thoại của Hải · (Android|iOS) /);
+    } finally {
+      Constants.deviceName = saved;
+    }
+  });
   it("lỗi JSON của server → ApiError có code", async () => {
     const f = ok({ error: { code: "CHILD_NOT_FOUND", message: "Không thấy" } }, 404);
     await expect(request("/x", { schema, fetchImpl: f as unknown as typeof fetch })).rejects.toMatchObject({ code: "CHILD_NOT_FOUND", message: "Không thấy", status: 404 });

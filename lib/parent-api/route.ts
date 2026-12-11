@@ -34,6 +34,17 @@ export interface HandleOptions {
 
 const NO_SESSION: SessionCtx = { parentId: "", sessionId: "", mustChangePassword: false };
 
+/** Header chỉ được chứa ASCII (OkHttp trên Android từ chối gửi nếu có "·" hay chữ có dấu) → app gửi encodeURIComponent.
+ *  Giải mã ở đây; app 1.0.0 cũ gửi chữ thô / chuỗi không giải mã được thì giữ nguyên. */
+export function decodeHeader(v: string | null): string | null {
+  if (!v) return v;
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+}
+
 export function json(data: Record<string, unknown>, status = 200, now: Date = new Date()) {
   return NextResponse.json({ ...data, serverTime: now.toISOString() }, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -64,7 +75,7 @@ export async function handle(req: Request, opts: HandleOptions, fn: (ctx: ApiReq
       ip,
       appVersion,
       platform: req.headers.get("x-platform"),
-      deviceName: req.headers.get("x-device-name"),
+      deviceName: decodeHeader(req.headers.get("x-device-name")),
       config,
       session,
       async body(schema) {

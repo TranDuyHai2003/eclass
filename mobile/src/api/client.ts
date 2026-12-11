@@ -67,7 +67,8 @@ export async function request<T>(path: string, opts: RequestOptions<T>): Promise
     Accept: "application/json",
     "X-App-Version": APP_VERSION,
     "X-Platform": Platform.OS,
-    "X-Device-Name": deviceName(),
+    // Header chỉ được ASCII: OkHttp (Android) ném lỗi trước khi gửi nếu có "·" / chữ có dấu → app báo nhầm "mất mạng" (bản 1.0.0)
+    "X-Device-Name": encodeURIComponent(deviceName()),
   };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   const token = opts.auth === false ? null : tokenProvider();
