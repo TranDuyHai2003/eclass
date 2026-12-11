@@ -174,6 +174,7 @@ Ví dụ: đề 22 câu (12 trắc nghiệm, 4 đúng sai, 6 trả lời ngắn)
 
 Công cụ ở máy thầy cắt mỗi video thành các đoạn (ví dụ / dạng bài) và gửi lên; web dùng để học sinh bấm "Xem thầy giảng"
 mở đúng phút, và để Trợ lý AI tìm đoạn khi học sinh hỏi. Kế hoạch: `docs/ai-reviews/ai-tim-bai/PLAN.md`. Mẫu Python: `cong-cu-mau-segments.py`.
+**Cách lập mục lục cho tốt (chia đoạn, viết đề ví dụ, bẫy phụ đề tự động, bảng duyệt, prompt mẫu): [`huong-dan-ai-cat-doan-video.md`](huong-dan-ai-cat-doan-video.md).**
 
 ### Xem đoạn của bài
 
