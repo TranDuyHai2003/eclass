@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { History, Image as ImageIcon, Lightbulb, Loader2, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { compressImage } from "@/lib/compressImage";
+import { convertHeicFile, isHeicFile } from "@/lib/heic";
 import { cn } from "@/lib/utils";
 import { MathText } from "@/components/world/ui/MathText";
 import { VideoCard } from "./VideoCard";
@@ -85,9 +86,9 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose, busy]);
 
-  const attach = useCallback((f: File, note: string | null = null) => {
+  const attachReady = useCallback((f: File, note: string | null) => {
     if (!IMAGE_TYPES.test(f.type)) {
-      toast.error("Chỉ gửi được ảnh JPG, PNG hoặc WEBP.");
+      toast.error("Chỉ gửi được ảnh JPG, PNG, WEBP hoặc HEIC.");
       return;
     }
     if (f.size > MAX_PICK_BYTES) {
@@ -97,6 +98,24 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
     setFile(f);
     setFileNote(note);
   }, []);
+
+  // Ảnh HEIC (iPhone, một số máy Android): đổi sang JPG ngay trên máy rồi mới đính kèm — xem trước + gửi AI như ảnh thường
+  const attach = useCallback(
+    (f: File, note: string | null = null) => {
+      if (!isHeicFile(f)) return attachReady(f, note);
+      if (f.size > MAX_PICK_BYTES) {
+        toast.error("Ảnh quá lớn (tối đa 20 MB).");
+        return;
+      }
+      const id = toast.loading("Đang chuyển ảnh HEIC sang JPG…");
+      convertHeicFile(f).then((jpg) => {
+        toast.dismiss(id);
+        if (jpg === f) toast.error("Không đọc được ảnh HEIC — chụp lại hoặc chọn ảnh JPG / PNG.");
+        else attachReady(jpg, note);
+      });
+    },
+    [attachReady],
+  );
 
   // Mở từ nút cạnh câu: câu đã nối sẵn → hiện ngay thẻ video (0 đ); chưa nối → đính kèm sẵn ảnh câu cắt từ đề (nếu
   // trang có) để học sinh chỉ việc bấm Gửi, không thì chờ học sinh gõ / chụp
@@ -400,7 +419,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             <input
               ref={fileRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
