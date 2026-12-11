@@ -1,0 +1,12 @@
+# EAS Build (app trong mobile/): chỉ gửi thư mục mobile lên máy build, không gửi web (~117 MB ảnh, mô hình 3D)
+/*
+!/mobile
+/mobile/node_modules
+/mobile/.expo
+/mobile/dist
+/mobile/.claude
+/mobile/__tests__
+/mobile/maestro
+# Firebase: bản build lấy từ biến tệp GOOGLE_SERVICES_JSON trên EAS
+/mobile/google-services.json
+/mobile/*-firebase-adminsdk-*.json
