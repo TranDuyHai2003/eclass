@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase (FCM) — không đưa lên git; bản build EAS lấy từ biến môi trường dạng tệp GOOGLE_SERVICES_JSON
+google-services.json
+*-firebase-adminsdk-*.json
