@@ -1,6 +1,7 @@
 import NextAuth from "next-auth";
 import authConfig from "./auth.config";
 import { NextResponse } from "next/server";
+import { isAppUA } from "@/lib/app-ua";
 
 const { auth } = NextAuth(authConfig);
 
@@ -37,6 +38,11 @@ export default auth((req) => {
       { success: false, error: "Demo Mode — tài khoản chỉ xem, không thể thay đổi dữ liệu." },
       { status: 403 },
     );
+  }
+
+  // 1c. Mở trong app (chế độ học sinh, PLAN-hoc-sinh.md) mà chưa đăng nhập → vào thẳng trang đăng nhập, không qua trang giới thiệu cho khách
+  if (!isLoggedIn && nextUrl.pathname === "/" && isAppUA(req.headers.get("user-agent"))) {
+    return NextResponse.redirect(new URL("/login", nextUrl));
   }
 
   // 2. Chặn truy cập trang login/register nếu đã đăng nhập

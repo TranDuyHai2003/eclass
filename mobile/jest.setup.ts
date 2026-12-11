@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 jest.mock("expo-router", () => require("./__tests__/mocks/expo-router"));
+jest.mock("react-native-webview", () => require("./__tests__/mocks/webview"));
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { version: "1.0.0" }, deviceName: "Test" } }));
 jest.mock("expo-secure-store", () => {
   const store = new Map<string, string>();

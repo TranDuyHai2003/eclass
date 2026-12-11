@@ -25,6 +25,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Prisma } from "@prisma/client";
 import type { ReactNode, ElementType } from "react";
 import { auth } from "@/auth";
+import { headers } from "next/headers";
+import { isAppUA } from "@/lib/app-ua";
 import { getEnrollmentStatus } from "@/actions/enrollment";
 import { EnrollButton } from "@/components/course/EnrollButton";
 import CourseCard from "@/components/course/CourseCard";
@@ -87,6 +89,8 @@ export default async function CoursePage({
   const isApproved = (session?.user as any)?.isApproved || isAdminOrTeacher;
   const userEmail = session?.user?.email || "";
   const userLevel = (session?.user as any)?.level;
+  // Trong app (chế độ học sinh): không hiện giá / lời mời mua (quy định thanh toán của App Store, Google Play)
+  const inApp = isAppUA((await headers()).get("user-agent"));
 
   // Visibility rule: students can only access courses matching their level
   if (!isAdminOrTeacher && userLevel && course.level !== userLevel) {
@@ -402,6 +406,12 @@ export default async function CoursePage({
 
                 <div className="relative z-10 space-y-8">
                   <div className="space-y-4">
+                    {inApp ? (
+                      <p className="text-base font-bold text-slate-700" data-testid="course-app-unlock">
+                        Thầy mở khoá khoá học cho học sinh của lớp.
+                      </p>
+                    ) : (
+                    <>
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-black uppercase tracking-widest border border-emerald-100">
                       Đang mở đăng ký
                     </div>
@@ -422,6 +432,8 @@ export default async function CoursePage({
                         )}
                       </div>
                     </div>
+                    </>
+                    )}
                   </div>
 
                   <div className="space-y-4 pt-4 border-t border-slate-50">
@@ -502,10 +514,10 @@ export default async function CoursePage({
 
           <div className="flex-1 flex flex-col pl-1">
             <span className="text-[10px] font-black text-white/40 uppercase tracking-widest leading-none">
-              Học phí
+              {inApp ? "Vào học" : "Học phí"}
             </span>
             <span className="text-sm font-black text-white mt-1">
-              {(c.price || 0) > 0 ? `${c.price!.toLocaleString()}đ` : "Miễn phí"}
+              {inApp ? "Thầy mở khoá" : (c.price || 0) > 0 ? `${c.price!.toLocaleString()}đ` : "Miễn phí"}
             </span>
           </div>
 

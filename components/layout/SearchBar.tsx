@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { isAppUA } from "@/lib/app-ua";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, Loader2, BookOpen, X, PlayCircle } from "lucide-react";
 import { getSearchIndex, type SearchIndex } from "@/actions/search";
@@ -163,11 +164,14 @@ export function SearchBar() {
                         </h4>
                       </div>
                       
-                      <div className="shrink-0 text-right pr-2">
-                        <span className="font-black text-xs text-slate-950 group-hover:text-blue-600 transition-colors">
-                          {course.price ? `${course.price.toLocaleString()}đ` : "Miễn phí"}
-                        </span>
-                      </div>
+                      {/* Trong app không hiện giá (quy định thanh toán của cửa hàng); kết quả chỉ hiện sau khi gõ nên đọc navigator ở đây không lệch lúc hydrate */}
+                      {!isAppUA(typeof navigator === "undefined" ? null : navigator.userAgent) && (
+                        <div className="shrink-0 text-right pr-2">
+                          <span className="font-black text-xs text-slate-950 group-hover:text-blue-600 transition-colors">
+                            {course.price ? `${course.price.toLocaleString()}đ` : "Miễn phí"}
+                          </span>
+                        </div>
+                      )}
                     </Link>
                   ))}
                 </div>

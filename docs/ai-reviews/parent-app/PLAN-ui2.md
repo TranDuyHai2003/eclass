@@ -70,6 +70,8 @@ Làm theo bản mẫu 3.1. Thầy chưa duyệt riêng bản mẫu 3.1, nên ph�
 - Maestro 01 / 02 / 04 đã sửa theo trang mới nhưng chưa chạy trên máy thật.
 
 ## 7. Gắn web teacherduc.me vào app bằng WebView (thầy hỏi 10/12/2026, chưa làm)
+> 11/12/2026: thầy chốt cách khác: học sinh đăng nhập tài khoản web thì vào thẳng WebView, phụ huynh vào giao diện phụ huynh. Kế hoạch mới ở `PLAN-hoc-sinh.md`; phần dưới đây chỉ còn để tham khảo.
+
 Làm được. Đây là kế hoạch để thầy duyệt trước khi code.
 - Kỹ thuật: thêm `react-native-webview` (thư viện native, phải build bản app mới, không cập nhật nóng được). Một màn `app/web.tsx` nhận đường dẫn, có thanh tên trang + nút Quay lại + thanh tải, mất mạng thì hiện màn báo lỗi của app. Chỉ cho mở tên miền teacherduc.me, liên kết ngoài mở bằng trình duyệt.
 - Việc chính là đăng nhập: app phụ huynh dùng mã `tdp_…`, web dùng phiên NextAuth của học sinh / giáo viên. Phụ huynh không có tài khoản web. Hai cách:

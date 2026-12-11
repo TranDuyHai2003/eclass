@@ -1,4 +1,4 @@
-/** Tuỳ chọn trên máy: cỡ chữ Vừa / Lớn / Rất lớn (×1 / ×1,12 / ×1,25), đã xem hướng dẫn chưa (PLAN mục 8.1, 8.3) */
+/** Tuỳ chọn trên máy: cỡ chữ Vừa / Lớn / Rất lớn (×1 / ×1,12 / ×1,25), đã xem hướng dẫn chưa (PLAN mục 8.1, 8.3), chế độ học sinh (PLAN-hoc-sinh.md) */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { KEYS, readJson, writeJson } from "@/lib/storage";
 
@@ -13,8 +13,10 @@ interface Prefs {
   fontSizeChosen: boolean;
   /** iOS: đã bấm "Để sau" ở màn bật thông báo (Android không có nút này) */
   pushSkipped: boolean;
+  /** Máy này dùng app ở chế độ học sinh: mở app là vào thẳng web teacherduc.me */
+  studentMode: boolean;
 }
-const DEFAULT: Prefs = { fontSize: "normal", guideSeen: false, fontSizeChosen: false, pushSkipped: false };
+const DEFAULT: Prefs = { fontSize: "normal", guideSeen: false, fontSizeChosen: false, pushSkipped: false, studentMode: false };
 
 interface PrefsCtx {
   prefs: Prefs;
@@ -22,8 +24,9 @@ interface PrefsCtx {
   setFontSize: (f: FontSize, chosen?: boolean) => void;
   setGuideSeen: (v: boolean) => void;
   setPushSkipped: (v: boolean) => void;
+  setStudentMode: (v: boolean) => void;
 }
-const Ctx = createContext<PrefsCtx>({ prefs: DEFAULT, ready: false, setFontSize: () => {}, setGuideSeen: () => {}, setPushSkipped: () => {} });
+const Ctx = createContext<PrefsCtx>({ prefs: DEFAULT, ready: false, setFontSize: () => {}, setGuideSeen: () => {}, setPushSkipped: () => {}, setStudentMode: () => {} });
 
 export function PrefsProvider({ children, initial }: { children: React.ReactNode; initial?: Partial<Prefs> }) {
   const [prefs, setPrefs] = useState<Prefs>({ ...DEFAULT, ...initial });
@@ -43,7 +46,7 @@ export function PrefsProvider({ children, initial }: { children: React.ReactNode
     });
   }, []);
   const value = useMemo<PrefsCtx>(
-    () => ({ prefs, ready, setFontSize: (fontSize, chosen = true) => update(chosen ? { fontSize, fontSizeChosen: true } : { fontSize }), setGuideSeen: (guideSeen) => update({ guideSeen }), setPushSkipped: (pushSkipped) => update({ pushSkipped }) }),
+    () => ({ prefs, ready, setFontSize: (fontSize, chosen = true) => update(chosen ? { fontSize, fontSizeChosen: true } : { fontSize }), setGuideSeen: (guideSeen) => update({ guideSeen }), setPushSkipped: (pushSkipped) => update({ pushSkipped }), setStudentMode: (studentMode) => update({ studentMode }) }),
     [prefs, ready, update],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

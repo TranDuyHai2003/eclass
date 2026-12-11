@@ -79,6 +79,8 @@ export interface Env {
   config?: Config;
   fontSize?: FontSize;
   guideSeen?: boolean;
+  /** Máy đã chọn chế độ học sinh */
+  studentMode?: boolean;
   /** Nạp sẵn cache (mô phỏng dữ liệu lần trước) */
   seed?: (qc: QueryClient) => void;
   /** Dùng QueryClient thật của app (retry, networkMode…) thay vì bản retry:false */
@@ -92,7 +94,7 @@ export async function renderApp(ui: React.ReactElement, env: Env = {}) {
   const metrics: Metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } };
   const result = await render(
     <SafeAreaProvider initialMetrics={metrics}>
-    <PrefsProvider initial={{ fontSize: env.fontSize ?? "normal", guideSeen: env.guideSeen ?? true }}>
+    <PrefsProvider initial={{ fontSize: env.fontSize ?? "normal", guideSeen: env.guideSeen ?? true, studentMode: env.studentMode ?? false }}>
       <NetworkProvider initial={{ online: env.online ?? true, known: true }}>
         <QueryClientProvider client={qc}>
           <ConfigProvider initial={env.config ?? { ...DEFAULT_CONFIG, serverTime }}>

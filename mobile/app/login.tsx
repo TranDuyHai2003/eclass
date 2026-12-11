@@ -1,7 +1,9 @@
-/** (Đăng nhập): SĐT · mật khẩu + Hiện · [Đăng nhập] · "Quên mật khẩu? Gọi thầy"; sai → "Còn 3 lần thử"; có mã chờ → thêm con sau khi vào (PLAN mục 8.3) */
+/** (Đăng nhập phụ huynh): SĐT · mật khẩu + Hiện · [Đăng nhập] · "Quên mật khẩu? Gọi thầy"; sai → "Còn 3 lần thử"; có mã chờ → thêm con sau khi vào (PLAN mục 8.3); gõ email → nhắc lối học sinh (PLAN-hoc-sinh.md) */
 import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Screen, T, Button, Field, Banner, CallTeacher, colors } from "@/ui";
+import { Pressable } from "react-native";
+import { Screen, T, Icon, Button, Field, Banner, CallTeacher, colors } from "@/ui";
+import { usePrefs } from "@/state/prefs";
 import { api } from "@/api/endpoints";
 import { isApiError } from "@/api/client";
 import { useAuth } from "@/state/auth";
@@ -11,6 +13,12 @@ import { normalizePhone, phoneError } from "@/lib/validate";
 export default function Login() {
   const router = useRouter();
   const auth = useAuth();
+  const { setStudentMode } = usePrefs();
+  const openStudent = () => {
+    setStudentMode(true);
+    router.dismissAll();
+    router.replace("/student");
+  };
   const p = useLocalSearchParams<{ phone?: string; pendingCode?: string; pendingRelation?: string }>();
   const [phone, setPhone] = useState(p.phone ?? "");
   const [password, setPassword] = useState("");
@@ -22,7 +30,8 @@ export default function Login() {
 
   const submit = async () => {
     if (busy) return;
-    const e = { phone: phoneError(phone), password: password ? null : "Hãy nhập mật khẩu." };
+    // Học sinh gõ email tài khoản web vào ô số điện thoại → chỉ lối đúng thay vì báo "số điện thoại sai"
+    const e = { phone: phone.includes("@") ? "Đây là ô số điện thoại của phụ huynh. Học sinh bấm \"Bạn là học sinh?\" ở cuối màn này." : phoneError(phone), password: password ? null : "Hãy nhập mật khẩu." };
     setErrs(e);
     if (e.phone || e.password) return;
     setBusy(true);
@@ -74,6 +83,12 @@ export default function Login() {
       ) : null}
       <Button title="Đăng nhập" onPress={submit} busy={busy} busyTitle="Đang đăng nhập…" testID="login-submit" />
       <CallTeacher prefix="Quên mật khẩu? Gọi thầy" />
+      <Pressable accessibilityRole="button" onPress={openStudent} hitSlop={8} style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10 }, pressed && { opacity: 0.6 }]} testID="login-student">
+        <T bold color={colors.purple}>
+          Bạn là học sinh? Vào học bằng tài khoản web
+        </T>
+        <Icon name="chevronRight" size={20} color={colors.purple} />
+      </Pressable>
     </Screen>
   );
 }

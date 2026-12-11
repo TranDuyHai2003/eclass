@@ -6,6 +6,8 @@ import { prismaBase } from "@/lib/prisma"
 import { beVietnam } from "@/lib/fonts/be-vietnam";
 import { isPointsEnabled } from "@/lib/points/config"
 import { cn } from "@/lib/utils"
+import { headers } from "next/headers"
+import { isAppUA } from "@/lib/app-ua"
 
 export const metadata = { title: "Đăng nhập" }
 
@@ -21,6 +23,8 @@ const getSiteStats = unstable_cache(
 
 export default async function LoginPage() {
   const stats = await getSiteStats().catch(() => null)
+  // Trong app (chế độ học sinh): không mở lối tạo tài khoản (Apple 5.1.1: tạo được thì phải xoá được trong app)
+  const inApp = isAppUA((await headers()).get("user-agent"))
   const bullets = [
     { text: "Video bài giảng theo lộ trình từng chương", dot: "bg-[#A78BFA]" },
     { text: "Đề kiểm tra chấm tự động, lời giải chi tiết từng câu", dot: "bg-[#A78BFA]" },
@@ -51,12 +55,18 @@ export default async function LoginPage() {
             .
           </p>
           <div aria-hidden className="h-px bg-[#ECE9F5]" />
-          <p className="text-center text-[#3B3650]">
-            Chưa có tài khoản?{" "}
-            <Link href="/register" className="font-bold text-[#5B2BD6] hover:text-[#4319A8]">
-              Đăng ký ngay
-            </Link>
-          </p>
+          {inApp ? (
+            <p className="text-center text-[#3B3650]" data-testid="login-app-register">
+              Chưa có tài khoản? Đăng ký trên trang <span className="font-bold">teacherduc.me</span> hoặc hỏi thầy, rồi đăng nhập tại đây.
+            </p>
+          ) : (
+            <p className="text-center text-[#3B3650]">
+              Chưa có tài khoản?{" "}
+              <Link href="/register" className="font-bold text-[#5B2BD6] hover:text-[#4319A8]">
+                Đăng ký ngay
+              </Link>
+            </p>
+          )}
         </div>
       </div>
 

@@ -97,6 +97,7 @@ function Root() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: "slide_from_right" }}>
         <Stack.Screen name="scan" options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="guide" options={{ animation: "fade", presentation: "transparentModal" }} />
+        <Stack.Screen name="student" options={{ animation: "fade", gestureEnabled: false }} />
       </Stack>
       <RemovedChildDialog />
     </>
