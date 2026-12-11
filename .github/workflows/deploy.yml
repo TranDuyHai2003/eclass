@@ -39,7 +39,8 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16
+        # Có sẵn pgvector (cột VideoSegment.embedding kiểu vector của Trợ lý AI); pg_trgm, unaccent có sẵn trong Postgres
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -71,14 +72,22 @@ jobs:
       # Dựng bảng thẳng từ schema.prisma: chuỗi migration không chạy lại được từ đầu trên DB trống
       # (migration 20260602000000_baseline tạo lại bảng đã có — trên prod nó chỉ được đánh dấu đã chạy).
       # Migration thật vẫn chạy trên Heroku ở bước release (Procfile: prisma migrate deploy).
+      # Trước đó: phần đầu migration Trợ lý AI (extension vector / pg_trgm / unaccent + 2 hàm tìm kiếm lib/ai/search.ts dùng),
+      # vì schema.prisma không mô tả được (cột vector là Unsupported).
+      - name: Bật extension + hàm tìm kiếm của Trợ lý AI
+        run: sed -n '1,/^CREATE TYPE/p' prisma/migrations/20261212000000_ai_video/migration.sql | grep -v '^CREATE TYPE' | psql "$DATABASE_URL" -v ON_ERROR_STOP=1
+
       - name: Tạo bảng DB thử
         run: npx prisma db push --skip-generate
 
       - name: Typecheck
         run: npx tsc --noEmit -p .
 
+      # Từng file một (--test-concurrency=1): nhiều file dùng hàng đợi / dữ liệu chung toàn DB (thông báo "mọi lớp", quét push,
+      # nhắc hạn mọi phụ huynh, hàng đợi embed của Trợ lý AI, khoá chung khối) → chạy song song thì file này gửi mất / xoá mất
+      # dữ liệu của file kia; lượt chạy theo lịch 10–11/12/2026 trượt vì thế. Chạy tuần tự chỉ thêm khoảng 1 phút.
       - name: Test logic (chặn deploy nếu lỗi)
-        run: node --no-experimental-strip-types --test --test-reporter=spec -r ./tests/setup/register.cjs $(find tests -name '*.test.ts' -not -path 'tests/world/*' | sort)
+        run: node --no-experimental-strip-types --test --test-concurrency=1 --test-reporter=spec -r ./tests/setup/register.cjs $(find tests -name '*.test.ts' -not -path 'tests/world/*' | sort)
 
       - name: Test game Thế giới Toán (không chặn deploy)
         continue-on-error: true

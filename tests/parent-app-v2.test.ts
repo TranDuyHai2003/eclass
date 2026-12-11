@@ -74,6 +74,8 @@ const vn = (s: string) => new Date(`${s}+07:00`);
 async function family(opts: { classId?: string | null } = {}) {
   const t = await fx.user({ role: "TEACHER" });
   const s = await fx.user({ classId: opts.classId ?? null });
+  // Khối ADVANCED: khoá chung khối BASIC do file test khác tạo / xoá song song không lọt vào bài của con (xem tests/parent-api.test.ts)
+  await prisma.user.update({ where: { id: s.id }, data: { level: "ADVANCED" } });
   const p = await prisma.$transaction((tx) => createParent(tx, { name: "Phụ huynh", phone: nextPhone(), password: "matkhau123" }));
   await linkByCode(p.id, (await createLinkCode(s.id, t.id)).code, "Mẹ");
   const token = await createSession(p.id, {});
@@ -122,8 +124,8 @@ describe("thông báo + push", () => {
     await notifyParents([a.parent.id], a.child.id, { type: "announcement", title: "Đến hạn", body: "B", now: vn("2026-12-09T20:00:00") });
     await notifyParents([a.parent.id], a.child.id, { type: "announcement", title: "Chưa đến", body: "B", now: vn("2026-12-09T22:00:00") });
     sent = [];
-    const r = await sweepPush(vn("2026-12-09T20:30:00"));
-    assert.ok(r.notifications >= 1); // thông báo của test khác (không có máy) cũng được quét
+    const r = await sweepPush(vn("2026-12-09T20:30:00"), [a.parent.id]);
+    assert.equal(r.notifications, 1); // chỉ quét thông báo của phụ huynh này (file test khác chạy song song)
     assert.equal(r.pushed, 1);
     assert.equal(r.removedDevices, 1);
     const msgs = sent.flat();
@@ -135,18 +137,18 @@ describe("thông báo + push", () => {
     assert.ok(rows[0].sentAt && !rows[1].sentAt);
     // Sáng hôm sau mục thứ hai được gửi
     sent = [];
-    await sweepPush(vn("2026-12-10T07:16:00"));
+    await sweepPush(vn("2026-12-10T07:16:00"), [a.parent.id]);
     assert.deepEqual(sent.flat().map((m) => m.title), ["Chưa đến"]);
     // Gửi lỗi mạng → không đánh dấu, ghi pushError, lần sau thử lại
     await notifyParents([a.parent.id], null, { type: "schedule", title: "Lỗi", body: "B", now: vn("2026-12-10T07:20:00") });
     configurePush({ transport: async () => { throw new Error("ECONNRESET"); } });
-    await sweepPush(vn("2026-12-10T07:21:00"));
+    await sweepPush(vn("2026-12-10T07:21:00"), [a.parent.id]);
     const failed = (await notifs(a.parent.id)).at(-1)!;
     assert.equal(failed.sentAt, null);
     assert.match(failed.pushError ?? "", /ECONNRESET/);
     sent = [];
     configurePush({ transport: async (msgs) => (sent.push(msgs), msgs.map(() => ({ status: "ok" as const }))) });
-    await sweepPush(vn("2026-12-10T07:22:00"));
+    await sweepPush(vn("2026-12-10T07:22:00"), [a.parent.id]);
     assert.deepEqual(sent.flat().map((m) => m.title), ["Lỗi"]);
   });
   test("trung tâm thông báo: phân trang, đánh dấu đã đọc theo id / tất cả, đếm chưa đọc", async () => {

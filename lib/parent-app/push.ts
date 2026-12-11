@@ -54,8 +54,10 @@ export interface SweepResult {
   removedDevices: number;
 }
 
-/** Gửi mọi thông báo đến hạn. Chạy đồng thời thì dùng chung một lượt. */
-export function sweepPush(now: Date = new Date()): Promise<SweepResult> {
+/** Gửi mọi thông báo đến hạn. Chạy đồng thời thì dùng chung một lượt.
+ *  onlyParentIds: chỉ cho test — các file test chạy song song cùng DB, quét chung thì file này gửi mất thông báo của file kia. */
+export function sweepPush(now: Date = new Date(), onlyParentIds?: string[]): Promise<SweepResult> {
+  if (onlyParentIds) return doSweep(now, onlyParentIds);
   if (sweeping) return sweeping;
   sweeping = doSweep(now).finally(() => {
     sweeping = null;
@@ -63,10 +65,10 @@ export function sweepPush(now: Date = new Date()): Promise<SweepResult> {
   return sweeping;
 }
 
-async function doSweep(now: Date): Promise<SweepResult> {
+async function doSweep(now: Date, onlyParentIds?: string[]): Promise<SweepResult> {
   const result: SweepResult = { notifications: 0, pushed: 0, removedDevices: 0 };
   const due = await prisma.parentNotification.findMany({
-    where: { sentAt: null, silent: false, sendAfter: { lte: now } },
+    where: { sentAt: null, silent: false, sendAfter: { lte: now }, ...(onlyParentIds ? { parentId: { in: onlyParentIds } } : {}) },
     orderBy: { createdAt: "asc" },
     take: 500,
     select: { id: true, parentId: true, title: true, body: true, data: true },

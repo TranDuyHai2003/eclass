@@ -60,6 +60,8 @@ const NOW = vn("2026-12-09T20:00:00"); // Thứ 4, trong giờ học 19:00–21:
 async function family(opts: { classId?: string | null; relation?: S.Child["relation"]; name?: string } = {}) {
   const t = await fx.user({ role: "TEACHER" });
   const s = await fx.user({ classId: opts.classId ?? null });
+  // Khối ADVANCED: khoá chung khối BASIC do file test khác tạo / xoá song song không lọt vào bài của con (xem tests/parent-api.test.ts)
+  await prisma.user.update({ where: { id: s.id }, data: { level: "ADVANCED" } });
   if (opts.name) await prisma.user.update({ where: { id: s.id }, data: { name: opts.name } });
   const p = await prisma.$transaction((tx) => createParent(tx, { name: "Phụ huynh", phone: nextPhone(), password: "matkhau123" }));
   await linkByCode(p.id, (await createLinkCode(s.id, t.id)).code, (opts.relation ?? "Mẹ") as "Mẹ");
@@ -108,7 +110,7 @@ describe("chính sách push (Luật 2)", () => {
     // Sweep chỉ đẩy 3 thông báo chung + tin nhắn
     await prisma.parentDevice.create({ data: { parentId: a.parent.id, expoToken: `ExponentPushToken[v4-${a.parent.id}]`, platform: "android" } });
     sent = [];
-    await sweepPush(new Date(NOW.getTime() + 60_000));
+    await sweepPush(new Date(NOW.getTime() + 60_000), [a.parent.id]);
     const mine = sent.flat().filter((m) => m.to.includes(a.parent.id));
     assert.deepEqual(mine.map((m) => m.title).sort(), ["TB0", "TB1", "TB2", "Thầy nhắn"].sort());
     // Tuần sau lại được 3

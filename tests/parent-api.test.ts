@@ -71,6 +71,13 @@ async function parentWithChild(child?: { id: string }) {
 const req = (path: string, init: RequestInit & { token?: string; headers?: Record<string, string> } = {}) =>
   new Request(`http://localhost${path}`, { ...init, headers: { "content-type": "application/json", ...(init.token ? { authorization: `Bearer ${init.token}` } : {}), ...(init.headers ?? {}) } });
 const params = (id: string) => ({ params: Promise.resolve({ id, childId: id }) });
+// Khoá không gắn lớp hiện cho mọi học sinh cùng khối (getVisibleCourseIds). Fixture của các file test khác chạy song song tạo
+// khoá như vậy ở khối BASIC (mặc định) → lọt vào số liệu của con. Học sinh khối ADVANCED: không test nào tạo khoá chung khối đó.
+async function isolatedStudent(classId: string) {
+  const s = await fx.user({ classId });
+  await prisma.user.update({ where: { id: s.id }, data: { level: "ADVANCED" } });
+  return s;
+}
 
 describe("phiên", () => {
   test("token tdp_ chỉ lưu băm; thiếu / sai / thu hồi / hết hạn / phụ huynh đã xoá → SESSION_EXPIRED; gia hạn khi còn < 60 ngày", async () => {
@@ -216,7 +223,7 @@ describe("phân quyền: mọi route children/{id}/* qua requireChild", () => {
 describe("đối chiếu số liệu với web", () => {
   test("điểm chính = điểm cao nhất lượt có điểm (analytics); chờ chấm; mở lại bài bị bỏ; hạn = effectiveDueDate; trung bình bỏ chờ chấm; sắp xếp", async () => {
     const cls = await fx.cls();
-    const s = await fx.user({ classId: cls.id });
+    const s = await isolatedStudent(cls.id);
     const { lesson: l1, test: t1 } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-12T12:00:00Z") });
     const { lesson: l2, test: t2 } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-01T12:00:00Z"), type: "EXAM" });
     const { lesson: l3, test: t3 } = await fx.homeworkTest({ classIds: [cls.id], dueDate: null });
@@ -270,7 +277,7 @@ describe("đối chiếu số liệu với web", () => {
 
   test("BTVN nộp ảnh: hạn = lessonDue (hạn lớp → hạn đề BTVN); trạng thái; nhận xét; chữa bài; chưa xếp lớp chỉ bài đã nộp", async () => {
     const cls = await fx.cls();
-    const s = await fx.user({ classId: cls.id });
+    const s = await isolatedStudent(cls.id);
     const l1 = await fx.homeworkLesson({ classIds: [cls.id] }); // hạn riêng lớp 06/12 → quá hạn, chưa nộp
     const l2 = await fx.homeworkLesson({ classIds: [cls.id] }); // không hạn, nộp PENDING
     const { lesson: l3 } = await fx.homeworkTest({ classIds: [cls.id], dueDate: new Date("2026-12-20T12:00:00Z") }); // hạn từ đề BTVN
@@ -305,7 +312,7 @@ describe("đối chiếu số liệu với web", () => {
   test("điểm danh của con: tỉ lệ tháng, chưa có buổi → null, chỉ tháng được hỏi; tổng quan + cần chú ý + hoạt động; con online không có điểm danh", async () => {
     const cls = await fx.cls();
     const t = await fx.user({ role: "TEACHER" });
-    const s = await fx.user({ classId: cls.id });
+    const s = await isolatedStudent(cls.id);
     const { parent } = await parentWithChild(s);
     await saveSchedule({ classId: cls.id, userId: t.id, items: [{ weekday: 3, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }, { weekday: 5, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" }] });
     const mark = (day: string, status: "PRESENT" | "LATE" | "ABSENT_EXCUSED" | "ABSENT_UNEXCUSED", note?: string) => saveAttendance({ classId: cls.id, day, rows: [{ studentId: s.id, status, note }], userId: t.id }, NOW);
@@ -353,7 +360,9 @@ describe("đối chiếu số liệu với web", () => {
     assert.ok(act.items.some((a) => a.type === "attendance" && a.detail === "Thầy ghi: Không báo"));
     // Không lộ dữ liệu cấm
     const blob = JSON.stringify(sum) + JSON.stringify(await childGrades(s.id, NOW));
-    for (const bad of [s.email, "answers", "correctAnswer", "balance", "xu", "pdfUrl"]) assert.ok(!blob.includes(bad), `lộ ${bad}`);
+    // Tên trường so cả dấu ngoặc kép: id ngẫu nhiên (cuid) đôi khi chứa "xu" → so chuỗi thô báo nhầm
+    assert.ok(!blob.includes(s.email!), "lộ email");
+    for (const bad of ["answers", "correctAnswer", "balance", "xu", "pdfUrl"]) assert.ok(!blob.includes(`"${bad}":`), `lộ ${bad}`);
     // Con online: không điểm danh
     await prisma.user.update({ where: { id: s.id }, data: { studentType: "ONLINE" } });
     const sum2 = await childSummary(await requireChild(parent.id, s.id), NOW, null, parent.id);

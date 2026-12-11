@@ -796,7 +796,12 @@ describe("Đợt hoàn thiện — gợi ý theo đoạn nối sẵn, bài kiể
     // Người thấy mọi khoá (thầy, học sinh chưa xếp lớp): chương ẩn vẫn bị loại, kể cả khi đoạn trong chương ẩn gần nghĩa nhất
     const [vHidden] = await getAi()!.embed(["Đơn điệu nâng cao (chương ẩn) Xét tính đơn điệu của hàm số có tham số"], "query");
     const open = await findCandidates({ vector: vHidden, courseIds: null, limit: 12 });
-    assert.equal(open.length, 12, "quét chính xác: đủ 12 ứng viên dù đoạn gần nhất nằm trong chương ẩn");
+    // DB trống của CI chỉ có vài đoạn do test tạo → kỳ vọng min(12, số đoạn có vector ngoài chương ẩn)
+    const [{ n: openCount }] = await prisma.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM "VideoSegment" s JOIN "Lesson" l ON l.id = s."lessonId" JOIN "Chapter" c ON c.id = l."chapterId"
+      WHERE s.embedding IS NOT NULL AND c."isHidden" = false`;
+    assert.ok(openCount >= 2, "đủ dữ liệu để bài kiểm có nghĩa");
+    assert.equal(open.length, Math.min(12, openCount), "quét chính xác: đủ ứng viên dù đoạn gần nhất nằm trong chương ẩn");
     assert.ok(!open.some((h) => h.id === S.l3seg), "không trả đoạn trong chương ẩn");
   });
 
