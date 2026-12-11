@@ -296,6 +296,21 @@ model AiGrade {
 }
 ```
 
+### 11.5b. Thử chấm bài thầy đã chấm (11/12/2026, `tests/tools/eval-grade.ts`, khoá miễn phí — thầy cho phép)
+
+77 bài BTVN ảnh đã chấm tay (toàn bộ 17 bài Chưa đạt có ảnh + 60 Đạt ngẫu nhiên), gửi đề PDF + lời giải PDF + ảnh vở, không tên học sinh, model `gemini-3.5-flash-lite`. 75 chấm được (2 bài ảnh `.heic` bị CDN trả 403).
+
+| Thầy \ AI | Đạt | Chưa đạt | Cần thầy xem |
+|---|---|---|---|
+| Đạt (58) | 51 | 6 | 1 |
+| Chưa đạt (17) | 8 | 9 | 0 |
+
+- Khớp 81 % (60/74 bài AI kết luận); bắt được 9/17 bài Chưa đạt; đánh oan 6/58 bài Đạt. Độ chắc chắn không đáng tin: 59 bài AI cho Đạt với ≥ 0,85 thì 8 bài thầy cho Chưa đạt → **chưa thể có tab "Chắc đạt" duyệt hàng loạt**.
+- AI giỏi: nộp nhầm bài (3/3 bài thầy ghi "nhầm bài"), chụp thiếu ít trang (6 bài).
+- AI trượt: 6 bài thầy ghi "Fail" không lý do mà AI thấy làm đúng (chưa biết lý do của thầy); chuẩn "trình bày phải nói rõ lý do" của thầy chặt hơn AI; đề ôn tập dài làm một phần thầy vẫn cho Đạt nhưng AI đánh "thiếu"; có bài AI ghi incomplete = true mà vẫn cho Đạt (lời dặn chưa ép nhất quán).
+- Token: TB 35.500 / bài (phần lớn là 2 PDF đề + lời giải), 25–60 s / bài; 2,66 triệu token cho 75 bài.
+- Bước tiếp: thầy xem 15 bài lệch, cho biết lý do "Fail" và chuẩn "đủ bài" → chỉnh lời dặn, chạy lại cùng bộ (results.jsonl ở scratchpad, không commit vì có dữ liệu học sinh).
+
 ### 11.6. Chi phí & rủi ro
 - 100 bài/ngày × 3 ảnh: Gemini Flash ≈ vài trăm nghìn đến 1 triệu đồng/tháng; ghi `tokens` để có số thật sau tuần đầu.
 - Chữ xấu / ảnh mờ → "Cần thầy xem", không đoán. Lời giải đúng nhưng khác cách thầy → prompt yêu cầu chấm theo đúng/sai toán học, đáp án của thầy chỉ là tham chiếu; vẫn dễ sai nên mức tin cậy phải thấp hơn khi khác cách.
