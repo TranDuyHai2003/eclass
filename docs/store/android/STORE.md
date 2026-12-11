@@ -107,7 +107,7 @@ Bản đầu tiên: lịch học, điểm danh, điểm số, bài tập, xin ng
 
 ## 7. Việc cần trước khi tải bản build đầu tiên
 1. Thầy đồng ý deploy web (API app Đợt 2–4, chế độ học sinh, trang quyền riêng tư mới).
-2. Tạo tài khoản Expo, chạy `eas init` trong `mobile/` (thêm projectId vào app.json).
+2. ~~Tạo tài khoản Expo, chạy `eas init`~~ — xong 11/12/2026: dự án `@haiduytran2003/thatdehoctoan`, projectId trong app.json. Quyền Android chỉ còn Internet, rung, máy ảnh (+ thông báo từ expo-notifications); đã chặn ghi âm và quyền bộ nhớ cũ.
 3. Tạo dự án Firebase (miễn phí) → thêm app Android tên gói trên → tải `google-services.json`; tải khoá tài khoản dịch vụ FCM v1 lên Expo (để gửi thông báo đẩy).
 4. `eas build -p android --profile production` → tệp .aab → tải lên Kiểm thử kín.
 5. Thử trên điện thoại thật trước khi mời 12 người thử.

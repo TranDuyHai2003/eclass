@@ -52,6 +52,12 @@
             "DEFAULT"
           ]
         }
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
       ]
     },
     "web": {
@@ -73,7 +79,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép."
+          "cameraPermission": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ]
     ],
@@ -85,6 +93,12 @@
     },
     "runtimeVersion": {
       "policy": "appVersion"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "5f8d6681-649c-4d04-96bc-a9cfe593f906"
+      }
+    },
+    "owner": "haiduytran2003"
   }
 }
