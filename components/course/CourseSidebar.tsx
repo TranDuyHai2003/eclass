@@ -25,6 +25,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { submitHomework } from "@/actions/homework";
 import { compressImage } from "@/lib/compressImage";
+import { attachmentName, openAttachment } from "@/lib/attachment-name";
 
 type Attachment = {
   id: string;
@@ -183,7 +184,8 @@ export default function CourseSidebar({
       if (!res.data?.publicUrl) {
         throw new Error("Server không trả về URL hợp lệ");
       }
-      return { name: file.name, url: res.data.publicUrl, size: compressed.size };
+      // compressed.name: ảnh HEIC đã đổi sang .jpg
+      return { name: compressed.name, url: res.data.publicUrl, size: compressed.size };
     } catch (error) {
       console.error(`[Upload Error] File ${file.name}:`, error);
       const axiosError = error as { response?: { data?: { message?: string } }; message?: string };
@@ -640,7 +642,7 @@ export default function CourseSidebar({
                                           <div key={idx} className="flex items-center gap-2 p-2 bg-white border border-slate-100 rounded-xl text-[10px]">
                                             <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />
                                             <div className="flex-1 min-w-0">
-                                              <span className="font-bold text-slate-700 truncate block">{file.name}</span>
+                                              <span className="font-bold text-slate-700 truncate block">{attachmentName(file)}</span>
                                               <span className={cn(
                                                 "text-[10px] font-black",
                                                 isExisting ? "text-slate-400" : "text-blue-500"
@@ -649,7 +651,7 @@ export default function CourseSidebar({
                                               </span>
                                             </div>
                                             <div className="flex items-center gap-1">
-                                              <a href={file.url} target="_blank" className="p-1 rounded bg-slate-50 text-slate-400 hover:text-blue-600 transition-colors">
+                                              <a href={file.url} target="_blank" onClick={(e) => openAttachment(e, file?.url)} className="p-1 rounded bg-slate-50 text-slate-400 hover:text-blue-600 transition-colors">
                                                 <Eye className="w-2.5 h-2.5" />
                                               </a>
                                               {canDelete && (

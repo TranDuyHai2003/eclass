@@ -1,6 +1,9 @@
 import imageCompression from "browser-image-compression";
+import { convertHeicFile } from "./heic";
 
-export const compressImage = async (file: File): Promise<File> => {
+export const compressImage = async (input: File): Promise<File> => {
+  // HEIC: canvas không đọc được → đổi sang JPEG trước (đổi lỗi thì giữ tệp gốc như trước)
+  const file = await convertHeicFile(input);
   if (!file.type || !file.type.startsWith("image/")) return file;
   if (file.type === "image/svg+xml" || file.type === "image/gif") return file;
 

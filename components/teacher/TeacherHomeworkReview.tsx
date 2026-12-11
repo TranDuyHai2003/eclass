@@ -25,7 +25,7 @@ import { gradeHomework, deleteHomeworkSubmission, listApprovedHomework } from "@
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { getAvatarThumbUrl } from "@/lib/game-rank";
-import { attachmentName, isImageName } from "@/lib/attachment-name";
+import { attachmentName, isImageName, openAttachment } from "@/lib/attachment-name";
 
 interface TeacherHomeworkReviewProps {
   /** Toàn bộ bài cần chấm/chưa đạt + trang đầu của bài đã đạt */
@@ -348,6 +348,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                           key={i} 
                           href={file.url} 
                           target="_blank" 
+                          onClick={(e) => openAttachment(e, file?.url)}
                           className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl hover:bg-blue-50 transition-colors group"
                         >
                            {isImageName(attachmentName(file)) ? <ImageIcon className="w-4 h-4 text-blue-500" /> : <FileText className="w-4 h-4 text-blue-500" />}

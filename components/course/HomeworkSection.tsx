@@ -19,7 +19,7 @@ import { submitHomework, deleteDraftFile } from "@/actions/homework";
 import { compressImage } from "@/lib/compressImage";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
-import { attachmentName, isImageName } from "@/lib/attachment-name";
+import { attachmentName, isImageName, openAttachment } from "@/lib/attachment-name";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
@@ -171,7 +171,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                           </div>
                           <div className="flex-1 min-w-0">
                              <p className="text-xs font-bold text-slate-700 truncate">{attachmentName(file)}</p>
-                             <a href={file.url} target="_blank" className="text-[9px] font-black text-blue-600 uppercase hover:underline">Xem tệp</a>
+                             <a href={file.url} target="_blank" onClick={(e) => openAttachment(e, file?.url)} className="text-[9px] font-black text-blue-600 uppercase hover:underline">Xem tệp</a>
                           </div>
                        </div>
                     ))}

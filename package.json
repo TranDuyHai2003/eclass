@@ -56,6 +56,7 @@
     "date-fns-tz": "^3.2.0",
     "dotenv": "^17.4.2",
     "exceljs": "^4.4.0",
+    "heic-to": "^1.6.7",
     "katex": "^0.19.1",
     "lucide-react": "^0.563.0",
     "motion": "^14.14.0",
