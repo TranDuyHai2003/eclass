@@ -3,7 +3,9 @@
  * đọc đề (nếu là ảnh) → embedding → tìm ứng viên → AI chọn đoạn — rồi so với đoạn thầy kỳ vọng.
  * CHỈ ĐỌC DB (không ghi AiChatLog, không trừ lượt của ai). Cần GEMINI_API_KEY thật (AI_FAKE=1 chỉ để thử công cụ).
  *
- *   GEMINI_API_KEY=… node --no-experimental-strip-types -r ./tests/setup/register.cjs tests/tools/eval-ask.ts bo-cau.json [--course <courseId>]
+ *   node --env-file=.env --no-experimental-strip-types -r ./tests/setup/register.cjs tests/tools/eval-ask.ts bo-cau.json [--course <courseId>]
+ *   (khoá phải vào bằng --env-file hoặc biến môi trường: register.cjs bỏ khoá chỉ có trong .env để test thường không gọi mạng;
+ *   khoá mới không dùng được gemini-2.5-flash → thêm GEMINI_MODEL=gemini-3.5-flash-lite nếu .env chưa đặt)
  *
  * bo-cau.json: [{ "text": "Xét tính đơn điệu…", "expect": "đơn điệu" }, { "image": "anh/cau7.jpg", "expect": "VD3" }, { "text": "…", "expect": null }]
  *   - text / image (đường dẫn ảnh JPG/PNG/WEBP trên máy, tương đối so với file json): đầu vào của học sinh

@@ -155,6 +155,8 @@ GĐ 1 không cần khoá Gemini để nhận dữ liệu (chỉ embedding bị h
 
 7. ✅ **Thầy chốt 10/12/2026:** bài kiểm tra (EXAM) đang làm dở → ẩn nút cạnh câu, máy chủ từ chối hỏi theo câu; trong giờ làm bài (thời lượng đề + 10 phút) chặn cả ô chat tự do; BTVN vẫn vừa làm vừa xem video; thầy không bị chặn. Nút nổi "Hỏi AI" ẩn ở mọi trang làm đề và các trang `/teacher`.
 
+8. **(11/12/2026) Model**: khoá mới không dùng được Gemini 2.5 Flash (mục 8.1) → đề xuất đổi mặc định sang `gemini-3.5-flash-lite` (Google gợi ý thay thế; giá theo trang tổng hợp $0,30 / $2,50 mỗi 1M token). Chờ thầy chốt.
+
 ### 8.1. Thử bằng khoá Gemini miễn phí trên máy local (chưa cần khoá trả phí)
 
 Gemini API có bậc miễn phí: tạo khoá ở Google AI Studio (`https://aistudio.google.com/apikey`, đăng nhập Google, không cần thẻ). Giới hạn theo phút / theo ngày thấp (cỡ chục lượt / phút, vài trăm lượt / ngày với 2.5 Flash; con số Google đổi luôn — xem trong AI Studio) → đủ để thử tay và chạy bộ 30 câu, **không đủ cho 200 học sinh**. Bậc miễn phí Google được dùng nội dung gửi lên để cải thiện sản phẩm → chỉ dùng thử ở local với đề toán, không dùng cho production.
@@ -162,8 +164,18 @@ Gemini API có bậc miễn phí: tạo khoá ở Google AI Studio (`https://ais
 1. Thêm vào `.env` local (không commit): `GEMINI_API_KEY=<khoá>` và `CRON_SECRET=thu-local`.
 2. Bật web **không** kèm `AI_FAKE=1`: `npm run dev`.
 3. Tính lại embedding bằng model thật: mở `http://localhost:3000/api/cron/embed-segments?key=thu-local` (dữ liệu `scripts/ai-demo.ts` trước đó mang vector của AI giả lập; cron tự tính lại mọi đoạn lệch model, và tìm theo nghĩa chỉ so vector cùng model). Kết quả `pending: 0` là xong.
-4. Đăng nhập `hs.ai.demo@test.local` / `demo1234` → hỏi thử bằng chữ và ảnh; hoặc đo cả bộ: `node --no-experimental-strip-types -r ./tests/setup/register.cjs tests/tools/eval-ask.ts bo-cau.json`.
+4. Đăng nhập `hs.ai.demo@test.local` / `demo1234` → hỏi thử bằng chữ và ảnh; hoặc đo cả bộ: `node --env-file=.env --no-experimental-strip-types -r ./tests/setup/register.cjs tests/tools/eval-ask.ts bo-cau.json` (khoá phải vào bằng `--env-file`: `tests/setup/register.cjs` bỏ khoá chỉ có trong `.env` để `npm test` không gọi Gemini thật).
 5. Thử xong muốn quay lại AI giả lập: bỏ `GEMINI_API_KEY` khỏi `.env`, bật lại với `AI_FAKE=1` rồi gọi cron lần nữa. `npm test` không đụng tới vector thật (hàng đợi thường chỉ tính đoạn chưa có embedding).
+
+#### Kết quả chạy thử bằng khoá miễn phí thật (11/12/2026)
+
+- **Khoá mới không gọi được `gemini-2.5-flash` / `gemini-2.5-flash-lite`** (404 "no longer available to new users", Google gợi ý `gemini-3.5-flash-lite`). Khoá trả phí tạo mới chắc cũng vậy → **cần thầy chốt lại model** (mục 8 điểm 8). Tạm chạy bằng `GEMINI_MODEL=gemini-3.5-flash-lite` (đặt ở lệnh chạy / biến môi trường, code chưa đổi mặc định). `gemini-embedding-001` dùng được bình thường.
+- Dòng 3.x trả 400 khi `thinkingBudget: 0` (bước đọc ảnh) → `thinkingConfigFor()` trong `lib/ai/gemini.ts`: 2.x giữ số 0, 3.x dùng `thinkingLevel: MINIMAL` (đo: 0 token suy nghĩ ở 3.5-flash-lite / 3.5-flash / 3.1-flash-lite).
+- Google hay trả 503 "high demand" (6/11 câu ở một lượt chạy) → `retryOnce()` thử lại đúng 1 lần sau 1,5 s khi 500/503; lượt sau 11/11 không lỗi.
+- Gợi ý ở đề tiệm cận thay số ra luôn đáp án (x = −3, y = 2 = phương án A) → siết `ANSWER_PROMPT`: công thức dạng tổng quát, không thay số của đề, không nêu kết quả bước nào; chạy lại không còn lộ.
+- `npm test` dính khoá thật trong `.env` (11 test AI trượt, có test gọi Gemini thật) → `register.cjs` đặt `GEMINI_API_KEY=""` trừ khi khoá truyền từ dòng lệnh (Prisma tự đọc lại `.env` nên phải đặt rỗng, không xoá được).
+- Kết quả với `gemini-3.5-flash-lite` trên dữ liệu demo (9 đoạn): **11/11 câu chữ chọn đúng đoạn** (đề đổi số, viết tắt không dấu, câu ngoài chương trình → "chưa thấy video", nút cạnh câu nối sẵn 0 lượt, xin gợi ý, câu chưa nối + gõ đề); **3/3 câu ảnh** (đề in có phân số + 4 phương án, đề tích phân chữ nghiêng) đọc đúng, chọn đúng đoạn + giây. Chữ: 1,3–6 s, ~1.600–2.400 token/câu; ảnh: 2,4–4,9 s, ~3.100 token/câu. Dữ liệu demo nhỏ → chưa phải tỉ lệ thật; cần bộ 30 câu trên video thật.
+- Giá `gemini-3.5-flash-lite` (trang tổng hợp, chưa đối chiếu trang Google): $0,30 / 1M token vào, $2,50 / 1M token ra.
 
 ## 9. Test
 

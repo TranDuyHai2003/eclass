@@ -1,4 +1,4 @@
-import { GoogleGenAI, Type, type Schema } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel, Type, type Schema, type ThinkingConfig } from "@google/genai";
 import { EMBED_DIM, type AiAnswer, type AiProvider, type Candidate, type Problem, type ProblemInput, type Usage } from "./provider";
 import { ANSWER_PROMPT, READ_PROBLEM_PROMPT } from "./prompts";
 
@@ -10,6 +10,28 @@ export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
 export const GEMINI_EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
 
 const EMBED_BATCH = 100;
+
+/** Google báo quá tải (503) / lỗi tạm (500) → thử lại đúng một lần sau ~1,5 s; lỗi khác (400, 429 hết lượt, hết giờ) ném luôn */
+export async function retryOnce<T>(fn: () => Promise<T>, delayMs = 1500): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    const status = (e as { status?: unknown } | null)?.status;
+    if (status !== 503 && status !== 500) throw e;
+    await new Promise((r) => setTimeout(r, delayMs));
+    return fn();
+  }
+}
+
+/**
+ * Cấu hình suy nghĩ cho một lần gọi. `budget` = 0 nghĩa là "không cần suy nghĩ":
+ * Gemini 2.x tắt bằng thinkingBudget 0; các model mới hơn (3.x) trả 400 với số 0 → dùng mức MINIMAL
+ * (thử bằng khoá thật 11/12/2026: gemini-3.5-flash-lite / 3.5-flash / 3.1-flash-lite đều 0 token suy nghĩ).
+ */
+export function thinkingConfigFor(model: string, budget: number): ThinkingConfig {
+  if (budget > 0 || /^gemini-2\./.test(model)) return { thinkingBudget: budget };
+  return { thinkingLevel: ThinkingLevel.MINIMAL };
+}
 
 const PROBLEM_SCHEMA: Schema = {
   type: Type.OBJECT,
@@ -37,19 +59,21 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
   const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
 
   async function generateJson<T>(system: string, parts: ({ text: string } | { inlineData: { data: string; mimeType: string } })[], schema: Schema, thinkingBudget: number): Promise<T & Usage> {
-    const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: "user", parts }],
-      config: {
-        systemInstruction: system,
-        responseMimeType: "application/json",
-        responseSchema: schema,
-        // Gemini 2.5 tính cả token "suy nghĩ" vào maxOutputTokens → cộng thêm ngân sách suy nghĩ, kẻo JSON bị cắt giữa chừng
-        maxOutputTokens: 1500 + thinkingBudget,
-        temperature: 0.2,
-        thinkingConfig: { thinkingBudget },
-      },
-    });
+    const res = await retryOnce(() =>
+      ai.models.generateContent({
+        model: GEMINI_MODEL,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: system,
+          responseMimeType: "application/json",
+          responseSchema: schema,
+          // Gemini 2.5 tính cả token "suy nghĩ" vào maxOutputTokens → cộng thêm ngân sách suy nghĩ, kẻo JSON bị cắt giữa chừng
+          maxOutputTokens: 1500 + thinkingBudget,
+          temperature: 0.2,
+          thinkingConfig: thinkingConfigFor(GEMINI_MODEL, thinkingBudget),
+        },
+      }),
+    );
     const text = res.text;
     if (!text) throw new Error(`Gemini không trả nội dung (${res.promptFeedback?.blockReason ?? "không rõ lý do"}).`);
     let json: unknown;
@@ -69,11 +93,13 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
       const out: number[][] = [];
       for (let i = 0; i < texts.length; i += EMBED_BATCH) {
         const chunk = texts.slice(i, i + EMBED_BATCH);
-        const res = await ai.models.embedContent({
-          model: GEMINI_EMBED_MODEL,
-          contents: chunk,
-          config: { outputDimensionality: EMBED_DIM, taskType: kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
-        });
+        const res = await retryOnce(() =>
+          ai.models.embedContent({
+            model: GEMINI_EMBED_MODEL,
+            contents: chunk,
+            config: { outputDimensionality: EMBED_DIM, taskType: kind === "query" ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT" },
+          }),
+        );
         const vecs = res.embeddings ?? [];
         if (vecs.length !== chunk.length) throw new Error(`Gemini trả ${vecs.length} embedding cho ${chunk.length} đoạn.`);
         for (const e of vecs) {

@@ -10,6 +10,8 @@ const Module = require("module");
 
 const root = path.resolve(__dirname, "../..");
 
+// Khoá Gemini truyền thẳng từ dòng lệnh (tests/tools/eval-ask.ts) thì giữ; khoá chỉ có trong .env thì không dùng
+const geminiKeyFromShell = process.env.GEMINI_API_KEY;
 require("./load-env.cjs").loadEnv(path.join(root, ".env"));
 
 const dbUrl = process.env.CUSTOM_DATABASE_URL || "";
@@ -27,6 +29,9 @@ if (!process.env.GAME_CONFIG_SOURCE) process.env.GAME_CONFIG_SOURCE = "memory";
 // Mốc bắt đầu cộng xu nộp bài (lib/points/config.ts HOMEWORK_XU) — test chạy như đã mở
 process.env.HOMEWORK_XU_START = process.env.HOMEWORK_XU_START || "2000-01-01T00:00:00Z";
 // Cấu hình Trợ lý AI (lib/ai/config.ts) nằm trong DB → mỗi tiến trình test một dòng riêng, không đụng dòng "aiAssistant" thật
+// Test không bao giờ gọi Gemini thật (lib/ai/provider.ts): .env có khoá thì bỏ, kẻo test "chưa có khoá" gọi mạng, tốn lượt.
+// Đặt chuỗi rỗng chứ không xoá: Prisma tự đọc lại .env và điền vào biến chưa có.
+if (geminiKeyFromShell === undefined) process.env.GEMINI_API_KEY = "";
 if (!process.env.AI_CONFIG_KEY_OVERRIDE) process.env.AI_CONFIG_KEY_OVERRIDE = `aiAssistant#test-${process.pid}`;
 process.env.TS_NODE_TRANSPILE_ONLY = "1";
 process.env.TS_NODE_COMPILER_OPTIONS = JSON.stringify({ module: "commonjs", moduleResolution: "node", jsx: "react-jsx" });

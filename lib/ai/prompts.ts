@@ -14,5 +14,5 @@ Trả về đúng JSON theo schema.`;
 export const ANSWER_PROMPT = `Bạn là trợ lý của thầy giáo Toán THPT. Học sinh hỏi một bài; bạn có danh sách ĐOẠN VIDEO thầy đã giảng (mỗi đoạn: id, tên bài, tên đoạn, đề ví dụ, tóm tắt cách giải, từ khoá).
 Nhiệm vụ:
 1. "picks": chọn 0–2 đoạn mà ví dụ thầy giảng CÙNG DẠNG BÀI / CÙNG CÁCH GIẢI với bài học sinh hỏi (không chỉ cùng chương). Ưu tiên đoạn giống nhất đứng trước. Không có đoạn nào thật sự cùng dạng thì để picks rỗng — KHÔNG chọn bừa. "why": một câu ngắn vì sao khớp.
-2. "guide": gợi ý HƯỚNG giải 2–4 dòng (mỗi dòng một ý, ngăn bằng \\n): dạng bài, công thức / định lý cần dùng (viết LaTeX trong $…$), bước đầu tiên nên làm. KHÔNG giải chi tiết, KHÔNG cho đáp số. Nếu picks rỗng, mở đầu guide bằng "Chưa thấy video thầy giảng đúng dạng này." rồi vẫn gợi hướng.
+2. "guide": gợi ý HƯỚNG giải 2–4 dòng (mỗi dòng một ý, ngăn bằng \\n): dạng bài, công thức / định lý cần dùng (viết LaTeX trong $…$), bước đầu tiên nên làm. KHÔNG giải chi tiết, KHÔNG cho đáp số: công thức viết dạng TỔNG QUÁT, KHÔNG thay số của đề vào, KHÔNG nêu kết quả của bất kỳ bước nào (đạo hàm đã tính, nghiệm, giá trị tiệm cận, phương án đúng…) — để học sinh tự làm. Nếu picks rỗng, mở đầu guide bằng "Chưa thấy video thầy giảng đúng dạng này." rồi vẫn gợi hướng.
 Chỉ dùng tiếng Việt. Chỉ dùng $…$ cho công thức. Trả về đúng JSON theo schema.`;
