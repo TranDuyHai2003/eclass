@@ -1,6 +1,6 @@
 # Chế độ học sinh (PLAN-hoc-sinh.md): cài mới, chọn "Tôi là học sinh" → web teacherduc.me mở trang đăng nhập; mở lại app vào thẳng web; về phần phụ huynh.
 # maestro test -e EMAIL=... -e PASSWORD=... maestro/05-student.yaml (tài khoản học sinh trên web)
-appId: me.teacherduc.parent
+appId: me.teacherduc.thatdehoctoan
 ---
 - launchApp:
     clearState: true

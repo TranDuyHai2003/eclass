@@ -1,6 +1,6 @@
 # Mất mạng rồi có mạng lại (dữ liệu cũ vẫn hiện, dải vàng); bắt cập nhật (bật trên web: phiên bản tối thiểu > bản app).
 # Chạy sau 02 (đã đăng nhập): maestro test maestro/03-offline-update.yaml
-appId: me.teacherduc.parent
+appId: me.teacherduc.thatdehoctoan
 ---
 - launchApp
 - assertVisible:

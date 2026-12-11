@@ -11,30 +11,49 @@ export default async function PrivacyPage() {
     <main className="min-h-screen bg-[#EBF3FF] px-4 py-8">
       <article className="mx-auto w-full max-w-2xl bg-white rounded-[2rem] border border-blue-100 shadow-sm p-6 sm:p-10 text-[17px] leading-relaxed text-slate-700">
         <h1 className="text-3xl font-black text-slate-900">Chính sách quyền riêng tư</h1>
-        <p className="text-sm text-slate-500 mt-1">Áp dụng cho web teacherduc.me và app Teacher Đức – Phụ huynh. Cập nhật 09/12/2026.</p>
+        <p className="text-sm text-slate-500 mt-1">Áp dụng cho web teacherduc.me và app Thật dễ học Toán (Android, iOS). Cập nhật 11/12/2026.</p>
 
-        <h2 className={h}>App phụ huynh lưu gì?</h2>
+        <h2 className={h}>App dành cho ai?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Họ tên, số điện thoại và mật khẩu (đã mã hoá) của phụ huynh để đăng nhập.</li>
+          <li><b>Phụ huynh</b> đăng nhập bằng số điện thoại để theo dõi việc học của con.</li>
+          <li><b>Học sinh</b> đăng nhập bằng tài khoản web teacherduc.me; app mở trang web học ngay trong app.</li>
+        </ul>
+
+        <h2 className={h}>Phụ huynh: app lưu gì?</h2>
+        <ul className="list-disc pl-6 space-y-1">
+          <li>Họ tên, số điện thoại và mật khẩu (đã mã hoá) để đăng nhập; quan hệ với con (bố, mẹ, ông, bà…).</li>
           <li>Liên kết giữa phụ huynh và con, tạo bằng mã do thầy hoặc học sinh đưa.</li>
-          <li>Tên thiết bị và phiên bản app của phiên đăng nhập, để phụ huynh và thầy quản lý phiên.</li>
+          <li>Tin nhắn với thầy, đơn xin nghỉ, lý do vắng, trả lời khi lớp về muộn, báo đã chuyển khoản học phí.</li>
+          <li>Mã nhận thông báo của điện thoại (để gửi thông báo điểm danh, điểm, bài tập), tên thiết bị và phiên bản app của phiên đăng nhập.</li>
+          <li>Máy ảnh chỉ dùng để quét mã QR trên phiếu thầy phát; app không lưu ảnh.</li>
         </ul>
 
-        <h2 className={h}>App hiện gì?</h2>
+        <h2 className={h}>Học sinh: web lưu gì?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Điểm danh, ghi chú của thầy, lịch học, điểm bài kiểm tra, tình trạng bài tập và nhận xét của thầy <b>của con mình</b>.</li>
-          <li>Không hiện nội dung đề, đáp án, điểm hay tên của học sinh khác, xu / quà trong game, email của con.</li>
+          <li>Họ tên, email, mật khẩu (đã mã hoá), lớp, ảnh đại diện nếu tự đặt.</li>
+          <li>Bài làm, điểm, ảnh bài tập tự nộp, lượt xem bài giảng, điểm danh, xu và quà trong trang web.</li>
+          <li>Câu hỏi gửi Trợ lý AI tìm bài giảng (chữ hoặc ảnh đề) được gửi tới dịch vụ AI của Google (Gemini) để tìm đoạn video phù hợp; không kèm tên hay email.</li>
         </ul>
 
-        <h2 className={h}>Ai xem được?</h2>
+        <h2 className={h}>Phụ huynh thấy gì?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Chỉ phụ huynh đã liên kết bằng mã, thầy, và chính học sinh. Thầy hoặc học sinh gỡ liên kết lúc nào cũng được.</li>
-          <li>Dữ liệu nằm trên máy chủ của web teacherduc.me, không bán hay chia sẻ cho bên thứ ba. App không có quảng cáo.</li>
-          <li>App dùng dịch vụ báo lỗi kỹ thuật (Sentry) nhưng không gửi tên, số điện thoại hay điểm số.</li>
+          <li>Lịch học, điểm danh, ghi chú của thầy, điểm bài kiểm tra, tình trạng bài tập, nhận xét, học phí <b>của con mình</b>.</li>
+          <li>Không thấy nội dung đề, đáp án, điểm hay tên của học sinh khác, xu / quà trong game, email của con.</li>
         </ul>
 
-        <h2 className={h}>Xoá tài khoản</h2>
-        <p>Phụ huynh xoá tài khoản ngay trong app (Tài khoản → Xoá tài khoản). Tài khoản, liên kết và phiên đăng nhập bị xoá hẳn; dữ liệu học tập của con không bị ảnh hưởng.</p>
+        <h2 className={h}>Ai xem được, gửi cho ai?</h2>
+        <ul className="list-disc pl-6 space-y-1">
+          <li>Chỉ thầy, chính học sinh và phụ huynh đã liên kết bằng mã. Thầy hoặc học sinh gỡ liên kết lúc nào cũng được.</li>
+          <li>Dữ liệu nằm trên máy chủ của web teacherduc.me, truyền qua kết nối mã hoá (HTTPS). Không bán hay chia sẻ cho bên thứ ba để quảng cáo. App không có quảng cáo.</li>
+          <li>Thông báo đẩy đi qua dịch vụ của Expo, Google (Android) và Apple (iOS); nội dung chỉ là câu báo ngắn như &quot;An đã có mặt ở lớp&quot;.</li>
+        </ul>
+
+        <h2 id="xoa-tai-khoan" className={h}>Xoá tài khoản và dữ liệu</h2>
+        <ul className="list-disc pl-6 space-y-1">
+          <li><b>Phụ huynh</b> tự xoá ngay trong app: Thêm → Tài khoản và cài đặt → Xoá tài khoản. Tài khoản, liên kết với con, tin nhắn, đơn xin nghỉ và phiên đăng nhập bị xoá hẳn; dữ liệu học tập của con không bị ảnh hưởng.</li>
+          <li><b>Không mở được app</b> (đã gỡ app, mất máy): gọi hoặc nhắn Zalo cho thầy theo số ở dưới, nói số điện thoại đã đăng ký; thầy xoá trong vòng 7 ngày.</li>
+          <li><b>Học sinh</b> muốn xoá tài khoản web và dữ liệu học tập: nhắn hoặc gọi thầy theo số ở dưới; thầy xoá trong vòng 7 ngày.</li>
+        </ul>
 
         <h2 className={h}>Liên hệ</h2>
         <p>Thầy Đức · {config.contactPhone}{config.contactZalo ? ` · Zalo: ${config.contactZalo}` : ""}</p>

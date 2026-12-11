@@ -1,7 +1,7 @@
 # Luồng chính (PLAN mục 11.3): Bắt đầu → gõ mã → xác nhận → tạo tài khoản → hướng dẫn → xem đủ 4 mục → đăng xuất.
 # Chạy: maestro test maestro/01-onboarding.yaml -e CODE=K7MX4P2Q -e PHONE=0912000001
 # Cần server có mã liên kết còn hạn (tạo ở /teacher/parents) và app trỏ EXPO_PUBLIC_API_URL về server đó.
-appId: me.teacherduc.parent
+appId: me.teacherduc.thatdehoctoan
 env:
   CODE: K7MX4P2Q
   PHONE: "0912000001"

@@ -1,6 +1,6 @@
 # Đợt 2–3: nhắn thầy, xin nghỉ cho con, xem thông báo. Chạy sau 02 (đã đăng nhập, con là học sinh offline).
 # maestro test maestro/04-messages-leave.yaml
-appId: me.teacherduc.parent
+appId: me.teacherduc.thatdehoctoan
 ---
 - launchApp
 - assertVisible:

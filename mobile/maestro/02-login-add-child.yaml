@@ -1,6 +1,6 @@
 # Số đã có tài khoản → đăng nhập; thêm con bằng mã; đổi con; bỏ theo dõi.
 # Chạy: maestro test maestro/02-login-add-child.yaml -e PHONE=0912000001 -e PASSWORD=matkhau123 -e CODE2=ABCD2345
-appId: me.teacherduc.parent
+appId: me.teacherduc.thatdehoctoan
 env:
   PHONE: "0912000001"
   PASSWORD: matkhau123
