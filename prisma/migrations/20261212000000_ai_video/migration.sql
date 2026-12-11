@@ -7,9 +7,10 @@ CREATE OR REPLACE FUNCTION immutable_unaccent(text) RETURNS text
   LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
   AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
 -- Chuỗi tìm kiếm của một đoạn (không dấu, chữ thường) — dùng cả trong index lẫn câu tìm (lib/ai/search.ts)
+-- Ghi rõ public.: từ Postgres 17 (prod) lúc tạo index search_path chỉ còn pg_catalog → gọi trống tên thì "does not exist"
 CREATE OR REPLACE FUNCTION segment_search_text(title text, example text, summary text, tags text[]) RETURNS text
   LANGUAGE sql IMMUTABLE PARALLEL SAFE
-  AS $$ SELECT lower(immutable_unaccent(coalesce(title, '') || ' ' || coalesce(example, '') || ' ' || coalesce(summary, '') || ' ' || coalesce(array_to_string(tags, ' '), ''))) $$;
+  AS $$ SELECT lower(public.immutable_unaccent(coalesce(title, '') || ' ' || coalesce(example, '') || ' ' || coalesce(summary, '') || ' ' || coalesce(array_to_string(tags, ' '), ''))) $$;
 
 CREATE TYPE "VideoSource" AS ENUM ('LECTURE', 'HOMEWORK');
 
