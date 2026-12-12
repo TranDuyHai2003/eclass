@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Draggable } from "@hello-pangea/dnd";
 import { GripVertical, Pencil, Trash2, Film, FileText, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -67,12 +68,21 @@ export function LessonItem({
             </span>
 
             <div className="ml-auto flex shrink-0 items-center gap-x-1 sm:gap-x-2">
-              {/* Bài đã có phân đoạn video cho Trợ lý AI (tdk.py gửi lên) */}
-              {lesson._count?.videoSegments > 0 && (
-                <Badge className="hidden sm:inline-flex text-[10px] bg-indigo-50 text-indigo-700 gap-1" title="Số đoạn video đã đánh dấu cho Trợ lý AI" data-testid="lesson-ai-segments">
+              {/* Mục lục video cho Trợ lý AI: bấm mở trang duyệt / sửa (PLAN ai-tim-bai mục 6.5) */}
+              {(lesson._count?.videoSegments > 0 || lesson.videoUrl || lesson.homeworkVideoUrl) && (
+                <Link
+                  href={`/teacher/lessons/${lesson.id}/video-index`}
+                  onClick={(e) => e.stopPropagation()}
+                  className={cn(
+                    "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold hover:underline",
+                    lesson._count?.videoSegments > 0 ? "bg-indigo-50 text-indigo-700" : "bg-slate-50 text-slate-400 hover:text-indigo-700",
+                  )}
+                  title="Mục lục video cho Trợ lý AI — bấm để xem / sửa"
+                  data-testid="lesson-ai-segments"
+                >
                   <Sparkles className="h-3 w-3" />
-                  {lesson._count.videoSegments} đoạn AI
-                </Badge>
+                  {lesson._count?.videoSegments > 0 ? `${lesson._count.videoSegments} đoạn AI` : "Mục lục"}
+                </Link>
               )}
               {lesson.isFree && (
                 <Badge variant="secondary" className="text-xs">

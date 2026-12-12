@@ -229,3 +229,33 @@ export async function getTestVideoMap(ctx: ApiCtx, lessonId: string) {
       .sort((a, b) => a.question - b.question || a.startSec - b.startSec),
   };
 }
+
+// ---------- Trang "Mục lục video" của thầy (PLAN mục 6.5) ----------
+
+/** Ngữ cảnh cho thao tác từ web: thầy / admin đăng nhập được sửa mọi khoá (như trình dựng khoá học) */
+export const webCtx = (user: { id: string; name?: string | null; role?: string | null }): ApiCtx => ({ keyId: "web", userId: user.id, userName: user.name ?? null, courseIds: [], admin: user.role === "ADMIN" });
+
+/**
+ * Lưu mục lục MỘT video từ trang thầy: thay toàn bộ đoạn (replaceSegments — giữ id/embedding/map của đoạn không đổi chữ),
+ * rồi thay phần map của video này (map của video kia giữ nguyên). `links.segmentIndex` = vị trí trong `segments` gửi lên.
+ */
+export async function saveVideoIndex(ctx: ApiCtx, lessonId: string, source: unknown, body: { segments: unknown; links: unknown }) {
+  const videoSource = parseSource(source);
+  if (!Array.isArray(body.links)) throw new ApiError(400, '"links" phải là mảng.');
+  // Kiểm hết TRƯỚC khi ghi: lưu đoạn xong mới phát hiện map sai thì mục lục ở trạng thái dở dang
+  const segments = parseSegments(body.segments);
+  await lessonFor(ctx, lessonId);
+  const hasTest = await prisma.test.findUnique({ where: { lessonId }, select: { id: true } });
+  const qCount = hasTest ? (await testQuestions(lessonId)).questions.length : 0;
+  if (!hasTest && body.links.length) throw new ApiError(400, "Bài này chưa có đề BTVN online để nối câu.");
+  const mine = (body.links as unknown[]).map((l, i) => {
+    const r = (l ?? {}) as Record<string, unknown>;
+    return { question: int(r.question, `links[${i}].question`, 1, Math.max(1, qCount)), videoSource, segmentIndex: int(r.segmentIndex, `links[${i}].segmentIndex`, 0, Math.max(0, segments.length - 1)) };
+  });
+  const res = await replaceSegments(ctx, lessonId, { videoSource, segments });
+  if (!hasTest) return { ...res, map: [] as Awaited<ReturnType<typeof getTestVideoMap>>["map"] };
+  const cur = await getTestVideoMap(ctx, lessonId);
+  const keep = cur.map.filter((m) => m.videoSource !== videoSource).map((m) => ({ questionId: m.questionId, segmentId: m.segmentId, note: m.note ?? undefined }));
+  const m = await replaceTestVideoMap(ctx, lessonId, { map: [...keep, ...mine] });
+  return { ...res, map: m.map };
+}
