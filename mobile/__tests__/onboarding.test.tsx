@@ -16,9 +16,9 @@ beforeEach(() => {
 });
 
 describe("Điểm vào", () => {
-  it("chưa đăng nhập → Chào mừng; mật khẩu tạm → Đặt mật khẩu mới; chưa có con → Nhập mã; đủ → Trang chính", async () => {
+  it("chưa đăng nhập → Đăng nhập chung; mật khẩu tạm → Đặt mật khẩu mới; chưa có con → Nhập mã; đủ → Trang chính", async () => {
     await renderApp(<Index />, { token: null, parent: null, children: [] });
-    expect(screen.getByTestId("redirect")).toHaveTextContent("/welcome");
+    expect(screen.getByTestId("redirect")).toHaveTextContent("/login");
     await renderApp(<Index />, { parent: { ...parent, mustChangePassword: true } });
     expect(screen.getAllByTestId("redirect").at(-1)).toHaveTextContent("/new-password");
     await renderApp(<Index />, { children: [] });
@@ -127,7 +127,7 @@ describe("Đăng nhập", () => {
   it("sai mật khẩu → lời server 'Còn 3 lần thử'", async () => {
     api.login.mockRejectedValue(new ApiError("AUTH_INVALID", "Số điện thoại hoặc mật khẩu chưa đúng. Còn 3 lần thử.", 401));
     await renderApp(<Login />, { token: null, parent: null, children: [] });
-    await fireEvent.changeText(screen.getByTestId("phone"), "0912345678");
+    await fireEvent.changeText(screen.getByTestId("login-id"), "0912345678");
     await fireEvent.changeText(screen.getByTestId("password"), "sai");
     await fireEvent.press(screen.getByTestId("login-submit"));
     await screen.findByText("Số điện thoại hoặc mật khẩu chưa đúng. Còn 3 lần thử.");
@@ -139,7 +139,7 @@ describe("Đăng nhập", () => {
     api.me.mockResolvedValue({ serverTime, parent, children: [] });
     api.addChild.mockResolvedValue({ serverTime, child });
     await renderApp(<Login />, { token: null, parent: null, children: [] });
-    expect(screen.getByTestId("phone").props.value).toBe("0912345678");
+    expect(screen.getByTestId("login-id").props.value).toBe("0912345678");
     await fireEvent.changeText(screen.getByTestId("password"), "matkhau123");
     await fireEvent.press(screen.getByTestId("login-submit"));
     await waitFor(() => expect(api.addChild).toHaveBeenCalledWith({ code: "K7MX4P2Q", relation: "Mẹ" }));

@@ -101,7 +101,7 @@ export default function Code() {
       <Button title="Tiếp tục" onPress={submit} busy={busy} busyTitle="Đang kiểm tra mã…" testID="code-next" />
       <View style={{ gap: space.sm }}>
         <CallTeacher prefix="Không có phiếu? Gọi thầy" kind="secondary" small />
-        {adding && params.first ? <Button title="Đăng xuất" kind="ghost" small onPress={() => auth.signOut({ callServer: true }).then(() => router.replace("/welcome"))} /> : null}
+        {adding && params.first ? <Button title="Đăng xuất" kind="ghost" small onPress={() => auth.signOut({ callServer: true }).then(() => router.replace("/login"))} /> : null}
       </View>
     </Screen>
   );

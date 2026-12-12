@@ -209,7 +209,7 @@ describe("Tài khoản và cài đặt (trang con mở từ Thêm)", () => {
     await waitFor(() => expect(api.removeChild).toHaveBeenCalledWith("c2"));
     await waitFor(() => expect(screen.queryByTestId("child-c2")).toBeNull());
   });
-  it("đăng xuất hỏi lại rồi gọi server và về Chào mừng", async () => {
+  it("đăng xuất hỏi lại rồi gọi server và về màn Đăng nhập", async () => {
     api.me.mockResolvedValue({ serverTime, parent, children: [child] });
     api.logout.mockResolvedValue({ serverTime, ok: true });
     await renderApp(<Settings />);
@@ -217,6 +217,6 @@ describe("Tài khoản và cài đặt (trang con mở từ Thêm)", () => {
     expect(screen.getByText("Đăng xuất khỏi app?")).toBeTruthy();
     await fireEvent.press(screen.getAllByText("Đăng xuất").at(-1)!);
     await waitFor(() => expect(api.logout).toHaveBeenCalled());
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/welcome"));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/login"));
   });
 });

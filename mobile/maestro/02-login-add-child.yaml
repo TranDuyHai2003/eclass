@@ -1,4 +1,4 @@
-# Số đã có tài khoản → đăng nhập; thêm con bằng mã; đổi con; bỏ theo dõi.
+# Màn Đăng nhập chung: số điện thoại phụ huynh → đăng nhập; thêm con bằng mã; đổi con; bỏ theo dõi.
 # Chạy: maestro test maestro/02-login-add-child.yaml -e PHONE=0912000001 -e PASSWORD=matkhau123 -e CODE2=ABCD2345
 appId: me.teacherduc.thatdehoctoan
 env:
@@ -9,9 +9,7 @@ env:
 - launchApp:
     clearState: true
 - tapOn:
-    id: have-account
-- tapOn:
-    id: phone
+    id: login-id
 - inputText: ${PHONE}
 - tapOn:
     id: password

@@ -14,6 +14,8 @@ export interface WebFrameHandle {
 }
 export interface WebFrameProps {
   uri: string;
+  /** Có → mở trang bằng POST (thân dạng form), vd vé chuyển phiên `t=...` (không để vé trong địa chỉ) */
+  postBody?: string;
   /** Mỗi lần đổi trang: địa chỉ + còn lùi được không */
   onUrl: (url: string, canGoBack: boolean) => void;
   onProgress: (p: number) => void;
@@ -30,7 +32,7 @@ export const WebFrame = forwardRef<WebFrameHandle, WebFrameProps>(function WebFr
   return (
     <WebView
       ref={inner}
-      source={{ uri: p.uri }}
+      source={p.postBody ? { uri: p.uri, method: "POST", body: p.postBody, headers: { "Content-Type": "application/x-www-form-urlencoded" } } : { uri: p.uri }}
       style={st.web}
       applicationNameForUserAgent={APP_UA}
       originWhitelist={["*"]}

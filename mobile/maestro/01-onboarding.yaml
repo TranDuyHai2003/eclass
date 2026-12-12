@@ -1,4 +1,4 @@
-# Luồng chính (PLAN mục 11.3): Bắt đầu → gõ mã → xác nhận → tạo tài khoản → hướng dẫn → xem đủ 4 mục → đăng xuất.
+# Luồng chính (PLAN mục 11.3): màn Đăng nhập chung → Tạo tài khoản bằng mã → gõ mã → xác nhận → tạo tài khoản → hướng dẫn → xem đủ 4 mục → đăng xuất.
 # Chạy: maestro test maestro/01-onboarding.yaml -e CODE=K7MX4P2Q -e PHONE=0912000001
 # Cần server có mã liên kết còn hạn (tạo ở /teacher/parents) và app trỏ EXPO_PUBLIC_API_URL về server đó.
 appId: me.teacherduc.thatdehoctoan
@@ -9,9 +9,12 @@ env:
 ---
 - launchApp:
     clearState: true
-- assertVisible: "Theo dõi việc học của con"
+- assertVisible: "Số điện thoại hoặc email"
+- scrollUntilVisible:
+    element:
+      id: login-create
 - tapOn:
-    id: start
+    id: login-create
 - assertVisible: "Bước 1 / 3"
 - tapOn:
     id: code-input

@@ -68,13 +68,18 @@ function Root() {
     if (senior && !fontSizeChosen) setFontSize("xlarge", false);
   }, [senior, fontSizeChosen, setFontSize]);
   const tokenRef = useRef(auth.token);
+  const studentRef = useRef(prefs.prefs.studentMode);
   useEffect(() => {
     tokenRef.current = auth.token;
-  }, [auth.token]);
+    studentRef.current = prefs.prefs.studentMode;
+  }, [auth.token, prefs.prefs.studentMode]);
   useEffect(() => {
     let off = () => {};
-    setupNotificationHandlers((href) => {
-      if (tokenRef.current) router.push(href as never);
+    setupNotificationHandlers((target) => {
+      // Thông báo của học sinh → trang web trong chế độ học sinh; của phụ huynh → màn trong app (chỉ khi còn phiên tương ứng)
+      if ("student" in target) {
+        if (studentRef.current && !tokenRef.current) router.replace({ pathname: "/student", params: { open: target.student } });
+      } else if (tokenRef.current) router.push(target.href as never);
     }).then((fn) => (off = fn));
     return () => off();
   }, [router]);

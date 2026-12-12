@@ -1,28 +1,26 @@
-# Chế độ học sinh (PLAN-hoc-sinh.md): cài mới, chọn "Tôi là học sinh" → web teacherduc.me mở trang đăng nhập; mở lại app vào thẳng web; về phần phụ huynh.
+# Màn Đăng nhập chung (PLAN-dang-nhap-chung): gõ email tài khoản web → vào thẳng web đã đăng nhập; mở lại app vẫn ở web;
+# đăng xuất trên web → về màn Đăng nhập của app.
 # maestro test -e EMAIL=... -e PASSWORD=... maestro/05-student.yaml (tài khoản học sinh trên web)
 appId: me.teacherduc.thatdehoctoan
 ---
 - launchApp:
     clearState: true
-- scrollUntilVisible:
-    element:
-      id: student-start
+- assertVisible: "Số điện thoại hoặc email"
 - tapOn:
-    id: student-start
-- assertVisible:
-    id: student
-- assertVisible: "Chào mừng trở lại"
-- tapOn: "Email"
+    id: login-id
 - inputText: ${EMAIL}
-- tapOn: "Mật khẩu"
+- tapOn:
+    id: password
 - inputText: ${PASSWORD}
 - hideKeyboard
-- tapOn: "Đăng nhập"
-- assertNotVisible:
-    id: to-parent
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: student
+- assertNotVisible: "Chào mừng trở lại"
 # Tắt rồi mở lại: vào thẳng web, vẫn còn phiên
 - stopApp
 - launchApp
 - assertVisible:
     id: student
-- assertNotVisible: "Chào mừng trở lại"
+- assertNotVisible: "Số điện thoại hoặc email"

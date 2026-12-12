@@ -46,7 +46,7 @@ export default function NewPassword() {
       ) : null}
       <Button title="Lưu và vào app" onPress={submit} busy={busy} busyTitle="Đang lưu…" testID="save-password" />
       <CallTeacher kind="secondary" small />
-      <Button title="Đăng xuất" kind="ghost" small onPress={() => auth.signOut({ callServer: true }).then(() => router.replace("/welcome"))} />
+      <Button title="Đăng xuất" kind="ghost" small onPress={() => auth.signOut({ callServer: true }).then(() => router.replace("/login"))} />
     </Screen>
   );
 }

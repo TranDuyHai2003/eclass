@@ -30,7 +30,10 @@ export function isInternalUrl(url: string, base = WEB_URL): boolean {
   return bare(u.host) === bare(b.host);
 }
 
-/** Đang ở trang đăng nhập / đăng ký của web → hiện lối "Bạn là phụ huynh?" */
+/** WebView POST vé chuyển phiên vào đây để nhận cookie phiên web (PLAN-dang-nhap-chung) */
+export const HANDOFF_URL = `${WEB_URL}/api/m/v1/auth/web-handoff`;
+
+/** Đang ở trang đăng nhập / đăng ký của web = phiên web đã hết (đăng xuất / hết hạn) → app về màn Đăng nhập chung */
 export function isWebAuthPage(url: string): boolean {
   const p = parseUrl(url)?.path.replace(/\/+$/, "") ?? "";
   return p === "/login" || p === "/register";

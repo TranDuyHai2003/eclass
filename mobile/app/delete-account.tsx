@@ -25,7 +25,7 @@ export default function DeleteAccount() {
       await api.deleteMe(password);
       await auth.signOut();
       router.dismissAll();
-      router.replace("/welcome");
+      router.replace("/login");
     } catch (ex) {
       setErr(isApiError(ex) && ex.code === "AUTH_INVALID" ? "Mật khẩu chưa đúng." : isApiError(ex) ? ex.message : "Chưa xoá được. Hãy thử lại.");
       setBusy(false);

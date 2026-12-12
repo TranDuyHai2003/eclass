@@ -234,6 +234,12 @@ export const notificationsResponse = z.object({ ...base, items: z.array(notifica
 export const notificationsReadRequest = z.object({ ids: z.union([z.array(z.string()).max(200), z.literal("all")]) });
 export const deviceRequest = z.object({ expoToken: z.string().min(1).max(200), platform: z.enum(["ios", "android", "web"]), appVersion: z.string().max(20).optional() });
 export const deviceDeleteRequest = z.object({ expoToken: z.string().min(1).max(200) });
+
+// ---- Tài khoản web (học sinh, thầy) đăng nhập từ màn Đăng nhập chung (PLAN-dang-nhap-chung) ----
+export const webLoginRequest = z.object({ email: z.string().min(3).max(254), password: z.string().min(1).max(72) });
+/** handoff: vé 2 phút dùng một lần để WebView nhận cookie phiên web; studentKey: khoá máy để đăng ký nhận thông báo */
+export const webLoginResponse = z.object({ ...base, handoff: z.string(), studentKey: z.string(), account: z.object({ name: z.string(), role: z.enum(["STUDENT", "TEACHER", "ADMIN"]) }) });
+export const studentDeviceRequest = z.object({ studentKey: z.string().min(1).max(600), expoToken: z.string().min(1).max(200), platform: z.enum(["ios", "android"]), appVersion: z.string().max(20).optional() });
 export const messageItem = z.object({ id: z.string(), from: z.enum(["PARENT", "TEACHER"]), text: z.string(), at: iso, read: z.boolean() });
 export const messagesResponse = z.object({ ...base, items: z.array(messageItem), nextBefore: z.string().nullable() });
 export const messageSendRequest = z.object({ text: z.string().min(1).max(2000) });

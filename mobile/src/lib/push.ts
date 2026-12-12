@@ -7,7 +7,13 @@ import Constants from "expo-constants";
 import { api } from "@/api/endpoints";
 import { APP_VERSION } from "@/api/client";
 
-export type PushData = { screen?: string; id?: string; day?: string };
+export type PushData = { screen?: string; id?: string; day?: string; url?: string };
+
+/** Thông báo của học sinh (PLAN-dang-nhap-chung): data.url = trang web cần mở trong chế độ học sinh; chỉ nhận đường dẫn trong web */
+export function studentUrlOf(data: PushData | null | undefined): string | null {
+  const u = data?.url;
+  return typeof u === "string" && u.startsWith("/") && !u.startsWith("//") ? u : null;
+}
 
 /** Đường dẫn trong app ứng với data của thông báo (thuần, có test) */
 export function hrefOf(data: PushData | null | undefined): string {
@@ -94,6 +100,19 @@ async function loadNotifications(): Promise<Notif | null> {
 
 /** Gọi sau khi đăng nhập và mỗi lần app mở có phiên. Trả token hoặc null. */
 export async function registerForPush(): Promise<string | null> {
+  const token = await obtainPushToken();
+  if (!token) return null;
+  try {
+    await api.registerDevice({ expoToken: token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION });
+    lastToken = token;
+    return token;
+  } catch {
+    return null;
+  }
+}
+
+/** Xin quyền (nếu chưa có) và lấy ExponentPushToken của máy; không có quyền / không hỗ trợ → null. Dùng cho cả phụ huynh và học sinh. */
+export async function obtainPushToken(): Promise<string | null> {
   const N = await loadNotifications();
   if (!N) return null;
   try {
@@ -107,10 +126,7 @@ export async function registerForPush(): Promise<string | null> {
     let { status } = await N.getPermissionsAsync();
     if (status !== "granted") status = (await N.requestPermissionsAsync()).status;
     if (status !== "granted") return null;
-    const token = (await N.getExpoPushTokenAsync({ projectId })).data;
-    await api.registerDevice({ expoToken: token, platform: Platform.OS === "ios" ? "ios" : "android", appVersion: APP_VERSION });
-    lastToken = token;
-    return token;
+    return (await N.getExpoPushTokenAsync({ projectId })).data;
   } catch {
     return null;
   }
@@ -125,15 +141,22 @@ export async function unregisterPush() {
 }
 
 /** Thông báo đến khi app đang mở: vẫn hiện dải trên cùng; bấm vào → mở màn */
-export async function setupNotificationHandlers(onOpen: (href: string) => void): Promise<() => void> {
+/** Bấm thông báo: phụ huynh → màn trong app (href); học sinh → trang web trong chế độ học sinh */
+export type OpenTarget = { href: string } | { student: string };
+
+export async function setupNotificationHandlers(onOpen: (target: OpenTarget) => void): Promise<() => void> {
   const N = await loadNotifications();
   if (!N) return () => {};
   N.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: true }) });
-  const sub = N.addNotificationResponseReceivedListener((r) => onOpen(hrefOf(r.notification.request.content.data as PushData)));
+  const open = (data: PushData) => {
+    const url = studentUrlOf(data);
+    onOpen(url ? { student: url } : { href: hrefOf(data) });
+  };
+  const sub = N.addNotificationResponseReceivedListener((r) => open(r.notification.request.content.data as PushData));
   // App mở từ trạng thái tắt do bấm thông báo
   N.getLastNotificationResponseAsync()
     .then((r) => {
-      if (r) onOpen(hrefOf(r.notification.request.content.data as PushData));
+      if (r) open(r.notification.request.content.data as PushData);
     })
     .catch(() => {});
   return () => sub.remove();

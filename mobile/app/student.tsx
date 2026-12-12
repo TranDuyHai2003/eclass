@@ -1,30 +1,59 @@
 /**
- * Chế độ học sinh (PLAN-hoc-sinh.md): toàn màn hình là web teacherduc.me, đăng nhập bằng chính tài khoản web.
- * Lần sau mở app vào thẳng đây. Ở trang đăng nhập / đăng ký của web có lối "Bạn là phụ huynh?" để về phần phụ huynh.
+ * Chế độ học sinh (PLAN-dang-nhap-chung): toàn màn hình là web teacherduc.me.
+ * Vào từ màn Đăng nhập chung: WebView POST vé chuyển phiên → web đặt cookie phiên (30 ngày, tự gia hạn) → trang chủ.
+ * Lần sau mở app vào thẳng đây bằng cookie. Web về trang /login (đăng xuất / hết phiên) → gỡ máy nhận thông báo,
+ * về màn Đăng nhập chung. Bấm thông báo của học sinh → mở đúng trang (?open=/đường-dẫn).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Linking, Platform, Pressable, StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { BackHandler, Linking, Platform, StyleSheet, View } from "react-native";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { T, Icon, colors } from "@/ui";
+import { colors } from "@/ui";
 import { ErrorState } from "@/components/DataState";
 import { WebFrame, type WebFrameHandle } from "@/components/WebFrame";
 import { ApiError } from "@/api/client";
 import { usePrefs } from "@/state/prefs";
-import { WEB_URL, isWebAuthPage } from "@/lib/student-web";
+import { HANDOFF_URL, WEB_URL, isWebAuthPage } from "@/lib/student-web";
+import { endStudentSession, registerStudentPush, takeHandoff } from "@/lib/student-session";
 
-const START = `${WEB_URL}/`; // web tự chuyển khách (chưa đăng nhập) trong app sang /login
+const START = `${WEB_URL}/`;
 const OFFLINE = new ApiError("NETWORK", "Không tải được trang");
+type Source = { uri: string; postBody?: string };
+
+/** Chỉ nhận đường dẫn trong web (bắt đầu bằng một dấu /) */
+const safePath = (p: string | undefined) => (typeof p === "string" && p.startsWith("/") && !p.startsWith("//") ? p : null);
 
 export default function Student() {
   const router = useRouter();
   const { setStudentMode } = usePrefs();
+  const params = useLocalSearchParams<{ open?: string }>();
   const web = useRef<WebFrameHandle>(null);
-  const [url, setUrl] = useState(START);
+  const [source, setSource] = useState<Source>(() => {
+    const t = takeHandoff();
+    if (t) return { uri: HANDOFF_URL, postBody: `t=${encodeURIComponent(t)}` };
+    const open = safePath(params.open);
+    return { uri: open ? `${WEB_URL}${open}` : START };
+  });
   const [canBack, setCanBack] = useState(false);
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
+  const seenPage = useRef(false);
+  const leaving = useRef(false);
+
+  // Bấm thông báo khi app đang mở ở màn này → mở trang được báo
+  const opened = useRef(params.open);
+  useEffect(() => {
+    const open = safePath(params.open);
+    if (!open || opened.current === params.open) return;
+    opened.current = params.open;
+    setSource({ uri: `${WEB_URL}${open}` });
+  }, [params.open]);
+
+  // Nhận thông báo đẩy của học sinh (hỏi quyền một lần; từ chối thì thôi, không chặn như phụ huynh)
+  useEffect(() => {
+    registerStudentPush().catch(() => {});
+  }, []);
 
   // Android: nút Back lùi trang web trước, hết trang mới thoát app
   useEffect(() => {
@@ -37,28 +66,39 @@ export default function Student() {
     return () => sub.remove();
   }, [canBack]);
 
-  const onUrl = useCallback((u: string, back: boolean) => {
-    setUrl(u);
-    setCanBack(back);
-  }, []);
+  const toLogin = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    const notice = seenPage.current ? "Bạn đã đăng xuất khỏi tài khoản học." : "Phiên đăng nhập đã hết. Hãy đăng nhập lại.";
+    endStudentSession().catch(() => {});
+    setStudentMode(false);
+    router.replace({ pathname: "/login", params: { notice } });
+  }, [router, setStudentMode]);
+
+  const onUrl = useCallback(
+    (u: string, back: boolean) => {
+      setCanBack(back);
+      if (isWebAuthPage(u)) toLogin();
+      else if (!u.startsWith(HANDOFF_URL)) seenPage.current = true;
+    },
+    [toLogin],
+  );
   const onExternal = useCallback((u: string) => {
     Linking.openURL(u).catch(() => {});
   }, []);
   const retry = () => {
     setFailed(false);
     setProgress(0);
-    web.current?.reload();
-  };
-  const toParent = () => {
-    setStudentMode(false);
-    router.replace("/welcome");
+    // Vé chỉ dùng được một lần: tải lại trang chủ (cookie đã có thì vào học, chưa có thì web về /login → màn Đăng nhập)
+    if (source.postBody) setSource({ uri: START });
+    else web.current?.reload();
   };
 
   return (
     <SafeAreaView style={st.root} edges={["top", "bottom"]} testID="student">
       <StatusBar style="dark" />
       <View style={st.body}>
-        <WebFrame ref={web} uri={START} onUrl={onUrl} onProgress={setProgress} onLoaded={() => setProgress(1)} onFail={() => setFailed(true)} onExternal={onExternal} />
+        <WebFrame ref={web} uri={source.uri} postBody={source.postBody} onUrl={onUrl} onProgress={setProgress} onLoaded={() => setProgress(1)} onFail={() => setFailed(true)} onExternal={onExternal} />
         {progress < 1 && !failed ? <View style={[st.bar, { width: `${Math.max(progress, 0.08) * 100}%` }]} testID="web-progress" /> : null}
         {failed ? (
           <View style={st.cover}>
@@ -66,15 +106,6 @@ export default function Student() {
           </View>
         ) : null}
       </View>
-      {isWebAuthPage(url) || failed ? (
-        <Pressable accessibilityRole="button" onPress={toParent} style={({ pressed }) => [st.parent, pressed && { opacity: 0.7 }]} testID="to-parent">
-          <Icon name="users" size={22} color={colors.primary} />
-          <T bold color={colors.primary} style={{ flex: 1 }}>
-            Bạn là phụ huynh? Mở phần dành cho phụ huynh
-          </T>
-          <Icon name="chevronRight" size={22} color={colors.primary} />
-        </Pressable>
-      ) : null}
     </SafeAreaView>
   );
 }
@@ -84,5 +115,4 @@ const st = StyleSheet.create({
   body: { flex: 1 },
   bar: { position: "absolute", top: 0, left: 0, height: 3, backgroundColor: colors.primary, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   cover: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, justifyContent: "center", padding: 20 },
-  parent: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: "#F5F8FF" },
 });

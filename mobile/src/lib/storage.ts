@@ -15,7 +15,10 @@ export const KEYS = {
   config: "tdp.config",
   lastOnline: "tdp.lastOnline",
   queryCache: "tdp.queryCache",
+  /** Chế độ học sinh: mã nhận thông báo đã đăng ký (để gỡ khi đăng xuất) */
+  studentPushToken: "tdp.studentPushToken",
 } as const;
+export const STUDENT_KEY = "tdp.studentKey";
 
 export async function getToken(): Promise<string | null> {
   try {
@@ -32,6 +35,28 @@ export async function setToken(token: string | null) {
   }
   if (token) await SecureStore.setItemAsync(TOKEN_KEY, token);
   else await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+}
+
+/** Bí mật khác token phụ huynh (khoá máy của chế độ học sinh): Keychain/Keystore */
+export async function getSecret(key: string): Promise<string | null> {
+  try {
+    return secure ? await SecureStore.getItemAsync(key) : await AsyncStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+export async function setSecret(key: string, value: string | null) {
+  try {
+    if (!secure) {
+      if (value) await AsyncStorage.setItem(key, value);
+      else await AsyncStorage.removeItem(key);
+      return;
+    }
+    if (value) await SecureStore.setItemAsync(key, value);
+    else await SecureStore.deleteItemAsync(key);
+  } catch {
+    /* máy không lưu được: lần sau chỉ thiếu thông báo đẩy, không hỏng đăng nhập */
+  }
 }
 
 export async function readJson<T>(key: string): Promise<T | null> {

@@ -53,7 +53,7 @@ export default function Settings() {
     await auth.signOut({ callServer: true });
     setBusy(false);
     setLogout(false);
-    router.replace("/welcome");
+    router.replace("/login");
   };
   return (
     <Screen title="Tài khoản và cài đặt" back testID="settings">

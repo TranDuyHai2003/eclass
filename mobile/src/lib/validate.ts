@@ -16,6 +16,20 @@ export function phoneError(raw: string): string | null {
   return null;
 }
 
+/** Màn Đăng nhập chung (PLAN-dang-nhap-chung): có @ → tài khoản web (học sinh, thầy); còn lại → số điện thoại phụ huynh */
+export type LoginKind = "email" | "phone";
+export const loginKind = (raw: string): LoginKind => (raw.includes("@") ? "email" : "phone");
+export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Lỗi của ô "Số điện thoại hoặc email" (null = gửi được) */
+export function identifierError(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return "Hãy nhập số điện thoại hoặc email.";
+  if (loginKind(v) === "email") return EMAIL_RE.test(v) ? null : "Email chưa đúng dạng, ví dụ: ten@gmail.com";
+  if (!/\d/.test(v)) return "Hãy nhập số điện thoại hoặc email đã đăng ký.";
+  return phoneError(v);
+}
+
 export function passwordError(pw: string): string | null {
   if (!pw) return "Hãy đặt mật khẩu.";
   if (pw.length < MIN_PASSWORD_LENGTH) return `Mật khẩu cần ít nhất ${MIN_PASSWORD_LENGTH} ký tự (bạn đã gõ ${pw.length}).`;

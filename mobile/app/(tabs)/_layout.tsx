@@ -28,7 +28,7 @@ export default function TabsLayout() {
   const unread = useUnread(ok);
   // Cùng khoá cache với trang Lịch học → không gọi thêm API
   const sum = useSummary(ok ? (auth.child?.id ?? null) : null);
-  if (!auth.token) return <Redirect href="/welcome" />;
+  if (!auth.token) return <Redirect href="/login" />;
   if (auth.parent?.mustChangePassword) return <Redirect href="/new-password" />;
   if (auth.children.length === 0) return <Redirect href="/code?mode=add&first=1" />;
   const s = sum.data;
