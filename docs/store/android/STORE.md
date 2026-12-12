@@ -36,10 +36,11 @@ DÀNH CHO PHỤ HUYNH
 
 DÀNH CHO HỌC SINH
 • Đăng nhập bằng tài khoản học trên web teacherduc.me và học ngay trong app: bài giảng video, đề kiểm tra, lời giải, bài tập về nhà.
+• Thông báo khi thầy chấm xong bài và khi bài sắp hết hạn.
 
 CÁCH BẮT ĐẦU
-• Phụ huynh: nhập mã trên phiếu thầy phát (hoặc quét mã QR), tạo mật khẩu là xong.
-• Học sinh: bấm "Tôi là học sinh" và đăng nhập bằng tài khoản web.
+• Một màn Đăng nhập cho cả nhà: phụ huynh nhập số điện thoại, học sinh nhập email tài khoản web. App tự mở đúng phần của từng người.
+• Phụ huynh lần đầu: bấm "Tạo tài khoản bằng mã trên phiếu", nhập mã thầy phát (hoặc quét mã QR), tạo mật khẩu là xong.
 
 App không có quảng cáo, không bán dữ liệu. Phụ huynh chỉ thấy thông tin của con mình.
 Cần hỗ trợ: gọi hoặc nhắn Zalo cho thầy theo số trong app.
@@ -71,8 +72,8 @@ Cần tạo trên **production** (cần thầy đồng ý vì ghi dữ liệu th
 - Một tài khoản học sinh web cho chế độ học sinh.
 Hướng dẫn dán vào Play Console:
 ```
-Phụ huynh: mở app → "Tôi đã có tài khoản" → Số điện thoại: <SĐT thử> · Mật khẩu: <mật khẩu thử>.
-Học sinh: mở app → "Tôi là học sinh, vào học" → đăng nhập web: Email: <email thử> · Mật khẩu: <mật khẩu thử>.
+Phụ huynh: mở app → ô "Số điện thoại hoặc email": <SĐT thử> · Mật khẩu: <mật khẩu thử>.
+Học sinh: mở app → ô "Số điện thoại hoặc email": <email thử> · Mật khẩu: <mật khẩu thử>.
 Dữ liệu là lớp thử, không phải học sinh thật.
 ```
 
