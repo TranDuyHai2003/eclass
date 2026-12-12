@@ -86,6 +86,33 @@ Phụ đề tự động **nghe** lời thầy, không thấy bảng, nên hay s
 
 Vì vậy: **mốc thời gian lấy từ phụ đề, còn đề lấy từ bảng / PDF.** Không chép công thức từ phụ đề vào `exampleLatex` nếu chưa đối chiếu được với hình hay PDF.
 
+## 6b. Bài học từ lần chạy thử thật (12/12/2026, 4 bài 6.1 / 7.1 / 7.2 / 7.3)
+
+Công cụ mẫu làm đúng các điều dưới đây: [`scripts/segment-video.mjs`](../../scripts/segment-video.mjs) (đầu file có cách chạy).
+
+- **Mốc giờ trong phụ đề đưa cho AI viết bằng GIÂY** (`[735s] …`), không viết `12:15`: viết phút:giây thì AI hay bịa mốc vượt độ dài video.
+- **Chỉ phụ đề thì chia đoạn kém** (lời thầy ít khi đọc to số câu). Chụp khung hình mỗi 45 giây, cho AI đọc **nhãn câu trên màn hình**
+  ("TDHT 5", "Ví dụ 3"), **trang a/b** của tài liệu và loại khung (đề / lời giải / lý thuyết) rồi đưa dòng thời gian này kèm phụ đề:
+  ranh giới đoạn khớp nhãn màn hình. Gộp sẵn các khung liên tiếp cùng nhãn thành **quãng** ("690–1005s: Ví dụ 1") đưa kèm — AI bám ranh giới
+  tốt hơn hẳn so với chỉ có 200+ dòng khung rời (bài 7.1). Số "VDn" trong tên đoạn lấy theo **nhãn màn hình**, không theo số câu PDF.
+  Video livestream có khung chat bên phải (tên học sinh) → cắt bỏ trước khi gửi ảnh.
+- **PDF đánh số theo khối**: số câu quay về 1 là khối mới (khối ví dụ trên lớp rồi khối "BÀI TẬP VỀ NHÀ"; hoặc Phần 1/2/3 trắc nghiệm / đúng sai /
+  trả lời ngắn). Câu online đánh số liên tục cả đề = cộng dồn các phần. Hai câu "TDHT 3" ở hai khối là hai câu khác nhau — AI hay nhầm khối,
+  nhất là video chữa BTVN gán vào khối trên lớp → so đề đoạn với đầu đề cùng số ở mọi khối để chọn khối (code làm được, không cần AI).
+- **Thầy có thể chiếu tài liệu KHÁC PDF** (bài 7.1: tài liệu giảng "Ví dụ n", PDF BTVN "TDHT n"): ví dụ trùng số vẫn là câu khác.
+  **Không** nhận ra bằng số trang (thầy hay chiếu bản đầy đủ 19–39 trang trong khi PDF đề trên web 9–21 trang mà vẫn cùng câu):
+  đọc đề trên màn hình cho mọi đoạn, chỉ dùng đề chép từ PDF khi khớp đề trên màn hình.
+- **Đoạn dưới ~75 giây** hay là câu thầy chỉ nhắc rồi bỏ qua → chỉ giữ (từ 30 giây) khi khung hình xác nhận đúng câu đó
+  (thầy giảng nhanh ví dụ cơ bản, chữa nhanh câu trắc nghiệm); còn lại bỏ và ghi chú cho thầy (thầy thêm lại nếu cần).
+- Câu hiện trên màn hình mà không đoạn nào mang số đó → báo thầy "có thể thiếu đoạn" (AI hay gộp hai ví dụ liền nhau).
+- Gemini có lúc **từ chối chép nguyên văn** đề phổ biến (`finishReason: RECITATION`) → chia lô nhỏ, câu vẫn bị từ chối thì để trống cho thầy điền.
+- LaTeX trong JSON hay mất gạch chéo (`\text` thành tab + "ext") → sửa lại trước khi gửi.
+- **Chia đoạn và chép đề phải dùng model tốt**: model dự phòng rẻ hơn (3.1-flash-lite) chia sai hẳn (đặt tên "VD4–VD13", nhầm khối).
+  Model chính quá tải (503) thì chờ / chạy lại sau, đừng âm thầm hạ model. Đọc khung hình thì model dự phòng vẫn đủ.
+- Chi phí đo được: video 2,5–3 giờ ≈ 20 lần gọi, ~300 nghìn token vào, ~5–9 phút (đọc 200–250 khung hình chiếm phần lớn).
+- **Thầy duyệt trên web**: bấm nhãn "N đoạn AI" (hoặc "Mục lục") cạnh bài trong trang soạn khoá → trang **Mục lục video**
+  (`/teacher/lessons/{lessonId}/video-index`): xem video, sửa giờ bằng nút "lấy giây đang xem", sửa đề (xem trước công thức), nối câu BTVN, lưu.
+
 ## 7. Tự kiểm trước khi đưa thầy duyệt
 
 - [ ] Mỗi đoạn có `title` theo dạng bài cụ thể, không trùng nhau trong cùng video.

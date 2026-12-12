@@ -10,6 +10,8 @@ import { getAi } from "./provider";
 const SWEEP_EVERY_MS = 60_000;
 let lastSweep = 0;
 let running: Promise<EmbedResult> | null = null;
+/** embedSoon() gọi lúc đang tính dở: lượt đang chạy đã chọn xong đoạn từ trước → chạy thêm một lượt khi xong */
+let rerun = false;
 let autoSweep = true;
 
 export type EmbedResult = { embedded: number; pending: number; skipped?: string };
@@ -40,6 +42,10 @@ export function embedPending(limit = 200, opts: EmbedOptions = {}): Promise<Embe
   if (running) return running;
   running = doEmbed(limit, opts).finally(() => {
     running = null;
+    if (rerun) {
+      rerun = false;
+      embedSoon();
+    }
   });
   return running;
 }
@@ -67,10 +73,17 @@ async function doEmbed(limit: number, opts: EmbedOptions): Promise<EmbedResult> 
   return { embedded, pending: await pendingCount() };
 }
 
-/** Gọi sau khi nhận đoạn mới (không chờ kết quả) */
+/**
+ * Gọi sau khi nhận đoạn mới (không chờ kết quả). Đang có lượt chạy thì hẹn thêm một lượt sau nó: công cụ gửi video bài giảng
+ * rồi ngay sau đó video chữa BTVN — trước đây lượt thứ hai nhận lại lượt đầu (chỉ có đoạn bài giảng), đoạn BTVN nằm chờ cron (12/12/2026).
+ */
 export function embedSoon() {
   if (!autoSweep) return;
   lastSweep = Date.now();
+  if (running) {
+    rerun = true;
+    return;
+  }
   embedPending().catch((e) => console.error("[embed-segments]", e));
 }
 

@@ -3,23 +3,77 @@ import { EMBED_DIM, type AiAnswer, type AiProvider, type Candidate, type Problem
 import { ANSWER_PROMPT, READ_PROBLEM_PROMPT } from "./prompts";
 
 /**
- * Gemini (thầy chốt 10/12/2026: Gemini 2.5 Flash + gemini-embedding-001).
- * Model đọc từ biến môi trường để đổi không cần sửa code.
+ * Gemini (thầy chốt 10/12/2026: Gemini Flash + gemini-embedding-001). Model đọc từ biến môi trường để đổi không cần sửa code.
+ * Mặc định gemini-3.5-flash-lite (12/12/2026): khoá Google tạo mới không gọi được gemini-2.5-flash (404 "no longer available
+ * to new users"); đo thật trên 4 bài + bộ câu thử (PLAN mục 8.1–8.3).
  */
-export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+export const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 export const GEMINI_EMBED_MODEL = process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001";
+/**
+ * Model chính vẫn bận sau khi thử lại (Google trả 503 "high demand" từng đợt, đo 12/12/2026: hàng chục phút liền) → gọi model
+ * này một lần cho lượt đó. "none" / rỗng = tắt. gemini-3.1-flash-lite chạy được với khoá mới, cùng cách cấu hình suy nghĩ.
+ */
+export const GEMINI_FALLBACK_MODEL = fallbackModel(process.env.GEMINI_FALLBACK_MODEL);
+export function fallbackModel(v: string | undefined) {
+  if (v === undefined) return "gemini-3.1-flash-lite";
+  const t = v.trim();
+  return !t || t === "none" ? null : t;
+}
 
 const EMBED_BATCH = 100;
 
-/** Google báo quá tải (503) / lỗi tạm (500) → thử lại đúng một lần sau ~1,5 s; lỗi khác (400, 429 hết lượt, hết giờ) ném luôn */
+/**
+ * Lỗi tạm, thử lại có ích: Google quá tải (503) / lỗi máy chủ (500, 502), hoặc rớt mạng trước khi có trả lời ("fetch failed",
+ * ECONNRESET… — gặp 12/12/2026). Không tính: 400, 429 hết lượt, hết giờ chờ (thử lại chỉ làm học sinh chờ gấp đôi).
+ */
+/**
+ * Model hay viết LaTeX trong JSON với MỘT gạch chéo ("\text", "\frac") → JSON.parse đọc thành ký tự điều khiển
+ * (\\t \\f \\b \\r \\n là ký tự thoát hợp lệ của JSON: tab + "ext", form feed + "rac") và công thức hỏng ("$6 ext{ dm}$", gặp thật 12/12/2026). Ký tự điều khiển đứng ngay trước
+ * chữ cái gần như chắc chắn là lệnh LaTeX → trả lại gạch chéo. Xuống dòng thật chỉ đổi khi là \neq / \nabla / \not / \neg.
+ */
+export function restoreLatexEscapes<T>(v: T): T {
+  if (typeof v === "string") {
+    return v
+      .replace(/\t(?=[a-zA-Z])/g, "\\t")
+      .replace(/\f(?=[a-zA-Z])/g, "\\f")
+      .replace(/\x08(?=[a-zA-Z])/g, "\\b")
+      .replace(/\r(?=[a-zA-Z])/g, "\\r")
+      .replace(/\n(?=(?:eq|abla|ot|eg)(?![a-zA-Z]))/g, "\\n") as T;
+  }
+  if (Array.isArray(v)) return v.map(restoreLatexEscapes) as T;
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, restoreLatexEscapes(x)])) as T;
+  return v;
+}
+
+export function isTransient(e: unknown): boolean {
+  const status = (e as { status?: unknown } | null)?.status;
+  if (status === 500 || status === 502 || status === 503) return true;
+  if (status !== undefined && status !== null) return false;
+  const msg = e instanceof Error ? `${e.message} ${String((e as { cause?: unknown }).cause ?? "")}` : String(e);
+  return /fetch failed|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket hang up|other side closed/i.test(msg) && !/abort|timeout|timed out/i.test(msg);
+}
+
+/** Lỗi tạm → thử lại đúng một lần sau ~1,5 s; lỗi khác ném luôn */
 export async function retryOnce<T>(fn: () => Promise<T>, delayMs = 1500): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    const status = (e as { status?: unknown } | null)?.status;
-    if (status !== 503 && status !== 500) throw e;
+    if (!isTransient(e)) throw e;
     await new Promise((r) => setTimeout(r, delayMs));
     return fn();
+  }
+}
+
+/** Gọi model chính (có thử lại 1 lần); vẫn lỗi tạm → gọi model dự phòng một lần. Lỗi không tạm ném luôn. */
+export async function withFallback<T>(primary: string, fallback: string | null, call: (model: string) => Promise<T>, delayMs = 1500): Promise<T> {
+  try {
+    return await retryOnce(() => call(primary), delayMs);
+  } catch (e) {
+    // 504 = Google hết giờ xử lý (đã chờ ~30 s, gặp thật 12/12/2026): không thử lại model chính, chỉ thử dự phòng một lần
+    const deadline = (e as { status?: unknown } | null)?.status === 504;
+    if (!fallback || fallback === primary || !(isTransient(e) || deadline)) throw e;
+    console.warn(`[ai] ${primary} lỗi tạm (${(e as { status?: unknown }).status ?? (e as Error).message}) → thử ${fallback}`);
+    return call(fallback);
   }
 }
 
@@ -59,9 +113,9 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
   const ai = new GoogleGenAI({ apiKey, httpOptions: { timeout: 30_000 } });
 
   async function generateJson<T>(system: string, parts: ({ text: string } | { inlineData: { data: string; mimeType: string } })[], schema: Schema, thinkingBudget: number): Promise<T & Usage> {
-    const res = await retryOnce(() =>
+    const res = await withFallback(GEMINI_MODEL, GEMINI_FALLBACK_MODEL, (model) =>
       ai.models.generateContent({
-        model: GEMINI_MODEL,
+        model,
         contents: [{ role: "user", parts }],
         config: {
           systemInstruction: system,
@@ -70,7 +124,7 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
           // Gemini 2.5 tính cả token "suy nghĩ" vào maxOutputTokens → cộng thêm ngân sách suy nghĩ, kẻo JSON bị cắt giữa chừng
           maxOutputTokens: 1500 + thinkingBudget,
           temperature: 0.2,
-          thinkingConfig: thinkingConfigFor(GEMINI_MODEL, thinkingBudget),
+          thinkingConfig: thinkingConfigFor(model, thinkingBudget),
         },
       }),
     );
@@ -78,7 +132,7 @@ export function createGeminiProvider(apiKey = process.env.GEMINI_API_KEY!): AiPr
     if (!text) throw new Error(`Gemini không trả nội dung (${res.promptFeedback?.blockReason ?? "không rõ lý do"}).`);
     let json: unknown;
     try {
-      json = JSON.parse(text);
+      json = restoreLatexEscapes(JSON.parse(text));
     } catch {
       throw new Error("Gemini trả JSON hỏng.");
     }

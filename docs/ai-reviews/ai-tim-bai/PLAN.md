@@ -133,6 +133,15 @@ Chi phí: thầy ước 150–350k VND/tháng; em sẽ ghi `tokens` vào log đ�
 - 7 ngày / 30 ngày: top câu (đề + số câu) được hỏi nhiều, top đoạn video được bấm, số lượt không tìm thấy (để thầy biết dạng nào thiếu video), bảng log gần nhất (lọc theo lớp). Nút đánh dấu "gợi ý sai" để em chỉnh prompt.
 - Thêm cột "đoạn video" vào trang quản lý bài học để thầy thấy bài nào đã có phân đoạn.
 
+### 6.5. Trang "Mục lục video" cho thầy duyệt / sửa (12/12/2026)
+Vì sao: mục lục lập tự động (`scripts/segment-video.mjs`, mục 8.2) là **bản nháp** — thầy phải duyệt; sửa file JSON không hợp với thầy.
+- Đường dẫn `/teacher/lessons/[lessonId]/video-index` (quyền thầy / admin như mọi trang `/teacher`); mở từ huy hiệu "N đoạn AI" ở trình dựng khoá học, và nút "Mục lục video" khi bài có video mà chưa có đoạn.
+- Hai thẻ: **Video bài giảng** / **Video chữa BTVN**. Trái: player YouTube (component `VideoPlayer` có sẵn, `ref.seekTo`). Phải: danh sách đoạn theo thời gian.
+- Mỗi đoạn: từ – đến (mm:ss, nút "lấy giây đang phát"), tên, đề ví dụ (ô chữ + xem trước KaTeX), tóm tắt, từ khoá, độ khó; bấm mốc → player tua tới đó; xoá; thêm đoạn mới.
+- Nối câu BTVN online (thẻ chữa BTVN): mỗi câu chọn đoạn (danh sách thả xuống).
+- Lưu = server action gọi đúng `replaceSegments` / `replaceTestVideoMap` của `lib/segment-api.ts` (cùng kiểm tra dữ liệu, cùng cơ chế giữ id + embedding + map khi chữ không đổi), ngữ cảnh `ApiCtx` dựng từ phiên đăng nhập của thầy (mọi khoá). Lưu đoạn trước rồi lưu map (map dùng vị trí đoạn vừa lưu).
+- Không thêm bảng / migration. Test: logic lưu qua `tests/segment-api.test.ts` (ngữ cảnh web), e2e mở trang + sửa + lưu.
+
 ## 7. Giai đoạn (mỗi giai đoạn một commit, `npm test` + `tsc` + eslint; có UI thì `test:e2e`)
 
 | GĐ | Việc | Thầy nhận được |
@@ -176,6 +185,48 @@ Gemini API có bậc miễn phí: tạo khoá ở Google AI Studio (`https://ais
 - `npm test` dính khoá thật trong `.env` (11 test AI trượt, có test gọi Gemini thật) → `register.cjs` đặt `GEMINI_API_KEY=""` trừ khi khoá truyền từ dòng lệnh (Prisma tự đọc lại `.env` nên phải đặt rỗng, không xoá được).
 - Kết quả với `gemini-3.5-flash-lite` trên dữ liệu demo (9 đoạn): **11/11 câu chữ chọn đúng đoạn** (đề đổi số, viết tắt không dấu, câu ngoài chương trình → "chưa thấy video", nút cạnh câu nối sẵn 0 lượt, xin gợi ý, câu chưa nối + gõ đề); **3/3 câu ảnh** (đề in có phân số + 4 phương án, đề tích phân chữ nghiêng) đọc đúng, chọn đúng đoạn + giây. Chữ: 1,3–6 s, ~1.600–2.400 token/câu; ảnh: 2,4–4,9 s, ~3.100 token/câu. Dữ liệu demo nhỏ → chưa phải tỉ lệ thật; cần bộ 30 câu trên video thật.
 - Giá `gemini-3.5-flash-lite` (trang tổng hợp, chưa đối chiếu trang Google): $0,30 / 1M token vào, $2,50 / 1M token ra.
+
+### 8.2. Lập mục lục tự động (`scripts/segment-video.mjs`, 11–12/12/2026, khoá miễn phí, 4 bài 6.1 / 7.1 / 7.2 / 7.3)
+
+Chạy ở máy (không phải trên web): `yt-dlp` lấy phụ đề tự động + link luồng → `ffmpeg` chụp khung hình mỗi 45 s (cắt khung chat livestream
+bên phải) → Gemini đọc nhãn câu / trang / loại khung → Gemini chia đoạn (phụ đề mốc giây + dòng thời gian khung hình + PDF đề) →
+chép đề từ PDF + đọc đề trên màn hình, đối chiếu → `LECTURE.json` / `HOMEWORK.json` / `map.json` / `review.md` → `send` qua API v1. Kết quả là **bản nháp**: thầy duyệt ở trang Mục lục video (6.5).
+
+Những gì học được (đã thành code + test `tests/segment-video-tool.test.ts`):
+- Chỉ phụ đề: chia đoạn kém. Thêm nhãn đọc từ khung hình ("TDHT n", "trang a/b") + suy nghĩ MEDIUM: bài giảng 7.3 đúng gần hết ranh giới.
+- Mốc giờ đưa AI bằng giây (`[735s]`); viết m:ss thì AI bịa mốc vượt độ dài video.
+- PDF đánh số theo **khối** (về 1 là khối mới); câu online = cộng dồn các phần. AI hay nhầm khối (video BTVN gán vào khối ví dụ trên lớp → bảng nối rỗng) → `fixBlock` so đề với đầu đề cùng số ở mọi khối, video BTVN ưu tiên khối ứng đề online.
+- Thầy chiếu bản tài liệu **đầy đủ** (19–39 trang) trong khi PDF đề trên web 9–21 trang → đoán "tài liệu khác" theo số trang **sai** (7.2 bị gắn nhầm 12 đoạn) → bỏ; thay bằng đọc đề trên màn hình mọi đoạn, chỉ dùng đề PDF khi khớp (`pickProblem`). Video BTVN 7.3 mở đầu 14 phút chữa đề khác (logo cánh dơi) → nhận ra, không nối nhầm câu 3.
+- Đoạn < 75 s hay là câu thầy chỉ nhắc rồi bỏ qua → bỏ (ghi chú), trừ khi dài ≥ 30 s và khung hình xác nhận đúng câu (7.3: TDHT 1–3 giảng nhanh; 7.1: chữa nhanh câu trắc nghiệm).
+- Số "VDn" trong tên đoạn lấy theo nhãn màn hình (7.1: AI tự đánh VD1–VD15 liên tục, màn hình Ví dụ 1–21); gộp khung cùng nhãn thành quãng (`labelRuns`) đưa AI làm gợi ý ranh giới → bài giảng 7.1 ranh giới khớp nhãn.
+- Câu hiện trên màn hình mà không đoạn nào ghi số đó → cảnh báo "có thể thiếu đoạn" (7.3: VD13 nuốt TDHT 14).
+- Bước chia đoạn / chép đề **không** hạ xuống model dự phòng: 3.1-flash-lite chia bài 7.3 sai hẳn. 12/12 Google trả 503 hàng loạt cho 3.5-flash-lite (có lượt 50/52 lần gọi phải sang dự phòng) → bước quan trọng chờ / chạy lại sau.
+- Gemini có lúc **từ chối chép nguyên văn** đề phổ biến (`finishReason: RECITATION`, trả rỗng) → chia lô nhỏ dần, đoạn vẫn bị từ chối thì để trống cho thầy điền.
+- LaTeX một gạch chéo trong JSON (`\text` → tab + "ext") → `restoreLatexEscapes` (cả phía web, `lib/ai/gemini.ts`).
+- Chi phí: video 2,5–3 giờ ≈ 20–25 lần gọi, ~300 nghìn token vào, 5–9 phút (đọc 200–250 khung hình chiếm phần lớn). Ước 189 bài × 2 video ≈ 110 triệu token vào + 7–8 triệu token ra ≈ 50–60 USD theo giá 3.5-flash-lite ($0,30 / $2,50 mỗi 1M) (khoá miễn phí không chạy nổi khối lượng này trong ngày).
+
+Lỗi web tìm ra khi chạy thật: gửi video bài giảng rồi gửi ngay video BTVN → lượt embedding thứ hai bị gộp vào lượt đầu (chỉ chọn đoạn bài giảng), đoạn BTVN nằm chờ cron → `embedSoon` hẹn thêm một lượt (test hồi quy trong `tests/segment-api.test.ts`). Gemini 504 (hết giờ ~30 s) → gọi thẳng model dự phòng.
+
+### 8.3. Đo Trợ lý AI trên mục lục thật (12/12/2026, `tests/tools/eval-ask.ts`, gemini-3.5-flash-lite)
+
+Dữ liệu: mục lục tự động 4 bài (6.1 / 7.1 / 7.2 / 7.3, 8 video, 129 đoạn, **55 câu BTVN nối với đoạn chữa**) gửi vào DB local qua API v1,
+chưa qua thầy duyệt. Bộ 35 câu (scratchpad, không commit vì có ảnh đề): đề đổi số / diễn đạt lại ở bài giảng, đề BTVN thầy đã chữa (gõ lại, ảnh cắt từ PDF),
+đề BTVN thầy **không** chữa nhưng cùng dạng, gõ không dấu / viết tắt, 4 câu ngoài phạm vi (Oxyz, xác suất, tiếng Anh, logarit), 2 câu bẫy cùng hai đường cong
+nhưng hỏi diện tích (6.1) / thể tích (7.1).
+
+| | Kết quả |
+|---|---|
+| Chọn đúng đoạn (thẻ đầu tiên) | **35/35** (một lượt dính 504 của Google, chạy lại đúng; sau đó sửa: 504 → gọi thẳng model dự phòng) |
+| Câu ngoài phạm vi → "chưa thấy video" | 4/4 |
+| Ảnh đề (6 ảnh) | 6/6 đọc đúng, chọn đúng |
+| Thời gian | chữ 1,7–5 s; ảnh 3,5–6 s; có lượt 13–28 s khi model chính 503 phải thử lại / sang dự phòng |
+| Token | ~3.500–5.000 / câu (ảnh ~5.000–7.000) → ước 1,2–2,4 USD / 1000 lượt hỏi |
+
+Bấm thử giao diện học sinh (CDP, Gemini thật, bài 7.3): hỏi chữ → thẻ VD13 → `/watch?t=3770` phát đúng giây; trang làm đề có 4 nút "Xem thầy giảng"
+(câu 3, 4, 6, 7) + 7 nút "Hỏi AI"; bấm câu 4 → Mini-Player video chữa BTVN `start=1378`. Trang Mục lục video của thầy hiển thị đúng dữ liệu thật.
+
+Hạn chế của bộ đo: câu do em soạn từ chính PDF của 4 bài (dễ hơn câu học sinh gõ thật); mới 4 bài nên ít đoạn gây nhiễu. Đo lại khi có
+nhiều bài + câu hỏi thật trong `AiChatLog` (trang `/teacher/ai-stats`, nút "Đánh dấu sai").
 
 ## 9. Test
 

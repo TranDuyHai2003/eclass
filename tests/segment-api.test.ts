@@ -222,4 +222,26 @@ describe("Hàng đợi embedding (pgvector)", () => {
     assert.ok((await listSegments(ctx, l.id)).segments.every((s) => s.embedded));
     setAiProvider(undefined);
   });
+
+  test("gửi bài giảng rồi gửi BTVN ngay khi lượt embedding đầu chưa xong → lượt sau vẫn tính đoạn BTVN (không nằm chờ cron)", async () => {
+    const l = await lessonWithVideo({ homework: true });
+    const ctx = await ctxFor();
+    const ai = fakeAi();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const slow: AiProvider = { ...ai, async embed(texts) { await gate; return ai.embed(texts, "document"); } };
+    setAiProvider(slow);
+    configureEmbedQueue({ autoSweep: true });
+    try {
+      await replaceSegments(ctx, l.id, { videoSource: "LECTURE", segments: [seg(0, "Đạo hàm")] }); // lượt 1 bắt đầu, treo ở embed
+      await replaceSegments(ctx, l.id, { videoSource: "HOMEWORK", segments: [seg(0, "Chữa câu 1: lượng giác")] }); // lúc lượt 1 đang chạy
+      release();
+      for (let i = 0; i < 100 && !(await listSegments(ctx, l.id)).segments.every((s) => s.embedded); i++) await new Promise((r) => setTimeout(r, 50));
+      const segs = (await listSegments(ctx, l.id)).segments;
+      assert.deepEqual(segs.map((s) => [s.videoSource, s.embedded]), [["LECTURE", true], ["HOMEWORK", true]]);
+    } finally {
+      configureEmbedQueue({ autoSweep: false });
+      setAiProvider(undefined);
+    }
+  });
 });
