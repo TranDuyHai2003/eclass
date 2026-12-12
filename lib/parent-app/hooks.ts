@@ -12,6 +12,7 @@ import { formatWeekdayDM } from "@/shared/vn-date";
 import { cap, pronouns } from "@/shared/pronouns";
 import { fmtScore } from "@/lib/parent-api/summary";
 import { notifyStudentParents } from "./notify";
+import { attemptLink, notifyStudent } from "@/lib/student-app/notify";
 
 const firstName = (name: string | null | undefined) => (name ?? "con").trim().split(/\s+/).pop() || "con";
 
@@ -73,7 +74,7 @@ export function notifyTestGraded(attemptId: string, now = new Date()) {
         userId: true,
         score: true,
         completedAt: true,
-        test: { select: { id: true, title: true, lesson: { select: { title: true } } } },
+        test: { select: { id: true, title: true, lessonId: true, courseId: true, lesson: { select: { title: true } } } },
         answers: { where: { question: { type: "ESSAY" } }, select: { isCorrect: true } },
       },
     });
@@ -89,6 +90,16 @@ export function notifyTestGraded(attemptId: string, now = new Date()) {
       dedupeKey: `graded:${attemptId}:${a.score}`,
       now,
     });
+    // Học sinh (app, PLAN-dang-nhap-chung): chỉ khi THẦY chấm tự luận xong — đề không tự luận thì em vừa thấy điểm lúc nộp
+    if (a.answers.length > 0) {
+      await notifyStudent(a.userId, {
+        title: `Thầy đã chấm "${title}": ${fmtScore(a.score)} điểm`,
+        message: "Bấm để xem bài làm và lời giải.",
+        link: attemptLink({ id: attemptId, test: a.test }),
+        dedupeKey: `graded:${attemptId}:${a.score}`,
+        now,
+      });
+    }
   });
 }
 
@@ -106,6 +117,13 @@ export function notifyHomeworkGraded(p: { userId: string; lessonId: string; stat
       body: fb ? `Thầy nhận xét: ${fb}` : p.status === "SATISFACTORY" ? "Thầy đã xem và chấm đạt." : "Hãy nhắc con xem lại và nộp lại nếu thầy yêu cầu.",
       data: { screen: "homework", id: p.lessonId },
       dedupeKey: `homework:${p.userId}:${p.lessonId}:${p.status}:${now.getTime()}`,
+      now,
+    });
+    await notifyStudent(p.userId, {
+      title: `Thầy đã chấm bài tập "${lesson?.title ?? "Bài tập"}": ${p.status === "SATISFACTORY" ? "Đạt" : "Chưa đạt"}`,
+      message: fb ? `Thầy nhận xét: ${fb}` : p.status === "SATISFACTORY" ? "Làm tốt lắm!" : "Em xem lại bài và nộp lại nếu thầy yêu cầu nhé.",
+      link: `/watch/${p.lessonId}`,
+      dedupeKey: `homework:${p.lessonId}:${p.status}:${now.getTime()}`,
       now,
     });
   });

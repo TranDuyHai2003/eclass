@@ -14,6 +14,8 @@ import { AskAiFab } from "@/components/ai/AskAiFab";
 import { getAi } from "@/lib/ai/provider";
 import { readAiConfig } from "@/lib/ai/config";
 import { auth } from "@/auth";
+import { maybeSweep } from "@/lib/parent-app/push";
+import { maybeRunDaily } from "@/lib/parent-app/reminders";
 
 
 export const metadata: Metadata = {
@@ -87,6 +89,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Hàng đợi thông báo đẩy (phụ huynh + học sinh) và nhắc hạn chạy "nhờ" lượt xem web — học sinh trong app chỉ dùng web
+  // (PLAN-dang-nhap-chung mục 2). Tự giới hạn 5 phút / 1 giờ, không chờ, không ảnh hưởng trang.
+  const now = new Date();
+  maybeSweep(now);
+  maybeRunDaily(now);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",

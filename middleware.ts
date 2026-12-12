@@ -33,7 +33,8 @@ export default auth((req) => {
 
   // 1b. Tài khoản demo chỉ xem: chặn mọi request ghi dữ liệu vào API
   const isReadMethod = ["GET", "HEAD", "OPTIONS"].includes(req.method);
-  if (req.auth?.user?.isDemo && nextUrl.pathname.startsWith("/api") && !isReadMethod) {
+  // /api/m/: API của app tự xác thực bằng token riêng (cookie web có thể đi kèm trên iOS) → không áp ở đây
+  if (req.auth?.user?.isDemo && nextUrl.pathname.startsWith("/api") && !nextUrl.pathname.startsWith("/api/m/") && !isReadMethod) {
     return NextResponse.json(
       { success: false, error: "Demo Mode — tài khoản chỉ xem, không thể thay đổi dữ liệu." },
       { status: 403 },

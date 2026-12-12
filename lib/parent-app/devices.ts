@@ -5,12 +5,16 @@ import { isExpoPushToken } from "./push";
 
 export async function registerDevice(parentId: string, expoToken: string, platform: string, appVersion: string | null) {
   if (!isExpoPushToken(expoToken)) throw new ParentError("VALIDATION", "Mã nhận thông báo không hợp lệ.");
-  await prisma.parentDevice.upsert({
-    where: { expoToken },
-    // Token chuyển sang tài khoản khác trên cùng máy → gán lại cho phụ huynh mới
-    update: { parentId, platform, appVersion, lastSeenAt: new Date() },
-    create: { parentId, expoToken, platform, appVersion },
-  });
+  await prisma.$transaction([
+    // Máy vừa dùng chế độ học sinh rồi chuyển sang phụ huynh → thôi nhận thông báo của học sinh (PLAN-dang-nhap-chung)
+    prisma.studentDevice.deleteMany({ where: { expoToken } }),
+    prisma.parentDevice.upsert({
+      where: { expoToken },
+      // Token chuyển sang tài khoản khác trên cùng máy → gán lại cho phụ huynh mới
+      update: { parentId, platform, appVersion, lastSeenAt: new Date() },
+      create: { parentId, expoToken, platform, appVersion },
+    }),
+  ]);
 }
 
 export async function unregisterDevice(parentId: string, expoToken: string) {

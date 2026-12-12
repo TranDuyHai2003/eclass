@@ -9,6 +9,7 @@ import { addDays, formatVnTime, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
 import { sendFeeReminders } from "./fees";
 import { sendWeeklyDigests } from "./digest";
 import { notifyParents } from "./notify";
+import { notifyStudent } from "@/lib/student-app/notify";
 
 export const REMIND_AFTER_MIN = 18 * 60;
 let lastRun = 0;
@@ -29,12 +30,25 @@ export async function sendDueSoonReminders(now = new Date()): Promise<number> {
     cur.parentIds.push(l.parentId);
     byStudent.set(l.studentId, cur);
   }
+  // Học sinh cài app (chế độ học sinh, PLAN-dang-nhap-chung mục 2): nhắc chính các em, kể cả học online / chưa có phụ huynh
+  const withApp = await prisma.studentDevice.findMany({
+    where: { user: { role: "STUDENT", isApproved: true, isDemo: false } },
+    select: { userId: true, user: { select: { name: true } } },
+    distinct: ["userId"],
+  });
+  const appIds = new Set(withApp.map((d) => d.userId));
+  for (const d of withApp) if (!byStudent.has(d.userId)) byStudent.set(d.userId, { parentIds: [], name: d.user.name });
   let n = 0;
+  const toStudent = async (studentId: string, title: string, message: string, link: string, dedupeKey: string) => {
+    if (appIds.has(studentId) && (await notifyStudent(studentId, { title, message, link, dedupeKey, now }))) n++;
+  };
   for (const [studentId, s] of byStudent) {
     const [grades, homework] = await Promise.all([childGrades(studentId, now), childHomework(studentId, now)]);
     const first = firstName(s.name);
     for (const g of grades.items) {
       if (g.state !== "not_done" || !g.dueAt || vnDay(new Date(g.dueAt)) !== tomorrow) continue;
+      await toStudent(studentId, `Ngày mai hết hạn: ${g.title}`, `Em chưa làm bài này. Hạn ${formatVnTime(g.dueAt)} ngày mai.`, g.lessonId ? `/watch/${g.lessonId}` : `/tests/${g.testId}`, `due:test:${g.testId}`);
+      if (s.parentIds.length === 0) continue;
       n += await notifyParents(s.parentIds, studentId, {
         type: "due_soon",
         title: `Ngày mai hết hạn: ${g.title}`,
@@ -46,6 +60,8 @@ export async function sendDueSoonReminders(now = new Date()): Promise<number> {
     }
     for (const h of homework.items) {
       if (h.state !== "not_submitted" || !h.dueAt || vnDay(new Date(h.dueAt)) !== tomorrow) continue;
+      await toStudent(studentId, `Ngày mai hết hạn nộp bài tập: ${h.title}`, `Em chưa nộp ảnh bài làm. Hạn ${formatVnTime(h.dueAt)} ngày mai.`, `/watch/${h.lessonId}`, `due:homework:${h.lessonId}`);
+      if (s.parentIds.length === 0) continue;
       n += await notifyParents(s.parentIds, studentId, {
         type: "due_soon",
         title: `Ngày mai hết hạn nộp bài tập: ${h.title}`,

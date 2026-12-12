@@ -57,6 +57,7 @@ model User {
   attendances          Attendance[]          @relation("Attendances")
   /// Phụ huynh theo dõi (app phụ huynh)
   parentLinks          ParentLink[]          @relation("ParentLinks")
+  studentDevices       StudentDevice[]
   parentLinkCodes      ParentLinkCode[]      @relation("ParentLinkCodes")
   leaveRequests        LeaveRequest[]        @relation("LeaveRequests")
   remarks              StudentRemark[]       @relation("StudentRemarks")
@@ -253,9 +254,16 @@ model Notification {
   type      NotificationType @default(SYSTEM)
   isRead    Boolean          @default(false)
   createdAt DateTime         @default(now())
+  /// Đẩy sang app của học sinh (PLAN-dang-nhap-chung mục 2): null = chỉ chuông web; có giá trị = gửi khi tới giờ (giờ yên lặng 22:00–07:00 → 07:15)
+  pushAfter DateTime?
+  pushedAt  DateTime?
+  /// Chặn tạo trùng (nhắc hạn chạy mỗi giờ, chấm lại cùng điểm)
+  dedupeKey String?
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, dedupeKey])
   @@index([userId])
+  @@index([pushedAt, pushAfter])
 }
 
 model Enrollment {
@@ -334,22 +342,22 @@ model TestSection {
 }
 
 model Question {
-  id                 String          @id @default(cuid())
+  id                 String             @id @default(cuid())
   sectionId          String
-  position           Int             @default(0)
-  type               QuestionType    @default(MULTIPLE_CHOICE)
+  position           Int                @default(0)
+  type               QuestionType       @default(MULTIPLE_CHOICE)
   correctAnswer      String?
-  points             Float           @default(1.0)
+  points             Float              @default(1.0)
   explanation        String?
   videoUrl           String?
   audioUrl           String?
-  needsManualGrading Boolean         @default(false)
-  createdAt          DateTime        @default(now())
-  updatedAt          DateTime        @updatedAt
+  needsManualGrading Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
   category           String?
-  difficulty         String          @default("Medium")
+  difficulty         String             @default("Medium")
   subCategory        String?
-  section            TestSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section            TestSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   studentAnswers     StudentAnswer[]
   subQuestions       SubQuestion[]
   /// Câu ↔ đoạn video thầy giảng (Trợ lý AI, 12/2026)
@@ -1090,6 +1098,20 @@ model ParentSession {
 // ---------------------------------------------------------------------------
 
 /// Máy đã đăng ký nhận push (Expo push token); đăng xuất thì xoá
+/// Máy cài app ở chế độ học sinh (đăng nhập bằng tài khoản web) — nhận thông báo đẩy của học sinh
+model StudentDevice {
+  id         String   @id @default(cuid())
+  userId     String
+  expoToken  String   @unique
+  platform   String
+  appVersion String?
+  lastSeenAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
 model ParentDevice {
   id         String   @id @default(cuid())
   parentId   String
@@ -1335,7 +1357,7 @@ enum VideoSource {
 
 /// Một phân đoạn video (ví dụ / dạng bài) do công cụ tdk.py ở máy thầy cắt và gửi lên qua API v1
 model VideoSegment {
-  id           String      @id @default(cuid())
+  id           String                      @id @default(cuid())
   lessonId     String
   videoSource  VideoSource
   startSec     Int
@@ -1345,17 +1367,17 @@ model VideoSegment {
   exampleLatex String?
   /// Tóm tắt cách giải
   summary      String?
-  tags         String[]    @default([])
+  tags         String[]                    @default([])
   difficulty   String?
-  position     Int         @default(0)
+  position     Int                         @default(0)
   /// Vector nghĩa (gemini-embedding-001, 768 chiều); null = chưa tính. Prisma không hỗ trợ kiểu vector → đọc/ghi bằng SQL thô
   embedding    Unsupported("vector(768)")?
   embedModel   String?
   /// Băm nội dung (title + exampleLatex + summary + tags): gửi lại không đổi nội dung thì giữ id + embedding
   textHash     String
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  lesson       Lesson      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  createdAt    DateTime                    @default(now())
+  updatedAt    DateTime                    @updatedAt
+  lesson       Lesson                      @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   questionMaps QuestionVideoMap[]
 
   @@index([lessonId, videoSource, position])
