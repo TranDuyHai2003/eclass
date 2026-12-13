@@ -40,7 +40,7 @@ class LazyBoundary extends Component<{ onError: () => void; children: ReactNode 
 }
 
 /** Trang đứng riêng / trang quản trị → không có Trợ lý AI */
-const HIDE_PREFIX = ["/world", "/rewards", "/login", "/register", "/p/", "/admin", "/teacher", "/privacy"];
+const HIDE_PREFIX = ["/world", "/games/", "/rewards", "/login", "/register", "/p/", "/admin", "/teacher", "/privacy"];
 
 /**
  * Nút nổi "Hỏi AI" góc phải dưới (trang học sinh) + ô hỏi + Mini-Player. `enabled` do layout server tính (có khoá + admin bật).
