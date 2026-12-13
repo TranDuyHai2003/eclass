@@ -8,6 +8,7 @@ import { ParentError } from "@/lib/parent/errors";
 import { compareVersion, readParentAppConfig, type ParentAppConfig } from "@/lib/parent/app-config";
 import { LIMITS, hit } from "./rate-limit";
 import { authenticate, type SessionCtx } from "./session";
+import { hashDeviceId } from "./device";
 import { maybeSweep } from "@/lib/parent-app/push";
 import { maybeRunDaily } from "@/lib/parent-app/reminders";
 
@@ -17,6 +18,8 @@ export interface ApiReq {
   appVersion: string | null;
   platform: string | null;
   deviceName: string | null;
+  /** Băm mã máy (header X-Device-Id); app cũ không gửi → null (PLAN-dang-nhap-sdt) */
+  deviceHash: string | null;
   config: ParentAppConfig;
   session: SessionCtx;
   /** Đọc JSON và kiểm bằng schema; sai → VALIDATION */
@@ -76,6 +79,7 @@ export async function handle(req: Request, opts: HandleOptions, fn: (ctx: ApiReq
       appVersion,
       platform: req.headers.get("x-platform"),
       deviceName: decodeHeader(req.headers.get("x-device-name")),
+      deviceHash: hashDeviceId(req.headers.get("x-device-id")),
       config,
       session,
       async body(schema) {

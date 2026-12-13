@@ -1,13 +1,14 @@
 /**
- * Phiên đăng nhập app phụ huynh (PLAN L7): token `tdp_…` chỉ lưu SHA-256; 90 ngày, tự gia hạn khi còn < 60 ngày và có dùng.
+ * Phiên đăng nhập app phụ huynh (PLAN L7): token `tdp_…` chỉ lưu SHA-256. Từ 13/12/2026 (PLAN-dang-nhap-sdt) hạn 10 năm = giữ
+ * đăng nhập tới khi đăng xuất; vẫn tự gia hạn khi có dùng.
  */
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { ParentError } from "@/lib/parent/errors";
 import { TOKEN_PREFIX } from "@/shared/parent-api";
 
-export const SESSION_DAYS = 90;
-const RENEW_BELOW_DAYS = 60;
+export const SESSION_DAYS = 3650;
+const RENEW_BELOW_DAYS = 3000;
 const TOUCH_EVERY_MS = 60 * 60_000;
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -17,7 +18,7 @@ export function generateToken(): { token: string; prefix: string; tokenHash: str
   return { token, prefix: token.slice(0, 12), tokenHash: hashToken(token) };
 }
 
-export async function createSession(parentId: string, meta: { deviceName?: string | null; appVersion?: string | null }, now: Date = new Date()): Promise<string> {
+export async function createSession(parentId: string, meta: { deviceName?: string | null; appVersion?: string | null; deviceHash?: string | null }, now: Date = new Date()): Promise<string> {
   const t = generateToken();
   // Dọn phiên đã hết hạn / đã thu hồi quá 30 ngày của chính phụ huynh này (không có cron riêng)
   const old = new Date(now.getTime() - 30 * 86_400_000);
@@ -29,6 +30,7 @@ export async function createSession(parentId: string, meta: { deviceName?: strin
       prefix: t.prefix,
       deviceName: meta.deviceName?.slice(0, 80) || null,
       appVersion: meta.appVersion?.slice(0, 20) || null,
+      deviceHash: meta.deviceHash || null,
       expiresAt: new Date(now.getTime() + SESSION_DAYS * 86_400_000),
     },
   });

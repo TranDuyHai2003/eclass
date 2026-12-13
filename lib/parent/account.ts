@@ -3,7 +3,8 @@ import { randomInt } from "crypto";
 import { compare, hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ParentError } from "./errors";
-import { LINK_CODE_ALPHABET, normalizePhone, passwordError } from "./shared";
+import { LINK_CODE_ALPHABET, isRelation, normalizePhone, passwordError, phoneError, type Relation } from "./shared";
+import { createLink } from "./links";
 
 import type { Tx } from "@/lib/points/engine";
 
@@ -58,17 +59,47 @@ export async function resetParentPassword(parentId: string): Promise<{ tempPassw
 export async function changeParentPassword(parentId: string, oldPassword: string, newPassword: string, keepSessionId?: string) {
   const parent = await prisma.parent.findUnique({ where: { id: parentId }, select: { passwordHash: true } });
   if (!parent) throw new ParentError("SESSION_EXPIRED", "Tài khoản không còn.");
-  if (!(await verifyPassword(oldPassword, parent.passwordHash))) throw new ParentError("AUTH_INVALID", "Mật khẩu đang dùng chưa đúng.");
+  if (!parent.passwordHash || !(await verifyPassword(oldPassword, parent.passwordHash))) throw new ParentError("AUTH_INVALID", "Mật khẩu đang dùng chưa đúng.");
   const err = passwordError(newPassword);
   if (err) throw new ParentError("VALIDATION", err);
   await prisma.parent.update({ where: { id: parentId }, data: { passwordHash: await hashPassword(newPassword), mustChangePassword: false } });
   await revokeSessions(parentId, keepSessionId);
 }
 
-/** Xoá hẳn tài khoản phụ huynh (Apple bắt buộc): liên kết và phiên xoá theo; dữ liệu con không đổi */
-export async function deleteParent(parentId: string, password: string) {
-  const parent = await prisma.parent.findUnique({ where: { id: parentId }, select: { passwordHash: true } });
-  if (!parent) throw new ParentError("SESSION_EXPIRED", "Tài khoản không còn.");
-  if (!(await verifyPassword(password, parent.passwordHash))) throw new ParentError("AUTH_INVALID", "Mật khẩu chưa đúng.");
-  await prisma.parent.delete({ where: { id: parentId } });
+/** Xoá hẳn tài khoản phụ huynh (Apple bắt buộc): liên kết và phiên xoá theo; dữ liệu con không đổi. Từ 13/12/2026 không cần mật khẩu. */
+export async function deleteParent(parentId: string) {
+  const r = await prisma.parent.deleteMany({ where: { id: parentId } });
+  if (r.count === 0) throw new ParentError("SESSION_EXPIRED", "Tài khoản không còn.");
+}
+
+/**
+ * Thầy thêm phụ huynh bằng số điện thoại (PLAN-dang-nhap-sdt): số đã có tài khoản → chỉ liên kết thêm con (giữ tên cũ);
+ * chưa có → tạo tài khoản không mật khẩu, tên mặc định "<quan hệ> <tên con>". Giới hạn số phụ huynh / số con như createLink.
+ */
+export async function addParentByPhone(studentId: string, input: { phone: string; relation: string; name?: string | null }): Promise<{ parentId: string; name: string; created: boolean }> {
+  const phone = normalizePhone(input.phone);
+  if (!phone) throw new ParentError("VALIDATION", phoneError(input.phone) ?? "Số điện thoại chưa đúng.");
+  if (!isRelation(input.relation)) throw new ParentError("VALIDATION", "Hãy chọn phụ huynh là gì của con.");
+  const relation: Relation = input.relation;
+  const typed = (input.name || "").trim().replace(/\s+/g, " ");
+  if (typed && (typed.length < 2 || typed.length > 80)) throw new ParentError("VALIDATION", "Tên phụ huynh cần 2–80 ký tự (hoặc để trống).");
+  try {
+    return await prisma.$transaction(async (tx) => {
+      let parent = await tx.parent.findUnique({ where: { phone }, select: { id: true, name: true } });
+      let created = false;
+      if (!parent) {
+        const student = await tx.user.findUnique({ where: { id: studentId }, select: { name: true } });
+        const first = student?.name?.trim().split(/\s+/).pop() || "con";
+        const name = typed || `${relation === "Khác" || relation === "Người giám hộ" ? "Phụ huynh" : relation} ${first}`;
+        parent = await tx.parent.create({ data: { name, phone }, select: { id: true, name: true } });
+        created = true;
+      }
+      await createLink(tx, parent.id, studentId, relation);
+      return { parentId: parent.id, name: parent.name, created };
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2002") throw new ParentError("PHONE_TAKEN", "Số này vừa được thêm ở nơi khác. Hãy tải lại trang rồi thử lại.");
+    if (e instanceof ParentError && e.code === "LINK_CODE_INVALID") throw new ParentError("VALIDATION", "Học sinh này chưa được duyệt hoặc là tài khoản thử, chưa thêm phụ huynh được.");
+    throw e;
+  }
 }

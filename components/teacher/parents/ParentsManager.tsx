@@ -3,12 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Loader2, MessageSquareText, Printer, QrCode, Users, Wallet, X } from "lucide-react";
+import { Loader2, LogOut, MessageSquareText, Smartphone, UserPlus, Users, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createClassLinkCodesAction, createLinkCodeAction, resetParentPasswordAction, setCanViewBillingAction, unlinkParentAction, type SlipData } from "@/actions/parent";
-import { LINK_CODE_TTL_DAYS, MAX_PARENTS_PER_CHILD } from "@/lib/parent/shared";
+import { addParentByPhoneAction, logoutParentDevicesAction, setCanViewBillingAction, unlinkParentAction } from "@/actions/parent";
+import { MAX_PARENTS_PER_CHILD, RELATIONS } from "@/lib/parent/shared";
 import { formatDMY, vnDay } from "@/shared/vn-date";
-import { openPrintWindow } from "./PrintSlips";
 import { RemarkDialog } from "./RemarkDialog";
 
 interface ParentRow {
@@ -19,6 +18,10 @@ interface ParentRow {
   createdAt: string;
   /** Đợt 4: được xem học phí trong app */
   canViewBilling: boolean;
+  /** Số máy đang đăng nhập app */
+  activeDevices?: number;
+  /** ISO */
+  lastUsedAt?: string | null;
 }
 interface StudentRow {
   id: string;
@@ -32,15 +35,14 @@ interface StudentRow {
 }
 
 /**
- * Trang Phụ huynh (PLAN mục 8.4): chọn lớp → mỗi học sinh có phụ huynh đã liên kết (tên, quan hệ, SĐT che giữa),
- * [Tạo mã] (hiện phiếu + in), [Gỡ], [Đặt lại mật khẩu] (mật khẩu tạm hiện một lần). [In phiếu cả lớp] tạo mã mới cho cả lớp.
+ * Trang Phụ huynh (PLAN mục 8.4, PLAN-dang-nhap-sdt 13/12/2026): chọn lớp → mỗi học sinh có phụ huynh đã liên kết (tên, quan hệ,
+ * SĐT che giữa, số máy đang dùng app). [Thêm phụ huynh] nhập SĐT → phụ huynh mở app gõ số là vào. [Đăng xuất các máy], [Gỡ].
  */
 export function ParentsManager(p: { classes: { id: string; name: string }[]; classId: string | null; students: StudentRow[]; contactPhone: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
-  const [slip, setSlip] = useState<SlipData | null>(null);
-  const [temp, setTemp] = useState<{ name: string; tempPassword: string } | null>(null);
+  const [adding, setAdding] = useState<StudentRow | null>(null);
   const [remarkFor, setRemarkFor] = useState<{ id: string; name: string } | null>(null);
   const cls = p.classes.find((c) => c.id === p.classId) ?? null;
   const linked = p.students.filter((s) => s.parents.length > 0).length;
@@ -60,28 +62,6 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       toast.success(pr.canViewBilling ? `${pr.name} sẽ không thấy học phí của ${s.name} nữa.` : `${pr.name} xem được học phí của ${s.name}.`);
       router.refresh();
     });
-  const createOne = (s: StudentRow) =>
-    run(`code-${s.id}`, async () => {
-      const r = await createLinkCodeAction(s.id);
-      if (!r.success) return void toast.error(r.error);
-      setSlip(r.slip);
-      router.refresh();
-    });
-  const [blockedSlips, setBlockedSlips] = useState<SlipData[] | null>(null);
-  const printAll = () =>
-    run("print-all", async () => {
-      if (!cls) return;
-      if (!confirm(`Tạo mã mới cho ${p.students.filter((s) => s.linkable).length} học sinh lớp ${cls.name} và in phiếu?\nMã cũ chưa dùng của các bạn sẽ hết hiệu lực.`)) return;
-      const r = await createClassLinkCodesAction(cls.id);
-      if (!r.success) return void toast.error(r.error);
-      if (r.slips.length === 0) return void toast.error("Lớp chưa có học sinh đã duyệt.");
-      if (openPrintWindow(r.slips, p.contactPhone)) setBlockedSlips(null);
-      else {
-        setBlockedSlips(r.slips); // mã mới đã thay mã cũ — không được để mất
-        toast.error("Trình duyệt chặn cửa sổ in — hãy cho phép mở cửa sổ mới rồi bấm \"In lại phiếu vừa tạo\".");
-      }
-      router.refresh();
-    });
   const doUnlink = (s: StudentRow, pr: ParentRow) =>
     run(`unlink-${pr.parentId}-${s.id}`, async () => {
       if (!confirm(`Gỡ ${pr.name} (${pr.relation}) khỏi ${s.name}?\nPhụ huynh sẽ không xem được ${s.name} nữa cho tới khi nhập mã mới.`)) return;
@@ -90,12 +70,13 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       toast.success("Đã gỡ.");
       router.refresh();
     });
-  const reset = (pr: ParentRow) =>
-    run(`reset-${pr.parentId}`, async () => {
-      if (!confirm(`Đặt lại mật khẩu cho ${pr.name}?\nMọi máy đang đăng nhập của phụ huynh này sẽ bị đăng xuất.`)) return;
-      const r = await resetParentPasswordAction(pr.parentId);
+  const logoutAll = (pr: ParentRow) =>
+    run(`logout-${pr.parentId}`, async () => {
+      if (!confirm(`Đăng xuất ${pr.name} khỏi mọi máy?\nPhụ huynh mở app gõ lại số điện thoại là vào lại được.`)) return;
+      const r = await logoutParentDevicesAction(pr.parentId);
       if (!r.success) return void toast.error(r.error);
-      setTemp({ name: r.name, tempPassword: r.tempPassword });
+      toast.success("Đã đăng xuất các máy.");
+      router.refresh();
     });
 
   return (
@@ -106,7 +87,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
             <Users className="w-6 h-6" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Phụ huynh</h1>
-          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Phát phiếu mã để phụ huynh cài app theo dõi con</p>
+          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Thêm số điện thoại phụ huynh, phụ huynh mở app gõ số là vào</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
           <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
@@ -125,13 +106,6 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
               ))}
             </select>
           </label>
-          <button
-            onClick={printAll}
-            disabled={!cls || busy !== null || p.students.length === 0}
-            className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
-          >
-            {busy === "print-all" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} In phiếu cả lớp
-          </button>
         </div>
       </div>
 
@@ -143,7 +117,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
             <h2 className="text-lg font-black text-slate-800">
               {cls.name} · {p.students.length} học sinh · {linked} bạn đã có phụ huynh
             </h2>
-            <p className="text-xs font-semibold text-slate-500">Mã dùng một lần, hết hạn sau {LINK_CODE_TTL_DAYS} ngày. Mỗi con tối đa {MAX_PARENTS_PER_CHILD} phụ huynh.</p>
+            <p className="text-xs font-semibold text-slate-500">Phụ huynh đăng nhập app chỉ bằng số điện thoại. Mỗi con tối đa {MAX_PARENTS_PER_CHILD} phụ huynh.</p>
           </div>
           {p.students.length === 0 ? (
             <p className="text-slate-500 font-semibold py-6 text-center">Lớp chưa có học sinh.</p>
@@ -156,8 +130,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                     <div className="font-extrabold text-slate-800 truncate">{s.name}</div>
                     <div className="text-[11px] font-bold text-slate-500">
                       {s.studentType === "OFFLINE" ? "Học tại lớp" : "Học online"}
-                      {!s.linkable && " · chưa duyệt — không tạo được mã"}
-                      {s.activeCodeUntil && ` · có mã còn hạn tới ${formatDMY(vnDay(new Date(s.activeCodeUntil)))}`}
+                      {!s.linkable && " · chưa duyệt, chưa thêm phụ huynh được"}
                     </div>
                   </div>
                   <div className="col-start-2 md:col-start-3 min-w-0 space-y-1">
@@ -169,9 +142,14 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                           <span className="font-bold text-slate-800">{pr.name}</span>
                           <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{pr.relation}</span>
                           <span className="text-slate-500 font-semibold">{pr.phoneMasked}</span>
-                          <button onClick={() => reset(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40">
-                            <KeyRound className="w-3.5 h-3.5" /> Đặt lại mật khẩu
-                          </button>
+                          <span className={cn("inline-flex items-center gap-1 text-[12px] font-bold", pr.activeDevices ? "text-emerald-700" : "text-slate-400")} data-testid="parent-devices" title={pr.lastUsedAt ? `Dùng app gần nhất ${formatDMY(vnDay(new Date(pr.lastUsedAt)))}` : undefined}>
+                            <Smartphone className="w-3.5 h-3.5" /> {pr.activeDevices ? `Đang dùng app trên ${pr.activeDevices} máy` : "Chưa đăng nhập app"}
+                          </span>
+                          {!!pr.activeDevices && (
+                            <button onClick={() => logoutAll(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40" data-testid="logout-devices">
+                              {busy === `logout-${pr.parentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />} Đăng xuất các máy
+                            </button>
+                          )}
                           <button
                             onClick={() => toggleBilling(s, pr)}
                             disabled={busy !== null}
@@ -200,11 +178,12 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                       <MessageSquareText className="w-4 h-4" /> {s.remarkedThisMonth ? "Đã nhận xét" : "Nhận xét"}
                     </button>
                     <button
-                      onClick={() => createOne(s)}
+                      onClick={() => setAdding(s)}
                       disabled={!s.linkable || busy !== null || s.parents.length >= MAX_PARENTS_PER_CHILD}
                       className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
+                      data-testid="add-parent"
                     >
-                      {busy === `code-${s.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <QrCode className="w-4 h-4" />} Tạo mã
+                      <UserPlus className="w-4 h-4" /> Thêm phụ huynh
                     </button>
                   </div>
                 </li>
@@ -214,55 +193,87 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
         </div>
       )}
 
-      {slip && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Phiếu mã cho phụ huynh">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4" onClick={(e) => e.stopPropagation()} data-testid="slip-dialog">
-            <div className="text-xs font-black tracking-[0.15em] text-blue-700 uppercase">Phiếu theo dõi việc học</div>
-            <div className="text-lg font-black text-slate-800">
-              {slip.studentName}
-              {slip.className ? ` · Lớp ${slip.className}` : ""}
-            </div>
-            <div className="flex gap-4 items-start">
-              <div className="w-28 h-28 shrink-0 [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: slip.qrSvg }} />
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-slate-500">Mã của con</div>
-                <div className="inline-block rounded-lg bg-amber-200 px-2 py-1 font-mono text-2xl font-black tracking-[0.15em] text-slate-900" data-testid="slip-code">
-                  {slip.code}
-                </div>
-                <div className="text-xs font-semibold text-slate-500 mt-1">Dùng trước {formatDMY(vnDay(new Date(slip.expiresAt)))} · dùng một lần</div>
-              </div>
-            </div>
-            <p className="text-sm font-semibold text-slate-600">Mã chỉ hiện lần này. Đưa phiếu hoặc đọc mã cho phụ huynh; phụ huynh mở app → Bắt đầu → quét QR hoặc gõ mã.</p>
-            <div className="flex gap-2 justify-end">
-              <button onClick={() => setSlip(null)} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
-                Đóng
-              </button>
-              <button onClick={() => openPrintWindow([slip], p.contactPhone) || toast.error("Trình duyệt chặn cửa sổ in.")} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2">
-                <Printer className="w-4 h-4" /> In phiếu
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {remarkFor && <RemarkDialog student={remarkFor} onClose={() => setRemarkFor(null)} onSaved={() => router.refresh()} />}
 
-      {temp && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Mật khẩu tạm">
-          <div className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-3" onClick={(e) => e.stopPropagation()} data-testid="temp-dialog">
-            <div className="text-lg font-black text-slate-800">Mật khẩu tạm cho {temp.name}</div>
-            <div className="inline-block rounded-lg bg-amber-200 px-3 py-1 font-mono text-2xl font-black tracking-[0.15em]" data-testid="temp-password">
-              {temp.tempPassword}
-            </div>
-            <p className="text-sm font-semibold text-slate-600">Chỉ hiện lần này. Đọc cho phụ huynh; đăng nhập xong app sẽ bắt đặt mật khẩu mới. Các máy đang đăng nhập đã bị đăng xuất.</p>
-            <div className="flex justify-end">
-              <button onClick={() => setTemp(null)} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white">
-                Đã ghi lại
-              </button>
-            </div>
-          </div>
-        </div>
+      {adding && (
+        <AddParentDialog
+          student={adding}
+          onClose={() => setAdding(null)}
+          onDone={(msg) => {
+            setAdding(null);
+            toast.success(msg);
+            router.refresh();
+          }}
+        />
       )}
+    </div>
+  );
+}
+
+/** Hộp thêm phụ huynh: SĐT + quan hệ + tên (không bắt buộc) */
+function AddParentDialog({ student, onClose, onDone }: { student: StudentRow; onClose: () => void; onDone: (msg: string) => void }) {
+  const [phone, setPhone] = useState("");
+  const [relation, setRelation] = useState<string>("Mẹ");
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const r = await addParentByPhoneAction(student.id, { phone, relation, name });
+      if (!r.success) return void setError(r.error);
+      onDone(r.created ? `Đã thêm ${r.name}. Phụ huynh mở app, gõ số điện thoại này là vào.` : `Số này đã có tài khoản (${r.name}), đã gắn thêm ${student.name}.`);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const input = "h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-bold text-slate-800 focus:border-blue-400 focus:outline-none";
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Thêm phụ huynh">
+      <form
+        className="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4"
+        data-testid="add-parent-dialog"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div className="text-lg font-black text-slate-800">Thêm phụ huynh cho {student.name}</div>
+        <label className="block space-y-1">
+          <span className="text-sm font-bold text-slate-600">Số điện thoại</span>
+          <input value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} inputMode="tel" autoFocus placeholder="0912 345 678" className={input} data-testid="add-parent-phone" />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-bold text-slate-600">Là gì của con</span>
+          <select value={relation} onChange={(e) => setRelation(e.target.value)} className={input} data-testid="add-parent-relation">
+            {RELATIONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-bold text-slate-600">Tên phụ huynh (không bắt buộc)</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Để trống thì app gọi là Mẹ / Bố + tên con" className={input} data-testid="add-parent-name" />
+        </label>
+        {error && (
+          <p className="text-sm font-bold text-rose-600" role="alert" data-testid="add-parent-error">
+            {error}
+          </p>
+        )}
+        <p className="text-xs font-semibold text-slate-500">Số đã có tài khoản (phụ huynh của bạn khác) thì chỉ gắn thêm con này. Mỗi khi phụ huynh vào app trên máy mới, thầy nhận chuông báo.</p>
+        <div className="flex gap-2 justify-end">
+          <button type="button" onClick={onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
+            Huỷ
+          </button>
+          <button type="submit" disabled={saving || !phone.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40">
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />} Thêm
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

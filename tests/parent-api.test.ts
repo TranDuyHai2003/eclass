@@ -80,7 +80,7 @@ async function isolatedStudent(classId: string) {
 }
 
 describe("phiên", () => {
-  test("token tdp_ chỉ lưu băm; thiếu / sai / thu hồi / hết hạn / phụ huynh đã xoá → SESSION_EXPIRED; gia hạn khi còn < 60 ngày", async () => {
+  test("token tdp_ chỉ lưu băm; thiếu / sai / thu hồi / hết hạn / phụ huynh đã xoá → SESSION_EXPIRED; hạn 10 năm, tự gia hạn khi dùng", async () => {
     const { parent, token } = await parentWithChild();
     assert.ok(token.startsWith("tdp_") && token.length > 40);
     const row = await prisma.parentSession.findUniqueOrThrow({ where: { tokenHash: hashToken(token) } });
@@ -90,12 +90,14 @@ describe("phiên", () => {
     await rejects(authenticate(undefined), "SESSION_EXPIRED");
     await rejects(authenticate(`Bearer ${token}x`), "SESSION_EXPIRED");
     await rejects(authenticate(`Bearer abc`), "SESSION_EXPIRED");
-    // Gia hạn: giả còn 10 ngày → sau khi dùng còn ~90 ngày
+    // Gia hạn: giả còn 10 ngày → sau khi dùng còn ~10 năm (PLAN-dang-nhap-sdt: giữ đăng nhập tới khi đăng xuất)
     await prisma.parentSession.update({ where: { id: row.id }, data: { expiresAt: new Date(Date.now() + 10 * 86_400_000) } });
     await authenticate(`Bearer ${token}`);
     const renewed = await prisma.parentSession.findUniqueOrThrow({ where: { id: row.id } });
     assert.ok(renewed.expiresAt.getTime() > Date.now() + (SESSION_DAYS - 1) * 86_400_000);
-    await rejects(authenticate(`Bearer ${token}`, null, new Date(Date.now() + 91 * 86_400_000)), "SESSION_EXPIRED");
+    assert.equal(SESSION_DAYS, 3650);
+    await authenticate(`Bearer ${token}`, null, new Date(Date.now() + 400 * 86_400_000)); // hơn một năm không mở app vẫn còn phiên
+    await rejects(authenticate(`Bearer ${token}`, null, new Date(Date.now() + (SESSION_DAYS + 1) * 86_400_000)), "SESSION_EXPIRED");
     await logout(row.id, new Date());
     await rejects(authenticate(`Bearer ${token}`), "SESSION_EXPIRED");
     const t2 = await createSession(parent.id, {});
@@ -105,7 +107,7 @@ describe("phiên", () => {
 });
 
 describe("giới hạn tốc độ và đăng nhập", () => {
-  test("đếm theo cửa sổ; đăng nhập sai 5 lần → khoá 15 phút, câu báo có số lần còn lại; đúng → xoá đếm", async () => {
+  test("đếm theo cửa sổ; đăng nhập chỉ bằng số điện thoại; số lạ đếm theo IP (20 lần / 15 phút), lần đúng không bị đếm", async () => {
     resetRateLimitsForTests();
     const k = `t-${Date.now()}`;
     for (let i = 0; i < 3; i++) hit(k, { max: 3, windowMs: 1000 }, 1000);
@@ -113,14 +115,13 @@ describe("giới hạn tốc độ và đăng nhập", () => {
     assert.throws(() => hit(k, { max: 3, windowMs: 1000 }, 1500), (e: unknown) => e instanceof ParentError && e.code === "RATE_LIMITED");
     hit(k, { max: 3, windowMs: 1000 }, 2100); // sang cửa sổ sau
     const { parent } = await parentWithChild();
-    for (let i = 1; i <= 4; i++) await rejects(login({ phone: parent.phone, password: "sai" }, meta()), "AUTH_INVALID", new RegExp(`Còn ${5 - i} lần`));
-    await rejects(login({ phone: parent.phone, password: "sai" }, meta()), "AUTH_INVALID", /15 phút/);
-    await rejects(login({ phone: parent.phone, password: "matkhau123" }, meta()), "RATE_LIMITED");
-    // Hết 15 phút → đăng nhập đúng được, SĐT dạng +84 cũng nhận
+    // Chỉ số điện thoại (bản app cũ gửi kèm mật khẩu sai cũng vào); SĐT dạng +84 cũng nhận
     const later = new Date(NOW.getTime() + 16 * 60_000);
-    const r = await login({ phone: `+84${parent.phone.slice(1)}`, password: "matkhau123" }, meta("1.1.1.1", later));
+    const r = await login({ phone: `+84${parent.phone.slice(1)}` }, meta("1.1.1.1", later));
     assert.ok(r.token.startsWith("tdp_") && !r.mustChangePassword);
-    await rejects(login({ phone: "123", password: "x" }, meta()), "VALIDATION");
+    await login({ phone: parent.phone, password: "sai-tu-ban-cu" }, meta("1.1.1.1", later));
+    await rejects(login({ phone: "0899999999" }, meta("7.7.7.7")), "AUTH_INVALID", /chưa có trong danh sách/);
+    await rejects(login({ phone: "123" }, meta()), "VALIDATION");
     // Theo IP: 20 lần / 15 phút
     resetRateLimitsForTests();
     for (let i = 0; i < 20; i++) await rejects(preview("ABCDEFGH", meta("9.9.9.9")), "LINK_CODE_INVALID");
@@ -128,8 +129,10 @@ describe("giới hạn tốc độ và đăng nhập", () => {
     assert.equal(LIMITS.ip.max, 20);
     resetRateLimitsForTests();
     // Chỉ đếm lần SAI: 25 lần đăng nhập đúng cùng IP (họp phụ huynh chung Wi-Fi) vẫn không bị chặn; đăng nhập sai sau đó báo AUTH_INVALID chứ không RATE_LIMITED
-    for (let i = 0; i < 25; i++) await login({ phone: parent.phone, password: "matkhau123" }, meta("8.8.8.8", later));
-    await rejects(login({ phone: parent.phone, password: "sai-roi" }, meta("8.8.8.8", later)), "AUTH_INVALID");
+    for (let i = 0; i < 25; i++) await login({ phone: parent.phone }, meta("8.8.8.8", later));
+    // Dò số hàng loạt: 20 số lạ / IP → chặn, kể cả số đúng sau đó
+    for (let i = 0; i < 20; i++) await rejects(login({ phone: `08990000${String(i).padStart(2, "0")}` }, meta("6.6.6.6", later)), "AUTH_INVALID");
+    await rejects(login({ phone: parent.phone }, meta("6.6.6.6", later)), "RATE_LIMITED");
     resetRateLimitsForTests();
   });
 });
@@ -174,8 +177,7 @@ describe("đăng ký / liên kết / tài khoản qua API", () => {
     await authenticate(`Bearer ${r.token}`);
     await rejects(authenticate(`Bearer ${other}`), "SESSION_EXPIRED");
     assert.equal((await me(r.parent.id)).phone, phone);
-    await rejects(deleteMe(r.parent.id, "sai"), "AUTH_INVALID");
-    await deleteMe(r.parent.id, "matkhaumoi1");
+    await deleteMe(r.parent.id); // từ 13/12/2026 không cần mật khẩu
     await rejects(me(r.parent.id), "SESSION_EXPIRED");
     resetRateLimitsForTests();
   });
@@ -453,7 +455,7 @@ describe("route: cấu hình, bảo trì, bắt cập nhật, kiểm dữ liệu
       assert.equal(res.status, 400, qs);
       assert.equal((await res.json()).error.code, "VALIDATION");
     }
-    res = await loginPOST(req("/api/m/v1/auth/login", { method: "POST", body: JSON.stringify({ phone: "0912345678" }) }));
+    res = await loginPOST(req("/api/m/v1/auth/login", { method: "POST", body: JSON.stringify({ password: "x" }) }));
     assert.equal(res.status, 400);
     res = await previewPOST(req("/api/m/v1/links/preview", { method: "POST", body: JSON.stringify({ code: "ZZZZ-ZZZZ" }) }));
     assert.equal(res.status, 400);

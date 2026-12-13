@@ -12,6 +12,7 @@ export type ParentErrorCode =
   | "UPDATE_REQUIRED"
   | "MAINTENANCE"
   | "NOT_FOUND"
+  | "DEVICE_BLOCKED"
   | "SERVER";
 
 const STATUS: Record<ParentErrorCode, number> = {
@@ -27,6 +28,7 @@ const STATUS: Record<ParentErrorCode, number> = {
   UPDATE_REQUIRED: 426,
   MAINTENANCE: 503,
   NOT_FOUND: 404,
+  DEVICE_BLOCKED: 403,
   SERVER: 500,
 };
 

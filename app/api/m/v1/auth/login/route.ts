@@ -7,6 +7,6 @@ export const dynamic = "force-dynamic";
 export function POST(req: Request) {
   return handle(req, { auth: false }, async (c) => {
     const b = await c.body(loginRequest);
-    return login(b, { ip: c.ip, now: c.now, deviceName: b.deviceName ?? c.deviceName, appVersion: c.appVersion });
+    return login(b, { ip: c.ip, now: c.now, deviceName: b.deviceName ?? c.deviceName, appVersion: c.appVersion, deviceHash: c.deviceHash });
   });
 }

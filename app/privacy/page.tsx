@@ -21,17 +21,18 @@ export default async function PrivacyPage() {
 
         <h2 className={h}>Phụ huynh: app lưu gì?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Họ tên, số điện thoại và mật khẩu (đã mã hoá) để đăng nhập; quan hệ với con (bố, mẹ, ông, bà…).</li>
-          <li>Liên kết giữa phụ huynh và con, tạo bằng mã do thầy hoặc học sinh đưa.</li>
+          <li>Họ tên, số điện thoại (thầy nhập khi thêm phụ huynh, dùng để đăng nhập); quan hệ với con (bố, mẹ, ông, bà…).</li>
+          <li>Liên kết giữa phụ huynh và con, do thầy tạo.</li>
           <li>Tin nhắn với thầy, đơn xin nghỉ, lý do vắng, trả lời khi lớp về muộn, báo đã chuyển khoản học phí.</li>
           <li>Mã nhận thông báo của điện thoại (để gửi thông báo điểm danh, điểm, bài tập), tên thiết bị và phiên bản app của phiên đăng nhập.</li>
-          <li>Máy ảnh chỉ dùng để quét mã QR trên phiếu thầy phát; app không lưu ảnh.</li>
+          <li>Mã nhận diện điện thoại (lưu dạng đã mã hoá, không đọc ngược được): máy từng đăng nhập tài khoản học sinh thì không mở được phần phụ huynh; thầy được báo khi có máy mới đăng nhập tài khoản phụ huynh.</li>
         </ul>
 
         <h2 className={h}>Học sinh: web lưu gì?</h2>
         <ul className="list-disc pl-6 space-y-1">
           <li>Họ tên, email, mật khẩu (đã mã hoá), lớp, ảnh đại diện nếu tự đặt.</li>
           <li>Bài làm, điểm, ảnh bài tập tự nộp, lượt xem bài giảng, điểm danh, xu và quà trong trang web.</li>
+          <li>Máy ảnh chỉ dùng khi học sinh chọn chụp ảnh bài làm để nộp; app không tự chụp hay lưu ảnh.</li>
           <li>Câu hỏi gửi Trợ lý AI tìm bài giảng (chữ hoặc ảnh đề) được gửi tới dịch vụ AI của Google (Gemini) để tìm đoạn video phù hợp; không kèm tên hay email.</li>
         </ul>
 
@@ -43,7 +44,7 @@ export default async function PrivacyPage() {
 
         <h2 className={h}>Ai xem được, gửi cho ai?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Chỉ thầy, chính học sinh và phụ huynh đã liên kết bằng mã. Thầy hoặc học sinh gỡ liên kết lúc nào cũng được.</li>
+          <li>Chỉ thầy, chính học sinh và phụ huynh có số điện thoại thầy đã gắn với con. Thầy gỡ phụ huynh hoặc đăng xuất máy của phụ huynh lúc nào cũng được.</li>
           <li>Dữ liệu nằm trên máy chủ của web teacherduc.me, truyền qua kết nối mã hoá (HTTPS). Không bán hay chia sẻ cho bên thứ ba để quảng cáo. App không có quảng cáo.</li>
           <li>Thông báo đẩy đi qua dịch vụ của Expo, Google (Android) và Apple (iOS); nội dung chỉ là câu báo ngắn như &quot;An đã có mặt ở lớp&quot;.</li>
         </ul>
