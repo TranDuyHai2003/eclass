@@ -451,3 +451,106 @@ export async function upsertLessonTest(ctx: ApiCtx, lessonId: string, body: Reco
   }
   return { ...(await getLessonTest(ctx, lessonId)), courseId: lesson.courseId, regraded: !!sections && attempts > 0 };
 }
+
+// ---------- Tài liệu đính kèm của bài (13/12/2026: thầy gắn PDF đã tải qua PUT /api/v1/files, khỏi mở trình duyệt) ----------
+const MAX_ATTACHMENTS = 50;
+const MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ppt: "application/vnd.ms-powerpoint",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  zip: "application/zip",
+};
+/** Kiểu file theo đuôi tên (giống trường type trình duyệt gửi khi thầy tải trên web) */
+export function mimeFor(name: string, url: string): string {
+  const ext = (/\.([a-z0-9]+)$/i.exec(name) ?? /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url))?.[1]?.toLowerCase();
+  return (ext && MIME[ext]) || "application/octet-stream";
+}
+
+const attachmentSelect = { id: true, name: true, url: true, type: true, createdAt: true } as const;
+
+export async function listAttachments(ctx: ApiCtx, lessonId: string) {
+  await lessonFor(ctx, lessonId);
+  const attachments = await prisma.attachment.findMany({ where: { lessonId }, orderBy: { createdAt: "asc" }, select: attachmentSelect });
+  return { attachments };
+}
+
+/** Gắn một file vào tab "Tài liệu đính kèm". Cùng link đã gắn rồi → trả lại bản cũ (created: false), không gắn trùng. */
+export async function addAttachment(ctx: ApiCtx, lessonId: string, body: Record<string, unknown>) {
+  const lesson = await lessonFor(ctx, lessonId);
+  const name = str(body.name, "name", 255, true)!;
+  const url = fileUrl(body.url, "url", true)!;
+  const type = str(body.type, "type", 100) || mimeFor(name, url);
+  const existing = await prisma.attachment.findFirst({ where: { lessonId, url }, select: attachmentSelect });
+  if (existing) return { attachment: existing, created: false, courseId: lesson.courseId };
+  if ((await prisma.attachment.count({ where: { lessonId } })) >= MAX_ATTACHMENTS) throw new ApiError(400, `Mỗi bài tối đa ${MAX_ATTACHMENTS} tài liệu.`);
+  const attachment = await prisma.attachment.create({ data: { lessonId, name, url, type }, select: attachmentSelect });
+  return { attachment, created: true, courseId: lesson.courseId };
+}
+
+// ---------- Mốc lời giải từng câu (13/12/2026: như nút Lưu ở /teacher/tests/solutions/{testId}) ----------
+async function testFor(ctx: ApiCtx, testId: string) {
+  const t = await prisma.test.findUnique({
+    where: { id: testId },
+    select: {
+      id: true, lessonId: true, courseId: true, explanation: true, solutionAnchors: true,
+      sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } },
+    },
+  });
+  if (!t) throw new ApiError(404, "Không tìm thấy đề.");
+  if (t.lessonId) await lessonFor(ctx, t.lessonId);
+  else if (t.courseId ? !allowedCourse(ctx, t.courseId) : ctx.courseIds.length > 0) throw new ApiError(403, "Mã API này không được sửa đề này.");
+  return { ...t, questionIds: t.sections.flatMap((s) => s.questions.map((q) => q.id)) };
+}
+
+/** Mốc đang lưu + danh sách câu theo thứ tự (number = số câu trên web, cộng dồn các phần) */
+export async function getSolutionMarks(ctx: ApiCtx, testId: string) {
+  const { parseSolutionAnchors } = await import("@/lib/pdf-question-anchors");
+  const t = await testFor(ctx, testId);
+  return {
+    testId: t.id,
+    lessonId: t.lessonId,
+    solutionPdfUrl: t.explanation,
+    questions: t.questionIds.map((id, i) => ({ id, number: i + 1 })),
+    marks: parseSolutionAnchors(t.solutionAnchors, t.explanation),
+  };
+}
+
+/**
+ * Lưu mốc lời giải: body cùng cấu trúc trang web lưu (version, algoVersion, method, pdfUrl, numPages, layout, boundaries,
+ * solutionMarks, items). Khoá của items = id câu, hoặc số câu "1", "2"… (đếm cộng dồn như trên web). Làm sạch bằng đúng
+ * hàm của trang web; câu không thuộc đề / mốc ngoài trang → bỏ và báo trong "skipped".
+ */
+export async function saveSolutionMarks(ctx: ApiCtx, testId: string, body: Record<string, unknown>) {
+  const { sanitizeSolutionAnchors } = await import("@/lib/pdf-question-anchors");
+  const t = await testFor(ctx, testId);
+  if (!t.explanation?.trim()) throw new ApiError(400, 'Đề chưa có file PDF lời giải — gửi "explanation" qua PUT /api/v1/lessons/{lessonId}/test trước.');
+  if (body.pdfUrl !== undefined && body.pdfUrl !== null && body.pdfUrl !== t.explanation) {
+    throw new ApiError(409, `"pdfUrl" khác file lời giải hiện tại của đề (${t.explanation}) — mốc tính trên file khác sẽ lệch.`);
+  }
+  const rawItems = body.items;
+  if (rawItems !== undefined && (!rawItems || typeof rawItems !== "object" || Array.isArray(rawItems))) throw new ApiError(400, '"items" phải là object { idCâu: { page, y, … } }.');
+  const items: Record<string, unknown> = {};
+  const idFor = (k: string) => (/^\d{1,4}$/.test(k) ? (Number(k) >= 1 ? t.questionIds[Number(k) - 1] : undefined) : k);
+  const keyOf = new Map<string, string>(); // id câu → khoá gửi lên (để báo skipped đúng khoá)
+  for (const [k, v] of Object.entries((rawItems ?? {}) as Record<string, unknown>)) {
+    const id = idFor(k);
+    if (!id || keyOf.has(id)) continue;
+    items[id] = v;
+    keyOf.set(id, k);
+  }
+  const data = sanitizeSolutionAnchors({ ...body, items }, new Set(t.questionIds));
+  if (!data) throw new ApiError(400, '"numPages" phải là số nguyên 1–2000.');
+  const skipped = Object.keys((rawItems ?? {}) as Record<string, unknown>).filter((k) => {
+    const id = idFor(k);
+    return !id || !data.items[id] || keyOf.get(id) !== k;
+  });
+  await prisma.test.update({ where: { id: t.id }, data: { solutionAnchors: { ...data, pdfUrl: t.explanation } } });
+  return { success: true, count: Object.keys(data.items).length, skipped, lessonId: t.lessonId };
+}

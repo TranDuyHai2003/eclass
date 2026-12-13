@@ -232,6 +232,72 @@ Chọn câu bằng một trong: `question` (số câu 1…n liên tục cả đ�
 hoặc `questionId` (từ `GET /lessons/{id}/test`). Chọn đoạn bằng `segmentIndex` (vị trí trong mảng `segments` đã gửi, **đếm từ 0**, kèm `videoSource`, mặc định `LECTURE`)
 hoặc `segmentId`. Một câu nối được nhiều đoạn. Gửi là **thay toàn bộ** map của đề; `GET` cùng địa chỉ để xem. Bài phải có đề (mục 2c) và đoạn (ở trên) trước.
 
+## 2e. Tài liệu đính kèm + mốc lời giải từng câu (13/12/2026)
+
+Hai bước cuối của một bài, trước đây phải mở trình duyệt. Dùng chung mã `tdk_`, cùng quyền khoá học.
+
+### Xem tài liệu đính kèm của bài
+
+```
+GET /api/v1/lessons/{lessonId}/attachments
+```
+
+Trả về `{ "attachments": [{ "id", "name", "url", "type", "createdAt" }] }` theo thứ tự gắn.
+
+### Gắn tài liệu đính kèm (tab "Tài liệu đính kèm")
+
+```
+POST /api/v1/lessons/{lessonId}/attachments
+{ "name": "De-Tinh-Hoa-So-08.pdf", "url": "https://cdn.teacherduc.me/documents/…pdf" }
+```
+
+- `url`: link https, thường lấy từ `PUT /api/v1/files`. `type` (không bắt buộc): kiểu file; bỏ trống thì tự đoán theo đuôi tên (`.pdf` → `application/pdf`).
+- Link đã gắn vào bài này rồi → **không gắn trùng**, trả lại tài liệu cũ với `"created": false`. Gắn mới → `"created": true`. Chạy lại cả quy trình nhiều lần vẫn an toàn.
+- Tối đa 50 tài liệu mỗi bài. Xoá tài liệu: vẫn làm trên web.
+
+### Xem mốc lời giải đang lưu
+
+```
+GET /api/v1/tests/{testId}/solution-marks
+```
+
+`testId` lấy từ `GET /api/v1/lessons/{lessonId}/test` (trường `test.id`). Trả về:
+
+```json
+{
+  "testId": "…", "lessonId": "…",
+  "solutionPdfUrl": "https://cdn.teacherduc.me/documents/…LoiGiai.pdf",
+  "questions": [{ "id": "cmx…", "number": 1 }, { "id": "cmx…", "number": 2 }],
+  "marks": null
+}
+```
+
+`questions`: các câu theo thứ tự, `number` = số câu trên web (đếm cộng dồn qua các phần). `marks`: mốc đang lưu (cùng cấu trúc như khi gửi), `null` nếu chưa có hoặc đã đổi file lời giải.
+
+### Lưu mốc lời giải (như nút Lưu ở trang /teacher/tests/solutions/{testId})
+
+```
+PUT /api/v1/tests/{testId}/solution-marks
+```
+
+Thân giống hệt dữ liệu trang web lưu:
+
+| Trường | Bắt buộc | Ghi chú |
+|---|---|---|
+| `numPages` | có | số trang PDF lời giải (1–2000) |
+| `items` | có | mốc từng câu: `{ "<id câu hoặc số câu>": { "page": 3, "y": 41.5, "end": { "page": 4, "y": 12 }, "label": "Câu 5", "source": "auto" } }` |
+| `layout` | không | vùng nội dung theo % trang `{ "top", "bottom", "left", "right" }`, mặc định cả trang |
+| `boundaries` | không | mọi nhãn câu dò được `[{ "page", "y" }]` — dùng làm điểm kết thúc khi câu không có `end` |
+| `solutionMarks` | không | các dòng tiêu đề "Lời giải" `[{ "page", "y" }]` |
+| `version`, `algoVersion`, `method` | không | như trang web (`method`: `"text"` / `"ocr"`) |
+| `pdfUrl` | không | nếu gửi thì phải **đúng** file lời giải hiện tại của đề, khác → `409` (mốc tính trên file khác sẽ lệch) |
+
+- `page` đếm từ 1; `y` = % chiều cao trang tính từ trên xuống (0–100). `end` phải nằm sau điểm bắt đầu.
+- Khoá của `items` là id câu (như trang web lưu) **hoặc** số câu `"1"`, `"2"`… (như `number` ở trên).
+- Gửi lại = **thay toàn bộ** mốc của đề.
+- Trả về `{ "success": true, "count": 22, "skipped": [] }`: `count` = số câu đã lưu mốc; `skipped` = khoá bị bỏ (câu không thuộc đề, số câu vượt quá, mốc ngoài số trang).
+- Đề phải có PDF lời giải trước (`explanation` ở `PUT /api/v1/lessons/{lessonId}/test`), chưa có → `400`.
+
 ## 3. Lỗi
 
 Mọi lỗi trả JSON `{ "error": "…" }` (tiếng Việt):

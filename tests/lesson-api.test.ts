@@ -4,7 +4,7 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
-import { ApiError, authenticateApiKey, checkRateLimit, createChapter, createLesson, deleteChapter, deleteLesson, generateApiKey, getLessonTest, listCourses, listLessons, updateChapter, updateLesson, uploadPdf, upsertLessonTest, youtubeUrl } from "@/lib/lesson-api";
+import { addAttachment, ApiError, authenticateApiKey, checkRateLimit, createChapter, createLesson, deleteChapter, deleteLesson, generateApiKey, getLessonTest, getSolutionMarks, listAttachments, listCourses, listLessons, mimeFor, saveSolutionMarks, updateChapter, updateLesson, uploadPdf, upsertLessonTest, youtubeUrl } from "@/lib/lesson-api";
 import { createFixture, disconnect } from "./helpers/fixtures";
 
 const fx = createFixture();
@@ -212,5 +212,109 @@ describe("Tải PDF + tạo / sửa đề kèm ma trận đáp án (07/12/2026)"
     const otherCourse = (await prisma.lesson.findUniqueOrThrow({ where: { id: other.id }, select: { chapter: { select: { courseId: true } } } })).chapter.courseId;
     const limited = await authenticateApiKey(`Bearer ${(await keyFor({ courseIds: [otherCourse] })).key}`);
     await rejects(upsertLessonTest(limited, lessonId, { pdfUrl: url, sections: matrix() }), 403);
+  });
+});
+
+describe("Tài liệu đính kèm + mốc lời giải (13/12/2026)", () => {
+  const SOL = "https://cdn.teacherduc.me/documents/abc-LoiGiai.pdf";
+  const courseOf = async (lessonId: string) => (await prisma.lesson.findUniqueOrThrow({ where: { id: lessonId }, select: { chapter: { select: { courseId: true } } } })).chapter.courseId;
+  /** Bài có đề 3 câu (2 phần) + PDF lời giải */
+  const setup = async () => {
+    const lesson = await fx.homeworkLesson();
+    const ctx = await authenticateApiKey(`Bearer ${(await keyFor({ courseIds: [await courseOf(lesson.id)] })).key}`);
+    await upsertLessonTest(ctx, lesson.id, {
+      pdfUrl: "https://cdn.teacherduc.me/documents/de.pdf",
+      explanation: SOL,
+      sections: [
+        { name: "P1", questions: [{ type: "MULTIPLE_CHOICE", correctAnswer: "A" }, { type: "MULTIPLE_CHOICE", correctAnswer: "B" }] },
+        { name: "P2", questions: [{ type: "SHORT_ANSWER", correctAnswer: "2" }] },
+      ],
+    });
+    const testId = (await getLessonTest(ctx, lesson.id)).test!.id;
+    return { lessonId: lesson.id, ctx, testId };
+  };
+
+  test("gắn tài liệu: tự đoán kiểu file, gắn lại cùng link không trùng, link sai / thiếu tên → 400, khoá khác → 403", async () => {
+    const { lessonId, ctx } = await setup();
+    const url = "https://cdn.teacherduc.me/documents/x-De.pdf";
+    const a = await addAttachment(ctx, lessonId, { name: "De.pdf", url });
+    assert.equal(a.created, true);
+    assert.equal(a.attachment.type, "application/pdf");
+    const again = await addAttachment(ctx, lessonId, { name: "De (2).pdf", url });
+    assert.equal(again.created, false);
+    assert.equal(again.attachment.id, a.attachment.id);
+    await addAttachment(ctx, lessonId, { name: "Bang.xlsx", url: "https://cdn.teacherduc.me/documents/y.xlsx", type: "text/csv" });
+    const { attachments } = await listAttachments(ctx, lessonId);
+    assert.deepEqual(attachments.map((x) => [x.name, x.type]), [["De.pdf", "application/pdf"], ["Bang.xlsx", "text/csv"]]);
+    await rejects(addAttachment(ctx, lessonId, { name: "a.pdf", url: "http://cdn.teacherduc.me/a.pdf" }), 400);
+    await rejects(addAttachment(ctx, lessonId, { name: "a.pdf", url: "javascript:alert(1)" }), 400);
+    await rejects(addAttachment(ctx, lessonId, { url }), 400);
+    const other = await fx.homeworkLesson();
+    await rejects(addAttachment(ctx, other.id, { name: "a.pdf", url }), 403);
+    await rejects(listAttachments(ctx, other.id), 403);
+    assert.equal(mimeFor("ghi-chu", "https://x/y.docx?v=1"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    assert.equal(mimeFor("abc", "https://x/abc"), "application/octet-stream");
+  });
+
+  test("lưu mốc lời giải: khoá theo id hoặc số câu, bỏ câu lạ / mốc ngoài trang và báo skipped; trang web đọc lại được", async () => {
+    const { lessonId, ctx, testId } = await setup();
+    const before = await getSolutionMarks(ctx, testId);
+    assert.equal(before.solutionPdfUrl, SOL);
+    assert.equal(before.lessonId, lessonId);
+    assert.equal(before.marks, null);
+    const [q1, q2, q3] = before.questions;
+    assert.deepEqual(before.questions.map((q) => q.number), [1, 2, 3]);
+
+    const r = await saveSolutionMarks(ctx, testId, {
+      version: 1, algoVersion: 11, method: "text", pdfUrl: SOL, numPages: 4,
+      layout: { top: 5, bottom: 95, left: 3, right: 97 },
+      boundaries: [{ page: 1, y: 10 }, { page: 2, y: 50 }, { page: 9, y: 1 }],
+      solutionMarks: [{ page: 1, y: 20 }],
+      items: {
+        [q1.id]: { page: 1, y: 10.04, end: { page: 2, y: 50 }, label: "Câu 1", source: "manual" },
+        "2": { page: 2, y: 50, source: "auto" },
+        "3": { page: 7, y: 5, source: "auto" }, // ngoài 4 trang
+        "4": { page: 3, y: 5 }, // đề chỉ có 3 câu
+        "0": { page: 3, y: 5 },
+        "khong-co-cau-nay": { page: 3, y: 5 },
+      },
+    });
+    assert.equal(r.success, true);
+    assert.equal(r.count, 2);
+    assert.deepEqual([...r.skipped].sort(), ["0", "3", "4", "khong-co-cau-nay"]);
+
+    const after = await getSolutionMarks(ctx, testId);
+    const m = after.marks!;
+    assert.ok(m, "parseSolutionAnchors của trang web đọc được");
+    assert.equal(m.pdfUrl, SOL);
+    assert.equal(m.numPages, 4);
+    assert.equal(m.method, "text");
+    assert.deepEqual(m.boundaries, [{ page: 1, y: 10 }, { page: 2, y: 50 }]);
+    assert.deepEqual(m.items[q1.id], { page: 1, y: 10, end: { page: 2, y: 50 }, label: "Câu 1", source: "manual" });
+    assert.deepEqual(m.items[q2.id], { page: 2, y: 50, source: "auto" });
+    assert.equal(m.items[q3.id], undefined);
+
+    // Gửi lại = thay toàn bộ
+    const r2 = await saveSolutionMarks(ctx, testId, { numPages: 4, items: { "3": { page: 4, y: 1 } } });
+    assert.equal(r2.count, 1);
+    assert.deepEqual(Object.keys((await getSolutionMarks(ctx, testId)).marks!.items), [q3.id]);
+  });
+
+  test("mốc lời giải: sai file lời giải → 409, thiếu numPages → 400, đề chưa có lời giải → 400, khoá khác → 403, không có đề → 404", async () => {
+    const { ctx, testId, lessonId } = await setup();
+    await rejects(saveSolutionMarks(ctx, testId, { pdfUrl: "https://cdn.teacherduc.me/documents/khac.pdf", numPages: 2, items: {} }), 409);
+    await rejects(saveSolutionMarks(ctx, testId, { items: {} }), 400);
+    await rejects(saveSolutionMarks(ctx, testId, { numPages: 2, items: [] }), 400);
+    await upsertLessonTest(ctx, lessonId, { explanation: "" });
+    await rejects(saveSolutionMarks(ctx, testId, { numPages: 2, items: {} }), 400);
+    const other = await setup();
+    await rejects(saveSolutionMarks(ctx, other.testId, { numPages: 2, items: {} }), 403);
+    await rejects(getSolutionMarks(ctx, other.testId), 403);
+    await rejects(getSolutionMarks(ctx, "khong-co-de"), 404);
+    // Đề không thuộc bài / khoá nào: chỉ mã toàn quyền (không giới hạn khoá) được sửa
+    const loose = await fx.test();
+    await rejects(getSolutionMarks(ctx, loose.id), 403);
+    const full = await authenticateApiKey(`Bearer ${(await keyFor()).key}`);
+    assert.equal((await getSolutionMarks(full, loose.id)).marks, null);
   });
 });
