@@ -1,0 +1,36 @@
+# Màn Đăng nhập chung: số chưa có trong danh sách → lời nhắc gọi thầy; số thầy đã thêm (gắn 2 con) → vào ngay; đổi con.
+# Chạy: maestro test maestro/02-login-add-child.yaml -e PHONE=0912000001 -e UNKNOWN=0899000000
+appId: me.teacherduc.thatdehoctoan
+env:
+  PHONE: "0912000001"
+  UNKNOWN: "0899000000"
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-id
+- inputText: ${UNKNOWN}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: login-error
+- assertVisible: ".*chưa có trong danh sách phụ huynh.*"
+- tapOn:
+    id: login-id
+- eraseText
+- inputText: ${PHONE}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- assertVisible:
+    id: today-card
+# Đổi con
+- tapOn:
+    id: child-switch
+- assertVisible: "Đang xem con nào?"
+- tapOn:
+    text: ".*"
+    index: 1
+- assertVisible:
+    id: today-card

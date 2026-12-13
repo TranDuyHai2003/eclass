@@ -6,6 +6,7 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 import type { ZodType } from "zod";
 import { API_PREFIX, errorResponse, type ApiErrorCode } from "@/shared/parent-api";
+import { deviceId } from "@/lib/device-id";
 
 export const BASE_URL = (process.env.EXPO_PUBLIC_API_URL || "https://teacherduc.me").replace(/\/$/, "");
 export const APP_VERSION = Constants.expoConfig?.version ?? "1.0.0";
@@ -70,6 +71,8 @@ export async function request<T>(path: string, opts: RequestOptions<T>): Promise
     // Header chỉ được ASCII: OkHttp (Android) ném lỗi trước khi gửi nếu có "·" / chữ có dấu → app báo nhầm "mất mạng" (bản 1.0.0)
     "X-Device-Name": encodeURIComponent(deviceName()),
   };
+  const id = await deviceId();
+  if (id) headers["X-Device-Id"] = id;
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   const token = opts.auth === false ? null : tokenProvider();
   if (token) headers.Authorization = `Bearer ${token}`;

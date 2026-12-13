@@ -1,6 +1,6 @@
 /**
  * Cổng toàn app (PLAN mục 8.2, 9): cần cập nhật (426) · đang bảo trì (503, vẫn xem được dữ liệu cũ) ·
- * hết phiên (401 → xoá và về Đăng nhập) · thầy gỡ con (404 → hộp báo, đổi con / về nhập mã).
+ * hết phiên (401 → xoá và về Đăng nhập) · thầy gỡ con (404 → hộp báo, đổi con / về màn Chưa có con).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "expo-router";

@@ -29,8 +29,7 @@ export default function TabsLayout() {
   // Cùng khoá cache với trang Lịch học → không gọi thêm API
   const sum = useSummary(ok ? (auth.child?.id ?? null) : null);
   if (!auth.token) return <Redirect href="/login" />;
-  if (auth.parent?.mustChangePassword) return <Redirect href="/new-password" />;
-  if (auth.children.length === 0) return <Redirect href="/code?mode=add&first=1" />;
+  if (auth.children.length === 0) return <Redirect href="/no-child" />;
   const s = sum.data;
   const badges: Record<string, number> = {
     tasks: s ? s.grades.notDoneCount + s.homework.notSubmittedCount : 0,

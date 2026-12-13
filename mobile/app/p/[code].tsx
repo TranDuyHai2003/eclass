@@ -1,16 +1,9 @@
 /**
- * Deep link https://teacherduc.me/p/{mã} (QR trên phiếu, app đã cài): đưa thẳng vào màn nhập mã với mã đã điền.
- * Chưa đăng nhập → luồng bắt đầu; đã đăng nhập → thêm con.
+ * Deep link https://teacherduc.me/p/{mã} (QR trên phiếu cũ): từ 13/12/2026 phụ huynh đăng nhập bằng số điện thoại thầy đã thêm,
+ * không dùng mã nữa (PLAN-dang-nhap-sdt) → về điểm vào.
  */
-import { useState } from "react";
-import { Redirect, useLocalSearchParams } from "expo-router";
-import { useAuth } from "@/state/auth";
-import { codeFromQr } from "@/lib/validate";
+import { Redirect } from "expo-router";
 
 export default function ParentCodeLink() {
-  const { code } = useLocalSearchParams<{ code: string }>();
-  const auth = useAuth();
-  const scanned = codeFromQr(`https://teacherduc.me/p/${code ?? ""}`) ?? "";
-  const [t] = useState(() => String(Date.now()));
-  return <Redirect href={{ pathname: "/code", params: { mode: auth.token ? "add" : "onboard", scanned, t } }} />;
+  return <Redirect href="/" />;
 }

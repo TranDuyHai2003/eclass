@@ -1,4 +1,4 @@
-/** Tài khoản và cài đặt — trang con mở từ thẻ hồ sơ ở trang Thêm (giao diện 3.0): thẻ tôi · Con bạn đang theo dõi · Cỡ chữ · Cài đặt (hướng dẫn, mật khẩu, quyền riêng tư) · Đăng xuất · Xoá tài khoản. Các mục xem thêm (học phí, thông báo…) và Gọi thầy nằm ở trang Thêm. */
+/** Tài khoản và cài đặt — trang con mở từ thẻ hồ sơ ở trang Thêm (giao diện 3.0): thẻ tôi · Con bạn đang theo dõi · Cỡ chữ · Cài đặt (hướng dẫn, quyền riêng tư) · Đăng xuất · Xoá tài khoản. Các mục xem thêm (học phí, thông báo…) và Gọi thầy nằm ở trang Thêm. */
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -86,7 +86,9 @@ export default function Settings() {
             </View>
           </View>
         ))}
-        <Button title="Thêm con khác" kind="secondary" icon="plus" onPress={() => router.push("/code?mode=add")} testID="add-child" />
+        <T v="small" testID="add-child-hint">
+          Muốn theo dõi thêm con? Báo thầy thêm số điện thoại này vào hồ sơ của con.
+        </T>
       </Card>
 
       <Card>
@@ -123,10 +125,6 @@ export default function Settings() {
           <T bold>Xem lại hướng dẫn</T>
         </Row>
         <Divider />
-        <Row onPress={() => router.push("/password")} icon="key" iconColor={colors.amber} iconBg={colors.amberSoft} testID="change-password">
-          <T bold>Đổi mật khẩu</T>
-        </Row>
-        <Divider />
         <Row onPress={() => router.push("/privacy")} icon="shield" iconColor={colors.green} iconBg={colors.greenSoft} testID="privacy">
           <T bold>Quyền riêng tư</T>
         </Row>
@@ -145,7 +143,7 @@ export default function Settings() {
       <Dialog
         visible={!!unlink}
         title={`Bỏ theo dõi ${unlink?.name ?? ""}?`}
-        message={`Bạn sẽ không xem được việc học của ${unlink?.name ?? "con"} nữa. Muốn xem lại, cần thầy cấp mã mới.`}
+        message={`Bạn sẽ không xem được việc học của ${unlink?.name ?? "con"} nữa. Muốn xem lại, cần nhờ thầy gắn lại.`}
         confirmText="Bỏ theo dõi"
         danger
         busy={busy}
@@ -161,7 +159,7 @@ export default function Settings() {
           </T>
         ) : null}
       </Dialog>
-      <Dialog visible={logout} title="Đăng xuất khỏi app?" message="Lần sau mở app, bạn cần nhập số điện thoại và mật khẩu." confirmText="Đăng xuất" busy={busy} onConfirm={doLogout} onCancel={() => setLogout(false)} />
+      <Dialog visible={logout} title="Đăng xuất khỏi app?" message="Lần sau mở app, bạn chỉ cần nhập lại số điện thoại." confirmText="Đăng xuất" busy={busy} onConfirm={doLogout} onCancel={() => setLogout(false)} />
     </Screen>
   );
 }

@@ -1,8 +1,8 @@
 /**
- * Màn Đăng nhập chung (PLAN-dang-nhap-chung): màn đầu tiên khi chưa có phiên, không chia phụ huynh / học sinh.
- * Ô "Số điện thoại hoặc email": có @ → tài khoản web (học sinh, thầy) → chế độ học sinh (web trong app);
- * còn lại → số điện thoại phụ huynh → trang phụ huynh. Sai → "Còn N lần thử". Có mã chờ (đến từ luồng tạo tài khoản) → thêm con sau khi vào.
- * Phụ huynh mới: dòng "Lần đầu dùng app? Tạo tài khoản bằng mã trên phiếu" (học sinh không tạo tài khoản trong app — Apple 5.1.1(v)).
+ * Màn Đăng nhập chung (PLAN-dang-nhap-chung, PLAN-dang-nhap-sdt): màn đầu tiên khi chưa có phiên, không chia phụ huynh / học sinh.
+ * Ô "Số điện thoại hoặc email": số điện thoại → phụ huynh, vào ngay không cần mật khẩu (số do thầy thêm trên web; máy từng đăng nhập
+ * học sinh thì máy chủ chặn); có @ → hiện ô mật khẩu → tài khoản web (học sinh, thầy) → chế độ học sinh (web trong app).
+ * Không còn tạo tài khoản trong app: thầy thêm số phụ huynh trên web.
  */
 import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -19,8 +19,8 @@ import { startStudentSession } from "@/lib/student-session";
 export default function Login() {
   const router = useRouter();
   const auth = useAuth();
-  const { setStudentMode } = usePrefs();
-  const p = useLocalSearchParams<{ phone?: string; pendingCode?: string; pendingRelation?: string; notice?: string }>();
+  const { prefs, setStudentMode } = usePrefs();
+  const p = useLocalSearchParams<{ phone?: string; notice?: string }>();
   const [id, setId] = useState(p.phone ?? "");
   const [password, setPassword] = useState("");
   const [errs, setErrs] = useState<{ id?: string | null; password?: string | null; form?: string | null }>({});
@@ -29,12 +29,12 @@ export default function Login() {
   const { clearNotice } = auth;
   useEffect(() => () => clearNotice(), [clearNotice]);
   const canBack = router.canGoBack();
+  const isEmail = loginKind(id.trim()) === "email";
 
   const parentLogin = async () => {
-    const r = await api.login({ phone: normalizePhone(id), password, deviceName: auth.deviceName });
+    const r = await api.login({ phone: normalizePhone(id), deviceName: auth.deviceName });
     await auth.signIn(r);
     let children: Child[];
-    let pendingErr: string | null = null;
     try {
       children = (await api.me()).children;
     } catch (ex) {
@@ -42,22 +42,11 @@ export default function Login() {
       await auth.signOut({ callServer: true });
       throw ex;
     }
-    if (p.pendingCode && p.pendingRelation) {
-      try {
-        const added = await api.addChild({ code: p.pendingCode, relation: p.pendingRelation as never });
-        children = [...children.filter((c) => c.id !== added.child.id), added.child];
-      } catch (ex) {
-        pendingErr = isApiError(ex) ? ex.message : null;
-      }
-    }
     setStudentMode(false);
     auth.setChildren(children);
     if (canBack) router.dismissAll();
-    if (pendingErr) {
-      router.replace({ pathname: "/code", params: { mode: "add", notice: `Đã đăng nhập, nhưng chưa thêm được con: ${pendingErr}` } });
-      return;
-    }
     router.replace("/");
+    if (children.length > 0 && !prefs.guideSeen) router.push("/guide"); // các thẻ hướng dẫn đè lên trang Lịch học
   };
 
   const webLogin = async () => {
@@ -70,12 +59,12 @@ export default function Login() {
 
   const submit = async () => {
     if (busy) return;
-    const e = { id: identifierError(id), password: password ? null : "Hãy nhập mật khẩu." };
+    const e = { id: identifierError(id), password: isEmail && !password ? "Hãy nhập mật khẩu." : null };
     setErrs(e);
     if (e.id || e.password) return;
     setBusy(true);
     try {
-      if (loginKind(id) === "email") await webLogin();
+      if (isEmail) await webLogin();
       else await parentLogin();
     } catch (ex) {
       setErrs({ form: isApiError(ex) ? ex.message : "Chưa đăng nhập được. Hãy thử lại." });
@@ -96,7 +85,6 @@ export default function Login() {
         </T>
       </View>
       {notice ? <Banner tone="blue" text={notice} testID="login-notice" /> : null}
-      {p.pendingCode ? <Banner tone="blue" text="Đăng nhập xong, con sẽ được thêm vào tài khoản này." /> : null}
       <Field
         label="Số điện thoại hoặc email"
         value={id}
@@ -107,24 +95,25 @@ export default function Login() {
         autoCorrect={false}
         autoComplete="username"
         textContentType="username"
+        onSubmitEditing={isEmail ? undefined : submit}
+        returnKeyType={isEmail ? "next" : "done"}
         testID="login-id"
       />
-      <Field label="Mật khẩu" value={password} onChangeText={setPassword} password error={errs.password} textContentType="password" onSubmitEditing={submit} returnKeyType="done" testID="password" />
+      {isEmail ? (
+        <Field label="Mật khẩu" value={password} onChangeText={setPassword} password error={errs.password} textContentType="password" onSubmitEditing={submit} returnKeyType="done" testID="password" />
+      ) : null}
       {errs.form ? (
         <T v="small" bold color={colors.red} accessibilityRole="alert" testID="login-error">
           {errs.form}
         </T>
       ) : null}
       <Button title="Đăng nhập" onPress={submit} busy={busy} busyTitle="Đang đăng nhập…" testID="login-submit" />
-      <CallTeacher prefix="Quên mật khẩu? Gọi thầy" kind="secondary" small />
-      {p.pendingCode ? null : (
-        <View style={st.first} testID="login-first">
-          <T v="small" center>
-            Lần đầu dùng app? Có phiếu mã thầy phát cho con thì tạo tài khoản tại đây.
-          </T>
-          <Button title="Tạo tài khoản bằng mã trên phiếu" kind="ghost" icon="qr" onPress={() => router.push("/code")} testID="login-create" />
-        </View>
-      )}
+      <View style={st.help} testID="login-help">
+        <T v="small" center>
+          Nhập số điện thoại đã đăng ký với thầy, hoặc email tài khoản học trên teacherduc.me.
+        </T>
+      </View>
+      <CallTeacher prefix="Chưa vào được? Gọi thầy" kind="secondary" small />
     </Screen>
   );
 }
@@ -132,5 +121,5 @@ export default function Login() {
 const st = StyleSheet.create({
   hero: { alignItems: "center", gap: space.sm, paddingTop: space.lg },
   logo: { width: 84, height: 84, borderRadius: 22, marginBottom: space.xs },
-  first: { gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
+  help: { gap: space.xs, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.border },
 });

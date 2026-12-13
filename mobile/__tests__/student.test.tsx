@@ -89,19 +89,18 @@ describe("Điểm vào", () => {
 });
 
 describe("Màn Đăng nhập chung", () => {
-  it("một ô 'Số điện thoại hoặc email', không chia phụ huynh / học sinh; có lối tạo tài khoản bằng mã", async () => {
+  it("một ô 'Số điện thoại hoặc email', không chia phụ huynh / học sinh; không còn tạo tài khoản bằng mã trong app", async () => {
     await renderApp(<Login />, guest);
     expect(screen.getByText("Số điện thoại hoặc email")).toBeTruthy();
     expect(screen.queryByText(/Bạn là học sinh/)).toBeNull();
     expect(screen.queryByText(/phụ huynh/i)).toBeNull();
-    await fireEvent.press(screen.getByTestId("login-create"));
-    expect(router.push).toHaveBeenCalledWith("/code");
+    expect(screen.queryByText(/học sinh/i)).toBeNull();
+    expect(screen.queryByTestId("login-create")).toBeNull();
   });
   it("ô trống / sai dạng → báo ngay, không gọi máy chủ", async () => {
     await renderApp(<Login />, guest);
     await fireEvent.press(screen.getByTestId("login-submit"));
     expect(screen.getByText("Hãy nhập số điện thoại hoặc email.")).toBeTruthy();
-    expect(screen.getByText("Hãy nhập mật khẩu.")).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId("login-id"), "an@gmail");
     await fireEvent.changeText(screen.getByTestId("password"), "x");
     await fireEvent.press(screen.getByTestId("login-submit"));
@@ -136,10 +135,10 @@ describe("Màn Đăng nhập chung", () => {
     api.me.mockResolvedValue({ serverTime, parent, children: [child] });
     await renderApp(<Login />, { ...guest, studentMode: true });
     await fireEvent.changeText(screen.getByTestId("login-id"), "0912 345 678");
-    await fireEvent.changeText(screen.getByTestId("password"), "matkhau123");
+    expect(screen.queryByTestId("password")).toBeNull();
     await fireEvent.press(screen.getByTestId("login-submit"));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-    expect(api.login).toHaveBeenCalledWith(expect.objectContaining({ phone: "0912345678", password: "matkhau123" }));
+    expect(api.login).toHaveBeenCalledWith({ phone: "0912345678", deviceName: expect.any(String) });
     expect(api.webLogin).not.toHaveBeenCalled();
     await waitFor(async () => expect((await savedPrefs()).studentMode).toBe(false));
   });

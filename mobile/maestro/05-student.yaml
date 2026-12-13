@@ -1,6 +1,7 @@
 # Màn Đăng nhập chung (PLAN-dang-nhap-chung): gõ email tài khoản web → vào thẳng web đã đăng nhập; mở lại app vẫn ở web;
 # đăng xuất trên web → về màn Đăng nhập của app.
-# maestro test -e EMAIL=... -e PASSWORD=... maestro/05-student.yaml (tài khoản học sinh trên web)
+# Máy đã đăng nhập học sinh thì không mở được phần phụ huynh (PLAN-dang-nhap-sdt).
+# maestro test -e EMAIL=... -e PASSWORD=... -e PHONE=... maestro/05-student.yaml (tài khoản học sinh trên web; PHONE = số phụ huynh thầy đã thêm)
 appId: me.teacherduc.thatdehoctoan
 ---
 - launchApp:
@@ -24,3 +25,13 @@ appId: me.teacherduc.thatdehoctoan
 - assertVisible:
     id: student
 - assertNotVisible: "Số điện thoại hoặc email"
+# Xoá dữ liệu app (như học sinh gỡ app cài lại) rồi thử vào phần phụ huynh trên chính máy này → bị chặn
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-id
+- inputText: ${PHONE}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- assertVisible: ".*tài khoản học sinh nên không mở được phần phụ huynh.*"
