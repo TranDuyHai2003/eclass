@@ -56,7 +56,7 @@ export function RemovedChildDialog() {
     <Dialog
       visible={!!gate.removedChild}
       title={`Thầy đã gỡ ${gate.removedChild?.name ?? "con"} khỏi tài khoản của bạn`}
-      message="Nếu cần xem lại, hãy gọi thầy để được cấp mã mới."
+      message="Nếu cần xem lại, hãy gọi thầy để được gắn lại."
       confirmText="Đã hiểu"
       onConfirm={gate.ackRemovedChild}
     />

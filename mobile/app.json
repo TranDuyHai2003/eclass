@@ -11,7 +11,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "me.teacherduc.thatdehoctoan",
       "infoPlist": {
-        "NSCameraUsageDescription": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép.",
+        "NSCameraUsageDescription": "App dùng máy ảnh khi bạn chọn chụp ảnh bài làm để nộp cho thầy.",
         "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": [
@@ -27,9 +27,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.CAMERA"
-      ],
+      "permissions": [],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -68,14 +66,6 @@
           "image": "./assets/splash-icon.png",
           "resizeMode": "contain",
           "backgroundColor": "#EBF3FF"
-        }
-      ],
-      [
-        "expo-camera",
-        {
-          "cameraPermission": "App cần dùng máy ảnh để quét mã QR trên phiếu thầy phát. Bấm Cho phép.",
-          "microphonePermission": false,
-          "recordAudioAndroid": false
         }
       ]
     ],

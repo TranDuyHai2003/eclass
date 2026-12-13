@@ -21,6 +21,7 @@ export const errorCodes = [
   "UPDATE_REQUIRED",
   "MAINTENANCE",
   "NOT_FOUND",
+  "DEVICE_BLOCKED",
   "SERVER",
 ] as const;
 export const errorResponse = z.object({ error: z.object({ code: z.enum(errorCodes), message: z.string() }), serverTime: z.string().optional() });
@@ -44,9 +45,11 @@ export const registerRequest = z.object({
   linkCode: z.string().min(1).max(20),
   relation: z.enum(relations),
 });
-export const loginRequest = z.object({ phone: z.string().min(1).max(20), password: z.string().min(1).max(72), deviceName: z.string().max(80).optional() });
+/** Từ 13/12/2026 chỉ cần số điện thoại (PLAN-dang-nhap-sdt); app 1.0.0 còn gửi password → nhận rồi bỏ qua */
+export const loginRequest = z.object({ phone: z.string().min(1).max(20), password: z.string().max(72).optional(), deviceName: z.string().max(80).optional() });
 export const passwordRequest = z.object({ oldPassword: z.string().min(1).max(72), newPassword: z.string().min(1).max(72) });
-export const deleteMeRequest = z.object({ password: z.string().min(1).max(72) });
+/** Xoá tài khoản: không cần mật khẩu từ 13/12/2026; app cũ gửi password → bỏ qua */
+export const deleteMeRequest = z.object({ password: z.string().max(72).optional() });
 export const linkRequest = z.object({ code: z.string().min(1).max(20), relation: z.enum(relations) });
 
 // ---- Phản hồi ----
