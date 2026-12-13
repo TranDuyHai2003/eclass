@@ -39,8 +39,8 @@ DÀNH CHO HỌC SINH
 • Thông báo khi thầy chấm xong bài và khi bài sắp hết hạn.
 
 CÁCH BẮT ĐẦU
-• Một màn Đăng nhập cho cả nhà: phụ huynh nhập số điện thoại, học sinh nhập email tài khoản web. App tự mở đúng phần của từng người.
-• Phụ huynh lần đầu: bấm "Tạo tài khoản bằng mã trên phiếu", nhập mã thầy phát (hoặc quét mã QR), tạo mật khẩu là xong.
+• Một màn Đăng nhập cho cả nhà: phụ huynh nhập số điện thoại đã đăng ký với thầy, học sinh nhập email tài khoản web. App tự mở đúng phần của từng người.
+• Phụ huynh không cần mật khẩu, đăng nhập một lần là app nhớ cho tới khi bấm Đăng xuất. Mỗi lần có máy mới vào, thầy nhận được thông báo.
 
 App không có quảng cáo, không bán dữ liệu. Phụ huynh chỉ thấy thông tin của con mình.
 Cần hỗ trợ: gọi hoặc nhắn Zalo cho thầy theo số trong app.
@@ -68,11 +68,12 @@ Cần hỗ trợ: gọi hoặc nhắn Zalo cho thầy theo số trong app.
 ## 4. Tài khoản cho người duyệt của Google (Quyền truy cập ứng dụng)
 Cần tạo trên **production** (cần thầy đồng ý vì ghi dữ liệu thật):
 - Một lớp thử "Lớp thử Google" với 1 học sinh giả, vài buổi điểm danh, 2–3 bài có điểm.
-- Một tài khoản phụ huynh liên kết với học sinh giả đó (số điện thoại giả, mật khẩu riêng).
+- Một số điện thoại phụ huynh giả, thầy thêm cho học sinh giả đó ở trang Phụ huynh (phụ huynh không có mật khẩu).
 - Một tài khoản học sinh web cho chế độ học sinh.
 Hướng dẫn dán vào Play Console:
 ```
-Phụ huynh: mở app → ô "Số điện thoại hoặc email": <SĐT thử> · Mật khẩu: <mật khẩu thử>.
+Phụ huynh: mở app → ô "Số điện thoại hoặc email": <SĐT thử> → Đăng nhập (không cần mật khẩu).
+Lưu ý: dùng máy chưa từng đăng nhập tài khoản học sinh, vì máy đã vào tài khoản học sinh sẽ không vào được phần phụ huynh.
 Học sinh: mở app → ô "Số điện thoại hoặc email": <email thử> · Mật khẩu: <mật khẩu thử>.
 Dữ liệu là lớp thử, không phải học sinh thật.
 ```
@@ -81,7 +82,7 @@ Dữ liệu là lớp thử, không phải học sinh thật.
 - Thu thập hoặc chia sẻ dữ liệu người dùng: **Có**
 - Mã hoá khi truyền: **Có** (HTTPS)
 - Người dùng yêu cầu xoá dữ liệu được: **Có** — URL: `https://teacherduc.me/privacy#xoa-tai-khoan`
-- Tài khoản: **Có thể tạo tài khoản trong app** (phụ huynh) → xoá trong app: Thêm → Tài khoản và cài đặt → Xoá tài khoản
+- Tài khoản: **Không tạo tài khoản trong app** (thầy thêm số phụ huynh trên web, học sinh dùng tài khoản web). Vẫn xoá được trong app: Thêm → Tài khoản và cài đặt → Xoá tài khoản
 
 Dữ liệu **thu thập** (không chia sẻ với bên thứ ba; dịch vụ xử lý thay mình như máy chủ, thông báo đẩy, AI không tính là chia sẻ). Mục đích chung: **Chức năng ứng dụng, Quản lý tài khoản**. Tất cả **bắt buộc**, xử lý không tạm thời.
 
@@ -94,7 +95,7 @@ Dữ liệu **thu thập** (không chia sẻ với bên thứ ba; dịch vụ x�
 | Tin nhắn | Tin nhắn khác trong ứng dụng | phụ huynh nhắn thầy |
 | Ảnh và video | Ảnh | học sinh tự nộp ảnh bài tập trên web (tuỳ chọn) |
 | Hoạt động trong ứng dụng | Nội dung khác do người dùng tạo | đơn xin nghỉ, lý do vắng, bài làm |
-| Mã thiết bị hoặc mã khác | Mã thiết bị hoặc mã khác | mã nhận thông báo đẩy |
+| Mã thiết bị hoặc mã khác | Mã thiết bị hoặc mã khác | mã nhận thông báo đẩy; mã máy (Android ID / iOS ID cho nhà phát triển) chỉ lưu dạng băm để chặn máy học sinh vào phần phụ huynh, mục đích **Bảo mật, chống gian lận** |
 
 KHÔNG thu thập: vị trí, danh bạ, lịch sử duyệt web, thông tin tài chính (số thẻ, tài khoản ngân hàng), sức khoẻ, âm thanh, tệp, nhật ký lỗi gửi bên ngoài.
 
@@ -108,7 +109,7 @@ Bản đầu tiên: lịch học, điểm danh, điểm số, bài tập, xin ng
 
 ## 7. Việc cần trước khi tải bản build đầu tiên
 1. Thầy đồng ý deploy web (API app Đợt 2–4, chế độ học sinh, trang quyền riêng tư mới).
-2. ~~Tạo tài khoản Expo, chạy `eas init`~~ — xong 11/12/2026: dự án `@haiduytran2003/thatdehoctoan`, projectId trong app.json. Quyền Android chỉ còn Internet, rung, máy ảnh (+ thông báo từ expo-notifications); đã chặn ghi âm và quyền bộ nhớ cũ.
+2. ~~Tạo tài khoản Expo, chạy `eas init`~~ — xong 11/12/2026: dự án `@haiduytran2003/thatdehoctoan`, projectId trong app.json. Quyền Android chỉ còn Internet, rung (+ thông báo từ expo-notifications); từ 13/12 bỏ hẳn máy ảnh trên Android; đã chặn ghi âm và quyền bộ nhớ cũ.
 3. Tạo dự án Firebase (miễn phí) → thêm app Android tên gói trên → tải `google-services.json`; tải khoá tài khoản dịch vụ FCM v1 lên Expo (để gửi thông báo đẩy).
 4. `eas build -p android --profile production` → tệp .aab → tải lên Kiểm thử kín.
 5. Thử trên điện thoại thật trước khi mời 12 người thử.

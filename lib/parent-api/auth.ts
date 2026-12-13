@@ -1,10 +1,12 @@
 /** Luồng tài khoản của API app (PLAN L4, L7): đăng ký kèm mã, đăng nhập, đăng xuất, đổi mật khẩu, xoá, thêm / bỏ con */
 import { prisma } from "@/lib/prisma";
-import { changeParentPassword, createParent, deleteParent, verifyPassword } from "@/lib/parent/account";
+import { changeParentPassword, createParent, deleteParent } from "@/lib/parent/account";
 import { ParentError } from "@/lib/parent/errors";
 import { consumeLinkCode, previewLinkCode } from "@/lib/parent/link-code";
 import { awardFirstLink, createLink, linkByCode, unlink } from "@/lib/parent/links";
-import { normalizePhone, type Relation } from "@/lib/parent/shared";
+import { maskPhone, normalizePhone, type Relation } from "@/lib/parent/shared";
+import { notifyTeachers } from "@/lib/parent-app/notify";
+import { isStudentDevice } from "./device";
 import type { Child, Parent } from "@/shared/parent-api";
 import { toChild } from "./children";
 import { LIMITS, clear, hit, remaining } from "./rate-limit";
@@ -75,24 +77,48 @@ export async function register(input: { name: string; phone: string; password: s
   return { token, parent: toParent(r.parent), child: toChild(student, input.relation, true), mustChangePassword: false };
 }
 
-/** Đăng nhập: sai 5 lần / 15 phút theo số → khoá 15 phút; câu báo kèm số lần còn lại */
-export async function login(input: { phone: string; password: string }, meta: ReqMeta): Promise<{ token: string; parent: Parent; mustChangePassword: boolean }> {
+export const NOT_LISTED_MSG = "Số này chưa có trong danh sách phụ huynh của thầy. Kiểm tra lại số, hoặc gọi thầy để thêm số.";
+export const DEVICE_BLOCKED_MSG = "Máy này đã dùng để học bằng tài khoản học sinh nên không mở được phần phụ huynh. Hãy đăng nhập trên điện thoại của bố mẹ.";
+
+/**
+ * Đăng nhập chỉ bằng số điện thoại (PLAN-dang-nhap-sdt, thầy chốt 13/12/2026): số phải do thầy thêm trên web. Máy từng đăng nhập
+ * học sinh → DEVICE_BLOCKED. Máy mới với tài khoản này → chuông cho thầy. Lần đầu tài khoản vào app → +xu cho từng con (một lần / con).
+ * Số lạ đếm vào giới hạn sai theo IP (chặn dò số hàng loạt). Bản app 1.0.0 gửi kèm mật khẩu → bỏ qua.
+ */
+export async function login(input: { phone: string; password?: string }, meta: ReqMeta & { deviceHash?: string | null }): Promise<{ token: string; parent: Parent; mustChangePassword: boolean }> {
   const phone = normalizePhone(input.phone);
   if (!phone) throw new ParentError("VALIDATION", "Số điện thoại cần đủ 10 số và bắt đầu bằng 0.");
-  const now = meta.now.getTime();
   const ip = ipGuard(meta);
-  const key = `login:${phone}`;
-  if (remaining(key, LIMITS.loginPhone, now) === 0) throw new ParentError("RATE_LIMITED", "Bạn đã nhập sai 5 lần. Hãy đợi 15 phút rồi thử lại, hoặc gọi thầy để đặt lại mật khẩu.");
-  const parent = await prisma.parent.findUnique({ where: { phone } });
-  if (!parent || !(await verifyPassword(input.password, parent.passwordHash))) {
-    hit(key, LIMITS.loginPhone, now);
-    ip.fail(new ParentError("AUTH_INVALID", ""));
-    const left = remaining(key, LIMITS.loginPhone, now);
-    throw new ParentError("AUTH_INVALID", left > 0 ? `Số điện thoại hoặc mật khẩu chưa đúng. Còn ${left} lần thử.` : "Bạn đã nhập sai 5 lần. Hãy đợi 15 phút rồi thử lại, hoặc gọi thầy để đặt lại mật khẩu.");
+  const parent = await prisma.parent.findUnique({
+    where: { phone },
+    select: { id: true, name: true, phone: true, links: { orderBy: { createdAt: "asc" }, select: { relation: true, studentId: true, student: { select: { name: true, classId: true } } } } },
+  });
+  if (!parent) {
+    const e = new ParentError("AUTH_INVALID", NOT_LISTED_MSG);
+    ip.fail(e);
+    throw e;
   }
-  clear(key);
-  const token = await createSession(parent.id, meta, meta.now);
-  return { token, parent: toParent(parent), mustChangePassword: parent.mustChangePassword };
+  const deviceHash = meta.deviceHash ?? null;
+  if (await isStudentDevice(deviceHash)) throw new ParentError("DEVICE_BLOCKED", DEVICE_BLOCKED_MSG);
+  const [everUsed, seenHere] = await Promise.all([
+    prisma.parentSession.count({ where: { parentId: parent.id } }),
+    deviceHash ? prisma.parentSession.count({ where: { parentId: parent.id, deviceHash } }) : Promise.resolve(0),
+  ]);
+  const token = await createSession(parent.id, { ...meta, deviceHash }, meta.now);
+  if (seenHere === 0) await notifyNewDevice(parent, meta.deviceName ?? null).catch((e) => console.error("[parent-login] chuông máy mới", e));
+  if (everUsed === 0) for (const l of parent.links) await awardFirstLink({ id: l.studentId, firstLink: true });
+  return { token, parent: toParent({ ...parent, mustChangePassword: false }), mustChangePassword: false };
+}
+
+/** Chuông cho thầy khi tài khoản phụ huynh vào app trên một máy chưa từng dùng */
+async function notifyNewDevice(parent: { name: string; phone: string; links: { relation: string; student: { name: string | null; classId: string | null } }[] }, deviceName: string | null) {
+  const kids = parent.links.map((l) => `${l.relation} của ${l.student.name || "học sinh"}`).join(", ");
+  const classId = parent.links.find((l) => l.student.classId)?.student.classId;
+  await notifyTeachers(
+    "Phụ huynh đăng nhập máy mới",
+    `${parent.name}${kids ? ` (${kids})` : ""}, số ${maskPhone(parent.phone)}, vừa vào app trên ${deviceName || "một máy mới"}. Không phải phụ huynh thì vào trang Phụ huynh bấm "Đăng xuất các máy".`,
+    classId ? `/teacher/parents?class=${classId}` : "/teacher/parents",
+  );
 }
 
 export async function logout(sessionId: string, now: Date) {
@@ -109,8 +135,8 @@ export async function me(parentId: string): Promise<Parent> {
   return toParent(p);
 }
 
-export async function deleteMe(parentId: string, password: string) {
-  await deleteParent(parentId, password);
+export async function deleteMe(parentId: string) {
+  await deleteParent(parentId);
 }
 
 /** Thêm con bằng mã (đã đăng nhập): sai 5 lần / 15 phút theo tài khoản, 20 lần sai theo IP */

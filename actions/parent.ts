@@ -7,7 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { ParentError } from "@/lib/parent/errors";
 import { activeCodeOf, createLinkCode, createLinkCodes } from "@/lib/parent/link-code";
 import { getParentsOfStudent, setCanViewBilling, unlink } from "@/lib/parent/links";
-import { resetParentPassword } from "@/lib/parent/account";
+import { addParentByPhone, resetParentPassword, revokeSessions } from "@/lib/parent/account";
 import { formatLinkCode, linkCodeUrl } from "@/lib/parent/shared";
 import { qrSvg } from "@/lib/parent/qr";
 import { writeParentAppConfig } from "@/lib/parent/app-config";
@@ -113,6 +113,32 @@ export async function resetParentPasswordAction(parentId: string): Promise<Ok<{ 
   } catch (err) {
     return fail(err);
   }
+}
+
+/** Thầy thêm phụ huynh bằng số điện thoại (PLAN-dang-nhap-sdt): phụ huynh mở app gõ số này là vào */
+export async function addParentByPhoneAction(studentId: string, input: { phone: string; relation: string; name?: string }): Promise<Ok<{ name: string; created: boolean }> | Fail> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const u = await me();
+  if (!isTeacher(u)) return { success: false, error: "Chỉ giáo viên mới thêm được." };
+  try {
+    const r = await addParentByPhone(studentId, input);
+    revalidatePath("/teacher/parents");
+    return { success: true, name: r.name, created: r.created };
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Thầy đăng xuất mọi máy của một phụ huynh (vd thấy chuông "máy mới" lạ) */
+export async function logoutParentDevicesAction(parentId: string): Promise<Ok<object> | Fail> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const u = await me();
+  if (!isTeacher(u)) return { success: false, error: "Chỉ giáo viên mới làm được." };
+  await revokeSessions(parentId);
+  revalidatePath("/teacher/parents");
+  return { success: true };
 }
 
 // ---- Học sinh (Hồ sơ) ----

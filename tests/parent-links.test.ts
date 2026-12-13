@@ -170,8 +170,8 @@ describe("tài khoản phụ huynh", () => {
     const r = await resetParentPassword(p.id);
     const row = await prisma.parent.findUniqueOrThrow({ where: { id: p.id } });
     assert.ok(row.mustChangePassword);
-    assert.ok(await verifyPassword(r.tempPassword, row.passwordHash));
-    assert.ok(!(await verifyPassword("matkhau123", row.passwordHash)));
+    assert.ok(await verifyPassword(r.tempPassword, row.passwordHash!));
+    assert.ok(!(await verifyPassword("matkhau123", row.passwordHash!)));
     assert.equal(await prisma.parentSession.count({ where: { parentId: p.id, revokedAt: null } }), 0);
     await rejects(resetParentPassword("khong-co"), "NOT_FOUND");
     // Đổi mật khẩu: sai mật khẩu cũ → AUTH_INVALID; đúng → máy khác đăng xuất, máy này giữ
@@ -186,18 +186,18 @@ describe("tài khoản phụ huynh", () => {
     assert.ok(s1.id !== s3.id);
   });
 
-  test("xoá tài khoản: cần đúng mật khẩu; liên kết và phiên mất, dữ liệu con còn nguyên", async () => {
+  test("xoá tài khoản (không cần mật khẩu từ 13/12/2026); liên kết và phiên mất, dữ liệu con còn nguyên; xoá lần hai → SESSION_EXPIRED", async () => {
     const t = await fx.user({ role: "TEACHER" });
     const s = await fx.user();
     const p = await parent();
     await linkByCode(p.id, (await createLinkCode(s.id, t.id)).code, "Bố");
     await prisma.parentSession.create({ data: { parentId: p.id, tokenHash: `h-del-${p.id}`, prefix: "tdp_test", expiresAt: new Date(Date.now() + 86_400_000) } });
-    await rejects(deleteParent(p.id, "sai"), "AUTH_INVALID");
-    await deleteParent(p.id, "matkhau123");
+    await deleteParent(p.id);
     assert.equal(await prisma.parent.count({ where: { id: p.id } }), 0);
     assert.equal(await prisma.parentLink.count({ where: { parentId: p.id } }), 0);
     assert.equal(await prisma.parentSession.count({ where: { parentId: p.id } }), 0);
     assert.ok(await prisma.user.findUnique({ where: { id: s.id } }));
+    await rejects(deleteParent(p.id), "SESSION_EXPIRED");
   });
 });
 

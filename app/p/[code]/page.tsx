@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Smartphone } from "lucide-react";
 import { readParentAppConfig } from "@/lib/parent/app-config";
-import { formatLinkCode, isLinkCodeShape, normalizeLinkCode } from "@/lib/parent/shared";
 
 export const metadata: Metadata = { title: "Cài app Teacher Đức – Phụ huynh", robots: { index: false, follow: false } };
 
@@ -10,22 +9,11 @@ const IOS_URL = process.env.NEXT_PUBLIC_PARENT_APP_IOS_URL || "";
 const ANDROID_URL = process.env.NEXT_PUBLIC_PARENT_APP_ANDROID_URL || "";
 
 /**
- * Trang trong mã QR trên phiếu (PLAN L4): quét bằng camera thường khi chưa cài app → chỉ hướng dẫn tải app và nhắc lại mã.
- * KHÔNG hiện thông tin học sinh.
+ * Trang trong mã QR trên phiếu cũ (PLAN L4): quét bằng camera thường → hướng dẫn tải app. Từ 13/12/2026 phụ huynh đăng nhập bằng
+ * số điện thoại thầy đã thêm (PLAN-dang-nhap-sdt), mã trên phiếu không còn dùng nên không nhắc lại. KHÔNG hiện thông tin học sinh.
  */
-/** Next đã giải mã params; "%" lẻ (vd /p/%25) làm decodeURIComponent ném → coi là mã sai thay vì trang 500 */
-function safeDecode(s: string) {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-}
 
-export default async function ParentCodePage({ params }: { params: Promise<{ code: string }> }) {
-  const { code: raw } = await params;
-  const code = normalizeLinkCode(safeDecode(raw));
-  const valid = isLinkCodeShape(code);
+export default async function ParentCodePage() {
   const config = await readParentAppConfig();
   const step = "flex gap-3 items-start";
   const num = "w-8 h-8 shrink-0 rounded-full bg-[#1D4ED8] text-white font-black flex items-center justify-center";
@@ -41,14 +29,6 @@ export default async function ParentCodePage({ params }: { params: Promise<{ cod
             <h1 className="text-2xl font-black text-slate-900 leading-tight">Cài app để theo dõi việc học của con</h1>
           </div>
         </div>
-
-        {valid && (
-          <div className="rounded-2xl bg-amber-50 border-2 border-amber-200 p-4">
-            <div className="text-sm font-bold text-amber-800">Mã của con trên phiếu</div>
-            <div className="font-mono text-3xl font-black tracking-[0.15em] text-slate-900" data-testid="code">{formatLinkCode(code)}</div>
-            <div className="text-sm text-slate-600">Sau khi cài app, bấm <b>Bắt đầu</b> rồi quét lại mã QR hoặc gõ mã này.</div>
-          </div>
-        )}
 
         <ol className="space-y-4">
           <li className={step}>
@@ -71,13 +51,11 @@ export default async function ParentCodePage({ params }: { params: Promise<{ cod
           </li>
           <li className={step}>
             <span className={num}>2</span>
-            <div className="font-extrabold text-slate-900">
-              Mở app, bấm <span className="text-blue-700">Bắt đầu</span>
-            </div>
+            <div className="font-extrabold text-slate-900">Mở app, gõ số điện thoại bạn đã báo thầy rồi bấm Đăng nhập</div>
           </li>
           <li className={step}>
             <span className={num}>3</span>
-            <div className="font-extrabold text-slate-900">Quét mã QR trên phiếu (hoặc gõ mã), xác nhận đúng tên con, rồi tạo tài khoản</div>
+            <div className="font-extrabold text-slate-900">Không cần mật khẩu. Số chưa vào được thì gọi thầy để thầy thêm số</div>
           </li>
         </ol>
 

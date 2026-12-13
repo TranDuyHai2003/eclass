@@ -2,6 +2,7 @@
  * Tài khoản web (học sinh, cả thầy) đăng nhập ở màn Đăng nhập chung của app (PLAN-dang-nhap-chung mục 1–2).
  * Kiểm mật khẩu như web (auth.ts: bcrypt trên User.password), giới hạn sai như phụ huynh.
  */
+import { markStudentDevice } from "@/lib/parent-api/device";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/parent/account";
 import { ParentError } from "@/lib/parent/errors";
@@ -26,7 +27,7 @@ async function findByEmail(email: string) {
   return many.length === 1 ? many[0] : null;
 }
 
-export async function webLogin(input: { email: string; password: string }, meta: { ip: string; now: Date }): Promise<WebLoginResult> {
+export async function webLogin(input: { email: string; password: string }, meta: { ip: string; now: Date; deviceHash?: string | null }): Promise<WebLoginResult> {
   const email = input.email.trim();
   if (!EMAIL_RE.test(email)) throw new ParentError("VALIDATION", "Email chưa đúng dạng, ví dụ: ten@gmail.com");
   const now = meta.now.getTime();
@@ -46,6 +47,8 @@ export async function webLogin(input: { email: string; password: string }, meta:
     throw new ParentError("AUTH_INVALID", left > 0 ? `Email hoặc mật khẩu chưa đúng. Còn ${left} lần thử.` : LOCK_MSG);
   }
   clear(key);
+  // Máy học sinh không mở được phần phụ huynh (PLAN-dang-nhap-sdt); tài khoản thầy không bị đánh dấu
+  if (user.role === "STUDENT") await markStudentDevice(meta.deviceHash ?? null, user.id, meta.now);
   return {
     handoff: createHandoff(user.id, meta.now),
     studentKey: createStudentKey(user, meta.now),

@@ -89,6 +89,10 @@ export interface ParentOfStudent {
   phoneMasked: string;
   createdAt: Date;
   canViewBilling: boolean;
+  /** Số máy đang đăng nhập app (PLAN-dang-nhap-sdt); 0 = chưa vào app hoặc đã đăng xuất hết */
+  activeDevices?: number;
+  /** Lần dùng app gần nhất (ISO) */
+  lastUsedAt?: string | null;
 }
 
 export async function getParentsOfStudent(studentId: string): Promise<ParentOfStudent[]> {
@@ -120,7 +124,15 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
       name: true,
       studentType: true,
       isApproved: true,
-      parentLinks: { orderBy: { createdAt: "asc" }, select: { relation: true, createdAt: true, canViewBilling: true, parent: { select: { id: true, name: true, phone: true } } } },
+      parentLinks: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          relation: true,
+          createdAt: true,
+          canViewBilling: true,
+          parent: { select: { id: true, name: true, phone: true, sessions: { where: { revokedAt: null, expiresAt: { gt: now } }, orderBy: { lastUsedAt: "desc" }, select: { lastUsedAt: true } } } },
+        },
+      },
       parentLinkCodes: { where: { usedAt: null, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 1, select: { expiresAt: true } },
     },
   });
@@ -130,7 +142,16 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
     name: s.name || "Học sinh",
     studentType: s.studentType,
     linkable: s.isApproved,
-    parents: s.parentLinks.map((r) => ({ parentId: r.parent.id, name: r.parent.name, relation: r.relation, phoneMasked: maskPhone(r.parent.phone), createdAt: r.createdAt, canViewBilling: r.canViewBilling })),
+    parents: s.parentLinks.map((r) => ({
+      parentId: r.parent.id,
+      name: r.parent.name,
+      relation: r.relation,
+      phoneMasked: maskPhone(r.parent.phone),
+      createdAt: r.createdAt,
+      canViewBilling: r.canViewBilling,
+      activeDevices: r.parent.sessions.length,
+      lastUsedAt: r.parent.sessions[0]?.lastUsedAt.toISOString() ?? null,
+    })),
     activeCodeUntil: s.parentLinkCodes[0]?.expiresAt.toISOString() ?? null,
   }));
 }

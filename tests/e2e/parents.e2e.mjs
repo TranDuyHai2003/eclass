@@ -1,6 +1,6 @@
 /**
- * App phụ huynh giai đoạn 2 trên trình duyệt thật: trang Phụ huynh của thầy (tạo mã, gỡ, đặt lại mật khẩu),
- * thẻ "Mã cho phụ huynh" ở Hồ sơ học sinh, Cài đặt app phụ huynh (admin), trang /p/{mã} và /privacy công khai.
+ * App phụ huynh trên trình duyệt thật: trang Phụ huynh của thầy (thêm phụ huynh bằng số điện thoại, đăng xuất các máy, gỡ —
+ * PLAN-dang-nhap-sdt), Cài đặt app phụ huynh (admin), trang /p/{mã} (phiếu cũ) và /privacy công khai.
  */
 import { createRequire } from "module";
 import fs from "fs";
@@ -46,6 +46,7 @@ const expect = (cond, msg) => {
 };
 const tag = `e2e-par-${Date.now()}`;
 const PHONE = `09${String(Date.now()).slice(-8)}`;
+const PHONE2 = `07${String(Date.now()).slice(-8)}`;
 const token = (u) => encode({ salt: "authjs.session-token", secret: process.env.AUTH_SECRET, token: { sub: u.id, email: u.email, name: u.name, role: u.role, isApproved: true, studentType: u.studentType }, maxAge: 3600 });
 
 async function cleanupStale() {
@@ -91,7 +92,6 @@ const tTok = await token(d.teacher);
 }
 
 let b = await openBrowser({ baseUrl: BASE_URL, token: tTok });
-let codeFromTeacher = "";
 try {
   await step("Thầy: trang Phụ huynh hiện học sinh + phụ huynh (tên, quan hệ, SĐT che giữa)", async () => {
     await b.goto(`/teacher/parents?class=${d.cls.id}`, /Phụ huynh/i);
@@ -101,36 +101,40 @@ try {
     await b.screenshot(path.join(SHOTS, "01-parents.png"), { fullPage: true });
   });
 
-  await step("Thầy: Tạo mã → phiếu hiện mã 8 ký tự dạng XXXX-XXXX + QR; DB chỉ lưu băm; trang ghi 'có mã còn hạn'", async () => {
-    await b.ev(`[...document.querySelectorAll('[data-student="${d.student.id}"] button')].find(e=>/Tạo mã/.test(e.innerText)).click()`);
-    expect(await b.waitText(/Phiếu theo dõi việc học/i), "không hiện phiếu");
-    codeFromTeacher = await b.ev(`return document.querySelector('[data-testid=slip-code]').innerText.trim()`);
-    expect(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(codeFromTeacher) && !/[0O1IL]/.test(codeFromTeacher), `mã: ${codeFromTeacher}`);
-    expect(await b.ev(`return !!document.querySelector('[data-testid=slip-dialog] svg')`), "thiếu QR");
-    const rows = await prisma.parentLinkCode.findMany({ where: { studentId: d.student.id } });
-    expect(rows.length === 1 && !JSON.stringify(rows).includes(codeFromTeacher.replace("-", "")), "DB phải chỉ lưu băm");
-    await b.screenshot(path.join(SHOTS, "02-slip.png"));
-    await b.click(/^Đóng$/);
+  await step("Thầy: Thêm phụ huynh bằng số điện thoại → số sai báo rõ; số đúng → tài khoản không mật khẩu + liên kết; dòng hiện 'Chưa đăng nhập app'", async () => {
+    await b.ev(`document.querySelector('[data-student="${d.student.id}"] [data-testid=add-parent]').click()`);
+    expect(await b.waitText(/Thêm phụ huynh cho/), "không mở hộp thêm phụ huynh");
+    await b.fill("[data-testid=add-parent-phone]", "091234");
+    await b.ev(`document.querySelector('[data-testid=add-parent-dialog] button[type=submit]').click()`);
+    expect(await b.waitText(/cần đủ 10 số/), "số sai không báo");
+    await b.fill("[data-testid=add-parent-phone]", PHONE2);
+    await b.fill("[data-testid=add-parent-relation]", "Bố");
+    await b.fill("[data-testid=add-parent-name]", `${tag} Bố`);
+    await b.screenshot(path.join(SHOTS, "02-add-parent.png"));
+    await b.ev(`document.querySelector('[data-testid=add-parent-dialog] button[type=submit]').click()`);
+    expect(await b.waitText(/gõ số điện thoại này là vào/), "không báo đã thêm");
     await sleep(1500);
-    expect(/có mã còn hạn tới/.test(await b.text()), "không ghi 'có mã còn hạn'");
+    const np = await prisma.parent.findUnique({ where: { phone: PHONE2 }, include: { links: true } });
+    expect(np && np.passwordHash === null && np.links.length === 1 && np.links[0].studentId === d.student.id && np.links[0].relation === "Bố", `DB: ${JSON.stringify(np)}`);
+    const row = await b.ev(`return document.querySelector('[data-parent="${np.id}"]')?.innerText || ''`);
+    expect(/Chưa đăng nhập app/.test(row), `dòng phụ huynh mới: ${row}`);
   });
 
-  await step("Thầy: Đặt lại mật khẩu → mật khẩu tạm hiện một lần, phiên phụ huynh bị thu hồi", async () => {
-    await b.ev(`[...document.querySelectorAll('[data-parent="${d.parent.id}"] button')].find(e=>/Đặt lại/.test(e.innerText)).click()`);
-    expect(await b.waitText(/Mật khẩu tạm cho/), "không hiện hộp mật khẩu tạm");
-    const tmp = await b.ev(`return document.querySelector('[data-testid=temp-password]').innerText.trim()`);
-    expect(/^[A-Z2-9]{8}$/.test(tmp), `mật khẩu tạm: ${tmp}`);
-    const p = await prisma.parent.findUniqueOrThrow({ where: { id: d.parent.id } });
-    expect(p.mustChangePassword, "chưa bắt đổi mật khẩu");
+  await step("Thầy: phụ huynh đang dùng app → 'Đang dùng app trên 1 máy'; Đăng xuất các máy → phiên bị thu hồi", async () => {
+    const row = await b.ev(`return document.querySelector('[data-parent="${d.parent.id}"]')?.innerText || ''`);
+    expect(/Đang dùng app trên 1 máy/.test(row), `dòng: ${row}`);
+    await b.ev(`document.querySelector('[data-parent="${d.parent.id}"] [data-testid=logout-devices]').click()`);
+    expect(await b.waitText(/Đã đăng xuất các máy/), "không báo đã đăng xuất");
     expect((await prisma.parentSession.count({ where: { parentId: d.parent.id, revokedAt: null } })) === 0, "phiên chưa thu hồi");
-    await b.click(/Đã ghi lại/);
+    await sleep(1500);
+    expect(/Chưa đăng nhập app/.test(await b.ev(`return document.querySelector('[data-parent="${d.parent.id}"]')?.innerText || ''`)), "dòng chưa cập nhật");
   });
 
   await step("Thầy: Gỡ phụ huynh → mất khỏi danh sách và DB", async () => {
     await b.ev(`[...document.querySelectorAll('[data-parent="${d.parent.id}"] button')].find(e=>/^Gỡ$/.test(e.innerText.trim())).click()`);
     await sleep(2500);
     expect((await prisma.parentLink.count({ where: { parentId: d.parent.id } })) === 0, "DB còn liên kết");
-    expect(await b.waitText(/Chưa có phụ huynh/), "trang chưa cập nhật");
+    expect(!(await b.ev(`return !!document.querySelector('[data-parent="${d.parent.id}"]')`)), "trang chưa cập nhật");
   });
 
   await step("Thầy: không lỗi JS, không tràn khung (máy tính / điện thoại)", async () => {
@@ -172,19 +176,17 @@ try {
 // ---- Công khai: /p/{mã} và /privacy (không đăng nhập)
 b = await openBrowser({ baseUrl: BASE_URL });
 try {
-  await step("/p/{mã}: không cần đăng nhập, hiện mã và cách tải app, KHÔNG hiện tên học sinh; mã sai thì không hiện ô mã", async () => {
-    await b.goto(`/p/${codeFromTeacher.replace("-", "")}`, /Cài app/);
+  await step("/p/{mã} (QR phiếu cũ): không cần đăng nhập, hướng dẫn tải app rồi gõ số điện thoại; không nhắc mã, không lộ tên học sinh", async () => {
+    await b.goto(`/p/K7MX4P2Q`, /Cài app/);
     const t = await b.text();
-    expect(t.includes(codeFromTeacher), "không hiện mã");
-    expect(!t.includes("An") || !t.includes(d.student.name), "lộ tên học sinh");
-    expect(/Gọi thầy/.test(t) && /Bắt đầu/.test(t), "thiếu hướng dẫn");
+    expect(!t.includes("K7MX"), "vẫn nhắc mã cũ");
+    expect(!t.includes(d.student.name), "lộ tên học sinh");
+    expect(/Gọi thầy/.test(t) && /gõ số điện thoại/.test(t), "thiếu hướng dẫn");
     await b.setSize(390, 844);
     await sleep(400);
     const pr = await b.layoutProblems();
     expect(pr.length === 0, `mobile: ${pr.join(" | ")}`);
     await b.screenshot(path.join(SHOTS, "06-p-code.png"), { fullPage: true });
-    await b.goto("/p/abc", /Cài app/);
-    expect(!(await b.ev(`return !!document.querySelector('[data-testid=code]')`)), "mã sai vẫn hiện ô mã");
   });
   await step("/privacy công khai", async () => {
     await b.goto("/privacy", /Chính sách quyền riêng tư/);

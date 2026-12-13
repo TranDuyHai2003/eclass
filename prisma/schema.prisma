@@ -58,6 +58,7 @@ model User {
   /// Phụ huynh theo dõi (app phụ huynh)
   parentLinks          ParentLink[]          @relation("ParentLinks")
   studentDevices       StudentDevice[]
+  studentDeviceMarks   StudentDeviceMark[]
   parentLinkCodes      ParentLinkCode[]      @relation("ParentLinkCodes")
   leaveRequests        LeaveRequest[]        @relation("LeaveRequests")
   remarks              StudentRemark[]       @relation("StudentRemarks")
@@ -1024,8 +1025,8 @@ model Parent {
   name               String
   /// Số điện thoại chuẩn hoá "0912345678" (10 số, đầu 0)
   phone              String               @unique
-  /// bcrypt cost 10
-  passwordHash       String
+  /// bcrypt cost 10. Từ 13/12/2026 phụ huynh đăng nhập chỉ bằng SĐT (PLAN-dang-nhap-sdt): tài khoản thầy tạo không có mật khẩu
+  passwordHash       String?
   /// Đang dùng mật khẩu tạm thầy cấp → app bắt đổi ngay sau khi đăng nhập
   mustChangePassword Boolean              @default(false)
   createdAt          DateTime             @default(now())
@@ -1083,14 +1084,17 @@ model ParentSession {
   prefix     String
   deviceName String?
   appVersion String?
+  /// Băm mã máy (header X-Device-Id) — máy đăng nhập học sinh sau đó thì phiên này bị thu hồi
+  deviceHash String?
   lastUsedAt DateTime  @default(now())
-  /// 90 ngày, tự gia hạn khi còn < 60 ngày và có dùng
+  /// 10 năm từ 13/12/2026 (giữ đăng nhập tới khi đăng xuất), tự gia hạn khi có dùng
   expiresAt  DateTime
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
   parent     Parent    @relation(fields: [parentId], references: [id], onDelete: Cascade)
 
   @@index([parentId])
+  @@index([deviceHash])
 }
 
 // ---------------------------------------------------------------------------
@@ -1107,6 +1111,18 @@ model StudentDevice {
   appVersion String?
   lastSeenAt DateTime @default(now())
   createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Máy từng đăng nhập tài khoản học sinh trong app (PLAN-dang-nhap-sdt): không mở được phần phụ huynh
+model StudentDeviceMark {
+  /// sha256 của mã máy (header X-Device-Id)
+  deviceHash String   @id
+  userId     String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
