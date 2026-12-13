@@ -209,7 +209,7 @@ Lỗi web tìm ra khi chạy thật: gửi video bài giảng rồi gửi ngay v
 
 ### 8.3. Đo Trợ lý AI trên mục lục thật (12/12/2026, `tests/tools/eval-ask.ts`, gemini-3.5-flash-lite)
 
-Dữ liệu: mục lục tự động 4 bài (6.1 / 7.1 / 7.2 / 7.3, 8 video, 129 đoạn, **55 câu BTVN nối với đoạn chữa**) gửi vào DB local qua API v1,
+Dữ liệu: mục lục tự động 4 bài (6.1 / 7.1 / 7.2 / 7.3, 8 video, 111 đoạn, **55 câu BTVN nối với đoạn chữa**) gửi vào DB local qua API v1,
 chưa qua thầy duyệt. Bộ 35 câu (scratchpad, không commit vì có ảnh đề): đề đổi số / diễn đạt lại ở bài giảng, đề BTVN thầy đã chữa (gõ lại, ảnh cắt từ PDF),
 đề BTVN thầy **không** chữa nhưng cùng dạng, gõ không dấu / viết tắt, 4 câu ngoài phạm vi (Oxyz, xác suất, tiếng Anh, logarit), 2 câu bẫy cùng hai đường cong
 nhưng hỏi diện tích (6.1) / thể tích (7.1).
