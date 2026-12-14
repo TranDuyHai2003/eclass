@@ -80,7 +80,7 @@ type MutablePoints = {
   homeworkSubmit: number; homeworkPass: number; dailyAutoCap: number;
   homeworkReview: { partial: number; full: number };
   streak: { milestones: Record<number, number>; every4WeeksAfter12: number };
-  manual: { maxPerGrant: number; dailyCapPerStudent: number };
+  manual: { maxPerGrant: number };
 };
 const P = POINTS as unknown as MutablePoints;
 
@@ -118,9 +118,10 @@ export const EARNING_FIELDS: EarningField[] = [
   { key: "streakEvery4", group: "Chuỗi tuần học", label: "Sau 12 tuần, mỗi 4 tuần", min: 0, max: 100_000, get: () => P.streak.every4WeeksAfter12, set: (v) => (P.streak.every4WeeksAfter12 = v) },
   { key: "dailyAutoCap", group: "Giới hạn", label: "Tối đa xu tự động mỗi ngày", min: 0, max: 1_000_000, get: () => P.dailyAutoCap, set: (v) => (P.dailyAutoCap = v) },
   { key: "manualMax", group: "Giới hạn", label: "Thầy thưởng tối đa mỗi lần", min: 0, max: 100_000, get: () => P.manual.maxPerGrant, set: (v) => (P.manual.maxPerGrant = v) },
-  { key: "manualDaily", group: "Giới hạn", label: "Thầy thưởng tối đa / học sinh / ngày", min: 0, max: 1_000_000, get: () => P.manual.dailyCapPerStudent, set: (v) => (P.manual.dailyCapPerStudent = v) },
 ];
 const FIELD_BY_KEY = new Map(EARNING_FIELDS.map((f) => [f.key, f]));
+/** Mục đã bỏ (cấu hình cũ trong DB có thể còn) → bỏ qua khi lưu, không báo lỗi. manualDaily: trần thưởng tay / ngày, bỏ 14/12/2026 */
+const RETIRED_KEYS = new Set(["manualDaily"]);
 /** Giá trị gốc trong code (chụp lúc nạp module, trước khi áp cấu hình) */
 export const EARNING_DEFAULTS: Record<string, number> = Object.fromEntries(EARNING_FIELDS.map((f) => [f.key, f.get()]));
 
@@ -130,6 +131,7 @@ export function normalizeEarning(input: unknown): { data: EarningConfig } | { er
   if (!input || typeof input !== "object") return { data: {} };
   const out: EarningConfig = {};
   for (const [k, raw] of Object.entries(input as Record<string, unknown>)) {
+    if (RETIRED_KEYS.has(k)) continue;
     const f = FIELD_BY_KEY.get(k);
     if (!f) return { error: `Mục "${k}" không sửa được.` };
     if (raw === null || raw === undefined || raw === "") continue; // bỏ trống = dùng mặc định

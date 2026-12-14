@@ -1,5 +1,5 @@
 import { POINTS } from "./config";
-import { isEligibleStudent, lockWallet, vietnamDayStart, writeEntry, type Tx } from "./engine";
+import { isEligibleStudent, lockWallet, writeEntry, type Tx } from "./engine";
 
 /** Kiểm tra đầu vào thưởng/trừ tay. Trả về lỗi (chuỗi) hoặc null nếu hợp lệ. */
 export function validateManualGrant(amount: number, reason: string | null | undefined): string | null {
@@ -10,25 +10,17 @@ export function validateManualGrant(amount: number, reason: string | null | unde
 }
 
 /**
- * Thầy thưởng (dương) / trừ (âm) điểm cho một học sinh. Thưởng bị giới hạn mỗi ngày; trừ thì không.
- * Trả về số điểm thực áp dụng, hoặc "skip" (không phải học sinh hợp lệ) / "cap" (đã đủ giới hạn hôm nay).
+ * Thầy thưởng (dương) / trừ (âm) điểm cho một học sinh (không giới hạn số lần / ngày — 14/12/2026 bỏ trần ngày).
+ * Trả về số điểm áp dụng, hoặc "skip" (không phải học sinh hợp lệ).
  */
 export async function grantManualInTx(
   tx: Tx,
   p: { userId: string; amount: number; reason: string; staffId: string; now?: Date },
-): Promise<number | "skip" | "cap"> {
+): Promise<number | "skip"> {
   if (!(await isEligibleStudent(tx, p.userId))) return "skip";
   await lockWallet(tx, p.userId);
   const reason = p.reason.trim().slice(0, 200);
-  let value = p.amount;
-  if (value > 0) {
-    const today = await tx.pointLedger.aggregate({
-      where: { userId: p.userId, source: "MANUAL", amount: { gt: 0 }, createdAt: { gte: vietnamDayStart(p.now) } },
-      _sum: { amount: true },
-    });
-    value = Math.min(value, POINTS.manual.dailyCapPerStudent - (today._sum.amount ?? 0));
-    if (value <= 0) return "cap";
-  }
+  const value = p.amount;
   await writeEntry(tx, { userId: p.userId, amount: value, source: "MANUAL", reason, createdById: p.staffId });
   await tx.notification.create({
     data: {

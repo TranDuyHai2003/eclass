@@ -166,4 +166,13 @@ describe("Giá rương (28/11)", () => {
     assert.deepEqual(CHESTS.xu.cost, { xu: CHEST_DEFAULTS.xu.cost });
     assert.equal(CHESTS.xu.dailyLimit, CHEST_DEFAULTS.xu.dailyLimit);
   });
+
+  test("cấu hình cũ còn 'manualDaily' (trần thưởng tay / ngày, bỏ 14/12/2026) → bỏ qua, không lỗi, không còn ô sửa", () => {
+    const r = normalizeEarning({ manualDaily: 500, manualMax: 300 });
+    assert.ok("data" in r, JSON.stringify(r));
+    assert.deepEqual(r.data, { manualMax: 300 });
+    applyGameConfig({ itemPrices: {}, earning: { manualDaily: 500 }, chests: {} } as never);
+    assert.equal("dailyCapPerStudent" in POINTS.manual, false);
+    applyGameConfig(null);
+  });
 });

@@ -170,7 +170,7 @@ export async function grantPoints(input: { userIds: string[]; amount: number; re
   if (blocked) return blocked;
   const staff = await requireStaff();
 
-  await loadGameConfig(); // giới hạn thưởng tay admin sửa
+  await loadGameConfig(); // mức thưởng tay tối đa mỗi lần admin sửa
   const amount = Number(input.amount);
   const invalid = validateManualGrant(amount, input.reason);
   if (invalid) return { success: false, error: invalid };
@@ -185,10 +185,10 @@ export async function grantPoints(input: { userIds: string[]; amount: number; re
   }
   revalidateAll();
   if (done === 0) {
-    return { success: false, error: "Không áp dụng được (học sinh chưa duyệt hoặc đã đủ giới hạn xu thưởng tay hôm nay)." };
+    return { success: false, error: "Không áp dụng được (học sinh chưa được duyệt)." };
   }
   return {
     success: true,
-    message: `Đã ${amount > 0 ? "thưởng" : "trừ"} xu cho ${done} học sinh` + (skipped ? `, bỏ qua ${skipped} (chưa duyệt hoặc đủ giới hạn ngày).` : "."),
+    message: `Đã ${amount > 0 ? "thưởng" : "trừ"} xu cho ${done} học sinh` + (skipped ? `, bỏ qua ${skipped} (chưa được duyệt).` : "."),
   };
 }

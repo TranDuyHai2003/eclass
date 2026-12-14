@@ -213,19 +213,22 @@ try {
     expect((await balanceOf(data.student.id)) === 15700, "số dư sau thưởng phải 15700");
   });
 
-  await step("Thầy: thưởng quá giới hạn ngày (500 xu) → cộng phần còn lại rồi báo lỗi", async () => {
+  await step("Thầy: thưởng tay không giới hạn trong ngày (bỏ trần 500 xu) → +300 ×2 cộng đủ; trừ 200 về 16100", async () => {
+    const pick = () => t.click(new RegExp(studentName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "label");
     for (let i = 0; i < 2; i++) {
-      await t.click(new RegExp(studentName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "label");
+      await pick();
       await t.click(/^\+300$/);
       await t.click(/Thưởng 300 xu$/);
       await sleep(1500);
     }
-    expect((await balanceOf(data.student.id)) === 16100, `sau 100+300+100 (trần ngày 500) phải 16100 (thực tế ${await balanceOf(data.student.id)})`);
-    await t.click(new RegExp(studentName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "label");
-    await t.click(/^\+100$/);
-    await t.click(/Thưởng 100 xu$/);
-    expect(await t.waitText(/Không áp dụng được/), "không báo lỗi khi vượt giới hạn");
-    expect((await balanceOf(data.student.id)) === 16100, `số dư phải dừng ở 16100 (thực tế ${await balanceOf(data.student.id)})`);
+    // hôm nay đã thưởng tay 100 + 300 + 300 = 700 > 500 cũ (chờ lưu xong, tối đa 10 giây)
+    for (let i = 0; i < 40 && (await balanceOf(data.student.id)) !== 16300; i++) await sleep(250);
+    expect((await balanceOf(data.student.id)) === 16300, `sau 100+300+300 phải 16300 (thực tế ${await balanceOf(data.student.id)})`);
+    await pick();
+    await t.fill('[data-testid="grant-amount"]', -200);
+    await t.click(/Trừ 200 xu$/);
+    for (let i = 0; i < 40 && (await balanceOf(data.student.id)) !== 16100; i++) await sleep(250);
+    expect((await balanceOf(data.student.id)) === 16100, `sau trừ 200 phải 16100 (thực tế ${await balanceOf(data.student.id)})`);
   });
 
   let giftCodes = [];
