@@ -59,6 +59,7 @@ model User {
   parentLinks          ParentLink[]          @relation("ParentLinks")
   studentDevices       StudentDevice[]
   studentDeviceMarks   StudentDeviceMark[]
+  scheduleSlots        StudentScheduleSlot[]
   parentLinkCodes      ParentLinkCode[]      @relation("ParentLinkCodes")
   leaveRequests        LeaveRequest[]        @relation("LeaveRequests")
   remarks              StudentRemark[]       @relation("StudentRemarks")
@@ -505,6 +506,7 @@ model StudyClass {
   announcements        Announcement[]
   sessionOverrides     SessionOverride[]
   pickupNotices        PickupNotice[]
+  studentSlots         StudentScheduleSlot[]
 }
 
 /// Hạn nộp riêng của một đề cho một lớp
@@ -993,6 +995,23 @@ model Attendance {
 
   @@unique([sessionId, studentId])
   @@index([studentId])
+}
+
+/// Lịch riêng của học sinh (PLAN-lich-rieng): học chéo ca / chỉ học vài buổi. Không có dòng nào = theo lịch lớp mình.
+/// Theo (lớp, thứ) chứ không theo id buổi vì Lưu lịch tạo lại ClassSchedule; điểm danh cũng theo lớp + ngày.
+model StudentScheduleSlot {
+  id          String     @id @default(cuid())
+  studentId   String
+  classId     String
+  /// 1 = Thứ 2 … 7 = Chủ nhật (giờ VN)
+  weekday     Int
+  updatedById String?
+  createdAt   DateTime   @default(now())
+  student     User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studyClass  StudyClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, classId, weekday])
+  @@index([classId, weekday])
 }
 
 /// Lịch học cố định theo tuần của lớp. Mỗi dòng là một buổi trong tuần. Chưa có ngoại lệ (nghỉ lễ, học bù).

@@ -2,7 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import type { ScheduleOverride } from "@/lib/attendance/schedule";
 import { addDays, formatWeekdayDM, isValidDay, minutesOf, vnDay } from "@/shared/vn-date";
-import { notifyParents, parentIdsOfClass } from "./notify";
+import { notifyParents } from "./notify";
+import { parentIdsOfAttendees } from "@/lib/attendance/plan";
 
 export class OverrideError extends Error {}
 import { OVERRIDE_NOTE_MAX } from "./shared";
@@ -78,7 +79,8 @@ export async function createOverride(input: CreateOverrideInput, now = new Date(
   if (input.day >= today && input.day <= addDays(today, 14)) {
     const title = input.kind === "CANCELLED" ? `Lớp nghỉ ${formatWeekdayDM(input.day)}` : `Học bù ${formatWeekdayDM(input.day)}, ${startTime} đến ${endTime}`;
     for (const c of classes) {
-      await notifyParents(await parentIdsOfClass(c.id), null, {
+      // Chỉ phụ huynh của em học lớp này hôm đó (em lịch riêng không học thứ này thì không bị báo; em lớp khác học chéo thì có)
+      await notifyParents(await parentIdsOfAttendees(c.id, input.day), null, {
         type: "schedule",
         title,
         body: note ? `${c.name} · ${note}` : c.name,

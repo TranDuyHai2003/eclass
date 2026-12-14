@@ -2,10 +2,9 @@
 import type { LeaveStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ParentError } from "@/lib/parent/errors";
-import { getSchedule } from "@/lib/attendance/queries";
 import { sessionsOnDay } from "@/lib/attendance/schedule";
-import { addDays, diffDays, formatWeekdayDM, isValidDay, minutesOf, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
-import { listOverrides } from "./overrides";
+import { planOf, plansOf, studentSchedule } from "@/lib/attendance/plan";
+import { addDays, diffDays, formatWeekdayDM, isValidDay, minutesOf, vnDay, vnMinuteOfDay, weekdayOf } from "@/shared/vn-date";
 import { notifyParents, notifyTeachers } from "./notify";
 
 import { EXPLAIN_REASONS, LEAVE_DAYS_AHEAD, LEAVE_NOTE_MAX, LEAVE_REASONS } from "./shared";
@@ -33,11 +32,11 @@ const toView = (r: { id: string; day: string; reason: string; note: string | nul
   decidedAt: r.decidedAt?.toISOString() ?? null,
 });
 
-/** Những ngày được xin nghỉ: từ hôm nay (nếu buổi chưa bắt đầu) tới 30 ngày, có buổi tại lớp, không phải ngày nghỉ */
-export async function allowedLeaveDays(classId: string | null, now: Date = new Date()): Promise<string[]> {
-  if (!classId) return [];
+/** Những ngày được xin nghỉ: từ hôm nay (nếu buổi chưa bắt đầu) tới 30 ngày, con có buổi tại lớp (theo lịch riêng nếu có), không phải ngày nghỉ */
+export async function allowedLeaveDays(studentId: string | null, now: Date = new Date()): Promise<string[]> {
+  if (!studentId) return [];
   const today = vnDay(now);
-  const [items, overrides] = await Promise.all([getSchedule(classId), listOverrides(classId, today, addDays(today, LEAVE_DAYS_AHEAD))]);
+  const { items, overrides } = await studentSchedule(await planOf(studentId), today, addDays(today, LEAVE_DAYS_AHEAD));
   const out: string[] = [];
   for (let i = 0; i <= LEAVE_DAYS_AHEAD; i++) {
     const d = addDays(today, i);
@@ -54,12 +53,12 @@ export async function listLeavesForChild(studentId: string, fromDay: string): Pr
   return rows.map(toView);
 }
 
-export async function createLeave(input: { parentId: string; studentId: string; classId: string | null; childName: string; day: string; reason: string; note: string | null }, now = new Date()): Promise<LeaveView> {
+export async function createLeave(input: { parentId: string; studentId: string; childName: string; day: string; reason: string; note: string | null }, now = new Date()): Promise<LeaveView> {
   if (!isValidDay(input.day)) throw new ParentError("VALIDATION", "Ngày không hợp lệ.");
   if (!(LEAVE_REASONS as readonly string[]).includes(input.reason)) throw new ParentError("VALIDATION", "Hãy chọn lý do.");
   const note = input.note?.trim() || null;
   if (note && note.length > LEAVE_NOTE_MAX) throw new ParentError("VALIDATION", `Ghi thêm tối đa ${LEAVE_NOTE_MAX} ký tự.`);
-  const allowed = await allowedLeaveDays(input.classId, now);
+  const allowed = await allowedLeaveDays(input.studentId, now);
   if (!allowed.includes(input.day)) throw new ParentError("VALIDATION", "Ngày này không có buổi học tại lớp hoặc đã qua. Hãy chọn ngày khác.");
   const existing = await prisma.leaveRequest.findUnique({ where: { studentId_day: { studentId: input.studentId, day: input.day } } });
   if (existing && (existing.status === "PENDING" || existing.status === "APPROVED")) throw new ParentError("VALIDATION", "Ngày này đã có đơn xin nghỉ.");
@@ -106,6 +105,14 @@ export async function listLeavesForTeacher(now = new Date()): Promise<PendingLea
       parent: { select: { name: true } },
     },
   });
+  // Em lịch riêng: bấm đơn → mở lớp em học hôm đó (PLAN-lich-rieng), không phải lớp chính
+  const plans = await plansOf([...new Set(rows.map((r) => r.studentId))]);
+  const custom = [...new Set([...plans.values()].flatMap((p) => p.slots?.map((s) => s.classId) ?? []))];
+  const names = new Map((await prisma.studyClass.findMany({ where: { id: { in: custom } }, select: { id: true, name: true } })).map((c) => [c.id, c.name]));
+  const classOn = (r: (typeof rows)[number]) => {
+    const slot = plans.get(r.studentId)?.slots?.find((s) => s.weekday === weekdayOf(r.day));
+    return slot ? { classId: slot.classId, className: names.get(slot.classId) ?? null } : { classId: r.student.classId, className: r.student.studyClass?.name ?? null };
+  };
   return rows.map((r) => ({
     id: r.id,
     day: r.day,
@@ -113,7 +120,7 @@ export async function listLeavesForTeacher(now = new Date()): Promise<PendingLea
     note: r.note,
     status: r.status,
     createdAt: r.createdAt.toISOString(),
-    student: { id: r.student.id, name: r.student.name ?? "Học sinh", className: r.student.studyClass?.name ?? null, classId: r.student.classId },
+    student: { id: r.student.id, name: r.student.name ?? "Học sinh", ...classOn(r) },
     parent: { name: r.parent.name, relation: r.student.parentLinks.find((l) => l.parentId === r.parentId)?.relation ?? null },
   }));
 }

@@ -171,7 +171,7 @@ describe("vắng không phép → hỏi ấm → tự có phép (Luật 3)", () 
     const cls = await fx.cls();
     const a = await family({ classId: cls.id });
     await schedule(cls.id, a.teacher.id);
-    const l = await createLeave({ parentId: a.parent.id, studentId: a.child.id, classId: cls.id, childName: a.child.name!, day: "2026-12-11", reason: "Con ốm", note: null }, NOW);
+    const l = await createLeave({ parentId: a.parent.id, studentId: a.child.id, childName: a.child.name!, day: "2026-12-11", reason: "Con ốm", note: null }, NOW);
     await saveAttendance({ classId: cls.id, day: "2026-12-11", rows: [{ studentId: a.child.id, status: "ABSENT_UNEXCUSED" }], userId: a.teacher.id }, vn("2026-12-11T20:00:00"));
     await decideLeave(l.id, "APPROVED", null, a.teacher.id, vn("2026-12-11T21:00:00"));
     assert.equal((await prisma.attendance.findFirst({ where: { studentId: a.child.id, session: { day: "2026-12-11" } } }))?.status, "ABSENT_EXCUSED");
@@ -306,7 +306,7 @@ describe("bản tin tuần", () => {
     assert.match(mine.body, /Tuần sau: T2 19:00, T4 19:00, T6 19:00\./);
     assert.ok(!mine.body.includes("Học phí")); // 13/12 không phải tuần đầu tháng → không nhắc phí
     // Tuần đầu tháng (CN 06/12, thứ Hai 30/11) → có dòng học phí cho mẹ, không cho ông
-    const first = (await buildDigest(a.child.id, a.child.name, cls.id, "2026-11-30", vn("2026-12-06T19:35:00")))!;
+    const first = (await buildDigest(a.child.id, a.child.name, "2026-11-30", vn("2026-12-06T19:35:00")))!;
     assert.deepEqual(first.fee, { month: "2026-12", remaining: 1_000_000, dueDay: "2026-12-15" });
     assert.match(composeDigest(first, "Mẹ", true).body, /Học phí tháng 12\/2026: còn 1\.000\.000 ₫, hạn 15\/12\/2026\./);
     assert.equal(mine.silent, false);

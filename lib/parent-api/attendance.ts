@@ -1,10 +1,9 @@
 /** Điểm danh và lịch học của con cho app (PLAN mục 5): không có bản ghi = không hiện gì, không suy ra "vắng" */
 import type { AttendanceStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { nextSession, type ScheduleItem } from "@/lib/attendance/schedule";
-import { getSchedule } from "@/lib/attendance/queries";
+import { nextSession } from "@/lib/attendance/schedule";
+import { planOf, studentSchedule } from "@/lib/attendance/plan";
 import { addDays, addMonths, daysOfMonth, vnDay, vnMonth } from "@/shared/vn-date";
-import { listOverrides } from "@/lib/parent-app/overrides";
 import type { Schedule } from "@/shared/parent-api";
 
 export interface AttendanceDayView {
@@ -55,10 +54,13 @@ export async function childLastAttendance(childId: string): Promise<AttendanceDa
   return r ? { day: r.session.day, slot: r.session.slot, status: r.status, note: r.note, markedAt: r.updatedAt.toISOString() } : null;
 }
 
-/** Lịch + ngoại lệ (nghỉ / học bù) từ 35 ngày trước tới 60 ngày sau, đủ cho lịch tháng này và tháng trước / sau */
-export async function childSchedule(classId: string | null, now: Date, notice: string | null): Promise<Schedule> {
+/**
+ * Lịch + ngoại lệ (nghỉ / học bù) của con từ 35 ngày trước tới 60 ngày sau, đủ cho lịch tháng này và tháng trước / sau.
+ * Theo lịch riêng của con nếu có (PLAN-lich-rieng), không thì theo lịch lớp.
+ */
+export async function childSchedule(childId: string, now: Date, notice: string | null): Promise<Schedule> {
   const today = vnDay(now);
-  const [items, overrides] = classId ? await Promise.all([getSchedule(classId), listOverrides(classId, addDays(today, -35), addDays(today, 60))]) : [[] as ScheduleItem[], []];
+  const { items, overrides } = await studentSchedule(await planOf(childId), addDays(today, -35), addDays(today, 60));
   return { items, next: nextSession(items, now, overrides), notice, overrides };
 }
 

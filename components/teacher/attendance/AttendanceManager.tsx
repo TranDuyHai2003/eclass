@@ -4,7 +4,8 @@ import { useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { AttendanceClass, MonthDay, RosterData } from "@/lib/attendance/queries";
+import type { AttendanceClass, ClassScheduleBlock, MonthDay, PickableStudent, RosterData } from "@/lib/attendance/queries";
+import type { PlanRow } from "@/lib/attendance/plan";
 import { sessionsOnDay, unmarkedScheduledDays, type ScheduleItem } from "@/lib/attendance/schedule";
 import { addMonths, daysOfMonth, formatDM, formatMonth, formatVnTime, weekdayOf, WEEKDAY_SHORT, type Weekday } from "@/shared/vn-date";
 import type { PendingLeave } from "@/lib/parent-app/leaves";
@@ -14,6 +15,7 @@ import { ScheduleEditor } from "./ScheduleEditor";
 import { OverridesEditor } from "./OverridesEditor";
 import { LeavesPanel } from "./LeavesPanel";
 import { PickupPanel } from "./PickupPanel";
+import { StudentPlans } from "./StudentPlans";
 import type { PickupReplyRow, PickupView } from "@/lib/parent-app/pickup";
 
 export interface AttendanceManagerProps {
@@ -33,6 +35,10 @@ export interface AttendanceManagerProps {
   leaves: PendingLeave[];
   /** Đợt 4: báo về muộn hôm nay của lớp (nếu có) + phụ huynh đã trả lời */
   pickup: { notice: PickupView | null; replies: PickupReplyRow[] };
+  /** Lịch riêng (PLAN-lich-rieng): em liên quan tới lớp này, lịch tuần mọi lớp, mọi học sinh tại lớp */
+  plans: PlanRow[];
+  allSchedules: ClassScheduleBlock[];
+  students: PickableStudent[];
 }
 
 /**
@@ -128,6 +134,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       ) : p.tab === "schedule" ? (
         <>
           <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
+          <StudentPlans key={`pl-${cls.id}`} classId={cls.id} className={cls.name} plans={p.plans} schedules={p.allSchedules} students={p.students} onChanged={() => router.refresh()} />
           <OverridesEditor key={`ov-${cls.id}`} classId={cls.id} className={cls.name} classes={p.classes} overrides={p.overrides} today={p.today} />
         </>
       ) : p.tab === "leaves" ? (
@@ -176,6 +183,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
               roster={p.roster}
               today={p.today}
               className={cls.name}
+              students={p.students}
               onPickDay={(d) => go({ day: d, month: d.slice(0, 7) })}
               onDirty={(d) => (dirtyRef.current = d)}
               onSaved={() => router.refresh()}

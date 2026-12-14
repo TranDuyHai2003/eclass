@@ -1,4 +1,5 @@
-import { getAttendanceClasses, getClassMonth, getDaySaved, getRoster, getSchedule } from "@/lib/attendance/queries";
+import { getAllSchedules, getAttendanceClasses, getClassMonth, getDaySaved, getOfflineStudents, getRoster, getSchedule } from "@/lib/attendance/queries";
+import { plansForClass } from "@/lib/attendance/plan";
 import { isValidDay, isValidMonth, vnDay } from "@/shared/vn-date";
 import { AttendanceManager } from "@/components/teacher/attendance/AttendanceManager";
 import { listLeavesForTeacher } from "@/lib/parent-app/leaves";
@@ -20,10 +21,15 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   const [roster, monthDays, schedule, todaySaved, overrides] = classId
     ? await Promise.all([getRoster(classId, day), getClassMonth(classId, month), getSchedule(classId), getDaySaved(classId, today), listOverridesForTeacher(classId)])
     : [null, [], [], null, []];
-  const leaves = await listLeavesForTeacher();
+  const [leaves, plans, allSchedules, students] = await Promise.all([
+    listLeavesForTeacher(),
+    classId && tab === "schedule" ? plansForClass(classId) : Promise.resolve([]),
+    tab === "schedule" ? getAllSchedules() : Promise.resolve([]),
+    tab !== "leaves" ? getOfflineStudents() : Promise.resolve([]),
+  ]);
   const notice = await pickupToday(classId);
   const pickup = { notice, replies: notice ? await pickupReplies(notice.id) : [] };
   return (
-    <AttendanceManager classes={classes} classId={classId} day={day} month={month} today={today} tab={tab} roster={roster} monthDays={monthDays} schedule={schedule} todaySaved={todaySaved} overrides={overrides} leaves={leaves} pickup={pickup} />
+    <AttendanceManager classes={classes} classId={classId} day={day} month={month} today={today} tab={tab} roster={roster} monthDays={monthDays} schedule={schedule} todaySaved={todaySaved} overrides={overrides} leaves={leaves} pickup={pickup} plans={plans} allSchedules={allSchedules} students={students} />
   );
 }

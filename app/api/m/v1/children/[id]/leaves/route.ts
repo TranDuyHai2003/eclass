@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   return handle(req, {}, async (c) => {
     const child = await requireChild(c.session.parentId, (await params).id);
-    const [items, allowedDays] = await Promise.all([listLeavesForChild(child.id, addDays(vnDay(c.now), -60)), allowedLeaveDays(child.classId, c.now)]);
+    const [items, allowedDays] = await Promise.all([listLeavesForChild(child.id, addDays(vnDay(c.now), -60)), allowedLeaveDays(child.id, c.now)]);
     return { items, allowedDays, reasons: [...LEAVE_REASONS] };
   });
 }
@@ -22,7 +22,7 @@ export function POST(req: Request, { params }: { params: Promise<{ id: string }>
     const child = await requireChild(c.session.parentId, (await params).id);
     const b = await c.body(leaveCreateRequest);
     hit(`message:${c.session.parentId}`, LIMITS.message, c.now.getTime());
-    const leave = await createLeave({ parentId: c.session.parentId, studentId: child.id, classId: child.classId, childName: child.name, day: b.day, reason: b.reason, note: b.note ?? null }, c.now);
+    const leave = await createLeave({ parentId: c.session.parentId, studentId: child.id, childName: child.name, day: b.day, reason: b.reason, note: b.note ?? null }, c.now);
     return { leave };
   });
 }

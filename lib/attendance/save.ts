@@ -9,11 +9,9 @@ import { MAX_NOTE, STATUSES } from "./shared";
 import { validateSchedule, type ScheduleItem } from "./schedule";
 import { notifyAttendanceChanges } from "@/lib/parent-app/hooks";
 
-export class AttendanceError extends Error {
-  constructor(message: string, public readonly code: "VALIDATION" | "CONFLICT" | "NOT_FOUND" = "VALIDATION") {
-    super(message);
-  }
-}
+import { AttendanceError } from "./save-error";
+import { OFFLINE_STUDENT } from "./plan";
+export { AttendanceError } from "./save-error";
 
 export interface SaveAttendanceInput {
   classId: string;
@@ -52,12 +50,9 @@ export async function saveAttendance(input: SaveAttendanceInput, now: Date = new
 
   const cls = await prisma.studyClass.findUnique({ where: { id: input.classId }, select: { id: true } });
   if (!cls) throw new AttendanceError("Không tìm thấy lớp.", "NOT_FOUND");
-  // Chỉ học sinh OFFLINE, đã duyệt, đang thuộc lớp (học sinh lớp khác / online gửi kèm → từ chối cả gói)
-  const valid = await prisma.user.findMany({
-    where: { id: { in: rows.map((r) => r.studentId) }, classId: input.classId, role: "STUDENT", studentType: "OFFLINE", isApproved: true, isDemo: false },
-    select: { id: true },
-  });
-  if (valid.length !== rows.length) throw new AttendanceError("Có học sinh không thuộc lớp này (đã chuyển lớp hoặc học online). Hãy tải lại trang.");
+  // Học sinh OFFLINE, đã duyệt — kể cả em lớp khác học ghép / thầy thêm tay (PLAN-lich-rieng); online / chưa duyệt → từ chối cả gói
+  const valid = await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.studentId) }, ...OFFLINE_STUDENT }, select: { id: true } });
+  if (valid.length !== rows.length) throw new AttendanceError("Có học sinh không còn học tại lớp (đã chuyển học online hoặc bị khoá). Hãy tải lại trang.");
 
   const saved = await prisma.$transaction(async (tx) => {
     const where = { classId_day_slot: { classId: input.classId, day: input.day, slot } };

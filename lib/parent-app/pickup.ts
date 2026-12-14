@@ -12,6 +12,7 @@ import { minutesOf, vnDay, vnMinuteOfDay } from "@/shared/vn-date";
 import { cap, pronouns } from "@/shared/pronouns";
 import { listOverrides } from "./overrides";
 import { notifyParents, notifyTeachers, parentsOfStudent } from "./notify";
+import { attendeesOf, attends, classesOn, planOf, plansOf, studentSessionsOn } from "@/lib/attendance/plan";
 import { PICKUP_CAP_MIN, PICKUP_MINUTES, PICKUP_NOTE_MAX } from "./shared";
 export { PICKUP_CAP_MIN, PICKUP_MINUTES, PICKUP_NOTE_MAX } from "./shared";
 
@@ -82,7 +83,8 @@ export async function createPickupNotice(input: { classId: string; minutes: numb
   const newEnd = (minutesOf(session.endTime) ?? 0) + input.minutes;
   if (newEnd > PICKUP_CAP_MIN) throw new PickupError(`Về muộn ${input.minutes} phút sẽ quá ${hhmm(PICKUP_CAP_MIN)} — không báo được.`);
   const n = await prisma.pickupNotice.create({ data: { classId: input.classId, day, slot: 1, minutes: input.minutes, endTime: hhmm(newEnd), note, createdById: input.teacherId, createdAt: now }, select: noticeSelect });
-  const students = await prisma.user.findMany({ where: { classId: input.classId, role: "STUDENT", studentType: "OFFLINE", isApproved: true, isDemo: false }, select: { id: true, name: true } });
+  // Em học buổi này của lớp (gồm em lớp khác học chéo; em lịch riêng không học hôm nay thì không báo) — PLAN-lich-rieng
+  const students = await attendeesOf(input.classId, day);
   for (const s of students) {
     const first = firstName(s.name);
     await notifyParents(await parentsOfStudent(s.id), s.id, {
@@ -108,6 +110,23 @@ export async function pickupToday(classId: string | null, now = new Date()): Pro
   return n ? toView(n) : null;
 }
 
+/** Thông báo về muộn hôm nay của lớp mà con đang học hôm nay (Trang chính của app; theo lịch riêng nếu có) */
+export async function pickupTodayForStudent(studentId: string, now = new Date()): Promise<PickupView | null> {
+  const classIds = await classesOn(await planOf(studentId), vnDay(now));
+  if (classIds.length === 0) return null;
+  const n = await prisma.pickupNotice.findFirst({ where: { classId: { in: classIds }, day: vnDay(now), slot: 1 }, orderBy: { createdAt: "desc" }, select: noticeSelect });
+  return n ? toView(n) : null;
+}
+
+/** Con của phụ huynh có học buổi của thông báo này (lịch lớp hoặc lịch riêng) */
+async function linkedAttendee(parentId: string, n: { classId: string; day: string }) {
+  const links = await prisma.parentLink.findMany({ where: { parentId }, orderBy: { createdAt: "asc" }, select: { studentId: true, student: { select: { name: true } } } });
+  if (links.length === 0) return null;
+  const plans = await plansOf(links.map((l) => l.studentId));
+  const extraDay = !!(await prisma.sessionOverride.findFirst({ where: { classId: n.classId, day: n.day, kind: "EXTRA" }, select: { id: true } }));
+  return links.find((l) => { const p = plans.get(l.studentId); return !!p && attends(p, n.classId, n.day, extraDay); }) ?? null;
+}
+
 export async function pickupReplies(noticeId: string): Promise<PickupReplyRow[]> {
   const rows = await prisma.pickupReply.findMany({ where: { noticeId }, orderBy: { createdAt: "asc" }, select: { parentId: true, studentId: true, reply: true, createdAt: true, parent: { select: { name: true } } } });
   if (rows.length === 0) return [];
@@ -124,7 +143,7 @@ export async function pickupReplies(noticeId: string): Promise<PickupReplyRow[]>
 export async function pickupForParent(parentId: string, noticeId: string): Promise<PickupView & { myReply: PickupReplyKind | null; childFirstName: string }> {
   const n = await prisma.pickupNotice.findUnique({ where: { id: noticeId }, select: noticeSelect });
   if (!n) throw new ParentError("NOT_FOUND", "Thông báo này không còn.");
-  const link = await prisma.parentLink.findFirst({ where: { parentId, student: { classId: n.classId } }, select: { studentId: true, student: { select: { name: true } } } });
+  const link = await linkedAttendee(parentId, n);
   if (!link) throw new ParentError("NOT_FOUND", "Thông báo này không thuộc lớp của con bạn.");
   const mine = await prisma.pickupReply.findUnique({ where: { noticeId_parentId: { noticeId, parentId } }, select: { reply: true } });
   return { ...toView(n), myReply: mine?.reply ?? null, childFirstName: firstName(link.student.name) };
@@ -135,7 +154,7 @@ export async function replyPickup(parentId: string, noticeId: string, reply: Pic
   const n = await prisma.pickupNotice.findUnique({ where: { id: noticeId }, select: { id: true, classId: true, day: true } });
   if (!n) throw new ParentError("NOT_FOUND", "Thông báo này không còn.");
   if (n.day !== vnDay(now)) throw new ParentError("VALIDATION", "Buổi học này đã qua, không cần trả lời nữa.");
-  const link = await prisma.parentLink.findFirst({ where: { parentId, student: { classId: n.classId } }, select: { studentId: true } });
+  const link = await linkedAttendee(parentId, n);
   if (!link) throw new ParentError("NOT_FOUND", "Thông báo này không thuộc lớp của con bạn.");
   await prisma.pickupReply.upsert({
     where: { noticeId_parentId: { noticeId, parentId } },
@@ -158,11 +177,14 @@ export interface StudentPickupState {
 /** Trạng thái thẻ "Con đang ra cổng" trên trang chủ học sinh */
 export async function studentPickupState(studentId: string, now = new Date()): Promise<StudentPickupState> {
   const none: StudentPickupState = { canPing: false, sent: false, endTime: null, hasParents: false };
-  const s = await prisma.user.findUnique({ where: { id: studentId }, select: { classId: true, studentType: true, _count: { select: { parentLinks: true } } } });
-  if (!s?.classId || s.studentType !== "OFFLINE" || s._count.parentLinks === 0) return none;
+  const s = await prisma.user.findUnique({ where: { id: studentId }, select: { studentType: true, _count: { select: { parentLinks: true } } } });
+  if (!s || s.studentType !== "OFFLINE" || s._count.parentLinks === 0) return none;
   const today = vnDay(now);
-  const [items, overrides, notice] = await Promise.all([getSchedule(s.classId), listOverrides(s.classId, today, today), pickupToday(s.classId, now)]);
-  const session = sessionsOnDay(items, today, overrides).find((x) => x.mode === "OFFLINE");
+  // Theo lịch riêng nếu có (PLAN-lich-rieng): buổi tại lớp hôm nay của em + về muộn của lớp em học hôm nay
+  const plan = await planOf(studentId);
+  if (!plan?.homeClassId && !plan?.slots) return none;
+  const [sessions, notice] = await Promise.all([studentSessionsOn(plan, today), pickupTodayForStudent(studentId, now)]);
+  const session = sessions.find((x) => x.mode === "OFFLINE");
   if (!session) return { ...none, hasParents: true };
   const end = notice ? (minutesOf(notice.endTime) ?? 0) : (minutesOf(session.endTime) ?? 0);
   const nowMin = vnMinuteOfDay(now);
@@ -199,7 +221,7 @@ export async function deletePickupNotice(id: string, now = new Date()) {
   const n = await prisma.pickupNotice.findUnique({ where: { id }, select: noticeSelect });
   if (!n) return;
   await prisma.pickupNotice.delete({ where: { id } });
-  const students = await prisma.user.findMany({ where: { classId: n.classId, role: "STUDENT", studentType: "OFFLINE", isApproved: true, isDemo: false }, select: { id: true } });
+  const students = await attendeesOf(n.classId, n.day);
   for (const s of students) {
     await notifyParents(await parentsOfStudent(s.id), s.id, {
       type: "pickup",
