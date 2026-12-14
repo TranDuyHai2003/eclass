@@ -21,7 +21,7 @@
 |---|---|---|
 | 1 | Nhân vật: quân địch bộ xương có động tác đi và ngã, người canh trên tháp có động tác nghỉ, bắn và mừng | **xong 14/12** |
 | 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | **xong 14/12** |
-| 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | chưa |
+| 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | **xong 14/12** |
 | 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
 
 ## 2. GĐ 1: nhân vật (đã làm)
@@ -82,3 +82,27 @@ còn 350–460 KB, tổng 2,4 MB. File nằm ở `public/games/phao-dai/chars/`,
 
 **Kiểm tra:** e2e thêm bước camera: lăn chuột phóng to, kéo dời đúng khoảng cách, kéo không mở bảng bệ, chạm đúp về khung
 cũ. Tổng 18/18.
+
+## 4. GĐ 3: giao diện kiểu game hoạt hình (đã làm)
+
+Bộ lớp dùng chung ở `components/phao-dai/ui.tsx`, chỉ CSS và SVG tự vẽ, tiền tố `pd-`:
+- **Nút dày** `pd-btn` + màu (`pd-gold`, `pd-green`, `pd-red`, `pd-blue`, `pd-violet`, `pd-ice`, `pd-stone`, `pd-night`):
+  viền tối, gờ sáng phía trên, gờ dưới. Bấm thì lún xuống. Không đủ tiền thì xám đi (`data-dim`).
+- **Chữ trắng viền tối** `pd-ink`, `pd-ink-sm`.
+- **Bảng** `pd-panel` nền xanh đêm viền vàng; **ruy băng tiêu đề** `pd-ribbon`; **viên thanh trạng thái** `pd-pill`.
+- **Số nảy:** `Counter` nảy lên khi vàng, Pha Lê, mạng đổi, kèm "+N" hoặc "−N" bay lên.
+- **Thẻ xây tháp** `pd-card`: tranh tháp tự vẽ (`TowerArt`), tên, mô tả, giá ở chân thẻ.
+- **Bảng nâng cấp:** tranh tháp, sao cấp, chỉ số dạng viên.
+- **Kỹ năng:** nút tròn góc, giá Pha Lê ở chân, vòng hồi chiêu quay.
+- **Kết quả trận:** 0–3 sao theo số mạng còn lại khi thắng (từ 80% trở lên 3 sao, từ 40% 2 sao).
+- Áp dụng cho: thanh trên, thanh dưới, bảng xây và nâng cấp, kỹ năng, lời mời, thông báo, Tạm dừng, kết quả, hộp câu
+  hỏi, hướng dẫn, nút Vào trận và các khung ở màn chọn.
+
+**Lưu ý kỹ thuật:** `postcss.config.mjs` dịch `@layer` cho Safari cũ bằng cách cộng `:not(#\#)` vào lớp base của
+Tailwind, nên preflight xoá viền và bo góc của nút thường. Lớp `pd-` được cộng cùng mức để thắng preflight. Tiện ích
+Tailwind vẫn ghi đè được.
+
+**Kiểm tra:**
+- e2e 18/18; điện thoại 390 px không tràn thanh trên.
+- Bước Đóng Băng của e2e chỉ xét con còn băng ở lần đọc sau. Trận đang ×2 nên băng có thể tan giữa hai lần đọc, trước
+  đây thỉnh thoảng báo sai.

@@ -9,6 +9,7 @@ import { preloadKit } from "./kit";
 import { preloadChars } from "./chars";
 import { bestKey, loadBest, loadSettings, saveSettings, type Quality, type Settings, type Setup } from "./storage";
 import { Tutorial } from "./Tutorial";
+import { PdStyles } from "./ui";
 
 const GRADES: Grade[] = [10, 11, 12];
 const DIFF_NOTE: Record<Difficulty, string> = {
@@ -113,6 +114,7 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
 
   return (
     <div className="min-h-dvh bg-[radial-gradient(ellipse_at_top,#36508a_0%,#1b2a4a_55%,#111a30_100%)] px-4 pb-10 pt-6 text-slate-100">
+      <PdStyles />
       <div className="mx-auto max-w-4xl">
         <div className="flex items-center justify-between gap-2">
           <Link href="/" className="text-sm text-sky-200/80 hover:text-white">
@@ -146,13 +148,13 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
         <header className="mt-3 flex items-center gap-4">
           <div aria-hidden className="h-14 w-10 shrink-0 rotate-0 bg-gradient-to-b from-cyan-200 via-sky-400 to-violet-500 shadow-[0_0_24px_#7dd3fc] [clip-path:polygon(50%_0,100%_35%,50%_100%,0_35%)]" />
           <div>
-            <h1 className="font-serif text-3xl font-black tracking-wide text-amber-200 drop-shadow sm:text-4xl">Pháo Đài Pha Lê</h1>
+            <h1 className="pd-ink text-3xl font-black tracking-wide text-amber-200 sm:text-4xl">Pháo Đài Pha Lê</h1>
             <p className="text-sm text-slate-300 sm:text-base">Xây tháp chặn quái. Trả lời đúng câu Toán để có Pha Lê nâng cấp tháp và tung kỹ năng.</p>
           </div>
         </header>
 
-        <section className="mt-6 rounded-2xl border border-amber-200/20 bg-slate-900/50 p-4">
-          <h2 className="text-lg font-bold text-amber-100">1. Chọn bản đồ</h2>
+        <section className="mt-6 pd-panel p-4">
+          <h2 className="pd-ink-sm text-lg font-black text-amber-100">1. Chọn bản đồ</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {MAPS.map((m) => {
               const on = m.id === mapId;
@@ -164,7 +166,7 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
                   aria-pressed={on}
                   data-map={m.id}
                   onClick={() => setMapId(m.id)}
-                  className={`rounded-xl border-2 p-2 text-left transition ${on ? "border-amber-300 bg-amber-300/15" : "border-slate-600 bg-slate-800/60 hover:border-slate-400"}`}
+                  className={`rounded-xl border-2 p-2 text-left transition ${on ? "border-amber-300 bg-amber-300/20 shadow-[0_0_0_3px_#1a1530,0_4px_0_3px_#1a1530]" : "border-[#1a1530] bg-[#1a1530]/35 hover:border-slate-400"}`}
                 >
                   <MapPreview map={m} />
                   <div className="mt-2 px-1 text-base font-black text-white">{m.name}</div>
@@ -176,9 +178,9 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
           </div>
         </section>
 
-        <section className="mt-4 rounded-2xl border border-amber-200/20 bg-slate-900/50 p-4">
+        <section className="mt-4 pd-panel p-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold text-amber-100">2. Chọn chủ đề câu hỏi</h2>
+            <h2 className="pd-ink-sm text-lg font-black text-amber-100">2. Chọn chủ đề câu hỏi</h2>
             <span className="text-sm text-slate-400">{picked.size ? `Đã chọn ${picked.size} chủ đề` : "Chưa chọn → hỏi tất cả chủ đề"}</span>
           </div>
           <p className="mt-1 text-xs text-slate-400">Câu sinh tự động — mỗi lần một bộ số mới.</p>
@@ -192,8 +194,8 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
           )}
         </section>
 
-        <section className="mt-4 rounded-2xl border border-amber-200/20 bg-slate-900/50 p-4">
-          <h2 className="text-lg font-bold text-amber-100">3. Độ khó</h2>
+        <section className="mt-4 pd-panel p-4">
+          <h2 className="pd-ink-sm text-lg font-black text-amber-100">3. Độ khó</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {(Object.keys(DIFFICULTIES) as Difficulty[]).map((d) => {
               const def = DIFFICULTIES[d];
@@ -206,7 +208,7 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
                   aria-pressed={on}
                   data-difficulty={d}
                   onClick={() => setDifficulty(d)}
-                  className={`rounded-xl border-2 p-3 text-left transition ${on ? "border-amber-300 bg-amber-300/15" : "border-slate-600 bg-slate-800/60 hover:border-slate-400"}`}
+                  className={`rounded-xl border-2 p-3 text-left transition ${on ? "border-amber-300 bg-amber-300/20 shadow-[0_0_0_3px_#1a1530,0_4px_0_3px_#1a1530]" : "border-[#1a1530] bg-[#1a1530]/35 hover:border-slate-400"}`}
                 >
                   <div className="text-lg font-black text-white">{def.name}</div>
                   <div className="mt-1 text-xs text-slate-300">
@@ -223,7 +225,7 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
         <button
           type="button"
           onClick={() => onStart({ topics: [...picked], difficulty, map: mapId })}
-          className="sticky bottom-3 z-10 mt-6 w-full rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 py-4 text-xl font-black text-slate-900 shadow-lg shadow-amber-900/40 hover:brightness-110 active:translate-y-px"
+          className="pd-btn pd-green pd-ink sticky bottom-3 z-10 mt-6 w-full rounded-2xl py-4 text-2xl"
         >
           Vào trận
         </button>

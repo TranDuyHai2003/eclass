@@ -12,9 +12,11 @@ import { QuestionModal } from "./QuestionModal";
 import { Scene, type TowerView } from "./Scene";
 import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup } from "./storage";
 import { Tutorial } from "./Tutorial";
+import { Counter, PdStyles, Stars, TowerArt } from "./ui";
 
 const KINDS: TowerKind[] = ["cannon", "tesla", "frost"];
-const KIND_COLOR: Record<TowerKind, string> = { cannon: "from-slate-500 to-slate-700", tesla: "from-violet-500 to-indigo-700", frost: "from-sky-400 to-cyan-700" };
+/** Nền thẻ tháp (bảng xây / nâng cấp) */
+const CARD_BG: Record<TowerKind, string> = { cannon: "from-[#9aa4bd] to-[#525d7a]", tesla: "from-[#b48af5] to-[#5b3bb5]", frost: "from-[#7fdcf7] to-[#2f86c0]" };
 const INSET_TOP = 60;
 const INSET_BOTTOM = 76;
 const QUALITY_NAME: Record<Quality, string> = { auto: "Tự động", high: "Cao", low: "Thấp" };
@@ -341,44 +343,40 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       {hud.frozen && <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_40px_rgba(143,212,255,0.55)]" data-testid="phao-dai-frozen" />}
       {targeting && (
         <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-2">
-          <div className="rounded-2xl bg-orange-600/90 px-4 py-2 text-sm font-bold text-white shadow-lg" role="status">
+          <div className="pd-in pd-ink-sm rounded-2xl border-[2.5px] border-[#1a1530] bg-gradient-to-b from-orange-400 to-orange-600 px-4 py-2 text-sm font-black text-white shadow-lg" role="status">
             Chọn chỗ trên bản đồ để thả {SKILLS.meteor.name} · Esc để huỷ
           </div>
         </div>
       )}
 
       {/* Thanh trên */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2 sm:p-3">
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
-          <button type="button" onClick={exit} aria-label="Thoát trận" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900/75 text-lg font-bold text-white hover:bg-slate-800">
+      <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-1 p-2 sm:gap-2 sm:p-3">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
+          <button type="button" onClick={exit} aria-label="Thoát trận" className="pd-btn pd-stone pd-ink-sm grid h-10 w-10 place-items-center text-xl sm:h-11 sm:w-11">
             ←
           </button>
-          <div className="rounded-xl bg-slate-900/75 px-2.5 py-1.5 text-white sm:px-3">
-            <div className="text-[10px] font-semibold uppercase leading-none tracking-wide text-sky-200">{diff.name}</div>
-            <div className="whitespace-nowrap text-sm font-black leading-tight sm:text-base" data-testid="phao-dai-wave">
+          <div className="pd-pill px-2 py-1 sm:px-3">
+            <div className="pd-ink-sm text-[10px] font-black uppercase leading-none tracking-wide text-amber-200">{diff.name}</div>
+            <div className="pd-ink-sm whitespace-nowrap text-sm font-black leading-tight sm:text-base" data-testid="phao-dai-wave">
               Đợt {waveShown}/{WAVES.length}
             </div>
           </div>
         </div>
-        <div className="pointer-events-auto flex items-center gap-1 rounded-xl bg-slate-900/75 px-2 py-1.5 text-sm font-black text-white sm:gap-3 sm:px-3 sm:text-base">
-          <span className="flex items-center gap-1" title="Vàng" data-testid="phao-dai-gold">
-            <CoinIcon /> {hud.gold}
-          </span>
-          <span className="flex items-center gap-1" title="Pha Lê (trả lời đúng câu hỏi để có)" data-testid="phao-dai-crystals">
-            <CrystalIcon /> {hud.crystals}
-          </span>
-          <span key={hurt} className={`flex items-center gap-1 ${hurt ? "animate-[pd-shake_0.4s]" : ""}`} title="Mạng" data-testid="phao-dai-lives">
-            <HeartIcon /> {hud.lives}
+        <div className="pd-pill pointer-events-auto flex items-center gap-1.5 px-2 py-1 text-sm font-black sm:gap-4 sm:px-4 sm:text-lg">
+          <Counter value={hud.gold} icon={<CoinIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Vàng" testId="phao-dai-gold" />
+          <Counter value={hud.crystals} icon={<CrystalIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Pha Lê (trả lời đúng câu hỏi để có)" testId="phao-dai-crystals" gainClass="text-cyan-200" />
+          <span key={hurt} className={hurt ? "animate-[pd-shake_0.4s]" : ""}>
+            <Counter value={hud.lives} icon={<HeartIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Mạng" testId="phao-dai-lives" />
           </span>
         </div>
-        <div className="pointer-events-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={() => changeSettings({ muted: !settings.muted })}
             aria-label={settings.muted ? "Bật tiếng" : "Tắt tiếng"}
             aria-pressed={settings.muted}
             data-testid="phao-dai-mute"
-            className="hidden h-10 w-10 place-items-center rounded-xl bg-slate-900/75 text-white sm:grid"
+            className="pd-btn pd-night hidden h-11 w-11 place-items-center sm:grid"
           >
             <SoundIcon muted={settings.muted} />
           </button>
@@ -390,11 +388,11 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               setSpeedState(v);
             }}
             aria-label="Tốc độ"
-            className={`h-10 min-w-10 rounded-xl px-2 text-sm font-black ${speed === 2 ? "bg-amber-300 text-slate-900" : "bg-slate-900/75 text-white"}`}
+            className={`pd-btn h-10 min-w-10 px-1.5 text-sm sm:h-11 sm:min-w-11 sm:px-2 ${speed === 2 ? "pd-gold" : "pd-night pd-ink-sm"}`}
           >
             ×{speed}
           </button>
-          <button type="button" onClick={() => setPaused(!paused)} aria-label="Tạm dừng" className="grid h-10 w-10 place-items-center rounded-xl bg-slate-900/75 text-white">
+          <button type="button" onClick={() => setPaused(!paused)} aria-label="Tạm dừng" className="pd-btn pd-night pd-ink-sm grid h-10 w-10 place-items-center sm:h-11 sm:w-11">
             {paused ? "▶" : "❚❚"}
           </button>
         </div>
@@ -403,14 +401,14 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       {/* Lời mời trả lời giữa hai đợt */}
       {invite && !asking && !result && (
         <div className="absolute inset-x-0 top-16 flex justify-center px-2">
-          <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-slate-900/85 px-4 py-2 text-sm text-white shadow-lg">
-            <span>
+          <div className="pd-panel pd-in flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 text-sm">
+            <span className="pd-ink-sm font-bold">
               Qua đợt {invite.wave}! +{invite.bonus} vàng. Lấy thêm Pha Lê trước đợt sau?
             </span>
-            <button type="button" onClick={openQuestion} disabled={cooling} className="rounded-lg bg-amber-300 px-3 py-1 font-bold text-slate-900 disabled:opacity-50">
+            <button type="button" onClick={openQuestion} disabled={cooling} className="pd-btn pd-gold rounded-xl px-3 py-1">
               Trả lời
             </button>
-            <button type="button" onClick={() => setInvite(null)} className="rounded-lg bg-slate-700 px-3 py-1">
+            <button type="button" onClick={() => setInvite(null)} className="pd-btn pd-stone pd-ink-sm rounded-xl px-3 py-1">
               Để sau
             </button>
           </div>
@@ -419,7 +417,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
       {toast && (
         <div key={toast.key} className="pointer-events-none absolute inset-x-0 top-28 flex justify-center px-3">
-          <div className="rounded-xl bg-rose-600/95 px-4 py-2 text-sm font-semibold text-white shadow-lg" role="status">
+          <div className="pd-in pd-ink-sm rounded-2xl border-[2.5px] border-[#1a1530] bg-gradient-to-b from-rose-500 to-rose-700 px-4 py-2 text-sm font-black text-white shadow-lg" role="status">
             {toast.text}
           </div>
         </div>
@@ -427,35 +425,32 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
       {/* Bảng xây / nâng cấp */}
       {selected != null && !over && !asking && (
-        <div className="absolute inset-x-0 bottom-[78px] flex justify-center px-2" data-testid="phao-dai-panel">
-          <div className="w-full max-w-xl rounded-2xl border border-amber-200/40 bg-slate-900/90 p-3 text-white shadow-xl">
+        <div className="absolute inset-x-0 bottom-[80px] flex justify-center px-2" data-testid="phao-dai-panel">
+          <div className="pd-panel pd-in relative w-full max-w-xl p-3 pt-4">
+            <button type="button" onClick={() => setSelected(null)} className="pd-btn pd-red pd-ink-sm absolute -right-2 -top-3 grid h-9 w-9 place-items-center rounded-full text-sm" aria-label="Đóng">
+              ✕
+            </button>
             {!sel ? (
               <>
-                <div className="mb-2 flex items-center justify-between text-sm">
-                  <span className="font-bold text-amber-100">Xây tháp</span>
-                  <button type="button" onClick={() => setSelected(null)} className="px-2 text-slate-400 hover:text-white" aria-label="Đóng">
-                    ✕
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="pd-ribbon pd-ink-sm absolute -top-3.5 left-4 px-3 py-0.5 text-sm font-black">Xây tháp</div>
+                <div className="mt-1 grid grid-cols-3 gap-2 sm:gap-3">
                   {KINDS.map((k) => {
                     const def = TOWERS[k];
                     const cost = def.levels[0].gold;
                     const can = hud.gold >= cost;
                     return (
-                      <button
-                        key={k}
-                        type="button"
-                        data-build={k}
-                        onClick={() => buildAt(selected, k)}
-                        className={`rounded-xl bg-gradient-to-b p-2 text-left ${KIND_COLOR[k]} ${can ? "hover:brightness-110" : "opacity-50"}`}
-                      >
-                        <div className="text-sm font-black leading-tight">{def.name}</div>
-                        <div className="mt-0.5 flex items-center gap-1 text-sm font-bold text-amber-200">
+                      <button key={k} type="button" data-build={k} data-dim={!can} onClick={() => buildAt(selected, k)} className={`pd-card flex flex-col bg-gradient-to-b text-left ${CARD_BG[k]}`}>
+                        <div className="grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.4),transparent_62%)] pt-1">
+                          <TowerArt kind={k} className="h-12 w-12 sm:h-16 sm:w-16" />
+                        </div>
+                        <div className="flex-1 px-2 pb-1.5">
+                          <div className="pd-ink-sm text-sm font-black leading-tight text-white">{def.name}</div>
+                          <div className="mt-1 hidden text-[11px] font-semibold leading-snug text-white/90 sm:block">{def.desc}</div>
+                          <div className="mt-1 text-[10px] font-black uppercase leading-tight text-white/85">{def.air ? "Bắn cả quái bay" : "Không bắn quái bay"}</div>
+                        </div>
+                        <div className="pd-ink-sm flex items-center justify-center gap-1 border-t-[2.5px] border-[#1a1530] bg-[#1a1530]/40 py-1 text-sm font-black text-amber-200">
                           <CoinIcon className="h-4 w-4" /> {cost}
                         </div>
-                        <div className="mt-1 hidden text-[11px] leading-snug text-slate-100/90 sm:block">{def.desc}</div>
-                        <div className="mt-1 text-[10px] font-semibold uppercase text-white/80">{def.air ? "Bắn cả quái bay" : "Không bắn quái bay"}</div>
                       </button>
                     );
                   })}
@@ -463,28 +458,39 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               </>
             ) : (
               <>
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <div className="font-black text-amber-100">
-                      {TOWERS[sel.kind].name} · cấp {sel.level + 1}
+                <div className="flex items-center gap-3 pr-6">
+                  <div className={`pd-card grid h-16 w-16 shrink-0 place-items-center bg-gradient-to-b ${CARD_BG[sel.kind]}`}>
+                    <TowerArt kind={sel.kind} className="h-14 w-14" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="pd-ink-sm flex flex-wrap items-center gap-x-2 font-black">
+                      <span className="text-lg">{TOWERS[sel.kind].name}</span>
+                      <span className="text-sm text-amber-200">cấp {sel.level + 1}</span>
                     </div>
-                    <div className="text-xs text-slate-300">
-                      Sát thương {TOWERS[sel.kind].levels[sel.level].damage} · {TOWERS[sel.kind].levels[sel.level].rate} phát/giây · tầm {TOWERS[sel.kind].levels[sel.level].range}
-                      {sel.kind === "tesla" && ` · giật ${TOWERS.tesla.levels[sel.level].chain} quái`}
-                      {sel.kind === "frost" && ` · chậm ${Math.round((TOWERS.frost.levels[sel.level].slow ?? 0) * 100)}%`}
+                    <div className="mt-0.5 flex gap-0.5" aria-hidden>
+                      {TOWERS[sel.kind].levels.map((_, i) => (
+                        <span key={i} className={`pd-ink-sm text-base leading-none ${i <= sel.level ? "text-amber-300" : "text-slate-600"}`}>
+                          ★
+                        </span>
+                      ))}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-bold">
+                      <Chip>Sát thương {TOWERS[sel.kind].levels[sel.level].damage}</Chip>
+                      <Chip>{TOWERS[sel.kind].levels[sel.level].rate} phát/giây</Chip>
+                      <Chip>tầm {TOWERS[sel.kind].levels[sel.level].range}</Chip>
+                      {sel.kind === "tesla" && <Chip>giật {TOWERS.tesla.levels[sel.level].chain} quái</Chip>}
+                      {sel.kind === "frost" && <Chip>chậm {Math.round((TOWERS.frost.levels[sel.level].slow ?? 0) * 100)}%</Chip>}
                     </div>
                   </div>
-                  <button type="button" onClick={() => setSelected(null)} className="px-2 text-slate-400 hover:text-white" aria-label="Đóng">
-                    ✕
-                  </button>
                 </div>
                 <div className="mt-3 flex gap-2">
                   {up ? (
                     <button
                       type="button"
                       data-action="upgrade"
+                      data-dim={!(hud.gold >= up.gold && hud.crystals >= up.crystals)}
                       onClick={() => act(upgrade(ctrl.game, sel.id), () => sound.play("build"))}
-                      className={`flex flex-1 flex-wrap items-center justify-center gap-x-2 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-3 py-2 font-black text-slate-900 ${hud.gold >= up.gold && hud.crystals >= up.crystals ? "hover:brightness-110" : "opacity-60"}`}
+                      className="pd-btn pd-gold flex flex-1 flex-wrap items-center justify-center gap-x-2 px-3 py-2"
                     >
                       Nâng cấp {sel.level + 2}
                       <span className="flex items-center gap-1 text-sm">
@@ -492,13 +498,13 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                       </span>
                     </button>
                   ) : (
-                    <div className="flex-1 rounded-xl bg-slate-800 py-2 text-center text-sm font-bold text-amber-200">Cấp tối đa</div>
+                    <div className="pd-pill pd-ink-sm flex-1 py-2 text-center text-sm font-black text-amber-200">Cấp tối đa</div>
                   )}
-                  <button type="button" data-action="sell" onClick={() => act(sell(ctrl.game, sel.id), () => setSelected(null))} className="rounded-xl bg-slate-700 px-3 py-2 text-sm font-semibold hover:bg-slate-600">
+                  <button type="button" data-action="sell" onClick={() => act(sell(ctrl.game, sel.id), () => setSelected(null))} className="pd-btn pd-red pd-ink-sm px-3 py-2 text-sm">
                     Bán +{sellValue(sel)}
                   </button>
                 </div>
-                {up && hud.crystals < up.crystals && <p className="mt-2 text-xs text-sky-200">Cần Pha Lê: bấm “Trả lời lấy Pha Lê” ở dưới.</p>}
+                {up && hud.crystals < up.crystals && <p className="pd-ink-sm mt-2 text-xs font-bold text-sky-200">Cần Pha Lê: bấm “Trả lời lấy Pha Lê” ở dưới.</p>}
               </>
             )}
           </div>
@@ -506,18 +512,18 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       )}
 
       {/* Thanh dưới */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-center gap-2 p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-end justify-center gap-2 p-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:p-3">
         <div className="pointer-events-auto">
           {canStart ? (
-            <button type="button" onClick={startNext} className="h-14 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-700 px-4 text-base font-black text-white shadow-lg hover:brightness-110 sm:px-5 sm:text-lg">
+            <button type="button" onClick={startNext} className="pd-btn pd-red pd-ink h-14 px-4 text-base sm:px-6 sm:text-lg">
               <span className="hidden sm:inline">Bắt đầu đợt {hud.wave + 1}</span>
               <span className="sm:hidden">Đợt {hud.wave + 1} ▶</span>
             </button>
           ) : (
             hud.phase === "wave" && (
-              <div className="flex h-14 flex-col justify-center rounded-2xl bg-slate-900/80 px-4 text-white">
-                <div className="text-xs text-slate-300">Đợt {hud.wave}</div>
-                <div className="text-sm font-black">Còn {hud.left} quái</div>
+              <div className="pd-pill flex h-14 flex-col justify-center rounded-2xl px-4">
+                <div className="pd-ink-sm text-xs font-bold text-sky-200">Đợt {hud.wave}</div>
+                <div className="pd-ink-sm text-sm font-black">Còn {hud.left} quái</div>
               </div>
             )
           )}
@@ -527,9 +533,9 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           onClick={openQuestion}
           disabled={over}
           data-testid="phao-dai-ask"
-          className={`pointer-events-auto flex h-14 items-center gap-2 rounded-2xl px-4 text-base font-black shadow-lg sm:px-6 sm:text-lg ${cooling ? "bg-slate-600 text-slate-200" : "bg-gradient-to-b from-cyan-300 to-indigo-500 text-white shadow-cyan-900/40 hover:brightness-110"}`}
+          className={`pd-btn pd-ink pointer-events-auto flex h-14 items-center gap-2 px-4 text-base sm:px-6 sm:text-lg ${cooling ? "pd-stone" : "pd-blue"}`}
         >
-          <CrystalIcon className="h-6 w-6" />
+          <CrystalIcon className="h-7 w-7" />
           {cooling ? (
             `Chờ ${Math.ceil((cooldownUntil - now) / 1000)}s`
           ) : (
@@ -543,59 +549,62 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
       {/* Cột kỹ năng (phải, trên thanh dưới) */}
       {selected == null && !over && (
-        <div className="pointer-events-none absolute bottom-[84px] right-2 flex flex-col gap-2 sm:right-3" data-testid="phao-dai-skills">
+        <div className="pointer-events-none absolute bottom-[86px] right-2 flex flex-col gap-3.5 sm:right-3" data-testid="phao-dai-skills">
           <SkillButton
             label={SKILLS.meteor.name}
             short="Thiên thạch"
             cost={SKILLS.meteor.cost}
             wait={hud.skillWait.meteor}
+            cooldown={SKILLS.meteor.cooldown}
             ready={hud.phase === "wave" && hud.crystals >= SKILLS.meteor.cost && hud.skillWait.meteor === 0}
             active={targeting}
             onClick={() => triggerSkill("meteor")}
-            className="from-orange-400 to-rose-700"
+            className="pd-red"
             testId="phao-dai-skill-meteor"
             hotkey="W"
           >
-            <MeteorIcon className="h-7 w-7" />
+            <MeteorIcon className="h-8 w-8" />
           </SkillButton>
           <SkillButton
             label={SKILLS.freeze.name}
             short="Đóng băng"
             cost={SKILLS.freeze.cost}
             wait={hud.skillWait.freeze}
+            cooldown={SKILLS.freeze.cooldown}
             ready={hud.phase === "wave" && hud.crystals >= SKILLS.freeze.cost && hud.skillWait.freeze === 0}
             onClick={() => triggerSkill("freeze")}
-            className="from-sky-400 to-indigo-700"
+            className="pd-ice"
             testId="phao-dai-skill-freeze"
             hotkey="E"
           >
-            <SnowIcon className="h-7 w-7" />
+            <SnowIcon className="h-8 w-8" />
           </SkillButton>
           <SkillButton
             label={`Khiên Pha Lê: +${ECONOMY.shieldLives} mạng, mỗi đợt một lần`}
             short="Khiên"
             cost={ECONOMY.shieldCost}
             wait={0}
+            cooldown={1}
             ready={shieldOk}
             onClick={() => act(raiseShield(ctrl.game))}
-            className="from-slate-500 to-slate-800"
+            className="pd-violet"
             testId="phao-dai-shield"
           >
-            <ShieldIcon className="h-7 w-7" />
+            <ShieldIcon className="h-8 w-8" />
           </SkillButton>
         </div>
       )}
 
       {paused && !result && !asking && (
         <div className="absolute inset-0 z-20 grid place-items-center bg-slate-950/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-slate-900 p-5 text-center text-white">
-            <div className="text-2xl font-black text-amber-200">Tạm dừng</div>
-            <p className="mt-1 text-sm text-slate-300">
+          <div className="pd-panel pd-in relative w-full max-w-sm p-5 pt-7 text-center">
+            <div className="pd-ribbon pd-ink absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap px-6 py-1 text-2xl font-black">Tạm dừng</div>
+            <p className="pd-ink-sm text-sm font-semibold text-sky-100">
               {map.name} · Chủ đề: {topicNames.length ? topicNames.join(", ") : "tất cả"}
             </p>
-            <div className="mt-4 rounded-xl bg-slate-800/80 p-3 text-left text-sm">
-              <div className="font-semibold text-slate-200">Đồ hoạ</div>
-              <div className="mt-2 grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="Chất lượng đồ hoạ">
+            <div className="mt-4 rounded-2xl border-[2.5px] border-[#1a1530] bg-[#1a1530]/35 p-3 text-left text-sm">
+              <div className="pd-ink-sm font-black text-slate-100">Đồ hoạ</div>
+              <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Chất lượng đồ hoạ">
                 {(["auto", "high", "low"] as Quality[]).map((q) => (
                   <button
                     key={q}
@@ -604,22 +613,22 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                     aria-checked={settings.quality === q}
                     data-quality={q}
                     onClick={() => changeSettings({ quality: q })}
-                    className={`rounded-lg py-1.5 font-bold ${settings.quality === q ? "bg-amber-300 text-slate-900" : "bg-slate-700 text-slate-200"}`}
+                    className={`pd-btn rounded-xl py-1.5 ${settings.quality === q ? "pd-gold" : "pd-night pd-ink-sm"}`}
                   >
                     {QUALITY_NAME[q]}
                   </button>
                 ))}
               </div>
-              {settings.quality === "auto" && <p className="mt-1.5 text-xs text-slate-400">Đang dùng: {high ? "Cao" : "Thấp (máy hơi chậm)"}</p>}
-              <button type="button" onClick={() => changeSettings({ muted: !settings.muted })} className="mt-3 flex w-full items-center justify-between rounded-lg bg-slate-700 px-3 py-1.5 font-semibold">
+              {settings.quality === "auto" && <p className="mt-2 text-xs text-slate-300">Đang dùng: {high ? "Cao" : "Thấp (máy hơi chậm)"}</p>}
+              <button type="button" onClick={() => changeSettings({ muted: !settings.muted })} className="pd-btn pd-night pd-ink-sm mt-3 flex w-full items-center justify-between rounded-xl px-3 py-1.5">
                 Âm thanh <span className="flex items-center gap-1.5">{settings.muted ? "Tắt" : "Bật"} <SoundIcon muted={settings.muted} className="h-4 w-4" /></span>
               </button>
             </div>
-            <div className="mt-3 grid gap-2">
-              <button type="button" onClick={() => setPaused(false)} className="rounded-xl bg-amber-300 py-2.5 font-black text-slate-900">
+            <div className="mt-4 grid gap-2.5">
+              <button type="button" onClick={() => setPaused(false)} className="pd-btn pd-green pd-ink py-2.5 text-lg">
                 Tiếp tục
               </button>
-              <button type="button" onClick={onRestart} className="rounded-xl bg-slate-700 py-2.5 font-semibold">
+              <button type="button" onClick={onRestart} className="pd-btn pd-gold py-2.5">
                 Chơi lại từ đầu
               </button>
               <button
@@ -628,11 +637,11 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                   setPaused(false);
                   setTutorial(true);
                 }}
-                className="rounded-xl bg-slate-800 py-2.5 font-semibold"
+                className="pd-btn pd-night pd-ink-sm py-2.5"
               >
                 Xem hướng dẫn
               </button>
-              <button type="button" onClick={onExit} className="rounded-xl bg-slate-800 py-2.5 font-semibold">
+              <button type="button" onClick={onExit} className="pd-btn pd-night pd-ink-sm py-2.5">
                 Đổi bản đồ / chủ đề / độ khó
               </button>
             </div>
@@ -644,23 +653,26 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
       {result && (
         <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950/70 p-4" data-testid="phao-dai-result">
-          <div className="w-full max-w-md rounded-2xl border-2 border-amber-300/70 bg-gradient-to-b from-[#24365f] to-[#18233f] p-6 text-center text-white shadow-2xl">
-            <div className={`text-3xl font-black ${result.won ? "text-amber-200" : "text-rose-300"}`}>{result.won ? "Pháo đài đứng vững!" : "Pha Lê đã vỡ…"}</div>
-            <p className="mt-1 text-sm text-slate-300">
+          <div className="pd-panel pd-in relative w-full max-w-md p-6 pt-8 text-center">
+            <div className={`pd-ink absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-2xl border-[2.5px] border-[#1a1530] px-6 py-1.5 text-2xl font-black sm:text-3xl ${result.won ? "bg-gradient-to-b from-amber-300 to-amber-500" : "bg-gradient-to-b from-rose-400 to-rose-600"}`}>
+              {result.won ? "Pháo đài đứng vững!" : "Pha Lê đã vỡ…"}
+            </div>
+            <Stars n={result.won ? (hud.lives >= hud.maxLives * 0.8 ? 3 : hud.lives >= hud.maxLives * 0.4 ? 2 : 1) : 0} />
+            <p className="pd-ink-sm mt-2 text-sm font-semibold text-sky-100">
               {map.name} · {diff.name} · {result.won ? `thắng cả ${WAVES.length} đợt, còn ${hud.lives} mạng` : `thua ở đợt ${hud.wave}/${WAVES.length}`}
             </p>
-            {result.newBest && <div className="mx-auto mt-2 w-fit rounded-full bg-amber-300 px-3 py-0.5 text-xs font-black text-slate-900">Kỷ lục mới!</div>}
+            {result.newBest && <div className="pd-ribbon mx-auto mt-2 w-fit rounded-full px-3 py-0.5 text-xs font-black text-[#3d2604]">Kỷ lục mới!</div>}
             <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
               <Stat label="Quái hạ" value={ctrl.game.stats.kills} />
               <Stat label="Câu đúng" value={`${ctrl.game.stats.correct}/${ctrl.game.stats.correct + ctrl.game.stats.wrong}`} />
               <Stat label="Pha Lê nhận" value={ctrl.game.stats.crystalsEarned} />
             </div>
-            {!result.won && ctrl.game.stats.correct < 3 && <p className="mt-3 text-sm text-sky-200">Mẹo: trả lời câu hỏi để có Pha Lê nâng tháp lên cấp 2, 3 — tháp mạnh gấp đôi, gấp ba.</p>}
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <button type="button" onClick={onExit} className="rounded-xl bg-slate-700 py-2.5 font-semibold">
+            {!result.won && ctrl.game.stats.correct < 3 && <p className="mt-3 text-sm font-semibold text-sky-200">Mẹo: trả lời câu hỏi để có Pha Lê nâng tháp lên cấp 2, 3 — tháp mạnh gấp đôi, gấp ba.</p>}
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={onExit} className="pd-btn pd-night pd-ink-sm py-2.5">
                 Đổi bản đồ
               </button>
-              <button type="button" onClick={onRestart} className="rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 py-2.5 font-black text-slate-900">
+              <button type="button" onClick={onRestart} className="pd-btn pd-green pd-ink py-2.5 text-lg">
                 Chơi lại
               </button>
             </div>
@@ -675,18 +687,22 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           }}
         />
       )}
-      <style>{`@keyframes pd-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}`}</style>
+      <PdStyles />
     </div>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl bg-slate-900/60 p-2">
-      <div className="text-lg font-black text-white">{value}</div>
-      <div className="text-xs text-slate-400">{label}</div>
+    <div className="rounded-2xl border-[2.5px] border-[#1a1530] bg-[#1a1530]/35 p-2">
+      <div className="pd-ink-sm text-xl font-black text-white">{value}</div>
+      <div className="text-xs font-semibold text-sky-200">{label}</div>
     </div>
   );
+}
+
+function Chip({ children }: { children: ReactNode }) {
+  return <span className="rounded-full border-2 border-[#1a1530] bg-[#1a1530]/40 px-2 py-0.5 text-sky-100">{children}</span>;
 }
 
 function SkillButton(p: {
@@ -694,6 +710,8 @@ function SkillButton(p: {
   short: string;
   cost: number;
   wait: number;
+  /** Thời gian hồi chiêu đầy (giây) để vẽ vòng hồi */
+  cooldown: number;
   ready: boolean;
   active?: boolean;
   onClick: () => void;
@@ -702,6 +720,7 @@ function SkillButton(p: {
   hotkey?: string;
   children: ReactNode;
 }) {
+  const frac = p.wait > 0 ? Math.min(1, p.wait / p.cooldown) : 0;
   return (
     <button
       type="button"
@@ -711,14 +730,22 @@ function SkillButton(p: {
       aria-pressed={p.active}
       data-testid={p.testId}
       data-ready={p.ready}
-      className={`pointer-events-auto relative flex h-[58px] w-[58px] flex-col items-center justify-center rounded-2xl bg-gradient-to-b text-white shadow-lg transition ${p.className} ${p.ready ? "hover:brightness-110" : "opacity-55 saturate-50"} ${p.active ? "ring-4 ring-amber-300" : ""}`}
+      data-dim={!p.ready}
+      className={`pd-btn pointer-events-auto relative grid h-[60px] w-[60px] place-items-center rounded-[18px] ${p.className} ${p.active ? "ring-4 ring-amber-300" : ""}`}
     >
       {p.children}
-      <span className="mt-0.5 flex items-center gap-0.5 text-[10px] font-black leading-none">
+      {frac > 0 && (
+        <span
+          className="pd-ink absolute inset-0 grid place-items-center rounded-[15px] text-lg font-black text-white"
+          style={{ background: `conic-gradient(rgba(10,8,30,.7) ${frac * 360}deg, rgba(10,8,30,.2) 0)` }}
+        >
+          {p.wait}
+        </span>
+      )}
+      <span className="pd-pill pd-ink-sm absolute -bottom-2.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 px-1.5 text-[11px] font-black leading-4">
         <CrystalIcon className="h-3 w-3" />
         {p.cost}
       </span>
-      {p.wait > 0 && <span className="absolute inset-0 grid place-items-center rounded-2xl bg-slate-950/65 text-lg font-black">{p.wait}</span>}
       <span className="sr-only">{p.short}</span>
     </button>
   );

@@ -113,7 +113,7 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
   const last = i === TUTORIAL_STEPS.length - 1;
   return (
     <div className="absolute inset-0 z-50 grid place-items-center bg-slate-950/65 p-4" data-testid="phao-dai-tutorial" role="dialog" aria-modal aria-label="Hướng dẫn chơi">
-      <div className="w-full max-w-md rounded-2xl border-2 border-amber-300/60 bg-gradient-to-b from-[#24365f] to-[#18233f] p-5 text-white shadow-2xl">
+      <div className="pd-panel pd-in w-full max-w-md p-5">
         <div className="flex items-center justify-between text-xs font-semibold text-sky-200">
           <span>
             Hướng dẫn {i + 1}/{TUTORIAL_STEPS.length}
@@ -123,24 +123,24 @@ export function Tutorial({ onDone }: { onDone: () => void }) {
           </button>
         </div>
         <div className="mt-3 grid min-h-24 place-items-center">{step.art}</div>
-        <h2 className="mt-3 text-xl font-black text-amber-200">{step.title}</h2>
+        <h2 className="pd-ink mt-3 text-xl font-black text-amber-200">{step.title}</h2>
         <p className="mt-1 text-sm leading-relaxed text-slate-200">{step.body}</p>
         <div className="mt-4 flex items-center justify-between">
           <div className="flex gap-1.5">
             {TUTORIAL_STEPS.map((_, k) => (
-              <span key={k} className={`h-2 w-2 rounded-full ${k === i ? "bg-amber-300" : "bg-slate-600"}`} />
+              <span key={k} className={`h-2.5 w-2.5 rounded-full border-2 border-[#1a1530] ${k === i ? "bg-amber-300" : "bg-slate-600"}`} />
             ))}
           </div>
           <div className="flex gap-2">
             {i > 0 && (
-              <button type="button" onClick={() => setI(i - 1)} className="rounded-xl bg-slate-700 px-4 py-2 text-sm font-semibold">
+              <button type="button" onClick={() => setI(i - 1)} className="pd-btn pd-night pd-ink-sm rounded-xl px-4 py-2 text-sm">
                 Lùi
               </button>
             )}
             <button
               type="button"
               onClick={() => (last ? onDone() : setI(i + 1))}
-              className="rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-5 py-2 text-sm font-black text-slate-900"
+              className="pd-btn pd-green pd-ink-sm rounded-xl px-5 py-2 text-sm"
               data-testid="phao-dai-tutorial-next"
             >
               {last ? "Vào chơi!" : "Tiếp"}

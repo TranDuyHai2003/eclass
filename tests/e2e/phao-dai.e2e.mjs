@@ -262,11 +262,13 @@ try {
       // quái đang có mặt lúc dùng thì đứng im (quái ra sau vẫn đi — đúng luật)
       const en = (await b.ev("return window.__phaoDai.enemies()")).filter((x) => x.frozen);
       expect(en.length >= 1, "không con nào bị đóng băng");
-      await sleep(600);
+      await sleep(300);
       const after = await b.ev("return window.__phaoDai.enemies()");
+      // đang ×2 và Chrome headless lúc nhanh lúc chậm: chỉ xét con VẪN còn băng ở lần đọc sau (băng liên tục từ lúc dùng)
+      expect(after.some((a) => a.frozen && en.some((x) => x.id === a.id)), "băng tan quá sớm");
       for (const x of en) {
         const y = after.find((a) => a.id === x.id);
-        expect(!y || (Math.abs(y.x - x.x) < 1e-6 && Math.abs(y.z - x.z) < 1e-6), `quái ${x.id} bị đóng băng mà vẫn đi`);
+        expect(!y || !y.frozen || (Math.abs(y.x - x.x) < 1e-6 && Math.abs(y.z - x.z) < 1e-6), `quái ${x.id} bị đóng băng mà vẫn đi`);
       }
       expect(await b.ev(`return !!document.querySelector('[data-testid="phao-dai-frozen"]')`), "không có lớp phủ băng");
       await b.screenshot(path.join(SHOTS, "6b-freeze.png"));

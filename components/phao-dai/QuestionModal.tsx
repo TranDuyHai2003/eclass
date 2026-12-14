@@ -128,14 +128,14 @@ export function QuestionModal({
 
   return (
     <div className="absolute inset-0 z-30 flex items-end justify-center bg-slate-950/60 p-2 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Câu hỏi Pha Lê">
-      <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-2xl border-2 border-amber-300/70 bg-gradient-to-b from-[#24365f] to-[#18233f] p-4 text-slate-100 shadow-2xl sm:p-6" data-testid="phao-dai-question">
+      <div className="pd-panel pd-in max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-4 text-slate-100 sm:p-6" data-testid="phao-dai-question">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-sky-200">
-            <CrystalIcon className="h-5 w-5" />
+          <div className="pd-ink-sm flex items-center gap-2 text-sm font-black text-sky-100">
+            <CrystalIcon className="h-6 w-6" />
             {st.s === "ask" || st.s === "result" ? st.q.topicName : "Câu hỏi Pha Lê"}
           </div>
           {st.s === "ask" && (
-            <div className={`rounded-full px-3 py-1 text-sm font-black tabular-nums ${left <= 5 ? "bg-rose-500 text-white" : "bg-slate-800 text-amber-200"}`} aria-label="Thời gian còn lại">
+            <div className={`pd-pill pd-ink-sm px-3 py-1 text-sm font-black tabular-nums ${left <= 5 ? "!bg-rose-500 text-white" : "text-amber-200"}`} aria-label="Thời gian còn lại">
               {left}s
             </div>
           )}
@@ -147,10 +147,10 @@ export function QuestionModal({
           <div className="py-8 text-center">
             <p className="text-rose-200">{st.message}</p>
             <div className="mt-4 flex justify-center gap-3">
-              <button type="button" onClick={() => void load()} className="rounded-xl bg-amber-300 px-4 py-2 font-bold text-slate-900">
+              <button type="button" onClick={() => void load()} className="pd-btn pd-gold rounded-xl px-4 py-2">
                 Thử lại
               </button>
-              <button type="button" onClick={onClose} className="rounded-xl bg-slate-700 px-4 py-2 font-semibold">
+              <button type="button" onClick={onClose} className="pd-btn pd-night pd-ink-sm rounded-xl px-4 py-2">
                 Về trận
               </button>
             </div>
@@ -169,11 +169,11 @@ export function QuestionModal({
             </div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               {st.q.options.map((o, i) => {
-                let cls = "border-slate-500 bg-slate-800/70 hover:border-amber-200 hover:bg-slate-700/70";
+                let cls = "bg-[#2b3f6e] hover:bg-[#35508a] active:translate-y-[2px] active:shadow-[0_1px_0_#1a1530]";
                 if (st.s === "result") {
-                  if (i === st.r.correctIndex) cls = "border-emerald-400 bg-emerald-500/25";
-                  else if (i === st.r.chosen) cls = "border-rose-400 bg-rose-500/25";
-                  else cls = "border-slate-700 bg-slate-800/40 opacity-70";
+                  if (i === st.r.correctIndex) cls = "bg-emerald-600/80 ring-2 ring-emerald-300";
+                  else if (i === st.r.chosen) cls = "bg-rose-600/75 ring-2 ring-rose-300";
+                  else cls = "bg-[#22325a] opacity-60";
                 }
                 return (
                   <button
@@ -182,9 +182,9 @@ export function QuestionModal({
                     data-option={i}
                     disabled={st.s !== "ask" || st.sending}
                     onClick={() => void submit(i)}
-                    className={`flex min-h-12 items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-base transition ${cls}`}
+                    className={`flex min-h-12 items-center gap-3 rounded-2xl border-[2.5px] border-[#1a1530] px-3 py-2 text-left text-base shadow-[inset_0_2px_0_rgba(255,255,255,.12),0_3px_0_#1a1530] transition ${cls}`}
                   >
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-900/70 text-sm font-black text-amber-200">{LETTERS[i]}</span>
+                    <span className="pd-ink-sm grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-[#1a1530] bg-gradient-to-b from-amber-300 to-amber-500 text-sm font-black text-white">{LETTERS[i]}</span>
                     <MathText text={o} />
                   </button>
                 );
@@ -201,8 +201,8 @@ export function QuestionModal({
 
             {st.s === "result" && (
               <div className="mt-4">
-                <div className={`rounded-xl p-3 ${st.r.correct ? "bg-emerald-500/15 text-emerald-100" : "bg-rose-500/15 text-rose-100"}`} data-testid="phao-dai-verdict">
-                  <div className="flex items-center gap-2 text-lg font-black">
+                <div className={`rounded-2xl border-[2.5px] border-[#1a1530] p-3 ${st.r.correct ? "bg-emerald-600/35 text-emerald-50" : "bg-rose-600/30 text-rose-50"}`} data-testid="phao-dai-verdict">
+                  <div className="pd-ink-sm flex items-center gap-2 text-lg font-black">
                     {st.r.correct ? (
                       <>
                         Chính xác! +{st.r.gain} <CrystalIcon className="h-5 w-5" /> Pha Lê{st.r.gain > 1 ? " (thưởng đúng liền 3 câu)" : ""}
@@ -218,14 +218,14 @@ export function QuestionModal({
                   </div>
                 </div>
                 <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  <button type="button" onClick={onClose} className="rounded-xl bg-slate-700 px-4 py-2.5 font-semibold hover:bg-slate-600">
+                  <button type="button" onClick={onClose} className="pd-btn pd-night pd-ink-sm rounded-xl px-4 py-2.5">
                     Về trận
                   </button>
                   <button
                     type="button"
                     disabled={wait > 0}
                     onClick={() => void load()}
-                    className="rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-5 py-2.5 font-black text-slate-900 disabled:from-slate-500 disabled:to-slate-600 disabled:text-slate-300"
+                    className="pd-btn pd-gold rounded-xl px-5 py-2.5"
                   >
                     {wait > 0 ? `Câu tiếp (chờ ${wait}s)` : "Câu tiếp"}
                   </button>
