@@ -1,6 +1,8 @@
 /**
- * Bản đồ "Thung Lũng Pha Lê" (GĐ 1): đường đá uốn khúc từ cổng quái (trái trên) tới Pha Lê (phải),
- * 8 bệ xây tháp. Toạ độ thế giới (x, z), 1 đơn vị = 1 ô; trục y hướng lên (dùng ở phần vẽ).
+ * Bản đồ: đường đá từ cổng quái (mép trái) tới Pha Lê (phải) + các bệ xây tháp.
+ * Toạ độ thế giới (x, z), 1 đơn vị = 1 ô; trục y hướng lên (dùng ở phần vẽ).
+ * GĐ 1: Thung Lũng Pha Lê. GĐ 2: thêm Đèo Sương Mù (đường dài), Cầu Dung Nham (đường ngắn, sông dung nham).
+ * Thứ tự bệ: bệ tốt nhất (giữa đường) trước — bot cân bằng xây theo thứ tự này.
  */
 
 export interface Vec2 {
@@ -18,6 +20,28 @@ export interface MapDef {
   pads: Vec2[];
   /** Vị trí Pha Lê (cuối đường) */
   core: Vec2;
+  /** Hệ số máu quái riêng bản đồ (cân bằng theo độ dài đường) */
+  hpMul: number;
+  /** Mô tả ngắn ở màn chọn */
+  blurb: string;
+  theme: MapTheme;
+}
+
+/** Bảng màu + trang trí của bản đồ (chỉ phần vẽ dùng) */
+export interface MapTheme {
+  grass: string;
+  grassDark: string;
+  path: string;
+  pathEdge: string;
+  cliff: string;
+  skyTop: string;
+  skyBottom: string;
+  mountains: string;
+  /** Sương mù (0 = không) */
+  mist: number;
+  trees: number;
+  /** Sông (dung nham / nước) chạy dọc trục z tại x, có cầu chỗ đường cắt qua */
+  river?: { x: number; width: number; color: string; glow: string };
 }
 
 export const VALLEY: MapDef = {
@@ -46,7 +70,111 @@ export const VALLEY: MapDef = {
     { x: 7.4, z: 4.4 },
   ],
   core: { x: 9.6, z: 2 },
+  hpMul: 1,
+  blurb: "Đường uốn khúc giữa thung lũng xanh. Bản đồ đầu tiên.",
+  theme: {
+    grass: "#7cc46a",
+    grassDark: "#5ea552",
+    path: "#e2c88f",
+    pathEdge: "#c9a86a",
+    cliff: "#8a6a4a",
+    skyTop: "#7ec8f2",
+    skyBottom: "#e9f7ff",
+    mountains: "#8fb4d6",
+    mist: 0,
+    trees: 46,
+  },
 };
+
+export const MIST_PASS: MapDef = {
+  id: "mist",
+  name: "Đèo Sương Mù",
+  width: 24,
+  depth: 16,
+  path: [
+    { x: -11, z: -5 },
+    { x: -7, z: -5 },
+    { x: -7, z: 5 },
+    { x: -2, z: 5 },
+    { x: -2, z: -5 },
+    { x: 3, z: -5 },
+    { x: 3, z: 5 },
+    { x: 7, z: 5 },
+    { x: 7, z: 0 },
+    { x: 8.6, z: 0 },
+  ],
+  pads: [
+    { x: -4.5, z: 0.5 },
+    { x: 0.5, z: -0.5 },
+    { x: -4.5, z: -3.2 },
+    { x: 0.5, z: 3.2 },
+    { x: 5, z: 2 },
+    { x: -9, z: -2 },
+    { x: 5, z: -2.5 },
+    { x: -9.5, z: 2 },
+    { x: 8.5, z: 3.5 },
+  ],
+  core: { x: 9.6, z: 0 },
+  hpMul: 1.1,
+  blurb: "Đường đèo dài ngoằn ngoèo trong sương. Quái trâu hơn nhưng đi lâu hơn.",
+  theme: {
+    grass: "#86b98a",
+    grassDark: "#6a9d73",
+    path: "#cfc3ad",
+    pathEdge: "#a99c86",
+    cliff: "#6e6a73",
+    skyTop: "#9fb3c9",
+    skyBottom: "#e6edf3",
+    mountains: "#7d8ea3",
+    mist: 0.55,
+    trees: 40,
+  },
+};
+
+export const LAVA_BRIDGE: MapDef = {
+  id: "lava",
+  name: "Cầu Dung Nham",
+  width: 24,
+  depth: 16,
+  path: [
+    { x: -11, z: 2 },
+    { x: -4, z: 2 },
+    { x: -4, z: -4 },
+    { x: 2, z: -4 },
+    { x: 2, z: 3 },
+    { x: 8.6, z: 3 },
+  ],
+  pads: [
+    { x: -1.8, z: -1.8 },
+    { x: 4.4, z: 0.6 },
+    { x: -6.5, z: -0.4 },
+    { x: -0.6, z: -6.4 },
+    { x: 4.4, z: 5.4 },
+    { x: -8, z: 4.4 },
+    { x: 8.6, z: 0.6 },
+    { x: -9.5, z: -0.4 },
+    { x: 8.6, z: 5.6 },
+  ],
+  core: { x: 9.6, z: 3 },
+  hpMul: 0.8,
+  blurb: "Đường ngắn qua sông dung nham — quái tới Pha Lê rất nhanh. Khó nhất.",
+  theme: {
+    grass: "#8a8f5a",
+    grassDark: "#6f7446",
+    path: "#b9a58a",
+    pathEdge: "#8c7a63",
+    cliff: "#4a3a34",
+    skyTop: "#f2a46b",
+    skyBottom: "#fde2c4",
+    mountains: "#8a5a4a",
+    mist: 0,
+    trees: 26,
+    river: { x: 6.3, width: 1.4, color: "#ff6a1a", glow: "#ffb347" },
+  },
+};
+
+export const MAPS: MapDef[] = [VALLEY, MIST_PASS, LAVA_BRIDGE];
+export const mapById = (id: string) => MAPS.find((m) => m.id === id) ?? VALLEY;
 
 /** Bảng độ dài tích luỹ để tra vị trí theo quãng đường đã đi */
 export interface PathTable {

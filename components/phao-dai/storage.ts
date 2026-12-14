@@ -1,11 +1,13 @@
 "use client";
 import type { Difficulty } from "@/lib/phao-dai/config";
 
-/** Lưu lựa chọn + kỷ lục trên máy (GĐ 1 chưa lưu máy chủ) */
+/** Lưu lựa chọn + kỷ lục + cài đặt trên máy (chưa lưu máy chủ) */
 
 export interface Setup {
   topics: string[];
   difficulty: Difficulty;
+  /** Mã bản đồ (lib/phao-dai/map.ts) */
+  map: string;
 }
 
 export interface Best {
@@ -15,8 +17,20 @@ export interface Best {
   lives: number;
 }
 
+export type Quality = "auto" | "high" | "low";
+
+export interface Settings {
+  muted: boolean;
+  quality: Quality;
+  /** Đã xem (hoặc bỏ qua) hướng dẫn lần đầu */
+  tutorialDone: boolean;
+}
+
 const SETUP_KEY = "phao-dai:setup";
-const BEST_KEY = "phao-dai:best";
+/** GĐ 1: kỷ lục theo độ khó (chỉ có Thung Lũng) — đọc làm kỷ lục của Thung Lũng */
+const BEST_KEY_V1 = "phao-dai:best";
+const BEST_KEY = "phao-dai:best2";
+const SETTINGS_KEY = "phao-dai:settings";
 
 function read<T>(key: string): T | null {
   try {
@@ -35,9 +49,26 @@ function write(key: string, v: unknown) {
   }
 }
 
-export const loadSetup = () => read<Setup>(SETUP_KEY);
+export const loadSetup = () => read<Partial<Setup>>(SETUP_KEY);
 export const saveSetup = (s: Setup) => write(SETUP_KEY, s);
-export const loadBest = () => read<Partial<Record<Difficulty, Best>>>(BEST_KEY) ?? {};
+
+const DEFAULT_SETTINGS: Settings = { muted: false, quality: "auto", tutorialDone: false };
+export const loadSettings = (): Settings => ({ ...DEFAULT_SETTINGS, ...(read<Partial<Settings>>(SETTINGS_KEY) ?? {}) });
+export function saveSettings(patch: Partial<Settings>) {
+  const s = { ...loadSettings(), ...patch };
+  write(SETTINGS_KEY, s);
+  return s;
+}
+
+/** Khoá kỷ lục: `<bản đồ>:<độ khó>` */
+export const bestKey = (map: string, d: Difficulty) => `${map}:${d}`;
+
+export function loadBest(): Record<string, Best> {
+  const all = read<Record<string, Best>>(BEST_KEY);
+  if (all) return all;
+  const v1 = read<Partial<Record<Difficulty, Best>>>(BEST_KEY_V1) ?? {};
+  return Object.fromEntries(Object.entries(v1).map(([d, b]) => [bestKey("valley", d as Difficulty), b as Best]));
+}
 
 /** Kết quả tốt hơn: thắng > thua; cùng thì nhiều đợt hơn, rồi nhiều mạng hơn, rồi nhiều câu đúng hơn */
 export function better(a: Best, b: Best | undefined) {
@@ -49,10 +80,11 @@ export function better(a: Best, b: Best | undefined) {
 }
 
 /** Ghi kỷ lục nếu tốt hơn; trả về true khi là kỷ lục mới */
-export function recordBest(d: Difficulty, r: Best) {
+export function recordBest(map: string, d: Difficulty, r: Best) {
   const all = loadBest();
-  if (!better(r, all[d])) return false;
-  all[d] = r;
+  const k = bestKey(map, d);
+  if (!better(r, all[k])) return false;
+  all[k] = r;
   write(BEST_KEY, all);
   return true;
 }

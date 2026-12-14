@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
+import { MAPS } from "@/lib/phao-dai/map";
 import type { Topic } from "@/lib/phao-dai/questions";
 import { Menu } from "./Menu";
 import { loadSetup, saveSetup, type Setup } from "./storage";
@@ -11,7 +12,7 @@ const GameView = dynamic(() => import("./GameView").then((m) => m.GameView), {
   loading: () => <div className="grid h-dvh place-items-center bg-[#1b2a4a] text-lg font-bold text-amber-200">Đang dựng pháo đài…</div>,
 });
 
-/** Màn chọn chủ đề / độ khó ↔ trận đấu */
+/** Màn chọn bản đồ / chủ đề / độ khó ↔ trận đấu */
 export function PhaoDaiClient({ topics }: { topics: Topic[] }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -20,7 +21,11 @@ export function PhaoDaiClient({ topics }: { topics: Topic[] }) {
   useEffect(() => {
     const s = loadSetup();
     const valid = new Set(topics.map((t) => t.id));
-    setSetup({ topics: (s?.topics ?? []).filter((t) => valid.has(t)), difficulty: s?.difficulty ?? "normal" });
+    setSetup({
+      topics: (s?.topics ?? []).filter((t) => valid.has(t)),
+      difficulty: s?.difficulty ?? "normal",
+      map: MAPS.some((m) => m.id === s?.map) ? s!.map! : "valley",
+    });
   }, [topics]);
 
   if (!setup) return <div className="h-dvh bg-[#1b2a4a]" />;

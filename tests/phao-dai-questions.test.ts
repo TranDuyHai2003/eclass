@@ -4,7 +4,10 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import katex from "katex";
 import { TOPICS, frac, generateQuestion, poly, publicQuestion } from "@/lib/phao-dai/questions";
+import { bankQuestionErrors, loadBank, type BankFile, type BankQuestion } from "@/lib/phao-dai/bank";
+import mau from "@/lib/phao-dai/bank/mau.json";
 import { issueToken, readToken } from "@/lib/phao-dai/token";
 import { PhaoDaiError, checkAnswer, nextQuestion, rateLimit } from "@/lib/phao-dai/service";
 
@@ -107,14 +110,16 @@ const VERIFY: Record<string, (p: Record<string, unknown>, v: unknown) => boolean
   distance3: ({ A, B }, v) => near(Math.hypot(...(A as number[]).map((x, i) => (B as number[])[i] - x)), v as number),
 };
 
+const GEN_TOPICS = TOPICS.filter((t) => !t.bank);
+
 describe("Bộ sinh câu hỏi", () => {
-  test("đủ 17 chủ đề, đủ 3 lớp, mỗi chủ đề có bộ kiểm độc lập", () => {
-    assert.equal(TOPICS.length, 17);
-    assert.deepEqual([...new Set(TOPICS.map((t) => t.grade))].sort(), [10, 11, 12]);
-    for (const t of TOPICS) assert.ok(VERIFY[t.id], `thiếu bộ kiểm cho ${t.id}`);
+  test("đủ 17 chủ đề sinh bằng code, đủ 3 lớp, mỗi chủ đề có bộ kiểm độc lập", () => {
+    assert.equal(GEN_TOPICS.length, 17);
+    assert.deepEqual([...new Set(GEN_TOPICS.map((t) => t.grade))].sort(), [10, 11, 12]);
+    for (const t of GEN_TOPICS) assert.ok(VERIFY[t.id], `thiếu bộ kiểm cho ${t.id}`);
   });
 
-  for (const t of TOPICS) {
+  for (const t of GEN_TOPICS) {
     test(`${t.id}: 300 seed — 4 phương án khác nhau, một đáp án, đáp án đúng khi tính độc lập`, () => {
       for (const seed of SEEDS) {
         const q = generateQuestion(t.id, seed);
@@ -146,6 +151,101 @@ describe("Bộ sinh câu hỏi", () => {
     assert.equal(poly([1, -3, 0, 2]), "x^{3} - 3x^{2} + 2");
     assert.equal(poly([-1, 0, 1]), "-x^{2} + 1");
     assert.equal(poly([0, 0]), "0");
+  });
+});
+
+/** Mọi đoạn $…$ phải dựng được bằng KaTeX (lỗi cú pháp ⇒ học sinh thấy chữ đỏ) */
+function assertMath(text: string, where: string) {
+  assert.equal((text.match(/\$/g) ?? []).length % 2, 0, `${where}: lệch dấu $ trong ${text}`);
+  for (const m of text.matchAll(/\$([^$]+)\$/g)) {
+    assert.doesNotThrow(() => katex.renderToString(m[1], { throwOnError: true }), `${where}: KaTeX lỗi ở $${m[1]}$`);
+  }
+}
+
+describe("Ngân hàng câu viết sẵn (GĐ 2)", () => {
+  const bank = loadBank();
+  const file = mau as BankFile;
+
+  test("câu mẫu: 6 chủ đề × 6 câu, mọi câu hợp lệ, id không trùng", () => {
+    assert.equal(file.questions.length, 36);
+    for (const q of file.questions) assert.deepEqual(bankQuestionErrors(q), [], q.id);
+    assert.equal(new Set(file.questions.map((q) => q.id)).size, 36);
+    assert.equal(bank.length, 6);
+    for (const t of bank) assert.equal(t.questions.length, 6, t.id);
+  });
+
+  test("mọi công thức trong đề / phương án / lời giải dựng được bằng KaTeX", () => {
+    for (const q of file.questions) {
+      assertMath(q.stem, q.id);
+      q.options.forEach((o, i) => assertMath(o, `${q.id} phương án ${i}`));
+      assertMath(q.explain, `${q.id} lời giải`);
+    }
+  });
+
+  test("chủ đề ngân hàng nằm trong TOPICS, có số câu, mã bank-<nguồn>-<chủ đề>", () => {
+    const ids = TOPICS.filter((t) => t.bank).map((t) => t.id).sort();
+    assert.deepEqual(ids, bank.map((t) => t.id).sort());
+    assert.ok(ids.every((id) => /^bank-mau-[a-z0-9-]+$/.test(id)));
+    assert.equal(TOPICS.find((t) => t.id === "bank-mau-ham-so")?.bank?.count, 6);
+  });
+
+  test("sinh câu từ ngân hàng: đúng câu gốc, phương án được xáo, đáp án trỏ đúng phương án gốc", () => {
+    const byId = new Map(file.questions.map((q) => [q.id, q]));
+    const positions = new Set<number>();
+    for (const t of bank) {
+      for (let seed = 1; seed <= 80; seed++) {
+        const q = generateQuestion(t.id, seed);
+        const src = byId.get(q.value as string);
+        assert.ok(src, `${t.id}#${seed}`);
+        assert.equal(q.stem, src.stem);
+        assert.deepEqual([...q.options].sort(), [...src.options].sort());
+        assert.equal(q.options[q.correct], src.options[src.answer]);
+        assert.equal(q.explain, src.explain);
+        positions.add(q.correct);
+      }
+    }
+    assert.equal(positions.size, 4, "đáp án đúng phải rơi vào cả 4 vị trí A–D");
+  });
+
+  test("loadBank bỏ câu lỗi / trùng id, giữ câu tốt", () => {
+    const good = file.questions[0];
+    const bad: Partial<BankQuestion>[] = [
+      { ...good, id: "x1", options: ["1", "2", "3"] },
+      { ...good, id: "x2", options: ["1", "2", "2", "3"] },
+      { ...good, id: "x3", answer: 4 },
+      { ...good, id: "x4", grade: 9 as 10 },
+      { ...good, id: "x5", topic: "Hàm Số" },
+      { ...good, id: "x6", stem: " " },
+      { ...good },
+    ];
+    const err = console.error;
+    console.error = () => {};
+    try {
+      const out = loadBank([{ source: "t", name: "t", questions: [good, ...(bad as BankQuestion[])] }]);
+      assert.equal(out.length, 1);
+      assert.deepEqual(out[0].questions.map((q) => q.id), [good.id]);
+    } finally {
+      console.error = err;
+    }
+    assert.ok(bankQuestionErrors(bad[0]).includes("cần đúng 4 phương án"));
+    assert.ok(bankQuestionErrors(bad[1]).includes("có phương án trùng nhau"));
+  });
+
+  test("không hỏi lặp câu ngân hàng vừa hỏi (5 câu liền trong chủ đề 6 câu → 5 câu khác nhau)", () => {
+    for (let round = 0; round < 20; round++) {
+      const stems = new Set<string>();
+      for (let i = 0; i < 5; i++) stems.add(nextQuestion(`u-norepeat-${round}`, ["bank-mau-ham-so"], 10_000 + i).stem);
+      assert.equal(stems.size, 5);
+    }
+  });
+
+  test("vé + chấm hoạt động với chủ đề ngân hàng", () => {
+    const q = nextQuestion("u-bank", ["bank-mau-oxyz"], 1_000);
+    assert.equal(q.topic, "bank-mau-oxyz");
+    const t = readToken(q.token, "u-bank", 2_000);
+    assert.ok(t.ok);
+    const right = t.ok ? generateQuestion(t.topic, t.seed).correct : -1;
+    assert.equal(checkAnswer("u-bank", q.token, right, 2_000).correct, true);
   });
 });
 

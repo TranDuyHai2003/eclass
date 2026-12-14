@@ -19,14 +19,29 @@ export function rateLimit(userId: string, now = Date.now(), limit = 90) {
   if (hits.size > 5000) for (const [k, v] of hits) if (!v.some((t) => now - t < 60_000)) hits.delete(k);
 }
 
+// Câu vừa hỏi mỗi người (để ngân hàng câu viết sẵn — ít câu — không lặp liền); trong bộ nhớ như rateLimit
+const RECENT = 12;
+const recentAsked = new Map<string, string[]>();
+
 export function nextQuestion(userId: string, topics: unknown, now = Date.now()) {
   const list = Array.isArray(topics) ? topics.filter((t): t is string => typeof t === "string" && isTopic(t)) : [];
   const pool = list.length ? list : TOPICS.map((t) => t.id);
   rateLimit(userId, now);
-  const topic = pool[randomInt(pool.length)];
-  const seed = randomInt(1, 2 ** 31 - 1);
-  const q = generateQuestion(topic, seed);
-  return { token: issueToken(topic, seed, userId, now), ...publicQuestion(q) };
+  const seen = recentAsked.get(userId) ?? [];
+  // bốc lại tối đa vài lần nếu trùng câu vừa hỏi (câu sinh bằng code gần như không trùng; câu ngân hàng thì có)
+  let topic = "";
+  let seed = 0;
+  let q = null as ReturnType<typeof generateQuestion> | null;
+  for (let tries = 0; tries < 40; tries++) {
+    topic = pool[randomInt(pool.length)];
+    seed = randomInt(1, 2 ** 31 - 1);
+    q = generateQuestion(topic, seed);
+    if (!seen.includes(`${topic}:${q.stem}`)) break;
+  }
+  seen.push(`${topic}:${q!.stem}`);
+  recentAsked.set(userId, seen.slice(-RECENT));
+  if (recentAsked.size > 5000) recentAsked.delete(recentAsked.keys().next().value!);
+  return { token: issueToken(topic, seed, userId, now), ...publicQuestion(q!) };
 }
 
 /** choice = chỉ số phương án; -1 = hết giờ */

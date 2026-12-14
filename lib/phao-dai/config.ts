@@ -146,5 +146,35 @@ export const ECONOMY = {
   wrongCooldown: 5,
 };
 
+export type SkillKind = "meteor" | "freeze";
+
+/** Kỹ năng anh hùng (GĐ 2): trả bằng Pha Lê, chỉ dùng khi đợt quái đang chạy */
+export const SKILLS = {
+  meteor: {
+    name: "Mưa Thiên Thạch",
+    desc: "Chọn chỗ trên đường: 3 thiên thạch rơi, nổ lan, xuyên nửa giáp.",
+    cost: 3,
+    cooldown: 25,
+    count: 3,
+    damage: 90,
+    radius: 1.6,
+    /** Phần giáp bị bỏ qua */
+    pierce: 0.5,
+    /** Giây từ lúc gọi tới viên đầu / giữa các viên */
+    delay: 0.35,
+    gap: 0.3,
+    /** Các viên rơi lệch quanh điểm chọn */
+    spread: 0.7,
+  },
+  freeze: {
+    name: "Đóng Băng",
+    desc: "Mọi quái đứng im 3 giây (trùm 1,5 giây).",
+    cost: 2,
+    cooldown: 30,
+    duration: 3,
+    bossDuration: 1.5,
+  },
+} as const;
+
 /** Bước mô phỏng cố định (giây) */
 export const DT = 1 / 30;

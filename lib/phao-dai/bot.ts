@@ -4,6 +4,7 @@
  */
 import { createRng } from "@/lib/world/rng";
 import type { Difficulty, TowerKind } from "./config";
+import type { MapDef } from "./map";
 import { applyAnswer, build, createGame, drainEvents, startWave, step, towerAt, upgrade, upgradeCost, raiseShield, type Game } from "./sim";
 
 export interface BotOptions {
@@ -13,6 +14,8 @@ export interface BotOptions {
   /** Số câu trả lời trước mỗi đợt */
   questionsPerWave: number;
   seed?: number;
+  /** Bản đồ (mặc định Thung Lũng) */
+  map?: MapDef;
 }
 
 export interface BotResult {
@@ -61,7 +64,7 @@ function spend(g: Game) {
 
 export function playBot(o: BotOptions): BotResult {
   const rng = createRng(o.seed ?? 1);
-  const g = createGame(o.difficulty);
+  const g = createGame(o.difficulty, o.map);
   // đọc qua hàm: TS không biết startWave / step đổi g.phase
   const phase = () => g.phase;
   while (phase() === "build") {

@@ -4,6 +4,7 @@
  * `value` + `params` chỉ để test kiểm đáp án bằng cách tính độc lập (tests/phao-dai-questions.test.ts) — không gửi xuống máy học sinh.
  */
 import { createRng, type Rng } from "@/lib/world/rng";
+import { loadBank } from "./bank";
 
 export type Grade = 10 | 11 | 12;
 
@@ -11,6 +12,8 @@ export interface Topic {
   id: string;
   grade: Grade;
   name: string;
+  /** Chủ đề lấy từ ngân hàng câu viết sẵn (lib/phao-dai/bank.ts), kèm số câu */
+  bank?: { count: number };
 }
 
 export interface Question {
@@ -423,6 +426,28 @@ def("distance3", 12, "Khoảng cách hai điểm trong không gian Oxyz", (r) =>
     params: { A, B },
   };
 });
+
+// ───────────── Ngân hàng câu viết sẵn (GĐ 2) ─────────────
+// Mỗi chủ đề ngân hàng là một "bộ sinh": seed chọn câu + xáo phương án → vé / chấm giữ nguyên như câu sinh bằng code.
+
+for (const t of loadBank()) {
+  GENS[t.id] = {
+    topic: { id: t.id, grade: t.grade, name: t.name, bank: { count: t.questions.length } },
+    gen: (r) => {
+      const q = r.pick(t.questions);
+      return {
+        stem: q.stem,
+        correct: q.options[q.answer],
+        wrong: q.options.filter((_, i) => i !== q.answer),
+        // ngân hàng đã kiểm 4 phương án khác nhau (bankQuestionErrors) nên không cần phương án dự phòng
+        more: () => `(${q.id})`,
+        explain: q.explain,
+        value: q.id,
+        params: { id: q.id },
+      };
+    },
+  };
+}
 
 // ───────────── Công khai ─────────────
 

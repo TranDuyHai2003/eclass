@@ -2,7 +2,7 @@
  * Engine mô phỏng "Pháo Đài Pha Lê": thuần TypeScript, bước cố định (DT), không phụ thuộc trình duyệt.
  * Phần vẽ (components/phao-dai) chỉ đọc trạng thái; mọi thay đổi đi qua các hàm ở đây.
  */
-import { DIFFICULTIES, DT, ECONOMY, ENEMIES, TOWERS, WAVES, waveHpScale, type Difficulty, type EnemyKind, type TowerKind } from "./config";
+import { DIFFICULTIES, DT, ECONOMY, ENEMIES, SKILLS, TOWERS, WAVES, waveHpScale, type Difficulty, type EnemyKind, type SkillKind, type TowerKind } from "./config";
 import { VALLEY, pathTable, pointAt, type MapDef, type PathTable } from "./map";
 
 export interface Enemy {
@@ -14,6 +14,8 @@ export interface Enemy {
   dist: number;
   slowUntil: number;
   slow: number;
+  /** Kỹ năng Đóng Băng: đứng im tới thời điểm này */
+  frozenUntil: number;
   x: number;
   z: number;
   angle: number;
@@ -51,6 +53,9 @@ export type GameEvent =
   | { type: "hit"; x: number; z: number; dmg: number }
   | { type: "kill"; x: number; z: number; kind: EnemyKind; gold: number }
   | { type: "leak"; kind: EnemyKind; lives: number }
+  | { type: "meteorCast"; impacts: { x: number; z: number; at: number }[] }
+  | { type: "meteor"; x: number; z: number; r: number }
+  | { type: "freeze"; until: number }
   | { type: "waveStart"; wave: number }
   | { type: "waveClear"; wave: number; bonus: number }
   | { type: "won" }
@@ -78,6 +83,10 @@ export interface Game {
   nextId: number;
   streak: number;
   shieldWave: number;
+  /** Thời điểm (g.t) kỹ năng dùng lại được */
+  skillReady: Record<SkillKind, number>;
+  /** Thiên thạch đang rơi (nổ khi g.t ≥ at) */
+  meteors: { x: number; z: number; at: number }[];
   events: GameEvent[];
   stats: { kills: number; leaked: number; correct: number; wrong: number; crystalsEarned: number; goldEarned: number };
 }
@@ -103,6 +112,8 @@ export function createGame(difficulty: Difficulty, map: MapDef = VALLEY): Game {
     nextId: 1,
     streak: 0,
     shieldWave: -1,
+    skillReady: { meteor: 0, freeze: 0 },
+    meteors: [],
     events: [],
     stats: { kills: 0, leaked: 0, correct: 0, wrong: 0, crystalsEarned: 0, goldEarned: 0 },
   };
@@ -189,6 +200,51 @@ export function raiseShield(g: Game): ActionResult {
   return OK;
 }
 
+/** Giây còn lại tới khi kỹ năng dùng lại được (0 = sẵn sàng) */
+export const skillWait = (g: Game, k: SkillKind) => Math.max(0, g.skillReady[k] - g.t);
+
+function skillCheck(g: Game, k: SkillKind): ActionResult | null {
+  if (over(g)) return fail("Trận đã kết thúc.");
+  if (g.phase !== "wave") return fail("Chỉ dùng kỹ năng khi đợt quái đang diễn ra.");
+  const wait = skillWait(g, k);
+  if (wait > 0) return fail(`${SKILLS[k].name} hồi chiêu, còn ${Math.ceil(wait)} giây.`);
+  if (g.crystals < SKILLS[k].cost) return fail(`Cần ${SKILLS[k].cost} Pha Lê — trả lời đúng câu hỏi để có.`);
+  return null;
+}
+
+/** Mưa Thiên Thạch tại (x, z): các viên rơi lệch quanh điểm chọn (cố định, không ngẫu nhiên) */
+export function castMeteor(g: Game, x: number, z: number): ActionResult {
+  const bad = skillCheck(g, "meteor");
+  if (bad) return bad;
+  const m = SKILLS.meteor;
+  const hw = g.map.width / 2;
+  const hd = g.map.depth / 2;
+  const cx = Math.max(-hw, Math.min(hw, x));
+  const cz = Math.max(-hd, Math.min(hd, z));
+  const impacts = Array.from({ length: m.count }, (_, i) => {
+    const a = (i / m.count) * Math.PI * 2 + 0.6;
+    const r = i === 0 ? 0 : m.spread;
+    return { x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, at: g.t + m.delay + i * m.gap };
+  });
+  g.crystals -= m.cost;
+  g.skillReady.meteor = g.t + m.cooldown;
+  g.meteors.push(...impacts);
+  g.events.push({ type: "meteorCast", impacts });
+  return OK;
+}
+
+/** Đóng Băng: mọi quái đang có mặt đứng im (trùm ngắn hơn) */
+export function castFreeze(g: Game): ActionResult {
+  const bad = skillCheck(g, "freeze");
+  if (bad) return bad;
+  const f = SKILLS.freeze;
+  g.crystals -= f.cost;
+  g.skillReady.freeze = g.t + f.cooldown;
+  for (const e of g.enemies) e.frozenUntil = Math.max(e.frozenUntil, g.t + (e.kind === "boss" ? f.bossDuration : f.duration));
+  g.events.push({ type: "freeze", until: g.t + f.duration });
+  return OK;
+}
+
 /** Ghi kết quả một câu hỏi; trả về số Pha Lê nhận được */
 export function applyAnswer(g: Game, correct: boolean): number {
   if (!correct) {
@@ -211,14 +267,14 @@ const padPos = (g: Game, t: Tower) => g.map.pads[t.pad];
 
 function spawn(g: Game, kind: EnemyKind) {
   const def = ENEMIES[kind];
-  const hp = Math.round(def.hp * waveHpScale(g.wave - 1) * DIFFICULTIES[g.difficulty].hp);
+  const hp = Math.round(def.hp * waveHpScale(g.wave - 1) * DIFFICULTIES[g.difficulty].hp * g.map.hpMul);
   const p = pointAt(g.path, 0);
-  g.enemies.push({ id: g.nextId++, kind, hp, maxHp: hp, dist: 0, slowUntil: 0, slow: 0, x: p.x, z: p.z, angle: p.angle });
+  g.enemies.push({ id: g.nextId++, kind, hp, maxHp: hp, dist: 0, slowUntil: 0, slow: 0, frozenUntil: 0, x: p.x, z: p.z, angle: p.angle });
 }
 
-function damage(g: Game, e: Enemy, raw: number) {
+function damage(g: Game, e: Enemy, raw: number, pierce = 0) {
   if (e.hp <= 0) return;
-  const dmg = Math.max(1, raw - ENEMIES[e.kind].armor);
+  const dmg = Math.max(1, Math.round(raw - ENEMIES[e.kind].armor * (1 - pierce)));
   e.hp -= dmg;
   g.events.push({ type: "hit", x: e.x, z: e.z, dmg });
   if (e.hp <= 0) {
@@ -292,6 +348,7 @@ export function step(g: Game, dt = DT) {
 
   for (const e of g.enemies) {
     if (e.hp <= 0) continue;
+    if (e.frozenUntil > g.t) continue;
     const slowed = e.slowUntil > g.t ? e.slow : 0;
     e.dist += ENEMIES[e.kind].speed * (1 - slowed) * dt;
     const p = pointAt(g.path, e.dist);
@@ -337,6 +394,16 @@ export function step(g: Game, dt = DT) {
     }
   }
   g.shots = g.shots.filter((s) => s.damage > 0);
+
+  // thiên thạch tới lượt rơi: trúng cả quái bay, xuyên một phần giáp
+  if (g.meteors.length) {
+    const m = SKILLS.meteor;
+    for (const s of g.meteors.filter((x) => x.at <= g.t)) {
+      g.events.push({ type: "meteor", x: s.x, z: s.z, r: m.radius });
+      for (const e of g.enemies) if (e.hp > 0 && Math.hypot(e.x - s.x, e.z - s.z) <= m.radius) damage(g, e, m.damage, m.pierce);
+    }
+    g.meteors = g.meteors.filter((x) => x.at > g.t);
+  }
   g.enemies = g.enemies.filter((e) => e.hp > 0);
 
   if (g.lives <= 0) {
@@ -346,6 +413,7 @@ export function step(g: Game, dt = DT) {
   }
   if (!g.spawnQueue.length && !g.enemies.length) {
     g.shots = [];
+    g.meteors = [];
     const bonus = ECONOMY.waveBonusBase + ECONOMY.waveBonusPer * (g.wave - 1);
     g.gold += bonus;
     g.stats.goldEarned += bonus;

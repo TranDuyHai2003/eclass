@@ -1,6 +1,6 @@
 # Kế hoạch: "Pháo Đài Pha Lê" — game thủ thành trả lời câu hỏi Toán trên teacherduc.me
 
-> Claude Code · 13/12/2026 · Trạng thái: **GĐ 1 đang làm**. Ý tưởng + ảnh concept từ thầy Đức (agent của thầy đã soạn
+> Claude Code · 13/12/2026 · Trạng thái: **GĐ 1 + GĐ 2 xong (14/12), chưa deploy**. Ý tưởng + ảnh concept từ thầy Đức (agent của thầy đã soạn
 > ngân hàng 314 câu Nhận biết – Thông hiểu và bản đặc tả ~3.000 dòng ở máy thầy, chưa có trong repo).
 
 ## 0. Mục tiêu
@@ -84,6 +84,33 @@ Mỗi giai đoạn: `tsc` + eslint + `npm test` + e2e, một commit; chỉ deplo
   - Test: `tests/phao-dai-sim.test.ts` (luật + cân bằng bằng bot), `tests/phao-dai-questions.test.ts` (17 chủ đề × 300 seed, vé), `tests/e2e/phao-dai.e2e.mjs` (bấm bệ trên canvas thật, câu hỏi, đợt, kết quả, điện thoại).
   - Cân bằng hiện tại (bot, 3 seed): Dễ thắng cả khi 0 câu; Vừa 0 câu thua ở đợt 9, đúng 50 % × 3 câu / đợt thì thắng; Khó đúng 50 % thua ở đợt 10, đúng 70 % thắng.
   - Lệch kế hoạch: API dùng GET vì middleware chặn tài khoản demo gửi POST tới `/api` (GĐ 1 không ghi DB). Bỏ câu hỏi giữa chừng = tính sai (chống đổi câu dễ).
+
+### GĐ 2: chi tiết (14/12/2026)
+
+Hải chốt: **tự vẽ asset bằng code** (chưa chờ ảnh Gemini) và **làm ngân hàng câu mẫu** (chưa có file 314 câu).
+
+| Hạng mục | Cách làm |
+|---|---|
+| Đồ hoạ | Texture vẽ bằng canvas theo seed: cỏ, đường đá cuội, vách đá, gạch. Mô hình tháp / quái / lâu đài chi tiết hơn, có bóng mềm dưới chân. Nền trời gradient + dãy núi xa + mây; mỗi bản đồ một bảng màu. Ảnh Gemini (ASSETS.md) thay vào sau nếu có. |
+| Hiệu ứng | Hạt (tia lửa nổ, mảnh băng, khói khi quái chết, xu bay), số sát thương nổi, rung màn hình khi trùm / mất mạng. |
+| Âm thanh | WebAudio tổng hợp (không file): pháo, sét, băng, xu, quái lọt, bắt đầu đợt, đúng / sai, thắng / thua. Nút tắt tiếng, nhớ trên máy. |
+| Kỹ năng | **Mưa Thiên Thạch** (3 Pha Lê): chọn chỗ, 3 thiên thạch rơi trong 1 s, mỗi viên 90 sát thương lan 1,6 ô (bỏ qua giáp một nửa), hồi 25 s. **Đóng Băng** (2 Pha Lê): đứng im mọi quái 3 s (trùm 1,5 s), hồi 30 s. Chạy trong engine (xác định, có test). |
+| Bản đồ | Thêm **Đèo Sương Mù** (đường dài, 9 bệ) và **Cầu Dung Nham** (đường ngắn, quái trâu hơn, 9 bệ). Chọn bản đồ ở menu; kỷ lục theo bản đồ + độ khó. Test cân bằng bằng bot chạy trên cả 3 bản đồ. |
+| Máy yếu | Chất lượng Cao / Thấp / Tự động: thấp = tắt bóng, DPR 1, bớt cây / hạt. Tự động hạ khi FPS thấp kéo dài. |
+| Hướng dẫn | 5 bước lần đầu (xây tháp → bắt đầu đợt → trả lời lấy Pha Lê → nâng cấp → kỹ năng), bỏ qua được, xem lại từ menu. |
+| Ngân hàng câu | Định dạng JSON ở máy chủ (`lib/phao-dai/bank/*.json`): `id, grade, topic, stem, options[4], answer, explain`. Mỗi chủ đề ngân hàng là một "bộ sinh" `bank-<nguồn>-<chủ đề>`: seed chọn câu + xáo phương án, vé / chấm giữ nguyên như câu sinh bằng code (đáp án không xuống máy). Câu mẫu viết tay (đánh dấu "mẫu"); script `scripts/phao-dai-import-bank.mjs` chuyển file của thầy sang định dạng này + kiểm tra (4 phương án khác nhau, đáp án hợp lệ, KaTeX dựng được). |
+
+Chưa làm ở GĐ 2: lưu lượt chơi, xếp hạng, xu (GĐ 3).
+
+#### Kết quả GĐ 2 (14/12/2026, chưa deploy)
+
+- Engine: `SKILLS` (config), `castMeteor` / `castFreeze` / `skillWait` (sim), `MIST_PASS` / `LAVA_BRIDGE` + `hpMul` + `theme` (map). Kỹ năng chỉ dùng khi đợt đang chạy; thiên thạch còn rơi khi hết đợt thì huỷ.
+- Cân bằng (bot, 3 seed): Thung Lũng như GĐ 1. Đèo Sương Mù (máu ×1,1): Vừa 0 câu thua đợt 10, đúng 70 % thắng; Khó đúng 70 % thắng. Cầu Dung Nham (máu ×0,8 vì đường ngắn): Vừa 0 câu thua đợt 9, đúng 70 % thắng; Khó đúng 100 % thắng, 70 % có lần thua đợt 10.
+- Vẽ: `components/phao-dai/textures.ts` (nền cả bản đồ vẽ một lần: cỏ + hoa + đường đá cuội + sông; vách đá, gạch, ván, dung nham, mây), `models.ts` (quái chi tiết hơn, cây theo bản đồ, cây cháy, cụm pha lê, đuốc), `Scene.tsx` (đảo nổi có rễ đá, sông dung nham chảy + thác + cầu gỗ, sương = fog + mây trôi, đuốc, cờ, bóng tròn dưới quái, khối băng khi đóng băng, thiên thạch rơi, sóng nổ, hệ hạt, rung màn hình), `Overlay.tsx` (chữ sát thương / vàng bằng canvas 2D, bầu trời + núi SVG).
+- Giao diện: chọn bản đồ có hình xem trước, mục "Ngân hàng câu hỏi (mẫu)" riêng, kỷ lục theo bản đồ + độ khó (`phao-dai:best2`, đọc được kỷ lục GĐ 1), cột kỹ năng (Thiên Thạch → bấm chỗ thả, Đóng Băng, Khiên), phím W / E, âm thanh WebAudio (`audio.ts`), cài đặt tắt tiếng + đồ hoạ Cao / Thấp / Tự động (tự hạ khi FPS < 32 hai lần đo liền), hướng dẫn 5 bước (`Tutorial.tsx`).
+- Ngân hàng: `lib/phao-dai/bank/mau.json` (36 câu mẫu, 6 chủ đề lớp 10–12), `lib/phao-dai/bank.ts` (kiểm câu, bỏ câu lỗi có log), `scripts/phao-dai-import-bank.mjs` (JSON / JS chạy trong hộp cát, tên trường linh hoạt, đáp án chỉ số / chữ A–D / chữ phương án, báo cáo câu lỗi, kiểm KaTeX). Máy chủ nhớ 12 câu vừa hỏi mỗi người để không lặp câu ngân hàng.
+- Test: sim 22 (thêm bản đồ + kỹ năng), câu hỏi 32 (thêm ngân hàng: hợp lệ, KaTeX, đáp án đúng sau xáo, bỏ câu lỗi, không lặp), e2e thêm hướng dẫn / kỹ năng / tắt tiếng / đồ hoạ thấp / Cầu Dung Nham + câu ngân hàng / thanh trên điện thoại.
+- Khi có file 314 câu: `node scripts/phao-dai-import-bank.mjs <file> <tên>` → thêm import vào `FILES` trong `lib/phao-dai/bank.ts` → bỏ `mau` nếu muốn.
 
 ## 5. Rủi ro
 

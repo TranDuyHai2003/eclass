@@ -4,9 +4,9 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { ECONOMY, ENEMIES, TOWERS, WAVES, DIFFICULTIES } from "@/lib/phao-dai/config";
-import { VALLEY, distanceToPath, pathTable, pointAt } from "@/lib/phao-dai/map";
-import { applyAnswer, build, createGame, drainEvents, sell, sellValue, startWave, step, upgrade, raiseShield, type Game } from "@/lib/phao-dai/sim";
+import { ECONOMY, ENEMIES, SKILLS, TOWERS, WAVES, DIFFICULTIES } from "@/lib/phao-dai/config";
+import { MAPS, VALLEY, distanceToPath, pathTable, pointAt } from "@/lib/phao-dai/map";
+import { applyAnswer, build, castFreeze, castMeteor, createGame, drainEvents, sell, sellValue, skillWait, startWave, step, upgrade, raiseShield, type Game } from "@/lib/phao-dai/sim";
 import { playBot } from "@/lib/phao-dai/bot";
 
 /** Chạy hết đợt hiện tại */
@@ -15,13 +15,23 @@ function runWave(g: Game, maxSec = 600) {
 }
 
 describe("Bản đồ", () => {
-  test("bệ không nằm trên đường (≥ 1,3 ô), không chồng nhau; đường bắt đầu ngoài mép trái, kết thúc cạnh Pha Lê", () => {
-    for (const p of VALLEY.pads) assert.ok(distanceToPath(VALLEY.path, p) >= 1.3, `bệ ${JSON.stringify(p)} sát đường`);
-    VALLEY.pads.forEach((a, i) => VALLEY.pads.forEach((b, j) => i < j && assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2)));
-    assert.ok(VALLEY.path[0].x <= -VALLEY.width / 2 + 1);
-    const end = VALLEY.path[VALLEY.path.length - 1];
-    assert.ok(Math.hypot(end.x - VALLEY.core.x, end.z - VALLEY.core.z) < 1.5);
-  });
+  for (const map of MAPS)
+    test(`${map.name}: bệ cách đường 1,3–2,6 ô (trong tầm tháp), không chồng nhau, không rơi xuống sông; đường từ mép trái tới cạnh Pha Lê`, () => {
+      assert.ok(map.pads.length >= 8);
+      for (const p of map.pads) {
+        const d = distanceToPath(map.path, p);
+        assert.ok(d >= 1.3, `bệ ${JSON.stringify(p)} sát đường (${d})`);
+        assert.ok(d <= 2.6, `bệ ${JSON.stringify(p)} xa đường quá, tháp tầm 3 với không tới (${d})`);
+        assert.ok(Math.abs(p.x) <= map.width / 2 - 0.9 && Math.abs(p.z) <= map.depth / 2 - 0.9, `bệ ra ngoài nền ${JSON.stringify(p)}`);
+        if (map.theme.river) assert.ok(Math.abs(p.x - map.theme.river.x) >= map.theme.river.width / 2 + 0.85, `bệ ${JSON.stringify(p)} nằm trên sông`);
+        assert.ok(Math.hypot(p.x - map.core.x, p.z - map.core.z) > 2.3, `bệ ${JSON.stringify(p)} đè lâu đài`);
+      }
+      map.pads.forEach((a, i) => map.pads.forEach((b, j) => i < j && assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2, `bệ ${i}, ${j} chồng nhau`)));
+      assert.ok(map.path[0].x <= -map.width / 2 + 1);
+      const end = map.path[map.path.length - 1];
+      assert.ok(Math.hypot(end.x - map.core.x, end.z - map.core.z) < 1.5);
+      assert.equal(new Set(MAPS.map((m) => m.id)).size, MAPS.length);
+    });
   test("tra vị trí theo quãng đường: đầu, giữa đoạn, quá cuối", () => {
     const t = pathTable(VALLEY.path);
     assert.deepEqual([pointAt(t, 0).x, pointAt(t, 0).z], [-11, -4]);
@@ -84,6 +94,92 @@ describe("Hành động", () => {
     startWave(g);
     assert.ok(raiseShield(g).ok);
     assert.equal(g.crystals, 10 - 2 * ECONOMY.shieldCost);
+  });
+});
+
+describe("Kỹ năng (GĐ 2)", () => {
+  /** Đợt 1 đang chạy, có sẵn Pha Lê */
+  const live = (crystals = 10) => {
+    const g = createGame("normal");
+    g.crystals = crystals;
+    startWave(g);
+    return g;
+  };
+
+  test("chỉ dùng khi đợt đang chạy; thiếu Pha Lê → báo; dùng xong thì hồi chiêu", () => {
+    const g = createGame("normal");
+    g.crystals = 10;
+    assert.match((castFreeze(g) as { error: string }).error, /đợt quái đang diễn ra/);
+    startWave(g);
+    g.crystals = 1;
+    assert.match((castFreeze(g) as { error: string }).error, /Pha Lê/);
+    g.crystals = 10;
+    assert.ok(castFreeze(g).ok);
+    assert.equal(g.crystals, 10 - SKILLS.freeze.cost);
+    assert.equal(skillWait(g, "freeze"), SKILLS.freeze.cooldown);
+    assert.match((castFreeze(g) as { error: string }).error, /hồi chiêu/);
+    for (let i = 0; i < 30 * SKILLS.freeze.cooldown + 5 && g.phase === "wave"; i++) step(g);
+    if (g.phase === "wave") assert.ok(castFreeze(g).ok, "hết hồi chiêu mà vẫn không dùng được");
+  });
+
+  test("Đóng Băng: quái đứng im đúng 3 giây (trùm 1,5 giây) rồi đi tiếp", () => {
+    const g = live();
+    g.spawnQueue = [
+      { at: 0, kind: "wolf" },
+      { at: 0, kind: "boss" },
+    ];
+    for (let i = 0; i < 30; i++) step(g);
+    const [wolf, boss] = g.enemies;
+    assert.ok(castFreeze(g).ok);
+    const w0 = wolf.dist;
+    const b0 = boss.dist;
+    for (let i = 0; i < 30 * 1.4; i++) step(g);
+    assert.equal(wolf.dist, w0);
+    assert.equal(boss.dist, b0);
+    for (let i = 0; i < 30 * 1; i++) step(g);
+    assert.equal(wolf.dist, w0, "sói còn phải đứng im");
+    assert.ok(boss.dist > b0, "trùm chỉ bị đóng băng 1,5 giây");
+    for (let i = 0; i < 30 * 1; i++) step(g);
+    assert.ok(wolf.dist > w0, "sói phải đi tiếp sau 3 giây");
+    assert.ok(drainEvents(g).some((e) => e.type === "freeze"));
+  });
+
+  test("Mưa Thiên Thạch: 3 viên rơi lần lượt, trúng cả quái bay, xuyên nửa giáp; ngoài vùng nổ không sao", () => {
+    const g = live();
+    // trùm (máu nhiều): không chết giữa chừng, cả 3 viên đều tính
+    g.spawnQueue = [
+      { at: 0, kind: "boss" },
+      { at: 0, kind: "bat" },
+    ];
+    step(g);
+    const [golem, bat] = g.enemies;
+    castFreeze(g); // đứng im để cả 3 viên trúng
+    g.crystals = 10;
+    const hp = golem.hp;
+    assert.ok(castMeteor(g, golem.x, golem.z).ok);
+    const cast = drainEvents(g).find((e) => e.type === "meteorCast");
+    assert.ok(cast && cast.type === "meteorCast" && cast.impacts.length === SKILLS.meteor.count);
+    assert.ok(cast.impacts.every((p, i) => i === 0 || p.at > cast.impacts[i - 1].at), "các viên phải rơi lần lượt");
+    for (let i = 0; i < 30 * 1.5; i++) step(g);
+    const booms = drainEvents(g).filter((e) => e.type === "meteor").length;
+    assert.equal(booms, SKILLS.meteor.count);
+    const per = Math.round(SKILLS.meteor.damage - ENEMIES.boss.armor * (1 - SKILLS.meteor.pierce));
+    // viên giữa chắc chắn trúng; 2 viên lệch 0,7 ô vẫn trong bán kính 1,6
+    assert.equal(hp - Math.max(0, golem.hp), per * SKILLS.meteor.count);
+    assert.ok(bat.hp < bat.maxHp || bat.hp <= 0, "dơi đứng cạnh phải trúng thiên thạch");
+  });
+
+  test("Mưa Thiên Thạch ở xa: không ai mất máu; chọn ngoài bản đồ thì kéo về mép", () => {
+    const g = live();
+    g.spawnQueue = [{ at: 0, kind: "golem" }];
+    step(g);
+    const golem = g.enemies[0];
+    assert.ok(castMeteor(g, 50, 50).ok);
+    const cast = drainEvents(g).find((e) => e.type === "meteorCast");
+    assert.ok(cast && cast.type === "meteorCast" && Math.abs(cast.impacts[0].x) <= g.map.width / 2 && Math.abs(cast.impacts[0].z) <= g.map.depth / 2);
+    const hp = golem.hp;
+    for (let i = 0; i < 30 * 1.5; i++) step(g);
+    assert.equal(golem.hp, hp);
   });
 });
 
@@ -158,17 +254,25 @@ describe("Mô phỏng", () => {
 
 describe("Cân bằng (bot chơi thường, 3 seed)", () => {
   const all = (o: Parameters<typeof playBot>[0]) => [1, 2, 3].map((seed) => playBot({ ...o, seed }));
-  test("Dễ: thắng được dù không trả lời câu nào", () => {
+  test("Thung Lũng — Dễ: thắng được dù không trả lời câu nào", () => {
     for (const r of all({ difficulty: "easy", correctRate: 0, questionsPerWave: 0 })) assert.ok(r.won, JSON.stringify(r));
   });
-  test("Vừa: KHÔNG có Pha Lê thì thua; đúng ~50–70 % (3 câu / đợt) thì thắng", () => {
+  test("Thung Lũng — Vừa: KHÔNG có Pha Lê thì thua; đúng ~50–70 % (3 câu / đợt) thì thắng", () => {
     for (const r of all({ difficulty: "normal", correctRate: 0, questionsPerWave: 0 })) assert.ok(!r.won && r.wave >= 6, `thua quá sớm / thắng: ${JSON.stringify(r)}`);
     for (const r of all({ difficulty: "normal", correctRate: 0.7, questionsPerWave: 3 })) assert.ok(r.won, JSON.stringify(r));
     for (const r of all({ difficulty: "normal", correctRate: 0.5, questionsPerWave: 3 })) assert.ok(r.won, JSON.stringify(r));
   });
-  test("Khó: đúng một nửa thì thua; đúng ≥ 70 % thì thắng", () => {
+  test("Thung Lũng — Khó: đúng một nửa thì thua; đúng ≥ 70 % thì thắng", () => {
     for (const r of all({ difficulty: "hard", correctRate: 0.5, questionsPerWave: 3 })) assert.ok(!r.won, JSON.stringify(r));
     for (const r of all({ difficulty: "hard", correctRate: 0.7, questionsPerWave: 3 })) assert.ok(r.won, JSON.stringify(r));
     for (const r of all({ difficulty: "hard", correctRate: 1, questionsPerWave: 5 })) assert.ok(r.won, JSON.stringify(r));
   });
+  for (const map of MAPS.filter((m) => m !== VALLEY))
+    test(`${map.name}: Dễ thắng khi 0 câu; Vừa 0 câu thua, đúng 70 % thắng; Khó 0 câu thua, đúng hết thắng`, () => {
+      for (const r of all({ map, difficulty: "easy", correctRate: 0, questionsPerWave: 0 })) assert.ok(r.won, `Dễ ${JSON.stringify(r)}`);
+      for (const r of all({ map, difficulty: "normal", correctRate: 0, questionsPerWave: 0 })) assert.ok(!r.won && r.wave >= 6, `Vừa 0 câu ${JSON.stringify(r)}`);
+      for (const r of all({ map, difficulty: "normal", correctRate: 0.7, questionsPerWave: 3 })) assert.ok(r.won, `Vừa 70 % ${JSON.stringify(r)}`);
+      for (const r of all({ map, difficulty: "hard", correctRate: 0, questionsPerWave: 0 })) assert.ok(!r.won, `Khó 0 câu ${JSON.stringify(r)}`);
+      for (const r of all({ map, difficulty: "hard", correctRate: 1, questionsPerWave: 5 })) assert.ok(r.won, `Khó đúng hết ${JSON.stringify(r)}`);
+    });
 });
