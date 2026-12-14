@@ -68,7 +68,6 @@ export interface ManageData {
   giftBatches: GiftCodeBatch[];
   unusedCodes: UnusedGiftCode[];
   manualMax: number;
-  manualDailyCap: number;
   isAdmin: boolean;
 }
 
@@ -112,7 +111,7 @@ export function RewardManager({ data, gameConfig, avatar, tab, onTab }: { data: 
       </div>
       {current === "requests" && <RequestsTab data={data.teacher} />}
       {current === "rewards" && <CatalogTab data={data.shop} />}
-      {current === "grant" && <GrantTab data={data.teacher} manualMax={data.manualMax} manualDailyCap={data.manualDailyCap} />}
+      {current === "grant" && <GrantTab data={data.teacher} manualMax={data.manualMax} />}
       {current === "codes" && <GiftCodesTab batches={data.giftBatches} unused={data.unusedCodes} classes={data.shop.classes} />}
       {current === "stats" && <StatsTab data={data.teacher} />}
       {current === "prices" && data.isAdmin && <ItemPriceManager key={JSON.stringify(gameConfig?.itemPrices ?? {})} config={gameConfig ?? EMPTY_GAME_CONFIG} avatar={avatar} />}

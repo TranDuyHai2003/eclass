@@ -5,7 +5,7 @@ import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import { POINTS } from "@/lib/points/config";
-import { grantManualInTx } from "@/lib/points/manual";
+import { grantManualInTx, validateManualGrant } from "@/lib/points/manual";
 import { redeemInTx } from "@/lib/points/redemption";
 import { createFixture, disconnect } from "../helpers/fixtures";
 
@@ -32,28 +32,24 @@ describe("Thưởng tay", () => {
     assert.equal(n.message, "Giúp bạn");
   });
 
-  test(`giới hạn ${POINTS.manual.dailyCapPerStudent} điểm/ngày: cộng phần còn lại, rồi báo 'cap'`, async () => {
+  test("không giới hạn xu thưởng tay mỗi ngày: thưởng nhiều lần trong ngày đều cộng đủ (bỏ trần 500 — 14/12/2026)", async () => {
     const s = await fx.user();
     const t = await fx.user({ role: "TEACHER" });
-    const cap = POINTS.manual.dailyCapPerStudent;
-    assert.equal(await grant(s.id, cap - 2, t.id), cap - 2);
-    assert.equal(await grant(s.id, 5, t.id), 2);
-    assert.equal(await grant(s.id, 1, t.id), "cap");
-    assert.equal(await fx.balance(s.id), cap);
+    const max = POINTS.manual.maxPerGrant;
+    for (let i = 0; i < 4; i++) assert.equal(await grant(s.id, max, t.id), max);
+    assert.equal(await grant(s.id, 1, t.id), 1);
+    assert.equal(await fx.balance(s.id), 4 * max + 1);
   });
 
-  test("ngày hôm sau được thưởng tiếp", async () => {
-    const s = await fx.user();
-    const t = await fx.user({ role: "TEACHER" });
-    await grant(s.id, POINTS.manual.dailyCapPerStudent, t.id);
-    await prisma.pointLedger.updateMany({ where: { userId: s.id }, data: { createdAt: new Date(Date.now() - 2 * 86400000) } });
-    assert.equal(await grant(s.id, 2, t.id), 2);
+  test("mức tối đa mỗi lần vẫn giữ", () => {
+    assert.match(validateManualGrant(POINTS.manual.maxPerGrant + 1, "x") ?? "", /Số xu từ/);
+    assert.equal(validateManualGrant(POINTS.manual.maxPerGrant, "x"), null);
   });
 
   test("trừ điểm không bị giới hạn ngày, số dư có thể âm và khi âm thì không đổi quà được", async () => {
     const s = await fx.user();
     const t = await fx.user({ role: "TEACHER" });
-    const cap = POINTS.manual.dailyCapPerStudent;
+    const cap = POINTS.manual.maxPerGrant;
     await grant(s.id, cap, t.id);
     assert.equal(await grant(s.id, -cap, t.id, "Chép bài"), -cap);
     assert.equal(await grant(s.id, -100, t.id, "Chép bài"), -100);
@@ -76,11 +72,11 @@ describe("Thưởng tay", () => {
     }
   });
 
-  test("thưởng cùng lúc nhiều lần vẫn không vượt giới hạn ngày", async () => {
+  test("thưởng cùng lúc nhiều lần: cộng đủ tất cả, số dư khớp sổ", async () => {
     const s = await fx.user();
     const t = await fx.user({ role: "TEACHER" });
-    const part = Math.ceil(POINTS.manual.dailyCapPerStudent / 2);
-    await Promise.all(Array.from({ length: 6 }, () => grant(s.id, part, t.id)));
-    assert.equal(await fx.balance(s.id), POINTS.manual.dailyCapPerStudent);
+    await Promise.all(Array.from({ length: 6 }, () => grant(s.id, 300, t.id)));
+    assert.equal(await fx.balance(s.id), 1800);
+    assert.equal((await fx.wallet(s.id))!.balance, await fx.ledgerSum(s.id));
   });
 });

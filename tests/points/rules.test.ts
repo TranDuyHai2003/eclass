@@ -87,9 +87,10 @@ describe("Cân bằng kinh tế xu (26/11: chỉ 3 hành động, giá = tiền 
     assert.equal(byTitle("Trà Sữa Tai Mèo 700ml").price, 8400);
   });
 
-  test("thưởng tay mỗi lần / mỗi ngày không quá 1 bài tập làm tốt", () => {
+  test("thưởng tay mỗi lần không quá 1 bài tập làm tốt; không còn trần ngày (bỏ 14/12/2026)", () => {
     const best = POINTS.homeworkSubmit + POINTS.homeworkReview.full;
-    assert.ok(POINTS.manual.maxPerGrant <= best && POINTS.manual.dailyCapPerStudent <= best);
+    assert.ok(POINTS.manual.maxPerGrant <= best);
+    assert.equal("dailyCapPerStudent" in POINTS.manual, false);
   });
 
   test("mẫu quà: giá hợp lệ, có quà rẻ cho học sinh trung bình", () => {

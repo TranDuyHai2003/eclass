@@ -87,5 +87,5 @@ export default async function RewardsPage({ searchParams }: { searchParams: Prom
 
 async function loadManageData(isAdmin: boolean): Promise<ManageData> {
   const [shop, teacher, giftBatches, unusedCodes] = await Promise.all([getShopAdminData(), getTeacherRewardsPage(), getGiftCodeBatches(), getUnusedGiftCodes()]);
-  return { shop, teacher, giftBatches, unusedCodes, manualMax: POINTS.manual.maxPerGrant, manualDailyCap: POINTS.manual.dailyCapPerStudent, isAdmin };
+  return { shop, teacher, giftBatches, unusedCodes, manualMax: POINTS.manual.maxPerGrant, isAdmin };
 }

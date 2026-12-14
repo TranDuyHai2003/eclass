@@ -60,8 +60,11 @@ export const POINTS = {
     /** Mỗi 4 tuần liên tiếp được thêm 1 thẻ giữ chuỗi, giữ tối đa */
     maxFreezes: 2,
   },
-  /** Thầy thưởng/trừ tay (26/11: thu nhỏ theo thang mới — tối đa bằng 1 bài tập làm tốt; trước 1500) */
-  manual: { maxPerGrant: 500, dailyCapPerStudent: 500 },
+  /**
+   * Thầy thưởng/trừ tay (26/11: thu nhỏ theo thang mới — tối đa bằng 1 bài tập làm tốt; trước 1500).
+   * 14/12/2026: bỏ trần 500 xu / học sinh / ngày theo yêu cầu — chỉ còn giới hạn mỗi lần thưởng.
+   */
+  manual: { maxPerGrant: 500 },
   /** Yêu cầu đổi quà chưa trao sau số ngày này thì tự hết hạn và hoàn xu */
   pendingExpiryDays: 30,
   /** Đợt 4 app phụ huynh (11/12/2026): lần đầu học sinh có bố mẹ liên kết app → cộng một lần (spec note app ghi +30 ở thang cũ) */

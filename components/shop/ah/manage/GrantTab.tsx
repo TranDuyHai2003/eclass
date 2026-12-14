@@ -10,7 +10,7 @@ import { BOX, Check, ClassSelect, Empty, FIELD, HINT, LABEL, fold, useRun } from
 const REASONS = ["Phát biểu xây dựng bài", "Giúp đỡ bạn", "Đi học đầy đủ", "Làm bài tốt trên lớp", "Tiến bộ rõ rệt"];
 
 /** Thưởng / trừ xu tay: chọn lớp → tick học sinh (tìm tên không dấu) → chọn mức + lý do. Giới hạn mỗi lần / mỗi ngày do admin đặt. */
-export function GrantTab({ data, manualMax, manualDailyCap }: { data: TeacherRewardsPageData; manualMax: number; manualDailyCap: number }) {
+export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; manualMax: number }) {
   const { pending, run } = useRun();
   const [classId, setClassId] = useState(data.classes[0]?.id ?? "");
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -96,7 +96,7 @@ export function GrantTab({ data, manualMax, manualDailyCap }: { data: TeacherRew
           {pending ? "Đang lưu…" : amount < 0 ? `Trừ ${fmt(-amount)} xu` : `💰 Thưởng ${fmt(Math.max(0, amount))} xu`}
         </button>
         <p className={HINT}>
-          Mỗi lần tối đa {fmt(manualMax)} xu; mỗi học sinh nhận tối đa {fmt(manualDailyCap)} xu thưởng tay mỗi ngày. Học sinh nhận thông báo kèm lý do.
+          Mỗi lần tối đa {fmt(manualMax)} xu. Học sinh nhận thông báo kèm lý do.
         </p>
       </div>
     </div>
