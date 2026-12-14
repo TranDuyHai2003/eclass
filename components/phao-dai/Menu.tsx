@@ -6,6 +6,7 @@ import { MAPS, type MapDef } from "@/lib/phao-dai/map";
 import type { Grade, Topic } from "@/lib/phao-dai/questions";
 import { SoundIcon } from "./icons";
 import { preloadKit } from "./kit";
+import { preloadChars } from "./chars";
 import { bestKey, loadBest, loadSettings, saveSettings, type Quality, type Settings, type Setup } from "./storage";
 import { Tutorial } from "./Tutorial";
 
@@ -48,7 +49,10 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
   const [tutorial, setTutorial] = useState(false);
   const best = useMemo(() => loadBest(), []);
   // tải trước mô hình 3D trong lúc chọn (vào trận không phải chờ)
-  useEffect(() => preloadKit(), []);
+  useEffect(() => {
+    preloadKit();
+    preloadChars();
+  }, []);
   const gen = topics.filter((t) => !t.bank);
   const bank = topics.filter((t) => t.bank);
   const byGrade = (list: Topic[], g: Grade) => list.filter((t) => t.grade === g);

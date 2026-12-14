@@ -18,7 +18,8 @@ import type { Controller } from "./controller";
 import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
 import { islandShape } from "./island-shape";
 import { KitCastle, KitDecor, KitTower, PathFences, kitTowerTop } from "./KitScene";
-import { BAT_Y, HP_BAR_Y, PALETTE, enemyGeometry, torchGeometry } from "./models";
+import { BAT_Y, PALETTE, torchGeometry } from "./models";
+import { CHAR_HP_BAR_Y, ENEMY_CHAR, useEnemyBakes } from "./chars";
 import { brickTexture, cloudTexture, lavaTexture, plankTexture, softTexture } from "./textures";
 
 export interface TowerView {
@@ -100,7 +101,10 @@ export function Scene(p: SceneProps) {
         <Pad key={i} index={i} x={pad.x} z={pad.z} selected={p.selectedPad === i} hasTower={p.towers.some((t) => t.pad === i)} onSelect={p.onSelectPad} />
       ))}
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
-      <Enemies ctrl={p.ctrl} high={p.high} />
+      {/* nhân vật KayKit (chars.tsx) — tải bất đồng bộ, nướng khung hình một lần */}
+      <Suspense fallback={null}>
+        <Enemies ctrl={p.ctrl} high={p.high} />
+      </Suspense>
       <Shots ctrl={p.ctrl} />
       <Meteors ctrl={p.ctrl} />
       <Effects ctrl={p.ctrl} />
@@ -623,15 +627,20 @@ const WHITE = new THREE.Color("#ffffff");
 const ICY = new THREE.Color("#8fd4ff");
 const FROZEN = new THREE.Color("#d8f6ff");
 const FLAT = new THREE.Quaternion().setFromAxisAngle(_xAxis, -Math.PI / 2);
-const _m2 = new THREE.Matrix4();
-/** Độ phóng của vỏ viền theo loại quái (quái to thì viền mỏng tương đối) */
-const OUTLINE: Record<EnemyKind, number> = { wolf: 1.1, golem: 1.07, bat: 1.1, boss: 1.05 };
+/** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
+const FLASH = new THREE.Color(2.4, 2.4, 2.4);
+const FLASH_SEC = 0.09;
+/** Xác ngã: động tác ngã rồi nằm, sau đó lún xuống đất */
+const CORPSE_HOLD = 0.7;
+const CORPSE_SINK = 0.6;
+const MAX_CORPSES = 40;
+type Corpse = { kind: EnemyKind; x: number; z: number; y: number; angle: number; at: number };
 
 function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
-  const geos = useMemo(() => Object.fromEntries(ENEMY_KINDS.map((k) => [k, enemyGeometry(k)])) as Record<EnemyKind, THREE.BufferGeometry>, []);
-  const refs = useRef<Partial<Record<EnemyKind, THREE.InstancedMesh | null>>>({});
-  /** Viền nét tối (vỏ lật mặt, phóng to chút) cho quái nổi bật trên nền cỏ như tranh vẽ */
-  const lines = useRef<Partial<Record<EnemyKind, THREE.InstancedMesh | null>>>({});
+  const bakes = useEnemyBakes(high ? 10 : 6);
+  /** refs[loại][khung] — mỗi khung đi một InstancedMesh */
+  const refs = useRef<Partial<Record<EnemyKind, (THREE.InstancedMesh | null)[]>>>({});
+  const deadRefs = useRef<Partial<Record<EnemyKind, (THREE.InstancedMesh | null)[]>>>({});
   const barBg = useRef<THREE.InstancedMesh>(null);
   const barFg = useRef<THREE.InstancedMesh>(null);
   const shadows = useRef<THREE.InstancedMesh>(null);
@@ -639,78 +648,151 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const camera = useThree((s) => s.camera);
   const soft = softTexture();
   const MAX_BARS = 160;
+  /** máu lần trước + hạn loé, vị trí cuối của từng con (để đặt xác) */
+  const track = useRef(new Map<number, { hp: number; flash: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number }>());
+  const corpses = useRef<Corpse[]>([]);
+  const fxSeq = useRef(0);
 
   useLayoutEffect(() => {
-    for (const k of ENEMY_KINDS) {
-      const m = refs.current[k];
-      if (!m) continue;
-      for (let i = 0; i < MAX_ENEMIES[k]; i++) m.setColorAt(i, WHITE);
-      m.count = 0;
+    for (const set of [refs.current, deadRefs.current]) {
+      for (const k of ENEMY_KINDS) {
+        for (const m of set[k] ?? []) {
+          if (!m) continue;
+          for (let i = 0; i < m.instanceMatrix.count; i++) m.setColorAt(i, WHITE);
+          m.count = 0;
+        }
+      }
     }
     if (barFg.current) {
       for (let i = 0; i < MAX_BARS; i++) barFg.current.setColorAt(i, WHITE);
       barFg.current.count = 0;
     }
     for (const m of [barBg.current, shadows.current, ice.current]) if (m) m.count = 0;
-  }, []);
+  }, [bakes]);
 
   useFrame(() => {
     const g = ctrl.game;
-    const n: Record<EnemyKind, number> = { wolf: 0, golem: 0, bat: 0, boss: 0 };
+    const clock = ctrl.clock;
+    const counts = {} as Record<EnemyKind, number[]>;
+    const deadCounts = {} as Record<EnemyKind, number[]>;
+    for (const k of ENEMY_KINDS) {
+      counts[k] = bakes.walk[k].frames.map(() => 0);
+      deadCounts[k] = bakes.death[k].frames.map(() => 0);
+    }
     let bars = 0;
     let ns = 0;
     let ni = 0;
     const right = _right.setFromMatrixColumn(camera.matrixWorld, 0);
+    const tr = track.current;
     for (const e of g.enemies) {
-      const mesh = refs.current[e.kind];
-      if (!mesh || n[e.kind] >= MAX_ENEMIES[e.kind]) continue;
-      const i = n[e.kind]++;
+      const c = ENEMY_CHAR[e.kind];
+      const b = bakes.walk[e.kind];
+      const F = b.frames.length;
       const def = ENEMIES[e.kind];
       const frozen = e.frozenUntil > g.t;
-      const tt = frozen ? 0 : ctrl.clock;
-      const bob = def.flying ? BAT_Y + Math.sin(tt * 7 + e.id) * 0.12 : Math.abs(Math.sin(tt * (e.kind === "wolf" ? 12 : 5) + e.id)) * 0.06;
-      // nghiêng nhẹ khi chạy (sói lắc, golem lảo đảo)
-      const tilt = frozen || def.flying ? 0 : Math.sin(tt * (e.kind === "wolf" ? 12 : 5) + e.id) * (e.kind === "wolf" ? 0.08 : 0.05);
-      _q.setFromEuler(_e.set(0, e.angle, tilt, "YXZ"));
-      _m.compose(_p.set(e.x, bob, e.z), _q, _s.set(1, 1, 1));
+      const phase = (e.id * 0.618) % 1;
+      const f = frozen ? Math.floor(phase * F) % F : Math.floor(((clock * c.rate) / b.duration + phase) * F) % F;
+      const mesh = refs.current[e.kind]?.[f];
+      const list = counts[e.kind];
+      if (!mesh || list[f] >= MAX_ENEMIES[e.kind]) continue;
+      const i = list[f]++;
+      const tt = frozen ? 0 : clock;
+      const y = def.flying ? BAT_Y + Math.sin(tt * 4 + e.id) * 0.12 : 0;
+      _q.setFromAxisAngle(_yAxis, e.angle);
+      const sc = b.unit * c.height;
+      _m.compose(_p.set(e.x, y, e.z), _q, _s.set(sc, sc, sc));
       mesh.setMatrixAt(i, _m);
-      const line = lines.current[e.kind];
-      if (line) line.setMatrixAt(i, _m2.compose(_p.set(e.x, bob - 0.03, e.z), _q, _s.setScalar(OUTLINE[e.kind])));
-      mesh.setColorAt(i, frozen ? FROZEN : e.slowUntil > g.t ? ICY : WHITE);
+      // trúng đòn → loé trắng
+      let t0 = tr.get(e.id);
+      if (!t0) {
+        t0 = { hp: e.hp, flash: 0, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock };
+        tr.set(e.id, t0);
+      }
+      if (e.hp < t0.hp) t0.flash = clock + FLASH_SEC;
+      Object.assign(t0, { hp: e.hp, x: e.x, z: e.z, y, angle: e.angle, seen: clock });
+      const tint = c.tint;
+      if (clock < t0.flash) mesh.setColorAt(i, FLASH);
+      else if (frozen) mesh.setColorAt(i, FROZEN);
+      else if (e.slowUntil > g.t) mesh.setColorAt(i, ICY);
+      else mesh.setColorAt(i, _c.setRGB(tint[0], tint[1], tint[2]));
       // bóng tròn dưới chân
       if (shadows.current && ns < MAX_BARS) {
-        const r = e.kind === "boss" ? 2.2 : e.kind === "golem" ? 1.3 : def.flying ? 0.7 : 1.0;
+        const r = e.kind === "boss" ? 2.2 : e.kind === "golem" ? 1.25 : def.flying ? 0.7 : 0.95;
         shadows.current.setMatrixAt(ns++, _m.compose(_p.set(e.x, 0.03, e.z), FLAT, _s.set(r, r, 1)));
       }
       // khối băng bao quanh khi bị Đóng Băng
       if (frozen && ice.current && ni < MAX_BARS) {
         const sz = e.kind === "boss" ? 2.4 : e.kind === "golem" ? 1.3 : 0.9;
-        ice.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, bob + sz * 0.45, e.z), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
+        ice.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, y + sz * 0.45, e.z), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
       }
       // thanh máu (chỉ khi đã mất máu)
       const ratio = Math.max(0, e.hp / e.maxHp);
       if (ratio < 1 && bars < MAX_BARS && barBg.current && barFg.current) {
         const w = e.kind === "boss" ? 1.8 : 0.8;
-        const y = HP_BAR_Y[e.kind] + (def.flying ? bob - BAT_Y : 0);
-        _m.compose(_p.set(e.x, y, e.z), camera.quaternion, _s.set(w + 0.06, 0.16, 1));
+        const yb = CHAR_HP_BAR_Y[e.kind] + (def.flying ? y - BAT_Y : 0);
+        _m.compose(_p.set(e.x, yb, e.z), camera.quaternion, _s.set(w + 0.06, 0.16, 1));
         barBg.current.setMatrixAt(bars, _m);
-        _p.set(e.x, y, e.z).addScaledVector(right, (-(1 - ratio) * w) / 2);
+        _p.set(e.x, yb, e.z).addScaledVector(right, (-(1 - ratio) * w) / 2);
         _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.1, 1));
         barFg.current.setMatrixAt(bars, _m);
         barFg.current.setColorAt(bars, _c.setHSL(ratio * 0.33, 0.85, 0.5));
         bars++;
       }
     }
+    // quái vừa bị hạ → xác ngã tại vị trí cuối (sự kiện kill chỉ có toạ độ: lấy con gần nhất cùng loại đã biến mất)
+    for (let k = ctrl.fx.length - 1; k >= 0; k--) {
+      const fx = ctrl.fx[k];
+      if (fx.seq <= fxSeq.current) break;
+      const ev = fx.ev;
+      if (ev.type !== "kill") continue;
+      let best: number | null = null;
+      let bd = 1.5;
+      for (const [id, t] of tr) {
+        if (t.kind !== ev.kind || t.seen === clock) continue;
+        const dd = Math.hypot(t.x - ev.x, t.z - ev.z);
+        if (dd < bd) {
+          bd = dd;
+          best = id;
+        }
+      }
+      const t = best !== null ? tr.get(best)! : null;
+      corpses.current.push({ kind: ev.kind, x: ev.x, z: ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: fx.at });
+      if (best !== null) tr.delete(best);
+      if (corpses.current.length > MAX_CORPSES) corpses.current.shift();
+    }
+    fxSeq.current = ctrl.fxSeq;
+    // bỏ theo dõi con đã ra khỏi bản đồ (lọt vào lâu đài)
+    for (const [id, t] of tr) if (clock - t.seen > 1) tr.delete(id);
+    // vẽ xác
+    corpses.current = corpses.current.filter((cp) => clock - cp.at < bakes.death[cp.kind].duration + CORPSE_HOLD + CORPSE_SINK);
+    for (const cp of corpses.current) {
+      const b = bakes.death[cp.kind];
+      const c = ENEMY_CHAR[cp.kind];
+      const el = clock - cp.at;
+      const F = b.frames.length;
+      const f = Math.min(F - 1, Math.floor((el / b.duration) * F));
+      const mesh = deadRefs.current[cp.kind]?.[f];
+      if (!mesh || deadCounts[cp.kind][f] >= MAX_CORPSES) continue;
+      const i = deadCounts[cp.kind][f]++;
+      const fall = Math.min(1, el / Math.max(0.01, b.duration * 0.6));
+      const sink = Math.max(0, el - b.duration - CORPSE_HOLD) / CORPSE_SINK;
+      const sc = b.unit * c.height;
+      _q.setFromAxisAngle(_yAxis, cp.angle);
+      _m.compose(_p.set(cp.x, cp.y * (1 - fall) - sink * c.height * 0.6, cp.z), _q, _s.set(sc, sc, sc));
+      mesh.setMatrixAt(i, _m);
+      mesh.setColorAt(i, _c.setRGB(c.tint[0] * 0.8, c.tint[1] * 0.8, c.tint[2] * 0.8));
+    }
     for (const k of ENEMY_KINDS) {
-      const m = refs.current[k];
-      if (!m) continue;
-      m.count = n[k];
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-      const line = lines.current[k];
-      if (line) {
-        line.count = n[k];
-        line.instanceMatrix.needsUpdate = true;
+      for (const [set, cnt] of [
+        [refs.current[k], counts[k]],
+        [deadRefs.current[k], deadCounts[k]],
+      ] as const) {
+        set?.forEach((m, f) => {
+          if (!m) return;
+          m.count = cnt[f];
+          m.instanceMatrix.needsUpdate = true;
+          if (m.instanceColor) m.instanceColor.needsUpdate = true;
+        });
       }
     }
     for (const [b, c] of [
@@ -732,32 +814,34 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial map={soft} color="#000000" transparent opacity={0.32} depthWrite={false} />
       </instancedMesh>
-      {ENEMY_KINDS.map((k) => (
-        <instancedMesh
-          key={k}
-          ref={(m) => {
-            refs.current[k] = m;
-          }}
-          args={[geos[k], undefined, MAX_ENEMIES[k]]}
-          frustumCulled={false}
-          castShadow={high}
-        >
-          <meshStandardMaterial vertexColors flatShading />
-        </instancedMesh>
-      ))}
-      {ENEMY_KINDS.map((k) => (
-        <instancedMesh
-          key={`line-${k}`}
-          ref={(m) => {
-            lines.current[k] = m;
-            if (m) m.count = 0;
-          }}
-          args={[geos[k], undefined, MAX_ENEMIES[k]]}
-          frustumCulled={false}
-        >
-          <meshBasicMaterial color="#1f1830" side={THREE.BackSide} />
-        </instancedMesh>
-      ))}
+      {ENEMY_KINDS.flatMap((k) =>
+        bakes.walk[k].frames.map((geo, f) => (
+          <instancedMesh
+            key={`${k}-${f}-${bakes.walk[k].frames.length}`}
+            ref={(m) => {
+              (refs.current[k] ??= [])[f] = m;
+              if (m) m.count = 0;
+            }}
+            args={[geo, bakes.walk[k].materials, MAX_ENEMIES[k]]}
+            frustumCulled={false}
+            castShadow={high}
+          />
+        )),
+      )}
+      {ENEMY_KINDS.flatMap((k) =>
+        bakes.death[k].frames.map((geo, f) => (
+          <instancedMesh
+            key={`dead-${k}-${f}`}
+            ref={(m) => {
+              (deadRefs.current[k] ??= [])[f] = m;
+              if (m) m.count = 0;
+            }}
+            args={[geo, bakes.death[k].materials, MAX_CORPSES]}
+            frustumCulled={false}
+            castShadow={high}
+          />
+        )),
+      )}
       <instancedMesh ref={ice} args={[undefined, undefined, MAX_BARS]} frustumCulled={false}>
         <dodecahedronGeometry args={[0.6, 0]} />
         <meshStandardMaterial color="#cdf3ff" emissive="#5fd0ff" emissiveIntensity={0.35} transparent opacity={0.45} flatShading depthWrite={false} />

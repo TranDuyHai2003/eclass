@@ -1,0 +1,59 @@
+# Pháo Đài Pha Lê: đồ hoạ mới kiểu game chiến thuật hoạt hình
+
+> 14/12/2026 · Hải muốn game thủ thành "đồ hoạ na ná Clash of Clans", thể loại vẫn là tower defense.
+> Chốt hướng **B**: giữ phần lõi, làm lại phần hình bằng bộ mô hình miễn phí bản quyền (CC0).
+> Hướng C, mô hình riêng tạo bằng AI, để sau.
+
+## 0. Nguyên tắc
+
+- **Không chép Clash of Clans.** Không dùng tên, nhân vật, trang phục đặc trưng, biểu tượng hay giao diện của game đó, vì đó là
+  tài sản của Supercell. Chỉ lấy cảm giác chung của thể loại:
+  - nhân vật mũm mĩm, màu rực;
+  - nhìn chéo từ trên xuống, bóng mềm;
+  - nút to có viền.
+- **Giữ nguyên phần lõi:** `lib/phao-dai/` (engine, cân bằng, câu hỏi, vé, API, test). Chỉ thay `components/phao-dai/` và
+  `public/games/phao-dai/`.
+- **Một nguồn mô hình đồng bộ:** bộ KayKit của Kay Lousberg, CC0, cùng tác giả với bộ Medieval Hexagon đang dùng.
+
+## 1. Giai đoạn
+
+| GĐ | Việc | Trạng thái |
+|---|---|---|
+| 1 | Nhân vật: quân địch bộ xương có động tác đi và ngã, người canh trên tháp có động tác nghỉ, bắn và mừng | **xong 14/12** |
+| 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | chưa |
+| 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | chưa |
+| 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
+
+## 2. GĐ 1: nhân vật (đã làm)
+
+**Nguồn:** hai kho GitHub của KayKit, tải với sự đồng ý của Hải ngày 14/12.
+- `KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0`
+- `KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0`
+
+**Đóng gói:** script `scripts/phao-dai-pack-characters.mjs` chỉ giữ vài động tác và vũ khí cần dùng. Mỗi file gốc 3,5–4,7 MB
+còn 350–460 KB, tổng 2,4 MB. File nằm ở `public/games/phao-dai/chars/`, kèm giấy phép.
+
+| Loại trong engine | Nhân vật | Động tác |
+|---|---|---|
+| wolf (nhanh) | bộ xương lính nhỏ | chạy, ngã |
+| golem (trâu, giáp) | bộ xương chiến binh đội mũ sắt | đi lắc lư, ngã |
+| bat (bay) | bộ xương pháp sư lơ lửng | nhún trên không, ngã |
+| boss | bộ xương chiến binh to gấp đôi, nhuộm đỏ dung nham | đi chậm, ngã |
+| Tháp Pháo | chiến binh cầm rìu, đứng trên bệ cạnh tháp | thủ thế, bổ rìu khi bắn, mừng khi thắng |
+| Tháp Sét | pháp sư mũ tím, quả cầu sét bay trên đầu | nghỉ, phóng phép khi bắn, mừng |
+| Tháp Băng | sát thủ mũ trùm cầm nỏ, pha lê băng trên đầu | ngắm, bắn, mừng |
+
+**Cách vẽ:**
+- Quân địch có thể đông tới 60 con trở lên. Động tác được tính sẵn thành 10 khung, 6 khung ở đồ hoạ Thấp. Mỗi khung là một
+  InstancedMesh, nên không cần chạy khung xương cho từng con.
+  - Con trúng đòn loé trắng.
+  - Con bị hạ để lại xác ngã, nằm một lúc rồi lún xuống đất.
+- Người canh tháp có tối đa 8, nên dùng khung xương thật và đổi động tác theo sự kiện bắn của engine.
+- Tháp Sét và tháp Băng bỏ mái nhọn để người canh đứng trên sàn.
+- Đo trên Chrome headless vẽ bằng phần mềm: lúc vào trận chậm thêm khoảng 0,45 giây do tính khung hình. Mỗi khung hình
+  không chậm hơn bản cũ.
+
+**Kiểm tra:**
+- `tsc`, eslint.
+- e2e `tests/e2e/phao-dai.e2e.mjs` 17/17, có thêm bước kiểm 6 file nhân vật và giấy phép.
+- Soát ảnh chụp: tháp, đợt quái, Đóng Băng, điện thoại.

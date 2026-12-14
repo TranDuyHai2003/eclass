@@ -14,6 +14,7 @@ import { insideIsland } from "./island-shape";
 import { useKitGeometry, useKitScene, type KitName } from "./kit";
 import { PALETTE, crystalClusterGeometry, deadTreeGeometry } from "./models";
 import { softTexture } from "./textures";
+import { CREW, TowerCrew } from "./chars";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -370,15 +371,24 @@ const LEVEL_SCALE: Record<TowerKind, number[]> = {
   tesla: [0.78, 0.86, 0.94],
   frost: [0.72, 0.8, 0.88],
 };
-/** Chiều cao đỉnh mô hình gốc (trước tỉ lệ) */
-const MODEL_TOP: Record<TowerKind, number> = {
-  cannon: 1.5,
-  tesla: 2.19,
-  frost: 2.49,
-};
+/** Sàn phẳng trên thân tháp (mô hình gốc, trước tỉ lệ) — tháp Sét / Băng bỏ mái nhọn để người canh đứng ở đây */
+const BODY_TOP = 1.5;
+/** Mái nhọn của tháp KayKit (ẩn đi) */
+const ROOF: Partial<Record<TowerKind, string>> = { tesla: "building_tower_A_top_blue", frost: "building_tower_B_top_blue" };
+/** Chiều cao đỉnh mô hình (trước tỉ lệ) khi đã bỏ mái: máy bắn đá cao 1,5 */
+const MODEL_TOP: Record<TowerKind, number> = { cannon: 1.5, tesla: BODY_TOP, frost: BODY_TOP };
+/** Quả cầu phép bay trên đầu người canh (so với sàn) */
+const ORB_ABOVE = (kind: TowerKind) => CREW[kind].height + 0.42;
 
-/** Độ cao đỉnh tháp (cho tia sét / hiệu ứng) */
-export const kitTowerTop = (kind: TowerKind, level: number) => 0.2 + MODEL_TOP[kind] * LEVEL_SCALE[kind][level];
+/** Độ cao đỉnh tháp (gốc tia sét / hiệu ứng): tháp Sét / Băng là quả cầu trên đầu người canh */
+export const kitTowerTop = (kind: TowerKind, level: number) => 0.2 + MODEL_TOP[kind] * LEVEL_SCALE[kind][level] + (kind === "cannon" ? 0 : ORB_ABOVE(kind) - 0.35);
+
+/** Người canh: tháp Sét / Băng đứng giữa sàn; tháp Pháo đứng trên bệ đá cạnh chân tháp (đỉnh tháp là máy bắn đá) */
+const CREW_POS: Record<TowerKind, (topY: number) => [number, number, number]> = {
+  cannon: () => [0.46, 0, 0.46],
+  tesla: (top) => [0, top, 0],
+  frost: (top) => [0, top, 0],
+};
 
 export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean; onSelect: (pad: number) => void }) {
   const p = ctrl.game.map.pads[pad];
@@ -389,8 +399,10 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
     o.traverse((x) => {
       x.castShadow = true;
     });
+    const roof = ROOF[kind] ? o.getObjectByName(ROOF[kind]) : undefined;
+    if (roof) roof.visible = false;
     return o;
-  }, [scene]);
+  }, [scene, kind]);
   const flag = useMemo(() => flagScene.clone(true), [flagScene]);
   // phần đầu + cánh tay máy bắn đá (giữ trong ref để xoay mỗi khung hình)
   const parts = useRef<{
@@ -436,7 +448,7 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
     }
     if (top.current) {
       top.current.rotation.y += d * 1.6;
-      top.current.position.y = topY + 0.35 + Math.sin(ctrl.clock * 3 + id) * 0.07;
+      top.current.position.y = topY + ORB_ABOVE(kind) + Math.sin(ctrl.clock * 3 + id) * 0.07;
     }
   });
 
@@ -450,6 +462,8 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
       }}
     >
       <primitive object={model} scale={s} />
+      {/* người canh tháp (nhân vật KayKit, chars.tsx) */}
+      <TowerCrew ctrl={ctrl} id={id} kind={kind} x={CREW_POS[kind](topY)[0]} y={CREW_POS[kind](topY)[1]} z={CREW_POS[kind](topY)[2]} />
       {/* vạch cấp vàng trên đế */}
       {Array.from({ length: level + 1 }, (_, i) => (
         <mesh key={i} position={[-0.2 + i * 0.2, 0.05, 0.66]}>
@@ -457,7 +471,7 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
           <meshStandardMaterial color={PALETTE.gold} metalness={0.55} roughness={0.3} emissive="#6a4a00" emissiveIntensity={0.4} />
         </mesh>
       ))}
-      {level >= 1 && <primitive object={flag} position={[0, topY - 0.05, 0]} scale={2.4} />}
+      {level >= 1 && <primitive object={flag} position={kind === "cannon" ? [0, topY - 0.05, 0] : [0.3, topY - 0.05, -0.32]} scale={2.4} />}
       {kind === "tesla" && (
         <group ref={top}>
           <mesh>
@@ -487,7 +501,7 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
           })}
         </group>
       )}
-      {high && kind !== "cannon" && <pointLight position={[0, topY + 0.4, 0]} color={kind === "tesla" ? "#c77dff" : "#5fd0ff"} intensity={1.5} distance={2.5} />}
+      {high && kind !== "cannon" && <pointLight position={[0, topY + ORB_ABOVE(kind), 0]} color={kind === "tesla" ? "#c77dff" : "#5fd0ff"} intensity={1.5} distance={2.5} />}
     </group>
   );
 }
