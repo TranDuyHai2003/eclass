@@ -4,7 +4,7 @@ import { compare, hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { ParentError } from "./errors";
 import { LINK_CODE_ALPHABET, isRelation, normalizePhone, passwordError, phoneError, type Relation } from "./shared";
-import { createLink } from "./links";
+import { awardFirstLink, createLink } from "./links";
 
 import type { Tx } from "@/lib/points/engine";
 
@@ -83,8 +83,9 @@ export async function addParentByPhone(studentId: string, input: { phone: string
   const relation: Relation = input.relation;
   const typed = (input.name || "").trim().replace(/\s+/g, " ");
   if (typed && (typed.length < 2 || typed.length > 80)) throw new ParentError("VALIDATION", "Tên phụ huynh cần 2–80 ký tự (hoặc để trống).");
+  let r: { parentId: string; name: string; created: boolean };
   try {
-    return await prisma.$transaction(async (tx) => {
+    r = await prisma.$transaction(async (tx) => {
       let parent = await tx.parent.findUnique({ where: { phone }, select: { id: true, name: true } });
       let created = false;
       if (!parent) {
@@ -102,4 +103,9 @@ export async function addParentByPhone(studentId: string, input: { phone: string
     if (e instanceof ParentError && e.code === "LINK_CODE_INVALID") throw new ParentError("VALIDATION", "Học sinh này chưa được duyệt hoặc là tài khoản thử, chưa thêm phụ huynh được.");
     throw e;
   }
+  // Phụ huynh đã dùng app (còn phiên) → con vừa gắn được xu "bố mẹ cài app" ngay (một lần / con); chưa dùng → cộng khi đăng nhập
+  if (!r.created && (await prisma.parentSession.count({ where: { parentId: r.parentId, revokedAt: null, expiresAt: { gt: new Date() } } })) > 0) {
+    await awardFirstLink({ id: studentId, firstLink: true });
+  }
+  return r;
 }

@@ -1119,11 +1119,16 @@ model StudentDevice {
 /// Máy từng đăng nhập tài khoản học sinh trong app (PLAN-dang-nhap-sdt): không mở được phần phụ huynh
 model StudentDeviceMark {
   /// sha256 của mã máy (header X-Device-Id)
-  deviceHash String   @id
-  userId     String
-  createdAt  DateTime @default(now())
-  lastSeenAt DateTime @default(now())
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceHash    String    @id
+  userId        String
+  /// Tên máy (header X-Device-Name) để thầy nhận ra khi bỏ chặn
+  deviceName    String?
+  /// Phụ huynh gần nhất thử vào phần phụ huynh trên máy này (bị chặn) — để thầy thấy và bỏ chặn
+  triedParentId String?
+  triedAt       DateTime?
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

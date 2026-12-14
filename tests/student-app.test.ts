@@ -17,6 +17,7 @@ import { notifyHomeworkGraded, notifyTestGraded } from "@/lib/parent-app/hooks";
 import { sendDueSoonReminders } from "@/lib/parent-app/reminders";
 import { createParent } from "@/lib/parent/account";
 import { POST as webLoginPOST } from "@/app/api/m/v1/auth/web-login/route";
+import { hashDeviceId } from "@/lib/parent-api/device";
 import { POST as handoffPOST } from "@/app/api/m/v1/auth/web-handoff/route";
 import { POST as devicePOST, DELETE as deviceDELETE } from "@/app/api/m/v1/student/devices/route";
 import * as S from "@/shared/parent-api";
@@ -25,7 +26,7 @@ import { createFixture, disconnect } from "./helpers/fixtures";
 const fx = createFixture();
 const NOW = new Date("2026-12-09T13:00:00Z"); // 20:00 VN Thứ 4
 const vn = (s: string) => new Date(`${s}+07:00`);
-const meta = (now = NOW, ip = "9.9.9.9") => ({ ip, now });
+const meta = (now = NOW, ip = "9.9.9.9") => ({ ip, now, deviceHash: hashDeviceId(`test-student-app-${process.pid}`) });
 let sent: PushMessage[][] = [];
 const phones: string[] = [];
 
@@ -46,7 +47,7 @@ async function student(password = "matkhau123", opts: { classId?: string } = {})
 const rejects = (p: Promise<unknown>, code: string, re?: RegExp) => assert.rejects(p, (e: unknown) => e instanceof ParentError && e.code === code && (!re || re.test(e.message)));
 const token = (s: string) => `ExponentPushToken[${s}]`;
 const req = (path: string, init: RequestInit & { headers?: Record<string, string> } = {}) =>
-  new Request(`http://localhost${path}`, { ...init, headers: { "content-type": "application/json", ...(init.headers ?? {}) } });
+  new Request(`http://localhost${path}`, { ...init, headers: { "content-type": "application/json", "x-device-id": `test-student-app-${process.pid}`, ...(init.headers ?? {}) } });
 
 describe("đăng nhập tài khoản web từ app", () => {
   test("đúng mật khẩu → vé + khoá máy; email viết hoa chữ đầu vẫn nhận; sai → còn N lần, 5 lần → khoá; email sai dạng → VALIDATION", async () => {

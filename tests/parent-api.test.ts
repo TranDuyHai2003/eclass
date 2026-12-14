@@ -33,6 +33,7 @@ import { GET as homeworkGET } from "@/app/api/m/v1/children/[id]/homework/route"
 import { GET as attendanceGET } from "@/app/api/m/v1/children/[id]/attendance/route";
 import { GET as activityGET } from "@/app/api/m/v1/children/[id]/activity/route";
 import { POST as loginPOST } from "@/app/api/m/v1/auth/login/route";
+import { hashDeviceId } from "@/lib/parent-api/device";
 import { POST as previewPOST } from "@/app/api/m/v1/links/preview/route";
 
 const fx = createFixture();
@@ -59,7 +60,9 @@ after(async () => {
 });
 const rejects = (p: Promise<unknown>, code: string, re?: RegExp) => assert.rejects(p, (e: unknown) => e instanceof ParentError && e.code === code && (!re || re.test(e.message)));
 const NOW = new Date("2026-12-09T13:00:00Z"); // 20:00 VN Thứ 4
-const meta = (ip = "1.1.1.1", now = NOW) => ({ ip, now });
+// Mỗi lần gọi một máy riêng (đăng nhập cùng máy thì phiên cũ trên máy đó bị thu hồi — PLAN-dang-nhap-sdt mục 7.2)
+let devN = 0;
+const meta = (ip = "1.1.1.1", now = NOW) => ({ ip, now, deviceHash: hashDeviceId(`test-parent-api-${process.pid}-${++devN}`) });
 async function parentWithChild(child?: { id: string }) {
   const t = await fx.user({ role: "TEACHER" });
   const s = child ?? (await fx.user());

@@ -8,6 +8,7 @@ import { ParentError } from "@/lib/parent/errors";
 import { activeCodeOf, createLinkCode, createLinkCodes } from "@/lib/parent/link-code";
 import { getParentsOfStudent, setCanViewBilling, unlink } from "@/lib/parent/links";
 import { addParentByPhone, resetParentPassword, revokeSessions } from "@/lib/parent/account";
+import { unblockDevice } from "@/lib/parent-api/device";
 import { formatLinkCode, linkCodeUrl } from "@/lib/parent/shared";
 import { qrSvg } from "@/lib/parent/qr";
 import { writeParentAppConfig } from "@/lib/parent/app-config";
@@ -139,6 +140,18 @@ export async function logoutParentDevicesAction(parentId: string): Promise<Ok<ob
   await revokeSessions(parentId);
   revalidatePath("/teacher/parents");
   return { success: true };
+}
+
+/** Thầy bỏ chặn một máy đã đăng nhập tài khoản học sinh (máy của bố mẹ bị con đăng nhập hộ) — PLAN-dang-nhap-sdt mục 7.4 */
+export async function unblockDeviceAction(deviceHash: string): Promise<Ok<object> | Fail> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const u = await me();
+  if (!isTeacher(u)) return { success: false, error: "Chỉ giáo viên mới làm được." };
+  if (typeof deviceHash !== "string" || !/^[0-9a-f]{64}$/.test(deviceHash)) return { success: false, error: "Mã máy không hợp lệ." };
+  const ok = await unblockDevice(deviceHash);
+  revalidatePath("/teacher/parents");
+  return ok ? { success: true } : { success: false, error: "Máy này đã được bỏ chặn rồi." };
 }
 
 // ---- Học sinh (Hồ sơ) ----

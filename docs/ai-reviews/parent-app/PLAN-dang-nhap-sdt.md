@@ -55,3 +55,19 @@ cách học trên trình duyệt hoặc dùng máy khác. Bù lại: thầy nh�
   thầy thêm phụ huynh (mới / số đã có / quá giới hạn), xoá tài khoản không mật khẩu.
 - Test app: màn Đăng nhập (ẩn / hiện mật khẩu), header X-Device-Id, màn chưa có con, xoá tài khoản.
 - e2e trang Phụ huynh của thầy.
+
+## 7. Đợt hoàn thiện 14/12/2026 (thầy yêu cầu "tối ưu tính năng, tối ưu ui, check test bug thật kỹ")
+Lỗi / lỗ hổng tìm ra khi rà lại:
+1. Thiếu header `X-Device-Id` (app 1.0.0 cũ, lỗi đọc mã máy, gọi API tay) → máy chủ không chặn được. Sửa: đăng nhập phụ huynh bắt buộc
+   có mã máy (thiếu → UPDATE_REQUIRED "cập nhật app"); app đọc mã máy lỗi bộ nhớ vẫn trả mã máy gốc.
+2. Gỡ app cài lại / đăng nhập lại trên cùng máy → thêm phiên mới, phiên cũ vẫn sống → trang thầy đếm sai "đang dùng trên 2 máy".
+   Sửa: đăng nhập trên một máy thì thu hồi phiên cũ của cùng phụ huynh trên máy đó; đếm theo máy.
+3. Thầy thêm con thứ hai cho phụ huynh đã dùng app → con này không bao giờ được xu "bố mẹ cài app" (chỉ cộng ở lần đăng nhập đầu).
+   Sửa: cộng (một lần / con, khoá `parent-link:<con>`) cả khi thầy gắn con cho phụ huynh đang dùng app, và mỗi lần đăng nhập.
+4. Máy của bố mẹ bị con đăng nhập tài khoản học sinh → bố mẹ mất phần phụ huynh vĩnh viễn, thầy không biết, không gỡ được.
+   Sửa: (a) chuông cho thầy khi việc đánh dấu máy học sinh đăng xuất phụ huynh trên máy đó, và khi máy học sinh thử vào phần phụ
+   huynh (mỗi máy + số tối đa 1 lần / 24 giờ); (b) trang Phụ huynh hiện cảnh báo ở học sinh có máy dùng chung với phụ huynh, kèm
+   nút **Bỏ chặn máy**. Không cảnh báo trước trong app khi học sinh đăng nhập (sẽ mách học sinh cách giữ quyền phụ huynh).
+5. Trang thầy chỉ có con số "N máy" → khó nhận ra máy lạ. Sửa: hiện tên máy + ngày dùng gần nhất.
+6. Hộp xác nhận Gỡ còn câu cũ "cho tới khi nhập mã mới".
+Dữ liệu: `StudentDeviceMark.deviceName` (sửa thẳng migration 20261213000000 vì chưa lên prod).

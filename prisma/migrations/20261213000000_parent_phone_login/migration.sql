@@ -7,6 +7,9 @@ CREATE INDEX "ParentSession_deviceHash_idx" ON "ParentSession"("deviceHash");
 CREATE TABLE "StudentDeviceMark" (
     "deviceHash" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
+    "deviceName" TEXT,
+    "triedParentId" TEXT,
+    "triedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "StudentDeviceMark_pkey" PRIMARY KEY ("deviceHash")

@@ -6,7 +6,7 @@ import { consumeLinkCode, previewLinkCode } from "@/lib/parent/link-code";
 import { awardFirstLink, createLink, linkByCode, unlink } from "@/lib/parent/links";
 import { maskPhone, normalizePhone, type Relation } from "@/lib/parent/shared";
 import { notifyTeachers } from "@/lib/parent-app/notify";
-import { isStudentDevice } from "./device";
+import { UPDATE_APP_MSG, recordBlockedAttempt, studentOnDevice } from "./device";
 import type { Child, Parent } from "@/shared/parent-api";
 import { toChild } from "./children";
 import { LIMITS, clear, hit, remaining } from "./rate-limit";
@@ -78,12 +78,12 @@ export async function register(input: { name: string; phone: string; password: s
 }
 
 export const NOT_LISTED_MSG = "Số này chưa có trong danh sách phụ huynh của thầy. Kiểm tra lại số, hoặc gọi thầy để thêm số.";
-export const DEVICE_BLOCKED_MSG = "Máy này đã dùng để học bằng tài khoản học sinh nên không mở được phần phụ huynh. Hãy đăng nhập trên điện thoại của bố mẹ.";
+export const DEVICE_BLOCKED_MSG = "Máy này đã dùng để học bằng tài khoản học sinh nên không mở được phần phụ huynh. Hãy đăng nhập trên điện thoại của bố mẹ, hoặc gọi thầy nếu đây là máy của bố mẹ.";
 
 /**
  * Đăng nhập chỉ bằng số điện thoại (PLAN-dang-nhap-sdt, thầy chốt 13/12/2026): số phải do thầy thêm trên web. Máy từng đăng nhập
- * học sinh → DEVICE_BLOCKED. Máy mới với tài khoản này → chuông cho thầy. Lần đầu tài khoản vào app → +xu cho từng con (một lần / con).
- * Số lạ đếm vào giới hạn sai theo IP (chặn dò số hàng loạt). Bản app 1.0.0 gửi kèm mật khẩu → bỏ qua.
+ * học sinh → DEVICE_BLOCKED (ghi lại + chuông thầy). Thiếu mã máy → UPDATE_REQUIRED. Máy mới với tài khoản này → chuông cho thầy.
+ * Mỗi máy một phiên. +xu "bố mẹ cài app" cho từng con (một lần / con). Số lạ đếm vào giới hạn sai theo IP (chặn dò số hàng loạt).
  */
 export async function login(input: { phone: string; password?: string }, meta: ReqMeta & { deviceHash?: string | null }): Promise<{ token: string; parent: Parent; mustChangePassword: boolean }> {
   const phone = normalizePhone(input.phone);
@@ -98,15 +98,21 @@ export async function login(input: { phone: string; password?: string }, meta: R
     ip.fail(e);
     throw e;
   }
+  // Không có mã máy (app 1.0.0, gọi API tay) thì không chặn được máy học sinh → bắt cập nhật app (PLAN mục 7.1)
   const deviceHash = meta.deviceHash ?? null;
-  if (await isStudentDevice(deviceHash)) throw new ParentError("DEVICE_BLOCKED", DEVICE_BLOCKED_MSG);
-  const [everUsed, seenHere] = await Promise.all([
-    prisma.parentSession.count({ where: { parentId: parent.id } }),
-    deviceHash ? prisma.parentSession.count({ where: { parentId: parent.id, deviceHash } }) : Promise.resolve(0),
-  ]);
+  if (!deviceHash) throw new ParentError("UPDATE_REQUIRED", UPDATE_APP_MSG);
+  const student = await studentOnDevice(deviceHash);
+  if (student) {
+    await recordBlockedAttempt(deviceHash, student, parent, meta.deviceName ?? null, meta.now);
+    throw new ParentError("DEVICE_BLOCKED", DEVICE_BLOCKED_MSG);
+  }
+  const seenHere = await prisma.parentSession.count({ where: { parentId: parent.id, deviceHash } });
+  // Một máy một phiên: gỡ app cài lại / đăng nhập lại thì phiên cũ trên máy này hết hiệu lực (trang thầy đếm đúng số máy)
+  await prisma.parentSession.updateMany({ where: { parentId: parent.id, deviceHash, revokedAt: null }, data: { revokedAt: meta.now } });
   const token = await createSession(parent.id, { ...meta, deviceHash }, meta.now);
   if (seenHere === 0) await notifyNewDevice(parent, meta.deviceName ?? null).catch((e) => console.error("[parent-login] chuông máy mới", e));
-  if (everUsed === 0) for (const l of parent.links) await awardFirstLink({ id: l.studentId, firstLink: true });
+  // Xu "bố mẹ cài app": một lần / con (khoá theo con) nên gọi lại mỗi lần đăng nhập là an toàn, con thầy gắn sau cũng được
+  for (const l of parent.links) await awardFirstLink({ id: l.studentId, firstLink: true });
   return { token, parent: toParent({ ...parent, mustChangePassword: false }), mustChangePassword: false };
 }
 
