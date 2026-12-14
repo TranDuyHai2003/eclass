@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DIFFICULTIES, type Difficulty } from "@/lib/phao-dai/config";
 import { MAPS, type MapDef } from "@/lib/phao-dai/map";
 import type { Grade, Topic } from "@/lib/phao-dai/questions";
 import { SoundIcon } from "./icons";
+import { preloadKit } from "./kit";
 import { bestKey, loadBest, loadSettings, saveSettings, type Quality, type Settings, type Setup } from "./storage";
 import { Tutorial } from "./Tutorial";
 
@@ -46,6 +47,8 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [tutorial, setTutorial] = useState(false);
   const best = useMemo(() => loadBest(), []);
+  // tải trước mô hình 3D trong lúc chọn (vào trận không phải chờ)
+  useEffect(() => preloadKit(), []);
   const gen = topics.filter((t) => !t.bank);
   const bank = topics.filter((t) => t.bank);
   const byGrade = (list: Topic[], g: Grade) => list.filter((t) => t.grade === g);
@@ -235,6 +238,13 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
             </li>
           </ul>
         </details>
+        <p className="mt-4 text-center text-xs text-slate-500">
+          Mô hình lâu đài, tháp, tường, cây:{" "}
+          <a href="https://kaylousberg.com" target="_blank" rel="noreferrer" className="underline hover:text-slate-300">
+            KayKit — Kay Lousberg
+          </a>{" "}
+          (CC0)
+        </p>
       </div>
       {tutorial && (
         <div className="fixed inset-0 z-50">

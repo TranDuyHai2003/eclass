@@ -7,14 +7,16 @@
  */
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Bloom, EffectComposer, HueSaturation, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { ENEMIES, SKILLS, TOWERS, type EnemyKind, type TowerKind } from "@/lib/phao-dai/config";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
-import { BAT_Y, HP_BAR_Y, PALETTE, crystalClusterGeometry, deadTreeGeometry, enemyGeometry, rockGeometry, torchGeometry, treeGeometry } from "./models";
+import { EdgeWalls, KitCastle, KitDecor, KitTower, PathFences, kitTowerTop } from "./KitScene";
+import { BAT_Y, HP_BAR_Y, PALETTE, enemyGeometry, torchGeometry } from "./models";
 import { brickTexture, cliffTexture, cloudTexture, groundTexture, lavaTexture, plankTexture, softTexture } from "./textures";
 
 export interface TowerView {
@@ -42,8 +44,12 @@ interface SceneProps {
 }
 
 const ENEMY_KINDS: EnemyKind[] = ["wolf", "golem", "bat", "boss"];
-const MAX_ENEMIES: Record<EnemyKind, number> = { wolf: 64, golem: 32, bat: 48, boss: 2 };
-const TOWER_TOP: Record<TowerKind, number> = { cannon: 1.15, tesla: 2.0, frost: 1.65 };
+const MAX_ENEMIES: Record<EnemyKind, number> = {
+  wolf: 64,
+  golem: 32,
+  bat: 48,
+  boss: 2,
+};
 
 export function Scene(p: SceneProps) {
   const map = p.ctrl.game.map;
@@ -69,16 +75,21 @@ export function Scene(p: SceneProps) {
       />
       <Board map={map} high={p.high} />
       {th.river && <River ctrl={p.ctrl} map={map} />}
-      <Decor map={map} high={p.high} />
       <Clouds map={map} high={p.high} />
       <Torches ctrl={p.ctrl} map={map} />
       <Portal ctrl={p.ctrl} />
-      <Castle ctrl={p.ctrl} />
+      {/* mô hình KayKit tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
+      <Suspense fallback={null}>
+        <KitDecor map={map} high={p.high} />
+        <PathFences map={map} high={p.high} />
+        <EdgeWalls map={map} high={p.high} />
+        <KitCastle ctrl={p.ctrl} />
+        {p.towers.map((t) => (
+          <KitTower key={t.id} ctrl={p.ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={p.high} onSelect={p.onSelectPad} />
+        ))}
+      </Suspense>
       {map.pads.map((pad, i) => (
         <Pad key={i} index={i} x={pad.x} z={pad.z} selected={p.selectedPad === i} hasTower={p.towers.some((t) => t.pad === i)} onSelect={p.onSelectPad} />
-      ))}
-      {p.towers.map((t) => (
-        <TowerModel key={t.id} ctrl={p.ctrl} tower={t} onSelect={p.onSelectPad} high={p.high} />
       ))}
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
       <Enemies ctrl={p.ctrl} high={p.high} />
@@ -87,6 +98,13 @@ export function Scene(p: SceneProps) {
       <Effects ctrl={p.ctrl} />
       <Particles ctrl={p.ctrl} high={p.high} />
       {p.targeting && <TargetPlane map={map} onTarget={p.onTarget} />}
+      {p.high && (
+        <EffectComposer multisampling={4}>
+          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
+          <HueSaturation saturation={0.12} />
+          <Vignette offset={0.32} darkness={0.45} />
+        </EffectComposer>
+      )}
     </>
   );
 }
@@ -169,7 +187,10 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       // toạ độ điểm ảnh trên trang (cộng vị trí canvas)
       const v = new THREE.Vector3(x, y, z).applyMatrix4(view).applyMatrix4(proj);
       const r = dom.getBoundingClientRect();
-      return { x: r.left + ((v.x + 1) / 2) * size.width, y: r.top + ((1 - v.y) / 2) * size.height };
+      return {
+        x: r.left + ((v.x + 1) / 2) * size.width,
+        y: r.top + ((1 - v.y) / 2) * size.height,
+      };
     });
   }, [size, ctrl, insetTop, insetBottom, dom]);
   useFrame(() => {
@@ -197,7 +218,11 @@ function Board({ map, high }: { map: MapDef; high: boolean }) {
     const side = (len: number) => {
       const t = cliffTexture(th.cliff).clone();
       t.repeat.set(len / 4, 0.5);
-      return new THREE.MeshStandardMaterial({ map: t, color: "#ffffff", flatShading: true });
+      return new THREE.MeshStandardMaterial({
+        map: t,
+        color: "#ffffff",
+        flatShading: true,
+      });
     };
     const top = new THREE.MeshStandardMaterial({ color: th.grassDark });
     const bottom = new THREE.MeshStandardMaterial({ color: th.cliff });
@@ -331,107 +356,45 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
   );
 }
 
-type DecorKind = "pine" | "round" | "rock" | "crystal" | "dead";
-
-/** Cây, đá, cụm pha lê đặt ngẫu nhiên cố định (seed), tránh đường, bệ, lâu đài, sông; vẽ bằng InstancedMesh */
-function Decor({ map, high }: { map: MapDef; high: boolean }) {
-  const th = map.theme;
-  const geos = useMemo(() => {
-    const misty = th.mist > 0;
-    return {
-      pine: treeGeometry(false, misty ? "#3f7a5a" : PALETTE.leaf, misty ? "#5d9473" : PALETTE.leafLight),
-      round: treeGeometry(true),
-      rock: rockGeometry(th.river ? "#5a4a48" : th.mist ? "#8e96a3" : PALETTE.rock),
-      crystal: crystalClusterGeometry(),
-      dead: deadTreeGeometry(),
-    } satisfies Record<DecorKind, THREE.BufferGeometry>;
-  }, [th.mist, th.river]);
-  const groups = useMemo(() => {
-    const weights: [DecorKind, number][] = th.river
-      ? [
-          ["dead", 0.4],
-          ["rock", 0.45],
-          ["crystal", 0.15],
-        ]
-      : th.mist
-        ? [
-            ["pine", 0.55],
-            ["rock", 0.3],
-            ["crystal", 0.15],
-          ]
-        : [
-            ["pine", 0.36],
-            ["round", 0.34],
-            ["rock", 0.15],
-            ["crystal", 0.15],
-          ];
-    const r = createRng(20261213 + map.id.length);
-    const want = Math.round(th.trees * (high ? 1 : 0.6));
-    const out: { kind: DecorKind; x: number; z: number; s: number; rot: number }[] = [];
-    for (let guard = 0; out.length < want && guard < 4000; guard++) {
-      const x = (r.next() - 0.5) * (map.width - 1.2);
-      const z = (r.next() - 0.5) * (map.depth - 1.2);
-      if (distanceToPath(map.path, { x, z }) < 1.5) continue;
-      if (map.pads.some((q) => Math.hypot(q.x - x, q.z - z) < 1.4)) continue;
-      if (Math.hypot(map.core.x - x, map.core.z - z) < 2.6) continue;
-      if (Math.hypot(map.path[0].x - x, map.path[0].z - z) < 1.8) continue;
-      if (th.river && Math.abs(x - th.river.x) < th.river.width / 2 + 0.7) continue;
-      if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 0.9)) continue;
-      let k = r.next();
-      let kind: DecorKind = weights[0][0];
-      for (const [name, w] of weights) {
-        if (k < w) {
-          kind = name;
-          break;
-        }
-        k -= w;
-      }
-      out.push({ kind, x, z, s: 0.8 + r.next() * 0.5, rot: r.next() * Math.PI * 2 });
-    }
-    const by: Partial<Record<DecorKind, typeof out>> = {};
-    for (const o of out) (by[o.kind] ??= []).push(o);
-    return Object.entries(by) as [DecorKind, typeof out][];
-  }, [map, th, high]);
-  return (
-    <group>
-      {groups.map(([kind, items]) => (
-        <DecorBatch key={kind + items.length} geo={geos[kind]} items={items} glow={kind === "crystal"} shadow={high} />
-      ))}
-    </group>
-  );
-}
-
-function DecorBatch({ geo, items, glow, shadow }: { geo: THREE.BufferGeometry; items: { x: number; z: number; s: number; rot: number }[]; glow: boolean; shadow: boolean }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
-    items.forEach((it, i) => m.setMatrixAt(i, _m.compose(_p.set(it.x, 0, it.z), _q.setFromAxisAngle(_yAxis, it.rot), _s.setScalar(it.s))));
-    m.instanceMatrix.needsUpdate = true;
-    m.computeBoundingSphere();
-  }, [items]);
-  return (
-    <instancedMesh ref={ref} args={[geo, undefined, items.length]} castShadow={shadow} receiveShadow={false}>
-      <meshStandardMaterial vertexColors flatShading emissive={glow ? "#3aa6c8" : "#000000"} emissiveIntensity={glow ? 0.55 : 0} roughness={glow ? 0.3 : 0.9} />
-    </instancedMesh>
-  );
-}
-
 /** Mây trôi dưới đảo; bản đồ sương có thêm lớp sương trôi trên mặt */
 function Clouds({ map, high }: { map: MapDef; high: boolean }) {
   const tex = cloudTexture();
   const refs = useRef<(THREE.Sprite | null)[]>([]);
   const items = useMemo(() => {
     const r = createRng(777);
-    const list: { x: number; y: number; z: number; w: number; speed: number; opacity: number; over: boolean }[] = [];
+    const list: {
+      x: number;
+      y: number;
+      z: number;
+      w: number;
+      speed: number;
+      opacity: number;
+      over: boolean;
+    }[] = [];
     for (let i = 0; i < (high ? 8 : 4); i++) {
       const side = i % 2 ? 1 : -1;
-      list.push({ x: (r.next() - 0.5) * map.width * 1.4, y: -3.5 - r.next() * 3, z: side * (map.depth / 2 + 1 + r.next() * 3), w: 6 + r.next() * 5, speed: 0.15 + r.next() * 0.2, opacity: 0.85, over: false });
+      list.push({
+        x: (r.next() - 0.5) * map.width * 1.4,
+        y: -3.5 - r.next() * 3,
+        z: side * (map.depth / 2 + 1 + r.next() * 3),
+        w: 6 + r.next() * 5,
+        speed: 0.15 + r.next() * 0.2,
+        opacity: 0.85,
+        over: false,
+      });
     }
     const mist = map.theme.mist;
     if (mist > 0) {
       for (let i = 0; i < (high ? 10 : 5); i++) {
-        list.push({ x: (r.next() - 0.5) * map.width, y: 1.6 + r.next() * 1.2, z: (r.next() - 0.5) * map.depth, w: 5 + r.next() * 4, speed: 0.25 + r.next() * 0.3, opacity: 0.32 * mist + 0.1, over: true });
+        list.push({
+          x: (r.next() - 0.5) * map.width,
+          y: 1.6 + r.next() * 1.2,
+          z: (r.next() - 0.5) * map.depth,
+          w: 5 + r.next() * 4,
+          speed: 0.25 + r.next() * 0.3,
+          opacity: 0.32 * mist + 0.1,
+          over: true,
+        });
       }
     }
     return list;
@@ -531,159 +494,58 @@ function Torches({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
 function Portal({ ctrl }: { ctrl: Controller }) {
   const a = ctrl.game.map.path[0];
   const b = ctrl.game.map.path[1];
-  const rot = Math.atan2(b.x - a.x, b.z - a.z);
+  // vòm nghiêng về phía camera (nhìn thẳng dọc đường thì vòm chỉ là một tấm mỏng)
+  const rot = Math.atan2(b.x - a.x, b.z - a.z) - 0.75;
   const swirl = useRef<THREE.Mesh>(null);
   const ring = useRef<THREE.Mesh>(null);
+  const ground = useRef<THREE.Mesh>(null);
   const brick = brickTexture();
   const soft = softTexture();
   useFrame((_, d) => {
     if (swirl.current) swirl.current.rotation.z += d * 2;
     if (ring.current) ring.current.rotation.z -= d * 0.8;
+    if (ground.current) ground.current.rotation.z += d * 1.4;
   });
   return (
-    <group position={[a.x + 0.4, 0, a.z]} rotation={[0, rot, 0]}>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.95, 0.9, 0]} castShadow>
-          <boxGeometry args={[0.42, 1.8, 0.55]} />
-          <meshStandardMaterial map={brick} color="#5d5c74" flatShading />
-        </mesh>
-      ))}
-      <mesh position={[0, 1.9, 0]} castShadow>
-        <boxGeometry args={[2.5, 0.42, 0.65]} />
-        <meshStandardMaterial map={brick} color="#4b4a62" flatShading />
+    <group position={[a.x + 0.4, 0, a.z]}>
+      {/* xoáy tím trên mặt đất */}
+      <mesh ref={ground} position={[0.5, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.25, 1.05, 7, 1]} />
+        <meshBasicMaterial color="#8b4fe0" transparent opacity={0.75} depthWrite={false} toneMapped={false} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * 0.95, 2.25, 0]}>
-          <octahedronGeometry args={[0.16, 0]} />
-          <meshStandardMaterial color="#b48cff" emissive="#7b3fd4" emissiveIntensity={1.2} flatShading />
-        </mesh>
-      ))}
-      <mesh ref={swirl} position={[0, 0.9, 0]}>
-        <circleGeometry args={[0.8, 7]} />
-        <meshBasicMaterial color="#7b3fd4" side={THREE.DoubleSide} toneMapped={false} />
+      <mesh position={[0.5, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[1.25, 24]} />
+        <meshBasicMaterial map={soft} color="#6d28d9" transparent opacity={0.8} depthWrite={false} />
       </mesh>
-      <mesh ref={ring} position={[0, 0.9, 0.01]}>
-        <ringGeometry args={[0.35, 0.55, 5]} />
-        <meshBasicMaterial color="#c9a2ff" side={THREE.DoubleSide} toneMapped={false} />
-      </mesh>
-      <sprite position={[0, 0.9, 0.2]} scale={[2.6, 2.6, 1]}>
-        <spriteMaterial map={soft} color="#9b5cff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
-    </group>
-  );
-}
-
-/** Lâu đài gạch + cờ + Pha Lê (cuối đường); loé đỏ khi quái lọt vào */
-function Castle({ ctrl }: { ctrl: Controller }) {
-  const map = ctrl.game.map;
-  const c = map.core;
-  const last = map.path[map.path.length - 1];
-  const gateRot = Math.atan2(last.x - c.x, last.z - c.z);
-  const gem = useRef<THREE.Mesh>(null);
-  const gemMat = useRef<THREE.MeshStandardMaterial>(null);
-  const flags = useRef<(THREE.Group | null)[]>([]);
-  const red = useMemo(() => new THREE.Color("#ff3344"), []);
-  const cyan = useMemo(() => new THREE.Color(PALETTE.crystal), []);
-  const brick = brickTexture();
-  const soft = softTexture();
-  useFrame(() => {
-    const t = ctrl.clock;
-    if (gem.current) {
-      gem.current.rotation.y = t * 0.8;
-      gem.current.position.y = 2.6 + Math.sin(t * 2) * 0.12;
-    }
-    flags.current.forEach((f, i) => {
-      if (f) f.rotation.y = Math.sin(t * 3 + i) * 0.35;
-    });
-    if (gemMat.current) {
-      let flash = 0;
-      for (let i = ctrl.fx.length - 1; i >= 0; i--) {
-        const f = ctrl.fx[i];
-        if (f.ev.type === "leak") {
-          flash = Math.max(0, 1 - (t - f.at) / 0.6);
-          break;
-        }
-      }
-      gemMat.current.emissive.copy(cyan).lerp(red, flash);
-      gemMat.current.emissiveIntensity = 0.7 + flash * 1.2;
-    }
-  });
-  const turrets: [number, number][] = [
-    [-1.1, -1.1],
-    [1.1, -1.1],
-    [-1.1, 1.1],
-    [1.1, 1.1],
-  ];
-  return (
-    <group position={[c.x, 0, c.z]}>
-      <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.55, 1.75, 0.7, 8]} />
-        <meshStandardMaterial map={brick} color={PALETTE.stone} flatShading />
-      </mesh>
-      {/* răng cưa trên tường */}
-      {Array.from({ length: 8 }, (_, i) => {
-        const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 1.45, 0.82, Math.sin(a) * 1.45]} rotation={[0, -a, 0]} castShadow>
-            <boxGeometry args={[0.28, 0.2, 0.5]} />
-            <meshStandardMaterial map={brick} color={PALETTE.stoneLight} flatShading />
+      <group rotation={[0, rot, 0]}>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.95, 0.9, 0]} castShadow>
+            <boxGeometry args={[0.42, 1.8, 0.55]} />
+            <meshStandardMaterial map={brick} color="#5d5c74" flatShading />
           </mesh>
-        );
-      })}
-      <mesh position={[0, 0.72, 0]}>
-        <cylinderGeometry args={[1.58, 1.58, 0.06, 8]} />
-        <meshStandardMaterial color={PALETTE.gold} metalness={0.5} roughness={0.35} />
-      </mesh>
-      {/* cổng */}
-      <group rotation={[0, gateRot, 0]}>
-        <mesh position={[0, 0.3, 1.62]}>
-          <boxGeometry args={[0.7, 0.6, 0.12]} />
-          <meshStandardMaterial color="#3b2414" flatShading />
+        ))}
+        <mesh position={[0, 1.9, 0]} castShadow>
+          <boxGeometry args={[2.5, 0.42, 0.65]} />
+          <meshStandardMaterial map={brick} color="#4b4a62" flatShading />
         </mesh>
-        <mesh position={[0, 0.64, 1.64]}>
-          <boxGeometry args={[0.86, 0.1, 0.14]} />
-          <meshStandardMaterial color={PALETTE.gold} metalness={0.5} roughness={0.35} />
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.95, 2.25, 0]}>
+            <octahedronGeometry args={[0.16, 0]} />
+            <meshStandardMaterial color="#b48cff" emissive="#7b3fd4" emissiveIntensity={1.2} flatShading />
+          </mesh>
+        ))}
+        <mesh ref={swirl} position={[0, 0.9, 0]}>
+          <circleGeometry args={[0.8, 7]} />
+          <meshBasicMaterial color="#7b3fd4" side={THREE.DoubleSide} toneMapped={false} />
         </mesh>
+        <mesh ref={ring} position={[0, 0.9, 0.01]}>
+          <ringGeometry args={[0.35, 0.55, 5]} />
+          <meshBasicMaterial color="#c9a2ff" side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+        <sprite position={[0, 0.9, 0.2]} scale={[2.6, 2.6, 1]}>
+          <spriteMaterial map={soft} color="#9b5cff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </sprite>
       </group>
-      {turrets.map(([x, z], i) => (
-        <group key={i} position={[x, 0, z]}>
-          <mesh position={[0, 1.0, 0]} castShadow>
-            <cylinderGeometry args={[0.32, 0.36, 1.3, 6]} />
-            <meshStandardMaterial map={brick} color={PALETTE.stoneLight} flatShading />
-          </mesh>
-          <mesh position={[0, 1.95, 0]} castShadow>
-            <coneGeometry args={[0.45, 0.7, 6]} />
-            <meshStandardMaterial color={i % 2 ? "#3d5a8c" : PALETTE.stoneDark} flatShading />
-          </mesh>
-          <mesh position={[0, 2.5, 0]}>
-            <cylinderGeometry args={[0.015, 0.015, 0.4, 4]} />
-            <meshStandardMaterial color="#3a2a1a" />
-          </mesh>
-          <group
-            ref={(g) => {
-              flags.current[i] = g;
-            }}
-            position={[0, 2.6, 0]}
-          >
-            <mesh position={[0.14, 0, 0]}>
-              <planeGeometry args={[0.28, 0.16]} />
-              <meshStandardMaterial color={i % 2 ? "#e0464e" : "#f2c14e"} side={THREE.DoubleSide} />
-            </mesh>
-          </group>
-        </group>
-      ))}
-      <mesh position={[0, 1.0, 0]}>
-        <cylinderGeometry args={[0.5, 0.7, 0.6, 8]} />
-        <meshStandardMaterial color={PALETTE.gold} metalness={0.5} roughness={0.35} />
-      </mesh>
-      <mesh ref={gem} position={[0, 2.6, 0]} scale={[0.7, 1.25, 0.7]} castShadow>
-        <octahedronGeometry args={[0.8, 0]} />
-        <meshStandardMaterial ref={gemMat} color={PALETTE.crystal} emissive={PALETTE.crystal} emissiveIntensity={0.7} flatShading metalness={0.1} roughness={0.15} />
-      </mesh>
-      <sprite position={[0, 2.6, 0]} scale={[3.2, 3.2, 1]}>
-        <spriteMaterial map={soft} color="#7fe9ff" transparent opacity={0.4} depthWrite={false} blending={THREE.AdditiveBlending} />
-      </sprite>
-      <pointLight position={[0, 2.6, 0]} color={PALETTE.crystal} intensity={6} distance={6} />
     </group>
   );
 }
@@ -785,173 +647,6 @@ function TargetPlane({ map, onTarget }: { map: MapDef; onTarget: (x: number, z: 
 }
 
 // ───────────── Tháp ─────────────
-
-function TowerModel({ ctrl, tower, onSelect, high }: { ctrl: Controller; tower: TowerView; onSelect: (pad: number) => void; high: boolean }) {
-  const pad = ctrl.game.map.pads[tower.pad];
-  const root = useRef<THREE.Group>(null);
-  const head = useRef<THREE.Group>(null);
-  const top = useRef<THREE.Mesh>(null);
-  const shards = useRef<THREE.Group>(null);
-  const pop = useRef({ level: -1, at: 0 });
-  const lv = tower.level;
-  const brick = brickTexture();
-  useFrame((_, d) => {
-    const t = ctrl.game.towers.find((x) => x.id === tower.id);
-    // nảy lên khi vừa xây / nâng cấp
-    if (pop.current.level !== lv) pop.current = { level: lv, at: ctrl.clock };
-    const k = ctrl.clock - pop.current.at;
-    if (root.current) {
-      const s = k < 0.4 ? 1 + Math.sin((k / 0.4) * Math.PI) * 0.22 : 1;
-      root.current.scale.set(s, s, s);
-    }
-    if (head.current && t) {
-      // xoay nòng về hướng mục tiêu (đường ngắn nhất) + giật lùi khi bắn
-      let diff = t.aim - head.current.rotation.y;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      head.current.rotation.y += diff * Math.min(1, d * 12);
-      let recoil = 0;
-      for (let i = ctrl.fx.length - 1; i >= 0; i--) {
-        const f = ctrl.fx[i];
-        if (ctrl.clock - f.at > 0.15) break;
-        if (f.ev.type === "fire" && f.ev.tower === tower.id) {
-          recoil = 1 - (ctrl.clock - f.at) / 0.15;
-          break;
-        }
-      }
-      head.current.position.z = -Math.cos(head.current.rotation.y) * recoil * 0.08;
-      head.current.position.x = -Math.sin(head.current.rotation.y) * recoil * 0.08;
-    }
-    if (top.current) {
-      top.current.rotation.y += d * 1.6;
-      top.current.position.y = TOWER_TOP[tower.kind] - 0.05 + Math.sin(ctrl.clock * 3 + tower.id) * 0.06;
-    }
-    if (shards.current) shards.current.rotation.y -= d * 1.2;
-  });
-  const trim = <meshStandardMaterial color={PALETTE.gold} metalness={0.55} roughness={0.3} />;
-  return (
-    <group
-      ref={root}
-      position={[pad.x, 0.2, pad.z]}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(tower.pad);
-      }}
-    >
-      {/* bậc cấp: vạch vàng trên đế */}
-      {Array.from({ length: lv + 1 }, (_, i) => (
-        <mesh key={i} position={[-0.2 + i * 0.2, 0.06, 0.62]}>
-          <boxGeometry args={[0.12, 0.08, 0.08]} />
-          {trim}
-        </mesh>
-      ))}
-      {/* cờ đuôi nheo từ cấp 2 */}
-      {lv >= 1 && (
-        <group position={[-0.5, 0, -0.35]}>
-          <mesh position={[0, 0.7, 0]}>
-            <cylinderGeometry args={[0.02, 0.02, 1.4, 4]} />
-            <meshStandardMaterial color="#3a2a1a" />
-          </mesh>
-          <mesh position={[0.16, 1.25, 0]}>
-            <planeGeometry args={[0.32, 0.2]} />
-            <meshStandardMaterial color={lv >= 2 ? "#8b6cff" : "#e0464e"} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      )}
-      {tower.kind === "cannon" && (
-        <>
-          <mesh position={[0, 0.32, 0]} castShadow={high}>
-            <cylinderGeometry args={[0.5, 0.58, 0.64, 8]} />
-            <meshStandardMaterial map={brick} color={lv >= 2 ? "#7d9cd0" : PALETTE.stone} flatShading />
-          </mesh>
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            return (
-              <mesh key={i} position={[Math.cos(a) * 0.46, 0.7, Math.sin(a) * 0.46]} rotation={[0, -a, 0]}>
-                <boxGeometry args={[0.12, 0.14, 0.18]} />
-                <meshStandardMaterial map={brick} color={PALETTE.stoneLight} flatShading />
-              </mesh>
-            );
-          })}
-          {lv >= 1 && (
-            <mesh position={[0, 0.66, 0]}>
-              <cylinderGeometry args={[0.52, 0.52, 0.06, 8]} />
-              {trim}
-            </mesh>
-          )}
-          <group ref={head} position={[0, 0.9, 0]}>
-            <mesh castShadow={high}>
-              <sphereGeometry args={[0.3 + lv * 0.04, 10, 8]} />
-              <meshStandardMaterial color="#3a3f4f" flatShading metalness={0.3} roughness={0.5} />
-            </mesh>
-            <mesh position={[0, 0.02, 0.36]} rotation={[Math.PI / 2 - 0.15, 0, 0]} castShadow={high}>
-              <cylinderGeometry args={[0.11 + lv * 0.02, 0.13 + lv * 0.02, 0.6, 8]} />
-              <meshStandardMaterial color="#2c303d" flatShading metalness={0.3} roughness={0.5} />
-            </mesh>
-            {lv >= 2 && (
-              <mesh position={[0, 0.07, 0.6]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
-                <torusGeometry args={[0.16, 0.035, 6, 10]} />
-                {trim}
-              </mesh>
-            )}
-          </group>
-        </>
-      )}
-      {tower.kind === "tesla" && (
-        <>
-          <mesh position={[0, 0.7, 0]} castShadow={high}>
-            <cylinderGeometry args={[0.26, 0.42, 1.4, 6]} />
-            <meshStandardMaterial map={brick} color={PALETTE.stoneDark} flatShading />
-          </mesh>
-          {Array.from({ length: lv + 1 }, (_, i) => (
-            <mesh key={i} position={[0, 0.5 + i * 0.35, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.36 - i * 0.04, 0.04, 6, 12]} />
-              {trim}
-            </mesh>
-          ))}
-          {[-1, 1].map((s) => (
-            <mesh key={s} position={[s * 0.3, 1.45, 0]} rotation={[0, 0, -s * 0.5]}>
-              <cylinderGeometry args={[0.025, 0.04, 0.45, 5]} />
-              <meshStandardMaterial color="#b6bcc9" metalness={0.6} roughness={0.3} />
-            </mesh>
-          ))}
-          <mesh ref={top} position={[0, TOWER_TOP.tesla, 0]}>
-            <icosahedronGeometry args={[0.24 + lv * 0.04, 0]} />
-            <meshStandardMaterial color="#f7e36a" emissive="#c77dff" emissiveIntensity={1.1} flatShading />
-          </mesh>
-        </>
-      )}
-      {tower.kind === "frost" && (
-        <>
-          <mesh position={[0, 0.5, 0]} castShadow={high}>
-            <cylinderGeometry args={[0.36, 0.48, 1.0, 6]} />
-            <meshStandardMaterial map={brick} color="#cfeeff" flatShading />
-          </mesh>
-          {lv >= 1 && (
-            <mesh position={[0, 1.02, 0]}>
-              <cylinderGeometry args={[0.4, 0.4, 0.06, 6]} />
-              {trim}
-            </mesh>
-          )}
-          <mesh ref={top} position={[0, TOWER_TOP.frost, 0]} scale={[1, 1.5, 1]}>
-            <octahedronGeometry args={[0.26 + lv * 0.05, 0]} />
-            <meshStandardMaterial color="#e6fbff" emissive="#5fd0ff" emissiveIntensity={0.9} flatShading transparent opacity={0.92} />
-          </mesh>
-          <group ref={shards} position={[0, TOWER_TOP.frost - 0.05, 0]}>
-            {Array.from({ length: 2 + lv }, (_, i) => {
-              const a = (i / (2 + lv)) * Math.PI * 2;
-              return (
-                <mesh key={i} position={[Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5]} scale={[0.6, 1.4, 0.6]}>
-                  <octahedronGeometry args={[0.08, 0]} />
-                  <meshStandardMaterial color="#e6fbff" emissive="#5fd0ff" emissiveIntensity={0.8} flatShading />
-                </mesh>
-              );
-            })}
-          </group>
-        </>
-      )}
-    </group>
-  );
-}
 
 // ───────────── Quái + thanh máu + bóng ─────────────
 
@@ -1198,7 +893,7 @@ function Effects({ ctrl }: { ctrl: Controller }) {
     let nw = 0;
     const towerTop = (id: number) => {
       const t = ctrl.game.towers.find((x) => x.id === id);
-      return t ? TOWER_TOP[t.kind] + 0.2 : 2;
+      return t ? kitTowerTop(t.kind, t.level) + 0.35 : 2;
     };
     const bolt = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number) => {
       if (!bolts.current || nz >= MAX) return;
@@ -1314,7 +1009,21 @@ interface Pool {
 
 function makePool(n: number): Pool {
   const f = () => new Float32Array(n);
-  return { x: f(), y: f(), z: f(), vx: f(), vy: f(), vz: f(), life: f(), max: f(), size: f(), grav: f(), grow: f(), col: Array.from({ length: n }, () => new THREE.Color()), next: 0 };
+  return {
+    x: f(),
+    y: f(),
+    z: f(),
+    vx: f(),
+    vy: f(),
+    vz: f(),
+    life: f(),
+    max: f(),
+    size: f(),
+    grav: f(),
+    grow: f(),
+    col: Array.from({ length: n }, () => new THREE.Color()),
+    next: 0,
+  };
 }
 
 const KILL_COLOR: Record<EnemyKind, string[]> = {
@@ -1349,7 +1058,21 @@ function Particles({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     if (!P || !mesh) return;
     const rnd = () => rng.next();
     const scale = high ? 1 : 0.45;
-    const emit = (x: number, y: number, z: number, count: number, o: { speed: number; up?: number; life: number; size: number; grav?: number; grow?: number; colors: string[] }) => {
+    const emit = (
+      x: number,
+      y: number,
+      z: number,
+      count: number,
+      o: {
+        speed: number;
+        up?: number;
+        life: number;
+        size: number;
+        grav?: number;
+        grow?: number;
+        colors: string[];
+      },
+    ) => {
       const n = Math.max(1, Math.round(count * scale));
       for (let k = 0; k < n; k++) {
         const i = P.next;
@@ -1375,43 +1098,133 @@ function Particles({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const e = f.ev;
       switch (e.type) {
         case "boom":
-          emit(e.x, 0.4, e.z, 10, { speed: 3, life: 0.5, size: 0.8, colors: SPARK });
-          emit(e.x, 0.3, e.z, 4, { speed: 0.6, up: 1.2, life: 0.9, size: 1.4, grav: 0.5, grow: 1.5, colors: SMOKE });
+          emit(e.x, 0.4, e.z, 10, {
+            speed: 3,
+            life: 0.5,
+            size: 0.8,
+            colors: SPARK,
+          });
+          emit(e.x, 0.3, e.z, 4, {
+            speed: 0.6,
+            up: 1.2,
+            life: 0.9,
+            size: 1.4,
+            grav: 0.5,
+            grow: 1.5,
+            colors: SMOKE,
+          });
           break;
         case "meteor":
-          emit(e.x, 0.5, e.z, 30, { speed: 5, life: 0.7, size: 1, colors: SPARK });
-          emit(e.x, 0.4, e.z, 14, { speed: 4, up: 1.4, life: 1.1, size: 1.6, grav: -14, colors: ["#5a3a30", "#3a2a24", "#7a5040"] });
-          emit(e.x, 0.3, e.z, 10, { speed: 1, up: 1.4, life: 1.2, size: 2.4, grav: 0.6, grow: 1.4, colors: SMOKE });
+          emit(e.x, 0.5, e.z, 30, {
+            speed: 5,
+            life: 0.7,
+            size: 1,
+            colors: SPARK,
+          });
+          emit(e.x, 0.4, e.z, 14, {
+            speed: 4,
+            up: 1.4,
+            life: 1.1,
+            size: 1.6,
+            grav: -14,
+            colors: ["#5a3a30", "#3a2a24", "#7a5040"],
+          });
+          emit(e.x, 0.3, e.z, 10, {
+            speed: 1,
+            up: 1.4,
+            life: 1.2,
+            size: 2.4,
+            grav: 0.6,
+            grow: 1.4,
+            colors: SMOKE,
+          });
           break;
         case "kill":
-          emit(e.x, 0.6, e.z, e.kind === "boss" ? 40 : 7, { speed: e.kind === "boss" ? 4 : 2.4, life: 0.6, size: e.kind === "boss" ? 1.6 : 0.9, colors: KILL_COLOR[e.kind] });
-          emit(e.x, 0.4, e.z, e.kind === "boss" ? 14 : 4, { speed: 0.6, up: 1, life: 0.7, size: 1.2, grav: 0.4, grow: 1.2, colors: ["#e9edf3", "#c9ced8"] });
+          emit(e.x, 0.6, e.z, e.kind === "boss" ? 40 : 7, {
+            speed: e.kind === "boss" ? 4 : 2.4,
+            life: 0.6,
+            size: e.kind === "boss" ? 1.6 : 0.9,
+            colors: KILL_COLOR[e.kind],
+          });
+          emit(e.x, 0.4, e.z, e.kind === "boss" ? 14 : 4, {
+            speed: 0.6,
+            up: 1,
+            life: 0.7,
+            size: 1.2,
+            grav: 0.4,
+            grow: 1.2,
+            colors: ["#e9edf3", "#c9ced8"],
+          });
           break;
         case "frost":
-          emit(e.x, 0.7, e.z, 4, { speed: 1.8, life: 0.45, size: 0.7, colors: ["#e6fbff", "#9fe3ff"] });
+          emit(e.x, 0.7, e.z, 4, {
+            speed: 1.8,
+            life: 0.45,
+            size: 0.7,
+            colors: ["#e6fbff", "#9fe3ff"],
+          });
           break;
         case "zap":
-          for (const p of e.points.slice(1)) emit(p.x, 0.7, p.z, 3, { speed: 2.4, life: 0.25, size: 0.6, grav: -4, colors: ["#fff59a", "#c77dff"] });
+          for (const p of e.points.slice(1))
+            emit(p.x, 0.7, p.z, 3, {
+              speed: 2.4,
+              life: 0.25,
+              size: 0.6,
+              grav: -4,
+              colors: ["#fff59a", "#c77dff"],
+            });
           break;
         case "leak": {
           const c = ctrl.game.map.core;
-          emit(c.x, 2.4, c.z, 14, { speed: 3, life: 0.6, size: 0.9, colors: ["#ff3344", "#ff7a8a", "#7fe9ff"] });
+          emit(c.x, 2.4, c.z, 14, {
+            speed: 3,
+            life: 0.6,
+            size: 0.9,
+            colors: ["#ff3344", "#ff7a8a", "#7fe9ff"],
+          });
           break;
         }
         case "freeze":
-          for (const en of ctrl.game.enemies) emit(en.x, 0.8, en.z, 5, { speed: 2, life: 0.6, size: 0.8, colors: ["#ffffff", "#d8f6ff", "#8fd4ff"] });
+          for (const en of ctrl.game.enemies)
+            emit(en.x, 0.8, en.z, 5, {
+              speed: 2,
+              life: 0.6,
+              size: 0.8,
+              colors: ["#ffffff", "#d8f6ff", "#8fd4ff"],
+            });
           break;
         case "build":
-          emit(e.x, 0.25, e.z, 14, { speed: 1.6, up: 0.6, life: 0.6, size: 1, grav: -2, grow: 0.8, colors: ["#d9c7a0", "#bfae8a", "#efe3c4"] });
+          emit(e.x, 0.25, e.z, 14, {
+            speed: 1.6,
+            up: 0.6,
+            life: 0.6,
+            size: 1,
+            grav: -2,
+            grow: 0.8,
+            colors: ["#d9c7a0", "#bfae8a", "#efe3c4"],
+          });
           break;
         case "waveStart": {
           const a = ctrl.game.map.path[0];
-          emit(a.x + 0.4, 0.9, a.z, 18, { speed: 2.5, life: 0.7, size: 0.9, grav: -2, colors: ["#a36bff", "#c9a2ff", "#7b3fd4"] });
+          emit(a.x + 0.4, 0.9, a.z, 18, {
+            speed: 2.5,
+            life: 0.7,
+            size: 0.9,
+            grav: -2,
+            colors: ["#a36bff", "#c9a2ff", "#7b3fd4"],
+          });
           break;
         }
         case "won": {
           const c = ctrl.game.map.core;
-          emit(c.x, 2.6, c.z, 80, { speed: 5, up: 1.6, life: 1.6, size: 1, grav: -6, colors: ["#f2c14e", "#7fe9ff", "#ff5d73", "#8b6cff", "#ffffff"] });
+          emit(c.x, 2.6, c.z, 80, {
+            speed: 5,
+            up: 1.6,
+            life: 1.6,
+            size: 1,
+            grav: -6,
+            colors: ["#f2c14e", "#7fe9ff", "#ff5d73", "#8b6cff", "#ffffff"],
+          });
           break;
         }
       }

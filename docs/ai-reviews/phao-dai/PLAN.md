@@ -110,6 +110,14 @@ Chưa làm ở GĐ 2: lưu lượt chơi, xếp hạng, xu (GĐ 3).
 - Giao diện: chọn bản đồ có hình xem trước, mục "Ngân hàng câu hỏi (mẫu)" riêng, kỷ lục theo bản đồ + độ khó (`phao-dai:best2`, đọc được kỷ lục GĐ 1), cột kỹ năng (Thiên Thạch → bấm chỗ thả, Đóng Băng, Khiên), phím W / E, âm thanh WebAudio (`audio.ts`), cài đặt tắt tiếng + đồ hoạ Cao / Thấp / Tự động (tự hạ khi FPS < 32 hai lần đo liền), hướng dẫn 5 bước (`Tutorial.tsx`).
 - Ngân hàng: `lib/phao-dai/bank/mau.json` (36 câu mẫu, 6 chủ đề lớp 10–12), `lib/phao-dai/bank.ts` (kiểm câu, bỏ câu lỗi có log), `scripts/phao-dai-import-bank.mjs` (JSON / JS chạy trong hộp cát, tên trường linh hoạt, đáp án chỉ số / chữ A–D / chữ phương án, báo cáo câu lỗi, kiểm KaTeX). Máy chủ nhớ 12 câu vừa hỏi mỗi người để không lặp câu ngân hàng.
 - Test: sim 22 (thêm bản đồ + kỹ năng), câu hỏi 32 (thêm ngân hàng: hợp lệ, KaTeX, đáp án đúng sau xáo, bỏ câu lỗi, không lặp), e2e thêm hướng dẫn / kỹ năng / tắt tiếng / đồ hoạ thấp / Cầu Dung Nham + câu ngân hàng / thanh trên điện thoại.
+- **Đồ hoạ đợt 2 (14/12, Hải chọn hướng "A + B": nâng code + bộ mô hình CC0):** dùng **KayKit Medieval Hexagon Pack**
+  (Kay Lousberg, CC0 — `public/games/phao-dai/kaykit/LICENSE.txt`, ~1,4 MB, 28 mô hình + 1 ảnh texture, tải trước khi
+  ở màn chọn): lâu đài, tháp (máy bắn đá = Pháo Đá, đầu quay theo mục tiêu + cánh tay bật khi bắn; tháp A = Sét;
+  tháp B = Băng; to dần theo cấp, cờ từ cấp 2), rào đá dọc đường (đường như trên thành luỹ), tường thành quanh đảo,
+  cây / đá / thùng. Bệ Pha Lê có 2 vòng vàng quay (như ảnh concept), lâu đài tự tìm chỗ sau bệ trong đảo. Cổng quái
+  nghiêng về camera + xoáy tím trên đất. Đồ hoạ Cao thêm bloom + tăng bão hoà + vignette (`@react-three/postprocessing`
+  có sẵn). Quái vẫn dựng bằng code (bộ KayKit không có quái). Muốn giống hẳn tranh concept phải dùng ảnh vẽ (hướng C,
+  ASSETS.md).
 - Khi có file 314 câu: `node scripts/phao-dai-import-bank.mjs <file> <tên>` → thêm import vào `FILES` trong `lib/phao-dai/bank.ts` → bỏ `mau` nếu muốn.
 
 ## 5. Rủi ro

@@ -296,6 +296,15 @@ try {
       await b.click(/^Về trận$/);
     });
 
+    await step("Mô hình KayKit (CC0) tải được: lâu đài, tháp, rào, ảnh texture, giấy phép", async () => {
+      const r = await b.ev(`const names = ["building_castle_blue.gltf", "building_tower_catapult_blue.gltf", "fence_stone_straight.gltf", "hexagons_medieval.png", "LICENSE.txt"];
+        const out = {};
+        for (const n of names) out[n] = (await fetch("/games/phao-dai/kaykit/" + n)).status;
+        out.license = /CC0/.test(await (await fetch("/games/phao-dai/kaykit/LICENSE.txt")).text());
+        return out;`);
+      expect(Object.entries(r).every(([k, v]) => (k === "license" ? v === true : v === 200)), JSON.stringify(r));
+    });
+
     await step("Không lỗi JS trên trang", async () => {
       expect(!b.errors.length, b.errors.join(" | "));
     });
