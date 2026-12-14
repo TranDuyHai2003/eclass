@@ -66,19 +66,22 @@ export function Scene(p: SceneProps) {
       {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
       <hemisphereLight args={[lava ? "#ffd9b8" : th.mist ? "#e4ecf7" : "#d6ecff", lava ? "#5a2e26" : "#5b6f3e", lava ? 1.1 : 1.05]} />
       <ambientLight color={lava ? "#7a4a5a" : "#7c7fb8"} intensity={0.18} />
+      {/* nắng chiều ấm, hơi thấp (bóng dài hơn → khối rõ hơn) */}
       <directionalLight
-        position={[-9, 17, 9]}
-        intensity={lava ? 2.0 : th.mist ? 1.8 : 2.15}
-        color={lava ? "#ffcf98" : th.mist ? "#f4f7ff" : "#fff1d6"}
+        position={[-10, 14, 10]}
+        intensity={lava ? 2.05 : th.mist ? 1.85 : 2.3}
+        color={lava ? "#ffcf98" : th.mist ? "#f4f7ff" : "#ffe6bf"}
         castShadow={p.high}
         shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-17}
-        shadow-camera-right={17}
-        shadow-camera-top={15}
-        shadow-camera-bottom={-15}
+        shadow-camera-left={-18}
+        shadow-camera-right={18}
+        shadow-camera-top={16}
+        shadow-camera-bottom={-16}
         shadow-bias={-0.0006}
         shadow-normalBias={0.02}
       />
+      {/* đèn hắt lạnh phía đối diện: mặt khuất nắng ngả lam thay vì tối xỉn */}
+      <directionalLight position={[9, 6, -8]} intensity={lava ? 0.25 : 0.45} color={lava ? "#ff9a6a" : "#9cc4ff"} />
       <IslandBoard map={map} high={p.high} />
       <FarIslets map={map} />
       <Grass map={map} high={p.high} />
@@ -115,7 +118,7 @@ export function Scene(p: SceneProps) {
           {/* bóng khuất ở chân tháp / cây / vách — cảm giác mô hình sa bàn */}
           <N8AO halfRes aoRadius={1.6} distanceFalloff={1.2} intensity={2.2} color="#241c3a" />
           <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
-          <HueSaturation saturation={0.04} />
+          <HueSaturation saturation={0.08} />
           <Vignette offset={0.32} darkness={0.45} />
         </EffectComposer>
       )}
@@ -149,70 +152,239 @@ function shakeAmount(ctrl: Controller) {
   return a;
 }
 
-/** Camera trực giao: dọc màn hình thì xoay để đường đi chạy từ trên xuống; thu phóng vừa khít bản đồ; rung khi nổ lớn */
+/** Giới hạn phóng to so với khung vừa vùng chơi; thu nhỏ tối đa = thấy cả đảo */
+const ZOOM_MAX = 2.4;
+/** Kéo quá bấy nhiêu điểm ảnh thì là kéo camera, không phải bấm */
+const DRAG_PX = 7;
+
+interface View {
+  /** Toạ độ trên mặt phẳng camera (đơn vị thế giới) của điểm nằm giữa vùng trống giữa hai thanh giao diện */
+  u: number;
+  v: number;
+  zoom: number;
+}
+
+/**
+ * Camera trực giao nhìn chéo. Dọc màn hình thì xoay để đường đi chạy từ trên xuống.
+ * Mặc định khung vừa VÙNG CHƠI (đường + bệ), gần hơn cả đảo; kéo một ngón / chuột để dời, chụm hai ngón / lăn chuột để
+ * phóng to thu nhỏ (từ thấy cả đảo tới ZOOM_MAX lần), chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch
+ * điểm bấm.
+ */
 function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop: number; insetBottom: number }) {
   const cam = useRef<THREE.OrthographicCamera>(null);
-  const base = useRef(new THREE.Vector3());
   const size = useThree((s) => s.size);
   const dom = useThree((s) => s.gl.domElement);
-  useLayoutEffect(() => {
-    const c = cam.current;
-    if (!c) return;
-    const { width: W, depth: D } = ctrl.game.map;
+  const view = useRef<View>({ u: 0, v: 0, zoom: 1 });
+  const goal = useRef<View>({ u: 0, v: 0, zoom: 1 });
+  const steady = useRef(new THREE.Matrix4());
+
+  // hướng nhìn, khung đảo / vùng chơi trên mặt phẳng camera, giới hạn phóng
+  const frame = useMemo(() => {
+    const map = ctrl.game.map;
+    const { width: W, depth: D } = map;
     const portrait = size.height > size.width * 1.05;
     const az = portrait ? Math.PI / 2 + 0.22 : 0.32;
     // góc nhìn hơi thấp hơn kiểu bàn cờ để thấy vách đảo (cảm giác sa bàn nổi)
     const el = portrait ? 0.98 : 0.84;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    c.position.copy(dir.clone().multiplyScalar(60));
-    c.up.set(0, 1, 0);
-    c.lookAt(0, 0, 0);
-    c.updateMatrixWorld();
-    // khung bao bản đồ trong không gian camera
-    const inv = c.matrixWorldInverse;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const x of [-W / 2, W / 2])
-      for (const z of [-D / 2, D / 2])
-        for (const y of [-2.2, 1.5]) {
-          const v = new THREE.Vector3(x, y, z).applyMatrix4(inv);
-          minX = Math.min(minX, v.x);
-          maxX = Math.max(maxX, v.x);
-          minY = Math.min(minY, v.y);
-          maxY = Math.max(maxY, v.y);
-        }
+    const m = new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
+    const right = new THREE.Vector3().setFromMatrixColumn(m, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(m, 1);
+    const box = (pts: [number, number][], ys: number[], pad: number) => {
+      const b = { minU: Infinity, maxU: -Infinity, minV: Infinity, maxV: -Infinity };
+      for (const [x, z] of pts)
+        for (const y of ys)
+          for (const [ox, oz] of [[-pad, -pad], [pad, -pad], [-pad, pad], [pad, pad]]) {
+            const q = new THREE.Vector3(x + ox, y, z + oz);
+            const u = q.dot(right);
+            const v = q.dot(up);
+            b.minU = Math.min(b.minU, u);
+            b.maxU = Math.max(b.maxU, u);
+            b.minV = Math.min(b.minV, v);
+            b.maxV = Math.max(b.maxV, v);
+          }
+      return b;
+    };
+    const island = box([[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]], [-2.2, 1.5], 0);
+    const play = box([...map.path, ...map.pads].map((p) => [p.x, p.z] as [number, number]), [0, 2.4], 1.1);
     const availH = Math.max(120, size.height - insetTop - insetBottom);
-    const zoom = Math.min(size.width / (maxX - minX), availH / (maxY - minY)) * 0.97;
-    // dời tâm: khung bao vào giữa vùng còn trống giữa hai thanh giao diện
-    const cx = (minX + maxX) / 2;
-    const cy = (minY + maxY) / 2 + (insetBottom - insetTop) / 2 / zoom;
-    const right = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(c.matrixWorld, 1);
-    c.position.addScaledVector(right, cx).addScaledVector(up, cy);
-    base.current.copy(c.position);
-    c.zoom = zoom;
-    c.updateProjectionMatrix();
+    const fit = (b: typeof island) => Math.min(size.width / (b.maxU - b.minU), availH / (b.maxV - b.minV)) * 0.97;
+    const zMin = fit(island);
+    const zPlay = Math.max(zMin, fit(play));
+    return {
+      dir,
+      right,
+      up,
+      island,
+      availH,
+      zMin,
+      zMax: zPlay * ZOOM_MAX,
+      home: { u: (play.minU + play.maxU) / 2, v: (play.minV + play.maxV) / 2, zoom: zPlay } as View,
+    };
+  }, [ctrl, size, insetTop, insetBottom]);
+
+  /** Giữ khung nhìn trong phạm vi đảo (khi khung rộng hơn đảo thì cho trượt trong phần dư) */
+  const clamp = (w: View) => {
+    const f = frame;
+    w.zoom = Math.min(f.zMax, Math.max(f.zMin, w.zoom));
+    const hw = size.width / 2 / w.zoom;
+    const hh = f.availH / 2 / w.zoom;
+    const lim = (c: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), c));
+    w.u = lim(w.u, f.island.minU + hw, f.island.maxU - hw);
+    w.v = lim(w.v, f.island.minV + hh, f.island.maxV - hh);
+    return w;
+  };
+
+  /** Đặt camera theo khung nhìn (chưa rung) */
+  const place = (c: THREE.OrthographicCamera, w: View) => {
+    const f = frame;
+    const shift = (insetBottom - insetTop) / 2 / w.zoom;
+    c.position.copy(f.dir).multiplyScalar(60).addScaledVector(f.right, w.u).addScaledVector(f.up, w.v + shift);
+    if (c.zoom !== w.zoom) {
+      c.zoom = w.zoom;
+      c.updateProjectionMatrix();
+    }
     c.updateMatrixWorld();
-    // chụp ma trận lúc đứng yên: phần rung màn hình không làm lệch điểm bấm (test e2e, chữ sát thương)
-    const view = c.matrixWorldInverse.clone();
-    const proj = c.projectionMatrix.clone();
+    steady.current.copy(c.matrixWorld).invert();
+  };
+
+  useLayoutEffect(() => {
+    const c = cam.current;
+    if (!c) return;
+    c.up.set(0, 1, 0);
+    c.position.copy(frame.dir);
+    c.lookAt(0, 0, 0);
+    view.current = clamp({ ...frame.home });
+    goal.current = { ...view.current };
+    place(c, view.current);
     ctrl.setProjector((x, y, z) => {
-      // toạ độ điểm ảnh trên trang (cộng vị trí canvas)
-      const v = new THREE.Vector3(x, y, z).applyMatrix4(view).applyMatrix4(proj);
+      // toạ độ điểm ảnh trên trang (cộng vị trí canvas), theo ma trận lúc chưa rung
+      const v = new THREE.Vector3(x, y, z).applyMatrix4(steady.current).applyMatrix4(c.projectionMatrix);
       const r = dom.getBoundingClientRect();
       return {
         x: r.left + ((v.x + 1) / 2) * size.width,
         y: r.top + ((1 - v.y) / 2) * size.height,
       };
     });
-  }, [size, ctrl, insetTop, insetBottom, dom]);
-  useFrame(() => {
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp / place chỉ đọc frame + size đã có trong deps
+  }, [frame, ctrl, dom, size]);
+
+  // kéo / chụm / lăn chuột
+  useLayoutEffect(() => {
+    const pts = new Map<number, { x: number; y: number }>();
+    let start: { x: number; y: number; u: number; v: number } | null = null;
+    let pinch: { d: number; zoom: number; au: number; av: number } | null = null;
+    const local = (e: { clientX: number; clientY: number }) => {
+      const r = dom.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    // điểm ảnh (sx, sy) trong canvas → toạ độ trên mặt phẳng camera theo khung nhìn w
+    const toPlane = (w: View, sx: number, sy: number) => ({
+      u: w.u + (sx - size.width / 2) / w.zoom,
+      v: w.v - (sy - (insetTop + frame.availH / 2)) / w.zoom,
+    });
+    const set = (w: View, snap: boolean) => {
+      clamp(w);
+      goal.current = w;
+      if (snap) view.current = { ...w };
+    };
+    const beginPan = () => {
+      const [p] = [...pts.values()];
+      start = p ? { x: p.x, y: p.y, u: view.current.u, v: view.current.v } : null;
+    };
+    const beginPinch = () => {
+      const [a, b] = [...pts.values()];
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const anchor = toPlane(view.current, m.x, m.y);
+      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), zoom: view.current.zoom, au: anchor.u, av: anchor.v };
+      ctrl.gestureMoved = true;
+    };
+    // chạm / bấm đúp tại chỗ → về khung mặc định
+    let lastTap = { at: -1e9, x: 0, y: 0 };
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      const p = local(e);
+      if (pts.size === 0) {
+        ctrl.gestureMoved = false;
+        // giờ tạo sự kiện (không phải giờ xử lý): khung hình chậm không làm lỡ chạm đúp
+        const now = e.timeStamp;
+        if (now - lastTap.at < 350 && Math.hypot(p.x - lastTap.x, p.y - lastTap.y) < 30) {
+          ctrl.resetView?.();
+          lastTap.at = -1e9;
+        } else lastTap = { at: now, x: p.x, y: p.y };
+      }
+      pts.set(e.pointerId, p);
+      if (pts.size === 1) beginPan();
+      else if (pts.size === 2) beginPinch();
+    };
+    const move = (e: PointerEvent) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, local(e));
+      if (pts.size >= 2 && pinch) {
+        const [a, b] = [...pts.values()];
+        const zoom = pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const w: View = { u: 0, v: 0, zoom: Math.min(frame.zMax, Math.max(frame.zMin, zoom)) };
+        w.u = pinch.au - (mx - size.width / 2) / w.zoom;
+        w.v = pinch.av + (my - (insetTop + frame.availH / 2)) / w.zoom;
+        set(w, true);
+        return;
+      }
+      if (!start) return;
+      const p = pts.get(e.pointerId)!;
+      const dx = p.x - start.x;
+      const dy = p.y - start.y;
+      if (!ctrl.gestureMoved && Math.hypot(dx, dy) < DRAG_PX) return;
+      ctrl.gestureMoved = true;
+      set({ u: start.u - dx / view.current.zoom, v: start.v + dy / view.current.zoom, zoom: view.current.zoom }, true);
+    };
+    const up = (e: PointerEvent) => {
+      if (!pts.delete(e.pointerId)) return;
+      if (ctrl.gestureMoved) lastTap.at = -1e9;
+      pinch = null;
+      if (pts.size === 1) beginPan();
+      else start = null;
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const p = local(e);
+      const g = goal.current;
+      const anchor = toPlane(g, p.x, p.y);
+      const zoom = Math.min(frame.zMax, Math.max(frame.zMin, g.zoom * Math.exp(-e.deltaY * 0.0015)));
+      set({ zoom, u: anchor.u - (p.x - size.width / 2) / zoom, v: anchor.v + (p.y - (insetTop + frame.availH / 2)) / zoom }, false);
+    };
+    ctrl.resetView = () => set({ ...frame.home }, false);
+    dom.addEventListener("pointerdown", down);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    dom.addEventListener("wheel", wheel, { passive: false });
+    return () => {
+      dom.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      dom.removeEventListener("wheel", wheel);
+      ctrl.resetView = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp đọc frame + size đã có trong deps
+  }, [dom, ctrl, frame, size, insetTop]);
+
+  useFrame((_, dt) => {
     const c = cam.current;
     if (!c) return;
+    // lăn chuột: trượt mềm tới đích
+    const w = view.current;
+    const g = goal.current;
+    const k = 1 - Math.exp(-dt * 14);
+    if (Math.abs(g.zoom - w.zoom) > 1e-4 * g.zoom || Math.abs(g.u - w.u) > 1e-4 || Math.abs(g.v - w.v) > 1e-4) {
+      w.zoom += (g.zoom - w.zoom) * k;
+      w.u += (g.u - w.u) * k;
+      w.v += (g.v - w.v) * k;
+    }
+    place(c, w);
     const a = shakeAmount(ctrl);
-    c.position.copy(base.current);
     if (a > 0.001) {
       const t = ctrl.clock;
       c.position.x += Math.sin(t * 97) * a;

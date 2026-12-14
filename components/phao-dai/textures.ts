@@ -100,6 +100,30 @@ export function groundTexture(map: MapDef, high: boolean) {
       g.fillStyle = grd;
       g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
+    // nét cọ: vệt bầu dục nghiêng một hướng, sáng / tối xen kẽ — mặt cỏ như tô màu bằng cọ thay vì một mảng phẳng
+    const dabs = [shade(th.grass, 0.09), shade(th.grass, -0.05), th.grassDark, "#" + warm];
+    for (let i = 0; i < W * D * (high ? 5 : 2.5); i++) {
+      const x = r.next() * c.width;
+      const y = r.next() * c.height;
+      const rx = (0.22 + r.next() * 0.4) * ppu;
+      g.save();
+      g.translate(x, y);
+      g.rotate(-0.55 + (r.next() - 0.5) * 0.7);
+      g.globalAlpha = 0.14 + r.next() * 0.16;
+      g.fillStyle = dabs[i % dabs.length];
+      g.beginPath();
+      g.ellipse(0, 0, rx, rx * (0.28 + r.next() * 0.15), 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    // nắng chiếu từ phía −x, +z (cùng hướng đèn chính; dưới trái của ảnh): phía nắng ấm sáng, phía kia ngả lam
+    const sun = g.createLinearGradient(0, c.height, c.width, 0);
+    sun.addColorStop(0, "rgba(255,236,170,0.16)");
+    sun.addColorStop(0.55, "rgba(255,236,170,0)");
+    sun.addColorStop(1, "rgba(70,110,150,0.12)");
+    g.fillStyle = sun;
+    g.fillRect(0, 0, c.width, c.height);
+
     // bụi cỏ: nét ngắn
     g.lineCap = "round";
     for (let i = 0; i < W * D * (high ? 22 : 10); i++) {
@@ -158,6 +182,12 @@ export function groundTexture(map: MapDef, high: boolean) {
       map.path.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
       g.stroke();
     };
+    // bóng mềm dọc hai bên đường (đường hơi trũng xuống, cỏ hai bên phủ bóng)
+    g.save();
+    g.shadowColor = "rgba(30,50,20,0.45)";
+    g.shadowBlur = ppu * 0.45;
+    stroke(2.1, shade(th.grassDark, -0.1) + "66");
+    g.restore();
     stroke(2.05, shade(th.grassDark, -0.08) + "88");
     stroke(1.85, th.pathEdge);
     stroke(1.5, th.path);
@@ -167,12 +197,24 @@ export function groundTexture(map: MapDef, high: boolean) {
         const px = x + (r.next() - 0.5) * step * 0.6;
         const pz = z + (r.next() - 0.5) * step * 0.6;
         if (distanceToPath(map.path, { x: px, z: pz }) > 0.66) continue;
+        // viên đá nổi, sáng theo đèn chính (từ phía −x, +z = dưới trái của ảnh): bóng đổ lên phải, vệt sáng dưới trái
+        const rad = ppu * step * 0.46;
+        g.save();
+        g.shadowColor = "rgba(70,45,20,0.38)";
+        g.shadowOffsetX = ppu * 0.025;
+        g.shadowOffsetY = -ppu * 0.035;
+        g.shadowBlur = ppu * 0.04;
         g.fillStyle = shade(th.path, (r.next() - 0.5) * 0.14);
-        blob(g, r, X(px), Y(pz), ppu * step * 0.46, 6, 0.35);
+        blob(g, r, X(px), Y(pz), rad, 6, 0.35);
         g.fill();
+        g.restore();
         g.strokeStyle = shade(th.pathEdge, -0.12) + "aa";
         g.lineWidth = Math.max(1, ppu * 0.025);
         g.stroke();
+        g.fillStyle = "rgba(255,250,232,0.32)";
+        g.beginPath();
+        g.ellipse(X(px) - rad * 0.25, Y(pz) + rad * 0.3, rad * 0.42, rad * 0.24, 0.5, 0, Math.PI * 2);
+        g.fill();
       }
     }
 

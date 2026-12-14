@@ -20,7 +20,7 @@
 | GĐ | Việc | Trạng thái |
 |---|---|---|
 | 1 | Nhân vật: quân địch bộ xương có động tác đi và ngã, người canh trên tháp có động tác nghỉ, bắn và mừng | **xong 14/12** |
-| 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | chưa |
+| 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | **xong 14/12** |
 | 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | chưa |
 | 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
 
@@ -57,3 +57,28 @@ còn 350–460 KB, tổng 2,4 MB. File nằm ở `public/games/phao-dai/chars/`,
 - `tsc`, eslint.
 - e2e `tests/e2e/phao-dai.e2e.mjs` 17/17, có thêm bước kiểm 6 file nhân vật và giấy phép.
 - Soát ảnh chụp: tháp, đợt quái, Đóng Băng, điện thoại.
+
+## 3. GĐ 2: camera, mặt đất, ánh sáng (đã làm)
+
+**Camera** (`CameraRig` trong `components/phao-dai/Scene.tsx`):
+- Mặc định khung vừa vùng chơi (đường + bệ + lâu đài), không phải cả đảo, nên gần hơn.
+- Kéo một ngón hoặc chuột để dời. Chụm hai ngón hoặc lăn chuột để phóng to thu nhỏ quanh điểm chạm. Phạm vi từ thấy cả đảo
+  tới 2,4 lần khung mặc định. Không kéo ra ngoài đảo được.
+- Chạm đúp lên bản đồ để về khung mặc định. Bước 1 của phần hướng dẫn có nhắc cách dùng.
+- Kéo quá 7 điểm ảnh thì không tính là bấm, để không chọn nhầm bệ hay thả nhầm thiên thạch (`ctrl.gestureMoved`).
+- Hàm chiếu toạ độ ra màn hình đọc khung nhìn hiện tại, chưa tính rung, nên chữ sát thương và test bấm bệ vẫn đúng chỗ.
+
+**Mặt đất** (`groundTexture` trong `textures.ts`):
+- Nét cọ bầu dục nghiêng một hướng, sáng tối xen kẽ.
+- Lớp nắng: phía đèn chính chiếu tới ấm sáng, phía kia ngả lam.
+- Bóng mềm dọc hai bên đường.
+- Viên đá cuội nổi: bóng đổ và vệt sáng theo hướng đèn chính.
+
+**Ánh sáng:**
+- Bóng mềm (`shadows="soft"`).
+- Nắng ấm hơn, thấp hơn để bóng dài.
+- Thêm đèn hắt lạnh phía đối diện để mặt khuất nắng ngả lam.
+- Màu đậm hơn một chút.
+
+**Kiểm tra:** e2e thêm bước camera: lăn chuột phóng to, kéo dời đúng khoảng cách, kéo không mở bảng bệ, chạm đúp về khung
+cũ. Tổng 18/18.

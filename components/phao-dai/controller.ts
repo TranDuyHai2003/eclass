@@ -46,6 +46,10 @@ export class Controller {
   fxSeq = 0;
   /** FPS trung bình trượt (để tự giảm đồ hoạ khi máy yếu) */
   fps = 60;
+  /** Cử chỉ đang / vừa rồi là kéo hoặc chụm (camera): bỏ qua cú bấm kèm theo để không chọn nhầm bệ */
+  gestureMoved = false;
+  /** Phần vẽ đăng ký: đưa camera về khung mặc định (chạm đúp lên bản đồ, test e2e) */
+  resetView: (() => void) | null = null;
   private acc = 0;
   /** Đóng Băng kết thúc lúc (g.t) */
   private frozenUntil = 0;

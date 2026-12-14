@@ -184,6 +184,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   );
   const onTarget = useCallback(
     (x: number, z: number) => {
+      if (ctrl.gestureMoved) return;
       setTargeting(false);
       act(castMeteor(ctrl.game, x, z));
     },
@@ -289,6 +290,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       /** Điểm ảnh trên màn hình của toạ độ (x, z) mặt đất — để test bấm chọn chỗ thả thiên thạch */
       groundScreen: (x: number, z: number) => ctrl.project(x, 0.6, z),
       fps: () => ctrl.fps,
+      resetView: () => ctrl.resetView?.(),
     };
     return () => {
       delete w.__phaoDai;
@@ -312,10 +314,11 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     <div className="relative h-dvh w-full touch-none select-none overflow-hidden bg-[#9fd8f5]" data-testid="phao-dai-game" data-map={map.id}>
       <Sky theme={map.theme} seed={map.id.length * 131} />
       <Canvas
-        shadows
+        shadows="soft"
         dpr={high ? [1, 1.5] : 1}
         gl={{ antialias: high, alpha: true }}
         onPointerMissed={() => {
+          if (ctrl.gestureMoved) return;
           setSelected(null);
           setTargeting(false);
         }}
@@ -324,7 +327,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           ctrl={ctrl}
           towers={towers}
           selectedPad={selected}
-          onSelectPad={(i) => !over && !targeting && setSelected(i)}
+          onSelectPad={(i) => !over && !targeting && !ctrl.gestureMoved && setSelected(i)}
           onEvents={onEvents}
           onFrame={onFrame}
           insetTop={INSET_TOP}

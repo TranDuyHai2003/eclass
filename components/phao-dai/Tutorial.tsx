@@ -72,6 +72,7 @@ export const TUTORIAL_STEPS: Step[] = [
     body: (
       <>
         Bấm vào bệ đá cạnh đường rồi chọn tháp. <b>{TOWERS.cannon.name}</b> nổ lan, <b>{TOWERS.tesla.name}</b> giật nhiều quái, <b>{TOWERS.frost.name}</b> làm chậm. Tháp tốn <CoinIcon className="inline h-4 w-4" /> Vàng.
+        <span className="mt-2 block text-sm text-slate-300">Kéo để xem chỗ khác, chụm hai ngón hoặc lăn chuột để phóng to, chạm đúp để về như cũ.</span>
       </>
     ),
   },

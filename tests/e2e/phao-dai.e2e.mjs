@@ -153,6 +153,34 @@ try {
       await b.press("Escape");
     });
 
+    await step("Camera: lăn chuột phóng to quanh con trỏ, kéo để dời (không chọn nhầm bệ), chạm đúp về khung cũ", async () => {
+      await b.press("Escape");
+      await sleep(300);
+      const pads = async () => b.ev("return [0, 1].map((i) => window.__phaoDai.padScreen(i))");
+      const dist = (q) => Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y);
+      const home = await pads();
+      await b.ev(`const c = document.querySelector("canvas"); c.dispatchEvent(new WheelEvent("wheel", { deltaY: -400, clientX: 683, clientY: 420, bubbles: true, cancelable: true })); return true;`);
+      await sleep(900);
+      const zoomed = await pads();
+      expect(dist(zoomed) > dist(home) * 1.4, `không phóng to: ${dist(home)} → ${dist(zoomed)}`);
+      await b.mouseDrag(683, 420, 563, 380, 10);
+      await sleep(300);
+      const moved = await pads();
+      const dx = moved[0].x - zoomed[0].x;
+      const dy = moved[0].y - zoomed[0].y;
+      expect(Math.abs(dx + 120) < 12 && Math.abs(dy + 40) < 12, `kéo không dời đúng: ${dx}, ${dy}`);
+      expect(!(await b.ev(`return !!document.querySelector('[data-testid="phao-dai-panel"]')`)), "kéo mà lại mở bảng bệ");
+      // chạm đúp: tạo sự kiện ngay trong trang (Chrome headless vẽ chậm, hai cú bấm qua CDP cách nhau tới 2 giây)
+      await b.ev(`const c = document.querySelector("canvas");
+        const o = { clientX: 400, clientY: 120, pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true };
+        for (const t of ["pointerdown", "pointerup", "pointerdown", "pointerup"]) c.dispatchEvent(new PointerEvent(t, o));
+        return true;`);
+      await sleep(900);
+      const back = await pads();
+      expect(Math.abs(back[0].x - home[0].x) < 3 && Math.abs(back[0].y - home[0].y) < 3, `chạm đúp không về khung cũ: ${JSON.stringify([home[0], back[0]])}`);
+      await b.press("Escape");
+    });
+
     await step("API câu hỏi: không lộ đáp án; chỉ lấy trong chủ đề đã chọn; vé giả bị từ chối", async () => {
       const r = await b.ev(`const r = await fetch("/api/phao-dai/question?topics=derivative"); return { status: r.status, body: await r.json() };`);
       expect(r.status === 200, `status ${r.status}`);
