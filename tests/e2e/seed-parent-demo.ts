@@ -110,9 +110,9 @@ async function main() {
   // Đơn xin nghỉ: một đơn đã duyệt (buổi gần nhất còn lại), một đơn chờ (buổi T6 sau đó)
   const nextOf = (wd: number, from: string) => { let d = from; while (weekdayOf(d) !== wd || d === nextOffline) d = addDays(d, 1); return d; };
   const approvedDay = nextOf(1, addDays(today, 1));
-  const lv1 = await createLeave({ parentId: parent.id, studentId: an.id, classId: cls.id, childName: an.name!, day: approvedDay, reason: "Con ốm", note: "Con sốt, đi khám buổi chiều" }, new Date(now.getTime() - 3600_000));
+  const lv1 = await createLeave({ parentId: parent.id, studentId: an.id, childName: an.name!, day: approvedDay, reason: "Con ốm", note: "Con sốt, đi khám buổi chiều" }, new Date(now.getTime() - 3600_000));
   await decideLeave(lv1.id, "APPROVED", "Con khỏi thì đi học lại nhé, thầy gửi bài về sau.", teacher.id, new Date(now.getTime() - 1800_000));
-  await createLeave({ parentId: parent.id, studentId: an.id, classId: cls.id, childName: an.name!, day: nextOf(5, addDays(approvedDay, 1)), reason: "Việc gia đình", note: null }, new Date(now.getTime() - 600_000));
+  await createLeave({ parentId: parent.id, studentId: an.id, childName: an.name!, day: nextOf(5, addDays(approvedDay, 1)), reason: "Việc gia đình", note: null }, new Date(now.getTime() - 600_000));
   // Nhận xét tháng trước + học phí (tháng trước đã đóng, tháng này còn 3 ngày)
   await saveRemark({ studentId: an.id, period: lastMonth, content: "An tiến bộ rõ ở phần hàm số, làm bài đều. Cần luyện thêm hình học không gian và trình bày cẩn thận hơn ở câu vận dụng.", teacherId: teacher.id }, new Date(now.getTime() - 2 * 86_400_000));
   await setFees({ studentIds: [an.id, binh.id], month: lastMonth, amount: 1500000, dueDay: `${lastMonth}-10`, note: null, teacherId: teacher.id }, new Date(now.getTime() - 20 * 86_400_000));

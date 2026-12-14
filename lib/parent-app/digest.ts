@@ -7,12 +7,11 @@ import { prisma } from "@/lib/prisma";
 import { childGrades } from "@/lib/parent-api/grades";
 import { childHomework } from "@/lib/parent-api/homework";
 import { fmtScore } from "@/lib/parent-api/summary";
-import { getSchedule } from "@/lib/attendance/queries";
+import { planOf, studentSchedule } from "@/lib/attendance/plan";
 import { sessionsOnDay } from "@/lib/attendance/schedule";
 import { WEEKDAY_SHORT, addDays, formatDMY, formatMonth, vnDay, vnMinuteOfDay, vnMonth, weekdayOf, type Weekday } from "@/shared/vn-date";
 import { cap, pronouns } from "@/shared/pronouns";
 import { fmtVnd, feeStatus } from "./fees";
-import { listOverrides } from "./overrides";
 import { notifyParents, type ParentRef } from "./notify";
 
 export const DIGEST_WEEKDAY = 7; // Chủ nhật
@@ -62,7 +61,7 @@ export function isDigestTime(now: Date): boolean {
 }
 
 /** Gom dữ liệu tuần [monday, sunday] của một học sinh */
-export async function buildDigest(studentId: string, name: string | null, classId: string | null, monday: string, now: Date): Promise<DigestInput | null> {
+export async function buildDigest(studentId: string, name: string | null, monday: string, now: Date): Promise<DigestInput | null> {
   const sunday = addDays(monday, 6);
   const [att, grades, homework, remark] = await Promise.all([
     prisma.attendance.findMany({ where: { studentId, session: { day: { gte: monday, lte: sunday } } }, select: { status: true } }),
@@ -75,8 +74,10 @@ export async function buildDigest(studentId: string, name: string | null, classI
   const hw = homework.items.filter((h) => inWeek(h.submittedAt));
   const attendance = { attended: att.filter((x) => x.status === "PRESENT" || x.status === "LATE").length, total: att.length, late: att.filter((x) => x.status === "LATE").length, unexcused: att.filter((x) => x.status === "ABSENT_UNEXCUSED").length };
   let nextWeek: string[] = [];
-  if (classId) {
-    const [items, overrides] = await Promise.all([getSchedule(classId), listOverrides(classId, addDays(sunday, 1), addDays(sunday, 7))]);
+  const plan = await planOf(studentId);
+  if (plan?.homeClassId || plan?.slots) {
+    // Theo lịch riêng nếu có (PLAN-lich-rieng)
+    const { items, overrides } = await studentSchedule(plan, addDays(sunday, 1), addDays(sunday, 7));
     for (let i = 1; i <= 7; i++) {
       const d = addDays(sunday, i);
       for (const s of sessionsOnDay(items, d, overrides)) nextWeek.push(`${WEEKDAY_SHORT[weekdayOf(d) as Weekday]} ${s.startTime}${s.mode === "ONLINE" ? " (online)" : ""}`);
@@ -115,7 +116,7 @@ export async function sendWeeklyDigests(now = new Date(), force = false): Promis
   for (const [studentId, s] of byStudent) {
     const key = `digest:${studentId}:${monday}`;
     if (await prisma.parentNotification.findFirst({ where: { dedupeKey: key }, select: { id: true } })) continue;
-    const d = await buildDigest(studentId, s.name, s.classId, monday, now);
+    const d = await buildDigest(studentId, s.name, monday, now);
     if (!d) continue;
     const billing = new Map(s.parents.map((p) => [p.parentId, p.canViewBilling]));
     n += await notifyParents(s.parents, studentId, {

@@ -68,7 +68,14 @@ async function setup() {
   }
   // Lịch có buổi tại lớp đúng thứ hôm nay → dải gợi ý hiện
   await prisma.classSchedule.create({ data: { classId: cls.id, weekday, startTime: "19:00", endTime: "21:00", mode: "OFFLINE" } });
-  return { cls, teacher, students };
+  // Lớp B cùng thứ hôm nay (lịch riêng: Dũng học ghép sang lớp trên; Em được thêm tay một buổi)
+  const clsB = await prisma.studyClass.create({ data: { name: `${tag} lớp B`, grade: 7 } });
+  await prisma.classSchedule.create({ data: { classId: clsB.id, weekday, startTime: "17:00", endTime: "18:30", mode: "OFFLINE" } });
+  const others = [];
+  for (const n of ["Dũng", "Em"]) {
+    others.push(await prisma.user.create({ data: { email: `${tag}-${n}@test.local`, name: `${tag} ${n}`, role: "STUDENT", isApproved: true, studentType: "OFFLINE", classId: clsB.id } }));
+  }
+  return { cls, clsB, teacher, students, others };
 }
 async function cleanup() {
   await prisma.user.deleteMany({ where: { email: { startsWith: tag } } });
@@ -174,6 +181,52 @@ try {
     const saved = await prisma.classSchedule.findMany({ where: { classId: data.cls.id }, orderBy: { weekday: "asc" } });
     expect(saved.length === 2 && saved.some((r) => r.weekday === other && r.startTime === "17:30" && r.endTime === "19:30"), `DB lịch: ${JSON.stringify(saved)}`);
     await b.screenshot(path.join(SHOTS, "03-schedule.png"), { fullPage: true });
+  });
+
+  const WD = { 1: "Thứ 2", 2: "Thứ 3", 3: "Thứ 4", 4: "Thứ 5", 5: "Thứ 6", 6: "Thứ 7", 7: "Chủ nhật" };
+  const [dung, em] = data.others;
+  await step("Lịch riêng: Đặt lịch riêng cho Dũng (lớp B) học buổi hôm nay ở lớp này; hộp tích sẵn lịch lớp B", async () => {
+    await b.goto(`${page}&tab=schedule`, /Học sinh học khác lịch lớp/);
+    expect(/đang học theo lịch lớp/.test(await b.text()), "chưa có ai thì phải báo mọi em theo lịch lớp");
+    await b.click(/Đặt lịch riêng/);
+    expect(await b.waitText(/Chọn học sinh rồi tích/), "không mở hộp Đặt lịch riêng");
+    await b.fill(`[data-testid=plan-form] select`, dung.id);
+    const box = (cls) => `[data-testid=plan-form] input[aria-label="${WD[weekday]} lớp ${cls}"]`;
+    expect(await b.ev(`return document.querySelector(${JSON.stringify(box(data.clsB.name))})?.checked`) === true, "phải tích sẵn buổi lớp B của em");
+    await b.ev(`document.querySelector(${JSON.stringify(box(data.clsB.name))}).click(); document.querySelector(${JSON.stringify(box(data.cls.name))}).click();`);
+    await sleep(300);
+    await b.screenshot(path.join(SHOTS, "05-plan-dialog.png"));
+    await b.click(/Lưu lịch riêng/);
+    expect(await b.waitText(/Đã lưu lịch riêng/), "không báo đã lưu lịch riêng");
+    await sleep(800);
+    const slots = await prisma.studentScheduleSlot.findMany({ where: { studentId: dung.id } });
+    expect(slots.length === 1 && slots[0].classId === data.cls.id && slots[0].weekday === weekday, `DB lịch riêng: ${JSON.stringify(slots)}`);
+    const row = await b.ev(`return document.querySelector('[data-testid=plan-rows] [data-student="${dung.id}"]')?.innerText || ''`);
+    expect(row.includes(`${WD[weekday]} · ${data.cls.name}`) && /lớp .*lớp B/.test(row), `dòng lịch riêng: "${row}"`);
+    await b.screenshot(path.join(SHOTS, "06-plans.png"), { fullPage: true });
+  });
+
+  await step("Điểm danh hôm nay: Dũng hiện với nhãn học ghép; Thêm học sinh (Em) rồi lưu, cả hai được ghi", async () => {
+    await b.goto(page, /Điểm danh/i);
+    const dRow = await b.ev(`return document.querySelector('[data-student="${dung.id}"] [data-testid=row-from]')?.innerText || ''`);
+    expect(/học ghép · lớp .*lớp B/.test(dRow), `nhãn học ghép: "${dRow}"`);
+    await b.click(/Thêm học sinh/);
+    await b.fill(`[data-testid=add-student] select`, em.id);
+    const n = await b.ev(`return document.querySelectorAll('[data-testid=roster-rows] li').length`);
+    expect(n === 5, `sau khi thêm có ${n} dòng, cần 5`);
+    await b.click(/Lưu điểm danh/);
+    expect(await b.waitText(/Đã lưu điểm danh/), "không lưu được");
+    await sleep(800);
+    const recs = await prisma.attendance.findMany({ where: { studentId: { in: [dung.id, em.id] }, session: { classId: data.cls.id, day: today } } });
+    expect(recs.length === 2, `DB có ${recs.length} bản ghi cho Dũng / Em`);
+    await b.screenshot(path.join(SHOTS, "07-roster-guests.png"), { fullPage: true });
+  });
+
+  await step("Theo lịch lớp: bỏ lịch riêng của Dũng", async () => {
+    await b.goto(`${page}&tab=schedule`, /Học sinh học khác lịch lớp/);
+    await b.click(/Theo lịch lớp/);
+    expect(await b.waitText(/về học theo lịch lớp/), "không báo đã về lịch lớp");
+    expect((await prisma.studentScheduleSlot.count({ where: { studentId: dung.id } })) === 0, "DB còn lịch riêng");
   });
 
   await step("Không lỗi JS, không tràn khung ở máy tính và điện thoại", async () => {

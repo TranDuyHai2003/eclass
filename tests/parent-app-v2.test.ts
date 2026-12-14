@@ -264,9 +264,9 @@ describe("xin nghỉ", () => {
     const a = await family({ classId: cls.id });
     await schedule(cls.id, a.teacher.id);
     await createOverride({ classIds: [cls.id], day: "2026-12-11", kind: "CANCELLED", createdById: a.teacher.id }, NOW);
-    const before = await allowedLeaveDays(cls.id, vn("2026-12-09T18:00:00"));
+    const before = await allowedLeaveDays(a.child.id, vn("2026-12-09T18:00:00"));
     assert.equal(before[0], "2026-12-09"); // chưa vào học
-    const after20 = await allowedLeaveDays(cls.id, vn("2026-12-09T20:00:00"));
+    const after20 = await allowedLeaveDays(a.child.id, vn("2026-12-09T20:00:00"));
     assert.equal(after20[0], "2026-12-14"); // T6 11 nghỉ → T2 14
     assert.ok(!after20.includes("2026-12-11"));
     assert.ok(after20.every((d) => d <= "2027-01-08"));
@@ -276,7 +276,7 @@ describe("xin nghỉ", () => {
     const cls = await fx.cls();
     const a = await family({ classId: cls.id });
     await schedule(cls.id, a.teacher.id);
-    const base = { parentId: a.parent.id, studentId: a.child.id, classId: cls.id, childName: a.child.name! };
+    const base = { parentId: a.parent.id, studentId: a.child.id, childName: a.child.name! };
     await rejects(createLeave({ ...base, day: "2026-12-13", reason: "Con ốm", note: null }, NOW), "VALIDATION", /không có buổi/); // CN
     await rejects(createLeave({ ...base, day: "2026-12-14", reason: "Khác lạ", note: null }, NOW), "VALIDATION");
     const l = await createLeave({ ...base, day: "2026-12-14", reason: "Con ốm", note: "Sốt" }, NOW);
@@ -328,7 +328,7 @@ describe("nghỉ / học bù", () => {
     assert.equal(rows.length, 2);
     assert.match(rows[0].title, /Lớp nghỉ Thứ 6, 11\/12/);
     assert.match(rows[1].title, /Học bù Thứ 7, 12\/12, 14:00 đến 16:00/);
-    const sch = await childSchedule(c1.id, vn("2026-12-09T21:30:00"), null);
+    const sch = await childSchedule(a.child.id, vn("2026-12-09T21:30:00"), null);
     assert.equal(sch.overrides.length, 3);
     assert.equal(sch.next?.date, "2026-12-12");
     S.schedule.parse(sch);
@@ -483,7 +483,7 @@ describe("tổng quan + route gộp", () => {
     await saveRemark({ studentId: a.child.id, period: "2026-12", content: "Chăm", teacherId: a.teacher.id }, NOW);
     const ann = await createAnnouncement({ title: `${fx.tag} Chung`, body: "…", classId: null, pinned: true, createdById: a.teacher.id }, new Date(NOW.getTime() + 5000));
     await setFees({ studentIds: [a.child.id], month: "2026-12", amount: 1_000_000, dueDay: "2026-12-05", note: null, teacherId: a.teacher.id }, NOW);
-    await createLeave({ parentId: a.parent.id, studentId: a.child.id, classId: cls.id, childName: a.child.name!, day: "2026-12-14", reason: "Con ốm", note: null }, NOW);
+    await createLeave({ parentId: a.parent.id, studentId: a.child.id, childName: a.child.name!, day: "2026-12-14", reason: "Con ốm", note: null }, NOW);
     await createOverride({ classIds: [cls.id], day: "2026-12-16", kind: "CANCELLED", createdById: a.teacher.id }, NOW);
     const child = await requireChild(a.parent.id, a.child.id);
     const sum = await childSummary(child, NOW, null, a.parent.id);

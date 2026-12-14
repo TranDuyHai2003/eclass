@@ -15,7 +15,7 @@ import { unreadCounts } from "@/lib/parent-app/devices";
 import { fmtVnd, listFeesForChild } from "@/lib/parent-app/fees";
 import { listLeavesForChild } from "@/lib/parent-app/leaves";
 import { listRemarksForChild } from "@/lib/parent-app/remarks";
-import { pickupToday } from "@/lib/parent-app/pickup";
+import { pickupTodayForStudent } from "@/lib/parent-app/pickup";
 import { prisma as db } from "@/lib/prisma";
 import { formatDMY, formatMonth } from "@/shared/vn-date";
 
@@ -140,7 +140,7 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
   const month = vnMonth(now);
   const prevMonth = vnMonth(now.getTime() - 31 * 86_400_000);
   const [schedule, grades, homework, monthDays, last, prevDays, remarks, announcements, fees, unread, leaves, pickup] = await Promise.all([
-    childSchedule(child.classId, now, notice),
+    childSchedule(child.id, now, notice),
     childGrades(child.id, now),
     childHomework(child.id, now),
     child.studentType === "OFFLINE" ? childAttendanceMonth(child.id, month) : Promise.resolve([]),
@@ -151,7 +151,7 @@ export async function childSummary(child: ChildCtx, now: Date, notice: string | 
     child.canViewBilling ? listFeesForChild(child.id, now) : Promise.resolve([]),
     unreadCounts(parentId),
     listLeavesForChild(child.id, today),
-    child.studentType === "OFFLINE" ? pickupToday(child.classId, now) : Promise.resolve(null),
+    child.studentType === "OFFLINE" ? pickupTodayForStudent(child.id, now) : Promise.resolve(null),
   ]);
   // Đợt 4: báo về muộn hôm nay (kèm câu trả lời của phụ huynh này)
   const myReply = pickup ? (await db.pickupReply.findUnique({ where: { noticeId_parentId: { noticeId: pickup.id, parentId } }, select: { reply: true } }))?.reply ?? null : null;

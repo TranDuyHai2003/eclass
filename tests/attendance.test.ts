@@ -73,14 +73,14 @@ describe("saveAttendance", () => {
     assert.equal(classes.find((c) => c.id === cls.id)?.offlineCount, 2);
   });
 
-  test("từ chối: học sinh lớp khác / online gửi kèm, ngày tương lai, ngày sai, ghi chú dài, trạng thái lạ, trùng học sinh", async () => {
+  test("từ chối: học sinh online gửi kèm, ngày tương lai, ngày sai, ghi chú dài, trạng thái lạ, trùng học sinh", async () => {
     const { cls, teacher, students } = await classWith(1);
-    const other = await classWith(1);
     const online = await fx.user({ classId: cls.id, studentType: "ONLINE" });
+    const pending = await fx.user({ classId: cls.id, isApproved: false });
     const base = { classId: cls.id, userId: teacher.id, day: "2026-12-09" };
     const ok = { studentId: students[0].id, status: "PRESENT" as const };
-    await rejects(saveAttendance({ ...base, rows: [ok, { studentId: other.students[0].id, status: "PRESENT" }] }, NOW), "VALIDATION", /không thuộc lớp/);
-    await rejects(saveAttendance({ ...base, rows: [ok, { studentId: online.id, status: "PRESENT" }] }, NOW), "VALIDATION", /không thuộc lớp/);
+    await rejects(saveAttendance({ ...base, rows: [ok, { studentId: online.id, status: "PRESENT" }] }, NOW), "VALIDATION", /không còn học tại lớp/);
+    await rejects(saveAttendance({ ...base, rows: [ok, { studentId: pending.id, status: "PRESENT" }] }, NOW), "VALIDATION", /không còn học tại lớp/);
     await rejects(saveAttendance({ ...base, day: "2026-12-10", rows: [ok] }, NOW), "VALIDATION", /Chưa tới ngày/);
     await rejects(saveAttendance({ ...base, day: "2026-12-9", rows: [ok] }, NOW), "VALIDATION", /Ngày/);
     await rejects(saveAttendance({ ...base, rows: [{ ...ok, note: "x".repeat(201) }] }, NOW), "VALIDATION", /200/);
@@ -108,16 +108,21 @@ describe("saveAttendance", () => {
     assert.equal((await getRoster(cls.id, "2026-12-09")).session?.savedBy, t2.name);
   });
 
-  test("chuyển lớp vẫn giữ lịch sử: bản ghi còn, danh sách lớp cũ hiện 'đã rời lớp' chỉ xem, lưu lại không nhận bạn đó", async () => {
+  test("chuyển lớp vẫn giữ lịch sử: buổi cũ hiện bạn đó kèm tên lớp mới, sửa được; chuyển online thì 'đã rời lớp' chỉ xem, lưu lại không nhận", async () => {
     const { cls, teacher, students } = await classWith(2);
     const other = await fx.cls();
     await saveAttendance({ classId: cls.id, day: "2026-12-09", rows: students.map((s) => ({ studentId: s.id, status: "PRESENT" as const })), userId: teacher.id }, NOW);
     await prisma.user.update({ where: { id: students[0].id }, data: { classId: other.id } });
-    const roster = await getRoster(cls.id, "2026-12-09");
-    const moved = roster.rows.find((r) => r.studentId === students[0].id);
-    assert.ok(moved?.left && moved.status === "PRESENT");
-    assert.equal(await prisma.attendance.count({ where: { studentId: students[0].id } }), 1);
-    await rejects(saveAttendance({ classId: cls.id, day: "2026-12-09", rows: [{ studentId: students[0].id, status: "LATE" }], userId: teacher.id }, NOW), "VALIDATION");
+    const moved = (await getRoster(cls.id, "2026-12-09")).rows.find((r) => r.studentId === students[0].id);
+    assert.ok(moved && !moved.left && moved.status === "PRESENT");
+    assert.equal(moved.fromClass, other.name);
+    assert.ok(!(await getRoster(cls.id, "2026-12-14")).rows.some((r) => r.studentId === students[0].id), "buổi mới không còn bạn đó");
+    await saveAttendance({ classId: cls.id, day: "2026-12-09", rows: [{ studentId: students[0].id, status: "LATE" }], userId: teacher.id }, NOW);
+    await prisma.user.update({ where: { id: students[1].id }, data: { studentType: "ONLINE" } });
+    const gone = (await getRoster(cls.id, "2026-12-09")).rows.find((r) => r.studentId === students[1].id);
+    assert.ok(gone?.left && gone.status === "PRESENT");
+    assert.equal(await prisma.attendance.count({ where: { studentId: students[1].id } }), 1);
+    await rejects(saveAttendance({ classId: cls.id, day: "2026-12-09", rows: [{ studentId: students[1].id, status: "LATE" }], userId: teacher.id }, NOW), "VALIDATION");
   });
 
   test("lịch tháng: từng buổi kèm số lượng theo trạng thái, chỉ trong tháng", async () => {

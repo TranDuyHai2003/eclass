@@ -19,6 +19,6 @@ export function GET(req: Request, { params }: { params: Promise<{ id: string }> 
     const { counts, rate } = countStatuses(days);
     const monthDays = daysOfMonth(month);
     const leaves = (await listLeavesForChild(child.id, monthDays[0])).filter((l) => l.day <= monthDays[monthDays.length - 1]);
-    return { month, days, counts, rate, schedule: await childSchedule(child.classId, c.now, c.config.scheduleNotice), today: vnDay(c.now), leaves };
+    return { month, days, counts, rate, schedule: await childSchedule(child.id, c.now, c.config.scheduleNotice), today: vnDay(c.now), leaves };
   });
 }
