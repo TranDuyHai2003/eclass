@@ -9,27 +9,40 @@ import * as Application from "expo-application";
 import { getSecret, setSecret } from "./storage";
 
 const KEY = "tdp.deviceId";
-let cached: Promise<string | null> | null = null;
+let cached: Promise<string> | null = null;
 
 const random = () => `r-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 
-async function load(): Promise<string | null> {
+async function native(): Promise<string | null> {
+  try {
+    if (Platform.OS === "android") return Application.getAndroidId() || null;
+    if (Platform.OS === "ios") return await Application.getIosIdForVendorAsync();
+  } catch {
+    /* máy không cho đọc → chuỗi ngẫu nhiên */
+  }
+  return null;
+}
+
+/** Bộ nhớ máy lỗi vẫn trả mã máy (không có mã thì máy chủ bắt cập nhật app, PLAN-dang-nhap-sdt mục 7.1) */
+async function load(): Promise<string> {
   try {
     const saved = await getSecret(KEY);
     if (saved) return saved;
-    let id: string | null = null;
-    if (Platform.OS === "android") id = Application.getAndroidId();
-    else if (Platform.OS === "ios") id = await Application.getIosIdForVendorAsync();
-    const value = id ? `${Platform.OS}-${id}` : random();
-    await setSecret(KEY, value);
-    return value;
   } catch {
-    return null;
+    /* đọc lỗi → lấy mã máy gốc */
   }
+  const id = await native();
+  const value = id ? `${Platform.OS}-${id}` : random();
+  try {
+    await setSecret(KEY, value);
+  } catch {
+    /* không lưu được: Android ID / iOS ID vẫn giữ nguyên lần sau; chuỗi ngẫu nhiên thì đổi theo lần mở app */
+  }
+  return value;
 }
 
-/** Mã máy (đọc một lần, giữ trong bộ nhớ). Lỗi → null: máy chủ coi như app cũ, không chặn. */
-export function deviceId(): Promise<string | null> {
+/** Mã máy (đọc một lần, giữ trong bộ nhớ). Luôn có giá trị. */
+export function deviceId(): Promise<string> {
   if (!cached) cached = load();
   return cached;
 }

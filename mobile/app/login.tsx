@@ -23,7 +23,7 @@ export default function Login() {
   const p = useLocalSearchParams<{ phone?: string; notice?: string }>();
   const [id, setId] = useState(p.phone ?? "");
   const [password, setPassword] = useState("");
-  const [errs, setErrs] = useState<{ id?: string | null; password?: string | null; form?: string | null }>({});
+  const [errs, setErrs] = useState<{ id?: string | null; password?: string | null; form?: string | null; needTeacher?: boolean }>({});
   const [busy, setBusy] = useState(false);
   const notice = auth.notice ?? p.notice ?? null;
   const { clearNotice } = auth;
@@ -67,7 +67,8 @@ export default function Login() {
       if (isEmail) await webLogin();
       else await parentLogin();
     } catch (ex) {
-      setErrs({ form: isApiError(ex) ? ex.message : "Chưa đăng nhập được. Hãy thử lại." });
+      const needTeacher = isApiError(ex) && !isEmail && (ex.code === "DEVICE_BLOCKED" || ex.code === "AUTH_INVALID");
+      setErrs({ form: isApiError(ex) ? ex.message : "Chưa đăng nhập được. Hãy thử lại.", needTeacher });
     } finally {
       setBusy(false);
     }
@@ -88,7 +89,10 @@ export default function Login() {
       <Field
         label="Số điện thoại hoặc email"
         value={id}
-        onChangeText={setId}
+        onChangeText={(v) => {
+          setId(v);
+          if (errs.form || errs.id) setErrs({});
+        }}
         placeholder="0912 345 678 hoặc ten@gmail.com"
         error={errs.id}
         autoCapitalize="none"
@@ -103,17 +107,23 @@ export default function Login() {
         <Field label="Mật khẩu" value={password} onChangeText={setPassword} password error={errs.password} textContentType="password" onSubmitEditing={submit} returnKeyType="done" testID="password" />
       ) : null}
       {errs.form ? (
-        <T v="small" bold color={colors.red} accessibilityRole="alert" testID="login-error">
-          {errs.form}
-        </T>
+        errs.needTeacher ? (
+          <Banner tone="red" text={errs.form} testID="login-error" />
+        ) : (
+          <T v="small" bold color={colors.red} accessibilityRole="alert" testID="login-error">
+            {errs.form}
+          </T>
+        )
       ) : null}
       <Button title="Đăng nhập" onPress={submit} busy={busy} busyTitle="Đang đăng nhập…" testID="login-submit" />
+      {/* Số chưa có / máy bị chặn: chỉ thầy gỡ được → nút Gọi thầy to ngay dưới nút Đăng nhập */}
+      {errs.needTeacher ? <CallTeacher prefix="Gọi thầy" /> : null}
       <View style={st.help} testID="login-help">
         <T v="small" center>
           Nhập số điện thoại đã đăng ký với thầy, hoặc email tài khoản học trên teacherduc.me.
         </T>
       </View>
-      <CallTeacher prefix="Chưa vào được? Gọi thầy" kind="secondary" small />
+      {errs.needTeacher ? null : <CallTeacher prefix="Chưa vào được? Gọi thầy" kind="secondary" small />}
     </Screen>
   );
 }

@@ -41,7 +41,7 @@ describe("Đăng nhập phụ huynh chỉ bằng số điện thoại", () => {
     expect(router.push).toHaveBeenCalledWith("/guide");
   });
 
-  it("số chưa có / máy học sinh → lời máy chủ nói rõ phải làm gì; nút gọi thầy", async () => {
+  it("số chưa có / máy học sinh → lời máy chủ trong dải đỏ + nút Gọi thầy to ngay dưới; gõ lại thì lỗi tắt", async () => {
     api.login.mockRejectedValueOnce(new ApiError("AUTH_INVALID", "Số này chưa có trong danh sách phụ huynh của thầy. Kiểm tra lại số, hoặc gọi thầy để thêm số.", 401));
     await renderApp(<Login />, { token: null, parent: null, children: [] });
     await fireEvent.changeText(screen.getByTestId("login-id"), "0912345678");
@@ -50,8 +50,22 @@ describe("Đăng nhập phụ huynh chỉ bằng số điện thoại", () => {
     api.login.mockRejectedValueOnce(new ApiError("DEVICE_BLOCKED", "Máy này đã dùng để học bằng tài khoản học sinh nên không mở được phần phụ huynh. Hãy đăng nhập trên điện thoại của bố mẹ.", 403));
     await fireEvent.press(screen.getByTestId("login-submit"));
     await screen.findByText(/tài khoản học sinh nên không mở được phần phụ huynh/);
-    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Chưa vào được? Gọi thầy 024 8999 8668");
+    expect(screen.getAllByTestId("call-teacher")).toHaveLength(1);
+    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Gọi thầy 024 8999 8668");
+    expect(screen.getByTestId("call-teacher")).not.toHaveTextContent(/Chưa vào được/);
     expect(router.replace).not.toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByTestId("login-id"), "091234567");
+    expect(screen.queryByTestId("login-error")).toBeNull();
+    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Chưa vào được? Gọi thầy 024 8999 8668");
+  });
+
+  it("lỗi mạng khi gõ số → chữ đỏ thường, vẫn một nút gọi thầy nhỏ", async () => {
+    api.login.mockRejectedValueOnce(new Error("network"));
+    await renderApp(<Login />, { token: null, parent: null, children: [] });
+    await fireEvent.changeText(screen.getByTestId("login-id"), "0912345678");
+    await fireEvent.press(screen.getByTestId("login-submit"));
+    await screen.findByText("Chưa đăng nhập được. Hãy thử lại.");
+    expect(screen.getByTestId("call-teacher")).toHaveTextContent(/^Chưa vào được\? Gọi thầy/);
   });
 
   it("gõ email: hiện ô mật khẩu, thiếu mật khẩu thì báo, không gọi đăng nhập phụ huynh", async () => {

@@ -1,4 +1,4 @@
-/** Mã máy gửi kèm mọi yêu cầu (header X-Device-Id, PLAN-dang-nhap-sdt): ổn định, lưu lại, lỗi thì bỏ qua chứ không chặn yêu cầu */
+/** Mã máy gửi kèm mọi yêu cầu (header X-Device-Id, PLAN-dang-nhap-sdt): ổn định, lưu lại, lỗi vẫn có mã */
 import { z } from "zod";
 import { Platform } from "react-native";
 import { request, setTokenProvider } from "@/api/client";
@@ -45,13 +45,24 @@ describe("mã máy", () => {
     expect(await deviceId()).toBe(a);
   });
 
-  it("đọc mã lỗi → yêu cầu vẫn đi, chỉ không có header", async () => {
+  it("đọc mã máy lỗi → vẫn gửi mã (chuỗi ngẫu nhiên), không để trống header — máy chủ bắt cập nhật app nếu thiếu", async () => {
     App.getIosIdForVendorAsync.mockRejectedValueOnce(new Error("native"));
     App.getAndroidId.mockImplementationOnce(() => {
       throw new Error("native");
     });
     const f = ok();
     await request("/x", { schema, fetchImpl: f as unknown as typeof fetch, auth: false });
-    expect(headersOf(f)[0]["X-Device-Id"]).toBeUndefined();
+    expect(headersOf(f)[0]["X-Device-Id"]).toMatch(/^r-/);
+  });
+
+  it("kho an toàn lỗi cả đọc lẫn ghi → vẫn trả mã máy gốc", async () => {
+    const storage = jest.requireActual("@/lib/storage") as typeof import("@/lib/storage");
+    const g = jest.spyOn(storage, "getSecret").mockRejectedValueOnce(new Error("keystore"));
+    const w = jest.spyOn(storage, "setSecret").mockRejectedValueOnce(new Error("keystore"));
+    expect(await deviceId()).toBe(`${Platform.OS}-${Platform.OS === "ios" ? "6F9619FF-8B86-D011-B42D-00C04FC964FF" : "a1b2c3d4e5f60718"}`);
+    expect(g).toHaveBeenCalled();
+    expect(w).toHaveBeenCalled();
+    g.mockRestore();
+    w.mockRestore();
   });
 });
