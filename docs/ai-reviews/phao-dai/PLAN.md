@@ -118,6 +118,13 @@ Chưa làm ở GĐ 2: lưu lượt chơi, xếp hạng, xu (GĐ 3).
   nghiêng về camera + xoáy tím trên đất. Đồ hoạ Cao thêm bloom + tăng bão hoà + vignette (`@react-three/postprocessing`
   có sẵn). Quái vẫn dựng bằng code (bộ KayKit không có quái). Muốn giống hẳn tranh concept phải dùng ảnh vẽ (hướng C,
   ASSETS.md).
+- **Đồ hoạ đợt 3 (14/12, Hải: "tham khảo nhiều game khác, cải thiện đồ hoạ"):** học nét chung của thể loại thủ thành /
+  sa bàn 3D (không chép game nào): đảo nổi mép bo cong gợn tự nhiên + vách đất – đá nhiều tầng + chóp đá treo
+  (`Island.tsx`, `island-shape.ts`; nền vẽ rộng thêm `GROUND_PAD` để mép không bị kéo sọc); bỏ tường thành quanh mép;
+  camera hạ góc (0,84 rad ngang / 0,98 dọc) để thấy vách; cỏ 3D mọc thành khóm, dày ven đường + hoa cụm 2–3 màu, đung
+  đưa theo gió (shader dùng chung `WIND`); mảng màu lớn trên nền cỏ; hạt bay theo bản đồ (phấn hoa / bụi sương / tàn
+  lửa), chim lượn, đá bay, đảo nhỏ xa xa nhạt dần về màu trời; nắng ấm + bóng ngả tím; N8AO (bóng khuất) khi đồ hoạ
+  Cao; viền nét tối cho quái. Đồ hoạ Thấp trên điện thoại vẫn ~40 khung/giây (headless).
 - Khi có file 314 câu: `node scripts/phao-dai-import-bank.mjs <file> <tên>` → thêm import vào `FILES` trong `lib/phao-dai/bank.ts` → bỏ `mau` nếu muốn.
 
 ## 5. Rủi ro

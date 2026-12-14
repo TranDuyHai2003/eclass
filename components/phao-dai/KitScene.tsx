@@ -1,6 +1,6 @@
 "use client";
 /**
- * Phần cảnh dùng bộ mô hình KayKit (kit.tsx): lâu đài, tháp, rào đá dọc đường, tường thành mép đảo, cây / đá / núi.
+ * Phần cảnh dùng bộ mô hình KayKit (kit.tsx): lâu đài, tháp, rào đá dọc đường, cây / đá.
  * Tải bất đồng bộ (useGLTF → Suspense ở Scene); các phần dựng bằng code (bệ, quái, hiệu ứng) không phải chờ.
  */
 import { useFrame } from "@react-three/fiber";
@@ -10,6 +10,7 @@ import { TOWERS, type TowerKind } from "@/lib/phao-dai/config";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
+import { insideIsland } from "./island-shape";
 import { useKitGeometry, useKitScene, type KitName } from "./kit";
 import { PALETTE, crystalClusterGeometry, deadTreeGeometry } from "./models";
 import { softTexture } from "./textures";
@@ -119,6 +120,7 @@ export function KitDecor({ map, high }: { map: MapDef; high: boolean }) {
     const river = map.theme.river;
     const free = (x: number, z: number, rad: number) => {
       if (Math.abs(x) > W / 2 - rad - 0.15 || Math.abs(z) > D / 2 - rad - 0.15) return false;
+      if (!insideIsland(map, x, z, rad + 0.35)) return false;
       if (distanceToPath(map.path, { x, z }) < 1.25 + rad) return false;
       if (map.pads.some((q) => Math.hypot(q.x - x, q.z - z) < 0.95 + rad)) return false;
       if (Math.hypot(map.core.x + 1.2 - x, map.core.z - z) < 2.3 + rad) return false;
@@ -231,28 +233,6 @@ function KitFence({ items, shadow }: { items: Placed[]; shadow: boolean }) {
   }, [items]);
   if (!items.length) return null;
   return <instancedMesh key={items.length} ref={ref} args={[centered, material, items.length]} castShadow={shadow} receiveShadow />;
-}
-
-/** Tường thành chạy quanh mép đảo (chừa cổng quái + chỗ lâu đài + sông) */
-export function EdgeWalls({ map, high }: { map: MapDef; high: boolean }) {
-  const items = useMemo(() => {
-    const out: Placed[] = [];
-    const S = 0.62;
-    const L = 2 * S;
-    const W = map.width;
-    const D = map.depth;
-    const river = map.theme.river;
-    const skip = (x: number, z: number) =>
-      Math.hypot(map.path[0].x - x, map.path[0].z - z) < 2.2 || Math.hypot(map.core.x - x, map.core.z - z) < 2.6 || distanceToPath(map.path, { x, z }) < 1.3 || (!!river && Math.abs(x - river.x) < river.width / 2 + 0.4);
-    for (let x = -W / 2 + L / 2 + 0.2; x <= W / 2 - L / 2 - 0.2; x += L) {
-      for (const z of [-D / 2 + 0.3, D / 2 - 0.3]) if (!skip(x, z)) out.push({ x, z, rot: 0, s: S });
-    }
-    for (let z = -D / 2 + L / 2 + 0.6; z <= D / 2 - L / 2 - 0.6; z += L) {
-      for (const x of [-W / 2 + 0.3, W / 2 - 0.3]) if (!skip(x, z)) out.push({ x, z, rot: Math.PI / 2, s: S });
-    }
-    return out;
-  }, [map]);
-  return <KitInstances name="wall" items={items} shadow={high} />;
 }
 
 // ───────────── Lâu đài ─────────────

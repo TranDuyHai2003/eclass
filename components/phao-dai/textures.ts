@@ -57,20 +57,38 @@ function cached(key: string, make: () => THREE.Texture) {
 }
 
 /** Mặt bản đồ: cỏ (mảng sáng tối, bụi cỏ, hoa), đường đá cuội có viền, sông dung nham */
+/** Nền vẽ rộng hơn vùng chơi mỗi bên GROUND_PAD đơn vị (phủ cả mép đảo bo cong, không bị kéo sọc) */
+export const GROUND_PAD = 1.2;
+
 export function groundTexture(map: MapDef, high: boolean) {
   return cached(`ground:${map.id}:${high}`, () => {
     const th = map.theme;
     const ppu = high ? 56 : 30;
     const W = map.width;
     const D = map.depth;
-    const { c, g } = canvas(Math.round(W * ppu), Math.round(D * ppu));
+    const P = GROUND_PAD;
+    const { c, g } = canvas(Math.round((W + 2 * P) * ppu), Math.round((D + 2 * P) * ppu));
     const r = createRng(9001 + map.id.length * 77);
-    const X = (x: number) => (x + W / 2) * ppu;
-    const Y = (z: number) => (z + D / 2) * ppu;
+    const X = (x: number) => (x + W / 2 + P) * ppu;
+    const Y = (z: number) => (z + D / 2 + P) * ppu;
 
     // cỏ nền + mảng sáng tối mềm
     g.fillStyle = th.grass;
     g.fillRect(0, 0, c.width, c.height);
+    // mảng màu lớn (đồi nắng ngả vàng / chỗ râm ngả lam) — tránh thảm cỏ một màu
+    const warm = new THREE.Color(th.grass).lerp(new THREE.Color("#e2d36a"), 0.35).getHexString();
+    const cool = new THREE.Color(th.grassDark).lerp(new THREE.Color("#3f7a6a"), 0.3).getHexString();
+    for (let i = 0; i < (W * D) / 14; i++) {
+      const x = r.next() * c.width;
+      const y = r.next() * c.height;
+      const rad = (2.5 + r.next() * 3) * ppu;
+      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
+      const col = "#" + (i % 2 ? warm : cool);
+      grd.addColorStop(0, col + "66");
+      grd.addColorStop(1, col + "00");
+      g.fillStyle = grd;
+      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
     for (let i = 0; i < W * D * 0.9; i++) {
       const x = r.next() * c.width;
       const y = r.next() * c.height;
@@ -158,14 +176,6 @@ export function groundTexture(map: MapDef, high: boolean) {
       }
     }
 
-    // viền tối mép đảo
-    const edge = g.createLinearGradient(0, 0, 0, c.height);
-    edge.addColorStop(0, "#00000022");
-    edge.addColorStop(0.06, "#00000000");
-    edge.addColorStop(0.94, "#00000000");
-    edge.addColorStop(1, "#00000030");
-    g.fillStyle = edge;
-    g.fillRect(0, 0, c.width, c.height);
     return toTexture(c);
   });
 }

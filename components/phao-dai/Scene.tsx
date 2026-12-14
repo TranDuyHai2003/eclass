@@ -8,16 +8,18 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Bloom, EffectComposer, HueSaturation, Vignette } from "@react-three/postprocessing";
+import { Bloom, EffectComposer, HueSaturation, N8AO, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { ENEMIES, SKILLS, TOWERS, type EnemyKind, type TowerKind } from "@/lib/phao-dai/config";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
-import { EdgeWalls, KitCastle, KitDecor, KitTower, PathFences, kitTowerTop } from "./KitScene";
+import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
+import { islandShape } from "./island-shape";
+import { KitCastle, KitDecor, KitTower, PathFences, kitTowerTop } from "./KitScene";
 import { BAT_Y, HP_BAR_Y, PALETTE, enemyGeometry, torchGeometry } from "./models";
-import { brickTexture, cliffTexture, cloudTexture, groundTexture, lavaTexture, plankTexture, softTexture } from "./textures";
+import { brickTexture, cloudTexture, lavaTexture, plankTexture, softTexture } from "./textures";
 
 export interface TowerView {
   id: number;
@@ -60,20 +62,27 @@ export function Scene(p: SceneProps) {
       <CameraRig ctrl={p.ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} />
       <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
       {th.mist > 0 && <fog attach="fog" args={[th.skyBottom, 48, 48 + 22 / (th.mist * 0.75)]} />}
-      <hemisphereLight args={[lava ? "#ffe2c4" : "#dff1ff", lava ? "#6a3a2a" : "#5a7a4a", lava ? 1.2 : 1.4]} />
+      {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
+      <hemisphereLight args={[lava ? "#ffd9b8" : th.mist ? "#e4ecf7" : "#d6ecff", lava ? "#5a2e26" : "#5b6f3e", lava ? 1.1 : 1.05]} />
+      <ambientLight color={lava ? "#7a4a5a" : "#7c7fb8"} intensity={0.18} />
       <directionalLight
-        position={[-8, 16, 10]}
-        intensity={lava ? 1.9 : th.mist ? 1.8 : 2.2}
-        color={lava ? "#ffd6a8" : "#ffffff"}
+        position={[-9, 17, 9]}
+        intensity={lava ? 2.0 : th.mist ? 1.8 : 2.15}
+        color={lava ? "#ffcf98" : th.mist ? "#f4f7ff" : "#fff1d6"}
         castShadow={p.high}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-16}
-        shadow-camera-right={16}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-        shadow-bias={-0.0008}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-17}
+        shadow-camera-right={17}
+        shadow-camera-top={15}
+        shadow-camera-bottom={-15}
+        shadow-bias={-0.0006}
+        shadow-normalBias={0.02}
       />
-      <Board map={map} high={p.high} />
+      <IslandBoard map={map} high={p.high} />
+      <FarIslets map={map} />
+      <Grass map={map} high={p.high} />
+      <Motes map={map} high={p.high} />
+      <Birds map={map} />
       {th.river && <River ctrl={p.ctrl} map={map} />}
       <Clouds map={map} high={p.high} />
       <Torches ctrl={p.ctrl} map={map} />
@@ -82,7 +91,6 @@ export function Scene(p: SceneProps) {
       <Suspense fallback={null}>
         <KitDecor map={map} high={p.high} />
         <PathFences map={map} high={p.high} />
-        <EdgeWalls map={map} high={p.high} />
         <KitCastle ctrl={p.ctrl} />
         {p.towers.map((t) => (
           <KitTower key={t.id} ctrl={p.ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={p.high} onSelect={p.onSelectPad} />
@@ -100,8 +108,10 @@ export function Scene(p: SceneProps) {
       {p.targeting && <TargetPlane map={map} onTarget={p.onTarget} />}
       {p.high && (
         <EffectComposer multisampling={4}>
+          {/* bóng khuất ở chân tháp / cây / vách — cảm giác mô hình sa bàn */}
+          <N8AO halfRes aoRadius={1.6} distanceFalloff={1.2} intensity={2.2} color="#241c3a" />
           <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
-          <HueSaturation saturation={0.12} />
+          <HueSaturation saturation={0.04} />
           <Vignette offset={0.32} darkness={0.45} />
         </EffectComposer>
       )}
@@ -147,7 +157,8 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const { width: W, depth: D } = ctrl.game.map;
     const portrait = size.height > size.width * 1.05;
     const az = portrait ? Math.PI / 2 + 0.22 : 0.32;
-    const el = portrait ? 1.05 : 0.92;
+    // góc nhìn hơi thấp hơn kiểu bàn cờ để thấy vách đảo (cảm giác sa bàn nổi)
+    const el = portrait ? 0.98 : 0.84;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     c.position.copy(dir.clone().multiplyScalar(60));
     c.up.set(0, 1, 0);
@@ -161,7 +172,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     let maxY = -Infinity;
     for (const x of [-W / 2, W / 2])
       for (const z of [-D / 2, D / 2])
-        for (const y of [-1.8, 1.5]) {
+        for (const y of [-2.2, 1.5]) {
           const v = new THREE.Vector3(x, y, z).applyMatrix4(inv);
           minX = Math.min(minX, v.x);
           maxX = Math.max(maxX, v.x);
@@ -210,65 +221,11 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
 
 // ───────────── Bản đồ tĩnh ─────────────
 
-/** Đảo nổi: mặt vẽ tay (cỏ + đường + sông), vách đá xếp lớp, rễ đá treo bên dưới */
-function Board({ map, high }: { map: MapDef; high: boolean }) {
-  const { width: W, depth: D, theme: th } = map;
-  const ground = useMemo(() => groundTexture(map, high), [map, high]);
-  const mats = useMemo(() => {
-    const side = (len: number) => {
-      const t = cliffTexture(th.cliff).clone();
-      t.repeat.set(len / 4, 0.5);
-      return new THREE.MeshStandardMaterial({
-        map: t,
-        color: "#ffffff",
-        flatShading: true,
-      });
-    };
-    const top = new THREE.MeshStandardMaterial({ color: th.grassDark });
-    const bottom = new THREE.MeshStandardMaterial({ color: th.cliff });
-    return [side(D), side(D), top, bottom, side(W), side(W)];
-  }, [W, D, th.cliff, th.grassDark]);
-  const roots = useMemo(() => {
-    const r = createRng(4242);
-    return Array.from({ length: 16 }, () => ({
-      x: (r.next() - 0.5) * (W - 3),
-      z: (r.next() - 0.5) * (D - 3),
-      h: 1.4 + r.next() * 2.2,
-      w: 0.9 + r.next() * 1.4,
-    }));
-  }, [W, D]);
-  return (
-    <group>
-      <mesh position={[0, -0.6, 0]} material={mats} receiveShadow>
-        <boxGeometry args={[W, 1.2, D]} />
-      </mesh>
-      <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[W, D]} />
-        <meshStandardMaterial map={ground} roughness={0.95} />
-      </mesh>
-      {/* mép cỏ phủ xuống vách */}
-      <mesh position={[0, -0.09, 0]}>
-        <boxGeometry args={[W + 0.08, 0.14, D + 0.08]} />
-        <meshStandardMaterial color={th.grassDark} flatShading />
-      </mesh>
-      <mesh position={[0, -1.6, 0]}>
-        <boxGeometry args={[W - 1.2, 0.8, D - 1.2]} />
-        <meshStandardMaterial color={th.cliff} flatShading />
-      </mesh>
-      {roots.map((r, i) => (
-        <mesh key={i} position={[r.x, -2 - r.h / 2, r.z]} rotation={[Math.PI, i, 0]}>
-          <coneGeometry args={[r.w, r.h, 5]} />
-          <meshStandardMaterial color={i % 2 ? th.cliff : new THREE.Color(th.cliff).multiplyScalar(0.8)} flatShading />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
 /** Sông dung nham chảy (texture dịch dần), thác dung nham hai đầu, cầu gỗ chỗ đường cắt qua */
 function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
   const rv = map.theme.river!;
-  const D = map.depth;
+  // sông chạy tới tận mép đảo (đảo rộng hơn vùng chơi — island-shape.ts)
+  const D = islandShape(map).hd * 2;
   const tex = useMemo(() => {
     const t = lavaTexture().clone();
     t.repeat.set(1, D / 4);
@@ -317,7 +274,7 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
         <meshBasicMaterial ref={glow} map={soft} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[rv.x, -1.7, s * (D / 2 + 0.02)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
+        <mesh key={s} position={[rv.x, -1.75, s * (D / 2 + 0.14)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
           <planeGeometry args={[rv.width, 3.4]} />
           <meshBasicMaterial
             ref={(m) => {
@@ -666,10 +623,15 @@ const WHITE = new THREE.Color("#ffffff");
 const ICY = new THREE.Color("#8fd4ff");
 const FROZEN = new THREE.Color("#d8f6ff");
 const FLAT = new THREE.Quaternion().setFromAxisAngle(_xAxis, -Math.PI / 2);
+const _m2 = new THREE.Matrix4();
+/** Độ phóng của vỏ viền theo loại quái (quái to thì viền mỏng tương đối) */
+const OUTLINE: Record<EnemyKind, number> = { wolf: 1.1, golem: 1.07, bat: 1.1, boss: 1.05 };
 
 function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const geos = useMemo(() => Object.fromEntries(ENEMY_KINDS.map((k) => [k, enemyGeometry(k)])) as Record<EnemyKind, THREE.BufferGeometry>, []);
   const refs = useRef<Partial<Record<EnemyKind, THREE.InstancedMesh | null>>>({});
+  /** Viền nét tối (vỏ lật mặt, phóng to chút) cho quái nổi bật trên nền cỏ như tranh vẽ */
+  const lines = useRef<Partial<Record<EnemyKind, THREE.InstancedMesh | null>>>({});
   const barBg = useRef<THREE.InstancedMesh>(null);
   const barFg = useRef<THREE.InstancedMesh>(null);
   const shadows = useRef<THREE.InstancedMesh>(null);
@@ -712,6 +674,8 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       _q.setFromEuler(_e.set(0, e.angle, tilt, "YXZ"));
       _m.compose(_p.set(e.x, bob, e.z), _q, _s.set(1, 1, 1));
       mesh.setMatrixAt(i, _m);
+      const line = lines.current[e.kind];
+      if (line) line.setMatrixAt(i, _m2.compose(_p.set(e.x, bob - 0.03, e.z), _q, _s.setScalar(OUTLINE[e.kind])));
       mesh.setColorAt(i, frozen ? FROZEN : e.slowUntil > g.t ? ICY : WHITE);
       // bóng tròn dưới chân
       if (shadows.current && ns < MAX_BARS) {
@@ -743,6 +707,11 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       m.count = n[k];
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      const line = lines.current[k];
+      if (line) {
+        line.count = n[k];
+        line.instanceMatrix.needsUpdate = true;
+      }
     }
     for (const [b, c] of [
       [barBg.current, bars],
@@ -774,6 +743,19 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           castShadow={high}
         >
           <meshStandardMaterial vertexColors flatShading />
+        </instancedMesh>
+      ))}
+      {ENEMY_KINDS.map((k) => (
+        <instancedMesh
+          key={`line-${k}`}
+          ref={(m) => {
+            lines.current[k] = m;
+            if (m) m.count = 0;
+          }}
+          args={[geos[k], undefined, MAX_ENEMIES[k]]}
+          frustumCulled={false}
+        >
+          <meshBasicMaterial color="#1f1830" side={THREE.BackSide} />
         </instancedMesh>
       ))}
       <instancedMesh ref={ice} args={[undefined, undefined, MAX_BARS]} frustumCulled={false}>
