@@ -25,7 +25,7 @@ export default async function PrivacyPage() {
           <li>Liên kết giữa phụ huynh và con, do thầy tạo.</li>
           <li>Tin nhắn với thầy, đơn xin nghỉ, lý do vắng, trả lời khi lớp về muộn, báo đã chuyển khoản học phí.</li>
           <li>Mã nhận thông báo của điện thoại (để gửi thông báo điểm danh, điểm, bài tập), tên thiết bị và phiên bản app của phiên đăng nhập.</li>
-          <li>Mã nhận diện điện thoại (lưu dạng đã mã hoá, không đọc ngược được): máy từng đăng nhập tài khoản học sinh thì không mở được phần phụ huynh; thầy được báo khi có máy mới đăng nhập tài khoản phụ huynh.</li>
+          <li>Mã nhận diện điện thoại (lưu dạng đã mã hoá, không đọc ngược được): máy từng đăng nhập tài khoản học sinh thì không mở được phần phụ huynh; thầy được báo khi có máy mới đăng nhập tài khoản phụ huynh, kèm tên máy để thầy nhận ra và bỏ chặn khi đó là máy của bố mẹ.</li>
         </ul>
 
         <h2 className={h}>Học sinh: web lưu gì?</h2>

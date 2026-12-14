@@ -3,6 +3,7 @@
  * PLAN-dang-nhap-sdt), Cài đặt app phụ huynh (admin), trang /p/{mã} (phiếu cũ) và /privacy công khai.
  */
 import { createRequire } from "module";
+import crypto from "crypto";
 import fs from "fs";
 import os from "os";
 import path from "path";
@@ -47,6 +48,9 @@ const expect = (cond, msg) => {
 const tag = `e2e-par-${Date.now()}`;
 const PHONE = `09${String(Date.now()).slice(-8)}`;
 const PHONE2 = `07${String(Date.now()).slice(-8)}`;
+const hex = () => crypto.randomBytes(32).toString("hex");
+const SAMSUNG = hex();
+const OPPO = hex();
 const token = (u) => encode({ salt: "authjs.session-token", secret: process.env.AUTH_SECRET, token: { sub: u.id, email: u.email, name: u.name, role: u.role, isApproved: true, studentType: u.studentType }, maxAge: 3600 });
 
 async function cleanupStale() {
@@ -62,7 +66,10 @@ async function setup() {
   const student = await prisma.user.create({ data: { email: `${tag}-hs@test.local`, name: `${tag} An`, role: "STUDENT", isApproved: true, studentType: "OFFLINE", classId: cls.id, password: await hash("x", 4) } });
   const parent = await prisma.parent.create({ data: { name: `${tag} Mẹ`, phone: PHONE, passwordHash: await hash("matkhau123", 4) } });
   await prisma.parentLink.create({ data: { parentId: parent.id, studentId: student.id, relation: "Mẹ" } });
-  await prisma.parentSession.create({ data: { parentId: parent.id, tokenHash: `${tag}-h`, prefix: "tdp_e2e", expiresAt: new Date(Date.now() + 86400000) } });
+  await prisma.parentSession.create({ data: { parentId: parent.id, tokenHash: `${tag}-h`, prefix: "tdp_e2e", deviceName: "Samsung A12", deviceHash: SAMSUNG, expiresAt: new Date(Date.now() + 86400000) } });
+  // Máy Oppo: mẹ từng mở app phụ huynh (đã bị thu hồi), rồi An đăng nhập tài khoản học sinh → bị chặn, thầy thấy cảnh báo + Bỏ chặn
+  await prisma.parentSession.create({ data: { parentId: parent.id, tokenHash: `${tag}-h2`, prefix: "tdp_e2e2", deviceName: "Oppo A57", deviceHash: OPPO, revokedAt: new Date(), expiresAt: new Date(Date.now() + 86400000) } });
+  await prisma.studentDeviceMark.create({ data: { deviceHash: OPPO, userId: student.id, deviceName: "Oppo A57" } });
   return { cls, teacher, admin, student, parent };
 }
 async function cleanup() {
@@ -120,9 +127,20 @@ try {
     expect(/Chưa đăng nhập app/.test(row), `dòng phụ huynh mới: ${row}`);
   });
 
-  await step("Thầy: phụ huynh đang dùng app → 'Đang dùng app trên 1 máy'; Đăng xuất các máy → phiên bị thu hồi", async () => {
+  await step("Thầy: máy vừa đăng nhập học sinh vừa dùng số phụ huynh → cảnh báo vàng ở học sinh; Bỏ chặn máy → xoá dấu máy, cảnh báo mất", async () => {
+    const warn = await b.ev(`return document.querySelector('[data-student="${d.student.id}"] [data-testid=shared-device]')?.innerText || ''`);
+    expect(/Oppo A57/.test(warn) && /đang bị chặn/.test(warn) && new RegExp(`${tag} Mẹ`).test(warn), `cảnh báo: ${warn}`);
+    await b.screenshot(path.join(SHOTS, "02b-shared-device.png"));
+    await b.ev(`document.querySelector('[data-student="${d.student.id}"] [data-testid=unblock-device]').click()`);
+    expect(await b.waitText(/Đã bỏ chặn/), "không báo đã bỏ chặn");
+    expect((await prisma.studentDeviceMark.count({ where: { deviceHash: OPPO } })) === 0, "DB còn dấu máy");
+    await sleep(1500);
+    expect(!(await b.ev(`return !!document.querySelector('[data-student="${d.student.id}"] [data-testid=shared-device]')`)), "cảnh báo chưa mất");
+  });
+
+  await step("Thầy: phụ huynh đang dùng app → 'Đang dùng app trên 1 máy · Samsung A12 (hôm nay)'; Đăng xuất các máy → phiên bị thu hồi", async () => {
     const row = await b.ev(`return document.querySelector('[data-parent="${d.parent.id}"]')?.innerText || ''`);
-    expect(/Đang dùng app trên 1 máy/.test(row), `dòng: ${row}`);
+    expect(/Đang dùng app trên 1 máy/.test(row) && /Samsung A12 \(hôm nay\)/.test(row), `dòng: ${row}`);
     await b.ev(`document.querySelector('[data-parent="${d.parent.id}"] [data-testid=logout-devices]').click()`);
     expect(await b.waitText(/Đã đăng xuất các máy/), "không báo đã đăng xuất");
     expect((await prisma.parentSession.count({ where: { parentId: d.parent.id, revokedAt: null } })) === 0, "phiên chưa thu hồi");

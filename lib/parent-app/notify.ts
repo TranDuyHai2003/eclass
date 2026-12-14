@@ -123,7 +123,16 @@ export async function notifyParents(parents: (string | ParentRef)[], studentId: 
     sendAfter,
     silent: level === "silent" || (level === "quota" && (used.get(p.parentId) ?? 0) >= WEEKLY_PUSH_QUOTA),
   }));
-  const r = await prisma.parentNotification.createMany({ data: rows, skipDuplicates: true });
+  let r: { count: number };
+  try {
+    r = await prisma.parentNotification.createMany({ data: rows, skipDuplicates: true });
+  } catch (e) {
+    // Một phụ huynh vừa xoá tài khoản giữa lúc gửi (P2003) → bỏ người đó, gửi cho những người còn lại (thông báo mọi lớp không được hỏng cả)
+    if ((e as { code?: string }).code !== "P2003") throw e;
+    const alive = new Set((await prisma.parent.findMany({ where: { id: { in: rows.map((x) => x.parentId) } }, select: { id: true } })).map((p) => p.id));
+    if (alive.size === rows.length) throw e; // không phải do phụ huynh (vd học sinh vừa bị xoá)
+    r = await prisma.parentNotification.createMany({ data: rows.filter((x) => alive.has(x.parentId)), skipDuplicates: true });
+  }
   if (r.count > 0 && rows.some((x) => !x.silent) && sendAfter.getTime() <= now.getTime()) sweepSoon();
   return r.count;
 }
@@ -134,15 +143,16 @@ export async function notifyStudentParents(studentId: string, input: NotifyInput
 
 /** Thông báo trên web cho mọi thầy / admin (chuông), vd đơn xin nghỉ, tin nhắn mới */
 export async function notifyTeachers(title: string, message: string, link: string) {
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const teachers = await prisma.user.findMany({ where: { role: { in: ["TEACHER", "ADMIN"] }, isDemo: false }, select: { id: true } });
     if (teachers.length === 0) return;
     try {
       await prisma.notification.createMany({ data: teachers.map((t) => ({ userId: t.id, title, message, link, type: "SYSTEM" })) });
       return;
     } catch (e) {
-      // Một thầy vừa bị xoá giữa hai câu lệnh (P2003) → đọc lại danh sách và thử lại một lần
-      if ((e as { code?: string }).code !== "P2003" || attempt === 1) throw e;
+      // Một thầy vừa bị xoá giữa hai câu lệnh (P2003) → đọc lại danh sách và thử lại (tối đa 4 lần; chuông máy mới của phụ huynh
+      // không được mất chỉ vì một tài khoản thầy khác đang bị xoá)
+      if ((e as { code?: string }).code !== "P2003" || attempt === 3) throw e;
     }
   }
 }

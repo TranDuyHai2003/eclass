@@ -93,6 +93,8 @@ export interface ParentOfStudent {
   activeDevices?: number;
   /** Lần dùng app gần nhất (ISO) */
   lastUsedAt?: string | null;
+  /** Các máy đang đăng nhập, mới dùng trước: tên máy + lần dùng gần nhất (ISO) */
+  devices?: { name: string | null; lastUsedAt: string }[];
 }
 
 export async function getParentsOfStudent(studentId: string): Promise<ParentOfStudent[]> {
@@ -116,6 +118,19 @@ export interface StudentWithParents {
 }
 
 /** Trang Phụ huynh của thầy: học sinh của một lớp kèm phụ huynh và mã còn hạn */
+/** Gộp phiên theo máy (phiên cũ không có mã máy thì mỗi phiên tính một máy) — sessions đã xếp mới dùng trước */
+function deviceSummary(sessions: { lastUsedAt: Date; deviceName: string | null; deviceHash: string | null }[]) {
+  const seen = new Set<string>();
+  const devices: { name: string | null; lastUsedAt: string }[] = [];
+  for (const [i, s] of sessions.entries()) {
+    const key = s.deviceHash ?? `session-${i}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    devices.push({ name: s.deviceName, lastUsedAt: s.lastUsedAt.toISOString() });
+  }
+  return { activeDevices: devices.length, lastUsedAt: devices[0]?.lastUsedAt ?? null, devices };
+}
+
 export async function getStudentsWithParents(classId: string, now: Date = new Date()): Promise<StudentWithParents[]> {
   const students = await prisma.user.findMany({
     where: { classId, role: "STUDENT", isDemo: false, studentType: "OFFLINE" }, // chốt 10/12: chỉ học sinh học tại lớp
@@ -130,7 +145,14 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
           relation: true,
           createdAt: true,
           canViewBilling: true,
-          parent: { select: { id: true, name: true, phone: true, sessions: { where: { revokedAt: null, expiresAt: { gt: now } }, orderBy: { lastUsedAt: "desc" }, select: { lastUsedAt: true } } } },
+          parent: {
+            select: {
+              id: true,
+              name: true,
+              phone: true,
+              sessions: { where: { revokedAt: null, expiresAt: { gt: now } }, orderBy: { lastUsedAt: "desc" }, select: { lastUsedAt: true, deviceName: true, deviceHash: true } },
+            },
+          },
         },
       },
       parentLinkCodes: { where: { usedAt: null, revokedAt: null, expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 1, select: { expiresAt: true } },
@@ -149,8 +171,7 @@ export async function getStudentsWithParents(classId: string, now: Date = new Da
       phoneMasked: maskPhone(r.parent.phone),
       createdAt: r.createdAt,
       canViewBilling: r.canViewBilling,
-      activeDevices: r.parent.sessions.length,
-      lastUsedAt: r.parent.sessions[0]?.lastUsedAt.toISOString() ?? null,
+      ...deviceSummary(r.parent.sessions),
     })),
     activeCodeUntil: s.parentLinkCodes[0]?.expiresAt.toISOString() ?? null,
   }));

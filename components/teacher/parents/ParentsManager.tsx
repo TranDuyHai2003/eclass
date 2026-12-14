@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, LogOut, MessageSquareText, Smartphone, UserPlus, Users, Wallet, X } from "lucide-react";
+import { Loader2, LogOut, MessageSquareText, ShieldAlert, Smartphone, UserPlus, Users, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addParentByPhoneAction, logoutParentDevicesAction, setCanViewBillingAction, unlinkParentAction } from "@/actions/parent";
+import { addParentByPhoneAction, logoutParentDevicesAction, setCanViewBillingAction, unblockDeviceAction, unlinkParentAction } from "@/actions/parent";
 import { MAX_PARENTS_PER_CHILD, RELATIONS } from "@/lib/parent/shared";
 import { formatDMY, vnDay } from "@/shared/vn-date";
 import { RemarkDialog } from "./RemarkDialog";
@@ -22,6 +22,15 @@ interface ParentRow {
   activeDevices?: number;
   /** ISO */
   lastUsedAt?: string | null;
+  /** Máy đang đăng nhập: tên + lần dùng gần nhất (ISO) */
+  devices?: { name: string | null; lastUsedAt: string }[];
+}
+/** Máy vừa đăng nhập tài khoản học sinh vừa mở / thử mở app phụ huynh (PLAN-dang-nhap-sdt mục 7.4) */
+interface SharedDeviceRow {
+  deviceHash: string;
+  deviceName: string | null;
+  parents: string[];
+  lastSeenAt: string;
 }
 interface StudentRow {
   id: string;
@@ -32,6 +41,15 @@ interface StudentRow {
   activeCodeUntil: string | null;
   /** Đã có nhận xét tháng này (đợt 2) */
   remarkedThisMonth: boolean;
+  sharedDevices?: SharedDeviceRow[];
+}
+
+/** "hôm nay" / "hôm qua" / "dd/mm/yyyy" theo giờ VN */
+function dayLabel(iso: string): string {
+  const d = vnDay(new Date(iso));
+  if (d === vnDay()) return "hôm nay";
+  if (d === vnDay(Date.now() - 86_400_000)) return "hôm qua";
+  return formatDMY(d);
 }
 
 /**
@@ -64,7 +82,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
     });
   const doUnlink = (s: StudentRow, pr: ParentRow) =>
     run(`unlink-${pr.parentId}-${s.id}`, async () => {
-      if (!confirm(`Gỡ ${pr.name} (${pr.relation}) khỏi ${s.name}?\nPhụ huynh sẽ không xem được ${s.name} nữa cho tới khi nhập mã mới.`)) return;
+      if (!confirm(`Gỡ ${pr.name} (${pr.relation}) khỏi ${s.name}?\nPhụ huynh sẽ không xem được ${s.name} nữa cho tới khi thầy thêm lại số.`)) return;
       const r = await unlinkParentAction(pr.parentId, s.id);
       if (!r.success) return void toast.error(r.error);
       toast.success("Đã gỡ.");
@@ -76,6 +94,14 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       const r = await logoutParentDevicesAction(pr.parentId);
       if (!r.success) return void toast.error(r.error);
       toast.success("Đã đăng xuất các máy.");
+      router.refresh();
+    });
+  const unblock = (s: StudentRow, d: SharedDeviceRow) =>
+    run(`unblock-${d.deviceHash}`, async () => {
+      if (!confirm(`Bỏ chặn ${d.deviceName || "máy này"}?\nChỉ bỏ chặn khi đây là máy của bố mẹ. Nếu ${s.name} đăng nhập tài khoản học sinh trên máy này lần nữa, máy sẽ bị chặn lại.`)) return;
+      const r = await unblockDeviceAction(d.deviceHash);
+      if (!r.success) return void toast.error(r.error);
+      toast.success("Đã bỏ chặn. Phụ huynh gõ lại số điện thoại là vào được.");
       router.refresh();
     });
 
@@ -138,34 +164,62 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                       <span className="text-sm font-semibold text-slate-400">Chưa có phụ huynh</span>
                     ) : (
                       s.parents.map((pr) => (
-                        <div key={pr.parentId} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-parent={pr.parentId}>
-                          <span className="font-bold text-slate-800">{pr.name}</span>
-                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{pr.relation}</span>
-                          <span className="text-slate-500 font-semibold">{pr.phoneMasked}</span>
-                          <span className={cn("inline-flex items-center gap-1 text-[12px] font-bold", pr.activeDevices ? "text-emerald-700" : "text-slate-400")} data-testid="parent-devices" title={pr.lastUsedAt ? `Dùng app gần nhất ${formatDMY(vnDay(new Date(pr.lastUsedAt)))}` : undefined}>
-                            <Smartphone className="w-3.5 h-3.5" /> {pr.activeDevices ? `Đang dùng app trên ${pr.activeDevices} máy` : "Chưa đăng nhập app"}
-                          </span>
-                          {!!pr.activeDevices && (
-                            <button onClick={() => logoutAll(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40" data-testid="logout-devices">
-                              {busy === `logout-${pr.parentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />} Đăng xuất các máy
+                        <div key={pr.parentId} className="rounded-xl bg-slate-50/70 px-3 py-2 space-y-1" data-parent={pr.parentId}>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                            <span className="font-bold text-slate-800">{pr.name}</span>
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{pr.relation}</span>
+                            <span className="text-slate-500 font-semibold tabular-nums">{pr.phoneMasked}</span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span className={cn("inline-flex items-center gap-1 text-[12px] font-bold min-w-0", pr.activeDevices ? "text-emerald-700" : "text-slate-400")} data-testid="parent-devices">
+                              <Smartphone className="w-3.5 h-3.5 shrink-0" />
+                              {pr.activeDevices ? (
+                                <span className="min-w-0">
+                                  Đang dùng app trên {pr.activeDevices} máy
+                                  <span className="font-semibold text-slate-500" data-testid="parent-device-names">
+                                    {" · "}
+                                    {(pr.devices ?? []).map((d) => `${d.name || "máy không rõ tên"} (${dayLabel(d.lastUsedAt)})`).join(", ")}
+                                  </span>
+                                </span>
+                              ) : (
+                                "Chưa đăng nhập app"
+                              )}
+                            </span>
+                            {!!pr.activeDevices && (
+                              <button onClick={() => logoutAll(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40" data-testid="logout-devices">
+                                {busy === `logout-${pr.parentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />} Đăng xuất các máy
+                              </button>
+                            )}
+                            <button
+                              onClick={() => toggleBilling(s, pr)}
+                              disabled={busy !== null}
+                              title={pr.canViewBilling ? "Đang xem được học phí — bấm để ẩn (vd ông bà chỉ xem việc học)" : "Đang ẩn học phí — bấm để cho xem"}
+                              className={cn("text-[12px] font-bold inline-flex items-center gap-1 disabled:opacity-40", pr.canViewBilling ? "text-emerald-700 hover:underline" : "text-slate-400 hover:text-slate-700 line-through")}
+                              data-testid="billing-toggle"
+                              data-on={pr.canViewBilling ? "1" : "0"}
+                            >
+                              {busy === `billing-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />} Học phí
                             </button>
-                          )}
-                          <button
-                            onClick={() => toggleBilling(s, pr)}
-                            disabled={busy !== null}
-                            title={pr.canViewBilling ? "Đang xem được học phí — bấm để ẩn (vd ông bà chỉ xem việc học)" : "Đang ẩn học phí — bấm để cho xem"}
-                            className={cn("text-[12px] font-bold inline-flex items-center gap-1 disabled:opacity-40", pr.canViewBilling ? "text-emerald-700 hover:underline" : "text-slate-400 hover:text-slate-700 line-through")}
-                            data-testid="billing-toggle"
-                            data-on={pr.canViewBilling ? "1" : "0"}
-                          >
-                            {busy === `billing-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />} Học phí
-                          </button>
-                          <button onClick={() => doUnlink(s, pr)} disabled={busy !== null} className="text-[12px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-40">
-                            <X className="w-3.5 h-3.5" /> Gỡ
-                          </button>
+                            <button onClick={() => doUnlink(s, pr)} disabled={busy !== null} className="text-[12px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-40" data-testid="unlink-parent">
+                              {busy === `unlink-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />} Gỡ
+                            </button>
+                          </div>
                         </div>
                       ))
                     )}
+                    {(s.sharedDevices ?? []).map((d) => (
+                      <div key={d.deviceHash} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900" data-testid="shared-device">
+                        <span className="inline-flex items-start gap-1.5 min-w-0">
+                          <ShieldAlert className="w-4 h-4 shrink-0 mt-px" />
+                          <span className="min-w-0">
+                            <b>{d.deviceName || "Một máy"}</b> đã đăng nhập tài khoản học sinh này ({dayLabel(d.lastSeenAt)}) và từng dùng số phụ huynh {d.parents.join(", ")}. Máy này đang bị chặn phần phụ huynh.
+                          </span>
+                        </span>
+                        <button onClick={() => unblock(s, d)} disabled={busy !== null} className="font-extrabold text-amber-800 underline underline-offset-2 hover:text-amber-950 disabled:opacity-40 inline-flex items-center gap-1" data-testid="unblock-device">
+                          {busy === `unblock-${d.deviceHash}` && <Loader2 className="w-3.5 h-3.5 animate-spin" />} Bỏ chặn máy
+                        </button>
+                      </div>
+                    ))}
                   </div>
                   <div className="col-start-2 md:col-start-4 md:justify-self-end flex flex-wrap gap-2">
                     <button
