@@ -7,7 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
-import { curbStones, decorPlacements, pondDistance, PONDS, type DecorKind, type Placed } from "./decor";
+import { curbStones, decorPlacements, FACING, LANDSCAPE_AZ, pondDistance, PONDS, type DecorKind, type Placed } from "./decor";
 import { windMaterial } from "./Island";
 import { useKitGeometry, type KitName } from "./kit";
 import { glowMaterial } from "./creatures";
@@ -94,12 +94,12 @@ const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
 /** Đá bờ đường: [tối, sáng] */
 const CURB: Record<string, [string, string]> = { valley: ["#d8c7a8", "#fff2d8"], mist: ["#b9bfcc", "#eef2f8"], lava: ["#8a6a5c", "#c9a48c"] };
 
-/** `hide` = bỏ bớt vật che khung hình (màn chọn) */
-export function Scenery({ map, high, hide }: { map: MapDef; high: boolean; hide?: (x: number, z: number) => boolean }) {
+/** `hide` = bỏ bớt vật che khung hình (màn chọn); `az` = góc máy quay, để nhà cửa, tượng quay mặt ra người xem */
+export function Scenery({ map, high, hide, az = LANDSCAPE_AZ }: { map: MapDef; high: boolean; az?: number; hide?: (x: number, z: number) => boolean }) {
   const place = useMemo(() => {
-    const all = decorPlacements(map);
-    return hide ? new Map([...all].map(([k, list]) => [k, list.filter((p) => !hide(p.x, p.z))])) : all;
-  }, [map, hide]);
+    const turn = az - LANDSCAPE_AZ;
+    return new Map([...decorPlacements(map)].map(([k, list]) => [k, list.filter((p) => !hide?.(p.x, p.z)).map((p) => (FACING.has(k) && turn ? { ...p, rot: p.rot + turn } : p))]));
+  }, [map, hide, az]);
   const curbs = useMemo(() => curbStones(map), [map]);
   const geos = useMemo(() => {
     const leaf = LEAF[map.id] ?? LEAF.valley;

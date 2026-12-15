@@ -78,7 +78,7 @@ const RULES: Record<string, Rule[]> = {
 };
 
 /** Vật quay mặt về phía máy quay (có mặt trước) */
-const FACING = new Set<DecorKind>(["cottage", "mill", "oak", "well", "statue", "ruin", "lantern", "volcano"]);
+export const FACING = new Set<DecorKind>(["cottage", "mill", "oak", "well", "statue", "ruin", "lantern", "volcano"]);
 
 /** Ao + suối chảy ra mép trước của đảo (thành thác). Chỉ là hình vẽ, không ảnh hưởng luật chơi */
 export interface Pond {
@@ -102,6 +102,18 @@ export function pondDistance(map: Pick<MapDef, "id" | "depth">, x: number, z: nu
   const lake = (k - 1) * Math.min(p.rx, p.rz);
   const stream = z > p.z ? Math.abs(x - (p.x + (p.outX - p.x) * Math.min(1, (z - p.z) / 2.4))) - p.width / 2 : Infinity;
   return Math.min(lake, stream);
+}
+
+/** Góc máy quay quanh trục đứng: màn ngang nhìn từ phía +z, màn dọc xoay bản đồ để đường chạy dọc màn hình */
+export const viewAzimuth = (width: number, height: number) => (height > width * 1.05 ? Math.PI / 2 + 0.22 : LANDSCAPE_AZ);
+export const LANDSCAPE_AZ = 0.32;
+
+/** Hướng cổng quái: theo đường đi nhưng xoay về phía máy quay tối đa 0,8 rad (nhìn ngang cạnh thì cổng chỉ là một tấm mỏng) */
+export function gateYaw(map: Pick<MapDef, "path">, az: number) {
+  const [a, b] = map.path;
+  const dir = Math.atan2(b.x - a.x, b.z - a.z);
+  const turn = Math.atan2(Math.sin(az - dir), Math.cos(az - dir));
+  return dir + Math.max(-0.8, Math.min(0.8, turn));
 }
 
 /** Nửa cạnh lâu đài */

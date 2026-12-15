@@ -1,10 +1,17 @@
 /** Chỗ đặt cảnh vật "Pháo Đài Pha Lê" (PLAN-do-hoa-moi GĐ 3b): không che đường, bệ, Pha Lê */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { castleSpot, curbStones, decorPlacements } from "@/components/phao-dai/decor";
+import { castleSpot, curbStones, decorPlacements, gateYaw, viewAzimuth } from "@/components/phao-dai/decor";
 import { distanceToPath, MAPS } from "@/lib/phao-dai/map";
 
 describe("Pháo Đài Pha Lê: chỗ đặt cảnh vật", () => {
+  test("cổng quái luôn hướng mặt về máy quay, cả màn ngang lẫn màn dọc", () => {
+    for (const map of MAPS)
+      for (const [w, h] of [[1366, 768], [390, 844]]) {
+        const d = gateYaw(map, viewAzimuth(w, h)) - viewAzimuth(w, h);
+        assert.ok(Math.cos(d) > 0.85, `${map.name} ${w}×${h}: lệch ${d.toFixed(2)} rad`);
+      }
+  });
   for (const map of MAPS) {
     test(`${map.name}: lâu đài không đè Pha Lê, bệ tháp, đường`, () => {
       const c = castleSpot(map);

@@ -23,6 +23,7 @@ import { Castle } from "./Castle";
 import { Tower } from "./Towers";
 import { Scenery } from "./Scenery";
 import { glowMaterial } from "./creatures";
+import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
 import { gateFile, useProp } from "./props";
 import { BAT_Y, PALETTE, torchGeometry } from "./models";
 import type { Tier } from "./storage";
@@ -71,7 +72,7 @@ const MAX_ENEMIES: Record<EnemyKind, number> = {
 };
 
 /** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
-export function World({ ctrl, tier, fog = [48, 48], hide }: { ctrl: Controller; tier: Tier; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
+export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controller; tier: Tier; az?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
   const map = ctrl.game.map;
   const th = map.theme;
   const lava = !!th.river;
@@ -107,10 +108,10 @@ export function World({ ctrl, tier, fog = [48, 48], hide }: { ctrl: Controller; 
       {th.river && <River ctrl={ctrl} map={map} />}
       <Clouds map={map} high={high} veil={!hide} />
       <Torches ctrl={ctrl} map={map} />
-      <Portal ctrl={ctrl} />
+      <Portal ctrl={ctrl} az={az} />
       {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
-        <Scenery map={map} high={high} hide={hide} />
+        <Scenery map={map} high={high} hide={hide} az={az} />
         <Castle ctrl={ctrl} />
       </Suspense>
     </>
@@ -143,11 +144,12 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
 }
 
 export function Scene(p: SceneProps) {
+  const az = useThree((s) => viewAzimuth(s.size.width, s.size.height));
   return (
     <>
       <CameraRig ctrl={p.ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} />
       <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
-      <World ctrl={p.ctrl} tier={p.tier} />
+      <World ctrl={p.ctrl} tier={p.tier} az={az} />
       <Fight ctrl={p.ctrl} tier={p.tier} towers={p.towers} selectedPad={p.selectedPad} onSelectPad={p.onSelectPad} />
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
       {p.targeting && <TargetPlane map={p.ctrl.game.map} onTarget={p.onTarget} />}
@@ -223,7 +225,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const map = ctrl.game.map;
     const { width: W, depth: D } = map;
     const portrait = size.height > size.width * 1.05;
-    const az = portrait ? Math.PI / 2 + 0.22 : 0.32;
+    const az = viewAzimuth(size.width, size.height);
     // góc nhìn hơi thấp hơn kiểu bàn cờ để thấy vách đảo (cảm giác sa bàn nổi)
     const el = portrait ? 0.98 : 0.84;
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
@@ -707,12 +709,10 @@ const PORTAL_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = proj
 const PORTAL_COLOR: Record<string, [string, string]> = { valley: ["#7a2fe0", "#e6b8ff"], mist: ["#128c9c", "#b4fff0"], lava: ["#e0401a", "#ffe08a"] };
 
 /** Cổng quái: miệng quỷ bằng đá riêng từng bản đồ (props.tsx), bên trong là xoáy phép */
-function Portal({ ctrl }: { ctrl: Controller }) {
+function Portal({ ctrl, az = LANDSCAPE_AZ }: { ctrl: Controller; az?: number }) {
   const map = ctrl.game.map;
   const a = map.path[0];
-  const b = map.path[1];
-  // cổng nghiêng về phía camera (nhìn thẳng dọc đường thì cổng chỉ là một tấm mỏng)
-  const rot = Math.atan2(b.x - a.x, b.z - a.z) - 0.8;
+  const rot = gateYaw(map, az);
   const [deep, light] = PORTAL_COLOR[map.id] ?? PORTAL_COLOR.valley;
   const mat = useMemo(
     () => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color(deep) }, uB: { value: new THREE.Color(light) } }, vertexShader: PORTAL_VERT, fragmentShader: PORTAL_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
