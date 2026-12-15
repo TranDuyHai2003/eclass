@@ -86,7 +86,7 @@ export function Boss({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     const head = root.getObjectByName("head");
     const mixer = new THREE.AnimationMixer(root);
     const clip = (list: THREE.AnimationClip[], n: string) => mixer.clipAction(list.find((c) => c.name === n) ?? list[0]);
-    const walk = clip(war.animations, ENEMY_CHAR.boss.walk);
+    const walk = clip(war.animations, "Walking_D_Skeletons");
     const death = clip(war.animations, "Death_A");
     const roar = clip(barb.animations, "Cheer");
     walk.setEffectiveTimeScale(ENEMY_CHAR.boss.rate);

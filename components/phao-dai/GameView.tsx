@@ -318,8 +318,8 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       groundScreen: (x: number, z: number) => ctrl.project(x, 0.6, z),
       fps: () => ctrl.fps,
       cine: () => ctrl.cine?.kind ?? null,
-      /** Nhảy tới đợt trùm (đợt cuối) */
-      toBoss: () => void (ctrl.game.wave = WAVES.length - 1),
+      /** Nhảy tới đợt `wave` (từ 0; bỏ trống = đợt trùm) */
+      toBoss: (wave = WAVES.length - 1) => void (ctrl.game.wave = wave),
       resetView: () => ctrl.resetView?.(),
     };
     return () => {

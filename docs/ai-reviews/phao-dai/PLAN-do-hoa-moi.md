@@ -175,3 +175,21 @@ Vừa 27 (bằng GĐ 3b). Mỗi khung hình vẽ tối đa 30 sự kiện mới 
 **Lỗi tìm được khi làm:** ở mức đồ hoạ Cao, khoảng 3 đến 6 trên 100 khung hình của đợt trùm bị trắng xoá. Một điểm ảnh tính ra giá trị hỏng
 hoặc sáng gần vô hạn, qua Bloom thì loang cả màn hình. Sửa trong `Scene.tsx`: kẹp màu đầu ra của shader; đồng thời đưa đèn của trùm lên
 trên đầu. Đo lại 205 khung liên tục, không còn khung trắng. Lỗi có sẵn từ trước, không do golem. Tự động không chọn mức Cao nên ít người gặp.
+
+## 8. GĐ 5: làm đẹp toàn bộ game (Hải yêu cầu 15/12)
+
+**Vấn đề:** quái tên là sói, golem, dơi nhưng hình là ba bộ xương KayKit. Ba bản đồ dùng chung cây, nhà, lâu đài nên chỉ khác màu. Tháp là mô
+hình KayKit gắn thêm chi tiết.
+
+| Đợt | Việc | Trạng thái |
+|---|---|---|
+| 5a | Quái đúng tên: Sói Bóng Đêm (bốn chân, bờm tím), Golem Đá (đá xanh phủ rêu), Dơi Quỷ (cánh đập) | Xong 15/12 |
+| 5b | Bản đồ: mỗi bản đồ một bộ công trình riêng (thung lũng, đèo sương, cầu dung nham), cổng quái riêng | |
+| 5c | Tháp: ba mô hình riêng, ba cấp khác hẳn nhau | |
+| 5d | Vẽ lại ảnh thẻ bản đồ, rà lại người canh tháp và màn chọn | |
+
+**Nguyên tắc:**
+- Chỉ đổi phần vẽ. Không đổi engine, cân bằng, đường đi, chỗ đặt tháp.
+- Thiết kế gốc, dựng bằng script Blender trong `scripts/`, không tải mô hình ngoài.
+- Không làm chậm máy yếu: FPS điện thoại mức Tự động và Thấp không thấp hơn GĐ 4. Dung lượng tải không tăng (bỏ file KayKit không còn dùng).
+- Sáng tối, màu phải tách được quái khỏi nền ở cả ba bản đồ.

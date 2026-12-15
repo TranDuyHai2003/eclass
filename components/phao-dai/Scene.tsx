@@ -896,7 +896,7 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const soft = softTexture();
   const MAX_BARS = 160;
   /** máu lần trước + hạn loé, vị trí cuối của từng con (để đặt xác) */
-  const track = useRef(new Map<number, { hp: number; flash: number; hitAt: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number }>());
+  const track = useRef(new Map<number, { hp: number; flash: number; hitAt: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number; ox: number; oz: number }>());
   const corpses = useRef<Corpse[]>([]);
   const fxSeq = useRef(0);
 
@@ -922,7 +922,7 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       [deadRefs.current, bakes.death],
     ] as const) {
       for (const k of ENEMY_KINDS) {
-        const mat = outlineMaterial((k === "boss" ? 0.05 : 0.032) / (bake[k].unit * ENEMY_CHAR[k].height));
+        const mat = outlineMaterial(0.022 / (bake[k].unit * ENEMY_CHAR[k].height));
         for (const m of set[k] ?? []) {
           if (!m) continue;
           const o = new THREE.InstancedMesh(smoothNormals(m.geometry), mat, 1);
@@ -969,12 +969,19 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const i = boss ? 0 : list[f]++;
       const tt = frozen ? 0 : clock;
       const y = def.flying ? BAT_Y + Math.sin(tt * 4 + e.id) * 0.12 : 0;
+      // đi so le hai hàng cho khỏi dính vào nhau; qua khúc cua thì trượt dần sang, không nhảy
+      const lane = c.lane * (e.id % 2 ? 1 : -1);
       // trúng đòn → loé trắng, giật lùi và bẹp xuống một chút
       let t0 = tr.get(e.id);
       if (!t0) {
-        t0 = { hp: e.hp, flash: 0, hitAt: -9, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock };
+        t0 = { hp: e.hp, flash: 0, hitAt: -9, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane };
         tr.set(e.id, t0);
       }
+      const turn = Math.min(1, Math.max(0, clock - t0.seen) * 5);
+      t0.ox += (Math.cos(e.angle) * lane - t0.ox) * turn;
+      t0.oz += (-Math.sin(e.angle) * lane - t0.oz) * turn;
+      const ex = e.x + t0.ox;
+      const ez = e.z + t0.oz;
       if (e.hp < t0.hp) {
         t0.flash = clock + FLASH_SEC;
         if (clock - t0.hitAt > HIT_SEC) t0.hitAt = clock;
@@ -984,9 +991,9 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const back = jolt * 0.16;
       _q.setFromAxisAngle(_yAxis, e.angle);
       const sc = b.unit * c.height;
-      _m.compose(_p.set(e.x - Math.sin(e.angle) * back, y, e.z - Math.cos(e.angle) * back), _q, _s.set(sc * (1 + jolt * 0.1), sc * (1 - jolt * 0.14), sc * (1 + jolt * 0.1)));
+      _m.compose(_p.set(ex - Math.sin(e.angle) * back, y, ez - Math.cos(e.angle) * back), _q, _s.set(sc * (1 + jolt * 0.1), sc * (1 - jolt * 0.14), sc * (1 + jolt * 0.1)));
       if (!boss && mesh) mesh.setMatrixAt(i, _m);
-      Object.assign(t0, { hp: e.hp, x: e.x, z: e.z, y, angle: e.angle, seen: clock });
+      Object.assign(t0, { hp: e.hp, x: ex, z: ez, y, angle: e.angle, seen: clock });
       if (!boss && mesh) {
         const tint = c.tint;
         if (clock < t0.flash) mesh.setColorAt(i, FLASH);
@@ -997,21 +1004,21 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       // bóng tròn dưới chân
       if (shadows.current && ns < MAX_BARS) {
         const r = e.kind === "boss" ? 2.6 : e.kind === "golem" ? 1.55 : def.flying ? 0.9 : 1.2;
-        shadows.current.setMatrixAt(ns++, _m.compose(_p.set(e.x, 0.03, e.z), FLAT, _s.set(r, r, 1)));
+        shadows.current.setMatrixAt(ns++, _m.compose(_p.set(ex, 0.03, ez), FLAT, _s.set(r, r, 1)));
       }
       // khối băng bao quanh khi bị Đóng Băng
       if (frozen && ice.current && ni < MAX_BARS) {
         const sz = e.kind === "boss" ? 2.8 : e.kind === "golem" ? 1.6 : 1.2;
-        ice.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, y + sz * 0.45, e.z), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
+        ice.current.setMatrixAt(ni++, _m.compose(_p.set(ex, y + sz * 0.45, ez), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
       }
       // thanh máu (chỉ khi đã mất máu); lúc lia cận cảnh trùm thì ẩn để không che mặt
       const ratio = Math.max(0, e.hp / e.maxHp);
       if (ratio < 1 && !(boss && ctrl.cine?.kind === "boss") && bars < MAX_BARS && barBg.current && barFg.current) {
         const w = e.kind === "boss" ? 2.1 : 1;
         const yb = CHAR_HP_BAR_Y[e.kind] + (def.flying ? y - BAT_Y : 0);
-        _m.compose(_p.set(e.x, yb, e.z), camera.quaternion, _s.set(w + 0.09, 0.22, 1));
+        _m.compose(_p.set(ex, yb, ez), camera.quaternion, _s.set(w + 0.09, 0.22, 1));
         barBg.current.setMatrixAt(bars, _m);
-        _p.set(e.x, yb, e.z).addScaledVector(right, (-(1 - ratio) * w) / 2);
+        _p.set(ex, yb, ez).addScaledVector(right, (-(1 - ratio) * w) / 2);
         _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.13, 1));
         barFg.current.setMatrixAt(bars, _m);
         barFg.current.setColorAt(bars, _c.setHSL(ratio * 0.33, 0.85, 0.5));

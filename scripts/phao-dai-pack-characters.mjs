@@ -20,10 +20,8 @@ const OUT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../pu
 
 /** out: tên file ra · keep: động tác giữ lại · drop: nút vũ khí / phụ kiện bỏ đi */
 const JOBS = [
-  // Quân địch (bộ Skeletons)
-  { src: path.join(SKEL, "Skeleton_Minion.glb"), out: "minion", keep: ["Running_A", "Death_A"], drop: [] },
+  // Khung xương + động tác cho trùm golem (bộ Skeletons)
   { src: path.join(SKEL, "Skeleton_Warrior.glb"), out: "warrior", keep: ["Walking_D_Skeletons", "Death_A"], drop: [] },
-  { src: path.join(SKEL, "Skeleton_Mage.glb"), out: "mage-skel", keep: ["Jump_Idle", "Death_A"], drop: [] },
   // Đội phòng thủ trên tháp (bộ Adventurers)
   { src: path.join(ADV, "Barbarian.glb"), out: "barbarian", keep: ["2H_Melee_Idle", "2H_Melee_Attack_Chop", "Cheer"], drop: ["1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "Mug"] },
   { src: path.join(ADV, "Mage.glb"), out: "mage", keep: ["Idle", "Spellcast_Shoot", "Cheer"], drop: ["Spellbook", "Spellbook_open", "1H_Wand"] },

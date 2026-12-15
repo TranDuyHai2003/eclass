@@ -3,39 +3,43 @@
  * Nhân vật KayKit (CC0, Kay Lousberg — public/games/phao-dai/chars/LICENSE-*.txt), đóng gói bằng
  * scripts/phao-dai-pack-characters.mjs (docs/ai-reviews/phao-dai/PLAN-do-hoa-moi.md).
  *
- * - Quân địch có thể đông (60+ con): "nướng" sẵn động tác thành vài khung hình tĩnh (tính skinning một lần trên CPU),
- *   mỗi khung một InstancedMesh → mỗi con chọn khung theo thời gian, máy yếu vẫn chạy được, không cần khung xương mỗi con.
+ * - Quân địch có thể đông (60+ con): mô hình riêng (creatures.ts) "nướng" sẵn động tác thành vài khung hình tĩnh, mỗi khung một
+ *   InstancedMesh → mỗi con chọn khung theo thời gian, máy yếu vẫn chạy được, không cần khung xương mỗi con.
  * - Đội phòng thủ trên tháp (tối đa 8): mô hình có xương thật + AnimationMixer, đổi động tác khi bắn / khi thắng.
  */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { EnemyKind, TowerKind } from "@/lib/phao-dai/config";
 import type { Controller } from "./controller";
+import { bakeCreature } from "./creatures";
 import { addOutline } from "./outline";
 
 export const CHAR_BASE = "/games/phao-dai/chars/";
-export type CharFile = "minion" | "warrior" | "mage-skel" | "barbarian" | "mage" | "rogue";
+export type CharFile = "warrior" | "barbarian" | "mage" | "rogue";
+/** Quái dựng riêng bằng Blender (creatures.ts) */
+const CREATURES = { wolf: "wolf", golem: "golem-da", bat: "bat" } as const;
+const creatureUrl = (k: keyof typeof CREATURES) => `${CHAR_BASE}${CREATURES[k]}.glb`;
 export const charUrl = (f: CharFile) => `${CHAR_BASE}${f}.glb`;
 
 export function preloadChars() {
-  for (const f of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue"] as CharFile[]) useGLTF.preload(charUrl(f));
+  for (const f of ["warrior", "barbarian", "mage", "rogue"] as CharFile[]) useGLTF.preload(charUrl(f));
+  for (const k of Object.keys(CREATURES) as (keyof typeof CREATURES)[]) useGLTF.preload(creatureUrl(k));
   useGLTF.preload(`${CHAR_BASE}golem.glb`);
 }
 
-/** Quân địch: mô hình, động tác đi, chiều cao trên bản đồ, tốc độ phát động tác, màu nhuộm */
-export const ENEMY_CHAR: Record<EnemyKind, { file: CharFile; walk: string; height: number; rate: number; tint: [number, number, number] }> = {
-  wolf: { file: "minion", walk: "Running_A", height: 1.25, rate: 1.25, tint: [1, 1, 1] },
-  golem: { file: "warrior", walk: "Walking_D_Skeletons", height: 1.6, rate: 0.9, tint: [1, 1, 1] },
-  bat: { file: "mage-skel", walk: "Jump_Idle", height: 1.2, rate: 1, tint: [1, 1, 1] },
-  // Trùm: chiến binh to gấp đôi, nhuộm đỏ dung nham
-  boss: { file: "warrior", walk: "Walking_D_Skeletons", height: 3.1, rate: 0.6, tint: [1.5, 0.72, 0.5] },
+/** Quân địch: chiều cao trên bản đồ, tốc độ phát động tác, màu nhân thêm, độ lệch khi đi so le hai hàng (chỉ phần vẽ) */
+export const ENEMY_CHAR: Record<EnemyKind, { height: number; rate: number; tint: [number, number, number]; lane: number }> = {
+  wolf: { height: 1.3, rate: 1.1, tint: [1.2, 1.2, 1.2], lane: 0.4 },
+  golem: { height: 1.65, rate: 0.95, tint: [1.15, 1.15, 1.15], lane: 0.3 },
+  bat: { height: 1.12, rate: 1.1, tint: [1.2, 1.2, 1.2], lane: 0.5 },
+  // Trùm vẽ riêng ở Boss.tsx, ở đây chỉ dùng chiều cao + tốc độ
+  boss: { height: 3.1, rate: 0.6, tint: [1, 1, 1], lane: 0 },
 };
 /** Chiều cao thanh máu theo loại quái (tính cả độ bay của quái bay) */
-export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.5, golem: 1.85, bat: 2.7, boss: 3.75 };
+export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.6, golem: 2.0, bat: 2.8, boss: 3.75 };
 
 export interface Baked {
   /** Mỗi khung một hình (đã gộp mọi phần, nhóm theo vật liệu) */
@@ -47,136 +51,29 @@ export interface Baked {
   unit: number;
 }
 
-const _m = new THREE.Matrix4();
-const _sum = new THREE.Matrix4();
-const _n3 = new THREE.Matrix3();
-const _v = new THREE.Vector3();
-const _nv = new THREE.Vector3();
-
-/** Tư thế hiện tại của một SkinnedMesh → hình tĩnh (vị trí + pháp tuyến + uv), trong toạ độ của gốc mô hình */
-function skinnedToStatic(mesh: THREE.SkinnedMesh): THREE.BufferGeometry {
-  const src = mesh.geometry;
-  const pos = src.attributes.position;
-  const nor = src.attributes.normal;
-  const si = src.attributes.skinIndex;
-  const sw = src.attributes.skinWeight;
-  const sk = mesh.skeleton;
-  sk.update();
-  const bm = sk.boneMatrices!;
-  const outP = new Float32Array(pos.count * 3);
-  const outN = new Float32Array(pos.count * 3);
-  const world = mesh.matrixWorld;
-  for (let i = 0; i < pos.count; i++) {
-    _sum.set(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    for (let k = 0; k < 4; k++) {
-      const w = sw.getComponent(i, k);
-      if (!w) continue;
-      _m.fromArray(bm, si.getComponent(i, k) * 16);
-      const e = _sum.elements;
-      const a = _m.elements;
-      for (let c = 0; c < 16; c++) e[c] += a[c] * w;
-    }
-    // giống shader: bindMatrixInverse * skin * bindMatrix, rồi ma trận thế giới của lưới
-    _m.multiplyMatrices(mesh.bindMatrixInverse, _sum).multiply(mesh.bindMatrix).premultiply(world);
-    _v.fromBufferAttribute(pos, i).applyMatrix4(_m);
-    outP.set([_v.x, _v.y, _v.z], i * 3);
-    // xương KayKit chỉ xoay + tỉ lệ đều → dùng thẳng phần 3×3 cho pháp tuyến (bỏ phép nghịch đảo mỗi đỉnh)
-    _n3.setFromMatrix4(_m);
-    _nv.fromBufferAttribute(nor, i).applyMatrix3(_n3).normalize();
-    outN.set([_nv.x, _nv.y, _nv.z], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(outP, 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(outN, 3));
-  if (src.attributes.uv) g.setAttribute("uv", src.attributes.uv.clone());
-  if (src.index) g.setIndex(src.index.clone());
-  return g;
-}
-
-function staticPart(mesh: THREE.Mesh): THREE.BufferGeometry {
-  const g = new THREE.BufferGeometry();
-  const src = mesh.geometry;
-  g.setAttribute("position", src.attributes.position.clone());
-  g.setAttribute("normal", src.attributes.normal.clone());
-  if (src.attributes.uv) g.setAttribute("uv", src.attributes.uv.clone());
-  if (src.index) g.setIndex(src.index.clone());
-  g.applyMatrix4(mesh.matrixWorld);
-  return g;
-}
-
 const bakeCache = new Map<string, Baked>();
-
-/**
- * Nướng một động tác thành `count` khung (khung cuối = cuối động tác nếu `loop` = false). Gộp mọi phần của mô hình,
- * mỗi vật liệu một nhóm (InstancedMesh vẽ nhiều vật liệu theo nhóm).
- */
-export function bakeClip(scene: THREE.Object3D, clips: THREE.AnimationClip[], clipName: string, count: number, loop: boolean, key: string): Baked {
-  const hit = bakeCache.get(key);
-  if (hit) return hit;
-  const clip = clips.find((c) => c.name === clipName);
-  if (!clip) throw new Error(`Không có động tác ${clipName}`);
-  const root = cloneSkinned(scene);
-  root.position.set(0, 0, 0);
-  root.rotation.set(0, 0, 0);
-  root.scale.set(1, 1, 1);
-  const mixer = new THREE.AnimationMixer(root);
-  const action = mixer.clipAction(clip);
-  action.play();
-  const meshes: THREE.Mesh[] = [];
-  root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && o.visible) meshes.push(o as THREE.Mesh);
-  });
-  const materials: THREE.Material[] = [];
-  const matIndex = (m: THREE.Material) => {
-    const i = materials.findIndex((x) => x.name === m.name);
-    if (i >= 0) return i;
-    materials.push(m);
-    return materials.length - 1;
-  };
-  const frames: THREE.BufferGeometry[] = [];
-  for (let f = 0; f < count; f++) {
-    const t = loop ? (f / count) * clip.duration : (f / Math.max(1, count - 1)) * clip.duration * 0.999;
-    mixer.setTime(t);
-    root.updateMatrixWorld(true);
-    const byMat = new Map<number, THREE.BufferGeometry[]>();
-    for (const m of meshes) {
-      const g = (m as THREE.SkinnedMesh).isSkinnedMesh ? skinnedToStatic(m as THREE.SkinnedMesh) : staticPart(m);
-      const mi = matIndex(Array.isArray(m.material) ? m.material[0] : m.material);
-      byMat.set(mi, [...(byMat.get(mi) ?? []), g.index ? g.toNonIndexed() : g]);
-    }
-    const groups = [...byMat.entries()].sort((a, b) => a[0] - b[0]).map(([mi, gs]) => ({ mi, g: gs.length === 1 ? gs[0] : mergeGeometries(gs, false)! }));
-    const merged = mergeGeometries(groups.map((x) => x.g), true);
-    if (!merged) throw new Error(`Không gộp được ${key}`);
-    // nhóm i của hình gộp ↔ vật liệu groups[i].mi
-    merged.groups.forEach((gr, i) => (gr.materialIndex = groups[i].mi));
-    merged.computeBoundingSphere();
-    frames.push(merged);
-  }
-  mixer.stopAllAction();
-  const box = new THREE.Box3().setFromBufferAttribute(frames[0].attributes.position as THREE.BufferAttribute);
-  const height = Math.max(0.01, box.max.y - box.min.y);
-  const baked: Baked = { frames, materials, duration: clip.duration, unit: 1 / height };
-  bakeCache.set(key, baked);
-  return baked;
-}
+const cached = (key: string, make: () => Baked) => {
+  const hit = bakeCache.get(key) ?? make();
+  bakeCache.set(key, hit);
+  return hit;
+};
+/** Trùm không nướng khung hình */
+const NONE: Baked = { frames: [], materials: [], duration: 1, unit: 1 };
 
 /** Nướng động tác đi (lặp) + ngã (một lần) của mỗi loại quái */
 export function useEnemyBakes(frameCount: number) {
-  const minion = useGLTF(charUrl("minion"));
-  const warrior = useGLTF(charUrl("warrior"));
-  const mage = useGLTF(charUrl("mage-skel"));
+  const wolf = useGLTF(creatureUrl("wolf")).scene;
+  const golem = useGLTF(creatureUrl("golem")).scene;
+  const bat = useGLTF(creatureUrl("bat")).scene;
   return useMemo(() => {
-    const src: Record<CharFile, { scene: THREE.Object3D; animations: THREE.AnimationClip[] }> = { minion, warrior, "mage-skel": mage } as never;
-    const walk = {} as Record<EnemyKind, Baked>;
-    const death = {} as Record<EnemyKind, Baked>;
-    for (const k of Object.keys(ENEMY_CHAR) as EnemyKind[]) {
-      const c = ENEMY_CHAR[k];
-      const s = src[c.file];
-      walk[k] = bakeClip(s.scene, s.animations, c.walk, frameCount, true, `${c.file}:${c.walk}:${frameCount}`);
-      death[k] = bakeClip(s.scene, s.animations, "Death_A", 8, false, `${c.file}:Death_A:8`);
+    const walk = { boss: NONE } as Record<EnemyKind, Baked>;
+    const death = { boss: NONE } as Record<EnemyKind, Baked>;
+    for (const [k, scene] of Object.entries({ wolf, golem, bat }) as [EnemyKind, THREE.Object3D][]) {
+      walk[k] = cached(`${k}:walk:${frameCount}`, () => bakeCreature(scene, "walk", frameCount, true));
+      death[k] = cached(`${k}:death`, () => bakeCreature(scene, "death", 8, false));
     }
     return { walk, death };
-  }, [minion, warrior, mage, frameCount]);
+  }, [wolf, golem, bat, frameCount]);
 }
 
 /** Đội phòng thủ: nhân vật theo tháp + động tác nghỉ / bắn / mừng */

@@ -6,9 +6,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SKILLS } from "@/lib/phao-dai/config";
 import { createRng } from "@/lib/world/rng";
+import type { EnemyKind } from "@/lib/phao-dai/config";
 import type { Controller } from "./controller";
 import { kitTowerTop } from "./KitScene";
 import { outlineMaterial, smoothNormals } from "./outline";
@@ -45,6 +45,14 @@ const COL = {
   cyan: C("#6fe6ff"),
 };
 
+/** Khói + mảnh văng khi hạ từng loại quái */
+const KILL: Record<EnemyKind, { puff: THREE.Color; rock?: THREE.Color }> = {
+  wolf: { puff: C("#9a8cf0") },
+  golem: { puff: COL.smoke, rock: C("#8f9bab") },
+  bat: { puff: C("#d77ad0") },
+  boss: { puff: COL.dark, rock: C("#6b5f5a") },
+};
+
 /** Một tấm khói / chớp đang bay */
 interface Bit {
   live: boolean;
@@ -71,8 +79,8 @@ interface Bit {
 }
 
 /** Mảnh vỡ là khối thật: nảy trên đất */
-type SolidKind = "rock" | "bone" | "coin" | "ice";
-const SOLIDS: SolidKind[] = ["rock", "bone", "coin", "ice"];
+type SolidKind = "rock" | "coin" | "ice";
+const SOLIDS: SolidKind[] = ["rock", "coin", "ice"];
 interface Solid {
   live: boolean;
   kind: SolidKind;
@@ -88,12 +96,6 @@ interface Solid {
   spin: number;
   ax: number;
   col: THREE.Color;
-}
-
-function boneGeometry() {
-  const parts = [new THREE.CylinderGeometry(0.16, 0.16, 1, 6)];
-  for (const y of [-0.5, 0.5]) for (const x of [-0.15, 0.15]) parts.push(new THREE.SphereGeometry(0.21, 6, 5).translate(x, y, 0) as never);
-  return mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
 }
 
 /** Nhiễu cố định theo (hạt giống, chỉ số) cho tia sét gấp khúc */
@@ -137,7 +139,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     return {
       rock,
       rockLine: smoothNormals(rock),
-      solid: { rock: new THREE.DodecahedronGeometry(1, 0), bone: boneGeometry(), coin: new THREE.CylinderGeometry(1, 1, 0.3, 12), ice: new THREE.OctahedronGeometry(1, 0) } as Record<SolidKind, THREE.BufferGeometry>,
+      solid: { rock: new THREE.DodecahedronGeometry(1, 0), coin: new THREE.CylinderGeometry(1, 1, 0.3, 12), ice: new THREE.OctahedronGeometry(1, 0) } as Record<SolidKind, THREE.BufferGeometry>,
       spike: new THREE.ConeGeometry(0.16, 1, 5).translate(0, 0.5, 0),
       bolt: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true),
     };
@@ -261,8 +263,10 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         case "kill": {
           const boss = e.kind === "boss";
           flash(e.x, boss ? 1.4 : 0.7, e.z, boss ? 4 : 1.1, boss ? COL.fire : COL.white, boss ? 0.4 : 0.16);
-          puffs(e.x, 0.5, e.z, boss ? 18 : 5, boss ? COL.dark : COL.smoke, boss ? 3 : 1.5, boss ? 1.5 : 0.7, boss ? 1 : 0.55, 1);
-          solid("bone", e.x, 0.7, e.z, boss ? 16 : 4, boss ? 5 : 3, boss ? 0.28 : 0.17, C("#f6efdc"), boss ? 1.6 : 1);
+          puffs(e.x, 0.5, e.z, boss ? 18 : 5, boss ? COL.dark : KILL[e.kind].puff, boss ? 3 : 1.5, boss ? 1.5 : 0.7, boss ? 1 : 0.55, 1);
+          // golem vỡ đá, sói và dơi tan thành khói tím lấp lánh
+          if (KILL[e.kind].rock) solid("rock", e.x, 0.7, e.z, boss ? 16 : 6, boss ? 5 : 3, boss ? 0.28 : 0.15, KILL[e.kind].rock!, boss ? 1.6 : 1);
+          else sparks(e.x, 0.6, e.z, 6, [COL.lilac, KILL[e.kind].puff, COL.white], 2.6, 0.34, 0.5);
           solid("coin", e.x, 0.6, e.z, boss ? 14 : 2, boss ? 4.4 : 2.2, 0.13, COL.gold, boss ? 1.5 : 0.9);
           if (boss) {
             ring(e.x, e.z, 3, COL.orange, 0.6);
@@ -537,7 +541,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       (b.flat ? floor : sky).put(b.x, b.y, b.z, b.from + (b.to - b.from) * ease, b.col, b.alpha * fade, b.cell, b.rot, b.add, b.stretch);
     }
     // ── mảnh vỡ ──
-    const count: Record<SolidKind, number> = { rock: 0, bone: 0, coin: 0, ice: 0 };
+    const count: Record<SolidKind, number> = { rock: 0, coin: 0, ice: 0 };
     for (const o of P.solids) {
       if (!o.live) continue;
       o.age += dt;
@@ -605,7 +609,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           count={0}
           frustumCulled={false}
         >
-          <meshStandardMaterial flatShading roughness={0.6} emissive={k === "ice" ? "#2aa7e0" : k === "coin" ? "#a86a00" : "#000000"} emissiveIntensity={k === "rock" || k === "bone" ? 0 : 0.5} />
+          <meshStandardMaterial flatShading roughness={0.6} emissive={k === "ice" ? "#2aa7e0" : k === "coin" ? "#a86a00" : "#000000"} emissiveIntensity={k === "rock" ? 0 : 0.5} />
         </instancedMesh>
       ))}
       <instancedMesh ref={spikes} args={[geos.spike, undefined, 160]} count={0} frustumCulled={false}>

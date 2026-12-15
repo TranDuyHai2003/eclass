@@ -10,25 +10,20 @@ phần vẽ (components/phao-dai/Boss.tsx) tự gắn vào khung của warrior.g
 """
 import json
 import math
-import random
+import os
 import struct
 import sys
 
-import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
-from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from phao_dai_blender import add, ball, crack, lin, parts, rock, tree, tube  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = ARGS[0]
 SHOT = ARGS[1] if len(ARGS) > 1 else None
-
-
-def lin(h):
-    """#rrggbb sRGB → tuyến tính"""
-    v = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-    return np.array([c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in v])
 
 
 STONE, EDGE, DARK = lin("#5b5350"), lin("#7b6f68"), lin("#2a2220")
@@ -38,160 +33,6 @@ TUSK, TUSK_HI = lin("#d9c7a8"), lin("#fff3da")
 WOOD, WOOD_HI = lin("#6a4128"), lin("#94633c")
 LAVA, LAVA_HOT = lin("#ff5a0c"), lin("#ffd04a")
 EYE, EYE_HOT = lin("#ffb31a"), lin("#fff08a")
-
-# mỗi phần: (xương, lưới, đỉnh [n,3], mặt [[i…]], màu từng mặt)
-parts = []
-
-
-def add(bone, mesh, verts, faces, colors):
-    parts.append(dict(bone=bone, mesh=mesh, v=[Vector(p) for p in verts], f=[list(f) for f in faces], c=[np.array(c) for c in colors]))
-    return parts[-1]
-
-
-def closed(p):
-    """Khối kín: lật mặt cho pháp tuyến hướng ra ngoài"""
-    mid = sum(p["v"], Vector()) / len(p["v"])
-    vol = 0
-    for f in p["f"]:
-        for i in range(1, len(f) - 1):
-            a, b, c = (p["v"][k] - mid for k in (f[0], f[i], f[i + 1]))
-            vol += a.dot(b.cross(c))
-    if vol < 0:
-        p["f"] = [f[::-1] for f in p["f"]]
-    return p
-
-
-def tree(*ps):
-    v, f = [], []
-    for p in ps:
-        n = len(v)
-        v += p["v"]
-        f += [[i + n for i in q] for q in p["f"]]
-    return BVHTree.FromPolygons(v, f)
-
-
-def rock(bone, center, radii, n=30, seed=1, bevel=0.014, rot=(0, 0, 0), base=STONE, edge=EDGE, flat_y=None, jitter=0.22, vary=0.16):
-    """Khối đá nhiều mặt phẳng: hộp lớn bị cắt bởi các mặt tiếp xúc với một khối bầu dục, rồi vát cạnh (cạnh sáng hơn mặt)."""
-    rng = random.Random(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=6)
-    for i in range(n):
-        y = 1 - 2 * (i + 0.5) / n
-        a = i * 2.399963 + rng.uniform(-jitter, jitter)
-        y = max(-1, min(1, y + rng.uniform(-jitter, jitter) * 0.5))
-        r = math.sqrt(max(0, 1 - y * y))
-        d = Vector((math.cos(a) * r, y, math.sin(a) * r))
-        p = Vector((d.x * radii[0], d.y * radii[1], d.z * radii[2])) * rng.uniform(0.93, 1.0)
-        no = Vector((d.x / radii[0], d.y / radii[1], d.z / radii[2])).normalized()
-        cut(bm, p, no)
-    m = Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(center) @ m, verts=bm.verts)
-    if flat_y is not None:
-        cut(bm, Vector((0, flat_y, 0)), Vector((0, -1, 0)))
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=bevel * 0.7)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.002)
-    big = set()
-    if bevel:
-        r = bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect="EDGES", profile=0.5)
-        big = set(r["faces"])
-    bm.normal_update()
-    bm.verts.index_update()
-    v = [x.co.copy() for x in bm.verts]
-    f, c = [], []
-    for q in bm.faces:
-        f.append([x.index for x in q.verts])
-        c.append(edge * rng.uniform(0.9, 1.1) if q in big else base * rng.uniform(1 - vary, 1 + vary))
-    bm.free()
-    return add(bone, "stone", v, f, c)
-
-
-def cut(bm, p, no):
-    r = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=p, plane_no=no, clear_outer=True)
-    e = [x for x in r["geom_cut"] if isinstance(x, bmesh.types.BMEdge)]
-    if e:
-        bmesh.ops.contextual_create(bm, geom=e)
-
-
-def tube(bone, mesh, path, radii, sides, c0, c1, squash=1.0, tip=True):
-    """Ống nhiều cạnh đi theo đường gấp khúc (sừng, cán búa)"""
-    path = [Vector(p) for p in path]
-    v, f, c = [], [], []
-    up = Vector((0, 0, 1))
-    for i, p in enumerate(path):
-        t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
-        a = t.cross(up)
-        if a.length < 0.1:
-            a = t.cross(Vector((1, 0, 0)))
-        a.normalize()
-        b = t.cross(a).normalized()
-        for k in range(sides):
-            w = k / sides * math.tau
-            v.append(p + a * math.cos(w) * radii[i] + b * math.sin(w) * radii[i] * squash)
-    for i in range(len(path) - 1):
-        for k in range(sides):
-            k2 = (k + 1) % sides
-            f.append([i * sides + k, i * sides + k2, (i + 1) * sides + k2, (i + 1) * sides + k])
-            c.append((c0 + (c1 - c0) * (i / max(1, len(path) - 2))) * (1.12 if k % 2 else 0.92))
-    # hai nắp phải cùng chiều với thân ống: vòng đầu đi ngược, vòng cuối đi xuôi
-    f += [list(range(sides))[::-1], [len(v) - sides + k for k in range(sides)]]
-    c += [c0, c1]
-    return closed(add(bone, mesh, v, f, c))
-
-
-def crack(bone, bvh, view, up, lines, start=2.0):
-    """Vết nứt dung nham: dải gấp khúc áp sát mặt đá. lines: các đường [(u, v), …] trên mặt phẳng nhìn từ hướng `view` (gốc = origin)."""
-    view = Vector(view).normalized()
-    right = Vector(up).cross(view).normalized()
-    up = view.cross(right).normalized()
-    for org, pts, w in lines:
-        org = Vector(org)
-        dense = []
-        for (a, b) in zip(pts, pts[1:]):
-            n = max(2, int(math.hypot(b[0] - a[0], b[1] - a[1]) / 0.03))
-            dense += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
-        dense.append(pts[-1])
-        hit = []
-        for (u, q) in dense:
-            h, no, _, _ = bvh.ray_cast(org + right * u + up * q + view * start, -view)
-            if h is not None:
-                hit.append((h, no))
-        if len(hit) < 3:
-            continue
-        N = len(hit)
-        for mesh, k, lift, col in (("stone", 1.75, 0.004, DARK * 0.55), ("lava", 1.0, 0.009, LAVA), ("lava", 0.45, 0.013, LAVA_HOT)):
-            v, f, c = [], [], []
-            for i, (h, no) in enumerate(hit):
-                t = (hit[min(i + 1, N - 1)][0] - hit[max(i - 1, 0)][0]).normalized()
-                # pháp tuyến làm mượt theo hàng xóm để dải không gãy ở cạnh đá
-                nn = sum((hit[j][1] for j in range(max(0, i - 2), min(N, i + 3))), Vector()).normalized()
-                s = nn.cross(t).normalized()
-                taper = min(1, (N - 1 - i) / (N * 0.45) + 0.12)
-                ww = w * k * taper * (0.86 + 0.28 * ((i * 7919) % 5) / 4) * 0.5
-                q = h + nn * lift
-                v += [q - s * ww, q + nn * lift * 0.5, q + s * ww]
-            for i in range(N - 1):
-                a = i * 3
-                f += [[a + 3, a + 4, a + 1, a], [a + 4, a + 5, a + 2, a + 1]]
-                c += [col, col]
-            add(bone, mesh, v, f, c)
-
-
-def ball(bone, mesh, center, radii, c0, c1, seg=12, ring=8):
-    """Cầu dẹt, màu c1 ở giữa (phía trước) ngả về c0 ở rìa"""
-    v, f, c = [], [], []
-    for j in range(ring + 1):
-        t = j / ring * math.pi
-        for i in range(seg):
-            a = i / seg * math.tau
-            v.append(Vector((center[0] + math.sin(t) * math.cos(a) * radii[0], center[1] + math.sin(t) * math.sin(a) * radii[1], center[2] + math.cos(t) * radii[2])))
-    for j in range(ring):
-        for i in range(seg):
-            i2 = (i + 1) % seg
-            f.append([j * seg + i, (j + 1) * seg + i, (j + 1) * seg + i2, j * seg + i2])
-            k = min(1, (j + 0.5) / (ring * 0.45))
-            c.append(c1 + (c0 - c1) * k)
-    return closed(add(bone, mesh, v, f, c))
-
 
 # ── đầu ──
 head = rock("head", (0, 1.79, -0.02), (0.62, 0.57, 0.55), 46, 4, 0.016)

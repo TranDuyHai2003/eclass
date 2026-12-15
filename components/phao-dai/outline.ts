@@ -6,6 +6,9 @@ import * as THREE from "three";
 
 const smoothCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 
+/** Hình đã có sẵn lưới viền (creatures.ts tính một lần ở tư thế gốc) → khỏi tính lại cho từng khung */
+export const setOutlineHull = (g: THREE.BufferGeometry, hull: THREE.BufferGeometry) => void smoothCache.set(g, hull);
+
 /** Bản sao hình với pháp tuyến trung bình theo vị trí (cạnh sắc không bị hở viền); dùng chung các thuộc tính khác */
 export function smoothNormals(g: THREE.BufferGeometry) {
   const hit = smoothCache.get(g);
