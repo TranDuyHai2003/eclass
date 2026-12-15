@@ -1,10 +1,10 @@
-/** Đợt 4 (note app v3.0): cổng thông báo, báo lý do sau buổi vắng, lớp về muộn, thẻ 3 dòng, học phí QR + "Tôi vừa chuyển khoản", ẩn học phí */
+/** Đợt 4 (note app v3.0): cổng thông báo, báo lý do sau buổi vắng, lớp về muộn, thẻ 3 dòng, học phí chỉ xem, ẩn học phí */
 import { fireEvent, screen, waitFor } from "@testing-library/react-native";
 import Home from "../app/(tabs)/index";
 import More from "../app/(tabs)/account";
 import Absence from "../app/absence";
 import Pickup from "../app/pickup/[id]";
-import Fees, { claimLocked } from "../app/fees";
+import Fees from "../app/fees";
 import { NotificationGate } from "../src/components/NotificationGate";
 import { notificationGate } from "@/lib/notification-gate";
 import { hrefOf } from "@/lib/push";
@@ -18,7 +18,6 @@ jest.mock("@/api/endpoints", () => ({
     me: jest.fn(),
     summary: jest.fn(),
     fees: jest.fn(),
-    claimFee: jest.fn(),
     explainAbsence: jest.fn(),
     pickup: jest.fn(),
     replyPickup: jest.fn(),
@@ -75,12 +74,6 @@ describe("Hàm thuần Đợt 4", () => {
     expect(ok[1].value).toBe("Đã làm hết");
     expect(summaryLines(summary({ child: { ...child, canViewBilling: false } })).map((x) => x.key)).toEqual(["attendance", "work"]);
     expect(summaryLines(summary({ attendance: null })).find((x) => x.key === "attendance")!.value).toBe("Học online, không điểm danh");
-  });
-  it("claimLocked: khoá 24 giờ sau khi báo", () => {
-    const now = Date.parse("2026-12-09T10:00:00.000Z");
-    expect(claimLocked({ claimedAt: null }, now)).toBe(false);
-    expect(claimLocked({ claimedAt: "2026-12-09T09:00:00.000Z" }, now)).toBe(true);
-    expect(claimLocked({ claimedAt: "2026-12-08T09:00:00.000Z" }, now)).toBe(false);
   });
 });
 
@@ -193,31 +186,20 @@ describe("Lịch học và Thêm, Đợt 4", () => {
   });
 });
 
-describe("Học phí Đợt 4", () => {
-  const fee = { id: "f1", month: "2026-12", amount: 1500000, paidAmount: 0, dueDay: "2026-12-15", note: null, paidAt: null, status: "due_soon" as const, claimedAt: null, transferContent: "TDHT1226 AN C1XY", qrUrl: "https://img.vietqr.io/image/VCB-0123-compact2.png?amount=1500000", attended: 6, sessions: 8 };
-  it("có tài khoản: hiện nội dung chuyển khoản, mã QR, số buổi; 'Tôi vừa chuyển khoản' → khoá và báo đã gửi", async () => {
-    api.fees.mockResolvedValue({ serverTime, items: [fee], unpaidTotal: 1500000, bank: { bankCode: "VCB", account: "0123456789", holder: "TRAN DUY HAI" } });
-    api.claimFee.mockResolvedValue({ serverTime, fee: { ...fee, claimedAt: "2026-12-09T10:31:00.000Z" } });
+describe("Học phí", () => {
+  it("chỉ xem: số tiền, số buổi, đã đóng một phần; không có mã QR, tài khoản, nút báo chuyển khoản (kể cả server cũ còn gửi)", async () => {
+    const fee = { id: "f1", month: "2026-12", amount: 1500000, paidAmount: 500000, dueDay: "2026-12-15", note: null, paidAt: null, status: "due_soon" as const, attended: 6, sessions: 8, transferContent: "TDHT1226 AN C1XY", qrUrl: "https://img.vietqr.io/x.png" };
+    api.fees.mockResolvedValue({ serverTime, items: [fee], unpaidTotal: 1000000, bank: { bankCode: "VCB", account: "0123456789", holder: "TRAN DUY HAI" } });
     await renderApp(<Fees />);
-    expect(await screen.findByTestId("fees-bank")).toHaveTextContent(/TRAN DUY HAI/);
-    expect(screen.getByTestId("fee-2026-12-content")).toHaveTextContent(/TDHT1226 AN C1XY/);
-    expect(screen.getByTestId("fee-2026-12-qr")).toBeTruthy();
-    expect(screen.getByTestId("fee-2026-12-sessions")).toHaveTextContent(/Đã học 6\/8 buổi/);
-    await fireEvent.press(screen.getByTestId("fee-2026-12-claim"));
-    await waitFor(() => expect(api.claimFee).toHaveBeenCalledWith("c1", "f1"));
-    expect(await screen.findByTestId("fee-2026-12-claimed")).toHaveTextContent(/Đã báo thầy/);
-    expect(screen.queryByTestId("fee-2026-12-claim")).toBeNull();
-  });
-  it("đã báo trong 24 giờ → không có nút; không có tài khoản → không QR", async () => {
-    api.fees.mockResolvedValue({ serverTime, items: [{ ...fee, claimedAt: "2026-12-09T08:00:00.000Z", transferContent: null, qrUrl: null }], unpaidTotal: 1500000, bank: null });
-    await renderApp(<Fees />);
-    expect(await screen.findByTestId("fee-2026-12-claimed")).toBeTruthy();
-    expect(screen.queryByTestId("fee-2026-12-claim")).toBeNull();
-    expect(screen.queryByTestId("fees-bank")).toBeNull();
+    expect(await screen.findByTestId("fee-2026-12-sessions")).toHaveTextContent(/Đã học 6\/8 buổi/);
+    expect(screen.getByText("Đã đóng 500.000 đ · còn 1.000.000 đ")).toBeTruthy();
+    expect(screen.getByTestId("fees-unpaid")).toHaveTextContent("1.000.000 đ");
+    expect(screen.queryByText(/chuyển khoản|0123456789|TDHT1226/i)).toBeNull();
     expect(screen.queryByTestId("fee-2026-12-qr")).toBeNull();
+    expect(screen.queryByTestId("fee-2026-12-claim")).toBeNull();
   });
   it("bị ẩn học phí → câu giải thích, không có số tiền", async () => {
-    api.fees.mockResolvedValue({ serverTime, items: [], unpaidTotal: 0, hidden: true, bank: null });
+    api.fees.mockResolvedValue({ serverTime, items: [], unpaidTotal: 0, hidden: true });
     await renderApp(<Fees />);
     expect(await screen.findByTestId("fees-hidden")).toBeTruthy();
     expect(screen.queryByTestId("fees-unpaid")).toBeNull();

@@ -7,7 +7,7 @@ import { AnnouncementError, createAnnouncement, deleteAnnouncement, updateAnnoun
 import { LeaveError, decideLeave } from "@/lib/parent-app/leaves";
 import { OverrideError, createOverride, deleteOverride } from "@/lib/parent-app/overrides";
 import { RemarkError, saveRemark } from "@/lib/parent-app/remarks";
-import { FeeError, deleteFee, markFeePaid, setFees } from "@/lib/parent-app/fees";
+import { FeeError, deleteFee, fmtVnd, markFeePaid, recordFeePayment, setFees } from "@/lib/parent-app/fees";
 import { MessageError, listMessages, markReadByTeacher, sendFromTeacher } from "@/lib/parent-app/messages";
 import { PickupError, createPickupNotice, deletePickupNotice, studentPickupPing } from "@/lib/parent-app/pickup";
 
@@ -112,6 +112,14 @@ export async function markFeePaidAction(feeId: string, paid: boolean) {
     await markFeePaid(feeId, paid, teacherId);
     revalidatePath("/teacher/fees");
     return { message: paid ? "Đã ghi nhận đã đóng." : "Đã bỏ đánh dấu." };
+  });
+}
+/** Nhận một phần hoặc đủ; expectedPaid = số đã đóng đang hiện trên trang (chống cộng đôi) */
+export async function recordFeePaymentAction(feeId: string, received: number, expectedPaid: number) {
+  return guarded(async (teacherId) => {
+    const r = await recordFeePayment({ feeId, received, expectedPaid, teacherId });
+    revalidatePath("/teacher/fees");
+    return { message: r.paid ? "Đã ghi nhận đóng đủ." : `Đã ghi nhận, còn thiếu ${fmtVnd(r.remaining)}.` };
   });
 }
 export async function deleteFeeAction(feeId: string) {

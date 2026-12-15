@@ -51,12 +51,12 @@ describe("Đăng nhập phụ huynh chỉ bằng số điện thoại", () => {
     await fireEvent.press(screen.getByTestId("login-submit"));
     await screen.findByText(/tài khoản học sinh nên không mở được phần phụ huynh/);
     expect(screen.getAllByTestId("call-teacher")).toHaveLength(1);
-    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Gọi thầy 024 8999 8668");
+    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Gọi thầy 0394 518 999");
     expect(screen.getByTestId("call-teacher")).not.toHaveTextContent(/Chưa vào được/);
     expect(router.replace).not.toHaveBeenCalled();
     await fireEvent.changeText(screen.getByTestId("login-id"), "091234567");
     expect(screen.queryByTestId("login-error")).toBeNull();
-    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Chưa vào được? Gọi thầy 024 8999 8668");
+    expect(screen.getByTestId("call-teacher")).toHaveTextContent("Chưa vào được? Gọi thầy 0394 518 999");
   });
 
   it("lỗi mạng khi gõ số → chữ đỏ thường, vẫn một nút gọi thầy nhỏ", async () => {

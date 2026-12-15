@@ -1,7 +1,7 @@
 /**
  * App phụ huynh Đợt 4 (docs/ai-reviews/parent-app/PLAN-dot4.md): chính sách push 3 mức + hạn mức tuần, xưng hô,
- * vắng không phép → giải thích tự có phép, đón con (về muộn, trả lời, con tự bấm), bản tin tuần, học phí (CK, QR, báo đã chuyển,
- * ẩn theo phụ huynh), xu lần đầu liên kết, cấu hình tài khoản nhận.
+ * vắng không phép → giải thích tự có phép, đón con (về muộn, trả lời, con tự bấm), bản tin tuần, học phí (chỉ xem,
+ * ẩn theo phụ huynh), xu lần đầu liên kết.
  */
 import { test, describe, after, before } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +10,6 @@ import { ParentError } from "@/lib/parent/errors";
 import { createLinkCode } from "@/lib/parent/link-code";
 import { linkByCode, setCanViewBilling } from "@/lib/parent/links";
 import { createParent } from "@/lib/parent/account";
-import { normalizeParentAppConfig, bankOf } from "@/lib/parent/app-config-shared";
 import { createSession } from "@/lib/parent-api/session";
 import { resetRateLimitsForTests } from "@/lib/parent-api/rate-limit";
 import { requireChild } from "@/lib/parent-api/children";
@@ -22,14 +21,13 @@ import { configurePush, sweepPush, type PushMessage } from "@/lib/parent-app/pus
 import { createLeave, decideLeave, explainAbsence } from "@/lib/parent-app/leaves";
 import { createPickupNotice, deletePickupNotice, pickupForParent, pickupReplies, pickupToday, replyPickup, studentPickupPing, studentPickupState, todayOfflineSession } from "@/lib/parent-app/pickup";
 import { buildDigest, composeDigest, isDigestTime, sendWeeklyDigests } from "@/lib/parent-app/digest";
-import { claimFee, listFeesForChild, qrUrl, sendFeeReminders, setFees, transferContent } from "@/lib/parent-app/fees";
+import { listFeesForChild, sendFeeReminders, setFees } from "@/lib/parent-app/fees";
 import { POINTS } from "@/lib/points/config";
 import * as S from "@/shared/parent-api";
 import { createFixture, disconnect } from "./helpers/fixtures";
 import { vnDay } from "@/shared/vn-date";
 import { POST as explainPOST } from "@/app/api/m/v1/children/[id]/attendance/explain/route";
 import { GET as feesGET } from "@/app/api/m/v1/children/[id]/fees/route";
-import { POST as claimPOST } from "@/app/api/m/v1/children/[id]/fees/[feeId]/claim/route";
 import { GET as pickupGET } from "@/app/api/m/v1/pickup/[id]/route";
 import { POST as pickupReplyPOST } from "@/app/api/m/v1/pickup/[id]/reply/route";
 import { GET as summaryGET } from "@/app/api/m/v1/children/[id]/summary/route";
@@ -321,58 +319,24 @@ describe("bản tin tuần", () => {
 });
 
 describe("học phí Đợt 4", () => {
-  test("nội dung CK + VietQR thuần", () => {
-    assert.equal(transferContent("2026-12", "Nguyễn Văn Đạt", "clx12345K7Mx"), "TDHT1226 DAT K7MX");
-    assert.equal(transferContent("2027-01", null, "abcd"), "TDHT0127 HS ABCD");
-    assert.equal(qrUrl(null, 1, "x"), null);
-    const u = qrUrl({ bankCode: "MB", account: "0123456789", holder: "TRAN DUY HAI" }, 1_500_000, "TDHT1226 AN K7MX")!;
-    assert.match(u, /^https:\/\/img\.vietqr\.io\/image\/MB-0123456789-compact2\.png\?amount=1500000&addInfo=TDHT1226\+AN\+K7MX&accountName=TRAN\+DUY\+HAI$/);
-  });
-  test("cấu hình tài khoản nhận: đủ ba ô hoặc trống cả ba; chuẩn hoá", () => {
-    const base = { contactPhone: "024 8999 8668", minVersion: "1.0.0", latestVersion: "1.0.0" };
-    const ok = normalizeParentAppConfig({ ...base, bankCode: " mb ", bankAccount: "0123 456-789", accountHolder: "Trần Duy Hải" });
-    assert.ok(ok.ok && ok.data.bankCode === "MB" && ok.data.bankAccount === "0123456789" && ok.data.accountHolder === "TRẦN DUY HẢI");
-    assert.deepEqual(bankOf(ok.ok ? ok.data : (null as never)), { bankCode: "MB", account: "0123456789", holder: "TRẦN DUY HẢI" });
-    const half = normalizeParentAppConfig({ ...base, bankCode: "MB" });
-    assert.ok(!half.ok && /đủ ba ô/.test(half.error));
-    const none = normalizeParentAppConfig(base);
-    assert.ok(none.ok && bankOf(none.data) === null);
-    assert.ok(!normalizeParentAppConfig({ ...base, bankCode: "MB", bankAccount: "ab", accountHolder: "X" }).ok);
-  });
-  test("danh sách của con: số buổi theo tháng, nội dung CK, QR khi có tài khoản; báo đã chuyển: khoá 24h, chuông thầy, đã đóng → lỗi; nhắc quá hạn một lần, không nhắc khi đã báo", async () => {
+  test("danh sách của con: số buổi theo tháng; nhắc quá hạn một lần, không nhắc tới phần thanh toán trong app", async () => {
     const cls = await fx.cls();
     const a = await family({ classId: cls.id, name: "Vũ Minh Khôi" });
     const t = a.teacher;
     await saveAttendance({ classId: cls.id, day: "2026-12-07", rows: [{ studentId: a.child.id, status: "PRESENT" }], userId: t.id }, vn("2026-12-07T20:00:00"));
     await saveAttendance({ classId: cls.id, day: "2026-12-09", rows: [{ studentId: a.child.id, status: "ABSENT_EXCUSED" }], userId: t.id }, NOW);
     await setFees({ studentIds: [a.child.id], month: "2026-12", amount: 1_500_000, dueDay: "2026-12-05", note: null, teacherId: t.id }, NOW);
-    const fees = await listFeesForChild(a.child.id, NOW, { bankCode: "MB", account: "0123456789", holder: "TRAN DUY HAI" });
+    const fees = await listFeesForChild(a.child.id, NOW);
     assert.equal(fees[0].status, "overdue");
     assert.equal(fees[0].attended, 1);
     assert.equal(fees[0].sessions, 2);
-    assert.equal(fees[0].transferContent, `TDHT1226 KHOI ${a.child.id.slice(-4).toUpperCase()}`);
-    assert.match(fees[0].qrUrl ?? "", /amount=1500000/);
-    assert.equal((await listFeesForChild(a.child.id, NOW))[0].qrUrl, null);
     // Nhắc quá hạn một lần (hạn 05/12, hôm nay 09/12)
     await sendFeeReminders(NOW);
     const over = (await notifs(a.parent.id)).filter((r) => r.type === "fee" && r.dedupeKey?.endsWith(":overdue"));
     assert.equal(over.length, 1);
     assert.equal(over[0].silent, false);
+    assert.doesNotMatch(over[0].body, /chuyển khoản/);
     assert.equal(await sendFeeReminders(NOW), 0);
-    // Báo đã chuyển
-    const claim = { parentId: a.parent.id, parentName: "Mẹ Khôi", studentId: a.child.id, childName: "Vũ Minh Khôi", feeId: fees[0].id };
-    const c1 = await claimFee(claim, NOW);
-    assert.equal(c1.claimedAt, NOW.toISOString());
-    await rejects(claimFee(claim, new Date(NOW.getTime() + 3_600_000)), "VALIDATION", /đã báo rồi/);
-    const bell = await prisma.notification.findFirst({ where: { userId: t.id, link: "/teacher/fees?month=2026-12" } });
-    assert.match(bell?.message ?? "", /Mẹ Khôi báo đã chuyển học phí tháng 12\/2026 của Vũ Minh Khôi \(1\.500\.000 ₫\)/);
-    await claimFee(claim, new Date(NOW.getTime() + 25 * 3_600_000)); // hết khoá 24h
-    await prisma.tuitionFee.update({ where: { id: fees[0].id }, data: { paidAmount: 1_500_000, paidAt: NOW } });
-    await rejects(claimFee(claim, new Date(NOW.getTime() + 50 * 3_600_000)), "VALIDATION", /đóng đủ/);
-    // Route claim: con của người khác → 404
-    resetRateLimitsForTests();
-    const other = await family();
-    assert.equal((await claimPOST(req(`/api/m/v1/children/${a.child.id}/fees/${fees[0].id}/claim`, { method: "POST", token: other.token }), { params: Promise.resolve({ id: a.child.id, feeId: fees[0].id }) })).status, 404);
   });
   test("thầy tắt xem học phí: fees route hidden, summary.fee null, child.canViewBilling=false; bật lại", async () => {
     const cls = await fx.cls();
@@ -387,12 +351,10 @@ describe("học phí Đợt 4", () => {
     const sum = S.summaryResponse.parse(await (await summaryGET(req(`/api/m/v1/children/${a.child.id}/summary`, { token: a.token }), params(a.child.id))).json());
     assert.equal(sum.fee, null);
     assert.equal(sum.child.canViewBilling, false);
-    assert.equal((await claimPOST(req(`/api/m/v1/children/${a.child.id}/fees/x/claim`, { method: "POST", token: a.token }), { params: Promise.resolve({ id: a.child.id, feeId: "x" }) })).status, 404);
     await setCanViewBilling(a.parent.id, a.child.id, true);
     const j2 = S.feesResponse.parse(await (await feesGET(req(`/api/m/v1/children/${a.child.id}/fees`, { token: a.token }), params(a.child.id))).json());
     assert.equal(j2.items.length, 1);
     assert.equal(j2.hidden, false);
-    assert.equal(j2.bank, null);
   });
 });
 

@@ -11,7 +11,7 @@ export const DEFAULT_CONFIG: Config = {
   latestVersion: "1.0.0",
   maintenance: false,
   maintenanceMessage: null,
-  contact: { phone: "024 8999 8668", zalo: null },
+  contact: { phone: "0394 518 999", zalo: null },
   scheduleNotice: null,
 };
 

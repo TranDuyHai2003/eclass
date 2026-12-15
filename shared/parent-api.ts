@@ -188,17 +188,12 @@ export const feeItem = z.object({
   note: z.string().nullable(),
   paidAt: iso.nullable(),
   status: z.enum(feeStatuses),
-  /** Đợt 4 (thiếu ở server cũ): phụ huynh đã báo chuyển lúc, nội dung CK, ảnh VietQR, số buổi đã học / đã điểm danh trong tháng */
-  claimedAt: iso.nullable().optional(),
-  transferContent: z.string().nullable().optional(),
-  qrUrl: z.string().nullable().optional(),
+  /** Đợt 4 (thiếu ở server cũ): số buổi đã học / đã điểm danh trong tháng */
   attended: z.number().int().optional(),
   sessions: z.number().int().optional(),
 });
-export const bankInfo = z.object({ bankCode: z.string(), account: z.string(), holder: z.string() });
-/** hidden: phụ huynh này không được xem học phí (items rỗng); bank: tài khoản nhận (null = đóng trực tiếp) */
-export const feesResponse = z.object({ ...base, items: z.array(feeItem), unpaidTotal: z.number().int(), hidden: z.boolean().optional(), bank: bankInfo.nullable().optional() });
-export const feeClaimResponse = z.object({ ...base, fee: feeItem });
+/** hidden: phụ huynh này không được xem học phí (items rỗng) */
+export const feesResponse = z.object({ ...base, items: z.array(feeItem), unpaidTotal: z.number().int(), hidden: z.boolean().optional() });
 /** Đợt 4: phụ huynh báo lý do sau buổi vắng (tự ghi nghỉ có phép) */
 export const explainRequest = z.object({ day, reason: z.string().min(1).max(40), note: z.string().max(200).optional() });
 /** Đợt 4: đón con — thầy báo về muộn, phụ huynh trả lời một chạm */

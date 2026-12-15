@@ -468,10 +468,6 @@ export default async function CoursePage({
                       userEmail={userEmail}
                       className="py-5 px-10 text-lg rounded-[2rem]"
                     />
-                    <p className="text-center text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-6 flex items-center justify-center gap-2">
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      Thanh toán bảo mật SSL 256-bit
-                    </p>
                   </div>
                 </div>
               </div>

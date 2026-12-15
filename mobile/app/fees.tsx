@@ -1,34 +1,23 @@
 /**
- * Học phí theo tháng (đợt 3 + Đợt 4 "Học phí không ngại"): số buổi đã học, nội dung chuyển khoản, mã VietQR,
- * nút "Tôi vừa chuyển khoản" (khoá 24 giờ, thầy nhận chuông). App không thu tiền; không có tài khoản thì đóng trực tiếp.
+ * Học phí theo tháng: chỉ xem (số tiền, hạn, đã đóng, số buổi đã học). Thầy tự ghi trên web, app không có phần thanh toán
+ * (tài khoản nhận, mã QR, "Tôi vừa chuyển khoản" của Đợt 4 đã bỏ 15/12/2026).
  */
-import { useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
-import { Screen, T, Icon, Card, Divider, Button, CallTeacher, colors, radius, space, type IconName } from "@/ui";
+import { StyleSheet, View } from "react-native";
+import { Screen, T, Icon, Card, CallTeacher, colors, radius, type IconName } from "@/ui";
 import { ChildHeader } from "@/components/ChildHeader";
 import { EmptyState, ErrorState, LoadingCards, useChildNotFound } from "@/components/DataState";
-import { api } from "@/api/endpoints";
-import { isApiError } from "@/api/client";
-import { qk, useFees } from "@/api/queries";
+import { useFees } from "@/api/queries";
 import { useAuth } from "@/state/auth";
-import type { FeeItem, Fees as FeesData } from "@/shared/parent-api";
+import type { FeeItem } from "@/shared/parent-api";
 import { formatDMY, formatMonth, vnDay } from "@/shared/vn-date";
 
 export const fmtVnd = (n: number) => `${n.toLocaleString("vi-VN")} đ`;
-/** Sau khi bấm "Tôi vừa chuyển khoản", nút khoá 24 giờ (trùng CLAIM_LOCK_MS phía web) */
-export const CLAIM_LOCK_MS = 24 * 3_600_000;
-
 export const FEE_UI: Record<FeeItem["status"], { label: string; bg: string; fg: string; icon: IconName }> = {
   paid: { label: "Đã đóng", bg: colors.greenSoft, fg: colors.greenDark, icon: "circleCheck" },
   due_soon: { label: "Sắp tới hạn", bg: colors.amberSoft, fg: colors.amber, icon: "hourglass" },
   overdue: { label: "Quá hạn", bg: colors.redSoft, fg: colors.red, icon: "warning" },
   unpaid: { label: "Chưa đóng", bg: colors.slateSoft, fg: colors.muted, icon: "wallet" },
 };
-
-export function claimLocked(f: Pick<FeeItem, "claimedAt">, now: number) {
-  return !!f.claimedAt && now - Date.parse(f.claimedAt) < CLAIM_LOCK_MS;
-}
 
 export default function Fees() {
   const auth = useAuth();
@@ -57,24 +46,12 @@ export default function Fees() {
               {fmtVnd(d.unpaidTotal)}
             </T>
             <T v="small" color={d.unpaidTotal > 0 ? colors.amber : colors.greenDark}>
-              {d.unpaidTotal > 0 ? (d.bank ? "Chuyển khoản theo mã bên dưới hoặc đóng trực tiếp cho thầy. App không thu tiền." : "Đóng trực tiếp cho thầy hoặc theo hướng dẫn thầy nhắn. App không thu tiền.") : "Gia đình đã đóng đủ. Cảm ơn!"}
+              {d.unpaidTotal > 0 ? "Đóng trực tiếp cho thầy hoặc theo hướng dẫn thầy nhắn. App không thu tiền." : "Gia đình đã đóng đủ. Cảm ơn!"}
             </T>
           </Card>
-          {d.bank ? (
-            <Card testID="fees-bank">
-              <T v="label">TÀI KHOẢN NHẬN HỌC PHÍ</T>
-              <T v="title">{d.bank.holder}</T>
-              <T>
-                {d.bank.bankCode} · {d.bank.account}
-              </T>
-              <T v="small" color={colors.muted}>
-                Chỉ chuyển vào đúng tài khoản này. Thầy không bao giờ nhắn đổi số tài khoản.
-              </T>
-            </Card>
-          ) : null}
           {d.items.length === 0 ? <EmptyState text="Thầy chưa ghi khoản học phí nào." /> : null}
           {d.items.map((f) => (
-            <FeeCard key={f.id} f={f} childId={childId!} bank={d.bank ?? null} now={Date.parse(d.serverTime)} />
+            <FeeCard key={f.id} f={f} />
           ))}
           <View style={{ gap: 8 }}>
             <T center>Thắc mắc về học phí?</T>
@@ -86,28 +63,9 @@ export default function Fees() {
   );
 }
 
-function FeeCard({ f, childId, bank, now }: { f: FeeItem; childId: string; bank: FeesData["bank"]; now: number }) {
-  const qc = useQueryClient();
+function FeeCard({ f }: { f: FeeItem }) {
   const u = FEE_UI[f.status];
   const remaining = Math.max(0, f.amount - f.paidAmount);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [claimed, setClaimed] = useState<string | null>(f.claimedAt ?? null);
-  const locked = claimLocked({ claimedAt: claimed }, now);
-  const claim = async () => {
-    if (busy) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await api.claimFee(childId, f.id);
-      setClaimed(res.fee.claimedAt ?? new Date().toISOString());
-      qc.invalidateQueries({ queryKey: qk.fees(childId) });
-    } catch (ex) {
-      setErr(isApiError(ex) ? ex.message : "Chưa báo được. Hãy thử lại hoặc gọi thầy.");
-    } finally {
-      setBusy(false);
-    }
-  };
   return (
     <Card accessibilityLabel={`${formatMonth(f.month)}: ${fmtVnd(f.amount)}, ${u.label}`} testID={`fee-${f.month}`}>
       <View style={st.row}>
@@ -131,41 +89,6 @@ function FeeCard({ f, childId, bank, now }: { f: FeeItem; childId: string; bank:
           </T>
         </View>
       </View>
-      {f.status !== "paid" && bank && f.transferContent ? (
-        <>
-          <Divider />
-          <T v="label">NỘI DUNG CHUYỂN KHOẢN</T>
-          <View style={st.content} testID={`fee-${f.month}-content`}>
-            <T v="title" center selectable>
-              {f.transferContent}
-            </T>
-          </View>
-          <T v="small" color={colors.muted}>
-            Ghi đúng dòng này khi chuyển để thầy nhận ra ngay. Hoặc quét mã dưới bằng app ngân hàng, mọi thứ đã điền sẵn.
-          </T>
-          {f.qrUrl ? <Image source={{ uri: f.qrUrl }} style={st.qr} resizeMode="contain" accessibilityLabel="Mã QR chuyển khoản" testID={`fee-${f.month}-qr`} /> : null}
-        </>
-      ) : null}
-      {f.status !== "paid" ? (
-        <>
-          <Divider />
-          {locked ? (
-            <View style={st.claimed} testID={`fee-${f.month}-claimed`}>
-              <Icon name="circleCheck" size={22} color={colors.greenDark} />
-              <T bold color={colors.greenDark} style={{ flex: 1 }}>
-                Đã báo thầy lúc {new Date(claimed!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}. Thầy sẽ kiểm tra và ghi nhận, không cần báo lại.
-              </T>
-            </View>
-          ) : (
-            <Button title="Tôi vừa chuyển khoản" icon="check" onPress={claim} busy={busy} testID={`fee-${f.month}-claim`} />
-          )}
-          {err ? (
-            <T color={colors.red} bold>
-              {err}
-            </T>
-          ) : null}
-        </>
-      ) : null}
     </Card>
   );
 }
@@ -173,7 +96,4 @@ function FeeCard({ f, childId, bank, now }: { f: FeeItem; childId: string; bank:
 const st = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   badge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 8, borderRadius: radius.md },
-  content: { backgroundColor: colors.yellowMark, borderRadius: radius.md, padding: space.md },
-  qr: { width: "100%", aspectRatio: 1, maxHeight: 360, alignSelf: "center", borderRadius: radius.md, backgroundColor: colors.card },
-  claimed: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

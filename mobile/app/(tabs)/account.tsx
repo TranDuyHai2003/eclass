@@ -64,7 +64,7 @@ export default function More() {
     { key: "remarks", label: "Nhận xét của thầy", sub: s?.remark ? `Mới nhất: ${formatMonth(s.remark.period).toLowerCase()}` : "Thầy nhận xét việc học từng tháng", icon: "star", color: colors.purple, bg: colors.purpleSoft, href: "/remarks" },
   ];
   const other: Item[] = [
-    ...(child?.canViewBilling === false ? [] : [{ key: "fees", label: "Học phí", sub: fee ? fee.value : "Các khoản theo tháng, cách chuyển khoản", subColor: fee ? TONE_FG[fee.tone] : undefined, icon: "wallet" as const, color: colors.teal, bg: colors.tealSoft, href: "/fees" }]),
+    ...(child?.canViewBilling === false ? [] : [{ key: "fees", label: "Học phí", sub: fee ? fee.value : "Các khoản theo tháng, đã đóng hay chưa", subColor: fee ? TONE_FG[fee.tone] : undefined, icon: "wallet" as const, color: colors.teal, bg: colors.tealSoft, href: "/fees" }]),
     { key: "notifications", label: "Thông báo đã nhận", sub: notifs ? `${notifs} thông báo chưa đọc` : "Mọi thông báo app đã gửi", subColor: notifs ? colors.red : undefined, icon: "bell", color: colors.primary, bg: colors.primarySoft, pill: notifs ? String(notifs) : undefined, href: "/notifications" },
     { key: "activity", label: "Thay đổi gần đây", sub: "Điểm danh, điểm, bài nộp trong 30 ngày", icon: "activity", color: colors.sky, bg: colors.skySoft, href: "/activity" },
   ];

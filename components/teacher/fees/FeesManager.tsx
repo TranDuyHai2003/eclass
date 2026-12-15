@@ -3,9 +3,9 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { BellRing, Check, Loader2, Trash2, Undo2, Wallet } from "lucide-react";
+import { Check, Loader2, Split, Trash2, Undo2, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { deleteFeeAction, markFeePaidAction, setFeesAction } from "@/actions/parent-app";
+import { deleteFeeAction, markFeePaidAction, recordFeePaymentAction, setFeesAction } from "@/actions/parent-app";
 import type { ClassFeeRow, FeeStatus } from "@/lib/parent-app/fees";
 import { formatDMY, formatMonth, formatVnDateTime } from "@/shared/vn-date";
 
@@ -33,7 +33,7 @@ const smallBtn = "h-9 rounded-xl border-2 px-3 text-[12px] font-extrabold disabl
 
 /**
  * Học phí: lớp + tháng ở URL (?class=&month=), dòng tóm tắt, form ghi hàng loạt cho các bạn đã chọn, bảng từng học sinh
- * với chip trạng thái và nút Đã đóng / Bỏ đánh dấu / Xoá. Phụ huynh chỉ xem trong app, không thanh toán trong app.
+ * với chip trạng thái và nút Đã đóng / Nhận một phần / Bỏ đánh dấu / Xoá. Phụ huynh chỉ xem trong app, không thanh toán trong app.
  */
 export function FeesManager(p: Props) {
   const router = useRouter();
@@ -43,12 +43,13 @@ export function FeesManager(p: Props) {
   const [amount, setAmount] = useState("");
   const [dueDay, setDueDay] = useState("");
   const [note, setNote] = useState("");
+  /** Học sinh đang mở ô "Nhận một phần" */
+  const [partialFor, setPartialFor] = useState<string | null>(null);
 
   const cls = p.classes.find((c) => c.id === p.classId) ?? null;
   const withFee = p.rows.filter((r) => r.fee);
   const paidCount = withFee.filter((r) => r.fee!.status === "paid").length;
   const remaining = withFee.reduce((s, r) => s + Math.max(0, r.fee!.amount - r.fee!.paidAmount), 0);
-  const claimedCount = withFee.filter((r) => r.fee!.status !== "paid" && r.fee!.claimedAt).length;
   const amountNum = Number(amount);
   const amountOk = amount.trim() !== "" && Number.isInteger(amountNum) && amountNum > 0;
   const allSelected = p.rows.length > 0 && p.rows.every((r) => selected.has(r.studentId));
@@ -92,10 +93,21 @@ export function FeesManager(p: Props) {
     run(`paid-${row.studentId}`, async () => {
       if (!row.fee) return;
       if (paid && !confirm(`Ghi nhận ${row.name} đã đóng ${fmtVnd(row.fee.amount)} ${formatMonth(p.month).toLowerCase()}? Phụ huynh được báo.`)) return;
+      if (!paid && !confirm(`Bỏ ghi nhận ${fmtVnd(row.fee.paidAmount)} đã đóng của ${row.name}? Số đã đóng về 0.`)) return;
       const r = await markFeePaidAction(row.fee.id, paid);
       if (!r.success) return void toast.error(r.error);
       toast.success(r.message);
       router.refresh();
+    });
+  const payPartial = (row: ClassFeeRow, received: number) =>
+    run(`paid-${row.studentId}`, async () => {
+      if (!row.fee) return;
+      const r = await recordFeePaymentAction(row.fee.id, received, row.fee.paidAmount);
+      if (r.success) {
+        toast.success(r.message);
+        setPartialFor(null);
+      } else toast.error(r.error);
+      router.refresh(); // lỗi "vừa được cập nhật ở nơi khác" cũng cần tải lại số mới
     });
   const remove = (row: ClassFeeRow) =>
     run(`del-${row.studentId}`, async () => {
@@ -197,7 +209,6 @@ export function FeesManager(p: Props) {
               </h2>
               <p className="text-sm font-bold text-slate-600" data-testid="fees-summary">
                 {paidCount}/{withFee.length} đã đóng · còn thiếu {fmtVnd(remaining)}
-                {claimedCount > 0 && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">{claimedCount} phụ huynh báo đã chuyển</span>}
               </p>
             </div>
             {p.rows.length === 0 ? (
@@ -218,9 +229,9 @@ export function FeesManager(p: Props) {
                         <div className="min-w-0">
                           <div className="font-extrabold text-slate-800 truncate">{row.name}</div>
                           {f?.note && <div className="text-[11px] font-semibold text-slate-500 truncate">{f.note}</div>}
-                          {f && f.status !== "paid" && f.claimedAt && (
-                            <div className="text-[11px] font-bold text-amber-700 inline-flex items-center gap-1" data-testid="fee-claimed">
-                              <BellRing className="w-3 h-3" /> Phụ huynh báo đã chuyển lúc {formatVnDateTime(f.claimedAt)} — kiểm tra tài khoản rồi bấm Đã đóng
+                          {f && f.status !== "paid" && f.paidAmount > 0 && (
+                            <div className="text-[11px] font-bold text-blue-700" data-testid="fee-partial">
+                              Đã nhận {fmtVnd(f.paidAmount)} · còn thiếu {fmtVnd(f.amount - f.paidAmount)}
                             </div>
                           )}
                         </div>
@@ -242,7 +253,12 @@ export function FeesManager(p: Props) {
                               {busy === `paid-${row.studentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} Đã đóng
                             </button>
                           )}
-                          {f && f.status === "paid" && (
+                          {f && f.status !== "paid" && (
+                            <button type="button" onClick={() => setPartialFor(partialFor === row.studentId ? null : row.studentId)} aria-expanded={partialFor === row.studentId} disabled={busy !== null} className={cn(smallBtn, "border-blue-200 text-blue-700 hover:bg-blue-50")}>
+                              <Split className="w-3.5 h-3.5" /> Nhận một phần
+                            </button>
+                          )}
+                          {f && f.paidAmount > 0 && (
                             <button type="button" onClick={() => markPaid(row, false)} disabled={busy !== null} className={cn(smallBtn, "border-slate-200 text-slate-600 hover:border-blue-300 hover:text-blue-700")}>
                               {busy === `paid-${row.studentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Undo2 className="w-3.5 h-3.5" />} Bỏ đánh dấu
                             </button>
@@ -253,6 +269,11 @@ export function FeesManager(p: Props) {
                             </button>
                           )}
                         </div>
+                        {f && f.status !== "paid" && partialFor === row.studentId && (
+                          <div className="col-[3/-1]">
+                            <PartialPaymentForm remaining={f.amount - f.paidAmount} busy={busy === `paid-${row.studentId}`} onCancel={() => setPartialFor(null)} onSubmit={(received) => payPartial(row, received)} />
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -263,5 +284,35 @@ export function FeesManager(p: Props) {
         </>
       )}
     </div>
+  );
+}
+
+/** Ô nhập số tiền thực nhận khi gia đình đóng thiếu */
+function PartialPaymentForm({ remaining, busy, onSubmit, onCancel }: { remaining: number; busy: boolean; onSubmit: (received: number) => void; onCancel: () => void }) {
+  const [value, setValue] = useState("");
+  const n = Number(value);
+  const ok = value.trim() !== "" && Number.isInteger(n) && n > 0 && n <= remaining;
+  return (
+    <form
+      className="space-y-1.5"
+      data-testid="fee-partial-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (ok && !busy) onSubmit(n);
+      }}
+    >
+      <div className="flex flex-wrap gap-2">
+        <input type="number" inputMode="numeric" min={1} max={remaining} step={1} value={value} onChange={(e) => setValue(e.target.value)} placeholder="Số tiền nhận được" aria-label="Số tiền nhận được (đồng)" className={cn(inputCls, "w-auto min-w-0 flex-1")} name="received" autoFocus />
+        <button type="submit" disabled={!ok || busy} className={primaryBtn}>
+          {busy && <Loader2 className="w-4 h-4 animate-spin" />} Ghi
+        </button>
+        <button type="button" onClick={onCancel} disabled={busy} className={cn(smallBtn, "h-11 border-slate-200 text-slate-600 hover:bg-slate-50")}>
+          Huỷ
+        </button>
+      </div>
+      <p className={cn("text-xs font-semibold", n > remaining ? "text-rose-600" : "text-slate-500")}>
+        {n > remaining ? `Nhiều hơn số còn thiếu (${fmtVnd(remaining)}).` : ok ? `Ghi ${fmtVnd(n)} · còn thiếu ${fmtVnd(remaining - n)}` : `Còn thiếu ${fmtVnd(remaining)}`}
+      </p>
+    </form>
   );
 }

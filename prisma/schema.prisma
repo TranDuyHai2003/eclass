@@ -1298,7 +1298,7 @@ model TuitionFee {
   dueDay      String?
   note        String?
   paidAt      DateTime?
-  /// Đợt 4: phụ huynh bấm "Tôi vừa chuyển khoản" (khoá 24 giờ)
+  /// Không dùng nữa (15/12/2026 bỏ phần thanh toán trong app); giữ cột để khỏi phải xoá dữ liệu cũ
   claimedAt   DateTime?
   createdById String
   updatedById String?

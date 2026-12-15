@@ -353,15 +353,38 @@ try {
     await checkPage(b, "Phụ huynh (công tắc học phí)", "09-billing-toggle-mobile.png");
   });
 
-  await step("Đợt 4 · Học phí: phụ huynh đã bấm 'Tôi vừa chuyển khoản' → thầy thấy nhãn kèm giờ ở dòng học sinh + số đếm ở tổng kết", async () => {
+  await step("Học phí · Nhận một phần: cộng dồn, dòng ghi còn thiếu, phụ huynh được báo; nhận nốt → Đã đóng; Bỏ đánh dấu → về 0", async () => {
     const month = addDays(today, 40).slice(0, 7);
-    await prisma.tuitionFee.create({ data: { studentId: d.student.id, month, amount: 1200000, dueDay: addDays(today, 40), claimedAt: new Date(), createdById: d.teacher.id } });
+    const fee = await prisma.tuitionFee.create({ data: { studentId: d.student.id, month, amount: 1200000, dueDay: addDays(today, 40), createdById: d.teacher.id } });
+    const row = `[data-testid=fees-rows] [data-student="${d.student.id}"]`;
+    const db = () => prisma.tuitionFee.findUniqueOrThrow({ where: { id: fee.id } });
+    const pay = async (n) => {
+      await b.click(/Nhận một phần/, `${row} button`);
+      await b.fill(`${row} input[name=received]`, String(n));
+    };
     await b.goto(`/teacher/fees?class=${d.cls.id}&month=${month}`, /Học phí/);
-    await sleep(500);
-    const badge = await b.ev(`return document.querySelector('[data-testid=fees-rows] [data-student="${d.student.id}"] [data-testid=fee-claimed]')?.innerText || ''`);
-    expect(/báo đã chuyển/.test(badge), `thiếu nhãn PH báo đã chuyển: ${badge}`);
-    expect(/báo đã chuyển/.test(await b.ev(`return document.querySelector('[data-testid=fees-summary]')?.innerText || ''`)), "tổng kết thiếu số phụ huynh đã báo");
-    await checkPage(b, "Học phí (đã báo chuyển)", "10-fee-claimed-mobile.png");
+    await sleep(800);
+    await pay(1300000);
+    expect(await b.isDisabled(/^\s*Ghi\s*$/, `${row} button`), "nhập quá số còn thiếu mà nút Ghi vẫn bấm được");
+    await b.fill(`${row} input[name=received]`, "200000");
+    await checkPage(b, "Học phí (nhận một phần)", "10-fee-partial-mobile.png");
+    await b.click(/^\s*Ghi\s*$/, `${row} button`);
+    await sleep(2500);
+    let f = await db();
+    expect(f.paidAmount === 200000 && !f.paidAt, `DB sau nhận một phần: ${JSON.stringify(f)}`);
+    const line = await b.ev(`return document.querySelector('${row} [data-testid=fee-partial]')?.innerText || ''`);
+    expect(/200\.000/.test(line) && /1\.000\.000/.test(line), `dòng còn thiếu: ${line}`);
+    expect((await notifs(d.parent.id, "fee")).some((n) => /một phần học phí/.test(n.title)), "phụ huynh chưa được báo");
+    await pay(1000000);
+    await b.click(/^\s*Ghi\s*$/, `${row} button`);
+    await sleep(2500);
+    f = await db();
+    expect(f.paidAmount === 1200000 && f.paidAt, `DB sau nhận nốt: ${JSON.stringify(f)}`);
+    await autoConfirm();
+    await b.click(/Bỏ đánh dấu/, `${row} button`);
+    await sleep(2500);
+    f = await db();
+    expect(f.paidAmount === 0 && !f.paidAt, `DB sau bỏ đánh dấu: ${JSON.stringify(f)}`);
   });
 
   await step("Menu: có 3 đường dẫn Thông báo chung / Học phí / Tin nhắn", async () => {
