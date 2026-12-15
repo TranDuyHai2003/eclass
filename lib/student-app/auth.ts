@@ -51,7 +51,8 @@ export async function webLogin(input: { email: string; password: string }, meta:
   // Thiếu mã máy (app 1.0.0) thì máy không được đánh dấu → bắt cập nhật app như phía phụ huynh (PLAN mục 7.1)
   if (user.role === "STUDENT") {
     if (!meta.deviceHash) throw new ParentError("UPDATE_REQUIRED", UPDATE_APP_MSG);
-    await markStudentDevice(meta.deviceHash, user, meta.now, meta.deviceName ?? null);
+    // Tài khoản chỉ xem (người duyệt app của Google / Apple thử cả hai vai trên một máy) không làm máy bị chặn phần phụ huynh
+    if (!user.isDemo) await markStudentDevice(meta.deviceHash, user, meta.now, meta.deviceName ?? null);
   }
   return {
     handoff: createHandoff(user.id, meta.now),

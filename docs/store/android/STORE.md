@@ -8,7 +8,7 @@ Soạn 11/12/2026. Dán nguyên văn từng mục. Ảnh nằm cùng thư mục 
 - Ứng dụng hay trò chơi: **Ứng dụng**
 - Miễn phí hay có phí: **Miễn phí** (đã chọn Miễn phí thì không đổi sang có phí được)
 - Tích hai ô cam kết (chính sách nhà phát triển, luật xuất khẩu Hoa Kỳ).
-- Tên gói (package name, nhập khi tải bản build đầu tiên): **me.teacherduc.thatdehoctoan**. KHÔNG ĐỔI ĐƯỢC sau lần tải đầu.
+- Tên gói (package name, form mới hỏi ngay lúc tạo ứng dụng): **me.teacherduc.thatdehoctoan**. KHÔNG ĐỔI ĐƯỢC sau lần tải bản build đầu.
 
 ## 2. Trang thông tin chính (Bản trình bày trên Cửa hàng chính)
 **Tên ứng dụng (≤ 30 ký tự)**
@@ -30,7 +30,7 @@ DÀNH CHO PHỤ HUYNH
 • Bài tập: bài con chưa làm, sắp hết hạn, đang chờ chấm, đã chấm.
 • Xin nghỉ cho con: chọn buổi, chọn lý do, thầy duyệt xong app báo lại.
 • Nhắn tin với thầy, gọi thầy bằng một nút bấm.
-• Học phí từng tháng, mã QR chuyển khoản và nút báo "Tôi vừa chuyển khoản".
+• Học phí từng tháng: số tiền, hạn đóng, đã đóng hay chưa.
 • Thông báo khi lớp về muộn, khi có điểm mới, khi thầy gửi thông báo chung.
 • Chữ to, nút lớn, dễ dùng cho ông bà. Theo dõi được nhiều con trong một tài khoản.
 
@@ -56,26 +56,29 @@ Cần hỗ trợ: gọi hoặc nhắn Zalo cho thầy theo số trong app.
 | Chính sách quyền riêng tư | `https://teacherduc.me/privacy` (bản mới cần deploy web trước khi gửi duyệt) |
 | Quyền truy cập ứng dụng | **Một số hoặc tất cả chức năng bị hạn chế** → thêm hướng dẫn + tài khoản thử (mục 4) |
 | Quảng cáo | **Không**, app không chứa quảng cáo |
-| Phân loại nội dung | Email: email liên hệ. Danh mục: **Tất cả các loại khác** (không phải trò chơi). Bạo lực, tình dục, ngôn từ, chất cấm, cờ bạc: **Không** hết. Người dùng tương tác với nhau: **Có** (phụ huynh nhắn tin với thầy; không có trò chuyện công khai). Chia sẻ vị trí: **Không**. Mua hàng kỹ thuật số: **Không**. Kết quả dự kiến: 3+ / Mọi người (có thể kèm nhãn "Người dùng tương tác") |
+| Phân loại nội dung | **Đã gửi 15/12/2026, kết quả 3+ / Mọi người, nhãn "Người dùng tương tác".** Loại: **Mọi loại ứng dụng khác**. Nội dung phải phân loại trong gói cài: **Không**. Người dùng tương tác: **Có** (bình luận bài giảng, chat trong game, nhắn thầy); là nguồn nội dung chính: **Không**; ảnh khoả thân, bạo lực thực tế: **Không**; chặn: **Không**; báo cáo: **Không** (bình luận bài giảng chưa có); kiểm duyệt trò chuyện: **Có**; chỉ bạn bè được mời: **Không**. Nội dung trực tuyến: **Có**. Sản phẩm giới hạn tuổi: **Không**. Vị trí, mua hàng số, tiền mặt / thẻ quà tặng / NFT, trình duyệt: **Không**. Sản phẩm giáo dục: **Có**. Làm lại bảng này khi bình luận có nút Báo cáo / Chặn, hoặc Tiệm quà có thẻ điện thoại, thẻ mua hàng, tiền mặt |
 | Đối tượng mục tiêu | Chọn **13–15, 16–17, 18 trở lên** (học sinh THPT và phụ huynh). KHÔNG chọn nhóm dưới 13. Hỏi "có hấp dẫn trẻ em không": **Không** |
 | Ứng dụng tin tức | **Không** |
 | Ứng dụng y tế / sức khoẻ | **Không** |
-| Tính năng tài chính | **App không có tính năng tài chính** (chỉ hiện học phí lớp học và mã QR chuyển khoản của ngân hàng; không giữ tiền, không cho vay, không ví) |
+| Tính năng tài chính | **App không có tính năng tài chính** (chỉ hiện học phí lớp học đã đóng hay chưa; không thanh toán trong app, không giữ tiền, không cho vay, không ví) |
 | Ứng dụng chính phủ | **Không** |
 | ID quảng cáo (Advertising ID) | **Không** dùng |
 | An toàn dữ liệu | Xem mục 5 |
 
-## 4. Tài khoản cho người duyệt của Google (Quyền truy cập ứng dụng)
-Cần tạo trên **production** (cần thầy đồng ý vì ghi dữ liệu thật):
-- Một lớp thử "Lớp thử Google" với 1 học sinh giả, vài buổi điểm danh, 2–3 bài có điểm.
-- Một số điện thoại phụ huynh giả, thầy thêm cho học sinh giả đó ở trang Phụ huynh (phụ huynh không có mật khẩu).
-- Một tài khoản học sinh web cho chế độ học sinh.
-Hướng dẫn dán vào Play Console:
+## 4. Tài khoản cho người duyệt của Google (Thông tin đăng nhập, tên cũ: Quyền truy cập ứng dụng)
+Chọn **Có** (có phần bị hạn chế). Mục này phải xong mới mở được "Đối tượng mục tiêu".
+
+Tạo bằng `scripts/store-review-account.mjs` (xem cách dùng ở đầu tệp; mặc định chỉ xem trước, `--apply` mới ghi, `--remove --apply` xoá sạch):
+lớp "Lớp thử Google", một học sinh giả **chỉ xem** (không vào bảng xếp hạng) và một phụ huynh giả gắn với số điện thoại thử.
+**Đã tạo trên web thật 15/12/2026** (khoá "LỚP 10 - XPS 2K11"). Trước khi gửi duyệt phải deploy bản có: tài khoản chỉ xem không làm
+máy bị chặn phần phụ huynh, và ẩn thảo luận bài giảng trong app.
+
+Khai báo 2 mục: `Parent account` (tên người dùng = số điện thoại thử, mật khẩu: `No password needed`) và `Student account` (email + mật khẩu
+script in ra). KHÔNG ghi mật khẩu vào tệp này. Hướng dẫn dán vào Play Console:
 ```
-Phụ huynh: mở app → ô "Số điện thoại hoặc email": <SĐT thử> → Đăng nhập (không cần mật khẩu).
-Lưu ý: dùng máy chưa từng đăng nhập tài khoản học sinh, vì máy đã vào tài khoản học sinh sẽ không vào được phần phụ huynh.
-Học sinh: mở app → ô "Số điện thoại hoặc email": <email thử> · Mật khẩu: <mật khẩu thử>.
-Dữ liệu là lớp thử, không phải học sinh thật.
+Parent: enter the phone number in the single login field and tap "Đăng nhập" (Log in). No password or OTP is needed.
+Student: enter the email in the same field, then the password. This account is read-only.
+All data belongs to a demo class, not real students.
 ```
 
 ## 5. An toàn dữ liệu (Data safety)

@@ -184,6 +184,21 @@ describe("đăng nhập chỉ bằng số điện thoại", () => {
     await login({ phone }, meta(tDev));
   });
 
+  test("tài khoản học sinh chỉ xem (cho người duyệt app) không chặn máy, không đăng xuất phụ huynh đang mở trên máy đó", async () => {
+    resetRateLimitsForTests();
+    const s = await studentInClass();
+    const phone = nextPhone();
+    await addParentByPhone(s.id, { phone, relation: "Mẹ" });
+    const demo = await fx.user({ isDemo: true });
+    await prisma.user.update({ where: { id: demo.id }, data: { password: await hash("matkhau123", 4) } });
+    const reviewer = dev("reviewer");
+    const before = await login({ phone }, meta(reviewer));
+    await webLogin({ email: demo.email!, password: "matkhau123" }, { ip: "5.5.5.5", now: NOW, deviceHash: reviewer });
+    assert.equal(await studentOnDevice(reviewer), null);
+    assert.ok(await authenticate(`Bearer ${before.token}`));
+    await login({ phone }, meta(reviewer));
+  });
+
   test("qua route: header X-Device-Id được băm (không lưu mã gốc); web-login đánh dấu máy; DELETE /me không cần mật khẩu", async () => {
     resetRateLimitsForTests();
     const s = await studentInClass("matkhau123");

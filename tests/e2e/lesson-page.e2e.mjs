@@ -152,6 +152,22 @@ try {
     });
   }
 
+  await step("Mở trong app điện thoại (User-Agent ThatDeHocToanApp): không có thảo luận và thanh tab, vẫn có danh sách bài", async () => {
+    const ua = await b.ev("return navigator.userAgent");
+    await b.setSize(390, 844);
+    await b.send("Network.setUserAgentOverride", { userAgent: `${ua} ThatDeHocToanApp/1.0.0` });
+    try {
+      await b.goto(`/watch/${l1.id}`, /Bài 1: Đơn điệu/);
+      expect((await rect('[data-panel="curriculum"]'))?.vis, "mất danh sách bài");
+      expect(!(await rect('[data-panel="discussion"]')), "vẫn còn khối thảo luận");
+      expect(!(await rect('[role="tablist"][aria-label="Nội dung bài học"]')), "vẫn còn thanh tab");
+      const probs = await b.layoutProblems();
+      expect(probs.length === 0, probs.join("\n    "));
+    } finally {
+      await b.send("Network.setUserAgentOverride", { userAgent: ua });
+    }
+  });
+
   await step("Trang chủ học sinh: 'Bài cần làm' liệt kê đề chưa làm, bấm 'Làm bài' mở đúng bài", async () => {
     await b.setSize(1366, 900);
     await b.goto("/", /Bài cần làm/);
