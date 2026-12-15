@@ -257,3 +257,32 @@ trùm, đúng 90 % thì thắng. Dựng bảng: `tests/tools/phao-dai-balance.ts
 gắn vào cảnh. Giờ gắn trong vòng lặp vẽ.
 
 **Đã bỏ:** toàn bộ mô hình KayKit và script gói. Động tác của trùm Golem vẫn lấy mẫu từ KayKit (CC0), đã ghi sẵn trong `scripts/phao-dai-golem-dong-tac.json`.
+
+## 10. GĐ 7: góc nhìn 3D phối cảnh, cảnh kín màn hình ngang, mặt đất và chân trời vẽ tay, tự giữ mượt (Hải yêu cầu 15/12)
+
+**Yêu cầu:** chơi phải mượt; nhân vật, map, quái đẹp hơn; map trải hết màn hình ngang; tiếp tục nhờ Gemini vẽ; đồ hoạ kiểu 3D thay cho góc
+nhìn từ trên xuống. Yêu cầu cuối loại bỏ phương án tranh nền phẳng (đã thử một bản đồ): giữ mô hình 3D, đổi máy quay.
+
+| Phần | Cách làm | File |
+|---|---|---|
+| Máy quay | Phối cảnh, màn ngang nhìn xuống khoảng 29°, màn dọc 49°; khung tự vừa mọi bệ và đường; kéo, chụm, lăn bám đúng điểm mặt đất dưới tay | `camera.ts`, `CameraRig` trong `Scene.tsx` |
+| Mặt đất | Bỏ đảo nổi. Đất trải tới bìa rừng; vùng chơi là ảnh Gemini vẽ nhìn thẳng từ trên, đúng bản phác 34 × 19,125 đơn vị; ngoài đó là ảnh cỏ lặp lại | `terrain.ts`, `Land.tsx`, `nen/dat-*`, `nen/co-*` |
+| Chân trời | Tranh 21:9 uốn cong phía xa, luôn ló ngay trên bìa rừng ở mọi độ cao máy quay | `Land.tsx`, `nen/troi-*` |
+| Rừng xa, vật che | Cây ít mặt gộp chung một lưới; tự bỏ vật che đường, che bệ theo góc máy | `farTrees`, `blocksView`, `shownDecor` |
+| Chất tranh | Ảnh nét cọ xám nhân lên mọi mô hình, thêm viền sáng; mỗi con trong đàn một sắc | `glowPatch` trong `creatures.ts`, `nen/net-co.webp` |
+| Mượt | Tự chỉnh độ nét theo thời gian khung hình; mức Vừa bỏ ánh bóng và đèn điểm; canvas đục, bỏ lớp trời CSS; cảnh 3D không dựng lại khi số vàng đổi; chuẩn bị sẵn lưới tháp | `resolution.ts`, `Battlefield` trong `GameView.tsx`, `TowerWarmup` |
+| Màn dọc | Ba nút kỹ năng xếp hàng ngang trên thanh dưới, không che bệ | `GameView.tsx` |
+
+**Vẽ lại ảnh nền:** bản phác, ảnh gốc và script xử lý ở `~/workspace/eclass-game-ve` (ngoài repo): `dat.py` sinh bản phác từ toạ độ đường, `nen.py`
+nối mép ảnh cỏ và nén WebP. Đổi đường đi trong `map.ts` thì phải vẽ lại `dat-*`.
+
+**Đo (bản dev, Intel UHD, đợt 6, 8 tháp, 20 giây giao tranh):**
+
+| Phép đo | FPS | Khung chậm nhất trong 99 % |
+|---|---|---|
+| Vừa 1568×751, màn hình nét 1,5 lần | 60 | 19 ms |
+| Thấp 844×390, CPU chậm 6 lần | 58 | 47 ms |
+| Thấp 390×844, CPU chậm 4 lần | 60 | 31 ms |
+
+**Bẫy đã gặp:** `useFrame` có số ưu tiên dương làm React Three Fiber thôi tự vẽ (màn hình trống); công cụ đo phải đóng trình duyệt ẩn, nếu không
+số đo sau chậm dần.

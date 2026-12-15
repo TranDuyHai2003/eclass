@@ -151,7 +151,7 @@ function Demo({ mapId, tier, cheerKey, onReady, onSlow }: { mapId: string; tier:
   const face = Math.atan2(st.toCam.x, st.toCam.z);
   return (
     <>
-      <World ctrl={ctrl} tier={tier} fog={[14, 20]} hide={st.hide} />
+      <World ctrl={ctrl} tier={tier} fog={[17, 60]} hide={st.hide} />
       <Fight ctrl={ctrl} tier={tier} towers={towers} onSelectPad={() => {}} emptyPads={false} />
       {HEROES.map((h, i) => {
         const p = st.c.clone().addScaledVector(st.right, h.side).addScaledVector(st.toCam, h.ahead);

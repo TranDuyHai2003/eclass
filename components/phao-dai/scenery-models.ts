@@ -77,6 +77,14 @@ export function pineTree(dark: string, light: string) {
   return merge([paint(new THREE.CylinderGeometry(0.08, 0.13, 0.4, 6), "#5f3b22", "#80532f", [0, 0.2, 0]), tier(0.56, 0.8, 0.68, 0), tier(0.45, 0.7, 1.08, 0.35), tier(0.31, 0.62, 1.46, 0.7)]);
 }
 
+/** Cây rừng ở xa: ít mặt, vẫn đủ khối */
+export function farTree(pine: boolean, dark: string, light: string) {
+  const trunk = paint(new THREE.CylinderGeometry(0.08, 0.13, 0.5, 5, 1, true), "#5f3b22", "#80532f", [0, 0.25, 0]);
+  if (!pine) return merge([trunk, paint(lump(0.62, 41, 0.16, 1), dark, light, [0, 1.02, 0], [0, 0, 0], [1.05, 0.95, 1.05])]);
+  const tier = (rad: number, h: number, y: number) => paint(new THREE.ConeGeometry(rad, h, 7, 1, true), dark, light, [0, y, 0], [0, y, 0], [1, 1, 1], true);
+  return merge([trunk, tier(0.56, 0.95, 0.75), tier(0.38, 0.95, 1.35)]);
+}
+
 export function bushGeometry() {
   return merge([paint(lump(0.26, 21, 0.16, 1), "#3f8f35", "#9ddb55", [0, 0.17, 0], [0, 0, 0], [1.1, 0.85, 1]), paint(lump(0.19, 22, 0.16, 1), "#3f8f35", "#8fd04c", [0.24, 0.12, 0.07]), paint(lump(0.17, 23, 0.16, 1), "#3f8f35", "#8fd04c", [-0.2, 0.11, -0.05])]);
 }

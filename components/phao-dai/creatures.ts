@@ -148,9 +148,34 @@ export function glowMaterial(high = true) {
   return m;
 }
 
-export function glowPatch(s: { fragmentShader: string }) {
-  s.fragmentShader = s.fragmentShader.replace(
+/** Nét cọ sơn phủ lên mọi mô hình (ảnh xám lặp lại); chưa tải xong thì là một điểm xám trung tính */
+const PAINT: { value: THREE.Texture } = { value: new THREE.DataTexture(new Uint8Array([153, 153, 153, 255]), 1, 1) };
+PAINT.value.needsUpdate = true;
+let asked = false;
+export function loadPaint() {
+  if (asked) return;
+  asked = true;
+  new THREE.TextureLoader().load("/games/phao-dai/nen/net-co.webp", (t) => {
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    PAINT.value = t;
+  });
+}
+
+/** Tự phát sáng theo alpha của màu, nét cọ theo hướng mặt, viền sáng phía trên cho tách khỏi nền */
+export function glowPatch(s: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> }) {
+  s.uniforms.uPaint = PAINT;
+  s.vertexShader = s.vertexShader
+    .replace("#include <common>", "#include <common>\nvarying vec2 vPaint;")
+    .replace("#include <project_vertex>", "#include <project_vertex>\n vec3 pn = abs(normal);\n vPaint = (pn.y > max(pn.x, pn.z) ? position.xz : pn.x > pn.z ? position.zy : position.xy) * 0.42;");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D uPaint;\nvarying vec2 vPaint;").replace(
     "#include <emissivemap_fragment>",
-    "#include <emissivemap_fragment>\n float glowK = 1.0 - vColor.a;\n totalEmissiveRadiance += vColor.rgb * glowK * 1.15;\n diffuseColor.rgb *= 1.0 - glowK * 0.85;\n diffuseColor.a = 1.0;",
+    `#include <emissivemap_fragment>
+    float glowK = 1.0 - vColor.a;
+    totalEmissiveRadiance += vColor.rgb * glowK * 1.15;
+    diffuseColor.rgb *= 1.0 - glowK * 0.85;
+    diffuseColor.a = 1.0;
+    diffuseColor.rgb *= 1.0 + (texture2D(uPaint, vPaint).r - 0.6) * 1.1;
+    float rim = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+    totalEmissiveRadiance += (diffuseColor.rgb * 0.7 + 0.06) * rim * rim * smoothstep(-0.2, 0.7, normal.y) * 0.75;`,
   );
 }

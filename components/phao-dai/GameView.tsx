@@ -1,15 +1,16 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { DIFFICULTIES, ECONOMY, ENEMIES, SKILLS, SOLDIERS, TOWERS, TOWER_KINDS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
 import type { Topic } from "@/lib/phao-dai/questions";
 import { applyAnswer, build, castFreeze, castMeteor, sell, sellValue, startWave, upgrade, upgradeCost, raiseShield, type ActionResult, type GameEvent } from "@/lib/phao-dai/sim";
 import { sound } from "./audio";
 import { Controller, hudEqual, type Hud } from "./controller";
 import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, SoundIcon } from "./icons";
-import { FloatText, Sky } from "./Overlay";
+import { FloatText } from "./Overlay";
 import { QuestionModal } from "./QuestionModal";
-import { Scene, type TowerView } from "./Scene";
+import { Scene, type SceneProps, type TowerView } from "./Scene";
+import { ResGovernor } from "./resolution";
 import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup, type Tier, rememberSlow, weakDevice } from "./storage";
 import { Tutorial } from "./Tutorial";
 import { Counter, PdStyles, Stars, TowerArt } from "./ui";
@@ -37,14 +38,25 @@ const INSET_TOP = 60;
 const INSET_BOTTOM = 76;
 const QUALITY_NAME: Record<Quality, string> = { auto: "Tự động", high: "Cao", mid: "Vừa", low: "Thấp" };
 /** Số điểm ảnh vẽ trên mỗi điểm màn hình: giữ hình nét ở điện thoại mà không quá nặng */
-const DPR: Record<Tier, [number, number]> = { high: [1, 1.5], mid: [1, 2], low: [1, 1.5] };
-/** Tự giảm đồ hoạ khi FPS dưới mức này 2 lần đo liền (mỗi lần 2,5 giây) */
-const LOW_FPS = 32;
+/** Độ nét [tối đa, tối thiểu] theo mức vẽ; trong khoảng này máy tự chỉnh cho mượt (resolution.ts) */
+const DPR: Record<Tier, [number, number]> = { high: [1.5, 1], mid: [1.5, 0.85], low: [1.25, 0.72] };
+/** Đã giảm hết độ nét mà FPS vẫn dưới mức này 2 lần đo liền (mỗi lần 2,5 giây) thì xuống mức Thấp */
+const LOW_FPS = 45;
 
 interface Result {
   won: boolean;
   newBest: boolean;
 }
+
+/** Phần 3D tách riêng: số vàng, đồng hồ trên giao diện đổi liên tục nhưng cảnh không phải dựng lại theo */
+const Battlefield = memo(function Battlefield({ res, onMiss, ...scene }: SceneProps & { res: number; onMiss: () => void }) {
+  return (
+    <Canvas flat shadows={scene.tier === "high" ? "soft" : "percentage"} dpr={res} gl={GL} onPointerMissed={onMiss}>
+      <Scene {...scene} />
+    </Canvas>
+  );
+});
+const GL = { antialias: true, alpha: false, powerPreference: "high-performance" } as const;
 
 /** Một trận: cảnh 3D + giao diện. Engine nằm trong Controller (mutable), giao diện đọc ảnh chụp `Hud`. */
 export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; topics: Topic[]; onExit: () => void; onRestart: () => void }) {
@@ -57,8 +69,8 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   /** Đang lia máy quay tới trùm */
   const [bossIntro, setBossIntro] = useState(false);
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  /** Chế độ Tự động: 0 = Vừa nét căng, 1 = Vừa bớt điểm ảnh, 2 = Thấp */
-  const [autoStep, setAutoStep] = useState(() => (weakDevice() ? 2 : 0));
+  /** Chế độ Tự động đang ở mức Thấp */
+  const [autoLow, setAutoLow] = useState(weakDevice);
   const [targeting, setTargeting] = useState(false);
   const [tutorial, setTutorial] = useState(() => !settings.tutorialDone);
   const [hud, setHud] = useState<Hud>(() => ctrl.hud());
@@ -78,7 +90,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const [hurt, setHurt] = useState(0);
   const diff = DIFFICULTIES[setup.difficulty];
   const map = ctrl.game.map;
-  const tier: Tier = settings.quality === "auto" ? (autoStep === 2 ? "low" : "mid") : settings.quality;
+  const tier: Tier = settings.quality === "auto" ? (autoLow ? "low" : "mid") : settings.quality;
+  const governor = useMemo(() => new ResGovernor(window.devicePixelRatio || 1, ...DPR[tier]), [tier]);
+  const [res, setRes] = useState({ governor, value: governor.value });
+  const lastFrame = useRef(0);
   const topicNames = topics.filter((t) => setup.topics.includes(t.id)).map((t) => t.name);
 
   const syncTowers = useCallback(() => setTowers(ctrl.game.towers.map((t) => ({ id: t.id, pad: t.pad, kind: t.kind, level: t.level }))), [ctrl]);
@@ -108,6 +123,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
   // ảnh chụp HUD: chỉ setState khi có thay đổi
   const onFrame = useCallback(() => {
+    const t = performance.now();
+    const next = governor.frame(t - lastFrame.current);
+    lastFrame.current = t;
+    if (next) setRes({ governor, value: next });
     const h = ctrl.hud();
     if (!hudEqual(h, hudRef.current)) {
       hudRef.current = h;
@@ -119,7 +138,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       setBossIntro(b);
       if (b) sound.play("roar");
     }
-  }, [ctrl]);
+  }, [ctrl, governor]);
 
   const onEvents = useCallback(
     (ev: GameEvent[]) => {
@@ -230,6 +249,13 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     },
     [act, ctrl, say, targeting],
   );
+  const blocked = over || targeting;
+  const onSelectPad = useCallback((i: number) => void (!blocked && !ctrl.gestureMoved && setSelected(i)), [blocked, ctrl]);
+  const onMiss = useCallback(() => {
+    if (ctrl.gestureMoved) return;
+    setSelected(null);
+    setTargeting(false);
+  }, [ctrl]);
   const onTarget = useCallback(
     (x: number, z: number) => {
       if (ctrl.gestureMoved) return;
@@ -243,7 +269,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     const s = saveSettings(patch);
     setSettings(s);
     sound.setMuted(s.muted);
-    if (patch.quality) setAutoStep(weakDevice() ? 2 : 0);
+    if (patch.quality) setAutoLow(weakDevice());
   }, []);
 
   // âm thanh: mở khoá ở lần chạm đầu tiên (trình duyệt chặn phát tự động), đóng khi rời trận
@@ -263,22 +289,19 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
   // máy yếu: chế độ Tự động hạ đồ hoạ khi FPS thấp kéo dài
   useEffect(() => {
-    if (settings.quality !== "auto" || autoStep === 2) return;
+    if (settings.quality !== "auto" || autoLow) return;
     let low = 0;
     const id = setInterval(() => {
       if (document.hidden || ctrl.clock < 5) return;
-      low = ctrl.fps < LOW_FPS ? low + 1 : 0;
+      low = governor.stuck && ctrl.fps < LOW_FPS ? low + 1 : 0;
       if (low >= 2) {
-        low = 0;
-        setAutoStep(autoStep + 1);
-        if (autoStep === 1) {
-          rememberSlow();
-          say("Máy hơi chậm: đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
-        }
+        setAutoLow(true);
+        rememberSlow();
+        say("Máy hơi chậm: đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
       }
     }, 2500);
     return () => clearInterval(id);
-  }, [settings.quality, autoStep, ctrl, say]);
+  }, [settings.quality, autoLow, governor, ctrl, say]);
 
   // đồng hồ chờ sau câu sai (hiện trên nút)
   useEffect(() => {
@@ -374,32 +397,21 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const bossName = ENEMIES[map.roster.boss].name;
   return (
     <div className="relative h-dvh w-full touch-none select-none overflow-hidden bg-[#9fd8f5]" data-testid="phao-dai-game" data-map={map.id}>
-      <Sky theme={map.theme} seed={map.id.length * 131} />
-      <Canvas
-        flat
-        shadows="soft"
-        dpr={settings.quality === "auto" && autoStep === 1 ? 1.25 : DPR[tier]}
-        gl={{ antialias: true, alpha: true }}
-        onPointerMissed={() => {
-          if (ctrl.gestureMoved) return;
-          setSelected(null);
-          setTargeting(false);
-        }}
-      >
-        <Scene
-          ctrl={ctrl}
-          towers={towers}
-          selectedPad={selected}
-          onSelectPad={(i) => !over && !targeting && !ctrl.gestureMoved && setSelected(i)}
-          onEvents={onEvents}
-          onFrame={onFrame}
-          insetTop={INSET_TOP}
-          insetBottom={INSET_BOTTOM}
-          tier={tier}
-          targeting={targeting}
-          onTarget={onTarget}
-        />
-      </Canvas>
+      <Battlefield
+        res={res.governor === governor ? res.value : governor.value}
+        onMiss={onMiss}
+        ctrl={ctrl}
+        towers={towers}
+        selectedPad={selected}
+        onSelectPad={onSelectPad}
+        onEvents={onEvents}
+        onFrame={onFrame}
+        insetTop={INSET_TOP}
+        insetBottom={INSET_BOTTOM}
+        tier={tier}
+        targeting={targeting}
+        onTarget={onTarget}
+      />
       <FloatText ctrl={ctrl} high={tier !== "low"} />
       {hud.frozen && <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_40px_rgba(143,212,255,0.55)]" data-testid="phao-dai-frozen" />}
       {hud.boss != null && !bossIntro && !result && (
@@ -648,9 +660,9 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
         </button>
       </div>
 
-      {/* Cột kỹ năng (phải, trên thanh dưới) */}
+      {/* Kỹ năng: màn ngang xếp cột bên phải, màn dọc xếp hàng ngay trên thanh dưới (chỗ trống do camera.ts chừa) */}
       {selected == null && !over && !bossIntro && (
-        <div className="pointer-events-none absolute bottom-[86px] right-2 flex flex-col gap-3.5 sm:right-3" data-testid="phao-dai-skills">
+        <div className="pointer-events-none absolute bottom-[86px] right-2 flex flex-col gap-3.5 sm:right-3 portrait:inset-x-0 portrait:flex-row portrait:justify-center portrait:gap-4" data-testid="phao-dai-skills">
           <SkillButton
             label={SKILLS.meteor.name}
             short="Thiên thạch"

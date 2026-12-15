@@ -24,6 +24,8 @@ const _right = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0);
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const NORMAL = new THREE.Color(1.18, 1.18, 1.18);
+/** Sắc riêng từng con: đứng sát nhau vẫn tách được từng con */
+const HERD = [NORMAL, new THREE.Color(1.42, 1.34, 1.26), new THREE.Color(0.98, 1.02, 1.14), new THREE.Color(1.3, 1.16, 1.34)];
 const ICY = new THREE.Color("#8fd4ff");
 const FROZEN = new THREE.Color("#d8f6ff");
 const TOXIC = new THREE.Color("#b6ff6a");
@@ -190,7 +192,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
           set.advance(t.anim, gdt, rate);
         }
         const poisoned = g.puddles.length > 0 && !def.flying && g.puddles.some((p) => Math.hypot(p.x - e.x, p.z - e.z) <= p.r);
-        const col = now < t.flash ? FLASH : frozen ? FROZEN : poisoned ? TOXIC : slow > 0 ? ICY : NORMAL;
+        const col = now < t.flash ? FLASH : frozen ? FROZEN : poisoned ? TOXIC : slow > 0 ? ICY : HERD[boss ? 0 : e.id % HERD.length];
         const back = jolt * 0.16;
         set.put(t.anim, x - Math.sin(angle) * back, y, z - Math.cos(angle) * back, angle, col, 1, jolt);
       }

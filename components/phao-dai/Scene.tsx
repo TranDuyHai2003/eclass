@@ -6,8 +6,8 @@
  * rung màn hình, chế độ ngắm kỹ năng. GĐ 3b: ba mức vẽ (`Tier`), màu giống nhau ở cả ba vì không dùng tone mapping.
  */
 import { useFrame, useThree } from "@react-three/fiber";
-import { OrthographicCamera } from "@react-three/drei";
-import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PerspectiveCamera } from "@react-three/drei";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Bloom, EffectComposer, HueSaturation, N8AO, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -17,16 +17,19 @@ import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Cine, Controller } from "./controller";
 import { Actors } from "./Actors";
+import { distanceOf, fitView, isPortrait, type Lens, placeCamera, pose, toGround, toScreen, type View } from "./camera";
 import { CoreGem } from "./Castle";
+import { loadPaint } from "./creatures";
 import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
 import { Fx } from "./Fx";
-import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
-import { islandShape } from "./island-shape";
+import { Birds, Grass, Motes } from "./Island";
+import { Land } from "./Land";
+import { rimOf } from "./terrain";
 import { Scenery } from "./Scenery";
 import { shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
-import { cloudTexture, lavaTexture, mistTexture, softTexture } from "./textures";
-import { Tower, TowerExtras } from "./Towers";
+import { lavaTexture, mistTexture, softTexture } from "./textures";
+import { Tower, TowerExtras, TowerWarmup } from "./Towers";
 import { BASE, TOWER_TOP } from "./tower-spec";
 
 /**
@@ -44,7 +47,7 @@ export interface TowerView {
   level: number;
 }
 
-interface SceneProps {
+export interface SceneProps {
   ctrl: Controller;
   towers: TowerView[];
   selectedPad: number | null;
@@ -61,17 +64,23 @@ interface SceneProps {
   onTarget: (x: number, z: number) => void;
 }
 
+/** Màu chân trời: đất xa nhạt dần vào màu này, khớp với chân núi trong tranh nền */
+const HORIZON: Record<string, string> = { valley: "#bcd9c8", mist: "#cfdcec", lava: "#84495a" };
+
 /** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
-export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controller; tier: Tier; az?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
+export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ }: { ctrl: Controller; tier: Tier; az?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
   const map = ctrl.game.map;
   const th = map.theme;
   const lava = !!th.river;
   /** có bóng đổ thật + đủ hạt / hoa cỏ */
   const high = tier !== "low";
+  useEffect(loadPaint, []);
+  const horizon = HORIZON[map.id] ?? HORIZON.valley;
   return (
     <>
+      <color attach="background" args={[horizon]} />
       {high && <ShadowClock live={tier === "high"} />}
-      {th.mist > 0 && <fog attach="fog" args={[th.skyBottom, fog[0], fog[1] + 22 / (th.mist * 0.75)]} />}
+      <fog attach="fog" args={[horizon, fog[0], fog[1]]} />
       {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
       <hemisphereLight args={[lava ? "#ffd0c0" : th.mist ? "#dfe6ff" : "#dcefff", lava ? "#7a3a4a" : "#7d8a5a", lava ? 1.45 : 1.5]} />
       <ambientLight color={lava ? "#b06a8a" : "#9a9ee0"} intensity={0.3} />
@@ -91,19 +100,20 @@ export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controll
       />
       {/* đèn hắt lạnh phía đối diện: mặt khuất nắng ngả lam thay vì tối xỉn */}
       <directionalLight position={[9, 6, -8]} intensity={lava ? 0.25 : 0.45} color={lava ? "#ff9a6a" : "#9cc4ff"} />
-      <IslandBoard map={map} high={high} />
-      <FarIslets map={map} />
+      <Suspense fallback={null}>
+        <Land map={map} high={high} az={az} />
+      </Suspense>
       <Grass map={map} high={high} />
       <Motes map={map} high={high} />
       <Birds map={map} />
-      {th.river && <River ctrl={ctrl} map={map} high={high} />}
-      <Clouds map={map} high={high} veil={!hide} />
+      {th.river && <River ctrl={ctrl} map={map} high={tier === "high"} az={az} />}
+      {th.mist > 0 && !hide && <MistVeil map={map} high={high} />}
       <Portal ctrl={ctrl} az={az} />
       {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
-        <Scenery map={map} high={high} hide={hide} az={az} />
+        <Scenery map={map} high={high} rich={tier === "high"} hide={hide} az={az} />
       </Suspense>
-      <CoreGem ctrl={ctrl} high={high} />
+      <CoreGem ctrl={ctrl} high={tier === "high"} />
     </>
   );
 }
@@ -139,10 +149,10 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
     <>
       {towers.map((t) => (
         <Suspense key={t.id} fallback={null}>
-          <Tower ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} />
+          <Tower ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} rich={tier === "high"} />
         </Suspense>
       ))}
-      <TowerExtras ctrl={ctrl} high={high} />
+      <TowerExtras ctrl={ctrl} high={tier === "high"} />
       {emptyPads && <Pads ctrl={ctrl} towers={towers} selected={selectedPad} onSelect={onSelectPad} />}
       <Actors ctrl={ctrl} high={tier === "high"} towers={towers} />
       <Fx ctrl={ctrl} high={high} />
@@ -158,6 +168,7 @@ export function Scene(p: SceneProps) {
       <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
       <World ctrl={p.ctrl} tier={p.tier} az={az} />
       <Fight ctrl={p.ctrl} tier={p.tier} towers={p.towers} selectedPad={p.selectedPad} onSelectPad={p.onSelectPad} />
+      <TowerWarmup />
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
       {p.targeting && <TargetPlane map={p.ctrl.game.map} onTarget={p.onTarget} />}
       {p.tier === "high" && (
@@ -180,6 +191,13 @@ function Loop({ ctrl, onEvents, onFrame }: { ctrl: Controller; onEvents: (ev: Ga
   useLayoutEffect(() => {
     return ctrl.watchRender(() => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }));
   }, [ctrl, gl]);
+  // đổi độ nét làm canvas trống một nhịp: vẽ lại ngay cho khỏi chớp
+  const dpr = useThree((s) => s.viewport.dpr);
+  const get = useThree((s) => s.get);
+  useLayoutEffect(() => {
+    const s = get();
+    s.gl.render(s.scene, s.camera);
+  }, [dpr, get]);
   useFrame((_, delta) => {
     const ev = ctrl.tick(delta);
     if (ev.length) onEvents(ev);
@@ -208,148 +226,103 @@ const ZOOM_MAX = 2.4;
 /** Kéo quá bấy nhiêu điểm ảnh thì là kéo camera, không phải bấm */
 const DRAG_PX = 7;
 
-interface View {
-  /** Toạ độ trên mặt phẳng camera (đơn vị thế giới) của điểm nằm giữa vùng trống giữa hai thanh giao diện */
-  u: number;
-  v: number;
-  zoom: number;
-}
-
 /**
- * Camera trực giao nhìn chéo. Dọc màn hình thì xoay để đường đi chạy từ trên xuống.
- * Mặc định khung vừa VÙNG CHƠI (đường + bệ), gần hơn cả đảo; kéo một ngón / chuột để dời, chụm hai ngón / lăn chuột để
- * phóng to thu nhỏ (từ thấy cả đảo tới ZOOM_MAX lần), chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch
- * điểm bấm.
+ * Máy quay phối cảnh nhìn chéo (camera.ts). Dọc màn hình thì xoay để đường đi chạy từ trên xuống.
+ * Mặc định khung vừa VÙNG CHƠI (đường + bệ); kéo một ngón / chuột để dời, chụm hai ngón / lăn chuột để phóng to thu nhỏ,
+ * chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch điểm bấm.
  */
 function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop: number; insetBottom: number }) {
-  const cam = useRef<THREE.OrthographicCamera>(null);
+  const cam = useRef<THREE.PerspectiveCamera>(null);
   const size = useThree((s) => s.size);
   const dom = useThree((s) => s.gl.domElement);
-  const view = useRef<View>({ u: 0, v: 0, zoom: 1 });
-  const goal = useRef<View>({ u: 0, v: 0, zoom: 1 });
-  const steady = useRef(new THREE.Matrix4());
+  const view = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1 });
+  const goal = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1 });
+  /** Khung đang hiện (chưa rung), để đổi toạ độ thế giới ra điểm ảnh */
+  const shown = useRef<View>(view.current);
   /** Đoạn máy quay bay: w = 1 ở khung đặc biệt, 0 ở khung người chơi đang đặt */
   const fly = useRef<{ w: number; kind: Cine["kind"]; x: number; z: number }>({ w: ctrl.cine?.kind === "intro" ? 1 : 0, kind: "intro", x: 0, z: 0 });
 
-  // hướng nhìn, khung đảo / vùng chơi trên mặt phẳng camera, giới hạn phóng
   const frame = useMemo(() => {
     const map = ctrl.game.map;
-    const { width: W, depth: D } = map;
-    const portrait = size.height > size.width * 1.05;
-    const az = viewAzimuth(size.width, size.height);
-    // góc nhìn hơi thấp hơn kiểu bàn cờ để thấy vách đảo (cảm giác sa bàn nổi)
-    const el = portrait ? 0.98 : 0.84;
-    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-    const m = new THREE.Matrix4().lookAt(dir, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
-    const right = new THREE.Vector3().setFromMatrixColumn(m, 0);
-    const up = new THREE.Vector3().setFromMatrixColumn(m, 1);
-    const box = (pts: [number, number][], ys: number[], pad: number) => {
-      const b = { minU: Infinity, maxU: -Infinity, minV: Infinity, maxV: -Infinity };
-      for (const [x, z] of pts)
-        for (const y of ys)
-          for (const [ox, oz] of [[-pad, -pad], [pad, -pad], [-pad, pad], [pad, pad]]) {
-            const q = new THREE.Vector3(x + ox, y, z + oz);
-            const u = q.dot(right);
-            const v = q.dot(up);
-            b.minU = Math.min(b.minU, u);
-            b.maxU = Math.max(b.maxU, u);
-            b.minV = Math.min(b.minV, v);
-            b.maxV = Math.max(b.maxV, v);
-          }
-      return b;
-    };
-    const island = box([[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]], [-2.2, 1.5], 0);
-    const play = box([...map.paths.flat(), ...map.pads].map((p) => [p.x, p.z] as [number, number]), [0, 2.4], 1.1);
-    const availH = Math.max(120, size.height - insetTop - insetBottom);
-    const fit = (b: typeof island) => Math.min(size.width / (b.maxU - b.minU), availH / (b.maxV - b.minV)) * 0.97;
-    const zMin = fit(island);
-    const zPlay = Math.max(zMin, fit(play));
-    return {
-      dir,
-      right,
-      up,
-      island,
-      availH,
-      zMin,
-      zMax: zPlay * ZOOM_MAX,
-      home: { u: (play.minU + play.maxU) / 2, v: (play.minV + play.maxV) / 2, zoom: zPlay } as View,
-    };
+    const tall = isPortrait(size.width, size.height);
+    const p = pose(tall);
+    const lens: Lens = { width: size.width, height: size.height, insetTop, insetBottom: insetBottom + (tall ? 76 : 0), insetRight: tall ? 0 : 64, az: viewAzimuth(size.width, size.height), fov: p.fov };
+    const pts = [...map.paths.flatMap((road) => road.filter((_, i) => i % 4 === 0)), ...map.pads].flatMap((q) => [-1, 1].flatMap((i) => [{ x: q.x + i, y: 0, z: q.z + i }, { x: q.x + i, y: 1.6, z: q.z - i }]));
+    // bệ Pha Lê to hơn bệ tháp, viên đá cao
+    for (const i of [-1.6, 1.6]) pts.push({ x: map.core.x + i, y: 0, z: map.core.z + i }, { x: map.core.x + i, y: 0, z: map.core.z - i });
+    pts.push({ x: map.core.x, y: 3, z: map.core.z });
+    const home = fitView(lens, p.el, pts);
+    return { lens, home, zMin: home.zoom * 0.8, zMax: home.zoom * ZOOM_MAX, halfW: map.width / 2, halfD: map.depth / 2 };
   }, [ctrl, size, insetTop, insetBottom]);
 
-  /** Giữ khung nhìn trong phạm vi đảo (khi khung rộng hơn đảo thì cho trượt trong phần dư) */
+  /** Giữ khung nhìn quanh vùng chơi: càng phóng to càng dời được xa */
   const clamp = (w: View) => {
     const f = frame;
     w.zoom = Math.min(f.zMax, Math.max(f.zMin, w.zoom));
-    const hw = size.width / 2 / w.zoom;
-    const hh = f.availH / 2 / w.zoom;
-    const lim = (c: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(Math.min(lo, hi), c));
-    w.u = lim(w.u, f.island.minU + hw, f.island.maxU - hw);
-    w.v = lim(w.v, f.island.minV + hh, f.island.maxV - hh);
+    const k = Math.max(0, 1 - f.home.zoom / w.zoom) + 0.06;
+    const lim = (c: number, mid: number, r: number) => Math.min(mid + r, Math.max(mid - r, c));
+    w.x = lim(w.x, f.home.x, f.halfW * k);
+    w.z = lim(w.z, f.home.z, f.halfD * k);
     return w;
   };
 
-  /** Đặt camera theo khung nhìn (chưa rung) */
-  const place = (c: THREE.OrthographicCamera, w: View) => {
-    const f = frame;
-    const shift = (insetBottom - insetTop) / 2 / w.zoom;
-    c.position.copy(f.dir).multiplyScalar(60).addScaledVector(f.right, w.u).addScaledVector(f.up, w.v + shift);
-    if (c.zoom !== w.zoom) {
-      c.zoom = w.zoom;
-      c.updateProjectionMatrix();
-    }
-    c.updateMatrixWorld();
-    steady.current.copy(c.matrixWorld).invert();
+  const place = (c: THREE.PerspectiveCamera, w: View) => {
+    placeCamera(c, frame.lens, w);
+    shown.current = w;
   };
 
   useLayoutEffect(() => {
     const c = cam.current;
     if (!c) return;
-    c.up.set(0, 1, 0);
-    c.position.copy(frame.dir);
-    c.lookAt(0, 0, 0);
     view.current = clamp({ ...frame.home });
     goal.current = { ...view.current };
     place(c, view.current);
+    let at = -1;
+    let r: DOMRect | null = null;
     ctrl.setProjector((x, y, z) => {
-      // toạ độ điểm ảnh trên trang (cộng vị trí canvas), theo ma trận lúc chưa rung
-      const v = new THREE.Vector3(x, y, z).applyMatrix4(steady.current).applyMatrix4(c.projectionMatrix);
-      const r = dom.getBoundingClientRect();
-      return {
-        x: r.left + ((v.x + 1) / 2) * size.width,
-        y: r.top + ((1 - v.y) / 2) * size.height,
-      };
+      const p = toScreen(frame.lens, shown.current, x, y, z);
+      // chữ vàng bay hỏi vị trí rất nhiều lần mỗi khung hình: đo khung canvas một lần là đủ
+      if (ctrl.clock !== at || !r) {
+        at = ctrl.clock;
+        r = dom.getBoundingClientRect();
+      }
+      return { x: r.left + p.x, y: r.top + p.y };
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp / place chỉ đọc frame + size đã có trong deps
-  }, [frame, ctrl, dom, size]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp / place chỉ đọc frame đã có trong deps
+  }, [frame, ctrl, dom]);
 
   // kéo / chụm / lăn chuột
   useLayoutEffect(() => {
+    const L = frame.lens;
     const pts = new Map<number, { x: number; y: number }>();
-    let start: { x: number; y: number; u: number; v: number } | null = null;
-    let pinch: { d: number; zoom: number; au: number; av: number } | null = null;
+    /** Điểm mặt đất dưới ngón tay lúc bắt đầu kéo */
+    let start: { x: number; y: number; gx: number; gz: number } | null = null;
+    let pinch: { d: number; zoom: number; gx: number; gz: number } | null = null;
     const local = (e: { clientX: number; clientY: number }) => {
       const r = dom.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     };
-    // điểm ảnh (sx, sy) trong canvas → toạ độ trên mặt phẳng camera theo khung nhìn w
-    const toPlane = (w: View, sx: number, sy: number) => ({
-      u: w.u + (sx - size.width / 2) / w.zoom,
-      v: w.v - (sy - (insetTop + frame.availH / 2)) / w.zoom,
-    });
     const set = (w: View, snap: boolean) => {
       clamp(w);
       goal.current = w;
       if (snap) view.current = { ...w };
     };
+    /** Khung nhìn phóng `zoom` mà điểm mặt đất (gx, gz) vẫn nằm dưới điểm ảnh (sx, sy) */
+    const pin = (from: View, zoom: number, gx: number, gz: number, sx: number, sy: number): View => {
+      const w = { ...from, zoom: Math.min(frame.zMax, Math.max(frame.zMin, zoom)) };
+      const g = toGround(L, w, sx, sy);
+      return { ...w, x: w.x + gx - g.x, z: w.z + gz - g.z };
+    };
     const beginPan = () => {
       const [p] = [...pts.values()];
-      start = p ? { x: p.x, y: p.y, u: view.current.u, v: view.current.v } : null;
+      if (!p) return void (start = null);
+      const g = toGround(L, view.current, p.x, p.y);
+      start = { x: p.x, y: p.y, gx: g.x, gz: g.z };
     };
     const beginPinch = () => {
       const [a, b] = [...pts.values()];
-      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const anchor = toPlane(view.current, m.x, m.y);
-      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), zoom: view.current.zoom, au: anchor.u, av: anchor.v };
+      const g = toGround(L, view.current, (a.x + b.x) / 2, (a.y + b.y) / 2);
+      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), zoom: view.current.zoom, gx: g.x, gz: g.z };
       ctrl.gestureMoved = true;
     };
     // chạm / bấm đúp tại chỗ → về khung mặc định
@@ -382,21 +355,14 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       if (pts.size >= 2 && pinch) {
         const [a, b] = [...pts.values()];
         const zoom = pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
-        const mx = (a.x + b.x) / 2;
-        const my = (a.y + b.y) / 2;
-        const w: View = { u: 0, v: 0, zoom: Math.min(frame.zMax, Math.max(frame.zMin, zoom)) };
-        w.u = pinch.au - (mx - size.width / 2) / w.zoom;
-        w.v = pinch.av + (my - (insetTop + frame.availH / 2)) / w.zoom;
-        set(w, true);
+        set(pin(view.current, zoom, pinch.gx, pinch.gz, (a.x + b.x) / 2, (a.y + b.y) / 2), true);
         return;
       }
       if (!start) return;
       const p = pts.get(e.pointerId)!;
-      const dx = p.x - start.x;
-      const dy = p.y - start.y;
-      if (!ctrl.gestureMoved && Math.hypot(dx, dy) < DRAG_PX) return;
+      if (!ctrl.gestureMoved && Math.hypot(p.x - start.x, p.y - start.y) < DRAG_PX) return;
       ctrl.gestureMoved = true;
-      set({ u: start.u - dx / view.current.zoom, v: start.v + dy / view.current.zoom, zoom: view.current.zoom }, true);
+      set(pin(view.current, view.current.zoom, start.gx, start.gz, p.x, p.y), true);
     };
     const up = (e: PointerEvent) => {
       if (!pts.delete(e.pointerId)) return;
@@ -408,10 +374,9 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
       const p = local(e);
-      const g = goal.current;
-      const anchor = toPlane(g, p.x, p.y);
-      const zoom = Math.min(frame.zMax, Math.max(frame.zMin, g.zoom * Math.exp(-e.deltaY * 0.0015)));
-      set({ zoom, u: anchor.u - (p.x - size.width / 2) / zoom, v: anchor.v + (p.y - (insetTop + frame.availH / 2)) / zoom }, false);
+      const from = goal.current;
+      const g = toGround(L, from, p.x, p.y);
+      set(pin(from, from.zoom * Math.exp(-e.deltaY * 0.0015), g.x, g.z, p.x, p.y), false);
     };
     ctrl.resetView = () => set({ ...frame.home }, false);
     dom.addEventListener("pointerdown", down);
@@ -427,20 +392,20 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       dom.removeEventListener("wheel", wheel);
       ctrl.resetView = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp đọc frame + size đã có trong deps
-  }, [dom, ctrl, frame, size, insetTop]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp chỉ đọc frame đã có trong deps
+  }, [dom, ctrl, frame]);
 
-  useFrame((_, dt) => {
+  useFrame((s, dt) => {
     const c = cam.current;
     if (!c) return;
     // lăn chuột: trượt mềm tới đích
     const w = view.current;
     const g = goal.current;
     const k = 1 - Math.exp(-dt * 14);
-    if (Math.abs(g.zoom - w.zoom) > 1e-4 * g.zoom || Math.abs(g.u - w.u) > 1e-4 || Math.abs(g.v - w.v) > 1e-4) {
+    if (Math.abs(g.zoom - w.zoom) > 1e-4 * g.zoom || Math.abs(g.x - w.x) > 1e-4 || Math.abs(g.z - w.z) > 1e-4) {
       w.zoom += (g.zoom - w.zoom) * k;
-      w.u += (g.u - w.u) * k;
-      w.v += (g.v - w.v) * k;
+      w.x += (g.x - w.x) * k;
+      w.z += (g.z - w.z) * k;
     }
     const cine = ctrl.cine;
     const f = fly.current;
@@ -452,15 +417,28 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     if (ctrl.flying) {
       const e = f.w * f.w * (3 - 2 * f.w);
       const home = frame.home;
-      const at = (x: number, y: number, z: number, m: number): View => {
-        const q = new THREE.Vector3(x, y, z);
-        return { u: q.dot(frame.right), v: q.dot(frame.up), zoom: home.zoom * m };
-      };
+      const { az } = frame.lens;
+      const wide = size.width > size.height;
       // thắng: bảng kết quả nằm giữa màn hình nên lâu đài né sang phải (máy ngang) hoặc lên trên (máy dọc)
-      const beside = (p: View): View => (size.width > size.height ? { ...p, u: p.u - (size.width * 0.31) / p.zoom } : { ...p, v: p.v - (size.height * 0.35) / p.zoom });
-      const t: View = f.kind === "intro" ? { u: home.u, v: home.v - 7, zoom: frame.zMin * 0.5 } : f.kind === "boss" ? at(f.x, 1.6, f.z, 2.1) : beside(at(f.x, 2.6, f.z, 1.35));
-      place(c, { u: w.u + (t.u - w.u) * e, v: w.v + (t.v - w.v) * e, zoom: Math.exp(Math.log(w.zoom) * (1 - e) + Math.log(t.zoom) * e) });
+      const aside = (p: View): View => {
+        const d = (wide ? size.width * 0.31 : 0) / p.zoom;
+        return { ...p, x: p.x - Math.cos(az) * d, z: p.z + Math.sin(az) * d, y: p.y - (wide ? 0 : (size.height * 0.33) / p.zoom) };
+      };
+      const t: View =
+        f.kind === "intro"
+          ? { ...home, zoom: home.zoom * 0.62, el: home.el - 0.3 }
+          : f.kind === "boss"
+            ? { x: f.x, y: 1.2, z: f.z, zoom: home.zoom * 2.1, el: home.el - 0.22 }
+            : aside({ x: f.x, y: 1.6, z: f.z, zoom: home.zoom * 1.35, el: home.el - 0.16 });
+      const mix = (a: number, b: number) => a + (b - a) * e;
+      place(c, { x: mix(w.x, t.x), y: mix(w.y, t.y), z: mix(w.z, t.z), el: mix(w.el, t.el), zoom: Math.exp(mix(Math.log(w.zoom), Math.log(t.zoom))) });
     } else place(c, w);
+    // sương xa tính từ điểm ngắm: vùng chơi luôn trong, chỉ phần đất phía xa nhạt dần vào chân trời
+    if (s.scene.fog instanceof THREE.Fog) {
+      const d = distanceOf(frame.lens, shown.current.zoom);
+      s.scene.fog.near = d + 8;
+      s.scene.fog.far = d + 55;
+    }
     const a = shakeAmount(ctrl);
     if (a > 0.001) {
       const t = ctrl.clock;
@@ -469,133 +447,65 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       c.position.z += Math.cos(t * 89) * a;
     }
   });
-  return <OrthographicCamera ref={cam} makeDefault near={0.1} far={200} />;
+  return <PerspectiveCamera ref={cam} makeDefault manual />;
 }
 
 // ───────────── Bản đồ tĩnh ─────────────
 
-/** Sông dung nham chảy (texture dịch dần), thác dung nham hai đầu; cầu nằm trong khối cảnh tĩnh */
-function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boolean }) {
+/** Sông dung nham chảy từ chân trời ra phía trước màn hình (texture dịch dần); cầu nằm trong khối cảnh tĩnh */
+function River({ ctrl, map, high, az }: { ctrl: Controller; map: MapDef; high: boolean; az: number }) {
   const rv = map.theme.river!;
-  // sông chạy tới tận mép đảo (đảo rộng hơn vùng chơi — island-shape.ts)
-  const D = islandShape(map).hd * 2;
+  // màn ngang: dừng ở bìa đất phía xa; màn dọc: chảy ngang qua cả khung hình
+  const z0 = az > 1 ? -30 : -(rimOf(az) + 0.5);
+  const len = 18 - z0;
   const tex = useMemo(() => {
     const t = lavaTexture().clone();
-    t.repeat.set(1, D / 4);
+    t.repeat.set(1, len / 4);
     return t;
-  }, [D]);
-  const fall = useMemo(() => {
-    const t = lavaTexture().clone();
-    t.repeat.set(1, 1);
-    return t;
-  }, []);
+  }, [len]);
   const glow = useRef<THREE.MeshBasicMaterial>(null);
   const flow = useRef<THREE.MeshBasicMaterial>(null);
-  const falls = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
   useFrame((_, d) => {
-    // dịch texture qua vật liệu (dung nham chảy dọc sông, đổ xuống vách)
     if (flow.current?.map) flow.current.map.offset.y -= d * 0.06;
-    const f = falls.current[0]?.map;
-    if (f) f.offset.y += d * 0.4;
     if (glow.current) glow.current.opacity = 0.35 + Math.sin(ctrl.clock * 2.4) * 0.12;
   });
-  const soft = softTexture();
   return (
-    <group>
-      <mesh position={[rv.x, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width, D]} />
+    <group position={[rv.x, 0, z0 + len / 2]}>
+      <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[rv.width, len]} />
         <meshBasicMaterial ref={flow} map={tex} toneMapped={false} />
       </mesh>
-      <mesh position={[rv.x, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width * 2.6, D]} />
-        <meshBasicMaterial ref={glow} map={soft} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[rv.width * 2.6, len]} />
+        <meshBasicMaterial ref={glow} map={softTexture()} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[rv.x, -1.75, s * (D / 2 + 0.14)]} rotation={[0, s > 0 ? 0 : Math.PI, 0]}>
-          <planeGeometry args={[rv.width, 3.4]} />
-          <meshBasicMaterial
-            ref={(m) => {
-              falls.current[s > 0 ? 0 : 1] = m;
-            }}
-            map={fall}
-            toneMapped={false}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
-      {high && <pointLight position={[rv.x, 1.2, 0]} color={rv.glow} intensity={10} distance={9} />}
+      {high && <pointLight position={[0, 1.2, -(z0 + len / 2)]} color={rv.glow} intensity={10} distance={9} />}
     </group>
   );
 }
 
-/** Mây trôi dưới đảo; bản đồ sương có thêm lớp sương trôi trên mặt */
-function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean }) {
-  const tex = cloudTexture(map.theme.river ? "#d9778a" : map.theme.mist ? "#a9b4e6" : "#9fd4f5");
-  const fogTex = mistTexture();
-  const below = useRef<THREE.InstancedMesh>(null);
-  const above = useRef<THREE.InstancedMesh>(null);
+/** Dải sương trôi trên mặt đất (Đèo Sương Mù) */
+function MistVeil({ map, high }: { map: MapDef; high: boolean }) {
+  const ref = useRef<THREE.InstancedMesh>(null);
   const items = useMemo(() => {
     const r = createRng(777);
-    const list: {
-      x: number;
-      y: number;
-      z: number;
-      w: number;
-      speed: number;
-      over: boolean;
-    }[] = [];
-    for (let i = 0; i < (high ? 8 : 4); i++) {
-      const side = i % 2 ? 1 : -1;
-      list.push({
-        x: (r.next() - 0.5) * map.width * 1.4,
-        y: -3.5 - r.next() * 3,
-        z: side * (map.depth / 2 + 1 + r.next() * 3),
-        w: 6 + r.next() * 5,
-        speed: 0.15 + r.next() * 0.2,
-        over: false,
-      });
-    }
-    const mist = map.theme.mist;
-    if (mist > 0 && veil) {
-      for (let i = 0; i < (high ? 10 : 5); i++) {
-        list.push({
-          x: (r.next() - 0.5) * map.width,
-          y: 1.6 + r.next() * 1.2,
-          z: (r.next() - 0.5) * map.depth,
-          w: 5 + r.next() * 4,
-          speed: 0.25 + r.next() * 0.3,
-          over: true,
-        });
-      }
-    }
-    return list;
-  }, [map, high, veil]);
+    return Array.from({ length: high ? 12 : 6 }, () => ({ x: (r.next() - 0.5) * map.width * 1.4, y: 0.9 + r.next() * 1.2, z: -map.depth / 2 - 4 + r.next() * map.depth, w: 6 + r.next() * 6, speed: 0.25 + r.next() * 0.3 }));
+  }, [map, high]);
   useFrame((st) => {
-    const t = st.clock.elapsedTime;
+    const m = ref.current;
+    if (!m) return;
     const span = map.width * 1.6;
-    const n = { below: 0, above: 0 };
-    for (const it of items) {
-      let x = it.x + t * it.speed;
-      x = ((((x + span / 2) % span) + span) % span) - span / 2;
-      const m = it.over ? above.current : below.current;
-      m?.setMatrixAt(it.over ? n.above++ : n.below++, _m.compose(_p.set(x, it.y, it.z), st.camera.quaternion, _s.set(it.w, it.w * 0.5, 1)));
-    }
-    for (const m of [below.current, above.current]) if (m) m.instanceMatrix.needsUpdate = true;
+    items.forEach((it, i) => {
+      const x = ((((it.x + st.clock.elapsedTime * it.speed + span / 2) % span) + span) % span) - span / 2;
+      m.setMatrixAt(i, _m.compose(_p.set(x, it.y, it.z), st.camera.quaternion, _s.set(it.w, it.w * 0.4, 1)));
+    });
+    m.instanceMatrix.needsUpdate = true;
   });
-  const over = items.filter((i) => i.over).length;
   return (
-    <group>
-      <instancedMesh ref={below} args={[undefined, undefined, items.length - over]} frustumCulled={false} renderOrder={-1} raycast={() => null}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={tex} transparent opacity={0.96} depthWrite={false} fog={false} />
-      </instancedMesh>
-      {over > 0 && (
-        <instancedMesh ref={above} args={[undefined, undefined, over]} frustumCulled={false} renderOrder={5} raycast={() => null}>
-          <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={fogTex} transparent opacity={0.32 * map.theme.mist + 0.1} depthWrite={false} fog={false} />
-        </instancedMesh>
-      )}
-    </group>
+    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false} renderOrder={5} raycast={() => null}>
+      <planeGeometry args={[1, 1]} />
+      <meshBasicMaterial map={mistTexture()} transparent opacity={0.32 * map.theme.mist + 0.08} depthWrite={false} fog={false} />
+    </instancedMesh>
   );
 }
 

@@ -17,18 +17,25 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     const g = cv.getContext("2d");
     if (!g) return;
     let raf = 0;
+    const dpr = Math.min(window.devicePixelRatio || 1, high ? 1.5 : 1);
+    let r = cv.getBoundingClientRect();
+    const fit = () => {
+      r = cv.getBoundingClientRect();
+      cv.width = Math.round(r.width * dpr);
+      cv.height = Math.round(r.height * dpr);
+    };
+    const watch = new ResizeObserver(fit);
+    watch.observe(cv);
+    /** Khung trước có chữ: mới cần xoá */
+    let dirty = false;
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const r = cv.getBoundingClientRect();
-      const w = Math.round(r.width * dpr);
-      const h = Math.round(r.height * dpr);
-      if (cv.width !== w || cv.height !== h) {
-        cv.width = w;
-        cv.height = h;
+      if (dirty) {
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, r.width, r.height);
+        dirty = false;
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.clearRect(0, 0, r.width, r.height);
       g.textAlign = "center";
       g.lineJoin = "round";
       let drawn = 0;
@@ -73,11 +80,15 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         g.fillStyle = color;
         g.fillText(text, px, py);
         drawn++;
+        dirty = true;
       }
       g.globalAlpha = 1;
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      watch.disconnect();
+    };
   }, [ctrl, high]);
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }

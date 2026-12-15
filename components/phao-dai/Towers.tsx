@@ -4,7 +4,7 @@
  * Actors.tsx; ở đây là thân tháp, nòng pháo / nỏ quay về mục tiêu, quả cầu phép, vạch cấp và vòng sáng cấp 3.
  */
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
@@ -22,18 +22,38 @@ const OUTLINE = 0.03;
 const GEM: Record<TowerKind, string> = { cannon: "#ffb03a", tesla: "#c77dff", frost: "#6fe6ff", archer: "#ffd257", alchemy: "#8dff4a", barracks: "#59b4ff" };
 const RECOIL = 0.35;
 
-function Part({ name, high }: { name: string; high: boolean }) {
+function Part({ name, high, rich }: { name: string; high: boolean; rich: boolean }) {
   const geo = useProp(name);
   useLayoutEffect(() => markShadows(), [geo]);
   return (
-    <mesh geometry={geo} material={glowMaterial(high)} castShadow={high} receiveShadow={high} raycast={() => null}>
+    <mesh geometry={geo} material={glowMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null}>
       <mesh geometry={smoothNormals(geo)} material={outlineMaterial(OUTLINE)} raycast={() => null} />
     </mesh>
   );
 }
 
+/** Chuẩn bị sẵn lưới của mọi tháp, mỗi nhịp rảnh một mô hình: lúc bấm xây khỏi khựng */
+export function TowerWarmup() {
+  const files = useMemo(() => towerFiles(), []);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    if (i >= files.length) return;
+    const id = setTimeout(() => setI(i + 1), i ? 60 : 400);
+    return () => clearTimeout(id);
+  }, [i, files]);
+  return i > 0 && i <= files.length ? (
+    <Suspense fallback={null}>
+      <WarmOne key={i} name={files[i - 1]} />
+    </Suspense>
+  ) : null;
+}
+function WarmOne({ name }: { name: string }) {
+  smoothNormals(useProp(name));
+  return null;
+}
+
 /** Thân tháp trên bệ; bấm chọn do Pad lo */
-export function Tower({ ctrl, id, pad, kind, level, high }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean }) {
+export function Tower({ ctrl, id, pad, kind, level, high, rich }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean; rich: boolean }) {
   const p = ctrl.game.map.pads[pad];
   const root = useRef<THREE.Group>(null);
   const pop = useRef({ level: -1, at: 0 });
@@ -47,14 +67,14 @@ export function Tower({ ctrl, id, pad, kind, level, high }: { ctrl: Controller; 
   });
   return (
     <group ref={root} position={[p.x, BASE, p.z]} rotation={[0, yaw, 0]}>
-      <Part name={towerFile(kind, level)} high={high} />
-      {head && <Head ctrl={ctrl} id={id} kind={kind} name={head} y={TOWER_TOP[kind][level]} high={high} />}
+      <Part name={towerFile(kind, level)} high={high} rich={rich} />
+      {head && <Head ctrl={ctrl} id={id} kind={kind} name={head} y={TOWER_TOP[kind][level]} high={high} rich={rich} />}
     </group>
   );
 }
 
 /** Nòng pháo / nỏ: quay về mục tiêu, giật lùi khi bắn */
-function Head({ ctrl, id, kind, name, y, high }: { ctrl: Controller; id: number; kind: TowerKind; name: string; y: number; high: boolean }) {
+function Head({ ctrl, id, kind, name, y, high, rich }: { ctrl: Controller; id: number; kind: TowerKind; name: string; y: number; high: boolean; rich: boolean }) {
   const turn = useRef<THREE.Group>(null);
   const barrel = useRef<THREE.Group>(null);
   const kick = kind === "cannon" ? 0.22 : 0.1;
@@ -78,7 +98,7 @@ function Head({ ctrl, id, kind, name, y, high }: { ctrl: Controller; id: number;
   return (
     <group ref={turn} position={[0, y, 0]}>
       <group ref={barrel} position={[0, 0.03, 0.24]}>
-        <Part name={name} high={high} />
+        <Part name={name} high={high} rich={rich} />
       </group>
     </group>
   );

@@ -4,7 +4,9 @@
  */
 import { distanceToRoad, pathTable, pointAt, type MapDef, type Vec2 } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
+import { pose } from "./camera";
 import { insideIsland } from "./island-shape";
+import { blocksView, toView } from "./terrain";
 
 export type DecorKind =
   | "puff" | "puffPink" | "puffGold" | "pine" | "bush" | "mill" | "hay" | "barrel" | "crate"
@@ -106,15 +108,15 @@ export function pondDistance(map: Pick<MapDef, "id" | "depth">, x: number, z: nu
 
 /** Góc máy quay quanh trục đứng: màn ngang nhìn từ phía +z, màn dọc xoay bản đồ để đường chạy dọc màn hình */
 export const viewAzimuth = (width: number, height: number) => (height > width * 1.05 ? Math.PI / 2 + 0.22 : LANDSCAPE_AZ);
-export const LANDSCAPE_AZ = 0.32;
+export const LANDSCAPE_AZ = 0.2;
 
-/** Hướng cổng quái: theo đường đi nhưng xoay về phía máy quay tối đa 1 rad (nhìn ngang cạnh thì cổng chỉ là một tấm mỏng) */
+/** Hướng cổng quái: theo đường đi nhưng xoay về phía máy quay tối đa 1,1 rad (nhìn ngang cạnh thì cổng chỉ là một tấm mỏng) */
 export function gateYaw(path: Vec2[], az: number) {
   const a = path[0];
   const b = path[2];
   const dir = Math.atan2(b.x - a.x, b.z - a.z);
   const turn = Math.atan2(Math.sin(az - dir), Math.cos(az - dir));
-  return dir + Math.max(-1, Math.min(1, turn));
+  return dir + Math.max(-1.1, Math.min(1.1, turn));
 }
 
 /** Nửa cạnh lâu đài */
@@ -192,6 +194,25 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
   }
   cache.set(map.id, out);
   return out;
+}
+
+/** Chiều cao (khi s = 1) của vật đủ cao để che đường */
+const TALL: Partial<Record<DecorKind, number>> = { puff: 1.5, puffPink: 1.5, puffGold: 1.5, pine: 1.7, oak: 2.6, mill: 2.8, cottage: 1.6, farm: 0.9, well: 1.2, statue: 2.2, ruin: 1.6, shroom: 1.5, gnarl: 1.8, lantern: 1.3, volcano: 3, basalt: 1.2, ember: 1.5, bones: 1.2, vent: 0.8, boulder: 0.8, shard: 0.9 };
+
+const seen = new Map<string, Map<DecorKind, Placed[]>>();
+/** Trang trí nhìn từ góc máy `az`: bỏ vật che đường / bệ và vật cao đứng sát máy quay */
+export function shownDecor(map: MapDef, az: number): Map<DecorKind, Placed[]> {
+  const key = `${map.id}:${az.toFixed(3)}`;
+  let hit = seen.get(key);
+  if (!hit) {
+    const { el } = pose(az > 1);
+    hit = new Map([...decorPlacements(map)].map(([k, list]) => [k, list.filter((p) => {
+      const h = (TALL[k] ?? 0) * p.s;
+      return h < 0.7 || (!blocksView(map, az, el, p.x, p.z, h) && !(h > 1 && toView(az, p.x, p.z).far < -6.2));
+    })]));
+    seen.set(key, hit);
+  }
+  return hit;
 }
 
 /** Bán kính bóng trên mặt đất (bóng vẽ sẵn) khi s = 1; 0 = không có bóng */
