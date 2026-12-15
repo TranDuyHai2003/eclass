@@ -1,131 +1,89 @@
 "use client";
 /**
- * Trùm (PLAN-do-hoa-moi GĐ 3c): bộ xương chiến binh KayKit có khung xương thật, tự gắn thêm sừng, vương miện, rìu lớn, mắt rực lửa.
+ * Trùm Golem Dung Nham (PLAN-do-hoa-moi mục 7): mô hình riêng của dự án dựng bằng Blender, gắn vào khung xương + động tác KayKit.
  * Mỗi trận chỉ có một trùm nên vẽ riêng được, không cần nướng khung hình như quái thường. Bóng, thanh máu vẫn do Enemies vẽ.
  */
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { charUrl, ENEMY_CHAR } from "./chars";
+import { CHAR_BASE, charUrl, ENEMY_CHAR } from "./chars";
 import type { Controller } from "./controller";
 import { addOutline } from "./outline";
 
-/** Sừng cong: các khúc nón nối nhau, gốc ở (0,0,0), vươn ra +x rồi cong lên */
-function hornGeometry() {
-  const parts: THREE.BufferGeometry[] = [];
-  const N = 6;
-  const at = (k: number) => new THREE.Vector3(Math.sin(k * 1.5) * 0.62, (1 - Math.cos(k * 1.9)) * 0.46, -k * 0.06);
-  for (let i = 0; i < N; i++) {
-    const a = at(i / N);
-    const b = at((i + 1) / N);
-    const r = (k: number) => 0.15 * (1 - k) + 0.012;
-    const g = new THREE.CylinderGeometry(r((i + 1) / N), r(i / N), a.distanceTo(b) * 1.08, 7).toNonIndexed();
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
-    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    const c = new THREE.Color("#5a2418").lerp(new THREE.Color("#ffdf9a"), i / (N - 1));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
-    parts.push(g);
-  }
-  return mergeGeometries(parts)!;
-}
+const GOLEM = `${CHAR_BASE}golem.glb`;
 
-/** Bản soi gương qua trục x: đổi chiều từng tam giác, nếu không viền đậm sẽ phủ kín mặt ngoài */
-function mirrorX(src: THREE.BufferGeometry) {
-  const g = src.clone();
-  for (const name of Object.keys(g.attributes)) {
-    const a = g.attributes[name] as THREE.BufferAttribute;
-    const n = a.itemSize;
-    const arr = a.array as Float32Array;
-    for (let i = 0; i + 3 * n <= arr.length; i += 3 * n) {
-      for (let k = 0; k < n; k++) {
-        const t = arr[i + n + k];
-        arr[i + n + k] = arr[i + 2 * n + k];
-        arr[i + 2 * n + k] = t;
-      }
-    }
-    if (name === "position" || name === "normal") for (let i = 0; i < arr.length; i += 3) arr[i] *= -1;
+/**
+ * Golem dựng bằng Blender (scripts/phao-dai-golem.py): hai lưới đá / dung nham ở tư thế gốc của khung KayKit, mỗi đỉnh thuộc đúng một xương.
+ * Đổi số xương trong file sang số xương của khung đang dùng, màu lưu căn bậc hai thì bình phương lại.
+ */
+function skinned(src: THREE.BufferGeometry, bones: string[], skeleton: THREE.Skeleton) {
+  const norm = (n: string) => n.replace(/[^a-z0-9]/gi, "");
+  const map = bones.map((n) => skeleton.bones.findIndex((b) => norm(b.name) === norm(n)));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", src.attributes.position);
+  g.setIndex(src.index);
+  g.computeVertexNormals();
+  const n = src.attributes.position.count;
+  const bone = src.attributes._bone;
+  const col = src.attributes.color;
+  const joint = new Uint8Array(n * 4);
+  const weight = new Float32Array(n * 4);
+  const rgb = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    joint[i * 4] = Math.max(0, map[bone.getX(i)]);
+    weight[i * 4] = 1;
+    rgb.set([col.getX(i) ** 2, col.getY(i) ** 2, col.getZ(i) ** 2], i * 3);
   }
+  g.setAttribute("skinIndex", new THREE.Uint8BufferAttribute(joint, 4));
+  g.setAttribute("skinWeight", new THREE.BufferAttribute(weight, 4));
+  g.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
   return g;
 }
 
-/** Vương miện: vành hở + bảy mũi nhọn hơi xoè (nhìn từ trên xuống vẫn thấy mũ sắt bên trong, không thành cái nắp) */
-function crownGeometry(r: number) {
-  const parts: THREE.BufferGeometry[] = [
-    new THREE.CylinderGeometry(r, r * 0.94, 0.2, 14, 1, true).toNonIndexed(),
-    new THREE.CylinderGeometry(r * 0.86, r * 0.82, 0.2, 14, 1, true).toNonIndexed(),
-    new THREE.RingGeometry(r * 0.86, r, 14).toNonIndexed().rotateX(-Math.PI / 2).translate(0, 0.1, 0),
-  ];
-  const N = 7;
-  for (let i = 0; i < N; i++) {
-    const a = (i / N) * Math.PI * 2;
-    parts.push(new THREE.ConeGeometry(0.13, 0.42, 4).toNonIndexed().rotateX(0.22).translate(0, 0.29, r * 0.97).rotateY(a));
-  }
-  return mergeGeometries(parts)!;
-}
+const BODY = new THREE.Color(1.22, 1.24, 1.34);
+const WHITE = new THREE.Color(3.4, 3.1, 2.9);
+const FROZEN = new THREE.Color(1.5, 2.6, 3.4);
+const ICY = new THREE.Color(1.1, 1.5, 2.1);
+const HOT = new THREE.Color(1.25, 1.25, 1.25);
+const COLD = new THREE.Color(0.35, 0.6, 0.8);
 
-const BODY = new THREE.Color(1.45, 0.66, 0.46);
-const WHITE = new THREE.Color(2.4, 2.4, 2.4);
-const FROZEN = new THREE.Color(0.75, 1.15, 1.35);
-const ICY = new THREE.Color(0.75, 0.8, 1.1);
+/** Chiều cao từ bàn chân tới đỉnh đầu (không kể sừng, vương miện) trong file golem.glb */
+const GOLEM_HEIGHT = 2.36;
 
 export function Boss({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const war = useGLTF(charUrl("warrior"));
   const barb = useGLTF(charUrl("barbarian"));
+  const golem = useGLTF(GOLEM);
   const actor = useMemo(() => {
+    // mượn khung xương + động tác của chiến binh xương KayKit, thay toàn bộ lưới bằng golem
     const root = cloneSkinned(war.scene);
-    const bodies: THREE.MeshStandardMaterial[] = [];
+    const old: THREE.SkinnedMesh[] = [];
+    const extra: THREE.Object3D[] = [];
     root.traverse((o) => {
-      o.frustumCulled = false;
-      o.castShadow = high;
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const mat = (m.material as THREE.MeshStandardMaterial).clone();
-      if (mat.name === "Glow") {
-        mat.color.set("#ffd23a");
-        mat.emissive.set("#ff6a00");
-        mat.emissiveIntensity = 2.2;
-      } else {
-        mat.color.copy(BODY);
-        bodies.push(mat);
-      }
-      m.material = mat;
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) old.push(o as THREE.SkinnedMesh);
+      else if ((o as THREE.Mesh).isMesh) extra.push(o);
     });
+    const { skeleton, bindMatrix } = old[0];
+    const home = old[0].parent!;
+    for (const o of [...old, ...extra]) o.removeFromParent();
+    const stone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, color: BODY });
+    const lava = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: HOT });
+    const bones = golem.scene.userData.bones as string[];
+    for (const [name, mat] of [["stone", stone], ["lava", lava]] as const) {
+      const m = new THREE.SkinnedMesh(skinned((golem.scene.getObjectByName(name) as THREE.Mesh).geometry, bones, skeleton), mat);
+      m.bind(skeleton, bindMatrix);
+      m.frustumCulled = false;
+      m.castShadow = high && name === "stone";
+      // dung nham nằm sát mặt đá, không cần viền
+      if (name === "lava") m.userData.outline = true;
+      home.add(m);
+    }
     root.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(root);
-    const unit = ENEMY_CHAR.boss.height / Math.max(0.01, box.max.y - box.min.y);
-    // sừng + vương miện gắn vào xương đầu, vị trí theo hộp bao của mũ sắt
+    const unit = ENEMY_CHAR.boss.height / GOLEM_HEIGHT;
+    addOutline(root, 0.034, unit);
     const head = root.getObjectByName("head");
-    const helmet = root.getObjectByName("Skeleton_Warrior_Helmet");
-    if (head && helmet) {
-      const hb = new THREE.Box3().setFromObject(helmet);
-      const inv = head.matrixWorld.clone().invert();
-      const mid = hb.getCenter(new THREE.Vector3());
-      const half = hb.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-      const horn = hornGeometry();
-      for (const side of [1, -1]) {
-        const m = new THREE.Mesh(side > 0 ? horn : mirrorX(horn), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }));
-        m.position.set(mid.x + side * half.x * 0.78, mid.y + half.y * 0.1, mid.z).applyMatrix4(inv);
-        m.scale.setScalar(half.x * 1.35);
-        m.castShadow = high;
-        head.add(m);
-      }
-      const crown = new THREE.Mesh(crownGeometry(0.62), new THREE.MeshStandardMaterial({ color: "#ffd34d", emissive: "#c46a00", emissiveIntensity: 0.4, roughness: 0.35, flatShading: true, side: THREE.DoubleSide }));
-      crown.position.set(mid.x, mid.y + half.y * 0.72, mid.z).applyMatrix4(inv);
-      crown.scale.setScalar(half.x * 1.05);
-      head.add(crown);
-    }
-    // rìu hai tay mượn của người canh tháp (cùng khung xương KayKit)
-    const axe = barb.scene.getObjectByName("2H_Axe");
-    const hand = root.getObjectByName("handslotr") ?? root.getObjectByName("handslot.r");
-    if (axe && hand) {
-      const a = axe.clone(true);
-      a.scale.multiplyScalar(1.25);
-      hand.add(a);
-    }
-    addOutline(root, 0.045, unit);
     const mixer = new THREE.AnimationMixer(root);
     const clip = (list: THREE.AnimationClip[], n: string) => mixer.clipAction(list.find((c) => c.name === n) ?? list[0]);
     const walk = clip(war.animations, ENEMY_CHAR.boss.walk);
@@ -134,14 +92,14 @@ export function Boss({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     walk.setEffectiveTimeScale(ENEMY_CHAR.boss.rate);
     death.setLoop(THREE.LoopOnce, 1);
     death.clampWhenFinished = true;
-    return { root, mixer, walk, death, roar, unit, bodies };
-  }, [war, barb, high]);
+    return { root, head, mixer, walk, death, roar, unit, stone, lava };
+  }, [war, barb, golem, high]);
   const holder = useRef<THREE.Group>(null);
   const st = useRef({ mode: "none" as "none" | "walk" | "roar" | "death", id: -1, hp: 0, flash: 0, diedAt: 0 });
 
   useEffect(() => () => void actor.mixer.stopAllAction(), [actor]);
 
-  useFrame((_, d) => {
+  useFrame(({ camera }, d) => {
     const h = holder.current;
     if (!h) return;
     const s = st.current;
@@ -164,27 +122,34 @@ export function Boss({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       h.visible = true;
       h.position.set(e.x, 0, e.z);
       // lúc gầm thì quay mặt ra phía người xem
-      const face = s.mode === "roar" ? 0.9 : e.angle;
+      const face = s.mode === "roar" ? Math.atan2(camera.matrixWorld.elements[8], camera.matrixWorld.elements[10]) + 0.22 : e.angle;
       const diff = Math.atan2(Math.sin(face - h.rotation.y), Math.cos(face - h.rotation.y));
       h.rotation.y += diff * Math.min(1, d * 7);
       const frozen = e.frozenUntil > ctrl.game.t;
       const col = now < s.flash ? WHITE : frozen ? FROZEN : e.slowUntil > ctrl.game.t ? ICY : BODY;
-      for (const m of actor.bodies) m.color.copy(col);
+      actor.stone.color.copy(col);
+      actor.lava.color.copy(frozen ? COLD : HOT);
       // trận đứng (tạm dừng, đang trả lời) hoặc bị đóng băng thì chân cũng đứng
-      if (!frozen && (ctrl.running || s.mode === "roar")) actor.mixer.update(Math.min(d, 0.1) * (s.mode === "walk" ? ctrl.speed : 1));
+      if (!frozen && (ctrl.running || s.mode === "roar")) {
+        actor.mixer.update(Math.min(d, 0.1) * (s.mode === "walk" ? ctrl.speed : 1));
+        // máy quay nhìn từ trên xuống: ngửa đầu để thấy mặt (động tác ghi lại góc đầu mỗi khung hình nên không cộng dồn)
+        actor.head?.rotateX(s.mode === "roar" ? -0.42 : -0.26);
+      }
     } else if (s.mode === "walk" || s.mode === "roar") {
       // vừa biến mất: hết máu thì ngã, còn máu là đã lọt vào lâu đài
       const killed = ctrl.fx.some((f) => f.ev.type === "kill" && f.ev.kind === "boss" && now - f.at < 0.5);
       if (killed) {
         go("death");
         s.diedAt = now;
-        for (const m of actor.bodies) m.color.copy(BODY).multiplyScalar(0.75);
+        // tắt lửa: dung nham nguội dần, đá sẫm lại
+        actor.stone.color.copy(BODY).multiplyScalar(0.8);
       } else {
         go("none");
         h.visible = false;
       }
     } else if (s.mode === "death") {
       actor.mixer.update(Math.min(d, 0.1));
+      actor.lava.color.copy(HOT).multiplyScalar(Math.max(0.12, 1 - (now - s.diedAt) / 1.6));
       const el = now - s.diedAt - actor.death.getClip().duration - 1;
       if (el > 0) h.position.y = -el * 1.4;
       if (el > 1.4) {
@@ -197,7 +162,8 @@ export function Boss({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   return (
     <group ref={holder} visible={false}>
       <primitive object={actor.root} scale={actor.unit} />
-      <pointLight position={[0, 2, 0.6]} color="#ff7a2a" intensity={high ? 7 : 0} distance={5} />
+      {/* đèn ở hẳn trên đầu: để sát người thì mặt đá chạm đèn sáng vọt lên, bloom loang trắng cả màn hình */}
+      <pointLight position={[0, 5.4, 1]} color="#ff7a2a" intensity={high ? 12 : 0} distance={9} />
     </group>
   );
 }

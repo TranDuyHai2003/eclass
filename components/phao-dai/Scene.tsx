@@ -27,6 +27,14 @@ import { outlineMaterial, smoothNormals } from "./outline";
 import { CHAR_HP_BAR_Y, ENEMY_CHAR, useEnemyBakes } from "./chars";
 import { brickTexture, cloudTexture, lavaTexture, mistTexture, plankTexture, softTexture } from "./textures";
 
+/**
+ * Chặn điểm ảnh hỏng: tam giác flatShading nhìn gần như cạnh cho pháp tuyến NaN, mặt quá sát đèn điểm thì sáng gần vô hạn.
+ * Một điểm như vậy qua Bloom là loang trắng cả màn hình trong một khung hình. `max(NaN, 0)` = 0.
+ */
+const RAW_OUT = "gl_FragColor = vec4( outgoingLight, diffuseColor.a );";
+if (THREE.ShaderChunk.opaque_fragment.includes(RAW_OUT))
+  THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace(RAW_OUT, "gl_FragColor = vec4( min( max( outgoingLight, vec3( 0.0 ) ), vec3( 16.0 ) ), diffuseColor.a );");
+
 export interface TowerView {
   id: number;
   pad: number;
@@ -996,9 +1004,9 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         const sz = e.kind === "boss" ? 2.8 : e.kind === "golem" ? 1.6 : 1.2;
         ice.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, y + sz * 0.45, e.z), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
       }
-      // thanh máu (chỉ khi đã mất máu)
+      // thanh máu (chỉ khi đã mất máu); lúc lia cận cảnh trùm thì ẩn để không che mặt
       const ratio = Math.max(0, e.hp / e.maxHp);
-      if (ratio < 1 && bars < MAX_BARS && barBg.current && barFg.current) {
+      if (ratio < 1 && !(boss && ctrl.cine?.kind === "boss") && bars < MAX_BARS && barBg.current && barFg.current) {
         const w = e.kind === "boss" ? 2.1 : 1;
         const yb = CHAR_HP_BAR_Y[e.kind] + (def.flying ? y - BAT_Y : 0);
         _m.compose(_p.set(e.x, yb, e.z), camera.quaternion, _s.set(w + 0.09, 0.22, 1));

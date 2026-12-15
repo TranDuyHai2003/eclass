@@ -17,12 +17,13 @@ import type { EnemyKind, TowerKind } from "@/lib/phao-dai/config";
 import type { Controller } from "./controller";
 import { addOutline } from "./outline";
 
-const BASE = "/games/phao-dai/chars/";
+export const CHAR_BASE = "/games/phao-dai/chars/";
 export type CharFile = "minion" | "warrior" | "mage-skel" | "barbarian" | "mage" | "rogue";
-export const charUrl = (f: CharFile) => `${BASE}${f}.glb`;
+export const charUrl = (f: CharFile) => `${CHAR_BASE}${f}.glb`;
 
 export function preloadChars() {
   for (const f of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue"] as CharFile[]) useGLTF.preload(charUrl(f));
+  useGLTF.preload(`${CHAR_BASE}golem.glb`);
 }
 
 /** Quân địch: mô hình, động tác đi, chiều cao trên bản đồ, tốc độ phát động tác, màu nhuộm */
@@ -34,7 +35,7 @@ export const ENEMY_CHAR: Record<EnemyKind, { file: CharFile; walk: string; heigh
   boss: { file: "warrior", walk: "Walking_D_Skeletons", height: 3.1, rate: 0.6, tint: [1.5, 0.72, 0.5] },
 };
 /** Chiều cao thanh máu theo loại quái (tính cả độ bay của quái bay) */
-export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.5, golem: 1.85, bat: 2.7, boss: 3.4 };
+export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.5, golem: 1.85, bat: 2.7, boss: 3.75 };
 
 export interface Baked {
   /** Mỗi khung một hình (đã gộp mọi phần, nhóm theo vật liệu) */

@@ -391,15 +391,15 @@ try {
       expect(Object.entries(r).every(([k, v]) => (k === "license" ? v === true : v === 200)), JSON.stringify(r));
     });
 
-    await step("Nhân vật KayKit (CC0, PLAN-do-hoa-moi): 6 file GLB gọn + giấy phép; quái trên đường và người canh tháp đã vẽ", async () => {
+    await step("Nhân vật KayKit (CC0, PLAN-do-hoa-moi): 6 file GLB gọn + giấy phép, golem riêng; quái trên đường và người canh tháp đã vẽ", async () => {
       const r = await b.ev(`const out = {};
-        for (const n of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue"]) {
+        for (const n of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue", "golem"]) {
           const res = await fetch("/games/phao-dai/chars/" + n + ".glb");
           out[n] = res.status === 200 ? (await res.arrayBuffer()).byteLength : res.status;
         }
         for (const n of ["LICENSE-adventurers.txt", "LICENSE-skeletons.txt"]) out[n] = /CC0/.test(await (await fetch("/games/phao-dai/chars/" + n)).text());
         return out;`);
-      for (const n of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue"]) expect(typeof r[n] === "number" && r[n] > 100_000 && r[n] < 700_000, `${n}: ${r[n]}`);
+      for (const n of ["minion", "warrior", "mage-skel", "barbarian", "mage", "rogue", "golem"]) expect(typeof r[n] === "number" && r[n] > 100_000 && r[n] < 700_000, `${n}: ${r[n]}`);
       expect(r["LICENSE-adventurers.txt"] === true && r["LICENSE-skeletons.txt"] === true, "thiếu giấy phép CC0");
     });
 

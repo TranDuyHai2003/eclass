@@ -24,7 +24,7 @@
 | 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | **xong 14/12** |
 | 3b | Đợt làm đẹp sau khi Hải thử trên điện thoại 15/12: menu có cảnh 3D, cảnh trận đông đúc và tươi hơn, đồ hoạ Thấp hết mờ | xong 15/12 |
 | 3c | Chuyển động và độ "đã": hiệu ứng đánh, tháp lên cấp khác hẳn, trùm riêng, cảnh mở màn và ăn mừng | xong 15/12 |
-| 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
+| 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | trùm golem xong 15/12, các con khác chờ thầy |
 
 ## 2. GĐ 1: nhân vật (đã làm)
 
@@ -161,3 +161,17 @@ vòng phép trên bệ. Nâng cấp có cột sáng.
 
 **Kết quả (15/12):** test 2080/2080, e2e 20/20. FPS trên Intel UHD: điện thoại 390×844 Tự động 55, Thấp 60; laptop 1366×768 Tự động 48,
 Vừa 27 (bằng GĐ 3b). Mỗi khung hình vẽ tối đa 30 sự kiện mới và 7 chớp sáng trong 0,15 giây để cộng sáng không thành trắng màn hình.
+
+## 7. GĐ 4: trùm Golem Dung Nham, mô hình riêng đầu tiên (Hải duyệt 15/12)
+
+- **Ảnh mẫu:** Gemini vẽ ba góc (trước, sau, trái) theo mô tả của mình, thiết kế gốc, không dựa vào nhân vật game nào.
+- **Dựng bằng Blender, chạy lệnh:** `scripts/phao-dai-golem.py` sinh ra `public/games/phao-dai/chars/golem.glb` (9.856 tam giác, 448 KB).
+  Đá là khối nhiều mặt phẳng vát cạnh, vết nứt là dải phát sáng áp sát mặt đá, bóng khuất tính sẵn vào màu đỉnh, không dùng ảnh texture.
+  Muốn đổi dáng hay màu thì sửa số trong script rồi chạy lại, khoảng 10 giây. Không dùng Meshy nên không vướng bản quyền.
+- **Gắn xương:** mỗi khối đá dính vào một khớp của khung KayKit (`warrior.glb`), nên dùng lại được động tác đi, gầm và ngã.
+  `Boss.tsx` ghép lúc tải. Đầu ngửa lên một chút vì máy quay nhìn từ trên xuống. Bị hạ thì dung nham nguội dần.
+- **Cần có:** Blender 4.0 trở lên và `numpy` cho Python của Blender.
+
+**Lỗi tìm được khi làm:** ở mức đồ hoạ Cao, khoảng 3 đến 6 trên 100 khung hình của đợt trùm bị trắng xoá. Một điểm ảnh tính ra giá trị hỏng
+hoặc sáng gần vô hạn, qua Bloom thì loang cả màn hình. Sửa trong `Scene.tsx`: kẹp màu đầu ra của shader; đồng thời đưa đèn của trùm lên
+trên đầu. Đo lại 205 khung liên tục, không còn khung trắng. Lỗi có sẵn từ trước, không do golem. Tự động không chọn mức Cao nên ít người gặp.
