@@ -382,8 +382,8 @@ try {
       await b.click(/^Về trận$/);
     });
 
-    await step("Mô hình KayKit (CC0) tải được: lâu đài, tháp, rào, ảnh texture, giấy phép", async () => {
-      const r = await b.ev(`const names = ["building_castle_blue.gltf", "building_tower_catapult_blue.gltf", "fence_stone_straight.gltf", "hexagons_medieval.png", "LICENSE.txt"];
+    await step("Mô hình KayKit (CC0) và mô hình riêng tải được: thùng gỗ, lâu đài, cổng, tháp, giấy phép", async () => {
+      const r = await b.ev(`const names = ["barrel.gltf", "crate_A_big.gltf", "hexagons_medieval.png", "LICENSE.txt", "../canh/castle-valley.glb", "../canh/gate-lava.glb", "../canh/statue.glb", "../thap/tesla-3.glb", "../thap/phao-dau-3.glb"];
         const out = {};
         for (const n of names) out[n] = (await fetch("/games/phao-dai/kaykit/" + n)).status;
         out.license = /CC0/.test(await (await fetch("/games/phao-dai/kaykit/LICENSE.txt")).text());

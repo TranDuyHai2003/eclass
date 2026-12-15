@@ -85,9 +85,9 @@ export const CREW: Record<TowerKind, { file: CharFile; idle: string; attack: str
 
 /**
  * Nhân vật đứng trên tháp: quay về mục tiêu, bắn thì làm động tác tấn công rồi về nghỉ, thắng trận thì mừng.
- * Gốc nhân vật ở chân, mặt hướng +z (aim của engine = atan2(dx, dz)).
+ * `follow` = false: nhóm cha đã xoay (pháo thủ). Gốc nhân vật ở chân, mặt hướng +z (aim của engine = atan2(dx, dz)).
  */
-export function TowerCrew({ ctrl, id, kind, y, x = 0, z = 0, scale = 1 }: { ctrl: Controller; id: number; kind: TowerKind; y: number; x?: number; z?: number; scale?: number }) {
+export function TowerCrew({ ctrl, id, kind, y, x = 0, z = 0, scale = 1, follow = true }: { ctrl: Controller; id: number; kind: TowerKind; y: number; x?: number; z?: number; scale?: number; follow?: boolean }) {
   const c = CREW[kind];
   const gltf = useGLTF(charUrl(c.file));
   const { root, mixer, actions, unit } = useMemo(() => {
@@ -150,7 +150,7 @@ export function TowerCrew({ ctrl, id, kind, y, x = 0, z = 0, scale = 1 }: { ctrl
       s.mode = "cheer";
     }
     mixer.update(Math.min(d, 0.1));
-    if (holder.current && t) {
+    if (follow && holder.current && t) {
       let diff = t.aim - s.yaw;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
       s.yaw += diff * Math.min(1, d * 8);

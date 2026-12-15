@@ -15,17 +15,13 @@ import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from phao_dai_blender import ball, crack, lin, loft, mirror, paint, parts, plate, rock, save, shoot, tree, tuft  # noqa: E402
+from phao_dai_blender import ball, crack, lin, loft, mirror, mix, paint, parts, plate, rock, save, shoot, tree, tuft  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = ARGS[0]
 SHOTS = ARGS[1] if len(ARGS) > 1 else None
 ONLY = ARGS[2] if len(ARGS) > 2 else None
 TAU = math.tau
-
-
-def mix(a, b, k):
-    return a + (b - a) * max(0.0, min(1.0, k))
 
 
 def top_down(top, side, belly):

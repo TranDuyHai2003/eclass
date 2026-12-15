@@ -182,6 +182,15 @@ def ball(bone, mesh, center, radii, c0, c1, seg=12, ring=8):
 # ───────── thân trơn, túm lông, tấm mỏng (quái, công trình) ─────────
 
 
+def mix(a, b, k):
+    return a + (b - a) * max(0.0, min(1.0, k))
+
+
+def ramp(c0, c1, y0, y1, shade=0.18):
+    """Chuyển màu theo độ cao, mặt ngửa sáng hơn"""
+    return lambda q, n, c: mix(c0, c1, (q.y - y0) / (y1 - y0)) * (1 + shade * n.y)
+
+
 def paint(p, fn):
     """Tô lại từng mặt theo tâm và pháp tuyến: fn(tâm, pháp tuyến, màu cũ) → màu"""
     for i, f in enumerate(p["f"]):
@@ -197,12 +206,19 @@ def loft(bone, path, radii, sides, color, smooth=70, glow=0.0, mesh="stone", up=
     path = [Vector(p) for p in path]
     radii = [(r, r) if isinstance(r, (int, float)) else r for r in radii]
     v, f = [], []
+    n = len(path)
+    steep = any(abs((path[min(i + 1, n - 1)] - path[max(i - 1, 0)]).normalized().dot(Vector(up).normalized())) > 0.9 for i in range(n))
+    last = None
     for i, p in enumerate(path):
         t = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
         a = Vector(up).cross(t)
-        if a.length < 0.05:
+        if steep and i:
+            # đường đi gần dựng đứng: giữ hướng vòng trước để ống không bị xoắn
+            a = last - t * last.dot(t)
+        elif a.length < 0.05:
             a = Vector((1, 0, 0)) - t * t.x
         a.normalize()
+        last = a
         b = t.cross(a).normalized()
         for k in range(sides):
             w = (k + 0.5) / sides * math.tau
@@ -307,13 +323,16 @@ def corners(ps, occlude=None, reach=0.5, floor=0.45, n_rays=32):
 
 def save(out, name, ps, joints=None, clips=None, extras=None, **kw):
     """
-    Ghi một lưới "body": POSITION, _NRM (i8), COLOR_0 (u8, căn bậc hai; alpha = 1 − độ phát sáng), _BONE (số khớp).
+    Ghi một lưới: POSITION (i16, nhân với extras.scale), _NRM (i8), COLOR_0 (u8, căn bậc hai; alpha = 1 − độ phát sáng), _BONE (số khớp, bỏ khi chỉ có một khớp).
     joints: [(tên, cha, (x, y, z))…]; clips: {tên: (số giây, [tư thế…])}, tư thế = {khớp: (xoay x, y, z, dời x, y, z)}.
     """
     joints = joints or [("root", None, (0, 0, 0))]
     names = [j[0] for j in joints]
     P, N, C, G, J, I = corners(ps, **kw)
-    pos = np.array(P, "<f4")
+    raw = np.array(P)
+    scale = float(np.abs(raw).max())
+    pos = np.zeros((len(P), 4), "<i2")
+    pos[:, :3] = np.round(raw / scale * 32767)
     nrm = np.zeros((len(N), 4), "i1")
     nrm[:, :3] = np.round(np.array(N) * 127)
     col = np.concatenate([np.array(C), np.round(255 * (1 - np.array(G)[:, None]))], 1).astype("u1")
@@ -321,23 +340,22 @@ def save(out, name, ps, joints=None, clips=None, extras=None, **kw):
     bone[:, 0] = [names.index(j) for j in J]
     ind = np.array(I, "<u2" if len(P) < 65536 else "<u4")
     blob, views, acc = b"", [], []
-    for arr, target, ctype, kind, norm in ((pos, 34962, 5126, "VEC3", 0), (nrm, 34962, 5120, "VEC4", 1), (col, 34962, 5121, "VEC4", 1), (bone, 34962, 5121, "VEC4", 0), (ind, 34963, 5123 if ind.dtype == np.dtype("<u2") else 5125, "SCALAR", 0)):
+    for arr, target, ctype, kind, norm in ((pos, 34962, 5122, "VEC4", 1), (nrm, 34962, 5120, "VEC4", 1), (col, 34962, 5121, "VEC4", 1), *([(bone, 34962, 5121, "VEC4", 0)] if len(joints) > 1 else []), (ind, 34963, 5123 if ind.dtype == np.dtype("<u2") else 5125, "SCALAR", 0)):
         blob += b"\0" * (-len(blob) % 4)
         views.append(dict(buffer=0, byteOffset=len(blob), byteLength=arr.nbytes, target=target))
         a = dict(bufferView=len(views) - 1, componentType=ctype, count=len(arr), type=kind)
         if norm:
             a["normalized"] = True
-        if len(acc) == 0:
-            a["min"], a["max"] = arr.min(0).tolist(), arr.max(0).tolist()
         acc.append(a)
         blob += arr.tobytes()
     blob += b"\0" * (-len(blob) % 4)
-    ex = dict(extras or {})
+    ex = dict(extras or {}, scale=round(scale, 6))
+    attrs = dict(POSITION=0, _NRM=1, COLOR_0=2, **({"_BONE": 3} if len(joints) > 1 else {}))
     ex["joints"] = [dict(name=n, parent=-1 if q is None else names.index(q), at=[round(x, 4) for x in a]) for n, q, a in joints]
     if clips:
         ex["clips"] = {k: dict(sec=sec, keys=[[[round(x, 3) for x in (*q.get(n, ()), *(0,) * (6 - len(q.get(n, ()))))] for n in names] for q in keys]) for k, (sec, keys) in clips.items()}
     doc = dict(asset=dict(version="2.0", generator="scripts/phao_dai_blender.py"), scene=0, scenes=[dict(nodes=[0], extras=ex)], nodes=[dict(name=name, mesh=0)],
-               meshes=[dict(name=name, primitives=[dict(attributes=dict(POSITION=0, _NRM=1, COLOR_0=2, _BONE=3), indices=4)])], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
+               meshes=[dict(name=name, primitives=[dict(attributes=attrs, indices=len(attrs))])], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
     js = json.dumps(doc, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
     with open(out, "wb") as fh:
@@ -415,3 +433,78 @@ def shoot(path, items, views, size=420, scale=2.0, center=(0, 0.7, 0), bg=(0.45,
             cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
             sc.render.filepath = f"{path}-{i}-{tag}.png"
             bpy.ops.render.render(write_still=True)
+
+
+# ───────── khối công trình ─────────
+
+
+def block(bone, c, size, base, edge=None, bevel=0.02, rot=(0, 0, 0), taper=1.0, glow=0.0):
+    """Hộp vát cạnh; taper < 1: đỉnh nhỏ hơn đáy"""
+    edge = base * 1.22 if edge is None else edge
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1)
+    for v in bm.verts:
+        k = taper if v.co.y > 0 else 1
+        v.co = Vector((v.co.x * size[0] * k, v.co.y * size[1], v.co.z * size[2] * k))
+    big = set()
+    if bevel:
+        big = set(bmesh.ops.bevel(bm, geom=list(bm.edges), offset=min(bevel, min(size) * 0.3), segments=1, affect="EDGES", profile=0.5)["faces"])
+    m = Matrix.Translation(c) @ Euler(rot, "XYZ").to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=m, verts=bm.verts)
+    bm.verts.index_update()
+    v = [x.co.copy() for x in bm.verts]
+    f = [[x.index for x in q.verts] for q in bm.faces]
+    col = [np.clip(edge if q in big else base, 0, 1) for q in bm.faces]
+    bm.free()
+    p = closed(add(bone, "stone", v, f, col))
+    p["glow"] = glow
+    return p
+
+
+def column(bone, at, rings, sides, color, smooth=0, glow=0.0, turn=0.0):
+    """Khối tròn xoay đứng: rings = [(cao, bán kính)…]"""
+    p = loft(bone, [(at[0], at[1] + y, at[2]) for y, _ in rings], [r for _, r in rings], sides, color, smooth=smooth, glow=glow, up=(math.sin(turn), 0, math.cos(turn)))
+    return p
+
+
+def lump(bone, c, radii, c0, c1, seed=1, seg=12, ring=8, amount=0.12):
+    """Cụm lá / khói: cầu sần, chân tối c0, ngọn sáng c1"""
+    rng = random.Random(seed)
+    p = ball(bone, "stone", c, radii, c0, c0, seg, ring)
+    mid = Vector(c)
+    # hai cực là nhiều đỉnh trùng nhau: cùng một độ sần để không rách
+    ks = {}
+    for i, q in enumerate(p["v"]):
+        key = (round(q.x, 4), round(q.y, 4), round(q.z, 4))
+        k = ks.setdefault(key, 1 - amount / 2 + rng.random() * amount)
+        p["v"][i] = mid + (q - mid) * k
+    p["smooth"] = 80
+    return paint(p, lambda q, n, _: c0 + (c1 - c0) * min(1, max(0, (q.y - c[1]) / radii[1] * 0.5 + 0.5)))
+
+
+def cracked(bone, part, views, w, color, hot, up=(0, 1, 0)):
+    """Vết nứt phát sáng trên một khối, đặt sẵn độ phát sáng cho save()"""
+    n0 = len(parts)
+    t = tree(part)
+    for view, lines in views:
+        u = up if abs(Vector(view).normalized().dot(Vector(up))) < 0.95 else (0, 0, 1)
+        crack(bone, t, view, u, [(org, pts, w * k) for org, pts, k in lines], start=6.0)
+    for p in parts[n0:]:
+        if p["mesh"] == "lava":
+            p["glow"] = 1.0
+            p["c"] = [np.array(hot if p["c"][0][1] > 0.4 else color)] * len(p["c"])
+            p["mesh"] = "stone"
+
+
+def crystal(c, r, h, lo, hi, glow=0.75, tilt=(0, 0), sides=6, bone="root"):
+    """Pha lê lục giác hai đầu nhọn, mỗi mặt một sắc"""
+    up = Vector((tilt[0], 1, tilt[1])).normalized()
+    c = Vector(c)
+    p = loft(bone, [c - up * h, c - up * h * 0.45, c + up * h * 0.35, c + up * h], [0.01, r, r * 0.92, 0.01], sides, lo, smooth=0, glow=glow, up=(0, 0, 1))
+    k = [0]
+
+    def tone(q, n, _):
+        k[0] += 1
+        return mix(lo, hi, 0.5 + 0.5 * n.dot(Vector((-0.5, 0.6, 0.6)))) * (0.92 if k[0] % 2 else 1.08)
+
+    return paint(p, tone)

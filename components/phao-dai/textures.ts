@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import { createRng, type Rng } from "@/lib/world/rng";
-import { castleSpot, decorPlacements, PONDS, SHADOW_R } from "./decor";
+import { castleSpot, decorPlacements, PONDS, GLOW, SHADOW_R } from "./decor";
 
 function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -84,7 +84,7 @@ export function groundTexture(map: MapDef, baked: boolean) {
     g.fillStyle = th.grass;
     g.fillRect(0, 0, c.width, c.height);
     // đám màu lớn, chuyển mềm
-    const warm = mix(th.grass, th.river ? "#e0a060" : th.mist ? "#c4efc0" : "#dff06a", 0.55);
+    const warm = mix(th.grass, th.river ? "#b98078" : th.mist ? "#c4efc0" : "#dff06a", 0.55);
     const cool = mix(th.grassDark, th.river ? "#5a3350" : "#2f9a6a", 0.25);
     for (let i = 0; i < (W * D) / 9; i++) {
       const x = r.next() * c.width;
@@ -135,6 +135,30 @@ export function groundTexture(map: MapDef, baked: boolean) {
       g.lineTo(x, y);
       g.lineTo(x + h * 0.55, y - h * 1.1);
       g.stroke();
+    }
+
+    // đất nứt, lòng khe đỏ rực
+    if (th.river) {
+      for (let i = 0; i < 42; i++) {
+        let x = (r.next() - 0.5) * W;
+        let z = (r.next() - 0.5) * D;
+        let a = r.next() * Math.PI * 2;
+        const pts = [[X(x), Y(z)]];
+        for (let k = 0; k < 5 + r.int(0, 4); k++) {
+          a += (r.next() - 0.5) * 1.5;
+          x += Math.cos(a) * (0.22 + r.next() * 0.2);
+          z += Math.sin(a) * (0.22 + r.next() * 0.2);
+          pts.push([X(x), Y(z)]);
+        }
+        for (const [w, col] of [[0.34, "rgba(255,80,20,0.16)"], [0.15, "#2c1c26"], [0.075, "#ff5a1c"], [0.03, "#ffd24a"]] as const) {
+          g.strokeStyle = col;
+          g.lineWidth = w * ppu;
+          g.lineJoin = "round";
+          g.beginPath();
+          pts.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py)));
+          g.stroke();
+        }
+      }
     }
 
     // sông dung nham: rãnh tối + lòng sáng (lớp phát sáng động vẽ riêng ở Scene)
@@ -250,6 +274,19 @@ export function groundTexture(map: MapDef, baked: boolean) {
         if (baked) soft(it.x + SUN_DX * rad * 1.1, it.z + SUN_DZ * rad * 1.1, rad * 1.75, rad * 1.05, dirAngle, 0.36);
       }
     }
+    for (const [kind, list] of decorPlacements(map)) {
+      const glow = GLOW[map.id]?.[kind];
+      if (!glow) continue;
+      for (const it of list) {
+        const rad = glow[0] * it.s * ppu;
+        const grd = g.createRadialGradient(X(it.x), Y(it.z), 0, X(it.x), Y(it.z), rad);
+        grd.addColorStop(0, `rgba(${glow[1]},${glow[2]})`);
+        grd.addColorStop(0.45, `rgba(${glow[1]},${glow[2] * 0.6})`);
+        grd.addColorStop(1, `rgba(${glow[1]},0)`);
+        g.fillStyle = grd;
+        g.fillRect(X(it.x) - rad, Y(it.z) - rad, rad * 2, rad * 2);
+      }
+    }
     for (const q of map.pads) {
       soft(q.x, q.z, 1.2, 1.2, 0, 0.3);
       if (baked) soft(q.x + 0.18, q.z - 0.18, 1.25, 1.1, dirAngle, 0.25);
@@ -333,15 +370,18 @@ export function lavaTexture() {
     g.fillRect(0, 0, 64, 256);
     for (let i = 0; i < 40; i++) {
       const y = r.next() * 256;
-      const grd = g.createRadialGradient(32, y, 0, 32, y, 30);
-      grd.addColorStop(0, "#ffe08a");
-      grd.addColorStop(1, "#ffe08a00");
-      g.fillStyle = grd;
-      g.fillRect(0, y - 30, 64, 60);
+      // vẽ lặp qua mép trên / dưới để ghép nối không lộ vạch
+      for (const yy of [y - 256, y, y + 256]) {
+        const grd = g.createRadialGradient(32, yy, 0, 32, yy, 30);
+        grd.addColorStop(0, "#ffe08a");
+        grd.addColorStop(1, "#ffe08a00");
+        g.fillStyle = grd;
+        g.fillRect(0, yy - 30, 64, 60);
+      }
     }
     for (let i = 0; i < 26; i++) {
       g.fillStyle = r.pick(["#7a1f0a", "#9a2c0c", "#5a1508"]);
-      blob(g, r, r.next() * 64, r.next() * 256, 3 + r.next() * 7, 6, 0.5);
+      blob(g, r, r.next() * 64, 12 + r.next() * 232, 3 + r.next() * 7, 6, 0.5);
       g.fill();
     }
     return toTexture(c, true);

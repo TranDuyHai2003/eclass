@@ -19,8 +19,11 @@ import { Boss } from "./Boss";
 import { Fx } from "./Fx";
 import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
 import { islandShape } from "./island-shape";
-import { KitCastle, KitTower } from "./KitScene";
+import { Castle } from "./Castle";
+import { Tower } from "./Towers";
 import { Scenery } from "./Scenery";
+import { glowMaterial } from "./creatures";
+import { gateFile, useProp } from "./props";
 import { BAT_Y, PALETTE, torchGeometry } from "./models";
 import type { Tier } from "./storage";
 import { outlineMaterial, smoothNormals } from "./outline";
@@ -105,10 +108,10 @@ export function World({ ctrl, tier, fog = [48, 48], hide }: { ctrl: Controller; 
       <Clouds map={map} high={high} veil={!hide} />
       <Torches ctrl={ctrl} map={map} />
       <Portal ctrl={ctrl} />
-      {/* mô hình KayKit tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
+      {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
         <Scenery map={map} high={high} hide={hide} />
-        <KitCastle ctrl={ctrl} />
+        <Castle ctrl={ctrl} />
       </Suspense>
     </>
   );
@@ -122,14 +125,14 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
     <>
       <Suspense fallback={null}>
         {towers.map((t) => (
-          <KitTower key={t.id} ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} onSelect={onSelectPad} />
+          <Tower key={t.id} ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} onSelect={onSelectPad} />
         ))}
       </Suspense>
       {map.pads.map((pad, i) => {
         const hasTower = towers.some((t) => t.pad === i);
         return hasTower || emptyPads ? <Pad key={i} index={i} x={pad.x} z={pad.z} selected={selectedPad === i} hasTower={hasTower} onSelect={onSelectPad} /> : null;
       })}
-      {/* nhân vật KayKit (chars.tsx) — tải bất đồng bộ, nướng khung hình một lần */}
+      {/* quái dựng riêng (creatures.ts) — tải bất đồng bộ, nướng khung hình một lần */}
       <Suspense fallback={null}>
         <Enemies ctrl={ctrl} high={high} />
         <Boss ctrl={ctrl} high={high} />
@@ -686,62 +689,71 @@ function Torches({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
 }
 
 /** Cổng quái (đầu đường): vòm đá gạch + xoáy tím + quầng sáng */
+const PORTAL_FRAG = `uniform float uT; uniform vec3 uA; uniform vec3 uB; varying vec2 vUv;
+void main(){
+  vec2 p = (vUv - 0.5) * 2.0;
+  float r = length(p);
+  float a = atan(p.y, p.x);
+  float s = sin(a * 3.0 + r * 9.0 - uT * 3.2) * 0.5 + 0.5;
+  float q = sin(a * 5.0 - r * 14.0 + uT * 2.1) * 0.5 + 0.5;
+  vec3 c = mix(uA * 0.35, uA, s);
+  c = mix(c, uB, smoothstep(0.62, 0.95, s * 0.6 + q * 0.5));
+  c = mix(c, uB * 1.15, smoothstep(0.34, 0.0, r));
+  gl_FragColor = vec4(c, smoothstep(1.0, 0.86, r));
+  #include <colorspace_fragment>
+}`;
+const PORTAL_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+/** Màu xoáy cổng quái theo bản đồ: [nền, sáng] */
+const PORTAL_COLOR: Record<string, [string, string]> = { valley: ["#7a2fe0", "#e6b8ff"], mist: ["#128c9c", "#b4fff0"], lava: ["#e0401a", "#ffe08a"] };
+
+/** Cổng quái: miệng quỷ bằng đá riêng từng bản đồ (props.tsx), bên trong là xoáy phép */
 function Portal({ ctrl }: { ctrl: Controller }) {
-  const a = ctrl.game.map.path[0];
-  const b = ctrl.game.map.path[1];
-  // vòm nghiêng về phía camera (nhìn thẳng dọc đường thì vòm chỉ là một tấm mỏng)
-  const rot = Math.atan2(b.x - a.x, b.z - a.z) - 0.75;
-  const swirl = useRef<THREE.Mesh>(null);
-  const ring = useRef<THREE.Mesh>(null);
-  const ground = useRef<THREE.Mesh>(null);
-  const brick = brickTexture();
+  const map = ctrl.game.map;
+  const a = map.path[0];
+  const b = map.path[1];
+  // cổng nghiêng về phía camera (nhìn thẳng dọc đường thì cổng chỉ là một tấm mỏng)
+  const rot = Math.atan2(b.x - a.x, b.z - a.z) - 0.8;
+  const [deep, light] = PORTAL_COLOR[map.id] ?? PORTAL_COLOR.valley;
+  const mat = useMemo(
+    () => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color(deep) }, uB: { value: new THREE.Color(light) } }, vertexShader: PORTAL_VERT, fragmentShader: PORTAL_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    [deep, light],
+  );
+  const face = useRef<THREE.Mesh>(null);
   const soft = softTexture();
-  useFrame((_, d) => {
-    if (swirl.current) swirl.current.rotation.z += d * 2;
-    if (ring.current) ring.current.rotation.z -= d * 0.8;
-    if (ground.current) ground.current.rotation.z += d * 1.4;
+  useFrame(() => {
+    if (face.current) (face.current.material as THREE.ShaderMaterial).uniforms.uT.value = ctrl.clock;
   });
   return (
     <group position={[a.x + 0.4, 0, a.z]}>
-      {/* xoáy tím trên mặt đất */}
-      <mesh ref={ground} position={[0.5, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.25, 1.05, 7, 1]} />
-        <meshBasicMaterial color="#8b4fe0" transparent opacity={0.75} depthWrite={false} toneMapped={false} />
+      {/* xoáy loang trên mặt đất */}
+      <mesh position={[0.45, 0.03, 0.1]} rotation={[-Math.PI / 2, 0, 0]} material={mat} scale={[1.15, 1.15, 1]}>
+        <circleGeometry args={[1, 28]} />
       </mesh>
       <mesh position={[0.5, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[1.25, 24]} />
-        <meshBasicMaterial map={soft} color="#6d28d9" transparent opacity={0.8} depthWrite={false} />
+        <circleGeometry args={[1.7, 24]} />
+        <meshBasicMaterial map={soft} color={deep} transparent opacity={0.8} depthWrite={false} />
       </mesh>
       <group rotation={[0, rot, 0]}>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.95, 0.9, 0]} castShadow>
-            <boxGeometry args={[0.42, 1.8, 0.55]} />
-            <meshStandardMaterial map={brick} color="#5d5c74" flatShading />
-          </mesh>
-        ))}
-        <mesh position={[0, 1.9, 0]} castShadow>
-          <boxGeometry args={[2.5, 0.42, 0.65]} />
-          <meshStandardMaterial map={brick} color="#4b4a62" flatShading />
+        <Suspense fallback={null}>
+          <Gate name={gateFile(map.id)} />
+        </Suspense>
+        <mesh ref={face} position={[0, 0.98, -0.02]} scale={[0.92, 1.08, 1]} material={mat}>
+          <circleGeometry args={[1, 32]} />
         </mesh>
-        {[-1, 1].map((s) => (
-          <mesh key={s} position={[s * 0.95, 2.25, 0]}>
-            <octahedronGeometry args={[0.16, 0]} />
-            <meshStandardMaterial color="#b48cff" emissive="#7b3fd4" emissiveIntensity={1.2} flatShading />
-          </mesh>
-        ))}
-        <mesh ref={swirl} position={[0, 0.9, 0]}>
-          <circleGeometry args={[0.8, 7]} />
-          <meshBasicMaterial color="#7b3fd4" side={THREE.DoubleSide} toneMapped={false} />
-        </mesh>
-        <mesh ref={ring} position={[0, 0.9, 0.01]}>
-          <ringGeometry args={[0.35, 0.55, 5]} />
-          <meshBasicMaterial color="#c9a2ff" side={THREE.DoubleSide} toneMapped={false} />
-        </mesh>
-        <sprite position={[0, 0.9, 0.2]} scale={[2.6, 2.6, 1]}>
-          <spriteMaterial map={soft} color="#9b5cff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} />
+        <sprite position={[0, 0.9, 0.3]} scale={[3, 3, 1]}>
+          <spriteMaterial map={soft} color={light} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} />
         </sprite>
       </group>
     </group>
+  );
+}
+
+function Gate({ name }: { name: string }) {
+  const geo = useProp(name);
+  return (
+    <mesh geometry={geo} material={glowMaterial()} castShadow receiveShadow>
+      <mesh geometry={smoothNormals(geo)} material={outlineMaterial(0.028)} />
+    </mesh>
   );
 }
 

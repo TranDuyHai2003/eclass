@@ -1,6 +1,6 @@
 /**
  * Mô hình low-poly dựng bằng code (không tải file): gộp nhiều khối thành một BufferGeometry có màu theo đỉnh,
- * để mỗi loại vật trang trí chỉ cần một InstancedMesh (quái là nhân vật KayKit, chars.tsx). Bảng màu theo ảnh concept: đá xanh lam, viền vàng, Pha Lê xanh ngọc – tím.
+ * để mỗi loại vật trang trí chỉ cần một InstancedMesh. Bảng màu theo ảnh concept: đá xanh lam, viền vàng, Pha Lê xanh ngọc – tím.
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -48,19 +48,9 @@ function merge(parts: Part[]) {
   return g;
 }
 
-/** Quái giờ là nhân vật KayKit (chars.tsx). */
+
 /** Độ cao bay của dơi */
 export const BAT_Y = 1.3;
-
-/** Cụm pha lê mọc từ đất (trang trí, phát sáng nhẹ) */
-export function crystalClusterGeometry() {
-  return merge([
-    part(new THREE.DodecahedronGeometry(0.18, 0), "#7a8096", [0, 0.06, 0], [0, 0, 0], [1.4, 0.5, 1.2]),
-    part(new THREE.OctahedronGeometry(0.14, 0), PALETTE.crystal, [0, 0.3, 0], [0, 0, 0], [0.7, 2.2, 0.7]),
-    part(new THREE.OctahedronGeometry(0.1, 0), PALETTE.crystalDeep, [0.14, 0.2, 0.04], [0, 0, -0.5], [0.7, 2, 0.7]),
-    part(new THREE.OctahedronGeometry(0.09, 0), PALETTE.crystal, [-0.12, 0.18, -0.06], [0.2, 0, 0.5], [0.7, 2, 0.7]),
-  ]);
-}
 
 /** Cột đuốc (ngọn lửa vẽ riêng để nhấp nháy) */
 export function torchGeometry() {

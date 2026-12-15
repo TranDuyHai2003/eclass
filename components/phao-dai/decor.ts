@@ -6,7 +6,12 @@ import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import { insideIsland } from "./island-shape";
 
-export type DecorKind = "puff" | "puffPink" | "puffGold" | "pine" | "bush" | "dead" | "house" | "mill" | "hay" | "rockA" | "rockB" | "rockC" | "stones" | "crystal" | "barrel" | "crate";
+export type DecorKind =
+  | "puff" | "puffPink" | "puffGold" | "pine" | "bush" | "mill" | "hay" | "barrel" | "crate"
+  // mô hình riêng (scripts/phao-dai-canh.py); "boulder" và "shard" mỗi bản đồ một sắc
+  | "boulder" | "shard" | "cottage" | "oak" | "well" | "farm"
+  | "shroom" | "ruin" | "statue" | "lantern" | "gnarl"
+  | "volcano" | "basalt" | "vent" | "bones" | "ember";
 
 export interface Placed {
   x: number;
@@ -32,36 +37,48 @@ interface Rule {
 const RULES: Record<string, Rule[]> = {
   valley: [
     { kind: "mill", s: [1.15, 1.15], r: 1.25, count: 1, back: true },
-    { kind: "house", s: [1, 1.15], r: 1.0, count: 4 },
-    { kind: "puff", s: [1.0, 1.45], r: 0.62, count: 20, clump: true },
+    { kind: "oak", s: [1.05, 1.05], r: 1.15, count: 1, back: true },
+    { kind: "cottage", s: [1, 1.1], r: 1.0, count: 4 },
+    { kind: "farm", s: [0.95, 1], r: 1.1, count: 2 },
+    { kind: "well", s: [1, 1], r: 0.6, count: 1 },
+    { kind: "puff", s: [1.0, 1.45], r: 0.62, count: 18, clump: true },
     { kind: "puffPink", s: [1.0, 1.35], r: 0.62, count: 7, clump: true },
-    { kind: "pine", s: [1.0, 1.4], r: 0.5, count: 20, clump: true },
+    { kind: "pine", s: [1.0, 1.4], r: 0.5, count: 18, clump: true },
     { kind: "puffGold", s: [0.9, 1.2], r: 0.6, count: 4 },
     { kind: "hay", s: [0.9, 1.1], r: 0.35, count: 4 },
-    { kind: "bush", s: [0.8, 1.3], r: 0.36, count: 26 },
-    { kind: "rockC", s: [1.8, 2.6], r: 0.3, count: 7 },
-    { kind: "crystal", s: [1.0, 1.5], r: 0.35, count: 7 },
+    { kind: "bush", s: [0.8, 1.3], r: 0.36, count: 24 },
+    { kind: "boulder", s: [0.6, 0.95], r: 0.55, count: 6 },
+    { kind: "shard", s: [0.8, 1.2], r: 0.4, count: 6 },
     { kind: "barrel", s: [1.8, 2], r: 0.2, count: 3 },
     { kind: "crate", s: [1.8, 2], r: 0.2, count: 3 },
   ],
   mist: [
-    { kind: "house", s: [1, 1.1], r: 1.0, count: 2 },
-    { kind: "pine", s: [1.1, 1.7], r: 0.5, count: 40, clump: true },
-    { kind: "puff", s: [0.9, 1.3], r: 0.62, count: 8, clump: true },
-    { kind: "bush", s: [0.8, 1.2], r: 0.36, count: 18 },
-    { kind: "rockC", s: [2, 3], r: 0.3, count: 10 },
-    { kind: "rockA", s: [1.8, 2.6], r: 0.3, count: 6 },
-    { kind: "crystal", s: [1.1, 1.7], r: 0.35, count: 12 },
+    { kind: "statue", s: [1.15, 1.15], r: 1.0, count: 1, back: true },
+    { kind: "statue", s: [0.9, 0.9], r: 1.0, count: 1 },
+    { kind: "ruin", s: [1, 1.1], r: 1.15, count: 2 },
+    { kind: "shroom", s: [0.9, 1.35], r: 0.85, count: 6 },
+    { kind: "gnarl", s: [1, 1.3], r: 0.75, count: 5 },
+    { kind: "lantern", s: [0.85, 1], r: 0.35, count: 5 },
+    { kind: "pine", s: [1.1, 1.7], r: 0.5, count: 26, clump: true },
+    { kind: "shroom", s: [0.4, 0.6], r: 0.85, count: 9 },
+    { kind: "bush", s: [0.8, 1.2], r: 0.36, count: 16 },
+    { kind: "boulder", s: [0.6, 1.1], r: 0.55, count: 9 },
+    { kind: "shard", s: [0.9, 1.4], r: 0.4, count: 8 },
   ],
   lava: [
-    { kind: "dead", s: [1.2, 1.8], r: 0.4, count: 16 },
-    { kind: "puffGold", s: [0.9, 1.3], r: 0.6, count: 10, clump: true },
-    { kind: "rockC", s: [2.2, 3.4], r: 0.3, count: 16 },
-    { kind: "rockB", s: [2, 2.8], r: 0.3, count: 10 },
-    { kind: "stones", s: [1.6, 2], r: 0.35, count: 5 },
-    { kind: "crystal", s: [1.2, 1.9], r: 0.35, count: 12 },
+    { kind: "volcano", s: [0.95, 0.95], r: 1.9, count: 1, back: true },
+    { kind: "bones", s: [1, 1], r: 1.15, count: 1 },
+    { kind: "basalt", s: [1.1, 1.6], r: 0.6, count: 8, clump: true },
+    { kind: "vent", s: [0.9, 1.3], r: 0.6, count: 6 },
+    { kind: "ember", s: [1, 1.4], r: 0.5, count: 12 },
+    { kind: "bones", s: [0.6, 0.6], r: 1.15, count: 1 },
+    { kind: "boulder", s: [0.7, 1.3], r: 0.55, count: 13 },
+    { kind: "shard", s: [0.9, 1.4], r: 0.4, count: 11 },
   ],
 };
+
+/** Vật quay mặt về phía máy quay (có mặt trước) */
+const FACING = new Set<DecorKind>(["cottage", "mill", "oak", "well", "statue", "ruin", "lantern", "volcano"]);
 
 /** Ao + suối chảy ra mép trước của đảo (thành thác). Chỉ là hình vẽ, không ảnh hưởng luật chơi */
 export interface Pond {
@@ -143,7 +160,8 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
     return !taken.some((t) => Math.hypot(t.x - x, t.z - z) < (t.r + rad) * 0.86);
   };
   for (const rule of RULES[map.id] ?? RULES.valley) {
-    const list: Placed[] = [];
+    // cùng loại có thể có hai dòng luật (con lớn, con nhỏ)
+    const list = out.get(rule.kind) ?? [];
     for (let n = 0, guard = 0; n < rule.count && guard < 4000; guard++) {
       const s = rule.s[0] + r.next() * (rule.s[1] - rule.s[0]);
       const rad = rule.r * s;
@@ -154,8 +172,7 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
       if (rule.back && z > -2) continue;
       if (!free(x, z, rad)) continue;
       taken.push({ x, z, r: rad });
-      const facing = rule.kind === "house" || rule.kind === "mill";
-      list.push({ x, z, s, rot: facing ? 0.35 + (r.next() - 0.5) * 0.9 : r.next() * Math.PI * 2, tone: r.next() });
+      list.push({ x, z, s, rot: FACING.has(rule.kind) ? 0.35 + (r.next() - 0.5) * 0.9 : r.next() * Math.PI * 2, tone: r.next() });
       n++;
     }
     out.set(rule.kind, list);
@@ -171,17 +188,33 @@ export const SHADOW_R: Record<DecorKind, number> = {
   puffGold: 0.58,
   pine: 0.5,
   bush: 0.36,
-  dead: 0.22,
-  house: 0.85,
   mill: 0.85,
   hay: 0.34,
-  rockA: 0.16,
-  rockB: 0.16,
-  rockC: 0.18,
-  stones: 0.25,
-  crystal: 0.26,
   barrel: 0.12,
   crate: 0.14,
+  boulder: 0.5,
+  shard: 0.34,
+  cottage: 0.85,
+  oak: 1.0,
+  well: 0.5,
+  farm: 0.85,
+  shroom: 0.7,
+  ruin: 1.0,
+  statue: 0.9,
+  lantern: 0.28,
+  gnarl: 0.55,
+  volcano: 2.0,
+  basalt: 0.55,
+  vent: 0.5,
+  bones: 0.8,
+  ember: 0.34,
+};
+
+/** Quầng sáng hắt xuống đất (vẽ sẵn vào mặt đất): [bán kính khi s = 1, màu, độ đậm] */
+export const GLOW: Partial<Record<string, Partial<Record<DecorKind, [number, string, number]>>>> = {
+  mist: { shroom: [1.5, "120,230,255", 0.42], lantern: [1.2, "130,255,235", 0.5], statue: [1.7, "90,240,225", 0.28], shard: [0.9, "190,140,255", 0.4] },
+  lava: { volcano: [3.4, "255,96,24", 0.55], vent: [1.35, "255,110,30", 0.6], ember: [0.8, "255,90,20", 0.35], shard: [0.8, "255,90,60", 0.4], bones: [1.3, "255,110,40", 0.22] },
+  valley: { shard: [0.8, "120,220,255", 0.4] },
 };
 
 /** Viên đá bờ đường: chạy theo hai mép đường, vòng theo góc ngoài, bỏ chỗ giao nhau / cầu / cổng */

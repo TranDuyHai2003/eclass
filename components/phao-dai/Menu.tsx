@@ -8,6 +8,8 @@ import type { Grade, Topic } from "@/lib/phao-dai/questions";
 import { SoundIcon } from "./icons";
 import { preloadKit } from "./kit";
 import { preloadChars } from "./chars";
+import { preloadFiles, propFiles } from "./props";
+import { towerFiles } from "./Towers";
 import { Sky } from "./Overlay";
 import { bestKey, loadBest, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier } from "./storage";
 import { Tutorial } from "./Tutorial";
@@ -102,7 +104,9 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
   useEffect(() => {
     preloadKit();
     preloadChars();
+    preloadFiles(towerFiles());
   }, []);
+  useEffect(() => preloadFiles(propFiles(mapId)), [mapId]);
   const gen = topics.filter((t) => !t.bank);
   const bank = topics.filter((t) => t.bank);
   const byGrade = (list: Topic[], g: Grade) => list.filter((t) => t.grade === g);

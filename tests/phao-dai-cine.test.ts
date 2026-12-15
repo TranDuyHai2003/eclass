@@ -2,7 +2,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { Controller } from "@/components/phao-dai/controller";
-import { tierGeometry } from "@/components/phao-dai/tower-tiers";
 import { WAVES } from "@/lib/phao-dai/config";
 import { startWave } from "@/lib/phao-dai/sim";
 
@@ -42,15 +41,4 @@ describe("Pháo Đài Pha Lê: đoạn máy quay", () => {
     assert.equal(c.cine, null);
     assert.equal(c.running, true);
   });
-});
-
-describe("Pháo Đài Pha Lê: tháp theo cấp", () => {
-  for (const kind of ["cannon", "tesla", "frost"] as const) {
-    test(`${kind}: cấp 1 giữ nguyên, cấp 2 có thêm phần mới, cấp 3 nhiều hơn cấp 2`, () => {
-      assert.equal(tierGeometry(kind, 0), null);
-      const n = (l: number) => tierGeometry(kind, l)!.body.attributes.position.count;
-      assert.ok(n(1) > 0);
-      assert.ok(n(2) > n(1));
-    });
-  }
 });

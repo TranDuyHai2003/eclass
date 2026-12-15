@@ -1,7 +1,7 @@
 "use client";
 /**
  * Cảnh vật trên đảo (PLAN-do-hoa-moi GĐ 3b): cây, nhà, cối xay gió, bụi hoa, đá, bờ đá dọc đường, ao + suối + thác nước.
- * Chỗ đặt lấy từ decor.ts (cố định theo seed), mô hình dựng ở scenery-models.ts; đá / thùng vẫn là KayKit.
+ * Chỗ đặt lấy từ decor.ts (cố định theo seed). Cây, bụi dựng ở scenery-models.ts; công trình riêng từng bản đồ ở props.tsx; thùng gỗ là KayKit.
  */
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -10,9 +10,11 @@ import type { MapDef } from "@/lib/phao-dai/map";
 import { curbStones, decorPlacements, pondDistance, PONDS, type DecorKind, type Placed } from "./decor";
 import { windMaterial } from "./Island";
 import { useKitGeometry, type KitName } from "./kit";
-import { crystalClusterGeometry } from "./models";
+import { glowMaterial } from "./creatures";
 import { outlineMaterial, smoothNormals } from "./outline";
-import { burntTree, bushGeometry, curbGeometry, hayGeometry, houseGeometry, MILL_HUB, millGeometry, millSailGeometry, pineTree, puffTree } from "./scenery-models";
+import { PROPS, useProp } from "./props";
+import { mistTexture } from "./textures";
+import { bushGeometry, curbGeometry, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, pineTree, puffTree } from "./scenery-models";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -53,7 +55,34 @@ function KitMany({ name, items, shadow }: { name: KitName; items: Placed[]; shad
   return <Many geo={geometry} mat={material} items={items} shadow={shadow} lo="#fff3e4" hi="#ffffff" />;
 }
 
-const KIT_KIND: Partial<Record<DecorKind, KitName>> = { rockA: "rockA", rockB: "rockB", rockC: "rockC", stones: "stones", barrel: "barrel", crate: "crate" };
+const KIT_KIND: Partial<Record<DecorKind, KitName>> = { barrel: "barrel", crate: "crate" };
+
+function Prop({ name, items, shadow }: { name: string; items: Placed[]; shadow: boolean }) {
+  return <Many geo={useProp(`canh/${name}`)} mat={glowMaterial()} items={items} shadow={shadow} lo="#e9e4ea" outline={0.026} />;
+}
+
+/** Khói bốc từ miệng núi lửa, miệng phun */
+function Smoke({ at, top, size, color }: { at: Placed; top: number; size: number; color: string }) {
+  const refs = useRef<(THREE.Sprite | null)[]>([]);
+  useFrame((st) => {
+    refs.current.forEach((s, i) => {
+      if (!s) return;
+      const k = (st.clock.elapsedTime * 0.14 + i / refs.current.length + at.tone) % 1;
+      s.position.set(at.x + k * k * size * 1.2, top + k * size * 2.4, at.z - k * size * 0.5);
+      s.scale.setScalar(size * (0.5 + k * 1.3));
+      s.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.6;
+    });
+  });
+  return (
+    <>
+      {[0, 1, 2, 3].map((i) => (
+        <sprite key={i} ref={(s) => void (refs.current[i] = s)}>
+          <spriteMaterial map={mistTexture()} color={color} transparent depthWrite={false} />
+        </sprite>
+      ))}
+    </>
+  );
+}
 
 /** Màu tán lá theo bản đồ: [chân tán, ngọn] */
 const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
@@ -76,22 +105,19 @@ export function Scenery({ map, high, hide }: { map: MapDef; high: boolean; hide?
     const leaf = LEAF[map.id] ?? LEAF.valley;
     const g: Partial<Record<DecorKind, THREE.BufferGeometry>> = {
       bush: bushGeometry(),
-      dead: burntTree(),
       hay: hayGeometry(),
-      crystal: crystalClusterGeometry(),
       mill: millGeometry(),
     };
     for (const k of ["puff", "puffPink", "puffGold"] as const) if (leaf[k]) g[k] = puffTree(...leaf[k]!, k.length);
     if (leaf.pine) g.pine = pineTree(...leaf.pine);
     return g;
   }, [map.id]);
-  const houses = useMemo(() => [houseGeometry("#b8402f", "#f2735a"), houseGeometry("#2f6fb8", "#62b4f0")], []);
+  const props = PROPS[map.id] ?? PROPS.valley;
   const curb = useMemo(() => curbGeometry(), []);
   const mats = useMemo(
     () => ({
       leaf: windMaterial(1.5, "leaf", 0.55),
       solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-      crystal: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, emissive: "#3aa6e8", emissiveIntensity: 0.55, roughness: 0.25 }),
     }),
     [],
   );
@@ -101,14 +127,21 @@ export function Scenery({ map, high, hide }: { map: MapDef; high: boolean; hide?
       {[...place.entries()].map(([kind, items]) => {
         const kit = KIT_KIND[kind];
         if (kit) return <KitMany key={kind} name={kit} items={items} shadow={high} />;
-        if (kind === "house") return houses.map((g, i) => <Many key={`h${i}`} geo={g} mat={mats.solid} items={items.filter((_, k) => k % 2 === i)} shadow={high} outline={0.032} />);
+        const files = props[kind];
+        if (files) return files.map((f, i) => <Prop key={f} name={f} items={items.filter((_, k) => k % files.length === i)} shadow={high} />);
         const geo = geos[kind];
         if (!geo) return null;
         const leafy = kind.startsWith("puff") || kind === "pine" || kind === "bush";
-        return <Many key={kind} geo={geo} mat={kind === "crystal" ? mats.crystal : leafy ? mats.leaf : mats.solid} items={items} shadow={high} lo={leafy ? "#dfe6d2" : "#ffffff"} outline={kind === "mill" ? 0.032 : 0} />;
+        return <Many key={kind} geo={geo} mat={leafy ? mats.leaf : mats.solid} items={items} shadow={high} lo={leafy ? "#dfe6d2" : "#ffffff"} outline={kind === "mill" ? 0.032 : 0} />;
       })}
       {(place.get("mill") ?? []).map((m, i) => (
         <Sails key={i} at={m} shadow={high} />
+      ))}
+      {(place.get("volcano") ?? []).map((m, i) => (
+        <Smoke key={i} at={m} top={2.3 * m.s} size={1.5} color="#c99aa0" />
+      ))}
+      {(place.get("vent") ?? []).slice(0, high ? 4 : 0).map((m, i) => (
+        <Smoke key={i} at={m} top={0.4 * m.s} size={0.5} color="#f0b8a0" />
       ))}
       <Many geo={curb} mat={mats.solid} items={curbs} shadow={high} lo={curbLo} hi={curbHi} />
       {PONDS[map.id] && <PondWater map={map} />}

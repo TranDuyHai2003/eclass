@@ -81,23 +81,6 @@ export function bushGeometry() {
   return merge([paint(lump(0.26, 21, 0.16, 1), "#3f8f35", "#9ddb55", [0, 0.17, 0], [0, 0, 0], [1.1, 0.85, 1]), paint(lump(0.19, 22, 0.16, 1), "#3f8f35", "#8fd04c", [0.24, 0.12, 0.07]), paint(lump(0.17, 23, 0.16, 1), "#3f8f35", "#8fd04c", [-0.2, 0.11, -0.05])]);
 }
 
-/** Nhà nhỏ mái dốc; `roof` màu mái (nhà nhìn về +z) */
-export function houseGeometry(roof: string, roofLight: string) {
-  const prism = new THREE.CylinderGeometry(0.78, 0.78, 1.5, 3, 1).toNonIndexed();
-  return merge([
-    paint(new THREE.BoxGeometry(1.2, 0.18, 1.1), "#8d8579", "#b3aa9b", [0, 0.09, 0], [0, 0, 0], [1, 1, 1], true),
-    paint(new THREE.BoxGeometry(1.08, 0.66, 0.96), "#e9d3a6", "#fff0cf", [0, 0.48, 0], [0, 0, 0], [1, 1, 1], true),
-    // khung gỗ
-    ...([-0.5, 0.5] as const).flatMap((x) => [0.44, -0.44].map((z) => paint(new THREE.BoxGeometry(0.11, 0.68, 0.11), "#7a4a28", "#95602f", [x, 0.48, z], [0, 0, 0], [1, 1, 1], true))),
-    // mái (lăng trụ tam giác nằm ngang)
-    paint(prism, roof, roofLight, [0, 1.06, 0], [Math.PI / 2, 0, Math.PI / 2], [0.92, 0.9, 0.78], true),
-    // ống khói, cửa, cửa sổ
-    paint(new THREE.BoxGeometry(0.17, 0.5, 0.17), "#8a6f62", "#b89a8a", [0.3, 1.35, -0.18], [0, 0, 0], [1, 1, 1], true),
-    paint(new THREE.BoxGeometry(0.28, 0.44, 0.05), "#6b3f22", "#8a5530", [-0.18, 0.4, 0.49], [0, 0, 0], [1, 1, 1], true),
-    paint(new THREE.BoxGeometry(0.24, 0.22, 0.05), "#ffd56b", "#fff0a8", [0.24, 0.52, 0.49], [0, 0, 0], [1, 1, 1], true),
-  ]);
-}
-
 /** Thân cối xay gió (cánh quạt vẽ riêng để quay, tâm ở MILL_HUB) */
 export const MILL_HUB: V3 = [0, 1.95, 0.62];
 export function millGeometry() {

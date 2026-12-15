@@ -14,7 +14,7 @@ function load(name: string) {
   const bin = b.subarray(28 + n);
   const acc = json.accessors.map((a: { bufferView: number; count: number; componentType: number; type: string; normalized?: boolean }) => {
     const v = json.bufferViews[a.bufferView];
-    const T = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType as 5120]!;
+    const T = { 5120: Int8Array, 5122: Int16Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType as 5120]!;
     const raw = Uint8Array.from(bin.subarray(v.byteOffset, v.byteOffset + v.byteLength));
     return new THREE.BufferAttribute(new T(raw.buffer), { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type]!, a.normalized);
   });
@@ -38,7 +38,7 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
       assert.ok(g.index!.count / 3 <= maxTris, `${g.index!.count / 3} tam giác`);
       for (const j of joints) assert.ok(rig.joints.some((x) => x.name === j), `thiếu khớp ${j}`);
       rig.joints.forEach((j, i) => assert.ok(j.parent < i));
-      const m = readModel(g);
+      const m = readModel(g, rig.scale);
       assert.ok(m.bone.every((b) => b < rig.joints.length));
       for (const clip of ["walk", "death"]) {
         for (let k = 0; k <= 8; k++) {
@@ -57,7 +57,7 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
 
   test("tư thế 0 giữ nguyên hình gốc; lưới có nhóm vật liệu (thiếu nhóm thì InstancedMesh không vẽ) và viền tính sẵn", () => {
     const { rig, g } = load("bat");
-    const m = readModel(g);
+    const m = readModel(g, rig.scale);
     const still = poseGeometry(m, jointMatrices(rig, rig.joints.map(() => [0, 0, 0, 0, 0, 0])));
     const p = still.attributes.position.array;
     for (let i = 0; i < p.length; i += 97) assert.ok(Math.abs(p[i] - m.position[i]) < 1e-4);

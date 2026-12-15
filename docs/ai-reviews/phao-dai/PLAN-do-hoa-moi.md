@@ -184,12 +184,28 @@ hình KayKit gắn thêm chi tiết.
 | Đợt | Việc | Trạng thái |
 |---|---|---|
 | 5a | Quái đúng tên: Sói Bóng Đêm (bốn chân, bờm tím), Golem Đá (đá xanh phủ rêu), Dơi Quỷ (cánh đập) | Xong 15/12 |
-| 5b | Bản đồ: mỗi bản đồ một bộ công trình riêng (thung lũng, đèo sương, cầu dung nham), cổng quái riêng | |
-| 5c | Tháp: ba mô hình riêng, ba cấp khác hẳn nhau | |
-| 5d | Vẽ lại ảnh thẻ bản đồ, rà lại người canh tháp và màn chọn | |
+| 5b | Bản đồ: mỗi bản đồ một bộ công trình riêng (thung lũng, đèo sương, cầu dung nham), cổng quái riêng | Xong 15/12 |
+| 5c | Tháp: ba mô hình riêng, ba cấp khác hẳn nhau | Xong 15/12 |
+| 5d | Vẽ lại ảnh thẻ bản đồ, rà lại người canh tháp và màn chọn | Xong 15/12 (giữ người canh KayKit) |
 
 **Nguyên tắc:**
 - Chỉ đổi phần vẽ. Không đổi engine, cân bằng, đường đi, chỗ đặt tháp.
 - Thiết kế gốc, dựng bằng script Blender trong `scripts/`, không tải mô hình ngoài.
 - Không làm chậm máy yếu: FPS điện thoại mức Tự động và Thấp không thấp hơn GĐ 4. Dung lượng tải không tăng (bỏ file KayKit không còn dùng).
 - Sáng tối, màu phải tách được quái khỏi nền ở cả ba bản đồ.
+
+**Đã làm (15/12):**
+- **Quái** (`scripts/phao-dai-quai.py`, `components/phao-dai/creatures.ts`): sói bốn chân bờm tím, golem đá phủ rêu mắt xanh, dơi tròn cánh đỏ.
+  Mỗi con là các khối cứng gắn vào khớp; động tác đi và ngã tính sẵn thành tư thế mẫu trong file, game nội suy rồi nướng khung hình như cũ.
+  Golem đá ngã thì vỡ thành từng tảng. Đợt đông quái đi so le hai hàng (chỉ phần vẽ) để không dính thành một dải.
+- **Bản đồ** (`scripts/phao-dai-canh.py`, `props.tsx`): thung lũng có nhà trên cây, nhà mái ngói, giếng, ruộng rau; đèo sương có đầu tượng
+  cổ, đền đổ, nấm khổng lồ phát sáng, đèn đá, cây cổ thụ; cầu dung nham có núi lửa bốc khói, cột đá lục giác, miệng phun, xương rồng,
+  đất nứt đỏ. Lâu đài riêng ba sắc mái, cổng quái hình miệng quỷ riêng từng bản đồ, xoáy phép vẽ bằng shader. Quầng sáng của nấm, đèn,
+  dung nham vẽ sẵn vào mặt đất nên không tốn đèn thật.
+- **Tháp** (`scripts/phao-dai-thap.py`, `Towers.tsx`): Pháo là lô cốt đá vàng, nòng pháo và pháo thủ cùng xoay, nòng giật lùi khi bắn,
+  cấp 3 nòng đầu rồng. Sét là tháp đá tím quấn dây đồng, 2, 3, 4 càng thu lôi theo cấp. Băng là tháp xanh phủ tuyết, tinh thể băng lớn dần.
+- File mô hình chung một dạng gọn: vị trí 16 bit, pháp tuyến và màu 8 bit, không ảnh texture. Bỏ 2 bộ xương KayKit và 19 mô hình
+  KayKit không còn dùng; tổng tải mỗi bản đồ khoảng 4,0 đến 4,1 MB, bản cũ 4,2 MB.
+
+**Đo (Intel UHD, đợt 9, 7 tháp, cùng cảnh với bản cũ):** điện thoại 390×844 Tự động 48 đến 51 FPS (cũ 50 đến 53), Thấp 59 đến 63
+(cũ 59 đến 62); laptop Tự động 45 (cũ 45,5); Cao 29 (cũ 30). Test 2098, e2e 20/20.

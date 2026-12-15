@@ -17,6 +17,8 @@ export interface Rig {
   joints: { name: string; parent: number; at: [number, number, number] }[];
   clips: Record<string, Clip>;
   height: number;
+  /** Hệ số giải nén vị trí */
+  scale: number;
 }
 
 /** Tư thế tại k ∈ [0, 1]: `loop` thì tư thế cuối nối về tư thế đầu, không thì dừng ở tư thế cuối */
@@ -90,8 +92,8 @@ export interface Model {
 
 const models = new WeakMap<THREE.BufferGeometry, Model>();
 
-/** Đọc lưới của scripts/phao_dai_blender.py: giải màu (lưu căn bậc hai) và pháp tuyến 8 bit */
-export function readModel(g: THREE.BufferGeometry): Model {
+/** Đọc lưới của scripts/phao_dai_blender.py: vị trí 16 bit nhân `scale`, màu lưu căn bậc hai, pháp tuyến 8 bit; thiếu _bone = một khớp */
+export function readModel(g: THREE.BufferGeometry, scale: number): Model {
   const hit = models.get(g);
   if (hit) return hit;
   const n = g.attributes.position.count;
@@ -101,11 +103,11 @@ export function readModel(g: THREE.BufferGeometry): Model {
   const bone = new Uint8Array(n);
   const { position: p, _nrm: q, color: c, _bone: b } = g.attributes;
   for (let i = 0; i < n; i++) {
-    position.set([p.getX(i), p.getY(i), p.getZ(i)], i * 3);
+    position.set([p.getX(i) * scale, p.getY(i) * scale, p.getZ(i) * scale], i * 3);
     const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1;
     normal.set([q.getX(i) / l, q.getY(i) / l, q.getZ(i) / l], i * 3);
     color.set([c.getX(i) ** 2, c.getY(i) ** 2, c.getZ(i) ** 2, c.getW(i)], i * 4);
-    bone[i] = b.getX(i);
+    bone[i] = b ? b.getX(i) : 0;
   }
   const m: Model = { index: g.index as THREE.BufferAttribute, position, normal, hull: hullNormals(position, normal, bone), color: new THREE.BufferAttribute(color, 4), bone };
   models.set(g, m);
@@ -157,7 +159,7 @@ export function bakeCreature(scene: THREE.Object3D, name: string, count: number,
     if ((o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh;
   });
   if (!clip || !mesh) throw new Error(`Mô hình thiếu động tác ${name}`);
-  const model = readModel((mesh as THREE.Mesh).geometry);
+  const model = readModel((mesh as THREE.Mesh).geometry, rig.scale);
   const frames = Array.from({ length: count }, (_, f) => poseGeometry(model, jointMatrices(rig, samplePose(clip, loop ? f / count : f / Math.max(1, count - 1), loop))));
   return { frames, materials: [glowMaterial()] as THREE.Material[], duration: clip.sec, unit: 1 / rig.height };
 }

@@ -10,7 +10,7 @@ import { SKILLS } from "@/lib/phao-dai/config";
 import { createRng } from "@/lib/world/rng";
 import type { EnemyKind } from "@/lib/phao-dai/config";
 import type { Controller } from "./controller";
-import { kitTowerTop } from "./KitScene";
+import { towerMuzzle } from "./Towers";
 import { outlineMaterial, smoothNormals } from "./outline";
 import { CELL, SpriteLayer, type Cell } from "./sprites";
 
@@ -214,7 +214,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     const topOf = (id: number) => {
       const t = tower(id);
       const p = t ? g.map.pads[t.pad] : g.map.core;
-      return { x: p.x, y: (t ? kitTowerTop(t.kind, t.level) : 2) + 0.35, z: p.z, aim: t?.aim ?? 0, level: t?.level ?? 0 };
+      return { x: p.x, y: (t ? towerMuzzle(t.kind, t.level) : 2) + 0.35, z: p.z, aim: t?.aim ?? 0, level: t?.level ?? 0 };
     };
 
     // ── sự kiện mới ──
@@ -381,7 +381,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         let best = g.map.pads[0];
         for (const p of g.map.pads) if (Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(best.x - s.x, best.z - s.z)) best = p;
         const t = g.towers.find((x) => g.map.pads[x.pad] === best);
-        o = { sx: s.x, sz: s.z, sy: t ? kitTowerTop(t.kind, t.level) + 0.3 : 2, trail: 0, seen: now };
+        o = { sx: s.x, sz: s.z, sy: t ? towerMuzzle(t.kind, t.level) + 0.3 : 2, trail: 0, seen: now };
         shots.current.set(s.id, o);
       }
       o.seen = now;
