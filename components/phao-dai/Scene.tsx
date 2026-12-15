@@ -14,10 +14,12 @@ import { ENEMIES, SKILLS, TOWERS, type EnemyKind, type TowerKind } from "@/lib/p
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
-import type { Controller } from "./controller";
+import type { Cine, Controller } from "./controller";
+import { Boss } from "./Boss";
+import { Fx } from "./Fx";
 import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
 import { islandShape } from "./island-shape";
-import { KitCastle, KitTower, kitTowerTop } from "./KitScene";
+import { KitCastle, KitTower } from "./KitScene";
 import { Scenery } from "./Scenery";
 import { BAT_Y, PALETTE, torchGeometry } from "./models";
 import type { Tier } from "./storage";
@@ -122,11 +124,9 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
       {/* nhân vật KayKit (chars.tsx) — tải bất đồng bộ, nướng khung hình một lần */}
       <Suspense fallback={null}>
         <Enemies ctrl={ctrl} high={high} />
+        <Boss ctrl={ctrl} high={high} />
       </Suspense>
-      <Shots ctrl={ctrl} />
-      <Meteors ctrl={ctrl} />
-      <Effects ctrl={ctrl} />
-      <Particles ctrl={ctrl} high={high} />
+      <Fx ctrl={ctrl} high={high} />
     </>
   );
 }
@@ -204,6 +204,8 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
   const view = useRef<View>({ u: 0, v: 0, zoom: 1 });
   const goal = useRef<View>({ u: 0, v: 0, zoom: 1 });
   const steady = useRef(new THREE.Matrix4());
+  /** Đoạn máy quay bay: w = 1 ở khung đặc biệt, 0 ở khung người chơi đang đặt */
+  const fly = useRef<{ w: number; kind: Cine["kind"]; x: number; z: number }>({ w: ctrl.cine?.kind === "intro" ? 1 : 0, kind: "intro", x: 0, z: 0 });
 
   // hướng nhìn, khung đảo / vùng chơi trên mặt phẳng camera, giới hạn phóng
   const frame = useMemo(() => {
@@ -330,6 +332,12 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     let lastTap = { at: -1e9, x: 0, y: 0 };
     const down = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
+      // đang lia máy quay: bấm là bỏ qua, không tính là chọn bệ
+      if (ctrl.cine && ctrl.cine.kind !== "win") {
+        ctrl.skipCine();
+        ctrl.gestureMoved = true;
+        return;
+      }
       const p = local(e);
       if (pts.size === 0) {
         ctrl.gestureMoved = false;
@@ -410,7 +418,25 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       w.u += (g.u - w.u) * k;
       w.v += (g.v - w.v) * k;
     }
-    place(c, w);
+    const cine = ctrl.cine;
+    const f = fly.current;
+    const step = Math.min(dt, 0.05);
+    if (cine) Object.assign(f, { kind: cine.kind, x: cine.x, z: cine.z });
+    if (cine && cine.kind !== "intro") f.w = Math.min(1, f.w + step / 0.7);
+    else f.w = Math.max(0, f.w - step / (cine ? 1.9 : 0.55));
+    ctrl.flying = f.w > 0.001;
+    if (ctrl.flying) {
+      const e = f.w * f.w * (3 - 2 * f.w);
+      const home = frame.home;
+      const at = (x: number, y: number, z: number, m: number): View => {
+        const q = new THREE.Vector3(x, y, z);
+        return { u: q.dot(frame.right), v: q.dot(frame.up), zoom: home.zoom * m };
+      };
+      // thắng: bảng kết quả nằm giữa màn hình nên lâu đài né sang phải (máy ngang) hoặc lên trên (máy dọc)
+      const beside = (p: View): View => (size.width > size.height ? { ...p, u: p.u - (size.width * 0.31) / p.zoom } : { ...p, v: p.v - (size.height * 0.35) / p.zoom });
+      const t: View = f.kind === "intro" ? { u: home.u, v: home.v - 7, zoom: frame.zMin * 0.5 } : f.kind === "boss" ? at(f.x, 1.6, f.z, 2.1) : beside(at(f.x, 2.6, f.z, 1.35));
+      place(c, { u: w.u + (t.u - w.u) * e, v: w.v + (t.v - w.v) * e, zoom: Math.exp(Math.log(w.zoom) * (1 - e) + Math.log(t.zoom) * e) });
+    } else place(c, w);
     const a = shakeAmount(ctrl);
     if (a > 0.001) {
       const t = ctrl.clock;
@@ -842,6 +868,7 @@ const FLAT = new THREE.Quaternion().setFromAxisAngle(_xAxis, -Math.PI / 2);
 /** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
 const FLASH = new THREE.Color(2.4, 2.4, 2.4);
 const FLASH_SEC = 0.09;
+const HIT_SEC = 0.2;
 /** Xác ngã: động tác ngã rồi nằm, sau đó lún xuống đất */
 const CORPSE_HOLD = 0.7;
 const CORPSE_SINK = 0.6;
@@ -861,7 +888,7 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const soft = softTexture();
   const MAX_BARS = 160;
   /** máu lần trước + hạn loé, vị trí cuối của từng con (để đặt xác) */
-  const track = useRef(new Map<number, { hp: number; flash: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number }>());
+  const track = useRef(new Map<number, { hp: number; flash: number; hitAt: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number }>());
   const corpses = useRef<Corpse[]>([]);
   const fxSeq = useRef(0);
 
@@ -928,27 +955,37 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const f = frozen ? Math.floor(phase * F) % F : Math.floor(((clock * c.rate) / b.duration + phase) * F) % F;
       const mesh = refs.current[e.kind]?.[f];
       const list = counts[e.kind];
-      if (!mesh || list[f] >= MAX_ENEMIES[e.kind]) continue;
-      const i = list[f]++;
+      // trùm vẽ riêng (Boss.tsx), ở đây chỉ lo bóng + thanh máu
+      const boss = e.kind === "boss";
+      if (!boss && (!mesh || list[f] >= MAX_ENEMIES[e.kind])) continue;
+      const i = boss ? 0 : list[f]++;
       const tt = frozen ? 0 : clock;
       const y = def.flying ? BAT_Y + Math.sin(tt * 4 + e.id) * 0.12 : 0;
-      _q.setFromAxisAngle(_yAxis, e.angle);
-      const sc = b.unit * c.height;
-      _m.compose(_p.set(e.x, y, e.z), _q, _s.set(sc, sc, sc));
-      mesh.setMatrixAt(i, _m);
-      // trúng đòn → loé trắng
+      // trúng đòn → loé trắng, giật lùi và bẹp xuống một chút
       let t0 = tr.get(e.id);
       if (!t0) {
-        t0 = { hp: e.hp, flash: 0, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock };
+        t0 = { hp: e.hp, flash: 0, hitAt: -9, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock };
         tr.set(e.id, t0);
       }
-      if (e.hp < t0.hp) t0.flash = clock + FLASH_SEC;
+      if (e.hp < t0.hp) {
+        t0.flash = clock + FLASH_SEC;
+        if (clock - t0.hitAt > HIT_SEC) t0.hitAt = clock;
+      }
+      const hk = (clock - t0.hitAt) / HIT_SEC;
+      const jolt = hk < 1 ? Math.sin(hk * Math.PI) : 0;
+      const back = jolt * 0.16;
+      _q.setFromAxisAngle(_yAxis, e.angle);
+      const sc = b.unit * c.height;
+      _m.compose(_p.set(e.x - Math.sin(e.angle) * back, y, e.z - Math.cos(e.angle) * back), _q, _s.set(sc * (1 + jolt * 0.1), sc * (1 - jolt * 0.14), sc * (1 + jolt * 0.1)));
+      if (!boss && mesh) mesh.setMatrixAt(i, _m);
       Object.assign(t0, { hp: e.hp, x: e.x, z: e.z, y, angle: e.angle, seen: clock });
-      const tint = c.tint;
-      if (clock < t0.flash) mesh.setColorAt(i, FLASH);
-      else if (frozen) mesh.setColorAt(i, FROZEN);
-      else if (e.slowUntil > g.t) mesh.setColorAt(i, ICY);
-      else mesh.setColorAt(i, _c.setRGB(tint[0], tint[1], tint[2]));
+      if (!boss && mesh) {
+        const tint = c.tint;
+        if (clock < t0.flash) mesh.setColorAt(i, FLASH);
+        else if (frozen) mesh.setColorAt(i, FROZEN);
+        else if (e.slowUntil > g.t) mesh.setColorAt(i, ICY);
+        else mesh.setColorAt(i, _c.setRGB(tint[0], tint[1], tint[2]));
+      }
       // bóng tròn dưới chân
       if (shadows.current && ns < MAX_BARS) {
         const r = e.kind === "boss" ? 2.6 : e.kind === "golem" ? 1.55 : def.flying ? 0.9 : 1.2;
@@ -990,7 +1027,7 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         }
       }
       const t = best !== null ? tr.get(best)! : null;
-      corpses.current.push({ kind: ev.kind, x: ev.x, z: ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: fx.at });
+      if (ev.kind !== "boss") corpses.current.push({ kind: ev.kind, x: ev.x, z: ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: fx.at });
       if (best !== null) tr.delete(best);
       if (corpses.current.length > MAX_CORPSES) corpses.current.shift();
     }
@@ -1090,479 +1127,5 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         <meshBasicMaterial depthTest={false} transparent />
       </instancedMesh>
     </group>
-  );
-}
-
-function Shots({ ctrl }: { ctrl: Controller }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const MAX = 64;
-  useFrame(() => {
-    const m = ref.current;
-    if (!m) return;
-    let i = 0;
-    for (const s of ctrl.game.shots) {
-      if (i >= MAX) break;
-      m.setMatrixAt(i++, _m.compose(_p.set(s.x, 1.0, s.z), _q.identity(), _s.set(1, 1, 1)));
-    }
-    m.count = i;
-    m.instanceMatrix.needsUpdate = true;
-  });
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, MAX]} frustumCulled={false}>
-      <sphereGeometry args={[0.15, 8, 6]} />
-      <meshStandardMaterial color="#2b2f3a" emissive="#ff7a1a" emissiveIntensity={0.25} />
-    </instancedMesh>
-  );
-}
-
-/** Thiên thạch đang rơi (đọc g.meteors): vòng đánh dấu trên đất + khối đá cháy lao xuống */
-function Meteors({ ctrl }: { ctrl: Controller }) {
-  const rocks = useRef<THREE.InstancedMesh>(null);
-  const glows = useRef<THREE.InstancedMesh>(null);
-  const marks = useRef<THREE.InstancedMesh>(null);
-  const camera = useThree((s) => s.camera);
-  const soft = softTexture();
-  const MAX = 12;
-  const FALL = 0.5;
-  useFrame(() => {
-    const g = ctrl.game;
-    let nr = 0;
-    let nm = 0;
-    for (const m of g.meteors) {
-      if (nm >= MAX) break;
-      const left = m.at - g.t;
-      const pulse = 1 + Math.sin(ctrl.clock * 14) * 0.08;
-      marks.current?.setMatrixAt(nm++, _m.compose(_p.set(m.x, 0.06, m.z), FLAT, _s.setScalar(SKILLS.meteor.radius * pulse)));
-      if (left < FALL && rocks.current && glows.current) {
-        const k = 1 - left / FALL;
-        _p.set(m.x - 3 * (1 - k), 0.4 + 10 * (1 - k), m.z - 4 * (1 - k));
-        rocks.current.setMatrixAt(nr, _m.compose(_p, _q.setFromAxisAngle(_yAxis, ctrl.clock * 8), _s.setScalar(1)));
-        glows.current.setMatrixAt(nr, _m.compose(_p, camera.quaternion, _s.setScalar(2.4)));
-        nr++;
-      }
-    }
-    for (const [mesh, c] of [
-      [rocks.current, nr],
-      [glows.current, nr],
-      [marks.current, nm],
-    ] as const) {
-      if (!mesh) continue;
-      mesh.count = c;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  });
-  return (
-    <group>
-      <instancedMesh ref={marks} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <ringGeometry args={[0.88, 1, 32]} />
-        <meshBasicMaterial color="#ff5a1a" transparent opacity={0.85} depthWrite={false} toneMapped={false} />
-      </instancedMesh>
-      <instancedMesh ref={rocks} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <dodecahedronGeometry args={[0.45, 0]} />
-        <meshStandardMaterial color="#5a3a30" emissive="#ff6a1a" emissiveIntensity={1.4} flatShading />
-      </instancedMesh>
-      <instancedMesh ref={glows} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={soft} color="#ff8a3a" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </instancedMesh>
-    </group>
-  );
-}
-
-// ───────────── Hiệu ứng ─────────────
-
-/** Nhiễu cố định theo (thời điểm, chỉ số) cho tia sét gấp khúc */
-const jitter = (a: number, i: number) => {
-  const s = Math.sin(a * 912.7 + i * 78.233) * 43758.5453;
-  return (s - Math.floor(s) - 0.5) * 0.5;
-};
-
-function Effects({ ctrl }: { ctrl: Controller }) {
-  const booms = useRef<THREE.InstancedMesh>(null);
-  const ices = useRef<THREE.InstancedMesh>(null);
-  const coins = useRef<THREE.InstancedMesh>(null);
-  const bolts = useRef<THREE.InstancedMesh>(null);
-  const waves = useRef<THREE.InstancedMesh>(null);
-  const MAX = 96;
-
-  useFrame(() => {
-    const now = ctrl.clock;
-    let nb = 0;
-    let ni = 0;
-    let nc = 0;
-    let nz = 0;
-    let nw = 0;
-    const towerTop = (id: number) => {
-      const t = ctrl.game.towers.find((x) => x.id === id);
-      return t ? kitTowerTop(t.kind, t.level) + 0.35 : 2;
-    };
-    const bolt = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number) => {
-      if (!bolts.current || nz >= MAX) return;
-      _a.set(x1, y1, z1);
-      _b.set(x2, y2, z2);
-      const len = _a.distanceTo(_b);
-      if (len < 1e-3) return;
-      _q.setFromUnitVectors(_yAxis, _d.subVectors(_b, _a).normalize());
-      bolts.current.setMatrixAt(nz++, _m.compose(_a.add(_b).multiplyScalar(0.5), _q, _s.set(1, len, 1)));
-    };
-    const shock = (x: number, z: number, r: number, k: number) => {
-      if (!waves.current || nw >= MAX) return;
-      waves.current.setMatrixAt(nw++, _m.compose(_p.set(x, 0.08, z), FLAT, _s.setScalar(r * (0.3 + k))));
-    };
-    for (const f of ctrl.fx) {
-      const age = now - f.at;
-      const e = f.ev;
-      if ((e.type === "boom" && age < 0.4) || (e.type === "meteor" && age < 0.6)) {
-        const life = e.type === "meteor" ? 0.6 : 0.4;
-        const k = age / life;
-        if (booms.current && nb < MAX) {
-          const s = e.r * (0.35 + 0.75 * Math.sqrt(k)) * (1 - k * 0.5);
-          booms.current.setMatrixAt(nb++, _m.compose(_p.set(e.x, 0.35, e.z), _q.identity(), _s.set(s, s * 0.6, s)));
-        }
-        shock(e.x, e.z, e.r * (e.type === "meteor" ? 1.5 : 1), k);
-      } else if (e.type === "frost" && age < 0.35 && ices.current && ni < MAX) {
-        const s = 0.5 * (1 - age / 0.35) + 0.1;
-        ices.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, 0.6, e.z), _q.setFromAxisAngle(_yAxis, age * 8), _s.set(s, s * 1.4, s)));
-      } else if (e.type === "kill" && age < 0.8 && coins.current && nc < MAX) {
-        const k = age / 0.8;
-        coins.current.setMatrixAt(nc++, _m.compose(_p.set(e.x, 0.7 + k * 1.3, e.z), _q.setFromAxisAngle(_yAxis, age * 10), _s.setScalar(1 - k * 0.6)));
-      } else if (e.type === "zap" && age < 0.16) {
-        // gấp khúc mỗi đoạn thành 3 khúc nhỏ
-        for (let i = 1; i < e.points.length; i++) {
-          const p0 = e.points[i - 1];
-          const p1 = e.points[i];
-          const y0 = i === 1 ? towerTop(e.from) : 0.7;
-          let px = p0.x;
-          let py = y0;
-          let pz = p0.z;
-          for (let s = 1; s <= 3; s++) {
-            const k = s / 3;
-            const nx = p0.x + (p1.x - p0.x) * k + (s < 3 ? jitter(f.at, i * 7 + s) : 0);
-            const ny = y0 + (0.7 - y0) * k + (s < 3 ? jitter(f.at, i * 11 + s) : 0);
-            const nzz = p0.z + (p1.z - p0.z) * k + (s < 3 ? jitter(f.at, i * 13 + s) : 0);
-            bolt(px, py, pz, nx, ny, nzz);
-            px = nx;
-            py = ny;
-            pz = nzz;
-          }
-        }
-      } else if (e.type === "build" && age < 0.5) {
-        shock(e.x, e.z, 1.2, age / 0.5);
-      }
-    }
-    for (const [m, n] of [
-      [booms.current, nb],
-      [ices.current, ni],
-      [coins.current, nc],
-      [bolts.current, nz],
-      [waves.current, nw],
-    ] as const) {
-      if (!m) continue;
-      m.count = n;
-      m.instanceMatrix.needsUpdate = true;
-    }
-  });
-
-  return (
-    <group>
-      <instancedMesh ref={booms} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <icosahedronGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#ffae42" transparent opacity={0.6} depthWrite={false} toneMapped={false} />
-      </instancedMesh>
-      <instancedMesh ref={waves} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <ringGeometry args={[0.8, 1, 32]} />
-        <meshBasicMaterial color="#fff1c9" transparent opacity={0.55} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={ices} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <octahedronGeometry args={[0.5, 0]} />
-        <meshBasicMaterial color="#bdf0ff" transparent opacity={0.75} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={coins} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <cylinderGeometry args={[0.16, 0.16, 0.05, 10]} />
-        <meshStandardMaterial color={PALETTE.gold} emissive="#b8860b" emissiveIntensity={0.6} metalness={0.6} roughness={0.3} />
-      </instancedMesh>
-      <instancedMesh ref={bolts} args={[undefined, undefined, MAX]} frustumCulled={false}>
-        <boxGeometry args={[0.07, 1, 0.07]} />
-        <meshBasicMaterial color="#fff59a" toneMapped={false} />
-      </instancedMesh>
-    </group>
-  );
-}
-
-// ───────────── Hạt (tia lửa, mảnh vỡ, khói, băng, bụi) ─────────────
-
-interface Pool {
-  x: Float32Array;
-  y: Float32Array;
-  z: Float32Array;
-  vx: Float32Array;
-  vy: Float32Array;
-  vz: Float32Array;
-  life: Float32Array;
-  max: Float32Array;
-  size: Float32Array;
-  grav: Float32Array;
-  /** > 0: to dần (khói); ≤ 0: nhỏ dần */
-  grow: Float32Array;
-  col: THREE.Color[];
-  next: number;
-}
-
-function makePool(n: number): Pool {
-  const f = () => new Float32Array(n);
-  return {
-    x: f(),
-    y: f(),
-    z: f(),
-    vx: f(),
-    vy: f(),
-    vz: f(),
-    life: f(),
-    max: f(),
-    size: f(),
-    grav: f(),
-    grow: f(),
-    col: Array.from({ length: n }, () => new THREE.Color()),
-    next: 0,
-  };
-}
-
-const KILL_COLOR: Record<EnemyKind, string[]> = {
-  wolf: ["#5c6182", "#3a3d55"],
-  golem: ["#8d8577", "#7fe9ff"],
-  bat: ["#6a3d8f", "#ff5d73"],
-  boss: ["#ff7a1a", "#5a3a30", "#ffb347"],
-};
-const SPARK = ["#ffe08a", "#ffb347", "#ff7a1a"];
-const SMOKE = ["#9aa0aa", "#7d838e", "#b8bcc4"];
-
-function Particles({ ctrl, high }: { ctrl: Controller; high: boolean }) {
-  const MAX = high ? 700 : 240;
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const pool = useRef<Pool | null>(null);
-  const seen = useRef(0);
-  // seed riêng của phần vẽ hạt (không ảnh hưởng engine)
-  const rng = useMemo(() => createRng(99), []);
-
-  useLayoutEffect(() => {
-    pool.current = makePool(MAX);
-    seen.current = ctrl.fxSeq;
-    if (ref.current) {
-      for (let i = 0; i < MAX; i++) ref.current.setColorAt(i, WHITE);
-      ref.current.count = 0;
-    }
-  }, [MAX, ctrl]);
-
-  useFrame((_, delta) => {
-    const P = pool.current;
-    const mesh = ref.current;
-    if (!P || !mesh) return;
-    const rnd = () => rng.next();
-    const scale = high ? 1 : 0.45;
-    const emit = (
-      x: number,
-      y: number,
-      z: number,
-      count: number,
-      o: {
-        speed: number;
-        up?: number;
-        life: number;
-        size: number;
-        grav?: number;
-        grow?: number;
-        colors: string[];
-      },
-    ) => {
-      const n = Math.max(1, Math.round(count * scale));
-      for (let k = 0; k < n; k++) {
-        const i = P.next;
-        P.next = (P.next + 1) % MAX;
-        const a = rnd() * Math.PI * 2;
-        const sp = o.speed * (0.4 + rnd() * 0.8);
-        P.x[i] = x + (rnd() - 0.5) * 0.2;
-        P.y[i] = y;
-        P.z[i] = z + (rnd() - 0.5) * 0.2;
-        P.vx[i] = Math.cos(a) * sp;
-        P.vz[i] = Math.sin(a) * sp;
-        P.vy[i] = (o.up ?? 1) * (0.5 + rnd()) * o.speed;
-        P.max[i] = P.life[i] = o.life * (0.7 + rnd() * 0.6);
-        P.size[i] = o.size * (0.6 + rnd() * 0.8);
-        P.grav[i] = o.grav ?? -9;
-        P.grow[i] = o.grow ?? 0;
-        P.col[i].set(o.colors[Math.floor(rnd() * o.colors.length)]);
-      }
-    };
-    // sự kiện mới từ lần vẽ trước
-    for (const f of ctrl.fx) {
-      if (f.seq <= seen.current) continue;
-      const e = f.ev;
-      switch (e.type) {
-        case "boom":
-          emit(e.x, 0.4, e.z, 10, {
-            speed: 3,
-            life: 0.5,
-            size: 0.8,
-            colors: SPARK,
-          });
-          emit(e.x, 0.3, e.z, 4, {
-            speed: 0.6,
-            up: 1.2,
-            life: 0.9,
-            size: 1.4,
-            grav: 0.5,
-            grow: 1.5,
-            colors: SMOKE,
-          });
-          break;
-        case "meteor":
-          emit(e.x, 0.5, e.z, 30, {
-            speed: 5,
-            life: 0.7,
-            size: 1,
-            colors: SPARK,
-          });
-          emit(e.x, 0.4, e.z, 14, {
-            speed: 4,
-            up: 1.4,
-            life: 1.1,
-            size: 1.6,
-            grav: -14,
-            colors: ["#5a3a30", "#3a2a24", "#7a5040"],
-          });
-          emit(e.x, 0.3, e.z, 10, {
-            speed: 1,
-            up: 1.4,
-            life: 1.2,
-            size: 2.4,
-            grav: 0.6,
-            grow: 1.4,
-            colors: SMOKE,
-          });
-          break;
-        case "kill":
-          emit(e.x, 0.6, e.z, e.kind === "boss" ? 40 : 7, {
-            speed: e.kind === "boss" ? 4 : 2.4,
-            life: 0.6,
-            size: e.kind === "boss" ? 1.6 : 0.9,
-            colors: KILL_COLOR[e.kind],
-          });
-          emit(e.x, 0.4, e.z, e.kind === "boss" ? 14 : 4, {
-            speed: 0.6,
-            up: 1,
-            life: 0.7,
-            size: 1.2,
-            grav: 0.4,
-            grow: 1.2,
-            colors: ["#e9edf3", "#c9ced8"],
-          });
-          break;
-        case "frost":
-          emit(e.x, 0.7, e.z, 4, {
-            speed: 1.8,
-            life: 0.45,
-            size: 0.7,
-            colors: ["#e6fbff", "#9fe3ff"],
-          });
-          break;
-        case "zap":
-          for (const p of e.points.slice(1))
-            emit(p.x, 0.7, p.z, 3, {
-              speed: 2.4,
-              life: 0.25,
-              size: 0.6,
-              grav: -4,
-              colors: ["#fff59a", "#c77dff"],
-            });
-          break;
-        case "leak": {
-          const c = ctrl.game.map.core;
-          emit(c.x, 2.4, c.z, 14, {
-            speed: 3,
-            life: 0.6,
-            size: 0.9,
-            colors: ["#ff3344", "#ff7a8a", "#7fe9ff"],
-          });
-          break;
-        }
-        case "freeze":
-          for (const en of ctrl.game.enemies)
-            emit(en.x, 0.8, en.z, 5, {
-              speed: 2,
-              life: 0.6,
-              size: 0.8,
-              colors: ["#ffffff", "#d8f6ff", "#8fd4ff"],
-            });
-          break;
-        case "build":
-          emit(e.x, 0.25, e.z, 14, {
-            speed: 1.6,
-            up: 0.6,
-            life: 0.6,
-            size: 1,
-            grav: -2,
-            grow: 0.8,
-            colors: ["#d9c7a0", "#bfae8a", "#efe3c4"],
-          });
-          break;
-        case "waveStart": {
-          const a = ctrl.game.map.path[0];
-          emit(a.x + 0.4, 0.9, a.z, 18, {
-            speed: 2.5,
-            life: 0.7,
-            size: 0.9,
-            grav: -2,
-            colors: ["#a36bff", "#c9a2ff", "#7b3fd4"],
-          });
-          break;
-        }
-        case "won": {
-          const c = ctrl.game.map.core;
-          emit(c.x, 2.6, c.z, 80, {
-            speed: 5,
-            up: 1.6,
-            life: 1.6,
-            size: 1,
-            grav: -6,
-            colors: ["#f2c14e", "#7fe9ff", "#ff5d73", "#8b6cff", "#ffffff"],
-          });
-          break;
-        }
-      }
-    }
-    seen.current = ctrl.fxSeq;
-
-    const dt = Math.min(delta, 0.05);
-    let n = 0;
-    for (let i = 0; i < MAX; i++) {
-      if (P.life[i] <= 0) continue;
-      P.life[i] -= dt;
-      if (P.life[i] <= 0) continue;
-      P.vy[i] += P.grav[i] * dt;
-      P.x[i] += P.vx[i] * dt;
-      P.y[i] += P.vy[i] * dt;
-      P.z[i] += P.vz[i] * dt;
-      if (P.y[i] < 0.05) {
-        P.y[i] = 0.05;
-        P.vy[i] *= -0.3;
-        P.vx[i] *= 0.6;
-        P.vz[i] *= 0.6;
-      }
-      const k = P.life[i] / P.max[i];
-      const s = 0.12 * P.size[i] * (P.grow[i] > 0 ? 1 + (1 - k) * P.grow[i] : k);
-      mesh.setMatrixAt(n, _m.compose(_p.set(P.x[i], P.y[i], P.z[i]), _q.setFromAxisAngle(_yAxis, P.life[i] * 9 + i), _s.setScalar(s)));
-      mesh.setColorAt(n, P.col[i]);
-      n++;
-    }
-    mesh.count = n;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  });
-
-  return (
-    <instancedMesh key={MAX} ref={ref} args={[undefined, undefined, MAX]} frustumCulled={false}>
-      <octahedronGeometry args={[1, 0]} />
-      <meshBasicMaterial toneMapped={false} />
-    </instancedMesh>
   );
 }

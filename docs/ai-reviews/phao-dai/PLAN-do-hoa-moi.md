@@ -23,6 +23,7 @@
 | 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | **xong 14/12** |
 | 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | **xong 14/12** |
 | 3b | Đợt làm đẹp sau khi Hải thử trên điện thoại 15/12: menu có cảnh 3D, cảnh trận đông đúc và tươi hơn, đồ hoạ Thấp hết mờ | xong 15/12 |
+| 3c | Chuyển động và độ "đã": hiệu ứng đánh, tháp lên cấp khác hẳn, trùm riêng, cảnh mở màn và ăn mừng | xong 15/12 |
 | 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
 
 ## 2. GĐ 1: nhân vật (đã làm)
@@ -138,3 +139,25 @@ Tailwind vẫn ghi đè được.
 - Đá tháp đổi màu theo loại (Pháo vàng cát, Sét tím, Băng xanh) để phân biệt từ xa.
 - Sửa lỗi cũ: ở Cầu Dung Nham lâu đài đè lên Pha Lê (không tìm được chỗ trống nên đặt ngay tâm). Có test hồi quy
   `tests/phao-dai-decor.test.ts`.
+
+## 6. GĐ 3c: chuyển động và độ "đã" (Hải duyệt mục 1, 2, 3 ngày 15/12)
+
+**1. Hiệu ứng đánh** (`Fx.tsx`, thay Shots / Meteors / Effects / Particles trong `Scene.tsx`):
+- Một lớp "ảnh dán" vẽ trong một lệnh: khói bông, chớp, quầng sáng, lửa, lấp lánh; một lớp nằm sát đất cho vòng sóng, vết cháy,
+  vết băng. Mảnh vỡ là khối thật: đá, xương, băng, đồng vàng.
+- Pháo: đạn đá bay vòng cung, xoay, có vệt khói; nổ tung đất, để lại vết cháy. Sét: tia có lõi trắng, quầng tím, nhấp nháy.
+  Băng: mũi băng phóng tới, gai băng mọc lên. Quái trúng đòn giật lùi, chết thì văng xương. Thiên thạch có đuôi lửa, để lại hố.
+
+**2. Tháp lên cấp** (`tower-tiers.ts`): cấp 2 thêm đai vàng và hai tháp con mái nhọn; cấp 3 thêm bốn tháp con, pha lê quanh chân,
+vòng phép trên bệ. Nâng cấp có cột sáng.
+
+**3. Trùm, mở màn, ăn mừng:**
+- `Boss.tsx`: bộ xương chiến binh có khung xương thật, thêm sừng, vương miện, rìu lớn, mắt rực, tàn lửa quanh người.
+- Máy quay: vào trận bay từ trên mây xuống; trùm xuất hiện thì lia tới và gầm (trận tạm đứng khoảng 2,5 giây, bấm để bỏ qua).
+- Thắng: pháo hoa trước khi hiện bảng kết quả. Thua: Pha Lê vỡ.
+
+**Không đổi:** engine, cân bằng. Đoạn lia máy quay chỉ tạm dừng đồng hồ trận như nút Tạm dừng. Không tải thêm gì. Máy đặt "giảm chuyển
+động" thì bỏ các đoạn máy quay bay.
+
+**Kết quả (15/12):** test 2080/2080, e2e 20/20. FPS trên Intel UHD: điện thoại 390×844 Tự động 55, Thấp 60; laptop 1366×768 Tự động 48,
+Vừa 27 (bằng GĐ 3b). Mỗi khung hình vẽ tối đa 30 sự kiện mới và 7 chớp sáng trong 0,15 giây để cộng sáng không thành trắng màn hình.

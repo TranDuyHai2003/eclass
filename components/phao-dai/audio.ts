@@ -4,7 +4,7 @@
  * Giới hạn số tiếng cùng loại mỗi giây để trận đông quái không ồn; tắt tiếng lưu ở storage (Settings.muted).
  */
 
-export type Sfx = "cannon" | "zap" | "frost" | "boom" | "coin" | "leak" | "wave" | "correct" | "wrong" | "win" | "lose" | "build" | "meteor" | "freeze" | "click";
+export type Sfx = "cannon" | "zap" | "frost" | "boom" | "coin" | "leak" | "wave" | "correct" | "wrong" | "win" | "lose" | "build" | "upgrade" | "roar" | "firework" | "meteor" | "freeze" | "click";
 
 /** Tối đa bao nhiêu lần / giây cho từng tiếng */
 const RATE: Partial<Record<Sfx, number>> = { cannon: 6, zap: 5, frost: 5, boom: 6, coin: 8, leak: 4 };
@@ -132,6 +132,18 @@ class Sound {
       case "build":
         this.noise(0.12, { freq: 400, vol: 0.3 });
         this.tone(180, 0.1, { type: "square", vol: 0.08, at: 0.05 });
+        break;
+      case "upgrade":
+        [523, 784, 1047, 1568].forEach((f, i) => this.tone(f, 0.2, { type: "triangle", vol: 0.16, at: i * 0.07 }));
+        break;
+      case "roar":
+        this.tone(150, 1.1, { type: "sawtooth", to: 55, vol: 0.28 });
+        this.tone(98, 1.2, { type: "square", to: 40, vol: 0.14, at: 0.05 });
+        this.noise(1.1, { freq: 500, to: 90, vol: 0.4 });
+        break;
+      case "firework":
+        this.noise(0.3, { freq: 1800, to: 200, vol: 0.22 });
+        this.noise(0.4, { type: "highpass", freq: 4000, vol: 0.06, at: 0.12 });
         break;
       case "meteor":
         this.noise(0.6, { freq: 300, to: 60, vol: 0.55 });

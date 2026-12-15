@@ -20,10 +20,26 @@ export interface Hud {
   skillWait: Record<SkillKind, number>;
   /** Đang Đóng Băng */
   frozen: boolean;
+  /** Máu trùm còn lại (phần trăm, làm tròn lên); null = không có trùm trên đường */
+  boss: number | null;
 }
 
+/** Đoạn máy quay tự bay: mở màn, trùm xuất hiện, ăn mừng */
+export interface Cine {
+  kind: "intro" | "boss" | "win";
+  /** Giây (theo clock) bắt đầu và độ dài */
+  start: number;
+  dur: number;
+  /** Nơi nhìn tới (trùm / lâu đài) */
+  x: number;
+  z: number;
+}
+const CINE_SEC: Record<Cine["kind"], number> = { intro: 1.9, boss: 2.8, win: 60 };
+/** Trùm đi ra khỏi cổng bấy nhiêu thì máy quay lia tới */
+const BOSS_OUT = 1.1;
+
 /** Sự kiện chỉ của phần vẽ (không qua engine) */
-export type LocalEvent = { type: "build"; x: number; z: number };
+export type LocalEvent = { type: "build"; x: number; z: number } | { type: "upgrade"; x: number; z: number };
 
 /** Hiệu ứng cần vẽ: sự kiện engine + thời điểm (giây thực) + số thứ tự (phần vẽ hạt biết sự kiện nào mới) */
 export interface Fx {
@@ -50,6 +66,12 @@ export class Controller {
   gestureMoved = false;
   /** Phần vẽ đăng ký: đưa camera về khung mặc định (chạm đúp lên bản đồ, test e2e) */
   resetView: (() => void) | null = null;
+  /** Cho phép đoạn máy quay bay (tắt ở cảnh nền màn chọn và khi máy đặt "giảm chuyển động") */
+  cinematic = false;
+  cine: Cine | null = null;
+  /** Máy quay chưa về khung người chơi (phần vẽ ghi; test chờ xong mới bấm) */
+  flying = false;
+  private bossSeen = -1;
   private acc = 0;
   /** Đóng Băng kết thúc lúc (g.t) */
   private frozenUntil = 0;
@@ -68,8 +90,22 @@ export class Controller {
     this.pushFx({ type: "build", x, z });
   }
 
+  /** Cột sáng khi nâng cấp tháp */
+  shine(x: number, z: number) {
+    this.pushFx({ type: "upgrade", x, z });
+  }
+
   get running() {
-    return !this.userPaused && !this.asking && this.game.phase === "wave";
+    return !this.userPaused && !this.asking && this.cine?.kind !== "boss" && this.game.phase === "wave";
+  }
+
+  playCine(kind: Cine["kind"], x = 0, z = 0) {
+    if (this.cinematic) this.cine = { kind, start: this.clock, dur: CINE_SEC[kind], x, z };
+  }
+
+  /** Bấm để bỏ qua: máy quay lùi về ngay, trận chạy tiếp */
+  skipCine() {
+    if (this.cine?.kind !== "win") this.cine = null;
   }
 
   /** Gọi mỗi khung hình; trả về sự kiện mới (giao diện xử lý: qua đợt, thắng / thua, mất mạng) */
@@ -89,6 +125,12 @@ export class Controller {
     } else {
       this.acc = 0;
     }
+    if (this.cine && this.clock > this.cine.start + this.cine.dur) this.cine = null;
+    const boss = this.game.enemies.find((e) => e.kind === "boss");
+    if (boss && boss.id !== this.bossSeen && boss.dist > BOSS_OUT) {
+      this.bossSeen = boss.id;
+      this.playCine("boss", boss.x, boss.z);
+    }
     const ev = drainEvents(this.game);
     for (const e of ev) {
       this.pushFx(e);
@@ -101,6 +143,7 @@ export class Controller {
 
   hud(): Hud {
     const g = this.game;
+    const boss = g.enemies.find((e) => e.kind === "boss");
     return {
       gold: g.gold,
       crystals: g.crystals,
@@ -112,6 +155,7 @@ export class Controller {
       shieldUsed: g.shieldWave === g.wave,
       skillWait: { meteor: Math.ceil(skillWait(g, "meteor")), freeze: Math.ceil(skillWait(g, "freeze")) },
       frozen: g.phase === "wave" && this.frozenUntil > g.t,
+      boss: boss ? Math.ceil((boss.hp / boss.maxHp) * 100) : null,
     };
   }
 
@@ -158,4 +202,4 @@ export class Controller {
 
 export const hudEqual = (a: Hud, b: Hud) =>
   a.gold === b.gold && a.crystals === b.crystals && a.lives === b.lives && a.wave === b.wave && a.phase === b.phase && a.left === b.left && a.shieldUsed === b.shieldUsed &&
-  a.skillWait.meteor === b.skillWait.meteor && a.skillWait.freeze === b.skillWait.freeze && a.frozen === b.frozen;
+  a.skillWait.meteor === b.skillWait.meteor && a.skillWait.freeze === b.skillWait.freeze && a.frozen === b.frozen && a.boss === b.boss;

@@ -49,16 +49,26 @@ const RAW_CSS = `
 .pd-card[data-dim=true]{filter:grayscale(.7) brightness(.8)}
 .pd-go{overflow:hidden}
 .pd-go::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);transform:translateX(-100%);animation:pd-shine 3.4s ease-in-out infinite}
+.pd-cloud-l{animation:pd-cl 1.5s .25s cubic-bezier(.6,0,.8,.4) forwards}
+.pd-cloud-r{animation:pd-cr 1.5s .25s cubic-bezier(.6,0,.8,.4) forwards}
+.pd-slam{animation:pd-slam 2.4s .35s cubic-bezier(.3,1,.5,1) both}
+.pd-bar-t{animation:pd-bt .35s ease-out}
+.pd-bar-b{animation:pd-bb .35s ease-out}
 .pd-pop{animation:pd-pop .35s cubic-bezier(.3,1.6,.5,1)}
 .pd-rise{animation:pd-rise .9s ease-out forwards}
 .pd-in{animation:pd-in .22s cubic-bezier(.3,1.4,.5,1)}
 @keyframes pd-pop{0%{transform:scale(1)}35%{transform:scale(1.4)}100%{transform:scale(1)}}
 @keyframes pd-shine{0%,62%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+@keyframes pd-cl{to{transform:translateX(-115%) scale(1.25)}}
+@keyframes pd-cr{to{transform:translateX(115%) scale(1.25)}}
+@keyframes pd-slam{0%{opacity:0;transform:scale(2.6)}45%{opacity:1;transform:scale(.94)}60%{transform:scale(1)}100%{opacity:1;transform:scale(1.03)}}
+@keyframes pd-bt{from{transform:translateY(-100%)}to{transform:none}}
+@keyframes pd-bb{from{transform:translateY(100%)}to{transform:none}}
 @keyframes pd-rise{0%{opacity:0;transform:translateY(4px)}15%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 @keyframes pd-in{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes pd-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes pd-star{0%{opacity:0;transform:scale(2.4) rotate(-30deg)}70%{opacity:1;transform:scale(.9)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.pd-pop,.pd-rise,.pd-in,.pd-go::after{animation:none}.pd-btn,.pd-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.pd-pop,.pd-rise,.pd-in,.pd-slam,.pd-bar-t,.pd-bar-b,.pd-go::after{animation:none}.pd-btn,.pd-card{transition:none}}
 `;
 
 export const PD_CSS = RAW_CSS.replace(/\.pd-[a-z-]+/g, (cls) => cls + BOOST);

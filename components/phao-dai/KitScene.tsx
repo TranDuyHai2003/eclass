@@ -13,6 +13,7 @@ import { stoneMaterial, useKitScene, type KitName } from "./kit";
 import { PALETTE } from "./models";
 import { addOutline, outlineMaterial, smoothNormals } from "./outline";
 import { softTexture } from "./textures";
+import { KIND_COLOR, tierGeometry } from "./tower-tiers";
 import { CREW, TowerCrew } from "./chars";
 
 /** Bề dày viền tối quanh tháp / lâu đài (đơn vị thế giới) */
@@ -50,6 +51,8 @@ export function KitCastle({ ctrl }: { ctrl: Controller }) {
   }, [scene]);
   const flags = useMemo(() => [0, 1].map(() => flagScene.clone(true)), [flagScene]);
   const dir = Math.atan2(last.x - c.x, last.z - c.z);
+  /** Pha Lê + vòng vàng + quầng sáng: thua thì vỡ, không còn trên bệ */
+  const whole = useRef<THREE.Group>(null);
   const gem = useRef<THREE.Mesh>(null);
   const gemMat = useRef<THREE.MeshStandardMaterial>(null);
   const red = useMemo(() => new THREE.Color("#ff3344"), []);
@@ -58,6 +61,7 @@ export function KitCastle({ ctrl }: { ctrl: Controller }) {
   const gemGeo = useMemo(() => new THREE.OctahedronGeometry(0.8, 0), []);
   useFrame(() => {
     const t = ctrl.clock;
+    if (whole.current) whole.current.visible = ctrl.game.phase !== "lost";
     if (gem.current) {
       gem.current.rotation.y = t * 0.8;
       gem.current.position.y = 2.1 + Math.sin(t * 2) * 0.1;
@@ -100,14 +104,16 @@ export function KitCastle({ ctrl }: { ctrl: Controller }) {
           <meshStandardMaterial color={PALETTE.gold} metalness={0.15} roughness={0.4} />
         </mesh>
         {/* vòng vàng quay quanh Pha Lê như ảnh concept */}
-        <GemRings ctrl={ctrl} />
-        <mesh ref={gem} geometry={gemGeo} position={[0, 2.1, 0]} scale={[0.75, 1.3, 0.75]} castShadow>
-          <mesh geometry={smoothNormals(gemGeo)} material={outlineMaterial(0.05, "#1d4e8c")} />
-          <meshStandardMaterial ref={gemMat} color={PALETTE.crystal} emissive={PALETTE.crystal} emissiveIntensity={0.45} flatShading metalness={0.1} roughness={0.15} />
-        </mesh>
-        <sprite position={[0, 2.1, 0]} scale={[3.4, 3.4, 1]}>
-          <spriteMaterial map={soft} color="#7fe9ff" transparent opacity={0.28} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </sprite>
+        <group ref={whole}>
+          <GemRings ctrl={ctrl} />
+          <mesh ref={gem} geometry={gemGeo} position={[0, 2.1, 0]} scale={[0.75, 1.3, 0.75]} castShadow>
+            <mesh geometry={smoothNormals(gemGeo)} material={outlineMaterial(0.05, "#1d4e8c")} />
+            <meshStandardMaterial ref={gemMat} color={PALETTE.crystal} emissive={PALETTE.crystal} emissiveIntensity={0.45} flatShading metalness={0.1} roughness={0.15} />
+          </mesh>
+          <sprite position={[0, 2.1, 0]} scale={[3.4, 3.4, 1]}>
+            <spriteMaterial map={soft} color="#7fe9ff" transparent opacity={0.28} depthWrite={false} blending={THREE.AdditiveBlending} />
+          </sprite>
+        </group>
         <pointLight position={[0, 2.1, 0]} color={PALETTE.crystal} intensity={6} distance={6} />
       </group>
     </group>
@@ -231,6 +237,7 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
       }}
     >
       <primitive object={model} scale={s} />
+      <TierParts kind={kind} level={level} scale={s} high={high} />
       {/* người canh tháp (nhân vật KayKit, chars.tsx) */}
       <TowerCrew ctrl={ctrl} id={id} kind={kind} x={CREW_POS[kind](topY)[0]} y={CREW_POS[kind](topY)[1]} z={CREW_POS[kind](topY)[2]} />
       {/* vạch cấp vàng trên đế */}
@@ -271,6 +278,40 @@ export function KitTower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl:
         </group>
       )}
       {high && kind !== "cannon" && <pointLight position={[0, topY + ORB_ABOVE(kind), 0]} color={kind === "tesla" ? "#c77dff" : "#5fd0ff"} intensity={1.5} distance={2.5} />}
+    </group>
+  );
+}
+
+/** Phần thêm theo cấp: đai vàng, tháp con, pha lê, vòng phép quay trên bệ (cấp 3) */
+function TierParts({ kind, level, scale, high }: { kind: TowerKind; level: number; scale: number; high: boolean }) {
+  const t = tierGeometry(kind, level);
+  const rune = useRef<THREE.Mesh>(null);
+  const gem = useRef<THREE.MeshStandardMaterial>(null);
+  useFrame((st, d) => {
+    if (rune.current) rune.current.rotation.z += d * 0.5;
+    if (gem.current) gem.current.emissiveIntensity = 0.55 + Math.sin(st.clock.elapsedTime * 2.6) * 0.2;
+  });
+  if (!t) return null;
+  const c = KIND_COLOR[kind];
+  return (
+    <group>
+      <group scale={scale}>
+        <mesh geometry={t.body} castShadow={high} receiveShadow={high}>
+          <meshStandardMaterial vertexColors flatShading roughness={0.75} />
+        </mesh>
+        <mesh geometry={smoothNormals(t.body)} material={outlineMaterial(OUTLINE / scale)} />
+        {t.gems && (
+          <mesh geometry={t.gems}>
+            <meshStandardMaterial ref={gem} vertexColors flatShading emissive={c.gem} emissiveIntensity={0.6} roughness={0.2} />
+          </mesh>
+        )}
+      </group>
+      {level > 1 && (
+        <mesh ref={rune} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.98, 1.12, 8, 1]} />
+          <meshBasicMaterial color={c.gem} transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </mesh>
+      )}
     </group>
   );
 }

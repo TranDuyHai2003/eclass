@@ -1,7 +1,7 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { DIFFICULTIES, ECONOMY, SKILLS, TOWERS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
+import { DIFFICULTIES, ECONOMY, ENEMIES, SKILLS, TOWERS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
 import type { Topic } from "@/lib/phao-dai/questions";
 import { applyAnswer, build, castFreeze, castMeteor, sell, sellValue, startWave, upgrade, upgradeCost, raiseShield, type ActionResult, type GameEvent } from "@/lib/phao-dai/sim";
 import { sound } from "./audio";
@@ -32,7 +32,14 @@ interface Result {
 
 /** Một trận: cảnh 3D + giao diện. Engine nằm trong Controller (mutable), giao diện đọc ảnh chụp `Hud`. */
 export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; topics: Topic[]; onExit: () => void; onRestart: () => void }) {
-  const [ctrl] = useState(() => new Controller(setup.difficulty, setup.map));
+  const [ctrl] = useState(() => {
+    const c = new Controller(setup.difficulty, setup.map);
+    c.cinematic = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    c.playCine("intro");
+    return c;
+  });
+  /** Đang lia máy quay tới trùm */
+  const [bossIntro, setBossIntro] = useState(false);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   /** Chế độ Tự động: 0 = Vừa nét căng, 1 = Vừa bớt điểm ảnh, 2 = Thấp */
   const [autoStep, setAutoStep] = useState(0);
@@ -40,6 +47,8 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const [tutorial, setTutorial] = useState(() => !settings.tutorialDone);
   const [hud, setHud] = useState<Hud>(() => ctrl.hud());
   const hudRef = useRef(hud);
+  const bossRef = useRef(false);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [towers, setTowers] = useState<TowerView[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [paused, setPausedState] = useState(false);
@@ -88,6 +97,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       hudRef.current = h;
       setHud(h);
     }
+    const b = ctrl.cine?.kind === "boss";
+    if (b !== bossRef.current) {
+      bossRef.current = b;
+      setBossIntro(b);
+      if (b) sound.play("roar");
+    }
   }, [ctrl]);
 
   const onEvents = useCallback(
@@ -128,7 +143,13 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
             setSelected(null);
             setInvite(null);
             setTargeting(false);
-            setResult({ won: e.type === "won", newBest });
+            // ngắm pháo hoa (thắng) / Pha Lê vỡ (thua) một lát rồi mới hiện bảng kết quả
+            const won = e.type === "won";
+            if (won) {
+              ctrl.playCine("win", g.map.core.x - 1, g.map.core.z - 1);
+              [200, 700, 1250, 1900, 2500].forEach((ms) => timers.current.push(setTimeout(() => sound.play("firework"), ms)));
+            }
+            timers.current.push(setTimeout(() => setResult({ won, newBest }), won ? 2800 : 1500));
             break;
           }
         }
@@ -283,7 +304,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       towers: () => ctrl.game.towers.map((t) => ({ pad: t.pad, kind: t.kind, level: t.level })),
       stats: () => ({ ...ctrl.game.stats }),
       padScreen: (i: number) => {
-        const p = ctrl.game.map.pads[i];
+        const p = ctrl.flying ? null : ctrl.game.map.pads[i];
         return p ? ctrl.project(p.x, 0.2, p.z) : null;
       },
       setGold: (n: number) => ctrl.debugGold(n),
@@ -296,6 +317,9 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       /** Điểm ảnh trên màn hình của toạ độ (x, z) mặt đất — để test bấm chọn chỗ thả thiên thạch */
       groundScreen: (x: number, z: number) => ctrl.project(x, 0.6, z),
       fps: () => ctrl.fps,
+      cine: () => ctrl.cine?.kind ?? null,
+      /** Nhảy tới đợt trùm (đợt cuối) */
+      toBoss: () => void (ctrl.game.wave = WAVES.length - 1),
       resetView: () => ctrl.resetView?.(),
     };
     return () => {
@@ -304,6 +328,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   }, [ctrl]);
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
+  useEffect(() => {
+    const list = timers.current;
+    return () => list.forEach(clearTimeout);
+  }, []);
 
   const exit = () => {
     if (!over && hud.wave > 0 && !window.confirm("Thoát trận? Tiến độ trận này sẽ mất.")) return;
@@ -346,6 +374,29 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       </Canvas>
       <FloatText ctrl={ctrl} high={tier !== "low"} />
       {hud.frozen && <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_40px_rgba(143,212,255,0.55)]" data-testid="phao-dai-frozen" />}
+      {hud.boss != null && !bossIntro && !result && (
+        <div className="pointer-events-none absolute inset-x-0 top-[4.2rem] flex justify-center px-16 sm:top-[4.6rem]" data-testid="phao-dai-boss">
+          <div className="pd-in w-full max-w-sm">
+            <div className="pd-ink-sm text-center text-xs font-black uppercase tracking-wide text-orange-200">{ENEMIES.boss.name}</div>
+            <div className="mt-0.5 h-4 overflow-hidden rounded-full border-[2.5px] border-[#1a1530] bg-[#1a1530]/80 shadow-[0_3px_0_rgba(26,21,48,.55)]" role="progressbar" aria-label="Máu trùm" aria-valuenow={hud.boss} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-gradient-to-b from-[#ffb36b] via-[#ff5a2a] to-[#b81f1f] transition-[width] duration-200" style={{ width: `${hud.boss}%` }} />
+            </div>
+          </div>
+        </div>
+      )}
+      {bossIntro && (
+        <div className="pointer-events-none absolute inset-0 z-30" data-testid="phao-dai-boss-intro" role="status">
+          <div className="pd-bar-t absolute inset-x-0 top-0 h-[13%] bg-[#0d0a1c]" />
+          <div className="pd-bar-b absolute inset-x-0 bottom-0 h-[13%] bg-[#0d0a1c]" />
+          <div className="absolute inset-x-0 bottom-[13%] bg-gradient-to-t from-[#0d0a1c]/75 to-transparent pb-[3%] pt-12 text-center">
+            <div className="pd-slam">
+              <div className="pd-ink-sm text-sm font-black uppercase tracking-[0.3em] text-orange-200 sm:text-base">Trùm xuất hiện</div>
+              <div className="pd-ink text-4xl font-black text-[#ff7a3c] sm:text-6xl">{ENEMIES.boss.name}</div>
+            </div>
+          </div>
+        </div>
+      )}
+      <IntroClouds show={ctrl.cinematic} />
       {targeting && (
         <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-2">
           <div className="pd-in pd-ink-sm rounded-2xl border-[2.5px] border-[#1a1530] bg-gradient-to-b from-orange-400 to-orange-600 px-4 py-2 text-sm font-black text-white shadow-lg" role="status">
@@ -398,7 +449,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
             ×{speed}
           </button>
           <button type="button" onClick={() => setPaused(!paused)} aria-label="Tạm dừng" className="pd-btn pd-night pd-ink-sm grid h-10 w-10 place-items-center sm:h-11 sm:w-11">
-            {paused ? "▶" : "❚❚"}
+            {paused ? "▶\uFE0E" : "❚❚"}
           </button>
         </div>
       </div>
@@ -494,7 +545,13 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                       type="button"
                       data-action="upgrade"
                       data-dim={!(hud.gold >= up.gold && hud.crystals >= up.crystals)}
-                      onClick={() => act(upgrade(ctrl.game, sel.id), () => sound.play("build"))}
+                      onClick={() =>
+                        act(upgrade(ctrl.game, sel.id), () => {
+                          const p = ctrl.game.map.pads[sel.pad];
+                          ctrl.shine(p.x, p.z);
+                          sound.play("upgrade");
+                        })
+                      }
                       className="pd-btn pd-gold flex flex-1 flex-wrap items-center justify-center gap-x-2 px-3 py-2"
                     >
                       Nâng cấp {sel.level + 2}
@@ -522,7 +579,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           {canStart ? (
             <button type="button" onClick={startNext} className="pd-btn pd-red pd-ink h-14 px-4 text-base sm:px-6 sm:text-lg">
               <span className="hidden sm:inline">Bắt đầu đợt {hud.wave + 1}</span>
-              <span className="sm:hidden">Đợt {hud.wave + 1} ▶</span>
+              <span className="sm:hidden">Đợt {hud.wave + 1} {"▶\uFE0E"}</span>
             </button>
           ) : (
             hud.phase === "wave" && (
@@ -553,7 +610,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       </div>
 
       {/* Cột kỹ năng (phải, trên thanh dưới) */}
-      {selected == null && !over && (
+      {selected == null && !over && !bossIntro && (
         <div className="pointer-events-none absolute bottom-[86px] right-2 flex flex-col gap-3.5 sm:right-3" data-testid="phao-dai-skills">
           <SkillButton
             label={SKILLS.meteor.name}
@@ -657,7 +714,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       {asking && <QuestionModal topics={setup.topics} answerTime={diff.answerTime} cooldownUntil={cooldownUntil} onAnswered={onAnswered} onClose={() => setAsking(false)} />}
 
       {result && (
-        <div className="absolute inset-0 z-40 grid place-items-center bg-slate-950/70 p-4" data-testid="phao-dai-result">
+        <div className={`absolute inset-0 z-40 grid place-items-center p-4 ${result.won ? "bg-[radial-gradient(closest-side,rgba(13,10,36,.62),rgba(13,10,36,.18))]" : "bg-slate-950/70"}`} data-testid="phao-dai-result">
           <div className="pd-panel pd-in relative w-full max-w-md p-6 pt-8 text-center">
             <div className={`pd-ink absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-2xl border-[2.5px] border-[#1a1530] px-6 py-1.5 text-2xl font-black sm:text-3xl ${result.won ? "bg-gradient-to-b from-amber-300 to-amber-500" : "bg-gradient-to-b from-rose-400 to-rose-600"}`}>
               {result.won ? "Pháo đài đứng vững!" : "Pha Lê đã vỡ…"}
@@ -693,6 +750,37 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
         />
       )}
       <PdStyles />
+    </div>
+  );
+}
+
+/** Mây rẽ hai bên lúc vào trận (máy quay hạ từ trên trời xuống đảo) */
+function IntroClouds({ show }: { show: boolean }) {
+  const [gone, setGone] = useState(!show);
+  if (gone) return null;
+  const puffs = [
+    [18, 22, 26],
+    [4, 48, 30],
+    [26, 66, 28],
+    [38, 38, 22],
+    [10, 88, 30],
+    [40, 92, 24],
+    [42, 8, 24],
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden onAnimationEnd={(e) => e.target === e.currentTarget.lastElementChild && setGone(true)}>
+      {[0, 1].map((side) => (
+        <svg key={side} viewBox="0 0 50 100" preserveAspectRatio="none" className={`absolute inset-y-0 h-full w-[60%] ${side ? "pd-cloud-r right-0" : "pd-cloud-l left-0"}`}>
+          <g transform={side ? "translate(50 0) scale(-1 1)" : undefined}>
+            {puffs.map(([x, y, r], i) => (
+              <ellipse key={i} cx={x} cy={y + 2} rx={r * 0.62} ry={r * 0.72} fill="#cfe9fb" />
+            ))}
+            {puffs.map(([x, y, r], i) => (
+              <ellipse key={i} cx={x - 1} cy={y - 1} rx={r * 0.58} ry={r * 0.66} fill="#ffffff" />
+            ))}
+          </g>
+        </svg>
+      ))}
     </div>
   );
 }

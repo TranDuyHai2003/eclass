@@ -321,6 +321,36 @@ try {
       await b.click(/^Tiếp tục$/);
     });
 
+    await step("Nâng tháp lên cấp 3 (có Pha Lê); đợt 10: trùm ra mắt có thanh máu riêng, chạm để bỏ qua rồi trận chạy tiếp", async () => {
+      await b.ev("window.__phaoDai.setGold(5000); window.__phaoDai.setCrystals(20); return true;");
+      const p = await b.ev("return window.__phaoDai.padScreen(window.__phaoDai.towers()[0].pad)");
+      await b.mouseClick(Math.round(p.x), Math.round(p.y));
+      await until(b, `document.querySelector('[data-action="upgrade"]')`, 5000, "nút nâng cấp");
+      for (const level of [1, 2]) {
+        await b.ev(`document.querySelector('[data-action="upgrade"]').click(); return true;`);
+        await until(b, `window.__phaoDai.towers()[0].level === ${level}`, 5000, `tháp cấp ${level + 1}`);
+      }
+      await sleep(400);
+      await b.screenshot(path.join(SHOTS, "6d-tower-3.png"));
+      await b.press("Escape");
+      await until(b, `window.__phaoDai.hud().phase === "build"`, 60000, "giờ xây");
+      await b.ev("window.__phaoDai.toBoss(); return true;");
+      await until(b, `[...document.querySelectorAll("button")].some((x) => /Bắt đầu đợt 10/.test(x.textContent))`, 5000, "nút đợt 10");
+      await b.click(/Bắt đầu đợt 10/);
+      await until(b, `document.querySelector('[data-testid="phao-dai-boss-intro"]')`, 60000, "màn trùm xuất hiện");
+      expect((await b.ev("return window.__phaoDai.cine()")) === "boss", "máy quay không lia vào trùm");
+      expect(/Trùm xuất hiện/i.test(await b.text()), "thiếu tên trùm");
+      await b.screenshot(path.join(SHOTS, "6e-boss.png"));
+      await b.mouseClick(683, 380);
+      await until(b, `window.__phaoDai.cine() === null && !document.querySelector('[data-testid="phao-dai-boss-intro"]')`, 3000, "bỏ qua đoạn lia máy");
+      await until(b, `document.querySelector('[data-testid="phao-dai-boss"]')`, 3000, "thanh máu trùm");
+      const at = () => b.ev(`return window.__phaoDai.enemies().find((e) => e.kind === "boss")`);
+      const a = await at();
+      await sleep(1500);
+      const z = await at();
+      expect(a && z && Math.hypot(a.x - z.x, a.z - z.z) > 0.1, "trùm không đi tiếp sau đoạn lia máy");
+    });
+
     await step("Hết trận → màn kết quả + kỷ lục lưu máy; Chơi lại → trận mới", async () => {
       await b.ev("window.__phaoDai.runToEnd(); return true;");
       await until(b, `document.querySelector('[data-testid="phao-dai-result"]')`, 10000, "màn kết quả");
