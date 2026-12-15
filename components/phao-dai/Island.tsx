@@ -10,7 +10,8 @@ import * as THREE from "three";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import { insideIsland, islandOutline, islandShape, type IslandShape, type OutlinePoint } from "./island-shape";
-import { deadTreeGeometry, treeGeometry } from "./models";
+import { castleSpot, PONDS, pondDistance } from "./decor";
+import { burntTree, puffTree } from "./scenery-models";
 import { GROUND_PAD, groundTexture, softTexture } from "./textures";
 
 // ───────────── Dựng hình đảo ─────────────
@@ -154,12 +155,13 @@ function islandLevels(c: ReturnType<typeof cliffColors>, k = 1): Level[] {
 
 /** Đảo chính: mặt vẽ tay + vách nhiều tầng + chóp đá + vài hòn đá bay quanh */
 export function IslandBoard({ map, high }: { map: MapDef; high: boolean }) {
-  const ground = useMemo(() => groundTexture(map, high), [map, high]);
+  const ground = useMemo(() => groundTexture(map, !high), [map, high]);
   const geos = useMemo(() => {
     const s = islandShape(map);
     const rv = map.theme.river;
-    // chỗ sông đổ ra mép đảo giữ mép phẳng để thác dung nham áp sát vách
-    const outline = islandOutline(s, high ? 220 : 140, 777 + map.id.length, 0.4, rv ? (x) => Math.abs(x - rv.x) < rv.width + 0.6 : undefined);
+    const pond = PONDS[map.id];
+    // chỗ sông / suối đổ ra mép đảo giữ mép phẳng để thác dung nham áp sát vách
+    const outline = islandOutline(s, high ? 220 : 140, 777 + map.id.length, 0.4, (x, z) => (!!rv && Math.abs(x - rv.x) < rv.width + 0.6) || (!!pond && z > 0 && Math.abs(x - pond.outX) < pond.width + 0.5));
     const c = cliffColors(map);
     return {
       top: topGeometry(outline, map.width, map.depth, GROUND_PAD),
@@ -236,10 +238,10 @@ export function FarIslets({ map }: { map: MapDef }) {
     const fade = (col: THREE.Color, k: number) => col.clone().lerp(sky, k);
     const base = cliffColors(map);
     const spots = [
-      { x: -21, y: -1.5, z: -12, s: 1, haze: 0.35 },
-      { x: 20, y: 2.5, z: -14, s: 0.75, haze: 0.45 },
-      { x: -19, y: -5, z: 10, s: 0.8, haze: 0.4 },
-      { x: 23, y: -3.5, z: 9, s: 1.1, haze: 0.3 },
+      { x: -21, y: -1.5, z: -12, s: 1, haze: 0.12 },
+      { x: 20, y: 2.5, z: -14, s: 0.75, haze: 0.2 },
+      { x: -19, y: -5, z: 10, s: 0.8, haze: 0.14 },
+      { x: 23, y: -3.5, z: 9, s: 1.1, haze: 0.08 },
     ];
     return spots.map((sp, i) => {
       const s: IslandShape = { hw: 2.4 * sp.s, hd: 1.7 * sp.s, r: 1.3 * sp.s };
@@ -254,7 +256,7 @@ export function FarIslets({ map }: { map: MapDef }) {
       };
     });
   }, [map]);
-  const tree = useMemo(() => (lava ? deadTreeGeometry() : treeGeometry(false)), [lava]);
+  const tree = useMemo(() => (lava ? burntTree() : puffTree("#4f9a6a", "#b9e37a")), [lava]);
   const refs = useRef<(THREE.Group | null)[]>([]);
   useFrame((st) => {
     const t = st.clock.elapsedTime;
@@ -295,7 +297,7 @@ export function FarIslets({ map }: { map: MapDef }) {
 const WIND = { value: 0 };
 
 /** Vật liệu có gió: đỉnh càng cao (theo y) càng lắc; hướng gió cố định trong thế giới */
-function windMaterial(height: number, key: string) {
+export function windMaterial(height: number, key: string, strength = 1) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = WIND;
@@ -307,7 +309,7 @@ function windMaterial(height: number, key: string) {
         vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
         float gust = sin(uWind * 1.5 + root.x * 0.42 + root.z * 0.27) * 0.5 + 0.5;
         vec3 wind = vec3(0.07 + 0.11 * gust, 0.0, 0.045 * sin(uWind * 2.6 + root.z * 1.3 + root.x));
-        transformed += (inverse(mat3(instanceMatrix)) * wind) * hh * hh;
+        transformed += (inverse(mat3(instanceMatrix)) * wind) * hh * hh * ${strength.toFixed(2)};
       #endif`,
     );
   };
@@ -377,15 +379,16 @@ interface Sprout {
 }
 
 /** Chỗ trống để mọc cỏ: trong đảo, tránh đường, bệ, lâu đài, cổng quái, sông */
-function grassFree(map: MapDef, x: number, z: number) {
+function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: number }) {
   if (!insideIsland(map, x, z, 0.25)) return false;
   if (distanceToPath(map.path, { x, z }) < 1.08) return false;
   if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 0.95)) return false;
-  if (Math.hypot(map.core.x + 1 - x, map.core.z - z) < 2.2) return false;
+  if (Math.hypot(map.core.x - x, map.core.z - z) < 1.3) return false;
   if (Math.hypot(map.path[0].x - x, map.path[0].z - z) < 1.6) return false;
+  if (Math.hypot(castle.x - x, castle.z - z) < 1.9) return false;
   const rv = map.theme.river;
   if (rv && Math.abs(x - rv.x) < rv.width / 2 + 0.55) return false;
-  return true;
+  return pondDistance(map, x, z) > 0.12;
 }
 
 const H_GRASS = 0.34;
@@ -401,22 +404,23 @@ export function Grass({ map, high }: { map: MapDef; high: boolean }) {
   const flowerMat = useMemo(() => windMaterial(H_FLOWER, "flower"), []);
   const { tufts, flowers } = useMemo(() => {
     const r = createRng(4100 + map.id.length * 13);
+    const castle = castleSpot(map);
     const s = islandShape(map);
     const g1 = new THREE.Color(map.theme.grass);
     const g2 = new THREE.Color(map.theme.grassDark);
     const dry = new THREE.Color("#b8a45a");
     const tufts: Sprout[] = [];
-    const clusters = Math.round((lava ? 70 : 230) * (high ? 1 : 0.4));
+    const clusters = Math.round((lava ? 70 : 230) * (high ? 0.75 : 0.45));
     for (let c = 0, guard = 0; c < clusters && guard < 5000; guard++) {
       const cx = (r.next() * 2 - 1) * s.hw;
       const cz = (r.next() * 2 - 1) * s.hd;
-      if (!grassFree(map, cx, cz)) continue;
+      if (!grassFree(map, cx, cz, castle)) continue;
       c++;
       const n = 3 + Math.floor(r.next() * 6);
       for (let k = 0; k < n; k++) {
         const x = cx + (r.next() - 0.5) * 0.9;
         const z = cz + (r.next() - 0.5) * 0.9;
-        if (!grassFree(map, x, z)) continue;
+        if (!grassFree(map, x, z, castle)) continue;
         const col = g1.clone().lerp(g2, r.next());
         if (lava) col.lerp(dry, 0.55);
         col.multiplyScalar(1.05 + r.next() * 0.2);
@@ -436,7 +440,7 @@ export function Grass({ map, high }: { map: MapDef; high: boolean }) {
           const off = 1.12 + r.next() * 0.25;
           const x = a.x + dx * t - dz * off * side;
           const z = a.z + dz * t + dx * off * side;
-          if (!grassFree(map, x, z)) continue;
+          if (!grassFree(map, x, z, castle)) continue;
           const col = g2.clone().lerp(g1, r.next() * 0.6);
           if (lava) col.lerp(dry, 0.55);
           tufts.push({ x, z, rot: r.next() * Math.PI, s: 0.6 + r.next() * 0.5, color: col });
@@ -457,14 +461,14 @@ export function Grass({ map, high }: { map: MapDef; high: boolean }) {
       for (let c = 0, guard = 0; c < nClusters && guard < 3000; guard++) {
         const cx = (r.next() * 2 - 1) * s.hw;
         const cz = (r.next() * 2 - 1) * s.hd;
-        if (!grassFree(map, cx, cz)) continue;
+        if (!grassFree(map, cx, cz, castle)) continue;
         c++;
         const set = r.pick(sets);
         const n = 4 + Math.floor(r.next() * 6);
         for (let k = 0; k < n; k++) {
           const x = cx + (r.next() - 0.5) * 0.8;
           const z = cz + (r.next() - 0.5) * 0.8;
-          if (!grassFree(map, x, z)) continue;
+          if (!grassFree(map, x, z, castle)) continue;
           flowers.push({ x, z, rot: r.next() * 6.3, s: 0.8 + r.next() * 0.5, color: new THREE.Color(r.pick(set)) });
         }
       }

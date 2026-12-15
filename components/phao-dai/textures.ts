@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
 import { createRng, type Rng } from "@/lib/world/rng";
+import { castleSpot, decorPlacements, PONDS, SHADOW_R } from "./decor";
 
 function canvas(w: number, h: number) {
   const c = document.createElement("canvas");
@@ -56,14 +57,21 @@ function cached(key: string, make: () => THREE.Texture) {
   return t;
 }
 
-/** Mặt bản đồ: cỏ (mảng sáng tối, bụi cỏ, hoa), đường đá cuội có viền, sông dung nham */
 /** Nền vẽ rộng hơn vùng chơi mỗi bên GROUND_PAD đơn vị (phủ cả mép đảo bo cong, không bị kéo sọc) */
 export const GROUND_PAD = 1.2;
 
-export function groundTexture(map: MapDef, high: boolean) {
-  return cached(`ground:${map.id}:${high}`, () => {
+/** Hướng bóng đổ trên mặt đất (đèn chính ở −x, +z) */
+const SUN_DX = 0.64;
+const SUN_DZ = -0.64;
+
+/**
+ * Mặt bản đồ: cỏ (mảng màu lớn mềm, ít chi tiết vụn), đường đất lát phiến đá, bờ ao, sông dung nham.
+ * `baked` = vẽ sẵn bóng đổ của cây / nhà / lâu đài (máy yếu không tính bóng thật).
+ */
+export function groundTexture(map: MapDef, baked: boolean) {
+  return cached(`ground:${map.id}:${baked}`, () => {
     const th = map.theme;
-    const ppu = high ? 56 : 30;
+    const ppu = baked ? 48 : 60;
     const W = map.width;
     const D = map.depth;
     const P = GROUND_PAD;
@@ -71,82 +79,62 @@ export function groundTexture(map: MapDef, high: boolean) {
     const r = createRng(9001 + map.id.length * 77);
     const X = (x: number) => (x + W / 2 + P) * ppu;
     const Y = (z: number) => (z + D / 2 + P) * ppu;
+    const mix = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
 
-    // cỏ nền + mảng sáng tối mềm
     g.fillStyle = th.grass;
     g.fillRect(0, 0, c.width, c.height);
-    // mảng màu lớn (đồi nắng ngả vàng / chỗ râm ngả lam) — tránh thảm cỏ một màu
-    const warm = new THREE.Color(th.grass).lerp(new THREE.Color("#e2d36a"), 0.35).getHexString();
-    const cool = new THREE.Color(th.grassDark).lerp(new THREE.Color("#3f7a6a"), 0.3).getHexString();
-    for (let i = 0; i < (W * D) / 14; i++) {
+    // đám màu lớn, chuyển mềm
+    const warm = mix(th.grass, th.river ? "#e0a060" : th.mist ? "#c4efc0" : "#dff06a", 0.55);
+    const cool = mix(th.grassDark, th.river ? "#5a3350" : "#2f9a6a", 0.25);
+    for (let i = 0; i < (W * D) / 9; i++) {
       const x = r.next() * c.width;
       const y = r.next() * c.height;
-      const rad = (2.5 + r.next() * 3) * ppu;
+      const rad = (1.8 + r.next() * 3) * ppu;
       const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-      const col = "#" + (i % 2 ? warm : cool);
-      grd.addColorStop(0, col + "66");
+      const col = i % 5 < 3 ? warm : cool;
+      grd.addColorStop(0, col + "80");
       grd.addColorStop(1, col + "00");
       g.fillStyle = grd;
       g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
-    for (let i = 0; i < W * D * 0.9; i++) {
+    // mảng cỏ bo tròn mép rõ (kiểu tranh màu phẳng)
+    for (let i = 0; i < W * D * 0.22; i++) {
       const x = r.next() * c.width;
       const y = r.next() * c.height;
-      const rad = (0.6 + r.next() * 1.8) * ppu;
-      const grd = g.createRadialGradient(x, y, 0, x, y, rad);
-      const col = r.next() < 0.5 ? th.grassDark : shade(th.grass, 0.06);
-      grd.addColorStop(0, col + "55");
-      grd.addColorStop(1, col + "00");
-      g.fillStyle = grd;
-      g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
-    }
-    // nét cọ: vệt bầu dục nghiêng một hướng, sáng / tối xen kẽ — mặt cỏ như tô màu bằng cọ thay vì một mảng phẳng
-    const dabs = [shade(th.grass, 0.09), shade(th.grass, -0.05), th.grassDark, "#" + warm];
-    for (let i = 0; i < W * D * (high ? 5 : 2.5); i++) {
-      const x = r.next() * c.width;
-      const y = r.next() * c.height;
-      const rx = (0.22 + r.next() * 0.4) * ppu;
-      g.save();
-      g.translate(x, y);
-      g.rotate(-0.55 + (r.next() - 0.5) * 0.7);
-      g.globalAlpha = 0.14 + r.next() * 0.16;
-      g.fillStyle = dabs[i % dabs.length];
+      g.globalAlpha = 0.16 + r.next() * 0.14;
+      g.fillStyle = i % 2 ? warm : th.grassDark;
+      const n = 3 + r.int(0, 2);
+      const rad = (0.25 + r.next() * 0.4) * ppu;
       g.beginPath();
-      g.ellipse(0, 0, rx, rx * (0.28 + r.next() * 0.15), 0, 0, Math.PI * 2);
+      for (let k = 0; k < n; k++) {
+        const cx = x + (k - n / 2) * rad * 0.95;
+        const cy = y + (r.next() - 0.5) * rad * 0.7;
+        g.moveTo(cx + rad, cy);
+        g.ellipse(cx, cy, rad, rad * 0.62, 0, 0, Math.PI * 2);
+      }
       g.fill();
-      g.restore();
     }
-    // nắng chiếu từ phía −x, +z (cùng hướng đèn chính; dưới trái của ảnh): phía nắng ấm sáng, phía kia ngả lam
+    g.globalAlpha = 1;
+    // nắng chiếu từ dưới trái của ảnh
     const sun = g.createLinearGradient(0, c.height, c.width, 0);
-    sun.addColorStop(0, "rgba(255,236,170,0.16)");
-    sun.addColorStop(0.55, "rgba(255,236,170,0)");
-    sun.addColorStop(1, "rgba(70,110,150,0.12)");
+    sun.addColorStop(0, "rgba(255,240,150,0.22)");
+    sun.addColorStop(0.5, "rgba(255,240,150,0)");
+    sun.addColorStop(1, "rgba(40,110,140,0.14)");
     g.fillStyle = sun;
     g.fillRect(0, 0, c.width, c.height);
-
-    // bụi cỏ: nét ngắn
+    // ít nét cỏ chữ "v"
     g.lineCap = "round";
-    for (let i = 0; i < W * D * (high ? 22 : 10); i++) {
+    g.lineWidth = Math.max(1, ppu * 0.045);
+    for (let i = 0; i < W * D * 1.6; i++) {
       const x = r.next() * c.width;
       const y = r.next() * c.height;
-      g.strokeStyle = r.next() < 0.5 ? shade(th.grassDark, -0.04) : shade(th.grass, 0.1);
-      g.lineWidth = Math.max(1, ppu * 0.035);
+      g.strokeStyle = (r.next() < 0.6 ? th.grassDark : warm) + "cc";
+      const h = ppu * (0.1 + r.next() * 0.06);
       g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + (r.next() - 0.5) * ppu * 0.12, y - ppu * (0.08 + r.next() * 0.1));
+      g.moveTo(x - h * 0.6, y - h);
+      g.lineTo(x, y);
+      g.lineTo(x + h * 0.55, y - h * 1.1);
       g.stroke();
-    }
-    // hoa nhỏ (trừ bản đồ dung nham)
-    if (!th.river) {
-      const petals = th.mist ? ["#e8eef5", "#c9d6e8"] : ["#fff7d1", "#ffd1e3", "#fff", "#ffe066"];
-      for (let i = 0; i < W * D * 0.8; i++) {
-        const x = r.next() * c.width;
-        const y = r.next() * c.height;
-        g.fillStyle = r.pick(petals);
-        g.beginPath();
-        g.arc(x, y, ppu * (0.03 + r.next() * 0.03), 0, Math.PI * 2);
-        g.fill();
-      }
     }
 
     // sông dung nham: rãnh tối + lòng sáng (lớp phát sáng động vẽ riêng ở Scene)
@@ -162,7 +150,6 @@ export function groundTexture(map: MapDef, high: boolean) {
       grd.addColorStop(1, "#c2410c");
       g.fillStyle = grd;
       g.fillRect(X(rv.x - rv.width / 2), 0, rv.width * ppu, c.height);
-      // đá cháy hai bờ
       for (let y = 0; y < c.height; y += ppu * 0.35) {
         for (const side of [-1, 1]) {
           g.fillStyle = r.pick(["#2b1d1a", "#4a312b", "#5a3a30"]);
@@ -172,7 +159,29 @@ export function groundTexture(map: MapDef, high: boolean) {
       }
     }
 
-    // đường: viền tối → lòng đường → đá cuội
+    // bờ cát quanh ao + suối
+    const pond = PONDS[map.id];
+    if (pond) {
+      for (const [grow, col] of [
+        [0.34, shade(th.grassDark, -0.05)],
+        [0.24, "#f3dfa6"],
+        [0.06, "#b98f55"],
+      ] as const) {
+        g.fillStyle = col;
+        g.strokeStyle = col;
+        g.beginPath();
+        g.ellipse(X(pond.x), Y(pond.z), (pond.rx + grow) * ppu, (pond.rz + grow) * ppu, 0, 0, Math.PI * 2);
+        g.fill();
+        g.lineWidth = (pond.width + grow * 2) * ppu;
+        g.beginPath();
+        g.moveTo(X(pond.x), Y(pond.z));
+        g.lineTo(X(pond.outX), Y(pond.z + 2.4));
+        g.lineTo(X(pond.outX), c.height);
+        g.stroke();
+      }
+    }
+
+    // đường: mép cỏ sẫm → viền đất → lòng đường
     const stroke = (w: number, color: string) => {
       g.strokeStyle = color;
       g.lineWidth = w * ppu;
@@ -182,42 +191,73 @@ export function groundTexture(map: MapDef, high: boolean) {
       map.path.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
       g.stroke();
     };
-    // bóng mềm dọc hai bên đường (đường hơi trũng xuống, cỏ hai bên phủ bóng)
-    g.save();
-    g.shadowColor = "rgba(30,50,20,0.45)";
-    g.shadowBlur = ppu * 0.45;
-    stroke(2.1, shade(th.grassDark, -0.1) + "66");
-    g.restore();
-    stroke(2.05, shade(th.grassDark, -0.08) + "88");
-    stroke(1.85, th.pathEdge);
-    stroke(1.5, th.path);
-    const step = 0.36;
+    stroke(2.2, shade(th.grassDark, -0.07) + "99");
+    stroke(1.98, th.pathEdge);
+    stroke(1.68, mix(th.path, th.pathEdge, 0.25));
+    stroke(1.42, th.path);
+    // phiến đá lát thưa, màu gần lòng đường
+    const step = 0.46;
     for (let z = -D / 2; z < D / 2; z += step) {
       for (let x = -W / 2; x < W / 2; x += step) {
-        const px = x + (r.next() - 0.5) * step * 0.6;
-        const pz = z + (r.next() - 0.5) * step * 0.6;
-        if (distanceToPath(map.path, { x: px, z: pz }) > 0.66) continue;
-        // viên đá nổi, sáng theo đèn chính (từ phía −x, +z = dưới trái của ảnh): bóng đổ lên phải, vệt sáng dưới trái
-        const rad = ppu * step * 0.46;
-        g.save();
-        g.shadowColor = "rgba(70,45,20,0.38)";
-        g.shadowOffsetX = ppu * 0.025;
-        g.shadowOffsetY = -ppu * 0.035;
-        g.shadowBlur = ppu * 0.04;
-        g.fillStyle = shade(th.path, (r.next() - 0.5) * 0.14);
-        blob(g, r, X(px), Y(pz), rad, 6, 0.35);
-        g.fill();
-        g.restore();
-        g.strokeStyle = shade(th.pathEdge, -0.12) + "aa";
-        g.lineWidth = Math.max(1, ppu * 0.025);
-        g.stroke();
-        g.fillStyle = "rgba(255,250,232,0.32)";
-        g.beginPath();
-        g.ellipse(X(px) - rad * 0.25, Y(pz) + rad * 0.3, rad * 0.42, rad * 0.24, 0.5, 0, Math.PI * 2);
-        g.fill();
+        const px = x + (r.next() - 0.5) * step * 0.7;
+        const pz = z + (r.next() - 0.5) * step * 0.7;
+        const skip = r.next() < 0.42;
+        if (skip || distanceToPath(map.path, { x: px, z: pz }) > 0.62) continue;
+        const rad = ppu * step * (0.3 + r.next() * 0.16);
+        const pts = Array.from({ length: 6 }, (_, k) => {
+          const a = (k / 6) * Math.PI * 2 + 0.3;
+          const q = rad * (0.82 + r.next() * 0.3);
+          return [X(px) + Math.cos(a) * q, Y(pz) + Math.sin(a) * q * 0.82];
+        });
+        const draw = (ox: number, oy: number, col: string) => {
+          g.fillStyle = col;
+          g.beginPath();
+          pts.forEach(([a, b], k) => {
+            const [a2, b2] = pts[(k + 1) % 6];
+            const mx = (a + a2) / 2 + ox;
+            const my = (b + b2) / 2 + oy;
+            if (!k) g.moveTo((pts[5][0] + a) / 2 + ox, (pts[5][1] + b) / 2 + oy);
+            g.quadraticCurveTo(a + ox, b + oy, mx, my);
+          });
+          g.fill();
+        };
+        draw(ppu * 0.02, ppu * 0.045, mix(th.path, th.pathEdge, 0.85));
+        draw(0, 0, shade(th.path, 0.03 + (r.next() - 0.5) * 0.06));
       }
     }
 
+    // bóng: chân vật nào cũng có quầng tối nhẹ; máy yếu thì thêm cả bóng đổ theo nắng
+    const dark = th.river ? "40,14,30" : "24,52,60";
+    const soft = (x: number, z: number, rx: number, rz: number, rot: number, a: number) => {
+      g.save();
+      g.translate(X(x), Y(z));
+      g.rotate(rot);
+      g.scale(rx * ppu, rz * ppu);
+      const grd = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+      grd.addColorStop(0, `rgba(${dark},${a})`);
+      grd.addColorStop(0.62, `rgba(${dark},${a * 0.85})`);
+      grd.addColorStop(1, `rgba(${dark},0)`);
+      g.fillStyle = grd;
+      g.fillRect(-1, -1, 2, 2);
+      g.restore();
+    };
+    const dirAngle = Math.atan2(SUN_DZ, SUN_DX);
+    for (const [kind, list] of decorPlacements(map)) {
+      const R = SHADOW_R[kind];
+      for (const it of list) {
+        const rad = R * it.s;
+        soft(it.x, it.z, rad * 1.15, rad * 1.05, 0, baked ? 0.2 : 0.26);
+        if (baked) soft(it.x + SUN_DX * rad * 1.1, it.z + SUN_DZ * rad * 1.1, rad * 1.75, rad * 1.05, dirAngle, 0.36);
+      }
+    }
+    for (const q of map.pads) {
+      soft(q.x, q.z, 1.2, 1.2, 0, 0.3);
+      if (baked) soft(q.x + 0.18, q.z - 0.18, 1.25, 1.1, dirAngle, 0.25);
+    }
+    const keep = castleSpot(map);
+    soft(map.core.x, map.core.z, 1.35, 1.35, 0, 0.3);
+    soft(keep.x, keep.z, 2.3, 2.3, 0, 0.32);
+    if (baked) soft(keep.x + 1.1, keep.z - 1.1, 3.1, 2.1, dirAngle, 0.36);
     return toTexture(c);
   });
 }
@@ -324,9 +364,9 @@ export function softTexture() {
   });
 }
 
-/** Mây / sương: cụm vệt tròn chồng nhau */
-export function cloudTexture() {
-  return cached("cloud", () => {
+/** Sương: cụm vệt tròn mờ chồng nhau */
+export function mistTexture() {
+  return cached("mist", () => {
     const { c, g } = canvas(256, 128);
     const r = createRng(404);
     for (let i = 0; i < 14; i++) {
@@ -339,6 +379,46 @@ export function cloudTexture() {
       g.fillStyle = grd;
       g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
+    return toTexture(c);
+  });
+}
+
+/** Mây bông: các múi tròn mép rõ, đỉnh trắng, bụng màu `belly` */
+export function cloudTexture(belly: string) {
+  return cached(`cloud:${belly}`, () => {
+    const { c, g } = canvas(512, 256);
+    const puffs = [
+      [110, 168, 52],
+      [180, 128, 70],
+      [268, 104, 84],
+      [352, 136, 66],
+      [412, 172, 48],
+      [240, 176, 66],
+      [320, 180, 58],
+    ];
+    const all = (dx: number, dy: number, k: number, col: string | CanvasGradient) => {
+      g.fillStyle = col;
+      g.beginPath();
+      for (const [x, y, rad] of puffs) {
+        g.moveTo(x + dx + rad * k, y + dy);
+        g.arc(x + dx, y + dy, rad * k, 0, Math.PI * 2);
+      }
+      g.fill();
+    };
+    all(0, 0, 1, belly);
+    g.globalCompositeOperation = "source-atop";
+    const grd = g.createLinearGradient(0, 30, 0, 235);
+    grd.addColorStop(0, "#ffffff");
+    grd.addColorStop(0.55, "#ffffffee");
+    grd.addColorStop(1, "#ffffff00");
+    all(-8, -14, 0.95, grd);
+    // đáy tan dần
+    g.globalCompositeOperation = "destination-out";
+    const fade = g.createLinearGradient(0, 165, 0, 236);
+    fade.addColorStop(0, "rgba(0,0,0,0)");
+    fade.addColorStop(1, "rgba(0,0,0,1)");
+    g.fillStyle = fade;
+    g.fillRect(0, 165, 512, 91);
     return toTexture(c);
   });
 }

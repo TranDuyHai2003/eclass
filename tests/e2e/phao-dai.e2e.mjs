@@ -65,13 +65,21 @@ async function until(b, expr, timeout = 20000, what = expr) {
 }
 const hud = (b) => b.ev("return window.__phaoDai.hud()");
 
+/** Mở bảng chủ đề, bật một chủ đề rồi đóng */
+async function pickTopic(b, topic) {
+  await b.ev(`document.querySelector('[data-testid="phao-dai-topics"]').click(); return true;`);
+  await until(b, `document.querySelector('[data-topic="${topic}"]')`, 5000, "bảng chủ đề");
+  await b.ev(`const t = document.querySelector('[data-topic="${topic}"]'); if (t.getAttribute("aria-pressed") !== "true") t.click(); document.querySelector('[data-testid="phao-dai-topics-done"]').click(); return true;`);
+  await sleep(150);
+}
+
 /** Vào trận với chủ đề / bản đồ đã chọn (độ khó mặc định Vừa); bỏ qua hướng dẫn nếu hiện */
 async function enterGame(b, topic, map) {
   await b.goto("/games/phao-dai", /Vào trận/);
   if (topic || map) {
     await b.ev(`localStorage.removeItem("phao-dai:setup"); return true;`);
     await b.goto("/games/phao-dai", /Vào trận/);
-    if (topic) await b.ev(`document.querySelector('[data-topic="${topic}"]').click(); return true;`);
+    if (topic) await pickTopic(b, topic);
     if (map) await b.ev(`document.querySelector('[data-map="${map}"]').click(); return true;`);
     await sleep(300);
   }
@@ -91,19 +99,37 @@ try {
       await b.goto("/games/phao-dai", /Pháo Đài Pha Lê/);
       await b.ev(`localStorage.removeItem("phao-dai:settings"); localStorage.removeItem("phao-dai:setup"); return true;`);
       await b.goto("/games/phao-dai", /Pháo Đài Pha Lê/);
-      expect((await b.ev(`return document.querySelectorAll("[data-topic]").length`)) === 23, "không đủ 23 chủ đề");
-      expect((await b.ev(`return document.querySelectorAll('[data-testid="phao-dai-bank"] [data-topic^="bank-mau-"]').length`)) === 6, "thiếu mục ngân hàng câu");
       expect((await b.ev(`return [...document.querySelectorAll("[data-map]")].map((x) => x.dataset.map).join()`)) === "valley,mist,lava", "thiếu bản đồ");
       expect(await b.ev(`return document.querySelector('[data-map="valley"]').getAttribute("aria-pressed") === "true"`), "mặc định không phải Thung Lũng");
       const t = await b.text();
-      for (const s of ["Lớp 10", "Lớp 11", "Lớp 12", "Dễ", "Vừa", "Khó", "Vào trận", "Đèo Sương Mù", "Cầu Dung Nham", "Ngân hàng câu hỏi (mẫu)"]) expect(t.includes(s), `thiếu "${s}"`);
+      for (const s of ["Dễ", "Vừa", "Khó", "Vào trận", "Đèo Sương Mù", "Cầu Dung Nham", "Tất cả chủ đề"]) expect(t.includes(s), `thiếu "${s}"`);
+      const thumbs = await b.ev(`return [...document.querySelectorAll("[data-map] img")].every((i) => i.complete && i.naturalWidth > 0)`);
+      expect(thumbs, "ảnh bản đồ không tải được");
+      await until(b, `document.querySelector('[data-testid="phao-dai-hero"][data-ready]')`, 60000, "cảnh 3D nền màn chọn");
       const lp = await b.layoutProblems();
       expect(!lp.length, lp.join("; "));
       await b.screenshot(path.join(SHOTS, "1-menu.png"));
+      // bảng chủ đề: đủ chủ đề + ngân hàng mẫu, chọn xong thì tên hiện trên nút
+      await b.ev(`document.querySelector('[data-testid="phao-dai-topics"]').click(); return true;`);
+      await until(b, `document.querySelector("[data-topic]")`, 5000, "bảng chủ đề");
+      expect((await b.ev(`return document.querySelectorAll("[data-topic]").length`)) === 23, "không đủ 23 chủ đề");
+      expect((await b.ev(`return document.querySelectorAll('[data-testid="phao-dai-bank"] [data-topic^="bank-mau-"]').length`)) === 6, "thiếu mục ngân hàng câu");
+      const t2 = await b.text();
+      for (const s of ["Lớp 10", "Lớp 11", "Lớp 12", "Ngân hàng câu hỏi (mẫu)"]) expect(t2.includes(s), `thiếu "${s}"`);
+      await b.screenshot(path.join(SHOTS, "1b-topics.png"));
+      await b.ev(`document.querySelector('[data-testid="phao-dai-topics-done"]').click(); return true;`);
+      // đổi bản đồ → cảnh nền đổi theo
+      await b.ev(`document.querySelector('[data-map="lava"]').click(); return true;`);
+      await until(b, `document.querySelector('[data-testid="phao-dai-hero"][data-ready]')`, 60000, "cảnh nền Cầu Dung Nham");
+      await b.ev(`document.querySelector('[data-map="valley"]').click(); return true;`);
+      // cài đặt
+      await b.ev(`document.querySelector('[data-testid="phao-dai-options"]').click(); return true;`);
+      await until(b, `document.querySelectorAll('[data-testid="phao-dai-quality"] [data-quality]').length === 4`, 5000, "4 mức đồ hoạ");
+      await b.click(/^Đóng$/);
     });
 
     await step("Lần đầu vào trận: hướng dẫn 5 bước, đi hết → lưu đã xem", async () => {
-      await b.ev(`document.querySelector('[data-topic="derivative"]').click(); return true;`);
+      await pickTopic(b, "derivative");
       await b.click(/^Vào trận$/);
       await until(b, `document.querySelector('[data-testid="phao-dai-tutorial"]')`, 30000, "hướng dẫn");
       expect(await b.waitText(/Hướng dẫn 1\/5/), "không có bước 1/5");
@@ -360,6 +386,8 @@ try {
       await m.goto("/games/phao-dai", /Vào trận/);
       const lp = await m.layoutProblems();
       expect(!lp.length, lp.join("; "));
+      const go = await m.ev(`const r = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Vào trận").getBoundingClientRect(); return { bottom: r.bottom, h: innerHeight };`);
+      expect(go.bottom <= go.h, `nút Vào trận phải cuộn mới thấy: ${JSON.stringify(go)}`);
       await m.screenshot(path.join(SHOTS, "8-mobile-menu.png"));
       await enterGame(m);
       // thanh trên không tràn (nút Tạm dừng nằm trọn trong màn hình)
@@ -377,6 +405,20 @@ try {
       await until(m, `document.querySelector('[data-testid="phao-dai-panel"]')`, 5000, "bảng xây trên điện thoại");
       await m.screenshot(path.join(SHOTS, "9-mobile-game.png"));
       expect(!m.errors.length, m.errors.join(" | "));
+    } finally {
+      await m.close();
+    }
+  });
+
+  await step("Điện thoại ngang 844×390: nút Vào trận thấy ngay, menu không tràn", async () => {
+    const m = await openBrowser({ baseUrl: BASE_URL, token, width: 844, height: 390 });
+    try {
+      await m.goto("/games/phao-dai", /Vào trận/);
+      const lp = await m.layoutProblems();
+      expect(!lp.length, lp.join("; "));
+      const go = await m.ev(`const r = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Vào trận").getBoundingClientRect(); return { bottom: r.bottom, h: innerHeight };`);
+      expect(go.bottom <= go.h, `nút Vào trận phải cuộn mới thấy: ${JSON.stringify(go)}`);
+      await m.screenshot(path.join(SHOTS, "10-landscape-menu.png"));
     } finally {
       await m.close();
     }

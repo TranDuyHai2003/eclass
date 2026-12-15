@@ -47,15 +47,18 @@ const RAW_CSS = `
 .pd-card:hover:not([data-dim=true]){transform:translateY(-2px)}
 .pd-card:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.3),0 1px 0 ${INK}}
 .pd-card[data-dim=true]{filter:grayscale(.7) brightness(.8)}
+.pd-go{overflow:hidden}
+.pd-go::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);transform:translateX(-100%);animation:pd-shine 3.4s ease-in-out infinite}
 .pd-pop{animation:pd-pop .35s cubic-bezier(.3,1.6,.5,1)}
 .pd-rise{animation:pd-rise .9s ease-out forwards}
 .pd-in{animation:pd-in .22s cubic-bezier(.3,1.4,.5,1)}
 @keyframes pd-pop{0%{transform:scale(1)}35%{transform:scale(1.4)}100%{transform:scale(1)}}
+@keyframes pd-shine{0%,62%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
 @keyframes pd-rise{0%{opacity:0;transform:translateY(4px)}15%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
 @keyframes pd-in{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes pd-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @keyframes pd-star{0%{opacity:0;transform:scale(2.4) rotate(-30deg)}70%{opacity:1;transform:scale(.9)}100%{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.pd-pop,.pd-rise,.pd-in{animation:none}.pd-btn,.pd-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.pd-pop,.pd-rise,.pd-in,.pd-go::after{animation:none}.pd-btn,.pd-card{transition:none}}
 `;
 
 export const PD_CSS = RAW_CSS.replace(/\.pd-[a-z-]+/g, (cls) => cls + BOOST);

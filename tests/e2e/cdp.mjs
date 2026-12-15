@@ -19,7 +19,7 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
   if (!bin) throw new Error("Không tìm thấy Chrome — đặt biến CHROME_PATH");
   const port = 9300 + Math.floor(Math.random() * 600);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "points-e2e-"));
-  const chrome = spawn(bin, ["--headless=new", `--remote-debugging-port=${port}`, "--no-first-run", "--no-sandbox", `--user-data-dir=${dir}`, "about:blank"], { stdio: "ignore" });
+  const chrome = spawn(bin, ["--headless=new", `--remote-debugging-port=${port}`, "--no-first-run", "--no-sandbox", `--user-data-dir=${dir}`, ...(process.env.CHROME_ARGS ?? "").split(" ").filter(Boolean), "about:blank"], { stdio: "ignore" });
   let target;
   for (let i = 0; i < 75 && !target; i++) {
     try {
@@ -63,7 +63,7 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
       });
       ws.send(JSON.stringify({ id: i, method, params }));
     });
-  const setSize = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 600 });
+  const setSize = (w, h) => send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: Number(process.env.E2E_DPR) || 1, mobile: w < 600 });
   await setSize(width, height);
   await send("Network.enable");
   await send("Runtime.enable");

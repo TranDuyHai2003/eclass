@@ -17,7 +17,10 @@ export interface Best {
   lives: number;
 }
 
-export type Quality = "auto" | "high" | "low";
+export type Quality = "auto" | "high" | "mid" | "low";
+
+/** Mức vẽ thật: high = thêm hiệu ứng hậu kỳ; mid = bóng đổ thật, nét căng; low = bóng vẽ sẵn trên đất */
+export type Tier = "high" | "mid" | "low";
 
 export interface Settings {
   muted: boolean;

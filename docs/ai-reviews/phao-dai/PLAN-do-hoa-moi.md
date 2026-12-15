@@ -22,6 +22,7 @@
 | 1 | Nhân vật: quân địch bộ xương có động tác đi và ngã, người canh trên tháp có động tác nghỉ, bắn và mừng | **xong 14/12** |
 | 2 | Camera gần hơn, kéo và phóng to thu nhỏ được; mặt đất vẽ màu như tranh; ánh sáng ấm, bóng mềm | **xong 14/12** |
 | 3 | Giao diện: nút to có viền, chữ đậm viền tối, bảng xây tháp dạng thẻ, số vàng nảy | **xong 14/12** |
+| 3b | Đợt làm đẹp sau khi Hải thử trên điện thoại 15/12: menu có cảnh 3D, cảnh trận đông đúc và tươi hơn, đồ hoạ Thấp hết mờ | xong 15/12 |
 | 4 | Tuỳ chọn hướng C: thay dần nhân vật chính bằng mô hình riêng | chờ thầy |
 
 ## 2. GĐ 1: nhân vật (đã làm)
@@ -106,3 +107,34 @@ Tailwind vẫn ghi đè được.
 - e2e 18/18; điện thoại 390 px không tràn thanh trên.
 - Bước Đóng Băng của e2e chỉ xét con còn băng ở lần đọc sau. Trận đang ×2 nên băng có thể tan giữa hai lần đọc, trước
   đây thỉnh thoảng báo sai.
+
+## 5. GĐ 3b: làm đẹp thêm (Hải góp ý 15/12)
+
+> Hải: "phần đồ hoạ vẫn chưa đủ đẹp, cần cải thiện thêm, màn menu ở ngoài thiếu hấp dẫn".
+
+**Vì sao chưa đẹp:**
+- Tháp, quái, cây quá nhỏ so với bãi cỏ trống. Cây xanh đen, rào xám, cỏ một màu, trời và mây bệt.
+- Máy tự hạ xuống Thấp thì vẽ ở độ phân giải 1× nên mờ trên điện thoại, và mất hết bóng nên vật như lơ lửng.
+- Menu là biểu mẫu chọn mục, không thấy nhân vật hay thế giới game.
+
+**Làm gì:**
+1. **Menu:** cả màn là cảnh 3D sống: ba người canh đứng trước lâu đài Pha Lê, quái tiến tới. Có ảnh chụp sẵn làm nền khi 3D
+   chưa tải hoặc máy yếu. Logo chữ khối. Chọn bản đồ bằng ảnh chụp thật của từng đảo, có sao kỷ lục. Chủ đề câu hỏi chuyển
+   vào bảng riêng để màn chính gọn.
+2. **Trận:** phóng to tháp, quái, lâu đài. Cỏ sáng hơn, cây tán tròn nhiều màu. Bờ đá ấm thay rào xám. Có ao, thác nước, cối
+   xay gió. Viền tối quanh nhân vật và tháp. Trời và biển mây vẽ lại.
+3. **Đồ hoạ theo máy:** thêm mức giữa, bỏ hiệu ứng hậu kỳ trước rồi mới bỏ bóng. Mức Thấp vẽ nét hơn, bóng cây và tháp vẽ sẵn
+   vào mặt đất.
+
+**Không đổi:** engine, cân bằng, vị trí đường và bệ. Không tải thêm bộ mô hình nào.
+
+**Đã làm (khác kế hoạch ở đâu thì ghi rõ):**
+- Menu: `HeroScene.tsx` dùng lại đúng thế giới của bản đồ đang chọn (`World`, `Fight` tách từ `Scene.tsx`), phía sau có trận
+  đánh thử tự chạy. Không làm ảnh chụp sẵn toàn màn: khi 3D chưa tải thì thấy bầu trời vẽ bằng CSS. Máy dưới 24 hình/giây tự
+  hạ cảnh nền xuống Thấp. Ảnh thẻ bản đồ chụp từ game: `public/games/phao-dai/art/*.webp`; đổi cảnh thì chụp lại.
+- Mức vẽ (`Tier`): Cao (thêm hậu kỳ), Vừa (bóng thật, tới 2×), Thấp (bóng vẽ sẵn, tới 1,5×). Tự động đi theo nấc Vừa 2× →
+  Vừa 1,25× → Thấp; không tự lên Cao vì hậu kỳ quá nặng với GPU tích hợp (đo 13 hình/giây ở Intel UHD).
+- Cả ba mức tắt tone mapping (`flat`) nên màu giống nhau.
+- Đá tháp đổi màu theo loại (Pháo vàng cát, Sét tím, Băng xanh) để phân biệt từ xa.
+- Sửa lỗi cũ: ở Cầu Dung Nham lâu đài đè lên Pha Lê (không tìm được chỗ trống nên đặt ngay tâm). Có test hồi quy
+  `tests/phao-dai-decor.test.ts`.

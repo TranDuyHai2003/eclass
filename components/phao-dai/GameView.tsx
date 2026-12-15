@@ -10,7 +10,7 @@ import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, Sou
 import { FloatText, Sky } from "./Overlay";
 import { QuestionModal } from "./QuestionModal";
 import { Scene, type TowerView } from "./Scene";
-import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup } from "./storage";
+import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup, type Tier } from "./storage";
 import { Tutorial } from "./Tutorial";
 import { Counter, PdStyles, Stars, TowerArt } from "./ui";
 
@@ -19,7 +19,9 @@ const KINDS: TowerKind[] = ["cannon", "tesla", "frost"];
 const CARD_BG: Record<TowerKind, string> = { cannon: "from-[#9aa4bd] to-[#525d7a]", tesla: "from-[#b48af5] to-[#5b3bb5]", frost: "from-[#7fdcf7] to-[#2f86c0]" };
 const INSET_TOP = 60;
 const INSET_BOTTOM = 76;
-const QUALITY_NAME: Record<Quality, string> = { auto: "Tự động", high: "Cao", low: "Thấp" };
+const QUALITY_NAME: Record<Quality, string> = { auto: "Tự động", high: "Cao", mid: "Vừa", low: "Thấp" };
+/** Số điểm ảnh vẽ trên mỗi điểm màn hình: giữ hình nét ở điện thoại mà không quá nặng */
+const DPR: Record<Tier, [number, number]> = { high: [1, 1.5], mid: [1, 2], low: [1, 1.5] };
 /** Tự giảm đồ hoạ khi FPS dưới mức này 2 lần đo liền (mỗi lần 2,5 giây) */
 const LOW_FPS = 32;
 
@@ -32,7 +34,8 @@ interface Result {
 export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; topics: Topic[]; onExit: () => void; onRestart: () => void }) {
   const [ctrl] = useState(() => new Controller(setup.difficulty, setup.map));
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [autoLow, setAutoLow] = useState(false);
+  /** Chế độ Tự động: 0 = Vừa nét căng, 1 = Vừa bớt điểm ảnh, 2 = Thấp */
+  const [autoStep, setAutoStep] = useState(0);
   const [targeting, setTargeting] = useState(false);
   const [tutorial, setTutorial] = useState(() => !settings.tutorialDone);
   const [hud, setHud] = useState<Hud>(() => ctrl.hud());
@@ -50,7 +53,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const [hurt, setHurt] = useState(0);
   const diff = DIFFICULTIES[setup.difficulty];
   const map = ctrl.game.map;
-  const high = settings.quality === "high" || (settings.quality === "auto" && !autoLow);
+  const tier: Tier = settings.quality === "auto" ? (autoStep === 2 ? "low" : "mid") : settings.quality;
   const topicNames = topics.filter((t) => setup.topics.includes(t.id)).map((t) => t.name);
 
   const syncTowers = useCallback(() => setTowers(ctrl.game.towers.map((t) => ({ id: t.id, pad: t.pad, kind: t.kind, level: t.level }))), [ctrl]);
@@ -197,7 +200,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     const s = saveSettings(patch);
     setSettings(s);
     sound.setMuted(s.muted);
-    if (patch.quality) setAutoLow(false);
+    if (patch.quality) setAutoStep(0);
   }, []);
 
   // âm thanh: mở khoá ở lần chạm đầu tiên (trình duyệt chặn phát tự động), đóng khi rời trận
@@ -217,18 +220,19 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
   // máy yếu: chế độ Tự động hạ đồ hoạ khi FPS thấp kéo dài
   useEffect(() => {
-    if (settings.quality !== "auto" || autoLow) return;
+    if (settings.quality !== "auto" || autoStep === 2) return;
     let low = 0;
     const id = setInterval(() => {
       if (document.hidden || ctrl.clock < 5) return;
       low = ctrl.fps < LOW_FPS ? low + 1 : 0;
       if (low >= 2) {
-        setAutoLow(true);
-        say("Máy hơi chậm — đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
+        low = 0;
+        setAutoStep(autoStep + 1);
+        if (autoStep === 1) say("Máy hơi chậm: đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
       }
     }, 2500);
     return () => clearInterval(id);
-  }, [settings.quality, autoLow, ctrl, say]);
+  }, [settings.quality, autoStep, ctrl, say]);
 
   // đồng hồ chờ sau câu sai (hiện trên nút)
   useEffect(() => {
@@ -316,9 +320,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     <div className="relative h-dvh w-full touch-none select-none overflow-hidden bg-[#9fd8f5]" data-testid="phao-dai-game" data-map={map.id}>
       <Sky theme={map.theme} seed={map.id.length * 131} />
       <Canvas
+        flat
         shadows="soft"
-        dpr={high ? [1, 1.5] : 1}
-        gl={{ antialias: high, alpha: true }}
+        dpr={settings.quality === "auto" && autoStep === 1 ? 1.25 : DPR[tier]}
+        gl={{ antialias: true, alpha: true }}
         onPointerMissed={() => {
           if (ctrl.gestureMoved) return;
           setSelected(null);
@@ -334,12 +339,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           onFrame={onFrame}
           insetTop={INSET_TOP}
           insetBottom={INSET_BOTTOM}
-          high={high}
+          tier={tier}
           targeting={targeting}
           onTarget={onTarget}
         />
       </Canvas>
-      <FloatText ctrl={ctrl} high={high} />
+      <FloatText ctrl={ctrl} high={tier !== "low"} />
       {hud.frozen && <div className="pointer-events-none absolute inset-0 shadow-[inset_0_0_120px_40px_rgba(143,212,255,0.55)]" data-testid="phao-dai-frozen" />}
       {targeting && (
         <div className="pointer-events-none absolute inset-x-0 top-16 flex justify-center px-2">
@@ -605,7 +610,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
             <div className="mt-4 rounded-2xl border-[2.5px] border-[#1a1530] bg-[#1a1530]/35 p-3 text-left text-sm">
               <div className="pd-ink-sm font-black text-slate-100">Đồ hoạ</div>
               <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Chất lượng đồ hoạ">
-                {(["auto", "high", "low"] as Quality[]).map((q) => (
+                {(["auto", "high", "mid", "low"] as Quality[]).map((q) => (
                   <button
                     key={q}
                     type="button"
@@ -619,7 +624,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                   </button>
                 ))}
               </div>
-              {settings.quality === "auto" && <p className="mt-2 text-xs text-slate-300">Đang dùng: {high ? "Cao" : "Thấp (máy hơi chậm)"}</p>}
+              {settings.quality === "auto" && <p className="mt-2 text-xs text-slate-300">Đang dùng: {tier === "low" ? "Thấp (máy hơi chậm)" : "Vừa"}</p>}
               <button type="button" onClick={() => changeSettings({ muted: !settings.muted })} className="pd-btn pd-night pd-ink-sm mt-3 flex w-full items-center justify-between rounded-xl px-3 py-1.5">
                 Âm thanh <span className="flex items-center gap-1.5">{settings.muted ? "Tắt" : "Bật"} <SoundIcon muted={settings.muted} className="h-4 w-4" /></span>
               </button>

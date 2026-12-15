@@ -52,39 +52,6 @@ function merge(parts: Part[]) {
 /** Độ cao bay của dơi */
 export const BAT_Y = 1.3;
 
-/** Cây thông + cây tròn trang trí (màu lá theo bản đồ) */
-export function treeGeometry(round: boolean, leaf = PALETTE.leaf, leafLight = PALETTE.leafLight) {
-  return round
-    ? merge([
-        part(new THREE.CylinderGeometry(0.08, 0.12, 0.5, 6), PALETTE.trunk, [0, 0.25, 0]),
-        part(new THREE.IcosahedronGeometry(0.45, 0), leafLight, [0, 0.8, 0]),
-        part(new THREE.IcosahedronGeometry(0.3, 0), leaf, [0.22, 0.66, 0.12]),
-        part(new THREE.IcosahedronGeometry(0.26, 0), leafLight, [-0.18, 1.05, -0.08]),
-      ])
-    : merge([
-        part(new THREE.CylinderGeometry(0.08, 0.12, 0.4, 6), PALETTE.trunk, [0, 0.2, 0]),
-        part(new THREE.ConeGeometry(0.52, 0.75, 7), leaf, [0, 0.7, 0]),
-        part(new THREE.ConeGeometry(0.4, 0.62, 7), leafLight, [0, 1.08, 0]),
-        part(new THREE.ConeGeometry(0.26, 0.5, 7), leaf, [0, 1.42, 0]),
-      ]);
-}
-
-/** Cây chết cháy đen (bản đồ dung nham) */
-export function deadTreeGeometry() {
-  return merge([
-    part(new THREE.CylinderGeometry(0.06, 0.12, 1.1, 5), "#2b201c", [0, 0.55, 0]),
-    part(new THREE.CylinderGeometry(0.03, 0.05, 0.5, 4), "#2b201c", [0.16, 0.85, 0], [0, 0, -0.8]),
-    part(new THREE.CylinderGeometry(0.03, 0.05, 0.4, 4), "#2b201c", [-0.12, 0.7, 0.05], [0.2, 0, 0.9]),
-  ]);
-}
-
-export function rockGeometry(color = PALETTE.rock) {
-  return merge([
-    part(new THREE.DodecahedronGeometry(0.3, 0), color, [0, 0.15, 0], [0.3, 0.6, 0], [1.2, 0.7, 1]),
-    part(new THREE.DodecahedronGeometry(0.16, 0), color, [0.3, 0.08, 0.1], [0.5, 0.2, 0], [1.1, 0.7, 1]),
-  ]);
-}
-
 /** Cụm pha lê mọc từ đất (trang trí, phát sáng nhẹ) */
 export function crystalClusterGeometry() {
   return merge([

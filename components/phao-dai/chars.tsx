@@ -15,6 +15,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { EnemyKind, TowerKind } from "@/lib/phao-dai/config";
 import type { Controller } from "./controller";
+import { addOutline } from "./outline";
 
 const BASE = "/games/phao-dai/chars/";
 export type CharFile = "minion" | "warrior" | "mage-skel" | "barbarian" | "mage" | "rogue";
@@ -26,14 +27,14 @@ export function preloadChars() {
 
 /** Quân địch: mô hình, động tác đi, chiều cao trên bản đồ, tốc độ phát động tác, màu nhuộm */
 export const ENEMY_CHAR: Record<EnemyKind, { file: CharFile; walk: string; height: number; rate: number; tint: [number, number, number] }> = {
-  wolf: { file: "minion", walk: "Running_A", height: 0.95, rate: 1.25, tint: [1, 1, 1] },
-  golem: { file: "warrior", walk: "Walking_D_Skeletons", height: 1.25, rate: 0.9, tint: [1, 1, 1] },
-  bat: { file: "mage-skel", walk: "Jump_Idle", height: 0.9, rate: 1, tint: [1, 1, 1] },
+  wolf: { file: "minion", walk: "Running_A", height: 1.25, rate: 1.25, tint: [1, 1, 1] },
+  golem: { file: "warrior", walk: "Walking_D_Skeletons", height: 1.6, rate: 0.9, tint: [1, 1, 1] },
+  bat: { file: "mage-skel", walk: "Jump_Idle", height: 1.2, rate: 1, tint: [1, 1, 1] },
   // Trùm: chiến binh to gấp đôi, nhuộm đỏ dung nham
-  boss: { file: "warrior", walk: "Walking_D_Skeletons", height: 2.6, rate: 0.6, tint: [1.5, 0.72, 0.5] },
+  boss: { file: "warrior", walk: "Walking_D_Skeletons", height: 3.1, rate: 0.6, tint: [1.5, 0.72, 0.5] },
 };
 /** Chiều cao thanh máu theo loại quái (tính cả độ bay của quái bay) */
-export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.2, golem: 1.5, bat: 2.35, boss: 2.95 };
+export const CHAR_HP_BAR_Y: Record<EnemyKind, number> = { wolf: 1.5, golem: 1.85, bat: 2.7, boss: 3.4 };
 
 export interface Baked {
   /** Mỗi khung một hình (đã gộp mọi phần, nhóm theo vật liệu) */
@@ -179,9 +180,9 @@ export function useEnemyBakes(frameCount: number) {
 
 /** Đội phòng thủ: nhân vật theo tháp + động tác nghỉ / bắn / mừng */
 export const CREW: Record<TowerKind, { file: CharFile; idle: string; attack: string; height: number }> = {
-  cannon: { file: "barbarian", idle: "2H_Melee_Idle", attack: "2H_Melee_Attack_Chop", height: 0.9 },
-  tesla: { file: "mage", idle: "Idle", attack: "Spellcast_Shoot", height: 0.82 },
-  frost: { file: "rogue", idle: "1H_Ranged_Aiming", attack: "1H_Ranged_Shoot", height: 0.82 },
+  cannon: { file: "barbarian", idle: "2H_Melee_Idle", attack: "2H_Melee_Attack_Chop", height: 1.2 },
+  tesla: { file: "mage", idle: "Idle", attack: "Spellcast_Shoot", height: 1.1 },
+  frost: { file: "rogue", idle: "1H_Ranged_Aiming", attack: "1H_Ranged_Shoot", height: 1.1 },
 };
 
 /**
@@ -198,6 +199,7 @@ export function TowerCrew({ ctrl, id, kind, y, x = 0, z = 0, scale = 1 }: { ctrl
       o.frustumCulled = false;
     });
     const box = new THREE.Box3().setFromObject(r);
+    addOutline(r, 0.03, c.height / Math.max(0.01, box.max.y - box.min.y));
     const mx = new THREE.AnimationMixer(r);
     const get = (n: string) => {
       const clip = gltf.animations.find((a) => a.name === n);
@@ -210,7 +212,7 @@ export function TowerCrew({ ctrl, id, kind, y, x = 0, z = 0, scale = 1 }: { ctrl
     // lệch pha để các nhân vật không thở cùng nhịp
     acts.idle.time = (id * 0.37) % acts.idle.getClip().duration;
     return { root: r, mixer: mx, actions: acts, unit: 1 / Math.max(0.01, box.max.y - box.min.y) };
-  }, [gltf, c.idle, c.attack, id]);
+  }, [gltf, c.idle, c.attack, c.height, id]);
   const state = useRef({ seq: 0, mode: "idle" as "idle" | "attack" | "cheer", until: 0, yaw: 0 });
   const holder = useRef<THREE.Group>(null);
 

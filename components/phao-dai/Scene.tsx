@@ -3,7 +3,7 @@
  * Cảnh 3D "Pháo Đài Pha Lê": camera trực giao nhìn chéo (kiểu isometric), mô hình low-poly + texture vẽ bằng code.
  * Chỉ ĐỌC trạng thái engine (Controller) mỗi khung hình; thao tác của người chơi đi qua callback lên GameView.
  * GĐ 2: nền vẽ tay theo bản đồ (textures.ts), sông dung nham + cầu, sương, mây, đuốc, hạt hiệu ứng, thiên thạch,
- * rung màn hình, chế độ ngắm kỹ năng; `high = false` tắt bóng đổ, bớt trang trí / hạt cho máy yếu.
+ * rung màn hình, chế độ ngắm kỹ năng. GĐ 3b: ba mức vẽ (`Tier`), màu giống nhau ở cả ba vì không dùng tone mapping.
  */
 import { useFrame, useThree } from "@react-three/fiber";
 import { OrthographicCamera } from "@react-three/drei";
@@ -17,10 +17,13 @@ import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
 import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
 import { islandShape } from "./island-shape";
-import { KitCastle, KitDecor, KitTower, PathFences, kitTowerTop } from "./KitScene";
+import { KitCastle, KitTower, kitTowerTop } from "./KitScene";
+import { Scenery } from "./Scenery";
 import { BAT_Y, PALETTE, torchGeometry } from "./models";
+import type { Tier } from "./storage";
+import { outlineMaterial, smoothNormals } from "./outline";
 import { CHAR_HP_BAR_Y, ENEMY_CHAR, useEnemyBakes } from "./chars";
-import { brickTexture, cloudTexture, lavaTexture, plankTexture, softTexture } from "./textures";
+import { brickTexture, cloudTexture, lavaTexture, mistTexture, plankTexture, softTexture } from "./textures";
 
 export interface TowerView {
   id: number;
@@ -39,8 +42,8 @@ interface SceneProps {
   /** Khoảng trống (px) dành cho thanh trên / dưới của giao diện */
   insetTop: number;
   insetBottom: number;
-  /** Đồ hoạ cao (bóng đổ, nhiều trang trí / hạt) */
-  high: boolean;
+  /** Mức vẽ theo sức máy */
+  tier: Tier;
   /** Đang chọn chỗ thả Mưa Thiên Thạch */
   targeting: boolean;
   onTarget: (x: number, z: number) => void;
@@ -54,25 +57,26 @@ const MAX_ENEMIES: Record<EnemyKind, number> = {
   boss: 2,
 };
 
-export function Scene(p: SceneProps) {
-  const map = p.ctrl.game.map;
+/** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
+export function World({ ctrl, tier, fog = [48, 48], hide }: { ctrl: Controller; tier: Tier; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
+  const map = ctrl.game.map;
   const th = map.theme;
   const lava = !!th.river;
+  /** có bóng đổ thật + đủ hạt / hoa cỏ */
+  const high = tier !== "low";
   return (
     <>
-      <CameraRig ctrl={p.ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} />
-      <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
-      {th.mist > 0 && <fog attach="fog" args={[th.skyBottom, 48, 48 + 22 / (th.mist * 0.75)]} />}
+      {th.mist > 0 && <fog attach="fog" args={[th.skyBottom, fog[0], fog[1] + 22 / (th.mist * 0.75)]} />}
       {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
-      <hemisphereLight args={[lava ? "#ffd9b8" : th.mist ? "#e4ecf7" : "#d6ecff", lava ? "#5a2e26" : "#5b6f3e", lava ? 1.1 : 1.05]} />
-      <ambientLight color={lava ? "#7a4a5a" : "#7c7fb8"} intensity={0.18} />
+      <hemisphereLight args={[lava ? "#ffd0c0" : th.mist ? "#dfe6ff" : "#dcefff", lava ? "#7a3a4a" : "#7d8a5a", lava ? 1.45 : 1.5]} />
+      <ambientLight color={lava ? "#b06a8a" : "#9a9ee0"} intensity={0.3} />
       {/* nắng chiều ấm, hơi thấp (bóng dài hơn → khối rõ hơn) */}
       <directionalLight
         position={[-10, 14, 10]}
-        intensity={lava ? 2.05 : th.mist ? 1.85 : 2.3}
+        intensity={lava ? 2.3 : th.mist ? 2.05 : 2.45}
         color={lava ? "#ffcf98" : th.mist ? "#f4f7ff" : "#ffe6bf"}
-        castShadow={p.high}
-        shadow-mapSize={[2048, 2048]}
+        castShadow={high}
+        shadow-mapSize={tier === "high" ? [2048, 2048] : [1536, 1536]}
         shadow-camera-left={-18}
         shadow-camera-right={18}
         shadow-camera-top={16}
@@ -82,44 +86,67 @@ export function Scene(p: SceneProps) {
       />
       {/* đèn hắt lạnh phía đối diện: mặt khuất nắng ngả lam thay vì tối xỉn */}
       <directionalLight position={[9, 6, -8]} intensity={lava ? 0.25 : 0.45} color={lava ? "#ff9a6a" : "#9cc4ff"} />
-      <IslandBoard map={map} high={p.high} />
+      <IslandBoard map={map} high={high} />
       <FarIslets map={map} />
-      <Grass map={map} high={p.high} />
-      <Motes map={map} high={p.high} />
+      <Grass map={map} high={high} />
+      <Motes map={map} high={high} />
       <Birds map={map} />
-      {th.river && <River ctrl={p.ctrl} map={map} />}
-      <Clouds map={map} high={p.high} />
-      <Torches ctrl={p.ctrl} map={map} />
-      <Portal ctrl={p.ctrl} />
+      {th.river && <River ctrl={ctrl} map={map} />}
+      <Clouds map={map} high={high} veil={!hide} />
+      <Torches ctrl={ctrl} map={map} />
+      <Portal ctrl={ctrl} />
       {/* mô hình KayKit tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
-        <KitDecor map={map} high={p.high} />
-        <PathFences map={map} high={p.high} />
-        <KitCastle ctrl={p.ctrl} />
-        {p.towers.map((t) => (
-          <KitTower key={t.id} ctrl={p.ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={p.high} onSelect={p.onSelectPad} />
+        <Scenery map={map} high={high} hide={hide} />
+        <KitCastle ctrl={ctrl} />
+      </Suspense>
+    </>
+  );
+}
+
+/** Tháp, bệ, quái, đạn, hiệu ứng của một trận */
+export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emptyPads = true }: { ctrl: Controller; tier: Tier; towers: TowerView[]; selectedPad?: number | null; onSelectPad: (pad: number) => void; emptyPads?: boolean }) {
+  const map = ctrl.game.map;
+  const high = tier !== "low";
+  return (
+    <>
+      <Suspense fallback={null}>
+        {towers.map((t) => (
+          <KitTower key={t.id} ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} onSelect={onSelectPad} />
         ))}
       </Suspense>
-      {map.pads.map((pad, i) => (
-        <Pad key={i} index={i} x={pad.x} z={pad.z} selected={p.selectedPad === i} hasTower={p.towers.some((t) => t.pad === i)} onSelect={p.onSelectPad} />
-      ))}
-      <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
+      {map.pads.map((pad, i) => {
+        const hasTower = towers.some((t) => t.pad === i);
+        return hasTower || emptyPads ? <Pad key={i} index={i} x={pad.x} z={pad.z} selected={selectedPad === i} hasTower={hasTower} onSelect={onSelectPad} /> : null;
+      })}
       {/* nhân vật KayKit (chars.tsx) — tải bất đồng bộ, nướng khung hình một lần */}
       <Suspense fallback={null}>
-        <Enemies ctrl={p.ctrl} high={p.high} />
+        <Enemies ctrl={ctrl} high={high} />
       </Suspense>
-      <Shots ctrl={p.ctrl} />
-      <Meteors ctrl={p.ctrl} />
-      <Effects ctrl={p.ctrl} />
-      <Particles ctrl={p.ctrl} high={p.high} />
-      {p.targeting && <TargetPlane map={map} onTarget={p.onTarget} />}
-      {p.high && (
+      <Shots ctrl={ctrl} />
+      <Meteors ctrl={ctrl} />
+      <Effects ctrl={ctrl} />
+      <Particles ctrl={ctrl} high={high} />
+    </>
+  );
+}
+
+export function Scene(p: SceneProps) {
+  return (
+    <>
+      <CameraRig ctrl={p.ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} />
+      <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
+      <World ctrl={p.ctrl} tier={p.tier} />
+      <Fight ctrl={p.ctrl} tier={p.tier} towers={p.towers} selectedPad={p.selectedPad} onSelectPad={p.onSelectPad} />
+      <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
+      {p.targeting && <TargetPlane map={p.ctrl.game.map} onTarget={p.onTarget} />}
+      {p.tier === "high" && (
         <EffectComposer multisampling={4}>
           {/* bóng khuất ở chân tháp / cây / vách — cảm giác mô hình sa bàn */}
-          <N8AO halfRes aoRadius={1.6} distanceFalloff={1.2} intensity={2.2} color="#241c3a" />
-          <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.2} />
-          <HueSaturation saturation={0.08} />
-          <Vignette offset={0.32} darkness={0.45} />
+          <N8AO halfRes aoRadius={1.6} distanceFalloff={1.2} intensity={1.5} color="#2b2350" />
+          <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.93} luminanceSmoothing={0.2} />
+          <HueSaturation saturation={0.05} />
+          <Vignette offset={0.3} darkness={0.32} />
         </EffectComposer>
       )}
     </>
@@ -490,8 +517,9 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
 }
 
 /** Mây trôi dưới đảo; bản đồ sương có thêm lớp sương trôi trên mặt */
-function Clouds({ map, high }: { map: MapDef; high: boolean }) {
-  const tex = cloudTexture();
+function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean }) {
+  const tex = cloudTexture(map.theme.river ? "#d9778a" : map.theme.mist ? "#a9b4e6" : "#9fd4f5");
+  const fogTex = mistTexture();
   const refs = useRef<(THREE.Sprite | null)[]>([]);
   const items = useMemo(() => {
     const r = createRng(777);
@@ -512,12 +540,12 @@ function Clouds({ map, high }: { map: MapDef; high: boolean }) {
         z: side * (map.depth / 2 + 1 + r.next() * 3),
         w: 6 + r.next() * 5,
         speed: 0.15 + r.next() * 0.2,
-        opacity: 0.85,
+        opacity: 0.96,
         over: false,
       });
     }
     const mist = map.theme.mist;
-    if (mist > 0) {
+    if (mist > 0 && veil) {
       for (let i = 0; i < (high ? 10 : 5); i++) {
         list.push({
           x: (r.next() - 0.5) * map.width,
@@ -531,7 +559,7 @@ function Clouds({ map, high }: { map: MapDef; high: boolean }) {
       }
     }
     return list;
-  }, [map, high]);
+  }, [map, high, veil]);
   useFrame((st) => {
     const t = st.clock.elapsedTime;
     const span = map.width * 1.6;
@@ -555,7 +583,7 @@ function Clouds({ map, high }: { map: MapDef; high: boolean }) {
           scale={[it.w, it.w * 0.5, 1]}
           renderOrder={it.over ? 5 : -1}
         >
-          <spriteMaterial map={tex} transparent opacity={it.opacity} depthWrite={false} fog={false} />
+          <spriteMaterial map={it.over ? fogTex : tex} transparent opacity={it.opacity} depthWrite={false} fog={false} />
         </sprite>
       ))}
     </group>
@@ -705,19 +733,33 @@ function Pad({ index, x, z, selected, hasTower, onSelect }: { index: number; x: 
       }}
     >
       <mesh position={[0, 0.1, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[0.72, 0.82, 0.2, 8]} />
+        <cylinderGeometry args={[0.9, 1.0, 0.2, 12]} />
         <meshStandardMaterial map={brick} color={glow ? "#c9dbf5" : PALETTE.stoneLight} flatShading />
       </mesh>
       <mesh position={[0, 0.205, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.55, 0.66, 8]} />
+        <ringGeometry args={[0.7, 0.81, 24]} />
         <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.gold} emissiveIntensity={glow ? 0.9 : 0.15} metalness={0.4} />
       </mesh>
-      {!hasTower && (
-        <mesh position={[0, 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[0.18, 4]} />
-          <meshBasicMaterial color={glow ? "#fff6c9" : "#e8d7a2"} />
+      {!hasTower && <PadPlus glow={glow} />}
+    </group>
+  );
+}
+
+/** Dấu cộng vàng nhấp nhô trên bệ trống: chỗ này xây được */
+function PadPlus({ glow }: { glow: boolean }) {
+  const ref = useRef<THREE.Group>(null);
+  useFrame((st) => {
+    const k = 1 + Math.sin(st.clock.elapsedTime * 3) * 0.07;
+    ref.current?.scale.set(k, 1, k);
+  });
+  return (
+    <group ref={ref} position={[0, 0.23, 0]}>
+      {[0, Math.PI / 2].map((a) => (
+        <mesh key={a} rotation={[0, a, 0]}>
+          <boxGeometry args={[0.62, 0.06, 0.18]} />
+          <meshBasicMaterial color={glow ? "#fffbe0" : "#ffd94a"} />
         </mesh>
-      )}
+      ))}
     </group>
   );
 }
@@ -779,8 +821,6 @@ function TargetPlane({ map, onTarget }: { map: MapDef; onTarget: (x: number, z: 
   );
 }
 
-// ───────────── Tháp ─────────────
-
 // ───────────── Quái + thanh máu + bóng ─────────────
 
 const _m = new THREE.Matrix4();
@@ -840,6 +880,28 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       barFg.current.count = 0;
     }
     for (const m of [barBg.current, shadows.current, ice.current]) if (m) m.count = 0;
+    // viền tối: thêm một lưới phồng dùng chung ma trận với lưới chính
+    const added: THREE.InstancedMesh[] = [];
+    for (const [set, bake] of [
+      [refs.current, bakes.walk],
+      [deadRefs.current, bakes.death],
+    ] as const) {
+      for (const k of ENEMY_KINDS) {
+        const mat = outlineMaterial((k === "boss" ? 0.05 : 0.032) / (bake[k].unit * ENEMY_CHAR[k].height));
+        for (const m of set[k] ?? []) {
+          if (!m) continue;
+          const o = new THREE.InstancedMesh(smoothNormals(m.geometry), mat, 1);
+          o.instanceMatrix = m.instanceMatrix;
+          o.count = 0;
+          o.frustumCulled = false;
+          o.raycast = () => {};
+          m.add(o);
+          m.userData.outline = o;
+          added.push(o);
+        }
+      }
+    }
+    return () => added.forEach((o) => o.removeFromParent());
   }, [bakes]);
 
   useFrame(() => {
@@ -889,23 +951,23 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       else mesh.setColorAt(i, _c.setRGB(tint[0], tint[1], tint[2]));
       // bóng tròn dưới chân
       if (shadows.current && ns < MAX_BARS) {
-        const r = e.kind === "boss" ? 2.2 : e.kind === "golem" ? 1.25 : def.flying ? 0.7 : 0.95;
+        const r = e.kind === "boss" ? 2.6 : e.kind === "golem" ? 1.55 : def.flying ? 0.9 : 1.2;
         shadows.current.setMatrixAt(ns++, _m.compose(_p.set(e.x, 0.03, e.z), FLAT, _s.set(r, r, 1)));
       }
       // khối băng bao quanh khi bị Đóng Băng
       if (frozen && ice.current && ni < MAX_BARS) {
-        const sz = e.kind === "boss" ? 2.4 : e.kind === "golem" ? 1.3 : 0.9;
+        const sz = e.kind === "boss" ? 2.8 : e.kind === "golem" ? 1.6 : 1.2;
         ice.current.setMatrixAt(ni++, _m.compose(_p.set(e.x, y + sz * 0.45, e.z), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
       }
       // thanh máu (chỉ khi đã mất máu)
       const ratio = Math.max(0, e.hp / e.maxHp);
       if (ratio < 1 && bars < MAX_BARS && barBg.current && barFg.current) {
-        const w = e.kind === "boss" ? 1.8 : 0.8;
+        const w = e.kind === "boss" ? 2.1 : 1;
         const yb = CHAR_HP_BAR_Y[e.kind] + (def.flying ? y - BAT_Y : 0);
-        _m.compose(_p.set(e.x, yb, e.z), camera.quaternion, _s.set(w + 0.06, 0.16, 1));
+        _m.compose(_p.set(e.x, yb, e.z), camera.quaternion, _s.set(w + 0.09, 0.22, 1));
         barBg.current.setMatrixAt(bars, _m);
         _p.set(e.x, yb, e.z).addScaledVector(right, (-(1 - ratio) * w) / 2);
-        _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.1, 1));
+        _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.13, 1));
         barFg.current.setMatrixAt(bars, _m);
         barFg.current.setColorAt(bars, _c.setHSL(ratio * 0.33, 0.85, 0.5));
         bars++;
@@ -962,6 +1024,7 @@ function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         set?.forEach((m, f) => {
           if (!m) return;
           m.count = cnt[f];
+          if (m.userData.outline) (m.userData.outline as THREE.InstancedMesh).count = cnt[f];
           m.instanceMatrix.needsUpdate = true;
           if (m.instanceColor) m.instanceColor.needsUpdate = true;
         });

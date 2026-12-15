@@ -83,3 +83,30 @@ export function useKitGeometry(n: KitName) {
     return out;
   }, [n, scene]);
 }
+
+const stones = new Map<string, THREE.Material>();
+
+/** Vật liệu KayKit với phần đá xám đổi sang màu `tint` và sáng lên (mái, gỗ, cờ giữ nguyên màu gốc) */
+export function stoneMaterial(src: THREE.Material, tint: string) {
+  const key = `${src.uuid}:${tint}`;
+  const hit = stones.get(key);
+  if (hit) return hit;
+  const m = src.clone();
+  const c = new THREE.Color(tint);
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace(
+      "#include <map_fragment>",
+      `#include <map_fragment>
+      {
+        float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        float lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+        float gray = 1.0 - smoothstep(0.30, 0.50, (hi - lo) / max(hi, 0.001));
+        vec3 lit = vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * clamp(pow(hi, 0.62) * 1.75, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb * 1.12, lit, gray);
+      }`,
+    );
+  };
+  m.customProgramCacheKey = () => `phao-dai-stone-${tint}`;
+  stones.set(key, m);
+  return m;
+}

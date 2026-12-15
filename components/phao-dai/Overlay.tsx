@@ -81,28 +81,60 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   return <canvas ref={ref} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden />;
 }
 
-/** Bầu trời theo bản đồ: dải màu + mặt trời + hai lớp núi xa (SVG vẽ theo seed), nằm sau canvas trong suốt */
+/** Một dải mây bông (SVG): các múi tròn chồng nhau, đỉnh trắng, bụng màu `belly`; hai đầu nối liền để trôi vòng */
+function cloudBand(seed: number, n: number, base: number, amp: number) {
+  const r = createRng(seed);
+  const puffs = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.5 + (r.next() - 0.5) * 0.5) / n) * 1200, y: base - r.next() * amp, r: (1200 / n) * (0.8 + r.next() * 0.4) }));
+  return [...puffs, ...puffs.map((p) => ({ ...p, x: p.x + 1200 }))];
+}
+
+/** Bầu trời theo bản đồ: dải màu đậm, mặt trời toả tia, mây bông và biển mây trôi chậm; nằm sau canvas trong suốt */
 export function Sky({ theme, seed }: { theme: MapTheme; seed: number }) {
-  const ridges = useMemo(() => {
-    const r = createRng(seed);
-    const ridge = (base: number, amp: number, n: number) => {
-      const pts: string[] = [`0,${base + amp}`];
-      for (let i = 0; i <= n; i++) pts.push(`${(i / n) * 100},${base - r.next() * amp}`);
-      pts.push("100,100", "0,100");
-      return pts.join(" ");
-    };
-    return [ridge(42, 16, 9), ridge(54, 12, 14)];
-  }, [seed]);
+  const lava = !!theme.river;
+  const bands = useMemo(() => [cloudBand(seed, 11, 150, 60), cloudBand(seed + 5, 9, 170, 70), cloudBand(seed + 9, 7, 200, 60)], [seed]);
+  const belly = lava ? ["#8d3a6e", "#b94f6c", "#e27b63"] : theme.mist ? ["#95a3e0", "#aab8ea", "#c5d1f3"] : ["#63bdf3", "#8ad2f8", "#b4e6fc"];
+  const top = lava ? ["#c9617f", "#ee8f74", "#ffc08a"] : theme.mist ? ["#c9d3f6", "#dde5fb", "#f2f5ff"] : ["#a6defb", "#d5f2ff", "#ffffff"];
+  const sun = lava ? "255,196,120" : theme.mist ? "240,244,255" : "255,250,210";
   return (
-    <div className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(180deg, ${theme.skyTop} 0%, ${theme.skyBottom} 70%)` }} aria-hidden>
-      <div
-        className="absolute left-[12%] top-[8%] h-24 w-24 rounded-full blur-[2px]"
-        style={{ background: theme.river ? "radial-gradient(circle,#fff3c4 0%,#ffb36b 55%,#ffb36b00 72%)" : "radial-gradient(circle,#ffffff 0%,#fff7d6 50%,#fff7d600 72%)" }}
-      />
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-        <polygon points={ridges[0]} fill={theme.mountains} opacity={0.45} />
-        <polygon points={ridges[1]} fill={theme.mountains} opacity={0.75} />
-      </svg>
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" style={{ background: `linear-gradient(180deg, ${theme.skyTop} 0%, ${theme.skyBottom} 78%)` }} aria-hidden>
+      <style>{`@keyframes pd-drift{to{transform:translateX(-50%)}}@keyframes pd-rays{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.pd-sky *{animation:none!important}}`}</style>
+      <div className="pd-sky absolute inset-0">
+        {/* tia nắng */}
+        <div className="absolute left-[14%] top-[6%] h-0 w-0">
+          <div
+            className="absolute -left-[90vmax] -top-[90vmax] h-[180vmax] w-[180vmax] rounded-full"
+            style={{
+              background: `repeating-conic-gradient(rgba(${sun},0.2) 0deg 7deg, rgba(${sun},0) 12deg 22deg)`,
+              maskImage: "radial-gradient(circle, #000 0%, transparent 58%)",
+              WebkitMaskImage: "radial-gradient(circle, #000 0%, transparent 58%)",
+              animation: "pd-rays 160s linear infinite",
+            }}
+          />
+          <div className="absolute -left-44 -top-44 h-88 w-88 rounded-full" style={{ background: `radial-gradient(circle, rgba(${sun},1) 0%, rgba(${sun},0.9) 16%, rgba(${sun},0.35) 30%, rgba(${sun},0) 68%)` }} />
+        </div>
+        {bands.map((puffs, i) => (
+          <svg
+            key={i}
+            viewBox="0 0 2400 320"
+            preserveAspectRatio="none"
+            className="absolute left-0 w-[200%] min-w-[1800px]"
+            style={{ bottom: `${[30, 13, -4][i]}%`, height: `${[26, 30, 34][i]}%`, animation: `pd-drift ${[260, 190, 130][i]}s linear infinite` }}
+          >
+            <defs>
+              <linearGradient id={`pd-cl-${seed}-${i}`} x1="0" y1="40" x2="0" y2="320" gradientUnits="userSpaceOnUse">
+                <stop offset="0" stopColor={top[i]} />
+                <stop offset="0.75" stopColor={belly[i]} />
+              </linearGradient>
+            </defs>
+            <g fill={`url(#pd-cl-${seed}-${i})`}>
+              {puffs.map((p, k) => (
+                <ellipse key={k} cx={p.x} cy={p.y + p.r * 0.5} rx={p.r} ry={p.r * 0.78} />
+              ))}
+              <rect x="0" y={Math.max(...puffs.map((p) => p.y + p.r * 0.5))} width="2400" height="400" />
+            </g>
+          </svg>
+        ))}
+      </div>
     </div>
   );
 }
