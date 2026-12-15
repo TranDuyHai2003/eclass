@@ -1,0 +1,210 @@
+/**
+ * Nhân vật cử động vẽ theo đàn (GĐ 6a, PLAN-do-hoa-moi mục 9): mỗi mô hình một InstancedMesh + một lưới viền, dù có bao nhiêu con.
+ * Mọi tư thế được tính sẵn một lần thành ma trận khớp, cất trong một texture số thực; card hình tự đọc và pha hai tư thế cho từng con.
+ * Máy yếu nhẹ hẳn: không còn khung xương chạy bằng JS, không còn một lệnh vẽ cho mỗi khung hình.
+ */
+import * as THREE from "three";
+import { glowMaterial, jointMatrices, readModel, samplePose, type Rig } from "./creatures";
+
+/** Trạng thái động tác của một con */
+export interface Anim {
+  clip: string;
+  /** 0…1 trong động tác (động tác lặp thì quay vòng, động tác một lần thì dừng ở 1) */
+  k: number;
+  /** Hàng tư thế trước lúc đổi động tác, và phần đã chuyển xong (0…1) */
+  from: number;
+  blend: number;
+}
+export const newAnim = (clip: string, k = 0): Anim => ({ clip, k, from: -1, blend: 1 });
+
+/** Động tác chạy một lần rồi dừng; còn lại là lặp */
+const ONCE = new Set(["attack", "death"]);
+/** Giây chuyển từ động tác này sang động tác khác */
+const BLEND_SEC = 0.13;
+
+interface Row {
+  from: number;
+  n: number;
+  sec: number;
+  once: boolean;
+}
+
+/** Bảng tư thế: mỗi hàng một tư thế, mỗi khớp ba điểm ảnh (ba hàng đầu của ma trận) */
+export function poseTable(rig: Rig) {
+  const rows = new Map<string, Row>();
+  const data: number[] = [];
+  let at = 0;
+  for (const [name, clip] of Object.entries(rig.clips)) {
+    const once = ONCE.has(name);
+    const n = Math.max(8, Math.min(28, Math.ceil(clip.sec * 14)));
+    rows.set(name, { from: at, n, sec: clip.sec, once });
+    for (let f = 0; f < n; f++)
+      for (const { elements: e } of jointMatrices(rig, samplePose(clip, once ? f / (n - 1) : f / n, !once)))
+        data.push(e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14]);
+    at += n;
+  }
+  return { rows, data: new Float32Array(data), width: rig.joints.length * 3, height: at };
+}
+
+const POSE_HEAD = `#include <common>
+uniform highp sampler2D uPose;
+attribute float aBone;
+attribute vec3 aFrame;
+mat4 actorPose() {
+  int b = int(aBone + 0.5) * 3;
+  int f0 = int(aFrame.x + 0.5);
+  int f1 = int(aFrame.y + 0.5);
+  vec4 r0 = mix(texelFetch(uPose, ivec2(b, f0), 0), texelFetch(uPose, ivec2(b, f1), 0), aFrame.z);
+  vec4 r1 = mix(texelFetch(uPose, ivec2(b + 1, f0), 0), texelFetch(uPose, ivec2(b + 1, f1), 0), aFrame.z);
+  vec4 r2 = mix(texelFetch(uPose, ivec2(b + 2, f0), 0), texelFetch(uPose, ivec2(b + 2, f1), 0), aFrame.z);
+  return transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
+}`;
+
+/** Gắn bước "đặt đỉnh theo khớp" vào một vật liệu có sẵn; `hull` > 0: lưới viền, phồng ra theo pháp tuyến */
+function posed<M extends THREE.Material>(m: M, pose: THREE.DataTexture, key: string, hull = 0): M {
+  const before = m.onBeforeCompile;
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.uPose = { value: pose };
+    s.uniforms.uHull = { value: hull };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", hull ? `${POSE_HEAD}\nuniform float uHull;` : POSE_HEAD)
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n objectNormal = mat3(actorPose()) * objectNormal;")
+      .replace("#include <begin_vertex>", hull ? "vec3 transformed = (actorPose() * vec4(position + normal * uHull, 1.0)).xyz;" : "vec3 transformed = (actorPose() * vec4(position, 1.0)).xyz;");
+  };
+  m.customProgramCacheKey = () => `phao-dai-actor-${key}`;
+  return m;
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _y = new THREE.Vector3(0, 1, 0);
+
+/** Một đàn cùng mô hình. Mỗi khung hình: begin() → put() từng con → end() */
+export class ActorSet {
+  readonly group = new THREE.Group();
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly hull: THREE.InstancedMesh;
+  private readonly frame: THREE.InstancedBufferAttribute;
+  private readonly pose: THREE.DataTexture;
+  private readonly rows: Map<string, Row>;
+  /** Tỉ lệ để mô hình cao đúng `height` */
+  private readonly unit: number;
+  private n = 0;
+
+  constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022) {
+    const rig = scene.userData as Rig;
+    let src: THREE.BufferGeometry | null = null;
+    scene.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).geometry;
+    });
+    if (!src || !rig.clips) throw new Error("Mô hình nhân vật thiếu lưới hoặc động tác");
+    const model = readModel(src, rig.scale);
+    const t = poseTable(rig);
+    this.rows = t.rows;
+    this.unit = height / rig.height;
+    this.pose = new THREE.DataTexture(t.data, t.width, t.height, THREE.RGBAFormat, THREE.FloatType);
+    this.pose.needsUpdate = true;
+
+    this.frame = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    this.frame.setUsage(THREE.DynamicDrawUsage);
+    const bone = new THREE.BufferAttribute(model.bone, 1);
+    const position = new THREE.BufferAttribute(model.position, 3);
+    const make = (normal: Float32Array) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", position);
+      g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
+      g.setAttribute("aBone", bone);
+      g.setAttribute("aFrame", this.frame);
+      g.setIndex(model.index);
+      return g;
+    };
+    const body = make(model.normal);
+    body.setAttribute("color", model.color);
+    this.mesh = new THREE.InstancedMesh(body, posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam"), cap);
+    this.mesh.setColorAt(0, new THREE.Color());
+    this.mesh.castShadow = high;
+    if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");
+    this.hull = new THREE.InstancedMesh(make(model.hull), posed(new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
+    this.hull.instanceMatrix = this.mesh.instanceMatrix;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.mesh, this.hull);
+    for (const m of [this.mesh, this.hull]) {
+      m.frustumCulled = false;
+      m.raycast = () => {};
+    }
+    this.group.visible = false;
+  }
+
+  has(clip: string) {
+    return this.rows.has(clip);
+  }
+
+  sec(clip: string) {
+    return this.rows.get(clip)?.sec ?? 1;
+  }
+
+  private at(a: Anim): [number, number, number] {
+    const r = this.rows.get(a.clip) ?? this.rows.values().next().value!;
+    const x = r.once ? Math.min(1, Math.max(0, a.k)) * (r.n - 1) : (((a.k % 1) + 1) % 1) * r.n;
+    const i = Math.min(r.n - 1, Math.floor(x));
+    return [r.from + i, r.from + (r.once ? Math.min(r.n - 1, i + 1) : (i + 1) % r.n), x - i];
+  }
+
+  /** Đổi động tác (mềm); `restart` = chạy lại từ đầu dù đang ở đúng động tác đó */
+  play(a: Anim, clip: string, restart = false) {
+    if ((a.clip === clip && !restart) || !this.rows.has(clip)) return;
+    const [i, j, k] = this.at(a);
+    a.from = k < 0.5 ? i : j;
+    a.blend = 0;
+    a.clip = clip;
+    a.k = 0;
+  }
+
+  /** Chạy động tác thêm `dt` giây */
+  advance(a: Anim, dt: number, rate = 1) {
+    a.k += (dt * rate) / this.sec(a.clip);
+    if (a.blend < 1) a.blend = Math.min(1, a.blend + dt / BLEND_SEC);
+  }
+
+  begin() {
+    this.n = 0;
+  }
+
+  /** `squash` > 0: bẹp xuống, phình ra (lúc trúng đòn) */
+  put(a: Anim, x: number, y: number, z: number, yaw: number, color: THREE.Color, scale = 1, squash = 0) {
+    if (this.n >= this.cap) return;
+    const i = this.n++;
+    const s = this.unit * scale;
+    this.mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_y, yaw), _s.set(s * (1 + squash * 0.1), s * (1 - squash * 0.14), s * (1 + squash * 0.1))));
+    this.mesh.setColorAt(i, color);
+    const [r0, r1, k] = this.at(a);
+    if (a.blend < 1 && a.from >= 0) this.frame.setXYZ(i, a.from, k < 0.5 ? r0 : r1, a.blend);
+    else this.frame.setXYZ(i, r0, r1, k);
+  }
+
+  end() {
+    this.group.visible = this.n > 0;
+    if (!this.n) return;
+    this.mesh.count = this.n;
+    this.hull.count = this.n;
+    for (const [b, size] of [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor!, 3], [this.frame, 3]] as const) {
+      b.clearUpdateRanges();
+      b.addUpdateRange(0, this.n * size);
+      b.needsUpdate = true;
+    }
+  }
+
+  dispose() {
+    this.group.removeFromParent();
+    this.pose.dispose();
+    for (const m of [this.mesh, this.hull]) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+      m.dispose();
+    }
+    (this.mesh.customDepthMaterial as THREE.Material | undefined)?.dispose();
+  }
+}

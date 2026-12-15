@@ -2,7 +2,7 @@
  * Bộ điều khiển trận: giữ engine (mutable) ngoài state React; phần vẽ đọc mỗi khung hình, giao diện đọc ảnh chụp `hud()`.
  * Bước mô phỏng cố định DT (lib/phao-dai/sim.ts), nhân tốc độ ×1 / ×2; dừng khi tạm dừng hoặc đang trả lời câu hỏi.
  */
-import { DT, WAVES, type Difficulty, type SkillKind } from "@/lib/phao-dai/config";
+import { DT, WAVES, isBoss, type Difficulty, type SkillKind } from "@/lib/phao-dai/config";
 import { mapById } from "@/lib/phao-dai/map";
 import { createGame, drainEvents, skillWait, startWave, step, type Game, type GameEvent } from "@/lib/phao-dai/sim";
 
@@ -66,11 +66,20 @@ export class Controller {
   gestureMoved = false;
   /** Phần vẽ đăng ký: đưa camera về khung mặc định (chạm đúp lên bản đồ, test e2e) */
   resetView: (() => void) | null = null;
+  /** Số lệnh vẽ / tam giác của khung hình vừa rồi (phần vẽ đăng ký; đo hiệu năng ở bản dev) */
+  renderInfo: (() => { calls: number; triangles: number }) | null = null;
+  /** Đăng ký hàm đọc số lệnh vẽ; trả về hàm gỡ */
+  watchRender(read: () => { calls: number; triangles: number }) {
+    this.renderInfo = read;
+    return () => void (this.renderInfo = null);
+  }
   /** Cho phép đoạn máy quay bay (tắt ở cảnh nền màn chọn và khi máy đặt "giảm chuyển động") */
   cinematic = false;
   cine: Cine | null = null;
   /** Máy quay chưa về khung người chơi (phần vẽ ghi; test chờ xong mới bấm) */
   flying = false;
+  /** Hướng đang quay của từng tháp (phần vẽ làm mềm từ `aim`; người canh và nòng pháo dùng chung) */
+  readonly towerYaw = new Map<number, number>();
   private bossSeen = -1;
   private acc = 0;
   /** Đóng Băng kết thúc lúc (g.t) */
@@ -122,11 +131,15 @@ export class Controller {
         n++;
       }
       if (n === MAX_STEPS) this.acc = 0;
+    } else if (this.game.phase === "build" && this.game.soldiers.length && !this.userPaused && !this.asking) {
+      // giữa hai đợt chỉ có lính đi về chỗ đứng
+      step(this.game, Math.min(dt, 0.05) * this.speed);
+      this.acc = 0;
     } else {
       this.acc = 0;
     }
     if (this.cine && this.clock > this.cine.start + this.cine.dur) this.cine = null;
-    const boss = this.game.enemies.find((e) => e.kind === "boss");
+    const boss = this.game.enemies.find((e) => isBoss(e.kind));
     if (boss && boss.id !== this.bossSeen && boss.dist > BOSS_OUT) {
       this.bossSeen = boss.id;
       this.playCine("boss", boss.x, boss.z);
@@ -143,7 +156,7 @@ export class Controller {
 
   hud(): Hud {
     const g = this.game;
-    const boss = g.enemies.find((e) => e.kind === "boss");
+    const boss = g.enemies.find((e) => isBoss(e.kind));
     return {
       gold: g.gold,
       crystals: g.crystals,

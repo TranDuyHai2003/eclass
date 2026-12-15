@@ -4,10 +4,10 @@
  * Giới hạn số tiếng cùng loại mỗi giây để trận đông quái không ồn; tắt tiếng lưu ở storage (Settings.muted).
  */
 
-export type Sfx = "cannon" | "zap" | "frost" | "boom" | "coin" | "leak" | "wave" | "correct" | "wrong" | "win" | "lose" | "build" | "upgrade" | "roar" | "firework" | "meteor" | "freeze" | "click";
+export type Sfx = "cannon" | "zap" | "frost" | "boom" | "coin" | "leak" | "wave" | "correct" | "wrong" | "win" | "lose" | "build" | "upgrade" | "roar" | "firework" | "meteor" | "freeze" | "click" | "arrow" | "toss" | "splat" | "clash";
 
 /** Tối đa bao nhiêu lần / giây cho từng tiếng */
-const RATE: Partial<Record<Sfx, number>> = { cannon: 6, zap: 5, frost: 5, boom: 6, coin: 8, leak: 4 };
+const RATE: Partial<Record<Sfx, number>> = { cannon: 6, zap: 5, frost: 5, boom: 6, coin: 8, leak: 4, arrow: 7, toss: 3, splat: 4, clash: 6 };
 
 class Sound {
   private ctx: AudioContext | null = null;
@@ -105,6 +105,21 @@ class Sound {
         break;
       case "frost":
         this.tone(1500, 0.12, { type: "sine", to: 2400, vol: 0.07 });
+        break;
+      case "arrow":
+        this.noise(0.07, { type: "bandpass", freq: 2600, to: 900, q: 2, vol: 0.12 });
+        this.tone(420, 0.06, { type: "triangle", to: 180, vol: 0.07 });
+        break;
+      case "toss":
+        this.tone(260, 0.16, { type: "sine", to: 620, vol: 0.09 });
+        break;
+      case "splat":
+        this.noise(0.22, { freq: 900, to: 200, q: 3, vol: 0.2 });
+        [300, 240, 360].forEach((f, i) => this.tone(f, 0.08, { type: "sine", to: f * 1.6, vol: 0.06, at: 0.08 + i * 0.07 }));
+        break;
+      case "clash":
+        this.tone(1900, 0.06, { type: "square", to: 1300, vol: 0.025 });
+        this.noise(0.06, { type: "highpass", freq: 3500, vol: 0.06 });
         break;
       case "coin":
         this.tone(1320, 0.07, { type: "square", vol: 0.05 });

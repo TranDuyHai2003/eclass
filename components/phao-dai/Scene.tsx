@@ -10,26 +10,24 @@ import { OrthographicCamera } from "@react-three/drei";
 import { Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Bloom, EffectComposer, HueSaturation, N8AO, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
-import { ENEMIES, SKILLS, TOWERS, type EnemyKind, type TowerKind } from "@/lib/phao-dai/config";
-import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { SKILLS, TOWERS, type TowerKind } from "@/lib/phao-dai/config";
+import { type MapDef } from "@/lib/phao-dai/map";
 import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Cine, Controller } from "./controller";
-import { Boss } from "./Boss";
+import { Actors } from "./Actors";
+import { CoreGem } from "./Castle";
+import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
 import { Fx } from "./Fx";
 import { Birds, FarIslets, Grass, IslandBoard, Motes } from "./Island";
 import { islandShape } from "./island-shape";
-import { Castle } from "./Castle";
-import { Tower } from "./Towers";
 import { Scenery } from "./Scenery";
-import { glowMaterial } from "./creatures";
-import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
-import { gateFile, useProp } from "./props";
-import { BAT_Y, PALETTE, torchGeometry } from "./models";
+import { shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
-import { outlineMaterial, smoothNormals } from "./outline";
-import { CHAR_HP_BAR_Y, ENEMY_CHAR, useEnemyBakes } from "./chars";
-import { brickTexture, cloudTexture, lavaTexture, mistTexture, plankTexture, softTexture } from "./textures";
+import { cloudTexture, lavaTexture, mistTexture, softTexture } from "./textures";
+import { Tower, TowerExtras } from "./Towers";
+import { BASE, TOWER_TOP } from "./tower-spec";
 
 /**
  * Chặn điểm ảnh hỏng: tam giác flatShading nhìn gần như cạnh cho pháp tuyến NaN, mặt quá sát đèn điểm thì sáng gần vô hạn.
@@ -63,14 +61,6 @@ interface SceneProps {
   onTarget: (x: number, z: number) => void;
 }
 
-const ENEMY_KINDS: EnemyKind[] = ["wolf", "golem", "bat", "boss"];
-const MAX_ENEMIES: Record<EnemyKind, number> = {
-  wolf: 64,
-  golem: 32,
-  bat: 48,
-  boss: 2,
-};
-
 /** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
 export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controller; tier: Tier; az?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
   const map = ctrl.game.map;
@@ -80,6 +70,7 @@ export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controll
   const high = tier !== "low";
   return (
     <>
+      {high && <ShadowClock live={tier === "high"} />}
       {th.mist > 0 && <fog attach="fog" args={[th.skyBottom, fog[0], fog[1] + 22 / (th.mist * 0.75)]} />}
       {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
       <hemisphereLight args={[lava ? "#ffd0c0" : th.mist ? "#dfe6ff" : "#dcefff", lava ? "#7a3a4a" : "#7d8a5a", lava ? 1.45 : 1.5]} />
@@ -105,39 +96,55 @@ export function World({ ctrl, tier, fog = [48, 48], hide, az }: { ctrl: Controll
       <Grass map={map} high={high} />
       <Motes map={map} high={high} />
       <Birds map={map} />
-      {th.river && <River ctrl={ctrl} map={map} />}
+      {th.river && <River ctrl={ctrl} map={map} high={high} />}
       <Clouds map={map} high={high} veil={!hide} />
-      <Torches ctrl={ctrl} map={map} />
       <Portal ctrl={ctrl} az={az} />
       {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
         <Scenery map={map} high={high} hide={hide} az={az} />
-        <Castle ctrl={ctrl} />
       </Suspense>
+      <CoreGem ctrl={ctrl} high={high} />
     </>
   );
 }
 
-/** Tháp, bệ, quái, đạn, hiệu ứng của một trận */
+/** Cảnh tĩnh: chỉ vẽ lại bản đồ bóng khi cảnh vừa đổi (shadows.ts); `live` = vẽ mỗi khung hình */
+function ShadowClock({ live }: { live: boolean }) {
+  const get = useThree((s) => s.get);
+  const st = useRef({ stamp: 0, until: 0, next: 0 });
+  useLayoutEffect(() => {
+    const map = get().gl.shadowMap;
+    map.autoUpdate = live;
+    map.needsUpdate = true;
+    return () => void (map.autoUpdate = true);
+  }, [get, live]);
+  useFrame(({ clock, gl }) => {
+    if (live) return;
+    const s = st.current;
+    const t = clock.elapsedTime;
+    if (s.stamp !== shadowStamp()) Object.assign(s, { stamp: shadowStamp(), until: t + 0.8, next: 0 });
+    // tháp vừa xây còn đang nảy: vẽ lại vài lần rồi thôi
+    if (t < s.until && t >= s.next) {
+      gl.shadowMap.needsUpdate = true;
+      s.next = t + 0.2;
+    }
+  });
+  return null;
+}
+
+/** Tháp, bệ, quái, lính, đạn, hiệu ứng của một trận */
 export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emptyPads = true }: { ctrl: Controller; tier: Tier; towers: TowerView[]; selectedPad?: number | null; onSelectPad: (pad: number) => void; emptyPads?: boolean }) {
-  const map = ctrl.game.map;
   const high = tier !== "low";
   return (
     <>
-      <Suspense fallback={null}>
-        {towers.map((t) => (
-          <Tower key={t.id} ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} onSelect={onSelectPad} />
-        ))}
-      </Suspense>
-      {map.pads.map((pad, i) => {
-        const hasTower = towers.some((t) => t.pad === i);
-        return hasTower || emptyPads ? <Pad key={i} index={i} x={pad.x} z={pad.z} selected={selectedPad === i} hasTower={hasTower} onSelect={onSelectPad} /> : null;
-      })}
-      {/* quái dựng riêng (creatures.ts) — tải bất đồng bộ, nướng khung hình một lần */}
-      <Suspense fallback={null}>
-        <Enemies ctrl={ctrl} high={high} />
-        <Boss ctrl={ctrl} high={high} />
-      </Suspense>
+      {towers.map((t) => (
+        <Suspense key={t.id} fallback={null}>
+          <Tower ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} />
+        </Suspense>
+      ))}
+      <TowerExtras ctrl={ctrl} high={high} />
+      {emptyPads && <Pads ctrl={ctrl} towers={towers} selected={selectedPad} onSelect={onSelectPad} />}
+      <Actors ctrl={ctrl} high={tier === "high"} towers={towers} />
       <Fx ctrl={ctrl} high={high} />
     </>
   );
@@ -169,6 +176,10 @@ export function Scene(p: SceneProps) {
 // ───────────── Vòng lặp + camera ─────────────
 
 function Loop({ ctrl, onEvents, onFrame }: { ctrl: Controller; onEvents: (ev: GameEvent[]) => void; onFrame: () => void }) {
+  const gl = useThree((s) => s.gl);
+  useLayoutEffect(() => {
+    return ctrl.watchRender(() => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }));
+  }, [ctrl, gl]);
   useFrame((_, delta) => {
     const ev = ctrl.tick(delta);
     if (ev.length) onEvents(ev);
@@ -248,7 +259,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       return b;
     };
     const island = box([[-W / 2, -D / 2], [W / 2, -D / 2], [-W / 2, D / 2], [W / 2, D / 2]], [-2.2, 1.5], 0);
-    const play = box([...map.path, ...map.pads].map((p) => [p.x, p.z] as [number, number]), [0, 2.4], 1.1);
+    const play = box([...map.paths.flat(), ...map.pads].map((p) => [p.x, p.z] as [number, number]), [0, 2.4], 1.1);
     const availH = Math.max(120, size.height - insetTop - insetBottom);
     const fit = (b: typeof island) => Math.min(size.width / (b.maxU - b.minU), availH / (b.maxV - b.minV)) * 0.97;
     const zMin = fit(island);
@@ -463,8 +474,8 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
 
 // ───────────── Bản đồ tĩnh ─────────────
 
-/** Sông dung nham chảy (texture dịch dần), thác dung nham hai đầu, cầu gỗ chỗ đường cắt qua */
-function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
+/** Sông dung nham chảy (texture dịch dần), thác dung nham hai đầu; cầu nằm trong khối cảnh tĩnh */
+function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boolean }) {
   const rv = map.theme.river!;
   // sông chạy tới tận mép đảo (đảo rộng hơn vùng chơi — island-shape.ts)
   const D = islandShape(map).hd * 2;
@@ -478,11 +489,6 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
     t.repeat.set(1, 1);
     return t;
   }, []);
-  const plank = useMemo(() => {
-    const t = plankTexture().clone();
-    t.repeat.set(2, 1);
-    return t;
-  }, []);
   const glow = useRef<THREE.MeshBasicMaterial>(null);
   const flow = useRef<THREE.MeshBasicMaterial>(null);
   const falls = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
@@ -493,17 +499,6 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
     if (f) f.offset.y += d * 0.4;
     if (glow.current) glow.current.opacity = 0.35 + Math.sin(ctrl.clock * 2.4) * 0.12;
   });
-  // chỗ đường cắt ngang sông
-  const bridges = useMemo(() => {
-    const out: number[] = [];
-    const pts = map.path;
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1];
-      const b = pts[i];
-      if (Math.abs(a.z - b.z) < 1e-6 && Math.min(a.x, b.x) < rv.x && Math.max(a.x, b.x) > rv.x) out.push(a.z);
-    }
-    return out;
-  }, [map.path, rv.x]);
   const soft = softTexture();
   return (
     <group>
@@ -528,29 +523,7 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
           />
         </mesh>
       ))}
-      <pointLight position={[rv.x, 1.2, 0]} color={rv.glow} intensity={10} distance={9} />
-      {bridges.map((z, i) => (
-        <group key={i} position={[rv.x, 0, z]}>
-          <mesh position={[0, 0.08, 0]} castShadow receiveShadow>
-            <boxGeometry args={[rv.width + 1.1, 0.1, 1.7]} />
-            <meshStandardMaterial map={plank} color="#ffffff" />
-          </mesh>
-          {[-1, 1].map((s) => (
-            <group key={s}>
-              <mesh position={[0, 0.42, s * 0.86]} castShadow>
-                <boxGeometry args={[rv.width + 1.1, 0.07, 0.07]} />
-                <meshStandardMaterial color="#5b3a20" flatShading />
-              </mesh>
-              {[-1, 0, 1].map((k) => (
-                <mesh key={k} position={[(k * (rv.width + 1)) / 2, 0.26, s * 0.86]} castShadow>
-                  <boxGeometry args={[0.1, 0.36, 0.1]} />
-                  <meshStandardMaterial color="#4a2e18" flatShading />
-                </mesh>
-              ))}
-            </group>
-          ))}
-        </group>
-      ))}
+      {high && <pointLight position={[rv.x, 1.2, 0]} color={rv.glow} intensity={10} distance={9} />}
     </group>
   );
 }
@@ -559,7 +532,8 @@ function River({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
 function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean }) {
   const tex = cloudTexture(map.theme.river ? "#d9778a" : map.theme.mist ? "#a9b4e6" : "#9fd4f5");
   const fogTex = mistTexture();
-  const refs = useRef<(THREE.Sprite | null)[]>([]);
+  const below = useRef<THREE.InstancedMesh>(null);
+  const above = useRef<THREE.InstancedMesh>(null);
   const items = useMemo(() => {
     const r = createRng(777);
     const list: {
@@ -568,7 +542,6 @@ function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean
       z: number;
       w: number;
       speed: number;
-      opacity: number;
       over: boolean;
     }[] = [];
     for (let i = 0; i < (high ? 8 : 4); i++) {
@@ -579,7 +552,6 @@ function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean
         z: side * (map.depth / 2 + 1 + r.next() * 3),
         w: 6 + r.next() * 5,
         speed: 0.15 + r.next() * 0.2,
-        opacity: 0.96,
         over: false,
       });
     }
@@ -592,7 +564,6 @@ function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean
           z: (r.next() - 0.5) * map.depth,
           w: 5 + r.next() * 4,
           speed: 0.25 + r.next() * 0.3,
-          opacity: 0.32 * mist + 0.1,
           over: true,
         });
       }
@@ -602,90 +573,28 @@ function Clouds({ map, high, veil }: { map: MapDef; high: boolean; veil: boolean
   useFrame((st) => {
     const t = st.clock.elapsedTime;
     const span = map.width * 1.6;
-    items.forEach((it, i) => {
-      const s = refs.current[i];
-      if (!s) return;
+    const n = { below: 0, above: 0 };
+    for (const it of items) {
       let x = it.x + t * it.speed;
       x = ((((x + span / 2) % span) + span) % span) - span / 2;
-      s.position.set(x, it.y, it.z);
-    });
+      const m = it.over ? above.current : below.current;
+      m?.setMatrixAt(it.over ? n.above++ : n.below++, _m.compose(_p.set(x, it.y, it.z), st.camera.quaternion, _s.set(it.w, it.w * 0.5, 1)));
+    }
+    for (const m of [below.current, above.current]) if (m) m.instanceMatrix.needsUpdate = true;
   });
+  const over = items.filter((i) => i.over).length;
   return (
     <group>
-      {items.map((it, i) => (
-        <sprite
-          key={i}
-          ref={(s) => {
-            refs.current[i] = s;
-          }}
-          position={[it.x, it.y, it.z]}
-          scale={[it.w, it.w * 0.5, 1]}
-          renderOrder={it.over ? 5 : -1}
-        >
-          <spriteMaterial map={it.over ? fogTex : tex} transparent opacity={it.opacity} depthWrite={false} fog={false} />
-        </sprite>
-      ))}
-    </group>
-  );
-}
-
-/** Đuốc hai bên cổng quái và cổng lâu đài: lửa nhấp nháy + quầng sáng */
-function Torches({ ctrl, map }: { ctrl: Controller; map: MapDef }) {
-  const geo = useMemo(() => torchGeometry(), []);
-  const soft = softTexture();
-  const spots = useMemo(() => {
-    const a = map.path[0];
-    const c = map.core;
-    const last = map.path[map.path.length - 1];
-    // vuông góc với hướng đường đi vào lâu đài
-    const dx = c.x - last.x;
-    const dz = c.z - last.z;
-    const l = Math.hypot(dx, dz) || 1;
-    const nx = -dz / l;
-    const nz = dx / l;
-    return [
-      { x: a.x + 1.1, z: a.z - 1.25 },
-      { x: a.x + 1.1, z: a.z + 1.25 },
-      { x: last.x - 0.3 + nx * 1.25, z: last.z + nz * 1.25 },
-      { x: last.x - 0.3 - nx * 1.25, z: last.z - nz * 1.25 },
-    ];
-  }, [map]);
-  const flames = useRef<(THREE.Group | null)[]>([]);
-  useFrame(() => {
-    flames.current.forEach((f, i) => {
-      if (!f) return;
-      const t = ctrl.clock * 9 + i * 2.1;
-      const k = 1 + Math.sin(t) * 0.12 + Math.sin(t * 2.3) * 0.08;
-      f.scale.set(k, k * (1.05 + Math.sin(t * 1.7) * 0.1), k);
-    });
-  });
-  return (
-    <group>
-      {spots.map((s, i) => (
-        <group key={i} position={[s.x, 0, s.z]}>
-          <mesh geometry={geo} castShadow>
-            <meshStandardMaterial vertexColors flatShading />
-          </mesh>
-          <group
-            ref={(g) => {
-              flames.current[i] = g;
-            }}
-            position={[0, 0.98, 0]}
-          >
-            <mesh position={[0, 0.1, 0]}>
-              <coneGeometry args={[0.1, 0.3, 6]} />
-              <meshBasicMaterial color="#ffb347" toneMapped={false} />
-            </mesh>
-            <mesh position={[0, 0.07, 0]}>
-              <coneGeometry args={[0.06, 0.18, 6]} />
-              <meshBasicMaterial color="#fff3b0" toneMapped={false} />
-            </mesh>
-            <sprite scale={[0.9, 0.9, 1]} position={[0, 0.1, 0]}>
-              <spriteMaterial map={soft} color="#ff9a3c" transparent opacity={0.55} depthWrite={false} blending={THREE.AdditiveBlending} />
-            </sprite>
-          </group>
-        </group>
-      ))}
+      <instancedMesh ref={below} args={[undefined, undefined, items.length - over]} frustumCulled={false} renderOrder={-1} raycast={() => null}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={tex} transparent opacity={0.96} depthWrite={false} fog={false} />
+      </instancedMesh>
+      {over > 0 && (
+        <instancedMesh ref={above} args={[undefined, undefined, over]} frustumCulled={false} renderOrder={5} raycast={() => null}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial map={fogTex} transparent opacity={0.32 * map.theme.mist + 0.1} depthWrite={false} fog={false} />
+        </instancedMesh>
+      )}
     </group>
   );
 }
@@ -708,107 +617,99 @@ const PORTAL_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = proj
 /** Màu xoáy cổng quái theo bản đồ: [nền, sáng] */
 const PORTAL_COLOR: Record<string, [string, string]> = { valley: ["#7a2fe0", "#e6b8ff"], mist: ["#128c9c", "#b4fff0"], lava: ["#e0401a", "#ffe08a"] };
 
-/** Cổng quái: miệng quỷ bằng đá riêng từng bản đồ (props.tsx), bên trong là xoáy phép */
+/** Xoáy phép trong lòng mỗi cổng quái và loang trên mặt đất (vòm cổng nằm trong khối cảnh tĩnh) */
 function Portal({ ctrl, az = LANDSCAPE_AZ }: { ctrl: Controller; az?: number }) {
   const map = ctrl.game.map;
-  const a = map.path[0];
-  const rot = gateYaw(map, az);
   const [deep, light] = PORTAL_COLOR[map.id] ?? PORTAL_COLOR.valley;
+  const geo = useMemo(() => {
+    const parts = map.paths.flatMap((p) => {
+      const yaw = gateYaw(p, az);
+      const at = (g: THREE.BufferGeometry) => g.translate(p[0].x + 0.4, 0, p[0].z);
+      return [
+        at(new THREE.CircleGeometry(1.15, 28).rotateX(-Math.PI / 2).translate(Math.sin(yaw) * 0.45, 0.03, Math.cos(yaw) * 0.45)),
+        at(new THREE.CircleGeometry(1, 32).scale(0.92, 1.08, 1).translate(0, 0.98, -0.02).rotateY(yaw)),
+      ];
+    });
+    return mergeGeometries(parts);
+  }, [map, az]);
   const mat = useMemo(
     () => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uA: { value: new THREE.Color(deep) }, uB: { value: new THREE.Color(light) } }, vertexShader: PORTAL_VERT, fragmentShader: PORTAL_FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
     [deep, light],
   );
   const face = useRef<THREE.Mesh>(null);
-  const soft = softTexture();
   useFrame(() => {
     if (face.current) (face.current.material as THREE.ShaderMaterial).uniforms.uT.value = ctrl.clock;
   });
-  return (
-    <group position={[a.x + 0.4, 0, a.z]}>
-      {/* xoáy loang trên mặt đất */}
-      <mesh position={[0.45, 0.03, 0.1]} rotation={[-Math.PI / 2, 0, 0]} material={mat} scale={[1.15, 1.15, 1]}>
-        <circleGeometry args={[1, 28]} />
-      </mesh>
-      <mesh position={[0.5, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[1.7, 24]} />
-        <meshBasicMaterial map={soft} color={deep} transparent opacity={0.8} depthWrite={false} />
-      </mesh>
-      <group rotation={[0, rot, 0]}>
-        <Suspense fallback={null}>
-          <Gate name={gateFile(map.id)} />
-        </Suspense>
-        <mesh ref={face} position={[0, 0.98, -0.02]} scale={[0.92, 1.08, 1]} material={mat}>
-          <circleGeometry args={[1, 32]} />
-        </mesh>
-        <sprite position={[0, 0.9, 0.3]} scale={[3, 3, 1]}>
-          <spriteMaterial map={soft} color={light} transparent opacity={0.38} depthWrite={false} blending={THREE.AdditiveBlending} />
-        </sprite>
-      </group>
-    </group>
-  );
+  return <mesh ref={face} geometry={geo} material={mat} raycast={() => null} />;
 }
 
-function Gate({ name }: { name: string }) {
-  const geo = useProp(name);
-  return (
-    <mesh geometry={geo} material={glowMaterial()} castShadow receiveShadow>
-      <mesh geometry={smoothNormals(geo)} material={outlineMaterial(0.028)} />
-    </mesh>
-  );
-}
-
-function Pad({ index, x, z, selected, hasTower, onSelect }: { index: number; x: number; z: number; selected: boolean; hasTower: boolean; onSelect: (pad: number) => void }) {
-  const [hover, setHover] = useState(false);
-  const glow = selected || hover;
-  const brick = brickTexture();
-  return (
-    <group
-      position={[x, 0, z]}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(index);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHover(true);
-        document.body.style.cursor = "pointer";
-      }}
-      onPointerOut={() => {
-        setHover(false);
-        document.body.style.cursor = "";
-      }}
-    >
-      <mesh position={[0, 0.1, 0]} receiveShadow castShadow>
-        <cylinderGeometry args={[0.9, 1.0, 0.2, 12]} />
-        <meshStandardMaterial map={brick} color={glow ? "#c9dbf5" : PALETTE.stoneLight} flatShading />
-      </mesh>
-      <mesh position={[0, 0.205, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.7, 0.81, 24]} />
-        <meshStandardMaterial color={PALETTE.gold} emissive={PALETTE.gold} emissiveIntensity={glow ? 0.9 : 0.15} metalness={0.4} />
-      </mesh>
-      {!hasTower && <PadPlus glow={glow} />}
-    </group>
-  );
-}
-
-/** Dấu cộng vàng nhấp nhô trên bệ trống: chỗ này xây được */
-function PadPlus({ glow }: { glow: boolean }) {
-  const ref = useRef<THREE.Group>(null);
+/** Vùng bấm của bệ (không vẽ), dấu cộng trên bệ trống, vòng sáng ở bệ đang chọn / đang rê chuột */
+function Pads({ ctrl, towers, selected, onSelect }: { ctrl: Controller; towers: TowerView[]; selected: number | null; onSelect: (pad: number) => void }) {
+  const pads = ctrl.game.map.pads;
+  const [hover, setHover] = useState<number | null>(null);
+  const plus = useRef<THREE.InstancedMesh>(null);
+  const bar = useMemo(() => mergeGeometries([new THREE.BoxGeometry(0.62, 0.06, 0.18), new THREE.BoxGeometry(0.18, 0.06, 0.62)]), []);
+  const tall = useMemo(() => [0.4, 1.2, 1.6, 2, 2.4].map((h) => new THREE.CylinderGeometry(0.95, 1, h, 8).translate(0, h / 2, 0)), []);
+  const empty = pads.map((_, i) => i).filter((i) => !towers.some((t) => t.pad === i));
   useFrame((st) => {
+    const m = plus.current;
+    if (!m) return;
     const k = 1 + Math.sin(st.clock.elapsedTime * 3) * 0.07;
-    ref.current?.scale.set(k, 1, k);
+    empty.forEach((i, n) => {
+      m.setMatrixAt(n, _m.makeScale(k, 1, k).setPosition(pads[i].x, 0.25, pads[i].z));
+      m.setColorAt(n, i === selected || i === hover ? PLUS_ON : PLUS);
+    });
+    m.count = empty.length;
+    m.visible = empty.length > 0;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
   });
   return (
-    <group ref={ref} position={[0, 0.23, 0]}>
-      {[0, Math.PI / 2].map((a) => (
-        <mesh key={a} rotation={[0, a, 0]}>
-          <boxGeometry args={[0.62, 0.06, 0.18]} />
-          <meshBasicMaterial color={glow ? "#fffbe0" : "#ffd94a"} />
-        </mesh>
-      ))}
+    <group>
+      {pads.map((p, i) => {
+        const t = towers.find((x) => x.pad === i);
+        const h = t ? BASE + TOWER_TOP[t.kind][t.level] + 0.3 : 0.4;
+        return (
+          <mesh
+            key={i}
+            visible={false}
+            geometry={tall[Math.min(tall.length - 1, t ? Math.max(1, Math.round(h / 0.4) - 2) : 0)]}
+            position={[p.x, 0, p.z]}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(i);
+            }}
+            onPointerOver={(e) => {
+              e.stopPropagation();
+              setHover(i);
+              document.body.style.cursor = "pointer";
+            }}
+            onPointerOut={() => {
+              setHover((v) => (v === i ? null : v));
+              document.body.style.cursor = "";
+            }}
+          />
+        );
+      })}
+      {[...new Set([selected, hover])].map((i) =>
+        i == null || !pads[i] ? null : (
+          <mesh key={i} position={[pads[i].x, 0.215, pads[i].z]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+            <ringGeometry args={[0.66, 0.86, 28]} />
+            <meshBasicMaterial color="#ffe27a" transparent opacity={0.9} depthWrite={false} toneMapped={false} />
+          </mesh>
+        ),
+      )}
+      <instancedMesh ref={plus} args={[bar, undefined, pads.length]} count={0} frustumCulled={false} raycast={() => null}>
+        <meshBasicMaterial />
+      </instancedMesh>
     </group>
   );
 }
+const PLUS = new THREE.Color("#ffd94a");
+const PLUS_ON = new THREE.Color("#fffbe0");
+const _m = new THREE.Matrix4();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
 
 function RangeRing({ ctrl, towers, selectedPad }: { ctrl: Controller; towers: TowerView[]; selectedPad: number | null }) {
   const t = selectedPad == null ? undefined : towers.find((x) => x.pad === selectedPad);
@@ -863,296 +764,6 @@ function TargetPlane({ map, onTarget }: { map: MapDef; onTarget: (x: number, z: 
           <meshBasicMaterial color="#ffb347" transparent opacity={0.9} />
         </mesh>
       </group>
-    </group>
-  );
-}
-
-// ───────────── Quái + thanh máu + bóng ─────────────
-
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
-const _c = new THREE.Color();
-const _yAxis = new THREE.Vector3(0, 1, 0);
-const _xAxis = new THREE.Vector3(1, 0, 0);
-const _a = new THREE.Vector3();
-const _b = new THREE.Vector3();
-const _d = new THREE.Vector3();
-const _right = new THREE.Vector3();
-const _e = new THREE.Euler();
-const WHITE = new THREE.Color("#ffffff");
-const ICY = new THREE.Color("#8fd4ff");
-const FROZEN = new THREE.Color("#d8f6ff");
-const FLAT = new THREE.Quaternion().setFromAxisAngle(_xAxis, -Math.PI / 2);
-/** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
-const FLASH = new THREE.Color(2.4, 2.4, 2.4);
-const FLASH_SEC = 0.09;
-const HIT_SEC = 0.2;
-/** Xác ngã: động tác ngã rồi nằm, sau đó lún xuống đất */
-const CORPSE_HOLD = 0.7;
-const CORPSE_SINK = 0.6;
-const MAX_CORPSES = 40;
-type Corpse = { kind: EnemyKind; x: number; z: number; y: number; angle: number; at: number };
-
-function Enemies({ ctrl, high }: { ctrl: Controller; high: boolean }) {
-  const bakes = useEnemyBakes(high ? 10 : 6);
-  /** refs[loại][khung] — mỗi khung đi một InstancedMesh */
-  const refs = useRef<Partial<Record<EnemyKind, (THREE.InstancedMesh | null)[]>>>({});
-  const deadRefs = useRef<Partial<Record<EnemyKind, (THREE.InstancedMesh | null)[]>>>({});
-  const barBg = useRef<THREE.InstancedMesh>(null);
-  const barFg = useRef<THREE.InstancedMesh>(null);
-  const shadows = useRef<THREE.InstancedMesh>(null);
-  const ice = useRef<THREE.InstancedMesh>(null);
-  const camera = useThree((s) => s.camera);
-  const soft = softTexture();
-  const MAX_BARS = 160;
-  /** máu lần trước + hạn loé, vị trí cuối của từng con (để đặt xác) */
-  const track = useRef(new Map<number, { hp: number; flash: number; hitAt: number; x: number; z: number; y: number; angle: number; kind: EnemyKind; seen: number; ox: number; oz: number }>());
-  const corpses = useRef<Corpse[]>([]);
-  const fxSeq = useRef(0);
-
-  useLayoutEffect(() => {
-    for (const set of [refs.current, deadRefs.current]) {
-      for (const k of ENEMY_KINDS) {
-        for (const m of set[k] ?? []) {
-          if (!m) continue;
-          for (let i = 0; i < m.instanceMatrix.count; i++) m.setColorAt(i, WHITE);
-          m.count = 0;
-        }
-      }
-    }
-    if (barFg.current) {
-      for (let i = 0; i < MAX_BARS; i++) barFg.current.setColorAt(i, WHITE);
-      barFg.current.count = 0;
-    }
-    for (const m of [barBg.current, shadows.current, ice.current]) if (m) m.count = 0;
-    // viền tối: thêm một lưới phồng dùng chung ma trận với lưới chính
-    const added: THREE.InstancedMesh[] = [];
-    for (const [set, bake] of [
-      [refs.current, bakes.walk],
-      [deadRefs.current, bakes.death],
-    ] as const) {
-      for (const k of ENEMY_KINDS) {
-        const mat = outlineMaterial(0.022 / (bake[k].unit * ENEMY_CHAR[k].height));
-        for (const m of set[k] ?? []) {
-          if (!m) continue;
-          const o = new THREE.InstancedMesh(smoothNormals(m.geometry), mat, 1);
-          o.instanceMatrix = m.instanceMatrix;
-          o.count = 0;
-          o.frustumCulled = false;
-          o.raycast = () => {};
-          m.add(o);
-          m.userData.outline = o;
-          added.push(o);
-        }
-      }
-    }
-    return () => added.forEach((o) => o.removeFromParent());
-  }, [bakes]);
-
-  useFrame(() => {
-    const g = ctrl.game;
-    const clock = ctrl.clock;
-    const counts = {} as Record<EnemyKind, number[]>;
-    const deadCounts = {} as Record<EnemyKind, number[]>;
-    for (const k of ENEMY_KINDS) {
-      counts[k] = bakes.walk[k].frames.map(() => 0);
-      deadCounts[k] = bakes.death[k].frames.map(() => 0);
-    }
-    let bars = 0;
-    let ns = 0;
-    let ni = 0;
-    const right = _right.setFromMatrixColumn(camera.matrixWorld, 0);
-    const tr = track.current;
-    for (const e of g.enemies) {
-      const c = ENEMY_CHAR[e.kind];
-      const b = bakes.walk[e.kind];
-      const F = b.frames.length;
-      const def = ENEMIES[e.kind];
-      const frozen = e.frozenUntil > g.t;
-      const phase = (e.id * 0.618) % 1;
-      const f = frozen ? Math.floor(phase * F) % F : Math.floor(((clock * c.rate) / b.duration + phase) * F) % F;
-      const mesh = refs.current[e.kind]?.[f];
-      const list = counts[e.kind];
-      // trùm vẽ riêng (Boss.tsx), ở đây chỉ lo bóng + thanh máu
-      const boss = e.kind === "boss";
-      if (!boss && (!mesh || list[f] >= MAX_ENEMIES[e.kind])) continue;
-      const i = boss ? 0 : list[f]++;
-      const tt = frozen ? 0 : clock;
-      const y = def.flying ? BAT_Y + Math.sin(tt * 4 + e.id) * 0.12 : 0;
-      // đi so le hai hàng cho khỏi dính vào nhau; qua khúc cua thì trượt dần sang, không nhảy
-      const lane = c.lane * (e.id % 2 ? 1 : -1);
-      // trúng đòn → loé trắng, giật lùi và bẹp xuống một chút
-      let t0 = tr.get(e.id);
-      if (!t0) {
-        t0 = { hp: e.hp, flash: 0, hitAt: -9, x: e.x, z: e.z, y, angle: e.angle, kind: e.kind, seen: clock, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane };
-        tr.set(e.id, t0);
-      }
-      const turn = Math.min(1, Math.max(0, clock - t0.seen) * 5);
-      t0.ox += (Math.cos(e.angle) * lane - t0.ox) * turn;
-      t0.oz += (-Math.sin(e.angle) * lane - t0.oz) * turn;
-      const ex = e.x + t0.ox;
-      const ez = e.z + t0.oz;
-      if (e.hp < t0.hp) {
-        t0.flash = clock + FLASH_SEC;
-        if (clock - t0.hitAt > HIT_SEC) t0.hitAt = clock;
-      }
-      const hk = (clock - t0.hitAt) / HIT_SEC;
-      const jolt = hk < 1 ? Math.sin(hk * Math.PI) : 0;
-      const back = jolt * 0.16;
-      _q.setFromAxisAngle(_yAxis, e.angle);
-      const sc = b.unit * c.height;
-      _m.compose(_p.set(ex - Math.sin(e.angle) * back, y, ez - Math.cos(e.angle) * back), _q, _s.set(sc * (1 + jolt * 0.1), sc * (1 - jolt * 0.14), sc * (1 + jolt * 0.1)));
-      if (!boss && mesh) mesh.setMatrixAt(i, _m);
-      Object.assign(t0, { hp: e.hp, x: ex, z: ez, y, angle: e.angle, seen: clock });
-      if (!boss && mesh) {
-        const tint = c.tint;
-        if (clock < t0.flash) mesh.setColorAt(i, FLASH);
-        else if (frozen) mesh.setColorAt(i, FROZEN);
-        else if (e.slowUntil > g.t) mesh.setColorAt(i, ICY);
-        else mesh.setColorAt(i, _c.setRGB(tint[0], tint[1], tint[2]));
-      }
-      // bóng tròn dưới chân
-      if (shadows.current && ns < MAX_BARS) {
-        const r = e.kind === "boss" ? 2.6 : e.kind === "golem" ? 1.55 : def.flying ? 0.9 : 1.2;
-        shadows.current.setMatrixAt(ns++, _m.compose(_p.set(ex, 0.03, ez), FLAT, _s.set(r, r, 1)));
-      }
-      // khối băng bao quanh khi bị Đóng Băng
-      if (frozen && ice.current && ni < MAX_BARS) {
-        const sz = e.kind === "boss" ? 2.8 : e.kind === "golem" ? 1.6 : 1.2;
-        ice.current.setMatrixAt(ni++, _m.compose(_p.set(ex, y + sz * 0.45, ez), _q.setFromAxisAngle(_yAxis, e.id), _s.set(sz, sz * 1.05, sz)));
-      }
-      // thanh máu (chỉ khi đã mất máu); lúc lia cận cảnh trùm thì ẩn để không che mặt
-      const ratio = Math.max(0, e.hp / e.maxHp);
-      if (ratio < 1 && !(boss && ctrl.cine?.kind === "boss") && bars < MAX_BARS && barBg.current && barFg.current) {
-        const w = e.kind === "boss" ? 2.1 : 1;
-        const yb = CHAR_HP_BAR_Y[e.kind] + (def.flying ? y - BAT_Y : 0);
-        _m.compose(_p.set(ex, yb, ez), camera.quaternion, _s.set(w + 0.09, 0.22, 1));
-        barBg.current.setMatrixAt(bars, _m);
-        _p.set(ex, yb, ez).addScaledVector(right, (-(1 - ratio) * w) / 2);
-        _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.13, 1));
-        barFg.current.setMatrixAt(bars, _m);
-        barFg.current.setColorAt(bars, _c.setHSL(ratio * 0.33, 0.85, 0.5));
-        bars++;
-      }
-    }
-    // quái vừa bị hạ → xác ngã tại vị trí cuối (sự kiện kill chỉ có toạ độ: lấy con gần nhất cùng loại đã biến mất)
-    for (let k = ctrl.fx.length - 1; k >= 0; k--) {
-      const fx = ctrl.fx[k];
-      if (fx.seq <= fxSeq.current) break;
-      const ev = fx.ev;
-      if (ev.type !== "kill") continue;
-      let best: number | null = null;
-      let bd = 1.5;
-      for (const [id, t] of tr) {
-        if (t.kind !== ev.kind || t.seen === clock) continue;
-        const dd = Math.hypot(t.x - ev.x, t.z - ev.z);
-        if (dd < bd) {
-          bd = dd;
-          best = id;
-        }
-      }
-      const t = best !== null ? tr.get(best)! : null;
-      if (ev.kind !== "boss") corpses.current.push({ kind: ev.kind, x: ev.x, z: ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: fx.at });
-      if (best !== null) tr.delete(best);
-      if (corpses.current.length > MAX_CORPSES) corpses.current.shift();
-    }
-    fxSeq.current = ctrl.fxSeq;
-    // bỏ theo dõi con đã ra khỏi bản đồ (lọt vào lâu đài)
-    for (const [id, t] of tr) if (clock - t.seen > 1) tr.delete(id);
-    // vẽ xác
-    corpses.current = corpses.current.filter((cp) => clock - cp.at < bakes.death[cp.kind].duration + CORPSE_HOLD + CORPSE_SINK);
-    for (const cp of corpses.current) {
-      const b = bakes.death[cp.kind];
-      const c = ENEMY_CHAR[cp.kind];
-      const el = clock - cp.at;
-      const F = b.frames.length;
-      const f = Math.min(F - 1, Math.floor((el / b.duration) * F));
-      const mesh = deadRefs.current[cp.kind]?.[f];
-      if (!mesh || deadCounts[cp.kind][f] >= MAX_CORPSES) continue;
-      const i = deadCounts[cp.kind][f]++;
-      const fall = Math.min(1, el / Math.max(0.01, b.duration * 0.6));
-      const sink = Math.max(0, el - b.duration - CORPSE_HOLD) / CORPSE_SINK;
-      const sc = b.unit * c.height;
-      _q.setFromAxisAngle(_yAxis, cp.angle);
-      _m.compose(_p.set(cp.x, cp.y * (1 - fall) - sink * c.height * 0.6, cp.z), _q, _s.set(sc, sc, sc));
-      mesh.setMatrixAt(i, _m);
-      mesh.setColorAt(i, _c.setRGB(c.tint[0] * 0.8, c.tint[1] * 0.8, c.tint[2] * 0.8));
-    }
-    for (const k of ENEMY_KINDS) {
-      for (const [set, cnt] of [
-        [refs.current[k], counts[k]],
-        [deadRefs.current[k], deadCounts[k]],
-      ] as const) {
-        set?.forEach((m, f) => {
-          if (!m) return;
-          m.count = cnt[f];
-          if (m.userData.outline) (m.userData.outline as THREE.InstancedMesh).count = cnt[f];
-          m.instanceMatrix.needsUpdate = true;
-          if (m.instanceColor) m.instanceColor.needsUpdate = true;
-        });
-      }
-    }
-    for (const [b, c] of [
-      [barBg.current, bars],
-      [barFg.current, bars],
-      [shadows.current, ns],
-      [ice.current, ni],
-    ] as const) {
-      if (!b) continue;
-      b.count = c;
-      b.instanceMatrix.needsUpdate = true;
-      if (b.instanceColor) b.instanceColor.needsUpdate = true;
-    }
-  });
-
-  return (
-    <group>
-      <instancedMesh ref={shadows} args={[undefined, undefined, MAX_BARS]} frustumCulled={false} renderOrder={1}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial map={soft} color="#000000" transparent opacity={0.32} depthWrite={false} />
-      </instancedMesh>
-      {ENEMY_KINDS.flatMap((k) =>
-        bakes.walk[k].frames.map((geo, f) => (
-          <instancedMesh
-            key={`${k}-${f}-${bakes.walk[k].frames.length}`}
-            ref={(m) => {
-              (refs.current[k] ??= [])[f] = m;
-              if (m) m.count = 0;
-            }}
-            args={[geo, bakes.walk[k].materials, MAX_ENEMIES[k]]}
-            frustumCulled={false}
-            castShadow={high}
-          />
-        )),
-      )}
-      {ENEMY_KINDS.flatMap((k) =>
-        bakes.death[k].frames.map((geo, f) => (
-          <instancedMesh
-            key={`dead-${k}-${f}`}
-            ref={(m) => {
-              (deadRefs.current[k] ??= [])[f] = m;
-              if (m) m.count = 0;
-            }}
-            args={[geo, bakes.death[k].materials, MAX_CORPSES]}
-            frustumCulled={false}
-            castShadow={high}
-          />
-        )),
-      )}
-      <instancedMesh ref={ice} args={[undefined, undefined, MAX_BARS]} frustumCulled={false}>
-        <dodecahedronGeometry args={[0.6, 0]} />
-        <meshStandardMaterial color="#cdf3ff" emissive="#5fd0ff" emissiveIntensity={0.35} transparent opacity={0.45} flatShading depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh ref={barBg} args={[undefined, undefined, MAX_BARS]} frustumCulled={false} renderOrder={10}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial color="#1b1f2e" depthTest={false} transparent opacity={0.85} />
-      </instancedMesh>
-      <instancedMesh ref={barFg} args={[undefined, undefined, MAX_BARS]} frustumCulled={false} renderOrder={11}>
-        <planeGeometry args={[1, 1]} />
-        <meshBasicMaterial depthTest={false} transparent />
-      </instancedMesh>
     </group>
   );
 }

@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { propFiles } from "@/components/phao-dai/props";
-import { TOWER_TOP, towerFile, towerFiles } from "@/components/phao-dai/Towers";
+import { TOWER_TOP, towerFile } from "@/components/phao-dai/tower-spec";
+import { towerFiles } from "@/components/phao-dai/Towers";
+import { CREW, ENEMY_LOOK, mapChars, SOLDIER_FILES } from "@/components/phao-dai/chars";
+import { TOWER_KINDS } from "@/lib/phao-dai/config";
 import { decorPlacements } from "@/components/phao-dai/decor";
 import { PROPS } from "@/components/phao-dai/props";
 import { MAPS } from "@/lib/phao-dai/map";
@@ -17,13 +20,30 @@ function read(file: string) {
 }
 
 describe("Pháo Đài Pha Lê: mô hình riêng", () => {
-  test("ba loại tháp, ba cấp: cấp cao nhiều chi tiết hơn, độ cao sàn khớp script Blender", () => {
-    for (const kind of ["cannon", "tesla", "frost"] as const) {
+  test("sáu loại tháp, ba cấp: cấp cao nhiều chi tiết hơn, độ cao sàn khớp script Blender", () => {
+    for (const kind of TOWER_KINDS) {
       const lv = [0, 1, 2].map((l) => read(towerFile(kind, l)));
       lv.forEach((m, l) => assert.equal(m.extras.top, TOWER_TOP[kind][l]));
       assert.ok(lv[0].tris < lv[1].tris && lv[1].tris < lv[2].tris);
     }
     for (const f of towerFiles()) assert.ok(read(f).tris < 4000, f);
+    for (const kind of TOWER_KINDS) assert.ok(fs.statSync(path.join(DIR, `art/thap-${kind}.webp`)).size < 20_000, `ảnh thẻ ${kind}`);
+  });
+
+  test("máy yếu, mạng yếu: cả bộ tháp dưới 1,8 MB; quái + lính + người canh của một bản đồ dưới 1,3 MB", () => {
+    const size = (files: string[]) => files.reduce((s, f) => s + read(f).size, 0);
+    assert.ok(size(towerFiles()) < 1_800_000, `${size(towerFiles())} byte`);
+    const team = [...Object.values(CREW).map((c) => c!.file), ...SOLDIER_FILES];
+    for (const map of MAPS) {
+      const total = size([...mapChars(map), ...team].map((f) => `chars/${f}`));
+      assert.ok(total < 1_300_000, `${map.name}: ${total} byte`);
+    }
+  });
+
+  test("ba bản đồ, mười hai con quái khác nhau, không con nào dùng chung mô hình", () => {
+    const kinds = MAPS.flatMap((m) => Object.values(m.roster));
+    assert.equal(new Set(kinds).size, 12);
+    assert.equal(new Set(kinds.map((k) => ENEMY_LOOK[k].file)).size, 12);
   });
 
   for (const map of MAPS) {

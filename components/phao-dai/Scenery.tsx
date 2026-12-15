@@ -1,88 +1,17 @@
 "use client";
 /**
- * Cảnh vật trên đảo (PLAN-do-hoa-moi GĐ 3b): cây, nhà, cối xay gió, bụi hoa, đá, bờ đá dọc đường, ao + suối + thác nước.
- * Chỗ đặt lấy từ decor.ts (cố định theo seed). Cây, bụi dựng ở scenery-models.ts; công trình riêng từng bản đồ ở props.tsx; thùng gỗ là KayKit.
+ * Cảnh đứng yên của đảo: cây, nhà, đá, bờ đường, bệ tháp, lâu đài, cổng quái, cầu, đuốc, gộp hết vào MỘT khối (batch.ts) cho nhẹ máy.
+ * Chỗ đặt lấy từ decor.ts (cố định theo seed). Vẽ riêng chỉ còn cánh cối xay gió và nước. Khói, lửa do Fx.tsx vẽ.
  */
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
-import { curbStones, decorPlacements, FACING, LANDSCAPE_AZ, pondDistance, PONDS, type DecorKind, type Placed } from "./decor";
-import { windMaterial } from "./Island";
-import { useKitGeometry, type KitName } from "./kit";
-import { glowMaterial } from "./creatures";
-import { outlineMaterial, smoothNormals } from "./outline";
-import { PROPS, useProp } from "./props";
-import { mistTexture } from "./textures";
-import { bushGeometry, curbGeometry, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, pineTree, puffTree } from "./scenery-models";
-
-const _m = new THREE.Matrix4();
-const _q = new THREE.Quaternion();
-const _p = new THREE.Vector3();
-const _s = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0);
-const _c = new THREE.Color();
-
-/** Nhiều bản sao một hình; `lo` / `hi` = màu nhân theo `tone` để mỗi cây một sắc */
-function Many({ geo, mat, items, shadow, lo = "#ffffff", hi = "#ffffff", y = 0, outline = 0 }: { geo: THREE.BufferGeometry; mat: THREE.Material; items: Placed[]; shadow: boolean; lo?: string; hi?: string; y?: number; outline?: number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
-    const a = new THREE.Color(lo);
-    const b = new THREE.Color(hi);
-    items.forEach((it, i) => {
-      m.setMatrixAt(i, _m.compose(_p.set(it.x, y, it.z), _q.setFromAxisAngle(_y, it.rot), _s.setScalar(it.s)));
-      m.setColorAt(i, _c.copy(a).lerp(b, it.tone));
-    });
-    m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    m.computeBoundingSphere();
-    if (!outline) return;
-    const o = new THREE.InstancedMesh(smoothNormals(geo), outlineMaterial(outline), 1);
-    o.instanceMatrix = m.instanceMatrix;
-    o.count = items.length;
-    o.frustumCulled = false;
-    m.add(o);
-    return () => void o.removeFromParent();
-  }, [items, lo, hi, y, outline, geo]);
-  if (!items.length) return null;
-  return <instancedMesh key={items.length} ref={ref} args={[geo, mat, items.length]} castShadow={shadow} receiveShadow={shadow} />;
-}
-
-function KitMany({ name, items, shadow }: { name: KitName; items: Placed[]; shadow: boolean }) {
-  const { geometry, material } = useKitGeometry(name);
-  return <Many geo={geometry} mat={material} items={items} shadow={shadow} lo="#fff3e4" hi="#ffffff" />;
-}
-
-const KIT_KIND: Partial<Record<DecorKind, KitName>> = { barrel: "barrel", crate: "crate" };
-
-function Prop({ name, items, shadow }: { name: string; items: Placed[]; shadow: boolean }) {
-  return <Many geo={useProp(`canh/${name}`)} mat={glowMaterial()} items={items} shadow={shadow} lo="#e9e4ea" outline={0.026} />;
-}
-
-/** Khói bốc từ miệng núi lửa, miệng phun */
-function Smoke({ at, top, size, color }: { at: Placed; top: number; size: number; color: string }) {
-  const refs = useRef<(THREE.Sprite | null)[]>([]);
-  useFrame((st) => {
-    refs.current.forEach((s, i) => {
-      if (!s) return;
-      const k = (st.clock.elapsedTime * 0.14 + i / refs.current.length + at.tone) % 1;
-      s.position.set(at.x + k * k * size * 1.2, top + k * size * 2.4, at.z - k * size * 0.5);
-      s.scale.setScalar(size * (0.5 + k * 1.3));
-      s.material.opacity = Math.min(1, k * 6) * (1 - k) * 0.6;
-    });
-  });
-  return (
-    <>
-      {[0, 1, 2, 3].map((i) => (
-        <sprite key={i} ref={(s) => void (refs.current[i] = s)}>
-          <spriteMaterial map={mistTexture()} color={color} transparent depthWrite={false} />
-        </sprite>
-      ))}
-    </>
-  );
-}
+import { batchMaterial, bakeItems, lineMaterial, type Item } from "./batch";
+import { bridgeSpots, castleSpot, curbStones, decorPlacements, FACING, gateYaw, LANDSCAPE_AZ, pondDistance, PONDS, torchSpots, type DecorKind, type Placed } from "./decor";
+import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
+import { markShadows } from "./shadows";
+import { barrelGeometry, bridgeGeometry, bushGeometry, crateGeometry, curbGeometry, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, padGeometry, pedestalGeometry, pineTree, puffTree, torchGeometry } from "./scenery-models";
 
 /** Màu tán lá theo bản đồ: [chân tán, ngọn] */
 const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
@@ -93,63 +22,70 @@ const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
 
 /** Đá bờ đường: [tối, sáng] */
 const CURB: Record<string, [string, string]> = { valley: ["#d8c7a8", "#fff2d8"], mist: ["#b9bfcc", "#eef2f8"], lava: ["#8a6a5c", "#c9a48c"] };
+/** Đá lát bệ tháp nhuốm màu bản đồ */
+const PAD_TINT: Record<string, string> = { valley: "#ffffff", mist: "#e6e4ff", lava: "#f2cfc4" };
 
 /** `hide` = bỏ bớt vật che khung hình (màn chọn); `az` = góc máy quay, để nhà cửa, tượng quay mặt ra người xem */
 export function Scenery({ map, high, hide, az = LANDSCAPE_AZ }: { map: MapDef; high: boolean; az?: number; hide?: (x: number, z: number) => boolean }) {
+  const files = useMemo(() => propFiles(map.id), [map.id]);
+  const props = useProps(files);
   const place = useMemo(() => {
     const turn = az - LANDSCAPE_AZ;
     return new Map([...decorPlacements(map)].map(([k, list]) => [k, list.filter((p) => !hide?.(p.x, p.z)).map((p) => (FACING.has(k) && turn ? { ...p, rot: p.rot + turn } : p))]));
   }, [map, hide, az]);
-  const curbs = useMemo(() => curbStones(map), [map]);
-  const geos = useMemo(() => {
+  const baked = useMemo(() => {
+    const prop = (f: string) => props[files.indexOf(f)];
     const leaf = LEAF[map.id] ?? LEAF.valley;
-    const g: Partial<Record<DecorKind, THREE.BufferGeometry>> = {
-      bush: bushGeometry(),
-      hay: hayGeometry(),
-      mill: millGeometry(),
+    const own = PROPS[map.id] ?? PROPS.valley;
+    const solid: Partial<Record<DecorKind, [THREE.BufferGeometry, number]>> = {
+      hay: [hayGeometry(), 0],
+      mill: [millGeometry(), 0.032],
+      barrel: [barrelGeometry(), 0.016],
+      crate: [crateGeometry(), 0.016],
     };
-    for (const k of ["puff", "puffPink", "puffGold"] as const) if (leaf[k]) g[k] = puffTree(...leaf[k]!, k.length);
-    if (leaf.pine) g.pine = pineTree(...leaf.pine);
-    return g;
-  }, [map.id]);
-  const props = PROPS[map.id] ?? PROPS.valley;
-  const curb = useMemo(() => curbGeometry(), []);
-  const mats = useMemo(
-    () => ({
-      leaf: windMaterial(1.5, "leaf", 0.55),
-      solid: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }),
-    }),
-    [],
+    const items: Item[] = [];
+    for (const [kind, at] of place) {
+      const models = own[kind];
+      const tree = leaf[kind];
+      const s = solid[kind];
+      if (models) models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: 0.026 }));
+      else if (tree) items.push({ geo: kind === "pine" ? pineTree(...tree) : puffTree(...tree, kind.length), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
+      else if (kind === "bush") items.push({ geo: bushGeometry(), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
+      else if (s) items.push({ geo: s[0], at, outline: s[1] });
+    }
+    const [lo, hi] = CURB[map.id] ?? CURB.valley;
+    items.push({ geo: curbGeometry(), at: curbStones(map), lo, hi });
+    const keep = castleSpot(map);
+    items.push({ geo: prop(castleFile(map.id)), at: [{ ...keep, rot: Math.atan2(map.core.x - keep.x, map.core.z - keep.z), s: 1 }], outline: 0.03 });
+    items.push({ geo: pedestalGeometry(), at: [{ ...map.core, rot: 0, s: 1 }], outline: 0.026 });
+    items.push({ geo: prop(gateFile(map.id)), at: map.paths.map((p) => ({ x: p[0].x + 0.4, z: p[0].z, rot: gateYaw(p, az), s: 1 })), outline: 0.028 });
+    items.push({ geo: padGeometry(), at: map.pads.map((p, i) => ({ ...p, rot: i * 0.7, s: 1 })), lo: PAD_TINT[map.id] ?? "#ffffff", outline: 0.024 });
+    items.push({ geo: torchGeometry(), at: torchSpots(map).map((p) => ({ ...p, rot: 0, s: 1 })), outline: 0.016 });
+    const rv = map.theme.river;
+    if (rv) items.push({ geo: bridgeGeometry(rv.width + 1.3), at: bridgeSpots(map).map((p) => ({ ...p, s: 1 })), outline: 0.02 });
+    return bakeItems(items);
+  }, [map, props, files, place, az]);
+  useLayoutEffect(() => markShadows(), [baked]);
+  useEffect(
+    () => () => {
+      baked.body.dispose();
+      baked.line?.dispose();
+    },
+    [baked],
   );
-  const [curbLo, curbHi] = CURB[map.id] ?? CURB.valley;
   return (
     <group>
-      {[...place.entries()].map(([kind, items]) => {
-        const kit = KIT_KIND[kind];
-        if (kit) return <KitMany key={kind} name={kit} items={items} shadow={high} />;
-        const files = props[kind];
-        if (files) return files.map((f, i) => <Prop key={f} name={f} items={items.filter((_, k) => k % files.length === i)} shadow={high} />);
-        const geo = geos[kind];
-        if (!geo) return null;
-        const leafy = kind.startsWith("puff") || kind === "pine" || kind === "bush";
-        return <Many key={kind} geo={geo} mat={leafy ? mats.leaf : mats.solid} items={items} shadow={high} lo={leafy ? "#dfe6d2" : "#ffffff"} outline={kind === "mill" ? 0.032 : 0} />;
-      })}
+      <mesh geometry={baked.body} material={batchMaterial(high)} castShadow={high} receiveShadow={high} raycast={() => null} />
+      {baked.line && <mesh geometry={baked.line} material={lineMaterial()} raycast={() => null} />}
       {(place.get("mill") ?? []).map((m, i) => (
-        <Sails key={i} at={m} shadow={high} />
+        <Sails key={i} at={m} />
       ))}
-      {(place.get("volcano") ?? []).map((m, i) => (
-        <Smoke key={i} at={m} top={2.3 * m.s} size={1.5} color="#c99aa0" />
-      ))}
-      {(place.get("vent") ?? []).slice(0, high ? 4 : 0).map((m, i) => (
-        <Smoke key={i} at={m} top={0.4 * m.s} size={0.5} color="#f0b8a0" />
-      ))}
-      <Many geo={curb} mat={mats.solid} items={curbs} shadow={high} lo={curbLo} hi={curbHi} />
       {PONDS[map.id] && <PondWater map={map} />}
     </group>
   );
 }
 
-function Sails({ at, shadow }: { at: Placed; shadow: boolean }) {
+function Sails({ at }: { at: Placed }) {
   const geo = useMemo(() => millSailGeometry(), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame((_, d) => {
@@ -157,8 +93,8 @@ function Sails({ at, shadow }: { at: Placed; shadow: boolean }) {
   });
   return (
     <group position={[at.x, 0, at.z]} rotation={[0, at.rot, 0]} scale={at.s}>
-      <mesh ref={ref} geometry={geo} position={MILL_HUB} castShadow={shadow}>
-        <meshStandardMaterial vertexColors roughness={0.9} />
+      <mesh ref={ref} geometry={geo} position={MILL_HUB}>
+        <meshLambertMaterial vertexColors />
       </mesh>
     </group>
   );

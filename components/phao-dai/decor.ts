@@ -2,7 +2,7 @@
  * Chỗ đặt vật trang trí (chỉ phần vẽ, thuần toán): cố định theo seed, tránh đường, bệ, lâu đài, cổng quái, sông, ao.
  * Dùng chung cho mô hình 3D (Scenery.tsx) và bóng vẽ sẵn trên mặt đất (textures.ts) nên hai bên luôn khớp nhau.
  */
-import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
+import { distanceToRoad, pathTable, pointAt, type MapDef, type Vec2 } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import { insideIsland } from "./island-shape";
 
@@ -49,8 +49,8 @@ const RULES: Record<string, Rule[]> = {
     { kind: "bush", s: [0.8, 1.3], r: 0.36, count: 24 },
     { kind: "boulder", s: [0.6, 0.95], r: 0.55, count: 6 },
     { kind: "shard", s: [0.8, 1.2], r: 0.4, count: 6 },
-    { kind: "barrel", s: [1.8, 2], r: 0.2, count: 3 },
-    { kind: "crate", s: [1.8, 2], r: 0.2, count: 3 },
+    { kind: "barrel", s: [0.95, 1.1], r: 0.2, count: 3 },
+    { kind: "crate", s: [0.95, 1.1], r: 0.2, count: 3 },
   ],
   mist: [
     { kind: "statue", s: [1.15, 1.15], r: 1.0, count: 1, back: true },
@@ -108,12 +108,13 @@ export function pondDistance(map: Pick<MapDef, "id" | "depth">, x: number, z: nu
 export const viewAzimuth = (width: number, height: number) => (height > width * 1.05 ? Math.PI / 2 + 0.22 : LANDSCAPE_AZ);
 export const LANDSCAPE_AZ = 0.32;
 
-/** Hướng cổng quái: theo đường đi nhưng xoay về phía máy quay tối đa 0,8 rad (nhìn ngang cạnh thì cổng chỉ là một tấm mỏng) */
-export function gateYaw(map: Pick<MapDef, "path">, az: number) {
-  const [a, b] = map.path;
+/** Hướng cổng quái: theo đường đi nhưng xoay về phía máy quay tối đa 1 rad (nhìn ngang cạnh thì cổng chỉ là một tấm mỏng) */
+export function gateYaw(path: Vec2[], az: number) {
+  const a = path[0];
+  const b = path[2];
   const dir = Math.atan2(b.x - a.x, b.z - a.z);
   const turn = Math.atan2(Math.sin(az - dir), Math.cos(az - dir));
-  return dir + Math.max(-0.8, Math.min(0.8, turn));
+  return dir + Math.max(-1, Math.min(1, turn));
 }
 
 /** Nửa cạnh lâu đài */
@@ -125,7 +126,7 @@ const CASTLE_HALF = 1.5;
  */
 export function castleSpot(map: MapDef) {
   const c = map.core;
-  const last = map.path[map.path.length - 1];
+  const last = map.paths[0][map.paths[0].length - 1];
   const dir = Math.atan2(last.x - c.x, last.z - c.z);
   // bản đồ chật (Cầu Dung Nham) không có chỗ rộng rãi: nới dần khoảng cách thay vì để lâu đài đè lên Pha Lê
   for (const slack of [0, 0.2, 0.4, 0.6, 0.8]) {
@@ -137,7 +138,7 @@ export function castleSpot(map: MapDef) {
         const z = c.z + Math.cos(a) * r;
         if (Math.abs(x) > map.width / 2 - CASTLE_HALF - 0.2 + slack * 0.6 || Math.abs(z) > map.depth / 2 - CASTLE_HALF - 0.2) continue;
         if (map.pads.some((q) => Math.hypot(q.x - x, q.z - z) < CASTLE_HALF + 0.9 - slack)) continue;
-        if (distanceToPath(map.path, { x, z }) < CASTLE_HALF + 0.75 - slack * 0.5) continue;
+        if (distanceToRoad(map, { x, z }) < CASTLE_HALF + 0.75 - slack * 0.5) continue;
         const score = -Math.cos(a - dir) * 0.9 - (z - c.z) * 0.6 - r * 0.4;
         if (!best || score > best.score) best = { x, z, score };
       }
@@ -161,12 +162,12 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
   const castle = castleSpot(map);
   const free = (x: number, z: number, rad: number) => {
     if (!insideIsland(map, x, z, rad + 0.3)) return false;
-    if (distanceToPath(map.path, { x, z }) < 1.2 + rad) return false;
+    if (distanceToRoad(map, { x, z }) < 1.2 + rad) return false;
     if (map.pads.some((q) => Math.hypot(q.x - x, q.z - z) < 1.15 + rad)) return false;
     // vật cao đứng ngay trước bệ (phía camera) sẽ che tháp
     if (rad > 0.45 && map.pads.some((q) => Math.abs(q.x - x) < 0.8 + rad && z > q.z && z - q.z < 2.1 + rad)) return false;
     if (Math.hypot(map.core.x - x, map.core.z - z) < 1.5 + rad || Math.hypot(castle.x - x, castle.z - z) < 2.1 + rad) return false;
-    if (Math.hypot(map.path[0].x + 0.4 - x, map.path[0].z - z) < 1.9 + rad) return false;
+    if (map.paths.some(([a]) => Math.hypot(a.x + 0.4 - x, a.z - z) < 1.9 + rad)) return false;
     if (river && Math.abs(x - river.x) < river.width / 2 + 0.5 + rad) return false;
     if (pondDistance(map, x, z) < rad + 0.15) return false;
     return !taken.some((t) => Math.hypot(t.x - x, t.z - z) < (t.r + rad) * 0.86);
@@ -237,26 +238,45 @@ export function curbStones(map: MapDef): Placed[] {
   const out: Placed[] = [];
   const river = map.theme.river;
   const put = (x: number, z: number, rot: number) => {
-    if (distanceToPath(map.path, { x, z }) < OFF - 0.04) return;
+    if (distanceToRoad(map, { x, z }) < OFF - 0.04) return;
     if (river && Math.abs(x - river.x) < river.width / 2 + 0.55) return;
-    if (x < map.path[0].x + 0.9 && Math.abs(z - map.path[0].z) < 1.6) return;
+    if (map.paths.some(([a]) => x < a.x + 0.9 && Math.abs(z - a.z) < 1.6)) return;
     if (Math.hypot(x - map.core.x, z - map.core.z) < 1.25) return;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < STEP * 0.72)) return;
     out.push({ x, z, rot: rot + (r.next() - 0.5) * 0.3, s: 0.85 + r.next() * 0.35, tone: r.next() });
   };
-  for (let i = 1; i < map.path.length; i++) {
-    const a = map.path[i - 1];
-    const b = map.path[i];
-    const len = Math.hypot(b.x - a.x, b.z - a.z);
-    const dx = (b.x - a.x) / len;
-    const dz = (b.z - a.z) / len;
-    const rot = Math.atan2(dx, dz);
-    for (let t = 0; t <= len; t += STEP) for (const side of [-1, 1]) put(a.x + dx * t - dz * OFF * side, a.z + dz * t + dx * OFF * side, rot);
-    if (i < map.path.length - 1)
-      for (let k = 0; k < 14; k++) {
-        const q = (k / 14) * Math.PI * 2;
-        put(b.x + Math.sin(q) * OFF, b.z + Math.cos(q) * OFF, q + Math.PI / 2);
-      }
+  for (const path of map.paths) {
+    const road = pathTable(path);
+    for (let d = 0; d <= road.length; d += STEP) {
+      const p = pointAt(road, d);
+      for (const side of [-1, 1]) put(p.x + Math.cos(p.angle) * OFF * side, p.z - Math.sin(p.angle) * OFF * side, p.angle);
+    }
   }
   return out;
+}
+
+/** Đuốc hai bên mỗi cổng quái và hai bên lối vào Pha Lê */
+export function torchSpots(map: MapDef) {
+  const beside = (p: Vec2, q: Vec2, at: number, off: number) => {
+    const l = Math.hypot(q.x - p.x, q.z - p.z) || 1;
+    const dx = (q.x - p.x) / l;
+    const dz = (q.z - p.z) / l;
+    return [-1, 1].map((s) => ({ x: p.x + dx * at - dz * off * s, z: p.z + dz * at + dx * off * s }));
+  };
+  const end = map.paths[0][map.paths[0].length - 1];
+  return [...map.paths.flatMap((p) => beside(p[0], p[3], 1.1, 1.3)), ...beside(end, map.core, -0.2, 1.3)];
+}
+
+/** Chỗ các ngả đường cắt ngang sông: tâm cầu + góc xoay (trục x của cầu dọc theo đường) */
+export function bridgeSpots(map: MapDef) {
+  const rv = map.theme.river;
+  if (!rv) return [];
+  return map.paths.flatMap((path) =>
+    path.slice(1).flatMap((b, i) => {
+      const a = path[i];
+      if (a.x >= rv.x || b.x < rv.x) return [];
+      const k = (rv.x - a.x) / (b.x - a.x);
+      return [{ x: rv.x, z: a.z + (b.z - a.z) * k, rot: -Math.atan2(b.z - a.z, b.x - a.x) }];
+    }),
+  );
 }

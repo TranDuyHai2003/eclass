@@ -123,3 +123,94 @@ export function burntTree() {
     paint(new THREE.CylinderGeometry(0.02, 0.04, 0.4, 5), "#3a2523", "#6a4238", [0.02, 1.22, -0.06], [-0.35, 0, 0.25], [1, 1, 1], true),
   ]);
 }
+
+/** Phần phát sáng: kênh màu thứ tư = 1 − độ sáng. Hình không phát sáng giữ 3 kênh */
+function glowing(g: THREE.BufferGeometry, glow: number) {
+  const c = g.attributes.color;
+  const out = new Float32Array(c.count * 4);
+  for (let i = 0; i < c.count; i++) out.set([c.getX(i), c.getY(i), c.getZ(i), 1 - glow], i * 4);
+  g.setAttribute("color", new THREE.BufferAttribute(out, 4));
+  return g;
+}
+const mixed = (parts: THREE.BufferGeometry[]) => merge(parts.map((p) => (p.attributes.color.itemSize === 4 ? p : glowing(p, 0))));
+
+/** Bệ xây tháp: hai bậc đá ghép viên, mặt lát sáng, vòng vàng. Mặt trên ở độ cao 0,2 */
+export function padGeometry() {
+  const r = createRng(404);
+  const parts = [
+    paint(new THREE.CylinderGeometry(0.86, 0.94, 0.16, 16), "#5d6b8c", "#8fa3c9", [0, 0.08, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.68, 0.68, 0.02, 20), "#b9c9e8", "#b9c9e8", [0, 0.195, 0], [0, 0, 0], [1, 1, 1], true),
+    glowing(paint(new THREE.TorusGeometry(0.74, 0.035, 5, 28), "#e0a52c", "#ffd86a", [0, 0.19, 0], [Math.PI / 2, 0, 0], [1, 1, 1], true), 0.25),
+  ];
+  const N = 12;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const k = 0.9 + r.next() * 0.2;
+    const tone = r.pick([["#6a7a9f", "#a3b6da"], ["#7283aa", "#b4c5e6"], ["#61708f", "#98abd0"]]);
+    parts.push(paint(new THREE.BoxGeometry(0.42, 0.17 * k, 0.2), tone[0], tone[1], [Math.sin(a) * 0.9, 0.085 * k, Math.cos(a) * 0.9], [0, a, 0], [1, 1, 1], true));
+  }
+  return mixed(parts);
+}
+
+/** Cột đuốc; ngọn lửa do Fx vẽ để nhấp nháy */
+export function torchGeometry() {
+  return mixed([
+    paint(new THREE.CylinderGeometry(0.1, 0.14, 0.14, 6), "#6c6a78", "#9b99a8", [0, 0.07, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.05, 0.07, 0.75, 6), "#4a2e18", "#7b5230", [0, 0.45, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.15, 0.07, 0.16, 6), "#33384a", "#59607a", [0, 0.86, 0], [0, 0, 0], [1, 1, 1], true),
+    glowing(paint(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 6), "#ff8a2a", "#ffb347", [0, 0.945, 0]), 1),
+  ]);
+}
+
+/** Cầu gỗ bắc qua sông: dài theo x (chiều sông rộng), đường đi dọc trục x */
+export function bridgeGeometry(len: number, width = 2) {
+  const r = createRng(66);
+  const parts: THREE.BufferGeometry[] = [];
+  const n = Math.round(len / 0.24);
+  // ván lát ngang, hơi vồng ở giữa
+  const arch = (x: number) => 0.1 + 0.14 * Math.cos((x / len) * Math.PI);
+  for (let i = 0; i < n; i++) {
+    const x = ((i + 0.5) / n - 0.5) * len;
+    const c = r.pick([["#8a5a30", "#c08a4e"], ["#7d4f29", "#b27c43"], ["#94632f", "#cd9756"]]);
+    parts.push(paint(new THREE.BoxGeometry((len / n) * 0.9, 0.08, width + (r.next() - 0.5) * 0.12), c[0], c[1], [x, arch(x), 0], [0, (r.next() - 0.5) * 0.05, 0], [1, 1, 1], true));
+  }
+  for (const s of [-1, 1]) {
+    for (let i = 0; i <= 4; i++) {
+      const x = (i / 4 - 0.5) * (len - 0.2);
+      parts.push(paint(new THREE.CylinderGeometry(0.06, 0.075, 0.58, 6), "#4a2c16", "#7a4d28", [x, arch(x) + 0.26, s * (width / 2 - 0.04)], [0, 0, 0], [1, 1, 1], true));
+      if (i < 4) {
+        const x2 = ((i + 1) / 4 - 0.5) * (len - 0.2);
+        const dx = x2 - x;
+        const dy = arch(x2) - arch(x);
+        parts.push(paint(new THREE.BoxGeometry(Math.hypot(dx, dy), 0.06, 0.06), "#6b4223", "#9a6837", [(x + x2) / 2, (arch(x) + arch(x2)) / 2 + 0.46, s * (width / 2 - 0.04)], [0, 0, Math.atan2(dy, dx)], [1, 1, 1], true));
+      }
+    }
+  }
+  return mixed(parts);
+}
+
+/** Bệ đặt Pha Lê: ba bậc đá tám cạnh viền vàng */
+export function pedestalGeometry() {
+  return mixed([
+    paint(new THREE.CylinderGeometry(0.98, 1.08, 0.18, 8), "#63759c", "#9db2da", [0, 0.09, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.8, 0.88, 0.2, 8), "#7d90ba", "#bdcff0", [0, 0.28, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.83, 0.83, 0.06, 8), "#d99a2b", "#ffd86b", [0, 0.4, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.28, 0.46, 0.62, 8), "#c98a22", "#ffd35a", [0, 0.72, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.42, 0.26, 0.14, 8), "#e0a52c", "#ffe08a", [0, 1.08, 0], [0, 0, 0], [1, 1, 1], true),
+    ...[0, 1, 2, 3].map((i) => glowing(paint(new THREE.OctahedronGeometry(0.1, 0), "#4fd8ff", "#c8f6ff", [Math.sin((i * Math.PI) / 2 + Math.PI / 4) * 0.8, 0.5, Math.cos((i * Math.PI) / 2 + Math.PI / 4) * 0.8], [0, 0, 0], [1, 1.5, 1], true), 0.6)),
+  ]);
+}
+
+/** Thùng gỗ đai sắt, hòm gỗ (cao ~0,5) */
+export function barrelGeometry() {
+  return merge([
+    paint(new THREE.CylinderGeometry(0.19, 0.15, 0.24, 10), "#7a4a24", "#b87b42", [0, 0.12, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.15, 0.19, 0.24, 10), "#9a6433", "#cf9455", [0, 0.36, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 10), "#4b5064", "#7a8199", [0, 0.24, 0], [0, 0, 0], [1, 1, 1], true),
+    paint(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 10), "#4b5064", "#7a8199", [0, 0.43, 0], [0, 0, 0], [1, 1, 1], true),
+  ]);
+}
+export function crateGeometry() {
+  const b = (w: number, h: number, d: number, x: number, y: number, z: number, lo = "#6f4521", hi = "#a06b36") => paint(new THREE.BoxGeometry(w, h, d), lo, hi, [x, y, z], [0, 0, 0], [1, 1, 1], true);
+  return merge([b(0.4, 0.38, 0.4, 0, 0.2, 0, "#9b6a35", "#d8a35c"), ...[-1, 1].flatMap((s) => [b(0.05, 0.42, 0.44, s * 0.2, 0.21, 0), b(0.44, 0.05, 0.44, 0, 0.21 + s * 0.19, 0)])]);
+}

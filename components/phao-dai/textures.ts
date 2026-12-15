@@ -5,7 +5,7 @@
  * - cliff / brick / plank / lava / soft: lặp lại (RepeatWrapping) trên khối.
  */
 import * as THREE from "three";
-import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
+import { distanceToRoad, type MapDef } from "@/lib/phao-dai/map";
 import { createRng, type Rng } from "@/lib/world/rng";
 import { castleSpot, decorPlacements, PONDS, GLOW, SHADOW_R } from "./decor";
 
@@ -212,7 +212,7 @@ export function groundTexture(map: MapDef, baked: boolean) {
       g.lineJoin = "round";
       g.lineCap = "round";
       g.beginPath();
-      map.path.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
+      for (const path of map.paths) path.forEach((p, i) => (i ? g.lineTo(X(p.x), Y(p.z)) : g.moveTo(X(p.x), Y(p.z))));
       g.stroke();
     };
     stroke(2.2, shade(th.grassDark, -0.07) + "99");
@@ -226,7 +226,7 @@ export function groundTexture(map: MapDef, baked: boolean) {
         const px = x + (r.next() - 0.5) * step * 0.7;
         const pz = z + (r.next() - 0.5) * step * 0.7;
         const skip = r.next() < 0.42;
-        if (skip || distanceToPath(map.path, { x: px, z: pz }) > 0.62) continue;
+        if (skip || distanceToRoad(map, { x: px, z: pz }) > 0.62) continue;
         const rad = ppu * step * (0.3 + r.next() * 0.16);
         const pts = Array.from({ length: 6 }, (_, k) => {
           const a = (k / 6) * Math.PI * 2 + 0.3;

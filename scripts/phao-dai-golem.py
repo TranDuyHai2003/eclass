@@ -2,28 +2,95 @@
 Dựng trùm "Golem Dung Nham" cho game Pháo Đài Pha Lê bằng Blender (chạy nền, không mở cửa sổ).
 Thiết kế riêng của dự án: người đá bazan nứt dung nham, sừng nâu, vương miện vàng, búa đá (docs/ai-reviews/phao-dai/PLAN-do-hoa-moi.md, mục 7).
 
-  blender -b --python-use-system-env --python scripts/phao-dai-golem.py -- public/games/phao-dai/chars/golem.glb [ảnh-xem-trước.png]
+  blender -b --python-use-system-env --python scripts/phao-dai-golem.py -- public/games/phao-dai/chars/golem-v2.glb [thư-mục-ảnh]
 
-Cần numpy. Toạ độ trong file này theo glTF: x ngang, y lên, z ra trước mặt; khớp với tư thế gốc (dang tay) của khung xương KayKit.
-Mỗi khối đá dính cứng vào MỘT xương. File ra không có khung xương: thuộc tính _BONE là số thứ tự trong extras.bones,
-phần vẽ (components/phao-dai/Boss.tsx) tự gắn vào khung của warrior.glb. Hai lưới: "stone" (đá, vàng, sừng) và "lava" (phát sáng).
+Toạ độ trong file này theo glTF: x ngang, y lên, z ra trước mặt; hình dựng ở tư thế gốc (dang tay) của khung xương KayKit.
+Mỗi khối đá dính cứng vào MỘT khớp. Động tác lấy mẫu sẵn từ KayKit trong scripts/phao-dai-golem-dong-tac.json
+(tạo bằng scripts/phao-dai-golem-dong-tac.mjs), khung phẳng: khớp nào cũng là gốc. Ghi cùng dạng với các quái khác (save()).
 """
 import json
 import math
 import os
-import struct
 import sys
 
-import bpy
-import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from phao_dai_blender import add, ball, crack, lin, parts, rock, tree, tube  # noqa: E402
+from phao_dai_blender import add, ball, lin, parts, rock, save, shoot, tree, tube  # noqa: E402
+from phao_dai_blender import crack as crack3  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = ARGS[0]
-SHOT = ARGS[1] if len(ARGS) > 1 else None
+SHOTS = ARGS[1] if len(ARGS) > 1 else None
+
+
+def slim(ps, skip_base=False):
+    """
+    Bỏ tam giác không bao giờ nhìn thấy, không đổi hình: đỉnh trùng ở cực cầu và đầu nhọn túm lông, mặt lọt hẳn trong một khối lồi cùng khớp.
+    skip_base: bỏ cả mặt gốc của túm lông (gốc đã cắm sâu trong thân).
+    """
+    for p in ps:
+        gap = 0.0125 if "smooth" in p else 1e-5
+        to = []
+        for i, v in enumerate(p["v"]):
+            to.append(next((k for k in range(i) if to[k] == k and (p["v"][k] - v).length < gap), i))
+        base = len(p["f"]) - 2 if skip_base and p.get("smooth") == 20 else -1
+        keep = [(list(dict.fromkeys(to[i] for i in f)), c, k == base) for k, (f, c) in enumerate(zip(p["f"], p["c"]))]
+        p["f"], p["c"], p["base"] = [[q[j] for q in keep if len(q[0]) > 2] for j in range(3)]
+
+    def planes(p):
+        out, edges = [], {}
+        for f in p["f"]:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edges[min(a, b), max(a, b)] = edges.get((min(a, b), max(a, b)), 0) + 1
+            vs = [p["v"][i] for i in f]
+            n = sum(((vs[i] - vs[0]).cross(vs[i + 1] - vs[0]) for i in range(1, len(vs) - 1)), Vector())
+            if n.length > 1e-7:
+                out.append((n.normalized(), vs[0]))
+        # chỉ khối kín mới che được (dải vết nứt gần phẳng cũng "lồi")
+        ok = all(k == 2 for k in edges.values()) and all(n.dot(q - o) < 0.004 for n, o in out for q in p["v"])
+        return out if ok else None
+
+    hull = [(p, planes(p)) for p in ps if not p.get("glow")]
+    for p in ps:
+        near = [h for q, h in hull if h and q is not p and q["bone"] == p["bone"]]
+        inside = lambda x: any(all(n.dot(x - o) < -0.006 for n, o in h) for h in near)
+        keep = []
+        for f, c, base in zip(p["f"], p["c"], p.pop("base")):
+            vs = [p["v"][i] for i in f]
+            if not base and not all(inside(x) for x in (*vs, sum(vs, Vector()) / len(vs), *((a + b) / 2 for a, b in zip(vs, vs[1:] + vs[:1])))):
+                keep.append((f, c))
+        p["f"], p["c"] = [q[0] for q in keep], [q[1] for q in keep]
+
+
+def flat_crack(p):
+    """Dải vết nứt của crack(): bỏ hàng đỉnh giữa, còn một nửa số tam giác"""
+    p["f"] = [[a[0], b[1], b[2], a[3]] for a, b in zip(p["f"][::2], p["f"][1::2])]
+    p["c"] = p["c"][::2]
+
+
+def flat_crack(p):
+    """Dải vết nứt của crack(): bỏ hàng đỉnh giữa (tự phát sáng nên không thấy gờ) và các hàng gần thẳng với hàng trước sau, miễn dải không chìm vào đá"""
+    rows = [(p["v"][i], p["v"][i + 1], p["v"][i + 2]) for i in range(0, len(p["v"]), 3)]
+
+    def skip(a, b):
+        for i in range(a + 1, b):
+            for e in (0, 2):
+                A, B, q = rows[a][e], rows[b][e], rows[i][e]
+                d = q - A.lerp(B, max(0, min(1, (q - A).dot(B - A) / (B - A).length_squared)))
+                up = (rows[i][1] - (rows[i][0] + rows[i][2]) / 2).normalized()
+                h = d.dot(up)
+                if h > 0.0025 or h < -0.02 or (d - up * h).length > 0.011:
+                    return False
+        return True
+
+    keep = [0]
+    while keep[-1] < len(rows) - 1:
+        a = keep[-1]
+        keep.append(next(b for b in range(min(len(rows) - 1, a + 5), a, -1) if b == a + 1 or skip(a, b)))
+    p["v"] = [rows[i][e] for i in keep for e in (0, 2)]
+    p["f"] = [[i * 2 + 2, i * 2 + 3, i * 2 + 1, i * 2] for i in range(len(keep) - 1)]
+    p["c"] = p["c"][:1] * len(p["f"])
 
 
 STONE, EDGE, DARK = lin("#5b5350"), lin("#7b6f68"), lin("#2a2220")
@@ -34,19 +101,28 @@ WOOD, WOOD_HI = lin("#6a4128"), lin("#94633c")
 LAVA, LAVA_HOT = lin("#ff5a0c"), lin("#ffd04a")
 EYE, EYE_HOT = lin("#ffb31a"), lin("#fff08a")
 
+
+
+def crack(*a):
+    n = len(parts)
+    crack3(*a)
+    for p in parts[n:]:
+        p["crack"] = True
+
+
 # ── đầu ──
-head = rock("head", (0, 1.79, -0.02), (0.62, 0.57, 0.55), 46, 4, 0.016)
-jaw = rock("head", (0, 1.44, 0.10), (0.66, 0.235, 0.58), 34, 11, 0.018, base=STONE * 0.94)
+head = rock("head", (0, 1.79, -0.02), (0.62, 0.57, 0.55), 38, 4, 0.016)
+jaw = rock("head", (0, 1.44, 0.10), (0.66, 0.235, 0.58), 27, 11, 0.018, base=STONE * 0.94)
 for s in (1, -1):
-    cheek = rock("head", (s * 0.49, 1.60, 0.24), (0.17, 0.17, 0.24), 16, 21 + s, 0.014, rot=(0, s * 0.5, 0))
-    rock("head", (s * 0.245, 2.085, 0.435), (0.215, 0.07, 0.10), 14, 31 + s, 0.012, rot=(0.15, s * 0.22, s * 0.36), base=STONE * 0.82)
-    ball("head", "stone", (s * 0.245, 1.89, 0.455), (0.195, 0.19, 0.095), DARK * 0.5, DARK * 0.5)
+    cheek = rock("head", (s * 0.49, 1.60, 0.24), (0.17, 0.17, 0.24), 13, 21 + s, 0.014, rot=(0, s * 0.5, 0))
+    rock("head", (s * 0.245, 2.085, 0.435), (0.215, 0.07, 0.10), 12, 31 + s, 0.012, rot=(0.15, s * 0.22, s * 0.36), base=STONE * 0.82)
+    ball("head", "stone", (s * 0.245, 1.89, 0.455), (0.195, 0.19, 0.095), DARK * 0.5, DARK * 0.5, 10, 6)
     ball("head", "lava", (s * 0.245, 1.89, 0.49), (0.155, 0.152, 0.115), EYE, EYE_HOT)
     tube("head", "stone", [(s * 0.40, 1.46, 0.50), (s * 0.42, 1.55, 0.565), (s * 0.425, 1.63, 0.575), (s * 0.415, 1.70, 0.55)], [0.085, 0.078, 0.05, 0.012], 6, TUSK * 0.7, TUSK)
     # sừng: chòm đá ôm gốc, sừng cong ra ngoài rồi vểnh lên
-    rock("head", (s * 0.52, 2.02, -0.04), (0.13, 0.19, 0.19), 14, 41 + s, 0.012, rot=(0, 0, s * 0.5), base=STONE * 0.8)
+    rock("head", (s * 0.52, 2.02, -0.04), (0.13, 0.19, 0.19), 12, 41 + s, 0, rot=(0, 0, s * 0.5), base=STONE * 0.8)
     tube("head", "stone", [(s * 0.50, 2.00, -0.04), (s * 0.70, 2.06, -0.04), (s * 0.84, 2.17, -0.03), (s * 0.90, 2.33, -0.01), (s * 0.88, 2.48, 0.02), (s * 0.80, 2.61, 0.05)], [0.15, 0.15, 0.132, 0.10, 0.06, 0.008], 7, HORN, HORN_TIP)
-rock("head", (0, 1.76, 0.535), (0.085, 0.075, 0.075), 12, 51, 0.01, base=STONE * 1.05)
+rock("head", (0, 1.76, 0.535), (0.085, 0.075, 0.075), 9, 51, 0.01, base=STONE * 1.05)
 
 # vương miện: vành + bảy mũi, có bề dày
 def crown(bone, y, r, spikes=7):
@@ -84,21 +160,21 @@ def crown(bone, y, r, spikes=7):
 crown("head", 2.27, 0.37)
 
 # ── thân ──
-body = rock("chest", (0, 0.82, 0), (0.46, 0.43, 0.41), 34, 8, 0.016)
-rock("hips", (0, 0.50, 0), (0.33, 0.17, 0.29), 20, 13, 0.014, base=STONE * 0.85)
+body = rock("chest", (0, 0.82, 0), (0.46, 0.43, 0.41), 28, 8, 0.016)
+rock("hips", (0, 0.50, 0), (0.33, 0.17, 0.29), 18, 13, 0, base=STONE * 0.85)
 
 # ── tay ──
 for s, L in ((1, "l"), (-1, "r")):
-    rock("upperarm." + L, (s * 0.35, 1.10, 0), (0.20, 0.145, 0.15), 18, 61 + s, 0.012)
-    fore = rock("lowerarm." + L, (s * 0.60, 1.10, 0), (0.19, 0.165, 0.17), 20, 71 + s, 0.013)
-    fist = rock("hand." + L, (s * 0.88, 1.07, 0.0), (0.20, 0.185, 0.205), 24, 81 + s, 0.014)
-    rock("hand." + L, (s * 0.80, 1.00, 0.17), (0.085, 0.075, 0.10), 12, 91 + s, 0.01, rot=(0, s * -0.5, 0))
+    rock("upperarm." + L, (s * 0.35, 1.10, 0), (0.20, 0.145, 0.15), 14, 61 + s, 0.012)
+    fore = rock("lowerarm." + L, (s * 0.60, 1.10, 0), (0.19, 0.165, 0.17), 16, 71 + s, 0.013)
+    fist = rock("hand." + L, (s * 0.88, 1.07, 0.0), (0.20, 0.185, 0.205), 19, 81 + s, 0.014)
+    rock("hand." + L, (s * 0.80, 1.00, 0.17), (0.085, 0.075, 0.10), 10, 91 + s, 0, rot=(0, s * -0.5, 0))
     crack("hand." + L, tree(fist), (0, 1, 0.15), (0, 0, 1), [((s * 0.88, 1.07, 0), [(0.0, 0.19), (0.03, 0.06), (-0.04, -0.02), (0.01, -0.15)], 0.05), ((s * 0.88, 1.07, 0), [(-0.03, -0.01), (-0.13, 0.04)], 0.035)])
     crack("lowerarm." + L, tree(fore), (0, 1, 0.3), (0, 0, 1), [((s * 0.60, 1.10, 0), [(s * 0.13, 0.10), (s * 0.02, 0.03), (s * -0.03, -0.09)], 0.04)])
     # ── chân ──
-    rock("upperleg." + L, (s * 0.175, 0.40, 0), (0.15, 0.16, 0.155), 16, 101 + s, 0.012)
-    rock("lowerleg." + L, (s * 0.175, 0.23, 0.0), (0.145, 0.15, 0.15), 16, 111 + s, 0.012)
-    rock("foot." + L, (s * 0.185, 0.07, 0.06), (0.175, 0.10, 0.235), 20, 121 + s, 0.013, flat_y=0.0, base=STONE * 0.92)
+    rock("upperleg." + L, (s * 0.175, 0.40, 0), (0.15, 0.16, 0.155), 16, 101 + s, 0)
+    rock("lowerleg." + L, (s * 0.175, 0.23, 0.0), (0.145, 0.15, 0.15), 13, 111 + s, 0.012)
+    rock("foot." + L, (s * 0.185, 0.07, 0.06), (0.175, 0.10, 0.235), 15, 121 + s, 0.013, flat_y=0.0, base=STONE * 0.92)
 
 # ── vết nứt ở đầu và thân ──
 ht, bt, jt = tree(head), tree(body), tree(jaw)
@@ -118,143 +194,31 @@ hx, hy = -0.88, 1.05
 tube(H, "stone", [(hx, hy, -0.50), (hx, hy, 0.2), (hx, hy, 1.22)], [0.058, 0.052, 0.058], 8, WOOD, WOOD_HI)
 for z in (-0.46, 0.70):
     tube(H, "stone", [(hx, hy, z), (hx, hy, z + 0.09)], [0.085, 0.085], 8, GOLD * 0.95, GOLD_HI)
-ham = rock(H, (hx, hy, 1.00), (0.43, 0.25, 0.26), 30, 201, 0.018)
+ham = rock(H, (hx, hy, 1.00), (0.43, 0.25, 0.26), 24, 201, 0.018)
 for s in (1, -1):
     tube(H, "stone", [(hx + s * 0.20, hy, 1.0), (hx + s * 0.28, hy, 1.0)], [0.265, 0.265], 10, GOLD * 0.95, GOLD, squash=1.0)
 for d in ((0, 1, 0), (0, -1, 0), (0, 0, 1)):
     crack(H, tree(ham), d, (0, 0, 1) if d[1] else (0, 1, 0), [((hx, hy, 1.0), [(-0.15, 0.10), (-0.04, 0.03), (0.02, -0.08), (0.14, -0.10)], 0.06), ((hx, hy, 1.0), [(-0.04, 0.03), (0.06, 0.14)], 0.045)])
 
-# ── bóng khuất (AO) theo đỉnh: chỉ tính trên phần đá, không kể búa ──
-solid = [p for p in parts if p["mesh"] == "stone" and p["bone"] != H]
-world = tree(*solid)
-rays = []
-for i in range(40):
-    y = (i + 0.5) / 40
-    a = i * 2.399963
-    r = math.sqrt(1 - y * y)
-    rays.append(Vector((math.cos(a) * r, math.sin(a) * r, y)))
+# ── dung nham phát sáng, bỏ mặt thừa, gắn động tác, ghi GLB ──
+for p in parts:
+    if p["mesh"] == "lava":
+        p["glow"] = 1.0
+    if p.get("crack"):
+        flat_crack(p)
+# bóng khuất tính trên phần đá đầy đủ, không kể búa
+solid = [dict(p) for p in parts if p["mesh"] == "stone" and p["bone"] != H]
+slim(parts)
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "phao-dai-golem-dong-tac.json")) as fh:
+    data = json.load(fh)
+names = [n for n, _ in data["joints"]]
+joints = [(n, None, at) for n, at in data["joints"]]
+clips = {k: (c["sec"], [dict(zip(names, q)) for q in c["keys"]]) for k, c in data["clips"].items()}
+HEIGHT = 2.36  # bàn chân tới đỉnh đầu, không kể sừng và vương miện
+geo = save(OUT, "golem", parts, joints, clips, dict(height=HEIGHT), occlude=solid, reach=0.5, floor=0.42, n_rays=40)
 
-
-def ao(p, n):
-    q = n.to_track_quat("Z", "Y")
-    s = p + n * 0.012
-    miss = sum(1 for d in rays if world.ray_cast(s, q @ d, 0.5)[0] is None)
-    return 0.42 + 0.58 * (miss / len(rays))
-
-
-# ── gộp theo lưới, ghi GLB gọn (vị trí float32, màu 8 bit, số xương 8 bit) ──
-bones = sorted({p["bone"] for p in parts})
-geo = {}
-tris = 0
-for name in ("stone", "lava"):
-    P, C, J, I = [], [], [], []
-    for p in (x for x in parts if x["mesh"] == name):
-        for f, col in zip(p["f"], p["c"]):
-            vs = [p["v"][i] for i in f]
-            n = Vector()
-            for i in range(1, len(vs) - 1):
-                n += (vs[i] - vs[0]).cross(vs[i + 1] - vs[0])
-            if n.length < 1e-9:
-                continue
-            n.normalize()
-            base = len(P)
-            for q in vs:
-                k = 1.0
-                if name == "stone":
-                    k = ao(q, n) if p["bone"] != H else 0.95
-                P.append(tuple(q))
-                C.append(tuple(np.clip(col * k, 0, 1)))
-                J.append(bones.index(p["bone"]))
-            for i in range(1, len(vs) - 1):
-                I += [base, base + i, base + i + 1]
-    geo[name] = (np.array(P, "<f4"), np.array(C), np.array(J, "u1"), np.array(I, "<u2" if len(P) < 65536 else "<u4"))
-    tris += len(I) // 3
-
-blob = b""
-views, acc, meshes, nodes = [], [], [], []
-
-
-def put(arr, target, ctype, kind, norm=False, mm=False):
-    global blob
-    blob += b"\0" * (-len(blob) % 4)
-    views.append(dict(buffer=0, byteOffset=len(blob), byteLength=arr.nbytes, target=target))
-    a = dict(bufferView=len(views) - 1, componentType=ctype, count=len(arr), type=kind)
-    if norm:
-        a["normalized"] = True
-    if mm:
-        a["min"], a["max"] = arr.min(0).tolist(), arr.max(0).tolist()
-    acc.append(a)
-    blob += arr.tobytes()
-    return len(acc) - 1
-
-
-for k, (name, (P, C, J, I)) in enumerate(geo.items()):
-    # màu lưu căn bậc hai để 8 bit đủ mịn ở vùng tối; phần vẽ bình phương lại
-    c8 = np.concatenate([np.round(np.sqrt(C) * 255), np.full((len(C), 1), 255)], 1).astype("u1")
-    j8 = np.zeros((len(J), 4), "u1")
-    j8[:, 0] = J
-    at = dict(POSITION=put(P, 34962, 5126, "VEC3", mm=True), COLOR_0=put(c8, 34962, 5121, "VEC4", norm=True), _BONE=put(j8, 34962, 5121, "VEC4"))
-    ix = put(I, 34963, 5123 if I.dtype == np.dtype("<u2") else 5125, "SCALAR")
-    meshes.append(dict(name=name, primitives=[dict(attributes=at, indices=ix, material=k)]))
-    nodes.append(dict(name=name, mesh=k))
-blob += b"\0" * (-len(blob) % 4)
-doc = dict(asset=dict(version="2.0", generator="scripts/phao-dai-golem.py"), scene=0, scenes=[dict(nodes=[0, 1], extras=dict(bones=bones))], nodes=nodes, meshes=meshes,
-           materials=[dict(name="stone"), dict(name="lava")], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])
-js = json.dumps(doc, separators=(",", ":")).encode()
-js += b" " * (-len(js) % 4)
-with open(OUT, "wb") as fh:
-    fh.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(js) + 8 + len(blob)))
-    fh.write(struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(blob), b"BIN\0") + blob)
-print(f"GOLEM {tris} tam giác, {sum(len(g[0]) for g in geo.values())} đỉnh, {(28 + len(js) + len(blob)) / 1024:.0f} KB, xương: {bones}")
-
-# ── ảnh xem trước (tư thế gốc) ──
-if SHOT:
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = bpy.context.scene
-    for name, (P, C, J, I) in geo.items():
-        me = bpy.data.meshes.new(name)
-        me.from_pydata([(p[0], -p[2], p[1]) for p in P], [], I.reshape(-1, 3).tolist())
-        at = me.color_attributes.new("Col", "FLOAT_COLOR", "POINT")
-        for i, c in enumerate(C):
-            at.data[i].color = (*c, 1)
-        m = bpy.data.materials.new(name)
-        m.use_nodes = True
-        nt = m.node_tree
-        vc = nt.nodes.new("ShaderNodeVertexColor")
-        vc.layer_name = "Col"
-        bs = nt.nodes["Principled BSDF"]
-        if name == "lava":
-            em = nt.nodes.new("ShaderNodeEmission")
-            em.inputs[1].default_value = 1.3
-            nt.links.new(vc.outputs[0], em.inputs[0])
-            nt.links.new(em.outputs[0], nt.nodes["Material Output"].inputs[0])
-        else:
-            nt.links.new(vc.outputs[0], bs.inputs["Base Color"])
-            bs.inputs["Roughness"].default_value = 0.8
-        me.materials.append(m)
-        sc.collection.objects.link(bpy.data.objects.new(name, me))
-    w = bpy.data.worlds.new("w")
-    sc.world = w
-    w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs[0].default_value = (0.75, 0.78, 0.85, 1)
-    w.node_tree.nodes["Background"].inputs[1].default_value = 0.8
-    sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
-    sun.data.energy = 3
-    sun.rotation_euler = (0.7, 0.25, 0.5)
-    sc.collection.objects.link(sun)
-    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    cam.data.type = "ORTHO"
-    cam.data.ortho_scale = 3.1
-    sc.collection.objects.link(cam)
-    sc.camera = cam
-    sc.render.engine = "CYCLES"
-    sc.cycles.samples = 24
-    sc.cycles.use_denoising = False
-    sc.view_settings.view_transform = "Standard"
-    sc.render.resolution_x = sc.render.resolution_y = 640
-    for tag, az, el in (("truoc", 0, 0.05), ("cheo", 0.6, 0.35), ("sau", math.pi, 0.2), ("game", 0.35, 0.84)):
-        d = Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
-        cam.location = Vector((0, -0.1, 1.3)) + d * 8
-        cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
-        sc.render.filepath = SHOT.replace(".png", f"-{tag}.png")
-        bpy.ops.render.render(write_still=True)
+if SHOTS:
+    c = (0, 1.2, 0)
+    shoot(os.path.join(SHOTS, "golem-a"), [(geo, {})], [("truoc", 0, 0.05), ("cheo", 0.6, 0.35), ("sau", math.pi, 0.2), ("game", 0.35, 0.84)], 480, 3.4, (0, 1.3, 0))
+    for k, (_, keys) in clips.items():
+        shoot(os.path.join(SHOTS, "golem-" + k), [(geo, q) for q in keys[:: 2 if k in ("walk", "roar") else 1]], [("g", 0.9, 0.35), ("game", 0.4, 0.85)], 260, 5.0, c)

@@ -34,6 +34,7 @@ const SETUP_KEY = "phao-dai:setup";
 const BEST_KEY_V1 = "phao-dai:best";
 const BEST_KEY = "phao-dai:best2";
 const SETTINGS_KEY = "phao-dai:settings";
+const SLOW_KEY = "phao-dai:slow";
 
 function read<T>(key: string): T | null {
   try {
@@ -61,6 +62,16 @@ export function saveSettings(patch: Partial<Settings>) {
   const s = { ...loadSettings(), ...patch };
   write(SETTINGS_KEY, s);
   return s;
+}
+
+/** Máy từng phải hạ xuống mức Thấp: nhớ lại để lần sau vào thẳng mức Thấp, khỏi giật lúc đầu */
+export const rememberSlow = () => write(SLOW_KEY, true);
+
+/** Máy yếu (ít bộ nhớ, ít nhân hoặc từng chạy chậm): chế độ Tự động bắt đầu luôn ở mức Thấp. Máy không cho biết bộ nhớ thì coi như đủ */
+export function weakDevice() {
+  if (typeof navigator === "undefined") return false;
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return (nav.deviceMemory ?? 8) <= 4 || (nav.hardwareConcurrency || 4) < 4 || read<boolean>(SLOW_KEY) === true;
 }
 
 /** Khoá kỷ lục: `<bản đồ>:<độ khó>` */

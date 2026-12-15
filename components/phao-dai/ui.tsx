@@ -105,44 +105,10 @@ export function Counter({ value, icon, title, testId, gainClass = "text-lime-300
   );
 }
 
-/** Tranh nhỏ cho thẻ xây tháp (tự vẽ, không lấy từ game khác) */
+/** Ảnh tháp trên thẻ xây: chụp từ chính mô hình 3D của game (scripts/phao-dai-thap.py) */
 export function TowerArt({ kind, className = "h-16 w-16" }: { kind: TowerKind; className?: string }) {
-  const stone = (
-    <>
-      <path d="M18 62h28l-3-30H21z" fill="#8a93a8" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M22 44h20M21 53h22M30 32v12M34 44v9M27 53v9" stroke="#5d6680" strokeWidth="1.6" />
-      <path d="M16 32h32v-6h-5v3h-5v-3h-4v3h-4v-3h-5v3h-4v-3h-5z" fill="#a4adc2" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M29 62v-7a3 3 0 0 1 6 0v7" fill="#5a3a24" stroke={INK} strokeWidth="2" />
-    </>
-  );
-  if (kind === "cannon")
-    return (
-      <svg viewBox="0 0 64 64" className={className} aria-hidden>
-        {stone}
-        <circle cx="32" cy="20" r="7" fill="#4a4f5e" stroke={INK} strokeWidth="2.5" />
-        <path d="M34 18l14-8 3 5-14 8z" fill="#3b3f4c" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-        <circle cx="50" cy="12" r="2.5" fill="#ffb347" />
-        <circle cx="29" cy="18" r="2" fill="#fff" opacity=".5" />
-      </svg>
-    );
-  if (kind === "tesla")
-    return (
-      <svg viewBox="0 0 64 64" className={className} aria-hidden>
-        {stone}
-        <path d="M32 26V14" stroke={INK} strokeWidth="3" />
-        <circle cx="32" cy="11" r="7.5" fill="#c9a2ff" stroke={INK} strokeWidth="2.5" />
-        <circle cx="29.5" cy="8.5" r="2.4" fill="#fff" opacity=".8" />
-        <path d="M19 6l5 4-3 2 5 4M45 6l-5 4 3 2-5 4" stroke="#ffe066" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  return (
-    <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      {stone}
-      <path d="M32 2l7 11-7 13-7-13z" fill="#9ff0ff" stroke={INK} strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M32 2v24M25 13h14" stroke="#4aa8d8" strokeWidth="1.4" />
-      <path d="M14 18l3 2M50 18l-3 2M17 9l2 2M47 9l-2 2" stroke="#d8f8ff" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ, đã nén sẵn
+  return <img src={`/games/phao-dai/art/thap-${kind}.webp`} alt="" draggable={false} className={`object-contain drop-shadow-[0_3px_3px_rgba(10,8,30,.45)] ${className}`} />;
 }
 
 /** Sao kết quả (0–3), sao đầy rơi xuống lần lượt */

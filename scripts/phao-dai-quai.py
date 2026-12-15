@@ -4,7 +4,7 @@ wolf "Sói Bóng Đêm", golem-da "Golem Đá", bat "Dơi Quỷ". Thiết kế r
 
   blender -b --python-use-system-env --python scripts/phao-dai-quai.py -- public/games/phao-dai/chars [thư-mục-ảnh] [wolf|golem-da|bat]
 
-Mỗi con là các khối cứng gắn vào khớp. Động tác (đi lặp lại, ngã một lần) tính sẵn thành vài tư thế, ghi trong extras.clips;
+Mỗi con là các khối cứng gắn vào khớp. Động tác (đi lặp lại; ngã, đánh một lần) tính sẵn thành vài tư thế, ghi trong extras.clips;
 components/phao-dai/creatures.ts đọc ra và nướng thành khung hình cho InstancedMesh.
 """
 import math
@@ -27,6 +27,63 @@ TAU = math.tau
 def top_down(top, side, belly):
     """Lưng đậm, sườn vừa, bụng nhạt"""
     return lambda q, n, c: mix(side, top, n.y * 1.3) if n.y > 0 else mix(side, belly, -n.y * 1.5)
+
+
+def slim(ps, skip_base=False):
+    """
+    Bỏ tam giác không bao giờ nhìn thấy, không đổi hình: đỉnh trùng ở cực cầu và đầu nhọn túm lông, mặt lọt hẳn trong một khối lồi cùng khớp.
+    skip_base: bỏ cả mặt gốc của túm lông (gốc đã cắm sâu trong thân).
+    """
+    for p in ps:
+        gap = 0.0125 if "smooth" in p else 1e-5
+        to = []
+        for i, v in enumerate(p["v"]):
+            to.append(next((k for k in range(i) if to[k] == k and (p["v"][k] - v).length < gap), i))
+        base = len(p["f"]) - 2 if skip_base and p.get("smooth") == 20 else -1
+        keep = [(list(dict.fromkeys(to[i] for i in f)), c, k == base) for k, (f, c) in enumerate(zip(p["f"], p["c"]))]
+        p["f"], p["c"], p["base"] = [[q[j] for q in keep if len(q[0]) > 2] for j in range(3)]
+
+    def planes(p):
+        out, edges = [], {}
+        for f in p["f"]:
+            for a, b in zip(f, f[1:] + f[:1]):
+                edges[min(a, b), max(a, b)] = edges.get((min(a, b), max(a, b)), 0) + 1
+            vs = [p["v"][i] for i in f]
+            n = sum(((vs[i] - vs[0]).cross(vs[i + 1] - vs[0]) for i in range(1, len(vs) - 1)), Vector())
+            if n.length > 1e-7:
+                out.append((n.normalized(), vs[0]))
+        # chỉ khối kín mới che được (dải vết nứt gần phẳng cũng "lồi")
+        ok = all(k == 2 for k in edges.values()) and all(n.dot(q - o) < 0.004 for n, o in out for q in p["v"])
+        return out if ok else None
+
+    hull = [(p, planes(p)) for p in ps if not p.get("glow")]
+    for p in ps:
+        near = [h for q, h in hull if h and q is not p and q["bone"] == p["bone"]]
+        inside = lambda x: any(all(n.dot(x - o) < -0.006 for n, o in h) for h in near)
+        keep = []
+        for f, c, base in zip(p["f"], p["c"], p.pop("base")):
+            vs = [p["v"][i] for i in f]
+            if not base and not all(inside(x) for x in (*vs, sum(vs, Vector()) / len(vs), *((a + b) / 2 for a, b in zip(vs, vs[1:] + vs[:1])))):
+                keep.append((f, c))
+        p["f"], p["c"] = [q[0] for q in keep], [q[1] for q in keep]
+
+
+def flat_crack(p):
+    """Dải vết nứt của crack(): bỏ hàng đỉnh giữa, còn một nửa số tam giác"""
+    p["f"] = [[a[0], b[1], b[2], a[3]] for a, b in zip(p["f"][::2], p["f"][1::2])]
+    p["c"] = p["c"][::2]
+
+
+def stages(n, marks):
+    """Các tư thế mốc [(số thứ tự khung, tư thế)…] → n khung, chuyển êm giữa hai mốc"""
+    out = []
+    for i in range(n):
+        (a, p), (b, q) = next((u, v) for u, v in zip(marks, marks[1:]) if i <= v[0])
+        k = (i - a) / (b - a)
+        k = k * k * (3 - 2 * k)
+        six = lambda d, j: (*d.get(j, ()), *(0,) * (6 - len(d.get(j, ()))))
+        out.append({j: tuple(x + (y - x) * k for x, y in zip(six(p, j), six(q, j))) for j in {**p, **q}})
+    return out
 
 
 # ───────────── Sói Bóng Đêm ─────────────
@@ -129,7 +186,18 @@ def wolf():
             q[l] = (0.9 * k * (1 - r) + 0.35 * r, 0, 0)
         return q
 
-    return J, {"walk": (0.52, [run(i / 12) for i in range(12)]), "death": (0.75, [die(i / 8) for i in range(9)])}, 1.5
+    # cắn: thu mình lấy đà, chồm tới há mõm, ngoạm xuống rồi lùi về
+    def legs4(fu, fl, bu, bl):
+        return {k + L: (v, 0, 0) for L in (".l", ".r") for k, v in (("fu", fu), ("fl", fl), ("bu", bu), ("bl", bl))}
+
+    stand = {"root": (0, 0, 0, 0, 0.01, 0), "head": (-0.2, 0, 0), "jaw": (0.18, 0, 0), "tail": (0.12, 0, 0), "tail2": (0.1, 0, 0), **legs4(-0.05, 0.1, -0.05, 0.1)}
+    crouch = {"root": (-0.02, 0, 0, 0, -0.115, -0.13), "chest": (0.06, 0, 0), "head": (-0.12, 0, 0), "jaw": (0.3, 0, 0), "tail": (-0.35, 0, 0), "tail2": (-0.2, 0, 0), **legs4(-0.62, 1.25, -0.62, 1.15)}
+    leap = {"root": (-0.34, 0, 0, 0, 0.14, 0.24), "chest": (-0.10, 0, 0), "head": (-0.10, 0, 0), "jaw": (0.9, 0, 0), "tail": (0.45, 0, 0), "tail2": (0.4, 0, 0), **legs4(-0.85, 0.75, 0.75, 0.1)}
+    bite = {"root": (0.10, 0, 0.05, 0, 0.0, 0.34), "chest": (0.12, 0, 0), "head": (0.14, 0, 0.12), "jaw": (-0.08, 0, 0), "tail": (0.6, 0, 0), "tail2": (0.5, 0, 0), **legs4(-0.40, 0.45, 0.35, 0.05)}
+    shake = {**bite, "root": (0.06, 0, -0.05, 0, 0.0, 0.28), "head": (0.02, 0.1, -0.22), "jaw": (0.0, 0, 0)}
+    attack = stages(9, [(0, stand), (2, crouch), (4, leap), (5, bite), (6, shake), (8, stand)])
+
+    return J, {"walk": (0.52, [run(i / 12) for i in range(12)]), "death": (0.75, [die(i / 8) for i in range(9)]), "attack": (0.5, attack)}, 1.5
 
 
 # ───────────── Golem Đá ─────────────
@@ -144,42 +212,42 @@ def stone_golem():
         p = rock(bone, c, rad, n, seed, kw.pop("bevel", 0.02), base=base, edge=ED, **kw)
         return p
 
-    def moss(bone, c, rad, seed, rot=(0, 0, 0)):
-        p = rock(bone, c, rad, 11, seed, 0.02, rot=rot, base=MOSS, edge=MOSS_HI, jitter=0.4, vary=0.2)
+    def moss(bone, c, rad, seed, rot=(0, 0, 0), n=9, bevel=0.02):
+        p = rock(bone, c, rad, n, seed, bevel, rot=rot, base=MOSS, edge=MOSS_HI, jitter=0.4, vary=0.2)
         return paint(p, lambda q, n, col: col * (0.75 + 0.45 * max(0, n.y)))
 
     body = r("chest", (0, 0.86, -0.02), (0.50, 0.42, 0.38), 22, 5)
     r("root", (0, 0.50, 0), (0.30, 0.18, 0.25), 10, 9, DK, bevel=0)
     # đầu thấp, nhô ra trước ngực, hàm bạnh
     head = r("head", (0, 1.22, 0.22), (0.30, 0.26, 0.28), 18, 14)
-    r("head", (0, 1.07, 0.30), (0.27, 0.12, 0.24), 16, 15, ST * 0.9)
-    brow = r("head", (0, 1.335, 0.40), (0.30, 0.065, 0.12), 14, 16, DK, rot=(0.25, 0, 0))
+    r("head", (0, 1.07, 0.30), (0.27, 0.12, 0.24), 14, 15, ST * 0.9)
+    brow = r("head", (0, 1.335, 0.40), (0.29, 0.055, 0.115), 11, 16, DK, rot=(0.25, 0, 0))
     ball("head", "stone", (0, 1.22, 0.42), (0.23, 0.075, 0.07), DK * 0.18, DK * 0.18, 10, 5)
     for s in (1, -1):
-        ball("head", "stone", (s * 0.115, 1.22, 0.465), (0.065, 0.058, 0.045), CY, CY_HOT, 9, 5)["glow"] = 1.0
+        ball("head", "stone", (s * 0.115, 1.22, 0.465), (0.065, 0.058, 0.045), CY, CY_HOT, 8, 4)["glow"] = 1.0
     moss("head", (0.02, 1.46, 0.16), (0.27, 0.075, 0.24), 31, (0.12, 0, 0.05))
     # mầm cây hai lá trên đầu: dễ nhận ra từ xa
-    loft("head", [(0.03, 1.48, 0.15), (0.045, 1.57, 0.14), (0.03, 1.65, 0.15)], [0.022, 0.018, 0.012], 5, MOSS * 0.8)
+    loft("head", [(0.03, 1.48, 0.15), (0.045, 1.57, 0.14), (0.03, 1.65, 0.15)], [0.022, 0.018, 0.012], 4, MOSS * 0.8)
     for s in (1, -1):
         tuft("head", (0.03, 1.64, 0.15), (0.03 + s * 0.23, 1.74, 0.17), 0.075, 0.018, MOSS, MOSS_HI * 1.1, bend=(0, 0.05, 0), normal=(0, 1, 0))
     # cột đá lởm chởm sau lưng
     for x, y, z, h, sd in ((-0.2, 1.16, -0.2, 0.26, 41), (0.12, 1.2, -0.25, 0.32, 42), (0.34, 1.08, -0.16, 0.2, 43)):
-        r("chest", (x, y, z), (0.115, h, 0.11), 9, sd, DK if sd != 42 else ST, rot=(-0.45, 0, -x * 0.9))
+        r("chest", (x, y, z), (0.115, h, 0.11), 9, sd, DK if sd != 42 else ST, rot=(-0.45, 0, -x * 0.9), bevel=0.02 if sd == 42 else 0)
     moss("chest", (-0.36, 1.17, -0.02), (0.22, 0.07, 0.22), 33, (0, 0, 0.45))
 
     def limbs(s, L):
         arm = r("arm." + L, (s * 0.60, 1.02, 0.02), (0.20, 0.185, 0.19), 12, 60 + s)
         r("arm." + L, (s * 0.66, 0.80, 0.04), (0.125, 0.17, 0.125), 9, 63 + s, DK, bevel=0)
-        fist = r("fist." + L, (s * 0.69, 0.50, 0.08), (0.225, 0.25, 0.225), 16, 66 + s)
+        fist = r("fist." + L, (s * 0.69, 0.50, 0.08), (0.22, 0.245, 0.22), 14, 66 + s)
         r("fist." + L, (s * 0.53, 0.50, 0.25), (0.08, 0.10, 0.09), 8, 69 + s, ST * 0.9, bevel=0)
         for k in (-1, 0, 1):
             r("fist." + L, (s * 0.70 + k * 0.125, 0.335, 0.24), (0.07, 0.08, 0.075), 8, 72 + k + s * 4, ST * 1.05, bevel=0)
         r("leg." + L, (s * 0.20, 0.34, 0), (0.15, 0.20, 0.155), 10, 80 + s, DK, bevel=0)
-        r("leg." + L, (s * 0.21, 0.10, 0.05), (0.19, 0.13, 0.235), 14, 83 + s, flat_y=0.0)
+        r("leg." + L, (s * 0.21, 0.10, 0.05), (0.185, 0.13, 0.23), 11, 83 + s, flat_y=0.0)
         if s > 0:
             moss("arm.l", (0.63, 1.19, 0.02), (0.17, 0.05, 0.16), 35, (0, 0, -0.35))
         else:
-            moss("fist.r", (-0.71, 0.72, 0.06), (0.14, 0.04, 0.14), 36)
+            moss("fist.r", (-0.71, 0.72, 0.06), (0.14, 0.04, 0.14), 36, bevel=0)
 
     mirror(limbs)
     n0 = len(parts)
@@ -191,6 +259,10 @@ def stone_golem():
             hot = p["c"][0][1] > 0.4
             p["c"] = [CY_HOT if hot else CY] * len(p["c"])
             p["mesh"] = "stone"
+            if not hot:
+                continue
+        # nền tối và lõi sáng không cần gờ giữa
+        flat_crack(p)
 
     J = [("root", None, (0, 0.5, 0)), ("chest", "root", (0, 0.55, 0)), ("head", "chest", (0, 1.10, 0.08))]
     for s, L in ((1, "l"), (-1, "r")):
@@ -215,7 +287,22 @@ def stone_golem():
             q[n] = (rx * k, 0, rz * k, out[0] * k, hop * (n != "root") - drop * fall, out[1] * k)
         return q
 
-    return J, {"walk": (1.1, [walk(i / 12) for i in range(12)]), "death": (0.8, [die(i / 8) for i in range(9)])}, 1.55
+    # nện hai nắm đấm: vươn người giơ tay quá đầu, khuỵu xuống đập mạnh, nảy nhẹ rồi đứng dậy
+    def hit(root, chest, head, arm, fist, spread, down, ahead=0.0):
+        q = {"root": (root, 0, 0, 0, -down, ahead), "chest": (chest, 0, 0), "head": (head, 0, 0)}
+        for s, L in ((1, ".l"), (-1, ".r")):
+            q["arm" + L] = (arm, 0, s * spread)
+            q["fist" + L] = (fist, 0, 0)
+            q["leg" + L] = (-root, 0, 0, 0, down, -ahead)
+        return q
+
+    stand = hit(0.03, 0.10, -0.62, -0.1, -0.30, 0.10, 0.01)
+    lift = hit(-0.10, -0.22, -0.30, -2.75, -0.35, -0.12, -0.03, -0.04)
+    slam = hit(0.10, 0.74, -1.10, -1.18, -0.10, -0.22, 0.13, 0.08)
+    bounce = hit(0.08, 0.66, -1.05, -1.16, -0.16, -0.20, 0.10, 0.07)
+    attack = stages(9, [(0, stand), (3, lift), (4, {**lift, "chest": (-0.28, 0, 0)}), (5, slam), (6, bounce), (8, stand)])
+
+    return J, {"walk": (1.1, [walk(i / 12) for i in range(12)]), "death": (0.8, [die(i / 8) for i in range(9)]), "attack": (0.8, attack)}, 1.55
 
 
 # ───────────── Dơi Quỷ ─────────────
@@ -304,10 +391,15 @@ for name, make in (("wolf", wolf), ("golem-da", stone_golem), ("bat", bat)):
         continue
     parts.clear()
     joints, clips, height = make()
-    geo = save(os.path.join(OUT, name + ".glb"), name, parts, joints, clips, dict(height=height), reach=0.35, floor=0.5)
+    full = [dict(p) for p in parts]  # bóng khuất vẫn tính trên hình đầy đủ
+    if name != "bat":
+        slim(parts, skip_base=name == "wolf")
+    geo = save(os.path.join(OUT, name + ".glb"), name, parts, joints, clips, dict(height=height), occlude=full, reach=0.35, floor=0.5)
     if SHOTS:
         walk, death = clips["walk"][1], clips["death"][1]
+        hit = clips.get("attack", (0, []))[1]
         c = (0, height * 0.5, 0)
         shoot(os.path.join(SHOTS, name + "-a"), [(geo, walk[0])], [("truoc", 0, 0.1), ("cheo", 0.7, 0.35), ("ben", 1.57, 0.1), ("sau", 2.6, 0.7), ("game", 0.4, 0.85)], 420, height * 1.9, c)
         shoot(os.path.join(SHOTS, name + "-w"), [(geo, walk[i]) for i in (2, 4, 6, 8, 10)], [("g", 0.9, 0.4)], 300, height * 1.9, c)
         shoot(os.path.join(SHOTS, name + "-d"), [(geo, death[i]) for i in (1, 3, 5, 6, 8)], [("g", 0.6, 0.6)], 300, height * 1.9, c)
+        shoot(os.path.join(SHOTS, name + "-t"), [(geo, q) for q in hit], [("g", 0.9, 0.4), ("game", 0.4, 0.85)], 300, height * 1.9, c)

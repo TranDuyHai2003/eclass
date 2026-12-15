@@ -1,132 +1,66 @@
 "use client";
 /**
- * Tháp: ba loại × ba cấp, mô hình riêng dựng bằng Blender (scripts/phao-dai-thap.py, PLAN-do-hoa-moi mục 8). Trên đỉnh có người canh
- * (nhân vật KayKit, chars.tsx); tháp Pháo có nòng xoay về mục tiêu, giật lùi khi bắn.
+ * Tháp: sáu loại × ba cấp, mô hình riêng dựng bằng Blender (scripts/phao-dai-thap.py, PLAN-do-hoa-moi mục 8, 9). Người canh, lính vẽ ở
+ * Actors.tsx; ở đây là thân tháp, nòng pháo / nỏ quay về mục tiêu, quả cầu phép, vạch cấp và vòng sáng cấp 3.
  */
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import type { TowerKind } from "@/lib/phao-dai/config";
-import { CREW, TowerCrew } from "./chars";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
+import { CREW } from "./chars";
 import type { Controller } from "./controller";
 import { glowMaterial } from "./creatures";
-import { PALETTE } from "./models";
 import { outlineMaterial, smoothNormals } from "./outline";
 import { useProp } from "./props";
+import { markShadows } from "./shadows";
+import { BASE, headFile, TOWER_TOP, towerFile } from "./tower-spec";
 
-/** Độ cao mặt sàn đỉnh tháp theo cấp — phải khớp TOP trong scripts/phao-dai-thap.py (có test) */
-export const TOWER_TOP: Record<TowerKind, number[]> = { cannon: [0.95, 1.15, 1.35], tesla: [1.3, 1.55, 1.8], frost: [1.2, 1.45, 1.7] };
-export const towerFile = (kind: TowerKind, level: number) => `thap/${kind}-${level + 1}`;
-const headFile = (level: number) => `thap/phao-dau-${level + 1}`;
-const KINDS: TowerKind[] = ["cannon", "tesla", "frost"];
-export const towerFiles = () => [...KINDS.flatMap((k) => [0, 1, 2].map((l) => towerFile(k, l))), ...[0, 1, 2].map(headFile)];
+export const towerFiles = () => TOWER_KINDS.flatMap((k) => [0, 1, 2].flatMap((l) => [towerFile(k, l), headFile(k, l)])).filter((f): f is string => !!f);
 
-/** Đế bệ cao 0,2 */
-const BASE = 0.2;
 const OUTLINE = 0.03;
-/** Quả cầu phép bay trên đầu người canh (so với sàn) */
-const ORB_ABOVE = (kind: TowerKind) => CREW[kind].height + 0.42;
-const GEM: Record<TowerKind, string> = { cannon: "#ffb03a", tesla: "#c77dff", frost: "#6fe6ff" };
+const GEM: Record<TowerKind, string> = { cannon: "#ffb03a", tesla: "#c77dff", frost: "#6fe6ff", archer: "#ffd257", alchemy: "#8dff4a", barracks: "#59b4ff" };
 const RECOIL = 0.35;
-
-/** Độ cao gốc đạn / tia sét: miệng nòng pháo, hoặc quả cầu trên đầu người canh */
-export const towerMuzzle = (kind: TowerKind, level: number) => BASE + TOWER_TOP[kind][level] + (kind === "cannon" ? 0.2 : ORB_ABOVE(kind) - 0.35);
 
 function Part({ name, high }: { name: string; high: boolean }) {
   const geo = useProp(name);
+  useLayoutEffect(() => markShadows(), [geo]);
   return (
-    <mesh geometry={geo} material={glowMaterial()} castShadow={high} receiveShadow={high}>
-      <mesh geometry={smoothNormals(geo)} material={outlineMaterial(OUTLINE)} />
+    <mesh geometry={geo} material={glowMaterial(high)} castShadow={high} receiveShadow={high} raycast={() => null}>
+      <mesh geometry={smoothNormals(geo)} material={outlineMaterial(OUTLINE)} raycast={() => null} />
     </mesh>
   );
 }
 
-export function Tower({ ctrl, id, pad, kind, level, high, onSelect }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean; onSelect: (pad: number) => void }) {
+/** Thân tháp trên bệ; bấm chọn do Pad lo */
+export function Tower({ ctrl, id, pad, kind, level, high }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean }) {
   const p = ctrl.game.map.pads[pad];
   const root = useRef<THREE.Group>(null);
-  const orb = useRef<THREE.Group>(null);
-  const rune = useRef<THREE.Mesh>(null);
   const pop = useRef({ level: -1, at: 0 });
-  const top = TOWER_TOP[kind][level];
-
-  useFrame((_, d) => {
+  const head = headFile(kind, level);
+  // trại lính quay cửa ra đường; tháp khác đứng yên, chỉ nòng và người quay
+  const yaw = kind === "barracks" ? (ctrl.game.towers.find((t) => t.id === id)?.aim ?? 0) : 0;
+  useFrame(() => {
     if (pop.current.level !== level) pop.current = { level, at: ctrl.clock };
     const k = ctrl.clock - pop.current.at;
-    if (root.current) root.current.scale.setScalar(k < 0.4 ? 1 + Math.sin((k / 0.4) * Math.PI) * 0.2 : 1);
-    if (orb.current) {
-      orb.current.rotation.y += d * 1.6;
-      orb.current.position.y = top + ORB_ABOVE(kind) + Math.sin(ctrl.clock * 3 + id) * 0.07;
-    }
-    if (rune.current) rune.current.rotation.z += d * 0.5;
+    root.current?.scale.setScalar(k < 0.4 ? 1 + Math.sin((k / 0.4) * Math.PI) * 0.2 : 1);
   });
-
   return (
-    <group
-      ref={root}
-      position={[p.x, BASE, p.z]}
-      onClick={(e) => {
-        e.stopPropagation();
-        onSelect(pad);
-      }}
-    >
+    <group ref={root} position={[p.x, BASE, p.z]} rotation={[0, yaw, 0]}>
       <Part name={towerFile(kind, level)} high={high} />
-      {kind === "cannon" ? <Gun ctrl={ctrl} id={id} level={level} y={top} high={high} /> : <TowerCrew ctrl={ctrl} id={id} kind={kind} y={top} />}
-      {/* vạch cấp vàng trên đế */}
-      {Array.from({ length: level + 1 }, (_, i) => (
-        <mesh key={i} position={[(i - level / 2) * 0.22, 0.05, 1.0]}>
-          <boxGeometry args={[0.15, 0.09, 0.09]} />
-          <meshStandardMaterial color={PALETTE.gold} metalness={0.15} roughness={0.4} emissive="#6a4a00" emissiveIntensity={0.4} />
-        </mesh>
-      ))}
-      {level > 1 && (
-        <mesh ref={rune} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.0, 1.14, 8, 1]} />
-          <meshBasicMaterial color={GEM[kind]} transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-        </mesh>
-      )}
-      {kind === "tesla" && (
-        <group ref={orb}>
-          <mesh>
-            <icosahedronGeometry args={[0.22 + level * 0.04, 0]} />
-            <meshStandardMaterial color="#f7e36a" emissive="#c77dff" emissiveIntensity={1.6} flatShading toneMapped={false} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[0.36, 0.025, 6, 16]} />
-            <meshStandardMaterial color="#c9a2ff" emissive="#8b5cf6" emissiveIntensity={1.2} toneMapped={false} />
-          </mesh>
-        </group>
-      )}
-      {kind === "frost" && (
-        <group ref={orb}>
-          <mesh scale={[1, 1.6, 1]}>
-            <octahedronGeometry args={[0.22 + level * 0.05, 0]} />
-            <meshStandardMaterial color="#e6fbff" emissive="#5fd0ff" emissiveIntensity={1.3} flatShading transparent opacity={0.92} toneMapped={false} />
-          </mesh>
-          {Array.from({ length: 2 + level }, (_, i) => {
-            const a = (i / (2 + level)) * Math.PI * 2;
-            return (
-              <mesh key={i} position={[Math.cos(a) * 0.45, -0.1, Math.sin(a) * 0.45]} scale={[0.6, 1.4, 0.6]}>
-                <octahedronGeometry args={[0.08, 0]} />
-                <meshStandardMaterial color="#e6fbff" emissive="#5fd0ff" emissiveIntensity={1} flatShading toneMapped={false} />
-              </mesh>
-            );
-          })}
-        </group>
-      )}
-      {high && kind !== "cannon" && <pointLight position={[0, top + ORB_ABOVE(kind), 0]} color={GEM[kind]} intensity={1.5} distance={2.5} />}
+      {head && <Head ctrl={ctrl} id={id} kind={kind} name={head} y={TOWER_TOP[kind][level]} high={high} />}
     </group>
   );
 }
 
-/** Nòng pháo + pháo thủ đứng sau, cùng xoay về mục tiêu */
-function Gun({ ctrl, id, level, y, high }: { ctrl: Controller; id: number; level: number; y: number; high: boolean }) {
+/** Nòng pháo / nỏ: quay về mục tiêu, giật lùi khi bắn */
+function Head({ ctrl, id, kind, name, y, high }: { ctrl: Controller; id: number; kind: TowerKind; name: string; y: number; high: boolean }) {
   const turn = useRef<THREE.Group>(null);
   const barrel = useRef<THREE.Group>(null);
-  useFrame((_, d) => {
-    const t = ctrl.game.towers.find((x) => x.id === id);
-    if (!t || !turn.current || !barrel.current) return;
-    const diff = t.aim - turn.current.rotation.y;
-    turn.current.rotation.y += Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, d * 10);
+  const kick = kind === "cannon" ? 0.22 : 0.1;
+  useFrame(() => {
+    if (!turn.current || !barrel.current) return;
+    turn.current.rotation.y = ctrl.towerYaw.get(id) ?? 0;
     let k = 1;
     for (let i = ctrl.fx.length - 1; i >= 0; i--) {
       const f = ctrl.fx[i];
@@ -138,15 +72,101 @@ function Gun({ ctrl, id, level, y, high }: { ctrl: Controller; id: number; level
     }
     // giật nhanh về sau rồi trôi về chỗ cũ
     const back = k < 1 ? Math.sin(Math.sqrt(k) * Math.PI) : 0;
-    barrel.current.position.z = 0.24 - back * 0.22;
+    barrel.current.position.z = 0.24 - back * kick;
     barrel.current.rotation.x = -back * 0.12;
   });
   return (
     <group ref={turn} position={[0, y, 0]}>
       <group ref={barrel} position={[0, 0.03, 0.24]}>
-        <Part name={headFile(level)} high={high} />
+        <Part name={name} high={high} />
       </group>
-      <TowerCrew ctrl={ctrl} id={id} kind="cannon" y={0.03} z={-0.46} scale={0.82} follow={false} />
+    </group>
+  );
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _e = new THREE.Euler();
+const _c = new THREE.Color();
+
+/** Tô một màu (kênh thứ tư = 1 − độ phát sáng) rồi gộp */
+function lump(parts: [THREE.BufferGeometry, string, number][]) {
+  const g = mergeGeometries(
+    parts.map(([p, color, glow]) => {
+      const o = p.index ? p.toNonIndexed() : p;
+      o.deleteAttribute("uv");
+      o.computeVertexNormals();
+      const c = new THREE.Color(color);
+      const n = o.attributes.position.count;
+      o.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => [c.r, c.g, c.b, 1 - glow][i % 4]), 4));
+      return o;
+    }),
+  );
+  g.computeBoundingSphere();
+  return g;
+}
+const orbGeometry = {
+  tesla: () =>
+    lump([
+      [new THREE.IcosahedronGeometry(0.26, 0), "#f3c8ff", 0.9],
+      [new THREE.TorusGeometry(0.4, 0.028, 5, 16).rotateX(Math.PI / 2), "#b184ff", 0.8],
+      [new THREE.TorusGeometry(0.4, 0.022, 5, 16).rotateX(0.5), "#ffe27a", 0.8],
+    ]),
+  frost: () =>
+    lump([
+      [new THREE.OctahedronGeometry(0.26, 0).scale(1, 1.6, 1), "#bdf3ff", 0.75],
+      ...[0, 1, 2, 3].map((i) => [new THREE.OctahedronGeometry(0.085, 0).scale(0.7, 1.5, 0.7).translate(Math.cos((i * Math.PI) / 2) * 0.46, -0.1, Math.sin((i * Math.PI) / 2) * 0.46), "#8fe6ff", 0.7] as [THREE.BufferGeometry, string, number]),
+    ]),
+};
+
+const MAX = 16;
+/** Đồ bay quanh tháp của cả trận, gộp theo loại: quả cầu sét, pha lê băng, vạch cấp vàng, vòng phép cấp 3 */
+export function TowerExtras({ ctrl, high }: { ctrl: Controller; high: boolean }) {
+  const orbs = useMemo(() => ({ tesla: orbGeometry.tesla(), frost: orbGeometry.frost() }), []);
+  const refs = useRef<Partial<Record<"tesla" | "frost" | "tick" | "rune", THREE.InstancedMesh | null>>>({});
+  const white = useMemo(() => new THREE.Color("#ffffff"), []);
+  useLayoutEffect(() => {
+    for (const k of ["tesla", "frost"] as const) for (let i = 0; i < MAX; i++) refs.current[k]?.setColorAt(i, white);
+  }, [white]);
+  useFrame(() => {
+    const n = { tesla: 0, frost: 0, tick: 0, rune: 0 };
+    const now = ctrl.clock;
+    for (const t of ctrl.game.towers) {
+      const p = ctrl.game.map.pads[t.pad];
+      if (t.kind === "tesla" || t.kind === "frost") {
+        const y = BASE + TOWER_TOP[t.kind][t.level] + CREW[t.kind]!.height + 0.42 + Math.sin(now * 3 + t.id) * 0.07;
+        refs.current[t.kind]?.setMatrixAt(n[t.kind]++, _m.compose(_p.set(p.x, y, p.z), _q.setFromEuler(_e.set(0, now * 1.6 + t.id, 0)), _s.setScalar(0.85 + t.level * 0.18)));
+      }
+      for (let i = 0; i <= t.level; i++) refs.current.tick?.setMatrixAt(n.tick++, _m.compose(_p.set(p.x + (i - t.level / 2) * 0.22, BASE + 0.05, p.z + 1.22), _q.identity(), _s.setScalar(1)));
+      if (t.level > 1 && refs.current.rune) {
+        refs.current.rune.setColorAt(n.rune, _c.set(GEM[t.kind]));
+        refs.current.rune.setMatrixAt(n.rune++, _m.compose(_p.set(p.x, BASE + 0.03, p.z), _q.setFromEuler(_e.set(-Math.PI / 2, 0, now * 0.5)), _s.setScalar(1)));
+      }
+    }
+    for (const k of ["tesla", "frost", "tick", "rune"] as const) {
+      const m = refs.current[k];
+      if (!m) continue;
+      m.count = n[k];
+      m.visible = n[k] > 0;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  });
+  return (
+    <group>
+      {(["tesla", "frost"] as const).map((k) => (
+        <instancedMesh key={k} ref={(m) => void (refs.current[k] = m)} args={[orbs[k], glowMaterial(high), MAX]} count={0} frustumCulled={false} raycast={() => null} />
+      ))}
+      <instancedMesh ref={(m) => void (refs.current.tick = m)} args={[undefined, undefined, MAX * 3]} count={0} frustumCulled={false} raycast={() => null}>
+        <boxGeometry args={[0.15, 0.09, 0.09]} />
+        <meshLambertMaterial color="#f2c14e" emissive="#6a4a00" emissiveIntensity={0.6} />
+      </instancedMesh>
+      <instancedMesh ref={(m) => void (refs.current.rune = m)} args={[undefined, undefined, MAX]} count={0} frustumCulled={false} raycast={() => null}>
+        <ringGeometry args={[1.2, 1.32, 8, 1]} />
+        <meshBasicMaterial transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+      </instancedMesh>
     </group>
   );
 }

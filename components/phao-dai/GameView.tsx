@@ -1,7 +1,7 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { DIFFICULTIES, ECONOMY, ENEMIES, SKILLS, TOWERS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
+import { DIFFICULTIES, ECONOMY, ENEMIES, SKILLS, SOLDIERS, TOWERS, TOWER_KINDS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
 import type { Topic } from "@/lib/phao-dai/questions";
 import { applyAnswer, build, castFreeze, castMeteor, sell, sellValue, startWave, upgrade, upgradeCost, raiseShield, type ActionResult, type GameEvent } from "@/lib/phao-dai/sim";
 import { sound } from "./audio";
@@ -10,13 +10,29 @@ import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, Sou
 import { FloatText, Sky } from "./Overlay";
 import { QuestionModal } from "./QuestionModal";
 import { Scene, type TowerView } from "./Scene";
-import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup, type Tier } from "./storage";
+import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup, type Tier, rememberSlow, weakDevice } from "./storage";
 import { Tutorial } from "./Tutorial";
 import { Counter, PdStyles, Stars, TowerArt } from "./ui";
 
-const KINDS: TowerKind[] = ["cannon", "tesla", "frost"];
 /** Nền thẻ tháp (bảng xây / nâng cấp) */
-const CARD_BG: Record<TowerKind, string> = { cannon: "from-[#9aa4bd] to-[#525d7a]", tesla: "from-[#b48af5] to-[#5b3bb5]", frost: "from-[#7fdcf7] to-[#2f86c0]" };
+const CARD_BG: Record<TowerKind, string> = {
+  cannon: "from-[#9aa4bd] to-[#525d7a]",
+  tesla: "from-[#b48af5] to-[#5b3bb5]",
+  frost: "from-[#7fdcf7] to-[#2f86c0]",
+  archer: "from-[#f2c879] to-[#a8692c]",
+  alchemy: "from-[#a6e06a] to-[#3f8a3a]",
+  barracks: "from-[#7fb0f5] to-[#3a56b0]",
+};
+/** Dòng chữ nhỏ trên thẻ xây: đánh được gì */
+const REACH: Record<TowerKind, string> = {
+  cannon: "Chỉ đánh mặt đất",
+  tesla: "Bắn cả quái bay",
+  frost: "Bắn cả quái bay",
+  archer: "Bắn cả quái bay",
+  alchemy: "Chỉ đánh mặt đất",
+  barracks: "Chặn quái mặt đất",
+};
+const FIRE_SFX = { cannon: "cannon", tesla: "zap", frost: "frost", archer: "arrow", alchemy: "toss", barracks: "clash" } as const;
 const INSET_TOP = 60;
 const INSET_BOTTOM = 76;
 const QUALITY_NAME: Record<Quality, string> = { auto: "Tự động", high: "Cao", mid: "Vừa", low: "Thấp" };
@@ -42,7 +58,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const [bossIntro, setBossIntro] = useState(false);
   const [settings, setSettings] = useState<Settings>(loadSettings);
   /** Chế độ Tự động: 0 = Vừa nét căng, 1 = Vừa bớt điểm ảnh, 2 = Thấp */
-  const [autoStep, setAutoStep] = useState(0);
+  const [autoStep, setAutoStep] = useState(() => (weakDevice() ? 2 : 0));
   const [targeting, setTargeting] = useState(false);
   const [tutorial, setTutorial] = useState(() => !settings.tutorialDone);
   const [hud, setHud] = useState<Hud>(() => ctrl.hud());
@@ -110,10 +126,16 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       for (const e of ev) {
         switch (e.type) {
           case "fire":
-            sound.play(e.kind === "cannon" ? "cannon" : e.kind === "tesla" ? "zap" : "frost");
+            sound.play(FIRE_SFX[e.kind]);
             break;
           case "boom":
             sound.play("boom");
+            break;
+          case "splat":
+            sound.play("splat");
+            break;
+          case "slash":
+            sound.play(e.by === "enemy" && e.boss ? "boom" : "clash");
             break;
           case "kill":
             sound.play("coin");
@@ -221,7 +243,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     const s = saveSettings(patch);
     setSettings(s);
     sound.setMuted(s.muted);
-    if (patch.quality) setAutoStep(0);
+    if (patch.quality) setAutoStep(weakDevice() ? 2 : 0);
   }, []);
 
   // âm thanh: mở khoá ở lần chạm đầu tiên (trình duyệt chặn phát tự động), đóng khi rời trận
@@ -249,7 +271,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       if (low >= 2) {
         low = 0;
         setAutoStep(autoStep + 1);
-        if (autoStep === 1) say("Máy hơi chậm: đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
+        if (autoStep === 1) {
+          rememberSlow();
+          say("Máy hơi chậm: đã chuyển đồ hoạ sang Thấp (đổi trong menu Tạm dừng).");
+        }
       }
     }, 2500);
     return () => clearInterval(id);
@@ -287,8 +312,8 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       else if (e.key === "Escape") {
         setSelected(null);
         setTargeting(false);
-      } else if (selected != null && "123".includes(e.key) && !ctrl.game.towers.some((t) => t.pad === selected)) {
-        buildAt(selected, KINDS[Number(e.key) - 1]);
+      } else if (selected != null && "123456".includes(e.key) && !ctrl.game.towers.some((t) => t.pad === selected)) {
+        buildAt(selected, TOWER_KINDS[Number(e.key) - 1]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -313,10 +338,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       mapId: () => ctrl.game.map.id,
       pads: () => ctrl.game.map.pads.length,
       enemies: () => ctrl.game.enemies.map((e) => ({ id: e.id, kind: e.kind, hp: e.hp, x: e.x, z: e.z, frozen: e.frozenUntil > ctrl.game.t })),
+      soldiers: () => ctrl.game.soldiers.map((s) => ({ x: s.x, z: s.z, hp: s.hp, down: s.respawnAt > 0 })),
       meteors: () => ctrl.game.meteors.length,
       /** Điểm ảnh trên màn hình của toạ độ (x, z) mặt đất — để test bấm chọn chỗ thả thiên thạch */
       groundScreen: (x: number, z: number) => ctrl.project(x, 0.6, z),
       fps: () => ctrl.fps,
+      render: () => ctrl.renderInfo?.() ?? null,
       cine: () => ctrl.cine?.kind ?? null,
       /** Nhảy tới đợt `wave` (từ 0; bỏ trống = đợt trùm) */
       toBoss: (wave = WAVES.length - 1) => void (ctrl.game.wave = wave),
@@ -344,6 +371,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   // đang chạy / đã hết trận → đợt hiện tại; lúc xây → đợt sắp tới
   const waveShown = hud.phase === "build" ? Math.min(hud.wave + 1, WAVES.length) : hud.wave;
 
+  const bossName = ENEMIES[map.roster.boss].name;
   return (
     <div className="relative h-dvh w-full touch-none select-none overflow-hidden bg-[#9fd8f5]" data-testid="phao-dai-game" data-map={map.id}>
       <Sky theme={map.theme} seed={map.id.length * 131} />
@@ -377,7 +405,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       {hud.boss != null && !bossIntro && !result && (
         <div className="pointer-events-none absolute inset-x-0 top-[4.2rem] flex justify-center px-16 sm:top-[4.6rem]" data-testid="phao-dai-boss">
           <div className="pd-in w-full max-w-sm">
-            <div className="pd-ink-sm text-center text-xs font-black uppercase tracking-wide text-orange-200">{ENEMIES.boss.name}</div>
+            <div className="pd-ink-sm text-center text-xs font-black uppercase tracking-wide text-orange-200">{bossName}</div>
             <div className="mt-0.5 h-4 overflow-hidden rounded-full border-[2.5px] border-[#1a1530] bg-[#1a1530]/80 shadow-[0_3px_0_rgba(26,21,48,.55)]" role="progressbar" aria-label="Máu trùm" aria-valuenow={hud.boss} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-gradient-to-b from-[#ffb36b] via-[#ff5a2a] to-[#b81f1f] transition-[width] duration-200" style={{ width: `${hud.boss}%` }} />
             </div>
@@ -391,7 +419,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           <div className="absolute inset-x-0 bottom-[13%] bg-gradient-to-t from-[#0d0a1c]/75 to-transparent pb-[3%] pt-12 text-center">
             <div className="pd-slam">
               <div className="pd-ink-sm text-sm font-black uppercase tracking-[0.3em] text-orange-200 sm:text-base">Trùm xuất hiện</div>
-              <div className="pd-ink text-4xl font-black text-[#ff7a3c] sm:text-6xl">{ENEMIES.boss.name}</div>
+              <div className="pd-ink text-4xl font-black text-[#ff7a3c] sm:text-6xl">{bossName}</div>
             </div>
           </div>
         </div>
@@ -490,22 +518,21 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               <>
                 <div className="pd-ribbon pd-ink-sm absolute -top-3.5 left-4 px-3 py-0.5 text-sm font-black">Xây tháp</div>
                 <div className="mt-1 grid grid-cols-3 gap-2 sm:gap-3">
-                  {KINDS.map((k) => {
+                  {TOWER_KINDS.map((k, n) => {
                     const def = TOWERS[k];
                     const cost = def.levels[0].gold;
                     const can = hud.gold >= cost;
                     return (
-                      <button key={k} type="button" data-build={k} data-dim={!can} onClick={() => buildAt(selected, k)} className={`pd-card flex flex-col bg-gradient-to-b text-left ${CARD_BG[k]}`}>
-                        <div className="grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.4),transparent_62%)] pt-1">
-                          <TowerArt kind={k} className="h-12 w-12 sm:h-16 sm:w-16" />
+                      <button key={k} type="button" data-build={k} data-dim={!can} title={`${def.desc} (phím ${n + 1})`} onClick={() => buildAt(selected, k)} className={`pd-card relative flex flex-col bg-gradient-to-b text-left sm:flex-row sm:items-center ${CARD_BG[k]}`}>
+                        <div className="grid place-items-center self-stretch bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.45),transparent_65%)] pt-1 sm:w-[5.2rem] sm:shrink-0 sm:pt-0">
+                          <TowerArt kind={k} className="h-[3.6rem] w-[3.6rem] sm:h-[5rem] sm:w-[5rem]" />
                         </div>
-                        <div className="flex-1 px-2 pb-1.5">
-                          <div className="pd-ink-sm text-sm font-black leading-tight text-white">{def.name}</div>
-                          <div className="mt-1 hidden text-[11px] font-semibold leading-snug text-white/90 sm:block">{def.desc}</div>
-                          <div className="mt-1 text-[10px] font-black uppercase leading-tight text-white/85">{def.air ? "Bắn cả quái bay" : "Không bắn quái bay"}</div>
-                        </div>
-                        <div className="pd-ink-sm flex items-center justify-center gap-1 border-t-[2.5px] border-[#1a1530] bg-[#1a1530]/40 py-1 text-sm font-black text-amber-200">
-                          <CoinIcon className="h-4 w-4" /> {cost}
+                        <div className="w-full flex-1 px-1.5 pb-1 text-center sm:py-1.5 sm:pl-0 sm:text-left">
+                          <div className="pd-ink-sm text-[13px] font-black leading-tight text-white sm:text-base">{def.name}</div>
+                          <div className="pd-ink-sm mt-0.5 text-[10px] font-bold leading-tight text-white/95 sm:text-[11px]">{REACH[k]}</div>
+                          <div className="pd-ink-sm mt-0.5 flex items-center justify-center gap-1 text-sm font-black text-amber-200 sm:justify-start">
+                            <CoinIcon className="h-4 w-4" /> {cost}
+                          </div>
                         </div>
                       </button>
                     );
@@ -531,9 +558,21 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
                       ))}
                     </div>
                     <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-bold">
-                      <Chip>Sát thương {TOWERS[sel.kind].levels[sel.level].damage}</Chip>
-                      <Chip>{TOWERS[sel.kind].levels[sel.level].rate} phát/giây</Chip>
-                      <Chip>tầm {TOWERS[sel.kind].levels[sel.level].range}</Chip>
+                      {sel.kind === "barracks" ? (
+                        <>
+                          <Chip>3 {SOLDIERS.names[sel.level]}</Chip>
+                          <Chip>máu {TOWERS.barracks.levels[sel.level].soldierHp}</Chip>
+                          <Chip>đánh {TOWERS.barracks.levels[sel.level].damage}</Chip>
+                          <Chip>gọi lại sau {TOWERS.barracks.levels[sel.level].respawn} giây</Chip>
+                        </>
+                      ) : (
+                        <>
+                          <Chip>Sát thương {TOWERS[sel.kind].levels[sel.level].damage}</Chip>
+                          <Chip>{TOWERS[sel.kind].levels[sel.level].rate} phát/giây</Chip>
+                          <Chip>tầm {TOWERS[sel.kind].levels[sel.level].range}</Chip>
+                        </>
+                      )}
+                      {sel.kind === "alchemy" && <Chip>độc {TOWERS.alchemy.levels[sel.level].poison}/giây, xuyên giáp</Chip>}
                       {sel.kind === "tesla" && <Chip>giật {TOWERS.tesla.levels[sel.level].chain} quái</Chip>}
                       {sel.kind === "frost" && <Chip>chậm {Math.round((TOWERS.frost.levels[sel.level].slow ?? 0) * 100)}%</Chip>}
                     </div>

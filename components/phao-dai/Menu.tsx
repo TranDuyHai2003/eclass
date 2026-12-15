@@ -2,16 +2,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { DIFFICULTIES, type Difficulty } from "@/lib/phao-dai/config";
+import { DIFFICULTIES, TOWER_KINDS, TOWERS, type Difficulty } from "@/lib/phao-dai/config";
 import { mapById, MAPS } from "@/lib/phao-dai/map";
 import type { Grade, Topic } from "@/lib/phao-dai/questions";
 import { SoundIcon } from "./icons";
-import { preloadKit } from "./kit";
-import { preloadChars } from "./chars";
+import { mapChars, preloadChars, teamChars } from "./chars";
 import { preloadFiles, propFiles } from "./props";
 import { towerFiles } from "./Towers";
 import { Sky } from "./Overlay";
-import { bestKey, loadBest, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier } from "./storage";
+import { bestKey, loadBest, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier, weakDevice } from "./storage";
 import { Tutorial } from "./Tutorial";
 import { PdStyles } from "./ui";
 
@@ -98,15 +97,17 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
   const [tutorial, setTutorial] = useState(false);
   const [picking, setPicking] = useState(false);
   const [options, setOptions] = useState(false);
-  const [slow, setSlow] = useState(false);
+  const [slow, setSlow] = useState(weakDevice);
   const best = useMemo(() => loadBest(), []);
   // tải trước mô hình 3D trong lúc chọn (vào trận không phải chờ)
   useEffect(() => {
-    preloadKit();
-    preloadChars();
+    preloadChars(teamChars());
     preloadFiles(towerFiles());
   }, []);
-  useEffect(() => preloadFiles(propFiles(mapId)), [mapId]);
+  useEffect(() => {
+    preloadFiles(propFiles(mapId));
+    preloadChars(mapChars(mapById(mapId)));
+  }, [mapId]);
   const gen = topics.filter((t) => !t.bank);
   const bank = topics.filter((t) => t.bank);
   const byGrade = (list: Topic[], g: Grade) => list.filter((t) => t.grade === g);
@@ -321,20 +322,13 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
                   <b>Cách</b>: bắt đầu đợt. <b>Q</b>: trả lời lấy Pha Lê. <b>P</b>: tạm dừng.
                 </li>
                 <li>
-                  <b>1 / 2 / 3</b>: xây Pháo Đá / Tháp Sét / Tháp Băng trên bệ đang chọn.
+                  <b>1</b> tới <b>6</b>: xây {TOWER_KINDS.map((k) => TOWERS[k].name).join(", ")} trên bệ đang chọn.
                 </li>
                 <li>
                   <b>W</b>: Mưa Thiên Thạch. <b>E</b>: Đóng Băng. <b>Esc</b>: huỷ.
                 </li>
               </ul>
             </div>
-            <p className="text-xs text-slate-300">
-              Nhân vật, lâu đài, tháp:{" "}
-              <a href="https://kaylousberg.com" target="_blank" rel="noreferrer" className="underline hover:text-white">
-                KayKit, Kay Lousberg
-              </a>{" "}
-              (CC0)
-            </p>
             <button type="button" onClick={() => setOptions(false)} className="pd-btn pd-gold w-full py-2.5 text-lg">
               Đóng
             </button>

@@ -3,8 +3,13 @@
  * Chỉnh số ở đây; test cân bằng (tests/phao-dai-balance.test.ts) giữ cho game không quá dễ / quá khó.
  */
 
-export type TowerKind = "cannon" | "tesla" | "frost";
-export type EnemyKind = "wolf" | "golem" | "bat" | "boss";
+export type TowerKind = "cannon" | "tesla" | "frost" | "archer" | "alchemy" | "barracks";
+/** Vai của quái trong đợt: chạy nhanh, trâu, bay, trùm. Mỗi bản đồ có một con riêng cho từng vai (map.ts `roster`) */
+export type EnemyRole = "runner" | "tank" | "flyer" | "boss";
+export type EnemyKind =
+  | "wolf" | "golem" | "bat" | "boar"
+  | "shroom" | "treant" | "wisp" | "stag"
+  | "imp" | "beetle" | "crow" | "lavaGolem";
 export type Difficulty = "easy" | "normal" | "hard";
 
 export interface TowerLevel {
@@ -12,17 +17,24 @@ export interface TowerLevel {
   gold: number;
   /** Pha Lê để nâng lên cấp này (cấp 1 = 0) */
   crystals: number;
+  /** Sát thương mỗi phát (Trại Lính: mỗi nhát của một lính; Vạc Độc: lúc bình vỡ) */
   damage: number;
   /** Phát / giây */
   rate: number;
   range: number;
-  /** Pháo: bán kính nổ lan */
+  /** Pháo: bán kính nổ lan; Vạc Độc: bán kính vũng độc */
   splash?: number;
   /** Sét: số quái giật lan (gồm quái đầu) */
   chain?: number;
   /** Băng: phần tốc độ bị giảm (0..1) và thời gian (s) */
   slow?: number;
   slowTime?: number;
+  /** Vạc Độc: sát thương mỗi giây trong vũng (bỏ qua giáp) và số giây vũng còn lại */
+  poison?: number;
+  poisonTime?: number;
+  /** Trại Lính: máu mỗi lính, giây chờ lính mới sau khi ngã */
+  soldierHp?: number;
+  respawn?: number;
 }
 
 export interface TowerDef {
@@ -68,10 +80,61 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
       { gold: 70, crystals: 2, damage: 12, rate: 1.2, range: 3.2, slow: 0.55, slowTime: 2.0 },
     ],
   },
+  archer: {
+    kind: "archer",
+    name: "Tháp Nỏ",
+    desc: "Bắn nhanh, tầm xa, trúng cả quái bay. Yếu với quái có giáp.",
+    air: true,
+    levels: [
+      { gold: 55, crystals: 0, damage: 10, rate: 1.6, range: 3.6 },
+      { gold: 50, crystals: 1, damage: 15, rate: 1.75, range: 3.8 },
+      { gold: 80, crystals: 2, damage: 23, rate: 1.9, range: 4.1 },
+    ],
+  },
+  alchemy: {
+    kind: "alchemy",
+    name: "Vạc Độc",
+    desc: "Ném bình tạo vũng độc, ăn mòn xuyên giáp. Không trúng quái bay.",
+    air: false,
+    levels: [
+      { gold: 65, crystals: 0, damage: 6, rate: 0.5, range: 3.2, splash: 1.1, poison: 14, poisonTime: 3 },
+      { gold: 60, crystals: 1, damage: 10, rate: 0.55, range: 3.4, splash: 1.25, poison: 23, poisonTime: 3.4 },
+      { gold: 90, crystals: 2, damage: 16, rate: 0.6, range: 3.6, splash: 1.4, poison: 38, poisonTime: 3.8 },
+    ],
+  },
+  barracks: {
+    kind: "barracks",
+    name: "Trại Lính",
+    desc: "Ba lính ra đường chặn quái dưới đất cho tháp khác bắn.",
+    air: false,
+    levels: [
+      { gold: 60, crystals: 0, damage: 6, rate: 1.1, range: 2.7, soldierHp: 60, respawn: 10 },
+      { gold: 55, crystals: 1, damage: 11, rate: 1.15, range: 2.8, soldierHp: 115, respawn: 9 },
+      { gold: 85, crystals: 2, damage: 19, rate: 1.2, range: 2.9, soldierHp: 200, respawn: 8 },
+    ],
+  },
+};
+/** Thứ tự trên bảng xây và phím tắt 1…6 */
+export const TOWER_KINDS: TowerKind[] = ["cannon", "tesla", "frost", "archer", "alchemy", "barracks"];
+
+/** Lính của Trại Lính */
+export const SOLDIERS = {
+  perTower: 3,
+  names: ["Dân Binh", "Kiếm Sĩ", "Hiệp Sĩ Pha Lê"],
+  /** Ô / giây */
+  speed: 2.1,
+  /** Xông ra đón quái cách chỗ đứng tối đa bấy nhiêu */
+  reach: 1.5,
+  /** Đứng cách quái bấy nhiêu thì đánh được (trùm to hơn thì xa hơn) */
+  contact: 0.62,
+  contactBoss: 1.15,
+  /** Phần máu hồi mỗi giây khi rảnh tay */
+  regen: 0.08,
 };
 
 export interface EnemyDef {
   kind: EnemyKind;
+  role: EnemyRole;
   name: string;
   hp: number;
   /** Ô / giây */
@@ -82,51 +145,82 @@ export interface EnemyDef {
   gold: number;
   /** Mạng mất khi lọt tới Pha Lê */
   leak: number;
+  /** Đánh lính chặn đường: sát thương mỗi đòn, đòn / giây (trùm đánh lan) */
+  hit: number;
+  hitRate: number;
+  /** Phần máu tự hồi mỗi giây khi 2 giây liền không bị đánh */
+  regen?: number;
+  /** Phần hiệu lực làm chậm bị bỏ qua (1 = không chậm được) */
+  slowResist?: number;
 }
 
+const enemy = (kind: EnemyKind, role: EnemyRole, name: string, d: Omit<EnemyDef, "kind" | "role" | "name" | "flying">): EnemyDef => ({ kind, role, name, flying: role === "flyer", ...d });
+
 export const ENEMIES: Record<EnemyKind, EnemyDef> = {
-  wolf: { kind: "wolf", name: "Sói Bóng Đêm", hp: 42, speed: 1.7, armor: 0, flying: false, gold: 4, leak: 1 },
-  golem: { kind: "golem", name: "Golem Đá", hp: 170, speed: 0.72, armor: 4, flying: false, gold: 10, leak: 2 },
-  bat: { kind: "bat", name: "Dơi Quỷ", hp: 34, speed: 1.35, armor: 0, flying: true, gold: 5, leak: 1 },
-  boss: { kind: "boss", name: "Golem Dung Nham", hp: 1350, speed: 0.5, armor: 6, flying: false, gold: 120, leak: 10 },
+  // Thung Lũng Pha Lê
+  wolf: enemy("wolf", "runner", "Sói Bóng Đêm", { hp: 42, speed: 1.7, armor: 0, gold: 4, leak: 1, hit: 7, hitRate: 1.2 }),
+  golem: enemy("golem", "tank", "Golem Đá", { hp: 170, speed: 0.72, armor: 4, gold: 10, leak: 2, hit: 20, hitRate: 0.6 }),
+  bat: enemy("bat", "flyer", "Dơi Quỷ", { hp: 34, speed: 1.35, armor: 0, gold: 5, leak: 1, hit: 0, hitRate: 0 }),
+  boar: enemy("boar", "boss", "Heo Rừng Chúa", { hp: 1300, speed: 0.54, armor: 5, gold: 120, leak: 10, hit: 45, hitRate: 0.6 }),
+  // Đèo Sương Mù: cây tự liền vết thương, ma trơi ít bị làm chậm
+  shroom: enemy("shroom", "runner", "Nấm Độc", { hp: 46, speed: 1.5, armor: 0, gold: 4, leak: 1, hit: 8, hitRate: 1 }),
+  treant: enemy("treant", "tank", "Cây Ma", { hp: 190, speed: 0.66, armor: 2, gold: 10, leak: 2, hit: 24, hitRate: 0.55, regen: 0.03 }),
+  wisp: enemy("wisp", "flyer", "Ma Trơi", { hp: 38, speed: 1.2, armor: 0, gold: 5, leak: 1, hit: 0, hitRate: 0, slowResist: 0.6 }),
+  stag: enemy("stag", "boss", "Hươu Sương", { hp: 1250, speed: 0.6, armor: 3, gold: 120, leak: 10, hit: 40, hitRate: 0.7, regen: 0.006 }),
+  // Cầu Dung Nham: quỷ chạy rất nhanh, bọ giáp dày
+  imp: enemy("imp", "runner", "Quỷ Lửa", { hp: 36, speed: 1.95, armor: 0, gold: 4, leak: 1, hit: 8, hitRate: 1.3 }),
+  beetle: enemy("beetle", "tank", "Bọ Giáp Dung Nham", { hp: 140, speed: 0.78, armor: 8, gold: 10, leak: 2, hit: 18, hitRate: 0.7 }),
+  crow: enemy("crow", "flyer", "Quạ Lửa", { hp: 30, speed: 1.6, armor: 0, gold: 5, leak: 1, hit: 0, hitRate: 0 }),
+  lavaGolem: enemy("lavaGolem", "boss", "Golem Dung Nham", { hp: 1350, speed: 0.5, armor: 6, gold: 120, leak: 10, hit: 55, hitRate: 0.5 }),
 };
+export const isBoss = (k: EnemyKind) => ENEMIES[k].role === "boss";
 
 /** Một nhóm quái trong đợt: `count` con, cách nhau `gap` giây, bắt đầu sau `delay` giây */
 export interface SpawnGroup {
-  enemy: EnemyKind;
+  enemy: EnemyRole;
   count: number;
   gap: number;
   delay: number;
 }
 
 export const WAVES: SpawnGroup[][] = [
-  [{ enemy: "wolf", count: 8, gap: 1.1, delay: 0 }],
-  [{ enemy: "wolf", count: 10, gap: 0.9, delay: 0 }, { enemy: "golem", count: 1, gap: 1, delay: 9 }],
-  [{ enemy: "bat", count: 8, gap: 1.0, delay: 0 }, { enemy: "wolf", count: 6, gap: 0.8, delay: 4 }],
-  [{ enemy: "golem", count: 4, gap: 2.2, delay: 0 }, { enemy: "wolf", count: 10, gap: 0.6, delay: 3 }],
-  [{ enemy: "bat", count: 12, gap: 0.7, delay: 0 }, { enemy: "golem", count: 3, gap: 2, delay: 5 }],
-  [{ enemy: "wolf", count: 18, gap: 0.45, delay: 0 }, { enemy: "bat", count: 8, gap: 0.8, delay: 6 }],
-  [{ enemy: "golem", count: 6, gap: 1.6, delay: 0 }, { enemy: "bat", count: 10, gap: 0.7, delay: 4 }, { enemy: "wolf", count: 10, gap: 0.5, delay: 9 }],
-  [{ enemy: "bat", count: 18, gap: 0.5, delay: 0 }, { enemy: "golem", count: 5, gap: 1.5, delay: 3 }],
-  [{ enemy: "wolf", count: 22, gap: 0.4, delay: 0 }, { enemy: "golem", count: 7, gap: 1.2, delay: 2 }, { enemy: "bat", count: 12, gap: 0.6, delay: 8 }],
-  [{ enemy: "boss", count: 1, gap: 1, delay: 0 }, { enemy: "wolf", count: 14, gap: 0.7, delay: 2 }, { enemy: "bat", count: 10, gap: 0.8, delay: 8 }],
+  [{ enemy: "runner", count: 8, gap: 1.1, delay: 0 }],
+  [{ enemy: "runner", count: 10, gap: 0.9, delay: 0 }, { enemy: "tank", count: 1, gap: 1, delay: 9 }],
+  [{ enemy: "flyer", count: 8, gap: 1.0, delay: 0 }, { enemy: "runner", count: 6, gap: 0.8, delay: 4 }],
+  [{ enemy: "tank", count: 4, gap: 2.2, delay: 0 }, { enemy: "runner", count: 10, gap: 0.6, delay: 3 }],
+  [{ enemy: "flyer", count: 12, gap: 0.7, delay: 0 }, { enemy: "tank", count: 3, gap: 2, delay: 5 }],
+  [{ enemy: "runner", count: 18, gap: 0.45, delay: 0 }, { enemy: "flyer", count: 8, gap: 0.8, delay: 6 }],
+  [{ enemy: "tank", count: 6, gap: 1.6, delay: 0 }, { enemy: "flyer", count: 10, gap: 0.7, delay: 4 }, { enemy: "runner", count: 10, gap: 0.5, delay: 9 }],
+  [{ enemy: "flyer", count: 18, gap: 0.5, delay: 0 }, { enemy: "tank", count: 5, gap: 1.5, delay: 3 }],
+  [{ enemy: "runner", count: 22, gap: 0.4, delay: 0 }, { enemy: "tank", count: 7, gap: 1.2, delay: 2 }, { enemy: "flyer", count: 12, gap: 0.6, delay: 8 }],
+  [{ enemy: "boss", count: 1, gap: 1, delay: 0 }, { enemy: "runner", count: 14, gap: 0.7, delay: 2 }, { enemy: "flyer", count: 10, gap: 0.8, delay: 8 }],
 ];
+
+/** Các nhóm quái của đợt `wave` (0-based) trên một bản đồ, đã đổi vai thành con cụ thể */
+export const waveGroups = (map: { roster: Record<EnemyRole, EnemyKind> }, wave: number) =>
+  WAVES[wave].map((g) => ({ ...g, kind: map.roster[g.enemy] }));
 
 /** Máu quái nhân thêm theo đợt (đợt 1 = ×1) */
 export const waveHpScale = (wave: number) => 1 + 0.14 * wave;
 
 export interface DifficultyDef {
   name: string;
-  hp: number;
+  /** Hệ số máu quái ở đợt đầu và đợt cuối (ở giữa tăng dần đều): Khó mở đầu vừa sức rồi gắt dần, để Pha Lê kịp có tác dụng */
+  hp: [number, number];
   lives: number;
   /** Giây cho mỗi câu hỏi */
   answerTime: number;
 }
 
 export const DIFFICULTIES: Record<Difficulty, DifficultyDef> = {
-  easy: { name: "Dễ", hp: 0.8, lives: 20, answerTime: 60 },
-  normal: { name: "Vừa", hp: 1, lives: 15, answerTime: 40 },
-  hard: { name: "Khó", hp: 1.3, lives: 10, answerTime: 25 },
+  easy: { name: "Dễ", hp: [0.75, 0.6], lives: 20, answerTime: 60 },
+  normal: { name: "Vừa", hp: [1, 1], lives: 15, answerTime: 40 },
+  hard: { name: "Khó", hp: [1, 1.15], lives: 10, answerTime: 25 },
+};
+
+export const difficultyHp = (d: Difficulty, wave: number) => {
+  const [a, b] = DIFFICULTIES[d].hp;
+  return a + ((b - a) * wave) / (WAVES.length - 1);
 };
 
 export const ECONOMY = {

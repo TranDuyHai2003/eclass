@@ -1,7 +1,7 @@
 /**
- * Quái dựng riêng bằng Blender (scripts/phao-dai-quai.py): sói, golem đá, dơi (docs/ai-reviews/phao-dai/PLAN-do-hoa-moi.md mục 8).
+ * Đọc mô hình dựng bằng Blender (scripts/phao_dai_blender.py, docs/ai-reviews/phao-dai/PLAN-do-hoa-moi.md mục 8).
  * File GLB chỉ có một lưới khối cứng, mỗi đỉnh thuộc đúng một khớp, kèm danh sách khớp và các tư thế mẫu trong extras.
- * Ở đây nội suy tư thế rồi nướng thành khung hình tĩnh, cùng dạng `Baked` với nhân vật KayKit (chars.tsx).
+ * Vật đứng yên dùng poseGeometry; nhân vật cử động dùng actors.ts.
  */
 import * as THREE from "three";
 import { setOutlineHull } from "./outline";
@@ -122,8 +122,6 @@ export function poseGeometry(m: Model, ms?: THREE.Matrix4[]): THREE.BufferGeomet
   g.setAttribute("normal", new THREE.BufferAttribute(ms ? skin(m.normal, m.bone, ms, 0) : m.normal, 3));
   g.setAttribute("color", m.color);
   g.setIndex(m.index);
-  // InstancedMesh của quái nhận mảng vật liệu nên phải có nhóm, thiếu là không vẽ gì
-  g.addGroup(0, m.index.count, 0);
   g.computeBoundingSphere();
   const hull = new THREE.BufferGeometry();
   hull.setAttribute("position", pos);
@@ -134,32 +132,25 @@ export function poseGeometry(m: Model, ms?: THREE.Matrix4[]): THREE.BufferGeomet
   return g;
 }
 
-let mat: THREE.MeshStandardMaterial | null = null;
+const mats = new Map<boolean, THREE.Material>();
 
-/** Vật liệu chung: màu theo đỉnh, alpha của màu = 1 − độ tự phát sáng (mắt, vết nứt, pha lê) */
-export function glowMaterial() {
-  if (mat) return mat;
-  mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, name: "phao-dai-rieng" });
-  mat.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n float glowK = 1.0 - vColor.a;\n totalEmissiveRadiance += vColor.rgb * glowK * 1.15;\n diffuseColor.rgb *= 1.0 - glowK * 0.85;\n diffuseColor.a = 1.0;",
-    );
-  };
-  mat.customProgramCacheKey = () => "phao-dai-glow";
-  return mat;
+/**
+ * Vật liệu chung: màu theo đỉnh, alpha của màu = 1 − độ tự phát sáng (mắt, vết nứt, pha lê).
+ * Máy yếu dùng bản không có ánh bóng (Lambert): nhẹ hơn nhiều cho card hình, nhìn gần như nhau.
+ */
+export function glowMaterial(high = true) {
+  const hit = mats.get(high);
+  if (hit) return hit;
+  const m = high ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }) : new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = glowPatch;
+  m.customProgramCacheKey = () => `phao-dai-glow-${high}`;
+  mats.set(high, m);
+  return m;
 }
 
-/** Nướng động tác `name` thành `count` khung */
-export function bakeCreature(scene: THREE.Object3D, name: string, count: number, loop: boolean) {
-  const rig = scene.userData as Rig;
-  const clip = rig.clips[name];
-  let mesh: THREE.Mesh | null = null;
-  scene.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) mesh = o as THREE.Mesh;
-  });
-  if (!clip || !mesh) throw new Error(`Mô hình thiếu động tác ${name}`);
-  const model = readModel((mesh as THREE.Mesh).geometry, rig.scale);
-  const frames = Array.from({ length: count }, (_, f) => poseGeometry(model, jointMatrices(rig, samplePose(clip, loop ? f / count : f / Math.max(1, count - 1), loop))));
-  return { frames, materials: [glowMaterial()] as THREE.Material[], duration: clip.sec, unit: 1 / rig.height };
+export function glowPatch(s: { fragmentShader: string }) {
+  s.fragmentShader = s.fragmentShader.replace(
+    "#include <emissivemap_fragment>",
+    "#include <emissivemap_fragment>\n float glowK = 1.0 - vColor.a;\n totalEmissiveRadiance += vColor.rgb * glowK * 1.15;\n diffuseColor.rgb *= 1.0 - glowK * 0.85;\n diffuseColor.a = 1.0;",
+  );
 }

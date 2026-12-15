@@ -209,3 +209,51 @@ hình KayKit gắn thêm chi tiết.
 
 **Đo (Intel UHD, đợt 9, 7 tháp, cùng cảnh với bản cũ):** điện thoại 390×844 Tự động 48 đến 51 FPS (cũ 50 đến 53), Thấp 59 đến 63
 (cũ 59 đến 62); laptop Tự động 45 (cũ 45,5); Cao 29 (cũ 30). Test 2098, e2e 20/20.
+
+## 9. GĐ 6: nhẹ cho máy yếu, đường và quái riêng từng bản đồ, sáu loại tháp, lính dưới đất (Hải yêu cầu 15/12)
+
+**Đo trước khi làm (bản dev, đợt 9, 7 tháp cấp 3, điện thoại 390×844):** mức Thấp 330 lệnh vẽ, 345 nghìn tam giác mỗi khung; CPU chậm 6 lần
+thì còn 17 FPS, 52 ms tính toán mỗi khung. Nghẽn ở CPU: người canh tháp có khung xương thật (8 bộ động tác, mỗi người gần chục lưới), mỗi
+khung hình của mỗi loại quái là một lệnh vẽ, cảnh vật vẽ từng loại.
+
+| Đợt | Việc |
+|---|---|
+| 6a | Vẽ nhân vật kiểu mới: mỗi loại một lệnh vẽ, động tác tính trên card hình (bảng ma trận khớp trong texture). Dùng cho quái, trùm, lính, người canh. Gộp cảnh vật tĩnh thành một lưới. Bỏ hẳn nhân vật KayKit |
+| 6b | Luật chơi: nhiều đường trên một bản đồ, đường cong, quái theo bản đồ, sáu loại tháp, lính chặn quái |
+| 6c | Mô hình: 3 loại tháp mới và nâng cấp 3 loại cũ; 3 cấp lính; 5 người canh; 6 quái mới, 2 trùm mới |
+| 6d | Cân bằng lại bằng bot, giao diện xây 6 tháp, ảnh thẻ, hướng dẫn, test |
+
+**Bản đồ:**
+- Thung Lũng Pha Lê: một đường cong mềm như dòng suối. Sói Bóng Đêm, Golem Đá, Dơi Quỷ, trùm Heo Rừng Chúa.
+- Đèo Sương Mù: đường xoáy vào giữa đảo, lâu đài ở tâm. Nấm Độc, Cây Ma, Ma Trơi, trùm Hươu Sương.
+- Cầu Dung Nham: hai cổng, hai đường qua hai cầu rồi nhập làm một. Quỷ Lửa, Bọ Giáp Dung Nham, Quạ Lửa, trùm Golem Dung Nham.
+
+**Tháp mới:** Tháp Nỏ (bắn nhanh một mục tiêu, cả quái bay), Vạc Độc (vũng độc gây sát thương theo thời gian, bỏ qua giáp), Trại Lính (ba
+lính ra đường chặn quái dưới đất; cấp 1 Dân Binh, cấp 2 Kiếm Sĩ, cấp 3 Hiệp Sĩ Pha Lê; ngã thì một lúc sau ra người mới).
+
+**Đích hiệu năng (cùng phép đo):** mức Thấp tối đa 100 lệnh vẽ, CPU chậm 6 lần phải trên 35 FPS. Tải mỗi bản đồ không hơn 4,2 MB.
+
+**Ảnh mẫu:** Gemini vẽ theo mô tả của mình (Hải cho phép 15/12). Thiết kế gốc, dựng lại bằng script Blender, không dùng ảnh làm texture.
+
+### Kết quả GĐ 6 (15/12)
+
+**Hiệu năng** (bản dev, đợt 9, 7 tháp cấp 3, mức Thấp):
+
+| Phép đo | Trước | Sau |
+|---|---|---|
+| Điện thoại 390×844, CPU chậm 6 lần | 17 FPS, 52 ms script mỗi khung | 48–53 FPS, 11–12,5 ms |
+| Số lệnh vẽ | 330 | 66–70 |
+| Tam giác mỗi khung | 345 nghìn | 263–320 nghìn |
+
+- Nhân vật: `components/phao-dai/actors.ts` (bảng tư thế trong texture, hai lệnh vẽ cho cả đàn), `Actors.tsx` (một vòng lặp cho quái, lính, người canh).
+- Cảnh tĩnh gộp một lưới: `batch.ts`. Bóng đổ chỉ vẽ lại khi cảnh đổi: `shadows.ts`.
+- Chế độ Tự động: máy ít bộ nhớ (≤ 4 GB), ít nhân (< 4) hoặc từng phải hạ mức thì vào thẳng mức Thấp (`weakDevice` ở `storage.ts`).
+- Mức Cao nghẽn ở card hình (hiệu ứng hậu kỳ), chỉ khoảng 14–16 FPS trên card tích hợp khi vẽ 2732×1536; Tự động không bao giờ chọn mức này.
+
+**Cân bằng:** máu quái mức Khó tăng dần từ ×1 tới ×1,15. Bot dùng kỹ năng khi quái sắp tới nơi. Khó: đúng một nửa thì thua, đúng 70 % tới được
+trùm, đúng 90 % thì thắng. Dựng bảng: `tests/tools/phao-dai-balance.ts`.
+
+**Bẫy đã gặp:** hiệu ứng (`useLayoutEffect`) của component con chạy trước khi `ref` của nhóm cha có giá trị, nên đàn quái tải sẵn không bao giờ được
+gắn vào cảnh. Giờ gắn trong vòng lặp vẽ.
+
+**Đã bỏ:** toàn bộ mô hình KayKit và script gói. Động tác của trùm Golem vẫn lấy mẫu từ KayKit (CC0), đã ghi sẵn trong `scripts/phao-dai-golem-dong-tac.json`.

@@ -5,7 +5,7 @@ import { insideIsland, islandOutline, islandShape, roundedRectSdf } from "../com
 
 test("đảo bo góc: mọi bệ, điểm đường đi, lâu đài nằm trong đảo, cách mép ≥ 1", () => {
   for (const m of MAPS) {
-    const pts = [...m.pads, ...m.path, m.core];
+    const pts = [...m.pads, ...m.paths.flat(), m.core];
     for (const p of pts) assert.ok(insideIsland(m, p.x, p.z, 1), `${m.id}: (${p.x}, ${p.z}) sát / ngoài mép đảo`);
   }
 });

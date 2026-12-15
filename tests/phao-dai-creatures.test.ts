@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import * as THREE from "three";
 import { jointMatrices, poseGeometry, readModel, samplePose, type Rig } from "@/components/phao-dai/creatures";
-import { smoothNormals } from "@/components/phao-dai/outline";
+import { ActorSet, newAnim, poseTable } from "@/components/phao-dai/actors";
 
 function load(name: string) {
   const b = fs.readFileSync(path.join(process.cwd(), `public/games/phao-dai/chars/${name}.glb`));
@@ -31,19 +31,29 @@ function load(name: string) {
 const box = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.attributes.position as THREE.BufferAttribute);
 
 describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
-  for (const [name, maxTris, joints] of [["wolf", 2200, ["head", "jaw", "tail2", "fl.l", "bl.r"]], ["golem-da", 3600, ["head", "fist.l", "leg.r"]], ["bat", 1800, ["wing.l", "tip.r"]]] as const) {
+  const BOSS = ["walk", "attack", "roar", "death"];
+  const FOE = ["walk", "attack", "death"];
+  const CREW_CLIPS = ["idle", "attack", "cheer"];
+  const TEAM = [...CREW_CLIPS, "walk", "death"];
+  for (const [name, maxTris, clips] of [
+    ["wolf", 2200, FOE], ["golem-da", 3600, FOE], ["bat", 1800, ["walk", "death"]], ["heo-chua", 4600, BOSS],
+    ["nam-doc", 1800, FOE], ["cay-ma", 2600, FOE], ["ma-troi", 1800, ["walk", "death"]], ["huou-suong", 4600, BOSS],
+    ["quy-lua", 1800, FOE], ["bo-giap", 2200, FOE], ["qua-lua", 1800, ["walk", "death"]], ["golem-v2", 7000, BOSS],
+    ["linh-1", 1900, TEAM], ["linh-2", 1900, TEAM], ["linh-3", 2200, TEAM],
+    ["thu-phao", 2000, CREW_CLIPS], ["phap-su-set", 2000, CREW_CLIPS], ["phap-su-bang", 2000, CREW_CLIPS], ["xa-thu", 2000, CREW_CLIPS], ["gia-kim", 2000, CREW_CLIPS],
+  ] as [string, number, string[]][]) {
     test(`${name}: gọn, khớp đúng thứ tự, tư thế hợp lệ, không chui đất`, () => {
       const { size, rig, g } = load(name);
-      assert.ok(size < 260_000, `${size} byte`);
+      assert.ok(size < 300_000, `${size} byte`);
       assert.ok(g.index!.count / 3 <= maxTris, `${g.index!.count / 3} tam giác`);
-      for (const j of joints) assert.ok(rig.joints.some((x) => x.name === j), `thiếu khớp ${j}`);
+      for (const c of clips) assert.ok(rig.clips[c], `thiếu động tác ${c}`);
       rig.joints.forEach((j, i) => assert.ok(j.parent < i));
       const m = readModel(g, rig.scale);
       assert.ok(m.bone.every((b) => b < rig.joints.length));
-      for (const clip of ["walk", "death"]) {
+      for (const clip of clips.filter((c) => c !== "death")) {
         for (let k = 0; k <= 8; k++) {
-          const b = box(poseGeometry(m, jointMatrices(rig, samplePose(rig.clips[clip], k / 8, clip === "walk"))));
-          assert.ok(b.min.y > -0.3 && b.max.y < rig.height * 1.7, `${clip} ${k}: ${b.min.y}..${b.max.y}`);
+          const b = box(poseGeometry(m, jointMatrices(rig, samplePose(rig.clips[clip], k / 8, clip !== "attack"))));
+          assert.ok(b.min.y > -0.3 && b.max.y < rig.height * 2.1, `${clip} ${k}: ${b.min.y}..${b.max.y}`);
         }
       }
     });
@@ -55,14 +65,45 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
     assert.deepEqual(samplePose(rig.clips.death, 2, false), rig.clips.death.keys.at(-1));
   });
 
-  test("tư thế 0 giữ nguyên hình gốc; lưới có nhóm vật liệu (thiếu nhóm thì InstancedMesh không vẽ) và viền tính sẵn", () => {
-    const { rig, g } = load("bat");
-    const m = readModel(g, rig.scale);
-    const still = poseGeometry(m, jointMatrices(rig, rig.joints.map(() => [0, 0, 0, 0, 0, 0])));
-    const p = still.attributes.position.array;
-    for (let i = 0; i < p.length; i += 97) assert.ok(Math.abs(p[i] - m.position[i]) < 1e-4);
-    assert.equal(still.groups.length, 1);
-    assert.equal(still.groups[0].count, g.index!.count);
-    assert.equal(smoothNormals(still).attributes.position, still.attributes.position);
+  test("bảng tư thế cho card hình: đủ hàng cho mọi động tác, không có số hỏng, khớp với tính bằng JS", () => {
+    for (const name of ["wolf", "linh-3", "golem-v2"]) {
+      const { rig } = load(name);
+      const t = poseTable(rig);
+      assert.equal(t.data.length, t.width * t.height * 4);
+      assert.ok(t.data.every(Number.isFinite));
+      assert.deepEqual([...t.rows.keys()].sort(), Object.keys(rig.clips).sort());
+      // hàng đầu của động tác đi = tư thế lúc k = 0 (mỗi khớp ba điểm ảnh = ba hàng đầu ma trận)
+      const row = t.rows.get("walk")!;
+      const want = jointMatrices(rig, samplePose(rig.clips.walk, 0, true))[1].elements;
+      const at = row.from * t.width * 4 + 12;
+      [want[0], want[4], want[8], want[12]].forEach((v, i) => assert.ok(Math.abs(t.data[at + i] - v) < 1e-5));
+    }
+  });
+
+  test("đàn nhân vật: một con hay chín chục con vẫn hai lệnh vẽ; không có con nào thì ẩn", () => {
+    const { rig, g } = load("wolf");
+    const scene = new THREE.Group();
+    scene.userData = rig;
+    scene.add(new THREE.Mesh(g));
+    const set = new ActorSet(scene, 1.3, 96, false);
+    const meshes = set.group.children as THREE.InstancedMesh[];
+    assert.equal(meshes.length, 2);
+    assert.equal(set.group.visible, false);
+    const anim = newAnim("walk");
+    for (const n of [1, 90, 200]) {
+      set.begin();
+      for (let i = 0; i < n; i++) set.put(anim, i, 0, 0, 0, new THREE.Color());
+      set.end();
+      assert.ok(set.group.visible);
+      for (const m of meshes) assert.equal(m.count, Math.min(96, n));
+    }
+    set.play(anim, "attack", true);
+    set.advance(anim, 99);
+    assert.equal(anim.clip, "attack");
+    assert.ok(anim.k >= 1, "động tác một lần phải báo đã xong");
+    set.begin();
+    set.end();
+    assert.equal(set.group.visible, false);
+    set.dispose();
   });
 });

@@ -344,7 +344,7 @@ try {
       await b.mouseClick(683, 380);
       await until(b, `window.__phaoDai.cine() === null && !document.querySelector('[data-testid="phao-dai-boss-intro"]')`, 3000, "bỏ qua đoạn lia máy");
       await until(b, `document.querySelector('[data-testid="phao-dai-boss"]')`, 3000, "thanh máu trùm");
-      const at = () => b.ev(`return window.__phaoDai.enemies().find((e) => e.kind === "boss")`);
+      const at = () => b.ev(`return window.__phaoDai.enemies().find((e) => e.kind === "boar")`);
       const a = await at();
       await sleep(1500);
       const z = await at();
@@ -368,7 +368,7 @@ try {
       await enterGame(b, "bank-mau-oxyz", "lava");
       expect((await b.ev("return window.__phaoDai.mapId()")) === "lava", "không phải bản đồ dung nham");
       expect((await b.ev(`return document.querySelector('[data-testid="phao-dai-game"]').dataset.map`)) === "lava", "data-map sai");
-      expect((await b.ev("return window.__phaoDai.pads()")) === 9, "Cầu Dung Nham phải có 9 bệ");
+      expect((await b.ev("return window.__phaoDai.pads()")) === 11, "Cầu Dung Nham phải có 11 bệ");
       await b.screenshot(path.join(SHOTS, "8a-lava.png"));
       await b.ev(`document.querySelector('[data-testid="phao-dai-ask"]').click(); return true;`);
       await until(b, `document.querySelector('[data-testid="phao-dai-stem"]')`, 10000, "đề câu hỏi");
@@ -382,25 +382,50 @@ try {
       await b.click(/^Về trận$/);
     });
 
-    await step("Mô hình KayKit (CC0) và mô hình riêng tải được: thùng gỗ, lâu đài, cổng, tháp, giấy phép", async () => {
-      const r = await b.ev(`const names = ["barrel.gltf", "crate_A_big.gltf", "hexagons_medieval.png", "LICENSE.txt", "../canh/castle-valley.glb", "../canh/gate-lava.glb", "../canh/statue.glb", "../thap/tesla-3.glb", "../thap/phao-dau-3.glb"];
-        const out = {};
-        for (const n of names) out[n] = (await fetch("/games/phao-dai/kaykit/" + n)).status;
-        out.license = /CC0/.test(await (await fetch("/games/phao-dai/kaykit/LICENSE.txt")).text());
-        return out;`);
-      expect(Object.entries(r).every(([k, v]) => (k === "license" ? v === true : v === 200)), JSON.stringify(r));
+    await step("Sáu loại tháp: thẻ xây đủ ảnh, bấm phím 1–6 xây đúng loại; Trại Lính có lính ra đường; quái của bản đồ là Quỷ Lửa, Bọ Giáp", async () => {
+      await b.ev("window.__phaoDai.setGold(9000); window.__phaoDai.setCrystals(50); return true;");
+      const kinds = ["cannon", "tesla", "frost", "archer", "alchemy", "barracks"];
+      for (let i = 0; i < kinds.length; i++) {
+        const p = await b.ev(`return window.__phaoDai.padScreen(${i})`);
+        await b.mouseClick(Math.round(p.x), Math.round(p.y));
+        await until(b, `document.querySelectorAll("[data-build]").length === 6`, 5000, "sáu thẻ tháp");
+        if (i === 0) {
+          await until(b, `[...document.querySelectorAll("[data-build] img")].every((x) => x.complete && x.naturalWidth > 0)`, 10000, "ảnh thẻ tháp");
+          await b.screenshot(path.join(SHOTS, "8c-build.png"));
+        }
+        await b.press(String(i + 1));
+        await until(b, `window.__phaoDai.towers().length === ${i + 1}`, 5000, `xây ${kinds[i]} bằng phím ${i + 1}`);
+        await b.press("Escape");
+      }
+      const built = await b.ev("return window.__phaoDai.towers().map((t) => t.kind).join()");
+      expect(built === kinds.join(), built);
+      expect((await b.ev("return window.__phaoDai.soldiers().length")) === 3, "trại không có ba lính");
+      await b.ev("window.__phaoDai.toBoss(3); return true;");
+      await until(b, `[...document.querySelectorAll("button")].some((x) => /Bắt đầu đợt 4|Đợt 4 ▶/.test(x.textContent))`, 5000, "nút đợt 4");
+      await b.click(/Bắt đầu đợt 4|Đợt 4 ▶/);
+      await until(b, `new Set(window.__phaoDai.enemies().map((e) => e.kind)).size >= 2`, 30000, "hai loại quái");
+      const seen = await b.ev("return [...new Set(window.__phaoDai.enemies().map((e) => e.kind))].sort().join()");
+      expect(seen === "beetle,imp", `quái lạ: ${seen}`);
+      await sleep(1500);
+      await b.screenshot(path.join(SHOTS, "8d-six-towers.png"));
     });
 
-    await step("Nhân vật KayKit (CC0, PLAN-do-hoa-moi): 4 file GLB gọn + giấy phép, quái và trùm dựng riêng; quái trên đường và người canh tháp đã vẽ", async () => {
-      const r = await b.ev(`const out = {};
-        for (const n of ["warrior", "barbarian", "mage", "rogue", "golem", "wolf", "golem-da", "bat"]) {
-          const res = await fetch("/games/phao-dai/chars/" + n + ".glb");
-          out[n] = res.status === 200 ? (await res.arrayBuffer()).byteLength : res.status;
-        }
-        for (const n of ["LICENSE-adventurers.txt", "LICENSE-skeletons.txt"]) out[n] = /CC0/.test(await (await fetch("/games/phao-dai/chars/" + n)).text());
-        return out;`);
-      for (const n of ["warrior", "barbarian", "mage", "rogue", "golem", "wolf", "golem-da", "bat"]) expect(typeof r[n] === "number" && r[n] > 50_000 && r[n] < 700_000, `${n}: ${r[n]}`);
-      expect(r["LICENSE-adventurers.txt"] === true && r["LICENSE-skeletons.txt"] === true, "thiếu giấy phép CC0");
+    await step("Máy yếu: mức Thấp vẽ cả trận đông quái dưới 100 lệnh vẽ", async () => {
+      await b.click(/^❚❚$/);
+      await b.ev(`document.querySelector('[data-quality="low"]').click(); return true;`);
+      await b.click(/^Tiếp tục$/);
+      await sleep(1500);
+      const r = await b.ev("return window.__phaoDai.render()");
+      expect(r && r.calls > 10 && r.calls < 100, JSON.stringify(r));
+      await b.screenshot(path.join(SHOTS, "8e-low.png"));
+    });
+
+    await step("Mọi mô hình của game tải được (không còn file KayKit)", async () => {
+      const files = fs.readdirSync(path.join(root, "public/games/phao-dai"), { recursive: true }).map(String).filter((f) => /\.(glb|webp)$/.test(f));
+      expect(files.length > 70, `${files.length} file`);
+      expect(!files.some((f) => /kaykit/.test(f)), "còn file KayKit");
+      const bad = await b.ev(`const out = []; for (const f of ${JSON.stringify(files)}) { const r = await fetch("/games/phao-dai/" + f); if (r.status !== 200) out.push(f + " " + r.status); } return out;`);
+      expect(!bad.length, bad.join("; "));
     });
 
     await step("Không lỗi JS trên trang", async () => {

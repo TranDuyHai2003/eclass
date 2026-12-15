@@ -27,19 +27,27 @@ export const preloadFiles = (files: string[]) => files.forEach((f) => useGLTF.pr
 
 const geos = new WeakMap<THREE.Object3D, THREE.BufferGeometry>();
 
+function geometryOf(scene: THREE.Object3D, file: string) {
+  const hit = geos.get(scene);
+  if (hit) return hit;
+  let src: THREE.BufferGeometry | null = null;
+  scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).geometry;
+  });
+  if (!src) throw new Error(`Mô hình ${file} trống`);
+  const g = poseGeometry(readModel(src, scene.userData.scale));
+  geos.set(scene, g);
+  return g;
+}
+
 /** `file` tính từ public/games/phao-dai, không có đuôi: "canh/oak", "thap/cannon-1" */
 export function useProp(file: string): THREE.BufferGeometry {
   const { scene } = useGLTF(url(file));
-  return useMemo(() => {
-    const hit = geos.get(scene);
-    if (hit) return hit;
-    let src: THREE.BufferGeometry | null = null;
-    scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).geometry;
-    });
-    if (!src) throw new Error(`Mô hình ${file} trống`);
-    const g = poseGeometry(readModel(src, scene.userData.scale));
-    geos.set(scene, g);
-    return g;
-  }, [scene, file]);
+  return useMemo(() => geometryOf(scene, file), [scene, file]);
+}
+
+/** Nhiều mô hình một lúc (cùng thứ tự với `files`) */
+export function useProps(files: string[]): THREE.BufferGeometry[] {
+  const all = useGLTF(useMemo(() => files.map(url), [files]));
+  return useMemo(() => all.map((g, i) => geometryOf(g.scene, files[i])), [all, files]);
 }

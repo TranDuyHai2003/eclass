@@ -2,7 +2,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { Controller } from "@/components/phao-dai/controller";
-import { WAVES } from "@/lib/phao-dai/config";
+import { isBoss, WAVES } from "@/lib/phao-dai/config";
 import { startWave } from "@/lib/phao-dai/sim";
 
 /** Chạy tới lúc trùm ra khỏi cổng */
@@ -11,7 +11,7 @@ function bossWave(cinematic: boolean) {
   c.cinematic = cinematic;
   c.game.wave = WAVES.length - 1;
   startWave(c.game);
-  const boss = () => c.game.enemies.find((e) => e.kind === "boss");
+  const boss = () => c.game.enemies.find((e) => isBoss(e.kind));
   for (let i = 0; i < 4000 && !(boss() && boss()!.dist > 1.2) && !c.cine; i++) c.tick(1 / 30);
   return { c, boss };
 }

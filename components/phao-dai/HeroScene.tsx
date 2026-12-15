@@ -7,14 +7,13 @@ import { PerspectiveCamera, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { TowerKind } from "@/lib/phao-dai/config";
 import { mapById } from "@/lib/phao-dai/map";
 import { build, startWave, upgrade } from "@/lib/phao-dai/sim";
-import { charUrl, type CharFile } from "./chars";
+import { ActorSet, newAnim } from "./actors";
+import { charUrl } from "./chars";
 import { Controller } from "./controller";
 import { castleSpot } from "./decor";
-import { addOutline } from "./outline";
 import { Fight, World, type TowerView } from "./Scene";
 import { softTexture } from "./textures";
 import type { Tier } from "./storage";
@@ -39,60 +38,55 @@ function stage(mapId: string) {
   return { c, toCam, right, hide };
 }
 
-const HEROES: { file: CharFile; idle: string; height: number; side: number; ahead: number; turn: number }[] = [
-  { file: "barbarian", idle: "2H_Melee_Idle", height: 2.15, side: -1.65, ahead: 1.7, turn: 0.25 },
-  { file: "mage", idle: "Idle", height: 1.95, side: 1.55, ahead: 1.7, turn: -0.25 },
-  { file: "rogue", idle: "1H_Ranged_Aiming", height: 1.9, side: 2.75, ahead: 0.5, turn: -0.4 },
+/** Ba người hùng đứng trước Pha Lê: hiệp sĩ, pháp sư sét, xạ thủ */
+const HEROES: { file: string; height: number; side: number; ahead: number; turn: number }[] = [
+  { file: "linh-3", height: 2.1, side: -1.65, ahead: 1.7, turn: 0.25 },
+  { file: "phap-su-set", height: 2, side: 1.55, ahead: 1.7, turn: -0.25 },
+  { file: "xa-thu", height: 1.9, side: 2.75, ahead: 0.5, turn: -0.4 },
 ];
+const LIGHT = new THREE.Color(1.12, 1.12, 1.12);
 
-function Hero({ file, idle, height, x, z, yaw, delay, cheerKey }: { file: CharFile; idle: string; height: number; x: number; z: number; yaw: number; delay: number; cheerKey: string }) {
-  const gltf = useGLTF(charUrl(file));
-  const { root, mixer, idleA, cheerA, scale } = useMemo(() => {
-    const r = cloneSkinned(gltf.scene);
-    r.traverse((o) => {
-      o.castShadow = true;
-      o.frustumCulled = false;
-    });
-    const box = new THREE.Box3().setFromObject(r);
-    const k = height / Math.max(0.01, box.max.y - box.min.y);
-    addOutline(r, 0.028, k);
-    const mx = new THREE.AnimationMixer(r);
-    const get = (n: string) => mx.clipAction(gltf.animations.find((a) => a.name === n) ?? gltf.animations[0]);
-    const ch = get("Cheer");
-    ch.setLoop(THREE.LoopOnce, 1);
-    const id = get(idle);
-    id.time = delay;
-    return { root: r, mixer: mx, idleA: id, cheerA: ch, scale: k };
-  }, [gltf, idle, height, delay]);
-  const back = useRef(Infinity);
-  useEffect(() => {
-    idleA.play();
-    return () => void mixer.stopAllAction();
-  }, [idleA, mixer]);
+function Hero({ file, height, x, z, yaw, delay, cheerKey, high }: { file: string; height: number; x: number; z: number; yaw: number; delay: number; cheerKey: string; high: boolean }) {
+  const { scene } = useGLTF(charUrl(file));
+  const root = useRef<THREE.Group>(null);
+  const set = useRef<ActorSet | null>(null);
+  const anim = useRef(newAnim("idle", delay));
+  /** Giây còn lại tới lúc hò reo / hết hò reo */
+  const cheer = useRef({ wait: Infinity, left: 0 });
+  useLayoutEffect(() => {
+    const s = new ActorSet(scene, height, 1, high, 0.028);
+    set.current = s;
+    root.current?.add(s.group);
+    return () => {
+      set.current = null;
+      s.dispose();
+    };
+  }, [scene, height, high]);
   // đổi bản đồ / độ khó → cả đội giơ vũ khí hò reo
   useEffect(() => {
-    const id = setTimeout(() => {
-      cheerA.reset().fadeIn(0.15).play();
-      idleA.fadeOut(0.15);
-      back.current = mixer.time + cheerA.getClip().duration - 0.25;
-    }, 350 + delay * 250);
-    return () => clearTimeout(id);
-  }, [cheerKey, cheerA, idleA, mixer, delay]);
+    cheer.current = { wait: 0.35 + delay * 0.25, left: 0 };
+  }, [cheerKey, delay]);
   useFrame((_, d) => {
-    mixer.update(Math.min(d, 0.1));
-    if (mixer.time > back.current) {
-      back.current = Infinity;
-      idleA.reset().fadeIn(0.25).play();
-      cheerA.fadeOut(0.25);
-    }
+    const s = set.current;
+    if (!s) return;
+    const dt = Math.min(d, 0.1);
+    const c = cheer.current;
+    c.wait -= dt;
+    if (c.wait <= 0) {
+      cheer.current = { wait: Infinity, left: s.sec("cheer") * 2 };
+      s.play(anim.current, "cheer", true);
+    } else if (c.left > 0 && (c.left -= dt) <= 0) s.play(anim.current, "idle");
+    s.advance(anim.current, dt);
+    s.begin();
+    s.put(anim.current, 0, 0, 0, 0, LIGHT);
+    s.end();
   });
   return (
-    <group position={[x, 0.02, z]} rotation={[0, yaw, 0]}>
+    <group ref={root} position={[x, 0.02, z]} rotation={[0, yaw, 0]}>
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[height * 0.95, height * 0.95]} />
         <meshBasicMaterial map={softTexture()} color="#10202a" transparent opacity={0.5} depthWrite={false} />
       </mesh>
-      <primitive object={root} scale={scale} />
     </group>
   );
 }
@@ -131,10 +125,10 @@ function newDemo(mapId: string) {
   const g = ctrl.game;
   g.gold = 9999;
   g.crystals = 99;
-  const kinds: TowerKind[] = ["cannon", "tesla", "frost"];
+  const kinds: TowerKind[] = ["cannon", "archer", "tesla", "barracks", "frost", "alchemy"];
   // bỏ các bệ sát Pha Lê: tháp ở đó che mất ba người hùng
   g.map.pads.forEach((p, i) => {
-    if (Math.hypot(p.x - g.map.core.x, p.z - g.map.core.z) > 5) build(g, i, kinds[i % 3]);
+    if (Math.hypot(p.x - g.map.core.x, p.z - g.map.core.z) > 5) build(g, i, kinds[i % kinds.length]);
   });
   for (const t of g.towers) for (let k = 0; k < 2; k++) upgrade(g, t.id);
   const towers: TowerView[] = g.towers.map((t) => ({ id: t.id, pad: t.pad, kind: t.kind, level: t.level }));
@@ -161,7 +155,7 @@ function Demo({ mapId, tier, cheerKey, onReady, onSlow }: { mapId: string; tier:
       <Fight ctrl={ctrl} tier={tier} towers={towers} onSelectPad={() => {}} emptyPads={false} />
       {HEROES.map((h, i) => {
         const p = st.c.clone().addScaledVector(st.right, h.side).addScaledVector(st.toCam, h.ahead);
-        return <Hero key={h.file} file={h.file} idle={h.idle} height={h.height} x={p.x} z={p.z} yaw={face + h.turn} delay={i * 0.4} cheerKey={cheerKey} />;
+        return <Hero key={h.file} file={h.file} high={tier !== "low"} height={h.height} x={p.x} z={p.z} yaw={face + h.turn} delay={i * 0.4} cheerKey={cheerKey} />;
       })}
     </>
   );

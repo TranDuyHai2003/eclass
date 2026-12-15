@@ -6,11 +6,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { SKILLS } from "@/lib/phao-dai/config";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { isBoss, SKILLS, type EnemyKind } from "@/lib/phao-dai/config";
 import { createRng } from "@/lib/world/rng";
-import type { EnemyKind } from "@/lib/phao-dai/config";
+import type { MapDef } from "@/lib/phao-dai/map";
 import type { Controller } from "./controller";
-import { towerMuzzle } from "./Towers";
+import { decorPlacements, torchSpots } from "./decor";
+import { towerMuzzle } from "./tower-spec";
 import { outlineMaterial, smoothNormals } from "./outline";
 import { CELL, SpriteLayer, type Cell } from "./sprites";
 
@@ -50,8 +52,36 @@ const KILL: Record<EnemyKind, { puff: THREE.Color; rock?: THREE.Color }> = {
   wolf: { puff: C("#9a8cf0") },
   golem: { puff: COL.smoke, rock: C("#8f9bab") },
   bat: { puff: C("#d77ad0") },
-  boss: { puff: COL.dark, rock: C("#6b5f5a") },
+  boar: { puff: C("#b58a6a"), rock: C("#8a6a4a") },
+  shroom: { puff: C("#b9f07a") },
+  treant: { puff: C("#a9c18a"), rock: C("#7a5a3c") },
+  wisp: { puff: C("#8ff5ff") },
+  stag: { puff: C("#bfe9ff"), rock: C("#8fd9ff") },
+  imp: { puff: C("#ff8a4a") },
+  beetle: { puff: COL.dark, rock: C("#4d4048") },
+  crow: { puff: C("#ff9a5a") },
+  lavaGolem: { puff: COL.dark, rock: C("#6b5f5a") },
 };
+/** Tàn bay quanh trùm */
+const AURA: Partial<Record<EnemyKind, [THREE.Color, THREE.Color]>> = {
+  boar: [C("#e8c07a"), C("#b8e07a")],
+  stag: [C("#9ff3ff"), C("#e4fbff")],
+  lavaGolem: [COL.orange, COL.fire],
+};
+const POISON = [C("#8dff4a"), C("#c8ff7a"), C("#4fbf3a")];
+
+/** Lửa đuốc và khói núi lửa: cố định theo bản đồ */
+function ambient(map: MapDef, high: boolean) {
+  const place = decorPlacements(map);
+  return {
+    torches: torchSpots(map),
+    smoke: [
+      ...(place.get("volcano") ?? []).map((m) => ({ ...m, top: 2.3 * m.s, size: 1.5, col: C("#c99aa0") })),
+      ...(high ? (place.get("vent") ?? []).slice(0, 4) : []).map((m) => ({ ...m, top: 0.4 * m.s, size: 0.5, col: C("#f0b8a0") })),
+    ],
+    gates: map.paths.map((p) => p[0]),
+  };
+}
 
 /** Một tấm khói / chớp đang bay */
 interface Bit {
@@ -125,6 +155,10 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   /** điểm bắn của từng viên đạn (để vẽ vòng cung) */
   const shots = useRef(new Map<number, { sx: number; sz: number; sy: number; trail: number; seen: number }>());
   const trail = useRef(0);
+  const gateGlow = useMemo(() => C({ mist: "#7ff5e6", lava: "#ff8a3a" }[ctrl.game.map.id] ?? "#c58aff"), [ctrl]);
+  const still = useMemo(() => ambient(ctrl.game.map, high), [ctrl, high]);
+  const arrows = useRef<THREE.InstancedMesh>(null);
+  const flasks = useRef<THREE.InstancedMesh>(null);
   const glare = useRef({ until: 0, n: 0 });
   const party = useRef({ until: 0, next: 0 });
   const solidRefs = useRef<Partial<Record<SolidKind, THREE.InstancedMesh | null>>>({});
@@ -142,6 +176,9 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       solid: { rock: new THREE.DodecahedronGeometry(1, 0), coin: new THREE.CylinderGeometry(1, 1, 0.3, 12), ice: new THREE.OctahedronGeometry(1, 0) } as Record<SolidKind, THREE.BufferGeometry>,
       spike: new THREE.ConeGeometry(0.16, 1, 5).translate(0, 0.5, 0),
       bolt: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true),
+      // mũi tên dọc trục +z: thân gỗ, đầu nhọn, đuôi lông
+      arrow: mergeGeometries([new THREE.CylinderGeometry(0.022, 0.022, 0.56, 5).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.07, 0.2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.36), new THREE.BoxGeometry(0.16, 0.012, 0.16).translate(0, 0, -0.24), new THREE.BoxGeometry(0.012, 0.16, 0.16).translate(0, 0, -0.24)]),
+      flask: mergeGeometries([new THREE.SphereGeometry(0.15, 9, 7), new THREE.CylinderGeometry(0.05, 0.06, 0.14, 7).translate(0, 0.18, 0), new THREE.CylinderGeometry(0.075, 0.075, 0.04, 7).translate(0, 0.26, 0)]),
     };
   }, []);
 
@@ -231,6 +268,12 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
             const z = t.z + Math.cos(t.aim) * 0.45;
             puffs(x, t.y, z, 4, COL.smoke, 1.1, 0.62, 0.5, 0.5);
             bit("glow", x, t.y, z, COL.orange, { life: 0.12, from: 1.1, to: 1.4, add: 1, alpha: 0.8 });
+          } else if (e.kind === "archer") {
+            const x = t.x + Math.sin(t.aim) * 0.6;
+            const z = t.z + Math.cos(t.aim) * 0.6;
+            bit("star", x, t.y - 0.2, z, COL.gold, { life: 0.1, from: 0.35, to: 0.6, add: 0.5, rot: rnd() * 3 });
+          } else if (e.kind === "alchemy") {
+            puffs(t.x, t.y - 0.2, t.z, 3, POISON[1], 0.7, 0.5, 0.6, 1.2);
           } else {
             const col = e.kind === "tesla" ? COL.violet : COL.ice;
             bit("glow", t.x, t.y, t.z, col, { life: 0.2, from: 1.1, to: 1.9, add: 1, alpha: 0.85 });
@@ -247,6 +290,24 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           sparks(e.x, 0.4, e.z, 5, [COL.yellow, COL.orange], 3.4, 0.4, 0.45);
           mark("scorch", e.x, e.z, e.r * 1.7, COL.scorch, 3.2, 0.5);
           break;
+        case "splat": {
+          // bình vỡ: tia nước xanh toé lên, vũng độc do g.puddles vẽ
+          ring(e.x, e.z, e.r, POISON[0], 0.35);
+          puffs(e.x, 0.25, e.z, 6, POISON[1], 1.8, 0.75, 0.7, 1.2);
+          sparks(e.x, 0.3, e.z, 8, POISON, 2.6, 0.34, 0.5);
+          break;
+        }
+        case "slash":
+          if (e.by === "enemy" && e.boss) {
+            ring(e.x, e.z, 0.9, COL.yellow, 0.3);
+            puffs(e.x, 0.15, e.z, 5, COL.dust, 2, 0.8, 0.5, 0.8);
+            solid("rock", e.x, 0.2, e.z, 3, 2.6, 0.09, COL.dirt);
+          }
+          bit("star", e.x + (rnd() - 0.5) * 0.3, 0.6 + rnd() * 0.3, e.z + (rnd() - 0.5) * 0.3, e.by === "soldier" ? COL.white : COL.orange, { life: 0.13, from: 0.3, to: 0.7, add: 0.5, rot: rnd() * 3 });
+          break;
+        case "soldierDown":
+          puffs(e.x, 0.3, e.z, 5, COL.smoke, 1.3, 0.7, 0.6, 0.9);
+          break;
         case "zap":
           for (const p of e.points.slice(1)) {
             flash(p.x, 0.75, p.z, 0.95, COL.violet, 0.16);
@@ -261,9 +322,9 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           mark("frost", e.x, e.z, 1.5, COL.iceWhite, 1.7, 0.75);
           break;
         case "kill": {
-          const boss = e.kind === "boss";
-          flash(e.x, boss ? 1.4 : 0.7, e.z, boss ? 4 : 1.1, boss ? COL.fire : COL.white, boss ? 0.4 : 0.16);
-          puffs(e.x, 0.5, e.z, boss ? 18 : 5, boss ? COL.dark : KILL[e.kind].puff, boss ? 3 : 1.5, boss ? 1.5 : 0.7, boss ? 1 : 0.55, 1);
+          const boss = isBoss(e.kind);
+          flash(e.x, boss ? 1.4 : 0.7, e.z, boss ? 4 : 1.1, boss ? (AURA[e.kind]?.[1] ?? COL.fire) : COL.white, boss ? 0.4 : 0.16);
+          puffs(e.x, 0.5, e.z, boss ? 18 : 5, KILL[e.kind].puff, boss ? 3 : 1.5, boss ? 1.5 : 0.7, boss ? 1 : 0.55, 1);
           // golem vỡ đá, sói và dơi tan thành khói tím lấp lánh
           if (KILL[e.kind].rock) solid("rock", e.x, 0.7, e.z, boss ? 16 : 6, boss ? 5 : 3, boss ? 0.28 : 0.15, KILL[e.kind].rock!, boss ? 1.6 : 1);
           else sparks(e.x, 0.6, e.z, 6, [COL.lilac, KILL[e.kind].puff, COL.white], 2.6, 0.34, 0.5);
@@ -331,10 +392,11 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           }
           break;
         case "waveStart": {
-          const a = g.map.path[0];
-          flash(a.x + 0.5, 1, a.z, 2.6, COL.violet, 0.4);
-          puffs(a.x + 0.6, 0.6, a.z, 9, COL.deep, 2.2, 1.1, 0.8, 0.8);
-          sparks(a.x + 0.5, 1, a.z, 12, [COL.violet, COL.lilac], 3, 0.45, 0.8, -2);
+          for (const a of still.gates) {
+            flash(a.x + 0.5, 1, a.z, 2.6, COL.violet, 0.4);
+            puffs(a.x + 0.6, 0.6, a.z, 9, COL.deep, 2.2, 1.1, 0.8, 0.8);
+            sparks(a.x + 0.5, 1, a.z, 12, [COL.violet, COL.lilac], 3, 0.45, 0.8, -2);
+          }
           break;
         }
         case "leak": {
@@ -372,23 +434,38 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     const puffNow = trail.current > (high ? 0.035 : 0.07);
     if (puffNow) trail.current = 0;
 
-    // ── đạn đá bay vòng cung ──
+    // ── đạn: đá bay vòng cung, mũi tên bay thẳng, bình độc ném cao ──
     let nb = 0;
+    let na = 0;
+    let nf = 0;
     for (const s of g.shots) {
       let o = shots.current.get(s.id);
       if (!o) {
-        // đạn sinh ra ở tháp gần nhất
-        let best = g.map.pads[0];
-        for (const p of g.map.pads) if (Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(best.x - s.x, best.z - s.z)) best = p;
-        const t = g.towers.find((x) => g.map.pads[x.pad] === best);
-        o = { sx: s.x, sz: s.z, sy: t ? towerMuzzle(t.kind, t.level) + 0.3 : 2, trail: 0, seen: now };
+        const t = g.towers.find((x) => x.id === s.tower);
+        o = { sx: s.sx, sz: s.sz, sy: t ? towerMuzzle(t.kind, t.level) + 0.3 : 2, trail: 0, seen: now };
         shots.current.set(s.id, o);
       }
       o.seen = now;
       const done = Math.hypot(s.x - o.sx, s.z - o.sz);
       const left = Math.hypot(s.tx - s.x, s.tz - s.z);
       const k = Math.min(1, done / Math.max(0.01, done + left));
-      const y = o.sy + (0.45 - o.sy) * k + 4 * 0.75 * k * (1 - k);
+      const arc = s.kind === "ball" ? 3 : s.kind === "flask" ? 5 : 0.7;
+      const end = s.kind === "flask" ? 0.1 : 0.55;
+      const y = o.sy + (end - o.sy) * k + arc * k * (1 - k);
+      if (s.kind === "arrow") {
+        if (na < 64 && arrows.current) {
+          const slope = (end - o.sy + arc * (1 - 2 * k)) / Math.max(0.5, done + left);
+          _q.setFromEuler(_e.set(-Math.atan(slope), Math.atan2(s.tx - o.sx, s.tz - o.sz), 0, "YXZ"));
+          arrows.current.setMatrixAt(na++, _m.compose(_p.set(s.x, y, s.z), _q, _s.setScalar(1.25)));
+        }
+        if (puffNow) bit("glow", s.x, y, s.z, COL.white, { life: 0.16, from: 0.26, to: 0.05, alpha: 0.5, add: 0.6 });
+        continue;
+      }
+      if (s.kind === "flask") {
+        if (nf < 32 && flasks.current) flasks.current.setMatrixAt(nf++, _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 9 + s.id, 0, now * 5)), _s.setScalar(1.2)));
+        if (puffNow) bit("puff", s.x, y, s.z, POISON[1], { life: 0.4, from: 0.26, to: 0.1, alpha: 0.7, rot: rnd() * 6 });
+        continue;
+      }
       if (nb < 64 && ball.current && ballLine.current) {
         _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 11 + s.id, now * 7, 0)), _s.setScalar(0.2));
         ball.current.setMatrixAt(nb, _m);
@@ -401,6 +478,36 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     // ── thiên thạch: vòng báo trên đất, rồi khối đá cháy lao xuống ──
     sky.begin();
     floor.begin();
+    // ── lửa đuốc, quầng cổng quái, khói núi lửa ──
+    still.torches.forEach((s, i) => {
+      const t = now * 9 + i * 2.1;
+      const k = 1 + Math.sin(t) * 0.12 + Math.sin(t * 2.3) * 0.08;
+      sky.put(s.x, 1.08, s.z, 1.1 * k, COL.orange, 0.5, CELL.glow, 0, 1);
+      sky.put(s.x, 1.1, s.z, 0.46 * k, COL.orange, 0.95, CELL.flame, Math.sin(t * 0.7) * 0.12, 0.35, 1.25 + Math.sin(t * 1.7) * 0.12);
+      sky.put(s.x, 1.05, s.z, 0.26 * k, COL.yellow, 1, CELL.flame, 0, 0.5, 1.2);
+    });
+    for (const a of still.gates) {
+      floor.put(a.x + 0.9, 0.06, a.z, 3.2, gateGlow, 0.55, CELL.glow, 0, 0.6);
+      sky.put(a.x + 0.5, 0.95, a.z, 3 + Math.sin(now * 2) * 0.2, gateGlow, 0.3, CELL.glow, 0, 1);
+    }
+    for (const s of still.smoke)
+      for (let i = 0; i < 4; i++) {
+        const k = (now * 0.14 + i / 4 + s.tone) % 1;
+        sky.put(s.x + k * k * s.size * 1.2, s.top + k * s.size * 2.4, s.z - k * s.size * 0.5, s.size * (0.4 + k), s.col, Math.min(1, k * 6) * (1 - k) * 0.6, CELL.puff, i * 2 + k);
+      }
+    // ── vũng độc: mặt nước xanh sủi bọt ──
+    for (const p of g.puddles) {
+      const left = p.until - g.t;
+      const k = Math.min(1, left / 0.5);
+      floor.put(p.x, 0.05, p.z, p.r * 2.5 * (0.9 + k * 0.1), POISON[2], 0.85 * k, CELL.scorch, p.id, 0);
+      floor.put(p.x, 0.06, p.z, p.r * 2.05, POISON[0], 0.8 * k, CELL.scorch, p.id * 2 + now * 0.15, 0.15);
+      floor.put(p.x, 0.065, p.z, p.r * 2.2, POISON[1], (0.3 + Math.sin(now * 5 + p.id) * 0.1) * k, CELL.glow, 0, 0.8);
+      if (puffNow && rnd() < 0.5) {
+        const a = rnd() * 6.283;
+        const d = Math.sqrt(rnd()) * p.r * 0.85;
+        bit("ring", p.x + Math.cos(a) * d, 0.12, p.z + Math.sin(a) * d, POISON[1], { life: 0.5, from: 0.08, to: 0.3, vy: 0.5, add: 0.3 });
+      }
+    }
     const FALL = 0.5;
     for (const m of g.meteors) {
       const left = m.at - g.t;
@@ -424,11 +531,12 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         if (puffNow) puffs(x, y + 0.3, z, 2, COL.dark, 0.4, 1, 0.7, 0.4);
       }
     }
-    // trùm: tàn lửa quanh người + bụi theo bước chân
+    // trùm: tàn bay quanh người + bụi theo bước chân
     for (const en of g.enemies) {
-      if (en.kind !== "boss" || !puffNow) continue;
-      if (rnd() < 0.55) bit("spark", en.x + (rnd() - 0.5) * 1.6, 0.4 + rnd() * 2.2, en.z + (rnd() - 0.5) * 1.6, rnd() < 0.5 ? COL.orange : COL.fire, { vy: 1.2 + rnd(), life: 0.9, from: 0.34, to: 0, add: 0.9 });
-      if (rnd() < 0.2 && en.frozenUntil <= g.t) puffs(en.x, 0.15, en.z, 1, COL.dust, 1, 0.8, 0.6, 0.4);
+      const aura = puffNow && AURA[en.kind];
+      if (!aura) continue;
+      if (rnd() < 0.55) bit("spark", en.x + (rnd() - 0.5) * 1.6, 0.4 + rnd() * 2.2, en.z + (rnd() - 0.5) * 1.6, aura[rnd() < 0.5 ? 0 : 1], { vy: 1.2 + rnd(), life: 0.9, from: 0.34, to: 0, add: 0.9 });
+      if (rnd() < 0.2 && en.frozenUntil <= g.t && !en.held) puffs(en.x, 0.15, en.z, 1, COL.dust, 1, 0.8, 0.6, 0.4);
     }
 
     // ── tia sét, mũi băng, gai băng, cột sáng: tính thẳng theo tuổi của sự kiện ──
@@ -511,7 +619,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     if (g.enemies.length && g.enemies[0].frozenUntil > 0)
       for (const en of g.enemies) {
         if (en.frozenUntil <= g.t) continue;
-        const R = en.kind === "boss" ? 1.1 : 0.5;
+        const R = isBoss(en.kind) ? 1.1 : 0.5;
         for (let i = 0; i < 5; i++) {
           const a = (i / 5) * 6.283 + en.id;
           spike(en.x + Math.sin(a) * R, 0, en.z + Math.cos(a) * R, (0.5 + (i % 2) * 0.35) * (R + 0.5), 1.1, 0.4, a);
@@ -573,18 +681,22 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const m = solidRefs.current[k];
       if (!m) continue;
       m.count = count[k];
+      m.visible = m.count > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
     for (const [m, n] of [
       [ball.current, nb],
       [ballLine.current, nb],
+      [arrows.current, na],
+      [flasks.current, nf],
       [spikes.current, ns],
       [core.current, nz],
       [halo.current, nz],
     ] as const) {
       if (!m) continue;
       m.count = n;
+      m.visible = n > 0;
       m.instanceMatrix.needsUpdate = true;
     }
     sky.end();
@@ -596,9 +708,15 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       <primitive object={floor.mesh} />
       <primitive object={sky.mesh} />
       <instancedMesh ref={ball} args={[geos.rock, undefined, 64]} count={0} frustumCulled={false} castShadow={high}>
-        <meshStandardMaterial color="#8d8595" emissive="#ff6a1a" emissiveIntensity={0.18} flatShading />
+        <meshLambertMaterial color="#8d8595" emissive="#ff6a1a" emissiveIntensity={0.18} flatShading />
       </instancedMesh>
       <instancedMesh ref={ballLine} args={[geos.rockLine, outlineMaterial(0.17), 64]} count={0} frustumCulled={false} />
+      <instancedMesh ref={arrows} args={[geos.arrow, undefined, 64]} count={0} frustumCulled={false}>
+        <meshLambertMaterial color="#f3dcae" emissive="#8a5a20" emissiveIntensity={0.5} flatShading />
+      </instancedMesh>
+      <instancedMesh ref={flasks} args={[geos.flask, undefined, 32]} count={0} frustumCulled={false}>
+        <meshLambertMaterial color="#a8ff5a" emissive="#4fbf2a" emissiveIntensity={0.7} />
+      </instancedMesh>
       {SOLIDS.map((k) => (
         <instancedMesh
           key={k}
@@ -609,11 +727,11 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           count={0}
           frustumCulled={false}
         >
-          <meshStandardMaterial flatShading roughness={0.6} emissive={k === "ice" ? "#2aa7e0" : k === "coin" ? "#a86a00" : "#000000"} emissiveIntensity={k === "rock" ? 0 : 0.5} />
+          <meshLambertMaterial flatShading emissive={k === "ice" ? "#2aa7e0" : k === "coin" ? "#a86a00" : "#000000"} emissiveIntensity={k === "rock" ? 0 : 0.5} />
         </instancedMesh>
       ))}
       <instancedMesh ref={spikes} args={[geos.spike, undefined, 160]} count={0} frustumCulled={false}>
-        <meshStandardMaterial color="#c9f4ff" emissive="#3fb8f0" emissiveIntensity={0.45} flatShading roughness={0.2} />
+        <meshLambertMaterial color="#c9f4ff" emissive="#3fb8f0" emissiveIntensity={0.45} flatShading />
       </instancedMesh>
       <instancedMesh ref={halo} args={[geos.bolt, undefined, MAX_BOLT]} count={0} frustumCulled={false} renderOrder={5}>
         <meshBasicMaterial color="#a05cff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

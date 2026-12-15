@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
+import { isBoss } from "@/lib/phao-dai/config";
 import type { MapTheme } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
@@ -40,13 +41,13 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         let size = 13;
         let y0 = 1.1;
         let life = 0.7;
-        if (e.type === "hit" && high) {
+        if (e.type === "hit" && high && !e.poison) {
           text = String(e.dmg);
           size = e.dmg >= 60 ? 17 : 13;
         } else if (e.type === "kill") {
           text = `+${e.gold}`;
           color = "#ffd65a";
-          size = e.kind === "boss" ? 22 : 15;
+          size = isBoss(e.kind) ? 22 : 15;
           y0 = 1.5;
           life = 0.9;
         } else if (e.type === "leak") {

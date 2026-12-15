@@ -7,11 +7,13 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { distanceToPath, type MapDef } from "@/lib/phao-dai/map";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { distanceToRoad, pathTable, pointAt, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import { insideIsland, islandOutline, islandShape, type IslandShape, type OutlinePoint } from "./island-shape";
 import { castleSpot, PONDS, pondDistance } from "./decor";
 import { burntTree, puffTree } from "./scenery-models";
+import { WIND } from "./wind";
 import { GROUND_PAD, groundTexture, softTexture } from "./textures";
 
 // ───────────── Dựng hình đảo ─────────────
@@ -171,10 +173,10 @@ export function IslandBoard({ map, high }: { map: MapDef; high: boolean }) {
   return (
     <group>
       <mesh geometry={geos.top} receiveShadow>
-        <meshStandardMaterial map={ground} roughness={0.95} />
+        <meshLambertMaterial map={ground} />
       </mesh>
       <mesh geometry={geos.cliff} receiveShadow castShadow={high}>
-        <meshStandardMaterial vertexColors flatShading roughness={1} />
+        <meshLambertMaterial vertexColors flatShading />
       </mesh>
       <FloatingRocks map={map} />
     </group>
@@ -193,39 +195,43 @@ function FloatingRocks({ map }: { map: MapDef }) {
       return { x: Math.cos(a) * s.hw * k, z: Math.sin(a) * s.hd * k, y: -1.5 - r.next() * 2.5, s: 0.35 + r.next() * 0.5, ph: r.next() * 6.3 };
     });
   }, [map]);
-  const refs = useRef<(THREE.Group | null)[]>([]);
+  const geo = useMemo(
+    () => tinted([[new THREE.DodecahedronGeometry(0.5, 0).scale(1, 1.5, 1).translate(0, -0.25, 0), c.rock], [new THREE.DodecahedronGeometry(0.5, 0).scale(1.05, 0.25, 1.05).translate(0, 0.2, 0), c.grass]]),
+    [c],
+  );
+  const ref = useRef<THREE.InstancedMesh>(null);
   useFrame((st) => {
+    const m = ref.current;
+    if (!m) return;
     const t = st.clock.elapsedTime;
-    refs.current.forEach((g, i) => {
-      if (!g) return;
-      const it = rocks[i];
-      g.position.y = it.y + Math.sin(t * 0.6 + it.ph) * 0.18;
-      g.rotation.y = t * 0.1 + it.ph;
-    });
+    rocks.forEach((it, i) => m.setMatrixAt(i, _m.compose(_p.set(it.x, it.y + Math.sin(t * 0.6 + it.ph) * 0.18, it.z), _q.setFromAxisAngle(_y, t * 0.1 + it.ph), _s.setScalar(it.s))));
+    m.instanceMatrix.needsUpdate = true;
   });
   return (
-    <group>
-      {rocks.map((it, i) => (
-        <group
-          key={i}
-          ref={(g) => {
-            refs.current[i] = g;
-          }}
-          position={[it.x, it.y, it.z]}
-          scale={it.s}
-        >
-          <mesh position={[0, -0.25, 0]} scale={[1, 1.5, 1]}>
-            <dodecahedronGeometry args={[0.5, 0]} />
-            <meshStandardMaterial color={c.rock} flatShading />
-          </mesh>
-          <mesh position={[0, 0.2, 0]} scale={[1.05, 0.25, 1.05]}>
-            <dodecahedronGeometry args={[0.5, 0]} />
-            <meshStandardMaterial color={c.grass} flatShading />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    <instancedMesh ref={ref} args={[geo, undefined, rocks.length]} frustumCulled={false}>
+      <meshLambertMaterial vertexColors flatShading />
+    </instancedMesh>
   );
+}
+
+/** Gộp vài hình, mỗi hình một màu (hoặc giữ màu theo đỉnh có sẵn, nhân thêm `color`) */
+function tinted(parts: [THREE.BufferGeometry, THREE.Color][]) {
+  const g = mergeGeometries(
+    parts.map(([src, color]) => {
+      const o = src.index ? src.toNonIndexed() : src.clone();
+      const n = o.attributes.position.count;
+      const old = o.attributes.color;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) col.set(old ? [old.getX(i) * color.r, old.getY(i) * color.g, old.getZ(i) * color.b] : [color.r, color.g, color.b], i * 3);
+      const out = new THREE.BufferGeometry();
+      out.setAttribute("position", o.attributes.position);
+      out.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      out.computeVertexNormals();
+      return out;
+    }),
+  );
+  g.computeBoundingSphere();
+  return g;
 }
 
 // ───────────── Đảo nhỏ xa xa ─────────────
@@ -233,72 +239,52 @@ function FloatingRocks({ map }: { map: MapDef }) {
 /** Đảo nhỏ ở nền (nhạt dần về màu trời cho có chiều sâu), có cây, nhấp nhô chậm */
 export function FarIslets({ map }: { map: MapDef }) {
   const lava = !!map.theme.river;
-  const list = useMemo(() => {
+  const geo = useMemo(() => {
     const sky = new THREE.Color(map.theme.skyBottom);
     const fade = (col: THREE.Color, k: number) => col.clone().lerp(sky, k);
     const base = cliffColors(map);
+    const tree = lava ? burntTree() : puffTree("#4f9a6a", "#b9e37a");
+    const leaf = new THREE.Color(lava ? "#ffffff" : "#e6f0ff");
+    const white = new THREE.Color("#ffffff");
     const spots = [
       { x: -21, y: -1.5, z: -12, s: 1, haze: 0.12 },
       { x: 20, y: 2.5, z: -14, s: 0.75, haze: 0.2 },
       { x: -19, y: -5, z: 10, s: 0.8, haze: 0.14 },
       { x: 23, y: -3.5, z: 9, s: 1.1, haze: 0.08 },
     ];
-    return spots.map((sp, i) => {
-      const s: IslandShape = { hw: 2.4 * sp.s, hd: 1.7 * sp.s, r: 1.3 * sp.s };
-      const outline = islandOutline(s, 40, 900 + i, 0.3 * sp.s);
-      const c = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, fade(v, sp.haze)])) as typeof base;
-      return {
-        ...sp,
-        top: topGeometry(outline, 1, 1),
-        cliff: cliffGeometry(outline, islandLevels(c, 0.45 * sp.s), new THREE.Vector3(0, -3.6 * sp.s, 0), 70 + i),
-        grass: c.grass,
-        trees: Array.from({ length: 2 + (i % 2) }, (_, k) => ({ x: (k - 0.8) * 1.1 * sp.s, z: ((k * 37) % 5) * 0.2 - 0.4, s: (0.9 + (k % 2) * 0.35) * sp.s })),
-      };
-    });
-  }, [map]);
-  const tree = useMemo(() => (lava ? burntTree() : puffTree("#4f9a6a", "#b9e37a")), [lava]);
-  const refs = useRef<(THREE.Group | null)[]>([]);
+    return tinted(
+      spots.flatMap((sp, i): [THREE.BufferGeometry, THREE.Color][] => {
+        const s: IslandShape = { hw: 2.4 * sp.s, hd: 1.7 * sp.s, r: 1.3 * sp.s };
+        const outline = islandOutline(s, 40, 900 + i, 0.3 * sp.s);
+        const c = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, fade(v, sp.haze)])) as typeof base;
+        return [
+          [topGeometry(outline, 1, 1).translate(sp.x, sp.y, sp.z), c.grass],
+          [cliffGeometry(outline, islandLevels(c, 0.45 * sp.s), new THREE.Vector3(0, -3.6 * sp.s, 0), 70 + i).translate(sp.x, sp.y, sp.z), white],
+          ...Array.from({ length: 2 + (i % 2) }, (_, k): [THREE.BufferGeometry, THREE.Color] => {
+            const ts = (0.9 + (k % 2) * 0.35) * sp.s;
+            return [tree.clone().scale(ts, ts, ts).translate(sp.x + (k - 0.8) * 1.1 * sp.s, sp.y, sp.z + ((k * 37) % 5) * 0.2 - 0.4), leaf];
+          }),
+        ];
+      }),
+    );
+  }, [map, lava]);
+  const ref = useRef<THREE.Mesh>(null);
   useFrame((st) => {
-    const t = st.clock.elapsedTime;
-    refs.current.forEach((g, i) => {
-      if (g) g.position.y = list[i].y + Math.sin(t * 0.35 + i * 1.7) * 0.3;
-    });
+    if (ref.current) ref.current.position.y = Math.sin(st.clock.elapsedTime * 0.35) * 0.3;
   });
   return (
-    <group>
-      {list.map((it, i) => (
-        <group
-          key={i}
-          ref={(g) => {
-            refs.current[i] = g;
-          }}
-          position={[it.x, it.y, it.z]}
-        >
-          <mesh geometry={it.top}>
-            <meshStandardMaterial color={it.grass} flatShading fog={false} />
-          </mesh>
-          <mesh geometry={it.cliff}>
-            <meshStandardMaterial vertexColors flatShading fog={false} />
-          </mesh>
-          {it.trees.map((t, k) => (
-            <mesh key={k} geometry={tree} position={[t.x, 0, t.z]} scale={t.s}>
-              <meshStandardMaterial vertexColors flatShading fog={false} color={lava ? "#ffffff" : "#e6f0ff"} />
-            </mesh>
-          ))}
-        </group>
-      ))}
-    </group>
+    <mesh ref={ref} geometry={geo}>
+      <meshLambertMaterial vertexColors flatShading fog={false} />
+    </mesh>
   );
 }
 
 // ───────────── Cỏ + hoa đung đưa ─────────────
 
-/** Thời gian gió dùng chung cho mọi vật liệu đung đưa */
-const WIND = { value: 0 };
 
 /** Vật liệu có gió: đỉnh càng cao (theo y) càng lắc; hướng gió cố định trong thế giới */
-export function windMaterial(height: number, key: string, strength = 1) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+function windMaterial(height: number, key: string, strength = 1) {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = WIND;
     shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;").replace(
@@ -381,10 +367,10 @@ interface Sprout {
 /** Chỗ trống để mọc cỏ: trong đảo, tránh đường, bệ, lâu đài, cổng quái, sông */
 function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: number }) {
   if (!insideIsland(map, x, z, 0.25)) return false;
-  if (distanceToPath(map.path, { x, z }) < 1.08) return false;
+  if (distanceToRoad(map, { x, z }) < 1.08) return false;
   if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 0.95)) return false;
   if (Math.hypot(map.core.x - x, map.core.z - z) < 1.3) return false;
-  if (Math.hypot(map.path[0].x - x, map.path[0].z - z) < 1.6) return false;
+  if (map.paths.some(([a]) => Math.hypot(a.x - x, a.z - z) < 1.6)) return false;
   if (Math.hypot(castle.x - x, castle.z - z) < 1.9) return false;
   const rv = map.theme.river;
   if (rv && Math.abs(x - rv.x) < rv.width / 2 + 0.55) return false;
@@ -428,18 +414,15 @@ export function Grass({ map, high }: { map: MapDef; high: boolean }) {
       }
     }
     // dải cỏ dày hai bên mép đường (làm mềm viền đường như tranh vẽ)
-    for (let i = 1; i < map.path.length; i++) {
-      const a = map.path[i - 1];
-      const b = map.path[i];
-      const len = Math.hypot(b.x - a.x, b.z - a.z);
-      const dx = (b.x - a.x) / len;
-      const dz = (b.z - a.z) / len;
-      for (let t = 0; t < len; t += high ? 0.35 : 0.7) {
+    for (const path of map.paths) {
+      const road = pathTable(path);
+      for (let d = 0; d < road.length; d += high ? 0.35 : 0.7) {
+        const p = pointAt(road, d);
         for (const side of [-1, 1]) {
           if (r.next() < 0.35) continue;
-          const off = 1.12 + r.next() * 0.25;
-          const x = a.x + dx * t - dz * off * side;
-          const z = a.z + dz * t + dx * off * side;
+          const off = (1.12 + r.next() * 0.25) * side;
+          const x = p.x + Math.cos(p.angle) * off;
+          const z = p.z - Math.sin(p.angle) * off;
           if (!grassFree(map, x, z, castle)) continue;
           const col = g2.clone().lerp(g1, r.next() * 0.6);
           if (lava) col.lerp(dry, 0.55);
@@ -576,40 +559,26 @@ export function Birds({ map }: { map: MapDef }) {
     g.computeVertexNormals();
     return g;
   }, []);
-  const refs = useRef<(THREE.Group | null)[]>([]);
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const body = useMemo(() => new THREE.Matrix4(), []);
   useFrame((st) => {
+    const m = ref.current;
+    if (!m) return;
     const t = st.clock.elapsedTime;
-    refs.current.forEach((g, i) => {
-      if (!g) return;
-      const b = birds[i];
+    birds.forEach((b, i) => {
       const R = b.flock ? 15 : 11;
       const a = t * (b.flock ? 0.09 : -0.12) + b.flock * 2.4 - b.off * 0.12;
       const y = (b.flock ? 7 : 5.5) + Math.sin(t * 0.8 + b.ph) * 0.3;
-      g.position.set(Math.cos(a) * R * 1.3 + Math.cos(a) * b.side, y, Math.sin(a) * R * 0.85 + Math.sin(a) * b.side);
-      g.rotation.y = -a + (b.flock ? 0 : Math.PI);
+      body.compose(_p.set(Math.cos(a) * R * 1.3 + Math.cos(a) * b.side, y, Math.sin(a) * R * 0.85 + Math.sin(a) * b.side), _q.setFromAxisAngle(_y, -a + (b.flock ? 0 : Math.PI)), _s.setScalar(1));
       const flap = Math.sin(t * 9 + b.ph) * 0.55;
-      const [l, r] = g.children;
-      l.rotation.z = flap;
-      r.rotation.z = Math.PI - flap;
+      m.setMatrixAt(i * 2, _m.makeRotationZ(flap).premultiply(body));
+      m.setMatrixAt(i * 2 + 1, _m.makeRotationZ(Math.PI - flap).premultiply(body));
     });
+    m.instanceMatrix.needsUpdate = true;
   });
   return (
-    <group>
-      {birds.map((_, i) => (
-        <group
-          key={i}
-          ref={(g) => {
-            refs.current[i] = g;
-          }}
-        >
-          <mesh geometry={wing}>
-            <meshBasicMaterial color={lava ? "#2a1e1e" : "#3d4660"} side={THREE.DoubleSide} />
-          </mesh>
-          <mesh geometry={wing}>
-            <meshBasicMaterial color={lava ? "#2a1e1e" : "#3d4660"} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
-      ))}
-    </group>
+    <instancedMesh ref={ref} args={[wing, undefined, birds.length * 2]} frustumCulled={false}>
+      <meshBasicMaterial color={lava ? "#5a3a44" : "#f4f7ff"} side={THREE.DoubleSide} />
+    </instancedMesh>
   );
 }
