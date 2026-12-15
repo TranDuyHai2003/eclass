@@ -17,20 +17,20 @@ import type { GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Cine, Controller } from "./controller";
 import { Actors } from "./Actors";
-import { distanceOf, fitView, isPortrait, type Lens, placeCamera, pose, toGround, toScreen, type View } from "./camera";
+import { distanceOf, Homes, isPortrait, type Lens, nearAngle, placeCamera, pose, TILT, toGround, toScreen, TURN_STEP, type View } from "./camera";
 import { CoreGem } from "./Castle";
 import { loadPaint } from "./creatures";
 import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
 import { Fx } from "./Fx";
 import { Birds, Grass, Motes } from "./Island";
 import { Land } from "./Land";
-import { rimOf } from "./terrain";
 import { Scenery } from "./Scenery";
-import { shadowStamp } from "./shadows";
+import { markShadows, shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
 import { lavaTexture, mistTexture, softTexture } from "./textures";
 import { Tower, TowerExtras, TowerWarmup } from "./Towers";
 import { BASE, TOWER_TOP } from "./tower-spec";
+import { FIELD, LAND_GLSL, setTurn, turnUniforms } from "./turn";
 
 /**
  * Chặn điểm ảnh hỏng: tam giác flatShading nhìn gần như cạnh cho pháp tuyến NaN, mặt quá sát đèn điểm thì sáng gần vô hạn.
@@ -68,13 +68,18 @@ export interface SceneProps {
 const HORIZON: Record<string, string> = { valley: "#bcd9c8", mist: "#cfdcec", lava: "#84495a" };
 
 /** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
-export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ }: { ctrl: Controller; tier: Tier; az?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
+export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, face }: { ctrl: Controller; tier: Tier; az?: number; face?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
   const map = ctrl.game.map;
   const th = map.theme;
   const lava = !!th.river;
   /** có bóng đổ thật + đủ hạt / hoa cỏ */
   const high = tier !== "low";
   useEffect(loadPaint, []);
+  // hướng gốc; trong trận CameraRig đổi tiếp theo góc người chơi xoay
+  useLayoutEffect(() => {
+    FIELD.value.set(map.width / 2, map.depth / 2, 0);
+    setTurn(az, az);
+  }, [map, az]);
   const horizon = HORIZON[map.id] ?? HORIZON.valley;
   return (
     <>
@@ -101,12 +106,12 @@ export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ }: {
       {/* đèn hắt lạnh phía đối diện: mặt khuất nắng ngả lam thay vì tối xỉn */}
       <directionalLight position={[9, 6, -8]} intensity={lava ? 0.25 : 0.45} color={lava ? "#ff9a6a" : "#9cc4ff"} />
       <Suspense fallback={null}>
-        <Land map={map} high={high} az={az} />
+        <Land map={map} high={high} az={az} face={face} />
       </Suspense>
       <Grass map={map} high={high} />
       <Motes map={map} high={high} />
       <Birds map={map} />
-      {th.river && <River ctrl={ctrl} map={map} high={tier === "high"} az={az} />}
+      {th.river && <River ctrl={ctrl} map={map} high={tier === "high"} />}
       {th.mist > 0 && !hide && <MistVeil map={map} high={high} />}
       <Portal ctrl={ctrl} az={az} />
       {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
@@ -223,22 +228,25 @@ function shakeAmount(ctrl: Controller) {
 
 /** Giới hạn phóng to so với khung vừa vùng chơi; thu nhỏ tối đa = thấy cả đảo */
 const ZOOM_MAX = 2.4;
+const ZOOM_MIN = 0.8;
 /** Kéo quá bấy nhiêu điểm ảnh thì là kéo camera, không phải bấm */
 const DRAG_PX = 7;
 
 /**
  * Máy quay phối cảnh nhìn chéo (camera.ts). Dọc màn hình thì xoay để đường đi chạy từ trên xuống.
  * Mặc định khung vừa VÙNG CHƠI (đường + bệ); kéo một ngón / chuột để dời, chụm hai ngón / lăn chuột để phóng to thu nhỏ,
- * chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch điểm bấm.
+ * giữ chuột phải / vặn hai ngón / nút xoay để đổi hướng nhìn, chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch điểm bấm.
  */
 function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop: number; insetBottom: number }) {
   const cam = useRef<THREE.PerspectiveCamera>(null);
   const size = useThree((s) => s.size);
   const dom = useThree((s) => s.gl.domElement);
-  const view = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1 });
-  const goal = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1 });
+  const view = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1, az: 0 });
+  const goal = useRef<View>({ x: 0, y: 0, z: 0, zoom: 1, el: 1, az: 0 });
   /** Khung đang hiện (chưa rung), để đổi toạ độ thế giới ra điểm ảnh */
   const shown = useRef<View>(view.current);
+  /** Góc máy lúc vẽ bóng đổ gần nhất */
+  const shadowAz = useRef(0);
   /** Đoạn máy quay bay: w = 1 ở khung đặc biệt, 0 ở khung người chơi đang đặt */
   const fly = useRef<{ w: number; kind: Cine["kind"]; x: number; z: number }>({ w: ctrl.cine?.kind === "intro" ? 1 : 0, kind: "intro", x: 0, z: 0 });
 
@@ -246,24 +254,33 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const map = ctrl.game.map;
     const tall = isPortrait(size.width, size.height);
     const p = pose(tall);
-    const lens: Lens = { width: size.width, height: size.height, insetTop, insetBottom: insetBottom + (tall ? 76 : 0), insetRight: tall ? 0 : 64, az: viewAzimuth(size.width, size.height), fov: p.fov };
+    const lens: Lens = { width: size.width, height: size.height, insetTop, insetBottom: insetBottom + (tall ? 76 : 0), insetRight: tall ? 0 : 64, fov: p.fov };
+    const az = viewAzimuth(size.width, size.height);
     const pts = [...map.paths.flatMap((road) => road.filter((_, i) => i % 4 === 0)), ...map.pads].flatMap((q) => [-1, 1].flatMap((i) => [{ x: q.x + i, y: 0, z: q.z + i }, { x: q.x + i, y: 1.6, z: q.z - i }]));
     // bệ Pha Lê to hơn bệ tháp, viên đá cao
     for (const i of [-1.6, 1.6]) pts.push({ x: map.core.x + i, y: 0, z: map.core.z + i }, { x: map.core.x + i, y: 0, z: map.core.z - i });
     pts.push({ x: map.core.x, y: 3, z: map.core.z });
-    const home = fitView(lens, p.el, pts);
-    return { lens, home, zMin: home.zoom * 0.8, zMax: home.zoom * ZOOM_MAX, halfW: map.width / 2, halfD: map.depth / 2 };
+    const homes = new Homes(lens, p.el, az, pts);
+    return { lens, az, homes, home: homes.get(az), halfW: map.width / 2, halfD: map.depth / 2 };
   }, [ctrl, size, insetTop, insetBottom]);
 
   /** Giữ khung nhìn quanh vùng chơi: càng phóng to càng dời được xa */
   const clamp = (w: View) => {
     const f = frame;
-    w.zoom = Math.min(f.zMax, Math.max(f.zMin, w.zoom));
-    const k = Math.max(0, 1 - f.home.zoom / w.zoom) + 0.06;
+    const home = f.homes.get(w.az);
+    w.zoom = Math.min(home.zoom * ZOOM_MAX, Math.max(home.zoom * ZOOM_MIN, w.zoom));
+    w.el = Math.min(TILT.max, Math.max(TILT.min, w.el));
+    const k = Math.max(0, 1 - home.zoom / w.zoom) + 0.06;
     const lim = (c: number, mid: number, r: number) => Math.min(mid + r, Math.max(mid - r, c));
-    w.x = lim(w.x, f.home.x, f.halfW * k);
-    w.z = lim(w.z, f.home.z, f.halfD * k);
+    w.x = lim(w.x, home.x, f.halfW * k);
+    w.z = lim(w.z, home.z, f.halfD * k);
     return w;
+  };
+  /** Xoay tới góc `az`: giữ nguyên phần người chơi đã dời và phóng so với khung mặc định của góc đó */
+  const spin = (w: View, az: number): View => {
+    const a = frame.homes.get(w.az);
+    const b = frame.homes.get(az);
+    return { ...w, az, x: w.x + b.x - a.x, z: w.z + b.z - a.z, zoom: (w.zoom * b.zoom) / a.zoom };
   };
 
   const place = (c: THREE.PerspectiveCamera, w: View) => {
@@ -297,7 +314,9 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const pts = new Map<number, { x: number; y: number }>();
     /** Điểm mặt đất dưới ngón tay lúc bắt đầu kéo */
     let start: { x: number; y: number; gx: number; gz: number } | null = null;
-    let pinch: { d: number; zoom: number; gx: number; gz: number } | null = null;
+    let pinch: { d: number; a: number; zoom: number; az: number; gx: number; gz: number; twist: boolean } | null = null;
+    /** Đang giữ chuột phải để xoay */
+    let turn: { x: number; y: number; from: View } | null = null;
     const local = (e: { clientX: number; clientY: number }) => {
       const r = dom.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -309,7 +328,8 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     };
     /** Khung nhìn phóng `zoom` mà điểm mặt đất (gx, gz) vẫn nằm dưới điểm ảnh (sx, sy) */
     const pin = (from: View, zoom: number, gx: number, gz: number, sx: number, sy: number): View => {
-      const w = { ...from, zoom: Math.min(frame.zMax, Math.max(frame.zMin, zoom)) };
+      const z0 = frame.homes.get(from.az).zoom;
+      const w = { ...from, zoom: Math.min(z0 * ZOOM_MAX, Math.max(z0 * ZOOM_MIN, zoom)) };
       const g = toGround(L, w, sx, sy);
       return { ...w, x: w.x + gx - g.x, z: w.z + gz - g.z };
     };
@@ -322,12 +342,17 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const beginPinch = () => {
       const [a, b] = [...pts.values()];
       const g = toGround(L, view.current, (a.x + b.x) / 2, (a.y + b.y) / 2);
-      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), zoom: view.current.zoom, gx: g.x, gz: g.z };
+      pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), a: Math.atan2(b.y - a.y, b.x - a.x), zoom: view.current.zoom, az: view.current.az, gx: g.x, gz: g.z, twist: false };
       ctrl.gestureMoved = true;
     };
     // chạm / bấm đúp tại chỗ → về khung mặc định
     let lastTap = { at: -1e9, x: 0, y: 0 };
     const down = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button === 2 && !ctrl.cine) {
+        turn = { ...local(e), from: { ...goal.current } };
+        ctrl.gestureMoved = true;
+        return;
+      }
       if (e.pointerType === "mouse" && e.button !== 0) return;
       // đang lia máy quay: bấm là bỏ qua, không tính là chọn bệ
       if (ctrl.cine && ctrl.cine.kind !== "win") {
@@ -350,12 +375,27 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       else if (pts.size === 2) beginPinch();
     };
     const move = (e: PointerEvent) => {
+      if (turn && e.pointerType === "mouse") {
+        const p = local(e);
+        const w = spin(turn.from, turn.from.az - (p.x - turn.x) * 0.006);
+        set({ ...w, el: turn.from.el + (p.y - turn.y) * 0.004 }, false);
+        return;
+      }
       if (!pts.has(e.pointerId)) return;
       pts.set(e.pointerId, local(e));
       if (pts.size >= 2 && pinch) {
         const [a, b] = [...pts.values()];
         const zoom = pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
-        set(pin(view.current, zoom, pinch.gx, pinch.gz, (a.x + b.x) / 2, (a.y + b.y) / 2), true);
+        // vặn hai ngón: quá một chút mới tính là xoay, để chụm thường không làm lệch hướng
+        let da = Math.atan2(b.y - a.y, b.x - a.x) - pinch.a;
+        da = Math.atan2(Math.sin(da), Math.cos(da));
+        if (!pinch.twist && Math.abs(da) > 0.2) {
+          pinch.twist = true;
+          pinch.a += da;
+          da = 0;
+        }
+        const from = pinch.twist ? { ...view.current, az: pinch.az + da } : view.current;
+        set(pin(from, zoom, pinch.gx, pinch.gz, (a.x + b.x) / 2, (a.y + b.y) / 2), true);
         return;
       }
       if (!start) return;
@@ -365,6 +405,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       set(pin(view.current, view.current.zoom, start.gx, start.gz, p.x, p.y), true);
     };
     const up = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button === 2) turn = null;
       if (!pts.delete(e.pointerId)) return;
       if (ctrl.gestureMoved) lastTap.at = -1e9;
       pinch = null;
@@ -378,7 +419,17 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       const g = toGround(L, from, p.x, p.y);
       set(pin(from, from.zoom * Math.exp(-e.deltaY * 0.0015), g.x, g.z, p.x, p.y), false);
     };
-    ctrl.resetView = () => set({ ...frame.home }, false);
+    const menu = (e: Event) => e.preventDefault();
+    ctrl.resetView = () => set({ ...frame.home, az: nearAngle(goal.current.az, frame.az) }, false);
+    ctrl.turnView = (steps, tilt = 0) => {
+      const g = goal.current;
+      // về đúng nấc gần nhất theo chiều xoay
+      const at = (g.az - frame.az) / TURN_STEP;
+      const az = steps ? frame.az + (steps > 0 ? Math.floor(at + 0.35) + steps : Math.ceil(at - 0.35) + steps) * TURN_STEP : g.az;
+      set({ ...spin(g, az), el: g.el + tilt }, false);
+    };
+    ctrl.viewAngle = () => ({ az: view.current.az - frame.az, el: view.current.el });
+    dom.addEventListener("contextmenu", menu);
     dom.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -390,7 +441,8 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       dom.removeEventListener("wheel", wheel);
-      ctrl.resetView = null;
+      dom.removeEventListener("contextmenu", menu);
+      ctrl.resetView = ctrl.turnView = ctrl.viewAngle = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp chỉ đọc frame đã có trong deps
   }, [dom, ctrl, frame]);
@@ -402,10 +454,28 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     const w = view.current;
     const g = goal.current;
     const k = 1 - Math.exp(-dt * 14);
-    if (Math.abs(g.zoom - w.zoom) > 1e-4 * g.zoom || Math.abs(g.x - w.x) > 1e-4 || Math.abs(g.z - w.z) > 1e-4) {
-      w.zoom += (g.zoom - w.zoom) * k;
-      w.x += (g.x - w.x) * k;
-      w.z += (g.z - w.z) * k;
+    if (Math.abs(g.zoom - w.zoom) > 1e-4 * g.zoom || Math.abs(g.x - w.x) > 1e-4 || Math.abs(g.z - w.z) > 1e-4 || Math.abs(g.az - w.az) > 1e-4 || Math.abs(g.el - w.el) > 1e-4) {
+      // xoay chậm hơn kéo một chút cho mắt theo kịp
+      const kt = 1 - Math.exp(-dt * 7);
+      const turning = Math.abs(g.az - w.az) > 1e-3;
+      w.az += (g.az - w.az) * kt;
+      w.el += (g.el - w.el) * kt;
+      if (turning) {
+        const a = frame.homes.get(w.az);
+        const b = frame.homes.get(g.az);
+        w.zoom = (g.zoom * a.zoom) / b.zoom;
+        w.x = g.x + a.x - b.x;
+        w.z = g.z + a.z - b.z;
+      } else {
+        w.zoom += (g.zoom - w.zoom) * k;
+        w.x += (g.x - w.x) * k;
+        w.z += (g.z - w.z) * k;
+      }
+    }
+    // cây che đường vừa co / mọc lại theo hướng nhìn: tới nơi mới vẽ lại bóng đổ một lượt
+    if (Math.abs(g.az - w.az) < 0.02 && Math.abs(w.az - shadowAz.current) > 0.05) {
+      shadowAz.current = w.az;
+      markShadows();
     }
     const cine = ctrl.cine;
     const f = fly.current;
@@ -417,7 +487,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
     if (ctrl.flying) {
       const e = f.w * f.w * (3 - 2 * f.w);
       const home = frame.home;
-      const { az } = frame.lens;
+      const { az } = w;
       const wide = size.width > size.height;
       // thắng: bảng kết quả nằm giữa màn hình nên lâu đài né sang phải (máy ngang) hoặc lên trên (máy dọc)
       const aside = (p: View): View => {
@@ -426,13 +496,14 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       };
       const t: View =
         f.kind === "intro"
-          ? { ...home, zoom: home.zoom * 0.62, el: home.el - 0.3 }
+          ? { ...home, zoom: home.zoom * 0.62, el: home.el - 0.22, az: az - 0.9 }
           : f.kind === "boss"
-            ? { x: f.x, y: 1.2, z: f.z, zoom: home.zoom * 2.1, el: home.el - 0.22 }
-            : aside({ x: f.x, y: 1.6, z: f.z, zoom: home.zoom * 1.35, el: home.el - 0.16 });
+            ? { x: f.x, y: 1.2, z: f.z, zoom: home.zoom * 2.1, el: home.el - 0.22, az }
+            : aside({ x: f.x, y: 1.6, z: f.z, zoom: home.zoom * 1.35, el: home.el - 0.16, az: az + Math.sin(ctrl.clock * 0.18) * 0.25 });
       const mix = (a: number, b: number) => a + (b - a) * e;
-      place(c, { x: mix(w.x, t.x), y: mix(w.y, t.y), z: mix(w.z, t.z), el: mix(w.el, t.el), zoom: Math.exp(mix(Math.log(w.zoom), Math.log(t.zoom))) });
+      place(c, { x: mix(w.x, t.x), y: mix(w.y, t.y), z: mix(w.z, t.z), el: mix(w.el, t.el), az: mix(w.az, t.az), zoom: Math.exp(mix(Math.log(w.zoom), Math.log(t.zoom))) });
     } else place(c, w);
+    setTurn(shown.current.az, frame.az);
     // sương xa tính từ điểm ngắm: vùng chơi luôn trong, chỉ phần đất phía xa nhạt dần vào chân trời
     if (s.scene.fog instanceof THREE.Fog) {
       const d = distanceOf(frame.lens, shown.current.zoom);
@@ -452,17 +523,21 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
 
 // ───────────── Bản đồ tĩnh ─────────────
 
-/** Sông dung nham chảy từ chân trời ra phía trước màn hình (texture dịch dần); cầu nằm trong khối cảnh tĩnh */
-function River({ ctrl, map, high, az }: { ctrl: Controller; map: MapDef; high: boolean; az: number }) {
+/** Nước chảy xuống theo bìa đất ở phía xa, không lơ lửng giữa trời */
+function sink(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: string }) {
+  Object.assign(s.uniforms, turnUniforms());
+  s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${LAND_GLSL}`).replace("#include <project_vertex>", "transformed.z -= landDrop((modelMatrix * vec4(transformed, 1.0)).xz);\n#include <project_vertex>");
+}
+
+/** Sông dung nham chảy suốt cảnh (texture dịch dần); cầu nằm trong khối cảnh tĩnh */
+function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boolean }) {
   const rv = map.theme.river!;
-  // màn ngang: dừng ở bìa đất phía xa; màn dọc: chảy ngang qua cả khung hình
-  const z0 = az > 1 ? -30 : -(rimOf(az) + 0.5);
-  const len = 18 - z0;
+  const len = 92;
   const tex = useMemo(() => {
     const t = lavaTexture().clone();
     t.repeat.set(1, len / 4);
     return t;
-  }, [len]);
+  }, []);
   const glow = useRef<THREE.MeshBasicMaterial>(null);
   const flow = useRef<THREE.MeshBasicMaterial>(null);
   useFrame((_, d) => {
@@ -470,16 +545,16 @@ function River({ ctrl, map, high, az }: { ctrl: Controller; map: MapDef; high: b
     if (glow.current) glow.current.opacity = 0.35 + Math.sin(ctrl.clock * 2.4) * 0.12;
   });
   return (
-    <group position={[rv.x, 0, z0 + len / 2]}>
+    <group position={[rv.x, 0, 0]}>
       <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width, len]} />
-        <meshBasicMaterial ref={flow} map={tex} toneMapped={false} />
+        <planeGeometry args={[rv.width, len, 1, 90]} />
+        <meshBasicMaterial ref={flow} onBeforeCompile={sink} map={tex} toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width * 2.6, len]} />
-        <meshBasicMaterial ref={glow} map={softTexture()} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        <planeGeometry args={[rv.width * 2.6, len, 1, 90]} />
+        <meshBasicMaterial ref={glow} onBeforeCompile={sink} map={softTexture()} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
-      {high && <pointLight position={[0, 1.2, -(z0 + len / 2)]} color={rv.glow} intensity={10} distance={9} />}
+      {high && <pointLight position={[0, 1.2, 0]} color={rv.glow} intensity={10} distance={9} />}
     </group>
   );
 }

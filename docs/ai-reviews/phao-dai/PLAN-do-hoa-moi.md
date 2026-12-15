@@ -286,3 +286,17 @@ nối mép ảnh cỏ và nén WebP. Đổi đường đi trong `map.ts` thì ph
 
 **Bẫy đã gặp:** `useFrame` có số ưu tiên dương làm React Three Fiber thôi tự vẽ (màn hình trống); công cụ đo phải đóng trình duyệt ẩn, nếu không
 số đo sau chậm dần.
+
+## 11. GĐ 8: nhân vật màn chọn vẽ tay, toàn màn hình, xoay góc nhìn (Hải yêu cầu 15/12, đang tạm dừng)
+
+| Phần | Cách làm | File |
+|---|---|---|
+| Nhân vật màn chọn | Ba anh hùng Gemini vẽ, tách nền, đứng trong cảnh 3D: thở, áo choàng lay, nhún khi đổi bản đồ / độ khó | `Hero.tsx`, `HeroScene.tsx`, `nen/hero-*.webp` |
+| Toàn màn hình | Nút ở màn chọn và trong trận, phím F; tự ẩn ở máy không hỗ trợ (iPhone) | `fullscreen.tsx` |
+| Xoay góc nhìn | Hai nút xoay 45°, kéo chuột phải, vặn hai ngón, phím mũi tên; đất, rừng và vật che đổi theo góc ngay trên card hình | `turn.ts`, `camera.ts`, `terrain.ts`, `decor.ts`, `CameraRig` |
+| Cảnh | Trời kín 360°, bóng mây trôi, hai lớp cỏ trộn, nước mới, thêm cụm vật mốc | `Land.tsx`, `Scenery.tsx`, `batch.ts` |
+
+**Còn phải làm:** chụp lại màn dọc khi xoay (vừa hạ đất phía sau từ 16 xuống 60), bấm thử nút toàn màn hình thật, thêm bước e2e cho hai nút
+mới, chạy đủ `npm test` + e2e, đo trên điện thoại thật.
+
+**Vẽ lại nhân vật:** ảnh gốc `~/workspace/eclass-game-ve/goc/hero-*.png`, tách nền bằng `tach-nen.mjs` cùng thư mục.

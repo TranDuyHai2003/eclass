@@ -191,3 +191,8 @@ Nên làm 36 file P1 trước, khoảng 1–2 buổi. Đủ P1 là em thay đư�
   - nhún / lật / rung cho quái;
   - sáng nhấp nháy cho Pha Lê.
 - Engine, luật chơi và câu hỏi giữ nguyên; e2e chạy lại như cũ.
+
+## 5. Ảnh Gemini vẽ đang dùng trong game
+
+Nằm ở `public/games/phao-dai/nen/`: `dat-*` (mặt đất), `co-*` (cỏ lặp), `troi-*` (chân trời), `net-co` (nét cọ), `hero-*` (ba anh hùng màn chọn).
+Ảnh gốc cỡ lớn để ngoài repo, ở `~/workspace/eclass-game-ve/goc/`.

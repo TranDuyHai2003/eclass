@@ -66,6 +66,10 @@ export class Controller {
   gestureMoved = false;
   /** Phần vẽ đăng ký: đưa camera về khung mặc định (chạm đúp lên bản đồ, test e2e) */
   resetView: (() => void) | null = null;
+  /** Xoay góc nhìn theo nấc 45° (dương = máy quay sang phải), nghiêng thêm `tilt` rad */
+  turnView: ((steps: number, tilt?: number) => void) | null = null;
+  /** Góc đang nhìn so với hướng gốc (rad) */
+  viewAngle: (() => { az: number; el: number }) | null = null;
   /** Số lệnh vẽ / tam giác của khung hình vừa rồi (phần vẽ đăng ký; đo hiệu năng ở bản dev) */
   renderInfo: (() => { calls: number; triangles: number }) | null = null;
   /** Đăng ký hàm đọc số lệnh vẽ; trả về hàm gỡ */

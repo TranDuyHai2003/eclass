@@ -6,7 +6,8 @@ import type { Topic } from "@/lib/phao-dai/questions";
 import { applyAnswer, build, castFreeze, castMeteor, sell, sellValue, startWave, upgrade, upgradeCost, raiseShield, type ActionResult, type GameEvent } from "@/lib/phao-dai/sim";
 import { sound } from "./audio";
 import { Controller, hudEqual, type Hud } from "./controller";
-import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, SoundIcon } from "./icons";
+import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, SoundIcon, TurnIcon } from "./icons";
+import { FullscreenButton } from "./fullscreen";
 import { FloatText } from "./Overlay";
 import { QuestionModal } from "./QuestionModal";
 import { Scene, type SceneProps, type TowerView } from "./Scene";
@@ -332,7 +333,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       } else if (e.key === "q" || e.key === "Q") openQuestion();
       else if (e.key === "w" || e.key === "W") triggerSkill("meteor");
       else if (e.key === "e" || e.key === "E") triggerSkill("freeze");
-      else if (e.key === "Escape") {
+      else if (e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        if (e.key === "ArrowLeft") ctrl.turnView?.(-1);
+        else if (e.key === "ArrowRight") ctrl.turnView?.(1);
+        else ctrl.turnView?.(0, e.key === "ArrowUp" ? 0.12 : -0.12);
+      } else if (e.key === "Escape") {
         setSelected(null);
         setTargeting(false);
       } else if (selected != null && "123456".includes(e.key) && !ctrl.game.towers.some((t) => t.pad === selected)) {
@@ -371,6 +377,8 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       /** Nhảy tới đợt `wave` (từ 0; bỏ trống = đợt trùm) */
       toBoss: (wave = WAVES.length - 1) => void (ctrl.game.wave = wave),
       resetView: () => ctrl.resetView?.(),
+      turnView: (n: number, tilt?: number) => ctrl.turnView?.(n, tilt),
+      viewAngle: () => ctrl.viewAngle?.() ?? null,
     };
     return () => {
       delete w.__phaoDai;
@@ -476,6 +484,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           >
             <SoundIcon muted={settings.muted} />
           </button>
+          <FullscreenButton className="pd-night hidden h-11 w-11 sm:grid" />
           <button
             type="button"
             onClick={() => {
@@ -659,6 +668,24 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           )}
         </button>
       </div>
+
+      {/* Xoay góc nhìn: màn ngang xếp cột bên trái, màn dọc nằm hai đầu hàng kỹ năng */}
+      {selected == null && !over && !bossIntro && (
+        <div className="pointer-events-none absolute bottom-[86px] left-2 flex flex-col gap-2 sm:left-3 portrait:inset-x-2 portrait:flex-row portrait:justify-between" data-testid="phao-dai-turn">
+          {([-1, 1] as const).map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => ctrl.turnView?.(d)}
+              aria-label={d < 0 ? "Xoay góc nhìn sang trái" : "Xoay góc nhìn sang phải"}
+              title={`${d < 0 ? "Xoay trái (phím ←)" : "Xoay phải (phím →)"}. Giữ chuột phải kéo để xoay tự do, bấm đúp để về góc đầu`}
+              className="pd-btn pd-night pointer-events-auto grid h-12 w-12 place-items-center portrait:mt-1.5"
+            >
+              <TurnIcon right={d > 0} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Kỹ năng: màn ngang xếp cột bên phải, màn dọc xếp hàng ngay trên thanh dưới (chỗ trống do camera.ts chừa) */}
       {selected == null && !over && !bossIntro && (

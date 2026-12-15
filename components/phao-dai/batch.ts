@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { glowPatch } from "./creatures";
 import { smoothNormals } from "./outline";
+import { CLOUD, CLOUD_GLSL, ITEM_GLSL, turnUniforms } from "./turn";
 import { WIND } from "./wind";
 
 export interface Copy {
@@ -16,6 +17,11 @@ export interface Copy {
   s: number;
   /** 0…1: pha giữa `lo` và `hi` */
   tone?: number;
+  /** Vật trong vùng chơi: những múi nhìn không che đường, cỡ còn lại khi phải co (decor.ts) */
+  bits?: number;
+  min?: number;
+  /** Vật ngoài vùng chơi: độ cao đồi dưới chân (terrain.ts) */
+  hill?: number;
 }
 export interface Item {
   geo: THREE.BufferGeometry;
@@ -28,12 +34,19 @@ export interface Item {
   sway?: { height: number; k: number };
 }
 
+/** Bốn số 16 bit đi kèm mỗi đỉnh, ITEM_GLSL (turn.ts) đọc lại */
+export function packItem(k: Copy): [number, number, number, number] {
+  const kind = k.bits != null ? 1 : k.hill != null ? 2 : 0;
+  const extra = Math.min(1, Math.max(0, kind === 1 ? (k.min ?? 0) : (k.hill ?? 0) / 4));
+  return [Math.round((k.x + 128) * 256), Math.round((k.z + 128) * 256), k.bits ?? 0, kind * 16384 + Math.round(extra * 16383)];
+}
+
 /** Gộp các bản sao. Màu ra có 4 kênh: alpha = 1 − độ tự phát sáng, như mô hình riêng */
 export function bakeItems(items: Item[]) {
   const live = items.filter((i) => i.at.length);
   const size = (f: (i: Item) => boolean) => live.reduce((a, i) => (f(i) ? a + i.at.length * i.geo.attributes.position.count : a), 0);
   const tris = (f: (i: Item) => boolean) => live.reduce((a, i) => (f(i) ? a + i.at.length * (i.geo.index?.count ?? i.geo.attributes.position.count) : a), 0);
-  const out = (n: number, ni: number) => ({ pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), col: new Uint16Array(n * 4), sway: new Uint8Array(n), index: new Uint32Array(ni), v: 0, i: 0 });
+  const out = (n: number, ni: number) => ({ pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), col: new Uint16Array(n * 4), sway: new Uint8Array(n), item: new Uint16Array(n * 4), index: new Uint32Array(ni), v: 0, i: 0 });
   const body = out(size(() => true), tris(() => true));
   const lined = (i: Item) => !!i.outline;
   const line = out(size(lined), tris(lined));
@@ -53,6 +66,7 @@ export function bakeItems(items: Item[]) {
       const sn = Math.sin(k.rot) * k.s;
       const y0 = k.y ?? 0;
       c.copy(a).lerp(b, k.tone ?? 0);
+      const tag = packItem(k);
       const write = (o: typeof body, nr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, grow: number) => {
         const base = o.v;
         for (let v = 0; v < p.count; v++) {
@@ -66,6 +80,7 @@ export function bakeItems(items: Item[]) {
           o.pos[q * 3] = k.x + x * cs + z * sn;
           o.pos[q * 3 + 1] = y0 + y * k.s;
           o.pos[q * 3 + 2] = k.z - x * sn + z * cs;
+          o.item.set(tag, q * 4);
           const l = 127 / (k.s * (Math.hypot(nx, ny, nz) || 1));
           o.nrm[q * 3] = Math.round((nx * cs + nz * sn) * l);
           o.nrm[q * 3 + 1] = Math.round(ny * k.s * l);
@@ -96,6 +111,7 @@ export function bakeItems(items: Item[]) {
   const geometry = (o: typeof body, color: boolean) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(o.pos, 3));
+    g.setAttribute("aItem", new THREE.BufferAttribute(o.item, 4));
     if (color) {
       g.setAttribute("normal", new THREE.BufferAttribute(o.nrm, 3, true));
       g.setAttribute("color", new THREE.BufferAttribute(o.col, 4, true));
@@ -118,18 +134,35 @@ export function batchMaterial(high: boolean) {
   m.onBeforeCompile = (s) => {
     glowPatch(s);
     s.uniforms.uWind = WIND;
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;\nattribute float aSway;").replace(
+    s.uniforms.uCloud = CLOUD;
+    Object.assign(s.uniforms, turnUniforms());
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nuniform float uWind;\nattribute float aSway;\nvarying vec2 vSpot;\n${ITEM_GLSL}`).replace(
       "#include <begin_vertex>",
-      `#include <begin_vertex>
+      `vec3 transformed = itemSpot(position);
+      vSpot = transformed.xz;
       float gust = sin(uWind * 1.5 + position.x * 0.42 + position.z * 0.27) * 0.5 + 0.5;
       transformed += vec3(0.07 + 0.11 * gust, 0.0, 0.045 * sin(uWind * 2.6 + position.z * 1.3 + position.x)) * aSway;`,
     );
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vSpot;\n${CLOUD_GLSL}`).replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= cloudShade(vSpot);");
   };
   m.customProgramCacheKey = () => `phao-dai-batch-${high}`;
   mats.set(high, m);
   return m;
 }
 
+/** Chỉ đặt lại chỗ theo góc nhìn (viền, bóng đổ) */
+function follow<M extends THREE.Material>(m: M, key: string): M {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, turnUniforms());
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${ITEM_GLSL}`).replace("#include <begin_vertex>", "vec3 transformed = itemSpot(position);");
+  };
+  m.customProgramCacheKey = () => `phao-dai-follow-${key}`;
+  return m;
+}
+
 let line: THREE.Material | null = null;
 /** Viền đã phồng sẵn lúc gộp nên chỉ cần vẽ mặt sau một màu */
-export const lineMaterial = () => (line ??= new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }));
+export const lineMaterial = () => (line ??= follow(new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }), "line"));
+let depth: THREE.Material | null = null;
+/** Bóng đổ của khối gộp: cây đã co thì bóng cũng co */
+export const depthMaterial = () => (depth ??= follow(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), "depth"));

@@ -12,6 +12,8 @@ export interface View {
   zoom: number;
   /** Góc nhìn xuống (rad) */
   el: number;
+  /** Góc xoay quanh trục đứng (rad) */
+  az: number;
 }
 
 export interface Lens {
@@ -21,7 +23,6 @@ export interface Lens {
   insetBottom: number;
   /** Cột nút kỹ năng bên phải (màn ngang) */
   insetRight: number;
-  az: number;
   /** Góc mở dọc (rad) */
   fov: number;
 }
@@ -41,7 +42,7 @@ export const distanceOf = (l: Lens, zoom: number) => l.height / (2 * Math.tan(l.
 
 /** Trục phải, trục lên, vị trí máy quay */
 function basis(l: Lens, v: View) {
-  const dir = eyeDir(l.az, v.el);
+  const dir = eyeDir(v.az, v.el);
   const right = new THREE.Vector3().crossVectors(UP, dir).normalize();
   const up = new THREE.Vector3().crossVectors(dir, right);
   const eye = new THREE.Vector3(v.x, v.y, v.z).addScaledVector(dir, distanceOf(l, v.zoom));
@@ -68,32 +69,67 @@ export function toGround(l: Lens, v: View, sx: number, sy: number) {
   return { x: b.eye.x + ray.x * t, z: b.eye.z + ray.z * t };
 }
 
+interface P3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Chỉ giữ đỉnh bao lồi của từng tầng cao: khung bao trên màn hình không đổi mà ít điểm hơn hẳn (máy yếu xoay không khựng) */
+export function outline(pts: P3[]): P3[] {
+  const cross = (o: P3, a: P3, b: P3) => (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x);
+  const half = (list: P3[]) => {
+    const h: P3[] = [];
+    for (const p of list) {
+      while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], p) <= 0) h.pop();
+      h.push(p);
+    }
+    return h;
+  };
+  return [...new Set(pts.map((p) => p.y))].flatMap((y) => {
+    const list = pts.filter((p) => p.y === y).sort((a, b) => a.x - b.x || a.z - b.z);
+    return [...new Set([...half(list), ...half(list.reverse())])];
+  });
+}
+
+/** Vật gần nhất trong vùng chơi cách máy quay ít nhất chừng này (nhìn dọc bản đồ mà sát quá thì cổng, lâu đài choán hết màn hình) */
+const NEAREST = 7.5;
+
 /**
  * Khung nhìn gần nhất mà mọi điểm đều nằm gọn trong vùng trống (chừa `margin` điểm ảnh). Thừa chiều cao thì vùng chơi
  * nằm thấp xuống, nhường phía trên cho núi và trời.
  */
-export function fitView(l: Lens, el: number, pts: { x: number; y: number; z: number }[], margin = 8): View {
-  const v: View = { x: 0, y: 0, z: 0, zoom: 1, el };
+export function fitView(l: Lens, el: number, az: number, all: P3[], margin = 8): View {
+  const pts = outline(all);
+  const v: View = { x: 0, y: 0, z: 0, zoom: 1, el, az };
   const x0 = margin;
   const x1 = l.width - l.insetRight - margin;
   const y0 = l.insetTop + margin;
   const y1 = l.height - l.insetBottom - margin;
+  const mean = (f: (p: { x: number; z: number }) => number) => (Math.min(...pts.map(f)) + Math.max(...pts.map(f))) / 2;
+  const mid = { x: mean((p) => p.x), z: mean((p) => p.z) };
   /** Dời điểm ngắm cho khung bao nằm giữa; trả về tỉ lệ khung bao so với vùng trống */
   const settle = () => {
     let k = 0;
-    for (let i = 0; i < 30; i++) {
+    // mỗi lần thử bắt đầu lại từ giữa các điểm: lần thử trước lệch xa không kéo theo lần sau
+    v.x = mid.x;
+    v.z = mid.z;
+    for (let i = 0; i < 90; i++) {
       const b0 = basis(l, v);
       const q = pts.map((p) => toScreen(l, v, p.x, p.y, p.z, b0));
       const minX = Math.min(...q.map((p) => p.x));
       const maxX = Math.max(...q.map((p) => p.x));
       const minY = Math.min(...q.map((p) => p.y));
       const maxY = Math.max(...q.map((p) => p.y));
-      k = Math.max((maxX - minX) / (x1 - x0), (maxY - minY) / (y1 - y0));
+      const near = Math.min(...pts.map((p) => (b0.eye.x - p.x) * b0.dir.x + (b0.eye.y - p.y) * b0.dir.y + (b0.eye.z - p.z) * b0.dir.z));
+      k = near > 0 ? Math.max((maxX - minX) / (x1 - x0), (maxY - minY) / (y1 - y0), NEAREST / near) : 99;
+      if (k > 3) return k;
       const spare = Math.max(0, y1 - y0 - (maxY - minY)) * 0.38;
       const a = toGround(l, v, (minX + maxX) / 2, (minY + maxY) / 2);
       const b = toGround(l, v, (x0 + x1) / 2, (y0 + y1) / 2 + spare);
-      v.x += a.x - b.x;
-      v.z += a.z - b.z;
+      // đi từng phần: nhìn gần thì phối cảnh mạnh, bước cả quãng sẽ vọt qua
+      v.x += (a.x - b.x) * 0.6;
+      v.z += (a.z - b.z) * 0.6;
       if (Math.hypot(a.x - b.x, a.z - b.z) < 0.01) break;
     }
     return k;
@@ -108,6 +144,38 @@ export function fitView(l: Lens, el: number, pts: { x: number; y: number; z: num
   v.zoom = lo;
   settle();
   return v;
+}
+
+/** Mỗi nấc xoay bằng nút */
+export const TURN_STEP = Math.PI / 4;
+export const TILT = { min: 0.34, max: 1.2 };
+
+/** Góc tương đương gần `to` nhất khi đi từ `from` (xoay theo đường ngắn) */
+export const nearAngle = (from: number, to: number) => to + Math.round((from - to) / (Math.PI * 2)) * Math.PI * 2;
+
+/**
+ * Khung mặc định ở mọi góc xoay: tính đúng ở 8 hướng (khi cần tới), góc giữa thì pha hai hướng kề. Nhờ vậy xoay tay không phải
+ * tính lại khung vừa màn hình ở từng khung hình.
+ */
+export class Homes {
+  private readonly at: (View | undefined)[] = [];
+  constructor(private readonly lens: Lens, private readonly el: number, private readonly base: number, private readonly pts: { x: number; y: number; z: number }[]) {}
+
+  private side(i: number) {
+    const n = ((i % 8) + 8) % 8;
+    return (this.at[n] ??= fitView(this.lens, this.el, this.base + n * TURN_STEP, this.pts));
+  }
+
+  get(az: number): View {
+    const k = (az - this.base) / TURN_STEP;
+    const i = Math.floor(k + 1e-6);
+    const t = Math.max(0, k - i);
+    const a = this.side(i);
+    if (t < 1e-5) return { ...a, az };
+    const b = this.side(i + 1);
+    const mix = (p: number, q: number) => p + (q - p) * t;
+    return { x: mix(a.x, b.x), y: 0, z: mix(a.z, b.z), zoom: mix(a.zoom, b.zoom), el: this.el, az };
+  }
 }
 
 /** Đặt máy quay three.js đúng theo khung nhìn */

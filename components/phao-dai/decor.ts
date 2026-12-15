@@ -6,7 +6,7 @@ import { distanceToRoad, pathTable, pointAt, type MapDef, type Vec2 } from "@/li
 import { createRng } from "@/lib/world/rng";
 import { pose } from "./camera";
 import { insideIsland } from "./island-shape";
-import { blocksView, toView } from "./terrain";
+import { blocksView, SECTORS, toView } from "./terrain";
 
 export type DecorKind =
   | "puff" | "puffPink" | "puffGold" | "pine" | "bush" | "mill" | "hay" | "barrel" | "crate"
@@ -199,21 +199,61 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
 /** Chiều cao (khi s = 1) của vật đủ cao để che đường */
 const TALL: Partial<Record<DecorKind, number>> = { puff: 1.5, puffPink: 1.5, puffGold: 1.5, pine: 1.7, oak: 2.6, mill: 2.8, cottage: 1.6, farm: 0.9, well: 1.2, statue: 2.2, ruin: 1.6, shroom: 1.5, gnarl: 1.8, lantern: 1.3, volcano: 3, basalt: 1.2, ember: 1.5, bones: 1.2, vent: 0.8, boulder: 0.8, shard: 0.9 };
 
-const seen = new Map<string, Map<DecorKind, Placed[]>>();
-/** Trang trí nhìn từ góc máy `az`: bỏ vật che đường / bệ và vật cao đứng sát máy quay */
-export function shownDecor(map: MapDef, az: number): Map<DecorKind, Placed[]> {
-  const key = `${map.id}:${az.toFixed(3)}`;
+/** Che đường thì co lại còn bấy nhiêu (cây thành bụi); không có tên = ẩn hẳn (nhà, tượng) */
+const SHRUNK: Partial<Record<DecorKind, number>> = { puff: 0.34, puffPink: 0.34, puffGold: 0.34, pine: 0.3, shroom: 0.3, gnarl: 0.28, ember: 0.34, basalt: 0.35, shard: 0.4, boulder: 0.5, vent: 0.5, bones: 0.35, lantern: 0.4 };
+
+export interface Seen extends Placed {
+  /** Bit thứ i = 1: nhìn từ múi thứ i (tính từ hướng gốc) vật này không che gì */
+  bits: number;
+  /** Cỡ còn lại khi phải co */
+  min: number;
+}
+
+const seen = new Map<string, Map<DecorKind, Seen[]>>();
+/** Trang trí kèm những hướng nhìn mà nó không che đường / bệ, tính sẵn quanh hướng gốc `base` */
+export function decorSeen(map: MapDef, base: number): Map<DecorKind, Seen[]> {
+  const key = `${map.id}:${base.toFixed(3)}`;
   let hit = seen.get(key);
   if (!hit) {
-    const { el } = pose(az > 1);
-    hit = new Map([...decorPlacements(map)].map(([k, list]) => [k, list.filter((p) => {
+    const { el } = pose(base > 1);
+    hit = new Map([...decorPlacements(map)].map(([k, list]) => [k, list.map((p) => {
       const h = (TALL[k] ?? 0) * p.s;
-      return h < 0.7 || (!blocksView(map, az, el, p.x, p.z, h) && !(h > 1 && toView(az, p.x, p.z).far < -6.2));
+      let bits = 0;
+      for (let i = 0; i < SECTORS; i++) {
+        const az = base + (i / SECTORS) * Math.PI * 2;
+        if (h < 0.7 || (!blocksView(map, az, el, p.x, p.z, h) && !(h > 1 && toView(az, p.x, p.z).far < -6.2))) bits |= 1 << i;
+      }
+      return { ...p, bits, min: SHRUNK[k] ?? 0 };
     })]));
     seen.set(key, hit);
   }
   return hit;
 }
+
+/** Lâu đài: ẩn khi đứng giữa máy quay và đường / bệ */
+export function castleSeen(map: MapDef, base: number) {
+  const c = castleSpot(map);
+  const { el } = pose(base > 1);
+  let bits = 0;
+  for (let i = 0; i < SECTORS; i++) {
+    const az = base + (i / SECTORS) * Math.PI * 2;
+    // thân rộng: xét cả hai cánh
+    const wide = [-1, 0, 1].some((k) => blocksView(map, az, el, c.x + Math.cos(az) * k * 0.9, c.z - Math.sin(az) * k * 0.9, 2.6));
+    if (i === 0 || !wide) bits |= 1 << i;
+  }
+  return { ...c, bits, min: 0 };
+}
+
+/** Vật hiện to bằng mấy phần ở múi `at` (bản JS của ITEM_GLSL, cho vật vẽ riêng như cánh cối xay) */
+export function seenSize(p: Pick<Seen, "bits" | "min">, at: number) {
+  const i = Math.floor(at);
+  const bit = (n: number) => (p.bits >> (n % SECTORS)) & 1;
+  const k = Math.min(1, Math.max(0, (at - i - 0.1) / 0.8));
+  return p.min + (1 - p.min) * (bit(i) + (bit(i + 1) - bit(i)) * k * k * (3 - 2 * k));
+}
+
+/** Trang trí đứng nguyên cỡ khi nhìn từ hướng gốc */
+export const shownDecor = (map: MapDef, base: number): Map<DecorKind, Placed[]> => new Map([...decorSeen(map, base)].map(([k, list]) => [k, list.filter((p) => p.bits & 1)]));
 
 /** Bán kính bóng trên mặt đất (bóng vẽ sẵn) khi s = 1; 0 = không có bóng */
 export const SHADOW_R: Record<DecorKind, number> = {

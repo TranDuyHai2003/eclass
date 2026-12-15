@@ -1,9 +1,5 @@
 "use client";
-/**
- * Đồ hoạ đợt 3 (tham khảo cách các game thủ thành / diorama làm cảnh): đảo nổi mép bo cong, vách đất – đá nhiều tầng,
- * chóp đá treo bên dưới; cỏ 3D + hoa đung đưa theo gió; hạt bay (phấn hoa / bụi sương / tàn lửa); chim lượn;
- * đảo nhỏ xa xa ở nền; đá bay quanh đảo. Chỉ là phần vẽ — không ảnh hưởng luật chơi.
- */
+/** Cỏ và hoa đung đưa theo gió, hạt bay (phấn hoa / bụi sương / tàn lửa), chim lượn. Chỉ là phần vẽ, không ảnh hưởng luật chơi. */
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -12,6 +8,7 @@ import { distanceToRoad, pathTable, pointAt, type MapDef } from "@/lib/phao-dai/
 import { createRng } from "@/lib/world/rng";
 import { insideIsland, islandShape } from "./island-shape";
 import { castleSpot, PONDS, pondDistance } from "./decor";
+import { TURN } from "./turn";
 import { WIND } from "./wind";
 import { softTexture } from "./textures";
 
@@ -305,7 +302,11 @@ export function Birds({ map }: { map: MapDef }) {
       const R = b.flock ? 15 : 11;
       const a = t * (b.flock ? 0.09 : -0.12) + b.flock * 2.4 - b.off * 0.12;
       const y = (b.flock ? 7 : 5.5) + Math.sin(t * 0.8 + b.ph) * 0.3;
-      body.compose(_p.set(Math.cos(a) * R * 1.3 + Math.cos(a) * b.side, y, Math.sin(a) * R * 0.85 + Math.sin(a) * b.side), _q.setFromAxisAngle(_y, -a + (b.flock ? 0 : Math.PI)), _s.setScalar(1));
+      _p.set(Math.cos(a) * R * 1.3 + Math.cos(a) * b.side, y, Math.sin(a) * R * 0.85 + Math.sin(a) * b.side);
+      // bay vòng ra phía máy quay thì nhỏ dần rồi ẩn: không thành mảng trắng to lướt qua mặt
+      const far = -(_p.x * TURN.value.x + _p.z * TURN.value.y);
+      const size = Math.min(1, Math.max(0, (far - 1) / 4));
+      body.compose(_p, _q.setFromAxisAngle(_y, -a + (b.flock ? 0 : Math.PI)), _s.setScalar(size));
       const flap = Math.sin(t * 9 + b.ph) * 0.55;
       m.setMatrixAt(i * 2, _m.makeRotationZ(flap).premultiply(body));
       m.setMatrixAt(i * 2 + 1, _m.makeRotationZ(Math.PI - flap).premultiply(body));

@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { MAPS } from "@/lib/phao-dai/map";
 import type { Topic } from "@/lib/phao-dai/questions";
+import { leaveFullscreen, toggleFullscreen } from "./fullscreen";
 import { Menu } from "./Menu";
 import { loadSetup, saveSetup, type Setup } from "./storage";
 
@@ -27,6 +28,18 @@ export function PhaoDaiClient({ topics }: { topics: Topic[] }) {
       map: MAPS.some((m) => m.id === s?.map) ? s!.map! : "valley",
     });
   }, [topics]);
+
+  // phím F: toàn màn hình, ở cả màn chọn lẫn trong trận; rời trang thì trả lại màn hình
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && (e.target as HTMLElement)?.tagName !== "INPUT") toggleFullscreen();
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("keydown", key);
+      leaveFullscreen();
+    };
+  }, []);
 
   if (!setup) return <div className="h-dvh bg-[#1b2a4a]" />;
   if (!playing)

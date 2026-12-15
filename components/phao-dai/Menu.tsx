@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { DIFFICULTIES, TOWER_KINDS, TOWERS, type Difficulty } from "@/lib/phao-dai/config";
 import { mapById, MAPS } from "@/lib/phao-dai/map";
 import type { Grade, Topic } from "@/lib/phao-dai/questions";
+import { FullscreenButton } from "./fullscreen";
 import { SoundIcon } from "./icons";
 import { mapChars, preloadChars, teamChars } from "./chars";
 import { preloadFiles, propFiles } from "./props";
@@ -191,6 +192,7 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
             <button type="button" onClick={() => change({ muted: !settings.muted })} aria-label={settings.muted ? "Bật tiếng" : "Tắt tiếng"} aria-pressed={settings.muted} className="pd-btn pd-stone grid h-10 w-10 place-items-center">
               <SoundIcon muted={settings.muted} />
             </button>
+            <FullscreenButton className="pd-stone grid h-10 w-10" />
             <button type="button" onClick={() => setOptions(true)} aria-label="Cài đặt" className="pd-btn pd-stone grid h-10 w-10 place-items-center" data-testid="phao-dai-options">
               <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden>
                 <path d="M12 2.5l1.6 2.8 3.1-.8.4 3.2 3 1.1-1.4 2.9 1.9 2.6-2.8 1.5.1 3.2-3.2-.2L12 21.5l-2.7-2.7-3.2.2.1-3.2-2.8-1.5 1.9-2.6-1.4-2.9 3-1.1.4-3.2 3.1.8z" fill="#fff" stroke="#1a1530" strokeWidth="1.6" strokeLinejoin="round" />
@@ -327,6 +329,10 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
                 <li>
                   <b>W</b>: Mưa Thiên Thạch. <b>E</b>: Đóng Băng. <b>Esc</b>: huỷ.
                 </li>
+                <li>
+                  <b>Mũi tên trái, phải</b>: xoay góc nhìn. <b>Mũi tên lên, xuống</b>: nghiêng. <b>F</b>: toàn màn hình.
+                </li>
+                <li>Giữ chuột phải rồi kéo, hoặc vặn hai ngón tay: xoay tự do. Bấm đúp: về góc ban đầu.</li>
               </ul>
             </div>
             <button type="button" onClick={() => setOptions(false)} className="pd-btn pd-gold w-full py-2.5 text-lg">

@@ -7,9 +7,10 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
-import { batchMaterial, bakeItems, lineMaterial, type Item } from "./batch";
-import { bridgeSpots, castleSpot, curbStones, FACING, gateYaw, LANDSCAPE_AZ, pondDistance, PONDS, shownDecor, torchSpots, type DecorKind, type Placed } from "./decor";
-import { farTrees } from "./terrain";
+import { batchMaterial, bakeItems, depthMaterial, lineMaterial, type Item } from "./batch";
+import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, LANDSCAPE_AZ, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
+import { farTrees, landmarks } from "./terrain";
+import { LAND_GLSL, TURN, turnUniforms } from "./turn";
 import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
 import { markShadows } from "./shadows";
 import { barrelGeometry, bridgeGeometry, bushGeometry, crateGeometry, curbGeometry, farTree, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, padGeometry, pedestalGeometry, pineTree, puffTree, torchGeometry } from "./scenery-models";
@@ -29,6 +30,34 @@ const FAR_LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
   lava: { pine: ["#3a2433", "#7a4a58"], puffGold: ["#7a2c22", "#d9683a"] },
 };
 
+/** Cảnh lớn ngoài vùng chơi, nhìn ra xa thấy có làng, phế tích, miệng núi lửa chứ không chỉ rừng */
+type Mark = Parameters<typeof landmarks>[1][number];
+const MARKS: Record<string, Mark[]> = {
+  valley: [
+    { kind: "oak", count: 3, s: [1.25, 1.5], r: 1.3 },
+    { kind: "cottage", count: 9, s: [1.15, 1.45], r: 1.25 },
+    { kind: "farm", count: 5, s: [1.3, 1.6], r: 1.4 },
+    { kind: "shard", count: 9, s: [1.8, 3.4], r: 0.7 },
+    { kind: "boulder", count: 14, s: [1.1, 2.1], r: 0.8 },
+  ],
+  mist: [
+    { kind: "statue", count: 3, s: [1.5, 2.1], r: 1.3 },
+    { kind: "ruin", count: 6, s: [1.4, 2], r: 1.4 },
+    { kind: "shroom", count: 16, s: [1.3, 2.6], r: 1 },
+    { kind: "gnarl", count: 7, s: [1.5, 2], r: 1 },
+    { kind: "shard", count: 10, s: [1.7, 3], r: 0.7 },
+    { kind: "boulder", count: 12, s: [1.2, 2.2], r: 0.8 },
+  ],
+  lava: [
+    { kind: "volcano", count: 4, s: [1, 1.5], r: 2.2 },
+    { kind: "bones", count: 4, s: [1.4, 2], r: 1.4 },
+    { kind: "basalt", count: 22, s: [1.6, 3], r: 0.8 },
+    { kind: "vent", count: 8, s: [1.3, 1.8], r: 0.9 },
+    { kind: "ember", count: 12, s: [1.4, 2], r: 0.8 },
+    { kind: "shard", count: 12, s: [1.6, 2.8], r: 0.7 },
+  ],
+};
+
 /** Đá bờ đường: [tối, sáng] */
 const CURB: Record<string, [string, string]> = { valley: ["#d8c7a8", "#fff2d8"], mist: ["#b9bfcc", "#eef2f8"], lava: ["#8a6a5c", "#c9a48c"] };
 /** Đá lát bệ tháp nhuốm màu bản đồ */
@@ -40,7 +69,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
   const props = useProps(files);
   const place = useMemo(() => {
     const turn = az - LANDSCAPE_AZ;
-    return new Map([...shownDecor(map, az)].map(([k, list]) => [k, list.filter((p) => !hide?.(p.x, p.z)).map((p) => (FACING.has(k) && turn ? { ...p, rot: p.rot + turn } : p))]));
+    return new Map<DecorKind, Seen[]>([...decorSeen(map, az)].map(([k, list]) => [k, list.filter((p) => !hide?.(p.x, p.z)).map((p) => (FACING.has(k) && turn ? { ...p, rot: p.rot + turn } : p))]));
   }, [map, hide, az]);
   const baked = useMemo(() => {
     const prop = (f: string) => props[files.indexOf(f)];
@@ -64,7 +93,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
     }
     const [lo, hi] = CURB[map.id] ?? CURB.valley;
     items.push({ geo: curbGeometry(), at: curbStones(map), lo, hi });
-    const keep = castleSpot(map);
+    const keep = hide ? castleSpot(map) : castleSeen(map, az);
     items.push({ geo: prop(castleFile(map.id)), at: [{ ...keep, rot: Math.atan2(map.core.x - keep.x, map.core.z - keep.z), s: 1 }], outline: 0.03 });
     items.push({ geo: pedestalGeometry(), at: [{ ...map.core, rot: 0, s: 1 }], outline: 0.026 });
     items.push({ geo: prop(gateFile(map.id)), at: map.paths.map((p) => ({ x: p[0].x + 0.4, z: p[0].z, rot: gateYaw(p, az), s: 1 })), outline: 0.028 });
@@ -72,13 +101,20 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
     items.push({ geo: torchGeometry(), at: torchSpots(map).map((p) => ({ ...p, rot: 0, s: 1 })), outline: 0.016 });
     const rv = map.theme.river;
     if (rv) items.push({ geo: bridgeGeometry(rv.width + 1.3), at: bridgeSpots(map).map((p) => ({ ...p, s: 1 })), outline: 0.02 });
-    const far = farTrees(map, az, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 190 : 110);
+    // máy yếu: bớt hơn một nửa cảnh xa, bỏ viền
+    const marks = landmarks(map, (MARKS[map.id] ?? MARKS.valley).map((m) => (high ? m : { ...m, count: Math.ceil(m.count * 0.45) }))).filter((m) => !hide?.(m.x, m.z));
+    for (const kind of new Set(marks.map((m) => m.kind))) {
+      const models = own[kind]!;
+      const at = marks.filter((m) => m.kind === kind);
+      models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: high ? 0.02 : 0 }));
+    }
+    const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 220, marks).filter((m) => !hide?.(m.x, m.z));
     for (const kind of new Set(far.map((t) => t.kind))) {
       const [a, b] = FAR_LEAF[map.id]?.[kind] ?? ["#2f8a3c", "#a6dc55"];
       items.push({ geo: farTree(kind === "pine", a, b), at: far.filter((t) => t.kind === kind), lo: "#cfdccf" });
     }
     return bakeItems(items);
-  }, [map, props, files, place, az, high]);
+  }, [map, props, files, place, az, high, hide]);
   useLayoutEffect(() => markShadows(), [baked]);
   useEffect(
     () => () => {
@@ -89,7 +125,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
   );
   return (
     <group>
-      <mesh geometry={baked.body} material={batchMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null} />
+      <mesh geometry={baked.body} material={batchMaterial(rich)} customDepthMaterial={depthMaterial()} castShadow={high} receiveShadow={high} raycast={() => null} />
       {baked.line && <mesh geometry={baked.line} material={lineMaterial()} raycast={() => null} />}
       {(place.get("mill") ?? []).map((m, i) => (
         <Sails key={i} at={m} />
@@ -99,14 +135,20 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
   );
 }
 
-function Sails({ at }: { at: Placed }) {
+function Sails({ at }: { at: Seen }) {
+  const whole = useRef<THREE.Group>(null);
   const geo = useMemo(() => millSailGeometry(), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame((_, d) => {
     if (ref.current) ref.current.rotation.z -= Math.min(d, 0.1) * 0.7;
+    if (whole.current) {
+      const k = seenSize(at, TURN.value.z) * at.s;
+      whole.current.scale.setScalar(Math.max(0.001, k));
+      whole.current.visible = k > 0.01;
+    }
   });
   return (
-    <group position={[at.x, 0, at.z]} rotation={[0, at.rot, 0]} scale={at.s}>
+    <group ref={whole} position={[at.x, 0, at.z]} rotation={[0, at.rot, 0]} scale={at.s}>
       <mesh ref={ref} geometry={geo} position={MILL_HUB}>
         <meshLambertMaterial vertexColors />
       </mesh>
@@ -116,31 +158,39 @@ function Sails({ at }: { at: Placed }) {
 
 // ───────────── Nước ─────────────
 
-const WATER_VERT = `varying vec2 vP; varying float vD; attribute float shore;
-void main(){ vP = position.xz; vD = shore; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const WATER_VERT = `${LAND_GLSL}
+varying vec2 vP; varying float vD; attribute float shore;
+void main(){ vP = position.xz; vD = shore; vec3 p = position; p.y -= landDrop(p.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`;
 const WATER_FRAG = `uniform float uT; varying vec2 vP; varying float vD;
 float wave(vec2 p){ return sin(p.x*3.1+uT*0.9+sin(p.y*2.3-uT*0.6)*1.2)*0.5+sin(p.y*4.3-uT*1.1+sin(p.x*2.7+uT*0.5)*1.3)*0.5; }
 void main(){
   if (vD > 0.0) discard;
-  float k = smoothstep(0.0, -0.75, vD);
-  vec3 c = mix(vec3(0.16,0.72,0.80), vec3(0.03,0.36,0.70), k);
-  float w = wave(vP*1.7);
-  c = mix(c, vec3(0.50,0.92,0.95), smoothstep(0.62,0.80,w)*0.55);
-  float foam = smoothstep(-0.13,-0.07, vD + sin(uT*1.6+vP.x*5.0+vP.y*4.0)*0.025);
-  c = mix(c, vec3(0.93,1.0,1.0), foam);
+  // nông thấy đáy cát, sâu dần thành lam đậm
+  float k = smoothstep(0.0, -0.6, vD);
+  vec3 c = mix(vec3(0.30,0.62,0.50), vec3(0.05,0.42,0.62), smoothstep(0.0,0.45,k));
+  c = mix(c, vec3(0.02,0.24,0.50), smoothstep(0.4,1.0,k));
+  // trời phản chiếu loang theo sóng
+  float w = wave(vP*1.1);
+  c = mix(c, vec3(0.48,0.76,0.94), smoothstep(-0.2,0.9,w)*0.34);
+  // gợn sáng mảnh
+  float r = wave(vP*2.6+vec2(uT*0.12,0.0));
+  c += vec3(0.55,0.75,0.8) * smoothstep(0.80,0.95,r) * 0.55;
+  // bọt mép nước: mảnh, đứt quãng, nhấp nhô
+  float edge = vD + sin(uT*1.3+vP.x*4.0+vP.y*3.0)*0.018;
+  float foam = smoothstep(-0.085,-0.045,edge) * (0.45 + 0.55*smoothstep(-0.3,0.4,sin(vP.x*9.0+uT*0.7)*sin(vP.y*8.0-uT*0.5)));
+  c = mix(c, vec3(0.86,0.97,0.98), foam*0.8);
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
 function PondWater({ map }: { map: MapDef }) {
   const p = PONDS[map.id]!;
-  // suối chảy ra khỏi khung hình phía trước
-  const EDGE = map.depth / 2 + 6;
+  // suối chảy mãi ra xa, xoay góc nào cũng không thấy đầu cụt
+  const EDGE = map.depth / 2 + 24;
   const geo = useMemo(() => {
     const x0 = Math.min(p.x - p.rx, p.outX - p.width) - 0.2;
     const x1 = Math.max(p.x + p.rx, p.outX + p.width) + 0.2;
     const z0 = p.z - p.rz - 0.2;
-    const N = 54;
-    const g = new THREE.PlaneGeometry(1, 1, N, N);
+    const g = new THREE.PlaneGeometry(1, 1, 54, 170);
     const pos = g.attributes.position;
     const shore = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
@@ -153,7 +203,7 @@ function PondWater({ map }: { map: MapDef }) {
     g.computeBoundingSphere();
     return g;
   }, [map, p, EDGE]);
-  const water = useMemo(() => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG }), []);
+  const water = useMemo(() => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, ...turnUniforms() }, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG }), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame((st) => {
     if (ref.current) (ref.current.material as THREE.ShaderMaterial).uniforms.uT.value = st.clock.elapsedTime;
