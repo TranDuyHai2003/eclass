@@ -3,7 +3,7 @@
  *
  * Cần server đang chạy (BASE_URL, mặc định http://localhost:3000) và DB local. Tự tạo/xoá khoá học + học sinh thử.
  * Kiểm: danh sách bài ở cột phải (màn rộng), nút Bài trước/Bài sau, đánh dấu hoàn thành, chương đang học,
- * thanh 2 tab trên điện thoại, không tràn/cắt chữ ở 390/768/1366/1920.
+ * thanh 2 tab trên điện thoại, báo cáo / chặn bình luận (trong app) và trang thầy xử lý, không tràn/cắt chữ ở 390/768/1366/1920.
  */
 import { createRequire } from "module";
 import fs from "fs";
@@ -152,19 +152,94 @@ try {
     });
   }
 
-  await step("Mở trong app điện thoại (User-Agent ThatDeHocToanApp): không có thảo luận và thanh tab, vẫn có danh sách bài", async () => {
+  await step("Trong app điện thoại (User-Agent ThatDeHocToanApp): có thảo luận, báo cáo và chặn được, bỏ chặn thì hiện lại", async () => {
+    const other = await prisma.user.create({ data: { email: `${TAG}hs2@test.local`, name: `${TAG}Bạn Nam`, role: "STUDENT", isApproved: true } });
+    const rude = await prisma.comment.create({ data: { lessonId: l1.id, userId: other.id, content: "câu nói xấu một" } });
+    await prisma.comment.create({ data: { lessonId: l1.id, userId: other.id, content: "câu nói xấu hai" } });
+    await prisma.comment.create({ data: { lessonId: l1.id, userId: teacher.id, content: "thầy nhắc bài" } });
     const ua = await b.ev("return navigator.userAgent");
     await b.setSize(390, 844);
     await b.send("Network.setUserAgentOverride", { userAgent: `${ua} ThatDeHocToanApp/1.0.0` });
+    const text = () => b.ev(`return document.querySelector('[data-panel="discussion"]')?.innerText || ""`);
+    const until = async (fn, msg) => {
+      for (let i = 0; i < 40; i++) {
+        if (await fn()) return;
+        await sleep(250);
+      }
+      throw new Error(`${msg}: ${(await text()).slice(0, 300)}`);
+    };
+    // Menu của Radix mở bằng pointerdown → bấm chuột thật theo toạ độ
+    const press = async (js) => {
+      const p = await b.ev(`const e=(${js}); if(!e) return null; e.scrollIntoView({block:"center"}); const r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}`);
+      expect(p, `không thấy nút: ${js}`);
+      for (const type of ["mousePressed", "mouseReleased"]) await b.send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1 });
+      await sleep(400);
+    };
+    const menuOf = (content) => `[...document.querySelectorAll('[data-panel="discussion"] p')].find(e=>e.textContent==="${content}")?.closest(".group").querySelector("button[aria-haspopup]")`;
+    const item = (label) => `[...document.querySelectorAll('[role="menuitem"]')].find(e=>e.textContent.trim()==="${label}")`;
+    const button = (label) => `[...document.querySelectorAll('[role="dialog"] button,[role="alertdialog"] button')].find(e=>e.textContent.trim()==="${label}")`;
     try {
       await b.goto(`/watch/${l1.id}`, /Bài 1: Đơn điệu/);
-      expect((await rect('[data-panel="curriculum"]'))?.vis, "mất danh sách bài");
-      expect(!(await rect('[data-panel="discussion"]')), "vẫn còn khối thảo luận");
-      expect(!(await rect('[role="tablist"][aria-label="Nội dung bài học"]')), "vẫn còn thanh tab");
+      await b.click(/Thảo luận/, '[role="tab"]');
+      await until(async () => /câu nói xấu một/.test(await text()) && /thầy nhắc bài/.test(await text()), "không hiện bình luận");
+
+      await press(menuOf("thầy nhắc bài"));
+      expect(await b.ev(`return !!(${item("Báo cáo")}) && !(${item("Chặn người này")})`), "bình luận của thầy: phải có Báo cáo, không có Chặn");
+      await b.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+      await sleep(400);
+
+      await press(menuOf("câu nói xấu một"));
+      await b.screenshot(path.join(SHOTS, "comment-menu-390.png"));
+      await press(item("Báo cáo"));
+      expect(await b.ev(`return (${button("Gửi báo cáo")})?.disabled`), "chưa chọn lý do mà gửi được");
+      await press(`document.querySelector('input[type="radio"][value="BULLY"]')`);
+      await b.screenshot(path.join(SHOTS, "comment-report-390.png"));
       const probs = await b.layoutProblems();
       expect(probs.length === 0, probs.join("\n    "));
+      await press(button("Gửi báo cáo"));
+      await until(async () => !/câu nói xấu một/.test(await text()) && /câu nói xấu hai/.test(await text()), "báo cáo xong bình luận vẫn hiện");
+      const rep = await prisma.commentReport.findMany({ where: { commentId: rude.id } });
+      expect(rep.length === 1 && rep[0].reason === "BULLY" && rep[0].reporterId === student.id, "DB chưa ghi báo cáo");
+
+      await press(menuOf("câu nói xấu hai"));
+      await press(item("Chặn người này"));
+      await b.screenshot(path.join(SHOTS, "comment-block-390.png"));
+      await press(button("Chặn"));
+      await until(async () => !/câu nói xấu hai/.test(await text()) && /Đang chặn 1 người/.test(await text()), "chặn xong vẫn hiện bình luận");
+      await until(() => b.ev(`return [...document.querySelectorAll('[role="tab"]')].some(e=>/Thảo luận\\s*1$/.test(e.innerText.trim()))`), "số trên tab Thảo luận không giảm còn 1");
+      await press(`document.querySelector('[data-testid="blocked-users"] summary')`);
+      await b.screenshot(path.join(SHOTS, "comment-blocked-390.png"));
+      await press(`document.querySelector('[data-testid="blocked-users"] button')`);
+      await until(async () => /câu nói xấu hai/.test(await text()) && !/Đang chặn/.test(await text()), "bỏ chặn không hiện lại");
+      expect(await b.ev(`return getComputedStyle(document.body).pointerEvents !== "none"`), "trang bị khoá bấm sau khi đóng hộp thoại");
     } finally {
       await b.send("Network.setUserAgentOverride", { userAgent: ua });
+    }
+  });
+
+  await step("Thầy: trang Bình luận bị báo cáo hiện đúng, xoá được, hết hàng chờ", async () => {
+    const tk = await encode({ salt: "authjs.session-token", secret: process.env.AUTH_SECRET, token: { sub: teacher.id, role: "TEACHER", isApproved: true }, maxAge: 3600 });
+    const t = await openBrowser({ baseUrl: BASE_URL, token: tk, width: 390, height: 844 });
+    const card = `[...document.querySelectorAll('[data-testid="comment-report"]')].find(e=>e.innerText.includes("câu nói xấu một"))`;
+    try {
+      await t.goto("/teacher/comment-reports", /câu nói xấu một/);
+      const txt = await t.ev(`return (${card}).innerText`);
+      expect(/Xúc phạm, bắt nạt/.test(txt) && /Bài 1: Đơn điệu/.test(txt), `thẻ báo cáo thiếu thông tin: ${txt}`);
+      const probs = await t.layoutProblems();
+      expect(probs.length === 0, probs.join("\n    "));
+      await t.screenshot(path.join(SHOTS, "comment-reports-390.png"));
+      await t.setSize(1366, 900);
+      await t.screenshot(path.join(SHOTS, "comment-reports-1366.png"));
+      const hit = (label) => t.ev(`[...(${card}).querySelectorAll("button")].find(e=>e.textContent.trim()==="${label}").click()`);
+      await hit("Xoá bình luận");
+      await sleep(300);
+      await hit("Xoá hẳn");
+      for (let i = 0; i < 40 && (await t.ev(`return !!(${card})`)); i++) await sleep(250);
+      expect(!(await t.ev(`return !!(${card})`)), "xoá xong vẫn còn trong hàng chờ");
+      expect((await prisma.comment.count({ where: { lessonId: l1.id, content: "câu nói xấu một" } })) === 0, "DB còn bình luận");
+      expect(t.errors.length === 0, t.errors.join("\n    "));
+    } finally {
+      await t.close();
     }
   });
 

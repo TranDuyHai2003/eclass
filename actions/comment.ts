@@ -4,6 +4,7 @@ import { demoGuard } from "@/lib/demo";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { revalidatePath } from "next/cache";
+import { hasBlocked, listVisibleComments } from "@/lib/comments/moderation";
 
 export async function createComment(
   lessonId: string,
@@ -45,7 +46,8 @@ export async function createComment(
         where: { id: parentId },
       });
 
-      if (parentComment && parentComment.userId !== session.user.id) {
+      // Người viết bình luận gốc đã chặn mình → không gửi chuông
+      if (parentComment && parentComment.userId !== session.user.id && !(await hasBlocked(parentComment.userId, session.user.id))) {
         await prisma.notification.create({
           data: {
             userId: parentComment.userId,
@@ -71,40 +73,10 @@ export async function createComment(
 
 export async function getComments(lessonId: string) {
   try {
-    const comments = await prisma.comment.findMany({
-      where: {
-        lessonId,
-        parentId: null, // Get top-level comments
-      },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            image: true,
-            role: true,
-          },
-        },
-        children: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                name: true,
-                image: true,
-                role: true,
-              },
-            },
-          },
-          orderBy: {
-            createdAt: "asc",
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const session = await auth();
+    if (!session?.user?.id) return { success: false, comments: [] };
+    // Đã bỏ bình luận của người bị chặn, bình luận mình đã báo cáo và bình luận đang tạm ẩn chờ thầy
+    const comments = await listVisibleComments(lessonId, { id: session.user.id, role: session.user.role });
 
     return { success: true, comments };
   } catch (error) {

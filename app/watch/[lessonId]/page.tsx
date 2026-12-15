@@ -9,9 +9,8 @@ import { cn } from "@/lib/utils";
 import QuizEntryCard from "./_components/QuizEntryCard";
 import { CourseProgressButton } from "@/components/course/CourseProgressButton";
 import { PDFViewerClientWrapper } from "@/components/course/PDFViewerClientWrapper";
-import { headers } from "next/headers";
 import { CommentSection } from "@/components/comment/CommentSection";
-import { isAppUA } from "@/lib/app-ua";
+import { countVisibleComments } from "@/lib/comments/moderation";
 import { WatchPanels } from "./_components/WatchPanels";
 
 export default async function WatchPage({
@@ -138,9 +137,7 @@ export default async function WatchPage({
   };
 
   const quizDuration = lesson.test?.duration || 15;
-  // Trong app điện thoại ẩn thảo luận: Google Play / App Store đòi nút báo cáo và chặn cho nội dung người dùng đăng, web chưa có
-  const inApp = isAppUA((await headers()).get("user-agent"));
-  const commentCount = inApp ? 0 : await prisma.comment.count({ where: { lessonId } });
+  const commentCount = await countVisibleComments(lessonId, { id: session.user.id!, role: session.user.role });
 
   const currentAttempt = await prisma.studentAttempt.findFirst({
     where: {
@@ -311,7 +308,7 @@ export default async function WatchPage({
                 />
               </div>
             }
-            discussion={inApp ? null : (
+            discussion={
               <section className="bg-white rounded-3xl border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff] p-4 sm:p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2.5">
@@ -325,7 +322,7 @@ export default async function WatchPage({
                 </div>
                 <CommentSection lessonId={lessonId} />
               </section>
-            )}
+            }
           />
         </div>
       </div>

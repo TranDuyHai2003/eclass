@@ -14,6 +14,8 @@ import {
   User,
   CornerDownRight,
   ShieldCheck,
+  Flag,
+  Ban,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -29,6 +31,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { canOptimizeImage } from "@/lib/image-hosts";
+import { BlockDialog } from "./BlockDialog";
+import { ReportDialog } from "./ReportDialog";
 
 interface CommentItemProps {
   comment: any;
@@ -51,6 +55,8 @@ export function CommentItem({
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(comment.content);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
 
   const replyRef = (node: HTMLDivElement | null) => {
     if (node && isReplying) {
@@ -60,6 +66,10 @@ export function CommentItem({
 
   const isOwner = currentUserId === comment.userId;
   const canDelete = isOwner || isTeacherOrAdmin;
+  // Thầy / admin xoá thẳng được nên không cần báo cáo; thầy cô thì không chặn được
+  const canReport = !!currentUserId && !isOwner && !isTeacherOrAdmin;
+  const canBlock = canReport && comment.user?.role === "STUDENT";
+  const authorName = comment.user?.name || "Học viên";
 
   const handleUpdate = async () => {
     if (!editContent.trim()) return;
@@ -141,10 +151,10 @@ export function CommentItem({
               </div>
 
               {/* Actions Menu */}
-              {(isOwner || canDelete) && !isEditing && (
+              {(canDelete || canReport) && !isEditing && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <button className="text-slate-400 hover:text-slate-600 p-0.5 transition-colors">
+                    <button aria-label={`Tuỳ chọn bình luận của ${authorName}`} className="-m-2 p-2 text-slate-400 hover:text-slate-600 transition-colors">
                       <MoreHorizontal className="w-4 h-4" />
                     </button>
                   </DropdownMenuTrigger>
@@ -176,10 +186,34 @@ export function CommentItem({
                         </ConfirmModal>
                       </DropdownMenuItem>
                     )}
+                    {canReport && (
+                      <DropdownMenuItem
+                        onSelect={() => setReporting(true)}
+                        className="rounded-lg gap-2 font-bold text-slate-600 focus:text-blue-600 focus:bg-blue-50"
+                      >
+                        <Flag className="h-3.5 w-3.5" />
+                        Báo cáo
+                      </DropdownMenuItem>
+                    )}
+                    {canBlock && (
+                      <DropdownMenuItem
+                        onSelect={() => setConfirmBlock(true)}
+                        className="rounded-lg gap-2 font-bold text-rose-600 focus:text-rose-700 focus:bg-rose-50"
+                      >
+                        <Ban className="h-3.5 w-3.5" />
+                        Chặn người này
+                      </DropdownMenuItem>
+                    )}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
             </div>
+
+            {comment.underReview && (
+              <p className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                Bị nhiều bạn báo cáo, đang tạm ẩn chờ thầy xem
+              </p>
+            )}
 
             {/* Comment Text or Edit Form */}
             {isEditing ? (
@@ -259,6 +293,9 @@ export function CommentItem({
           )}
         </div>
       </div>
+
+      {canReport && <ReportDialog commentId={comment.id} authorName={authorName} open={reporting} onOpenChange={setReporting} onReported={onReplySuccess} />}
+      {canBlock && <BlockDialog userId={comment.userId} name={authorName} open={confirmBlock} onOpenChange={setConfirmBlock} onBlocked={onReplySuccess} />}
 
       {/* Reply Form Section - Pulled out to allow full width on mobile */}
       {isReplying && (

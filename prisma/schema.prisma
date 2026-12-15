@@ -29,6 +29,10 @@ model User {
   level                Level                 @default(BASIC)
   accounts             Account[]
   comments             Comment[]
+  commentReports       CommentReport[]
+  /// Người mình chặn trong phần bình luận / người đang chặn mình
+  blocksMade           UserBlock[]           @relation("BlocksMade")
+  blocksReceived       UserBlock[]           @relation("BlocksReceived")
   courses              Course[]
   enrollments          Enrollment[]
   homeworkSubmissions  HomeworkSubmission[]
@@ -228,23 +232,58 @@ model Progress {
 }
 
 model Comment {
-  id        String    @id @default(cuid())
+  id        String          @id @default(cuid())
   content   String
-  isEdited  Boolean   @default(false)
+  isEdited  Boolean         @default(false)
   userId    String
   lessonId  String
   parentId  String?
   images    String[]
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
-  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  children  Comment[] @relation("CommentReplies")
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  lesson    Lesson          @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  parent    Comment?        @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  children  Comment[]       @relation("CommentReplies")
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports   CommentReport[]
 
   @@index([lessonId])
   @@index([userId])
   @@index([parentId])
+}
+
+/// Báo cáo bình luận (15/12/2026, docs/ai-reviews/parent-app/PLAN-bao-cao-binh-luan.md): mỗi người báo một bình luận một lần.
+/// resolvedAt null = chờ thầy xem; thầy "Giữ lại" → resolvedAt; thầy xoá bình luận → dòng này mất theo.
+model CommentReport {
+  id           String    @id @default(cuid())
+  commentId    String
+  reporterId   String
+  /// Mã lý do, xem COMMENT_REPORT_REASONS ở lib/comments/shared.ts
+  reason       String
+  note         String?
+  /// Nội dung lúc bị báo (tác giả có thể sửa sau đó)
+  content      String
+  createdAt    DateTime  @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?
+  comment      Comment   @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  reporter     User      @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, reporterId])
+  @@index([resolvedAt, createdAt])
+  @@index([reporterId, createdAt])
+}
+
+/// Chặn một người trong phần bình luận: người chặn không thấy bình luận của người bị chặn. Không chặn được thầy / admin.
+model UserBlock {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("BlocksMade", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
 }
 
 model Notification {

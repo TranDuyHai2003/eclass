@@ -45,7 +45,8 @@ export default async function PrivacyPage() {
 
         <h2 className={h}>Ai xem được, gửi cho ai?</h2>
         <ul className="list-disc pl-6 space-y-1">
-          <li>Chỉ thầy, chính học sinh và phụ huynh có số điện thoại thầy đã gắn với con. Thầy gỡ phụ huynh hoặc đăng xuất máy của phụ huynh lúc nào cũng được.</li>
+          <li>Bình luận dưới bài giảng hiện cho thầy và các bạn cùng học bài đó. Học sinh báo cáo được bình luận xấu và chặn được người viết; thầy xem báo cáo rồi giữ lại hoặc xoá. Người bị báo không biết ai báo.</li>
+          <li>Các thông tin khác: chỉ thầy, chính học sinh và phụ huynh có số điện thoại thầy đã gắn với con. Thầy gỡ phụ huynh hoặc đăng xuất máy của phụ huynh lúc nào cũng được.</li>
           <li>Dữ liệu nằm trên máy chủ của web teacherduc.me, truyền qua kết nối mã hoá (HTTPS). Không bán hay chia sẻ cho bên thứ ba để quảng cáo. App không có quảng cáo.</li>
           <li>Thông báo đẩy đi qua dịch vụ của Expo, Google (Android) và Apple (iOS); nội dung chỉ là câu báo ngắn như &quot;An đã có mặt ở lớp&quot;.</li>
         </ul>

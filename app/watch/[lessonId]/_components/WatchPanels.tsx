@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils";
  * Hai khối "Nội dung khoá học" và "Thảo luận" của trang học bài.
  * - Màn rộng (xl): cả hai cùng hiện — danh sách bài ở cột phải (dính theo màn hình), thảo luận dưới bài học.
  * - Màn nhỏ: một thanh chuyển 2 tab để khỏi phải cuộn qua cả danh sách chương mới tới thảo luận.
- * - Không có `discussion` (mở trong app điện thoại): chỉ còn nội dung khoá học, không có thanh tab.
  * Trả về fragment để các khối là con trực tiếp của lưới ở trang (đặt vị trí bằng class của lưới).
  */
 export function WatchPanels({
@@ -18,7 +17,7 @@ export function WatchPanels({
   commentCount,
 }: {
   curriculum: ReactNode;
-  discussion: ReactNode | null;
+  discussion: ReactNode;
   progress: number;
   commentCount: number;
 }) {
@@ -30,7 +29,7 @@ export function WatchPanels({
 
   return (
     <>
-      {discussion && <div
+      <div
         role="tablist"
         aria-label="Nội dung bài học"
         className="xl:hidden grid grid-cols-2 gap-1 rounded-2xl border-2 border-blue-100 bg-white p-1"
@@ -60,23 +59,21 @@ export function WatchPanels({
             </span>
           </button>
         ))}
-      </div>}
+      </div>
 
       <div
         data-panel="curriculum"
         className={cn(
           "min-w-0 xl:col-start-2 xl:row-start-1 xl:row-span-4 xl:self-start xl:sticky xl:top-[60px]",
-          discussion && tab !== "content" && "hidden xl:block",
+          tab !== "content" && "hidden xl:block",
         )}
       >
         {curriculum}
       </div>
 
-      {discussion && (
-        <div data-panel="discussion" className={cn("min-w-0", tab !== "discussion" && "hidden xl:block")}>
-          {discussion}
-        </div>
-      )}
+      <div data-panel="discussion" className={cn("min-w-0", tab !== "discussion" && "hidden xl:block")}>
+        {discussion}
+      </div>
     </>
   );
 }

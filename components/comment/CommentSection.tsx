@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getComments } from "@/actions/comment";
 import { CommentForm } from "./CommentForm";
 import { CommentItem } from "./CommentItem";
+import { BlockedUsers } from "./BlockedUsers";
 import { Loader2, MessageSquareDashed } from "lucide-react";
 import { useSession } from "next-auth/react";
 
@@ -16,8 +17,11 @@ export function CommentSection({ lessonId }: CommentSectionProps) {
   const [comments, setComments] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const [blockedVersion, setBlockedVersion] = useState(0);
+
   const fetchComments = async () => {
     const res = await getComments(lessonId);
+    setBlockedVersion((v) => v + 1);
     if (res.success) {
       setComments(res.comments);
     }
@@ -75,6 +79,7 @@ export function CommentSection({ lessonId }: CommentSectionProps) {
           ))
         )}
       </div>
+      {!isTeacherOrAdmin && <BlockedUsers version={blockedVersion} onChange={fetchComments} />}
     </div>
   );
 }
