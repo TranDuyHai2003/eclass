@@ -79,6 +79,8 @@ export interface QuestionRes {
   topicName: string;
   stem: string;
   options: string[];
+  /** Giây còn lại để trả lời (tải lại trang thì đồng hồ chạy tiếp, không quay về đầu) */
+  left: number;
 }
 
 /** POST /api/phao-dai/duel/answer; choice = −1 khi hết giờ */

@@ -104,11 +104,14 @@ export function applyHome(h: Home, stone: number, a: HomeAction): HomeResult {
 
 /** Nhà do máy giữ: ba mức, mạnh dần theo sức của người chơi nên lúc nào cũng vừa tầm */
 export type BotLevel = "easy" | "normal" | "hard";
-export const BOTS: Record<BotLevel, { name: string; skill: number; blurb: string }> = {
-  easy: { name: "Trại Rừng Xanh", skill: 0.35, blurb: "Quân ít, hợp để làm quen." },
-  normal: { name: "Đồn Đá Xám", skill: 0.6, blurb: "Ngang sức với nhà của em." },
-  hard: { name: "Thành Hắc Nguyệt", skill: 0.85, blurb: "Quân mạnh, phải đọc đúng trinh sát." },
+export const BOTS: Record<BotLevel, { name: string; skill: number; /** Hệ số thưởng sao */ prize: number; blurb: string }> = {
+  easy: { name: "Trại Rừng Xanh", skill: 0.35, prize: 0.6, blurb: "Quân ít, hợp để làm quen." },
+  normal: { name: "Đồn Đá Xám", skill: 0.6, prize: 1, blurb: "Ngang sức với nhà của em." },
+  hard: { name: "Thành Hắc Nguyệt", skill: 0.85, prize: 1.4, blurb: "Quân mạnh, phải đọc đúng trinh sát." },
 };
+/** Thưởng của hệ thống theo số sao; nhà máy càng khó thưởng càng nhiều, công bạn thì như mức Vừa */
+export const prizeOf = (bot: BotLevel | null, stars: number) => Math.round(HOME_RULES.prize[stars] * (bot ? BOTS[bot].prize : 1));
+
 export function botHome(level: BotLevel, like: Home, seed: number): Home {
   const pick = <T,>(list: readonly T[], k: number) => list[(((seed >>> k) % list.length) + list.length) % list.length];
   const step = level === "easy" ? -1 : level === "hard" ? 1 : 0;

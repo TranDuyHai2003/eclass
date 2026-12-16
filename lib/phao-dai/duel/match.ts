@@ -40,7 +40,7 @@ export function checkOrders(s: SideState, o: Orders): string | null {
   }
   if (unitCount(o.squads) > RULES.maxUnits) return `Tối đa ${RULES.maxUnits} quân mỗi hiệp.`;
   if (!Number.isInteger(o.gear) || o.gear < 0 || s.gear + o.gear > RULES.gearCost.length) return "Khí giới đã tối đa.";
-  if (o.spell !== null && !SPELLS[o.spell]) return "Phép không hợp lệ.";
+  if (o.spell !== null && !Object.hasOwn(SPELLS, o.spell)) return "Phép không hợp lệ.";
   if (ordersCost(o) > s.gold) return `Cần ${ordersCost(o)} vàng.`;
   if (ordersCrystals(s, o) > s.crystals) return `Cần ${ordersCrystals(s, o)} Pha Lê nhỏ. Trả lời đúng câu hỏi để có.`;
   return null;

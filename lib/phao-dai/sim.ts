@@ -83,6 +83,8 @@ export interface Shot {
   /** Chỗ bắt đầu bay (phần vẽ tính vòng cung) */
   sx: number;
   sz: number;
+  /** Độ cao lúc bắn, khi người bắn không phải tháp (chỉ phần vẽ của chế độ đối kháng) */
+  sy?: number;
   x: number;
   z: number;
   targetId: number;
@@ -106,11 +108,11 @@ export type GameEvent =
   | { type: "leak"; kind: EnemyKind; lives: number }
   | { type: "meteorCast"; impacts: { x: number; z: number; at: number }[] }
   | { type: "meteor"; x: number; z: number; r: number }
-  | { type: "freeze"; until: number }
+  | { type: "freeze"; until: number; at?: { x: number; z: number } }
   | { type: "waveStart"; wave: number }
   | { type: "waveClear"; wave: number; bonus: number }
   | { type: "won" }
-  | { type: "lost" };
+  | { type: "lost"; at?: { x: number; z: number } };
 
 export type Phase = "build" | "wave" | "won" | "lost";
 

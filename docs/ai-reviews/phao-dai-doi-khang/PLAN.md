@@ -1,7 +1,50 @@
 # Kế hoạch: Pháo Đài Pha Lê, chế độ đối kháng "Đấu Pha Lê"
 
-> 16/12/2026 · Trạng thái: **nghiên cứu xong, chưa viết code, chờ Hải chốt mục 8**.
+> 16/12/2026 · Trạng thái: **Hải đã chốt làm, theo kiểu công nhà lấy tài nguyên khi chủ nhà không online**. Luật đang chạy thật nằm ở **mục 0**;
+> chỗ nào mục 1–7 (bản nghiên cứu) khác mục 0 thì theo mục 0.
 > Yêu cầu gốc (Hải, 15/12): "nghiên cứu phần đối kháng, ví dụ 2 nhà 2 đầu xuất quân đấu nhau".
+
+## 0. Bản đã chốt và đã làm
+
+**Vòng chơi:** trả lời câu hỏi và công nhà lấy **Tinh Thạch**, dùng Tinh Thạch xây nhà (lâu đài, tháp, cấp quân), nhà mạnh thì giữ được kho và công được nhà
+mạnh hơn. Tinh Thạch chỉ dùng trong game, không liên quan tới xu của web.
+
+**Nhà** (`lib/phao-dai/duel/home.ts`): lâu đài cấp 1–5 quyết định máu Pha Lê, số ô tháp (2, 3, 3, 4, 4), sức chứa kho và phần kho được bảo vệ. Năm loại tháp,
+mỗi tháp ba cấp. Cấp quân 1–5. Chủ nhà xếp sẵn quân chủ lực cho ba hiệp đầu; lúc vắng mặt máy đánh thay theo tỉ lệ trả lời đúng gần đây của chủ nhà.
+
+**Trận** (`rules.ts`, `fight.ts`, `match.ts`): tối đa 6 hiệp, hai hiệp cuối đập Pha Lê đau gấp đôi. Mỗi hiệp: tối đa 2 câu hỏi, 60 giây một câu; trinh sát thấy
+đúng quân chủ lực đối phương; chi vàng mua quân, chi Pha Lê nhỏ nâng khí giới hoặc chọn phép (Thiên Thạch, Đóng Băng). Rồi hai quân tự đánh.
+
+| Sao | Điều kiện | Lấy của kho ngoài phần bảo vệ | Thưởng hệ thống |
+|---|---|---|---|
+| 1 | phá được từ 50 % | 6 % | 15 |
+| 2 | vỡ Pha Lê | 12 % | 35 |
+| 3 | vỡ, Pha Lê mình còn từ 50 % | 18 % (trần 180) | 55 |
+
+Nhà máy dễ thưởng ×0,6, khó ×1,4; chỉ 5 trận máy đầu mỗi ngày có thưởng. Mỗi câu đúng luôn được 5.
+
+**Để không ai bị ép:** nhà thua từ 2 sao có khiên 8 giờ (chủ nhà đi công bạn thì khiên hết), mỗi ngày bị lấy nhiều nhất 3 lần, cùng một nhà phải cách 12 giờ,
+giữ được nhà thì nhận 20. Bị công thì được công lại, bỏ qua khiên. Tháp, lâu đài không bao giờ mất. Chỉ thấy bạn **cùng lớp**, tắt được tên mình, không bảng
+xếp hạng, không chat, chưa thưởng xu.
+
+**Chống gian lận:** máy chủ giữ trạng thái trận, chấm câu hỏi và chạy đúng bộ luật; máy người chơi chỉ gửi lệnh và diễn lại. Bộ luật chỉ dùng cộng trừ nhân chia
+và căn bậc hai nên máy nào cũng ra cùng kết quả.
+
+**Cân bằng đã đo** (`tests/tools/phao-dai-duel.ts`, 250 trận mỗi dòng; test giữ các mốc chính):
+
+| Trận | Bên đầu thắng |
+|---|---|
+| Ngang sức, chọn quân bừa | 50 % |
+| Ngang sức, chọn theo trinh sát gặp chọn bừa | 79 % |
+| Đúng 90 % gặp 60 % | 78 % |
+| Đúng 60 % chọn khéo gặp 90 % chọn bừa | 60 % |
+| Không trả lời gặp đúng 70 % | 21 % |
+| Nhà cấp 3 gặp nhà cấp 1 | 76 % |
+
+**Phần vẽ** (`components/phao-dai/duel/`): `DuelStage` là cảnh 3D, `DuelController` đổi sự kiện của hiệp sang dạng mà tháp, đạn, hiệu ứng của chế độ thủ thành đã
+hiểu, `DuelActors` vẽ hai đạo quân, `Homes` vẽ lâu đài theo cấp. Máy quay tự bám chỗ đang đánh, người chơi kéo hoặc xoay thì thôi bám.
+
+**Chưa làm:** hai người đấu trực tiếp, giải trong lớp, thưởng xu (mục 7, GĐ 3–4).
 
 ## 1. Tóm tắt
 
@@ -145,7 +188,7 @@ cao là được. Vẫn giới hạn 24 quân mỗi bên và đo lại ở GĐ 1
 
 Sau GĐ 1 nên cho vài học sinh chơi thử rồi mới quyết GĐ 2.
 
-## 8. Cần Hải / thầy Đức chốt
+## 8. Các câu đã hỏi (16/12 Hải chốt: làm theo đề xuất)
 
 1. Làm GĐ 1 (đấu với máy, theo hiệp) như trên không? *Đề xuất: có.*
 2. Trước GĐ 2: học sinh có được thấy tên bạn cùng lớp trong đội quân đã lưu không? *Đề xuất: có, chỉ trong lớp, và em nào cũng tắt được.*

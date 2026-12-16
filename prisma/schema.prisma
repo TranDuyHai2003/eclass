@@ -68,6 +68,8 @@ model User {
   leaveRequests        LeaveRequest[]        @relation("LeaveRequests")
   remarks              StudentRemark[]       @relation("StudentRemarks")
   tuitionFees          TuitionFee[]          @relation("TuitionFees")
+  /// Nhà trong game "Đấu Pha Lê" (16/12/2026, docs/ai-reviews/phao-dai-doi-khang/PLAN.md)
+  duelHome             DuelHome?
 
   @@index([classId])
 }
@@ -1503,4 +1505,72 @@ model AiChatLog {
 
   @@index([userId, createdAt])
   @@index([createdAt])
+}
+
+/// "Đấu Pha Lê" (16/12/2026, lib/phao-dai/duel/): ngôi nhà và kho Tinh Thạch của một người chơi. Tinh Thạch chỉ dùng trong game này.
+model DuelHome {
+  id          String      @id @default(cuid())
+  userId      String      @unique
+  /// Cấp lâu đài, cấp quân 1…5
+  castle      Int         @default(1)
+  army        Int         @default(1)
+  /// HomeTower[]
+  towers      Json
+  /// Ba loại quân giữ nhà
+  defense     String[]
+  stone       Int
+  /// Cho bạn cùng lớp thấy tên
+  showName    Boolean     @default(true)
+  shieldUntil DateTime?
+  /// Lần cuối xem nhật ký bị công
+  seenAt      DateTime    @default(now())
+  /// Câu đã trả lời gần đây (đủ 40 thì chia đôi): ra foeSkill khi nhà bị công lúc chủ vắng
+  answered    Int         @default(0)
+  correct     Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attacks     DuelMatch[] @relation("DuelAttacker")
+  raids       DuelMatch[] @relation("DuelDefender")
+}
+
+enum DuelStatus {
+  ACTIVE
+  DONE
+  QUIT
+  EXPIRED
+}
+
+/// Một trận "Đấu Pha Lê". Trạng thái trận nằm ở đây, máy người chơi chỉ nhận bản sao.
+model DuelMatch {
+  id         String     @id @default(cuid())
+  attackerId String
+  /// Nhà của bạn bị công; null = nhà máy (bot) hoặc chủ nhà đã xoá tài khoản
+  defenderId String?
+  /// "easy" | "normal" | "hard"
+  bot        String?
+  status     DuelStatus @default(ACTIVE)
+  /// MatchState (có sẵn bản chụp hai nhà lúc bắt đầu)
+  state      Json
+  /// Hiệp sắp đánh (chép từ state để lọc)
+  round      Int        @default(1)
+  /// Câu hỏi của hiệp này: { token, at, correct } (correct null = chưa trả lời)
+  question   Json?
+  /// Hiệp vừa xong { orders, res }: mất mạng gửi lại thì trả đúng kết quả cũ
+  last       Json?
+  stars      Int        @default(0)
+  /// Lấy từ kho chủ nhà / thưởng hệ thống
+  loot       Int        @default(0)
+  prize      Int        @default(0)
+  /// Kho người công và kho chủ nhà thực sự được cộng (đã tính sức chứa)
+  gain       Int        @default(0)
+  hold       Int        @default(0)
+  startedAt  DateTime   @default(now())
+  endedAt    DateTime?
+  attacker   DuelHome   @relation("DuelAttacker", fields: [attackerId], references: [id], onDelete: Cascade)
+  defender   DuelHome?  @relation("DuelDefender", fields: [defenderId], references: [id], onDelete: SetNull)
+
+  @@index([attackerId, status, endedAt])
+  @@index([attackerId, startedAt])
+  @@index([defenderId, status, endedAt])
 }

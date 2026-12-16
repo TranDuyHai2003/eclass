@@ -33,6 +33,7 @@ export const DUEL_MAP: MapDef = {
   roster: { runner: "wolf", tank: "golem", flyer: "bat", boss: "boar" },
   pads: PADS,
   core: CORES[0],
+  core2: CORES[1],
   hpMul: 1,
   blurb: "Hai lâu đài ở hai đầu con đường.",
   theme: {

@@ -51,7 +51,7 @@ export type DuelEvent =
   | { type: "strike"; x: number; z: number; by: number; strong: boolean }
   | { type: "fall"; id: number; side: Side; kind: TroopKind; x: number; z: number }
   | { type: "siege"; side: Side; damage: number; x: number; z: number }
-  | { type: "tower"; pad: number; kind: HomeTower["kind"]; x: number; z: number; tx: number; tz: number; splash: number }
+  | { type: "tower"; pad: number; kind: HomeTower["kind"]; x: number; z: number; tx: number; tz: number; splash: number; chain?: { x: number; z: number }[] }
   | { type: "spell"; side: Side; kind: SpellKind; x: number; z: number; at: number }
   | { type: "meteor"; x: number; z: number; r: number }
   | { type: "end" };
@@ -148,7 +148,8 @@ function towerFire(f: Fight, t: DuelTower, hits: Hit[]) {
   t.cooldown = 1 / lv.rate;
   t.aimX = best.x;
   t.aimZ = best.z;
-  f.events.push({ type: "tower", pad: t.pad, kind: t.kind, x: p.x, z: p.z, tx: best.x, tz: best.z, splash: lv.splash ?? 0 });
+  const ev: DuelEvent = { type: "tower", pad: t.pad, kind: t.kind, x: p.x, z: p.z, tx: best.x, tz: best.z, splash: lv.splash ?? 0 };
+  f.events.push(ev);
   const power = RULES.tower * (1 + RULES.towerLevel * t.level);
   const dmg = lv.damage * power;
   if (t.kind === "tesla") {
@@ -159,6 +160,7 @@ function towerFire(f: Fight, t: DuelTower, hits: Hit[]) {
       if (!next) break;
       hit.push(next);
     }
+    ev.chain = hit.map((u) => ({ x: u.x, z: u.z }));
     for (const to of hit) hits.push({ to, damage: dmg });
   } else if (lv.splash) {
     const poison = (lv.poison ?? 0) * (lv.poisonTime ?? 0) * 0.35 * power;
