@@ -65,3 +65,26 @@ Công cụ `tests/tools/phao-dai-gia-tri.ts`.
 ## 5. Kiểm tra
 
 Test luật và cân bằng, e2e hai chế độ, chụp ba bản đồ ở ba cỡ màn, đo khung hình ở mức Thấp với CPU chậm 4 lần, chơi trọn một trận bằng trình duyệt.
+
+## 6. Kết quả (17/12)
+
+Làm xong cả năm phần, ở máy, chưa đẩy.
+
+**Cân bằng thủ thành** (40 đội tháp ngẫu nhiên, đo trước khi gộp hình; luật không đổi từ đó): mức Vừa không trả lời câu nào thì không thắng, đúng 50 % thắng 57–83 %, đúng 70 % thắng 73–93 %.
+Mức Khó: 5–28 %, đúng 90 % thắng 68–88 %. Vô Tận trụ khoảng 25 đợt. Hai hướng của mỗi tháp lệch nhau chừng 10–20 %.
+
+**Máy yếu** (mức Thấp, 844×390, CPU chậm 4 lần, đợt 9, 20 giây giao tranh):
+
+| Bản đồ | FPS | Khung chậm nhất trong 99 % | Lệnh vẽ | Tam giác |
+|---|---|---|---|---|
+| Thung Lũng | 60 | 21 ms | 71 | 259 nghìn |
+| Đèo Sương Mù | 60 | 32 ms | 70 | 276 nghìn |
+| Cầu Dung Nham | 59 | 35 ms | 72 | 255 nghìn |
+
+**Đã kiểm:** test logic 2230, e2e thủ thành 28 bước, e2e Đấu Pha Lê 14 bước, bấm đủ mọi bệ ở ba bản đồ, chơi trọn năm trận bằng trình duyệt, đóng gói bản thật.
+
+**Còn để ý:**
+- Chọn tay mức Cao ở Đèo Sương Mù, máy dùng card tích hợp chỉ còn 26 FPS. Tự động thì không rơi vào mức này trên cùng máy.
+- Đấu Pha Lê đông hết cỡ (24 gặp 24) lên 352 nghìn tam giác; vàng thật khó mua tới đó.
+- Chưa thử trên điện thoại thật.
+- Công cụ chơi trọn trận và chụp 14 chặng: `~/workspace/eclass-game-ve/cong-cu/choi.mjs <bản đồ> <cỡ> <thư mục ảnh> [mức]`.

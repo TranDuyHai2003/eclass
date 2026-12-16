@@ -136,8 +136,8 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         dirty = false;
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // máy ngang thấp: chữ nhỏ lại một chút cho khỏi che trận
-      const fitted = Math.min(1.1, Math.max(0.8, r.height / 720));
+      // máy ngang thấp, điện thoại dọc: chữ nhỏ lại cho khỏi che trận
+      const fitted = Math.min(1.1, Math.max(0.66, Math.min(Math.max(0.8, r.height / 720), r.width / 560)));
       let keep = 0;
       for (const n of nums) {
         const k = (now - n.at) / LIFE[n.kind];
@@ -161,14 +161,14 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         dirty = true;
       }
       nums.length = keep;
-      // tên chiêu trùm đang gồng: treo trên đầu tới lúc ra chiêu
+      // trùm đang gồng: dấu chấm than treo trên đầu tới lúc ra chiêu (tên chiêu đã có ở dải báo phía trên)
       for (const e of ctrl.game.enemies) {
         if (e.castUntil <= ctrl.game.t) continue;
         const skill = bossSkill(e.kind);
         const p = skill && ctrl.project(e.x, 4, e.z);
         if (!skill || !p) continue;
         g.globalAlpha = 1;
-        write(g, `${skill.name.toUpperCase()}!`, CAST_INK[skill.cast], p.x - r.left, p.y - r.top, (27 + 3 * Math.sin(now * 18)) * fitted);
+        write(g, "!", CAST_INK[skill.cast], p.x - r.left, p.y - r.top, (46 + 6 * Math.sin(now * 18)) * fitted);
         dirty = true;
       }
       g.globalAlpha = 1;

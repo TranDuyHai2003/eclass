@@ -356,3 +356,11 @@ máu quái Thung Lũng và Đèo Sương Mù nhân thêm 1,12. Sau khi sửa, x�
 
 **Bẫy đã gặp:** mặt dựng ngược chiều trong Blender vẫn hiện bình thường nhưng vào game thì bị ẩn, lộ mảng đen (mái nhà tranh). Dựng mô hình mới thì chạy
 `~/workspace/eclass-game-ve/cong-cu/mat-lat.py` trên tệp glb: trên khoảng 15 % điểm ảnh là hỏng. **Chưa đo trên điện thoại thật.**
+
+## 14. Đợt 16–17/12: tháp cấp 4, bản đồ có sự sống, quái cử động thật hơn
+
+- **Tháp cấp 4:** 12 mô hình (`thap/<tháp>-4a|4b.glb`), chỉ tải khi có tháp lên cấp 3. Hai lính mới `chars/linh-4a|4b.glb`. Ảnh thẻ `art/thap-<tháp>-4a|4b.webp`.
+- **Bản đồ** (`Life.tsx`, `Land.tsx`): vân đất, kẽ nứt, mây trôi, sương chân núi, cừu, ốc nấm, thằn lằn lửa, cá nhảy, khinh khí cầu, cá voi sương, núi lửa phun.
+- **Quái:** nhịp chân khớp tốc độ đi, trúng đòn giật ngửa, chết văng ra sau, mỗi con một cỡ và một sắc.
+- **Chữ bay:** số sát thương to nhỏ theo đòn, tự thu lại trên màn hẹp. Tên chiêu trùm chỉ hiện ở dải báo phía trên; trên đầu trùm là dấu chấm than.
+- Số đo và chỗ còn để ý: `PLAN-gameplay.md` mục 6.
