@@ -1,7 +1,7 @@
 "use client";
 /**
- * Hiệu ứng trận đánh (PLAN-do-hoa-moi GĐ 3c): đạn đá vòng cung, nổ, tia sét, gai băng, thiên thạch, mảnh vỡ, khói, vết cháy, cột sáng
- * nâng cấp, pháo hoa. Chỉ đọc Controller (g.shots, g.meteors, ctrl.fx); không ảnh hưởng luật chơi.
+ * Hiệu ứng trận đánh (PLAN-do-hoa-moi GĐ 3c): chớp nòng pháo, nổ có sóng đất, tia sét, tinh thể băng, vũng độc sủi bọt, thiên thạch, lên
+ * cấp, pháo hoa. Chỉ đọc Controller (g.shots, g.meteors, ctrl.fx); không ảnh hưởng luật chơi. Kho hạt ở fx-pool.ts, bảng ảnh ở sprites.ts.
  */
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -12,9 +12,10 @@ import { createRng } from "@/lib/world/rng";
 import type { MapDef } from "@/lib/phao-dai/map";
 import type { Controller } from "./controller";
 import { decorPlacements, torchSpots } from "./decor";
+import { COL, FxPool, MAX_SOLID, SOLIDS, type SolidKind } from "./fx-pool";
 import { towerMuzzle } from "./tower-spec";
 import { outlineMaterial, smoothNormals } from "./outline";
-import { CELL, SpriteLayer, type Cell } from "./sprites";
+import { CELL, SpriteLayer } from "./sprites";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -25,27 +26,11 @@ const _b = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _up = new THREE.Vector3(0, 1, 0);
+const _top = { x: 0, y: 0, z: 0, aim: 0, level: 0 };
 
 const C = (h: string) => new THREE.Color(h);
-const COL = {
-  white: C("#ffffff"),
-  yellow: C("#ffe27a"),
-  orange: C("#ff9a2e"),
-  fire: C("#ff5a1a"),
-  red: C("#ff3344"),
-  violet: C("#b06bff"),
-  lilac: C("#e3c8ff"),
-  deep: C("#6d28d9"),
-  ice: C("#9fe8ff"),
-  iceWhite: C("#e8fbff"),
-  gold: C("#ffd34d"),
-  dust: C("#e8d3a6"),
-  dirt: C("#a87b4f"),
-  smoke: C("#d9dbe4"),
-  dark: C("#5b5468"),
-  scorch: C("#3a2418"),
-  cyan: C("#6fe6ff"),
-};
+const BLACK = C("#1c1430");
+const PARTY = [COL.gold, COL.cyan, COL.red, COL.violet, COL.orange, C("#8dff7a")];
 
 /** Khói + mảnh văng khi hạ từng loại quái */
 const KILL: Record<EnemyKind, { puff: THREE.Color; rock?: THREE.Color }> = {
@@ -58,9 +43,9 @@ const KILL: Record<EnemyKind, { puff: THREE.Color; rock?: THREE.Color }> = {
   wisp: { puff: C("#8ff5ff") },
   stag: { puff: C("#bfe9ff"), rock: C("#8fd9ff") },
   imp: { puff: C("#ff8a4a") },
-  beetle: { puff: COL.dark, rock: C("#4d4048") },
+  beetle: { puff: COL.soot, rock: C("#4d4048") },
   crow: { puff: C("#ff9a5a") },
-  lavaGolem: { puff: COL.dark, rock: C("#6b5f5a") },
+  lavaGolem: { puff: COL.soot, rock: C("#6b5f5a") },
 };
 /** Tàn bay quanh trùm */
 const AURA: Partial<Record<EnemyKind, [THREE.Color, THREE.Color]>> = {
@@ -68,7 +53,7 @@ const AURA: Partial<Record<EnemyKind, [THREE.Color, THREE.Color]>> = {
   stag: [C("#9ff3ff"), C("#e4fbff")],
   lavaGolem: [COL.orange, COL.fire],
 };
-const POISON = [C("#8dff4a"), C("#c8ff7a"), C("#4fbf3a")];
+const POISON = [C("#7dff3a"), C("#c4ff6a"), C("#62d62c")];
 
 /** Lửa đuốc và khói núi lửa: cố định theo bản đồ */
 function ambient(map: MapDef, high: boolean) {
@@ -79,70 +64,51 @@ function ambient(map: MapDef, high: boolean) {
       ...(place.get("volcano") ?? []).map((m) => ({ ...m, top: 2.3 * m.s, size: 1.5, col: C("#c99aa0") })),
       ...(high ? (place.get("vent") ?? []).slice(0, 4) : []).map((m) => ({ ...m, top: 0.4 * m.s, size: 0.5, col: C("#f0b8a0") })),
     ],
-    gates: map.paths.map((p) => p[0]),
+    // hai nhà đấu nhau thì không có cổng quái
+    gates: map.core2 ? [] : map.paths.map((p) => p[0]),
   };
 }
 
-/** Một tấm khói / chớp đang bay */
-interface Bit {
-  live: boolean;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  grav: number;
-  drag: number;
-  age: number;
-  life: number;
-  from: number;
-  to: number;
-  alpha: number;
-  rot: number;
-  vr: number;
-  add: number;
-  cell: number;
-  stretch: number;
-  col: THREE.Color;
-  flat: boolean;
-}
-
-/** Mảnh vỡ là khối thật: nảy trên đất */
-type SolidKind = "rock" | "coin" | "ice";
-const SOLIDS: SolidKind[] = ["rock", "coin", "ice"];
-interface Solid {
-  live: boolean;
-  kind: SolidKind;
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  age: number;
-  life: number;
-  size: number;
-  spin: number;
-  ax: number;
-  col: THREE.Color;
-}
-
-/** Nhiễu cố định theo (hạt giống, chỉ số) cho tia sét gấp khúc */
+/** Nhiễu cố định theo (hạt giống, chỉ số) cho tia sét gấp khúc, tinh thể mọc lệch */
 const jitter = (a: number, i: number) => {
   const s = Math.sin(a * 912.7 + i * 78.233) * 43758.5453;
   return s - Math.floor(s) - 0.5;
 };
+/** Vọt quá đà một chút rồi về 1 */
+const pop = (k: number) => (k <= 0 ? 0 : k >= 1 ? 1 : 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2);
 
-const MAX_SOLID = 90;
-const MAX_BOLT = 220;
+const MAX_BOLT = 260;
+const MAX_SPIKE = 200;
+/** Mũi băng bay bấy lâu thì tới nơi, tinh thể vỡ lúc SHATTER */
+const FROST_FLY = 0.13;
+const SHATTER = 0.82;
+
+/** Tinh thể sáu cạnh, gốc đậm ngọn sáng */
+function crystalGeometry() {
+  const g = mergeGeometries([new THREE.CylinderGeometry(0.15, 0.1, 0.62, 5, 1, true).translate(0, 0.31, 0), new THREE.ConeGeometry(0.15, 0.38, 5, 1, true).translate(0, 0.81, 0)]).toNonIndexed();
+  g.computeVertexNormals();
+  const p = g.attributes.position;
+  const lo = C("#2f9be8");
+  const hi = C("#f2fdff");
+  const c = new THREE.Color();
+  const col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) c.copy(lo).lerp(hi, Math.min(1, p.getY(i) * 1.05)).toArray(col, i * 3);
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
+/** Số bản cần vẽ của một lưới trong khung này */
+function show(m: THREE.InstancedMesh | null, n: number) {
+  if (!m) return;
+  m.count = n;
+  m.visible = n > 0;
+  if (n) m.instanceMatrix.needsUpdate = true;
+}
 
 export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
-  const rng = useMemo(() => createRng(99), []);
-  /** máy yếu: ít hạt hơn, không bớt loại hiệu ứng nào */
-  const dense = high ? 1 : 0.5;
-  const sky = useMemo(() => new SpriteLayer(high ? 520 : 240), [high]);
-  const floor = useMemo(() => new SpriteLayer(high ? 120 : 70, true), [high]);
+  const pools = useRef<FxPool | null>(null);
+  const sky = useMemo(() => new SpriteLayer(high ? 620 : 300), [high]);
+  const floor = useMemo(() => new SpriteLayer(high ? 150 : 90, true), [high]);
   useEffect(
     () => () => {
       sky.dispose();
@@ -150,16 +116,14 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     },
     [sky, floor],
   );
-  const pools = useRef<{ bits: Bit[]; next: number; solids: Solid[]; nextSolid: number } | null>(null);
   const seen = useRef(ctrl.fxSeq);
   /** điểm bắn của từng viên đạn (để vẽ vòng cung) */
-  const shots = useRef(new Map<number, { sx: number; sz: number; sy: number; trail: number; seen: number }>());
+  const shots = useRef(new Map<number, { sx: number; sz: number; sy: number; seen: number }>());
   const trail = useRef(0);
-  const gateGlow = useMemo(() => C({ mist: "#7ff5e6", lava: "#ff8a3a" }[ctrl.game.map.id] ?? "#c58aff"), [ctrl]);
+  const gateGlow = useMemo(() => C({ mist: "#4fe0cf", lava: "#ff6a1f" }[ctrl.game.map.id] ?? "#a855ff"), [ctrl]);
   const still = useMemo(() => ambient(ctrl.game.map, high), [ctrl, high]);
   const arrows = useRef<THREE.InstancedMesh>(null);
   const flasks = useRef<THREE.InstancedMesh>(null);
-  const glare = useRef({ until: 0, n: 0 });
   const party = useRef({ until: 0, next: 0 });
   const solidRefs = useRef<Partial<Record<SolidKind, THREE.InstancedMesh | null>>>({});
   const ball = useRef<THREE.InstancedMesh>(null);
@@ -173,8 +137,8 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     return {
       rock,
       rockLine: smoothNormals(rock),
-      solid: { rock: new THREE.DodecahedronGeometry(1, 0), coin: new THREE.CylinderGeometry(1, 1, 0.3, 12), ice: new THREE.OctahedronGeometry(1, 0) } as Record<SolidKind, THREE.BufferGeometry>,
-      spike: new THREE.ConeGeometry(0.16, 1, 5).translate(0, 0.5, 0),
+      solid: { rock: new THREE.DodecahedronGeometry(1, 0), coin: new THREE.CylinderGeometry(1, 1, 0.3, 12), ice: new THREE.OctahedronGeometry(1, 0).scale(0.7, 1.4, 0.7) } as Record<SolidKind, THREE.BufferGeometry>,
+      spike: crystalGeometry(),
       bolt: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true),
       // mũi tên dọc trục +z: thân gỗ, đầu nhọn, đuôi lông
       arrow: mergeGeometries([new THREE.CylinderGeometry(0.022, 0.022, 0.56, 5).rotateX(Math.PI / 2), new THREE.ConeGeometry(0.07, 0.2, 5).rotateX(Math.PI / 2).translate(0, 0, 0.36), new THREE.BoxGeometry(0.16, 0.012, 0.16).translate(0, 0, -0.24), new THREE.BoxGeometry(0.012, 0.16, 0.16).translate(0, 0, -0.24)]),
@@ -182,76 +146,25 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 0.05);
     const now = ctrl.clock;
     const g = ctrl.game;
-    const rnd = () => rng.next();
-    const P = (pools.current ??= {
-      bits: Array.from({ length: 600 }, () => ({ live: false, col: new THREE.Color() }) as Bit),
-      next: 0,
-      solids: Array.from({ length: MAX_SOLID }, () => ({ live: false, col: new THREE.Color() }) as Solid),
-      nextSolid: 0,
-    });
+    const P = (pools.current ??= new FxPool(createRng(99), high ? 1 : 0.5));
+    const view = camera.matrixWorld;
+    const ve = view.elements;
 
-    const bit = (cell: Cell, x: number, y: number, z: number, col: THREE.Color, o: Partial<Omit<Bit, "col" | "cell" | "x" | "y" | "z">> & { life: number; from: number; to: number }) => {
-      const b = P.bits[P.next];
-      P.next = (P.next + 1) % P.bits.length;
-      Object.assign(b, { live: true, x, y, z, vx: 0, vy: 0, vz: 0, grav: 0, drag: 0, age: 0, alpha: 1, rot: 0, vr: 0, add: 0, stretch: 1, flat: false }, o);
-      b.cell = CELL[cell];
-      b.col.copy(col);
-    };
-    /** Chùm khói toả ra rồi chậm lại */
-    const puffs = (x: number, y: number, z: number, n: number, col: THREE.Color, speed: number, size: number, life: number, up = 0.6) => {
-      for (let i = 0, c = Math.max(1, Math.round(n * dense)); i < c; i++) {
-        const a = rnd() * 6.283;
-        const v = speed * (0.4 + rnd() * 0.8);
-        bit("puff", x + Math.cos(a) * 0.1, y, z + Math.sin(a) * 0.1, col, { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: up * (0.5 + rnd()), drag: 3.2, life: life * (0.7 + rnd() * 0.6), from: size * (0.45 + rnd() * 0.3), to: size * (0.9 + rnd() * 0.5), alpha: 0.92, rot: rnd() * 6.283, vr: (rnd() - 0.5) * 1.5 });
-      }
-    };
-    const sparks = (x: number, y: number, z: number, n: number, cols: THREE.Color[], speed: number, size: number, life: number, grav = -7) => {
-      for (let i = 0, c = Math.max(1, Math.round(n * dense)); i < c; i++) {
-        const a = rnd() * 6.283;
-        const v = speed * (0.4 + rnd() * 0.8);
-        bit("spark", x, y, z, cols[Math.floor(rnd() * cols.length)], { vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: speed * (0.4 + rnd() * 0.9), grav, life: life * (0.6 + rnd() * 0.6), from: size * (0.7 + rnd() * 0.6), to: 0, add: 0.85, rot: rnd() * 3, vr: (rnd() - 0.5) * 8 });
-      }
-    };
-    const flash = (x: number, y: number, z: number, size: number, col: THREE.Color, life = 0.2) => {
-      // nhiều chớp chồng nhau (trận đông, ×2) cộng sáng thành trắng xoá: chỉ giữ vài chớp cùng lúc
-      if (now > glare.current.until) glare.current = { until: now + 0.15, n: 0 };
-      if (++glare.current.n > 7) return;
-      bit("glow", x, y, z, col, { life, from: size * 1.2, to: size * 1.7, add: 1, alpha: 0.9 });
-      bit("star", x, y, z, COL.white, { life: life * 0.75, from: size * 0.55, to: size * 1.05, add: 0.6, rot: rnd() * 3 });
-    };
-    const ring = (x: number, z: number, r: number, col: THREE.Color, life = 0.35, add = 0.7) => bit("ring", x, 0.09, z, col, { flat: true, life, from: r * 0.5, to: r * 2.3, add, alpha: 0.95 });
-    const mark = (cell: Cell, x: number, z: number, size: number, col: THREE.Color, life: number, alpha: number, add = 0) => bit(cell, x, 0.045 + rnd() * 0.02, z, col, { flat: true, life, from: size, to: size, alpha, rot: rnd() * 6.283, add });
-    const solid = (kind: SolidKind, x: number, y: number, z: number, n: number, speed: number, size: number, col: THREE.Color, life = 0.9) => {
-      for (let i = 0, c = Math.max(1, Math.round(n * (high ? 1 : 0.6))); i < c; i++) {
-        const o = P.solids[P.nextSolid];
-        P.nextSolid = (P.nextSolid + 1) % MAX_SOLID;
-        const a = rnd() * 6.283;
-        const v = speed * (0.35 + rnd() * 0.8);
-        Object.assign(o, { live: true, kind, x, y, z, vx: Math.cos(a) * v, vz: Math.sin(a) * v, vy: speed * (0.8 + rnd() * 0.8), age: 0, life: life * (0.8 + rnd() * 0.5), size: size * (0.65 + rnd() * 0.7), spin: (rnd() - 0.5) * 18, ax: rnd() * 6.283 });
-        o.col.copy(col).multiplyScalar(0.85 + rnd() * 0.3);
-      }
-    };
-    const burst = (x: number, y: number, z: number, n: number, col: THREE.Color) => {
-      for (let i = 0, c = Math.round(n * dense); i < c; i++) {
-        const u = rnd() * 2 - 1;
-        const a = rnd() * 6.283;
-        const k = Math.sqrt(1 - u * u);
-        const v = 6.4 * (i % 3 ? 0.9 + rnd() * 0.2 : 0.5);
-        bit("spark", x, y, z, rnd() < 0.2 ? COL.white : col, { vx: Math.cos(a) * k * v, vy: u * v + 0.6, vz: Math.sin(a) * k * v, drag: 2, grav: -2.2, life: 1.3 + rnd() * 0.6, from: 0.95, to: 0.34, add: 0.75, rot: a, vr: 3 });
-      }
-      flash(x, y, z, 2.4, col, 0.22);
-      bit("glow", x, y, z, col, { life: 0.8, from: 2, to: 6.5, alpha: 0.5, add: 0.8 });
-    };
-
-    const tower = (id: number) => g.towers.find((t) => t.id === id);
+    /** Đỉnh tháp `id` (dùng chung một đối tượng: đọc xong ngay) */
     const topOf = (id: number) => {
-      const t = tower(id);
+      let t: (typeof g.towers)[number] | undefined;
+      for (const x of g.towers) if (x.id === id) t = x;
       const p = t ? g.map.pads[t.pad] : g.map.core;
-      return { x: p.x, y: (t ? towerMuzzle(t.kind, t.level) : 2) + 0.35, z: p.z, aim: t?.aim ?? 0, level: t?.level ?? 0 };
+      _top.x = p.x;
+      _top.z = p.z;
+      _top.y = (t ? towerMuzzle(t.kind, t.level) : 2) + 0.35;
+      _top.aim = t?.aim ?? 0;
+      _top.level = t?.level ?? 0;
+      return _top;
     };
 
     // ── sự kiện mới ──
@@ -260,173 +173,312 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     for (const f of ctrl.fx) {
       if (f.seq <= from) continue;
       const e = f.ev;
+      P.wait = 0;
       switch (e.type) {
         case "fire": {
           const t = topOf(e.tower);
+          const dx = Math.sin(t.aim);
+          const dz = Math.cos(t.aim);
           if (e.kind === "cannon") {
-            const x = t.x + Math.sin(t.aim) * 0.45;
-            const z = t.z + Math.cos(t.aim) * 0.45;
-            puffs(x, t.y, z, 4, COL.smoke, 1.1, 0.62, 0.5, 0.5);
-            bit("glow", x, t.y, z, COL.orange, { life: 0.12, from: 1.1, to: 1.4, add: 1, alpha: 0.8 });
+            // lửa phụt dọc nòng, khói bị đẩy theo hướng bắn rồi cuộn lại
+            const x = t.x + dx * 0.75;
+            const z = t.z + dz * 0.75;
+            const y = t.y - 0.08;
+            const tongue = P.add("streak", x + dx * 0.35, y, z + dz * 0.35, COL.orange, 0.13, 0.75, 1.05);
+            tongue.vx = dx * 2.4;
+            tongue.vz = dz * 2.4;
+            tongue.aim = true;
+            tongue.stretch = 1.5;
+            tongue.add = 0.3;
+            const star = P.add("star", x, y, z, COL.yellow, 0.1, 0.8, 1.5);
+            star.add = 0.3;
+            star.rot = P.rnd() * 3;
+            const glow = P.add("glow", x, y, z, COL.orange, 0.2, 1.8, 2.4);
+            glow.add = 0.55;
+            for (let i = 0, n = P.n(6); i < n; i++) {
+              const v = 1 + P.rnd() * 3.2;
+              const side = (P.rnd() - 0.5) * 1.1;
+              const b = P.add("puff", x, y, z, i % 3 ? COL.smoke : COL.dust, 0.45 + P.rnd() * 0.35, 0.3, 0.6 + P.rnd() * 0.4);
+              b.vx = dx * v + dz * side;
+              b.vz = dz * v - dx * side;
+              b.vy = 0.3 + P.rnd() * 0.5;
+              b.drag = 4.5;
+              b.rot = P.rnd() - 0.5;
+            }
+            for (let i = 0, n = P.n(4); i < n; i++) {
+              const b = P.add("streak", x, y, z, COL.yellow, 0.16 + P.rnd() * 0.12, 0.22, 0.05);
+              const v = 6 + P.rnd() * 4;
+              const side = (P.rnd() - 0.5) * 5;
+              b.vx = dx * v + dz * side;
+              b.vz = dz * v - dx * side;
+              b.vy = P.rnd() * 2.4;
+              b.aim = true;
+              b.stretch = 2.8;
+              b.add = 0.4;
+            }
           } else if (e.kind === "archer") {
-            const x = t.x + Math.sin(t.aim) * 0.6;
-            const z = t.z + Math.cos(t.aim) * 0.6;
-            bit("star", x, t.y - 0.2, z, COL.gold, { life: 0.1, from: 0.35, to: 0.6, add: 0.5, rot: rnd() * 3 });
+            const x = t.x + dx * 0.6;
+            const z = t.z + dz * 0.6;
+            const b = P.add("slash", x, t.y - 0.2, z, COL.cream, 0.16, 0.4, 0.95);
+            b.vx = dx * 1.5;
+            b.vz = dz * 1.5;
+            b.aim = true;
+            b.add = 0.3;
+            P.puffs(x, t.y - 0.25, z, 2, COL.dust, 0.5, 0.3, 0.3, 0.3);
           } else if (e.kind === "alchemy") {
-            puffs(t.x, t.y - 0.2, t.z, 3, POISON[1], 0.7, 0.5, 0.6, 1.2);
+            P.puffs(t.x, t.y - 0.2, t.z, 4, POISON[1], 0.8, 0.5, 0.65, 1.2);
+            for (let i = 0, n = P.n(4); i < n; i++) {
+              const b = P.add("bubble", t.x + (P.rnd() - 0.5) * 0.5, t.y - 0.1, t.z + (P.rnd() - 0.5) * 0.5, POISON[1], 0.5 + P.rnd() * 0.4, 0.1, 0.24);
+              b.vy = 0.9 + P.rnd();
+              b.add = 0.2;
+            }
           } else {
             const col = e.kind === "tesla" ? COL.violet : COL.ice;
-            bit("glow", t.x, t.y, t.z, col, { life: 0.2, from: 1.1, to: 1.9, add: 1, alpha: 0.85 });
-            bit("ring", t.x, t.y, t.z, col, { life: 0.22, from: 0.3, to: 1.2, add: 0.8 });
+            const b = P.add("glow", t.x, t.y, t.z, col, 0.24, 1.6, 2.5);
+            b.add = 0.5;
+            const r = P.add("ring", t.x, t.y, t.z, col, 0.24, 0.3, 1.5);
+            r.add = 0.3;
+            if (e.kind === "tesla") {
+              const a = P.add("arc", t.x, t.y, t.z, COL.lilac, 0.18, 1, 1.5);
+              a.add = 0.4;
+              a.rot = P.rnd() * 6;
+              a.vr = 9;
+            } else P.sparks(t.x, t.y, t.z, 3, [COL.iceWhite, COL.ice], 1.4, 0.26, 0.4, -2);
           }
           break;
         }
         case "boom":
-          flash(e.x, 0.5, e.z, e.r * 1.9, COL.orange);
-          ring(e.x, e.z, e.r, COL.yellow);
-          puffs(e.x, 0.25, e.z, 7, COL.dust, 2.6, 0.95, 0.65, 1.1);
-          puffs(e.x, 0.5, e.z, 2, COL.dark, 0.5, 0.9, 0.7, 1.6);
-          solid("rock", e.x, 0.3, e.z, 6, 3.2, 0.1, COL.dirt);
-          sparks(e.x, 0.4, e.z, 5, [COL.yellow, COL.orange], 3.4, 0.4, 0.45);
-          mark("scorch", e.x, e.z, e.r * 1.7, COL.scorch, 3.2, 0.5);
+          P.blast(now, e.x, e.z, e.r);
           break;
         case "splat": {
-          // bình vỡ: tia nước xanh toé lên, vũng độc do g.puddles vẽ
-          ring(e.x, e.z, e.r, POISON[0], 0.35);
-          puffs(e.x, 0.25, e.z, 6, POISON[1], 1.8, 0.75, 0.7, 1.2);
-          sparks(e.x, 0.3, e.z, 8, POISON, 2.6, 0.34, 0.5);
+          // bình vỡ: nước độc toé lên thành tia và giọt, vũng độc do g.puddles vẽ
+          P.ring(e.x, e.z, e.r, POISON[0], 0.35, 0.25);
+          P.puffs(e.x, 0.25, e.z, 6, POISON[1], 2, 0.75, 0.75, 1.2);
+          P.streaks(e.x, 0.3, e.z, 9, POISON[0], 3.6, 0.32, 0.5, -10, 1.1);
+          P.solid("ice", e.x, 0.3, e.z, 3, 2.4, 0.06, POISON[1], 0.6);
           break;
         }
-        case "slash":
+        case "slash": {
           if (e.by === "enemy" && e.boss) {
-            ring(e.x, e.z, 0.9, COL.yellow, 0.3);
-            puffs(e.x, 0.15, e.z, 5, COL.dust, 2, 0.8, 0.5, 0.8);
-            solid("rock", e.x, 0.2, e.z, 3, 2.6, 0.09, COL.dirt);
+            P.wave(e.x, e.z, 0.9, COL.dust, 0.4);
+            P.mark("cracks", e.x, e.z, 1.7, COL.scorch, 1.6, 0.7);
+            P.puffs(e.x, 0.15, e.z, 5, COL.dust, 2, 0.8, 0.5, 0.8);
+            P.solid("rock", e.x, 0.2, e.z, 3, 2.6, 0.09, COL.dirt);
           }
-          bit("star", e.x + (rnd() - 0.5) * 0.3, 0.6 + rnd() * 0.3, e.z + (rnd() - 0.5) * 0.3, e.by === "soldier" ? COL.white : COL.orange, { life: 0.13, from: 0.3, to: 0.7, add: 0.5, rot: rnd() * 3 });
+          const col = e.by === "soldier" ? COL.iceWhite : COL.orange;
+          const y = 0.65 + P.rnd() * 0.3;
+          const b = P.add("slash", e.x, y, e.z, col, 0.17, 0.75, 1.15);
+          b.rot = P.rnd() * 6.283;
+          b.vr = 7;
+          b.add = 0.25;
+          P.streaks(e.x, y, e.z, 2, col, 2.4, 0.2, 0.2, -4);
           break;
+        }
         case "soldierDown":
-          puffs(e.x, 0.3, e.z, 5, COL.smoke, 1.3, 0.7, 0.6, 0.9);
+          P.puffs(e.x, 0.3, e.z, 5, COL.smoke, 1.4, 0.65, 0.6, 0.8);
+          P.wave(e.x, e.z, 0.45, COL.dust, 0.4);
+          P.sparks(e.x, 0.6, e.z, 4, [COL.ice, COL.white], 1.6, 0.3, 0.8, 0.6);
           break;
         case "zap":
-          for (const p of e.points.slice(1)) {
-            flash(p.x, 0.75, p.z, 0.95, COL.violet, 0.16);
-            sparks(p.x, 0.7, p.z, 4, [COL.lilac, COL.yellow, COL.white], 3, 0.36, 0.3);
-            ring(p.x, p.z, 0.5, COL.violet, 0.25);
+          for (let i = 1; i < e.points.length; i++) {
+            const p = e.points[i];
+            P.flash(now, p.x, 0.75, p.z, 0.8, COL.violet, 0.18);
+            const b = P.add("arc", p.x, 0.75, p.z, COL.violet, 0.26, 0.85, 1.35);
+            b.rot = P.rnd() * 6;
+            b.vr = 9;
+            b.add = 0.25;
+            P.streaks(p.x, 0.7, p.z, 4, COL.lilac, 4.2, 0.24, 0.26, -10);
+            P.mark("glow", p.x, p.z, 2.2, COL.violet, 0.4, 0.6, 0.4);
+            P.mark("arc", p.x, p.z, 1.3, COL.violet, 0.3, 0.8, 0.25);
           }
           break;
         case "frost":
-          ring(e.x, e.z, 0.7, COL.ice, 0.35);
-          puffs(e.x, 0.4, e.z, 4, COL.iceWhite, 1.4, 0.6, 0.55, 0.5);
-          solid("ice", e.x, 0.5, e.z, 4, 2.4, 0.08, COL.ice, 0.6);
-          mark("frost", e.x, e.z, 1.5, COL.iceWhite, 1.7, 0.75);
+          // mũi băng phải bay tới nơi đã (FROST_FLY), rồi tinh thể mọc lên (vẽ bên dưới), cuối cùng vỡ
+          P.wait = FROST_FLY;
+          P.flash(now, e.x, 0.5, e.z, 0.7, COL.ice, 0.16);
+          P.ring(e.x, e.z, 0.7, COL.ice, 0.35);
+          P.puffs(e.x, 0.25, e.z, 5, COL.iceWhite, 1.9, 0.6, 0.6, 0.35);
+          P.mark("frost", e.x, e.z, 1.9, COL.iceWhite, 1.7, 0.85);
+          P.wait = SHATTER;
+          P.solid("ice", e.x, 0.45, e.z, 5, 2.6, 0.09, COL.ice, 0.6);
+          for (let i = 0, n = P.n(6); i < n; i++) {
+            const a = P.rnd() * 6.283;
+            const b = P.add("shard", e.x + Math.cos(a) * 0.35, 0.4 + P.rnd() * 0.4, e.z + Math.sin(a) * 0.35, i % 2 ? COL.iceWhite : COL.ice, 0.35 + P.rnd() * 0.25, 0.26, 0.1);
+            b.vx = Math.cos(a) * 2.4;
+            b.vz = Math.sin(a) * 2.4;
+            b.vy = 1.6 + P.rnd() * 1.4;
+            b.grav = -9;
+            b.rot = a;
+            b.vr = 9;
+            b.add = 0.15;
+          }
+          P.puffs(e.x, 0.35, e.z, 2, COL.iceWhite, 1, 0.45, 0.4, 0.3);
           break;
         case "kill": {
           const boss = isBoss(e.kind);
-          flash(e.x, boss ? 1.4 : 0.7, e.z, boss ? 4 : 1.1, boss ? (AURA[e.kind]?.[1] ?? COL.fire) : COL.white, boss ? 0.4 : 0.16);
-          puffs(e.x, 0.5, e.z, boss ? 18 : 5, KILL[e.kind].puff, boss ? 3 : 1.5, boss ? 1.5 : 0.7, boss ? 1 : 0.55, 1);
-          // golem vỡ đá, sói và dơi tan thành khói tím lấp lánh
-          if (KILL[e.kind].rock) solid("rock", e.x, 0.7, e.z, boss ? 16 : 6, boss ? 5 : 3, boss ? 0.28 : 0.15, KILL[e.kind].rock!, boss ? 1.6 : 1);
-          else sparks(e.x, 0.6, e.z, 6, [COL.lilac, KILL[e.kind].puff, COL.white], 2.6, 0.34, 0.5);
-          solid("coin", e.x, 0.6, e.z, boss ? 14 : 2, boss ? 4.4 : 2.2, 0.13, COL.gold, boss ? 1.5 : 0.9);
+          const { puff, rock } = KILL[e.kind];
           if (boss) {
-            ring(e.x, e.z, 3, COL.orange, 0.6);
-            ring(e.x, e.z, 1.8, COL.yellow, 0.45);
-            mark("scorch", e.x, e.z, 3.4, COL.scorch, 6, 0.6);
+            // trùm ngã: ba nhịp nổ dồn dập rồi một cú lớn
+            const glow = AURA[e.kind]?.[1] ?? COL.fire;
+            for (let i = 0; i < 3; i++) {
+              P.wait = i * 0.16;
+              const a = i * 2.1;
+              P.fireball(e.x + Math.cos(a) * 0.7, 0.8 + i * 0.4, e.z + Math.sin(a) * 0.7, 3, 1.1, 1.6, 0.5, COL.cream, puff);
+            }
+            P.wait = 0.45;
+            P.flash(now, e.x, 1.4, e.z, 3.6, glow, 0.4);
+            P.fireball(e.x, 1, e.z, 8, 2, 3.2, 0.9, COL.yellow, puff);
+            P.puffs(e.x, 0.5, e.z, 14, puff, 4, 1.5, 1.1, 1);
+            P.wave(e.x, e.z, 2, COL.dust, 0.8);
+            P.ring(e.x, e.z, 2.6, COL.yellow, 0.5);
+            P.streaks(e.x, 1, e.z, 14, COL.orange, 7, 0.5, 0.7);
+            P.solid("rock", e.x, 0.9, e.z, 16, 5, 0.28, rock ?? puff, 1.6);
+            P.solid("coin", e.x, 0.6, e.z, 16, 4.8, 0.14, COL.gold, 1.6);
+            P.mark("scorch", e.x, e.z, 3.8, COL.scorch, 6, 0.6);
+            P.mark("cracks", e.x, e.z, 4.6, COL.scorch, 5, 0.8);
+          } else {
+            // quái thường: bụp một cái, khói màu của con đó, sao bay lên, đồng vàng nảy ra
+            const star = P.add("star", e.x, 0.65, e.z, COL.cream, 0.15, 0.7, 1.7);
+            star.add = 0.25;
+            star.rot = P.rnd() * 3;
+            P.puffs(e.x, 0.45, e.z, 7, puff, 2.1, 0.72, 0.6, 0.7);
+            P.wave(e.x, e.z, 0.5, puff, 0.4);
+            if (rock) P.solid("rock", e.x, 0.6, e.z, 6, 3, 0.14, rock, 1);
+            else P.streaks(e.x, 0.6, e.z, 5, puff, 3.4, 0.26, 0.4);
+            P.solid("coin", e.x, 0.6, e.z, 2, 2.2, 0.13, COL.gold, 0.9);
+            P.sparks(e.x, 0.8, e.z, 4, [COL.gold, COL.cream], 1.3, 0.34, 0.7, 1.5);
           }
           break;
         }
         case "meteor":
-          flash(e.x, 0.8, e.z, e.r * 2.6, COL.orange, 0.32);
-          ring(e.x, e.z, e.r * 1.5, COL.yellow, 0.45);
-          ring(e.x, e.z, e.r, COL.fire, 0.6);
-          puffs(e.x, 0.3, e.z, 12, COL.dust, 4, 1.5, 0.9, 1.3);
-          puffs(e.x, 0.7, e.z, 6, COL.dark, 1.2, 1.7, 1.2, 2.2);
-          solid("rock", e.x, 0.4, e.z, 12, 5, 0.17, COL.dirt, 1.2);
-          sparks(e.x, 0.6, e.z, 12, [COL.yellow, COL.orange, COL.fire], 5.5, 0.5, 0.7);
-          mark("scorch", e.x, e.z, e.r * 2.3, COL.scorch, 6.5, 0.72);
-          mark("glow", e.x, e.z, e.r * 1.5, COL.fire, 2.6, 0.85, 1);
-          for (let i = 0; i < Math.round(8 * dense); i++) {
-            const a = rnd() * 6.283;
-            const r = rnd() * e.r * 0.8;
-            bit("flame", e.x + Math.cos(a) * r, 0.35, e.z + Math.sin(a) * r, rnd() < 0.5 ? COL.orange : COL.fire, { life: 0.8 + rnd() * 0.9, from: 0.65, to: 0.15, vy: 0.35, add: 0.5 });
+          P.blast(now, e.x, e.z, e.r * 1.15, 1.6);
+          P.wait = 0.16;
+          P.puffs(e.x, 1, e.z, 3, COL.soot, 1.2, 1.15, 0.9, 2.6);
+          P.wait = 0;
+          P.ring(e.x, e.z, e.r * 1.4, COL.yellow, 0.45);
+          P.streaks(e.x, 0.6, e.z, 8, COL.fire, 7.5, 0.45, 0.6);
+          P.solid("rock", e.x, 0.4, e.z, 6, 5, 0.18, COL.dirt, 1.2);
+          P.mark("scorch", e.x, e.z, e.r * 2.5, COL.scorch, 6.5, 0.7);
+          P.mark("cracks", e.x, e.z, e.r * 2.7, COL.fire, 2.8, 0.95, 0.4);
+          P.mark("glow", e.x, e.z, e.r * 1.9, COL.fire, 2.4, 0.7, 0.5);
+          for (let i = 0, n = P.n(7); i < n; i++) {
+            const a = P.rnd() * 6.283;
+            const r = P.rnd() * e.r * 0.8;
+            const b = P.add("flame", e.x + Math.cos(a) * r, 0.35, e.z + Math.sin(a) * r, COL.orange, 0.8 + P.rnd() * 0.9, 0.6, 0.15);
+            b.vy = 0.35;
+            b.add = 0.25;
+            b.stretch = 1.25;
           }
           break;
         case "freeze": {
-          const c = g.map.core;
-          ring(c.x, c.z, 4, COL.ice, 0.4);
+          const c = e.at ?? g.map.core;
+          P.ring(c.x, c.z, 4, COL.ice, 0.4);
           // sóng sương lạnh quét từ lâu đài ra tới mép đảo rồi tắt (không tràn ra ngoài trời)
           for (let i = 0, n = high ? 64 : 36; i < n; i++) {
-            const a = ((i + rnd() * 0.6) / n) * 6.283;
-            const [dx, dz] = [Math.cos(a), Math.sin(a)];
+            const a = ((i + P.rnd() * 0.6) / n) * 6.283;
+            const dx = Math.cos(a);
+            const dz = Math.sin(a);
             const toEdge = Math.min((g.map.width / 2 - 0.5 - Math.sign(dx) * c.x) / Math.max(0.001, Math.abs(dx)), (g.map.depth / 2 - 0.5 - Math.sign(dz) * c.z) / Math.max(0.001, Math.abs(dz)));
             if (toEdge < 1.5) continue;
-            const v = 24 * (0.9 + rnd() * 0.2);
-            bit("puff", c.x, 0.35, c.z, i % 3 ? COL.iceWhite : COL.ice, { vx: dx * v, vz: dz * v, life: toEdge / v, from: 0.7, to: 1.1 + toEdge * 0.1, alpha: 0.8, rot: rnd() * 6 });
-            mark("frost", c.x + dx * toEdge * (0.15 + rnd() * 0.75), c.z + dz * toEdge * (0.15 + rnd() * 0.75), 1.1 + rnd() * 0.8, COL.iceWhite, 2.4, 0.6);
+            const v = 24 * (0.9 + P.rnd() * 0.2);
+            const b = P.add("puff", c.x, 0.35, c.z, i % 3 ? COL.iceWhite : COL.ice, toEdge / v, 0.7, 1.1 + toEdge * 0.1);
+            b.vx = dx * v;
+            b.vz = dz * v;
+            b.alpha = 0.95;
+            b.rot = P.rnd() - 0.5;
+            P.mark("frost", c.x + dx * toEdge * (0.15 + P.rnd() * 0.75), c.z + dz * toEdge * (0.15 + P.rnd() * 0.75), 1.1 + P.rnd() * 0.8, COL.iceWhite, 2.4, 0.6);
           }
-          flash(c.x, 2, c.z, 4, COL.ice, 0.4);
+          P.flash(now, c.x, 2, c.z, 4, COL.ice, 0.4);
           for (const en of g.enemies) {
-            puffs(en.x, 0.5, en.z, 3, COL.iceWhite, 1.5, 0.75, 0.7, 0.6);
-            sparks(en.x, 0.9, en.z, 3, [COL.white, COL.ice], 2, 0.4, 0.8, -1);
-            mark("frost", en.x, en.z, 1.8, COL.iceWhite, 3, 0.8);
+            P.puffs(en.x, 0.5, en.z, 3, COL.iceWhite, 1.5, 0.75, 0.7, 0.6);
+            P.sparks(en.x, 0.9, en.z, 3, [COL.white, COL.ice], 2, 0.4, 0.8, -1);
+            P.mark("frost", en.x, en.z, 1.8, COL.iceWhite, 3, 0.8);
           }
           break;
         }
         case "build":
-          for (let i = 0; i < Math.round(14 * (high ? 1 : 0.6)); i++) {
-            const a = (i / 14) * 6.283;
-            bit("puff", e.x + Math.cos(a) * 0.7, 0.2, e.z + Math.sin(a) * 0.7, COL.dust, { vx: Math.cos(a) * 2.4, vz: Math.sin(a) * 2.4, vy: 0.5, drag: 3.5, life: 0.6 + rnd() * 0.25, from: 0.5, to: 1.05, alpha: 0.95, rot: rnd() * 6 });
-          }
-          ring(e.x, e.z, 1.3, COL.white, 0.4);
-          sparks(e.x, 1.2, e.z, 8, [COL.gold, COL.white], 2.6, 0.45, 0.6);
+          // tháp rơi xuống bệ (Towers.tsx nảy theo): sóng bụi, dăm gỗ đá văng, sao mừng
+          P.wait = 0.1;
+          P.wave(e.x, e.z, 1.3, COL.dust, 0.55);
+          P.puffs(e.x, 0.25, e.z, 14, COL.dust, 3.4, 0.95, 0.7, 0.5);
+          P.solid("rock", e.x, 0.4, e.z, 5, 3, 0.1, COL.wood, 0.9);
+          P.wait = 0.22;
+          P.ring(e.x, e.z, 1.2, COL.gold, 0.4);
+          P.sparks(e.x, 1.4, e.z, 9, [COL.gold, COL.cream], 2.6, 0.46, 0.7);
           break;
-        case "upgrade":
-          ring(e.x, e.z, 1.5, COL.gold, 0.5);
-          ring(e.x, e.z, 1, COL.white, 0.7);
-          flash(e.x, 1.6, e.z, 2.6, COL.gold, 0.3);
-          for (let i = 0; i < Math.round(22 * dense); i++) {
-            const a = rnd() * 6.283;
-            const r = 0.45 + rnd() * 0.55;
-            bit("spark", e.x + Math.cos(a) * r, 0.2 + rnd() * 0.8, e.z + Math.sin(a) * r, i % 3 ? COL.gold : COL.white, { vy: 1.8 + rnd() * 2, life: 0.8 + rnd() * 0.6, from: 0.45, to: 0.05, add: 0.8, rot: rnd() * 3, vr: 4 });
+        case "upgrade": {
+          // cột sáng vẽ ở dưới; ở đây là vòng phép xoay, mũi tên bay lên, hạt vàng xoắn quanh tháp
+          const rune = P.add("rune", e.x, 0.24, e.z, COL.gold, 1.1, 1.6, 3.5);
+          rune.flat = true;
+          rune.vr = 2.4;
+          rune.add = 0.35;
+          P.wave(e.x, e.z, 1, COL.cream, 0.5);
+          for (let i = 0; i < 3; i++) {
+            P.wait = 0.08 + i * 0.16;
+            const b = P.add("chevron", e.x, 1.1, e.z, i % 2 ? COL.cream : COL.gold, 0.75, 0.75, 1.05);
+            b.vy = 2.6;
+            b.drag = 0.8;
+            b.add = 0.15;
           }
-          break;
-        case "waveStart": {
-          for (const a of still.gates) {
-            flash(a.x + 0.5, 1, a.z, 2.6, COL.violet, 0.4);
-            puffs(a.x + 0.6, 0.6, a.z, 9, COL.deep, 2.2, 1.1, 0.8, 0.8);
-            sparks(a.x + 0.5, 1, a.z, 12, [COL.violet, COL.lilac], 3, 0.45, 0.8, -2);
+          P.wait = 0;
+          for (let i = 0, n = P.n(24); i < n; i++) {
+            const a = (i / n) * 12.566;
+            const b = P.add(i % 3 ? "spark" : "streak", e.x + Math.cos(a) * 0.95, 0.2 + (i / n) * 1.6, e.z + Math.sin(a) * 0.95, i % 2 ? COL.gold : COL.cream, 0.7 + P.rnd() * 0.5, 0.42, 0.06);
+            b.vx = -Math.sin(a) * 1.5;
+            b.vz = Math.cos(a) * 1.5;
+            b.vy = 1.6 + P.rnd() * 1.6;
+            b.add = 0.4;
+            if (i % 3) b.vr = 4;
+            else {
+              b.aim = true;
+              b.stretch = 2.2;
+            }
           }
           break;
         }
+        case "waveStart":
+          for (const a of still.gates) {
+            P.flash(now, a.x + 0.5, 1, a.z, 2.4, gateGlow, 0.4);
+            P.puffs(a.x + 0.6, 0.6, a.z, 10, gateGlow, 2.6, 1.1, 0.85, 0.8);
+            P.wave(a.x + 0.6, a.z, 1.1, gateGlow, 0.6);
+            P.sparks(a.x + 0.5, 1, a.z, 12, [gateGlow, COL.lilac], 3, 0.45, 0.8, -2);
+          }
+          break;
         case "leak": {
           const c = g.map.core;
-          flash(c.x, 2.1, c.z, 2.8, COL.red, 0.35);
-          solid("ice", c.x, 2.1, c.z, 8, 3.2, 0.12, COL.cyan, 1);
-          sparks(c.x, 2.1, c.z, 8, [COL.red, COL.cyan], 3.4, 0.45, 0.6);
+          P.flash(now, c.x, 2.1, c.z, 2, COL.red, 0.3);
+          P.ring(c.x, c.z, 1.7, COL.red, 0.5);
+          P.ring(c.x, c.z, 1.1, COL.fire, 0.35);
+          const r = P.add("ring", c.x, 2.1, c.z, COL.red, 0.4, 1, 4);
+          r.add = 0.3;
+          P.solid("ice", c.x, 2.1, c.z, 8, 3.2, 0.12, COL.cyan, 1);
+          P.streaks(c.x, 2.1, c.z, 9, COL.red, 5, 0.42, 0.45);
           break;
         }
         case "won":
-          party.current = { until: now + 7, next: now };
+          party.current.until = now + 7;
+          party.current.next = now;
           break;
         case "lost": {
-          const c = g.map.core;
-          flash(c.x, 2.1, c.z, 6, COL.cyan, 0.6);
-          ring(c.x, c.z, 4, COL.cyan, 0.8);
-          solid("ice", c.x, 2.1, c.z, 34, 5.5, 0.26, COL.cyan, 2);
-          puffs(c.x, 1, c.z, 14, COL.dark, 2.4, 1.6, 1.4, 1.4);
+          const c = e.at ?? g.map.core;
+          P.flash(now, c.x, 2.1, c.z, 5, COL.cyan, 0.5);
+          P.ring(c.x, c.z, 4, COL.cyan, 0.8);
+          P.wave(c.x, c.z, 2.4, COL.iceWhite, 0.9);
+          P.solid("ice", c.x, 2.1, c.z, 34, 5.5, 0.26, COL.cyan, 2);
+          P.streaks(c.x, 2.1, c.z, 16, COL.cyan, 8, 0.5, 0.7);
+          P.puffs(c.x, 1, c.z, 14, COL.soot, 2.6, 1.6, 1.4, 1.4);
           break;
         }
       }
     }
+    P.wait = 0;
     seen.current = ctrl.fxSeq;
 
     // ── pháo hoa khi thắng ──
     if (now < party.current.until && now >= party.current.next) {
       const c = g.map.core;
-      const cols = [COL.gold, COL.cyan, COL.red, COL.violet, COL.orange, C("#8dff7a")];
-      burst(c.x - 9 + rnd() * 16, 3.5 + rnd() * 5, c.z - 8 + rnd() * 14, 40, cols[Math.floor(rnd() * cols.length)]);
-      party.current.next = now + 0.28 + rnd() * 0.25;
+      P.burst(now, c.x - 9 + P.rnd() * 16, 3.5 + P.rnd() * 5, c.z - 8 + P.rnd() * 14, 40, PARTY[Math.floor(P.rnd() * PARTY.length)]);
+      party.current.next = now + 0.28 + P.rnd() * 0.25;
     }
 
     // ── vệt khói theo đạn / thiên thạch / trùm (nhịp cố định, không theo số khung hình) ──
@@ -434,87 +486,131 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     const puffNow = trail.current > (high ? 0.035 : 0.07);
     if (puffNow) trail.current = 0;
 
-    // ── đạn: đá bay vòng cung, mũi tên bay thẳng, bình độc ném cao ──
+    sky.begin();
+    floor.begin();
+    // ── đạn: đá bay vòng cung có đuôi lửa, mũi tên kéo vệt sáng, bình độc ném cao nhỏ giọt ──
     let nb = 0;
     let na = 0;
     let nf = 0;
     for (const s of g.shots) {
       let o = shots.current.get(s.id);
       if (!o) {
-        const t = g.towers.find((x) => x.id === s.tower);
-        o = { sx: s.sx, sz: s.sz, sy: t ? towerMuzzle(t.kind, t.level) + 0.3 : 2, trail: 0, seen: now };
+        let sy = s.sy ?? 2;
+        if (s.sy == null) for (const t of g.towers) if (t.id === s.tower) sy = towerMuzzle(t.kind, t.level) + 0.3;
+        o = { sx: s.sx, sz: s.sz, sy, seen: now };
         shots.current.set(s.id, o);
       }
       o.seen = now;
       const done = Math.hypot(s.x - o.sx, s.z - o.sz);
       const left = Math.hypot(s.tx - s.x, s.tz - s.z);
+      const all = Math.max(0.5, done + left);
       const k = Math.min(1, done / Math.max(0.01, done + left));
       const arc = s.kind === "ball" ? 3 : s.kind === "flask" ? 5 : 0.7;
       const end = s.kind === "flask" ? 0.1 : 0.55;
       const y = o.sy + (end - o.sy) * k + arc * k * (1 - k);
+      // hướng bay (đơn vị) để kéo vệt và xoay mũi tên
+      const slope = (end - o.sy + arc * (1 - 2 * k)) / all;
+      const vl = Math.hypot(1, slope);
+      const vx = (s.tx - o.sx) / all / vl;
+      const vz = (s.tz - o.sz) / all / vl;
+      const vy = slope / vl;
+      const rot = Math.atan2(vx * ve[4] + vy * ve[5] + vz * ve[6], vx * ve[0] + vy * ve[1] + vz * ve[2]) - Math.PI / 2;
+      // bóng trên đất: mắt đọc được đạn đang ở đâu
+      floor.put(s.x, 0.05, s.z, s.kind === "arrow" ? 0.34 : 0.6, BLACK, 0.42 * (1 - Math.min(0.6, y * 0.12)), CELL.glow);
       if (s.kind === "arrow") {
         if (na < 64 && arrows.current) {
-          const slope = (end - o.sy + arc * (1 - 2 * k)) / Math.max(0.5, done + left);
           _q.setFromEuler(_e.set(-Math.atan(slope), Math.atan2(s.tx - o.sx, s.tz - o.sz), 0, "YXZ"));
           arrows.current.setMatrixAt(na++, _m.compose(_p.set(s.x, y, s.z), _q, _s.setScalar(1.25)));
         }
-        if (puffNow) bit("glow", s.x, y, s.z, COL.white, { life: 0.16, from: 0.26, to: 0.05, alpha: 0.5, add: 0.6 });
+        const l = Math.min(0.62, done * 0.5);
+        sky.put(s.x - vx * l, y - vy * l, s.z - vz * l, 0.2, COL.cream, 0.75, CELL.streak, rot, 0.35, l * 8);
         continue;
       }
       if (s.kind === "flask") {
-        if (nf < 32 && flasks.current) flasks.current.setMatrixAt(nf++, _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 9 + s.id, 0, now * 5)), _s.setScalar(1.2)));
-        if (puffNow) bit("puff", s.x, y, s.z, POISON[1], { life: 0.4, from: 0.26, to: 0.1, alpha: 0.7, rot: rnd() * 6 });
+        if (nf < 32 && flasks.current) flasks.current.setMatrixAt(nf++, _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 9 + s.id, 0, now * 5)), _s.setScalar(1.35)));
+        sky.put(s.x, y, s.z, 0.95, POISON[0], 0.6, CELL.glow, 0, 0.35);
+        if (puffNow) {
+          const b = P.add(P.rnd() < 0.5 ? "bubble" : "puff", s.x, y, s.z, POISON[1], 0.45, 0.24, 0.1);
+          b.vy = -0.6;
+          b.grav = -3;
+        }
         continue;
       }
       if (nb < 64 && ball.current && ballLine.current) {
-        _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 11 + s.id, now * 7, 0)), _s.setScalar(0.2));
+        _m.compose(_p.set(s.x, y, s.z), _q.setFromEuler(_e.set(now * 11 + s.id, now * 7, 0)), _s.setScalar(0.22));
         ball.current.setMatrixAt(nb, _m);
         ballLine.current.setMatrixAt(nb++, _m);
       }
-      if (puffNow) bit("puff", s.x, y, s.z, COL.smoke, { life: 0.38, from: 0.34, to: 0.12, alpha: 0.8, rot: rnd() * 6 });
+      sky.put(s.x - vx * 0.4, y - vy * 0.4, s.z - vz * 0.4, 0.5, COL.orange, 0.85, CELL.streak, rot, 0.3, 2.3);
+      if (puffNow) {
+        const b = P.add("puff", s.x - vx * 0.3, y - vy * 0.3, s.z - vz * 0.3, COL.smoke, 0.5, 0.26, 0.44);
+        b.rot = P.rnd() - 0.5;
+        b.vy = 0.3;
+      }
     }
     for (const [id, o] of shots.current) if (now - o.seen > 0.5) shots.current.delete(id);
 
-    // ── thiên thạch: vòng báo trên đất, rồi khối đá cháy lao xuống ──
-    sky.begin();
-    floor.begin();
     // ── lửa đuốc, quầng cổng quái, khói núi lửa ──
-    still.torches.forEach((s, i) => {
+    for (let i = 0; i < still.torches.length; i++) {
+      const s = still.torches[i];
       const t = now * 9 + i * 2.1;
       const k = 1 + Math.sin(t) * 0.12 + Math.sin(t * 2.3) * 0.08;
-      sky.put(s.x, 1.08, s.z, 1.1 * k, COL.orange, 0.5, CELL.glow, 0, 1);
-      sky.put(s.x, 1.1, s.z, 0.46 * k, COL.orange, 0.95, CELL.flame, Math.sin(t * 0.7) * 0.12, 0.35, 1.25 + Math.sin(t * 1.7) * 0.12);
-      sky.put(s.x, 1.05, s.z, 0.26 * k, COL.yellow, 1, CELL.flame, 0, 0.5, 1.2);
-    });
+      sky.put(s.x, 1.08, s.z, 1.3 * k, COL.orange, 0.5, CELL.glow, 0, 0.8);
+      sky.put(s.x, 1.1, s.z, 0.5 * k, COL.orange, 0.98, CELL.flame, Math.sin(t * 0.7) * 0.12, 0.3, 1.3 + Math.sin(t * 1.7) * 0.14);
+      // tàn lửa bay lên
+      const u = (now * 0.8 + i * 0.37) % 1;
+      sky.put(s.x + Math.sin(i + now * 2) * 0.12, 1.2 + u * 0.9, s.z, 0.1 * (1 - u), COL.yellow, 1 - u, CELL.spark, now * 3, 0.5);
+    }
     for (const a of still.gates) {
-      floor.put(a.x + 0.9, 0.06, a.z, 3.2, gateGlow, 0.55, CELL.glow, 0, 0.6);
-      sky.put(a.x + 0.5, 0.95, a.z, 3 + Math.sin(now * 2) * 0.2, gateGlow, 0.3, CELL.glow, 0, 1);
+      floor.put(a.x + 0.9, 0.06, a.z, 3.6, gateGlow, 0.6, CELL.glow, 0, 0.35);
+      sky.put(a.x + 0.5, 0.95, a.z, 3 + Math.sin(now * 2) * 0.2, gateGlow, 0.32, CELL.glow, 0, 0.8);
+      // đốm sáng bị hút vào cổng
+      for (let i = 0; i < 6; i++) {
+        const u = (now * 0.45 + i / 6) % 1;
+        const w = i * 2.4 + u * 3;
+        const r = 1.7 * (1 - u);
+        sky.put(a.x + 0.5 + Math.cos(w) * r, 1 + Math.sin(w) * r * 0.75, a.z + Math.sin(w * 0.7) * r * 0.6, 0.26 * Math.sin(u * 3.14), COL.lilac, 0.95, CELL.spark, w, 0.5);
+      }
     }
     for (const s of still.smoke)
       for (let i = 0; i < 4; i++) {
         const k = (now * 0.14 + i / 4 + s.tone) % 1;
-        sky.put(s.x + k * k * s.size * 1.2, s.top + k * s.size * 2.4, s.z - k * s.size * 0.5, s.size * (0.4 + k), s.col, Math.min(1, k * 6) * (1 - k) * 0.6, CELL.puff, i * 2 + k);
+        sky.put(s.x + k * k * s.size * 1.2, s.top + k * s.size * 2.4, s.z - k * s.size * 0.5, s.size * (0.45 + k), s.col, Math.min(1, k * 6) * (1 - k * 0.85) * 0.9, CELL.puff, Math.sin(i * 2 + k) * 0.5);
       }
-    // ── vũng độc: mặt nước xanh sủi bọt ──
+    // ── vũng độc: nước xanh sánh mép lượn, bọt nổi lên rồi vỡ ──
     for (const p of g.puddles) {
       const left = p.until - g.t;
       const k = Math.min(1, left / 0.5);
-      floor.put(p.x, 0.05, p.z, p.r * 2.5 * (0.9 + k * 0.1), POISON[2], 0.85 * k, CELL.scorch, p.id, 0);
-      floor.put(p.x, 0.06, p.z, p.r * 2.05, POISON[0], 0.8 * k, CELL.scorch, p.id * 2 + now * 0.15, 0.15);
-      floor.put(p.x, 0.065, p.z, p.r * 2.2, POISON[1], (0.3 + Math.sin(now * 5 + p.id) * 0.1) * k, CELL.glow, 0, 0.8);
-      if (puffNow && rnd() < 0.5) {
-        const a = rnd() * 6.283;
-        const d = Math.sqrt(rnd()) * p.r * 0.85;
-        bit("ring", p.x + Math.cos(a) * d, 0.12, p.z + Math.sin(a) * d, POISON[1], { life: 0.5, from: 0.08, to: 0.3, vy: 0.5, add: 0.3 });
+      const grow = 0.92 + k * 0.08 + Math.sin(now * 3 + p.id) * 0.012;
+      floor.put(p.x, 0.05, p.z, p.r * 2.9 * grow, POISON[0], 0.5 * k, CELL.glow, 0, 0.3);
+      floor.put(p.x, 0.055, p.z, p.r * 2.25 * grow, POISON[2], 0.94 * k, CELL.pool, p.id + Math.sin(now * 0.5 + p.id) * 0.12);
+      // chỗ chứa bọt cố định theo vũng: mỗi bọt phồng lên, nổ rồi mọc chỗ khác
+      for (let i = 0, n = high ? 6 : 3; i < n; i++) {
+        const c = now * 0.9 + i * 0.37 + p.id * 0.61;
+        const u = c % 1;
+        const seed = Math.floor(c) * 7 + i * 13 + p.id * 3;
+        const a = jitter(seed, 1) * 6.283;
+        const d = Math.sqrt(jitter(seed, 2) + 0.5) * p.r * 0.8;
+        const x = p.x + Math.cos(a) * d;
+        const z = p.z + Math.sin(a) * d;
+        if (u < 0.8) sky.put(x, 0.1 + u * 0.12, z, 0.34 * Math.sqrt(u) * k, POISON[1], 0.95 * k, CELL.bubble, 0, 0.05);
+        else floor.put(x, 0.07, z, 0.3 + (u - 0.8) * 2, POISON[1], (1 - u) * 4 * k, CELL.ring, 0, 0.2);
+      }
+      if (puffNow && P.rnd() < 0.14) {
+        const b = P.add("puff", p.x + (P.rnd() - 0.5) * p.r, 0.2, p.z + (P.rnd() - 0.5) * p.r, POISON[1], 1, 0.3, 0.75);
+        b.vy = 0.8;
+        b.alpha = 0.6;
+        b.rot = P.rnd() - 0.5;
       }
     }
+    // ── thiên thạch: vòng phép đỏ báo trên đất, rồi khối đá cháy lao xuống kéo đuôi lửa ──
     const FALL = 0.5;
     for (const m of g.meteors) {
       const left = m.at - g.t;
-      const pulse = 1 + Math.sin(now * 14) * 0.07;
+      const pulse = 1 + Math.sin(now * 14) * 0.05;
       const R = SKILLS.meteor.radius * 2;
-      floor.put(m.x, 0.08, m.z, R * pulse * 1.08, COL.fire, 0.95, CELL.ring, 0, 0.5);
-      floor.put(m.x, 0.07, m.z, R * 0.9, COL.orange, 0.4, CELL.glow, 0, 1);
+      floor.put(m.x, 0.08, m.z, R * pulse * 1.1, COL.fire, 0.95, CELL.rune, now * 1.6, 0.25);
+      floor.put(m.x, 0.07, m.z, R, COL.orange, 0.5, CELL.glow, 0, 0.5);
       if (left < FALL) {
         const k = 1 - left / FALL;
         const x = m.x - 4 * (1 - k);
@@ -525,23 +621,35 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           ball.current.setMatrixAt(nb, _m);
           ballLine.current.setMatrixAt(nb++, _m);
         }
-        sky.put(x, y, z, 3.2, COL.fire, 0.95, CELL.glow, 0, 1);
-        sky.put(x, y, z, 1.9, COL.yellow, 0.8, CELL.glow, 0, 1);
-        for (let i = 0; i < 2; i++) bit("flame", x - 0.2 * i, y + 0.3 * i, z, i ? COL.orange : COL.yellow, { life: 0.34, from: 1.2, to: 0.2, add: 0.6, rot: rnd() - 0.5 });
-        if (puffNow) puffs(x, y + 0.3, z, 2, COL.dark, 0.4, 1, 0.7, 0.4);
+        const vl = Math.hypot(4, 11, 3);
+        const rot = Math.atan2((4 * ve[4] - 11 * ve[5] + 3 * ve[6]) / vl, (4 * ve[0] - 11 * ve[1] + 3 * ve[2]) / vl) - Math.PI / 2;
+        sky.put(x, y, z, 3.4, COL.fire, 0.8, CELL.glow, 0, 0.5);
+        sky.put(x - 0.45, y + 1.25, z - 0.34, 1.7, COL.fire, 0.95, CELL.streak, rot, 0.25, 2.4);
+        sky.put(x - 0.25, y + 0.7, z - 0.2, 1.15, COL.yellow, 0.95, CELL.streak, rot, 0.3, 2);
+        const b = P.add("ball", x, y + 0.4, z, COL.yellow, 0.5, 0.9, 0.5);
+        b.rot = P.rnd() * 6;
+        b.add = 0.3;
+        b.fades = true;
+        b.col2.copy(COL.soot);
       }
     }
     // trùm: tàn bay quanh người + bụi theo bước chân
-    for (const en of g.enemies) {
-      const aura = puffNow && AURA[en.kind];
-      if (!aura) continue;
-      if (rnd() < 0.55) bit("spark", en.x + (rnd() - 0.5) * 1.6, 0.4 + rnd() * 2.2, en.z + (rnd() - 0.5) * 1.6, aura[rnd() < 0.5 ? 0 : 1], { vy: 1.2 + rnd(), life: 0.9, from: 0.34, to: 0, add: 0.9 });
-      if (rnd() < 0.2 && en.frozenUntil <= g.t && !en.held) puffs(en.x, 0.15, en.z, 1, COL.dust, 1, 0.8, 0.6, 0.4);
-    }
+    if (puffNow)
+      for (const en of g.enemies) {
+        const aura = AURA[en.kind];
+        if (!aura) continue;
+        if (P.rnd() < 0.55) {
+          const b = P.add("spark", en.x + (P.rnd() - 0.5) * 1.6, 0.4 + P.rnd() * 2.2, en.z + (P.rnd() - 0.5) * 1.6, aura[P.rnd() < 0.5 ? 0 : 1], 0.9, 0.34, 0);
+          b.vy = 1.2 + P.rnd();
+          b.add = 0.5;
+        }
+        if (P.rnd() < 0.2 && en.frozenUntil <= g.t && !en.held) P.puffs(en.x, 0.15, en.z, 1, COL.dust, 1, 0.8, 0.6, 0.4);
+      }
 
-    // ── tia sét, mũi băng, gai băng, cột sáng: tính thẳng theo tuổi của sự kiện ──
+    // ── tia sét, mũi băng, tinh thể, cột sáng: tính thẳng theo tuổi của sự kiện ──
     let nz = 0;
     let ns = 0;
+    /** Một đốt tia sét: lõi trắng và vỏ tím */
     const seg = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, w: number) => {
       if (nz >= MAX_BOLT || !core.current || !halo.current) return;
       _a.set(x1, y1, z1);
@@ -550,72 +658,90 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       if (len < 1e-3) return;
       _q.setFromUnitVectors(_up, _d.subVectors(_b, _a).divideScalar(len));
       _a.add(_b).multiplyScalar(0.5);
-      core.current.setMatrixAt(nz, _m.compose(_a, _q, _s.set(0.035 * w, len * 1.04, 0.035 * w)));
-      halo.current.setMatrixAt(nz++, _m.compose(_a, _q, _s.set(0.11 * w, len * 1.04, 0.11 * w)));
+      core.current.setMatrixAt(nz, _m.compose(_a, _q, _s.set(0.034 * w, len * 1.03, 0.034 * w)));
+      halo.current.setMatrixAt(nz++, _m.compose(_a, _q, _s.set(0.085 * w, len * 1.05, 0.085 * w)));
     };
     const spike = (x: number, y: number, z: number, h: number, w: number, tilt: number, yaw: number) => {
-      if (ns < 160 && spikes.current) spikes.current.setMatrixAt(ns++, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, 0, "YXZ")), _s.set(w, h, w)));
+      if (ns < MAX_SPIKE && spikes.current && h > 0.01) spikes.current.setMatrixAt(ns++, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, 0, "YXZ")), _s.set(w, h, w)));
     };
     let bolts = 0;
     for (const f of ctrl.fx) {
       const age = now - f.at;
       const e = f.ev;
-      if (e.type === "zap" && age < 0.2 && ++bolts <= 24) {
+      if (e.type === "zap" && age < 0.24 && ++bolts <= 24) {
         const t = topOf(e.from);
-        const flick = f.at + Math.floor(age / 0.045) * 1.7;
-        const w = (1 - age / 0.2) * (1 + t.level * 0.3);
+        // chớp ba nhịp: mỗi nhịp một dáng tia, nhịp sau mảnh hơn
+        const beat = Math.floor(age / 0.05);
+        const flick = f.at + beat * 1.7;
+        const w = (1 - age / 0.24) * (1 + t.level * 0.25) * (beat === 1 ? 0.7 : 1);
         for (let i = 1; i < e.points.length; i++) {
-          const a = i === 1 ? t : { x: e.points[i - 1].x, y: 0.75, z: e.points[i - 1].z };
+          const first = i === 1;
+          const ax = first ? t.x : e.points[i - 1].x;
+          const ay = first ? t.y : 0.75;
+          const az = first ? t.z : e.points[i - 1].z;
           const b = e.points[i];
-          const N = 6;
-          let px = a.x;
-          let py = a.y;
-          let pz = a.z;
+          const N = high ? 7 : 5;
+          let px = ax;
+          let py = ay;
+          let pz = az;
           for (let s = 1; s <= N; s++) {
             const k = s / N;
-            const j = s < N ? 0.55 : 0;
-            const nx = a.x + (b.x - a.x) * k + jitter(flick, i * 7 + s) * j;
-            const ny = a.y + (0.75 - a.y) * k + jitter(flick, i * 11 + s) * j;
-            const nzz = a.z + (b.z - a.z) * k + jitter(flick, i * 13 + s) * j;
-            seg(px, py, pz, nx, ny, nzz, w);
-            // nhánh phụ
-            if (s === 2 || s === 4) seg(nx, ny, nzz, nx + jitter(flick, s * 17 + i) * 1.1, ny - 0.15 + jitter(flick, s * 19 + i) * 0.5, nzz + jitter(flick, s * 23 + i) * 1.1, w * 0.5);
+            const j = s < N ? 0.62 : 0;
+            const nx = ax + (b.x - ax) * k + jitter(flick, i * 7 + s) * j;
+            const ny = ay + (0.75 - ay) * k + jitter(flick, i * 11 + s) * j;
+            const nzz = az + (b.z - az) * k + jitter(flick, i * 13 + s) * j;
+            // tia chính to ở gốc, nhỏ dần về ngọn
+            const wk = w * (1.25 - k * 0.45) * (first ? 1 : 0.75);
+            seg(px, py, pz, nx, ny, nzz, wk);
+            if (bolts <= 8) sky.put(nx, ny, nzz, 0.85 * wk + 0.2, COL.violet, 0.5 * w, CELL.glow, 0, 0.45);
+            // nhánh phụ hai đốt, nhọn dần
+            if (s % 2 === 0 && s < N) {
+              const bx = nx + jitter(flick, s * 17 + i) * 1.1;
+              const by = ny - 0.1 + jitter(flick, s * 19 + i) * 0.6;
+              const bz = nzz + jitter(flick, s * 23 + i) * 1.1;
+              seg(nx, ny, nzz, bx, by, bz, wk * 0.5);
+              seg(bx, by, bz, bx + jitter(flick, s * 29 + i) * 0.8, by - 0.25, bz + jitter(flick, s * 31 + i) * 0.8, wk * 0.26);
+            }
             px = nx;
             py = ny;
             pz = nzz;
           }
         }
-      } else if (e.type === "frost" && age < 0.75) {
-        const t = topOf(e.from);
-        if (age < 0.14) {
-          // ba mũi băng phóng từ đỉnh tháp
-          for (let i = 0; i < 3; i++) {
-            const k = Math.min(1, age / 0.14 + i * 0.1 - 0.1);
-            if (k < 0) continue;
-            const x = t.x + (e.x - t.x) * k;
-            const y = t.y + (0.5 - t.y) * k;
-            const z = t.z + (e.z - t.z) * k;
-            _d.set(e.x - t.x, 0.5 - t.y, e.z - t.z).normalize();
-            if (ns < 160 && spikes.current) spikes.current.setMatrixAt(ns++, _m.compose(_p.set(x, y, z), _q.setFromUnitVectors(_up, _d), _s.set(0.8, 0.65, 0.8)));
-            sky.put(x, y, z, 0.8, COL.ice, 0.7, CELL.glow, 0, 1);
-          }
+      } else if (e.type === "frost" && age < SHATTER) {
+        if (age < FROST_FLY) {
+          // mũi băng phóng từ đỉnh tháp, kéo vệt sương
+          const t = topOf(e.from);
+          const k = age / FROST_FLY;
+          _d.set(e.x - t.x, 0.5 - t.y, e.z - t.z);
+          const x = t.x + _d.x * k;
+          const y = t.y + _d.y * k;
+          const z = t.z + _d.z * k;
+          _d.normalize();
+          const rot = Math.atan2(_d.x * ve[4] + _d.y * ve[5] + _d.z * ve[6], _d.x * ve[0] + _d.y * ve[1] + _d.z * ve[2]) - Math.PI / 2;
+          if (ns < MAX_SPIKE && spikes.current) spikes.current.setMatrixAt(ns++, _m.compose(_p.set(x, y, z).addScaledVector(_d, -0.4), _q.setFromUnitVectors(_up, _d), _s.set(1.1, 0.8, 1.1)));
+          sky.put(x - _d.x * 0.6, y - _d.y * 0.6, z - _d.z * 0.6, 0.55, COL.ice, 0.85, CELL.streak, rot, 0.3, 3);
+          sky.put(x, y, z, 1.1, COL.ice, 0.7, CELL.glow, 0, 0.5);
+          if (puffNow) P.add("puff", x, y, z, COL.iceWhite, 0.35, 0.3, 0.5);
         } else {
-          // gai băng mọc vòng quanh chân quái rồi rút xuống
-          const k = (age - 0.14) / 0.61;
-          const grow = Math.min(1, k / 0.15) * (k > 0.65 ? 1 - (k - 0.65) / 0.35 : 1);
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * 6.283 + f.at * 5;
-            spike(e.x + Math.sin(a) * 0.42, 0, e.z + Math.cos(a) * 0.42, (0.55 + (i % 2) * 0.3) * grow, 1, 0.45, a);
+          // tinh thể đâm lên lệch nhịp nhau thành vòng quanh chân, ngả ra ngoài: không che mất con quái
+          const k = age - FROST_FLY;
+          const n = high ? 8 : 6;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * 6.283 + f.at * 5 + jitter(f.at, i) * 0.5;
+            const r = 0.46 + jitter(f.at, i + 9) * 0.16;
+            const h = (i % 3 ? 0.48 : 0.74) + jitter(f.at, i + 20) * 0.24;
+            spike(e.x + Math.sin(a) * r, -0.04, e.z + Math.cos(a) * r, h * pop((k - i * 0.012) / 0.16), 0.72 + h * 0.5, i % 3 ? 0.62 : 0.42, a);
           }
+          sky.put(e.x, 0.4, e.z, 1.7, COL.ice, 0.34 * (1 - k / SHATTER), CELL.glow, 0, 0.6);
         }
-      } else if (e.type === "upgrade" && age < 0.8) {
-        const k = age / 0.8;
-        const w = Math.sin(Math.min(1, k * 1.15) * Math.PI);
-        sky.put(e.x, 2.6, e.z, 1.7 * w, COL.gold, 0.75 * (1 - k * 0.4), CELL.glow, 0, 1, 4.4);
-        sky.put(e.x, 2.6, e.z, 0.7 * w, COL.white, 0.8, CELL.glow, 0, 1, 9);
+      } else if (e.type === "upgrade" && age < 0.95) {
+        const k = age / 0.95;
+        const w = Math.min(1, k * 7) * (1 - k * k);
+        sky.put(e.x, 2, e.z, 2.5 * (0.5 + w * 0.5), COL.gold, 0.8 * w, CELL.beam, 0, 0.4, 1.9);
+        sky.put(e.x, 2.2, e.z, 1 * (0.4 + w * 0.6), COL.cream, 0.42 * w, CELL.beam, 0, 0.5, 4.2);
       }
     }
-    // quái đang bị Đóng Băng: gai băng quanh chân
+    // quái đang bị Đóng Băng: tinh thể quanh chân
     if (g.enemies.length && g.enemies[0].frozenUntil > 0)
       for (const en of g.enemies) {
         if (en.frozenUntil <= g.t) continue;
@@ -626,79 +752,15 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         }
       }
 
-    // ── chạy các tấm khói / chớp ──
-    for (const b of P.bits) {
-      if (!b.live) continue;
-      b.age += dt;
-      if (b.age >= b.life) {
-        b.live = false;
-        continue;
-      }
-      const k = b.age / b.life;
-      const slow = Math.exp(-b.drag * dt);
-      b.vx *= slow;
-      b.vz *= slow;
-      b.vy = b.vy * slow + b.grav * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      b.z += b.vz * dt;
-      b.rot += b.vr * dt;
-      if (!b.flat && b.y < 0.08) b.y = 0.08;
-      const ease = 1 - (1 - k) * (1 - k);
-      const fade = b.flat && b.cell !== CELL.ring ? Math.min(1, (1 - k) * 2.2) : 1 - k * k;
-      (b.flat ? floor : sky).put(b.x, b.y, b.z, b.from + (b.to - b.from) * ease, b.col, b.alpha * fade, b.cell, b.rot, b.add, b.stretch);
-    }
-    // ── mảnh vỡ ──
-    const count: Record<SolidKind, number> = { rock: 0, coin: 0, ice: 0 };
-    for (const o of P.solids) {
-      if (!o.live) continue;
-      o.age += dt;
-      if (o.age >= o.life) {
-        o.live = false;
-        continue;
-      }
-      o.vy -= 13 * dt;
-      o.x += o.vx * dt;
-      o.y += o.vy * dt;
-      o.z += o.vz * dt;
-      if (o.y < o.size * 0.6) {
-        o.y = o.size * 0.6;
-        o.vy = Math.abs(o.vy) > 0.8 ? o.vy * -0.42 : 0;
-        o.vx *= 0.62;
-        o.vz *= 0.62;
-        o.spin *= 0.6;
-      }
-      const m = solidRefs.current[o.kind];
-      if (!m) continue;
-      o.ax += o.spin * dt;
-      const k = o.age / o.life;
-      const s = o.size * (k > 0.75 ? (1 - k) * 4 : 1);
-      const i = count[o.kind]++;
-      m.setMatrixAt(i, _m.compose(_p.set(o.x, o.y, o.z), _q.setFromEuler(_e.set(o.ax, o.ax * 0.7, 0, "XYZ")), _s.setScalar(Math.max(0.001, s))));
-      m.setColorAt(i, o.col);
-    }
-    for (const k of SOLIDS) {
-      const m = solidRefs.current[k];
-      if (!m) continue;
-      m.count = count[k];
-      m.visible = m.count > 0;
-      m.instanceMatrix.needsUpdate = true;
-      if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    }
-    for (const [m, n] of [
-      [ball.current, nb],
-      [ballLine.current, nb],
-      [arrows.current, na],
-      [flasks.current, nf],
-      [spikes.current, ns],
-      [core.current, nz],
-      [halo.current, nz],
-    ] as const) {
-      if (!m) continue;
-      m.count = n;
-      m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = true;
-    }
+    P.runBits(dt, sky, floor, view);
+    P.runSolids(dt, solidRefs.current);
+    show(ball.current, nb);
+    show(ballLine.current, nb);
+    show(arrows.current, na);
+    show(flasks.current, nf);
+    show(spikes.current, ns);
+    show(core.current, nz);
+    show(halo.current, nz);
     sky.end();
     floor.end();
   });
@@ -730,14 +792,14 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           <meshLambertMaterial flatShading emissive={k === "ice" ? "#2aa7e0" : k === "coin" ? "#a86a00" : "#000000"} emissiveIntensity={k === "rock" ? 0 : 0.5} />
         </instancedMesh>
       ))}
-      <instancedMesh ref={spikes} args={[geos.spike, undefined, 160]} count={0} frustumCulled={false}>
-        <meshLambertMaterial color="#c9f4ff" emissive="#3fb8f0" emissiveIntensity={0.45} flatShading />
+      <instancedMesh ref={spikes} args={[geos.spike, undefined, MAX_SPIKE]} count={0} frustumCulled={false}>
+        <meshLambertMaterial vertexColors emissive="#2f9fe6" emissiveIntensity={0.42} />
       </instancedMesh>
       <instancedMesh ref={halo} args={[geos.bolt, undefined, MAX_BOLT]} count={0} frustumCulled={false} renderOrder={5}>
-        <meshBasicMaterial color="#a05cff" transparent opacity={0.5} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        <meshBasicMaterial color="#8a35ff" transparent opacity={0.62} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={core} args={[geos.bolt, undefined, MAX_BOLT]} count={0} frustumCulled={false} renderOrder={6}>
-        <meshBasicMaterial color="#fff8d8" toneMapped={false} />
+        <meshBasicMaterial color="#fbf2ff" transparent depthWrite={false} toneMapped={false} />
       </instancedMesh>
     </group>
   );

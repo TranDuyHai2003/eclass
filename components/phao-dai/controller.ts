@@ -52,7 +52,7 @@ const MAX_STEPS = 12;
 
 export class Controller {
   game: Game;
-  speed: 1 | 2 = 1;
+  speed: 1 | 2 | 4 = 1;
   userPaused = false;
   asking = false;
   /** Giây thực từ lúc vào trận (cho hiệu ứng) */
@@ -66,6 +66,8 @@ export class Controller {
   gestureMoved = false;
   /** Phần vẽ đăng ký: đưa camera về khung mặc định (chạm đúp lên bản đồ, test e2e) */
   resetView: (() => void) | null = null;
+  /** Nhìn lại gần (x, z), phóng `k` lần so với khung mặc định; giữ góc người chơi đang xoay */
+  lookAt: ((x: number, z: number, k: number) => void) | null = null;
   /** Xoay góc nhìn theo nấc 45° (dương = máy quay sang phải), nghiêng thêm `tilt` rad */
   turnView: ((steps: number, tilt?: number) => void) | null = null;
   /** Góc đang nhìn so với hướng gốc (rad) */
@@ -85,7 +87,7 @@ export class Controller {
   /** Hướng đang quay của từng tháp (phần vẽ làm mềm từ `aim`; người canh và nòng pháo dùng chung) */
   readonly towerYaw = new Map<number, number>();
   private bossSeen = -1;
-  private acc = 0;
+  protected acc = 0;
   /** Đóng Băng kết thúc lúc (g.t) */
   private frozenUntil = 0;
   private projector: ((x: number, y: number, z: number) => { x: number; y: number }) | null = null;
@@ -94,7 +96,7 @@ export class Controller {
     this.game = createGame(difficulty, mapById(mapId));
   }
 
-  private pushFx(ev: GameEvent | LocalEvent) {
+  protected pushFx(ev: GameEvent | LocalEvent) {
     this.fx.push({ ev, at: this.clock, seq: ++this.fxSeq });
   }
 
@@ -184,7 +186,7 @@ export class Controller {
     this.asking = v;
   }
 
-  setSpeed(v: 1 | 2) {
+  setSpeed(v: 1 | 2 | 4) {
     this.speed = v;
   }
 

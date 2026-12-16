@@ -301,3 +301,22 @@ số đo sau chậm dần.
 và màn ngang, mức Vừa, đều 60 FPS khi chưa có quái. Chưa đo trên điện thoại thật.
 
 **Vẽ lại nhân vật:** ảnh gốc `~/workspace/eclass-game-ve/goc/hero-*.png`, tách nền bằng `tach-nen.mjs` cùng thư mục.
+
+## 12. Đợt 16/12: mô hình mới bằng Blender và cảnh Đấu Pha Lê
+
+Luật và máy chủ của chế độ đối kháng nằm ở `docs/ai-reviews/phao-dai-doi-khang/PLAN.md`, mục 0. Ở đây chỉ ghi phần hình.
+
+| Phần | Cách làm | File |
+|---|---|---|
+| Lâu đài hai phe, ba cấp; sói, golem, dơi, lính, xạ thủ | Dựng bằng Blender chạy script không cần mở cửa sổ, không dùng MCP | `scripts/phao-dai-*`, `public/games/phao-dai/` |
+| Cảnh trận | Bản đồ hai nhà (`core2`, `castles`), dùng chung đất, rừng, trời với chế độ thủ thành | `duel/DuelStage.tsx`, `decor.ts`, `map.ts` |
+| Máy quay | Màn dọc xoay để nhà mình luôn ở dưới; bám chỗ đang đánh; bảng che nhiều thì lại gần (`crop`) thay vì thu nhỏ cảnh | `camera.ts`, `CameraRig` |
+| Hai đạo quân | Dùng lại hệ vẽ cả đàn, nhuộm màu phe nhẹ | `duel/DuelActors.tsx` |
+
+**Vẽ lại đất của trận:** `ghep-dat.mjs` ghép từ các mảnh Gemini vẽ theo toạ độ đường, `tuoi-co.py` chỉnh màu cỏ. Cả hai ở `~/workspace/eclass-game-ve/doi-khang`.
+
+**Hiệu ứng và mặt đất:** kho hạt dùng lại (`fx-pool.ts`), mọi hiệu ứng bắn, nổ, sét, băng, hạ quái, nâng cấp vẽ lại; Pha Lê cắt mặt và nứt dần; cỏ cong nhiều lá;
+tán cây có vân lá. Nhiều nhất thêm một lệnh vẽ so với trước.
+
+**Máy yếu:** lưới viền của nhân vật gộp bớt điểm lúc nạp (`thinHull` trong `creatures.ts`), cảnh xa bớt hai phần ba. Sân đấu đông quân (43 con) ở mức Thấp từ 425 nghìn
+xuống 365 nghìn tam giác, 60 FPS trên máy phát triển. Đã thử gộp cả thân: hỏng mặt nhân vật nên bỏ. **Chưa đo trên điện thoại thật.**

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import * as THREE from "three";
-import { jointMatrices, poseGeometry, readModel, samplePose, type Rig } from "@/components/phao-dai/creatures";
+import { jointMatrices, poseGeometry, readModel, samplePose, thinHull, type Rig } from "@/components/phao-dai/creatures";
 import { ActorSet, newAnim, poseTable } from "@/components/phao-dai/actors";
 
 function load(name: string) {
@@ -105,5 +105,20 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
     set.end();
     assert.equal(set.group.visible, false);
     set.dispose();
+  });
+
+  test("Lưới viền cho máy yếu: ít mặt hơn hẳn, vẫn phủ kín con vật, không trỏ ra ngoài lưới", () => {
+    for (const name of ["wolf", "golem-da", "linh-3", "xa-thu", "golem-v2"]) {
+      const { rig, g } = load(name);
+      const m = readModel(g, rig.scale);
+      const t = thinHull(m, rig.height * 0.075);
+      const size = t.bone.length;
+      assert.ok(t.index.count < m.index.count * 0.65 && t.index.count > 300, `${name}: ${t.index.count / 3} / ${m.index.count / 3}`);
+      assert.ok(t.position.length === size * 3 && t.hull.length === size * 3);
+      assert.ok(Array.from(t.index.array).every((i) => i < size));
+      assert.ok([...t.position, ...t.hull].every(Number.isFinite));
+      const [a, b] = [m.position, t.position].map((p) => new THREE.Box3().setFromArray(p));
+      assert.ok(a.min.distanceTo(b.min) < rig.height * 0.12 && a.max.distanceTo(b.max) < rig.height * 0.12, name);
+    }
   });
 });

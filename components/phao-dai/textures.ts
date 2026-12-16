@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
 import { createRng, type Rng } from "@/lib/world/rng";
-import { castleSpot, GLOW, SHADOW_R, shownDecor } from "./decor";
+import { GLOW, homesOf, SHADOW_R, shownDecor } from "./decor";
 import { GROUND } from "./terrain";
 
 function canvas(w: number, h: number) {
@@ -116,10 +116,11 @@ export function groundTexture(map: MapDef, baked: boolean, az: number, painted: 
       soft(q.x, q.z, 1.2, 1.2, 0, 0.3);
       if (baked) soft(q.x + 0.18, q.z - 0.18, 1.25, 1.1, dirAngle, 0.25);
     }
-    const keep = castleSpot(map);
-    soft(map.core.x, map.core.z, 1.35, 1.35, 0, 0.3);
-    soft(keep.x, keep.z, 2.3, 2.3, 0, 0.32);
-    if (baked) soft(keep.x + 1.1, keep.z - 1.1, 3.1, 2.1, dirAngle, 0.36);
+    for (const { core, castle } of homesOf(map)) {
+      soft(core.x, core.z, 1.35, 1.35, 0, 0.3);
+      soft(castle.x, castle.z, 2.3, 2.3, 0, 0.32);
+      if (baked) soft(castle.x + 1.1, castle.z - 1.1, 3.1, 2.1, dirAngle, 0.36);
+    }
     return toTexture(c);
   });
 }

@@ -72,9 +72,9 @@ export const RULES = {
   siege: 0.07,
   /** Sát thương tháp nhà so với chế độ thủ thành */
   tower: 0.36,
-  towerLevel: 0.3,
+  towerLevel: 0.5,
   /** Giao tranh dài tối đa (giây); tối đa số quân mỗi bên */
-  fightTime: 34,
+  fightTime: 54,
   maxUnits: 24,
   meteor: { radius: 1.8, damage: 70, count: 3, gap: 0.35, after: 6 },
   freeze: { sec: 3, near: 6.5 },

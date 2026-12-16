@@ -1,66 +1,76 @@
 "use client";
 /** Cỏ và hoa đung đưa theo gió, hạt bay (phấn hoa / bụi sương / tàn lửa), chim lượn. Chỉ là phần vẽ, không ảnh hưởng luật chơi. */
+import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { distanceToRoad, pathTable, pointAt, type MapDef } from "@/lib/phao-dai/map";
+import { distanceToRoad, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import { insideIsland, islandShape } from "./island-shape";
-import { castleSpot, PONDS, pondDistance } from "./decor";
-import { TURN } from "./turn";
+import { castleSpot, decorPlacements, pondDistance, SHADOW_R } from "./decor";
+import { GROUND } from "./terrain";
+import { CLOUD, CLOUD_GLSL, TURN } from "./turn";
 import { WIND } from "./wind";
 import { softTexture } from "./textures";
 
 // ───────────── Cỏ + hoa đung đưa ─────────────
 
-
-/** Vật liệu có gió: đỉnh càng cao (theo y) càng lắc; hướng gió cố định trong thế giới */
+/**
+ * Vật liệu có gió: đỉnh càng cao (theo y) càng lắc; gió thổi thành từng luồng chạy qua đồng cỏ, luồng tới đâu ngọn cỏ rạp và sáng tới đó.
+ * Pháp tuyến dùng nguyên của lưới cho cả hai mặt lá: cỏ ăn sáng y như mặt đất dưới chân nên không lộ ra là tấm phẳng.
+ */
 function windMaterial(height: number, key: string, strength = 1) {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uWind = WIND;
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;").replace(
+    shader.uniforms.uCloud = CLOUD;
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uWind;\nvarying vec3 vBlade;").replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
       #ifdef USE_INSTANCING
         float hh = clamp(position.y / ${height.toFixed(3)}, 0.0, 1.0);
         vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float gust = sin(uWind * 1.5 + root.x * 0.42 + root.z * 0.27) * 0.5 + 0.5;
-        vec3 wind = vec3(0.07 + 0.11 * gust, 0.0, 0.045 * sin(uWind * 2.6 + root.z * 1.3 + root.x));
+        float gust = sin(uWind * 1.35 - root.x * 0.5 - root.z * 0.3 + sin(root.z * 0.35) * 1.1) * 0.5 + 0.5;
+        gust *= gust;
+        float flutter = sin(uWind * 4.2 + root.x * 2.3 + root.z * 1.7);
+        vec3 wind = vec3(0.04 + 0.17 * gust + 0.018 * flutter, -0.05 * gust, 0.05 * gust + 0.03 * sin(uWind * 2.3 + root.z * 1.3 + root.x));
         transformed += (inverse(mat3(instanceMatrix)) * wind) * hh * hh * ${strength.toFixed(2)};
+        vBlade = vec3(root.xz, gust * hh);
       #endif`,
     );
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>\nvarying vec3 vBlade;\n${CLOUD_GLSL}`)
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= cloudShade(vBlade.xy) * (1.0 + 0.16 * vBlade.z);")
+      .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;");
   };
   m.customProgramCacheKey = () => `phao-dai-wind-${key}`;
   return m;
 }
 
-/** Một khóm cỏ: 3 lá tam giác xoè, mỗi lá hai mặt; pháp tuyến hướng lên để sáng đều như thảm cỏ */
-function tuftGeometry(h: number) {
+/** Một khóm cỏ: `blades` lá cong xoè ra, mỗi lá ba mặt. Màu đỉnh là hệ số nhân: gốc = đúng màu đất, ngọn sáng và ngả vàng */
+function tuftGeometry(h: number, blades: number) {
+  const r = createRng(31);
   const pos: number[] = [];
   const col: number[] = [];
-  const base = 0.5;
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI + 0.3;
-    const ca = Math.cos(a);
-    const sa = Math.sin(a);
-    const w = 0.05;
-    const lean = (k - 1) * 0.06;
-    const tri = [
-      [-w * ca, 0, -w * sa],
-      [w * ca, 0, w * sa],
-      [lean * -sa, h * (0.75 + k * 0.12), lean * ca],
-    ];
-    for (const order of [
-      [0, 1, 2],
-      [1, 0, 2],
-    ]) {
-      for (const j of order) {
-        pos.push(...tri[j]);
-        const t = j === 2 ? 1 : base;
-        col.push(t, t, t);
-      }
+  const ink = [[0.9, 0.92, 0.9], [1.2, 1.2, 1.02], [1.75, 1.62, 1.12]];
+  for (let k = 0; k < blades; k++) {
+    const a = (k / blades) * 6.283 + r.next() * 0.7;
+    const [ca, sa] = [Math.cos(a), Math.sin(a)];
+    const tall = h * (0.62 + r.next() * 0.38);
+    const w = 0.03 + r.next() * 0.014;
+    const lean = 0.05 + r.next() * 0.11;
+    const off = 0.02 + r.next() * 0.05;
+    // điểm giữa lá thẳng, ngọn cong ra
+    const at = (side: number, t: number) => {
+      const out = off + lean * t * t;
+      const ww = w * (t ? 0.82 : 1) * side;
+      return [ca * out - sa * ww, tall * t, sa * out + ca * ww];
+    };
+    const [b0, b1, m0, m1] = [at(-1, 0), at(1, 0), at(-1, 0.55), at(1, 0.55)];
+    const tip = at(0, 1);
+    for (const [p, c] of [[b0, 0], [b1, 0], [m1, 1], [b0, 0], [m1, 1], [m0, 1], [m0, 1], [m1, 1], [tip, 2]] as [number[], number][]) {
+      pos.push(...p);
+      col.push(...ink[c]);
     }
   }
   const g = new THREE.BufferGeometry();
@@ -70,22 +80,32 @@ function tuftGeometry(h: number) {
   return g;
 }
 
-/** Một bông hoa: cuống mảnh + đầu hoa 8 mặt */
+/** Một bông hoa năm cánh ngửa mặt lên, nhuỵ vàng, kèm cuống và hai lá */
 function flowerGeometry(h: number) {
-  const stem = new THREE.CylinderGeometry(0.008, 0.012, h, 3).toNonIndexed();
-  stem.translate(0, h / 2, 0);
-  const head = new THREE.OctahedronGeometry(0.065, 0).toNonIndexed();
-  head.scale(1, 0.6, 1);
-  head.translate(0, h, 0);
-  const paint = (g: THREE.BufferGeometry, c: number[]) => g.setAttribute("color", new THREE.Float32BufferAttribute(new Array(g.attributes.position.count).fill(0).flatMap(() => c), 3));
-  paint(stem, [0.25, 0.5, 0.22]);
-  paint(head, [1, 1, 1]);
-  const pos = [...stem.attributes.position.array, ...head.attributes.position.array];
-  const col = [...stem.attributes.color.array, ...head.attributes.color.array];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const tri = (c: number[][], ...p: number[][]) => p.forEach((q, i) => {
+    pos.push(...q);
+    col.push(...c[i % c.length]);
+  });
+  const green = [[0.16, 0.34, 0.1]];
+  tri(green, [-0.012, 0, 0], [0.012, 0, 0], [0, h, 0]);
+  tri(green, [0, 0.02, 0], [0.09, h * 0.5, 0.02], [0.02, h * 0.16, 0.03]);
+  tri(green, [0, 0.02, 0], [-0.08, h * 0.42, -0.03], [-0.02, h * 0.16, -0.03]);
+  const N = 5;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * 6.283;
+    const pt = (d: number, t: number, y: number) => [Math.cos(a + t) * d, h + y, Math.sin(a + t) * d];
+    const inner = [0.78, 0.74, 0.8];
+    tri([inner, [1, 1, 1], [1, 1, 1]], pt(0.012, 0, 0), pt(0.066, -0.44, 0.012), pt(0.088, 0, 0.026));
+    tri([inner, [1, 1, 1], [1, 1, 1]], pt(0.012, 0, 0), pt(0.088, 0, 0.026), pt(0.066, 0.44, 0.012));
+  }
+  const heart = [[1, 0.62, 0.1]];
+  for (let i = 0; i < 4; i++) tri(heart, [0, h + 0.03, 0], [Math.cos(i * 1.571) * 0.026, h + 0.014, Math.sin(i * 1.571) * 0.026], [Math.cos((i + 1) * 1.571) * 0.026, h + 0.014, Math.sin((i + 1) * 1.571) * 0.026]);
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(new Array(pos.length / 3).fill(0).flatMap(() => [0, 1, 0]), 3));
   return g;
 }
 
@@ -101,8 +121,8 @@ interface Sprout {
 function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: number }) {
   if (!insideIsland(map, x, z, 0.25)) return false;
   if (distanceToRoad(map, { x, z }) < 1.08) return false;
-  if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 0.95)) return false;
-  if (Math.hypot(map.core.x - x, map.core.z - z) < 1.3) return false;
+  if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.22)) return false;
+  if ([map.core, map.core2].some((c) => c && Math.hypot(c.x - x, c.z - z) < 1.45)) return false;
   if (map.paths.some(([a]) => Math.hypot(a.x - x, a.z - z) < 1.6)) return false;
   if (Math.hypot(castle.x - x, castle.z - z) < 1.9) return false;
   const rv = map.theme.river;
@@ -110,87 +130,101 @@ function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: nu
   return pondDistance(map, x, z) > 0.12;
 }
 
-const H_GRASS = 0.34;
-const H_FLOWER = 0.3;
+/** Màu của ảnh mặt đất vẽ tay tại một điểm (thu nhỏ trước nên đã là màu trung bình quanh đó) */
+function groundReader(img: CanvasImageSource) {
+  const W = 256;
+  const H = 144;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(img, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H).data;
+  return (x: number, z: number, out: THREE.Color) => {
+    const i = Math.min(W - 1, Math.max(0, Math.round((x / GROUND.width + 0.5) * W)));
+    const j = Math.min(H - 1, Math.max(0, Math.round((z / GROUND.depth + 0.5) * H)));
+    const q = (j * W + i) * 4;
+    return out.setRGB(d[q] / 255, d[q + 1] / 255, d[q + 2] / 255, THREE.SRGBColorSpace);
+  };
+}
 
-/** Cỏ mọc thành khóm (dày ven đường, ven mép đảo) + hoa thành cụm 2–3 màu */
-export function Grass({ map, high }: { map: MapDef; high: boolean }) {
+const H_GRASS = 0.36;
+const H_FLOWER = 0.28;
+/** Màu hoa theo bản đồ: mỗi cụm một bộ */
+const PETALS: Record<string, string[][]> = {
+  valley: [["#fff3a8", "#ffd23f"], ["#ff9fc6", "#ffffff"], ["#9fc8ff", "#ffffff"], ["#ff8f78", "#ffe08a"], ["#d9b0ff", "#ffffff"]],
+  duel: [["#fff3a8", "#ffc93f"], ["#ff9f8a", "#fff0d8"], ["#ffffff", "#ffd8a8"]],
+  mist: [["#e8eef7", "#a9bcf5"], ["#ffffff", "#cdb8ff"], ["#9ff0e6", "#ffffff"]],
+};
+
+/** Cỏ dày ven đường, quanh gốc cây, chân đá rồi thưa dần ra chỗ trống; hoa thành cụm. Gốc lá lấy đúng màu ảnh mặt đất nên liền vào tranh */
+export function Grass(p: { map: MapDef; high: boolean }) {
+  return (
+    <Suspense fallback={null}>
+      <Meadow {...p} />
+    </Suspense>
+  );
+}
+
+function Meadow({ map, high }: { map: MapDef; high: boolean }) {
+  const painted = useTexture(`/games/phao-dai/nen/dat-${map.id}.webp`);
   const lava = !!map.theme.river;
-  const mist = map.theme.mist > 0;
-  const tuft = useMemo(() => tuftGeometry(H_GRASS), []);
+  const tuft = useMemo(() => tuftGeometry(H_GRASS, high ? 5 : 4), [high]);
   const flower = useMemo(() => flowerGeometry(H_FLOWER), []);
   const tuftMat = useMemo(() => windMaterial(H_GRASS, "grass"), []);
-  const flowerMat = useMemo(() => windMaterial(H_FLOWER, "flower"), []);
+  const flowerMat = useMemo(() => windMaterial(H_FLOWER, "flower", 0.7), []);
   const { tufts, flowers } = useMemo(() => {
     const r = createRng(4100 + map.id.length * 13);
+    const ground = groundReader(painted.image as CanvasImageSource);
     const castle = castleSpot(map);
     const s = islandShape(map);
-    const g1 = new THREE.Color(map.theme.grass);
-    const g2 = new THREE.Color(map.theme.grassDark);
-    const dry = new THREE.Color("#b8a45a");
+    const dry = new THREE.Color("#a89048");
+    const warm = new THREE.Color(map.theme.grass);
+    const roots = [...decorPlacements(map)].flatMap(([k, list]) => list.map((d) => ({ x: d.x, z: d.z, r: SHADOW_R[k] * d.s })));
     const tufts: Sprout[] = [];
-    const clusters = Math.round((lava ? 70 : 230) * (high ? 0.75 : 0.45));
-    for (let c = 0, guard = 0; c < clusters && guard < 5000; guard++) {
-      const cx = (r.next() * 2 - 1) * s.hw;
-      const cz = (r.next() * 2 - 1) * s.hd;
-      if (!grassFree(map, cx, cz, castle)) continue;
-      c++;
-      const n = 3 + Math.floor(r.next() * 6);
-      for (let k = 0; k < n; k++) {
-        const x = cx + (r.next() - 0.5) * 0.9;
-        const z = cz + (r.next() - 0.5) * 0.9;
-        if (!grassFree(map, x, z, castle)) continue;
-        const col = g1.clone().lerp(g2, r.next());
-        if (lava) col.lerp(dry, 0.55);
-        col.multiplyScalar(1.05 + r.next() * 0.2);
-        tufts.push({ x, z, rot: r.next() * Math.PI, s: 0.7 + r.next() * 0.7, color: col });
-      }
-    }
-    // dải cỏ dày hai bên mép đường (làm mềm viền đường như tranh vẽ)
-    for (const path of map.paths) {
-      const road = pathTable(path);
-      for (let d = 0; d < road.length; d += high ? 0.35 : 0.7) {
-        const p = pointAt(road, d);
-        for (const side of [-1, 1]) {
-          if (r.next() < 0.35) continue;
-          const off = (1.12 + r.next() * 0.25) * side;
-          const x = p.x + Math.cos(p.angle) * off;
-          const z = p.z - Math.sin(p.angle) * off;
-          if (!grassFree(map, x, z, castle)) continue;
-          const col = g2.clone().lerp(g1, r.next() * 0.6);
-          if (lava) col.lerp(dry, 0.55);
-          tufts.push({ x, z, rot: r.next() * Math.PI, s: 0.6 + r.next() * 0.5, color: col });
-        }
-      }
+    const want = Math.round((lava ? 520 : 2300) * (high ? 1 : 0.42));
+    for (let n = 0, guard = 0; n < want && guard < want * 14; guard++) {
+      const x = (r.next() * 2 - 1) * s.hw;
+      const z = (r.next() * 2 - 1) * s.hd;
+      // mảng dày mảng thưa theo sóng, cộng thêm quanh gốc cây, chân đá và mép đường
+      const wave = Math.sin(x * 0.9 + Math.sin(z * 0.7) * 1.8) * Math.sin(z * 1.05 + Math.sin(x * 0.6) * 1.5);
+      let near = 9;
+      for (const q of roots) near = Math.min(near, Math.hypot(q.x - x, q.z - z) - q.r);
+      if (near < -0.15) continue;
+      const road = distanceToRoad(map, { x, z });
+      const dense = Math.max(0.05, wave * 0.75) + Math.max(0, 0.75 - near * 0.8) + Math.max(0, 1.9 - road) * 0.8;
+      if (r.next() > dense || !grassFree(map, x, z, castle)) continue;
+      n++;
+      const color = ground(x, z, new THREE.Color()).lerp(warm, 0.12);
+      if (lava) color.lerp(dry, 0.3);
+      // mọc trên vệt đất sát đường: kéo về màu cỏ, không thành cỏ úa
+      else if (color.r > color.g * 0.9) color.lerp(warm, Math.min(0.75, (color.r / color.g - 0.9) * 2.5));
+      color.multiplyScalar(0.94 + r.next() * 0.16);
+      tufts.push({ x, z, rot: r.next() * 6.283, s: (0.55 + r.next() * 0.5) * (0.85 + Math.min(0.5, dense * 0.35)), color });
     }
     const flowers: Sprout[] = [];
-    if (!lava) {
-      const sets = mist
-        ? [["#e8eef7", "#b9c8f0"], ["#ffffff", "#d6c8ff"]]
-        : [
-            ["#fff4c2", "#ffd84d"],
-            ["#ffd1e3", "#ffffff"],
-            ["#b8dcff", "#fff7e0"],
-            ["#ffb8a8", "#ffe7a3"],
-          ];
-      const nClusters = Math.round((mist ? 14 : 30) * (high ? 1 : 0.5));
-      for (let c = 0, guard = 0; c < nClusters && guard < 3000; guard++) {
+    const sets = PETALS[map.id];
+    if (sets) {
+      const clusters = Math.round((map.theme.mist ? 20 : 34) * (high ? 1 : 0.5));
+      for (let c = 0, guard = 0; c < clusters && guard < 3000; guard++) {
         const cx = (r.next() * 2 - 1) * s.hw;
         const cz = (r.next() * 2 - 1) * s.hd;
         if (!grassFree(map, cx, cz, castle)) continue;
         c++;
         const set = r.pick(sets);
-        const n = 4 + Math.floor(r.next() * 6);
-        for (let k = 0; k < n; k++) {
-          const x = cx + (r.next() - 0.5) * 0.8;
-          const z = cz + (r.next() - 0.5) * 0.8;
+        for (let k = 0, n = 4 + Math.floor(r.next() * 6); k < n; k++) {
+          // dày ở giữa cụm, thưa ra ngoài
+          const a = r.next() * 6.283;
+          const d = r.next() * 0.62;
+          const x = cx + Math.cos(a) * d;
+          const z = cz + Math.sin(a) * d;
           if (!grassFree(map, x, z, castle)) continue;
-          flowers.push({ x, z, rot: r.next() * 6.3, s: 0.8 + r.next() * 0.5, color: new THREE.Color(r.pick(set)) });
+          flowers.push({ x, z, rot: r.next() * 6.3, s: 0.85 + r.next() * 0.6, color: new THREE.Color(r.pick(set)) });
         }
       }
     }
     return { tufts, flowers };
-  }, [map, high, lava, mist]);
+  }, [map, high, lava, painted]);
   useFrame((st) => {
     WIND.value = st.clock.elapsedTime;
   });

@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
 import { batchMaterial, bakeItems, depthMaterial, lineMaterial, type Item } from "./batch";
-import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, LANDSCAPE_AZ, meander, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
+import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, homesOf, LANDSCAPE_AZ, meander, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
 import { farTrees, landmarks } from "./terrain";
 import { LAND_GLSL, TURN, turnUniforms } from "./turn";
 import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
@@ -18,14 +18,16 @@ import { barrelGeometry, bridgeGeometry, bushGeometry, crateGeometry, curbGeomet
 /** Màu tán lá theo bản đồ: [chân tán, ngọn] */
 const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
   valley: { puff: ["#2f8a3c", "#b4e455"], puffPink: ["#d0558c", "#ffc4dd"], puffGold: ["#d9772b", "#ffd75e"], pine: ["#1f7a55", "#7fd06a"] },
+  duel: { puff: ["#4a9a3c", "#cfe25a"], puffPink: ["#d9568a", "#ffc9d8"], puffGold: ["#e07a26", "#ffe06a"], pine: ["#2b7d4e", "#9fd866"] },
   mist: { puff: ["#3c8f74", "#b5e0a8"], pine: ["#2a6f74", "#93cfae"] },
   lava: { puffGold: ["#a83a1e", "#ff9d3c"] },
 };
 
 /** Rừng phía xa: loại cây và màu tán [chân, ngọn] */
-const FAR_KINDS: Record<string, DecorKind[]> = { valley: ["puff", "pine", "pine", "puffGold", "puffPink", "puff"], mist: ["pine", "pine", "pine", "puff"], lava: ["pine", "puffGold"] };
+const FAR_KINDS: Record<string, DecorKind[]> = { valley: ["puff", "pine", "pine", "puffGold", "puffPink", "puff"], duel: ["puffGold", "puff", "pine", "puffGold", "puffPink", "puff"], mist: ["pine", "pine", "pine", "puff"], lava: ["pine", "puffGold"] };
 const FAR_LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
   valley: LEAF.valley,
+  duel: LEAF.duel,
   mist: LEAF.mist,
   lava: { pine: ["#3a2433", "#7a4a58"], puffGold: ["#7a2c22", "#d9683a"] },
 };
@@ -39,6 +41,13 @@ const MARKS: Record<string, Mark[]> = {
     { kind: "farm", count: 5, s: [1.3, 1.6], r: 1.4 },
     { kind: "shard", count: 9, s: [1.8, 3.4], r: 0.7 },
     { kind: "boulder", count: 14, s: [1.1, 2.1], r: 0.8 },
+  ],
+  duel: [
+    { kind: "farm", count: 9, s: [1.3, 1.7], r: 1.4 },
+    { kind: "cottage", count: 6, s: [1.15, 1.45], r: 1.25 },
+    { kind: "oak", count: 5, s: [1.25, 1.6], r: 1.3 },
+    { kind: "boulder", count: 12, s: [1.1, 2.1], r: 0.8 },
+    { kind: "shard", count: 8, s: [1.8, 3.2], r: 0.7 },
   ],
   mist: [
     { kind: "statue", count: 3, s: [1.5, 2.1], r: 1.3 },
@@ -59,13 +68,13 @@ const MARKS: Record<string, Mark[]> = {
 };
 
 /** Đá bờ đường: [tối, sáng] */
-const CURB: Record<string, [string, string]> = { valley: ["#d8c7a8", "#fff2d8"], mist: ["#b9bfcc", "#eef2f8"], lava: ["#8a6a5c", "#c9a48c"] };
+const CURB: Record<string, [string, string]> = { valley: ["#d8c7a8", "#fff2d8"], duel: ["#d9bf98", "#ffeccb"], mist: ["#b9bfcc", "#eef2f8"], lava: ["#8a6a5c", "#c9a48c"] };
 /** Đá lát bệ tháp nhuốm màu bản đồ */
-const PAD_TINT: Record<string, string> = { valley: "#ffffff", mist: "#e6e4ff", lava: "#f2cfc4" };
+const PAD_TINT: Record<string, string> = { valley: "#ffffff", duel: "#fff1dc", mist: "#e6e4ff", lava: "#f2cfc4" };
 
 /** `hide` = bỏ bớt vật che khung hình (màn chọn); `az` = góc máy quay, để nhà cửa, tượng quay mặt ra người xem */
 export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: MapDef; high: boolean; rich: boolean; az?: number; hide?: (x: number, z: number) => boolean }) {
-  const files = useMemo(() => propFiles(map.id), [map.id]);
+  const files = useMemo(() => propFiles(map.id, !map.core2), [map]);
   const props = useProps(files);
   const place = useMemo(() => {
     const turn = az - LANDSCAPE_AZ;
@@ -87,22 +96,23 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       const tree = leaf[kind];
       const s = solid[kind];
       if (models) models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: 0.026 }));
-      else if (tree) items.push({ geo: kind === "pine" ? pineTree(...tree) : puffTree(...tree, kind.length), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
+      else if (tree) items.push({ geo: kind === "pine" ? pineTree(...tree) : puffTree(...tree, kind.length, high), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (kind === "bush") items.push({ geo: bushGeometry(), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (s) items.push({ geo: s[0], at, outline: s[1] });
     }
     const [lo, hi] = CURB[map.id] ?? CURB.valley;
     items.push({ geo: curbGeometry(), at: curbStones(map), lo, hi });
     const keep = hide ? castleSpot(map) : castleSeen(map, az);
-    items.push({ geo: prop(castleFile(map.id)), at: [{ ...keep, rot: Math.atan2(map.core.x - keep.x, map.core.z - keep.z), s: 1 }], outline: 0.03 });
-    items.push({ geo: pedestalGeometry(), at: [{ ...map.core, rot: 0, s: 1 }], outline: 0.026 });
-    items.push({ geo: prop(gateFile(map.id)), at: map.paths.map((p) => ({ x: p[0].x + 0.4, z: p[0].z, rot: gateYaw(p, az), s: 1 })), outline: 0.028 });
+    // hai nhà đối kháng: lâu đài đổi theo cấp nên vẽ riêng (duel/Homes.tsx), không có cổng quái
+    if (!map.core2) items.push({ geo: prop(castleFile(map.id)), at: [{ ...keep, rot: Math.atan2(map.core.x - keep.x, map.core.z - keep.z), s: 1 }], outline: 0.03 });
+    items.push({ geo: pedestalGeometry(), at: homesOf(map).map(({ core }) => ({ ...core, rot: 0, s: 1 })), outline: 0.026 });
+    if (!map.core2) items.push({ geo: prop(gateFile(map.id)), at: map.paths.map((p) => ({ x: p[0].x + 0.4, z: p[0].z, rot: gateYaw(p, az), s: 1 })), outline: 0.028 });
     items.push({ geo: padGeometry(), at: map.pads.map((p, i) => ({ ...p, rot: i * 0.7, s: 1 })), lo: PAD_TINT[map.id] ?? "#ffffff", outline: 0.024 });
     items.push({ geo: torchGeometry(), at: torchSpots(map).map((p) => ({ ...p, rot: 0, s: 1 })), outline: 0.016 });
     const rv = map.theme.river;
     if (rv) items.push({ geo: bridgeGeometry(rv.width + 1.3), at: bridgeSpots(map).map((p) => ({ ...p, s: 1 })), outline: 0.02 });
-    // máy yếu: bớt hơn một nửa cảnh xa, bỏ viền
-    const marks = landmarks(map, (MARKS[map.id] ?? MARKS.valley).map((m) => (high ? m : { ...m, count: Math.ceil(m.count * 0.45) }))).filter((m) => !hide?.(m.x, m.z));
+    // máy yếu: bớt hai phần ba cảnh xa, bỏ viền
+    const marks = landmarks(map, (MARKS[map.id] ?? MARKS.valley).map((m) => (high ? m : { ...m, count: Math.ceil(m.count * 0.3) }))).filter((m) => !hide?.(m.x, m.z));
     for (const kind of new Set(marks.map((m) => m.kind))) {
       const models = own[kind]!;
       const at = marks.filter((m) => m.kind === kind);

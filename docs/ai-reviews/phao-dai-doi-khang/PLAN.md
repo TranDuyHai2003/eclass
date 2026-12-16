@@ -34,12 +34,18 @@ và căn bậc hai nên máy nào cũng ra cùng kết quả.
 
 | Trận | Bên đầu thắng |
 |---|---|
-| Ngang sức, chọn quân bừa | 50 % |
-| Ngang sức, chọn theo trinh sát gặp chọn bừa | 79 % |
-| Đúng 90 % gặp 60 % | 78 % |
-| Đúng 60 % chọn khéo gặp 90 % chọn bừa | 60 % |
-| Không trả lời gặp đúng 70 % | 21 % |
+| Ngang sức, chọn quân bừa | 54 % |
+| Ngang sức, chọn theo trinh sát gặp chọn bừa | 73 % |
+| Đúng 90 % gặp 60 % | 79 % |
+| Đúng 60 % chọn khéo gặp 90 % chọn bừa | 58 % |
+| Không trả lời gặp đúng 70 % | 29 % |
 | Nhà cấp 3 gặp nhà cấp 1 | 76 % |
+
+Với nhà mới, đúng 60 % và chọn quân khéo vừa: thắng nhà máy dễ 90 %, vừa 72 %, khó 52 %.
+
+**Đường đi** (`field.ts`, sửa 16/12 theo góp ý của Hải là đường quá ngắn): uốn bốn khúc, dài 41 ô thay vì 19, tháp đứng giữa các khúc. Tốc độ quân giữ
+nguyên vì tăng tốc làm hỏng vòng khắc chế (Golem chạy nhanh thì Dơi không kịp rỉa); thay vào đó một hiệp dài tối đa 54 giây theo luật và máy người chơi diễn nhanh
+1,4 lần (`TEMPO`), tức dưới 40 giây. Mỗi cấp tháp mạnh thêm 50 % thay vì 30 %. Đổi đường thì phải ghép lại tranh đất bằng `ghep-dat.mjs` và `tuoi-co.py`.
 
 **Phần vẽ** (`components/phao-dai/duel/`): `DuelStage` là cảnh 3D, `DuelController` đổi sự kiện của hiệp sang dạng mà tháp, đạn, hiệu ứng của chế độ thủ thành đã
 hiểu, `DuelActors` vẽ hai đạo quân, `Homes` vẽ lâu đài theo cấp. Máy quay tự bám chỗ đang đánh, người chơi kéo hoặc xoay thì thôi bám.

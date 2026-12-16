@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MathText } from "@/components/world/ui/MathText";
 import { CrystalIcon } from "./icons";
 
-interface PublicQuestion {
+export interface PublicQuestion {
   token: string;
   topic: string;
   topicName: string;
@@ -11,10 +11,20 @@ interface PublicQuestion {
   options: string[];
 }
 
-interface Checked {
+export interface Verdict {
   correct: boolean;
   correctIndex: number;
   explain: string;
+}
+
+/** Nơi lấy câu và chấm: chế độ thủ thành dùng mặc định bên dưới, "Đấu Pha Lê" hỏi theo trận ở máy chủ */
+export interface QuestionSource {
+  /** `left`: số giây còn lại nếu là câu đang làm dở */
+  load: () => Promise<PublicQuestion & { left?: number }>;
+  check: (q: PublicQuestion, choice: number) => Promise<Verdict>;
+}
+
+interface Checked extends Verdict {
   chosen: number;
   gain: number;
 }
@@ -42,14 +52,19 @@ export function QuestionModal({
   topics,
   answerTime,
   cooldownUntil,
+  source,
+  canAskMore = true,
   onAnswered,
   onClose,
 }: {
   topics: string[];
   answerTime: number;
   cooldownUntil: number;
+  source?: QuestionSource;
+  /** false = hết lượt hỏi: xem kết quả xong chỉ còn nút Về trận */
+  canAskMore?: boolean;
   /** Ghi kết quả vào trận; trả về số Pha Lê nhận được */
-  onAnswered: (correct: boolean) => number;
+  onAnswered: (correct: boolean, topicName: string) => number;
   onClose: () => void;
 }) {
   const [st, setSt] = useState<State>({ s: "loading" });
@@ -61,14 +76,14 @@ export function QuestionModal({
     busy.current = true;
     setSt({ s: "loading" });
     try {
-      const q = await getJson<PublicQuestion>(`/api/phao-dai/question?topics=${encodeURIComponent(topics.join(","))}`);
-      setSt({ s: "ask", q, deadline: Date.now() + answerTime * 1000, sending: false });
+      const q: PublicQuestion & { left?: number } = await (source ? source.load() : getJson<PublicQuestion>(`/api/phao-dai/question?topics=${encodeURIComponent(topics.join(","))}`));
+      setSt({ s: "ask", q, deadline: Date.now() + (q.left ?? answerTime) * 1000, sending: false });
     } catch (e) {
       setSt({ s: "error", message: e instanceof Error ? e.message : "Không tải được câu hỏi." });
     } finally {
       busy.current = false;
     }
-  }, [topics, answerTime]);
+  }, [topics, answerTime, source]);
 
   const submit = useCallback(
     async (choice: number) => {
@@ -77,8 +92,8 @@ export function QuestionModal({
       const q = st.q;
       setSt({ ...st, sending: true });
       try {
-        const r = await getJson<{ correct: boolean; correctIndex: number; explain: string }>(`/api/phao-dai/answer?token=${encodeURIComponent(q.token)}&choice=${choice}`);
-        const gain = onAnswered(r.correct);
+        const r = await (source ? source.check(q, choice) : getJson<Verdict>(`/api/phao-dai/answer?token=${encodeURIComponent(q.token)}&choice=${choice}`));
+        const gain = onAnswered(r.correct, q.topicName);
         setSt({ s: "result", q, r: { ...r, chosen: choice, gain } });
       } catch (e) {
         setSt({ s: "error", message: e instanceof Error ? e.message : "Không gửi được đáp án." });
@@ -86,7 +101,7 @@ export function QuestionModal({
         busy.current = false;
       }
     },
-    [st, onAnswered],
+    [st, onAnswered, source],
   );
 
   useEffect(() => {
@@ -116,19 +131,19 @@ export function QuestionModal({
           void submit(i);
         }
       } else if (st.s === "result") {
-        if (e.key === "Enter" && wait === 0) void load();
+        if (e.key === "Enter" && wait === 0 && canAskMore) void load();
         if (e.key === "Escape") onClose();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [st, submit, load, onClose, wait]);
+  }, [st, submit, load, onClose, wait, canAskMore]);
 
   const left = st.s === "ask" ? Math.max(0, Math.ceil((st.deadline - now) / 1000)) : 0;
 
   return (
     <div className="absolute inset-0 z-30 flex items-end justify-center bg-slate-950/60 p-2 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Câu hỏi Pha Lê">
-      <div className="pd-panel pd-in max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-4 text-slate-100 sm:p-6" data-testid="phao-dai-question">
+      <div className="pd-panel pd-in max-h-[92dvh] w-full max-w-2xl overflow-y-auto p-4 text-slate-100 [scrollbar-color:#6f86c4_transparent] [scrollbar-width:thin] sm:p-6 [@media(max-height:500px)]:px-4 [@media(max-height:500px)]:py-3" data-testid="phao-dai-question">
         <div className="flex items-center justify-between gap-3">
           <div className="pd-ink-sm flex items-center gap-2 text-sm font-black text-sky-100">
             <CrystalIcon className="h-6 w-6" />
@@ -164,10 +179,10 @@ export function QuestionModal({
                 <div className="h-full bg-amber-300 transition-[width] duration-200" style={{ width: `${(100 * Math.max(0, st.deadline - now)) / (answerTime * 1000)}%` }} />
               </div>
             )}
-            <div className="mt-4 text-lg leading-relaxed sm:text-xl" data-testid="phao-dai-stem">
+            <div className="mt-4 text-lg leading-relaxed sm:text-xl [@media(max-height:500px)]:mt-2" data-testid="phao-dai-stem">
               <MathText text={st.q.stem} />
             </div>
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 [@media(max-height:500px)]:mt-2">
               {st.q.options.map((o, i) => {
                 let cls = "bg-[#2b3f6e] hover:bg-[#35508a] active:translate-y-[2px] active:shadow-[0_1px_0_#1a1530]";
                 if (st.s === "result") {
@@ -200,35 +215,38 @@ export function QuestionModal({
             )}
 
             {st.s === "result" && (
-              <div className="mt-4">
-                <div className={`rounded-2xl border-[2.5px] border-[#1a1530] p-3 ${st.r.correct ? "bg-emerald-600/35 text-emerald-50" : "bg-rose-600/30 text-rose-50"}`} data-testid="phao-dai-verdict">
+              <div className="mt-4 [@media(max-height:500px)]:mt-2">
+                <div className={`rounded-2xl border-[2.5px] border-[#1a1530] p-3 [@media(max-height:500px)]:py-1.5 ${st.r.correct ? "bg-emerald-600/35 text-emerald-50" : "bg-rose-600/30 text-rose-50"}`} data-testid="phao-dai-verdict">
                   <div className="pd-ink-sm flex items-center gap-2 text-lg font-black">
                     {st.r.correct ? (
                       <>
                         Chính xác! +{st.r.gain} <CrystalIcon className="h-5 w-5" /> Pha Lê{st.r.gain > 1 ? " (thưởng đúng liền 3 câu)" : ""}
                       </>
                     ) : st.r.chosen < 0 ? (
-                      "Hết giờ / bỏ qua — chưa có Pha Lê"
+                      "Hết giờ hoặc bỏ qua, chưa có Pha Lê"
                     ) : (
-                      "Chưa đúng — chưa có Pha Lê"
+                      "Chưa đúng, chưa có Pha Lê"
                     )}
                   </div>
                   <div className="mt-1 text-sm leading-relaxed text-slate-100">
                     <MathText text={st.r.explain} />
                   </div>
                 </div>
-                <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  <button type="button" onClick={onClose} className="pd-btn pd-night pd-ink-sm rounded-xl px-4 py-2.5">
+                {/* lời giải dài thì cuộn, hai nút luôn nằm ở đáy bảng (chừa viền vàng của bảng) */}
+                <div className="sticky -bottom-3 -mx-3 -mb-3 mt-1 flex flex-wrap justify-end gap-2 bg-linear-to-b from-transparent to-[#1d2b50] to-35% px-3 pb-3 pt-3 sm:-bottom-5 sm:-mx-5 sm:-mb-5 sm:px-5 sm:pb-5 [@media(max-height:500px)]:-bottom-2 [@media(max-height:500px)]:-mx-3 [@media(max-height:500px)]:-mb-2 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:px-3 [@media(max-height:500px)]:pb-2 [@media(max-height:500px)]:pt-2">
+                  <button type="button" onClick={onClose} className={`pd-btn rounded-xl px-4 py-2.5 ${canAskMore ? "pd-night pd-ink-sm" : "pd-gold"}`}>
                     Về trận
                   </button>
-                  <button
-                    type="button"
-                    disabled={wait > 0}
-                    onClick={() => void load()}
-                    className="pd-btn pd-gold rounded-xl px-5 py-2.5"
-                  >
-                    {wait > 0 ? `Câu tiếp (chờ ${wait}s)` : "Câu tiếp"}
-                  </button>
+                  {canAskMore && (
+                    <button
+                      type="button"
+                      disabled={wait > 0}
+                      onClick={() => void load()}
+                      className="pd-btn pd-gold rounded-xl px-5 py-2.5"
+                    >
+                      {wait > 0 ? `Câu tiếp (chờ ${wait}s)` : "Câu tiếp"}
+                    </button>
+                  )}
                 </div>
               </div>
             )}

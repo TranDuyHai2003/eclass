@@ -13,15 +13,30 @@ const GameView = dynamic(() => import("./GameView").then((m) => m.GameView), {
   loading: () => <div className="grid h-dvh place-items-center bg-[#1b2a4a] text-lg font-bold text-amber-200">Đang dựng pháo đài…</div>,
 });
 
-/** Màn chọn bản đồ / chủ đề / độ khó ↔ trận đấu */
+const DuelClient = dynamic(() => import("./duel/DuelClient").then((m) => m.DuelClient), {
+  ssr: false,
+  loading: () => <div className="grid h-dvh place-items-center bg-[#1b2a4a] text-lg font-bold text-amber-200">Đang mở cổng thành…</div>,
+});
+/** ?dau=1 trên địa chỉ: đang ở "Đấu Pha Lê", tải lại trang thì vào thẳng lại (trận đang dở còn ở máy chủ) */
+const inDuel = () => new URLSearchParams(location.search).get("dau") === "1";
+function markDuel(on: boolean) {
+  const u = new URL(location.href);
+  if (on) u.searchParams.set("dau", "1");
+  else u.searchParams.delete("dau");
+  history.replaceState(history.state, "", u);
+}
+
+/** Màn chọn bản đồ / chủ đề / độ khó ↔ trận đấu hoặc chế độ đối kháng */
 export function PhaoDaiClient({ topics }: { topics: Topic[] }) {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [playing, setPlaying] = useState(false);
   const [round, setRound] = useState(0);
+  const [duel, setDuel] = useState(false);
 
   useEffect(() => {
     const s = loadSetup();
     const valid = new Set(topics.map((t) => t.id));
+    setDuel(inDuel());
     setSetup({
       topics: (s?.topics ?? []).filter((t) => valid.has(t)),
       difficulty: s?.difficulty ?? "normal",
@@ -42,16 +57,28 @@ export function PhaoDaiClient({ topics }: { topics: Topic[] }) {
   }, []);
 
   if (!setup) return <div className="h-dvh bg-[#1b2a4a]" />;
+  const keep = (s: Setup) => {
+    saveSetup(s);
+    setSetup(s);
+  };
+  const openDuel = (on: boolean) => {
+    markDuel(on);
+    setDuel(on);
+  };
+  if (duel) return <DuelClient topics={topics} picked={setup.topics} onPick={(ids) => keep({ ...setup, topics: ids })} onExit={() => openDuel(false)} />;
   if (!playing)
     return (
       <Menu
         topics={topics}
         setup={setup}
         onStart={(s) => {
-          saveSetup(s);
-          setSetup(s);
+          keep(s);
           setRound((r) => r + 1);
           setPlaying(true);
+        }}
+        onDuel={(s) => {
+          keep(s);
+          openDuel(true);
         }}
       />
     );

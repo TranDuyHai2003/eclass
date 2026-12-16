@@ -6,8 +6,8 @@
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
+import { lump } from "./batch";
 import { CREW } from "./chars";
 import type { Controller } from "./controller";
 import { glowMaterial } from "./creatures";
@@ -21,6 +21,8 @@ export const towerFiles = () => TOWER_KINDS.flatMap((k) => [0, 1, 2].flatMap((l)
 const OUTLINE = 0.03;
 const GEM: Record<TowerKind, string> = { cannon: "#ffb03a", tesla: "#c77dff", frost: "#6fe6ff", archer: "#ffd257", alchemy: "#8dff4a", barracks: "#59b4ff" };
 const RECOIL = 0.35;
+/** Máy đặt "giảm chuyển động": tháp không rơi, không nảy */
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Part({ name, high, rich }: { name: string; high: boolean; rich: boolean }) {
   const geo = useProp(name);
@@ -56,14 +58,27 @@ function WarmOne({ name }: { name: string }) {
 export function Tower({ ctrl, id, pad, kind, level, high, rich }: { ctrl: Controller; id: number; pad: number; kind: TowerKind; level: number; high: boolean; rich: boolean }) {
   const p = ctrl.game.map.pads[pad];
   const root = useRef<THREE.Group>(null);
-  const pop = useRef({ level: -1, at: 0 });
+  const pop = useRef({ level: -1, at: 0, fresh: true, calm: false });
   const head = headFile(kind, level);
   // trại lính quay cửa ra đường; tháp khác đứng yên, chỉ nòng và người quay
   const yaw = kind === "barracks" ? (ctrl.game.towers.find((t) => t.id === id)?.aim ?? 0) : 0;
   useFrame(() => {
-    if (pop.current.level !== level) pop.current = { level, at: ctrl.clock };
+    if (pop.current.level !== level) pop.current = { level, at: ctrl.clock, fresh: pop.current.level < 0, calm: calm() };
     const k = ctrl.clock - pop.current.at;
-    root.current?.scale.setScalar(k < 0.4 ? 1 + Math.sin((k / 0.4) * Math.PI) * 0.2 : 1);
+    const g = root.current;
+    if (!g || pop.current.calm) return;
+    if (pop.current.fresh && k < 0.5) {
+      // xây mới: rơi xuống bệ, bẹp ra rồi nảy lại (bụi ở Fx.tsx nổ đúng lúc chạm đất)
+      const drop = Math.max(0, 1 - k / 0.11);
+      const squash = k < 0.11 ? -0.12 : Math.cos((k - 0.11) * 21) * Math.exp(-(k - 0.11) * 9) * 0.26;
+      g.position.y = BASE + drop * drop * 2.2;
+      g.scale.set(1 + squash * 0.7, 1 - squash, 1 + squash * 0.7);
+    } else {
+      // lên cấp: thu mình lấy đà rồi vọt cao
+      const up = k < 0.55 ? Math.sin(Math.min(1, k / 0.55) * Math.PI * 2) * (1 - k / 0.55) : 0;
+      g.position.y = BASE;
+      g.scale.set(1 + up * 0.14, 1 - up * 0.2, 1 + up * 0.14);
+    }
   });
   return (
     <group ref={root} position={[p.x, BASE, p.z]} rotation={[0, yaw, 0]}>
@@ -111,22 +126,6 @@ const _s = new THREE.Vector3();
 const _e = new THREE.Euler();
 const _c = new THREE.Color();
 
-/** Tô một màu (kênh thứ tư = 1 − độ phát sáng) rồi gộp */
-function lump(parts: [THREE.BufferGeometry, string, number][]) {
-  const g = mergeGeometries(
-    parts.map(([p, color, glow]) => {
-      const o = p.index ? p.toNonIndexed() : p;
-      o.deleteAttribute("uv");
-      o.computeVertexNormals();
-      const c = new THREE.Color(color);
-      const n = o.attributes.position.count;
-      o.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => [c.r, c.g, c.b, 1 - glow][i % 4]), 4));
-      return o;
-    }),
-  );
-  g.computeBoundingSphere();
-  return g;
-}
 const orbGeometry = {
   tesla: () =>
     lump([

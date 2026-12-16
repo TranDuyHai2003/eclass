@@ -1,133 +1,328 @@
 /**
- * Lớp "ảnh dán" cho hiệu ứng (PLAN-do-hoa-moi GĐ 3c): hàng trăm tấm khói / chớp / lửa vẽ trong một lệnh. Ảnh là một bảng 4 × 2 ô
+ * Lớp "ảnh dán" cho hiệu ứng (PLAN-do-hoa-moi GĐ 3c, 9): hàng trăm tấm khói / chớp / lửa vẽ trong một lệnh. Ảnh là một bảng 5 × 4 ô
  * tự vẽ bằng canvas. Màu ra đã nhân alpha nên cùng một lệnh vẽ được cả khói (che nền) lẫn ánh sáng (cộng thêm).
+ * Ảnh không chứa màu: kênh đỏ = chỗ sáng / tối của nét vẽ, kênh lục = vân để khói và lửa tan thành mảng rách thay vì mờ đều.
  */
 import * as THREE from "three";
 import { createRng } from "@/lib/world/rng";
 
-export const CELL = { puff: 0, glow: 1, star: 2, ring: 3, scorch: 4, frost: 5, spark: 6, flame: 7 } as const;
+/** Bốn ô đầu tan rách theo alpha (xem VERT) */
+export const CELL = {
+  puff: 0, ball: 1, flame: 2, dust: 3,
+  glow: 4, star: 5, ring: 6, scorch: 7,
+  frost: 8, spark: 9, streak: 10, arc: 11,
+  cracks: 12, bubble: 13, slash: 14, shard: 15,
+  chevron: 16, rune: 17, beam: 18, pool: 19,
+} as const;
 export type Cell = keyof typeof CELL;
+const COLS = 5;
+const ROWS = 4;
 
 let atlas: THREE.Texture | null = null;
 function atlasTexture() {
   if (atlas) return atlas;
-  const S = 128;
+  const S = 160;
   const c = document.createElement("canvas");
-  c.width = S * 4;
-  c.height = S * 2;
-  const g = c.getContext("2d")!;
+  c.width = S * COLS;
+  c.height = S * ROWS;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
   const r = createRng(3131);
+  /** Vẽ một ô trong hệ toạ độ −64…64 */
   const at = (i: number, draw: () => void) => {
     g.save();
-    g.translate((i % 4) * S + S / 2, Math.floor(i / 4) * S + S / 2);
     g.beginPath();
-    g.rect(-S / 2, -S / 2, S, S);
+    g.rect((i % COLS) * S, Math.floor(i / COLS) * S, S, S);
     g.clip();
+    g.translate((i % COLS) * S + S / 2, Math.floor(i / COLS) * S + S / 2);
+    g.scale(S / 132, S / 132);
+    g.lineCap = g.lineJoin = "round";
     draw();
     g.restore();
   };
-  const radial = (stops: [number, string][], rad = 62) => {
+  /** Xám v (0…1), độ đục a */
+  const ink = (v: number, a = 1) => `rgba(${Math.round(v * 255)},${Math.round(v * 255)},${Math.round(v * 255)},${a})`;
+  const radial = (stops: [number, number, number][], rad = 62) => {
     const grd = g.createRadialGradient(0, 0, 0, 0, 0, rad);
-    for (const [o, col] of stops) grd.addColorStop(o, col);
+    for (const [o, v, a] of stops) grd.addColorStop(o, ink(v, a));
     g.fillStyle = grd;
-    g.fillRect(-64, -64, 128, 128);
+    g.fillRect(-66, -66, 132, 132);
   };
-  // khói bông: các múi tròn, bụng xám, đỉnh trắng
+  const disc = (x: number, y: number, rad: number, v: number, a = 1) => {
+    g.fillStyle = ink(v, a);
+    g.beginPath();
+    g.arc(x, y, rad, 0, 7);
+    g.fill();
+  };
+  /** Cụm múi tròn tô ba lớp: viền tối, thân, chỗ sáng lệch lên trái (hướng nắng) */
+  const clump = (blobs: number[][], layers: number[][]) => {
+    for (const [dx, dy, k, v] of layers) for (const [x, y, rad] of blobs) disc(x + dx, y + dy, rad * k, v);
+  };
   at(CELL.puff, () => {
-    const blobs: [number, number, number][] = [[-20, 10, 26], [20, 12, 27], [0, -14, 30], [-4, 16, 26]];
-    for (const [dx, dy, k, col] of [[0, 0, 1, "#b9b9c4"], [-4, -6, 0.86, "#e6e6ec"], [-7, -11, 0.6, "#ffffff"]] as const) {
-      g.fillStyle = col;
-      for (const [x, y, rad] of blobs) {
-        g.beginPath();
-        g.arc(x + dx, y + dy, rad * k, 0, 7);
-        g.fill();
-      }
-    }
+    const blobs = [[-26, 12, 24], [24, 16, 25], [2, -18, 30], [-6, 20, 27], [26, -10, 20], [-28, -10, 19]];
+    clump(blobs, [[0, 0, 1, 0.3], [-2, -3, 0.9, 0.62], [-4, -7, 0.72, 0.84], [-7, -12, 0.42, 1]]);
   });
-  at(CELL.glow, () => radial([[0, "rgba(255,255,255,1)"], [0.35, "rgba(255,255,255,0.5)"], [1, "rgba(255,255,255,0)"]]));
-  // chớp nổ: sao nhiều cánh dài ngắn
-  at(CELL.star, () => {
-    for (const [k, col] of [[1, "rgba(255,255,255,0.55)"], [0.72, "#ffffff"]] as const) {
-      g.fillStyle = col;
+  // quả cầu lửa: ngoài sẫm, trong rực, mép lượn
+  at(CELL.ball, () => {
+    const blobs = Array.from({ length: 9 }, (_, i) => [Math.cos(i * 0.7) * 30, Math.sin(i * 0.7) * 30, 17 + r.next() * 11]).concat([[0, 0, 36]]);
+    clump(blobs, [[0, 0, 1, 0.22], [-1, -1, 0.84, 0.5], [-2, -2, 0.64, 0.8], [-2, -2, 0.4, 1]]);
+  });
+  at(CELL.flame, () => {
+    for (const [k, dy, v] of [[1, 0, 0.4], [0.76, 9, 0.75], [0.46, 20, 1]]) {
+      g.fillStyle = ink(v);
       g.beginPath();
-      for (let i = 0; i < 22; i++) {
-        const a = (i / 22) * Math.PI * 2;
-        const rad = (i % 2 ? 24 : i % 4 ? 44 : 60) * k;
-        g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
+      g.moveTo(4, -60 * k + dy);
+      g.bezierCurveTo(10 * k, -30 * k + dy, 42 * k, -8 * k + dy, 34 * k, 24 * k + dy);
+      g.bezierCurveTo(28 * k, 56 * k + dy, -28 * k, 56 * k + dy, -34 * k, 24 * k + dy);
+      g.bezierCurveTo(-40 * k, 0 + dy, -10 * k, -12 * k + dy, 4, -60 * k + dy);
       g.fill();
     }
   });
-  at(CELL.ring, () => radial([[0, "rgba(255,255,255,0)"], [0.7, "rgba(255,255,255,0)"], [0.86, "rgba(255,255,255,1)"], [0.93, "rgba(255,255,255,0.9)"], [1, "rgba(255,255,255,0)"]]));
+  // sóng bụi sát đất: vòng múi tròn
+  at(CELL.dust, () => {
+    const blobs = Array.from({ length: 20 }, (_, i) => {
+      const a = (i / 20) * 6.283;
+      const d = 44 + r.next() * 5;
+      return [Math.cos(a) * d, Math.sin(a) * d, 9 + r.next() * 6];
+    });
+    clump(blobs, [[0, 0, 1, 0.45], [-1, -2, 0.85, 0.75], [-2, -4, 0.55, 1]]);
+  });
+  at(CELL.glow, () => radial([[0, 1, 1], [0.18, 0.9, 0.82], [0.45, 0.55, 0.36], [0.75, 0.3, 0.09], [1, 0.2, 0]]));
+  // chớp nổ: sao nhiều cánh dài ngắn
+  at(CELL.star, () => {
+    const len = Array.from({ length: 14 }, (_, i) => (i % 2 ? 22 : 44 + r.next() * 20));
+    for (const [k, v] of [[1, 0.45], [0.74, 0.85], [0.5, 1]]) {
+      g.fillStyle = ink(v);
+      g.beginPath();
+      len.forEach((d, i) => g.lineTo(Math.cos((i / 14) * 6.283) * d * k, Math.sin((i / 14) * 6.283) * d * k));
+      g.fill();
+    }
+  });
+  at(CELL.ring, () => radial([[0, 1, 0], [0.62, 0.6, 0], [0.8, 0.6, 0.55], [0.89, 1, 1], [0.94, 0.9, 0.9], [1, 0.5, 0]]));
   // vết cháy: mảng méo + tia toé
   at(CELL.scorch, () => {
-    for (let k = 0; k < 3; k++) {
-      g.fillStyle = `rgba(255,255,255,${[0.35, 0.55, 0.9][k]})`;
+    for (const [rad, v, a] of [[60, 0.5, 0.3], [47, 0.5, 0.55], [32, 0.35, 0.9]]) {
+      g.fillStyle = ink(v, a);
       g.beginPath();
-      for (let i = 0; i < 26; i++) {
-        const a = (i / 26) * Math.PI * 2;
-        const rad = [58, 46, 32][k] * (0.72 + r.next() * 0.28);
-        g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      for (let i = 0; i < 30; i++) {
+        const d = rad * (0.68 + r.next() * 0.32);
+        g.lineTo(Math.cos((i / 30) * 6.283) * d, Math.sin((i / 30) * 6.283) * d);
       }
       g.fill();
     }
   });
   // vết băng: sáu nhánh bông tuyết trên mảng mờ
   at(CELL.frost, () => {
-    radial([[0, "rgba(255,255,255,0.75)"], [0.75, "rgba(255,255,255,0.35)"], [1, "rgba(255,255,255,0)"]], 58);
-    g.strokeStyle = "#ffffff";
-    g.lineCap = "round";
+    radial([[0, 0.8, 0.85], [0.7, 0.6, 0.45], [1, 0.5, 0]], 60);
+    g.strokeStyle = ink(1);
     for (let i = 0; i < 6; i++) {
       g.rotate(Math.PI / 3);
-      g.lineWidth = 6;
+      g.lineWidth = 5;
       g.beginPath();
-      g.moveTo(0, 0);
-      g.lineTo(50, 0);
-      g.moveTo(24, 0);
-      g.lineTo(38, 13);
-      g.moveTo(24, 0);
-      g.lineTo(38, -13);
+      for (const [x0, x1, y1] of [[0, 54, 0], [20, 34, 14], [20, 34, -14], [36, 46, 9], [36, 46, -9]]) {
+        g.moveTo(x0, 0);
+        g.lineTo(x1, y1);
+      }
       g.stroke();
     }
   });
-  // lấp lánh bốn cánh
+  // lấp lánh bốn cánh, có quầng mỏng
   at(CELL.spark, () => {
-    g.fillStyle = "#ffffff";
+    radial([[0, 0.7, 0.6], [0.4, 0.5, 0.16], [0.8, 0.4, 0]]);
+    g.fillStyle = ink(1);
     g.beginPath();
     for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      g.lineTo(Math.cos(a) * 60, Math.sin(a) * 60);
-      g.quadraticCurveTo(0, 0, Math.cos(a + Math.PI / 2) * 60, Math.sin(a + Math.PI / 2) * 60);
+      const a = (i / 4) * 6.283;
+      g.lineTo(Math.cos(a) * 62, Math.sin(a) * 62);
+      g.quadraticCurveTo(0, 0, Math.cos(a + 1.5708) * 62, Math.sin(a + 1.5708) * 62);
     }
     g.fill();
-    g.beginPath();
-    g.arc(0, 0, 13, 0, 7);
-    g.fill();
+    disc(0, 0, 11, 1);
   });
-  // ngọn lửa hoạt hình
-  at(CELL.flame, () => {
-    for (const [k, dy, col] of [[1, 0, "rgba(255,255,255,0.6)"], [0.62, 14, "#ffffff"]] as const) {
-      g.fillStyle = col;
+  // vệt bay: đầu tròn rực ở trên, đuôi nhọn ở dưới
+  at(CELL.streak, () => {
+    for (const [w, top, v, a] of [[30, -60, 0.35, 0.55], [20, -54, 0.75, 1], [10, -48, 1, 1]]) {
+      g.fillStyle = ink(v, a);
       g.beginPath();
-      g.moveTo(0, -58 * k + dy);
-      g.bezierCurveTo(12 * k, -26 * k + dy, 40 * k, -6 * k + dy, 34 * k, 24 * k + dy);
-      g.bezierCurveTo(28 * k, 56 * k + dy, -28 * k, 56 * k + dy, -34 * k, 24 * k + dy);
-      g.bezierCurveTo(-38 * k, 0 + dy, -12 * k, -16 * k + dy, 0, -58 * k + dy);
+      g.moveTo(0, 62);
+      g.bezierCurveTo(-w * 0.35, 10, -w * 1.2, top + 8, 0, top);
+      g.bezierCurveTo(w * 1.2, top + 8, w * 0.35, 10, 0, 62);
       g.fill();
     }
   });
+  // tia điện lách tách
+  at(CELL.arc, () => {
+    const bolts = Array.from({ length: 7 }, (_, i) => {
+      const a = (i / 7) * 6.283 + r.next() * 0.5;
+      const pts = [[0, 0]];
+      for (let k = 1; k <= 4; k++) pts.push([Math.cos(a + (r.next() - 0.5) * 0.9) * k * 14.5, Math.sin(a + (r.next() - 0.5) * 0.9) * k * 14.5]);
+      return pts;
+    });
+    for (const [w, v, a] of [[13, 0.3, 0.45], [7, 0.6, 1], [3.2, 1, 1]]) {
+      g.strokeStyle = ink(v, a);
+      for (const pts of bolts)
+        pts.slice(1).forEach(([x, y], k) => {
+          g.lineWidth = w * (1 - k * 0.2);
+          g.beginPath();
+          g.moveTo(pts[k][0], pts[k][1]);
+          g.lineTo(x, y);
+          g.stroke();
+        });
+      disc(0, 0, w * 1.3, v, a);
+    }
+  });
+  // đất nứt
+  at(CELL.cracks, () => {
+    g.fillStyle = g.strokeStyle = ink(0.3);
+    for (let i = 0; i < 9; i++) {
+      let a = (i / 9) * 6.283 + r.next() * 0.4;
+      let [x, y] = [0, 0];
+      const n = 4 + (i % 2);
+      for (let k = 0; k < n; k++) {
+        a += (r.next() - 0.5) * 0.9;
+        const [nx, ny] = [x + Math.cos(a) * 12.5, y + Math.sin(a) * 12.5];
+        g.lineWidth = 7 * (1 - k / n) + 1;
+        g.beginPath();
+        g.moveTo(x, y);
+        g.lineTo(nx, ny);
+        if (k === 1) g.lineTo(nx + Math.cos(a + 1.1) * 11, ny + Math.sin(a + 1.1) * 11);
+        g.stroke();
+        [x, y] = [nx, ny];
+      }
+    }
+    disc(0, 0, 11, 0.3);
+  });
+  // bong bóng: vành sáng, chấm bóng
+  at(CELL.bubble, () => {
+    disc(0, 0, 54, 0.5, 0.55);
+    g.strokeStyle = ink(0.9);
+    g.lineWidth = 8;
+    g.beginPath();
+    g.arc(0, 0, 52, 0, 7);
+    g.stroke();
+    g.strokeStyle = ink(1);
+    g.lineWidth = 11;
+    g.beginPath();
+    g.arc(0, 0, 33, 3.5, 4.6);
+    g.stroke();
+    disc(20, 22, 6, 1);
+  });
+  // vệt chém hình lưỡi liềm
+  at(CELL.slash, () => {
+    for (const [k, v, a] of [[0, 0.5, 0.6], [7, 1, 1]]) {
+      g.fillStyle = ink(v, a);
+      g.beginPath();
+      g.arc(0, 18, 60 - k, Math.PI * 1.04, Math.PI * 1.96);
+      g.arc(0, 36 - k, 56 - k * 0.6, Math.PI * 1.9, Math.PI * 1.1, true);
+      g.fill();
+    }
+  });
+  // mảnh tinh thể ba mặt
+  at(CELL.shard, () => {
+    for (const [v, pts] of [[0.45, [[0, -62], [26, -8], [12, 60], [-18, 34], [-24, -14]]], [0.75, [[0, -62], [4, 6], [12, 60], [-18, 34], [-24, -14]]], [1, [[0, -62], [4, 6], [-24, -14]]]] as [number, number[][]][]) {
+      g.fillStyle = ink(v);
+      g.beginPath();
+      for (const [x, y] of pts) g.lineTo(x, y);
+      g.fill();
+    }
+  });
+  // mũi tên lên cấp
+  at(CELL.chevron, () => {
+    for (const [w, v] of [[30, 0.35], [17, 1]]) {
+      g.strokeStyle = ink(v);
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(-38, 22);
+      g.lineTo(0, -18);
+      g.lineTo(38, 22);
+      g.stroke();
+    }
+  });
+  // vòng phép
+  at(CELL.rune, () => {
+    radial([[0, 0.5, 0.05], [0.7, 0.5, 0.2], [0.92, 0.6, 0.4], [1, 0.5, 0]], 64);
+    g.strokeStyle = ink(1);
+    for (const [rad, w] of [[60, 5], [47, 3]]) {
+      g.lineWidth = w;
+      g.beginPath();
+      g.arc(0, 0, rad, 0, 7);
+      g.stroke();
+    }
+    g.lineWidth = 3;
+    for (const o of [0, 1.5708]) {
+      g.beginPath();
+      for (let i = 0; i < 3; i++) g.lineTo(Math.cos(o + (i / 3) * 6.283) * 46, Math.sin(o + (i / 3) * 6.283) * 46);
+      g.closePath();
+      g.stroke();
+    }
+    for (let i = 0; i < 12; i++) disc(Math.cos(i * 0.5236) * 53.5, Math.sin(i * 0.5236) * 53.5, 2.6, 1);
+  });
+  // cột sáng: mờ dần hai bên và lên trên
+  at(CELL.beam, () => {
+    for (let x = -62; x <= 62; x += 1) {
+      const k = 1 - Math.abs(x) / 62;
+      const grd = g.createLinearGradient(0, 62, 0, -62);
+      const a = k * k * (0.8 + 0.2 * Math.sin(x * 0.55));
+      grd.addColorStop(0, ink(0.4 + k * 0.6, a));
+      grd.addColorStop(0.35, ink(0.4 + k * 0.6, a * 0.8));
+      grd.addColorStop(1, ink(0.4 + k * 0.4, 0));
+      g.fillStyle = grd;
+      g.fillRect(x, -62, 1.6, 124);
+    }
+  });
+  // vũng nước độc: mép lượn, rìa sẫm, lòng sáng
+  at(CELL.pool, () => {
+    const edge = Array.from({ length: 12 }, () => 0.84 + r.next() * 0.16);
+    for (const [k, v] of [[62, 0.12], [55, 0.45], [46, 0.72]]) {
+      g.fillStyle = ink(v, 0.96);
+      g.beginPath();
+      for (let i = 0; i <= 96; i++) {
+        const t = (i / 96) * 12;
+        const f = (1 - Math.cos((t % 1) * Math.PI)) / 2;
+        const d = k * (edge[Math.floor(t) % 12] * (1 - f) + edge[(Math.floor(t) + 1) % 12] * f);
+        g.lineTo(Math.cos((i / 96) * 6.283) * d, Math.sin((i / 96) * 6.283) * d);
+      }
+      g.fill();
+    }
+    g.strokeStyle = ink(1, 0.8);
+    g.lineWidth = 4;
+    for (const [x, y, q] of [[-14, -16, 18], [18, 12, 13], [-18, 22, 9]]) {
+      g.beginPath();
+      g.arc(x, y, q, 3.4, 5.6);
+      g.stroke();
+    }
+  });
+
+  // kênh lục: vân loang (hai cỡ hạt) cho bốn ô đầu
+  const img = g.getImageData(0, 0, S * 4, S);
+  const N = 12;
+  const cell = Array.from({ length: N * N * 2 }, () => r.next());
+  const noise = (x: number, y: number, o: number) => {
+    const [i, j] = [Math.floor(x), Math.floor(y)];
+    const [u, v] = [x - i, y - j];
+    const q = (a: number, b: number) => cell[o + (a % N) + (b % N) * N];
+    return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v;
+  };
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S * 4; x++) {
+      const q = (y * S * 4 + x) * 4;
+      if (!img.data[q + 3]) continue;
+      // mép ngoài tan trước, lòng tan sau
+      const d = Math.hypot((x % S) - S / 2, y - S / 2) / (S / 2);
+      img.data[q + 1] = 255 * Math.min(1, 0.62 * noise(x / 22, y / 22, 0) + 0.2 * noise(x / 9, y / 9, N * N) + (x < S * 3 ? d * 0.25 : 0.12));
+    }
+  g.putImageData(img, 0, 0);
   atlas = new THREE.CanvasTexture(c);
-  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.colorSpace = THREE.NoColorSpace;
   return atlas;
 }
 
 const VERT = `
 attribute vec4 iPos; attribute vec4 iCol; attribute vec4 iMisc;
-varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+varying vec2 vUv; varying vec4 vCol; varying float vAdd; varying float vTear;
 void main(){
-  vec2 cell = vec2(mod(iMisc.y, 4.0), floor(iMisc.y / 4.0));
-  vUv = vec2((cell.x + uv.x) / 4.0, 1.0 - (cell.y + 1.0 - uv.y) / 2.0);
-  vCol = iCol; vAdd = iMisc.w;
+  vec2 cell = vec2(mod(iMisc.y, ${COLS}.0), floor(iMisc.y / ${COLS}.0));
+  vUv = vec2((cell.x + uv.x) / ${COLS}.0, 1.0 - (cell.y + 1.0 - uv.y) / ${ROWS}.0);
+  vCol = iCol; vAdd = iMisc.w; vTear = step(iMisc.y, 3.5);
   float s = sin(iMisc.x), c = cos(iMisc.x);
   vec2 p = position.xy * vec2(1.0, iMisc.z) * iPos.w;
   p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
@@ -136,17 +331,24 @@ void main(){
   #else
     vec4 mv = modelViewMatrix * vec4(iPos.xyz, 1.0);
     mv.xy += p;
-    mv.z += 0.25 * iPos.w;
   #endif
   gl_Position = projectionMatrix * mv;
+  #ifndef FLAT
+    // chỉ kéo độ sâu lại gần máy quay (không đổi cỡ): mặt đất khỏi cắt ngang chân khói; quầng sáng phủ rộng nên kéo nhiều hơn
+    vec4 pulled = projectionMatrix * vec4(mv.xy, min(-0.2, mv.z + iPos.w * (abs(iMisc.y - 4.0) < 0.5 ? 0.85 : 0.32)), 1.0);
+    gl_Position.z = pulled.z / pulled.w * gl_Position.w;
+  #endif
 }`;
 const FRAG = `
-uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vAdd; varying float vTear;
 void main(){
   vec4 t = texture2D(map, vUv);
-  float a = t.a * vCol.a;
-  if (a < 0.004) discard;
-  vec3 c = linearToOutputTexel(vec4(t.rgb * vCol.rgb, 1.0)).rgb;
+  float a = t.a * mix(vCol.a, smoothstep(t.g * 0.8, t.g * 0.8 + 0.2, vCol.a) * min(1.0, vCol.a * 4.0), vTear);
+  if (a < 0.006) discard;
+  // khói: chỗ khuất ngả tím; lửa, ánh sáng: rìa đậm màu, lõi gần trắng
+  vec3 cool = vCol.rgb * mix(vec3(0.5, 0.45, 0.66), vec3(1.06), t.r);
+  vec3 hot = mix(vCol.rgb * (vCol.rgb * 0.75 + 0.2), vCol.rgb, smoothstep(0.1, 0.7, t.r)) + vec3(0.95) * smoothstep(0.82, 1.0, t.r) * (0.35 + 0.65 * vCol.rgb) * min(1.0, vAdd * 3.5);
+  vec3 c = linearToOutputTexel(vec4(min(mix(cool, hot, min(1.0, vAdd * 7.0)), vec3(1.0)), 1.0)).rgb;
   gl_FragColor = vec4(c * a, a * (1.0 - vAdd));
 }`;
 

@@ -12,7 +12,7 @@ import { GROUND, LAND_R, landBase, landHill } from "./terrain";
 import { groundTexture } from "./textures";
 import { CLOUD, CLOUD_GLSL, FIELD, LAND_GLSL, TURN, turnUniforms } from "./turn";
 
-const art = (id: string) => ["dat", "co", "troi"].map((k) => `/games/phao-dai/nen/${k}-${id}.webp`);
+export const landArt = (id: string) => ["dat", "co", "troi"].map((k) => `/games/phao-dai/nen/${k}-${id}.webp`);
 
 /** Ô cỏ lặp lại mỗi bấy nhiêu đơn vị */
 const TILE = 7;
@@ -43,11 +43,11 @@ function landGeometry(map: MapDef) {
 }
 
 /** Màu trời phía trên mép tranh */
-const ZENITH: Record<string, string> = { valley: "#5fa6da", mist: "#a3b4d2", lava: "#6b4762" };
+const ZENITH: Record<string, string> = { valley: "#5fa6da", duel: "#6f93d2", mist: "#a3b4d2", lava: "#6b4762" };
 
 /** `face` = hướng máy quay mà giữa một lượt tranh nằm ngay sau lưng cảnh (chỗ soi gương lệch sang bên) */
 export function Land({ map, high, az, face = az }: { map: MapDef; high: boolean; az: number; face?: number }) {
-  const [painted, grass, sky] = useTexture(art(map.id));
+  const [painted, grass, sky] = useTexture(landArt(map.id));
   const geo = useMemo(() => landGeometry(map), [map]);
   const mat = useMemo(() => {
     const ground = groundTexture(map, !high, az, painted.image as CanvasImageSource);

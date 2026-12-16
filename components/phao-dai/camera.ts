@@ -25,6 +25,8 @@ export interface Lens {
   insetRight: number;
   /** Góc mở dọc (rad) */
   fov: number;
+  /** Vùng trống quá dẹt: chỉ cần chừng này phần chiều cao của khung bao lọt vào, hơn là thu cảnh nhỏ xíu. Bỏ trống = 1 */
+  crop?: number;
 }
 
 export const isPortrait = (width: number, height: number) => height > width * 1.05;
@@ -122,7 +124,7 @@ export function fitView(l: Lens, el: number, az: number, all: P3[], margin = 8):
       const minY = Math.min(...q.map((p) => p.y));
       const maxY = Math.max(...q.map((p) => p.y));
       const near = Math.min(...pts.map((p) => (b0.eye.x - p.x) * b0.dir.x + (b0.eye.y - p.y) * b0.dir.y + (b0.eye.z - p.z) * b0.dir.z));
-      k = near > 0 ? Math.max((maxX - minX) / (x1 - x0), (maxY - minY) / (y1 - y0), NEAREST / near) : 99;
+      k = near > 0 ? Math.max((maxX - minX) / (x1 - x0), ((maxY - minY) * (l.crop ?? 1)) / (y1 - y0), NEAREST / near) : 99;
       if (k > 3) return k;
       const spare = Math.max(0, y1 - y0 - (maxY - minY)) * 0.38;
       const a = toGround(l, v, (minX + maxX) / 2, (minY + maxY) / 2);

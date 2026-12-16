@@ -4,7 +4,7 @@
  * Máy yếu nhẹ hẳn: không còn khung xương chạy bằng JS, không còn một lệnh vẽ cho mỗi khung hình.
  */
 import * as THREE from "three";
-import { glowMaterial, jointMatrices, readModel, samplePose, type Rig } from "./creatures";
+import { glowMaterial, jointMatrices, type Model, readModel, samplePose, thinHull, type Rig } from "./creatures";
 
 /** Trạng thái động tác của một con */
 export interface Anim {
@@ -19,6 +19,8 @@ export const newAnim = (clip: string, k = 0): Anim => ({ clip, k, from: -1, blen
 
 /** Động tác chạy một lần rồi dừng; còn lại là lặp */
 const ONCE = new Set(["attack", "death"]);
+/** Máy yếu: lưới viền chập các điểm gần nhau hơn chừng này phần chiều cao nhân vật (viền chỉ ló ra ở mép). Thân giữ nguyên: gộp là hỏng mặt */
+const THIN_HULL = 0.075;
 /** Giây chuyển từ động tác này sang động tác khác */
 const BLEND_SEC = 0.13;
 
@@ -102,6 +104,7 @@ export class ActorSet {
     });
     if (!src || !rig.clips) throw new Error("Mô hình nhân vật thiếu lưới hoặc động tác");
     const model = readModel(src, rig.scale);
+    const edge = high ? model : thinHull(model, rig.height * THIN_HULL);
     const t = poseTable(rig);
     this.rows = t.rows;
     this.unit = height / rig.height;
@@ -110,24 +113,22 @@ export class ActorSet {
 
     this.frame = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
     this.frame.setUsage(THREE.DynamicDrawUsage);
-    const bone = new THREE.BufferAttribute(model.bone, 1);
-    const position = new THREE.BufferAttribute(model.position, 3);
-    const make = (normal: Float32Array) => {
+    const make = (m: Pick<Model, "index" | "position" | "bone">, normal: Float32Array) => {
       const g = new THREE.BufferGeometry();
-      g.setAttribute("position", position);
+      g.setAttribute("position", new THREE.BufferAttribute(m.position, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-      g.setAttribute("aBone", bone);
+      g.setAttribute("aBone", new THREE.BufferAttribute(m.bone, 1));
       g.setAttribute("aFrame", this.frame);
-      g.setIndex(model.index);
+      g.setIndex(m.index);
       return g;
     };
-    const body = make(model.normal);
+    const body = make(model, model.normal);
     body.setAttribute("color", model.color);
     this.mesh = new THREE.InstancedMesh(body, posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam"), cap);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.castShadow = high;
     if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");
-    this.hull = new THREE.InstancedMesh(make(model.hull), posed(new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
+    this.hull = new THREE.InstancedMesh(make(edge, edge.hull), posed(new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
     this.hull.instanceMatrix = this.mesh.instanceMatrix;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.mesh, this.hull);

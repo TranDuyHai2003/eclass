@@ -4,6 +4,7 @@
  * Lá cây vẫn đung đưa: độ lắc của từng đỉnh được ghi sẵn vào lưới.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { glowPatch } from "./creatures";
 import { smoothNormals } from "./outline";
 import { CLOUD, CLOUD_GLSL, ITEM_GLSL, turnUniforms } from "./turn";
@@ -124,6 +125,23 @@ export function bakeItems(items: Item[]) {
   return { body: geometry(body, true), line: line.v ? geometry(line, false) : null };
 }
 
+/** Tô một màu (kênh thứ tư = 1 − độ phát sáng) rồi gộp */
+export function lump(parts: [THREE.BufferGeometry, string, number][]) {
+  const g = mergeGeometries(
+    parts.map(([p, color, glow]) => {
+      const o = p.index ? p.toNonIndexed() : p;
+      o.deleteAttribute("uv");
+      o.computeVertexNormals();
+      const c = new THREE.Color(color);
+      const n = o.attributes.position.count;
+      o.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => [c.r, c.g, c.b, 1 - glow][i % 4]), 4));
+      return o;
+    }),
+  );
+  g.computeBoundingSphere();
+  return g;
+}
+
 const mats = new Map<boolean, THREE.Material>();
 
 /** Vật liệu của khối gộp: màu theo đỉnh + tự phát sáng + lá đung đưa theo gió */
@@ -132,7 +150,8 @@ export function batchMaterial(high: boolean) {
   if (hit) return hit;
   const m = high ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }) : new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (s) => {
-    glowPatch(s);
+    // độ cao tính theo lưới gộp (chưa cộng đồi): chân cây trên đồi cũng sẫm lại như dưới bằng
+    glowPatch(s, "position.y", "smoothstep(0.0, 0.03, aSway)");
     s.uniforms.uWind = WIND;
     s.uniforms.uCloud = CLOUD;
     Object.assign(s.uniforms, turnUniforms());

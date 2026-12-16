@@ -196,3 +196,7 @@ Nên làm 36 file P1 trước, khoảng 1–2 buổi. Đủ P1 là em thay đư�
 
 Nằm ở `public/games/phao-dai/nen/`: `dat-*` (mặt đất), `co-*` (cỏ lặp), `troi-*` (chân trời), `net-co` (nét cọ), `hero-*` (ba anh hùng màn chọn).
 Ảnh gốc cỡ lớn để ngoài repo, ở `~/workspace/eclass-game-ve/goc/`.
+
+Chế độ đối kháng dùng thêm (vẽ 16/12): `nen/{dat,co,troi}-duel` và thư mục `doi-khang/`: thẻ quân `linh-*`, phép `phep-*`, `khi-gioi`, `tinh-thach`,
+`ruong`, `khien`, huy hiệu nhà máy `nha-*`, `bia` (nút ở màn chọn), `thang`, `thua`. Ảnh gốc ở `goc/duel/`, script tách nền, ghép đất và chỉnh màu cỏ ở
+`doi-khang/` của cùng thư mục ngoài repo.

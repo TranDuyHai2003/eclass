@@ -71,7 +71,9 @@ const RAW_CSS = `
 @media (prefers-reduced-motion:reduce){.pd-pop,.pd-rise,.pd-in,.pd-slam,.pd-bar-t,.pd-bar-b,.pd-go::after{animation:none}.pd-btn,.pd-card{transition:none}}
 `;
 
-export const PD_CSS = RAW_CSS.replace(/\.pd-[a-z-]+/g, (cls) => cls + BOOST);
+/** CSS thêm của chế độ khác (duel/bits.tsx) cũng phải qua đây để thắng preflight */
+export const boostCss = (css: string) => css.replace(/\.pd-[a-z-]+/g, (cls) => cls + BOOST);
+export const PD_CSS = boostCss(RAW_CSS);
 
 export function PdStyles() {
   return <style>{PD_CSS}</style>;

@@ -65,7 +65,7 @@ export interface SceneProps {
 }
 
 /** Màu chân trời: đất xa nhạt dần vào màu này, khớp với chân núi trong tranh nền */
-const HORIZON: Record<string, string> = { valley: "#bcd9c8", mist: "#cfdcec", lava: "#84495a" };
+const HORIZON: Record<string, string> = { valley: "#bcd9c8", duel: "#f0cfae", mist: "#cfdcec", lava: "#84495a" };
 
 /** Thế giới của một bản đồ: ánh sáng, đảo, cây nhà, lâu đài, cổng quái (màn chọn HeroScene dùng lại) */
 export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, face }: { ctrl: Controller; tier: Tier; az?: number; face?: number; fog?: [number, number]; hide?: (x: number, z: number) => boolean }) {
@@ -113,12 +113,12 @@ export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, fac
       <Birds map={map} />
       {th.river && <River ctrl={ctrl} map={map} high={tier === "high"} />}
       {th.mist > 0 && !hide && <MistVeil map={map} high={high} />}
-      <Portal ctrl={ctrl} az={az} />
+      {!map.core2 && <Portal ctrl={ctrl} az={az} />}
       {/* mô hình tải bất đồng bộ; phần chơi (bệ, quái) không phải chờ */}
       <Suspense fallback={null}>
         <Scenery map={map} high={high} rich={tier === "high"} hide={hide} az={az} />
       </Suspense>
-      <CoreGem ctrl={ctrl} high={tier === "high"} />
+      {!map.core2 && <CoreGem ctrl={ctrl} high={tier === "high"} />}
     </>
   );
 }
@@ -148,7 +148,7 @@ function ShadowClock({ live }: { live: boolean }) {
 }
 
 /** Tháp, bệ, quái, lính, đạn, hiệu ứng của một trận */
-export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emptyPads = true }: { ctrl: Controller; tier: Tier; towers: TowerView[]; selectedPad?: number | null; onSelectPad: (pad: number) => void; emptyPads?: boolean }) {
+export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emptyPads = true }: { ctrl: Controller; tier: Tier; towers: TowerView[]; selectedPad?: number | null; onSelectPad?: (pad: number) => void; emptyPads?: boolean | number[] }) {
   const high = tier !== "low";
   return (
     <>
@@ -158,7 +158,7 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
         </Suspense>
       ))}
       <TowerExtras ctrl={ctrl} high={tier === "high"} />
-      {emptyPads && <Pads ctrl={ctrl} towers={towers} selected={selectedPad} onSelect={onSelectPad} />}
+      {emptyPads && onSelectPad && <Pads ctrl={ctrl} towers={towers} selected={selectedPad} onSelect={onSelectPad} only={emptyPads === true ? undefined : emptyPads} />}
       <Actors ctrl={ctrl} high={tier === "high"} towers={towers} />
       <Fx ctrl={ctrl} high={high} />
     </>
@@ -191,7 +191,7 @@ export function Scene(p: SceneProps) {
 
 // ───────────── Vòng lặp + camera ─────────────
 
-function Loop({ ctrl, onEvents, onFrame }: { ctrl: Controller; onEvents: (ev: GameEvent[]) => void; onFrame: () => void }) {
+export function Loop({ ctrl, onEvents, onFrame }: { ctrl: Controller; onEvents: (ev: GameEvent[]) => void; onFrame: () => void }) {
   const gl = useThree((s) => s.gl);
   useLayoutEffect(() => {
     return ctrl.watchRender(() => ({ calls: gl.info.render.calls, triangles: gl.info.render.triangles }));
@@ -237,7 +237,18 @@ const DRAG_PX = 7;
  * Mặc định khung vừa VÙNG CHƠI (đường + bệ); kéo một ngón / chuột để dời, chụm hai ngón / lăn chuột để phóng to thu nhỏ,
  * giữ chuột phải / vặn hai ngón / nút xoay để đổi hướng nhìn, chạm đúp để về khung mặc định. Rung khi nổ lớn không làm lệch điểm bấm.
  */
-function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop: number; insetBottom: number }) {
+export interface Framing {
+  /** Những điểm phải thấy; bỏ trống = cả đường, bệ và Pha Lê */
+  pts?: { x: number; y: number; z: number }[];
+  /** Hướng gốc; bỏ trống = theo chiều màn hình */
+  az?: number;
+  insetRight?: number;
+  /** Góc nhìn xuống (rad) */
+  el?: number;
+  /** Xem Lens.crop */
+  crop?: number;
+}
+export function CameraRig({ ctrl, insetTop, insetBottom, framing }: { ctrl: Controller; insetTop: number; insetBottom: number; framing?: Framing }) {
   const cam = useRef<THREE.PerspectiveCamera>(null);
   const size = useThree((s) => s.size);
   const dom = useThree((s) => s.gl.domElement);
@@ -248,21 +259,22 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
   /** Góc máy lúc vẽ bóng đổ gần nhất */
   const shadowAz = useRef(0);
   /** Đoạn máy quay bay: w = 1 ở khung đặc biệt, 0 ở khung người chơi đang đặt */
+  const last = useRef<{ width: number; height: number } | null>(null);
   const fly = useRef<{ w: number; kind: Cine["kind"]; x: number; z: number }>({ w: ctrl.cine?.kind === "intro" ? 1 : 0, kind: "intro", x: 0, z: 0 });
 
   const frame = useMemo(() => {
     const map = ctrl.game.map;
     const tall = isPortrait(size.width, size.height);
     const p = pose(tall);
-    const lens: Lens = { width: size.width, height: size.height, insetTop, insetBottom: insetBottom + (tall ? 76 : 0), insetRight: tall ? 0 : 64, fov: p.fov };
-    const az = viewAzimuth(size.width, size.height);
-    const pts = [...map.paths.flatMap((road) => road.filter((_, i) => i % 4 === 0)), ...map.pads].flatMap((q) => [-1, 1].flatMap((i) => [{ x: q.x + i, y: 0, z: q.z + i }, { x: q.x + i, y: 1.6, z: q.z - i }]));
+    const lens: Lens = { width: size.width, height: size.height, insetTop, insetBottom: insetBottom + (tall && !framing ? 76 : 0), insetRight: framing?.insetRight ?? (tall ? 0 : 64), fov: p.fov, crop: framing?.crop };
+    const az = framing?.az ?? viewAzimuth(size.width, size.height);
+    const pts = framing?.pts ? [...framing.pts] : [...map.paths.flatMap((road) => road.filter((_, i) => i % 4 === 0)), ...map.pads].flatMap((q) => [-1, 1].flatMap((i) => [{ x: q.x + i, y: 0, z: q.z + i }, { x: q.x + i, y: 1.6, z: q.z - i }]));
     // bệ Pha Lê to hơn bệ tháp, viên đá cao
-    for (const i of [-1.6, 1.6]) pts.push({ x: map.core.x + i, y: 0, z: map.core.z + i }, { x: map.core.x + i, y: 0, z: map.core.z - i });
-    pts.push({ x: map.core.x, y: 3, z: map.core.z });
-    const homes = new Homes(lens, p.el, az, pts);
+    if (!framing?.pts) for (const i of [-1.6, 1.6]) pts.push({ x: map.core.x + i, y: 0, z: map.core.z + i }, { x: map.core.x + i, y: 0, z: map.core.z - i });
+    if (!framing?.pts) pts.push({ x: map.core.x, y: 3, z: map.core.z });
+    const homes = new Homes(lens, framing?.el ?? p.el, az, pts);
     return { lens, az, homes, home: homes.get(az), halfW: map.width / 2, halfD: map.depth / 2 };
-  }, [ctrl, size, insetTop, insetBottom]);
+  }, [ctrl, size, insetTop, insetBottom, framing]);
 
   /** Giữ khung nhìn quanh vùng chơi: càng phóng to càng dời được xa */
   const clamp = (w: View) => {
@@ -291,8 +303,12 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
   useLayoutEffect(() => {
     const c = cam.current;
     if (!c) return;
-    view.current = clamp({ ...frame.home });
-    goal.current = { ...view.current };
+    const home = clamp({ ...frame.home });
+    goal.current = home;
+    // cùng cỡ màn hình mà đổi khung (từ nhà mình ra toàn cảnh): lướt tới chứ không nhảy
+    const glide = framing && last.current?.width === size.width && last.current.height === size.height;
+    last.current = size;
+    if (!glide) view.current = { ...home };
     place(c, view.current);
     let at = -1;
     let r: DOMRect | null = null;
@@ -428,6 +444,10 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       const az = steps ? frame.az + (steps > 0 ? Math.floor(at + 0.35) + steps : Math.ceil(at - 0.35) + steps) * TURN_STEP : g.az;
       set({ ...spin(g, az), el: g.el + tilt }, false);
     };
+    ctrl.lookAt = (x, z, k) => {
+      const home = frame.homes.get(goal.current.az);
+      set({ ...goal.current, x: home.x + (x - home.x) * Math.min(1, (k - 1) * 3), z: home.z + (z - home.z) * Math.min(1, (k - 1) * 3), zoom: home.zoom * k }, false);
+    };
     ctrl.viewAngle = () => ({ az: view.current.az - frame.az, el: view.current.el });
     dom.addEventListener("contextmenu", menu);
     dom.addEventListener("pointerdown", down);
@@ -442,7 +462,7 @@ function CameraRig({ ctrl, insetTop, insetBottom }: { ctrl: Controller; insetTop
       window.removeEventListener("pointercancel", up);
       dom.removeEventListener("wheel", wheel);
       dom.removeEventListener("contextmenu", menu);
-      ctrl.resetView = ctrl.turnView = ctrl.viewAngle = null;
+      ctrl.resetView = ctrl.lookAt = ctrl.turnView = ctrl.viewAngle = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp chỉ đọc frame đã có trong deps
   }, [dom, ctrl, frame]);
@@ -636,13 +656,13 @@ function Portal({ ctrl, az = LANDSCAPE_AZ }: { ctrl: Controller; az?: number }) 
 }
 
 /** Vùng bấm của bệ (không vẽ), dấu cộng trên bệ trống, vòng sáng ở bệ đang chọn / đang rê chuột */
-function Pads({ ctrl, towers, selected, onSelect }: { ctrl: Controller; towers: TowerView[]; selected: number | null; onSelect: (pad: number) => void }) {
+function Pads({ ctrl, towers, selected, onSelect, only }: { ctrl: Controller; towers: TowerView[]; selected: number | null; onSelect: (pad: number) => void; only?: number[] }) {
   const pads = ctrl.game.map.pads;
   const [hover, setHover] = useState<number | null>(null);
   const plus = useRef<THREE.InstancedMesh>(null);
   const bar = useMemo(() => mergeGeometries([new THREE.BoxGeometry(0.62, 0.06, 0.18), new THREE.BoxGeometry(0.18, 0.06, 0.62)]), []);
   const tall = useMemo(() => [0.4, 1.2, 1.6, 2, 2.4].map((h) => new THREE.CylinderGeometry(0.95, 1, h, 8).translate(0, h / 2, 0)), []);
-  const empty = pads.map((_, i) => i).filter((i) => !towers.some((t) => t.pad === i));
+  const empty = pads.map((_, i) => i).filter((i) => (!only || only.includes(i)) && !towers.some((t) => t.pad === i));
   useFrame((st) => {
     const m = plus.current;
     if (!m) return;
@@ -659,6 +679,7 @@ function Pads({ ctrl, towers, selected, onSelect }: { ctrl: Controller; towers: 
   return (
     <group>
       {pads.map((p, i) => {
+        if (only && !only.includes(i)) return null;
         const t = towers.find((x) => x.pad === i);
         const h = t ? BASE + TOWER_TOP[t.kind][t.level] + 0.3 : 0.4;
         return (

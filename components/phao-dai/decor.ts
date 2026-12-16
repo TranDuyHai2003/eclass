@@ -67,6 +67,22 @@ const RULES: Record<string, Rule[]> = {
     { kind: "boulder", s: [0.6, 1.1], r: 0.55, count: 9 },
     { kind: "shard", s: [0.9, 1.4], r: 0.4, count: 8 },
   ],
+  duel: [
+    { kind: "mill", s: [1.1, 1.1], r: 1.25, count: 1, back: true },
+    { kind: "oak", s: [1, 1.05], r: 1.15, count: 2, back: true },
+    { kind: "cottage", s: [0.95, 1.05], r: 1.0, count: 3 },
+    { kind: "farm", s: [0.95, 1], r: 1.1, count: 2 },
+    { kind: "puffGold", s: [1.0, 1.4], r: 0.6, count: 13, clump: true },
+    { kind: "puff", s: [1.0, 1.4], r: 0.62, count: 12, clump: true },
+    { kind: "puffPink", s: [1.0, 1.35], r: 0.62, count: 8, clump: true },
+    { kind: "pine", s: [1.0, 1.3], r: 0.5, count: 8, clump: true },
+    { kind: "hay", s: [0.9, 1.1], r: 0.35, count: 5 },
+    { kind: "bush", s: [0.8, 1.3], r: 0.36, count: 24 },
+    { kind: "boulder", s: [0.6, 0.95], r: 0.55, count: 7 },
+    { kind: "shard", s: [0.8, 1.2], r: 0.4, count: 7 },
+    { kind: "barrel", s: [0.95, 1.1], r: 0.2, count: 3 },
+    { kind: "crate", s: [0.95, 1.1], r: 0.2, count: 3 },
+  ],
   lava: [
     { kind: "volcano", s: [0.95, 0.95], r: 1.9, count: 1, back: true },
     { kind: "bones", s: [1, 1], r: 1.15, count: 1 },
@@ -134,9 +150,10 @@ const CASTLE_HALF = 1.5;
  * Chỗ đặt lâu đài cạnh bệ Pha Lê: gọn trong đảo, không đè bệ tháp / đường; ưu tiên phía xa camera (−z) để cả màn ngang
  * lẫn màn dọc đều thấy Pha Lê.
  */
-export function castleSpot(map: MapDef) {
-  const c = map.core;
-  const last = map.paths[0][map.paths[0].length - 1];
+export function castleSpot(map: MapDef, c = map.core) {
+  if (map.castles) return map.castles[c === map.core2 ? 1 : 0];
+  const road = map.paths[0];
+  const last = [road[0], road[road.length - 1]].reduce((a, b) => (Math.hypot(a.x - c.x, a.z - c.z) < Math.hypot(b.x - c.x, b.z - c.z) ? a : b));
   const dir = Math.atan2(last.x - c.x, last.z - c.z);
   // bản đồ chật (Cầu Dung Nham) không có chỗ rộng rãi: nới dần khoảng cách thay vì để lâu đài đè lên Pha Lê
   for (const slack of [0, 0.2, 0.4, 0.6, 0.8]) {
@@ -158,6 +175,11 @@ export function castleSpot(map: MapDef) {
   return { x: c.x, z: c.z };
 }
 
+/** Mọi Pha Lê trên bản đồ, kèm lâu đài của nó */
+export const homesOf = (map: MapDef) => [map.core, ...(map.core2 ? [map.core2] : [])].map((core) => ({ core, castle: castleSpot(map, core) }));
+/** Cổng quái: đầu mỗi ngả đường (chế độ đối kháng không có cổng) */
+export const gatesOf = (map: MapDef) => (map.core2 ? [] : map.paths.map((p) => p[0]));
+
 const cache = new Map<string, Map<DecorKind, Placed[]>>();
 
 export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
@@ -169,15 +191,16 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
   const river = map.theme.river;
   const taken: { x: number; z: number; r: number }[] = [];
   const out = new Map<DecorKind, Placed[]>();
-  const castle = castleSpot(map);
+  const homes = homesOf(map);
+  const gates = gatesOf(map);
   const free = (x: number, z: number, rad: number) => {
     if (!insideIsland(map, x, z, rad + 0.3)) return false;
     if (distanceToRoad(map, { x, z }) < 1.2 + rad) return false;
     if (map.pads.some((q) => Math.hypot(q.x - x, q.z - z) < 1.15 + rad)) return false;
     // vật cao đứng ngay trước bệ (phía camera) sẽ che tháp
     if (rad > 0.45 && map.pads.some((q) => Math.abs(q.x - x) < 0.8 + rad && z > q.z && z - q.z < 2.1 + rad)) return false;
-    if (Math.hypot(map.core.x - x, map.core.z - z) < 1.5 + rad || Math.hypot(castle.x - x, castle.z - z) < 2.1 + rad) return false;
-    if (map.paths.some(([a]) => Math.hypot(a.x + 0.4 - x, a.z - z) < 1.9 + rad)) return false;
+    if (homes.some(({ core, castle }) => Math.hypot(core.x - x, core.z - z) < 1.5 + rad || Math.hypot(castle.x - x, castle.z - z) < 2.1 + rad)) return false;
+    if (gates.some((a) => Math.hypot(a.x + 0.4 - x, a.z - z) < 1.9 + rad)) return false;
     if (river && Math.abs(x - river.x) < river.width / 2 + 0.5 + rad) return false;
     if (pondDistance(map, x, z) < rad + 0.15) return false;
     return !taken.some((t) => Math.hypot(t.x - x, t.z - z) < (t.r + rad) * 0.86);
@@ -239,8 +262,7 @@ export function decorSeen(map: MapDef, base: number): Map<DecorKind, Seen[]> {
 }
 
 /** Lâu đài: ẩn khi đứng giữa máy quay và đường / bệ */
-export function castleSeen(map: MapDef, base: number) {
-  const c = castleSpot(map);
+export function castleSeen(map: MapDef, base: number, c = castleSpot(map)) {
   const { el } = pose(base > 1);
   let bits = 0;
   for (let i = 0; i < SECTORS; i++) {
@@ -297,6 +319,7 @@ export const GLOW: Partial<Record<string, Partial<Record<DecorKind, [number, str
   mist: { shroom: [1.5, "120,230,255", 0.42], lantern: [1.2, "130,255,235", 0.5], statue: [1.7, "90,240,225", 0.28], shard: [0.9, "190,140,255", 0.4] },
   lava: { volcano: [3.4, "255,96,24", 0.55], vent: [1.35, "255,110,30", 0.6], ember: [0.8, "255,90,20", 0.35], shard: [0.8, "255,90,60", 0.4], bones: [1.3, "255,110,40", 0.22] },
   valley: { shard: [0.8, "120,220,255", 0.4] },
+  duel: { shard: [0.9, "255,205,110", 0.4] },
 };
 
 /** Viên đá bờ đường: chạy theo hai mép đường, vòng theo góc ngoài, bỏ chỗ giao nhau / cầu / cổng */
@@ -306,11 +329,13 @@ export function curbStones(map: MapDef): Placed[] {
   const r = createRng(555 + map.id.length);
   const out: Placed[] = [];
   const river = map.theme.river;
+  const gates = gatesOf(map);
+  const homes = homesOf(map);
   const put = (x: number, z: number, rot: number) => {
     if (distanceToRoad(map, { x, z }) < OFF - 0.04) return;
     if (river && Math.abs(x - river.x) < river.width / 2 + 0.55) return;
-    if (map.paths.some(([a]) => x < a.x + 0.9 && Math.abs(z - a.z) < 1.6)) return;
-    if (Math.hypot(x - map.core.x, z - map.core.z) < 1.25) return;
+    if (gates.some((a) => x < a.x + 0.9 && Math.abs(z - a.z) < 1.6)) return;
+    if (homes.some(({ core }) => Math.hypot(x - core.x, z - core.z) < 1.25)) return;
     if (out.some((o) => Math.hypot(o.x - x, o.z - z) < STEP * 0.72)) return;
     out.push({ x, z, rot: rot + (r.next() - 0.5) * 0.3, s: 0.85 + r.next() * 0.35, tone: r.next() });
   };
@@ -333,6 +358,7 @@ export function torchSpots(map: MapDef) {
     return [-1, 1].map((s) => ({ x: p.x + dx * at - dz * off * s, z: p.z + dz * at + dx * off * s }));
   };
   const end = map.paths[0][map.paths[0].length - 1];
+  if (map.core2) return [...beside(end, map.core2, -0.2, 1.3), ...beside(map.paths[0][0], map.core, -0.2, 1.3)];
   return [...map.paths.flatMap((p) => beside(p[0], p[3], 1.1, 1.3)), ...beside(end, map.core, -0.2, 1.3)];
 }
 

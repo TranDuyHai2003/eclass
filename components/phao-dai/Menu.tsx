@@ -4,18 +4,20 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { DIFFICULTIES, TOWER_KINDS, TOWERS, type Difficulty } from "@/lib/phao-dai/config";
 import { mapById, MAPS } from "@/lib/phao-dai/map";
-import type { Grade, Topic } from "@/lib/phao-dai/questions";
+import type { Topic } from "@/lib/phao-dai/questions";
 import { FullscreenButton } from "./fullscreen";
-import { SoundIcon } from "./icons";
+import { SoundIcon, SwordsIcon } from "./icons";
 import { mapChars, preloadChars, teamChars } from "./chars";
+import { pickApi } from "./duel/client-api";
+import { introSeen } from "./duel/notes";
 import { preloadFiles, propFiles } from "./props";
 import { towerFiles } from "./Towers";
 import { Sky } from "./Overlay";
 import { bestKey, loadBest, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier, weakDevice } from "./storage";
+import { TopicPicker, topicLine } from "./TopicPicker";
 import { Tutorial } from "./Tutorial";
 import { PdStyles } from "./ui";
 
-const GRADES: Grade[] = [10, 11, 12];
 const DIFF_NOTE: Record<Difficulty, string> = {
   easy: "Quái yếu, thắng được cả khi chưa trả lời câu nào",
   normal: "Cần Pha Lê từ câu hỏi để nâng tháp mới qua trùm",
@@ -90,7 +92,7 @@ function Logo() {
 }
 
 /** Màn chọn bản đồ + chủ đề (theo lớp, ngân hàng câu riêng) + độ khó + cài đặt */
-export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup; onStart: (s: Setup) => void }) {
+export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setup: Setup; onStart: (s: Setup) => void; onDuel: (s: Setup) => void }) {
   const [picked, setPicked] = useState<Set<string>>(() => new Set(setup.topics));
   const [difficulty, setDifficulty] = useState<Difficulty>(setup.difficulty);
   const [mapId, setMapId] = useState(setup.map);
@@ -100,6 +102,16 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
   const [options, setOptions] = useState(false);
   const [slow, setSlow] = useState(weakDevice);
   const best = useMemo(() => loadBest(), []);
+  /** Số trận nhà em bị công lúc vắng, chưa xem */
+  const [news, setNews] = useState(0);
+  // chỉ hỏi khi em đã từng vào Đấu Pha Lê trên máy này: người chưa chơi thì máy chủ chưa phải dựng nhà
+  useEffect(() => {
+    if (!introSeen()) return;
+    void pickApi()
+      .then((a) => a.lobby())
+      .then((l) => setNews(l.unseen))
+      .catch(() => {});
+  }, []);
   // tải trước mô hình 3D trong lúc chọn (vào trận không phải chờ)
   useEffect(() => {
     preloadChars(teamChars());
@@ -109,68 +121,11 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
     preloadFiles(propFiles(mapId));
     preloadChars(mapChars(mapById(mapId)));
   }, [mapId]);
-  const gen = topics.filter((t) => !t.bank);
-  const bank = topics.filter((t) => t.bank);
-  const byGrade = (list: Topic[], g: Grade) => list.filter((t) => t.grade === g);
   const change = (patch: Partial<Settings>) => setSettings(saveSettings(patch));
-
-  const toggle = (id: string) =>
-    setPicked((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const toggleMany = (ids: string[]) =>
-    setPicked((s) => {
-      const all = ids.every((id) => s.has(id));
-      const n = new Set(s);
-      for (const id of ids) {
-        if (all) n.delete(id);
-        else n.add(id);
-      }
-      return n;
-    });
-
-  const chip = (t: Topic) => {
-    const on = picked.has(t.id);
-    return (
-      <button
-        key={t.id}
-        type="button"
-        aria-pressed={on}
-        data-topic={t.id}
-        onClick={() => toggle(t.id)}
-        className={`rounded-full border px-3 py-1.5 text-left text-sm transition ${on ? "border-amber-300 bg-amber-300 font-semibold text-slate-900" : "border-slate-500 bg-slate-800/70 text-slate-200 hover:border-amber-200"}`}
-      >
-        {t.name}
-        {t.bank && <span className={`ml-1 text-xs ${on ? "text-slate-700" : "text-slate-400"}`}>· {t.bank.count} câu</span>}
-      </button>
-    );
-  };
-
-  const gradeColumns = (list: Topic[]) => (
-    <div className="mt-3 grid gap-4 md:grid-cols-3">
-      {GRADES.map((g) => {
-        const items = byGrade(list, g);
-        if (!items.length) return null;
-        const all = items.every((t) => picked.has(t.id));
-        return (
-          <div key={g}>
-            <button type="button" onClick={() => toggleMany(items.map((t) => t.id))} className="mb-2 text-sm font-semibold text-sky-200 hover:text-white">
-              Lớp {g} · {all ? "bỏ chọn cả lớp" : "chọn cả lớp"}
-            </button>
-            <div className="flex flex-wrap gap-2">{items.map(chip)}</div>
-          </div>
-        );
-      })}
-    </div>
-  );
 
   const map = mapById(mapId);
   const def = DIFFICULTIES[difficulty];
   const record = best[bestKey(mapId, difficulty)];
-  const topicLine = picked.size ? (picked.size === 1 ? topics.find((t) => picked.has(t.id))?.name : `${picked.size} chủ đề đã chọn`) : "Tất cả chủ đề";
   const tier: Tier = settings.quality === "auto" ? (slow ? "low" : "mid") : settings.quality;
 
   return (
@@ -247,51 +202,45 @@ export function Menu({ topics, setup, onStart }: { topics: Topic[]; setup: Setup
               <button type="button" onClick={() => setPicking(true)} className="pd-btn pd-night flex w-full items-center justify-between gap-2 px-3 py-2 text-left" data-testid="phao-dai-topics">
                 <span className="min-w-0">
                   <span className="block text-[11px] font-bold uppercase tracking-wide text-sky-200">Câu hỏi Toán</span>
-                  <span className="block truncate text-[15px] text-white">{topicLine}</span>
+                  <span className="block truncate text-[15px] text-white">{topicLine(topics, picked)}</span>
                 </span>
                 <span className="pd-ink-sm shrink-0 text-sm text-amber-200">Đổi</span>
               </button>
-              <button type="button" onClick={() => onStart({ topics: [...picked], difficulty, map: mapId })} className="pd-btn pd-green pd-go pd-ink w-full rounded-2xl py-3 text-2xl sm:text-3xl">
-                Vào trận
-              </button>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button type="button" onClick={() => onStart({ topics: [...picked], difficulty, map: mapId })} className="pd-btn pd-green pd-go pd-ink min-h-[62px] rounded-2xl px-1 text-2xl sm:text-[28px]">
+                  Vào trận
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDuel({ topics: [...picked], difficulty, map: mapId })}
+                  aria-label={`Đấu Pha Lê: công nhà đối thủ${news ? `, có ${news} trận mới lúc em vắng` : ""}`}
+                  data-testid="phao-dai-duel"
+                  className="pd-btn pd-red min-h-[62px] rounded-2xl"
+                >
+                  {/* ảnh bìa nằm dưới lớp tối để chữ luôn đọc được; chưa có ảnh thì còn nền đỏ */}
+                  <span className="absolute inset-0 overflow-hidden rounded-[13px]" aria-hidden>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ, đã nén sẵn */}
+                    <img src="/games/phao-dai/doi-khang/bia.webp" alt="" draggable={false} className="h-full w-full object-cover" onError={(e) => (e.currentTarget.style.display = "none")} />
+                    <span className="absolute inset-0 bg-gradient-to-t from-[#7a1226]/90 via-[#a3203a]/35 to-transparent" />
+                  </span>
+                  <span className="pd-ink relative flex items-center justify-center gap-1.5 text-[19px] leading-none text-white sm:text-[22px]">
+                    <SwordsIcon className="h-6 w-6 shrink-0" />
+                    Đấu Pha Lê
+                  </span>
+                  <span className="pd-ink-sm relative mt-1 block text-[12px] font-bold leading-none text-amber-100">Công nhà, lấy Tinh Thạch</span>
+                  {news > 0 && (
+                    <span className="pd-ink-sm absolute -right-2 -top-2.5 grid h-7 min-w-7 place-items-center rounded-full border-[2.5px] border-[#1a1530] bg-gradient-to-b from-amber-300 to-orange-500 px-1 text-sm font-black text-white motion-safe:animate-bounce" data-testid="phao-dai-duel-news">
+                      {news}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {picking && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#0d0a24]/70 sm:items-center sm:p-4" onClick={() => setPicking(false)}>
-          <div role="dialog" aria-modal="true" aria-label="Chọn chủ đề câu hỏi" className="pd-panel pd-in flex max-h-[92dvh] w-full max-w-4xl flex-col" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-3 p-4 pb-2">
-              <div>
-                <h2 className="pd-ink-sm text-xl font-black text-amber-100">Chọn chủ đề câu hỏi</h2>
-                <p className="text-sm text-slate-300">{picked.size ? `Đã chọn ${picked.size} chủ đề` : "Chưa chọn thì hỏi tất cả chủ đề"}</p>
-              </div>
-              {picked.size > 0 && (
-                <button type="button" onClick={() => setPicked(new Set())} className="pd-btn pd-stone pd-ink-sm px-3 py-2 text-sm">
-                  Bỏ chọn hết
-                </button>
-              )}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-3">
-              <p className="text-xs text-slate-300">Câu sinh tự động, mỗi lần một bộ số mới.</p>
-              {gradeColumns(gen)}
-              {bank.length > 0 && (
-                <div className="mt-5 border-t border-slate-600 pt-4" data-testid="phao-dai-bank">
-                  <h3 className="font-bold text-sky-100">Ngân hàng câu hỏi (mẫu)</h3>
-                  <p className="text-xs text-slate-300">Câu trắc nghiệm viết sẵn, đáp án xáo mỗi lần. Ngân hàng thật của thầy sẽ thay phần mẫu này.</p>
-                  {gradeColumns(bank)}
-                </div>
-              )}
-            </div>
-            <div className="p-4 pt-2">
-              <button type="button" onClick={() => setPicking(false)} className="pd-btn pd-gold w-full py-2.5 text-lg" data-testid="phao-dai-topics-done">
-                Xong
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {picking && <TopicPicker topics={topics} picked={picked} onPick={setPicked} onClose={() => setPicking(false)} />}
       {options && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0d0a24]/70 p-4" onClick={() => setOptions(false)}>
           <div role="dialog" aria-modal="true" aria-label="Cài đặt" className="pd-panel pd-in w-full max-w-md space-y-4 p-4" onClick={(e) => e.stopPropagation()}>

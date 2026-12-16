@@ -64,7 +64,7 @@ export function blocksView(map: MapDef, az: number, el: number, x: number, z: nu
   for (let k = 0.6; k <= reach; k += 0.5) {
     const p = { x: x - Math.sin(az) * k, z: z - Math.cos(az) * k };
     if (distanceToRoad(map, p) < 0.9) return true;
-    if ([...map.pads, map.core].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.1)) return true;
+    if ([...map.pads, map.core, ...(map.core2 ? [map.core2] : [])].some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 1.1)) return true;
   }
   return false;
 }

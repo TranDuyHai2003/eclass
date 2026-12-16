@@ -26,6 +26,8 @@ export interface MapDef {
   core: Vec2;
   /** Pha Lê của nhà thứ hai (chế độ đối kháng): có thì đầu đường là một ngôi nhà, không phải cổng quái */
   core2?: Vec2;
+  /** Chỗ đặt lâu đài của từng Pha Lê; bỏ trống thì phần vẽ tự tìm chỗ trống cạnh Pha Lê */
+  castles?: Vec2[];
   /** Hệ số máu quái riêng bản đồ (cân bằng theo độ dài đường) */
   hpMul: number;
   /** Mô tả ngắn ở màn chọn */

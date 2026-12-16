@@ -1,0 +1,44 @@
+/** Khớp nối giữa giao diện (DuelClient) và cảnh 3D (DuelStage). Giao diện không đụng three.js; cảnh 3D không biết gì về máy chủ. */
+import type { DuelEvent } from "@/lib/phao-dai/duel/fight";
+import type { Home, MatchState, Orders } from "@/lib/phao-dai/duel/types";
+
+export interface StageTick {
+  /** Giây trong hiệp */
+  t: number;
+  /** Máu hai Pha Lê (số thật, không phải phần trăm) */
+  core: [number, number];
+  /** Quân còn lại mỗi bên */
+  units: [number, number];
+}
+
+export interface DuelStageProps {
+  /** "home" = ngắm và xếp nhà mình (máy quay ở nhà xanh); "match" = thấy cả hai nhà */
+  view: "home" | "match";
+  mine: Home;
+  /** null khi view = "home" */
+  theirs: Home | null;
+  /** Máu hai Pha Lê lúc không giao tranh, 0…1 */
+  coreLeft: [number, number];
+  /**
+   * Khác null thì diễn một hiệp: `match` là trạng thái TRƯỚC hiệp, `mine` là lệnh đã gửi máy chủ. Đổi `id` = hiệp mới.
+   * Diễn xong gọi `onFightEnd` một lần. Kết quả máy chủ và cảnh diễn luôn khớp vì cùng một bộ luật.
+   */
+  fight: { id: string; match: MatchState; mine: Orders } | null;
+  speed: 1 | 2 | 4;
+  paused: boolean;
+  /** Ô tháp nhà mình đang chọn (view = "home") */
+  selectedSlot: number | null;
+  onSelectSlot: (slot: number) => void;
+  /** Khoảng trống (px) dành cho thanh trên / dưới / bên của giao diện */
+  insetTop: number;
+  insetBottom: number;
+  /** Nút xoay góc nhìn: mỗi lần bấm giao diện tăng số này lên 1, cảnh quay thêm 45° */
+  turn?: number;
+  /** Cảnh vẽ được khung đầu tiên */
+  onReady: () => void;
+  onFightEnd: () => void;
+  /** Khoảng 10 lần mỗi giây khi đang giao tranh */
+  onTick: (s: StageTick) => void;
+  /** Sự kiện để phát âm thanh / rung */
+  onEvents?: (ev: DuelEvent[]) => void;
+}

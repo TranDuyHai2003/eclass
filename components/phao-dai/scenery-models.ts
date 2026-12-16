@@ -56,15 +56,17 @@ function lump(rad: number, seed: number, amount = 0.14, detail = 2) {
 }
 
 /** Cây tán tròn 4 cụm. `dark` chân tán, `light` ngọn tán */
-export function puffTree(dark: string, light: string, seed = 5) {
+export function puffTree(dark: string, light: string, seed = 5, rich = true) {
   const mid = `#${new THREE.Color(dark).lerp(new THREE.Color(light), 0.45).getHexString()}`;
+  // máy yếu: khối lá ít mặt hơn, nhìn từ máy quay vẫn tròn
+  const leaf = (r: number, n: number) => lump(r, n, 0.14, rich ? 2 : 1);
   return merge([
     paint(new THREE.CylinderGeometry(0.09, 0.16, 0.7, 7), "#6b4226", "#8f5f38", [0, 0.35, 0]),
-    paint(lump(0.5, seed), dark, mid, [0.02, 0.92, 0.02], [0, 0, 0], [1.12, 0.85, 1.12]),
-    paint(lump(0.34, seed + 1), dark, mid, [0.36, 0.84, 0.16]),
-    paint(lump(0.33, seed + 2), dark, mid, [-0.33, 0.88, -0.1]),
-    paint(lump(0.4, seed + 3), mid, light, [-0.04, 1.26, -0.03]),
-    paint(lump(0.22, seed + 4), mid, light, [0.22, 1.2, 0.2]),
+    paint(leaf(0.5, seed), dark, mid, [0.02, 0.92, 0.02], [0, 0, 0], [1.12, 0.85, 1.12]),
+    paint(leaf(0.34, seed + 1), dark, mid, [0.36, 0.84, 0.16]),
+    paint(leaf(0.33, seed + 2), dark, mid, [-0.33, 0.88, -0.1]),
+    paint(leaf(0.4, seed + 3), mid, light, [-0.04, 1.26, -0.03]),
+    paint(leaf(0.22, seed + 4), mid, light, [0.22, 1.2, 0.2]),
   ]);
 }
 

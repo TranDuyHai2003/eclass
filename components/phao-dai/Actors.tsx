@@ -109,7 +109,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
 
   // chỉ tải nhân vật đang cần: đàn quái của bản đồ, người canh / lính của tháp đã xây
   const troops = useMemo(() => {
-    const list = Object.values(map.roster).map((k) => ({ file: ENEMY_LOOK[k].file, height: ENEMY_LOOK[k].height, cap: isBoss(k) ? 4 : 96 }));
+    const list = (map.core2 ? [] : Object.values(map.roster)).map((k) => ({ file: ENEMY_LOOK[k].file, height: ENEMY_LOOK[k].height, cap: isBoss(k) ? 4 : 96 }));
     for (const t of towers) {
       const c = CREW[t.kind as keyof typeof CREW];
       const want = t.kind === "barracks" ? { file: SOLDIER_FILES[t.level], height: SOLDIER_HEIGHT, cap: 48 } : c ? { file: c.file, height: c.height, cap: 16 } : null;
