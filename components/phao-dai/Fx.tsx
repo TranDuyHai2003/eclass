@@ -461,11 +461,13 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
           break;
         case "lost": {
           const c = e.at ?? g.map.core;
-          P.flash(now, c.x, 2.1, c.z, 5, COL.cyan, 0.5);
-          P.ring(c.x, c.z, 4, COL.cyan, 0.8);
+          // Pha Lê nhà đỏ (đối kháng) vỡ ra mảnh đỏ
+          const gem = g.map.core2 && c.x === g.map.core2.x ? COL.red : COL.cyan;
+          P.flash(now, c.x, 2.1, c.z, 5, gem, 0.5);
+          P.ring(c.x, c.z, 4, gem, 0.8);
           P.wave(c.x, c.z, 2.4, COL.iceWhite, 0.9);
-          P.solid("ice", c.x, 2.1, c.z, 34, 5.5, 0.26, COL.cyan, 2);
-          P.streaks(c.x, 2.1, c.z, 16, COL.cyan, 8, 0.5, 0.7);
+          P.solid("ice", c.x, 2.1, c.z, 34, 5.5, 0.26, gem, 2);
+          P.streaks(c.x, 2.1, c.z, 16, gem, 8, 0.5, 0.7);
           P.puffs(c.x, 1, c.z, 14, COL.soot, 2.6, 1.6, 1.4, 1.4);
           break;
         }

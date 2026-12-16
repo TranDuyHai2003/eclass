@@ -21,6 +21,8 @@ export const newAnim = (clip: string, k = 0): Anim => ({ clip, k, from: -1, blen
 const ONCE = new Set(["attack", "death"]);
 /** Máy yếu: lưới viền chập các điểm gần nhau hơn chừng này phần chiều cao nhân vật (viền chỉ ló ra ở mép). Thân giữ nguyên: gộp là hỏng mặt */
 const THIN_HULL = 0.075;
+/** Đối kháng có tới 48 con một lúc: viền máy yếu chập thô hơn */
+const THIN_TEAM = 0.1;
 /** Giây chuyển từ động tác này sang động tác khác */
 const BLEND_SEC = 0.13;
 
@@ -104,7 +106,7 @@ export class ActorSet {
     });
     if (!src || !rig.clips) throw new Error("Mô hình nhân vật thiếu lưới hoặc động tác");
     const model = readModel(src, rig.scale);
-    const edge = high ? model : thinHull(model, rig.height * THIN_HULL);
+    const edge = high ? model : thinHull(model, rig.height * (teams ? THIN_TEAM : THIN_HULL));
     const t = poseTable(rig);
     this.rows = t.rows;
     this.unit = height / rig.height;
