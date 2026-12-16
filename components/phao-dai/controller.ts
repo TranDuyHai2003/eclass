@@ -92,8 +92,8 @@ export class Controller {
   private frozenUntil = 0;
   private projector: ((x: number, y: number, z: number) => { x: number; y: number }) | null = null;
 
-  constructor(difficulty: Difficulty, mapId = "valley") {
-    this.game = createGame(difficulty, mapById(mapId));
+  constructor(difficulty: Difficulty, mapId = "valley", seed = 1) {
+    this.game = createGame(difficulty, mapById(mapId), seed);
   }
 
   protected pushFx(ev: GameEvent | LocalEvent) {

@@ -7,8 +7,8 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { ENEMIES, isBoss, TOWERS, type EnemyKind } from "@/lib/phao-dai/config";
-import { soldierMaxHp } from "@/lib/phao-dai/sim";
+import { ENEMIES, isBoss, type EnemyKind } from "@/lib/phao-dai/config";
+import { soldierMaxHp, statsOf } from "@/lib/phao-dai/sim";
 import { ActorSet, newAnim, type Anim } from "./actors";
 import { charUrl, CREW, ENEMY_LOOK, FLY_Y, hpBarY, SOLDIER_FILES, SOLDIER_HEIGHT } from "./chars";
 import type { Controller } from "./controller";
@@ -280,7 +280,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       p.yaw = turnTo(p.yaw, s.angle, dt * 10);
       if (s.hp < p.hp - 0.5 && p.hp !== Infinity) p.flash = now + FLASH_SEC;
       p.hp = s.hp;
-      const rate = TOWERS.barracks.levels[t.level].rate;
+      const rate = statsOf(g, t).rate;
       if (s.hitAt !== p.struck && s.hitAt > 0) {
         p.struck = s.hitAt;
         set.play(p.anim, "attack", true);
@@ -288,7 +288,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       set.advance(p.anim, g.phase === "build" || won ? dt : gdt, p.anim.clip === "attack" ? Math.max(1, set.sec("attack") * rate) : 1);
       set.put(p.anim, s.x, 0, s.z, p.yaw, now < p.flash ? FLASH : NORMAL);
       blob(s.x, s.z, 0.85);
-      const ratio = Math.max(0, s.hp / soldierMaxHp(t));
+      const ratio = Math.max(0, s.hp / soldierMaxHp(g, t));
       if (ratio < 0.999) bar(s.x, SOLDIER_HEIGHT + 0.3, s.z, 0.6, 0.09, ratio, true);
     }
 

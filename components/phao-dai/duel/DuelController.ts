@@ -51,7 +51,7 @@ export class DuelController extends Controller {
     g.towers = want.map((w) => {
       const had = old.get(w.pad);
       const p = PADS[w.pad];
-      return { id: w.pad + 1, ...w, cooldown: 0, invested: 0, aim: had?.aim ?? Math.atan2(-p.x, -p.z) };
+      return { id: w.pad + 1, ...w, branch: null, focus: "first" as const, stunUntil: 0, shots: 0, cooldown: 0, invested: 0, aim: had?.aim ?? Math.atan2(-p.x, -p.z) };
     });
     for (const t of g.towers) {
       const had = old.get(t.pad);

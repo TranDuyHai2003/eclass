@@ -4,7 +4,7 @@
  * Mỗi bản đồ một kiểu đường: Thung Lũng uốn chữ S, Đèo Sương Mù xoắn ốc vào giữa đảo, Cầu Dung Nham hai ngả nhập một.
  * Thứ tự bệ: bệ tốt nhất (ôm nhiều đường) trước — bot cân bằng xây theo thứ tự này.
  */
-import type { EnemyKind, EnemyRole } from "./config";
+import type { EnemyKind, EnemyRole, SpawnGroup } from "./config";
 
 export interface Vec2 {
   x: number;
@@ -21,6 +21,8 @@ export interface MapDef {
   paths: Vec2[][];
   /** Đàn quái riêng của bản đồ: mỗi vai một con */
   roster: Record<EnemyRole, EnemyKind>;
+  /** Bộ đợt riêng (cùng số đợt với WAVES); bỏ trống = bộ của Thung Lũng */
+  waves?: SpawnGroup[][];
   pads: Vec2[];
   /** Vị trí Pha Lê (cuối đường) */
   core: Vec2;
@@ -98,6 +100,18 @@ export const MIST_PASS: MapDef = {
     roadCurve([[-11, -5.4], [-6, -5.6], [0, -5.2], [5.5, -5.6], [9.2, -3.8], [9.6, 0], [8.2, 3.9], [3, 5.4], [-2.5, 5.2], [-7, 4.6], [-8.2, 1.4], [-5.6, -0.9], [-2, -0.4], [-0.6, -0.2]]),
   ],
   roster: { runner: "shroom", tank: "treant", flyer: "wisp", boss: "stag" },
+  waves: [
+    [{ enemy: "runner", count: 8, gap: 1.1, delay: 0 }],
+    [{ enemy: "runner", count: 8, gap: 0.9, delay: 0 }, { enemy: "flyer", count: 4, gap: 1.1, delay: 5 }],
+    [{ enemy: "tank", count: 3, gap: 2.4, delay: 0 }, { enemy: "runner", count: 8, gap: 0.8, delay: 3 }],
+    [{ enemy: "flyer", count: 11, gap: 0.8, delay: 0 }, { enemy: "runner", count: 6, gap: 0.7, delay: 5 }],
+    [{ enemy: "tank", count: 4, gap: 1.8, delay: 0 }, { enemy: "tank", count: 1, gap: 1, delay: 3, elite: true }, { enemy: "runner", count: 8, gap: 0.6, delay: 5 }],
+    [{ enemy: "flyer", count: 14, gap: 0.6, delay: 0 }, { enemy: "tank", count: 3, gap: 2, delay: 4 }],
+    [{ enemy: "runner", count: 16, gap: 0.5, delay: 0 }, { enemy: "runner", count: 1, gap: 1, delay: 2, elite: true }, { enemy: "tank", count: 4, gap: 1.8, delay: 4 }],
+    [{ enemy: "tank", count: 7, gap: 1.4, delay: 0 }, { enemy: "tank", count: 1, gap: 1, delay: 4, elite: true }, { enemy: "flyer", count: 8, gap: 0.7, delay: 5 }],
+    [{ enemy: "flyer", count: 14, gap: 0.5, delay: 0 }, { enemy: "flyer", count: 1, gap: 1, delay: 3, elite: true }, { enemy: "tank", count: 6, gap: 1.3, delay: 3 }, { enemy: "runner", count: 14, gap: 0.5, delay: 9 }],
+    [{ enemy: "boss", count: 1, gap: 1, delay: 0 }, { enemy: "tank", count: 4, gap: 2.2, delay: 2 }, { enemy: "runner", count: 12, gap: 0.7, delay: 5 }, { enemy: "flyer", count: 8, gap: 0.8, delay: 10 }],
+  ],
   pads: [
     { x: -6.2, z: 2 },
     { x: -3.6, z: -3 },
@@ -137,6 +151,18 @@ export const LAVA_BRIDGE: MapDef = {
     roadCurve([[-11, 5.4], [-9.2, 5.9], [-7.6, 5.6], [-6.6, 4.2], [-6, 2.3], [-4.7, 1.5], [-3.3, 2.3], [-2.1, 3.4], [-0.6, 3.6], [1, 3.8], [2.3, 5.3], [4, 6], [5.6, 5], [5.7, 3.4], [5.5, 1.7], [6.8, 0.3], [8.6, 0.2]]),
   ],
   roster: { runner: "imp", tank: "beetle", flyer: "crow", boss: "lavaGolem" },
+  waves: [
+    [{ enemy: "runner", count: 9, gap: 1, delay: 0 }],
+    [{ enemy: "runner", count: 14, gap: 0.7, delay: 0 }],
+    [{ enemy: "flyer", count: 8, gap: 1, delay: 0 }, { enemy: "tank", count: 2, gap: 2.4, delay: 4 }],
+    [{ enemy: "runner", count: 10, gap: 0.6, delay: 0 }, { enemy: "tank", count: 3, gap: 2, delay: 5 }, { enemy: "runner", count: 8, gap: 0.5, delay: 11 }],
+    [{ enemy: "flyer", count: 10, gap: 0.6, delay: 0 }, { enemy: "flyer", count: 1, gap: 1, delay: 2.5, elite: true }, { enemy: "runner", count: 8, gap: 0.6, delay: 5 }],
+    [{ enemy: "tank", count: 6, gap: 1.5, delay: 0 }, { enemy: "runner", count: 12, gap: 0.5, delay: 5 }],
+    [{ enemy: "runner", count: 18, gap: 0.4, delay: 0 }, { enemy: "runner", count: 2, gap: 4, delay: 1.5, elite: true }, { enemy: "flyer", count: 8, gap: 0.7, delay: 6 }],
+    [{ enemy: "tank", count: 6, gap: 1.3, delay: 0 }, { enemy: "tank", count: 1, gap: 1, delay: 3, elite: true }, { enemy: "flyer", count: 12, gap: 0.6, delay: 4 }],
+    [{ enemy: "flyer", count: 12, gap: 0.5, delay: 0 }, { enemy: "tank", count: 7, gap: 1.2, delay: 3 }, { enemy: "runner", count: 20, gap: 0.4, delay: 8 }, { enemy: "runner", count: 1, gap: 1, delay: 9, elite: true }],
+    [{ enemy: "boss", count: 1, gap: 1, delay: 0 }, { enemy: "runner", count: 16, gap: 0.6, delay: 2 }, { enemy: "flyer", count: 10, gap: 0.8, delay: 8 }],
+  ],
   pads: [
     { x: 3.4, z: 0 },
     { x: -2.7, z: 0 },

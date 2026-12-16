@@ -11,9 +11,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { Bloom, EffectComposer, HueSaturation, N8AO, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { SKILLS, TOWERS, type TowerKind } from "@/lib/phao-dai/config";
+import { SKILLS, type TowerKind } from "@/lib/phao-dai/config";
 import { type MapDef } from "@/lib/phao-dai/map";
-import type { GameEvent } from "@/lib/phao-dai/sim";
+import { statsOf, type GameEvent } from "@/lib/phao-dai/sim";
 import { createRng } from "@/lib/world/rng";
 import type { Cine, Controller } from "./controller";
 import { Actors } from "./Actors";
@@ -45,6 +45,8 @@ export interface TowerView {
   pad: number;
   kind: TowerKind;
   level: number;
+  /** Cấp 4: hướng đã chọn (PLAN-gameplay mục 2); không có = chưa */
+  branch?: 0 | 1 | null;
 }
 
 export interface SceneProps {
@@ -738,10 +740,10 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 
 function RangeRing({ ctrl, towers, selectedPad }: { ctrl: Controller; towers: TowerView[]; selectedPad: number | null }) {
-  const t = selectedPad == null ? undefined : towers.find((x) => x.pad === selectedPad);
+  const t = selectedPad == null ? undefined : towers.find((x) => x.pad === selectedPad) && ctrl.game.towers.find((x) => x.pad === selectedPad);
   if (!t) return null;
   const pad = ctrl.game.map.pads[t.pad];
-  const r = TOWERS[t.kind].levels[t.level].range;
+  const r = statsOf(ctrl.game, t).range;
   return (
     <group position={[pad.x, 0.09, pad.z]} rotation={[-Math.PI / 2, 0, 0]}>
       <mesh>

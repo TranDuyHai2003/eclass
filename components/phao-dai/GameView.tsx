@@ -62,7 +62,7 @@ const GL = { antialias: true, alpha: false, powerPreference: "high-performance" 
 /** Một trận: cảnh 3D + giao diện. Engine nằm trong Controller (mutable), giao diện đọc ảnh chụp `Hud`. */
 export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; topics: Topic[]; onExit: () => void; onRestart: () => void }) {
   const [ctrl] = useState(() => {
-    const c = new Controller(setup.difficulty, setup.map);
+    const c = new Controller(setup.difficulty, setup.map, Math.floor(Math.random() * 1e9));
     c.cinematic = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     c.playCine("intro");
     return c;
@@ -97,7 +97,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const lastFrame = useRef(0);
   const topicNames = topics.filter((t) => setup.topics.includes(t.id)).map((t) => t.name);
 
-  const syncTowers = useCallback(() => setTowers(ctrl.game.towers.map((t) => ({ id: t.id, pad: t.pad, kind: t.kind, level: t.level }))), [ctrl]);
+  const syncTowers = useCallback(() => setTowers(ctrl.game.towers.map((t) => ({ id: t.id, pad: t.pad, kind: t.kind, level: t.level, branch: t.branch }))), [ctrl]);
   const say = useCallback((text: string) => setToast({ text, key: Date.now() }), []);
   const act = useCallback(
     (r: ActionResult, ok?: () => void) => {
