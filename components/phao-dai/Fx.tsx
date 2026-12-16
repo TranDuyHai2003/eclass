@@ -808,8 +808,9 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         ball.current.setMatrixAt(nb, _m);
         ballLine.current.setMatrixAt(nb++, _m);
       }
-      // quầng mờ thôi: dày quá thì nuốt mất tảng đá
-      sky.put(x, y, z, 3.2, COL.fire, 0.3, CELL.glow, 0, 0.6);
+      // quầng lửa lùi ra sau tảng đá, không phủ lên nó
+      const eye = camera.matrixWorld.elements;
+      sky.put(x - eye[8] * 4, y - eye[9] * 4, z - eye[10] * 4, 3.8, COL.fire, 0.85, CELL.glow, 0, 0.5);
       floor.put(x, 0.06, z, 1.5, BLACK, 0.45, CELL.glow);
       floor.put(h.tx, 0.24, h.tz, 3.4 - k, CAST.charge, 0.6 + 0.35 * Math.sin(now * 30), CELL.warn, now * 2, 0.2);
       if (!puffNow) continue;

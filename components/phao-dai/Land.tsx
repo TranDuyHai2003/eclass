@@ -25,7 +25,7 @@ const HORIZON_AT = 0.36;
 
 /** Lưới đất: dày ở gần, thưa dần ra xa. Đồi ghi riêng (aHill) vì chỉ dâng ở phía xa máy quay */
 function landGeometry(map: MapDef, coarse: boolean) {
-  const N = coarse ? 58 : 72;
+  const N = coarse ? 52 : 72;
   const g = new THREE.PlaneGeometry(2, 2, N, N).rotateX(-Math.PI / 2);
   const p = g.attributes.position;
   const hill = new Float32Array(p.count);

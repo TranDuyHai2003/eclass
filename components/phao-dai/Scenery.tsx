@@ -96,7 +96,14 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       const models = own[kind];
       const tree = leaf[kind];
       const s = solid[kind];
-      if (models) models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: 0.026 }));
+      if (models)
+        models.forEach((f, i) => {
+          const mine = at.filter((_, k) => k % models.length === i);
+          // máy yếu: vật nhỏ lấp bãi trống không cần viền
+          const inked = (p: Seen) => high || p.s >= 0.85;
+          items.push({ geo: prop(`canh/${f}`), at: mine.filter(inked), lo: "#e9e4ea", outline: 0.026 });
+          if (!high) items.push({ geo: prop(`canh/${f}`), at: mine.filter((p) => !inked(p)), lo: "#e9e4ea" });
+        });
       else if (tree) items.push({ geo: farTree(kind === "pine", ...tree, map.id, kind.length), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (kind === "bush") items.push({ geo: bushGeometry(), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (s) items.push({ geo: s[0], at, outline: s[1] });
@@ -119,7 +126,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       const at = marks.filter((m) => m.kind === kind);
       models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: high ? 0.02 : 0 }));
     }
-    const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 150, marks).filter((m) => !hide?.(m.x, m.z));
+    const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 110, marks).filter((m) => !hide?.(m.x, m.z));
     for (const kind of new Set(far.map((t) => t.kind))) {
       const [a, b] = FAR_LEAF[map.id]?.[kind] ?? ["#2f8a3c", "#a6dc55"];
       items.push({ geo: farTree(kind === "pine", a, b, map.id), at: far.filter((t) => t.kind === kind), lo: "#cfdccf" });
