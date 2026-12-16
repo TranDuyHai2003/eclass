@@ -233,7 +233,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         let t = tr.get(g.id);
         if (!t) tr.set(g.id, (t = { side: g.side, kind: g.kind, anim: newAnim("idle", (-g.id * 0.37) % 1), x: g.x, z: g.z, y: 0, yaw: g.yaw, ox: 0, oz: 0, struck: 0, seen: now, down: 0 }));
         set.advance(t.anim, dt);
-        set.put(t.anim, g.x, 0, g.z, g.yaw, TINT[g.side], 1, 0, EDGE[g.side]);
+        set.put(t.anim, g.x, 0, g.z, g.yaw, TINT[g.side], 1, 0, 0, 0, false, EDGE[g.side]);
         foot(g.x, g.z, g.side, LOOK[g.kind].shadow);
       }
 
@@ -284,7 +284,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
           // cận chiến chồm tới khi ra đòn
           if (t.anim.clip === "attack" && TROOPS[u.kind].range < 2) lunge = Math.sin(Math.min(1, t.anim.k * 1.6) * Math.PI) * 0.16;
           const squash = hurt >= 0 && hurt < 0.18 ? Math.sin((hurt / 0.18) * Math.PI) * 0.8 : 0;
-          set.put(t.anim, t.x + Math.sin(t.yaw) * lunge, t.y, t.z + Math.cos(t.yaw) * lunge, t.yaw, hurt >= 0 && hurt < 0.08 ? FLASH : frozen ? ICY : TINT[u.side], 1, squash, EDGE[u.side]);
+          set.put(t.anim, t.x + Math.sin(t.yaw) * lunge, t.y, t.z + Math.cos(t.yaw) * lunge, t.yaw, hurt >= 0 && hurt < 0.08 ? FLASH : frozen ? ICY : TINT[u.side], 1, squash, 0, 0, false, EDGE[u.side]);
         }
         const c = f.callers[u.side];
         foot(t.x, t.z, u.side, look.shadow, c.until > f.t ? c.kind : null);
@@ -312,7 +312,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         set.advance(t.anim, dt * Math.max(1, ctrl.speed * 0.7));
         const fall = Math.min(1, el / Math.max(0.01, sec * 0.6));
         const sink = Math.max(0, el - sec - CORPSE.hold) / CORPSE.sink;
-        set.put(t.anim, t.x, t.y * (1 - fall) - sink * LOOK[t.kind].height * 0.6, t.z, t.yaw, _c.copy(TINT[t.side]).multiplyScalar(0.95 - 0.4 * Math.min(1, el / (sec + 0.4))), 1, 0, DARK);
+        set.put(t.anim, t.x, t.y * (1 - fall) - sink * LOOK[t.kind].height * 0.6, t.z, t.yaw, _c.copy(TINT[t.side]).multiplyScalar(0.95 - 0.4 * Math.min(1, el / (sec + 0.4))), 1, 0, 0, 0, false, DARK);
       }
     }
 

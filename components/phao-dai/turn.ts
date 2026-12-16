@@ -63,7 +63,7 @@ export const CLOUD_GLSL = `uniform float uCloud;
 float cloudShade(vec2 p) {
   p += vec2(uCloud * 0.55, uCloud * 0.22);
   float c = sin(p.x * 0.19 + sin(p.y * 0.13) * 1.7) * sin(p.y * 0.23 + sin(p.x * 0.11 + 1.3) * 1.5) + 0.35 * sin(p.x * 0.47 + p.y * 0.39);
-  return 1.0 - 0.2 * smoothstep(0.1, 0.75, c);
+  return 1.05 - 0.31 * smoothstep(0.0, 0.8, c);
 }`;
 
 export const turnUniforms = () => ({ uTurn: TURN, uField: FIELD });

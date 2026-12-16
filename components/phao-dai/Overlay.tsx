@@ -1,13 +1,88 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
-import { isBoss } from "@/lib/phao-dai/config";
+import { bossSkill } from "@/lib/phao-dai/config";
 import type { MapTheme } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
 import type { Controller } from "./controller";
 
+type Ink = "soft" | "warm" | "hot" | "gold" | "red" | "steel" | "ice" | "cast-red" | "cast-green";
+/** Màu chữ [trên, dưới]: càng đau càng ngả cam đỏ */
+const INK: Record<Ink, [string, string]> = {
+  soft: ["#ffffff", "#e8ecff"],
+  warm: ["#fff3a6", "#ffc93c"],
+  hot: ["#ffd84a", "#ff5a1f"],
+  gold: ["#ffe88a", "#ffb627"],
+  red: ["#ff8a98", "#ff3d58"],
+  steel: ["#f2f7ff", "#a9bbdc"],
+  ice: ["#ffffff", "#63d4ff"],
+  "cast-red": ["#ffb39a", "#ff2f2f"],
+  "cast-green": ["#dcffd8", "#2fd877"],
+};
+const GLYPH = 48;
+interface Glyph {
+  c: HTMLCanvasElement;
+  w: number;
+}
+const glyphs = new Map<string, Glyph>();
+/** Một chữ cái vẽ sẵn (viền + màu chuyển): mỗi khung hình chỉ dán ảnh, không tô chữ lại */
+function glyph(ch: string, ink: Ink): Glyph {
+  const key = ink + ch;
+  let hit = glyphs.get(key);
+  if (hit) return hit;
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d")!;
+  const font = `900 ${GLYPH}px ui-sans-serif, system-ui, sans-serif`;
+  g.font = font;
+  const w = g.measureText(ch).width;
+  c.width = Math.ceil(w + 20);
+  c.height = GLYPH * 1.7;
+  g.font = font;
+  g.lineJoin = "round";
+  g.lineWidth = 11;
+  g.strokeStyle = "#1b1530";
+  g.strokeText(ch, 10, GLYPH * 1.2);
+  const grd = g.createLinearGradient(0, GLYPH * 0.45, 0, GLYPH * 1.2);
+  grd.addColorStop(0.1, INK[ink][0]);
+  grd.addColorStop(0.9, INK[ink][1]);
+  g.fillStyle = grd;
+  g.fillText(ch, 10, GLYPH * 1.2);
+  glyphs.set(key, (hit = { c, w }));
+  return hit;
+}
+/** Viết `text` cao `size` px, giữa tại (x, y) */
+function write(g: CanvasRenderingContext2D, text: string, ink: Ink, x: number, y: number, size: number) {
+  const k = size / GLYPH;
+  let w = 0;
+  for (const ch of text) w += glyph(ch, ink).w * k;
+  let at = x - w / 2;
+  for (const ch of text) {
+    const { c, w: cw } = glyph(ch, ink);
+    g.drawImage(c, at - 10 * k, y - GLYPH * 0.85 * k, c.width * k, c.height * k);
+    at += cw * k;
+  }
+}
+
+/** Một con số đang bay. Các đòn dồn dập gần nhau cộng vào cùng một số cho khỏi rối */
+interface Num {
+  kind: "dmg" | "gold" | "leak" | "block" | "break";
+  x: number;
+  z: number;
+  y: number;
+  v: number;
+  born: number;
+  /** Lần cộng thêm gần nhất (số nảy lên) */
+  at: number;
+  drift: number;
+}
+const MAX_NUMS = 40;
+/** Cộng dồn: gần hơn bấy nhiêu ô, và số cũ chưa quá bấy nhiêu giây */
+const MERGE: Record<Num["kind"], [number, number]> = { dmg: [0.75, 0.5], gold: [1.1, 0.35], leak: [9, 0.4], block: [0.8, 0.9], break: [0, 0] };
+const LIFE: Record<Num["kind"], number> = { dmg: 0.7, gold: 0.95, leak: 1.1, block: 0.6, break: 1.5 };
+const CAST_INK = { charge: "cast-red", heal: "cast-green", hurl: "hot" } as const;
+
 /**
- * Chữ bay (sát thương trắng, vàng nhận được) vẽ trên một canvas 2D phủ lên cảnh 3D: rẻ hơn nhiều so với chữ 3D,
- * vị trí lấy từ hàm chiếu của camera (Controller.project). Đồ hoạ thấp: chỉ hiện vàng.
+ * Chữ bay (sát thương, vàng nhận được, tên chiêu của trùm) vẽ trên một canvas 2D phủ lên cảnh 3D: rẻ hơn nhiều so với chữ 3D,
+ * vị trí lấy từ hàm chiếu của camera (Controller.project). Đồ hoạ thấp: bỏ bớt các số nhỏ.
  */
 export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -28,58 +103,72 @@ export function FloatText({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     watch.observe(cv);
     /** Khung trước có chữ: mới cần xoá */
     let dirty = false;
+    let seen = ctrl.fxSeq;
+    const nums: Num[] = [];
+    const add = (kind: Num["kind"], x: number, z: number, y: number, v: number) => {
+      const now = ctrl.clock;
+      const [near, soon] = MERGE[kind];
+      for (const n of nums) {
+        if (n.kind !== kind || now - n.born > soon || Math.hypot(n.x - x, n.z - z) > near) continue;
+        n.v += v;
+        n.at = now;
+        return;
+      }
+      if (nums.length >= MAX_NUMS) nums.shift();
+      nums.push({ kind, x, z, y, v, born: now, at: now, drift: ((nums.length * 37) % 11) - 5 });
+    };
     const draw = () => {
       raf = requestAnimationFrame(draw);
+      const now = ctrl.clock;
+      for (const f of ctrl.fx) {
+        if (f.seq <= seen) continue;
+        const e = f.ev;
+        if (e.type === "hit" && !e.poison) add("dmg", e.x, e.z, 1.25, e.dmg);
+        else if (e.type === "kill") add("gold", e.x, e.z, 1.7, e.gold);
+        else if (e.type === "leak") add("leak", ctrl.game.map.core.x, ctrl.game.map.core.z, 3.4, e.lives);
+        else if (e.type === "block") add("block", e.x, e.z, 1.9, 1);
+        else if (e.type === "bossBreak") add("break", e.x, e.z, 3.4, 0);
+      }
+      seen = ctrl.fxSeq;
       if (dirty) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
         g.clearRect(0, 0, r.width, r.height);
         dirty = false;
       }
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.textAlign = "center";
-      g.lineJoin = "round";
-      let drawn = 0;
-      for (let i = ctrl.fx.length - 1; i >= 0 && drawn < 60; i--) {
-        const f = ctrl.fx[i];
-        const age = ctrl.clock - f.at;
-        const e = f.ev;
-        let text = "";
-        let color = "#ffffff";
-        let size = 13;
-        let y0 = 1.1;
-        let life = 0.7;
-        if (e.type === "hit" && high && !e.poison) {
-          text = String(e.dmg);
-          size = e.dmg >= 60 ? 17 : 13;
-        } else if (e.type === "kill") {
-          text = `+${e.gold}`;
-          color = "#ffd65a";
-          size = isBoss(e.kind) ? 22 : 15;
-          y0 = 1.5;
-          life = 0.9;
-        } else if (e.type === "leak") {
-          text = `-${e.lives}`;
-          color = "#ff5d73";
-          size = 22;
-          y0 = 3.4;
-          life = 1;
-        } else continue;
-        if (age > life) continue;
-        const x = e.type === "leak" ? ctrl.game.map.core.x : e.x;
-        const z = e.type === "leak" ? ctrl.game.map.core.z : e.z;
-        const p = ctrl.project(x, y0, z);
+      // máy ngang thấp: chữ nhỏ lại một chút cho khỏi che trận
+      const fitted = Math.min(1.1, Math.max(0.8, r.height / 720));
+      let keep = 0;
+      for (const n of nums) {
+        const k = (now - n.at) / LIFE[n.kind];
+        if (k >= 1) continue;
+        nums[keep++] = n;
+        if (n.kind === "dmg" && !high && n.v < 12) continue;
+        const p = ctrl.project(n.x, n.y, n.z);
         if (!p) continue;
-        const k = age / life;
-        const px = p.x - r.left;
-        const py = p.y - r.top - k * 34;
-        g.globalAlpha = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-        g.font = `900 ${size * (k < 0.15 ? 0.8 + k * 1.4 : 1)}px ui-sans-serif, system-ui, sans-serif`;
-        g.lineWidth = 3.5;
-        g.strokeStyle = "#1b1f2e";
-        g.strokeText(text, px, py);
-        g.fillStyle = color;
-        g.fillText(text, px, py);
-        drawn++;
+        const hot = n.v >= 55;
+        const [text, ink, size]: [string, Ink, number] =
+          n.kind === "dmg" ? [String(n.v), hot ? "hot" : n.v >= 22 ? "warm" : "soft", (13 + Math.min(19, 5.4 * Math.log(1 + n.v / 11))) * (hot ? 1.12 : 1)]
+          : n.kind === "gold" ? [`+${n.v}`, "gold", n.v >= 100 ? 34 : n.v >= 25 ? 26 : 18]
+          : n.kind === "leak" ? [`-${n.v}`, "red", 34]
+          : n.kind === "block" ? ["CHẶN", "steel", 17]
+          : ["HỎNG CHIÊU!", "ice", 36];
+        // nảy: vừa hiện / vừa cộng thêm thì phồng to rồi co về
+        const pop = Math.max(0, 1 - (now - n.at) / 0.14);
+        const rise = Math.min(1, (now - n.born) / 0.9);
+        g.globalAlpha = k < 0.65 ? 1 : 1 - (k - 0.65) / 0.35;
+        write(g, text, ink, p.x - r.left + n.drift * 1.6 * rise, p.y - r.top - (1 - (1 - rise) ** 2) * 38, size * fitted * (1 + pop * (hot || n.kind === "break" ? 0.75 : 0.35)));
+        dirty = true;
+      }
+      nums.length = keep;
+      // tên chiêu trùm đang gồng: treo trên đầu tới lúc ra chiêu
+      for (const e of ctrl.game.enemies) {
+        if (e.castUntil <= ctrl.game.t) continue;
+        const skill = bossSkill(e.kind);
+        const p = skill && ctrl.project(e.x, 4, e.z);
+        if (!skill || !p) continue;
+        g.globalAlpha = 1;
+        write(g, `${skill.name.toUpperCase()}!`, CAST_INK[skill.cast], p.x - r.left, p.y - r.top, (27 + 3 * Math.sin(now * 18)) * fitted);
         dirty = true;
       }
       g.globalAlpha = 1;

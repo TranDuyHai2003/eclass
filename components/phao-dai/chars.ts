@@ -14,7 +14,7 @@ export interface EnemyLook {
   height: number;
   /** Chỗ cao nhất kể cả sừng, ngọn lửa trên đầu (để đặt thanh máu); bỏ trống = height */
   top?: number;
-  /** Nhịp động tác đi so với tốc độ gốc trong file */
+  /** Nhịp động tác đi so với tốc độ gốc trong file: đặt sao cho bàn chân chạm đất lùi đúng bằng tốc độ đi (không trượt) */
   rate: number;
   /** Độ lệch khi đi so le hai hàng (chỉ phần vẽ) */
   lane: number;
@@ -23,20 +23,22 @@ export interface EnemyLook {
 }
 
 export const ENEMY_LOOK: Record<EnemyKind, EnemyLook> = {
-  wolf: { file: "wolf", height: 1.3, rate: 1.1, lane: 0.4, shadow: 1.25 },
-  golem: { file: "golem-da", height: 1.65, rate: 0.95, lane: 0.3, shadow: 1.55 },
+  wolf: { file: "wolf", height: 1.3, rate: 0.74, lane: 0.4, shadow: 1.25 },
+  golem: { file: "golem-da", height: 1.65, rate: 0.72, lane: 0.3, shadow: 1.55 },
   bat: { file: "bat", height: 1, rate: 1.1, lane: 0.5, shadow: 0.9 },
-  boar: { file: "heo-chua", height: 2.5, rate: 0.7, lane: 0, shadow: 3 },
-  shroom: { file: "nam-doc", height: 1.2, rate: 1.1, lane: 0.4, shadow: 1.1 },
-  treant: { file: "cay-ma", height: 1.95, rate: 0.9, lane: 0.28, shadow: 1.5 },
+  boar: { file: "heo-chua", height: 2.5, rate: 0.33, lane: 0, shadow: 3 },
+  shroom: { file: "nam-doc", height: 1.2, rate: 0.8, lane: 0.4, shadow: 1.1 },
+  treant: { file: "cay-ma", height: 1.95, rate: 0.73, lane: 0.28, shadow: 1.5 },
   wisp: { file: "ma-troi", height: 1.15, rate: 1, lane: 0.5, shadow: 0.8 },
-  stag: { file: "huou-suong", height: 2.9, rate: 0.7, lane: 0, shadow: 2.7 },
-  imp: { file: "quy-lua", height: 1.2, top: 1.7, rate: 1.2, lane: 0.42, shadow: 1 },
-  beetle: { file: "bo-giap", height: 0.92, rate: 1, lane: 0.28, shadow: 1.7 },
+  stag: { file: "huou-suong", height: 2.9, rate: 0.47, lane: 0, shadow: 2.7 },
+  imp: { file: "quy-lua", height: 1.2, top: 1.7, rate: 1, lane: 0.42, shadow: 1 },
+  beetle: { file: "bo-giap", height: 0.92, rate: 1.4, lane: 0.28, shadow: 1.7 },
   crow: { file: "qua-lua", height: 0.95, rate: 1.15, lane: 0.5, shadow: 0.9 },
-  lavaGolem: { file: "golem-v2", height: 3.1, rate: 0.6, lane: 0, shadow: 2.6 },
+  lavaGolem: { file: "golem-v2", height: 3.1, rate: 0.49, lane: 0, shadow: 2.6 },
 };
 
+/** Tinh Anh to hơn con thường bấy nhiêu lần */
+export const ELITE_SIZE = 1.35;
 /** Độ cao bay của quái bay */
 export const FLY_Y = 1.3;
 export const hpBarY = (k: EnemyKind) => (ENEMY_LOOK[k].top ?? ENEMY_LOOK[k].height) + (ENEMIES[k].flying ? FLY_Y + 0.35 : 0.35);

@@ -203,7 +203,7 @@ def wolf():
         a = t * TAU
         q = {"root": (0.07 * math.sin(a + 0.6), 0, 0, 0, 0.075 * math.sin(a - 0.7) + 0.03, 0), "hips": (-0.20 * math.sin(a + 2.6), 0, 0), "chest": (0.10 * math.sin(a + 2.6), 0, 0),
              "head": (-0.20 - 0.10 * math.sin(a + 2.2), 0, 0.03 * math.sin(a)), "jaw": (0.22 + 0.10 * math.sin(a), 0, 0), "tail": (0.12 + 0.22 * math.sin(a + 1.2), 0.14 * math.sin(a), 0), "tail2": (0.1 + 0.26 * math.sin(a + 0.3), 0.16 * math.sin(a - 0.6), 0)}
-        for u, l, ph, amp in (("fu.l", "fl.l", 0.0, 0.85), ("fu.r", "fl.r", 0.85, 0.85), ("bu.l", "bl.l", 3.0, 0.8), ("bu.r", "bl.r", 3.7, 0.8)):
+        for u, l, ph, amp in (("fu.l", "fl.l", 0.0, 0.74), ("fu.r", "fl.r", 0.85, 0.74), ("bu.l", "bl.l", 3.0, 0.70), ("bu.r", "bl.r", 3.7, 0.70)):
             p = a + ph
             q[u] = (-amp * math.sin(p) - 0.05, 0, 0)
             q[l] = (0.1 + 1.15 * max(0, math.cos(p)), 0, 0)
@@ -331,7 +331,7 @@ def stone_golem():
         a = t * TAU
         sn = math.sin(a)
         return {"root": (0.03, 0.10 * sn, -0.09 * math.cos(a), 0.05 * math.cos(a), 0.045 * abs(sn) - 0.02, 0), "chest": (0.10 + 0.04 * math.cos(2 * a), -0.22 * sn, 0.05 * math.cos(a)), "head": (-0.62, 0.12 * sn, 0.04 * math.cos(a)),
-                "leg.l": (-0.55 * sn, 0, 0, 0, 0.10 * max(0, math.cos(a)), 0), "leg.r": (0.55 * sn, 0, 0, 0, 0.10 * max(0, -math.cos(a)), 0),
+                "leg.l": (-0.42 * sn, 0, 0, 0, 0.13 * max(0, math.cos(a)), 0), "leg.r": (0.42 * sn, 0, 0, 0, 0.13 * max(0, -math.cos(a)), 0),
                 "arm.l": (0.50 * sn - 0.1, 0, 0.10), "arm.r": (-0.50 * sn - 0.1, 0, -0.10), "fist.l": (-0.30 - 0.15 * sn, 0, 0), "fist.r": (-0.30 + 0.15 * sn, 0, 0)}
 
     def die(t):

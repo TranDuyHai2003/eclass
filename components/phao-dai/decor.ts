@@ -34,6 +34,8 @@ interface Rule {
   clump?: boolean;
   /** Chỉ đặt nửa xa camera (vật cao không che đường) */
   back?: boolean;
+  /** Lấp bãi trống phía trước đường: vật thấp, nửa gần camera */
+  front?: boolean;
 }
 
 const RULES: Record<string, Rule[]> = {
@@ -53,6 +55,8 @@ const RULES: Record<string, Rule[]> = {
     { kind: "shard", s: [0.8, 1.2], r: 0.4, count: 6 },
     { kind: "barrel", s: [0.95, 1.1], r: 0.2, count: 3 },
     { kind: "crate", s: [0.95, 1.1], r: 0.2, count: 3 },
+    { kind: "bush", s: [0.5, 0.8], r: 0.36, count: 7, front: true },
+    { kind: "boulder", s: [0.3, 0.5], r: 0.55, count: 5, front: true },
   ],
   mist: [
     { kind: "statue", s: [1.15, 1.15], r: 1.0, count: 1, back: true },
@@ -66,6 +70,10 @@ const RULES: Record<string, Rule[]> = {
     { kind: "bush", s: [0.8, 1.2], r: 0.36, count: 16 },
     { kind: "boulder", s: [0.6, 1.1], r: 0.55, count: 9 },
     { kind: "shard", s: [0.9, 1.4], r: 0.4, count: 8 },
+    { kind: "shroom", s: [0.38, 0.62], r: 0.85, count: 5, clump: true, front: true },
+    { kind: "bush", s: [0.6, 1], r: 0.36, count: 9, front: true },
+    { kind: "boulder", s: [0.35, 0.6], r: 0.55, count: 5, front: true },
+    { kind: "shard", s: [0.5, 0.75], r: 0.4, count: 4, front: true },
   ],
   duel: [
     { kind: "mill", s: [1.1, 1.1], r: 1.25, count: 1, back: true },
@@ -92,6 +100,10 @@ const RULES: Record<string, Rule[]> = {
     { kind: "bones", s: [0.6, 0.6], r: 1.15, count: 1 },
     { kind: "boulder", s: [0.7, 1.3], r: 0.55, count: 13 },
     { kind: "shard", s: [0.9, 1.4], r: 0.4, count: 11 },
+    { kind: "vent", s: [0.6, 0.8], r: 0.6, count: 4, front: true },
+    { kind: "basalt", s: [0.5, 0.75], r: 0.6, count: 7, clump: true, front: true },
+    { kind: "shard", s: [0.45, 0.75], r: 0.4, count: 7, front: true },
+    { kind: "boulder", s: [0.35, 0.6], r: 0.55, count: 6, front: true },
   ],
 };
 
@@ -216,6 +228,7 @@ export function decorPlacements(map: MapDef): Map<DecorKind, Placed[]> {
       const x = near ? near.x + Math.cos(a) * rad * 1.9 : (r.next() - 0.5) * W;
       const z = near ? near.z + Math.sin(a) * rad * 1.9 : (r.next() - 0.5) * D;
       if (rule.back && z > -2) continue;
+      if (rule.front && z < 2.5) continue;
       if (!free(x, z, rad)) continue;
       taken.push({ x, z, r: rad });
       list.push({ x, z, s, rot: FACING.has(rule.kind) ? 0.35 + (r.next() - 0.5) * 0.9 : r.next() * Math.PI * 2, tone: r.next() });

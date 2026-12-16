@@ -118,16 +118,16 @@ interface Sprout {
 }
 
 /** Chỗ trống để mọc cỏ: trong đảo, tránh đường, bệ, lâu đài, cổng quái, sông */
-function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: number }) {
+export function grassFree(map: MapDef, x: number, z: number, castle: { x: number; z: number }, gap = 0) {
   if (!insideIsland(map, x, z, 0.25)) return false;
-  if (distanceToRoad(map, { x, z }) < 1.08) return false;
-  if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.22)) return false;
+  if (distanceToRoad(map, { x, z }) < 1.08 + gap) return false;
+  if (map.pads.some((p) => Math.hypot(p.x - x, p.z - z) < 1.22 + gap)) return false;
   if ([map.core, map.core2].some((c) => c && Math.hypot(c.x - x, c.z - z) < 1.45)) return false;
   if (map.paths.some(([a]) => Math.hypot(a.x - x, a.z - z) < 1.6)) return false;
   if (Math.hypot(castle.x - x, castle.z - z) < 1.9) return false;
   const rv = map.theme.river;
   if (rv && Math.abs(x - rv.x) < rv.width / 2 + 0.55) return false;
-  return pondDistance(map, x, z) > 0.12;
+  return pondDistance(map, x, z) > 0.12 + gap;
 }
 
 /** Màu của ảnh mặt đất vẽ tay tại một điểm (thu nhỏ trước nên đã là màu trung bình quanh đó) */
@@ -309,12 +309,20 @@ export function Motes({ map, high }: { map: MapDef; high: boolean }) {
   );
 }
 
-/** Đàn chim nhỏ lượn vòng trên cao (bản đồ dung nham thì là quạ đen) */
-export function Birds({ map }: { map: MapDef }) {
+/** Màu cánh bướm; dung nham không có bướm */
+const BUTTERFLY: Record<string, string[]> = { valley: ["#ff9a3c", "#ffe14a", "#7ab8ff", "#ff8fc0"], duel: ["#ffb03c", "#fff0a0", "#ff9a7a"], mist: ["#9ff6ff", "#d0b4ff"] };
+const BIRDS = 7;
+/** Cá nhảy dưới ao mỗi bấy nhiêu giây (Fx vẽ cá, Scenery vẽ gợn nước, cùng nhịp), bay trên mặt nước bấy lâu */
+export const FISH = { every: 6.5, air: 0.9 };
+/** Lần nhảy thứ `n` ở chỗ nào trong ao, so với tâm (theo phần bán kính) */
+export const fishSpot = (n: number) => ({ x: 0.5 * Math.sin(n * 2.4), z: 0.34 * Math.cos(n * 1.7) });
+
+/** Đàn chim nhỏ lượn trên cao (dung nham: quạ đen), bướm chập chờn quanh hoa: chung một lệnh vẽ, mỗi con hai tấm cánh */
+export function Birds({ map, high }: { map: MapDef; high: boolean }) {
   const lava = !!map.theme.river;
   const birds = useMemo(
     () =>
-      Array.from({ length: 7 }, (_, i) => {
+      Array.from({ length: BIRDS }, (_, i) => {
         const flock = i < 4 ? 0 : 1;
         return { flock, off: (i % 4) * 0.55, side: (i % 2 ? 1 : -1) * (0.4 + (i % 3) * 0.3), ph: i * 1.3 };
       }),
@@ -322,12 +330,40 @@ export function Birds({ map }: { map: MapDef }) {
   );
   const wing = useMemo(() => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, -0.09, 0, 0, 0.09, 0.42, 0, 0.02], 3));
+    // cánh trước và cánh sau, mỗi cánh xoè từ một điểm giữa sáng ra mép sẫm: [x, z, độ sáng]
+    const fans = [
+      [[0.2, 0.06, 1.15], [0, 0.03, 0.3], [0.17, 0.16, 0.75], [0.38, 0.16, 0.3], [0.42, 0.05, 0.3], [0.3, -0.02, 0.7], [0, -0.01, 0.3]],
+      [[0.14, -0.08, 1.1], [0, -0.01, 0.3], [0.26, -0.03, 0.75], [0.29, -0.12, 0.35], [0.17, -0.2, 0.3], [0, -0.06, 0.3]],
+    ];
+    const tri = fans.flatMap(([mid, ...rim]) => rim.flatMap((p, i) => [mid, p, rim[(i + 1) % rim.length]]));
+    g.setAttribute("position", new THREE.Float32BufferAttribute(tri.flatMap(([x, z]) => [x, 0, z]), 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(tri.flatMap(([, , v]) => [v, v, v]), 3));
     g.computeVertexNormals();
     return g;
   }, []);
   const ref = useRef<THREE.InstancedMesh>(null);
   const body = useMemo(() => new THREE.Matrix4(), []);
+  const flies = useMemo(() => {
+    const r = createRng(5150 + map.id.length);
+    const inks = BUTTERFLY[map.id];
+    const castle = castleSpot(map);
+    const s = islandShape(map);
+    const out: { x: number; z: number; ph: number; ink: THREE.Color }[] = [];
+    for (let guard = 0; inks && out.length < (high ? 9 : 5) && guard < 900; guard++) {
+      const x = (r.next() * 2 - 1) * s.hw;
+      const z = (r.next() * 1.6 - 0.6) * s.hd;
+      if (grassFree(map, x, z, castle, 0.6)) out.push({ x, z, ph: r.next() * 40, ink: new THREE.Color(r.pick(inks)) });
+    }
+    return out;
+  }, [map, high]);
+  const total = (birds.length + flies.length) * 2;
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    const ink = new THREE.Color(lava ? "#5a3a44" : "#f4f7ff");
+    for (let i = 0; i < total; i++) m.setColorAt(i, i < birds.length * 2 ? ink : flies[(i >> 1) - birds.length].ink);
+    m.instanceColor!.needsUpdate = true;
+  }, [total, lava, birds, flies]);
   useFrame((st) => {
     const m = ref.current;
     if (!m) return;
@@ -340,16 +376,31 @@ export function Birds({ map }: { map: MapDef }) {
       // bay vòng ra phía máy quay thì nhỏ dần rồi ẩn: không thành mảng trắng to lướt qua mặt
       const far = -(_p.x * TURN.value.x + _p.z * TURN.value.y);
       const size = Math.min(1, Math.max(0, (far - 1) / 4));
-      body.compose(_p, _q.setFromAxisAngle(_y, -a + (b.flock ? 0 : Math.PI)), _s.setScalar(size));
+      body.compose(_p, _q.setFromAxisAngle(_y, -a + (b.flock ? 0 : Math.PI)), _s.set(size, size, size * 0.75));
       const flap = Math.sin(t * 9 + b.ph) * 0.55;
       m.setMatrixAt(i * 2, _m.makeRotationZ(flap).premultiply(body));
       m.setMatrixAt(i * 2 + 1, _m.makeRotationZ(Math.PI - flap).premultiply(body));
     });
+    let n = birds.length * 2;
+    for (const f of flies) {
+      // bay chập chờn: hai vòng lượn lệch nhịp, thỉnh thoảng hạ xuống đậu
+      const u = t * 0.42 + f.ph;
+      const x = f.x + Math.sin(u) * 0.9 + Math.sin(u * 2.7) * 0.3;
+      const z = f.z + Math.cos(u * 0.8) * 0.9 + Math.sin(u * 2.2) * 0.25;
+      const dx = Math.cos(u) * 0.9 + Math.cos(u * 2.7) * 0.81;
+      const dz = -Math.sin(u * 0.8) * 0.72 + Math.cos(u * 2.2) * 0.55;
+      const rest = Math.max(0, Math.sin(u * 0.55)) ** 4;
+      _p.set(x, 0.34 + (1 - rest) * (0.35 + 0.3 * Math.sin(u * 5.1)), z);
+      body.compose(_p, _q.setFromAxisAngle(_y, Math.atan2(dx, dz)), _s.set(0.42, 0.42, 0.5));
+      const flap = 0.35 + Math.sin(t * (rest > 0.5 ? 3 : 17) + f.ph) * 0.75;
+      m.setMatrixAt(n++, _m.makeRotationZ(flap).premultiply(body));
+      m.setMatrixAt(n++, _m.makeRotationZ(Math.PI - flap).premultiply(body));
+    }
     m.instanceMatrix.needsUpdate = true;
   });
   return (
-    <instancedMesh ref={ref} args={[wing, undefined, birds.length * 2]} frustumCulled={false}>
-      <meshBasicMaterial color={lava ? "#5a3a44" : "#f4f7ff"} side={THREE.DoubleSide} />
+    <instancedMesh key={total} ref={ref} args={[wing, undefined, total]} frustumCulled={false} raycast={() => null}>
+      <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
     </instancedMesh>
   );
 }
