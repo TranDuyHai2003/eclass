@@ -29,7 +29,7 @@ const _y = new THREE.Vector3(0, 1, 0);
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const NORMAL = new THREE.Color(1.18, 1.18, 1.18);
 /** Sắc riêng từng con: đứng sát nhau vẫn tách được từng con */
-const HERD = [NORMAL, new THREE.Color(1.42, 1.34, 1.26), new THREE.Color(0.98, 1.02, 1.14), new THREE.Color(1.3, 1.16, 1.34)];
+const HERD = [NORMAL, new THREE.Color(1.42, 1.34, 1.26), new THREE.Color(0.98, 1.02, 1.14), new THREE.Color(1.3, 1.16, 1.34), new THREE.Color(1.36, 1.24, 1.02), new THREE.Color(1.04, 1.2, 1.2)];
 const ICY = new THREE.Color("#8fd4ff");
 const FROZEN = new THREE.Color("#d8f6ff");
 const TOXIC = new THREE.Color("#b6ff6a");
@@ -44,7 +44,7 @@ const MAX_PLATES = 60;
 /** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
 const FLASH = new THREE.Color(2.4, 2.4, 2.4);
 const FLASH_SEC = 0.09;
-const HIT_SEC = 0.2;
+const HIT_SEC = 0.26;
 /** Xác ngã: động tác ngã rồi nằm, sau đó lún xuống đất */
 const CORPSE_HOLD = 0.7;
 const CORPSE_SINK = 0.6;
@@ -66,11 +66,17 @@ interface Track {
   seen: number;
   ox: number;
   oz: number;
+  /** Độ mạnh của cú giật đang diễn (0–1), theo phần máu vừa mất */
+  kick: number;
+  /** Nhịp chân theo tốc độ đi thật (1 = tốc độ gốc của loài): chậm, hăng, húc đều khớp bước chân */
+  pace: number;
+  dist: number;
   /** Con vừa tách ra từ Tinh Anh bay: nở dần từ lúc này */
   born: number;
   ward: number;
   /** Choáng (Thiên Lôi) tới thời điểm này của trận: khác đóng băng, không có khối băng */
   shock: number;
+  size: number;
   /** Trùm vừa ném đá: để động tác ném chạy hết */
   lob: boolean;
 }
@@ -85,6 +91,9 @@ interface Corpse {
   at: number;
   size: number;
   tri: boolean;
+  /** Cú đánh cuối hất xác văng ra sau và lệch sang bên bấy nhiêu ô */
+  fling: number;
+  side: number;
 }
 /** Lính, người canh: động tác + hướng đang quay */
 interface Person {
@@ -223,12 +232,14 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       const def = ENEMIES[e.kind];
       const boss = def.role === "boss";
       const still = e.frozenUntil > g.t;
-      const size = e.elite ? ELITE_SIZE : 1;
+      // mỗi con một vóc, một lối đi riêng (cố định theo số hiệu) cho bầy đỡ đều tăm tắp
+      const odd = (e.id * 0.7548777) % 1;
+      const size = e.elite ? ELITE_SIZE : boss ? 1 : 0.92 + odd * 0.17;
       // đi so le hai hàng cho khỏi dính vào nhau; qua khúc cua thì trượt dần sang, không nhảy
-      const lane = look.lane * (e.id % 2 ? 1 : -1);
+      const lane = look.lane * (e.id % 2 ? 1 : -1) * (0.7 + ((odd * 7) % 1) * 0.55);
       let t = tr.get(e.id);
       if (!t) {
-        t = { kind: e.kind, anim: newAnim("walk", (e.id * 0.618) % 1), hp: e.hp, flash: 0, hitAt: -9, struck: e.hitAt, x: e.x, z: e.z, y: 0, angle: e.angle, seen: now, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane, born: e.dist > 0.5 && !e.elite ? now : -9, ward: e.ward, shock: 0, lob: false };
+        t = { kind: e.kind, anim: newAnim("walk", (e.id * 0.618) % 1), hp: e.hp, flash: 0, hitAt: -9, struck: e.hitAt, x: e.x, z: e.z, y: 0, angle: e.angle, seen: now, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane, born: e.dist > 0.5 && !e.elite ? now : -9, ward: e.ward, size, shock: 0, lob: false, kick: 0, pace: 1, dist: e.dist };
         tr.set(e.id, t);
       }
       const turn = Math.min(1, Math.max(0, now - t.seen) * 5);
@@ -242,10 +253,17 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       const y = def.flying ? FLY_Y + (still ? 0 : Math.sin(now * 4 + e.id) * 0.12) + (grown < 1 ? Math.sin(grown * Math.PI) * 0.7 : 0) : 0;
       if (e.hp < t.hp - 0.5 || e.ward < t.ward) {
         t.flash = now + FLASH_SEC;
-        if (now - t.hitAt > HIT_SEC) t.hitAt = now;
+        // cháy, độc rút máu từng chút thì chỉ loé; đòn thật mới giật người
+        const kick = e.ward < t.ward ? 0.5 : Math.min(1, ((t.hp - e.hp) / e.maxHp) * 4);
+        if (kick > 0.04 && now - t.hitAt > HIT_SEC) {
+          t.hitAt = now;
+          t.kick = Math.max(0.3, kick);
+        }
       }
       const hk = (now - t.hitAt) / HIT_SEC;
-      const jolt = hk < 1 ? Math.sin(hk * Math.PI) * (boss ? 0.25 : 1) : 0;
+      // giật mạnh ngay lúc trúng rồi hồi dần
+      const jolt = hk < 1 ? Math.sin(Math.sqrt(hk) * Math.PI) * t.kick * (boss ? 0.3 : def.role === "tank" ? 0.7 : 1) : 0;
+      if (gdt > 0) t.pace += ((e.dist - t.dist) / gdt / def.speed - t.pace) * Math.min(1, gdt * 8);
       const roar = boss && ctrl.cine?.kind === "boss";
       // trùm gồng chiêu: phồng người, rung, loé màu của chiêu; đang húc thì chúi đầu lao tới
       const skill = e.castUntil > g.t ? bossSkill(e.kind) : undefined;
@@ -266,21 +284,26 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
         }
         if (roar) set.advance(t.anim, dt);
         else if (!still) {
-          const rate = skill ? set.sec("roar") / skill.windup : t.anim.clip === "attack" ? Math.max(1, set.sec("attack") * def.hitRate) : look.rate * (charging ? 3 : e.held ? 0.35 : 1 - slow);
+          const rate = skill ? set.sec("roar") / skill.windup : t.anim.clip === "attack" ? Math.max(1, set.sec("attack") * def.hitRate) : look.rate * (e.held ? 0.35 : Math.min(3.2, Math.max(0.15, t.pace))) / size;
           set.advance(t.anim, gdt, rate);
         }
         let pool: (typeof g.puddles)[number] | undefined;
         if (!def.flying) for (const p of g.puddles) if (Math.hypot(p.x - e.x, p.z - e.z) <= p.r) pool = p;
         const pulse = skill && Math.sin(now * 26) > 0.1 - wind;
         const col = now < t.flash ? FLASH : frozen ? FROZEN : shocked ? (Math.sin(now * 40 + e.id) > 0 ? STUNNED : NORMAL) : pulse ? CASTING[skill.cast] : e.weakUntil > g.t ? MELTED : pool ? (pool.fire ? BURNT : pool.loot ? GILDED : TOXIC) : slow > 0 ? ICY : HERD[boss || e.elite ? 0 : e.id % HERD.length];
-        const back = jolt * 0.16;
+        // ra đòn: rướn người vào mục tiêu đúng nhịp đánh rồi lùi về
+        const a = t.anim.clip === "attack" ? Math.min(1, t.anim.k) : 0;
+        const lunge = a ? (a < 0.35 ? -0.4 * Math.sin((a / 0.35) * Math.PI) : Math.sin(((a - 0.35) / 0.65) ** 0.6 * Math.PI)) : 0;
+        const back = jolt * 0.34 - lunge * (boss ? 0.2 : 0.26) * size;
+        // quái bay và quái chạy nghiêng mình khi ôm cua
+        const lean = boss ? 0 : Math.max(-0.4, Math.min(0.4, Math.atan2(Math.sin(e.angle - angle), Math.cos(e.angle - angle)) * (def.flying ? 0.9 : 0.35)));
         const shake = wind * Math.sin(now * 61) * 0.06 + (shocked ? Math.sin(now * 70 + e.id) * 0.035 : 0);
         const px = x - Math.sin(angle) * back + Math.cos(angle) * shake;
         const pz = z - Math.cos(angle) * back - Math.sin(angle) * shake;
         const big = size * (1 + wind * 0.16) * (grown < 1 ? 0.35 + 0.65 * grown : 1);
         const tri = e.elite && def.flying;
-        const pitch = charging ? 0.2 : skill ? -0.16 * wind : 0;
-        set.put(t.anim, px, y, pz, angle, col, big, jolt, pitch, 0, tri);
+        const pitch = (charging ? 0.2 : skill ? -0.16 * wind : 0) - jolt * 0.42 + lunge * 0.12;
+        set.put(t.anim, px, y, pz, angle, col, big, jolt, pitch, -lean, tri);
         if (e.elite && crowns.current && crownLines.current && nc < 16) {
           set.crown(t.anim, px, y, pz, angle, big, _v);
           _m.compose(_p.set(_v.x, _v.y + 0.06 + Math.abs(Math.sin(now * 3 + e.id)) * 0.05, _v.z), _q.setFromAxisAngle(_y, angle), _s.setScalar(1.25 + look.height * 0.2));
@@ -296,7 +319,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
           plateLines.current.setMatrixAt(np++, _m);
         }
       }
-      Object.assign(t, { hp: e.hp, x, z, y, angle, seen: now, ward: e.ward });
+      Object.assign(t, { hp: e.hp, x, z, y, angle, seen: now, ward: e.ward, dist: e.dist, size });
       blob(x, z, look.shadow * size);
       // khối băng bao quanh khi bị Đóng Băng
       if (frozen && ice.current && ni < 100) {
@@ -334,13 +357,13 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
         const look = ENEMY_LOOK[ev.kind];
         const anim = t?.anim ?? newAnim("walk");
         all.get(look.file)?.play(anim, "death");
-        corpses.current.push({ file: look.file, height: look.height, anim, x: t?.x ?? ev.x, z: t?.z ?? ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: f.at, size: ev.elite ? ELITE_SIZE : 1, tri: !!ev.elite && ENEMIES[ev.kind].flying });
+        corpses.current.push({ file: look.file, height: look.height, anim, x: t?.x ?? ev.x, z: t?.z ?? ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: f.at, size: t?.size ?? 1, tri: !!ev.elite && ENEMIES[ev.kind].flying, fling: isBoss(ev.kind) ? 0.15 : ENEMIES[ev.kind].role === "tank" ? 0.35 : 0.8, side: (((best * 0.618) % 1) - 0.5) * 1.1 });
         tr.delete(best);
       } else if (ev.type === "soldierDown") {
         const file = SOLDIER_FILES[ev.level];
         const anim = people.current.get(ev.id)?.anim ?? newAnim("idle");
         all.get(file)?.play(anim, "death");
-        corpses.current.push({ file, height: SOLDIER_HEIGHT, anim, x: ev.x, z: ev.z, y: 0, angle: ev.angle, at: f.at, size: 1, tri: false });
+        corpses.current.push({ file, height: SOLDIER_HEIGHT, anim, x: ev.x, z: ev.z, y: 0, angle: ev.angle, at: f.at, size: 1, tri: false, fling: 0, side: 0 });
         people.current.delete(ev.id);
       }
     }
@@ -361,7 +384,11 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       const fall = Math.min(1, el / Math.max(0.01, sec * 0.6));
       const sink = Math.max(0, el - sec - CORPSE_HOLD) / CORPSE_SINK;
       // vết sáng trên người tắt dần
-      set.put(c.anim, c.x, c.y * (1 - fall) - sink * c.height * 0.6, c.z, c.angle, _c.setScalar(0.95 - 0.35 * Math.min(1, el / (sec + 0.4))), c.size, 0, 0, 0, c.tri);
+      // bị hất văng: bay vồng ra sau, vừa bay vừa xoay, chạm đất thì trượt thêm một chút
+      const out = 1 - (1 - fall) * (1 - fall);
+      const [s, k] = [Math.sin(c.angle), Math.cos(c.angle)];
+      const hop = Math.sin(fall * Math.PI) * c.fling * 0.55;
+      set.put(c.anim, c.x + (k * c.side - s) * c.fling * out, c.y * (1 - fall * fall) + hop - sink * c.height * 0.6, c.z - (s * c.side + k) * c.fling * out, c.angle + c.side * c.fling * out, _c.setScalar(0.95 - 0.35 * Math.min(1, el / (sec + 0.4))), c.size, 0, 0, 0, c.tri);
     }
     corpses.current.length = alive;
 

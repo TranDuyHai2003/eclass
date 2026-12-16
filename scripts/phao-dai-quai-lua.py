@@ -745,8 +745,8 @@ def boar():
              "ear.l": (0, 0, 0.22 * math.sin(2 * a + 3.4)), "ear.r": (0, 0, -0.22 * math.sin(2 * a + 3.4)), "tail": (0.2 * math.sin(2 * a), 0.35 * math.sin(a), 0), "tail2": (0.2 * math.sin(2 * a - 1), 0.35 * math.sin(a - 0.9), 0)}
         for n, ph in (("f.l", 0), ("b.r", 0.12), ("f.r", math.pi), ("b.l", math.pi + 0.12)):
             p = a + ph
-            q[n[0] + "u" + n[1:]] = (-0.50 * math.sin(p), 0, 0)
-            q[n[0] + "l" + n[1:]] = (0.95 * max(0, math.cos(p)), 0, 0)
+            q[n[0] + "u" + n[1:]] = (-0.29 * math.sin(p) - 0.18 * max(0, math.cos(p)), 0, 0)
+            q[n[0] + "l" + n[1:]] = (0.90 * max(0, math.cos(p)), 0, 0)
         return q
 
     def stand(q, pitch):

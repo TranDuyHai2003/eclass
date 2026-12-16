@@ -404,7 +404,7 @@ def stump():
         late = math.sin(a - 0.8)
         thud = max(0, math.sin(a + 0.35)) ** 6
         q = {"root": (0, 0.16 * sn, -0.07 * cs - 0.02, 0.06 * cs, 0, 0), "body": (0.05 + 0.07 * math.cos(2 * a + 0.5) + 0.05 * thud, -0.30 * late, -0.10 * math.cos(a - 0.5)),
-             "leg.l": (-0.56 * sn - 0.20 * max(0, cs), 0, 0.05 * cs, 0, 0.17 * max(0, cs), 0), "leg.r": (0.50 * sn, 0.12, 0.04 * cs, 0, 0.045 * max(0, -cs), 0),
+             "leg.l": (-0.44 * sn - 0.20 * max(0, cs), 0, 0.05 * cs, 0, 0.17 * max(0, cs), 0), "leg.r": (0.40 * sn, 0.12, 0.04 * cs, 0, 0.045 * max(0, -cs), 0),
              "arm.l": (0.46 * late - 0.15, 0, 0.10 - 0.07 * cs), "arm.r": (-0.46 * late - 0.15, 0, -0.10 - 0.07 * cs), "fore.l": (-0.30 - 0.28 * math.sin(a - 1.5), 0, 0), "fore.r": (-0.30 + 0.28 * math.sin(a - 1.5), 0, 0)}
         return stand(J, q)
 
@@ -724,10 +724,10 @@ def stag():
             p = a + ph
             lift = max(0, math.cos(p))
             if front:
-                q["fu." + L] = (-0.46 * math.sin(p) - 0.52 * lift**1.5, 0, 0)
+                q["fu." + L] = (-0.29 * math.sin(p) - 0.46 * lift**1.5, 0, 0)
                 q["fl." + L] = (1.45 * lift**1.2, 0, 0)
             else:
-                q["bu." + L] = (-0.42 * math.sin(p) - 0.16 * lift, 0, 0)
+                q["bu." + L] = (-0.27 * math.sin(p) - 0.16 * lift, 0, 0)
                 q["bl." + L] = (0.70 * lift, 0, 0)
         return stand(J, q)
 
