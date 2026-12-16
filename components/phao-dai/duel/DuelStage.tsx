@@ -158,7 +158,7 @@ function StageScene({ ctrl, tier, p, onFrame, onReady, onSelectPad }: { ctrl: Du
   return (
     <>
       <CameraRig ctrl={ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} framing={framing} />
-      <Ticker ctrl={ctrl} onFrame={onFrame} zoom={tall ? 1.35 : 1.62} />
+      <Ticker ctrl={ctrl} onFrame={onFrame} zoom={tall ? 1.35 : 1.5} />
       <World ctrl={ctrl} tier={tier} az={az} />
       <Home ctrl={ctrl} side={0} level={mine.castle} left={p.coreLeft[0]} az={az} high={high} rich={tier === "high"} />
       {theirs && <Home ctrl={ctrl} side={1} level={theirs.castle} left={p.coreLeft[1]} az={az} high={high} rich={tier === "high"} />}
