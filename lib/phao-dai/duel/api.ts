@@ -1,0 +1,111 @@
+/** Hợp đồng giữa máy chủ (app/api/phao-dai/duel/*) và giao diện "Đấu Pha Lê". Lỗi: { error: string } kèm mã 4xx. */
+import type { BotLevel, HomeAction } from "./home";
+import type { Home, MatchEnd, MatchState, Orders, RoundResult } from "./types";
+
+/** Một nhà có thể công */
+export interface FoeCard {
+  /** "bot:easy" | "bot:normal" | "bot:hard" | mã nhà của bạn (không phải mã tài khoản) */
+  id: string;
+  bot: BotLevel | null;
+  /** Tên hiện ra (bạn tắt hiện tên thì là "Lâu đài giấu tên") */
+  name: string;
+  castle: number;
+  power: number;
+  /** Tinh Thạch lấy được nếu đạt 3 sao (kể cả thưởng hệ thống) */
+  prize: number;
+  /** null = công được ngay; khác null = lý do chưa được (đang có khiên, vừa công…) */
+  blocked: string | null;
+  /** Nhà này vừa công mình trong 24 giờ: công lại được dù đang có khiên */
+  revenge: boolean;
+}
+
+/** Một trận đã xong, nhìn từ phía mình */
+export interface LogItem {
+  id: string;
+  /** true = mình đi công; false = nhà mình bị công */
+  attack: boolean;
+  foe: string;
+  stars: number;
+  /** Tinh Thạch mình được (dương) hoặc mất (âm) */
+  stone: number;
+  at: string;
+}
+
+/** GET /api/phao-dai/duel */
+export interface LobbyRes {
+  home: Home;
+  stone: number;
+  /** Khiên tới lúc (ISO) hoặc null */
+  shieldUntil: string | null;
+  /** Cho bạn cùng lớp thấy tên */
+  showName: boolean;
+  foes: FoeCard[];
+  log: LogItem[];
+  /** Trận bị công từ lần xem trước (để báo "lúc em vắng nhà…") */
+  unseen: number;
+  /** Trận đang đánh dở (tải lại trang thì chơi tiếp) */
+  match: ActiveMatch | null;
+}
+
+export interface ActiveMatch {
+  id: string;
+  foe: string;
+  bot: BotLevel | null;
+  state: MatchState;
+}
+
+/** POST /api/phao-dai/duel/home */
+export type HomeReq = HomeAction | { type: "showName"; on: boolean } | { type: "seen" };
+export interface HomeRes {
+  home: Home;
+  stone: number;
+  showName: boolean;
+}
+
+/** POST /api/phao-dai/duel/start */
+export interface StartReq {
+  foe: string;
+}
+export type StartRes = ActiveMatch;
+
+/** POST /api/phao-dai/duel/question: lấy câu cho hiệp đang chuẩn bị */
+export interface QuestionReq {
+  match: string;
+  topics: string[];
+}
+export interface QuestionRes {
+  token: string;
+  topic: string;
+  topicName: string;
+  stem: string;
+  options: string[];
+}
+
+/** POST /api/phao-dai/duel/answer; choice = −1 khi hết giờ */
+export interface AnswerReq {
+  match: string;
+  token: string;
+  choice: number;
+}
+export interface AnswerRes {
+  correct: boolean;
+  correctIndex: number;
+  explain: string;
+  state: MatchState;
+}
+
+/** POST /api/phao-dai/duel/round: ra quân, máy chủ đánh và trả kết quả */
+export interface RoundReq {
+  match: string;
+  round: number;
+  orders: Orders;
+}
+export interface RoundRes extends RoundResult {
+  /** Có khi trận kết thúc */
+  end: (MatchEnd & { loot: number; prize: number; fromAnswers: number; stone: number }) | null;
+}
+
+/** POST /api/phao-dai/duel/quit: bỏ trận đang đánh; không ai mất gì */
+export interface QuitReq {
+  match: string;
+}
