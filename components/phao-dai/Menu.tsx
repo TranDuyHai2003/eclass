@@ -13,7 +13,7 @@ import { introSeen } from "./duel/notes";
 import { preloadFiles, propFiles } from "./props";
 import { towerFiles } from "./Towers";
 import { Sky } from "./Overlay";
-import { bestKey, loadBest, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier, weakDevice } from "./storage";
+import { bestKey, loadBest, loadEndless, loadSettings, saveSettings, type Best, type Quality, type Settings, type Setup, type Tier, weakDevice } from "./storage";
 import { TopicPicker, topicLine } from "./TopicPicker";
 import { Tutorial } from "./Tutorial";
 import { PdStyles } from "./ui";
@@ -102,6 +102,7 @@ export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setu
   const [options, setOptions] = useState(false);
   const [slow, setSlow] = useState(weakDevice);
   const best = useMemo(() => loadBest(), []);
+  const endless = useMemo(() => loadEndless(), []);
   /** Số trận nhà em bị công lúc vắng, chưa xem */
   const [news, setNews] = useState(0);
   // chỉ hỏi khi em đã từng vào Đấu Pha Lê trên máy này: người chưa chơi thì máy chủ chưa phải dựng nhà
@@ -126,6 +127,7 @@ export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setu
   const map = mapById(mapId);
   const def = DIFFICULTIES[difficulty];
   const record = best[bestKey(mapId, difficulty)];
+  const far = endless[bestKey(mapId, difficulty)];
   const tier: Tier = settings.quality === "auto" ? (slow ? "low" : "mid") : settings.quality;
 
   return (
@@ -197,7 +199,13 @@ export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setu
               </div>
               <p className="min-h-[2.5rem] px-1 text-balance text-center text-[13px] leading-snug text-slate-200">
                 {DIFF_NOTE[difficulty]}. {def.lives} mạng, {def.answerTime} giây mỗi câu.
-                {record && <b className="text-amber-200"> Kỷ lục: {record.won ? `thắng, còn ${record.lives} mạng` : `tới đợt ${record.wave}`}.</b>}
+                {record && (
+                  <b className="text-amber-200">
+                    {" "}
+                    Kỷ lục: {record.won ? `thắng, còn ${record.lives} mạng` : `tới đợt ${record.wave}`}
+                    {far ? `, Vô Tận đợt ${far}` : ""}.
+                  </b>
+                )}
               </p>
               <button type="button" onClick={() => setPicking(true)} className="pd-btn pd-night flex w-full items-center justify-between gap-2 px-3 py-2 text-left" data-testid="phao-dai-topics">
                 <span className="min-w-0">
@@ -270,10 +278,10 @@ export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setu
               <p className="font-bold">Phím tắt</p>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 <li>
-                  <b>Cách</b>: bắt đầu đợt. <b>Q</b>: trả lời lấy Pha Lê. <b>P</b>: tạm dừng.
+                  <b>Cách</b>: bắt đầu đợt, hoặc gọi sớm đợt kế. <b>Q</b>: trả lời lấy Pha Lê. <b>P</b>: tạm dừng.
                 </li>
                 <li>
-                  <b>1</b> tới <b>6</b>: xây {TOWER_KINDS.map((k) => TOWERS[k].name).join(", ")} trên bệ đang chọn.
+                  <b>1</b> tới <b>6</b>: xây {TOWER_KINDS.map((k) => TOWERS[k].name).join(", ")} trên bệ đang chọn. <b>U</b>: nâng cấp.
                 </li>
                 <li>
                   <b>W</b>: Mưa Thiên Thạch. <b>E</b>: Đóng Băng. <b>Esc</b>: huỷ.

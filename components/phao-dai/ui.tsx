@@ -108,9 +108,9 @@ export function Counter({ value, icon, title, testId, gainClass = "text-lime-300
 }
 
 /** Ảnh tháp trên thẻ xây: chụp từ chính mô hình 3D của game (scripts/phao-dai-thap.py) */
-export function TowerArt({ kind, className = "h-16 w-16" }: { kind: TowerKind; className?: string }) {
+export function TowerArt({ kind, branch, className = "h-16 w-16" }: { kind: TowerKind; branch?: 0 | 1 | null; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ, đã nén sẵn
-  return <img src={`/games/phao-dai/art/thap-${kind}.webp`} alt="" draggable={false} className={`object-contain drop-shadow-[0_3px_3px_rgba(10,8,30,.45)] ${className}`} />;
+  return <img src={`/games/phao-dai/art/thap-${kind}${branch == null ? "" : branch ? "-4b" : "-4a"}.webp`} alt="" draggable={false} className={`object-contain drop-shadow-[0_3px_3px_rgba(10,8,30,.45)] ${className}`} />;
 }
 
 /** Sao kết quả (0–3), sao đầy rơi xuống lần lượt */
@@ -121,7 +121,7 @@ export function Stars({ n }: { n: number }) {
         <svg
           key={i}
           viewBox="0 0 24 24"
-          className={i === 1 ? "h-16 w-16" : "h-12 w-12"}
+          className={i === 1 ? "h-16 w-16 [@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-11" : "h-12 w-12 [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8"}
           style={i < n ? { animation: `pd-star .45s ${0.25 + i * 0.25}s cubic-bezier(.3,1.5,.5,1) both` } : undefined}
           aria-hidden
         >

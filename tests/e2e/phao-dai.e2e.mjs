@@ -297,8 +297,10 @@ try {
     });
 
     await step("Bắt đầu đợt 1: quái ra, tháp bắn; ×2 và Tạm dừng hoạt động", async () => {
+      expect(/Đợt tới: 8 /.test(await b.ev(`return document.querySelector('[data-testid="phao-dai-next"]')?.getAttribute("aria-label") ?? ""`)), "không báo trước đàn quái đợt 1");
       await b.click(/Bắt đầu đợt 1|Đợt 1 ▶/);
       await sleep(4500);
+      expect(!(await b.ev(`return !!document.querySelector('[data-testid="phao-dai-next"]')`)), "đang đánh mà bảng đợt tới còn che trận");
       let h = await hud(b);
       expect(h.phase === "wave" && h.wave === 1, JSON.stringify(h));
       await b.screenshot(path.join(SHOTS, "6-wave.png"));
@@ -484,6 +486,104 @@ try {
       expect(!bad.length, bad.join("; "));
     });
 
+    const has = (id) => `document.querySelector('[data-testid="${id}"]')`;
+    const G = "window.__phaoDai.game()";
+    const space = () => b.ev(`dispatchEvent(new KeyboardEvent("keydown", { key: " ", code: "Space" })); return 1`);
+    /** Về giờ xây (dọn đợt đang dở), đặt đợt kế; không để lá Phước Lành chen ngang */
+    const toWave = async (n) => {
+      await b.ev(`const g = ${G}; g.enemies.length = 0; g.spawnQueue.length = 0; g.hurls.length = 0; g.offer = null; g.phase = "build"; window.__phaoDai.toBoss(${n}); window.__phaoDai.setGold(9000); window.__phaoDai.setCrystals(60); return 1`);
+      await sleep(400);
+    };
+    const tapTower = async (i) => {
+      const p = await b.ev(`return window.__phaoDai.padScreen(window.__phaoDai.towers()[${i}].pad)`);
+      await b.mouseClick(Math.round(p.x), Math.round(p.y));
+    };
+
+    await step("Cấp 4: lên cấp 3 thì hiện hai hướng có ảnh; chọn một hướng trừ vàng và Pha Lê; chọn được mục tiêu ưu tiên", async () => {
+      await toWave(4);
+      await tapTower(0);
+      for (const level of [1, 2]) {
+        await until(b, `document.querySelector('[data-action="upgrade"]')`, 5000, "nút nâng cấp");
+        await b.ev(`document.querySelector('[data-action="upgrade"]').click(); return 1`);
+        await until(b, `window.__phaoDai.towers()[0].level === ${level}`, 5000, `cấp ${level + 1}`);
+      }
+      await until(b, `document.querySelectorAll("[data-branch]").length === 2`, 5000, "hai hướng cấp 4");
+      await until(b, `[...document.querySelectorAll("[data-branch] img")].every((x) => x.complete && x.naturalWidth > 0)`, 10000, "ảnh hai hướng");
+      await b.screenshot(path.join(SHOTS, "11-branches.png"));
+      const before = await hud(b);
+      await b.ev(`document.querySelector('[data-branch="0"]').click(); return 1`);
+      await until(b, `window.__phaoDai.towers()[0].branch === 0`, 5000, "lên cấp 4");
+      const after = await hud(b);
+      expect(before.gold - after.gold === 90 && before.crystals - after.crystals === 3, JSON.stringify([before, after]));
+      expect(!(await b.ev(`return !!document.querySelector("[data-branch]")`)), "đã cấp 4 mà còn mời chọn hướng");
+      await b.ev(`document.querySelector('[data-focus="strong"]').click(); return 1`);
+      expect((await b.ev(`return ${G}.towers[0].focus`)) === "strong", "không đổi được mục tiêu");
+      await sleep(600);
+      await b.screenshot(path.join(SHOTS, "11a-level-4.png"));
+      await b.press("Escape");
+    });
+
+    await step("Phước Lành sau đợt 3: ba lá có tranh, lá ba khoá tới khi đúng đủ câu; chọn lá thì trận đi tiếp", async () => {
+      await toWave(2);
+      await space();
+      await until(b, "window.__phaoDai.hud().wave === 3 && window.__phaoDai.enemies().length > 0", 20000, "đợt 3 ra quái");
+      // đợt này dài: dọn quái cho hết đợt luôn (phần đánh đã kiểm ở các bước trên)
+      await b.ev(`const g = ${G}; g.spawnQueue.length = 0; g.enemies.length = 0; return 1`);
+      await until(b, has("phao-dai-perks"), 10000, "màn Phước Lành");
+      await until(b, `[...document.querySelectorAll('[data-testid="phao-dai-perks"] img')].every((x) => x.complete && x.naturalWidth > 0)`, 10000, "tranh trên lá");
+      const cards = await b.ev(`return [...document.querySelectorAll("[data-perk]")].map((x) => ({ id: x.dataset.perk, locked: x.dataset.locked }))`);
+      expect(cards.length === 3 && new Set(cards.map((c) => c.id)).size === 3 && cards[2].locked === "true", JSON.stringify(cards));
+      expect(await b.ev(`const d = ${has("phao-dai-perks")}; return getComputedStyle(d).overflowX === "hidden"`), "màn Phước Lành có thanh cuộn ngang");
+      await b.screenshot(path.join(SHOTS, "12-perks.png"));
+      await space();
+      await sleep(300);
+      expect((await hud(b)).phase === "build", "chưa chọn lá mà đợt sau đã chạy");
+      await b.ev(`document.querySelector("[data-perk]").click(); return 1`);
+      await until(b, `!${has("phao-dai-perks")}`, 5000, "đóng màn Phước Lành");
+      expect((await b.ev(`return ${G}.perks.join()`)) === cards[0].id, "không nhận đúng lá đã chọn");
+    });
+
+    await step("Gọi đợt sau sớm: hiện nút khi quái đã ra hết, bấm thì được vàng và hai đợt chạy chồng", async () => {
+      await toWave(3);
+      await space();
+      await until(b, has("phao-dai-early"), 60000, "nút gọi sớm");
+      const r = await b.ev(`const g = ${G}; const a = [g.wave, g.gold]; ${has("phao-dai-early")}.click(); return [...a, g.wave, g.gold]`);
+      expect(r[2] === r[0] + 1 && r[3] > r[1], JSON.stringify(r));
+    });
+
+    await step("Trùm dùng chiêu: có báo trước; tháp bị choáng thì chạm vào là tỉnh", async () => {
+      await toWave(9);
+      await space();
+      await until(b, has("phao-dai-boss-intro"), 60000, "trùm ra mắt");
+      await b.mouseClick(683, 380);
+      await until(b, has("phao-dai-warn"), 60000, "báo chiêu trùm");
+      await b.screenshot(path.join(SHOTS, "13-boss-skill.png"));
+      const box = (id) => b.ev(`const r = ${has(id)}.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }`);
+      const [bar, warn] = [await box("phao-dai-boss"), await box("phao-dai-warn")];
+      expect(warn.top >= bar.bottom - 1, `báo chiêu đè thanh máu: ${JSON.stringify([bar, warn])}`);
+      await b.ev(`const g = ${G}; g.towers[1].stunUntil = g.t + 60; return 1`);
+      await tapTower(1);
+      await until(b, "!window.__phaoDai.towers()[1].stunned", 3000, "chạm tháp choáng mà không tỉnh");
+      expect(!(await b.ev(`return !!${has("phao-dai-panel")}`)), "cứu tháp mà lại mở bảng nâng cấp");
+    });
+
+    await step("Thắng trùm → đánh tiếp Vô Tận: giữ tháp, sang đợt 11, thua thì ghi kỷ lục riêng", async () => {
+      await b.ev(`const g = ${G}; for (const e of g.enemies) e.hp = Math.min(e.hp, 1); return 1`);
+      await until(b, has("phao-dai-endless"), 90000, "nút đánh tiếp Vô Tận");
+      await b.ev(`${has("phao-dai-endless")}.click(); return 1`);
+      await until(b, `window.__phaoDai.hud().endless && !${has("phao-dai-result")}`, 5000, "vào Vô Tận");
+      expect((await b.ev("return window.__phaoDai.towers().length")) === 6, "mất tháp khi vào Vô Tận");
+      expect(/Vô Tận/.test(await b.ev(`return ${has("phao-dai-wave")}.innerText`)), "ô đợt không ghi Vô Tận");
+      await space();
+      await until(b, "window.__phaoDai.hud().wave === 11 && window.__phaoDai.enemies().length > 0", 20000, "đợt 11");
+      await b.screenshot(path.join(SHOTS, "14-endless.png"));
+      await b.ev(`${G}.lives = 1; ${G}.towers.length = 0; window.__phaoDai.sync(); return 1`);
+      await until(b, has("phao-dai-result"), 120000, "thua ở Vô Tận");
+      expect(/Trụ tới đợt 11/.test(await b.text()), "màn kết quả Vô Tận sai chữ");
+      const rec = await b.ev(`return Object.entries(localStorage).filter(([k]) => /endless/.test(k)).map(([, v]) => v).join()`);
+      expect(/11/.test(rec), `kỷ lục Vô Tận: ${rec}`);
+    });
+
     await step("Không lỗi JS trên trang", async () => {
       expect(!b.errors.length, b.errors.join(" | "));
     });
@@ -504,6 +604,13 @@ try {
       // thanh trên không tràn (nút Tạm dừng nằm trọn trong màn hình)
       const pr = await m.ev(`const r = document.querySelector('[aria-label="Tạm dừng"]').getBoundingClientRect(); return { right: r.right, w: innerWidth };`);
       expect(pr.right <= pr.w, `nút Tạm dừng tràn ra ngoài: ${JSON.stringify(pr)}`);
+      // giàu nhất có thể gặp + Vô Tận: thanh trên vẫn vừa
+      await m.ev(`const g = window.__phaoDai.game(); g.endless = true; g.wave = 24; window.__phaoDai.setGold(4888); window.__phaoDai.setCrystals(88); return 1`);
+      await sleep(900);
+      const wide = await m.ev(`const r = document.querySelector('[aria-label="Tạm dừng"]').getBoundingClientRect(); return { right: r.right, w: innerWidth };`);
+      expect(wide.right <= wide.w - 2, `vàng 4 chữ số thì thanh trên tràn: ${JSON.stringify(wide)}`);
+      await m.screenshot(path.join(SHOTS, "9a-mobile-rich.png"));
+      await m.ev(`const g = window.__phaoDai.game(); g.endless = false; g.wave = 0; return 1`);
       const n = await m.ev("return window.__phaoDai.pads()");
       const col = await m.ev(`const r = document.querySelector('[data-testid="phao-dai-skills"]').getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom };`);
       for (let i = 0; i < n; i++) {
@@ -530,6 +637,19 @@ try {
       const go = await m.ev(`const r = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "Vào trận").getBoundingClientRect(); return { bottom: r.bottom, h: innerHeight };`);
       expect(go.bottom <= go.h, `nút Vào trận phải cuộn mới thấy: ${JSON.stringify(go)}`);
       await m.screenshot(path.join(SHOTS, "10-landscape-menu.png"));
+      await enterGame(m);
+      // chưa chọn lá mà bấm đánh tiếp thì màn chọn phải mở ra
+      await m.ev(`const g = window.__phaoDai.game(); g.offer = ["powder", "interest", "range"]; return 1`);
+      await m.click(/Bắt đầu đợt 1/);
+      await until(m, `document.querySelector('[data-testid="phao-dai-perks"]')`, 5000, "Phước Lành cầm ngang");
+      const inside = (sel) => m.ev(`return [...document.querySelectorAll('${sel}')].every((x) => { const r = x.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })`);
+      expect(await inside("[data-perk]"), "lá Phước Lành tràn khung khi cầm ngang");
+      await m.ev(`const g = window.__phaoDai.game(); g.offer = null; g.perks = ["powder", "interest", "range"]; g.phase = "won"; g.events.push({ type: "won" }); return 1`);
+      await until(m, `document.querySelector('[data-testid="phao-dai-endless"]')`, 5000, "kết quả cầm ngang");
+      await sleep(700);
+      expect(await inside('[data-testid="phao-dai-result"] button'), "nút màn kết quả tràn khung khi cầm ngang");
+      expect(await inside('[data-testid="phao-dai-result"] .pd-panel'), "bảng kết quả bị cắt mép khi cầm ngang");
+      await m.screenshot(path.join(SHOTS, "10a-landscape-result.png"));
     } finally {
       await m.close();
     }

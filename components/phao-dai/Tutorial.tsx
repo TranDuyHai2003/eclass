@@ -79,7 +79,7 @@ export const TUTORIAL_STEPS: Step[] = [
   {
     title: "Bắt đầu đợt quái",
     art: Art.wave,
-    body: <>Bấm “Bắt đầu đợt” (phím Cách). Quái đi theo đường tới Pha Lê ở lâu đài — mỗi con lọt vào trừ mạng. Hạ quái và qua đợt để có thêm Vàng.</>,
+    body: <>Bấm “Bắt đầu đợt” (phím Cách). Bảng “Đợt tới” cho biết trước quái nào sắp ra để xây đúng tháp. Mỗi con lọt tới Pha Lê trừ mạng; hạ quái và qua đợt để có thêm Vàng. Quái ra hết thì gọi sớm đợt kế được thưởng.</>,
   },
   {
     title: "Trả lời câu Toán lấy Pha Lê",
@@ -93,7 +93,7 @@ export const TUTORIAL_STEPS: Step[] = [
   {
     title: "Nâng tháp bằng Pha Lê",
     art: Art.upgrade,
-    body: <>Bấm vào tháp đã xây để nâng lên cấp 2, 3 (cần Vàng + Pha Lê). Tháp cấp 3 mạnh gấp mấy lần — muốn qua trùm ở đợt cuối thì phải nâng.</>,
+    body: <>Bấm vào tháp đã xây để nâng lên cấp 2, 3 (cần Vàng + Pha Lê), rồi chọn một trong hai hướng ở cấp 4. Cứ ba đợt được chọn một lá Phước Lành; đúng thêm 2 câu thì mở cả lá thứ ba.</>,
   },
   {
     title: "Kỹ năng Pha Lê",

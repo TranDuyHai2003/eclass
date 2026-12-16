@@ -1,39 +1,27 @@
 "use client";
 import { Canvas } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { DIFFICULTIES, ECONOMY, ENEMIES, SKILLS, SOLDIERS, TOWERS, TOWER_KINDS, WAVES, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
+import { bossSkill, DIFFICULTIES, ECONOMY, ENEMIES, PERKS, SKILLS, TOWER_KINDS, WAVES, type PerkId, type SkillKind, type TowerKind } from "@/lib/phao-dai/config";
 import type { Topic } from "@/lib/phao-dai/questions";
-import { applyAnswer, build, castFreeze, castMeteor, sell, sellValue, startWave, upgrade, upgradeCost, raiseShield, type ActionResult, type GameEvent } from "@/lib/phao-dai/sim";
+import {
+  applyAnswer, build, callEarly, castFreeze, castMeteor, choosePerk, goEndless, isStunned, raiseShield, rescue, sell, setFocus, skillCooldown, skillCost, specialize, startWave, upgrade,
+  type ActionResult, type GameEvent,
+} from "@/lib/phao-dai/sim";
 import { sound } from "./audio";
 import { Controller, hudEqual, type Hud } from "./controller";
 import { CoinIcon, CrystalIcon, HeartIcon, MeteorIcon, ShieldIcon, SnowIcon, SoundIcon, TurnIcon } from "./icons";
 import { FullscreenButton } from "./fullscreen";
 import { FloatText } from "./Overlay";
+import { PerkIcon, PerkModal } from "./PerkModal";
 import { QuestionModal } from "./QuestionModal";
 import { Scene, type SceneProps, type TowerView } from "./Scene";
 import { ResGovernor } from "./resolution";
-import { loadSettings, recordBest, saveSettings, type Quality, type Settings, type Setup, type Tier, rememberSlow, weakDevice } from "./storage";
+import { loadSettings, recordBest, recordEndless, saveSettings, type Quality, type Settings, type Setup, type Tier, rememberSlow, weakDevice } from "./storage";
 import { Tutorial } from "./Tutorial";
-import { Counter, PdStyles, Stars, TowerArt } from "./ui";
+import { TowerPanel } from "./TowerPanel";
+import { Counter, PdStyles, Stars } from "./ui";
+import { WavePreview } from "./WavePreview";
 
-/** Nền thẻ tháp (bảng xây / nâng cấp) */
-const CARD_BG: Record<TowerKind, string> = {
-  cannon: "from-[#9aa4bd] to-[#525d7a]",
-  tesla: "from-[#b48af5] to-[#5b3bb5]",
-  frost: "from-[#7fdcf7] to-[#2f86c0]",
-  archer: "from-[#f2c879] to-[#a8692c]",
-  alchemy: "from-[#a6e06a] to-[#3f8a3a]",
-  barracks: "from-[#7fb0f5] to-[#3a56b0]",
-};
-/** Dòng chữ nhỏ trên thẻ xây: đánh được gì */
-const REACH: Record<TowerKind, string> = {
-  cannon: "Chỉ đánh mặt đất",
-  tesla: "Bắn cả quái bay",
-  frost: "Bắn cả quái bay",
-  archer: "Bắn cả quái bay",
-  alchemy: "Chỉ đánh mặt đất",
-  barracks: "Chặn quái mặt đất",
-};
 const FIRE_SFX = { cannon: "cannon", tesla: "zap", frost: "frost", archer: "arrow", alchemy: "toss", barracks: "clash" } as const;
 const INSET_TOP = 60;
 const INSET_BOTTOM = 76;
@@ -47,7 +35,10 @@ const LOW_FPS = 45;
 interface Result {
   won: boolean;
   newBest: boolean;
+  /** Ngã ở Vô Tận: đã trụ tới đợt này */
+  endless?: number;
 }
+type Speed = 1 | 2 | 3;
 
 /** Phần 3D tách riêng: số vàng, đồng hồ trên giao diện đổi liên tục nhưng cảnh không phải dựng lại theo */
 const Battlefield = memo(function Battlefield({ res, onMiss, ...scene }: SceneProps & { res: number; onMiss: () => void }) {
@@ -81,12 +72,17 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const [towers, setTowers] = useState<TowerView[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [paused, setPausedState] = useState(false);
-  const [speed, setSpeedState] = useState<1 | 2>(1);
+  const [speed, setSpeedState] = useState<Speed>(1);
   const [asking, setAskingState] = useState(false);
   const [cooldownUntil, setCooldownUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
-  const [invite, setInvite] = useState<{ wave: number; bonus: number } | null>(null);
+  /** Vàng thưởng của đợt vừa qua (hiện cạnh bảng "Đợt tới") */
+  const [bonus, setBonus] = useState<number | null>(null);
+  /** Bảng Phước Lành mở sau một nhịp để kịp thấy con quái cuối gục */
+  const [perkOpen, setPerkOpen] = useState(false);
+  /** Trùm đang gồng: tên chiêu và cách chặn */
+  const [warn, setWarn] = useState<{ name: string; tip: string; key: number } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [hurt, setHurt] = useState(0);
   const diff = DIFFICULTIES[setup.difficulty];
@@ -157,6 +153,27 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           case "slash":
             sound.play(e.by === "enemy" && e.boss ? "boom" : "clash");
             break;
+          case "bossCast": {
+            const boss = ctrl.game.enemies.find((x) => x.id === e.id);
+            const sk = boss && bossSkill(boss.kind);
+            sound.play("roar");
+            if (sk) setWarn({ name: sk.name, tip: sk.tip, key: e.id + ctrl.clock });
+            break;
+          }
+          case "bossBreak":
+          case "rescue":
+            sound.play("freeze");
+            setWarn(null);
+            break;
+          case "towerStun":
+            sound.play("meteor");
+            break;
+          case "block":
+            sound.play("clash");
+            break;
+          case "perk":
+            sound.play("upgrade");
+            break;
           case "kill":
             sound.play("coin");
             break;
@@ -175,15 +192,17 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
             break;
           case "waveClear":
             setTargeting(false);
-            if (e.wave < WAVES.length) setInvite({ wave: e.wave, bonus: e.bonus });
+            setBonus(e.bonus);
+            if (ctrl.game.offer) timers.current.push(setTimeout(() => setPerkOpen(true), 900));
             break;
           case "won":
           case "lost": {
             const g = ctrl.game;
-            const newBest = recordBest(g.map.id, g.difficulty, { won: e.type === "won", wave: g.wave, correct: g.stats.correct, lives: g.lives });
+            const newBest = g.endless
+              ? recordEndless(g.map.id, g.difficulty, g.wave)
+              : recordBest(g.map.id, g.difficulty, { won: e.type === "won", wave: g.wave, correct: g.stats.correct, lives: g.lives });
             sound.play(e.type === "won" ? "win" : "lose");
             setSelected(null);
-            setInvite(null);
             setTargeting(false);
             // ngắm pháo hoa (thắng) / Pha Lê vỡ (thua) một lát rồi mới hiện bảng kết quả
             const won = e.type === "won";
@@ -191,7 +210,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               ctrl.playCine("win", g.map.core.x - 1, g.map.core.z - 1);
               [200, 700, 1250, 1900, 2500].forEach((ms) => timers.current.push(setTimeout(() => sound.play("firework"), ms)));
             }
-            timers.current.push(setTimeout(() => setResult({ won, newBest }), won ? 2800 : 1500));
+            timers.current.push(setTimeout(() => setResult({ won, newBest, endless: g.endless ? g.wave : undefined }), won ? 2800 : 1500));
             break;
           }
         }
@@ -204,14 +223,32 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   const canStart = hud.phase === "build" && !over;
   const cooling = cooldownUntil > now;
 
+  /** Vào đợt kế; đang đánh thì gọi sớm nếu được */
   const startNext = useCallback(() => {
-    setInvite(null);
-    act(startWave(ctrl.game));
+    const g = ctrl.game;
+    if (g.offer) return setPerkOpen(true);
+    setBonus(null);
+    act(g.phase === "build" ? startWave(g) : callEarly(g));
   }, [act, ctrl]);
+  const pickPerk = useCallback(
+    (id: PerkId) =>
+      act(choosePerk(ctrl.game, id), () => {
+        setPerkOpen(false);
+        // Phước Lành đổi số liệu tháp: cột sáng trên mọi tháp cho thấy đã có tác dụng
+        for (const t of ctrl.game.towers) ctrl.shine(ctrl.game.map.pads[t.pad].x, ctrl.game.map.pads[t.pad].z);
+      }),
+    [act, ctrl],
+  );
+  const continueEndless = () => {
+    if (!goEndless(ctrl.game).ok) return;
+    ctrl.resume();
+    setResult(null);
+    setBonus(null);
+    sound.play("wave");
+  };
   const openQuestion = useCallback(() => {
     if (over || asking) return;
     if (cooldownUntil > Date.now()) return say(`Trả lời sai: chờ ${Math.ceil((cooldownUntil - Date.now()) / 1000)} giây nữa mới hỏi tiếp.`);
-    setInvite(null);
     setAsking(true);
   }, [over, asking, cooldownUntil, say, setAsking]);
   const onAnswered = useCallback(
@@ -235,6 +272,20 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     [act, ctrl],
   );
 
+  /** Nâng tháp đang chọn: lên cấp, hoặc chọn hướng cấp 4 */
+  const upgradeAt = useCallback(
+    (pad: number, branch?: 0 | 1) => {
+      const t = ctrl.game.towers.find((x) => x.pad === pad);
+      if (!t) return;
+      act(branch == null ? upgrade(ctrl.game, t.id) : specialize(ctrl.game, t.id, branch), () => {
+        const p = ctrl.game.map.pads[pad];
+        ctrl.shine(p.x, p.z);
+        sound.play("upgrade");
+      });
+    },
+    [act, ctrl],
+  );
+
   /** Bấm nút kỹ năng: Đóng Băng dùng ngay; Thiên Thạch vào chế độ ngắm (bấm lần nữa để huỷ) */
   const triggerSkill = useCallback(
     (k: SkillKind) => {
@@ -243,7 +294,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       // kiểm điều kiện trước khi cho ngắm (bấm vào giữa bản đồ chỉ để thử, không tốn Pha Lê)
       const g = ctrl.game;
       if (g.phase !== "wave") return say("Chỉ dùng kỹ năng khi đợt quái đang diễn ra.");
-      if (g.crystals < SKILLS.meteor.cost) return say(`Cần ${SKILLS.meteor.cost} Pha Lê — trả lời đúng câu hỏi để có.`);
+      if (g.crystals < skillCost(g, "meteor")) return say(`Cần ${skillCost(g, "meteor")} Pha Lê — trả lời đúng câu hỏi để có.`);
       if (g.skillReady.meteor > g.t) return say(`${SKILLS.meteor.name} hồi chiêu, còn ${Math.ceil(g.skillReady.meteor - g.t)} giây.`);
       setSelected(null);
       setTargeting(true);
@@ -251,7 +302,16 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     [act, ctrl, say, targeting],
   );
   const blocked = over || targeting;
-  const onSelectPad = useCallback((i: number) => void (!blocked && !ctrl.gestureMoved && setSelected(i)), [blocked, ctrl]);
+  const onSelectPad = useCallback(
+    (i: number) => {
+      if (blocked || ctrl.gestureMoved) return;
+      // tháp đang cháy: chạm là dập lửa, không mở bảng
+      const t = ctrl.game.towers.find((x) => x.pad === i);
+      if (t && isStunned(ctrl.game, t)) rescue(ctrl.game, t.id);
+      else setSelected(i);
+    },
+    [blocked, ctrl],
+  );
   const onMiss = useCallback(() => {
     if (ctrl.gestureMoved) return;
     setSelected(null);
@@ -320,19 +380,26 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     return () => clearTimeout(id);
   }, [toast]);
 
+  useEffect(() => {
+    if (!warn) return;
+    const id = setTimeout(() => setWarn(null), 2200);
+    return () => clearTimeout(id);
+  }, [warn]);
+
   // phím tắt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (asking || result || tutorial || (e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (asking || result || tutorial || perkOpen || (e.target as HTMLElement)?.tagName === "INPUT") return;
       if (e.code === "Space") {
         e.preventDefault();
-        if (canStart) startNext();
+        if (canStart || hud.early != null) startNext();
       } else if (e.key === "p" || e.key === "P") {
         ctrl.setPaused(!ctrl.userPaused);
         setPausedState(ctrl.userPaused);
       } else if (e.key === "q" || e.key === "Q") openQuestion();
       else if (e.key === "w" || e.key === "W") triggerSkill("meteor");
       else if (e.key === "e" || e.key === "E") triggerSkill("freeze");
+      else if ((e.key === "u" || e.key === "U") && selected != null) upgradeAt(selected);
       else if (e.key.startsWith("Arrow")) {
         e.preventDefault();
         if (e.key === "ArrowLeft") ctrl.turnView?.(-1);
@@ -347,7 +414,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [asking, result, tutorial, canStart, startNext, openQuestion, selected, buildAt, triggerSkill, ctrl]);
+  }, [asking, result, tutorial, perkOpen, canStart, hud.early, startNext, openQuestion, selected, buildAt, upgradeAt, triggerSkill, ctrl]);
 
   // móc cho test e2e (không có ở bản production)
   useEffect(() => {
@@ -355,7 +422,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     const w = window as unknown as { __phaoDai?: unknown };
     w.__phaoDai = {
       hud: () => ctrl.hud(),
-      towers: () => ctrl.game.towers.map((t) => ({ pad: t.pad, kind: t.kind, level: t.level })),
+      towers: () => ctrl.game.towers.map((t) => ({ pad: t.pad, kind: t.kind, level: t.level, branch: t.branch, stunned: isStunned(ctrl.game, t) })),
       stats: () => ({ ...ctrl.game.stats }),
       padScreen: (i: number) => {
         const p = ctrl.flying ? null : ctrl.game.map.pads[i];
@@ -368,6 +435,9 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       pads: () => ctrl.game.map.pads.length,
       enemies: () => ctrl.game.enemies.map((e) => ({ id: e.id, kind: e.kind, hp: e.hp, x: e.x, z: e.z, frozen: e.frozenUntil > ctrl.game.t })),
       soldiers: () => ctrl.game.soldiers.map((s) => ({ x: s.x, z: s.z, hp: s.hp, down: s.respawnAt > 0 })),
+      /** Engine thật, để test dựng tình huống hiếm (trùm ném đá, Tinh Anh) */
+      game: () => ctrl.game,
+      sync: () => syncTowers(),
       meteors: () => ctrl.game.meteors.length,
       /** Điểm ảnh trên màn hình của toạ độ (x, z) mặt đất — để test bấm chọn chỗ thả thiên thạch */
       groundScreen: (x: number, z: number) => ctrl.project(x, 0.6, z),
@@ -383,7 +453,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
     return () => {
       delete w.__phaoDai;
     };
-  }, [ctrl]);
+  }, [ctrl, syncTowers]);
 
   useEffect(() => () => void (document.body.style.cursor = ""), []);
   useEffect(() => {
@@ -397,10 +467,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
   };
 
   const sel = selected == null ? null : ctrl.game.towers.find((t) => t.pad === selected) ?? null;
-  const up = sel ? upgradeCost(sel) : null;
   const shieldOk = !over && !hud.shieldUsed && hud.crystals >= ECONOMY.shieldCost && hud.lives < hud.maxLives;
   // đang chạy / đã hết trận → đợt hiện tại; lúc xây → đợt sắp tới
-  const waveShown = hud.phase === "build" ? Math.min(hud.wave + 1, WAVES.length) : hud.wave;
+  const waveShown = hud.phase === "build" ? (hud.endless ? hud.wave + 1 : Math.min(hud.wave + 1, WAVES.length)) : hud.wave;
+  const building = hud.phase === "build" && !asking && !perkOpen && !result;
+  /** Đúng liền bao nhiêu câu thì được thưởng thêm Pha Lê */
+  const streakNeed = ctrl.game.perks.includes("streak") ? PERKS.streak.v : ECONOMY.streakEvery;
 
   const bossName = ENEMIES[map.roster.boss].name;
   return (
@@ -462,15 +534,25 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           <div className="pd-pill px-2 py-1 sm:px-3">
             <div className="pd-ink-sm text-[10px] font-black uppercase leading-none tracking-wide text-amber-200">{diff.name}</div>
             <div className="pd-ink-sm whitespace-nowrap text-sm font-black leading-tight sm:text-base" data-testid="phao-dai-wave">
-              Đợt {waveShown}/{WAVES.length}
+              Đợt {waveShown}
+              {hud.endless ? (
+                <>
+                  <span className="hidden sm:inline"> · Vô Tận</span>
+                  <span className="sm:hidden" aria-label="Vô Tận">
+                    {" ∞"}
+                  </span>
+                </>
+              ) : (
+                `/${WAVES.length}`
+              )}
             </div>
           </div>
         </div>
-        <div className="pd-pill pointer-events-auto flex items-center gap-1.5 px-2 py-1 text-sm font-black sm:gap-4 sm:px-4 sm:text-lg">
-          <Counter value={hud.gold} icon={<CoinIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Vàng" testId="phao-dai-gold" />
-          <Counter value={hud.crystals} icon={<CrystalIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Pha Lê (trả lời đúng câu hỏi để có)" testId="phao-dai-crystals" gainClass="text-cyan-200" />
+        <div className="pd-pill pointer-events-auto flex items-center gap-1 px-1.5 py-1 text-[13px] font-black sm:gap-4 sm:px-4 sm:text-lg">
+          <Counter value={hud.gold} icon={<CoinIcon className="h-[18px] w-[18px] sm:h-6 sm:w-6" />} title="Vàng" testId="phao-dai-gold" />
+          <Counter value={hud.crystals} icon={<CrystalIcon className="h-[18px] w-[18px] sm:h-6 sm:w-6" />} title="Pha Lê (trả lời đúng câu hỏi để có)" testId="phao-dai-crystals" gainClass="text-cyan-200" />
           <span key={hurt} className={hurt ? "animate-[pd-shake_0.4s]" : ""}>
-            <Counter value={hud.lives} icon={<HeartIcon className="h-5 w-5 sm:h-6 sm:w-6" />} title="Mạng" testId="phao-dai-lives" />
+            <Counter value={hud.lives} icon={<HeartIcon className="h-[18px] w-[18px] sm:h-6 sm:w-6" />} title="Mạng" testId="phao-dai-lives" />
           </span>
         </div>
         <div className="pointer-events-auto flex items-center gap-1 sm:gap-2">
@@ -488,12 +570,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           <button
             type="button"
             onClick={() => {
-              const v = speed === 1 ? 2 : 1;
+              const v = ((speed % 3) + 1) as Speed;
               ctrl.setSpeed(v);
               setSpeedState(v);
             }}
             aria-label="Tốc độ"
-            className={`pd-btn h-10 min-w-10 px-1.5 text-sm sm:h-11 sm:min-w-11 sm:px-2 ${speed === 2 ? "pd-gold" : "pd-night pd-ink-sm"}`}
+            className={`pd-btn h-10 min-w-10 px-1.5 text-sm sm:h-11 sm:min-w-11 sm:px-2 ${speed > 1 ? "pd-gold" : "pd-night pd-ink-sm"}`}
           >
             ×{speed}
           </button>
@@ -503,20 +585,32 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
         </div>
       </div>
 
-      {/* Lời mời trả lời giữa hai đợt */}
-      {invite && !asking && !result && (
-        <div className="absolute inset-x-0 top-16 flex justify-center px-2">
-          <div className="pd-panel pd-in flex flex-wrap items-center justify-center gap-2 px-4 py-2.5 text-sm">
-            <span className="pd-ink-sm font-bold">
-              Qua đợt {invite.wave}! +{invite.bonus} vàng. Lấy thêm Pha Lê trước đợt sau?
-            </span>
-            <button type="button" onClick={openQuestion} disabled={cooling} className="pd-btn pd-gold rounded-xl px-3 py-1">
-              Trả lời
-            </button>
-            <button type="button" onClick={() => setInvite(null)} className="pd-btn pd-stone pd-ink-sm rounded-xl px-3 py-1">
-              Để sau
-            </button>
+      {/* Lá đã có: hàng biểu tượng dưới ô đợt */}
+      {hud.perks > 0 && !bossIntro && (
+        <div className="absolute left-2 top-[3.6rem] flex max-w-[40vw] flex-wrap gap-1 sm:left-3 sm:top-[4.1rem]" data-testid="phao-dai-owned">
+          {ctrl.game.perks.map((id) => (
+            <PerkIcon key={id} id={id} className="h-7 w-7 sm:h-8 sm:w-8" />
+          ))}
+        </div>
+      )}
+
+      {building && selected == null && (
+        <div className={`pointer-events-none absolute inset-x-0 flex justify-center px-2 ${hud.perks > 0 ? "top-[6rem] sm:top-[4.4rem]" : "top-[3.9rem] sm:top-[4.4rem]"}`}>
+          <WavePreview g={ctrl.game} bonus={bonus} />
+        </div>
+      )}
+
+      {warn && !bossIntro && !result && (
+        <div key={warn.key} className="pointer-events-none absolute inset-x-0 top-[7rem] flex justify-center px-3" data-testid="phao-dai-warn" role="status">
+          <div className="pd-in text-center">
+            <div className="pd-ink text-3xl font-black uppercase text-[#ff7a3c]">{warn.name}!</div>
+            <div className="pd-ink-sm mt-0.5 rounded-full bg-[#181434]/80 px-3 py-0.5 text-sm font-black text-amber-100">{warn.tip}</div>
           </div>
+        </div>
+      )}
+      {hud.burning > 0 && !warn && !result && (
+        <div className="pointer-events-none absolute inset-x-0 top-[7rem] flex justify-center px-3">
+          <div className="pd-ink-sm motion-safe:animate-pulse rounded-full border-[2.5px] border-[#1a1530] bg-gradient-to-b from-orange-400 to-rose-600 px-3 py-1 text-sm font-black text-white">Tháp đang cháy! Chạm vào tháp để dập lửa</div>
         </div>
       )}
 
@@ -529,107 +623,20 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
       )}
 
       {/* Bảng xây / nâng cấp */}
-      {selected != null && !over && !asking && (
+      {selected != null && !over && !asking && !perkOpen && (
         <div className="absolute inset-x-0 bottom-[80px] flex justify-center px-2" data-testid="phao-dai-panel">
-          <div className="pd-panel pd-in relative w-full max-w-xl p-3 pt-4">
-            <button type="button" onClick={() => setSelected(null)} className="pd-btn pd-red pd-ink-sm absolute -right-2 -top-3 grid h-9 w-9 place-items-center rounded-full text-sm" aria-label="Đóng">
-              ✕
-            </button>
-            {!sel ? (
-              <>
-                <div className="pd-ribbon pd-ink-sm absolute -top-3.5 left-4 px-3 py-0.5 text-sm font-black">Xây tháp</div>
-                <div className="mt-1 grid grid-cols-3 gap-2 sm:gap-3">
-                  {TOWER_KINDS.map((k, n) => {
-                    const def = TOWERS[k];
-                    const cost = def.levels[0].gold;
-                    const can = hud.gold >= cost;
-                    return (
-                      <button key={k} type="button" data-build={k} data-dim={!can} title={`${def.desc} (phím ${n + 1})`} onClick={() => buildAt(selected, k)} className={`pd-card relative flex flex-col bg-gradient-to-b text-left sm:flex-row sm:items-center ${CARD_BG[k]}`}>
-                        <div className="grid place-items-center self-stretch bg-[radial-gradient(circle_at_50%_45%,rgba(255,255,255,.45),transparent_65%)] pt-1 sm:w-[5.2rem] sm:shrink-0 sm:pt-0">
-                          <TowerArt kind={k} className="h-[3.6rem] w-[3.6rem] sm:h-[5rem] sm:w-[5rem]" />
-                        </div>
-                        <div className="w-full flex-1 px-1.5 pb-1 text-center sm:py-1.5 sm:pl-0 sm:text-left">
-                          <div className="pd-ink-sm text-[13px] font-black leading-tight text-white sm:text-base">{def.name}</div>
-                          <div className="pd-ink-sm mt-0.5 text-[10px] font-bold leading-tight text-white/95 sm:text-[11px]">{REACH[k]}</div>
-                          <div className="pd-ink-sm mt-0.5 flex items-center justify-center gap-1 text-sm font-black text-amber-200 sm:justify-start">
-                            <CoinIcon className="h-4 w-4" /> {cost}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="flex items-center gap-3 pr-6">
-                  <div className={`pd-card grid h-16 w-16 shrink-0 place-items-center bg-gradient-to-b ${CARD_BG[sel.kind]}`}>
-                    <TowerArt kind={sel.kind} className="h-14 w-14" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="pd-ink-sm flex flex-wrap items-center gap-x-2 font-black">
-                      <span className="text-lg">{TOWERS[sel.kind].name}</span>
-                      <span className="text-sm text-amber-200">cấp {sel.level + 1}</span>
-                    </div>
-                    <div className="mt-0.5 flex gap-0.5" aria-hidden>
-                      {TOWERS[sel.kind].levels.map((_, i) => (
-                        <span key={i} className={`pd-ink-sm text-base leading-none ${i <= sel.level ? "text-amber-300" : "text-slate-600"}`}>
-                          ★
-                        </span>
-                      ))}
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-1 text-[11px] font-bold">
-                      {sel.kind === "barracks" ? (
-                        <>
-                          <Chip>3 {SOLDIERS.names[sel.level]}</Chip>
-                          <Chip>máu {TOWERS.barracks.levels[sel.level].soldierHp}</Chip>
-                          <Chip>đánh {TOWERS.barracks.levels[sel.level].damage}</Chip>
-                          <Chip>gọi lại sau {TOWERS.barracks.levels[sel.level].respawn} giây</Chip>
-                        </>
-                      ) : (
-                        <>
-                          <Chip>Sát thương {TOWERS[sel.kind].levels[sel.level].damage}</Chip>
-                          <Chip>{TOWERS[sel.kind].levels[sel.level].rate} phát/giây</Chip>
-                          <Chip>tầm {TOWERS[sel.kind].levels[sel.level].range}</Chip>
-                        </>
-                      )}
-                      {sel.kind === "alchemy" && <Chip>độc {TOWERS.alchemy.levels[sel.level].poison}/giây, xuyên giáp</Chip>}
-                      {sel.kind === "tesla" && <Chip>giật {TOWERS.tesla.levels[sel.level].chain} quái</Chip>}
-                      {sel.kind === "frost" && <Chip>chậm {Math.round((TOWERS.frost.levels[sel.level].slow ?? 0) * 100)}%</Chip>}
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-3 flex gap-2">
-                  {up ? (
-                    <button
-                      type="button"
-                      data-action="upgrade"
-                      data-dim={!(hud.gold >= up.gold && hud.crystals >= up.crystals)}
-                      onClick={() =>
-                        act(upgrade(ctrl.game, sel.id), () => {
-                          const p = ctrl.game.map.pads[sel.pad];
-                          ctrl.shine(p.x, p.z);
-                          sound.play("upgrade");
-                        })
-                      }
-                      className="pd-btn pd-gold flex flex-1 flex-wrap items-center justify-center gap-x-2 px-3 py-2"
-                    >
-                      Nâng cấp {sel.level + 2}
-                      <span className="flex items-center gap-1 text-sm">
-                        <CoinIcon className="h-4 w-4" /> {up.gold} + <CrystalIcon className="h-4 w-4" /> {up.crystals}
-                      </span>
-                    </button>
-                  ) : (
-                    <div className="pd-pill pd-ink-sm flex-1 py-2 text-center text-sm font-black text-amber-200">Cấp tối đa</div>
-                  )}
-                  <button type="button" data-action="sell" onClick={() => act(sell(ctrl.game, sel.id), () => setSelected(null))} className="pd-btn pd-red pd-ink-sm px-3 py-2 text-sm">
-                    Bán +{sellValue(sel)}
-                  </button>
-                </div>
-                {up && hud.crystals < up.crystals && <p className="pd-ink-sm mt-2 text-xs font-bold text-sky-200">Cần Pha Lê: bấm “Trả lời lấy Pha Lê” ở dưới.</p>}
-              </>
-            )}
-          </div>
+          <TowerPanel
+            g={ctrl.game}
+            sel={sel}
+            gold={hud.gold}
+            crystals={hud.crystals}
+            onBuild={(k) => buildAt(selected, k)}
+            onUpgrade={() => upgradeAt(selected)}
+            onBranch={(b) => upgradeAt(selected, b)}
+            onFocus={(f) => sel && act(setFocus(ctrl.game, sel.id, f))}
+            onSell={() => sel && act(sell(ctrl.game, sel.id), () => setSelected(null))}
+            onClose={() => setSelected(null)}
+          />
         </div>
       )}
 
@@ -642,7 +649,14 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               <span className="sm:hidden">Đợt {hud.wave + 1} {"▶\uFE0E"}</span>
             </button>
           ) : (
-            hud.phase === "wave" && (
+            hud.phase === "wave" && hud.early != null ? (
+              <button type="button" onClick={startNext} data-testid="phao-dai-early" title="Phím Cách" className="pd-btn pd-red pd-ink-sm h-14 px-3 text-sm leading-tight sm:px-5 sm:text-base">
+                Gọi đợt {hud.wave + 1} sớm
+                <span className="flex items-center justify-center gap-1 text-amber-100">
+                  <CoinIcon className="h-4 w-4" /> +{hud.early}
+                </span>
+              </button>
+            ) : hud.phase === "wave" && (
               <div className="pd-pill flex h-14 flex-col justify-center rounded-2xl px-4">
                 <div className="pd-ink-sm text-xs font-bold text-sky-200">Đợt {hud.wave}</div>
                 <div className="pd-ink-sm text-sm font-black">Còn {hud.left} quái</div>
@@ -662,8 +676,16 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
             `Chờ ${Math.ceil((cooldownUntil - now) / 1000)}s`
           ) : (
             <>
-              <span className="hidden sm:inline">Trả lời lấy Pha Lê</span>
-              <span className="sm:hidden">Lấy Pha Lê</span>
+              <span>
+                <span className="hidden sm:inline">Trả lời lấy Pha Lê</span>
+                <span className="sm:hidden">Lấy Pha Lê</span>
+                {/* chuỗi đúng liền: đầy thanh thì câu đó được thêm 1 Pha Lê */}
+                <span className="mt-0.5 flex justify-center gap-1" title={`Đúng liền ${streakNeed} câu: thêm 1 Pha Lê`} data-streak={hud.streak}>
+                  {Array.from({ length: streakNeed }, (_, i) => (
+                    <span key={i} className={`h-2 w-5 rounded-full border-[1.5px] border-[#1a1530] ${i < hud.streak % streakNeed ? "bg-amber-300" : "bg-[#1a1530]/45"}`} />
+                  ))}
+                </span>
+              </span>
             </>
           )}
         </button>
@@ -693,10 +715,10 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           <SkillButton
             label={SKILLS.meteor.name}
             short="Thiên thạch"
-            cost={SKILLS.meteor.cost}
+            cost={skillCost(ctrl.game, "meteor")}
             wait={hud.skillWait.meteor}
-            cooldown={SKILLS.meteor.cooldown}
-            ready={hud.phase === "wave" && hud.crystals >= SKILLS.meteor.cost && hud.skillWait.meteor === 0}
+            cooldown={skillCooldown(ctrl.game, "meteor")}
+            ready={hud.phase === "wave" && hud.crystals >= skillCost(ctrl.game, "meteor") && hud.skillWait.meteor === 0}
             active={targeting}
             onClick={() => triggerSkill("meteor")}
             className="pd-red"
@@ -708,11 +730,12 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
           <SkillButton
             label={SKILLS.freeze.name}
             short="Đóng băng"
-            cost={SKILLS.freeze.cost}
+            cost={skillCost(ctrl.game, "freeze")}
             wait={hud.skillWait.freeze}
-            cooldown={SKILLS.freeze.cooldown}
-            ready={hud.phase === "wave" && hud.crystals >= SKILLS.freeze.cost && hud.skillWait.freeze === 0}
+            cooldown={skillCooldown(ctrl.game, "freeze")}
+            ready={hud.phase === "wave" && hud.crystals >= skillCost(ctrl.game, "freeze") && hud.skillWait.freeze === 0}
             onClick={() => triggerSkill("freeze")}
+            hint={!!warn && map.roster.boss !== "lavaGolem"}
             className="pd-ice"
             testId="phao-dai-skill-freeze"
             hotkey="E"
@@ -789,26 +812,43 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
         </div>
       )}
 
+      {perkOpen && hud.offer && !asking && !result && (
+        <PerkModal offer={hud.offer} need={hud.need} cooling={cooling ? Math.ceil((cooldownUntil - now) / 1000) : 0} onPick={pickPerk} onAsk={openQuestion} />
+      )}
+
       {asking && <QuestionModal topics={setup.topics} answerTime={diff.answerTime} cooldownUntil={cooldownUntil} onAnswered={onAnswered} onClose={() => setAsking(false)} />}
 
       {result && (
         <div className={`absolute inset-0 z-40 grid place-items-center p-4 ${result.won ? "bg-[radial-gradient(closest-side,rgba(13,10,36,.62),rgba(13,10,36,.18))]" : "bg-slate-950/70"}`} data-testid="phao-dai-result">
-          <div className="pd-panel pd-in relative w-full max-w-md p-6 pt-8 text-center">
+          <div className="pd-panel pd-in relative w-full max-w-md p-6 pt-8 text-center [@media(max-height:500px)]:max-w-xl [@media(max-height:500px)]:p-4 [@media(max-height:500px)]:pt-7">
             <div className={`pd-ink absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-2xl border-[2.5px] border-[#1a1530] px-6 py-1.5 text-2xl font-black sm:text-3xl ${result.won ? "bg-gradient-to-b from-amber-300 to-amber-500" : "bg-gradient-to-b from-rose-400 to-rose-600"}`}>
-              {result.won ? "Pháo đài đứng vững!" : "Pha Lê đã vỡ…"}
+              {result.won ? "Pháo đài đứng vững!" : result.endless ? `Trụ tới đợt ${result.endless}!` : "Pha Lê đã vỡ…"}
             </div>
-            <Stars n={result.won ? (hud.lives >= hud.maxLives * 0.8 ? 3 : hud.lives >= hud.maxLives * 0.4 ? 2 : 1) : 0} />
-            <p className="pd-ink-sm mt-2 text-sm font-semibold text-sky-100">
-              {map.name} · {diff.name} · {result.won ? `thắng cả ${WAVES.length} đợt, còn ${hud.lives} mạng` : `thua ở đợt ${hud.wave}/${WAVES.length}`}
+            <Stars n={result.endless ? 3 : result.won ? (hud.lives >= hud.maxLives * 0.8 ? 3 : hud.lives >= hud.maxLives * 0.4 ? 2 : 1) : 0} />
+            <p className="pd-ink-sm mt-2 text-sm font-semibold text-sky-100 [@media(max-height:500px)]:mt-1">
+              {map.name} · {diff.name} · {result.won ? `thắng cả ${WAVES.length} đợt, còn ${hud.lives} mạng` : result.endless ? `Vô Tận, thêm ${result.endless - WAVES.length} đợt sau trùm` : `thua ở đợt ${hud.wave}/${WAVES.length}`}
             </p>
             {result.newBest && <div className="pd-ribbon mx-auto mt-2 w-fit rounded-full px-3 py-0.5 text-xs font-black text-[#3d2604]">Kỷ lục mới!</div>}
-            <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+            <div className="mt-4 grid grid-cols-3 gap-2 text-sm [@media(max-height:500px)]:mt-2">
               <Stat label="Quái hạ" value={ctrl.game.stats.kills} />
               <Stat label="Câu đúng" value={`${ctrl.game.stats.correct}/${ctrl.game.stats.correct + ctrl.game.stats.wrong}`} />
               <Stat label="Pha Lê nhận" value={ctrl.game.stats.crystalsEarned} />
             </div>
-            {!result.won && ctrl.game.stats.correct < 3 && <p className="mt-3 text-sm font-semibold text-sky-200">Mẹo: trả lời câu hỏi để có Pha Lê nâng tháp lên cấp 2, 3 — tháp mạnh gấp đôi, gấp ba.</p>}
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
+            {!result.won && !result.endless && ctrl.game.stats.correct < 3 && <p className="mt-3 text-sm font-semibold text-sky-200">Mẹo: trả lời câu hỏi để có Pha Lê nâng tháp lên cấp 2, 3 — tháp mạnh gấp đôi, gấp ba.</p>}
+            {ctrl.game.perks.length > 0 && (
+              <div className="mt-3 flex justify-center gap-1.5 [@media(max-height:500px)]:mt-2">
+                {ctrl.game.perks.map((id) => (
+                  <PerkIcon key={id} id={id} className="h-9 w-9" />
+                ))}
+              </div>
+            )}
+            {result.won && (
+              <button type="button" onClick={continueEndless} data-testid="phao-dai-endless" className="pd-btn pd-violet pd-go pd-ink mt-4 w-full py-2.5 text-lg [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-base">
+                Đánh tiếp Vô Tận
+                <span className="pd-ink-sm block text-xs font-bold text-violet-100">Giữ nguyên tháp, quái mạnh dần, xem trụ được tới đợt mấy</span>
+              </button>
+            )}
+            <div className="mt-3 grid grid-cols-2 gap-2.5 [@media(max-height:500px)]:mt-2">
               <button type="button" onClick={onExit} className="pd-btn pd-night pd-ink-sm py-2.5">
                 Đổi bản đồ
               </button>
@@ -865,15 +905,11 @@ function IntroClouds({ show }: { show: boolean }) {
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-2xl border-[2.5px] border-[#1a1530] bg-[#1a1530]/35 p-2">
+    <div className="rounded-2xl border-[2.5px] border-[#1a1530] bg-[#1a1530]/35 p-2 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-center [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:p-1">
       <div className="pd-ink-sm text-xl font-black text-white">{value}</div>
       <div className="text-xs font-semibold text-sky-200">{label}</div>
     </div>
   );
-}
-
-function Chip({ children }: { children: ReactNode }) {
-  return <span className="rounded-full border-2 border-[#1a1530] bg-[#1a1530]/40 px-2 py-0.5 text-sky-100">{children}</span>;
 }
 
 function SkillButton(p: {
@@ -885,6 +921,8 @@ function SkillButton(p: {
   cooldown: number;
   ready: boolean;
   active?: boolean;
+  /** Nhấp nháy mời bấm (trùm đang gồng chiêu chặn được) */
+  hint?: boolean;
   onClick: () => void;
   className: string;
   testId: string;
@@ -902,7 +940,7 @@ function SkillButton(p: {
       data-testid={p.testId}
       data-ready={p.ready}
       data-dim={!p.ready}
-      className={`pd-btn pointer-events-auto relative grid h-[60px] w-[60px] place-items-center rounded-[18px] ${p.className} ${p.active ? "ring-4 ring-amber-300" : ""}`}
+      className={`pd-btn pointer-events-auto relative grid h-[60px] w-[60px] place-items-center rounded-[18px] ${p.className} ${p.active ? "ring-4 ring-amber-300" : p.hint && p.ready ? "ring-4 ring-white motion-safe:animate-bounce" : ""}`}
     >
       {p.children}
       {frac > 0 && (

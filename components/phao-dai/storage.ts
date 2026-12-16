@@ -74,6 +74,17 @@ export function weakDevice() {
   return (nav.deviceMemory ?? 8) <= 4 || (nav.hardwareConcurrency || 4) < 4 || read<boolean>(SLOW_KEY) === true;
 }
 
+const ENDLESS_KEY = "phao-dai:endless";
+/** Kỷ lục Vô Tận: đợt xa nhất theo bản đồ + độ khó */
+export const loadEndless = () => read<Record<string, number>>(ENDLESS_KEY) ?? {};
+export function recordEndless(map: string, d: Difficulty, wave: number) {
+  const all = loadEndless();
+  const k = bestKey(map, d);
+  if (wave <= (all[k] ?? 0)) return false;
+  write(ENDLESS_KEY, { ...all, [k]: wave });
+  return true;
+}
+
 /** Khoá kỷ lục: `<bản đồ>:<độ khó>` */
 export const bestKey = (map: string, d: Difficulty) => `${map}:${d}`;
 

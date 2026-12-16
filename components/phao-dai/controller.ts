@@ -4,7 +4,7 @@
  */
 import { DT, WAVES, isBoss, type Difficulty, type SkillKind } from "@/lib/phao-dai/config";
 import { mapById } from "@/lib/phao-dai/map";
-import { createGame, drainEvents, skillWait, startWave, step, type Game, type GameEvent } from "@/lib/phao-dai/sim";
+import { createGame, drainEvents, earlyBonus, isStunned, perkNeed, skillWait, startWave, step, type Game, type GameEvent } from "@/lib/phao-dai/sim";
 
 export interface Hud {
   gold: number;
@@ -22,6 +22,18 @@ export interface Hud {
   frozen: boolean;
   /** Máu trùm còn lại (phần trăm, làm tròn lên); null = không có trùm trên đường */
   boss: number | null;
+  endless: boolean;
+  /** Vàng nếu gọi sớm đợt kế ngay bây giờ; null = chưa gọi được */
+  early: number | null;
+  /** Phước Lành đang chờ chọn và số câu còn phải đúng để mở lá thứ ba */
+  offer: Game["offer"];
+  need: number;
+  /** Số lá đã có */
+  perks: number;
+  /** Câu đúng liền hiện tại */
+  streak: number;
+  /** Số tháp đang cháy (bị đá lửa) */
+  burning: number;
 }
 
 /** Đoạn máy quay tự bay: mở màn, trùm xuất hiện, ăn mừng */
@@ -52,7 +64,7 @@ const MAX_STEPS = 12;
 
 export class Controller {
   game: Game;
-  speed: 1 | 2 | 4 = 1;
+  speed: 1 | 2 | 3 | 4 = 1;
   userPaused = false;
   asking = false;
   /** Giây thực từ lúc vào trận (cho hiệu ứng) */
@@ -160,6 +172,12 @@ export class Controller {
     return ev;
   }
 
+  /** Đánh tiếp Vô Tận sau khi thắng: thôi ăn mừng, máy quay về khung người chơi */
+  resume() {
+    this.cine = null;
+    this.fx = [];
+  }
+
   hud(): Hud {
     const g = this.game;
     const boss = g.enemies.find((e) => isBoss(e.kind));
@@ -175,6 +193,13 @@ export class Controller {
       skillWait: { meteor: Math.ceil(skillWait(g, "meteor")), freeze: Math.ceil(skillWait(g, "freeze")) },
       frozen: g.phase === "wave" && this.frozenUntil > g.t,
       boss: boss ? Math.ceil((boss.hp / boss.maxHp) * 100) : null,
+      endless: g.endless,
+      early: earlyBonus(g),
+      offer: g.offer,
+      need: perkNeed(g),
+      perks: g.perks.length,
+      streak: g.streak,
+      burning: g.towers.reduce((n, t) => n + (isStunned(g, t) ? 1 : 0), 0),
     };
   }
 
@@ -186,7 +211,7 @@ export class Controller {
     this.asking = v;
   }
 
-  setSpeed(v: 1 | 2 | 4) {
+  setSpeed(v: 1 | 2 | 3 | 4) {
     this.speed = v;
   }
 
@@ -221,4 +246,5 @@ export class Controller {
 
 export const hudEqual = (a: Hud, b: Hud) =>
   a.gold === b.gold && a.crystals === b.crystals && a.lives === b.lives && a.wave === b.wave && a.phase === b.phase && a.left === b.left && a.shieldUsed === b.shieldUsed &&
-  a.skillWait.meteor === b.skillWait.meteor && a.skillWait.freeze === b.skillWait.freeze && a.frozen === b.frozen && a.boss === b.boss;
+  a.skillWait.meteor === b.skillWait.meteor && a.skillWait.freeze === b.skillWait.freeze && a.frozen === b.frozen && a.boss === b.boss &&
+  a.endless === b.endless && a.early === b.early && a.offer === b.offer && a.need === b.need && a.perks === b.perks && a.streak === b.streak && a.burning === b.burning;
