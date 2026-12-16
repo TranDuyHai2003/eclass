@@ -22,6 +22,8 @@ export function Prepare({ measure, ...p }: {
   failed: string | null;
   /** Người mới: làm nổi nút Gợi ý */
   fresh: boolean;
+  /** Mấy trận đầu: chỉ thẳng quân nên ra */
+  guide: boolean;
   /** Đã mở một câu mà chưa trả lời (tải lại trang giữa chừng) */
   pending: boolean;
   /** Đang có hộp thoại che: tắt phím tắt */
@@ -72,12 +74,23 @@ export function Prepare({ measure, ...p }: {
         <div className="pd-prep-scout flex items-center gap-2 rounded-2xl bg-[#141034]/55 p-1.5 pr-2" data-testid="duel-scout" data-foe={foe} data-pick={pick}>
           <TroopBadge kind={foe} className="h-12 w-12 sm:[@media(min-height:501px)]:h-16 sm:[@media(min-height:501px)]:w-16" />
           <p className="min-w-0 flex-1 text-pretty text-[13px] font-semibold leading-snug text-slate-100 sm:[@media(min-height:501px)]:text-[15px]">
-            <b className="text-amber-200">Trinh sát:</b> đối phương ra nhiều <b className="text-rose-200">{TROOPS[foe].name}</b>. Nên ra <b className="text-lime-300">{TROOPS[pick].name}</b>.
+            <b className="text-amber-200">Trinh sát:</b> đối phương ra nhiều <b className="text-rose-200">{TROOPS[foe].name}</b>.{" "}
+            {p.guide ? (
+              <>
+                Nên ra <b className="text-lime-300">{TROOPS[pick].name}</b>.
+              </>
+            ) : (
+              "Quân nào hạ được?"
+            )}
           </p>
-          <span aria-hidden className="pd-ink-sm text-lg font-black text-lime-300">
-            ▸
-          </span>
-          <TroopBadge kind={pick} className="pd-hot h-12 w-12 sm:[@media(min-height:501px)]:h-16 sm:[@media(min-height:501px)]:w-16" />
+          {p.guide && (
+            <>
+              <span aria-hidden className="pd-ink-sm text-lg font-black text-lime-300">
+                ▸
+              </span>
+              <TroopBadge kind={pick} className="pd-hot h-12 w-12 sm:[@media(min-height:501px)]:h-16 sm:[@media(min-height:501px)]:w-16" />
+            </>
+          )}
         </div>
 
         {/* Năm loại quân và khí giới */}
@@ -94,7 +107,7 @@ export function Prepare({ measure, ...p }: {
                 art={<TroopArt kind={k} className="h-full w-full" />}
                 tag={`${d.count} con`}
                 count={n}
-                hot={k === pick}
+                hot={p.guide && k === pick}
                 canAdd={canAdd(k) && !p.sending}
                 canSub={n > 0 && !p.sending}
                 onAdd={() => squad(k, 1)}
@@ -153,8 +166,8 @@ export function Prepare({ measure, ...p }: {
         <button type="button" onClick={p.onAsk} disabled={asks <= 0 || p.sending} data-testid="duel-ask" className={`pd-prep-ask pd-btn pd-ink-sm flex min-h-12 min-w-0 items-center justify-center gap-1.5 px-2 py-1 text-[15px] leading-tight sm:text-base ${asks > 0 ? "pd-blue" : "pd-stone"}`}>
           <CrystalIcon className="h-6 w-6 shrink-0" />
           <span className="text-left">
-            {p.pending ? "Làm tiếp câu hỏi" : asks > 0 ? "Trả lời câu hỏi" : "Hết lượt hỏi"}
-            <span className="block text-[12px] font-bold">{p.pending ? "đồng hồ đang chạy" : asks > 0 ? `còn ${asks} câu, đúng +1` : "hiệp sau có thêm"}</span>
+            {p.pending ? "Làm tiếp câu hỏi" : asks > 0 ? `Trả lời câu hỏi (${asks})` : "Hết lượt hỏi"}
+            <span className="block text-[12px] font-bold">{p.pending ? "đồng hồ đang chạy" : asks > 0 ? `đúng: +1 Pha Lê, +1 Hiệu Lệnh` : "hiệp sau có thêm"}</span>
           </span>
         </button>
         <div className="pd-prep-extra flex min-w-0 gap-2" role="group" aria-label="Phép, chọn một">

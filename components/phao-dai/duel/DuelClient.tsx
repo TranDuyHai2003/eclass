@@ -10,7 +10,7 @@ import { applyHome, homePower, type HomeAction } from "@/lib/phao-dai/duel/home"
 import type { DuelEvent } from "@/lib/phao-dai/duel/fight";
 import { advise, autoOrders, checkOrders, scout } from "@/lib/phao-dai/duel/match";
 import { BEATS, RULES, TROOP_KINDS, TROOPS } from "@/lib/phao-dai/duel/rules";
-import type { MatchState, Orders, TroopKind } from "@/lib/phao-dai/duel/types";
+import type { Command, MatchState, Orders, TroopKind } from "@/lib/phao-dai/duel/types";
 import type { Topic } from "@/lib/phao-dai/questions";
 import { sound } from "../audio";
 import { TurnIcon } from "../icons";
@@ -23,15 +23,17 @@ import { DuelError, isOffline, pickApi, type DuelApi } from "./client-api";
 import { FightHud, type Speed } from "./FightHud";
 import { HomeEditor } from "./HomeEditor";
 import { Intro, Lobby } from "./Lobby";
-import { introSeen, loadNotes, markIntroSeen, noteAnswer, notePending, noteRound } from "./notes";
+import { introSeen, loadNotes, markIntroSeen, noteAnswer, noteCommands, notePending, noteRound } from "./notes";
 import { EMPTY, Prepare } from "./Prepare";
 import { MatchResult, RoundEnd } from "./Results";
-import type { DuelStageProps, StageTick } from "./stage-types";
+import type { DuelStageProps, StageControl, StageTick } from "./stage-types";
 
 const DuelStage = memo(dynamic(() => import("./DuelStage"), { ssr: false }) as React.ComponentType<DuelStageProps>);
 
 type Phase = "lobby" | "home" | "prep" | "fight" | "round" | "end";
 const TOP = 58;
+/** Mấy trận đầu thì nói thẳng nên ra quân nào; sau đó em tự đọc trinh sát mà chọn */
+const GUIDED = 3;
 const TOWER_SFX = { cannon: "cannon", tesla: "zap", frost: "frost", archer: "arrow", alchemy: "toss" } as const;
 
 /** Máy không vẽ được 3D (WebGL tắt, hết bộ nhớ): vẫn chơi được, chỉ không có cảnh */
@@ -63,6 +65,10 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
   const [fight, setFight] = useState<DuelStageProps["fight"]>(null);
   const [res, setRes] = useState<RoundRes | null>(null);
   const [sending, setSending] = useState(false);
+  /** Hiệp đã diễn xong, đang gửi lệnh để chốt */
+  const [settling, setSettling] = useState(false);
+  /** Phó tướng hô thay mọi lệnh */
+  const [deputy, setDeputy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const [starting, setStarting] = useState<string | null>(null);
   const [homeBusy, setHomeBusy] = useState(false);
@@ -91,6 +97,9 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
   /** Máy chủ có thể đã ghi câu trả lời mà máy này chưa biết */
   const stale = useRef(false);
   const live = useRef(false);
+  const control = useRef<StageControl | null>(null);
+  /** Hiệp đang diễn: cần đủ để chốt với máy chủ */
+  const current = useRef<{ m: ActiveMatch; o: Orders; closing: boolean } | null>(null);
 
   const say = useCallback((text: string, good = false) => setToast({ text, key: Date.now(), good }), []);
   const fail = useCallback((e: unknown) => say(e instanceof Error ? e.message : "Có lỗi, thử lại nhé."), [say]);
@@ -101,6 +110,7 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
     setFight(null);
     setRes(null);
     setFailed(null);
+    setSettling(false);
     setPending(!!loadNotes(m.id).pending);
     setPhase("prep");
   }, []);
@@ -246,19 +256,17 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
     setOrders(list.reduce((a, b) => (risk(b) < risk(a) ? b : a)));
     sound.play("click");
   };
+  /** Máy chủ đã khoá đội hình: diễn hiệp, người chơi hô lệnh ngay trong lúc diễn */
   const play = useCallback(
-    (m: ActiveMatch, o: Orders, r: RoundRes) => {
-      const s = m.state;
-      const hit = percent(r.coreBefore[1], s.sides[1].coreMax) - percent(r.coreAfter[1], s.sides[1].coreMax);
-      const main = mainTroop(o);
-      noteRound(m.id, { round: s.round, hit, smart: main === advise(s), main });
+    (m: ActiveMatch, o: Orders) => {
+      current.current = { m, o, closing: false };
       ticks.set(null);
-      setRes(r);
       setPending(false);
       setSkipped(false);
+      setSettling(false);
       live.current = true;
       setPaused(false);
-      setFight({ id: `${m.id}:${s.round}`, match: s, mine: o });
+      setFight({ id: `${m.id}:${m.state.round}`, match: m.state, mine: o });
       setPhase("fight");
       sound.play("wave");
     },
@@ -271,9 +279,11 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
     if (bad) return say(bad);
     setSending(true);
     try {
-      const r = await api.round({ match: match.id, round: match.state.round, orders });
+      const { state } = await api.open({ match: match.id, round: match.state.round, orders });
       setFailed(null);
-      play(match, orders, r);
+      const m = { ...match, state };
+      setMatch(m);
+      play(m, { ...orders, auto: deputy || noStage });
     } catch (e) {
       if (isOffline(e)) setFailed(e instanceof DuelError ? e.message : "Mất kết nối.");
       else await sync(api, match, e);
@@ -281,35 +291,89 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
       setSending(false);
     }
   };
+  /** Diễn xong (hoặc bỏ qua, hoặc tải lại trang giữa hiệp): gửi các lệnh đã bấm, máy chủ đánh đúng hiệp ấy và trả kết quả */
+  const settle = async (a: DuelApi, m: ActiveMatch, o: Orders, cmds: Command[]) => {
+    const { auto = true, ...plain } = o;
+    setSettling(true);
+    setFailed(null);
+    try {
+      const r = await a.round({ match: m.id, round: m.state.round, orders: plain, cmds, auto });
+      const s = m.state;
+      const main = mainTroop(o);
+      noteRound(m.id, { round: s.round, hit: percent(r.coreBefore[1], s.sides[1].coreMax) - percent(r.coreAfter[1], s.sides[1].coreMax), smart: main === advise(s), main });
+      setFight({ id: `${m.id}:${s.round}`, match: s, mine: { ...o, cmds } });
+      setRes(r);
+      setSettling(false);
+      setPhase("round");
+    } catch (e) {
+      if (isOffline(e)) return setFailed(e instanceof DuelError ? e.message : "Mất kết nối.");
+      setSettling(false);
+      await sync(a, m, e);
+    }
+  };
+  /** Chốt hiệp đang diễn, đúng một lần; `rest` = phần còn lại giao phó tướng */
+  const close = (rest: boolean) => {
+    const c = current.current;
+    if (!c || c.closing || !api) return;
+    c.closing = true;
+    live.current = false;
+    if (rest) control.current?.command("auto");
+    c.o = { ...c.o, cmds: [...(control.current?.commands() ?? [])] };
+    void settle(api, c.m, c.o, c.o.cmds!);
+  };
+  const command = (kind: Command["kind"]) => {
+    const c = current.current;
+    if (!c || !control.current?.command(kind)) return;
+    if (kind === "charge" || kind === "guard") sound.play(kind === "charge" ? "roar" : "build");
+    noteCommands(c.m.id, { round: c.m.state.round, list: control.current.commands(), auto: c.o.auto ?? true });
+  };
   /** Máy chủ không nhận hiệp này (mở hai thẻ, trận để quá lâu): lấy trạng thái thật rồi đi tiếp từ đó */
   const sync = async (a: DuelApi, m: ActiveMatch, e: unknown) => {
     const l = await refresh(a, false);
     if (!l) return setFailed("Mất kết nối.");
     setFailed(null);
     fail(e);
-    if (l.match?.id === m.id) {
+    setFight(null);
+    if (l.match?.id === m.id && !l.match.open) {
       setMatch(l.match);
+      setPhase("prep");
       if (l.match.state.round !== m.state.round) setOrders(EMPTY);
     } else {
       setMatch(null);
       setPhase("lobby");
     }
   };
-
-  const onFightEnd = useCallback(() => {
-    live.current = false;
-    setPhase((x) => (x === "fight" ? "round" : x));
-  }, []);
-  const skip = useCallback(() => {
+  // vào lại trang giữa lúc diễn: đội hình đã khoá ở máy chủ, chốt luôn với các lệnh đã kịp bấm, phần còn lại phó tướng lo
+  const reopened = match?.open && phase === "prep" ? match : null;
+  useEffect(() => {
+    if (!reopened || !api) return;
+    const saved = loadNotes(reopened.id).cmds;
+    const mine = saved?.round === reopened.state.round ? saved : null;
+    const last = mine?.list.at(-1)?.at ?? 0;
+    const o: Orders = { ...reopened.open!, auto: mine?.auto ?? true, cmds: mine ? [...mine.list, { at: last + 1, kind: "auto" }] : [] };
+    current.current = { m: reopened, o, closing: true };
     setSkipped(true);
-    onFightEnd();
-  }, [onFightEnd]);
+    setFight({ id: `${reopened.id}:${reopened.state.round}`, match: reopened.state, mine: o });
+    setPhase("fight");
+    void settle(api, reopened, o, o.cmds!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi vừa vào lại trận
+  }, [reopened, api]);
+
+  const closer = useRef(close);
+  useEffect(() => {
+    closer.current = close;
+  });
+  const onFightEnd = useCallback(() => closer.current(false), []);
+  const skip = useCallback(() => {
+    closer.current(true);
+    setSkipped(true);
+  }, []);
   // diễn xong: cập nhật trạng thái trận; hiệp cuối thì ngắm cảnh một chút rồi sang tổng kết
   const over = phase === "round" && !!res?.end;
   useEffect(() => {
     if (phase !== "round" || !res) return;
     ticks.set(null);
-    setMatch((m) => m && { ...m, state: res.state });
+    setMatch((m) => m && { ...m, state: res.state, open: null });
     if (res.end) sound.play(res.end.won ? "win" : "lose");
   }, [phase, res, ticks]);
   useEffect(() => {
@@ -329,7 +393,7 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
 
   // cảnh 3D hỏng hoặc đứng hình thì không bắt em chờ mãi
   useEffect(() => {
-    if (phase !== "fight" || paused) return;
+    if (phase !== "fight" || paused || settling) return;
     if (noStage) {
       const id = setTimeout(onFightEnd, 600);
       return () => clearTimeout(id);
@@ -344,7 +408,7 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
       if (still >= 8) skip();
     }, 1500);
     return () => clearInterval(id);
-  }, [phase, paused, noStage, ticks, onFightEnd, skip]);
+  }, [phase, paused, settling, noStage, ticks, onFightEnd, skip]);
 
   const onTick = useCallback((t: StageTick) => void (live.current && ticks.set(t)), [ticks]);
   const onEvents = useCallback((ev: DuelEvent[]) => {
@@ -356,8 +420,12 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
       else if (e.type === "tower") sound.play(TOWER_SFX[e.kind]);
       else if (e.type === "meteor") sound.play("meteor");
       else if (e.type === "spell" && e.kind === "freeze") sound.play("freeze");
+      else if (e.type === "warn" && e.side) sound.play("wave");
+      else if (e.type === "call" && e.side) sound.play(e.kind === "charge" ? "roar" : "build");
+      else if (e.type === "fall" && e.kind === "golem") sound.play("boom");
     }
   }, []);
+  const onControl = useCallback((c: StageControl | null) => void (control.current = c), []);
   const onReady = useCallback(() => setReady(true), []);
   const onSelectSlot = useCallback((s: number) => setSlot(s), []);
 
@@ -454,14 +522,15 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
               mine={inMatch ? shown!.sides[0].home : lobby.home}
               theirs={inMatch ? shown!.sides[1].home : null}
               coreLeft={coreLeft}
-              fight={skipped && phase !== "fight" ? null : fight}
+              fight={skipped ? null : fight}
+              onControl={onControl}
               speed={speed}
               paused={paused}
               turn={turn}
               selectedSlot={phase === "home" ? slot : null}
               onSelectSlot={onSelectSlot}
               insetTop={TOP}
-              insetBottom={inMatch && phase !== "prep" ? 70 : bottom}
+              insetBottom={inMatch && phase !== "prep" ? 96 : bottom}
               onReady={onReady}
               onFightEnd={onFightEnd}
               onTick={onTick}
@@ -549,13 +618,17 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
             sending={sending}
             failed={failed}
             fresh={lobby?.log.length === 0 || st.round === 1}
+            guide={(lobby?.log.filter((x) => x.attack).length ?? 0) < GUIDED}
             busy={asking || quitting || !!ask}
             measure={measure}
           />
         </div>
       )}
-      {phase === "fight" && fight && <FightHud key={fight.id} round={fight.match.round} ticks={ticks} speed={speed} onSpeed={setSpeed} paused={paused} onPause={setPaused} onSkip={skip} />}
-      {phase === "round" && res && !res.end && fight && <RoundEnd res={res} before={fight.match} mine={fight.mine} smart={mainTroop(fight.mine) === advise(fight.match)} onNext={next} />}
+      {phase === "fight" && fight && <FightHud key={fight.id} round={fight.match.round} ticks={ticks} speed={speed} onSpeed={setSpeed} paused={paused} onPause={setPaused} onSkip={skip} onCommand={command} deputy={deputy} onDeputy={(on) => {
+        setDeputy(on);
+        command(on ? "auto" : "manual");
+      }} sending={settling} failed={failed} onRetry={() => current.current && api && void settle(api, current.current.m, current.current.o, current.current.o.cmds ?? [])} />}
+      {phase === "round" && res && !res.end && fight && <RoundEnd res={res} before={fight.match} mine={fight.mine} onNext={next} />}
       {phase === "end" && res?.end && match && <MatchResult res={res} foe={match.foe} notes={loadNotes(match.id)} onLobby={toLobby} onAgain={() => again && void attack(again)} again={starting ? "Đang tới…" : (again?.name ?? null)} />}
 
       {asking && source && st && (

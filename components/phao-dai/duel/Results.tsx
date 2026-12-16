@@ -1,9 +1,10 @@
 "use client";
 /** Kết quả một hiệp và tổng kết trận. Khen điều cụ thể em làm được; thua thì động viên và nhắc là không mất gì. */
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { RoundRes } from "@/lib/phao-dai/duel/api";
 import { storageCap } from "@/lib/phao-dai/duel/home";
 import { RULES, TROOP_KINDS, TROOPS } from "@/lib/phao-dai/duel/rules";
+import { tellRound } from "@/lib/phao-dai/duel/story";
 import type { MatchState, Orders } from "@/lib/phao-dai/duel/types";
 import { StoneIcon } from "../icons";
 import { Stars } from "../ui";
@@ -28,12 +29,12 @@ function Army({ label, orders }: { label: string; orders: Orders }) {
   );
 }
 
-export function RoundEnd({ res, before, mine, smart, onNext }: { res: RoundRes; before: MatchState; mine: Orders; /** Đã ra đúng quân khắc chế làm chủ lực */ smart: boolean; onNext: () => void }) {
+export function RoundEnd({ res, before, mine, onNext }: { res: RoundRes; before: MatchState; /** Lệnh của em, kể cả các lệnh đã hô */ mine: Orders; onNext: () => void }) {
   const max = before.sides.map((s) => s.coreMax);
   const hit = lost(res.coreBefore[1], res.coreAfter[1], max[1]);
   const hurt = lost(res.coreBefore[0], res.coreAfter[0], max[0]);
   const title = hit > hurt ? "Hiệp này em thắng thế!" : hit === hurt ? "Hai bên ngang nhau" : "Đối phương lấn tới";
-  const tip = hit < hurt ? (smart ? "Em ra đúng quân rồi. Trả lời thêm câu hỏi để rèn khí giới, quân sẽ mạnh hơn." : "Nhìn trinh sát hiệp sau rồi ra đúng quân khắc chế nhé.") : res.kills[0] > res.kills[1] ? `Quân em hạ được ${res.kills[0]} quân địch.` : null;
+  const tale = useMemo(() => tellRound(before, mine), [before, mine]);
   const next = before.round + 1;
   return (
     <div className="absolute inset-0 z-20 flex items-end justify-center p-3 sm:items-center" data-testid="duel-round-end" role="dialog" aria-modal="true" aria-label={`Kết quả hiệp ${before.round}`}>
@@ -48,7 +49,18 @@ export function RoundEnd({ res, before, mine, smart, onNext }: { res: RoundRes; 
           <Army label="Em đã ra" orders={mine} />
           <Army label="Đối phương" orders={res.foeOrders} />
         </div>
-        {tip && <p className="mt-2 text-sm font-semibold text-slate-100">{tip}</p>}
+        <div className="mt-2 flex items-center gap-2.5 rounded-2xl bg-[#141034]/45 p-2 text-left" data-testid="duel-tale">
+          {tale.hero && (
+            <span className="shrink-0 text-center text-[11px] font-bold leading-tight text-amber-200">
+              <TroopBadge kind={tale.hero.kind} className="mx-auto h-12 w-12" />
+              công {tale.hero.share}%
+            </span>
+          )}
+          <p className="text-sm font-semibold leading-snug text-slate-100">
+            {tale.why}
+            {tale.next && <span className="block text-lime-200">{tale.next}</span>}
+          </p>
+        </div>
         <button type="button" autoFocus onClick={onNext} data-testid="duel-next" className="pd-btn pd-green pd-ink mt-3 w-full py-2 text-xl">
           Sang hiệp {next}
         </button>

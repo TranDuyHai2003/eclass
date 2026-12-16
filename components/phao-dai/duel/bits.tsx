@@ -2,13 +2,14 @@
 /** Mảnh giao diện dùng chung của "Đấu Pha Lê": bố cục theo cỡ màn, ảnh có phương án thay, thanh hai Pha Lê, hộp thoại */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { coreHp, TROOPS } from "@/lib/phao-dai/duel/rules";
+import { SHORT } from "@/lib/phao-dai/duel/story";
 import type { MatchState, TroopKind } from "@/lib/phao-dai/duel/types";
 import { FullscreenButton } from "../fullscreen";
 import { SoundIcon, StoneIcon, TroopIcon } from "../icons";
 import { boostCss } from "../ui";
 import type { StageTick } from "./stage-types";
 
-export const SHORT: Record<TroopKind, string> = { guard: "Lính Gác", wolf: "Sói", archer: "Xạ Thủ", bat: "Dơi", golem: "Golem" };
+export { SHORT };
 export const TROOP_BG: Record<TroopKind, string> = {
   guard: "from-[#7fb8f7] to-[#3763bd]",
   wolf: "from-[#a79bd8] to-[#564a94]",
@@ -36,8 +37,12 @@ const CSS = boostCss(`
 .pd-fill-foe{margin-left:auto;background:linear-gradient(#ffc1a8,#f7604a 50%,#bd2430)}
 .pd-nudge{animation:pd-nudge 1.6s ease-in-out infinite}
 .pd-dot{animation:pd-dot 1.8s ease-in-out infinite}
+.pd-call{outline:3px solid #ffe066;outline-offset:1px;animation:pd-call .7s ease-in-out infinite}
+.pd-alarm{animation:pd-alarm .45s ease-in-out infinite alternate}
 .pd-stamp{animation:pd-stamp 2.2s cubic-bezier(.3,1.4,.5,1) both}
 @keyframes pd-nudge{0%,100%{transform:none}50%{transform:translateY(-3px)}}
+@keyframes pd-call{0%,100%{transform:none}50%{transform:scale(1.05)}}
+@keyframes pd-alarm{from{transform:scale(1)}to{transform:scale(1.07)}}
 @keyframes pd-dot{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 @keyframes pd-stamp{0%{opacity:0;transform:scale(1.7)}14%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0;transform:scale(1.02)}}
 @media (min-width:640px){
@@ -45,7 +50,7 @@ const CSS = boostCss(`
   .pd-prep{gap:9px 12px;grid-template-columns:minmax(236px,320px) minmax(0,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"scout cards" "extra cards" "ask go"}
   .pd-units{grid-template-columns:repeat(6,minmax(0,1fr))}
 }
-@media (prefers-reduced-motion:reduce){.pd-nudge,.pd-dot,.pd-stamp{animation:none}.pd-fill{transition:none}}
+@media (prefers-reduced-motion:reduce){.pd-nudge,.pd-dot,.pd-stamp,.pd-call,.pd-alarm{animation:none}.pd-fill{transition:none}}
 `);
 export const DuelStyles = () => <style>{CSS}</style>;
 
@@ -125,13 +130,20 @@ export function percent(core: number, max: number) {
   return Math.min(99, Math.max(1, Math.round((core / max) * 100)));
 }
 
-function CoreBar({ name, core, max, foe = false }: { name: string; core: number; max: number; foe?: boolean }) {
+function CoreBar({ name, core, max, units, foe = false }: { name: string; core: number; max: number; /** Quân còn lại, chỉ lúc giao tranh */ units?: number; foe?: boolean }) {
   const p = percent(core, max);
   return (
     <div className="min-w-0 flex-1" data-testid={foe ? "duel-core-foe" : "duel-core-mine"} data-left={p}>
       <div className={`pd-ink-sm flex items-baseline justify-between gap-1 text-[11px] font-black leading-none sm:text-[13px] ${foe ? "flex-row-reverse" : ""}`}>
         <span className="min-w-0 truncate pb-1 pt-0.5">{name}</span>
-        <span className="shrink-0 tabular-nums text-amber-100">{p}%</span>
+        <span className={`flex shrink-0 items-baseline gap-1.5 tabular-nums text-amber-100 ${foe ? "flex-row-reverse" : ""}`}>
+          {units !== undefined && (
+            <span className={foe ? "text-rose-200" : "text-sky-200"} data-testid={foe ? "duel-units-foe" : "duel-units-mine"}>
+              {units} quân
+            </span>
+          )}
+          {p}%
+        </span>
       </div>
       <div className="pd-bar" role="progressbar" aria-label={`Pha Lê của ${name}`} aria-valuenow={p} aria-valuemin={0} aria-valuemax={100}>
         <div className={`pd-fill ${foe ? "pd-fill-foe" : "pd-fill-mine"}`} style={{ width: `${(100 * Math.max(0, core)) / max}%` }} />
@@ -150,12 +162,12 @@ export function MatchTop({ foe, state, round, rounds, ticks, onQuit, muted, onMu
         ←
       </button>
       <div className="mx-auto flex min-w-0 max-w-3xl flex-1 items-center gap-1.5 text-white sm:gap-3">
-        <CoreBar name="Nhà em" core={core[0]} max={state.sides[0].coreMax || coreHp(state.sides[0].home)} />
+        <CoreBar name="Nhà em" core={core[0]} max={state.sides[0].coreMax || coreHp(state.sides[0].home)} units={t?.units[0]} />
         <div className="pd-pill pd-ink-sm shrink-0 whitespace-nowrap px-2 py-1 text-center text-[13px] font-black leading-tight sm:px-3 sm:text-base" data-testid="duel-round">
           <span className="max-sm:block max-sm:text-[10px] max-sm:leading-none max-sm:text-amber-200">Hiệp </span>
           {Math.min(round, rounds)}/{rounds}
         </div>
-        <CoreBar name={foe} core={core[1]} max={state.sides[1].coreMax || coreHp(state.sides[1].home)} foe />
+        <CoreBar name={foe} core={core[1]} max={state.sides[1].coreMax || coreHp(state.sides[1].home)} units={t?.units[1]} foe />
       </div>
       <button type="button" onClick={onMute} aria-label={muted ? "Bật tiếng" : "Tắt tiếng"} aria-pressed={muted} className="pd-btn pd-night pointer-events-auto grid h-10 w-10 shrink-0 place-items-center">
         <SoundIcon muted={muted} />

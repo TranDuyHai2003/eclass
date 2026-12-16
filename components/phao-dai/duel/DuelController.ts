@@ -4,17 +4,25 @@
  */
 import { DT } from "@/lib/phao-dai/config";
 import { CORES, DUEL_MAP, PADS, ROAD_LENGTH, roadAt } from "@/lib/phao-dai/duel/field";
-import { createFight, stepFight, type DuelEvent, type Fight } from "@/lib/phao-dai/duel/fight";
+import { canCall, createFight, stepFight, type DuelEvent, type Fight } from "@/lib/phao-dai/duel/fight";
 import { prepare } from "@/lib/phao-dai/duel/match";
-import type { Home, MatchState, Orders, Side } from "@/lib/phao-dai/duel/types";
+import { RULES } from "@/lib/phao-dai/duel/rules";
+import { Narrator } from "@/lib/phao-dai/duel/story";
+import type { Command, Home, MatchState, Orders, Side } from "@/lib/phao-dai/duel/types";
 import { createGame, type GameEvent, type Shot } from "@/lib/phao-dai/sim";
 import { Controller } from "../controller";
+import type { StageTick } from "./stage-types";
 
 const MAX_STEPS = 24;
-/** Đường dài: diễn nhanh hơn đồng hồ của luật chừng này để một hiệp vẫn dưới 40 giây; kết quả không đổi */
-const TEMPO = 1.4;
+/**
+ * Nhịp diễn so với đồng hồ của luật (kết quả không đổi): hành quân thì nhanh cho khỏi chờ, giáp mặt thì gần bằng thật để kịp xem và bấm lệnh,
+ * địch giơ cờ thì chậm lại cho kịp đỡ, Golem ngã hay Pha Lê vỡ thì chậm hẳn một nhịp.
+ */
+const TEMPO = { march: 2.5, fight: 1.2, siege: 1.6, warn: 0.75, slow: 0.4 };
 /** Hết hiệp còn nán lại bấy nhiêu giây cho quân ngã xong, đá vỡ xong */
-const AFTER = { plain: 1.3, broken: 2.4 };
+const AFTER = { plain: 1.1, broken: 2.8 };
+/** Một câu tường thuật đứng bấy lâu; chuyện lớn hơn thì chen ngang được */
+const LINE_SEC = 2.6;
 const FLY = { ball: 12, arrow: 15, flask: 9 };
 
 /** Viên đạn chỉ để nhìn: sát thương đã tính ngay lúc bắn */
@@ -33,6 +41,14 @@ export class DuelController extends Controller {
   private told = true;
   /** Sự kiện của hiệp từ khung hình trước (âm thanh) */
   duelEvents: DuelEvent[] = [];
+  private cmds: Command[] = [];
+  private narrator: Narrator | null = null;
+  private line: (NonNullable<StageTick["line"]> & { weight: number; at: number }) | null = null;
+  private tempo = TEMPO.march;
+  private slowUntil = -9;
+  /** Vừa khắc chế ở đâu (phần vẽ cho chữ nổi lên) */
+  readonly hits: { x: number; z: number; side: Side; at: number }[] = [];
+  private hitNext: [number, number] = [0, 0];
 
   constructor() {
     super("easy");
@@ -62,8 +78,17 @@ export class DuelController extends Controller {
   }
 
   begin(match: MatchState, mine: Orders) {
-    const { ready: state, orders } = prepare(match, mine);
+    this.cmds = [...(mine.cmds ?? [])];
+    const { ready: state, orders } = prepare(match, { ...mine, cmds: this.cmds });
     this.fight = createFight(state, orders);
+    this.narrator = new Narrator(this.fight);
+    this.line = null;
+    this.tempo = TEMPO.march;
+    this.slowUntil = -9;
+    this.hits.length = 0;
+    this.hitNext = [0, 0];
+    // hiệp mở màn: nhìn sang nhà đối thủ rồi lia về toàn sân
+    if (match.round === 1 && this.follow) Object.assign(this.eye, { x: CORES[1].x, z: CORES[1].z, k: 1.75 });
     this.coreMax = [state.sides[0].coreMax, state.sides[1].coreMax];
     this.game.shots = [];
     this.game.meteors = [];
@@ -82,31 +107,93 @@ export class DuelController extends Controller {
     this.game.puddles = [];
   }
 
+  /** Bấm một lệnh: có hiệu lực ở bước kế tiếp. false = lúc này chưa bấm được */
+  command(kind: Command["kind"]) {
+    const f = this.fight;
+    if (!f || f.over || this.cmds.some((c) => c.at > f.n && c.kind === kind)) return false;
+    if (kind === "meteor" || kind === "freeze") {
+      if (f.spells[0] !== kind) return false;
+    } else if (kind !== "auto" && kind !== "manual" && (!canCall(f, 0) || this.cmds.some((c) => c.at > f.n))) return false;
+    this.cmds.push({ at: f.n + 1, kind });
+    return true;
+  }
+  /** Các lệnh đã bấm trong hiệp, gửi máy chủ để đánh lại y hệt */
+  get commands(): Command[] {
+    return this.cmds;
+  }
+
+  /** Ảnh chụp cho giao diện */
+  snapshot(): StageTick | null {
+    const f = this.fight;
+    if (!f) return null;
+    const units: [number, number] = [0, 0];
+    for (const u of f.units) units[u.side]++;
+    const [me, foe] = f.callers;
+    const on = (c: typeof me) => (c.until > f.t ? c.kind : null);
+    return {
+      t: f.t, core: [f.core[0], f.core[1]], units,
+      call: { left: me.left, ready: canCall(f, 0), mine: on(me), mineLeft: Math.max(0, (me.until - f.t) / RULES.call.sec), foe: on(foe), foeWarn: foe.warn, spell: f.spells[0], met: me.metAt > 0, own: me.own, auto: me.auto },
+      line: this.line && this.clock - this.line.at < LINE_SEC ? this.line : null,
+    };
+  }
+
   /** Nút xoay: người chơi đã tự chọn góc nhìn thì máy quay thôi bám theo trận */
   turnBy(steps: number) {
     this.gestureMoved = true;
     this.turnView?.(steps);
   }
 
-  /** Lia máy quay tới chỗ đang đánh, phóng tới `zoom` lần; người chơi đã tự kéo, xoay trong hiệp này thì thôi */
+  /** Máy quay ôm đám đang đánh, phóng tới `zoom` lần; lúc hành quân thì lùi ra thấy cả hai đạo. Người chơi đã tự kéo, xoay trong hiệp này thì thôi */
   chase(dt: number, zoom: number) {
     const f = this.fight;
     if (!this.follow || this.gestureMoved) return;
     const e = this.eye;
     if (!f && e.k < 1.002) return;
-    let [x, z, k] = [0, 0, 1];
+    let [x, z, k, pace] = [0, 0, 1, 2.6];
     if (f) {
-      const lead = ([0, 1] as Side[]).map((s) => f.units.reduce((m, u) => (u.side === s && u.prog > m ? u.prog : m), 0));
-      // giữa hai mũi quân; một bên hết quân thì theo mũi còn lại
-      const both = f.units.some((u) => u.side === 0) && f.units.some((u) => u.side === 1);
-      const p = roadAt(both ? (lead[0] + ROAD_LENGTH - lead[1]) / 2 : lead[1] > lead[0] ? ROAD_LENGTH - lead[1] : lead[0] || ROAD_LENGTH / 2);
-      [x, z, k] = [p.x, p.z, zoom];
+      const broken = f.core[0] <= 0 ? CORES[0] : f.core[1] <= 0 ? CORES[1] : null;
+      if (broken) [x, z, k, pace] = [broken.x, broken.z, zoom * 1.3, 3.2];
+      else {
+        let [x0, x1, z0, z1, n] = [99, -99, 99, -99, 0];
+        for (const u of f.units) {
+          if (!u.target && !u.siege) continue;
+          const at = u.siege ? CORES[1 - u.side] : u;
+          x0 = Math.min(x0, u.x, at.x);
+          x1 = Math.max(x1, u.x, at.x);
+          z0 = Math.min(z0, u.z, at.z);
+          z1 = Math.max(z1, u.z, at.z);
+          n++;
+        }
+        if (n) {
+          [x, z, pace] = [(x0 + x1) / 2, (z0 + z1) / 2, 1.5];
+          k = Math.max(1.08, Math.min(zoom, (zoom * 7) / Math.max(7, x1 - x0, (z1 - z0) * 1.3)));
+        } else {
+          // chưa ai đánh ai: nhìn khoảng giữa hai mũi quân; một bên hết quân thì theo mũi còn lại
+          const lead = [0, 0];
+          for (const u of f.units) lead[u.side] = Math.max(lead[u.side], u.prog);
+          const p = roadAt(lead[0] && lead[1] ? (lead[0] + ROAD_LENGTH - lead[1]) / 2 : lead[1] ? ROAD_LENGTH - lead[1] : lead[0] || ROAD_LENGTH / 2);
+          [x, z, k, pace] = [p.x, p.z, lead[0] && lead[1] ? 1.06 : 1 + (zoom - 1) * 0.6, 1.2];
+        }
+      }
     }
-    const m = 1 - Math.exp(-dt * (f ? 1.1 * Math.sqrt(this.speed) : 2.6));
+    const m = 1 - Math.exp(-dt * pace * (f ? Math.sqrt(this.speed) : 1));
     e.x += (x - e.x) * m;
     e.z += (z - e.z) * m;
     e.k += (k - e.k) * m;
     this.lookAt?.(e.x, e.z, e.k);
+  }
+
+  /** Nhịp diễn nên có lúc này (xem TEMPO) */
+  private pace(f: Fight) {
+    if (this.clock < this.slowUntil) return TEMPO.slow;
+    const foe = f.callers[1];
+    if (foe.warn && f.callers[0].left > 0 && !f.callers[0].auto) return TEMPO.warn;
+    let siege = false;
+    for (const u of f.units) {
+      if (u.target) return TEMPO.fight;
+      siege ||= u.siege;
+    }
+    return siege ? TEMPO.siege : TEMPO.march;
   }
 
   /** Máu còn lại 0…1 của Pha Lê đang diễn; null = không có hiệp nào */
@@ -138,8 +225,11 @@ export class DuelController extends Controller {
     this.duelEvents = [];
     const f = this.fight;
     if (f && !this.userPaused) {
+      // chậm lại thì ngay, nhanh lên thì từ từ
+      const pace = this.pace(f);
+      this.tempo = pace < this.tempo ? pace : this.tempo + (pace - this.tempo) * Math.min(1, dt * 3);
       if (!f.over) {
-        this.acc += dt * this.speed * TEMPO;
+        this.acc += dt * this.speed * this.tempo;
         for (let n = 0; this.acc >= DT && n < MAX_STEPS && !f.over; n++) {
           stepFight(f);
           this.acc -= DT;
@@ -149,7 +239,9 @@ export class DuelController extends Controller {
         if (this.acc > DT) this.acc = 0;
         if (f.over) this.overAt = this.clock;
       }
-      this.show(f, dt * this.speed * TEMPO);
+      this.show(f, dt * this.speed * this.tempo);
+      const line = this.narrator?.hear(f, this.duelEvents);
+      if (line && (!this.line || line.weight > this.line.weight || this.clock - this.line.at > 1.1)) this.line = { ...line, at: this.clock };
     }
     if (this.fx.length > 400 || (this.fx.length && this.clock - this.fx[0].at > 1.6)) this.fx = this.fx.filter((e) => this.clock - e.at < 1.3);
     return [];
@@ -181,6 +273,18 @@ export class DuelController extends Controller {
     if (g.puddles.length) g.puddles = g.puddles.filter((p) => p.until > g.t);
   }
 
+  private slow(sec: number) {
+    if (this.speed === 1) this.slowUntil = this.clock + sec;
+  }
+
+  /** Đòn khắc chế: chữ nổi lên, thưa thôi cho khỏi rối */
+  private strong(side: Side, x: number, z: number) {
+    if (this.clock < this.hitNext[side]) return;
+    this.hitNext[side] = this.clock + 0.55;
+    this.hits.push({ x, z, side, at: this.clock });
+    if (this.hits.length > 8) this.hits.shift();
+  }
+
   private shoot(kind: Shot["kind"], tower: number, x: number, z: number, tx: number, tz: number, hit: GameEvent | null, sy?: number) {
     const g = this.game;
     const s: Flying = { id: g.nextId++, kind, tower, sx: x, sz: z, sy, x, z, targetId: 0, tx, tz, damage: 0, splash: 0, done: false, hit };
@@ -190,15 +294,20 @@ export class DuelController extends Controller {
   private translate(f: Fight, e: DuelEvent) {
     switch (e.type) {
       case "shoot":
+        if (e.strong) this.strong(f.units.find((u) => u.id === e.from)?.side ?? 0, e.tx, e.tz);
         this.shoot("arrow", -1, e.x, e.z, e.tx, e.tz, { type: "slash", x: e.tx, z: e.tz, by: "soldier", boss: false }, 0.8);
         break;
       case "strike": {
         const by = f.units.find((u) => u.id === e.by);
         this.pushFx({ type: "slash", x: e.x, z: e.z, by: by?.side ? "enemy" : "soldier", boss: by?.kind === "golem" });
-        if (e.strong) this.pushFx({ type: "slash", x: e.x, z: e.z, by: "enemy", boss: false });
+        if (e.strong) {
+          this.pushFx({ type: "slash", x: e.x, z: e.z, by: "enemy", boss: false });
+          this.strong(by?.side ?? 0, e.x, e.z);
+        }
         break;
       }
       case "fall":
+        if (e.kind === "golem") this.slow(0.35);
         if (e.kind === "guard" || e.kind === "archer") this.pushFx({ type: "soldierDown", id: e.id, level: 0, x: e.x, z: e.z, angle: 0 });
         else this.pushFx({ type: "kill", x: e.x, z: e.z, kind: e.kind, gold: 0 });
         break;
@@ -229,7 +338,14 @@ export class DuelController extends Controller {
       case "meteor":
         this.pushFx({ type: "meteor", x: e.x, z: e.z, r: e.r });
         break;
+      case "call": {
+        // cả đạo quân loé lên: vài cột sáng là đủ thấy
+        let n = 0;
+        for (const u of f.units) if (u.side === e.side && n < 4) this.shine(u.x, u.z), n++;
+        break;
+      }
       case "end":
+        if (Math.min(...f.core) <= 0) this.slow(0.9);
         for (const side of [0, 1] as Side[]) if (f.core[side] <= 0) this.pushFx({ type: "lost", at: CORES[side] });
         if (f.core[1] <= 0) this.pushFx({ type: "won" });
         break;
