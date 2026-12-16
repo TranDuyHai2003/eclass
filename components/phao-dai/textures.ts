@@ -186,3 +186,71 @@ export function mistTexture() {
     return toTexture(c);
   });
 }
+
+/** Dấu "chạm vào đây" trên tháp đang cháy: bong bóng xanh có giọt nước, bàn tay chỉ, vòng gợn ở đầu ngón */
+export function tapTexture() {
+  return cached("tap", () => {
+    const S = 192;
+    const { c, g } = canvas(S, S);
+    const ink = "#1a1530";
+    g.lineJoin = g.lineCap = "round";
+    const bubble = () => {
+      g.beginPath();
+      g.roundRect(20, 12, 152, 132, 44);
+      g.moveTo(74, 140);
+      g.lineTo(96, 180);
+      g.lineTo(118, 140);
+    };
+    bubble();
+    g.lineWidth = 18;
+    g.strokeStyle = ink;
+    g.stroke();
+    const sky = g.createLinearGradient(0, 12, 0, 150);
+    sky.addColorStop(0, "#7fe3ff");
+    sky.addColorStop(1, "#1f86ee");
+    g.fillStyle = sky;
+    bubble();
+    g.fill();
+    g.fillStyle = "#ffffff66";
+    g.beginPath();
+    g.ellipse(72, 30, 34, 8, -0.1, 0, Math.PI * 2);
+    g.fill();
+    // giọt nước
+    g.beginPath();
+    g.moveTo(138, 40);
+    g.bezierCurveTo(164, 74, 158, 96, 138, 96);
+    g.bezierCurveTo(118, 96, 112, 74, 138, 40);
+    g.lineWidth = 7;
+    g.strokeStyle = ink;
+    g.stroke();
+    g.fillStyle = "#e9fbff";
+    g.fill();
+    // vòng gợn và bàn tay chỉ
+    g.lineWidth = 7;
+    g.strokeStyle = "#fff3a0";
+    g.beginPath();
+    g.arc(78, 48, 24, Math.PI * 0.95, Math.PI * 2.05);
+    g.stroke();
+    const hand = () => {
+      g.beginPath();
+      g.roundRect(68, 42, 20, 64, 10);
+      g.roundRect(68, 80, 60, 52, 18);
+      g.roundRect(48, 84, 30, 18, 9);
+    };
+    g.lineWidth = 12;
+    g.strokeStyle = ink;
+    hand();
+    g.stroke();
+    g.fillStyle = "#fff4e2";
+    hand();
+    g.fill();
+    g.lineWidth = 4;
+    g.beginPath();
+    for (const x of [93, 106, 118]) {
+      g.moveTo(x, 84);
+      g.lineTo(x, 98);
+    }
+    g.stroke();
+    return toTexture(c);
+  });
+}

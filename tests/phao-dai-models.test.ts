@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { propFiles } from "@/components/phao-dai/props";
-import { TOWER_TOP, towerFile } from "@/components/phao-dai/tower-spec";
+import { tierFiles, TOWER_TOP, towerFile } from "@/components/phao-dai/tower-spec";
 import { towerFiles } from "@/components/phao-dai/Towers";
-import { CREW, ENEMY_LOOK, mapChars, SOLDIER_FILES } from "@/components/phao-dai/chars";
+import { ENEMY_LOOK, mapChars, SOLDIER_FILES, teamChars } from "@/components/phao-dai/chars";
 import { TOWER_KINDS } from "@/lib/phao-dai/config";
 import { decorPlacements } from "@/components/phao-dai/decor";
 import { PROPS } from "@/components/phao-dai/props";
@@ -30,10 +30,33 @@ describe("Pháo Đài Pha Lê: mô hình riêng", () => {
     for (const kind of TOWER_KINDS) assert.ok(fs.statSync(path.join(DIR, `art/thap-${kind}.webp`)).size < 20_000, `ảnh thẻ ${kind}`);
   });
 
+  test("cấp 4: mỗi tháp hai hướng, đủ thân, đầu, phần tự quay và ảnh thẻ; độ cao sàn khớp script, cả tháp dưới 4000 tam giác", () => {
+    const names = TOWER_KINDS.flatMap((kind) => [3, 4].map((tier) => [kind, tier] as const));
+    for (const [kind, tier] of names) {
+      assert.equal(read(towerFile(kind, tier)).extras.top, TOWER_TOP[kind][tier], `${kind} bậc ${tier}`);
+      const tris = tierFiles(kind, tier).reduce((s, f) => s + read(f).tris, 0);
+      assert.ok(tris < 4000, `${kind} bậc ${tier}: ${tris} tam giác`);
+      assert.ok(fs.statSync(path.join(DIR, `art/thap-${kind}-${tier === 3 ? "4a" : "4b"}.webp`)).size < 24_000, `ảnh thẻ ${kind} bậc ${tier}`);
+    }
+    assert.equal(new Set(names.flatMap(([k, t]) => tierFiles(k, t))).size, 12 + 4 + 5);
+    const size = names.flatMap(([k, t]) => tierFiles(k, t)).reduce((s, f) => s + read(f).size, 0);
+    assert.ok(size < 950_000, `${size} byte`);
+  });
+
+  test("lính: năm bậc trại năm mô hình cùng bộ khớp, cùng động tác", () => {
+    const soldiers = SOLDIER_FILES.map((f) => read(`chars/${f}`));
+    const names = (s: (typeof soldiers)[0]) => [s.extras.joints.map((j: { name: string }) => j.name), Object.keys(s.extras.clips)];
+    assert.equal(soldiers.length, 5);
+    for (const s of soldiers) {
+      assert.deepEqual(names(s), names(soldiers[0]));
+      assert.ok(s.tris < 3000, `${s.tris} tam giác`);
+    }
+  });
+
   test("máy yếu, mạng yếu: cả bộ tháp dưới 1,8 MB; quái + lính + người canh của một bản đồ dưới 1,3 MB", () => {
     const size = (files: string[]) => files.reduce((s, f) => s + read(f).size, 0);
     assert.ok(size(towerFiles()) < 1_800_000, `${size(towerFiles())} byte`);
-    const team = [...Object.values(CREW).map((c) => c!.file), ...SOLDIER_FILES];
+    const team = teamChars();
     for (const map of MAPS) {
       const total = size([...mapChars(map), ...team].map((f) => `chars/${f}`));
       assert.ok(total < 1_300_000, `${map.name}: ${total} byte`);

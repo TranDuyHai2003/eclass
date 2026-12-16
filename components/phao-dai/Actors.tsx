@@ -8,12 +8,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { ENEMIES, isBoss, type EnemyKind } from "@/lib/phao-dai/config";
-import { soldierMaxHp, statsOf } from "@/lib/phao-dai/sim";
+import { isStunned, soldierMaxHp, statsOf } from "@/lib/phao-dai/sim";
 import { ActorSet, newAnim, type Anim } from "./actors";
-import { charUrl, CREW, ENEMY_LOOK, FLY_Y, hpBarY, SOLDIER_FILES, SOLDIER_HEIGHT } from "./chars";
+import { charUrl, CREW, crewAt, ENEMY_LOOK, FLY_Y, hpBarY, SOLDIER_FILES, SOLDIER_HEIGHT } from "./chars";
 import type { Controller } from "./controller";
 import { softTexture } from "./textures";
-import { BASE, TOWER_TOP } from "./tower-spec";
+import { BASE, tierOf, TOWER_TOP } from "./tower-spec";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -31,6 +31,7 @@ const FROZEN = new THREE.Color("#d8f6ff");
 const TOXIC = new THREE.Color("#b6ff6a");
 /** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
 const FLASH = new THREE.Color(2.4, 2.4, 2.4);
+const SOOT = new THREE.Color(0.42, 0.36, 0.36);
 const FLASH_SEC = 0.09;
 const HIT_SEC = 0.2;
 /** Xác ngã: động tác ngã rồi nằm, sau đó lún xuống đất */
@@ -68,6 +69,8 @@ interface Corpse {
 /** Lính, người canh: động tác + hướng đang quay */
 interface Person {
   anim: Anim;
+  /** Mô hình đang dùng (lính lên cấp thì đổi) */
+  file: string;
   yaw: number;
   struck: number;
   hp: number;
@@ -94,7 +97,7 @@ function Troop({ file, height, cap, high, sets }: { file: string; height: number
   return null;
 }
 
-export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean; towers: { kind: string; level: number }[] }) {
+export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean; towers: { kind: string; level: number; branch?: 0 | 1 | null }[] }) {
   const map = ctrl.game.map;
   const root = useRef<THREE.Group>(null);
   const sets = useRef<Sets>(new Map());
@@ -112,7 +115,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
     const list = (map.core2 ? [] : Object.values(map.roster)).map((k) => ({ file: ENEMY_LOOK[k].file, height: ENEMY_LOOK[k].height, cap: isBoss(k) ? 4 : 96 }));
     for (const t of towers) {
       const c = CREW[t.kind as keyof typeof CREW];
-      const want = t.kind === "barracks" ? { file: SOLDIER_FILES[t.level], height: SOLDIER_HEIGHT, cap: 48 } : c ? { file: c.file, height: c.height, cap: 16 } : null;
+      const want = t.kind === "barracks" ? { file: SOLDIER_FILES[tierOf(t.level, t.branch)], height: SOLDIER_HEIGHT, cap: 48 } : c ? { file: c.file, height: c.height, cap: 16 } : null;
       if (want && !list.some((x) => x.file === want.file)) list.push(want);
     }
     return list;
@@ -231,7 +234,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
         corpses.current.push({ file: look.file, height: look.height, anim, x: t?.x ?? ev.x, z: t?.z ?? ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: f.at });
         tr.delete(best);
       } else if (ev.type === "soldierDown") {
-        const file = SOLDIER_FILES[ev.level];
+        const file = people.current.get(ev.id)?.file || SOLDIER_FILES[ev.level];
         const anim = people.current.get(ev.id)?.anim ?? newAnim("idle");
         all.get(file)?.play(anim, "death");
         corpses.current.push({ file, height: SOLDIER_HEIGHT, anim, x: ev.x, z: ev.z, y: 0, angle: ev.angle, at: f.at });
@@ -262,7 +265,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
     const person = (id: number, clip: string, yaw: number) => {
       let p = people.current.get(id);
       if (!p) {
-        p = { anim: newAnim(clip, (id * 0.37) % 1), yaw, struck: -9, hp: Infinity, flash: 0, seen: now };
+        p = { anim: newAnim(clip, (id * 0.37) % 1), file: "", yaw, struck: -9, hp: Infinity, flash: 0, seen: now };
         people.current.set(id, p);
       }
       p.seen = now;
@@ -274,9 +277,11 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
     for (const s of g.soldiers) {
       if (s.respawnAt) continue;
       const t = g.towers.find((x) => x.id === s.tower);
-      const set = t && all.get(SOLDIER_FILES[t.level]);
+      const file = t ? SOLDIER_FILES[tierOf(t.level, t.branch)] : "";
+      const set = all.get(file);
       if (!t || !set) continue;
       const p = person(s.id, "idle", s.angle);
+      p.file = file;
       p.yaw = turnTo(p.yaw, s.angle, dt * 10);
       if (s.hp < p.hp - 0.5 && p.hp !== Infinity) p.flash = now + FLASH_SEC;
       p.hp = s.hp;
@@ -294,7 +299,9 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
 
     // ── người canh tháp ──
     for (const t of g.towers) {
-      const yaw = turnTo(ctrl.towerYaw.get(t.id) ?? t.aim, t.aim, dt * 9);
+      const burning = isStunned(g, t);
+      const had = ctrl.towerYaw.get(t.id) ?? t.aim;
+      const yaw = burning ? had : turnTo(had, t.aim, dt * 9);
       ctrl.towerYaw.set(t.id, yaw);
       const c = CREW[t.kind];
       const set = c && all.get(c.file);
@@ -311,9 +318,16 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       }
       if (won) set.play(p.anim, "cheer");
       else if (p.anim.clip !== "attack" || p.anim.k >= 1) set.play(p.anim, "idle");
-      set.advance(p.anim, dt, p.anim.clip === "attack" ? c.attack : 1);
+      // tháp cháy: người canh ám muội, cuống lên
+      set.advance(p.anim, burning ? dt * 3 : dt, p.anim.clip === "attack" ? c.attack : 1);
       const at = map.pads[t.pad];
-      set.put(p.anim, at.x + Math.sin(yaw) * c.z, BASE + TOWER_TOP[t.kind][t.level], at.z + Math.cos(yaw) * c.z, yaw, NORMAL);
+      const tier = tierOf(t.level, t.branch);
+      const spot = crewAt(t.kind, tier);
+      const hit = now - p.struck;
+      // bắn: chồm theo phát bắn rồi về chỗ, thân bẹp một nhịp
+      const kick = hit < 0.3 && !burning ? Math.sin((hit / 0.3) * Math.PI) : 0;
+      const z = spot.z - kick * (t.kind === "cannon" ? 0.1 : -0.05);
+      set.put(p.anim, at.x + Math.sin(yaw) * z, BASE + TOWER_TOP[t.kind][tier] + spot.y, at.z + Math.cos(yaw) * z, yaw, burning ? SOOT : NORMAL, 1, kick * 0.8);
     }
     for (const [id, p] of people.current) if (now - p.seen > 1) people.current.delete(id);
 
