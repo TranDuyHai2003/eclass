@@ -223,8 +223,12 @@ function shakeAmount(ctrl: Controller) {
     const t = f.ev.type;
     if (t === "meteor") a = Math.max(a, 0.28 * (1 - age / 0.5));
     else if (t === "leak") a = Math.max(a, 0.16 * Math.max(0, 1 - age / 0.35));
+    else if (t === "towerStun") a = Math.max(a, 0.2 * (1 - age / 0.5));
+    else if (t === "bossCharge") a = Math.max(a, 0.14 * (1 - age / 0.5));
     else if (t === "boom") a = Math.max(a, 0.035 * Math.max(0, 1 - age / 0.15));
   }
+  // heo đang lao: đất rung đều tới khi dừng
+  for (const e of ctrl.game.enemies) if (e.chargeUntil > ctrl.game.t) a = Math.max(a, 0.05);
   return a;
 }
 

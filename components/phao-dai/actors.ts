@@ -51,7 +51,7 @@ export function poseTable(rig: Rig) {
 const POSE_HEAD = `#include <common>
 uniform highp sampler2D uPose;
 attribute float aBone;
-attribute vec3 aFrame;
+attribute vec4 aFrame;
 mat4 actorPose() {
   int b = int(aBone + 0.5) * 3;
   int f0 = int(aFrame.x + 0.5);
@@ -62,8 +62,15 @@ mat4 actorPose() {
   return transpose(mat4(r0, r1, r2, vec4(0.0, 0.0, 0.0, 1.0)));
 }`;
 
-/** Gắn bước "đặt đỉnh theo khớp" vào một vật liệu có sẵn; `hull` > 0: lưới viền, phồng ra theo pháp tuyến */
-function posed<M extends THREE.Material>(m: M, pose: THREE.DataTexture, key: string, hull = 0): M {
+/** Tinh Anh "Tách Bầy": thân chia ba dải màu theo chiều ngang, đúng ba con sẽ tách ra */
+const TRI = `#include <color_fragment>
+if (vTri.y > 0.0) {
+  vec3 band = mix(mix(vec3(1.0, 0.16, 0.36), vec3(1.0, 0.62, 0.05), smoothstep(-1.12, -0.88, vTri.x)), vec3(0.05, 0.62, 1.0), smoothstep(0.88, 1.12, vTri.x));
+  diffuseColor.rgb = mix(diffuseColor.rgb, band * (0.3 + 1.5 * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15))), 0.82 * vColor.a);
+}`;
+
+/** Gắn bước "đặt đỉnh theo khớp" vào một vật liệu có sẵn; `hull` > 0: lưới viền, phồng ra theo pháp tuyến; `tri` = có dải ba màu */
+function posed<M extends THREE.Material>(m: M, pose: THREE.DataTexture, key: string, hull = 0, tri = false): M {
   const before = m.onBeforeCompile;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
@@ -72,7 +79,10 @@ function posed<M extends THREE.Material>(m: M, pose: THREE.DataTexture, key: str
     s.vertexShader = s.vertexShader
       .replace("#include <common>", hull ? `${POSE_HEAD}\nuniform float uHull;` : POSE_HEAD)
       .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n objectNormal = mat3(actorPose()) * objectNormal;")
-      .replace("#include <begin_vertex>", hull ? "vec3 transformed = (actorPose() * vec4(position + normal * uHull, 1.0)).xyz;" : "vec3 transformed = (actorPose() * vec4(position, 1.0)).xyz;");
+      .replace("#include <begin_vertex>", tri ? "vec3 transformed = (actorPose() * vec4(position, 1.0)).xyz;\n vTri = vec2(position.x * aFrame.w, aFrame.w);" : hull ? "vec3 transformed = (actorPose() * vec4(position + normal * uHull, 1.0)).xyz;" : "vec3 transformed = (actorPose() * vec4(position, 1.0)).xyz;");
+    if (!tri) return;
+    s.vertexShader = s.vertexShader.replace("uniform highp sampler2D uPose;", "uniform highp sampler2D uPose;\nvarying vec2 vTri;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vTri;").replace("#include <color_fragment>", TRI);
   };
   m.customProgramCacheKey = () => `phao-dai-actor-${key}`;
   return m;
@@ -82,7 +92,19 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
-const _y = new THREE.Vector3(0, 1, 0);
+const _e = new THREE.Euler(0, 0, 0, "YXZ");
+
+/** Đỉnh đầu: chỗ cao nhất gần trục giữa của khớp đầu (không có thì mũ nấm, thân) */
+function crownSpot(rig: Rig, m: Model) {
+  const at = (n: string) => rig.joints.findIndex((j) => j.name === n);
+  const bone = [at("head"), at("cap"), at("body"), 0].find((i) => i >= 0)!;
+  const near = rig.height * 0.1;
+  let y = -1;
+  let z = 0;
+  for (let i = 0; i < m.bone.length; i++)
+    if (m.bone[i] === bone && Math.abs(m.position[i * 3]) < near && m.position[i * 3 + 1] > y) [y, z] = [m.position[i * 3 + 1], m.position[i * 3 + 2]];
+  return { bone, y, z };
+}
 
 /** Một đàn cùng mô hình. Mỗi khung hình: begin() → put() từng con → end() */
 export class ActorSet {
@@ -94,6 +116,12 @@ export class ActorSet {
   private readonly rows: Map<string, Row>;
   /** Tỉ lệ để mô hình cao đúng `height` */
   private readonly unit: number;
+  /** Bảng tư thế gốc và chỗ đội vương miện trên khớp đầu (để vật gắn theo đầu nhấp nhô cùng) */
+  private readonly table: Float32Array;
+  private readonly width: number;
+  private readonly top: { bone: number; y: number; z: number };
+  /** 1 / nửa bề rộng dải màu giữa (Tách Bầy) */
+  private readonly band: number;
   private n = 0;
 
   constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022) {
@@ -110,8 +138,12 @@ export class ActorSet {
     this.unit = height / rig.height;
     this.pose = new THREE.DataTexture(t.data, t.width, t.height, THREE.RGBAFormat, THREE.FloatType);
     this.pose.needsUpdate = true;
+    this.table = t.data;
+    this.width = t.width;
+    this.band = 1 / (rig.height * 0.13);
+    this.top = crownSpot(rig, model);
 
-    this.frame = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+    this.frame = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     this.frame.setUsage(THREE.DynamicDrawUsage);
     const make = (m: Pick<Model, "index" | "position" | "bone">, normal: Float32Array) => {
       const g = new THREE.BufferGeometry();
@@ -124,7 +156,7 @@ export class ActorSet {
     };
     const body = make(model, model.normal);
     body.setAttribute("color", model.color);
-    this.mesh = new THREE.InstancedMesh(body, posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam"), cap);
+    this.mesh = new THREE.InstancedMesh(body, posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam", 0, true), cap);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.castShadow = high;
     if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");
@@ -174,16 +206,27 @@ export class ActorSet {
     this.n = 0;
   }
 
-  /** `squash` > 0: bẹp xuống, phình ra (lúc trúng đòn) */
-  put(a: Anim, x: number, y: number, z: number, yaw: number, color: THREE.Color, scale = 1, squash = 0) {
+  /** Chỗ trên đỉnh đầu ở tư thế hiện tại (toạ độ thế giới) */
+  crown(a: Anim, x: number, y: number, z: number, yaw: number, scale: number, out: THREE.Vector3) {
+    const [r0, r1, k] = this.at(a);
+    const row = (k < 0.5 ? r0 : r1) * this.width * 4 + this.top.bone * 12;
+    const d = this.table;
+    const s = this.unit * scale;
+    const of = (c: number) => (d[row + c + 1] * this.top.y + d[row + c + 2] * this.top.z + d[row + c + 3]) * s;
+    const [px, py, pz] = [of(0), of(4), of(8)];
+    return out.set(x + px * Math.cos(yaw) + pz * Math.sin(yaw), y + py, z - px * Math.sin(yaw) + pz * Math.cos(yaw));
+  }
+
+  /** `squash` > 0: bẹp xuống, phình ra (lúc trúng đòn); `pitch` > 0: chúi tới trước; `tri` = thân ba màu */
+  put(a: Anim, x: number, y: number, z: number, yaw: number, color: THREE.Color, scale = 1, squash = 0, pitch = 0, roll = 0, tri = false) {
     if (this.n >= this.cap) return;
     const i = this.n++;
     const s = this.unit * scale;
-    this.mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_y, yaw), _s.set(s * (1 + squash * 0.1), s * (1 - squash * 0.14), s * (1 + squash * 0.1))));
+    this.mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, roll)), _s.set(s * (1 + squash * 0.1), s * (1 - squash * 0.14), s * (1 + squash * 0.1))));
     this.mesh.setColorAt(i, color);
     const [r0, r1, k] = this.at(a);
-    if (a.blend < 1 && a.from >= 0) this.frame.setXYZ(i, a.from, k < 0.5 ? r0 : r1, a.blend);
-    else this.frame.setXYZ(i, r0, r1, k);
+    if (a.blend < 1 && a.from >= 0) this.frame.setXYZW(i, a.from, k < 0.5 ? r0 : r1, a.blend, tri ? this.band : 0);
+    else this.frame.setXYZW(i, r0, r1, k, tri ? this.band : 0);
   }
 
   end() {
@@ -191,7 +234,7 @@ export class ActorSet {
     if (!this.n) return;
     this.mesh.count = this.n;
     this.hull.count = this.n;
-    for (const [b, size] of [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor!, 3], [this.frame, 3]] as const) {
+    for (const [b, size] of [[this.mesh.instanceMatrix, 16], [this.mesh.instanceColor!, 3], [this.frame, 4]] as const) {
       b.clearUpdateRanges();
       b.addUpdateRange(0, this.n * size);
       b.needsUpdate = true;

@@ -1,5 +1,5 @@
 /**
- * Lớp "ảnh dán" cho hiệu ứng (PLAN-do-hoa-moi GĐ 3c, 9): hàng trăm tấm khói / chớp / lửa vẽ trong một lệnh. Ảnh là một bảng 5 × 4 ô
+ * Lớp "ảnh dán" cho hiệu ứng (PLAN-do-hoa-moi GĐ 3c, 9): hàng trăm tấm khói / chớp / lửa vẽ trong một lệnh. Ảnh là một bảng 5 × 5 ô
  * tự vẽ bằng canvas. Màu ra đã nhân alpha nên cùng một lệnh vẽ được cả khói (che nền) lẫn ánh sáng (cộng thêm).
  * Ảnh không chứa màu: kênh đỏ = chỗ sáng / tối của nét vẽ, kênh lục = vân để khói và lửa tan thành mảng rách thay vì mờ đều.
  */
@@ -13,10 +13,11 @@ export const CELL = {
   frost: 8, spark: 9, streak: 10, arc: 11,
   cracks: 12, bubble: 13, slash: 14, shard: 15,
   chevron: 16, rune: 17, beam: 18, pool: 19,
+  swirl: 20, dizzy: 21, warn: 22, plus: 23, leaf: 24,
 } as const;
 export type Cell = keyof typeof CELL;
 const COLS = 5;
-const ROWS = 4;
+const ROWS = 5;
 
 let atlas: THREE.Texture | null = null;
 function atlasTexture() {
@@ -290,6 +291,75 @@ function atlasTexture() {
       g.arc(x, y, q, 3.4, 5.6);
       g.stroke();
     }
+  });
+
+  // luồng gió xoáy: ba cánh lưỡi liềm đuổi nhau
+  at(CELL.swirl, () => {
+    for (const [w, v, a] of [[1, 0.5, 0.45], [0.55, 1, 0.95]])
+      for (let i = 0; i < 6; i++) {
+        const rad = i % 2 ? 40 : 56;
+        const o = (i / 6) * 6.283;
+        g.fillStyle = ink(v, a);
+        g.beginPath();
+        for (let k = 0; k <= 16; k++) g.lineTo(Math.cos(o + k * 0.085) * (rad + w * 5 * Math.sin((k / 16) * 3.14)), Math.sin(o + k * 0.085) * (rad + w * 5 * Math.sin((k / 16) * 3.14)));
+        for (let k = 16; k >= 0; k--) g.lineTo(Math.cos(o + k * 0.085) * (rad - w * 5 * Math.sin((k / 16) * 3.14)), Math.sin(o + k * 0.085) * (rad - w * 5 * Math.sin((k / 16) * 3.14)));
+        g.fill();
+      }
+  });
+  // sao choáng: năm cánh tròn mập, viền đậm
+  at(CELL.dizzy, () => {
+    for (const [k, v] of [[1, 0.05], [0.74, 0.75], [0.46, 1]]) {
+      g.fillStyle = g.strokeStyle = ink(v);
+      g.lineWidth = 12 * k;
+      g.beginPath();
+      for (let i = 0; i < 10; i++) g.lineTo(Math.sin((i / 10) * 6.283) * (i % 2 ? 25 : 52) * k, -Math.cos((i / 10) * 6.283) * (i % 2 ? 25 : 52) * k);
+      g.closePath();
+      g.stroke();
+      g.fill();
+    }
+  });
+  // vòng cảnh báo: vành đôi, tám mũi nhọn chĩa vào trong
+  at(CELL.warn, () => {
+    radial([[0, 0.5, 0.12], [0.7, 0.5, 0.3], [0.95, 0.5, 0.42], [1, 0.5, 0]], 62);
+    g.strokeStyle = g.fillStyle = ink(1);
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(0, 0, 58, 0, 7);
+    g.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * 6.283;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * 30, Math.sin(a) * 30);
+      g.lineTo(Math.cos(a - 0.17) * 51, Math.sin(a - 0.17) * 51);
+      g.lineTo(Math.cos(a + 0.17) * 51, Math.sin(a + 0.17) * 51);
+      g.fill();
+    }
+  });
+  // dấu cộng hồi máu
+  at(CELL.plus, () => {
+    for (const [l, w, v] of [[50, 23, 0.08], [43, 15, 0.8], [39, 9, 1]]) {
+      g.fillStyle = ink(v);
+      g.beginPath();
+      g.roundRect(-l, -w, l * 2, w * 2, 6);
+      g.roundRect(-w, -l, w * 2, l * 2, 6);
+      g.fill();
+    }
+  });
+  // chiếc lá: hai nửa sáng tối, gân giữa
+  at(CELL.leaf, () => {
+    for (const [side, v] of [[-1, 1], [1, 0.62]]) {
+      g.fillStyle = ink(v);
+      g.beginPath();
+      g.moveTo(0, -58);
+      g.bezierCurveTo(34 * side, -30, 36 * side, 22, 0, 48);
+      g.fill();
+    }
+    g.strokeStyle = ink(0.3);
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(0, -40);
+    g.lineTo(0, 62);
+    g.stroke();
   });
 
   // kênh lục: vân loang (hai cỡ hạt) cho bốn ô đầu

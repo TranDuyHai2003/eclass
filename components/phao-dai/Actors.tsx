@@ -7,11 +7,14 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { ENEMIES, isBoss, type EnemyKind } from "@/lib/phao-dai/config";
+import { bossSkill, ELITE, ENEMIES, isBoss, type EnemyKind } from "@/lib/phao-dai/config";
 import { soldierMaxHp, statsOf } from "@/lib/phao-dai/sim";
 import { ActorSet, newAnim, type Anim } from "./actors";
-import { charUrl, CREW, ENEMY_LOOK, FLY_Y, hpBarY, SOLDIER_FILES, SOLDIER_HEIGHT } from "./chars";
+import { glowMaterial } from "./creatures";
+import { charUrl, CREW, ELITE_SIZE, ENEMY_LOOK, FLY_Y, hpBarY, SOLDIER_FILES, SOLDIER_HEIGHT } from "./chars";
 import type { Controller } from "./controller";
+import { lump } from "./batch";
+import { outlineMaterial, smoothNormals } from "./outline";
 import { softTexture } from "./textures";
 import { BASE, TOWER_TOP } from "./tower-spec";
 
@@ -21,6 +24,7 @@ const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 const _right = new THREE.Vector3();
+const _v = new THREE.Vector3();
 const _y = new THREE.Vector3(0, 1, 0);
 const FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const NORMAL = new THREE.Color(1.18, 1.18, 1.18);
@@ -29,6 +33,14 @@ const HERD = [NORMAL, new THREE.Color(1.42, 1.34, 1.26), new THREE.Color(0.98, 1
 const ICY = new THREE.Color("#8fd4ff");
 const FROZEN = new THREE.Color("#d8f6ff");
 const TOXIC = new THREE.Color("#b6ff6a");
+/** Đứng trong lửa / vũng vàng; dính axit; đang choáng; trùm đang gồng */
+const BURNT = new THREE.Color(1.75, 0.86, 0.5);
+const GILDED = new THREE.Color(1.7, 1.35, 0.45);
+const MELTED = new THREE.Color(1.5, 1.6, 0.28);
+const STUNNED = new THREE.Color(1.75, 1.6, 0.95);
+const CASTING = { charge: new THREE.Color(2, 0.75, 0.6), heal: new THREE.Color(0.9, 1.9, 1.2), hurl: new THREE.Color(2.1, 1.05, 0.5) };
+/** Số mảng khiên quanh Tinh Anh trâu, mỗi mảng chặn một phát */
+const MAX_PLATES = 60;
 /** Loé trắng khi trúng đòn (màu nhân > 1 → sáng gần trắng) */
 const FLASH = new THREE.Color(2.4, 2.4, 2.4);
 const FLASH_SEC = 0.09;
@@ -54,6 +66,13 @@ interface Track {
   seen: number;
   ox: number;
   oz: number;
+  /** Con vừa tách ra từ Tinh Anh bay: nở dần từ lúc này */
+  born: number;
+  ward: number;
+  /** Choáng (Thiên Lôi) tới thời điểm này của trận: khác đóng băng, không có khối băng */
+  shock: number;
+  /** Trùm vừa ném đá: để động tác ném chạy hết */
+  lob: boolean;
 }
 interface Corpse {
   file: string;
@@ -64,6 +83,8 @@ interface Corpse {
   y: number;
   angle: number;
   at: number;
+  size: number;
+  tri: boolean;
 }
 /** Lính, người canh: động tác + hướng đang quay */
 interface Person {
@@ -78,6 +99,29 @@ interface Person {
 const turnTo = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 
 type Sets = Map<string, ActorSet>;
+
+/** Vương miện: vành, năm mũi nhọn gắn ngọc; gốc toạ độ ở đáy vành */
+function crownGeometry() {
+  const parts: [THREE.BufferGeometry, string, number][] = [
+    [new THREE.CylinderGeometry(0.2, 0.17, 0.1, 10, 1), "#f5a916", 0.15],
+    [new THREE.CylinderGeometry(0.215, 0.215, 0.03, 10, 1).translate(0, -0.04, 0), "#ffdf5e", 0.25],
+  ];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    parts.push([new THREE.ConeGeometry(0.072, 0.2, 4).translate(0, 0.13, 0.17).rotateY(a), "#ffc928", 0.2]);
+    parts.push([new THREE.OctahedronGeometry(0.04, 0).translate(0, 0.25, 0.17).rotateY(a), "#ff3b6b", 0.5]);
+  }
+  return lump(parts);
+}
+/** Một mảng khiên đá: phiến sáu cạnh, gờ sáng, lõi pha lê */
+function plateGeometry() {
+  const slab = (r: number, d: number) => new THREE.CylinderGeometry(r, r * 1.08, d, 6, 1).rotateX(Math.PI / 2).scale(0.82, 1.15, 1);
+  return lump([
+    [slab(0.3, 0.09), "#e0a63a", 0.1],
+    [slab(0.235, 0.14), "#eef6ff", 0.2],
+    [new THREE.OctahedronGeometry(0.13, 0).scale(0.8, 1.25, 0.8).translate(0, 0, 0.08), "#2fb8ff", 0.75],
+  ]);
+}
 
 /** Tải một mô hình rồi đăng ký vào bảng đàn; chưa tải xong thì con đó chưa hiện, trận vẫn chạy */
 function Troop({ file, height, cap, high, sets }: { file: string; height: number; cap: number; high: boolean; sets: React.RefObject<Sets> }) {
@@ -101,6 +145,14 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
   const bars = useRef<THREE.InstancedMesh>(null);
   const shadows = useRef<THREE.InstancedMesh>(null);
   const ice = useRef<THREE.InstancedMesh>(null);
+  const crowns = useRef<THREE.InstancedMesh>(null);
+  const crownLines = useRef<THREE.InstancedMesh>(null);
+  const plates = useRef<THREE.InstancedMesh>(null);
+  const plateLines = useRef<THREE.InstancedMesh>(null);
+  const extra = useMemo(() => {
+    const [crown, plate] = [crownGeometry(), plateGeometry()];
+    return { crown, crownLine: smoothNormals(crown), plate, plateLine: smoothNormals(plate) };
+  }, []);
   const camera = useThree((s) => s.camera);
   const track = useRef(new Map<number, Track>());
   const people = useRef(new Map<number, Person>());
@@ -133,34 +185,50 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
     let nb = 0;
     let ns = 0;
     let ni = 0;
+    let nc = 0;
+    let np = 0;
     const right = _right.setFromMatrixColumn(camera.matrixWorld, 0);
 
     const blob = (x: number, z: number, r: number) => {
       if (shadows.current && ns < MAX_BARS) shadows.current.setMatrixAt(ns++, _m.compose(_p.set(x, 0.03, z), FLAT, _s.set(r, r, 1)));
     };
-    const bar = (x: number, y: number, z: number, w: number, h: number, ratio: number, ally: boolean) => {
+    const quad = (x: number, y: number, z: number, w: number, h: number, col: THREE.Color) => {
       const b = bars.current;
-      if (!b || nb + 2 > MAX_BARS * 2) return;
-      b.setMatrixAt(nb, _m.compose(_p.set(x, y, z), camera.quaternion, _s.set(w + 0.09, h + 0.09, 1)));
-      b.setColorAt(nb++, _c.set("#1b1f2e"));
-      _p.set(x, y, z).addScaledVector(right, (-(1 - ratio) * w) / 2);
-      b.setMatrixAt(nb, _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), h, 1)));
-      b.setColorAt(nb++, ally ? _c.set("#59c8ff") : _c.setHSL(ratio * 0.33, 0.85, 0.5));
+      if (!b || nb >= MAX_BARS * 2) return;
+      b.setMatrixAt(nb, _m.compose(_p.set(x, y, z), camera.quaternion, _s.set(w, h, 1)));
+      b.setColorAt(nb++, col);
+    };
+    const bar = (x: number, y: number, z: number, w: number, h: number, ratio: number, look: "foe" | "ally" | "ward") => {
+      quad(x, y, z, w + 0.09, h + 0.09, _c.set("#1b1f2e"));
+      const k = ((1 - ratio) * w) / -2;
+      quad(x + right.x * k, y + right.y * k, z + right.z * k, Math.max(0.001, w * ratio), h, look === "ally" ? _c.set("#59c8ff") : look === "ward" ? _c.set("#c4d4f2") : _c.setHSL(ratio * 0.33, 0.85, 0.5));
     };
 
     // ── quái ──
     const tr = track.current;
+    for (let i = ctrl.fx.length - 1; i >= 0 && ctrl.fx[i].seq > seq.current; i--) {
+      const ev = ctrl.fx[i].ev;
+      if (ev.type !== "stun" && ev.type !== "hurl") continue;
+      const t = tr.get(ev.id);
+      if (!t) continue;
+      if (ev.type === "stun") t.shock = ev.until;
+      else {
+        t.lob = true;
+        all.get(ENEMY_LOOK[t.kind].file)?.play(t.anim, "attack", true);
+      }
+    }
     for (const e of g.enemies) {
       const look = ENEMY_LOOK[e.kind];
       const set = all.get(look.file);
       const def = ENEMIES[e.kind];
       const boss = def.role === "boss";
-      const frozen = e.frozenUntil > g.t;
+      const still = e.frozenUntil > g.t;
+      const size = e.elite ? ELITE_SIZE : 1;
       // đi so le hai hàng cho khỏi dính vào nhau; qua khúc cua thì trượt dần sang, không nhảy
       const lane = look.lane * (e.id % 2 ? 1 : -1);
       let t = tr.get(e.id);
       if (!t) {
-        t = { kind: e.kind, anim: newAnim("walk", (e.id * 0.618) % 1), hp: e.hp, flash: 0, hitAt: -9, struck: e.hitAt, x: e.x, z: e.z, y: 0, angle: e.angle, seen: now, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane };
+        t = { kind: e.kind, anim: newAnim("walk", (e.id * 0.618) % 1), hp: e.hp, flash: 0, hitAt: -9, struck: e.hitAt, x: e.x, z: e.z, y: 0, angle: e.angle, seen: now, ox: Math.cos(e.angle) * lane, oz: -Math.sin(e.angle) * lane, born: e.dist > 0.5 && !e.elite ? now : -9, ward: e.ward, shock: 0, lob: false };
         tr.set(e.id, t);
       }
       const turn = Math.min(1, Math.max(0, now - t.seen) * 5);
@@ -168,44 +236,82 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       t.oz += (-Math.sin(e.angle) * lane - t.oz) * turn;
       const x = e.x + t.ox;
       const z = e.z + t.oz;
-      const y = def.flying ? FLY_Y + (frozen ? 0 : Math.sin(now * 4 + e.id) * 0.12) : 0;
-      if (e.hp < t.hp - 0.5) {
+      const shocked = still && Math.abs(t.shock - e.frozenUntil) < 0.01;
+      const frozen = still && !shocked;
+      const grown = Math.min(1, (now - t.born) / 0.35);
+      const y = def.flying ? FLY_Y + (still ? 0 : Math.sin(now * 4 + e.id) * 0.12) + (grown < 1 ? Math.sin(grown * Math.PI) * 0.7 : 0) : 0;
+      if (e.hp < t.hp - 0.5 || e.ward < t.ward) {
         t.flash = now + FLASH_SEC;
         if (now - t.hitAt > HIT_SEC) t.hitAt = now;
       }
       const hk = (now - t.hitAt) / HIT_SEC;
       const jolt = hk < 1 ? Math.sin(hk * Math.PI) * (boss ? 0.25 : 1) : 0;
       const roar = boss && ctrl.cine?.kind === "boss";
+      // trùm gồng chiêu: phồng người, rung, loé màu của chiêu; đang húc thì chúi đầu lao tới
+      const skill = e.castUntil > g.t ? bossSkill(e.kind) : undefined;
+      const wind = skill ? Math.min(1, 1 - (e.castUntil - g.t) / skill.windup) : 0;
+      const charging = e.chargeUntil > g.t;
       // lúc gầm thì quay mặt ra phía người xem
       const face = roar ? Math.atan2(camera.matrixWorld.elements[8], camera.matrixWorld.elements[10]) + 0.22 : e.angle;
       const angle = turnTo(t.angle, face, dt * 9);
       if (set) {
         const slow = e.slowUntil > g.t ? e.slow * (1 - (def.slowResist ?? 0)) : 0;
-        if (roar) set.play(t.anim, "roar");
+        if (roar || skill) set.play(t.anim, "roar");
         else if (e.hitAt !== t.struck && set.has("attack")) {
           t.struck = e.hitAt;
           set.play(t.anim, "attack", true);
-        } else if (t.anim.clip === "roar" || (t.anim.clip === "attack" && (t.anim.k >= 1 || !e.held))) set.play(t.anim, "walk");
+        } else if (t.anim.clip === "roar" || (t.anim.clip === "attack" && (t.anim.k >= 1 || (!e.held && !t.lob)))) {
+          set.play(t.anim, "walk");
+          t.lob = false;
+        }
         if (roar) set.advance(t.anim, dt);
-        else if (!frozen) {
-          const rate = t.anim.clip === "attack" ? Math.max(1, set.sec("attack") * def.hitRate) : look.rate * (e.held ? 0.35 : 1 - slow);
+        else if (!still) {
+          const rate = skill ? set.sec("roar") / skill.windup : t.anim.clip === "attack" ? Math.max(1, set.sec("attack") * def.hitRate) : look.rate * (charging ? 3 : e.held ? 0.35 : 1 - slow);
           set.advance(t.anim, gdt, rate);
         }
-        const poisoned = g.puddles.length > 0 && !def.flying && g.puddles.some((p) => Math.hypot(p.x - e.x, p.z - e.z) <= p.r);
-        const col = now < t.flash ? FLASH : frozen ? FROZEN : poisoned ? TOXIC : slow > 0 ? ICY : HERD[boss ? 0 : e.id % HERD.length];
+        let pool: (typeof g.puddles)[number] | undefined;
+        if (!def.flying) for (const p of g.puddles) if (Math.hypot(p.x - e.x, p.z - e.z) <= p.r) pool = p;
+        const pulse = skill && Math.sin(now * 26) > 0.1 - wind;
+        const col = now < t.flash ? FLASH : frozen ? FROZEN : shocked ? (Math.sin(now * 40 + e.id) > 0 ? STUNNED : NORMAL) : pulse ? CASTING[skill.cast] : e.weakUntil > g.t ? MELTED : pool ? (pool.fire ? BURNT : pool.loot ? GILDED : TOXIC) : slow > 0 ? ICY : HERD[boss || e.elite ? 0 : e.id % HERD.length];
         const back = jolt * 0.16;
-        set.put(t.anim, x - Math.sin(angle) * back, y, z - Math.cos(angle) * back, angle, col, 1, jolt);
+        const shake = wind * Math.sin(now * 61) * 0.06 + (shocked ? Math.sin(now * 70 + e.id) * 0.035 : 0);
+        const px = x - Math.sin(angle) * back + Math.cos(angle) * shake;
+        const pz = z - Math.cos(angle) * back - Math.sin(angle) * shake;
+        const big = size * (1 + wind * 0.16) * (grown < 1 ? 0.35 + 0.65 * grown : 1);
+        const tri = e.elite && def.flying;
+        const pitch = charging ? 0.2 : skill ? -0.16 * wind : 0;
+        set.put(t.anim, px, y, pz, angle, col, big, jolt, pitch, 0, tri);
+        if (e.elite && crowns.current && crownLines.current && nc < 16) {
+          set.crown(t.anim, px, y, pz, angle, big, _v);
+          _m.compose(_p.set(_v.x, _v.y + 0.06 + Math.abs(Math.sin(now * 3 + e.id)) * 0.05, _v.z), _q.setFromAxisAngle(_y, angle), _s.setScalar(1.25 + look.height * 0.2));
+          crowns.current.setMatrixAt(nc, _m);
+          crownLines.current.setMatrixAt(nc++, _m);
+        }
+        // khiên đá: mỗi phát chặn được làm vỡ một mảng
+        for (let i = 0; i < e.ward && np < MAX_PLATES && plates.current && plateLines.current; i++) {
+          const a = (i / ELITE.ward) * Math.PI * 2 + now * 0.9;
+          const r = look.shadow * 0.5 * size + 0.42 + jolt * 0.12;
+          _m.compose(_p.set(px + Math.sin(a) * r, y + look.height * size * 0.48 + Math.sin(now * 2.4 + i * 1.9) * 0.07, pz + Math.cos(a) * r), _q.setFromAxisAngle(_y, a), _s.setScalar(1.25 + jolt * 0.15));
+          plates.current.setMatrixAt(np, _m);
+          plateLines.current.setMatrixAt(np++, _m);
+        }
       }
-      Object.assign(t, { hp: e.hp, x, z, y, angle, seen: now });
-      blob(x, z, look.shadow);
+      Object.assign(t, { hp: e.hp, x, z, y, angle, seen: now, ward: e.ward });
+      blob(x, z, look.shadow * size);
       // khối băng bao quanh khi bị Đóng Băng
       if (frozen && ice.current && ni < 100) {
-        const r = Math.max(1.1, look.height * 0.92);
+        const r = Math.max(1.1, look.height * 0.92) * size;
         ice.current.setMatrixAt(ni++, _m.compose(_p.set(x, y + r * 0.45, z), _q.setFromAxisAngle(_y, e.id), _s.set(r, r * 1.05, r)));
       }
       // thanh máu chỉ hiện khi đã mất máu; trùm có thanh lớn riêng ở đầu màn hình
       const ratio = Math.max(0, e.hp / e.maxHp);
-      if (ratio < 0.999 && !boss) bar(x, hpBarY(e.kind) + (def.flying ? y - FLY_Y : 0), z, 1, 0.13, ratio, false);
+      if (e.elite) {
+        // Tinh Anh: thanh to viền vàng, luôn hiện; còn khiên thì có thêm vạch khiên ngay trên
+        const by = y + (look.top ?? look.height) * size + 0.95;
+        quad(x, by, z, 1.78, 0.36, _c.set("#ffc62e"));
+        bar(x, by, z, 1.6, 0.18, ratio, "foe");
+        if (e.ward > 0) bar(x, by + 0.3, z, 1.6, 0.1, e.ward / ELITE.ward, "ward");
+      } else if (ratio < 0.999 && !boss) bar(x, hpBarY(e.kind) + (def.flying ? y - FLY_Y : 0), z, 1, 0.13, ratio, "foe");
     }
 
     // ── sự kiện mới: quái bị hạ, lính ngã → xác ──
@@ -228,13 +334,13 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
         const look = ENEMY_LOOK[ev.kind];
         const anim = t?.anim ?? newAnim("walk");
         all.get(look.file)?.play(anim, "death");
-        corpses.current.push({ file: look.file, height: look.height, anim, x: t?.x ?? ev.x, z: t?.z ?? ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: f.at });
+        corpses.current.push({ file: look.file, height: look.height, anim, x: t?.x ?? ev.x, z: t?.z ?? ev.z, y: t?.y ?? 0, angle: t?.angle ?? 0, at: f.at, size: ev.elite ? ELITE_SIZE : 1, tri: !!ev.elite && ENEMIES[ev.kind].flying });
         tr.delete(best);
       } else if (ev.type === "soldierDown") {
         const file = SOLDIER_FILES[ev.level];
         const anim = people.current.get(ev.id)?.anim ?? newAnim("idle");
         all.get(file)?.play(anim, "death");
-        corpses.current.push({ file, height: SOLDIER_HEIGHT, anim, x: ev.x, z: ev.z, y: 0, angle: ev.angle, at: f.at });
+        corpses.current.push({ file, height: SOLDIER_HEIGHT, anim, x: ev.x, z: ev.z, y: 0, angle: ev.angle, at: f.at, size: 1, tri: false });
         people.current.delete(ev.id);
       }
     }
@@ -255,7 +361,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       const fall = Math.min(1, el / Math.max(0.01, sec * 0.6));
       const sink = Math.max(0, el - sec - CORPSE_HOLD) / CORPSE_SINK;
       // vết sáng trên người tắt dần
-      set.put(c.anim, c.x, c.y * (1 - fall) - sink * c.height * 0.6, c.z, c.angle, _c.setScalar(0.95 - 0.35 * Math.min(1, el / (sec + 0.4))));
+      set.put(c.anim, c.x, c.y * (1 - fall) - sink * c.height * 0.6, c.z, c.angle, _c.setScalar(0.95 - 0.35 * Math.min(1, el / (sec + 0.4))), c.size, 0, 0, 0, c.tri);
     }
     corpses.current.length = alive;
 
@@ -289,7 +395,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
       set.put(p.anim, s.x, 0, s.z, p.yaw, now < p.flash ? FLASH : NORMAL);
       blob(s.x, s.z, 0.85);
       const ratio = Math.max(0, s.hp / soldierMaxHp(g, t));
-      if (ratio < 0.999) bar(s.x, SOLDIER_HEIGHT + 0.3, s.z, 0.6, 0.09, ratio, true);
+      if (ratio < 0.999) bar(s.x, SOLDIER_HEIGHT + 0.3, s.z, 0.6, 0.09, ratio, "ally");
     }
 
     // ── người canh tháp ──
@@ -318,7 +424,7 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
     for (const [id, p] of people.current) if (now - p.seen > 1) people.current.delete(id);
 
     for (const s of all.values()) s.end();
-    for (const [m, n] of [[bars.current, nb], [shadows.current, ns], [ice.current, ni]] as const) {
+    for (const [m, n] of [[bars.current, nb], [shadows.current, ns], [ice.current, ni], [crowns.current, nc], [crownLines.current, nc], [plates.current, np], [plateLines.current, np]] as const) {
       if (!m) continue;
       m.visible = n > 0;
       m.count = n;
@@ -342,6 +448,10 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
         <dodecahedronGeometry args={[0.6, 0]} />
         <meshLambertMaterial color="#cdf3ff" emissive="#5fd0ff" emissiveIntensity={0.35} transparent opacity={0.45} flatShading depthWrite={false} />
       </instancedMesh>
+      <instancedMesh ref={crowns} args={[extra.crown, glowMaterial(high), 16]} count={0} visible={false} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={crownLines} args={[extra.crownLine, outlineMaterial(0.02), 16]} count={0} visible={false} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={plates} args={[extra.plate, glowMaterial(high), MAX_PLATES]} count={0} visible={false} frustumCulled={false} raycast={() => null} />
+      <instancedMesh ref={plateLines} args={[extra.plateLine, outlineMaterial(0.022), MAX_PLATES]} count={0} visible={false} frustumCulled={false} raycast={() => null} />
       {/* nền tối và phần máu nằm xen kẽ trong cùng một lưới: vẽ theo đúng thứ tự xếp vào */}
       <instancedMesh ref={bars} args={[undefined, undefined, MAX_BARS * 2]} count={0} frustumCulled={false} renderOrder={10}>
         <planeGeometry args={[1, 1]} />

@@ -37,6 +37,8 @@ export const ENEMY_LOOK: Record<EnemyKind, EnemyLook> = {
   lavaGolem: { file: "golem-v2", height: 3.1, rate: 0.6, lane: 0, shadow: 2.6 },
 };
 
+/** Tinh Anh to hơn con thường bấy nhiêu lần */
+export const ELITE_SIZE = 1.35;
 /** Độ cao bay của quái bay */
 export const FLY_Y = 1.3;
 export const hpBarY = (k: EnemyKind) => (ENEMY_LOOK[k].top ?? ENEMY_LOOK[k].height) + (ENEMIES[k].flying ? FLY_Y + 0.35 : 0.35);
