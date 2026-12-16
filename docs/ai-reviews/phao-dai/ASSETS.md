@@ -200,3 +200,6 @@ Nằm ở `public/games/phao-dai/nen/`: `dat-*` (mặt đất), `co-*` (cỏ l�
 Chế độ đối kháng dùng thêm (vẽ 16/12): `nen/{dat,co,troi}-duel` và thư mục `doi-khang/`: thẻ quân `linh-*`, phép `phep-*`, `khi-gioi`, `tinh-thach`,
 `ruong`, `khien`, huy hiệu nhà máy `nha-*`, `bia` (nút ở màn chọn), `thang`, `thua`. Ảnh gốc ở `goc/duel/`, script tách nền, ghép đất và chỉnh màu cỏ ở
 `doi-khang/` của cùng thư mục ngoài repo. Đất Cầu Dung Nham ghép lại 16/12 cho đường dài hơn (`ghep-lava.py`, bản cũ là `goc/dat-lava-cu.png`).
+
+Luật chiều sâu dùng thêm (vẽ 16/12): `the/` (14 lá Phước Lành, mặt sau `khoa`, nền `nen`, Gemini vẽ) và `quai/` (12 chân dung, chụp từ chính `.glb` bằng Blender).
+Ảnh gốc và script ở `~/workspace/eclass-game-ve/tranh4/`: `cat-la.py`, `nen-la.py`, `chan-dung.py`, `cat-quai.py`.

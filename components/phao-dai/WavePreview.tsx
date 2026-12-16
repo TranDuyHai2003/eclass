@@ -34,7 +34,7 @@ export function waveTip(g: Game): string | null {
   return null;
 }
 
-export function FoeFace({ kind, elite, className = "h-11 w-11" }: { kind: EnemyKind; elite?: boolean; className?: string }) {
+export function FoeFace({ kind, elite, className = "h-12 w-12 sm:h-14 sm:w-14" }: { kind: EnemyKind; elite?: boolean; className?: string }) {
   const boss = ENEMIES[kind].role === "boss";
   return (
     <span className={`relative grid shrink-0 place-items-center rounded-xl border-[2.5px] border-[#1a1530] bg-gradient-to-b ${boss ? "from-[#ff9a5a] to-[#a3203a]" : elite ? "from-[#ffe17a] to-[#b8741a]" : "from-[#7f93c9] to-[#3b4a7d]"} ${className}`}>

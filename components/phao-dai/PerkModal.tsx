@@ -5,8 +5,8 @@ import { CrystalIcon } from "./icons";
 const ART = "/games/phao-dai/the";
 /** Màu viền sáng từng lá (hợp với tranh) */
 export const PERK_HUE: Record<PerkId, string> = {
-  gold: "#ffc94d", streak: "#8f9bff", powder: "#ff8a4d", sight: "#63e0b0", chill: "#7fdcff", range: "#ffd98a", haste: "#ff7a6b", steel: "#a9c4ee",
-  bounty: "#f2b84b", meteor: "#ff6a3c", hourglass: "#c99bff", heart: "#ff86b0", interest: "#9be36b", execute: "#e0627a",
+  gold: "#ffc94d", streak: "#c79bff", powder: "#ff8a4d", sight: "#6fdcf5", chill: "#7fdcff", range: "#7fe0a0", haste: "#ff7fa6", steel: "#a9c4ee",
+  bounty: "#f2b84b", meteor: "#ff6a3c", hourglass: "#63e0d4", heart: "#ff86b0", interest: "#9be36b", execute: "#ff6b62",
 };
 
 export function PerkIcon({ id, className = "h-8 w-8" }: { id: PerkId; className?: string }) {
