@@ -2473,11 +2473,11 @@ def siege_bow():
         tuft(R, at(0, 0.185, -0.02), at(math.cos(a) * 0.17, 0.185 + math.sin(a) * 0.17, -0.34), 0.09, 0.025, GRN, GRN_HI, normal=(math.sin(a), math.cos(a), 0.01))
 
 
-AUT_D, AUT, AUT_HI = lin("#b04a08"), lin("#ffa81c"), lin("#ffec6a")
+AUT_D, AUT, AUT_HI = lin("#a3631c"), lin("#f4dfae"), lin("#fffdf2")
 
 
 def archer_b():
-    """Mưa Tên: cây thần lá vàng, ba ống tên lớn đầy tên xanh quanh thân, sàn viền vàng"""
+    """Mưa Tên: tháp lông vũ: ba lớp lông trắng ngà, ba ống tên lớn đầy tên xanh quanh thân, sàn viền vàng"""
     rng = random.Random(102)
     T, n0 = TOP4["archer"][1], len(parts)
     d = 0.66
@@ -2501,7 +2501,7 @@ def archer_b():
         tube_b([polar(a, 0.36, 0.84), polar(a, 0.60, 1.12), polar(a, 0.90, T - 0.32)], [0.1, 0.075, 0.06], 6, BARK_D, BARK_HI, caps=(False, False))
     leaf_b(O, 28, 0.5, [(1.14, T - 0.56, 0.80, T - 0.28), (1.00, T - 0.34, 0.70, T - 0.13), (0.86, T - 0.17, 0.60, T - 0.02)], rng, AUT_D, AUT, AUT_HI, up=0.14, tip=0.13, fat=0.07)
     for a, q in ((1.35, 0.26), (-1.2, 0.28), (2.6, 0.3), (-2.5, 0.26)):
-        leaf_b(polar(a, 0.90, 0.0), 10, 1.0, [(q * 0.75, 0.08, 0.0, 0.30)], rng, AUT_D, AUT, AUT_HI, tip=0.05)
+        leaf_b(polar(a, 0.90, 0.0), 10, 1.0, [(q * 0.75, 0.08, 0.0, 0.30)], rng, tip=0.05)
     # ống tên lớn: hai bên cửa và sau lưng
     for a in (0.66, -0.66, 2.35, -2.35):
         c = polar(a, 0.98)
@@ -2739,7 +2739,7 @@ def barracks_a():
     for z, w in ((0.90, 1), (-0.86, -1)):
         sheet_b([[(-0.80, yr, z), (0, yr, z), (0.80, yr, z)], [(0, yr + 0.44, z)] * 3], [[MAR] * 3, [MAR_HI] * 3], wrap=False, to=(0, 0, w))
     m0 = len(parts)
-    gable_b(0.92, 0.0, 0.46, -0.90, 0.96, 3, 5, rng, 0.0, 1.0, lin("#c87408"), lin("#ffb41a"), lin("#fff3a0"), trim=(MAR, MAR_HI))
+    gable_b(0.92, 0.0, 0.46, -0.90, 0.96, 3, 5, rng, 0.0, 1.0, lin("#143a92"), lin("#3f80f2"), lin("#b4dcff"), trim=(GOLD, GOLD_HI))
     moved_b(m0, (0, yr, 0))
     sun_c(plane_b(0, 0.92, yr + 0.18), 0.21)
     # tang trống và vòm vàng
