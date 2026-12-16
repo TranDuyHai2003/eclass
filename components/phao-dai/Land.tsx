@@ -64,6 +64,7 @@ export function Land({ map, high, az, face = az }: { map: MapDef; high: boolean;
       s.vertexShader = s.vertexShader
         .replace("#include <common>", `#include <common>\nvarying vec2 vLand;\nattribute float aHill;\n${LAND_GLSL}`)
         .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLand = position.xz;\ntransformed.y += aHill * landLift(vLand) - landDrop(vLand);");
+      // đấu trường hai nhà: nửa sân mỗi bên ngả nhẹ theo màu phe
       // hai lớp cỏ khác cỡ, khác hướng trộn theo mảng: không còn thấy ô lặp; mảng nắng vàng xen mảng cỏ sẫm
       s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform sampler2D uGround;\nuniform sampler2D uTile;\nvarying vec2 vLand;\n${CLOUD_GLSL}`).replace(
         "#include <map_fragment>",
@@ -74,10 +75,11 @@ export function Land({ map, high, az, face = az }: { map: MapDef; high: boolean;
         vec2 gap = half_ - abs(vLand);
         float inside = smoothstep(0.1, 2.2, min(gap.x, gap.y) + patch_ * 0.5);
         land = mix(land, texture2D(uGround, vec2(vLand.x, -vLand.y) / (half_ * 2.0) + 0.5).rgb, inside);
+        ${map.core2 ? "land *= mix(vec3(0.88, 0.98, 1.14), vec3(1.14, 0.95, 0.88), smoothstep(-7.0, 7.0, vLand.x));" : ""}
         diffuseColor.rgb *= land * cloudShade(vLand);`,
       );
     };
-    m.customProgramCacheKey = () => "phao-dai-land";
+    m.customProgramCacheKey = () => `phao-dai-land${map.core2 ? "-2" : ""}`;
     return m;
   }, [map, high, az, painted, grass]);
   // phía trên tranh kéo dài màu trời
