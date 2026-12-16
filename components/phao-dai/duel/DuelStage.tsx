@@ -28,7 +28,7 @@ const LOW_FPS = 45;
 const PORTRAIT_AZ = Math.PI * 1.5 + 0.22;
 
 const around = (p: { x: number; z: number }, r: number, y: number) => [-r, r].flatMap((i) => [{ x: p.x + i, y, z: p.z + i }, { x: p.x + i, y, z: p.z - i }]);
-const homePts = (side: 0 | 1) => [...around(HOMES[side].core, 1.4, 0), ...around(HOMES[side].castle, 1.4, 0), ...around(HOMES[side].castle, 0.5, 4.3), ...PADS.slice(side * 4, side * 4 + 4).flatMap((p) => [...around(p, 1, 0), ...around(p, 0.6, 2.4)])];
+const homePts = (side: 0 | 1) => [...around(HOMES[side].core, 1.4, 0), ...around(HOMES[side].castle, 1.9, 0), ...around(HOMES[side].castle, 0.9, 5.2), ...PADS.slice(side * 4, side * 4 + 4).flatMap((p) => [...around(p, 1, 0), ...around(p, 0.6, 2.4)])];
 const MATCH_PTS = [...homePts(0), ...homePts(1), ...ROAD.filter((_, i) => i % 4 === 0).flatMap((p) => around(p, 1, 0))];
 const HOME_PTS = [...homePts(0), ...ROAD.filter((p, i) => i % 4 === 0 && p.x < -2.4).flatMap((p) => around(p, 0.9, 0))];
 
@@ -54,12 +54,26 @@ export default function DuelStage(p: DuelStageProps) {
     ctrl.setSpeed(p.speed);
     ctrl.setPaused(p.paused);
   }, [ctrl, p.speed, p.paused]);
+  const at = useRef({ frame: 0, tick: 0 });
   const turned = useRef(p.turn ?? 0);
   useEffect(() => {
     const n = (p.turn ?? 0) - turned.current;
     turned.current = p.turn ?? 0;
     if (n) ctrl.turnBy(n);
   }, [ctrl, p.turn]);
+  useLayoutEffect(() => {
+    const set = cb.current.onControl;
+    set?.({
+      command: (kind) => {
+        const ok = ctrl.command(kind);
+        // nút đổi ngay, không chờ nhịp sau
+        if (ok) at.current.tick = 0;
+        return ok;
+      },
+      commands: () => ctrl.commands,
+    });
+    return () => set?.(null);
+  }, [ctrl]);
   const id = fight?.id;
   useLayoutEffect(() => {
     const f = cb.current.fight;
@@ -81,7 +95,6 @@ export default function DuelStage(p: DuelStageProps) {
     return () => clearInterval(t);
   }, [quality, autoLow, governor, ctrl]);
 
-  const at = useRef({ frame: 0, tick: 0 });
   const onFrame = useCallback(() => {
     const t = performance.now();
     const next = governor.frame(t - at.current.frame);
@@ -93,9 +106,7 @@ export default function DuelStage(p: DuelStageProps) {
     const done = ctrl.finished();
     if (done || t - at.current.tick > 100) {
       at.current.tick = t;
-      const units: [number, number] = [0, 0];
-      for (const u of f.units) units[u.side]++;
-      cb.current.onTick({ t: f.t, core: [f.core[0], f.core[1]], units });
+      cb.current.onTick(ctrl.snapshot()!);
     }
     if (done) cb.current.onFightEnd();
   }, [ctrl, governor]);
@@ -137,7 +148,7 @@ function StageScene({ ctrl, tier, p, onFrame, onReady, onSelectPad }: { ctrl: Du
   const crop = tall ? (strip < 440 ? 0.86 : 1) : strip < 200 ? 0.5 : strip < 300 ? 0.72 : 1;
   const az = tall ? PORTRAIT_AZ : LANDSCAPE_AZ;
   const atHome = p.view === "home";
-  const framing = useMemo<Framing>(() => ({ az, pts: atHome ? HOME_PTS : MATCH_PTS, insetRight: 0, el: tall ? undefined : atHome ? 0.56 : 0.64, crop }), [az, atHome, tall, crop]);
+  const framing = useMemo<Framing>(() => ({ az, pts: atHome ? HOME_PTS : MATCH_PTS, insetRight: atHome || tall ? 0 : 50, el: tall ? undefined : atHome ? 0.56 : 0.64, crop }), [az, atHome, tall, crop]);
   const high = tier !== "low";
   const { mine, theirs } = p;
   const towers = useMemo(() => [mine, theirs].flatMap((h, side) => (h?.towers ?? []).map((t) => ({ id: side * 4 + t.slot + 1, pad: side * 4 + t.slot, kind: t.kind, level: t.level }))), [mine, theirs]);
@@ -147,7 +158,7 @@ function StageScene({ ctrl, tier, p, onFrame, onReady, onSelectPad }: { ctrl: Du
   return (
     <>
       <CameraRig ctrl={ctrl} insetTop={p.insetTop} insetBottom={p.insetBottom} framing={framing} />
-      <Ticker ctrl={ctrl} onFrame={onFrame} zoom={tall ? 1.22 : 1.38} />
+      <Ticker ctrl={ctrl} onFrame={onFrame} zoom={tall ? 1.35 : 1.5} />
       <World ctrl={ctrl} tier={tier} az={az} />
       <Home ctrl={ctrl} side={0} level={mine.castle} left={p.coreLeft[0]} az={az} high={high} rich={tier === "high"} />
       {theirs && <Home ctrl={ctrl} side={1} level={theirs.castle} left={p.coreLeft[1]} az={az} high={high} rich={tier === "high"} />}

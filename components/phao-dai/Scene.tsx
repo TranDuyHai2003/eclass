@@ -74,6 +74,8 @@ export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, fac
   const map = ctrl.game.map;
   const th = map.theme;
   const lava = !!th.river;
+  /** Đấu trường hai nhà: chiều muộn, nắng cam thấp, bóng tím — giữa hai màu phe xanh và đỏ */
+  const duel = !!map.core2;
   /** có bóng đổ thật + đủ hạt / hoa cỏ */
   const high = tier !== "low";
   useEffect(loadPaint, []);
@@ -89,13 +91,13 @@ export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, fac
       {high && <ShadowClock live={tier === "high"} />}
       <fog attach="fog" args={[horizon, fog[0], fog[1]]} />
       {/* nắng ấm + trời mát (bóng ngả tím nhẹ thay vì xám) */}
-      <hemisphereLight args={[lava ? "#ffd0c0" : th.mist ? "#dfe6ff" : "#dcefff", lava ? "#7a3a4a" : "#7d8a5a", lava ? 1.45 : 1.5]} />
-      <ambientLight color={lava ? "#b06a8a" : "#9a9ee0"} intensity={0.3} />
+      <hemisphereLight args={[lava ? "#ffd0c0" : duel ? "#c9d2ff" : th.mist ? "#dfe6ff" : "#dcefff", lava ? "#7a3a4a" : duel ? "#6d5f6a" : "#7d8a5a", lava ? 1.45 : duel ? 1.15 : 1.5]} />
+      <ambientLight color={lava ? "#b06a8a" : duel ? "#a58be0" : "#9a9ee0"} intensity={duel ? 0.4 : 0.3} />
       {/* nắng chiều ấm, hơi thấp (bóng dài hơn → khối rõ hơn) */}
       <directionalLight
-        position={[-10, 14, 10]}
-        intensity={lava ? 2.3 : th.mist ? 2.05 : 2.45}
-        color={lava ? "#ffcf98" : th.mist ? "#f4f7ff" : "#ffe6bf"}
+        position={duel ? [-11, 11, 9] : [-10, 14, 10]}
+        intensity={lava ? 2.3 : duel ? 2.75 : th.mist ? 2.05 : 2.45}
+        color={lava ? "#ffcf98" : duel ? "#ffd49a" : th.mist ? "#f4f7ff" : "#ffe6bf"}
         castShadow={high}
         shadow-mapSize={tier === "high" ? [2048, 2048] : [1536, 1536]}
         shadow-camera-left={-18}

@@ -89,6 +89,12 @@ export const SwordsIcon = ({ className = "h-5 w-5" }: P) => (
   </svg>
 );
 
+export const FlagIcon = ({ className = "h-5 w-5" }: P) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden stroke="#1a1530" strokeWidth="1.8" strokeLinejoin="round">
+    <path d="M5 2.5h2.4V22H5z" fill="#c98d4e" />
+    <path d="M7.4 3.6c4-2 7 2 12.6 0l-2.4 5L20 13.4c-5.6 2-8.6-2-12.6 0z" fill="#ffd34d" />
+  </svg>
+);
 export const LockIcon = ({ className = "h-5 w-5" }: P) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden strokeLinejoin="round">
     <path d="M7.5 11V7.5a4.5 4.5 0 0 1 9 0V11" fill="none" stroke="#d6deef" strokeWidth="2.6" />

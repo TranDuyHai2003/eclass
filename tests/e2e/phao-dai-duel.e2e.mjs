@@ -200,7 +200,7 @@ try {
       await shot(b, "4-chuan-bi");
     });
 
-    await step("Rớt mạng lúc ra quân (máy chủ đã nhận, câu trả lời mất): lệnh còn nguyên, Gửi lại thì đánh đúng hiệp đó một lần", async () => {
+    await step("Rớt mạng lúc ra quân (máy chủ đã nhận, câu trả lời mất): lệnh còn nguyên, Gửi lại thì đánh đúng hiệp đó một lần; hô Hiệu Lệnh; mất mạng lúc chốt hiệp cũng gửi lại được", async () => {
       const before = await duel(b, "orders");
       await b.ev(`const f = window.fetch; window.fetch = async (u, o) => { if (String(u).endsWith("/round")) { await f(u, o); window.fetch = f; throw new TypeError("mất mạng"); } return f(u, o); }; return 1`);
       await tap(b, "duel-send");
@@ -216,8 +216,18 @@ try {
       await sleep(900);
       expect((await b.ev("return window.__duel.tick()?.t")) === t1 && /Tạm dừng/.test(await b.text()), "tạm dừng mà trận vẫn chạy");
       await b.press("p");
+      // giáp mặt rồi thì hô Xung Phong: nút đổi, mất một lượt; câu trả lời của máy chủ lúc chốt hiệp bị mất thì gửi lại được
+      await until(b, "window.__duel.tick()?.call.met && window.__duel.tick().call.ready", 40000, "giáp mặt");
+      const calls = await b.ev("return window.__duel.tick().call.left");
+      await tap(b, "duel-charge");
+      await until(b, `window.__duel.tick()?.call.left === ${calls - 1}`, 5000, "mất một lượt Hiệu Lệnh");
+      await shot(b, "5b-xung-phong");
+      await b.ev(`const f = window.fetch; window.fetch = async (u, o) => { if (String(u).endsWith("/round")) { await f(u, o); window.fetch = f; throw new TypeError("mất mạng"); } return f(u, o); }; return 1`);
       await tap(b, "duel-skip");
+      await until(b, has("duel-resend"), 15000, "báo mất mạng lúc chốt hiệp");
+      await tap(b, "duel-resend");
       await until(b, has("duel-next"), 10000, "kết quả hiệp 1");
+      expect((await b.ev(`return ${has("duel-tale")}.innerText`)).length > 20, "kết quả hiệp không nói vì sao");
       await shot(b, "6-ket-qua-hiep");
       await tap(b, "duel-next");
       expect((await duel(b, "state")).round === 2, "không sang hiệp 2");
@@ -243,6 +253,19 @@ try {
       await tapOn(b, '[data-option="1"]');
       await until(b, has("phao-dai-verdict"), 15000, "kết quả câu hỏi");
       await b.click(/^Về trận$/);
+    });
+
+    await step("Tải lại trang giữa lúc giao tranh: hiệp được chốt luôn, không đánh lại được; máy chủ sang hiệp 3", async () => {
+      await tap(b, "duel-hint");
+      await tap(b, "duel-send");
+      await phase(b, "fight");
+      const id = await duel(b, "match");
+      expect((await prisma.duelMatch.findUnique({ where: { id } })).round === 2, "chưa diễn xong mà máy chủ đã sang hiệp");
+      await b.goto("/games/phao-dai?dau=1", /Hiệp/);
+      await until(b, has("duel-next"), 60000, "kết quả hiệp vừa khoá");
+      expect((await prisma.duelMatch.findUnique({ where: { id } })).round === 3, "máy chủ chưa sang hiệp 3");
+      await tap(b, "duel-next");
+      expect((await duel(b, "state")).round === 3 && (await duel(b, "phase")) === "prep", "không chơi tiếp được");
     });
 
     await step("Đánh hết trận với nhà máy → tổng kết: sao, Tinh Thạch tách ba phần khớp với kho, câu khen", async () => {

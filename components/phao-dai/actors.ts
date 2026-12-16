@@ -21,6 +21,8 @@ export const newAnim = (clip: string, k = 0): Anim => ({ clip, k, from: -1, blen
 const ONCE = new Set(["attack", "death"]);
 /** Máy yếu: lưới viền chập các điểm gần nhau hơn chừng này phần chiều cao nhân vật (viền chỉ ló ra ở mép). Thân giữ nguyên: gộp là hỏng mặt */
 const THIN_HULL = 0.075;
+/** Đối kháng có tới 48 con một lúc: viền máy yếu chập thô hơn */
+const THIN_TEAM = 0.1;
 /** Giây chuyển từ động tác này sang động tác khác */
 const BLEND_SEC = 0.13;
 
@@ -96,7 +98,7 @@ export class ActorSet {
   private readonly unit: number;
   private n = 0;
 
-  constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022) {
+  constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022, /** Viền có màu riêng từng con (hai phe đối kháng), đưa vào ở put() */ private readonly teams = false) {
     const rig = scene.userData as Rig;
     let src: THREE.BufferGeometry | null = null;
     scene.traverse((o) => {
@@ -104,7 +106,7 @@ export class ActorSet {
     });
     if (!src || !rig.clips) throw new Error("Mô hình nhân vật thiếu lưới hoặc động tác");
     const model = readModel(src, rig.scale);
-    const edge = high ? model : thinHull(model, rig.height * THIN_HULL);
+    const edge = high ? model : thinHull(model, rig.height * (teams ? THIN_TEAM : THIN_HULL));
     const t = poseTable(rig);
     this.rows = t.rows;
     this.unit = height / rig.height;
@@ -128,8 +130,9 @@ export class ActorSet {
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.castShadow = high;
     if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");
-    this.hull = new THREE.InstancedMesh(make(edge, edge.hull), posed(new THREE.MeshBasicMaterial({ color: "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
+    this.hull = new THREE.InstancedMesh(make(edge, edge.hull), posed(new THREE.MeshBasicMaterial({ color: teams ? "#ffffff" : "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
     this.hull.instanceMatrix = this.mesh.instanceMatrix;
+    if (teams) this.hull.setColorAt(0, new THREE.Color());
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.group.add(this.mesh, this.hull);
     for (const m of [this.mesh, this.hull]) {
@@ -175,12 +178,13 @@ export class ActorSet {
   }
 
   /** `squash` > 0: bẹp xuống, phình ra (lúc trúng đòn) */
-  put(a: Anim, x: number, y: number, z: number, yaw: number, color: THREE.Color, scale = 1, squash = 0) {
+  put(a: Anim, x: number, y: number, z: number, yaw: number, color: THREE.Color, scale = 1, squash = 0, edge?: THREE.Color) {
     if (this.n >= this.cap) return;
     const i = this.n++;
     const s = this.unit * scale;
     this.mesh.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q.setFromAxisAngle(_y, yaw), _s.set(s * (1 + squash * 0.1), s * (1 - squash * 0.14), s * (1 + squash * 0.1))));
     this.mesh.setColorAt(i, color);
+    if (edge && this.teams) this.hull.setColorAt(i, edge);
     const [r0, r1, k] = this.at(a);
     if (a.blend < 1 && a.from >= 0) this.frame.setXYZ(i, a.from, k < 0.5 ? r0 : r1, a.blend);
     else this.frame.setXYZ(i, r0, r1, k);
@@ -196,6 +200,7 @@ export class ActorSet {
       b.addUpdateRange(0, this.n * size);
       b.needsUpdate = true;
     }
+    if (this.teams) this.hull.instanceColor!.needsUpdate = true;
   }
 
   dispose() {

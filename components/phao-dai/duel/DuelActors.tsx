@@ -8,9 +8,8 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { CORES, ROAD_LENGTH, roadAt } from "@/lib/phao-dai/duel/field";
-import type { Unit } from "@/lib/phao-dai/duel/fight";
 import { TROOPS } from "@/lib/phao-dai/duel/rules";
-import type { Side, TroopKind } from "@/lib/phao-dai/duel/types";
+import type { CallKind, Side, TroopKind } from "@/lib/phao-dai/duel/types";
 import { ActorSet, newAnim, type Anim } from "../actors";
 import { charUrl, FLY_Y, SOLDIER_FILES } from "../chars";
 import { softTexture } from "../textures";
@@ -34,11 +33,22 @@ const fileOf = (kind: TroopKind, army: number) => (kind === "guard" ? SOLDIER_FI
 
 /** Sắc áo hai phe (nhân vào màu mô hình), màu vòng chân */
 const TINT = [new THREE.Color(0.98, 1.06, 1.2), new THREE.Color(1.42, 1.0, 0.9)];
-const RING = [new THREE.Color("#2f9bff"), new THREE.Color("#ff4b35")];
+const RING = [new THREE.Color("#1f8dff"), new THREE.Color("#ff3a26")];
+/** Viền quanh người: xanh đậm, đỏ đậm thay cho mực đen, nhìn xa vẫn biết phe */
+const EDGE = [new THREE.Color("#0b3fb0"), new THREE.Color("#b0121c")];
+/** Vòng chân đổi màu khi đang Xung Phong, Thủ Thế */
+const BUFF = { charge: new THREE.Color("#ffd21f"), guard: new THREE.Color("#8ff4ff") };
 const BAR = [new THREE.Color("#52c3ff"), new THREE.Color("#ff6a52")];
 const FLASH = new THREE.Color(2.5, 2.5, 2.5);
 const ICY = new THREE.Color("#d8f6ff");
 const DARK = new THREE.Color("#1b1f2e");
+
+/** Quân đứng chồng lên nhau trong luật thì lúc vẽ đẩy nhau ra: nửa bề ngang mỗi con, lệch tối đa khỏi chỗ thật (đi bộ, bay) */
+const ROOM: Record<TroopKind, number> = { guard: 0.4, wolf: 0.46, archer: 0.38, bat: 0.5, golem: 0.68 };
+const STRAY = [0.62, 1.1];
+/** Chữ "Khắc chế!" nổi lên trong bấy lâu */
+const POP_SEC = 0.95;
+const POPS = 8;
 
 const CORPSE = { hold: 0.6, sink: 0.6 };
 const MAX = 64;
@@ -62,6 +72,9 @@ interface Track {
   z: number;
   y: number;
   yaw: number;
+  /** Lệch khỏi chỗ thật để không chồng lên bạn bên cạnh */
+  ox: number;
+  oz: number;
   struck: number;
   seen: number;
   /** Đã ngã lúc (theo clock), 0 = còn đứng */
@@ -77,12 +90,75 @@ const GUARDS = ([0, 1] as Side[]).flatMap((side) =>
   }),
 );
 
+/** Đẩy các con đứng sát nhau ra xa dần; bay chỉ tránh bay. Chỉ là phần nhìn, luật không biết */
+function spread(list: Track[], dt: number) {
+  const ease = Math.exp(-dt * 1.4);
+  const push = Math.min(0.5, dt * 5);
+  for (const t of list) {
+    t.ox *= ease;
+    t.oz *= ease;
+  }
+  for (let i = 0; i < list.length; i++)
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i];
+      const b = list[j];
+      if (!!TROOPS[a.kind].flying !== !!TROOPS[b.kind].flying) continue;
+      const r = ROOM[a.kind] + ROOM[b.kind];
+      let dx = a.x - b.x;
+      let dz = a.z - b.z;
+      let d = Math.sqrt(dx * dx + dz * dz);
+      if (d >= r) continue;
+      if (d < 0.02) {
+        dx = Math.sin(i * 2.4) * 0.02;
+        dz = Math.cos(i * 2.4) * 0.02;
+        d = 0.02;
+      }
+      // con to đứng yên hơn con nhỏ
+      const k = ((r - d) / d) * push;
+      const w = ROOM[b.kind] / r;
+      a.ox += dx * k * w;
+      a.oz += dz * k * w;
+      b.ox -= dx * k * (1 - w);
+      b.oz -= dz * k * (1 - w);
+    }
+  for (const t of list) {
+    const max = STRAY[TROOPS[t.kind].flying ? 1 : 0];
+    const d = Math.sqrt(t.ox * t.ox + t.oz * t.oz);
+    if (d > max) {
+      t.ox *= max / d;
+      t.oz *= max / d;
+    }
+  }
+}
+
+let popTexture: THREE.CanvasTexture | null = null;
+function strongText() {
+  if (popTexture) return popTexture;
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.font = "900 44px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.lineJoin = "round";
+  g.lineWidth = 11;
+  g.strokeStyle = "#1a1530";
+  g.strokeText("Khắc chế!", 128, 34);
+  g.fillStyle = "#ffffff";
+  g.fillText("Khắc chế!", 128, 34);
+  popTexture = new THREE.CanvasTexture(c);
+  popTexture.colorSpace = THREE.SRGBColorSpace;
+  return popTexture;
+}
+const POP = [new THREE.Color("#b6ff5a"), new THREE.Color("#ff9a7a")];
+
 type Sets = Map<string, ActorSet>;
 function Troop({ file, height, high, sets }: { file: string; height: number; high: boolean; sets: React.RefObject<Sets> }) {
   const { scene } = useGLTF(charUrl(file));
   useLayoutEffect(() => {
     const map = sets.current;
-    const s = new ActorSet(scene, height, 48, high);
+    const s = new ActorSet(scene, height, 48, high, 0.034, true);
     map.set(file, s);
     return () => {
       map.delete(file);
@@ -99,6 +175,8 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
   const rings = useRef<THREE.InstancedMesh>(null);
   const bars = useRef<THREE.InstancedMesh>(null);
   const ice = useRef<THREE.InstancedMesh>(null);
+  const pops = useRef<THREE.InstancedMesh>(null);
+  const standing = useRef<Track[]>([]);
   const tracks = useRef(new Map<number, Track>());
   const round = useRef<unknown>(null);
   const camera = useThree((s) => s.camera);
@@ -129,19 +207,20 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
     let nb = 0;
     let ni = 0;
     const right = _right.setFromMatrixColumn(camera.matrixWorld, 0);
-    const foot = (x: number, z: number, side: Side, r: number) => {
+    const foot = (x: number, z: number, side: Side, r: number, buff: CallKind | null = null) => {
       if (!shadows.current || !rings.current || ns >= MAX) return;
       shadows.current.setMatrixAt(ns, _m.compose(_p.set(x, 0.05, z), FLAT, _s.set(r * 1.1, r * 1.1, 1)));
-      rings.current.setMatrixAt(ns, _m.compose(_p.set(x, 0.06, z), FLAT, _s.set(r, r, 1)));
-      rings.current.setColorAt(ns++, RING[side]);
+      const wide = buff ? r * (1.18 + Math.sin(now * 12) * 0.08) : r;
+      rings.current.setMatrixAt(ns, _m.compose(_p.set(x, 0.06, z), FLAT, _s.set(wide, wide, 1)));
+      rings.current.setColorAt(ns++, buff ? BUFF[buff] : RING[side]);
     };
     const bar = (x: number, y: number, z: number, w: number, ratio: number, side: Side) => {
       const m = bars.current;
       if (!m || nb + 2 > MAX * 2) return;
-      m.setMatrixAt(nb, _m.compose(_p.set(x, y, z), camera.quaternion, _s.set(w + 0.09, 0.2, 1)));
+      m.setMatrixAt(nb, _m.compose(_p.set(x, y, z), camera.quaternion, _s.set(w + 0.07, 0.15, 1)));
       m.setColorAt(nb++, DARK);
       _p.set(x, y, z).addScaledVector(right, (-(1 - ratio) * w) / 2);
-      m.setMatrixAt(nb, _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.11, 1)));
+      m.setMatrixAt(nb, _m.compose(_p, camera.quaternion, _s.set(Math.max(0.001, w * ratio), 0.085, 1)));
       m.setColorAt(nb++, BAR[side]);
     };
 
@@ -152,36 +231,42 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         const set = all.get(fileOf(g.kind, army[g.side]));
         if (!set) continue;
         let t = tr.get(g.id);
-        if (!t) tr.set(g.id, (t = { side: g.side, kind: g.kind, anim: newAnim("idle", (-g.id * 0.37) % 1), x: g.x, z: g.z, y: 0, yaw: g.yaw, struck: 0, seen: now, down: 0 }));
+        if (!t) tr.set(g.id, (t = { side: g.side, kind: g.kind, anim: newAnim("idle", (-g.id * 0.37) % 1), x: g.x, z: g.z, y: 0, yaw: g.yaw, ox: 0, oz: 0, struck: 0, seen: now, down: 0 }));
         set.advance(t.anim, dt);
-        set.put(t.anim, g.x, 0, g.z, g.yaw, TINT[g.side]);
+        set.put(t.anim, g.x, 0, g.z, g.yaw, TINT[g.side], 1, 0, EDGE[g.side]);
         foot(g.x, g.z, g.side, LOOK[g.kind].shadow);
       }
 
     // ── quân đang đánh ──
     if (f) {
-      const byId = new Map<number, Unit>(f.units.map((u) => [u.id, u]));
+      const list = standing.current;
+      list.length = 0;
+      for (const u of f.units) {
+        const t = tr.get(u.id);
+        if (t) list.push(t);
+      }
+      spread(list, dt * Math.max(1, ctrl.speed * 0.6));
       for (const u of f.units) {
         const look = LOOK[u.kind];
         const set = all.get(fileOf(u.kind, army[u.side]));
         let t = tr.get(u.id);
         if (!t) {
-          t = { side: u.side, kind: u.kind, anim: newAnim("walk", (u.id * 0.618) % 1), x: u.x, z: u.z, y: 0, yaw: 0, struck: u.hitAt, seen: 0, down: 0 };
+          t = { side: u.side, kind: u.kind, anim: newAnim("walk", (u.id * 0.618) % 1), x: u.x, z: u.z, y: 0, yaw: 0, ox: 0, oz: 0, struck: u.hitAt, seen: 0, down: 0 };
           const p = roadAt(u.dist);
           t.yaw = Math.atan2(u.side ? -p.dx : p.dx, u.side ? -p.dz : p.dz);
           tr.set(u.id, t);
         }
         // bước mô phỏng thưa hơn khung hình: trượt mềm tới chỗ thật
         const k = 1 - Math.exp(-dt * 20 * Math.max(1, ctrl.speed));
-        t.x += (u.x - t.x) * k;
-        t.z += (u.z - t.z) * k;
+        t.x += (u.x + t.ox - t.x) * k;
+        t.z += (u.z + t.oz - t.z) * k;
         t.seen = now;
         const frozen = u.frozenUntil > f.t;
-        t.y = TROOPS[u.kind].flying ? FLY_Y * 0.85 + (frozen ? 0 : Math.sin(now * 4 + u.id) * 0.12) : 0;
-        const foe = u.target ? byId.get(u.target) : undefined;
+        t.y = TROOPS[u.kind].flying ? FLY_Y * 0.85 + ((u.id % 3) - 1) * 0.28 + (frozen ? 0 : Math.sin(now * 4 + u.id) * 0.12) : 0;
+        const foe = u.target ? tr.get(u.target) : undefined;
         const at = foe ?? (u.siege ? CORES[1 - u.side] : null);
         let want: number;
-        if (at) want = Math.atan2(at.x - u.x, at.z - u.z);
+        if (at) want = Math.atan2(at.x - t.x, at.z - t.z);
         else {
           const p = roadAt(u.dist);
           want = Math.atan2(u.side ? -p.dx : p.dx, u.side ? -p.dz : p.dz);
@@ -199,9 +284,10 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
           // cận chiến chồm tới khi ra đòn
           if (t.anim.clip === "attack" && TROOPS[u.kind].range < 2) lunge = Math.sin(Math.min(1, t.anim.k * 1.6) * Math.PI) * 0.16;
           const squash = hurt >= 0 && hurt < 0.18 ? Math.sin((hurt / 0.18) * Math.PI) * 0.8 : 0;
-          set.put(t.anim, t.x + Math.sin(t.yaw) * lunge, t.y, t.z + Math.cos(t.yaw) * lunge, t.yaw, hurt >= 0 && hurt < 0.08 ? FLASH : frozen ? ICY : TINT[u.side], 1, squash);
+          set.put(t.anim, t.x + Math.sin(t.yaw) * lunge, t.y, t.z + Math.cos(t.yaw) * lunge, t.yaw, hurt >= 0 && hurt < 0.08 ? FLASH : frozen ? ICY : TINT[u.side], 1, squash, EDGE[u.side]);
         }
-        foot(t.x, t.z, u.side, look.shadow);
+        const c = f.callers[u.side];
+        foot(t.x, t.z, u.side, look.shadow, c.until > f.t ? c.kind : null);
         if (frozen && ice.current && ni < MAX) {
           const r = Math.max(1, look.height * 0.95);
           ice.current.setMatrixAt(ni++, _m.compose(_p.set(t.x, t.y + r * 0.45, t.z), _q.setFromAxisAngle(_y, u.id), _s.set(r, r * 1.05, r)));
@@ -226,12 +312,22 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         set.advance(t.anim, dt * Math.max(1, ctrl.speed * 0.7));
         const fall = Math.min(1, el / Math.max(0.01, sec * 0.6));
         const sink = Math.max(0, el - sec - CORPSE.hold) / CORPSE.sink;
-        set.put(t.anim, t.x, t.y * (1 - fall) - sink * LOOK[t.kind].height * 0.6, t.z, t.yaw, _c.copy(TINT[t.side]).multiplyScalar(0.95 - 0.4 * Math.min(1, el / (sec + 0.4))));
+        set.put(t.anim, t.x, t.y * (1 - fall) - sink * LOOK[t.kind].height * 0.6, t.z, t.yaw, _c.copy(TINT[t.side]).multiplyScalar(0.95 - 0.4 * Math.min(1, el / (sec + 0.4))), 1, 0, DARK);
       }
     }
 
+    let np = 0;
+    if (f && pops.current)
+      for (const h of ctrl.hits) {
+        const k = (now - h.at) / POP_SEC;
+        if (k >= 1 || np >= POPS) continue;
+        const grow = (k < 0.18 ? 0.5 + (k / 0.18) * 0.7 : k < 0.3 ? 1.2 - ((k - 0.18) / 0.12) * 0.2 : k > 0.8 ? (1 - k) / 0.2 : 1) * 2.6;
+        pops.current.setMatrixAt(np, _m.compose(_p.set(h.x, 1.7 + k * 0.8, h.z), camera.quaternion, _s.set(Math.max(0.001, grow), Math.max(0.001, grow / 4), 1)));
+        pops.current.setColorAt(np++, POP[h.side]);
+      }
+
     for (const s of all.values()) s.end();
-    for (const [m, n] of [[shadows.current, ns], [rings.current, ns], [bars.current, nb], [ice.current, ni]] as const) {
+    for (const [m, n] of [[shadows.current, ns], [rings.current, ns], [bars.current, nb], [ice.current, ni], [pops.current, np]] as const) {
       if (!m) continue;
       m.visible = n > 0;
       m.count = n;
@@ -252,7 +348,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         <meshBasicMaterial map={softTexture()} color="#000000" transparent opacity={0.34} depthWrite={false} />
       </instancedMesh>
       <instancedMesh ref={rings} args={[undefined, undefined, MAX]} count={0} frustumCulled={false} renderOrder={2} raycast={() => null}>
-        <ringGeometry args={[0.4, 0.5, 24]} />
+        <ringGeometry args={[0.37, 0.5, 20]} />
         <meshBasicMaterial transparent opacity={0.85} depthWrite={false} toneMapped={false} />
       </instancedMesh>
       <instancedMesh ref={ice} args={[undefined, undefined, MAX]} count={0} frustumCulled={false} raycast={() => null}>
@@ -262,6 +358,10 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
       <instancedMesh ref={bars} args={[undefined, undefined, MAX * 2]} count={0} frustumCulled={false} renderOrder={10} raycast={() => null}>
         <planeGeometry args={[1, 1]} />
         <meshBasicMaterial depthTest={false} transparent opacity={0.94} />
+      </instancedMesh>
+      <instancedMesh ref={pops} args={[undefined, undefined, POPS]} count={0} frustumCulled={false} renderOrder={11} raycast={() => null}>
+        <planeGeometry args={[1, 1]} />
+        <meshBasicMaterial map={strongText()} depthTest={false} transparent toneMapped={false} />
       </instancedMesh>
     </group>
   );

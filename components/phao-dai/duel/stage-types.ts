@@ -1,6 +1,6 @@
 /** Khớp nối giữa giao diện (DuelClient) và cảnh 3D (DuelStage). Giao diện không đụng three.js; cảnh 3D không biết gì về máy chủ. */
 import type { DuelEvent } from "@/lib/phao-dai/duel/fight";
-import type { Home, MatchState, Orders } from "@/lib/phao-dai/duel/types";
+import type { CallKind, Command, Home, MatchState, Orders, SpellKind } from "@/lib/phao-dai/duel/types";
 
 export interface StageTick {
   /** Giây trong hiệp */
@@ -9,6 +9,17 @@ export interface StageTick {
   core: [number, number];
   /** Quân còn lại mỗi bên */
   units: [number, number];
+  /** Hiệu Lệnh: còn mấy lượt, bấm được chưa, đang có tác dụng gì, địch sắp hô gì; phép còn chưa dùng */
+  call: { left: number; ready: boolean; mine: CallKind | null; /** Lệnh của mình còn tác dụng 0…1 */ mineLeft: number; foe: CallKind | null; foeWarn: CallKind | null; spell: SpellKind | null; /** Đã giáp mặt, đã tự bấm gì chưa */ met: boolean; own: boolean; auto: boolean };
+  line: { text: string; tone: "good" | "bad" | "info" } | null;
+}
+
+/** Giao diện điều khiển hiệp đang diễn */
+export interface StageControl {
+  /** false = lúc này chưa bấm được */
+  command: (kind: Command["kind"]) => boolean;
+  /** Các lệnh đã bấm, để gửi máy chủ */
+  commands: () => Command[];
 }
 
 export interface DuelStageProps {
@@ -24,6 +35,8 @@ export interface DuelStageProps {
    * Diễn xong gọi `onFightEnd` một lần. Kết quả máy chủ và cảnh diễn luôn khớp vì cùng một bộ luật.
    */
   fight: { id: string; match: MatchState; mine: Orders } | null;
+  /** Cảnh giao tay lái cho giao diện (null khi gỡ cảnh) */
+  onControl?: (c: StageControl | null) => void;
   speed: 1 | 2 | 4;
   paused: boolean;
   /** Ô tháp nhà mình đang chọn (view = "home") */

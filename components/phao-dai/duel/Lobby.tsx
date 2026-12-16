@@ -5,7 +5,7 @@ import type { FoeCard, LobbyRes, LogItem } from "@/lib/phao-dai/duel/api";
 import { BOTS, homePower, HOME_RULES, safeStone, storageCap } from "@/lib/phao-dai/duel/home";
 import { BEATS, TROOP_KINDS } from "@/lib/phao-dai/duel/rules";
 import { FullscreenButton } from "../fullscreen";
-import { CrystalIcon, LockIcon, ShieldIcon, SoundIcon, StoneIcon, SwordsIcon } from "../icons";
+import { FlagIcon, CrystalIcon, LockIcon, ShieldIcon, SoundIcon, StoneIcon, SwordsIcon } from "../icons";
 import { ago, Art, Dialog, left, SHORT, Stone, TroopBadge } from "./bits";
 
 /** Sức của nhà kia so với mình, bằng chữ */
@@ -281,9 +281,9 @@ const Castle = ({ color }: { color: string }) => (
 /** Lần đầu: ba bước, và điều quan trọng nhất là không mất gì khi nhà bị công */
 export function Intro({ onClose }: { onClose: () => void }) {
   const steps: [ReactNode, string, string][] = [
-    [<CrystalIcon key="1" className="h-9 w-9" />, "Trả lời câu Toán", "Mỗi câu đúng được Pha Lê để rèn khí giới và dùng phép."],
-    [<SwordsIcon key="2" className="h-9 w-9" />, "Chọn quân khắc chế", "Trinh sát báo trước đối phương ra quân gì. Ra đúng quân khắc chế thì đánh đau gấp rưỡi."],
-    [<StoneIcon key="3" className="h-9 w-9" />, "Lấy Tinh Thạch, xây nhà", "Phá Pha Lê đối phương càng nhiều, Tinh Thạch mang về càng nhiều."],
+    [<CrystalIcon key="1" className="h-9 w-9" />, "Trả lời câu Toán", "Mỗi câu đúng được một Pha Lê để rèn khí giới, mua phép, và thêm một lượt Hiệu Lệnh."],
+    [<SwordsIcon key="2" className="h-9 w-9" />, "Chọn quân khắc chế", "Trinh sát báo trước đối phương ra quân gì. Ra đúng quân khắc chế thì đánh đau gần gấp đôi."],
+    [<FlagIcon key="3" className="h-9 w-9" />, "Hô Hiệu Lệnh giữa trận", "Xung Phong để đánh đau, Thủ Thế để đỡ đòn. Thấy địch giơ cờ thì đỡ ngay. Thắng thì có Tinh Thạch xây nhà."],
   ];
   return (
     <Dialog title="Công nhà bạn, giữ nhà mình" onClose={onClose} className="max-w-2xl" testId="duel-intro">

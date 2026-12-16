@@ -11,11 +11,11 @@ import { vietnamDayStart } from "@/lib/points/engine";
 import { generateQuestion, publicQuestion } from "../questions";
 import { PhaoDaiError, checkAnswer, nextQuestion, rateLimit } from "../service";
 import { readToken } from "../token";
-import type { ActiveMatch, AnswerRes, FoeCard, HomeRes, LobbyRes, LogItem, QuestionRes, RoundRes, StartRes } from "./api";
+import type { ActiveMatch, AnswerRes, FoeCard, HomeRes, LobbyRes, LogItem, OpenRes, QuestionRes, RoundRes, StartRes } from "./api";
 import { applyHome, botHome, BOTS, HOME_RULES, homePower, lootOf, newHome, prizeOf, storageCap, type BotLevel, type HomeAction } from "./home";
 import { answer, checkOrders, createMatch, matchEnd, playRound } from "./match";
 import { RULES, TROOP_KINDS } from "./rules";
-import type { Home, HomeTower, MatchState, Orders, RoundResult, SpellKind } from "./types";
+import type { Command, Home, HomeTower, MatchState, Orders, RoundResult, SpellKind } from "./types";
 
 /** Người gọi: `demo` lấy từ phiên đăng nhập (cờ demo trong phiên có hiệu lực dù DB đổi) */
 export interface Caller {
@@ -40,9 +40,10 @@ interface Pending {
   /** null = chưa trả lời */
   correct: boolean | null;
 }
+/** Hiệp vừa ra quân. Chưa có `res` = đội hình đã khoá, máy người chơi đang diễn; lúc chốt mới đánh và tính */
 interface LastRound {
   orders: Orders;
-  res: RoundRes;
+  res?: RoundRes;
 }
 
 /** Phần client dùng ở đây: prisma thường hoặc client trong giao dịch */
@@ -144,8 +145,14 @@ function botOf(level: BotLevel, userId: string, like: Home, now: Date) {
 const botMatchesToday = (db: Tx, me: string, now: Date) =>
   db.duelMatch.count({ where: { attackerId: me, bot: { not: null }, status: "DONE", endedAt: { gte: vietnamDayStart(now) } } });
 
+/** Hiệp đang diễn dở (đã ra quân, chưa chốt); null = đang chuẩn bị */
+const locked = (m: Pick<DuelMatch, "last">) => {
+  const last = m.last as unknown as LastRound | null;
+  return last && !last.res ? last : null;
+};
+
 function activeView(m: DuelMatch & { defender: Named }): ActiveMatch {
-  return { id: m.id, foe: foeName(m.bot, m.defender), bot: m.bot as BotLevel | null, state: m.state as unknown as MatchState };
+  return { id: m.id, foe: foeName(m.bot, m.defender), bot: m.bot as BotLevel | null, state: m.state as unknown as MatchState, open: locked(m)?.orders ?? null };
 }
 
 export async function getLobby(c: Caller, now = new Date()): Promise<LobbyRes> {
@@ -296,6 +303,7 @@ const tooLate = (q: Pending, now: Date) => now.getTime() > q.at + RULES.answerTi
 export async function duelQuestion(c: Caller, body: { match?: unknown; topics?: unknown }, now = new Date()): Promise<QuestionRes & { left: number }> {
   const res = await withMatch(c, body.match, false, now, async (tx, m, me) => {
     assertActive(m, now);
+    if (locked(m)) throw new PhaoDaiError(409, "Em đã xuất quân rồi. Đánh xong hiệp này hãy trả lời tiếp nhé.");
     const state = m.state as unknown as MatchState;
     const q = m.question as unknown as Pending | null;
     if (q && q.correct === null) {
@@ -323,6 +331,7 @@ export async function duelAnswer(c: Caller, body: { match?: unknown; token?: unk
     assertActive(m, now);
     const state = m.state as unknown as MatchState;
     const q = m.question as unknown as Pending | null;
+    // (ra quân thì câu đang hỏi bị xoá, nên không trả lời thêm để có thêm Hiệu Lệnh giữa trận được)
     if (!q || typeof body.token !== "string" || q.token !== body.token) throw new PhaoDaiError(409, "Câu hỏi này không còn hiệu lực.");
     // Vé kiểm theo lúc phát: hạn trả lời do trận này quyết định, không theo hạn chung 10 phút của vé
     const r = checkAnswer(c.userId, q.token, q.correct !== null || tooLate(q, now) ? -1 : body.choice, q.at);
@@ -351,28 +360,60 @@ function trim(r: RoundResult): RoundResult {
   return { ...r, coreAfter: [up(r.coreAfter[0]), up(r.coreAfter[1])] };
 }
 
+const KINDS: Command["kind"][] = ["charge", "guard", "meteor", "freeze", "auto", "manual"];
+/** Lệnh bấm giữa trận: bỏ những dòng không đúng dạng; luật tự bỏ qua lệnh hô lúc chưa được hô (fight.ts) */
+function cleanCommands(body: { cmds?: unknown; auto?: unknown }): Pick<Orders, "cmds" | "auto"> {
+  const list = (Array.isArray(body.cmds) ? body.cmds.slice(0, 40) : []) as Partial<Command>[];
+  const cmds = list.filter((x) => x && Number.isInteger(x.at) && KINDS.includes(x.kind!)).map((x) => ({ at: x.at!, kind: x.kind! }));
+  return { cmds, auto: body.auto !== false };
+}
+
+interface RoundBody {
+  match?: unknown;
+  round?: unknown;
+  orders?: unknown;
+  open?: unknown;
+  cmds?: unknown;
+  auto?: unknown;
+}
+
 /**
- * Ra quân. Gửi lại đúng hiệp vừa xong với đúng lệnh cũ thì nhận lại kết quả cũ (mất mạng giữa chừng);
- * khác lệnh (mở hai thẻ) thì báo lỗi, vì diễn lại bằng lệnh khác sẽ sai với kết quả đã lưu.
+ * Ra quân, hai lần gọi: `open` khoá đội hình rồi máy người chơi diễn; diễn xong gọi lại kèm các lệnh đã bấm thì máy chủ đánh đúng hiệp đó và
+ * tính kết quả. Gọi thẳng không `open` thì đánh luôn, phó tướng hô mọi lệnh (máy chạy bản cũ, máy không vẽ được cảnh).
+ * Gửi lại đúng hiệp với đúng đội hình cũ thì nhận lại kết quả cũ (mất mạng giữa chừng); khác đội hình (mở hai thẻ) thì báo lỗi.
  */
-export async function duelRound(c: Caller, body: { match?: unknown; round?: unknown; orders?: unknown }, now = new Date()): Promise<RoundRes> {
+export async function duelRound(c: Caller, body: RoundBody & { open: true }, now?: Date): Promise<OpenRes>;
+export async function duelRound(c: Caller, body: RoundBody, now?: Date): Promise<RoundRes>;
+export async function duelRound(c: Caller, body: RoundBody, now = new Date()): Promise<RoundRes | OpenRes> {
   const orders = cleanOrders(body.orders);
   return withMatch(c, body.match, true, now, async (tx, m, me) => {
     const state = m.state as unknown as MatchState;
     const last = m.last as unknown as LastRound | null;
-    if (last && body.round === state.round - 1 && (m.status === "ACTIVE" || m.status === "DONE")) {
-      if (JSON.stringify(cleanOrders(last.orders)) === JSON.stringify(orders)) return last.res;
-      throw new PhaoDaiError(409, "Hiệp này đã đánh rồi. Em tải lại trang để chơi tiếp nhé.");
+    const same = (o: Orders) => {
+      if (JSON.stringify(cleanOrders(o)) !== JSON.stringify(orders)) throw new PhaoDaiError(409, "Hiệp này đã đánh rồi. Em tải lại trang để chơi tiếp nhé.");
+    };
+    if (last?.res && body.round === state.round - 1 && (m.status === "ACTIVE" || m.status === "DONE")) {
+      if (body.open === true) throw new PhaoDaiError(409, "Hiệp này đã đánh rồi. Em tải lại trang để chơi tiếp nhé.");
+      same(last.orders);
+      return last.res;
     }
     assertActive(m, now);
     if (body.round !== state.round) throw new PhaoDaiError(409, "Sai hiệp. Em tải lại trang để chơi tiếp nhé.");
-    const bad = checkOrders(state.sides[0], orders);
-    if (bad) throw new PhaoDaiError(400, bad);
-    // Câu đã xem mà bỏ qua vẫn là một câu sai
-    const q = m.question as unknown as Pending | null;
-    if (q && q.correct === null) await record(tx, state, me, false);
+    const lock = locked(m);
+    if (lock) same(lock.orders);
+    else {
+      const bad = checkOrders(state.sides[0], orders);
+      if (bad) throw new PhaoDaiError(400, bad);
+      // Câu đã xem mà bỏ qua vẫn là một câu sai
+      const q = m.question as unknown as Pending | null;
+      if (q && q.correct === null) await record(tx, state, me, false);
+    }
+    if (body.open === true) {
+      if (!lock) await tx.duelMatch.update({ where: { id: m.id }, data: { state: json(state), question: Prisma.DbNull, last: json({ orders } satisfies LastRound) } });
+      return { open: true, state };
+    }
 
-    const r = trim(playRound(state, orders));
+    const r = trim(playRound(state, { ...orders, ...cleanCommands(body) }));
     const data: Prisma.DuelMatchUpdateInput = { state: json(r.state), round: r.state.round, question: Prisma.DbNull };
     let end: RoundRes["end"] = null;
     if (r.state.winner !== null) {
@@ -403,10 +444,10 @@ export async function duelRound(c: Caller, body: { match?: unknown; round?: unkn
   });
 }
 
-/** Bỏ trận: không ai mất gì. Gọi lại nhiều lần cũng được. */
+/** Bỏ trận: không ai mất gì. Gọi lại nhiều lần cũng được. Đã ra quân thì hiệp đó tính là đã đánh (xem foeStatus). */
 export async function quitMatch(c: Caller, match: unknown, now = new Date()): Promise<{ ok: true }> {
   return withMatch(c, match, false, now, async (tx, m) => {
-    if (m.status === "ACTIVE") await tx.duelMatch.update({ where: { id: m.id }, data: { status: overdue(m, now) ? "EXPIRED" : "QUIT", endedAt: now, question: Prisma.DbNull } });
+    if (m.status === "ACTIVE") await tx.duelMatch.update({ where: { id: m.id }, data: { status: overdue(m, now) ? "EXPIRED" : "QUIT", endedAt: now, question: Prisma.DbNull, ...(locked(m) ? { round: m.round + 1 } : {}) } });
     return { ok: true as const };
   });
 }

@@ -3,7 +3,7 @@
  * Ghi chép nhỏ trên máy: đã xem giới thiệu chưa, và nhật ký học của trận đang đánh (chủ đề sai, hiệp hay nhất) để khen cho cụ thể.
  * Máy chủ không cần biết các số này; mất đi thì phần tổng kết chỉ kém chi tiết.
  */
-import type { TroopKind } from "@/lib/phao-dai/duel/types";
+import type { Command, TroopKind } from "@/lib/phao-dai/duel/types";
 
 const INTRO_KEY = "phao-dai:duel-intro";
 const NOTES_KEY = "phao-dai:duel-notes";
@@ -14,6 +14,8 @@ export interface Notes {
   topics: Record<string, [number, number]>;
   /** Đã mở một câu mà chưa trả lời: ra quân lúc này thì câu đó tính là sai */
   pending?: boolean;
+  /** Lệnh đã bấm trong hiệp đang diễn: lỡ tải lại trang thì vẫn chốt được hiệp với đúng các lệnh ấy */
+  cmds?: { round: number; list: Command[]; auto: boolean };
   rounds: { round: number; /** Phần trăm Pha Lê đối phương mất trong hiệp */ hit: number; /** Đã ra đúng quân khắc chế làm chủ lực */ smart: boolean; main: TroopKind | null }[];
 }
 
@@ -55,9 +57,11 @@ export function noteAnswer(match: string, topic: string, correct: boolean) {
 export function notePending(match: string, pending: boolean) {
   save({ ...loadNotes(match), pending });
 }
+export const noteCommands = (match: string, cmds: Notes["cmds"]) => save({ ...loadNotes(match), cmds });
 export function noteRound(match: string, r: Notes["rounds"][number]) {
   const n = loadNotes(match);
   n.pending = false;
+  n.cmds = undefined;
   n.rounds = [...n.rounds.filter((x) => x.round !== r.round), r];
   save(n);
 }

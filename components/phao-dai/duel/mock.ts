@@ -7,7 +7,7 @@ import type { ActiveMatch, FoeCard, HomeReq, LobbyRes, LogItem, QuestionRes, Rou
 import { applyHome, BOTS, botHome, HOME_RULES, homePower, lootOf, newHome, prizeOf, storageCap, type BotLevel } from "@/lib/phao-dai/duel/home";
 import { answer, checkOrders, createMatch, matchEnd, playRound } from "@/lib/phao-dai/duel/match";
 import { RULES } from "@/lib/phao-dai/duel/rules";
-import type { Home } from "@/lib/phao-dai/duel/types";
+import type { Home, Orders } from "@/lib/phao-dai/duel/types";
 import { DuelError, type DuelApi } from "./client-api";
 
 interface Save {
@@ -124,13 +124,22 @@ export const mockApi: DuelApi = {
     save(s);
     return { ...r, state: m.state };
   },
-  async round({ match, orders }): Promise<RoundRes> {
+  async open({ match, orders }) {
     await online();
     const s = load();
     const m = current(s, match);
     const bad = checkOrders(m.state.sides[0], orders);
     if (bad) throw new DuelError(400, bad);
-    const r = playRound(m.state, orders);
+    m.open = orders;
+    save(s);
+    return { open: true, state: m.state };
+  },
+  async round({ match, orders, cmds, auto }): Promise<RoundRes> {
+    await online();
+    const s = load();
+    const m = current(s, match);
+    const r = playRound(m.state, { ...orders, cmds, auto } as Orders);
+    m.open = null;
     m.state = r.state;
     let end: RoundRes["end"] = null;
     if (r.state.winner !== null) {

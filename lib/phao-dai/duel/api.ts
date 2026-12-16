@@ -1,6 +1,6 @@
 /** Hợp đồng giữa máy chủ (app/api/phao-dai/duel/*) và giao diện "Đấu Pha Lê". Lỗi: { error: string } kèm mã 4xx. */
 import type { BotLevel, HomeAction } from "./home";
-import type { Home, MatchEnd, MatchState, Orders, RoundResult } from "./types";
+import type { Command, Home, MatchEnd, MatchState, Orders, RoundResult } from "./types";
 
 /** Một nhà có thể công */
 export interface FoeCard {
@@ -52,6 +52,8 @@ export interface ActiveMatch {
   foe: string;
   bot: BotLevel | null;
   state: MatchState;
+  /** Khác null: hiệp này đã ra quân mà chưa chốt (tải lại trang giữa lúc diễn) → gọi /round để lấy kết quả */
+  open?: Orders | null;
 }
 
 /** POST /api/phao-dai/duel/home */
@@ -96,11 +98,22 @@ export interface AnswerRes {
   state: MatchState;
 }
 
-/** POST /api/phao-dai/duel/round: ra quân, máy chủ đánh và trả kết quả */
+/**
+ * POST /api/phao-dai/duel/round. `open: true` = ra quân, khoá đội hình, nhận OpenRes rồi diễn. Diễn xong gọi lại với cùng đội hình, kèm `cmds`
+ * (lệnh đã bấm) và `auto` (false = tự hô từ đầu): máy chủ đánh hiệp đó và trả RoundRes.
+ */
 export interface RoundReq {
   match: string;
   round: number;
   orders: Orders;
+  open?: boolean;
+  cmds?: Command[];
+  auto?: boolean;
+}
+/** `state`: trạng thái trước hiệp, số câu đúng trong đó quyết định số lượt Hiệu Lệnh */
+export interface OpenRes {
+  open: true;
+  state: MatchState;
 }
 export interface RoundRes extends RoundResult {
   /** Có khi trận kết thúc */
