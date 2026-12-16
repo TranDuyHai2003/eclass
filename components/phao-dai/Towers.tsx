@@ -62,12 +62,13 @@ function burntMaterial(rich: boolean) {
   return m;
 }
 
-function Part({ name, high, rich }: { name: string; high: boolean; rich: boolean }) {
+/** `line` = có viền đen (máy yếu bỏ viền ở các phần tự quay) */
+function Part({ name, high, rich, line = true }: { name: string; high: boolean; rich: boolean; line?: boolean }) {
   const geo = useProp(name);
   useLayoutEffect(() => markShadows(), [geo]);
   return (
     <mesh name="than" geometry={geo} material={glowMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null}>
-      <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(OUTLINE)} raycast={() => null} />
+      {line && <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(OUTLINE)} raycast={() => null} />}
     </mesh>
   );
 }
@@ -234,7 +235,7 @@ function Head({ ctrl, id, kind, tier, name, high, rich }: { ctrl: Controller; id
         {fast && (
           <group position={GATLING.at} rotation={[GATLING.tilt, 0, 0]}>
             <group ref={roll}>
-              <Part name={spinFile(kind, tier)!} high={high} rich={rich} />
+              <Part name={spinFile(kind, tier)!} high={high} rich={rich} line={high} />
             </group>
           </group>
         )}
@@ -277,7 +278,7 @@ function Spin({ ctrl, id, kind, tier, high, rich }: { ctrl: Controller; id: numb
   });
   return (
     <group ref={ref} position={[0, y, 0]}>
-      <Part name={spinFile(kind, tier)!} high={high} rich={rich} />
+      <Part name={spinFile(kind, tier)!} high={high} rich={rich} line={high} />
     </group>
   );
 }

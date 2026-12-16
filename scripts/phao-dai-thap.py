@@ -2669,36 +2669,36 @@ def alchemy_b():
     # nắp nhung đỏ viền vàng cho người canh đứng
     turn_b(O, round_b(15), [(0.545, T + 0.005, GOLD_D), (0.55, T + 0.035, GOLD_HI), (0.49, T + 0.04, GOLD), None, (0.49, T + 0.036, VEL_D), (0.30, T + 0.04, VEL_HI), (0.0, T + 0.04, VEL)])
     # xu trôi quanh miệng vạc
-    for k in range(11):
-        a = (k + 0.5) / 11 * TAU
+    for k in range(9):
+        a = (k + 0.5) / 9 * TAU
         coin_c(polar(a, 0.68, T + 0.02), 0.10, (math.sin(a * 3) * 0.5, 1, math.cos(a * 5) * 0.5))
     for s in (1, -1):
         bend_b([(s * 0.86, T - 0.12, -0.18), (s * 1.08, T - 0.14, -0.15), (s * 1.12, T - 0.22, 0), (s * 1.08, T - 0.14, 0.15), (s * 0.86, T - 0.12, 0.18)], 0.048, (2,), GOLD_D, GOLD_HI, 5)
-        heap_c(polar(s * 0.52, 1.0), 0.28, 0.26, 0.22, rng, 5)
-        heap_c(polar(s * 2.5, 1.0), 0.30, 0.30, 0.24, rng, 4)
+        heap_c(polar(s * 0.52, 1.0), 0.28, 0.26, 0.22, rng, 3)
+        heap_c(polar(s * 2.5, 1.0), 0.30, 0.30, 0.24, rng, 2)
     # rương mở bên phải, chồng xu bên trái
     c = polar(1.15, 1.02)
     box_b(c, (0.34, 0.20, 0.26), OAK, OAK_HI, 0.02, (0, 1.15, 0))
     for e in (-0.12, 0.12):
         box_b(c + polar(1.15 + TAU / 4, e), (0.05, 0.21, 0.28), GOLD, GOLD_HI, 0.012, (0, 1.15, 0))
-    heap_c(c + Vector((0, 0.18, 0)), 0.15, 0.14, 0.12, rng, 4)
+    heap_c(c + Vector((0, 0.18, 0)), 0.15, 0.14, 0.12, rng, 3)
     for j, h in ((0, 5), (1, 3)):
         q = polar(-1.1 - 0.22 * j, 1.04 + 0.02 * j)
         for k in range(h):
-            turn_b(q + Vector((0.01 * (k % 2), 0.06 * k, 0)), round_b(8), [(0.105, 0, GOLD_D), (0.11, 0.045, GOLD_HI), (0.10, 0.06, GOLD), (0, 0.06, GOLD)])
+            turn_b(q + Vector((0.01 * (k % 2), 0.06 * k, 0)), round_b(6), [(0.105, 0, GOLD_D), (0.11, 0.045, GOLD_HI), (0.10, 0.06, GOLD), (0, 0.06, GOLD)])
     juice("tox")
     grade_b(n0, 0.0, T * 0.85, 0.80, 1.1)
 
 
-# ── Trại: Thánh Kỵ (đền cẩm thạch mái vàng), Cuồng Chiến (lều da đỏ, ngà, rìu chéo, trống trận) ──
+# ── Trại: Thánh Kỵ (đền cẩm thạch mái xanh vòm vàng), Cuồng Chiến (lều da đỏ, ngà, rìu chéo, trống trận) ──
 
 MAR_D, MAR, MAR_HI = lin("#9c93a8"), lin("#e8e2e6"), lin("#ffffff")
 AZU_D, AZU, AZU_HI = lin("#2f58c8"), lin("#6aa4ff"), lin("#d4ecff")
 
 
-def column_c(x, z, y0, h, r=0.085):
+def column_c(x, z, y0, h, r=0.085, n=8):
     """Cột đền: bệ vàng, thân cẩm thạch, đầu cột vàng"""
-    turn_b((x, y0, z), round_b(8), [(r * 1.5, 0, GOLD_D), (r * 1.5, 0.05, GOLD_HI), (r * 1.05, 0.08, GOLD), None, (r, 0.07, MAR_D), (r * 0.92, h * 0.5, MAR), (r * 0.86, h - 0.10, MAR_HI), None, (r * 0.9, h - 0.12, GOLD_D), (r * 1.55, h - 0.03, GOLD_HI), (r * 1.5, h, GOLD)], fn=lambda c, k, i: c * (1.0 if k % 2 else 0.86))
+    turn_b((x, y0, z), round_b(n), [(r * 1.5, 0, GOLD_D), (r * 1.5, 0.05, GOLD_HI), (r * 1.05, 0.08, GOLD), None, (r, 0.07, MAR_D), (r * 0.92, h * 0.5, MAR), (r * 0.86, h - 0.10, MAR_HI), None, (r * 0.9, h - 0.12, GOLD_D), (r * 1.55, h - 0.03, GOLD_HI), (r * 1.5, h, GOLD)], fn=lambda c, k, i: c * (1.0 if k % 2 else 0.86))
 
 
 def sun_c(P, r, n=10, z=0.05):
@@ -2729,7 +2729,7 @@ def barracks_a():
         for z in (-0.52, -0.12, 0.28):
             door_b(plane_b(s * TAU / 4, 0.61, y0 + 0.16, (0, 0, z)), 0.17, 0.36, 0.045, GOLD_D, GOLD_HI, "glow", 0.06, lin("#59a8ff"))
         for z in (-0.72, -0.32, 0.08, 0.48):
-            column_c(s * 0.72, z, y0, H, 0.075)
+            column_c(s * 0.72, z, y0, H, 0.075, 6)
     for x in (0.72, 0.31, -0.31, -0.72):
         column_c(x, 0.74, y0, H, 0.09)
     door_b(plane_b(0, 0.45, y0), 0.36, 0.52, 0.08, GOLD_D, GOLD_HI, "glow", 0.12, lin("#ffcf5a"))
@@ -2746,8 +2746,8 @@ def barracks_a():
     C = (0, 0, -0.06)
     sec = round_b(14)
     turn_b(C, sec, [(0.50, yr + 0.10, MAR_D), (0.47, yr + 0.44, MAR), (0.54, yr + 0.47, GOLD_HI), (0.53, yr + 0.53, GOLD)])
-    for k in range(7):
-        a = (k + 0.0) / 7 * TAU
+    for k in range(5):
+        a = k / 5 * TAU
         door_b(plane_b(a, 0.485, yr + 0.24, C), 0.11, 0.20, 0.03, GOLD_D, GOLD_HI, "glow", 0.04, lin("#59a8ff"))
     b0 = yr + 0.52
     R0 = 0.56

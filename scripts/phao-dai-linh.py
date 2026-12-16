@@ -844,8 +844,8 @@ def linh4a():
     RED, RED_D = lin("#e8473f"), lin("#86161f")
     steel = metal_wash(0.40, 0.92, 0.70, 1.05)
     gold = metal_wash(-0.02, 0.30, 0.66, 1.05)
-    legs_soft(b, lin("#7a6a68"), G, W, r=0.108, tint=gold, toe=1.04, tris=66, knee=G)
-    t = torso_soft(b, W, 78, steel, 1.08)
+    legs_soft(b, lin("#7a6a68"), G, W, r=0.108, tint=gold, toe=1.04, tris=56)
+    t = torso_soft(b, W, 66, steel, 1.08)
     pleats(b, 0.235, 0.50, 0.275, 0.205, RED_D, RED, G, sides=14, hem=0.16)
     for pts, z, col in (([(-0.105, 0.215), (0.0, 0.145), (0.105, 0.215), (0.108, 0.49), (-0.108, 0.49)], 0.0, G), ([(-0.078, 0.238), (0.0, 0.184), (0.078, 0.238), (0.082, 0.49), (-0.082, 0.49)], 0.010, W)):
         p = slab("hips", [(x, y, 0.302 - (y - 0.2) * 0.20 + z) for x, y in pts], 0.018, col)
@@ -855,10 +855,10 @@ def linh4a():
     ray = [((0.112 if i % 2 == 0 else 0.056) * math.sin(i / 16 * TAU), (0.112 if i % 2 == 0 else 0.056) * math.cos(i / 16 * TAU)) for i in range(16)]
     t.patch("chest", (0, 0.685, 0.2), ray[::-1], (0, 0.1, 1), G * 0.85, 0.016, c1=G * 1.2, dome=0.020)
     crystal((0, 0.690, 0.262), 0.036, 0.040, G, SUN, 0.9, (0, -0.2), 6, "chest")
-    arms_soft(b, W, G, G, r=0.092, tint=steel, tris=46, hand_tris=56, fist=0.112, hand_tint=metal_wash(0.40, 0.66, 0.68, 1.04))
+    arms_soft(b, W, G, G, r=0.092, tint=steel, tris=40, hand_tris=46, fist=0.112, hand_tint=metal_wash(0.40, 0.66, 0.68, 1.04))
 
     def shoulder(s, L):
-        pauldron_soft(b, s, L, W, G, r=0.182, tris=56, lift=0.045)
+        pauldron_soft(b, s, L, W, G, r=0.182, tris=46, lift=0.045)
         S = b["S" + L]
         sleek(ball("arm." + L, "stone", S + Vector((s * 0.085, 0.175, 0.01)), (0.062, 0.048, 0.062), G, G, 8, 4), GD, G * 1.15)
 
@@ -873,8 +873,8 @@ def linh4a():
     for a, e, w in (((0.0, -0.215, 0.235), (0.0, -0.420, 0.270), 0.100), ((0.115, -0.185, 0.215), (0.085, -0.360, 0.250), 0.085), ((-0.115, -0.185, 0.215), (-0.085, -0.360, 0.250), 0.085), ((0.205, -0.110, 0.150), (0.185, -0.285, 0.190), 0.070), ((-0.205, -0.110, 0.150), (-0.185, -0.285, 0.190), 0.070),
                     ((0.015, -0.145, 0.310), (0.165, -0.125, 0.300), 0.042), ((-0.015, -0.145, 0.310), (-0.165, -0.125, 0.300), 0.042)):
         r.tuft(HC + Vector(a), HC + Vector(e), w, BEARD, BEARD * 1.1, "head", (0, 0, 0.02), 0.014)
-    r.mesh(120, 0.016, lambda V, N, col: BEARD_D + (BEARD * 1.1 - BEARD_D) * np.clip(0.45 + 0.55 * (N @ np.array(LIGHT)), 0, 1)[:, None], edge=0.25, cavity=0.5)
-    h = helm_soft(W, G, 160, trim_r=0.026)
+    r.mesh(96, 0.016, lambda V, N, col: BEARD_D + (BEARD * 1.1 - BEARD_D) * np.clip(0.45 + 0.55 * (N @ np.array(LIGHT)), 0, 1)[:, None], edge=0.25, cavity=0.5)
+    h = helm_soft(W, G, 140, trim_r=0.026)
     # mào vàng hình vương miện ôm trán
     h.patch("head", (0, HC.y, 0.2), [(-0.205, 0.120), (0.205, 0.120), (0.190, 0.215), (0.105, 0.170), (0.0, 0.305), (-0.105, 0.170), (-0.190, 0.215)], (0, 0.35, 1), G * 0.82, 0.018, c1=G * 1.25, dome=0.020)
     crystal((0, HC.y + 0.180, 0.350), 0.046, 0.066, G, SUN, 0.95, (0, -0.35), 6, "head")
@@ -882,7 +882,7 @@ def linh4a():
         sleek(ball("head", "stone", (s * 0.350, HC.y + 0.020, 0.03), (0.034, 0.070, 0.070), G, G, 8, 4), GD, G * 1.18)
     # hào quang: vòng sáng và các tia toả sau đầu
     o = Vector((0, HC.y + 0.135, -0.25))
-    halo = hoop("head", [o + Vector((math.sin(k / 16 * TAU) * 0.455, math.cos(k / 16 * TAU) * 0.455, 0)) for k in range(16)], 0.030, SUN, 4)
+    halo = hoop("head", [o + Vector((math.sin(k / 14 * TAU) * 0.455, math.cos(k / 14 * TAU) * 0.455, 0)) for k in range(14)], 0.030, SUN, 3)
     halo["glow"] = 0.95
     for k in range(9):
         a = (k - 4) * 0.40
