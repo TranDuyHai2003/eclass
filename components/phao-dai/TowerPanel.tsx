@@ -167,8 +167,8 @@ export function TowerPanel({ g, sel, gold, crystals, onBuild, onUpgrade, onBranc
                 </span>
               </button>
             )}
-            {choose && <div className="pd-ink-sm grid flex-1 place-items-center text-center text-sm font-black text-amber-200">Chọn một hướng cho cấp 4</div>}
-            {sel.branch != null && <div className="pd-pill pd-ink-sm grid min-w-[7rem] flex-1 place-items-center text-sm font-black text-amber-200">Cấp tối đa</div>}
+            {choose && <div className="pd-ink-sm grid flex-1 place-items-center text-center text-sm font-black text-amber-200">Chọn hướng cấp 4</div>}
+            {sel.branch != null && <div className="pd-pill pd-ink-sm grid min-w-0 flex-1 place-items-center px-1 text-center text-xs font-black leading-tight text-amber-200 sm:text-sm">Cấp tối đa</div>}
             {sel.kind !== "barracks" && (
               <div className="flex items-center gap-1 rounded-2xl border-[2.5px] border-[#1a1530] bg-[#141034]/55 p-1" role="radiogroup" aria-label="Ưu tiên bắn">
                 {FOCUS.map(([f, label]) => (
