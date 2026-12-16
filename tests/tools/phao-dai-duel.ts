@@ -39,3 +39,14 @@ const duel = (a: TroopKind, b: TroopKind) => {
   return `${Math.round(240 - f.core[1])}-${Math.round(240 - f.core[0])} k${f.kills[0]}:${f.kills[1]} ${f.t.toFixed(0)}s`;
 };
 console.table(Object.fromEntries(TROOP_KINDS.map((a) => [a, Object.fromEntries(TROOP_KINDS.map((b) => [b, duel(a, b)]))])));
+// nhà mới của người chơi gặp ba nhà máy
+import { botHome, BOTS, newHome } from "@/lib/phao-dai/duel/home";
+const vsBots = (math: number, wit: number) =>
+  Object.fromEntries(
+    (["easy", "normal", "hard"] as const).map((lv) => {
+      let w = 0;
+      for (let i = 0; i < N; i++) w += playDuel(newHome(), botHome(lv, newHome(), i * 7919 + 13), { math, wit }, BOTS[lv].skill, i * 7919 + 5).won ? 1 : 0;
+      return [BOTS[lv].name, `${Math.round((100 * w) / N)}%`];
+    }),
+  );
+console.table(Object.fromEntries([0, 0.3, 0.6, 0.9].flatMap((m) => [0.4, 1].map((w) => [`đúng ${m * 100}%, ${w === 1 ? "luôn khắc chế" : "khéo vừa"}`, vsBots(m, w)]))));

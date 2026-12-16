@@ -34,14 +34,17 @@ và căn bậc hai nên máy nào cũng ra cùng kết quả.
 
 | Trận | Bên đầu thắng |
 |---|---|
-| Ngang sức, chọn quân bừa | 54 % |
-| Ngang sức, chọn theo trinh sát gặp chọn bừa | 73 % |
-| Đúng 90 % gặp 60 % | 79 % |
+| Ngang sức, chọn quân bừa | 56 % |
+| Ngang sức, chọn theo trinh sát gặp chọn bừa | 75 % |
+| Đúng 90 % gặp 60 % | 78 % |
 | Đúng 60 % chọn khéo gặp 90 % chọn bừa | 58 % |
-| Không trả lời gặp đúng 70 % | 29 % |
-| Nhà cấp 3 gặp nhà cấp 1 | 76 % |
+| Không trả lời gặp đúng 70 % | 25 % |
+| Nhà cấp 3 gặp nhà cấp 1 | 78 % |
 
-Với nhà mới, đúng 60 % và chọn quân khéo vừa: thắng nhà máy dễ 90 %, vừa 72 %, khó 52 %.
+Với nhà mới, đúng 60 % và chọn quân khéo vừa: thắng nhà máy dễ 90 %, vừa 67 %, khó 46 %. Không trả lời câu nào mà luôn chọn quân khắc chế: 75 %, 41 %, 14 %.
+
+**Chỉnh 16/12 (tối):** khí giới mỗi bậc mạnh thêm 20 % thay vì 12 %, để trả lời đúng có giá hơn (không trả lời thì từ 33 % xuống 25 %). Tháp nhà có hệ số riêng từng loại
+(`towerKind`, `towerSlow`): cả năm loại giờ thắng 55–64 %, trước đó Băng 66 %, Nỏ 44 %.
 
 **Đường đi** (`field.ts`, sửa 16/12 theo góp ý của Hải là đường quá ngắn): uốn bốn khúc, dài 41 ô thay vì 19, tháp đứng giữa các khúc. Tốc độ quân giữ
 nguyên vì tăng tốc làm hỏng vòng khắc chế (Golem chạy nhanh thì Dơi không kịp rỉa); thay vào đó một hiệp dài tối đa 54 giây theo luật và máy người chơi diễn nhanh

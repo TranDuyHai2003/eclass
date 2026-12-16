@@ -424,7 +424,7 @@ try {
       await enterGame(b, "bank-mau-oxyz", "lava");
       expect((await b.ev("return window.__phaoDai.mapId()")) === "lava", "không phải bản đồ dung nham");
       expect((await b.ev(`return document.querySelector('[data-testid="phao-dai-game"]').dataset.map`)) === "lava", "data-map sai");
-      expect((await b.ev("return window.__phaoDai.pads()")) === 11, "Cầu Dung Nham phải có 11 bệ");
+      expect((await b.ev("return window.__phaoDai.pads()")) === 12, "Cầu Dung Nham phải có 12 bệ");
       await b.screenshot(path.join(SHOTS, "8a-lava.png"));
       await b.ev(`document.querySelector('[data-testid="phao-dai-ask"]').click(); return true;`);
       await until(b, `document.querySelector('[data-testid="phao-dai-stem"]')`, 10000, "đề câu hỏi");

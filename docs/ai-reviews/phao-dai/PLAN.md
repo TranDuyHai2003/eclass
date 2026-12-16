@@ -28,7 +28,7 @@ Chơi ngay trên web bằng một đường dẫn (máy tính + điện thoại)
 - **3 tháp** (3 cấp mỗi tháp):
   - *Pháo Đá* — sát thương lớn, nổ lan, **chỉ bắn quái mặt đất**.
   - *Tháp Sét* — giật lan sang 2/3/4 quái, bắn cả quái bay.
-  - *Tháp Băng* — sát thương nhỏ, làm chậm 35/45/55 %, bắn cả quái bay.
+  - *Tháp Băng* — sát thương nhỏ, hơi lạnh làm chậm cả tốp đứng quanh mục tiêu (1 / 1,15 / 1,3 ô) 35/45/55 %, trúng cả quái bay.
 - **3 quái + trùm**: Sói (nhanh, máu ít), Golem Đá (chậm, trâu, có giáp — Pháo khắc chế), Dơi (bay — Pháo không bắn được),
   trùm Golem Dung Nham ở đợt 10.
 - **10 đợt**; máu quái tăng dần theo đợt. Quái lọt tới Pha Lê → mất mạng (trùm mất nhiều). Hết mạng = thua; qua đợt 10 = thắng.

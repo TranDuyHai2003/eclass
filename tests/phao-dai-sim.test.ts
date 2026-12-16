@@ -4,10 +4,11 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { ECONOMY, ENEMIES, SKILLS, TOWERS, WAVES, DIFFICULTIES } from "@/lib/phao-dai/config";
+import { ECONOMY, ENEMIES, SKILLS, TOWER_KINDS, TOWERS, WAVES, DIFFICULTIES } from "@/lib/phao-dai/config";
 import { MAPS, VALLEY, distanceToRoad, pathTable, pointAt } from "@/lib/phao-dai/map";
 import { applyAnswer, build, castFreeze, castMeteor, createGame, drainEvents, sell, sellValue, skillWait, startWave, step, upgrade, raiseShield, type Game } from "@/lib/phao-dai/sim";
 import { playBot } from "@/lib/phao-dai/bot";
+import { createRng } from "@/lib/world/rng";
 
 /** Chạy hết đợt hiện tại */
 function runWave(g: Game, maxSec = 600) {
@@ -366,6 +367,20 @@ describe("Cân bằng (bot chơi thường, 3 seed)", () => {
     for (const r of all({ difficulty: "normal", correctRate: 0, questionsPerWave: 0 })) assert.ok(!r.won && r.wave >= 6, `thua quá sớm / thắng: ${JSON.stringify(r)}`);
     for (const r of all({ difficulty: "normal", correctRate: 0.7, questionsPerWave: 3 })) assert.ok(r.won, JSON.stringify(r));
     assert.ok(all({ difficulty: "normal", correctRate: 0.5, questionsPerWave: 3 }).filter((r) => r.won).length >= 2, "đúng một nửa thì phần lớn số trận phải thắng");
+  });
+  test("không loại tháp nào là bẫy, không loại nào phải có: thêm một tháp bất kỳ vào đội hình ngẫu nhiên không làm điểm tụt rõ", () => {
+    const rng = createRng(77);
+    const rows = Array.from({ length: 90 }, (_, i) => {
+      const plan = Array.from({ length: 8 }, () => rng.pick(TOWER_KINDS));
+      const r = playBot({ difficulty: "normal", correctRate: 0.6, questionsPerWave: 3, seed: i + 1, plan });
+      return { plan, score: r.won ? 10 + r.lives / 5 : r.wave };
+    });
+    const avg = (list: typeof rows) => list.reduce((n, r) => n + r.score, 0) / Math.max(1, list.length);
+    for (const k of TOWER_KINDS) {
+      const some = avg(rows.filter((r) => r.plan.includes(k)));
+      const none = avg(rows.filter((r) => !r.plan.includes(k)));
+      assert.ok(some > none - 1.1 && some < none + 2.6, `${k}: có ${some.toFixed(1)}, không ${none.toFixed(1)}`);
+    }
   });
   test("Thung Lũng — Khó: đúng một nửa thì thua; đúng 70 % tới được trùm; đúng ≥ 90 % thì thắng", () => {
     for (const r of all({ difficulty: "hard", correctRate: 0.5, questionsPerWave: 3 })) assert.ok(!r.won, JSON.stringify(r));

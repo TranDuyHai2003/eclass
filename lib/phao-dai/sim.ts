@@ -458,10 +458,14 @@ function fire(g: Game, t: Tower) {
     for (const e of hit) damage(g, e, lv.damage);
   } else {
     g.events.push({ type: "frost", from: t.id, x: target.x, z: target.z });
-    damage(g, target, lv.damage);
+    // hơi lạnh lan ra quanh mục tiêu: một phát chậm cả tốp, nếu không thì xây Băng luôn thiệt hơn xây tháp sát thương
     const slow = lv.slow ?? 0;
-    if (target.hp > 0 && (target.slowUntil <= g.t || slow >= target.slow)) target.slow = slow;
-    target.slowUntil = Math.max(target.slowUntil, g.t + (lv.slowTime ?? 1));
+    for (const e of g.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - target.x, e.z - target.z) > (lv.splash ?? 0)) continue;
+      damage(g, e, lv.damage);
+      if (e.slowUntil <= g.t || slow >= e.slow) e.slow = slow;
+      e.slowUntil = Math.max(e.slowUntil, g.t + (lv.slowTime ?? 1));
+    }
   }
 }
 
@@ -580,7 +584,7 @@ function stepSoldiers(g: Game, dt: number) {
       s.cooldown = 1 / lv.rate;
       s.hitAt = g.t;
       g.events.push({ type: "slash", x: foe.x, z: foe.z, by: "soldier", boss: false });
-      damage(g, foe, lv.damage);
+      damage(g, foe, lv.damage, SOLDIERS.pierce);
     }
     if (!foe) s.hp = Math.min(soldierMaxHp(t), s.hp + soldierMaxHp(t) * SOLDIERS.regen * dt);
   }

@@ -22,7 +22,7 @@ export interface TowerLevel {
   /** Phát / giây */
   rate: number;
   range: number;
-  /** Pháo: bán kính nổ lan; Vạc Độc: bán kính vũng độc */
+  /** Pháo: bán kính nổ lan; Vạc Độc: bán kính vũng độc; Băng: hơi lạnh lan quanh mục tiêu */
   splash?: number;
   /** Sét: số quái giật lan (gồm quái đầu) */
   chain?: number;
@@ -65,19 +65,19 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     air: true,
     levels: [
       { gold: 70, crystals: 0, damage: 10, rate: 1.4, range: 3.0, chain: 2 },
-      { gold: 60, crystals: 1, damage: 16, rate: 1.5, range: 3.2, chain: 3 },
-      { gold: 90, crystals: 2, damage: 25, rate: 1.6, range: 3.4, chain: 4 },
+      { gold: 60, crystals: 1, damage: 15, rate: 1.5, range: 3.2, chain: 3 },
+      { gold: 90, crystals: 2, damage: 23, rate: 1.6, range: 3.4, chain: 4 },
     ],
   },
   frost: {
     kind: "frost",
     name: "Tháp Băng",
-    desc: "Làm chậm quái, bắn cả quái bay.",
+    desc: "Hơi lạnh làm chậm cả tốp quái, trúng cả quái bay.",
     air: true,
     levels: [
-      { gold: 50, crystals: 0, damage: 5, rate: 1.0, range: 2.8, slow: 0.35, slowTime: 1.6 },
-      { gold: 45, crystals: 1, damage: 8, rate: 1.1, range: 3.0, slow: 0.45, slowTime: 1.8 },
-      { gold: 70, crystals: 2, damage: 12, rate: 1.2, range: 3.2, slow: 0.55, slowTime: 2.0 },
+      { gold: 50, crystals: 0, damage: 5, rate: 1.0, range: 2.8, splash: 1, slow: 0.35, slowTime: 1.6 },
+      { gold: 45, crystals: 1, damage: 9, rate: 1.1, range: 3.0, splash: 1.15, slow: 0.45, slowTime: 1.8 },
+      { gold: 70, crystals: 2, damage: 14, rate: 1.2, range: 3.2, splash: 1.3, slow: 0.55, slowTime: 2.0 },
     ],
   },
   archer: {
@@ -108,9 +108,9 @@ export const TOWERS: Record<TowerKind, TowerDef> = {
     desc: "Ba lính ra đường chặn quái dưới đất cho tháp khác bắn.",
     air: false,
     levels: [
-      { gold: 60, crystals: 0, damage: 6, rate: 1.1, range: 2.7, soldierHp: 60, respawn: 10 },
-      { gold: 55, crystals: 1, damage: 11, rate: 1.15, range: 2.8, soldierHp: 115, respawn: 9 },
-      { gold: 85, crystals: 2, damage: 19, rate: 1.2, range: 2.9, soldierHp: 200, respawn: 8 },
+      { gold: 60, crystals: 0, damage: 8, rate: 1.1, range: 2.7, soldierHp: 85, respawn: 10 },
+      { gold: 55, crystals: 1, damage: 14, rate: 1.15, range: 2.8, soldierHp: 160, respawn: 9 },
+      { gold: 85, crystals: 2, damage: 24, rate: 1.2, range: 2.9, soldierHp: 275, respawn: 8 },
     ],
   },
 };
@@ -130,6 +130,8 @@ export const SOLDIERS = {
   contactBoss: 1.15,
   /** Phần máu hồi mỗi giây khi rảnh tay */
   regen: 0.08,
+  /** Kiếm đâm khe giáp: bỏ qua bấy nhiêu phần giáp (không có thì gặp Bọ Giáp như gãi ngứa) */
+  pierce: 0.5,
 };
 
 export interface EnemyDef {

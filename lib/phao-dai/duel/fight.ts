@@ -150,7 +150,7 @@ function towerFire(f: Fight, t: DuelTower, hits: Hit[]) {
   t.aimZ = best.z;
   const ev: DuelEvent = { type: "tower", pad: t.pad, kind: t.kind, x: p.x, z: p.z, tx: best.x, tz: best.z, splash: lv.splash ?? 0 };
   f.events.push(ev);
-  const power = RULES.tower * (1 + RULES.towerLevel * t.level);
+  const power = RULES.tower * RULES.towerKind[t.kind] * (1 + RULES.towerLevel * t.level);
   const dmg = lv.damage * power;
   if (t.kind === "tesla") {
     const hit = [best];
@@ -164,15 +164,14 @@ function towerFire(f: Fight, t: DuelTower, hits: Hit[]) {
     for (const to of hit) hits.push({ to, damage: dmg });
   } else if (lv.splash) {
     const poison = (lv.poison ?? 0) * (lv.poisonTime ?? 0) * 0.35 * power;
-    for (const u of f.units)
-      if (u.side !== t.side && u.hp > 0 && (def.air || !TROOPS[u.kind].flying) && far2(u.x, u.z, best.x, best.z) <= lv.splash * lv.splash) hits.push({ to: u, damage: dmg + poison });
-  } else {
-    hits.push({ to: best, damage: dmg });
-    if (lv.slow) {
-      best.slow = lv.slow;
-      best.slowUntil = f.t + (lv.slowTime ?? 1);
+    for (const u of f.units) {
+      if (u.side === t.side || u.hp <= 0 || (!def.air && TROOPS[u.kind].flying) || far2(u.x, u.z, best.x, best.z) > lv.splash * lv.splash) continue;
+      hits.push({ to: u, damage: dmg + poison });
+      if (!lv.slow) continue;
+      u.slow = lv.slow * RULES.towerSlow;
+      u.slowUntil = f.t + (lv.slowTime ?? 1);
     }
-  }
+  } else hits.push({ to: best, damage: dmg });
 }
 
 /** Phép tự phát: thiên thạch khi quân địch đã ra đông, đóng băng khi địch áp sát nhà mình */

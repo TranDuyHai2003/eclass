@@ -61,7 +61,7 @@ export const RULES = {
   catchUp: 10,
   /** Pha Lê để lên khí giới bậc 1, 2, 3; mỗi bậc quân mạnh thêm */
   gearCost: [2, 3, 4],
-  gearBonus: 0.12,
+  gearBonus: 0.2,
   counter: 1.5,
   /** Máu Pha Lê; mỗi cấp lâu đài thêm 8 % */
   core: 240,
@@ -73,6 +73,10 @@ export const RULES = {
   /** Sát thương tháp nhà so với chế độ thủ thành */
   tower: 0.36,
   towerLevel: 0.5,
+  /** Chỉnh riêng từng loại tháp nhà: giữ cho không loại nào là lựa chọn duy nhất */
+  towerKind: { cannon: 1, archer: 1.35, tesla: 1, frost: 1, alchemy: 1 },
+  /** Tháp Băng nhà làm chậm nhẹ hơn chế độ thủ thành bấy nhiêu lần */
+  towerSlow: 0.75,
   /** Giao tranh dài tối đa (giây); tối đa số quân mỗi bên */
   fightTime: 54,
   maxUnits: 24,
