@@ -8,7 +8,7 @@ import type { Side } from "@/lib/phao-dai/duel/types";
 import { CoreGem } from "../Castle";
 import { glowMaterial } from "../creatures";
 import { castleSeen, homesOf, seenSize } from "../decor";
-import { outlineMaterial, smoothNormals } from "../outline";
+import { outlineHull, outlineMaterial } from "../outline";
 import { useProp } from "../props";
 import { markShadows } from "../shadows";
 import { TURN } from "../turn";
@@ -42,7 +42,7 @@ function Keep({ side, level, az, high, rich, ctrl }: { side: Side; level: number
   return (
     <group ref={ref} position={[castle.x, 0, castle.z]} rotation={[0, Math.atan2(core.x - castle.x, core.z - castle.z), 0]}>
       <mesh geometry={geo} material={glowMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null}>
-        <mesh geometry={smoothNormals(geo)} material={outlineMaterial(0.03)} raycast={() => null} />
+        <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(0.03)} raycast={() => null} />
       </mesh>
     </group>
   );

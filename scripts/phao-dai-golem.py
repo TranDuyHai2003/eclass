@@ -13,15 +13,17 @@ import math
 import os
 import sys
 
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from phao_dai_blender import add, ball, lin, parts, rock, save, shoot, tree, tube  # noqa: E402
+from phao_dai_blender import add, ball, chisel, lin, loft, mix, parts, save, shoot, soften, tree, wash  # noqa: E402
 from phao_dai_blender import crack as crack3  # noqa: E402
+from phao_dai_blender import rock as rock3  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = ARGS[0]
-SHOTS = ARGS[1] if len(ARGS) > 1 else None
+SHOTS = (ARGS[1] or None) if len(ARGS) > 1 else None
 
 
 def slim(ps, skip_base=False):
@@ -64,12 +66,6 @@ def slim(ps, skip_base=False):
 
 
 def flat_crack(p):
-    """Dải vết nứt của crack(): bỏ hàng đỉnh giữa, còn một nửa số tam giác"""
-    p["f"] = [[a[0], b[1], b[2], a[3]] for a, b in zip(p["f"][::2], p["f"][1::2])]
-    p["c"] = p["c"][::2]
-
-
-def flat_crack(p):
     """Dải vết nứt của crack(): bỏ hàng đỉnh giữa (tự phát sáng nên không thấy gờ) và các hàng gần thẳng với hàng trước sau, miễn dải không chìm vào đá"""
     rows = [(p["v"][i], p["v"][i + 1], p["v"][i + 2]) for i in range(0, len(p["v"]), 3)]
 
@@ -93,14 +89,14 @@ def flat_crack(p):
     p["c"] = p["c"][:1] * len(p["f"])
 
 
-STONE, EDGE, DARK = lin("#5b5350"), lin("#7b6f68"), lin("#2a2220")
-GOLD, GOLD_HI = lin("#f2ac22"), lin("#ffe48c")
-HORN, HORN_TIP = lin("#6b3f2c"), lin("#c99a6a")
-TUSK, TUSK_HI = lin("#d9c7a8"), lin("#fff3da")
-WOOD, WOOD_HI = lin("#6a4128"), lin("#94633c")
+STONE, EDGE, DARK = lin("#75666e"), lin("#d0b8ac"), lin("#2a2220")
+GOLD, GOLD_HI = lin("#ffb020"), lin("#fff0a0")
+HORN, HORN_TIP = lin("#6e3524"), lin("#eeb070")
+TUSK, TUSK_HI = lin("#d9c09a"), lin("#fff6e2")
+WOOD, WOOD_HI = lin("#6e4028"), lin("#b07a4a")
 LAVA, LAVA_HOT = lin("#ff5a0c"), lin("#ffd04a")
-EYE, EYE_HOT = lin("#ffb31a"), lin("#fff08a")
-
+EYE, EYE_HOT = lin("#ff9a10"), lin("#fff7b0")
+SUN = Vector((-0.45, 0.7, 0.55)).normalized()
 
 
 def crack(*a):
@@ -110,18 +106,45 @@ def crack(*a):
         p["crack"] = True
 
 
+shade = wash(0.0, 2.3, 0.70, 1.12, 0.20)
+
+
+def stone_tone(v, n, c):
+    """Đá chân sẫm đỉnh sáng, mặt úp xuống hắt ánh dung nham từ dưới đất"""
+    return shade(np.array(v)[None], np.array(n)[None], np.array(c)[None])[0] + LAVA * 0.07 * max(0.0, -n.y)
+
+
+def rock(bone, center, radii, n, seed, bevel=0.014, base=STONE, edge=0.62, **kw):
+    """Đá đục cạnh như Golem Đá: mặt lớn phẳng một màu, cạnh vát bo sáng mềm"""
+    p = rock3(bone, center, radii, n, seed, bevel, base=base, edge=mix(base, EDGE, edge), vary=0.09, **kw)
+    p["tone"] = stone_tone
+    return chisel(p) if bevel else p
+
+
+def sleek(bone, path, radii, sides, c0, c1, gloss=0.35, caps=False):
+    """Ống nhẵn chuyển màu gốc sang ngọn, vệt bóng phía nắng (sừng, ngà, cán búa, đai vàng)"""
+    p = loft(bone, path, radii, sides, c0, smooth=80 if not caps else 50, up=(0, 0, 1) if abs((Vector(path[-1]) - Vector(path[0])).normalized().z) < 0.9 else (0, 1, 0))
+    if not caps:
+        p["f"], p["c"] = p["f"][:-2], p["c"][:-2]
+    a, d = Vector(path[0]), Vector(path[-1]) - Vector(path[0])
+    return soften(p, lambda v, n, q: mix(c0, c1, (v - a).dot(d) / d.length_squared) * (0.80 + gloss * max(0, n.dot(SUN))), 180 if not caps else 0)
+
+
 # ── đầu ──
-head = rock("head", (0, 1.79, -0.02), (0.62, 0.57, 0.55), 38, 4, 0.016)
-jaw = rock("head", (0, 1.44, 0.10), (0.66, 0.235, 0.58), 27, 11, 0.018, base=STONE * 0.94)
+head = rock("head", (0, 1.79, -0.02), (0.62, 0.57, 0.55), 26, 4, 0.026, edge=0.50)
+jaw = rock("head", (0, 1.44, 0.10), (0.66, 0.235, 0.58), 19, 11, 0.026, base=mix(STONE, EDGE, 0.10))
 for s in (1, -1):
-    cheek = rock("head", (s * 0.49, 1.60, 0.24), (0.17, 0.17, 0.24), 13, 21 + s, 0.014, rot=(0, s * 0.5, 0))
-    rock("head", (s * 0.245, 2.085, 0.435), (0.215, 0.07, 0.10), 12, 31 + s, 0.012, rot=(0.15, s * 0.22, s * 0.36), base=STONE * 0.82)
+    cheek = rock("head", (s * 0.49, 1.60, 0.24), (0.17, 0.17, 0.24), 11, 21 + s, 0.020, rot=(0, s * 0.5, 0))
+    rock("head", (s * 0.245, 2.060, 0.450), (0.225, 0.075, 0.115), 10, 31 + s, 0.016, rot=(0.15, s * 0.22, s * 0.40), base=STONE * 0.78)
     ball("head", "stone", (s * 0.245, 1.89, 0.455), (0.195, 0.19, 0.095), DARK * 0.5, DARK * 0.5, 10, 6)
-    ball("head", "lava", (s * 0.245, 1.89, 0.49), (0.155, 0.152, 0.115), EYE, EYE_HOT)
-    tube("head", "stone", [(s * 0.40, 1.46, 0.50), (s * 0.42, 1.55, 0.565), (s * 0.425, 1.63, 0.575), (s * 0.415, 1.70, 0.55)], [0.085, 0.078, 0.05, 0.012], 6, TUSK * 0.7, TUSK)
+    # mắt than hồng: vành cam, giữa trắng nóng, đốm sáng lệch về phía nắng
+    e = ball("head", "lava", (s * 0.245, 1.885, 0.49), (0.158, 0.155, 0.115), EYE, EYE_HOT, 14, 7)
+    soften(e, lambda v, n, q, s=s: mix(EYE, EYE_HOT, 1.45 - math.hypot(v.x - s * 0.245, v.y - 1.885) * 11.5))
+    ball("head", "lava", (s * 0.245 - 0.052, 1.932, 0.588), (0.034, 0.034, 0.016), np.ones(3), np.ones(3), 7, 2)
+    sleek("head", [(s * 0.40, 1.46, 0.50), (s * 0.42, 1.56, 0.565), (s * 0.425, 1.65, 0.575), (s * 0.410, 1.74, 0.545)], [0.092, 0.082, 0.052, 0.006], 7, TUSK * 0.85, TUSK_HI)
     # sừng: chòm đá ôm gốc, sừng cong ra ngoài rồi vểnh lên
     rock("head", (s * 0.52, 2.02, -0.04), (0.13, 0.19, 0.19), 12, 41 + s, 0, rot=(0, 0, s * 0.5), base=STONE * 0.8)
-    tube("head", "stone", [(s * 0.50, 2.00, -0.04), (s * 0.70, 2.06, -0.04), (s * 0.84, 2.17, -0.03), (s * 0.90, 2.33, -0.01), (s * 0.88, 2.48, 0.02), (s * 0.80, 2.61, 0.05)], [0.15, 0.15, 0.132, 0.10, 0.06, 0.008], 7, HORN, HORN_TIP)
+    sleek("head", [(s * 0.50, 2.00, -0.04), (s * 0.70, 2.06, -0.04), (s * 0.84, 2.17, -0.03), (s * 0.90, 2.33, -0.01), (s * 0.88, 2.48, 0.02), (s * 0.80, 2.61, 0.05)], [0.15, 0.155, 0.136, 0.102, 0.06, 0.006], 9, HORN, HORN_TIP, 0.45)
 rock("head", (0, 1.76, 0.535), (0.085, 0.075, 0.075), 9, 51, 0.01, base=STONE * 1.05)
 
 # vương miện: vành + bảy mũi, có bề dày
@@ -154,27 +177,29 @@ def crown(bone, y, r, spikes=7):
         quad([at(a0, ro, y - 0.05), at(a1, ro, y - 0.05), at(a1, ro, y + 0.02), at(a0, ro, y + 0.02)], GOLD * (1.05 if i % 2 else 0.9))
         quad([at(a0, ro, y + 0.02), at(a1, ro, y + 0.02), at(a1, ri, y + 0.035), at(a0, ri, y + 0.035)], GOLD_HI)
         quad([at(a1, ri, y - 0.05), at(a0, ri, y - 0.05), at(a0, ri, y + 0.035), at(a1, ri, y + 0.035)], GOLD * 0.6)
-    add(bone, "stone", v, f, c)
+    p = add(bone, "stone", v, f, c)
+    # vàng: chân sẫm ấm, mũi sáng, vệt bóng phía nắng
+    p["tone"] = lambda q, n, col: mix(col * 0.86, mix(col, GOLD_HI, 0.45), (q.y - y) * 3.2) * (1.00 + 0.30 * max(0, n.dot(SUN)))
 
 
 crown("head", 2.27, 0.37)
 
 # ── thân ──
-body = rock("chest", (0, 0.82, 0), (0.46, 0.43, 0.41), 28, 8, 0.016)
+body = rock("chest", (0, 0.82, 0), (0.46, 0.43, 0.41), 20, 8, 0.025, edge=0.50)
 rock("hips", (0, 0.50, 0), (0.33, 0.17, 0.29), 18, 13, 0, base=STONE * 0.85)
 
 # ── tay ──
 for s, L in ((1, "l"), (-1, "r")):
-    rock("upperarm." + L, (s * 0.35, 1.10, 0), (0.20, 0.145, 0.15), 14, 61 + s, 0.012)
-    fore = rock("lowerarm." + L, (s * 0.60, 1.10, 0), (0.19, 0.165, 0.17), 16, 71 + s, 0.013)
-    fist = rock("hand." + L, (s * 0.88, 1.07, 0.0), (0.20, 0.185, 0.205), 19, 81 + s, 0.014)
+    rock("upperarm." + L, (s * 0.35, 1.10, 0), (0.20, 0.145, 0.15), 11, 61 + s, 0.018)
+    fore = rock("lowerarm." + L, (s * 0.60, 1.10, 0), (0.19, 0.165, 0.17), 12, 71 + s, 0.020)
+    fist = rock("hand." + L, (s * 0.88, 1.07, 0.0), (0.20, 0.185, 0.205), 14, 81 + s, 0.023)
     rock("hand." + L, (s * 0.80, 1.00, 0.17), (0.085, 0.075, 0.10), 10, 91 + s, 0, rot=(0, s * -0.5, 0))
     crack("hand." + L, tree(fist), (0, 1, 0.15), (0, 0, 1), [((s * 0.88, 1.07, 0), [(0.0, 0.19), (0.03, 0.06), (-0.04, -0.02), (0.01, -0.15)], 0.05), ((s * 0.88, 1.07, 0), [(-0.03, -0.01), (-0.13, 0.04)], 0.035)])
     crack("lowerarm." + L, tree(fore), (0, 1, 0.3), (0, 0, 1), [((s * 0.60, 1.10, 0), [(s * 0.13, 0.10), (s * 0.02, 0.03), (s * -0.03, -0.09)], 0.04)])
     # ── chân ──
     rock("upperleg." + L, (s * 0.175, 0.40, 0), (0.15, 0.16, 0.155), 16, 101 + s, 0)
-    rock("lowerleg." + L, (s * 0.175, 0.23, 0.0), (0.145, 0.15, 0.15), 13, 111 + s, 0.012)
-    rock("foot." + L, (s * 0.185, 0.07, 0.06), (0.175, 0.10, 0.235), 15, 121 + s, 0.013, flat_y=0.0, base=STONE * 0.92)
+    rock("lowerleg." + L, (s * 0.175, 0.23, 0.0), (0.145, 0.15, 0.15), 11, 111 + s, 0.016)
+    rock("foot." + L, (s * 0.185, 0.07, 0.06), (0.175, 0.10, 0.235), 12, 121 + s, 0.020, flat_y=0.0, base=STONE * 0.92)
 
 # ── vết nứt ở đầu và thân ──
 ht, bt, jt = tree(head), tree(body), tree(jaw)
@@ -191,12 +216,12 @@ for z in (1, -1):
 # ── búa đá: cán theo trục z (hướng của khe cầm vũ khí khi dang tay) ──
 H = "handslot.r"
 hx, hy = -0.88, 1.05
-tube(H, "stone", [(hx, hy, -0.50), (hx, hy, 0.2), (hx, hy, 1.22)], [0.058, 0.052, 0.058], 8, WOOD, WOOD_HI)
+sleek(H, [(hx, hy, -0.50), (hx, hy, 0.2), (hx, hy, 1.22)], [0.060, 0.054, 0.060], 8, WOOD, WOOD_HI)
 for z in (-0.46, 0.70):
-    tube(H, "stone", [(hx, hy, z), (hx, hy, z + 0.09)], [0.085, 0.085], 8, GOLD * 0.95, GOLD_HI)
-ham = rock(H, (hx, hy, 1.00), (0.43, 0.25, 0.26), 24, 201, 0.018)
+    sleek(H, [(hx, hy, z), (hx, hy, z + 0.02), (hx, hy, z + 0.07), (hx, hy, z + 0.09)], [0.070, 0.090, 0.090, 0.070], 8, GOLD, GOLD_HI, 0.5, caps=True)
+ham = rock(H, (hx, hy, 1.00), (0.43, 0.25, 0.26), 18, 201, 0.024)
 for s in (1, -1):
-    tube(H, "stone", [(hx + s * 0.20, hy, 1.0), (hx + s * 0.28, hy, 1.0)], [0.265, 0.265], 10, GOLD * 0.95, GOLD, squash=1.0)
+    sleek(H, [(hx + s * 0.185, hy, 1.0), (hx + s * 0.205, hy, 1.0), (hx + s * 0.275, hy, 1.0), (hx + s * 0.295, hy, 1.0)], [0.250, 0.275, 0.275, 0.250], 12, GOLD, GOLD, 0.5, caps=True)
 for d in ((0, 1, 0), (0, -1, 0), (0, 0, 1)):
     crack(H, tree(ham), d, (0, 0, 1) if d[1] else (0, 1, 0), [((hx, hy, 1.0), [(-0.15, 0.10), (-0.04, 0.03), (0.02, -0.08), (0.14, -0.10)], 0.06), ((hx, hy, 1.0), [(-0.04, 0.03), (0.06, 0.14)], 0.045)])
 
@@ -215,7 +240,7 @@ names = [n for n, _ in data["joints"]]
 joints = [(n, None, at) for n, at in data["joints"]]
 clips = {k: (c["sec"], [dict(zip(names, q)) for q in c["keys"]]) for k, c in data["clips"].items()}
 HEIGHT = 2.36  # bàn chân tới đỉnh đầu, không kể sừng và vương miện
-geo = save(OUT, "golem", parts, joints, clips, dict(height=HEIGHT), occlude=solid, reach=0.5, floor=0.42, n_rays=40)
+geo = save(OUT, "golem", parts, joints, clips, dict(height=HEIGHT), occlude=solid, reach=0.45, floor=0.54, n_rays=40)
 
 if SHOTS:
     c = (0, 1.2, 0)

@@ -42,6 +42,53 @@ export function smoothNormals(g: THREE.BufferGeometry) {
   return o;
 }
 
+const thinCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** Ô vuông chập đỉnh của lưới viền máy yếu, tính theo đơn vị của hình */
+const THIN = 0.09;
+
+/** Lưới viền của hình đứng yên. Máy yếu: chập các đỉnh sát nhau, mặt nào xẹp thì bỏ; viền chỉ lộ ở mép nên nhìn gần như cũ */
+export function outlineHull(g: THREE.BufferGeometry, high: boolean) {
+  const full = smoothNormals(g);
+  if (high) return full;
+  const hit = thinCache.get(g);
+  if (hit) return hit;
+  const p = full.attributes.position;
+  const n = full.attributes.normal;
+  const ids = new Map<string, number>();
+  const sum: number[][] = [];
+  const to = Array.from({ length: p.count }, (_, i) => {
+    const at = [p.getX(i), p.getY(i), p.getZ(i)];
+    const k = at.map((v) => Math.round(v / THIN)).join();
+    let id = ids.get(k);
+    if (id === undefined) {
+      ids.set(k, (id = sum.length));
+      sum.push([0, 0, 0, 0, 0, 0, 0]);
+    }
+    [...at, n.getX(i), n.getY(i), n.getZ(i), 1].forEach((v, c) => (sum[id][c] += v));
+    return id;
+  });
+  const index: number[] = [];
+  const seen = new Set<string>();
+  const count = full.index?.count ?? p.count;
+  for (let t = 0; t < count; t += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => to[full.index ? full.index.getX(t + k) : t + k]);
+    const key = [a, b, c].sort((x, y) => x - y).join();
+    if (a === b || b === c || a === c || seen.has(key)) continue;
+    seen.add(key);
+    index.push(a, b, c);
+  }
+  const o = new THREE.BufferGeometry();
+  o.setAttribute("position", new THREE.Float32BufferAttribute(sum.flatMap((s) => [s[0] / s[6], s[1] / s[6], s[2] / s[6]]), 3));
+  o.setAttribute("normal", new THREE.Float32BufferAttribute(sum.flatMap((s) => {
+    const l = Math.hypot(s[3], s[4], s[5]) || 1;
+    return [s[3] / l, s[4] / l, s[5] / l];
+  }), 3));
+  o.setIndex(index);
+  o.boundingSphere = full.boundingSphere;
+  thinCache.set(g, o);
+  return o;
+}
+
 const mats = new Map<string, THREE.MeshBasicMaterial>();
 
 /** `width` tính theo đơn vị của hình (trước khi nhân tỉ lệ) */

@@ -5,7 +5,7 @@
  * GĐ 2: nền vẽ tay theo bản đồ (textures.ts), sông dung nham + cầu, sương, mây, đuốc, hạt hiệu ứng, thiên thạch,
  * rung màn hình, chế độ ngắm kỹ năng. GĐ 3b: ba mức vẽ (`Tier`), màu giống nhau ở cả ba vì không dùng tone mapping.
  */
-import { useFrame, useThree } from "@react-three/fiber";
+import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { PerspectiveCamera } from "@react-three/drei";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Bloom, EffectComposer, HueSaturation, N8AO, Vignette } from "@react-three/postprocessing";
@@ -173,7 +173,7 @@ export function Scene(p: SceneProps) {
       <Loop ctrl={p.ctrl} onEvents={p.onEvents} onFrame={p.onFrame} />
       <World ctrl={p.ctrl} tier={p.tier} az={az} />
       <Fight ctrl={p.ctrl} tier={p.tier} towers={p.towers} selectedPad={p.selectedPad} onSelectPad={p.onSelectPad} />
-      <TowerWarmup />
+      <TowerWarmup high={p.tier !== "low"} />
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
       {p.targeting && <TargetPlane map={p.ctrl.game.map} onTarget={p.onTarget} />}
       {p.tier === "high" && (
@@ -662,6 +662,18 @@ function Pads({ ctrl, towers, selected, onSelect, only }: { ctrl: Controller; to
   const plus = useRef<THREE.InstancedMesh>(null);
   const bar = useMemo(() => mergeGeometries([new THREE.BoxGeometry(0.62, 0.06, 0.18), new THREE.BoxGeometry(0.18, 0.06, 0.62)]), []);
   const tall = useMemo(() => [0.4, 1.2, 1.6, 2, 2.4].map((h) => new THREE.CylinderGeometry(0.95, 1, h, 8).translate(0, h / 2, 0)), []);
+  /** Tháp trước che bệ sau: trong các bệ tia chạm cắt qua, lấy bệ (tháp: giữa thân) nằm gần tia nhất chứ không phải bệ gần máy quay nhất */
+  const nearest = (e: ThreeEvent<MouseEvent>) => {
+    let best = { i: e.eventObject.userData.pad as number, d: Infinity };
+    for (const x of e.intersections) {
+      const i = x.eventObject.userData.pad as number | undefined;
+      if (i == null) continue;
+      const t = towers.find((v) => v.pad === i);
+      const d = e.ray.distanceToPoint(_p.set(pads[i].x, t ? (BASE + TOWER_TOP[t.kind][t.level]) / 2 : 0.2, pads[i].z));
+      if (d < best.d) best = { i, d };
+    }
+    return best.i;
+  };
   const empty = pads.map((_, i) => i).filter((i) => (!only || only.includes(i)) && !towers.some((t) => t.pad === i));
   useFrame((st) => {
     const m = plus.current;
@@ -686,19 +698,20 @@ function Pads({ ctrl, towers, selected, onSelect, only }: { ctrl: Controller; to
           <mesh
             key={i}
             visible={false}
+            userData={{ pad: i }}
             geometry={tall[Math.min(tall.length - 1, t ? Math.max(1, Math.round(h / 0.4) - 2) : 0)]}
             position={[p.x, 0, p.z]}
             onClick={(e) => {
               e.stopPropagation();
-              onSelect(i);
+              onSelect(nearest(e));
             }}
-            onPointerOver={(e) => {
+            onPointerMove={(e) => {
               e.stopPropagation();
-              setHover(i);
+              setHover(nearest(e));
               document.body.style.cursor = "pointer";
             }}
             onPointerOut={() => {
-              setHover((v) => (v === i ? null : v));
+              setHover(null);
               document.body.style.cursor = "";
             }}
           />

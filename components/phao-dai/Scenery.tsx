@@ -13,7 +13,7 @@ import { farTrees, landmarks } from "./terrain";
 import { LAND_GLSL, TURN, turnUniforms } from "./turn";
 import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
 import { markShadows } from "./shadows";
-import { barrelGeometry, bridgeGeometry, bushGeometry, crateGeometry, curbGeometry, farTree, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, padGeometry, pedestalGeometry, pineTree, puffTree, torchGeometry } from "./scenery-models";
+import { barrelGeometry, bridgeGeometry, bushGeometry, crateGeometry, curbGeometry, farTree, hayGeometry, MILL_HUB, millGeometry, millSailGeometry, padGeometry, pedestalGeometry, torchGeometry } from "./scenery-models";
 
 /** Màu tán lá theo bản đồ: [chân tán, ngọn] */
 const LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
@@ -29,7 +29,7 @@ const FAR_LEAF: Record<string, Partial<Record<DecorKind, [string, string]>>> = {
   valley: LEAF.valley,
   duel: LEAF.duel,
   mist: LEAF.mist,
-  lava: { pine: ["#3a2433", "#7a4a58"], puffGold: ["#7a2c22", "#d9683a"] },
+  lava: { pine: ["#35203a", "#96505f"], puffGold: ["#6a1c2c", "#ff8a3e"] },
 };
 
 /** Cảnh lớn ngoài vùng chơi, nhìn ra xa thấy có làng, phế tích, miệng núi lửa chứ không chỉ rừng */
@@ -96,7 +96,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       const tree = leaf[kind];
       const s = solid[kind];
       if (models) models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: 0.026 }));
-      else if (tree) items.push({ geo: kind === "pine" ? pineTree(...tree) : puffTree(...tree, kind.length, high), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
+      else if (tree) items.push({ geo: farTree(kind === "pine", ...tree, map.id, kind.length), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (kind === "bush") items.push({ geo: bushGeometry(), at, lo: "#dfe6d2", sway: { height: 1.5, k: 0.55 } });
       else if (s) items.push({ geo: s[0], at, outline: s[1] });
     }
@@ -121,9 +121,9 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
     const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 220, marks).filter((m) => !hide?.(m.x, m.z));
     for (const kind of new Set(far.map((t) => t.kind))) {
       const [a, b] = FAR_LEAF[map.id]?.[kind] ?? ["#2f8a3c", "#a6dc55"];
-      items.push({ geo: farTree(kind === "pine", a, b), at: far.filter((t) => t.kind === kind), lo: "#cfdccf" });
+      items.push({ geo: farTree(kind === "pine", a, b, map.id), at: far.filter((t) => t.kind === kind), lo: "#cfdccf" });
     }
-    return bakeItems(items);
+    return bakeItems(items, high);
   }, [map, props, files, place, az, high, hide]);
   useLayoutEffect(() => markShadows(), [baked]);
   useEffect(

@@ -4,12 +4,11 @@ quy-lua "Quỷ Lửa", bo-giap "Bọ Giáp Dung Nham", qua-lua "Quạ Lửa", he
 
   blender -b --python-use-system-env --python scripts/phao-dai-quai-lua.py -- public/games/phao-dai/chars [thư-mục-ảnh] [quy-lua|bo-giap|qua-lua|heo-chua]
 
-Mỗi con là các khối cứng gắn vào khớp; động tác ghi trong extras.clips (xem scripts/phao-dai-quai.py).
+Da, lông nặn bằng Clay thành khối liền, màu chuyển theo đỉnh; đá đục cạnh có chủ ý. Mỗi đỉnh dính cứng vào một khớp; động tác ghi trong extras.clips (xem scripts/phao-dai-quai.py).
 Trong các tư thế có `stick`, dy của khớp gốc là độ cao của điểm thấp nhất so với mặt đất (bàn chân không bao giờ lún).
 """
 import math
 import os
-import random
 import sys
 
 import bmesh
@@ -17,11 +16,11 @@ import numpy as np
 from mathutils import Euler, Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from phao_dai_blender import add, ball, closed, lin, loft, mirror, mix, paint, parts, rock, save, shoot, tree, tuft  # noqa: E402
+from phao_dai_blender import Clay, add, ball, chisel, closed, ellipse, lin, loft, mirror, mix, paint, parts, rock, save, shoot, soften, tuft, wash  # noqa: E402
 
 ARGS = sys.argv[sys.argv.index("--") + 1 :]
 OUT = ARGS[0]
-SHOTS = ARGS[1] if len(ARGS) > 1 else None
+SHOTS = (ARGS[1] or None) if len(ARGS) > 1 else None
 ONLY = ARGS[2] if len(ARGS) > 2 else None
 TAU = math.tau
 SUN = Vector((-0.45, 0.7, 0.55)).normalized()
@@ -32,74 +31,91 @@ FIRE, FIRE_MID, FIRE_HOT = lin("#ff4a0a"), lin("#ff8c14"), lin("#ffe45c")
 # ───────── đồ nghề riêng ─────────
 
 
-def spike(bone, base, tip, r, c0, c1=None, sides=3, glow=0.0, squash=1.0, up=(0, 0, 1)):
-    """Vuốt, răng, gai: chóp nhọn ít cạnh"""
-    base, tip = Vector(base), Vector(tip)
-    t = (tip - base).normalized()
-    a = t.cross(Vector(up))
-    if a.length < 0.1:
-        a = t.cross(Vector((1, 0, 0)))
-    a.normalize()
-    b = t.cross(a)
-    v = [base + a * math.cos(k / sides * TAU) * r + b * math.sin(k / sides * TAU) * r * squash for k in range(sides)] + [tip]
-    c1 = c0 if c1 is None else c1
-    p = closed(add(bone, "stone", v, [[k, (k + 1) % sides, sides] for k in range(sides)] + [list(range(sides))[::-1]], [c1] * sides + [c0]))
-    p["glow"] = glow
-    return paint(p, lambda q, n, c: c * (0.85 + 0.3 * max(0, n.dot(SUN))))
+def monster_eye(clay, bone, org, view, r, iris, hot, rim, s=1, slant=0.45, lid=0.35, pupil=(0.30, 0.72), look=(0, 0), lift=0.006, glow=0.75, n=12):
+    """Mắt to có mí xếch, viền đậm, tròng chuyển sắc, con ngươi đứng, hai đốm sáng (cùng kiểu với scripts/phao-dai-quai.py)"""
+    cut = (s * slant, r[1] * lid)
+    dark = rim * 0.35
+    clay.patch(bone, org, ellipse(r[0] * 1.24, r[1] * 1.22, n, cut=(cut[0], cut[1] + r[1] * 0.20)), view, dark, lift)
+    clay.patch(bone, org, ellipse(r[0], r[1], n, cut=cut), view, iris, lift * 2.0, glow, dome=r[0] * 0.12, c1=hot)
+    clay.patch(bone, org, ellipse(r[0] * pupil[0], r[1] * pupil[1], 8, cut=(cut[0], cut[1] * 0.9), dx=look[0], dy=look[1]), view, dark * 0.5, lift * 3.2 + r[0] * 0.12)
+    white = np.ones(3)
+    clay.patch(bone, org, ellipse(r[0] * 0.22, r[1] * 0.22, 6, dx=-r[0] * 0.30 + look[0], dy=min(r[1] * 0.30, cut[1] * 0.6)), view, white, lift * 4.2 + r[0] * 0.12, 1.0)
+    clay.patch(bone, org, ellipse(r[0] * 0.11, r[1] * 0.11, 5, dx=r[0] * 0.28 + look[0], dy=-r[1] * 0.32), view, white, lift * 4.2 + r[0] * 0.10, 1.0)
 
 
-def drape(bone, t, polys, lift, color, glow=0.0, view=(0, 0, 1), org=(0, 0, 0)):
-    """Dán các đa giác phẳng (u ngang, v cao) lên mặt khối `t`, nhìn từ hướng `view`: mắt, miệng, vết nứt"""
-    view, org = Vector(view).normalized(), Vector(org)
-    right = Vector((0, 1, 0)).cross(view).normalized()
-    up = view.cross(right)
-    v, f = [], []
-    for poly in polys:
-        area = sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
-        f.append([len(v) + i for i in range(len(poly))][:: 1 if area > 0 else -1])
-        for u, w in poly:
-            o = org + right * u + up * w
-            h = t.ray_cast(o + view * 6, -view)[0]
-            v.append((h if h is not None else o) + view * lift)
+def strip(clay, bone, org, view, lo, hi, color, lift=0.006, glow=0.0, c1=None, up=(0, 1, 0)):
+    """Dải ôm sát khối đất nặn giữa hai đường lo, hi cùng số điểm (miệng, răng, vết nứt): hình lưỡi liềm mà patch() không làm được"""
+    view = Vector(view).normalized()
+    right = Vector(up).cross(view).normalized()
+    top, org = view.cross(right), Vector(org)
+    v, vn = [], []
+    for line in (lo, hi):
+        for a, b in line:
+            h = clay.hit(org + right * a + top * b + view * 1.2, -view)
+            if h is None:
+                return None
+            n = (h[1] + view * 0.35).normalized()
+            v.append(h[0] + n * lift)
+            vn.append(n)
+    m = len(lo)
+    f = [[i, i + 1, m + i + 1, m + i] for i in range(m - 1)]
+    a, b, c = (v[i] for i in f[len(f) // 2][:3])
+    if (b - a).cross(c - a).dot(view) < 0:
+        f = [q[::-1] for q in f]
     p = add(bone, "stone", v, f, [color] * len(f))
+    p.update(glow=glow, vn=vn, vc=[np.array(color)] * m + [np.array(color if c1 is None else c1)] * m)
+    return p
+
+
+def open_ends(p):
+    """Bỏ hai nắp của ống loft(): gốc cắm trong thân, ngọn nhỏ như đầu kim nên không nhìn thấy"""
+    p["f"], p["c"] = p["f"][:-2], p["c"][:-2]
+    return p
+
+
+def fang(bone, pts, r, c0, c1=None, sides=5, glow=0.0):
+    """Nanh, vuốt, gai nhẵn: ống thon dần về ngọn"""
+    n = len(pts) - 1
+    p = loft(bone, pts, [r * (1 - 0.35 * i / n) if i < n else 0.002 for i in range(n + 1)], sides, c0, smooth=80, glow=glow, up=(0, 0, 1))
+    open_ends(p)
+    a, b = Vector(pts[0]), Vector(pts[-1])
+    c1 = c0 if c1 is None else c1
+    return soften(p, lambda v, m, q: mix(c0, c1, (v - a).length / (b - a).length) * (0.86 + 0.22 * max(0, m.y)))
+
+
+def fire(tris, flames, bone, hot=FIRE_HOT, mid=FIRE_MID, end=FIRE, voxel=0.02, k=0.035, glow=1.0, core=()):
+    """Lửa tự sáng liền một khối: flames = [(gốc, ngọn, độ rộng, cong)…]; gốc vàng, ngọn đỏ cam, mép uốn mềm. bone: tên khớp hoặc hàm(điểm)"""
+    c = Clay()
+    for at, r in core:
+        c.ball(at, r, np.zeros(3), bone, k)
+    for a, b, w, bend in flames:
+        # màu tạm = độ xa gốc lửa, đổi ra màu thật lúc tô; thân uốn chữ S: bụng phình một bên, ngọn vắt sang bên kia
+        a, b, bend = Vector(a), Vector(b), Vector(bend)
+        m, e = a.lerp(b, 0.42) + bend, a.lerp(b, 0.74) - bend * 0.25
+        c.limb([a, m, e, b], [w, w * 0.84, w * 0.40, 0.005], lambda P, t: np.repeat(t[:, None], 3, 1), bone, k)
+        c.tips.append((b, (b - e).normalized(), w))
+
+    def tone(V, N, col):
+        t = np.clip(col[:, :1] * 1.15 - 0.10 * N[:, 2:3] - 0.06, 0, 1)
+        a, b = np.clip(t * 2.1, 0, 1), np.clip(t * 2.1 - 1.05, 0, 1)
+        return hot + (mid - hot) * a + (end - mid) * b
+
+    p = c.mesh(tris, voxel, tone)
     p["glow"] = glow
     return p
 
 
-def ribbon(lo, hi):
-    """Dải nối hai đường cùng số điểm → các tứ giác cho drape()"""
-    return [[lo[i], lo[i + 1], hi[i + 1], hi[i]] for i in range(len(lo) - 1)]
-
-
-def flame(bone, path, radii, sides=5, hot=FIRE_HOT, mid=FIRE_MID, end=FIRE, glow=1.0):
-    """Ngọn lửa tự sáng: gốc vàng, ngọn đỏ cam, mỗi mặt một sắc"""
-    p = loft(bone, path, radii, sides, mid, smooth=0, glow=glow, up=(0.3, 0, 1))
-    a, b = Vector(path[0]), Vector(path[-1])
-    d = b - a
-
-    def tone(q, n, c):
-        k = (q - a).dot(d) / d.length_squared
-        k += 0.16 * n.dot(Vector((0.8, -0.3, -0.3)))
-        return (mix(hot, mid, k * 2.2) if k < 0.45 else mix(mid, end, (k - 0.45) * 2.4)) * (0.9 + 0.2 * n.dot(SUN))
-
-    return paint(p, tone)
-
-
-def crust(bone, center, radii, count, seed, gap, rise, base, edge, keep, bump=0.05, squeeze=0.25):
-    """Vỏ nứt: ô Voronoi trên khối bầu dục, mỗi ô là một tấm đá vát cạnh nhô lên, khe giữa các tấm lộ lớp dung nham bên dưới"""
-    rng = random.Random(seed)
+def crust(bone, center, radii, seeds, gap, rise, base, edge, keep):
+    """Vỏ nứt: ô Voronoi quanh các hướng `seeds` trên khối bầu dục, mỗi ô một phiến đá vát cạnh hai nấc nhô lên, khe giữa các phiến lộ lớp dung nham bên dưới"""
     bm = bmesh.new()
-    for i in range(count):
-        y = 1 - 2 * (i + 0.5) / count
-        a = i * 2.399963 + rng.uniform(-squeeze, squeeze)
-        y = max(-0.99, min(0.99, y + rng.uniform(-squeeze, squeeze) * 0.3))
-        r = math.sqrt(1 - y * y)
-        bm.verts.new((math.cos(a) * r, y, math.sin(a) * r))
+    for d in seeds:
+        bm.verts.new(Vector(d).normalized())
     bmesh.ops.convex_hull(bm, input=bm.verts)
+    bmesh.ops.triangulate(bm, faces=bm.faces)
     bm.normal_update()
     C, R = Vector(center), Vector(radii)
     at = lambda d, h: C + Vector((d.x * R.x, d.y * R.y, d.z * R.z)) + Vector((d.x / R.x, d.y / R.y, d.z / R.z)).normalized() * h
-    v, f, c = [], [], []
+    out = []
     for q in bm.verts:
         d = q.co.normalized()
         if not keep(d):
@@ -110,53 +126,18 @@ def crust(bone, center, radii, count, seed, gap, rise, base, edge, keep, bump=0.
         b = d.cross(a)
         ring.sort(key=lambda x: math.atan2(x.dot(b), x.dot(a)))
         ring = [x for i, x in enumerate(ring) if (x - ring[i - 1]).length > 0.07]
-        m, n0 = len(ring), len(v)
-        inset = lambda x, g: (x + (d - x).normalized() * min(g, (d - x).length * 0.6)).normalized()
-        tone = rng.uniform(0.85, 1.15)
-        v += [at(inset(x, gap), -0.015) for x in ring] + [at(inset(x, gap + 0.10), rise) for x in ring] + [at(d, rise + bump * rng.uniform(0.5, 1.4))]
+        m = len(ring)
+        mid = sum(ring, Vector()).normalized()
+        inset = lambda x, g: (x + (mid - x).normalized() * min(g, (mid - x).length * 0.6)).normalized()
+        v = [at(inset(x, gap), -0.02) for x in ring] + [at(inset(x, gap + 0.035), rise) for x in ring] + [at(inset(x, gap + 0.11), rise + 0.035) for x in ring] + [at(mid, rise + 0.055)]
+        f, c = [], []
         for i in range(m):
             j = (i + 1) % m
-            f += [[n0 + i, n0 + j, n0 + m + j, n0 + m + i], [n0 + m + i, n0 + m + j, n0 + 2 * m]]
-            c += [edge * tone, base * tone]
+            f += [[i, j, m + j, m + i], [m + i, m + j, 2 * m + j, 2 * m + i], [2 * m + i, 2 * m + j, 3 * m]]
+            c += [base * 0.55, edge, base]
+        out.append(closed(add(bone, "stone", v, f, c)))
     bm.free()
-    p = closed(add(bone, "stone", v, f, c))
-    return paint(p, lambda q, n, col: col * (0.8 + 0.5 * max(0, n.dot(SUN))))
-
-
-def blade(bone, base, tip, width, c0, c1=None, normal=(0, 1, 0), fat=0.45, thick=0.008, split=0.5, glow=(0.0, 1.0), ridge=0.0):
-    """Lông vũ / lá: hai mặt mỏng, gốc màu c0, ngọn màu c1 (ngọn có thể tự sáng)"""
-    base, tip = Vector(base), Vector(tip)
-    t = (tip - base).normalized()
-    s = t.cross(Vector(normal)).normalized()
-    n = s.cross(t).normalized()
-    cut = max(split, 0.05)
-    w_at = lambda k: (0.5 + 0.5 * k / fat if k < fat else (1 - k) / (1 - fat)) * width / 2
-
-    def half(ks, col, g):
-        v, f, c = [], [], []
-        for side in (1, -1):
-            n0 = len(v)
-            for k in ks:
-                m = base.lerp(tip, k) + n * side * thick
-                w = w_at(k)
-                v += [m - s * w, m + s * w] if w > 1e-6 else [m]
-            for i in range(len(ks) - 1):
-                a = n0 + i * 2
-                q = [a, a + 1, a + 3, a + 2] if w_at(ks[i + 1]) > 1e-6 else [a, a + 1, a + 2]
-                nn = (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]])
-                f.append(q if nn.dot(n) * side > 0 else q[::-1])
-                kk = (ks[i] + ks[i + 1]) / 2
-                c.append(col(kk) * (1 if side > 0 else 0.82))
-        p = add(bone, "stone", v, f, c)
-        p["glow"] = g
-        return p
-
-    if c1 is None:
-        return half([0, fat, 1], lambda k: c0 * (0.85 + 0.4 * k), glow[0])
-    ks = sorted({0.0, cut} | ({fat} if fat < cut else set()))
-    half(ks, lambda k: c0, glow[0])
-    ks = sorted({cut, 1.0} | ({fat} if fat > cut else set()) | {cut + (1 - cut) * 0.5})
-    return half(ks, lambda k: mix(c1[0], c1[1], (k - cut) / (1 - cut)), glow[1])
+    return out
 
 
 def mats(J, q):
@@ -170,16 +151,26 @@ def mats(J, q):
     return ms
 
 
+SOFT = set()  # các khớp mềm của con đang dựng
+
+
 def soft(n0, bones=()):
     """Phần nhô ra (sừng, ngà, bờm, đuôi): lúc nằm chết được cắm xuống đất, không đội cả thân lên"""
-    for i, p in enumerate(parts):
-        if i >= n0 or p["bone"] in bones:
-            p["soft"] = True
+    SOFT.update(bones)
+    for p in parts[n0:]:
+        p["soft"] = True
 
 
 def low(J, q, hard=False):
     ms = mats(J, q)
-    return min((ms[p["bone"]] @ v).y for p in parts if not (hard and p.get("soft")) for v in p["v"])
+    best = 9.0
+    for p in parts:
+        if hard and p.get("soft"):
+            continue
+        for v, b in zip(p["v"], p.get("vb") or [p["bone"]] * len(p["v"])):
+            if not (hard and b in SOFT):
+                best = min(best, (ms[b] @ v).y)
+    return best
 
 
 def stick(J, keys, hard=False):
@@ -214,76 +205,96 @@ def track(t, *pts):
 
 
 def imp():
-    SKIN, HI, DK = lin("#fb5426"), lin("#ff9a48"), lin("#b8242a")
-    HORN, HORN_HI = lin("#4a2434"), lin("#e9b48a")
-    MOUTH, TEETH = lin("#3a0a10"), lin("#fff3d8")
-    skin = lambda q, n, c: mix(SKIN, HI, n.y * 0.75) if n.y > 0 else mix(SKIN, DK, -n.y * 1.2)
+    SKIN, HI, DK = lin("#ff7232"), lin("#ffb654"), lin("#d42a48")
+    BELLY, HORN, HORN_HI = lin("#ffdc8a"), lin("#74283a"), lin("#ffe6b4")
+    MOUTH, TEETH = lin("#3a0714"), lin("#fff8e6")
+    mitt = lambda y0, k: (lambda P, t: SKIN + (DK - SKIN) * np.clip((y0 - P[:, 1:2]) * k, 0, 1))
 
-    # đầu to, cằm nhọn, gò má rộng
-    head = loft("head", [(0, 0.72, 0.07), (0, 0.79, 0.05), (0, 0.91, 0.03), (0, 1.05, 0.02), (0, 1.19, 0.0), (0, 1.29, -0.02), (0, 1.32, -0.03)], [(0.09, 0.08), (0.20, 0.19), (0.315, 0.275), (0.35, 0.30), (0.30, 0.27), (0.18, 0.17), 0.05], 10, skin, smooth=40, up=(0, 0, 1))
-    t = tree(head)
-    us = [-0.22, -0.13, 0, 0.13, 0.22]
-    hi, lo = [0.955, 0.905, 0.89, 0.905, 0.955], [0.935, 0.825, 0.79, 0.825, 0.935]
-    drape("head", t, ribbon(list(zip(us, lo)), list(zip(us, hi))), 0.02, MOUTH)
-    drape("head", t, [[(x - 0.035, 0.905 + abs(x) * 0.15), (x + 0.035, 0.905 + abs(x) * 0.15), (x * 1.03, 0.845 + abs(x) * 0.25)] for x in (-0.145, -0.075, 0, 0.075, 0.145)], 0.035, TEETH)
-    drape("head", t, [[(x - 0.03, 0.797 + abs(x) * 0.3), (x + 0.03, 0.797 + abs(x) * 0.3), (x, 0.845 + abs(x) * 0.25)] for x in (-0.11, -0.037, 0.037, 0.11)], 0.034, TEETH * 0.9)
-    spike("head", (0, 0.965, 0.28), (0, 0.975, 0.375), 0.04, HI, HI, 4)
+    # ── thân + tay chân: một khối liền, bụng phệ ──
+    c = Clay()
+    c.ball((0, 0.51, 0.015), (0.185, 0.185, 0.165), SKIN, lambda v: "chest" if v.y > 0.47 else "root")
+    c.ball((0, 0.655, -0.005), (0.165, 0.125, 0.125), SKIN, "chest", 0.05)
+    c.ball((0, 0.50, 0.085), (0.135, 0.165, 0.115), BELLY, lambda v: "chest" if v.y > 0.47 else "root", 0.03, kc=0.04)
 
-    def face(s, _):
-        m = lambda ps: [[(s * u, w) for u, w in ps]]
-        drape("head", t, m([(0.035, 1.02), (0.11, 0.95), (0.24, 0.975), (0.285, 1.11), (0.16, 1.11)]), 0.018, DK * 0.45)
-        drape("head", t, m([(0.06, 1.025), (0.12, 0.97), (0.225, 0.99), (0.26, 1.09), (0.16, 1.085)]), 0.030, lin("#ffc01e"), 1.0)
-        drape("head", t, m([(0.11, 1.02), (0.15, 0.99), (0.20, 1.005), (0.205, 1.055), (0.15, 1.055)]), 0.038, lin("#fffbd0"), 1.0)
-        tuft("head", (s * 0.02, 1.055, 0.325), (s * 0.31, 1.185, 0.20), 0.05, 0.05, DK, SKIN, normal=(0, 0.6, 1))
+    def limbs(s, L):
+        c.limb([(s * 0.13, 0.675, 0), (s * 0.235, 0.64, 0.0), (s * 0.325, 0.53, 0.0)], [0.066, 0.064, 0.052], SKIN, "arm." + L, 0.035)
+        c.limb([(s * 0.325, 0.53, 0.0), (s * 0.372, 0.43, 0.05), (s * 0.385, 0.34, 0.11)], [0.052, 0.058, 0.060], mitt(0.52, 5.5), "fore." + L, 0.03)
+        c.ball((s * 0.385, 0.305, 0.135), (0.098, 0.088, 0.088), DK, "fore." + L, 0.03)
+        c.limb([(s * 0.095, 0.42, 0.0), (s * 0.135, 0.33, 0.03), (s * 0.13, 0.22, 0.03)], [0.095, 0.088, 0.060], SKIN, "leg." + L, 0.04)
+        c.limb([(s * 0.13, 0.22, 0.03), (s * 0.128, 0.13, -0.01), (s * 0.13, 0.07, 0.0)], [0.058, 0.050, 0.056], mitt(0.24, 7), "shin." + L, 0.025)
+        c.ball((s * 0.135, 0.052, 0.045), (0.082, 0.054, 0.112), DK, "shin." + L, 0.03)
+
+    mirror(limbs)
+    c.limb([(0, 0.42, -0.11), (0, 0.36, -0.23), (0, 0.38, -0.34)], [0.060, 0.042, 0.034], SKIN, "tail", 0.04)
+    c.limb([(0, 0.38, -0.34), (0, 0.48, -0.44), (0, 0.64, -0.47)], [0.034, 0.032, 0.030], SKIN, "tail2", 0.02)
+    c.mesh(540, 0.017, wash(0.0, 0.78, 0.84, 1.12), edge=0.18, cavity=0.30, mirrored=True)
+
+    # ── đầu to, gò má cao, cằm nhọn ──
+    h = Clay()
+    h.ball((0, 1.07, 0.015), (0.345, 0.275, 0.295), SKIN, "head")
+    h.ball((0, 0.885, 0.075), (0.225, 0.135, 0.205), mix(SKIN, HI, 0.45), "head", 0.09)
+    h.ball((0, 1.22, -0.02), (0.22, 0.12, 0.21), mix(SKIN, DK, 0.30), "head", 0.07, kc=0.12)
+    h.ball((0, 0.985, 0.315), (0.042, 0.034, 0.055), HI, "head", 0.025)
+    for s in (1, -1):
+        h.ball((s * 0.205, 0.935, 0.165), (0.115, 0.085, 0.105), mix(SKIN, HI, 0.75), "head", 0.05, kc=0.06)
+        # mày rậm chúi vào giữa, đuôi vểnh
+        h.limb([(s * 0.040, 1.095, 0.318), (s * 0.150, 1.155, 0.305), (s * 0.290, 1.262, 0.170)], [0.036, 0.050, 0.016], DK * 0.85, "head", 0.018, kc=0.012)
+        # tai nhọn dài, lòng tai sẫm
+        h.limb([(s * 0.29, 1.03, -0.02), (s * 0.44, 1.09, -0.05), (s * 0.63, 1.215, -0.13)], [0.088, 0.078, 0.008], SKIN, "head", 0.035, ((s * 0.35, 0, 1), 0.50), c1=DK)
+        h.limb([(s * 0.37, 1.055, 0.030), (s * 0.45, 1.095, 0.012), (s * 0.55, 1.158, -0.045)], [0.038, 0.034, 0.006], DK * 0.9, "head", 0.010, kc=0.012, cut=True)
+    h.mesh(450, 0.016, wash(0.76, 1.30, 0.78, 1.12), edge=0.16, cavity=0.30, mirrored=True)
+
+    # miệng cười nhếch một bên, răng nhọn khít hàm
+    Y = 0.885
+    us = [-0.225, -0.15, -0.07, 0.01, 0.09, 0.17, 0.245]
+    hi = [0.060, 0.018, -0.004, -0.010, 0.004, 0.036, 0.092]
+    lo = [0.045, -0.045, -0.088, -0.098, -0.080, -0.028, 0.076]
+    W = dict(org=(0, Y, 0), view=(0, 0.02, 1))
+    strip(h, "head", lo=list(zip(us, lo)), hi=list(zip(us, hi)), color=MOUTH, lift=0.010, **W)
+    at = lambda line, u: np.interp(u, us, line)
+    for i in range(6):
+        u0, u1 = -0.185 + i * 0.066, -0.185 + (i + 1) * 0.066 - 0.008
+        m = (u0 + u1) / 2
+        deep = 0.82 if i in (0, 5) else 0.62
+        strip(h, "head", lo=[(m - 0.008, at(hi, m) + (at(lo, m) - at(hi, m)) * deep), (m + 0.008, at(hi, m) + (at(lo, m) - at(hi, m)) * deep)], hi=[(u0, at(hi, u0) - 0.004), (u1, at(hi, u1) - 0.004)], color=TEETH, lift=0.020, glow=0.35, **W)
+    for i in range(5):
+        u0, u1 = -0.148 + i * 0.066, -0.148 + (i + 1) * 0.066 - 0.018
+        m = (u0 + u1) / 2
+        strip(h, "head", hi=[(m - 0.006, at(lo, m) + (at(hi, m) - at(lo, m)) * 0.50), (m + 0.006, at(lo, m) + (at(hi, m) - at(lo, m)) * 0.50)], lo=[(u0, at(lo, u0) + 0.006), (u1, at(lo, u1) + 0.006)], color=TEETH * 0.88, lift=0.018, glow=0.2, **W)
+
+    def face(s, L):
+        monster_eye(h, "head", (s * 0.148, 1.050, 0.2), (s * 0.40, 0.10, 1), (0.092, 0.082), lin("#ffc21c"), lin("#fffbb8"), DK * 0.7, s, 0.50, 0.30, (0.26, 0.66), (-s * 0.012, -0.004), glow=0.95)
         n0 = len(parts)
-        # tai nhọn
-        loft("head", [(s * 0.29, 1.00, -0.02), (s * 0.42, 1.06, -0.06), (s * 0.60, 1.17, -0.14)], [(0.05, 0.085), (0.045, 0.085), 0.004], 4, skin, smooth=0)
-        # sừng cong khoằm
-        loft("head", [(s * 0.17, 1.22, 0.10), (s * 0.31, 1.33, 0.13), (s * 0.405, 1.47, 0.12), (s * 0.40, 1.60, 0.10), (s * 0.33, 1.70, 0.10)], [0.085, 0.08, 0.063, 0.042, 0.004], 6, lambda q, n, c: mix(HORN, HORN_HI, (q.y - 1.36) * 2.6) * (0.85 + 0.35 * max(0, n.dot(SUN))), smooth=0, up=(0, 0, 1))
+        # sừng cong khoằm, ngọn sáng
+        horn = loft("head", [(s * 0.165, 1.20, 0.085), (s * 0.275, 1.315, 0.115), (s * 0.375, 1.44, 0.115), (s * 0.385, 1.575, 0.095), (s * 0.315, 1.69, 0.085)], [0.092, 0.086, 0.066, 0.042, 0.004], 7, HORN, smooth=80, up=(0, 0, 1))
+        soften(open_ends(horn), lambda v, n, q: mix(HORN, HORN_HI, (v.y - 1.34) * 3.4) * (0.82 + 0.34 * max(0, n.dot(SUN))))
         soft(n0)
+        for k in (-1, 0, 1):
+            fang("fore." + L, [(s * 0.385 + k * 0.058, 0.265, 0.185), (s * 0.385 + k * 0.074, 0.20, 0.235), (s * 0.385 + k * 0.080, 0.135, 0.245)], 0.032, HORN_HI, TEETH, 4)
+        for k in (-1, 1):
+            fang("shin." + L, [(s * 0.137 + k * 0.040, 0.038, 0.125), (s * 0.140 + k * 0.046, 0.020, 0.205)], 0.032, HORN_HI, TEETH, 4)
 
     mirror(face)
 
-    # tóc lửa: hai khớp để lập loè
-    for path, r, bone in (
-        ([(0, 1.20, 0.10), (0.02, 1.33, 0.17), (0.0, 1.45, 0.14), (-0.05, 1.55, 0.06), (-0.02, 1.67, 0.03)], [0.10, 0.125, 0.095, 0.05, 0.004], "hair"),
-        ([(0.09, 1.20, 0.02), (0.17, 1.32, 0.05), (0.17, 1.45, 0.0), (0.12, 1.55, -0.05), (0.17, 1.70, -0.08)], [0.10, 0.115, 0.09, 0.05, 0.004], "hair"),
-        ([(-0.09, 1.20, 0.02), (-0.18, 1.31, 0.04), (-0.20, 1.42, -0.02), (-0.15, 1.50, -0.08), (-0.20, 1.62, -0.12)], [0.10, 0.115, 0.09, 0.05, 0.004], "hair"),
-        ([(0, 1.16, -0.08), (0, 1.36, -0.12), (0.03, 1.56, -0.16), (-0.04, 1.74, -0.24), (0.04, 1.96, -0.28)], [0.14, 0.18, 0.135, 0.07, 0.004], "hair2"),
-        ([(0.10, 1.10, -0.18), (0.16, 1.22, -0.29), (0.15, 1.35, -0.37), (0.08, 1.45, -0.47), (0.12, 1.60, -0.56)], [0.11, 0.135, 0.10, 0.055, 0.004], "hair2"),
-        ([(-0.10, 1.08, -0.18), (-0.17, 1.18, -0.28), (-0.17, 1.28, -0.38), (-0.10, 1.37, -0.46), (-0.15, 1.48, -0.58)], [0.11, 0.135, 0.10, 0.055, 0.004], "hair2"),
-    ):
-        flame(bone, path, r, 4 if len(path) > 4 and bone == "hair" else 5)
-
-    # thân nhỏ, bụng sáng
-    belly = lambda q, n, c: mix(skin(q, n, c), lin("#ffb05a"), (n.z - 0.45) * 1.6) if q.y < 0.70 else skin(q, n, c)
-    loft("chest", [(0, 0.33, 0), (0, 0.39, 0), (0, 0.50, 0.015), (0, 0.62, 0.01), (0, 0.71, 0), (0, 0.79, 0.01)], [0.09, (0.15, 0.13), (0.155, 0.145), (0.19, 0.15), (0.16, 0.12), 0.075], 8, belly, smooth=40, up=(0, 0, 1))
-
-    def limbs(s, L):
-        loft("arm." + L, [(s * 0.15, 0.69, 0), (s * 0.23, 0.655, 0), (s * 0.33, 0.52, 0.0)], [0.06, 0.068, 0.048], 5, skin, smooth=30)
-        loft("fore." + L, [(s * 0.315, 0.54, 0.0), (s * 0.36, 0.45, 0.05), (s * 0.375, 0.36, 0.11)], [0.046, 0.062, 0.05], 5, lambda q, n, c: mix(SKIN, DK, (0.50 - q.y) * 5) * (1 + 0.3 * n.y), smooth=30)
-        # bàn tay to, vuốt sáng
-        ball("fore." + L, "stone", (s * 0.375, 0.31, 0.14), (0.10, 0.10, 0.09), DK * 1.2, DK * 1.2, 6, 4)
-        for k in (-1, 0, 1):
-            spike("fore." + L, (s * 0.375 + k * 0.065, 0.26, 0.18), (s * 0.375 + k * 0.09, 0.135, 0.27), 0.042, HORN_HI, TEETH)
-        loft("leg." + L, [(s * 0.085, 0.43, 0), (s * 0.115, 0.36, 0.015), (s * 0.12, 0.22, 0.03)], [0.085, 0.09, 0.055], 5, skin, smooth=30, up=(0, 0, 1))
-        loft("shin." + L, [(s * 0.12, 0.25, 0.03), (s * 0.12, 0.15, 0.0), (s * 0.12, 0.05, -0.01)], [0.052, 0.054, 0.048], 5, lambda q, n, c: mix(DK, SKIN, (q.y - 0.05) * 5), smooth=30, up=(0, 0, 1))
-        loft("shin." + L, [(s * 0.12, 0.045, -0.07), (s * 0.12, 0.055, 0.03), (s * 0.125, 0.04, 0.12)], [(0.05, 0.045), (0.075, 0.055), (0.07, 0.035)], 6, DK * 1.15)
-        for k in (-1, 1):
-            spike("shin." + L, (s * 0.125 + k * 0.037, 0.035, 0.11), (s * 0.125 + k * 0.045, 0.01, 0.20), 0.032, HORN_HI, TEETH)
-
-    mirror(limbs)
-    # đuôi mũi tên
-    loft("tail", [(0, 0.40, -0.10), (0, 0.36, -0.22), (0, 0.40, -0.34)], [0.05, 0.036, 0.032], 5, skin, smooth=30)
-    loft("tail2", [(0, 0.39, -0.32), (0, 0.50, -0.44), (0, 0.66, -0.47)], [0.034, 0.030, 0.026], 5, skin, smooth=30)
-    closed(add("tail2", "stone", [(0, 0.64, -0.47), (0.12, 0.64, -0.49), (0, 0.90, -0.50), (-0.12, 0.64, -0.49), (0, 0.70, -0.435), (0, 0.70, -0.53)], [[0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4], [1, 0, 5], [2, 1, 5], [3, 2, 5], [0, 3, 5]], [FIRE, FIRE_MID, FIRE_HOT, FIRE, FIRE, FIRE_MID, FIRE_MID, FIRE]))["glow"] = 1.0
+    # ── tóc lửa: hai khớp để lập loè ──
+    fire(270, [
+        ((0.00, 1.24, 0.10), (-0.09, 1.64, 0.07), 0.110, (0.060, 0, 0.06)),
+        ((0.12, 1.22, 0.03), (0.17, 1.60, -0.03), 0.095, (0.085, -0.02, 0.03)),
+        ((-0.12, 1.22, 0.03), (-0.26, 1.52, -0.03), 0.095, (-0.035, -0.01, 0.03)),
+        ((0.00, 1.24, -0.10), (0.10, 1.99, -0.24), 0.170, (-0.100, 0.0, -0.04)),
+        ((0.12, 1.16, -0.16), (0.17, 1.68, -0.46), 0.125, (0.090, -0.04, -0.06)),
+        ((-0.12, 1.14, -0.16), (-0.28, 1.56, -0.46), 0.125, (-0.040, -0.04, -0.08)),
+        ((0.00, 1.02, -0.22), (0.04, 1.28, -0.64), 0.135, (-0.03, -0.07, -0.04)),
+    ], lambda v: "hair" if v.z > -0.035 else "hair2", glow=0.9)
+    # chót đuôi bốc lửa
+    fire(64, [((0, 0.66, -0.47), (0, 0.96, -0.50), 0.085, (0, 0, -0.02)), ((0, 0.66, -0.47), (0.12, 0.74, -0.49), 0.045, (0, -0.01, 0)), ((0, 0.66, -0.47), (-0.12, 0.74, -0.49), 0.045, (0, -0.01, 0))], "tail2", glow=0.9)
     soft(len(parts), ("hair", "hair2", "tail", "tail2"))
 
     J = [("root", None, (0, 0.40, 0)), ("chest", "root", (0, 0.42, 0)), ("head", "chest", (0, 0.76, 0.0)), ("hair", "head", (0, 1.22, 0.04)), ("hair2", "head", (0, 1.16, -0.12)), ("tail", "root", (0, 0.40, -0.10)), ("tail2", "tail", (0, 0.39, -0.33))]
     for s, L in ((1, "l"), (-1, "r")):
         J += [("arm." + L, "chest", (s * 0.19, 0.68, 0)), ("fore." + L, "arm." + L, (s * 0.32, 0.53, 0)), ("leg." + L, "root", (s * 0.10, 0.40, 0)), ("shin." + L, "leg." + L, (s * 0.12, 0.235, 0.03))]
 
-    def fire(a, k=1.0):
+    def blaze(a, k=1.0):
         return {"hair": (-0.16 * k + 0.13 * math.sin(2 * a), 0.10 * math.sin(a), 0.13 * math.sin(a + 0.5), 0, 0.03 * math.sin(2 * a + 1), 0),
                 "hair2": (-0.30 * k + 0.16 * math.sin(2 * a + 2.0), 0, 0.16 * math.sin(a + 2.2), 0, 0.04 * math.sin(2 * a + 2.5), 0)}
 
@@ -291,7 +302,7 @@ def imp():
         a = t * TAU
         sn = math.sin(a)
         q = {"root": (0.16, 0.12 * sn, 0.05 * math.cos(a), 0, 0.075 * abs(math.cos(a)), 0), "chest": (0.14, -0.26 * sn, 0), "head": (-0.62 + 0.06 * math.sin(2 * a), 0.14 * sn, 0.06 * math.cos(a)),
-             "tail": (-0.1 + 0.15 * math.sin(2 * a), 0.35 * sn, 0), "tail2": (0.2 * math.sin(2 * a - 1), 0.35 * math.sin(a - 0.8), 0), **fire(a)}
+             "tail": (-0.1 + 0.15 * math.sin(2 * a), 0.35 * sn, 0), "tail2": (0.2 * math.sin(2 * a - 1), 0.35 * math.sin(a - 0.8), 0), **blaze(a)}
         for L, p in (("l", a), ("r", a + math.pi)):
             s = 1 if L == "l" else -1
             q["leg." + L] = (-0.95 * math.sin(p) - 0.20, 0, 0)
@@ -305,10 +316,10 @@ def imp():
         w = track(t, (0, 0), (0.36, 1), (0.60, -1), (0.75, -1), (1, 0))
         u, d = max(0, w), max(0, -w)
         lunge = d - 0.5 * u
-        return {"root": (0.10 + 0.22 * lunge, 0, 0, 0, 0.05 * u, 0.14 * lunge), "chest": (0.06 + 0.20 * d - 0.15 * u, -0.55 * u + 0.75 * d, 0), "head": (-0.40 - 0.25 * d + 0.1 * u, 0.40 * u - 0.45 * d, 0.14 * w),
-                "arm.r": (-0.55 + 0.45 * u - 0.75 * d, 0, -0.30 - 1.35 * u + 0.35 * d), "fore.r": (-0.75 + 0.25 * u + 0.45 * d, 0, 0), "arm.l": (-0.55 - 0.5 * u + 1.2 * d, 0, 0.30 + 0.45 * d), "fore.l": (-0.75, 0, 0),
+        return {"root": (0.06 + 0.26 * lunge, 0, 0, 0, 0.07 * u, 0.20 * lunge), "chest": (0.04 + 0.26 * d - 0.22 * u, -0.60 * u + 0.80 * d, 0), "head": (-0.36 - 0.28 * d + 0.12 * u, 0.50 * u - 0.60 * d, 0.16 * w),
+                "arm.r": (-0.45 - 2.05 * u - 0.70 * d, 0, -0.35 - 0.75 * u + 0.55 * d), "fore.r": (-0.75 - 0.10 * u + 0.50 * d, 0, 0), "arm.l": (-0.45 - 0.5 * u + 1.2 * d, 0, 0.30 + 0.45 * d), "fore.l": (-0.75, 0, 0),
                 "leg.l": (-0.15 - 0.5 * lunge, 0, 0.10), "shin.l": (0.25 + 0.2 * d, 0, 0), "leg.r": (-0.05 + 0.45 * lunge, 0, -0.10), "shin.r": (0.25, 0, 0),
-                "tail": (0.1, 0.5 * w, 0), "tail2": (0, 0.5 * w, 0), **fire(t * TAU, 1 + lunge)}
+                "tail": (0.1, 0.5 * w, 0), "tail2": (0, 0.5 * w, 0), **blaze(t * TAU, 1 + lunge)}
 
     def die(t):
         # bật ngửa, lộn ra sau, lửa trên đầu xẹp xuống
@@ -330,50 +341,58 @@ def imp():
 
 
 def beetle():
-    OB, ED, DK = lin("#4b465a"), lin("#a79db8"), lin("#2d2937")
-    stone = lambda q, n, c: mix(OB * 0.75, ED, 0.15 + 0.75 * max(0, n.dot(SUN)))
+    OB, ED, DK = lin("#6f64a0"), lin("#dccff8"), lin("#3a3158")
+    HORN = lin("#3f3560")
+    tint = wash(0.0, 1.0, 0.66, 1.14, 0.18)
+    ray = lambda v, n, c: tint(np.array(v)[None], np.array(n)[None], np.array(c)[None])[0]
 
-    # lớp dung nham sáng bên dưới, mai nứt thành tấm bên trên
-    C, R = (0, 0.46, -0.16), (0.58, 0.52, 0.64)
-    rng = random.Random(4)
-    core = loft("shell", [(0, C[1] + R[1] * y, C[2]) for y in (0.0, 0.30, 0.66, 0.96)], [(R[0] * k, R[2] * k) for k in (0.975, 0.935, 0.735, 0.22)], 12, FIRE, smooth=0, glow=1.0, up=(0, 0, 1))
-    paint(core, lambda q, n, c: mix(FIRE, lin("#ffb52a"), rng.uniform(0.0, 1.0) * (0.35 + n.y)))
-    crust("shell", C, R, 36, 11, 0.05, 0.04, OB, ED, lambda d: d.y > -0.05 and d.z < 0.86)
-    # viền mai và bụng
-    loft("shell", [(0, 0.33, C[2]), (0, 0.39, C[2]), (0, 0.485, C[2])], [(0.50, 0.55), (0.615, 0.675), (0.585, 0.645)], 12, stone, smooth=0, up=(0, 0, 1))
-    belly = rock("root", (0, 0.33, -0.14), (0.46, 0.15, 0.54), 11, 5, 0, base=DK, edge=DK)
-    paint(belly, lambda q, n, c: mix(DK, OB, 0.3 - n.y * 0.7))
-    us = [-0.40, -0.26, -0.12, 0.02, 0.16, 0.30]
-    drape("root", tree(belly), ribbon([(0.03 * (-1) ** i - 0.022, u) for i, u in enumerate(us)], [(0.03 * (-1) ** i + 0.022, u) for i, u in enumerate(us)]), 0.012, FIRE_MID, 1.0, view=(0, -1, -0.02), org=(0, 0.3, 0))
-
-    # ngực trước và đầu
-    collar = rock("head", (0, 0.50, 0.46), (0.40, 0.31, 0.24), 12, 21, 0.018, base=OB, edge=ED)
-    skull = rock("head", (0, 0.41, 0.70), (0.30, 0.24, 0.24), 11, 24, 0.016, base=OB * 1.1, edge=ED)
-    t = tree(collar, skull)
-    # vết nứt chạy ngang ngực trước
+    # ── mai: vòm dung nham sáng bên dưới, bên trên là vài phiến bazan lớn xếp đối xứng hai bên sống lưng ──
+    C, Rr = (0, 0.46, -0.16), (0.60, 0.55, 0.66)
+    core = loft("shell", [(0, C[1] + Rr[1] * y, C[2]) for y in (-0.05, 0.30, 0.66, 0.96)], [(Rr[0] * k, Rr[2] * k) for k in (0.975, 0.935, 0.735, 0.22)], 12, FIRE, glow=1.0, up=(0, 0, 1))
+    soften(core, lambda v, n, q: mix(FIRE, lin("#ffd23c"), (v.y - 0.45) * 2.2))
+    seeds = [(0, 0.78, 0.62), (0, 1, -0.08), (0, 0.66, -0.78), (0, 0.10, -1)]
     for s in (1, -1):
-        us = [(0.0, 0.12), (0.07, 0.06), (0.15, 0.10), (0.24, 0.02), (0.31, 0.04)]
-        for lift, k, col in ((0.014, 1.0, FIRE), (0.022, 0.45, FIRE_HOT)):
-            w = [0.030, 0.032, 0.028, 0.024, 0.004]
-            drape("head", t, ribbon([(s * u, v - b * k) for (u, v), b in zip(us, w)], [(s * u, v + b * k) for (u, v), b in zip(us, w)]), lift, col, 1.0, view=(0, 0.8, 0.6), org=(0, 0.62, 0.50))
-    n0 = len(parts)
-    # sừng lớn cong lên, sống sừng rực lửa
-    horn = [(0, 0.46, 0.80), (0, 0.56, 1.02), (0, 0.76, 1.15), (0, 1.00, 1.17), (0, 1.26, 1.08)]
-    loft("head", horn, [(0.13, 0.12), (0.105, 0.10), (0.085, 0.08), (0.058, 0.055), 0.004], 6, lambda q, n, c: mix(stone(q, n, c), FIRE, (q.y - 0.86) * 2.5), smooth=0)
-    flame("head", [(0, 0.93, 1.175), (0, 1.12, 1.16), (0, 1.36, 1.05)], [0.066, 0.052, 0.004], 5, FIRE, FIRE_MID, FIRE_HOT)
-    flame("head", [(0, 0.60, 0.97), (0, 0.80, 1.07), (0, 1.00, 1.12)], [(0.028, 0.05), (0.034, 0.05), (0.02, 0.03)], 4, FIRE, FIRE_MID, FIRE_MID)
-    # sừng phụ trên vai
-    spike("head", (0, 0.70, 0.50), (0, 0.98, 0.66), 0.10, OB, ED, 5)
-    soft(n0)
+        seeds += [(s * 0.62, 0.72, 0.36), (s * 0.66, 0.66, -0.34), (s * 0.92, 0.12, 0.42), (s * 1.0, 0.16, -0.22), (s * 0.66, 0.16, -0.78), (s * 0.42, 0.30, 0.95), (s * 0.4, -1, 0.5), (s * 0.4, -1, -0.5)]
+    # mỗi phiến một sắc hơi khác, giữa phiến sáng dần lên
+    for i, p in enumerate(crust("shell", C, Rr, seeds, 0.055, 0.045, OB, mix(OB, ED, 0.85), lambda d: d.y > -0.05 and d.z < 0.80)):
+        for v in p["v"]:
+            v.y = max(v.y, 0.37)
+        top, k = p["v"][-1], 0.94 + 0.12 * (i % 3) / 2
+        p["tone"] = lambda v, n, c, top=top, k=k: ray(v, n, mix(c * k, ED, 0.16 * n.y + (0.16 if v is top else 0)))
+        chisel(p)
+    # vành mai: bờ đá liền bo tròn
+    rim = loft("shell", [(0, y, C[2]) for y in (0.29, 0.34, 0.415, 0.46)], [(0.52, 0.57), (0.695, 0.765), (0.715, 0.785), (0.62, 0.68)], 14, OB, up=(0, 0, 1))
+    soften(open_ends(rim), lambda v, n, q: mix(DK, mix(OB, ED, 0.40), 0.45 + 0.75 * n.y))
+    belly = loft("root", [(0, 0.19, -0.14), (0, 0.25, -0.14), (0, 0.36, -0.14)], [(0.28, 0.34), (0.46, 0.53), (0.62, 0.68)], 10, DK, up=(0, 0, 1))
+    soften(belly, lambda v, n, q: mix(DK * 0.8, OB, 0.35 - 0.6 * n.y))
 
-    def face(s, _):
-        drape("head", t, [[(s * u, w) for u, w in ((0.07, 0.46), (0.12, 0.37), (0.25, 0.37), (0.32, 0.47), (0.22, 0.56), (0.11, 0.55))]], 0.012, DK * 0.35)
-        ball("head", "stone", (s * 0.19, 0.46, 0.885), (0.085, 0.068, 0.065), FIRE_MID, FIRE_HOT, 7, 4)["glow"] = 1.0
-        tuft("head", (s * 0.07, 0.52, 0.93), (s * 0.34, 0.63, 0.80), 0.05, 0.05, OB, ED, normal=(0, 0.5, 1))
+    # ── ngực trước và đầu: vỏ nhẵn liền khối ──
+    h = Clay()
+    h.ball((0, 0.52, 0.42), (0.43, 0.30, 0.22), OB, "head")
+    h.ball((0, 0.42, 0.69), (0.315, 0.235, 0.235), mix(OB, ED, 0.12), "head", 0.045)
+    h.ball((0, 0.34, 0.83), (0.19, 0.12, 0.12), mix(OB, ED, 0.30), "head", 0.05)
+    h.ball((0, 0.56, 0.80), (0.125, 0.11, 0.11), OB, "head", 0.06)
+    for s in (1, -1):
+        # mày vỏ đè xuống, gai vai
+        h.limb([(s * 0.055, 0.535, 0.915), (s * 0.17, 0.585, 0.885), (s * 0.345, 0.690, 0.720)], [0.048, 0.062, 0.018], HORN * 0.8, "head", 0.02, kc=0.014)
+        h.limb([(s * 0.30, 0.64, 0.42), (s * 0.43, 0.76, 0.44), (s * 0.55, 0.90, 0.50)], [0.10, 0.066, 0.008], OB, "head", 0.05, c1=ED)
         # càng hàm
-        loft("head", [(s * 0.10, 0.29, 0.82), (s * 0.17, 0.25, 0.98), (s * 0.06, 0.24, 1.08)], [0.05, 0.042, 0.004], 5, stone, smooth=0)
-
-    mirror(face)
+        h.limb([(s * 0.12, 0.28, 0.86), (s * 0.205, 0.245, 1.00), (s * 0.075, 0.225, 1.115)], [0.056, 0.048, 0.010], HORN, "head", 0.02, c1=ED)
+    h.mesh(430, 0.02, wash(0.18, 0.86, 0.80, 1.26), edge=0.30, cavity=0.35, mirrored=True)
+    # đường nứt sáng vắt ngang ngực trước
+    for s in (1, -1):
+        us = [(0.04, 0.135), (0.12, 0.075), (0.21, 0.105), (0.30, 0.035)]
+        wd = [0.020, 0.024, 0.018, 0.003]
+        strip(h, "head", (0, 0.60, 0.46), (0, 0.80, 0.60), [(s * u, v - b) for (u, v), b in zip(us, wd)], [(s * u, v + b) for (u, v), b in zip(us, wd)], lin("#ff7a14"), 0.008, 1.0, lin("#ffd23c"), up=(0, 0, -1))
+        monster_eye(h, "head", (s * 0.175, 0.462, 0.7), (s * 0.48, 0.16, 1), (0.094, 0.080), lin("#ff9d12"), lin("#fff3a0"), DK, s, 0.50, 0.26, (0.24, 0.70), (-s * 0.012, 0), 0.007, 0.95, 10)
+    n0 = len(parts)
+    # sừng lớn cong lên, ngọn nung đỏ
+    heat = lambda v, n, q: mix(mix(HORN, ED, 0.10 + 0.35 * max(0, n.dot(SUN))), FIRE, (v.y - 0.74) * 3.6)
+    horn = [(0, 0.52, 0.84), (0, 0.58, 1.02), (0, 0.75, 1.15), (0, 0.95, 1.175)]
+    soften(open_ends(loft("head", horn, [(0.135, 0.125), (0.115, 0.105), (0.090, 0.085), (0.068, 0.064)], 7, HORN)), heat)
+    tip = loft("head", [(0, 0.935, 1.176), (0, 1.10, 1.165), (0, 1.33, 1.06)], [0.070, 0.054, 0.004], 7, FIRE, glow=1.0)
+    soften(open_ends(tip), lambda v, n, q: mix(FIRE, lin("#ffe45c"), (v.y - 0.95) * 3.2))
+    soft(n0)
 
     J = [("root", None, (0, 0.36, 0)), ("shell", "root", (0, 0.36, -0.1)), ("head", "root", (0, 0.44, 0.36))]
     legs = []
@@ -383,10 +402,11 @@ def beetle():
             d = Vector((s * math.cos(yaw), 0, math.sin(yaw)))
             at = Vector((s * 0.34, 0.33, z))
             knee, foot = at + d * 0.35 + Vector((0, 0.12, 0)), at + d * 0.47 - Vector((0, 0.33, 0))
-            loft("u" + n, [at, at.lerp(knee, 0.55) + Vector((0, 0.015, 0)), knee], [0.085, 0.10, 0.085], 5, stone, smooth=0)
-            ball("f" + n, "stone", knee + d * 0.005, (0.082, 0.082, 0.082), FIRE, FIRE_MID, 6, 4)["glow"] = 1.0
-            loft("f" + n, [knee + d * 0.03 + Vector((0, 0.05, 0)), knee.lerp(foot, 0.35) + d * 0.05, knee.lerp(foot, 0.72) + d * 0.02, foot], [0.07, 0.105, 0.085, 0.03], 5, stone, smooth=0, up=tuple(d))
-            spike("f" + n, foot + d * 0.0 + Vector((0, 0.07, 0)), foot + d * 0.15, 0.05, DK, ED, 4)
+            shell = lambda v, m, q: mix(mix(DK, OB, 0.55 + v.y * 1.7), ED, 0.15 + 0.55 * max(0, m.dot(SUN)))
+            soften(open_ends(loft("u" + n, [at, at.lerp(knee, 0.55) + Vector((0, 0.02, 0)), knee], [0.085, 0.108, 0.080], 6, OB)), shell)
+            soften(ball("f" + n, "stone", knee + d * 0.005 + Vector((0, 0.012, 0)), (0.084, 0.084, 0.084), FIRE, FIRE_MID, 6, 4), lambda v, m, q: mix(FIRE, FIRE_HOT, 0.2 + 0.6 * m.y))["glow"] = 1.0
+            soften(open_ends(loft("f" + n, [knee + d * 0.035 + Vector((0, 0.045, 0)), knee.lerp(foot, 0.35) + d * 0.06, knee.lerp(foot, 0.75) + d * 0.02, foot], [0.066, 0.110, 0.090, 0.045], 6, OB, up=tuple(d))), shell)
+            fang("f" + n, [foot + Vector((0, 0.065, 0)) - d * 0.02, foot + d * 0.15 + Vector((0, 0.006, 0))], 0.058, mix(OB, ED, 0.4), ED, 5)
             J += [("u" + n, "root", tuple(at)), ("f" + n, "u" + n, tuple(knee))]
             legs.append((n, s, (i + (s < 0)) % 2 * 0.5))
 
@@ -428,79 +448,121 @@ def beetle():
 # ───────────── Quạ Lửa ─────────────
 
 
-def crow():
-    CH, HI, DK = lin("#454052"), lin("#8d84a0"), lin("#29253a")
-    BEAK, BEAK_HI = lin("#6a5a62"), lin("#c9a78c")
-    EMBER = (lin("#f0360c"), lin("#ffc233"))
-    feather = lambda q, n, c: mix(CH * 0.8, HI, max(0, n.dot(SUN)) * 0.75)
+def feather(bone, base, tip, width, hue, normal=(0, 1, 0), bow=0.0, fat=0.55, thick=0.012, glow=0.45, point=0.0):
+    """Lông vũ to hai mặt, gốc hẹp, bụng rộng, ngọn nhọn: hue(0 gốc … 1 ngọn) → màu; bow: vồng lên giữa; point: ngọn lệch sang bên"""
+    base, tip = Vector(base), Vector(tip)
+    t = (tip - base).normalized()
+    s = t.cross(Vector(normal)).normalized()
+    n = s.cross(t).normalized()
+    if n.dot(Vector(normal)) < 0:
+        n = -n
+    rows = ((0.0, 0.50), (fat, 1.0), (fat + (1 - fat) * 0.55, 0.62))
+    v, c, vn = [], [], []
+    for side in (1, -1):
+        for k, w in rows:
+            m = base.lerp(tip, k) + n * (side * thick + bow * 4 * k * (1 - k)) + s * point * max(0, k - 0.5) * width
+            for e in (-1, 1):
+                v.append(m + s * e * w * width / 2)
+                vn.append((n * side + s * e * 0.45).normalized())
+                c.append(hue(k) * (1.0 if side > 0 else 0.80))
+        v.append(tip + s * point * width * 0.5 + n * side * 0.002)
+        vn.append(n * side)
+        c.append(hue(1.0) * (1.0 if side > 0 else 0.85))
+    f = []
+    for o in (0, 7):
+        q = [[o, o + 1, o + 3, o + 2], [o + 2, o + 3, o + 5, o + 4], [o + 4, o + 5, o + 6]]
+        x = (v[o + 1] - v[o]).cross(v[o + 3] - v[o])
+        f += q if x.dot(vn[o]) > 0 else [i[::-1] for i in q]
+    p = add(bone, "stone", v, f, [np.zeros(3)] * len(f))
+    p.update(vc=[np.clip(x, 0, 1) for x in c], vn=vn, glow=glow)
+    return p
 
-    loft("body", [(0, 0.60, -0.40), (0, 0.61, -0.28), (0, 0.61, -0.08), (0, 0.63, 0.12), (0, 0.70, 0.27), (0, 0.76, 0.36)], [0.07, (0.16, 0.13), (0.245, 0.225), (0.25, 0.245), (0.20, 0.20), 0.14], 9, feather, smooth=0)
-    # đầu to, lông cổ xù
-    head = loft("head", [(0, 0.84, 0.20), (0, 0.86, 0.27), (0, 0.86, 0.42), (0, 0.84, 0.56), (0, 0.82, 0.63)], [0.12, (0.205, 0.19), (0.235, 0.21), (0.185, 0.16), (0.09, 0.08)], 9, feather, smooth=0)
-    for i in range(7):
-        a = (i - 3) / 3 * 2.2
-        d = Vector((math.sin(a), math.cos(a) * 0.95, 0))
-        o = Vector((0, 0.80, 0.22))
-        tuft("head", o + d * 0.14, o + d * 0.31 + Vector((0, -0.02, -0.16)), 0.085, 0.04, CH, HI, normal=tuple(d))
-    # mào than hồng
-    for x, L in ((0, 0.26), (0.085, 0.17), (-0.085, 0.17)):
-        flame("head", [(x * 0.7, 0.98, 0.42), (x * 1.4, 1.06, 0.32), (x * 1.7, 1.08, 0.18), (x * 2.2, 1.06 + L * 0.35, 0.10 - L)], [(0.03, 0.035), (0.055, 0.055), (0.048, 0.045), 0.004], 4, lin("#ffc233"), FIRE_MID, lin("#f0360c"))
-    # mỏ lớn khoằm
-    beak = lambda q, n, c: mix(BEAK, BEAK_HI, max(0, n.dot(SUN)))
-    loft("head", [(0, 0.835, 0.52), (0, 0.84, 0.63), (0, 0.81, 0.75), (0, 0.73, 0.83)], [(0.12, 0.095), (0.105, 0.085), (0.066, 0.06), 0.004], 6, beak, smooth=0)
-    loft("jaw", [(0, 0.755, 0.52), (0, 0.735, 0.63), (0, 0.715, 0.72)], [(0.085, 0.035), (0.065, 0.03), 0.004], 5, lambda q, n, c: BEAK * (0.75 + 0.3 * n.y), smooth=0)
-    t = tree(head)
+
+def crow():
+    CH, HI, DK = lin("#7a64b8"), lin("#c8b2f4"), lin("#3d2c70")
+    PALE, COAL, COAL_HI = lin("#ffd9cc"), lin("#ff6a42"), lin("#ffc46a")
+    BEAK, BEAK_HI = lin("#e8862a"), lin("#ffd98a")
+    RED, MID, HOT = lin("#e8281c"), lin("#ff8a1c"), lin("#ffe45c")
+    # lông cháy dần: gốc tím than, giữa đỏ rực, ngọn vàng
+    burn = lambda a, b, lo=CH: (lambda k: mix(lo, RED, (k - a) / (b - a)) if k < b else mix(mix(RED, MID, (k - b) / (1 - b) * 2.2), HOT, (k - b) / (1 - b) * 2 - 0.9))
+
+    # ── mình tròn mập liền đuôi, ức nhạt ──
+    c = Clay()
+    c.ball((0, 0.64, 0.00), (0.275, 0.265, 0.315), CH, "body")
+    c.ball((0, 0.585, 0.10), (0.205, 0.205, 0.215), COAL, "body", 0.04, kc=0.07)
+    c.limb([(0, 0.64, -0.18), (0, 0.63, -0.40)], [0.19, 0.085], CH, lambda v: "body" if v.z > -0.30 else "tail", 0.06)
+    for x in (-1, 0, 1):
+        c.tuft((x * 0.10, 0.60 - abs(x) * -0.02, 0.24), (x * 0.15, 0.41 + abs(x) * 0.03, 0.22), 0.078, COAL, COAL_HI, "body", (0, 0, 0.05), 0.02)
+    for s in (1, -1):
+        c.limb([(s * 0.11, 0.47, 0.00), (s * 0.125, 0.37, 0.03)], [0.070, 0.036], CH, lambda v: "foot" if v.y < 0.43 else "body", 0.03)
+    c.mesh(330, 0.019, wash(0.36, 0.92, 0.80, 1.14), edge=0.18, cavity=0.30, mirrored=True)
+
+    # ── đầu to, cổ xù ──
+    h = Clay()
+    h.ball((0, 0.93, 0.36), (0.300, 0.275, 0.285), CH, "head")
+    h.ball((0, 1.06, 0.28), (0.20, 0.15, 0.20), DK, "head", 0.07, kc=0.14)
+    h.ball((0, 0.84, 0.50), (0.170, 0.120, 0.140), PALE, "head", 0.05, kc=0.05)
+    for s in (1, -1):
+        h.ball((s * 0.155, 0.90, 0.515), (0.125, 0.110, 0.085), PALE, "head", 0.04, kc=0.05)
+        # mày lông chúi vào giữa, vểnh ra sau
+        h.limb([(s * 0.040, 1.005, 0.635), (s * 0.145, 1.060, 0.585), (s * 0.300, 1.150, 0.400)], [0.036, 0.052, 0.012], DK, "head", 0.018, kc=0.012)
+        for (x, y, z), (x1, y1, z1), w in (((0.24, 0.98, 0.26), (0.425, 1.02, 0.06), 0.080), ((0.24, 0.86, 0.28), (0.420, 0.80, 0.10), 0.080), ((0.15, 0.75, 0.32), (0.265, 0.60, 0.18), 0.078)):
+            h.tuft((s * x, y, z), (s * x1, y1, z1), w, CH, mix(HI, PALE, 0.5), "head", (s * 0.03, 0.02, 0.02), 0.025)
+    light = wash(0.66, 1.18, 0.74, 1.14)
+
+    def mask(V, N, col):
+        # mặt nạ lông sáng quanh mắt và dưới mỏ, để mặt không chìm vào nền đất sẫm
+        k = np.clip((V[:, 2:3] - 0.50) * 9, 0, 1) * np.clip((1.015 - V[:, 1:2]) * 14, 0, 1)
+        return light(V, N, col + (PALE - col) * k * 0.85)
+
+    h.mesh(470, 0.018, mask, edge=0.22, cavity=0.30, mirrored=True)
+    for s in (1, -1):
+        monster_eye(h, "head", (s * 0.150, 0.950, 0.4), (s * 0.50, 0.18, 1), (0.092, 0.088), lin("#ffb414"), lin("#fff6a0"), DK, s, 0.46, 0.30, (0.30, 0.64), (-s * 0.012, -0.004), 0.006, 0.92, 10)
+    # mỏ lớn khoằm, sáng như đồng nung
+    beak = lambda v, n, q: mix(BEAK * 0.86, BEAK_HI, 0.25 + 0.75 * max(0, n.y)) * (1 - 0.55 * max(0, min(1, (v.z - 0.80) * 6)))
+    soften(open_ends(loft("head", [(0, 0.885, 0.58), (0, 0.895, 0.70), (0, 0.865, 0.83), (0, 0.765, 0.915)], [(0.125, 0.085), (0.108, 0.078), (0.070, 0.062), 0.004], 8, BEAK)), beak)
+    soften(loft("jaw", [(0, 0.795, 0.57), (0, 0.785, 0.69), (0, 0.775, 0.80)], [(0.090, 0.030), (0.068, 0.028), 0.004], 6, BEAK), lambda v, n, q: BEAK * (0.62 + 0.25 * n.y))
+    # mào lửa vắt ra sau
+    fire(150, [((0, 1.10, 0.36), (0.03, 1.48, 0.02), 0.090, (-0.02, 0.06, 0.05)), ((0.08, 1.08, 0.30), (0.20, 1.34, -0.06), 0.075, (0.03, 0.05, 0.02)), ((-0.08, 1.08, 0.30), (-0.18, 1.32, -0.08), 0.075, (-0.03, 0.05, 0.02)), ((0, 1.04, 0.18), (-0.02, 1.16, -0.22), 0.085, (0.02, 0.03, 0))], "head", glow=0.9)
 
     def side(s, L):
-        # mắt rực lửa
-        drape("head", t, [[(s * u, w) for u, w in ((-0.10, -0.005), (-0.02, -0.065), (0.08, -0.05), (0.11, 0.035), (0.0, 0.035))]], 0.012, DK * 0.4, view=(s * 0.62, 0.30, 0.72), org=(s * 0.135, 0.885, 0.50))
-        drape("head", t, [[(s * u, w) for u, w in ((-0.075, -0.005), (-0.015, -0.048), (0.065, -0.035), (0.085, 0.022), (0.0, 0.022))]], 0.022, lin("#ffcf3a"), 1.0, view=(s * 0.62, 0.30, 0.72), org=(s * 0.135, 0.885, 0.50))
-        tuft("head", (s * 0.05, 0.935, 0.60), (s * 0.27, 1.00, 0.40), 0.045, 0.04, DK, HI, normal=(0, 1, 0.3))
         w = lambda x, y, z: Vector((s * x, y, z))
-        sh, el, wr = w(0.17, 0.74, 0.08), w(0.54, 0.84, 0.16), w(0.86, 0.86, 0.10)
-        # xương cánh có lông ngắn phủ
-        loft("wing." + L, [sh, sh.lerp(el, 0.5) + w(0, 0.02, 0.0), el], [(0.085, 0.10), (0.085, 0.075), (0.07, 0.06)], 5, feather, smooth=0)
-        loft("tip." + L, [el, el.lerp(wr, 0.6) + w(0, 0.01, 0.02), wr + w(0.08, 0, -0.04)], [(0.072, 0.06), (0.06, 0.045), 0.006], 5, feather, smooth=0)
-        # lông cánh trong
+        sh, el, wr = w(0.17, 0.74, 0.06), w(0.54, 0.86, 0.15), w(0.88, 0.88, 0.08)
+        # lông cánh trong: bốn chiếc to
+        for i in range(4):
+            k = i / 3
+            b = sh.lerp(el, 0.12 + 0.82 * k) + w(0, -0.014 * (i % 2), -0.02)
+            feather("wing." + L, b, b + w(0.05 + 0.13 * k, -0.06, -0.55 - 0.05 * (i % 2)), 0.215, burn(0.42, 0.72), point=0.25 * s)
+        # lông cánh ngoài xoè như ngón tay, ngọn rực lửa
         for i in range(5):
             k = i / 4
-            b = sh.lerp(el, 0.10 + 0.86 * k) + w(0, -0.012 * (i % 2), -0.03)
-            blade("wing." + L, b, b + w(0.03 + 0.12 * k, -0.06, -0.52 - 0.06 * (i % 2)), 0.20, CH * (1.15 if i % 2 else 0.9), EMBER, split=0.70, fat=0.6)
-        # lông cánh ngoài xoè như ngón tay, đầu cháy rực
-        for i in range(6):
-            k = i / 5
-            b = el.lerp(wr, 0.08 + 0.92 * k) + w(0, -0.012 * (i % 2), -0.01)
-            a = 1.45 - 1.30 * k
-            R = 0.58 + 0.20 * k - 0.04 * (i % 2)
-            blade("tip." + L, b, b + w(math.cos(a) * R, 0.02 + 0.06 * k, -math.sin(a) * R), 0.145, CH * (1.15 if i % 2 else 0.9), EMBER, split=0.36, fat=0.42)
-        # hàng lông phủ sáng hơn
-        for i in range(4):
-            b = sh.lerp(el, 0.12 + 0.28 * i) + w(0, 0.045, 0.01)
-            blade("wing." + L, b, b + w(0.05, -0.035, -0.25), 0.18, HI * 0.8, None)
+            b = el.lerp(wr, 0.06 + 0.92 * k) + w(0, -0.014 * (i % 2), -0.01)
+            a = 1.40 - 1.22 * k
+            R = 0.64 + 0.20 * k - 0.04 * (i % 2)
+            feather("tip." + L, b, b + w(math.cos(a) * R, 0.02 + 0.06 * k, -math.sin(a) * R), 0.175, burn(0.22, 0.52), bow=0.02, point=0.3 * s)
+        # hàng lông phủ ngắn, sáng tím
         for i in range(3):
-            b = el.lerp(wr, 0.12 + 0.32 * i) + w(0, 0.04, 0.01)
-            a = 1.25 - 0.4 * i
-            blade("tip." + L, b, b + w(math.cos(a) * 0.25, -0.02, -math.sin(a) * 0.25), 0.16, HI * 0.8, None)
-        # chân co
-        loft("foot", [(s * 0.10, 0.45, -0.02), (s * 0.11, 0.35, -0.02)], [0.05, 0.03], 5, DK)
+            b = sh.lerp(el, 0.14 + 0.36 * i) + w(0, 0.040, 0.02)
+            feather("wing." + L, b, b + w(0.06, -0.035, -0.27), 0.205, lambda k: mix(CH, HI, k * 1.1), glow=0.0, bow=0.02)
+        for i in range(2):
+            b = el.lerp(wr, 0.12 + 0.42 * i) + w(0, 0.036, 0.02)
+            a = 1.20 - 0.5 * i
+            feather("tip." + L, b, b + w(math.cos(a) * 0.28, -0.02, -math.sin(a) * 0.28), 0.185, lambda k: mix(CH, HI, k * 1.1), glow=0.0, bow=0.02)
+        bone = lambda v, n, q: mix(DK, HI, 0.25 + 0.6 * max(0, n.y))
+        soften(open_ends(loft("wing." + L, [sh - w(0.05, 0.02, 0), sh.lerp(el, 0.5) + w(0, 0.02, 0.0), el], [(0.10, 0.10), (0.085, 0.070), (0.072, 0.060)], 6, CH)), bone)
+        soften(open_ends(loft("tip." + L, [el - w(0.02, 0, 0), el.lerp(wr, 0.6) + w(0, 0.01, 0.02), wr + w(0.09, 0, -0.05)], [(0.074, 0.062), (0.060, 0.046), 0.006], 6, CH)), bone)
         for k in (-1, 0, 1):
-            spike("foot", (s * 0.11 + k * 0.02, 0.35, 0.0), (s * 0.11 + k * 0.055, 0.26, 0.08), 0.024, BEAK_HI, BEAK_HI)
+            fang("foot", [(s * 0.125 + k * 0.014, 0.385, 0.03), (s * 0.127 + k * 0.045, 0.335, 0.085), (s * 0.127 + k * 0.058, 0.285, 0.10)], 0.026, BEAK, BEAK_HI, 4)
 
     mirror(side)
     # đuôi xoè rực lửa
     for i in range(5):
-        a = (i - 2) * 0.30
-        blade("tail", (0, 0.60 - 0.01 * (i % 2), -0.32), (math.sin(a) * 0.62, 0.56, -0.32 - math.cos(a) * (0.62 - 0.03 * abs(i - 2))), 0.19, CH * (1.15 if i % 2 else 0.9), EMBER, split=0.40, fat=0.65)
-
-    # đầu to kiểu hoạt hình
-    at = Vector((0, 0.76, 0.24))
-    for p in parts:
-        if p["bone"] in ("head", "jaw"):
-            p["v"] = [at + (q - at) * 1.22 for q in p["v"]]
+        a = (i - 2) * 0.32
+        feather("tail", (math.sin(a) * 0.05, 0.63 - 0.012 * (i % 2), -0.34), (math.sin(a) * 0.66, 0.60, -0.34 - math.cos(a) * (0.66 - 0.05 * abs(i - 2))), 0.20, burn(0.22, 0.55), bow=0.02)
 
     soft(len(parts), ("tail", "jaw", "tip.l", "tip.r"))
 
-    J = [("body", None, (0, 0.62, 0)), ("head", "body", (0, 0.76, 0.24)), ("jaw", "head", (0, 0.766, 0.58)), ("tail", "body", (0, 0.60, -0.32)), ("foot", "body", (0, 0.44, -0.02))]
+    J = [("body", None, (0, 0.62, 0)), ("head", "body", (0, 0.78, 0.20)), ("jaw", "head", (0, 0.800, 0.56)), ("tail", "body", (0, 0.60, -0.32)), ("foot", "body", (0, 0.44, -0.02))]
     for s, L in ((1, "l"), (-1, "r")):
         J += [("wing." + L, "body", (s * 0.17, 0.74, 0.04)), ("tip." + L, "wing." + L, (s * 0.54, 0.84, 0.10))]
 
@@ -530,177 +592,151 @@ def crow():
 
 
 def boar():
-    FUR, HI, DK = lin("#8a4f3c"), lin("#c07a56"), lin("#4b2a30")
-    PINK, PINK_HI = lin("#e88d86"), lin("#ffc0ae")
-    ST, ST_HI, ST_D = lin("#8f8f9a"), lin("#d5d3d6"), lin("#5d5c69")
-    MANE, MANE_HI = lin("#2b2438"), lin("#5d4d78")
-    LEAF, LEAF_HI = lin("#4fae2c"), lin("#a4e04a")
-    VIO, VIO_MID, VIO_HOT = lin("#7a22e0"), lin("#a846ff"), lin("#e2b0ff")
-    HOOF, TEETH = lin("#33262c"), lin("#fff0d2")
-    fur = lambda q, n, c: mix(FUR, HI, n.y * 0.8) if n.y > 0 else mix(FUR, DK, -n.y * 1.1)
-    # lưng phủ lông tối dưới bờm
-    back = lambda q, n, c: MANE * 1.15 if n.y > 0.45 else fur(q, n, c)
-    CROWN, CROWN_HI = lin("#b9a583"), lin("#fff0cf")
-    pale = lambda q, n, c: mix(CROWN * 0.7, CROWN_HI, 0.12 + 0.9 * max(0, n.dot(SUN)))
-    stone = lambda q, n, c: mix(ST_D, ST_HI, 0.12 + 0.85 * max(0, n.dot(SUN)))
+    FUR, HI, DK = lin("#a65f40"), lin("#e6a066"), lin("#59303a")
+    PINK, PINK_HI, MOUTH = lin("#f08f8c"), lin("#ffcab8"), lin("#6e1c38")
+    ST, ST_HI, ST_D = lin("#8d93a8"), lin("#d4dbe8"), lin("#646a82")
+    MANE, MANE_HI = lin("#3d2f66"), lin("#a58be0")
+    MOSS, MOSS_HI = lin("#4f9a2c"), lin("#b4e04a")
+    VIO, VIO_MID, VIO_HOT = lin("#6a1fd0"), lin("#a648ff"), lin("#f0c8ff")
+    HOOF, TEETH = lin("#4c3a58"), lin("#fff3dc")
+    BONE, BONE_HI = lin("#c7a67c"), lin("#fff2d4")
+    tint = wash(0.0, 1.7, 0.66, 1.12, 0.18)
+    ray = lambda v, n, c: tint(np.array(v)[None], np.array(n)[None], np.array(c)[None])[0]
+
+    def slab(bone, at, rad, n, seed, base=ST, bevel=0.024, edge=0.75, **kw):
+        """Phiến giáp đá đục cạnh, cạnh vát sáng"""
+        p = rock(bone, at, rad, n, seed, bevel, base=base, edge=mix(base, ST_HI, edge), vary=0.08, jitter=0.28, **kw)
+        p["tone"] = ray
+        return chisel(p)
 
     def crystal(bone, path, radii, sides=6):
-        p = loft(bone, path, radii, sides, VIO, smooth=0, glow=0.85, up=(0, 0, 1))
-        a, b = Vector(path[0]), Vector(path[-1])
-        L = (b - a).length
-        return paint(p, lambda q, n, c: mix(mix(VIO, VIO_MID, (q - a).length / L * 1.2), VIO_HOT, max(0, n.dot(SUN)) ** 1.5 * 0.75))
+        """Pha lê giữ mặt phẳng: mỗi mặt một sắc, gốc tím đậm, ngọn hồng sáng"""
+        p = loft(bone, path, radii, sides, VIO, smooth=0, glow=0.8, up=(0, 0, 1))
+        L = [0.0]
+        for a, b in zip(path, path[1:]):
+            L.append(L[-1] + (Vector(b) - Vector(a)).length)
+        near = lambda q: min(range(len(path)), key=lambda i: (q - Vector(path[i])).length)
+        return paint(p, lambda q, n, c: mix(mix(VIO, VIO_MID, L[near(q)] / L[-1] * 1.5), VIO_HOT, 0.10 + 0.62 * max(0, n.dot(SUN)) ** 1.4 + 0.30 * (L[near(q)] / L[-1]) ** 3))
 
-    def leaf(bone, at, to, w=0.15, normal=(0, 0.6, 0.8), k=0.5):
-        blade(bone, at, to, w, mix(LEAF, LEAF_HI, k), None, normal=normal, fat=0.45, thick=0.012)
+    def moss(bone, tris, *lumps):
+        """Đệm rêu: các nắm tròn hoà vào nhau, mép dưới sẫm, ngọn sáng vàng"""
+        c = Clay()
+        for at, r, *more in lumps:
+            c.ball(at, r, MOSS, bone, 0.05, more[0] if more else (0, 0, 0))
+        lo, hi = min(a[1] - r[1] * 0.5 for a, r, *_ in lumps), max(a[1] + r[1] for a, r, *_ in lumps)
 
-    # ── thân: vai gù cao, mông thấp ──
-    loft("body", [(0, 0.80, -0.98), (0, 0.80, -0.90), (0, 0.83, -0.66), (0, 0.90, -0.30), (0, 0.98, 0.08), (0, 1.00, 0.36), (0, 0.98, 0.56)], [0.18, (0.36, 0.34), (0.49, 0.46), (0.55, 0.53), (0.62, 0.62), (0.56, 0.56), 0.36], 12, back, smooth=35)
+        def green(V, N, col):
+            k = np.clip((V[:, 1:2] - lo) / (hi - lo) * 0.5 + N[:, 1:2] * 0.55, 0, 1)
+            return MOSS * 0.62 + (MOSS_HI - MOSS * 0.62) * k
 
-    # ── đầu khổng lồ ──
-    head = loft("head", [(0, 1.02, 0.40), (0, 1.03, 0.52), (0, 1.03, 0.74), (0, 1.00, 0.96), (0, 0.93, 1.14), (0, 0.87, 1.26)], [0.36, (0.52, 0.49), (0.60, 0.54), (0.54, 0.46), (0.40, 0.335), (0.30, 0.25)], 12, fur, smooth=30)
-    snout = loft("head", [(0, 0.87, 1.20), (0, 0.85, 1.38), (0, 0.85, 1.46)], [(0.31, 0.25), (0.265, 0.205), (0.27, 0.21)], 10, lambda q, n, c: mix(HI, PINK, (q.z - 1.2) * 5) * (1 + 0.2 * n.y), smooth=30)
-    disc = loft("head", [(0, 0.855, 1.44), (0, 0.855, 1.48), (0, 0.855, 1.555), (0, 0.855, 1.575)], [(0.285, 0.225), (0.335, 0.27), (0.325, 0.26), (0.255, 0.20)], 10, lambda q, n, c: mix(PINK, PINK_HI, n.y * 0.8 + 0.25) if n.y > -0.4 else PINK * 0.75, smooth=0)
-    dt = tree(disc)
-    ht = tree(head)
-    # hàm dưới, răng
-    loft("jaw", [(0, 0.60, 0.72), (0, 0.565, 0.95), (0, 0.57, 1.20), (0, 0.60, 1.38)], [(0.32, 0.12), (0.34, 0.12), (0.27, 0.095), (0.15, 0.06)], 8, lambda q, n, c: lin("#8c2a3c") if n.y > 0.6 else mix(DK, FUR, 0.6 + 0.5 * n.y), smooth=30)
-    for x in (-0.10, 0, 0.10):
-        tuft("jaw", (x, 0.55, 1.16 - abs(x)), (x * 1.5, 0.33, 1.14 - abs(x)), 0.085, 0.06, DK, MANE_HI * 0.8, normal=(0, 0, 1))
-    for x in (-0.16, -0.055, 0.055, 0.16):
-        spike("jaw", (x, 0.63, 1.335 - abs(x) * 0.35), (x, 0.745, 1.375 - abs(x) * 0.35), 0.042, TEETH, TEETH, 4)
+        return c.mesh(tris, 0.024, green, edge=0.1, cavity=0.3)
 
-    def face(s, L):
-        m = lambda ps: [[(s * u, w) for u, w in ps]]
-        drape("head", dt, m([(0.07, 0.80), (0.13, 0.78), (0.175, 0.85), (0.15, 0.93), (0.085, 0.91)]), 0.012, DK * 0.45)
-        # hốc mắt sâu, mắt tím rực, mày đá đè xuống
-        E = dict(view=(s * 0.35, 0.42, 1), org=(0, 1.16, 0.95))
-        drape("head", ht, m([(0.07, -0.02), (0.19, -0.135), (0.40, -0.075), (0.44, 0.12), (0.22, 0.10)]), 0.015, DK * 0.35, **E)
-        drape("head", ht, m([(0.11, -0.015), (0.205, -0.10), (0.365, -0.05), (0.395, 0.085), (0.22, 0.07)]), 0.030, lin("#b03cff"), 1.0, **E)
-        drape("head", ht, m([(0.18, -0.015), (0.23, -0.06), (0.31, -0.03), (0.305, 0.03), (0.225, 0.033)]), 0.042, lin("#fbe6ff"), 1.0, **E)
-        loft("head", [(s * 0.05, 1.27, 1.09), (s * 0.25, 1.36, 1.02), (s * 0.47, 1.44, 0.82)], [(0.05, 0.06), (0.085, 0.085), 0.02], 5, stone, smooth=0)
-        # tai
-        loft("ear." + L, [(s * 0.40, 1.36, 0.60), (s * 0.56, 1.50, 0.58), (s * 0.76, 1.62, 0.52)], [(0.07, 0.12), (0.065, 0.15), 0.005], 5, lambda q, n, c: PINK * 0.9 if n.z > 0.55 else fur(q, n, c), smooth=0, up=(0, 0, 1))
-        # lông má
-        for y, z, k in ((1.12, 0.66, 0.30), (0.96, 0.70, 0.34), (0.80, 0.72, 0.30)):
-            tuft("head", (s * 0.50, y, z), (s * (0.56 + k * 0.45), y - 0.10, z - k), 0.11, 0.06, FUR, HI, normal=(s * 0.4, 1, 0))
-        n0 = len(parts)
-        # ngà pha lê khổng lồ, gốc bọc đá
-        path = [(s * 0.26, 0.74, 1.16), (s * 0.50, 0.68, 1.30), (s * 0.74, 0.80, 1.40), (s * 0.84, 1.08, 1.42), (s * 0.72, 1.46, 1.36)]
-        crystal("head", path, [0.10, 0.15, 0.155, 0.115, 0.004])
-        loft("head", [(s * 0.28, 0.735, 1.175), (s * 0.43, 0.695, 1.265)], [0.155, 0.175], 7, stone, smooth=0)
-        soft(n0)
-
-    mirror(face)
-
-    # ── vương miện đá: hơi ngả ra sau để nhìn rõ mũi nhọn từ máy quay trên cao ──
-    n0 = len(parts)
-    cr = Vector((0, 1.50, 0.70))
-    tilt = Euler((-0.16, 0, 0)).to_matrix()
-    at = lambda a, r, y: cr + tilt @ Vector((math.sin(a) * r, y, math.cos(a) * r * 0.86))
-    v, f = [], []
-    N = 10
-    for r, y in ((0.35, -0.12), (0.385, -0.08), (0.385, 0.08), (0.345, 0.11), (0.28, 0.06)):
-        v += [at((i + 0.5) / N * TAU, r, y) for i in range(N)]
-    for j in range(4):
-        f += [[j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i] for i in range(N)]
-    paint(add("head", "stone", v, f, [CROWN] * len(f)), pale)
-    for i in range(5):
-        a = (i - 2) / 5 * TAU
-        h = 0.42 if i == 2 else 0.33
-        b, m_, e = at(a, 0.335, 0.02), at(a, 0.365, 0.10 + h * 0.3), at(a, 0.43, 0.10 + h)
-        loft("head", [b, m_, e], [(0.155, 0.055), (0.125, 0.06), 0.010], 4, pale, smooth=0, up=tuple(tilt @ Vector((math.sin(a), 0, math.cos(a)))))
-    g = at(0, 0.415, 0.06)
-    crystal("head", [g - tilt @ Vector((0, 0.13, 0)), g, g + tilt @ Vector((0, 0.17, 0))], [0.004, 0.088, 0.004], 4)
-
-    # ── bờm gai tối màu mọc từ giữa vương miện xuống hết lưng, lá rừng vướng vào ──
-    rng = random.Random(12)
-    for x, z, L in ((0, 0.74, 0.34), (0.13, 0.66, 0.30), (-0.13, 0.66, 0.30), (0.05, 0.54, 0.38), (-0.08, 0.50, 0.38)):
-        tuft("head", (x, 1.46, z), (x * 2.0, 1.52 + L * 0.9, z - L * 0.55), 0.13, 0.10, MANE, MANE_HI, normal=(0, 0.4, 0.9))
-    for i in range(7):
-        k = i / 6
-        z = 0.40 - 1.22 * k
-        y = 1.52 - 0.06 * k - 0.40 * k * k
-        for x in (-0.36, -0.18, 0, 0.18, 0.36) if i < 6 else (-0.2, 0, 0.2):
-            zz = z + (0.08 if abs(x) in (0.18,) else 0) + rng.uniform(-0.03, 0.03)
-            L = (0.60 - 0.24 * k) * rng.uniform(0.85, 1.15) * (1 - abs(x) * 0.45)
-            side = x / 0.36
-            o = Vector((x, y - 0.12 - 0.17 * side * side, zz))
-            tuft("body", o, o + Vector((side * L * 0.55, L * (0.95 - 0.45 * abs(side)), -L * 0.75)), 0.165, 0.10, MANE, mix(MANE_HI, lin("#8a76a6"), rng.random() * 0.6), bend=(side * 0.04, 0.05, 0), normal=(side * 0.7, 0.6, 0.5))
-    for x, y, z, dx, dy, dz, k in ((0.24, 1.66, 0.26, 0.24, 0.12, 0.12, 0.9), (0.22, 1.66, 0.22, 0.06, 0.26, 0.04, 0.4), (-0.28, 1.60, 0.14, -0.26, 0.12, 0.08, 0.8), (-0.12, 1.76, -0.10, -0.20, 0.20, 0.10, 0.9),
-                                   (0.30, 1.46, -0.34, 0.26, 0.12, 0.04, 0.7), (-0.32, 1.40, -0.42, -0.26, 0.12, 0.02, 0.9), (0.10, 1.42, -0.74, 0.16, 0.22, 0.0, 0.9)):
-        leaf("body", (x, y, z), (x + dx, y + dy, z + dz), 0.20, (0, 0.7, 0.7), k)
-    soft(n0)
-
-    # ── giáp vai, giáp hông: đĩa đá nhiều lớp có gai ──
-    def shield(bone, c, n, R, seed, spikes=True):
-        c, n = Vector(c), Vector(n).normalized()
-        rng = random.Random(seed)
-        a = Vector((0, 1, 0)).cross(n).normalized()
-        b = n.cross(a)
-        S = 8
-        ks = [rng.uniform(0.90, 1.08) for _ in range(S)]
-        v, f, col = [], [], []
-        rings = ((1.0, -0.10), (1.02, 0.03), (0.86, 0.10), (0.80, 0.075), (0.50, 0.13), (0.42, 0.11))
-        for r, h in rings:
-            v += [c + (a * math.cos(i / S * TAU + 0.2) + b * math.sin(i / S * TAU + 0.2)) * R * r * ks[i] + n * h * R * 1.6 for i in range(S)]
-        for j in range(len(rings) - 1):
-            for i in range(S):
-                f.append([j * S + i, j * S + (i + 1) % S, (j + 1) * S + (i + 1) % S, (j + 1) * S + i])
-                col.append(ST)
-        f.append([(len(rings) - 1) * S + i for i in range(S)])
-        col.append(ST)
-        n0 = len(parts)
-        p = add(bone, "stone", v, f, col)
-        k = [0]
-
-        def tone(q, n_, _):
-            k[0] += 1
-            return stone(q, n_, _) * (0.62 if S * 3 < k[0] <= S * 3 else 1) * (0.94 + 0.12 * (k[0] % 2))
-
-        paint(p, tone)
-        if spikes:
-            loft(bone, [c + n * R * 0.12, c + n * R * 0.30, c + n * R * 0.78], [R * 0.34, R * 0.27, 0.01], 6, stone, smooth=0)
-            for i in range(4):
-                w = i / 4 * TAU + 0.6
-                o = c + (a * math.cos(w) + b * math.sin(w)) * R * 0.70 + n * R * 0.13
-                spike(bone, o, o + n * R * 0.20, R * 0.11, ST_HI, ST_HI, 4)
-        soft(n0)
-
-    for s in (1, -1):
-        shield("body", (s * 0.55, 1.20, 0.10), (s * 1, 0.55, 0.15), 0.40, 3 + s)
-        shield("body", (s * 0.46, 1.02, -0.62), (s * 1, 0.65, -0.25), 0.27, 8 + s, False)
-        leaf("body", (s * 0.62, 0.88, 0.32), (s * 0.70, 0.66, 0.40), 0.16, (s, 0, 0.3), 0.8)
-        leaf("body", (s * 0.64, 0.88, 0.22), (s * 0.74, 0.70, 0.16), 0.15, (s, 0, 0.1), 0.4)
-
-    # ── chân ngắn, giáp ống, móng chẻ ──
-    J = [("root", None, (0, 0.62, -0.1)), ("body", "root", (0, 0.75, -0.2)), ("head", "body", (0, 1.00, 0.46)), ("jaw", "head", (0, 0.68, 0.74)), ("ear.l", "head", (0.42, 1.38, 0.60)), ("ear.r", "head", (-0.42, 1.38, 0.60)), ("tail", "body", (0, 0.92, -0.94)), ("tail2", "tail", (0, 1.02, -1.16))]
+    # ── thân vai gù cao, mông thấp, bốn chân ngắn: một khối liền ──
+    J = [("root", None, (0, 0.62, -0.04)), ("body", "root", (0, 0.75, -0.12)), ("head", "body", (0, 1.00, 0.46)), ("jaw", "head", (0, 0.68, 0.74)), ("ear.l", "head", (0.42, 1.38, 0.60)), ("ear.r", "head", (-0.42, 1.38, 0.60)), ("tail", "body", (0, 0.92, -0.74)), ("tail2", "tail", (0, 1.02, -0.92))]
+    c = Clay()
+    c.ball((0, 1.00, 0.18), (0.60, 0.60, 0.50), FUR, "body")
+    c.ball((0, 0.86, -0.34), (0.51, 0.47, 0.46), FUR, "body", 0.10)
+    c.ball((0, 0.60, -0.06), (0.36, 0.22, 0.52), mix(FUR, DK, 0.6), "body", 0.08, kc=0.12)
+    c.limb([(0, 1.12, -0.62), (0, 1.36, -0.22), (0, 1.50, 0.16)], [0.16, 0.22, 0.22], MANE, "body", 0.10, kc=0.14)
 
     def legs(s, L):
-        for a, z, x in (("f", 0.30, 0.34), ("b", -0.66, 0.31)):
+        for a, z, x in (("f", 0.30, 0.345), ("b", -0.506, 0.320)):
             X = s * x
-            loft(a + "u." + L, [(X * 0.95, 0.82, z), (X, 0.62, z), (X * 1.03, 0.36, z + 0.01)], [(0.20, 0.23), (0.205, 0.23), (0.145, 0.155)], 8, fur, smooth=35, up=(0, 0, 1))
-            loft(a + "l." + L, [(X * 1.03, 0.42, z), (X * 1.03, 0.12, z)], [0.125, 0.125], 7, DK * 1.2, up=(0, 0, 1))
-            # ống giáp loe trên dưới
-            loft(a + "l." + L, [(X * 1.03, 0.44, z), (X * 1.03, 0.385, z), (X * 1.03, 0.22, z), (X * 1.03, 0.17, z)], [0.175, 0.20, 0.165, 0.185], 7, stone, smooth=0, up=(0, 0, 1))
+            c.limb([(X * 0.92, 0.84, z - 0.02), (X, 0.58, z), (X * 1.03, 0.38, z + 0.01)], [0.225, 0.205, 0.155], FUR, a + "u." + L, 0.06)
+            sock = lambda P, t: FUR + (DK - FUR) * np.clip((0.42 - P[:, 1:2]) * 5, 0, 1)
+            c.limb([(X * 1.03, 0.38, z + 0.01), (X * 1.03, 0.15, z + 0.01)], [0.150, 0.140], sock, a + "l." + L, 0.04)
             for k in (-1, 1):
-                loft(a + "l." + L, [(X * 1.03 + k * 0.075, 0.0, z + 0.02), (X * 1.03 + k * 0.072, 0.09, z + 0.03), (X * 1.03 + k * 0.055, 0.19, z)], [(0.085, 0.16), (0.078, 0.145), (0.06, 0.10)], 6, lambda q, n, c: mix(HOOF, HI, 0.1 + n.y * 0.6), smooth=0, up=(0, 0, 1))
+                c.ball((X * 1.03 + k * 0.078, 0.082, z + 0.07), (0.090, 0.082, 0.140), HOOF, a + "l." + L, 0.014, kc=0.012)
             J.extend([(a + "u." + L, "root", (X, 0.66, z)), (a + "l." + L, a + "u." + L, (X * 1.03, 0.39, z))])
+            # giáp gối: một phiến đá ốp trước ống chân
+            slab(a + "l." + L, (X * 1.06, 0.335, z + 0.085), (0.165, 0.135, 0.115), 9, 90 + s + (a == "b") * 5, bevel=0.018, rot=(-0.15, 0, 0))
 
     mirror(legs)
-    loft("tail", [(0, 0.90, -0.90), (0, 0.98, -1.06), (0, 1.04, -1.18)], [0.07, 0.05, 0.042], 5, fur)
-    loft("tail2", [(0, 1.02, -1.15), (0, 1.16, -1.26), (0, 1.28, -1.24)], [0.044, 0.038, 0.034], 5, fur)
-    for s in (0, 1, -1):
-        tuft("tail2", (s * 0.02, 1.24, -1.25), (s * 0.13, 1.50 - abs(s) * 0.08, -1.26), 0.065, 0.05, MANE, MANE_HI, normal=(0, 0, 1))
+    c.limb([(0, 0.92, -0.72), (0, 1.00, -0.85), (0, 1.04, -0.94)], [0.085, 0.055, 0.046], FUR, "tail", 0.05)
+    c.limb([(0, 1.04, -0.94), (0, 1.16, -1.01), (0, 1.26, -0.99)], [0.046, 0.042, 0.040], FUR, "tail2", 0.02)
+    for x in (-1, 0, 1):
+        c.tuft((x * 0.02, 1.24, -0.99), (x * 0.14, 1.54 - abs(x) * 0.10, -1.00), 0.075, MANE, MANE_HI, "tail2", (x * 0.03, 0, -0.02))
+    # lông xù dưới vai và sau đùi
+    for x, y, z, x1, y1, z1 in ((0.50, 0.78, 0.02, 0.66, 0.58, -0.06), (0.46, 0.74, -0.16, 0.58, 0.55, -0.26), (0.36, 0.80, -0.66, 0.46, 0.60, -0.86)):
+        for s in (1, -1):
+            c.tuft((s * x, y, z), (s * x1, y1, z1), 0.12, FUR, HI, "body", (s * 0.04, 0.02, 0), 0.04)
+    c.mesh(790, 0.030, wash(0.0, 1.45, 0.70, 1.12), edge=0.18, cavity=0.35, mirrored=True)
 
-    # thân ngắn kiểu hoạt hình
-    short = lambda z: 0.3 + (z - 0.3) * 0.84 if z < 0.3 else z
-    for p in parts:
-        if p["bone"] not in ("head", "jaw", "ear.l", "ear.r"):
-            # chân giữ nguyên bề dày, chỉ dời cả khối
-            d = None if p["bone"] in ("body", "tail", "tail2") or p["bone"][0] == "f" else short(-0.66) + 0.66
-            if p["bone"][0] != "f":
-                p["v"] = [Vector((q.x, q.y, short(q.z) if d is None else q.z + d)) for q in p["v"]]
-    J[:] = [(n, u, (x, y, z if n[0] in "fhje" else short(z))) for n, u, (x, y, z) in J]
+    # ── đầu khổng lồ, má xệ ──
+    h = Clay()
+    h.ball((0, 1.05, 0.72), (0.585, 0.520, 0.440), FUR, "head")
+    h.ball((0, 1.32, 0.62), (0.40, 0.25, 0.30), mix(FUR, DK, 0.45), "head", 0.10, kc=0.22)
+    h.limb([(0, 1.06, 1.02), (0, 0.92, 1.20), (0, 0.87, 1.38)], [0.345, 0.300, 0.255], mix(FUR, HI, 0.40), "head", 0.10, kc=0.14)
+    h.ball((0, 0.865, 1.475), (0.325, 0.262, 0.105), PINK, "head", 0.025, kc=0.03)
+    h.ball((0, 0.600, 1.16), (0.30, 0.115, 0.34), MOUTH, "head", 0.02, kc=0.012, cut=True)
+    for s in (1, -1):
+        h.ball((s * 0.350, 0.880, 0.860), (0.240, 0.240, 0.240), mix(FUR, HI, 0.70), "head", 0.09, kc=0.10)
+        # mày rậm màu bờm, chúi vào giữa
+        h.limb([(s * 0.070, 1.270, 1.075), (s * 0.250, 1.350, 1.030), (s * 0.500, 1.470, 0.800)], [0.066, 0.092, 0.026], MANE, "head", 0.03, kc=0.02)
+        # tai to, lòng tai hồng
+        ear = lambda v, s=s: ("ear.l" if s > 0 else "ear.r") if abs(v.x) > 0.43 and v.y > 1.30 else "head"
+        h.limb([(s * 0.38, 1.33, 0.58), (s * 0.58, 1.50, 0.56), (s * 0.84, 1.66, 0.48)], [0.155, 0.150, 0.012], FUR, ear, 0.05, ((s * 0.25, -0.1, 1), 0.45), c1=DK)
+        h.limb([(s * 0.46, 1.40, 0.665), (s * 0.59, 1.51, 0.640), (s * 0.74, 1.61, 0.565)], [0.080, 0.082, 0.010], PINK, ear, 0.015, kc=0.016, cut=True)
+        # râu má ba chùm
+        for (y, z), (x1, y1, z1), w in (((1.10, 0.62), (0.80, 1.07, 0.34), 0.130), ((0.93, 0.66), (0.79, 0.82, 0.40), 0.130), ((0.78, 0.70), (0.64, 0.58, 0.50), 0.115)):
+            h.tuft((s * 0.46, y, z), (s * x1, y1, z1), w, FUR, HI, "head", (s * 0.04, 0.03, 0.02), 0.04)
+    h.mesh(930, 0.026, wash(0.55, 1.55, 0.72, 1.12), edge=0.18, cavity=0.35, mirrored=True)
+    for s in (1, -1):
+        h.patch("head", (s * 0.125, 0.880, 1.3), ellipse(0.052, 0.078, 8, rot=s * 0.20), (0, 0.05, 1), DK * 0.45, 0.010)
+        monster_eye(h, "head", (s * 0.262, 1.190, 0.8), (s * 0.40, 0.20, 1), (0.134, 0.120), lin("#b23cff"), lin("#ffd6ff"), DK, s, 0.44, 0.30, (0.26, 0.66), (-s * 0.018, -0.004), 0.009, 0.95, 14)
+        n0 = len(parts)
+        # ngà pha lê khổng lồ, gốc kẹp đá
+        crystal("head", [(s * 0.28, 0.735, 1.17), (s * 0.50, 0.685, 1.31), (s * 0.745, 0.800, 1.41), (s * 0.845, 1.090, 1.43), (s * 0.725, 1.480, 1.37)], [0.11, 0.150, 0.150, 0.108, 0.004])
+        slab("head", (s * 0.385, 0.715, 1.235), (0.165, 0.165, 0.150), 10, 60 + s, bevel=0.018, rot=(0, s * 0.5, 0))
+        soft(n0)
+    # hàm dưới trễ, răng cụt chìa lên
+    j = Clay()
+    j.limb([(0, 0.60, 0.74), (0, 0.565, 0.98), (0, 0.585, 1.28)], [0.285, 0.275, 0.190], mix(FUR, HI, 0.35), "jaw", 0.04, ((0, 1, 0), 0.42))
+    for x in (-1, 0, 1):
+        j.tuft((x * 0.11, 0.55, 1.10), (x * 0.17, 0.33 + abs(x) * 0.05, 1.12), 0.095, MANE, MANE_HI, "jaw", (0, 0, 0.04), 0.03)
+    j.mesh(190, 0.026, wash(0.30, 0.75, 0.72, 1.05), cavity=0.25, mirrored=True)
+    for x in (-0.145, -0.05, 0.05, 0.145):
+        fang("jaw", [(x, 0.630, 1.385 - abs(x) * 0.5), (x, 0.755, 1.415 - abs(x) * 0.5)], 0.046, TEETH, None, 5)
+
+    # ── vương miện xương: vành tròn mọc năm mũi cong, ngả ra sau để nhìn rõ từ trên cao ──
+    n0 = len(parts)
+    cr, tilt = Vector((0, 1.515, 0.70)), Euler((-0.16, 0, 0)).to_matrix()
+    at = lambda a, r, y: cr + tilt @ Vector((math.sin(a) * r, y, math.cos(a) * r * 0.86))
+    w = Clay()
+    for y, r, t in ((-0.03, 0.350, 0.072), (0.06, 0.360, 0.058)):
+        w.limb([at(i / 14 * TAU, r, y) for i in range(15)], [t] * 15, BONE, "head", 0.05)
+    for i in range(5):
+        a = (i - 2) / 5 * TAU
+        top = 0.50 if i == 2 else 0.41
+        w.limb([at(a, 0.350, 0.02), at(a, 0.395, 0.12 + top * 0.35), at(a, 0.400, 0.06 + top)], [0.120, 0.080, 0.008], BONE, "head", 0.05)
+        w.tips.append((at(a, 0.400, 0.06 + top), tilt @ Vector((0, 1, 0)), 0.1))
+    horny = lambda V, N, col: BONE * 0.80 + (BONE_HI - BONE * 0.80) * np.clip((V[:, 1:2] - 1.46) * 1.9 + 0.22 * N[:, 1:2], 0, 1)
+    w.mesh(350, 0.022, horny, edge=0.15, cavity=0.40, mirrored=True)
+    g = at(0, 0.430, 0.04)
+    crystal("head", [g - tilt @ Vector((0, 0.14, 0)), g, g + tilt @ Vector((0, 0.17, 0))], [0.004, 0.092, 0.004], 6)
+
+    # ── bờm: ít chùm nhưng to, dựng dọc sống lưng và xoè hai bên ──
+    m = Clay()
+    for x, z, y1, z1, wd in ((0, 0.62, 1.96, 0.36, 0.130), (0.15, 0.58, 1.84, 0.34, 0.115), (-0.15, 0.58, 1.84, 0.34, 0.115)):
+        m.tuft((x, 1.48, z), (x * 1.9, y1, z1), wd, MANE, MANE_HI, "head", (0, 0.03, 0.05), 0.04)
+    for (x, y, z), (x1, y1, z1), wd in (
+        ((0, 1.46, 0.26), (0, 2.08, -0.06), 0.175), ((0, 1.40, 0.00), (0, 1.94, -0.36), 0.170), ((0, 1.28, -0.24), (0, 1.72, -0.62), 0.155), ((0, 1.14, -0.46), (0, 1.44, -0.86), 0.130),
+        ((0.22, 1.40, 0.24), (0.42, 1.86, -0.02), 0.155), ((0.22, 1.30, -0.02), (0.44, 1.70, -0.32), 0.150), ((0.19, 1.18, -0.28), (0.37, 1.48, -0.60), 0.135)):
+        for s in (1, -1) if x else (1,):
+            m.tuft((s * x, y, z), (s * x1, y1, z1), wd, MANE, MANE_HI, "body", (s * 0.05 if x else 0, 0.06, 0.04), 0.04)
+    m.mesh(500, 0.030, wash(1.0, 1.9, 0.80, 1.12), edge=0.20, cavity=0.35, mirrored=True)
+    soft(n0)
+
+    # ── giáp vai, giáp hông, rêu phủ ──
+    n0 = len(parts)
+    for s in (1, -1):
+        slab("body", (s * 0.530, 1.150, 0.08), (0.190, 0.370, 0.340), 12, 30 + s, rot=(0, 0, s * 0.45))
+        slab("body", (s * 0.640, 1.060, 0.10), (0.130, 0.235, 0.215), 10, 34 + s, mix(ST, ST_HI, 0.18), rot=(0, 0, s * 0.35))
+        fang("body", [(s * 0.690, 1.150, 0.10), (s * 0.860, 1.270, 0.09), (s * 0.960, 1.420, 0.06)], 0.110, ST_D, ST_HI, 6)
+        slab("body", (s * 0.440, 0.990, -0.47), (0.160, 0.260, 0.230), 10, 38 + s, rot=(0, 0, s * 0.50))
+        moss("body", 70, ((s * 0.455, 1.440, 0.08), (0.175, 0.070, 0.220), (0, 0, -s * 0.50)), ((s * 0.600, 1.330, 0.18), (0.085, 0.100, 0.090)), ((s * 0.585, 1.350, -0.06), (0.080, 0.080, 0.090)))
+    moss("body", 56, ((-0.400, 1.200, -0.46), (0.130, 0.055, 0.170), (0, 0, 0.55)), ((-0.500, 1.110, -0.38), (0.065, 0.085, 0.070)))
+    soft(n0)
     soft(len(parts), ("tail", "tail2", "ear.l", "ear.r"))
 
     def trot(t):
@@ -777,6 +813,7 @@ for name, make, wide, bg in (("quy-lua", imp, 1.75, LAVA_BG), ("bo-giap", beetle
     if ONLY and ONLY != name:
         continue
     parts.clear()
+    SOFT.clear()
     joints, clips, height = make()
     assert len(joints) <= 20
     geo = save(os.path.join(OUT, name + ".glb"), name, parts, joints, clips, dict(height=height), reach=0.35, floor=0.5)

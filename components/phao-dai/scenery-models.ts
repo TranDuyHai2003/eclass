@@ -55,40 +55,170 @@ function lump(rad: number, seed: number, amount = 0.14, detail = 2) {
   return g;
 }
 
-/** Cây tán tròn 4 cụm. `dark` chân tán, `light` ngọn tán */
-export function puffTree(dark: string, light: string, seed = 5, rich = true) {
-  const mid = `#${new THREE.Color(dark).lerp(new THREE.Color(light), 0.45).getHexString()}`;
-  // máy yếu: khối lá ít mặt hơn, nhìn từ máy quay vẫn tròn
-  const leaf = (r: number, n: number) => lump(r, n, 0.14, rich ? 2 : 1);
-  return merge([
-    paint(new THREE.CylinderGeometry(0.09, 0.16, 0.7, 7), "#6b4226", "#8f5f38", [0, 0.35, 0]),
-    paint(leaf(0.5, seed), dark, mid, [0.02, 0.92, 0.02], [0, 0, 0], [1.12, 0.85, 1.12]),
-    paint(leaf(0.34, seed + 1), dark, mid, [0.36, 0.84, 0.16]),
-    paint(leaf(0.33, seed + 2), dark, mid, [-0.33, 0.88, -0.1]),
-    paint(leaf(0.4, seed + 3), mid, light, [-0.04, 1.26, -0.03]),
-    paint(leaf(0.22, seed + 4), mid, light, [0.22, 1.2, 0.2]),
-  ]);
+/** Cụm lá to, ít mặt: các vòng đỉnh xếp chồng và một chóp, để hở gầm (máy quay luôn ở trên cao) */
+function dome(seed: number, side = 8, rings = [0.72, 0.1, -0.62]) {
+  const r = createRng(seed);
+  const at: V3[] = [[0, 1, 0]];
+  const faces: number[] = [];
+  rings.forEach((y, j) => {
+    for (let i = 0; i < side; i++) {
+      const a = ((i + j * 0.5) / side) * Math.PI * 2;
+      const k = 0.97 + r.next() * 0.12;
+      const w = Math.sqrt(1 - y * y) * k;
+      at.push([Math.sin(a) * w, y * k, Math.cos(a) * w]);
+      const n = (i + 1) % side;
+      const [p, q] = [1 + j * side + i, 1 + j * side + n];
+      if (j === 0) faces.push(0, p, q);
+      else faces.push(p - side, p, q - side, q - side, p, q);
+    }
+  });
+  return { at, faces };
+}
+/** Cụm lá nhỏ: hai mươi mặt */
+function knob(seed: number) {
+  const g = lump(1, seed, 0.12, 0);
+  const p = g.attributes.position;
+  return { at: Array.from({ length: p.count }, (_, i): V3 => [p.getX(i), p.getY(i), p.getZ(i)]), faces: Array.from(g.index!.array) };
 }
 
-/** Thông ba tầng, mép tầng xoè */
-export function pineTree(dark: string, light: string) {
-  const tier = (rad: number, h: number, y: number, k: number) => {
-    const g = new THREE.ConeGeometry(rad, h, 9, 1);
-    return paint(g, dark, light, [0, y, 0], [0, k, 0], [1, 1, 1], true);
+/** Dáng rừng xa theo bản đồ: cụm lá [x, y, z, bán kính, độ dẹt] (cụm đầu to nhất), tầng thông [bán kính, cao mép dưới, cao tầng, số cánh] */
+type Clump = [number, number, number, number, number];
+type Tier = [number, number, number, number];
+const FAR_SHAPE: Record<string, { clumps: Clump[]; tiers: Tier[] }> = {
+  // tán tròn mập, cụm to lệch một bên; thông xoè rộng
+  valley: {
+    clumps: [[0.04, 1.0, 0, 0.56, 0.86], [-0.4, 0.84, 0.16, 0.34, 0.85], [0.42, 0.86, 0.14, 0.31, 0.85], [-0.08, 1.38, 0.02, 0.36, 0.85]],
+    tiers: [[0.6, 0.3, 0.85, 6], [0.46, 0.76, 0.75, 5], [0.31, 1.2, 0.75, 4]],
+  },
+  // rừng sương: tán nhiều tầng dẹt, thông cao gầy rủ cánh
+  mist: {
+    clumps: [[0, 0.82, 0, 0.6, 0.55], [0.1, 1.2, 0.02, 0.46, 0.62], [-0.08, 1.54, -0.02, 0.31, 0.75]],
+    tiers: [[0.52, 0.3, 1.0, 6], [0.4, 0.86, 0.9, 5], [0.27, 1.4, 0.9, 4]],
+  },
+  // dung nham: tán lửa loe rộng trên cao; thông cháy khẳng khiu, tầng thưa
+  lava: {
+    clumps: [[0.02, 1.16, 0, 0.6, 0.55], [-0.42, 1.0, 0.1, 0.32, 0.62], [0.46, 1.08, 0.08, 0.28, 0.65], [0.1, 1.46, 0, 0.36, 0.7]],
+    tiers: [[0.5, 0.42, 0.62, 6], [0.38, 0.9, 0.6, 5], [0.25, 1.34, 0.72, 4]],
+  },
+};
+/** Cây gần thêm vài cụm con cho tán lồi lõm */
+const NEAR_CLUMPS: Record<string, Clump[]> = {
+  valley: [[0.2, 1.22, 0.26, 0.27, 0.85], [-0.36, 1.16, -0.12, 0.26, 0.85], [0.1, 0.8, 0.44, 0.25, 0.8]],
+  mist: [[-0.34, 1.0, 0.2, 0.28, 0.6], [0.36, 0.98, -0.1, 0.27, 0.6]],
+  lava: [[-0.18, 1.4, 0.16, 0.24, 0.7], [0.12, 1.02, 0.42, 0.26, 0.6]],
+};
+const SUN: V3 = [-0.45, 0.7, 0.55];
+
+/**
+ * Cây rừng ở xa, trồng hàng trăm cây nên dựng tay từng tam giác: tán nhiều cụm (bỏ mặt chìm trong cụm khác), thông mép tầng răng cưa.
+ * Trên sáng dưới tối, kẽ giữa các cụm và gầm tầng sẫm lại, vẽ sẵn bằng màu đỉnh.
+ */
+export function farTree(pine: boolean, dark: string, light: string, mapId = "valley", near = 0) {
+  const far = FAR_SHAPE[mapId] ?? FAR_SHAPE.valley;
+  // cây gần (`near` = số gieo): cùng dáng với rừng xa, mịn hơn và nhiều cụm hơn
+  const shape = near ? { clumps: [...far.clumps, ...(NEAR_CLUMPS[mapId] ?? NEAR_CLUMPS.valley)], tiers: far.tiers.map(([a, b, h, n]): Tier => [a, b, h, n + 2]) } : far;
+  return grow(pine, dark, light, shape, near, mapId === "lava" ? ["#33202e", "#6b4450"] : ["#5f3b22", "#8a5a36"]);
+}
+
+/** `bark` = null: bụi cây, không có thân */
+function grow(pine: boolean, dark: string, light: string, shape: { clumps: Clump[]; tiers: Tier[] }, near: number, bark: [string, string] | null) {
+  const lo = new THREE.Color(dark);
+  const hi = new THREE.Color(light);
+  const c = new THREE.Color();
+  const pos: number[] = [];
+  const nrm: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  /** `k` = 0 tối … 1 sáng, `dim` = bóng khuất */
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, k: number, dim: number, from = lo, to = hi) => {
+    const l = Math.hypot(nx, ny, nz) || 1;
+    const sun = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / l;
+    c.copy(from).lerp(to, Math.min(1, Math.max(0, k + sun * 0.22))).multiplyScalar(dim);
+    pos.push(x, y, z);
+    nrm.push(nx / l, ny / l, nz / l);
+    col.push(c.r, c.g, c.b);
+    return pos.length / 3 - 1;
   };
-  return merge([paint(new THREE.CylinderGeometry(0.08, 0.13, 0.4, 6), "#5f3b22", "#80532f", [0, 0.2, 0]), tier(0.56, 0.8, 0.68, 0), tier(0.45, 0.7, 1.08, 0.35), tier(0.31, 0.62, 1.46, 0.7)]);
-}
+  // thân: nón bốn cạnh, ngọn giấu trong tán
+  if (bark) {
+    const [b0, b1] = bark.map((k) => new THREE.Color(k));
+    const legs = near ? 7 : 4;
+    const foot = Array.from({ length: legs }, (_, i) => {
+      const [x, z] = [Math.sin((i / legs) * Math.PI * 2), Math.cos((i / legs) * Math.PI * 2)];
+      const r = near && i % 2 ? 0.12 : 0.15 + (near ? 0.03 : 0);
+      return put(x * r, 0, z * r, x, 0.2, z, 0.2, 1, b0, b1);
+    });
+    const tip = put(0, 1.15, 0, 0, 1, 0, 0.6, 0.8, b0, b1);
+    for (let i = 0; i < legs; i++) index.push(foot[i], foot[(i + 1) % legs], tip);
+  }
 
-/** Cây rừng ở xa: ít mặt, vẫn đủ khối */
-export function farTree(pine: boolean, dark: string, light: string) {
-  const trunk = paint(new THREE.CylinderGeometry(0.08, 0.13, 0.5, 5, 1, true), "#5f3b22", "#80532f", [0, 0.25, 0]);
-  if (!pine) return merge([trunk, paint(lump(0.62, 41, 0.16, 1), dark, light, [0, 1.02, 0], [0, 0, 0], [1.05, 0.95, 1.05])]);
-  const tier = (rad: number, h: number, y: number) => paint(new THREE.ConeGeometry(rad, h, 7, 1, true), dark, light, [0, y, 0], [0, y, 0], [1, 1, 1], true);
-  return merge([trunk, tier(0.56, 0.95, 0.75), tier(0.38, 0.95, 1.35)]);
+  if (pine) {
+    const top = shape.tiers[2][1] + shape.tiers[2][2];
+    shape.tiers.forEach(([rad, y, h, points], t) => {
+      const n = points * 2;
+      const k = (y - 0.2) / top;
+      // đầu tầng nằm dưới gầm tầng trên nên tối, mũi cánh bắt sáng
+      const peak = put(0, y + h, 0, 0, 1, 0.15, t === 2 ? 1 : k * 0.6, t === 2 ? 1.08 : 0.5);
+      const hem = Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + t * 0.9;
+        const out = i % 2 === 0;
+        const r = rad * (out ? 1.08 : 0.8);
+        return put(Math.sin(a) * r, y + (out ? -0.05 : 0.07), Math.cos(a) * r, Math.sin(a), 0.55, Math.cos(a), out ? 0.45 + k * 0.6 : 0.15 + k * 0.5, out ? 1 : 0.78);
+      });
+      if (!near) {
+        for (let i = 0; i < n; i++) index.push(hem[i], hem[(i + 1) % n], peak);
+        return;
+      }
+      // cây gần: thêm một vòng giữa thót vào để tầng lá cong xoè như váy
+      const waist = Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + t * 0.9;
+        const r = rad * (i % 2 === 0 ? 0.56 : 0.46);
+        return put(Math.sin(a) * r, y + h * 0.36, Math.cos(a) * r, Math.sin(a), 0.7, Math.cos(a), 0.3 + k * 0.6, i % 2 === 0 ? 0.96 : 0.82);
+      });
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        index.push(hem[i], hem[j], waist[i], waist[i], hem[j], waist[j], waist[i], waist[j], peak);
+      }
+    });
+  } else {
+    const min = Math.min(...shape.clumps.map((m) => m[1] - m[3] * m[4]));
+    const max = Math.max(...shape.clumps.map((m) => m[1] + m[3] * m[4]));
+    /** Khoảng cách tới tâm cụm tính theo bán kính: < 1 là nằm trong */
+    const depth = (m: Clump, x: number, y: number, z: number) => Math.hypot((x - m[0]) / m[3], (y - m[1]) / (m[3] * m[4]), (z - m[2]) / m[3]);
+    shape.clumps.forEach((m, j) => {
+      const [cx, cy, cz, r, flat] = m;
+      const ball = near ? dome(near * 17 + j, j === 0 ? 12 : 9, [0.86, 0.45, -0.05, -0.6]) : j === 0 ? dome(41) : knob(41 + j);
+      const others = shape.clumps.filter((o) => o !== m);
+      const at = ball.at.map(([x, y, z]): V3 => [cx + x * r, cy + y * r * flat, cz + z * r]);
+      const ids = new Map<number, number>();
+      const vert = (i: number) => {
+        const hit = ids.get(i);
+        if (hit != null) return hit;
+        const [x, y, z] = at[i];
+        const [nx, ny, nz] = ball.at[i];
+        const open = Math.min(1, Math.max(0, (Math.min(...others.map((o) => depth(o, x, y, z))) - 0.85) / 0.5));
+        const id = put(x, y, z, nx, ny / flat, nz, ((y - min) / (max - min)) * 1.15 - 0.2 + ny * 0.12, 0.5 + 0.54 * open);
+        ids.set(i, id);
+        return id;
+      };
+      for (let i = 0; i < ball.faces.length; i += 3) {
+        const f = ball.faces.slice(i, i + 3);
+        // bỏ mặt chìm trong cụm khác và mặt gầm tán
+        if (!others.some((o) => f.every((v) => depth(o, ...at[v]) < 0.96)) && f.reduce((h, v) => h + ball.at[v][1], 0) > -2.1) index.push(...f.map(vert));
+      }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(index);
+  g.computeBoundingSphere();
+  return g;
 }
 
 export function bushGeometry() {
-  return merge([paint(lump(0.26, 21, 0.16, 1), "#3f8f35", "#9ddb55", [0, 0.17, 0], [0, 0, 0], [1.1, 0.85, 1]), paint(lump(0.19, 22, 0.16, 1), "#3f8f35", "#8fd04c", [0.24, 0.12, 0.07]), paint(lump(0.17, 23, 0.16, 1), "#3f8f35", "#8fd04c", [-0.2, 0.11, -0.05])]);
+  return grow(false, "#3a8a33", "#b2e45c", { clumps: [[0, 0.17, 0, 0.29, 0.85], [0.26, 0.1, 0.08, 0.2, 0.85], [-0.22, 0.1, -0.04, 0.18, 0.85], [0.03, 0.09, 0.22, 0.17, 0.8]], tiers: [] }, 21, null);
 }
 
 /** Thân cối xay gió (cánh quạt vẽ riêng để quay, tâm ở MILL_HUB) */

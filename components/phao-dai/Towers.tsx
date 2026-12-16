@@ -8,10 +8,9 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import * as THREE from "three";
 import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
 import { lump } from "./batch";
-import { CREW } from "./chars";
 import type { Controller } from "./controller";
 import { glowMaterial } from "./creatures";
-import { outlineMaterial, smoothNormals } from "./outline";
+import { outlineHull, outlineMaterial } from "./outline";
 import { useProp } from "./props";
 import { markShadows } from "./shadows";
 import { BASE, headFile, TOWER_TOP, towerFile } from "./tower-spec";
@@ -29,13 +28,13 @@ function Part({ name, high, rich }: { name: string; high: boolean; rich: boolean
   useLayoutEffect(() => markShadows(), [geo]);
   return (
     <mesh geometry={geo} material={glowMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null}>
-      <mesh geometry={smoothNormals(geo)} material={outlineMaterial(OUTLINE)} raycast={() => null} />
+      <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(OUTLINE)} raycast={() => null} />
     </mesh>
   );
 }
 
 /** Chuẩn bị sẵn lưới của mọi tháp, mỗi nhịp rảnh một mô hình: lúc bấm xây khỏi khựng */
-export function TowerWarmup() {
+export function TowerWarmup({ high }: { high: boolean }) {
   const files = useMemo(() => towerFiles(), []);
   const [i, setI] = useState(0);
   useEffect(() => {
@@ -45,12 +44,12 @@ export function TowerWarmup() {
   }, [i, files]);
   return i > 0 && i <= files.length ? (
     <Suspense fallback={null}>
-      <WarmOne key={i} name={files[i - 1]} />
+      <WarmOne key={i} name={files[i - 1]} high={high} />
     </Suspense>
   ) : null;
 }
-function WarmOne({ name }: { name: string }) {
-  smoothNormals(useProp(name));
+function WarmOne({ name, high }: { name: string; high: boolean }) {
+  outlineHull(useProp(name), high);
   return null;
 }
 
@@ -155,8 +154,10 @@ export function TowerExtras({ ctrl, high }: { ctrl: Controller; high: boolean })
     for (const t of ctrl.game.towers) {
       const p = ctrl.game.map.pads[t.pad];
       if (t.kind === "tesla" || t.kind === "frost") {
-        const y = BASE + TOWER_TOP[t.kind][t.level] + CREW[t.kind]!.height + 0.42 + Math.sin(now * 3 + t.id) * 0.07;
-        refs.current[t.kind]?.setMatrixAt(n[t.kind]++, _m.compose(_p.set(p.x, y, p.z), _q.setFromEuler(_e.set(0, now * 1.6 + t.id, 0)), _s.setScalar(0.85 + t.level * 0.18)));
+        const s = 0.85 + t.level * 0.18;
+        // lơ lửng trên chóp nón (viên càng to càng phải nhích lên)
+        const y = BASE + TOWER_TOP[t.kind][t.level] + (t.kind === "tesla" ? 1.4 + 0.37 * s : 1.23 + 0.416 * s) + Math.sin(now * 3 + t.id) * 0.07;
+        refs.current[t.kind]?.setMatrixAt(n[t.kind]++, _m.compose(_p.set(p.x, y, p.z), _q.setFromEuler(_e.set(0, now * 1.6 + t.id, 0)), _s.setScalar(s)));
       }
       for (let i = 0; i <= t.level; i++) refs.current.tick?.setMatrixAt(n.tick++, _m.compose(_p.set(p.x + (i - t.level / 2) * 0.22, BASE + 0.05, p.z + 1.22), _q.identity(), _s.setScalar(1)));
       if (t.level > 1 && refs.current.rune) {

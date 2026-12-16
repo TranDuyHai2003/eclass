@@ -320,3 +320,39 @@ tán cây có vân lá. Nhiều nhất thêm một lệnh vẽ so với trước
 
 **Máy yếu:** lưới viền của nhân vật gộp bớt điểm lúc nạp (`thinHull` trong `creatures.ts`), cảnh xa bớt hai phần ba. Sân đấu đông quân (43 con) ở mức Thấp từ 425 nghìn
 xuống 365 nghìn tam giác, 60 FPS trên máy phát triển. Đã thử gộp cả thân: hỏng mặt nhân vật nên bỏ. **Chưa đo trên điện thoại thật.**
+
+## 13. Đợt 16/12 (tối): vẽ lại toàn bộ tháp, quái, cảnh; cân bằng lại; nhẹ hơn
+
+**Vẽ lại bằng Blender** (cùng chất "khối liền mềm, chuyển màu, cạnh sáng" với lính và sói):
+
+| Nhóm | Đổi gì | Script |
+|---|---|---|
+| Người canh tháp | Thủ Pháo, Pháp Sư Sét, Pháp Sư Băng, Giả Kim | `scripts/phao-dai-linh.py` |
+| Quái Sương Mù | Nấm Độc, Cây Ma, Ma Trơi, Hươu Sương | `scripts/phao-dai-quai-suong.py` |
+| Quái Dung Nham, hai trùm | Quỷ Lửa, Bọ Giáp, Quạ Lửa, Heo Chúa, Golem | `phao-dai-quai-lua.py`, `phao-dai-golem.py` |
+| Sáu loại tháp, ba cấp | mỗi cấp một dáng; Giả Kim đứng trên nắp vạc; Trại Lính có mái | `scripts/phao-dai-thap.py` |
+| Cảnh vật ba bản đồ | cổng quái mỗi nơi một con (heo, hươu, quỷ đá), ba lâu đài ba dáng, nhà, cây, đá, nấm, núi lửa | `scripts/phao-dai-canh.py` |
+| Cây gần, cây xa, bụi | dựng tay từng tam giác, nhiều cụm lá, kẽ tối sẵn | `scenery-models.ts` (`farTree`) |
+
+Cầu Dung Nham có đường dài hơn: hai ngả khoảng 28 ô, trước là 21,8. Đất ghép lại bằng `~/workspace/eclass-game-ve/ghep-lava.py`.
+
+**Cân bằng thủ thành** (`tests/tools/phao-dai-gia-tri.ts`: 200 đội hình tháp ngẫu nhiên mỗi bản đồ, độ khó Vừa, đúng 60 %). Trước khi sửa, càng xây Tháp Băng và Trại Lính
+càng dễ thua (Thung Lũng: không xây Băng thắng 50 %, xây hai cái 7 %), Tháp Sét trội hẳn. Đã sửa: Băng chậm cả tốp, lính nhiều máu hơn và đâm xuyên nửa giáp, Sét giảm nhẹ,
+máu quái Thung Lũng và Đèo Sương Mù nhân thêm 1,12. Sau khi sửa, xây một cái của bất kỳ loại nào cũng không làm giảm tỉ lệ thắng quá vài điểm. Có test giữ.
+Độ khó theo tỉ lệ trả lời đúng giữ như cũ: Vừa không trả lời thì thua ở đợt 7–9, đúng 50 % trở lên thì thắng; Khó cần khoảng 70–90 %.
+
+**Máy yếu:** lưới viền của tháp, nhà, cảnh vật cũng gộp điểm (`outlineHull` trong `outline.ts`), cây gần từ 400 đến 1.600 tam giác còn khoảng 130 đến 330.
+Đo ở mức Thấp 844×390, CPU chậm 4 lần, đợt 8, 20 giây giao tranh, bản dev:
+
+| Sân | Tam giác | FPS | Khung chậm nhất trong 99 % |
+|---|---|---|---|
+| Thung Lũng | 243 nghìn | 60 | 27 ms |
+| Đèo Sương Mù | 277 nghìn | 60 | 25 ms |
+| Cầu Dung Nham | 207 nghìn | 59 | 29 ms |
+| Đấu Pha Lê (23 quân, CPU thường) | 298 nghìn | 60 | chưa đo |
+
+**Bấm bệ:** tháp cao đứng trước từng che mất vùng bấm của bệ phía sau; giờ chọn bệ nằm gần tia bấm nhất (`nearest` trong `Scene.tsx`). Đổi chỗ bệ hoặc chiều cao tháp thì chạy
+`cong-cu/bam-be.mjs <bản đồ> <cỡ>` để thử bấm đủ mọi bệ.
+
+**Bẫy đã gặp:** mặt dựng ngược chiều trong Blender vẫn hiện bình thường nhưng vào game thì bị ẩn, lộ mảng đen (mái nhà tranh). Dựng mô hình mới thì chạy
+`~/workspace/eclass-game-ve/cong-cu/mat-lat.py` trên tệp glb: trên khoảng 15 % điểm ảnh là hỏng. **Chưa đo trên điện thoại thật.**

@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { glowPatch } from "./creatures";
-import { smoothNormals } from "./outline";
+import { outlineHull } from "./outline";
 import { CLOUD, CLOUD_GLSL, ITEM_GLSL, turnUniforms } from "./turn";
 import { WIND } from "./wind";
 
@@ -42,33 +42,33 @@ export function packItem(k: Copy): [number, number, number, number] {
   return [Math.round((k.x + 128) * 256), Math.round((k.z + 128) * 256), k.bits ?? 0, kind * 16384 + Math.round(extra * 16383)];
 }
 
-/** Gộp các bản sao. Màu ra có 4 kênh: alpha = 1 − độ tự phát sáng, như mô hình riêng */
-export function bakeItems(items: Item[]) {
+/** Gộp các bản sao (`high` = viền đủ mặt). Màu ra có 4 kênh: alpha = 1 − độ tự phát sáng, như mô hình riêng */
+export function bakeItems(items: Item[], high = true) {
   const live = items.filter((i) => i.at.length);
-  const size = (f: (i: Item) => boolean) => live.reduce((a, i) => (f(i) ? a + i.at.length * i.geo.attributes.position.count : a), 0);
-  const tris = (f: (i: Item) => boolean) => live.reduce((a, i) => (f(i) ? a + i.at.length * (i.geo.index?.count ?? i.geo.attributes.position.count) : a), 0);
+  const hulls = live.map((i) => (i.outline ? outlineHull(i.geo, high) : null));
+  const size = (of: (i: Item, k: number) => THREE.BufferGeometry | null) => live.reduce((a, i, k) => a + i.at.length * (of(i, k)?.attributes.position.count ?? 0), 0);
+  const tris = (of: (i: Item, k: number) => THREE.BufferGeometry | null) => live.reduce((a, i, k) => a + i.at.length * (of(i, k)?.index?.count ?? of(i, k)?.attributes.position.count ?? 0), 0);
   const out = (n: number, ni: number) => ({ pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), col: new Uint16Array(n * 4), sway: new Uint8Array(n), item: new Uint16Array(n * 4), index: new Uint32Array(ni), v: 0, i: 0 });
-  const body = out(size(() => true), tris(() => true));
-  const lined = (i: Item) => !!i.outline;
-  const line = out(size(lined), tris(lined));
+  const body = out(size((i) => i.geo), tris((i) => i.geo));
+  const line = out(size((_, k) => hulls[k]), tris((_, k) => hulls[k]));
   const a = new THREE.Color();
   const b = new THREE.Color();
   const c = new THREE.Color();
-  for (const it of live) {
+  for (const [i, it] of live.entries()) {
     a.set(it.lo ?? "#ffffff");
     b.set(it.hi ?? "#ffffff");
-    const p = it.geo.attributes.position;
-    const n = it.geo.attributes.normal;
-    const col = it.geo.attributes.color as THREE.BufferAttribute | undefined;
-    const hull = it.outline ? smoothNormals(it.geo).attributes.normal : null;
-    const ix = it.geo.index;
+    const hull = hulls[i];
     for (const k of it.at) {
       const cs = Math.cos(k.rot) * k.s;
       const sn = Math.sin(k.rot) * k.s;
       const y0 = k.y ?? 0;
       c.copy(a).lerp(b, k.tone ?? 0);
       const tag = packItem(k);
-      const write = (o: typeof body, nr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, grow: number) => {
+      const write = (o: typeof body, geo: THREE.BufferGeometry, grow: number) => {
+        const p = geo.attributes.position;
+        const nr = geo.attributes.normal;
+        const col = geo.attributes.color as THREE.BufferAttribute | undefined;
+        const ix = geo.index;
         const base = o.v;
         for (let v = 0; v < p.count; v++) {
           const q = o.v++;
@@ -105,7 +105,7 @@ export function bakeItems(items: Item[]) {
         if (ix) for (let t = 0; t < ix.count; t++) o.index[o.i++] = base + ix.getX(t);
         else for (let t = 0; t < p.count; t++) o.index[o.i++] = base + t;
       };
-      write(body, n, 0);
+      write(body, it.geo, 0);
       if (hull) write(line, hull, it.outline!);
     }
   }

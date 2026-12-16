@@ -20,5 +20,5 @@ export const headFile = (kind: TowerKind, level: number) => (HEAD[kind] ? `thap/
 /** Độ cao gốc đạn / tia sét so với mặt đất */
 export function towerMuzzle(kind: TowerKind, level: number) {
   const top = BASE + TOWER_TOP[kind][level];
-  return top + { cannon: 0.2, archer: 0.25, alchemy: 0.6, tesla: 1.17, frost: 1.17, barracks: 0.5 }[kind];
+  return top + { cannon: 0.2, archer: 0.25, alchemy: 0.6, tesla: 1.48, frost: 1.35, barracks: 0.5 }[kind];
 }
