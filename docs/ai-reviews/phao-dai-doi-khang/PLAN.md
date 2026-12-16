@@ -55,6 +55,42 @@ hiểu, `DuelActors` vẽ hai đạo quân, `Homes` vẽ lâu đài theo cấp. 
 
 **Chưa làm:** hai người đấu trực tiếp, giải trong lớp, thưởng xu (mục 7, GĐ 3–4).
 
+## 0b. Đợt 2 (16/12, tối): làm cho lúc giao tranh có việc để làm
+
+> Viết trước khi code. Số cuối cùng sau khi cân nằm ở cuối mục này.
+
+**Tự chơi trọn trận với máy, ghi theo từng giây** (nhật ký, ảnh: `eclass-game-ve/dau4/truoc/`):
+
+| Lúc | Người chơi làm gì | Thấy gì |
+|---|---|---|
+| Chuẩn bị | Đọc "Nên ra Golem", bấm Gợi ý, bấm Xuất quân | Trinh sát nói luôn đáp án nên không còn gì để nghĩ |
+| 0–12 giây | Ngồi xem | Hai bên đi bộ, chưa ai đánh ai (một phần ba hiệp) |
+| 12–20 giây | Ngồi xem | Chạm trán. Quân chậm tới sau nên vào đánh lẻ tẻ từng con; cả đám chồng lên nhau |
+| 20–33 giây | Ngồi xem | Bên còn sống đi bộ tiếp, đập Pha Lê được 3–8 % |
+| Kết quả | Đọc "Đối phương lấn tới" | Không biết vì sao thua dù đã "ra đúng quân" |
+
+Một trận sáu hiệp: khoảng 200 giây giao tranh mà người chơi không chạm vào gì có ý nghĩa. Đọc thêm về đấu tự động: thể loại này dồn hết kỹ năng vào lúc chuẩn bị, nên
+người chơi phải *muốn xem* trận, *hiểu vì sao thua* và *biết lần sau đổi gì*; chỗ bị chê nhiều nhất là không có quyền gì trong trận.
+
+**Năm thay đổi:**
+
+1. **Hiệu Lệnh giữa trận.** Hai lệnh: **Xung Phong** (đánh đau hơn vài giây, kể cả đập Pha Lê) và **Thủ Thế** (chịu ít sát thương hơn vài giây, kể cả tháp bắn). Mỗi hiệp có sẵn một lượt,
+   **mỗi câu trả lời đúng trong hiệp thêm một lượt** (nhiều nhất ba). Phép đã mua cũng do người chơi bấm lúc muốn, không bấm thì tự phát như cũ. Địch cũng hô lệnh và báo trước hơn một giây,
+   nên có cái để đối đáp: địch sắp Xung Phong thì Thủ Thế. Không muốn bấm thì bật "Phó tướng" hô thay (cũng là luật máy dùng cho đối thủ), không ai bị ép.
+2. **Hai đạo quân tới cùng lúc, hết đi bộ suông.** Quân chậm được xuất phát trước nên cả đội chạm trán thành một trận. Lúc không ai đánh thì diễn nhanh, lúc giáp mặt thì diễn chậm lại:
+   chỉ là nhịp diễn (`TEMPO`), tốc độ quân trong luật giữ nguyên. Trận còn **5 hiệp**, mỗi hiệp đập Pha Lê đau hơn để hiệp nào cũng đáng kể.
+3. **Trận tự kể chuyện.** Dòng tường thuật ngắn, chữ "Khắc chế!" nổi lên đúng chỗ, Golem ngã thì chậm lại một nhịp. Hết hiệp nói rõ *vì sao* thắng thua, quân nào có công nhất, hiệp sau nên đổi gì.
+4. **Trinh sát chỉ nói đối phương ra gì.** Vài trận đầu vẫn chỉ luôn quân nên ra; quen rồi thì học sinh tự suy ra từ dòng "hạ …" trên thẻ. Nút Gợi ý vẫn còn.
+5. **Hình.** Quân tự tách nhau khi vẽ, viền và vòng chân theo màu phe, thanh máu mảnh. Nắng chiều đậm hơn, hai nửa sân ngả màu hai nhà. Máy quay ôm trọn đám đang đánh; có cảnh mở trận và
+   cảnh vỡ Pha Lê.
+
+**Giữ công bằng.** Lệnh giữa trận chỉ là `{bước, loại}`. Ra quân thì máy chủ **khoá** đội hình (ghi vào `DuelMatch.last`, không thêm cột); diễn xong máy người chơi gửi các lệnh đã bấm, máy chủ chạy lại
+đúng bộ luật từ đầu và tự tính kết quả. Tải lại trang giữa hiệp thì không đánh lại được: máy chủ chốt hiệp với những lệnh đã bấm, phần còn lại phó tướng lo. Lượt Hiệu Lệnh tính từ số câu đúng máy
+chủ đã chấm. Trận cũ đang đánh dở và máy người chơi chạy bản cũ (gửi một lần là xong) vẫn dùng được.
+
+**Đã cân nhắc rồi bỏ:** chọn hàng trước / hàng sau (bảng chuẩn bị đã có tám nút, xếp hàng đúng gần như luôn chỉ có một cách); ra lệnh cho từng loại quân (không bấm kịp trên điện thoại); trả lời câu hỏi
+giữa lúc đánh (ai nghĩ kỹ thì thiệt).
+
 ## 1. Tóm tắt
 
 - Hai lâu đài ở hai đầu bản đồ. Mỗi hiệp, hai bên trả lời câu hỏi Toán, chọn quân, rồi hai đạo quân tự tiến ra đánh nhau.
