@@ -12,8 +12,8 @@ mạnh hơn. Tinh Thạch chỉ dùng trong game, không liên quan tới xu c�
 **Nhà** (`lib/phao-dai/duel/home.ts`): lâu đài cấp 1–5 quyết định máu Pha Lê, số ô tháp (2, 3, 3, 4, 4), sức chứa kho và phần kho được bảo vệ. Năm loại tháp,
 mỗi tháp ba cấp. Cấp quân 1–5. Chủ nhà xếp sẵn quân chủ lực cho ba hiệp đầu; lúc vắng mặt máy đánh thay theo tỉ lệ trả lời đúng gần đây của chủ nhà.
 
-**Trận** (`rules.ts`, `fight.ts`, `match.ts`): tối đa 6 hiệp, hai hiệp cuối đập Pha Lê đau gấp đôi. Mỗi hiệp: tối đa 2 câu hỏi, 60 giây một câu; trinh sát thấy
-đúng quân chủ lực đối phương; chi vàng mua quân, chi Pha Lê nhỏ nâng khí giới hoặc chọn phép (Thiên Thạch, Đóng Băng). Rồi hai quân tự đánh.
+**Trận** (`rules.ts`, `fight.ts`, `match.ts`): tối đa 5 hiệp, hai hiệp cuối đập Pha Lê đau gấp đôi. Mỗi hiệp: tối đa 2 câu hỏi, 60 giây một câu; trinh sát thấy
+đúng quân chủ lực đối phương; chi vàng mua quân, chi Pha Lê nhỏ nâng khí giới hoặc chọn phép (Thiên Thạch, Đóng Băng). Rồi hai quân tự đánh, người chơi hô Hiệu Lệnh giữa trận (mục 0b).
 
 | Sao | Điều kiện | Lấy của kho ngoài phần bảo vệ | Thưởng hệ thống |
 |---|---|---|---|
@@ -30,25 +30,11 @@ xếp hạng, không chat, chưa thưởng xu.
 **Chống gian lận:** máy chủ giữ trạng thái trận, chấm câu hỏi và chạy đúng bộ luật; máy người chơi chỉ gửi lệnh và diễn lại. Bộ luật chỉ dùng cộng trừ nhân chia
 và căn bậc hai nên máy nào cũng ra cùng kết quả.
 
-**Cân bằng đã đo** (`tests/tools/phao-dai-duel.ts`, 250 trận mỗi dòng; test giữ các mốc chính):
-
-| Trận | Bên đầu thắng |
-|---|---|
-| Ngang sức, chọn quân bừa | 56 % |
-| Ngang sức, chọn theo trinh sát gặp chọn bừa | 75 % |
-| Đúng 90 % gặp 60 % | 78 % |
-| Đúng 60 % chọn khéo gặp 90 % chọn bừa | 58 % |
-| Không trả lời gặp đúng 70 % | 25 % |
-| Nhà cấp 3 gặp nhà cấp 1 | 78 % |
-
-Với nhà mới, đúng 60 % và chọn quân khéo vừa: thắng nhà máy dễ 90 %, vừa 67 %, khó 46 %. Không trả lời câu nào mà luôn chọn quân khắc chế: 75 %, 41 %, 14 %.
-
-**Chỉnh 16/12 (tối):** khí giới mỗi bậc mạnh thêm 20 % thay vì 12 %, để trả lời đúng có giá hơn (không trả lời thì từ 33 % xuống 25 %). Tháp nhà có hệ số riêng từng loại
-(`towerKind`, `towerSlow`): cả năm loại giờ thắng 55–64 %, trước đó Băng 66 %, Nỏ 44 %.
+**Cân bằng:** số đang đúng nằm ở cuối mục 0b (`tests/tools/phao-dai-duel.ts`; test giữ các mốc chính).
 
 **Đường đi** (`field.ts`, sửa 16/12 theo góp ý của Hải là đường quá ngắn): uốn bốn khúc, dài 41 ô thay vì 19, tháp đứng giữa các khúc. Tốc độ quân giữ
-nguyên vì tăng tốc làm hỏng vòng khắc chế (Golem chạy nhanh thì Dơi không kịp rỉa); thay vào đó một hiệp dài tối đa 54 giây theo luật và máy người chơi diễn nhanh
-1,4 lần (`TEMPO`), tức dưới 40 giây. Mỗi cấp tháp mạnh thêm 50 % thay vì 30 %. Đổi đường thì phải ghép lại tranh đất bằng `ghep-dat.mjs` và `tuoi-co.py`.
+nguyên vì tăng tốc làm hỏng vòng khắc chế (Golem chạy nhanh thì Dơi không kịp rỉa); thay vào đó một hiệp dài tối đa 42 giây theo luật và máy người chơi diễn nhanh
+chậm theo tình huống (`TEMPO`). Mỗi cấp tháp mạnh thêm 50 % thay vì 30 %. Đổi đường thì phải ghép lại tranh đất bằng `ghep-dat.mjs` và `tuoi-co.py`.
 
 **Phần vẽ** (`components/phao-dai/duel/`): `DuelStage` là cảnh 3D, `DuelController` đổi sự kiện của hiệp sang dạng mà tháp, đạn, hiệu ứng của chế độ thủ thành đã
 hiểu, `DuelActors` vẽ hai đạo quân, `Homes` vẽ lâu đài theo cấp. Máy quay tự bám chỗ đang đánh, người chơi kéo hoặc xoay thì thôi bám.
@@ -57,7 +43,7 @@ hiểu, `DuelActors` vẽ hai đạo quân, `Homes` vẽ lâu đài theo cấp. 
 
 ## 0b. Đợt 2 (16/12, tối): làm cho lúc giao tranh có việc để làm
 
-> Viết trước khi code. Số cuối cùng sau khi cân nằm ở cuối mục này.
+> Kế hoạch viết trước khi code; chỗ nào làm khác đi thì đã sửa lại cho khớp bản thật. Số sau khi cân nằm ở cuối mục này.
 
 **Tự chơi trọn trận với máy, ghi theo từng giây** (nhật ký, ảnh: `eclass-game-ve/dau4/truoc/`):
 
@@ -74,9 +60,10 @@ người chơi phải *muốn xem* trận, *hiểu vì sao thua* và *biết l�
 
 **Năm thay đổi:**
 
-1. **Hiệu Lệnh giữa trận.** Hai lệnh: **Xung Phong** (đánh đau hơn vài giây, kể cả đập Pha Lê) và **Thủ Thế** (chịu ít sát thương hơn vài giây, kể cả tháp bắn). Mỗi hiệp có sẵn một lượt,
-   **mỗi câu trả lời đúng trong hiệp thêm một lượt** (nhiều nhất ba). Phép đã mua cũng do người chơi bấm lúc muốn, không bấm thì tự phát như cũ. Địch cũng hô lệnh và báo trước hơn một giây,
-   nên có cái để đối đáp: địch sắp Xung Phong thì Thủ Thế. Không muốn bấm thì bật "Phó tướng" hô thay (cũng là luật máy dùng cho đối thủ), không ai bị ép.
+1. **Hiệu Lệnh giữa trận.** Hai lệnh: **Xung Phong** (đánh đau hơn vài giây, kể cả đập Pha Lê) và **Thủ Thế** (chịu ít sát thương hơn vài giây, kể cả tháp bắn). Mỗi hiệp có sẵn hai lượt,
+   **mỗi câu trả lời đúng trong hiệp thêm một lượt** (nhiều nhất bốn). Phép đã mua cũng do người chơi bấm lúc muốn, không bấm thì tự phát như cũ. Địch cũng hô lệnh và báo trước hơn một giây,
+   nên có cái để đối đáp: địch sắp Xung Phong thì Thủ Thế. Không muốn bấm thì bật "Phó tướng" hô thay (cũng là luật máy dùng cho đối thủ), không ai bị ép;
+   giáp mặt 5 giây mà chưa bấm gì thì phó tướng cũng hô giúp cho tới khi em tự bấm.
 2. **Hai đạo quân tới cùng lúc, hết đi bộ suông.** Quân chậm được xuất phát trước nên cả đội chạm trán thành một trận. Lúc không ai đánh thì diễn nhanh, lúc giáp mặt thì diễn chậm lại:
    chỉ là nhịp diễn (`TEMPO`), tốc độ quân trong luật giữ nguyên. Trận còn **5 hiệp**, mỗi hiệp đập Pha Lê đau hơn để hiệp nào cũng đáng kể.
 3. **Trận tự kể chuyện.** Dòng tường thuật ngắn, chữ "Khắc chế!" nổi lên đúng chỗ, Golem ngã thì chậm lại một nhịp. Hết hiệp nói rõ *vì sao* thắng thua, quân nào có công nhất, hiệp sau nên đổi gì.
@@ -90,6 +77,39 @@ chủ đã chấm. Trận cũ đang đánh dở và máy người chơi chạy b
 
 **Đã cân nhắc rồi bỏ:** chọn hàng trước / hàng sau (bảng chuẩn bị đã có tám nút, xếp hàng đúng gần như luôn chỉ có một cách); ra lệnh cho từng loại quân (không bấm kịp trên điện thoại); trả lời câu hỏi
 giữa lúc đánh (ai nghĩ kỹ thì thiệt).
+
+**Luật đã đổi so với đợt 1** (`rules.ts`):
+
+| | Trước | Nay |
+|---|---|---|
+| Số hiệp | 6 | 5 |
+| Hiệu Lệnh | không có | Xung Phong đánh ×1,4; Thủ Thế chịu ×0,72, đúng lúc địch Xung Phong thì ×0,5; mỗi lần 4 giây, cách nhau 4,5 giây; địch giơ cờ trước 1,4 giây |
+| Đánh đúng quân khắc chế | ×1,5 | ×1,8 |
+| Khí giới mỗi bậc | +20 % | +6 % (câu đúng nay còn cho thêm Hiệu Lệnh) |
+| Golem, Dơi đập Pha Lê | như mọi quân | Golem ×2,6, Dơi ×0,6 |
+| Địch hết quân | đi bộ tiếp, đập tới hết giờ | chạy nhanh gấp 1,9 tới đập Pha Lê 7 giây rồi thu quân |
+| Phép | tự phát | bấm lúc muốn; quên thì tự phát |
+
+**Cân bằng sau khi chỉnh** (300 trận mỗi dòng):
+
+| Trận | Bên đầu thắng: trước | nay |
+|---|---|---|
+| Ngang sức, chọn quân khéo vừa | 68 % | 58 % |
+| Ngang sức, chọn bừa gặp khéo vừa | 56 % | 48 % |
+| Ngang sức, luôn khắc chế gặp khéo vừa | 75 % | 75 % |
+| Đúng 90 % gặp 60 % | 78 % | 78 % |
+| Đúng 60 % chọn khéo gặp 90 % | 58 % | 49 % |
+| Không trả lời gặp đúng 70 % | 25 % | 29 % |
+| Nhà cấp 3 gặp nhà cấp 1 | 78 % | 75 % |
+
+| Nhà mới gặp nhà máy | dễ | vừa | khó |
+|---|---|---|---|
+| Không trả lời, luôn khắc chế | 72 % | 36 % | 19 % |
+| Đúng 60 %, khéo vừa | 81 % | 57 % | 37 % |
+| Đúng 90 %, luôn khắc chế | 96 % | 86 % | 74 % |
+
+Trận dài 4,2–4,7 hiệp. Cùng đội hình, chỉ khác cách hô lệnh (250 trận mỗi dòng, sai số chừng 3 điểm): không bấm gì 38 %, bấm bừa mỗi khi nút sáng 50 %, giao phó tướng 58 %, bấm khéo 64 %
+(thấy cờ đỏ thì đỡ, quá nửa quân giáp mặt hoặc tới Pha Lê mới xông). Năm loại tháp gặp hai tháp Băng: 49–61 %, Băng thấp nhất.
 
 ## 1. Tóm tắt
 
