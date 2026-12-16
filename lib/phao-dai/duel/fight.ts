@@ -2,10 +2,11 @@
  * Giao tranh một hiệp: hai đạo quân xuất từ hai lâu đài, gặp nhau thì đánh, lọt tới nơi thì đập Pha Lê; tháp nhà bắn phụ.
  * Bước cố định, không ngẫu nhiên, chỉ phép tính cho kết quả giống nhau ở mọi máy: máy chủ tính kết quả, máy người chơi diễn lại y hệt.
  */
+import { createRng } from "@/lib/world/rng";
 import { DT, TOWERS } from "../config";
 import { padOf, PADS, ROAD_LENGTH, roadAt } from "./field";
-import { armyPower, BEATS, RULES, TROOPS, TROOP_KINDS } from "./rules";
-import type { HomeTower, MatchState, Orders, Side, SpellKind, TroopKind } from "./types";
+import { armyPower, BEATS, CALLS, RULES, TROOPS, TROOP_KINDS } from "./rules";
+import type { CallKind, Command, HomeTower, MatchState, Orders, Side, SpellKind, TroopKind } from "./types";
 
 export interface Unit {
   id: number;
@@ -47,17 +48,45 @@ export interface DuelTower extends HomeTower {
 }
 
 export type DuelEvent =
-  | { type: "shoot"; from: number; to: number; x: number; z: number; tx: number; tz: number }
+  | { type: "shoot"; from: number; to: number; x: number; z: number; tx: number; tz: number; strong: boolean }
   | { type: "strike"; x: number; z: number; by: number; strong: boolean }
   | { type: "fall"; id: number; side: Side; kind: TroopKind; x: number; z: number }
   | { type: "siege"; side: Side; damage: number; x: number; z: number }
   | { type: "tower"; pad: number; kind: HomeTower["kind"]; x: number; z: number; tx: number; tz: number; splash: number; chain?: { x: number; z: number }[] }
   | { type: "spell"; side: Side; kind: SpellKind; x: number; z: number; at: number }
   | { type: "meteor"; x: number; z: number; r: number }
+  /** Giơ cờ: sắp hô; rồi hô */
+  | { type: "warn"; side: Side; kind: CallKind }
+  | { type: "call"; side: Side; kind: CallKind }
   | { type: "end" };
+
+/** Sát thương một phe đã gây: từng loại quân, tháp nhà, phép; `strong` = phần do khắc chế */
+export type Dealt = Record<TroopKind | "tower" | "spell" | "strong", number>;
+
+/** Hiệu Lệnh của một phe trong hiệp */
+export interface Caller {
+  /** Còn mấy lượt */
+  left: number;
+  /** Lệnh đang có tác dụng tới lúc */
+  kind: CallKind | null;
+  until: number;
+  /** Đang giơ cờ, hô lúc */
+  warn: CallKind | null;
+  warnAt: number;
+  /** Sớm nhất lúc nào được hô tiếp */
+  next: number;
+  /** Phó tướng hô thay */
+  auto: boolean;
+  /** Hiệp này đã tự bấm lệnh nào chưa; lần đầu giáp mặt lúc (0 = chưa) */
+  own: boolean;
+  metAt: number;
+  cmds: Command[];
+}
 
 export interface Fight {
   t: number;
+  /** Số bước đã chạy: mốc thời gian của lệnh giữa trận */
+  n: number;
   round: number;
   units: Unit[];
   towers: DuelTower[];
@@ -66,6 +95,10 @@ export interface Fight {
   kills: [number, number];
   spells: [SpellKind | null, SpellKind | null];
   meteors: { side: Side; x: number; z: number; at: number }[];
+  callers: [Caller, Caller];
+  dealt: [Dealt, Dealt];
+  /** Lúc mỗi phe bắt đầu đập Pha Lê đối phương (0 = chưa) */
+  siegeAt: [number, number];
   over: boolean;
   events: DuelEvent[];
 }
@@ -83,8 +116,25 @@ function place(u: Unit) {
   u.z = p.z - p.dx * u.off;
 }
 
+/** Đối thủ trả lời đúng mấy câu trong hiệp này: như thể họ cũng được hỏi `RULES.questions` câu */
+export function foeCorrect(m: Pick<MatchState, "seed" | "round" | "foeSkill">) {
+  const rng = createRng(m.seed * 31 + m.round * 977);
+  let n = 0;
+  for (let i = 0; i < RULES.questions; i++) if (rng.chance(m.foeSkill)) n++;
+  return n;
+}
+/** Lượt Hiệu Lệnh mỗi phe trong hiệp: một lượt sẵn, mỗi câu đúng thêm một */
+export const callsOf = (m: MatchState): [number, number] => [RULES.call.base + m.correct, RULES.call.base + foeCorrect(m)];
+
+const noDamage = (): Dealt => ({ guard: 0, wolf: 0, archer: 0, bat: 0, golem: 0, tower: 0, spell: 0, strong: 0 });
+
 export function createFight(m: MatchState, orders: [Orders, Orders]): Fight {
-  const f: Fight = { t: 0, round: m.round, units: [], towers: [], core: [m.sides[0].core, m.sides[1].core], kills: [0, 0], spells: [orders[0].spell, orders[1].spell], meteors: [], over: false, events: [] };
+  const calls = callsOf(m);
+  const caller = (s: Side): Caller => ({ left: calls[s], kind: null, until: 0, warn: null, warnAt: 0, next: 0, auto: orders[s].auto ?? true, own: false, metAt: 0, cmds: orders[s].cmds ?? [] });
+  const f: Fight = {
+    t: 0, n: 0, round: m.round, units: [], towers: [], core: [m.sides[0].core, m.sides[1].core], kills: [0, 0], spells: [orders[0].spell, orders[1].spell], meteors: [],
+    callers: [caller(0), caller(1)], dealt: [noDamage(), noDamage()], siegeAt: [0, 0], over: false, events: [],
+  };
   let id = 1;
   const queue: [Unit[], Unit[]] = [[], []];
   for (const side of [0, 1] as Side[]) {
@@ -96,10 +146,11 @@ export function createFight(m: MatchState, orders: [Orders, Orders]): Fight {
       const d = TROOPS[kind];
       for (let s = 0; s < (orders[side].squads[kind] ?? 0); s++)
         for (let k = 0; k < d.count && n < RULES.maxUnits; k++, n++) {
-          const back = 0.2 + Math.floor(n / 3) * 0.75;
+          // con chậm đứng trước, con nhanh đứng sau: tới chỗ chạm trán cùng lúc, đúng thứ tự hàng
+          const start = RULES.march.at - d.speed * RULES.march.sec - Math.floor(n / 3) * 0.75;
           const u: Unit = {
             id: 0, side, kind, hp: d.hp * power, maxHp: d.hp * power, damage: d.damage * power,
-            prog: -back, dist: 0, off: OFFSETS[n % OFFSETS.length] * (side ? -1 : 1), x: 0, z: 0,
+            prog: start, dist: 0, off: OFFSETS[n % OFFSETS.length] * (side ? -1 : 1), x: 0, z: 0,
             cooldown: (n % 3) * 0.12, hitAt: -9, hurtAt: -9, moving: true, siege: false, target: 0, frozenUntil: 0, slowUntil: 0, slow: 0,
           };
           place(u);
@@ -126,6 +177,8 @@ const far2 = (ax: number, az: number, bx: number, bz: number) => (ax - bx) * (ax
 interface Hit {
   to: Unit;
   damage: number;
+  by: TroopKind | "tower" | "spell";
+  strong?: boolean;
 }
 
 /** Tầm bắn của tháp nhà */
@@ -161,34 +214,36 @@ function towerFire(f: Fight, t: DuelTower, hits: Hit[]) {
       hit.push(next);
     }
     ev.chain = hit.map((u) => ({ x: u.x, z: u.z }));
-    for (const to of hit) hits.push({ to, damage: dmg });
+    for (const to of hit) hits.push({ to, damage: dmg, by: "tower" });
   } else if (lv.splash) {
     const poison = (lv.poison ?? 0) * (lv.poisonTime ?? 0) * 0.35 * power;
     for (const u of f.units) {
       if (u.side === t.side || u.hp <= 0 || (!def.air && TROOPS[u.kind].flying) || far2(u.x, u.z, best.x, best.z) > lv.splash * lv.splash) continue;
-      hits.push({ to: u, damage: dmg + poison });
+      hits.push({ to: u, damage: dmg + poison, by: "tower" });
       if (!lv.slow) continue;
       u.slow = lv.slow * RULES.towerSlow;
       u.slowUntil = f.t + (lv.slowTime ?? 1);
     }
-  } else hits.push({ to: best, damage: dmg });
+  } else hits.push({ to: best, damage: dmg, by: "tower" });
 }
 
-/** Phép tự phát: thiên thạch khi quân địch đã ra đông, đóng băng khi địch áp sát nhà mình */
-function castSpells(f: Fight) {
+/** Phép: người chơi bấm lúc nào phát lúc đó. Phó tướng thì thả thiên thạch khi địch đã ra đông, đóng băng khi địch áp sát nhà mình */
+function castSpells(f: Fight, asked: [boolean, boolean]) {
   for (const side of [0, 1] as Side[]) {
     const s = f.spells[side];
     if (!s) continue;
     const foes = f.units.filter((u) => u.side !== side && u.hp > 0);
     if (!foes.length) continue;
+    const near = foes.some((u) => ROAD_LENGTH - u.prog < RULES.freeze.near);
+    if (!asked[side]) {
+      // tự bấm mà quên thì vẫn phát khi địch đã tới cửa: phép mua rồi không bao giờ phí
+      if (!led(f, side) ? !near : s === "freeze" ? !near && f.t < RULES.freeze.after : f.t < RULES.meteor.after) continue;
+    }
     if (s === "freeze") {
-      const near = foes.some((u) => ROAD_LENGTH - u.prog < RULES.freeze.near);
-      if (!near && f.t < 14) continue;
       for (const u of foes) u.frozenUntil = f.t + RULES.freeze.sec;
       const c = foes[0];
       f.events.push({ type: "spell", side, kind: s, x: c.x, z: c.z, at: f.t });
     } else {
-      if (f.t < RULES.meteor.after) continue;
       let best = foes[0];
       let most = -1;
       for (const u of foes) {
@@ -201,7 +256,7 @@ function castSpells(f: Fight) {
       }
       f.events.push({ type: "spell", side, kind: s, x: best.x, z: best.z, at: f.t });
       for (let i = 0; i < RULES.meteor.count; i++) {
-        const p = roadAt(best.dist + (i - 1) * 0.7);
+        const p = roadAt(best.dist + (i - 1) * RULES.meteor.step);
         f.meteors.push({ side, x: p.x, z: p.z, at: f.t + 0.5 + i * RULES.meteor.gap });
       }
     }
@@ -209,12 +264,72 @@ function castSpells(f: Fight) {
   }
 }
 
+const calling = (f: Fight, side: Side, kind: CallKind) => f.callers[side].kind === kind && f.callers[side].until > f.t;
+/** Lúc này phe đó hô được không (nút bấm và luật dùng chung) */
+export const canCall = (f: Fight, side: Side) => !f.over && f.callers[side].left > 0 && f.t >= f.callers[side].next && !f.callers[side].warn;
+
+/** Phó tướng đang cầm quân: được giao, hoặc người chơi bỏ quên chưa bấm gì */
+const led = (f: Fight, side: Side) => {
+  const c = f.callers[side];
+  return c.auto || (!c.own && c.metAt > 0 && f.t - c.metAt >= RULES.call.idle);
+};
+
+/** Phó tướng chọn lệnh: địch đang Xung Phong thì đỡ, quân mình đang đập Pha Lê hoặc quá nửa đã giáp mặt thì xông lên */
+function lieutenant(f: Fight, side: Side): CallKind | null {
+  if (!led(f, side) || !canCall(f, side)) return null;
+  let all = 0;
+  let busy = 0;
+  let siege = 0;
+  for (const u of f.units) {
+    if (u.side !== side) continue;
+    all++;
+    if (u.target) busy++;
+    if (u.siege) siege++;
+  }
+  if (busy && calling(f, (1 - side) as Side, "charge")) return "guard";
+  return siege || (busy && busy * 2 >= all) ? "charge" : null;
+}
+
+/** Hiệu Lệnh ở bước này; trả về phe nào vừa bấm phép */
+function takeCommands(f: Fight): [boolean, boolean] {
+  const spell: [boolean, boolean] = [false, false];
+  // cả hai phe quyết theo cùng một cảnh rồi mới cùng hô
+  const want = ([0, 1] as Side[]).map((side) => lieutenant(f, side));
+  for (const side of [0, 1] as Side[]) {
+    const c = f.callers[side];
+    const call = (kind: CallKind) => {
+      c.left--;
+      c.kind = kind;
+      c.until = f.t + RULES.call.sec;
+      c.next = f.t + RULES.call.gap;
+      c.warn = null;
+      f.events.push({ type: "call", side, kind });
+    };
+    for (const o of c.cmds) {
+      if (o.at !== f.n) continue;
+      if (o.kind !== "auto") c.own = true;
+      if (o.kind === "meteor" || o.kind === "freeze") spell[side] ||= f.spells[side] === o.kind;
+      else if (o.kind === "auto" || o.kind === "manual") c.auto = o.kind === "auto";
+      else if (canCall(f, side)) call(o.kind);
+    }
+    if (c.warn && f.t >= c.warnAt) call(c.warn);
+    else if (want[side] && led(f, side) && canCall(f, side)) {
+      c.warn = want[side];
+      c.warnAt = f.t + RULES.call.lead;
+      f.events.push({ type: "warn", side, kind: c.warn });
+    }
+  }
+  return spell;
+}
+
 /** Chạy một bước. Đòn của mọi người tính cùng lúc rồi mới trừ máu: hai phe không ai được đánh trước */
 export function stepFight(f: Fight, dt = DT) {
   if (f.over) return;
   f.t += dt;
+  f.n++;
   const hits: Hit[] = [];
-  castSpells(f);
+  castSpells(f, takeCommands(f));
+  const force = ([0, 1] as Side[]).map((s) => (calling(f, s, "charge") ? CALLS.charge.mul : 1));
 
   for (const u of f.units) {
     if (u.hp <= 0) continue;
@@ -237,30 +352,34 @@ export function stepFight(f: Fight, dt = DT) {
     u.target = best?.id ?? 0;
     u.siege = false;
     if (best) {
+      f.callers[u.side].metAt ||= f.t;
       if (u.cooldown <= 0) {
         u.cooldown += 1 / d.rate;
         u.hitAt = f.t;
         const strong = BEATS[u.kind] === best.kind;
-        hits.push({ to: best, damage: u.damage * (strong ? RULES.counter : 1) });
+        const damage = u.damage * force[u.side];
+        hits.push({ to: best, damage: damage * (strong ? RULES.counter : 1), by: u.kind, strong });
         // đòn quét: trúng thêm những kẻ đứng sát đích
         let more = d.sweep;
         for (const o of f.units) {
           if (more <= 0) break;
           if (o === best || o.side === u.side || o.hp <= 0 || (TROOPS[o.kind].flying && !d.air) || Math.abs(o.prog - best.prog) > 0.9) continue;
-          hits.push({ to: o, damage: u.damage * (BEATS[u.kind] === o.kind ? RULES.counter : 1) });
+          const hard = BEATS[u.kind] === o.kind;
+          hits.push({ to: o, damage: damage * (hard ? RULES.counter : 1), by: u.kind, strong: hard });
           more--;
         }
-        f.events.push(d.range > 2 ? { type: "shoot", from: u.id, to: best.id, x: u.x, z: u.z, tx: best.x, tz: best.z } : { type: "strike", x: best.x, z: best.z, by: u.id, strong });
+        f.events.push(d.range > 2 ? { type: "shoot", from: u.id, to: best.id, x: u.x, z: u.z, tx: best.x, tz: best.z, strong } : { type: "strike", x: best.x, z: best.z, by: u.id, strong });
       }
       continue;
     }
     const left = ROAD_LENGTH - u.prog;
     if (left <= GATE + (d.range > 2 ? 2 : 0)) {
       u.siege = true;
+      f.siegeAt[u.side] ||= f.t;
       if (u.cooldown <= 0) {
         u.cooldown += 1 / d.rate;
         u.hitAt = f.t;
-        const dmg = u.damage * RULES.siege * (f.round >= RULES.sudden ? 2 : 1);
+        const dmg = u.damage * force[u.side] * d.siege * RULES.siege * (f.round >= RULES.sudden ? 2 : 1);
         const foe = (1 - u.side) as Side;
         f.core[foe] = Math.max(0, f.core[foe] - dmg);
         f.events.push({ type: "siege", side: foe, damage: dmg, x: u.x, z: u.z });
@@ -289,13 +408,19 @@ export function stepFight(f: Fight, dt = DT) {
   for (const m of f.meteors) {
     if (m.at > f.t) continue;
     f.events.push({ type: "meteor", x: m.x, z: m.z, r: RULES.meteor.radius });
-    for (const u of f.units) if (u.side !== m.side && u.hp > 0 && far2(u.x, u.z, m.x, m.z) <= RULES.meteor.radius * RULES.meteor.radius) hits.push({ to: u, damage: RULES.meteor.damage });
+    for (const u of f.units) if (u.side !== m.side && u.hp > 0 && far2(u.x, u.z, m.x, m.z) <= RULES.meteor.radius * RULES.meteor.radius) hits.push({ to: u, damage: RULES.meteor.damage, by: "spell" });
   }
   if (f.meteors.length) f.meteors = f.meteors.filter((m) => m.at > f.t);
 
+  const shield = ([0, 1] as Side[]).map((s) => (calling(f, s, "guard") ? CALLS.guard.mul : 1));
   for (const h of hits) {
     if (h.to.hp <= 0) continue;
-    h.to.hp -= h.damage;
+    const damage = h.damage * shield[h.to.side];
+    const d = f.dealt[1 - h.to.side];
+    const real = Math.min(h.to.hp, damage);
+    d[h.by] += real;
+    if (h.strong) d.strong += real;
+    h.to.hp -= damage;
     h.to.hurtAt = f.t;
     if (h.to.hp > 0) continue;
     h.to.hp = 0;
@@ -303,11 +428,14 @@ export function stepFight(f: Fight, dt = DT) {
     f.events.push({ type: "fall", id: h.to.id, side: h.to.side, kind: h.to.kind, x: h.to.x, z: h.to.z });
   }
   if (f.units.some((u) => u.hp <= 0)) f.units = f.units.filter((u) => u.hp > 0);
-  if (f.core[0] <= 0 || f.core[1] <= 0 || f.t >= RULES.fightTime || (!f.units.length && !f.meteors.length)) {
+  if (f.core[0] <= 0 || f.core[1] <= 0 || f.t >= RULES.fightTime || (!f.units.length && !f.meteors.length) || ([0, 1] as Side[]).some((s) => sacked(f, s))) {
     f.over = true;
     f.events.push({ type: "end" });
   }
 }
+
+/** Đối phương hết quân mà mình đã đập Pha Lê đủ lâu: thu quân, khỏi bắt ai ngồi xem đập đá */
+const sacked = (f: Fight, side: Side) => f.siegeAt[side] > 0 && f.t - f.siegeAt[side] >= RULES.siegeTime && f.units.every((u) => u.side === side);
 
 /** Chạy liền tới hết hiệp (máy chủ, test) */
 export function runFight(f: Fight) {

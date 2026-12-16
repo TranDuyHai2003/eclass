@@ -9,7 +9,7 @@ import { PhaoDaiError } from "@/lib/phao-dai/service";
 import { generateQuestion } from "@/lib/phao-dai/questions";
 import { readToken } from "@/lib/phao-dai/token";
 import { HOME_RULES, prizeOf, lootOf, newHome, storageCap } from "@/lib/phao-dai/duel/home";
-import { advise, autoOrders } from "@/lib/phao-dai/duel/match";
+import { advise, autoOrders, playRound } from "@/lib/phao-dai/duel/match";
 import { RULES } from "@/lib/phao-dai/duel/rules";
 import type { MatchState, Orders } from "@/lib/phao-dai/duel/types";
 import { duelAnswer, duelQuestion, duelRound, getLobby, quitMatch, startMatch, updateHome } from "@/lib/phao-dai/duel/service";
@@ -270,6 +270,37 @@ describe("trận với máy", () => {
     assert.equal((await row(p.home)).stone, want);
   });
 
+  test("ra quân hai bước: khoá đội hình, diễn xong gửi lệnh đã bấm; máy chủ đánh lại đúng từng lệnh; không trả lời hay đổi quân giữa trận được", async () => {
+    const p = await player(null);
+    const m = await startMatch(p.c, "bot:normal", NOW);
+    const q = await duelQuestion(p.c, { match: m.id, topics: [] }, NOW);
+    const { state } = await duelAnswer(p.c, { match: m.id, token: q.token, choice: rightOf(p.c.userId, q.token, NOW) }, NOW);
+    const orders = autoOrders(state.sides[0], advise(state), 5);
+    const body = { match: m.id, round: 1, orders };
+    const open = await duelRound(p.c, { ...body, open: true }, NOW);
+    assert.ok(open.open && open.state.correct === 1 && open.state.round === 1, "câu đúng còn nguyên để tính lượt Hiệu Lệnh");
+    assert.deepEqual(await duelRound(p.c, { ...body, open: true }, NOW), open, "gửi lặp không khoá hai lần");
+    await assert.rejects(duelQuestion(p.c, { match: m.id, topics: [] }, NOW), fails(409, /xuất quân/));
+    await assert.rejects(duelRound(p.c, { ...body, orders: { squads: { guard: 1 }, gear: 0, spell: null } }, NOW), fails(409));
+    assert.deepEqual((await getLobby(p.c, NOW)).match?.open, orders, "tải lại trang: biết hiệp đang diễn dở");
+    const cmds = [{ at: 330, kind: "guard" }, { at: 470, kind: "charge" }, { at: 700, kind: "charge" }] as const;
+    const junk = [{ at: 1.5, kind: "charge" }, { at: 3, kind: "nuke" }, null, { kind: "guard" }];
+    const r = await duelRound(p.c, { ...body, cmds: [...cmds, ...junk], auto: false }, NOW);
+    const here = playRound(open.state, { ...orders, cmds: [...cmds], auto: false });
+    r.coreAfter.forEach((c, i) => assert.ok(Math.abs(c - here.coreAfter[i]) < 0.002));
+    assert.deepEqual(r.kills, here.kills);
+    assert.deepEqual(await duelRound(p.c, { ...body, cmds: [], auto: true }, NOW), r, "gửi lại với lệnh khác vẫn là kết quả đã chốt");
+    await assert.rejects(duelRound(p.c, { ...body, open: true }, NOW), fails(409));
+    assert.equal((await getLobby(p.c, NOW)).match?.open, null);
+    assert.equal(r.state.round, 2);
+  });
+  test("trận lưu từ bản cũ (đang ở hiệp 6, không có lệnh giữa trận) vẫn đánh nốt được", async () => {
+    const p = await player(null);
+    const m = await startMatch(p.c, "bot:easy", NOW);
+    await prisma.duelMatch.update({ where: { id: m.id }, data: { state: JSON.parse(JSON.stringify({ ...m.state, round: 6 })), round: 6, last: { orders: NONE, res: { old: true } } } });
+    assert.equal((await getLobby(p.c, NOW)).match?.open, null);
+    assert.ok((await duelRound(p.c, { match: m.id, round: 6, orders: NONE }, NOW)).end);
+  });
   test("thưởng hệ thống chỉ 5 trận máy đầu mỗi ngày (giờ Việt Nam), sau đó vẫn có phần trả lời đúng", async () => {
     const p = await player(null);
     for (let i = 0; i < 5; i++) assert.equal((await raid(p, "bot:easy", 1)).end.prize, prizeOf("easy", 1));
@@ -369,7 +400,7 @@ describe("công nhà bạn", () => {
     const m = await startMatch(a.c, b.home, t);
     await quitMatch(a.c, m.id, t);
     const m2 = await startMatch(a.c, b.home, t); // bỏ ngay từ đầu thì vào lại được
-    await duelRound(a.c, { match: m2.id, round: 1, orders: NONE }, t);
+    await duelRound(a.c, { match: m2.id, round: 1, orders: NONE, open: true }, t); // đã ra quân, thấy sắp thua rồi bỏ: vẫn là một lần công
     await quitMatch(a.c, m2.id, t);
     await assert.rejects(startMatch(a.c, b.home, t), fails(409, /vừa công/));
   });

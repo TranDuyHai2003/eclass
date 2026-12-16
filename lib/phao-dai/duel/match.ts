@@ -1,6 +1,6 @@
 /** Luật cả trận: đầu hiệp phát vàng, trả lời được Pha Lê nhỏ, kiểm lệnh ra quân, đánh một hiệp, tính sao. Thuần, chạy ở máy chủ lẫn máy người chơi. */
 import { createRng } from "@/lib/world/rng";
-import { createFight, runFight, unitCount } from "./fight";
+import { createFight, foeCorrect, runFight, unitCount } from "./fight";
 import { COUNTER, coreHp, roundGold, RULES, SPELLS, TROOPS, TROOP_KINDS } from "./rules";
 import type { Home, MatchEnd, MatchState, Orders, RoundResult, Side, SideState, TroopKind } from "./types";
 
@@ -78,17 +78,9 @@ export const advise = (m: MatchState): TroopKind => COUNTER[scout(m)];
 
 const pay = (s: SideState, o: Orders): SideState => ({ ...s, gold: s.gold - ordersCost(o), crystals: s.crystals - ordersCrystals(s, o), gear: s.gear + o.gear });
 
-/** Pha Lê nhỏ đối thủ có trong hiệp: như thể họ cũng trả lời `RULES.questions` câu */
-function foeCrystals(m: MatchState) {
-  const rng = createRng(m.seed * 31 + m.round * 977);
-  let n = 0;
-  for (let i = 0; i < RULES.questions; i++) if (rng.chance(m.foeSkill)) n++;
-  return n;
-}
-
 /** Lệnh đối thủ của hiệp sắp đánh */
 export function foeTurn(m: MatchState): { side: SideState; orders: Orders } {
-  const s = { ...m.sides[1], crystals: m.sides[1].crystals + foeCrystals(m) };
+  const s = { ...m.sides[1], crystals: m.sides[1].crystals + foeCorrect(m) };
   return { side: s, orders: autoOrders(s, scout(m), m.seed + m.round * 7919) };
 }
 

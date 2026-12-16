@@ -10,6 +10,14 @@ export type Side = 0 | 1;
 export type TroopKind = "guard" | "wolf" | "archer" | "bat" | "golem";
 /** Phép chọn trước khi giao tranh, tự phát đúng lúc (fight.ts) */
 export type SpellKind = "meteor" | "freeze";
+/** Hiệu Lệnh hô giữa trận */
+export type CallKind = "charge" | "guard";
+/** Một lệnh bấm giữa lúc giao tranh: ở bước thứ mấy của hiệp (fight.ts `Fight.n`) */
+export interface Command {
+  at: number;
+  /** auto / manual: giao cho phó tướng hô thay, lấy lại quyền hô */
+  kind: CallKind | SpellKind | "auto" | "manual";
+}
 
 /** Tháp nhà: không có Trại Lính (quân xuất từ lâu đài) */
 export type HomeTowerKind = Exclude<TowerKind, "barracks">;
@@ -51,6 +59,9 @@ export interface Orders {
   /** Nâng khí giới lên mấy bậc trong hiệp này (0…3) */
   gear: number;
   spell: SpellKind | null;
+  /** Lệnh đã bấm giữa trận; `auto` false = tự hô từ đầu hiệp (bỏ trống = phó tướng hô thay) */
+  cmds?: Command[];
+  auto?: boolean;
 }
 
 /** Trạng thái trận giữa hai hiệp; máy chủ giữ bản gốc, máy người chơi nhận bản sao */

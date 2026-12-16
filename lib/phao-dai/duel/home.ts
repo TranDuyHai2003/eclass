@@ -107,7 +107,7 @@ export type BotLevel = "easy" | "normal" | "hard";
 export const BOTS: Record<BotLevel, { name: string; skill: number; /** Hệ số thưởng sao */ prize: number; blurb: string }> = {
   easy: { name: "Trại Rừng Xanh", skill: 0.35, prize: 0.6, blurb: "Quân ít, hợp để làm quen." },
   normal: { name: "Đồn Đá Xám", skill: 0.6, prize: 1, blurb: "Ngang sức với nhà của em." },
-  hard: { name: "Thành Hắc Nguyệt", skill: 0.85, prize: 1.4, blurb: "Quân mạnh, phải đọc đúng trinh sát." },
+  hard: { name: "Thành Hắc Nguyệt", skill: 0.7, prize: 1.4, blurb: "Quân mạnh, phải đọc đúng trinh sát." },
 };
 /** Thưởng của hệ thống theo số sao; nhà máy càng khó thưởng càng nhiều, công bạn thì như mức Vừa */
 export const prizeOf = (bot: BotLevel | null, stars: number) => Math.round(HOME_RULES.prize[stars] * (bot ? BOTS[bot].prize : 1));

@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { playDuel } from "@/lib/phao-dai/duel/bot";
 import { CORES, DUEL_MAP, PADS, ROAD, ROAD_LENGTH, roadAt, SLOTS } from "@/lib/phao-dai/duel/field";
-import { createFight, runFight, unitCount } from "@/lib/phao-dai/duel/fight";
+import { callsOf, canCall, createFight, runFight, stepFight, unitCount, type DuelEvent } from "@/lib/phao-dai/duel/fight";
 import { actionCost, applyHome, botHome, HOME_RULES, homePower, lootOf, newHome, safeStone, storageCap } from "@/lib/phao-dai/duel/home";
 import { advise, answer, autoOrders, checkOrders, createMatch, foeTurn, matchEnd, playRound, prepare, scout } from "@/lib/phao-dai/duel/match";
-import { BEATS, COUNTER, RULES, TROOPS, TROOP_KINDS } from "@/lib/phao-dai/duel/rules";
-import type { Home, MatchState, Orders, TroopKind } from "@/lib/phao-dai/duel/types";
+import { BEATS, CALLS, COUNTER, RULES, TROOPS, TROOP_KINDS } from "@/lib/phao-dai/duel/rules";
+import { Narrator, tellRound } from "@/lib/phao-dai/duel/story";
+import type { Command, Home, MatchState, Orders, TroopKind } from "@/lib/phao-dai/duel/types";
 import { distanceToRoad } from "@/lib/phao-dai/map";
 
 const bare = (): Home => ({ castle: 1, army: 1, towers: [], defense: ["guard", "wolf", "bat"] });
@@ -78,7 +79,8 @@ describe("giao tranh", () => {
     const towers = clash(army, NONE, bare(), { ...bare(), towers: [0, 1, 2, 3].map((slot) => ({ slot, kind: "cannon" as const, level: 2 })) }).core[1];
     assert.ok(towers > plain, `${towers} ≤ ${plain}`);
     assert.ok(clash(army, { ...NONE, spell: "meteor" }).core[1] > plain);
-    assert.ok(clash(army, { ...NONE, spell: "freeze" }).core[1] > plain);
+    const frozen = clash({ ...army, spell: "freeze" }, army);
+    assert.ok(frozen.kills[0] > frozen.kills[1], `đóng băng lúc giáp mặt: ${frozen.kills}`);
   });
   test("mọi lệnh đều kết thúc trong giờ, không quá số quân", () => {
     const f = clash(only("golem", 24), only("golem", 24));
@@ -87,12 +89,114 @@ describe("giao tranh", () => {
   });
 });
 
+describe("Hiệu Lệnh giữa trận", () => {
+  const fight = (mine: Partial<Orders>, correct = 0, theirs: Partial<Orders> = {}) => {
+    const m = { ...createMatch(bare(), bare(), 1, 0), correct };
+    return createFight(m, [{ ...only("guard", 4), auto: false, ...mine }, { ...only("guard", 4), auto: false, ...theirs }]);
+  };
+  const run = (f: ReturnType<typeof fight>) => {
+    const log: (DuelEvent & { n: number })[] = [];
+    while (!f.over) {
+      stepFight(f);
+      for (const e of f.events) log.push({ ...e, n: f.n });
+      f.events.length = 0;
+    }
+    return log;
+  };
+  const calls = (log: ReturnType<typeof run>, side: number) => log.filter((e) => e.type === "call" && e.side === side);
+  const meet = run(fight({})).find((e) => e.type === "strike")!.n;
+  const at = (n: number, kind: Command["kind"]): Command => ({ at: n, kind });
+
+  test("mỗi câu đúng thêm một lượt; hết lượt hoặc chưa hết giờ nghỉ thì lệnh bị bỏ qua", () => {
+    assert.deepEqual(callsOf({ ...createMatch(bare(), bare(), 1, 0), correct: 2 }), [RULES.call.base + 2, RULES.call.base]);
+    const spam = Array.from({ length: 900 }, (_, i) => at(i + 1, "charge"));
+    for (const correct of [0, 1, 2]) {
+      const log = calls(run(fight({ cmds: spam }, correct)), 0);
+      assert.equal(log.length, RULES.call.base + correct);
+      log.forEach((e, i) => i && assert.ok((e.n - log[i - 1].n) / 30 >= RULES.call.gap - 0.05));
+    }
+  });
+  test("Xung Phong và Thủ Thế đúng lúc giáp mặt đều đổi được cục diện; Thủ Thế đỡ được Xung Phong", () => {
+    const left = (a: Command[], b: Command[] = []) => {
+      const f = fight({ cmds: a }, 0, { cmds: b.length ? b : [at(1, "manual")] });
+      run(f);
+      return f.kills[0] - f.kills[1];
+    };
+    const none = left([at(1, "manual")]);
+    assert.equal(none, 0);
+    const twice = (k: Command["kind"]) => [at(meet, k), at(meet + 150, k)];
+    assert.ok(left(twice("charge")) > 0 && left(twice("guard")) > 0);
+    assert.ok(left(twice("guard"), twice("charge")) >= left([at(1, "manual")], twice("charge")) + 1);
+    assert.ok(CALLS.charge.mul * CALLS.guard.mul > 0.95 && CALLS.charge.mul * CALLS.guard.mul < 1.1, "đỡ đúng lúc thì hoà, không lãi hơn");
+  });
+  test("đối thủ và phó tướng giơ cờ trước khi hô; giao cho phó tướng giữa chừng thì từ đó mới hô", () => {
+    const log = run(fight({}, 0, { auto: true }));
+    const warn = log.filter((e) => e.type === "warn");
+    assert.ok(calls(log, 1).length > 0 && warn.length >= calls(log, 1).length);
+    assert.ok((calls(log, 1)[0].n - warn[0].n) / 30 >= RULES.call.lead - 0.05);
+    const late = run(fight({ cmds: [at(5, "manual"), at(meet + 90, "auto")] }));
+    assert.ok(calls(late, 0).length > 0 && calls(late, 0).every((e) => e.n > meet + 90));
+  });
+  test("ngồi xem không bấm gì thì phó tướng hô giúp sau một lúc; đã tự bấm thì thôi", () => {
+    const idle = calls(run(fight({})), 0);
+    assert.ok(idle.length > 0 && (idle[0].n - meet) / 30 >= RULES.call.idle);
+    assert.equal(calls(run(fight({ cmds: [at(meet, "guard")] })), 0).length, 1);
+  });
+  test("phép đã mua: bấm lúc nào phát lúc đó, không mua thì bấm không ra; quên bấm thì vẫn phát khi địch tới cửa", () => {
+    const cast = (o: Partial<Orders>, enemy = only("guard", 4)) => run(createFight(createMatch(bare(), bare(), 1, 0), [{ ...NONE, auto: false, ...o }, enemy])).filter((e) => e.type === "spell");
+    assert.equal(cast({ spell: "meteor", cmds: [at(40, "meteor")] })[0].n, 40);
+    assert.equal(cast({ spell: null, cmds: [at(40, "meteor")] }).length, 0);
+    assert.equal(cast({ spell: "freeze", cmds: [at(40, "meteor")] }).length, 1);
+  });
+  test("canCall khớp với luật: nút sáng là bấm được", () => {
+    const f = fight({});
+    stepFight(f);
+    assert.ok(canCall(f, 0));
+    f.callers[0].cmds.push(at(f.n + 1, "guard"));
+    stepFight(f);
+    assert.equal(canCall(f, 0), false);
+  });
+  test("cả hai quân chạm trán gần như cùng lúc dù nhanh chậm khác nhau", () => {
+    const first = TROOP_KINDS.map((k) => {
+      const f = createFight(createMatch(bare(), bare(), 1, 0), [{ ...only(k, 3), auto: false }, { ...only(k, 3), auto: false }]);
+      while (!f.units.some((u) => u.target)) stepFight(f);
+      return f.t;
+    });
+    assert.ok(Math.max(...first) - Math.min(...first) < 3 && Math.max(...first) < 13, first.join());
+  });
+});
+
+describe("trận tự kể chuyện", () => {
+  test("tường thuật: nói chuyện khắc chế, hết quân, đập Pha Lê; không nói lại cùng một câu", () => {
+    const f = createFight(createMatch(bare(), bare(), 1, 0), [only("wolf", 6), only("archer", 2)]);
+    const n = new Narrator(f);
+    const said: string[] = [];
+    while (!f.over) {
+      stepFight(f);
+      const line = n.hear(f, f.events);
+      if (line) said.push(line.text);
+      f.events.length = 0;
+    }
+    assert.ok(said.some((s) => s.includes("Sói của em")) && said.some((s) => s.includes("hết quân")) && said.some((s) => s.includes("đập Pha Lê")), said.join(" | "));
+    assert.equal(new Set(said).size, said.length);
+  });
+  test("hết hiệp: nói đúng vì sao thắng, vì sao thua", () => {
+    const rich = { ...createMatch(bare(), { ...bare(), defense: ["archer", "archer", "archer"] }, 7, 0) };
+    const good = tellRound({ ...rich, sides: [{ ...rich.sides[0], gold: 400 }, rich.sides[1]] }, only("wolf", 4));
+    assert.equal(good.hero?.kind, "wolf");
+    assert.match(good.why, /khắc chế/);
+    const bad = tellRound(rich, only("bat", 2));
+    assert.match(bad.why, /Xạ Thủ của địch khắc chế/);
+    assert.ok(bad.next);
+  });
+});
+
 describe("trận đấu", () => {
   test("diễn lại ở máy người chơi ra đúng kết quả máy chủ", () => {
     let m: MatchState = createMatch(newHome(), newHome(), 42, 0.6);
     for (let i = 0; i < 3 && m.winner === null; i++) {
       answer(m, true);
-      const mine = autoOrders(m.sides[0], advise(m), 9 + i);
+      const mine: Orders = { ...autoOrders(m.sides[0], advise(m), 9 + i), auto: false, cmds: [{ at: 330, kind: "guard" }, { at: 520, kind: "charge" }, { at: 600, kind: "auto" }] };
       const r = playRound(m, mine);
       const again = prepare(JSON.parse(JSON.stringify(m)), mine);
       assert.deepEqual(again.orders[1], r.foeOrders);
