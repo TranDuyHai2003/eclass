@@ -27,7 +27,7 @@ THUMB = ARGS[0] == "thumb"
 if THUMB:
     ARGS = ARGS[1:]
 OUT = ARGS[0]
-SHOTS = ARGS[1] if len(ARGS) > 1 else None
+SHOTS = (ARGS[1] or None) if len(ARGS) > 1 else None
 ONLY = ARGS[2].split(",") if len(ARGS) > 2 else None
 R = "root"
 TAU = math.tau
@@ -598,7 +598,7 @@ def cannon(lv):
 
 
 def cannon_head(lv):
-    """Nòng pháo trên giá gỗ; gốc ở trục xoay. Cấp 1: nòng sắt bụng tròn. Cấp 2: nòng đôi đai vàng, sừng ngắm. Cấp 3: đầu rồng đồng ngậm lửa"""
+    """Nòng pháo trên giá gỗ; gốc ở trục xoay. Cấp 1: nòng sắt bụng tròn. Cấp 2: nòng đôi đai vàng, sừng ngắm. Cấp 3: thần công đồng miệng loe, hai nòng phụ"""
     k = 1 + 0.15 * lv
     up = Vector((0, 0.22, 1)).normalized()
     side = Vector((0, up.z, -up.y))
@@ -644,37 +644,25 @@ def cannon_head(lv):
         spike(at(0.31, 0, 0.16), at(0.24, 0, 0.36), 0.05, GOLD, GOLD_HI)
         gem_a(at(0.0, 0, 0.15), side, 0.06, 0.13, RED, RED_HI, lin("#ffd0a0"), random.Random(2), 5, 0.4, 0.4)
         return
-    # ── đầu rồng đồng: nặn một khối liền ──
-    A, B, C = lin("#8a3c14"), lin("#e08a2c"), lin("#ffd98a")
-    q = lambda z, x=0.0, y=0.0: tuple(at(z, x, y))
-    cl = Clay()
-    cl.limb([q(-0.30), q(0.0), q(0.30)], [0.20 * k, 0.205 * k, 0.17 * k], A * 1.15, R, 0.05)
-    cl.ball(q(0.44, 0, 0.06), (0.215 * k, 0.175 * k, 0.20 * k), B, R, 0.06)
-    cl.limb([q(0.50, 0, 0.09), q(0.74, 0, 0.085), q(0.90, 0, 0.085)], [0.15 * k, 0.115 * k, 0.095 * k], B, R, 0.07, c1=C)
-    cl.limb([q(0.40, 0, -0.10), q(0.62, 0, -0.175), q(0.80, 0, -0.18)], [0.12 * k, 0.085 * k, 0.065 * k], B * 0.9, R, 0.04, c1=C * 0.9)
+    # ── súng thần công hoàng gia: nòng đồng lớn miệng loe, đai vàng, hai nòng phụ ──
+    A, B, C = lin("#7d3411"), lin("#d97f2a"), lin("#ffd08a")
+    barrel([(-0.40, 0.07), (-0.31, 0.20), (-0.06, 0.245), (0.14, 0.215), (0.50, 0.17), (0.56, 0.18), (0.70, 0.265), (0.78, 0.27), (0.80, 0.235)], 14, [A, A, B, B, B * 1.1, GOLD, GOLD_HI, GOLD_HI, GOLD], 0, 0.02)
+    bore_a(at(0.805, 0, 0.02), up, 0.195 * k, 14)
+    for z, r in ((-0.10, 0.255), (0.16, 0.225), (0.42, 0.19)):
+        barrel([(z, r - 0.03), (z + 0.015, r + 0.03), (z + 0.085, r + 0.03), (z + 0.10, r - 0.04)], 14, [GOLD_D, GOLD, GOLD_HI, GOLD], 0, 0.02)
+    ball_a(at(-0.44, 0, 0.02), 0.085 * k, GOLD_D, GOLD_HI, 6, 4)
     for s in (1, -1):
-        cl.limb([q(0.44, s * 0.16, 0.185), q(0.60, s * 0.135, 0.205), q(0.71, s * 0.07, 0.165)], [0.045 * k, 0.05 * k, 0.025 * k], A, R, 0.025, c1=B)
-        cl.ball(q(0.90, s * 0.055, 0.135), 0.045 * k, C, R, 0.03)
-        cl.ball(q(0.42, s * 0.19, -0.03), (0.06 * k, 0.09 * k, 0.10 * k), A * 1.2, R, 0.05)
-    mid = at(0.5)
-    cl.mesh(335, 0.022, lambda V, N, col: col * (0.82 + 0.34 * np.clip(N[:, 1:2], -0.6, 1)), 0.35, 0.45)
-    ball_a(at(0.60, 0, -0.055), 0.095 * k, lin("#ff4a08"), lin("#fff2a0"), 6, 4, glow=1.0)
-    for z in (0.02,):
-        rod_a([at(z), at(z + 0.015), at(z + 0.07), at(z + 0.085)], [(0.19 * k), (0.235 * k), (0.23 * k), (0.18 * k)], [GOLD_D, GOLD, GOLD_HI, GOLD], 10, smooth=60)
-    for s in (1, -1):
-        c, d = at(0.60, s * 0.135, 0.125), Vector((s * 0.70, 0.30, 0.65)).normalized()
-        orb(c, 0.058 * k, lin("#ffb000"), lin("#fff07a"), 6, 4, glow=1.0)
-        w = d.cross(Vector((0, 1, 0))).normalized()
-        e, c = Faces(), c + d * 0.062 * k
-        e.q([c + w * 0.018, c + Vector((0, 0.055, 0)), c - w * 0.018, c - Vector((0, 0.055, 0))], VOID, d)
-        e.done()
-        rod_a([at(0.40, s * 0.13, 0.18), at(0.22, s * 0.215, 0.29), at(0.02, s * 0.23, 0.35), at(-0.14, s * 0.17, 0.48)], [0.07 * k, 0.058 * k, 0.036 * k, 0.004], [lin("#8a6240"), lin("#d8b98a"), lin("#fff0cc"), lin("#ffffff")], 5)
-        spike(at(0.38, s * 0.16, 0.02), at(0.14, s * 0.42, 0.09), 0.085, RED, RED_HI)
-        spike(at(0.40, s * 0.15, -0.09), at(0.20, s * 0.34, -0.12), 0.06, RED, RED_HI)
-        for z, x, y, l in ((0.90, 0.06, 0.02, -0.11), (0.76, 0.095, 0.005, -0.08), (0.80, 0.05, -0.125, 0.09)):
-            spike(at(z, s * x, y), at(z + 0.01, s * x, y + l), 0.03, lin("#ffe9b8"), lin("#ffffff"))
-    for z, l in ((0.34, 0.22), (0.17, 0.19), (0.0, 0.15)):
-        spike(at(z, 0, 0.15), at(z - 0.15, 0, 0.17 + l), 0.07, RED, RED_HI)
+        barrel([(-0.16, 0.05), (-0.10, 0.085), (0.34, 0.07), (0.37, 0.10), (0.47, 0.105), (0.49, 0.09)], 8, [D, M, M * 1.3, GOLD, GOLD_HI, GOLD_HI], s * 0.30, -0.05)
+        bore_a(at(0.494, s * 0.30, -0.05), up, 0.07 * k, 8)
+        # quai cầm cong trên lưng nòng
+        rod_a([at(0.02, s * 0.06, 0.22), at(0.05, s * 0.09, 0.34), at(0.19, s * 0.09, 0.33), at(0.22, s * 0.06, 0.21)], [0.026 * k] * 4, [GOLD_D, GOLD_HI, GOLD_HI, GOLD_D], 4)
+    for q in range(8):
+        a = (q + 0.5) / 8 * TAU
+        e = lambda r, z: at(z, math.cos(a) * r, 0.02 + math.sin(a) * r)
+        spike(e(0.262, 0.73), e(0.315, 0.88), 0.055, GOLD, GOLD_HI)
+    gem_a(at(0.29, 0, 0.20), side, 0.065, 0.14, RED, RED_HI, lin("#ffd0a0"), random.Random(2), 6, 0.4, 0.4)
+    for z, l in ((-0.02, 0.13),):
+        spike(at(z, 0, 0.24), at(z - 0.14, 0, 0.26 + l), 0.06, RED, RED_HI)
 
 
 # ───────────── Sét: tháp đá tím, càng đồng cuộn dây ─────────────
@@ -915,7 +903,7 @@ def frost(lv):
 
 import bmesh  # noqa: E402
 from mathutils import Euler, Matrix  # noqa: E402
-from phao_dai_blender import chisel  # noqa: E402
+from phao_dai_blender import chisel, lump, soften  # noqa: E402
 
 OAK_D, OAK, OAK_HI, CUT = lin("#4b2717"), lin("#94572b"), lin("#dc9c58"), lin("#f3cf94")
 LEAF_D, LEAF, LEAF_HI = lin("#1c5a2c"), lin("#4da02c"), lin("#c4ea4c")
@@ -1837,10 +1825,1061 @@ def moved_b(n0, at):
         p["v"] = [v + Vector(at) for v in p["v"]]
 
 
+# ───────────── CẤP 4: mỗi tháp hai hướng (a = hướng 0, b = hướng 1), PLAN-gameplay mục 2 ─────────────
+# Dáng phải nói ngay được hướng; phần tự quay (nòng xoay, vòng sét, gió tuyết, trái tim) xuất thành tệp xoay-* riêng.
+
+TOP4 = dict(cannon=(1.3, 1.45), tesla=(1.7, 1.8), frost=(1.5, 1.55), archer=(1.4, 1.75), alchemy=(1.5, 1.35), barracks=(1.75, 1.5))
+
+
+def prism_c(P, pts, z, lo, hi, inset=0.72, glow=0.0, rim=None):
+    """Tấm dày vát hai mặt từ đa giác lồi trong mặt phẳng P(u, v, ra ngoài): rìu, tia sét, huy hiệu; mép mỏng, giữa phồng"""
+    m, n = Faces(), len(pts)
+    cu, cv = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+    inner = [(cu + (u - cu) * inset, cv + (v - cv) * inset) for u, v in pts]
+    ax = Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))
+    mid = Vector(P(cu, cv, 0))
+    for s in (1, -1):
+        for i in range(n):
+            j = (i + 1) % n
+            q = [P(*pts[i], 0), P(*pts[j], 0), P(*inner[j], z * s), P(*inner[i], z * s)]
+            to = (Vector(q[0]) + Vector(q[1])) / 2 - mid + ax * s * 0.02
+            k = 0.5 + 0.5 * to.normalized().dot(Vector((-0.4, 0.8, 0.3)))
+            m.q(q, mix(lo, hi, k) if rim is None else rim * (0.75 + 0.45 * k), to)
+        m.q([P(*q, z * s) for q in inner], mix(lo, hi, 0.62 if s > 0 else 0.4), ax * s)
+    return m.done(glow)
+
+
+def spiral_c(a0, turns, n, y, r):
+    """Đường xoắn quanh trục tháp; y(t), r(t) với t từ 0 tới 1"""
+    return [polar(a0 + turns * TAU * i / n, r(i / n), y(i / n)) for i in range(n + 1)]
+
+
+def lava_wall_c(c, n, rows, lo, hi, edge, rng, hot=(lin("#ff3c00"), lin("#ffb02a")), skip=None):
+    """Tường đá đen, dung nham sáng rực trong kẽ"""
+    r = [(y, q - 0.022) for y, q in rows]
+    lathe_a(c, n * 2, [(y, q, mix(*hot, (i + 0.5) / len(r))) for i, (y, q) in enumerate(r)], 80, glow=1.0)
+    stones_a(c, n, rows, tone_a(lo, hi, rows[0][0], rows[-1][0], 0.3), edge, rng, gap=0.026, depth=0.05, skip=skip)
+
+
+CRIM_D, CRIM, CRIM_HI = lin("#5c0c18"), lin("#b81f22"), lin("#ff6a3a")
+BASA_D, BASA, BASA_HI = lin("#1a1424"), lin("#4a3c56"), lin("#a68ba8")
+EMB, EMB_HI = lin("#ff5a0a"), lin("#ffe07a")
+
+
+def wing_c(s, root, wrist, tips, lo, hi, arm):
+    """Cánh rồng: tay cánh, các ngón, màng khoét mép; nhìn được cả hai mặt"""
+    M = lambda p: Vector((p[0] * s, p[1], p[2]))
+    root, wrist, tips = M(root), M(wrist), [M(p) for p in tips]
+    edge = []
+    for a, b in zip(tips, tips[1:] + [root]):
+        edge += [a, a.lerp(b, 0.5).lerp(wrist, 0.26)]
+    edge.append(root)
+    mid = [wrist.lerp(p, 0.55) for p in edge]
+    face = (edge[0] - wrist).cross(edge[4] - wrist).normalized()
+    for q in (1, -1):
+        o = face * 0.008 * q
+        cols = [[lo] * len(edge), [mix(lo, hi, 0.45 + (0.25 if i % 2 else 0)) for i in range(len(edge))], [mix(lo, hi, 1.0 if i % 2 else 0.7) for i in range(len(edge))]]
+        sheet_b([[wrist + o] * len(edge), [p + o for p in mid], [p + o for p in edge]], cols, 0.12, False, face * q)
+    rod_a([root, root.lerp(wrist, 0.5) + Vector((s * 0.10, 0.02, 0)), wrist], [0.085, 0.065, 0.06], [arm[0], arm[1], arm[1]], 5)
+    for p in tips:
+        rod_a([wrist, wrist.lerp(p, 0.5) + Vector((0, 0.04, 0)), p], [0.045, 0.032, 0.006], [arm[1], arm[1], arm[0]], 4)
+    spike(wrist, wrist + Vector((s * 0.04, 0.24, 0.10)), 0.045, lin("#d8b98a"), SNOW)
+
+
+def cannon_a():
+    """Hoả Long: tháp đá đen kẽ dung nham, rồng đỏ quấn quanh, hai cánh xoè sau lưng; đầu rồng là nòng pháo"""
+    rng = random.Random(71)
+    T = TOP4["cannon"][0]
+    lathe_a(O, 16, [(0, 1.04, BASA_D), (0.10, 1.02, BASA), (0.13, 0.97, BASA_HI), (0.14, 0.8, BASA_D)], 50)
+    lava_wall_c(O, 9, [(0.13, 0.90), (0.42, 0.80), (0.70, 0.71), (T - 0.30, 0.66)], BASA_D, lin("#6b566f"), BASA_HI, rng, skip=lambda a, i: abs(a) < 0.2 and i < 2)
+    ring_a(O, 16, T - 0.33, 0.10, 0.66, 0.06, GOLD_D, GOLD_HI)
+    lathe_a(O, 16, [(T - 0.25, 0.66, BASA_D), (T - 0.12, 0.80, BASA), (T - 0.03, 0.82, BASA_HI), (T, 0.79, BASA_HI), (T, 0.60, BASA)], 50)
+    # sàn: đá đen quanh hồ lửa
+    lathe_a(O, 12, [(T + 0.004, 0.66, BASA * 0.8), (T + 0.006, 0.50, BASA * 0.6)], 60)
+    lathe_a(O, 12, [(T + 0.007, 0.50, EMB), (T + 0.008, 0.002, EMB_HI)], 60, glow=1.0)
+    # gai đá đen ngọn cháy quanh vành
+    for k in range(9):
+        a = (k + 0.5) / 9 * TAU
+        h = 0.26 + 0.12 * (0.5 - 0.5 * math.cos(a))
+        gem_a(polar(a, 0.76, T - 0.05), polar(a, 0.42, 1), 0.10, h, BASA_D, BASA, lin("#ff9a3a"), rng, 4, 0.0, 0.45, 1.0)
+    # thân rồng quấn từ chân lên, gai lưng vàng
+    n = 30
+    P = spiral_c(0.62, 1.42, n, lambda t: 0.10 + (T - 0.10) * t ** 1.1, lambda t: 1.0 - 0.20 * t)
+    fat = [0.03 + 0.135 * min(1, i / n * 2.6) for i in range(n + 1)]
+    p = rod_a(P, fat, [CRIM] * (n + 1), 7, smooth=90)
+    out = [Vector((q.x, 0, q.z)).normalized() for q in P]
+    p["vc"] = []
+    for i, v in enumerate(p["v"]):
+        d = (v - P[min(i // 7, n)]).normalized()
+        p["vc"].append(mix(mix(CRIM_D, lin("#e8382a"), 0.35 + 0.62 * d.y + 0.2 * d.dot(out[min(i // 7, n)])), CRIM_D, 0.3 if (i // 7) % 2 else 0))
+    for i in range(5, n, 2):
+        u = (Vector((0, 0.75, 0)) + out[i] * 0.62).normalized()
+        spike(P[i] + u * fat[i] * 0.7, P[i] + u * (fat[i] + 0.15) + (P[i - 1] - P[i]) * 0.5, 0.065, GOLD, GOLD_HI)
+    tuft(R, P[1], P[0] + (P[0] - P[1]) * 0.9, 0.10, 0.04, GOLD, GOLD_HI)
+    for s in (1, -1):
+        wing_c(s, (0.46, T - 0.10, -0.46), (0.86, T + 1.22, -0.74), [(1.50, T + 1.02, -0.62), (1.56, T + 0.34, -0.74), (1.20, T - 0.16, -0.88), (0.78, T - 0.22, -0.92)], CRIM_D, lin("#ff7a2e"), (CRIM_D * 0.8, CRIM))
+        # vuốt bấu vành trước
+        for k in range(3):
+            a = s * (0.46 + 0.13 * k)
+            rod_a([polar(a, 0.70, T + 0.03), polar(a, 0.84, T + 0.05), polar(a, 0.90, T - 0.08), polar(a, 0.86, T - 0.20)], [0.06, 0.062, 0.045, 0.004], [CRIM, CRIM_HI, GOLD, SNOW], 5)
+    # cửa hang lửa
+    arch(0, 0.87, 0.0, 0.36, 0.50, 0.10, BASA, BASA_HI, "glow", 0.12, col=lin("#ff5a0a"))
+    for s in (1, -1):
+        gem_a(polar(s * 0.36, 0.98, 0.0), polar(s * 0.6, 0.3, 1), 0.10, 0.42, BASA_D, BASA, lin("#ff9a3a"), rng, 5, 0.0)
+        gem_a(polar(s * 2.0, 1.0, 0.0), polar(s * 2.0, 0.35, 1), 0.12, 0.5, BASA_D, BASA, lin("#ff9a3a"), rng, 5, 0.0)
+
+
+def dragon_head():
+    """Đầu Hoả Long ngậm lửa; gốc ở trục xoay. Người canh ngồi trên gáy"""
+    k = 1.72
+    up = Vector((0, 0.10, 1)).normalized()
+    side = Vector((0, up.z, -up.y))
+    o = Vector((0, 0.26 * k, -0.16))
+    at = lambda z, x=0.0, y=0.0: o + up * z * k + side * y * k + Vector((x * k, 0, 0))
+    q = lambda z, x=0.0, y=0.0: tuple(at(z, x, y))
+    A, B, C = CRIM_D * 1.2, lin("#c92a24"), lin("#ff8a48")
+    cl = Clay()
+    cl.limb([q(-0.34, 0, -0.16), q(-0.10, 0, -0.04), q(0.26, 0, 0.02)], [0.19 * k, 0.185 * k, 0.17 * k], A, R, 0.05, c1=B)
+    cl.ball(q(0.42, 0, 0.07), (0.225 * k, 0.175 * k, 0.20 * k), B, R, 0.06)
+    cl.limb([q(0.50, 0, 0.10), q(0.72, 0, 0.10), q(0.90, 0, 0.11)], [0.15 * k, 0.115 * k, 0.10 * k], B, R, 0.07, c1=C)
+    cl.limb([q(0.38, 0, -0.11), q(0.60, 0, -0.22), q(0.80, 0, -0.25)], [0.13 * k, 0.09 * k, 0.07 * k], A * 1.1, R, 0.04, c1=B)
+    for s in (1, -1):
+        cl.limb([q(0.42, s * 0.16, 0.20), q(0.60, s * 0.14, 0.225), q(0.73, s * 0.07, 0.18)], [0.05 * k, 0.055 * k, 0.025 * k], A, R, 0.025, c1=B)
+        cl.ball(q(0.91, s * 0.055, 0.165), 0.048 * k, C, R, 0.03)
+        cl.ball(q(0.40, s * 0.20, -0.03), (0.06 * k, 0.09 * k, 0.10 * k), A, R, 0.05)
+    cl.mesh(360, 0.026, lambda V, N, col: col * (0.80 + 0.40 * np.clip(N[:, 1:2], -0.6, 1)), 0.35, 0.45)
+    # lửa ngậm trong họng
+    ball_a(at(0.62, 0, -0.075), 0.115 * k, EMB, lin("#fff6b0"), 7, 5, glow=1.0)
+    gem_a(at(0.66, 0, -0.08), up, 0.085 * k, 0.40 * k, EMB, lin("#ffb02a"), lin("#fff2a0"), random.Random(3), 6, 1.0, 0.25)
+    for s in (1, -1):
+        c, d = at(0.60, s * 0.14, 0.14), Vector((s * 0.70, 0.34, 0.63)).normalized()
+        orb(c, 0.060 * k, lin("#ffc400"), lin("#fff6a0"), 6, 4, glow=1.0)
+        w = d.cross(Vector((0, 1, 0))).normalized()
+        e, c = Faces(), c + d * 0.064 * k
+        e.q([c + w * 0.02, c + Vector((0, 0.07, 0)), c - w * 0.02, c - Vector((0, 0.07, 0))], VOID, d)
+        e.done()
+        bone = [lin("#7a5236"), lin("#d8b98a"), lin("#fff0cc"), lin("#ffffff")]
+        rod_a([at(0.36, s * 0.13, 0.19), at(0.18, s * 0.24, 0.32), at(-0.04, s * 0.27, 0.38), at(-0.20, s * 0.19, 0.54)], [0.075 * k, 0.062 * k, 0.04 * k, 0.004], bone, 5)
+        rod_a([at(0.36, s * 0.20, 0.04), at(0.22, s * 0.33, 0.05), at(0.10, s * 0.36, 0.14)], [0.05 * k, 0.036 * k, 0.004], bone[:2] + bone[3:], 4)
+        # vây má như lửa
+        spike(at(0.34, s * 0.17, 0.00), at(0.06, s * 0.45, 0.0), 0.10, CRIM_HI, GOLD_HI)
+        spike(at(0.38, s * 0.16, -0.10), at(0.12, s * 0.38, -0.16), 0.08, CRIM_HI, GOLD_HI)
+        for z, x, y, l in ((0.92, 0.06, 0.035, -0.13), (0.78, 0.095, 0.02, -0.10), (0.66, 0.11, 0.01, -0.07), (0.80, 0.055, -0.19, 0.10)):
+            spike(at(z, s * x, y), at(z + 0.01, s * x, y + l), 0.036, lin("#ffe9b8"), lin("#ffffff"))
+    spike(at(0.80, 0, -0.28), at(0.74, 0, -0.42), 0.07, GOLD, GOLD_HI)
+    for z, l in ((0.40, 0.20), (0.26, 0.24)):
+        spike(at(z, 0, 0.17), at(z - 0.16, 0, 0.19 + l), 0.085, GOLD, GOLD_HI)
+    # yên cho người canh
+    skin_a([at(z, x, y) for z, y in ((-0.28, 0.10), (-0.17, 0.135), (0.02, 0.18), (0.08, 0.24)) for x in (-0.15, 0, 0.15)], [[i * 3 + j + e for e in (0, 3, 4, 1)] for i in range(3) for j in range(2)], [GOLD_D] * 3 + [lin("#7a2a1a")] * 6 + [GOLD_HI] * 3, 60)
+
+
+STEEL_D, STEEL, STEEL_HI = lin("#2c4270"), lin("#5f8ac6"), lin("#d3e8ff")
+
+
+def shell_c(c, r, h, way=(0, 1, 0)):
+    """Viên đạn đại bác: vỏ đồng, đầu đỏ"""
+    c, w = Vector(c), Vector(way).normalized()
+    rod_a([c, c + w * h * 0.06, c + w * h * 0.62, c + w * h * 0.64, c + w * h * 0.84, c + w * h], [r * 1.08, r, r, r * 0.92, r * 0.62, 0.004], [GOLD_D, GOLD, GOLD_HI, RED, RED_HI, lin("#ffc0a0")], 8, smooth=60)
+
+
+def gear_c(P, r, n=8):
+    """Bánh răng đồng"""
+    ring = lambda q, z: [P(math.sin(i / (n * 2) * TAU) * r * q * (1.0 if i % 2 else 1.22), math.cos(i / (n * 2) * TAU) * r * q * (1.0 if i % 2 else 1.22), z) for i in range(n * 2)]
+    to = Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))
+    N = n * 2
+    sheet_b([ring(1.0, 0.0), ring(1.0, 0.07), ring(0.62, 0.085), ring(0.56, 0.04), ring(0.26, 0.045), ring(0.22, 0.11), ring(0, 0.12)], [[GOLD_D * 0.8] * N, [GOLD_HI] * N, [GOLD] * N, [GOLD_D * 0.5] * N, [COP] * N, [GOLD_HI] * N, [GOLD_HI] * N], to=to)
+
+
+def cannon_b():
+    """Liên Thanh: lô cốt bọc thép, bốn viên đạn khổng lồ ở góc, bánh răng, băng đạn; nòng xoay ở đầu"""
+    rng = random.Random(72)
+    T = TOP4["cannon"][1]
+    lo, hi, E = lin("#a85c26"), lin("#ffc75c"), lin("#fff0c0")
+    t = tone_a(lo, hi, 0, 0.9, 0.4)
+    lathe_a(O, 16, [(0, 0.98, lo * 0.7), (0.10, 0.96, E * 0.85), (0.12, 0.88, lo * 0.6)], 50)
+    stones_a(O, 8, [(0.11, 0.86), (0.36, 0.83), (0.60, 0.80)], t, lin("#ffe09a"), rng, skip=lambda a, i: abs(a) < 0.12)
+    lathe_a(O, 12, [(0.12, 0.80, lo * 0.6), (0.62, 0.76, lo * 0.8)], 60)
+    # giáp thép tám tấm, đinh vàng
+    sk = lambda prof, cols: skirt(O, 8, prof, cols)
+    sk([(0.58, 0.78), (0.62, 0.86), (0.70, 0.865)], [GOLD_D, GOLD_HI])
+    sk([(0.70, 0.83), (T - 0.36, 0.72), (T - 0.34, 0.60)], [STEEL, STEEL_D])
+    for k in range(8):
+        a = k / 8 * TAU
+        P = plane_b(a, 0.80, 0.72, tilt=0.22)
+        w = 0.27
+        m = Faces()
+        m.q([P(-w, 0.02, 0.05), P(w, 0.02, 0.05), P(w * 0.86, 0.33, 0.05), P(-w * 0.86, 0.33, 0.05)], mix(STEEL, STEEL_HI, 0.15 + 0.2 * (k % 2)), P(0, 0, 1) - P(0, 0, 0))
+        m.q([P(-w, 0.02, 0.05), P(w, 0.02, 0.05), P(w * 0.86, 0.33, 0.05), P(-w * 0.86, 0.33, 0.05)][:2] + [P(w * 1.04, -0.02, 0.0), P(-w * 1.04, -0.02, 0.0)], STEEL_D, (0, -1, 0))
+        m.q([P(-w * 0.86, 0.33, 0.05), P(w * 0.86, 0.33, 0.05), P(w * 0.86, 0.36, 0.0), P(-w * 0.86, 0.36, 0.0)], STEEL_HI, (0, 1, 0))
+        m.done()
+        if k % 2 == 0:
+            m = Faces()
+            for x in (-1, 1):
+                c, e = (x * w * 0.74, 0.09), 0.035
+                m.q([P(c[0] - e, c[1], 0.056), P(c[0], c[1] - e, 0.056), P(c[0] + e, c[1], 0.056), P(c[0], c[1] + e, 0.056)], GOLD_HI, P(0, 0, 1) - P(0, 0, 0))
+            m.done()
+    sk([(T - 0.36, 0.66), (T - 0.20, 0.82), (T - 0.04, 0.83), (T, 0.80), (T, 0.60)], [STEEL_D * 1.2, STEEL, STEEL_HI, STEEL])
+    sk([(T - 0.19, 0.825), (T - 0.17, 0.865), (T - 0.10, 0.865), (T - 0.08, 0.83)], [GOLD_D, GOLD, GOLD_HI])
+    disc(O, 8, 0.66, T + 0.005, STEEL * 0.8)
+    disc(O, 8, 0.50, T + 0.010, STEEL_HI * 0.75)
+    for k in range(8):
+        a = (k + 0.5) / 8 * TAU
+        cob_a(polar(a, 0.80, T - 0.02), (0.34, 0.19, 0.15), STEEL_D, STEEL, STEEL_HI, a, 0.04, 0.9, 0.1)
+        if k % 2 == 0:
+            cob_a(polar(a, 0.81, T + 0.165), (0.2, 0.05, 0.12), RED, RED_HI, RED_HI, a, 0.02, 0.9, 0.1)
+    for x in (1, -1):
+        for z in (1, -1):
+            a = math.atan2(x, z * 0.92)
+            q = polar(a, 1.0)
+            lathe_a(q, 8, [(0, 0.22, lo * 0.7), (0.12, 0.21, E * 0.8), (0.14, 0.12, lo)], 50)
+            shell_c(q + Vector((0, 0.10, 0)), 0.155, 1.06)
+            rod_a([q + Vector((0, y, 0)) for y in (0.40, 0.42, 0.48, 0.50)], [0.15, 0.185, 0.185, 0.15], [IRON, IRON_HI, IRON_HI, IRON], 8, smooth=60)
+    for s in (1, -1):
+        gear_c(plane_b(s * TAU / 4, 0.86, 0.46), 0.27)
+        # băng đạn vắt từ sàn xuống thùng
+        pts = [polar(s * 0.52, r, y) for r, y in ((0.86, T + 0.03), (0.955, T - 0.14), (0.94, T - 0.33), (0.94, T - 0.52), (0.98, T - 0.71), (1.02, T - 0.90))]
+        for i, q in enumerate(pts):
+            d = polar(s * 0.52 + TAU / 4, 1)
+            rod_a([q - d * 0.11, q + d * 0.05, q + d * 0.11], [0.062, 0.062, 0.008], [GOLD_D, GOLD_HI, RED_HI], 4, smooth=60)
+        box_b(polar(s * 0.52, 1.02), (0.30, 0.30, 0.24), lin("#7c2018"), RED_HI, 0.03, (0, s * 0.52, 0))
+    arch(0, 0.88, 0.0, 0.34, 0.46, 0.09, lin("#c98a45"), E, "bars", 0.09)
+    shield(0, 0.90, T - 0.14, 0.30, RED, hi=RED_HI)
+
+
+GAT = (1.3, 0.22)  # cỡ, độ ngẩng của nòng xoay
+
+
+def gatling(spin=False):
+    """Liên Thanh: giá thép, hộp khoá nòng, trống đạn (spin: sáu nòng xoay, gốc ở trục nòng, hướng +z)"""
+    k, tilt = GAT
+    if spin:
+        n = 6
+        rod_a([(0, 0, z * k) for z in (-0.06, 0.0, 0.78)], [0.05 * k] * 3, [IRON, IRON_HI, GOLD_HI], 5)
+        for i in range(n):
+            a = i / n * TAU
+            c = Vector((math.cos(a), math.sin(a), 0)) * 0.155 * k
+            rod_a([c + Vector((0, 0, z * k)) for z in (-0.04, 0.70, 0.715, 0.83, 0.85)], [0.068 * k, 0.062 * k, 0.085 * k, 0.085 * k, 0.07 * k], [STEEL_D, STEEL, GOLD, GOLD_HI, GOLD_HI], 7, smooth=50)
+            bore_a(c + Vector((0, 0, 0.855 * k)), (0, 0, 1), 0.05 * k, 6)
+        for z in (0.10, 0.50):
+            rod_a([(0, 0, (z + e) * k) for e in (0, 0.015, 0.075, 0.09)], [0.19 * k, 0.25 * k, 0.25 * k, 0.19 * k], [GOLD_D, GOLD, GOLD_HI, GOLD], 12, smooth=60)
+        return
+    up = Vector((0, tilt, 1)).normalized()
+    side = Vector((0, up.z, -up.y))
+    o = Vector((0, 0.36 * k, -0.12))
+    at = lambda z, x=0.0, y=0.0: o + up * z * k + side * y * k + Vector((x * k, 0, 0))
+    lathe_a(O, 10, [(0, 0.34 * k, STEEL_D), (0.06, 0.33 * k, STEEL_HI), (0.08, 0.2 * k, STEEL), (0.16 * k, 0.16 * k, STEEL_D)], 50)
+    for s in (1, -1):
+        S = [(-0.30, 0.04), (0.16, 0.04), (0.10, 0.36), (-0.16, 0.42)]
+        P = lambda u, v, w, s=s: Vector((s * (0.28 + w) * k, v * k, u * k - 0.05))
+        prism_c(P, S, 0.045, STEEL_D, STEEL_HI, 0.8)
+        rod_a([at(0, s * x) for x in (0.24, 0.35, 0.37)], [0.09 * k, 0.09 * k, 0.03 * k], [GOLD_D, GOLD_HI, GOLD_HI], 7, smooth=60)
+    # hộp khoá nòng đỏ viền vàng
+    p = rod_a([at(z) for z in (-0.44, -0.40, -0.12, -0.10, -0.03, -0.01)], [0.14 * k, 0.21 * k, 0.235 * k, 0.27 * k, 0.27 * k, 0.2 * k], [IRON, RED * 0.8, RED_HI, GOLD, GOLD_HI, GOLD_D], 12, smooth=50)
+    ball_a(at(-0.47), 0.09 * k, GOLD_D, GOLD_HI, 6, 4)
+    # trống đạn hai bên lưng
+    for s in (1, -1):
+        c = at(-0.24, s * 0.20, 0.23)
+        rod_a([c + Vector((0, 0, z * k)) for z in (-0.13, -0.11, 0.09, 0.11)], [0.10 * k, 0.135 * k, 0.135 * k, 0.10 * k], [GOLD_D, STEEL, STEEL_HI, GOLD_HI], 9, smooth=50)
+        bore_a(c + Vector((0, 0, 0.112 * k)), (0, 0, 1), 0.05 * k, 7)
+    spike(at(-0.06, 0, 0.27), at(-0.12, 0, 0.45), 0.05, GOLD, GOLD_HI)
+
+
+# ── Sét: Bão Sấm (vòng dây khổng lồ, sáu cột phóng), Thiên Lôi (một trụ nhọn trong mây sét) ──
+
+
+def donut_c(y, r, w, n=18, sides=7, lo=lin("#8e2f0c"), hi=lin("#ffb25e"), c=O, glow=0.0, wrap=3):
+    """Vòng đồng to như bánh phao, quấn dây: đốt sáng đốt tối"""
+    rows, cols = [], []
+    for j in range(sides + 1):
+        b = j / sides * TAU + 2.4
+        rows.append([Vector(c) + polar(i / n * TAU, r + math.cos(b) * w, y + math.sin(b) * w) for i in range(n)])
+        cols.append([mix(lo, hi, 0.42 + 0.5 * math.sin(b) + 0.1 * math.cos(b)) * (0.5 if wrap and i % wrap == 0 else 1.1) for i in range(n)])
+    return sheet_b(rows, cols, glow, to=None)
+
+
+def tesla_a():
+    """Bão Sấm: hai vòng cuộn dây khổng lồ, sáu cột phóng nối hồ quang; vòng sấm xoay trên đầu (xoay-tesla-4a)"""
+    rng = random.Random(81)
+    T = TOP4["tesla"][0]
+    lo, hi, E = lin("#2c1a66"), lin("#9a7cf0"), lin("#e2d2ff")
+    t = tone_a(lo, hi, 0, T)
+    lathe_a(O, 18, [(0, 1.10, lo * 0.6), (0.10, 1.08, E * 0.7), (0.12, 0.98, lo * 0.6)], 50)
+    stones_a(O, 8, [(0.11, 0.96), (0.30, 0.92)], tone_a(lo, hi, 0, 0.6), E, rng, TAU / 32)
+    lathe_a(O, 16, [(0.28, 0.90, lo * 0.5), (0.34, 0.95, t(0.8)), (0.39, 0.93, E), (0.40, 0.60, lo)], 50)
+    lathe_a(O, 14, [(0.38, 0.66, lo * 0.5), (T - 0.3, 0.50, lo)], 60)
+    donut_c(0.58, 0.72, 0.18, 24, 8)
+    donut_c(1.02, 0.61, 0.16, 24, 8)
+    # vòng sét tím kẹp giữa các cuộn dây
+    for y, q in ((0.80, 0.70), (1.22, 0.60)):
+        lathe_a(O, 16, [(y - 0.05, q - 0.06, lin("#7a1fe0")), (y - 0.02, q + 0.05, lin("#d98aff")), (y + 0.03, q + 0.05, lin("#fbeaff")), (y + 0.06, q - 0.06, lin("#b04cff"))], 60, glow=1.0)
+    lathe_a(O, 16, [(T - 0.46, 0.50, lo * 0.5), (T - 0.17, 0.76, t(T * 0.6)), (T - 0.05, 0.78, t(T * 0.9)), (T, 0.76, E), (T, 0.60, hi * 0.8)], 50)
+    ring_a(O, 16, T - 0.17, 0.08, 0.755, 0.05, GOLD_D, GOLD_HI)
+    lathe_a(O, 16, [(T + 0.002, 0.64, lin("#3a2482")), (T + 0.005, 0.002, lin("#a070ff"))], 60)
+    lathe_a(O, 16, [(T + 0.012, 0.54, lin("#b04cff")), (T + 0.012, 0.45, lin("#f3d4ff"))], 0, glow=0.9)
+    arch(0, 0.98, 0.0, 0.32, 0.42, 0.085, lin("#7a5fc4"), E, depth=0.12)
+    # sáu cột phóng: trụ đá, ống đồng, quả cầu sét
+    tips = []
+    for k in range(6):
+        a = (k + 0.5) / 6 * TAU
+        q = polar(a, 1.0)
+        lathe_a(q, 7, [(0, 0.19, lo * 0.6), (0.14, 0.17, E * 0.75), (0.16, 0.11, lo)], 50)
+        h = T + 0.06
+        top = polar(a, 1.04)
+        rod_a([q + Vector((0, 0.12, 0)), q + Vector((0, h * 0.5, 0)), top + Vector((0, h, 0))], [0.085, 0.07, 0.055], [COPR * 0.7, COPR, COPR_HI], 6)
+        for y in (0.42, 0.80, 1.18):
+            w = 0.155 - 0.02 * y
+            lathe_a(q.lerp(top, y / h), 7, [(y - 0.01, w * 0.5, GOLD_D), (y + 0.05, w, GOLD), (y + 0.11, w * 0.5, GOLD_HI)], 120)
+        tips.append(top + Vector((0, h + 0.13, 0)))
+        ball_a(tips[-1], 0.155, lin("#a23cff"), lin("#ffffff"), 7, 5, glow=1.0)
+    for i in (0, 1, 2, 3, 4):
+        bolt_a(tips[i], tips[i + 1], 0.032, 0.10, rng, 5)
+    bolt_a(tips[2] * 1.0, polar(2.5 / 6 * TAU, 0.80, 1.06), 0.03, 0.06, rng, 4)
+    bolt_a(tips[5], polar(5.5 / 6 * TAU, 0.80, 1.06), 0.03, 0.06, rng, 4)
+    bolt_a(tips[0], polar(0.5 / 6 * TAU, 0.80, 1.06), 0.03, 0.06, rng, 4)
+
+
+def storm_ring():
+    """Vòng sấm bay trên đầu Pháp Sư: vòng đồng sáu mấu, lõi sét ở giữa (gốc ở tâm vòng)"""
+    rng = random.Random(82)
+    donut_c(0, 0.56, 0.09, 18, 6, wrap=3)
+    for k in range(6):
+        a = k / 6 * TAU
+        rod_a([polar(a, 0.64), polar(a, 0.76, 0.05), polar(a, 0.80, 0.20)], [0.055, 0.05, 0.02], [GOLD_D, GOLD, GOLD_HI], 5)
+        ball_a(polar(a, 0.80, 0.25), 0.075, lin("#a23cff"), SNOW, 5, 4, glow=1.0)
+    p = orb((0, 0.04, 0), 0.25, lin("#a03cff"), lin("#ffffff"), 7, 5, 1.0)
+    p["smooth"] = 0
+    for k in range(3):
+        a = k / 3 * TAU + 0.3
+        bolt_a(polar(a, 0.18, 0.06), polar(a, 0.58, 0.02), 0.032, 0.07, rng, 4)
+
+
+YEL_D, YEL, YEL_HI = lin("#f09a00"), lin("#ffd21f"), lin("#fffbd0")
+BOLT = [[(-0.02, 1.0), (0.42, 1.0), (0.17, 0.30), (-0.30, 0.10)], [(-0.30, 0.10), (0.17, 0.30), (0.40, 0.34), (-0.02, -0.16)], [(0.10, 0.28), (0.40, 0.34), (-0.16, -1.0), (-0.04, -0.14)]]
+
+
+def zap_c(P, s, z, glow=1.0, lo=YEL_D, hi=YEL_HI):
+    """Tia sét to bản kiểu biểu tượng"""
+    for poly in BOLT:
+        prism_c(P, [(u * s, v * s) for u, v in poly], z, lo, hi, 0.6, glow)
+
+
+def tesla_b():
+    """Thiên Lôi: trụ chàm nhọn vút có tia sét vàng nổi trên thân, kim thu lôi vàng cao nhất trận; mây sét xoay quanh ngọn (xoay-tesla-4b)"""
+    rng = random.Random(83)
+    T = TOP4["tesla"][1]
+    lo, hi, E = lin("#141a4e"), lin("#5a6ce0"), lin("#cfd8ff")
+    t = tone_a(lo, hi, 0, T)
+    lathe_a(O, 16, [(0, 1.02, lo * 0.7), (0.11, 1.0, E * 0.75), (0.13, 0.9, lo * 0.6)], 50)
+    stones_a(O, 7, [(0.12, 0.88), (0.36, 0.78)], tone_a(lo, hi, 0, 0.7), E, rng, TAU / 28)
+    lathe_a(O, 16, [(0.34, 0.76, lo * 0.5), (0.41, 0.82, t(0.9)), (0.46, 0.79, E), (0.46, 0.5, lo)], 50)
+    # thân tám cạnh thắt lại
+    lathe_a(O, 8, [(0.44, 0.66, lo), (0.95, 0.50, t(0.9)), (T - 0.36, 0.46, t(1.3)), (T - 0.34, 0.40, lo * 0.5)], 20, TAU / 16)
+    ring_a(O, 16, 0.98, 0.09, 0.47, 0.07, GOLD_D, GOLD_HI)
+    lathe_a(O, 16, [(T - 0.36, 0.44, lo * 0.6), (T - 0.15, 0.70, t(T * 0.7)), (T - 0.04, 0.72, t(T)), (T, 0.70, E), (T, 0.52, hi * 0.8)], 50)
+    ring_a(O, 16, T - 0.17, 0.09, 0.69, 0.055, GOLD_D, GOLD_HI)
+    lathe_a(O, 16, [(T + 0.002, 0.58, lin("#1a2270")), (T + 0.005, 0.002, lin("#6a7cff"))], 60)
+    # tám ngạnh vàng chĩa lên quanh sàn
+    for k in range(8):
+        a = (k + 0.5) / 8 * TAU
+        rod_a([polar(a, 0.66, T - 0.06), polar(a, 0.80, T + 0.06), polar(a, 0.80, T + 0.34)], [0.07, 0.06, 0.004], [GOLD_D, GOLD, GOLD_HI], 4)
+    # bốn trụ chống nhọn có tia sét nổi
+    for k in range(4):
+        a = (k + 0.5) / 4 * TAU
+        rod_a([polar(a, 1.02, 0), polar(a, 0.98, 0.36), polar(a, 0.80, 0.82), polar(a, 0.60, 1.18)], [0.17, 0.145, 0.10, 0.05], [lo * 0.8, t(0.7), t(1.2), E], 5, up=(0, 0, 1))
+        ring_a(polar(a, 0.98), 7, 0.30, 0.08, 0.13, 0.05, GOLD_D, GOLD_HI)
+        gem_a(polar(a, 1.02, 0.36), polar(a, 0.25, 1), 0.085, 0.42, YEL_D, YEL, YEL_HI, rng, 5, 0.9, 0.4)
+    for a, s, y, r in ((0, 0.36, 0.86, 0.60), (TAU / 4, 0.30, 0.82, 0.58), (-TAU / 4, 0.30, 0.82, 0.58)):
+        zap_c(plane_b(a, r, y, tilt=0.16), s, 0.06)
+    arch(0, 0.90, 0.0, 0.30, 0.40, 0.085, lin("#4a58b8"), E, depth=0.12)
+    # kim thu lôi giữa sàn: Pháp Sư đứng trước nó
+    rod_a([(0, T, 0), (0, T + 0.25, 0), (0, T + 1.0, 0), (0, T + 1.05, 0), (0, T + 1.30, 0), (0, T + 2.30, 0)], [0.22, 0.14, 0.10, 0.18, 0.10, 0.004], [lo, GOLD_D, GOLD, GOLD_HI, GOLD_HI, YEL_HI], 8)
+    for y in (0.42, 0.70):
+        donut_c(T + y, 0.13, 0.05, 10, 5, GOLD_D, GOLD_HI, wrap=0)
+
+
+def storm_cloud():
+    """Mây sét cuộn quanh ngọn Thiên Lôi (gốc ở tâm mây)"""
+    rng = random.Random(84)
+    lo, hi = lin("#1d2050"), lin("#aab6f2")
+    for k in range(7):
+        a = k / 7 * TAU
+        r = 0.26 + 0.05 * (k % 3)
+        p = lump(R, polar(a, 0.48 + 0.05 * (k % 2), 0.06 * (k % 2)), (r, r * 0.78, r), lo, hi, k, 8, 5, 0.1)
+        soften(p, lambda q, n, c: mix(lo, hi, 0.36 + 0.66 * n.y))
+    for k in range(3):
+        a = k / 3 * TAU + 0.4
+        zap_c(plane_b(a, 0.56, -0.42), 0.36, 0.06)
+
+
+# ── Băng: Bão Tuyết (tinh thể toả tia giữa vòi tuyết xoáy), Tim Băng (trái tim pha lê trên đài hoa băng) ──
+
+
+def frost_base_c(rng, out, rows, T, top, lo, hi, snow_hi=lin("#ffffff")):
+    n, t = 16, tone_a(lo, hi, 0, T)
+    w = [rng.uniform(-0.06, 0.05) for _ in range(14)]
+    lathe_a(O, 14, [(0, out, lin("#8fc0ee")), (0.07, out - 0.03, lin("#e8f5ff")), (0.13, out - 0.16, snow_hi), (0.15, 0.5, snow_hi)], 180, wob=lambda k, y: (0, w[k] if y < 0.1 else 0))
+    lathe_a(O, n, [(y, r, t(y + 0.3)) for y, r in rows], 70)
+    lathe_a(O, n, [(T - 0.30, rows[-1][1] - 0.02, lo * 0.8), (T - 0.15, top - 0.02, t(T * 0.6)), (T - 0.05, top - 0.01, hi)], 60)
+    drip_a(O, 24, top - 0.01, T - 0.08, 0.10, 0.27, 0.17, rng)
+    lathe_a(O, 16, [(T, top - 0.16, lin("#5fb4ea")), (T + 0.004, 0.30, lin("#a8dcf8"))], 60, close=True)
+    door = rows[0][1]
+    arch(0, door, 0.04, 0.32, 0.48, 0.09, lin("#7fc4f0"), SNOW, "glow", 0.13, col=lin("#1a8be0"))
+    heap_a((0, 0.54, door + 0.06), 0.27, 0.10, 0.14, 3)
+
+
+def frost_a():
+    """Bão Tuyết: ụ tuyết tròn, tinh thể toả tia ba tầng như bông tuyết nổ; gió tuyết xoáy quanh tháp (xoay-frost-4a)"""
+    rng = random.Random(91)
+    T = TOP4["frost"][0]
+    lo, hi = lin("#2277d8"), lin("#b4e6ff")
+    frost_base_c(rng, 1.10, [(0.08, 0.84), (0.40, 0.76), (0.80, 0.60), (T - 0.28, 0.56)], T, 0.74, lo, hi)
+    ice = (lin("#0a5fd0"), lin("#4fc4fa"), lin("#ffffff"))
+    drip_a(O, 21, 0.70, 0.52, 0.10, 0.18, 0.2, rng)
+    for tier, (y, r, n, h, rr, lean) in enumerate(((0.04, 0.78, 9, 0.74, 0.17, 0.95), (0.60, 0.58, 7, 0.66, 0.15, 1.1), (T - 0.12, 0.64, 9, 0.70, 0.13, 0.80))):
+        for k in range(n):
+            a = (k + (0.5 if tier != 1 else 0.0)) / n * TAU
+            if tier == 0 and min(a, TAU - a) < 0.5:
+                continue
+            if tier == 1 and min(a, TAU - a) < 0.2:
+                continue
+            back = 0.5 - 0.5 * math.cos(a)
+            gem_a(polar(a, r, y), polar(a, lean, 1 - 0.25 * (tier == 0)), rr, h * (0.82 + 0.4 * back) * (1.0 if k % 2 else 0.8), *ice, rng, 5, 0.18)
+    for k in range(10):
+        heap_a(polar(k / 10 * TAU, 0.70, T), 0.13, 0.10, 0.10, k, 5, k / 10 * TAU)
+    m = Faces()
+    for k in range(6):
+        a = k / 6 * TAU
+        s = polar(a + TAU / 4, 0.03)
+        m.q([polar(a, 0.05, T + 0.014) + s, polar(a, 0.49, T + 0.014) + s * 0.6, polar(a, 0.49, T + 0.014) - s * 0.6, polar(a, 0.05, T + 0.014) - s], SNOW, (0, 1, 0))
+    m.done(0.7)
+
+
+def flake_c(P, r, z, lo, hi, glow=0.5):
+    """Bông tuyết sáu nhánh, mỗi nhánh hai cặp gai"""
+    for k in range(6):
+        a = k / 6 * TAU
+        M = lambda u, v, w, a=a: P(math.cos(a) * u - math.sin(a) * v, math.sin(a) * u + math.cos(a) * v, w)
+        prism_c(M, [(0.0, -0.035 * r / 0.4), (r * 0.94, -0.03 * r / 0.4), (r * 1.06, 0), (r * 0.94, 0.03 * r / 0.4), (0.0, 0.035 * r / 0.4)], z, lo, hi, 0.5, glow)
+        for s in (1, -1):
+            prism_c(M, [(r * 0.50, 0), (r * 0.78, s * r * 0.30), (r * 0.86, s * r * 0.26), (r * 0.64, 0)], z * 0.8, lo, hi, 0.5, glow)
+
+
+def blizzard():
+    """Gió tuyết: ba dải xoắn bốc lên toả rộng dần, cục tuyết cuốn theo, bông tuyết lớn trên cùng (gốc ở chân tháp)"""
+    rng = random.Random(92)
+    T = TOP4["frost"][0]
+    for j in range(3):
+        n = 15
+        a0 = j / 3 * TAU
+        top, low, ct, cl = [], [], [], []
+        for i in range(n + 1):
+            t = i / n
+            a = a0 + t * TAU * 0.62
+            r = 1.12 + 0.16 * t
+            y = 0.30 + 1.05 * t + 0.05 * math.sin(t * 9 + j)
+            w = 0.19 * math.sin(math.pi * min(1, t * 1.05 + 0.02)) ** 0.7
+            top.append(polar(a, r + 0.05, y + w))
+            low.append(polar(a, r - 0.03, y - w))
+            ct.append(mix(lin("#8fdcff"), SNOW, 0.6 + 0.4 * t))
+            cl.append(mix(lin("#2a9bf0"), lin("#c9f1ff"), t))
+        mid = [a.lerp(b, 0.5) + Vector((a.x, 0, a.z)).normalized() * 0.05 for a, b in zip(top, low)]
+        cm = [mix(a, b, 0.5) * 1.05 for a, b in zip(ct, cl)]
+        for s in (1, -1):
+            e = [Vector((q.x, 0, q.z)).normalized() * 0.006 * s for q in mid]
+            sheet_b([[q + o for q, o in zip(r, e)] for r in (top, mid, low)], [ct, cm, cl], 0.35, False, polar(a0 + TAU * 0.31, s))
+        for i in (4, 9, 14):
+            r = rng.uniform(0.06, 0.10)
+            ball_a(mid[i] + Vector((0, rng.uniform(-0.2, 0.22), 0)), r, lin("#a8dcff"), SNOW, 6, 4, glow=0.3)
+    flake_c(lambda u, v, w: Vector((u, T + 1.62 + v, w)), 0.54, 0.075, lin("#38b4ff"), lin("#ffffff"), 0.6)
+
+
+HEART = [(math.sin(a) ** 3 * 16 / 17, (13 * math.cos(a) - 5 * math.cos(2 * a) - 2 * math.cos(3 * a) - math.cos(4 * a) + 2.5) / 17) for a in (i / 14 * TAU for i in range(14))]
+
+
+def heart_c():
+    """Trái tim pha lê băng (gốc ở tâm): mặt cắt phẳng, lõi hồng, viền băng trắng"""
+    s = 0.68
+    P = lambda k, z, dy=0.0: [Vector((u * s * k, (v * s - dy) * k + dy, z)) for u, v in HEART]
+    for q in (1, -1):
+        rows = [P(1.0, 0), P(0.80, 0.17 * q, 0.04), P(0.45, 0.26 * q, 0.06)]
+        pal = [(lin("#1f8df0"), lin("#c9f4ff")), (lin("#a03cf0"), lin("#b8d0ff")), (lin("#ff4fb0"), lin("#ffd0f0"))]
+        m = Faces()
+        N = len(HEART)
+        sun = Vector((-0.45, 0.65, 0.6 * q))
+        for j in range(2):
+            for i in range(N):
+                i2 = (i + 1) % N
+                pts = [rows[j][i], rows[j][i2], rows[j + 1][i2], rows[j + 1][i]]
+                to = sum(pts, Vector()) / 4 - Vector((0, 0.04, 0))
+                k = 0.45 + 0.5 * to.normalized().dot(sun) + (0.16 if (i + j) % 2 else -0.06)
+                for tri in ((0, 1, 2), (0, 2, 3)):
+                    m.q([pts[x] for x in tri], mix(*pal[j], k + (0.12 if tri[1] == 2 else 0)), to + Vector((0, 0, 0.1 * q)))
+        c = Vector((0, 0.05, 0.31 * q))
+        for i in range(N):
+            m.q([rows[2][i], rows[2][(i + 1) % N], c], mix(*pal[2], 0.35 + (0.4 if i % 2 else 0) + 0.3 * rows[2][i].y), (0, 0, q))
+        m.done(0.55)
+    # vành băng ôm ngoài
+    for i in range(len(HEART)):
+        a, b = Vector((HEART[i][0] * s, HEART[i][1] * s, 0)), Vector((HEART[(i + 1) % 14][0] * s, HEART[(i + 1) % 14][1] * s, 0))
+        rod_a([a, b], [0.045, 0.045], [lin("#8fd8ff"), lin("#ffffff")], 4, up=(0, 0, 1), glow=0.2)
+
+
+def frost_b():
+    """Tim Băng: đài hoa băng, cánh pha lê tím xanh ôm lên quanh sàn, gai lớn sau lưng; trái tim bay phía trên (xoay-frost-4b)"""
+    rng = random.Random(93)
+    T = TOP4["frost"][1]
+    lo, hi = lin("#5a6be8"), lin("#d6e6ff")
+    frost_base_c(rng, 1.04, [(0.08, 0.82), (0.34, 0.72), (0.70, 0.54), (T - 0.30, 0.50)], T, 0.72, lo, hi)
+    drip_a(O, 21, 0.74, 0.36, 0.10, 0.16, 0.2, rng)
+    W = [(0.34, 0.72), (0.70, 0.54), (T - 0.30, 0.50)]
+    for a, y in ((0.75, 0.52), (-0.80, 0.60), (1.7, 0.62), (-1.8, 0.52), (2.7, 0.56), (0.35, 0.88), (-0.45, 0.94), (2.2, 0.92), (-2.4, 0.90)):
+        chip_a(a, y, 0.27, 0.17, W, lo, lin("#9db4ff"), hi)
+    # tim hồng sáng trên cửa
+    P, m = plane_b(0, 0.60, 0.80, tilt=0.18), Faces()
+    H = [P(u * 0.17, v * 0.17, 0.05) for u, v in HEART]
+    for i in range(len(H)):
+        m.q([H[i], H[(i + 1) % len(H)], P(0, 0.01, 0.11)], lin("#ff6cc4") if i % 2 else lin("#ffb0e2"), P(0, 0, 1) - P(0, 0, 0))
+    m.done(0.9)
+    blue, pink = (lin("#2a5ce8"), lin("#7fd0ff"), lin("#ffffff")), (lin("#a03cf0"), lin("#f07ae8"), lin("#ffe6fb"))
+
+    def petal(a, r, y, L, w, col, curl=0.30):
+        """Cánh băng cong: dày, gân giữa sáng"""
+        path = [(0, 0), (0.30, 0.32), (0.36, 0.70), (0.36 - curl, 1.0)]
+        wd = (0.45, 1.0, 0.78, 0.02)
+        t = polar(a + TAU / 4, 1)
+        for q in (1, -1):
+            rows, cols = [], []
+            for (o, h), k in zip(path, wd):
+                c = polar(a, r + o * L * 0.8 + (0.035 if q > 0 else -0.035) * (k > 0.1), y + h * L)
+                ridge = polar(a, 0.05 * k * q)
+                rows.append([c - t * w * k, c + ridge, c + t * w * k])
+                cols.append([mix(col[0], col[1], h), mix(col[1], col[2], 0.35 + 0.65 * h), mix(col[0], col[1], h * 0.8)])
+            sheet_b(rows, cols, 0.2, False, polar(a, q))
+
+    for k in range(8):
+        a = (k + 0.5) / 8 * TAU
+        back = 0.5 - 0.5 * math.cos(a)
+        petal(a, 0.60, T - 0.22, 0.62 + 0.42 * back, 0.22, pink if k % 2 else blue)
+    for k in range(7):
+        a = (k + 1) / 8 * TAU
+        petal(a, 0.72, 0.10, 0.72, 0.24, blue if k % 2 else pink, 0.10)
+    for s in (1, -1):
+        gem_a(polar(s * 2.62, 0.64, T - 0.3), polar(s * 2.62, 0.34, 1), 0.17, 1.15, *blue, rng, 6, 0.16)
+        gem_a(polar(s * 0.52, 0.88, 0.02), polar(s * 0.6, 0.35, 1), 0.11, 0.48, *pink, rng, 5, 0.3)
+        gem_a(polar(s * 0.75, 0.94, 0.02), polar(s * 1.0, 0.8, 1), 0.08, 0.32, *blue, rng, 5, 0.3)
+    gem_a(polar(math.pi, 0.66, T - 0.3), polar(math.pi, 0.26, 1), 0.20, 1.30, *pink, rng, 6, 0.2)
+    # vòng tim hồng sáng trên sàn
+    lathe_a(O, 16, [(T + 0.012, 0.50, lin("#ff5cc0")), (T + 0.012, 0.42, lin("#ffd6f2"))], 0, glow=0.9)
+
+
+# ── Nỏ: Nỏ Công Thành (pháo đài đá, nỏ khổng lồ), Mưa Tên (cây lá vàng, ba cánh nỏ xoè quạt) ──
+
+MOSS_D, MOSS, MOSS_HI = lin("#57606e"), lin("#9aa6ae"), lin("#e6ece4")
+
+
+def archer_a():
+    """Nỏ Công Thành: đồn đá vuông ốp gỗ bọc sắt, bốn trụ góc nhọn, giá tên khổng lồ hai bên"""
+    rng = random.Random(101)
+    T, n0 = TOP4["archer"][0], len(parts)
+    h = 0.74
+    turn_b(O, square_b(0.22, 1), [(h + 0.16, 0.0, MOSS_D), (h + 0.14, 0.10, MOSS), (h + 0.07, 0.15, MOSS_HI), None, (h + 0.06, 0.13, MOSS_D), (h - 0.06, 0.62, MOSS), None, (h - 0.06, 0.60, GOLD_D), (h + 0.0, 0.62, GOLD), (h - 0.01, 0.69, GOLD_HI), (h - 0.2, 0.70, GOLD_D)])
+    for s, u, y, w in ((0, -0.5, 0.18, 0.28), (0, 0.5, 0.36, 0.28), (1, -0.4, 0.18, 0.3), (1, 0.1, 0.38, 0.3), (1, 0.5, 0.18, 0.26), (3, -0.5, 0.36, 0.28), (3, 0.0, 0.18, 0.3), (3, 0.45, 0.38, 0.28), (2, -0.3, 0.2, 0.3), (2, 0.35, 0.38, 0.3)):
+        a = s * TAU / 4
+        brick(polar(a, h - 0.03 - y * 0.12, y) + polar(a + TAU / 4, u), (w, 0.15, 0.12), mix(MOSS_D, MOSS_HI, rng.uniform(0.35, 0.65)), MOSS_HI, a, 0.035)
+    # thân gỗ ốp dọc, đai sắt
+    for s in range(4):
+        a = s * TAU / 4
+        for k in range(5):
+            u = (k - 2) * 0.26
+            w = rng.uniform(0.85, 1.1)
+            tube_b([polar(a, 0.60, 0.62) + polar(a + TAU / 4, u), polar(a, 0.64, T - 0.06) + polar(a + TAU / 4, u * 1.06)], 0.135, 5, OAK_D * w, OAK_HI * w, caps=(False, False))
+    for y in (0.80, T - 0.22):
+        turn_b(O, square_b(0.12, 1), [(0.72, y, IRON), (0.79, y + 0.015, IRON_HI), (0.79, y + 0.085, IRON_HI * 1.15), (0.72, y + 0.10, IRON)])
+    # bốn trụ góc bọc vàng, đầu nhọn
+    for x in (1, -1):
+        for z in (1, -1):
+            q = (x * 0.76, 0, z * 0.76)
+            turn_b(q, round_b(7), [(0.23, 0, MOSS_D), (0.21, 0.14, MOSS_HI), None, (0.15, 0.12, OAK_D), (0.14, T + 0.12, OAK_HI), None, (0.15, 0.62, GOLD_D), (0.19, 0.64, GOLD_HI), (0.18, 0.74, GOLD), None, (0.15, T - 0.02, GOLD_D), (0.20, T, GOLD_HI), (0.18, T + 0.12, GOLD), (0.13, T + 0.15, GOLD_D), None, (0.14, T + 0.13, GRN), (0.0, T + 0.46, GRN_HI)])
+    door_b(plane_b(0, h + 0.05, 0.0), 0.36, 0.52, 0.10, MOSS_D, MOSS_HI)
+    grade_b(n0, 0.0, T * 0.8, 0.84, 1.1)
+    n0 = len(parts)
+    d = 0.76
+    for s in range(4):
+        a = s * TAU / 4
+        tube_b([polar(a, d, T - 0.05) + polar(a + TAU / 4, -d), polar(a, d, T - 0.05) + polar(a + TAU / 4, d)], 0.085, 6, OAK_D, OAK_HI, CUT)
+    deck_b(d, d, T + 0.004, 7, [lin("#e9bd7e"), lin("#c08a50"), lin("#d9a768"), lin("#b27c46")], rng)
+    # vòng ray sắt cho bệ nỏ quay
+    turn_b(O, round_b(16), [(0.62, T + 0.006, IRON), (0.60, T + 0.035, IRON_HI), (0.53, T + 0.035, IRON_HI), (0.51, T + 0.006, IRON)])
+    shield_b(plane_b(0, 0.78, T - 0.14, tilt=0.25), 0.46, GRN, GRN_HI)
+    # giá tên khổng lồ hai bên, sau lưng có cờ
+    for s in (1, -1):
+        for k in range(3):
+            z = (k - 1) * 0.27
+            a, b = Vector((s * 1.02, 0.02, z)), Vector((s * 0.95, 1.22, z * 0.9))
+            tube_b([a, b], 0.045, 5, OAK, CUT, caps=(False, False))
+            loft(R, [b.lerp(a, 0.04), b.lerp(a, -0.04), b.lerp(a, -0.30)], [(0.05, 0.05), (0.105, 0.06), (0.004, 0.004)], 4, lambda q, n, c: mix(STEEL_D, SNOW, 0.5 + 0.5 * n.y + 0.2 * n.z), up=(0, 0, 1))
+            for w in (1, -1):
+                tuft(R, a.lerp(b, 0.10), a.lerp(b, 0.30) + Vector((0, 0, w * 0.10)), 0.07, 0.02, GRN, GRN_HI)
+        tube_b([(s * 0.93, 0.66, -0.44), (s * 0.93, 0.66, 0.44)], 0.05, 5, IRON, IRON_HI, GOLD_HI)
+        flag_b((s * 0.72, T, -0.80), 1.05, GRN, GRN_HI, s, 0.52, 0.032)
+    grade_b(n0, T - 0.9, T + 0.2, 0.82, 1.08)
+
+
+def siege_bow():
+    """Nỏ công thành: cánh nỏ rộng gấp đôi nỏ thường, gỗ bọc thép ba đai vàng, mũi tên như cột buồm; gốc ở trục xoay"""
+    wood, wood_hi = lin("#5e2a14"), lin("#cf7c3e")
+    S = lambda lo, hi: (lambda q, n, c: mix(lo, hi, 0.45 + 0.5 * n.y + 0.1 * n.z))
+    turn_b(O, round_b(10), [(0.40, 0, IRON), (0.40, 0.07, IRON_HI), (0.30, 0.11, GOLD_HI), (0.16, 0.13, IRON), (0.14, 0.34, IRON)])
+    up = Vector((0, 0.11, 1)).normalized()
+    o = Vector((0, 0.52, 0))
+    at = lambda x, y, z: o + up * z + Vector((x, y, 0))
+    for s in (1, -1):
+        prism_c(lambda u, v, w, s=s: Vector((s * (0.17 + w), v, u)), [(-0.24, 0.08), (0.24, 0.08), (0.13, 0.58), (-0.13, 0.58)], 0.04, wood, wood_hi, 0.8)
+        tube_b([at(s * 0.12, 0, 0), at(s * 0.27, 0, 0)], 0.085, 7, GOLD_D, GOLD_HI)
+    # báng kép, rãnh tên sắt
+    for s in (1, -1):
+        loft(R, [at(s * 0.09, 0, -0.52), at(s * 0.09, 0, 0.2), at(s * 0.085, 0.01, 0.92)], [(0.06, 0.10), (0.065, 0.10), (0.055, 0.085)], 5, S(wood, wood_hi))
+    beam(at(0, 0.085, -0.46), at(0, 0.085, 0.94), 0.12, 0.05, IRON, IRON_HI)
+    box_b(at(0, -0.14, 0.74), (0.36, 0.28, 0.24), IRON, IRON_HI, 0.05, (-0.11, 0, 0), sit=False)
+    shield_b(lambda u, v, w=0.0: at(u, v, 0.87 + w), 0.30, GRN, GRN_HI)
+    # trục tời phía sau, hai tay quay
+    tube_b([at(-0.34, 0.02, -0.40), at(0.34, 0.02, -0.40)], 0.065, 6, IRON, IRON_HI)
+    for s in (1, -1):
+        tube_b([at(s * 0.15, 0.02, -0.40), at(s * 0.21, 0.02, -0.40)], 0.15, 8, GOLD_D, GOLD_HI)
+        for k in range(4):
+            a = k / 4 * TAU + 0.4
+            c = at(s * 0.32, 0.02, -0.40)
+            tube_b([c, c + Vector((0, math.sin(a) * 0.20, math.cos(a) * 0.20))], 0.024, 4, OAK_HI, CUT, caps=(False, True))
+        W = 1.12
+        path = [at(s * 0.05, 0.02, 0.76), at(s * W * 0.32, 0.05, 0.90), at(s * W * 0.66, 0.06, 0.80), at(s * W * 0.90, 0.06, 0.52), at(s * W, 0.06, 0.24)]
+        loft(R, path, [(0.10, 0.105), (0.115, 0.10), (0.095, 0.085), (0.065, 0.06), (0.035, 0.035)], 7, S(wood, wood_hi), smooth=60)
+        # lớp thép ốp mặt trước
+        loft(R, [p + up * 0.075 + Vector((0, 0.01, 0)) for p in path[:4]], [(0.05, 0.125), (0.05, 0.12), (0.045, 0.10), (0.02, 0.05)], 5, S(STEEL, STEEL_HI), smooth=50)
+        for t, g in ((0.20, 0.15), (0.50, 0.135), (0.80, 0.105)):
+            i = min(3, int(t * 4))
+            a, b = path[i], path[i + 1]
+            q, e = a.lerp(b, t * 4 - i), (b - a).normalized() * 0.04
+            tube_b([q - e, q + e], g, 7, GOLD_D, GOLD_HI)
+        tip = path[-1]
+        tuft(R, tip + Vector((-s * 0.05, 0, 0.05)), tip + Vector((s * 0.20, 0.10, -0.26)), 0.10, 0.05, GOLD, GOLD_HI)
+        tube_b([tip, at(s * 0.03, 0.16, -0.22)], 0.020, 4, lin("#efe3c6"), SNOW, caps=(False, False))
+    # mũi tên khổng lồ
+    tube_b([at(0, 0.185, -0.24), at(0, 0.185, 1.02)], 0.052, 6, OAK_HI, CUT)
+    for z in (0.12, 0.60):
+        tube_b([at(0, 0.185, z), at(0, 0.185, z + 0.07)], 0.07, 6, GOLD_D, GOLD_HI)
+    loft(R, [at(0, 0.185, 0.96), at(0, 0.185, 1.10), at(0, 0.185, 1.20), at(0, 0.185, 1.58)], [(0.06, 0.06), (0.19, 0.075), (0.15, 0.075), (0.004, 0.004)], 4, S(STEEL, SNOW), glow=0.15)
+    for k in range(3):
+        a = TAU / 4 + k / 3 * TAU
+        tuft(R, at(0, 0.185, -0.02), at(math.cos(a) * 0.17, 0.185 + math.sin(a) * 0.17, -0.34), 0.09, 0.025, GRN, GRN_HI, normal=(math.sin(a), math.cos(a), 0.01))
+
+
+AUT_D, AUT, AUT_HI = lin("#b04a08"), lin("#ffa81c"), lin("#ffec6a")
+
+
+def archer_b():
+    """Mưa Tên: cây thần lá vàng, ba ống tên lớn đầy tên xanh quanh thân, sàn viền vàng"""
+    rng = random.Random(102)
+    T, n0 = TOP4["archer"][1], len(parts)
+    d = 0.66
+    BARK_D, BARK_HI = lin("#6b5348"), lin("#f6e6cf")
+    n, rows, cols = 28, [], []
+    for y, r0, lobe in ((0, 0.84, 0.28), (0.10, 0.72, 0.25), (0.28, 0.54, 0.16), (0.55, 0.43, 0.08), (0.95, 0.42, 0.05), (T - 0.3, 0.60, 0.03)):
+        row, col = [], []
+        for k in range(n):
+            a = k / n * TAU
+            w = math.cos(a * 5 + math.pi + 0.9 * y)
+            row.append(polar(a, r0 + lobe * w, y))
+            col.append(mix(BARK_D, BARK_HI, 0.36 + 0.34 * w + 0.12 * y + 0.08 * (k % 2)))
+        rows.append(row)
+        cols.append(col)
+    sheet_b(rows, cols)
+    door_b(plane_b(0, 0.60, 0.0, tilt=0.10), 0.32, 0.48, 0.09, GOLD_D, GOLD_HI, "glow", 0.1, lin("#58e03a"))
+    for a, y in ((0.0, 0.74), (1.3, 0.62), (-1.3, 0.70)):
+        door_b(plane_b(a, 0.45, y), 0.15, 0.26, 0.045, GOLD_D, GOLD_HI, "glow", 0.08, lin("#58e03a"))
+    for k in range(4):
+        a = (k + 0.5) / 4 * TAU
+        tube_b([polar(a, 0.36, 0.84), polar(a, 0.60, 1.12), polar(a, 0.90, T - 0.32)], [0.1, 0.075, 0.06], 6, BARK_D, BARK_HI, caps=(False, False))
+    leaf_b(O, 28, 0.5, [(1.14, T - 0.56, 0.80, T - 0.28), (1.00, T - 0.34, 0.70, T - 0.13), (0.86, T - 0.17, 0.60, T - 0.02)], rng, AUT_D, AUT, AUT_HI, up=0.14, tip=0.13, fat=0.07)
+    for a, q in ((1.35, 0.26), (-1.2, 0.28), (2.6, 0.3), (-2.5, 0.26)):
+        leaf_b(polar(a, 0.90, 0.0), 10, 1.0, [(q * 0.75, 0.08, 0.0, 0.30)], rng, AUT_D, AUT, AUT_HI, tip=0.05)
+    # ống tên lớn: hai bên cửa và sau lưng
+    for a in (0.66, -0.66, 2.35, -2.35):
+        c = polar(a, 0.98)
+        lean = polar(a, 0.10, 1).normalized()
+        tube_b([c, c + lean * 0.52], [0.14, 0.175], 8, lin("#15602c"), GRN_HI, lin("#0c3018"))
+        for y in (0.06, 0.44):
+            tube_b([c + lean * y, c + lean * (y + 0.07)], 0.195 if y > 0.2 else 0.17, 8, GOLD_D, GOLD_HI)
+        for k in range(5):
+            b = k / 5 * TAU
+            q = c + lean * 0.46 + polar(b, 0.085)
+            e = q + lean * 0.36 + polar(b, 0.04)
+            tube_b([q, e], 0.018, 4, OAK, CUT, caps=(False, False))
+            tuft(R, e - lean * 0.10, e + lean * 0.14, 0.065, 0.05, GRN if k % 2 else GOLD, GRN_HI if k % 2 else GOLD_HI, normal=polar(b + 0.8, 1))
+    grade_b(n0, 0.0, T * 0.8, 0.86, 1.1)
+    n0 = len(parts)
+    perch_b(T, d, rng, True)
+    for k in range(4):
+        a = (k + 0.5) / 4 * TAU
+        pts = [polar(a, q, y) for q, y in ((0.90, T - 0.05), (1.14, T - 0.14), (1.32, T - 0.10), (1.40, T + 0.12))]
+        tube_b(pts, [0.06, 0.06, 0.045, 0.008], 6, GOLD_D, GOLD_HI, caps=(False, False))
+    for s in range(4):
+        shield_b(plane_b(s * TAU / 4, d + 0.07, T - 0.06, tilt=0.35), 0.40 if s == 0 else 0.26, GRN, GRN_HI)
+    grade_b(n0, T - 0.5, T + 0.2, 0.8, 1.08)
+
+
+def triple_bow():
+    """Mưa Tên: ba cánh nỏ xoè quạt trên một bệ, mỗi cánh một mũi tên phép; gốc ở trục xoay"""
+    turn_b(O, round_b(10), [(0.30, 0, GOLD_D), (0.30, 0.06, GOLD_HI), (0.20, 0.10, GOLD), (0.11, 0.12, GOLD_D), (0.10, 0.32, GOLD)])
+    S = lambda lo, hi: (lambda q, n, c: mix(lo, hi, 0.45 + 0.5 * n.y + 0.1 * n.z))
+    ball_b((0, 0.38, -0.02), 0.19, GRN, GRN_HI, 8, 5)
+    for j, (yaw, lift, k) in enumerate(((0.0, 0.26, 1.22), (0.72, 0.02, 1.05), (-0.72, 0.02, 1.05))):
+        f = polar(yaw, 1)
+        r = polar(yaw + TAU / 4, 1)
+        up = (f + Vector((0, 0.12, 0))).normalized()
+        o = Vector((0, 0.40 + lift, 0)) + f * (0.02 if j == 0 else 0.08)
+        at = lambda x, y, z: o + up * z * k + r * x * k + Vector((0, y * k, 0))
+        loft(R, [at(0, 0, -0.34), at(0, 0, 0.1), at(0, 0.01, 0.60)], [(0.06, 0.07), (0.065, 0.065), (0.05, 0.05)], 5, S(lin("#8a5a3a"), lin("#fff0d8")), smooth=50)
+        W = 0.56
+        for s in (1, -1):
+            path = [at(s * 0.03, 0.01, 0.52), at(s * W * 0.40, 0.03, 0.62), at(s * W * 0.80, 0.03, 0.46), at(s * W, 0.03, 0.22)]
+            loft(R, path, [(0.075, 0.07), (0.085, 0.065), (0.06, 0.05), (0.02, 0.02)], 5, S(GRN, GRN_HI), smooth=60)
+            tuft(R, path[2], at(s * W * 1.22, 0.10, 0.20), 0.085, 0.04, GOLD, GOLD_HI)
+            q = at(s * W * 0.40, 0.03, 0.60)
+            tube_b([q - r * 0.045, q + r * 0.045], 0.085 * k, 6, GOLD_D, GOLD_HI)
+            tube_b([path[-1], at(s * 0.02, 0.10, -0.16)], 0.013, 4, lin("#efe3c6"), SNOW, caps=(False, False))
+        tube_b([at(0, 0.115, -0.18), at(0, 0.115, 0.70)], 0.028, 5, GOLD, GOLD_HI, caps=(False, False))
+        loft(R, [at(0, 0.115, 0.62), at(0, 0.115, 0.78), at(0, 0.115, 1.12)], [(0.04, 0.04), (0.16, 0.085), (0.004, 0.004)], 4, lambda q, n, c: mix(lin("#25c41a"), lin("#e6ff8a"), 0.5 + 0.5 * n.y), glow=1.0)
+        tuft(R, at(0, 0.12, -0.02), at(0, 0.24, -0.26), 0.06, 0.03, GRN, GRN_HI, normal=tuple(r))
+
+
+# ── Vạc: Axit (lò phản ứng thép, ba cột thuỷ tinh, vòi xả), Vạc Vàng (vạc vàng ròng ngập xu) ──
+
+JUICE = dict(tox=(TOX_D, TOX, TOX_HI), acid=(lin("#6f8a00"), lin("#c6f000"), lin("#fbff9a")), gold=(lin("#c86a00"), lin("#ffb300"), lin("#fff3a0")))
+
+
+def juice(name):
+    """Đổi màu nước cho các hàm bình, vạc, giọt"""
+    global TOX_D, TOX, TOX_HI
+    TOX_D, TOX, TOX_HI = JUICE[name]
+
+
+def alchemy_a():
+    """Axit: lồng thép đen quanh bầu axit vàng chanh, ba cột thuỷ tinh cao thấp sau lưng, ống uốn và vòi xả nhỏ giọt"""
+    rng = random.Random(111)
+    T, n0 = TOP4["alchemy"][0], len(parts)
+    juice("acid")
+    D, M, H = lin("#1f2430"), lin("#465064"), lin("#a9b8d2")
+    sec = round_b(16)
+    turn_b(O, sec, [(1.02, 0.0, D), (1.0, 0.09, M), (0.93, 0.13, H), (0.86, 0.14, M), None, (0.86, 0.12, D), (0.80, 0.32, M), None, (0.78, 0.30, lin("#d08a00")), (0.84, 0.32, lin("#ffc61a")), (0.83, 0.40, lin("#fff07a")), (0.50, 0.42, D)])
+    # viền cảnh báo đen vàng quanh chân
+    m = Faces()
+    for k in range(20):
+        a0, a1 = (k + 0.5) / 20 * TAU, (k + 1.5) / 20 * TAU
+        m.q([polar(a0, 0.872, 0.15), polar(a1, 0.872, 0.15), polar(a1 + 0.1, 0.84, 0.28), polar(a0 + 0.1, 0.84, 0.28)], lin("#ffc61a") if k % 2 else D, polar((a0 + a1) / 2, 1))
+    m.done()
+    cy, cr = 0.82, 0.74
+    ball = lambda b, col: (math.cos(b) * cr, cy + math.sin(b) * cr, col)
+    turn_b(O, sec, [ball(-0.60, TOX_D), ball(-0.25, mix(TOX_D, TOX, 0.7)), ball(0.08, TOX), ball(0.36, TOX_HI), None, ball(0.36, GLASS), ball(0.6, GLASS_HI), ball(0.95, GLASS_HI)], 0.9)
+    for k in range(6):
+        a = (k + 0.5) / 6 * TAU
+        tube_b([Vector((0, cy, 0)) + polar(a, math.cos(b) * (cr + 0.03), math.sin(b) * (cr + 0.03)) for b in (-0.60, -0.1, 0.4, 0.9)], 0.055, 5, D, H, caps=(False, False))
+    turn_b(O, sec, [(cr + 0.00, cy - 0.06, D), (cr + 0.07, cy - 0.04, M), (cr + 0.07, cy + 0.04, H), (cr + 0.0, cy + 0.06, M)])
+    for a, b, s in ((0.28, -0.30, 0.10), (-0.22, -0.42, 0.07), (0.02, 0.22, 0.085), (-0.32, 0.26, 0.06), (1.35, -0.25, 0.10), (-1.3, 0.2, 0.09), (2.9, 0.2, 0.1)):
+        ball_b(Vector((0, cy, 0)) + polar(a, math.cos(b) * cr, math.sin(b) * cr), s, TOX_HI, mix(TOX_HI, SNOW, 0.5), 7, 3, glow=1.0)
+    for a in (-0.28, TAU / 4 + 0.3, -TAU / 4 - 0.3):
+        shine_b((0, cy, 0), cr + 0.012, a, 0.5, 0.2)
+    door_b(plane_b(0, 0.86, 0.0), 0.30, 0.38, 0.085, D, H, "glow", 0.1, TOX)
+    prof = [(0.46, 1.23, 0.0), (0.60, 1.27, 0.25), (0.70, 1.34, 0.6), (0.73, T - 0.1, 0.7)]
+    vat_b(T, prof, 0.84, rng, (D, M, H), (lin("#d08a00"), lin("#ffc61a"), lin("#fff07a")), ((0.24, 0.34, 0.065), (-0.46, 0.44, 0.07), (1.9, 0.3, 0.06), (-2.2, 0.26, 0.06)))
+    # ba cột thuỷ tinh sau lưng, cột giữa cao nhất; ống nối vào vạc
+    for a, r, h, q in ((2.35, 1.0, 1.75, 0.17), (math.pi, 1.02, 2.15, 0.19), (-2.35, 1.0, 1.55, 0.17)):
+        c = polar(a, r)
+        turn_b(c, round_b(9), [(q * 1.5, 0, D), (q * 1.45, 0.10, H), (q * 1.1, 0.14, M)])
+        turn_b(c, round_b(9), [(q, 0.12, TOX_D), (q * 1.04, h * 0.45, TOX), (q, h * 0.78, TOX_HI), None, (q, h * 0.78, GLASS), (q, h - 0.08, GLASS_HI)], 0.9)
+        turn_b(c, round_b(9), [(q * 1.1, h - 0.14, D), (q * 1.38, h - 0.08, H), (q * 1.3, h, M), (q * 0.8, h + 0.12, H), (q * 0.35, h + 0.17, lin("#ffc61a")), (0, h + 0.30, lin("#fff07a"))])
+        for y in (0.36, 0.66):
+            turn_b(c, round_b(9), [(q, h * y, D), (q * 1.22, h * y + 0.03, H), (q, h * y + 0.09, D)])
+        bend_b([c + Vector((0, h * 0.52, 0)) + polar(a, -0.1), polar(a, r - 0.22, T + 0.30), polar(a, 0.82, T + 0.22), polar(a, 0.72, T + 0.02)], 0.055, (2,), D, H)
+    # hai vòi xả lớn hai bên, axit chảy xuống vũng
+    for s in (1, -1):
+        bend_b([polar(s * 1.45, 0.72, 0.56), polar(s * 1.45, 1.02, 0.70), polar(s * 1.45, 1.16, 0.56), polar(s * 1.45, 1.16, 0.40)], 0.095, (0, 3), D, H, 7)
+        q = polar(s * 1.45, 1.16)
+        tube_b([q + Vector((0, y, 0)) for y in (0.42, 0.2, 0.03)], [0.07, 0.05, 0.09], 6, TOX, TOX_HI, glow=1.0, caps=(False, False))
+        turn_b(q, round_b(9), [(0.20, 0.005, TOX), (0.16, 0.045, TOX_HI), (0, 0.05, TOX_HI)], 1.0)
+        turn_b(polar(s * 0.66, 1.02), round_b(8), [(0.2, 0, D), (0.19, 0.05, H), (0.1, 0.06, M)])
+        flask_b(polar(s * 0.66, 1.02, 0.05), 0.175, 0.09, False, seg=7)
+    juice("tox")
+    grade_b(n0, 0.0, T * 0.85, 0.78, 1.1)
+
+
+def coin_c(c, r, way):
+    """Đồng xu dày: cạnh sậm, mặt sáng có hình thoi nổi"""
+    c, w = Vector(c), Vector(way).normalized()
+    s = w.cross(Vector((0.2, 0.3, 1))).normalized()
+    u, N, m = s.cross(w), 7, Faces()
+    e = [(s * math.cos(i / N * TAU) + u * math.sin(i / N * TAU)) * r for i in range(N)]
+    for i in range(N):
+        p, q = e[i], e[(i + 1) % N]
+        m.q([c + p - w * r * 0.1, c + q - w * r * 0.1, c + q + w * r * 0.16, c + p + w * r * 0.16], GOLD, p + q)
+    m.q([c + p + w * r * 0.16 for p in e], GOLD_HI, w)
+    m.q([c + w * r * 0.2 + p * 0.55 for p in (s * r, u * r * 0.8, -s * r, -u * r * 0.8)], GOLD, w)
+    m.done(0.15)
+
+
+def heap_c(c, rx, h, rz, rng, k=6):
+    """Đống vàng: ụ vàng và vài đồng xu nổi rõ"""
+    c = Vector(c)
+    p = heap_a(c, rx, h, rz, rng.randint(0, 99), 8)
+    p["vc"] = [mix(GOLD, GOLD_HI, 0.1 + 0.9 * (v.y - c.y) / h) * (1.0 if i % 2 else 0.8) for i, v in enumerate(p["v"])]
+    p.update(smooth=0, glow=0.12)
+    for i in range(k):
+        a = i / k * TAU + rng.uniform(-0.3, 0.3)
+        q = rng.uniform(0.45, 0.8)
+        coin_c(c + Vector((math.sin(a) * rx * q, h * (1 - q * q) + 0.04, math.cos(a) * rz * q)), 0.10, (math.sin(a) * q, rng.uniform(0.5, 1.1), math.cos(a) * q))
+
+
+def jewel_c(c, r, col, hi):
+    """Viên ngọc mài"""
+    crystal(c, r, r * 1.15, col, hi, 0.5, sides=6)
+
+
+def alchemy_b():
+    """Vạc Vàng: vạc vàng ròng bụng phình ba chân sư tử trên bệ nhung đỏ, đai ngọc, xu tràn miệng và chất đống quanh chân"""
+    rng = random.Random(112)
+    T, n0 = TOP4["alchemy"][1], len(parts)
+    juice("gold")
+    sec = round_b(16)
+    VEL_D, VEL, VEL_HI = lin("#6a0f26"), lin("#b81f3c"), lin("#f0607a")
+    turn_b(O, sec, [(1.06, 0.0, WALL_D), (1.04, 0.08, WALL_HI), (0.98, 0.11, GOLD_HI), (0.94, 0.12, GOLD), None, (0.92, 0.10, VEL_D), (0.88, 0.20, VEL_HI), (0.78, 0.24, VEL), (0.3, 0.25, VEL_D)])
+    for k in range(3):
+        # ba chân vạc cong, móng tròn
+        a = k / 3 * TAU + TAU / 6
+        tube_b([polar(a, 0.62, 0.50), polar(a, 0.86, 0.36), polar(a, 0.78, 0.24)], [0.14, 0.11, 0.09], 6, GOLD_D, GOLD_HI, caps=(False, False))
+        ball_b(polar(a, 0.84, 0.24), 0.11, GOLD_D, GOLD_HI, 6, 4)
+    # bụng vạc: múi sáng tối
+    prof = [(0.40, 0.28, GOLD_D * 0.6), (0.72, 0.38, GOLD_D), (0.90, 0.58, GOLD), (0.93, 0.76, lin("#ffcf3a")), (0.88, 0.94, GOLD_HI), (0.78, 1.08, GOLD), (0.76, T - 0.10, GOLD_D)]
+    turn_b(O, round_b(20), prof, fn=lambda c, k, i: c * (1.2 if k % 4 == 0 else 0.94))
+    turn_b(O, sec, [(0.91, 0.66, GOLD_D), (0.97, 0.68, GOLD_HI), (0.97, 0.80, GOLD_HI), (0.92, 0.82, GOLD_D)])
+    J = ((lin("#c4122f"), lin("#ff9aa8")), (lin("#1566d8"), lin("#a8e0ff")), (lin("#0f9a4a"), lin("#a8ffc0")))
+    for k in range(8):
+        a = k / 8 * TAU
+        jewel_c(polar(a, 0.975, 0.74), 0.095 if k else 0.13, *J[k % 3])
+    rim = 0.90
+    vat_b(T, [(0.74, T - 0.14, 0.4), (0.78, T - 0.1, 0.6)], rim, rng, (GOLD_D, GOLD, GOLD_HI), (GOLD_D, GOLD, GOLD_HI), ((0.36, 0.40, 0.075), (-0.62, 0.52, 0.08), (2.3, 0.4, 0.07), (-2.0, 0.34, 0.07)))
+    # nắp nhung đỏ viền vàng cho người canh đứng
+    turn_b(O, round_b(15), [(0.545, T + 0.005, GOLD_D), (0.55, T + 0.035, GOLD_HI), (0.49, T + 0.04, GOLD), None, (0.49, T + 0.036, VEL_D), (0.30, T + 0.04, VEL_HI), (0.0, T + 0.04, VEL)])
+    # xu trôi quanh miệng vạc
+    for k in range(11):
+        a = (k + 0.5) / 11 * TAU
+        coin_c(polar(a, 0.68, T + 0.02), 0.10, (math.sin(a * 3) * 0.5, 1, math.cos(a * 5) * 0.5))
+    for s in (1, -1):
+        bend_b([(s * 0.86, T - 0.12, -0.18), (s * 1.08, T - 0.14, -0.15), (s * 1.12, T - 0.22, 0), (s * 1.08, T - 0.14, 0.15), (s * 0.86, T - 0.12, 0.18)], 0.048, (2,), GOLD_D, GOLD_HI, 5)
+        heap_c(polar(s * 0.52, 1.0), 0.28, 0.26, 0.22, rng, 5)
+        heap_c(polar(s * 2.5, 1.0), 0.30, 0.30, 0.24, rng, 4)
+    # rương mở bên phải, chồng xu bên trái
+    c = polar(1.15, 1.02)
+    box_b(c, (0.34, 0.20, 0.26), OAK, OAK_HI, 0.02, (0, 1.15, 0))
+    for e in (-0.12, 0.12):
+        box_b(c + polar(1.15 + TAU / 4, e), (0.05, 0.21, 0.28), GOLD, GOLD_HI, 0.012, (0, 1.15, 0))
+    heap_c(c + Vector((0, 0.18, 0)), 0.15, 0.14, 0.12, rng, 4)
+    for j, h in ((0, 5), (1, 3)):
+        q = polar(-1.1 - 0.22 * j, 1.04 + 0.02 * j)
+        for k in range(h):
+            turn_b(q + Vector((0.01 * (k % 2), 0.06 * k, 0)), round_b(8), [(0.105, 0, GOLD_D), (0.11, 0.045, GOLD_HI), (0.10, 0.06, GOLD), (0, 0.06, GOLD)])
+    juice("tox")
+    grade_b(n0, 0.0, T * 0.85, 0.80, 1.1)
+
+
+# ── Trại: Thánh Kỵ (đền cẩm thạch mái vàng), Cuồng Chiến (lều da đỏ, ngà, rìu chéo, trống trận) ──
+
+MAR_D, MAR, MAR_HI = lin("#9c93a8"), lin("#e8e2e6"), lin("#ffffff")
+AZU_D, AZU, AZU_HI = lin("#2f58c8"), lin("#6aa4ff"), lin("#d4ecff")
+
+
+def column_c(x, z, y0, h, r=0.085):
+    """Cột đền: bệ vàng, thân cẩm thạch, đầu cột vàng"""
+    turn_b((x, y0, z), round_b(8), [(r * 1.5, 0, GOLD_D), (r * 1.5, 0.05, GOLD_HI), (r * 1.05, 0.08, GOLD), None, (r, 0.07, MAR_D), (r * 0.92, h * 0.5, MAR), (r * 0.86, h - 0.10, MAR_HI), None, (r * 0.9, h - 0.12, GOLD_D), (r * 1.55, h - 0.03, GOLD_HI), (r * 1.5, h, GOLD)], fn=lambda c, k, i: c * (1.0 if k % 2 else 0.86))
+
+
+def sun_c(P, r, n=10, z=0.05):
+    """Huy hiệu mặt trời: tia vàng, lòng sáng"""
+    to = Vector(P(0, 0, 1)) - Vector(P(0, 0, 0))
+    for k in range(n):
+        a = k / n * TAU
+        e = lambda q, b: P(math.sin(a + b) * r * q, math.cos(a + b) * r * q, 0.01)
+        m = Faces()
+        tip = P(math.sin(a) * r * (1.0 if k % 2 else 0.8), math.cos(a) * r * (1.0 if k % 2 else 0.8), 0.01)
+        top = P(math.sin(a) * r * 0.5, math.cos(a) * r * 0.5, z)
+        m.q([e(0.45, -0.25), tip, top], GOLD, to)
+        m.q([top, tip, e(0.45, 0.25)], GOLD_HI, to)
+        m.done(0.3)
+    ring = lambda q, w: [P(math.sin(i / 10 * TAU) * r * q, math.cos(i / 10 * TAU) * r * q, w) for i in range(10)]
+    sheet_b([ring(0.52, 0.01), ring(0.46, z * 1.4), ring(0, z * 2)], [[GOLD_D] * 10, [GOLD_HI] * 10, [SNOW] * 10], 0.6, to=to)
+
+
+def barracks_a():
+    """Thánh Kỵ: đền cẩm thạch bậc thềm, hàng cột, trán tường mặt trời, vòm vàng; hai cánh trắng vàng sau vòm, cờ trắng vàng"""
+    rng = random.Random(121)
+    T, n0 = TOP4["barracks"][0], len(parts)
+    turn_b(O, square_b(0.06, 1), [(1.06, 0.0, MAR_D), (1.05, 0.07, MAR_HI), (0.98, 0.075, MAR), None, (0.97, 0.06, MAR_D), (0.96, 0.15, MAR_HI), (0.88, 0.155, MAR), None, (0.87, 0.14, GOLD_D), (0.86, 0.20, GOLD_HI), (0.2, 0.205, MAR)])
+    y0, H = 0.20, 0.66
+    # gian thờ
+    box_b((0, y0, -0.12), (1.22, H, 1.12), MAR, MAR_HI, 0.03)
+    for s in (1, -1):
+        for z in (-0.52, -0.12, 0.28):
+            door_b(plane_b(s * TAU / 4, 0.61, y0 + 0.16, (0, 0, z)), 0.17, 0.36, 0.045, GOLD_D, GOLD_HI, "glow", 0.06, lin("#59a8ff"))
+        for z in (-0.72, -0.32, 0.08, 0.48):
+            column_c(s * 0.72, z, y0, H, 0.075)
+    for x in (0.72, 0.31, -0.31, -0.72):
+        column_c(x, 0.74, y0, H, 0.09)
+    door_b(plane_b(0, 0.45, y0), 0.36, 0.52, 0.08, GOLD_D, GOLD_HI, "glow", 0.12, lin("#ffcf5a"))
+    # diềm mái, trán tường
+    turn_b((0, 0, 0), square_b(0.05, 1), [(0.84, y0 + H - 0.01, MAR_D), (0.88, y0 + H + 0.02, MAR_HI), (0.88, y0 + H + 0.09, MAR), None, (0.88, y0 + H + 0.08, GOLD_D), (0.94, y0 + H + 0.11, GOLD_HI), (0.92, y0 + H + 0.15, GOLD), (0.2, y0 + H + 0.16, MAR)])
+    yr = y0 + H + 0.15
+    for z, w in ((0.90, 1), (-0.86, -1)):
+        sheet_b([[(-0.80, yr, z), (0, yr, z), (0.80, yr, z)], [(0, yr + 0.44, z)] * 3], [[MAR] * 3, [MAR_HI] * 3], wrap=False, to=(0, 0, w))
+    m0 = len(parts)
+    gable_b(0.92, 0.0, 0.46, -0.90, 0.96, 3, 5, rng, 0.0, 1.0, lin("#c87408"), lin("#ffb41a"), lin("#fff3a0"), trim=(MAR, MAR_HI))
+    moved_b(m0, (0, yr, 0))
+    sun_c(plane_b(0, 0.92, yr + 0.18), 0.21)
+    # tang trống và vòm vàng
+    C = (0, 0, -0.06)
+    sec = round_b(14)
+    turn_b(C, sec, [(0.50, yr + 0.10, MAR_D), (0.47, yr + 0.44, MAR), (0.54, yr + 0.47, GOLD_HI), (0.53, yr + 0.53, GOLD)])
+    for k in range(7):
+        a = (k + 0.0) / 7 * TAU
+        door_b(plane_b(a, 0.485, yr + 0.24, C), 0.11, 0.20, 0.03, GOLD_D, GOLD_HI, "glow", 0.04, lin("#59a8ff"))
+    b0 = yr + 0.52
+    R0 = 0.56
+    turn_b(C, sec, [(R0 * math.cos(b), b0 + R0 * 1.05 * math.sin(b), mix(GOLD_D, GOLD_HI, 0.35 + 0.6 * q)) for b, q in ((0, 0), (0.42, 0.35), (0.85, 0.7), (1.25, 1.0), (1.5, 1.0))], fn=lambda c, k, i: c * (1.15 if k % 2 else 0.85))
+    top = b0 + R0 * 1.02
+    turn_b(C, round_b(7), [(0.10, top, GOLD_D), (0.12, top + 0.05, GOLD_HI), (0.04, top + 0.10, GOLD), (0.035, top + 0.24, GOLD_HI)])
+    sun_c(lambda u, v, w: Vector((u, top + 0.42 + v, C[2] + w)), 0.23)
+    sun_c(lambda u, v, w: Vector((-u, top + 0.42 + v, C[2] - w)), 0.23)
+    # đôi cánh xoè sau vòm
+    for s in (1, -1):
+        root = Vector((s * 0.42, yr + 0.46, -0.50))
+        for k, (dx, dy, w) in enumerate(((0.50, 1.18, 0.15), (0.76, 0.98, 0.16), (0.94, 0.70, 0.16), (0.98, 0.40, 0.14), (0.86, 0.14, 0.12))):
+            # lông cánh: dài trắng phía sau, ngắn vàng phía trước
+            e = root + Vector((s * dx, dy, -0.03 * k))
+            tuft(R, root, e, w, 0.045, MAR, MAR_HI, bend=(s * 0.13, 0.02 - 0.03 * k, 0), normal=(0, 0, 1), glow=0.2)
+            tuft(R, root + Vector((0, 0, 0.05)), root.lerp(e, 0.52) + Vector((0, 0, 0.05)), w * 0.8, 0.05, GOLD, GOLD_HI, bend=(s * 0.06, 0.0, 0), normal=(0, 0, 1))
+        banner(0, 0.865, y0 + H - 0.03, 0.10, 0.52, lin("#f4ead6"), (s * 0.515, 0, 0), SNOW, AZU)
+        # cờ trắng vàng cao ở góc trước
+        flag_b((s * 0.97, 0, 0.94), 1.18, lin("#f2d890"), SNOW, s, 0.46, 0.034)
+        fire_b((s * 0.40, 0.0, 1.06), 1.15)
+    for p in parts[n0:]:
+        p["v"] = [Vector((v.x * 0.86, v.y, v.z * 0.86)) for v in p["v"]]
+    grade_b(n0, 0.0, T * 0.8, 0.90, 1.12)
+
+
+HIDE_D, HIDE, HIDE_HI = lin("#6a1a12"), lin("#c2391f"), lin("#ff8a4a")
+TAN_D, TAN, TAN_HI = lin("#7a4a28"), lin("#d09a5c"), lin("#ffe0a8")
+IVO_D, IVO, IVO_HI = lin("#a88456"), lin("#f0dcb0"), lin("#ffffff")
+
+
+def tusk_c(path, r):
+    """Ngà voi cong: gốc sậm, ngọn trắng, hai vòng vàng"""
+    n = len(path)
+    rod_a(path, [r * (1 - (i / (n - 1)) ** 1.6) + 0.004 for i in range(n)], [mix(IVO_D, IVO_HI, 0.15 + 1.1 * i / (n - 1)) for i in range(n)], 6)
+    a, b = Vector(path[0]), Vector(path[1])
+    tube_b([a.lerp(b, 0.25), a.lerp(b, 0.45)], r * 1.25, 7, GOLD_D, GOLD_HI)
+
+
+def axe_c(o, way, side, L, s=1.0):
+    """Rìu hai lưỡi: cán gỗ quấn da, lưỡi thép to bản viền đỏ"""
+    o, w, t = Vector(o), Vector(way).normalized(), Vector(side).normalized()
+    n = t.cross(w)
+    tube_b([o, o + w * L], 0.04 * s, 5, OAK_D, OAK_HI, GOLD_HI)
+    for y in (0.12, 0.3):
+        tube_b([o + w * L * y, o + w * L * (y + 0.08)], 0.052 * s, 5, HIDE_D, HIDE_HI)
+    c = o + w * L * 0.84
+    for q in (1, -1):
+        P = lambda u, v, z: c + t * u * q * s + w * v * s + n * z
+        prism_c(P, [(0.03, -0.09), (0.22, -0.27), (0.34, -0.13), (0.37, 0.0), (0.34, 0.13), (0.22, 0.27), (0.03, 0.09)], 0.05 * s, lin("#8793ad"), SNOW, 0.62, rim=lin("#e6eefc"))
+    ball_b(c, 0.085 * s, GOLD_D, GOLD_HI, 6, 4)
+    spike(c + w * 0.10 * s, c + w * 0.30 * s, 0.05 * s, IRON_HI, SNOW)
+
+
+def barracks_b():
+    """Cuồng Chiến: lều da đỏ chóp cao, cọc chụm ló ngọn, ngà cong giữ cửa, hai rìu khổng lồ bắt chéo, trống trận, hàng cọc nhọn"""
+    rng = random.Random(122)
+    T, n0 = TOP4["barracks"][1], len(parts)
+    # nền đất nện viền đá
+    turn_b(O, round_b(14), [(1.08, 0, ROCK_D), (1.05, 0.09, ROCK), (0.96, 0.12, TAN_D), (0.3, 0.13, TAN)])
+    # lều: mười hai múi da, mép uốn, múi đỏ xen múi sậm
+    N, c = 24, Vector((0, 0.10, -0.10))
+    prof = [(0.0, 0.94), (0.16, 0.90), (0.50, 0.72), (0.92, 0.42), (1.32, 0.17), (1.50, 0.11)]
+    rows, cols = [], []
+    for i, (y, r) in enumerate(prof):
+        row, col = [], []
+        for k in range(N):
+            a = k / N * TAU
+            fold = 0.045 * r * math.cos(k * math.pi)
+            row.append(c + polar(a, r + fold, y))
+            base = (lin("#d42a1c"), lin("#8a1a16"))[(k // 3) % 2]
+            col.append(mix(HIDE_D, base, 0.5) * 0.8 if i == 0 else mix(base, HIDE_HI, (0.45 if k % 2 == 0 else 0.0) + 0.12 * i))
+        rows.append(row)
+        cols.append(col)
+    sheet_b(rows, cols)
+    # diềm da vàng ở chân và giữa, khâu chỉ
+    for y, r, h in ((0.12, 0.955, 0.13), (0.86, 0.50, 0.12)):
+        m, M = 16, []
+        v = [[c + polar(i / m * TAU, r + 0.02 * (j == 1), y + (h * (0.5 - j) if j < 1 else -h * (0.9 if i % 2 else 0.35))) for i in range(m)] for j in range(2)]
+        sheet_b([v[1], v[0]], [[TAN_HI if i % 2 else TAN for i in range(m)], [TAN_D] * m])
+    # cọc lều chụm đầu
+    for k in range(6):
+        a = (k + 0.5) / 6 * TAU
+        tube_b([c + polar(a, 0.10, 1.38), c + polar(a + 2.8, 0.20, 1.86 + 0.06 * (k % 2))], [0.045, 0.03], 5, OAK_D, OAK_HI, CUT)
+    tube_b([c + Vector((0, 1.40, 0)), c + Vector((0, 1.54, 0))], 0.155, 8, GOLD_D, GOLD_HI, caps=(False, False))
+    flag_b(c + Vector((0, 1.50, 0)), 0.86, HIDE_D, lin("#ff5a36"), 1, 0.62, 0.032)
+    # cửa lều vén, trong rực lửa; đôi ngà khổng lồ ôm cửa
+    m = Faces()
+    P = plane_b(0, 0.86, 0.12, tilt=0.30)
+    m.q([P(-0.24, 0, 0.0), P(0.24, 0, 0.0), P(0.0, 0.62, 0.02)], lin("#ff7a1a"), P(0, 0, 1) - P(0, 0, 0))
+    m.q([P(-0.13, 0, 0.01), P(0.13, 0, 0.01), P(0.0, 0.42, 0.03)], lin("#ffe27a"), P(0, 0, 1) - P(0, 0, 0))
+    m.done(1.0)
+    for s in (1, -1):
+        sheet_b([[P(0, 0.70, 0.05), P(s * 0.12, 0.34, 0.07), P(s * 0.25, 0.0, 0.10)], [P(s * 0.05, 0.72, 0.05), P(s * 0.25, 0.36, 0.10), P(s * 0.42, 0.02, 0.08)]], [[TAN_HI] * 3, [TAN] * 3], wrap=False, to=(0, 0, 1))
+        tusk_c([(s * 0.40, 0.04, 0.96), (s * 0.60, 0.34, 1.04), (s * 0.58, 0.70, 1.06), (s * 0.34, 0.98, 1.04)], 0.115)
+        tusk_c([polar(s * 1.75, 0.84, 0.06), polar(s * 1.75, 1.08, 0.36), polar(s * 1.75, 1.12, 0.74), polar(s * 1.75, 0.96, 1.06)], 0.10)
+        # hai rìu bắt chéo trên cửa
+        axe_c((-s * 0.42, 0.50, 0.80 - 0.02 * s), (s * 0.95, 1.0, -0.46), (1.0, -0.9 * s, 0.0), 1.18, 1.0)
+    # khiên đỏ giữa hai rìu
+    turn = plane_b(0, 0.62, 0.92, tilt=0.5)
+    ring = lambda q, z: [turn(math.sin(i / 12 * TAU) * 0.20 * q, math.cos(i / 12 * TAU) * 0.20 * q, z) for i in range(12)]
+    sheet_b([ring(1, 0.0), ring(1.0, 0.06), ring(0.80, 0.08), ring(0.3, 0.12), ring(0, 0.17)], [[IRON] * 12, [IRON_HI] * 12, [lin("#e8382c")] * 12, [lin("#ff7a50") if i % 3 == 0 else lin("#b8201c") for i in range(12)], [GOLD_HI] * 12], to=(0, 0.4, 1))
+    # trống trận bên phải, bếp lửa bên trái
+    q, w = Vector((0.90, 0.12, 0.62)), Vector((0.45, 0.62, 0.65)).normalized()
+    o = q + Vector((0, 0.16, 0))
+    tube_b([o - w * 0.14, o, o + w * 0.16], [0.17, 0.235, 0.21], 10, lin("#7a1512"), lin("#ff5a3a"), caps=(False, False))
+    tube_b([o + w * 0.12, o + w * 0.175], 0.235, 10, GOLD_D, GOLD_HI, TAN_HI)
+    sheet_b([[o + w * 0.18 + (w.cross(Vector((0, 1, 0))).normalized() * math.cos(i / 8 * TAU) + w.cross(w.cross(Vector((0, 1, 0)))).normalized() * math.sin(i / 8 * TAU)) * r for i in range(8)] for r in (0.09, 0.0)], [[HIDE] * 8, [HIDE_HI] * 8], to=w)
+    fire_b((-0.92, 0.10, 0.60), 1.7)
+    for k in range(5):
+        a = k / 5 * TAU
+        pebble_b((-0.92 + math.sin(a) * 0.17, 0.08, 0.60 + math.cos(a) * 0.17), 0.08, 0.09, rng, n=5)
+    # hàng cọc nhọn phía sau
+    for k in range(11):
+        a = math.pi + (k - 5) * 0.27
+        q, hh = polar(a, 1.02), 0.52 + 0.12 * (k % 2) + rng.uniform(-0.03, 0.03)
+        tube_b([q, q + polar(a, 0.06, hh * 0.72), q + polar(a, 0.09, hh)], [0.115, 0.105, 0.005], 5, lin("#5e2c18"), lin("#e09a5a"), caps=(False, False))
+    grade_b(n0, 0.0, T * 0.8, 0.80, 1.1)
+
+
 # ───────────── xuất tệp, ảnh xem trước, ảnh thẻ ─────────────
 
 KINDS = dict(cannon=cannon, tesla=tesla, frost=frost, archer=archer, alchemy=alchemy, barracks=barracks)
-HEADS = dict(cannon=("phao-dau", cannon_head), archer=("no-dau", crossbow))
+KINDS4 = dict(cannon=(cannon_a, cannon_b), tesla=(tesla_a, tesla_b), frost=(frost_a, frost_b), archer=(archer_a, archer_b), alchemy=(alchemy_a, alchemy_b), barracks=(barracks_a, barracks_b))
+TIERS = ("1", "2", "3", "4a", "4b")
+# đầu quay về mục tiêu: tên tệp, hàm dựng theo bậc
+HEADS = dict(cannon=("phao-dau", (*(lambda i=i: cannon_head(i) for i in range(3)), dragon_head, gatling)), archer=("no-dau", (*(lambda i=i: crossbow(i) for i in range(3)), siege_bow, triple_bow)))
+# phần tự quay: (tháp, bậc) → (hàm dựng, chỗ đặt, độ ngẩng); phải khớp SPIN trong tower-spec.ts
+SPINS = {("cannon", 4): (lambda: gatling(True), (0, TOP4["cannon"][1] + 0.03 + 0.36 * GAT[0], 0.12), -math.atan(GAT[1])),
+         ("tesla", 3): (storm_ring, (0, TOP4["tesla"][0] + 1.66, 0), 0), ("tesla", 4): (storm_cloud, (0, TOP4["tesla"][1] + 1.75, 0), 0),
+         ("frost", 3): (blizzard, O, 0), ("frost", 4): (heart_c, (0, TOP4["frost"][1] + 1.75, 0), 0)}
+top_of = lambda kind, i: TOP[kind][i] if i < 3 else TOP4[kind][i - 3]
+make_of = lambda kind, i: KINDS[kind](i) if i < 3 else KINDS4[kind][i - 3]()
 
 
 def moved(ps, at):
@@ -1848,11 +2887,15 @@ def moved(ps, at):
         p["v"] = [v + Vector(at) for v in p["v"]]
 
 
-def person(kind, T):
+CREW4 = {("cannon", 3): (-0.48, 0.60), ("cannon", 4): (-0.62, 0), ("tesla", 4): (0.36, 0), ("archer", 3): (-0.66, 0)}  # chỗ đứng người canh cấp 4: (z, nhích lên), khớp tower-spec.ts
+
+
+def person(kind, T, lv):
     """Người canh giả cao 1,1 để xem chỗ đứng (chỉ có trong ảnh xem trước)"""
     if kind == "barracks":
         return
-    z = dict(cannon=-0.46, archer=-0.46, alchemy=-0.35).get(kind, 0)
+    z, y = CREW4.get((kind, lv), (dict(cannon=-0.46, archer=-0.46, alchemy=-0.35).get(kind, 0), 0))
+    T += y
     g = lin("#b9b2c4")
     column(R, (0, T, z), [(0, 0.15), (0.45, 0.2), (0.55, 0.12)], 8, g)
     orb((0, T + 0.8, z), 0.29, g, g * 1.2, 10, 7)
@@ -1870,18 +2913,33 @@ def charm(kind, T):
         shard((0, T + 0.55, 0), (0, 1, 0), 0.17, 0.5, lin("#39b6f6"), SNOW, random.Random(1), 6, 0.6, 0.02)
 
 
+def spun(n, at, tilt):
+    """Đặt phần tự quay (từ parts[n:]) vào chỗ của nó trong ảnh"""
+    m = Matrix.Translation(at) @ Matrix.Rotation(tilt, 4, "X")
+    for p in parts[n:]:
+        p["v"] = [m @ v for v in p["v"]]
+        if p.get("vn"):
+            p["vn"] = [m.to_3x3() @ v for v in p["vn"]]
+
+
 def whole(kind, lv, crew=False, card=False):
-    """Tháp + đầu xoay đặt đúng chỗ như trong game"""
+    """Tháp + đầu xoay + phần tự quay đặt đúng chỗ như trong game; lv 3, 4 = cấp 4 hướng 0, 1"""
     parts.clear()
-    KINDS[kind](lv)
+    T = top_of(kind, lv)
+    make_of(kind, lv)
     if kind in HEADS:
         n = len(parts)
-        HEADS[kind][1](lv)
-        moved(parts[n:], (0, TOP[kind][lv] + 0.03, 0.24))
+        HEADS[kind][1][lv]()
+        moved(parts[n:], (0, T + 0.03, 0.24))
+    if (kind, lv) in SPINS:
+        n = len(parts)
+        make, at, tilt = SPINS[kind, lv]
+        make()
+        spun(n, at, tilt)
     if crew:
-        person(kind, TOP[kind][lv])
-    if card:
-        charm(kind, TOP[kind][lv])
+        person(kind, T, lv)
+    if card and lv < 3:
+        charm(kind, T)
     P, N, C, G, J, I = corners(parts, reach=0.4, floor=0.45, n_rays=24)
     return dict(P=P, N=N, C=C, G=G, J=[0] * len(P), I=I, joints=[("root", None, O)])
 
@@ -1953,27 +3011,30 @@ if SHOTS:
 if THUMB:
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     for kind in KINDS:
-        if want(kind):
-            tmp = os.path.join(SHOTS or OUT, f"thap-{kind}")
-            photo(tmp, whole(kind, 1, card=True), [("the", 0.45, 0.6)], 640, 3, O, True)
-            subprocess.run(["python3", "-I", "-c", WEBP, f"{tmp}-the.png", os.path.join(OUT, f"thap-{kind}.webp")], check=True, env=env)
+        for i, name in ((1, f"thap-{kind}"), (3, f"thap-{kind}-4a"), (4, f"thap-{kind}-4b")):
+            if not want(name[5:]):
+                continue
+            tmp = os.path.join(SHOTS or OUT, name)
+            photo(tmp, whole(kind, i, card=True), [("the", 0.45, 0.6)], 640, 3, O, True)
+            subprocess.run(["python3", "-I", "-c", WEBP, f"{tmp}-the.png", os.path.join(OUT, f"{name}.webp")], check=True, env=env)
             if not SHOTS:
                 os.remove(f"{tmp}-the.png")
 else:
-    JOBS = [(f"{k}-{i + 1}", k, i, f, dict(height=2.6, top=TOP[k][i])) for k, f in KINDS.items() for i in range(3)]
-    JOBS += [(f"{n}-{i + 1}", None, i, f, dict(height=1.1)) for n, f in HEADS.values() for i in range(3)]
+    JOBS = [(f"{k}-{TIERS[i]}", k, i, lambda k=k, i=i: make_of(k, i), dict(height=2.6, top=top_of(k, i))) for k in KINDS for i in range(5) if i < 3 or k in KINDS4]
+    JOBS += [(f"{n}-{TIERS[i]}", None, i, f, dict(height=1.1)) for n, fs in HEADS.values() for i, f in enumerate(fs)]
+    JOBS += [(f"xoay-{k}-{TIERS[i]}", None, i, v[0], dict(height=1.1)) for (k, i), v in SPINS.items()]
     for name, kind, i, make, extra in JOBS:
         if not want(name):
             continue
         parts.clear()
-        make(i)
+        make()
         pts = [v for p in parts for v in p["v"]]
         geo = save(os.path.join(OUT, name + ".glb"), name, parts, None, None, extra, reach=0.4, floor=0.45)
         low = [math.hypot(v.x, v.z) for v in pts if v.y < 0.5]
-        print(f"  cao {max(v.y for v in pts):.2f}, đáy {min(v.y for v in pts):.2f}, bán kính chân {max(low):.2f}")
+        print(f"  cao {max(v.y for v in pts):.2f}, đáy {min(v.y for v in pts):.2f}, bán kính chân {max(low):.2f}, bán kính lớn nhất {max(math.hypot(v.x, v.z) for v in pts):.2f}")
         if SHOTS:
             crew = os.environ.get("NGUOI") == "1"
             if kind:
-                photo(os.path.join(SHOTS, name), whole(kind, i, crew), [("a", 0.4, 0.62), ("g", 0.4, 0.85)], 420, 3.7, (0, 1.3, 0))
+                photo(os.path.join(SHOTS, name), whole(kind, i, crew), [("a", 0.4, 0.62), ("g", 0.4, 0.85), ("s", 2.5, 0.62)][: 2 if i < 3 else 3], 420, 4.0, (0, 1.4, 0))
             else:
-                photo(os.path.join(SHOTS, name), geo, [("a", 0.6, 0.6), ("g", 0.4, 0.85)], 420, 1.9, (0, 0.3, 0.15))
+                photo(os.path.join(SHOTS, name), geo, [("a", 0.6, 0.6), ("g", 0.4, 0.85)], 420, 2.4, (0, 0.3, 0.15))
