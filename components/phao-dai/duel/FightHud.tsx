@@ -99,24 +99,23 @@ export function FightHud(p: {
         </Small>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 p-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:p-3" data-testid="duel-fight">
-        <span className="pd-pill pd-ink-sm flex items-center gap-1.5 whitespace-nowrap px-2.5 py-0.5 text-[12px] font-black text-amber-100" data-testid="duel-calls" data-left={c?.left ?? 0}>
-          {p.deputy ? "Phó tướng đang hô lệnh" : c && !c.met ? "Hiệu Lệnh: chờ giáp mặt" : "Hiệu Lệnh"}
-          <span className="flex gap-1" aria-label={`còn ${c?.left ?? 0} lượt`}>
-            {Array.from({ length: Math.max(c?.left ?? 0, 2) }, (_, i) => (
-              <span key={i} className={`h-3 w-3 rounded-full border-2 border-[#1a1530] ${i < (c?.left ?? 0) ? "bg-[#ffd34d]" : "bg-slate-600"}`} />
-            ))}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] sm:p-3 [@media(max-height:500px)]:sm:p-2" data-testid="duel-fight">
+        <div className="flex w-full max-w-[34rem] items-center justify-center gap-1.5 *:pointer-events-auto sm:gap-2">
+          <Call kind="charge" on={c?.mine === "charge" ? c.mineLeft : 0} ready={live && c.met && c.ready} hot={invite && !alarm} onClick={() => call("charge")} id="duel-charge" icon={<SwordsIcon className="h-8 w-8 shrink-0 max-sm:h-7 max-sm:w-7" />} note="đánh đau hơn" cls="pd-red" />
+          <span className="pd-pill pd-ink-sm grid w-[62px] shrink-0 place-items-center gap-1 rounded-2xl py-1 text-center text-[10px] font-black leading-none text-amber-100" data-testid="duel-calls" data-left={c?.left ?? 0} aria-label={`Hiệu Lệnh, còn ${c?.left ?? 0} lượt`}>
+            {p.deputy ? "phó tướng" : c && !c.met ? "sắp gặp" : "Hiệu Lệnh"}
+            <span className="flex gap-0.5">
+              {Array.from({ length: Math.max(c?.left ?? 0, 2) }, (_, i) => (
+                <span key={i} className={`h-3 w-3 rounded-full border-2 border-[#1a1530] ${i < (c?.left ?? 0) ? "bg-[#ffd34d]" : "bg-slate-600"}`} />
+              ))}
+            </span>
           </span>
-        </span>
-        <div className="flex w-full max-w-[34rem] items-stretch justify-center gap-2 *:pointer-events-auto">
-          <Call kind="charge" on={c?.mine === "charge" ? c.mineLeft : 0} ready={live && c.met && c.ready} hot={invite && !alarm} onClick={() => call("charge")} id="duel-charge" icon={<SwordsIcon className="h-8 w-8 shrink-0" />} note="đánh đau hơn" cls="pd-red" />
-          <Call kind="guard" on={c?.mine === "guard" ? c.mineLeft : 0} ready={live && c.met && c.ready} hot={alarm && !!c?.ready} onClick={() => call("guard")} id="duel-guard" icon={<ShieldIcon className="h-8 w-8 shrink-0" />} note="đỡ đòn" cls="pd-blue" />
+          <Call kind="guard" on={c?.mine === "guard" ? c.mineLeft : 0} ready={live && c.met && c.ready} hot={alarm && !!c?.ready} onClick={() => call("guard")} id="duel-guard" icon={<ShieldIcon className="h-8 w-8 shrink-0 max-sm:h-7 max-sm:w-7" />} note="đỡ đòn" cls="pd-blue" />
           {c?.spell && (
-            <button type="button" onClick={cast} disabled={!live} aria-label={`${SPELLS[c.spell].name}. ${SPELLS[c.spell].desc}`} title={`${SPELLS[c.spell].name} (phím 3)`} data-testid="duel-cast" className={`pd-btn pd-ink-sm grid h-[60px] w-[68px] shrink-0 place-items-center text-[11px] font-black leading-none ${c.spell === "meteor" ? "pd-gold" : "pd-ice"} ${c.met ? "pd-nudge" : ""}`}>
-              <Art name={`phep-${c.spell}`} className="h-9 w-9 object-contain">
+            <button type="button" onClick={cast} disabled={!live} aria-label={`${SPELLS[c.spell].name}. ${SPELLS[c.spell].desc}`} title={`${SPELLS[c.spell].name} (phím 3)`} data-testid="duel-cast" className={`pd-btn pd-ink-sm grid h-14 w-[60px] shrink-0 place-items-center [@media(max-height:500px)]:h-12 ${c.spell === "meteor" ? "pd-gold" : "pd-ice"} ${c.met ? "pd-nudge" : ""}`}>
+              <Art name={`phep-${c.spell}`} className="h-10 w-10 object-contain">
                 {c.spell === "meteor" ? <MeteorIcon className="h-8 w-8" /> : <SnowIcon className="h-8 w-8" />}
               </Art>
-              {c.spell === "meteor" ? "Thiên thạch" : "Đóng băng"}
             </button>
           )}
         </div>
@@ -148,11 +147,11 @@ function Small({ onClick, label, id, cls, pressed, disabled, children }: { onCli
 
 function Call({ kind, on, ready, hot, onClick, id, icon, note, cls }: { kind: CallKind; /** Còn tác dụng 0…1 */ on: number; ready: boolean; hot: boolean; onClick: () => void; id: string; icon: ReactNode; note: string; cls: string }) {
   return (
-    <button type="button" onClick={onClick} disabled={!ready && !on} aria-label={`${CALLS[kind].name}. ${CALLS[kind].desc}`} title={`${CALLS[kind].name} (phím ${kind === "charge" ? 1 : 2}): ${CALLS[kind].desc}`} data-testid={id} data-on={on > 0} className={`pd-btn pd-ink-sm relative flex h-[60px] min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden px-1.5 text-left ${cls} ${hot ? "pd-call" : ""}`}>
+    <button type="button" onClick={onClick} disabled={!ready && !on} aria-label={`${CALLS[kind].name}. ${CALLS[kind].desc}`} title={`${CALLS[kind].name} (phím ${kind === "charge" ? 1 : 2}): ${CALLS[kind].desc}`} data-testid={id} data-on={on > 0} className={`pd-btn pd-ink-sm relative flex h-14 min-w-0 flex-1 [@media(max-height:500px)]:h-12 items-center justify-center gap-1.5 overflow-hidden px-1.5 text-left ${cls} ${hot ? "pd-call" : ""}`}>
       {icon}
       <span className="min-w-0">
-        <span className="block whitespace-nowrap text-[16px] font-black leading-tight sm:text-lg">{CALLS[kind].name}</span>
-        <span className="block whitespace-nowrap text-[12px] font-bold leading-tight">{on > 0 ? "đang hô!" : note}</span>
+        <span className="block whitespace-nowrap text-[15px] font-black leading-tight sm:text-lg">{CALLS[kind].name}</span>
+        <span className="block whitespace-nowrap text-[11px] font-bold leading-tight sm:text-[12px]">{on > 0 ? "đang hô!" : note}</span>
       </span>
       {on > 0 && <span className="absolute inset-x-0 bottom-0 h-1.5 origin-left bg-[#ffe066]" style={{ transform: `scaleX(${on})` }} />}
     </button>

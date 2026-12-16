@@ -316,7 +316,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
       for (const h of ctrl.hits) {
         const k = (now - h.at) / POP_SEC;
         if (k >= 1 || np >= POPS) continue;
-        const grow = (k < 0.18 ? 0.5 + (k / 0.18) * 0.7 : k < 0.3 ? 1.2 - ((k - 0.18) / 0.12) * 0.2 : k > 0.8 ? (1 - k) / 0.2 : 1) * 1.9;
+        const grow = (k < 0.18 ? 0.5 + (k / 0.18) * 0.7 : k < 0.3 ? 1.2 - ((k - 0.18) / 0.12) * 0.2 : k > 0.8 ? (1 - k) / 0.2 : 1) * 2.6;
         pops.current.setMatrixAt(np, _m.compose(_p.set(h.x, 2.1 + k * 0.9, h.z), camera.quaternion, _s.set(Math.max(0.001, grow), Math.max(0.001, grow / 4), 1)));
         pops.current.setColorAt(np++, POP[h.side]);
       }

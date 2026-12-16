@@ -5,7 +5,7 @@ import { coreHp, TROOPS } from "@/lib/phao-dai/duel/rules";
 import { SHORT } from "@/lib/phao-dai/duel/story";
 import type { MatchState, TroopKind } from "@/lib/phao-dai/duel/types";
 import { FullscreenButton } from "../fullscreen";
-import { SoundIcon, StoneIcon, TroopIcon } from "../icons";
+import { SoundIcon, StoneIcon, SwordsIcon, TroopIcon } from "../icons";
 import { boostCss } from "../ui";
 import type { StageTick } from "./stage-types";
 
@@ -138,8 +138,9 @@ function CoreBar({ name, core, max, units, foe = false }: { name: string; core: 
         <span className="min-w-0 truncate pb-1 pt-0.5">{name}</span>
         <span className={`flex shrink-0 items-baseline gap-1.5 tabular-nums text-amber-100 ${foe ? "flex-row-reverse" : ""}`}>
           {units !== undefined && (
-            <span className={foe ? "text-rose-200" : "text-sky-200"} data-testid={foe ? "duel-units-foe" : "duel-units-mine"}>
-              {units} quân
+            <span className={`flex items-center gap-0.5 ${foe ? "text-rose-200" : "text-sky-200"}`} data-testid={foe ? "duel-units-foe" : "duel-units-mine"} aria-label={`còn ${units} quân`}>
+              <SwordsIcon className="h-3.5 w-3.5" />
+              {units}
             </span>
           )}
           {p}%

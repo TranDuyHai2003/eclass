@@ -255,8 +255,10 @@ function castSpells(f: Fight, asked: [boolean, boolean]) {
         }
       }
       f.events.push({ type: "spell", side, kind: s, x: best.x, z: best.z, at: f.t });
+      // nhà đã hết quân: địch đang chạy nhanh tới, rơi đón đầu
+      const lead = best.moving && foes.length === f.units.length ? TROOPS[best.kind].speed * RULES.rush * 0.8 * (best.side ? -1 : 1) : 0;
       for (let i = 0; i < RULES.meteor.count; i++) {
-        const p = roadAt(best.dist + (i - 1) * RULES.meteor.step);
+        const p = roadAt(best.dist + lead + (i - 1) * RULES.meteor.step);
         f.meteors.push({ side, x: p.x, z: p.z, at: f.t + 0.5 + i * RULES.meteor.gap });
       }
     }
@@ -392,9 +394,10 @@ export function stepFight(f: Fight, dt = DT) {
     u.moving = true;
   }
   // mọi người quyết xong rồi mới cùng bước: phe nào xếp trước trong danh sách cũng không được lợi
+  const alone = ([0, 1] as Side[]).map((s) => (f.units.some((u) => u.side !== s && u.hp > 0) ? 1 : RULES.rush));
   for (const u of f.units) {
     if (!u.moving) continue;
-    u.prog += TROOPS[u.kind].speed * (u.slowUntil > f.t ? 1 - u.slow : 1) * dt;
+    u.prog += TROOPS[u.kind].speed * alone[u.side] * (u.slowUntil > f.t ? 1 - u.slow : 1) * dt;
     place(u);
   }
 
@@ -412,7 +415,7 @@ export function stepFight(f: Fight, dt = DT) {
   }
   if (f.meteors.length) f.meteors = f.meteors.filter((m) => m.at > f.t);
 
-  const shield = ([0, 1] as Side[]).map((s) => (calling(f, s, "guard") ? CALLS.guard.mul : 1));
+  const shield = ([0, 1] as Side[]).map((s) => (!calling(f, s, "guard") ? 1 : calling(f, (1 - s) as Side, "charge") ? RULES.call.parry : CALLS.guard.mul));
   for (const h of hits) {
     if (h.to.hp <= 0) continue;
     const damage = h.damage * shield[h.to.side];

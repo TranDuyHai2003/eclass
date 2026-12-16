@@ -43,7 +43,7 @@ export class Narrator {
         if (e.kind === "golem") say(`golem${e.side}${e.id}`, 4, e.side ? "Hạ được một Golem địch!" : "Một Golem của em đã ngã", e.side ? "good" : "bad");
         if (!f.units.some((u) => u.side === e.side)) say(`out${e.side}`, 6, e.side ? "Địch hết quân rồi, tiến lên!" : "Quân em đã hết, tháp nhà đang giữ", e.side ? "good" : "bad");
       } else if (e.type === "siege") say(`siege${e.side}`, 5, e.side ? "Quân em đang đập Pha Lê địch!" : "Địch đang đập Pha Lê nhà em!", e.side ? "good" : "bad");
-      else if (e.type === "call") say(`call${e.side}${e.kind}${f.callers[e.side].left}`, 5, e.side ? `Địch ${CALLS[e.kind].name}!` : e.kind === "charge" ? "Xung phong! Đánh đau hơn 40 %" : "Thủ thế! Đỡ được gần một phần ba", e.side ? "bad" : "good");
+      else if (e.type === "call") say(`call${e.side}${e.kind}${f.callers[e.side].left}`, 5, e.side ? `Địch ${CALLS[e.kind].name}!` : e.kind === "charge" ? "Xung phong! Đánh đau hơn 40 %" : f.callers[1].warn === "charge" || (f.callers[1].kind === "charge" && f.callers[1].until > f.t) ? "Thủ thế đúng lúc! Đỡ được một nửa" : "Thủ thế! Đỡ được gần một phần ba", e.side ? "bad" : "good");
       else if (e.type === "spell") say(`spell${e.side}`, 5, e.side ? `Địch dùng ${SPELLS[e.kind].name}!` : `${SPELLS[e.kind].name}!`, e.side ? "bad" : "good");
     }
     return best;

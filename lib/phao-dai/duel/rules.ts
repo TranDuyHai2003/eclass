@@ -53,7 +53,7 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
 /** Hiệu Lệnh: `mul` nhân vào sát thương đánh ra (Xung Phong) hoặc phải chịu (Thủ Thế) */
 export const CALLS: Record<CallKind, { name: string; desc: string; mul: number }> = {
   charge: { name: "Xung Phong", desc: "Quân mình đánh đau hơn 40 % trong vài giây, kể cả khi đập Pha Lê.", mul: 1.4 },
-  guard: { name: "Thủ Thế", desc: "Quân mình chịu ít hơn gần một phần ba sát thương trong vài giây. Hay nhất khi địch Xung Phong.", mul: 0.72 },
+  guard: { name: "Thủ Thế", desc: "Quân mình chịu ít hơn gần một phần ba sát thương trong vài giây. Đúng lúc địch Xung Phong thì đỡ được một nửa.", mul: 0.72 },
 };
 
 export const RULES = {
@@ -77,9 +77,11 @@ export const RULES = {
   /** Mỗi cấp quân thêm */
   armyLevel: 0.05,
   /** Phần sát thương tính vào Pha Lê */
-  siege: 0.12,
+  siege: 0.1,
   /** Đối phương hết quân thì đập Pha Lê thêm tối đa chừng này giây rồi thu quân */
   siegeTime: 7,
+  /** Đối phương hết quân thì quân còn lại chạy nhanh gấp bấy nhiêu tới đập Pha Lê: thắng trận thì phải được đập */
+  rush: 1.9,
   /** Sát thương tháp nhà so với chế độ thủ thành */
   tower: 0.34,
   towerLevel: 0.5,
@@ -91,9 +93,10 @@ export const RULES = {
   march: { at: 17.5, sec: 9 },
   /**
    * Hiệu Lệnh: lượt sẵn có mỗi hiệp (mỗi câu đúng thêm một), kéo dài bao lâu, hai lần cách nhau mấy giây,
+   * `parry`: Thủ Thế đúng lúc địch đang Xung Phong thì chỉ chịu bấy nhiêu phần sát thương (người nhìn cờ bấm ngay thì đỡ trọn, phó tướng luôn chậm một nhịp);
    * phó tướng (và đối thủ) giơ cờ báo trước mấy giây. Giáp mặt `idle` giây mà chưa bấm gì thì phó tướng hô giúp: ngồi xem cũng không thiệt nhiều
    */
-  call: { base: 2, sec: 4, gap: 4.5, lead: 1.4, idle: 5 },
+  call: { base: 2, sec: 4, gap: 4.5, lead: 1.4, idle: 5, parry: 0.5 },
   /** Giao tranh dài tối đa (giây); tối đa số quân mỗi bên */
   fightTime: 42,
   maxUnits: 24,

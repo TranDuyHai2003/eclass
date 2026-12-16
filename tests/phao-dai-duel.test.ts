@@ -82,6 +82,11 @@ describe("giao tranh", () => {
     const frozen = clash({ ...army, spell: "freeze" }, army);
     assert.ok(frozen.kills[0] > frozen.kills[1], `đóng băng lúc giáp mặt: ${frozen.kills}`);
   });
+  test("thắng trận giữa đường thì Golem chậm cũng kịp tới đập Pha Lê", () => {
+    const f = clash(only("golem", 2), only("guard", 3));
+    assert.ok(f.units.length > 0 && f.units.every((u) => u.side === 0), "Golem còn sống");
+    assert.ok(f.core[1] < 240 && f.t < RULES.fightTime, `Pha Lê địch ${f.core[1]}, hết hiệp lúc ${f.t}`);
+  });
   test("mọi lệnh đều kết thúc trong giờ, không quá số quân", () => {
     const f = clash(only("golem", 24), only("golem", 24));
     assert.ok(f.t <= RULES.fightTime + 0.05);
@@ -127,7 +132,8 @@ describe("Hiệu Lệnh giữa trận", () => {
     const twice = (k: Command["kind"]) => [at(meet, k), at(meet + 150, k)];
     assert.ok(left(twice("charge")) > 0 && left(twice("guard")) > 0);
     assert.ok(left(twice("guard"), twice("charge")) >= left([at(1, "manual")], twice("charge")) + 1);
-    assert.ok(CALLS.charge.mul * CALLS.guard.mul > 0.95 && CALLS.charge.mul * CALLS.guard.mul < 1.1, "đỡ đúng lúc thì hoà, không lãi hơn");
+    assert.ok(left(twice("guard"), twice("charge")) > 0, "đỡ trúng lúc địch xông thì lãi");
+    assert.ok(RULES.call.parry < CALLS.guard.mul && CALLS.charge.mul * RULES.call.parry > 0.6, "lãi vừa phải");
   });
   test("đối thủ và phó tướng giơ cờ trước khi hô; giao cho phó tướng giữa chừng thì từ đó mới hô", () => {
     const log = run(fight({}, 0, { auto: true }));

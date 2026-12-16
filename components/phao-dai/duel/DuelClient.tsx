@@ -530,7 +530,7 @@ export function DuelClient({ topics, picked, onPick, onExit }: { topics: Topic[]
               selectedSlot={phase === "home" ? slot : null}
               onSelectSlot={onSelectSlot}
               insetTop={TOP}
-              insetBottom={inMatch && phase !== "prep" ? 96 : bottom}
+              insetBottom={inMatch && phase !== "prep" ? 66 : bottom}
               onReady={onReady}
               onFightEnd={onFightEnd}
               onTick={onTick}

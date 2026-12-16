@@ -33,7 +33,7 @@ export function RoundEnd({ res, before, mine, onNext }: { res: RoundRes; before:
   const max = before.sides.map((s) => s.coreMax);
   const hit = lost(res.coreBefore[1], res.coreAfter[1], max[1]);
   const hurt = lost(res.coreBefore[0], res.coreAfter[0], max[0]);
-  const title = hit > hurt ? "Hiệp này em thắng thế!" : hit === hurt ? "Hai bên ngang nhau" : "Đối phương lấn tới";
+  const title = hit > hurt ? "Hiệp này em thắng thế!" : hit === hurt ? (res.kills[0] > res.kills[1] ? "Em hạ được nhiều quân hơn" : "Hai bên ngang nhau") : "Đối phương lấn tới";
   const tale = useMemo(() => tellRound(before, mine), [before, mine]);
   const next = before.round + 1;
   return (
