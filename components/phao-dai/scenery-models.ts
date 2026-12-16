@@ -251,7 +251,15 @@ export function hayGeometry() {
 
 /** Viên đá bờ đường: khối bo tròn, dài theo z */
 export function curbGeometry() {
-  return merge([paint(lump(0.22, 88, 0.2, 1), "#8e8577", "#ffffff", [0, 0.07, 0], [0, 0, 0], [0.75, 0.7, 1.15], true)]);
+  // đường có hàng trăm viên: bỏ những mặt chìm hẳn dưới đất
+  const g = paint(lump(0.22, 88, 0.2, 1), "#8e8577", "#ffffff", [0, 0.07, 0], [0, 0, 0], [0.75, 0.7, 1.15], true);
+  const p = g.attributes.position;
+  const keep = Array.from({ length: p.count / 3 }, (_, i) => i * 3).filter((i) => Math.max(p.getY(i), p.getY(i + 1), p.getY(i + 2)) > 0.015);
+  for (const k of Object.keys(g.attributes)) {
+    const a = g.attributes[k].array as Float32Array;
+    g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(keep.flatMap((i) => [...a.slice(i * 3, i * 3 + 9)])), 3));
+  }
+  return merge([g]);
 }
 
 /** Cây khô phủ tàn lửa (bản đồ dung nham) */

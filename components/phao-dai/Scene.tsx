@@ -24,6 +24,7 @@ import { gateYaw, LANDSCAPE_AZ, meander, viewAzimuth } from "./decor";
 import { Fx } from "./Fx";
 import { Birds, Grass, Motes } from "./Island";
 import { Land } from "./Land";
+import { Critters, SkyWonder } from "./Life";
 import { Scenery } from "./Scenery";
 import { markShadows, shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
@@ -112,7 +113,9 @@ export function World({ ctrl, tier, fog = [30, 85], hide, az = LANDSCAPE_AZ, fac
       </Suspense>
       <Grass map={map} high={high} />
       <Motes map={map} high={high} />
-      <Birds map={map} />
+      <Birds map={map} high={high} />
+      {!hide && (high || !map.core2) && <Critters map={map} high={high} />}
+      {!lava && !hide && <SkyWonder map={map} az={az} />}
       {th.river && <River ctrl={ctrl} map={map} high={tier === "high"} />}
       {th.mist > 0 && !hide && <MistVeil map={map} high={high} />}
       {!map.core2 && <Portal ctrl={ctrl} az={az} />}
@@ -555,6 +558,21 @@ function sink(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: strin
   s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${LAND_GLSL}`).replace("#include <project_vertex>", "transformed.z -= landDrop((modelMatrix * vec4(transformed, 1.0)).xz);\n#include <project_vertex>");
 }
 
+const FLOW = { value: 0 };
+/** Dòng dung nham: hai lớp trôi lệch tốc độ, mặt sánh lượn, mép nguội sẫm lại, lòng sông sáng phập phồng */
+function molten(s: Parameters<typeof sink>[0] & { fragmentShader: string }) {
+  sink(s);
+  s.uniforms.uT = FLOW;
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uT;").replace(
+    "#include <map_fragment>",
+    `vec2 flow_ = vMapUv + vec2(0.06 * sin(vMapUv.y * 5.0 + uT * 0.7), 0.02 * sin(vMapUv.x * 7.0 - uT * 0.9));
+    vec3 near_ = texture2D(map, flow_).rgb;
+    vec3 deep_ = texture2D(map, flow_ * vec2(0.8, 0.62) + vec2(0.37, -uT * 0.022)).rgb;
+    float bank_ = abs(fract(vMapUv.x) - 0.5) * 2.0;
+    diffuseColor.rgb = mix(near_, deep_, 0.38) * vec3(1.0, 0.86, 0.8) * (0.96 + 0.1 * sin(uT * 1.7 + vMapUv.y * 6.0)) * mix(1.06, 0.5, smoothstep(0.72, 1.0, bank_ + 0.06 * sin(vMapUv.y * 40.0)));`,
+  );
+}
+
 /** Dải sông dọc trục z, ra ngoài vùng chơi thì uốn lượn */
 function riverGeometry(width: number, len: number) {
   const g = new THREE.PlaneGeometry(width, len, 1, 120);
@@ -577,12 +595,13 @@ function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boole
   const flow = useRef<THREE.MeshBasicMaterial>(null);
   useFrame((_, d) => {
     if (flow.current?.map) flow.current.map.offset.y -= d * 0.06;
+    FLOW.value = ctrl.clock;
     if (glow.current) glow.current.opacity = 0.35 + Math.sin(ctrl.clock * 2.4) * 0.12;
   });
   return (
     <group position={[rv.x, 0, 0]}>
       <mesh geometry={bed} position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <meshBasicMaterial ref={flow} onBeforeCompile={sink} map={tex} toneMapped={false} />
+        <meshBasicMaterial ref={flow} onBeforeCompile={molten} map={tex} toneMapped={false} />
       </mesh>
       <mesh geometry={halo} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <meshBasicMaterial ref={glow} onBeforeCompile={sink} map={softTexture()} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />

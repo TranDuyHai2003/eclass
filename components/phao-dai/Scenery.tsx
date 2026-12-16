@@ -9,6 +9,7 @@ import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
 import { batchMaterial, bakeItems, depthMaterial, lineMaterial, type Item } from "./batch";
 import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, homesOf, LANDSCAPE_AZ, meander, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
+import { FISH, fishSpot } from "./Island";
 import { farTrees, landmarks } from "./terrain";
 import { LAND_GLSL, TURN, turnUniforms } from "./turn";
 import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
@@ -118,7 +119,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       const at = marks.filter((m) => m.kind === kind);
       models.forEach((f, i) => items.push({ geo: prop(`canh/${f}`), at: at.filter((_, k) => k % models.length === i), lo: "#e9e4ea", outline: high ? 0.02 : 0 }));
     }
-    const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 220, marks).filter((m) => !hide?.(m.x, m.z));
+    const far = farTrees(map, FAR_KINDS[map.id] ?? FAR_KINDS.valley, high ? 520 : 150, marks).filter((m) => !hide?.(m.x, m.z));
     for (const kind of new Set(far.map((t) => t.kind))) {
       const [a, b] = FAR_LEAF[map.id]?.[kind] ?? ["#2f8a3c", "#a6dc55"];
       items.push({ geo: farTree(kind === "pine", a, b, map.id), at: far.filter((t) => t.kind === kind), lo: "#cfdccf" });
@@ -140,7 +141,7 @@ export function Scenery({ map, high, rich, hide, az = LANDSCAPE_AZ }: { map: Map
       {(place.get("mill") ?? []).map((m, i) => (
         <Sails key={i} at={m} />
       ))}
-      {PONDS[map.id] && <PondWater map={map} />}
+      {PONDS[map.id] && <PondWater map={map} high={high} />}
     </group>
   );
 }
@@ -171,7 +172,7 @@ function Sails({ at }: { at: Seen }) {
 const WATER_VERT = `${LAND_GLSL}
 varying vec2 vP; varying float vD; attribute float shore;
 void main(){ vP = position.xz; vD = shore; vec3 p = position; p.y -= landDrop(p.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`;
-const WATER_FRAG = `uniform float uT; varying vec2 vP; varying float vD;
+const WATER_FRAG = `uniform float uT; uniform vec3 uFish; varying vec2 vP; varying float vD;
 float wave(vec2 p){ return sin(p.x*3.1+uT*0.9+sin(p.y*2.3-uT*0.6)*1.2)*0.5+sin(p.y*4.3-uT*1.1+sin(p.x*2.7+uT*0.5)*1.3)*0.5; }
 void main(){
   if (vD > 0.0) discard;
@@ -185,6 +186,13 @@ void main(){
   // gợn sáng mảnh
   float r = wave(vP*2.6+vec2(uT*0.12,0.0));
   c += vec3(0.55,0.75,0.8) * smoothstep(0.80,0.95,r) * 0.55;
+  // vòng gợn chỗ cá vừa nhảy (lên và rơi xuống)
+  float d_ = length(vP - uFish.xy);
+  float wide_ = uFish.z * 0.75;
+  c += vec3(0.5,0.62,0.66) * smoothstep(0.09, 0.0, abs(d_ - wide_)) * smoothstep(1.7, 0.2, uFish.z) * step(0.0, uFish.z);
+  // nắng lấp lánh
+  float glint_ = sin(vP.x*17.0+sin(vP.y*5.0+uT)*2.0)*sin(vP.y*21.0-uT*1.6+sin(vP.x*6.0)*2.0);
+  c += vec3(0.8) * smoothstep(0.86, 0.97, glint_) * smoothstep(0.35, 0.9, wave(vP*1.7-vec2(uT*0.2,3.0)));
   // bọt mép nước: mảnh, đứt quãng, nhấp nhô
   float edge = vD + sin(uT*1.3+vP.x*4.0+vP.y*3.0)*0.018;
   float foam = smoothstep(-0.085,-0.045,edge) * (0.45 + 0.55*smoothstep(-0.3,0.4,sin(vP.x*9.0+uT*0.7)*sin(vP.y*8.0-uT*0.5)));
@@ -192,7 +200,7 @@ void main(){
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
-function PondWater({ map }: { map: MapDef }) {
+function PondWater({ map, high }: { map: MapDef; high: boolean }) {
   const p = PONDS[map.id]!;
   // suối chảy mãi ra xa, xoay góc nào cũng không thấy đầu cụt
   const EDGE = map.depth / 2 + 24;
@@ -200,7 +208,7 @@ function PondWater({ map }: { map: MapDef }) {
     const x0 = Math.min(p.x - p.rx, p.outX - p.width) - 0.2;
     const x1 = Math.max(p.x + p.rx, p.outX + p.width) + 0.2;
     const z0 = p.z - p.rz - 0.2;
-    const g = new THREE.PlaneGeometry(1, 1, 54, 170);
+    const g = new THREE.PlaneGeometry(1, 1, high ? 54 : 36, high ? 170 : 100);
     const pos = g.attributes.position;
     const shore = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
@@ -212,11 +220,17 @@ function PondWater({ map }: { map: MapDef }) {
     g.setAttribute("shore", new THREE.BufferAttribute(shore, 1));
     g.computeBoundingSphere();
     return g;
-  }, [map, p, EDGE]);
-  const water = useMemo(() => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, ...turnUniforms() }, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG }), []);
+  }, [map, p, EDGE, high]);
+  const water = useMemo(() => new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uFish: { value: new THREE.Vector3(0, 0, -1) }, ...turnUniforms() }, vertexShader: WATER_VERT, fragmentShader: WATER_FRAG }), []);
   const ref = useRef<THREE.Mesh>(null);
   useFrame((st) => {
-    if (ref.current) (ref.current.material as THREE.ShaderMaterial).uniforms.uT.value = st.clock.elapsedTime;
+    if (!ref.current) return;
+    const u = (ref.current.material as THREE.ShaderMaterial).uniforms;
+    const t = (u.uT.value = st.clock.elapsedTime);
+    const at = fishSpot(Math.floor(t / FISH.every));
+    const since = t % FISH.every;
+    const fell = since > FISH.air;
+    (u.uFish.value as THREE.Vector3).set(p.x + at.x * p.rx + (fell ? 0.35 : -0.35), p.z + at.z * p.rz, fell ? since - FISH.air : since);
   });
   return <mesh ref={ref} geometry={geo} material={water} />;
 }

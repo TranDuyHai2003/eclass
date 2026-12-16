@@ -12,11 +12,13 @@ import { createRng } from "@/lib/world/rng";
 import { pointAt, type MapDef } from "@/lib/phao-dai/map";
 import { ELITE_SIZE, ENEMY_LOOK, FLY_Y } from "./chars";
 import type { Controller } from "./controller";
-import { decorPlacements, torchSpots } from "./decor";
+import { decorPlacements, PONDS, torchSpots } from "./decor";
 import { COL, FxPool, MAX_SOLID, SOLIDS, type SolidKind } from "./fx-pool";
+import { FISH, fishSpot } from "./Island";
 import { towerMuzzle } from "./tower-spec";
 import { outlineMaterial, smoothNormals } from "./outline";
 import { CELL, SpriteLayer } from "./sprites";
+import { TURN } from "./turn";
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -70,15 +72,35 @@ const STONE = C("#c9d6ec");
 /** Tảng đá lửa Golem ném bay tới tháp trong bấy nhiêu giây (giờ của trận) */
 const HURL_FLY = BOSS_SKILLS.lavaGolem.fly;
 
-/** Lửa đuốc và khói núi lửa: cố định theo bản đồ */
+const frac = (v: number) => v - Math.floor(v);
+const HEARTH = C("#f3f0f4");
+const FIREFLY = C("#c8ff8a");
+const KOI = C("#ff8a2e");
+/** Núi lửa phun một đợt mỗi bấy nhiêu giây, kéo dài bấy lâu */
+const ERUPT = { every: 17, last: 3.2 };
+
+/** Những thứ cử động sẵn có của cảnh (đuốc, khói, lá rơi, đom đóm): chỗ cố định theo bản đồ, vẽ chung lớp ảnh dán nên không tốn lệnh vẽ */
 function ambient(map: MapDef, high: boolean) {
   const place = decorPlacements(map);
   return {
     torches: torchSpots(map),
+    pond: PONDS[map.id],
+    craters: (place.get("volcano") ?? []).map((m) => ({ ...m, top: 2.2 * m.s })),
     smoke: [
       ...(place.get("volcano") ?? []).map((m) => ({ ...m, top: 2.3 * m.s, size: 1.5, col: C("#c99aa0") })),
       ...(high ? (place.get("vent") ?? []).slice(0, 4) : []).map((m) => ({ ...m, top: 0.4 * m.s, size: 0.5, col: C("#f0b8a0") })),
     ],
+    // khói bếp bay lên từ ống khói nhà tranh (hai kiểu nhà xen kẽ, ống khói hai bên khác nhau)
+    hearths: (place.get("cottage") ?? []).map((m, i) => {
+      const [x, z] = i % 2 ? [-0.47, -0.18] : [0.45, -0.2];
+      return { x: m.x + (Math.cos(m.rot) * x + Math.sin(m.rot) * z) * m.s, z: m.z + (Math.cos(m.rot) * z - Math.sin(m.rot) * x) * m.s, top: 1.72 * m.s, tone: m.tone };
+    }),
+    // lá, cánh hoa rơi dưới những tán cây có màu
+    leaves: (["puffPink", "puffGold", "oak", "gnarl"] as const).flatMap((k) => (place.get(k) ?? []).map((m) => ({ x: m.x, z: m.z, tone: m.tone, top: (k === "oak" ? 2.4 : 1.5) * m.s, r: (k === "oak" ? 1.1 : 0.6) * m.s, col: C(k === "puffPink" ? "#ffb3d0" : k === "gnarl" ? "#7fe0c8" : k === "oak" ? "#b4e455" : "#ffb83c") }))).slice(0, high ? 14 : 7),
+    // đom đóm của rừng sương
+    flies: map.theme.mist
+      ? Array.from({ length: high ? 22 : 10 }, (_, i) => ({ x: (frac(i * 0.618 + 0.13) - 0.5) * map.width * 0.96, z: (frac(i * 0.755 + 0.4) - 0.5) * map.depth * 0.96, ph: i * 2.7 }))
+      : [],
     // hai nhà đấu nhau thì không có cổng quái
     gates: map.core2 ? [] : map.paths.map((p) => p[0]),
   };
@@ -165,7 +187,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
     };
   }, []);
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, clock }, delta) => {
     const dt = Math.min(delta, 0.05);
     const now = ctrl.clock;
     const g = ctrl.game;
@@ -786,7 +808,8 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         ball.current.setMatrixAt(nb, _m);
         ballLine.current.setMatrixAt(nb++, _m);
       }
-      sky.put(x, y, z, 2.6, COL.fire, 0.8, CELL.glow, 0, 0.5);
+      // quầng mờ thôi: dày quá thì nuốt mất tảng đá
+      sky.put(x, y, z, 3.2, COL.fire, 0.3, CELL.glow, 0, 0.6);
       floor.put(x, 0.06, z, 1.5, BLACK, 0.45, CELL.glow);
       floor.put(h.tx, 0.24, h.tz, 3.4 - k, CAST.charge, 0.6 + 0.35 * Math.sin(now * 30), CELL.warn, now * 2, 0.2);
       if (!puffNow) continue;
@@ -826,6 +849,64 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
         const k = (now * 0.14 + i / 4 + s.tone) % 1;
         sky.put(s.x + k * k * s.size * 1.2, s.top + k * s.size * 2.4, s.z - k * s.size * 0.5, s.size * (0.45 + k), s.col, Math.min(1, k * 6) * (1 - k * 0.85) * 0.9, CELL.puff, Math.sin(i * 2 + k) * 0.5);
       }
+    for (const s of still.hearths)
+      for (let i = 0; i < 4; i++) {
+        const k = (now * 0.11 + i / 4 + s.tone) % 1;
+        sky.put(s.x + k * k * 0.75 + Math.sin(now * 0.8 + k * 5) * 0.05, s.top + k * 1.5, s.z - k * 0.3, 0.2 + k * 0.5, HEARTH, Math.min(1, k * 7) * (1 - k) * 0.72, CELL.puff, i + k * 0.8);
+      }
+    for (const s of still.leaves)
+      for (let i = 0; i < 2; i++) {
+        const u = now * 0.13 + i * 0.5 + s.tone * 3;
+        const [k, n] = [u % 1, Math.floor(u)];
+        const a = n * 2.4 + i * 3 + s.tone * 9;
+        sky.put(s.x + Math.cos(a) * s.r + Math.sin(k * 9 + a) * 0.22 + k * 0.5, 0.05 + s.top * 0.8 * (1 - k), s.z + Math.sin(a) * s.r * 0.8, 0.15, s.col, Math.min(1, k * 8, (1 - k) * 6), CELL.leaf, Math.sin(k * 11 + a) * 1.2 + a);
+      }
+    for (const s of still.flies) {
+      const u = now * 0.35 + s.ph;
+      const lit = Math.max(0, Math.sin(now * 1.3 + s.ph * 3)) ** 2;
+      if (lit < 0.03) continue;
+      const [x, y, z] = [s.x + Math.sin(u) * 0.8, 0.55 + Math.sin(u * 1.9) * 0.35, s.z + Math.cos(u * 0.8) * 0.7];
+      sky.put(x, y, z, 0.75, FIREFLY, lit * 0.5, CELL.glow, 0, 0.9);
+      sky.put(x, y, z, 0.17, COL.white, lit, CELL.glow, 0, 0.9);
+    }
+    // cá nhảy dưới ao: vọt lên, uốn mình, rơi tõm
+    if (still.pond) {
+      const p = still.pond;
+      const t = clock.elapsedTime;
+      const since = t % FISH.every;
+      const at = fishSpot(Math.floor(t / FISH.every));
+      const [x, z] = [p.x + at.x * p.rx, p.z + at.z * p.rz];
+      const k = since / FISH.air;
+      if (k < 1) {
+        const rot = -Math.atan2(0.7 * TURN.value.y, 2 * Math.cos(k * Math.PI));
+        const y = Math.sin(k * Math.PI) * 0.68 - 0.05;
+        sky.put(x + (k - 0.5) * 0.7, y, z, 0.44, KOI, Math.min(1, (y + 0.05) * 9), CELL.streak, rot + Math.sin(t * 26) * 0.14, 0, 1.15);
+      }
+      for (const [at0, dx] of [[0, -0.35], [FISH.air, 0.35]]) {
+        const u = (since - at0) / 0.55;
+        if (u <= 0 || u >= 1) continue;
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.05;
+          sky.put(x + dx + Math.cos(a) * u * 0.32, u * 1.1 - u * u * 1.15, z + Math.sin(a) * u * 0.32, 0.12 * (1 - u * 0.5), COL.white, 0.9 * (1 - u), CELL.glow);
+        }
+      }
+    }
+    // núi lửa phun: miệng rực lên, đá lửa bắn vòng cung, rơi xuống sườn
+    for (const s of still.craters) {
+      const u = (now + s.tone * ERUPT.every) % ERUPT.every;
+      const warm = u < ERUPT.last ? Math.sin(Math.min(1, u / ERUPT.last) * Math.PI) : 0;
+      sky.put(s.x, s.top, s.z, (1.5 + warm * 2.2) * s.s, COL.orange, 0.35 + warm * 0.5, CELL.glow, 0, 0.85);
+      if (!warm) continue;
+      for (let i = 0; i < (high ? 14 : 8); i++) {
+        const k = (u - frac(i * 0.618) * (ERUPT.last - 1.1)) / 1.1;
+        if (k <= 0 || k >= 1) continue;
+        const a = i * 2.4;
+        const r = (0.5 + frac(i * 0.37) * 1.1) * k;
+        const y = s.top + k * (3.4 + frac(i * 0.71) * 1.4) - k * k * 4.6;
+        sky.put(s.x + Math.cos(a) * r, y, s.z + Math.sin(a) * r, 0.42, COL.orange, 0.8 * (1 - k * 0.5), CELL.glow, 0, 0.8);
+        sky.put(s.x + Math.cos(a) * r, y, s.z + Math.sin(a) * r, 0.22, COL.yellow, 1 - k * 0.6, CELL.ball, a + k * 5, 0.5);
+      }
+    }
     // ── vũng độc: nước xanh sánh mép lượn, bọt nổi lên rồi vỡ ──
     for (const p of g.puddles) {
       const left = p.until - g.t;

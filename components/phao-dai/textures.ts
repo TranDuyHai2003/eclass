@@ -125,6 +125,57 @@ export function groundTexture(map: MapDef, baked: boolean, az: number, painted: 
   });
 }
 
+/**
+ * Vân đất lặp lại (tự tính, không tải ảnh). Đỏ: xa kẽ nứt bao nhiêu (0 = giữa kẽ); lục: mảng đậm nhạt; lam: đốm hoa / đốm sáng (1 = tâm đốm);
+ * alpha: mỗi đốm một số riêng để đổi màu.
+ */
+export function detailTexture() {
+  return cached("detail", () => {
+    const S = 256;
+    const r = createRng(90210);
+    const grid = (n: number) => Array.from({ length: n * n }, () => [r.next(), r.next(), r.next()]);
+    /** Hai khoảng cách gần nhất tới các điểm gieo trên lưới n × n (ghép mép liền), số riêng của điểm gần nhất */
+    const near = (pts: number[][], n: number, u: number, v: number) => {
+      const [gx, gy] = [Math.floor(u * n), Math.floor(v * n)];
+      let [a, b, id] = [9, 9, 0];
+      for (let j = -1; j <= 1; j++)
+        for (let i = -1; i <= 1; i++) {
+          const p = pts[((gy + j + n) % n) * n + ((gx + i + n) % n)];
+          const d = Math.hypot(gx + i + 0.12 + p[0] * 0.76 - u * n, gy + j + 0.12 + p[1] * 0.76 - v * n);
+          if (d < a) [b, a, id] = [a, d, p[2]];
+          else if (d < b) b = d;
+        }
+      return [a, b, id];
+    };
+    const [big, mid, dots] = [grid(5), grid(9), grid(22)];
+    const waves = Array.from({ length: 9 }, (_, i) => ({ x: Math.round(r.next() * 6 - 3) || 1, y: Math.round(r.next() * 6 - 3) || 2, p: r.next() * 6.3, k: 1 / (1 + i * 0.22) }));
+    const d = new Uint8Array(S * S * 4);
+    for (let y = 0; y < S; y++)
+      for (let x = 0; x < S; x++) {
+        // bẻ cong toạ độ cho kẽ nứt, mảng cỏ không thẳng băng
+        const u = (((x / S + 0.02 * Math.sin((y / S) * 12.566) + 0.012 * Math.sin((y / S) * 31.416 + 1)) % 1) + 1) % 1;
+        const v = (((y / S + 0.02 * Math.sin((x / S) * 12.566 + 2) + 0.012 * Math.sin((x / S) * 37.7)) % 1) + 1) % 1;
+        const [a, b] = near(big, 5, u, v);
+        const [c, e] = near(mid, 9, u, v);
+        let w = 0;
+        for (const q of waves) w += Math.sin((u * q.x + v * q.y) * 6.2832 + q.p) * q.k;
+        const [f, , id] = near(dots, 22, u, v);
+        const i = (y * S + x) * 4;
+        d[i] = Math.min(1, Math.min((b - a) * 1.1, (e - c) * 0.75 + 0.16)) * 255;
+        d[i + 1] = Math.min(1, Math.max(0, 0.5 + w * 0.13 + (0.5 - c) * 0.22)) * 255;
+        d[i + 2] = Math.max(0, 1 - f * 2.6) * 255;
+        d[i + 3] = 20 + id * 235;
+      }
+    const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    return t;
+  });
+}
+
 /** Dung nham chảy: vệt sáng ngoằn ngoèo, lặp theo chiều dọc (Scene dịch offset để chảy) */
 export function lavaTexture() {
   return cached("lava", () => {
