@@ -1,6 +1,6 @@
 """
 Dựng lính và người đứng tháp của game Pháo Đài Pha Lê bằng Blender chạy nền: dáng chibi, đầu to, tay to, vũ khí to.
-Lính: linh-1 "Dân Binh", linh-2 "Kiếm Sĩ", linh-3 "Hiệp Sĩ Pha Lê". Đứng tháp: thu-phao, phap-su-set, phap-su-bang, xa-thu, gia-kim.
+Lính: linh-1 "Dân Binh", linh-2 "Kiếm Sĩ", linh-3 "Hiệp Sĩ Pha Lê", linh-4a "Thánh Kỵ", linh-4b "Cuồng Chiến". Đứng tháp: thu-phao, phap-su-set, phap-su-bang, xa-thu, gia-kim.
 Thiết kế riêng của dự án.
 
   blender -b --python-use-system-env --python scripts/phao-dai-linh.py -- public/games/phao-dai/chars [thư-mục-ảnh] [tên]
@@ -833,6 +833,207 @@ def linh3():
     return joints(b), soldier(slash(), False), head_top(0.345)
 
 
+# ───────────── Cấp 4: Thánh Kỵ, Cuồng Chiến ─────────────
+
+
+def linh4a():
+    """Thánh Kỵ: giáp trắng vàng, râu vàng, vầng hào quang sau đầu, khiên lớn mặt trời, chuỳ sáng"""
+    b = body(1.16, hl=(0.43, 0.52, 0.26), hr=(0.46, 0.56, 0.18), lx=0.135)
+    W, WD = lin("#fffaf0"), lin("#a89a9c")
+    G, GD, SUN = lin("#ffc531"), lin("#a85f12"), lin("#fff0a0")
+    RED, RED_D = lin("#e8473f"), lin("#86161f")
+    steel = metal_wash(0.40, 0.92, 0.70, 1.05)
+    gold = metal_wash(-0.02, 0.30, 0.66, 1.05)
+    legs_soft(b, lin("#7a6a68"), G, W, r=0.108, tint=gold, toe=1.04, tris=66, knee=G)
+    t = torso_soft(b, W, 78, steel, 1.08)
+    pleats(b, 0.235, 0.50, 0.275, 0.205, RED_D, RED, G, sides=14, hem=0.16)
+    for pts, z, col in (([(-0.105, 0.215), (0.0, 0.145), (0.105, 0.215), (0.108, 0.49), (-0.108, 0.49)], 0.0, G), ([(-0.078, 0.238), (0.0, 0.184), (0.078, 0.238), (0.082, 0.49), (-0.082, 0.49)], 0.010, W)):
+        p = slab("hips", [(x, y, 0.302 - (y - 0.2) * 0.20 + z) for x, y in pts], 0.018, col)
+        p["tone"] = lambda v, n, q: q * (0.74 + 1.0 * max(0, v.y - 0.18))
+    sleek(band("hips", (0, 0.465, 0), [(0, 0.254, 0.212), (0.032, 0.266, 0.222), (0.066, 0.252, 0.210)], 11, np.ones(3)), GD, G)
+    # ngực: mặt trời tám tia
+    ray = [((0.112 if i % 2 == 0 else 0.056) * math.sin(i / 16 * TAU), (0.112 if i % 2 == 0 else 0.056) * math.cos(i / 16 * TAU)) for i in range(16)]
+    t.patch("chest", (0, 0.685, 0.2), ray[::-1], (0, 0.1, 1), G * 0.85, 0.016, c1=G * 1.2, dome=0.020)
+    crystal((0, 0.690, 0.262), 0.036, 0.040, G, SUN, 0.9, (0, -0.2), 6, "chest")
+    arms_soft(b, W, G, G, r=0.092, tint=steel, tris=46, hand_tris=56, fist=0.112, hand_tint=metal_wash(0.40, 0.66, 0.68, 1.04))
+
+    def shoulder(s, L):
+        pauldron_soft(b, s, L, W, G, r=0.182, tris=56, lift=0.045)
+        S = b["S" + L]
+        sleek(ball("arm." + L, "stone", S + Vector((s * 0.085, 0.175, 0.01)), (0.062, 0.048, 0.062), G, G, 8, 4), GD, G * 1.15)
+
+    mirror(shoulder)
+    n = len(parts)
+    c = head_soft(b, 150, ears=False)
+    eyes_soft(c, lin("#e2951a"), y=-0.052, k=0.94, lid=(0.16, 0.86))
+    BEARD, BEARD_D = lin("#fff1cf"), lin("#c08a48")
+    brows_soft(c, [(0.038, 0.028), (0.122, 0.072), (0.212, 0.070)], 0.034, BEARD_D)
+    # râu quai nón tỉa nhọn, ria vểnh
+    r = Clay()
+    for a, e, w in (((0.0, -0.215, 0.235), (0.0, -0.420, 0.270), 0.100), ((0.115, -0.185, 0.215), (0.085, -0.360, 0.250), 0.085), ((-0.115, -0.185, 0.215), (-0.085, -0.360, 0.250), 0.085), ((0.205, -0.110, 0.150), (0.185, -0.285, 0.190), 0.070), ((-0.205, -0.110, 0.150), (-0.185, -0.285, 0.190), 0.070),
+                    ((0.015, -0.145, 0.310), (0.165, -0.125, 0.300), 0.042), ((-0.015, -0.145, 0.310), (-0.165, -0.125, 0.300), 0.042)):
+        r.tuft(HC + Vector(a), HC + Vector(e), w, BEARD, BEARD * 1.1, "head", (0, 0, 0.02), 0.014)
+    r.mesh(120, 0.016, lambda V, N, col: BEARD_D + (BEARD * 1.1 - BEARD_D) * np.clip(0.45 + 0.55 * (N @ np.array(LIGHT)), 0, 1)[:, None], edge=0.25, cavity=0.5)
+    h = helm_soft(W, G, 160, trim_r=0.026)
+    # mào vàng hình vương miện ôm trán
+    h.patch("head", (0, HC.y, 0.2), [(-0.205, 0.120), (0.205, 0.120), (0.190, 0.215), (0.105, 0.170), (0.0, 0.305), (-0.105, 0.170), (-0.190, 0.215)], (0, 0.35, 1), G * 0.82, 0.018, c1=G * 1.25, dome=0.020)
+    crystal((0, HC.y + 0.180, 0.350), 0.046, 0.066, G, SUN, 0.95, (0, -0.35), 6, "head")
+    for s in (1, -1):
+        sleek(ball("head", "stone", (s * 0.350, HC.y + 0.020, 0.03), (0.034, 0.070, 0.070), G, G, 8, 4), GD, G * 1.18)
+    # hào quang: vòng sáng và các tia toả sau đầu
+    o = Vector((0, HC.y + 0.135, -0.25))
+    halo = hoop("head", [o + Vector((math.sin(k / 16 * TAU) * 0.455, math.cos(k / 16 * TAU) * 0.455, 0)) for k in range(16)], 0.030, SUN, 4)
+    halo["glow"] = 0.95
+    for k in range(9):
+        a = (k - 4) * 0.40
+        d = Vector((math.sin(a), math.cos(a), 0))
+        L = 0.170 if k % 2 == 0 else 0.105
+        tuft("head", o + d * 0.475, o + d * (0.475 + L), 0.044, 0.026, G, SUN, normal=Z)["glow"] = 0.8
+    head_done(n)
+    cape_soft((0, 0.84, -0.17), (0, 0.10, -0.43), 0.23, 0.40, WD, W, G)
+    # chuỳ: đầu sáu cánh quanh lõi sáng
+    H = b["Hr"]
+    m = len(parts)
+    sleek(pole(H, -0.26, 0.50, 0.034, GD, G), RED_D, RED)
+    for y, w in ((-0.26, 0.052), (0.44, 0.060), (0.83, 0.052)):
+        sleek(ball("weapon", "stone", H + Vector((0, y, 0)), (w, w * 0.8, w), G, G, 7, 4), GD, G * 1.2)
+    crystal(H + Vector((0, 0.63, 0)), 0.098, 0.165, G, SUN, 0.95, bone="weapon", sides=6)
+    for k in range(6):
+        a = k / 6 * TAU
+        d, e = Vector((math.cos(a), 0, math.sin(a))), Vector((-math.sin(a), 0, math.cos(a))) * 0.020
+        v = [H + d * x + Vector((0, y, 0)) + e * q for q in (1, -1) for x, y in ((0.030, 0.47), (0.150, 0.54), (0.180, 0.64), (0.135, 0.74), (0.030, 0.81))]
+        paint(closed(add("weapon", "stone", v, [[0, 1, 2, 3, 4], [9, 8, 7, 6, 5]] + [[i + 5, (i + 1) % 5 + 5, (i + 1) % 5, i] for i in range(5)], [np.zeros(3)] * 7)), lambda q, nn, c_: mix(GD, G * 1.15, 0.55 + 0.5 * nn.dot(LIGHT)))
+    turn(since(m), H, (0.22, 0.3, 0.26))
+    # khiên lớn cao tới cằm: trắng viền vàng, mặt trời nổi
+    m = len(parts)
+    c = b["Hl"] + Vector((0.07, -0.02, 0.13))
+    out = [(0, 0.370), (0.130, 0.335), (0.262, 0.345), (0.282, 0.080), (0.232, -0.200), (0.110, -0.370), (0, -0.440), (-0.110, -0.370), (-0.232, -0.200), (-0.282, 0.080), (-0.262, 0.345), (-0.130, 0.335)][::-1]
+    kite(c, out, 1.0, 0.06, 0.0, fac(GD, G * 1.08))
+    p = kite(c, out, 0.83, 0.03, 0.034, None, (lin("#e3dbe6"), W))
+    p["tone"] = lambda v, n_, q: q * (0.78 + 0.7 * max(0, v.y - c.y + 0.30))
+    big = [((0.205 if i % 2 == 0 else 0.095) * math.sin(i / 16 * TAU), (0.205 if i % 2 == 0 else 0.095) * math.cos(i / 16 * TAU)) for i in range(16)][::-1]
+    kite(c, big, 1.0, 0.02, 0.064, None, (G * 0.86, G * 1.2))
+    crystal(c + Vector((0, 0, 0.085)), 0.070, 0.070, G, SUN, 0.95, bone="hand.l", sides=8)
+    turn(since(m), c, (-0.12, 0.40, 0))
+    return joints(b), soldier(slash()), head_top(0.345)
+
+
+def chop():
+    """Nhấc rìu qua đầu bằng cả hai tay rồi bổ xuống, cả người đổ theo"""
+    up = {"root": (0, 0, 0, 0, 0, -0.08), "hips": (-0.10, 0, 0), "chest": (-0.28, -0.12, 0), "head": (0.18, 0.1, 0), "arm.r": (-2.55, 0, 0.35), "hand.r": (0.15, 0, 0), "weapon": (2.15, 0, 0), "arm.l": (-2.50, 0, -0.45), "hand.l": (0.2, 0, 0), "cape": (0.1, 0, 0), **lunge(0.05, 0.30)}
+    hit = {"root": (0, 0, 0, 0, 0, 0.16), "hips": (0.18, 0.10, 0), "chest": (0.34, 0.22, 0), "head": (-0.34, -0.2, 0), "arm.r": (-1.25, 0.10, 0.25), "hand.r": (0.40, 0, 0), "weapon": (1.75, 0, 0), "arm.l": (-1.20, 0, -0.40), "hand.l": (0.35, 0, 0), "cape": (0.7, 0, 0), **lunge(0.66, 0.50)}
+    low = {**hit, "chest": (0.42, 0.26, 0), "head": (-0.40, -0.2, 0), "arm.r": (-1.05, 0.10, 0.22), "arm.l": (-1.0, 0, -0.35), "cape": (0.4, 0, 0)}
+    return tween([(0, {}), (3, up), (4, hit), (6, low), (9, {})], 10)
+
+
+def linh4b():
+    """Cuồng Chiến: lực lưỡng, ngực trần vẽ vạch đỏ, bờm tóc lửa, râu tết, lông thú hai vai, rìu hai lưỡi to hơn người"""
+    b = body(1.26, skin=lin("#e9a574"), hl=(0.50, 0.50, 0.16), hr=(0.50, 0.54, 0.20), lx=0.145)
+    sk = b["skin"]
+    IRON, IRON_D = lin("#8489a3"), lin("#3a3b52")
+    FIRE, FIRE_D, HOT = lin("#ff7a22"), lin("#a51f14"), lin("#ffd46a")
+    FUR, FUR_D = lin("#b98a5e"), lin("#553122")
+    WAR = lin("#d8262b")
+    legs_soft(b, lin("#5b4038"), lin("#51362c"), FUR, r=0.112, toe=1.15, tris=70, knee=IRON)
+    t = torso_soft(b, sk, 96, wash(0.40, 0.88, 0.74, 1.10), 1.12)
+    # cơ ngực, vạch sơn chiến
+    for s in (1, -1):
+        t.patch("chest", (0, 0, 0.2), [(s * x, y) for x, y in ((0.020, 0.640), (0.120, 0.622), (0.175, 0.685), (0.150, 0.775), (0.020, 0.765))][::s], (0, 0.1, 1), sk * 0.96, 0.012, c1=sk * 1.12, dome=0.022)
+        t.patch("chest", (0, 0, 0.2), [(s * x, y) for x, y in ((0.045, 0.755), (0.085, 0.770), (0.165, 0.655), (0.140, 0.640))][::s], (0, 0.1, 1), WAR, 0.036)
+    # đai da chéo ngực
+    t.patch("chest", (0, 0, 0.2), [(-0.215, 0.800), (-0.150, 0.825), (0.205, 0.555), (0.165, 0.505)], (0, 0.1, 1), LEATHER_D, 0.042, c1=LEATHER * 1.1)
+    pleats(b, 0.265, 0.50, 0.285, 0.205, FUR_D, FUR, None, sides=14, folds=7, deep=0.13)
+    sleek(band("hips", (0, 0.460, 0), [(0, 0.272, 0.226), (0.035, 0.286, 0.238), (0.074, 0.270, 0.224)], 11, np.ones(3)), LEATHER_D * 0.8, LEATHER)
+    sleek(ball("hips", "stone", (0, 0.497, 0.236), (0.078, 0.070, 0.038), GOLD, GOLD, 8, 4), GOLD_D, GOLD * 1.15)
+    for s in (1, -1):
+        tuft("hips", (s * 0.055, 0.505, 0.250), (s * 0.105, 0.575, 0.275), 0.026, 0.026, GOLD_D, HOT, normal=Z)
+    arms_soft(b, sk, IRON, sk, r=0.106, fist=0.122, tris=54, hand_tris=60, puff=1.14, tint=wash(0.40, 0.88, 0.78, 1.10))
+
+    def shoulder(s, L):
+        S, A = b["S" + L], "arm." + L
+        c = Clay()
+        o = S + Vector((s * 0.030, 0.055, 0))
+        c.ball(o, (0.160, 0.110, 0.165), FUR, A)
+        for a in range(7):
+            w = a / 7 * TAU
+            d = Vector((math.sin(w), 0, math.cos(w)))
+            c.tuft(o + d * 0.09, o + d * 0.205 + Vector((0, -0.085, 0)), 0.066, FUR, FUR * 1.15, A, k=0.016)
+        c.mesh(88, 0.018, lambda V, N, col: FUR_D + (FUR * 1.12 - FUR_D) * np.clip(0.42 + 0.6 * (N @ np.array(LIGHT)), 0, 1)[:, None], edge=0.3, cavity=0.6)
+        for k, (x, z) in enumerate(((0.03, 0.06), (0.10, -0.03))):
+            sleek(loft(A, [o + Vector((s * x, 0.075, z)), o + Vector((s * (x + 0.035), 0.150, z)), o + Vector((s * (x + 0.085), 0.225, z))], [0.046, 0.032, 0.005], 6, np.ones(3), up=Z), lin("#b39a78"), lin("#fff3d8"))
+
+    mirror(shoulder)
+    n = len(parts)
+    c = head_soft(b, 176, jaw=1.10)
+    eyes_soft(c, lin("#f0601a"), y=-0.036, k=0.94, lid=(0.46, 0.72))
+    brows_soft(c, [(0.030, 0.004), (0.118, 0.072), (0.222, 0.112)], 0.040, FIRE_D)
+    # vạch sơn đỏ qua mắt trái, sẹo má
+    stick(c, 0.135, 0.045, [(-0.030, 0.030), (0.030, 0.030), (0.022, 0.130), (-0.022, 0.130)], WAR, 0.006)
+    stick(c, 0.165, -0.130, [(-0.024, -0.060), (0.012, -0.060), (0.028, 0.030), (-0.022, 0.030)], WAR, 0.006)
+    # râu lửa: một chùm lớn, hai bím buộc khoen vàng
+    tone = lambda lo, hi: (lambda V, N, col: lo + (hi * 1.1 - lo) * np.clip(0.42 + 0.58 * (N @ np.array(LIGHT)), 0, 1)[:, None])
+    r = Clay()
+    for s in (1, -1):
+        r.tuft(HC + Vector((s * 0.02, -0.150, 0.310)), HC + Vector((s * 0.195, -0.200, 0.300)), 0.050, FIRE, FIRE, "head", (0, 0.02, 0.02), 0.014)
+        r.tuft(HC + Vector((s * 0.215, -0.085, 0.130)), HC + Vector((s * 0.205, -0.300, 0.190)), 0.078, FIRE, FIRE, "head", (0, 0, 0.02), 0.016)
+        r.limb([HC + Vector((s * 0.090, -0.205, 0.235)), HC + Vector((s * 0.105, -0.330, 0.285)), HC + Vector((s * 0.112, -0.450, 0.275))], [0.085, 0.062, 0.034], FIRE, "head", 0.02)
+    r.tuft(HC + Vector((0, -0.225, 0.235)), HC + Vector((0, -0.400, 0.275)), 0.105, FIRE, FIRE, "head", (0, 0, 0.03), 0.02)
+    r.mesh(140, 0.016, tone(FIRE_D, FIRE), edge=0.25, cavity=0.55)
+    for s in (1, -1):
+        sleek(ball("head", "stone", HC + Vector((s * 0.110, -0.395, 0.283)), (0.052, 0.026, 0.052), GOLD, GOLD, 7, 4), GOLD_D, GOLD * 1.2)
+    # bờm dựng như ngọn lửa, hai bên cạo
+    r = Clay()
+    r.ball(HC + Vector((0, 0.10, -0.06)), (0.175, 0.235, 0.265), FIRE, "head")
+    r.ball(HC + Vector((0, -0.06, -0.13)), (0.290, 0.230, 0.200), FIRE, "head", 0.04)
+    for a, e, w in (((0, 0.22, 0.16), (0.02, 0.430, 0.330), 0.105), ((0, 0.28, 0.06), (-0.02, 0.590, 0.150), 0.120), ((0, 0.28, -0.07), (0.02, 0.640, -0.080), 0.125), ((0, 0.22, -0.20), (-0.01, 0.520, -0.330), 0.120), ((0, 0.08, -0.27), (0.01, 0.270, -0.500), 0.110), ((0, -0.08, -0.28), (0, -0.030, -0.530), 0.100), ((0.08, -0.16, -0.24), (0.12, -0.330, -0.380), 0.095), ((-0.08, -0.16, -0.24), (-0.12, -0.330, -0.380), 0.095)):
+        r.tuft(HC + Vector(a), HC + Vector(e), w, FIRE, HOT, "head", (0, 0.02, 0.02), 0.022)
+
+    def flame(V, N, col):
+        k = np.clip(0.42 + 0.50 * (N @ np.array(LIGHT)), 0, 1)[:, None]
+        tip = np.clip((V[:, 1:2] - HC.y - 0.30) * 3.2, 0, 1)
+        base = FIRE_D + (FIRE * 1.1 - FIRE_D) * k
+        return base + (HOT - base) * tip * 0.85
+
+    r.mesh(170, 0.018, flame, edge=0.25, cavity=0.55)
+    head_done(n)
+    # rìu hai lưỡi: cán quấn da, lõi đỏ rực
+    H = b["Hr"]
+    m = len(parts)
+    sleek(pole(H, -0.46, 0.80, 0.036, WOOD_D, WOOD), LEATHER_D, WOOD)
+    sleek(loft("weapon", [H + Vector((0, -0.44, 0)), H + Vector((0, -0.52, 0)), H + Vector((0, -0.60, 0))], [0.050, 0.040, 0.006], 6, np.ones(3), up=Z), IRON_D, IRON)
+    c = H + Vector((0, 0.60, 0))
+    for s in (1, -1):
+        for k, (th, z, lo, hi) in enumerate(((0.056, 0.0, IRON_D, IRON), (0.030, 0.0, lin("#c9d4ea"), lin("#ffffff")))):
+            q = ((0.020, 0.095), (0.150, 0.135), (0.265, 0.290), (0.350, 0.150), (0.375, 0.0), (0.350, -0.150), (0.265, -0.290), (0.150, -0.135), (0.020, -0.095))
+            if k:
+                q = ((0.245, 0.180), (0.268, 0.318), (0.380, 0.165), (0.412, 0.0), (0.380, -0.165), (0.268, -0.318), (0.245, -0.180), (0.305, 0.0))
+            N = len(q)
+            v = [c + Vector((s * x, y, z + zz)) for zz in (th * (1 if not k else 1.05), -th * (1 if not k else 1.05)) for x, y in q]
+            # mép ngoài vót mỏng
+            for i, (x, y) in enumerate(q):
+                if x > (0.34 if not k else 0.262) and x != 0.305:
+                    v[i].z, v[i + N].z = c.z + (0.030 if not k else 0.008), c.z - (0.030 if not k else 0.008)
+            if k:
+                f = [[0, 1, 2, 7], [7, 2, 3], [7, 3, 4], [7, 4, 5, 6]]
+                f = f + [[i + N for i in g[::-1]] for g in f]
+            else:
+                v += [c + Vector((s * 0.17, 0, zz)) for zz in (th, -th)]
+                f = [[i, (i + 1) % N, 2 * N] for i in range(N)]
+                f = f + [[i + N if i < N else 2 * N + 1 for i in g[::-1]] for g in f]
+            f += [[i + N, (i + 1) % N + N, (i + 1) % N, i] for i in range(N)]
+            p = closed(add("weapon", "stone", v, f, [np.zeros(3)] * len(f)))
+            p.update(smooth=0, glow=0.1 * k)
+            paint(p, lambda q_, nn, c_, lo=lo, hi=hi: mix(lo, hi, 0.62 + 0.5 * nn.dot(LIGHT)))
+        # vết nung đỏ trên lưỡi
+        for zz in (1, -1):
+            pts = [c + Vector((s * x, y, zz * 0.062)) for x, y in ((0.075, 0.018), (0.150, 0.075), (0.140, 0.015), (0.235, 0.020), (0.150, -0.030), (0.165, -0.085), (0.085, -0.022))]
+            p = add("weapon", "stone", pts, [list(range(7))[:: -s * zz]], [FIRE * 1.1])
+            p["glow"] = 0.9
+    crystal(c + Vector((0, 0, 0)), 0.088, 0.135, FIRE, HOT, 0.95, bone="weapon", sides=6)
+    turn(since(m), H, (0.16, 0.75, 0.16))
+    return joints(b), soldier(chop(), False), head_top(0.46)
+
+
 # ───────────── người đứng tháp ─────────────
 
 
@@ -1451,7 +1652,7 @@ def line_up(items, cols, dx=1.25, dz=1.75):
     return g
 
 
-ALL = (("linh-1", linh1), ("linh-2", linh2), ("linh-3", linh3), ("thu-phao", thu_phao), ("phap-su-set", phap_su_set), ("phap-su-bang", phap_su_bang), ("xa-thu", xa_thu), ("gia-kim", gia_kim))
+ALL = (("linh-1", linh1), ("linh-2", linh2), ("linh-3", linh3), ("linh-4a", linh4a), ("linh-4b", linh4b), ("thu-phao", thu_phao), ("phap-su-set", phap_su_set), ("phap-su-bang", phap_su_bang), ("xa-thu", xa_thu), ("gia-kim", gia_kim))
 done = []
 for name, make in ALL:
     if ONLY and name not in ONLY:

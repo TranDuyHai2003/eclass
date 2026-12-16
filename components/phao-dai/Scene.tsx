@@ -29,7 +29,7 @@ import { markShadows, shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
 import { lavaTexture, mistTexture, softTexture } from "./textures";
 import { Tower, TowerExtras, TowerWarmup } from "./Towers";
-import { BASE, TOWER_TOP } from "./tower-spec";
+import { BASE, tierOf, TOWER_TOP } from "./tower-spec";
 import { FIELD, LAND_GLSL, setTurn, turnUniforms } from "./turn";
 
 /**
@@ -156,7 +156,7 @@ export function Fight({ ctrl, tier, towers, selectedPad = null, onSelectPad, emp
     <>
       {towers.map((t) => (
         <Suspense key={t.id} fallback={null}>
-          <Tower ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} high={high} rich={tier === "high"} />
+          <Tower ctrl={ctrl} id={t.id} pad={t.pad} kind={t.kind} level={t.level} branch={t.branch} high={high} rich={tier === "high"} />
         </Suspense>
       ))}
       <TowerExtras ctrl={ctrl} high={tier === "high"} />
@@ -671,7 +671,7 @@ function Pads({ ctrl, towers, selected, onSelect, only }: { ctrl: Controller; to
       const i = x.eventObject.userData.pad as number | undefined;
       if (i == null) continue;
       const t = towers.find((v) => v.pad === i);
-      const d = e.ray.distanceToPoint(_p.set(pads[i].x, t ? (BASE + TOWER_TOP[t.kind][t.level]) / 2 : 0.2, pads[i].z));
+      const d = e.ray.distanceToPoint(_p.set(pads[i].x, t ? (BASE + TOWER_TOP[t.kind][tierOf(t.level, t.branch)]) / 2 : 0.2, pads[i].z));
       if (d < best.d) best = { i, d };
     }
     return best.i;
@@ -695,7 +695,7 @@ function Pads({ ctrl, towers, selected, onSelect, only }: { ctrl: Controller; to
       {pads.map((p, i) => {
         if (only && !only.includes(i)) return null;
         const t = towers.find((x) => x.pad === i);
-        const h = t ? BASE + TOWER_TOP[t.kind][t.level] + 0.3 : 0.4;
+        const h = t ? BASE + TOWER_TOP[t.kind][tierOf(t.level, t.branch)] + 0.3 : 0.4;
         return (
           <mesh
             key={i}

@@ -161,7 +161,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       const p = t ? g.map.pads[t.pad] : g.map.core;
       _top.x = p.x;
       _top.z = p.z;
-      _top.y = (t ? towerMuzzle(t.kind, t.level) : 2) + 0.35;
+      _top.y = (t ? towerMuzzle(t.kind, t.level, t.branch) : 2) + 0.35;
       _top.aim = t?.aim ?? 0;
       _top.level = t?.level ?? 0;
       return _top;
@@ -496,7 +496,7 @@ export function Fx({ ctrl, high }: { ctrl: Controller; high: boolean }) {
       let o = shots.current.get(s.id);
       if (!o) {
         let sy = s.sy ?? 2;
-        if (s.sy == null) for (const t of g.towers) if (t.id === s.tower) sy = towerMuzzle(t.kind, t.level) + 0.3;
+        if (s.sy == null) for (const t of g.towers) if (t.id === s.tower) sy = towerMuzzle(t.kind, t.level, t.branch) + 0.3;
         o = { sx: s.sx, sz: s.sz, sy, seen: now };
         shots.current.set(s.id, o);
       }

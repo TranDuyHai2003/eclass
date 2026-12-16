@@ -41,8 +41,8 @@ export const ENEMY_LOOK: Record<EnemyKind, EnemyLook> = {
 export const FLY_Y = 1.3;
 export const hpBarY = (k: EnemyKind) => (ENEMY_LOOK[k].top ?? ENEMY_LOOK[k].height) + (ENEMIES[k].flying ? FLY_Y + 0.35 : 0.35);
 
-/** Lính theo cấp trại */
-export const SOLDIER_FILES = ["linh-1", "linh-2", "linh-3"];
+/** Lính theo bậc trại (tierOf): ba cấp, rồi Thánh Kỵ, Cuồng Chiến */
+export const SOLDIER_FILES = ["linh-1", "linh-2", "linh-3", "linh-4a", "linh-4b"];
 export const SOLDIER_HEIGHT = 1.02;
 
 /** Người canh tháp: mô hình, chiều cao, chỗ đứng so với tâm sàn (sau nòng pháo / nỏ, sau vạc) */
@@ -54,9 +54,21 @@ export const CREW: Partial<Record<TowerKind, { file: string; height: number; z: 
   alchemy: { file: "gia-kim", height: 1.02, z: -0.35, attack: 1.2 },
 };
 
+/** Chỗ đứng riêng ở cấp 4: ngồi trên gáy rồng, lùi sau nòng / nỏ lớn, đứng trước kim thu lôi. `z` theo hướng bắn, `y` so với mặt sàn */
+const CREW_AT: Record<string, { z: number; y: number }> = {
+  "cannon:3": { z: -0.48, y: 0.6 },
+  "cannon:4": { z: -0.62, y: 0 },
+  "tesla:4": { z: 0.36, y: 0 },
+  "archer:3": { z: -0.66, y: 0 },
+};
+const HOME: Partial<Record<TowerKind, { z: number; y: number }[]>> = Object.fromEntries(
+  Object.entries(CREW).map(([k, c]) => [k, [0, 1, 2, 3, 4].map((tier) => CREW_AT[`${k}:${tier}`] ?? { z: c!.z, y: 0 })]),
+);
+export const crewAt = (kind: TowerKind, tier: number) => HOME[kind]![tier];
+
 /** Nhân vật một bản đồ cần ngay khi vào trận */
 export const mapChars = (map: Pick<MapDef, "roster">) => Object.values(map.roster).map((k) => ENEMY_LOOK[k].file);
 /** Nhân vật đi theo tháp: tải dần trong lúc người chơi còn đang chọn */
-export const teamChars = () => [...Object.values(CREW).map((c) => c!.file), ...SOLDIER_FILES];
+export const teamChars = () => [...Object.values(CREW).map((c) => c!.file), ...SOLDIER_FILES.slice(0, 3)];
 
 export const preloadChars = (files: string[]) => files.forEach((f) => useGLTF.preload(charUrl(f)));
