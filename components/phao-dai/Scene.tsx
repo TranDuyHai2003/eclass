@@ -20,7 +20,7 @@ import { Actors } from "./Actors";
 import { distanceOf, Homes, isPortrait, type Lens, nearAngle, placeCamera, pose, TILT, toGround, toScreen, TURN_STEP, type View } from "./camera";
 import { CoreGem } from "./Castle";
 import { loadPaint } from "./creatures";
-import { gateYaw, LANDSCAPE_AZ, viewAzimuth } from "./decor";
+import { gateYaw, LANDSCAPE_AZ, meander, viewAzimuth } from "./decor";
 import { Fx } from "./Fx";
 import { Birds, Grass, Motes } from "./Island";
 import { Land } from "./Land";
@@ -529,10 +529,19 @@ function sink(s: { uniforms: Record<string, THREE.IUniform>; vertexShader: strin
   s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${LAND_GLSL}`).replace("#include <project_vertex>", "transformed.z -= landDrop((modelMatrix * vec4(transformed, 1.0)).xz);\n#include <project_vertex>");
 }
 
+/** Dải sông dọc trục z, ra ngoài vùng chơi thì uốn lượn */
+function riverGeometry(width: number, len: number) {
+  const g = new THREE.PlaneGeometry(width, len, 1, 120);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + meander(-p.getY(i)));
+  return g;
+}
+
 /** Sông dung nham chảy suốt cảnh (texture dịch dần); cầu nằm trong khối cảnh tĩnh */
 function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boolean }) {
   const rv = map.theme.river!;
   const len = 92;
+  const [bed, halo] = useMemo(() => [riverGeometry(rv.width, len), riverGeometry(rv.width * 2.6, len)], [rv.width]);
   const tex = useMemo(() => {
     const t = lavaTexture().clone();
     t.repeat.set(1, len / 4);
@@ -546,12 +555,10 @@ function River({ ctrl, map, high }: { ctrl: Controller; map: MapDef; high: boole
   });
   return (
     <group position={[rv.x, 0, 0]}>
-      <mesh position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width, len, 1, 90]} />
+      <mesh geometry={bed} position={[0, 0.012, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <meshBasicMaterial ref={flow} onBeforeCompile={sink} map={tex} toneMapped={false} />
       </mesh>
-      <mesh position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[rv.width * 2.6, len, 1, 90]} />
+      <mesh geometry={halo} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <meshBasicMaterial ref={glow} onBeforeCompile={sink} map={softTexture()} color={rv.glow} transparent opacity={0.35} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
       </mesh>
       {high && <pointLight position={[0, 1.2, 0]} color={rv.glow} intensity={10} distance={9} />}

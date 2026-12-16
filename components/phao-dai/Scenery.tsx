@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
 import { batchMaterial, bakeItems, depthMaterial, lineMaterial, type Item } from "./batch";
-import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, LANDSCAPE_AZ, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
+import { bridgeSpots, castleSeen, castleSpot, curbStones, decorSeen, FACING, gateYaw, LANDSCAPE_AZ, meander, pondDistance, PONDS, type Seen, seenSize, torchSpots, type DecorKind } from "./decor";
 import { farTrees, landmarks } from "./terrain";
 import { LAND_GLSL, TURN, turnUniforms } from "./turn";
 import { castleFile, gateFile, propFiles, PROPS, useProps } from "./props";
@@ -194,8 +194,8 @@ function PondWater({ map }: { map: MapDef }) {
     const pos = g.attributes.position;
     const shore = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
-      const x = x0 + (pos.getX(i) + 0.5) * (x1 - x0);
       const z = z0 + (0.5 - pos.getY(i)) * (EDGE - z0);
+      const x = x0 + (pos.getX(i) + 0.5) * (x1 - x0) + meander(z);
       pos.setXYZ(i, x, 0.025, z);
       shore[i] = pondDistance(map, x, z);
     }

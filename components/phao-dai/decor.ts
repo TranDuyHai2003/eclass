@@ -96,13 +96,21 @@ export const PONDS: Partial<Record<string, Pond>> = {
   valley: { x: 3.2, z: 5.5, rx: 1.75, rz: 1.05, outX: 3.5, width: 0.72 },
 };
 
+/** Sông, suối uốn lượn khi ra ngoài tấm đất vẽ tay (trong vùng chơi thẳng đúng như tranh): lệch ngang bao nhiêu ở `z` */
+export function meander(z: number) {
+  const t = Math.abs(z) - 8.6;
+  if (t <= 0) return 0;
+  const k = Math.min(1, t / 9);
+  return k * k * (3 - 2 * k) * 2.7 * Math.sin(t * 0.25 + (z > 0 ? 0.2 : 2.6));
+}
+
 /** Khoảng cách tới ao / suối (âm = trong nước) */
 export function pondDistance(map: Pick<MapDef, "id" | "depth">, x: number, z: number) {
   const p = PONDS[map.id];
   if (!p) return Infinity;
   const k = Math.hypot((x - p.x) / p.rx, (z - p.z) / p.rz);
   const lake = (k - 1) * Math.min(p.rx, p.rz);
-  const stream = z > p.z ? Math.abs(x - (p.x + (p.outX - p.x) * Math.min(1, (z - p.z) / 2.4))) - p.width / 2 : Infinity;
+  const stream = z > p.z ? Math.abs(x - meander(z) - (p.x + (p.outX - p.x) * Math.min(1, (z - p.z) / 2.4))) - p.width / 2 : Infinity;
   return Math.min(lake, stream);
 }
 

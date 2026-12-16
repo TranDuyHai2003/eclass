@@ -4,7 +4,7 @@
  */
 import { distanceToRoad, type MapDef } from "@/lib/phao-dai/map";
 import { createRng } from "@/lib/world/rng";
-import { PONDS, type DecorKind, type Placed } from "./decor";
+import { meander, PONDS, type DecorKind, type Placed } from "./decor";
 import { roundedRectSdf } from "./island-shape";
 
 /** Ảnh mặt đất vẽ tay phủ chừng này đơn vị (16:9), tâm ở gốc toạ độ */
@@ -38,9 +38,9 @@ export const toView = (az: number, x: number, z: number) => ({ far: -(x * Math.s
 /** Hai bên sông, suối đất phẳng để nước không chui xuống đồi */
 const awayFromRiver = (map: MapDef, x: number, z: number) => {
   const rv = map.theme.river;
-  if (rv) return smooth(rv.width * 0.6, rv.width * 0.6 + 5, Math.abs(x - rv.x));
+  if (rv) return smooth(rv.width * 0.6, rv.width * 0.6 + 5, Math.abs(x - meander(z) - rv.x));
   const p = PONDS[map.id];
-  return p && z > 0 ? smooth(p.width * 0.8, p.width + 3.5, Math.abs(x - p.outX)) : 1;
+  return p && z > 0 ? smooth(p.width * 0.8, p.width + 3.5, Math.abs(x - meander(z) - p.outX)) : 1;
 };
 const outside = (map: MapDef, x: number, z: number) => roundedRectSdf(x, z, map.width / 2 + 2, map.depth / 2 + 1.4, 3);
 
@@ -86,9 +86,9 @@ export interface Far extends Placed {
 /** Khoảng cách tới bờ sông / suối ở ngoài vùng chơi */
 function wet(map: MapDef, x: number, z: number) {
   const rv = map.theme.river;
-  if (rv) return Math.abs(x - rv.x) - rv.width / 2;
+  if (rv) return Math.abs(x - meander(z) - rv.x) - rv.width / 2;
   const p = PONDS[map.id];
-  return p && z > 0 ? Math.abs(x - p.outX) - p.width / 2 : Infinity;
+  return p && z > 0 ? Math.abs(x - meander(z) - p.outX) - p.width / 2 : Infinity;
 }
 
 /** Đất trồng rừng quanh vùng chơi (nửa rộng, nửa sâu) */

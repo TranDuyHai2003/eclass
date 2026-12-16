@@ -207,6 +207,62 @@ try {
       await b.press("Escape");
     });
 
+    await step("Xoay góc nhìn: hai nút, phím mũi tên; xoay 180° mọi bệ vẫn trong khung và bấm được; đủ tám nấc thì về góc cũ", async () => {
+      const angle = () => b.ev("return window.__phaoDai.viewAngle().az");
+      const near = (x, y) => Math.abs(Math.atan2(Math.sin(x - y), Math.cos(x - y))) < 0.03;
+      const turned = async (from, by, what) => {
+        for (let i = 0; i < 50 && !near(await angle(), from + by); i++) await sleep(200);
+        const now = await angle();
+        expect(near(now, from + by), `${what}: góc ${from} → ${now}`);
+      };
+      const hit = (d) => b.ev(`const r = document.querySelectorAll('[data-testid="phao-dai-turn"] button')[${d}].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2];`);
+      const home = await angle();
+      const before = await b.ev("return window.__phaoDai.padScreen(0)");
+      const [back, next] = [await hit(0), await hit(1)];
+      await b.mouseClick(...next);
+      for (let i = 0; i < 50 && near(await angle(), home); i++) await sleep(200);
+      await sleep(1500);
+      const now = await angle();
+      expect(near(now, home + Math.PI / 4) || near(now, home - Math.PI / 4), `nút xoay không đổi góc nhìn 45°: ${home} → ${now}`);
+      await b.mouseClick(...back);
+      await turned(home, 0, "nút xoay ngược không về góc cũ");
+      for (let i = 0; i < 4; i++) await b.press("ArrowRight");
+      await turned(home, Math.PI, "bốn lần mũi tên phải");
+      await sleep(600);
+      const after = await b.ev("return window.__phaoDai.padScreen(0)");
+      expect(Math.hypot(after.x - before.x, after.y - before.y) > 100, "xoay 180° mà bệ đứng yên");
+      const size = await b.ev("return [innerWidth, innerHeight]");
+      const n = await b.ev("return window.__phaoDai.pads()");
+      for (let i = 0; i < n; i++) {
+        const p = await b.ev(`return window.__phaoDai.padScreen(${i})`);
+        expect(p.x > 10 && p.x < size[0] - 10 && p.y > 50 && p.y < size[1] - 60, `xoay 180°: bệ ${i} ra ngoài khung ${JSON.stringify(p)}`);
+      }
+      await b.screenshot(path.join(SHOTS, "3b-xoay-180.png"));
+      const p = await b.ev("return window.__phaoDai.padScreen(2)");
+      await b.mouseClick(Math.round(p.x), Math.round(p.y));
+      await until(b, `document.querySelector('[data-testid="phao-dai-panel"]')`, 5000, "bảng xây khi đã xoay");
+      await b.press("Escape");
+      for (let i = 0; i < 4; i++) await b.press("ArrowRight");
+      await turned(home, 0, "đủ tám nấc");
+      await sleep(600);
+    });
+
+    await step("Toàn màn hình: nút bật / tắt, phím F, nhãn nút đổi theo", async () => {
+      const full = (want, what) => until(b, `!!document.fullscreenElement === ${want}`, 5000, what);
+      const at = await b.ev(`const r = document.querySelector('[data-testid="phao-dai-fullscreen"]')?.getBoundingClientRect(); return r ? [r.x + r.width / 2, r.y + r.height / 2] : null;`);
+      expect(at, "không thấy nút toàn màn hình");
+      await b.mouseClick(...at);
+      await full(true, "bấm nút → toàn màn hình");
+      await until(b, `document.querySelector('[data-testid="phao-dai-fullscreen"]').getAttribute("aria-label") === "Thoát toàn màn hình"`, 3000, "nhãn nút khi đang toàn màn hình");
+      await b.press("f");
+      await full(false, "phím F → thoát");
+      await b.press("f");
+      await full(true, "phím F → bật lại");
+      await b.ev(`document.querySelector('[data-testid="phao-dai-fullscreen"]').click(); return 1`);
+      await full(false, "bấm nút → thoát");
+      await sleep(500);
+    });
+
     await step("API câu hỏi: không lộ đáp án; chỉ lấy trong chủ đề đã chọn; vé giả bị từ chối", async () => {
       const r = await b.ev(`const r = await fetch("/api/phao-dai/question?topics=derivative"); return { status: r.status, body: await r.json() };`);
       expect(r.status === 200, `status ${r.status}`);
