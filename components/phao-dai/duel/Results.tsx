@@ -38,33 +38,42 @@ export function RoundEnd({ res, before, mine, onNext }: { res: RoundRes; before:
   const next = before.round + 1;
   return (
     <div className="absolute inset-0 z-20 flex items-end justify-center p-3 sm:items-center" data-testid="duel-round-end" role="dialog" aria-modal="true" aria-label={`Kết quả hiệp ${before.round}`}>
-      <div className="pd-panel pd-in w-full max-w-md p-4 text-center">
-        <div className="text-[13px] font-bold text-sky-200">Hiệp {before.round}</div>
-        <h2 className="pd-ink text-2xl font-black text-amber-200">{title}</h2>
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
-          <Box label="Pha Lê đối phương" value={hit ? `−${hit}%` : "0%"} cls="text-lime-300" />
-          <Box label="Pha Lê nhà em" value={hurt ? `−${hurt}%` : "0%"} cls={hurt ? "text-rose-300" : "text-white"} />
+      {/* điện thoại cầm ngang: hai cột cho vừa chiều cao */}
+      <div className="pd-panel pd-in w-full max-w-md p-4 text-center [@media(max-height:500px)]:max-w-2xl [@media(max-height:500px)]:p-3">
+        <h2 className="pd-ink text-2xl font-black leading-tight text-amber-200">
+          <span className="pd-ink-sm mr-2 align-middle text-[14px] font-bold text-sky-200 [@media(min-height:501px)]:block">Hiệp {before.round}</span>
+          {title}
+        </h2>
+        <div className="mt-2.5 grid gap-2.5 [@media(max-height:500px)]:grid-cols-2">
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <Box label="Pha Lê đối phương" value={hit ? `−${hit}%` : "0%"} cls="text-lime-300" />
+              <Box label="Pha Lê nhà em" value={hurt ? `−${hurt}%` : "0%"} cls={hurt ? "text-rose-300" : "text-white"} />
+            </div>
+            <div className="space-y-2 rounded-2xl bg-[#141034]/45 p-2">
+              <Army label="Em đã ra" orders={mine} />
+              <Army label="Đối phương" orders={res.foeOrders} />
+            </div>
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-1 items-center gap-2.5 rounded-2xl bg-[#141034]/45 p-2 text-left" data-testid="duel-tale">
+              {tale.hero && (
+                <span className="shrink-0 text-center text-[11px] font-bold leading-tight text-amber-200" title="Quân gây nhiều sát thương nhất">
+                  <TroopBadge kind={tale.hero.kind} className="mx-auto h-12 w-12" />
+                  công {tale.hero.share}%
+                </span>
+              )}
+              <p className="text-sm font-semibold leading-snug text-slate-100">
+                {tale.why}
+                {tale.next && <span className="mt-1 block text-lime-200">{tale.next}</span>}
+                {next === RULES.sudden && <span className="mt-1 block text-orange-200">Từ hiệp sau đập Pha Lê đau gấp đôi.</span>}
+              </p>
+            </div>
+            <button type="button" autoFocus onClick={onNext} data-testid="duel-next" className="pd-btn pd-green pd-ink w-full shrink-0 py-2 text-xl">
+              Sang hiệp {next}
+            </button>
+          </div>
         </div>
-        <div className="mt-2.5 space-y-2 rounded-2xl bg-[#141034]/45 p-2">
-          <Army label="Em đã ra" orders={mine} />
-          <Army label="Đối phương" orders={res.foeOrders} />
-        </div>
-        <div className="mt-2 flex items-center gap-2.5 rounded-2xl bg-[#141034]/45 p-2 text-left" data-testid="duel-tale">
-          {tale.hero && (
-            <span className="shrink-0 text-center text-[11px] font-bold leading-tight text-amber-200">
-              <TroopBadge kind={tale.hero.kind} className="mx-auto h-12 w-12" />
-              công {tale.hero.share}%
-            </span>
-          )}
-          <p className="text-sm font-semibold leading-snug text-slate-100">
-            {tale.why}
-            {tale.next && <span className="block text-lime-200">{tale.next}</span>}
-          </p>
-        </div>
-        <button type="button" autoFocus onClick={onNext} data-testid="duel-next" className="pd-btn pd-green pd-ink mt-3 w-full py-2 text-xl">
-          Sang hiệp {next}
-        </button>
-        {next === RULES.sudden && <p className="mt-2 text-[13px] font-bold text-orange-200">Từ hiệp này đập Pha Lê đau gấp đôi.</p>}
       </div>
     </div>
   );

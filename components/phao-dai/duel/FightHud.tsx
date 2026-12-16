@@ -51,7 +51,8 @@ export function FightHud(p: {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   });
-  const alarm = c?.foeWarn === "charge" && !p.paused;
+  // quân em hết rồi thì địch hô gì cũng không cần đỡ nữa
+  const alarm = c?.foeWarn === "charge" && !p.paused && t!.units[0] > 0;
   // chưa bấm lần nào mà đã giáp mặt: nút nhún nhảy mời bấm
   const invite = !!c && c.met && c.ready && !c.own && !c.auto && c.left > 0;
   return (

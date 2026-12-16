@@ -100,14 +100,19 @@ function spread(list: Track[], dt: number) {
   }
   for (let i = 0; i < list.length; i++)
     for (let j = i + 1; j < list.length; j++) {
-      const [a, b] = [list[i], list[j]];
+      const a = list[i];
+      const b = list[j];
       if (!!TROOPS[a.kind].flying !== !!TROOPS[b.kind].flying) continue;
       const r = ROOM[a.kind] + ROOM[b.kind];
       let dx = a.x - b.x;
       let dz = a.z - b.z;
       let d = Math.sqrt(dx * dx + dz * dz);
       if (d >= r) continue;
-      if (d < 0.02) [dx, dz, d] = [Math.sin(i * 2.4), Math.cos(i * 2.4), 1];
+      if (d < 0.02) {
+        dx = Math.sin(i * 2.4) * 0.02;
+        dz = Math.cos(i * 2.4) * 0.02;
+        d = 0.02;
+      }
       // con to đứng yên hơn con nhỏ
       const k = ((r - d) / d) * push;
       const w = ROOM[b.kind] / r;
@@ -317,7 +322,7 @@ export function DuelActors({ ctrl, high, army, guards }: { ctrl: DuelController;
         const k = (now - h.at) / POP_SEC;
         if (k >= 1 || np >= POPS) continue;
         const grow = (k < 0.18 ? 0.5 + (k / 0.18) * 0.7 : k < 0.3 ? 1.2 - ((k - 0.18) / 0.12) * 0.2 : k > 0.8 ? (1 - k) / 0.2 : 1) * 2.6;
-        pops.current.setMatrixAt(np, _m.compose(_p.set(h.x, 2.1 + k * 0.9, h.z), camera.quaternion, _s.set(Math.max(0.001, grow), Math.max(0.001, grow / 4), 1)));
+        pops.current.setMatrixAt(np, _m.compose(_p.set(h.x, 1.7 + k * 0.8, h.z), camera.quaternion, _s.set(Math.max(0.001, grow), Math.max(0.001, grow / 4), 1)));
         pops.current.setColorAt(np++, POP[h.side]);
       }
 
