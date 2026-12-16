@@ -29,6 +29,7 @@ import {
   Trophy,
   Gift,
   Gamepad2,
+  Castle,
   CalendarCheck,
   UsersRound,
   Megaphone,
@@ -71,6 +72,8 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
       : [{ icon: LogIn, label: "Đăng nhập", href: "/login" }]),
     { icon: BookOpen, label: "Khóa Học", href: "/courses" },
     ...(currentUser && WORLD_GAME_VISIBLE ? [{ icon: Gamepad2, label: "Game Thế giới Toán", href: "/world" }] : []),
+    // 16/12 thầy: hiện game Pháo Đài Pha Lê ở thanh bên, ghi rõ là bản demo
+    ...(currentUser ? [{ icon: Castle, label: "Game pháo đài demo", href: "/games/phao-dai" }] : []),
     { icon: Trophy, label: "Bảng xếp hạng Hunter", href: "/ranking" },
     // Bảng Vàng chỉ nằm trong Tiệm quà (thầy yêu cầu 28/11) — không còn mục riêng ở thanh bên
     ...(pointsEnabled && ((role === "STUDENT" && canUseShop(currentUser)) || isTeacher) ? [{ icon: Gift, label: "Tiệm quà", href: "/rewards" }] : []),
