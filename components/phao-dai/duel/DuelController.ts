@@ -339,9 +339,10 @@ export class DuelController extends Controller {
         this.pushFx({ type: "meteor", x: e.x, z: e.z, r: e.r });
         break;
       case "call": {
-        // cả đạo quân loé lên: vài cột sáng là đủ thấy
-        let n = 0;
-        for (const u of f.units) if (u.side === e.side && n < 4) this.shine(u.x, u.z), n++;
+        // một cột sáng ở giữa đội là đủ thấy (vòng chân cả đội đã đổi màu); nhiều cột chồng nhau thì che mất trận
+        const team = f.units.filter((u) => u.side === e.side);
+        const mid = team[team.length >> 1];
+        if (mid) this.shine(mid.x, mid.z);
         break;
       }
       case "end":

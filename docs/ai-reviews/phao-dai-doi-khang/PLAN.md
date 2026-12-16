@@ -111,6 +111,9 @@ giữa lúc đánh (ai nghĩ kỹ thì thiệt).
 Trận dài 4,2–4,7 hiệp. Cùng đội hình, chỉ khác cách hô lệnh (250 trận mỗi dòng, sai số chừng 3 điểm): không bấm gì 38 %, bấm bừa mỗi khi nút sáng 50 %, giao phó tướng 58 %, bấm khéo 64 %
 (thấy cờ đỏ thì đỡ, quá nửa quân giáp mặt hoặc tới Pha Lê mới xông). Năm loại tháp gặp hai tháp Băng: 49–61 %, Băng thấp nhất.
 
+**Nhịp và độ mượt** (844×390): một hiệp giao tranh 20–27 giây, trước 32–40; hành quân tới lúc chạm trán 4–5 giây, trước 12. Mức Thấp, CPU chậm 4 lần, hiệp 5: 60 FPS, 70 lệnh vẽ, 297 nghìn tam giác
+(18 quân gặp 14, lâu đài cấp 3). Đông hết cỡ, vàng thật không mua nổi (24 gặp 24, lâu đài cấp 5, tám tháp cấp 3): vẫn 60 FPS, 75 lệnh vẽ nhưng 352 nghìn tam giác, quá mốc 300 nghìn.
+
 ## 1. Tóm tắt
 
 - Hai lâu đài ở hai đầu bản đồ. Mỗi hiệp, hai bên trả lời câu hỏi Toán, chọn quân, rồi hai đạo quân tự tiến ra đánh nhau.
