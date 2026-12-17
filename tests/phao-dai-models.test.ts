@@ -53,13 +53,13 @@ describe("Pháo Đài Pha Lê: mô hình riêng", () => {
     }
   });
 
-  test("máy yếu, mạng yếu: cả bộ tháp dưới 1,8 MB; quái + lính + người canh của một bản đồ dưới 1,3 MB", () => {
+  test("máy yếu, mạng yếu: cả bộ tháp dưới 1,8 MB; quái + lính + người canh của một bản đồ dưới 1,4 MB", () => {
     const size = (files: string[]) => files.reduce((s, f) => s + read(f).size, 0);
     assert.ok(size(towerFiles()) < 1_800_000, `${size(towerFiles())} byte`);
     const team = teamChars();
     for (const map of MAPS) {
       const total = size([...mapChars(map), ...team].map((f) => `chars/${f}`));
-      assert.ok(total < 1_300_000, `${map.name}: ${total} byte`);
+      assert.ok(total < 1_400_000, `${map.name}: ${total} byte`);
     }
   });
 

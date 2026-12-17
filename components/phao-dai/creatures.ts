@@ -89,6 +89,8 @@ export interface Model {
   hull: Float32Array;
   color: THREE.BufferAttribute;
   bone: Uint8Array;
+  /** Nhân vật phủ tranh (scripts/phao-dai-ve-tay.py): mỗi đỉnh u, v và độ phủ 0…1 của tranh */
+  art?: Float32Array;
 }
 
 const models = new WeakMap<THREE.BufferGeometry, Model>();
@@ -102,15 +104,17 @@ export function readModel(g: THREE.BufferGeometry, scale: number): Model {
   const normal = new Float32Array(n * 3);
   const color = new Float32Array(n * 4);
   const bone = new Uint8Array(n);
-  const { position: p, _nrm: q, color: c, _bone: b } = g.attributes;
+  const { position: p, _nrm: q, color: c, _bone: b, uv } = g.attributes;
+  const art = uv && b ? new Float32Array(n * 3) : undefined;
   for (let i = 0; i < n; i++) {
     position.set([p.getX(i) * scale, p.getY(i) * scale, p.getZ(i) * scale], i * 3);
     const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1;
     normal.set([q.getX(i) / l, q.getY(i) / l, q.getZ(i) / l], i * 3);
     color.set([c.getX(i) ** 2, c.getY(i) ** 2, c.getZ(i) ** 2, c.getW(i)], i * 4);
     bone[i] = b ? b.getX(i) : 0;
+    art?.set([uv.getX(i), uv.getY(i), b.getY(i) / 255], i * 3);
   }
-  const m: Model = { index: g.index as THREE.BufferAttribute, position, normal, hull: hullNormals(position, normal, bone), color: new THREE.BufferAttribute(color, 4), bone };
+  const m: Model = { index: g.index as THREE.BufferAttribute, position, normal, hull: hullNormals(position, normal, bone), color: new THREE.BufferAttribute(color, 4), bone, art };
   models.set(g, m);
   return m;
 }

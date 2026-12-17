@@ -45,15 +45,15 @@ export const hpBarY = (k: EnemyKind) => (ENEMY_LOOK[k].top ?? ENEMY_LOOK[k].heig
 
 /** Lính theo bậc trại (tierOf): ba cấp, rồi Thánh Kỵ, Cuồng Chiến */
 export const SOLDIER_FILES = ["linh-1", "linh-2", "linh-3", "linh-4a", "linh-4b"];
-export const SOLDIER_HEIGHT = 1.02;
+export const SOLDIER_HEIGHT = 1.18;
 
 /** Người canh tháp: mô hình, chiều cao, chỗ đứng so với tâm sàn (sau nòng pháo / nỏ, sau vạc) */
 export const CREW: Partial<Record<TowerKind, { file: string; height: number; z: number; attack: number }>> = {
-  cannon: { file: "thu-phao", height: 0.98, z: -0.46, attack: 1.5 },
-  tesla: { file: "phap-su-set", height: 1.1, z: 0, attack: 1.8 },
-  frost: { file: "phap-su-bang", height: 1.1, z: 0, attack: 1.6 },
-  archer: { file: "xa-thu", height: 0.95, z: -0.46, attack: 2 },
-  alchemy: { file: "gia-kim", height: 1.02, z: -0.35, attack: 1.2 },
+  cannon: { file: "thu-phao", height: 1.12, z: -0.46, attack: 1.5 },
+  tesla: { file: "phap-su-set", height: 1.25, z: 0, attack: 1.8 },
+  frost: { file: "phap-su-bang", height: 1.25, z: 0, attack: 1.6 },
+  archer: { file: "xa-thu", height: 1.1, z: -0.46, attack: 2 },
+  alchemy: { file: "gia-kim", height: 1.16, z: -0.35, attack: 1.2 },
 };
 
 /** Chỗ đứng riêng ở cấp 4: ngồi trên gáy rồng, lùi sau nòng / nỏ lớn, đứng trước kim thu lôi. `z` theo hướng bắn, `y` so với mặt sàn */

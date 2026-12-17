@@ -364,3 +364,16 @@ máu quái Thung Lũng và Đèo Sương Mù nhân thêm 1,12. Sau khi sửa, x�
 - **Quái:** nhịp chân khớp tốc độ đi, trúng đòn giật ngửa, chết văng ra sau, mỗi con một cỡ và một sắc.
 - **Chữ bay:** số sát thương to nhỏ theo đòn, tự thu lại trên màn hẹp. Tên chiêu trùm chỉ hiện ở dải báo phía trên; trên đầu trùm là dấu chấm than.
 - Số đo và chỗ còn để ý: `PLAN-gameplay.md` mục 6.
+
+## 15. Đợt 17/12: nhân vật trong trận đẹp như ngoài menu (Hải yêu cầu)
+
+Trước đó ba anh hùng ngoài menu là tranh vẽ tay, còn trong trận chỉ có mô hình tô màu theo đỉnh. Nay cả 22 nhân vật (5 người canh, 5 lính, 12 quái) được **phủ tranh vẽ tay**.
+
+1. `phao-dai-linh.py` dựng người, hàm `slim` kéo dài chân và thân, thu đầu cho giống tỉ lệ ba anh hùng. Quái giữ nguyên dáng.
+2. `phao-dai-ve-tay.py mau` xuất tấm mẫu nền hồng: mỗi nhân vật hai ô (trước, sau; thú bốn chân là ngang, trước).
+3. Gửi tấm mẫu kèm tranh ba anh hùng cho Gemini, yêu cầu vẽ đè đúng khuôn.
+4. `phao-dai-ve-tay.py phu` căn tranh trùng bóng mẫu, chiếu ngược lên mô hình, ghi UV, độ phủ và ảnh webp vào chính file glb. Mặt không thấy trong tranh thì mượn màu của chỗ gần nhất cùng món đồ.
+5. `actors.ts` đọc tranh (`painted`), viền mực lùi ra sau (`behind`) để không lấp tóc, tự sáng thêm vì tranh đã có bóng sẵn.
+
+Dựng lại dáng một con thì phải xuất mẫu và vẽ lại con đó. Bản chưa phủ, tấm mẫu, tranh gốc và lệnh làm lại cả bộ ở `~/workspace/eclass-game-ve/ve-tay/` (`lam-lai.sh`; chân dung bảng "Đợt tới": `chan-dung.py`).
+Nhân vật tải cho một bản đồ tăng từ dưới 1,3 MB lên tối đa 1,36 MB.

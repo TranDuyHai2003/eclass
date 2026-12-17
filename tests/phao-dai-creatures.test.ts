@@ -16,7 +16,7 @@ function load(name: string) {
     const v = json.bufferViews[a.bufferView];
     const T = { 5120: Int8Array, 5122: Int16Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType as 5120]!;
     const raw = Uint8Array.from(bin.subarray(v.byteOffset, v.byteOffset + v.byteLength));
-    return new THREE.BufferAttribute(new T(raw.buffer), { SCALAR: 1, VEC3: 3, VEC4: 4 }[a.type]!, a.normalized);
+    return new THREE.BufferAttribute(new T(raw.buffer), { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type]!, a.normalized);
   });
   const g = new THREE.BufferGeometry();
   const p = json.meshes[0].primitives[0];
@@ -24,6 +24,7 @@ function load(name: string) {
   g.setAttribute("_nrm", acc[p.attributes._NRM]);
   g.setAttribute("color", acc[p.attributes.COLOR_0]);
   g.setAttribute("_bone", acc[p.attributes._BONE]);
+  if (p.attributes.TEXCOORD_0 !== undefined) g.setAttribute("uv", acc[p.attributes.TEXCOORD_0]);
   g.setIndex(acc[p.indices]);
   return { size: b.length, rig: json.scenes[0].extras as Rig, g };
 }
@@ -50,6 +51,13 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
       rig.joints.forEach((j, i) => assert.ok(j.parent < i));
       const m = readModel(g, rig.scale);
       assert.ok(m.bone.every((b) => b < rig.joints.length));
+      // phủ tranh vẽ tay (scripts/phao-dai-ve-tay.py): mọi nhân vật đều có, và phần lớn đỉnh nhìn thấy dùng tranh
+      assert.ok(m.art, "chưa phủ tranh");
+      const art = m.art;
+      assert.ok(art.every((v) => v >= 0 && v <= 1));
+      let on = 0;
+      for (let i = 2; i < art.length; i += 3) if (art[i] > 0.5) on++;
+      assert.ok(on > m.bone.length * 0.3, `${on}/${m.bone.length} đỉnh có tranh`);
       for (const clip of clips.filter((c) => c !== "death")) {
         for (let k = 0; k <= 8; k++) {
           const b = box(poseGeometry(m, jointMatrices(rig, samplePose(rig.clips[clip], k / 8, clip !== "attack"))));

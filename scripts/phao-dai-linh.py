@@ -452,6 +452,32 @@ def cape_soft(top, bottom, w0, w1, lo, hi, trim=None, folds=3, bone="cape", curv
         strip([hem, 1.0], True)
 
 
+# dáng người sau khi dựng: chân, thân dài ra, đầu nhỏ lại cho giống ba anh hùng ngoài màn chọn (hình dựng theo số cũ rồi mới kéo)
+LEG, TRUNK, HEAD = 1.34, 1.16, 0.84
+
+
+def slim(J):
+    """Kéo dài chân và thân, thu đầu; trả về bộ khớp mới và hàm đổi chiều cao"""
+    hip, neck = 0.42, NECK.y
+
+    def up(y):
+        return y * LEG if y < hip else hip * LEG + (min(y, neck) - hip) * TRUNK + max(0, y - neck)
+
+    top = Vector((0, up(neck), 0))
+    # đuôi mũ dùng khớp "cape" gắn vào đầu thì co theo đầu
+    crown = {"head"} | {n for n, q, _ in J if q == "head"}
+
+    def move(v, bone):
+        if bone in crown:
+            return top + (v - NECK) * HEAD
+        return Vector((v.x, up(v.y), v.z))
+
+    for p in parts:
+        vb = p.get("vb")
+        p["v"] = [move(v, vb[i] if vb else p["bone"]) for i, v in enumerate(p["v"])]
+    return [(n, q, tuple(move(Vector(a), n if n != "head" else "chest"))) for n, q, a in J], lambda h: round(top.y + (h - neck) * HEAD, 3)
+
+
 # ───────────── động tác dùng chung ─────────────
 
 
@@ -1659,6 +1685,8 @@ for name, make in ALL:
         continue
     parts.clear()
     J, clips, height = make()
+    J, tall = slim(J)
+    height = tall(height)
     ground(J, clips, HOP)
     tidy(clips)
     shade = [{**p, "f": list(p["f"]), "glow": 0 if p.get("glow", 0) < 0.2 and len(p["f"]) > 4 else 1} for p in parts]

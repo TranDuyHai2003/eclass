@@ -71,6 +71,38 @@ if (vTri.y > 0.0) {
   diffuseColor.rgb = mix(diffuseColor.rgb, band * (0.3 + 1.5 * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15))), 0.82 * vColor.a);
 }`;
 
+/** Nhân vật phủ tranh: màu lấy từ tranh thay cho màu đỉnh, vẫn nhân với màu riêng từng con (trúng đòn, đóng băng, phe) */
+function painted<M extends THREE.Material>(m: M, map: THREE.Texture): M {
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.uArt = { value: map };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
+      .replace("#include <color_vertex>", "#include <color_vertex>\nvArt = aArt;\nvTint = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvTint = instanceColor.rgb;\n#endif");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uArt, vArt.xy, -0.6).rgb * vTint, vArt.z);")
+      // tranh đã vẽ sẵn bóng: tự sáng thêm một phần để không bị tối hai lần
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.4;");
+  };
+  m.customProgramCacheKey = () => `${key}-tranh`;
+  return m;
+}
+
+/** Lưới viền của nhân vật phủ tranh lùi ra sau một chút: nét bên trong đã có ở tranh, viền chỉ ló ra ở mép ngoài (không lấp các lọn tóc) */
+function behind<M extends THREE.Material>(m: M): M {
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvec4 back = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.14, 0.0));\ngl_Position.z = back.z / back.w * gl_Position.w;");
+  };
+  m.customProgramCacheKey = () => `${key}-sau`;
+  return m;
+}
+
 /** Gắn bước "đặt đỉnh theo khớp" vào một vật liệu có sẵn; `hull` > 0: lưới viền, phồng ra theo pháp tuyến; `tri` = có dải ba màu */
 function posed<M extends THREE.Material>(m: M, pose: THREE.DataTexture, key: string, hull = 0, tri = false): M {
   const before = m.onBeforeCompile;
@@ -129,8 +161,10 @@ export class ActorSet {
   constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022, /** Viền có màu riêng từng con (hai phe đối kháng), đưa vào ở put() */ private readonly teams = false) {
     const rig = scene.userData as Rig;
     let src: THREE.BufferGeometry | null = null;
+    let map: THREE.Texture | null = null;
     scene.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) src = (o as THREE.Mesh).geometry;
+      const m = o as THREE.Mesh;
+      if (m.isMesh) [src, map] = [m.geometry, (m.material as THREE.MeshStandardMaterial).map ?? null];
     });
     if (!src || !rig.clips) throw new Error("Mô hình nhân vật thiếu lưới hoặc động tác");
     const model = readModel(src, rig.scale);
@@ -158,11 +192,18 @@ export class ActorSet {
     };
     const body = make(model, model.normal);
     body.setAttribute("color", model.color);
-    this.mesh = new THREE.InstancedMesh(body, posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam", 0, true), cap);
+    const skin = posed(glowMaterial(high).clone(), this.pose, high ? "std" : "lam", 0, true);
+    if (map && model.art) {
+      body.setAttribute("aArt", new THREE.BufferAttribute(model.art, 3));
+      (map as THREE.Texture).anisotropy = high ? 8 : 2;
+    }
+    this.mesh = new THREE.InstancedMesh(body, map && model.art ? painted(skin, map) : skin, cap);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.castShadow = high;
     if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");
-    this.hull = new THREE.InstancedMesh(make(edge, edge.hull), posed(new THREE.MeshBasicMaterial({ color: teams ? "#ffffff" : "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", outline / this.unit), cap);
+    const art = !!map && !!model.art;
+    const ink = posed(new THREE.MeshBasicMaterial({ color: teams ? "#ffffff" : "#2b1a38", side: THREE.BackSide, toneMapped: false }), this.pose, "hull", (art ? outline * 0.85 : outline) / this.unit);
+    this.hull = new THREE.InstancedMesh(make(edge, edge.hull), art ? behind(ink) : ink, cap);
     this.hull.instanceMatrix = this.mesh.instanceMatrix;
     if (teams) this.hull.setColorAt(0, new THREE.Color());
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
