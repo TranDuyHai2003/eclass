@@ -40,7 +40,8 @@ describe("Pháo Đài Pha Lê: mô hình riêng", () => {
     }
     assert.equal(new Set(names.flatMap(([k, t]) => tierFiles(k, t))).size, 12 + 4 + 5);
     const size = names.flatMap(([k, t]) => tierFiles(k, t)).reduce((s, f) => s + read(f).size, 0);
-    assert.ok(size < 950_000, `${size} byte`);
+    // phủ tranh vẽ tay (17/12): nặng hơn; chỉ tải hai hướng của loại tháp vừa lên cấp 3
+    assert.ok(size < 1_650_000, `${size} byte`);
   });
 
   test("lính: năm bậc trại năm mô hình cùng bộ khớp, cùng động tác", () => {
@@ -53,9 +54,9 @@ describe("Pháo Đài Pha Lê: mô hình riêng", () => {
     }
   });
 
-  test("máy yếu, mạng yếu: cả bộ tháp dưới 1,8 MB; quái + lính + người canh của một bản đồ dưới 1,4 MB", () => {
+  test("máy yếu, mạng yếu: ba cấp đầu của mọi tháp (phủ tranh) dưới 2,2 MB; quái + lính + người canh của một bản đồ dưới 1,4 MB", () => {
     const size = (files: string[]) => files.reduce((s, f) => s + read(f).size, 0);
-    assert.ok(size(towerFiles()) < 1_800_000, `${size(towerFiles())} byte`);
+    assert.ok(size(towerFiles()) < 2_200_000, `${size(towerFiles())} byte`);
     const team = teamChars();
     for (const map of MAPS) {
       const total = size([...mapChars(map), ...team].map((f) => `chars/${f}`));

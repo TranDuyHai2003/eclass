@@ -377,3 +377,11 @@ Trước đó ba anh hùng ngoài menu là tranh vẽ tay, còn trong trận ch�
 
 Dựng lại dáng một con thì phải xuất mẫu và vẽ lại con đó. Bản chưa phủ, tấm mẫu, tranh gốc và lệnh làm lại cả bộ ở `~/workspace/eclass-game-ve/ve-tay/` (`lam-lai.sh`; chân dung bảng "Đợt tới": `chan-dung.py`).
 Nhân vật tải cho một bản đồ tăng từ dưới 1,3 MB lên tối đa 1,36 MB.
+
+## 16. Đợt 18/12: vuốt xoay góc nhìn, góc mặc định cao hơn, tháp phủ tranh
+
+- **Vuốt để xoay** (`Scene.tsx`): chưa phóng to thì vuốt một ngón / kéo chuột là xoay tự do (vuốt hết bề ngang = nửa vòng, kéo dọc = nghiêng), vuốt nhanh thì lướt thêm; đã phóng to thì kéo để dời. Chuột phải và vặn hai ngón vẫn xoay như cũ.
+- **Góc nhìn mặc định cao hơn** (`camera.ts` `pose`): màn ngang 0,5 → 0,64 rad, màn dọc 0,86 → 0,94; Đấu Pha Lê 0,56/0,64 → 0,64/0,72.
+- **30 thân tháp phủ tranh** theo cách ở mục 15 (`phao-dai-ve-tay.py`, góc nhìn TOWER: trước và sau, chếch 0,62). Vật đứng yên dùng `paintedOf` trong `creatures.ts`; `props.tsx` giữ tranh ở `geometry.userData.art`. Đầu pháo, đầu nỏ, phần tự quay chưa phủ.
+- Dung lượng: ba cấp đầu của mọi tháp 1,8 → 2,14 MB (tải sẵn ở màn chọn); bộ cấp 4 0,95 → 1,58 MB (chỉ tải hướng của loại vừa lên cấp 3). Tranh tháp nhỏ hơn tranh nhân vật (×0,8, webp 74).
+- Tranh gốc, mẫu, bản chưa phủ và lệnh làm lại: `~/workspace/eclass-game-ve/ve-tay/` (`lam-lai-thap.sh`, `lay.sh`).

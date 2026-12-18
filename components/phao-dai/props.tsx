@@ -37,6 +37,13 @@ function geometryOf(scene: THREE.Object3D, file: string) {
   });
   if (!src) throw new Error(`Mô hình ${file} trống`);
   const g = poseGeometry(readModel(src, scene.userData.scale));
+  // mô hình phủ tranh: giữ tranh cạnh lưới để chỗ vẽ chọn vật liệu phủ tranh (paintedOf)
+  let art: THREE.Texture | null = null;
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) art = (m.material as THREE.MeshStandardMaterial).map ?? null;
+  });
+  if (art && g.attributes.aArt) g.userData.art = art;
   geos.set(scene, g);
   return g;
 }

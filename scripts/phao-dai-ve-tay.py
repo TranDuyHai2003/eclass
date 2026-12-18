@@ -23,11 +23,17 @@ UPRIGHT = ((0.0, 0.30), (math.pi, 0.42))
 # thú bốn chân, chim: một ô nhìn ngang (bên kia lấy tranh lật gương), một ô nhìn trước mặt
 BEAST = ((math.pi / 2, 0.34), (0.0, 0.42))
 BEASTS = {"wolf", "heo-chua", "huou-suong", "bo-giap"}
+# tháp, công trình: đứng yên, máy quay nhìn từ mọi hướng, chếch cao
+TOWER = ((0.0, 0.62), (math.pi, 0.62))
 # chim xoè cánh ngang: phải nhìn từ cao xuống mới thấy mặt cánh
 BIRD = ((0.0, 0.85), (math.pi, 1.0))
 CELL = (1.46, 2.20)  # khung một ô theo đơn vị mô hình cao 1.6
 PX = 236  # điểm ảnh cho một đơn vị trên ảnh trong game
 MIN_FACE = 0.04  # mặt nghiêng hơn mức này thì không lấy tranh
+
+
+def at_count(js, at):
+    return js["accessors"][at["POSITION"]]["count"]
 
 
 def read(path):
@@ -44,9 +50,9 @@ def read(path):
         return np.frombuffer(blob[v["byteOffset"] : v["byteOffset"] + v["byteLength"]], t).reshape(-1, k).copy()
 
     at, ex = pr["attributes"], js["scenes"][0]["extras"]
-    g = dict(name=js["nodes"][0]["name"], raw=acc(at["POSITION"]), nrm=acc(at["_NRM"]), col=acc(at["COLOR_0"]), bone=acc(at["_BONE"]), I=acc(pr["indices"]).reshape(-1, 3).astype(int), ex=ex)
+    g = dict(name=js["nodes"][0]["name"], raw=acc(at["POSITION"]), nrm=acc(at["_NRM"]), col=acc(at["COLOR_0"]), bone=acc(at["_BONE"]) if "_BONE" in at else np.zeros((at_count(js, at), 4), "u1"), I=acc(pr["indices"]).reshape(-1, 3).astype(int), ex=ex)
     g["beast"] = g["name"] in BEASTS
-    g["views"] = BEAST if g["beast"] else BIRD if g["name"] == "qua-lua" else UPRIGHT
+    g["views"] = TOWER if "/thap/" in path or "/goc-thap/" in path else BEAST if g["beast"] else BIRD if g["name"] == "qua-lua" else UPRIGHT
     g["P"] = g["raw"][:, :3] / 32767 * ex["scale"]
     g["N"] = g["nrm"][:, :3] / np.maximum(np.linalg.norm(g["nrm"][:, :3].astype(float), axis=1, keepdims=True), 1e-6)
     return g
@@ -236,7 +242,8 @@ def spread(a, m, n):
 
 def wrap(g, arts, bg):
     """Chiếu hai tranh lên mô hình: chia mặt cho góc nhìn rõ hơn, tách đỉnh, tính độ phủ, chỉnh màu đỉnh theo tranh"""
-    w, h = int(CELL[0] * PX), int(CELL[1] * PX)
+    px = PX * (0.8 if g["views"] is TOWER else 1)  # tháp đứng yên, nhìn từ xa: tranh nhỏ hơn cho nhẹ
+    w, h = int(CELL[0] * px), int(CELL[1] * px)
     I = g["I"]
     face = np.cross(g["P"][I[:, 1]] - g["P"][I[:, 0]], g["P"][I[:, 2]] - g["P"][I[:, 0]])
     face /= np.maximum(np.linalg.norm(face, axis=1, keepdims=True), 1e-9)
@@ -262,6 +269,19 @@ def wrap(g, arts, bg):
         a = np.array(arts[v].resize((w, h), Image.LANCZOS)).astype(float)
         m = ~bgmask(a, bg)
         m = np.array(Image.fromarray(m.astype("u1") * 255).filter(ImageFilter.MinFilter(5))) > 0
+        # sát mép bóng mà còn ửng hồng của nền (Gemini hay tô hắt sáng màu nền lên mép): bỏ, để màu bên trong loang ra
+        rim = ~(np.array(Image.fromarray(m.astype("u1") * 255).filter(ImageFilter.MinFilter(41 if g["views"] is TOWER else 15))) > 0) & m
+        pink = np.sqrt(((a - bg) ** 2).sum(-1)) < (150 if g["views"] is TOWER else 110)
+        m &= ~(rim & pink)
+        # màu ám nền hồng: chỗ tranh ngả hồng tím mà mẫu không có màu đó thì lấy màu mẫu, giữ độ sáng của tranh
+        ref = np.array(shot(g, v, w, h)).astype(float)
+        def magenta(x):
+            r, gg, b = x[..., 0], x[..., 1], x[..., 2]
+            return (r - gg > 28) & (b - gg > 18) & (np.abs(r - b) < 120)
+        bad = m & magenta(a) & ~magenta(ref) & ~bgmask(ref)
+        if bad.any():
+            lum = lambda x: x.mean(-1, keepdims=True) + 1
+            a[bad] = np.clip(ref[bad] * (lum(a[bad]) / lum(ref[bad])) ** 0.8, 0, 255)
         tex.append(spread(a, m, 14))
     atlas = np.concatenate(tex, 1)
     if g["beast"]:
@@ -300,7 +320,7 @@ def wrap(g, arts, bg):
         out[i] *= dark
     # đỉnh được tranh phủ kín thì màu riêng không còn nhìn thấy: gộp các đỉnh chỉ khác nhau ở màu (nhẹ file)
     full = cover > 0.97
-    rgb = np.where(full[:, None], 0, np.round(np.sqrt(np.clip(out, 0, 1)) * 60)).astype(int)
+    rgb = np.where(full[:, None], 0, np.round(np.sqrt(np.clip(out, 0, 1)) * 28)).astype(int)
     nq = np.round(g["nrm"][src, :3] / 127 * 9).astype(int)
     k2 = np.concatenate([g["raw"][src, :3], g["bone"][src, :1], nq, rgb, g["col"][src, 3:4], view[:, None], np.round(cover * 12).astype(int)[:, None]], 1).astype(int)
     _, first, back = np.unique(k2, axis=0, return_index=True, return_inverse=True)
@@ -317,7 +337,7 @@ def write(g, k, path):
     bone[:, 1] = np.round(k["cover"] * 255)
     uv = np.round(np.clip(k["uv"], 0, 1) * 65535).astype("<u2")
     img = io.BytesIO()
-    k["atlas"].save(img, "WEBP", quality=80, method=6)
+    k["atlas"].save(img, "WEBP", quality=74 if g["views"] is TOWER else 80, method=6)
     blob, views, acc = b"", [], []
     for arr, target, ctype, kind, norm in ((g["raw"][src], 34962, 5122, "VEC4", 1), (g["nrm"][src], 34962, 5120, "VEC4", 1), (col, 34962, 5121, "VEC4", 1), (bone, 34962, 5121, "VEC4", 0), (uv, 34962, 5123, "VEC2", 1), (k["I"].astype("<u2"), 34963, 5123, "SCALAR", 0)):
         blob += b"\0" * (-len(blob) % 4)

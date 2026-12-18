@@ -4,7 +4,7 @@
  * Máy yếu nhẹ hẳn: không còn khung xương chạy bằng JS, không còn một lệnh vẽ cho mỗi khung hình.
  */
 import * as THREE from "three";
-import { glowMaterial, jointMatrices, type Model, readModel, samplePose, thinHull, type Rig } from "./creatures";
+import { glowMaterial, jointMatrices, paintedMaterial, type Model, readModel, samplePose, thinHull, type Rig } from "./creatures";
 
 /** Trạng thái động tác của một con */
 export interface Anim {
@@ -70,26 +70,6 @@ if (vTri.y > 0.0) {
   vec3 band = mix(mix(vec3(1.0, 0.16, 0.36), vec3(1.0, 0.62, 0.05), smoothstep(-1.12, -0.88, vTri.x)), vec3(0.05, 0.62, 1.0), smoothstep(0.88, 1.12, vTri.x));
   diffuseColor.rgb = mix(diffuseColor.rgb, band * (0.3 + 1.5 * dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15))), 0.82 * vColor.a);
 }`;
-
-/** Nhân vật phủ tranh: màu lấy từ tranh thay cho màu đỉnh, vẫn nhân với màu riêng từng con (trúng đòn, đóng băng, phe) */
-function painted<M extends THREE.Material>(m: M, map: THREE.Texture): M {
-  const before = m.onBeforeCompile;
-  const key = m.customProgramCacheKey();
-  m.onBeforeCompile = (s, r) => {
-    before.call(m, s, r);
-    s.uniforms.uArt = { value: map };
-    s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 aArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
-      .replace("#include <color_vertex>", "#include <color_vertex>\nvArt = aArt;\nvTint = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvTint = instanceColor.rgb;\n#endif");
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uArt, vArt.xy, -0.6).rgb * vTint, vArt.z);")
-      // tranh đã vẽ sẵn bóng: tự sáng thêm một phần để không bị tối hai lần
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.4;");
-  };
-  m.customProgramCacheKey = () => `${key}-tranh`;
-  return m;
-}
 
 /** Lưới viền của nhân vật phủ tranh lùi ra sau một chút: nét bên trong đã có ở tranh, viền chỉ ló ra ở mép ngoài (không lấp các lọn tóc) */
 function behind<M extends THREE.Material>(m: M): M {
@@ -197,7 +177,7 @@ export class ActorSet {
       body.setAttribute("aArt", new THREE.BufferAttribute(model.art, 3));
       (map as THREE.Texture).anisotropy = high ? 8 : 2;
     }
-    this.mesh = new THREE.InstancedMesh(body, map && model.art ? painted(skin, map) : skin, cap);
+    this.mesh = new THREE.InstancedMesh(body, map && model.art ? paintedMaterial(skin, map) : skin, cap);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.castShadow = high;
     if (high) this.mesh.customDepthMaterial = posed(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), this.pose, "depth");

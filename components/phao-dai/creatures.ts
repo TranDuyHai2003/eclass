@@ -105,14 +105,14 @@ export function readModel(g: THREE.BufferGeometry, scale: number): Model {
   const color = new Float32Array(n * 4);
   const bone = new Uint8Array(n);
   const { position: p, _nrm: q, color: c, _bone: b, uv } = g.attributes;
-  const art = uv && b ? new Float32Array(n * 3) : undefined;
+  const art = uv ? new Float32Array(n * 3) : undefined;
   for (let i = 0; i < n; i++) {
     position.set([p.getX(i) * scale, p.getY(i) * scale, p.getZ(i) * scale], i * 3);
     const l = Math.hypot(q.getX(i), q.getY(i), q.getZ(i)) || 1;
     normal.set([q.getX(i) / l, q.getY(i) / l, q.getZ(i) / l], i * 3);
     color.set([c.getX(i) ** 2, c.getY(i) ** 2, c.getZ(i) ** 2, c.getW(i)], i * 4);
     bone[i] = b ? b.getX(i) : 0;
-    art?.set([uv.getX(i), uv.getY(i), b.getY(i) / 255], i * 3);
+    art?.set([uv.getX(i), uv.getY(i), b ? b.getY(i) / 255 : 1], i * 3);
   }
   const m: Model = { index: g.index as THREE.BufferAttribute, position, normal, hull: hullNormals(position, normal, bone), color: new THREE.BufferAttribute(color, 4), bone, art };
   models.set(g, m);
@@ -167,6 +167,7 @@ export function poseGeometry(m: Model, ms?: THREE.Matrix4[]): THREE.BufferGeomet
   g.setAttribute("position", pos);
   g.setAttribute("normal", new THREE.BufferAttribute(ms ? skin(m.normal, m.bone, ms, 0) : m.normal, 3));
   g.setAttribute("color", m.color);
+  if (m.art) g.setAttribute("aArt", new THREE.BufferAttribute(m.art, 3));
   g.setIndex(m.index);
   g.computeBoundingSphere();
   const hull = new THREE.BufferGeometry();
@@ -307,4 +308,41 @@ export function glowPatch(s: { vertexShader: string; fragmentShader: string; uni
     outgoingLight += diffuseColor.rgb * vec3(0.2, 0.075, 0.0) * sunK * (1.0 - sunK) * 2.0 * (1.0 - glowK);
     #include <opaque_fragment>`,
     );
+}
+
+/**
+ * Vật liệu phủ tranh vẽ tay (scripts/phao-dai-ve-tay.py): màu lấy từ tranh thay cho màu đỉnh theo độ phủ của từng đỉnh (thuộc tính aArt),
+ * vẫn nhân với màu riêng từng con (instanceColor) và màu của vật liệu (tháp cháy sạm). Tranh đã vẽ sẵn bóng nên tự sáng thêm một phần.
+ */
+export function paintedMaterial<M extends THREE.Material>(m: M, map: THREE.Texture): M {
+  const before = m.onBeforeCompile;
+  const key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    s.uniforms.uArt = { value: map };
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
+      .replace("#include <color_vertex>", "#include <color_vertex>\nvArt = aArt;\nvTint = vec3(1.0);\n#ifdef USE_INSTANCING_COLOR\nvTint = instanceColor.rgb;\n#endif");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uArt;\nvarying vec3 vArt;\nvarying vec3 vTint;")
+      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uArt, vArt.xy, -0.6).rgb * vTint * diffuse, vArt.z);")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.4 * vArt.z;");
+  };
+  m.customProgramCacheKey = () => `${key}-tranh`;
+  return m;
+}
+
+const paintedCache = new WeakMap<THREE.Texture, Map<THREE.Material, THREE.Material>>();
+/** Một vật liệu phủ tranh cho mỗi cặp (vật liệu gốc, tranh): nhiều tháp cùng mô hình dùng chung */
+export function paintedOf(base: THREE.Material, map: THREE.Texture) {
+  let m = paintedCache.get(map);
+  if (!m) paintedCache.set(map, (m = new Map()));
+  let hit = m.get(base);
+  if (!hit) {
+    const c = base.clone();
+    if ((base as THREE.MeshLambertMaterial).color) (c as THREE.MeshLambertMaterial).color.copy((base as THREE.MeshLambertMaterial).color);
+    map.anisotropy = 4;
+    m.set(base, (hit = paintedMaterial(c, map)));
+  }
+  return hit;
 }

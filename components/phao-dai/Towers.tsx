@@ -11,7 +11,7 @@ import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
 import { isStunned } from "@/lib/phao-dai/sim";
 import { lump } from "./batch";
 import type { Controller } from "./controller";
-import { glowMaterial } from "./creatures";
+import { glowMaterial, paintedOf } from "./creatures";
 import { outlineHull, outlineMaterial } from "./outline";
 import { useProp } from "./props";
 import { markShadows } from "./shadows";
@@ -62,12 +62,15 @@ function burntMaterial(rich: boolean) {
   return m;
 }
 
+/** Thân tháp phủ tranh thì dùng vật liệu phủ tranh (cùng gốc: thường hoặc sạm cháy) */
+const skinOf = (geo: THREE.BufferGeometry, base: THREE.Material) => (geo.userData.art ? paintedOf(base, geo.userData.art as THREE.Texture) : base);
+
 /** `line` = có viền đen (máy yếu bỏ viền ở các phần tự quay) */
 function Part({ name, high, rich, line = true }: { name: string; high: boolean; rich: boolean; line?: boolean }) {
   const geo = useProp(name);
   useLayoutEffect(() => markShadows(), [geo]);
   return (
-    <mesh name="than" geometry={geo} material={glowMaterial(rich)} castShadow={high} receiveShadow={high} raycast={() => null}>
+    <mesh name="than" geometry={geo} material={skinOf(geo, glowMaterial(rich))} castShadow={high} receiveShadow={high} raycast={() => null}>
       {line && <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(OUTLINE)} raycast={() => null} />}
     </mesh>
   );
@@ -130,7 +133,7 @@ export function Tower({ ctrl, id, pad, kind, level, branch, high, rich }: TowerP
     if (burning !== pop.current.burnt) {
       pop.current.burnt = burning;
       g.traverse((o) => {
-        if (o.name === "than") (o as THREE.Mesh).material = burning ? burntMaterial(rich) : glowMaterial(rich);
+        if (o.name === "than") (o as THREE.Mesh).material = skinOf((o as THREE.Mesh).geometry, burning ? burntMaterial(rich) : glowMaterial(rich));
       });
     }
     if (pop.current.calm) return;
