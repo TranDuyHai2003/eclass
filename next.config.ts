@@ -3,6 +3,11 @@ import { OPTIMIZED_IMAGE_HOSTS } from "./lib/image-hosts";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // Trình duyệt đã vào https một lần thì 1 năm sau tự dùng https (kèm middleware ép https — lib/https-redirect.ts).
+  // Trên http header này bị trình duyệt bỏ qua nên chạy local không ảnh hưởng.
+  async headers() {
+    return [{ source: "/(.*)", headers: [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] }];
+  },
   // Dev: cho phép mở server dev từ điện thoại trong mạng LAN (chỉ ảnh hưởng `next dev`)
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*"],
   images: {

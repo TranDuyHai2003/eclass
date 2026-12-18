@@ -2,11 +2,15 @@ import NextAuth from "next-auth";
 import authConfig from "./auth.config";
 import { NextResponse } from "next/server";
 import { isAppUA } from "@/lib/app-ua";
+import { httpsRedirectTarget } from "@/lib/https-redirect";
 
 const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { nextUrl } = req;
+  // 0. Site https (AUTH_URL) mà mở bằng http → sang https (cookie phiên có cờ Secure, trang http không giữ được — lib/https-redirect.ts)
+  const httpsUrl = httpsRedirectTarget(nextUrl, req.headers);
+  if (httpsUrl) return NextResponse.redirect(httpsUrl, 308);
   const isLoggedIn = !!req.auth;
   const userRole = req.auth?.user?.role;
 
