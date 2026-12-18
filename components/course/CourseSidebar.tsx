@@ -21,10 +21,9 @@ import {
   CirclePlay,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import axios from "axios";
 import { toast } from "sonner";
 import { submitHomework } from "@/actions/homework";
-import { compressImage } from "@/lib/compressImage";
+import { useHomeworkUploads, type Preview } from "./useHomeworkUploads";
 import { attachmentName, openAttachment } from "@/lib/attachment-name";
 
 type Attachment = {
@@ -147,8 +146,8 @@ export default function CourseSidebar({
 
   const [activeHomeworkLessonId, setActiveHomeworkLessonId] = useState<string | null>(null);
   const [inlineAttachments, setInlineAttachments] = useState<{ name: string; url: string; size?: number }[]>([]);
-  const [isUploading, setIsUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  // Ảnh xem trước của ảnh vừa tải lên trong lần mở khung này (theo URL đã tải)
+  const [previewByUrl, setPreviewByUrl] = useState<Record<string, Preview>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const homeworkStatusConfig = {
@@ -157,85 +156,26 @@ export default function CourseSidebar({
     UNSATISFACTORY: { text: "Chưa đạt yêu cầu", color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-100" }
   };
 
-  const CHUNK_SIZE = 3;
+  // Chọn ảnh → hiện ngay từng dòng (ảnh xem trước nhúng sẵn trong JPEG), nén + tải lên trong nền
+  const uploads = useHomeworkUploads((file, preview) => {
+    setInlineAttachments((prev) => [...prev, file]);
+    if (preview) setPreviewByUrl((prev) => ({ ...prev, [file.url]: preview }));
+  });
+  const isUploading = uploads.busy;
 
-  const uploadSingleFile = async (
-    file: File,
-    index: number,
-    total: number,
-  ): Promise<{ name: string; url: string; size?: number } | null> => {
-    try {
-      const compressed = await compressImage(file);
-      const safeFileName = `homework_${Date.now()}_${Math.random().toString(36).substring(2, 8)}_${encodeURIComponent(compressed.name)}`;
-      const res = await axios.put<{ publicUrl: string }>(
-        `/api/upload/proxy?fileName=${safeFileName}`,
-        compressed,
-        {
-          headers: { "Content-Type": compressed.type },
-          onUploadProgress: (progressEvent) => {
-            if (progressEvent.total) {
-              const filePercent = Math.round((progressEvent.loaded / progressEvent.total) * 100);
-              const overall = Math.round((index / total) * 100 + filePercent / total);
-              setUploadProgress(overall);
-            }
-          },
-        },
-      );
-      if (!res.data?.publicUrl) {
-        throw new Error("Server không trả về URL hợp lệ");
-      }
-      // compressed.name: ảnh HEIC đã đổi sang .jpg
-      return { name: compressed.name, url: res.data.publicUrl, size: compressed.size };
-    } catch (error) {
-      console.error(`[Upload Error] File ${file.name}:`, error);
-      const axiosError = error as { response?: { data?: { message?: string } }; message?: string };
-      const errorMsg =
-        axiosError.response?.data?.message || axiosError.response?.data || axiosError.message || "Lỗi không xác định";
-      toast.error(`Ảnh ${file.name} thất bại: ${errorMsg}`);
-      return null;
-    }
+  const resetUploadBox = () => {
+    uploads.clear();
+    Object.values(previewByUrl).forEach((p) => uploads.release(p.src));
+    setPreviewByUrl({});
   };
 
-  const handleInlineUpload = async (lessonId: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-
-    setIsUploading(true);
-    setUploadProgress(0);
-
-    const fileArray = Array.from(files);
-    let currentAttachments = [...inlineAttachments];
-    let successCount = 0;
-    let failCount = 0;
-
-    for (let i = 0; i < fileArray.length; i += CHUNK_SIZE) {
-      const chunk = fileArray.slice(i, i + CHUNK_SIZE);
-      const results = await Promise.all(
-        chunk.map((file, chunkIdx) => uploadSingleFile(file, i + chunkIdx, fileArray.length)),
-      );
-
-      for (const result of results) {
-        if (result) {
-          currentAttachments = [...currentAttachments, result];
-          setInlineAttachments(currentAttachments);
-          successCount++;
-        } else {
-          failCount++;
-        }
-      }
+  const removeAttachment = (idx: number) => {
+    const url = inlineAttachments[idx]?.url;
+    if (url && previewByUrl[url]) {
+      uploads.release(previewByUrl[url].src);
+      setPreviewByUrl(({ [url]: _gone, ...rest }) => rest);
     }
-
-    setIsUploading(false);
-    setUploadProgress(0);
-    e.target.value = "";
-
-    if (successCount > 0 && failCount === 0) {
-      toast.success(`Đã tải lên thành công ${successCount} tệp`);
-    } else if (successCount > 0 && failCount > 0) {
-      toast.warning(`Tải xong ${successCount} tệp, có ${failCount} tệp bị lỗi`);
-    } else if (failCount > 0) {
-      toast.error(`Tải lên thất bại: ${failCount} tệp không thể upload`);
-    }
+    setInlineAttachments((prev) => prev.filter((_, i) => i !== idx));
   };
 
   const handleInlineSubmit = async (lessonId: string) => {
@@ -249,6 +189,7 @@ export default function CourseSidebar({
       const res = await submitHomework(lessonId, inlineAttachments);
       if (res.success) {
         toast.success("Nộp bài tập thành công!");
+        resetUploadBox();
         setInlineAttachments([]);
         setActiveHomeworkLessonId(null);
         router.refresh();
@@ -573,6 +514,7 @@ export default function CourseSidebar({
                               <button
                                 onClick={() => {
                                   if (isUploading) return;
+                                  resetUploadBox();
                                   if (activeHomeworkLessonId === lesson.id) {
                                     setActiveHomeworkLessonId(null);
                                     setInlineAttachments([]);
@@ -629,7 +571,7 @@ export default function CourseSidebar({
                                   )}
 
                                   {/* List of attachments */}
-                                  {inlineAttachments.length > 0 && (
+                                  {(inlineAttachments.length > 0 || uploads.items.length > 0) && (
                                     <div className="space-y-1.5">
                                       {inlineAttachments.map((file, idx) => {
                                         // Check if this file was already in the submission
@@ -640,7 +582,7 @@ export default function CourseSidebar({
 
                                         return (
                                           <div key={idx} className="flex items-center gap-2 p-2 bg-white border border-slate-100 rounded-xl text-[10px]">
-                                            <FileText className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                                            <UploadThumb preview={previewByUrl[file.url]} />
                                             <div className="flex-1 min-w-0">
                                               <span className="font-bold text-slate-700 truncate block">{attachmentName(file)}</span>
                                               <span className={cn(
@@ -656,7 +598,7 @@ export default function CourseSidebar({
                                               </a>
                                               {canDelete && (
                                                 <button
-                                                  onClick={() => setInlineAttachments(prev => prev.filter((_, i) => i !== idx))}
+                                                  onClick={() => removeAttachment(idx)}
                                                   className="p-1 rounded bg-rose-50 text-rose-500 hover:bg-rose-100 transition-colors"
                                                 >
                                                   <X className="w-2.5 h-2.5" />
@@ -666,6 +608,53 @@ export default function CourseSidebar({
                                           </div>
                                         );
                                       })}
+                                      {uploads.items.map((item) => (
+                                        <div
+                                          key={item.id}
+                                          data-testid="hw-upload-row"
+                                          data-status={item.status}
+                                          className={cn(
+                                            "flex items-center gap-2 p-2 bg-white border rounded-xl text-[10px]",
+                                            item.status === "error" ? "border-rose-200" : "border-blue-100",
+                                          )}
+                                        >
+                                          <UploadThumb preview={item.preview} />
+                                          <div className="flex-1 min-w-0">
+                                            <span className="font-bold text-slate-700 truncate block">{item.name}</span>
+                                            {item.status === "error" ? (
+                                              <span className="text-[10px] font-bold text-rose-600 block truncate" title={item.error}>
+                                                Lỗi: {item.error}
+                                              </span>
+                                            ) : item.status === "uploading" ? (
+                                              <span className="flex items-center gap-1.5">
+                                                <span className="w-14 h-1.5 bg-blue-100 rounded-full overflow-hidden">
+                                                  <span className="block h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${item.progress}%` }} />
+                                                </span>
+                                                <span className="text-[10px] font-black text-blue-600 tabular-nums">Đang tải {item.progress}%</span>
+                                              </span>
+                                            ) : (
+                                              <span className="flex items-center gap-1 text-[10px] font-black text-slate-400">
+                                                <Loader2 className="w-2.5 h-2.5 animate-spin" /> Đang nén ảnh…
+                                              </span>
+                                            )}
+                                          </div>
+                                          {item.status === "error" && (
+                                            <button
+                                              onClick={() => uploads.retry(item.id)}
+                                              className="px-2 py-1 rounded-lg bg-blue-50 text-blue-600 font-black hover:bg-blue-100 transition-colors"
+                                            >
+                                              Thử lại
+                                            </button>
+                                          )}
+                                          <button
+                                            onClick={() => uploads.remove(item.id)}
+                                            aria-label="Bỏ ảnh này"
+                                            className="p-1 rounded bg-rose-50 text-rose-500 hover:bg-rose-100 transition-colors"
+                                          >
+                                            <X className="w-2.5 h-2.5" />
+                                          </button>
+                                        </div>
+                                      ))}
                                     </div>
                                   )}
 
@@ -676,25 +665,12 @@ export default function CourseSidebar({
                                         <label className="flex-1 cursor-pointer">
                                           <div className="h-10 border border-dashed border-blue-200 rounded-xl flex items-center justify-center gap-2 bg-white hover:bg-blue-50 transition-colors">
                                             {isUploading ? (
-                                              <>
-                                                <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" />
-                                                <div className="flex items-center gap-1.5">
-                                                  <div className="w-16 h-1.5 bg-blue-100 rounded-full overflow-hidden">
-                                                    <div
-                                                      className="h-full bg-blue-600 rounded-full transition-all duration-300"
-                                                      style={{ width: `${uploadProgress}%` }}
-                                                    />
-                                                  </div>
-                                                  <span className="text-[11px] font-black text-blue-600 tabular-nums">
-                                                    {uploadProgress}%
-                                                  </span>
-                                                </div>
-                                              </>
+                                              <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin shrink-0" />
                                             ) : (
                                               <Upload className="w-3.5 h-3.5 text-blue-400" />
                                             )}
                                             <span className="text-[10px] font-black text-slate-500">
-                                              {isUploading ? "Đang tải..." : "Chọn file"}
+                                              {isUploading ? "Đang tải · Chọn thêm" : "Chọn file"}
                                             </span>
                                           </div>
                                           <input 
@@ -702,8 +678,11 @@ export default function CourseSidebar({
                                             multiple 
                                             className="hidden" 
                                             accept="image/*,application/pdf" 
-                                            onChange={(e) => handleInlineUpload(lesson.id, e)}
-                                            disabled={isUploading || isSubmitting}
+                                            onChange={(e) => {
+                                              if (e.target.files?.length) uploads.add(e.target.files);
+                                              e.target.value = "";
+                                            }}
+                                            disabled={isSubmitting}
                                           />
                                         </label>
 
@@ -743,5 +722,27 @@ export default function CourseSidebar({
         })}
       </div>
     </div>
+  );
+}
+
+/** Ảnh xem trước 40px của ảnh bài làm (ảnh nhỏ — không bao giờ là ảnh gốc nhiều MB); chưa có → biểu tượng tệp */
+function UploadThumb({ preview }: { preview?: Preview | null }) {
+  if (!preview) {
+    return (
+      <span className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
+        <FileText className="w-3.5 h-3.5 text-blue-500" />
+      </span>
+    );
+  }
+  return (
+    <span className="w-9 h-9 rounded-lg overflow-hidden bg-slate-100 shrink-0 block">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={preview.src}
+        alt=""
+        className="w-full h-full object-cover"
+        style={preview.rotate ? { transform: `rotate(${preview.rotate}deg)` } : undefined}
+      />
+    </span>
   );
 }
