@@ -33,6 +33,8 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
   let id = 0;
   const pending = new Map();
   const errors = [];
+  /** Nghe sự kiện CDP (vd Fetch.requestPaused để giả lập máy chủ) — on(method, fn) */
+  const listeners = new Map();
   /** console.error của trang (vd lỗi React/error boundary) — để gỡ lỗi, không tính vào bước "không lỗi JS" */
   const consoleErrors = [];
   ws.onmessage = (e) => {
@@ -41,6 +43,7 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
       pending.get(m.id)(m);
       pending.delete(m.id);
     }
+    if (m.method && listeners.has(m.method)) listeners.get(m.method)(m.params);
     if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description?.split("\n")[0]);
     if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
       const msg = m.params.args.map((x) => x.value ?? x.description ?? "").join(" ");
@@ -89,6 +92,7 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
   return {
     errors,
     consoleErrors,
+    on: (method, fn) => listeners.set(method, fn),
     /** Lệnh CDP thô (vd đo hiệu năng: Emulation.setCPUThrottlingRate, Performance.getMetrics) */
     send,
     ev,
