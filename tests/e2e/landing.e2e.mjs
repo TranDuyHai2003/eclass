@@ -140,6 +140,34 @@ try {
     expect(/50%/.test(prog), `thẻ khoá không có tiến độ 50%: ${prog}`);
   });
 
+  await step("Đăng nhập: bấm hai lần liền (điện thoại) không hiện 'Đã có lỗi xảy ra', nút khoá tới khi sang trang chủ", async () => {
+    const g = await openBrowser({ baseUrl: BASE_URL, width: 390, height: 844 });
+    try {
+      await g.goto("/login", /Chào mừng trở lại/);
+      const pw = `document.getElementById('password')`;
+      // Hai lần requestSubmit trong cùng một tick: giống chạm đúp trước khi React kịp khoá nút
+      // Máy nhanh: đăng nhập + sang trang xong trong vài trăm ms → đọc trạng thái nút ngay 50 ms sau khi gửi
+      const btn = `[...document.querySelectorAll('button')].find(e=>/đăng nhập/i.test(e.innerText||''))`;
+      let sawLocked = await g.ev(`document.getElementById('email').value=${JSON.stringify(student.email)}; ${pw}.value=${JSON.stringify(PW)}; ${pw}.form.requestSubmit(); ${pw}.form.requestSubmit(); await new Promise(r=>setTimeout(r,50)); const b=${btn}; return !!b && b.disabled`);
+      let at = "";
+      let sawError = false;
+      for (let i = 0; i < 40 && at !== "/"; i++) {
+        await sleep(250);
+        const [path, text, locked] = await g.ev(`const b=${btn}; return [location.pathname, document.body.innerText, !!b && b.disabled]`);
+        at = path;
+        if (/Đã có lỗi xảy ra/.test(text)) sawError = true;
+        if (locked) sawLocked = true;
+      }
+      expect(at === "/", `không chuyển về / (đang ở ${at})`);
+      expect(!sawError, "bấm hai lần hiện toast 'Đã có lỗi xảy ra'");
+      expect(sawLocked, "nút Đăng nhập không khoá trong lúc chờ");
+      expect(await g.waitText(/Bài cần làm|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
+      expect(!(await g.ev(`return !!document.querySelector('[data-testid="guest-landing"]')`)), "đã đăng nhập vẫn thấy trang khách");
+    } finally {
+      await g.close();
+    }
+  });
+
   for (const [w, h] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
     await step(`Khóa học ${w}px: không tràn / cắt chữ`, async () => {
       await b.setSize(w, h);
