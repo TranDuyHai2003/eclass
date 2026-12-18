@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
+import { useFormStatus } from "react-dom"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Eye, EyeOff, Lock, Mail } from "lucide-react"
@@ -10,18 +11,46 @@ import { login } from "@/actions/login"
 const field =
   "flex h-[52px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#E4E0F0] bg-white px-4 transition-[border-color,box-shadow] focus-within:border-[#5B2BD6] focus-within:shadow-[0_0_0_4px_rgba(91,43,214,0.14)]"
 
+/**
+ * Nút gửi khoá ngay khi form đang gửi (useFormStatus — setState trong action của form chỉ hiện sau khi action xong,
+ * nên trước đây nút không khoá trong lúc chờ máy chủ) và giữ khoá sau khi thành công tới khi sang trang chủ (`locked`).
+ */
+function SubmitButton({ locked }: { locked: boolean }) {
+  const { pending } = useFormStatus()
+  const busy = pending || locked
+  return (
+    <button
+      type="submit"
+      disabled={busy}
+      className="h-[54px] rounded-[14px] bg-[#5B2BD6] text-base font-extrabold text-white shadow-[0_10px_24px_rgba(91,43,214,0.25)] transition-colors hover:bg-[#4319A8] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#A78BFA] disabled:opacity-60"
+    >
+      {busy ? "Đang đăng nhập..." : "Đăng nhập"}
+    </button>
+  )
+}
+
 export default function LoginForm() {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
   const [showPw, setShowPw] = useState(false)
+  /**
+   * Chặn gửi lặp: bấm hai lần liền (trước khi nút kịp khoá) hoặc bấm lại trong lúc trang chủ đang tải thì lần sau gửi
+   * server action khi đã có cookie phiên → middleware chuyển hướng /login về / → lời gọi lỗi → toast "Đã có lỗi xảy ra"
+   * dù đã đăng nhập xong (học sinh gặp trên điện thoại 18/12/2026). Sau khi thành công giữ nút khoá tới khi sang trang.
+   */
+  const submitting = useRef(false)
 
   const handleSubmit = async (formData: FormData) => {
+    if (submitting.current) return
+    submitting.current = true
     setIsPending(true)
     try {
       const result = await login(formData)
 
       if (result.error) {
         toast.error(result.error)
+        submitting.current = false
+        setIsPending(false)
       } else if (result.success) {
         toast.success("Đăng nhập thành công!")
         router.push("/")
@@ -29,7 +58,7 @@ export default function LoginForm() {
       }
     } catch {
       toast.error("Đã có lỗi xảy ra")
-    } finally {
+      submitting.current = false
       setIsPending(false)
     }
   }
@@ -82,13 +111,7 @@ export default function LoginForm() {
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="h-[54px] rounded-[14px] bg-[#5B2BD6] text-base font-extrabold text-white shadow-[0_10px_24px_rgba(91,43,214,0.25)] transition-colors hover:bg-[#4319A8] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#A78BFA] disabled:opacity-60"
-      >
-        {isPending ? "Đang đăng nhập..." : "Đăng nhập"}
-      </button>
+      <SubmitButton locked={isPending} />
     </form>
   )
 }
