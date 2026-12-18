@@ -342,8 +342,17 @@ export function CameraRig({ ctrl, insetTop, insetBottom, framing }: { ctrl: Cont
     /** Điểm mặt đất dưới ngón tay lúc bắt đầu kéo */
     let start: { x: number; y: number; gx: number; gz: number } | null = null;
     let pinch: { d: number; a: number; zoom: number; az: number; gx: number; gz: number; twist: boolean } | null = null;
-    /** Đang giữ chuột phải để xoay */
-    let turn: { x: number; y: number; from: View } | null = null;
+    /** Đang xoay bằng chuột phải, hoặc vuốt một ngón khi chưa phóng to; v = tốc độ xoay (rad/giây) lúc nhả tay để lướt thêm */
+    let turn: { x: number; y: number; from: View; id: number; v: number; at: number; az: number } | null = null;
+    /** Xoay theo quãng kéo: vuốt hết bề ngang màn hình = nửa vòng, hết bề cao = nghiêng chừng 50° */
+    const orbit = (t: NonNullable<typeof turn>, p: { x: number; y: number }, time: number) => {
+      const az = t.from.az - ((p.x - t.x) / L.width) * Math.PI;
+      const dt = Math.max(1, time - t.at) / 1000;
+      t.v = t.v * 0.6 + ((az - t.az) / dt) * 0.4;
+      t.at = time;
+      t.az = az;
+      set({ ...spin(t.from, az), el: t.from.el + ((p.y - t.y) / L.height) * 0.9 }, false);
+    };
     const local = (e: { clientX: number; clientY: number }) => {
       const r = dom.getBoundingClientRect();
       return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -376,7 +385,7 @@ export function CameraRig({ ctrl, insetTop, insetBottom, framing }: { ctrl: Cont
     let lastTap = { at: -1e9, x: 0, y: 0 };
     const down = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button === 2 && !ctrl.cine) {
-        turn = { ...local(e), from: { ...goal.current } };
+        turn = { ...local(e), from: { ...goal.current }, id: e.pointerId, v: 0, at: e.timeStamp, az: goal.current.az };
         ctrl.gestureMoved = true;
         return;
       }
@@ -399,13 +408,14 @@ export function CameraRig({ ctrl, insetTop, insetBottom, framing }: { ctrl: Cont
       }
       pts.set(e.pointerId, p);
       if (pts.size === 1) beginPan();
-      else if (pts.size === 2) beginPinch();
+      else if (pts.size === 2) {
+        turn = null;
+        beginPinch();
+      }
     };
     const move = (e: PointerEvent) => {
-      if (turn && e.pointerType === "mouse") {
-        const p = local(e);
-        const w = spin(turn.from, turn.from.az - (p.x - turn.x) * 0.006);
-        set({ ...w, el: turn.from.el + (p.y - turn.y) * 0.004 }, false);
+      if (turn && e.pointerType === "mouse" && turn.id === e.pointerId && !pts.size) {
+        orbit(turn, local(e), e.timeStamp);
         return;
       }
       if (!pts.has(e.pointerId)) return;
@@ -428,11 +438,22 @@ export function CameraRig({ ctrl, insetTop, insetBottom, framing }: { ctrl: Cont
       if (!start) return;
       const p = pts.get(e.pointerId)!;
       if (!ctrl.gestureMoved && Math.hypot(p.x - start.x, p.y - start.y) < DRAG_PX) return;
+      if (!ctrl.gestureMoved && !ctrl.cine) {
+        // chưa phóng to: vuốt là xoay góc nhìn; đã phóng to thì kéo để dời
+        const home = frame.homes.get(goal.current.az);
+        if (goal.current.zoom < home.zoom * 1.15) turn = { x: start.x, y: start.y, from: { ...goal.current }, id: e.pointerId, v: 0, at: e.timeStamp, az: goal.current.az };
+      }
       ctrl.gestureMoved = true;
+      if (turn && turn.id === e.pointerId) return orbit(turn, p, e.timeStamp);
       set(pin(view.current, view.current.zoom, start.gx, start.gz, p.x, p.y), true);
     };
     const up = (e: PointerEvent) => {
-      if (e.pointerType === "mouse" && e.button === 2) turn = null;
+      if (turn && turn.id === e.pointerId) {
+        // nhả tay lúc đang vuốt nhanh: lướt thêm một đoạn rồi dừng êm
+        const fast = e.timeStamp - turn.at < 80 ? Math.max(-6, Math.min(6, turn.v)) : 0;
+        if (Math.abs(fast) > 0.5) set(spin(goal.current, goal.current.az + fast * 0.15), false);
+        turn = null;
+      }
       if (!pts.delete(e.pointerId)) return;
       if (ctrl.gestureMoved) lastTap.at = -1e9;
       pinch = null;

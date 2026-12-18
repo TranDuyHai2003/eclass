@@ -700,7 +700,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
               type="button"
               onClick={() => ctrl.turnView?.(d)}
               aria-label={d < 0 ? "Xoay góc nhìn sang trái" : "Xoay góc nhìn sang phải"}
-              title={`${d < 0 ? "Xoay trái (phím ←)" : "Xoay phải (phím →)"}. Giữ chuột phải kéo để xoay tự do, bấm đúp để về góc đầu`}
+              title={`${d < 0 ? "Xoay trái (phím ←)" : "Xoay phải (phím →)"}. Vuốt hoặc kéo để xoay tự do, bấm đúp để về góc đầu`}
               className="pd-btn pd-night pointer-events-auto grid h-12 w-12 place-items-center portrait:mt-1.5"
             >
               <TurnIcon right={d > 0} />

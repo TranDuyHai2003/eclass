@@ -32,7 +32,7 @@ export interface Lens {
 export const isPortrait = (width: number, height: number) => height > width * 1.05;
 
 /** Góc nhìn xuống và góc mở theo hướng màn hình: màn ngang thấp để thấy chân trời, màn dọc cao hơn cho đường khỏi chồng nhau */
-export const pose = (portrait: boolean) => (portrait ? { el: 0.86, fov: 0.7 } : { el: 0.5, fov: 0.74 });
+export const pose = (portrait: boolean) => (portrait ? { el: 0.94, fov: 0.7 } : { el: 0.64, fov: 0.74 });
 
 const UP = new THREE.Vector3(0, 1, 0);
 const _d = new THREE.Vector3();

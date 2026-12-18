@@ -289,7 +289,7 @@ export function Menu({ topics, setup, onStart, onDuel }: { topics: Topic[]; setu
                 <li>
                   <b>Mũi tên trái, phải</b>: xoay góc nhìn. <b>Mũi tên lên, xuống</b>: nghiêng. <b>F</b>: toàn màn hình.
                 </li>
-                <li>Giữ chuột phải rồi kéo, hoặc vặn hai ngón tay: xoay tự do. Bấm đúp: về góc ban đầu.</li>
+                <li>Vuốt hoặc kéo chuột: xoay tự do (đã phóng to thì kéo để dời, giữ chuột phải để xoay). Bấm đúp: về góc ban đầu.</li>
               </ul>
             </div>
             <button type="button" onClick={() => setOptions(false)} className="pd-btn pd-gold w-full py-2.5 text-lg">

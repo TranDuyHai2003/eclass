@@ -148,7 +148,7 @@ function StageScene({ ctrl, tier, p, onFrame, onReady, onSelectPad }: { ctrl: Du
   const crop = tall ? (strip < 440 ? 0.86 : 1) : strip < 200 ? 0.5 : strip < 300 ? 0.72 : 1;
   const az = tall ? PORTRAIT_AZ : LANDSCAPE_AZ;
   const atHome = p.view === "home";
-  const framing = useMemo<Framing>(() => ({ az, pts: atHome ? HOME_PTS : MATCH_PTS, insetRight: atHome || tall ? 0 : 50, el: tall ? undefined : atHome ? 0.56 : 0.64, crop }), [az, atHome, tall, crop]);
+  const framing = useMemo<Framing>(() => ({ az, pts: atHome ? HOME_PTS : MATCH_PTS, insetRight: atHome || tall ? 0 : 50, el: tall ? undefined : atHome ? 0.64 : 0.72, crop }), [az, atHome, tall, crop]);
   const high = tier !== "low";
   const { mine, theirs } = p;
   const towers = useMemo(() => [mine, theirs].flatMap((h, side) => (h?.towers ?? []).map((t) => ({ id: side * 4 + t.slot + 1, pad: side * 4 + t.slot, kind: t.kind, level: t.level }))), [mine, theirs]);

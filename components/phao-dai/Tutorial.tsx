@@ -72,7 +72,7 @@ export const TUTORIAL_STEPS: Step[] = [
     body: (
       <>
         Bấm vào bệ đá cạnh đường rồi chọn một trong sáu loại tháp, tốn <CoinIcon className="inline h-4 w-4" /> Vàng. <b>{TOWERS.archer.name}</b> bắn nhanh, <b>{TOWERS.cannon.name}</b> nổ lan, <b>{TOWERS.tesla.name}</b> giật nhiều quái, <b>{TOWERS.frost.name}</b> làm chậm, <b>{TOWERS.alchemy.name}</b> xuyên giáp, <b>{TOWERS.barracks.name}</b> cho lính ra chặn đường.
-        <span className="mt-2 block text-sm text-slate-300">Kéo để xem chỗ khác, chụm hai ngón hoặc lăn chuột để phóng to, chạm đúp để về như cũ.</span>
+        <span className="mt-2 block text-sm text-slate-300">Vuốt để xoay góc nhìn, chụm hai ngón hoặc lăn chuột để phóng to (phóng to rồi thì kéo để xem chỗ khác), chạm đúp để về như cũ.</span>
       </>
     ),
   },
