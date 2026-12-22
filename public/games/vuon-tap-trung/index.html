@@ -7,11 +7,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%23006BFF' stroke='%23FFB800' stroke-width='3'/%3E%3Cpath d='M24 37V23' stroke='%23FFD766' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M24 26C16 26 13 20 13 15c7 0 11 4 11 11zM24 23c7 0 11-5 11-11-8 0-11 5-11 11z' fill='%23FFB6D6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="preload" as="script" href="libs/goi-3d.js">
+<link rel="preload" as="script" href="khung-xuong/du-lieu-be.js" fetchpriority="low">
 <style>
 :root{--gold:#FFB800;--gold2:#ffd766;--blue:#006BFF;--ink:#f8f5ff;--glass:rgba(66,30,30,.46);--glass-hi:rgba(84,40,38,.66);--line:rgba(255,255,255,.17)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#2c1418;font-family:'Baloo 2',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#2c1418 linear-gradient(180deg,#a08cc8 0%,#e0a0bc 26%,#f6bfa4 46%,#a48fc4 48%,#b79cc0 70%,#cfa184 73%,#b98a72 100%) no-repeat;font-family:'Baloo 2',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
 body{user-select:none;-webkit-user-select:none}
 #scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #dropMask{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,16,50,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:20;pointer-events:none}
@@ -293,20 +295,8 @@ input[type=range]{accent-color:#ffb800}
 <div id="modal" class="overlay"><div class="mcard"><button class="x" id="mClose" aria-label="Đóng">×</button><div id="mBody"></div></div></div>
 <div id="webglFallback"><div><h2>Trình duyệt chưa bật WebGL</h2><p>Em mở lại bằng Chrome hoặc Edge mới, hoặc dùng bản 2D dự phòng <b>index.html</b> nhé.</p></div></div>
 
-<!-- Thư viện Three.js r128 UMD offline (đúng thứ tự: EffectComposer trước RenderPass/ShaderPass/UnrealBloomPass!) -->
-<script src="libs/three.r128.min.js"></script>
-<script src="libs/CopyShader.js"></script>
-<script src="libs/LuminosityHighPassShader.js"></script>
-<script src="libs/EffectComposer.js"></script>
-<script src="libs/RenderPass.js"></script>
-<script src="libs/ShaderPass.js"></script>
-<script src="libs/UnrealBloomPass.js"></script>
-<script src="libs/GammaCorrectionShader.js"></script>
-<script src="libs/GLTFLoader.js"></script>
-<script src="libs/nhan-vat-tripo-data.js"></script>
-<script src="khung-xuong/khung-xuong.js"></script>
-<script src="libs/may-hoang-hon.js"></script>
-<script src="cay/cay-cua-thay.js"></script>
+<!-- Three.js r128 + bộ hậu kỳ ảnh + khung xương nhân vật, gộp sẵn một file. Mây, ảnh cây và GLTFLoader tải sau khi cảnh đã hiện -->
+<script src="libs/goi-3d.js"></script>
 <script>
 (function(){try{
  var T=window.THREE,ok=T&&T.CopyShader&&T.EffectComposer&&T.RenderPass&&T.ShaderPass&&T.UnrealBloomPass&&T.GammaCorrectionShader;
@@ -1436,12 +1426,19 @@ const SUNSET_SKY_GLSL = `
 `;
 // Mây khối: hình dạng và nắng xuyên mây đã tính sẵn thành ảnh (libs/may-hoang-hon.js) nên trang mở nhanh.
 // Kênh R = nắng từ phải, G = nắng từ trái, B = sáng từ trên trời, A = độ dày. Máy chỉ còn việc cho trôi, cho sôi và tô nắng.
+const napP = {};
+function napJs(src) { return napP[src] || (napP[src] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { delete napP[src]; s.remove(); no(new Error(src)); }; document.head.appendChild(s); })); }
+const mayTex = {}; let mayT0 = 0, mayLan = 0;
+function napMay() {                                            // cảnh hiện trước, mây tải sau rồi hiện dần
+  return napJs('libs/may-hoang-hon.js').then(() => Promise.all(Object.keys(mayTex).map(id => new Promise((ok, no) => { const i = new Image(); i.onload = () => { mayTex[id].image = i; mayTex[id].needsUpdate = true; ok(); }; i.onerror = no; i.src = window.VTT_MAY[id]; }))))
+    .then(() => { mayT0 = performance.now(); }).catch(() => { if (++mayLan < 3) setTimeout(napMay, 4000); });
+}
 function loadClouds(id) {
-  const x = new THREE.TextureLoader().load((window.VTT_MAY || {})[id] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+  const x = mayTex[id] = new THREE.TextureLoader().load('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
   x.wrapS = THREE.RepeatWrapping; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.LinearFilter; return x;
 }
 const CLOUD_GLSL = `
-  uniform sampler2D uC0, uC1, uC2, uC3;
+  uniform sampler2D uC0, uC1, uC2, uC3; uniform float uMay;
   float cH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float cN(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(cH(i), cH(i + vec2(1.0, 0.0)), u.x), mix(cH(i + vec2(0.0, 1.0)), cH(i + vec2(1.0, 1.0)), u.x), u.y); }
   // q = (phương vị, độ cao) tính bằng rad. Hai pha dòng chảy gối nhau nên khối mây phồng, cuộn liên tục mà không giật
@@ -1455,7 +1452,7 @@ const CLOUD_GLSL = `
     vec4 b = texture2D(s, clamp((m + fl * (p1 - 0.5) * boil) * k, vec2(-1e4, 0.004), vec2(1e4, 0.996)));
     vec4 c = mix(a, b, w);
     float e = cN(m * 62.0 + vec2(T * 0.05, -T * 0.03)) * 0.6 + cN(m * 130.0 - T * 0.06) * 0.4;       // mép mây tan ra rồi tụ lại
-    c.a = clamp(c.a + (e - 0.52) * 1.5 * c.a * (1.0 - c.a), 0.0, 1.0);
+    c.a = clamp(c.a + (e - 0.52) * 1.5 * c.a * (1.0 - c.a), 0.0, 1.0) * uMay;
     return c;
   }
   vec3 paintCloud(vec3 col, vec4 c, float az, float r, vec3 hor, float haze, float dusk, float disc) {
@@ -1474,7 +1471,7 @@ const CLOUD_GLSL = `
 `;
 
 function buildSkyAndAtmosphere() {
-  skyUniforms = { uTime: { value: 0 }, uSun: { value: sunVec }, uDusk: { value: 0 }, uC0: { value: loadClouds('ti') }, uC1: { value: loadClouds('xa') }, uC2: { value: loadClouds('giua') }, uC3: { value: loadClouds('gan') } };
+  skyUniforms = { uTime: { value: 0 }, uSun: { value: sunVec }, uDusk: { value: 0 }, uMay: { value: 0 }, uC0: { value: loadClouds('ti') }, uC1: { value: loadClouds('xa') }, uC2: { value: loadClouds('giua') }, uC3: { value: loadClouds('gan') } };
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: skyUniforms,
@@ -2563,6 +2560,14 @@ function cayStage(id, m) {
   for (let k = i; k >= 0; k--) if (a[k]) return k;
   return m < CAY_MOC[1] ? -1 : a.findIndex(Boolean);          // chưa có ảnh mầm thì tạm dùng mầm vẽ sẵn
 }
+// Mỗi loài một file ảnh, chỉ tải loài đang cần. Đang chờ tải thì chưa vẽ cây, tải hỏng thì tạm dùng cây dựng sẵn rồi thử lại
+const CAY_FILE = { sakura: 'cay/cay-anh-dao.js', linhlan: 'cay/cay-linh-lan.js', tudang: 'cay/cay-tu-dang.js' }, cayNapP = {}, cayHong = {}; let cayMo = false;
+const cayCho = id => !CAY[id] && !!CAY_FILE[id] && !(cayHong[id] > Date.now());
+function cayNap(id) {
+  if (!cayCho(id)) return Promise.resolve();
+  const co = (window.VTT_CAY || {})[id]; if (co) { CAY[id] = co; return Promise.resolve(); }
+  return cayNapP[id] || (cayNapP[id] = napJs(CAY_FILE[id]).then(() => { if (!CAY[id]) CAY[id] = window.VTT_CAY[id]; if (CAY[id]) CAY[id].forEach(u => u && cayPic(u)); }).catch(() => { cayHong[id] = Date.now() + 15000; }).then(() => { delete cayNapP[id]; }));
+}
 const cayImg = {};
 function cayPic(url) { if (!cayImg[url]) { const i = new Image(); i.src = url; cayImg[url] = i; } return cayImg[url]; }
 
@@ -2583,7 +2588,8 @@ function createImageTree(root) {
   const tx = {}; let cur = '';
   const texOf = url => { if (!tx[url]) { const x = tx[url] = new THREE.TextureLoader().load(url); x.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4); } return tx[url]; };
   return (id, m, h, wilt, shown) => {
-    const k = shown ? cayStage(id, m) : -1; mesh.visible = k >= 0; if (k < 0) return false;
+    if ((cayMo || (shown && m >= CAY_MOC[0])) && cayCho(id)) cayNap(id);
+    const k = shown ? cayStage(id, m) : -1; mesh.visible = k >= 0; if (k < 0) return shown && m >= CAY_MOC[0] && cayCho(id);
     const url = CAY[id][k], T = texOf(url); if (cur !== url) { cur = url; U.map.value = T; mesh.customDepthMaterial.map = T; mesh.customDepthMaterial.needsUpdate = true; }
     const im = T.image; if (!im || !im.width) { mesh.visible = false; return true; }
     const H = Math.max(0.22, h) * 1.04, s = Math.min(1, 4.4 / (H * im.width / im.height)); mesh.scale.set(H * s * im.width / im.height, H * s, 1); mesh.position.y = -0.03; U.uWilt.value = wilt; return true;
@@ -2642,7 +2648,8 @@ async function handleTreeFiles(files, id) {
   if (n) { saveStore(); await idbKey('cay', CAY); if (S.status === 'idle' && S.preview < 60) window.VTT.setPreview(60); renderSetup(); updateUI(); openCay(); }
 }
 function copyText(t) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} a.remove(); return ok; }
-function openCay() {
+function openCay() { Promise.all(Object.keys(CAY_FILE).map(cayNap)).then(veCay); }
+function veCay() {
   openModal(`<h2>Cây vẽ riêng</h2><div class="sub">Bấm "Chép lệnh", dán vào công cụ tạo ảnh, rồi thả ảnh nhận được vào đây. Ảnh có đủ 5 giai đoạn xếp hàng ngang sẽ tự tách.</div>
     ${Object.values(SPECIES).map(sp => `<div class="cayrow"><div class="cayhd"><b>${sp.name}</b><span><button class="tog" data-cl="${sp.id}">Chép lệnh</button> <button class="tog on" data-cn="${sp.id}">Chọn ảnh</button>${CAY[sp.id] ? ` <button class="tog" data-cx="${sp.id}">Bỏ</button>` : ''}</span></div><div class="caytb">${CAY_TEN.map((n, i) => `<div>${CAY[sp.id] && CAY[sp.id][i] ? `<img src="${CAY[sp.id][i]}" alt="">` : '<i></i>'}<small>${n}</small></div>`).join('')}</div></div>`).join('')}
     <div class="mact"><button class="btn ghost" id="cayOut">Lưu thành file</button><button class="btn primary" id="cayOk">Xong</button></div><input type="file" id="cayIn" accept="image/*" multiple hidden>`, () => {
@@ -2650,7 +2657,7 @@ function openCay() {
     document.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { b.textContent = copyText(cayLenh(b.dataset.cl)) ? 'Đã chép' : 'Chưa chép được'; });
     document.querySelectorAll('[data-cn]').forEach(b => b.onclick = () => { sp = b.dataset.cn; $('#cayIn').click(); });
     document.querySelectorAll('[data-cx]').forEach(b => b.onclick = async () => { delete CAY[b.dataset.cx]; await idbKey('cay', CAY); openCay(); });
-    $('#cayOut').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['window.VTT_CAY = ' + JSON.stringify(CAY) + ';\n'], { type: 'text/javascript' })); a.download = 'cay-cua-thay.js'; a.click(); toast('Đã lưu cay-cua-thay.js. Chép file này vào thư mục cay nhé.'); };
+    $('#cayOut').onclick = () => { Object.keys(CAY).filter(id => CAY[id] && CAY_FILE[id]).forEach((id, n) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['(window.VTT_CAY = window.VTT_CAY || {}).' + id + ' = ' + JSON.stringify(CAY[id]) + ';\n'], { type: 'text/javascript' })); a.download = CAY_FILE[id].slice(4); a.click(); }, n * 400)); toast('Đã lưu file cây. Chép các file này vào thư mục cay nhé.'); };
   });
 }
 idbKey('cay').then(v => { if (v) Object.assign(CAY, v); if (qs.has('cay')) openCay(); });
@@ -3285,7 +3292,8 @@ function findBone(root, patterns) {
   return found;
 }
 function loadTripoFromArrayBuffer(buf, label) {
-  if (!webglOK || !THREE.GLTFLoader) return Promise.reject(new Error('No GLTFLoader'));
+  if (!webglOK) return Promise.reject(new Error('No WebGL'));
+  if (!THREE.GLTFLoader) return napJs('libs/GLTFLoader.js').then(() => { if (!THREE.GLTFLoader) throw new Error('No GLTFLoader'); return loadTripoFromArrayBuffer(buf, label); });
   const loader = new THREE.GLTFLoader();
   return new Promise((resolve, reject) => {
     loader.parse(buf, '', gltf => {
@@ -3700,7 +3708,7 @@ function frame(ts) {
   const wilt = S.away ? clamp((Date.now() - S.awayStart) / 1000 / CONFIG.graceSeconds, 0, 1) : 0;
 
   // Cập nhật shaders bầu trời, Biển Sao, cực quang, gió & bụi sáng
-  skyUniforms.uTime.value = t;
+  skyUniforms.uTime.value = t; skyUniforms.uMay.value = mayT0 ? (FROZEN ? 1 : sstep(0, 1500, nowP - mayT0)) : 0;
   skyUniforms.uDusk.value = sstep(240, 500, m);
   starsPoints.material.opacity = skyUniforms.uDusk.value * 0.85; // sao chỉ hiện khi trời đã sẫm
   oceanUniforms.uTime.value = t;
@@ -4349,6 +4357,7 @@ function renderMini(cvs, tr) {
   const m = tr.min, dead = !!tr.dead;
   const hex = n => '#' + n.toString(16).padStart(6, '0');
   const cx = w / 2, base = h - 19;
+  if (m >= CAY_MOC[0] && cayCho(sp.id)) { cayNap(sp.id).then(() => renderMini(cvs, tr)); return; }
   { const k = cayStage(sp.id, m); if (k >= 0) { const pic = cayPic(CAY[sp.id][k]), put = () => { const H2 = clamp(26 + Math.log10(m + 2) * 34, 26, 100), s = Math.min(H2 / pic.height, 118 / pic.width); g.filter = dead ? 'grayscale(.85) brightness(.75)' : 'none'; g.drawImage(pic, cx - pic.width * s / 2, base - pic.height * s + 2, pic.width * s, pic.height * s); g.filter = 'none'; }; if (pic.complete && pic.width) put(); else pic.onload = put; return; } }
   if (m < 5) {
     g.fillStyle = dead ? '#5e5045' : '#c78c4b';
@@ -4483,7 +4492,8 @@ window.VTT = {
   setPreview(m) { S.preview = clamp(+m || 0, 0, 600); $('#pv').value = S.preview; $('#pvLab').textContent = S.preview ? fmtDur(S.preview) + ' · ' + stageAt(S.preview).name : '0 phút'; updateUI(); },
   state: S,
   hasTripo: () => !!tripoKid,
-  goAway, comeBack
+  goAway, comeBack,
+  taiXong: () => !!mayT0 && !cayCho(S.species)
 };
 
 renderSetup();
@@ -4491,6 +4501,8 @@ updateUI();
 initThree();
 setInterval(tick, 200);
 requestAnimationFrame(frame);
+// Sau khung hình đầu mới tải mây, rồi tới ảnh cây của loài đang chọn
+requestAnimationFrame(() => setTimeout(() => { const mo = () => { cayMo = true; }; setTimeout(mo, 6000); if (webglOK) napMay().then(mo); else mo(); }, 0));
 </script>
 </body>
 </html>
