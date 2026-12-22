@@ -3,7 +3,8 @@
  * Món thiếu mua cả bộ qua `buyBundle` (một giao dịch, được cả bộ hoặc không món nào).
  */
 import { ITEM_BY_ID, type Slot } from "./items";
-import { BODIES, EYE_GEO, HAIR_HEADS, HEAD_ANCHOR } from "./painted-data";
+import { EYE_GEO, HAIR_HEADS, HEAD_ANCHOR } from "./painted-data";
+import { bodyIndexOf } from "./outfit-art";
 
 export interface Preset {
   id: string;
@@ -70,7 +71,7 @@ export interface PaintedLook {
   index: number;
   /** Mẫu gốc của ô (màu tóc/mắt/mặt/trang phục gốc) */
   base: number;
-  /** Thân thay theo trang phục: ô trong char-bodies.webp; null = giữ nguyên tranh */
+  /** Thân thay theo trang phục: ô trong char-bodies.webp, hoặc thân riêng ở public/outfits (lib/game/outfit-art.ts bodyAt); null = giữ nguyên tranh */
   body: number | null;
   /** Khuôn mặt dán lên tranh (chỉ số FACES); null = mặt của tranh */
   face: number | null;
@@ -133,7 +134,7 @@ export function paintedLook(config: LookConfig): PaintedLook | null {
   if (!head) return null;
   const acc = exact ? null : accessory;
   if (head.cell < PRESETS.length && PRESETS[head.cell].items.outfit === outfit) return make(head.cell, head.base, null, acc);
-  const body = BODIES.findIndex((b) => b.outfit === outfit);
+  const body = bodyIndexOf(outfit);
   return body < 0 ? null : make(head.cell, head.base, body, acc);
 }
 

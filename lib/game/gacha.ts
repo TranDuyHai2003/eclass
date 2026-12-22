@@ -2,7 +2,8 @@ import { randomInt } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { isEligibleStudent, lockWallet, vietnamDayStart, writeEntry, type Tx } from "@/lib/points/engine";
 import type { PointsResult } from "@/lib/points/redemption";
-import { CHESTS, roll, type ChestId, type Outcome } from "./gacha-shared";
+import { monthlyRedemptionCount, visibleRewardWhere } from "@/lib/points/redemption";
+import { CHESTS, fallbackMoney, roll, type ChestId, type Outcome, type PhysicalPrize } from "./gacha-shared";
 import { getOwnedItemIds } from "./inventory";
 
 export { CHESTS, ratesTable, roll } from "./gacha-shared";
@@ -17,6 +18,25 @@ export function isGachaEnabled() {
 export const secureRng = () => randomInt(0, 1_000_000) / 1_000_000;
 
 export type PullResult = (PointsResult & { outcome?: Outcome; guaranteed?: boolean; pity?: number; wallet?: { balance: number; gems: number } });
+
+/**
+ * Quà hiện vật học sinh đang trúng được từ rương (22/12/2026): quà PHYSICAL học sinh thấy được trong tiệm (đang bán, đúng lớp,
+ * học sinh offline), còn hàng, chưa chạm giới hạn đổi trong tháng. Học sinh online → rỗng.
+ */
+export async function physicalPrizesFor(tx: Tx, userId: string): Promise<PhysicalPrize[]> {
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { classId: true, studentType: true } });
+  if (!user) return [];
+  const rows = await tx.reward.findMany({
+    where: { ...visibleRewardWhere(user), kind: "PHYSICAL", OR: [{ stock: null }, { stock: { gt: 0 } }] },
+    select: { id: true, title: true, price: true, imageUrl: true, emoji: true, perStudentMonthlyLimit: true },
+  });
+  const out: PhysicalPrize[] = [];
+  for (const r of rows) {
+    if (r.perStudentMonthlyLimit !== null && (await monthlyRedemptionCount(tx, userId, r.id)) >= r.perStudentMonthlyLimit) continue;
+    out.push({ rewardId: r.id, title: r.title, price: r.price, imageUrl: r.imageUrl, emoji: r.emoji });
+  }
+  return out;
+}
 
 /**
  * Mở rương (lõi, trong giao dịch): hợp lệ → khoá ví → trần ngày → đủ tiền → tính kết quả ở server →
@@ -43,7 +63,15 @@ export async function pullInTx(tx: Tx, userId: string, chestId: ChestId, rng: ()
   }
 
   const owned = new Set(await getOwnedItemIds(userId, tx));
-  const { outcome, pityAfter, guaranteed } = roll(chestId, rng, chestId === "xu" ? wallet.gachaPity : 0, owned);
+  const physical = await physicalPrizesFor(tx, userId);
+  const rolled = roll(chestId, rng, chestId === "xu" ? wallet.gachaPity : 0, owned, physical);
+  const { pityAfter, guaranteed } = rolled;
+  let outcome = rolled.outcome;
+  // Quà hiện vật: trừ kho có điều kiện trước khi ghi lượt mở (nhiều bạn cùng trúng món cuối → bạn sau nhận gói xu cùng bậc)
+  if (outcome.kind === "physical") {
+    const taken = await tx.reward.updateMany({ where: { id: outcome.rewardId, OR: [{ stock: null }, { stock: { gt: 0 } }] }, data: { stock: { decrement: 1 } } });
+    if (taken.count === 0) outcome = fallbackMoney(chestId, outcome.rarity);
+  }
 
   const pull = await tx.gachaPull.create({
     data: {
@@ -69,6 +97,9 @@ export async function pullInTx(tx: Tx, userId: string, chestId: ChestId, rng: ()
     } else {
       await tx.userItem.create({ data: { userId, itemId: outcome.itemId, source: "GACHA" } });
     }
+  } else if (outcome.kind === "physical") {
+    // Trao tại lớp như quà đổi thường: đơn chờ giá 0 (huỷ / hết hạn không hoàn xu vì không trừ xu)
+    await tx.redemption.create({ data: { userId, rewardId: outcome.rewardId, price: 0, note: `Trúng từ ${chest.name}` } });
   } else if (outcome.kind === "xu") {
     await writeEntry(tx, { userId, amount: outcome.amount, source: "GACHA", key: `GACHAWIN:${pull.id}`, refId: pull.id, reason: `Trúng ${outcome.amount} xu từ ${chest.name}` });
   } else {

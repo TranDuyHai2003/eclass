@@ -105,6 +105,10 @@ export const ITEMS: Item[] = [
   { id: "outfit-ninja", slot: "outfit", name: "Ninja", rarity: "epic", gachaOnly: true, v: "#1f2937", v2: "#dc2626" },
   { id: "outfit-royal", slot: "outfit", name: "Hoàng bào", rarity: "legendary", price: { gem: 8 }, v: "#7c3aed", v2: "#fbbf24" },
   { id: "outfit-astro", slot: "outfit", name: "Phi hành gia", rarity: "legendary", gachaOnly: true, v: "#f8fafc", v2: "#0ea5e9" },
+  // 22/12: trang phục sân khấu / siêu anh hùng (lấy cảm hứng, thiết kế riêng) — thân vẽ tay ở public/outfits (lib/game/outfit-art.ts)
+  { id: "outfit-idol", slot: "outfit", name: "Ngôi sao nhạc trẻ", rarity: "epic", gachaOnly: true, isNew: true, v: "#1f1a14", v2: "#eab308" },
+  { id: "outfit-diva", slot: "outfit", name: "Danh ca sân khấu", rarity: "legendary", gachaOnly: true, isNew: true, v: "#f8fafc", v2: "#d4a017" },
+  { id: "outfit-hero", slot: "outfit", name: "Siêu anh hùng lớp học", rarity: "legendary", price: { gem: 10 }, isNew: true, v: "#1e3a8a", v2: "#dc2626" },
   // GĐ8 (trang Hồ sơ & Trang trí)
   { id: "outfit-cathoodie", slot: "outfit", name: "Hoodie tai mèo", rarity: "rare", studio: true, price: { xu: 1500 }, v: "#f9a8d4", v2: "#be185d" },
   { id: "outfit-kimono", slot: "outfit", name: "Kimono hoa", rarity: "rare", studio: true, price: { xu: 1500 }, v: "#fbcfe8", v2: "#db2777" },

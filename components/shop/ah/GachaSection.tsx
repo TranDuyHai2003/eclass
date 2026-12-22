@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CHESTS, describeOutcome, poolFor, type ChestId, type Outcome, type Prize } from "@/lib/game/gacha-shared";
+import { CHESTS, CURRENCY_PRIZES, describeOutcome, poolFor, type ChestId, type Outcome, type Prize } from "@/lib/game/gacha-shared";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import type { Rarity } from "@/lib/points/rarity";
 import { useGachaPull } from "@/components/game/useGachaPull";
@@ -11,6 +11,7 @@ import { Confetti } from "@/components/points/Confetti";
 import { CoinBurst } from "@/components/game/CoinBurst";
 import { play } from "@/lib/sound";
 import { CoinDot, GemDot, ItemArt, RAR_LABEL, fmt, itemById } from "./parts";
+import { PrizeArt } from "./PrizeArt";
 import { CardOrnaments, Feather, MagicCircle, Ribbon, RarityGem, Twinkle, type ChestTone } from "./ChestDecor";
 
 const tone = (id: "xu" | "gem"): ChestTone => (id === "xu" ? "gold" : "lilac");
@@ -107,6 +108,12 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
                   </div>
                 );
               })()}
+              {/* 22/12: rương có cả xu lớn, ngọc và quà hiện vật */}
+              <div className="relative flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black text-[#fef3c7]" data-testid="chest-bonus">
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><CoinDot size={14} /> tới {Math.max(...CURRENCY_PRIZES.filter((p) => p.kind === "xu" && p.chests.includes(id)).map((p) => p.amount)).toLocaleString("vi-VN")} xu</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><GemDot size={11} /> ngọc</span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5">🎁 quà hiện vật</span>
+              </div>
               <button type="button" data-testid={`chest-open-${id}`} disabled={busy || !canEarn || outOfDay} onClick={() => g.open(id)} className={`cx-btn ${id === "xu" ? "cx-btn-gold" : "cx-btn-crystal"}`}>
                 <Feather />
                 <span>Cầu nguyện · {cost}</span>
@@ -138,10 +145,10 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
             <span className="ah-ppill">{RAR_LABEL[res.outcome.rarity]}{res.guaranteed ? " · bảo hiểm" : ""}</span>
             <div className="ah-part aspect-square w-full">
               <span className="ah-sun" aria-hidden />
-              <ResultArt outcome={res.outcome} avatar={avatar} />
+              <PrizeArt outcome={res.outcome} avatar={avatar} />
             </div>
-            <h2 className="ah-hand text-[21px] font-bold">Chúc mừng! Bạn nhận được {res.outcome.kind === "item" ? itemById(res.outcome.itemId)?.name : describeOutcome(res.outcome)}</h2>
-            <div className="text-[13px] font-bold">{res.outcome.kind === "item" ? (res.outcome.duplicate ? describeOutcome(res.outcome) : "Đã cất vào Túi đồ.") : "Đã cộng vào ví."}</div>
+            <h2 className="ah-hand text-[21px] font-bold">Chúc mừng! Bạn nhận được {res.outcome.kind === "item" ? itemById(res.outcome.itemId)?.name : res.outcome.kind === "physical" ? res.outcome.title : describeOutcome(res.outcome)}</h2>
+            <div className="text-[13px] font-bold">{res.outcome.kind === "item" ? (res.outcome.duplicate ? describeOutcome(res.outcome) : "Đã cất vào Túi đồ.") : res.outcome.kind === "physical" ? "Thầy sẽ trao quà ở buổi học tới — xem trong Túi đồ." : "Đã cộng vào ví."}</div>
             <div className="flex w-full gap-2.5">
               <button type="button" onClick={() => { play("click"); g.reset(); }} className="ah-btn ah-cream h-12 flex-1">Đóng</button>
               <button type="button" data-testid="gacha-again" onClick={() => { const c = g.chest; g.reset(); g.open(c); }} disabled={!canEarn || (g.chest === "xu" && g.left === 0)} className="ah-btn ah-gold h-12 flex-1">Quay tiếp</button>
@@ -153,10 +160,3 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
   );
 }
 
-function ResultArt({ outcome, avatar }: { outcome: Outcome; avatar: AvatarConfig }) {
-  if (outcome.kind === "item") {
-    const it = itemById(outcome.itemId);
-    if (it) return <span className="relative flex h-[80%] w-[80%] items-center justify-center"><ItemArt it={it} avatar={avatar} withFace /></span>;
-  }
-  return <span className="relative flex items-center gap-3">{outcome.kind === "gem" ? <GemDot size={64} /> : <CoinDot size={88} />}</span>;
-}

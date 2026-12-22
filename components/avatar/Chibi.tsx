@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { worldAsset } from "@/lib/world/avatars";
 import { FACES, PRESETS, faceIndexOf, paintedLook } from "@/lib/game/presets";
+import { bodyAt, outfitBodySkinSrc, outfitBodySrc } from "@/lib/game/outfit-art";
 import { BODIES, BODY_H, EYE_GEO, HAIR_BACK, HAIR_BACK_TOP, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 
 const CHAR_STRIP = "studio/characters.webp";
@@ -160,15 +161,30 @@ export function Chibi({ config, size = 120, className, title, painted = true }: 
                 </g>
               )}
               {/* thân dịch cho cổ khớp đường cằm của đầu; ô thân cao hơn để chân không hở đáy */}
-              <svg
-                x={look.index * 332 + HEAD_ANCHOR[look.index][0] - BODIES[look.body].anchor[0]}
-                y={HEAD_ANCHOR[look.index][1] - BODIES[look.body].anchor[1]}
-                width="332" height={BODY_H} viewBox={`${look.body * 332} 0 332 ${BODY_H}`}
-                data-body={BODIES[look.body].outfit}
-              >
-                <image href={worldAsset(CHAR_BODIES)} width={BODIES.length * 332} height={BODY_H} />
-                {tone && <Tint id={`${uid}-sb`} href={worldAsset(CHAR_BODY_SKIN)} x={look.body * 332} w={332} h={BODY_H} total={BODIES.length * 332} fill={tone} />}
-              </svg>
+              {(() => {
+                const b = bodyAt(look.body);
+                return (
+                  <svg
+                    x={look.index * 332 + HEAD_ANCHOR[look.index][0] - b.anchor[0]}
+                    y={HEAD_ANCHOR[look.index][1] - b.anchor[1]}
+                    width="332" height={BODY_H} viewBox={`${b.own ? 0 : look.body * 332} 0 332 ${BODY_H}`}
+                    data-body={b.outfit}
+                  >
+                    {b.own ? (
+                      <>
+                        {/* thân riêng của trang phục mới (public/outfits, Heroku phục vụ) */}
+                        <image href={outfitBodySrc(b.outfit)} width="332" height={BODY_H} />
+                        {tone && <Tint id={`${uid}-sb`} href={outfitBodySkinSrc(b.outfit)} x={0} w={332} h={BODY_H} total={332} fill={tone} />}
+                      </>
+                    ) : (
+                      <>
+                        <image href={worldAsset(CHAR_BODIES)} width={BODIES.length * 332} height={BODY_H} />
+                        {tone && <Tint id={`${uid}-sb`} href={worldAsset(CHAR_BODY_SKIN)} x={look.body * 332} w={332} h={BODY_H} total={BODIES.length * 332} fill={tone} />}
+                      </>
+                    )}
+                  </svg>
+                );
+              })()}
               <image href={worldAsset(CHAR_HEADS)} width={MASK_W} height="272" />
               {tone && <Tint id={`${uid}-sh`} href={worldAsset(CHAR_SKIN)} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tone} />}
             </>

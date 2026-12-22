@@ -4,11 +4,11 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GachaCinematic } from "@/components/studio/effects";
 import { describeOutcome, type ChestId } from "@/lib/game/gacha-shared";
-import { ITEM_BY_ID, RARITY_LABEL } from "@/lib/game/items";
+import { RARITY_LABEL } from "@/lib/game/items";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { RARITY } from "@/lib/points/rarity";
 import { play } from "@/lib/sound";
-import { Chibi } from "@/components/avatar/Chibi";
+import { PrizeArt } from "@/components/shop/ah/PrizeArt";
 import { Confetti } from "@/components/points/Confetti";
 import { CoinBurst } from "./CoinBurst";
 import { useGachaPull } from "./useGachaPull";
@@ -30,7 +30,6 @@ export function GachaScene({
   });
 
   const rar = result ? RARITY[result.outcome.rarity] : null;
-  const preview = result?.outcome.kind === "item" ? { ...avatar, [ITEM_BY_ID[result.outcome.itemId].slot]: result.outcome.itemId } : null;
 
   return (
     <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="gacha-scene" data-phase={phase}>
@@ -54,11 +53,14 @@ export function GachaScene({
               {RARITY_LABEL[result.outcome.rarity]}{result.guaranteed ? " · bảo hiểm 🛡️" : ""}
             </span>
             <div className={cn("dots-bg mt-2 flex h-40 items-center justify-center rounded-2xl bg-gradient-to-br", rar.art)} style={{ "--dot": rar.dot } as React.CSSProperties}>
-              {preview ? <Chibi config={preview} size={120} className="animate-float" /> : <span className="animate-float text-6xl">{result.outcome.kind === "xu" ? "💰" : "💎"}</span>}
+              <span className="animate-float flex h-full w-full items-center justify-center">
+                <PrizeArt outcome={result.outcome} avatar={avatar} />
+              </span>
             </div>
             <p className="mt-3 text-lg font-black text-slate-900">{describeOutcome(result.outcome)}</p>
             {result.outcome.kind === "item" && !result.outcome.duplicate && <p className="text-xs font-semibold text-emerald-700">Đã vào túi đồ — vào Tuỳ chỉnh nhân vật để mặc ✨</p>}
             {result.outcome.kind === "item" && result.outcome.duplicate && <p className="text-xs font-semibold text-slate-500">Bạn đã có món này nên được trả lại xu.</p>}
+            {result.outcome.kind === "physical" && <p className="text-xs font-semibold text-emerald-700">Quà hiện vật — thầy sẽ trao ở buổi học tới 🎁</p>}
             <button type="button" onClick={() => { play("click"); reset(); }} className="btn-3d btn-3d-white mt-3 px-4 py-1.5 text-xs">Mở tiếp</button>
           </div>
         )}

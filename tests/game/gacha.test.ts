@@ -4,8 +4,9 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
-import { CHESTS, RARITY_ORDER, poolFor, ratesTable, roll, rollRarity } from "@/lib/game/gacha-shared";
-import { pullInTx, pullsToday } from "@/lib/game/gacha";
+import { CHESTS, GROUP_WEIGHTS, fallbackMoney, RARITY_ORDER, physicalRarity, poolFor, ratesTable, roll, rollRarity, type PhysicalPrize } from "@/lib/game/gacha-shared";
+import { physicalPrizesFor, pullInTx, pullsToday } from "@/lib/game/gacha";
+import { closeWithRefund, expireStaleRedemptions } from "@/lib/points/redemption";
 import { DUPLICATE_REFUND, ITEMS } from "@/lib/game/items";
 import { CHEST_LIMITS } from "@/lib/game/game-config-shared";
 import { createFixture, disconnect } from "../helpers/fixtures";
@@ -35,7 +36,57 @@ const consistent = async (userId: string) => {
   assert.equal(w!.gems, await fx.ledgerSum(userId, "GEM"), "ngọc khớp sổ");
 };
 
+/** Bộ quà hiện vật mẫu của tiệm (lib/points/templates.ts, giá = tiền thật ÷ 3,6) — để mô phỏng rương có quà hiện vật */
+const SHOP_GIFTS: PhysicalPrize[] = [1400, 2300, 3400, 4200, 7000, 8400, 11200, 13900, 19500, 22300, 33400].map((price, i) => ({ rewardId: `g${i}`, title: `Quà ${i}`, price }));
+
+/** Trung bình mỗi lượt khi đã có MỌI món: xu nhận lại (trùng đồ + gói xu) và giá trị quà hiện vật (theo giá tiệm) */
+function average(chest: "xu" | "gem", gifts: PhysicalPrize[], n = 100_000) {
+  const rng = seeded(20261222);
+  const owned = new Set(ITEMS.map((i) => i.id));
+  let pity = 0;
+  let xu = 0;
+  let gift = 0;
+  let gifts_ = 0;
+  for (let i = 0; i < n; i++) {
+    const r = roll(chest, rng, pity, owned, gifts);
+    pity = r.pityAfter;
+    if (r.outcome.kind === "item") xu += r.outcome.refundXu;
+    else if (r.outcome.kind === "xu") xu += r.outcome.amount;
+    else if (r.outcome.kind === "physical") {
+      gift += r.outcome.price;
+      gifts_++;
+    }
+  }
+  return { xu: xu / n, gift: gift / n, giftRate: gifts_ / n };
+}
+
 describe("Rương không phải máy in xu (26/11/2026)", () => {
+  test("22/12: rương có quà hiện vật + gói 1 000 / 2 000 / 5 000 xu — Rương Xu vẫn không lãi xu, tổng giá trị (cả quà) dưới giá mở", () => {
+    const cost = (CHESTS.xu.cost as { xu: number }).xu;
+    const a = average("xu", SHOP_GIFTS);
+    assert.ok(a.xu < CHEST_LIMITS.xuMin, `xu trung bình ${a.xu.toFixed(0)} ≥ ${CHEST_LIMITS.xuMin}`);
+    assert.ok(a.xu + a.gift < cost, `xu + quà ${(a.xu + a.gift).toFixed(0)} ≥ giá ${cost}`);
+    assert.ok(a.giftRate > 0.005 && a.giftRate < 0.05, `tỉ lệ ra quà hiện vật ${(a.giftRate * 100).toFixed(2)}%`);
+    // học sinh online (không có quà hiện vật): phần trọng số dồn sang nhóm khác mà vẫn không lãi xu
+    const online = average("xu", []);
+    assert.ok(online.xu < CHEST_LIMITS.xuMin, `online: xu trung bình ${online.xu.toFixed(0)}`);
+    assert.equal(online.giftRate, 0);
+    // Rương Ngọc (ngọc chỉ thầy phát) ra quà hiện vật nhiều hơn hẳn Rương Xu
+    assert.ok(average("gem", SHOP_GIFTS, 30_000).giftRate > a.giftRate * 3);
+  });
+
+  test("22/12: mỗi bậc có trọng số nhóm, quà hiện vật xếp bậc theo giá tiệm, bảng tỉ lệ hiện phần trăm nhóm", () => {
+    for (const chest of Object.values(CHESTS))
+      for (const rr of RARITY_ORDER) if ((chest.rates[rr] ?? 0) > 0) assert.ok(GROUP_WEIGHTS[chest.id][rr], `${chest.id}/${rr} thiếu trọng số`);
+    assert.deepEqual([1400, 2300, 4200, 8400].map(physicalRarity), ["common", "rare", "epic", "legendary"]);
+    const rows = ratesTable("xu", SHOP_GIFTS);
+    const leg = rows.find((x) => x.rarity === "legendary")!;
+    assert.ok(leg.groups.some((g) => g.group === "physical") && leg.prizes.some((p) => p.startsWith("🎁")));
+    assert.ok(leg.prizes.includes("5.000 xu"));
+    assert.ok(rows.every((x) => Math.abs(x.groups.reduce((s2, g) => s2 + g.percent, 0) - 100) <= 2));
+    assert.ok(!ratesTable("xu").some((x) => x.groups.some((g) => g.group === "physical")), "không có quà hiện vật thì không hiện nhóm đó");
+  });
+
   test("đã sở hữu MỌI món: trung bình xu nhận lại mỗi lượt Rương Xu vẫn thấp hơn giá mở", () => {
     const rng = seeded(20261126);
     const owned = new Set(ITEMS.map((i) => i.id));
@@ -224,5 +275,75 @@ describe("Mở rương (DB)", () => {
     } finally {
       delete process.env.GACHA_ENABLED;
     }
+  });
+});
+
+describe("Quà hiện vật trong rương (DB, 22/12/2026)", () => {
+  test("chỉ quà hiện vật học sinh đổi được: đúng lớp, đúng loại học sinh, còn hàng, chưa chạm giới hạn tháng", async () => {
+    const c1 = await fx.cls();
+    const c2 = await fx.cls();
+    const s = await fx.user({ classId: c1.id });
+    const online = await fx.user({ classId: c1.id, studentType: "ONLINE" });
+    const ok = await fx.reward({ price: 9000, classIds: [c1.id] });
+    const otherClass = await fx.reward({ price: 9000, classIds: [c2.id] });
+    const empty = await fx.reward({ price: 9000, stock: 0, classIds: [c1.id] });
+    const virtual = await fx.reward({ price: 9000, kind: "VIRTUAL", classIds: [c1.id] });
+    const limited = await fx.reward({ price: 9000, perStudentMonthlyLimit: 1, classIds: [c1.id] });
+    const shipped = await fx.reward({ price: 9000, offlineOnly: false, classIds: [c1.id] });
+    await prisma.redemption.create({ data: { userId: s.id, rewardId: limited.id, price: 0 } });
+    const ids = (await physicalPrizesFor(prisma, s.id)).map((p) => p.rewardId);
+    assert.ok(ids.includes(ok.id) && ids.includes(shipped.id));
+    for (const r of [otherClass, empty, virtual, limited]) assert.ok(!ids.includes(r.id), r.title);
+    const onlineIds = (await physicalPrizesFor(prisma, online.id)).map((p) => p.rewardId);
+    assert.ok(!onlineIds.includes(ok.id), "học sinh online không trúng quà chỉ trao tại lớp");
+    assert.ok(onlineIds.includes(shipped.id));
+  });
+
+  test("trúng quà hiện vật: tạo yêu cầu giá 0 chờ trao, trừ kho; hết kho thì không ra nữa; không tự hết hạn, học sinh không tự huỷ được", async (t) => {
+    const c = await fx.cls();
+    // học sinh online chỉ thấy quà offlineOnly=false → bể quà hiện vật chỉ gồm quà của test (trừ khi DB local có quà gửi tận nhà không gắn lớp)
+    const s = await fx.user({ classId: c.id, studentType: "ONLINE" });
+    await prisma.user.update({ where: { id: s.id }, data: { xuEnabled: true } }); // online được admin bật "Nhận xu" mới mở rương
+    const gift = await fx.reward({ price: 9000, stock: 1, offlineOnly: false, classIds: [c.id] });
+    const visible = await physicalPrizesFor(prisma, s.id);
+    if (visible.length !== 1) return t.skip("DB local có quà hiện vật gửi tận nhà dùng chung — bỏ qua");
+    await prisma.pointLedger.create({ data: { userId: s.id, amount: 300, source: "GIFTCODE", currency: "GEM" } });
+    await prisma.pointWallet.upsert({ where: { userId: s.id }, create: { userId: s.id, gems: 300 }, update: { gems: 300 } });
+    const rng = seeded(2212);
+    let won = null;
+    for (let i = 0; i < 80 && !won; i++) {
+      const r = await pull(s.id, "gem", rng);
+      assert.equal(r.success, true, JSON.stringify(r));
+      if (r.outcome!.kind === "physical") won = r.outcome!;
+    }
+    assert.ok(won && won.kind === "physical", "80 lượt Rương Ngọc phải trúng quà hiện vật ít nhất 1 lần");
+    assert.equal(won.rewardId, gift.id);
+    assert.equal(won.rarity, "legendary");
+    const red = await prisma.redemption.findMany({ where: { userId: s.id } });
+    assert.equal(red.length, 1);
+    assert.equal(red[0].price, 0);
+    assert.equal(red[0].status, "PENDING");
+    assert.equal((await prisma.reward.findUnique({ where: { id: gift.id } }))!.stock, 0);
+    assert.deepEqual(await physicalPrizesFor(prisma, s.id), [], "hết kho thì bể quà hiện vật trống");
+    for (let i = 0; i < 20; i++) assert.notEqual((await pull(s.id, "gem", rng)).outcome!.kind, "physical");
+    await consistent(s.id);
+
+    // quá hạn chờ vẫn giữ nguyên (không mất quà)
+    await prisma.redemption.update({ where: { id: red[0].id }, data: { createdAt: new Date(Date.now() - 90 * 86400000) } });
+    await expireStaleRedemptions();
+    assert.equal((await prisma.redemption.findUnique({ where: { id: red[0].id } }))!.status, "PENDING");
+
+    // thầy từ chối/huỷ: hoàn kho, không ghi sổ xu (giá 0)
+    const ledger = await prisma.pointLedger.count({ where: { userId: s.id } });
+    assert.equal(await prisma.$transaction((tx) => closeWithRefund(tx, red[0].id, "REJECTED")), true);
+    assert.equal(await prisma.pointLedger.count({ where: { userId: s.id } }), ledger);
+    assert.equal((await prisma.reward.findUnique({ where: { id: gift.id } }))!.stock, 1);
+    await consistent(s.id);
+  });
+
+  test("quà vừa hết hàng lúc trao → gói xu lớn nhất cùng bậc", () => {
+    assert.deepEqual(fallbackMoney("xu", "legendary"), { kind: "xu", amount: 5000, rarity: "legendary" });
+    assert.deepEqual(fallbackMoney("gem", "rare"), { kind: "xu", amount: 2000, rarity: "rare" });
+    assert.equal(fallbackMoney("xu", "rare").kind, "xu");
   });
 });

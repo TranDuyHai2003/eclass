@@ -18,6 +18,7 @@ import { BAND } from "./ProductCard";
 import { PityBar } from "./PityBar";
 import { GachaCinematic } from "@/components/studio/effects";
 import { PetImage } from "@/components/studio/CutArt";
+import { PrizeArt } from "./ah/PrizeArt";
 
 /** Cực phẩm trưng hai bên sân khấu (đều có trong bể quà của rương) */
 export const FEATURED = { left: ["acc-halo", "outfit-astro"], right: ["pet-shadow", "frame-rainbow"] };
@@ -70,7 +71,6 @@ export function GachaModal({
   const xuCost = "xu" in CHESTS.xu.cost ? CHESTS.xu.cost.xu : 0;
   const gemCost = "gem" in CHESTS.gem.cost ? CHESTS.gem.cost.gem : 0;
   const res = g.result;
-  const resItem = res?.outcome.kind === "item" ? res.outcome.itemId : null;
 
   return (
     <ShopModal open={open} onOpenChange={(o) => !busy && onOpenChange(o)} title="🌠 Đài Cầu Nguyện Hộp Bí Ẩn" testId="gacha-modal" className="sm:max-w-3xl">
@@ -107,7 +107,7 @@ export function GachaModal({
                   {RARITY_LABEL[res.outcome.rarity]}{res.guaranteed ? " · bảo hiểm 🛡️" : ""}
                 </span>
                 <div className={cn("dots-bg mt-2 flex h-32 items-center justify-center rounded-xl border-2 border-dashed border-[#5b3d1e]/30", BAND[res.outcome.rarity].art)} style={{ "--dot": "rgba(91,61,30,.14)" } as React.CSSProperties}>
-                  {resItem ? <span className="animate-float"><ItemThumb itemId={resItem} avatar={avatar} size={104} /></span> : <span className="animate-float text-6xl">{res.outcome.kind === "xu" ? "💰" : "💎"}</span>}
+                  <span className="animate-float flex h-full w-full items-center justify-center"><PrizeArt outcome={res.outcome} avatar={avatar} /></span>
                 </div>
                 <p className="mt-2 text-[15px] font-black text-[#3b2a14]">{describeOutcome(res.outcome)}</p>
                 {res.outcome.kind === "item" && !res.outcome.duplicate && <p className="text-[11px] font-semibold text-[#1f6b22]">Đã vào túi đồ ✨</p>}

@@ -75,7 +75,8 @@ export async function closeWithRefund(
 export async function expireStaleRedemptions() {
   const cutoff = new Date(Date.now() - POINTS.pendingExpiryDays * 86400000);
   const stale = await prisma.redemption.findMany({
-    where: { status: "PENDING", createdAt: { lt: cutoff } },
+    // Quà trúng từ rương (giá 0) không tự hết hạn: hết hạn là học sinh mất quà, thầy tự trao hoặc từ chối
+    where: { status: "PENDING", createdAt: { lt: cutoff }, price: { gt: 0 } },
     select: { id: true },
     take: 200,
   });

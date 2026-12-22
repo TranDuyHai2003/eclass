@@ -9,6 +9,7 @@ import { FACES, FACE_IDS, PRESETS, currentFaceId, faceIndexOf, genderOf, painted
 import { sanitizeAvatar } from "@/lib/game/avatar";
 import { BODIES, HAIR_BACK, HAIR_HEADS, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 import { ITEMS } from "@/lib/game/items";
+import { OUTFIT_BODIES, bodyAt } from "@/lib/game/outfit-art";
 import { FACE_PART_OPTIONS, SKIN_TONES, skinToneOf } from "@/lib/game/face-parts";
 
 const preset = (id: string) => PRESETS.find((p) => p.id === id)!;
@@ -216,5 +217,20 @@ describe("Giới tính + kiểu tóc theo giới", () => {
     assert.equal(faceIndexOf({ hair: "hair-pixie" }), FACE_IDS.indexOf("preset-kimono"));
     assert.equal(sanitizeAvatar({ gender: "female" }, "u", []).gender, "female");
     assert.equal(sanitizeAvatar({ gender: "x" }, "u", []).gender, undefined);
+  });
+});
+
+describe("Trang phục có thân riêng ở public/outfits (22/12/2026)", () => {
+  test("mỗi thân riêng có tranh + vùng da trong public/outfits (Heroku phục vụ, không cần kho CDN), ghép vào mọi kiểu đầu", () => {
+    for (const id of Object.keys(OUTFIT_BODIES)) {
+      for (const f of [`${id}.webp`, `${id}-skin.webp`]) assert.ok(existsSync(path.join(process.cwd(), "public", "outfits", f)), f);
+      assert.ok(!BODIES.some((b) => b.outfit === id), `${id} trùng thân trong char-bodies.webp`);
+      for (const hair of ["hair-short", "hair-ponytail", "hair-spiky", "hair-wavy"]) {
+        const look = paintedLook({ hair, outfit: id });
+        assert.ok(look && look.body !== null, `${hair} + ${id}`);
+        assert.deepEqual([bodyAt(look.body).outfit, bodyAt(look.body).own], [id, true]);
+      }
+    }
+    for (const id of ["outfit-idol", "outfit-diva", "outfit-hero"]) assert.ok(id in OUTFIT_BODIES, id);
   });
 });

@@ -8,7 +8,7 @@ import { ITEMS, ITEM_BY_ID, SLOTS } from "@/lib/game/items";
 import { PRESETS } from "@/lib/game/presets";
 import { defaultAvatar, sanitizeAvatar } from "@/lib/game/avatar";
 import { BundleAbort, buyBundleInTx, buyItemInTx } from "@/lib/game/inventory";
-import { RARITY_ORDER, poolFor } from "@/lib/game/gacha-shared";
+import { RARITY_ORDER, groupWeights, poolFor } from "@/lib/game/gacha-shared";
 import { createFixture, disconnect } from "../helpers/fixtures";
 
 const fx = createFixture();
@@ -60,8 +60,12 @@ describe("Danh mục GĐ8", () => {
     const ids = new Set(all.flatMap((p) => (p.kind === "item" ? [p.item.id] : [])));
     for (const i of ITEMS.filter((x) => x.studio)) assert.ok(!ids.has(i.id), i.id);
     for (const i of ITEMS.filter((x) => x.gachaOnly)) assert.ok(ids.has(i.id), i.id);
-    // tỉ lệ ra 1 ngọc ở Rương Xu không bị loãng bởi đồ mới: bể Huyền thoại cũ có 10 món + 1 gói ngọc
-    assert.ok(poolFor("xu", "legendary").length <= 13, `bể Huyền thoại: ${poolFor("xu", "legendary").length}`);
+    // tỉ lệ ra 1 ngọc ở Rương Xu không bị loãng bởi đồ mới: từ 22/12 rương chia nhóm (đồ / tiền / quà hiện vật) theo trọng số cố định
+    // → thêm đồ chỉ chia nhỏ phần của nhóm đồ, phần của gói ngọc giữ nguyên
+    const w = groupWeights("xu", "legendary");
+    const money = poolFor("xu", "legendary").filter((p) => p.kind === "gem" || p.kind === "xu");
+    assert.ok(money.some((p) => p.kind === "gem"));
+    assert.ok(w.money / (w.item + w.money + w.physical) / money.length >= 0.04, "gói 1 ngọc ≥ 4% bậc Huyền thoại");
   });
 
   test("cấu hình cũ không có khoá effect → effect null, các ô khác giữ nguyên; món effect chưa sở hữu bị bỏ", () => {

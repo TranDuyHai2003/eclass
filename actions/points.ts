@@ -71,8 +71,10 @@ export async function cancelRedemption(redemptionId: string): Promise<PointsResu
   const userId = (await auth())?.user?.id;
   if (!userId) return LOGIN;
 
-  const r = await prisma.redemption.findUnique({ where: { id: String(redemptionId) }, select: { userId: true, createdAt: true } });
+  const r = await prisma.redemption.findUnique({ where: { id: String(redemptionId) }, select: { userId: true, createdAt: true, price: true } });
   if (!r || r.userId !== userId) return { success: false, error: "Không tìm thấy yêu cầu." };
+  // Quà trúng từ rương (giá 0): huỷ là mất quà, không có xu nào để hoàn
+  if (r.price === 0) return { success: false, error: "Quà trúng từ rương không huỷ được — thầy sẽ trao ở buổi học tới." };
   if (!studentCanCancel(r.createdAt)) return { success: false, error: "Đã quá 2 giờ — muốn huỷ thì em báo thầy nhé." };
   const ok = await prisma.$transaction((tx) => closeWithRefund(tx, redemptionId, "CANCELLED", { handledById: userId }));
   revalidateAll();

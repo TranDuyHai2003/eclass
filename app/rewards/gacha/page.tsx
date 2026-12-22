@@ -5,7 +5,7 @@ import { HomeSidebar } from "@/components/home/HomeSidebar";
 import { GachaPage } from "@/components/game/GachaPage";
 import { isPointsEnabled } from "@/lib/points/config";
 import { getHeaderPoints } from "@/lib/points/queries";
-import { isGachaEnabled, pullsToday, recentPulls } from "@/lib/game/gacha";
+import { isGachaEnabled, physicalPrizesFor, pullsToday, recentPulls } from "@/lib/game/gacha";
 import { getAvatar } from "@/lib/game/inventory";
 import { prisma } from "@/lib/prisma";
 import { loadGameConfig } from "@/lib/game/game-config";
@@ -23,13 +23,14 @@ export default async function GachaRoute({ searchParams }: { searchParams: Promi
   const uid = session.user.id;
   const gameConfig = await loadGameConfig(); // giá rương admin sửa
 
-  const [wallet, today, history, me, { config, owned }, pityRow] = await Promise.all([
+  const [wallet, today, history, me, { config, owned }, pityRow, physical] = await Promise.all([
     getHeaderPoints(uid),
     pullsToday(uid),
     recentPulls(uid),
     prisma.user.findUnique({ where: { id: uid }, select: { isApproved: true, isDemo: true } }),
     getAvatar(uid),
     prisma.pointWallet.findUnique({ where: { userId: uid }, select: { gachaPity: true } }),
+    physicalPrizesFor(prisma, uid),
   ]);
 
   return (
@@ -51,6 +52,7 @@ export default async function GachaRoute({ searchParams }: { searchParams: Promi
             owned={owned}
             initialChest={sp.chest === "gem" ? "gem" : "xu"}
             gameConfig={gameConfig}
+            physical={physical}
           />
         </main>
       </div>

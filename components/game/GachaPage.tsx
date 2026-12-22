@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { CHESTS, RARITY_ORDER, describeOutcome, ratesTable, type ChestId, type Outcome } from "@/lib/game/gacha-shared";
+import { CHESTS, RARITY_ORDER, describeOutcome, ratesTable, type ChestId, type Outcome, type PhysicalPrize } from "@/lib/game/gacha-shared";
 import { RARITY_LABEL } from "@/lib/game/items";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { RARITY } from "@/lib/points/rarity";
@@ -22,8 +22,10 @@ const GachaScene = dynamic(() => import("./GachaScene").then((m) => m.GachaScene
 const fmtTime = (iso: string) => new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export function GachaPage({
-  wallet, pity, pullsToday, history, canEarn, avatar, owned, initialChest = "xu", gameConfig,
+  wallet, pity, pullsToday, history, canEarn, avatar, owned, initialChest = "xu", gameConfig, physical = [],
 }: {
+  /** Quà hiện vật học sinh trúng được (bảng tỉ lệ) */
+  physical?: PhysicalPrize[];
   gameConfig?: GameConfigData;
   wallet: { balance: number; gems: number };
   pity: number;
@@ -88,12 +90,13 @@ export function GachaPage({
           </div>
           {ratesFor && (
             <div className="space-y-2" data-testid="rates-table">
-              {ratesTable(ratesFor).map((row) => (
+              {ratesTable(ratesFor, physical).map((row) => (
                 <div key={row.rarity} className={cn("rounded-2xl border-2 p-3", RARITY[row.rarity].card)}>
                   <div className="flex items-center justify-between">
                     <span className={cn("rounded-full px-2 py-0.5 text-xs font-black", RARITY[row.rarity].chip)}>{RARITY_LABEL[row.rarity]}</span>
                     <span className="text-lg font-black text-slate-900 tabular-nums">{row.percent}%</span>
                   </div>
+                  <p className="mt-1 text-xs font-bold text-slate-700" data-testid="rates-groups">{row.groups.map((g) => `${g.label} ${g.percent}%`).join(" · ")}</p>
                   <p className="mt-1 text-xs text-slate-600">{row.prizes.join(" · ")}</p>
                 </div>
               ))}
