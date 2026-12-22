@@ -137,6 +137,8 @@ export class ActorSet {
   /** 1 / nửa bề rộng dải màu giữa (Tách Bầy) */
   private readonly band: number;
   private n = 0;
+  /** Mấy khung đầu vẽ cả khi chưa có con nào (0 con): card hình dựng sẵn chương trình vẽ, con đầu tiên xuất hiện không bị khựng */
+  private warm = 3;
 
   constructor(scene: THREE.Object3D, height: number, private readonly cap: number, high: boolean, outline = 0.022, /** Viền có màu riêng từng con (hai phe đối kháng), đưa vào ở put() */ private readonly teams = false) {
     const rig = scene.userData as Rig;
@@ -193,6 +195,7 @@ export class ActorSet {
       m.raycast = () => {};
     }
     this.group.visible = false;
+    this.mesh.count = this.hull.count = 0;
   }
 
   has(clip: string) {
@@ -255,7 +258,9 @@ export class ActorSet {
   }
 
   end() {
-    this.group.visible = this.n > 0;
+    const warm = this.warm > 0;
+    if (warm) this.warm--;
+    this.group.visible = this.n > 0 || warm;
     if (!this.n) return;
     this.mesh.count = this.n;
     this.hull.count = this.n;

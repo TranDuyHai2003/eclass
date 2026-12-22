@@ -29,7 +29,7 @@ import { Scenery } from "./Scenery";
 import { markShadows, shadowStamp } from "./shadows";
 import type { Tier } from "./storage";
 import { lavaTexture, mistTexture, softTexture } from "./textures";
-import { Tower, TowerExtras, TowerWarmup } from "./Towers";
+import { ShaderWarmup, Tower, TowerExtras, TowerWarmup } from "./Towers";
 import { BASE, tierOf, TOWER_TOP } from "./tower-spec";
 import { FIELD, LAND_GLSL, setTurn, turnUniforms } from "./turn";
 
@@ -181,6 +181,7 @@ export function Scene(p: SceneProps) {
       <World ctrl={p.ctrl} tier={p.tier} az={az} />
       <Fight ctrl={p.ctrl} tier={p.tier} towers={p.towers} selectedPad={p.selectedPad} onSelectPad={p.onSelectPad} />
       <TowerWarmup high={p.tier !== "low"} />
+      <ShaderWarmup high={p.tier !== "low"} rich={p.tier === "high"} />
       <RangeRing ctrl={p.ctrl} towers={p.towers} selectedPad={p.selectedPad} />
       {p.targeting && <TargetPlane map={p.ctrl.game.map} onTarget={p.onTarget} />}
       {p.tier === "high" && (

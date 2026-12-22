@@ -5,7 +5,7 @@
  */
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { bossSkill, ELITE, ENEMIES, isBoss, type EnemyKind } from "@/lib/phao-dai/config";
 import { isStunned, soldierMaxHp, statsOf } from "@/lib/phao-dai/sim";
@@ -170,17 +170,28 @@ export function Actors({ ctrl, high, towers }: { ctrl: Controller; high: boolean
   const people = useRef(new Map<number, Person>());
   const corpses = useRef<Corpse[]>([]);
   const seq = useRef(ctrl.fxSeq);
+  /** Lùi phần dựng sẵn người canh ra sau khung hình đầu: vào trận không chậm thêm */
+  const [early, setEarly] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setEarly(true), 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   // chỉ tải nhân vật đang cần: đàn quái của bản đồ, người canh / lính của tháp đã xây
   const troops = useMemo(() => {
     const list = (map.core2 ? [] : Object.values(map.roster)).map((k) => ({ file: ENEMY_LOOK[k].file, height: ENEMY_LOOK[k].height, cap: isBoss(k) ? 4 : 96 }));
+    // người canh và lính cấp 1 dựng sẵn ngay sau lúc vào trận (đã tải ở màn chọn): xây tháp đầu tiên không phải chờ dựng đàn, dựng chương trình vẽ
+    if (!map.core2 && early) {
+      for (const c of Object.values(CREW)) list.push({ file: c!.file, height: c!.height, cap: 16 });
+      list.push({ file: SOLDIER_FILES[0], height: SOLDIER_HEIGHT, cap: 48 });
+    }
     for (const t of towers) {
       const c = CREW[t.kind as keyof typeof CREW];
       const want = t.kind === "barracks" ? { file: SOLDIER_FILES[tierOf(t.level, t.branch)], height: SOLDIER_HEIGHT, cap: 48 } : c ? { file: c.file, height: c.height, cap: 16 } : null;
       if (want && !list.some((x) => x.file === want.file)) list.push(want);
     }
     return list;
-  }, [map, towers]);
+  }, [map, towers, early]);
 
   useFrame((_, delta) => {
     const g = ctrl.game;

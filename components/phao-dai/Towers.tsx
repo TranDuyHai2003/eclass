@@ -4,7 +4,7 @@
  * Người canh, lính vẽ ở Actors.tsx; ở đây là thân tháp, nòng pháo / nỏ quay về mục tiêu, phần tự quay của cấp 4, quả cầu phép, vạch cấp,
  * vòng sáng, khoảnh khắc lên cấp và tháp đang cháy.
  */
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
@@ -92,8 +92,41 @@ export function TowerWarmup({ high, files: own }: { high: boolean; files?: strin
   ) : null;
 }
 function WarmOne({ name, high }: { name: string; high: boolean }) {
-  outlineHull(useProp(name), high);
+  const geo = useProp(name);
+  const gl = useThree((s) => s.gl);
+  outlineHull(geo, high);
+  // đưa tranh lên card hình ngay lúc rảnh, không đợi lần vẽ đầu
+  if (geo.userData.art) gl.initTexture(geo.userData.art as THREE.Texture);
   return null;
+}
+
+/**
+ * Dựng sẵn chương trình vẽ của tháp (thân phủ tranh, viền, bản sạm cháy) ngay đầu trận: vẽ một khung các thân tháp cấp 1 nằm sâu dưới
+ * mặt đất rồi bỏ. Không có bước này, lần bấm xây đầu tiên trên máy yếu khựng gần nửa giây.
+ */
+export function ShaderWarmup({ high, rich }: { high: boolean; rich: boolean }) {
+  const [left, setLeft] = useState(4);
+  useFrame(() => {
+    if (left > 0) setLeft(left - 1);
+  });
+  if (left <= 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <group position={[0, -60, 0]}>
+        {TOWER_KINDS.map((k, i) => (
+          <WarmPart key={k} name={towerFile(k, 0)} high={high} rich={rich} burnt={i === 0} />
+        ))}
+      </group>
+    </Suspense>
+  );
+}
+function WarmPart({ name, high, rich, burnt }: { name: string; high: boolean; rich: boolean; burnt: boolean }) {
+  const geo = useProp(name);
+  return (
+    <mesh geometry={geo} material={skinOf(geo, burnt ? burntMaterial(rich) : glowMaterial(rich))} frustumCulled={false} raycast={() => null}>
+      <mesh geometry={outlineHull(geo, high)} material={outlineMaterial(OUTLINE)} frustumCulled={false} raycast={() => null} />
+    </mesh>
+  );
 }
 
 /** Thời lượng khoảnh khắc lên cấp 4 */

@@ -97,6 +97,13 @@ describe("Pháo Đài Pha Lê: quái dựng riêng", () => {
     const meshes = set.group.children as THREE.InstancedMesh[];
     assert.equal(meshes.length, 2);
     assert.equal(set.group.visible, false);
+    // ba khung đầu vẽ 0 con để card hình dựng sẵn chương trình vẽ, rồi mới ẩn
+    for (let k = 0; k < 4; k++) {
+      set.begin();
+      set.end();
+      assert.equal(set.group.visible, k < 3, `khung ${k}`);
+      for (const m of meshes) assert.equal(m.count, 0);
+    }
     const anim = newAnim("walk");
     for (const n of [1, 90, 200]) {
       set.begin();

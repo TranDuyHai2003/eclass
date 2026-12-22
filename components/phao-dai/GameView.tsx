@@ -418,7 +418,7 @@ export function GameView({ setup, topics, onExit, onRestart }: { setup: Setup; t
 
   // móc cho test e2e (không có ở bản production)
   useEffect(() => {
-    if (process.env.NODE_ENV === "production") return;
+    if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_PD_HOOKS !== "1") return;
     const w = window as unknown as { __phaoDai?: unknown };
     w.__phaoDai = {
       hud: () => ctrl.hud(),
