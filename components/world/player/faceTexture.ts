@@ -55,7 +55,7 @@ function dataUrl(path: string): Promise<string> {
 async function chibiSvg(config: AvatarConfig): Promise<string> {
   const host = document.createElement("div");
   const root = createRoot(host);
-  flushSync(() => root.render(createElement(Chibi, { config: { ...config, background: null, frame: null, effect: null }, size: 480 })));
+  flushSync(() => root.render(createElement(Chibi, { config: { ...config, background: null, frame: null, effect: null }, size: 480, fullBody: false })));
   let svg = host.innerHTML;
   root.unmount();
   if (!svg.includes("xmlns=")) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');

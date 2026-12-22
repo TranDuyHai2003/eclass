@@ -732,7 +732,7 @@ function HairCards({ gender, config, has, put, hot, saved }: { gender: Gender; c
                 const l = paintedLook({ ...config, hair: it.id, gender });
                 return l ? `scale(1.38) translate(${faceCenterDx(l.index)}%, 13%)` : "scale(1.38) translateY(13%)";
               })() }}>
-                <Chibi config={{ ...config, hair: it.id, gender, accessory: null, background: null, frame: null, effect: null }} size={96} className="h-full w-full" />
+                <Chibi config={{ ...config, hair: it.id, gender, accessory: null, background: null, frame: null, effect: null }} size={96} className="h-full w-full" fullBody={false} />
               </span>
             </span>
             <span className="flex flex-col gap-1.5 px-2.5 pb-2.5 pt-2">

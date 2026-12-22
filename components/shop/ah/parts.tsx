@@ -98,9 +98,10 @@ export function ItemArt({ it, avatar, name, withFace }: { it: Item; avatar: Avat
   if (idx !== undefined) return <ShopArt index={idx} className="relative h-[86%]" />;
   if (hasSprite(it.id)) return <Sprite id={it.id} className="relative w-[78%] rounded-lg" />;
   if (it.slot === "title") return <span className="ah-ink relative rounded-full bg-[#2A1F5C] px-3 py-1.5 text-center text-xs font-extrabold text-[#FDE68A]">{it.name}</span>;
-  const chibi = <Chibi config={{ ...avatar, background: null, effect: null, [it.slot]: it.id }} size={120} className="relative h-full w-auto" />;
+  const head = it.slot === "hair" || it.slot === "hairColor" || it.slot === "eyes" || it.slot === "accessory";
+  const chibi = <Chibi config={{ ...avatar, background: null, effect: null, [it.slot]: it.id }} size={120} className="relative h-full w-auto" fullBody={!head} />;
   // Món ở đầu (tóc, mắt, phụ kiện): phóng to phần đầu — trước đây cả người nhỏ xíu, khó thấy món đang bán
-  if (it.slot === "hair" || it.slot === "hairColor" || it.slot === "eyes" || it.slot === "accessory")
+  if (head)
     return <span className="relative flex h-[118%] translate-y-[14%] items-start justify-center">{chibi}</span>;
   return (
     <span className="relative flex h-[90%] flex-col items-center justify-end">

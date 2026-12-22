@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { worldAsset } from "@/lib/world/avatars";
 import { FACES, PRESETS, faceIndexOf, paintedLook } from "@/lib/game/presets";
-import { bodyAt, outfitBodySkinSrc, outfitBodySrc } from "@/lib/game/outfit-art";
+import { bodyAt, outfitBodySkinSrc, outfitBodySrc, paintViewY } from "@/lib/game/outfit-art";
 import { BODIES, BODY_H, EYE_GEO, HAIR_BACK, HAIR_BACK_TOP, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 
 const CHAR_STRIP = "studio/characters.webp";
@@ -36,10 +36,12 @@ import { cn } from "@/lib/utils";
  * nét viền hoạt hình. Thứ tự vẽ: nền → khung → hào quang → đồ sau lưng → tóc sau → chân → thân/áo → tay → cổ → đầu
  * → mặt → tóc trước → phụ kiện.
  */
-export function Chibi({ config, size = 120, className, title, painted = true }: { config: AvatarConfig; size?: number; className?: string; title?: string; painted?: boolean }) {
+export function Chibi({ config, size = 120, className, title, painted = true, fullBody = true }: { config: AvatarConfig; size?: number; className?: string; title?: string; painted?: boolean; /** false: khung tranh cũ (cụt dưới mép 272) — cho chỗ phóng to mặt (ảnh đại diện tròn, mặt nhân vật 3D) giữ đúng vị trí mặt */ fullBody?: boolean }) {
   const get = (slot: keyof AvatarConfig) => (config[slot] ? ITEM_BY_ID[config[slot] as string] : undefined);
   // Dáng (tóc, áo, phụ kiện) trùng một "Mẫu nhân vật" của canvas → vẽ bằng tranh của design, màu tóc/mắt khác thì tô lại trên tranh
   const look = painted ? paintedLook(config) : null;
+  // thân vẽ lại có bàn chân dài quá mép 272 của tranh gốc → nới khung xuống tới chân (cả nhân vật nhỏ đi ~10%, không cắt chân)
+  const paintView: [number, number] = !look ? [0, 0] : fullBody ? paintViewY(HEAD_ANCHOR[look.index]?.[1] ?? null, look.body) : [-HAIR_BACK_TOP, 272 + HAIR_BACK_TOP];
   // Tự chỉnh khác mẫu → thân SVG + khuôn mặt vẽ tay của mẫu (màu da theo mặt đó cho liền)
   const faceIdx = painted && !look ? faceIndexOf(config) : -1;
   const faceOf = faceIdx >= 0 ? FACES[faceIdx] : null;
@@ -144,7 +146,7 @@ export function Chibi({ config, size = 120, className, title, painted = true }: 
       {look ? (
         // Tranh nhân vật của design: ô 332×272 trong dải 8 ô, canh đáy khung
         <svg
-          x="-12" y={138 - PAINT_H} width="144" height={PAINT_H} viewBox={`${look.index * 332} ${-HAIR_BACK_TOP} 332 ${272 + HAIR_BACK_TOP}`} preserveAspectRatio="xMidYMax meet"
+          x="-12" y={138 - PAINT_H} width="144" height={PAINT_H} viewBox={`${look.index * 332} ${paintView[0]} 332 ${paintView[1]}`} preserveAspectRatio="xMidYMax meet"
           data-painted={PRESETS[look.base].id} data-head={look.index} data-hair={look.hairColor ?? undefined} data-eyes={look.eyes ?? undefined}
         >
           {look.body === null ? (

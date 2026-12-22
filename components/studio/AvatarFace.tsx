@@ -29,7 +29,7 @@ export function AvatarFace({ config, className, bg = "#fffdf8", title }: { confi
     <span role="img" aria-label={title ?? "Avatar nhân vật"} data-testid="avatar-face" data-preset={idx} className={cn("block overflow-hidden rounded-full", className)} style={idx >= 0 ? { backgroundColor: bg, ...faceStyle(idx) } : { backgroundColor: bg }}>
       {idx < 0 && (
         <span className="block h-full w-full" style={{ transform: zoom }}>
-          <Chibi config={{ ...config, background: null, frame: null, effect: null }} size={64} className="h-full w-full" />
+          <Chibi config={{ ...config, background: null, frame: null, effect: null }} size={64} className="h-full w-full" fullBody={false} />
         </span>
       )}
     </span>

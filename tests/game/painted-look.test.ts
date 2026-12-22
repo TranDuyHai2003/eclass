@@ -7,9 +7,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { FACES, FACE_IDS, PRESETS, currentFaceId, faceIndexOf, genderOf, paintedLook, presetIndexOf } from "@/lib/game/presets";
 import { sanitizeAvatar } from "@/lib/game/avatar";
-import { BODIES, HAIR_BACK, HAIR_HEADS, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
+import { BODIES, HAIR_BACK, HAIR_BACK_TOP, HAIR_HEADS, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 import { ITEMS } from "@/lib/game/items";
-import { OUTFIT_BODIES, bodyAt, bodyIndexOf } from "@/lib/game/outfit-art";
+import { OUTFIT_BODIES, bodyAt, bodyIndexOf, paintViewY } from "@/lib/game/outfit-art";
 import { FACE_PART_OPTIONS, SKIN_TONES, skinToneOf } from "@/lib/game/face-parts";
 
 const preset = (id: string) => PRESETS.find((p) => p.id === id)!;
@@ -244,6 +244,21 @@ describe("Trang phục có thân riêng ở public/outfits (22/12/2026)", () => 
     assert.deepEqual([kimono.index, bodyAt(kimono.body!).outfit, bodyAt(kimono.body!).own], [7, "outfit-kimono", true]);
     // đồ liền mũ (hoodie tai mèo, giáp, đồ phi hành gia) vẫn là tranh nguyên
     assert.equal(paintedLook({ ...student, outfit: "outfit-cathoodie" })?.body, null);
+  });
+
+  test("khung tranh nới xuống tới bàn chân (22/12/2026: thầy báo váy kimono mất chân — chân vẽ lại dài quá mép 272)", () => {
+    const [, h0] = paintViewY(null, null);
+    for (const id of Object.keys(OUTFIT_BODIES)) {
+      const [x, chin, foot] = OUTFIT_BODIES[id];
+      assert.ok(x > 0 && foot > 272, `${id}: đáy chân ${foot}`);
+      for (const [cell, [, headChin]] of Object.entries(HEAD_ANCHOR)) {
+        const [y, h] = paintViewY(headChin, bodyIndexOf(id));
+        assert.equal(h, h0, "mọi nhân vật cùng cỡ");
+        assert.ok(y + h >= headChin - chin + foot, `${id} trên đầu ô ${cell}: cắt chân`);
+        assert.ok(y <= -HAIR_BACK_TOP, `${id} trên đầu ô ${cell}: cắt đỉnh tóc`);
+      }
+    }
+    assert.equal(paintViewY(null, null)[0] + h0, 272, "tranh nguyên (đồ liền mũ) vẫn đứng ở mép 272");
   });
 
   test("6 bộ siêu anh hùng nam / nữ có thân vẽ tay, bán ở tiệm hoặc chỉ từ rương", () => {

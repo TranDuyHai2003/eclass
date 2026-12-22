@@ -4,7 +4,7 @@ Thân vẽ tay cho trang phục mới (22/12/2026): mỗi trang phục một fil
 
 Nguồn: scripts/studio/outfit-src/<id>.png = tranh cả nhân vật ô 0 (đồng phục, tóc ngắn) vẽ lại trang phục bằng Gemini,
 đã tách nền và canh đầu trùng ô 0 của characters.webp (khung 332×312). Thân = phần dưới đường cằm của ô 0.
-Chạy:  python3 scripts/studio/gen-outfit-bodies.py   (cần numpy, scipy, pillow)  → in mốc thân cho lib/game/outfit-art.ts
+Chạy:  python3 scripts/studio/gen-outfit-bodies.py   (cần numpy, scipy, pillow)  → in mốc thân + đáy chân cho lib/game/outfit-art.ts
 """
 import json, os, sys
 import numpy as np
@@ -82,5 +82,6 @@ for name in sorted(os.listdir(SRC)):
     b = body(img)
     save(b, os.path.join(OUT, f"{oid}.webp"), 90)
     save(skin_shade(b), os.path.join(OUT, f"{oid}-skin.webp"), 90)
-    done.append(oid)
-print(json.dumps({"outfits": done, "anchor": ANCHOR}))
+    ys = np.where((b[..., 3] > 0.15).any(1))[0]
+    done.append((oid, int(ys.max()) + 1))  # đáy bàn chân → Chibi nới khung cho khỏi cắt chân
+print(json.dumps({"anchor": ANCHOR, "feet": dict(done)}))
