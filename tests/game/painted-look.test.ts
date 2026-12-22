@@ -9,32 +9,34 @@ import { FACES, FACE_IDS, PRESETS, currentFaceId, faceIndexOf, genderOf, painted
 import { sanitizeAvatar } from "@/lib/game/avatar";
 import { BODIES, HAIR_BACK, HAIR_HEADS, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
 import { ITEMS } from "@/lib/game/items";
-import { OUTFIT_BODIES, bodyAt } from "@/lib/game/outfit-art";
+import { OUTFIT_BODIES, bodyAt, bodyIndexOf } from "@/lib/game/outfit-art";
 import { FACE_PART_OPTIONS, SKIN_TONES, skinToneOf } from "@/lib/game/face-parts";
 
 const preset = (id: string) => PRESETS.find((p) => p.id === id)!;
 const student = preset("preset-student").items;
 
 describe("paintedLook — tô màu trên tranh mẫu", () => {
-  test("trùng mẫu hoàn toàn → tranh gốc, không tô", () => {
-    assert.deepEqual(paintedLook(student), { index: 0, base: 0, body: null, face: null, hairColor: null, eyes: null, acc: null });
+  // 22/12/2026: trang phục của mẫu đã có thân vẽ lại (đủ chân) → đầu của tranh mẫu + thân mới, không dùng tranh nguyên (cụt chân ở mép khung)
+  const uniformBody = bodyIndexOf("outfit-uniform");
+  test("trùng mẫu hoàn toàn → đầu tranh mẫu + thân đồng phục vẽ lại, không tô", () => {
+    assert.deepEqual(paintedLook(student), { index: 0, base: 0, body: uniformBody, face: null, hairColor: null, eyes: null, acc: null });
     assert.equal(presetIndexOf(student), 0);
   });
 
   test("chỉ đổi màu tóc / màu mắt → vẫn là tranh Học sinh nam, tô lại màu (lỗi cũ: chuyển sang nhân vật SVG khác hẳn)", () => {
     const cfg = { ...student, hairColor: "hc-pink", eyes: "eye-blue" };
-    assert.deepEqual(paintedLook(cfg), { index: 0, base: 0, body: null, face: null, hairColor: "hc-pink", eyes: "eye-blue", acc: null });
+    assert.deepEqual(paintedLook(cfg), { index: 0, base: 0, body: uniformBody, face: null, hairColor: "hc-pink", eyes: "eye-blue", acc: null });
     assert.equal(presetIndexOf(cfg), -1, "không còn trùng mẫu hoàn toàn → ô mẫu không báo Đang dùng");
   });
 
   test("thay trang phục → giữ đầu (mặt, tóc) của nhân vật, đổi thân (lỗi cũ: áo phông ra nhân vật SVG khác hẳn)", () => {
     const tee = paintedLook({ ...student, outfit: "outfit-tee", hairColor: "hc-black" });
     assert.equal(tee?.index, 0);
-    assert.equal(BODIES[tee!.body!].outfit, "outfit-tee");
+    assert.equal(bodyAt(tee!.body!).outfit, "outfit-tee");
     assert.equal(tee?.hairColor, "hc-black");
     const kimonoGamer = paintedLook({ ...preset("preset-kimono").items, outfit: "outfit-gamer" });
     assert.equal(PRESETS[kimonoGamer!.index].id, "preset-kimono");
-    assert.equal(BODIES[kimonoGamer!.body!].outfit, "outfit-gamer");
+    assert.equal(bodyAt(kimonoGamer!.body!).outfit, "outfit-gamer");
   });
 
   test("mọi trang phục đều có tranh: thân rời hoặc nguyên tranh (đồ liền mũ)", () => {
@@ -69,7 +71,7 @@ describe("paintedLook — tô màu trên tranh mẫu", () => {
       const look = paintedLook({ ...student, hair: it.id, outfit: "outfit-hoodie", hairColor: "hc-pink", face: "preset-student" });
       assert.ok(look, `${it.id} chưa có tranh`);
       assert.ok(look.index in HEAD_ANCHOR && look.index < HEAD_CELLS_N, it.id);
-      assert.equal(BODIES[look.body!].outfit, "outfit-hoodie");
+      assert.equal(bodyAt(look!.body!).outfit, "outfit-hoodie");
       assert.equal(look.hairColor, "hc-pink", `${it.id}: tô màu tóc trên tranh`);
     }
     const cellOf = (hair: string) => Number(Object.entries(HAIR_HEADS).find(([, [h]]) => h === hair)![0]);
@@ -89,7 +91,7 @@ describe("paintedLook — tô màu trên tranh mẫu", () => {
     const bob = paintedLook({ ...student, hair: "hair-bob", outfit: "outfit-hoodie", hairColor: "hc-blonde", face: "preset-student" });
     assert.equal(bob?.index, 8);
     assert.equal(PRESETS[bob!.base].id, "preset-kimono");
-    assert.equal(BODIES[bob!.body!].outfit, "outfit-hoodie");
+    assert.equal(bodyAt(bob!.body!).outfit, "outfit-hoodie");
     assert.equal(bob?.face, FACE_IDS.indexOf("preset-student"), "giữ mặt học sinh trên tóc bob");
     assert.equal(bob?.hairColor, "hc-blonde");
     assert.equal(paintedLook({ ...preset("preset-kimono").items })?.index, 7, "cài hoa → nguyên tranh kimono");
@@ -224,7 +226,8 @@ describe("Trang phục có thân riêng ở public/outfits (22/12/2026)", () => 
   test("mỗi thân riêng có tranh + vùng da trong public/outfits (Heroku phục vụ, không cần kho CDN), ghép vào mọi kiểu đầu", () => {
     for (const id of Object.keys(OUTFIT_BODIES)) {
       for (const f of [`${id}.webp`, `${id}-skin.webp`]) assert.ok(existsSync(path.join(process.cwd(), "public", "outfits", f)), f);
-      assert.ok(!BODIES.some((b) => b.outfit === id), `${id} trùng thân trong char-bodies.webp`);
+      // thân vẽ lại thắng ô cũ trong char-bodies.webp (ô cũ cụt chân; kimono / váy hoa khuyết vai)
+      assert.equal(bodyIndexOf(id), BODIES.length + Object.keys(OUTFIT_BODIES).indexOf(id), `${id} phải dùng thân vẽ lại`);
       for (const hair of ["hair-short", "hair-ponytail", "hair-spiky", "hair-wavy"]) {
         const look = paintedLook({ hair, outfit: id });
         assert.ok(look && look.body !== null, `${hair} + ${id}`);
@@ -232,5 +235,24 @@ describe("Trang phục có thân riêng ở public/outfits (22/12/2026)", () => 
       }
     }
     for (const id of ["outfit-idol", "outfit-diva", "outfit-hero"]) assert.ok(id in OUTFIT_BODIES, id);
+  });
+
+  test("hết lỗi khuyết vai / cụt chân (22/12/2026): mọi trang phục có thân rời đều dùng thân vẽ lại, kể cả khi trùng tranh mẫu", () => {
+    for (const b of BODIES) assert.ok(b.outfit in OUTFIT_BODIES, `${b.outfit} còn dùng ô cũ của char-bodies.webp`);
+    // cô gái kimono mặc kimono: trước là tranh nguyên (khuyết vai do tóc che + cụt chân) → nay đầu tranh + thân mới
+    const kimono = paintedLook(preset("preset-kimono").items)!;
+    assert.deepEqual([kimono.index, bodyAt(kimono.body!).outfit, bodyAt(kimono.body!).own], [7, "outfit-kimono", true]);
+    // đồ liền mũ (hoodie tai mèo, giáp, đồ phi hành gia) vẫn là tranh nguyên
+    assert.equal(paintedLook({ ...student, outfit: "outfit-cathoodie" })?.body, null);
+  });
+
+  test("6 bộ siêu anh hùng nam / nữ có thân vẽ tay, bán ở tiệm hoặc chỉ từ rương", () => {
+    const heroes = ITEMS.filter((i) => /^outfit-hero(ine)?-/.test(i.id));
+    assert.equal(heroes.length, 6);
+    for (const h of heroes) {
+      assert.ok(h.id in OUTFIT_BODIES, h.id);
+      assert.ok(h.price || h.gachaOnly, `${h.id} phải mua được hoặc quay được`);
+    }
+    assert.equal(heroes.filter((h) => h.id.startsWith("outfit-heroine-")).length, 3, "3 bộ nữ");
   });
 });

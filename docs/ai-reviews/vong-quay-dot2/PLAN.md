@@ -88,3 +88,18 @@ Trước đợt này quà hiện vật không có trong rương (0%).
 ## 4. Không làm
 - Không đổi tỉ lệ bậc, giá rương, trần 3 lượt/ngày.
 - Không dùng tên / hình người thật, không logo / nhân vật Marvel.
+
+## 5. Đợt 2 (22/12 tối): vẽ lại trang phục cũ + 6 bộ siêu anh hùng
+Thầy báo nhiều bộ "khuyết vai, mất chân". Soi 17 trang phục × 27 kiểu đầu (ghép như `Chibi.tsx`, dò mảnh rời / hở cổ / chạm đáy)
+và mọi thẻ đồ trong tiệm (ảnh lỗi): chỉ trang phục lỗi, các mục khác đủ hình.
+- Lỗi: 11 thân trong `char-bodies.webp` cắt từ tranh mẫu vốn cụt ở mép dưới → không có chân / giày; Kimono hoa và Váy hoa
+  (tô lại từ kimono) mất hai vai vì tóc cô gái kimono che vai, tách tóc là mất vai, còn mảnh trắng lơ lửng; Áo phù thuỷ,
+  Hoàng bào có mảnh tím lơ lửng (ánh quả cầu).
+- Sửa: vẽ lại cả 11 bộ bằng Gemini như 3 bộ trước (giữ màu và kiểu cũ, đủ vai, có chân và giày) → `public/outfits`.
+  `bodyIndexOf` ưu tiên `OUTFIT_BODIES` hơn ô cũ; `paintedLook` không dùng tranh nguyên mẫu khi trang phục đã có thân vẽ lại
+  (Học sinh nam mặc đồng phục giờ là đầu tranh + thân mới, có giày). Đồ liền mũ (hoodie tai mèo, giáp, phi hành gia) giữ tranh nguyên.
+  Áo phông vẽ thành áo phông thật (ô cũ là hoodie xanh), Ninja thành đồ ninja, Váy hoa thành váy hoa, Hoàng bào thêm áo choàng lông.
+- 6 bộ siêu anh hùng thiết kế riêng: nam Siêu nhân Sấm Sét (Sử thi, 4 500 xu), Vệ binh Rừng Xanh (Sử thi, rương),
+  Chiến binh Lửa Đỏ (Huyền thoại, rương); nữ Nữ hiệp Hoa Anh Đào (Sử thi, 4 500 xu), Nữ hiệp Băng Tuyết (Sử thi, rương),
+  Nữ hiệp Ánh Trăng (Huyền thoại, 10 ngọc).
+- Test: `tests/game/painted-look.test.ts` (mọi thân rời dùng thân vẽ lại, kimono mẫu không còn tranh nguyên, 6 bộ có thân).

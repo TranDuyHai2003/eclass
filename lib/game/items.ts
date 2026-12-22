@@ -109,6 +109,13 @@ export const ITEMS: Item[] = [
   { id: "outfit-idol", slot: "outfit", name: "Ngôi sao nhạc trẻ", rarity: "epic", gachaOnly: true, isNew: true, v: "#1f1a14", v2: "#eab308" },
   { id: "outfit-diva", slot: "outfit", name: "Danh ca sân khấu", rarity: "legendary", gachaOnly: true, isNew: true, v: "#f8fafc", v2: "#d4a017" },
   { id: "outfit-hero", slot: "outfit", name: "Siêu anh hùng lớp học", rarity: "legendary", price: { gem: 10 }, isNew: true, v: "#1e3a8a", v2: "#dc2626" },
+  // 22/12: bộ siêu anh hùng nam / nữ — thiết kế riêng (không nhân vật, logo của hãng nào)
+  { id: "outfit-hero-thunder", slot: "outfit", name: "Siêu nhân Sấm Sét", rarity: "epic", price: { xu: 4500 }, isNew: true, v: "#1e3a8a", v2: "#facc15" },
+  { id: "outfit-hero-forest", slot: "outfit", name: "Vệ binh Rừng Xanh", rarity: "epic", gachaOnly: true, isNew: true, v: "#047857", v2: "#ca8a04" },
+  { id: "outfit-hero-flame", slot: "outfit", name: "Chiến binh Lửa Đỏ", rarity: "legendary", gachaOnly: true, isNew: true, v: "#b91c1c", v2: "#f97316" },
+  { id: "outfit-heroine-sakura", slot: "outfit", name: "Nữ hiệp Hoa Anh Đào", rarity: "epic", price: { xu: 4500 }, isNew: true, v: "#f472b6", v2: "#ffffff" },
+  { id: "outfit-heroine-ice", slot: "outfit", name: "Nữ hiệp Băng Tuyết", rarity: "epic", gachaOnly: true, isNew: true, v: "#7dd3fc", v2: "#e0f2fe" },
+  { id: "outfit-heroine-moon", slot: "outfit", name: "Nữ hiệp Ánh Trăng", rarity: "legendary", price: { gem: 10 }, isNew: true, v: "#a78bfa", v2: "#1e1b4b" },
   // GĐ8 (trang Hồ sơ & Trang trí)
   { id: "outfit-cathoodie", slot: "outfit", name: "Hoodie tai mèo", rarity: "rare", studio: true, price: { xu: 1500 }, v: "#f9a8d4", v2: "#be185d" },
   { id: "outfit-kimono", slot: "outfit", name: "Kimono hoa", rarity: "rare", studio: true, price: { xu: 1500 }, v: "#fbcfe8", v2: "#db2777" },

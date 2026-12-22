@@ -4,7 +4,7 @@
  */
 import { ITEM_BY_ID, type Slot } from "./items";
 import { EYE_GEO, HAIR_HEADS, HEAD_ANCHOR } from "./painted-data";
-import { bodyIndexOf } from "./outfit-art";
+import { OUTFIT_BODIES, bodyIndexOf } from "./outfit-art";
 
 export interface Preset {
   id: string;
@@ -133,7 +133,8 @@ export function paintedLook(config: LookConfig): PaintedLook | null {
   const head = exact ?? plain;
   if (!head) return null;
   const acc = exact ? null : accessory;
-  if (head.cell < PRESETS.length && PRESETS[head.cell].items.outfit === outfit) return make(head.cell, head.base, null, acc);
+  // tranh nguyên mẫu (vd cô gái kimono mặc kimono) — trừ khi trang phục đã có thân vẽ lại: tranh gốc cụt chân ở mép khung
+  if (head.cell < PRESETS.length && PRESETS[head.cell].items.outfit === outfit && !(outfit && outfit in OUTFIT_BODIES)) return make(head.cell, head.base, null, acc);
   const body = bodyIndexOf(outfit);
   return body < 0 ? null : make(head.cell, head.base, body, acc);
 }
