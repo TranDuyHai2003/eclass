@@ -19,16 +19,11 @@ import {
   School,
   LogIn,
   MessageSquare,
-  Facebook,
-  MessageCircle,
-  Youtube,
   FileText,
   ClipboardCheck,
-  ScanFace,
   Flag,
   Trophy,
   Gift,
-  Gamepad2,
   Castle,
   Sprout,
   CalendarCheck,
@@ -40,7 +35,6 @@ import { cn } from "@/lib/utils";
 import { useSession } from "next-auth/react";
 import { usePointsEnabled } from "@/components/points/PointsFlag";
 import { canUseShop } from "@/lib/points/shop-access";
-import { WORLD_GAME_VISIBLE } from "@/lib/world-visibility";
 
 const DiscordIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 -28.5 256 256" fill="currentColor" {...props}>
@@ -72,7 +66,6 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
       ? [{ icon: HomeIcon, label: "Trang chủ", href: "/", exact: true }]
       : [{ icon: LogIn, label: "Đăng nhập", href: "/login" }]),
     { icon: BookOpen, label: "Khóa Học", href: "/courses" },
-    ...(currentUser && WORLD_GAME_VISIBLE ? [{ icon: Gamepad2, label: "Game Thế giới Toán", href: "/world" }] : []),
     // 16/12 thầy: hiện game Pháo Đài Pha Lê ở thanh bên, ghi rõ là bản demo
     ...(currentUser ? [{ icon: Castle, label: "Game pháo đài demo", href: "/games/phao-dai" }] : []),
     // 23/12 thầy: phòng tự học Pomodoro, trang tĩnh nên mở tab mới (trang chưa có nút quay lại web)
@@ -103,7 +96,6 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     { href: "/teacher/fees", label: "Học phí", icon: Wallet },
     { href: "/teacher/messages", label: "Tin nhắn phụ huynh", icon: MessageSquare },
     { href: "/teacher/comment-reports", label: "Bình luận bị báo cáo", icon: Flag },
-    { href: "/teacher/face-photos", label: "Duyệt ảnh thẻ mặt", icon: ScanFace },
     ...(pointsEnabled ? [{ href: "/rewards?manage=1", label: "Quà & Xu", icon: Gift }] : []),
     { href: "/teacher/videos", label: "Thư viện Video", icon: PlaySquare },
     { href: "/teacher/ai-stats", label: "Trợ lý AI", icon: Sparkles },
@@ -120,27 +112,6 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     { href: "/admin/classes", label: "Quản lý Lớp học", icon: School },
     { href: "/admin/finance", label: "Quản lý Ghi danh", icon: CreditCard },
     { href: "/admin/settings", label: "Cấu hình hệ thống", icon: Settings },
-  ];
-
-  const socialLinks = [
-    {
-      icon: Facebook,
-      label: "Facebook",
-      href: "https://facebook.com",
-      color: "text-blue-600 hover:text-blue-700",
-    },
-    {
-      icon: MessageCircle,
-      label: "Messenger",
-      href: "https://messenger.com",
-      color: "text-pink-500 hover:text-pink-600",
-    },
-    {
-      icon: Youtube,
-      label: "Youtube",
-      href: "https://youtube.com",
-      color: "text-blue-600 hover:text-blue-700",
-    },
   ];
 
   // Mục sáng = đường dẫn khớp DÀI NHẤT (28/11: ở /teacher/homework/check thì "Duyệt Bài tự luận" /teacher/homework không sáng theo)
@@ -213,37 +184,6 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
       <div className="space-y-6">
         <nav className="flex flex-col gap-1">{renderLinks(generalLinks)}</nav>
         
-        {/* 1.Social Links Section */}
-        <div className="pt-4 border-t border-slate-200/60">
-          <h4 className="px-3 py-1 text-xs font-black uppercase tracking-[0.15em] text-slate-400">
-            Liên kết
-          </h4>
-          <nav className="flex flex-col gap-1 mt-1">
-            {socialLinks.map((item) => (
-              <a
-                key={item.label}
-                href={item.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  if (onClick) onClick();
-                }}
-                className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-slate-100/80 transition-all text-slate-600 hover:text-blue-600 group"
-              >
-                <div
-                  className={cn(
-                    "p-1.5 rounded-lg bg-white border border-slate-200/60 group-hover:border-blue-100 transition-colors",
-                    item.color,
-                  )}
-                >
-                  <item.icon className="w-4 h-4" />
-                </div>
-                <span className="text-sm font-bold">{item.label}</span>
-              </a>
-            ))}
-          </nav>
-        </div>
-
         {isTeacher && (
           <div className="pt-4 border-t border-slate-200/60">
             <h4 className="px-3 py-2 text-[10px] font-black uppercase tracking-[0.15em] text-slate-400">

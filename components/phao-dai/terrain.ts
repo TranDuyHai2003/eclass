@@ -3,7 +3,7 @@
  * dâng thành đồi. Phía gần máy quay luôn thấp để không có gì chắn tầm nhìn.
  */
 import { distanceToRoad, type MapDef } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { meander, PONDS, type DecorKind, type Placed } from "./decor";
 import { roundedRectSdf } from "./island-shape";
 

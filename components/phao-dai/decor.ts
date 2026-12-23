@@ -3,7 +3,7 @@
  * Dùng chung cho mô hình 3D (Scenery.tsx) và bóng vẽ sẵn trên mặt đất (textures.ts) nên hai bên luôn khớp nhau.
  */
 import { distanceToRoad, pathTable, pointAt, type MapDef, type Vec2 } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { pose } from "./camera";
 import { insideIsland } from "./island-shape";
 import { blocksView, SECTORS, toView } from "./terrain";

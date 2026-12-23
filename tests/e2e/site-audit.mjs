@@ -74,12 +74,6 @@ const ROUTES = {
     R("/rewards/gacha"),
     R("/leaderboard"),
     R("/profile"),
-    R("/library"),
-    R("/news"),
-    R("/practice"),
-    R("/community"),
-    R("/live"),
-    R("/books"),
   ].filter(Boolean),
   teacher: [
     R("/teacher/courses"),
@@ -95,7 +89,7 @@ const ROUTES = {
     R("/teacher/homework/check"),
     R("/teacher/videos"),
   ].filter(Boolean),
-  admin: [R("/admin/users"), R("/admin/classes"), R("/admin/analytics"), R("/admin/global-analytics"), R("/admin/finance"), R("/admin/settings"), R("/admin/live")],
+  admin: [R("/admin/users"), R("/admin/classes"), R("/admin/analytics"), R("/admin/global-analytics"), R("/admin/finance"), R("/admin/settings")],
 };
 
 async function tokenFor(user) {

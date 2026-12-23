@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { distanceToRoad, type MapDef } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { insideIsland, islandShape } from "./island-shape";
 import { castleSpot, decorPlacements, pondDistance, SHADOW_R } from "./decor";
 import { GROUND } from "./terrain";

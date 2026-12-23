@@ -4,7 +4,7 @@
  * Vật đứng yên dùng poseGeometry; nhân vật cử động dùng actors.ts.
  */
 import * as THREE from "three";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { setOutlineHull } from "./outline";
 
 /** Một tư thế: mỗi khớp [xoay x, y, z (rad), dời x, y, z] */

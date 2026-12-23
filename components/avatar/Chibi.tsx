@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
-import { worldAsset } from "@/lib/world/avatars";
+import { worldAsset } from "@/lib/game/asset-url";
 import { FACES, PRESETS, faceIndexOf, paintedLook } from "@/lib/game/presets";
 import { bodyAt, outfitBodySkinSrc, outfitBodySrc, paintViewY } from "@/lib/game/outfit-art";
 import { BODIES, BODY_H, EYE_GEO, HAIR_BACK, HAIR_BACK_TOP, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";

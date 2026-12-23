@@ -2,7 +2,7 @@
  * Giao tranh một hiệp: hai đạo quân xuất từ hai lâu đài, gặp nhau thì đánh, lọt tới nơi thì đập Pha Lê; tháp nhà bắn phụ.
  * Bước cố định, không ngẫu nhiên, chỉ phép tính cho kết quả giống nhau ở mọi máy: máy chủ tính kết quả, máy người chơi diễn lại y hệt.
  */
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { DT, TOWERS } from "../config";
 import { padOf, PADS, ROAD_LENGTH, roadAt } from "./field";
 import { armyPower, BEATS, CALLS, RULES, TROOPS, TROOP_KINDS } from "./rules";

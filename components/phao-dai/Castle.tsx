@@ -6,7 +6,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { lump } from "./batch";
 import type { Controller } from "./controller";
 import { glowMaterial } from "./creatures";

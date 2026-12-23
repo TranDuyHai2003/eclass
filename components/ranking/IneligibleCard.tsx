@@ -72,7 +72,7 @@ export function IneligibleCard({
 
         {/* CTA Button */}
         <Link
-          href="/practice"
+          href="/courses"
           className="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-md shadow-amber-500/20 flex items-center gap-2 shrink-0 transition"
         >
           <BookOpen className="w-4 h-4 text-white" />

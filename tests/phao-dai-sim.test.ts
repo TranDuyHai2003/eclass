@@ -8,7 +8,7 @@ import { ECONOMY, ENEMIES, SKILLS, TOWER_KINDS, TOWERS, WAVES, DIFFICULTIES } fr
 import { MAPS, VALLEY, distanceToRoad, pathTable, pointAt } from "@/lib/phao-dai/map";
 import { applyAnswer, build, castFreeze, castMeteor, createGame, drainEvents, sell, sellValue, skillWait, startWave, step, upgrade, raiseShield, type Game } from "@/lib/phao-dai/sim";
 import { playBot } from "@/lib/phao-dai/bot";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 
 /** Chạy hết đợt hiện tại */
 function runWave(g: Game, maxSec = 600) {

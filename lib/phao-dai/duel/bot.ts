@@ -1,5 +1,5 @@
 /** "Người chơi máy" cho test cân bằng: trả lời đúng theo tỉ lệ cho trước, chọn quân khắc chế theo độ khéo. Không dùng trong game. */
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { advise, answer, autoOrders, createMatch, matchEnd, matchOver, playRound } from "./match";
 import { coreHp, RULES, TROOP_KINDS } from "./rules";
 import type { Home, MatchEnd } from "./types";

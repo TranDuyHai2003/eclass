@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MathText } from "@/components/world/ui/MathText";
+import { MathText } from "@/components/ui/MathText";
 import { CrystalIcon } from "./icons";
 
 export interface PublicQuestion {

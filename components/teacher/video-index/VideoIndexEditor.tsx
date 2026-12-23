@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, Clock, Eye, EyeOff, Loader2, Play, Plus, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import VideoPlayer, { type VideoPlayerHandle } from "@/components/player/VideoPlayer";
-import { MathText } from "@/components/world/ui/MathText";
+import { MathText } from "@/components/ui/MathText";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";

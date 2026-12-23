@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
-import { createRng, type Rng } from "@/lib/world/rng";
+import { createRng, type Rng } from "@/lib/rng";
 import { GLOW, homesOf, SHADOW_R, shownDecor } from "./decor";
 import { GROUND } from "./terrain";
 

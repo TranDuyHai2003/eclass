@@ -5,7 +5,7 @@
  * Đặt khi render (đứng trước các con theo thứ tự cây) → lần hydrate đầu cùng URL với HTML server. Không có env (dev) → /world của app.
  */
 import { useMemo } from "react";
-import { setHeavyAssetBase } from "@/lib/world/avatars";
+import { setHeavyAssetBase } from "@/lib/game/asset-url";
 
 export function GameAssetBase({ base }: { base: string | null }) {
   useMemo(() => setHeavyAssetBase(base), [base]);

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { compressImage } from "@/lib/compressImage";
 import { convertHeicFile, isHeicFile } from "@/lib/heic";
 import { cn } from "@/lib/utils";
-import { MathText } from "@/components/world/ui/MathText";
+import { MathText } from "@/components/ui/MathText";
 import { VideoCard } from "./VideoCard";
 import { isMiniPlayerPage, playInMiniPlayer, watchHref, type AskAiOpenDetail, type VideoCardData } from "./ask-ui";
 

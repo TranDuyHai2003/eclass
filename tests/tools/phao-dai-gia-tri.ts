@@ -2,7 +2,7 @@
 import { playBot } from "@/lib/phao-dai/bot";
 import { TOWER_KINDS, TOWERS, type TowerKind } from "@/lib/phao-dai/config";
 import { MAPS } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 const C = JSON.parse(process.env.CHINH ?? "{}") as Record<string, Record<string, number[]>>;
 for (const [k, o] of Object.entries(C)) for (const [f, v] of Object.entries(o)) v.forEach((x, i) => ((TOWERS[k as TowerKind].levels[i] as unknown as Record<string, number>)[f] = x));
 for (const m of MAPS) m.hpMul *= Number(process.env.HP ?? 1);

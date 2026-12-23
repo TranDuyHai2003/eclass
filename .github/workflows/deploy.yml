@@ -5,7 +5,6 @@
 #   HEROKU_API_KEY = khoá lấy bằng lệnh `heroku authorizations:create -d "GitHub Actions deploy eclass"` (dòng Token)
 #
 # Kiểm tra trước khi deploy (lỗi bước nào thì KHÔNG deploy): typecheck, test logic (Postgres riêng của CI), build production.
-# Test của game Thế giới Toán (tests/world) chạy riêng, KHÔNG chặn deploy (đang có test lỗi sẵn của nhóm game).
 #
 # GIỜ DEPLOY (29/11/2026 — sáng nhóm game push 3 lần, web deploy 3 lần giữa giờ học, trang giáo viên đang mở bị hỏng):
 #   - push trong 06:00–18:00 giờ VN: chỉ kiểm tra, KHÔNG deploy;
@@ -87,11 +86,7 @@ jobs:
       # nhắc hạn mọi phụ huynh, hàng đợi embed của Trợ lý AI, khoá chung khối) → chạy song song thì file này gửi mất / xoá mất
       # dữ liệu của file kia; lượt chạy theo lịch 10–11/12/2026 trượt vì thế. Chạy tuần tự chỉ thêm khoảng 1 phút.
       - name: Test logic (chặn deploy nếu lỗi)
-        run: node --no-experimental-strip-types --test --test-concurrency=1 --test-reporter=spec -r ./tests/setup/register.cjs $(find tests -name '*.test.ts' -not -path 'tests/world/*' | sort)
-
-      - name: Test game Thế giới Toán (không chặn deploy)
-        continue-on-error: true
-        run: node --no-experimental-strip-types --test --test-reporter=spec -r ./tests/setup/register.cjs $(find tests/world -name '*.test.ts' | sort)
+        run: node --no-experimental-strip-types --test --test-concurrency=1 --test-reporter=spec -r ./tests/setup/register.cjs $(find tests -name '*.test.ts' | sort)
 
       - name: Build production
         run: npm run build

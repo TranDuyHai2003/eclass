@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { worldAsset } from "@/lib/world/avatars";
+import { worldAsset } from "@/lib/game/asset-url";
 
 /**
  * Ảnh vật phẩm từ canvas thiết kế của thầy (GĐ9): 2 sprite trong public/world/studio.

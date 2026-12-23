@@ -1,5 +1,5 @@
 /** Luật cả trận: đầu hiệp phát vàng, trả lời được Pha Lê nhỏ, kiểm lệnh ra quân, đánh một hiệp, tính sao. Thuần, chạy ở máy chủ lẫn máy người chơi. */
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { createFight, foeCorrect, runFight, unitCount } from "./fight";
 import { COUNTER, coreHp, roundGold, RULES, SPELLS, TROOPS, TROOP_KINDS } from "./rules";
 import type { Home, MatchEnd, MatchState, Orders, RoundResult, Side, SideState, TroopKind } from "./types";

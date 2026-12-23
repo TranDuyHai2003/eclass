@@ -3,7 +3,7 @@
  * bằng cách sinh lại. Đáp án tính bằng code; phương án nhiễu là lỗi hay gặp. Công thức trong $…$ (KaTeX).
  * `value` + `params` chỉ để test kiểm đáp án bằng cách tính độc lập (tests/phao-dai-questions.test.ts) — không gửi xuống máy học sinh.
  */
-import { createRng, type Rng } from "@/lib/world/rng";
+import { createRng, type Rng } from "@/lib/rng";
 import { loadBank } from "./bank";
 
 export type Grade = 10 | 11 | 12;

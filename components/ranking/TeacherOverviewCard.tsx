@@ -76,7 +76,7 @@ export function TeacherOverviewCard({
           </p>
         </div>
         <Link
-          href="/practice"
+          href="/courses"
           className="text-[11px] font-extrabold text-amber-700 hover:underline inline-flex items-center gap-1"
         >
           Làm bài tập ngay ➔

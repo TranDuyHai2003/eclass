@@ -14,7 +14,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { SKILLS, type TowerKind } from "@/lib/phao-dai/config";
 import { type MapDef } from "@/lib/phao-dai/map";
 import { statsOf, type GameEvent } from "@/lib/phao-dai/sim";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import type { Cine, Controller } from "./controller";
 import { Actors } from "./Actors";
 import { distanceOf, Homes, isPortrait, type Lens, nearAngle, placeCamera, pose, TILT, toGround, toScreen, TURN_STEP, type View } from "./camera";

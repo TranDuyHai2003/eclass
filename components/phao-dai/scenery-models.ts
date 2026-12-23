@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 
 type V3 = [number, number, number];
 

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { bossSkill } from "@/lib/phao-dai/config";
 import type { MapTheme } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import type { Controller } from "./controller";
 
 type Ink = "soft" | "warm" | "hot" | "gold" | "red" | "steel" | "ice" | "cast-red" | "cast-green";

@@ -7,7 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { MapDef } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { lump } from "./batch";
 import { glowMaterial } from "./creatures";
 import { castleSpot, decorPlacements, SHADOW_R } from "./decor";

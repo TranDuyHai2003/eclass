@@ -2,7 +2,7 @@
  * Engine mô phỏng "Pháo Đài Pha Lê": thuần TypeScript, bước cố định (DT), không phụ thuộc trình duyệt.
  * Phần vẽ (components/phao-dai) chỉ đọc trạng thái; mọi thay đổi đi qua các hàm ở đây.
  */
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import {
   BOSS_SKILLS, DIFFICULTIES, DT, ECONOMY, ELITE, ENEMIES, PERKS, PERK_IDS, PERK_NEED, SKILLS, SOLDIERS, TOWERS, WAVES, bossSkill, difficultyHp, isBoss, perkAfter, waveGroups, waveHpScale,
   type BossCast, type Difficulty, type EnemyKind, type PerkId, type SkillKind, type TowerKind, type TowerLevel,

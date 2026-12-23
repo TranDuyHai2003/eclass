@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
-import { worldAsset } from "@/lib/world/avatars";
+import { worldAsset } from "@/lib/game/asset-url";
 import { FACES, PRESETS, hasFaceParts, type LookConfig } from "@/lib/game/presets";
 import { skinToneOf } from "@/lib/game/face-parts";
 

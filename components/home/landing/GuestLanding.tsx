@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Facebook, Gift, MessageCircle, MonitorPlay, SquareCheckBig, Youtube } from "lucide-react";
+import { ArrowRight, Gift, MonitorPlay, SquareCheckBig } from "lucide-react";
 import { CourseTile, type CourseTileData } from "@/components/course/CourseTile";
 import { usePointsEnabled } from "@/components/points/PointsFlag";
 import { EXAM_DATE } from "@/components/home/HomePromo";
@@ -252,15 +252,6 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             Thật Dễ Học Toán
           </div>
           <nav aria-label="Liên kết" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            {[
-              { href: "https://facebook.com", label: "Facebook", icon: Facebook },
-              { href: "https://messenger.com", label: "Messenger", icon: MessageCircle },
-              { href: "https://youtube.com", label: "Youtube", icon: Youtube },
-            ].map((l) => (
-              <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 py-2 text-[#D9D3F5] hover:text-white">
-                <l.icon className="h-4 w-4" aria-hidden /> {l.label}
-              </a>
-            ))}
             <a
               href="https://discord.gg/eclass"
               onClick={(e) => {

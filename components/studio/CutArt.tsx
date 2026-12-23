@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { worldAsset } from "@/lib/world/avatars";
+import { worldAsset } from "@/lib/game/asset-url";
 import { CUT_FRAME_FACE, CUT_FRAME_SCALE, CUT_PETS } from "@/lib/game/cut-art";
 import { PET_ART_LOCAL } from "@/lib/game/pet-art";
 import { SVG_FRAME_FACE } from "@/lib/game/frame-face";

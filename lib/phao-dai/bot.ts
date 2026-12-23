@@ -2,7 +2,7 @@
  * "Người chơi máy" cho test cân bằng: chơi một chiến thuật bình thường (không tối ưu) với tỉ lệ trả lời đúng cho trước.
  * Không dùng trong game; chỉ để giữ cho số liệu ở config.ts không vô lý (tests/phao-dai-balance.test.ts).
  */
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { TOWERS, type Difficulty, type PerkId, type TowerKind } from "./config";
 import type { MapDef } from "./map";
 import { applyAnswer, build, callEarly, castFreeze, castMeteor, choosePerk, createGame, drainEvents, goEndless, perkNeed, rescue, specialize, startWave, step, towerAt, upgrade, upgradeCost, raiseShield, type Game } from "./sim";

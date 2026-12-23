@@ -5,7 +5,7 @@
 import { playBot, type BotOptions } from "@/lib/phao-dai/bot";
 import { PERKS, PERK_IDS, TOWERS, TOWER_KINDS, type TowerKind } from "@/lib/phao-dai/config";
 import { MAPS } from "@/lib/phao-dai/map";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 
 const what = process.argv[2] ?? "khó";
 const N = Number(process.argv[3] ?? 40);

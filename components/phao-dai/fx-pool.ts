@@ -3,7 +3,7 @@
  * nhất nên trận đông không phình bộ nhớ. Thuần số + SpriteLayer, không dính React.
  */
 import * as THREE from "three";
-import type { Rng } from "@/lib/world/rng";
+import type { Rng } from "@/lib/rng";
 import { CELL, type Cell, type SpriteLayer } from "./sprites";
 
 const C = (h: string) => new THREE.Color(h);

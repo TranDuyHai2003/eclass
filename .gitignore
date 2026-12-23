@@ -66,11 +66,11 @@ yarn-error.log*
 docs/ai-reviews/**/review-input-*.md
 docs/ai-reviews/**/.review-stderr.log
 
-# Thế giới Toán 3D: model/animation nặng — lưu trên CDN (B2), không commit. Xem public/world/CREDITS.md
+# Game Thế giới Toán 3D đã gỡ 23/12/2026; giữ các dòng bỏ qua dưới đây để file nặng cũ còn trên máy dev không lọt vào git
 /public/world/avatars/*.vrm
 /public/world/anim/*.glb
 
-# Máy chủ realtime: bí mật và dữ liệu chỉ nằm trên máy chủ
+# Máy chủ realtime của game (đã gỡ): bí mật và dữ liệu cũ
 /realtime/.env
 /realtime/data/
 /realtime/node_modules/

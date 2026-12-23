@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BOSS_SKILLS, bossSkill, ELITE, ENEMIES, isBoss, SKILLS, type EnemyKind } from "@/lib/phao-dai/config";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 import { pointAt, type MapDef } from "@/lib/phao-dai/map";
 import { ELITE_SIZE, ENEMY_LOOK, FLY_Y } from "./chars";
 import type { Controller } from "./controller";

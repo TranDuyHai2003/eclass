@@ -4,7 +4,7 @@
  * Ảnh không chứa màu: kênh đỏ = chỗ sáng / tối của nét vẽ, kênh lục = vân để khói và lửa tan thành mảng rách thay vì mờ đều.
  */
 import * as THREE from "three";
-import { createRng } from "@/lib/world/rng";
+import { createRng } from "@/lib/rng";
 
 /** Bốn ô đầu tan rách theo alpha (xem VERT) */
 export const CELL = {

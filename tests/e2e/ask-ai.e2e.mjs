@@ -432,7 +432,7 @@ try {
     }
   });
 
-  await step("Admin thấy mục cài đặt Trợ lý AI ở /admin/settings; học sinh không thấy nút ở /world", async () => {
+  await step("Admin thấy mục cài đặt Trợ lý AI ở /admin/settings; không có nút Hỏi AI trong /admin", async () => {
     const a = await openBrowser({ baseUrl: BASE_URL, token: await tokenFor(admin), width: 1366, height: 900 });
     try {
       await a.goto("/admin/settings", /Cấu hình hệ thống/);

@@ -1,5 +1,5 @@
 import { ITEM_BY_ID } from "@/lib/game/items";
-import { worldAsset } from "@/lib/world/avatars";
+import { worldAsset } from "@/lib/game/asset-url";
 import { cn } from "@/lib/utils";
 
 /**

@@ -588,7 +588,10 @@ try {
     await s.goto("/", /Tiệm quà/i);
     expect(await s.ev(`return !!document.querySelector('[data-testid="npc"]') && !!document.querySelector('[data-testid="home-top3"]')`), "trang chủ thiếu NPC hoặc top 3");
     expect(await s.ev(`return !document.querySelector('aside a[href="/leaderboard"]')`), "thanh bên vẫn còn mục Bảng Vàng riêng");
-    expect(await s.ev(`return !!document.querySelector('aside a[href="/world"]')`), "thanh bên thiếu lối vào game 3D (thầy bật lại 28/11)");
+    // 23/12: đã gỡ game Thế giới Toán và các link mạng xã hội giả khỏi thanh bên
+    expect(await s.ev(`return !document.querySelector('a[href="/world"]') && !document.querySelector('[data-testid="hero-game"]')`), "vẫn còn lối vào game Thế giới Toán đã gỡ");
+    expect(await s.ev(`return !document.querySelector('aside a[href="https://facebook.com"], aside a[href="https://messenger.com"], aside a[href="https://youtube.com"]')`), "thanh bên còn link mạng xã hội giả");
+    expect(await s.ev(`return !!document.querySelector('aside a[href="/games/phao-dai"]')`), "thanh bên mất game Pháo Đài");
     const npc = await s.ev(`return document.querySelector('[data-testid="npc"]')?.innerText || ""`);
     expect(/lucky boy/i.test(npc) && !/rương/i.test(npc), `NPC sai: ${npc.slice(0, 80)}`);
   });
