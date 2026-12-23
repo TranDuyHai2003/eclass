@@ -2568,6 +2568,11 @@ function cayNap(id) {
   const co = (window.VTT_CAY || {})[id]; if (co) { CAY[id] = co; return Promise.resolve(); }
   return cayNapP[id] || (cayNapP[id] = napJs(CAY_FILE[id]).then(() => { if (!CAY[id]) CAY[id] = window.VTT_CAY[id]; if (CAY[id]) CAY[id].forEach(u => u && cayPic(u)); }).catch(() => { cayHong[id] = Date.now() + 15000; }).then(() => { delete cayNapP[id]; }));
 }
+// Mở bảng chọn cây thì tải sẵn lần lượt các loài còn lại, để bấm đổi là có ảnh ngay (máy bật tiết kiệm dữ liệu thì thôi)
+function cayNapSan() {
+  if (navigator.connection && navigator.connection.saveData) return;
+  [S.species, ...Object.keys(CAY_FILE)].reduce((p, id) => p.then(() => cayNap(id)), Promise.resolve());
+}
 const cayImg = {};
 function cayPic(url) { if (!cayImg[url]) { const i = new Image(); i.src = url; cayImg[url] = i; } return cayImg[url]; }
 
@@ -4261,7 +4266,7 @@ function renderSetup() {
   $('#cfgToggleBtn').onclick = e => {
     e.stopPropagation();
     cfgMenuOpen = !cfgMenuOpen;
-    $('#cfgPop').classList.toggle('open', cfgMenuOpen);
+    $('#cfgPop').classList.toggle('open', cfgMenuOpen); if (cfgMenuOpen) cayNapSan();
   };
   el.querySelectorAll('button[data-heroid]').forEach(b => b.onclick = () => {
     S.hero = b.dataset.heroid; store.hero = S.hero; saveStore();
