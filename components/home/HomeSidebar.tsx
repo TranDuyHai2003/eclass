@@ -76,7 +76,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     // 16/12 thầy: hiện game Pháo Đài Pha Lê ở thanh bên, ghi rõ là bản demo
     ...(currentUser ? [{ icon: Castle, label: "Game pháo đài demo", href: "/games/phao-dai" }] : []),
     // 23/12 thầy: phòng tự học Pomodoro, trang tĩnh nên mở tab mới (trang chưa có nút quay lại web)
-    ...(currentUser ? [{ icon: Sprout, label: "Vườn Tập Trung (demo)", href: "/games/vuon-tap-trung/index.html", target: "_blank" }] : []),
+    ...(currentUser ? [{ icon: Sprout, label: "Vườn Tập Trung", href: "/games/vuon-tap-trung/index.html", target: "_blank" }] : []),
     { icon: Trophy, label: "Bảng xếp hạng Hunter", href: "/ranking" },
     // Bảng Vàng chỉ nằm trong Tiệm quà (thầy yêu cầu 28/11) — không còn mục riêng ở thanh bên
     ...(pointsEnabled && ((role === "STUDENT" && canUseShop(currentUser)) || isTeacher) ? [{ icon: Gift, label: "Tiệm quà", href: "/rewards" }] : []),

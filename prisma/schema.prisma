@@ -612,6 +612,8 @@ enum PointSource {
   RESET
   /// Lần đầu học sinh có phụ huynh liên kết app (Đợt 4, 11/12/2026): +xu một lần
   PARENT_LINK
+  /// Học đủ khối 25 phút ở Vườn Tập Trung (23/12/2026)
+  FOCUS_GARDEN
 }
 
 /// Loại tiền: Xu (học mà có) và Ngọc (mã quà tặng thầy phát)

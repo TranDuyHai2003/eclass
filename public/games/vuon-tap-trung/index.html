@@ -3,18 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Vườn Tập Trung · Biển Hoàng Hôn 3D</title>
+<title>Vườn Tập Trung · Hồ Sen</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='22' fill='%23006BFF' stroke='%23FFB800' stroke-width='3'/%3E%3Cpath d='M24 37V23' stroke='%23FFD766' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M24 26C16 26 13 20 13 15c7 0 11 4 11 11zM24 23c7 0 11-5 11-11-8 0-11 5-11 11z' fill='%23FFB6D6'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="preload" as="script" href="libs/goi-3d.js">
-<link rel="preload" as="script" href="khung-xuong/du-lieu-be.js" fetchpriority="low">
+<link rel="preload" as="script" href="nhan-vat/du-lieu-be-3d.js" fetchpriority="low">
 <style>
 :root{--gold:#FFB800;--gold2:#ffd766;--blue:#006BFF;--ink:#f8f5ff;--glass:rgba(66,30,30,.46);--glass-hi:rgba(84,40,38,.66);--line:rgba(255,255,255,.17)}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{height:100%;overflow:hidden;background:#2c1418 linear-gradient(180deg,#a08cc8 0%,#e0a0bc 26%,#f6bfa4 46%,#a48fc4 48%,#b79cc0 70%,#cfa184 73%,#b98a72 100%) no-repeat;font-family:'Baloo 2',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#5d7a58;font-family:'Baloo 2',system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
 body{user-select:none;-webkit-user-select:none}
+#nen{position:fixed;inset:0;overflow:hidden;background:#5d7a58}#nen img,#nen canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 50%;transform:translateX(var(--dx,0px))}#nen canvas{transform:none}#nen::before{content:'';position:absolute;top:0;bottom:0;width:100%;left:calc(-100% + var(--dx,0px));transform:scaleX(-1);background:var(--anh) 50% 50%/cover}#nen::after{content:'';position:absolute;inset:0;background:#6b66a8;mix-blend-mode:multiply;opacity:var(--toi,0)}#nen canvas{opacity:0;transition:opacity .7s}#nen canvas.san{opacity:1}
 #scene{position:fixed;inset:0;width:100vw;height:100vh;display:block}
 #dropMask{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,16,50,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:20;pointer-events:none}
 #dropMask.show{display:flex}
@@ -23,7 +24,7 @@ body{user-select:none;-webkit-user-select:none}
 .brand{position:fixed;left:18px;top:14px;display:flex;align-items:center;gap:10px;z-index:5;text-shadow:0 2px 12px rgba(0,0,0,.5)}
 .brand svg{width:42px;height:42px;flex:none;filter:drop-shadow(0 3px 10px rgba(255,184,0,.28))}
 .brand b{display:block;font-size:21px;font-weight:800;line-height:1.05}
-.brand small{display:block;font-size:12.5px;font-weight:600;opacity:.88}
+.brand small{display:block;font-size:12.5px;font-weight:700;opacity:1;text-shadow:0 1px 3px rgba(40,16,40,.85),0 0 10px rgba(40,16,40,.6)}
 #timer{position:fixed;left:50%;top:max(10px,1.5vh);transform:translateX(-50%);width:fit-content;max-width:min(94vw,470px);text-align:center;z-index:6;padding:8px 18px 8px;border-radius:22px;background:rgba(20,24,60,.11);border:1px solid rgba(255,255,255,.10);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 22px rgba(10,12,42,.16)}
 .cfg-wrap{position:relative;display:inline-block}
 .cfg-pop{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);min-width:258px;padding:12px;border-radius:18px;background:rgba(18,22,58,.92);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 16px 42px rgba(6,8,30,.52);z-index:15;text-align:left;display:none}
@@ -135,6 +136,7 @@ input[type=range]{accent-color:#ffb800}
 .mact{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 #webglFallback{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0f1642;color:#fff;padding:24px;text-align:center;z-index:30}
 #webglFallback.show{display:flex}
+@media (max-width:1080px){.brand small{display:none!important}}
 @media (max-width:1180px){#dev{bottom:12px;left:50%;right:auto;transform:translateX(-50%);flex-wrap:nowrap;font-size:10.8px;padding:3px 8px}}
 @media (max-width:860px){#dev{bottom:74px;left:auto;right:12px;transform:none;flex-wrap:wrap;max-width:calc(100vw - 24px);justify-content:flex-end}}
 @media (max-width:700px){
@@ -211,16 +213,24 @@ input[type=range]{accent-color:#ffb800}
 .caytb{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px;text-align:center}
 .caytb img,.caytb i{display:block;width:100%;height:84px;object-fit:contain;object-position:50% 100%;border-radius:10px;background:linear-gradient(#e9b4c4,#f7cfa8)}
 .caytb i{background:rgba(255,255,255,.05);border:1px dashed var(--line)}.caytb small{font-size:11px;opacity:.8}
+/* khung kính tông vườn: xanh rêu đậm, chữ kem */
+:root{--glass:rgba(20,38,28,.62);--glass-hi:rgba(34,60,44,.74);--line:rgba(255,248,220,.20);--ink:#fffaf0}
+#timer,.panel,.stage,.coin{background-color:rgba(18,36,27,.30)}
+#timer{background:rgba(18,36,27,.34)!important;border-color:rgba(255,250,225,.22)!important;backdrop-filter:blur(9px) saturate(1.15)!important;-webkit-backdrop-filter:blur(9px) saturate(1.15)!important}
+.brand small{text-shadow:0 1px 3px rgba(10,28,18,.9),0 0 10px rgba(10,28,18,.7)}.brand b{text-shadow:0 1px 3px rgba(10,28,18,.75),0 2px 12px rgba(10,28,18,.6)}
+#soundPill{background:rgba(18,36,27,.62)!important}
+#coins{display:none}.coXu #coins{display:flex}
 </style>
 </head>
 <body>
+<div id="nen"><img id="nenAnh" alt=""><canvas id="nenSong"></canvas></div>
 <canvas id="scene"></canvas>
 <div id="dropMask"><div>Thả ảnh cây (PNG, JPG) hoặc nhân vật .glb vào đây</div></div>
 <input type="file" id="glbInput" accept=".glb,.gltf" hidden>
 
 <div class="brand">
  <svg viewBox="0 0 48 48" aria-hidden="true"><defs><radialGradient id="bg1" cx="35%" cy="30%"><stop offset="0" stop-color="#4d95ff"/><stop offset="1" stop-color="#0b2f9e"/></radialGradient></defs><circle cx="24" cy="24" r="22" fill="url(#bg1)" stroke="#ffd257" stroke-width="2"/><path d="M24 36 V24" stroke="#ffd257" stroke-width="3" stroke-linecap="round"/><path d="M24 25 C17 25 14 20 14 16 C20 16 24 19 24 25Z" fill="#ffb6d6"/><path d="M24 23 C30 23 34 18 34 13 C27 13 24 17 24 23Z" fill="#ff8ec0"/><path d="M35 30 l1.2 2.6 2.8.3-2.1 1.9.6 2.8-2.5-1.4-2.5 1.4.6-2.8-2.1-1.9 2.8-.3z" fill="#ffd257"/></svg>
- <div><b>Vườn Tập Trung</b><small>Biển Hoàng Hôn 3D · Thật Dễ Học Toán</small></div>
+ <div><b>Vườn Tập Trung</b><small>Hồ Sen Dưới Bóng Cây · Thật Dễ Học Toán</small></div>
 </div>
 <div id="charStatus" class="glass"><span id="charStatusTxt"></span><button id="charResetBtn">Dùng lại mặc định</button></div>
 
@@ -241,7 +251,7 @@ input[type=range]{accent-color:#ffb800}
  <div id="rule"></div>
 </section>
 
-<button id="soundPill" type="button" title="Bật nhạc piano êm và tiếng sóng xa">Bật nhạc êm</button>
+<button id="soundPill" type="button" title="Bật nhạc piano êm và tiếng nước xa">Bật nhạc êm</button>
 <nav class="side">
  <button class="glass" id="bSound" title="Âm thanh nền"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
  <button class="glass" id="bGarden" title="Vườn của em"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20v-8"/><path d="M12 13c-4 0-6-2.5-6-6 4 0 6 2.5 6 6z"/><path d="M12 11c0-3.5 2-6 6-6 0 3.5-2 6-6 6z"/><path d="M6 20h12"/></svg></button>
@@ -258,7 +268,7 @@ input[type=range]{accent-color:#ffb800}
 
 <div id="coins" class="glass">
  <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ffb800" stroke="#c58700" stroke-width="2"/><circle cx="16" cy="16" r="10" fill="#ffd257"/><path d="M16 9.5l1.9 4 4.4.5-3.3 3 1 4.3L16 19l-3.9 2.3 1-4.3-3.3-3 4.4-.5z" fill="#c58700"/></svg>
- <b id="coinTotal">0</b><span>xu</span><span id="coinSess"></span>
+ <b id="coinTotal">0</b><span id="coinMax">xu</span><span id="coinSess"></span>
 </div>
 
 <div id="dev" class="glass">
@@ -297,7 +307,11 @@ input[type=range]{accent-color:#ffb800}
 
 <!-- Three.js r128 + bộ hậu kỳ ảnh + khung xương nhân vật, gộp sẵn một file. Mây, ảnh cây và GLTFLoader tải sau khi cảnh đã hiện -->
 <script src="libs/goi-3d.js"></script>
+<script src="nhan-vat/nhan-vat-3d.js"></script>
+<script src="nen/ban.js"></script>
+<script src="nen/nen-song.js"></script>
 <script>
+if(!window.THREE)document.querySelector('#webglFallback div').innerHTML='<h2>Trang chưa tải đủ</h2><p>Em tải lại trang nhé. Nếu mở từ file thì mở bằng Chrome hoặc Edge.</p>';
 (function(){try{
  var T=window.THREE,ok=T&&T.CopyShader&&T.EffectComposer&&T.RenderPass&&T.ShaderPass&&T.UnrealBloomPass&&T.GammaCorrectionShader;
  if(ok)sessionStorage.removeItem('vtt_reload');
@@ -317,8 +331,6 @@ input[type=range]{accent-color:#ffb800}
 const CONFIG = {
   graceSeconds: 10,
   returnGraceSeconds: 30,
-  xuMoiPhut: 1,
-  xuThuongMoiGio: 20,
   minSaveMinutes: 1,
   pomodoro: { focus: 25, short: 5, long: 15, rounds: 4 },
   countdownPresets: [30, 45, 60, 90, 120],
@@ -347,7 +359,7 @@ const CONFIG = {
   },
   look: {
     keyColor: 0xffdcb6, keyIntensity: 1.12, keyPos: [3.85, 6.4, -13.5],
-    hero: { shade: [0.80, 0.68, 0.76], warm: [1.06, 0.95, 0.88], rim: [1.0, 0.70, 0.42] },
+    hero: { shade: [0.38, 0.43, 0.51], warm: [0.90, 0.83, 0.73], rim: [1.25, 1.02, 0.62] },
     hemiSky: 0xf6d3e6, hemiGround: 0xa98a86, hemiIntensity: 0.46,
     toonEdge: 0.06, litTint: 0xffe8cc,
     rimColor: 0xffc978, rimPower: 2.8,
@@ -361,17 +373,14 @@ const CONFIG = {
 };
 // Điện thoại (khung dọc hẹp): xếp cây, bàn, nhân vật gần nhau để cùng lọt khung hình
 // Dọc và ngang dùng chung một cảnh, chỉ đổi góc máy, nên xoay máy không phải tải lại
-if (Math.min(innerWidth, innerHeight) < 500 || (Math.min(innerWidth, innerHeight * 0.8) < 560 && innerWidth < innerHeight)) {
-  Object.assign(CONFIG.world, {
-    treeX: -1.42, treeZ: -1.25, deskX: 0.98, deskZ: 0.20, deskScale: 0.76,
-    kidStandX: -0.56, kidStandZ: 0.36, pal: { x: 0.20, z: 1.12 }, gift: { x: 0.62, z: 1.45 }, treeScaleMax: 0.72
-  });
-  CONFIG.intro3d.plantGapX = 0.66;
-}
+const VI_TRI = { ngang: { treeX: -2.66, treeZ: -0.70, deskX: 1.95, deskZ: 0.42, deskScale: 0.88, kidStandX: -0.62, kidStandZ: 0.20, gift: { x: 0.92, z: 1.30 }, gapX: 0.80 },
+  doc: { treeX: -1.42, treeZ: -1.25, deskX: 0.98, deskZ: 0.20, deskScale: 0.76, kidStandX: -0.56, kidStandZ: 0.36, gift: { x: 0.62, z: 1.45 }, gapX: 0.66 } };
+const khungDoc = () => innerWidth / Math.max(1, innerHeight) < 0.82; let khungNay = khungDoc() ? 'doc' : 'ngang';
+Object.assign(CONFIG.world, VI_TRI[khungNay]); CONFIG.intro3d.plantGapX = VI_TRI[khungNay].gapX;
 
 // Chỉ dùng nhân vật riêng của lớp. Thêm nhân vật: thêm một mục ở đây và file khung-xuong/du-lieu-<id>.js
 const HERO_CHARS = {
-  be: { id: 'be', name: 'Bạn nhỏ khăn vàng', dot: '#ffc24b', height: 1.28, seat: 0.2, companion: 'none' }
+  be: { id: 'be', name: 'Bạn nhỏ áo xanh', dot: '#ffc24b', height: 1.40, seat: 0.2, companion: 'none' }
 };
 
 const SPECIES = {
@@ -415,7 +424,7 @@ const SPECIES = {
 
 const STAGES = [
   { m: 0,   name: 'Hạt giống',     msg: 'Em bé vừa gieo một hạt giống nhỏ.' },
-  { m: 5,   name: 'Đâm chồi',      msg: 'Mầm cây xanh đã đâm chồi trên bãi biển.' },
+  { m: 5,   name: 'Đâm chồi',      msg: 'Mầm cây xanh đã đâm chồi trong vườn.' },
   { m: 15,  name: 'Nở hoa',        msg: 'Bông hoa đầu tiên đã hé sáng trong gió.' },
   { m: 30,  name: 'Cây non',       msg: 'Cây non vươn cành, bướm vàng và bé tinh linh đã tới.' },
   { m: 60,  name: 'Cây nhỏ',       msg: 'Tròn 1 giờ! Tán cây rực sáng trong nắng chiều.' },
@@ -423,9 +432,9 @@ const STAGES = [
   { m: 180, name: 'Cây lớn',       msg: '3 giờ! Đàn đom đóm bay về quanh khu vườn.' },
   { m: 240, name: 'Cây cổ thụ',    msg: '4 giờ! Rễ cổ thụ bám sâu và có cả xích đu gỗ.' },
   { m: 300, name: 'Cây phát sáng', msg: '5 giờ! Đèn lồng sao thắp sáng dưới tán cây.' },
-  { m: 360, name: 'Cực quang',     msg: '6 giờ! Dải cực quang mở ra trên nền trời tím.' },
+  { m: 360, name: 'Cực quang',     msg: '6 giờ! Trời ngả tím, vườn cây lên đèn.' },
   { m: 420, name: 'Mưa sao băng',  msg: '7 giờ! Mưa sao băng chúc mừng sự kiên trì.' },
-  { m: 480, name: 'Đèn trời',      msg: '8 giờ! Đèn trời ấm áp bay lên từ mặt biển.' }
+  { m: 480, name: 'Đèn trời',      msg: '8 giờ! Đèn trời ấm áp bay lên từ mặt nước.' }
 ];
 
 // Nội suy sinh trưởng cây 3D (đơn vị mét)
@@ -481,7 +490,39 @@ function fmtDur(min) {
   return h ? (m ? `${h} giờ ${m} phút` : `${h} giờ`) : `${m} phút`;
 }
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const coinsFor = min => Math.floor(min) * CONFIG.xuMoiPhut + Math.floor(min / 60) * CONFIG.xuThuongMoiGio;
+/* ---------------- xu thật: máy chủ kiểm giờ, trang chỉ báo và hiện ---------------- */
+const XU = { on: false, biet: false, perBlock: 0, dailyCap: 0, blockMinutes: 25, maxBlocksPerSession: 0, today: 0, ve: null, thuLuc: 0 };
+const XU_API = '/api/vuon-tap-trung', XU_CHO = 'vtt_xu_cho';
+const xuGoi = async than => { const r = await fetch(XU_API, than ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) } : { cache: 'no-store' }); if (r.status >= 500) throw new Error('may chu'); return { ma: r.status, d: await r.json() }; };
+const xuCho = () => { try { return JSON.parse(localStorage.getItem(XU_CHO) || '[]'); } catch (e) { return []; } };
+const xuGhiCho = a => { try { localStorage.setItem(XU_CHO, JSON.stringify(a.slice(-5))); } catch (e) {} };
+const coinsFor = min => XU.on ? Math.min(Math.min(XU.maxBlocksPerSession, Math.floor(min / XU.blockMinutes + 1e-6)) * XU.perBlock, Math.max(0, XU.dailyCap - XU.today)) : 0;
+const xuHet = () => XU.on && XU.today >= XU.dailyCap;
+const xuLuat = () => XU.on ? ` Học đủ ${XU.blockMinutes} phút được ${XU.perBlock} xu, mỗi ngày tối đa ${XU.dailyCap} xu.` : '';
+const xuViSao = min => xuHet() ? `Hôm nay em đã nhận đủ ${XU.dailyCap} xu.` : min < XU.blockMinutes ? `Học đủ ${XU.blockMinutes} phút mới có xu.` : '';
+async function xuMo() {
+  if (location.protocol === 'file:') return;
+  try { const { ma, d } = await xuGoi(); if (ma !== 200) return; Object.assign(XU, d, { biet: true }); } catch (e) { return; }
+  document.body.classList.toggle('coXu', XU.on); updateUI(); if (!XU.on) return;
+  let them = 0; for (const c of xuCho()) { const r = await xuGui(c); if (r > 0) them += r; } if (them) toast(`Đã cộng ${them} xu của phiên trước.`);
+}
+// gieo hạt: xin vé ghi giờ bắt đầu; mất mạng thì mỗi phút xin lại
+async function xuBatDau() {
+  XU.ve = null; XU.thuLuc = Date.now(); const luot = XU.luot = (XU.luot || 0) + 1; if (!XU.biet) await xuMo(); if (!XU.on) return;
+  try { const { ma, d } = await xuGoi({ action: 'start' }); if (ma === 200 && luot === XU.luot) XU.ve = d.token; } catch (e) {}
+}
+function xuNhac() { if (!XU.ve && (XU.on || !XU.biet) && location.protocol !== 'file:' && Date.now() - XU.thuLuc > 60000) xuBatDau(); }
+// trả số xu được cộng, -1 = bị từ chối, -2 = mất mạng (giữ lại, lần sau mở trang gửi tiếp)
+async function xuGui(c) {
+  const bo = () => xuGhiCho(xuCho().filter(x => x.token !== c.token));
+  try { const { d } = await xuGoi({ action: 'claim', token: c.token, minutes: c.min }); bo(); if (!d.ok) return -1; XU.today = d.today; updateUI(); return d.earned; } catch (e) { return -2; }
+}
+async function xuNhan(min) {
+  const o = $('#xuKq'), ghi = s => { if (o) o.innerHTML = s; }; if (!XU.on) return;
+  if (!coinsFor(min)) return ghi(xuViSao(min)); if (!XU.ve) return ghi('Phiên này không kết nối được máy chủ nên chưa có xu.');
+  const c = { token: XU.ve, min: +min.toFixed(2) }; XU.ve = null; xuGhiCho([...xuCho(), c]); ghi('Đang cộng xu…'); const r = await xuGui(c);
+  ghi(r > 0 ? `Em nhận được <b style="color:#ffd257">+${r} xu</b>. Hôm nay: ${XU.today}/${XU.dailyCap} xu.` : r === -2 ? 'Mạng đang yếu, xu sẽ được cộng khi em mở lại trang.' : 'Phiên này không được cộng xu.');
+}
 function hexRGB(hex) { return [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; }
 // Mọi màu trong cảnh khai báo bằng đúng màu mắt nhìn thấy (sRGB) rồi đổi sang linear MỘT lần
 function linHex(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
@@ -548,6 +589,7 @@ async function idbClearModel() {
 
 /* ---------------- trạng thái ---------------- */
 const qs = new URLSearchParams(location.search);
+if (!/^(localhost|127\.0\.0\.1|)$/.test(location.hostname)) { qs.delete('tua'); qs.delete('moc'); }
 const FROZEN = qs.get('dongbang') === '1';
 const S = {
   mode: 'pomodoro', status: 'idle', species: store.species, hero: store.hero,
@@ -567,12 +609,13 @@ let renderer, scene, camera, composer, bloomPass, gradePass, bloomTarget;
 let webglOK = true;
 const cv = $('#scene');
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: false });
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.LinearEncoding;
   renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0x000000, 0);
   if (!renderer.getContext()) throw new Error('WebGL context missing');
 } catch (err) {
   webglOK = false;
@@ -602,7 +645,8 @@ function shoreZ(x) {
   // Đường bờ biển cong tự nhiên ôm vịnh hoàng hôn
   return -2.85 - 0.52 * Math.cos(x * 0.085) + 0.16 * Math.sin(x * 0.21 + 0.5);
 }
-function terrainY(x, z) {
+function terrainY(x, z) { return 0; }
+function terrainCu(x, z) {
   const w = CONFIG.world;
   const sz = shoreZ(x);
   const dShore = z - sz; // >0: trên bãi cát, <0: đáy biển nông
@@ -756,14 +800,15 @@ function makeBlobShadow(rx, rz, opacity) {
     new THREE.PlaneGeometry(rx * 2, rz * 2),
     new THREE.MeshBasicMaterial({
       map: blobShadowTex,
-      color: linHex(CONFIG.look.blobColor),
+      color: linHex(0x101a26),
       transparent: true,
-      opacity: opacity !== undefined ? opacity : CONFIG.look.blobOpacity,
-      depthWrite: false
+      opacity: Math.min(0.85, 1.7 * (opacity !== undefined ? opacity : CONFIG.look.blobOpacity)),
+      depthWrite: false, depthTest: false
     })
   );
+  Object.assign(m.material, { transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
   m.rotation.x = -Math.PI / 2;
-  m.renderOrder = 1;
+  m.renderOrder = -25;
   return m;
 }
 function placeBlobAt(mesh, x, z) {
@@ -810,6 +855,7 @@ function getOutlineMat(thickness, colorHex) {
   return m;
 }
 function addToonOutline(mesh, thickness, colorHex) {
+  return;
   if (!mesh || !mesh.geometry || !mesh.geometry.attributes || !mesh.geometry.attributes.normal) return mesh;
   const ol = new THREE.Mesh(mesh.geometry, getOutlineMat(thickness !== undefined ? thickness : 0.012, colorHex !== undefined ? colorHex : 0x3f273b));
   ol.renderOrder = -1;
@@ -1282,10 +1328,43 @@ let sparkleTex, softGlowTex, petalTex, coffeeSteamRibbons = [], coffeeSteamPuffs
 let companionRig = null, spriteHeroRig = null, giftObj = null, sunLight = null;
 let treeFit = 0.9; // hệ số thu cây để tán không bao giờ đè khung đồng hồ (tính trong fitTreeToUI)
 
+const thienNhien = { isl: null, sh: null, update() {} };
+function canhDungSan() {
+  skyUniforms = { uTime: { value: 0 }, uMay: { value: 0 }, uDusk: { value: 0 } }; oceanUniforms = { uTime: { value: 0 }, uDusk: { value: 0 } }; auroraUniforms = { uTime: { value: 0 }, uAlpha: { value: 0 } };
+  starsPoints = { material: {} }; birdsGroup = new THREE.Group(); lighthouseGlow = { scale: { setScalar() {} } }; lighthouseBeam = { rotation: { y: 0 } };
+  nenDat(khungNay); if (location.protocol !== 'file:') try { nenSong = NenSong($('#nenSong'), {"bien-doc": {"am": 0.01286, "chan": 0.5032, "loe": 1}, "bien-ngang": {"am": 0.02294, "chan": 0.5369, "loe": 1}, "hosen-doc": {"am": 0.01138, "chan": 0.5032, "loe": 0}, "hosen-ngang": {"am": 0.0102, "chan": 0.5369, "loe": 0}}); } catch (e) { console.warn(e); }
+  if (nenSong) { datMuc(); nenSong.coMoi(innerWidth, innerHeight, 0); nenSong.doi(MAP.id, khungNay); }
+}
+const banChe = {};
+/* ===== CÁC CẢNH HỌC. Thêm cảnh mới = thêm một mục ở CANH + bộ ảnh nen/<id>-ngang..., nen/<id>-doc... ===== */
+const CANH = {
+  hosen: { id: 'hosen', ten: 'Hồ sen', dot: '#ff8fb3', phu: 'Hồ Sen Dưới Bóng Cây', nang: [0.668, 0.682, -0.297], shade: [0.38, 0.43, 0.51], warm: [0.90, 0.83, 0.73], rim: [1.25, 1.02, 0.62], bong: [0x0d1622, 0.50], bongNV: [[0.50, 0.60, -0.62], [0.012, 0.022, 0.040], 0.66], nen: '#5d7a58', cay: [1, 1, 1], nuoc: 'Nước xa, rất êm', tren: [0.50, 0.62, 0.80], duoi: [0.36, 0.33, 0.26], tia: [1.75, 1.40, 0.95] },
+  bien: { id: 'bien', ten: 'Biển hoàng hôn', dot: '#ff9d5c', phu: 'Biển Hoàng Hôn', nang: [0.135, 0.36, -0.92], shade: [0.62, 0.44, 0.47], warm: [1.02, 0.72, 0.52], rim: [1.95, 1.10, 0.48], bong: [0x160414, 0.52], bongNV: [[0.13, 0.50, -0.86], [0.060, 0.010, 0.052], 0.62], nen: '#c98a7a', cay: [1.10, 0.80, 0.66], nuoc: 'Sóng biển êm', tren: [0.66, 0.50, 0.66], duoi: [0.62, 0.40, 0.32], tia: [2.0, 1.10, 0.55] }
+};
+let MAP = CANH[qs.get('canh')] || CANH[store.canh] || CANH.hosen, nenSong = null, sanBong = null;
+const MAY_YEU = (navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4 || Math.min(screen.width, screen.height) < 700;
+const NANG = new THREE.Vector3(...MAP.nang).normalize();
+const canhU = { tren: { value: new THREE.Vector3(...MAP.tren) }, duoi: { value: new THREE.Vector3(...MAP.duoi) }, tia: { value: new THREE.Vector3(...MAP.tia) }, cay: { value: new THREE.Vector3(...MAP.cay) } };
+function nenDat(ten) { const u = 'nen/' + MAP.id + '-' + ten + '-nho.webp'; $('#nenAnh').src = u; $('#nen').style.setProperty('--anh', 'url(' + u + ')'); if (nenSong) nenSong.doi(MAP.id, ten); }
+function apCanh() {
+  NANG.set(...MAP.nang).normalize(); if (sunVec) sunVec.copy(NANG); if (sunLight) sunLight.position.copy(NANG).multiplyScalar(14); ['tren', 'duoi', 'tia', 'cay'].forEach(k => canhU[k].value.set(...MAP[k]));
+  if (sanBong) { sanBong.material.color.setHex(MAP.bong[0]); sanBong.material.opacity = MAP.bong[1]; }
+  Object.assign(CONFIG.look.hero, { shade: MAP.shade, warm: MAP.warm, rim: MAP.rim }); if (window.VTT_NV) { const u = window.VTT_NV.uniforms; u.uShade.value.set(...MAP.shade); u.uWarm.value.set(...MAP.warm); u.uRimC.value.set(...MAP.rim); u.uDatHuong.value.set(...MAP.bongNV[0]).normalize(); u.uC.value.setRGB(...MAP.bongNV[1]); u.uA.value = MAP.bongNV[2]; }
+  document.body.dataset.canh = MAP.id; $('#nen').style.background = document.body.style.background = MAP.nen; AMB.waves.name = MAP.nuoc; const s = document.querySelector('.brand small'); if (s) s.textContent = MAP.phu + ' · Thật Dễ Học Toán'; document.title = 'Vườn Tập Trung · ' + MAP.ten;
+}
+function doiCanh(id) { if (!CANH[id] || MAP.id === id) return; MAP = CANH[id]; store.canh = id; saveStore(); apCanh(); nenDat(khungNay); if (AU.on.waves) { AU.on.waves(); AU.on.waves = startAmb('waves'); } }
+/* Máy chậm thật (hai lần đo liền đều dưới 40 khung hình/giây) mới bớt độ nét. Bớt mà không mượt hơn thì trả lại như cũ và thôi. */
+const MUC = [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
+function tuHa(nowP) {
+  if (doThoi || nowP < 8000) return; if (document.hidden || !document.hasFocus()) { doT = 0; doCham = 0; return; } if (!doT) { doT = nowP; doN = 0; return; }
+  doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= 40) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
+  if (doTruoc && f < doTruoc * 1.12 && f > 20) { muc--; doThoi = true; } else if (muc < 3) { doTruoc = f; muc++; } else { doThoi = true; return; } datMuc(); handleResize();
+}
+function datMuc() { if (nenSong) nenSong.mucDo(MUC[muc][1], MUC[muc][2], !MAY_YEU && muc < 2); }
+
 function initThree() {
   if (!webglOK) return;
   scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(linHex(CONFIG.world.fogColor).getHex(), CONFIG.world.fogDensity);
 
   const aspect = innerWidth / Math.max(1, innerHeight);
   camera = new THREE.PerspectiveCamera(aspect < 0.8 ? 50 : 38, aspect, 0.1, 420);
@@ -1314,15 +1393,17 @@ function initThree() {
 
   scene.environment = null;
 
-  buildSkyAndAtmosphere();
-  buildStarSea();
-  buildDistantHeadlands();
-
+  canhDungSan();
   buildLittlePlanet();
-  buildPlanetFlora();
-  buildPlanetLandmarks();
-
   buildDeskAndProps();
+  { // bàn ghế đã nằm trong cảnh dựng sẵn: chỉ giữ cốc nước, hơi nước; thêm khối vô hình để bàn che đúng phần thân nhân vật
+    const D = deskGroup.userData, giu = new Set([D.cup.parent, ...D.steam, deskLampLight, spiritObj]); deskGroup.children.forEach(o => { if (!giu.has(o) && !o.isLight) o.visible = false; });
+    D.paper = [0, 0.744, 0.12]; D.cup.parent.position.y = 0.737; D.mug = [0.36, 0.737, 0.16];
+    D.cup.parent.traverse(o => { o.castShadow = false; });
+    vatThat(giftObj, 0.35); vatThat(wateringCanObj, 0.8); vatThat(D.cup.parent, 0.9);
+    for (const [ten, K] of [['doc', window.VTT_BAN_DOC], ['ngang', window.VTT_BAN]]) { const giai = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(giai(K.p)), 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(giai(K.i)), 1)); const m = banChe[ten] = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); m.renderOrder = -50; m.frustumCulled = false; m.visible = ten === khungNay; scene.add(m); }
+    const san = new THREE.Mesh(new THREE.PlaneGeometry(16, 9).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: 0x0d1622, opacity: 0.50, depthWrite: false })); san.position.set(0, 0.012, 2.0); san.receiveShadow = true; san.renderOrder = -40; scene.add(san); sanBong = san;
+  }
   buildSpiritAndButterfly();
 
   treeSystem = createTreeSystem();
@@ -1348,52 +1429,11 @@ function initThree() {
 }
 
 function setupComposer() {
-  const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
-  const dpr = renderer.getPixelRatio();
-  const rw = Math.max(1, Math.round(w * dpr)), rh = Math.max(1, Math.round(h * dpr));
-  // Half-float: dải màu trời chuyển mượt, không bị sọc 8-bit
-  const rtType = (renderer.capabilities.isWebGL2 && renderer.extensions.has('EXT_color_buffer_float')) ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  try {
-    if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function') {
-      bloomTarget = new THREE.WebGLMultisampleRenderTarget(rw, rh, {
-        format: THREE.RGBAFormat, type: rtType, encoding: THREE.LinearEncoding
-      });
-      bloomTarget.samples = Math.min(4, renderer.capabilities.maxSamples || 4);
-    } else {
-      bloomTarget = new THREE.WebGLRenderTarget(rw, rh, {
-        format: THREE.RGBAFormat, type: rtType, encoding: THREE.LinearEncoding
-      });
-    }
-    composer = new THREE.EffectComposer(renderer, bloomTarget);
-    composer.setPixelRatio(dpr);
-    composer.setSize(w, h);
-    composer.addPass(new THREE.RenderPass(scene, camera));
-    bloomPass = new THREE.UnrealBloomPass(
-      new THREE.Vector2(rw, rh),
-      CONFIG.world.bloomStrength,
-      CONFIG.world.bloomRadius,
-      CONFIG.world.bloomThreshold
-    );
-    composer.addPass(bloomPass);
-    // Bỏ ACES (làm cam ngả vàng chanh). Chỉ nén nhẹ vùng sáng, tối góc nhẹ và rải hạt chống sọc màu.
-    const GradeShader = {
-      uniforms: { tDiffuse: { value: null }, uVig: { value: 0.20 } },
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `
-        uniform sampler2D tDiffuse; uniform float uVig; varying vec2 vUv;
-        void main(){
-          vec3 c = max(texture2D(tDiffuse, vUv).rgb, vec3(0.0));
-          vec3 hi = 0.80 + 0.20 * (1.0 - exp(-(c - 0.80) / 0.20));
-          c = mix(c, hi, step(vec3(0.80), c));
-          c *= 1.0 - uVig * smoothstep(0.40, 0.95, distance(vUv, vec2(0.5)));
-          float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-          gl_FragColor = vec4(c + n * 0.0045 * sqrt(c + 0.002), 1.0);
-        }`
-    };
-    gradePass = new THREE.ShaderPass(GradeShader);
-    composer.addPass(gradePass);
-    composer.addPass(new THREE.ShaderPass(THREE.GammaCorrectionShader));
-  } catch (e) { composer = null; }
+  const gl2 = renderer.capabilities.isWebGL2, RT = gl2 && THREE.WebGLMultisampleRenderTarget ? THREE.WebGLMultisampleRenderTarget : THREE.WebGLRenderTarget, rt = new RT(4, 4, { format: THREE.RGBAFormat, type: gl2 && renderer.extensions.has('EXT_color_buffer_float') ? THREE.HalfFloatType : THREE.UnsignedByteType }); if (rt.samples !== undefined) rt.samples = 4;
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending, uniforms: { t: { value: rt.texture } }, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `uniform sampler2D t; varying vec2 v; void main(){ vec4 c = max(texture2D(t, v), 0.0); float a = clamp(c.a, 0.0, 1.0); vec3 k = c.rgb / max(a, 0.004); k = mix(k, 0.80 + 0.20 * (1.0 - exp(-(k - 0.80) / 0.20)), step(vec3(0.80), k)); k = pow(k, vec3(0.4545)); gl_FragColor = vec4(k * a, a); }` });
+  const sc = new THREE.Scene(), cm = new THREE.Camera(); sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); let W = 1, H = 1, P = 1; const cap = () => rt.setSize(Math.round(W * P), Math.round(H * P));
+  composer = { setPixelRatio(p) { P = p; cap(); }, setSize(w, h) { W = w; H = h; cap(); }, render() { renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, camera); renderer.setRenderTarget(null); renderer.clear(); renderer.render(sc, cm); } };
 }
 
 /* =====================================================================
@@ -1592,7 +1632,7 @@ const ROLLER_GLSL = `
   float rollAmp(float ph) { return smoothstep(0.02, 0.45, ph) * smoothstep(1.0, 0.90, ph); }
 `;
 function buildStarSea() {
-  oceanUniforms = { uTime: { value: 0 }, uSun: { value: sunVec }, uDusk: { value: 0 } };
+  oceanUniforms = { uIsl: { value: thienNhien.isl }, uTime: { value: 0 }, uSun: { value: sunVec }, uDusk: { value: 0 } };
   // Lưới dồn dày ở gần bờ để con sóng cuộn có hình khối thật, thưa dần ra xa
   const geo = new THREE.PlaneGeometry(2, 1, 120, 120);
   geo.rotateX(-Math.PI / 2);
@@ -1621,7 +1661,7 @@ function buildStarSea() {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uDusk; uniform vec3 uSun;
+      uniform float uTime, uDusk; uniform vec3 uSun; uniform sampler2D uIsl;
       varying vec3 vW; varying float vShoreD;
       ${SUNSET_SKY_GLSL}
       ${ROLLER_GLSL}
@@ -1650,21 +1690,27 @@ function buildStarSea() {
         float w3 = vnoise(vec2(vW.x * 1.25 + uTime * 0.12, vW.z * 3.4 - uTime * 0.85));
         float tone = 0.5 + (w1 - 0.5) * 0.80 + (w2 - 0.5) * mix(0.34, 0.26, near) + (w3 - 0.5) * 0.42 * near;
 
-        vec3 dark  = mix(${glC(0xe3a3ac)}, ${glC(0x9a8cc0)}, smoothstep(0.010, 0.085, v));
-        dark       = mix(dark, ${glC(0x6189b0)}, smoothstep(0.10, 0.30, v));
-        vec3 light = mix(${glC(0xffcdb4)}, ${glC(0xdcb0cc)}, smoothstep(0.010, 0.10, v));
-        light      = mix(light, ${glC(0xa8cbdc)}, smoothstep(0.12, 0.32, v));
-        float sp = exp(-az * az * 11.0);
-        light = mix(light, mix(${glC(0xffe0b4)}, ${glC(0xf6dccf)}, near), sp * 0.60);
-        vec3 col = mix(dark, light, smoothstep(0.16, 0.90, tone));
+        float sp = exp(-az * az * 11.0), dist = length(toCam); vec3 V = toCam / dist;
+        vec2 sl = vec2(0.0), wp2 = vW.xz + (vec2(vnoise(vW.xz * 0.45 + uTime * 0.07), vnoise(vW.zx * 0.45 - uTime * 0.06)) - 0.5) * 1.6; float fr = 0.75, ang = 1.45;
+        for (int i = 0; i < 9; i++) { float fi = float(i); vec2 dr = vec2(cos(ang), sin(ang)); float at = 1.0 / (1.0 + pow(fr * dist * 0.030, 2.0)); sl += dr * cos(dot(dr, wp2) * fr + uTime * sqrt(fr * 6.0) * 0.55 + fi * 2.1) * 0.082 * at; fr *= 1.52; ang += 2.399 + 0.35 * sin(fi * 3.7); ang = 1.57 + sin(ang) * 1.05; }
+        sl += (vec2(vnoise(vW.xz * 5.0 + uTime * 0.5), vnoise(vW.zx * 5.0 - uTime * 0.4)) - 0.5) * 0.22 / (1.0 + dist * dist * 0.012);
+        sl.x *= mix(1.0, 0.35, smoothstep(10.0, 40.0, dist)); sl.y += (w1 - 0.5) * 0.085 * smoothstep(12.0, 40.0, dist) + (w2 - 0.5) * 0.055 * smoothstep(8.0, 30.0, dist);
+        vec3 N = normalize(vec3(-sl.x, 1.0, -sl.y)), R0 = reflect(-V, N); R0.y = abs(R0.y) + 0.045 + 0.05 * smoothstep(10.0, 60.0, dist); vec3 Rr = normalize(R0);
+        vec3 sky = evalSunsetSky(Rr, uSun, uDusk);
+        float raz = atan(Rr.x, -Rr.z), rel = asin(clamp(Rr.y, 0.0, 1.0)) - 0.05; float ix = clamp(raz / 1.5 + 0.5, 0.0, 1.0) * 1023.0, i0 = floor(ix); vec4 is0 = mix(texture2D(uIsl, vec2((i0 + 0.5) / 1024.0, 0.5)), texture2D(uIsl, vec2((i0 + 1.5) / 1024.0, 0.5)), ix - i0); float inI = smoothstep(is0.x + 0.030, is0.x - 0.030, rel) * smoothstep(0.0, 0.035, is0.x);
+        sky = mix(sky, mix(${glC(0x5b4d78)}, ${glC(0xb78fae)}, is0.y * 0.5), inI * (0.62 - is0.y * 0.18));
+        float Fr = 0.05 + 0.80 * pow(1.0 - max(dot(N, V), 0.0), 3.6), dep = max(vShoreD, 0.0);
+        vec3 body = mix(${glC(0x7fc9bd)}, ${glC(0x3c90a4)}, smoothstep(0.1, 2.0, dep)); body = mix(body, ${glC(0x2c5a86)}, smoothstep(1.6, 7.0, dep)); body = mix(body, ${glC(0x47508a)}, smoothstep(8.0, 40.0, dep));
+        body *= mix(0.80, 1.22, smoothstep(-0.14, 0.16, sl.y)); vec3 col = mix(body, sky * 0.96, clamp(Fr, 0.0, 0.90));
+        col += ${glC(0xffd9a0)} * pow(max(dot(normalize(reflect(-V, N)), normalize(vec3(uSun.x, 0.16, uSun.z))), 0.0), 90.0) * 0.85 * (1.0 - uDusk * 0.5);
 
         // ---- Sóng cuộn: sườn trước sẫm, lưng sóng hứng nắng, đỉnh có bọt
         float foam = 0.0;
         for (int k = 0; k < 2; k++) {
           float fk = float(k), ph = rollPhase(uTime, fk), a = rollAmp(ph);
           float s = vShoreD - rollPos(vW.x, ph, fk);
-          col = mix(col, ${glC(0x5a82aa)}, a * 0.62 * exp(-pow((s + 0.20) / 0.20, 2.0)));
-          col = mix(col, mix(${glC(0xc6dbe6)}, ${glC(0xffe9d2)}, sp), a * 0.62 * exp(-pow((s - 0.10) / 0.20, 2.0)));
+          col = mix(col, ${glC(0x2f7f97)}, a * 0.70 * exp(-pow((s + 0.20) / 0.20, 2.0)));
+          col = mix(col, mix(${glC(0x9fdcd6)}, ${glC(0xffe3c0)}, sp), a * 0.50 * exp(-pow((s - 0.10) / 0.20, 2.0)));
           float fn = vnoise(vec2(vW.x * 2.6 + fk * 9.0, s * 5.0 + uTime * 0.4)) * 0.65 + vnoise(vec2(vW.x * 7.0, s * 13.0)) * 0.35;
           float brk = smoothstep(0.42, 0.80, ph);
           foam += a * brk * smoothstep(0.42, 0.62, fn + 0.30 * exp(-pow(s / 0.07, 2.0))) * exp(-pow((s - 0.03) / 0.13, 2.0)) * 0.95;
@@ -1678,8 +1724,8 @@ function buildStarSea() {
         float solid = (1.0 - smoothstep(0.006, 0.075, v + (n - 0.5) * 0.085)) * (0.62 + 0.38 * smoothstep(0.36, 0.60, n));
         float flecks = smoothstep(0.50, 0.62, n + (w3 - 0.5) * 0.26 * near) * (1.0 - smoothstep(0.09, 0.30, v));
         float glint = core * clamp(solid + flecks * 0.85, 0.0, 1.0) * smoothstep(0.0, 0.004, v) * (1.0 - uDusk * 0.16);
-        col = mix(col, ${glC(0xffcf9c)}, exp(-pow(az / 0.17, 2.0)) * exp(-v * 7.5) * 0.52);
-        col = mix(col, mix(${glC(0xffe4b0)}, ${glC(0xffefc6)}, solid), glint * 0.86);
+        col = mix(col, ${glC(0xffcf9c)}, exp(-pow(az / 0.17, 2.0)) * exp(-v * 9.0) * 0.40);
+        col = mix(col, mix(${glC(0xffe4b0)}, ${glC(0xffefc6)}, solid), glint * 0.80);
 
         // ---- Nước nông trong, lộ cát ướt bên dưới
         float depth = max(vShoreD * 0.24 + 0.10, 0.0);
@@ -1812,6 +1858,14 @@ function buildDistantHeadlands() {
 /* =====================================================================
    BÃI CÁT HOÀNG HÔN (CÁT KHÔ LẤP LÁNH + CÁT ƯỚT PHẢN CHIẾU GƯƠNG MẶT TRỜI!)
    ===================================================================== */
+function vatThat(g, bong) {
+  g.traverse(o => { if (!o.isMesh || !o.material || !o.material.isMeshToonMaterial) return; const m0 = o.material, c = m0.color.clone(); c.r = Math.pow(c.r, 2.2); c.g = Math.pow(c.g, 2.2); c.b = Math.pow(c.b, 2.2);
+    o.material = new THREE.ShaderMaterial({ side: m0.side, uniforms: { uTren: canhU.tren, uDuoi: canhU.duoi, uTia: canhU.tia, uC: { value: c }, uL: { value: NANG }, uB: { value: bong === undefined ? 0.5 : bong }, uE: { value: Math.min(0.5, m0.emissiveIntensity || 0) }, uDusk: skyUniforms.uDusk },
+      vertexShader: 'varying vec3 vN, vW; varying float vY; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vY = w.y; vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform vec3 uC, uL, uTren, uDuoi, uTia; uniform float uB, uE, uDusk; varying vec3 vN, vW; varying float vY; void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vW), H = normalize(uL + V), R = reflect(-V, N); float f = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        vec3 amb = mix(uDuoi, uTren, N.y * 0.5 + 0.5) + vec3(0.16, 0.14, 0.10) * max(N.z, 0.0), sun = uTia * max(dot(N, uL), 0.0) * 0.60; vec3 sky = mix(vec3(0.10, 0.14, 0.06), vec3(0.55, 0.70, 0.90), smoothstep(-0.1, 0.5, R.y));
+        vec3 c = uC * (amb * mix(0.45, 1.0, smoothstep(0.0, 0.10, vY)) + sun + uE) + sky * (0.035 + 0.45 * f) * uB + vec3(1.3, 1.1, 0.8) * pow(max(dot(N, H), 0.0), 60.0) * uB * 0.6; c *= mix(vec3(1.0), vec3(0.42, 0.40, 0.66), uDusk); gl_FragColor = vec4(c, 1.0); }` }); });
+}
 function buildLittlePlanet() {
   const w = CONFIG.world;
   const geo = new THREE.PlaneGeometry(88, 22, 160, 88);
@@ -1853,7 +1907,7 @@ function buildLittlePlanet() {
   const baseCompile = groundMat.onBeforeCompile;
   groundMat.onBeforeCompile = (shader) => {
     baseCompile(shader);
-    shader.uniforms.uWetTime = beachWetUniforms.uTime;
+    shader.uniforms.uWetTime = beachWetUniforms.uTime; shader.uniforms.uLeaf = { value: thienNhien.sh };
     shader.uniforms.uWetSun  = beachWetUniforms.uSun;
     shader.uniforms.uDusk    = skyUniforms.uDusk;
     shader.uniforms.uTreeXZ  = { value: new THREE.Vector2(w.treeX, w.treeZ) };
@@ -1862,7 +1916,7 @@ function buildLittlePlanet() {
       .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvBeachW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
-        uniform float uWetTime, uDusk; uniform vec3 uWetSun; uniform vec2 uTreeXZ; varying vec3 vBeachW;
+        uniform sampler2D uLeaf; uniform float uWetTime, uDusk; uniform vec3 uWetSun; uniform vec2 uTreeXZ; varying vec3 vBeachW;
         float bH(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float bN(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
           return mix(mix(bH(i), bH(i + vec2(1.0, 0.0)), u.x), mix(bH(i + vec2(0.0, 1.0)), bH(i + vec2(1.0, 1.0)), u.x), u.y); }
@@ -1884,7 +1938,7 @@ function buildLittlePlanet() {
               if (z < zr) { zb += z; nb += 1.0; }
             }
             if (nb < 0.5) return 1.0;
-            float pen = clamp((zr - zb / nb) * 34.0 * 0.075 / 13.0, 0.0011, 0.020), s = 0.0;
+            float pen = clamp((zr - zb / nb) * 34.0 * 0.075 / 13.0, 0.0011, 0.0085), s = 0.0;
             for (int i = 0; i < 16; i++) {
               float fi = float(i), r = sqrt((fi + 0.5) / 16.0) * pen, a = ang + fi * 2.39996;
               s += step(zr, unpackRGBAToDepth(shTex(directionalShadowMap[0], c.xy + vec2(cos(a), sin(a)) * r)));
@@ -1914,7 +1968,9 @@ function buildLittlePlanet() {
         sand = mix(sand, ${glC(0x9a745c)}, smoothstep(1.02, 0.42, td) * 0.80);
         // Bóng đổ: nâu ấm, vẫn thấy vân cát bên trong
         float sun = softSun();
-        sand *= mix(${glC(0xb3a3c0)}, vec3(1.0), sun);
+        float gs = sin(uWetTime * 0.9 + q.x * 0.3) * 0.010 + sin(uWetTime * 0.47) * 0.012; vec2 lu = vec2(q.x * 0.185 + q.y * 0.052 + gs, q.y * 0.128 + gs * 0.6 + 0.12);
+        float lf = texture2D(uLeaf, lu).r * 0.62 + texture2D(uLeaf, lu + vec2(0.0035 + gs * 0.25, 0.0025)).r * 0.38, lm = max(smoothstep(1.7, 3.6, abs(q.x - 0.2)) * smoothstep(-1.4, 0.6, q.y), smoothstep(1.1, 2.4, q.y)); sun *= 1.0 - lf * lm * 0.92;
+        sand *= mix(${glC(0x8272a6)}, vec3(1.04, 1.0, 0.95), sun);
         // Cát ướt: sẫm, bóng, loé vàng ngay dưới mặt trời
         float sw = sin(uWetTime * 0.74 + sin(q.x * 0.16) * 0.65);
         float lag = max(sw, sin(uWetTime * 0.74 - 0.9 + sin(q.x * 0.16) * 0.65));
@@ -1928,12 +1984,11 @@ function buildLittlePlanet() {
         #include <dithering_fragment>
       `);
   };
-  groundMat.customProgramCacheKey = () => 'tdht-beach-v72';
+  groundMat.customProgramCacheKey = () => 'tdht-beach-v8';
 
   const beach = new THREE.Mesh(geo, groundMat);
   beach.receiveShadow = true;
   beach.renderOrder = 1;
-  scene.add(beach);
 
   // Ụ đất cát ấm ươm mầm cây Pomodoro
   const moundY = terrainY(w.treeX, w.treeZ);
@@ -1976,7 +2031,7 @@ function buildLittlePlanet() {
     makeToonMat({ color: 0xb07a48, emissive: 0xffc858, emissiveIntensity: 0.12, shadowTint: 0x8e5238 })
   );
   seedMesh.scale.set(0.86, 1.15, 0.86);
-  seedMesh.position.set(w.treeX, moundY + 0.022, w.treeZ);
+  seedMesh.position.set(w.treeX, moundY + 0.004, w.treeZ);
   addToonOutline(seedMesh, 0.008, 0x3f2220);
   scene.add(seedMesh);
 }
@@ -2034,7 +2089,6 @@ function buildPlanetFlora() {
     g.rotation.y = rotY;
     scene.add(g);
   }
-  addCoralTwig(-1.35, -0.42, 1.05, 0.35);
   addCoralTwig( 3.55, -0.75, 0.85, -1.20);
 
   // 3. Ba viên đá cuội cạnh gốc cây (V7 rải 7 viên trông như đĩa bay)
@@ -2070,6 +2124,7 @@ function buildPlanetFlora() {
   reedGeo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   const reedMat = makeToonMat({ vertexColors: true, side: THREE.DoubleSide, shadowTint: 0xc8a08c, rimStrength: 0.0, windAmp: 0.13 });
   const reedSpots = [[-5.1, -1.35], [-5.5, -0.9], [-4.75, -1.75], [-5.9, -1.5], [-6.4, -0.7], [4.75, -1.6], [5.2, -1.15], [5.6, -1.7], [6.1, -1.0], [4.95, -2.0], [6.6, -1.6]];
+  reedSpots.length = 0;
   const reeds = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
   reedSpots.forEach(([x, z], i) => {
     dummy.position.set(x, terrainY(x, z) - 0.02, z);
@@ -2095,14 +2150,14 @@ const spriteTexCache = {};
 const rigWait = {};
 function loadRig(id) {
   if (window.VTTChar && VTTChar.ready(id)) return Promise.resolve();
-  return rigWait[id] || (rigWait[id] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'khung-xuong/du-lieu-' + id + '.js'; s.onload = ok; s.onerror = () => { delete rigWait[id]; no(); }; document.head.appendChild(s); }));
+  return rigWait[id] || (rigWait[id] = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'nhan-vat/du-lieu-' + id + '-3d.js'; s.onload = ok; s.onerror = () => { delete rigWait[id]; no(); }; document.head.appendChild(s); }));
 }
 function makeRigActor(heroId, height) {
-  const root = new THREE.Group(), blob = makeBlobShadow(0.24, 0.17, 0.42); root.add(blob);
+  const root = new THREE.Group(), blob = makeBlobShadow(0.17, 0.11, 0.50); root.add(blob);
   const A = { root, id: '', r: null, blob };
   A.set = id => { A.id = id; return loadRig(id).then(() => {
     if (A.id !== id) return; if (A.r) root.remove(A.r.root);
-    A.r = VTTChar.create(id, height || HERO_CHARS[id].height, { uDusk: skyUniforms.uDusk }); const u = A.r.uniforms, k = CONFIG.look.hero;
+    VTTChar.renderer = renderer; A.r = VTTChar.create(id, height || HERO_CHARS[id].height, { uDusk: skyUniforms.uDusk }); const u = A.r.uniforms, k = CONFIG.look.hero; window.VTT_NV = A.r; setTimeout(apCanh, 0);
     u.uSun.value = sunVec; u.uShade.value.set(...k.shade); u.uWarm.value.set(...k.warm); u.uRimC.value.set(...k.rim); root.add(A.r.root);
   }).catch(() => toast('Chưa tải được nhân vật, thử tải lại trang nhé.')); };
   A.go = (act, o) => {
@@ -2117,7 +2172,7 @@ function buildBeachSpriteCharacter(heroId) {
   const pencil = new THREE.Group(), pm = (g, c, y) => { const q = new THREE.Mesh(g, makeToonMat({ color: c, rimStrength: 0.3 })); q.position.y = y; pencil.add(q); return q; };
   pm(new THREE.CylinderGeometry(0.0085, 0.0085, 0.15, 8), 0xffb52e, 0.085); pm(new THREE.CylinderGeometry(0.009, 0.009, 0.022, 8), 0xff8fa8, 0.168); pm(new THREE.ConeGeometry(0.0085, 0.022, 8), 0x5a3a30, 0).rotation.x = Math.PI;
   pencil.rotation.set(-0.45, 0, 0.42); scene.add(pencil);
-  let last = 0; const homeCup = new THREE.Vector3(), rest = () => { const x = w.treeX + CONFIG.intro3d.plantGapX + 0.44, z = w.treeZ + CONFIG.intro3d.plantGapZ + 0.34; canP.set(x, terrainY(x, z), z); canR.set(0, 0.72, 0, 'YXZ'); };
+  const penD = new THREE.Vector3(), penQ = new THREE.Quaternion(), penUp = new THREE.Vector3(0, 1, 0); let last = 0; const homeCup = new THREE.Vector3(), rest = () => { const x = w.treeX + CONFIG.intro3d.plantGapX + 0.44, z = w.treeZ + CONFIG.intro3d.plantGapZ + 0.34; canP.set(x, terrainY(x, z), z); canR.set(0, 0.72, 0, 'YXZ'); };
   const canP = new THREE.Vector3(), canR = new THREE.Euler(0, 0, 0, 'YXZ'), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), hP = new THREE.Vector3(), hQ = new THREE.Quaternion(); let canK = 0;
 
   function applyPose(K, t) {
@@ -2132,8 +2187,8 @@ function buildBeachSpriteCharacter(heroId) {
       o.c = { seat, desk: paper[1], paper, mug, look: [K.lookX || 0, K.lookY || 0] }; o.blend = K.act === 'write' ? 0.7 : 0.55;
     } else {
       o.x = K.x; o.z = K.z; o.y = terrainY(K.x, K.z); o.yaw = K.yaw || 0; o.blend = 0.42;
-      if (K.act === 'walk') o.c = { ph: K.ph, k: K.k, step: K.step, look: -o.yaw * 0.42 };
-      else if (K.act === 'water') { const s = Math.sin(t * 1.5); o.c = { can: [s * 0.022, 0.375 + s * 0.006, 0.275] }; }
+      if (K.act === 'walk') o.c = { ph: K.ph, k: K.k, step: K.step, look: -o.yaw * 0.30 };
+      else if (K.act === 'water') { const s = Math.sin(t * 1.5); o.c = { can: [s * 0.022, 0.400 + s * 0.006, 0.250] }; }
     }
     const p = A.go(K.act, o); if (!p) return null;
     const inHand = K.act === 'water'; canK = FROZEN ? +inHand : clamp(canK + (inHand ? dt : -dt) / 0.5, 0, 1);
@@ -2144,7 +2199,10 @@ function buildBeachSpriteCharacter(heroId) {
     }
     { const k = canK * canK * (3 - 2 * canK); wateringCanObj.position.lerpVectors(canP, hP, k); wateringCanObj.position.y += Math.sin(k * Math.PI) * 0.10; wateringCanObj.quaternion.copy(qA.setFromEuler(canR)).slerp(qB.copy(hQ), k); }
     pencil.visible = K.where === 'desk' && (K.act === 'write' || K.act === 'think');
-    if (pencil.visible) A.r.hand('L', pencil.position);
+    if (pencil.visible) {
+      A.r.hand('L', v); if (p.tip) { A.r.world(p.tip, v2); penD.copy(v).sub(v2).normalize(); penD.x -= 0.25; penD.y += 0.55; penD.normalize(); pencil.scale.set(0.85, 0.72, 0.85); penQ.setFromUnitVectors(penUp, penD); pencil.position.copy(v2).addScaledVector(penD, 0.010); pencil.quaternion.slerp(penQ, FROZEN ? 1 : 0.5); }
+      else { penD.set(0.35, 0.86, 0.25).normalize(); penQ.setFromUnitVectors(penUp, penD); pencil.quaternion.slerp(penQ, FROZEN ? 1 : 0.15); pencil.position.copy(v).addScaledVector(penD, -0.055); }
+    }
     // cốc nước đi theo tay khi uống
     const cup = D.cup, f = p.cup ? p.cup[0] : 0; homeCup.set(0, 0, 0);
     if (f > 0) { A.r.hand(p.cup[2] > 0 ? 'R' : 'L', v); cup.parent.worldToLocal(v); v.x += p.cup[2] > 0 ? 0.075 : -0.075; v.y -= 0.075; cup.position.lerpVectors(homeCup, v, f); } else cup.position.copy(homeCup);
@@ -2199,7 +2257,7 @@ function buildDeskAndProps() {
     depth: 0.052, bevelEnabled: true, bevelSegments: 4, steps: 1, bevelSize: 0.018, bevelThickness: 0.016
   });
   topGeo.rotateX(Math.PI / 2);
-  const top = new THREE.Mesh(topGeo, woodMat);
+  const top = new THREE.Mesh(topGeo, [woodMat, makeToonMat({ color: 0xc98a5a, shadowTint: 0x9a6a72, rimColor: CONFIG.look.rimColor, rimStrength: 0.5 })]);
   top.position.set(0, 0.698, 0); top.castShadow = true; top.receiveShadow = true;
   addToonOutline(top, 0.012, 0x3f273b);
   deskGroup.add(top);
@@ -2373,7 +2431,7 @@ function buildDeskAndProps() {
   for (let i = 0; i < 2; i++) {
     const sm = steamShader();
     const rib = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.56, 8, 24), sm);
-    rib.position.set(0.36 + (i - 0.5) * 0.032, 1.10, 0.16); rib.scale.set(0.8, 0.8, 0.8); deskGroup.userData.steam.push(rib);
+    rib.position.set(0.40 + (i - 0.5) * 0.032, 0.955, 0.16); rib.scale.set(0.55, 0.42, 0.55); deskGroup.userData.steam.push(rib);
     rib.rotation.y = i * 1.05 + 0.22;
     rib.renderOrder = 6; deskGroup.add(rib);
     coffeeSteamRibbons.push({ mesh: rib, mat: sm });
@@ -2577,27 +2635,25 @@ const cayImg = {};
 function cayPic(url) { if (!cayImg[url]) { const i = new Image(); i.src = url; cayImg[url] = i; } return cayImg[url]; }
 
 function createImageTree(root) {
-  const geo = new THREE.PlaneGeometry(1, 1, 10, 16); geo.translate(0, 0.5, 0);
-  const U = { map: { value: null }, uTime: windUniforms.uTime, uWind: windUniforms.uWind, uWilt: { value: 0 }, uDusk: skyUniforms.uDusk };
-  const mat = new THREE.ShaderMaterial({
-    transparent: true, side: THREE.DoubleSide, uniforms: U,
-    vertexShader: `uniform float uTime, uWind, uWilt; varying vec2 vUv; void main(){ vUv = uv; vec3 p = position; float k = p.y * p.y;
-      p.x += (sin(uTime * 0.9 + p.y * 1.8) * 0.014 + sin(uTime * 2.1 + p.x * 8.0 + p.y * 6.0) * 0.005) * uWind * k + uWilt * 0.10 * k; p.y += sin(uTime * 1.7 + p.x * 9.0) * 0.003 * uWind * k; p.y *= 1.0 - 0.07 * uWilt;
+  const geo = new THREE.PlaneGeometry(1, 1, 14, 20); geo.translate(0.5, 0.5, 0);
+  const U = { map: { value: null }, uTime: windUniforms.uTime, uWind: windUniforms.uWind, uWilt: { value: 0 }, uDusk: skyUniforms.uDusk, uK: { value: new THREE.Vector4() }, uH: { value: 1 }, uCay: canhU.cay };
+  const mat = new THREE.ShaderMaterial({ transparent: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, depthWrite: false, depthTest: false, side: THREE.DoubleSide, uniforms: U,
+    vertexShader: `uniform float uTime, uWind, uWilt, uH; uniform vec4 uK; varying vec2 vUv; varying float vC; void main(){ vUv = uv; vec3 p = vec3(mix(uK.xy, uK.zw, uv), 0.0); float y = max(p.y, 0.0) / uH, k = y * y; vC = smoothstep(0.30, 0.55, y);
+      p.x += uH * k * uWind * (sin(uTime * 0.8 + y * 1.6) * 0.011 + sin(uTime * 1.9 + p.x * 2.2 + y * 4.0) * 0.005) - uWilt * 0.05 * uH * k; p.y += uH * k * uWind * sin(uTime * 1.3 + p.x * 2.6) * 0.004; p.y *= 1.0 - 0.05 * uWilt * step(0.0, p.y);
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float uWilt, uDusk; varying vec2 vUv; void main(){ vec4 t = texture2D(map, vUv); if (t.a < 0.30) discard;
-      vec3 c = pow(t.rgb, vec3(2.2)) * vec3(1.0, 0.95, 0.94); float l = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, l * vec3(1.15, 0.86, 0.62), uWilt * 0.85); c *= mix(vec3(1.0), vec3(0.70, 0.66, 0.88), uDusk * 0.6);
-      gl_FragColor = vec4(c, smoothstep(0.30, 0.70, t.a)); }`
-  });
-  const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = true; mesh.renderOrder = 3; mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
-  mesh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.5 });
+    fragmentShader: `uniform sampler2D map; uniform float uTime, uWind, uWilt, uDusk; uniform vec3 uCay; uniform vec4 uK; varying vec2 vUv; varying float vC; void main(){ vec2 m = vUv * (uK.zw - uK.xy); float s = sin(m.x * 5.0 + m.y * 3.0 + uTime * 0.7) * 0.5 + 0.5;
+      vec2 o = vec2(sin(uTime * 3.1 + m.y * 31.0 + m.x * 17.0) + 0.6 * sin(uTime * 4.7 + m.x * 43.0), sin(uTime * 2.6 + m.x * 29.0 - m.y * 19.0)) * 0.0042 * uWind * (0.35 + s) * vC / (uK.zw - uK.xy);
+      vec4 t = texture2D(map, vUv + o); if (t.a < 0.004) discard; vec3 c = pow(t.rgb, vec3(2.2)); float l = dot(c, vec3(0.3, 0.55, 0.15)); c = mix(c, l * vec3(1.20, 0.86, 0.55), uWilt * 0.85) * uCay; c *= mix(vec3(1.0), vec3(0.42, 0.40, 0.66), uDusk); gl_FragColor = vec4(c, t.a); }` });
+  const mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -30; mesh.visible = false; mesh.frustumCulled = false; root.add(mesh);
   const tx = {}; let cur = '';
-  const texOf = url => { if (!tx[url]) { const x = tx[url] = new THREE.TextureLoader().load(url); x.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4); } return tx[url]; };
+  const texOf = url => { if (!tx[url]) { const x = tx[url] = new THREE.TextureLoader().load(url); x.minFilter = THREE.LinearFilter; x.generateMipmaps = false; } return tx[url]; };
   return (id, m, h, wilt, shown) => {
     if ((cayMo || (shown && m >= CAY_MOC[0])) && cayCho(id)) cayNap(id);
     const k = shown ? cayStage(id, m) : -1; mesh.visible = k >= 0; if (k < 0) return shown && m >= CAY_MOC[0] && cayCho(id);
-    const url = CAY[id][k], T = texOf(url); if (cur !== url) { cur = url; U.map.value = T; mesh.customDepthMaterial.map = T; mesh.customDepthMaterial.needsUpdate = true; }
-    const im = T.image; if (!im || !im.width) { mesh.visible = false; return true; }
-    const H = Math.max(0.22, h) * 1.04, s = Math.min(1, 4.4 / (H * im.width / im.height)); mesh.scale.set(H * s * im.width / im.height, H * s, 1); mesh.position.y = -0.03; U.uWilt.value = wilt; return true;
+    const url = CAY[id][k], T = texOf(url), K = window.VTT_CAY_KHUNG[id][k]; if (cur !== url) { cur = url; U.map.value = T; }
+    if (!T.image || !T.image.width) { mesh.visible = false; return true; }
+    const a = CAY_MOC[k], b = [15, 45, 110, 235, 480][k], f = clamp((m - a) / (b - a), 0, 1); mesh.scale.setScalar((k ? 0.86 : 0.45) + (k ? 0.14 : 0.55) * f);
+    U.uK.value.set(K[0], K[1], K[2], K[3]); U.uH.value = K[4]; U.uWilt.value = wilt; return true;
   };
 }
 
@@ -3005,7 +3061,7 @@ function createTreeSystem() {
       if (moundBeamMesh) moundBeamMesh.scale.set(0.95 + 0.08 * Math.sin(t * 2.4), 1, 0.95 + 0.08 * Math.sin(t * 2.4));
     }
     seedMesh.visible = planted && m < 6;
-    if (seedMesh.visible) seedMesh.scale.setScalar(1 - sstep(3.5, 6, m));
+    if (seedMesh.visible) seedMesh.scale.set(0.42, 0.34, 0.42).multiplyScalar(1 - sstep(3.5, 6, m));
 
     if (!planted || m < 1.5) {
       treeScaleGrp.visible = false; sproutGrp.visible = false; topFlowerGrp.visible = false;
@@ -3462,19 +3518,21 @@ function buildParticles() {
 }
 
 function spawnBurst(pos, colHex) {
-  const mat = new THREE.SpriteMaterial({ map: sparkleTex, color: colHex || 0xffdf72, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (let i = 0; i < 20; i++) {
+  const mat = new THREE.SpriteMaterial({ map: sparkleTex, color: colHex || 0xffdf72, transparent: true, depthWrite: false });
+  for (let i = 0; i < 14; i++) {
     const sp = new THREE.Sprite(mat.clone());
-    sp.position.copy(pos); sp.scale.setScalar(0.18 + Math.random() * 0.16);
-    const a = Math.random() * TAU, el = (Math.random() - 0.15) * 1.4, v = 0.8 + Math.random() * 1.4;
+    sp.position.set(pos.x + (Math.random() - 0.5) * 0.3, pos.y + Math.random() * 0.12, pos.z); sp.scale.setScalar(0.05 + Math.random() * 0.06);
+    const a = Math.random() * TAU, el = (Math.random() - 0.15) * 1.4, v = 0.3 + Math.random() * 0.6;
     scene.add(sp);
     dustParts.push({ sp, vx: Math.cos(a) * Math.cos(el) * v, vy: Math.abs(Math.sin(el)) * v + 0.6, vz: Math.sin(a) * Math.cos(el) * v, life: 0, max: 1.2 + Math.random() * 0.5 });
   }
 }
-function spawnWaterDrop(from) {
-  if (Math.random() < 0.45) return;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlowTex, color: 0x9fe6ff, transparent: true, opacity: 0.9, depthWrite: false }));
-  sp.position.copy(from); sp.scale.setScalar(0.09);
+const giotTex = (() => { const c = document.createElement('canvas'); c.width = 16; c.height = 64; const g = c.getContext('2d'), l = g.createLinearGradient(0, 0, 0, 64); l.addColorStop(0, 'rgba(210,240,255,0)'); l.addColorStop(0.7, 'rgba(190,232,255,.75)'); l.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = l; g.beginPath(); g.ellipse(8, 32, 5, 31, 0, 0, 7); g.fill(); return new THREE.CanvasTexture(c); })();
+function spawnWaterDrop(from) { for (let i = 0; i < 2; i++) motGiot(from); }
+function motGiot(from) {
+  if (Math.random() < 0.25) return;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: giotTex, color: 0xdff4ff, transparent: true, opacity: 0.85, depthWrite: false }));
+  sp.position.copy(from); sp.position.x += (Math.random() - 0.5) * 0.035; sp.position.y += (Math.random() - 0.5) * 0.035; sp.scale.set(0.014, 0.062, 1);
   const w = CONFIG.world;
   const tx = w.treeX + (Math.random() - 0.5) * 0.22, tz = w.treeZ + (Math.random() - 0.5) * 0.18;
   const T = 0.48;
@@ -3507,7 +3565,7 @@ function updateAtmosphereParticles(dt, t, m, wilt, planted, dead, wind) {
     nextPetal = m >= 60 ? 0.28 + Math.random() * 0.32 : 0.75 + Math.random() * 0.8;
     const pMat = new THREE.MeshBasicMaterial({
       color: linHex(sp.petalColors[Math.floor(Math.random() * sp.petalColors.length)]),
-      map: petalTex, transparent: true, opacity: 0.9, side: THREE.DoubleSide
+      map: petalTex, transparent: true, opacity: 0.9, depthWrite: false, alphaTest: 0.05, side: THREE.DoubleSide
     });
     const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), pMat);
     const ty = terrainY(w.treeX, w.treeZ);
@@ -3550,7 +3608,7 @@ function updateAtmosphereParticles(dt, t, m, wilt, planted, dead, wind) {
   for (let i = waterDrops.length - 1; i >= 0; i--) {
     const d = waterDrops[i]; d.life += dt;
     if (d.life > d.max) { scene.remove(d.sp); d.sp.material.dispose(); waterDrops.splice(i, 1); continue; }
-    d.vy -= 5.2 * dt;
+    d.vy -= 5.2 * dt; d.sp.material.rotation = Math.atan2(d.vx, -d.vy);
     d.sp.position.x += d.vx * dt; d.sp.position.y += d.vy * dt; d.sp.position.z += d.vz * dt;
   }
 
@@ -3611,15 +3669,15 @@ function walkLeg(s, a, b, x0, z0, x1, z1, yaw, step) {
 function kidScene(t) {
   const st = S.status, I = CONFIG.intro, w = CONFIG.world;
   if (st === 'idle' && S.preview <= 0) {
-    const c = t % 13; return { where: 'stand', x: w.kidStandX, z: w.kidStandZ, yaw: -0.16, act: !FROZEN && c > 2 && c < 5.2 ? 'wave' : 'stand' };
+    const c = t % 13; return { where: 'stand', x: w.kidStandX, z: w.kidStandZ, yaw: -0.16, act: FROZEN ? 'stand' : c > 2 && c < 5.2 ? 'wave' : c > 7.4 && c < 11.6 ? 'rock' : 'stand' };
   }
   const s = introElapsed();
   if (st === 'focus' && s < I.walkEnd) {
     const G = CONFIG.intro3d, px = w.treeX + G.plantGapX, pz = w.treeZ + G.plantGapZ, base = { where: 'stand', x: px, z: pz, yaw: -0.80 };
-    if (s < I.reachTree) return walkLeg(s, 0, I.reachTree, w.kidStandX, w.kidStandZ, px, pz, -0.86, 0.105);
+    if (s < I.reachTree) return walkLeg(s, 0.12, I.reachTree - 0.10, w.kidStandX, w.kidStandZ, px, pz, -1.22, 0.112);
     if (s < I.crouchEnd) return Object.assign(base, { act: 'plant' });
     if (s < I.waterEnd) return Object.assign(base, { act: 'water' });
-    const dr = w.deskRotY; return walkLeg(s, I.waterEnd + 0.25, I.walkEnd, px, pz, w.deskX + Math.sin(dr) * 0.52 * w.deskScale, w.deskZ + Math.cos(dr) * 0.52 * w.deskScale, 0.86, 0.125);
+    const dr = w.deskRotY; return walkLeg(s, I.waterEnd + 0.25, I.walkEnd, px, pz, w.deskX + Math.sin(dr) * 0.52 * w.deskScale, w.deskZ + Math.cos(dr) * 0.52 * w.deskScale, 1.22, 0.125);
   }
   if (st === 'dead') return { where: 'desk', act: 'headdown' };
   if (S.away) return { where: 'desk', act: 'look', lookX: -0.5, lookY: 0.05 };
@@ -3642,35 +3700,23 @@ window.addEventListener('pointermove', e => {
   mouseNY = (e.clientY / Math.max(1, innerHeight)) * 2 - 1;
 });
 
+function doiKhung() {
+  const moi = khungDoc() ? 'doc' : 'ngang'; if (moi === khungNay || !deskGroup || !treeSystem) return; const w = CONFIG.world, x0 = w.treeX, z0 = w.treeZ; khungNay = moi; Object.assign(w, VI_TRI[moi]); CONFIG.intro3d.plantGapX = VI_TRI[moi].gapX;
+  [treeSystem.root, moundRingMesh, moundBeamMesh, seedMesh].forEach(o => { if (o) { o.position.x += w.treeX - x0; o.position.z += w.treeZ - z0; } });
+  deskGroup.position.set(w.deskX, 0, w.deskZ); deskGroup.scale.setScalar(w.deskScale); giftObj.position.set(w.gift.x, 0, w.gift.z); banChe.doc.visible = moi === 'doc'; banChe.ngang.visible = moi === 'ngang'; nenDat(moi);
+}
 function handleResize() {
   if (!webglOK) return;
+  doiKhung();
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = w / h, land = w > h && h < 500, mobile = land || w < 700;
-  const dpr = Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.75);
+  const dpr = (MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   camera.aspect = asp;
-  camera.fov = land ? 33 : mobile ? 50 : 37;
-  if (land) { const a = $('#timer').getBoundingClientRect().right, b = w - $('.side').getBoundingClientRect().left; camera.setViewOffset(w, h, -Math.round((a - b) / 2), 0, w, h); } else camera.clearViewOffset();
-  camera.updateProjectionMatrix();
-
-  const groundRef = terrainY(0, 0.2);
-  if (land) {
-    camBasePos.set(-0.42, groundRef + 1.52, 8.0);
-    camBaseLook.set(-0.42, groundRef + 1.02, -16.0);
-  } else if (mobile) {
-    camBasePos.set(-0.12, groundRef + 1.95, 9.6);
-    camBaseLook.set(-0.12, groundRef + 1.86, -14.0);
-  } else {
-    camBasePos.set(0.28, groundRef + 1.56, 7.45);
-    camBaseLook.set(-0.12, groundRef + 0.96, -16.0);
-  }
-  // Mặt trời luôn nằm trọn trong khung hình; đèn đổ bóng quay theo cùng hướng
-  const sd = CONFIG.world.sunDir, el = sd[1];
-  const saz = land ? 0.035 : CONFIG.world.sunAzMobile;
-  if (mobile) sunVec.set(Math.sin(saz), el, -Math.cos(saz)).normalize();
-  else sunVec.set(sd[0], sd[1], sd[2]).normalize();
-  beachWetUniforms.uSun.value.copy(sunVec);
-  if (sunLight) { const kz = CONFIG.look.keyPos[2]; sunLight.position.set(sunVec.x / -sunVec.z * -kz, CONFIG.look.keyPos[1], kz); }
+  { const doc = khungDoc(), A = doc ? 0.5 : 2.0, f0 = (doc ? 50 : 37) * Math.PI / 360; camera.fov = 2 * Math.atan(Math.tan(f0) * Math.min(1, A / asp)) * 180 / Math.PI; camera.updateProjectionMatrix();
+    if (doc) { camBasePos.set(-0.12, 1.95, 9.6); camBaseLook.set(-0.12, 1.86, -14); } else { camBasePos.set(0.28, 1.60, 7.45); camBaseLook.set(-0.12, 1.0, -16); } camera.position.copy(camBasePos); camera.lookAt(camBaseLook); }
+  { const dx = land ? Math.round(w * 0.155) : 0; if (dx) camera.setViewOffset(w, h, -dx, 0, w, h); else camera.clearViewOffset(); camera.updateProjectionMatrix(); $('#nen').style.setProperty('--dx', dx + 'px'); if (nenSong) nenSong.coMoi(w, h, dx); }
+  sunVec.copy(NANG); if (sunLight) sunLight.position.copy(NANG).multiplyScalar(14);
   fitTreeToUI();
   if (composer) {
     composer.setPixelRatio(dpr);
@@ -3680,24 +3726,13 @@ function handleResize() {
 }
 
 // Thu cây vừa đủ để tán (ở cỡ lớn nhất) không chạm khung đồng hồ
-function fitTreeToUI() {
-  const w = CONFIG.world, tm = $('#timer').getBoundingClientRect(), H = innerHeight;
-  const cam = camera.clone(); cam.position.copy(camBasePos); cam.lookAt(camBaseLook); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-  const y0 = terrainY(w.treeX, w.treeZ), P = new THREE.Vector3();
-  const scr = (dx, dy) => { P.set(w.treeX + dx, y0 + dy, w.treeZ).project(cam); return [(P.x * 0.5 + 0.5) * innerWidth, (0.5 - P.y * 0.5) * H]; };
-  treeFit = 0.42;
-  for (let f = w.treeScaleMax; f >= 0.42; f -= 0.02) {
-    const right = scr(2.16 * f, 2.4 * f)[0], top = scr(0, 3.86 * f)[1];
-    const left = scr(-2.16 * f, 2.4 * f)[0];
-    if (innerWidth > H && H < 500 ? left > tm.right + 6 && top > 6 : (right < tm.left - 8 || top > tm.bottom + 6) && (left > -14 || innerWidth < 700)) { treeFit = f; break; }
-  }
-}
+function fitTreeToUI() { treeFit = khungDoc() ? 0.62 : 1; }
 
-let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
+let nenToi = ''; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
 function frame(ts) {
   requestAnimationFrame(frame);
   if (!webglOK) return;
-  const nowP = performance.now();
+  const nowP = performance.now(); if (!FROZEN) tuHa(nowP);
   fpsCount++;
   if (nowP - fpsLastAt >= 600) {
     const fpsEl = $('#fpsLab');
@@ -3716,6 +3751,8 @@ function frame(ts) {
   skyUniforms.uTime.value = t; skyUniforms.uMay.value = mayT0 ? (FROZEN ? 1 : sstep(0, 1500, nowP - mayT0)) : 0;
   skyUniforms.uDusk.value = sstep(240, 500, m);
   starsPoints.material.opacity = skyUniforms.uDusk.value * 0.85; // sao chỉ hiện khi trời đã sẫm
+  { const d = skyUniforms.uDusk.value.toFixed(2); if (d !== nenToi) { nenToi = d; $('#nen').style.setProperty('--toi', d); } }
+  if (nenSong) nenSong.ve(t, windVal * 1.25);
   oceanUniforms.uTime.value = t;
   oceanUniforms.uDusk.value = skyUniforms.uDusk.value;
   beachWetUniforms.uTime.value = t;
@@ -3771,11 +3808,11 @@ function frame(ts) {
   coffeeSteamRibbons.forEach(r => { r.mat.uniforms.uTime.value = t; });
   coffeeSteamPuffs.forEach(sp => {
     const f = (t * 0.42 + sp.userData.ph) % 1;
-    sp.position.y = 0.87 + f * 0.56;
+    sp.position.y = 0.86 + f * 0.24;
     sp.position.x = 0.36 + Math.sin(t * 2.2 + sp.userData.ph * 12) * 0.044 * f - f * 0.065 * windVal;
     sp.position.z = 0.16 + Math.cos(t * 1.7 + sp.userData.ph * 9) * 0.02 * f;
-    sp.material.opacity = Math.sin(f * Math.PI) * 0.30;
-    sp.scale.setScalar(0.09 + f * 0.15);
+    sp.material.opacity = Math.sin(f * Math.PI) * 0.16;
+    sp.scale.setScalar(0.06 + f * 0.07);
   });
 
   // Sự kiện gieo hạt đúng 1.4 giây đầu
@@ -3827,13 +3864,10 @@ function frame(ts) {
     camera.position.copy(camBasePos);
     camera.lookAt(camBaseLook);
   } else {
-    const breathY = Math.sin(t * 0.42) * 0.04;
-    camera.position.x = lerp(camera.position.x, camBasePos.x + mouseNX * 0.28, 0.04);
-    camera.position.y = lerp(camera.position.y, camBasePos.y + breathY - mouseNY * 0.12, 0.04);
-    camera.position.z = lerp(camera.position.z, camBasePos.z, 0.05);
-    camera.lookAt(camBaseLook.x + mouseNX * 0.08, camBaseLook.y, camBaseLook.z);
+    camera.position.copy(camBasePos); camera.lookAt(camBaseLook);
   }
 
+  thienNhien.update(t, windVal, camera);
   // Cập nhật hướng mặt trời trong view-space cho rim ngược sáng & vị trí blob shadow
   camera.updateMatrixWorld();
   toonSharedUniforms.uSunView.value.copy(sunVec).transformDirection(camera.matrixWorldInverse).normalize();
@@ -3994,7 +4028,7 @@ const AMB = {
     plan(o, until) { while (o.t < until) { musicChord(o.i++, o.t, o.out, o.bag); o.t += MUSIC.beat * 8; } }
   },
   waves: {
-    name: 'Sóng xa, rất êm',
+    name: 'Nước xa, rất êm',
     init(o) {
       const lp = mk.filt('lowpass', 150, 0.3), g = mk.gain(0.17); mk.noise('brown', lp, o.bag); lp.connect(g); g.connect(o.out);
       o.lp = mk.filt('lowpass', 210, 0.2); o.lp2 = mk.filt('lowpass', 620, 0.1); o.g = mk.gain(0.05); mk.noise('pink', o.lp, o.bag); o.lp.connect(o.lp2); o.lp2.connect(o.g); o.g.connect(o.out); o.t = AU.ctx.currentTime + 1;
@@ -4100,9 +4134,9 @@ function enterReturnWait(kind) {
     sendSystemNotification('Vườn Tập Trung · Hết giờ nghỉ', 'Quay lại phòng học trong 30 giây để học tiếp vòng mới nhé.');
   } else {
     $('#rTitle').textContent = 'Hết giờ hẹn! Xác nhận tại phòng học';
-    $('#rDesc').textContent = 'Thời gian hẹn giờ đã hết. Bấm xác nhận trong ' + CONFIG.returnGraceSeconds + ' giây để lưu cây vào vườn và nhận xu (quá 30 giây cây sẽ héo nhé).';
-    $('#btnReturnOk').textContent = 'Xác nhận có mặt · Lưu cây và nhận xu';
-    sendSystemNotification('Vườn Tập Trung · Hết giờ hẹn', 'Quay lại phòng học và bấm xác nhận trong 30 giây để nhận cây và xu nhé.');
+    $('#rDesc').textContent = 'Thời gian hẹn giờ đã hết. Bấm xác nhận trong ' + CONFIG.returnGraceSeconds + ' giây để lưu cây vào vườn' + (XU.on ? ' và nhận xu' : '') + ' (quá 30 giây cây sẽ héo nhé).';
+    $('#btnReturnOk').textContent = 'Xác nhận có mặt · Lưu cây';
+    sendSystemNotification('Vườn Tập Trung · Hết giờ hẹn', 'Quay lại phòng học và bấm xác nhận trong 30 giây để nhận cây nhé.');
   }
   $('#returnAlert').classList.add('show');
   updateReturnAlert(); renderSetup(); updateUI();
@@ -4132,7 +4166,7 @@ function killReturnTimeout() {
   const reason = kind === 'break'
     ? 'Đã hết giờ nghỉ nhưng em không quay lại phòng học'
     : 'Đã hết thời gian hẹn giờ nhưng em không bấm xác nhận quay lại phòng học';
-  openModal(`<h2>Cây đã héo</h2><div class="sub">${reason} trong ${CONFIG.returnGraceSeconds} giây nên phiên này không được tính giờ và không cộng xu. Lần sau nhớ quay lại đúng giờ nhé.</div>
+  openModal(`<h2>Cây đã héo</h2><div class="sub">${reason} trong ${CONFIG.returnGraceSeconds} giây nên phiên này không được tính giờ${XU.on ? ' và không cộng xu' : ''}. Lần sau nhớ quay lại đúng giờ nhé.</div>
   <div class="mact"><button class="btn primary" id="again">Trồng cây mới</button></div>`, () => { $('#again').onclick = () => resetIdle(); }, true);
 }
 function startFocus() {
@@ -4140,6 +4174,7 @@ function startFocus() {
   if (S.status === 'break' || S.status === 'breakDone') { S.cycle++; S.phaseMs = 0; }
   else {
     resetIdle(true); S.introT0 = performance.now(); S.preview = 0; $('#pv').value = 0; $('#pvLab').textContent = '0 phút';
+    xuBatDau();
     if (S.mode === 'countdown') S.cdMin = clamp(Math.round(S.cdMin) || 45, 5, 600);
   }
   S.status = 'focus'; S.away = false; S.lastTick = performance.now(); requestWake(); renderSetup(); updateUI();
@@ -4153,6 +4188,7 @@ function resetIdle(silent) {
 function tick() {
   const now = performance.now();
   if (S.status === 'focus') {
+    xuNhac();
     if (S.away) { if ((Date.now() - S.awayStart) / 1000 > CONFIG.graceSeconds) kill(); }
     else {
       const gap = now - S.lastTick;
@@ -4201,22 +4237,22 @@ function kill() {
   const min = S.sessionMs / 60000;
   if (min >= 0.5) { store.trees.push({ d: Date.now(), min: +min.toFixed(2), mode: S.mode, species: S.species, dead: true }); saveStore(); }
   sfx('dead'); renderSetup(); updateUI();
-  openModal(`<h2>Cây đã héo</h2><div class="sub">Em đã rời màn hình quá ${CONFIG.graceSeconds} giây nên phiên này không được tính giờ và không cộng xu. Lần sau cố giữ màn hình đến hết giờ nhé.</div>
+  openModal(`<h2>Cây đã héo</h2><div class="sub">Em đã rời màn hình quá ${CONFIG.graceSeconds} giây nên phiên này không được tính giờ${XU.on ? ' và không cộng xu' : ''}. Lần sau cố giữ màn hình đến hết giờ nhé.</div>
   <div class="mact"><button class="btn primary" id="again">Trồng cây mới</button></div>`, () => { $('#again').onclick = () => resetIdle(); }, true);
 }
 function finishSession(auto) {
-  const min = S.sessionMs / 60000; let xu = 0; const saved = min >= CONFIG.minSaveMinutes;
+  const min = S.sessionMs / 60000; const saved = min >= CONFIG.minSaveMinutes;
   if (saved) {
-    xu = coinsFor(min);
     store.trees.push({ d: Date.now(), min: +min.toFixed(2), mode: S.mode, species: S.species, dead: false });
-    store.coins += xu; const dk = dayKey(); store.days[dk] = (store.days[dk] || 0) + min; saveStore();
+    const dk = dayKey(); store.days[dk] = (store.days[dk] || 0) + min; saveStore();
   }
   S.status = 'done'; releaseWake(); sfx('end'); renderSetup(); updateUI();
   const st = stageAt(min), sp = SPECIES[S.species];
-  openModal(saved ? `<h2>${auto ? 'Hoàn thành!' : 'Kết thúc phiên học'}</h2><div class="big">${fmtDur(min)}</div><div class="sub">Cây <b>${sp.name}</b> đạt mốc <b>${st.name}</b> và đã được cất vào Vườn của em.<br>Em nhận được <b style="color:#ffd257">+${xu} xu</b>.</div>
+  openModal(saved ? `<h2>${auto ? 'Hoàn thành!' : 'Kết thúc phiên học'}</h2><div class="big">${fmtDur(min)}</div><div class="sub">Cây <b>${sp.name}</b> đạt mốc <b>${st.name}</b> và đã được cất vào Vườn của em.<br><span id="xuKq"></span></div>
     <div class="mact"><button class="btn ghost" id="seeG">Xem vườn</button><button class="btn primary" id="again">Trồng cây mới</button></div>`
     : `<h2>Phiên quá ngắn</h2><div class="sub">Phiên dưới ${CONFIG.minSaveMinutes} phút nên chưa được lưu. Thử lại với một phiên dài hơn nhé.</div><div class="mact"><button class="btn primary" id="again">Trồng cây mới</button></div>`,
     () => { $('#again').onclick = () => resetIdle(); const g = $('#seeG'); if (g) g.onclick = () => { resetIdle(true); updateUI(); renderSetup(); openGarden(); }; }, true);
+  if (saved) xuNhan(min);
 }
 
 /* =====================================================================
@@ -4250,10 +4286,12 @@ function renderSetup() {
   el.innerHTML = `<span class="cfg-wrap" id="cfgMenuWrap">
       <button class="chip" id="cfgToggleBtn" type="button"><span class="sdot" style="background:${curSp.dot};color:${curSp.dot}"></span>${summary} · Chỉnh ▾</button>
       <div class="cfg-pop${cfgMenuOpen ? ' open' : ''}" id="cfgPop">
-        ${Object.keys(HERO_CHARS).length < 2 ? '' : `<div class="cfg-lbl">Chọn nhân vật trên bãi biển</div>
+        ${Object.keys(HERO_CHARS).length < 2 ? '' : `<div class="cfg-lbl">Chọn nhân vật</div>
         <div class="cfg-list">${Object.values(HERO_CHARS).map(hc =>
           `<button class="cfg-item${hc.id === S.hero ? ' on' : ''}" data-heroid="${hc.id}" type="button"><span class="sdot" style="background:${hc.dot};color:${hc.dot}"></span>${hc.name}</button>`
         ).join('')}</div>`}
+        <div class="cfg-lbl">Chọn cảnh</div>
+        <div class="cfg-list">${Object.values(CANH).map(c => `<button class="cfg-item${c.id === MAP.id ? ' on' : ''}" data-canh="${c.id}" type="button"><span class="sdot" style="background:${c.dot};color:${c.dot}"></span>${c.ten}</button>`).join('')}</div>
         <div class="cfg-lbl">Chọn loài cây</div>
         <div class="cfg-list">${Object.values(SPECIES).map(sp =>
           `<button class="cfg-item${sp.id === S.species ? ' on' : ''}" data-spid="${sp.id}" type="button"><span class="sdot" style="background:${sp.dot};color:${sp.dot}"></span>${sp.short}</button>`
@@ -4274,6 +4312,7 @@ function renderSetup() {
     syncCompanionVisibility();
     renderSetup(); updateUI();
   });
+  el.querySelectorAll('button[data-canh]').forEach(b => b.onclick = () => { doiCanh(b.dataset.canh); renderSetup(); updateUI(); });
   el.querySelectorAll('button[data-spid]').forEach(b => b.onclick = () => {
     S.species = b.dataset.spid; store.species = S.species; saveStore();
     renderSetup(); updateUI();
@@ -4306,7 +4345,7 @@ function updateUI() {
   bs.hidden = st === 'focus' || st === 'returnWait';
   bs.textContent = { idle: 'Bắt đầu trồng cây', break: 'Học tiếp luôn', breakDone: 'Vào vòng tiếp theo', dead: 'Trồng cây mới', done: 'Trồng cây mới' }[st] || '';
   be.hidden = !(st === 'focus' || st === 'break' || st === 'breakDone' || st === 'returnWait');
-  $('#rule').textContent = st === 'idle' ? `Rời trang quá ${CONFIG.graceSeconds} giây, cây héo và phải đếm lại từ đầu.`
+  $('#rule').textContent = st === 'idle' ? `Rời trang quá ${CONFIG.graceSeconds} giây, cây héo và phải đếm lại từ đầu.${xuLuat()}`
     : st === 'focus' ? 'Đừng rời màn hình · cây đang lớn' : st === 'break' || st === 'breakDone' ? 'Giờ nghỉ không cần giữ màn hình' : '';
 
   const m = displayMinutes(), notStarted = st === 'idle' && S.preview <= 0;
@@ -4325,7 +4364,7 @@ function updateUI() {
     $('#stNext').textContent = st === 'dead' ? '' : `Còn ${fmtClock((nx.m - m) * 60000, true)} tới "${nx.name}"`;
     $('#stTotal').textContent = (st === 'idle' ? 'Xem thử: ' : 'Phiên này: ') + fmtDur(m);
   }
-  $('#coinTotal').textContent = store.coins;
+  $('#coinTotal').textContent = XU.today; $('#coinMax').textContent = `/${XU.dailyCap} xu`; $('#coins').title = `Xu nhận ở vườn hôm nay.${xuLuat()}`;
   const live = (st === 'focus' || st === 'break' || st === 'breakDone' || st === 'returnWait') ? coinsFor(S.sessionMs / 60000) : 0;
   $('#coinSess').textContent = live ? `+${live}` : '';
   document.title = st === 'returnWait'
@@ -4424,7 +4463,7 @@ function openStats() {
   let streak = 0; const e = new Date(); if (!(store.days[dayKey(e)] > 0)) e.setDate(e.getDate() - 1);
   while (store.days[dayKey(e)] > 0) { streak++; e.setDate(e.getDate() - 1); }
   const tot = Object.values(store.days).reduce((a, b) => a + b, 0), alive = store.trees.filter(x => !x.dead).length;
-  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ['Tổng xu', store.coins + ' xu']].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
+  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ...(XU.on ? [['Xu hôm nay', XU.today + '/' + XU.dailyCap + ' xu']] : [])].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
 }
 function openSound() {
   const ids = Object.keys(AMB);
@@ -4448,7 +4487,7 @@ function openPomoSet() {
 }
 function confirmEnd() {
   const min = S.sessionMs / 60000, ok = min >= CONFIG.minSaveMinutes;
-  openModal(`<h2>Kết thúc phiên học?</h2><div class="sub">${ok ? `Cây (${fmtDur(min)}) sẽ được cất vào vườn và em nhận <b style="color:#ffd257">+${coinsFor(min)} xu</b>.` : `Phiên mới được ${fmtDur(min)}, dưới ${CONFIG.minSaveMinutes} phút nên sẽ không được lưu.`}</div>
+  openModal(`<h2>Kết thúc phiên học?</h2><div class="sub">${ok ? `Cây (${fmtDur(min)}) sẽ được cất vào vườn${coinsFor(min) ? ` và em nhận <b style="color:#ffd257">+${coinsFor(min)} xu</b>.` : '. ' + (XU.on ? xuViSao(min) : '')}` : `Phiên mới được ${fmtDur(min)}, dưới ${CONFIG.minSaveMinutes} phút nên sẽ không được lưu.`}</div>
     <div class="mact"><button class="btn ghost" id="stay">Ở lại học tiếp</button><button class="btn primary" id="endOk">Kết thúc</button></div>`, () => { $('#stay').onclick = closeModal; $('#endOk').onclick = () => { closeModal(); $('#returnAlert').classList.remove('show'); closeSystemNotification(); finishSession(false); }; });
 }
 
@@ -4477,7 +4516,7 @@ $('#btnStart').onclick = () => { if (S.status === 'dead' || S.status === 'done')
 $('#btnEnd').onclick = confirmEnd;
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => { if (S.status !== 'idle') { toast('Kết thúc phiên đang học trước khi đổi chế độ nhé.'); return; } S.mode = b.dataset.m; renderSetup(); updateUI(); });
 $('#bSound').onclick = () => { ensureAudio(true); openSound(); };
-if ($('#soundPill')) $('#soundPill').onclick = () => { ensureAudio(true); toast('Đã bật nhạc piano êm và tiếng sóng xa.'); };
+if ($('#soundPill')) $('#soundPill').onclick = () => { ensureAudio(true); toast('Đã bật nhạc piano êm và tiếng nước xa.'); };
 updateSoundBadge(); $('#bGarden').onclick = openGarden; $('#bStats').onclick = openStats;
 $('#bFull').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
 if (!qs.has('tua')) $('#dev').classList.add('hideDev');
@@ -4505,9 +4544,11 @@ renderSetup();
 updateUI();
 initThree();
 setInterval(tick, 200);
+apCanh();
+xuMo();
 requestAnimationFrame(frame);
 // Sau khung hình đầu mới tải mây, rồi tới ảnh cây của loài đang chọn
-requestAnimationFrame(() => setTimeout(() => { const mo = () => { cayMo = true; }; setTimeout(mo, 6000); if (webglOK) napMay().then(mo); else mo(); }, 0));
+requestAnimationFrame(() => setTimeout(() => { const mo = () => { cayMo = true; }; setTimeout(mo, 6000); mo(); }, 0));
 </script>
 </body>
 </html>
