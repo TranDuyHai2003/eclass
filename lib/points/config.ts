@@ -69,6 +69,12 @@ export const POINTS = {
   pendingExpiryDays: 30,
   /** Đợt 4 app phụ huynh (11/12/2026): lần đầu học sinh có bố mẹ liên kết app → cộng một lần (spec note app ghi +30 ở thang cũ) */
   parentLink: 100,
+  /**
+   * Vườn Tập Trung (23/12/2026, thầy: "học sinh đôi khi chỉ vào treo vì xu thôi, nên cho lượng xu vừa phải").
+   * Mỗi khối học đủ `blockMinutes` phút +`perBlock`; tối đa `maxBlocksPerSession` khối mỗi cây và `dailyCap` xu mỗi ngày.
+   * Kịch trần cả tuần = 280 xu, bằng MỘT lần được duyệt "Có chữa" → treo máy không lời bằng làm bài.
+   */
+  focusGarden: { blockMinutes: 25, perBlock: 10, maxBlocksPerSession: 2, dailyCap: 40 },
 } as const;
 
 /** Các nguồn xu tự động tính vào giới hạn mỗi ngày */
@@ -80,7 +86,7 @@ export const STREAK_ACTIVITY_SOURCES = ["TEST_SUBMIT", "FINAL_TEST", "HOMEWORK_S
 /**
  * Các nguồn tính vào "xu tích luỹ" (lifetimeEarned → danh hiệu, Bảng Vàng). Xu từ HỌC, thầy thưởng và MÃ QUÀ TẶNG
  * (26/11/2026: mã quà là 1 trong 3 cách nhận xu chính thức — thầy báo xu từ mã không được cộng tích luỹ);
- * gacha, mua đồ, đổi/hoàn quà không ảnh hưởng. REVOKE (âm) trừ lại phần đã kiếm. Ngọc (GEM) không bao giờ tính.
+ * gacha, mua đồ, đổi/hoàn quà không ảnh hưởng. FOCUS_GARDEN cố ý KHÔNG có ở đây: tiêu được nhưng không đẩy Bảng Vàng / danh hiệu. REVOKE (âm) trừ lại phần đã kiếm. Ngọc (GEM) không bao giờ tính.
  */
 export const EARNING_SOURCES = [
   "TEST_SUBMIT", "ON_TIME", "TEST_SCORE", "BREAKTHROUGH", "FINAL_TEST", "HOMEWORK_SUBMIT", "HOMEWORK_PASS", "HOMEWORK_REVIEW", "STREAK", "MANUAL", "GIFTCODE", "REVOKE", "PARENT_LINK",
@@ -105,6 +111,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   ITEM: "Mua đồ trang trí",
   RESET: "Reset xu (bắt đầu tính lại)",
   PARENT_LINK: "Bố mẹ cài app phụ huynh",
+  FOCUS_GARDEN: "Vườn Tập Trung",
 };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
@@ -138,6 +145,12 @@ export const earningRules = (): { label: string; points: string; note?: string }
       note: `Mốc ${Object.keys(POINTS.streak.milestones).join(" / ")} tuần liên tiếp, mỗi tuần nộp ít nhất ${POINTS.streak.minActivities} bài`,
     },
     { on: POINTS.manual.maxPerGrant > 0, label: "Thầy thưởng", points: `+1 … +${fmt(POINTS.manual.maxPerGrant)}`, note: "Trường hợp đặc biệt" },
+    {
+      on: POINTS.focusGarden.perBlock > 0 && POINTS.focusGarden.dailyCap > 0,
+      label: "Tự học ở Vườn Tập Trung",
+      points: `+${fmt(POINTS.focusGarden.perBlock)}`,
+      note: `Mỗi ${POINTS.focusGarden.blockMinutes} phút học đủ, tối đa ${fmt(POINTS.focusGarden.dailyCap)} xu mỗi ngày. Không tính vào Bảng Vàng`,
+    },
   ];
   return rules.filter((r) => r.on).map(({ on: _on, ...r }) => r);
 };
