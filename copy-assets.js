@@ -23,6 +23,12 @@ const publicSrc = path.join(__dirname, "public");
 const publicDest = path.join(__dirname, ".next", "standalone", "public");
 copyRecursiveSync(publicSrc, publicDest);
 
+// Keep account-only game files outside public, including in standalone builds.
+copyRecursiveSync(
+  path.join(__dirname, "game-media", "bat-ngong"),
+  path.join(__dirname, ".next", "standalone", "game-media", "bat-ngong"),
+);
+
 // Copy thư mục .next/static vào standalone
 const staticSrc = path.join(__dirname, ".next", "static");
 const staticDest = path.join(
