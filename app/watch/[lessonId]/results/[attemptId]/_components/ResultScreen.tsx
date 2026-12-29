@@ -3,7 +3,7 @@ import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { ReopenAttemptButton } from "./ReopenAttemptButton";
 import { ResultReview } from "./ResultReview";
 import { FillViewport } from "@/components/layout/FillViewport";
-import { notesForAttempt } from "@/lib/redo/book";
+import { notesForAttempt, previewNotes } from "@/lib/redo/book";
 import { isRedoEnabled } from "@/lib/redo/config";
 import { PointsEarnedToast } from "@/components/points/PointsEarnedToast";
 
@@ -18,17 +18,22 @@ export async function ResultScreen({
   attempt,
   backHref,
   fallbackTitle,
-  isTeacher,
+  isTeacher: byTeacher,
+  asStudent = false,
   pointsEarned = [],
 }: {
   attempt: any;
   backHref: string;
   fallbackTitle?: string | null;
   isTeacher: boolean;
+  /** Thầy bấm "Xem như học sinh" (?xem=hoc-sinh): hiện đúng những gì em thấy, bấm thử không lưu */
+  asStudent?: boolean;
   /** Điểm thưởng nhận được từ lượt làm này (chỉ truyền khi học sinh tự xem) */
   pointsEarned?: { amount: number; source: string }[];
 }) {
   const test = attempt.test;
+  const preview = byTeacher && asStudent && !!attempt.completedAt;
+  const isTeacher = byTeacher && !preview;
 
   let solutionVideos: { title?: string; url: string }[] = Array.isArray(test.solutionVideos) ? test.solutionVideos : [];
   if (solutionVideos.length === 0 && test.videoUrl) {
@@ -79,7 +84,9 @@ export async function ResultScreen({
   const solutionPdfUrl = canSeeAnswers && test.explanation?.trim() ? test.explanation : null;
 
   // Ô "Vì sao em sai câu này?" (docs/ai-reviews/lam-lai-cau-sai): chỉ khi chính em xem bài đã nộp
-  const redoNotes = !isTeacher && canSeeAnswers && isRedoEnabled() ? await notesForAttempt(attempt.userId, attempt.id).catch(() => ({})) : {};
+  const redoNotes = !isTeacher && canSeeAnswers && isRedoEnabled()
+    ? await (preview ? previewNotes(attempt) : notesForAttempt(attempt.userId, attempt.id)).catch(() => ({}))
+    : {};
 
   return (
     // Chiếm đúng phần còn lại của màn hình (dưới banner demo nếu có) → không cuộn hai lớp
@@ -93,6 +100,8 @@ export async function ResultScreen({
       />
 
       <ResultReview
+        preview={preview}
+        key={preview ? "hoc-sinh" : "goc"}
         attemptId={attempt.id}
         testId={test.id}
         pdfUrl={test.pdfUrl}
@@ -109,7 +118,9 @@ export async function ResultScreen({
         backHref={backHref}
         title={title}
         startedLabel={formatInTimeZone(attempt.startedAt, VN_TZ, "dd/MM/yyyy")}
-        headerAction={isTeacher && attempt.completedAt ? <ReopenAttemptButton key="reopen" attemptId={attempt.id} /> : undefined}
+        headerAction={isTeacher && attempt.completedAt ? (
+          <ReopenAttemptButton attemptId={attempt.id} />
+        ) : undefined}
         durationSeconds={
           attempt.completedAt
             ? Math.max(0, Math.floor((attempt.completedAt.getTime() - attempt.startedAt.getTime()) / 1000))

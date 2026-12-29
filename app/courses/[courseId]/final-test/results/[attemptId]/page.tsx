@@ -9,8 +9,10 @@ export const dynamic = "force-dynamic";
 
 export default async function CourseFinalTestResultPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string; attemptId: string }>;
+  searchParams: Promise<{ xem?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -47,6 +49,7 @@ export default async function CourseFinalTestResultPage({
       backHref={`/courses/${courseId}/final-test`}
       fallbackTitle={attempt.test.course?.title ? `Kiểm tra cuối khoá — ${attempt.test.course.title}` : null}
       isTeacher={isTeacher}
+      asStudent={(await searchParams).xem === "hoc-sinh"}
     />
   );
 }

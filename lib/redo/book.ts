@@ -2,7 +2,8 @@
 import { prisma } from "@/lib/prisma";
 import { attemptLink } from "@/lib/student-app/notify";
 import { cluesFor, type Clue } from "./hints";
-import { questionLabel } from "./logic";
+import { canRedo, questionLabel, type GradableQuestion } from "./logic";
+import { PREVIEW } from "./preview";
 import { countBy, type CountRow } from "./reasons";
 import { levelRank } from "./traps";
 import { areaOf, type Area } from "./topics";
@@ -77,6 +78,15 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
 }
 
 export interface ReviewNote extends Clue { itemId: string; reason: string | null; note: string | null; tries: number; closed: boolean; area: Area }
+
+/** Thầy bấm "Xem như học sinh": đúng những ô em sẽ thấy ngay sau khi nộp lượt này, dựng tại chỗ, không đọc sổ của em và không ghi gì */
+export async function previewNotes(attempt: { id: string; testId: string; answers: { questionId: string; isCorrect: boolean | null }[]; test: { sections: { questions: (GradableQuestion & { id: string })[] }[] } }): Promise<Record<string, ReviewNote>> {
+  const right = new Set(attempt.answers.filter((a) => a.isCorrect === true).map((a) => a.questionId));
+  const rows = attempt.test.sections.flatMap((s) => s.questions).filter((q) => canRedo(q) && !right.has(q.id)).map((q) => ({ attemptId: attempt.id, questionId: q.id }));
+  const [{ byId }, clue] = await Promise.all([testNames([attempt.testId]), cluesFor(rows)]);
+  const area = byId.get(attempt.testId)!.area;
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: PREVIEW + r.questionId, reason: null, note: null, tries: 0, closed: false, area, ...clue(r) }]));
+}
 
 /** Ghi chú theo câu cho màn chữa bài của chính em: id câu → ghi chú */
 export async function notesForAttempt(userId: string, attemptId: string): Promise<Record<string, ReviewNote>> {

@@ -53,6 +53,9 @@ Trạng thái: lên web 29/12/2026, thử hai tuần, chỉ mở cho lớp 12B.
 - Câu `NC`: không đếm, không nhắc, không mời ghi lý do. Em xong các câu cần làm rồi mới thấy lối "Em muốn thử" (`/lam-lai?them=1`). Bảng thầy không tính là còn nợ.
 - Màn sổ lỗi mở dần: ba con số → nhóm lỗi → lỗi cụ thể → từng câu (`ReasonMap`), dùng chung cho em, thầy xem một em và cả lớp.
 
+## Xem như học sinh (thầy yêu cầu 30/12/2026)
+Nút ở màn kết quả của thầy (`?xem=hoc-sinh`): hiện đúng màn em thấy sau khi nộp, kể cả ô ghi lỗi và gợi ý bẫy, với lượt làm thử của thầy hoặc lượt của em bất kỳ, lớp nào cũng được. Dòng giả mã `xem-thu:` (`lib/redo/preview.ts`) nên bấm ghi không gửi lên máy chủ. Không áp dụng cho trang chủ, `/lam-lai`.
+
 ## Quy tắc
 - Đề đang giấu đáp án (`showAnswers = false`) thì chưa cho làm lại, vì báo đúng / sai cũng là lộ.
 - Câu nhiều ý đúng / sai phải đúng cả các ý mới được gạch.
