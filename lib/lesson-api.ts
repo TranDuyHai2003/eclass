@@ -554,3 +554,22 @@ export async function saveSolutionMarks(ctx: ApiCtx, testId: string, body: Recor
   await prisma.test.update({ where: { id: t.id }, data: { solutionAnchors: { ...data, pdfUrl: t.explanation } } });
   return { success: true, count: Object.keys(data.items).length, skipped, lessonId: t.lessonId };
 }
+
+// ---------- Mức của câu và đáp án bẫy (29/12/2026: docs/ai-reviews/lam-lai-cau-sai/PLAN.md) ----------
+export async function getTraps(ctx: ApiCtx, testId: string) {
+  const [{ getTestHints }, { ALL_REASONS }, { TOPICS }] = await Promise.all([import("@/lib/redo/hints"), import("@/lib/redo/reasons"), import("@/lib/redo/topics")]);
+  const t = await testFor(ctx, testId);
+  const topic = new Map(TOPICS.map((x) => [x.code, `${x.name} (lớp ${x.grade})`]));
+  return {
+    testId: t.id,
+    questions: await getTestHints(t.id),
+    reasons: ALL_REASONS.filter((r) => !r.needNote && r.group.code !== "CHUA").map((r) => ({ code: r.code, label: r.label, group: r.group.label, topic: r.topic ? topic.get(r.topic) : "Bài nào cũng gặp" })),
+  };
+}
+export async function saveTraps(ctx: ApiCtx, testId: string, body: Record<string, unknown>) {
+  const { saveTestHints } = await import("@/lib/redo/hints");
+  const t = await testFor(ctx, testId);
+  const r = await saveTestHints(t.id, body.questions);
+  if ("errors" in r) throw new ApiError(400, `Chưa lưu câu nào. ${r.errors.slice(0, 20).join(" ")}`);
+  return { success: true, ...r };
+}

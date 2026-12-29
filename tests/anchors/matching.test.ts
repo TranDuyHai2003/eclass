@@ -170,6 +170,12 @@ describe("Mốc tách lời giải", () => {
     assert.equal(ys.length, 1, `chỉ 'ĐÁP ÁN' cuối đề là ranh giới: ${ys}`);
     assert.ok(ys[0] > 80);
   });
+  test("nhãn trong khung không có dấu chấm 'Câu 5  Hiểu | ...' (mẫu phiếu TDHT mới) vẫn nhận, chữ 'Câu 2' giữa bài thì không", () => {
+    const badge = [line(10, "Câu 1 Biết | Vectơ pháp tuyến Trong không gian"), line(20, "tuyến là"), line(30, "Câu 2   Hiểu | Đối xứng"), line(50, "Câu 3")];
+    assert.deepEqual(analyzeTextLines([badge]).markers.map((m) => m.n), [1, 2, 3]);
+    assert.equal(analyzeTextLines([[line(10, "Câu 2 và câu 3 dùng chung giả thiết")]]).markers.length, 0, "một dòng lẻ không đủ để coi là nhãn");
+    assert.deepEqual(analyzeTextLines([[...badge, line(60, "Câu 4: Tính")]]).markers.map((m) => m.n), [4], "có nhãn kiểu cũ thì giữ cách dò cũ");
+  });
   test("không nhầm câu hỏi bắt đầu bằng 'Giải ...'", () => {
     const a = analyzeTextLines([[line(10, "Câu 1: abc"), line(20, "Giải phương trình x^2 = 1"), line(30, "Giải bất phương trình sau")]]);
     assert.equal((a.solutionMarks ?? []).length, 0);

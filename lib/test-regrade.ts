@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
+import { syncRedoForTest } from "@/lib/redo/service";
 
 /**
  * Chấm lại mọi lượt làm đã nộp của một đề theo đáp án / điểm hiện tại (sau khi sửa ma trận đáp án).
@@ -127,4 +128,6 @@ export async function regradeAllAttempts(testId: string) {
       ]);
     }
   }, { timeout: 30000, maxWait: 10000 });
+  // Danh sách câu làm lại theo kết quả mới (lỗi ở đây không làm hỏng việc chấm)
+  await syncRedoForTest(testId).catch((e) => console.error("[redo]", e));
 }

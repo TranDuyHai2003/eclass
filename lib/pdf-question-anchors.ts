@@ -51,7 +51,7 @@ export interface AnchorItem extends PdfPoint {
 }
 
 /** Tăng khi đổi cách phân tích/ghép → bộ nhớ đệm phân tích trong trình duyệt tự làm mới */
-export const ANALYSIS_VERSION = 11;
+export const ANALYSIS_VERSION = 12;
 
 export interface SolutionAnchorsData {
   version: 1;
@@ -279,7 +279,28 @@ function findMarkers(pages: TextLine[][]): PdfMarker[] {
   const kept = baiCount < markers.length * 0.5 ? markers.filter((m) => m.kw !== "bài") : markers;
 
   const result = kept.map(({ kw: _kw, ...m }) => m).sort(comparePoints);
-  return result.length > 0 ? result : findBareNumberMarkers(pages);
+  if (result.length > 0) return result;
+  const badges = findBadgeMarkers(pages);
+  const bare = findBareNumberMarkers(pages);
+  return badges.length > 0 && badges.length >= bare.length ? badges : bare;
+}
+
+/** Nhãn in trong khung, không có dấu chấm / hai chấm: "Câu 5  Hiểu | Giao điểm ..." (mẫu phiếu TDHT từ 12/2026) */
+const BADGE_REGEX = /^[\s»•▪►*]*Câu\s*(\d{1,3})(?=\s|$)/u;
+
+/** Chỉ dùng khi file không có nhãn "Câu 5." nào; phải có từ 3 nhãn thẳng lề để không bắt nhầm chữ "Câu 5" giữa đoạn văn */
+function findBadgeMarkers(pages: TextLine[][]): PdfMarker[] {
+  const found: (PdfMarker & { x0: number })[] = [];
+  pages.forEach((lines, i) => {
+    for (const line of lines) {
+      const match = line.text.match(BADGE_REGEX);
+      if (match) found.push({ n: Number(match[1]), page: i + 1, y: round1(clamp(line.top - 0.6, 0, 100)), label: `Câu ${match[1]}`, x0: line.x0 });
+    }
+  });
+  const xs = found.map((c) => c.x0).sort((a, b) => a - b);
+  const typicalX = xs[Math.floor(xs.length / 2)];
+  const kept = found.filter((c) => Math.abs(c.x0 - typicalX) <= 3);
+  return kept.length < 3 ? [] : kept.map(({ x0: _x0, ...m }) => m).sort(comparePoints);
 }
 
 const BARE_REGEX = /^\s*(\d{1,3})\s*[.)]\s*(\S.*)$/;

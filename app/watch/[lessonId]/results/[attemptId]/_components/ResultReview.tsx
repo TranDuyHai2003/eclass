@@ -41,6 +41,11 @@ import {
   type SolutionAnchorsData,
 } from "@/lib/pdf-question-anchors";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
+import { ReasonBox } from "@/components/redo/ReasonPicker";
+import { reasonOf } from "@/lib/redo/reasons";
+import { carelessLost } from "@/lib/redo/logic";
+import type { ReviewNote } from "@/lib/redo/book";
+import { isOptional, isUrgent, levelRank } from "@/lib/redo/traps";
 import { ReuploadForm } from "./ReuploadForm";
 import { shortAnswerOptions } from "@/lib/answer-match";
 
@@ -113,6 +118,8 @@ interface ResultReviewProps {
   answers: ReviewAnswer[];
   canSeeAnswers: boolean;
   isTeacher: boolean;
+  /** Câu sai của chính em → ô ghi lý do (id câu → ghi chú) */
+  redoNotes: Record<string, ReviewNote>;
   score: number;
   /** Thời gian làm bài (giây), null nếu chưa nộp */
   durationSeconds: number | null;
@@ -239,6 +246,7 @@ export function ResultReview({
   answers,
   canSeeAnswers,
   isTeacher,
+  redoNotes,
   score,
   durationSeconds,
   completedLabel,
@@ -275,6 +283,20 @@ export function ResultReview({
     return c;
   }, [flat]);
 
+  // Giữ ghi chú vừa lưu khi em chuyển qua lại giữa các câu
+  const [notes, setNotes] = useState(redoNotes);
+  const tapToOpen = Object.keys(redoNotes).length > 0;
+  // Mời sửa ngay các câu dễ, trung bình; ít hơn hai câu thì thêm câu khác cho đủ hai. Không mời câu nâng cao
+  const invites = useMemo(() => {
+    const can = [...flat.filter((f) => f.status === "wrong"), ...flat.filter((f) => f.status === "blank")].filter((f) => redoNotes[f.q.id] && !isOptional(redoNotes[f.q.id].level));
+    const urgent = can.filter((f) => isUrgent(redoNotes[f.q.id].level)).sort((a, b) => levelRank(redoNotes[a.q.id].level) - levelRank(redoNotes[b.q.id].level)).slice(0, 5);
+    if (urgent.length >= 2) return urgent;
+    const rest = can.filter((f) => !urgent.includes(f));
+    const first = urgent[0] ?? rest[0];
+    const second = rest.find((f) => f !== first && f.sectionName !== first?.sectionName && f.status === "wrong") ?? rest.find((f) => f !== first);
+    return [first, second].filter((f) => !!f);
+  }, [flat, redoNotes]);
+  const lost = carelessLost(flat.map((f) => ({ points: f.q.points, awarded: f.answer?.pointsAwarded ?? 0, careless: !!reasonOf(notes[f.q.id]?.reason)?.group.careless })));
   const [onlyWrong, setOnlyWrong] = useState(false);
   const visible = useMemo(
     () => (onlyWrong ? flat.filter((f) => f.status === "wrong" || f.status === "blank") : flat),
@@ -287,6 +309,13 @@ export function ResultReview({
   );
   const selected = flat.find((f) => f.q.id === selectedId) ?? visible[0] ?? null;
   const selectedVisibleIndex = selected ? visible.findIndex((f) => f.q.id === selected.q.id) : -1;
+
+  // Mở từ sổ lỗi (?cau=<id câu>) → tới đúng câu đó
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("cau");
+    if (id && flat.some((f) => f.q.id === id)) setSelectedId(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mở trang
+  }, []);
 
   // Bật lọc "chỉ câu sai" khi đang xem câu đúng → chuyển sang câu đầu tiên trong danh sách lọc
   useEffect(() => {
@@ -613,6 +642,7 @@ export function ResultReview({
                           segments={questionSegments}
                           layout={layout}
                           zoom={focusZoom}
+                          tapToOpen={tapToOpen}
                           placeholder={null}
                         />
                       ) : questionVisualLoading ? (
@@ -697,6 +727,7 @@ export function ResultReview({
                                 segments={solutionSegments}
                                 layout={layout}
                                 zoom={focusZoom}
+                                tapToOpen={tapToOpen}
                                 className="rounded-lg bg-white"
                               />
                             </div>
@@ -749,6 +780,23 @@ export function ResultReview({
                           </div>
                         )}
                       </QuestionCard>
+                      )}
+                      {!questionVisualLoading && notes[selected.q.id] && (
+                        <ReasonBox
+                          key={selected.q.id}
+                          {...notes[selected.q.id]}
+                          type={selected.q.type}
+                          invite={{
+                            invited: invites.some((f) => f.q.id === selected.q.id),
+                            solutionOpen: !solutionPdfUrl ? showAnswerOnly : solutionSegments ? showSolution : showWholeFile,
+                            next: (() => {
+                              const f = invites.find((x) => x.q.id !== selected.q.id && !notes[x.q.id]?.reason);
+                              return f ? { label: `câu ${f.number}${sections.length > 1 ? ` (${f.sectionName})` : ""}`, go: () => setSelectedId(f.q.id) } : null;
+                            })(),
+                            carelessLost: lost,
+                          }}
+                          onChange={(s) => setNotes((prev) => ({ ...prev, [selected.q.id]: { ...prev[selected.q.id], ...s } }))}
+                        />
                       )}
                     </div>
                   </article>
@@ -1074,7 +1122,7 @@ function QuestionCard({
             )}
           >
             <span>Ý</span>
-            <span>Bạn chọn</span>
+            <span>{isTeacher ? "Bạn chọn" : "Em chọn"}</span>
             {solutionOpen && (
               <>
                 <span>Đáp án</span>
@@ -1128,7 +1176,7 @@ function QuestionCard({
       <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
         {isSimple && (
           <p className="text-base text-slate-700">
-            <span className="font-bold">Bạn chọn: </span>
+            <span className="font-bold">{isTeacher ? "Bạn" : "Em"} chọn: </span>
             <span className={cn("font-black italic", STATUS_STYLE[status].text)}>{formatStudentAnswer(q, answer)}</span>
           </p>
         )}

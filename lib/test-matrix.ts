@@ -1,4 +1,5 @@
 import type { Tx } from "@/lib/points/engine";
+import { dropHintsOfOldPaper } from "@/lib/redo/hints";
 
 /**
  * Lưu ma trận đề (phần / câu / đáp án) — dùng trong saveTestMatrix (actions/test.ts), trong giao dịch.
@@ -119,4 +120,5 @@ export async function applyTestMatrix(tx: Tx, testId: string, sections: any[], c
     if (toDelete.length > 0) await tx.question.deleteMany({ where: { id: { in: toDelete } } });
     const sectionsToDelete = [...existingSectionIds].filter((id) => !keptSectionIds.has(id as string));
     if (sectionsToDelete.length > 0) await tx.testSection.deleteMany({ where: { id: { in: sectionsToDelete } } });
+    await dropHintsOfOldPaper(tx, testId);
 }

@@ -3,6 +3,8 @@ import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { ReopenAttemptButton } from "./ReopenAttemptButton";
 import { ResultReview } from "./ResultReview";
 import { FillViewport } from "@/components/layout/FillViewport";
+import { notesForAttempt } from "@/lib/redo/book";
+import { isRedoEnabled } from "@/lib/redo/config";
 import { PointsEarnedToast } from "@/components/points/PointsEarnedToast";
 
 // Server (Heroku) chạy giờ UTC → định dạng thời gian theo giờ Việt Nam
@@ -12,7 +14,7 @@ const VN_TZ = "Asia/Ho_Chi_Minh";
  * Khung màn kết quả dùng chung cho bài kiểm tra theo bài học và bài kiểm tra cuối khoá.
  * `attempt` cần có: test (kèm sections → questions → subQuestions) và answers (kèm subAnswers).
  */
-export function ResultScreen({
+export async function ResultScreen({
   attempt,
   backHref,
   fallbackTitle,
@@ -76,6 +78,9 @@ export function ResultScreen({
 
   const solutionPdfUrl = canSeeAnswers && test.explanation?.trim() ? test.explanation : null;
 
+  // Ô "Vì sao em sai câu này?" (docs/ai-reviews/lam-lai-cau-sai): chỉ khi chính em xem bài đã nộp
+  const redoNotes = !isTeacher && canSeeAnswers && isRedoEnabled() ? await notesForAttempt(attempt.userId, attempt.id).catch(() => ({})) : {};
+
   return (
     // Chiếm đúng phần còn lại của màn hình (dưới banner demo nếu có) → không cuộn hai lớp
     <FillViewport className="flex flex-col bg-[#E2EEFF] overflow-hidden" fallbackClassName="h-dvh">
@@ -98,6 +103,7 @@ export function ResultScreen({
         answers={answers}
         canSeeAnswers={canSeeAnswers}
         isTeacher={isTeacher}
+        redoNotes={redoNotes}
         score={Number(attempt.score || 0)}
         completedLabel={attempt.completedAt ? formatInTimeZone(attempt.completedAt, VN_TZ, "HH:mm dd/MM/yyyy") : null}
         backHref={backHref}
