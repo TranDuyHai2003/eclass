@@ -117,14 +117,16 @@ export function Dashboard({
 
           {user?.role === "STUDENT" && pickup && <PickupPing state={pickup} />}
 
-          {/* 29/12 thầy: học sinh không thấy dải đếm ngược lớn nên đặt poster game ngay dưới thẻ chào */}
-          {user?.role === "STUDENT" && <GoosePoster variant="strip" />}
+          {/* 29/12 thầy: poster game nằm ngay dưới phần đếm ngược kỳ thi */}
+          {user?.role === "STUDENT" && <GoosePoster />}
 
           {user?.role === "STUDENT" && extras && <StudentTasks todo={extras.todo} todoTotal={extras.todoTotal} recent={extras.recent} />}
 
           {user?.role === "STUDENT" && npcLines && <HomeNpcRow lines={npcLines} top3={top3 ?? []} grade={grade ?? null} currentUserId={user.id} />}
 
           {user && user.role !== "STUDENT" && <HomePromo />}
+
+          {user && user.role !== "STUDENT" && <GoosePoster />}
 
           {/* Course Catalog / Learning Progress */}
           <section id="lo-trinh" className="space-y-6 scroll-mt-24">
