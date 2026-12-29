@@ -41,18 +41,21 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   const drop = prisma.redoItem.deleteMany({ where: { attemptId: a.id, questionId: { notIn: wrong }, OR: [...notRedone.OR, { createdAt: { gte: at } }] } });
   if (!isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) { await drop; return 0; }
   const fresh = { createdAt: at, dueAt: nextDue(at) };
-  const old = { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } };
   // Cùng thành công hoặc cùng không: có câu sai mà thiếu dấu thì tổng số em bị hụt, có dấu mà thiếu câu thì không ai dò lại
-  const done = await prisma.$transaction([
+  const [, , added] = await prisma.$transaction([
     drop,
-    // Lần ghi lúc nộp bị lỗi, em đã kịp ghi lý do hoặc làm lại sau khi nộp: giữ nguyên việc em vừa làm
-    prisma.redoItem.updateMany({ where: { ...old, OR: [{ notedAt: { gte: at } }, { logs: { some: { createdAt: { gte: at } } } }] }, data: { createdAt: at } }),
     // Nộp lại mà vẫn sai → tính như câu mới sai
-    prisma.redoItem.updateMany({ where: old, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } }),
+    prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } }),
     prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true }),
     prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } }),
   ]);
-  return done[3].count;
+  return added.count;
+}
+
+/** Lần ghi lúc nộp lại bị lỗi thì dòng này còn của lượt trước. Ghi bù trước khi em làm gì trên đó, để không trộn hai lượt và dò bù không xoá việc em vừa làm */
+async function catchUp(userId: string, itemId: string) {
+  const row = await prisma.redoItem.findFirst({ where: { id: itemId, userId, ...visible }, select: { attempt: { select: { id: true, completedAt: true, redoAt: true } } } });
+  if (row && row.attempt.redoAt?.getTime() !== row.attempt.completedAt?.getTime()) await syncRedoForAttempt(row.attempt.id);
 }
 
 /** Một bài ghi lỗi thì các bài sau vẫn được ghi; bài lỗi còn dấu cũ nên lượt dò bù buổi tối làm lại */
@@ -189,6 +192,7 @@ export type RedoResult = { success: true; correct: boolean; nextDueAt: Date | nu
 /** Nộp một câu làm lại. `answer` null = em bấm "Chưa làm được" */
 export async function answerRedo(userId: string, itemId: string, answer: RedoAnswer | null, now = new Date()): Promise<RedoResult> {
   if (!isRedoEnabled()) return { success: false, error: "Phần làm lại câu sai đang tạm đóng." };
+  await catchUp(userId, itemId);
   const item = await prisma.redoItem.findFirst({
     where: { id: itemId, userId, ...visible },
     select: { id: true, questionId: true, question: { select: { type: true, points: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } },
@@ -225,6 +229,7 @@ export async function noteRedo(userId: string, itemId: string, input: { reason: 
   const note = cleanNote(input.note);
   if (!reason) return { success: false, error: "Em chọn một lỗi đã nhé." };
   if (reason.needNote && !note) return { success: false, error: "Em ghi rõ lỗi vào ô bên dưới nhé." };
+  await catchUp(userId, itemId);
   if (input.asked !== undefined) {
     // Màn cũ còn mở trong khi em đã nộp lại bài với đáp án khác, hoặc thầy vừa sửa bẫy: không ghi nhầm
     const row = await prisma.redoItem.findFirst({ where: { id: itemId, userId, ...visible }, select: { attemptId: true, questionId: true } });

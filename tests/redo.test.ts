@@ -234,17 +234,31 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     assert.equal((await itemOf(s.user.id, s.questions[0].id)).dueAt.getTime(), vn("2027-01-01T00:00:00").getTime());
   });
 
-  test("ghi lỗi lúc nộp lại, em đã kịp ghi lý do: dò bù không xoá việc em vừa làm", async () => {
+  test("ghi lỗi lúc nộp lại: em ghi lý do thì sổ theo lần nộp mới trước, dò bù không xoá, không giữ kết quả lượt cũ", async () => {
     const s = await setup({ right: [2] });
     await syncRedoForAttempt(s.attempt.id);
-    const again = vn("2026-12-29T20:00:00");
-    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: again } }); // nộp lại, lần ghi bị lỗi
-    const id = (await itemOf(s.user.id, s.questions[0].id)).id;
-    assert.ok((await noteRedo(s.user.id, id, { reason: "TINH.MOVE", note: "quên đổi dấu" }, vn("2026-12-29T20:30:00"))).success);
-    await healRedo(vn("2026-12-29T22:00:00"));
+    const id = async (i: number) => (await itemOf(s.user.id, s.questions[i].id)).id;
+    assert.ok((await answerRedo(s.user.id, await id(0), { value: "B" }, EVENING)).success); // làm lại đúng
+    await noteRedo(s.user.id, await id(1), { reason: "TINH.MOVE" }, EVENING); // nhầm lẫn, đã gạch
+    const again = vn("2027-01-02T20:00:00"), night = vn("2027-01-02T22:00:00");
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: again } }); // nộp lại vẫn sai, lần ghi bị lỗi
+    assert.ok((await noteRedo(s.user.id, await id(0), { reason: "CT.FORGET", note: "quên công thức" }, vn("2027-01-02T20:30:00"))).success);
+    await healRedo(night);
     const [a, b] = [await itemOf(s.user.id, s.questions[0].id), await itemOf(s.user.id, s.questions[1].id)];
-    assert.deepEqual([a.reason, a.note, a.selfClosed, a.createdAt.getTime()], ["TINH.MOVE", "quên đổi dấu", true, again.getTime()]);
-    assert.equal(b.dueAt.getTime(), nextDue(again).getTime(), "câu em chưa đụng tới thì tính như mới sai");
+    assert.deepEqual([a.reason, a.note, a.doneAt, a.tries, a.dueAt.getTime()], ["CT.FORGET", "quên công thức", null, 0, nextDue(again).getTime()]);
+    assert.deepEqual([b.reason, b.doneAt, b.selfClosed, b.dueAt.getTime()], [null, null, false, nextDue(again).getTime()], "lý do của lượt cũ không mang sang");
+  });
+
+  test("em ghi lý do đúng lúc dò bù đang chạy: không mất", async () => {
+    for (let n = 0; n < 8; n++) {
+      const s = await setup({ right: [1, 2] });
+      await syncRedoForAttempt(s.attempt.id);
+      await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: vn("2026-12-29T20:00:00") } });
+      const id = (await itemOf(s.user.id, s.questions[0].id)).id;
+      const [r] = await Promise.all([noteRedo(s.user.id, id, { reason: "CT.FORGET" }, vn("2026-12-29T20:30:00")), syncRedoForAttempt(s.attempt.id), syncRedoForAttempt(s.attempt.id)]);
+      assert.ok(r.success);
+      assert.equal((await itemOf(s.user.id, s.questions[0].id)).reason, "CT.FORGET");
+    }
   });
 
   test("chấm lại mà ghi sổ bị lỗi: buổi tối dò bù vẫn ghi được, dù bài nộp đã lâu; bài đang mở lại không tính vào tổng", async () => {
