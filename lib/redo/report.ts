@@ -48,7 +48,7 @@ async function givenAnswers(items: Wrong[]): Promise<Map<string, string[] | null
 }
 /** Mỗi đề có bao nhiêu em đã nộp và đã được ghi vào phần này, kể cả em đúng hết: "4 em sai" phải đi kèm trên tổng bao nhiêu em */
 async function sitters(testIds: string[], classId: string | null): Promise<Map<string, number>> {
-  const rows = testIds.length ? await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, redoAt: { not: null }, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true }, distinct: ["testId", "userId"] }) : [];
+  const rows = testIds.length ? await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, completedAt: { not: null }, redoAt: { not: null }, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true }, distinct: ["testId", "userId"] }) : [];
   const n = new Map<string, number>();
   for (const r of rows) n.set(r.testId, (n.get(r.testId) ?? 0) + 1);
   return n;

@@ -234,6 +234,35 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     assert.equal((await itemOf(s.user.id, s.questions[0].id)).dueAt.getTime(), vn("2027-01-01T00:00:00").getTime());
   });
 
+  test("ghi lỗi lúc nộp lại, em đã kịp ghi lý do: dò bù không xoá việc em vừa làm", async () => {
+    const s = await setup({ right: [2] });
+    await syncRedoForAttempt(s.attempt.id);
+    const again = vn("2026-12-29T20:00:00");
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: again } }); // nộp lại, lần ghi bị lỗi
+    const id = (await itemOf(s.user.id, s.questions[0].id)).id;
+    assert.ok((await noteRedo(s.user.id, id, { reason: "TINH.MOVE", note: "quên đổi dấu" }, vn("2026-12-29T20:30:00"))).success);
+    await healRedo(vn("2026-12-29T22:00:00"));
+    const [a, b] = [await itemOf(s.user.id, s.questions[0].id), await itemOf(s.user.id, s.questions[1].id)];
+    assert.deepEqual([a.reason, a.note, a.selfClosed, a.createdAt.getTime()], ["TINH.MOVE", "quên đổi dấu", true, again.getTime()]);
+    assert.equal(b.dueAt.getTime(), nextDue(again).getTime(), "câu em chưa đụng tới thì tính như mới sai");
+  });
+
+  test("chấm lại mà ghi sổ bị lỗi: buổi tối dò bù vẫn ghi được, dù bài nộp đã lâu; bài đang mở lại không tính vào tổng", async () => {
+    const c = await fx.cls();
+    const s = await setup({ right: [0, 1, 2, 4], classId: c.id });
+    const o = await setup({ on: s, classId: c.id });
+    for (const x of [s, o]) await syncRedoForAttempt(x.attempt.id);
+    // Đúng như lúc chấm lại: điểm đã đổi, dấu đã đặt, phần ghi sổ hỏng giữa chừng
+    await prisma.studentAnswer.updateMany({ where: { attemptId: s.attempt.id, questionId: s.questions[0].id }, data: { isCorrect: false, answerProvided: "D" } });
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { redoAt: new Date(0) } });
+    await healRedo(vn("2027-01-10T20:00:00"));
+    assert.equal(await prisma.redoItem.count({ where: { userId: s.user.id } }), 1);
+    const took = async () => (await getRedoReport(c.id, EVENING)).questions.find((x) => x.questionId === s.questions[0].id)!;
+    assert.deepEqual([(await took()).wrong, (await took()).took], [2, 2]);
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: null } });
+    assert.deepEqual([(await took()).wrong, (await took()).took], [1, 1]);
+  });
+
   test("REDO_CLASSES: chỉ lớp được mở mới ghi câu sai, em không có lớp cũng không", async () => {
     const a = await fx.cls();
     const b = await fx.cls();

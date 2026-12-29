@@ -38,29 +38,39 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   const wrong = a.test.sections.flatMap((s) => s.questions).filter((q) => canRedo(q) && !right.has(q.id)).map((q) => q.id);
   // Nay đã đúng, hoặc câu không còn tính điểm → bỏ. Em nộp lại mà đúng thì câu đã làm lại giữ làm lịch sử;
   // còn cùng một lượt nộp mà nay thành đúng là do thầy sửa đáp án: em chưa từng sai câu này, bỏ luôn
-  await prisma.redoItem.deleteMany({ where: { attemptId: a.id, questionId: { notIn: wrong }, OR: [...notRedone.OR, { createdAt: { gte: at } }] } });
-  if (!isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) return 0;
+  const drop = prisma.redoItem.deleteMany({ where: { attemptId: a.id, questionId: { notIn: wrong }, OR: [...notRedone.OR, { createdAt: { gte: at } }] } });
+  if (!isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) { await drop; return 0; }
   const fresh = { createdAt: at, dueAt: nextDue(at) };
-  // Nộp lại mà vẫn sai → tính như câu mới sai
-  await prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } });
-  const r = await prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true });
-  // Đánh dấu sau cùng: ghi lỗi giữa chừng thì lượt dò bù còn thấy. Bài đúng hết cũng đánh dấu
-  await prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } });
-  return r.count;
+  const old = { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } };
+  // Cùng thành công hoặc cùng không: có câu sai mà thiếu dấu thì tổng số em bị hụt, có dấu mà thiếu câu thì không ai dò lại
+  const done = await prisma.$transaction([
+    drop,
+    // Lần ghi lúc nộp bị lỗi, em đã kịp ghi lý do hoặc làm lại sau khi nộp: giữ nguyên việc em vừa làm
+    prisma.redoItem.updateMany({ where: { ...old, OR: [{ notedAt: { gte: at } }, { logs: { some: { createdAt: { gte: at } } } }] }, data: { createdAt: at } }),
+    // Nộp lại mà vẫn sai → tính như câu mới sai
+    prisma.redoItem.updateMany({ where: old, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } }),
+    prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true }),
+    prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } }),
+  ]);
+  return done[3].count;
 }
 
-const syncAll = async (attempts: { id: string }[]) => { let n = 0; for (const { id } of attempts) n += await syncRedoForAttempt(id); return n; };
+/** Một bài ghi lỗi thì các bài sau vẫn được ghi; bài lỗi còn dấu cũ nên lượt dò bù buổi tối làm lại */
+const syncAll = async (attempts: { id: string }[]) => { let n = 0; for (const { id } of attempts) n += await syncRedoForAttempt(id).catch((e) => (console.error("[redo]", id, e), 0)); return n; };
+/** Dấu "phải ghi lại": chấm lại không đổi giờ nộp, nên đặt dấu này trước khi ghi để lỡ hỏng giữa chừng vẫn dò ra */
+const STALE = new Date(0);
 
 /** Thầy sửa đáp án hoặc điểm rồi chấm lại cả đề: danh sách câu sai theo kết quả mới. Bài nộp từ trước khi có tính năng thì không thêm */
 export async function syncRedoForTest(testId: string): Promise<number> {
+  await prisma.studentAttempt.updateMany({ where: { testId, completedAt: { not: null }, redoAt: { not: null } }, data: { redoAt: STALE } });
   return syncAll(await prisma.studentAttempt.findMany({ where: { testId, completedAt: { not: null }, OR: [{ redoAt: { not: null } }, { redoItems: { some: {} } }] }, select: { id: true } }));
 }
 
-/** Dò bù: bài nộp hai ngày qua mà lúc nộp ghi câu sai bị lỗi thì ghi lại. Lọc lớp trước, kẻo bài của lớp chưa mở chiếm hết lượt */
+/** Dò bù: bài nộp hai ngày qua, hoặc bài vừa chấm lại, mà ghi câu sai bị lỗi thì ghi lại. Lọc lớp trước, kẻo bài của lớp chưa mở chiếm hết lượt */
 export async function healRedo(now = new Date()): Promise<number> {
   if (!isRedoEnabled()) return 0;
   const recent = await prisma.studentAttempt.findMany({
-    where: { completedAt: { gte: new Date(now.getTime() - 2 * 86400_000), lte: now }, user: { role: "STUDENT", isDemo: false } },
+    where: { completedAt: { not: null, lte: now }, OR: [{ completedAt: { gte: new Date(now.getTime() - 2 * 86400_000) } }, { redoAt: STALE }], user: { role: "STUDENT", isDemo: false } },
     select: { id: true, completedAt: true, redoAt: true, user: { select: { studyClass: { select: { name: true } } } } }, orderBy: { completedAt: "desc" },
   });
   return syncAll(recent.filter((a) => redoClassOpen(a.user.studyClass?.name) && a.redoAt?.getTime() !== a.completedAt?.getTime()).slice(0, 200));
