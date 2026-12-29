@@ -42,9 +42,10 @@ Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau
 - Trắc nghiệm: khoá là chữ em chọn. Trả lời ngắn: khoá là đáp số sai, so như lúc chấm. Đúng sai: không gắn, vì chỉ có hai lựa chọn, bấm bừa cũng trúng một nửa.
 - Web hỏi, không khẳng định: "Em chọn A. Có phải em …?", ba nút ngang nhau (đúng chỗ này, sai chỗ khác, không nhớ). Chỉ hỏi ở màn đang thấy đề.
 - Thống kê của em và của lớp chỉ tính lỗi em đã ghi hoặc đã nhận. Dưới 5 lỗi thì không kết luận "phần lớn".
+- "4 trên 22 em sai": 22 là số bài nộp đã được ghi vào phần này (`StudentAttempt.redoAt`, kể cả bài đúng hết), không suy từ giờ nộp.
 - Từ ba em bác một bẫy, và số bác không ít hơn số nhận, thì web tự thôi gợi ý bẫy đó. Chỉ đếm em thật sự bấm trả lời gợi ý (`RedoItem.asked`, migration `20261229200000_redo_asked`); em tự ghi lý do thì không tính. Câu trả lời chốt lúc em bấm: em sửa ghi chú về sau không làm bẫy đã ẩn hiện lại; em đã nhận rồi sửa sang lỗi khác thì tính là rút lại. Sửa mã lỗi của bẫy thì đếm lại từ đầu.
 - Bảng thầy: đáp án các em chọn là số đếm thật; "có thể do" là gợi ý, kèm số em nhận đúng. "Nên chữa trước" chỉ lấy câu từ hai em sai.
-- Lưu lại ma trận mà quá nửa số câu có gắn (ít nhất ba câu) khác đáp án lúc gắn bẫy thì coi là đề khác, bỏ mức và bẫy cũ (`dropHintsOfOldPaper`). Thay file cho rõ hơn đổi cách viết đáp án (0,5 thành 0.5), hoặc sửa vài đáp án thì giữ.
+- Lưu lại ma trận mà quá nửa số câu có gắn (ít nhất hai câu) khác đáp án lúc gắn bẫy thì coi là đề khác, bỏ mức và bẫy cũ (`dropHintsOfOldPaper`). Thay file cho rõ hơn đổi cách viết đáp án (0,5 thành 0.5), hoặc sửa vài đáp án thì giữ.
 - Thầy sửa đáp án rồi chấm lại mà em hoá ra đúng: xoá câu đó khỏi sổ, kể cả đã làm lại, vì em chưa từng sai.
 - Thử hai tuần: tỷ lệ "Đúng chỗ này" từ 60% thì giữ gợi ý, dưới thì bỏ, chưa đủ 30 lượt thì chưa kết luận. Các em phải trả lời ít nhất một nửa số câu trùng đáp án bẫy (tính cả bẫy đã ẩn, để tỷ lệ không tự đẹp lên), và thầy hỏi vở nháp vài em để đối chiếu, vì bấm đồng ý là cách nhanh nhất để xong. Ngưỡng tự đặt; chỉ đo em nhận gợi ý, không đo em tiến bộ.
 - Lượt làm lại không gửi bẫy về máy em trước khi trả lời; trả lời sai rồi mới nói nhầm ở đâu.

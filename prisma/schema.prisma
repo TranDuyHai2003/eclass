@@ -425,6 +425,8 @@ model StudentAttempt {
   test        Test            @relation(fields: [testId], references: [id], onDelete: Cascade)
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   redoItems   RedoItem[]
+  /// Lần nộp gần nhất đã ghi vào phần làm lại câu sai (= completedAt lúc ghi). Trống = nộp trước khi bật, lớp chưa mở, hoặc ghi lỗi
+  redoAt      DateTime?
 
   @@index([userId])
   @@index([testId])

@@ -187,8 +187,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 
   test("chấm lại: câu thành sai thì thêm vào, câu bỏ tính điểm thì mất; bài nộp trước khi có tính năng không bị thêm", async () => {
     const s = await setup({ right: [0, 1, 2] });
-    const w = await setup();
-    await syncRedoForAttempt(w.attempt.id);
+    await syncRedoForAttempt(s.attempt.id); // đúng hết: chưa có câu nào, nhưng bài đã được đánh dấu
     const mine = async () => (await prisma.redoItem.findMany({ where: { userId: s.user.id, questionId: s.questions[0].id } })).map((i) => i.dueAt.getTime());
     await prisma.question.update({ where: { id: s.questions[0].id }, data: { correctAnswer: "D" } });
     await regradeAllAttempts(s.t.id);
@@ -197,7 +196,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     await regradeAllAttempts(s.t.id);
     assert.deepEqual(await mine(), []);
     await prisma.redoItem.deleteMany({ where: { userId: s.user.id } });
-    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: new Date("2020-01-01") } });
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: new Date("2020-01-01"), redoAt: null } }); // như bài nộp từ trước lúc bật
     await prisma.question.update({ where: { id: s.questions[0].id }, data: { points: 1 } });
     await regradeAllAttempts(s.t.id);
     assert.equal(await prisma.redoItem.count({ where: { userId: s.user.id } }), 0);
@@ -229,6 +228,10 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     await healRedo(vn("2026-12-28T22:00:00"));
     await healRedo(vn("2026-12-28T23:00:00"));
     assert.deepEqual((await prisma.redoItem.findMany({ where: { userId: s.user.id } })).map((i) => i.dueAt.getTime()), [DUE.getTime(), DUE.getTime()]);
+    // Nộp lại mà lần ghi sau bị lỗi: vẫn dò ra
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: vn("2026-12-29T20:00:00") } });
+    await healRedo(vn("2026-12-29T22:00:00"));
+    assert.equal((await itemOf(s.user.id, s.questions[0].id)).dueAt.getTime(), vn("2027-01-01T00:00:00").getTime());
   });
 
   test("REDO_CLASSES: chỉ lớp được mở mới ghi câu sai, em không có lớp cũng không", async () => {
@@ -610,6 +613,12 @@ describe("đáp án bẫy và mức của câu", () => {
     await prisma.question.update({ where: { id: s.questions[0].id }, data: { correctAnswer: "C" } });
     await prisma.$transaction((tx) => dropHintsOfOldPaper(tx, s.t.id));
     assert.deepEqual(await levels(), ["CB", "NC", "TB", "", "TB"]);
+    // Đề chỉ gắn ba câu mà hai câu khác đáp án: là đề khác
+    const three = await setup();
+    await saveTestHints(three.t.id, [{ number: 1, answer: "B", level: "CB" }, { number: 2, answer: "0,5", level: "CB" }, { number: 5, answer: "A", level: "TB", traps: { C: move } }]);
+    await prisma.question.updateMany({ where: { id: { in: [three.questions[0].id, three.questions[1].id] } }, data: { correctAnswer: "D" } });
+    await prisma.$transaction((tx) => dropHintsOfOldPaper(tx, three.t.id));
+    assert.ok((await getTestHints(three.t.id)).every((h) => !h.level && !Object.keys(h.traps as object).length));
     // Đổi cách viết đáp án, và sửa thêm một câu: hai trên bốn, vẫn là đề cũ
     await prisma.question.update({ where: { id: s.questions[1].id }, data: { correctAnswer: "0.5" } });
     await prisma.question.update({ where: { id: s.questions[4].id }, data: { correctAnswer: "D" } });
@@ -632,7 +641,7 @@ describe("đáp án bẫy và mức của câu", () => {
     const old = process.env.REDO_CLASSES;
     process.env.REDO_CLASSES = (await prisma.studyClass.findUniqueOrThrow({ where: { id: c.id } })).name;
     try {
-      await setup({ classId: (await fx.cls()).id, on: good });
+      await syncRedoForAttempt((await setup({ classId: (await fx.cls()).id, on: good })).attempt.id);
       const all = await getRedoReport(null, EVENING, good.t.id);
       assert.deepEqual([...new Set(all.questions.map((x) => x.took))], [2]);
     } finally { if (old === undefined) delete process.env.REDO_CLASSES; else process.env.REDO_CLASSES = old; }
@@ -645,7 +654,27 @@ describe("đáp án bẫy và mức của câu", () => {
     for (const s of [good, old]) await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: new Date(SUBMIT.getTime() - 5 * 86400_000) } });
     const now = await setup({ classId: c.id, on: good });
     await syncRedoForAttempt(now.attempt.id);
+    // Em chỉ sai câu không tính điểm: vẫn là một em đã nộp, không làm mất ai khỏi tổng
     assert.deepEqual([...new Set((await getRedoReport(c.id, EVENING)).questions.map((x) => x.took))], [1]);
+    const free = await setup({ classId: c.id, on: good, right: [0, 1, 2] });
+    await syncRedoForAttempt(free.attempt.id);
+    assert.deepEqual([...new Set((await getRedoReport(c.id, EVENING)).questions.map((x) => x.took))], [2]);
+  });
+
+  test("chấm lại hai lần: em từng hoá ra đúng, lần sau sai câu khác thì vẫn được ghi", async () => {
+    const c = await fx.cls();
+    const a = await setup({ classId: c.id, right: [1, 2, 4] }); // chỉ sai câu 1
+    await syncRedoForAttempt(a.attempt.id);
+    await prisma.question.update({ where: { id: a.questions[0].id }, data: { correctAnswer: "C" } });
+    await prisma.question.update({ where: { id: a.questions[1].id }, data: { correctAnswer: "B" } });
+    await prisma.studentAnswer.updateMany({ where: { attemptId: a.attempt.id, questionId: a.questions[2].id }, data: { isCorrect: true } });
+    await regradeAllAttempts(a.t.id);
+    const has = async (i: number) => prisma.redoItem.count({ where: { userId: a.user.id, questionId: a.questions[i].id } });
+    assert.deepEqual([await has(0), await has(1)], [0, 0]);
+    await prisma.redoItem.deleteMany({ where: { userId: a.user.id } });
+    await prisma.question.update({ where: { id: a.questions[1].id }, data: { correctAnswer: "7" } });
+    await regradeAllAttempts(a.t.id);
+    assert.equal(await has(1), 1);
   });
 
   test("thầy sửa đáp án rồi chấm lại: em hoá ra đúng thì không còn bị đếm là sai, kể cả câu đã làm lại", async () => {

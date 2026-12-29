@@ -39,11 +39,13 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   // Nay đã đúng, hoặc câu không còn tính điểm → bỏ. Em nộp lại mà đúng thì câu đã làm lại giữ làm lịch sử;
   // còn cùng một lượt nộp mà nay thành đúng là do thầy sửa đáp án: em chưa từng sai câu này, bỏ luôn
   await prisma.redoItem.deleteMany({ where: { attemptId: a.id, questionId: { notIn: wrong }, OR: [...notRedone.OR, { createdAt: { gte: at } }] } });
-  if (!wrong.length || !isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) return 0;
+  if (!isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) return 0;
   const fresh = { createdAt: at, dueAt: nextDue(at) };
   // Nộp lại mà vẫn sai → tính như câu mới sai
   await prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } });
   const r = await prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true });
+  // Đánh dấu sau cùng: ghi lỗi giữa chừng thì lượt dò bù còn thấy. Bài đúng hết cũng đánh dấu
+  await prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } });
   return r.count;
 }
 
@@ -51,18 +53,17 @@ const syncAll = async (attempts: { id: string }[]) => { let n = 0; for (const { 
 
 /** Thầy sửa đáp án hoặc điểm rồi chấm lại cả đề: danh sách câu sai theo kết quả mới. Bài nộp từ trước khi có tính năng thì không thêm */
 export async function syncRedoForTest(testId: string): Promise<number> {
-  const since = (await prisma.redoItem.aggregate({ _min: { createdAt: true } }))._min.createdAt;
-  if (!since) return 0;
-  return syncAll(await prisma.studentAttempt.findMany({ where: { testId, completedAt: { not: null }, OR: [{ completedAt: { gte: since } }, { redoItems: { some: {} } }] }, select: { id: true } }));
+  return syncAll(await prisma.studentAttempt.findMany({ where: { testId, completedAt: { not: null }, OR: [{ redoAt: { not: null } }, { redoItems: { some: {} } }] }, select: { id: true } }));
 }
 
-/** Dò bù: bài nộp hai ngày qua mà lúc nộp ghi câu sai bị lỗi thì ghi lại */
+/** Dò bù: bài nộp hai ngày qua mà lúc nộp ghi câu sai bị lỗi thì ghi lại. Lọc lớp trước, kẻo bài của lớp chưa mở chiếm hết lượt */
 export async function healRedo(now = new Date()): Promise<number> {
   if (!isRedoEnabled()) return 0;
-  return syncAll(await prisma.studentAttempt.findMany({
-    where: { completedAt: { gte: new Date(now.getTime() - 2 * 86400_000), lte: now }, user: { role: "STUDENT", isDemo: false }, redoItems: { none: {} }, answers: { some: { isCorrect: false } } },
-    select: { id: true }, take: 200, orderBy: { completedAt: "desc" },
-  }));
+  const recent = await prisma.studentAttempt.findMany({
+    where: { completedAt: { gte: new Date(now.getTime() - 2 * 86400_000), lte: now }, user: { role: "STUDENT", isDemo: false } },
+    select: { id: true, completedAt: true, redoAt: true, user: { select: { studyClass: { select: { name: true } } } } }, orderBy: { completedAt: "desc" },
+  });
+  return syncAll(recent.filter((a) => redoClassOpen(a.user.studyClass?.name) && a.redoAt?.getTime() !== a.completedAt?.getTime()).slice(0, 200));
 }
 
 /** Số câu tới ngày em cần làm lại, không tính câu nâng cao */

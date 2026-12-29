@@ -58,14 +58,14 @@ export async function guessNow(questionId: string, value: string | null): Promis
 }
 
 /**
- * Lưu lại ma trận mà quá nửa số đáp án (ít nhất ba) khác hẳn lúc gắn bẫy → đây là đề khác: bỏ hết mức và bẫy cũ, kẻo câu tình cờ trùng đáp án lại dính bẫy của đề trước.
+ * Lưu lại ma trận mà quá nửa số đáp án (ít nhất hai) khác hẳn lúc gắn bẫy → đây là đề khác: bỏ hết mức và bẫy cũ, kẻo câu tình cờ trùng đáp án lại dính bẫy của đề trước.
  * Thầy chỉ thay file cho rõ hơn, viết lại "0,5" thành "0.5", hoặc sửa vài đáp án, thì giữ nguyên (bẫy của riêng câu bị sửa tự hết tác dụng).
  */
 export async function dropHintsOfOldPaper(db: Tx, testId: string) {
   const where = { question: { section: { testId } } };
   const hints: { answer: string; question: HintQuestion }[] = await db.questionHint.findMany({ where, select: { answer: true, question: { select: hintQuestion } } });
   const off = hints.filter((h) => !sameAnswer(h.question, h.answer)).length;
-  if (off >= 3 && off * 2 > hints.length) await db.questionHint.deleteMany({ where });
+  if (off >= 2 && off * 2 > hints.length) await db.questionHint.deleteMany({ where });
 }
 
 const questionsOf = async (testId: string) =>

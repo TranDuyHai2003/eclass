@@ -2,7 +2,6 @@
 import { prisma } from "@/lib/prisma";
 import { checkSubQuestionCorrect, parseMathValue } from "@/lib/answer-match";
 import { testNames, visible } from "./book";
-import { redoClassOpen } from "./config";
 import { nextDue } from "./logic";
 import { readClues } from "./hints";
 import { countReasons, groupByError, topDetail, type CountRow, type GroupCode } from "./reasons";
@@ -47,21 +46,12 @@ async function givenAnswers(items: Wrong[]): Promise<Map<string, string[] | null
     return [`${r.attemptId} ${r.questionId}`, r.isCorrect === true ? null : text];
   }));
 }
-/**
- * Mỗi đề có bao nhiêu em của lớp đang xem đã nộp, tính từ lúc bật tính năng: "4 em sai" phải đi kèm trên tổng bao nhiêu em.
- * Em đúng hết nộp trước em sai đầu tiên thì không để lại dấu trong bảng câu sai: vẫn tính, trừ khi đề đã có em sai từ trước lúc bật
- * (em sai đó không có trong bảng, nên cộng riêng em đúng hết của lúc đó thì tổng sẽ lệch).
- */
-async function sitters(testIds: string[], every: Wrong[], classId: string | null): Promise<Map<string, number>> {
-  if (!every.length) return new Map();
-  const since = new Date(Math.min(...every.map((i) => i.createdAt.getTime())));
-  const rows = await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, completedAt: { not: null }, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true, completedAt: true, user: { select: { studyClass: { select: { name: true } } } }, answers: { where: { isCorrect: false }, take: 1, select: { id: true } }, _count: { select: { answers: true } } } });
-  // Lớp chưa bật tính năng thì không có câu sai trong bảng, nên cũng không tính vào tổng số em
-  const open = rows.filter((r) => redoClassOpen(r.user.studyClass?.name)).map((r) => ({ ...r, early: r.completedAt! < since, perfect: r._count.answers > 0 && r.answers.length === 0 }));
-  const older = new Set(open.filter((r) => r.early && !r.perfect).map((r) => r.testId));
-  const people = new Map<string, Set<string>>();
-  for (const r of open) if (!r.early || (r.perfect && !older.has(r.testId))) people.set(r.testId, (people.get(r.testId) ?? new Set()).add(r.userId));
-  return new Map([...people].map(([id, s]) => [id, s.size]));
+/** Mỗi đề có bao nhiêu em đã nộp và đã được ghi vào phần này, kể cả em đúng hết: "4 em sai" phải đi kèm trên tổng bao nhiêu em */
+async function sitters(testIds: string[], classId: string | null): Promise<Map<string, number>> {
+  const rows = testIds.length ? await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, redoAt: { not: null }, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true }, distinct: ["testId", "userId"] }) : [];
+  const n = new Map<string, number>();
+  for (const r of rows) n.set(r.testId, (n.get(r.testId) ?? 0) + 1);
+  return n;
 }
 
 export interface RedoReport { students: RedoStudentRow[]; questions: RedoQuestionRow[]; /** Đang xem bài nào; null = mọi bài */ testId: string | null; /** Câu dễ, trung bình (hoặc câu chưa gắn mức) từ hai em sai: nên chữa trước */ first: RedoQuestionRow[]; /** Chỉ lỗi các em đã ghi hoặc đã nhận */ errors: ClassError[]; noted: number; /** Câu sai trùng đáp án bẫy (kể cả bẫy web đã thôi hỏi, để tỷ lệ trả lời không tự đẹp lên), số câu em đã trả lời, số câu em nhận đúng */ hit: { asked: number; all: number; yes: number }; unnoted: number; tests: { id: string; title: string }[]; week: Turnout; before: Turnout }
@@ -79,7 +69,7 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
   const recent = [...new Set([...every].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((i) => i.testId))];
   const testId = want === LATEST ? recent[0] ?? null : want;
   const items = testId ? every.filter((i) => i.testId === testId) : every;
-  const [{ label, byId: testOf }, { clue, trapped }, given, sat] = await Promise.all([testNames([...new Set([...recent.slice(0, 6), ...items.map((i) => i.testId)])]), readClues(items), givenAnswers(items), sitters([...new Set(items.map((i) => i.testId))], every, classId)]);
+  const [{ label, byId: testOf }, { clue, trapped }, given, sat] = await Promise.all([testNames([...new Set([...recent.slice(0, 6), ...items.map((i) => i.testId)])]), readClues(items), givenAnswers(items), sitters([...new Set(items.map((i) => i.testId))], classId)]);
   const known = items.map((i) => ({ ...i, ...clue(i), reply: readReply(i.asked), wrongAt: i.createdAt }));
   const ago = (d: number) => new Date(now.getTime() - d * 86400_000);
   const students = new Map<string, RedoStudentRow>();
