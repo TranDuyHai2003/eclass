@@ -523,6 +523,7 @@ describe("đáp án bẫy và mức của câu", () => {
     // Hai cách viết của một đáp án, hoặc dấu ngăn thừa
     assert.match((parseHint(short, { answer: "0,5", traps: { "1,5": move, "3/2": dir } }) as { error: string }).error, /là một đáp án/);
     assert.match((parseHint(short, { answer: "0,5", traps: { "1,5|": move } }) as { error: string }).error, /không phải là một đáp án/);
+    for (const k of ["  ", "3|1,5"]) assert.match((parseHint(short, { answer: "0,5", traps: { [k]: move } }) as { error: string }).error, /không phải là một đáp án/);
     // Phân số có số thập phân bị hiểu thành hai đáp số: không nhận
     assert.match((parseHint(short, { answer: "0,5", traps: { "-1,5/2": move } }) as { error: string }).error, /không phải là một đáp án/);
   });
@@ -585,6 +586,7 @@ describe("đáp án bẫy và mức của câu", () => {
     assert.equal((await getRedoReport(c.id, EVENING, LATEST)).testId, first.t.id);
     // Sửa mã lỗi của bẫy: đếm lại từ đầu, không bị ẩn oan vì các em đã bác gợi ý cũ
     await saveTestHints(first.t.id, [{ number: 1, answer: "B", level: "CB", traps: { C: dir } }]);
+    assert.deepEqual((await getRedoReport(c.id, EVENING)).first[0].picks.map((p) => [p.why, p.yes]), [[dir.why, 0]], "em nhận bẫy cũ không tính cho bẫy mới");
     const late = await setup({ classId: c.id, on: first });
     await syncRedoForAttempt(late.attempt.id);
     assert.equal((await notesForAttempt(late.user.id, late.attempt.id))[q].guess?.reason, dir.reason);
@@ -611,6 +613,14 @@ describe("đáp án bẫy và mức của câu", () => {
     await syncRedoForAttempt(good.attempt.id); await syncRedoForAttempt(bad.attempt.id);
     const r = await getRedoReport(c.id, EVENING);
     assert.ok(r.questions.length > 0 && r.questions.every((x) => x.wrong === 1 && x.took === 2), JSON.stringify(r.questions.map((x) => [x.label, x.wrong, x.took])));
+    // Lớp chưa bật tính năng cũng làm đề này: xem "Tất cả" không được cộng các em đó vào tổng
+    const old = process.env.REDO_CLASSES;
+    process.env.REDO_CLASSES = (await prisma.studyClass.findUniqueOrThrow({ where: { id: c.id } })).name;
+    try {
+      await setup({ classId: (await fx.cls()).id, on: good });
+      const all = await getRedoReport(null, EVENING, good.t.id);
+      assert.deepEqual([...new Set(all.questions.map((x) => x.took))], [2]);
+    } finally { if (old === undefined) delete process.env.REDO_CLASSES; else process.env.REDO_CLASSES = old; }
   });
 
   test("API gắn bẫy: trả danh mục mã để soạn, gửi sai thì 400 và không đụng đáp án", async () => {

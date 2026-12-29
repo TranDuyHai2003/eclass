@@ -2,10 +2,11 @@
 import { prisma } from "@/lib/prisma";
 import { checkSubQuestionCorrect, parseMathValue } from "@/lib/answer-match";
 import { testNames, visible } from "./book";
+import { redoClassOpen } from "./config";
 import { nextDue } from "./logic";
 import { cluesFor } from "./hints";
 import { countReasons, groupByError, topDetail, type CountRow, type GroupCode } from "./reasons";
-import { asLevel, isOptional, isUrgent, levelRank, pickedText, verdictOf, type Level } from "./traps";
+import { asLevel, askedKey, isOptional, isUrgent, levelRank, pickedText, verdictOf, type Level } from "./traps";
 
 export interface RedoStudentRow { id: string; name: string; due: number; waiting: number; stillWrong: number; done: number; selfClosed: number; topReason: CountRow | null; lastAt: Date | null }
 export interface RedoQuestionRow { questionId: string; testTitle: string; label: string; href: string | null; level: Level; wrong: number; done: number; stillWrong: number; untried: number; /** Số em đã nộp bài này */ took: number; /** Các em trả lời gì, nhiều em lên đầu: số đếm thật. `why` chỉ là gợi ý, `yes` = số em nhận đúng */ picks: Pick[] }
@@ -53,9 +54,10 @@ async function givenAnswers(items: Wrong[]): Promise<Map<string, string[]>> {
 async function sitters(testIds: string[], every: Wrong[], classId: string | null): Promise<Map<string, number>> {
   if (!every.length) return new Map();
   const since = new Date(Math.min(...every.map((i) => i.createdAt.getTime())));
-  const rows = await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, OR: [{ completedAt: { gte: since } }, { completedAt: { gte: new Date(since.getTime() - 2 * 86400_000) }, answers: { some: {}, none: { isCorrect: false } } }], user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true }, distinct: ["testId", "userId"] });
+  const rows = await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, OR: [{ completedAt: { gte: since } }, { completedAt: { gte: new Date(since.getTime() - 2 * 86400_000) }, answers: { some: {}, none: { isCorrect: false } } }], user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true, user: { select: { studyClass: { select: { name: true } } } } }, distinct: ["testId", "userId"] });
   const n = new Map<string, number>();
-  for (const r of rows) n.set(r.testId, (n.get(r.testId) ?? 0) + 1);
+  // Lớp chưa bật tính năng thì không có câu sai trong bảng, nên cũng không tính vào tổng số em
+  for (const r of rows) if (redoClassOpen(r.user.studyClass?.name)) n.set(r.testId, (n.get(r.testId) ?? 0) + 1);
   return n;
 }
 
@@ -97,7 +99,8 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
       const key = i.question.type === "SHORT_ANSWER" ? text.replace(/^ghi (.+)$/, (_, v: string) => parseMathValue(v)) : text;
       const p = m.get(key) ?? { text, count: 0, why: i.guess?.why ?? null, yes: 0 };
       p.count++;
-      if (i.guess && i.verdict === "yes") p.yes++;
+      // Bẫy đã sửa mã lỗi thì các em nhận bẫy cũ không phải là nhận bẫy này
+      if (i.guess && i.verdict === "yes" && i.asked === askedKey(i.guess)) p.yes++;
       m.set(key, p);
     }
     if (i.selfClosed) s.selfClosed++;

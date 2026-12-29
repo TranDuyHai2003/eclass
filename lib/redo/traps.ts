@@ -74,7 +74,7 @@ export function parseHint(q: HintQuestion, raw: { answer?: unknown; level?: unkn
     const t = v as { reason?: unknown; why?: unknown } | null;
     if (!t || typeof t.reason !== "string" || !reasonOf(t.reason) || reasonOf(t.reason)!.needNote || t.reason === "CHUA.UNSURE") return { error: `${k}: mã lỗi "${String(t?.reason ?? "")}" không có trong danh mục` };
     if (typeof t.why !== "string" || !t.why.trim() || t.why.trim().length > WHY_MAX) return { error: `${k}: cần câu giải thích, tối đa ${WHY_MAX} chữ` };
-    if (q.type === "SHORT_ANSWER" ? shortAnswerOptions(k).join("|") !== k : !["A", "B", "C", "D"].includes(k)) return { error: `"${k}" không phải là một đáp án của câu này` };
+    if (q.type === "SHORT_ANSWER" ? shortAnswerOptions(k).length !== 1 || shortAnswerOptions(k)[0] !== k : !["A", "B", "C", "D"].includes(k)) return { error: `"${k}" không phải là một đáp án của câu này` };
     if (checkAnswerMatch(k, q.correctAnswer, q.type)) return { error: `"${k}" là đáp án đúng, không phải bẫy` };
     const twin = Object.keys(traps).find((x) => checkAnswerMatch(k, x, q.type));
     if (twin) return { error: `"${k}" và "${twin}" là một đáp án, chỉ gắn một lần` };
