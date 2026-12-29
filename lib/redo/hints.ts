@@ -1,7 +1,7 @@
 /** Đọc, ghi bảng bẫy và mức của câu (lib/redo/traps.ts). Chỉ gọi cho câu em được xem đáp án (`visible` ở book.ts). */
 import { prisma } from "@/lib/prisma";
 import type { Tx } from "@/lib/points/engine";
-import { asLevel, answerKey, askedKey, guessOf, isRetired, parseHint, verdictOf, type Guess, type HintQuestion, type Level, type Tally } from "./traps";
+import { asLevel, answerKey, askedKey, guessOf, isRetired, parseHint, readReply, sameAnswer, type Guess, type HintQuestion, type Level, type Tally } from "./traps";
 
 export const hintQuestion = { type: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, correctAnswer: true } } } as const;
 
@@ -19,13 +19,13 @@ const trapKey = (questionId: string, asked: string) => `${questionId} ${asked}`;
 async function readTraps(questionIds: string[]) {
   const hints = questionIds.length ? await prisma.questionHint.findMany({ where: { questionId: { in: questionIds } }, select: { questionId: true, level: true, answer: true, traps: true, question: { select: hintQuestion } } }) : [];
   const byQuestion = new Map(hints.map((h) => [h.questionId, h]));
-  const replies = hints.length ? await prisma.redoItem.groupBy({ by: ["questionId", "asked", "reason"], where: { questionId: { in: [...byQuestion.keys()] }, asked: { not: null }, user: { role: "STUDENT", isDemo: false } }, _count: { _all: true } }) : [];
+  const replies = hints.length ? await prisma.redoItem.groupBy({ by: ["questionId", "asked"], where: { questionId: { in: [...byQuestion.keys()] }, asked: { not: null }, user: { role: "STUDENT", isDemo: false } }, _count: { _all: true } }) : [];
   const tally = new Map<string, Tally>();
   for (const r of replies) {
-    const v = verdictOf(r.asked, r.reason);
-    if (v !== "yes" && v !== "no") continue;
-    const k = trapKey(r.questionId, r.asked!), t = tally.get(k) ?? { yes: 0, no: 0 };
-    t[v] += r._count._all;
+    const v = readReply(r.asked);
+    if (!v || v.verdict === "unsure") continue;
+    const k = trapKey(r.questionId, v.asked), t = tally.get(k) ?? { yes: 0, no: 0 };
+    t[v.verdict] += r._count._all;
     tally.set(k, t);
   }
   const live = (questionId: string, g: Guess | null) => (g && isRetired(tally.get(trapKey(questionId, askedKey(g)))) ? null : g);
@@ -33,16 +33,20 @@ async function readTraps(questionIds: string[]) {
 }
 
 /** Mức của câu và lỗi gợi ý theo đáp án em chọn lúc nộp bài. Bẫy bị nhiều em bác thì không gợi ý nữa */
-export async function cluesFor(rows: Row[]): Promise<(r: Row) => Clue> {
+export const cluesFor = async (rows: Row[]): Promise<(r: Row) => Clue> => (await readClues(rows)).clue;
+
+/** `trapped`: em có chọn trúng một đáp án bẫy không, kể cả bẫy web đã thôi hỏi. Chỉ dùng để đếm cho thầy, không gửi về máy em */
+export async function readClues(rows: Row[]): Promise<{ clue: (r: Row) => Clue; trapped: (r: Row) => boolean }> {
   const { byQuestion, live } = await readTraps([...new Set(rows.map((r) => r.questionId))]);
   const answers = byQuestion.size ? await prisma.studentAnswer.findMany({
     where: { attemptId: { in: [...new Set(rows.map((r) => r.attemptId))] }, questionId: { in: [...byQuestion.keys()] }, isCorrect: { not: true } },
     select: { attemptId: true, questionId: true, answerProvided: true },
   }) : [];
   const given = new Map(answers.map((a) => [keyOf(a), a.answerProvided]));
-  return (r) => {
-    const h = byQuestion.get(r.questionId);
-    return h ? { level: asLevel(h.level), guess: live(r.questionId, guessOf(h.question, h, given.get(keyOf(r)))) } : NO_CLUE;
+  const match = (r: Row) => { const h = byQuestion.get(r.questionId); return h ? guessOf(h.question, h, given.get(keyOf(r))) : null; };
+  return {
+    clue: (r) => { const h = byQuestion.get(r.questionId); return h ? { level: asLevel(h.level), guess: live(r.questionId, match(r)) } : NO_CLUE; },
+    trapped: (r) => !!match(r),
   };
 }
 
@@ -54,14 +58,14 @@ export async function guessNow(questionId: string, value: string | null): Promis
 }
 
 /**
- * Lưu lại ma trận mà nhiều đáp án khác hẳn lúc gắn bẫy → đây là đề khác: bỏ hết mức và bẫy cũ, kẻo câu tình cờ trùng đáp án lại dính bẫy của đề trước.
- * Thầy chỉ thay file cho rõ hơn, hoặc sửa một đáp án, thì giữ nguyên (bẫy của riêng câu bị sửa tự hết tác dụng).
+ * Lưu lại ma trận mà quá nửa số đáp án (ít nhất ba) khác hẳn lúc gắn bẫy → đây là đề khác: bỏ hết mức và bẫy cũ, kẻo câu tình cờ trùng đáp án lại dính bẫy của đề trước.
+ * Thầy chỉ thay file cho rõ hơn, viết lại "0,5" thành "0.5", hoặc sửa vài đáp án, thì giữ nguyên (bẫy của riêng câu bị sửa tự hết tác dụng).
  */
 export async function dropHintsOfOldPaper(db: Tx, testId: string) {
   const where = { question: { section: { testId } } };
   const hints: { answer: string; question: HintQuestion }[] = await db.questionHint.findMany({ where, select: { answer: true, question: { select: hintQuestion } } });
-  const off = hints.filter((h) => h.answer !== answerKey(h.question)).length;
-  if (off >= 2 && off * 3 > hints.length) await db.questionHint.deleteMany({ where });
+  const off = hints.filter((h) => !sameAnswer(h.question, h.answer)).length;
+  if (off >= 3 && off * 2 > hints.length) await db.questionHint.deleteMany({ where });
 }
 
 const questionsOf = async (testId: string) =>
@@ -75,7 +79,7 @@ export async function getTestHints(testId: string) {
     const n = tally.get(trapKey(id, askedKey({ picked, reason: v.reason })));
     return n ? [[picked, { ...n, hidden: isRetired(n) }]] : [];
   }));
-  return qs.map((q, i) => ({ number: i + 1, type: q.type, answer: answerKey(q), level: q.hint?.level ?? "", traps: q.hint?.traps ?? {}, /** các em trả lời gợi ý */ replies: replies(q.id, q.hint?.traps), ...(q.hint && q.hint.answer !== answerKey(q) ? { stale: true } : {}) }));
+  return qs.map((q, i) => ({ number: i + 1, type: q.type, answer: answerKey(q), level: q.hint?.level ?? "", traps: q.hint?.traps ?? {}, /** các em trả lời gợi ý */ replies: replies(q.id, q.hint?.traps), ...(q.hint && !sameAnswer(q, q.hint.answer) ? { stale: true } : {}) }));
 }
 
 /** Ghi bảng bẫy: sai một câu là không ghi câu nào. Câu không gửi thì giữ nguyên */

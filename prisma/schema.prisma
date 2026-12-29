@@ -1604,7 +1604,7 @@ model RedoItem {
   /// Em tự ghi thêm cho mình nhớ
   note       String?
   notedAt    DateTime?
-  /// Gợi ý của web mà em đã trả lời: "đáp án mã-lỗi". Trống = em tự ghi, chưa từng thấy gợi ý
+  /// Em trả lời gợi ý của web thế nào: "yes|no|unsure đáp-án mã-lỗi" (lib/redo/traps.ts). Trống = em tự ghi, chưa từng thấy gợi ý
   asked      String?
   /// Gạch nhờ ghi lý do nhầm lẫn, không phải nhờ làm lại đúng
   selfClosed Boolean        @default(false)

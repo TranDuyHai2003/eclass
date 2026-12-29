@@ -8,7 +8,7 @@ import { attemptLink, notifyStudent } from "@/lib/student-app/notify";
 import { vnDay } from "@/shared/vn-date";
 import { REDO_PATH, isRedoEnabled, redoClassOpen } from "./config";
 import { areaOfTest, areaSelect, visible } from "./book";
-import { askedKey } from "./traps";
+import { askedKey, replyAfterEdit, replyTo } from "./traps";
 import { cluesFor, guessNow, optional, required } from "./hints";
 import { UNSURE, cleanNote, reasonOf } from "./reasons";
 import type { Guess, Level } from "./traps";
@@ -36,8 +36,9 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   const at = a.completedAt;
   const right = new Set(a.answers.filter((x) => x.isCorrect === true).map((x) => x.questionId));
   const wrong = a.test.sections.flatMap((s) => s.questions).filter((q) => canRedo(q) && !right.has(q.id)).map((q) => q.id);
-  // Nay đã đúng, hoặc câu không còn tính điểm → bỏ; câu đã làm lại đúng thì giữ làm lịch sử
-  await prisma.redoItem.deleteMany({ where: { attemptId: a.id, ...notRedone, questionId: { notIn: wrong } } });
+  // Nay đã đúng, hoặc câu không còn tính điểm → bỏ. Em nộp lại mà đúng thì câu đã làm lại giữ làm lịch sử;
+  // còn cùng một lượt nộp mà nay thành đúng là do thầy sửa đáp án: em chưa từng sai câu này, bỏ luôn
+  await prisma.redoItem.deleteMany({ where: { attemptId: a.id, questionId: { notIn: wrong }, OR: [...notRedone.OR, { createdAt: { gte: at } }] } });
   if (!wrong.length || !isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) return 0;
   const fresh = { createdAt: at, dueAt: nextDue(at) };
   // Nộp lại mà vẫn sai → tính như câu mới sai
@@ -223,7 +224,8 @@ export async function noteRedo(userId: string, itemId: string, input: { reason: 
     // Khoá dòng trước: hai máy ghi hai lý do cùng lúc thì lượt sau thắng trọn, không trộn trạng thái với lý do
     await tx.$queryRaw`SELECT "id" FROM "RedoItem" WHERE "id" = ${itemId} FOR UPDATE`;
     const own = { id: itemId, userId, ...visible };
-    const data = { reason: reason.code, note, notedAt: now, ...(input.asked ? { asked: input.asked } : {}) };
+    const before = await tx.redoItem.findFirst({ where: own, select: { asked: true } });
+    const data = { reason: reason.code, note, notedAt: now, asked: input.asked ? replyTo(input.asked, reason.code) : replyAfterEdit(before?.asked ?? null, reason.code) };
     // Từng bước có điều kiện trong câu cập nhật, để không đè lên lượt làm lại vừa nộp ở máy khác
     if (reason.group.careless) await tx.redoItem.updateMany({ where: { ...own, doneAt: null, tries: 0 }, data: { doneAt: now, selfClosed: true } });
     else await tx.redoItem.updateMany({ where: { ...own, selfClosed: true }, data: { doneAt: null, selfClosed: false, dueAt: nextDue(now), remindedAt: null } });

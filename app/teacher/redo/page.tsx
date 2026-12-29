@@ -85,7 +85,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
               <ReasonMap key={`${classId} ${testId}`} who="Cả lớp" errors={errors.map(({ people, ...e }) => ({ ...e, hint: `${people.length} em`, rows: people.map((p) => ({ key: p.id, title: p.name, sub: p.count > 1 ? `${p.count} lần` : undefined, href: `/teacher/redo/${p.id}`, action: "Xem sổ" })) }))} />
             )}
             {(noted > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">Chỉ tính {noted} câu các em đã ghi lý do. {unnoted > 0 && `Còn ${unnoted} câu chưa ghi.`}</p>}
-            {hit.asked > 0 && <p className="text-sm font-semibold text-slate-500" data-testid="redo-hit">Web có gợi ý chỗ nhầm ở {hit.asked} câu sai. {hit.all ? `Các em đã trả lời ${hit.all}, trong đó ${hit.yes} bấm “Đúng chỗ này”.` : "Chưa em nào trả lời."}</p>}
+            {hit.asked > 0 && <p className="text-sm font-semibold text-slate-500" data-testid="redo-hit">Có {hit.asked} câu sai trùng đáp án bẫy. {hit.all ? `Các em đã trả lời gợi ý ở ${hit.all} câu, nhận đúng ${hit.yes} câu.` : "Chưa em nào trả lời gợi ý."}</p>}
           </section>
         </div>
         {(week.had > 0 || before.had > 0) && (
@@ -131,7 +131,7 @@ function FirstRow({ q }: { q: RedoQuestionRow }) {
         <div className="mb-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
           <ul className="space-y-1.5">
             {q.picks.slice(0, 5).map((p) => <li key={p.text}><b className="font-black text-slate-900">{p.count} em {p.text}.</b>{p.why && <> Có thể do {p.why}{p.yes > 0 && ` (${p.yes} em nhận đúng)`}.</>}</li>)}
-            {q.picks.length > 5 && <li>Còn {q.picks.length - 5} kiểu trả lời khác.</li>}
+            {q.picks.length > 5 && <li>Còn {q.picks.length - 5} kiểu trả lời khác, tổng {q.picks.slice(5).reduce((n, p) => n + p.count, 0)} lượt.</li>}
           </ul>
           {q.href && <Link href={q.href} className="inline-block py-1.5 font-bold text-blue-700 hover:underline">Xem bài các em</Link>}
         </div>

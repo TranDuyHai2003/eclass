@@ -26,6 +26,15 @@ export interface HintQuestion { type: string; correctAnswer: string | null; subQ
 /** Đáp án đúng viết gọn, để biết phần bẫy có còn khớp với câu không */
 export const answerKey = (q: HintQuestion): string => (q.type === "MULTIPLE_CHOICE_GROUP" ? q.subQuestions.map((s) => s.correctAnswer).join("") : (q.correctAnswer ?? "")).trim().toUpperCase();
 
+/** Đáp án lúc gắn bẫy có còn là đáp án của câu không. Trả lời ngắn so theo giá trị: đổi "0,5" thành "0.5" thì vẫn là câu cũ */
+export function sameAnswer(q: HintQuestion, saved: string): boolean {
+  const now = answerKey(q);
+  if (saved === now) return true;
+  if (q.type !== "SHORT_ANSWER" || !saved || !now) return false;
+  const a = shortAnswerOptions(saved), b = shortAnswerOptions(now);
+  return a.every((x) => checkAnswerMatch(x, now, q.type)) && b.every((x) => checkAnswerMatch(x, saved, q.type));
+}
+
 /** Câu đúng sai chỉ có hai lựa chọn, em bấm bừa cũng trúng một nửa: không đoán lý do */
 export const canGuess = (type: string) => type === "MULTIPLE_CHOICE" || type === "SHORT_ANSWER";
 const asTrap = (v: unknown): Trap | null => {
@@ -37,7 +46,7 @@ const asTrap = (v: unknown): Trap | null => {
  * Em sai câu này thì khớp với bẫy nào. Câu đúng sai, bỏ trống, đáp án lạ, hoặc thầy đã sửa đáp án sau khi gắn → không đoán.
  */
 export function guessOf(q: HintQuestion, hint: { answer: string; traps: unknown } | null | undefined, given: string | null | undefined): Guess | null {
-  if (!hint || !canGuess(q.type) || hint.answer !== answerKey(q) || !hint.traps || typeof hint.traps !== "object") return null;
+  if (!hint || !canGuess(q.type) || !sameAnswer(q, hint.answer) || !hint.traps || typeof hint.traps !== "object") return null;
   const traps = hint.traps as Record<string, unknown>;
   const value = given?.trim();
   if (!value || checkAnswerMatch(value, q.correctAnswer, q.type)) return null;
@@ -49,10 +58,21 @@ export function guessOf(q: HintQuestion, hint: { answer: string; traps: unknown 
 export const WHY_MAX = 160;
 export const pickedText = (type: string, picked: string): string => (type === "SHORT_ANSWER" ? `Em ghi ${picked}` : `Em chọn ${type !== "TRUE_FALSE" ? picked : picked.toUpperCase() === "T" ? "Đúng" : "Sai"}`);
 
-/** Gợi ý em đang trả lời, lưu ở `RedoItem.asked`. Đổi mã lỗi của bẫy là thành gợi ý khác */
+/** Gợi ý em đang trả lời. Đổi mã lỗi của bẫy là thành gợi ý khác */
 export const askedKey = (g: { picked: string; reason: string }) => `${g.picked} ${g.reason}`;
-/** Em trả lời gợi ý ra sao; null = em tự ghi, không qua gợi ý */
-export const verdictOf = (asked: string | null, reason: string | null): "yes" | "no" | "unsure" | null => (!asked || !reason ? null : reason === UNSURE ? "unsure" : asked.endsWith(` ${reason}`) ? "yes" : "no");
+export type Verdict = "yes" | "no" | "unsure";
+/** Câu trả lời của em, lưu ở `RedoItem.asked`: "yes C TINH.MOVE". Chốt ngay lúc em bấm, để sau này em sửa ghi chú không làm đổi */
+export const replyTo = (asked: string, reason: string) => `${reason === UNSURE ? "unsure" : asked.endsWith(` ${reason}`) ? "yes" : "no"} ${asked}`;
+/** null = em tự ghi, không qua gợi ý */
+export function readReply(saved: string | null): { verdict: Verdict; asked: string } | null {
+  const m = /^(yes|no|unsure) (.+)$/.exec(saved ?? "");
+  return m && { verdict: m[1] as Verdict, asked: m[2] };
+}
+/** Em đã nhận "đúng chỗ này" rồi sửa ghi chú sang lỗi khác thì là em rút lại. Chiều ngược lại không tính, kẻo bẫy đã ẩn tự hiện ra */
+export function replyAfterEdit(saved: string | null, reason: string): string | null {
+  const r = readReply(saved);
+  return r?.verdict === "yes" ? replyTo(r.asked, reason) : saved;
+}
 
 /** Các em trả lời gợi ý của một bẫy: đúng chỗ này, hay sai chỗ khác. "Em không nhớ" thì không tính */
 export interface Tally { yes: number; no: number }
@@ -74,7 +94,7 @@ export function parseHint(q: HintQuestion, raw: { answer?: unknown; level?: unkn
     const t = v as { reason?: unknown; why?: unknown } | null;
     if (!t || typeof t.reason !== "string" || !reasonOf(t.reason) || reasonOf(t.reason)!.needNote || t.reason === "CHUA.UNSURE") return { error: `${k}: mã lỗi "${String(t?.reason ?? "")}" không có trong danh mục` };
     if (typeof t.why !== "string" || !t.why.trim() || t.why.trim().length > WHY_MAX) return { error: `${k}: cần câu giải thích, tối đa ${WHY_MAX} chữ` };
-    if (q.type === "SHORT_ANSWER" ? shortAnswerOptions(k).length !== 1 || shortAnswerOptions(k)[0] !== k : !["A", "B", "C", "D"].includes(k)) return { error: `"${k}" không phải là một đáp án của câu này` };
+    if (q.type === "SHORT_ANSWER" ? shortAnswerOptions(k).length !== 1 || shortAnswerOptions(k)[0] !== k || /^\/|\/$/.test(k) : !["A", "B", "C", "D"].includes(k)) return { error: `"${k}" không phải là một đáp án của câu này` };
     if (checkAnswerMatch(k, q.correctAnswer, q.type)) return { error: `"${k}" là đáp án đúng, không phải bẫy` };
     const twin = Object.keys(traps).find((x) => checkAnswerMatch(k, x, q.type));
     if (twin) return { error: `"${k}" và "${twin}" là một đáp án, chỉ gắn một lần` };

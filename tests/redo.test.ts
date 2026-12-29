@@ -13,7 +13,7 @@ import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, 
 import { LATEST, getRedoReport, turnout } from "@/lib/redo/report";
 import { getTraps, saveTraps } from "@/lib/lesson-api";
 import { dropHintsOfOldPaper, getTestHints, saveTestHints } from "@/lib/redo/hints";
-import { guessOf, parseHint } from "@/lib/redo/traps";
+import { guessOf, parseHint, sameAnswer } from "@/lib/redo/traps";
 import { pickReminder, reminderFor } from "@/lib/redo/reminder";
 import { createFixture, disconnect } from "./helpers/fixtures";
 
@@ -523,7 +523,10 @@ describe("đáp án bẫy và mức của câu", () => {
     // Hai cách viết của một đáp án, hoặc dấu ngăn thừa
     assert.match((parseHint(short, { answer: "0,5", traps: { "1,5": move, "3/2": dir } }) as { error: string }).error, /là một đáp án/);
     assert.match((parseHint(short, { answer: "0,5", traps: { "1,5|": move } }) as { error: string }).error, /không phải là một đáp án/);
-    for (const k of ["  ", "3|1,5"]) assert.match((parseHint(short, { answer: "0,5", traps: { [k]: move } }) as { error: string }).error, /không phải là một đáp án/);
+    for (const k of ["  ", "3|1,5", "3/", "/3"]) assert.match((parseHint(short, { answer: "0,5", traps: { [k]: move } }) as { error: string }).error, /không phải là một đáp án/);
+    // Viết lại đáp án cùng giá trị thì vẫn là câu cũ, bẫy còn nguyên
+    for (const [now, same] of [["0.5", true], ["1/2", true], ["0,5|1/2", true], ["0,6", false], ["0,5|0,6", false], ["", false]] as const) assert.equal(sameAnswer({ ...short, correctAnswer: now }, "0,5"), same, now);
+    assert.equal(guessOf({ ...short, correctAnswer: "0.5" }, { answer: "0,5", traps: { "1,5": move } }, "1.5")?.reason, move.reason);
     // Phân số có số thập phân bị hiểu thành hai đáp số: không nhận
     assert.match((parseHint(short, { answer: "0,5", traps: { "-1,5/2": move } }) as { error: string }).error, /không phải là một đáp án/);
   });
@@ -580,13 +583,20 @@ describe("đáp án bẫy và mức của câu", () => {
     assert.equal((await prisma.redoItem.findMany({ where: { questionId: q, asked: { not: null } } })).length, 4);
     assert.equal(await guess(4), null);
     r = await getRedoReport(c.id, EVENING);
-    assert.deepEqual([r.hit, r.first[0].picks.map((p) => [p.text, p.count, p.why])], [{ asked: 4, all: 4, yes: 1 }, [["chọn C", 5, null]]]);
+    assert.deepEqual([r.hit, r.first[0].picks.map((p) => [p.text, p.count, p.why])], [{ asked: 5, all: 4, yes: 1 }, [["chọn C", 5, null]]], "bẫy đã ẩn vẫn nằm trong mẫu số, tỷ lệ trả lời không tự đẹp lên");
+    // Em từng bác, nay tự sửa ghi chú thành đúng lỗi đó: bẫy đã ẩn không tự hiện lại
+    await say(1, "TINH.MOVE");
+    assert.deepEqual([await guess(4), (await getTestHints(first.t.id))[0].replies], [null, { C: { yes: 1, no: 3, hidden: true } }]);
     assert.deepEqual((await getTestHints(first.t.id))[0].replies, { C: { yes: 1, no: 3, hidden: true } });
+    // Em từng nhận, nay sửa sang lỗi khác: không còn tính là nhận
+    await say(0, "CT.FORGET");
+    assert.deepEqual((await getRedoReport(c.id, EVENING)).hit, { asked: 5, all: 4, yes: 0 });
     // Bài mới nhất là mặc định của bảng thầy
     assert.equal((await getRedoReport(c.id, EVENING, LATEST)).testId, first.t.id);
     // Sửa mã lỗi của bẫy: đếm lại từ đầu, không bị ẩn oan vì các em đã bác gợi ý cũ
     await saveTestHints(first.t.id, [{ number: 1, answer: "B", level: "CB", traps: { C: dir } }]);
     assert.deepEqual((await getRedoReport(c.id, EVENING)).first[0].picks.map((p) => [p.why, p.yes]), [[dir.why, 0]], "em nhận bẫy cũ không tính cho bẫy mới");
+    assert.equal((await getRedoReport(c.id, EVENING)).hit.yes, 0);
     const late = await setup({ classId: c.id, on: first });
     await syncRedoForAttempt(late.attempt.id);
     assert.equal((await notesForAttempt(late.user.id, late.attempt.id))[q].guess?.reason, dir.reason);
@@ -600,6 +610,11 @@ describe("đáp án bẫy và mức của câu", () => {
     await prisma.question.update({ where: { id: s.questions[0].id }, data: { correctAnswer: "C" } });
     await prisma.$transaction((tx) => dropHintsOfOldPaper(tx, s.t.id));
     assert.deepEqual(await levels(), ["CB", "NC", "TB", "", "TB"]);
+    // Đổi cách viết đáp án, và sửa thêm một câu: hai trên bốn, vẫn là đề cũ
+    await prisma.question.update({ where: { id: s.questions[1].id }, data: { correctAnswer: "0.5" } });
+    await prisma.question.update({ where: { id: s.questions[4].id }, data: { correctAnswer: "D" } });
+    await prisma.$transaction((tx) => dropHintsOfOldPaper(tx, s.t.id));
+    assert.deepEqual(await levels(), ["CB", "NC", "TB", "", "TB"]);
     await prisma.question.update({ where: { id: s.questions[1].id }, data: { correctAnswer: "7" } });
     await prisma.$transaction((tx) => dropHintsOfOldPaper(tx, s.t.id));
     assert.deepEqual(await levels(), ["", "", "", "", ""]);
@@ -608,7 +623,7 @@ describe("đáp án bẫy và mức của câu", () => {
   test("số em đã nộp tính cả em đúng hết nộp trước em sai đầu tiên", async () => {
     const c = await fx.cls();
     const good = await setup({ classId: c.id, right: [0, 1, 2, 4] });
-    await prisma.studentAttempt.update({ where: { id: good.attempt.id }, data: { completedAt: new Date(SUBMIT.getTime() - 3600_000) } });
+    await prisma.studentAttempt.update({ where: { id: good.attempt.id }, data: { completedAt: new Date(SUBMIT.getTime() - 5 * 86400_000) } });
     const bad = await setup({ classId: c.id, on: good });
     await syncRedoForAttempt(good.attempt.id); await syncRedoForAttempt(bad.attempt.id);
     const r = await getRedoReport(c.id, EVENING);
@@ -621,6 +636,38 @@ describe("đáp án bẫy và mức của câu", () => {
       const all = await getRedoReport(null, EVENING, good.t.id);
       assert.deepEqual([...new Set(all.questions.map((x) => x.took))], [2]);
     } finally { if (old === undefined) delete process.env.REDO_CLASSES; else process.env.REDO_CLASSES = old; }
+  });
+
+  test("đề đã có em sai từ trước lúc bật thì không cộng em đúng hết của lúc đó", async () => {
+    const c = await fx.cls();
+    const good = await setup({ classId: c.id, right: [0, 1, 2, 4] });
+    const old = await setup({ classId: c.id, on: good });
+    for (const s of [good, old]) await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: new Date(SUBMIT.getTime() - 5 * 86400_000) } });
+    const now = await setup({ classId: c.id, on: good });
+    await syncRedoForAttempt(now.attempt.id);
+    assert.deepEqual([...new Set((await getRedoReport(c.id, EVENING)).questions.map((x) => x.took))], [1]);
+  });
+
+  test("thầy sửa đáp án rồi chấm lại: em hoá ra đúng thì không còn bị đếm là sai, kể cả câu đã làm lại", async () => {
+    const c = await fx.cls();
+    const a = await setup({ classId: c.id }); // chọn C
+    const b = await setup({ classId: c.id, on: a });
+    const q = a.questions[0].id;
+    await prisma.studentAnswer.updateMany({ where: { attemptId: b.attempt.id, questionId: q }, data: { answerProvided: "D" } });
+    await syncRedoForAttempt(a.attempt.id); await syncRedoForAttempt(b.attempt.id);
+    assert.ok((await answerRedo(a.user.id, (await itemOf(a.user.id, q)).id, { value: "B" }, EVENING)).success);
+    await prisma.question.update({ where: { id: q }, data: { correctAnswer: "C" } });
+    await regradeAllAttempts(a.t.id);
+    const row = (await getRedoReport(c.id, EVENING)).questions.find((x) => x.questionId === q)!;
+    assert.deepEqual([row.wrong, row.done, row.picks.map((p) => p.text)], [1, 0, ["chọn D"]]);
+    assert.equal(await prisma.redoItem.count({ where: { userId: a.user.id, questionId: q } }), 0);
+    // Em kia nộp lại bài và nay đúng: câu đã làm lại giữ làm lịch sử của em, bảng câu sai không đếm nữa
+    assert.ok((await answerRedo(b.user.id, (await itemOf(b.user.id, q)).id, { value: "C" }, EVENING)).success);
+    await prisma.studentAnswer.updateMany({ where: { attemptId: b.attempt.id, questionId: q }, data: { answerProvided: "C", isCorrect: true } });
+    await prisma.studentAttempt.update({ where: { id: b.attempt.id }, data: { completedAt: new Date(EVENING.getTime() + 60_000) } });
+    await syncRedoForAttempt(b.attempt.id);
+    const r = await getRedoReport(c.id, EVENING);
+    assert.deepEqual([r.questions.some((x) => x.questionId === q), r.students.find((s) => s.id === b.user.id)?.done], [false, 1]);
   });
 
   test("API gắn bẫy: trả danh mục mã để soạn, gửi sai thì 400 và không đụng đáp án", async () => {
