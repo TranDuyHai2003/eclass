@@ -1,0 +1,52 @@
+# Làm lại câu sai sau ba ngày
+
+Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau-sai` (29/12/2026), chưa deploy.
+
+## Mục tiêu
+- Em nộp bài có câu sai (hoặc bỏ trống): ba ngày sau web nhắc "Thử lại 1 câu cũ". Xong một câu là dừng được.
+- Trang `/lam-lai` chỉ hiện các câu đó, từng câu một, không kèm đáp án. Đúng thì gạch, sai thì ba ngày sau quay lại.
+- Không đổi điểm bài cũ, không cộng xu.
+- Thầy xem `/teacher/redo`: em nào đã làm lại, câu nào nhiều em vẫn sai, lọc theo lớp.
+
+## Dữ liệu (chỉ thêm, migration `20261228100000_redo_wrong`)
+- `RedoItem`: một dòng cho mỗi (học sinh, câu): `dueAt`, `tries`, `doneAt`, `remindedAt`, lượt làm gốc.
+- `RedoTry`: nhật ký từng lần làm lại (câu trả lời, đúng / sai).
+- Không ghi vào `StudentAttempt`, `StudentAnswer`, `PointLedger`.
+
+## Luồng
+1. `submitTestAttempt` → `syncRedoForAttempt`: ghi câu sai máy chấm được, có tính điểm. Bỏ câu tự luận, tài khoản demo, thầy làm thử.
+2. Tới 0:00 giờ Việt Nam ngày thứ ba câu hiện ra; sau 18:00 `runDailyReminders` → `sendRedoReminders` gửi một thông báo gộp.
+3. Trả lời → `submitRedo` → `answerRedo` chấm ở máy chủ bằng `lib/answer-match.ts`. Điều kiện "chưa gạch và đã tới ngày" nằm trong câu UPDATE nên bấm hai lần chỉ tính một và không dò đáp án được.
+4. Thầy sửa đáp án hoặc điểm rồi chấm lại (`regradeAllAttempts` → `syncRedoForTest`): câu hoá ra đúng hoặc không còn tính điểm thì bỏ, câu hoá ra sai thì thêm. Bài nộp trước khi bật tính năng thì không thêm.
+5. Thầy mở lại bài cho em làm tiếp: lúc làm dở, mọi thứ của lượt đó ẩn hết (`visible` ở `lib/redo/book.ts`), tránh lộ đúng / sai. Nộp lại thì theo bài mới, câu vẫn sai tính như câu mới sai.
+6. Lúc nộp mà ghi câu sai bị lỗi: bài vẫn nộp được, `healRedo` dò bù các bài hai ngày qua trong lượt nhắc buổi tối. Mọi mốc tính từ giờ nộp nên ghi bù vẫn đúng ngày hẹn.
+
+## Ghi lý do sai và sổ lỗi (thầy yêu cầu 28/12/2026)
+- Em chọn lỗi cho từng câu sai theo hai bước, ghi thêm một câu nếu muốn. Bước 1: sáu nhóm lớn. Bước 2: lỗi cụ thể, lỗi riêng của phần đang học xếp trên, lỗi chung xếp dưới, cuối cùng là ô tự ghi. Mỗi lỗi có một câu "Lần sau".
+- Nhóm và lỗi chung ở `lib/redo/reasons.ts`, lỗi theo phần học ở `lib/redo/topics.ts`. DB lưu mã (vd `OX12.CROSS`), mã đã lưu thì không đổi, chỉ thêm.
+- Phần học đoán từ tên bài, tên đề, tên chương, tên khoá (`areaOf`). Đề nhiều chương thì không đoán, em tự chọn phần. Đặt tên chương mới lạ thì thêm từ khoá vào `match`.
+- Nhầm lẫn (nhóm Tính toán, Đọc đề, Ghi đáp án): ghi xong là gạch, không phải làm lại, không cần đợi ba ngày. Đã làm lại mà vẫn sai thì không gạch bằng cách này được. Lặp lại cùng một lỗi nhầm nhiều lần cũng không bắt làm lại (thầy chốt 28/12/2026).
+- Chưa vững (nhóm Công thức, Cách làm, Thời gian): vẫn phải làm lại.
+- Lưu ngay trên `RedoItem` (`reason`, `note`, `notedAt`, `selfClosed`), không cần bảng riêng cho từng em.
+- Ghi được ở ba chỗ: dưới câu sai ở màn chữa bài, trong lượt làm lại, trong sổ lỗi `/lam-lai/so-loi`.
+- Mỗi bài chỉ mời ghi hai câu, mời em mở đáp án chi tiết ra so trước. Câu khác chỉ có nút nhỏ.
+- "Em chưa biết vì sao" (`CHUA.UNSURE`) đếm riêng, vẫn phải làm lại.
+- Sổ lỗi: câu em đã làm lại đúng ở trên cùng, rồi từng lỗi (bấm mới xổ câu), câu chưa ghi, số câu sai theo bài. Chỉ em đó và thầy xem được (`/teacher/redo/[userId]`, chỉ đọc); tài khoản demo không thấy lời em tự ghi.
+- Trước khi làm bài mới: nhắc một lỗi em bị từ hai lần trở lên trong 60 ngày (`lib/redo/reminder.ts`), không nhắc lỗi của chương khác.
+- Bảng thầy: lọc theo lớp và theo bài; lý do các em đã ghi; câu nhiều em làm lại vẫn sai; số em có câu tới ngày đã thật sự làm lại trong 7 ngày qua và 7 ngày trước đó (`turnout`).
+- Điện thoại: chạm vào đề hoặc lời giải để xem toàn màn hình nằm ngang (`tapToOpen` của `PdfRegionView`), ở màn chữa bài chỉ bật cho em đang có câu trong sổ.
+
+## Quy tắc
+- Đề đang giấu đáp án (`showAnswers = false`) thì chưa cho làm lại, vì báo đúng / sai cũng là lộ.
+- Câu nhiều ý đúng / sai phải đúng cả các ý mới được gạch.
+- Chỉ tính bài nộp từ lúc bật; không đổ dồn câu sai cũ.
+- Ảnh câu cắt từ file đề. Chỉ dùng file lời giải khi có mốc "Lời giải" để cắt bỏ; không cắt được thì mở cả đề.
+- `lib/pdf-question-anchors.ts` nhận thêm nhãn trong khung không có dấu chấm ("Câu 5  Hiểu | ..."), chỉ khi file không có nhãn kiểu cũ.
+- Tắt nhanh: `REDO_ENABLED=off`.
+- Mở cho vài lớp trước: `REDO_CLASSES` = tên lớp đúng như trên web, cách nhau dấu phẩy, không phân biệt hoa thường. Để trống = mọi lớp. Lớp ngoài danh sách không ghi câu sai nên không thấy gì mới. Em vẫn học lớp 12B nhưng tài khoản xếp lớp khác trên web thì tính theo lớp trên web.
+
+## Chưa làm (chờ kết quả hai tuần thử)
+Thưởng xu, chuỗi ngày, xếp hạng, cho phụ huynh xem, tự sinh câu tương tự.
+
+## Kiểm thử
+`tests/redo.test.ts`, `tests/anchors/matching.test.ts`, `tests/e2e/redo.e2e.mjs`.

@@ -1,0 +1,22 @@
+/** Làm lại câu sai (docs/ai-reviews/lam-lai-cau-sai/PLAN.md) */
+
+/** Sai (lần đầu hay lúc làm lại) thì ba ngày sau câu hiện ra */
+export const REDO_DAYS = 3;
+
+/** Đường dẫn trang làm lại của học sinh */
+export const REDO_PATH = "/lam-lai";
+/** Sổ lỗi riêng của từng em */
+export const BOOK_PATH = "/lam-lai/so-loi";
+
+/** Loại câu máy chấm được. Câu tự luận phải thầy chấm nên không đưa vào làm lại */
+export const REDO_TYPES = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "MULTIPLE_CHOICE_GROUP"] as const;
+
+/** Tắt nhanh không cần deploy: đặt REDO_ENABLED=off */
+export const isRedoEnabled = () => process.env.REDO_ENABLED !== "off";
+
+/** Mở cho vài lớp trước: REDO_CLASSES = tên lớp như trên web, cách nhau dấu phẩy. Để trống = mọi lớp */
+export function redoClassOpen(className: string | null | undefined): boolean {
+  const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
+  const only = (process.env.REDO_CLASSES ?? "").split(",").map(norm).filter(Boolean);
+  return only.length === 0 || (!!className && only.includes(norm(className)));
+}

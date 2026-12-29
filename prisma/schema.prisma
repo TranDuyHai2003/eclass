@@ -70,6 +70,8 @@ model User {
   tuitionFees          TuitionFee[]          @relation("TuitionFees")
   /// Nhà trong game "Đấu Pha Lê" (16/12/2026, docs/ai-reviews/phao-dai-doi-khang/PLAN.md)
   duelHome             DuelHome?
+  /// Câu làm sai cần làm lại sau ba ngày (28/12/2026, docs/ai-reviews/lam-lai-cau-sai/PLAN.md)
+  redoItems            RedoItem[]
 
   @@index([classId])
 }
@@ -369,6 +371,7 @@ model Test {
   sections        TestSection[]
   /// Hạn nộp riêng theo lớp (không có dòng → dùng dueDate chung)
   deadlines       TestDeadline[]
+  redoItems       RedoItem[]
 }
 
 model TestSection {
@@ -405,6 +408,7 @@ model Question {
   subQuestions       SubQuestion[]
   /// Câu ↔ đoạn video thầy giảng (Trợ lý AI, 12/2026)
   videoMaps          QuestionVideoMap[]
+  redoItems          RedoItem[]
 
   @@index([sectionId])
 }
@@ -419,6 +423,7 @@ model StudentAttempt {
   answers     StudentAnswer[]
   test        Test            @relation(fields: [testId], references: [id], onDelete: Cascade)
   user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redoItems   RedoItem[]
 
   @@index([userId])
   @@index([testId])
@@ -1575,4 +1580,55 @@ model DuelMatch {
   @@index([attackerId, status, endedAt])
   @@index([attackerId, startedAt])
   @@index([defenderId, status, endedAt])
+}
+
+/// Câu học sinh làm sai, hẹn làm lại (docs/ai-reviews/lam-lai-cau-sai/PLAN.md). Không đụng tới điểm bài và xu.
+model RedoItem {
+  id         String         @id @default(cuid())
+  userId     String
+  questionId String
+  testId     String
+  /// Lượt làm đã sai câu này
+  attemptId  String
+  /// Từ lúc này câu hiện ra để làm lại; làm sai thì dời thêm ba ngày
+  dueAt      DateTime
+  /// Số lần đã làm lại
+  tries      Int            @default(0)
+  /// Đã làm lại đúng (gạch khỏi danh sách)
+  doneAt     DateTime?
+  /// Đã nhắc cho lần hẹn hiện tại
+  remindedAt DateTime?
+  /// Lý do sai em tự chọn (mã trong lib/redo/reasons.ts)
+  reason     String?
+  /// Em tự ghi thêm cho mình nhớ
+  note       String?
+  notedAt    DateTime?
+  /// Gạch nhờ ghi lý do nhầm lẫn, không phải nhờ làm lại đúng
+  selfClosed Boolean        @default(false)
+  createdAt  DateTime       @default(now())
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  test       Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+  attempt    StudentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  logs       RedoTry[]
+
+  @@unique([userId, questionId])
+  @@index([userId, doneAt, dueAt])
+  @@index([doneAt, remindedAt, dueAt])
+  @@index([testId])
+  @@index([questionId])
+  @@index([attemptId])
+}
+
+/// Mỗi lần làm lại một câu
+model RedoTry {
+  id        String   @id @default(cuid())
+  itemId    String
+  /// Câu trả lời (câu nhiều ý: "T,F,,T" theo thứ tự ý); null = em bấm "Chưa làm được"
+  answer    String?
+  correct   Boolean
+  createdAt DateTime @default(now())
+  item      RedoItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
 }

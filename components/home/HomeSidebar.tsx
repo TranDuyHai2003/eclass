@@ -28,6 +28,7 @@ import {
   Sprout,
   CalendarCheck,
   UsersRound,
+  RotateCcw,
   Megaphone,
   Wallet,
 } from "lucide-react";
@@ -90,6 +91,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     },
     { href: "/teacher/homework", label: "Duyệt Bài tự luận", icon: FileText },
     { href: "/teacher/homework/check", label: "Duyệt chữa bài (xu)", icon: ClipboardCheck },
+    { href: "/teacher/redo", label: "Làm lại câu sai", icon: RotateCcw },
     { href: "/teacher/attendance", label: "Điểm danh & Lịch học", icon: CalendarCheck },
     { href: "/teacher/parents", label: "Phụ huynh", icon: UsersRound },
     { href: "/teacher/announcements", label: "Thông báo phụ huynh", icon: Megaphone },
