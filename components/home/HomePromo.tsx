@@ -3,6 +3,7 @@
 import { MessageSquareText, Timer, Sparkles } from "lucide-react";
 import { useCountdown } from "@/hooks/use-countdown";
 import { cn } from "@/lib/utils";
+import { GoosePoster } from "./GoosePoster";
 
 const Unit = ({
   value,
@@ -113,9 +114,9 @@ export function HomePromo({ variant = "banner" }: { variant?: "banner" | "card" 
         }}
       />
 
-      <div className="relative z-10 p-5 sm:p-7 flex flex-col lg:flex-row items-center justify-between gap-5 md:gap-8">
+      <div className="relative z-10 p-5 sm:p-7 flex flex-col lg:flex-row lg:flex-wrap min-[87.5rem]:flex-nowrap items-center justify-between gap-5 md:gap-8">
         {/* Text Section */}
-        <div className="text-center lg:text-left space-y-2.5 max-w-md">
+        <div className="text-center lg:text-left space-y-2.5 max-w-md lg:max-w-[300px] min-[106.25rem]:max-w-md">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full border border-white/30">
             <Timer className="w-4 h-4 text-[#FEE715]" />
             <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
@@ -136,6 +137,9 @@ export function HomePromo({ variant = "banner" }: { variant?: "banner" | "card" 
             </p>
           </div>
         </div>
+
+        {/* 29/12 thầy: poster game Bắt Ngỗng ở khoảng trống giữa dải; laptop nhỏ xuống hàng dưới, điện thoại nằm giữa chữ và đồng hồ */}
+        <GoosePoster className="max-w-md lg:order-last lg:mx-auto lg:max-w-lg lg:basis-full min-[87.5rem]:mx-0 min-[87.5rem]:order-none min-[87.5rem]:min-w-0 min-[87.5rem]:max-w-[560px] min-[87.5rem]:flex-1 min-[87.5rem]:basis-0" />
 
         {/* Countdown Grid */}
         <div className="bg-black/20 backdrop-blur-xl p-4 sm:p-5 rounded-2xl border border-white/10 shadow-inner">

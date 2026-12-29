@@ -10,6 +10,7 @@ import { HomeSidebar } from "../HomeSidebar";
 import { HomeCarousel } from "./HomeCarousel";
 import { RightSidebar } from "./RightSidebar";
 import { HomePromo } from "../HomePromo";
+import { GoosePoster } from "../GoosePoster";
 import { StudentHero } from "./StudentHero";
 import { canUseShop } from "@/lib/points/shop-access";
 import type { PointsCardData } from "@/lib/points/queries";
@@ -115,6 +116,9 @@ export function Dashboard({
           )}
 
           {user?.role === "STUDENT" && pickup && <PickupPing state={pickup} />}
+
+          {/* 29/12 thầy: học sinh không thấy dải đếm ngược lớn nên đặt poster game ngay dưới thẻ chào */}
+          {user?.role === "STUDENT" && <GoosePoster variant="strip" />}
 
           {user?.role === "STUDENT" && extras && <StudentTasks todo={extras.todo} todoTotal={extras.todoTotal} recent={extras.recent} />}
 
