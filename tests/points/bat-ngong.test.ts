@@ -359,7 +359,7 @@ describe("Luồng xếp hạng & thưởng 488 xu (mô phỏng DB trong bộ nh�
     env.addUser({ id: "an", name: "An", grade: 11 });
     const tok = issueBatNgongToken({ userId: "an", stage: 1, grade: 11, hard: false, now: T0 });
     const r1 = await env.finish({ userId: "an", token: tok, stage: 1, heartsLost: 2, timeMs: 100_000, now: T0 + 100_000 });
-    const r2 = await env.finish({ userId: "an", token: tok, stage: 1, heartsLost: 0, timeMs: 30_000, now: T0 + 105_000 });
+    const r2 = await env.finish({ userId: "an", token: tok, stage: 1, heartsLost: 0, timeMs: 70_000, now: T0 + 105_000 });
     assert.deepEqual(r1, { ok: true, ranked: true, rank: 1, best: true, earned: 488 });
     assert.deepEqual(r2, r1);
     assert.equal(env.bests[0].heartsLost, 2);
@@ -413,7 +413,7 @@ describe("Luồng xếp hạng & thưởng 488 xu (mô phỏng DB trong bộ nh�
     for (const id of ["demo", "adm", "gv"]) {
       const r = await env.finish({
         userId: id, token: issueBatNgongToken({ userId: id, stage: 1, grade: 12, hard: false, now: T0 }),
-        stage: 1, heartsLost: 0, timeMs: 50_000, now: T0 + 50_000,
+        stage: 1, heartsLost: 0, timeMs: 61_000, now: T0 + 61_000,
       });
       assert.deepEqual(r, { ok: true, ranked: false, reason: "account", rank: null, best: false, earned: 0 });
       assert.equal(env.wallets.get(id)!.balance, 0);

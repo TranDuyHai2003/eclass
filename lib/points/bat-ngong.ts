@@ -26,8 +26,8 @@ export type BatNgongGrade = (typeof BAT_NGONG_GRADES)[number];
 
 /** Hạn tối đa một vé chơi (4 giờ) */
 export const BAT_NGONG_TOKEN_TTL_MS = 4 * 60 * 60_000;
-/** Thời gian đánh tối thiểu hợp lý để vượt 1 ải (20 giây) */
-export const BAT_NGONG_MIN_TIME_MS = 20_000;
+/** Thời gian đánh tối thiểu hợp lý để vượt 1 ải (60 giây; bot nhanh nhất mất 140 giây) */
+export const BAT_NGONG_MIN_TIME_MS = 60_000;
 /** Bù trễ mạng / lệch đồng hồ nhẹ khi so timeMs với thời gian thật */
 export const BAT_NGONG_TIME_SLACK_MS = 3_000;
 /** Giới hạn trên số tim mất trong 1 ải (5 tim gốc + các lần hồi tim) */
