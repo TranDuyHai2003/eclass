@@ -1,14 +1,16 @@
 /** Sổ lỗi riêng của từng học sinh (chỉ đọc). Dữ liệu là các dòng RedoItem của chính em đó. */
 import { prisma } from "@/lib/prisma";
 import { attemptLink } from "@/lib/student-app/notify";
+import { cluesFor, type Clue } from "./hints";
 import { questionLabel } from "./logic";
-import { countBy, countReasons, type CountRow, type GroupRow } from "./reasons";
+import { countBy, type CountRow } from "./reasons";
+import { levelRank } from "./traps";
 import { areaOf, type Area } from "./topics";
 
 /** Câu em được xem: đề không giấu đáp án, và bài không bị thầy mở lại để làm tiếp (đang làm dở mà báo đúng / sai là lộ đáp án) */
 export const visible = { test: { showAnswers: true }, attempt: { completedAt: { not: null } } } as const;
 
-export interface BookItem {
+export interface BookItem extends Clue {
   itemId: string;
   label: string;
   testTitle: string;
@@ -24,8 +26,9 @@ export interface BookItem {
   doneAt: Date | null;
   /** Phần đang học của câu này, để gợi ý đúng lỗi */
   area: Area;
+  type: string;
 }
-export interface ErrorBook { items: BookItem[]; reasons: GroupRow[]; lessons: CountRow[]; unnoted: number }
+export interface ErrorBook { items: BookItem[]; lessons: CountRow[] }
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
 export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
@@ -56,28 +59,28 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   const rows = await prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, attempt: { select: { completedAt: true } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
   });
-  const { label, byId } = await testNames([...new Set(rows.map((r) => r.testId))]);
+  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set(rows.map((r) => r.testId))]), cluesFor(rows)]);
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
       itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
-      reason: r.reason, note: r.note, tries: r.tries, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area,
+      reason: r.reason, note: r.note, tries: r.tries, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
     };
   });
   return {
-    items,
-    reasons: countReasons(rows.map((r) => r.reason)),
+    // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
+    items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),
-    unnoted: rows.filter((r) => !r.reason && !r.doneAt).length,
   };
 }
 
-export interface ReviewNote { itemId: string; reason: string | null; note: string | null; tries: number; closed: boolean; area: Area }
+export interface ReviewNote extends Clue { itemId: string; reason: string | null; note: string | null; tries: number; closed: boolean; area: Area }
 
 /** Ghi chú theo câu cho màn chữa bài của chính em: id câu → ghi chú */
 export async function notesForAttempt(userId: string, attemptId: string): Promise<Record<string, ReviewNote>> {
-  const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
-  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test) }]));
+  const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
+  const clue = await cluesFor(rows);
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
 }

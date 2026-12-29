@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Calculator, Check, Clock, Lightbulb, Loader2, NotebookPen, PencilLine, ScanSearch, Sigma, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Check, Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import { saveRedoNote } from "@/actions/redo";
 import { GROUPS, NOTE_MAX, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
 import { topicsFor, type Area } from "@/lib/redo/topics";
+import { isOptional, pickedText, type Guess, type Level } from "@/lib/redo/traps";
 import { cn } from "@/lib/utils";
+import { LevelChip } from "./LevelChip";
+import { ICON } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
 export interface SavedNote { reason: string; note: string | null; closed: boolean; nextDueAt: Date | null; before?: { count: number; lastAt: Date } | null }
-
-const ICON: Partial<Record<GroupCode, LucideIcon>> = { TINH: Calculator, DE: ScanSearch, GHI: PencilLine, CT: Sigma, CACH: Lightbulb, GIO: Clock };
 
 /** Em chọn vì sao sai theo hai bước: bấm nhóm lớn, rồi bấm lỗi cụ thể (lỗi của đúng phần đang học xếp trước) */
 export function ReasonPicker({ itemId, reason: initial, note: initialNote, area, onSaved, onCancel }: {
@@ -53,7 +54,7 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
               <legend className="mb-1.5 text-sm font-bold text-slate-600">{careless ? "Do nhầm lẫn" : "Do chưa vững, hết giờ"}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {GROUPS.filter((g) => g.careless === careless).map((g) => {
-                  const Icon = ICON[g.code]!;
+                  const Icon = ICON[g.code];
                   return (
                     <button key={g.code} type="button" onClick={() => setGroup(g)} data-group={g.code}
                       className={cn("flex min-h-24 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-2xl border-2 bg-white px-1.5 py-2 text-center transition-colors", careless ? "border-amber-200 hover:border-amber-400" : "border-blue-200 hover:border-blue-500")}>
@@ -133,42 +134,66 @@ function DetailList({ group, area, topic, onTopic, onPick }: { group: GroupCode;
   );
 }
 
-/** Mời ghi ở màn chữa bài: mỗi bài chỉ mời hai câu, xem lời giải rồi mới ghi */
+/** Đáp án em chọn trùng một đáp án bẫy: nói luôn thường nhầm ở đâu, em xác nhận một chạm hoặc chọn lỗi khác */
+export function GuessBox({ itemId, guess, type, onSaved, onOther }: { itemId: string; guess: Guess; type: string; onSaved: (s: SavedNote) => void; onOther: () => void }) {
+  const [busy, start] = useTransition();
+  const r = reasonOf(guess.reason);
+  const yes = () => start(async () => {
+    const res = await saveRedoNote(itemId, guess.reason, "").catch(() => ({ success: false as const, error: "Mất mạng, em thử lại nhé." }));
+    if (!res.success) return void toast.error(res.error);
+    onSaved({ reason: guess.reason, note: null, closed: res.closed, nextDueAt: res.nextDueAt, before: res.before });
+  });
+  return (
+    <div data-testid="guess-box">
+      <p className="text-base font-semibold text-slate-900"><b className="font-black">{pickedText(type, guess)}</b>, thường là do {guess.why}.</p>
+      {r?.fix && <p className="mt-1 text-sm font-semibold text-slate-600">Lần sau: {r.fix}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" onClick={yes} disabled={busy} data-testid="guess-yes" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-40">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Đúng, em nhầm chỗ này</button>
+        <button type="button" onClick={onOther} disabled={busy} data-testid="guess-other" className={small}>Em sai chỗ khác</button>
+      </div>
+    </div>
+  );
+}
+
+/** Mời ghi ở màn chữa bài: các câu dễ, trung bình trước, rồi tới câu khác cho đủ hai */
 export interface ReviewInvite {
   /** Câu này có được mời ghi không; câu khác chỉ có một nút nhỏ */
   invited: boolean;
   solutionOpen: boolean;
-  /** Câu còn lại trong hai câu được mời */
+  /** Câu được mời tiếp theo mà em chưa ghi */
   next: { label: string; go: () => void } | null;
   /** Số điểm mất ở các câu em ghi là nhầm lẫn trong bài này */
   carelessLost: number;
 }
 const points = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
-export function ReasonBox({ itemId, reason, note, closed, area, onChange, invite }: { itemId: string; reason: string | null; note: string | null; closed: boolean; area: Area; onChange?: (s: SavedNote) => void; invite: ReviewInvite }) {
+export function ReasonBox({ itemId, reason, note, closed, area, level, guess, type, onChange, invite }: { itemId: string; reason: string | null; note: string | null; closed: boolean; area: Area; level: Level; guess: Guess | null; type: string; onChange?: (s: SavedNote) => void; invite: ReviewInvite }) {
   const [saved, setSaved] = useState<SavedNote | null>(reason ? { reason, note, closed, nextDueAt: null } : null);
   const [edit, setEdit] = useState(false);
-  const picking = edit || (!saved && invite.invited && invite.solutionOpen);
-  if (!saved && !picking && !invite.invited) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi câu này vào sổ lỗi</button>;
+  const picking = edit || (!saved && !guess && invite.invited && invite.solutionOpen);
+  const done = (s: SavedNote) => { setSaved(s); setEdit(false); onChange?.(s); };
+  if (!saved && !picking && !invite.invited && !guess) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi câu này vào sổ lỗi</button>;
   return (
     <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 sm:p-4" data-testid="reason-box">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {picking ? "Em sai ở bước nào?" : saved ? "Đã ghi vào sổ lỗi" : "Câu này em sai ở đâu?"}</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {picking ? "Em sai ở bước nào?" : saved ? "Đã ghi vào sổ lỗi" : "Câu này em sai ở đâu?"} {!saved && level && <LevelChip level={level} />}</h2>
       {picking ? (
-        <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} onSaved={(s) => { setSaved(s); setEdit(false); onChange?.(s); }} onCancel={edit ? () => setEdit(false) : undefined} />
+        <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} onSaved={done} onCancel={edit ? () => setEdit(false) : undefined} />
       ) : saved ? (
         <>
           <div className="flex items-start gap-3">
             <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700 [overflow-wrap:anywhere]">
               <b className="font-black">{reasonOf(saved.reason)?.label}</b>{saved.note && `: ${saved.note}`}
               {reasonOf(saved.reason)?.fix && <span className="block">{saved.reason === UNSURE ? "" : "Lần sau: "}{reasonOf(saved.reason)?.fix}</span>}
-              <span className="block text-slate-500">{saved.closed ? "Câu này em không cần làm lại." : saved.nextDueAt && isAhead(saved.nextDueAt) ? `${dayLabel(saved.nextDueAt)} em làm lại câu này nhé.` : "Câu này em vẫn cần làm lại."}</span>
+              <span className="block text-slate-500">{saved.closed ? "Câu này em không cần làm lại." : isOptional(level) ? "Câu nâng cao, em không bắt buộc làm lại." : saved.nextDueAt && isAhead(saved.nextDueAt) ? `${dayLabel(saved.nextDueAt)} em làm lại câu này nhé.` : "Câu này em vẫn cần làm lại."}</span>
             </p>
             <button type="button" onClick={() => setEdit(true)} className="shrink-0 rounded-lg px-2 py-1 text-sm font-bold text-blue-700 hover:bg-blue-50">Sửa</button>
           </div>
           {saved.before && <p className="mt-1 text-sm font-semibold text-slate-700" data-testid="reason-before">Lỗi này em từng bị {saved.before.count} lần, gần nhất hôm {shortDay(saved.before.lastAt)}.</p>}
           {!invite.next && invite.carelessLost >= 0.01 && <p className="mt-2 border-t border-amber-200 pt-2 text-sm font-bold text-slate-800" data-testid="careless-lost">Theo lỗi em ghi, bài này em mất {points(invite.carelessLost)} điểm vì nhầm lẫn.</p>}
-          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={cn(small, "mt-3")}>Ghi thêm {invite.next.label} là đủ</button>}
+          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={cn(small, "mt-3")}>Sửa tiếp {invite.next.label}</button>}
         </>
+      ) : guess ? (
+        <GuessBox itemId={itemId} guess={guess} type={type} onSaved={done} onOther={() => setEdit(true)} />
       ) : (
         <>
           <p className="text-sm font-semibold text-slate-600">Em mở đáp án chi tiết ở trên ra so với bài mình làm, rồi chọn một lỗi, không cần gõ.</p>

@@ -409,6 +409,7 @@ model Question {
   /// Câu ↔ đoạn video thầy giảng (Trợ lý AI, 12/2026)
   videoMaps          QuestionVideoMap[]
   redoItems          RedoItem[]
+  hint               QuestionHint?
 
   @@index([sectionId])
 }
@@ -1618,6 +1619,20 @@ model RedoItem {
   @@index([testId])
   @@index([questionId])
   @@index([attemptId])
+}
+
+/// Mức của câu và lỗi ứng với từng đáp án bẫy (lib/redo/traps.ts).
+/// Để bảng riêng: mọi chỗ lấy câu hỏi cho em làm bài đều không kèm, tránh lộ đáp án nào sai
+model QuestionHint {
+  questionId String   @id
+  /// CB, TB, TB+, NC; trống = chưa gắn
+  level      String   @default("")
+  /// Đáp án đúng lúc gắn. Thầy sửa đáp án thì phần bẫy này tự hết tác dụng
+  answer     String
+  /// Đáp án sai em chọn, em ghi → { reason: mã lỗi, why: giải thích riêng của câu }
+  traps      Json     @default("{}")
+  updatedAt  DateTime @updatedAt
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
 }
 
 /// Mỗi lần làm lại một câu

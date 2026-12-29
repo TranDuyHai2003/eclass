@@ -25,6 +25,7 @@ export const GROUPS: readonly Group[] = [
 /** Em chưa biết mình sai ở đâu: đếm riêng, không gộp vào "chưa vững" để thầy khỏi hiểu nhầm. Vẫn phải làm lại */
 const UNSURE_GROUP: Group = { code: "CHUA", label: "Chưa biết vì sao", hint: "", careless: false };
 export const UNSURE = "CHUA.UNSURE";
+export const ALL_GROUPS: readonly Group[] = [...GROUPS, UNSURE_GROUP];
 
 const COMMON: readonly Entry[] = [
   ["MOVE", "TINH", "Chuyển vế quên đổi dấu", "Mỗi lần chuyển vế, dừng lại nhìn dấu một lượt."],
@@ -96,6 +97,9 @@ export const reasonsIn = (group: GroupCode, topic: string | null): { own: Reason
   common: [...common, ...others].filter((r) => r.group.code === group),
 });
 
+/** Lỗi dùng để thống kê: lỗi em ghi; chưa ghi, hoặc chưa biết vì sao, thì lấy lỗi đoán theo đáp án em chọn */
+export const reasonFor = (i: { reason: string | null; guess: { reason: string } | null }): string | null => (i.reason && i.reason !== UNSURE ? i.reason : (i.guess?.reason ?? i.reason));
+
 export const NOTE_MAX = 200;
 export const cleanNote = (v: string | null | undefined): string | null => v?.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
 
@@ -107,7 +111,7 @@ const desc = (a: CountRow, b: CountRow) => b.count - a.count;
 export function countReasons(codes: (string | null)[]): GroupRow[] {
   const n = new Map<string, number>();
   for (const c of codes) if (c && byCode.has(c)) n.set(c, (n.get(c) ?? 0) + 1);
-  return [...GROUPS, UNSURE_GROUP].map((g): GroupRow => {
+  return ALL_GROUPS.map((g): GroupRow => {
     const details = [...n].map(([key, count]) => ({ r: byCode.get(key)!, count })).filter((x) => x.r.group.code === g.code)
       .map((x) => ({ key: x.r.code, label: x.r.needNote ? "Lỗi khác" : x.r.label, count: x.count })).sort(desc);
     return { key: g.code, label: g.label, careless: g.careless, count: details.reduce((s, d) => s + d.count, 0), details };
@@ -122,7 +126,7 @@ export function countBy(labels: string[]): CountRow[] {
   return [...m].map(([label, count]) => ({ key: label, label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "vi"));
 }
 
-export interface ErrorRow<T> { code: string; label: string; fix: string; careless: boolean; lastAt: Date; items: T[] }
+export interface ErrorRow<T> { code: string; group: GroupCode; label: string; fix: string; careless: boolean; lastAt: Date; items: T[] }
 /** Gom các câu theo từng lỗi: gặp nhiều lên đầu, bằng nhau thì lỗi mới hơn lên trước; trong mỗi lỗi câu mới lên trước */
 export function groupByError<T extends { reason: string | null; wrongAt: Date }>(items: T[]): ErrorRow<T>[] {
   const m = new Map<string, T[]>();
@@ -131,6 +135,6 @@ export function groupByError<T extends { reason: string | null; wrongAt: Date }>
   return [...m].map(([code, list]): ErrorRow<T> => {
     const r = reasonOf(code)!;
     const sorted = [...list].sort((a, b) => time(b) - time(a));
-    return { code, label: r.needNote ? `Lỗi khác về ${r.group.label.toLowerCase()}` : r.label, fix: r.fix, careless: r.group.careless, lastAt: sorted[0].wrongAt, items: sorted };
+    return { code, group: r.group.code, label: r.needNote ? `Lỗi khác về ${r.group.label.toLowerCase()}` : r.label, fix: r.fix, careless: r.group.careless, lastAt: sorted[0].wrongAt, items: sorted };
   }).sort((a, b) => b.items.length - a.items.length || time(b.items[0]) - time(a.items[0]));
 }

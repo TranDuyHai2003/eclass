@@ -45,6 +45,7 @@ import { ReasonBox } from "@/components/redo/ReasonPicker";
 import { reasonOf } from "@/lib/redo/reasons";
 import { carelessLost } from "@/lib/redo/logic";
 import type { ReviewNote } from "@/lib/redo/book";
+import { isOptional, isUrgent, levelRank } from "@/lib/redo/traps";
 import { ReuploadForm } from "./ReuploadForm";
 import { shortAnswerOptions } from "@/lib/answer-match";
 
@@ -285,11 +286,14 @@ export function ResultReview({
   // Giữ ghi chú vừa lưu khi em chuyển qua lại giữa các câu
   const [notes, setNotes] = useState(redoNotes);
   const tapToOpen = Object.keys(redoNotes).length > 0;
-  // Mỗi bài mời ghi hai câu: ưu tiên câu có trả lời mà sai, mỗi câu một phần khác nhau
+  // Mời sửa ngay các câu dễ, trung bình; ít hơn hai câu thì thêm câu khác cho đủ hai. Không mời câu nâng cao
   const invites = useMemo(() => {
-    const can = [...flat.filter((f) => f.status === "wrong"), ...flat.filter((f) => f.status === "blank")].filter((f) => redoNotes[f.q.id]);
-    const first = can[0];
-    const second = can.find((f) => f.sectionName !== first?.sectionName && f.status === "wrong") ?? can[1];
+    const can = [...flat.filter((f) => f.status === "wrong"), ...flat.filter((f) => f.status === "blank")].filter((f) => redoNotes[f.q.id] && !isOptional(redoNotes[f.q.id].level));
+    const urgent = can.filter((f) => isUrgent(redoNotes[f.q.id].level)).sort((a, b) => levelRank(redoNotes[a.q.id].level) - levelRank(redoNotes[b.q.id].level)).slice(0, 5);
+    if (urgent.length >= 2) return urgent;
+    const rest = can.filter((f) => !urgent.includes(f));
+    const first = urgent[0] ?? rest[0];
+    const second = rest.find((f) => f !== first && f.sectionName !== first?.sectionName && f.status === "wrong") ?? rest.find((f) => f !== first);
     return [first, second].filter((f) => !!f);
   }, [flat, redoNotes]);
   const lost = carelessLost(flat.map((f) => ({ points: f.q.points, awarded: f.answer?.pointsAwarded ?? 0, careless: !!reasonOf(notes[f.q.id]?.reason)?.group.careless })));
@@ -781,6 +785,7 @@ export function ResultReview({
                         <ReasonBox
                           key={selected.q.id}
                           {...notes[selected.q.id]}
+                          type={selected.q.type}
                           invite={{
                             invited: invites.some((f) => f.q.id === selected.q.id),
                             solutionOpen: !solutionPdfUrl ? showAnswerOnly : solutionSegments ? showSolution : showWholeFile,

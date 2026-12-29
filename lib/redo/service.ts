@@ -8,7 +8,9 @@ import { attemptLink, notifyStudent } from "@/lib/student-app/notify";
 import { vnDay } from "@/shared/vn-date";
 import { REDO_PATH, isRedoEnabled, redoClassOpen } from "./config";
 import { areaOfTest, areaSelect, visible } from "./book";
+import { cluesFor, optional, required } from "./hints";
 import { UNSURE, cleanNote, reasonOf } from "./reasons";
+import { guessOf, type Guess, type Level } from "./traps";
 import type { Area } from "./topics";
 import { answerText, canRedo, gradeRedo, isComplete, nextDue, questionLabel, type RedoAnswer } from "./logic";
 
@@ -61,8 +63,9 @@ export async function healRedo(now = new Date()): Promise<number> {
   }));
 }
 
+/** Số câu tới ngày em cần làm lại, không tính câu nâng cao */
 export const countRedoDue = (userId: string, now = new Date()): Promise<number> =>
-  isRedoEnabled() ? prisma.redoItem.count({ where: { userId, doneAt: null, dueAt: { lte: now }, ...visible } }) : Promise.resolve(0);
+  isRedoEnabled() ? prisma.redoItem.count({ where: { userId, doneAt: null, dueAt: { lte: now }, ...visible, ...required } }) : Promise.resolve(0);
 
 /** Số cho thẻ trang chủ: câu tới ngày làm lại, và câu em làm lại đúng trong bảy ngày qua */
 export async function redoCounts(userId: string, now = new Date()): Promise<{ due: number; fixed: number; total: number }> {
@@ -80,6 +83,7 @@ export interface RedoQuestion {
   questionId: string;
   type: string;
   label: string;
+  level: Level;
   tries: number;
   /** Ngày em nộp bài có câu này sai */
   wrongAt: Date;
@@ -104,24 +108,27 @@ export interface RedoTest {
 }
 export interface RedoDeck {
   tests: RedoTest[];
-  due: number;
+  /** Lượt này là các câu nâng cao em tự chọn làm thêm */
+  extra: boolean;
+  /** Câu nâng cao tới ngày, em muốn thì làm */
+  extraDue: number;
   /** Câu đang chờ tới ngày */
   waiting: number;
   nextDueAt: Date | null;
-  done: number;
 }
 
-/** Các câu tới ngày làm lại, gom theo đề. KHÔNG gửi đáp án đúng về máy học sinh */
-export async function getRedoDeck(userId: string, now = new Date()): Promise<RedoDeck> {
-  const [items, waiting, done] = await Promise.all([
+/** Các câu tới ngày làm lại: câu dễ trước, trong cùng mức gom theo đề. KHÔNG gửi đáp án đúng, lỗi đoán được về máy học sinh. `extra` = làm các câu nâng cao */
+export async function getRedoDeck(userId: string, now = new Date(), extra = false): Promise<RedoDeck> {
+  const [items, waiting, extraDue] = await Promise.all([
     prisma.redoItem.findMany({
-      where: { userId, doneAt: null, dueAt: { lte: now }, ...visible },
+      where: { userId, doneAt: null, dueAt: { lte: now }, ...visible, ...(extra ? optional : required) },
       orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
       select: { id: true, questionId: true, testId: true, attemptId: true, tries: true, reason: true, note: true, createdAt: true, attempt: { select: { completedAt: true } } },
     }),
-    prisma.redoItem.aggregate({ where: { userId, doneAt: null, dueAt: { gt: now }, ...visible }, _count: true, _min: { dueAt: true } }),
-    prisma.redoItem.count({ where: { userId, doneAt: { not: null } } }),
+    prisma.redoItem.aggregate({ where: { userId, doneAt: null, dueAt: { gt: now }, ...visible, ...required }, _count: true, _min: { dueAt: true } }),
+    prisma.redoItem.count({ where: { userId, doneAt: null, dueAt: { lte: now }, ...visible, ...optional } }),
   ]);
+  const clue = await cluesFor(items);
   const testIds = [...new Set(items.map((i) => i.testId))];
   const tests = testIds.length
     ? await prisma.test.findMany({
@@ -153,24 +160,25 @@ export async function getRedoDeck(userId: string, now = new Date()): Promise<Red
           const item = mine.get(q.id);
           if (!item) return [];
           return [{
-            itemId: item.id, questionId: q.id, type: q.type, label: questionLabel(s.name, i + 1, all.indexOf(q.id) + 1, t.sections.length), tries: item.tries, wrongAt: item.attempt.completedAt ?? item.createdAt, reason: item.reason, note: item.note, subs: q.subQuestions,
+            itemId: item.id, questionId: q.id, type: q.type, label: questionLabel(s.name, i + 1, all.indexOf(q.id) + 1, t.sections.length), level: clue(item).level, tries: item.tries, wrongAt: item.attempt.completedAt ?? item.createdAt, reason: item.reason, note: item.note, subs: q.subQuestions,
             reviewHref: attemptLink({ id: item.attemptId, test: { id: t.id, lessonId: t.lessonId, courseId: t.courseId } }),
           }];
         }),
       ),
     });
   }
-  return { tests: out, due: items.length, waiting: waiting._count, nextDueAt: waiting._min.dueAt, done };
+  return { tests: out, extra, extraDue, waiting: waiting._count, nextDueAt: waiting._min.dueAt };
 }
 
-export type RedoResult = { success: true; correct: boolean; nextDueAt: Date | null } | { success: false; error: string };
+/** `guess` = lỗi ứng với đáp án sai em vừa chọn */
+export type RedoResult = { success: true; correct: boolean; nextDueAt: Date | null; guess: Guess | null } | { success: false; error: string };
 
 /** Nộp một câu làm lại. `answer` null = em bấm "Chưa làm được" */
 export async function answerRedo(userId: string, itemId: string, answer: RedoAnswer | null, now = new Date()): Promise<RedoResult> {
   if (!isRedoEnabled()) return { success: false, error: "Phần làm lại câu sai đang tạm đóng." };
   const item = await prisma.redoItem.findFirst({
     where: { id: itemId, userId, ...visible },
-    select: { id: true, question: { select: { type: true, points: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } },
+    select: { id: true, question: { select: { type: true, points: true, correctAnswer: true, hint: { select: { answer: true, traps: true } }, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } },
   });
   if (!item) return { success: false, error: "Không tìm thấy câu này. Em tải lại trang nhé." };
   if (answer && !isComplete(item.question, answer)) return { success: false, error: "Em trả lời đủ câu này đã nhé." };
@@ -187,7 +195,8 @@ export async function answerRedo(userId: string, itemId: string, answer: RedoAns
     return true;
   });
   if (!ok) return { success: false, error: "Câu này em vừa làm rồi, chưa tới ngày làm lại." };
-  return { success: true, correct, nextDueAt: correct ? null : dueAt };
+  const guess = answer && !correct ? guessOf(item.question, item.question.hint, { value: answer.value ?? null, subs: answer.subs }) : null;
+  return { success: true, correct, nextDueAt: correct ? null : dueAt, guess };
 }
 
 /** `before` = số lần em đã ghi đúng lỗi này ở các bài trước, và lần gần nhất */
@@ -223,7 +232,7 @@ export async function noteRedo(userId: string, itemId: string, input: { reason: 
 export async function sendRedoReminders(now = new Date()): Promise<number> {
   if (!isRedoEnabled()) return 0;
   const fresh = await prisma.redoItem.findMany({
-    where: { doneAt: null, remindedAt: null, dueAt: { lte: now }, ...visible, user: { role: "STUDENT", isApproved: true, isDemo: false } },
+    where: { doneAt: null, remindedAt: null, dueAt: { lte: now }, ...visible, ...required, user: { role: "STUDENT", isApproved: true, isDemo: false } },
     select: { userId: true },
     distinct: ["userId"],
   });
@@ -238,7 +247,7 @@ export async function sendRedoReminders(now = new Date()): Promise<number> {
       dedupeKey: `redo:${vnDay(now)}`,
       now,
     })) n++;
-    await prisma.redoItem.updateMany({ where: { userId, doneAt: null, remindedAt: null, dueAt: { lte: now }, ...visible }, data: { remindedAt: now } });
+    await prisma.redoItem.updateMany({ where: { userId, doneAt: null, remindedAt: null, dueAt: { lte: now }, ...visible, ...required }, data: { remindedAt: now } });
   }
   return n;
 }

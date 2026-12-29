@@ -48,6 +48,9 @@ export const TOPICS: readonly Topic[] = [
   ] },
   { code: "OX12", grade: 12, name: "Oxyz", match: /oxyz|mat phang|duong thang|mat cau|tich co huong/, errors: [
     ["NU", "CT", "Nhầm vectơ pháp tuyến với vectơ chỉ phương", "Mặt phẳng dùng pháp tuyến, đường thẳng dùng chỉ phương."],
+    ["NORMAL", "CT", "Lấy sai vectơ pháp tuyến của mặt phẳng", "Đọc đủ hệ số của x, y, z. Thiếu chữ nào thì ghi số 0 vào chỗ đó."],
+    ["POINT", "CT", "Sai điểm đi qua khi viết phương trình", "Đúng vectơ rồi vẫn phải thay điểm vào thử lại."],
+    ["SEG", "CT", "Viết sai phương trình đoạn chắn", "Mẫu số là tọa độ giao điểm trên từng trục, giữ cả dấu trừ."],
     ["DIR", "CT", "Đọc sai vectơ chỉ phương khi hệ số của x, y, z khác 1", "Đưa hệ số của x, y, z về 1 rồi mới đọc mẫu số."],
     ["CROSS", "TINH", "Tính tích có hướng sai dấu", "Nhân vô hướng kết quả với từng vectơ ban đầu, phải ra 0."],
     ["COEF", "CT", "Tính khoảng cách hai mặt phẳng khi hệ số chưa giống nhau", "Đưa hệ số của x, y, z về giống hệt nhau rồi mới tính."],

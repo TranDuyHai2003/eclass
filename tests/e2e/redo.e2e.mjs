@@ -73,9 +73,9 @@ try {
   await step("Chưa tới ngày thì trang chủ không đòi gì; vào sổ lỗi, chưa chọn lý do thì chưa lưu được", async () => {
     await b.goto("/", /Chào/);
     expect(!(await b.ev(`return !!document.querySelector('${testid("redo-card")}')`)), "chưa tới ngày mà đã nhắc");
-    await b.goto("/lam-lai/so-loi", /Ghi thêm vào sổ/);
-    await waitFor(testid("book-todo"));
-    await click(testid("book-note"));
+    await b.goto("/lam-lai/so-loi", /Cần sửa/);
+    await click(testid("book-tab-todo"));
+    await click("[data-item] summary");
     await waitFor(testid("reason-picker"));
     expect(await b.ev(`return !document.querySelector('${testid("reason-save")}') && document.querySelectorAll("[data-group]").length === 6`), "bước đầu phải là sáu nhóm lớn");
     await click('[data-group="CT"]');
@@ -95,8 +95,10 @@ try {
     const problems = await b.layoutProblems();
     expect(problems.length === 0, problems.join("; "));
     await click(testid("reason-save"));
-    await waitFor(testid("book-list"));
-    expect(/1 lần, hôm/.test(await b.text()), "sổ chưa cập nhật");
+    await waitFor(testid("reason-map"));
+    expect(!(await b.ev(`return !!document.querySelector("[data-error]")`)), "chưa bấm mà đã xổ chi tiết");
+    await click('[data-map-group="CT"]');
+    await waitFor('[data-error="OX12.DISTABS"]');
     expect((await items()).filter((x) => x.reason === "OX12.DISTABS" && !x.doneAt).length === 1, "chưa vững thì phải còn mở");
     await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
   });
@@ -122,6 +124,19 @@ try {
     await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null, doneAt: null, selfClosed: false } });
   });
 
+  await step("Đáp án bẫy: màn chữa bài nói em nhầm ở đâu, một chạm là ghi xong", async () => {
+    await prisma.studentAnswer.updateMany({ where: { attemptId: attempt.id, questionId: qs[0].id }, data: { answerProvided: "A" } });
+    await prisma.questionHint.create({ data: { questionId: qs[0].id, level: "CB", answer: "B", traps: { A: { reason: "OX12.DIR", why: "đọc thẳng các mẫu số" } } } });
+    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[0].id}`, /Em chọn A, thường là do đọc thẳng các mẫu số/);
+    const problems = await b.layoutProblems();
+    expect(problems.length === 0, problems.join("; "));
+    await b.screenshot(path.join(SHOTS, "bay-390.png"));
+    await click(testid("guess-yes"));
+    for (let i = 0; i < 40 && !/Đã ghi vào sổ lỗi/.test(await b.text()); i++) await sleep(250);
+    expect((await items()).find((x) => x.questionId === qs[0].id)?.reason === "OX12.DIR", "chưa lưu");
+    await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
+  });
+
   await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { dueAt: new Date(Date.now() - 1000) } });
 
   await step("Tới ngày: trang chủ có thẻ nhắc, bấm vào mở trang làm lại", async () => {
@@ -129,7 +144,7 @@ try {
     await click(testid("redo-card"));
     await waitFor(testid("redo-progress"));
     const html = await b.ev("return document.documentElement.innerHTML");
-    expect(!html.includes("correctAnswer"), "lộ đáp án trong mã trang");
+    expect(!html.includes("correctAnswer") && !html.includes("OX12.DIR"), "lộ đáp án hoặc bẫy trong mã trang");
   });
 
   await step("Làm đúng thì gạch, sai và 'Chưa làm được' thì hẹn lại", async () => {
@@ -167,7 +182,9 @@ try {
     expect((await prisma.studentAttempt.findUnique({ where: { id: attempt.id } })).score === score, "điểm bị đổi");
     await b.goto("/", /Chào/);
     expect(!/Thử lại 1 câu/.test(await b.text()), "vẫn còn thẻ làm lại");
-    await b.goto("/lam-lai/so-loi", /Em đã làm lại đúng 1 câu/);
+    await b.goto("/lam-lai/so-loi", /Đã sửa/);
+    await click(testid("book-tab-done"));
+    expect(/làm lại đúng hôm/.test(await b.text()), "thiếu câu vừa sửa được");
   });
 
   await step("Học sinh không vào được bảng của thầy", async () => {

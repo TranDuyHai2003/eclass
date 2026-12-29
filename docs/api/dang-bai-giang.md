@@ -170,6 +170,28 @@ Sửa ma trận khi học sinh đã làm: câu thứ i giữ nguyên câu cũ th
 
 Ví dụ: đề 22 câu (12 trắc nghiệm, 4 đúng sai, 6 trả lời ngắn) — xem `cong-cu-mau-de.py`.
 
+### Gắn mức và đáp án bẫy (29/12/2026)
+
+```
+GET /api/v1/tests/{testId}/traps
+PUT /api/v1/tests/{testId}/traps
+```
+
+GET trả về `questions` (số câu liền cả đề, đáp án đúng, mức, bẫy đang lưu) và `reasons` (danh mục mã lỗi để soạn). PUT nhận:
+
+```json
+{ "questions": [
+  { "number": 3, "answer": "C", "level": "CB", "traps": { "A": { "reason": "OX12.DIR", "why": "đọc thẳng các mẫu số" } } },
+  { "number": 19, "answer": "TTFT", "level": "TB+", "traps": { "c": { "reason": "OX12.STOP", "why": "không để ý cabin đã dừng" } } },
+  { "number": 27, "answer": "3", "level": "TB+", "traps": { "2,12": { "reason": "OX12.TIME", "why": "tính khoảng cách hai đường chéo nhau" } } }
+] }
+```
+
+- `answer` phải khớp đáp án đang lưu trên web; lệch một câu là không lưu câu nào (`400`, ghi rõ câu sai).
+- `level`: `CB`, `TB`, `TB+`, `NC`. Câu `NC` không bắt em làm lại.
+- `traps`: khoá là đáp án sai (`A` … `D`, `T` / `F`, đáp số sai, hoặc ý `a` … `d`). `why` nối sau chữ "thường là do", tối đa 160 chữ, học sinh đọc được.
+- Không đụng đáp án, điểm, bài đã nộp. Câu không gửi thì giữ nguyên.
+
 ## 2d. Phân đoạn video cho Trợ lý AI (12/12/2026)
 
 Công cụ ở máy thầy cắt mỗi video thành các đoạn (ví dụ / dạng bài) và gửi lên; web dùng để học sinh bấm "Xem thầy giảng"

@@ -29,12 +29,22 @@ Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau
 - Chưa vững (nhóm Công thức, Cách làm, Thời gian): vẫn phải làm lại.
 - Lưu ngay trên `RedoItem` (`reason`, `note`, `notedAt`, `selfClosed`), không cần bảng riêng cho từng em.
 - Ghi được ở ba chỗ: dưới câu sai ở màn chữa bài, trong lượt làm lại, trong sổ lỗi `/lam-lai/so-loi`.
-- Mỗi bài chỉ mời ghi hai câu, mời em mở đáp án chi tiết ra so trước. Câu khác chỉ có nút nhỏ.
+- Mỗi bài mời ghi hai câu (câu dễ, trung bình thì tới năm), câu chưa có bẫy thì mời em mở đáp án chi tiết ra so trước. Câu khác chỉ có nút nhỏ.
 - "Em chưa biết vì sao" (`CHUA.UNSURE`) đếm riêng, vẫn phải làm lại.
-- Sổ lỗi: câu em đã làm lại đúng ở trên cùng, rồi từng lỗi (bấm mới xổ câu), câu chưa ghi, số câu sai theo bài. Chỉ em đó và thầy xem được (`/teacher/redo/[userId]`, chỉ đọc); tài khoản demo không thấy lời em tự ghi.
+- Sổ lỗi: xem mục "Đáp án bẫy và mức của câu". Chỉ em đó và thầy xem được (`/teacher/redo/[userId]`, chỉ đọc); tài khoản demo không thấy lời em tự ghi.
 - Trước khi làm bài mới: nhắc một lỗi em bị từ hai lần trở lên trong 60 ngày (`lib/redo/reminder.ts`), không nhắc lỗi của chương khác.
 - Bảng thầy: lọc theo lớp và theo bài; lý do các em đã ghi; câu nhiều em làm lại vẫn sai; số em có câu tới ngày đã thật sự làm lại trong 7 ngày qua và 7 ngày trước đó (`turnout`).
 - Điện thoại: chạm vào đề hoặc lời giải để xem toàn màn hình nằm ngang (`tapToOpen` của `PdfRegionView`), ở màn chữa bài chỉ bật cho em đang có câu trong sổ.
+
+## Đáp án bẫy và mức của câu (thầy yêu cầu 29/12/2026)
+- Bảng riêng `QuestionHint` (migration `20261229100000_question_hint`): mức `CB`, `TB`, `TB+`, `NC` và bản đồ đáp án sai → `{ reason, why }`. Không để trên `Question` vì nhiều chỗ gửi nguyên câu hỏi về máy em đang làm bài.
+- Gắn qua `PUT /api/v1/tests/{testId}/traps`, không đụng đáp án, không chấm lại. Phải gửi kèm đáp án đúng từng câu, lệch là từ chối cả bảng. Thầy sửa đáp án sau đó thì bẫy của câu ấy tự hết tác dụng.
+- Trắc nghiệm: khoá là chữ em chọn. Trả lời ngắn: khoá là đáp số sai, so như lúc chấm. Đúng sai: khoá là ý a, b, c, d em làm sai.
+- Chỉ là phỏng đoán: em bấm "Đúng, em nhầm chỗ này" thì mới ghi vào sổ và mới gạch câu. Thống kê tính cả lỗi đoán, có ghi rõ bao nhiêu lỗi là đoán.
+- Lượt làm lại không gửi bẫy về máy em trước khi trả lời; trả lời sai rồi mới nói nhầm ở đâu.
+- Câu `CB`, `TB` sai: đứng đầu sổ, đầu lượt làm lại, màn chữa bài mời sửa ngay tối đa năm câu; bảng thầy có khung "Nên chữa trước" kèm số em chọn từng bẫy.
+- Câu `NC`: không đếm, không nhắc, không mời ghi lý do. Em xong các câu cần làm rồi mới thấy lối "Em muốn thử" (`/lam-lai?them=1`). Bảng thầy không tính là còn nợ.
+- Màn sổ lỗi mở dần: ba con số → nhóm lỗi → lỗi cụ thể → từng câu (`ReasonMap`), dùng chung cho em, thầy xem một em và cả lớp.
 
 ## Quy tắc
 - Đề đang giấu đáp án (`showAnswers = false`) thì chưa cho làm lại, vì báo đúng / sai cũng là lộ.

@@ -5,6 +5,8 @@ export const REDO_DAYS = 3;
 
 /** Đường dẫn trang làm lại của học sinh */
 export const REDO_PATH = "/lam-lai";
+/** Các câu nâng cao em tự chọn làm thêm */
+export const EXTRA_PATH = "/lam-lai?them=1";
 /** Sổ lỗi riêng của từng em */
 export const BOOK_PATH = "/lam-lai/so-loi";
 

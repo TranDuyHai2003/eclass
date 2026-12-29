@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { RotateCcw } from "lucide-react";
+import { ChevronDown, RotateCcw } from "lucide-react";
 import { auth } from "@/auth";
 import { cn } from "@/lib/utils";
-import { BarLegend, Bars } from "@/components/redo/ErrorBookView";
+import { LevelChip } from "@/components/redo/LevelChip";
+import { ReasonMap } from "@/components/redo/ReasonMap";
 import { getRedoReport, redoClasses, type RedoQuestionRow, type RedoStudentRow, type Turnout } from "@/lib/redo/report";
 import { vnDay } from "@/shared/vn-date";
 
@@ -25,7 +26,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
   const classes = await redoClasses();
   const classId = classes.find((c) => c.id === sp.class)?.id ?? null;
   const testId = typeof sp.test === "string" && sp.test ? sp.test : null;
-  const { students, questions, reasons, unnoted, tests, week, before } = await getRedoReport(classId, new Date(), testId);
+  const { students, questions, first, errors, guessed, unnoted, tests, week, before } = await getRedoReport(classId, new Date(), testId);
   const link = (c: string | null, t: string | null) => { const q = new URLSearchParams({ ...(c ? { class: c } : {}), ...(t ? { test: t } : {}) }).toString(); return `/teacher/redo${q ? `?${q}` : ""}`; };
   const hard = questions.filter((q) => q.stillWrong > 0);
 
@@ -65,10 +66,19 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
         <>
         <div className="grid items-start gap-5 xl:grid-cols-2">
           <section className={card} data-testid="redo-reasons">
-            <h2 className="text-base font-black text-slate-900">Lý do các em đã ghi</h2>
-            {reasons.length === 0 ? <p className="mt-2 text-sm font-semibold text-slate-500">Chưa em nào ghi lý do.</p> : <><Bars rows={reasons} /><BarLegend /></>}
-            {unnoted > 0 && <p className="mt-2 text-sm font-semibold text-slate-500">Còn {unnoted} câu các em chưa ghi lý do.</p>}
+            {errors.length === 0 ? <><h2 className="text-base font-black text-slate-900">Vì sao các em sai</h2><p className="mt-2 text-sm font-semibold text-slate-500">Chưa em nào ghi lý do.</p></> : (
+              <ReasonMap key={`${classId} ${testId}`} who="Cả lớp" errors={errors.map(({ people, ...e }) => ({ ...e, hint: `${people.length} em`, rows: people.map((p) => ({ key: p.id, title: p.name, sub: p.count > 1 ? `${p.count} lần` : undefined, href: `/teacher/redo/${p.id}`, action: "Xem sổ" })) }))} />
+            )}
+            {(guessed > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">{[guessed > 0 && `${guessed} lỗi web đoán theo đáp án các em chọn.`, unnoted > 0 && `${unnoted} câu chưa rõ lý do.`].filter(Boolean).join(" ")}</p>}
           </section>
+          <div className="space-y-5">
+          {first.length > 0 && (
+            <section className={card} data-testid="redo-first">
+              <h2 className="text-base font-black text-slate-900">Nên chữa trước</h2>
+              <p className="text-sm font-semibold text-slate-500">Câu dễ, trung bình mà các em sai. Bấm vào câu để xem các em chọn gì.</p>
+              <ul className="mt-1 divide-y divide-slate-100">{first.slice(0, 5).map((q) => <FirstRow key={q.questionId} q={q} />)}</ul>
+            </section>
+          )}
           <section className={card} data-testid="redo-hard">
             <h2 className="text-base font-black text-slate-900">Câu nhiều em làm lại vẫn sai</h2>
             {hard.length === 0 ? <p className="mt-2 text-sm font-semibold text-slate-500">Chưa có câu nào làm lại mà vẫn sai.</p> : (
@@ -78,13 +88,14 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
               </>
             )}
           </section>
+          </div>
         </div>
           <section className={card} data-testid="redo-students">
             <h2 className="text-base font-black text-slate-900">Từng em</h2>
             <p className="text-sm font-semibold text-slate-500">Bấm vào tên để xem sổ lỗi của em. Một câu đã thử mà vẫn sai thì tới ngày lại được tính ở cả hai cột.</p>
             <div className="mt-1 overflow-x-auto">
               <table className="w-full min-w-[760px]">
-                <thead><tr className="border-b border-slate-200"><th className={th}>Học sinh</th><th className={th}>Tới ngày</th><th className={th}>Chưa tới ngày</th><th className={th}>Đã thử, vẫn sai</th><th className={th}>Làm lại đúng</th><th className={th}>Nhầm lẫn</th><th className={th}>Lỗi ghi nhiều nhất</th><th className={th}>Lần cuối</th></tr></thead>
+                <thead><tr className="border-b border-slate-200"><th className={th}>Học sinh</th><th className={th}>Tới ngày</th><th className={th}>Chưa tới ngày</th><th className={th}>Đã thử, vẫn sai</th><th className={th}>Làm lại đúng</th><th className={th}>Nhầm lẫn</th><th className={th}>Lỗi nhiều nhất</th><th className={th}>Lần cuối</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">{students.map((s) => <StudentRow key={s.id} s={s} />)}</tbody>
               </table>
             </div>
@@ -106,11 +117,34 @@ function TurnoutLine({ label, t }: { label: string; t: Turnout }) {
   );
 }
 
+/** Câu dễ mà nhiều em sai; mở ra thấy các em sập bẫy nào */
+function FirstRow({ q }: { q: RedoQuestionRow }) {
+  const rest = q.wrong - q.picks.reduce((s, p) => s + p.count, 0);
+  return (
+    <li>
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 text-base font-bold text-slate-900">{q.label} <LevelChip level={q.level} /></span><span className="block truncate text-sm font-semibold text-slate-500">{q.testTitle}</span></span>
+          <span className="shrink-0 text-base font-black text-rose-600">{q.wrong} em sai</span>
+          <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="mb-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
+          <ul className="space-y-1.5">
+            {q.picks.map((p) => <li key={p.text}><b className="font-black text-slate-900">{p.count} em {p.text}</b>, thường là do {p.why}.</li>)}
+            {rest > 0 && <li>{rest} em {q.picks.length ? "bỏ trống hoặc sai kiểu khác" : "sai, chưa có bẫy nào khớp"}.</li>}
+          </ul>
+          {q.href && <Link href={q.href} className="inline-block py-1.5 font-bold text-blue-700 hover:underline">Xem bài các em</Link>}
+        </div>
+      </details>
+    </li>
+  );
+}
+
 function QuestionRow({ q }: { q: RedoQuestionRow }) {
   const body = (
     <>
       <span className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-        <span className="block text-base font-bold text-slate-900">{q.label}</span>
+        <span className="flex flex-wrap items-center gap-x-2 text-base font-bold text-slate-900">{q.label} <LevelChip level={q.level} /></span>
         <span className="block truncate text-sm font-semibold text-slate-500">{q.testTitle}</span>
       </span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 sm:block sm:shrink-0 sm:text-right">

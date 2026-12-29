@@ -11,6 +11,9 @@ import { areaOf } from "@/lib/redo/topics";
 import { getErrorBook, notesForAttempt } from "@/lib/redo/book";
 import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
 import { getRedoReport, turnout } from "@/lib/redo/report";
+import { getTraps, saveTraps } from "@/lib/lesson-api";
+import { getTestHints, saveTestHints } from "@/lib/redo/hints";
+import { guessOf, parseHint } from "@/lib/redo/traps";
 import { pickReminder, reminderFor } from "@/lib/redo/reminder";
 import { createFixture, disconnect } from "./helpers/fixtures";
 
@@ -121,7 +124,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     assert.equal(early.success, false, "chưa tới ngày thì chưa cho làm");
 
     const ok = await answerRedo(s.user.id, (await itemOf(s.user.id, q1.id)).id, { value: "B" }, EVENING);
-    assert.deepEqual(ok, { success: true, correct: true, nextDueAt: null });
+    assert.deepEqual(ok, { success: true, correct: true, nextDueAt: null, guess: null });
     const subs = Object.fromEntries(q3.subQuestions.map((x) => [x.id, "T"]));
     const bad = await answerRedo(s.user.id, (await itemOf(s.user.id, q3.id)).id, { subs }, EVENING);
     assert.ok(bad.success && !bad.correct);
@@ -358,8 +361,9 @@ describe("ghi lý do sai và sổ lỗi", () => {
       assert.ok(r.success && !r.closed);
     }
     const book = await getErrorBook(s.user.id);
-    assert.deepEqual(book.reasons.map((r) => [r.key, r.count]), [["CHUA", 2]]);
-    assert.equal(topDetail(book.reasons), null);
+    const rows = countReasons(book.items.map((i) => i.reason));
+    assert.deepEqual(rows.map((r) => [r.key, r.count]), [["CHUA", 2]]);
+    assert.equal(topDetail(rows), null);
     assert.equal(await reminderFor(s.user.id, s.t.id, EVENING), null);
   });
 
@@ -418,8 +422,8 @@ describe("ghi lý do sai và sổ lỗi", () => {
     await noteRedo(b.user.id, await idOf(b, 0), { reason: "CT.FORGET" }, SUBMIT);
     const book = await getErrorBook(a.user.id);
     assert.equal(book.items.length, 3);
-    assert.deepEqual(book.reasons.map((r) => [r.key, r.count]), [["TINH", 2]]);
-    assert.equal(book.unnoted, 1);
+    assert.deepEqual(countReasons(book.items.map((i) => i.reason)).map((r) => [r.key, r.count]), [["TINH", 2]]);
+    assert.equal(book.items.filter((i) => !i.reason).length, 1);
     assert.deepEqual(book.items.map((i) => i.state).sort(), ["noted", "noted", "open"]);
     const mine = await prisma.redoItem.findMany({ where: { userId: a.user.id }, select: { id: true } });
     assert.deepEqual(book.items.map((i) => i.itemId).sort(), mine.map((i) => i.id).sort());
@@ -427,7 +431,8 @@ describe("ghi lý do sai và sổ lỗi", () => {
     const r = await getRedoReport(c.id, EVENING);
     const row = r.students.find((x) => x.id === a.user.id)!;
     assert.deepEqual([row.selfClosed, row.done, row.due, row.topReason?.key], [2, 0, 1, "TINH.MOVE"]);
-    assert.deepEqual(r.reasons.map((x) => [x.key, x.count]), [["TINH", 2], ["CT", 1]]);
+    assert.deepEqual(r.errors.map((x) => [x.code, x.count, x.people.map((p) => p.id)]), [["TINH.MOVE", 2, [a.user.id]], ["CT.FORGET", 1, [b.user.id]]]);
+    assert.deepEqual([r.guessed, r.unnoted, r.first.length], [0, 1, 0]);
   });
 
   test("thầy sửa đáp án, em hoá ra đúng: câu đã tự gạch cũng mất khỏi sổ", async () => {
@@ -485,5 +490,87 @@ describe("nhắc và bảng của thầy", () => {
     assert.deepEqual(turnout(items, d(-1), d(6)), { had: 3, tried: 2, right: 1 });
     assert.deepEqual(turnout(items, d(6), d(13)), { had: 3, tried: 0, right: 0 });
     assert.deepEqual(turnout(items, d(-9), d(-2)), { had: 0, tried: 0, right: 0 });
+  });
+});
+
+describe("đáp án bẫy và mức của câu", () => {
+  const mc = { type: "MULTIPLE_CHOICE", correctAnswer: "B", subQuestions: [] };
+  const short = { type: "SHORT_ANSWER", correctAnswer: "0,5", subQuestions: [] };
+  const tf = { type: "MULTIPLE_CHOICE_GROUP", correctAnswer: null, subQuestions: ["T", "F", "T", "F"].map((correctAnswer, i) => ({ id: `s${i}`, correctAnswer })) };
+  const move = { reason: "TINH.MOVE", why: "chuyển vế quên đổi dấu" }, dir = { reason: "OX12.DIR", why: "đọc thẳng mẫu số" };
+
+  test("đoán đúng bẫy theo đáp án em chọn; bỏ trống, đáp án lạ, câu đúng, đáp án đã sửa thì không đoán", () => {
+    const h = { answer: "B", traps: { A: move, C: dir } };
+    assert.deepEqual(guessOf(mc, h, { value: "C" }), { ...dir, picked: "C" });
+    for (const value of ["D", "B", "", null]) assert.equal(guessOf(mc, h, { value }), null);
+    assert.equal(guessOf({ ...mc, correctAnswer: "A" }, h, { value: "C" }), null);
+    assert.equal(guessOf(mc, null, { value: "A" }), null);
+    // Trả lời ngắn: 1,50 và 1.5 là một
+    assert.equal(guessOf(short, { answer: "0,5", traps: { "1,5": move } }, { value: "1.50" })?.picked, "1,5");
+    // Đúng sai: ý sai đầu tiên có gắn bẫy, bỏ qua ý bỏ trống
+    const t = { answer: "TFTF", traps: { b: move, d: dir } };
+    assert.equal(guessOf(tf, t, { value: "", subs: { s0: "F", s1: "", s2: "T", s3: "T" } })?.picked, "ý d");
+    assert.equal(guessOf(tf, t, { value: "", subs: { s0: "T", s1: "F", s2: "T", s3: "F" } }), null);
+  });
+
+  test("bảng bẫy lệch câu, bẫy trùng đáp án đúng, mã lạ, mức lạ: báo lỗi rõ", () => {
+    assert.match((parseHint(mc, { answer: "C" }) as { error: string }).error, /đáp án đúng trên web là "B"/);
+    assert.match((parseHint(mc, { answer: "B", traps: { B: move } }) as { error: string }).error, /là đáp án đúng/);
+    assert.match((parseHint(short, { answer: "0,5", traps: { "1/2": move } }) as { error: string }).error, /là đáp án đúng/);
+    assert.match((parseHint(mc, { answer: "B", traps: { E: move } }) as { error: string }).error, /không phải là một đáp án/);
+    assert.match((parseHint(mc, { answer: "B", traps: { A: { reason: "X.Y", why: "a" } } }) as { error: string }).error, /không có trong danh mục/);
+    assert.match((parseHint(mc, { answer: "B", level: "KHO" }) as { error: string }).error, /mức phải là/);
+  });
+
+  test("lưu bảng bẫy: sai một câu là không lưu câu nào; lưu xong thì sổ, màn chữa bài, bảng thầy đều biết", async () => {
+    const c = await fx.cls();
+    const s = await setup({ classId: c.id }); // em chọn C ở mọi câu
+    await syncRedoForAttempt(s.attempt.id);
+    const ok = { number: 1, answer: "B", level: "CB", traps: { C: move } };
+    const bad = await saveTestHints(s.t.id, [ok, { number: 2, answer: "9" }, { number: 77, answer: "A" }]);
+    assert.ok("errors" in bad && bad.errors.length === 2);
+    assert.equal((await getTestHints(s.t.id))[0].level, "");
+    assert.deepEqual(await saveTestHints(s.t.id, [ok, { number: 2, answer: "0,5", level: "NC" }]), { count: 2, traps: 1 });
+
+    const book = await getErrorBook(s.user.id);
+    assert.deepEqual(book.items.map((i) => [i.level, i.guess?.reason ?? null]), [["CB", "TINH.MOVE"], ["", null], ["NC", null]]);
+    assert.equal((await notesForAttempt(s.user.id, s.attempt.id))[s.questions[0].id].guess?.why, move.why);
+    const r = await getRedoReport(c.id, EVENING);
+    assert.deepEqual(r.first.map((q) => [q.label, q.wrong, q.picks]), [["Câu 1", 1, [{ text: "chọn C", why: move.why, count: 1 }]]]);
+    assert.deepEqual([r.errors.map((e) => e.code), r.guessed, r.unnoted], [["TINH.MOVE"], 1, 2]);
+    assert.equal(r.students[0].due, 2, "câu nâng cao không tính là còn nợ");
+    // Web chỉ đoán, chưa tự ghi hay gạch thay em
+    assert.deepEqual(await itemOf(s.user.id, s.questions[0].id).then((i) => [i.reason, i.doneAt]), [null, null]);
+  });
+
+  test("API gắn bẫy: trả danh mục mã để soạn, gửi sai thì 400 và không đụng đáp án", async () => {
+    const s = await setup();
+    const ctx = { userId: s.user.id, courseIds: [] as string[] } as unknown as Parameters<typeof getTraps>[0];
+    await assert.rejects(saveTraps(ctx, s.t.id, { questions: [{ number: 1, answer: "D" }] }), /Chưa lưu câu nào. Câu 1/);
+    assert.deepEqual(await saveTraps(ctx, s.t.id, { questions: [{ number: 1, answer: "B", level: "TB", traps: { A: move } }] }), { success: true, count: 1, traps: 1 });
+    const g = await getTraps(ctx, s.t.id);
+    assert.deepEqual([g.questions[0].level, g.questions[0].answer, g.questions[2].answer], ["TB", "B", "TFTF"]);
+    assert.ok(g.reasons.some((r) => r.code === "OX12.DIR") && !g.reasons.some((r) => r.code.endsWith(".OTHER") || r.code.startsWith("CHUA")));
+    assert.equal((await prisma.question.findUniqueOrThrow({ where: { id: s.questions[0].id } })).correctAnswer, "B");
+  });
+
+  test("câu nâng cao: không đếm, không nhắc, không chen vào lượt làm lại; em muốn thì mở riêng", async () => {
+    const s = await setup();
+    await syncRedoForAttempt(s.attempt.id);
+    await saveTestHints(s.t.id, [{ number: 1, answer: "B", level: "NC", traps: { A: move } }, { number: 2, answer: "0,5", level: "TB" }, { number: 3, answer: "TFTF", level: "NC" }]);
+    assert.equal(await countRedoDue(s.user.id, EVENING), 1);
+    assert.equal((await redoCounts(s.user.id, EVENING)).due, 1);
+    const deck = await getRedoDeck(s.user.id, EVENING);
+    assert.deepEqual([deck.tests[0].questions.map((q) => q.level), deck.extraDue], [["TB"], 2]);
+    const extra = await getRedoDeck(s.user.id, EVENING, true);
+    assert.equal(extra.tests[0].questions.length, 2);
+    assert.ok(!JSON.stringify([deck, extra]).includes("TINH.MOVE"), "lượt làm lại không được mang bẫy về máy em");
+    // Làm sai câu nâng cao thì nói nhầm ở đâu
+    const w = await answerRedo(s.user.id, (await itemOf(s.user.id, s.questions[0].id)).id, { value: "A" }, EVENING);
+    assert.ok(w.success && !w.correct && w.guess?.reason === "TINH.MOVE");
+    // Chỉ còn câu nâng cao thì không nhắc
+    await answerRedo(s.user.id, (await itemOf(s.user.id, s.questions[1].id)).id, { value: "0,5" }, EVENING);
+    await sendRedoReminders(EVENING);
+    assert.equal(await prisma.notification.count({ where: { userId: s.user.id } }), 0);
   });
 });

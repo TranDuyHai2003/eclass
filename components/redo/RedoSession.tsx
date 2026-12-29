@@ -8,8 +8,11 @@ import { finishRedo, submitRedo } from "@/actions/redo";
 import { cn } from "@/lib/utils";
 import type { RedoAnswer } from "@/lib/redo/logic";
 import type { RedoDeck, RedoQuestion } from "@/lib/redo/service";
-import { BOOK_PATH } from "@/lib/redo/config";
+import { BOOK_PATH, EXTRA_PATH } from "@/lib/redo/config";
+import { isOptional, isUrgent, levelRank, pickedText, type Guess } from "@/lib/redo/traps";
+import { reasonOf } from "@/lib/redo/reasons";
 import { ReasonPicker, type SavedNote } from "./ReasonPicker";
+import { LevelChip } from "./LevelChip";
 import { dayLabel, shortDay } from "./day-label";
 import { RedoQuestionImage } from "./RedoQuestionImage";
 
@@ -19,10 +22,10 @@ const primary = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl 
 /** Lượt làm lại: từng câu một, trả lời xong biết ngay đúng hay sai; xong câu nào cũng dừng được */
 export function RedoSession({ deck }: { deck: RedoDeck }) {
   // Giữ nguyên danh sách lúc mở trang: làm xong một câu trang không tự nhảy
-  const [list] = useState(() => deck.tests.flatMap((t) => t.questions.map((q) => ({ t, q }))));
+  const [list] = useState(() => deck.tests.flatMap((t) => t.questions.map((q) => ({ t, q }))).sort((a, b) => levelRank(a.q.level) - levelRank(b.q.level)));
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
-  const [results, setResults] = useState<{ kind: "right" | "wrong" | "noted"; nextDueAt: Date | null }[]>([]);
+  const [results, setResults] = useState<{ kind: "right" | "wrong" | "noted"; nextDueAt: Date | null; guess?: Guess | null }[]>([]);
   // Đang mở ô ghi lý do; `saved` = câu này vừa ghi xong
   const [noting, setNoting] = useState(false);
   const [saved, setSaved] = useState<SavedNote | null>(null);
@@ -45,6 +48,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             <Link href="/" className={primary}>Về trang chủ</Link>
             <BookLink />
           </div>
+          {!deck.extra && <ExtraLink n={deck.extraDue} />}
         </div>
       </Shell>
     );
@@ -60,7 +64,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
           <h1 className="mt-3 text-xl font-black text-slate-900">{right > 0 ? `Hôm nay em làm lại đúng ${right} câu` : `Em đã xem lại ${results.length} câu`}</h1>
           <p className="mt-2 text-base font-semibold text-slate-600">
-            {again && `Câu chưa đúng sẽ quay lại vào ${dayLabel(again)}. Trước hôm đó em xem lại lời giải nhé. `}{left > 0 ? `Còn ${left} câu, lúc nào rảnh em làm tiếp.` : !again && "Hôm nay em xong hết rồi."}
+            {again && !deck.extra && `Câu chưa đúng sẽ quay lại vào ${dayLabel(again)}. Trước hôm đó em xem lại lời giải nhé. `}{left > 0 ? `Còn ${left} câu, lúc nào rảnh em làm tiếp.` : !again && "Hôm nay em xong hết rồi."}
           </p>
           {again && (
             <ul className="mx-auto mt-4 max-w-md space-y-2 text-left">
@@ -73,6 +77,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             <Link href="/" className={primary}>Về trang chủ</Link>
             <BookLink />
           </div>
+          {!deck.extra && left === 0 && <ExtraLink n={deck.extraDue} />}
         </div>
       </Shell>
     );
@@ -83,7 +88,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
     start(async () => {
       const r = await submitRedo(q.itemId, a).catch(() => ({ success: false as const, error: "Mất mạng, em thử lại nhé." }));
       if (!r.success) return void toast.error(r.error);
-      setResults((prev) => [...prev, { kind: r.correct ? "right" : "wrong", nextDueAt: r.nextDueAt }]);
+      setResults((prev) => [...prev, { kind: r.correct ? "right" : "wrong", nextDueAt: r.nextDueAt, guess: r.guess }]);
     });
   const next = () => {
     setAnswer({});
@@ -111,9 +116,10 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
       <header className="mb-3 flex items-center gap-3" data-testid="redo-progress">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-black leading-tight text-slate-900">Thử lại 1 câu cũ</h1>
+          <h1 className="text-lg font-black leading-tight text-slate-900">{deck.extra ? "Câu nâng cao, làm thêm" : "Thử lại 1 câu cũ"}</h1>
           <p className="truncate text-sm font-semibold text-slate-500">{t.title}</p>
         </div>
+        {isUrgent(q.level) && <LevelChip level={q.level} />}
       </header>
       {/* key theo đề: đổi câu trong cùng đề không tải lại PDF */}
       <RedoQuestionImage key={t.testId} test={t} questionId={q.questionId} label={q.label} />
@@ -130,8 +136,9 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             <div className="min-w-0 flex-1">
               <p className={cn("text-lg font-black", result.kind !== "wrong" ? "text-emerald-700" : "text-rose-700")}>{result.kind === "right" ? "Đúng rồi" : result.kind === "noted" ? "Đã ghi. Câu này em không cần làm lại" : "Chưa đúng"}</p>
               {result.kind === "right" && <p className="text-sm font-semibold text-slate-600">{q.tries > 0 ? `Câu này em làm lại ${q.tries} lần chưa được, hôm nay em làm đúng rồi.` : `Hôm ${shortDay(q.wrongAt)} em sai câu này, hôm nay em làm đúng.`}</p>}
+              {result.guess && <p className="mb-1 text-sm font-semibold text-slate-800" data-testid="redo-guess">{pickedText(q.type, result.guess)}, thường là do {result.guess.why}. {reasonOf(result.guess.reason)?.fix}</p>}
               {result.kind === "wrong" && result.nextDueAt && (
-                <p className="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-slate-600"><CalendarClock className="h-4 w-4" /> {dayLabel(result.nextDueAt)} câu này quay lại. <Link href={q.reviewHref} target="_blank" className="font-bold text-blue-700 underline underline-offset-2">Xem lại lời giải</Link></p>
+                <p className="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-slate-600"><CalendarClock className="h-4 w-4" /> {isOptional(q.level) ? "Câu nâng cao, em không bắt buộc làm lại." : `${dayLabel(result.nextDueAt)} câu này quay lại.`} <Link href={q.reviewHref} target="_blank" className="font-bold text-blue-700 underline underline-offset-2">Xem lại lời giải</Link></p>
               )}
             </div>
             {result.kind === "wrong" && <button type="button" onClick={() => setNoting(true)} className={noteBtn} data-testid="redo-why"><NotebookPen className="h-4 w-4" /> {saved ? "Sửa lý do" : "Ghi lý do sai"}</button>}
@@ -161,6 +168,8 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
 }
 
 const noteBtn = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300";
+/** Chỉ mời khi em đã xong các câu cần làm, không đếm vào việc phải làm */
+const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Còn {n} câu nâng cao, không bắt buộc. <Link href={EXTRA_PATH} prefetch={false} className="inline-block py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
 const BookLink = () => <Link href={BOOK_PATH} prefetch={false} className={noteBtn}><NotebookPen className="h-4 w-4" /> Sổ lỗi của em</Link>;
 
 function Shell({ children }: { children: React.ReactNode }) {
