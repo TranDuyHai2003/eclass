@@ -10,8 +10,10 @@ export const dynamic = "force-dynamic";
 
 export default async function TestResultPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ lessonId: string; attemptId: string }>;
+  searchParams: Promise<{ xem?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) return redirect("/login");
@@ -45,6 +47,7 @@ export default async function TestResultPage({
       backHref={`/watch/${lessonId}`}
       fallbackTitle={lesson?.title}
       isTeacher={isTeacher}
+      asStudent={(await searchParams).xem === "hoc-sinh"}
     />
   );
 }

@@ -207,6 +207,61 @@ try {
     } finally { await t.close(); }
   });
 
+  await step("Thầy làm thử rồi bấm Xem như học sinh: thấy ô ghi lỗi và gợi ý bẫy, bấm thử không lưu gì", async () => {
+    const own = await prisma.studentAttempt.create({ data: { userId: teacher.id, testId: test.id, completedAt: new Date(), score: 0, answers: { create: [{ questionId: qs[0].id, answerProvided: "A", isCorrect: false }] } } });
+    const dump = async () => JSON.stringify([await prisma.redoItem.findMany({ orderBy: { id: "asc" } }), await prisma.studentAttempt.findUnique({ where: { id: own.id } })]);
+    const before = await dump();
+    const url = `/watch/${lessonId}/results/${own.id}`;
+    const t = await openBrowser({ baseUrl: BASE_URL, token: await tokenOf(teacher), width: 1366, height: 900 });
+    const press = (sel) => t.ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
+    const until = async (re, not = false) => { for (let i = 0; i < 80 && re.test(await t.text()) === not; i++) await sleep(250); expect(re.test(await t.text()) !== not, `${not ? "vẫn còn" : "không thấy"} ${re}`); };
+    try {
+      await t.goto(url, /Xem như học sinh/);
+      expect(!/Có phải em/.test(await t.text()), "màn của thầy phải như cũ");
+      await press(testid("view-as-student"));
+      await until(/Có phải em đọc thẳng các mẫu số/);
+      expect(!/Cho phép sửa bài/.test(await t.text()), "còn nút của thầy");
+      for (const w of [1366, 390]) {
+        await t.setSize(w, 844);
+        await sleep(400);
+        const problems = await t.layoutProblems();
+        expect(problems.length === 0, `${w}: ${problems.join("; ")}`);
+        await t.screenshot(path.join(SHOTS, `xem-nhu-hs-${w}.png`));
+      }
+      await press(testid("guess-yes"));
+      await until(/Đã ghi vào sổ lỗi/);
+      expect(await dump() === before, "xem thử mà lại ghi dữ liệu");
+      await t.setSize(1366, 900);
+      await press(`${testid("as-student")} a`);
+      await until(/Cho phép sửa bài/);
+      await until(/Đã ghi vào sổ lỗi/, true);
+      await t.screenshot(path.join(SHOTS, "nut-cua-thay.png"));
+      // Bài của học sinh, mở từ một câu cụ thể trên điện thoại.
+      const pupilUrl = `/watch/${lessonId}/results/${attempt.id}?cau=${qs[1].id}`;
+      await t.setSize(390, 844);
+      await t.goto(pupilUrl, /Đề thử/);
+      await until(/Đang xem như học sinh/, true);
+      await sleep(500);
+      expect((await t.layoutProblems()).length === 0, "tràn thanh công cụ của thầy");
+      await t.screenshot(path.join(SHOTS, "nut-mobile.png"));
+      await press(testid("view-as-student"));
+      await until(/Đang xem như học sinh/);
+      const current = () => t.ev("return new URLSearchParams(location.search).get('cau')");
+      expect(await current() === qs[1].id, "vào xem thử bị đổi câu");
+      await press(`${testid("as-student")} a`);
+      await until(/Đang xem như học sinh/, true);
+      expect(await current() === qs[1].id, "thoát xem thử bị đổi câu");
+      await prisma.test.update({ where: { id: test.id }, data: { showAnswers: false } });
+      await t.goto(url + "?xem=hoc-sinh", /Đang xem như học sinh/);
+      expect(!/Có phải em|Câu này em sai ở đâu|Đã ghi vào sổ lỗi/.test(await t.text()), "đề ẩn đáp án vẫn gợi ý lỗi");
+      expect(await dump() === before, "xem bài của học sinh làm thay đổi sổ");
+      expect(t.errors.length === 0, t.errors.join("; "));
+    } finally { await t.close(); }
+    // Học sinh gõ thêm ?xem=hoc-sinh thì không khác gì
+    await b.goto(`/watch/${lessonId}/results/${attempt.id}?xem=hoc-sinh`, /Đề thử/);
+    expect(!/Đang xem như học sinh/.test(await b.text()), "học sinh không được vào chế độ xem thử");
+  });
+
   await step("Không có lỗi JavaScript", async () => expect(b.errors.length === 0, b.errors.join("\n    ")));
 } finally {
   await b.close();

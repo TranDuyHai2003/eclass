@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
   ArrowLeft,
+  Eye,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -131,6 +132,7 @@ interface ResultReviewProps {
   title: string;
   /** Ngày bắt đầu làm (dd/MM/yyyy) — hiển thị khi bài chưa nộp */
   startedLabel: string;
+  preview?: boolean;
   /** Nút thao tác thêm ở cuối thanh công cụ (vd. giáo viên "Cho phép sửa bài") */
   headerAction?: React.ReactNode;
 }
@@ -253,6 +255,7 @@ export function ResultReview({
   backHref,
   title,
   startedLabel,
+  preview = false,
   headerAction,
 }: ResultReviewProps) {
   const answerMap = useMemo(() => new Map(answers.map((a) => [a.questionId, a])), [answers]);
@@ -308,6 +311,9 @@ export function ResultReview({
     () => (flat.find((f) => f.status === "wrong" || f.status === "blank") ?? flat[0])?.q.id ?? null,
   );
   const selected = flat.find((f) => f.q.id === selectedId) ?? visible[0] ?? null;
+  // Giữ câu đang xem khi thầy vào hoặc thoát chế độ xem thử.
+  const questionHref = selected ? "?cau=" + encodeURIComponent(selected.q.id) : "?";
+  const previewHref = questionHref + (selected ? "&" : "") + "xem=hoc-sinh";
   const selectedVisibleIndex = selected ? visible.findIndex((f) => f.q.id === selected.q.id) : -1;
 
   // Mở từ sổ lỗi (?cau=<id câu>) → tới đúng câu đó
@@ -544,6 +550,13 @@ export function ResultReview({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-white">
+      {preview && (
+        <div className="flex shrink-0 items-center justify-between gap-3 bg-amber-100 px-3 py-1.5 text-sm font-bold text-amber-950 md:px-6" data-testid="as-student">
+          <span>Đang xem như học sinh. Ghi thử không lưu vào sổ.</span>
+          <Link href={questionHref} prefetch={false} replace className="inline-flex h-9 shrink-0 items-center rounded-lg bg-white px-3 hover:bg-amber-50">Thoát</Link>
+        </div>
+      )}
+
       {/* Thanh công cụ gọn: quay lại · tên bài · tab · điểm (điện thoại: tab xuống hàng thứ hai) */}
       <div className="shrink-0 border-b border-slate-200 bg-white">
         <div className="flex h-14 items-center gap-2 px-2 md:gap-3 md:px-4">
@@ -554,7 +567,7 @@ export function ResultReview({
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
-          <div className="min-w-0 flex-1 lg:max-w-[38%] lg:flex-none">
+          <div className="min-w-0 flex-1 lg:max-w-[38%]">
             <h1 className="truncate text-sm font-black text-slate-900 md:text-base" title={title}>
               {title}
             </h1>
@@ -577,6 +590,11 @@ export function ResultReview({
                 <span className="text-xs font-bold text-indigo-200">/10</span>
               </span>
             </div>
+            {isTeacher && completedLabel && (
+              <Link href={previewHref} prefetch={false} replace title="Xem như học sinh" aria-label="Xem như học sinh" data-testid="view-as-student" className="inline-flex h-9 items-center rounded-xl border border-blue-200 bg-blue-50/50 px-2.5 text-sm font-medium text-blue-600 hover:bg-blue-50 hover:text-blue-700 xl:px-3">
+                <Eye className="h-4 w-4 mr-1.5" /><span className="xl:hidden">Xem thử</span><span className="hidden xl:inline">Xem như học sinh</span>
+              </Link>
+            )}
             {headerAction}
           </div>
         </div>

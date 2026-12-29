@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Check, Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
-import { saveRedoNote } from "@/actions/redo";
+import { saveRedoNote as saveNote } from "@/actions/redo";
+import { nextDue } from "@/lib/redo/logic";
+import { isPreview } from "@/lib/redo/preview";
 import { GROUPS, NOTE_MAX, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
 import { topicsFor, type Area } from "@/lib/redo/topics";
 import { askedKey, isOptional, pickedText, type Guess, type Level } from "@/lib/redo/traps";
@@ -13,6 +15,13 @@ import { ICON } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
 export interface SavedNote { reason: string; note: string | null; closed: boolean; nextDueAt: Date | null; before?: { count: number; lastAt: Date } | null }
+
+/** Thầy đang xem như học sinh thì trả lời y như máy chủ nhưng không lưu */
+const saveRedoNote: typeof saveNote = async (itemId, reason, note, asked) => {
+  if (!isPreview(itemId)) return saveNote(itemId, reason, note, asked);
+  const closed = !!reasonOf(reason)?.group.careless;
+  return { success: true, closed, nextDueAt: closed ? null : nextDue(new Date()), before: null };
+};
 
 /** Em chọn vì sao sai theo hai bước: bấm nhóm lớn, rồi bấm lỗi cụ thể (lỗi của đúng phần đang học xếp trước) */
 export function ReasonPicker({ itemId, reason: initial, note: initialNote, area, asked, onSaved, onCancel }: {
