@@ -8,9 +8,10 @@ import { attemptLink, notifyStudent } from "@/lib/student-app/notify";
 import { vnDay } from "@/shared/vn-date";
 import { REDO_PATH, isRedoEnabled, redoClassOpen } from "./config";
 import { areaOfTest, areaSelect, visible } from "./book";
-import { cluesFor, optional, required } from "./hints";
+import { askedKey } from "./traps";
+import { cluesFor, guessNow, optional, required } from "./hints";
 import { UNSURE, cleanNote, reasonOf } from "./reasons";
-import { guessOf, type Guess, type Level } from "./traps";
+import type { Guess, Level } from "./traps";
 import type { Area } from "./topics";
 import { answerText, canRedo, gradeRedo, isComplete, nextDue, questionLabel, type RedoAnswer } from "./logic";
 
@@ -40,7 +41,7 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   if (!wrong.length || !isRedoEnabled() || !redoClassOpen(a.user.studyClass?.name)) return 0;
   const fresh = { createdAt: at, dueAt: nextDue(at) };
   // Nộp lại mà vẫn sai → tính như câu mới sai
-  await prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null } });
+  await prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } });
   const r = await prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true });
   return r.count;
 }
@@ -178,7 +179,7 @@ export async function answerRedo(userId: string, itemId: string, answer: RedoAns
   if (!isRedoEnabled()) return { success: false, error: "Phần làm lại câu sai đang tạm đóng." };
   const item = await prisma.redoItem.findFirst({
     where: { id: itemId, userId, ...visible },
-    select: { id: true, question: { select: { type: true, points: true, correctAnswer: true, hint: { select: { answer: true, traps: true } }, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } },
+    select: { id: true, questionId: true, question: { select: { type: true, points: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } },
   });
   if (!item) return { success: false, error: "Không tìm thấy câu này. Em tải lại trang nhé." };
   if (answer && !isComplete(item.question, answer)) return { success: false, error: "Em trả lời đủ câu này đã nhé." };
@@ -195,7 +196,7 @@ export async function answerRedo(userId: string, itemId: string, answer: RedoAns
     return true;
   });
   if (!ok) return { success: false, error: "Câu này em vừa làm rồi, chưa tới ngày làm lại." };
-  const guess = answer && !correct ? guessOf(item.question, item.question.hint, { value: answer.value ?? null, subs: answer.subs }) : null;
+  const guess = answer && !correct ? await guessNow(item.questionId, answer.value ?? null) : null;
   return { success: true, correct, nextDueAt: correct ? null : dueAt, guess };
 }
 
@@ -206,17 +207,23 @@ export type NoteResult = { success: true; closed: boolean; nextDueAt: Date | nul
  * Em ghi lý do sai. Nhầm lẫn mà chưa làm lại lần nào → gạch luôn; chưa vững, hoặc đã làm lại mà vẫn sai → vẫn phải làm lại.
  * Đổi từ nhầm lẫn sang chưa vững thì câu mở lại, hẹn ba ngày.
  */
-export async function noteRedo(userId: string, itemId: string, input: { reason: string; note?: string }, now = new Date()): Promise<NoteResult> {
+export async function noteRedo(userId: string, itemId: string, input: { reason: string; note?: string; /** Em đang trả lời gợi ý này (askedKey) */ asked?: string }, now = new Date()): Promise<NoteResult> {
   if (!isRedoEnabled()) return { success: false, error: "Phần làm lại câu sai đang tạm đóng." };
   const reason = reasonOf(input.reason);
   const note = cleanNote(input.note);
   if (!reason) return { success: false, error: "Em chọn một lỗi đã nhé." };
   if (reason.needNote && !note) return { success: false, error: "Em ghi rõ lỗi vào ô bên dưới nhé." };
+  if (input.asked !== undefined) {
+    // Màn cũ còn mở trong khi em đã nộp lại bài với đáp án khác, hoặc thầy vừa sửa bẫy: không ghi nhầm
+    const row = await prisma.redoItem.findFirst({ where: { id: itemId, userId, ...visible }, select: { attemptId: true, questionId: true } });
+    const g = row && (await cluesFor([row]))(row).guess;
+    if (!g || askedKey(g) !== input.asked) return { success: false, error: "Bài này vừa có thay đổi. Em tải lại trang nhé." };
+  }
   return prisma.$transaction(async (tx): Promise<NoteResult> => {
     // Khoá dòng trước: hai máy ghi hai lý do cùng lúc thì lượt sau thắng trọn, không trộn trạng thái với lý do
     await tx.$queryRaw`SELECT "id" FROM "RedoItem" WHERE "id" = ${itemId} FOR UPDATE`;
     const own = { id: itemId, userId, ...visible };
-    const data = { reason: reason.code, note, notedAt: now };
+    const data = { reason: reason.code, note, notedAt: now, ...(input.asked ? { asked: input.asked } : {}) };
     // Từng bước có điều kiện trong câu cập nhật, để không đè lên lượt làm lại vừa nộp ở máy khác
     if (reason.group.careless) await tx.redoItem.updateMany({ where: { ...own, doneAt: null, tries: 0 }, data: { doneAt: now, selfClosed: true } });
     else await tx.redoItem.updateMany({ where: { ...own, selfClosed: true }, data: { doneAt: null, selfClosed: false, dueAt: nextDue(now), remindedAt: null } });

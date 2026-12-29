@@ -136,7 +136,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             <div className="min-w-0 flex-1">
               <p className={cn("text-lg font-black", result.kind !== "wrong" ? "text-emerald-700" : "text-rose-700")}>{result.kind === "right" ? "Đúng rồi" : result.kind === "noted" ? "Đã ghi. Câu này em không cần làm lại" : "Chưa đúng"}</p>
               {result.kind === "right" && <p className="text-sm font-semibold text-slate-600">{q.tries > 0 ? `Câu này em làm lại ${q.tries} lần chưa được, hôm nay em làm đúng rồi.` : `Hôm ${shortDay(q.wrongAt)} em sai câu này, hôm nay em làm đúng.`}</p>}
-              {result.guess && <p className="mb-1 text-sm font-semibold text-slate-800" data-testid="redo-guess">{pickedText(q.type, result.guess)}, thường là do {result.guess.why}. {reasonOf(result.guess.reason)?.fix}</p>}
+              {result.guess && <p className="mb-1 text-sm font-semibold text-slate-800" data-testid="redo-guess">{pickedText(q.type, result.guess.picked)}. Có phải em {result.guess.why}? {reasonOf(result.guess.reason)?.fix}</p>}
               {result.kind === "wrong" && result.nextDueAt && (
                 <p className="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-slate-600"><CalendarClock className="h-4 w-4" /> {isOptional(q.level) ? "Câu nâng cao, em không bắt buộc làm lại." : `${dayLabel(result.nextDueAt)} câu này quay lại.`} <Link href={q.reviewHref} target="_blank" className="font-bold text-blue-700 underline underline-offset-2">Xem lại lời giải</Link></p>
               )}

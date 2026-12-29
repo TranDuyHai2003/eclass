@@ -39,10 +39,15 @@ Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau
 ## Đáp án bẫy và mức của câu (thầy yêu cầu 29/12/2026)
 - Bảng riêng `QuestionHint` (migration `20261229100000_question_hint`): mức `CB`, `TB`, `TB+`, `NC` và bản đồ đáp án sai → `{ reason, why }`. Không để trên `Question` vì nhiều chỗ gửi nguyên câu hỏi về máy em đang làm bài.
 - Gắn qua `PUT /api/v1/tests/{testId}/traps`, không đụng đáp án, không chấm lại. Phải gửi kèm đáp án đúng từng câu, lệch là từ chối cả bảng. Thầy sửa đáp án sau đó thì bẫy của câu ấy tự hết tác dụng.
-- Trắc nghiệm: khoá là chữ em chọn. Trả lời ngắn: khoá là đáp số sai, so như lúc chấm. Đúng sai: khoá là ý a, b, c, d em làm sai.
-- Chỉ là phỏng đoán: em bấm "Đúng, em nhầm chỗ này" thì mới ghi vào sổ và mới gạch câu. Thống kê tính cả lỗi đoán, có ghi rõ bao nhiêu lỗi là đoán.
+- Trắc nghiệm: khoá là chữ em chọn. Trả lời ngắn: khoá là đáp số sai, so như lúc chấm. Đúng sai: không gắn, vì chỉ có hai lựa chọn, bấm bừa cũng trúng một nửa.
+- Web hỏi, không khẳng định: "Em chọn A. Có phải em …?", ba nút ngang nhau (đúng chỗ này, sai chỗ khác, không nhớ). Chỉ hỏi ở màn đang thấy đề.
+- Thống kê của em và của lớp chỉ tính lỗi em đã ghi hoặc đã nhận. Dưới 5 lỗi thì không kết luận "phần lớn".
+- Từ ba em bác một bẫy, và số bác không ít hơn số nhận, thì web tự thôi gợi ý bẫy đó. Chỉ đếm em thật sự bấm trả lời gợi ý (`RedoItem.asked`, migration `20261229200000_redo_asked`); em tự ghi lý do thì không tính. Sửa mã lỗi của bẫy thì đếm lại từ đầu.
+- Bảng thầy: đáp án các em chọn là số đếm thật; "có thể do" là gợi ý, kèm số em nhận đúng. "Nên chữa trước" chỉ lấy câu từ hai em sai.
+- Lưu lại ma trận mà hơn một phần ba số đáp án khác lúc gắn bẫy thì coi là đề khác, bỏ mức và bẫy cũ (`dropHintsOfOldPaper`). Thay file cho rõ hơn hoặc sửa một đáp án thì giữ.
+- Thử hai tuần: tỷ lệ "Đúng chỗ này" từ 60% thì giữ gợi ý, dưới thì bỏ, chưa đủ 30 lượt thì chưa kết luận. Các em phải trả lời ít nhất một nửa số câu có gợi ý, và thầy hỏi vở nháp vài em để đối chiếu, vì bấm đồng ý là cách nhanh nhất để xong. Ngưỡng tự đặt; chỉ đo em nhận gợi ý, không đo em tiến bộ.
 - Lượt làm lại không gửi bẫy về máy em trước khi trả lời; trả lời sai rồi mới nói nhầm ở đâu.
-- Câu `CB`, `TB` sai: đứng đầu sổ, đầu lượt làm lại, màn chữa bài mời sửa ngay tối đa năm câu; bảng thầy có khung "Nên chữa trước" kèm số em chọn từng bẫy.
+- Câu `CB`, `TB` sai: đứng đầu sổ, đầu lượt làm lại, màn chữa bài mời sửa ngay tối đa năm câu; bảng thầy có khung "Nên chữa trước" kèm số em chọn từng đáp án.
 - Câu `NC`: không đếm, không nhắc, không mời ghi lý do. Em xong các câu cần làm rồi mới thấy lối "Em muốn thử" (`/lam-lai?them=1`). Bảng thầy không tính là còn nợ.
 - Màn sổ lỗi mở dần: ba con số → nhóm lỗi → lỗi cụ thể → từng câu (`ReasonMap`), dùng chung cho em, thầy xem một em và cả lớp.
 

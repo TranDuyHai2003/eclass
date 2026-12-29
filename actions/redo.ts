@@ -24,13 +24,13 @@ export async function submitRedo(itemId: string, answer: RedoAnswer | null): Pro
 }
 
 /** Học sinh ghi lý do sai của một câu */
-export async function saveRedoNote(itemId: string, reason: string, note: string): Promise<NoteResult> {
+export async function saveRedoNote(itemId: string, reason: string, note: string, asked?: string): Promise<NoteResult> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
   const userId = await studentId();
   if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
   if (typeof itemId !== "string" || typeof reason !== "string") return { success: false, error: "Không tìm thấy câu này." };
-  const r = await noteRedo(userId, itemId, { reason, note: typeof note === "string" ? note : "" });
+  const r = await noteRedo(userId, itemId, { reason, note: typeof note === "string" ? note : "", ...(typeof asked === "string" ? { asked } : {}) });
   if (r.success) {
     revalidatePath("/");
     revalidatePath(BOOK_PATH);

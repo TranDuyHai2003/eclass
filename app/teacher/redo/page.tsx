@@ -5,12 +5,14 @@ import { auth } from "@/auth";
 import { cn } from "@/lib/utils";
 import { LevelChip } from "@/components/redo/LevelChip";
 import { ReasonMap } from "@/components/redo/ReasonMap";
-import { getRedoReport, redoClasses, type RedoQuestionRow, type RedoStudentRow, type Turnout } from "@/lib/redo/report";
+import { LATEST, getRedoReport, redoClasses, type RedoQuestionRow, type RedoStudentRow, type Turnout } from "@/lib/redo/report";
 import { vnDay } from "@/shared/vn-date";
 
 export const dynamic = "force-dynamic";
 
 const SHOW_QUESTIONS = 30;
+/** Không ghi gì trên đường dẫn = bài mới nhất */
+const ALL = "tat-ca";
 const card = "min-w-0 rounded-3xl border-2 border-blue-100/80 bg-white p-4 shadow-[0_4px_0_0_#e3ecff] sm:p-5";
 const th = "px-2 py-2 text-right text-xs font-bold text-slate-500 first:pl-0 first:text-left last:pr-0";
 const td = "px-2 py-2.5 text-right text-base font-bold tabular-nums text-slate-700 first:pl-0 first:text-left last:pr-0";
@@ -25,8 +27,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const classes = await redoClasses();
   const classId = classes.find((c) => c.id === sp.class)?.id ?? null;
-  const testId = typeof sp.test === "string" && sp.test ? sp.test : null;
-  const { students, questions, first, errors, guessed, unnoted, tests, week, before } = await getRedoReport(classId, new Date(), testId);
+  const { testId, students, questions, first, errors, noted, unnoted, hit, tests, week, before } = await getRedoReport(classId, new Date(), sp.test === ALL ? null : typeof sp.test === "string" && sp.test ? sp.test : LATEST);
   const link = (c: string | null, t: string | null) => { const q = new URLSearchParams({ ...(c ? { class: c } : {}), ...(t ? { test: t } : {}) }).toString(); return `/teacher/redo${q ? `?${q}` : ""}`; };
   const hard = questions.filter((q) => q.stillWrong > 0);
 
@@ -36,7 +37,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
         <div className="min-w-0">
           <h1 className="text-xl font-black text-slate-900">Làm lại câu sai</h1>
-          <p className="text-sm font-semibold text-slate-500">Câu sai quay lại sau ba ngày. Chọn bài sắp chữa để xem câu nào còn nhiều em sai.</p>
+          <p className="text-sm font-semibold text-slate-500">Mở ra là bài mới nhất. Câu sai quay lại với em sau ba ngày.</p>
         </div>
       </header>
 
@@ -49,15 +50,11 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
 
       {tests.length > 1 && (
         <nav className="flex flex-wrap items-center gap-2" aria-label="Chọn bài" data-testid="redo-tests">
-          {[{ id: null, title: "Mọi bài" }, ...tests].map((t) => (
-            <Link key={t.id ?? "all"} href={link(classId, t.id)} aria-current={t.id === testId ? "page" : undefined} title={t.title}
+          {[...tests, { id: null, title: "Mọi bài" }].map((t) => (
+            <Link key={t.id ?? "all"} href={link(classId, t.id ?? ALL)} aria-current={t.id === testId ? "page" : undefined} title={t.title}
               className={cn("max-w-64 truncate rounded-lg border px-3 py-1.5 text-sm font-bold", t.id === testId ? "border-blue-600 bg-blue-50 text-blue-800" : "border-slate-200 bg-white text-slate-600 hover:border-blue-300")}>{t.title}</Link>
           ))}
         </nav>
-      )}
-
-      {(week.had > 0 || before.had > 0) && (
-        <section className={cn(card, "grid gap-x-6 gap-y-3 sm:grid-cols-2")} data-testid="redo-turnout"><TurnoutLine label="7 ngày qua" t={week} /><TurnoutLine label="7 ngày trước đó" t={before} /></section>
       )}
 
       {students.length === 0 ? (
@@ -65,17 +62,11 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
       ) : (
         <>
         <div className="grid items-start gap-5 xl:grid-cols-2">
-          <section className={card} data-testid="redo-reasons">
-            {errors.length === 0 ? <><h2 className="text-base font-black text-slate-900">Vì sao các em sai</h2><p className="mt-2 text-sm font-semibold text-slate-500">Chưa em nào ghi lý do.</p></> : (
-              <ReasonMap key={`${classId} ${testId}`} who="Cả lớp" errors={errors.map(({ people, ...e }) => ({ ...e, hint: `${people.length} em`, rows: people.map((p) => ({ key: p.id, title: p.name, sub: p.count > 1 ? `${p.count} lần` : undefined, href: `/teacher/redo/${p.id}`, action: "Xem sổ" })) }))} />
-            )}
-            {(guessed > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">{[guessed > 0 && `${guessed} lỗi web đoán theo đáp án các em chọn.`, unnoted > 0 && `${unnoted} câu chưa rõ lý do.`].filter(Boolean).join(" ")}</p>}
-          </section>
           <div className="space-y-5">
           {first.length > 0 && (
             <section className={card} data-testid="redo-first">
               <h2 className="text-base font-black text-slate-900">Nên chữa trước</h2>
-              <p className="text-sm font-semibold text-slate-500">Câu dễ, trung bình mà các em sai. Bấm vào câu để xem các em chọn gì.</p>
+              <p className="text-sm font-semibold text-slate-500">Câu dễ, trung bình từ hai em sai trở lên. Bấm vào câu để xem các em chọn gì.</p>
               <ul className="mt-1 divide-y divide-slate-100">{first.slice(0, 5).map((q) => <FirstRow key={q.questionId} q={q} />)}</ul>
             </section>
           )}
@@ -89,10 +80,20 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
             )}
           </section>
           </div>
+          <section className={card} data-testid="redo-reasons">
+            {errors.length === 0 ? <><h2 className="text-base font-black text-slate-900">Vì sao các em sai</h2><p className="mt-2 text-sm font-semibold text-slate-500">Chưa em nào ghi lý do.</p></> : (
+              <ReasonMap key={`${classId} ${testId}`} who="Cả lớp" errors={errors.map(({ people, ...e }) => ({ ...e, hint: `${people.length} em`, rows: people.map((p) => ({ key: p.id, title: p.name, sub: p.count > 1 ? `${p.count} lần` : undefined, href: `/teacher/redo/${p.id}`, action: "Xem sổ" })) }))} />
+            )}
+            {(noted > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">Chỉ tính {noted} câu các em đã ghi lý do. {unnoted > 0 && `Còn ${unnoted} câu chưa ghi.`}</p>}
+            {hit.asked > 0 && <p className="text-sm font-semibold text-slate-500" data-testid="redo-hit">Web có gợi ý chỗ nhầm ở {hit.asked} câu sai. {hit.all ? `Các em đã trả lời ${hit.all}, trong đó ${hit.yes} bấm “Đúng chỗ này”.` : "Chưa em nào trả lời."}</p>}
+          </section>
         </div>
+        {(week.had > 0 || before.had > 0) && (
+          <section className={cn(card, "grid gap-x-6 gap-y-3 sm:grid-cols-2")} data-testid="redo-turnout"><TurnoutLine label="7 ngày qua, tính mọi bài" t={week} /><TurnoutLine label="7 ngày trước đó, tính mọi bài" t={before} /></section>
+        )}
           <section className={card} data-testid="redo-students">
             <h2 className="text-base font-black text-slate-900">Từng em</h2>
-            <p className="text-sm font-semibold text-slate-500">Bấm vào tên để xem sổ lỗi của em. Một câu đã thử mà vẫn sai thì tới ngày lại được tính ở cả hai cột.</p>
+            <p className="text-sm font-semibold text-slate-500">Bấm vào tên để xem sổ lỗi của em. {testId ? "Chỉ tính bài đang chọn. " : ""}Một câu đã thử mà vẫn sai thì tới ngày lại được tính ở cả hai cột.</p>
             <div className="mt-1 overflow-x-auto">
               <table className="w-full min-w-[760px]">
                 <thead><tr className="border-b border-slate-200"><th className={th}>Học sinh</th><th className={th}>Tới ngày</th><th className={th}>Chưa tới ngày</th><th className={th}>Đã thử, vẫn sai</th><th className={th}>Làm lại đúng</th><th className={th}>Nhầm lẫn</th><th className={th}>Lỗi nhiều nhất</th><th className={th}>Lần cuối</th></tr></thead>
@@ -119,19 +120,18 @@ function TurnoutLine({ label, t }: { label: string; t: Turnout }) {
 
 /** Câu dễ mà nhiều em sai; mở ra thấy các em sập bẫy nào */
 function FirstRow({ q }: { q: RedoQuestionRow }) {
-  const rest = q.wrong - q.picks.reduce((s, p) => s + p.count, 0);
   return (
     <li>
       <details className="group">
         <summary className="flex cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 text-base font-bold text-slate-900">{q.label} <LevelChip level={q.level} /></span><span className="block truncate text-sm font-semibold text-slate-500">{q.testTitle}</span></span>
-          <span className="shrink-0 text-base font-black text-rose-600">{q.wrong} em sai</span>
+          <span className="shrink-0 text-base font-black text-rose-600">{q.wrong} trên {Math.max(q.took, q.wrong)} em sai</span>
           <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="mb-3 rounded-2xl bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-700">
           <ul className="space-y-1.5">
-            {q.picks.map((p) => <li key={p.text}><b className="font-black text-slate-900">{p.count} em {p.text}</b>, thường là do {p.why}.</li>)}
-            {rest > 0 && <li>{rest} em {q.picks.length ? "bỏ trống hoặc sai kiểu khác" : "sai, chưa có bẫy nào khớp"}.</li>}
+            {q.picks.slice(0, 5).map((p) => <li key={p.text}><b className="font-black text-slate-900">{p.count} em {p.text}.</b>{p.why && <> Có thể do {p.why}{p.yes > 0 && ` (${p.yes} em nhận đúng)`}.</>}</li>)}
+            {q.picks.length > 5 && <li>Còn {q.picks.length - 5} kiểu trả lời khác.</li>}
           </ul>
           {q.href && <Link href={q.href} className="inline-block py-1.5 font-bold text-blue-700 hover:underline">Xem bài các em</Link>}
         </div>
@@ -165,7 +165,7 @@ function StudentRow({ s }: { s: RedoStudentRow }) {
       <td className={td}><Num n={s.stillWrong} tone="text-rose-600" /></td>
       <td className={td}><Num n={s.done} tone="text-emerald-700" /></td>
       <td className={td}><Num n={s.selfClosed} /></td>
-      <td className={cn(td, "min-w-44 text-sm")}>{s.topReason ? `${s.topReason.label} (${s.topReason.count})` : <span className="font-semibold text-slate-400">Chưa ghi</span>}</td>
+      <td className={cn(td, "min-w-44 text-sm")}>{s.topReason ? `${s.topReason.label} (${s.topReason.count})` : <span className="font-semibold text-slate-400">Chưa ghi lỗi nào lặp lại</span>}</td>
       <td className={cn(td, "whitespace-nowrap text-sm")}>{s.lastAt ? dm(s.lastAt) : <span className="font-semibold text-slate-400">Chưa làm</span>}</td>
     </tr>
   );

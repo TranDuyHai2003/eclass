@@ -18,6 +18,9 @@ const tone = (careless: boolean, unsure: boolean) =>
   : { icon: "bg-blue-100 text-blue-700", bar: "bg-blue-600", on: "border-blue-600 bg-blue-50" };
 const percent = (n: number, all: number) => Math.round((n / all) * 100);
 
+/** Ít lỗi quá mà nói "phần lớn" là nói quá */
+const ENOUGH = 5;
+
 /** Bản đồ lỗi, mở dần: tổng quan → nhóm → lỗi cụ thể → từng câu. Dùng cho sổ của em, thầy xem một em, và cả lớp */
 export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em này" | "Cả lớp" }) {
   const [open, setOpen] = useState<GroupCode | null>(null);
@@ -32,7 +35,8 @@ export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em
   const cur = groups.find((x) => x.g.code === open);
   const max = groups[0].count;
   const known = slip + weak;
-  const headline = known < 3 ? `Mới có ${total} lỗi, chưa đủ để kết luận` : slip / known >= 0.6 ? `${who} sai phần lớn do nhầm lẫn` : weak / known >= 0.6 ? `${who} sai phần lớn do chưa vững` : `${who} sai một phần do nhầm, một phần do chưa vững`;
+  const by = `Theo lỗi ${who === "Cả lớp" ? "các em" : who === "Em" ? "em" : "em này"} đã ghi`;
+  const headline = known < ENOUGH ? `Mới ghi ${total} lỗi, chưa đủ để kết luận` : slip / known >= 0.6 ? `${by}, phần lớn là nhầm lẫn` : weak / known >= 0.6 ? `${by}, phần lớn là chưa vững` : `${by}, nhầm lẫn và chưa vững gần ngang nhau`;
 
   return (
     <div data-testid="reason-map">
@@ -42,7 +46,7 @@ export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em
       </div>
       <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold text-slate-600">
         {slip > 0 && <Key c="bg-amber-400" t="Nhầm lẫn" n={percent(slip, total)} />}
-        {weak > 0 && <Key c="bg-blue-600" t="Chưa vững, hết giờ" n={percent(weak, total)} />}
+        {weak > 0 && <Key c="bg-blue-600" t="Chưa vững, hết giờ" n={100 - (slip ? percent(slip, total) : 0) - (unsure ? percent(unsure, total) : 0)} />}
         {unsure > 0 && <Key c="bg-slate-300" t="Chưa biết vì sao" n={percent(unsure, total)} />}
       </p>
 

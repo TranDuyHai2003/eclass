@@ -1,13 +1,15 @@
 /** Bảng theo dõi "làm lại câu sai" cho thầy (chỉ đọc). */
 import { prisma } from "@/lib/prisma";
+import { checkSubQuestionCorrect, parseMathValue } from "@/lib/answer-match";
 import { testNames, visible } from "./book";
 import { nextDue } from "./logic";
 import { cluesFor } from "./hints";
-import { countReasons, groupByError, reasonFor, topDetail, type CountRow, type GroupCode } from "./reasons";
-import { isOptional, isUrgent, levelRank, pickedText, type Level } from "./traps";
+import { countReasons, groupByError, topDetail, type CountRow, type GroupCode } from "./reasons";
+import { asLevel, isOptional, isUrgent, levelRank, pickedText, verdictOf, type Level } from "./traps";
 
 export interface RedoStudentRow { id: string; name: string; due: number; waiting: number; stillWrong: number; done: number; selfClosed: number; topReason: CountRow | null; lastAt: Date | null }
-export interface RedoQuestionRow { questionId: string; testTitle: string; label: string; href: string | null; level: Level; wrong: number; done: number; stillWrong: number; untried: number; /** Đáp án bẫy các em mắc, nhiều em lên đầu */ picks: { text: string; why: string; count: number }[] }
+export interface RedoQuestionRow { questionId: string; testTitle: string; label: string; href: string | null; level: Level; wrong: number; done: number; stillWrong: number; untried: number; /** Số em đã nộp bài này */ took: number; /** Các em trả lời gì, nhiều em lên đầu: số đếm thật. `why` chỉ là gợi ý, `yes` = số em nhận đúng */ picks: Pick[] }
+export interface Pick { text: string; count: number; why: string | null; yes: number }
 /** Một lỗi của cả lớp và các em đang mắc */
 export interface ClassError { code: string; group: GroupCode; label: string; fix: string; count: number; people: { id: string; name: string; count: number }[] }
 
@@ -26,41 +28,77 @@ export function turnout(items: { userId: string; createdAt: Date; doneAt: Date |
   return { had: had.size, tried: tried.size, right: right.size };
 }
 
-export interface RedoReport { students: RedoStudentRow[]; questions: RedoQuestionRow[]; /** Câu dễ, trung bình nhiều em sai: nên chữa trước */ first: RedoQuestionRow[]; errors: ClassError[]; guessed: number; unnoted: number; tests: { id: string; title: string }[]; week: Turnout; before: Turnout }
-export async function getRedoReport(classId: string | null, now = new Date(), testId: string | null = null): Promise<RedoReport> {
+/** Bài mới nhất có câu sai: mở bảng là thấy ngay bài sắp chữa */
+export const LATEST = "moi-nhat";
+interface Wrong { attemptId: string; questionId: string; userId: string; testId: string; createdAt: Date }
+/** Mỗi câu sai: em đã trả lời gì. Câu nhiều ý: các ý em làm sai. Số đếm này không cần bẫy, đề nào cũng có */
+async function givenAnswers(items: Wrong[]): Promise<Map<string, string[]>> {
+  const rows = items.length ? await prisma.studentAnswer.findMany({
+    where: { attemptId: { in: [...new Set(items.map((i) => i.attemptId))] }, questionId: { in: [...new Set(items.map((i) => i.questionId))] }, isCorrect: { not: true } },
+    select: { attemptId: true, questionId: true, answerProvided: true, question: { select: { type: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } }, subAnswers: { select: { subQuestionId: true, answerProvided: true } } },
+  }) : [];
+  return new Map(rows.map((r) => {
+    const { type, subQuestions } = r.question;
+    const own = new Map(r.subAnswers.map((s) => [s.subQuestionId, s.answerProvided]));
+    const text = type === "MULTIPLE_CHOICE_GROUP"
+      ? subQuestions.flatMap((s, i) => (checkSubQuestionCorrect(own.get(s.id), s.correctAnswer, s.type) ? [] : [`${own.get(s.id) ? "sai" : "bỏ trống"} ý ${String.fromCharCode(97 + i)}`]))
+      : r.answerProvided?.trim() ? [pickedText(type, r.answerProvided.trim()).replace(/^Em /, "")] : ["bỏ trống"];
+    return [`${r.attemptId} ${r.questionId}`, text];
+  }));
+}
+/**
+ * Mỗi đề có bao nhiêu em của lớp đang xem đã nộp, tính từ lúc bật tính năng: "4 em sai" phải đi kèm trên tổng bao nhiêu em.
+ * Em đúng hết nộp trước em sai đầu tiên thì không để lại dấu trong bảng câu sai, nên lùi thêm hai ngày cho các em đó.
+ */
+async function sitters(testIds: string[], every: Wrong[], classId: string | null): Promise<Map<string, number>> {
+  if (!every.length) return new Map();
+  const since = new Date(Math.min(...every.map((i) => i.createdAt.getTime())));
+  const rows = await prisma.studentAttempt.findMany({ where: { testId: { in: testIds }, OR: [{ completedAt: { gte: since } }, { completedAt: { gte: new Date(since.getTime() - 2 * 86400_000) }, answers: { some: {}, none: { isCorrect: false } } }], user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } }, select: { testId: true, userId: true }, distinct: ["testId", "userId"] });
+  const n = new Map<string, number>();
+  for (const r of rows) n.set(r.testId, (n.get(r.testId) ?? 0) + 1);
+  return n;
+}
+
+export interface RedoReport { students: RedoStudentRow[]; questions: RedoQuestionRow[]; /** Đang xem bài nào; null = mọi bài */ testId: string | null; /** Câu dễ, trung bình (hoặc câu chưa gắn mức) từ hai em sai: nên chữa trước */ first: RedoQuestionRow[]; /** Chỉ lỗi các em đã ghi hoặc đã nhận */ errors: ClassError[]; noted: number; /** Gợi ý của đáp án bẫy: có ở bao nhiêu câu sai, mấy em đã trả lời, mấy em nhận đúng */ hit: { asked: number; all: number; yes: number }; unnoted: number; tests: { id: string; title: string }[]; week: Turnout; before: Turnout }
+export async function getRedoReport(classId: string | null, now = new Date(), want: string | null = null): Promise<RedoReport> {
   const every = await prisma.redoItem.findMany({
     where: { ...visible, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } },
     select: {
-      userId: true, questionId: true, testId: true, attemptId: true, dueAt: true, tries: true, doneAt: true, reason: true, selfClosed: true, createdAt: true,
+      userId: true, questionId: true, testId: true, attemptId: true, dueAt: true, tries: true, doneAt: true, reason: true, asked: true, selfClosed: true, createdAt: true,
       user: { select: { name: true } },
-      question: { select: { type: true } },
+      question: { select: { type: true, hint: { select: { level: true } } } },
       logs: { orderBy: { createdAt: "desc" }, select: { createdAt: true, correct: true } },
     },
   });
-  const items = testId ? every.filter((i) => i.testId === testId) : every;
   // Bài mới có câu sai đứng trước, để thầy chọn nhanh bài tối nay
   const recent = [...new Set([...every].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).map((i) => i.testId))];
-  const [{ label, byId: testOf }, clue] = await Promise.all([testNames(recent), cluesFor(every)]);
-  const known = items.map((i) => { const c = clue(i); return { ...i, ...c, own: i.reason, reason: reasonFor({ reason: i.reason, guess: c.guess }), wrongAt: i.createdAt }; });
+  const testId = want === LATEST ? recent[0] ?? null : want;
+  const items = testId ? every.filter((i) => i.testId === testId) : every;
+  const [{ label, byId: testOf }, clue, given, sat] = await Promise.all([testNames([...new Set([...recent.slice(0, 6), ...items.map((i) => i.testId)])]), cluesFor(items), givenAnswers(items), sitters([...new Set(items.map((i) => i.testId))], every, classId)]);
+  const known = items.map((i) => { const c = clue(i); return { ...i, ...c, verdict: verdictOf(i.asked, i.reason), wrongAt: i.createdAt }; });
   const ago = (d: number) => new Date(now.getTime() - d * 86400_000);
   const students = new Map<string, RedoStudentRow>();
   const questions = new Map<string, RedoQuestionRow>();
-  const picks = new Map<string, Map<string, { text: string; why: string; count: number }>>();
+  const picks = new Map<string, Map<string, Pick>>();
   for (const i of known) {
     const s = students.get(i.userId) ?? { id: i.userId, name: i.user.name ?? "Chưa có tên", due: 0, waiting: 0, stillWrong: 0, done: 0, selfClosed: 0, topReason: null, lastAt: null };
     students.set(i.userId, s);
     const t = testOf.get(i.testId);
     const q = questions.get(i.questionId) ?? {
       questionId: i.questionId, testTitle: t?.title ?? "Bài kiểm tra", label: label.get(i.questionId) ?? "",
-      href: t?.lessonId ? `/teacher/tests/${t.lessonId}/results` : null, level: i.level, picks: [], wrong: 0, done: 0, stillWrong: 0, untried: 0,
+      href: t?.lessonId ? `/teacher/tests/${t.lessonId}/results` : null, level: i.level, took: sat.get(i.testId) ?? 0, picks: [], wrong: 0, done: 0, stillWrong: 0, untried: 0,
     };
     questions.set(i.questionId, q);
     q.wrong++;
-    if (i.guess) {
-      const m = picks.get(i.questionId) ?? new Map();
-      const p = m.get(i.guess.picked) ?? { text: pickedText(i.question.type, i.guess).replace(/^Em /, ""), why: i.guess.why, count: 0 };
+    const m = picks.get(i.questionId) ?? new Map<string, Pick>();
+    picks.set(i.questionId, m);
+    for (const text of i.guess ? [pickedText(i.question.type, i.guess.picked).replace(/^Em /, "")] : given.get(`${i.attemptId} ${i.questionId}`) ?? ["bỏ trống"]) {
+      // Trả lời ngắn: 0,5 với 0.5 là một
+      const key = i.question.type === "SHORT_ANSWER" ? text.replace(/^ghi (.+)$/, (_, v: string) => parseMathValue(v)) : text;
+      const p = m.get(key) ?? { text, count: 0, why: i.guess?.why ?? null, yes: 0 };
       p.count++;
-      picks.set(i.questionId, m.set(i.guess.picked, p));
+      if (i.guess && i.verdict === "yes") p.yes++;
+      m.set(key, p);
     }
     if (i.selfClosed) s.selfClosed++;
     else if (i.doneAt) { s.done++; q.done++; }
@@ -75,22 +113,29 @@ export async function getRedoReport(classId: string | null, now = new Date(), te
   for (const s of students.values()) {
     const rows = countReasons(known.filter((i) => i.userId === s.id).map((i) => i.reason));
     const top = topDetail(rows);
-    s.topReason = top ?? rows[0] ?? null;
+    // Một lần thì chưa gọi là hay gặp
+    s.topReason = top && top.count > 1 ? top : null;
   }
   for (const q of questions.values()) q.picks = [...(picks.get(q.questionId)?.values() ?? [])].sort((a, b) => b.count - a.count);
-  const owed = every.filter((i) => !isOptional(clue(i).level));
+  const owed = every.filter((i) => !isOptional(asLevel(i.question.hint?.level)));
   return {
     tests: recent.slice(0, 6).map((id) => ({ id, title: testOf.get(id)?.title ?? "Bài kiểm tra" })),
     week: turnout(owed, ago(7), now),
     before: turnout(owed, ago(14), ago(7)),
-    first: [...questions.values()].filter((q) => isUrgent(q.level)).sort((a, b) => b.wrong - a.wrong || levelRank(a.level) - levelRank(b.level)),
+    testId,
+    first: [...questions.values()].filter((q) => (isUrgent(q.level) || q.level === "") && q.wrong > 1).sort((a, b) => b.wrong - a.wrong || levelRank(a.level) - levelRank(b.level)),
     errors: groupByError(known).map((e): ClassError => {
       const people = new Map<string, { id: string; name: string; count: number }>();
       for (const i of e.items) people.set(i.userId, { id: i.userId, name: i.user.name ?? "Chưa có tên", count: (people.get(i.userId)?.count ?? 0) + 1 });
       return { code: e.code, group: e.group, label: e.label, fix: e.fix, count: e.items.length, people: [...people.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi")) };
     }),
-    guessed: known.filter((i) => i.guess && i.reason !== i.own).length,
-    unnoted: known.filter((i) => !i.reason && !i.doneAt).length,
+    noted: known.filter((i) => i.reason).length,
+    unnoted: known.filter((i) => !i.reason && !i.doneAt && !isOptional(i.level)).length,
+    hit: {
+      asked: known.filter((i) => i.verdict || (i.guess && !i.reason && !isOptional(i.level))).length,
+      all: known.filter((i) => i.verdict).length,
+      yes: known.filter((i) => i.verdict === "yes").length,
+    },
     // Em còn nhiều câu tới ngày mà chưa làm lên đầu
     students: [...students.values()].sort((a, b) => b.due - a.due || a.name.localeCompare(b.name, "vi")),
     questions: [...questions.values()].sort((a, b) => b.stillWrong - a.stillWrong || b.wrong - a.wrong || a.label.localeCompare(b.label, "vi")),

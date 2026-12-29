@@ -97,9 +97,6 @@ export const reasonsIn = (group: GroupCode, topic: string | null): { own: Reason
   common: [...common, ...others].filter((r) => r.group.code === group),
 });
 
-/** Lỗi dùng để thống kê: lỗi em ghi; chưa ghi, hoặc chưa biết vì sao, thì lấy lỗi đoán theo đáp án em chọn */
-export const reasonFor = (i: { reason: string | null; guess: { reason: string } | null }): string | null => (i.reason && i.reason !== UNSURE ? i.reason : (i.guess?.reason ?? i.reason));
-
 export const NOTE_MAX = 200;
 export const cleanNote = (v: string | null | undefined): string | null => v?.replace(/\s+/g, " ").trim().slice(0, NOTE_MAX) || null;
 

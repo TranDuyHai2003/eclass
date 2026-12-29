@@ -182,14 +182,16 @@ GET trả về `questions` (số câu liền cả đề, đáp án đúng, mức
 ```json
 { "questions": [
   { "number": 3, "answer": "C", "level": "CB", "traps": { "A": { "reason": "OX12.DIR", "why": "đọc thẳng các mẫu số" } } },
-  { "number": 19, "answer": "TTFT", "level": "TB+", "traps": { "c": { "reason": "OX12.STOP", "why": "không để ý cabin đã dừng" } } },
+  { "number": 19, "answer": "TTFT", "level": "TB+" },
   { "number": 27, "answer": "3", "level": "TB+", "traps": { "2,12": { "reason": "OX12.TIME", "why": "tính khoảng cách hai đường chéo nhau" } } }
 ] }
 ```
 
 - `answer` phải khớp đáp án đang lưu trên web; lệch một câu là không lưu câu nào (`400`, ghi rõ câu sai).
 - `level`: `CB`, `TB`, `TB+`, `NC`. Câu `NC` không bắt em làm lại.
-- `traps`: khoá là đáp án sai (`A` … `D`, `T` / `F`, đáp số sai, hoặc ý `a` … `d`). `why` nối sau chữ "thường là do", tối đa 160 chữ, học sinh đọc được.
+- `traps`: khoá là đáp án sai (`A` … `D` hoặc đáp số sai). `why` nối sau "Có phải em …?", tối đa 160 chữ, học sinh đọc được. Câu đúng sai chỉ gửi mức: hai lựa chọn thì không đoán được em nhầm ở đâu, gửi bẫy là bị từ chối.
+- GET còn trả `replies`: với từng đáp án, bao nhiêu em nhận đúng (`yes`), bao nhiêu em bảo sai chỗ khác (`no`), web đã thôi gợi ý chưa (`hidden`).
+- Lưu ma trận của một đề khác (hơn một phần ba số đáp án đổi) thì mức và bẫy cũ bị bỏ hết, gửi lại bảng của đề mới. Thay file cho rõ hơn, sửa một đáp án thì vẫn giữ.
 - Không đụng đáp án, điểm, bài đã nộp. Câu không gửi thì giữ nguyên.
 
 ## 2d. Phân đoạn video cho Trợ lý AI (12/12/2026)

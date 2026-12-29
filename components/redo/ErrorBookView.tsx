@@ -6,9 +6,9 @@ import { CheckCircle2, ChevronDown, Mountain, Wrench, type LucideIcon } from "lu
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { BookItem, ErrorBook } from "@/lib/redo/book";
-import { groupByError, reasonFor, reasonOf } from "@/lib/redo/reasons";
+import { groupByError, reasonOf } from "@/lib/redo/reasons";
 import { isOptional, isUrgent, pickedText } from "@/lib/redo/traps";
-import { GuessBox, ReasonPicker, type SavedNote } from "./ReasonPicker";
+import { ReasonPicker, type SavedNote } from "./ReasonPicker";
 import { LevelChip } from "./LevelChip";
 import { ReasonMap, type MapError } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
@@ -19,16 +19,14 @@ const h2 = "text-base font-black text-slate-900 sm:text-lg";
 const fixedText = (i: BookItem) => `Sai hôm ${shortDay(i.wrongAt)}, làm lại đúng hôm ${shortDay(i.doneAt!)}`;
 const stateText = (i: BookItem) =>
   i.state === "done" ? fixedText(i) : i.state === "noted" ? "Đã ghi là nhầm lẫn" : isOptional(i.level) ? "Câu nâng cao, không bắt buộc" : isAhead(i.dueAt) ? `Làm lại từ ${dayLabel(i.dueAt)}` : "Tới ngày làm lại";
-/** Lỗi này do web đoán, em chưa xác nhận */
-const guessed = (i: BookItem) => !!i.guess && reasonFor(i) !== i.reason;
-const guessText = (i: BookItem) => `${pickedText(i.type, i.guess!)}, thường là do ${i.guess!.why}`;
+const picked = (i: BookItem) => pickedText(i.type, i.guess!.picked);
 
-/** Các lỗi của một em, gộp cả lỗi web đoán theo đáp án em chọn */
+/** Các lỗi em đã tự ghi hoặc đã nhận. Lỗi web gợi ý mà em chưa trả lời thì không tính */
 const mapErrors = (items: BookItem[]): MapError[] =>
-  groupByError(items.map((i) => ({ ...i, reason: reasonFor(i) }))).map((e) => ({
+  groupByError(items).map((e) => ({
     code: e.code, group: e.group, label: e.label, fix: e.fix, count: e.items.length,
     hint: e.items.length > 1 ? `Gần nhất hôm ${shortDay(e.lastAt)}` : `Hôm ${shortDay(e.lastAt)}`,
-    rows: e.items.map((i) => ({ key: i.itemId, title: i.label, sub: i.testTitle, note: i.note ?? (i.guess?.reason === e.code ? `${guessText(i)}.` : null), state: stateText(i), done: i.state !== "open", href: i.href })),
+    rows: e.items.map((i) => ({ key: i.itemId, title: i.label, sub: i.testTitle, note: i.note ?? (i.guess?.reason === e.code ? `${picked(i)}: ${i.guess.why}.` : null), state: stateText(i), done: i.state !== "open", href: i.href })),
   }));
 
 type Tab = "todo" | "done" | "extra";
@@ -43,10 +41,10 @@ export function ErrorBookView({ book, readOnly = false }: { book: ErrorBook; rea
   const done = book.items.filter((i) => i.state === "done").sort((a, b) => +new Date(b.doneAt!) - +new Date(a.doneAt!));
   const urgent = todo.filter((i) => isUrgent(i.level)).length;
   const errors = mapErrors(book.items);
-  const byGuess = book.items.filter(guessed).length;
+  const unnoted = open.filter((i) => !i.reason && !isOptional(i.level)).length;
   const tabs: { id: Tab; n: number; label: string; sub: string; icon: LucideIcon; tone: string; on: string }[] = [
     { id: "todo", n: todo.length, label: "Cần sửa", sub: urgent > 0 ? `${urgent} câu dễ, vừa` : "", icon: Wrench, tone: "text-rose-600", on: "border-rose-500 bg-rose-50" },
-    { id: "done", n: done.length, label: "Đã sửa", sub: "", icon: CheckCircle2, tone: "text-emerald-600", on: "border-emerald-500 bg-emerald-50" },
+    { id: "done", n: done.length, label: "Làm lại đúng", sub: "", icon: CheckCircle2, tone: "text-emerald-600", on: "border-emerald-500 bg-emerald-50" },
     ...(extra.length ? [{ id: "extra" as const, n: extra.length, label: "Nâng cao", sub: "Tùy em", icon: Mountain, tone: "text-slate-500", on: "border-slate-500 bg-slate-50" }] : []),
   ];
   const list = tab === "todo" ? todo : tab === "done" ? done : tab === "extra" ? extra : [];
@@ -71,7 +69,7 @@ export function ErrorBookView({ book, readOnly = false }: { book: ErrorBook; rea
         {errors.length > 0 ? (
           <>
             <ReasonMap errors={errors} who={readOnly ? "Em này" : "Em"} />
-            {byGuess > 0 && <p className="mt-3 text-sm font-semibold text-slate-500">Trong đó {byGuess} lỗi web đoán theo đáp án {readOnly ? "em chọn, em chưa xác nhận" : "em chọn"}.</p>}
+            {unnoted > 0 && <p className="mt-3 text-sm font-semibold text-slate-500">Còn {unnoted} câu em chưa ghi vì sao, chưa tính vào đây.</p>}
           </>
         ) : <><h2 className={h2}>Vì sao em sai</h2><p className="mt-1 text-sm font-semibold text-slate-500">{readOnly ? "Em chưa ghi lý do câu nào." : "Em ghi lý do vài câu thì chỗ này sẽ cho biết em hay sai vì đâu."}</p></>}
       </section>
@@ -111,33 +109,33 @@ function ItemList({ items, readOnly }: { items: BookItem[]; readOnly: boolean })
 
 /** Một câu: dòng gọn; bấm mở ra lỗi, cách tránh và chỗ ghi lý do */
 function Item({ i, readOnly }: { i: BookItem; readOnly: boolean }) {
-  const [other, setOther] = useState(false);
   const [open, setOpen] = useState(false);
   const r = reasonOf(i.reason);
-  const saved = (s: SavedNote) => { setOther(false); toast.success(s.closed ? "Đã ghi. Câu này em không cần làm lại." : "Đã ghi vào sổ lỗi."); };
+  const saved = (s: SavedNote) => { toast.success(s.closed ? "Đã ghi. Câu này em không cần làm lại." : "Đã ghi vào sổ lỗi."); };
   return (
     <li>
       <details className="group" data-item={i.itemId} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold text-slate-900">{i.label} <LevelChip level={i.level} /></span>
-            <span className="block text-sm font-semibold text-slate-500">{i.state === "done" ? fixedText(i) : r ? r.label : i.guess ? guessText(i) : i.testTitle}</span>
+            <span className="block text-sm font-semibold text-slate-500">{i.state === "done" ? fixedText(i) : r ? r.label : i.guess ? `${picked(i)}, chưa ghi vì sao` : i.testTitle}</span>
           </span>
           <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         {open && <div className="mb-3 rounded-2xl bg-slate-50 p-3">
           {r || (readOnly && i.guess) ? (
             <div className="text-sm font-semibold text-slate-700">
-              {r ? <p className="text-base font-black text-slate-900">{r.label}</p> : <p>Lỗi web đoán, em chưa xác nhận: <b className="font-black">{reasonOf(i.guess!.reason)?.label}</b></p>}
+              {r ? <p className="text-base font-black text-slate-900">{r.label}</p> : <p><b className="font-black">{picked(i)}.</b> Có thể do {i.guess!.why}. Em chưa xác nhận.</p>}
               {i.note && <p className="[overflow-wrap:anywhere]">{i.note}</p>}
               {r?.fix && <p>{i.reason === "CHUA.UNSURE" ? "" : "Lần sau: "}{r.fix}</p>}
             </div>
-          ) : readOnly || i.state === "done" ? null : i.guess && !other ? (
-            <GuessBox itemId={i.itemId} guess={i.guess} type={i.type} onSaved={saved} onOther={() => setOther(true)} />
+          ) : readOnly || i.state === "done" ? null : i.guess ? (
+            // Chưa thấy lại đề thì không hỏi "có phải em nhầm chỗ này": em sẽ bấm cho xong
+            <Link href={i.href} prefetch={false} data-testid="book-look" className="inline-flex h-11 items-center rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:border-blue-300">Xem lại câu rồi ghi vì sao</Link>
           ) : (
-            <ReasonPicker itemId={i.itemId} reason={null} note={i.note} area={i.area} onSaved={saved} onCancel={i.guess ? () => setOther(false) : undefined} />
+            <ReasonPicker itemId={i.itemId} reason={null} note={i.note} area={i.area} onSaved={saved} />
           )}
-          <p className="mt-2 flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-200 pt-1 text-sm font-semibold text-slate-600"><span className="min-w-0">{i.testTitle}. {stateText(i)}</span><Link href={i.href} prefetch={false} className="shrink-0 py-2 font-bold text-blue-700 hover:underline">Xem câu</Link></p>
+          <p className="mt-2 flex flex-wrap items-center justify-between gap-x-3 border-t border-slate-200 pt-1 text-sm font-semibold text-slate-600"><span className="min-w-0">{i.testTitle}. {stateText(i)}</span>{(readOnly || r || !i.guess || i.state === "done") && <Link href={i.href} prefetch={false} className="shrink-0 py-2 font-bold text-blue-700 hover:underline">Xem câu</Link>}</p>
         </div>}
       </details>
     </li>

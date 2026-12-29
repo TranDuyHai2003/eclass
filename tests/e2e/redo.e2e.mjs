@@ -124,10 +124,10 @@ try {
     await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null, doneAt: null, selfClosed: false } });
   });
 
-  await step("Đáp án bẫy: màn chữa bài nói em nhầm ở đâu, một chạm là ghi xong", async () => {
+  await step("Đáp án bẫy: màn chữa bài hỏi em có nhầm chỗ đó không, một chạm là ghi xong", async () => {
     await prisma.studentAnswer.updateMany({ where: { attemptId: attempt.id, questionId: qs[0].id }, data: { answerProvided: "A" } });
     await prisma.questionHint.create({ data: { questionId: qs[0].id, level: "CB", answer: "B", traps: { A: { reason: "OX12.DIR", why: "đọc thẳng các mẫu số" } } } });
-    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[0].id}`, /Em chọn A, thường là do đọc thẳng các mẫu số/);
+    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[0].id}`, /Em chọn A\. Có phải em đọc thẳng các mẫu số\?/);
     const problems = await b.layoutProblems();
     expect(problems.length === 0, problems.join("; "));
     await b.screenshot(path.join(SHOTS, "bay-390.png"));
@@ -182,7 +182,7 @@ try {
     expect((await prisma.studentAttempt.findUnique({ where: { id: attempt.id } })).score === score, "điểm bị đổi");
     await b.goto("/", /Chào/);
     expect(!/Thử lại 1 câu/.test(await b.text()), "vẫn còn thẻ làm lại");
-    await b.goto("/lam-lai/so-loi", /Đã sửa/);
+    await b.goto("/lam-lai/so-loi", /Làm lại đúng/);
     await click(testid("book-tab-done"));
     expect(/làm lại đúng hôm/.test(await b.text()), "thiếu câu vừa sửa được");
   });
