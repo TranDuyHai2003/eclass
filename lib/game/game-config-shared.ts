@@ -82,6 +82,7 @@ type MutablePoints = {
   streak: { milestones: Record<number, number>; every4WeeksAfter12: number };
   manual: { maxPerGrant: number };
   focusGarden: { perBlock: number; dailyCap: number };
+  batNgong: { perStage: number };
 };
 const P = POINTS as unknown as MutablePoints;
 
@@ -119,6 +120,7 @@ export const EARNING_FIELDS: EarningField[] = [
   { key: "streakEvery4", group: "Chuỗi tuần học", label: "Sau 12 tuần, mỗi 4 tuần", min: 0, max: 100_000, get: () => P.streak.every4WeeksAfter12, set: (v) => (P.streak.every4WeeksAfter12 = v) },
   { key: "focusBlock", group: "Vườn Tập Trung", label: "Mỗi 25 phút học đủ", hint: "0 = tắt", min: 0, max: 1_000, get: () => P.focusGarden.perBlock, set: (v) => (P.focusGarden.perBlock = v) },
   { key: "focusDaily", group: "Vườn Tập Trung", label: "Tối đa mỗi ngày", min: 0, max: 10_000, get: () => P.focusGarden.dailyCap, set: (v) => (P.focusGarden.dailyCap = v) },
+  { key: "batNgongClear", group: "Bắt Ngỗng", label: "Vượt mỗi ải (lần đầu)", hint: "0 = tắt", min: 0, max: 10_000, get: () => P.batNgong.perStage, set: (v) => (P.batNgong.perStage = v) },
   { key: "dailyAutoCap", group: "Giới hạn", label: "Tối đa xu tự động mỗi ngày", min: 0, max: 1_000_000, get: () => P.dailyAutoCap, set: (v) => (P.dailyAutoCap = v) },
   { key: "manualMax", group: "Giới hạn", label: "Thầy thưởng tối đa mỗi lần", min: 0, max: 100_000, get: () => P.manual.maxPerGrant, set: (v) => (P.manual.maxPerGrant = v) },
 ];
