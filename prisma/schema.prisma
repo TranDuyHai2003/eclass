@@ -70,6 +70,9 @@ model User {
   tuitionFees          TuitionFee[]          @relation("TuitionFees")
   /// Nhà trong game "Đấu Pha Lê" (16/12/2026, docs/ai-reviews/phao-dai-doi-khang/PLAN.md)
   duelHome             DuelHome?
+  /// Bảng xếp hạng & lịch sử hoàn thành game Bắt Ngỗng (29/12/2026)
+  batNgongBests        BatNgongBest[]
+  batNgongRuns         BatNgongRun[]
 
   @@index([classId])
 }
@@ -614,6 +617,8 @@ enum PointSource {
   PARENT_LINK
   /// Học đủ khối 25 phút ở Vườn Tập Trung (23/12/2026)
   FOCUS_GARDEN
+  /// Vượt ải game Bắt Ngỗng (29/12/2026): +488 xu một lần mỗi ải, không tính Bảng Vàng
+  BAT_NGONG
 }
 
 /// Loại tiền: Xu (học mà có) và Ngọc (mã quà tặng thầy phát)
@@ -1575,4 +1580,45 @@ model DuelMatch {
   @@index([attackerId, status, endedAt])
   @@index([attackerId, startedAt])
   @@index([defenderId, status, endedAt])
+}
+
+/// Kỷ lục tốt nhất mỗi em trên từng (ải, chế độ) game Bắt Ngỗng (29/12/2026).
+model BatNgongBest {
+  id         String   @id @default(cuid())
+  userId     String
+  /// Khối của tài khoản (10 / 11 / 12) lấy từ StudyClass.grade, không tin client
+  grade      Int
+  /// 1 hoặc 2
+  stage      Int
+  hard       Boolean  @default(false)
+  heartsLost Int
+  timeMs     Int
+  achievedAt DateTime @default(now())
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, stage, hard])
+  @@index([grade, stage, hard, heartsLost, timeMs, achievedAt])
+}
+
+/// Kết quả từng vé finish game Bắt Ngỗng (29/12/2026): gửi lại cùng vé trả đúng kết quả lần đầu, không cộng thêm xu.
+model BatNgongRun {
+  nonce      String   @id
+  userId     String
+  stage      Int
+  hard       Boolean  @default(false)
+  /// Khối thực tế ghi nhận (hoặc khối chọn nếu không đủ điều kiện xếp hạng)
+  grade      Int
+  heartsLost Int
+  timeMs     Int
+  ranked     Boolean
+  reason     String?
+  rank       Int?
+  best       Boolean  @default(false)
+  earned     Int      @default(0)
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
