@@ -1,6 +1,6 @@
 # Làm lại câu sai sau ba ngày
 
-Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau-sai` (29/12/2026), chưa deploy.
+Trạng thái: lên web 29/12/2026, thử hai tuần, chỉ mở cho lớp 12B.
 
 ## Mục tiêu
 - Em nộp bài có câu sai (hoặc bỏ trống): ba ngày sau web nhắc "Thử lại 1 câu cũ". Xong một câu là dừng được.
@@ -60,7 +60,7 @@ Trạng thái: xong bản để thử ở một lớp, trên nhánh `lam-lai-cau
 - Ảnh câu cắt từ file đề. Chỉ dùng file lời giải khi có mốc "Lời giải" để cắt bỏ; không cắt được thì mở cả đề.
 - `lib/pdf-question-anchors.ts` nhận thêm nhãn trong khung không có dấu chấm ("Câu 5  Hiểu | ..."), chỉ khi file không có nhãn kiểu cũ.
 - Tắt nhanh: `REDO_ENABLED=off`.
-- Mở cho vài lớp trước: `REDO_CLASSES` = tên lớp đúng như trên web, cách nhau dấu phẩy, không phân biệt hoa thường. Để trống = mọi lớp. Lớp ngoài danh sách không ghi câu sai nên không thấy gì mới. Em vẫn học lớp 12B nhưng tài khoản xếp lớp khác trên web thì tính theo lớp trên web.
+- Mở cho vài lớp trước: `REDO_CLASSES` = tên lớp đúng như trên web, cách nhau dấu phẩy, không phân biệt hoa thường. Không đặt = lớp đang thử ghi trong `lib/redo/config.ts` (`TRIAL_CLASSES`, nay là 12B); `*` = mọi lớp. Lớp ngoài danh sách không ghi câu sai nên không thấy gì mới. Em vẫn học lớp 12B nhưng tài khoản xếp lớp khác trên web thì tính theo lớp trên web.
 
 ## Chưa làm (chờ kết quả hai tuần thử)
 Thưởng xu, chuỗi ngày, xếp hạng, cho phụ huynh xem, tự sinh câu tương tự.

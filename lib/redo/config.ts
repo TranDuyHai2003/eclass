@@ -16,9 +16,12 @@ export const REDO_TYPES = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "MUL
 /** Tắt nhanh không cần deploy: đặt REDO_ENABLED=off */
 export const isRedoEnabled = () => process.env.REDO_ENABLED !== "off";
 
-/** Mở cho vài lớp trước: REDO_CLASSES = tên lớp như trên web, cách nhau dấu phẩy. Để trống = mọi lớp */
+/** Đang thử hai tuần ở một lớp (thầy chốt 29/12/2026). Mở thêm lớp thì sửa ở đây, hoặc đặt REDO_CLASSES mà không cần deploy */
+export const TRIAL_CLASSES = "12B";
+
+/** REDO_CLASSES = tên lớp như trên web, cách nhau dấu phẩy. Không đặt = TRIAL_CLASSES; đặt "*" = mọi lớp */
 export function redoClassOpen(className: string | null | undefined): boolean {
   const norm = (s: string) => s.normalize("NFC").trim().toLowerCase();
-  const only = (process.env.REDO_CLASSES ?? "").split(",").map(norm).filter(Boolean);
-  return only.length === 0 || (!!className && only.includes(norm(className)));
+  const only = (process.env.REDO_CLASSES?.trim() || TRIAL_CLASSES).split(",").map(norm).filter(Boolean);
+  return only.includes("*") || (!!className && only.includes(norm(className)));
 }

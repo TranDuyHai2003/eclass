@@ -75,6 +75,12 @@ export const POINTS = {
    * Kịch trần cả tuần = 280 xu, bằng MỘT lần được duyệt "Có chữa" → treo máy không lời bằng làm bài.
    */
   focusGarden: { blockMinutes: 25, perBlock: 10, maxBlocksPerSession: 2, dailyCap: 40 },
+  /**
+   * Game Bắt Ngỗng (29/12/2026, thầy chốt: "xu vượt ải là 488 xu nhé").
+   * Mỗi ải nhận một lần duy nhất (chung cả hai chế độ, không nhận lại khi đổi khối / chơi lại).
+   * Không tính vào Bảng Vàng, không vướng giới hạn xu tự động mỗi ngày.
+   */
+  batNgong: { perStage: 488 },
 } as const;
 
 /** Các nguồn xu tự động tính vào giới hạn mỗi ngày */
@@ -112,6 +118,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   RESET: "Reset xu (bắt đầu tính lại)",
   PARENT_LINK: "Bố mẹ cài app phụ huynh",
   FOCUS_GARDEN: "Vườn Tập Trung",
+  BAT_NGONG: "Bắt Ngỗng",
 };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
@@ -150,6 +157,12 @@ export const earningRules = (): { label: string; points: string; note?: string }
       label: "Tự học ở Vườn Tập Trung",
       points: `+${fmt(POINTS.focusGarden.perBlock)}`,
       note: `Mỗi ${POINTS.focusGarden.blockMinutes} phút học đủ, tối đa ${fmt(POINTS.focusGarden.dailyCap)} xu mỗi ngày. Không tính vào Bảng Vàng`,
+    },
+    {
+      on: POINTS.batNgong.perStage > 0,
+      label: "Vượt ải game Bắt Ngỗng",
+      points: `+${fmt(POINTS.batNgong.perStage)}`,
+      note: "Mỗi ải nhận một lần (tối đa 2 ải), tính chung hai chế độ. Không tính vào Bảng Vàng",
     },
   ];
   return rules.filter((r) => r.on).map(({ on: _on, ...r }) => r);

@@ -10,6 +10,7 @@ import { ALL_REASONS, GROUPS, cleanNote, countReasons, groupByError, reasonOf, r
 import { areaOf } from "@/lib/redo/topics";
 import { getErrorBook, notesForAttempt } from "@/lib/redo/book";
 import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
+import { redoClassOpen } from "@/lib/redo/config";
 import { LATEST, getRedoReport, turnout } from "@/lib/redo/report";
 import { getTraps, saveTraps } from "@/lib/lesson-api";
 import { dropHintsOfOldPaper, getTestHints, saveTestHints } from "@/lib/redo/hints";
@@ -17,6 +18,7 @@ import { guessOf, parseHint, sameAnswer } from "@/lib/redo/traps";
 import { pickReminder, reminderFor } from "@/lib/redo/reminder";
 import { createFixture, disconnect } from "./helpers/fixtures";
 
+process.env.REDO_CLASSES = "*"; // mặc định chỉ mở lớp thử; lớp trong bài kiểm thử có tên riêng
 const fx = createFixture();
 const vn = (s: string) => new Date(`${s}+07:00`);
 const SUBMIT = vn("2026-12-28T21:30:00"); // Thứ 2
@@ -285,8 +287,13 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
       const n = [];
       for (const classId of [a.id, b.id, undefined]) n.push(await syncRedoForAttempt((await setup({ classId })).attempt.id));
       assert.deepEqual(n, [3, 0, 0]);
+      // Quên đặt, hoặc đặt trống: chỉ lớp đang thử, không lỡ mở cho mọi lớp
+      for (const v of [undefined, "", " "]) {
+        if (v === undefined) delete process.env.REDO_CLASSES; else process.env.REDO_CLASSES = v;
+        assert.deepEqual(["12B", " 12b ", "12B Online", "12A", "11A", null].map(redoClassOpen), [true, true, false, false, false, false]);
+      }
     } finally {
-      delete process.env.REDO_CLASSES;
+      process.env.REDO_CLASSES = "*";
     }
   });
 
