@@ -14,16 +14,14 @@ import { cn } from "@/lib/utils";
 
 interface QuizEntryCardProps {
   lessonId: string;
-  course: any;
-  lesson: any;
+  lesson: { title: string };
   duration: number; // minutes
-  test: any;
+  test: { id: string } | null;
   currentAttempt?: any;
 }
 
 export default function QuizEntryCard({
   lessonId,
-  course,
   lesson,
   duration,
   test,

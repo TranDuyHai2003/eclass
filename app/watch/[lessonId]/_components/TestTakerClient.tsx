@@ -30,6 +30,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import type { TakerTest } from "@/lib/test-taker";
 import axios from "axios";
 import { AskQuestionButton, useQuestionMap } from "@/components/ai/AskQuestionButton";
 
@@ -49,9 +50,9 @@ export default function TestTakerClient({
   resultsPath,
   backPath,
 }: {
-  test: any;
-  lesson: any;
-  course: any;
+  test: TakerTest;
+  lesson: { id: string; title: string };
+  course: { title: string };
   resultsPath?: string;
   backPath?: string; // Where the back arrow goes (defaults to course detail)
 }) {

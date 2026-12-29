@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { TAKER_TEST_SELECT } from "@/lib/test-taker";
 import TestTakerClient from "./TestTakerClient";
 import { notFound } from "next/navigation";
 
@@ -7,17 +8,7 @@ export default async function TestTakerWrapper({ lessonId, course, lesson }: { l
   // Fetch test details
   const test = await prisma.test.findUnique({
     where: { lessonId },
-    include: {
-      sections: {
-        include: {
-          questions: {
-            include: { subQuestions: { orderBy: { position: "asc" } } },
-            orderBy: { position: "asc" }
-          }
-        },
-        orderBy: { position: "asc" }
-      }
-    }
+    select: TAKER_TEST_SELECT,
   });
 
   if (!test) {
@@ -30,6 +21,6 @@ export default async function TestTakerWrapper({ lessonId, course, lesson }: { l
   }
 
   // We should also fetch any pending attempt or create one using client action
-  return <TestTakerClient test={test} lesson={lesson} course={course} backPath={`/courses/${course.id}`} />;
+  return <TestTakerClient test={test} lesson={{ id: lesson.id, title: lesson.title }} course={{ title: course.title }} backPath={`/courses/${course.id}`} />;
 
 }
