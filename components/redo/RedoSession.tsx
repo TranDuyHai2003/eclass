@@ -117,7 +117,7 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
       <header className="mb-3 flex items-center gap-3" data-testid="redo-progress">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-black leading-tight text-slate-900">{deck.extra ? "Câu nâng cao, làm thêm" : "Thử lại 1 câu cũ"}</h1>
+          <h1 className="text-lg font-black leading-tight text-slate-900">{deck.extra ? "Câu nâng cao, làm thêm" : first === q.itemId ? "Tự làm trước" : "Thử lại 1 câu cũ"}</h1>
           <p className="truncate text-sm font-semibold text-slate-500">{t.title}</p>
         </div>
         {isUrgent(q.level) && <LevelChip level={q.level} />}
