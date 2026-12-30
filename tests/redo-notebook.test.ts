@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
+import { questionPieces, strips } from "@/lib/redo/question-layout";
 import { category, chapterIndex, groupPapers, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
@@ -11,6 +12,57 @@ import { cleanGoal, coverItem, coverOf, COVER_PRICE, COVERS, GOAL_MAX } from "@/
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { recurringTips } from "@/lib/redo/recurring";
 import { ALL_REASONS, QUICK_REASONS, reasonOf, UNSURE } from "@/lib/redo/reasons";
+
+test("Đề hai cột giữ từng điểm mực đúng một lần, bốn lựa chọn vẫn cùng hàng", () => {
+  const width = 1000, height = 260;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const ink = new Set<number>();
+  function mark(x: number, y: number, w: number, h: number) {
+    for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) {
+      ink.add(r * width + c);
+      data[4 * (r * width + c)] = 0;
+    }
+  }
+  for (const y of [10, 35, 60, 85]) mark(40, y, 565, 15);
+  for (let i = 0; i < 150; i++) mark(700 + i, i, 2, 1);
+  for (const x of [80, 310, 540, 770]) mark(x, 190, 55, 18);
+  mark(999, 259, 1, 1);
+  data[data.length - 4] = 254;
+  const pieces = questionPieces({ data, width, height });
+  assert.deepEqual(pieces.map(p => p.x), [40, 700, 80, 999]);
+  assert.ok(width / pieces[0].width > 1.5);
+  assert.equal(pieces[2].gaps?.length, 3);
+  const remaining = new Set(ink);
+  let count = 0;
+  for (const p of pieces) for (const s of strips(p)) {
+    for (let y = p.y; y < p.y + p.height; y++) for (let x = s.x; x < s.x + s.width; x++) {
+      const pos = y * width + x;
+      if (ink.has(pos)) {
+        assert.ok(remaining.delete(pos), "Lặp điểm mực");
+        count++;
+      }
+    }
+  }
+  assert.equal(count, ink.size);
+  assert.equal(remaining.size, 0);
+});
+
+test("Khoảng trống giữa hai vế công thức hoặc hai cột chữ không đủ để tách hình", () => {
+  const width = 500, height = 100;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  assert.deepEqual(questionPieces({ data, width, height }), []);
+  for (let y = 0; y < 90; y++) {
+    const row = 4 * width * y;
+    data.fill(0, row + 40, row + 1040);
+    data.fill(0, row + 1360, row + 1840);
+  }
+  for (const columns of [false, true]) {
+    if (columns) for (let y = 10; y < 90; y += 15) data.fill(255, y * width * 4, (y + 5) * width * 4);
+    const pieces = questionPieces({ data, width, height });
+    assert.equal(pieces.length, 1);
+    assert.equal(pieces[0].width, 450);
+  }
+});
 
 function row(id: string, code: string | null, n = Date.now(), chapter = "A"): BookItem {
   return { itemId: id, testId: id, chapterId: chapter, chapterTitle: "Chương 1",
