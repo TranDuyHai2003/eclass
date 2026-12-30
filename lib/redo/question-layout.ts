@@ -14,7 +14,7 @@ function runs(counts: Uint32Array, bridge = 0) {
 }
 
 /** White PDF background. Even a single off-white pixel belongs to one piece. */
-export function questionPieces({ data, width: w, height: h }: Pick<ImageData, "data" | "width" | "height">): Piece[] {
+export function questionPieces({ data, width: w, height: h }: Pick<ImageData, "data" | "width" | "height">, trimmedWorkspace = false): Piece[] {
   const rows = new Uint32Array(h);
   const ink = (i: number) => data[i] !== 255 || data[i + 1] !== 255 || data[i + 2] !== 255;
   for (let i = 0, y = 0; y < h; y++) {
@@ -31,6 +31,13 @@ export function questionPieces({ data, width: w, height: h }: Pick<ImageData, "d
     const groups = runs(cols, w * 0.018);
     const x = groups[0].start, right = groups[groups.length - 1].end;
     const whole: Piece = { x, y, width: right - x, height: end - y };
+    // The blue left border of “Bài làm” can start just above its text cut.
+    // Ignore only its clipped tip below four choices in the mobile preview.
+    if (trimmedWorkspace && end === h && whole.height <= 2 && whole.width <= w * 0.008 &&
+        x === pieces[0]?.x && pieces.at(-1)?.gaps?.length === 3) {
+      const pixel = 4 * (y * w + x + Math.floor(whole.width / 2));
+      if (data[pixel] < 80 && data[pixel + 1] < 140 && data[pixel + 2] > 200) continue;
+    }
     // Keep four evenly spaced choices on one baseline. Shorten only empty gutters.
     if (groups.length === 4 && whole.height < w * 0.04 && whole.width > w * 0.6) {
       const step = (groups[3].start - x) / 3;

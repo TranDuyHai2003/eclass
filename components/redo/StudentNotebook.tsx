@@ -104,11 +104,13 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
   const todayShelf = today.item && shelf(shelfOf(today.item));
   const searching = !!query.trim();
   let rows = searching ? searchBook(scope, query) : filter === "all" ? scope.slice(0, 0) : scope.filter((i) => (filter === "notes" ? i.note : filter === "done" ? isSolved(i) : shelfOf(i) === filter));
-  // Ngăn "Quên cách làm" tách hai mức điểm; xem cả sổ thì tách theo chương
-  const headOf = (i: BookItem) => (!chapter ? nameOf(i.chapterTitle) : filter === "forget" ? HIGH[kindOf(i)] ?? "" : "");
-  if (!searching && filter !== "done") {
-    const heads = [...new Set(chapter ? Object.values(HIGH) : chapters.map((c) => nameOf(c.title)))];
+  const headOf = (i: BookItem) => chapter ? "" : nameOf(i.chapterTitle);
+  if (!searching && filter !== "done" && !chapter) {
+    const heads = [...new Set(chapters.map((c) => nameOf(c.title)))];
     rows.sort((a, b) => heads.indexOf(headOf(a)) - heads.indexOf(headOf(b)));
+  }
+  if (!searching && chapter && filter === "forget") {
+    rows.sort((a, b) => Number(kindOf(a) === "SO.HIGH") - Number(kindOf(b) === "SO.HIGH"));
   }
   if (!searching && filter === "done") {
     rows.sort((a, b) => +new Date(b.doneAt ?? b.wrongAt) - +new Date(a.doneAt ?? a.wrongAt));
@@ -321,7 +323,6 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
 }
 
 const shortTitle = (title: string) => title.replace(/\s*\(\d+ câu\)\s*$/i, "") || title;
-const HIGH: Record<string, string> = { "SO.BASIC": "Mức 1–8 điểm", "SO.HIGH": "Mức 9–10 điểm" };
 const nameOf = (title: string) => { const t = chapterName(title); return t.no ? `Chương ${t.no}. ${t.name}` : t.name; };
 /** Bốn lý do nhanh đã là tên ngăn, chỉ lỗi cụ thể mới cần ghi thêm vào dòng câu */
 const detail = (code: string | null) => (QUICK_REASONS.some((q) => q.code === code) ? "" : reasonOf(code)?.label ?? "");
@@ -358,16 +359,19 @@ function Entry({ i, grouped, showNote, sharedTopic, preview, place, onChapter, r
     <div className="sl-row-head">
       <button type="button" className="sl-row" data-testid="book-open" aria-expanded={open} onClick={onOpen}>
         <span className="sl-row-name"><strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) : questionTitle(i)}</strong>{!open && line && <small>{line}</small>}</span>
+        {kindOf(i) === "SO.HIGH" && <span className="sl-high">9–10đ</span>}
         {finished && !open && <span className="sl-ok"><CircleCheck size={16} aria-hidden/> Đã đúng</span>}
         {!open && !showNote && i.note && <NotebookPen size={17} aria-label="Có ghi chú"/>}
         <ChevronDown size={18} className={open ? "rotate-180" : ""} aria-hidden/>
       </button>
-      {open && <div className="sl-image-tools" ref={setTools}/>}
     </div>
     {showNote && !open && note}
     {open && <div className="sl-open">
       {onChapter && <button type="button" className="sl-go-chapter" onClick={onChapter}>{nameOf(i.chapterTitle)} <ChevronRight size={15}/></button>}
-      <p className="sl-status">{status(i)}{line && <small> · {line}</small>}</p>
+      <div className="sl-status">
+        <p>{status(i)}{line && <small> · {line}</small>}</p>
+        <div className="sl-image-tools" ref={setTools}/>
+      </div>
       <BookQuestion itemId={i.itemId} label={i.label} tools={tools}/>
       {i.saved && <SavedTry itemId={i.itemId} q={{ type: i.type, subs: i.saved.subs }} preview={preview} onRight={onSolved}/>}
       {due && <Link className="sl-primary sl-wide" href={`${isOptional(i.level) ? EXTRA_PATH + "&" : REDO_PATH + "?"}cau=${i.itemId}`} prefetch={false} onClick={onLeave} data-testid="book-redo"><RotateCcw size={17} aria-hidden/> Thử lại câu này</Link>}

@@ -47,6 +47,30 @@ test("Đề hai cột giữ từng điểm mực đúng một lần, bốn lựa
   assert.equal(remaining.size, 0);
 });
 
+test("Chỉ bỏ đầu viền xanh sát mép cắt Bài làm sau đủ bốn đáp án", () => {
+  const width = 1000, height = 120;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const mark = (x: number, y: number, size: number, blue = false) => {
+    for (let k = 0; k < size; k++) data.set(blue ? [0, 80, 240] : [0, 0, 0], 4 * (y * width + x + k));
+  };
+  mark(70, 10, 800);
+  for (const x of [80, 310, 540, 770]) mark(x, 75, 55);
+  mark(70, 119, 6, true);
+  const img = { data, width, height };
+  const full = questionPieces(img);
+  assert.equal(full.length, 3);
+  assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
+  mark(70, 118, 6, true);
+  assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
+  mark(70, 118, 6);
+  mark(70, 119, 6);
+  assert.equal(questionPieces(img, true).length, 3);
+  mark(70, 119, 6, true);
+  mark(70, 118, 6, true);
+  mark(70, 116, 6, true);
+  assert.equal(questionPieces(img, true).length, 3);
+});
+
 test("Khoảng trống giữa hai vế công thức hoặc hai cột chữ không đủ để tách hình", () => {
   const width = 500, height = 100;
   const data = new Uint8ClampedArray(width * height * 4).fill(255);

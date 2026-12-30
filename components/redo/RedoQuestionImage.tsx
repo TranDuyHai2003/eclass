@@ -41,10 +41,10 @@ type Preview = { canvas: HTMLCanvasElement; pieces: Piece[] };
 const recent = new Map<string, Preview>();
 
 /** Render only the question strip. Keep at most four small strips across accordion opens. */
-async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof regionSegments>[number]) {
+async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof regionSegments>[number], trimmedWorkspace: boolean) {
   const { page, top, bottom } = segment;
   const id = pdf.fingerprints?.join("/");
-  const key = JSON.stringify([id, page, top, bottom]);
+  const key = JSON.stringify([id, page, top, bottom, trimmedWorkspace]);
   if (id && recent.has(key)) return recent.get(key);
   const source = await pdf.getPage(page);
   const viewport = source.getViewport({ scale: 2 });
@@ -56,7 +56,7 @@ async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof r
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   await source.render({ canvas, canvasContext: ctx, viewport, transform: [1, 0, 0, 1, 0, -y], background: "#fff" }).promise;
-  const pieces = questionPieces(ctx.getImageData(0, 0, canvas.width, height));
+  const pieces = questionPieces(ctx.getImageData(0, 0, canvas.width, height), trimmedWorkspace);
   if (!pieces.length) return;
   const preview = { canvas, pieces };
   if (id) {
@@ -104,6 +104,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
         console.error("[redo] Không dò được vị trí câu", e);
       }
       const segments = notebook && url === test.pdfUrl ? cut(anchors, questionId, false)?.segments : undefined;
+      let trimmedWorkspace = false;
       if (segments?.length) {
         const last = segments.length - 1;
         try {
@@ -124,14 +125,17 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
               text: row.sort((a, b) => a.x - b.x).map((r) => r.text).join(""),
             }));
             const cutTo = trimWorkspace(segments[last], lines);
-            if (cutTo !== segments[last] && !hasDrawing(await inkRows(page, cutTo.bottom, segments[last].bottom))) segments[last] = cutTo;
+            if (cutTo !== segments[last] && !hasDrawing(await inkRows(page, cutTo.bottom, segments[last].bottom))) {
+              segments[last] = cutTo;
+              trimmedWorkspace = true;
+            }
           }
         } catch { /* PDF không có lớp chữ đọc được thì giữ nguyên đề. */ }
       }
       let preview: Preview | undefined;
       if (notebook && window.matchMedia("(max-width: 560px)").matches) {
         if (segments?.length === 1) {
-          try { preview = await mobilePreview(pdf, segments[0]); }
+          try { preview = await mobilePreview(pdf, segments[0], trimmedWorkspace); }
           catch { /* Giữ trình xem PDF khi không đọc được điểm ảnh. */ }
         }
         setZoom(preview ? 1 : 1.75);
@@ -150,7 +154,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
 
   const controls = (
       <>
-        {found && !showPaper && (
+        {!notebook && found && !showPaper && (
           <>
             <button type="button" aria-label="Thu nhỏ đề" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomOut className="h-4 w-4" /></button>
             <button type="button" aria-label="Phóng to đề" disabled={zoom >= 2.5} onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomIn className="h-4 w-4" /></button>
