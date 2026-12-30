@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
-import { trimWorkspace } from "@/lib/redo/workspace-lines";
+import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
 import { category, chapterIndex, groupPapers, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
@@ -60,6 +60,13 @@ test("Chỉ cắt nhãn Bài làm ở cuối đề, không cắt khi còn nội 
   assert.equal(trimWorkspace(segment, lines).bottom, 31.8);
   assert.equal(trimWorkspace(segment, [...lines, { top: 40, text: "d) Tìm x" }]), segment);
   assert.equal(trimWorkspace(segment, []), segment);
+});
+
+test("Dưới chữ Bài làm còn hình vẽ thì không cắt đề", () => {
+  const rows = (s: string) => [...s].map((c) => c === "#");
+  assert.equal(hasDrawing(rows("######..##...##...##...")), false);
+  assert.equal(hasDrawing(rows("..##..####################..")), true);
+  assert.equal(hasDrawing([]), false);
 });
 
 test("Bốn lựa chọn có mã riêng và chỉ nhầm lẫn thuộc nhóm sơ suất", () => {

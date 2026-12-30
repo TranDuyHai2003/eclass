@@ -9,3 +9,9 @@ export function trimWorkspace<T extends { top: number; bottom: number }>(
   const bottom = visible[index].top - 0.2;
   return bottom > segment.top + 2 && bottom < segment.bottom - 1 ? { ...segment, bottom } : segment;
 }
+
+/** Dòng chấm chỉ cao một hai hàng, chữ "Bài làm" khoảng sáu hàng; mực liền nhau cao hơn thế là hình vẽ hoặc khung, không được cắt. */
+export function hasDrawing(ink: readonly boolean[], limit = 8): boolean {
+  let run = 0;
+  return ink.some((on) => (run = on ? run + 1 : 0) > limit);
+}

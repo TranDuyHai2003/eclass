@@ -2,16 +2,34 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { FileText, Loader2, ZoomIn, ZoomOut } from "lucide-react";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
 import { buildAutoAnchors, regionSegments, resolveRegion, splitRegion, type SolutionAnchorsData } from "@/lib/pdf-question-anchors";
-import { trimWorkspace } from "@/lib/redo/workspace-lines";
+import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
 import type { RedoTest } from "@/lib/redo/service";
 
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), { ssr: false });
 const PdfDocumentLoader = dynamic(() => import("@/components/pdf/PdfRegionView").then((m) => m.PdfDocumentLoader), { ssr: false });
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), { ssr: false });
+
+/** Mỗi hàng điểm ảnh trong khoảng cao (phần trăm trang) có nét mực hay không; 4 hàng ứng với 1% chiều cao trang. */
+async function inkRows(page: PDFPageProxy, top: number, bottom: number): Promise<boolean[]> {
+  const viewport = page.getViewport({ scale: 400 / page.getViewport({ scale: 1 }).height });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = 400;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+  const y = Math.floor(top * 4), rows = Math.max(1, Math.ceil(bottom * 4) - y), w = canvas.width;
+  const px = ctx.getImageData(0, y, w, rows).data;
+  return Array.from({ length: rows }, (_, r) => {
+    for (let i = r * w * 4; i < (r + 1) * w * 4; i += 4) if (Math.min(px[i], px[i + 1], px[i + 2]) < 215) return true;
+    return false;
+  });
+}
 
 /** Một file PDF: tài liệu + vị trí các câu. `ready` = đã dò xong (kể cả không dò được) */
 interface Source { pdf: PDFDocumentProxy | null; anchors: SolutionAnchorsData | null; ready: boolean; trimmed?: ReturnType<typeof regionSegments> }
@@ -58,7 +76,8 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false }:
               top: Math.min(...row.map((r) => r.top)),
               text: row.sort((a, b) => a.x - b.x).map((r) => r.text).join(""),
             }));
-            segments[last] = trimWorkspace(segments[last], lines);
+            const cutTo = trimWorkspace(segments[last], lines);
+            if (cutTo !== segments[last] && !hasDrawing(await inkRows(page, cutTo.bottom, segments[last].bottom))) segments[last] = cutTo;
           }
         } catch { /* PDF không có lớp chữ đọc được thì giữ nguyên đề. */ }
       }
@@ -108,7 +127,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false }:
         </>
       ) : (
         <div className="p-2 sm:p-3" data-testid="redo-question-image">
-          {notebook && zoom > 1 && <p className="py-1 text-center text-[13px] font-semibold text-slate-700">Vuốt ngang để đọc tiếp</p>}
+          {notebook && zoom > 1 && <p className="py-1 text-center text-[13px] font-semibold text-slate-700">Vuốt ngang để xem hết đề và hình</p>}
           <PdfRegionView url={found!.url} pdf={found!.pdf} segments={found!.segments} layout={found!.layout} zoom={zoom} tapToOpen />
         </div>
       )}
