@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { login } from "@/actions/login";
@@ -30,7 +29,6 @@ function SubmitButton({ locked }: { locked: boolean }) {
 }
 
 export default function LoginForm() {
-  const router = useRouter();
   const [isPending, setIsPending] = useState(false);
   const [showPw, setShowPw] = useState(false);
   /**
@@ -53,8 +51,8 @@ export default function LoginForm() {
         setIsPending(false);
       } else if (result.success) {
         toast.success("Đăng nhập thành công!");
-        router.push("/");
-        router.refresh();
+        // Tải lại hẳn trang: chuyển trang mềm giữ phiên rỗng ở SessionProvider, làm nút "Xem thầy giảng" bấm không ra gì
+        window.location.assign("/");
       }
     } catch {
       toast.error("Đã có lỗi xảy ra");
