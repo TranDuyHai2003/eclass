@@ -25,7 +25,7 @@
 .sl-label dl>div{display:flex;align-items:baseline;gap:10px;border-bottom:1.5px dotted #93a5c0;min-height:36px;padding-top:6px}
 .sl-label dt{flex-shrink:0;font-size:14px;color:var(--soft)}
 .sl-label dd{flex:1;min-width:0;font:400 22px/1.15 var(--hand);color:#17409a}
-.sl-goal-empty{min-height:44px;font:400 20px/1.2 var(--hand);color:#17409a;text-align:left}
+.sl-goal-empty{width:100%;min-height:44px;font:400 20px/1.2 var(--hand);color:#17409a;text-align:left}
 .sl-goal-hint{display:inline-flex;align-items:center;gap:6px;color:#61718a;font:500 14px/1.35 system-ui}
 .sl-cover-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:10px;font-size:15px;font-weight:700}
 .sl-cover-foot button{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-left:auto;flex-shrink:0}
@@ -45,7 +45,10 @@
 .sl-skin-art i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff;color:#0b7a5b;box-shadow:0 2px 6px #0000004d}
 .sl-skin b{display:block;font-size:13px;font-weight:700}
 .sl-skin small{display:block;font-size:13px;font-weight:700;color:#8a5a00}
-.sl-skin .sl-current{color:#086954}
+.sl-skin .sl-current{color:white;background:#07183099;border-radius:7px;padding:3px 4px;line-height:1.15}
+.sl-skins-plain .sl-skin-art{aspect-ratio:auto;height:40px}
+.sl-skins-plain .sl-current{padding:2px 1px;width:100%;max-width:44px;text-align:center}
+.sl-skins-plain b{text-wrap:balance;line-height:17px}
 .sl-skin[aria-pressed=true] .sl-skin-art{box-shadow:0 0 0 3px #fffdf6,0 0 0 5.5px #f0a800}
 .sl-cover-act{display:grid;gap:8px}
 .sl-cover-act p{font-size:14px;line-height:1.45;color:var(--soft)}
@@ -198,7 +201,8 @@
 .sl-cover-act{gap:5px}
 .sl-cover-act p{font-size:13px}
 .sl-skins-plain{gap:6px;padding-inline:4px}
-.sl-skins-plain .sl-skin-art{aspect-ratio:auto;height:28px}
+.sl-shelves{margin-inline:-10px}
+.sl-shelf{border-left-width:4px}
 .sl-skins-plain .sl-skin-art i{width:22px;height:22px}
 .sl-today{padding:9px 12px 12px}
 .sl-today h2{font-size:18px;margin:0 0 4px}
@@ -219,7 +223,7 @@
 }
 @media(max-width:370px){
 .sl-status{font-size:14px}
-.sl-skins-plain{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sl-skins-plain{gap:5px;padding-inline:2px}
 .sl-editor .grid-cols-3{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 .sl-tools{gap:4px;font-size:14px}

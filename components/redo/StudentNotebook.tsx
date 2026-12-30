@@ -109,9 +109,6 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
     const heads = [...new Set(chapters.map((c) => nameOf(c.title)))];
     rows.sort((a, b) => heads.indexOf(headOf(a)) - heads.indexOf(headOf(b)));
   }
-  if (!searching && chapter && filter === "forget") {
-    rows.sort((a, b) => Number(kindOf(a) === "SO.HIGH") - Number(kindOf(b) === "SO.HIGH"));
-  }
   if (!searching && filter === "done") {
     rows.sort((a, b) => +new Date(b.doneAt ?? b.wrongAt) - +new Date(a.doneAt ?? a.wrongAt));
   }

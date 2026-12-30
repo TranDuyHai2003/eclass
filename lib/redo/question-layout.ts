@@ -33,10 +33,20 @@ export function questionPieces({ data, width: w, height: h }: Pick<ImageData, "d
     const whole: Piece = { x, y, width: right - x, height: end - y };
     // The blue left border of “Bài làm” can start just above its text cut.
     // Ignore only its clipped tip below four choices in the mobile preview.
-    if (trimmedWorkspace && end === h && whole.height <= 2 && whole.width <= w * 0.008 &&
-        x === pieces[0]?.x && pieces.at(-1)?.gaps?.length === 3) {
-      const pixel = 4 * (y * w + x + Math.floor(whole.width / 2));
-      if (data[pixel] < 80 && data[pixel + 1] < 140 && data[pixel + 2] > 200) continue;
+    if (trimmedWorkspace && h - end <= 1 && whole.height <= 3 && whole.width >= 2 * whole.height && whole.width <= w * 0.008 &&
+        pieces.at(-1)?.gaps?.length === 3 && Math.abs(x - pieces[0].x) <= 2) {
+      // Rasterizers round the two edges independently. Keep any mixed or dark ink.
+      let blue = false, other = false;
+      for (let r = y; r < end; r++) {
+        for (let c = x; c < right; c++) {
+          const p = 4 * (r * w + c);
+          if (!ink(p)) continue;
+          const red = data[p], green = data[p + 1], b = data[p + 2];
+          if (b < 200 || b < green || green < red) other = true;
+          if (red < 80 && green < 140 && b > 200) blue = true;
+        }
+      }
+      if (blue && !other) continue;
     }
     // Keep four evenly spaced choices on one baseline. Shorten only empty gutters.
     if (groups.length === 4 && whole.height < w * 0.04 && whole.width > w * 0.6) {

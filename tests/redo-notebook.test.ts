@@ -57,11 +57,22 @@ test("Chỉ bỏ đầu viền xanh sát mép cắt Bài làm sau đủ bốn đ
   for (const x of [80, 310, 540, 770]) mark(x, 75, 55);
   mark(70, 119, 6, true);
   const img = { data, width, height };
+  const offset = data.slice();
+  offset.fill(255, 4 * 119 * width);
+  offset.set(data.slice(4 * (119 * width + 70), 4 * (119 * width + 76)), 4 * (118 * width + 71));
+  const shifted = { ...img, data: offset };
+  assert.equal(questionPieces(shifted).length, 3);
+  assert.equal(questionPieces(shifted, true).length, 2);
+  offset.set([0, 0, 0], 4 * (118 * width + 71));
+  assert.equal(questionPieces(shifted, true).length, 3);
   const full = questionPieces(img);
   assert.equal(full.length, 3);
   assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
   mark(70, 118, 6, true);
   assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
+  const thicker = data.slice();
+  thicker.copyWithin(4 * 117 * width, 4 * 118 * width, 4 * 119 * width);
+  assert.deepEqual(questionPieces({ ...img, data: thicker }, true), full.slice(0, 2));
   mark(70, 118, 6);
   mark(70, 119, 6);
   assert.equal(questionPieces(img, true).length, 3);
@@ -94,6 +105,14 @@ function row(id: string, code: string | null, n = Date.now(), chapter = "A"): Bo
     reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", area: { grade: 12, topic: null }, guess: null };
 }
+test("Trong từng đề xếp tăng theo số toàn đề, không đổi danh sách ưu tiên ôn", () => {
+  const items = ["Câu 1 (câu 15 của đề)", "Câu 9", "Câu 6", "Câu 7", "Câu 2"].map((label, n) => ({
+    ...row(String(n), null), label, testId: n % 2 ? "a" : "b",
+  }));
+  assert.deepEqual(groupPapers(items).map(p => p.items.map(i => i.itemId)), [["4", "2", "0"], ["3", "1"]]);
+  assert.deepEqual(items.map(i => i.itemId), ["0", "1", "2", "3", "4"]);
+});
+
 test("Gom câu xen kẽ theo mã đề, chỉ đưa dạng chung lên đầu nhóm", () => {
   const a = { ...row("a", null), topic: "Mặt cầu" };
   const b = row("b", null);

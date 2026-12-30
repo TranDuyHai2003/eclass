@@ -76,13 +76,18 @@ const formats: Record<string, string> = {
   MULTIPLE_CHOICE_GROUP: "Nhiều ý", ESSAY: "Tự luận",
 };
 
-export function questionNumber(i: BookItem) {
+function paperNumber(i: BookItem) {
   // questionLabel ghi số toàn đề trong ngoặc nếu khác số trong phần.
   const no = /\(câu (\d+) của đề\)$|câu (\d+)$/i.exec(i.label);
-  return no ? "Câu " + (no[1] || no[2]) : i.label;
+  return no?.[1] || no?.[2];
 }
 
-/** Gom trước khi phân trang, giữ thứ tự xuất hiện và phân biệt các đề trùng tên. */
+export function questionNumber(i: BookItem) {
+  const no = paperNumber(i);
+  return no ? "Câu " + no : i.label;
+}
+
+/** Gom trước khi phân trang, giữ thứ tự các đề, xếp theo số toàn đề trong từng nhóm. */
 export function groupPapers(rows: BookItem[]) {
   const papers = new Map<string, BookItem[]>();
   for (const i of rows) {
@@ -91,7 +96,7 @@ export function groupPapers(rows: BookItem[]) {
     else papers.set(i.testId, [i]);
   }
   return [...papers.values()].map((items) => ({
-    items,
+    items: items.sort((a, b) => Number(paperNumber(a) ?? Infinity) - Number(paperNumber(b) ?? Infinity)),
     topic: items.length > 1 && items.every((i) => i.topic === items[0].topic) ? items[0].topic : undefined,
   }));
 }

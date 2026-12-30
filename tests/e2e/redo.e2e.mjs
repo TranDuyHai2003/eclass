@@ -234,6 +234,7 @@ try {
     const onlyCurrent = (id) => b.ev(`const marks = document.querySelectorAll("[data-cover] .sl-current");
       return marks.length === 1 && marks[0].textContent === "Đang dùng" &&
         marks[0].closest("[data-cover]").dataset.cover === "${id}"`);
+    expect(await b.ev('return !document.querySelector(".sl-goal") && !!document.querySelector(".sl-skins-plain .sl-skin-art .sl-current")'), "mở trang trí tự bung mục tiêu hoặc thiếu huy hiệu trên ô màu");
     expect(await onlyCurrent("blue"), "chưa lưu bìa phải đánh dấu duy nhất bìa xanh mặc định");
     expect(await b.ev(`return document.querySelectorAll("[data-cover]").length === 5 && !document.querySelector('${testid("cover-xu")}')`), "em không dùng xu mà vẫn thấy bìa bán");
     await prisma.user.update({ where: { id: student.id }, data: { studentType: "OFFLINE" } });
@@ -286,10 +287,21 @@ try {
       await b.setSize(w, 844);
       await sleep(300);
       const bad = await b.layoutProblems();
+      expect(await b.ev(`const tiles = [...document.querySelectorAll(".sl-skins-plain button")];
+        return !document.querySelector(".sl-goal") && tiles.length === 5 &&
+          tiles.every(t => t.offsetTop === tiles[0].offsetTop && t.offsetHeight >= 44 && t.scrollWidth <= t.clientWidth + 1)`), "bìa trơn lệch hàng hoặc tràn ở " + w);
+      if (w <= 390) {
+        for (const end of [false, true]) {
+          await b.ev(`const s = document.querySelector(".sl-skins"); s.scrollLeft = ${end} ? s.scrollWidth : 0`);
+          await sleep(300);
+          expect(await b.ev('return !!document.querySelector(".sl-cover-edit h2 small")') === !end, "gợi ý vuốt sai ở " + w);
+        }
+      }
       expect(bad.length === 0, `chọn bìa ${w}: ${bad.join("; ")}`);
     }
     await b.setSize(390, 844);
     await click('[data-cover="green"]');
+    await click(".sl-goal-empty");
     await b.fill(testid("cover-goal"), "8 điểm Toán");
     await click(testid("cover-save"));
     for (let i = 0; i < 40 && !/8 điểm Toán/.test(await b.text()); i++) await sleep(250);

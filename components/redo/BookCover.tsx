@@ -31,6 +31,8 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
       strip.scrollLeft += left - 6;
     }
   }, [open, cover.id]);
+  const artStrip = useRef<HTMLDivElement>(null);
+  const [moreArt, setMoreArt] = useState(false);
   const has = (c: Cover) => !c.price || info.owned.includes(c.id);
   const locked = !has(cover);
   const price = cover.price ?? 0;
@@ -59,12 +61,28 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
   });
   const thumb = (c: Cover) => (
     <button key={c.id} ref={c.price && cover.id === c.id ? selectedArt : null} type="button" className="sl-skin" aria-pressed={cover.id === c.id} data-cover={c.id} onClick={() => onTry(c.id)} disabled={busy}>
-      <span className="sl-skin-art" style={artOf(c)}>{current.id === c.id ? <i><Check size={16} aria-hidden /></i> : cover.id === c.id && (locked ? <span className="sl-fitting">Đang thử</span> : <i><Check size={16} aria-hidden /></i>)}</span>
+      <span className="sl-skin-art" style={artOf(c)}>
+        {current.id === c.id ? <small className="sl-current">Đang dùng</small> :
+          cover.id === c.id && (locked ? <span className="sl-fitting">Đang thử</span> : <i><Check size={16} aria-hidden /></i>)}
+      </span>
       <b>{c.name}</b>
-      {current.id === c.id ? <small className="sl-current">Đang dùng</small> : c.price && <small>{has(c) ? "Của em" : `${c.price} xu`}</small>}
+      {c.price && <small>{has(c) ? "Của em" : `${c.price} xu`}</small>}
     </button>
   );
   const free = shown.filter((c) => !c.price), sold = shown.filter((c) => c.price);
+  useLayoutEffect(() => {
+    const strip = artStrip.current;
+    if (!strip) return;
+    const update = () => setMoreArt(strip.scrollWidth - strip.clientWidth - strip.scrollLeft > 1);
+    update();
+    const resize = new ResizeObserver(update);
+    resize.observe(strip);
+    strip.addEventListener("scroll", update);
+    return () => {
+      resize.disconnect();
+      strip.removeEventListener("scroll", update);
+    };
+  }, [open, sold.length]);
   return (
     <header className="sl-cover">
       <div className="sl-art" style={artOf(cover)} aria-hidden />
@@ -75,7 +93,7 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
           <div><dt>Họ tên</dt><dd>{info.name}</dd></div>
           <div><dt>Lớp</dt><dd>{info.className}</dd></div>
           <div><dt>Mục tiêu</dt><dd>
-            {open || writing ? <div className="sl-goal">
+            {writing ? <div className="sl-goal">
               <input aria-label="Mục tiêu của em" ref={goalField} value={goal} disabled={busy} maxLength={GOAL_MAX} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing) return;
                 if (e.key === "Enter") save(true);
@@ -97,8 +115,8 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
       {open && (
         <div className="sl-cover-edit" data-testid="cover-panel">
           {sold.length > 0 && <section>
-            <h2>Bìa có tranh <small>Vuốt để xem thêm</small>{info.xu !== null && <span hidden data-testid="cover-xu"><Coins size={16} aria-hidden /> {info.xu.toLocaleString("vi-VN")} xu</span>}</h2>
-            <div className="sl-skins" role="group" aria-label="Bìa có tranh">{sold.map(thumb)}</div>
+            <h2>Bìa có tranh {moreArt && <small>Vuốt để xem thêm</small>}{info.xu !== null && <span hidden data-testid="cover-xu"><Coins size={16} aria-hidden /> {info.xu.toLocaleString("vi-VN")} xu</span>}</h2>
+            <div ref={artStrip} className="sl-skins" role="group" aria-label="Bìa có tranh">{sold.map(thumb)}</div>
           </section>}
           <section>
             <h2>Bìa trơn, miễn phí</h2>
