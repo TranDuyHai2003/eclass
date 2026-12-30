@@ -76,7 +76,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false }:
   const whole = showPaper || (!loading && !found);
 
   return (
-    <div className="overflow-hidden rounded-2xl border-2 border-blue-100 bg-white">
+    <div className={notebook ? "overflow-hidden bg-white" : "overflow-hidden rounded-2xl border-2 border-blue-100 bg-white"}>
       <PdfDocumentLoader url={test.pdfUrl} onLoad={(pdf) => load(pdf, test.pdfUrl, setPaper)} onError={() => setPaper({ ...EMPTY, ready: true })} />
       {useSolution && (
         <PdfDocumentLoader url={test.solutionPdfUrl!} onLoad={(pdf) => load(pdf, test.solutionPdfUrl!, setSolution)} onError={() => setSolution({ ...EMPTY, ready: true })} />

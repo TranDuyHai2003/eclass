@@ -9,7 +9,7 @@ const calm = (s: string) => {
 };
 
 export function chapterName(title: string): ChapterName {
-  const t = title.normalize("NFC").replace(/\s+/g, " ").trim();
+  const t = title.normalize("NFC").replace(/\bvecto\b/gi, (word) => word.slice(0, -1) + (word.endsWith("O") ? "Ơ" : "ơ")).replace(/\s+/g, " ").trim();
   const m = /^chương\s*(\d+)(?!\d)\s*(?:\((đại(?: số)?|hình(?: học)?)\))?\s*[:.–-]*\s*(.*)$/i.exec(t);
   if (!m) return { no: "", name: calm(t), part: "" };
   return { no: m[1], name: calm(m[3]) || `Chương ${m[1]}`, part: PART[m[2]?.toLowerCase().split(" ")[0] ?? ""] ?? "" };

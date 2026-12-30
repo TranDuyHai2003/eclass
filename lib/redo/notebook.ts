@@ -76,10 +76,28 @@ const formats: Record<string, string> = {
   MULTIPLE_CHOICE_GROUP: "Nhiều ý", ESSAY: "Tự luận",
 };
 
-export function questionTitle(i: BookItem) {
+export function questionNumber(i: BookItem) {
   // questionLabel ghi số toàn đề trong ngoặc nếu khác số trong phần.
   const no = /\(câu (\d+) của đề\)$|câu (\d+)$/i.exec(i.label);
-  return [no ? "Câu " + (no[1] || no[2]) : i.label, i.topic || formats[i.type]].filter(Boolean).join(" · ");
+  return no ? "Câu " + (no[1] || no[2]) : i.label;
+}
+
+/** Gom trước khi phân trang, giữ thứ tự xuất hiện và phân biệt các đề trùng tên. */
+export function groupPapers(rows: BookItem[]) {
+  const papers = new Map<string, BookItem[]>();
+  for (const i of rows) {
+    const group = papers.get(i.testId);
+    if (group) group.push(i);
+    else papers.set(i.testId, [i]);
+  }
+  return [...papers.values()].map((items) => ({
+    items,
+    topic: items.length > 1 && items.every((i) => i.topic === items[0].topic) ? items[0].topic : undefined,
+  }));
+}
+
+export function questionTitle(i: BookItem) {
+  return [questionNumber(i), i.topic || formats[i.type]].filter(Boolean).join(" · ");
 }
 
 export function searchBook(rows: BookItem[], query: string) {

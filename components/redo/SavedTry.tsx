@@ -25,7 +25,7 @@ export function SavedTry({ itemId, q, preview, onRight }: { itemId: string; q: {
     <div className="sl-try" data-testid="saved-try">
       {result === false && <p role="status">Chưa đúng. Em thử lại, hoặc mở lời giải.</p>}
       <AnswerInput q={q} answer={answer} onChange={(a) => { setAnswer(a); setResult(null); }} disabled={busy} onEnter={() => ready && send()} />
-      <button type="button" className="sl-primary" disabled={!ready || busy} onClick={send} data-testid="saved-send">{busy && <Loader2 size={18} className="animate-spin" />} {ready ? "Trả lời" : q.subs.length ? "Chọn đủ các ý" : q.type === "SHORT_ANSWER" ? "Nhập đáp án" : "Chọn đáp án"}</button>
+      {ready && <button type="button" className="sl-primary" disabled={busy} onClick={send} data-testid="saved-send">{busy && <Loader2 size={18} className="animate-spin" />} Kiểm tra</button>}
     </div>
   );
 }

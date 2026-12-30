@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { trimWorkspace } from "@/lib/redo/workspace-lines";
-import { category, chapterIndex, questionTitle, searchBook } from "@/lib/redo/notebook";
+import { category, chapterIndex, groupPapers, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
 import { todayFor, weekNote } from "@/lib/redo/today";
@@ -18,6 +18,17 @@ function row(id: string, code: string | null, n = Date.now(), chapter = "A"): Bo
     reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", area: { grade: 12, topic: null }, guess: null };
 }
+test("Gom câu xen kẽ theo mã đề, chỉ đưa dạng chung lên đầu nhóm", () => {
+  const a = { ...row("a", null), topic: "Mặt cầu" };
+  const b = row("b", null);
+  const c = { ...a, itemId: "c", label: "Câu 2" };
+  assert.deepEqual(groupPapers([a, b, c]), [
+    { items: [a, c], topic: "Mặt cầu" },
+    { items: [b], topic: undefined },
+  ]);
+  assert.equal(groupPapers([a, { ...c, topic: "Mặt phẳng" }])[0].topic, undefined);
+});
+
 test("Tiêu đề dùng số toàn đề, tìm được dạng bài và số cũ trong phần", () => {
   const item = { ...row("a", null), label: "Phần 2, câu 2 (câu 15 của đề)", topic: "Góc hai mặt phẳng" };
   assert.equal(questionTitle(item), "Câu 15 · Góc hai mặt phẳng");
@@ -190,7 +201,8 @@ test("Trong chương: câu còn phải làm lên đầu, câu nâng cao tuỳ ch
 
 test("Tên chương: tách số, viết thường lại dòng viết hoa, giữ Oxyz và phần Đại, Hình", () => {
   assert.deepEqual(chapterName("CHƯƠNG 5: OXYZ"), { no: "5", name: "Oxyz", part: "" });
-  assert.deepEqual(chapterName("CHƯƠNG 2: TỌA ĐỘ VECTO "), { no: "2", name: "Tọa độ vecto", part: "" });
+  assert.deepEqual(chapterName("CHƯƠNG 2: TỌA ĐỘ VECTO "), { no: "2", name: "Tọa độ vectơ", part: "" });
+  assert.equal(chapterName("Chương 2. Tọa độ vecto").name, "Tọa độ vectơ");
   assert.deepEqual(chapterName("CHƯƠNG 4 (HÌNH): QUAN HỆ SONG SONG TRONG KHÔNG GIAN"), { no: "4", name: "Quan hệ song song trong không gian", part: "Hình học" });
   assert.deepEqual(chapterName("Chương 2 (ĐẠI) - BẤT PHƯƠNG TRÌNH"), { no: "2", name: "Bất phương trình", part: "Đại số" });
   assert.deepEqual(chapterName("CHƯƠNG 4 "), { no: "4", name: "Chương 4", part: "" });

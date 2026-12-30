@@ -75,6 +75,7 @@ try {
     expect(!(await b.ev(`return !!document.querySelector('${testid("redo-card")}')`)), "chưa tới ngày mà đã nhắc");
     await b.goto("/lam-lai/so-loi", /Mục lục/);
     await click("[data-chapter]");
+    expect(await b.ev('return document.querySelector(".sl-summary strong")?.textContent === "3 câu" && document.querySelector(".sl-list").textContent.split("Đề thử").length === 2'), "tổng câu sai hoặc tên đề không hiện đúng một lần");
     // Chương mới chỉ có câu chưa ghi lý do: ngăn đó mở sẵn, bấm câu mới thấy đề
     expect(await b.ev(`return document.querySelectorAll('${testid("book-open")}').length === 3 && !document.querySelector('${testid("book-question")}')`), "ngăn chưa mở sẵn hoặc đề hiện khi chưa bấm");
     expect(await b.ev('return [...document.querySelectorAll(".sl-row strong")].some(e => e.textContent === "Câu 1 · Góc hai mặt phẳng")'), "câu gập thiếu dạng bài");
@@ -131,6 +132,7 @@ try {
     await click("[data-chapter]");
     expect(await b.ev('return !!document.querySelector(".sl-shelf[data-on] [data-shelf=none]")'), "chương nhiều ngăn chưa mở ngăn đầu có bài");
     expect(await b.ev('return document.querySelectorAll(".sl-shelf[data-on] [data-item]").length === 2 && !document.querySelector(".sl-entry[data-open=true]")'), "phải hiện hai câu chưa ghi lý do và chưa mở đề");
+    expect(await b.ev('return !!document.querySelector(".sl-summary [data-testid=book-tab-notes]") && !!document.querySelector(".sl-summary ~ .sl-shelves")'), "lọc ghi chú phải nằm trước các ngăn");
     await click(testid("book-tab-notes"));
     expect(await b.ev('return document.querySelectorAll("[data-item]").length === 1'), "lọc lời nhắn sai");
     expect((await items()).filter((x) => x.reason === "OX12.DISTABS" && !x.doneAt).length === 1, "chưa vững thì phải còn mở");
@@ -291,7 +293,9 @@ try {
     await click(testid("book-open"));
     expect(await b.ev('return document.querySelector(".sl-row strong").textContent === "Câu 4 · Mặt cầu"'), "câu tự lưu thiếu dạng bài");
     await waitFor(testid("saved-try"));
+    expect(await b.ev('return !document.querySelector("[data-testid=saved-send]")'), "chưa chọn đáp án đã hiện nút kiểm tra");
     await b.click(/^A$/);
+    expect(await b.ev('return document.querySelector("[data-testid=saved-send]")?.textContent.trim() === "Kiểm tra"'), "chọn đáp án chưa hiện Kiểm tra");
     await click(testid("saved-send"));
     expect(await b.waitText(/Chưa đúng\. Em thử lại/), "chưa báo sai");
     await b.click(/^D$/);
@@ -327,6 +331,9 @@ try {
     await b.goto("/lam-lai/so-loi", /Gợi ý hôm nay/);
     const name = await b.ev(`return document.querySelector('[data-testid="today"] h2').firstChild.textContent.split(" · ")[0]`);
     expect(await b.ev('return document.querySelector("[data-testid=today] h2 small").textContent.includes("Chương 5. Oxyz")'), "gợi ý thiếu chương");
+    expect(await b.ev(`const card = document.querySelector(".sl-today");
+      const tile = [...document.querySelectorAll(".sl-tiles button")].find(el => el.querySelector("span").textContent === card.querySelector(".sl-kicker span").textContent);
+      return !!tile && !tile.disabled && getComputedStyle(card).borderLeftColor === getComputedStyle(tile).borderTopColor;`), "màu gợi ý khác ngăn");
     await click(testid("today-go"));
     await waitFor(testid("redo-label"));
     expect(await b.ev(`return document.querySelector('[data-testid="redo-label"]').textContent`) === name, "mở nhầm câu");
