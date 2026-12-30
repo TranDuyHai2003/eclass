@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 import { createPortal } from "react-dom";
@@ -56,21 +56,22 @@ export default function PdfRegionView({
   pdf,
   tapToOpen = false,
 }: PdfRegionViewProps) {
-  const wrapperRef = useRef<HTMLDivElement>(null);
+  // The mobile zoom button can remount the measured element. Observe its replacement too.
+  const [wrapper, setWrapper] = useState<HTMLDivElement | null>(null);
   const [full, setFull] = useState(false);
   const [width, setWidth] = useState(0);
   const [aspects, setAspects] = useState<Record<number, number>>({});
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    const el = wrapperRef.current;
+    const el = wrapper;
     if (!el) return;
     const update = () => el.clientWidth > 0 && setWidth(el.clientWidth);
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [wrapper]);
 
   const viewWidth = Math.round((width || 600) * zoom);
   const visibleFraction = Math.max(0.3, (layout.right - layout.left) / 100);
@@ -109,7 +110,7 @@ export default function PdfRegionView({
 
   if (pdf) {
     const view = (
-      <div ref={wrapperRef} className={cn("w-full overflow-x-auto", className)}>
+      <div ref={setWrapper} className={cn("w-full overflow-x-auto", className)}>
         {!segments || segments.length === 0 ? placeholder : renderSegments()}
       </div>
     );
@@ -130,7 +131,7 @@ export default function PdfRegionView({
   }
 
   return (
-    <div ref={wrapperRef} className={cn("w-full overflow-x-auto", className)}>
+    <div ref={setWrapper} className={cn("w-full overflow-x-auto", className)}>
       <Document
         file={resolvePdfFileUrl(url)}
         onLoadSuccess={(doc) => {

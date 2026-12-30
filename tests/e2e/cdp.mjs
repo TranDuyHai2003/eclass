@@ -143,7 +143,7 @@ export async function openBrowser({ baseUrl, token, width = 1366, height = 900 }
       if (!ok) throw new Error(`Không thấy ô ${selector}`);
       await sleep(400);
     },
-    text: () => ev("return document.body.innerText"),
+    text: () => ev("return document.body?.innerText || \"\""),
     /** Bấm chuột thật tại toạ độ màn hình (kèm Shift/Alt/Ctrl) — để thử các thao tác có phím bổ trợ */
     async mouseClick(x, y, { shift = false, alt = false, ctrl = false } = {}) {
       const modifiers = (alt ? 1 : 0) | (ctrl ? 2 : 0) | (shift ? 8 : 0);

@@ -86,7 +86,14 @@ const byTopic = new Map(TOPICS.map((t) => [t.code, t.errors.map(make(t.code, t.c
 /** Mỗi nhóm có một ô để em tự ghi lỗi chưa có trong danh sách */
 const others = GROUPS.map((g): Reason => ({ code: `${g.code}.OTHER`, group: g, label: "Lỗi khác, em tự ghi", fix: "", needNote: true, topic: null }));
 const unsure: Reason = { code: UNSURE, group: UNSURE_GROUP, label: "Em chưa biết vì sao", fix: "Xem lời giải, tìm dòng đầu tiên khác với bài em làm.", needNote: false, topic: null };
-export const ALL_REASONS: readonly Reason[] = [...common, ...[...byTopic.values()].flat(), ...others, unsure];
+/** Explicit student choices. The score band is never inferred from a test score. */
+export const QUICK_REASONS = [
+  make("SO", null)(["SLIP", "TINH", "Nhầm lẫn", "Đọc lại yêu cầu, kiểm tra dấu và đáp số trước khi nộp."]),
+  make("SO", null)(["BASIC", "CACH", "Quên cách làm (1–8 điểm)", "Che lời giải và viết lại bước đầu tiên từ trí nhớ."]),
+  make("SO", null)(["HIGH", "CACH", "Quên cách làm (9–10 điểm)", "Ghi lại ý tưởng then chốt rồi thử dựng lại lời giải."]),
+  make("SO", null)(["NEW", "CACH", "Chưa biết làm", "Xem thầy làm bước đầu rồi tự thử bước tiếp theo."]),
+] as const;
+export const ALL_REASONS: readonly Reason[] = [...QUICK_REASONS, ...common, ...[...byTopic.values()].flat(), ...others, unsure];
 
 const byCode = new Map(ALL_REASONS.map((r) => [r.code, r]));
 export const reasonOf = (code: string | null | undefined): Reason | null => (code ? byCode.get(code) ?? null : null);

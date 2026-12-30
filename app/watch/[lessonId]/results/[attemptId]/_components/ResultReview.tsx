@@ -44,6 +44,8 @@ import {
 } from "@/lib/pdf-question-anchors";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
 import { ReasonBox } from "@/components/redo/ReasonPicker";
+import { KeepBox } from "@/components/redo/KeepQuestion";
+import type { SavedMark } from "@/lib/redo/saved";
 import { reasonOf } from "@/lib/redo/reasons";
 import { carelessLost } from "@/lib/redo/logic";
 import type { ReviewNote } from "@/lib/redo/book";
@@ -91,6 +93,8 @@ interface ResultReviewProps {
   isTeacher: boolean;
   /** Câu sai của chính em → ô ghi lý do (id câu → ghi chú) */
   redoNotes: Record<string, ReviewNote>;
+  /** Câu em tự lưu vào sổ; null = không hiện nút lưu */
+  savedMarks: Record<string, SavedMark> | null;
   score: number;
   /** Thời gian làm bài (giây), null nếu chưa nộp */
   durationSeconds: number | null;
@@ -205,6 +209,7 @@ export function ResultReview({
   canSeeAnswers,
   isTeacher,
   redoNotes,
+  savedMarks,
   score,
   durationSeconds,
   completedLabel,
@@ -238,7 +243,8 @@ export function ResultReview({
 
   // Giữ ghi chú vừa lưu khi em chuyển qua lại giữa các câu
   const [notes, setNotes] = useState(redoNotes);
-  const tapToOpen = Object.keys(redoNotes).length > 0;
+  const [marks, setMarks] = useState<Record<string, SavedMark | null>>(savedMarks ?? {});
+  const tapToOpen = !!savedMarks || Object.keys(redoNotes).length > 0;
   // Mời sửa ngay các câu dễ, trung bình; ít hơn hai câu thì thêm câu khác cho đủ hai. Không mời câu nâng cao
   const invites = useMemo(() => {
     const can = [...flat.filter((f) => f.status === "wrong"), ...flat.filter((f) => f.status === "blank")].filter((f) => redoNotes[f.q.id] && !isOptional(redoNotes[f.q.id].level));
@@ -258,7 +264,7 @@ export function ResultReview({
 
   // Mặc định mở câu sai/bỏ trống đầu tiên
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => (flat.find((f) => f.status === "wrong" || f.status === "blank") ?? flat[0])?.q.id ?? null,
+    () => (invites.find((f) => !redoNotes[f.q.id].closed) ?? flat.find((f) => f.status === "wrong" || f.status === "blank") ?? flat[0])?.q.id ?? null,
   );
   const selected = flat.find((f) => f.q.id === selectedId) ?? visible[0] ?? null;
   // Giữ câu đang xem khi thầy vào hoặc thoát chế độ xem thử.
@@ -761,10 +767,14 @@ export function ResultReview({
                               const f = invites.find((x) => x.q.id !== selected.q.id && !notes[x.q.id]?.reason);
                               return f ? { label: `câu ${f.number}${sections.length > 1 ? ` (${f.sectionName})` : ""}`, go: () => setSelectedId(f.q.id) } : null;
                             })(),
+                            retry: selected.status === "wrong" ? { q: selected.q, picked: selected.answer?.answerProvided ?? null } : null,
                             carelessLost: lost,
                           }}
                           onChange={(s) => setNotes((prev) => ({ ...prev, [selected.q.id]: { ...prev[selected.q.id], ...s } }))}
                         />
+                      )}
+                      {!questionVisualLoading && savedMarks && !notes[selected.q.id] && (
+                        <KeepBox key={`luu-${selected.q.id}`} attemptId={attemptId} questionId={selected.q.id} preview={preview} mark={marks[selected.q.id] ?? null} onChange={(m) => setMarks((prev) => ({ ...prev, [selected.q.id]: m }))} />
                       )}
                     </div>
                   </article>
@@ -833,11 +843,11 @@ export function ResultReview({
             )}
 
 
-            {/* Tab dọc ở mép phải: mở bảng chọn câu (điện thoại/tablet) hoặc mở lại bảng đã thu gọn (máy tính) */}
+            {/* Điện thoại mở bảng từ thanh dưới để không che đề. */}
             <button
               onClick={openResultPanel}
               className={cn(
-                "fixed right-0 top-[58%] z-40 -translate-y-1/2 flex flex-col items-center gap-1 rounded-l-xl bg-indigo-600/95 px-1.5 py-3 text-white shadow-lg shadow-indigo-600/30 active:bg-indigo-700",
+                "fixed right-0 top-[58%] z-40 -translate-y-1/2 hidden md:flex flex-col items-center gap-1 rounded-l-xl bg-indigo-600/95 px-1.5 py-3 text-white shadow-lg shadow-indigo-600/30 active:bg-indigo-700",
                 panelOpen && "lg:hidden",
               )}
               aria-label="Mở bảng chọn câu"

@@ -2,25 +2,44 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { FileText, Loader2, ZoomIn, ZoomOut } from "lucide-react";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
 import { buildAutoAnchors, regionSegments, resolveRegion, splitRegion, type SolutionAnchorsData } from "@/lib/pdf-question-anchors";
+import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
 import type { RedoTest } from "@/lib/redo/service";
 
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), { ssr: false });
 const PdfDocumentLoader = dynamic(() => import("@/components/pdf/PdfRegionView").then((m) => m.PdfDocumentLoader), { ssr: false });
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), { ssr: false });
 
+/** Mỗi hàng điểm ảnh trong khoảng cao (phần trăm trang) có nét mực hay không; 4 hàng ứng với 1% chiều cao trang. */
+async function inkRows(page: PDFPageProxy, top: number, bottom: number): Promise<boolean[]> {
+  const viewport = page.getViewport({ scale: 400 / page.getViewport({ scale: 1 }).height });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = 400;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvas, canvasContext: ctx, viewport }).promise;
+  const y = Math.floor(top * 4), rows = Math.max(1, Math.ceil(bottom * 4) - y), w = canvas.width;
+  const px = ctx.getImageData(0, y, w, rows).data;
+  return Array.from({ length: rows }, (_, r) => {
+    for (let i = r * w * 4; i < (r + 1) * w * 4; i += 4) if (Math.min(px[i], px[i + 1], px[i + 2]) < 215) return true;
+    return false;
+  });
+}
+
 /** Một file PDF: tài liệu + vị trí các câu. `ready` = đã dò xong (kể cả không dò được) */
-interface Source { pdf: PDFDocumentProxy | null; anchors: SolutionAnchorsData | null; ready: boolean }
+interface Source { pdf: PDFDocumentProxy | null; anchors: SolutionAnchorsData | null; ready: boolean; trimmed?: ReturnType<typeof regionSegments> }
 const EMPTY: Source = { pdf: null, anchors: null, ready: false };
 
 /**
  * Hiện đề của MỘT câu, cắt từ PDF. Tìm trong file đề trước; file đề không tách được câu này mới dùng phần đề trong file
  * lời giải, và chỉ khi file đó có mốc "Lời giải" để cắt bỏ, nếu không thì mở cả đề. Không bao giờ hiện phần lời giải.
  */
-export function RedoQuestionImage({ test, questionId, label }: { test: RedoTest; questionId: string; label: string }) {
+export function RedoQuestionImage({ test, questionId, label, notebook = false }: { notebook?: boolean; test: Omit<RedoTest, "title" | "area" | "questions">; questionId: string; label: string }) {
   const [paper, setPaper] = useState<Source>(EMPTY);
   const [solution, setSolution] = useState<Source>(EMPTY);
   const [showPaper, setShowPaper] = useState(false);
@@ -37,35 +56,61 @@ export function RedoQuestionImage({ test, questionId, label }: { test: RedoTest;
       } catch (e) {
         console.error("[redo] Không dò được vị trí câu", e);
       }
-      set({ pdf, anchors, ready: true });
+      const segments = notebook && url === test.pdfUrl ? cut(anchors, questionId, false)?.segments : undefined;
+      if (segments?.length) {
+        const last = segments.length - 1;
+        try {
+          const page = await pdf.getPage(segments[last].page);
+          const view = page.getViewport({ scale: 1 });
+          if (view.rotation === 0) {
+            const rows = new Map<number, { x: number; text: string; top: number }[]>();
+            for (const item of (await page.getTextContent()).items) {
+              if (!("str" in item) || !item.str.trim()) continue;
+              const [x, y] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
+              const key = Math.round(y);
+              const row = rows.get(key) ?? [];
+              row.push({ x, text: item.str, top: 100 * (y - item.height) / view.height });
+              rows.set(key, row);
+            }
+            const lines = Array.from(rows.values(), (row) => ({
+              top: Math.min(...row.map((r) => r.top)),
+              text: row.sort((a, b) => a.x - b.x).map((r) => r.text).join(""),
+            }));
+            const cutTo = trimWorkspace(segments[last], lines);
+            if (cutTo !== segments[last] && !hasDrawing(await inkRows(page, cutTo.bottom, segments[last].bottom))) segments[last] = cutTo;
+          }
+        } catch { /* PDF không có lớp chữ đọc được thì giữ nguyên đề. */ }
+      }
+      if (notebook && window.matchMedia("(max-width: 560px)").matches) setZoom(1.75);
+      set({ pdf, anchors, ready: true, trimmed: segments });
     },
-    [test],
+    [test, notebook, questionId],
   );
 
   const inPaper = useMemo(() => cut(paper.anchors, questionId, false), [paper.anchors, questionId]);
   const useSolution = paper.ready && !inPaper && !!test.solutionPdfUrl;
   const inSolution = useMemo(() => cut(solution.anchors, questionId, true), [solution.anchors, questionId]);
-  const found = inPaper ? { ...inPaper, pdf: paper.pdf, url: test.pdfUrl } : useSolution && inSolution ? { ...inSolution, pdf: solution.pdf, url: test.solutionPdfUrl! } : null;
+  const found = inPaper ? { ...inPaper, segments: paper.trimmed ?? inPaper.segments, pdf: paper.pdf, url: test.pdfUrl } : useSolution && inSolution ? { ...inSolution, pdf: solution.pdf, url: test.solutionPdfUrl! } : null;
   const loading = !paper.ready || (useSolution && !solution.ready);
   const whole = showPaper || (!loading && !found);
 
   return (
-    <div className="overflow-hidden rounded-2xl border-2 border-blue-100 bg-white">
+    <div className={notebook ? "overflow-hidden bg-white" : "overflow-hidden rounded-2xl border-2 border-blue-100 bg-white"}>
       <PdfDocumentLoader url={test.pdfUrl} onLoad={(pdf) => load(pdf, test.pdfUrl, setPaper)} onError={() => setPaper({ ...EMPTY, ready: true })} />
       {useSolution && (
         <PdfDocumentLoader url={test.solutionPdfUrl!} onLoad={(pdf) => load(pdf, test.solutionPdfUrl!, setSolution)} onError={() => setSolution({ ...EMPTY, ready: true })} />
       )}
 
-      <div className="flex items-center gap-2 border-b border-blue-100 bg-blue-50/60 px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-sm font-black text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
+      <div className="flex flex-wrap items-center gap-1 border-b border-blue-100 bg-blue-50/60 px-1 py-1 sm:px-3">
+        <p className="min-w-14 flex-1 truncate text-sm font-black text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
         {found && !showPaper && (
           <>
-            <button type="button" aria-label="Thu nhỏ đề" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomOut className="h-4 w-4" /></button>
-            <button type="button" aria-label="Phóng to đề" disabled={zoom >= 2.5} onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))} className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomIn className="h-4 w-4" /></button>
+            <button type="button" aria-label="Thu nhỏ đề" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomOut className="h-4 w-4" /></button>
+            <button type="button" aria-label="Phóng to đề" disabled={zoom >= 2.5} onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomIn className="h-4 w-4" /></button>
           </>
         )}
         {found && (
-          <button type="button" onClick={() => setShowPaper((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-white">
+          <button type="button" onClick={() => setShowPaper((v) => !v)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-bold text-blue-700 hover:bg-white">
             <FileText className="h-4 w-4" /> {showPaper ? "Chỉ câu này" : "Xem cả đề"}
           </button>
         )}
@@ -82,6 +127,7 @@ export function RedoQuestionImage({ test, questionId, label }: { test: RedoTest;
         </>
       ) : (
         <div className="p-2 sm:p-3" data-testid="redo-question-image">
+          {notebook && zoom > 1 && <p className="py-1 text-center text-[13px] font-semibold text-slate-700">Vuốt ngang để xem hết đề và hình</p>}
           <PdfRegionView url={found!.url} pdf={found!.pdf} segments={found!.segments} layout={found!.layout} zoom={zoom} tapToOpen />
         </div>
       )}

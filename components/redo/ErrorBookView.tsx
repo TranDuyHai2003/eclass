@@ -58,7 +58,7 @@ export function ErrorBookView({ book, readOnly = false }: { book: ErrorBook; rea
               className={cn("touch-manipulation rounded-2xl border-2 px-2 py-3 text-center transition-colors sm:px-3", tab === t.id ? t.on : "border-slate-200 bg-white enabled:hover:border-slate-400")}>
               <span className="flex items-center justify-center gap-1.5"><t.icon className={cn("h-5 w-5", t.tone)} aria-hidden /><span className="text-3xl font-black tabular-nums leading-none text-slate-900">{t.n}</span></span>
               <span className="mt-1.5 block text-sm font-extrabold text-slate-900 sm:text-base">{t.label}</span>
-              {t.sub && <span className="block text-xs font-semibold text-slate-500 sm:text-sm">{t.sub}</span>}
+              {t.sub && <span className="block text-[13px] font-semibold text-slate-500 sm:text-sm">{t.sub}</span>}
             </button>
           ))}
         </div>

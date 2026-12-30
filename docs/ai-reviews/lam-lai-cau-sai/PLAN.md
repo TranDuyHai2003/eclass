@@ -51,10 +51,24 @@ Trạng thái: lên web 29/12/2026, thử hai tuần, chỉ mở cho lớp 12B.
 - Lượt làm lại không gửi bẫy về máy em trước khi trả lời; trả lời sai rồi mới nói nhầm ở đâu.
 - Câu `CB`, `TB` sai: đứng đầu sổ, đầu lượt làm lại, màn chữa bài mời sửa ngay tối đa năm câu; bảng thầy có khung "Nên chữa trước" kèm số em chọn từng đáp án.
 - Câu `NC`: không đếm, không nhắc, không mời ghi lý do. Em xong các câu cần làm rồi mới thấy lối "Em muốn thử" (`/lam-lai?them=1`). Bảng thầy không tính là còn nợ.
-- Màn sổ lỗi mở dần: ba con số → nhóm lỗi → lỗi cụ thể → từng câu (`ReasonMap`), dùng chung cho em, thầy xem một em và cả lớp.
+- Bảng của thầy mở dần: nhóm lỗi → lỗi cụ thể → từng câu (`ReasonMap`), cho một em và cả lớp.
 
 ## Xem như học sinh (thầy yêu cầu 30/12/2026)
 Nút ở màn kết quả của thầy (`?xem=hoc-sinh`): hiện đúng màn em thấy sau khi nộp, kể cả ô ghi lỗi và gợi ý bẫy, với lượt làm thử của thầy hoặc lượt của em bất kỳ, lớp nào cũng được. Dòng giả mã `xem-thu:` (`lib/redo/preview.ts`) nên bấm ghi không gửi lên máy chủ. Không áp dụng cho trang chủ, `/lam-lai`.
+
+## Cuốn sổ của riêng em (thầy yêu cầu 30/12/2026)
+Thầy lo học sinh lười, nên sổ phải tiện, đẹp và riêng cho từng em.
+- Bìa như nhãn vở: "Sổ lỗi của Bình", lớp, mục tiêu em tự ghi, tranh bìa (`RedoCover`). Dưới bìa là đúng một câu gợi ý hôm nay (`today.ts`), lý do gợi ý chỉ lấy từ điều em đã ghi.
+- Mục lục đủ chương đánh số của khoá (`outline`, `chapterName`), chương trống in nhạt; vạch màu cho thấy em sai vì đâu nhiều nhất. Bấm chương thấy các ngăn (`SHELVES`): chưa ghi lý do, nhầm lẫn, quên cách làm, chưa biết làm, câu hay cần tự làm lại. Bấm ngăn thấy câu, bấm câu mới thấy đề. Không còn danh sách "Tất cả các câu".
+- Bìa tranh mua bằng xu (`shop.ts`, `cover.ts`): tám bìa, mỗi bìa 100 xu, mua một lần dùng mãi, kèm màu giấy và nền trang. Dùng chung ví, sổ xu, túi đồ với Tiệm quà (`ITEM:so-bia-<mã>`), khoá ví trước khi kiểm tra. Em không dùng xu thì không thấy bìa bán. Tranh ở `public/so-loi`.
+- Câu hay: trả lời ngay trong sổ (`trySaved`), đúng thì ghi ngày, sai không ghi gì; không tính vào số câu đã làm lại.
+- Khi ghi lý do, em chọn một trong bốn: nhầm lẫn, quên cách làm (1–8 điểm), quên cách làm (9–10 điểm), chưa biết làm. Lỗi cụ thể em đã nhận được xếp vào bốn ô này (`category`): mức điểm lấy theo mức của câu hỏi, không suy từ điểm của em. Lỗi hết giờ nằm ở "Lỗi khác".
+- Câu còn phải làm lại lên đầu, câu đã xong xuống cuối. Bấm câu là mở đề ngay trong sổ.
+- Câu làm đúng cũng lưu được bằng một chạm (`SavedQuestion`), tối đa 300 câu. Nộp lại mà câu đó thành câu sai thì ghi chú đi theo, chỉ hiện và đếm một lần.
+- Ghi xong ở màn kết quả thì được thử lại ngay: khoá đáp án cũ, trắc nghiệm một lượt, trả lời ngắn hai lượt, câu đúng sai không có. Chỉ tính trên máy em, không lưu.
+- Thầy mở `/teacher/redo/<mã em>?xem=hoc-sinh` để xem sổ đúng như em thấy, bấm gì cũng không lưu.
+- Lớp chưa mở thì đóng cả trang sổ, thẻ trang chủ và việc lưu bìa.
+- Migration `20261230040000_redo_notebook` chỉ thêm hai bảng, `20261230120000_saved_question_done` chỉ thêm một cột trống.
 
 ## Quy tắc
 - Đề đang giấu đáp án (`showAnswers = false`) thì chưa cho làm lại, vì báo đúng / sai cũng là lộ.
@@ -69,4 +83,4 @@ Nút ở màn kết quả của thầy (`?xem=hoc-sinh`): hiện đúng màn em 
 Thưởng xu, chuỗi ngày, xếp hạng, cho phụ huynh xem, tự sinh câu tương tự.
 
 ## Kiểm thử
-`tests/redo.test.ts`, `tests/anchors/matching.test.ts`, `tests/e2e/redo.e2e.mjs`.
+`tests/redo.test.ts`, `tests/redo-notebook.test.ts`, `tests/anchors/matching.test.ts`, `tests/e2e/redo.e2e.mjs`.

@@ -1,38 +1,71 @@
 /** Sổ lỗi riêng của từng học sinh (chỉ đọc). Dữ liệu là các dòng RedoItem của chính em đó. */
 import { prisma } from "@/lib/prisma";
+import type { RedoTest } from "./service";
+import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { attemptLink } from "@/lib/student-app/notify";
+import { chapterName } from "./chapter-name";
 import { cluesFor, type Clue } from "./hints";
 import { canRedo, questionLabel, type GradableQuestion } from "./logic";
 import { PREVIEW } from "./preview";
 import { countBy, type CountRow } from "./reasons";
-import { levelRank } from "./traps";
+import { asLevel, levelRank } from "./traps";
 import { areaOf, type Area } from "./topics";
 
 /** Câu em được xem: đề không giấu đáp án, và bài không bị thầy mở lại để làm tiếp (đang làm dở mà báo đúng / sai là lộ đáp án) */
 export const visible = { test: { showAnswers: true }, attempt: { completedAt: { not: null } } } as const;
 
 export interface BookItem extends Clue {
+  /** Câu em tự lưu, không phải câu sai */
+  saved?: { attemptId: string; questionId: string; /** Các ý của câu, để em trả lời ngay trong sổ */ subs: { id: string; type: string }[] };
+  testId: string;
+  chapterId: string;
+  chapterTitle: string;
+  courseTitle: string;
   itemId: string;
   label: string;
+  topic?: string;
   testTitle: string;
   href: string;
   reason: string | null;
   note: string | null;
   tries: number;
   /** open = còn phải làm lại, done = đã làm lại đúng, noted = gạch nhờ ghi lý do nhầm lẫn */
-  state: "open" | "done" | "noted";
+  state: "open" | "done" | "noted" | "saved";
   dueAt: Date;
   /** Ngày nộp bài có câu này sai, ngày làm lại đúng */
   wrongAt: Date;
+  notedAt?: Date | null;
   doneAt: Date | null;
   /** Phần đang học của câu này, để gợi ý đúng lỗi */
   area: Area;
   type: string;
 }
-export interface ErrorBook { items: BookItem[]; lessons: CountRow[] }
+export interface ErrorBook {
+  asOf: Date;
+  /** Câu em làm sai */
+  items: BookItem[];
+  lessons: CountRow[];
+  /** Câu em tự lưu (đã bỏ câu trùng với câu sai) */
+  saved: BookItem[];
+  /** Mục lục: mọi chương của các khoá em đã có câu trong sổ, đúng thứ tự trên web */
+  chapters: BookChapter[];
+}
+export interface BookChapter { id: string; title: string; course: string }
+
+/** Chương "Chương 1, 2, 3…" của khoá thì luôn có tên trong mục lục, kể cả khi em chưa có câu nào */
+async function outline(chapterIds: string[]): Promise<BookChapter[]> {
+  if (!chapterIds.length) return [];
+  const rows = await prisma.chapter.findMany({
+    where: { course: { chapters: { some: { id: { in: chapterIds } } } } },
+    orderBy: [{ course: { createdAt: "desc" } }, { courseId: "asc" }, { position: "asc" }, { createdAt: "asc" }],
+    select: { id: true, title: true, isHidden: true, course: { select: { title: true } } },
+  });
+  const mine = new Set(chapterIds);
+  return rows.filter((c) => mine.has(c.id) || (!c.isHidden && chapterName(c.title).no)).map((c) => ({ id: c.id, title: c.title.trim(), course: c.course.title }));
+}
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
-export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
+export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { id: true, title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
 type AreaSource = { title: string | null; lesson: { title: string; chapter: { title: string; course: { title: string } } } | null; course: { title: string } | null };
 export const areaOfTest = (t: AreaSource): Area => areaOf({ test: t.title, lesson: t.lesson?.title, chapter: t.lesson?.chapter.title, course: t.lesson?.chapter.course.title ?? t.course?.title });
 
@@ -51,29 +84,53 @@ export async function testNames(testIds: string[]) {
   }
   const byId = new Map(tests.map((t) => {
     const title = t.title?.trim() || t.lesson?.title?.trim() || "Bài kiểm tra";
-    return [t.id, { id: t.id, lessonId: t.lessonId, courseId: t.courseId, title, lesson: t.lesson?.title?.trim() || title, area: areaOfTest(t) }];
+    return [t.id, {
+      chapterId: t.lesson?.chapter.id ?? `loose:${t.courseId ?? "other"}`,
+      chapterTitle: t.lesson?.chapter.title?.trim() || "Bài chưa gắn chương",
+      courseTitle: t.lesson?.chapter.course.title || t.course?.title || "",
+      id: t.id, lessonId: t.lessonId, courseId: t.courseId, title, lesson: t.lesson?.title?.trim() || title, area: areaOfTest(t) }];
   }));
   return { label, byId };
 }
 
 export async function getErrorBook(userId: string): Promise<ErrorBook> {
-  const rows = await prisma.redoItem.findMany({
+  const [rows, kept] = await Promise.all([prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
-  });
-  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set(rows.map((r) => r.testId))]), cluesFor(rows)]);
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true, category: true, subCategory: true } }, attempt: { select: { completedAt: true } } },
+  }), prisma.savedQuestion.findMany({
+    where: { userId, ...visible },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, question: { select: { type: true, category: true, subCategory: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true } }, hint: { select: { level: true } } } } },
+  })]);
+  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
+  const chapters = await outline([...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
+  const wrong = new Set(rows.map((r) => r.questionId));
+  // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
+  const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
+  const topicOf = (q: { category: string | null; subCategory: string | null }, t: { lesson: string; title: string }) =>
+    q.subCategory?.trim() || q.category?.trim() || (t.lesson !== t.title ? t.lesson.replace(/^Bài\s+\d+\s*[:.–-]?\s*/i, "") : "");
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
-      itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
-      reason: r.reason, note: r.note, tries: r.tries, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
+      chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, topic: topicOf(r.question, t), label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
+      reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
     };
   });
   return {
+    asOf: new Date(),
+    chapters,
     // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
     items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),
+    // Nộp lại mà câu đã lưu thành câu sai thì nó nằm ở phần câu sai rồi
+    saved: kept.filter((k) => !wrong.has(k.questionId)).map((k): BookItem => {
+      const t = byId.get(k.testId)!;
+      return {
+        chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, topic: topicOf(k.question, t), label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
+        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId, subs: k.question.subQuestions },
+      };
+    }),
   };
 }
 
@@ -91,6 +148,24 @@ export async function previewNotes(attempt: { id: string; testId: string; answer
 /** Ghi chú theo câu cho màn chữa bài của chính em: id câu → ghi chú */
 export async function notesForAttempt(userId: string, attemptId: string): Promise<Record<string, ReviewNote>> {
   const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
-  const clue = await cluesFor(rows);
-  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
+  const [clue, kept] = await Promise.all([cluesFor(rows), prisma.savedQuestion.findMany({ where: { userId, questionId: { in: rows.map((r) => r.questionId) } }, select: { questionId: true, note: true } })]);
+  const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
+}
+
+/** Tiền tố mã của câu em tự lưu, để không lẫn với mã câu sai */
+export const SAVED = "luu:";
+/** Đủ để cắt đúng phần đề của một câu ra khỏi file PDF */
+export type QuestionSheet = Pick<RedoTest, "testId" | "pdfUrl" | "solutionPdfUrl" | "anchors" | "sectionIds"> & { questionId: string };
+
+/** Đề của một câu trong sổ, chỉ lấy khi em bấm mở. `userId` null = thầy đang xem thử sổ của em */
+export async function questionSheet(userId: string | null, itemId: string): Promise<QuestionSheet | null> {
+  const where = { ...(userId ? { userId } : {}), ...visible };
+  const select = { questionId: true, test: { select: { id: true, pdfUrl: true, explanation: true, solutionAnchors: true, sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } } } as const;
+  const row = itemId.startsWith(SAVED)
+    ? await prisma.savedQuestion.findFirst({ where: { id: itemId.slice(SAVED.length), ...where }, select })
+    : await prisma.redoItem.findFirst({ where: { id: itemId, ...where }, select });
+  if (!row) return null;
+  const solutionPdfUrl = row.test.explanation?.trim() || null;
+  return { questionId: row.questionId, testId: row.test.id, pdfUrl: row.test.pdfUrl, solutionPdfUrl, anchors: parseSolutionAnchors(row.test.solutionAnchors, solutionPdfUrl || row.test.pdfUrl), sectionIds: row.test.sections.map((s) => s.questions.map((q) => q.id)) };
 }
