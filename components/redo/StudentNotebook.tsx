@@ -100,6 +100,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
   const now = useMemo(() => new Date(book.asOf), [book.asOf]);
   const weekEnd = useMemo(() => new Date(Math.max(+now, ...Array.from(solved.values(), Number))), [now, solved]);
   const today = useMemo(() => todayFor(items, now), [items, now]);
+  const review = chapter && !preview ? todayFor(chapter.rows, now).item : null;
   const todayShelf = today.item && shelf(shelfOf(today.item));
   const searching = !!query.trim();
   let rows = searching ? searchBook(scope, query) : filter === "all" ? scope.slice(0, 0) : scope.filter((i) => (filter === "notes" ? i.note : filter === "done" ? isSolved(i) : shelfOf(i) === filter));
@@ -200,7 +201,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         return <Fragment key={i.itemId}>
           {first && <h3 className="sl-paper-name">{[topic, shortTitle(i.testTitle)].filter(Boolean).join(" · ")}</h3>}
           {head && (first || n === 0 || headOf(seen[n - 1]) !== head) && <h3 className="sl-group">{head}</h3>}
-          <Entry i={i} grouped={!!chapter} sharedTopic={!!topic} preview={preview} place={!chapter && !head} onChapter={searching ? () => openChapter(i.chapterId) : undefined}
+          <Entry i={i} grouped={!!chapter} showNote={!chapter || filter === "notes"} sharedTopic={!!topic} preview={preview} place={!chapter && !head} onChapter={searching ? () => openChapter(i.chapterId) : undefined}
             returning={returnItem === i.itemId} onLeave={() => remember(i.itemId)}
             open={sheetOf === i.itemId} onOpen={() => toggleSheet(i)}
             editing={editing === i.itemId} onEdit={(on) => setEditing(on ? i.itemId : "")}
@@ -293,7 +294,13 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         </>}
         {searching ? (rows.length ? list() : <p className="sl-empty">Chưa tìm thấy câu phù hợp. Em thử gõ vài từ ngắn hơn nhé.</p>)
           : chapter ? <>
-            <div className="sl-summary"><strong>{scope.length} câu</strong>{extraRow}</div>
+            <div className="sl-summary">
+              <strong>{scope.length} câu</strong>
+              {review && <Link className="sl-primary sl-review" data-testid="chapter-go" href={`${REDO_PATH}?cau=${review.itemId}`} prefetch={false}>
+                Ôn ngay 1 câu <ArrowRight size={17} aria-hidden/>
+              </Link>}
+              {extraRow}
+            </div>
             {(filter === "done" || filter === "notes") && list()}
             <div className="sl-shelves">{shelves.filter((s) => s.n > 0 || !["none", "other"].includes(s.key)).map((s) => {
               const on = filter === s.key;
@@ -327,39 +334,46 @@ const status = (i: BookItem) =>
     : isOptional(i.level) ? "Nâng cao, không bắt buộc"
     : isAhead(i.dueAt) ? "Hẹn làm lại " + dayLabel(i.dueAt).toLowerCase() : "Tới lượt làm lại";
 
-function Entry({ i, grouped, sharedTopic, preview, place, onChapter, returning, onLeave, open, onOpen, editing, onEdit, draft, onDraft, refused, onRefuse, onSaved, onSolved, onRemoving, onRemoved }: {
+function Entry({ i, grouped, showNote, sharedTopic, preview, place, onChapter, returning, onLeave, open, onOpen, editing, onEdit, draft, onDraft, refused, onRefuse, onSaved, onSolved, onRemoving, onRemoved }: {
   onRemoving: () => void;
-  grouped: boolean; sharedTopic: boolean;
+  grouped: boolean; showNote: boolean; sharedTopic: boolean;
   i: BookItem; preview: boolean; /** Ghi kèm tên chương */ place: boolean; onChapter?: () => void; returning: boolean; onLeave: () => void;
   open: boolean; onOpen: () => void; editing: boolean; onEdit: (on: boolean) => void; draft?: string; onDraft: (text: string) => void;
   /** Em vừa bấm "sai chỗ khác" ở gợi ý của câu này */ refused: boolean; onRefuse: () => void; onSaved: (s: SavedNote) => void; /** Em vừa tự làm đúng câu hay */ onSolved: () => void; onRemoved: () => void;
 }) {
   const reason = reasonOf(i.reason);
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const due = !preview && i.state === "open" && !isAhead(i.dueAt);
   const finished = isSolved(i);
   const keep = useKeep(i.saved?.attemptId ?? "", i.saved?.questionId ?? "", preview, (m) => (m ? onSaved({ reason: "", note: m.note, closed: false, nextDueAt: null }) : onRemoved()), onRemoving);
   const line = [!grouped && shortTitle(i.testTitle), place && !onChapter ? nameOf(i.chapterTitle) : "", detail(i.reason)].filter(Boolean).join(" · ");
   const promptFirst = !i.reason && !!i.guess;
+  const note = i.note && !editing && <blockquote><NotebookPen size={17} aria-label="Ghi chú"/>{i.note}</blockquote>;
   const editor = editing && <div className="sl-editor">
     {i.saved ? <KeepNote note={i.note} draft={draft} onDraft={onDraft} busy={keep.busy} onSave={(t) => keep.send(true, t)} onRemove={() => keep.send(false)} onCancel={() => onEdit(false)}/>
       : promptFirst && !refused ? <GuessBox itemId={i.itemId} guess={i.guess!} type={i.type} onSaved={onSaved} onOther={onRefuse}/>
       : <ReasonPicker itemId={i.itemId} area={i.area} reason={i.reason} note={draft ?? i.note} asked={refused && i.guess ? askedKey(i.guess) : undefined} onDraft={onDraft} onSaved={onSaved} onCancel={() => onEdit(false)}/>}
   </div>;
   return <section data-item={i.itemId} data-return-item={returning ? "" : undefined} data-state={i.state} data-open={open || undefined} className="sl-entry">
-    <button type="button" className="sl-row" data-testid="book-open" aria-expanded={open} onClick={onOpen}>
-      <span className="sl-row-name"><strong>{sharedTopic ? questionNumber(i) : questionTitle(i)}</strong>{line && <small>{line}</small>}</span>
-      {finished ? <span className="sl-ok"><CircleCheck size={16} aria-hidden/> Đã đúng</span> : null}
-      <ChevronDown size={18} className={open ? "rotate-180" : ""} aria-hidden/>
-    </button>
-    {i.note && !editing && <blockquote><NotebookPen size={17} aria-label="Ghi chú"/>{i.note}</blockquote>}
+    <div className="sl-row-head">
+      <button type="button" className="sl-row" data-testid="book-open" aria-expanded={open} onClick={onOpen}>
+        <span className="sl-row-name"><strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) : questionTitle(i)}</strong>{!open && line && <small>{line}</small>}</span>
+        {finished && !open && <span className="sl-ok"><CircleCheck size={16} aria-hidden/> Đã đúng</span>}
+        {!open && !showNote && i.note && <NotebookPen size={17} aria-label="Có ghi chú"/>}
+        <ChevronDown size={18} className={open ? "rotate-180" : ""} aria-hidden/>
+      </button>
+      {open && <div className="sl-image-tools" ref={setTools}/>}
+    </div>
+    {showNote && !open && note}
     {open && <div className="sl-open">
       {onChapter && <button type="button" className="sl-go-chapter" onClick={onChapter}>{nameOf(i.chapterTitle)} <ChevronRight size={15}/></button>}
-      <p className="sl-status">{status(i)}</p>
-      {reason?.fix && !i.note && !editing && <p className="sl-fix">{reason.fix}</p>}
-      {promptFirst && editor}
-      <BookQuestion itemId={i.itemId} label={i.label}/>
+      <p className="sl-status">{status(i)}{line && <small> · {line}</small>}</p>
+      <BookQuestion itemId={i.itemId} label={i.label} tools={tools}/>
       {i.saved && <SavedTry itemId={i.itemId} q={{ type: i.type, subs: i.saved.subs }} preview={preview} onRight={onSolved}/>}
       {due && <Link className="sl-primary sl-wide" href={`${isOptional(i.level) ? EXTRA_PATH + "&" : REDO_PATH + "?"}cau=${i.itemId}`} prefetch={false} onClick={onLeave} data-testid="book-redo"><RotateCcw size={17} aria-hidden/> Thử lại câu này</Link>}
+      {note}
+      {reason?.fix && !i.note && !editing && <p className="sl-fix">{reason.fix}</p>}
+      {promptFirst && editor}
       <div className="sl-tools">
         <Link href={i.href} prefetch={false} onClick={onLeave} data-testid="book-solution">Mở lời giải</Link>
         {(i.state !== "done" || i.reason || i.note) && <button type="button" data-testid="book-edit" aria-expanded={editing} onClick={() => onEdit(!editing)}>{editing ? <X size={15} aria-hidden/> : <PencilLine size={15} aria-hidden/>}{editing ? "Đóng" : draft !== undefined ? "Viết tiếp" : i.saved ? (i.note ? "Sửa ghi chú" : "Ghi chú") : i.reason ? "Sửa lý do" : "Ghi lý do"}</button>}

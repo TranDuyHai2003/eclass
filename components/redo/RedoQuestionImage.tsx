@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import { FileText, Loader2, ZoomIn, ZoomOut } from "lucide-react";
@@ -39,7 +40,7 @@ const EMPTY: Source = { pdf: null, anchors: null, ready: false };
  * Hiện đề của MỘT câu, cắt từ PDF. Tìm trong file đề trước; file đề không tách được câu này mới dùng phần đề trong file
  * lời giải, và chỉ khi file đó có mốc "Lời giải" để cắt bỏ, nếu không thì mở cả đề. Không bao giờ hiện phần lời giải.
  */
-export function RedoQuestionImage({ test, questionId, label, notebook = false }: { notebook?: boolean; test: Omit<RedoTest, "title" | "area" | "questions">; questionId: string; label: string }) {
+export function RedoQuestionImage({ test, questionId, label, notebook = false, tools }: { notebook?: boolean; tools?: HTMLElement | null; test: Omit<RedoTest, "title" | "area" | "questions">; questionId: string; label: string }) {
   const [paper, setPaper] = useState<Source>(EMPTY);
   const [solution, setSolution] = useState<Source>(EMPTY);
   const [showPaper, setShowPaper] = useState(false);
@@ -94,15 +95,8 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false }:
   const loading = !paper.ready || (useSolution && !solution.ready);
   const whole = showPaper || (!loading && !found);
 
-  return (
-    <div className={notebook ? "overflow-hidden bg-white" : "overflow-hidden rounded-2xl border-2 border-blue-100 bg-white"}>
-      <PdfDocumentLoader url={test.pdfUrl} onLoad={(pdf) => load(pdf, test.pdfUrl, setPaper)} onError={() => setPaper({ ...EMPTY, ready: true })} />
-      {useSolution && (
-        <PdfDocumentLoader url={test.solutionPdfUrl!} onLoad={(pdf) => load(pdf, test.solutionPdfUrl!, setSolution)} onError={() => setSolution({ ...EMPTY, ready: true })} />
-      )}
-
-      <div className="flex flex-wrap items-center gap-1 border-b border-blue-100 bg-blue-50/60 px-1 py-1 sm:px-3">
-        <p className="min-w-14 flex-1 truncate text-sm font-black text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
+  const controls = (
+      <>
         {found && !showPaper && (
           <>
             <button type="button" aria-label="Thu nhỏ đề" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomOut className="h-4 w-4" /></button>
@@ -111,10 +105,25 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false }:
         )}
         {found && (
           <button type="button" onClick={() => setShowPaper((v) => !v)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-bold text-blue-700 hover:bg-white">
-            <FileText className="h-4 w-4" /> {showPaper ? "Chỉ câu này" : "Xem cả đề"}
+            <FileText className="h-4 w-4" /> <span>{showPaper ? "Chỉ câu này" : "Xem cả đề"}</span>
           </button>
         )}
-      </div>
+      </>
+  );
+
+  return (
+    <div className={notebook ? "overflow-hidden bg-white" : "overflow-hidden rounded-2xl border-2 border-blue-100 bg-white"}>
+      <PdfDocumentLoader url={test.pdfUrl} onLoad={(pdf) => load(pdf, test.pdfUrl, setPaper)} onError={() => setPaper({ ...EMPTY, ready: true })} />
+      {useSolution && (
+        <PdfDocumentLoader url={test.solutionPdfUrl!} onLoad={(pdf) => load(pdf, test.solutionPdfUrl!, setSolution)} onError={() => setSolution({ ...EMPTY, ready: true })} />
+      )}
+
+      {notebook ? tools && createPortal(controls, tools) : (
+        <div className="flex flex-wrap items-center gap-1 border-b border-blue-100 bg-blue-50/60 px-1 py-1 sm:px-3">
+          <p className="min-w-14 flex-1 truncate text-sm font-black text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
+          {controls}
+        </div>
+      )}
 
       {loading ? (
         <div className="flex h-56 items-center justify-center gap-2 text-sm font-bold text-slate-400"><Loader2 className="h-5 w-5 animate-spin text-blue-600" /> Đang mở đề</div>
