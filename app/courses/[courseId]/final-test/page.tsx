@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { TAKER_TEST_SELECT } from "@/lib/test-taker";
 import { redirect, notFound } from "next/navigation";
 import TestTakerClient from "@/app/watch/[lessonId]/_components/TestTakerClient";
 
@@ -15,12 +16,7 @@ export default async function CourseFinalTestPage({
 
   const test = await prisma.test.findUnique({
     where: { courseId },
-    include: {
-      sections: {
-        include: { questions: { include: { subQuestions: { orderBy: { position: "asc" } } }, orderBy: { position: "asc" } } },
-        orderBy: { position: "asc" },
-      },
-    },
+    select: TAKER_TEST_SELECT,
   });
 
   const course = await prisma.course.findUnique({ where: { id: courseId } });
@@ -69,7 +65,7 @@ export default async function CourseFinalTestPage({
       <TestTakerClient
         test={test}
         lesson={lessonProxy}
-        course={course}
+        course={{ title: course.title }}
         resultsPath={`/courses/${courseId}/final-test/results`}
       />
     </div>

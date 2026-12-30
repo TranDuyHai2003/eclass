@@ -16,10 +16,9 @@ import { shortDay } from "@/components/redo/day-label";
 
 interface QuizEntryCardProps {
   lessonId: string;
-  course: any;
-  lesson: any;
+  lesson: { title: string };
   duration: number; // minutes
-  test: any;
+  test: { id: string } | null;
   currentAttempt?: any;
   /** Một lỗi của chính em trong sổ lỗi, nhắc trước khi vào làm */
   reminder?: Reminder | null;
@@ -27,7 +26,6 @@ interface QuizEntryCardProps {
 
 export default function QuizEntryCard({
   lessonId,
-  course,
   lesson,
   duration,
   test,

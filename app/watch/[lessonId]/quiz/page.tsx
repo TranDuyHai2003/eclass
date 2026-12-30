@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { TAKER_TEST_SELECT } from "@/lib/test-taker";
 import { notFound, redirect } from "next/navigation";
 import TestTakerClient from "../_components/TestTakerClient";
 
@@ -18,25 +19,16 @@ export default async function QuizPage({
 
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
-    include: {
+    select: {
+      id: true,
+      title: true,
       chapter: {
-        include: {
-          course: true,
+        select: {
+          courseId: true,
+          course: { select: { title: true, userId: true } },
         },
       },
-      test: {
-        include: {
-          sections: {
-            include: {
-              questions: {
-                include: { subQuestions: { orderBy: { position: "asc" } } },
-                orderBy: { position: "asc" },
-              },
-            },
-            orderBy: { position: "asc" },
-          },
-        },
-      },
+      test: { select: TAKER_TEST_SELECT },
     },
   });
 
@@ -72,8 +64,8 @@ export default async function QuizPage({
     <div className="h-dvh bg-[#E2EEFF]">
       <TestTakerClient
         test={lesson.test}
-        lesson={lesson}
-        course={course}
+        lesson={{ id: lesson.id, title: lesson.title }}
+        course={{ title: course.title }}
         backPath="/courses"
       />
     </div>

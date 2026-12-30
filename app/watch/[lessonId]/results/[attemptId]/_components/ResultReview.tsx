@@ -34,6 +34,7 @@ import { renderRegionImage } from "@/lib/pdf-region-image";
 import VideoPlayer from "@/components/player/VideoPlayer";
 import { GradeEssay } from "@/components/teacher/test-builder/GradeEssay";
 import { cn } from "@/lib/utils";
+import { getStatus, type ReviewAnswer, type ReviewQuestion, type ReviewSection, type Status } from "@/lib/attempt-review";
 import {
   buildAutoAnchors,
   regionSegments,
@@ -76,39 +77,6 @@ const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
 
 // ---------- Kiểu dữ liệu (chỉ các trường dùng tới) ----------
 
-interface ReviewSubQuestion {
-  id: string;
-  correctAnswer: string;
-  position: number;
-}
-
-interface ReviewQuestion {
-  id: string;
-  type: string;
-  points: number;
-  correctAnswer: string | null;
-  explanation: string | null;
-  videoUrl: string | null;
-  audioUrl: string | null;
-  subQuestions: ReviewSubQuestion[];
-}
-
-interface ReviewSection {
-  id: string;
-  name: string;
-  questions: ReviewQuestion[];
-}
-
-interface ReviewAnswer {
-  id: string;
-  questionId: string;
-  answerProvided: string | null;
-  isCorrect: boolean | null;
-  pointsAwarded: number;
-  feedback: string | null;
-  subAnswers: { subQuestionId: string; answerProvided: string | null; isCorrect: boolean | null }[];
-}
-
 interface ResultReviewProps {
   attemptId: string;
   testId: string;
@@ -119,6 +87,8 @@ interface ResultReviewProps {
   solutionVideos: { title?: string; url: string }[];
   sections: ReviewSection[];
   answers: ReviewAnswer[];
+  /** Số câu theo trạng thái, đếm ở server (đề ẩn đáp án thì trình duyệt không có kết quả từng câu để tự đếm) */
+  counts: Record<Status, number>;
   canSeeAnswers: boolean;
   isTeacher: boolean;
   /** Câu sai của chính em → ô ghi lý do (id câu → ghi chú) */
@@ -141,7 +111,6 @@ interface ResultReviewProps {
   headerAction?: React.ReactNode;
 }
 
-type Status = "correct" | "wrong" | "blank" | "pending" | "ungraded";
 type Tab = "review" | "paper" | "video";
 
 interface FlatQuestion {
@@ -184,20 +153,6 @@ function formatCorrectAnswer(q: ReviewQuestion) {
   // Trả lời ngắn nhiều đáp án đúng ("520/519,62") → "520 hoặc 519,62" (phân số "1/2" giữ nguyên)
   if (q.type === "SHORT_ANSWER") return shortAnswerOptions(raw).join(" hoặc ");
   return raw.includes("|") ? raw.split("|").join(" hoặc ") : raw;
-}
-
-function hasAnswer(ans: ReviewAnswer | undefined) {
-  if (!ans) return false;
-  if (ans.answerProvided && ans.answerProvided.trim()) return true;
-  return ans.subAnswers?.some((s) => !!s.answerProvided?.trim()) ?? false;
-}
-
-function getStatus(q: ReviewQuestion, ans: ReviewAnswer | undefined): Status {
-  if (q.points === 0) return "ungraded";
-  if (q.type === "ESSAY" && ans && ans.isCorrect === null) return "pending";
-  if (ans?.isCorrect === true) return "correct";
-  if (!hasAnswer(ans)) return "blank";
-  return "wrong";
 }
 
 // Màu theo trạng thái: đúng = xanh lá, sai = đỏ hồng, bỏ trống = xám, chờ chấm = tím, không tính điểm = vàng
@@ -250,6 +205,7 @@ export function ResultReview({
   solutionVideos,
   sections,
   answers,
+  counts,
   canSeeAnswers,
   isTeacher,
   redoNotes,
@@ -284,12 +240,6 @@ export function ResultReview({
       ),
     [sections, answerMap],
   );
-
-  const counts = useMemo(() => {
-    const c: Record<Status, number> = { correct: 0, wrong: 0, blank: 0, pending: 0, ungraded: 0 };
-    flat.forEach((f) => c[f.status]++);
-    return c;
-  }, [flat]);
 
   // Giữ ghi chú vừa lưu khi em chuyển qua lại giữa các câu
   const [notes, setNotes] = useState(redoNotes);
