@@ -20,7 +20,9 @@ import type { LeaderboardRow } from "@/lib/game/leaderboard";
 import { HomeNpcRow } from "./HomeNpcRow";
 import { StudentTasks } from "./StudentTasks";
 import { PickupPing } from "./PickupPing";
+import { cn } from "@/lib/utils";
 import { RedoCard } from "@/components/redo/RedoCard";
+import type { HomeBook } from "@/lib/redo/saved";
 import type { StudentPickupState } from "@/lib/parent-app/pickup";
 import { GuestLanding, type LandingReward } from "../landing/GuestLanding";
 
@@ -65,7 +67,7 @@ export function Dashboard({
   /** Đợt 4 app phụ huynh: thẻ "Con đang ra cổng" (null = không hiện) */
   pickup?: StudentPickupState | null;
   /** Câu sai: số câu tới ngày làm lại, số câu chưa ghi lý do */
-  redo?: { due: number; fixed: number; total: number } | null;
+  redo?: HomeBook | null;
 }) {
   applyGameConfig(gameConfig);
   const searchParams = useSearchParams();
@@ -87,6 +89,8 @@ export function Dashboard({
   const firstLessonId = firstEnrolled?.chapters?.[0]?.lessons?.[0]?.id;
   const startHref = firstLessonId ? `/watch/${firstLessonId}` : "/courses";
 
+  const paired = user?.role === "STUDENT" && !!redo && displayCourses.length === 1;
+
   // Khách: trang giới thiệu theo artifact thiết kế (không sidebar)
   if (!user) return <GuestLanding courses={courses} rewards={guestRewards ?? []} />;
 
@@ -105,7 +109,7 @@ export function Dashboard({
           {/* Carousel Slider (Temporarily hidden due to no data) */}
           {/* <HomeCarousel /> */}
 
-          {user?.role === "STUDENT" && redo && <RedoCard {...redo} />}
+          {redo && <div className={paired ? "lg:hidden" : undefined}><RedoCard {...redo} /></div>}
 
           {user?.role === "STUDENT" && (
             <StudentHero
@@ -119,6 +123,14 @@ export function Dashboard({
               userId={user?.id}
               shopOpen={canUseShop(user)}
             />
+          )}
+
+          {/* 30/12 thầy: một khoá thì thẻ bị kéo hết màn hình, cắt mất ảnh bìa. Máy tính xếp cạnh sổ lỗi */}
+          {paired && redo && (
+            <div className="hidden gap-6 lg:grid lg:grid-cols-2">
+              <CourseCard course={displayCourses[0]} progress={displayCourses[0].progress} layout="feature" />
+              <RedoCard {...redo} tall />
+            </div>
           )}
 
           {user?.role === "STUDENT" && pickup && <PickupPing state={pickup} />}
@@ -135,7 +147,7 @@ export function Dashboard({
           {user && user.role !== "STUDENT" && <GoosePoster />}
 
           {/* Course Catalog / Learning Progress */}
-          <section id="lo-trinh" className="space-y-6 scroll-mt-24">
+          <section id="lo-trinh" className={cn("space-y-6 scroll-mt-24", paired && "lg:hidden")}>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-blue-100 pb-3">
               <div className="space-y-1.5">
                 <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">

@@ -36,7 +36,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
       <header className="flex items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
         <div className="min-w-0">
-          <h1 className="text-xl font-black text-slate-900">Làm lại câu sai</h1>
+          <h1 className="text-xl font-black text-slate-900">Sổ lỗi học sinh</h1>
           <p className="text-sm font-semibold text-slate-500">Mở ra là bài mới nhất. Câu sai quay lại với em sau ba ngày.</p>
         </div>
       </header>

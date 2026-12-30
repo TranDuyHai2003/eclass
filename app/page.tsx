@@ -14,7 +14,7 @@ import { unstable_cache } from "next/cache";
 import { loadGameConfig } from "@/lib/game/game-config";
 import { hasXu } from "@/lib/points/shop-access";
 import { studentPickupState } from "@/lib/parent-app/pickup";
-import { redoCounts } from "@/lib/redo/service";
+import { homeBook } from "@/lib/redo/saved";
 
 /** Quà đang mở cho mọi lớp (không gắn lớp riêng) — hiện ở trang chủ khách, cache 60 giây */
 const getGuestRewards = unstable_cache(
@@ -59,7 +59,7 @@ export default async function Home() {
     isStudent && isPointsEnabled() ? getAvatar(uid).then((a) => a.config).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { isApproved: true, isDemo: true, studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
     isStudent ? studentPickupState(uid).catch(() => null) : Promise.resolve(null),
-    isStudent ? redoCounts(uid).catch(() => null) : Promise.resolve(null),
+    isStudent ? homeBook(uid).catch(() => null) : Promise.resolve(null),
   ]);
   // Top 3 Bảng Vàng khối mình (cache 60 giây, che tên demo ngoài cache) + câu thoại NPC (tính ở server, xác định)
   const grade = me?.studyClass?.grade ?? null;

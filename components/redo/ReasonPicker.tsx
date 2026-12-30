@@ -9,12 +9,12 @@ import { BOOK_PATH } from "@/lib/redo/config";
 import { nextDue } from "@/lib/redo/logic";
 import { isPreview } from "@/lib/redo/preview";
 import { QUICK_COLORS } from "@/lib/redo/notebook";
-import { QUICK_REASONS, GROUPS, NOTE_MAX, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
+import { QUICK_REASONS, GROUPS, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
 import { topicsFor, type Area } from "@/lib/redo/topics";
 import { askedKey, isOptional, pickedText, type Guess, type Level } from "@/lib/redo/traps";
 import { cn } from "@/lib/utils";
 import { LevelChip } from "./LevelChip";
-import { TryAgain, type Retry } from "./TryAgain";
+import { NoteField } from "./NoteField";
 import { ICON } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
@@ -43,7 +43,6 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
     setNote(text);
     onDraft?.(text);
   };
-  const [writing, setWriting] = useState(!!initialNote);
   const [busy, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -68,14 +67,8 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
     <div ref={box} className="scroll-mt-20 space-y-3" data-testid="reason-picker" data-step={step}>
       {step === "group" && (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-1 text-sm text-slate-600">
-            <span aria-live="polite">{busy ? "Đang lưu…" : onDraft ? "" : "Chạm một lý do để lưu."}</span>
-            <button type="button" disabled={busy} onClick={() => setWriting(!writing)} aria-expanded={writing} className="min-h-11 font-bold text-blue-700" data-testid="future-note">{writing ? "Thu gọn ghi chú" : "Ghi chú cho lần sau"}</button>
-          </div>
-          {writing && <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)}
-            onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX}
-            aria-label="Ghi chú cho lần sau" placeholder="Ghi chú rồi chọn lý do bên dưới" data-testid="quick-note"
-            className="w-full rounded-xl border-2 border-blue-200 bg-amber-50 p-3 text-base text-slate-900" />}
+          <NoteField value={note} onChange={changeNote} disabled={busy} placeholder="Hoặc gõ: em nhầm dấu lúc chuyển vế" testId="quick-note" />
+          <p className="text-sm font-bold text-slate-700" aria-live="polite">{busy ? "Đang lưu…" : "Chạm một lý do là lưu vào sổ"}</p>
           <div className="grid grid-cols-2 gap-2" data-testid="four-reasons">
             {QUICK_REASONS.map((r) => <button type="button" key={r.code} data-quick={r.code} disabled={busy}
               onClick={() => send(r.code, note)} className="flex min-h-12 items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-left text-sm font-bold text-blue-950 hover:border-blue-500 hover:bg-blue-50">
@@ -126,10 +119,7 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
             </div>
             <button type="button" onClick={() => setPicked(null)} disabled={busy} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-bold text-blue-700 hover:bg-blue-100" data-testid="reason-change">Đổi</button>
           </div>
-          <label className="block text-sm font-bold text-slate-800">Ghi chú cho lần sau{!picked.needNote && " (tùy chọn)"}
-          <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX} autoComplete="off" data-testid="reason-note"
-            aria-label="Ghi chú cho lần sau" placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ví dụ: Nhớ xét điều kiện trước khi bình phương."}
-            className="mt-1 min-h-20 w-full rounded-xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500" /></label>
+          <NoteField value={note} onChange={changeNote} disabled={busy} placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ghi thêm nếu em muốn"} testId="reason-note" />
           <div className="flex items-center gap-2">
             {cancel}
             <button type="button" onClick={save} disabled={!ready || busy} data-testid="reason-save" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-base font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 sm:flex-none sm:px-8">
@@ -194,9 +184,6 @@ export function GuessBox({ itemId, guess, type, onSaved, onOther }: { itemId: st
 export interface ReviewInvite {
   /** Câu này có được mời ghi không; câu khác chỉ có một nút nhỏ */
   invited: boolean;
-  solutionOpen: boolean;
-  /** Để em thử lại ngay khi chưa mở lời giải */
-  retry: Retry | null;
   /** Câu được mời tiếp theo mà em chưa ghi */
   next: { label: string; go: () => void } | null;
   /** Số điểm mất ở các câu em ghi là nhầm lẫn trong bài này */
@@ -223,16 +210,15 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
             <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700 [overflow-wrap:anywhere]">
               <b className="font-black">{reasonOf(saved.reason)?.label}</b>{saved.note && `: ${saved.note}`}
               {reasonOf(saved.reason)?.fix && <span className="block">{saved.reason === UNSURE ? "" : "Lần sau: "}{reasonOf(saved.reason)?.fix}</span>}
-              <span className="block text-slate-500">{saved.closed ? "Câu này em không cần làm lại." : isOptional(level) ? "Câu nâng cao, em không bắt buộc làm lại." : saved.nextDueAt && isAhead(saved.nextDueAt) ? `${dayLabel(saved.nextDueAt)} em làm lại câu này nhé.` : "Câu này em vẫn cần làm lại một lần."}</span>
+              {!saved.closed && <span className="block text-slate-500">{isOptional(level) ? "Câu nâng cao, em không bắt buộc làm lại." : saved.nextDueAt && isAhead(saved.nextDueAt) ? `${dayLabel(saved.nextDueAt)} em làm lại câu này nhé.` : "Câu này em vẫn cần làm lại một lần."}</span>}
             </p>
             <button type="button" onClick={() => setEdit(true)} className="min-h-11 shrink-0 rounded-lg px-2 py-1 text-sm font-bold text-blue-700 hover:bg-blue-50">Sửa</button>
           </div>
           {saved.before && <p className="mt-1 text-sm font-semibold text-slate-700" data-testid="reason-before">Lỗi này em từng bị {saved.before.count} lần, gần nhất hôm {shortDay(saved.before.lastAt)}.</p>}
           {!invite.next && invite.carelessLost >= 0.01 && <p className="mt-2 border-t border-amber-200 pt-2 text-sm font-bold text-slate-800" data-testid="careless-lost">Theo lỗi em ghi, bài này em mất {points(invite.carelessLost)} điểm vì nhầm lẫn.</p>}
-          {invite.retry && !invite.solutionOpen && <TryAgain {...invite.retry} />}
           <div className="mt-3 flex flex-wrap gap-2">
           {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={small}>Ghi lý do {invite.next.label}</button>}
-          {!isPreview(itemId) && <Link href={BOOK_PATH} prefetch={false} data-testid="open-book" className={small}>Mở sổ của em</Link>}
+          <Link href={isPreview(itemId) ? "/teacher/redo" : BOOK_PATH} prefetch={false} data-testid="open-book" className={small}>{isPreview(itemId) ? "Xem sổ lỗi học sinh" : "Mở sổ của em"}</Link>
           </div>
         </>
       ) : guess && (
