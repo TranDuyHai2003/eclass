@@ -21,7 +21,8 @@ export function category(code: string | null, level: Level = "") {
 
 /** Câu còn phải làm lại lên đầu, câu xong xuống cuối; cùng loại thì câu mới sai lên trước */
 const RANK = { open: 0, saved: 1, noted: 3, done: 4 } as const;
-const rank = (i: BookItem) => (i.state === "open" && isOptional(i.level) ? 2 : i.saved && i.doneAt ? 4 : RANK[i.state]);
+export const isSolved = (i: BookItem) => i.state === "done" || !!(i.saved && i.doneAt);
+const rank = (i: BookItem) => (i.state === "open" && isOptional(i.level) ? 2 : isSolved(i) ? 4 : RANK[i.state]);
 export const byNeed = (a: BookItem, b: BookItem) => rank(a) - rank(b) || +new Date(b.wrongAt) - +new Date(a.wrongAt);
 
 /** Mỗi câu thuộc đúng một nhóm trong chương. Câu em tự lưu và câu chưa ghi lý do đứng riêng */
@@ -61,7 +62,7 @@ export function chapterIndex(items: readonly BookItem[], outline: readonly BookC
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return { id, rows, counts, title: rows[0].chapterTitle, course: rows[0].courseTitle,
-      done: rows.filter((i) => i.state === "done").length };
+      done: rows.filter(isSolved).length };
   }).concat(outline.filter((c) => !chapters.has(c.id)).map((c) => ({ id: c.id, rows: [], counts: new Map(), title: c.title, course: c.course, done: 0 })))
     .sort((a, b) => place(a.id) - place(b.id) || +new Date(b.rows[0]?.wrongAt ?? 0) - +new Date(a.rows[0]?.wrongAt ?? 0));
 }

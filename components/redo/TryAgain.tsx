@@ -28,7 +28,7 @@ export function TryAgain({ q, picked }: Retry) {
           <p className="mb-2 text-sm font-bold text-slate-800">{tried.length ? "Chưa đúng, em còn một lượt." : "Chưa xem lời giải, em thử lại ngay?"}</p>
           {mc ? (
             <div className="flex gap-2">
-              {["A", "B", "C", "D"].map((o) => <button key={o} type="button" disabled={o === old} onClick={() => go(o)} aria-label={o === old ? `${o}, em đã chọn lúc nộp` : `Chọn ${o}`} data-try={o} className={cn("h-12 flex-1 touch-manipulation rounded-xl border-2 text-base font-black leading-tight", o === old ? "border-slate-200 bg-slate-100 text-slate-400" : "border-blue-200 bg-white text-blue-900 hover:border-blue-500")}>{o}{o === old && <span className="block text-[11px] font-semibold leading-none">đã chọn</span>}</button>)}
+              {["A", "B", "C", "D"].map((o) => <button key={o} type="button" disabled={o === old} onClick={() => go(o)} aria-label={o === old ? `${o}, em đã chọn lúc nộp` : `Chọn ${o}`} data-try={o} className={cn("min-h-12 flex-1 touch-manipulation rounded-xl border-2 text-base font-black leading-tight", o === old ? "border-slate-200 bg-slate-100 text-slate-400" : "border-blue-200 bg-white text-blue-900 hover:border-blue-500")}>{o}{o === old && <span className="block text-[13px] font-semibold leading-none">đã chọn</span>}</button>)}
             </div>
           ) : (
             <div className="flex gap-2">

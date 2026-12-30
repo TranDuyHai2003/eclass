@@ -105,7 +105,7 @@ function ErrorLine({ e, only }: { e: MapError; only: boolean }) {
               </li>
             ))}
           </ul>
-          {!all && e.rows.length > SHOWN && <button type="button" onClick={() => setAll(true)} className="h-10 text-sm font-bold text-blue-700 underline underline-offset-2">Xem cả {e.rows.length}</button>}
+          {!all && e.rows.length > SHOWN && <button type="button" onClick={() => setAll(true)} className="min-h-11 text-sm font-bold text-blue-700 underline underline-offset-2">Xem cả {e.rows.length}</button>}
         </div>
       </details>
     </li>

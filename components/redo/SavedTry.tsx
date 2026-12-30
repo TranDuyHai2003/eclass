@@ -23,9 +23,9 @@ export function SavedTry({ itemId, q, preview, onRight }: { itemId: string; q: {
   if (result) return <p className="sl-right" role="status" data-testid="saved-right"><CircleCheck size={20} aria-hidden /> Đúng rồi, em tự làm được câu này.</p>;
   return (
     <div className="sl-try" data-testid="saved-try">
-      <p role="status">{result === false ? "Chưa đúng. Em thử lại, hoặc mở lời giải." : "Em tự làm ra nháp rồi chọn đáp án."}</p>
+      {result === false && <p role="status">Chưa đúng. Em thử lại, hoặc mở lời giải.</p>}
       <AnswerInput q={q} answer={answer} onChange={(a) => { setAnswer(a); setResult(null); }} disabled={busy} onEnter={() => ready && send()} />
-      <button type="button" className="sl-primary" disabled={!ready || busy} onClick={send} data-testid="saved-send">{busy && <Loader2 size={18} className="animate-spin" />} Trả lời</button>
+      <button type="button" className="sl-primary" disabled={!ready || busy} onClick={send} data-testid="saved-send">{busy && <Loader2 size={18} className="animate-spin" />} {ready ? "Trả lời" : q.subs.length ? "Chọn đủ các ý" : q.type === "SHORT_ANSWER" ? "Nhập đáp án" : "Chọn đáp án"}</button>
     </div>
   );
 }

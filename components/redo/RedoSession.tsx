@@ -154,7 +154,7 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
             {q.tries > 0 && <p className="mb-2 text-sm font-semibold text-slate-500">Em đã làm lại câu này {q.tries} lần.</p>}
             {q.tries === 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-slate-500">
-                {saved ? "Đã ghi. Lỗi này là chưa vững nên em vẫn làm lại nhé." : <>Hôm {shortDay(q.wrongAt)} em sai câu này. <button type="button" onClick={() => setNoting(true)} disabled={busy} className="py-1 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-note">Ghi chú (tùy chọn)</button></>}
+                {saved ? "Đã ghi vào sổ." : <>Hôm {shortDay(q.wrongAt)} em sai câu này. <button type="button" onClick={() => setNoting(true)} disabled={busy} className="min-h-11 py-1 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-note">Ghi chú (tùy chọn)</button></>}
               </div>
             )}
             <AnswerInput q={q} answer={answer} onChange={setAnswer} disabled={busy} onEnter={() => complete && !busy && send(answer)} />
@@ -171,7 +171,7 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
 
 const noteBtn = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300";
 /** Chỉ mời khi em đã xong các câu cần làm, không đếm vào việc phải làm */
-const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Câu nâng cao dành cho lúc em muốn thử sức. <Link href={EXTRA_PATH} prefetch={false} className="inline-block py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
+const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Câu nâng cao dành cho lúc em muốn thử sức. <Link href={EXTRA_PATH} prefetch={false} className="inline-block min-h-11 py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
 const BookLink = () => <Link href={BOOK_PATH} prefetch={false} className={noteBtn}><NotebookPen className="h-4 w-4" /> Sổ lỗi của em</Link>;
 
 function Shell({ children }: { children: React.ReactNode }) {

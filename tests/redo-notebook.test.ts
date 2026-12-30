@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
+import { trimWorkspace } from "@/lib/redo/workspace-lines";
 import { category, chapterIndex, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
@@ -17,6 +18,32 @@ function row(id: string, code: string | null, n = Date.now(), chapter = "A"): Bo
     reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", area: { grade: 12, topic: null }, guess: null };
 }
+test("Giữ nội dung trong ngoặc nếu không phải nhãn phân môn", () => {
+  const title = chapterName("CHƯƠNG 1 (HÌNH HỌC KHÔNG GIAN): QUAN HỆ SONG SONG");
+  assert.equal(title.part, "");
+  assert.match(title.name, /hình học không gian.*quan hệ song song/i);
+  assert.equal(chapterName("Chương 1 (ĐẠI SỐ): Hàm số").part, "Đại số");
+});
+
+test("Câu hay đã làm đúng vẫn ở ngăn cũ và tính đúng một lần trong tuần", () => {
+  const now = new Date();
+  const item: BookItem = { ...row("a", null), state: "saved", saved: { attemptId: "a", questionId: "q", subs: [] } };
+  assert.equal(chapterIndex([item])[0].done, 0);
+  item.doneAt = now;
+  assert.equal(chapterIndex([item])[0].done, 1);
+  assert.equal(shelfOf(item), "saved");
+  assert.equal(weekNote([item], now), "Bảy ngày qua em làm lại đúng 1 câu.");
+  assert.equal(weekNote([item], new Date(+now + 7 * 86400000)), "");
+});
+
+test("Chỉ cắt nhãn Bài làm ở cuối đề, không cắt khi còn nội dung", () => {
+  const segment = { page: 1, top: 10, bottom: 50 };
+  const lines = [{ top: 11, text: "Câu 18" }, { top: 32, text: "Bài làm: ..." }, { top: 36, text: "……" }];
+  assert.equal(trimWorkspace(segment, lines).bottom, 31.8);
+  assert.equal(trimWorkspace(segment, [...lines, { top: 40, text: "d) Tìm x" }]), segment);
+  assert.equal(trimWorkspace(segment, []), segment);
+});
+
 test("Bốn lựa chọn có mã riêng và chỉ nhầm lẫn thuộc nhóm sơ suất", () => {
   assert.equal(QUICK_REASONS.length, 4);
   assert.equal(new Set(ALL_REASONS.map((r) => r.code)).size, ALL_REASONS.length);

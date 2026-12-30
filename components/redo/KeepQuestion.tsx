@@ -10,9 +10,10 @@ import { NOTE_MAX } from "@/lib/redo/reasons";
 const btn = "inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:border-blue-300 disabled:opacity-50";
 
 /** Lưu, sửa ghi chú hoặc bỏ lưu một câu; thầy xem thử thì không gửi gì lên máy chủ */
-export function useKeep(attemptId: string, questionId: string, preview: boolean, onChange: (m: SavedMark | null) => void) {
+export function useKeep(attemptId: string, questionId: string, preview: boolean, onChange: (m: SavedMark | null) => void, onRemoving?: () => void) {
   const [busy, start] = useTransition();
   const send = (keep: boolean, note?: string, done?: () => void) => start(async () => {
+    if (!keep) onRemoving?.();
     const r: SaveResult = preview ? { success: true, saved: keep ? { note: note?.trim() || null } : null } : await keepQuestion(attemptId, questionId, keep, note).catch(() => ({ success: false as const, error: "Mất mạng, em thử lại nhé." }));
     if (!r.success) return void toast.error(r.error);
     onChange(r.saved);
