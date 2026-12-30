@@ -52,7 +52,18 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: #172564;
+    /* Trời đêm có sẵn trong CSS (cùng màu với #sky, #mist của EveningScene) để hiện ngay, không chờ JS vẽ tranh */
+    background:
+      radial-gradient(circle 48vw at 24% 35%, #638dffad, #1f56fc00),
+      radial-gradient(circle 36vw at 87% 40%, #638dffad, #1f56fc00),
+      linear-gradient(
+        #0b1548,
+        #1c3792 32%,
+        #6265c1 54%,
+        #f198bf 69%,
+        #ffce92 79%,
+        #645691
+      );
   }
   .panel {
     min-width: 0;
