@@ -207,7 +207,7 @@ try {
   await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { dueAt: new Date(Date.now() - 1000) } });
 
   await step("Sổ nói đúng một câu nên thử hôm nay, bấm vào là tới đúng câu đó", async () => {
-    await b.goto("/lam-lai/so-loi", /Hôm nay, một câu thôi/);
+    await b.goto("/lam-lai/so-loi", /Gợi ý hôm nay/);
     const name = await b.ev(`return document.querySelector('[data-testid="today"] h2').firstChild.textContent`);
     await click(testid("today-go"));
     await waitFor(testid("redo-label"));

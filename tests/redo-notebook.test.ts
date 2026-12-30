@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { category, chapterIndex, searchBook } from "@/lib/redo/notebook";
-import { kindOf } from "@/lib/redo/notebook";
+import { byNeed, kindOf } from "@/lib/redo/notebook";
 import { todayFor, weekNote } from "@/lib/redo/today";
 import { cleanGoal, coverOf, GOAL_MAX } from "@/lib/redo/cover";
 import { recurringTips } from "@/lib/redo/recurring";
@@ -24,7 +24,13 @@ test("Bốn lựa chọn có mã riêng và chỉ nhầm lẫn thuộc nhóm sơ
   }
 });
 test("Không đoán mức điểm hay biến chưa rõ lý do thành chưa biết làm", () => {
-  for (const code of [null, UNSURE, "OX12.DISTABS", "unknown"]) assert.equal(category(code), "other");
+  for (const code of [null, UNSURE, "unknown", "GIO.OTHER"]) assert.equal(category(code), "other");
+  // Lỗi cụ thể về cách làm: theo mức của câu, không theo điểm của em
+  assert.equal(category("OX12.DISTABS"), "SO.BASIC");
+  assert.equal(category("OX12.DISTABS", "TB"), "SO.BASIC");
+  assert.equal(category("OX12.DISTABS", "NC"), "SO.HIGH");
+  assert.equal(category("TINH.MOVE", "NC"), "SO.SLIP");
+  assert.equal(category("CACH.START"), "SO.NEW");
   assert.equal(category("TINH.MOVE"), "SO.SLIP");
 });
 test("Hai chương trùng tên vẫn tách biệt, giữ cả câu chưa phân loại và nhầm lẫn", () => {
@@ -97,7 +103,8 @@ test("Mỗi câu vào đúng một nhóm: tự lưu, chưa ghi, bốn lý do nha
   assert.equal(kindOf({ reason: null }), "none");
   assert.equal(kindOf({ reason: UNSURE }), "none");
   assert.equal(kindOf({ reason: "TINH.MOVE" }), "SO.SLIP");
-  assert.equal(kindOf({ reason: "OX12.DISTABS" }), "other");
+  assert.equal(kindOf({ reason: "OX12.DISTABS" }), "SO.BASIC");
+  assert.equal(kindOf({ reason: "GIO.OTHER" }), "other");
   assert.equal(kindOf({ reason: null, saved: { attemptId: "a", questionId: "q" } }), "saved");
 });
 test("Câu hôm nay: đã tới hẹn, câu dễ trước, bỏ câu nâng cao, câu xong và câu tự lưu", () => {
@@ -127,7 +134,7 @@ test("Ghi nhận bảy ngày: chỉ đếm câu tự làm lại đúng, chưa c�
   const now = new Date("2026-12-30T08:00:00+07:00"), a = row("a", null), b = row("b", null), c = row("c", "SO.SLIP");
   a.state = b.state = "done"; c.state = "noted";
   a.doneAt = new Date(+now - 86400000); b.doneAt = new Date(+now - 8 * 86400000);
-  assert.equal(weekNote([a, b, c], now), "Bảy ngày qua em đã tự làm lại đúng 1 câu.");
+  assert.equal(weekNote([a, b, c], now), "Bảy ngày qua em làm lại đúng 1 câu.");
   assert.equal(weekNote([b, c], now), "");
 });
 test("Bìa: màu lạ thì về màu mặc định, mục tiêu được cắt gọn", () => {
@@ -136,4 +143,10 @@ test("Bìa: màu lạ thì về màu mặc định, mục tiêu được cắt g
   assert.equal(cleanGoal("   "), null);
   assert.equal(cleanGoal(5), null);
   assert.equal(cleanGoal("a".repeat(200))!.length, GOAL_MAX);
+});
+
+test("Trong chương: câu còn phải làm lên đầu, câu nâng cao tuỳ chọn sau, câu đã xong xuống cuối", () => {
+  const done = row("done", null, 9), slip = row("slip", "SO.SLIP", 8), hard = row("nc", null, 7), old = row("old", null, 1), fresh = row("new", null, 5), kept = row("luu:1", null, 6);
+  done.state = "done"; slip.state = "noted"; hard.level = "NC"; kept.state = "saved";
+  assert.deepEqual([done, slip, hard, old, fresh, kept].sort(byNeed).map((i) => i.itemId), ["new", "old", "luu:1", "nc", "slip", "done"]);
 });

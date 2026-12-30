@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { StudentNotebook } from "@/components/redo/StudentNotebook";
-import { isRedoEnabled } from "@/lib/redo/config";
+import { isRedoEnabled, redoClassOpen } from "@/lib/redo/config";
 import { getErrorBook } from "@/lib/redo/book";
 import { coverInfo } from "@/lib/redo/saved";
 
@@ -17,5 +17,6 @@ export default async function ErrorBookPage() {
   if (!isRedoEnabled()) redirect("/");
   if (!(session.user as { isApproved?: boolean }).isApproved) redirect("/profile");
   const [book, cover] = await Promise.all([getErrorBook(session.user.id), coverInfo(session.user.id)]);
+  if (!redoClassOpen(cover.className)) redirect("/");
   return <StudentNotebook book={book} cover={cover} />;
 }

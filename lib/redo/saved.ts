@@ -1,7 +1,7 @@
 /** Câu em tự lưu vào sổ và bìa sổ. Câu sai đã tự vào sổ (RedoItem) nên ở đây chỉ nhận câu khác */
 import { prisma } from "@/lib/prisma";
 import { isRedoEnabled, redoClassOpen } from "./config";
-import { COVERS, cleanGoal } from "./cover";
+import { COVERS, NO_NAME, cleanGoal } from "./cover";
 import { NOTE_MAX } from "./reasons";
 
 export interface SavedMark { note: string | null }
@@ -41,6 +41,8 @@ export async function saveQuestion(userId: string, input: { attemptId: string; q
 
 export async function saveCover(userId: string, color: unknown, goal: unknown): Promise<{ success: true; color: string; goal: string | null } | { success: false; error: string }> {
   if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, studyClass: { select: { name: true } } } });
+  if (u?.role !== "STUDENT" || !redoClassOpen(u.studyClass?.name)) return { success: false, error: "Sổ chưa mở cho lớp của em." };
   const data = { color: COVERS.find((c) => c.id === color)?.id ?? COVERS[0].id, goal: cleanGoal(goal) };
   await prisma.redoCover.upsert({ where: { userId }, create: { userId, ...data }, update: data });
   return { success: true, ...data };
@@ -49,5 +51,5 @@ export async function saveCover(userId: string, color: unknown, goal: unknown): 
 /** Nhãn vở của một em */
 export async function coverInfo(userId: string): Promise<{ name: string; className: string; color: string; goal: string | null }> {
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, studyClass: { select: { name: true } }, redoCover: { select: { color: true, goal: true } } } });
-  return { name: u?.name?.trim() || "Chưa có tên", className: u?.studyClass?.name ?? "", color: u?.redoCover?.color ?? "", goal: u?.redoCover?.goal ?? null };
+  return { name: u?.name?.trim() || NO_NAME, className: u?.studyClass?.name ?? "", color: u?.redoCover?.color ?? "", goal: u?.redoCover?.goal ?? null };
 }

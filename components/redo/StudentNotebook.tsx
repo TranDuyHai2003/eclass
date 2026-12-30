@@ -7,12 +7,12 @@ import { ArrowLeft, ArrowRight, Bookmark, ChevronDown, ChevronRight, CircleCheck
 import type { ErrorBook, BookItem } from "@/lib/redo/book";
 import { EXTRA_PATH, REDO_PATH, REMINDER_DAYS } from "@/lib/redo/config";
 import { coverOf } from "@/lib/redo/cover";
-import { category, chapterIndex, kindOf, QUICK_COLORS, searchBook } from "@/lib/redo/notebook";
+import { byNeed, chapterIndex, kindOf, QUICK_COLORS, searchBook } from "@/lib/redo/notebook";
 import { QUICK_REASONS, reasonOf } from "@/lib/redo/reasons";
 import { recurringTips } from "@/lib/redo/recurring";
 import { todayFor, weekNote } from "@/lib/redo/today";
 import { askedKey, isOptional } from "@/lib/redo/traps";
-import { BookCover, type CoverInfo } from "./BookCover";
+import { BookCover, bookTitle, type CoverInfo } from "./BookCover";
 import { BookQuestion } from "./BookQuestion";
 import { KeepNote, useKeep } from "./KeepQuestion";
 import { dayLabel, isAhead, shortDay } from "./day-label";
@@ -75,9 +75,14 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
     return { ...i, notedAt: book.asOf, reason: s.reason, note: s.note, dueAt: s.nextDueAt ?? i.dueAt,
       state: i.state === "done" ? "done" : s.closed ? "noted" : "open" };
   }), [all, removed, book.asOf, updates]);
-  const chapters = useMemo(() => chapterIndex(items), [items]);
+  // Thứ tự lấy theo lúc mở sổ: em vừa ghi xong một câu thì câu đó đứng yên, không nhảy chỗ
+  const place = useMemo(() => new Map([...all].sort(byNeed).map((i, n) => [i.itemId, n])), [all]);
+  const chapters = useMemo(() => {
+    const order = (a: BookItem, b: BookItem) => place.get(a.itemId)! - place.get(b.itemId)!;
+    return chapterIndex(items).map((c) => ({ ...c, rows: c.rows.sort(order) }));
+  }, [items, place]);
   const chapter = chapters.find((c) => c.id === selected);
-  const scope = useMemo(() => chapter?.rows ?? chapters.flatMap((c) => c.rows).sort((a,b) => +new Date(b.wrongAt) - +new Date(a.wrongAt)), [chapter, chapters]);
+  const scope = useMemo(() => chapter?.rows ?? chapters.flatMap((c) => c.rows).sort((a, b) => place.get(a.itemId)! - place.get(b.itemId)!), [chapter, chapters, place]);
   const tips = useMemo(() => recurringTips(scope, book.asOf), [scope, book.asOf]);
   const done = scope.filter((i) => i.state === "done").length;
   const notes = scope.filter((i) => i.note);
@@ -123,7 +128,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
       return;
     }
     setEditing("");
-    if (filter !== "everything" && filter !== "all" && filter !== "done" && filter !== "notes" && !item.saved) setFilter(category(s.reason));
+    if (filter !== "everything" && filter !== "all" && filter !== "done" && filter !== "notes" && !item.saved) setFilter(kindOf({ reason: s.reason, level: item.level }));
     if (filter === "notes" && !s.note) setFilter("all");
   };
   // Render the draft index only on navigation, not on each keystroke.
@@ -146,14 +151,14 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
     setShow(6);
   };
   const theme = coverOf(cover.color);
-  const heading = searching ? "Kết quả tìm kiếm" : filter === "notes" ? "Nhắn mình lần sau" : filter === "done" ? "Đã làm lại đúng" : filter === "saved" ? "Em tự lưu" : filter === "all" || filter === "everything" ? "Tất cả các câu" : filter === "none" ? "Chưa ghi lý do" : QUICK_REASONS.find((r) => r.code === filter)?.label ?? "Lỗi khác";
+  const heading = searching ? "Kết quả tìm kiếm" : filter === "notes" ? "Ghi chú cho lần sau" : filter === "done" ? "Đã làm lại đúng" : filter === "saved" ? "Em tự lưu" : filter === "all" || filter === "everything" ? "Tất cả các câu" : filter === "none" ? "Chưa ghi lý do" : QUICK_REASONS.find((r) => r.code === filter)?.label ?? "Lỗi khác";
   // Nhãn nào chưa có câu thì không bày ra, để trang đỡ rối
   const chips = [
     { key: chapter ? "all" : "everything", n: scope.length, label: "Tất cả", id: "all" },
     ...(chapter ? [{ key: "none", n: chapter.counts.get("none") ?? 0, label: "Chưa ghi lý do", id: "none" }, { key: "other", n: chapter.counts.get("other") ?? 0, label: "Lỗi khác", id: "other" }] : []),
     { key: "done", n: done, label: "Làm lại đúng", id: "done" },
     { key: "saved", n: kept.length, label: "Em tự lưu", id: "saved" },
-    { key: "notes", n: notes.length, label: "Lời nhắn", id: "notes" },
+    { key: "notes", n: notes.length, label: "Ghi chú", id: "notes" },
   ].filter((c) => c.n > 0 || filter === c.key);
   const chipRow = <div className="sl-chips" role="group" aria-label="Xem theo">
     {chips.map((t) => <button key={t.id} data-testid={"book-tab-" + t.id} aria-pressed={!overview && (filter === t.key || (t.id === "all" && filter === "all"))} onClick={() => switchTo(selected, t.key)}>{t.label} <b>{t.n}</b></button>)}
@@ -168,11 +173,11 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
       <div className="sl-paper">
       {(!overview || searching) && <header className="sl-head">
         {chapter?.course && <p className="sl-kicker">{chapter.course}</p>}
-        <h1>{chapter?.title ?? "Sổ lỗi của em"}</h1>
+        <h1>{chapter?.title ?? bookTitle(cover.name)}</h1>
       </header>}
       {items.length === 0 ? <p className="sl-empty">Trang đầu tiên đang chờ em. Nộp bài xong, câu nào cần xem lại sẽ tự vào sổ, em không phải chép.</p> : <>
         {overview && !searching && (today.item ? <section className="sl-today" data-testid="today">
-          <p className="sl-kicker">Hôm nay, một câu thôi</p>
+          <p className="sl-kicker">Gợi ý hôm nay</p>
           <h2>{today.item.label}<small>{today.item.testTitle}</small></h2>
           <p>{today.why}</p>
           <div className="sl-today-tools">
@@ -182,15 +187,15 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         </section> : today.nextDueAt && <p className="sl-rest" data-testid="rest"><CircleCheck size={20} aria-hidden/> <span>Hôm nay em không có câu nào phải làm lại. Hẹn em {dayLabel(today.nextDueAt).toLowerCase()}.</span></p>)}
         {pending.length > 0 && <div className="sl-drafts">
           <button type="button" data-testid="resume-note" onClick={() => resume(pending[0])}>
-            <PencilLine size={16} aria-hidden/> Viết tiếp lời nhắn, {pending[0].label.toLowerCase()}
+            <PencilLine size={16} aria-hidden/> Viết tiếp ghi chú, {pending[0].label.toLowerCase()}
           </button>
           <small>{pending.length > 1 ? pending.length + " bản nháp" : pending[0].testTitle}. Chỉ giữ khi em còn mở sổ.</small>
         </div>}
         {overview && !searching && filter === "all" && tips.length > 0 && <aside className="sl-tip" data-testid="tips"><h2>Trước khi nộp bài, em nhớ</h2><ul>{tips.map((t) => <li key={t.code}>{t.fix} <small>{t.label}: em đã ghi ở {t.papers} bài trong {REMINDER_DAYS} ngày qua.</small></li>)}</ul></aside>}
-        {overview && items.length > 6 && <div className="sl-search" role="search">
+        {overview && (items.length > 6 || searching) && <div className="sl-search" role="search">
           <Search size={19} aria-hidden/>
           <input ref={searchBox} type="text" inputMode="search" maxLength={120} autoComplete="off"
-            value={query} data-testid="book-search" aria-label="Tìm trong sổ" placeholder="Tìm chương, bài, lời nhắn"
+            value={query} data-testid="book-search" aria-label="Tìm trong sổ" placeholder="Tìm chương, bài, ghi chú"
             onChange={(e) => changeSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Escape") changeSearch(""); }}/>
           {query && <button aria-label="Xóa từ tìm kiếm" type="button" onClick={() => { changeSearch(""); searchBox.current?.focus(); }}><X size={18}/></button>}
@@ -215,7 +220,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
           </div>}
           {!searching && chipRow}
           <h2 aria-live="polite">{heading} <small>{rows.length} câu</small></h2>
-          {!rows.length && <p className="sl-empty">{searching ? "Chưa tìm thấy câu phù hợp. Em thử gõ vài từ ngắn hơn nhé." : filter === "notes" ? "Khi ghi lỗi, em có thể để lại một lời nhắn ngắn. Lời nhắn sẽ nằm ở đây." : filter === "saved" ? "Ở màn xem kết quả, gặp câu hay hoặc câu đúng nhờ đoán, em bấm Lưu vào sổ." : "Chưa có câu nào trong mục này."}</p>}
+          {!rows.length && <p className="sl-empty">{searching ? "Chưa tìm thấy câu phù hợp. Em thử gõ vài từ ngắn hơn nhé." : filter === "notes" ? "Khi ghi lỗi, em có thể viết một ghi chú ngắn. Ghi chú sẽ nằm ở đây." : filter === "saved" ? "Ở màn xem kết quả, gặp câu hay hoặc câu đúng nhờ đoán, em bấm Lưu vào sổ." : "Chưa có câu nào trong mục này."}</p>}
           <div data-testid="book-list">{rows.slice(0,show).map((i) => <Entry key={i.itemId} i={i} preview={preview}
             place={!chapter} onChapter={searching ? () => switchTo(i.chapterId) : undefined}
             returning={returnItem === i.itemId} onLeave={() => remember(i.itemId)}
@@ -240,7 +245,7 @@ const status = (i: BookItem) =>
     : i.state === "done" && i.doneAt ? "Đã làm lại đúng hôm " + shortDay(i.doneAt)
     : i.state === "noted" ? "Nhầm lẫn, không cần làm lại"
     : isOptional(i.level) ? "Nâng cao, không bắt buộc"
-    : isAhead(i.dueAt) ? "Hẹn làm lại " + dayLabel(i.dueAt).toLowerCase() : "Tới hẹn làm lại";
+    : isAhead(i.dueAt) ? "Hẹn làm lại " + dayLabel(i.dueAt).toLowerCase() : "Chưa làm lại";
 
 function Entry({ i, preview, place, onChapter, returning, onLeave, sheet, onSheet, editing, onEdit, draft, onDraft, refused, onRefuse, onSaved, onRemoved }: {
   i: BookItem; preview: boolean; /** Ghi kèm tên chương */ place: boolean; onChapter?: () => void; returning: boolean; onLeave: () => void;
@@ -256,21 +261,25 @@ function Entry({ i, preview, place, onChapter, returning, onLeave, sheet, onShee
     <div className="sl-entry-top">
       <h3>{i.label}</h3>
       {i.saved ? <span className="sl-tag" style={{ color: "#8a5a00" }}><Bookmark size={14} aria-hidden/> Em tự lưu</span>
-        : reason ? <span className="sl-tag" style={{ color: QUICK_COLORS[category(i.reason)] ?? "#3d5273" }}>{reason.label}</span> : null}
+        : reason ? <span className="sl-tag" style={{ color: QUICK_COLORS[kindOf(i)] ?? "#3d5273" }}><i aria-hidden/>{reason.label}</span> : null}
     </div>
     <p className="sl-where">{i.testTitle}{place && !onChapter ? ", " + i.chapterTitle : ""}</p>
-    {i.note && <blockquote>{i.note}</blockquote>}
-    {reason?.fix && !i.note && <p className="sl-fix">{reason.fix}</p>}
+    {i.note && !editing && <blockquote>{i.note}</blockquote>}
+    {reason?.fix && !i.note && !editing && <p className="sl-fix">{reason.fix}</p>}
     <p className="sl-status">{i.state === "done" && <CircleCheck size={16} aria-hidden/>}{status(i)}</p>
     <div className="sl-tools">
+      <button type="button" data-testid="book-open" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Gấp đề" : "Xem đề"} <ChevronDown size={16} className={sheet ? "rotate-180" : ""} aria-hidden/></button>
+      {/* Câu chưa làm lại thì mời thử trước; lời giải nằm trong phần Xem đề */}
       {due ? <Link href={`${isOptional(i.level) ? EXTRA_PATH + "&" : REDO_PATH + "?"}cau=${i.itemId}`} prefetch={false} onClick={onLeave} data-testid="book-redo"><RotateCcw size={15} aria-hidden/> Thử lại</Link>
-        : <button type="button" data-testid="book-open" aria-expanded={sheet} onClick={onSheet}>{sheet ? "Gấp đề" : "Xem đề"} <ChevronDown size={16} className={sheet ? "rotate-180" : ""} aria-hidden/></button>}
-      <Link href={i.href} prefetch={false} onClick={onLeave}>Lời giải</Link>
-      {(i.state !== "done" || i.reason || i.note) && <button type="button" data-testid="book-edit" aria-expanded={editing} onClick={() => onEdit(!editing)}><PencilLine size={15} aria-hidden/>{editing ? "Đóng" : draft !== undefined ? "Viết tiếp" : i.saved ? (i.note ? "Sửa" : "Nhắn mình") : i.reason ? "Sửa" : "Ghi lý do"}</button>}
+        : <Link href={i.href} prefetch={false} onClick={onLeave}>Lời giải</Link>}
+      {(i.state !== "done" || i.reason || i.note) && <button type="button" data-testid="book-edit" aria-expanded={editing} onClick={() => onEdit(!editing)}>{editing ? <X size={15} aria-hidden/> : <PencilLine size={15} aria-hidden/>}{editing ? "Đóng" : draft !== undefined ? "Viết tiếp" : i.saved ? (i.note ? "Sửa" : "Ghi chú") : i.reason ? "Sửa" : "Ghi lý do"}</button>}
     </div>
-    {sheet && <BookQuestion itemId={i.itemId} label={i.label}/>}
+    {sheet && <>
+      <BookQuestion itemId={i.itemId} label={i.label}/>
+      {due && <Link className="sl-more" data-testid="book-solution" href={i.href} prefetch={false} onClick={onLeave}>Mở lời giải</Link>}
+    </>}
     {editing && <div className="sl-editor">
-      {i.saved ? <KeepNote note={i.note} busy={keep.busy} onSave={(t) => keep.send(true, t)} onRemove={() => keep.send(false)} onCancel={() => onEdit(false)}/>
+      {i.saved ? <KeepNote note={i.note} draft={draft} onDraft={onDraft} busy={keep.busy} onSave={(t) => keep.send(true, t)} onRemove={() => keep.send(false)} onCancel={() => onEdit(false)}/>
         : asking ? <GuessBox itemId={i.itemId} guess={i.guess!} type={i.type} onSaved={onSaved} onOther={onRefuse}/>
         : <ReasonPicker itemId={i.itemId} area={i.area} reason={i.reason} note={draft ?? i.note} asked={refused && i.guess ? askedKey(i.guess) : undefined} onDraft={onDraft} onSaved={onSaved} onCancel={() => onEdit(false)}/>}
     </div>}

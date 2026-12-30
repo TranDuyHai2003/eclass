@@ -33,5 +33,5 @@ function whyNow(i: BookItem): string {
 /** Một câu ghi nhận việc em đã làm được trong bảy ngày qua; chưa có thì để trống, không chê */
 export function weekNote(items: readonly BookItem[], now: Date): string {
   const n = items.filter((i) => i.state === "done" && i.doneAt && at(i.doneAt) <= +now && +now - at(i.doneAt) < 7 * 86400_000).length;
-  return n > 0 ? `Bảy ngày qua em đã tự làm lại đúng ${n} câu.` : "";
+  return n > 0 ? `Bảy ngày qua em làm lại đúng ${n} câu.` : "";
 }

@@ -88,11 +88,13 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   })]);
   const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
   const wrong = new Set(rows.map((r) => r.questionId));
+  // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
+  const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
       chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
-      reason: r.reason, note: r.note, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
+      reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
     };
   });
   return {
@@ -125,8 +127,9 @@ export async function previewNotes(attempt: { id: string; testId: string; answer
 /** Ghi chú theo câu cho màn chữa bài của chính em: id câu → ghi chú */
 export async function notesForAttempt(userId: string, attemptId: string): Promise<Record<string, ReviewNote>> {
   const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
-  const clue = await cluesFor(rows);
-  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
+  const [clue, kept] = await Promise.all([cluesFor(rows), prisma.savedQuestion.findMany({ where: { userId, questionId: { in: rows.map((r) => r.questionId) } }, select: { questionId: true, note: true } })]);
+  const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
 }
 
 /** Tiền tố mã của câu em tự lưu, để không lẫn với mã câu sai */

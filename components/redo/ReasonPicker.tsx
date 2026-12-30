@@ -70,11 +70,11 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
         <>
           <div className="flex flex-wrap items-center justify-between gap-1 text-sm text-slate-600">
             <span aria-live="polite">{busy ? "Đang lưu…" : "Chạm một lý do để lưu."}</span>
-            <button type="button" disabled={busy} onClick={() => setWriting(!writing)} aria-expanded={writing} className="min-h-11 font-bold text-blue-700" data-testid="future-note">{writing ? "Thu gọn lời nhắn" : "Nhắn mình lần sau"}</button>
+            <button type="button" disabled={busy} onClick={() => setWriting(!writing)} aria-expanded={writing} className="min-h-11 font-bold text-blue-700" data-testid="future-note">{writing ? "Thu gọn ghi chú" : "Ghi chú cho lần sau"}</button>
           </div>
           {writing && <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)}
             onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX}
-            aria-label="Nhắn mình lần sau" placeholder="Viết lời nhắn rồi chọn lý do bên dưới" data-testid="quick-note"
+            aria-label="Ghi chú cho lần sau" placeholder="Ghi chú rồi chọn lý do bên dưới" data-testid="quick-note"
             className="w-full rounded-xl border-2 border-blue-200 bg-amber-50 p-3 text-base text-slate-900" />}
           <div className="grid grid-cols-2 gap-2" data-testid="four-reasons">
             {QUICK_REASONS.map((r) => <button type="button" key={r.code} data-quick={r.code} disabled={busy}
@@ -126,9 +126,9 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
             </div>
             <button type="button" onClick={() => setPicked(null)} disabled={busy} className="h-10 shrink-0 rounded-lg px-2 text-sm font-bold text-blue-700 hover:bg-blue-100" data-testid="reason-change">Đổi</button>
           </div>
-          <label className="block text-sm font-bold text-slate-800">Nhắn mình lần sau{!picked.needNote && " (tùy chọn)"}
+          <label className="block text-sm font-bold text-slate-800">Ghi chú cho lần sau{!picked.needNote && " (tùy chọn)"}
           <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX} autoComplete="off" data-testid="reason-note"
-            aria-label="Nhắn mình lần sau" placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ví dụ: Nhớ xét điều kiện trước khi bình phương."}
+            aria-label="Ghi chú cho lần sau" placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ví dụ: Nhớ xét điều kiện trước khi bình phương."}
             className="mt-1 min-h-20 w-full rounded-xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500" /></label>
           <div className="flex items-center gap-2">
             {cancel}

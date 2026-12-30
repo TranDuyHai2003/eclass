@@ -4,9 +4,12 @@ import { useState, useTransition } from "react";
 import { Check, Loader2, Palette } from "lucide-react";
 import { toast } from "sonner";
 import { setCover } from "@/actions/redo";
-import { COVERS, GOAL_MAX, cleanGoal, coverOf } from "@/lib/redo/cover";
+import { COVERS, GOAL_MAX, NO_NAME, cleanGoal, coverOf } from "@/lib/redo/cover";
 
 export interface CoverInfo { name: string; className: string; color: string; goal: string | null }
+
+/** Gọi tên em ngay trên bìa: "Sổ lỗi của Bình" */
+export const bookTitle = (name: string) => `Sổ lỗi của ${name && name !== NO_NAME ? name.trim().split(/\s+/).pop() : "em"}`;
 
 /** Bìa sổ với nhãn vở của riêng em. Bấm vào nhãn để đổi màu và ghi mục tiêu */
 export function BookCover({ info, week, preview, onChange }: { info: CoverInfo; /** Việc em làm được trong bảy ngày qua */ week: string; preview: boolean; onChange: (c: { color: string; goal: string | null }) => void }) {
@@ -25,7 +28,7 @@ export function BookCover({ info, week, preview, onChange }: { info: CoverInfo; 
     <header className="sl-cover">
       <div className="sl-label">
         <p className="sl-label-kicker">Thật Dễ Học Toán</p>
-        <h1>Sổ lỗi của em</h1>
+        <h1>{bookTitle(info.name)}</h1>
         <dl>
           <div><dt>Họ tên</dt><dd>{info.name}</dd></div>
           <div><dt>Lớp</dt><dd>{info.className}</dd></div>

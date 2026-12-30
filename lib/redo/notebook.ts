@@ -1,18 +1,31 @@
 import type { BookItem } from "./book";
 import { QUICK_REASONS, UNSURE, reasonOf } from "./reasons";
+import { isOptional, type Level } from "./traps";
 
 export const QUICK_COLORS: Record<string, string> = {
   "SO.SLIP": "#ba5609", "SO.BASIC": "#175ac7", "SO.HIGH": "#7949b5", "SO.NEW": "#087764",
 };
 
-export function category(code: string | null) {
+/**
+ * Lỗi cụ thể em đã nhận cũng xếp vào một trong bốn lý do của thầy, để em chỉ phải nhìn bốn ô.
+ * Mức điểm lấy từ mức của câu hỏi, không suy từ điểm của em. Chỉ lỗi hết giờ và lỗi lạ mới nằm ngoài.
+ */
+export function category(code: string | null, level: Level = "") {
   if (QUICK_REASONS.some((r) => r.code === code)) return code!;
-  if (reasonOf(code)?.group.careless) return "SO.SLIP";
-  return "other";
+  const group = reasonOf(code)?.group;
+  if (!group || code === UNSURE || group.code === "GIO") return "other";
+  if (group.careless) return "SO.SLIP";
+  if (code === "CACH.START") return "SO.NEW";
+  return isOptional(level) ? "SO.HIGH" : "SO.BASIC";
 }
 
+/** Câu còn phải làm lại lên đầu, câu xong xuống cuối; cùng loại thì câu mới sai lên trước */
+const RANK = { open: 0, saved: 1, noted: 3, done: 4 } as const;
+const rank = (i: BookItem) => (i.state === "open" && isOptional(i.level) ? 2 : RANK[i.state]);
+export const byNeed = (a: BookItem, b: BookItem) => rank(a) - rank(b) || +new Date(b.wrongAt) - +new Date(a.wrongAt);
+
 /** Mỗi câu thuộc đúng một nhóm trong chương. Câu em tự lưu và câu chưa ghi lý do đứng riêng */
-export const kindOf = (i: Pick<BookItem, "saved" | "reason">) => (i.saved ? "saved" : !i.reason || i.reason === UNSURE ? "none" : category(i.reason));
+export const kindOf = (i: Pick<BookItem, "saved" | "reason"> & { level?: Level }) => (i.saved ? "saved" : !i.reason || i.reason === UNSURE ? "none" : category(i.reason, i.level));
 
 export function chapterIndex(items: readonly BookItem[]) {
   const chapters = new Map<string, BookItem[]>();

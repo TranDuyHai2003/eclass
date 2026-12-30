@@ -10,3 +10,6 @@ export type Cover = (typeof COVERS)[number];
 export const GOAL_MAX = 60;
 export const coverOf = (id: string | null | undefined): Cover => COVERS.find((c) => c.id === id) ?? COVERS[0];
 export const cleanGoal = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, GOAL_MAX) || null : null);
+
+/** Tài khoản chưa điền họ tên */
+export const NO_NAME = "Chưa có tên";

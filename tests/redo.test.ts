@@ -841,12 +841,19 @@ describe("câu em tự lưu và bìa sổ", () => {
   });
   test("nộp lại mà câu đã lưu thành câu sai thì sổ chỉ hiện một lần", async () => {
     const s = await setup({ right: [0] });
-    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true });
+    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true, note: "đặt ẩn phụ" });
     await prisma.studentAnswer.updateMany({ where: { attemptId: s.attempt.id, questionId: s.questions[0].id }, data: { isCorrect: false } });
     await syncRedoForAttempt(s.attempt.id);
     const book = await getErrorBook(s.user.id);
     assert.equal(book.saved.length, 0);
     assert.equal(book.items.length, 3);
+    assert.equal((await redoCounts(s.user.id)).total, 3);
+    // Ghi chú đi theo câu, ở cả sổ lẫn màn chữa bài; em sửa hoặc xoá thì bản cũ không hiện lại
+    const it = await itemOf(s.user.id, s.questions[0].id);
+    assert.equal(book.items.find((i) => i.itemId === it.id)?.note, "đặt ẩn phụ");
+    assert.equal((await notesForAttempt(s.user.id, s.attempt.id))[s.questions[0].id].note, "đặt ẩn phụ");
+    await noteRedo(s.user.id, it.id, { reason: "SO.BASIC" });
+    assert.equal((await getErrorBook(s.user.id)).items.find((i) => i.itemId === it.id)?.note, null);
   });
   test("không lưu, không mở được câu của em khác, đề ẩn đáp án, câu không thuộc đề", async () => {
     const a = await setup({ right: [0] }), b = await setup({ right: [0] });
@@ -868,6 +875,8 @@ describe("câu em tự lưu và bìa sổ", () => {
     try {
       assert.equal(await savedForAttempt(s.user.id, s.attempt.id), null);
       assert.equal((await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true })).success, false);
+      assert.equal((await saveCover(s.user.id, "green", null)).success, false);
+      assert.deepEqual(await redoCounts(s.user.id), { due: 0, fixed: 0, total: 0 });
     } finally { process.env.REDO_CLASSES = "*"; }
   });
   test("bìa sổ: lưu màu, mục tiêu; màu lạ về mặc định", async () => {

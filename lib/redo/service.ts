@@ -86,11 +86,15 @@ export const countRedoDue = (userId: string, now = new Date()): Promise<number> 
 /** Số cho thẻ trang chủ: câu tới ngày làm lại, và câu em làm lại đúng trong bảy ngày qua */
 export async function redoCounts(userId: string, now = new Date()): Promise<{ due: number; fixed: number; total: number }> {
   if (!isRedoEnabled()) return { due: 0, fixed: 0, total: 0 };
+  // Em chuyển sang lớp chưa mở thì trang sổ cũng đóng, nên không để lối vào
+  const u = await prisma.user.findUnique({ where: { id: userId }, select: { studyClass: { select: { name: true } } } });
+  if (!redoClassOpen(u?.studyClass?.name)) return { due: 0, fixed: 0, total: 0 };
   const [due, fixed, wrong, kept] = await Promise.all([
     countRedoDue(userId, now),
     prisma.redoItem.count({ where: { userId, doneAt: { gte: new Date(now.getTime() - 7 * 86400_000) }, selfClosed: false, ...visible } }),
     prisma.redoItem.count({ where: { userId, ...visible } }),
-    prisma.savedQuestion.count({ where: { userId, ...visible } }),
+    // Câu tự lưu nay đã thành câu sai thì chỉ đếm một lần
+    prisma.savedQuestion.count({ where: { userId, ...visible, question: { redoItems: { none: { userId, ...visible } } } } }),
   ]);
   return { due, fixed, total: wrong + kept };
 }
@@ -247,7 +251,9 @@ export async function noteRedo(userId: string, itemId: string, input: { reason: 
     if (reason.group.careless) await tx.redoItem.updateMany({ where: { ...own, doneAt: null, tries: 0 }, data: { doneAt: now, selfClosed: true } });
     else await tx.redoItem.updateMany({ where: { ...own, selfClosed: true }, data: { doneAt: null, selfClosed: false, dueAt: nextDue(now), remindedAt: null } });
     if ((await tx.redoItem.updateMany({ where: own, data })).count !== 1) return { success: false, error: "Không tìm thấy câu này. Em tải lại trang nhé." };
-    const item = await tx.redoItem.findUniqueOrThrow({ where: { id: itemId }, select: { doneAt: true, dueAt: true, attemptId: true } });
+    const item = await tx.redoItem.findUniqueOrThrow({ where: { id: itemId }, select: { doneAt: true, dueAt: true, attemptId: true, questionId: true } });
+    // Câu này em từng tự lưu kèm ghi chú: ghi chú mới thay ghi chú cũ, để hai chỗ không lệch nhau
+    await tx.savedQuestion.updateMany({ where: { userId, questionId: item.questionId }, data: { note } });
     const old = reason.needNote || reason.code === UNSURE ? [] : await tx.redoItem.findMany({ where: { userId, reason: reason.code, attemptId: { not: item.attemptId } }, select: { createdAt: true, attempt: { select: { completedAt: true } } } });
     const lastAt = old.map((o) => o.attempt.completedAt ?? o.createdAt).sort((a, b) => b.getTime() - a.getTime())[0];
     return { success: true, closed: !!item.doneAt, nextDueAt: item.doneAt ? null : item.dueAt, before: lastAt ? { count: old.length, lastAt } : null };
