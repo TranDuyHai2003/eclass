@@ -10,6 +10,7 @@ import { sendFeeReminders } from "./fees";
 import { sendWeeklyDigests } from "./digest";
 import { notifyParents } from "./notify";
 import { notifyStudent } from "@/lib/student-app/notify";
+import { healRedo, sendRedoReminders } from "@/lib/redo/service";
 
 export const REMIND_AFTER_MIN = 18 * 60;
 let lastRun = 0;
@@ -75,11 +76,13 @@ export async function sendDueSoonReminders(now = new Date()): Promise<number> {
   return n;
 }
 
-export async function runDailyReminders(now = new Date()): Promise<{ dueSoon: number; fees: number; digests: number }> {
+export async function runDailyReminders(now = new Date()): Promise<{ dueSoon: number; fees: number; digests: number; redo: number }> {
   const fees = await sendFeeReminders(now);
   const dueSoon = vnMinuteOfDay(now) >= REMIND_AFTER_MIN ? await sendDueSoonReminders(now) : 0;
+  // Làm lại câu sai (docs/ai-reviews/lam-lai-cau-sai): lỗi ở đây không chặn các việc nhắc khác
+  const redo = vnMinuteOfDay(now) >= REMIND_AFTER_MIN ? await healRedo(now).then(() => sendRedoReminders(now)).catch((e) => (console.error("[redo]", e), 0)) : 0;
   const digests = await sendWeeklyDigests(now); // Đợt 4: bản tin tuần CN 19:30
-  return { dueSoon, fees, digests };
+  return { dueSoon, fees, digests, redo };
 }
 
 /** Gọi kèm maybeSweep: chạy nền tối đa 1 lần / giờ */

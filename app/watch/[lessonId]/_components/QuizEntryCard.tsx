@@ -11,6 +11,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Reminder } from "@/lib/redo/reminder";
+import { shortDay } from "@/components/redo/day-label";
 
 interface QuizEntryCardProps {
   lessonId: string;
@@ -18,6 +20,8 @@ interface QuizEntryCardProps {
   duration: number; // minutes
   test: { id: string } | null;
   currentAttempt?: any;
+  /** Một lỗi của chính em trong sổ lỗi, nhắc trước khi vào làm */
+  reminder?: Reminder | null;
 }
 
 export default function QuizEntryCard({
@@ -26,6 +30,7 @@ export default function QuizEntryCard({
   duration,
   test,
   currentAttempt,
+  reminder,
 }: QuizEntryCardProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -72,6 +77,14 @@ export default function QuizEntryCard({
           </p>
           <h2 className="text-2xl font-black text-gray-900">{lesson.title}</h2>
         </div>
+
+        {!isCompleted && reminder && (
+          <div className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 text-left" data-testid="redo-reminder">
+            <p className="text-sm font-semibold text-slate-600">{reminder.count > 1 ? `${reminder.count} lần trước em bị lỗi này` : `Hôm ${shortDay(reminder.lastAt)} em bị lỗi này`}</p>
+            <p className="text-base font-black text-slate-900">{reminder.label}</p>
+            <p className="mt-1 text-sm font-semibold text-slate-700">Bài này: {reminder.fix}</p>
+          </div>
+        )}
 
         {/* Warning */}
         <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl p-4 text-left">

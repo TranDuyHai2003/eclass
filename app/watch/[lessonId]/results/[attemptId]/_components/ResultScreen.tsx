@@ -4,6 +4,8 @@ import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { ReopenAttemptButton } from "./ReopenAttemptButton";
 import { ResultReview } from "./ResultReview";
 import { FillViewport } from "@/components/layout/FillViewport";
+import { notesForAttempt, previewNotes } from "@/lib/redo/book";
+import { isRedoEnabled } from "@/lib/redo/config";
 import { PointsEarnedToast } from "@/components/points/PointsEarnedToast";
 
 // Server (Heroku) chạy giờ UTC → định dạng thời gian theo giờ Việt Nam
@@ -13,21 +15,26 @@ const VN_TZ = "Asia/Ho_Chi_Minh";
  * Khung màn kết quả dùng chung cho bài kiểm tra theo bài học và bài kiểm tra cuối khoá.
  * `attempt` cần có: test (kèm sections → questions → subQuestions) và answers (kèm subAnswers).
  */
-export function ResultScreen({
+export async function ResultScreen({
   attempt,
   backHref,
   fallbackTitle,
-  isTeacher,
+  isTeacher: byTeacher,
+  asStudent = false,
   pointsEarned = [],
 }: {
   attempt: any;
   backHref: string;
   fallbackTitle?: string | null;
   isTeacher: boolean;
+  /** Thầy bấm "Xem như học sinh" (?xem=hoc-sinh): hiện đúng những gì em thấy, bấm thử không lưu */
+  asStudent?: boolean;
   /** Điểm thưởng nhận được từ lượt làm này (chỉ truyền khi học sinh tự xem) */
   pointsEarned?: { amount: number; source: string }[];
 }) {
   const test = attempt.test;
+  const preview = byTeacher && asStudent && !!attempt.completedAt;
+  const isTeacher = byTeacher && !preview;
 
   let solutionVideos: { title?: string; url: string }[] = Array.isArray(test.solutionVideos) ? test.solutionVideos : [];
   if (solutionVideos.length === 0 && test.videoUrl) {
@@ -45,6 +52,11 @@ export function ResultScreen({
 
   const solutionPdfUrl = canSeeAnswers && test.explanation?.trim() ? test.explanation : null;
 
+  // Ô "Vì sao em sai câu này?" (docs/ai-reviews/lam-lai-cau-sai): chỉ khi chính em xem bài đã nộp
+  const redoNotes = !isTeacher && canSeeAnswers && isRedoEnabled()
+    ? await (preview ? previewNotes(attempt) : notesForAttempt(attempt.userId, attempt.id)).catch(() => ({}))
+    : {};
+
   return (
     // Chiếm đúng phần còn lại của màn hình (dưới banner demo nếu có) → không cuộn hai lớp
     <FillViewport className="flex flex-col bg-[#E2EEFF] overflow-hidden" fallbackClassName="h-dvh">
@@ -57,6 +69,8 @@ export function ResultScreen({
       />
 
       <ResultReview
+        preview={preview}
+        key={preview ? "hoc-sinh" : "goc"}
         attemptId={attempt.id}
         testId={test.id}
         pdfUrl={test.pdfUrl}
@@ -68,12 +82,15 @@ export function ResultScreen({
         counts={counts}
         canSeeAnswers={canSeeAnswers}
         isTeacher={isTeacher}
+        redoNotes={redoNotes}
         score={Number(attempt.score || 0)}
         completedLabel={attempt.completedAt ? formatInTimeZone(attempt.completedAt, VN_TZ, "HH:mm dd/MM/yyyy") : null}
         backHref={backHref}
         title={title}
         startedLabel={formatInTimeZone(attempt.startedAt, VN_TZ, "dd/MM/yyyy")}
-        headerAction={isTeacher && attempt.completedAt ? <ReopenAttemptButton key="reopen" attemptId={attempt.id} /> : undefined}
+        headerAction={isTeacher && attempt.completedAt ? (
+          <ReopenAttemptButton attemptId={attempt.id} />
+        ) : undefined}
         durationSeconds={
           attempt.completedAt
             ? Math.max(0, Math.floor((attempt.completedAt.getTime() - attempt.startedAt.getTime()) / 1000))

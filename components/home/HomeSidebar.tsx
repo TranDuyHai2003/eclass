@@ -25,10 +25,10 @@ import {
   Gamepad2,
   Trophy,
   Gift,
-  Castle,
   Sprout,
   CalendarCheck,
   UsersRound,
+  RotateCcw,
   Megaphone,
   Wallet,
 } from "lucide-react";
@@ -67,8 +67,6 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
       ? [{ icon: HomeIcon, label: "Trang chủ", href: "/", exact: true }]
       : [{ icon: LogIn, label: "Đăng nhập", href: "/login" }]),
     { icon: BookOpen, label: "Khóa Học", href: "/courses" },
-    // 16/12 thầy: hiện game Pháo Đài Pha Lê ở thanh bên, ghi rõ là bản demo
-    ...(currentUser ? [{ icon: Castle, label: "Game pháo đài demo", href: "/games/phao-dai" }] : []),
     // 23/12 thầy: phòng tự học Pomodoro, trang tĩnh nên mở tab mới (trang chưa có nút quay lại web)
     ...(currentUser ? [{ icon: Sprout, label: "Vườn Tập Trung", href: "/games/vuon-tap-trung/index.html", target: "_blank" }] : []),
     // 29/12 thầy: game Bắt Ngỗng, trang tĩnh nên mở tab mới; xu trong game là xu riêng, không nối xu thật
@@ -93,6 +91,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     },
     { href: "/teacher/homework", label: "Duyệt Bài tự luận", icon: FileText },
     { href: "/teacher/homework/check", label: "Duyệt chữa bài (xu)", icon: ClipboardCheck },
+    { href: "/teacher/redo", label: "Làm lại câu sai", icon: RotateCcw },
     { href: "/teacher/attendance", label: "Điểm danh & Lịch học", icon: CalendarCheck },
     { href: "/teacher/parents", label: "Phụ huynh", icon: UsersRound },
     { href: "/teacher/announcements", label: "Thông báo phụ huynh", icon: Megaphone },

@@ -20,6 +20,7 @@ import type { LeaderboardRow } from "@/lib/game/leaderboard";
 import { HomeNpcRow } from "./HomeNpcRow";
 import { StudentTasks } from "./StudentTasks";
 import { PickupPing } from "./PickupPing";
+import { RedoCard } from "@/components/redo/RedoCard";
 import type { StudentPickupState } from "@/lib/parent-app/pickup";
 import { GuestLanding, type LandingReward } from "../landing/GuestLanding";
 
@@ -40,6 +41,7 @@ export function Dashboard({
   guestRewards,
   gameConfig,
   pickup,
+  redo,
 }: {
   user: any;
   courses: any[];
@@ -62,6 +64,8 @@ export function Dashboard({
   gameConfig?: GameConfigData;
   /** Đợt 4 app phụ huynh: thẻ "Con đang ra cổng" (null = không hiện) */
   pickup?: StudentPickupState | null;
+  /** Câu sai: số câu tới ngày làm lại, số câu chưa ghi lý do */
+  redo?: { due: number; fixed: number; total: number } | null;
 }) {
   applyGameConfig(gameConfig);
   const searchParams = useSearchParams();
@@ -100,6 +104,8 @@ export function Dashboard({
         <main className="flex-1 min-w-0 px-4 sm:px-6 lg:px-8 py-6 space-y-8 max-w-[1600px]">
           {/* Carousel Slider (Temporarily hidden due to no data) */}
           {/* <HomeCarousel /> */}
+
+          {user?.role === "STUDENT" && redo && <RedoCard {...redo} />}
 
           {user?.role === "STUDENT" && (
             <StudentHero

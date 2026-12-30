@@ -9,6 +9,7 @@ import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
 import { reconcileXuSafely } from "@/lib/points/reconcile";
 import { applyTestMatrix } from "@/lib/test-matrix";
 import { regradeAllAttempts } from "@/lib/test-regrade";
+import { syncRedoForAttempt } from "@/lib/redo/service";
 import { keepEssayGrade, type GradedEssay } from "@/lib/essay-keep";
 import { onAttemptDeleted, onEssayGraded, onTestSubmitted } from "@/lib/points/hooks";
 import { notifyTestGraded } from "@/lib/parent-app/hooks";
@@ -554,6 +555,8 @@ export async function submitTestAttempt(
   });
   // App phụ huynh: báo "có điểm" ngay khi không còn câu tự luận chờ chấm
   await notifyTestGraded(attemptId);
+  // Câu sai → ba ngày sau làm lại (bảng riêng, lỗi ở đây không ảnh hưởng bài đã nộp)
+  await syncRedoForAttempt(attemptId).catch((e) => console.error("[redo]", e));
 
   if (attempt.test.lessonId) {
     revalidatePath(`/watch/${attempt.test.lessonId}`);

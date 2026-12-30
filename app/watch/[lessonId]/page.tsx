@@ -7,6 +7,8 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Home, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import QuizEntryCard from "./_components/QuizEntryCard";
+import { isRedoEnabled } from "@/lib/redo/config";
+import { reminderFor } from "@/lib/redo/reminder";
 import { CourseProgressButton } from "@/components/course/CourseProgressButton";
 import { PDFViewerClientWrapper } from "@/components/course/PDFViewerClientWrapper";
 import { CommentSection } from "@/components/comment/CommentSection";
@@ -148,6 +150,11 @@ export default async function WatchPage({
     orderBy: { startedAt: "desc" },
   });
 
+  // Trước khi em vào làm bài: nhắc một lỗi của chính em
+  const reminder = lesson.type === "QUIZ" && lesson.test && !currentAttempt && !isTeacher && isRedoEnabled()
+    ? await reminderFor(session.user.id!, lesson.test.id).catch(() => null)
+    : null;
+
   const hasPdfDocument =
     lesson.type === "DOCUMENT" && lesson.attachments.some((a) => a.url.toLowerCase().endsWith(".pdf"));
 
@@ -208,6 +215,7 @@ export default async function WatchPage({
                 duration={quizDuration}
                 test={lesson.test ? { id: lesson.test.id } : null}
                 currentAttempt={currentAttempt}
+                reminder={reminder}
               />
             ) : lesson.type === "DOCUMENT" && pdfAttachment ? (
               <div className="w-full h-full bg-slate-100 overflow-hidden">

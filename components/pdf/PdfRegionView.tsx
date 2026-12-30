@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
-import { FileWarning, Loader2 } from "lucide-react";
+import { createPortal } from "react-dom";
+import { FileWarning, Loader2, X } from "lucide-react";
 import { cn, polyfillURLParse } from "@/lib/utils";
 import { resolvePdfFileUrl } from "@/lib/pdf-url";
 import type { PdfLayout } from "@/lib/pdf-question-anchors";
@@ -35,6 +36,8 @@ interface PdfRegionViewProps {
    * cho phép vẽ nhiều vùng của cùng một file ở nhiều chỗ mà chỉ tải/phân tích file một lần.
    */
   pdf?: PDFDocumentProxy | null;
+  /** Màn hẹp: chạm vào ảnh để xem toàn màn hình, nằm ngang cho chữ to. Mặc định tắt = như cũ */
+  tapToOpen?: boolean;
 }
 
 /**
@@ -51,8 +54,10 @@ export default function PdfRegionView({
   placeholder,
   className,
   pdf,
+  tapToOpen = false,
 }: PdfRegionViewProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
   const [width, setWidth] = useState(0);
   const [aspects, setAspects] = useState<Record<number, number>>({});
   const [loaded, setLoaded] = useState(false);
@@ -103,10 +108,24 @@ export default function PdfRegionView({
     });
 
   if (pdf) {
-    return (
+    const view = (
       <div ref={wrapperRef} className={cn("w-full overflow-x-auto", className)}>
         {!segments || segments.length === 0 ? placeholder : renderSegments()}
       </div>
+    );
+    if (!tapToOpen || !segments?.length || width >= 640) return view;
+    return (
+      <>
+        <button type="button" data-testid="open-full" onClick={() => setFull(true)} className="block w-full text-left">
+          {view}
+          <span className="block py-1.5 text-center text-xs font-bold text-blue-700">Chạm để xem to</span>
+        </button>
+        {full && (
+          <FullScreen onClose={() => setFull(false)}>
+            <PdfRegionView url={url} pdf={pdf} segments={segments} layout={layout} />
+          </FullScreen>
+        )}
+      </>
     );
   }
 
@@ -151,5 +170,31 @@ export function PdfDocumentLoader({
     <div className="hidden" aria-hidden>
       <Document file={resolvePdfFileUrl(url)} onLoadSuccess={onLoad} onLoadError={onError} loading={null} error={null} />
     </div>
+  );
+}
+
+/** Phủ cả màn hình. Máy đang dựng thì xoay nội dung 90 độ, em cầm ngang máy là đọc được; máy đã tự xoay thì để nguyên */
+function FullScreen({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  useEffect(() => {
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = before;
+      window.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return createPortal(
+    <div role="dialog" aria-modal="true" aria-label="Xem to" data-testid="full-view" className="fixed inset-0 z-[200] overflow-hidden bg-white">
+      <div className="absolute left-0 top-0 flex flex-col landscape:h-full landscape:w-full portrait:left-full portrait:h-[100vw] portrait:w-[100dvh] portrait:origin-top-left portrait:rotate-90">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-1.5">
+          <p className="text-sm font-bold text-slate-500">Xoay ngang máy để đọc</p>
+          <button type="button" autoFocus onClick={onClose} data-testid="close-full" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-4 text-sm font-extrabold text-slate-800"><X className="h-4 w-4" /> Đóng</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-3">{children}</div>
+      </div>
+    </div>,
+    document.body,
   );
 }
