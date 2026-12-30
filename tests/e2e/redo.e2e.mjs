@@ -76,6 +76,7 @@ try {
     await b.goto("/lam-lai/so-loi", /Mục lục/);
     await click("[data-chapter]");
     expect(!await b.ev('return !!document.querySelector("[data-testid=chapter-go]")'), "chưa tới hạn mà đã mời ôn");
+    expect(!await b.ev('return !!document.querySelector(".sl-due")'), "câu chưa tới ngày đã hiện nhãn đến hạn");
     expect(await b.ev('return document.querySelector(".sl-summary strong")?.textContent === "3 câu" && document.querySelector(".sl-list").textContent.split("Đề thử").length === 2'), "tổng câu sai hoặc tên đề không hiện đúng một lần");
     // Chương mới chỉ có câu chưa ghi lý do: ngăn đó mở sẵn, bấm câu mới thấy đề
     expect(await b.ev(`return document.querySelectorAll('${testid("book-open")}').length === 3 && !document.querySelector('${testid("book-question")}')`), "ngăn chưa mở sẵn hoặc đề hiện khi chưa bấm");
@@ -263,6 +264,9 @@ try {
     await click('[data-cover="dem-sao"]');
     expect(await b.ev('return document.querySelector("[data-cover-now]").dataset.coverNow') === "dem-sao" && (await xu()) === 150, "ướm thử mà đã trừ xu");
     expect(/Đang thử/.test(await b.text()), "bìa chưa mua thiếu nhãn thử");
+    expect(await b.ev(`return document.querySelectorAll("[data-cover] .lucide-check").length === 1 &&
+      !!document.querySelector(".sl-current .lucide-check") && !!document.querySelector(".sl-fitting .lucide-eye")`),
+      "chỉ bìa đang dùng có dấu tích, bìa thử dùng hình mắt");
     expect(await b.ev(`return [...document.querySelectorAll(".sl-current,.sl-fitting")].length === 2 &&
       [...document.querySelectorAll(".sl-current,.sl-fitting")].every(mark => {
         const tile = mark.parentElement.getBoundingClientRect(), r = mark.getBoundingClientRect();
@@ -388,6 +392,21 @@ try {
     await click('[data-shelf="forget"]');
     expect(await b.ev(`return !!document.querySelector('.sl-shelf[data-on] [aria-label="Có ghi chú"]')`) && !(await b.text()).includes(note), "ngăn làm lộ ghi chú");
     const high = (await items()).find(item => item.id !== target.id);
+    expect(await b.ev(`const row = document.querySelector('[data-item="${target.id}"] .sl-row');
+      const due = row?.querySelector(".sl-due");
+      return due?.innerText === "Đến hạn ôn" && due.offsetHeight >= 13 && due.scrollWidth <= due.clientWidth;`),
+      "thiếu nhãn đến hạn đọc được ở câu cần ôn");
+    for (const width of [320, 390]) {
+      await b.setSize(width, 800);
+      expect(await b.ev(`const row = document.querySelector('[data-item="${target.id}"] .sl-row');
+        const title = row.querySelector("strong"), original = title.textContent;
+        try {
+          title.textContent = "Câu 9 · Khoảng cách hai mặt phẳng song song";
+          return title.scrollHeight <= title.clientHeight + 1 && title.scrollWidth <= title.clientWidth + 1 &&
+            title.offsetHeight <= 2 * parseFloat(getComputedStyle(title).lineHeight) + 1 &&
+            row.offsetHeight >= 44 && row.getBoundingClientRect().right <= innerWidth;
+        } finally { title.textContent = original; }`), "cắt tên Câu 9 hoặc tràn ở " + width);
+    }
     await prisma.redoItem.update({ where: { id: high.id }, data: { reason: "SO.HIGH" } });
     await b.goto("/lam-lai/so-loi", /Mục lục/);
     await click("[data-chapter]");

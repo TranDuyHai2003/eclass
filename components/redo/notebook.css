@@ -161,9 +161,9 @@
 .sl-row small{display:block;line-height:1.4}
 .sl-row>svg{color:#7f92ae}
 .sl-row .sl-ok{color:#106948}
-.sl-due{flex:none;width:8px;height:8px;border-radius:50%;background:#c45508}
+.sl-due{display:block;width:fit-content;margin-top:3px;padding:1px 6px;border-radius:6px;background:#f1edff;color:#57349a;font-size:13px;font-weight:700;line-height:18px}
 .sl-row[aria-expanded=false]{gap:6px}
-.sl-row[aria-expanded=false] strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px}
+.sl-row[aria-expanded=false] strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-size:15px}
 .sl-entry blockquote svg{display:inline-block;vertical-align:middle;margin-right:6px;color:#845600}
 .sl-open{padding-bottom:12px}
 .sl-status{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;font-size:15px;line-height:1.45;color:var(--soft)}

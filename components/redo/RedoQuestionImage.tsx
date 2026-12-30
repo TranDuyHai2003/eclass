@@ -131,7 +131,8 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
               row.push({ x, text: item.str, top: 100 * (y - item.height) / view.height });
               rows.set(key, row);
             }
-            const lines = Array.from(rows.values(), (row) => ({
+            const lines = Array.from(rows, ([baseline, row]) => ({
+              baseline: 100 * baseline / view.height,
               top: Math.min(...row.map((r) => r.top)),
               text: row.sort((a, b) => a.x - b.x).map((r) => r.text).join(""),
             }));

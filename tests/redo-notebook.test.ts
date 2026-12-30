@@ -194,6 +194,17 @@ test("Chỉ cắt nhãn Bài làm ở cuối đề, không cắt khi còn nội 
   assert.equal(trimWorkspace(segment, []), segment);
 });
 
+test("BTVN 7: mép tử số Câu 3 nhô vào cuối Câu 2 không làm hiện lại Bài làm", () => {
+  const segment = { page: 1, top: 31.9, bottom: 42.8 };
+  const lines = [
+    { top: 32.2, baseline: 33.5, text: "Câu 2" },
+    { top: 40.57, baseline: 41.4, text: "Bài làm:" },
+    { top: 42.55, baseline: 43.84, text: "x + 1" },
+  ];
+  assert.ok(Math.abs(trimWorkspace(segment, lines).bottom - 40.37) < 0.001);
+  assert.equal(trimWorkspace(segment, [...lines, { top: 42, baseline: 42.7, text: "d) Tìm x" }]), segment);
+});
+
 test("Dưới chữ Bài làm còn hình vẽ thì không cắt đề", () => {
   const rows = (s: string) => [...s].map((c) => c === "#");
   assert.equal(hasDrawing(rows("######..##...##...##...")), false);

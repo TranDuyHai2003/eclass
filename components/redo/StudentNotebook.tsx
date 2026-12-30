@@ -358,10 +358,13 @@ function Entry({ i, grouped, showNote, sharedTopic, preview, place, onChapter, r
   return <section data-item={i.itemId} data-return-item={returning ? "" : undefined} data-state={i.state} data-open={open || undefined} className="sl-entry">
     <div className="sl-row-head">
       <button type="button" className="sl-row" data-testid="book-open" aria-expanded={open} onClick={onOpen}>
-        <span className="sl-row-name"><strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) + " · " + sharedTopic : questionTitle(i)}</strong>{!open && !grouped && line && <small>{line}</small>}</span>
+        <span className="sl-row-name">
+          <strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) + " · " + sharedTopic : questionTitle(i)}</strong>
+          {!open && !finished && due && !isOptional(i.level) && <span className="sl-due">Đến hạn ôn</span>}
+          {!open && !grouped && line && <small>{line}</small>}
+        </span>
         {kindOf(i) === "SO.HIGH" && <span className="sl-high">9–10đ</span>}
-        {!open && (finished ? <CircleCheck className="sl-ok" size={16} aria-label="Đã đúng"/> :
-          due && !isOptional(i.level) && <span className="sl-due" role="img" aria-label="Đến hạn ôn" />)}
+        {!open && finished && <CircleCheck className="sl-ok" size={16} aria-label="Đã đúng"/>}
         {!open && !showNote && i.note && <NotebookPen size={17} aria-label="Có ghi chú"/>}
         <ChevronDown size={18} className={open ? "rotate-180" : ""} aria-hidden/>
       </button>

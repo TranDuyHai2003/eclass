@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, useTransition } from "react";
-import { Check, Coins, Loader2, Palette, Pencil, X } from "lucide-react";
+import { Check, Coins, Eye, Loader2, Palette, Pencil, X } from "lucide-react";
 import { toast } from "sonner";
 import { buyBookCover, setCover } from "@/actions/redo";
 import { COVERS, GOAL_MAX, NO_NAME, cleanGoal, coverOf, type Cover, type CoverInfo } from "@/lib/redo/cover";
@@ -65,7 +65,7 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
       <span className="sl-skin-art" style={artOf(c)}>
         {(current.id === c.id || cover.id === c.id) &&
           <i className={current.id === c.id ? "sl-current" : "sl-fitting"}>
-            <Check size={14} strokeWidth={3} aria-hidden />
+            {current.id === c.id ? <Check size={14} strokeWidth={3} aria-hidden /> : <Eye size={16} aria-hidden />}
             <span className="sr-only">{current.id === c.id ? "Đang dùng" : "Đang thử"}</span>
           </i>}
       </span>
