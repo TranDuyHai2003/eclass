@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
-import { questionPieces, strips } from "@/lib/redo/question-layout";
+import { paperTopics, questionPieces, strips, wrapStem } from "@/lib/redo/question-layout";
 import { category, chapterIndex, groupPapers, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
@@ -12,6 +12,43 @@ import { cleanGoal, coverItem, coverOf, COVER_PRICE, COVERS, GOAL_MAX } from "@/
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { recurringTips } from "@/lib/redo/recurring";
 import { ALL_REASONS, QUICK_REASONS, reasonOf, UNSURE } from "@/lib/redo/reasons";
+
+test("Dạng in trên đề, bỏ số câu trùng và lấy đầu đề nếu nhãn chung chung", () => {
+  assert.deepEqual(paperTopics([
+    ["Câu 2", "Biết | Đối xứng qua trục", "Câu 6", "Hiểu | Góc"],
+    ["Câu 6", "Hiểu | Hàm số", "Câu 29", "⋆", "Vận dụng cao | Luyện tập", "Sở Ninh Bình", "Trạm", "kiểm", "soát không lưu của sân bay"],
+  ]), { "Câu 2": "Đối xứng qua trục", "Câu 29": "Trạm kiểm soát không lưu…" });
+});
+
+test("Ngắt thân đề chỉ ở khoảng trắng, giữ dấu trừ mảnh và đủ bốn đáp án", () => {
+  const width = 1000, height = 100;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const mark = (x: number, y: number, w: number, h: number) => {
+    for (let r = y; r < y + h; r++) data.fill(0, 4 * (r * width + x), 4 * (r * width + x + w));
+  };
+  mark(50, 0, 230, 20);
+  mark(300, 0, 312, 20);
+  mark(623, 0, 110, 20);
+  mark(740, 10, 12, 1);
+  mark(760, 0, 180, 20);
+  mark(50, 28, 48, 16);
+  for (let x = 70; x <= 730; x += 220) mark(x, 70, 120, 20);
+  const image = { data, width, height };
+  const pieces = questionPieces(image);
+  assert.equal(wrapStem(image, pieces, 0), pieces);
+  const wrapped = wrapStem(image, pieces, 300);
+  assert.equal(wrapped.length, 5);
+  assert.ok(wrapped[0].basis! < pieces[0].width / 2);
+  const ink = (parts: typeof pieces) => parts.flatMap(p => strips(p).flatMap(s => {
+    const points = [];
+    for (let y = p.y; y < p.y + p.height; y++) for (let x = s.x; x < s.x + s.width; x++)
+      if (!data[4 * (y * width + x)]) points.push(y * width + x);
+    return points;
+  }));
+  assert.deepEqual(ink(wrapped).sort(), ink(pieces).filter(n => n >= 20000 || n % width >= 300).sort());
+  mark(280, 10, 20, 1);
+  assert.equal(wrapStem(image, pieces, 300), pieces);
+});
 
 test("Đề hai cột giữ từng điểm mực đúng một lần, bốn lựa chọn vẫn cùng hàng", () => {
   const width = 1000, height = 260;

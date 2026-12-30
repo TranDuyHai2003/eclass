@@ -263,6 +263,11 @@ try {
     await click('[data-cover="dem-sao"]');
     expect(await b.ev('return document.querySelector("[data-cover-now]").dataset.coverNow') === "dem-sao" && (await xu()) === 150, "ướm thử mà đã trừ xu");
     expect(/Đang thử/.test(await b.text()), "bìa chưa mua thiếu nhãn thử");
+    expect(await b.ev(`return [...document.querySelectorAll(".sl-current,.sl-fitting")].length === 2 &&
+      [...document.querySelectorAll(".sl-current,.sl-fitting")].every(mark => {
+        const tile = mark.parentElement.getBoundingClientRect(), r = mark.getBoundingClientRect();
+        return mark.querySelector("svg") && r.left >= tile.left + tile.width / 2 && r.bottom <= tile.top + tile.height / 2;
+      })`), "dấu chọn che tâm bìa");
     await b.fill(testid("cover-goal"), "Ôn hình học");
     await click(testid("goal-save"));
     await waitFor('[data-testid="cover-buy"]:not(:disabled)');
@@ -291,6 +296,8 @@ try {
         return !document.querySelector(".sl-goal") && tiles.length === 5 &&
           tiles.every(t => t.offsetTop === tiles[0].offsetTop && t.offsetHeight >= 44 && t.scrollWidth <= t.clientWidth + 1)`), "bìa trơn lệch hàng hoặc tràn ở " + w);
       if (w <= 390) {
+        expect(await b.ev(`return getComputedStyle(document.querySelector(".sl-skins")).scrollbarWidth === "none" &&
+          [...document.querySelectorAll(".sl-skins-plain b")].every(name => name.offsetHeight === 34)`), "thanh cuộn hoặc tên màu lệch hàng ở " + w);
         for (const end of [false, true]) {
           await b.ev(`const s = document.querySelector(".sl-skins"); s.scrollLeft = ${end} ? s.scrollWidth : 0`);
           await sleep(300);
@@ -387,6 +394,8 @@ try {
     if (!(await b.ev('return !!document.querySelector(".sl-shelf[data-on] [data-shelf=forget]")'))) await click('[data-shelf="forget"]');
     expect(await b.ev(`const list = document.querySelector(".sl-shelf[data-on] .sl-list");
       const badges = list.querySelectorAll(".sl-row .sl-high");
+      if (![...list.querySelectorAll(".sl-row")].every(r => r.querySelector("strong").textContent.includes(" · ") &&
+        r.offsetHeight >= 44 && r.scrollWidth <= r.clientWidth + 1 && r.querySelector("strong").offsetHeight < 30)) return false;
       return !list.querySelector(".sl-group") && list.querySelectorAll(".sl-paper-name").length === 1
         && badges.length === 1 && badges[0].textContent === "9–10đ"
         && badges[0].closest("[data-item]").dataset.item === ${JSON.stringify(high.id)};`), "ngăn Quên cách làm còn chia tầng hoặc gắn nhầm mức điểm");

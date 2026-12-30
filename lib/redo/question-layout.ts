@@ -1,5 +1,77 @@
 type Gap = { start: number; end: number };
-export type Piece = { x: number; y: number; width: number; height: number; gaps?: Gap[] };
+export type Piece = { x: number; y: number; width: number; height: number; gaps?: Gap[]; basis?: number };
+
+export function printedTopic(text: string) {
+  return /^(?:Biết|Hiểu|Vận dụng(?: cao)?)\s*\|\s*(.+)$/iu.exec(text.trim())?.[1];
+}
+
+/** Match only explicit, unique printed labels. Some worksheets mark hard items with a star. */
+export function paperTopics(pages: string[][]) {
+  const titles: Record<string, string> = {};
+  const seen = new Set<string>();
+  for (const words of pages) words.forEach((word, i) => {
+    if (!/^Câu \d+$/.test(word)) return;
+    const tag = words[i + 1] === "⋆" ? i + 2 : i + 1;
+    let topic = printedTopic(words[tag] ?? "");
+    if (topic === "Luyện tập" || topic === "Ví dụ mẫu") {
+      const start = tag + (/^(Sở |Cụm trường |Trường )/.test(words[tag + 1]) ? 2 : 1);
+      const lead = words.slice(start, start + 5).join(" ").match(/^[\p{L}\p{M}]+(?:\s+[\p{L}\p{M}]+){3,4}(?=\s|$|[,.])/u);
+      if (lead) topic = lead[0] + "…";
+    }
+    if (seen.has(word)) delete titles[word];
+    else if (topic) titles[word] = topic;
+    seen.add(word);
+  });
+  return titles;
+}
+
+/** Only wrap a tagged, two-line stem above four separate choices. The PDF
+ * gives the body start, but accept a cut only in a full-height white gutter. */
+export function wrapStem(image: Pick<ImageData, "width" | "data">, pieces: Piece[], bodyX: number) {
+  const [stem, answers] = pieces;
+  if (!bodyX || pieces.length !== 2 || answers.gaps?.length !== 3) return pieces;
+  const { width: w, data } = image;
+  const rows = new Uint32Array(stem.height), cols = new Uint32Array(w);
+  for (let y = 0; y < stem.height; y++) {
+    for (let x = stem.x; x < stem.x + stem.width; x++) {
+      const p = ((stem.y + y) * w + x) * 4;
+      if (data[p] + data[p+1] + data[p+2] === 765) continue;
+      rows[y] = x + 1;
+      cols[x]++;
+    }
+  }
+  const lines = runs(rows, w * .003);
+  if (lines.length !== 2 || lines.some(l => l.end - l.start > w * .03)) return pieces;
+  const words = runs(cols, w * .004);
+  const first = words.findIndex(g => Math.abs(g.start - bodyX) < w * .003);
+  if (first < 1 || words[first].start - words[first - 1].end < w * .007) return pieces;
+  const start = words[first].start, end = stem.x + stem.width;
+  const middle = (start + end) / 2;
+  // Do not strand a short symbol (in particular a minus sign) on either side.
+  const split = words.filter((g, i) => i > first && Math.abs(g.start - middle) < w * .05 &&
+    g.end - g.start >= w * .02 && words[i - 1].end - words[i - 1].start >= w * .02)
+    .sort((a, b) => Math.abs(a.start - middle) - Math.abs(b.start - middle))[0];
+  if (!split) return pieces;
+  const top = { y: stem.y, height: lines[0].end };
+  const tail = lines[1].start;
+  const result: Piece[] = [
+    { ...top, x: start, width: split.start - start },
+    { ...top, x: split.start, width: end - split.start },
+    { x: stem.x, y: stem.y + tail, width: Math.max(...rows.subarray(tail)) - stem.x, height: stem.height - tail },
+  ];
+  const [a, b, c] = answers.gaps;
+  const third = b.end + choicePadding(w);
+  result.push({ ...answers, width: b.start - answers.x, gaps: [a] },
+    { ...answers, x: third, width: answers.x + answers.width - third, gaps: [c] });
+  const basis = Math.max(...result.map(pieceWidth));
+  return basis < stem.width * .65 ? result.map(p => ({ ...p, basis })) : pieces;
+}
+
+const choicePadding = (width: number) => Math.ceil(width * .055);
+
+export function pieceWidth(piece: Piece) {
+  return strips(piece).reduce((sum, span) => sum + span.width, 0);
+}
 
 /** Intervals are half-open. Only bridge small gaps, never discard short runs. */
 function runs(counts: Uint32Array, bridge = 0) {
@@ -51,7 +123,7 @@ export function questionPieces({ data, width: w, height: h }: Pick<ImageData, "d
     // Keep four evenly spaced choices on one baseline. Shorten only empty gutters.
     if (groups.length === 4 && whole.height < w * 0.04 && whole.width > w * 0.6) {
       const step = (groups[3].start - x) / 3;
-      const keep = Math.ceil(w * 0.055);
+      const keep = choicePadding(w);
       if (groups.every((g, i) => Math.abs(g.start - x - i * step) < w * 0.015 &&
           (!i || g.start - groups[i - 1].end > keep))) {
         whole.gaps = groups.slice(1).map((g, i) => ({ start: groups[i].end, end: g.start - keep }));

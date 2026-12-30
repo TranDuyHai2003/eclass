@@ -8,7 +8,7 @@ import { FileText, Loader2, ZoomIn, ZoomOut } from "lucide-react";
 import { analyzePdfCached } from "@/lib/pdf-analysis-client";
 import { buildAutoAnchors, regionSegments, resolveRegion, splitRegion, type SolutionAnchorsData } from "@/lib/pdf-question-anchors";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
-import { questionPieces, strips, type Piece } from "@/lib/redo/question-layout";
+import { pieceWidth, printedTopic, questionPieces, strips, wrapStem, type Piece } from "@/lib/redo/question-layout";
 import type { RedoTest } from "@/lib/redo/service";
 
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), { ssr: false });
@@ -41,22 +41,25 @@ type Preview = { canvas: HTMLCanvasElement; pieces: Piece[] };
 const recent = new Map<string, Preview>();
 
 /** Render only the question strip. Keep at most four small strips across accordion opens. */
-async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof regionSegments>[number], trimmedWorkspace: boolean) {
+async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof regionSegments>[number], trimmedWorkspace: boolean, bodyX: number) {
   const { page, top, bottom } = segment;
   const id = pdf.fingerprints?.join("/");
-  const key = JSON.stringify([id, page, top, bottom, trimmedWorkspace]);
+  const key = JSON.stringify([id, page, top, bottom, trimmedWorkspace, bodyX]);
   if (id && recent.has(key)) return recent.get(key);
   const source = await pdf.getPage(page);
-  const viewport = source.getViewport({ scale: 2 });
+  const size = source.getViewport({ scale: 1 });
+  const scale = bodyX && size.width <= 640 && size.height * (bottom - top) / 100 <= 110 ? 3 : 2;
+  const viewport = source.getViewport({ scale });
   const y = Math.floor(viewport.height * top / 100);
   const height = Math.ceil(viewport.height * bottom / 100) - y;
-  if (viewport.rotation || viewport.width > 1600 || height <= 0 || height * viewport.width > 1_200_000) return;
+  if (viewport.rotation || viewport.width > 1920 || height <= 0 || height * viewport.width > 1_200_000) return;
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(viewport.width);
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   await source.render({ canvas, canvasContext: ctx, viewport, transform: [1, 0, 0, 1, 0, -y], background: "#fff" }).promise;
-  const pieces = questionPieces(ctx.getImageData(0, 0, canvas.width, height), trimmedWorkspace);
+  const image = ctx.getImageData(0, 0, canvas.width, height);
+  const pieces = wrapStem(image, questionPieces(image, trimmedWorkspace), bodyX * scale);
   if (!pieces.length) return;
   const preview = { canvas, pieces };
   if (id) {
@@ -69,7 +72,7 @@ async function mobilePreview(pdf: PDFDocumentProxy, segment: ReturnType<typeof r
 function Strip({ canvas, piece, zoom }: { canvas: HTMLCanvasElement; piece: Piece; zoom: number }) {
   const { y, height } = piece;
   const spans = useMemo(() => strips(piece), [piece]);
-  const width = spans.reduce((sum, span) => sum + span.width, 0);
+  const width = pieceWidth(piece);
   const paint = useCallback((el: HTMLCanvasElement | null) => {
     const ctx = el?.getContext("2d");
     let offset = 0;
@@ -78,7 +81,8 @@ function Strip({ canvas, piece, zoom }: { canvas: HTMLCanvasElement; piece: Piec
       offset += span.width;
     }
   }, [canvas, spans, y, height]);
-  return <canvas ref={paint} width={width} height={height} className="mx-auto block h-auto w-full" style={{ maxWidth: width * 0.85 * zoom }} />;
+  return <canvas ref={paint} width={width} height={height} className="mx-auto block h-auto w-full"
+    style={piece.basis ? { width: width / piece.basis * 100 + "%", marginInline: 0 } : { maxWidth: width * 0.85 * zoom }} />;
 }
 
 /**
@@ -105,6 +109,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
       }
       const segments = notebook && url === test.pdfUrl ? cut(anchors, questionId, false)?.segments : undefined;
       let trimmedWorkspace = false;
+      let bodyX = 0;
       if (segments?.length) {
         const last = segments.length - 1;
         try {
@@ -112,9 +117,15 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
           const view = page.getViewport({ scale: 1 });
           if (view.rotation === 0) {
             const rows = new Map<number, { x: number; text: string; top: number }[]>();
-            for (const item of (await page.getTextContent()).items) {
-              if (!("str" in item) || !item.str.trim()) continue;
+            const text = (await page.getTextContent()).items.filter(t => "str" in t).filter(t => t.str.trim());
+            for (const [index, item] of text.entries()) {
               const [x, y] = view.convertToViewportPoint(item.transform[4], item.transform[5]);
+              if (!last && printedTopic(item.str) && y * 100 / view.height >= segments[0].top &&
+                  y * 100 / view.height < segments[0].top + 3) {
+                const next = text[index + 1];
+                if (next && /^\p{L}{2}/u.test(next.str.trim()) && Math.abs(next.transform[5] - item.transform[5]) < 2)
+                  bodyX = view.convertToViewportPoint(next.transform[4], next.transform[5])[0];
+              }
               const key = Math.round(y);
               const row = rows.get(key) ?? [];
               row.push({ x, text: item.str, top: 100 * (y - item.height) / view.height });
@@ -135,7 +146,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
       let preview: Preview | undefined;
       if (notebook && window.matchMedia("(max-width: 560px)").matches) {
         if (segments?.length === 1) {
-          try { preview = await mobilePreview(pdf, segments[0], trimmedWorkspace); }
+          try { preview = await mobilePreview(pdf, segments[0], trimmedWorkspace, bodyX); }
           catch { /* Giữ trình xem PDF khi không đọc được điểm ảnh. */ }
         }
         setZoom(preview ? 1 : 1.75);
@@ -198,7 +209,7 @@ export function RedoQuestionImage({ test, questionId, label, notebook = false, t
             <>
               <button type="button" data-testid="open-full" onClick={() => setFull(true)} className="block w-full py-2">
                 <span className="block overflow-x-auto">
-                  <span className="flex flex-col gap-3" style={{ width: zoom * 100 + "%" }}>
+                  <span className={paper.preview.pieces[0].basis ? "mx-auto flex max-w-[360px] flex-col gap-2" : "flex flex-col gap-3"} style={{ width: zoom * 100 + "%" }}>
                     {paper.preview.pieces.map((piece, i) => <Strip key={i} piece={piece} canvas={paper.preview!.canvas} zoom={zoom} />)}
                   </span>
                 </span>
