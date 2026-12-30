@@ -4,7 +4,7 @@
  * Cần server đang chạy (BASE_URL, mặc định http://localhost:3000) và DB local. Tự tạo/xoá khoá học + học sinh thử.
  * Kiểm /courses: lọc theo khối (?grade=), tìm (?query=), dải "Tiếp tục học" trỏ bài kế tiếp;
  * trang chủ khách: hero, đếm ngược, lộ trình làm mờ theo khối, footer;
- * đăng nhập: hiện/ẩn mật khẩu, sai/đúng mật khẩu, khối thương hiệu từ 960px;
+ * đăng nhập: hiện/ẩn mật khẩu, sai/đúng mật khẩu, tranh nền và nút gửi ở cả hai bố cục;
  * không tràn/cắt chữ ở 390/768/1366/1920.
  */
 import { createRequire } from "module";
@@ -249,7 +249,6 @@ try {
       expect((await g.ev(`return [${pw}.type, document.querySelector('[data-testid="toggle-password"]').getAttribute('aria-pressed')]`)).join() === "text,true", "bấm Hiện không đổi type/aria-pressed");
       await g.ev(`document.querySelector('[data-testid="toggle-password"]').click()`);
       expect((await g.ev(`return ${pw}.type`)) === "password", "bấm Ẩn không ẩn lại");
-      expect(await g.ev(`return !!document.querySelector('[data-testid="login-brand"]') && getComputedStyle(document.querySelector('[data-testid="login-brand"]')).display !== 'none'`), "màn rộng thiếu khối thương hiệu");
 
       const submit = (p) => g.ev(`document.getElementById('email').value=${JSON.stringify(student.email)}; ${pw}.value=${JSON.stringify(p)}; ${pw}.form.requestSubmit()`);
       await submit("sai-mat-khau");
@@ -270,14 +269,24 @@ try {
   });
 
   for (const [w, h] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
-    await step(`Đăng nhập ${w}px: không tràn / cắt chữ; khối thương hiệu chỉ từ 960px`, async () => {
+    await step(`Đăng nhập ${w}px: không tràn / cắt chữ; tranh nền và nút đăng nhập hiển thị ngay`, async () => {
       const g = await openBrowser({ baseUrl: BASE_URL, width: w, height: h });
       try {
         await g.goto("/login", /Chào mừng trở lại/);
         const probs = await g.layoutProblems();
         expect(probs.length === 0, probs.join("\n    "));
-        const brand = await g.ev(`const e=document.querySelector('[data-testid="login-brand"]'); return !!e && getComputedStyle(e).display !== 'none'`);
-        expect(brand === w >= 960, `khối thương hiệu ${brand ? "hiện" : "ẩn"} ở ${w}px`);
+        const view = await g.ev(`
+          const scene = document.querySelector("main > svg[aria-hidden=true]");
+          const submit = document.querySelector("main form button[type=submit]");
+          return { painted: !!scene?.querySelector("path") && scene.clientWidth >= innerWidth - 20,
+                   padding: parseFloat(getComputedStyle(document.querySelector("main h1").parentElement).paddingLeft),
+                   title: parseFloat(getComputedStyle(document.querySelector("main h1")).fontSize),
+                   bottom: submit?.getBoundingClientRect().bottom, height: innerHeight };
+        `);
+        expect(view.painted, `Thiếu tranh nền ở ${w}px`);
+        // Reset chung từng đè mất khoảng cách và cỡ chữ của khung đăng nhập
+        expect(view.padding >= 18 && view.title >= 23, `Khung đăng nhập mất kiểu ở ${w}px (lề ${view.padding}, tiêu đề ${view.title})`);
+        expect(view.bottom > 0 && view.bottom <= view.height, `Nút đăng nhập ngoài màn hình ở ${w}px`);
         await g.screenshot(path.join(SHOTS, `login-${w}.png`), { fullPage: true });
       } finally {
         await g.close();
