@@ -23,6 +23,7 @@ export interface BookItem extends Clue {
   courseTitle: string;
   itemId: string;
   label: string;
+  topic?: string;
   testTitle: string;
   href: string;
   reason: string | null;
@@ -96,21 +97,23 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   const [rows, kept] = await Promise.all([prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true, category: true, subCategory: true } }, attempt: { select: { completedAt: true } } },
   }), prisma.savedQuestion.findMany({
     where: { userId, ...visible },
     orderBy: { createdAt: "desc" },
-    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, question: { select: { type: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true } }, hint: { select: { level: true } } } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, question: { select: { type: true, category: true, subCategory: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true } }, hint: { select: { level: true } } } } },
   })]);
   const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
   const chapters = await outline([...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
   const wrong = new Set(rows.map((r) => r.questionId));
   // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
   const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
+  const topicOf = (q: { category: string | null; subCategory: string | null }, t: { lesson: string; title: string }) =>
+    q.subCategory?.trim() || q.category?.trim() || (t.lesson !== t.title ? t.lesson.replace(/^Bài\s+\d+\s*[:.–-]?\s*/i, "") : "");
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
-      chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
+      chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, topic: topicOf(r.question, t), label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
       reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
     };
   });
@@ -124,7 +127,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
     saved: kept.filter((k) => !wrong.has(k.questionId)).map((k): BookItem => {
       const t = byId.get(k.testId)!;
       return {
-        chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
+        chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, topic: topicOf(k.question, t), label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
         reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId, subs: k.question.subQuestions },
       };
     }),

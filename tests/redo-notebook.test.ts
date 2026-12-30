@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { trimWorkspace } from "@/lib/redo/workspace-lines";
-import { category, chapterIndex, searchBook } from "@/lib/redo/notebook";
+import { category, chapterIndex, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
 import { todayFor, weekNote } from "@/lib/redo/today";
@@ -18,6 +18,13 @@ function row(id: string, code: string | null, n = Date.now(), chapter = "A"): Bo
     reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", area: { grade: 12, topic: null }, guess: null };
 }
+test("Tiêu đề dùng số toàn đề, tìm được dạng bài và số cũ trong phần", () => {
+  const item = { ...row("a", null), label: "Phần 2, câu 2 (câu 15 của đề)", topic: "Góc hai mặt phẳng" };
+  assert.equal(questionTitle(item), "Câu 15 · Góc hai mặt phẳng");
+  for (const term of ["goc hai mat", "câu 15", "câu 2"]) assert.deepEqual(searchBook([item], term), [item]);
+  assert.equal(questionTitle({ ...item, topic: "", label: "Phần 1, câu 7" }), "Câu 7 · Trả lời ngắn");
+});
+
 test("Giữ nội dung trong ngoặc nếu không phải nhãn phân môn", () => {
   const title = chapterName("CHƯƠNG 1 (HÌNH HỌC KHÔNG GIAN): QUAN HỆ SONG SONG");
   assert.equal(title.part, "");

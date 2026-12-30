@@ -14,6 +14,7 @@ const offline = { success: false as const, error: "Mất mạng, em thử lại 
 /** Bìa sổ của riêng em: tranh bìa, nhãn vở có tên, mục tiêu. `trying` = bìa em đang ướm thử, chưa lưu */
 export function BookCover({ info, trying, week, preview, onTry, onChange }: { info: CoverInfo; trying: string | null; /** Việc em làm được trong bảy ngày qua */ week: string; preview: boolean; onTry: (id: string | null) => void; onChange: (c: Partial<CoverInfo>) => void }) {
   const [open, setOpen] = useState(false);
+  const [writing, setWriting] = useState(false);
   const goalField = useRef<HTMLInputElement>(null);
   const [goal, setGoal] = useState(info.goal ?? "");
   const [busy, start] = useTransition();
@@ -24,13 +25,14 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
   const short = locked ? Math.max(0, price - (info.xu ?? 0)) : 0;
   // Em không dùng xu thì không bày bìa bán, trừ bìa em đã có
   const shown = COVERS.filter((c) => has(c) || info.xu !== null || preview);
-  const close = () => { onTry(null); setGoal(info.goal ?? ""); setOpen(false); };
+  const close = () => { setWriting(false); onTry(null); setGoal(info.goal ?? ""); setOpen(false); };
   const save = (goalOnly = false) => start(async () => {
     const color = goalOnly ? info.color : cover.id;
     const r = preview ? { success: true as const, color, goal: cleanGoal(goal) } : await setCover(color, goal).catch(() => offline);
     if (!r.success) return void toast.error(r.error);
     onChange({ color: r.color, goal: r.goal });
     setGoal(r.goal ?? "");
+    setWriting(false);
     if (goalOnly) return void toast.success(preview ? "Đang xem thử mục tiêu." : "Đã lưu mục tiêu.");
     onTry(null);
     setOpen(false);
@@ -60,23 +62,30 @@ export function BookCover({ info, trying, week, preview, onTry, onChange }: { in
         <dl>
           <div><dt>Họ tên</dt><dd>{info.name}</dd></div>
           <div><dt>Lớp</dt><dd>{info.className}</dd></div>
-          <div><dt>Mục tiêu</dt><dd>{info.goal ?? <button type="button" className="sl-goal-empty" onClick={() => { setOpen(true); requestAnimationFrame(() => goalField.current?.focus()); }}>Ghi mục tiêu</button>}</dd></div>
+          <div><dt>Mục tiêu</dt><dd>
+            {open || writing ? <div className="sl-goal">
+              <input aria-label="Mục tiêu của em" ref={goalField} value={goal} disabled={busy} maxLength={GOAL_MAX} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") save(true);
+                if (e.key === "Escape") close();
+              }} placeholder="Ví dụ: 8 điểm Toán" data-testid="cover-goal" autoComplete="off" />
+              {!open && goal === (info.goal ?? "") ? <button type="button" onClick={close}>Đóng</button>
+                : <button type="button" aria-label="Lưu mục tiêu" disabled={busy || goal === (info.goal ?? "")} onClick={() => save(true)} data-testid="goal-save">Lưu</button>}
+            </div> : <button type="button" className="sl-goal-empty" onClick={() => {
+              setWriting(true);
+              requestAnimationFrame(() => goalField.current?.focus());
+            }}>{info.goal || "Chạm để ghi mục tiêu"}</button>}
+          </dd></div>
         </dl>
       </div>
       <div className="sl-cover-foot">
         <p>{week}</p>
-        <button type="button" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} data-testid="cover-edit">{open ? <><X size={18} aria-hidden /> Đóng</> : <><Palette size={16} aria-hidden /> Trang trí sổ</>}</button>
+        <button type="button" disabled={busy} onClick={() => (open ? close() : setOpen(true))} aria-expanded={open} data-testid="cover-edit">{open ? <><X size={18} aria-hidden /> Đóng</> : <><Palette size={16} aria-hidden /> Trang trí sổ</>}</button>
       </div>
       {open && (
         <div className="sl-cover-edit" data-testid="cover-panel">
-          <div className="sl-goal">
-            <label>Mục tiêu của em
-              <input ref={goalField} value={goal} disabled={busy} maxLength={GOAL_MAX} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && save(true)} placeholder="Ví dụ: 8 điểm Toán" data-testid="cover-goal" autoComplete="off" />
-            </label>
-            <button type="button" disabled={busy || goal === (info.goal ?? "")} onClick={() => save(true)} data-testid="goal-save">Lưu mục tiêu</button>
-          </div>
           {sold.length > 0 && <section>
-            <h2>Bìa có tranh {info.xu !== null && <span hidden data-testid="cover-xu"><Coins size={16} aria-hidden /> {info.xu.toLocaleString("vi-VN")} xu</span>}</h2>
+            <h2>Bìa có tranh <small>Vuốt để xem thêm</small>{info.xu !== null && <span hidden data-testid="cover-xu"><Coins size={16} aria-hidden /> {info.xu.toLocaleString("vi-VN")} xu</span>}</h2>
             <div className="sl-skins" role="group" aria-label="Bìa có tranh">{sold.map(thumb)}</div>
           </section>}
           <section>

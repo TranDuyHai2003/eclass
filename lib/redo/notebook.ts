@@ -71,6 +71,17 @@ export function chapterIndex(items: readonly BookItem[], outline: readonly BookC
 export const foldSearch = (s: string) => s.toLowerCase().normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
 
+const formats: Record<string, string> = {
+  MULTIPLE_CHOICE: "Trắc nghiệm", SHORT_ANSWER: "Trả lời ngắn", TRUE_FALSE: "Đúng, sai",
+  MULTIPLE_CHOICE_GROUP: "Nhiều ý", ESSAY: "Tự luận",
+};
+
+export function questionTitle(i: BookItem) {
+  // questionLabel ghi số toàn đề trong ngoặc nếu khác số trong phần.
+  const no = /\(câu (\d+) của đề\)$|câu (\d+)$/i.exec(i.label);
+  return [no ? "Câu " + (no[1] || no[2]) : i.label, i.topic || formats[i.type]].filter(Boolean).join(" · ");
+}
+
 export function searchBook(rows: BookItem[], query: string) {
   const term = foldSearch(query);
   if (!term) return rows;
@@ -78,7 +89,7 @@ export function searchBook(rows: BookItem[], query: string) {
   return rows.filter((i) => {
     if (numbered) return foldSearch(i.label).split(/[^a-z0-9]+/).some((word, index, all) =>
       word === "cau" && all[index + 1] === term.slice(4));
-    return [i.courseTitle, i.chapterTitle, i.testTitle, i.label, i.note, reasonOf(i.reason)?.label]
+    return [i.courseTitle, i.chapterTitle, i.testTitle, i.label, questionTitle(i), i.note, reasonOf(i.reason)?.label]
       .some((field) => field && foldSearch(field).includes(term));
   });
 }
