@@ -15,7 +15,7 @@ const AskAiPanel = dynamic(() => import("./AskAiPanel").then((m) => m.AskAiPanel
   // Mạng chậm: có ngay khung chờ ở đúng chỗ ô sẽ mở (nút nổi đã ẩn) để học sinh biết đã bấm được
   loading: () => (
     <div data-testid="ask-ai-loading" className="fixed z-[70] inset-x-0 bottom-0 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:w-[440px] rounded-t-3xl sm:rounded-3xl bg-white border border-blue-100 shadow-2xl px-4 py-5 flex items-center gap-2 text-sm font-bold text-slate-600">
-      <Loader2 className="w-4 h-4 animate-spin text-blue-600" /> Đang mở Hỏi AI…
+      <Loader2 className="w-4 h-4 animate-spin text-blue-600" /> Đang mở…
     </div>
   ),
 });
@@ -119,7 +119,7 @@ export function AskAiFab({ enabled }: { enabled: boolean }) {
             setOpen(false);
             setDetail(null);
             setAttempt((n) => n + 1);
-            toast.error("Không mở được Hỏi AI — kiểm tra mạng rồi tải lại trang.");
+            toast.error("Không mở được, em kiểm tra mạng rồi tải lại trang.");
           }}
         >
           <AskAiPanel
@@ -141,13 +141,13 @@ export function AskAiFab({ enabled }: { enabled: boolean }) {
           }}
           onPointerEnter={() => void import("./AskAiPanel")}
           data-testid="ask-ai-fab"
-          aria-label="Hỏi AI: bài này thầy giảng ở đâu?"
-          title="Hỏi AI: bài này thầy giảng ở đâu?"
+          aria-label="Anh Đức hỗ trợ"
+          title="Anh Đức hỗ trợ"
           className="fixed z-[60] right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-12 min-w-12 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-300/50 flex items-center justify-center gap-2 px-3 sm:pl-3.5 sm:pr-4 font-black text-sm hover:scale-105 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
         >
           <Sparkles className="w-5 h-5" />
           {/* Điện thoại: chỉ còn biểu tượng tròn 48 px để ít che nội dung */}
-          <span className="hidden sm:inline">Hỏi AI</span>
+          <span className="hidden sm:inline">Anh Đức hỗ trợ</span>
         </button>
       )}
     </>
