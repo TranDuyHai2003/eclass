@@ -762,12 +762,10 @@ export function ResultReview({
                           type={selected.q.type}
                           invite={{
                             invited: invites.some((f) => f.q.id === selected.q.id),
-                            solutionOpen: !solutionPdfUrl ? showAnswerOnly : solutionSegments ? showSolution : showWholeFile,
                             next: (() => {
                               const f = invites.find((x) => x.q.id !== selected.q.id && !notes[x.q.id]?.reason);
                               return f ? { label: `câu ${f.number}${sections.length > 1 ? ` (${f.sectionName})` : ""}`, go: () => setSelectedId(f.q.id) } : null;
                             })(),
-                            retry: selected.status === "wrong" ? { q: selected.q, picked: selected.answer?.answerProvided ?? null } : null,
                             carelessLost: lost,
                           }}
                           onChange={(s) => setNotes((prev) => ({ ...prev, [selected.q.id]: { ...prev[selected.q.id], ...s } }))}

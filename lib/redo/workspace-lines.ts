@@ -1,8 +1,11 @@
 /** Chỉ bỏ phần giấy nháp có nhãn riêng ở cuối câu, giữ nguyên nếu còn chữ phía dưới. */
 export function trimWorkspace<T extends { top: number; bottom: number }>(
-  segment: T, lines: { top: number; text: string }[],
+  segment: T, lines: { top: number; baseline?: number; text: string }[],
 ): T {
-  const visible = lines.filter((l) => l.top >= segment.top && l.top < segment.bottom && l.text.trim())
+  // Tử số ở câu kế có thể nhô qua mốc cắt. Dùng tâm dòng để xác định
+  // dòng thuộc câu nào, vẫn dùng mép trên để cắt trước nhãn Bài làm.
+  const visible = lines.filter((l) => l.top >= segment.top &&
+    (l.top + (l.baseline ?? l.top)) / 2 < segment.bottom && l.text.trim())
     .sort((a, b) => a.top - b.top);
   const index = visible.findIndex((l) => /^bàilàm[:：]?[.…_·]*$/i.test(l.text.normalize("NFC").replace(/\s/g, "")));
   if (index < 1 || visible.slice(index + 1).some((l) => /[^\s.…_·]/.test(l.text))) return segment;

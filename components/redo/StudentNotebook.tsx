@@ -14,7 +14,7 @@ import { recurringTips } from "@/lib/redo/recurring";
 import { todayFor, weekNote } from "@/lib/redo/today";
 import { askedKey, isOptional } from "@/lib/redo/traps";
 import { artOf, BookCover } from "./BookCover";
-import { BookQuestion } from "./BookQuestion";
+import { BookQuestion, PaperLabels } from "./BookQuestion";
 import { KeepNote, useKeep } from "./KeepQuestion";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 import { GuessBox, ReasonPicker, type SavedNote } from "./ReasonPicker";
@@ -28,6 +28,7 @@ const shelf = (key: string) => SHELVES.find((s) => s.key === key);
 export function StudentNotebook({ book, cover: opened, preview = false }: { book: ErrorBook; cover: CoverInfo; preview?: boolean }) {
   const [cover, setCover] = useState(opened);
   const [trying, setTrying] = useState<string | null>(null);
+  const [labels, setLabels] = useState<Record<string, Record<string, string>>>({});
   const [solved, setSolved] = useState<ReadonlyMap<string, Date>>(new Map());
   const [confirmed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   // Ẩn ngay khi bấm. Nếu máy chủ từ chối, React trả câu và bản nháp về ngăn cũ.
@@ -104,10 +105,9 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
   const todayShelf = today.item && shelf(shelfOf(today.item));
   const searching = !!query.trim();
   let rows = searching ? searchBook(scope, query) : filter === "all" ? scope.slice(0, 0) : scope.filter((i) => (filter === "notes" ? i.note : filter === "done" ? isSolved(i) : shelfOf(i) === filter));
-  // Ngăn "Quên cách làm" tách hai mức điểm; xem cả sổ thì tách theo chương
-  const headOf = (i: BookItem) => (!chapter ? nameOf(i.chapterTitle) : filter === "forget" ? HIGH[kindOf(i)] ?? "" : "");
-  if (!searching && filter !== "done") {
-    const heads = [...new Set(chapter ? Object.values(HIGH) : chapters.map((c) => nameOf(c.title)))];
+  const headOf = (i: BookItem) => chapter ? "" : nameOf(i.chapterTitle);
+  if (!searching && filter !== "done" && !chapter) {
+    const heads = [...new Set(chapters.map((c) => nameOf(c.title)))];
     rows.sort((a, b) => heads.indexOf(headOf(a)) - heads.indexOf(headOf(b)));
   }
   if (!searching && filter === "done") {
@@ -199,9 +199,11 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         const first = chapter && i.testId !== seen[n - 1]?.testId;
         const topic = shared.get(i.testId);
         return <Fragment key={i.itemId}>
+          {first && topic && !labels[i.testId] && <PaperLabels itemId={i.itemId}
+            onReady={names => setLabels(prev => ({ ...prev, [i.testId]: names }))}/>}
           {first && <h3 className="sl-paper-name">{[topic, shortTitle(i.testTitle)].filter(Boolean).join(" · ")}</h3>}
           {head && (first || n === 0 || headOf(seen[n - 1]) !== head) && <h3 className="sl-group">{head}</h3>}
-          <Entry i={i} grouped={!!chapter} showNote={!chapter || filter === "notes"} sharedTopic={!!topic} preview={preview} place={!chapter && !head} onChapter={searching ? () => openChapter(i.chapterId) : undefined}
+          <Entry i={i} grouped={!!chapter} showNote={!chapter || filter === "notes"} sharedTopic={labels[i.testId]?.[questionNumber(i)]} preview={preview} place={!chapter && !head} onChapter={searching ? () => openChapter(i.chapterId) : undefined}
             returning={returnItem === i.itemId} onLeave={() => remember(i.itemId)}
             open={sheetOf === i.itemId} onOpen={() => toggleSheet(i)}
             editing={editing === i.itemId} onEdit={(on) => setEditing(on ? i.itemId : "")}
@@ -321,7 +323,6 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
 }
 
 const shortTitle = (title: string) => title.replace(/\s*\(\d+ câu\)\s*$/i, "") || title;
-const HIGH: Record<string, string> = { "SO.BASIC": "Mức 1–8 điểm", "SO.HIGH": "Mức 9–10 điểm" };
 const nameOf = (title: string) => { const t = chapterName(title); return t.no ? `Chương ${t.no}. ${t.name}` : t.name; };
 /** Bốn lý do nhanh đã là tên ngăn, chỉ lỗi cụ thể mới cần ghi thêm vào dòng câu */
 const detail = (code: string | null) => (QUICK_REASONS.some((q) => q.code === code) ? "" : reasonOf(code)?.label ?? "");
@@ -336,7 +337,7 @@ const status = (i: BookItem) =>
 
 function Entry({ i, grouped, showNote, sharedTopic, preview, place, onChapter, returning, onLeave, open, onOpen, editing, onEdit, draft, onDraft, refused, onRefuse, onSaved, onSolved, onRemoving, onRemoved }: {
   onRemoving: () => void;
-  grouped: boolean; showNote: boolean; sharedTopic: boolean;
+  grouped: boolean; showNote: boolean; sharedTopic?: string;
   i: BookItem; preview: boolean; /** Ghi kèm tên chương */ place: boolean; onChapter?: () => void; returning: boolean; onLeave: () => void;
   open: boolean; onOpen: () => void; editing: boolean; onEdit: (on: boolean) => void; draft?: string; onDraft: (text: string) => void;
   /** Em vừa bấm "sai chỗ khác" ở gợi ý của câu này */ refused: boolean; onRefuse: () => void; onSaved: (s: SavedNote) => void; /** Em vừa tự làm đúng câu hay */ onSolved: () => void; onRemoved: () => void;
@@ -357,17 +358,24 @@ function Entry({ i, grouped, showNote, sharedTopic, preview, place, onChapter, r
   return <section data-item={i.itemId} data-return-item={returning ? "" : undefined} data-state={i.state} data-open={open || undefined} className="sl-entry">
     <div className="sl-row-head">
       <button type="button" className="sl-row" data-testid="book-open" aria-expanded={open} onClick={onOpen}>
-        <span className="sl-row-name"><strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) : questionTitle(i)}</strong>{!open && line && <small>{line}</small>}</span>
-        {finished && !open && <span className="sl-ok"><CircleCheck size={16} aria-hidden/> Đã đúng</span>}
+        <span className="sl-row-name">
+          <strong data-testid={open ? "redo-label" : undefined}>{sharedTopic ? questionNumber(i) + " · " + sharedTopic : questionTitle(i)}</strong>
+          {!open && !finished && due && !isOptional(i.level) && <span className="sl-due">Đến hạn ôn</span>}
+          {!open && !grouped && line && <small>{line}</small>}
+        </span>
+        {kindOf(i) === "SO.HIGH" && <span className="sl-high">9–10đ</span>}
+        {!open && finished && <CircleCheck className="sl-ok" size={16} aria-label="Đã đúng"/>}
         {!open && !showNote && i.note && <NotebookPen size={17} aria-label="Có ghi chú"/>}
         <ChevronDown size={18} className={open ? "rotate-180" : ""} aria-hidden/>
       </button>
-      {open && <div className="sl-image-tools" ref={setTools}/>}
     </div>
     {showNote && !open && note}
     {open && <div className="sl-open">
       {onChapter && <button type="button" className="sl-go-chapter" onClick={onChapter}>{nameOf(i.chapterTitle)} <ChevronRight size={15}/></button>}
-      <p className="sl-status">{status(i)}{line && <small> · {line}</small>}</p>
+      <div className="sl-status">
+        <p>{status(i)}{line && <small> · {line}</small>}</p>
+        <div className="sl-image-tools" ref={setTools}/>
+      </div>
       <BookQuestion itemId={i.itemId} label={i.label} tools={tools}/>
       {i.saved && <SavedTry itemId={i.itemId} q={{ type: i.type, subs: i.saved.subs }} preview={preview} onRight={onSolved}/>}
       {due && <Link className="sl-primary sl-wide" href={`${isOptional(i.level) ? EXTRA_PATH + "&" : REDO_PATH + "?"}cau=${i.itemId}`} prefetch={false} onClick={onLeave} data-testid="book-redo"><RotateCcw size={17} aria-hidden/> Thử lại câu này</Link>}

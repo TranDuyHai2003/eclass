@@ -5,7 +5,7 @@ import { Bookmark, BookmarkCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { keepQuestion } from "@/actions/redo";
 import type { SavedMark, SaveResult } from "@/lib/redo/saved";
-import { NOTE_MAX } from "@/lib/redo/reasons";
+import { NoteField } from "./NoteField";
 
 const btn = "inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:border-blue-300 disabled:opacity-50";
 
@@ -27,8 +27,7 @@ export function KeepNote({ note, draft, onDraft, busy, onSave, onRemove, onCance
   const [text, setText] = useState(draft ?? note ?? "");
   return (
     <div className="space-y-2">
-      <textarea rows={2} value={text} maxLength={NOTE_MAX} onChange={(e) => { setText(e.target.value); onDraft?.(e.target.value); }} disabled={busy} aria-label="Ghi chú cho lần sau" placeholder="Ví dụ: Cách này nhanh hơn, nhớ dùng." data-testid="keep-text"
-        className="w-full rounded-xl border-2 border-blue-200 bg-amber-50 p-3 text-base text-slate-900 outline-none focus:border-blue-500" />
+      <NoteField value={text} onChange={(v) => { setText(v); onDraft?.(v); }} disabled={busy} placeholder="Ví dụ: Cách này nhanh hơn, nhớ dùng." testId="keep-text" label="Bấm để nói ghi chú" />
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => onSave(text)} data-testid="keep-save" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white hover:bg-blue-700 disabled:opacity-50">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Lưu ghi chú</button>
         <button type="button" disabled={busy} onClick={onCancel} className={btn}>Đóng</button>

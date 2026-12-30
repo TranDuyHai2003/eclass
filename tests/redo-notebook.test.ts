@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
+import { paperTopics, questionPieces, strips, wrapStem } from "@/lib/redo/question-layout";
 import { category, chapterIndex, groupPapers, questionTitle, searchBook } from "@/lib/redo/notebook";
 import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
@@ -12,12 +13,143 @@ import { ITEM_BY_ID } from "@/lib/game/items";
 import { recurringTips } from "@/lib/redo/recurring";
 import { ALL_REASONS, QUICK_REASONS, reasonOf, UNSURE } from "@/lib/redo/reasons";
 
+test("Dạng in trên đề, bỏ số câu trùng và lấy đầu đề nếu nhãn chung chung", () => {
+  assert.deepEqual(paperTopics([
+    ["Câu 2", "Biết | Đối xứng qua trục", "Câu 6", "Hiểu | Góc"],
+    ["Câu 6", "Hiểu | Hàm số", "Câu 29", "⋆", "Vận dụng cao | Luyện tập", "Sở Ninh Bình", "Trạm", "kiểm", "soát không lưu của sân bay"],
+  ]), { "Câu 2": "Đối xứng qua trục", "Câu 29": "Trạm kiểm soát không lưu…" });
+});
+
+test("Ngắt thân đề chỉ ở khoảng trắng, giữ dấu trừ mảnh và đủ bốn đáp án", () => {
+  const width = 1000, height = 100;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const mark = (x: number, y: number, w: number, h: number) => {
+    for (let r = y; r < y + h; r++) data.fill(0, 4 * (r * width + x), 4 * (r * width + x + w));
+  };
+  mark(50, 0, 230, 20);
+  mark(300, 0, 312, 20);
+  mark(623, 0, 110, 20);
+  mark(740, 10, 12, 1);
+  mark(760, 0, 180, 20);
+  mark(50, 28, 48, 16);
+  for (let x = 70; x <= 730; x += 220) mark(x, 70, 120, 20);
+  const image = { data, width, height };
+  const pieces = questionPieces(image);
+  assert.equal(wrapStem(image, pieces, 0), pieces);
+  const wrapped = wrapStem(image, pieces, 300);
+  assert.equal(wrapped.length, 5);
+  assert.ok(wrapped[0].basis! < pieces[0].width / 2);
+  const ink = (parts: typeof pieces) => parts.flatMap(p => strips(p).flatMap(s => {
+    const points = [];
+    for (let y = p.y; y < p.y + p.height; y++) for (let x = s.x; x < s.x + s.width; x++)
+      if (!data[4 * (y * width + x)]) points.push(y * width + x);
+    return points;
+  }));
+  assert.deepEqual(ink(wrapped).sort(), ink(pieces).filter(n => n >= 20000 || n % width >= 300).sort());
+  mark(280, 10, 20, 1);
+  assert.equal(wrapStem(image, pieces, 300), pieces);
+});
+
+test("Đề hai cột giữ từng điểm mực đúng một lần, bốn lựa chọn vẫn cùng hàng", () => {
+  const width = 1000, height = 260;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const ink = new Set<number>();
+  function mark(x: number, y: number, w: number, h: number) {
+    for (let r = y; r < y + h; r++) for (let c = x; c < x + w; c++) {
+      ink.add(r * width + c);
+      data[4 * (r * width + c)] = 0;
+    }
+  }
+  for (const y of [10, 35, 60, 85]) mark(40, y, 565, 15);
+  for (let i = 0; i < 150; i++) mark(700 + i, i, 2, 1);
+  for (const x of [80, 310, 540, 770]) mark(x, 190, 55, 18);
+  mark(999, 259, 1, 1);
+  data[data.length - 4] = 254;
+  const pieces = questionPieces({ data, width, height });
+  assert.deepEqual(pieces.map(p => p.x), [40, 700, 80, 999]);
+  assert.ok(width / pieces[0].width > 1.5);
+  assert.equal(pieces[2].gaps?.length, 3);
+  const remaining = new Set(ink);
+  let count = 0;
+  for (const p of pieces) for (const s of strips(p)) {
+    for (let y = p.y; y < p.y + p.height; y++) for (let x = s.x; x < s.x + s.width; x++) {
+      const pos = y * width + x;
+      if (ink.has(pos)) {
+        assert.ok(remaining.delete(pos), "Lặp điểm mực");
+        count++;
+      }
+    }
+  }
+  assert.equal(count, ink.size);
+  assert.equal(remaining.size, 0);
+});
+
+test("Chỉ bỏ đầu viền xanh sát mép cắt Bài làm sau đủ bốn đáp án", () => {
+  const width = 1000, height = 120;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  const mark = (x: number, y: number, size: number, blue = false) => {
+    for (let k = 0; k < size; k++) data.set(blue ? [0, 80, 240] : [0, 0, 0], 4 * (y * width + x + k));
+  };
+  mark(70, 10, 800);
+  for (const x of [80, 310, 540, 770]) mark(x, 75, 55);
+  mark(70, 119, 6, true);
+  const img = { data, width, height };
+  const offset = data.slice();
+  offset.fill(255, 4 * 119 * width);
+  offset.set(data.slice(4 * (119 * width + 70), 4 * (119 * width + 76)), 4 * (118 * width + 71));
+  const shifted = { ...img, data: offset };
+  assert.equal(questionPieces(shifted).length, 3);
+  assert.equal(questionPieces(shifted, true).length, 2);
+  offset.set([0, 0, 0], 4 * (118 * width + 71));
+  assert.equal(questionPieces(shifted, true).length, 3);
+  const full = questionPieces(img);
+  assert.equal(full.length, 3);
+  assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
+  mark(70, 118, 6, true);
+  assert.deepEqual(questionPieces(img, true), full.slice(0, 2));
+  const thicker = data.slice();
+  thicker.copyWithin(4 * 117 * width, 4 * 118 * width, 4 * 119 * width);
+  assert.deepEqual(questionPieces({ ...img, data: thicker }, true), full.slice(0, 2));
+  mark(70, 118, 6);
+  mark(70, 119, 6);
+  assert.equal(questionPieces(img, true).length, 3);
+  mark(70, 119, 6, true);
+  mark(70, 118, 6, true);
+  mark(70, 116, 6, true);
+  assert.equal(questionPieces(img, true).length, 3);
+});
+
+test("Khoảng trống giữa hai vế công thức hoặc hai cột chữ không đủ để tách hình", () => {
+  const width = 500, height = 100;
+  const data = new Uint8ClampedArray(width * height * 4).fill(255);
+  assert.deepEqual(questionPieces({ data, width, height }), []);
+  for (let y = 0; y < 90; y++) {
+    const row = 4 * width * y;
+    data.fill(0, row + 40, row + 1040);
+    data.fill(0, row + 1360, row + 1840);
+  }
+  for (const columns of [false, true]) {
+    if (columns) for (let y = 10; y < 90; y += 15) data.fill(255, y * width * 4, (y + 5) * width * 4);
+    const pieces = questionPieces({ data, width, height });
+    assert.equal(pieces.length, 1);
+    assert.equal(pieces[0].width, 450);
+  }
+});
+
 function row(id: string, code: string | null, n = Date.now(), chapter = "A"): BookItem {
   return { itemId: id, testId: id, chapterId: chapter, chapterTitle: "Chương 1",
     courseTitle: "Toán 12", label: "Câu 1", testTitle: "Bài", href: "/",
     reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", area: { grade: 12, topic: null }, guess: null };
 }
+test("Trong từng đề xếp tăng theo số toàn đề, không đổi danh sách ưu tiên ôn", () => {
+  const items = ["Câu 1 (câu 15 của đề)", "Câu 9", "Câu 6", "Câu 7", "Câu 2"].map((label, n) => ({
+    ...row(String(n), null), label, testId: n % 2 ? "a" : "b",
+  }));
+  assert.deepEqual(groupPapers(items).map(p => p.items.map(i => i.itemId)), [["4", "2", "0"], ["3", "1"]]);
+  assert.deepEqual(items.map(i => i.itemId), ["0", "1", "2", "3", "4"]);
+});
+
 test("Gom câu xen kẽ theo mã đề, chỉ đưa dạng chung lên đầu nhóm", () => {
   const a = { ...row("a", null), topic: "Mặt cầu" };
   const b = row("b", null);
@@ -60,6 +192,17 @@ test("Chỉ cắt nhãn Bài làm ở cuối đề, không cắt khi còn nội 
   assert.equal(trimWorkspace(segment, lines).bottom, 31.8);
   assert.equal(trimWorkspace(segment, [...lines, { top: 40, text: "d) Tìm x" }]), segment);
   assert.equal(trimWorkspace(segment, []), segment);
+});
+
+test("BTVN 7: mép tử số Câu 3 nhô vào cuối Câu 2 không làm hiện lại Bài làm", () => {
+  const segment = { page: 1, top: 31.9, bottom: 42.8 };
+  const lines = [
+    { top: 32.2, baseline: 33.5, text: "Câu 2" },
+    { top: 40.57, baseline: 41.4, text: "Bài làm:" },
+    { top: 42.55, baseline: 43.84, text: "x + 1" },
+  ];
+  assert.ok(Math.abs(trimWorkspace(segment, lines).bottom - 40.37) < 0.001);
+  assert.equal(trimWorkspace(segment, [...lines, { top: 42, baseline: 42.7, text: "d) Tìm x" }]), segment);
 });
 
 test("Dưới chữ Bài làm còn hình vẽ thì không cắt đề", () => {

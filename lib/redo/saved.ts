@@ -8,6 +8,7 @@ import { hasXu } from "@/lib/points/shop-access";
 import { isPointsEnabled } from "@/lib/points/config";
 import { NOTE_MAX } from "./reasons";
 import { visible } from "./book";
+import { redoCounts } from "./service";
 
 export interface SavedMark { note: string | null }
 export type SaveResult = { success: true; saved: SavedMark | null } | { success: false; error: string };
@@ -62,6 +63,18 @@ export async function coverInfo(userId: string): Promise<CoverInfo> {
     ownedCovers(userId),
   ]);
   return { name: u?.name?.trim() || NO_NAME, className: u?.studyClass?.name ?? "", color: u?.redoCover?.color ?? "", goal: u?.redoCover?.goal ?? null, owned, xu: isPointsEnabled() && hasXu(u) ? u?.pointWallet?.balance ?? 0 : null };
+}
+
+/** Cuốn sổ trên trang chủ: số câu và màu bìa */
+export interface HomeBook { due: number; fixed: number; total: number; color: string }
+/** null = sổ đang tắt hoặc lớp chưa mở */
+export async function homeBook(userId: string): Promise<HomeBook | null> {
+  if (!isRedoEnabled()) return null;
+  const [u, counts] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { studyClass: { select: { name: true } }, redoCover: { select: { color: true } } } }),
+    redoCounts(userId),
+  ]);
+  return redoClassOpen(u?.studyClass?.name) ? { ...counts, color: u?.redoCover?.color ?? "" } : null;
 }
 
 export type SavedTry = { success: true; correct: boolean } | { success: false; error: string };
