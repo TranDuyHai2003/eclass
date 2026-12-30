@@ -1,5 +1,5 @@
 import type { BookItem } from "./book";
-import { QUICK_REASONS, reasonOf } from "./reasons";
+import { QUICK_REASONS, UNSURE, reasonOf } from "./reasons";
 
 export const QUICK_COLORS: Record<string, string> = {
   "SO.SLIP": "#ba5609", "SO.BASIC": "#175ac7", "SO.HIGH": "#7949b5", "SO.NEW": "#087764",
@@ -8,9 +8,11 @@ export const QUICK_COLORS: Record<string, string> = {
 export function category(code: string | null) {
   if (QUICK_REASONS.some((r) => r.code === code)) return code!;
   if (reasonOf(code)?.group.careless) return "SO.SLIP";
-  // A legacy topic or a guessed answer cannot establish a score band.
   return "other";
 }
+
+/** Mỗi câu thuộc đúng một nhóm trong chương. Câu em tự lưu và câu chưa ghi lý do đứng riêng */
+export const kindOf = (i: Pick<BookItem, "saved" | "reason">) => (i.saved ? "saved" : !i.reason || i.reason === UNSURE ? "none" : category(i.reason));
 
 export function chapterIndex(items: readonly BookItem[]) {
   const chapters = new Map<string, BookItem[]>();
@@ -23,7 +25,7 @@ export function chapterIndex(items: readonly BookItem[]) {
     rows.sort((a, b) => +new Date(b.wrongAt) - +new Date(a.wrongAt));
     const counts = new Map<string, number>();
     for (const i of rows) {
-      const key = category(i.reason);
+      const key = kindOf(i);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return { id, rows, counts, title: rows[0].chapterTitle, course: rows[0].courseTitle,

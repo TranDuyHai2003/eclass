@@ -20,7 +20,7 @@ const EMPTY: Source = { pdf: null, anchors: null, ready: false };
  * Hiện đề của MỘT câu, cắt từ PDF. Tìm trong file đề trước; file đề không tách được câu này mới dùng phần đề trong file
  * lời giải, và chỉ khi file đó có mốc "Lời giải" để cắt bỏ, nếu không thì mở cả đề. Không bao giờ hiện phần lời giải.
  */
-export function RedoQuestionImage({ test, questionId, label }: { test: RedoTest; questionId: string; label: string }) {
+export function RedoQuestionImage({ test, questionId, label }: { test: Omit<RedoTest, "title" | "area" | "questions">; questionId: string; label: string }) {
   const [paper, setPaper] = useState<Source>(EMPTY);
   const [solution, setSolution] = useState<Source>(EMPTY);
   const [showPaper, setShowPaper] = useState(false);

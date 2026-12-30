@@ -1,17 +1,21 @@
 /** Sổ lỗi riêng của từng học sinh (chỉ đọc). Dữ liệu là các dòng RedoItem của chính em đó. */
 import { prisma } from "@/lib/prisma";
+import type { RedoTest } from "./service";
+import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { attemptLink } from "@/lib/student-app/notify";
 import { cluesFor, type Clue } from "./hints";
 import { canRedo, questionLabel, type GradableQuestion } from "./logic";
 import { PREVIEW } from "./preview";
 import { countBy, type CountRow } from "./reasons";
-import { levelRank } from "./traps";
+import { asLevel, levelRank } from "./traps";
 import { areaOf, type Area } from "./topics";
 
 /** Câu em được xem: đề không giấu đáp án, và bài không bị thầy mở lại để làm tiếp (đang làm dở mà báo đúng / sai là lộ đáp án) */
 export const visible = { test: { showAnswers: true }, attempt: { completedAt: { not: null } } } as const;
 
 export interface BookItem extends Clue {
+  /** Câu em tự lưu, không phải câu sai */
+  saved?: { attemptId: string; questionId: string };
   testId: string;
   chapterId: string;
   chapterTitle: string;
@@ -24,7 +28,7 @@ export interface BookItem extends Clue {
   note: string | null;
   tries: number;
   /** open = còn phải làm lại, done = đã làm lại đúng, noted = gạch nhờ ghi lý do nhầm lẫn */
-  state: "open" | "done" | "noted";
+  state: "open" | "done" | "noted" | "saved";
   dueAt: Date;
   /** Ngày nộp bài có câu này sai, ngày làm lại đúng */
   wrongAt: Date;
@@ -34,7 +38,14 @@ export interface BookItem extends Clue {
   area: Area;
   type: string;
 }
-export interface ErrorBook { asOf?: Date; items: BookItem[]; lessons: CountRow[] }
+export interface ErrorBook {
+  asOf?: Date;
+  /** Câu em làm sai */
+  items: BookItem[];
+  lessons: CountRow[];
+  /** Câu em tự lưu (đã bỏ câu trùng với câu sai) */
+  saved: BookItem[];
+}
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
 export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { id: true, title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
@@ -66,12 +77,17 @@ export async function testNames(testIds: string[]) {
 }
 
 export async function getErrorBook(userId: string): Promise<ErrorBook> {
-  const rows = await prisma.redoItem.findMany({
+  const [rows, kept] = await Promise.all([prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
     select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
-  });
-  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set(rows.map((r) => r.testId))]), cluesFor(rows)]);
+  }), prisma.savedQuestion.findMany({
+    where: { userId, ...visible },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, question: { select: { type: true, hint: { select: { level: true } } } } },
+  })]);
+  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
+  const wrong = new Set(rows.map((r) => r.questionId));
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
@@ -84,6 +100,14 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
     // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
     items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),
+    // Nộp lại mà câu đã lưu thành câu sai thì nó nằm ở phần câu sai rồi
+    saved: kept.filter((k) => !wrong.has(k.questionId)).map((k): BookItem => {
+      const t = byId.get(k.testId)!;
+      return {
+        chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
+        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: null, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId },
+      };
+    }),
   };
 }
 
@@ -103,4 +127,21 @@ export async function notesForAttempt(userId: string, attemptId: string): Promis
   const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
   const clue = await cluesFor(rows);
   return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
+}
+
+/** Tiền tố mã của câu em tự lưu, để không lẫn với mã câu sai */
+export const SAVED = "luu:";
+/** Đủ để cắt đúng phần đề của một câu ra khỏi file PDF */
+export type QuestionSheet = Pick<RedoTest, "testId" | "pdfUrl" | "solutionPdfUrl" | "anchors" | "sectionIds"> & { questionId: string };
+
+/** Đề của một câu trong sổ, chỉ lấy khi em bấm mở. `userId` null = thầy đang xem thử sổ của em */
+export async function questionSheet(userId: string | null, itemId: string): Promise<QuestionSheet | null> {
+  const where = { ...(userId ? { userId } : {}), ...visible };
+  const select = { questionId: true, test: { select: { id: true, pdfUrl: true, explanation: true, solutionAnchors: true, sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } } } as const;
+  const row = itemId.startsWith(SAVED)
+    ? await prisma.savedQuestion.findFirst({ where: { id: itemId.slice(SAVED.length), ...where }, select })
+    : await prisma.redoItem.findFirst({ where: { id: itemId, ...where }, select });
+  if (!row) return null;
+  const solutionPdfUrl = row.test.explanation?.trim() || null;
+  return { questionId: row.questionId, testId: row.test.id, pdfUrl: row.test.pdfUrl, solutionPdfUrl, anchors: parseSolutionAnchors(row.test.solutionAnchors, solutionPdfUrl || row.test.pdfUrl), sectionIds: row.test.sections.map((s) => s.questions.map((q) => q.id)) };
 }

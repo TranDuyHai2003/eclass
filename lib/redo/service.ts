@@ -86,12 +86,13 @@ export const countRedoDue = (userId: string, now = new Date()): Promise<number> 
 /** Số cho thẻ trang chủ: câu tới ngày làm lại, và câu em làm lại đúng trong bảy ngày qua */
 export async function redoCounts(userId: string, now = new Date()): Promise<{ due: number; fixed: number; total: number }> {
   if (!isRedoEnabled()) return { due: 0, fixed: 0, total: 0 };
-  const [due, fixed, total] = await Promise.all([
+  const [due, fixed, wrong, kept] = await Promise.all([
     countRedoDue(userId, now),
     prisma.redoItem.count({ where: { userId, doneAt: { gte: new Date(now.getTime() - 7 * 86400_000) }, selfClosed: false, ...visible } }),
     prisma.redoItem.count({ where: { userId, ...visible } }),
+    prisma.savedQuestion.count({ where: { userId, ...visible } }),
   ]);
-  return { due, fixed, total };
+  return { due, fixed, total: wrong + kept };
 }
 
 export interface RedoQuestion {

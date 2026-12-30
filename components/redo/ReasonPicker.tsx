@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { ArrowLeft, Check, Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
 import { saveRedoNote as saveNote } from "@/actions/redo";
+import { BOOK_PATH } from "@/lib/redo/config";
 import { nextDue } from "@/lib/redo/logic";
 import { isPreview } from "@/lib/redo/preview";
 import { QUICK_COLORS } from "@/lib/redo/notebook";
@@ -12,6 +14,7 @@ import { topicsFor, type Area } from "@/lib/redo/topics";
 import { askedKey, isOptional, pickedText, type Guess, type Level } from "@/lib/redo/traps";
 import { cn } from "@/lib/utils";
 import { LevelChip } from "./LevelChip";
+import { TryAgain, type Retry } from "./TryAgain";
 import { ICON } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
@@ -192,6 +195,8 @@ export interface ReviewInvite {
   /** Câu này có được mời ghi không; câu khác chỉ có một nút nhỏ */
   invited: boolean;
   solutionOpen: boolean;
+  /** Để em thử lại ngay khi chưa mở lời giải */
+  retry: Retry | null;
   /** Câu được mời tiếp theo mà em chưa ghi */
   next: { label: string; go: () => void } | null;
   /** Số điểm mất ở các câu em ghi là nhầm lẫn trong bài này */
@@ -203,12 +208,13 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
   const [saved, setSaved] = useState<SavedNote | null>(reason ? { reason, note, closed, nextDueAt: null } : null);
   const [edit, setEdit] = useState(false);
   const [refused, setRefused] = useState(false);
-  const picking = edit;
+  // Câu được mời mà không có gợi ý bẫy: bốn lý do nằm sẵn, chạm một lần là xong
+  const picking = edit || (!saved && !guess && invite.invited);
   const done = (s: SavedNote) => { setSaved(s); setEdit(false); onChange?.(s); };
-  if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi vào sổ để lần sau tránh</button>;
+  if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi vào sổ</button>;
   return (
     <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 sm:p-4" data-testid="reason-box">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {picking ? "Em sai ở bước nào?" : saved ? "Đã ghi vào sổ lỗi" : "Thử kiểm tra một bước"} {!saved && level && <LevelChip level={level} />}</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {saved && !picking ? "Đã ghi vào sổ lỗi" : "Ghi vào sổ để lần sau không sai nữa"} {!saved && level && <LevelChip level={level} />}</h2>
       {picking ? (
         <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} asked={!saved && refused && guess ? askedKey(guess) : undefined} onSaved={done} onCancel={edit ? () => setEdit(false) : undefined} />
       ) : saved ? (
@@ -223,17 +229,14 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
           </div>
           {saved.before && <p className="mt-1 text-sm font-semibold text-slate-700" data-testid="reason-before">Lỗi này em từng bị {saved.before.count} lần, gần nhất hôm {shortDay(saved.before.lastAt)}.</p>}
           {!invite.next && invite.carelessLost >= 0.01 && <p className="mt-2 border-t border-amber-200 pt-2 text-sm font-bold text-slate-800" data-testid="careless-lost">Theo lỗi em ghi, bài này em mất {points(invite.carelessLost)} điểm vì nhầm lẫn.</p>}
-          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={cn(small, "mt-3")}>Sửa tiếp {invite.next.label}</button>}
-        </>
-      ) : guess ? (
-        <GuessBox itemId={itemId} guess={guess} type={type} onSaved={done} onOther={() => { setRefused(true); setEdit(true); }} />
-      ) : (
-        <>
-          <p className="text-sm font-semibold text-slate-600">{invite.solutionOpen ? "Tìm dòng đầu tiên khác bài của em. Che phần sau rồi thử làm tiếp nhé." : "Thử làm lại bước đầu tiên rồi mở phần chữa để đối chiếu. Em có thể bỏ qua ghi chú."}</p>
+          {invite.retry && !invite.solutionOpen && <TryAgain {...invite.retry} />}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}>Ghi vào sổ để lần sau tránh</button>
+          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={small}>Ghi tiếp {invite.next.label}</button>}
+          {!isPreview(itemId) && <Link href={BOOK_PATH} prefetch={false} data-testid="open-book" className={small}>Mở sổ của em</Link>}
           </div>
         </>
+      ) : guess && (
+        <GuessBox itemId={itemId} guess={guess} type={type} onSaved={done} onOther={() => { setRefused(true); setEdit(true); }} />
       )}
     </section>
   );

@@ -15,6 +15,7 @@ export function RedoCard({ due, fixed, total }: { due: number; /** Số câu là
     );
   }
   return (
+    <div className="space-y-2">
     <Link href={REDO_PATH} prefetch={false} data-testid="redo-card" className="group flex items-center gap-3 rounded-3xl border-2 border-amber-300 bg-amber-50 p-4 transition-colors hover:bg-amber-100 sm:p-5">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1">
@@ -23,5 +24,7 @@ export function RedoCard({ due, fixed, total }: { due: number; /** Số câu là
       </span>
       <ArrowRight className="h-5 w-5 shrink-0 text-amber-900 transition-transform group-hover:translate-x-0.5" />
     </Link>
+    <Link href={BOOK_PATH} prefetch={false} data-testid="book-link" className="flex min-h-11 items-center gap-2 px-2 text-base font-bold text-blue-800 hover:underline"><NotebookPen className="h-5 w-5 text-amber-600" /> Mở sổ lỗi của em</Link>
+    </div>
   );
 }

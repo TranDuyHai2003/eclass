@@ -8,7 +8,8 @@ import { regradeAllAttempts } from "@/lib/test-regrade";
 import { canRedo, carelessLost, gradeRedo, isComplete, nextDue, questionLabel } from "@/lib/redo/logic";
 import { ALL_REASONS, GROUPS, cleanNote, countReasons, groupByError, reasonOf, reasonsIn, topDetail } from "@/lib/redo/reasons";
 import { areaOf } from "@/lib/redo/topics";
-import { getErrorBook, notesForAttempt } from "@/lib/redo/book";
+import { SAVED, getErrorBook, notesForAttempt, questionSheet } from "@/lib/redo/book";
+import { coverInfo, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
 import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
 import { redoClassOpen } from "@/lib/redo/config";
 import { LATEST, getRedoReport, turnout } from "@/lib/redo/report";
@@ -816,5 +817,68 @@ describe("đáp án bẫy và mức của câu", () => {
     await answerRedo(s.user.id, (await itemOf(s.user.id, s.questions[1].id)).id, { value: "0,5" }, EVENING);
     await sendRedoReminders(EVENING);
     assert.equal(await prisma.notification.count({ where: { userId: s.user.id } }), 0);
+  });
+});
+
+describe("câu em tự lưu và bìa sổ", () => {
+  test("lưu câu làm đúng, nhắn mình, mở đề, rồi bỏ khỏi sổ", async () => {
+    const s = await setup({ right: [0] });
+    await syncRedoForAttempt(s.attempt.id);
+    const q = { attemptId: s.attempt.id, questionId: s.questions[0].id };
+    assert.deepEqual(await savedForAttempt(s.user.id, s.attempt.id), {});
+    assert.deepEqual(await saveQuestion(s.user.id, { ...q, keep: true }), { success: true, saved: { note: null } });
+    assert.deepEqual(await saveQuestion(s.user.id, { ...q, keep: true, note: "  cách này nhanh  " }), { success: true, saved: { note: "cách này nhanh" } });
+    // Lưu lại mà không gửi lời nhắn thì giữ lời nhắn cũ
+    assert.deepEqual(await saveQuestion(s.user.id, { ...q, keep: true }), { success: true, saved: { note: "cách này nhanh" } });
+    const book = await getErrorBook(s.user.id);
+    assert.equal(book.saved.length, 1);
+    assert.equal(book.saved[0].state, "saved");
+    assert.ok(book.saved[0].itemId.startsWith(SAVED) && !book.items.some((i) => i.itemId === book.saved[0].itemId));
+    assert.equal((await redoCounts(s.user.id)).total, book.items.length + 1);
+    assert.equal((await questionSheet(s.user.id, book.saved[0].itemId))?.questionId, q.questionId);
+    assert.deepEqual(await saveQuestion(s.user.id, { ...q, keep: false }), { success: true, saved: null });
+    assert.equal((await getErrorBook(s.user.id)).saved.length, 0);
+  });
+  test("nộp lại mà câu đã lưu thành câu sai thì sổ chỉ hiện một lần", async () => {
+    const s = await setup({ right: [0] });
+    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true });
+    await prisma.studentAnswer.updateMany({ where: { attemptId: s.attempt.id, questionId: s.questions[0].id }, data: { isCorrect: false } });
+    await syncRedoForAttempt(s.attempt.id);
+    const book = await getErrorBook(s.user.id);
+    assert.equal(book.saved.length, 0);
+    assert.equal(book.items.length, 3);
+  });
+  test("không lưu, không mở được câu của em khác, đề ẩn đáp án, câu không thuộc đề", async () => {
+    const a = await setup({ right: [0] }), b = await setup({ right: [0] });
+    await syncRedoForAttempt(a.attempt.id);
+    const mine = (await getErrorBook(a.user.id)).items[0].itemId;
+    assert.ok(await questionSheet(a.user.id, mine));
+    assert.equal(await questionSheet(b.user.id, mine), null);
+    assert.equal((await saveQuestion(b.user.id, { attemptId: a.attempt.id, questionId: a.questions[0].id, keep: true })).success, false);
+    assert.equal((await saveQuestion(a.user.id, { attemptId: a.attempt.id, questionId: b.questions[0].id, keep: true })).success, false);
+    assert.equal(await savedForAttempt(b.user.id, a.attempt.id), null);
+    await prisma.test.update({ where: { id: a.t.id }, data: { showAnswers: false } });
+    assert.equal(await questionSheet(a.user.id, mine), null);
+    assert.equal((await saveQuestion(a.user.id, { attemptId: a.attempt.id, questionId: a.questions[0].id, keep: true })).success, false);
+  });
+  test("lớp chưa mở và tài khoản demo thì không có nút lưu", async () => {
+    const s = await setup({ right: [0] }), demo = await setup({ right: [0], isDemo: true });
+    assert.equal(await savedForAttempt(demo.user.id, demo.attempt.id), null);
+    process.env.REDO_CLASSES = "lớp khác";
+    try {
+      assert.equal(await savedForAttempt(s.user.id, s.attempt.id), null);
+      assert.equal((await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true })).success, false);
+    } finally { process.env.REDO_CLASSES = "*"; }
+  });
+  test("bìa sổ: lưu màu, mục tiêu; màu lạ về mặc định", async () => {
+    const s = await setup();
+    assert.equal((await coverInfo(s.user.id)).goal, null);
+    await saveCover(s.user.id, "green", " 8 điểm ");
+    const c = await coverInfo(s.user.id);
+    assert.equal(c.color, "green");
+    assert.equal(c.goal, "8 điểm");
+    await saveCover(s.user.id, "javascript:", "");
+    assert.equal((await coverInfo(s.user.id)).color, "blue");
+    assert.equal((await coverInfo(s.user.id)).goal, null);
   });
 });

@@ -5,6 +5,7 @@ import { ResultReview } from "./ResultReview";
 import { FillViewport } from "@/components/layout/FillViewport";
 import { notesForAttempt, previewNotes } from "@/lib/redo/book";
 import { isRedoEnabled } from "@/lib/redo/config";
+import { savedForAttempt } from "@/lib/redo/saved";
 import { PointsEarnedToast } from "@/components/points/PointsEarnedToast";
 
 // Server (Heroku) chạy giờ UTC → định dạng thời gian theo giờ Việt Nam
@@ -84,9 +85,13 @@ export async function ResultScreen({
   const solutionPdfUrl = canSeeAnswers && test.explanation?.trim() ? test.explanation : null;
 
   // Ô "Vì sao em sai câu này?" (docs/ai-reviews/lam-lai-cau-sai): chỉ khi chính em xem bài đã nộp
-  const redoNotes = !isTeacher && canSeeAnswers && isRedoEnabled()
-    ? await (preview ? previewNotes(attempt) : notesForAttempt(attempt.userId, attempt.id)).catch(() => ({}))
-    : {};
+  const redoOn = !isTeacher && canSeeAnswers && isRedoEnabled();
+  const [redoNotes, savedMarks] = redoOn
+    ? await Promise.all([
+        (preview ? previewNotes(attempt) : notesForAttempt(attempt.userId, attempt.id)).catch(() => ({})),
+        preview ? {} : savedForAttempt(attempt.userId, attempt.id).catch(() => null),
+      ])
+    : [{}, null];
 
   return (
     // Chiếm đúng phần còn lại của màn hình (dưới banner demo nếu có) → không cuộn hai lớp
@@ -113,6 +118,7 @@ export async function ResultScreen({
         canSeeAnswers={canSeeAnswers}
         isTeacher={isTeacher}
         redoNotes={redoNotes}
+        savedMarks={savedMarks}
         score={Number(attempt.score || 0)}
         completedLabel={attempt.completedAt ? formatInTimeZone(attempt.completedAt, VN_TZ, "HH:mm dd/MM/yyyy") : null}
         backHref={backHref}

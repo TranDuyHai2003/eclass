@@ -20,9 +20,9 @@ const panel = "rounded-3xl border-2 border-blue-100/80 bg-white shadow-[0_4px_0_
 const primary = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 text-base font-extrabold text-white shadow-[0_4px_0_0_#1e3a8a] transition active:translate-y-0.5 active:shadow-none disabled:opacity-40";
 
 /** Lượt làm lại: từng câu một, trả lời xong biết ngay đúng hay sai; xong câu nào cũng dừng được */
-export function RedoSession({ deck }: { deck: RedoDeck }) {
+export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm ở sổ, đưa lên đầu */ first?: string }) {
   // Giữ nguyên danh sách lúc mở trang: làm xong một câu trang không tự nhảy
-  const [list] = useState(() => deck.tests.flatMap((t) => t.questions.map((q) => ({ t, q }))).sort((a, b) => levelRank(a.q.level) - levelRank(b.q.level)));
+  const [list] = useState(() => deck.tests.flatMap((t) => t.questions.map((q) => ({ t, q }))).sort((a, b) => Number(b.q.itemId === first) - Number(a.q.itemId === first) || levelRank(a.q.level) - levelRank(b.q.level)));
   const [index, setIndex] = useState(0);
   const [stopped, setStopped] = useState(false);
   const [results, setResults] = useState<{ kind: "right" | "wrong" | "noted"; nextDueAt: Date | null; guess?: Guess | null }[]>([]);
