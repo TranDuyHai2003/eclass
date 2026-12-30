@@ -600,7 +600,7 @@ export default function TestTakerClient({
                       <div
                         key={q.id}
                         className={cn(
-                          "flex items-center gap-2 p-2.5 border rounded-xl transition-all",
+                          "flex flex-wrap items-center gap-2 p-2.5 border rounded-xl transition-all",
                           isFlagged
                             ? "bg-orange-50/50 border-orange-200"
                             : "bg-gray-50/50 hover:bg-white border-slate-100",
@@ -814,7 +814,7 @@ export default function TestTakerClient({
                             </div>
                           )}
                         </div>
-                        <AskQuestionButton questionId={q.id} label={`${test.sections.length > 1 && section.name ? `${section.name} · ` : ""}Câu ${qNumber} · ${test?.title || lesson?.title || "Đề"}`} status={aiMap} compact />
+                        <AskQuestionButton questionId={q.id} label={`${test.sections.length > 1 && section.name ? `${section.name} · ` : ""}Câu ${qNumber} · ${test?.title || lesson?.title || "Đề"}`} status={aiMap} compact className="ml-auto" />
                       </div>
                     );
                   })}
