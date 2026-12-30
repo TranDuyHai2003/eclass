@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import type { RedoTest } from "./service";
 import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { attemptLink } from "@/lib/student-app/notify";
+import { chapterName } from "./chapter-name";
 import { cluesFor, type Clue } from "./hints";
 import { canRedo, questionLabel, type GradableQuestion } from "./logic";
 import { PREVIEW } from "./preview";
@@ -15,7 +16,7 @@ export const visible = { test: { showAnswers: true }, attempt: { completedAt: { 
 
 export interface BookItem extends Clue {
   /** Câu em tự lưu, không phải câu sai */
-  saved?: { attemptId: string; questionId: string };
+  saved?: { attemptId: string; questionId: string; /** Các ý của câu, để em trả lời ngay trong sổ */ subs: { id: string; type: string }[] };
   testId: string;
   chapterId: string;
   chapterTitle: string;
@@ -45,6 +46,21 @@ export interface ErrorBook {
   lessons: CountRow[];
   /** Câu em tự lưu (đã bỏ câu trùng với câu sai) */
   saved: BookItem[];
+  /** Mục lục: mọi chương của các khoá em đã có câu trong sổ, đúng thứ tự trên web */
+  chapters: BookChapter[];
+}
+export interface BookChapter { id: string; title: string; course: string }
+
+/** Chương "Chương 1, 2, 3…" của khoá thì luôn có tên trong mục lục, kể cả khi em chưa có câu nào */
+async function outline(chapterIds: string[]): Promise<BookChapter[]> {
+  if (!chapterIds.length) return [];
+  const rows = await prisma.chapter.findMany({
+    where: { course: { chapters: { some: { id: { in: chapterIds } } } } },
+    orderBy: [{ course: { createdAt: "desc" } }, { courseId: "asc" }, { position: "asc" }, { createdAt: "asc" }],
+    select: { id: true, title: true, isHidden: true, course: { select: { title: true } } },
+  });
+  const mine = new Set(chapterIds);
+  return rows.filter((c) => mine.has(c.id) || (!c.isHidden && chapterName(c.title).no)).map((c) => ({ id: c.id, title: c.title.trim(), course: c.course.title }));
 }
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
@@ -84,9 +100,10 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   }), prisma.savedQuestion.findMany({
     where: { userId, ...visible },
     orderBy: { createdAt: "desc" },
-    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, question: { select: { type: true, hint: { select: { level: true } } } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, question: { select: { type: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true } }, hint: { select: { level: true } } } } },
   })]);
   const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
+  const chapters = await outline([...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
   const wrong = new Set(rows.map((r) => r.questionId));
   // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
   const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
@@ -99,6 +116,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   });
   return {
     asOf: new Date(),
+    chapters,
     // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
     items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),
@@ -107,7 +125,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
       const t = byId.get(k.testId)!;
       return {
         chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
-        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: null, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId },
+        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId, subs: k.question.subQuestions },
       };
     }),
   };

@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { category, chapterIndex, searchBook } from "@/lib/redo/notebook";
-import { byNeed, kindOf } from "@/lib/redo/notebook";
+import { byNeed, kindOf, shelfCounts, shelfOf, SHELVES } from "@/lib/redo/notebook";
+import { chapterName } from "@/lib/redo/chapter-name";
 import { todayFor, weekNote } from "@/lib/redo/today";
-import { cleanGoal, coverOf, GOAL_MAX } from "@/lib/redo/cover";
+import { existsSync } from "node:fs";
+import { cleanGoal, coverItem, coverOf, COVER_PRICE, COVERS, GOAL_MAX } from "@/lib/redo/cover";
+import { ITEM_BY_ID } from "@/lib/game/items";
 import { recurringTips } from "@/lib/redo/recurring";
 import { ALL_REASONS, QUICK_REASONS, reasonOf, UNSURE } from "@/lib/redo/reasons";
 
@@ -105,7 +108,7 @@ test("Mỗi câu vào đúng một nhóm: tự lưu, chưa ghi, bốn lý do nha
   assert.equal(kindOf({ reason: "TINH.MOVE" }), "SO.SLIP");
   assert.equal(kindOf({ reason: "OX12.DISTABS" }), "SO.BASIC");
   assert.equal(kindOf({ reason: "GIO.OTHER" }), "other");
-  assert.equal(kindOf({ reason: null, saved: { attemptId: "a", questionId: "q" } }), "saved");
+  assert.equal(kindOf({ reason: null, saved: { attemptId: "a", questionId: "q", subs: [] } }), "saved");
 });
 test("Câu hôm nay: đã tới hẹn, câu dễ trước, bỏ câu nâng cao, câu xong và câu tự lưu", () => {
   const now = new Date("2026-12-30T08:00:00+07:00"), past = new Date(+now - 1000), future = new Date(+now + 86400000);
@@ -149,4 +152,43 @@ test("Trong chương: câu còn phải làm lên đầu, câu nâng cao tuỳ ch
   const done = row("done", null, 9), slip = row("slip", "SO.SLIP", 8), hard = row("nc", null, 7), old = row("old", null, 1), fresh = row("new", null, 5), kept = row("luu:1", null, 6);
   done.state = "done"; slip.state = "noted"; hard.level = "NC"; kept.state = "saved";
   assert.deepEqual([done, slip, hard, old, fresh, kept].sort(byNeed).map((i) => i.itemId), ["new", "old", "luu:1", "nc", "slip", "done"]);
+});
+
+test("Tên chương: tách số, viết thường lại dòng viết hoa, giữ Oxyz và phần Đại, Hình", () => {
+  assert.deepEqual(chapterName("CHƯƠNG 5: OXYZ"), { no: "5", name: "Oxyz", part: "" });
+  assert.deepEqual(chapterName("CHƯƠNG 2: TỌA ĐỘ VECTO "), { no: "2", name: "Tọa độ vecto", part: "" });
+  assert.deepEqual(chapterName("CHƯƠNG 4 (HÌNH): QUAN HỆ SONG SONG TRONG KHÔNG GIAN"), { no: "4", name: "Quan hệ song song trong không gian", part: "Hình học" });
+  assert.deepEqual(chapterName("Chương 2 (ĐẠI) - BẤT PHƯƠNG TRÌNH"), { no: "2", name: "Bất phương trình", part: "Đại số" });
+  assert.deepEqual(chapterName("CHƯƠNG 4 "), { no: "4", name: "Chương 4", part: "" });
+  assert.deepEqual(chapterName("CHƯƠNG VECTƠ ĐỢT 1"), { no: "", name: "Chương vectơ đợt 1", part: "" });
+  assert.deepEqual(chapterName("Luyện đề Tinh hoa"), { no: "", name: "Luyện đề Tinh hoa", part: "" });
+});
+test("Mục lục đủ chương theo thứ tự trên web, chương trống vẫn có tên", () => {
+  const c = (id: string) => ({ id, title: "Chương " + id, course: "Toán 12" });
+  const list = chapterIndex([row("1", null, 9, "2"), row("2", null, 99, "4"), row("3", null, 5, "lạ")], [c("1"), c("2"), c("3"), c("4")]);
+  assert.deepEqual(list.map((x) => [x.id, x.rows.length]), [["1", 0], ["2", 1], ["3", 0], ["4", 1], ["lạ", 1]]);
+});
+test("Các ngăn: mỗi câu đúng một ngăn, hai mức quên cách làm gộp chung, câu hay ở cuối", () => {
+  const kept = row("luu:1", null); kept.saved = { attemptId: "a", questionId: "q", subs: [] };
+  const items = [row("1", null), row("2", "SO.SLIP"), row("3", "SO.BASIC"), row("4", "SO.HIGH"), row("5", "SO.NEW"), row("6", "GIO.OTHER"), kept];
+  assert.equal(shelfCounts(items).reduce((s, x) => s + x.n, 0), items.length);
+  assert.equal(shelfOf(items[2]), "forget");
+  assert.equal(shelfOf(items[3]), "forget");
+  assert.equal(SHELVES.at(-1)!.key, "saved");
+  assert.equal(shelfCounts(items).find((x) => x.key === "forget")!.n, 2);
+});
+test("Bìa: mã không trùng, có đủ tranh, giá đúng 100 xu, không đụng mã đồ của Tiệm quà, chữ đủ đậm", () => {
+  assert.equal(new Set(COVERS.map((c) => c.id)).size, COVERS.length);
+  assert.ok(!COVERS[0].price, "bìa mặc định phải miễn phí");
+  assert.ok(COVERS.filter((c) => !c.price).length >= 5);
+  const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  for (const c of COVERS) {
+    assert.ok(existsSync(`public/so-loi/${c.art}.svg`), c.id);
+    assert.ok(c.price === undefined || c.price === COVER_PRICE);
+    assert.equal(ITEM_BY_ID[coverItem(c.id)], undefined);
+    assert.ok(contrast(c.ink, c.paper) >= 4.5, `${c.id}: chữ nhấn quá nhạt`);
+    assert.ok(contrast("#ffffff", c.ground) >= 4.2, `${c.id}: chữ trắng trên bìa quá nhạt`);
+    assert.ok(contrast("#4d607f", c.bg) >= 4.5, c.id);
+  }
 });

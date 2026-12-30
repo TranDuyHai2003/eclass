@@ -9,7 +9,8 @@ import { canRedo, carelessLost, gradeRedo, isComplete, nextDue, questionLabel } 
 import { ALL_REASONS, GROUPS, cleanNote, countReasons, groupByError, reasonOf, reasonsIn, topDetail } from "@/lib/redo/reasons";
 import { areaOf } from "@/lib/redo/topics";
 import { SAVED, getErrorBook, notesForAttempt, questionSheet } from "@/lib/redo/book";
-import { coverInfo, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
+import { coverInfo, saveCover, saveQuestion, savedForAttempt, trySaved } from "@/lib/redo/saved";
+import { buyCover } from "@/lib/redo/shop";
 import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
 import { redoClassOpen } from "@/lib/redo/config";
 import { LATEST, getRedoReport, turnout } from "@/lib/redo/report";
@@ -889,5 +890,73 @@ describe("câu em tự lưu và bìa sổ", () => {
     await saveCover(s.user.id, "javascript:", "");
     assert.equal((await coverInfo(s.user.id)).color, "blue");
     assert.equal((await coverInfo(s.user.id)).goal, null);
+  });
+  test("mua bìa: trừ đúng 100 xu một lần, bấm nhiều lần cùng lúc không trừ thêm, xu tích luỹ giữ nguyên", async () => {
+    const s = await setup();
+    const { id } = s.user;
+    assert.deepEqual(await buyCover(id, "dem-sao"), { success: false, error: "Em còn thiếu 100 xu." });
+    await prisma.pointWallet.upsert({ where: { userId: id }, create: { userId: id, balance: 230, lifetimeEarned: 500 }, update: { balance: 230, lifetimeEarned: 500 } });
+    assert.equal((await saveCover(id, "dem-sao", "")).success, false, "chưa mua mà đã dùng được");
+    const many = await Promise.all(Array.from({ length: 5 }, () => buyCover(id, "dem-sao")));
+    assert.ok(many.every((r) => r.success), JSON.stringify(many));
+    const w = await prisma.pointWallet.findUniqueOrThrow({ where: { userId: id } });
+    assert.equal(w.balance, 130);
+    assert.equal(w.lifetimeEarned, 500);
+    const log = await prisma.pointLedger.findMany({ where: { userId: id } });
+    assert.deepEqual(log.map((l) => [l.amount, l.source, l.currency]), [[-100, "ITEM", "XU"]]);
+    const c = await coverInfo(id);
+    assert.equal(c.color, "dem-sao");
+    assert.deepEqual(c.owned, ["dem-sao"]);
+    assert.equal(c.xu, 130);
+    // Đổi sang bìa khác rồi đổi lại: không mất xu, mục tiêu đi theo
+    assert.equal((await saveCover(id, "green", "8 điểm")).success, true);
+    assert.equal((await saveCover(id, "dem-sao", "8 điểm")).success, true);
+    // Hai máy mua hai bìa khác nhau cùng lúc, chỉ đủ xu cho một
+    const two = await Promise.all([buyCover(id, "anh-dao"), buyCover(id, "song-bien")]);
+    assert.equal(two.filter((r) => r.success).length, 1);
+    assert.equal((await prisma.pointWallet.findUniqueOrThrow({ where: { userId: id } })).balance, 30);
+    assert.equal((await coverInfo(id)).goal, "8 điểm");
+  });
+  test("mua bìa: bìa miễn phí, mã lạ, tài khoản demo, em online chưa bật xu, lớp chưa mở đều không mua được", async () => {
+    const s = await setup(), demo = await setup({ isDemo: true });
+    const online = await fx.user({ studentType: "ONLINE" });
+    for (const u of [s.user, demo.user, online]) await prisma.pointWallet.upsert({ where: { userId: u.id }, create: { userId: u.id, balance: 900 }, update: { balance: 900 } });
+    for (const id of ["blue", "khong-co", "", null, { id: "dem-sao" }]) assert.equal((await buyCover(s.user.id, id)).success, false);
+    assert.equal((await buyCover(demo.user.id, "dem-sao")).success, false);
+    assert.equal((await buyCover(online.id, "dem-sao")).success, false);
+    assert.equal((await coverInfo(online.id)).xu, null);
+    process.env.REDO_CLASSES = "lớp khác";
+    try { assert.equal((await buyCover(s.user.id, "dem-sao")).success, false); } finally { process.env.REDO_CLASSES = "*"; }
+    assert.equal(await prisma.pointLedger.count({ where: { userId: { in: [s.user.id, demo.user.id, online.id] } } }), 0);
+  });
+  test("câu hay: tự làm đúng thì ghi ngày, sai thì không ghi gì, bạn khác không làm hộ được", async () => {
+    const s = await setup({ right: [0] }), other = await setup();
+    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[0].id, keep: true, note: "hay" });
+    const row = await prisma.savedQuestion.findFirstOrThrow({ where: { userId: s.user.id } });
+    const read = () => prisma.savedQuestion.findUniqueOrThrow({ where: { id: row.id } });
+    assert.equal((await trySaved(s.user.id, row.id, {})).success, false);
+    assert.deepEqual(await trySaved(s.user.id, row.id, { value: "A" }), { success: true, correct: false });
+    assert.equal((await read()).doneAt, null);
+    assert.equal((await trySaved(other.user.id, row.id, { value: "B" })).success, false);
+    assert.deepEqual(await trySaved(s.user.id, row.id, { value: "B" }, EVENING), { success: true, correct: true });
+    assert.equal(+(await read()).doneAt!, +EVENING);
+    const kept = (await getErrorBook(s.user.id)).saved[0];
+    assert.equal(+kept.doneAt!, +EVENING);
+    assert.equal(kept.note, "hay");
+    assert.ok(!("correctAnswer" in kept));
+    // Câu hay không phải câu sai: không đếm vào số câu đã làm lại
+    assert.equal((await redoCounts(s.user.id)).fixed, 0);
+    await prisma.test.update({ where: { id: s.t.id }, data: { showAnswers: false } });
+    assert.equal((await trySaved(s.user.id, row.id, { value: "B" })).success, false);
+  });
+  test("mục lục: đủ chương đánh số của khoá em học, bỏ chương ẩn và chương phụ chưa có câu", async () => {
+    const s = await setup();
+    const lesson = await fx.homeworkLesson();
+    const { chapterId } = await prisma.lesson.findUniqueOrThrow({ where: { id: lesson.id }, select: { chapterId: true } });
+    const { courseId } = await prisma.chapter.update({ where: { id: chapterId }, data: { title: "CHƯƠNG 2: HAI", position: 2 } });
+    await prisma.chapter.createMany({ data: [{ title: "CHƯƠNG 3: BA", position: 3, courseId }, { title: "CHƯƠNG 1: MỘT", position: 1, courseId }, { title: "Luyện đề", position: 4, courseId }, { title: "CHƯƠNG 4: ẨN", position: 5, courseId, isHidden: true }] });
+    await prisma.test.update({ where: { id: s.t.id }, data: { lessonId: lesson.id } });
+    await syncRedoForAttempt(s.attempt.id);
+    assert.deepEqual((await getErrorBook(s.user.id)).chapters.map((c) => c.title), ["CHƯƠNG 1: MỘT", "CHƯƠNG 2: HAI", "CHƯƠNG 3: BA"]);
   });
 });

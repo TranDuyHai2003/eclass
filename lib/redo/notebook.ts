@@ -1,4 +1,4 @@
-import type { BookItem } from "./book";
+import type { BookChapter, BookItem } from "./book";
 import { QUICK_REASONS, UNSURE, reasonOf } from "./reasons";
 import { isOptional, type Level } from "./traps";
 
@@ -21,14 +21,33 @@ export function category(code: string | null, level: Level = "") {
 
 /** Câu còn phải làm lại lên đầu, câu xong xuống cuối; cùng loại thì câu mới sai lên trước */
 const RANK = { open: 0, saved: 1, noted: 3, done: 4 } as const;
-const rank = (i: BookItem) => (i.state === "open" && isOptional(i.level) ? 2 : RANK[i.state]);
+const rank = (i: BookItem) => (i.state === "open" && isOptional(i.level) ? 2 : i.saved && i.doneAt ? 4 : RANK[i.state]);
 export const byNeed = (a: BookItem, b: BookItem) => rank(a) - rank(b) || +new Date(b.wrongAt) - +new Date(a.wrongAt);
 
 /** Mỗi câu thuộc đúng một nhóm trong chương. Câu em tự lưu và câu chưa ghi lý do đứng riêng */
 export const kindOf = (i: Pick<BookItem, "saved" | "reason"> & { level?: Level }) => (i.saved ? "saved" : !i.reason || i.reason === UNSURE ? "none" : category(i.reason, i.level));
 
-export function chapterIndex(items: readonly BookItem[]) {
+/** Các ngăn trong một chương, đúng thứ tự thầy chốt 30/12/2026. "Quên cách làm" gộp hai mức điểm, mở ra mới tách */
+export const SHELVES = [
+  { key: "none", label: "Chưa ghi lý do", color: "#5a6b86" },
+  { key: "SO.SLIP", label: "Nhầm lẫn", color: QUICK_COLORS["SO.SLIP"] },
+  { key: "forget", label: "Quên cách làm", color: QUICK_COLORS["SO.BASIC"] },
+  { key: "SO.NEW", label: "Chưa biết làm", color: QUICK_COLORS["SO.NEW"] },
+  { key: "other", label: "Lỗi khác", color: "#6b5b4a" },
+  { key: "saved", label: "Câu hay cần tự làm lại", color: "#a86a00" },
+] as const;
+export type ShelfKey = (typeof SHELVES)[number]["key"];
+export const shelfOf = (i: Parameters<typeof kindOf>[0]): ShelfKey => {
+  const k = kindOf(i);
+  return k === "SO.BASIC" || k === "SO.HIGH" ? "forget" : (k as ShelfKey);
+};
+export const shelfCounts = (items: readonly BookItem[]) => SHELVES.map((s) => ({ ...s, n: items.filter((i) => shelfOf(i) === s.key).length }));
+
+/** Chương có câu, kèm các chương còn trống của khoá (`outline`) để mục lục đủ 1, 2, 3, 4… */
+export function chapterIndex(items: readonly BookItem[], outline: readonly BookChapter[] = []) {
   const chapters = new Map<string, BookItem[]>();
+  const order = new Map(outline.map((c, n) => [c.id, n]));
+  const place = (id: string) => order.get(id) ?? outline.length;
   for (const item of items) {
     const rows = chapters.get(item.chapterId) ?? [];
     rows.push(item);
@@ -43,7 +62,8 @@ export function chapterIndex(items: readonly BookItem[]) {
     }
     return { id, rows, counts, title: rows[0].chapterTitle, course: rows[0].courseTitle,
       done: rows.filter((i) => i.state === "done").length };
-  }).sort((a, b) => +new Date(b.rows[0].wrongAt) - +new Date(a.rows[0].wrongAt));
+  }).concat(outline.filter((c) => !chapters.has(c.id)).map((c) => ({ id: c.id, rows: [], counts: new Map(), title: c.title, course: c.course, done: 0 })))
+    .sort((a, b) => place(a.id) - place(b.id) || +new Date(b.rows[0]?.wrongAt ?? 0) - +new Date(a.rows[0]?.wrongAt ?? 0));
 }
 
 /** Fold Vietnamese diacritics for local lookup. Never index suggested answers or drafts. */

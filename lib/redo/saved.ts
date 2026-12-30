@@ -1,8 +1,13 @@
 /** Câu em tự lưu vào sổ và bìa sổ. Câu sai đã tự vào sổ (RedoItem) nên ở đây chỉ nhận câu khác */
 import { prisma } from "@/lib/prisma";
 import { isRedoEnabled, redoClassOpen } from "./config";
-import { COVERS, NO_NAME, cleanGoal } from "./cover";
+import { COVERS, NO_NAME, cleanGoal, coverItem, type CoverInfo } from "./cover";
+import { gradeRedo, isComplete, type RedoAnswer } from "./logic";
+import { ownedCovers } from "./shop";
+import { hasXu } from "@/lib/points/shop-access";
+import { isPointsEnabled } from "@/lib/points/config";
 import { NOTE_MAX } from "./reasons";
+import { visible } from "./book";
 
 export interface SavedMark { note: string | null }
 export type SaveResult = { success: true; saved: SavedMark | null } | { success: false; error: string };
@@ -43,13 +48,31 @@ export async function saveCover(userId: string, color: unknown, goal: unknown): 
   if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
   const u = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, studyClass: { select: { name: true } } } });
   if (u?.role !== "STUDENT" || !redoClassOpen(u.studyClass?.name)) return { success: false, error: "Sổ chưa mở cho lớp của em." };
-  const data = { color: COVERS.find((c) => c.id === color)?.id ?? COVERS[0].id, goal: cleanGoal(goal) };
+  const cover = COVERS.find((c) => c.id === color) ?? COVERS[0];
+  if (cover.price && !(await prisma.userItem.count({ where: { userId, itemId: coverItem(cover.id) } }))) return { success: false, error: "Em chưa có bìa này." };
+  const data = { color: cover.id, goal: cleanGoal(goal) };
   await prisma.redoCover.upsert({ where: { userId }, create: { userId, ...data }, update: data });
   return { success: true, ...data };
 }
 
-/** Nhãn vở của một em */
-export async function coverInfo(userId: string): Promise<{ name: string; className: string; color: string; goal: string | null }> {
-  const u = await prisma.user.findUnique({ where: { id: userId }, select: { name: true, studyClass: { select: { name: true } }, redoCover: { select: { color: true, goal: true } } } });
-  return { name: u?.name?.trim() || NO_NAME, className: u?.studyClass?.name ?? "", color: u?.redoCover?.color ?? "", goal: u?.redoCover?.goal ?? null };
+/** Nhãn vở, bìa đã mua và số xu của một em */
+export async function coverInfo(userId: string): Promise<CoverInfo> {
+  const [u, owned] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { name: true, role: true, studentType: true, xuEnabled: true, studyClass: { select: { name: true } }, redoCover: { select: { color: true, goal: true } }, pointWallet: { select: { balance: true } } } }),
+    ownedCovers(userId),
+  ]);
+  return { name: u?.name?.trim() || NO_NAME, className: u?.studyClass?.name ?? "", color: u?.redoCover?.color ?? "", goal: u?.redoCover?.goal ?? null, owned, xu: isPointsEnabled() && hasXu(u) ? u?.pointWallet?.balance ?? 0 : null };
+}
+
+export type SavedTry = { success: true; correct: boolean } | { success: false; error: string };
+
+/** Em tự làm lại một câu hay. Đúng thì ghi ngày; sai thì không ghi gì, em thử lại lúc nào cũng được */
+export async function trySaved(userId: string, id: string, answer: RedoAnswer, now = new Date()): Promise<SavedTry> {
+  if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
+  const row = await prisma.savedQuestion.findFirst({ where: { id, userId, ...visible }, select: { id: true, question: { select: { type: true, points: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } } } });
+  if (!row) return lost;
+  if (!isComplete(row.question, answer)) return { success: false, error: "Em trả lời đủ câu này đã nhé." };
+  const correct = gradeRedo(row.question, answer);
+  if (correct) await prisma.savedQuestion.updateMany({ where: { id: row.id, userId }, data: { doneAt: now } });
+  return { success: true, correct };
 }
