@@ -42,7 +42,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
           <h1 className="mt-3 text-xl font-black text-slate-900">Hôm nay em không có câu nào phải làm lại</h1>
           <p className="mt-2 text-base font-semibold text-slate-600">
-            {deck.waiting > 0 && deck.nextDueAt ? `Còn ${deck.waiting} câu đang chờ. ${dayLabel(deck.nextDueAt)} em quay lại nhé.` : "Sau mỗi bài, câu nào em làm sai sẽ hiện ở đây sau ba ngày."}
+            {deck.waiting > 0 && deck.nextDueAt ? `Hẹn em quay lại vào ${dayLabel(deck.nextDueAt)}.` : "Sau mỗi bài, câu nào em làm sai sẽ hiện ở đây sau ba ngày."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <Link href="/" className={primary}>Về trang chủ</Link>
@@ -64,7 +64,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
           <h1 className="mt-3 text-xl font-black text-slate-900">{right > 0 ? `Hôm nay em làm lại đúng ${right} câu` : `Em đã xem lại ${results.length} câu`}</h1>
           <p className="mt-2 text-base font-semibold text-slate-600">
-            {again && !deck.extra && `Câu chưa đúng sẽ quay lại vào ${dayLabel(again)}. Trước hôm đó em xem lại lời giải nhé. `}{left > 0 ? `Còn ${left} câu, lúc nào rảnh em làm tiếp.` : !again && "Hôm nay em xong hết rồi."}
+            {again && !deck.extra && `Câu chưa đúng sẽ quay lại vào ${dayLabel(again)}. Trước hôm đó em xem lại lời giải nhé. `}{left > 0 ? `Em có thể nghỉ ở đây. Khi nào muốn, em quay lại nhé.` : !again && "Hôm nay em xong hết rồi."}
           </p>
           {again && (
             <ul className="mx-auto mt-4 max-w-md space-y-2 text-left">
@@ -135,13 +135,14 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             {result.kind !== "wrong" ? <CheckCircle2 className="hidden h-9 w-9 shrink-0 text-emerald-500 sm:block" /> : <XCircle className="hidden h-9 w-9 shrink-0 text-rose-500 sm:block" />}
             <div className="min-w-0 flex-1">
               <p className={cn("text-lg font-black", result.kind !== "wrong" ? "text-emerald-700" : "text-rose-700")}>{result.kind === "right" ? "Đúng rồi" : result.kind === "noted" ? "Đã ghi. Câu này em không cần làm lại" : "Chưa đúng"}</p>
+              {result.kind === "wrong" && !result.guess && <p className="text-sm font-semibold text-slate-700">{reasonOf(q.reason)?.fix || "So với lời giải của thầy, em thử tìm dòng đầu tiên khác bài mình nhé."}</p>}
               {result.kind === "right" && <p className="text-sm font-semibold text-slate-600">{q.tries > 0 ? `Câu này em làm lại ${q.tries} lần chưa được, hôm nay em làm đúng rồi.` : `Hôm ${shortDay(q.wrongAt)} em sai câu này, hôm nay em làm đúng.`}</p>}
               {result.guess && <p className="mb-1 text-sm font-semibold text-slate-800" data-testid="redo-guess">{pickedText(q.type, result.guess.picked)}. Có phải em {result.guess.why}? {reasonOf(result.guess.reason)?.fix}</p>}
               {result.kind === "wrong" && result.nextDueAt && (
                 <p className="flex flex-wrap items-center gap-x-1.5 text-sm font-semibold text-slate-600"><CalendarClock className="h-4 w-4" /> {isOptional(q.level) ? "Câu nâng cao, em không bắt buộc làm lại." : `${dayLabel(result.nextDueAt)} câu này quay lại.`} <Link href={q.reviewHref} target="_blank" className="font-bold text-blue-700 underline underline-offset-2">Xem lại lời giải</Link></p>
               )}
             </div>
-            {result.kind === "wrong" && <button type="button" onClick={() => setNoting(true)} className={noteBtn} data-testid="redo-why"><NotebookPen className="h-4 w-4" /> {saved ? "Sửa lý do" : "Ghi lý do sai"}</button>}
+            {result.kind === "wrong" && <button type="button" onClick={() => setNoting(true)} className={noteBtn} data-testid="redo-why"><NotebookPen className="h-4 w-4" /> {saved ? "Sửa lý do" : "Ghi chú (tùy chọn)"}</button>}
             <div className="flex gap-2">
               <button type="button" onClick={stop} className={cn(primary, "flex-1 sm:flex-none")} data-testid="redo-stop">{index + 1 < list.length ? "Dừng ở đây" : "Xong"}</button>
               {index + 1 < list.length && <button type="button" onClick={next} className={cn(noteBtn, "flex-1 sm:flex-none")} data-testid="redo-next">Thêm 1 câu <ArrowRight className="h-5 w-5" /></button>}
@@ -152,7 +153,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
             {q.tries > 0 && <p className="mb-2 text-sm font-semibold text-slate-500">Em đã làm lại câu này {q.tries} lần.</p>}
             {q.tries === 0 && (
               <div className="mb-2 flex flex-wrap items-center gap-x-2 text-sm font-semibold text-slate-500">
-                {saved ? "Đã ghi. Lỗi này là chưa vững nên em vẫn làm lại nhé." : <>Hôm {shortDay(q.wrongAt)} em sai câu này. <button type="button" onClick={() => setNoting(true)} disabled={busy} className="py-1 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-note">Ghi lý do sai</button></>}
+                {saved ? "Đã ghi. Lỗi này là chưa vững nên em vẫn làm lại nhé." : <>Hôm {shortDay(q.wrongAt)} em sai câu này. <button type="button" onClick={() => setNoting(true)} disabled={busy} className="py-1 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-note">Ghi chú (tùy chọn)</button></>}
               </div>
             )}
             <AnswerInput q={q} answer={answer} onChange={setAnswer} disabled={busy} onEnter={() => complete && !busy && send(answer)} />
@@ -169,7 +170,7 @@ export function RedoSession({ deck }: { deck: RedoDeck }) {
 
 const noteBtn = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300";
 /** Chỉ mời khi em đã xong các câu cần làm, không đếm vào việc phải làm */
-const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Còn {n} câu nâng cao, không bắt buộc. <Link href={EXTRA_PATH} prefetch={false} className="inline-block py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
+const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Câu nâng cao dành cho lúc em muốn thử sức. <Link href={EXTRA_PATH} prefetch={false} className="inline-block py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
 const BookLink = () => <Link href={BOOK_PATH} prefetch={false} className={noteBtn}><NotebookPen className="h-4 w-4" /> Sổ lỗi của em</Link>;
 
 function Shell({ children }: { children: React.ReactNode }) {

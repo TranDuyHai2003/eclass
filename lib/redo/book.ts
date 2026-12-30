@@ -12,6 +12,10 @@ import { areaOf, type Area } from "./topics";
 export const visible = { test: { showAnswers: true }, attempt: { completedAt: { not: null } } } as const;
 
 export interface BookItem extends Clue {
+  testId: string;
+  chapterId: string;
+  chapterTitle: string;
+  courseTitle: string;
   itemId: string;
   label: string;
   testTitle: string;
@@ -24,15 +28,16 @@ export interface BookItem extends Clue {
   dueAt: Date;
   /** Ngày nộp bài có câu này sai, ngày làm lại đúng */
   wrongAt: Date;
+  notedAt?: Date | null;
   doneAt: Date | null;
   /** Phần đang học của câu này, để gợi ý đúng lỗi */
   area: Area;
   type: string;
 }
-export interface ErrorBook { items: BookItem[]; lessons: CountRow[] }
+export interface ErrorBook { asOf?: Date; items: BookItem[]; lessons: CountRow[] }
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
-export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
+export const areaSelect = { title: true, lesson: { select: { title: true, chapter: { select: { id: true, title: true, course: { select: { title: true } } } } } }, course: { select: { title: true } } } as const;
 type AreaSource = { title: string | null; lesson: { title: string; chapter: { title: string; course: { title: string } } } | null; course: { title: string } | null };
 export const areaOfTest = (t: AreaSource): Area => areaOf({ test: t.title, lesson: t.lesson?.title, chapter: t.lesson?.chapter.title, course: t.lesson?.chapter.course.title ?? t.course?.title });
 
@@ -51,7 +56,11 @@ export async function testNames(testIds: string[]) {
   }
   const byId = new Map(tests.map((t) => {
     const title = t.title?.trim() || t.lesson?.title?.trim() || "Bài kiểm tra";
-    return [t.id, { id: t.id, lessonId: t.lessonId, courseId: t.courseId, title, lesson: t.lesson?.title?.trim() || title, area: areaOfTest(t) }];
+    return [t.id, {
+      chapterId: t.lesson?.chapter.id ?? `loose:${t.courseId ?? "other"}`,
+      chapterTitle: t.lesson?.chapter.title?.trim() || "Bài chưa gắn chương",
+      courseTitle: t.lesson?.chapter.course.title || t.course?.title || "",
+      id: t.id, lessonId: t.lessonId, courseId: t.courseId, title, lesson: t.lesson?.title?.trim() || title, area: areaOfTest(t) }];
   }));
   return { label, byId };
 }
@@ -60,17 +69,18 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   const rows = await prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true } }, attempt: { select: { completedAt: true } } },
   });
   const [{ label, byId }, clue] = await Promise.all([testNames([...new Set(rows.map((r) => r.testId))]), cluesFor(rows)]);
   const items = rows.map((r): BookItem => {
     const t = byId.get(r.testId)!;
     return {
-      itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
-      reason: r.reason, note: r.note, tries: r.tries, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
+      chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
+      reason: r.reason, note: r.note, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
     };
   });
   return {
+    asOf: new Date(),
     // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
     items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),

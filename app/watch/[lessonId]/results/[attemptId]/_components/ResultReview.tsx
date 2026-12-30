@@ -308,7 +308,7 @@ export function ResultReview({
 
   // Mặc định mở câu sai/bỏ trống đầu tiên
   const [selectedId, setSelectedId] = useState<string | null>(
-    () => (flat.find((f) => f.status === "wrong" || f.status === "blank") ?? flat[0])?.q.id ?? null,
+    () => (invites.find((f) => !redoNotes[f.q.id].closed) ?? flat.find((f) => f.status === "wrong" || f.status === "blank") ?? flat[0])?.q.id ?? null,
   );
   const selected = flat.find((f) => f.q.id === selectedId) ?? visible[0] ?? null;
   // Giữ câu đang xem khi thầy vào hoặc thoát chế độ xem thử.
@@ -883,11 +883,11 @@ export function ResultReview({
             )}
 
 
-            {/* Tab dọc ở mép phải: mở bảng chọn câu (điện thoại/tablet) hoặc mở lại bảng đã thu gọn (máy tính) */}
+            {/* Điện thoại mở bảng từ thanh dưới để không che đề. */}
             <button
               onClick={openResultPanel}
               className={cn(
-                "fixed right-0 top-[58%] z-40 -translate-y-1/2 flex flex-col items-center gap-1 rounded-l-xl bg-indigo-600/95 px-1.5 py-3 text-white shadow-lg shadow-indigo-600/30 active:bg-indigo-700",
+                "fixed right-0 top-[58%] z-40 -translate-y-1/2 hidden md:flex flex-col items-center gap-1 rounded-l-xl bg-indigo-600/95 px-1.5 py-3 text-white shadow-lg shadow-indigo-600/30 active:bg-indigo-700",
                 panelOpen && "lg:hidden",
               )}
               aria-label="Mở bảng chọn câu"

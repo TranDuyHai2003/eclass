@@ -1,11 +1,11 @@
 /** Lời nhắc riêng trước khi em vào làm bài mới: đúng một lỗi của chính em, lấy từ sổ lỗi. */
 import { prisma } from "@/lib/prisma";
 import { areaOfTest, areaSelect, visible } from "./book";
+import { reminderSince } from "./config";
 import { required } from "./hints";
 import { UNSURE, reasonOf } from "./reasons";
 
 export interface Reminder { label: string; fix: string; count: number; lastAt: Date }
-const DAYS = 60;
 
 /** Lỗi lặp nhiều nhất; chưa lỗi nào lặp thì lấy lỗi mới nhất của đúng phần sắp làm, rồi tới lỗi nhầm lẫn mới nhất */
 export function pickReminder(rows: { reason: string | null; at: Date }[], topic: string | null): Reminder | null {
@@ -28,7 +28,7 @@ export async function reminderFor(userId: string, testId: string, now = new Date
   const [test, rows] = await Promise.all([
     prisma.test.findUnique({ where: { id: testId }, select: areaSelect }),
     prisma.redoItem.findMany({
-      where: { userId, reason: { not: null }, notedAt: { gte: new Date(now.getTime() - DAYS * 86400_000) }, ...visible, ...required },
+      where: { userId, reason: { not: null }, notedAt: { gte: reminderSince(now), lte: now }, OR: [{ doneAt: null }, { selfClosed: true }], ...visible, ...required },
       select: { reason: true, createdAt: true, attempt: { select: { completedAt: true } } },
     }),
   ]);

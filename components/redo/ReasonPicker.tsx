@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { saveRedoNote as saveNote } from "@/actions/redo";
 import { nextDue } from "@/lib/redo/logic";
 import { isPreview } from "@/lib/redo/preview";
-import { GROUPS, NOTE_MAX, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
+import { QUICK_COLORS } from "@/lib/redo/notebook";
+import { QUICK_REASONS, GROUPS, NOTE_MAX, UNSURE, reasonOf, reasonsIn, type Group, type GroupCode, type Reason } from "@/lib/redo/reasons";
 import { topicsFor, type Area } from "@/lib/redo/topics";
 import { askedKey, isOptional, pickedText, type Guess, type Level } from "@/lib/redo/traps";
 import { cn } from "@/lib/utils";
@@ -24,16 +25,22 @@ const saveRedoNote: typeof saveNote = async (itemId, reason, note, asked) => {
 };
 
 /** Em chọn vì sao sai theo hai bước: bấm nhóm lớn, rồi bấm lỗi cụ thể (lỗi của đúng phần đang học xếp trước) */
-export function ReasonPicker({ itemId, reason: initial, note: initialNote, area, asked, onSaved, onCancel }: {
+export function ReasonPicker({ itemId, reason: initial, note: initialNote, area, asked, onSaved, onCancel, onDraft }: {
   itemId: string; reason: string | null; note: string | null; /** Em vừa bấm "sai chỗ khác" ở gợi ý này */ asked?: string;
-  area: Area; onSaved: (s: SavedNote) => void; onCancel?: () => void;
+  area: Area; onSaved: (s: SavedNote) => void; onCancel?: () => void; onDraft?: (text: string) => void;
 }) {
   // Lần trước chưa biết vì sao thì nay chọn lại từ đầu
   const first = initial === UNSURE ? null : reasonOf(initial);
-  const [group, setGroup] = useState<Group | null>(first?.group ?? null);
+  const [group, setGroup] = useState<Group | null>(first?.code.startsWith("SO.") ? null : first?.group ?? null);
+  const [details, setDetails] = useState(!!first && !first.code.startsWith("SO."));
   const [picked, setPicked] = useState<Reason | null>(first);
   const [topic, setTopic] = useState(first?.topic ?? area.topic);
   const [note, setNote] = useState(initialNote ?? "");
+  const changeNote = (text: string) => {
+    setNote(text);
+    onDraft?.(text);
+  };
+  const [writing, setWriting] = useState(!!initialNote);
   const [busy, start] = useTransition();
   const box = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
@@ -58,7 +65,22 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
     <div ref={box} className="scroll-mt-20 space-y-3" data-testid="reason-picker" data-step={step}>
       {step === "group" && (
         <>
-          {[true, false].map((careless) => (
+          <div className="flex flex-wrap items-center justify-between gap-1 text-sm text-slate-600">
+            <span aria-live="polite">{busy ? "Đang lưu…" : "Chạm một lý do để lưu."}</span>
+            <button type="button" disabled={busy} onClick={() => setWriting(!writing)} aria-expanded={writing} className="min-h-11 font-bold text-blue-700" data-testid="future-note">{writing ? "Thu gọn lời nhắn" : "Nhắn mình lần sau"}</button>
+          </div>
+          {writing && <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)}
+            onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX}
+            aria-label="Nhắn mình lần sau" placeholder="Viết lời nhắn rồi chọn lý do bên dưới" data-testid="quick-note"
+            className="w-full rounded-xl border-2 border-blue-200 bg-amber-50 p-3 text-base text-slate-900" />}
+          <div className="grid grid-cols-2 gap-2" data-testid="four-reasons">
+            {QUICK_REASONS.map((r) => <button type="button" key={r.code} data-quick={r.code} disabled={busy}
+              onClick={() => send(r.code, note)} className="flex min-h-12 items-center gap-2 rounded-xl border border-blue-200 bg-white px-3 py-2 text-left text-sm font-bold text-blue-950 hover:border-blue-500 hover:bg-blue-50">
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: QUICK_COLORS[r.code] }} aria-hidden />{r.label}
+            </button>)}
+          </div>
+          <button type="button" className="min-h-11 text-sm font-bold text-blue-700" disabled={busy} aria-expanded={details} data-testid="reason-more" onClick={() => setDetails(!details)}>{details ? "Ẩn chi tiết" : "Chọn lỗi chi tiết hơn"}</button>
+          {details && [true, false].map((careless) => (
             <fieldset key={String(careless)}>
               <legend className="mb-1.5 text-sm font-bold text-slate-600">{careless ? "Do nhầm lẫn" : "Do chưa vững, hết giờ"}</legend>
               <div className="grid grid-cols-3 gap-2">
@@ -78,14 +100,14 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
           ))}
           <div className="flex items-center gap-2">
             {cancel}
-            <button type="button" onClick={() => send(UNSURE, "")} disabled={busy} data-testid="reason-unsure" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:border-slate-400 disabled:opacity-40">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Em chưa biết vì sao</button>
+            <button type="button" onClick={() => send(UNSURE, note)} disabled={busy} data-testid="reason-unsure" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 hover:border-slate-400 disabled:opacity-40">{busy && <Loader2 className="h-4 w-4 animate-spin" />} Chưa rõ lý do</button>
           </div>
         </>
       )}
 
       {step === "detail" && group && (
         <>
-          <button type="button" onClick={() => setGroup(null)} data-testid="reason-back" className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-base font-black text-slate-900 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" aria-label="Chọn nhóm khác" /> {group.label}</button>
+          <button type="button" onClick={() => setGroup(null)} data-testid="reason-back" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-base font-black text-slate-900 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" aria-label="Chọn nhóm khác" /> {group.label}</button>
           <DetailList group={group.code} area={area} topic={topic} onTopic={setTopic} onPick={setPicked} />
           {cancel}
         </>
@@ -101,9 +123,10 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
             </div>
             <button type="button" onClick={() => setPicked(null)} disabled={busy} className="h-10 shrink-0 rounded-lg px-2 text-sm font-bold text-blue-700 hover:bg-blue-100" data-testid="reason-change">Đổi</button>
           </div>
-          <input value={note} onChange={(e) => setNote(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} disabled={busy} maxLength={NOTE_MAX} autoComplete="off" data-testid="reason-note"
-            aria-label="Ghi thêm cho mình nhớ" placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ghi thêm cho mình nhớ (nếu muốn)"}
-            className="h-12 w-full rounded-xl border-2 border-slate-200 bg-white px-4 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500" />
+          <label className="block text-sm font-bold text-slate-800">Nhắn mình lần sau{!picked.needNote && " (tùy chọn)"}
+          <textarea rows={2} value={note} onChange={(e) => changeNote(e.target.value)} onFocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })} disabled={busy} maxLength={NOTE_MAX} autoComplete="off" data-testid="reason-note"
+            aria-label="Nhắn mình lần sau" placeholder={picked.needNote ? "Em ghi rõ lỗi của mình" : "Ví dụ: Nhớ xét điều kiện trước khi bình phương."}
+            className="mt-1 min-h-20 w-full rounded-xl border-2 border-slate-200 bg-white p-3 text-base font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-blue-500" /></label>
           <div className="flex items-center gap-2">
             {cancel}
             <button type="button" onClick={save} disabled={!ready || busy} data-testid="reason-save" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-base font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 sm:flex-none sm:px-8">
@@ -121,7 +144,7 @@ function DetailList({ group, area, topic, onTopic, onPick }: { group: GroupCode;
   const { own, common } = reasonsIn(group, topic);
   const topics = topicsFor(area.grade).filter((t) => t.errors.some((e) => e[1] === group));
   const list = (rows: Reason[]) => (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-2 gap-2">
       {rows.map((r) => <button key={r.code} type="button" onClick={() => onPick(r)} data-reason={r.code} className="min-h-12 touch-manipulation rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-left text-sm font-bold text-slate-800 transition-colors hover:border-blue-400">{r.label}</button>)}
     </div>
   );
@@ -153,6 +176,7 @@ export function GuessBox({ itemId, guess, type, onSaved, onOther }: { itemId: st
   });
   return (
     <div data-testid="guess-box">
+      {reasonOf(guess.reason)?.fix && <p className="mb-3 rounded-xl bg-white p-3 text-sm font-bold text-blue-900" data-testid="review-tip">{reasonOf(guess.reason)?.fix}</p>}
       <p className="text-base font-semibold text-slate-900"><b className="font-black">{pickedText(type, guess.picked)}.</b> Có phải em {guess.why}?</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => save(guess.reason)} disabled={busy} data-testid="guess-yes" className={small}>Đúng chỗ này</button>
@@ -179,12 +203,12 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
   const [saved, setSaved] = useState<SavedNote | null>(reason ? { reason, note, closed, nextDueAt: null } : null);
   const [edit, setEdit] = useState(false);
   const [refused, setRefused] = useState(false);
-  const picking = edit || (!saved && !guess && invite.invited && invite.solutionOpen);
+  const picking = edit;
   const done = (s: SavedNote) => { setSaved(s); setEdit(false); onChange?.(s); };
-  if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi câu này vào sổ lỗi</button>;
+  if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi vào sổ để lần sau tránh</button>;
   return (
     <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 sm:p-4" data-testid="reason-box">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {picking ? "Em sai ở bước nào?" : saved ? "Đã ghi vào sổ lỗi" : "Câu này em sai ở đâu?"} {!saved && level && <LevelChip level={level} />}</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {picking ? "Em sai ở bước nào?" : saved ? "Đã ghi vào sổ lỗi" : "Thử kiểm tra một bước"} {!saved && level && <LevelChip level={level} />}</h2>
       {picking ? (
         <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} asked={!saved && refused && guess ? askedKey(guess) : undefined} onSaved={done} onCancel={edit ? () => setEdit(false) : undefined} />
       ) : saved ? (
@@ -205,9 +229,9 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
         <GuessBox itemId={itemId} guess={guess} type={type} onSaved={done} onOther={() => { setRefused(true); setEdit(true); }} />
       ) : (
         <>
-          <p className="text-sm font-semibold text-slate-600">Em mở đáp án chi tiết ở trên ra so với bài mình làm, rồi chọn một lỗi, không cần gõ.</p>
+          <p className="text-sm font-semibold text-slate-600">{invite.solutionOpen ? "Tìm dòng đầu tiên khác bài của em. Che phần sau rồi thử làm tiếp nhé." : "Thử làm lại bước đầu tiên rồi mở phần chữa để đối chiếu. Em có thể bỏ qua ghi chú."}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}>Em biết rồi, ghi luôn</button>
+            <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}>Ghi vào sổ để lần sau tránh</button>
           </div>
         </>
       )}

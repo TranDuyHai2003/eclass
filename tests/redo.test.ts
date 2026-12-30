@@ -312,6 +312,44 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 describe("ghi lý do sai và sổ lỗi", () => {
   const idOf = async (s: Awaited<ReturnType<typeof setup>>, i: number) => (await itemOf(s.user.id, s.questions[i].id)).id;
 
+  test("Làm lại đúng thì thôi nhắc trước bài mới, vẫn xem được ghi chú trong sổ", async () => {
+    const s = await setup();
+    await syncRedoForAttempt(s.attempt.id);
+    const id = await idOf(s, 0);
+    const note = "Đọc lại yêu cầu.";
+    await noteRedo(s.user.id, id, { reason: "SO.BASIC", note }, SUBMIT);
+    const result = await answerRedo(s.user.id, id, { value: "B" }, EVENING);
+    assert.ok(result.success && result.correct);
+    await noteRedo(s.user.id, id, { reason: "SO.SLIP", note }, EVENING);
+    const saved = (await getErrorBook(s.user.id)).items.find((i) => i.itemId === id)!;
+    assert.equal(saved.state, "done");
+    assert.equal(saved.note, note);
+    assert.deepEqual(saved.notedAt, EVENING);
+    assert.equal(await reminderFor(s.user.id, s.t.id, EVENING), null);
+  });
+
+  test("Sổ theo chương lưu lời nhắn, đổi nhóm và hẹn lại, không ghi hộ bạn khác", async () => {
+    const s = await setup();
+    const stranger = await fx.user();
+    await syncRedoForAttempt(s.attempt.id);
+    const id = await idOf(s, 0);
+    const note = "Nhìn kỹ dấu của tọa độ tâm.";
+    const write = (code: string) => noteRedo(s.user.id, id, { reason: code, note }, SUBMIT);
+    assert.equal((await noteRedo(stranger.id, id, { reason: "SO.NEW", note }, SUBMIT)).success, false);
+    const slip = await write("SO.SLIP");
+    assert.ok(slip.success && slip.closed);
+    for (const code of ["SO.BASIC", "SO.HIGH", "SO.NEW"]) {
+      const next = await write(code);
+      assert.ok(next.success && !next.closed);
+      const saved = (await getErrorBook(s.user.id)).items.find((i) => i.itemId === id)!;
+      assert.equal(saved.reason, code);
+      assert.equal(saved.note, note);
+      assert.equal(saved.state, "open");
+      assert.ok(saved.chapterId && saved.chapterTitle);
+      assert.equal(saved.testId, s.t.id);
+    }
+  });
+
   test("đếm theo nhóm rồi tới lỗi cụ thể: nhiều nhất lên đầu, bỏ câu chưa ghi và mã lạ; ghi chú được cắt gọn", () => {
     const rows = countReasons(["CT.FORGET", "TINH.MOVE", "OX12.CROSS", "TINH.MOVE", null, "XYZ", "TINH.OTHER"]);
     assert.deepEqual(rows.map((r) => [r.key, r.count, r.careless]), [["TINH", 4, true], ["CT", 1, false]]);

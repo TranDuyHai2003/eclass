@@ -3,6 +3,10 @@
 /** Sai (lần đầu hay lúc làm lại) thì ba ngày sau câu hiện ra */
 export const REDO_DAYS = 3;
 
+/** Giới hạn chung cho các lời nhắc. Sổ vẫn giữ toàn bộ lịch sử. */
+export const REMINDER_DAYS = 60;
+export const reminderSince = (now: Date) => new Date(now.getTime() - REMINDER_DAYS * 86400_000);
+
 /** Đường dẫn trang làm lại của học sinh */
 export const REDO_PATH = "/lam-lai";
 /** Các câu nâng cao em tự chọn làm thêm */

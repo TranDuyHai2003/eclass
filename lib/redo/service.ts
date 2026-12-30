@@ -267,7 +267,7 @@ export async function sendRedoReminders(now = new Date()): Promise<number> {
     if (!count) continue;
     if (await notifyStudent(userId, {
       title: "Thử lại 1 câu cũ",
-      message: count > 1 ? `Có ${count} câu lần trước em làm sai. Làm xong một câu là dừng được.` : "Một câu lần trước em làm sai, hôm nay em thử lại nhé.",
+      message: "Hôm nay em thử lại một câu nhé. Làm xong là có thể nghỉ.",
       link: REDO_PATH,
       dedupeKey: `redo:${vnDay(now)}`,
       now,

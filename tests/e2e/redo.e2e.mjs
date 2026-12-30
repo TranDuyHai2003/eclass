@@ -67,17 +67,30 @@ try {
     expect(list.length === 3 && !list.some((x) => x.questionId === qs[3].id), `ghi ${list.length} câu`);
     const days = (list[0].dueAt.getTime() - Date.now()) / 86400_000;
     expect(days > 2 && days <= 3, `hẹn ${days} ngày`);
-    await b.goto("/lam-lai", /Còn 3 câu đang chờ/);
+    await b.goto("/lam-lai", /Hẹn em quay lại/);
   });
 
   await step("Chưa tới ngày thì trang chủ không đòi gì; vào sổ lỗi, chưa chọn lý do thì chưa lưu được", async () => {
     await b.goto("/", /Chào/);
     expect(!(await b.ev(`return !!document.querySelector('${testid("redo-card")}')`)), "chưa tới ngày mà đã nhắc");
-    await b.goto("/lam-lai/so-loi", /Cần sửa/);
-    await click(testid("book-tab-todo"));
-    await click("[data-item] summary");
+    await b.goto("/lam-lai/so-loi", /Mục lục/);
+    await click("[data-chapter]");
+    await click(testid("book-edit"));
     await waitFor(testid("reason-picker"));
-    expect(await b.ev(`return !document.querySelector('${testid("reason-save")}') && document.querySelectorAll("[data-group]").length === 6`), "bước đầu phải là sáu nhóm lớn");
+    expect(await b.ev(`return !document.querySelector('${testid("reason-save")}') && document.querySelectorAll("[data-quick]").length === 4 && !document.querySelector("[data-group]")`), "bước đầu chỉ hiện bốn lý do nhanh");
+    await click(testid("future-note"));
+    await b.fill(testid("quick-note"), "Đọc lại điều kiện");
+    await click(".sl-toolbar button");
+    expect((await items()).every((x) => !x.note), "chưa chọn lý do mà đã lưu nháp lên máy chủ");
+    await click(testid("resume-note"));
+    expect(await b.ev(`return document.querySelector('${testid("quick-note")}').value === "Đọc lại điều kiện"`), "mất lời nhắn khi chuyển mục");
+    await click('[data-quick="SO.BASIC"]');
+    await waitFor(".sl-entry blockquote");
+    expect(await b.ev('return !document.querySelector(".sl-drafts")'), "đã lưu mà vẫn hiện lời nhắn nháp");
+    expect((await items()).some((x) => x.reason === "SO.BASIC" && x.note === "Đọc lại điều kiện"), "chưa lưu lý do nhanh");
+    await click(testid("book-edit"));
+    await click(testid("reason-change"));
+    await click(testid("reason-more"));
     await click('[data-group="CT"]');
     // Bài thuộc chương Oxyz → lỗi riêng của Oxyz đứng trước lỗi chung
     expect(await b.ev(`return document.querySelector("[data-reason]").dataset.reason.startsWith("OX12.")`), "chưa đưa lỗi của đúng chương lên đầu");
@@ -86,6 +99,8 @@ try {
     await click(testid("reason-back"));
     await click('[data-group="CACH"]');
     await click('[data-reason="CACH.OTHER"]');
+    expect(await b.ev(`return document.querySelector('${testid("reason-note")}').value === "Đọc lại điều kiện"`), "đổi loại làm mất lời nhắn");
+    await b.fill(testid("reason-note"), "");
     expect(await b.ev(`return document.querySelector('${testid("reason-save")}').disabled`), "lỗi khác mà chưa ghi gì thì chưa được lưu");
     await click(testid("reason-change"));
     await click(testid("reason-back"));
@@ -95,18 +110,26 @@ try {
     const problems = await b.layoutProblems();
     expect(problems.length === 0, problems.join("; "));
     await click(testid("reason-save"));
-    await waitFor(testid("reason-map"));
-    expect(!(await b.ev(`return !!document.querySelector("[data-error]")`)), "chưa bấm mà đã xổ chi tiết");
-    await click('[data-map-group="CT"]');
-    await waitFor('[data-error="OX12.DISTABS"]');
+    await waitFor(".sl-entry blockquote");
+    expect(/quên công thức khoảng cách/.test(await b.text()), "thiếu lời nhắn sau khi lưu");
+    await click(".sl-summary button:last-child");
+    expect(await b.ev('return document.querySelectorAll("[data-item]").length === 1'), "lọc lời nhắn sai");
     expect((await items()).filter((x) => x.reason === "OX12.DISTABS" && !x.doneAt).length === 1, "chưa vững thì phải còn mở");
+    const current = await b.ev('return document.querySelector("[data-item]").dataset.item');
+    await click(".sl-tools a");
+    expect(await b.waitText(/Đã ghi vào sổ lỗi/), "chưa mở lời giải từ sổ");
+    await b.ev("history.back()");
+    await waitFor('.sl-summary button:last-child[aria-pressed="true"]');
+    expect(await b.ev('return document.querySelector("[data-item]").dataset.item') === current, "quay lại sai câu");
+    expect(await b.ev('return !!document.querySelector(".sl-filters")'), "mất chương khi xem lời giải");
     await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
   });
 
   await step("Màn chữa bài: ghi nhầm dấu ngay dưới câu sai thì câu được gạch", async () => {
-    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[1].id}`, /Câu này em sai ở đâu|Ghi câu này vào sổ lỗi/);
+    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[1].id}`, /Thử kiểm tra một bước|Ghi vào sổ để lần sau tránh/);
     await click(testid("reason-open"));
     await waitFor(testid("reason-picker"));
+    await click(testid("reason-more"));
     await click('[data-group="TINH"]');
     await click('[data-reason="TINH.MOVE"]');
     await click(testid("reason-save"));
@@ -161,6 +184,7 @@ try {
     expect(/Chưa đúng/.test(await b.text()) && /quay lại/.test(await b.text()), "câu 2 phải sai");
     await click(testid("redo-why"));
     await waitFor(testid("reason-picker"));
+    await click(testid("reason-more"));
     await click('[data-group="TINH"]');
     await click('[data-reason="TINH.ARITH"]');
     await click(testid("reason-save"));
@@ -253,7 +277,7 @@ try {
       expect(await current() === qs[1].id, "thoát xem thử bị đổi câu");
       await prisma.test.update({ where: { id: test.id }, data: { showAnswers: false } });
       await t.goto(url + "?xem=hoc-sinh", /Đang xem như học sinh/);
-      expect(!/Có phải em|Câu này em sai ở đâu|Đã ghi vào sổ lỗi/.test(await t.text()), "đề ẩn đáp án vẫn gợi ý lỗi");
+      expect(!/Có phải em|Thử kiểm tra một bước|Đã ghi vào sổ lỗi/.test(await t.text()), "đề ẩn đáp án vẫn gợi ý lỗi");
       expect(await dump() === before, "xem bài của học sinh làm thay đổi sổ");
       expect(t.errors.length === 0, t.errors.join("; "));
     } finally { await t.close(); }
