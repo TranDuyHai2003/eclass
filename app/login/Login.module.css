@@ -1,0 +1,338 @@
+/*
+ * Bọc trong #dang-nhap lặp ba lần để thắng phần reset chung (margin, padding, cỡ chữ về 0/inherit):
+ * postcss.config chuyển @layer cho iOS cũ bằng :not(#\#), nên reset mạnh hơn mọi class trong CSS module.
+ */
+:global(#dang-nhap#dang-nhap#dang-nhap) {
+  .primary,
+  .eye,
+  .field,
+  .className {
+    display: flex;
+    align-items: center;
+  }
+  .panel button,
+  .link {
+    cursor: pointer;
+  }
+  .panel button:focus-visible,
+  .link:focus-visible {
+    outline: 3px solid #335aed;
+    outline-offset: 3px;
+  }
+  .panel .primary:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  .className span {
+    font-size: 17px;
+    line-height: 1;
+  }
+  .scene {
+    pointer-events: none;
+  }
+  .stage {
+    font:
+      500 14px/1.55 var(--font-bvp),
+      sans-serif;
+    color: #101f40;
+    background: #172564;
+    isolation: isolate;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    min-height: calc(100vh - 65px);
+    min-height: calc(100svh - 65px);
+    overflow: hidden;
+    padding: 42px 0;
+  }
+  .scene {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: #172564;
+  }
+  .panel {
+    min-width: 0;
+    width: min(454px, calc(100% - 32px));
+    padding: 39px 42px 32px;
+    background: #fff;
+    border: 1px solid #fff;
+    box-shadow:
+      0 24px 70px #0b154c50,
+      0 3px 8px #08144314;
+    border-radius: 28px;
+  }
+  .className {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    justify-content: center;
+    gap: 10px;
+    text-transform: uppercase;
+    color: #3357ce;
+  }
+  .className span {
+    color: #ef9d1c;
+  }
+  .panel h1 {
+    font-family: inherit;
+    font-size: 32px;
+    letter-spacing: -1.05px;
+    line-height: 1.32;
+    margin: 12px 0 7px;
+    font-weight: 800;
+    text-align: center;
+  }
+  .sub {
+    font-size: 14px;
+    color: #5a6781;
+    margin: 0 0 29px;
+    text-align: center;
+    font-weight: 400;
+  }
+  .group label {
+    font-size: 14px;
+    display: block;
+    font-weight: 700;
+    margin: 0 0 7px;
+  }
+  .group + .group {
+    margin-top: 19px;
+  }
+  .field {
+    min-width: 0;
+    background: white;
+    border: 1.3px solid #c5cfe2;
+    color: #7787a4;
+    border-radius: 13px;
+    padding: 0 0 0 16px;
+    height: 53px;
+    gap: 11px;
+    transition:
+      box-shadow 0.16s,
+      border-color 0.16s;
+  }
+  .field:focus-within {
+    border-color: #335aed;
+    box-shadow: 0 0 0 3px #436af320;
+    color: #335aed;
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #142340;
+    font-size: 15px;
+    font-weight: 400;
+    height: 100%;
+    padding: 0;
+  }
+  .field input::placeholder {
+    color: #6d7a93;
+    opacity: 1;
+  }
+  .eye {
+    justify-content: center;
+    width: 48px;
+    height: 100%;
+    color: #697895;
+  }
+  .primary {
+    height: 54px;
+    border-radius: 14px;
+    justify-content: center;
+    gap: 11px;
+    width: 100%;
+    margin: 25px 0 16px;
+    background: linear-gradient(110deg, #265bdf, #4445df);
+    font-weight: 700;
+    color: white;
+    font-size: 16px;
+    box-shadow: 0 7px 15px #2e50e528;
+  }
+  .primary:active {
+    transform: translateY(1px);
+  }
+  .link {
+    font-weight: 700;
+    color: #304ed0;
+  }
+  .link:hover {
+    text-decoration: underline;
+  }
+  .terms {
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #52617e;
+    text-wrap: balance;
+    font-weight: 400;
+    margin: 0;
+  }
+  .terms .link {
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .new {
+    text-align: center;
+    padding-top: 22px;
+    margin: 23px 0 0;
+    border-top: 1px solid #e3e8f1;
+    color: #536079;
+    font-weight: 400;
+  }
+  @media (max-width: 650px) {
+    .stage {
+      min-height: calc(100svh - 57px);
+      padding: clamp(86px, 15.6svh, 148px) 0 clamp(84px, 15svh, 146px);
+    }
+    .panel {
+      padding: 26px 24px 22px;
+      border-radius: 24px;
+    }
+    .panel h1 {
+      font-family: inherit;
+      font-size: 26px;
+      letter-spacing: -0.85px;
+      margin-top: 9px;
+    }
+    .sub {
+      font-size: 13px;
+      margin-bottom: 23px;
+    }
+    .className {
+      font-size: 11px;
+    }
+    .field {
+      height: 50px;
+    }
+    .field input {
+      font-size: 16px;
+    }
+    .new {
+      font-size: 13px;
+      padding-top: 18px;
+      margin-top: 19px;
+    }
+    .primary {
+      margin: 21px 0 14px;
+      height: 51px;
+    }
+    .group + .group {
+      margin-top: 16px;
+    }
+  }
+  @media (max-width: 365px) {
+    .panel {
+      width: calc(100% - 24px);
+      padding: 23px 18px;
+    }
+    .panel h1 {
+      font-family: inherit;
+      font-size: 23px;
+    }
+    .sub {
+      font-size: 12px;
+    }
+  }
+  @media (max-height: 700px) {
+    .stage {
+      padding-top: 80px;
+      padding-bottom: 62px;
+    }
+    .panel {
+      padding-top: 22px;
+      padding-bottom: 20px;
+    }
+    .sub {
+      margin-bottom: 15px;
+    }
+    .group + .group {
+      margin-top: 12px;
+    }
+    .primary {
+      margin-top: 16px;
+    }
+    .new {
+      padding-top: 14px;
+      margin-top: 16px;
+    }
+  }
+  @media (max-width: 650px) and (min-height: 701px) and (max-height: 795px) {
+    .stage {
+      padding: 105px 0 91px;
+    }
+    .panel {
+      padding-top: 23px;
+      padding-bottom: 21px;
+    }
+    .sub {
+      margin-bottom: 17px;
+    }
+    .new {
+      margin-top: 16px;
+      padding-top: 16px;
+    }
+  }
+  @media (max-width: 650px) and (max-height: 700px) {
+    .stage {
+      padding: 70px 0 84px;
+    }
+    .panel {
+      padding-top: 16px;
+      padding-bottom: 15px;
+    }
+    .field {
+      height: 48px;
+    }
+    .terms {
+      font-size: 11.5px;
+    }
+    .new {
+      font-size: 12px;
+      padding-top: 10px;
+      margin-top: 11px;
+    }
+    .sub {
+      margin-bottom: 12px;
+    }
+    .panel h1 {
+      font-family: inherit;
+      margin: 7px 0 5px;
+    }
+  }
+  @media (min-width: 651px) and (max-width: 889px) {
+    .stage {
+      padding: 84px 0;
+    }
+  }
+  @media (hover: hover) {
+    .primary:hover {
+      filter: brightness(1.07);
+      box-shadow: 0 8px 18px #2043ce44;
+    }
+    .primary:hover svg {
+      transform: translateX(3px);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .primary,
+    .primary svg {
+      transition:
+        filter 0.2s,
+        box-shadow 0.2s,
+        transform 0.2s;
+    }
+  }
+
+  @media (min-width: 640px) and (max-width: 650px) {
+    .stage {
+      min-height: calc(100svh - 65px);
+    }
+  }
+}
