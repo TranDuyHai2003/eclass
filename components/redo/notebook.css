@@ -23,7 +23,7 @@
 .sl-goal-empty{min-height:30px;font:400 18px/1.2 var(--hand);color:#5f7291;text-align:left}
 .sl-cover-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:10px;font-size:15px;font-weight:700}
 .sl-cover-foot button{display:inline-flex;align-items:center;gap:7px;min-height:44px;margin-left:auto;flex-shrink:0}
-.sl-cover-edit{display:grid;gap:14px;margin:4px 0 10px;padding:16px;border-radius:14px;background:#fffdf6;color:var(--ink)}
+.sl-cover-edit{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin:4px 0 10px;padding:16px;border-radius:14px;background:#fffdf6;color:var(--ink)}
 .sl-cover-edit [role=group]{display:flex;gap:10px}
 .sl-cover-edit [role=group] button{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;color:#fff;box-shadow:inset 0 0 0 3px #ffffff40}
 .sl-cover-edit [role=group] button[aria-pressed=true]{box-shadow:0 0 0 3px #fffdf6,0 0 0 6px #f0a800}
@@ -92,7 +92,7 @@
 .sl-fix{font-size:15px;line-height:1.5;margin:6px 0}
 .sl-entry blockquote{margin:9px 0;padding:9px 13px;background:#fff3c9;border-radius:3px 12px 12px 12px;font:400 20px/1.3 var(--hand);color:#17409a}
 .sl-tools{display:flex;align-items:center;gap:30px;margin-top:6px;border-top:1px solid #e5ecf5;font-size:15px;font-weight:700;color:var(--cover)}
-.sl-tools :is(a,button){display:inline-flex;align-items:center;gap:5px;min-height:46px;padding:0 2px}
+.sl-tools :is(a,button){white-space:nowrap;display:inline-flex;align-items:center;gap:5px;min-height:46px;padding:0 2px}
 .sl-editor{padding:6px 0 12px}
 .sl-sheet{padding:4px 0 12px}
 .sl-sheet>p{display:flex;align-items:center;justify-content:center;gap:8px;min-height:96px;font-size:15px;font-weight:600;color:var(--soft)}
@@ -119,3 +119,12 @@
 .sl-tools{justify-content:space-between;gap:6px}
 }
 @media(prefers-reduced-motion:reduce){.sl-wrap *{transition:none!important}}
+.sl-cover-edit :is(label,input){min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+@media (max-width:359px){
+.sl-cover-edit [role=group]{gap:6px}
+.sl-cover-edit [role=group] button{width:40px;height:44px;border-radius:22px}
+.sl-tools{font-size:14px;gap:4px}
+.sl-tools svg{display:none}
+.sl-filters button{padding:7px 8px;gap:6px;font-size:13px}
+.sl-entry h3{font-size:16px}
+}

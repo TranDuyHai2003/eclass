@@ -133,7 +133,7 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
           <div className="flex items-center gap-2">
             {cancel}
             <button type="button" onClick={save} disabled={!ready || busy} data-testid="reason-save" className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-base font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 sm:flex-none sm:px-8">
-              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Lưu vào sổ lỗi
+              {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" />} Lưu vào sổ
             </button>
           </div>
         </>
@@ -231,7 +231,7 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
           {!invite.next && invite.carelessLost >= 0.01 && <p className="mt-2 border-t border-amber-200 pt-2 text-sm font-bold text-slate-800" data-testid="careless-lost">Theo lỗi em ghi, bài này em mất {points(invite.carelessLost)} điểm vì nhầm lẫn.</p>}
           {invite.retry && !invite.solutionOpen && <TryAgain {...invite.retry} />}
           <div className="mt-3 flex flex-wrap gap-2">
-          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={small}>Ghi tiếp {invite.next.label}</button>}
+          {invite.next && <button type="button" onClick={invite.next.go} data-testid="reason-next" className={small}>Ghi lý do {invite.next.label}</button>}
           {!isPreview(itemId) && <Link href={BOOK_PATH} prefetch={false} data-testid="open-book" className={small}>Mở sổ của em</Link>}
           </div>
         </>
