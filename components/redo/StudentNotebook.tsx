@@ -82,7 +82,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
   const done = scope.filter((i) => i.state === "done").length;
   const notes = scope.filter((i) => i.note);
   const kept = scope.filter((i) => i.saved);
-  const now = useMemo(() => new Date(book.asOf ?? Date.now()), [book.asOf]);
+  const now = useMemo(() => new Date(book.asOf), [book.asOf]);
   const today = useMemo(() => todayFor(items, now), [items, now]);
   const searching = !!query.trim();
   const rows = searching ? searchBook(scope, query) : scope.filter((i) => filter === "everything" || filter === "all" || (filter === "notes" ? i.note : filter === "done" ? i.state === "done" : kindOf(i) === filter));

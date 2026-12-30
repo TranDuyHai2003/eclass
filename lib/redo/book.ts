@@ -39,7 +39,7 @@ export interface BookItem extends Clue {
   type: string;
 }
 export interface ErrorBook {
-  asOf?: Date;
+  asOf: Date;
   /** Câu em làm sai */
   items: BookItem[];
   lessons: CountRow[];
