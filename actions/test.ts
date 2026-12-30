@@ -18,40 +18,6 @@ import { notifyTestGraded } from "@/lib/parent-app/hooks";
 // TEACHER ACTIONS
 // =============================================
 
-export async function getTestByLessonId(lessonId: string) {
-  return await prisma.test.findUnique({
-    where: { lessonId },
-    include: {
-      sections: {
-        include: {
-          questions: { 
-            include: { subQuestions: { orderBy: { position: "asc" } } },
-            orderBy: { position: "asc" } 
-          }
-        },
-        orderBy: { position: "asc" }
-      }
-    }
-  });
-}
-
-export async function getTestByCourseId(courseId: string) {
-  return await prisma.test.findUnique({
-    where: { courseId },
-    include: {
-      sections: {
-        include: {
-          questions: { 
-            include: { subQuestions: { orderBy: { position: "asc" } } },
-            orderBy: { position: "asc" } 
-          }
-        },
-        orderBy: { position: "asc" }
-      }
-    }
-  });
-}
-
 async function requireTeacherOrAdmin() {
   const session = await auth();
   if (!session || (session.user.role !== "ADMIN" && session.user.role !== "TEACHER")) {

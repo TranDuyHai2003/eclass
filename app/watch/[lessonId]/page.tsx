@@ -211,10 +211,9 @@ export default async function WatchPage({
             ) : lesson.type === "QUIZ" ? (
               <QuizEntryCard
                 lessonId={lessonId}
-                course={course}
-                lesson={lesson}
+                lesson={{ title: lesson.title }}
                 duration={quizDuration}
-                test={lesson.test}
+                test={lesson.test ? { id: lesson.test.id } : null}
                 currentAttempt={currentAttempt}
                 reminder={reminder}
               />
