@@ -6,7 +6,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -28,7 +28,7 @@ const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "as
 fs.mkdirSync(SHOTS, { recursive: true });
 const { PrismaClient } = require("@prisma/client");
 const { createHash } = require("crypto");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 const TAG = "e2e-ask-ai-";
 const VIDEO = "https://www.youtube.com/watch?v=aqz-KE-bpKQ";
@@ -220,19 +220,14 @@ try {
     expect(await waitSel('[data-testid="ask-ai-fab"]', 5000), "đóng ô xong không thấy lại nút nổi");
   });
 
-  await step("Trang làm đề: câu 1 nút Xem thầy giảng, câu 2 nút Hỏi AI; bấm nút → ô mở đúng câu; bấm thẻ → Mini-Player phát từ 1:40, không rời trang", async () => {
-    await b.goto(`/watch/${lesson.id}/quiz`, /C\.2/);
-    expect(await waitSel('[data-testid="ask-video-btn"]', 15000), "không thấy nút Xem thầy giảng");
+  await step("Trang làm đề: câu 1 nút Xem anh giảng, câu 2 nút Anh Đức hỗ trợ; bấm một phát → Mini-Player phát từ 1:40, không mở ô hỏi, không che câu, không rời trang", async () => {
+    await b.goto(`/watch/${lesson.id}/quiz`, /Câu 2/);
+    expect(await waitSel('[data-testid="ask-video-btn"]', 15000), "không thấy nút Xem anh giảng");
     const counts = await b.ev(`return [document.querySelectorAll('[data-testid="ask-video-btn"]').length, document.querySelectorAll('[data-testid="ask-ai-btn"]').length]`);
     expect(counts[0] === 1 && counts[1] === 1, `số nút sai: ${JSON.stringify(counts)}`);
     expect(await b.ev(`return !document.querySelector('[data-testid="ask-ai-fab"]')`), "nút nổi vẫn hiện ở trang làm đề (che phiếu trả lời)");
     expect(await b.ev(`return performance.getEntriesByType('resource').some(e => /question-map[?]testId=.*taking=1/.test(e.name))`), "trang làm đề không báo taking=1");
     await b.ev(`document.querySelector('[data-testid="ask-video-btn"]').click()`);
-    expect(await waitSel('[data-testid="ai-result"]', 15000), "ô Hỏi AI không mở / không có kết quả map");
-    const head = await b.ev(`return document.querySelector('[data-testid="ask-ai-panel"]').innerText`);
-    expect(/Câu 1 · /.test(head), `nhãn câu sai: ${head.slice(0, 120)}`);
-    const rect = await b.ev(`const r=document.querySelector('[data-testid="ai-video-card"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`);
-    await b.mouseClick(rect.x, rect.y);
     expect(await waitSel('[data-testid="mini-player"]', 10000), "Mini-Player không mở");
     await sleep(500);
     expect((await b.ev(`return location.pathname`)) === `/watch/${lesson.id}/quiz`, "rời trang làm đề");
@@ -245,14 +240,24 @@ try {
     const src = await b.ev(`return document.querySelector('[data-testid="mini-player"] iframe')?.src || ''`);
     expect(/[?&]start=100(&|$)/.test(src) && /aqz-KE-bpKQ/.test(src), `iframe Mini-Player sai: ${src}`);
     await expectPlaying(99, "Mini-Player");
-    expect(!/youtu/i.test(await b.ev(`return document.querySelector('[data-testid="ask-ai-panel"]').innerHTML`)), "lộ link YouTube trong ô hỏi");
+    expect(await b.ev(`return !document.querySelector('[data-testid="ask-ai-panel"]')`), "bấm Xem anh giảng mà vẫn mở ô hỏi");
+    const over = await b.ev(`const v=document.querySelector('[data-testid="mini-player"]').getBoundingClientRect(), q=document.querySelector('[data-testid="ask-video-btn"]').parentElement.getBoundingClientRect(); return !(q.top>=v.bottom||q.bottom<=v.top||q.left>=v.right||q.right<=v.left)`);
+    expect(!over, "video che câu đang làm");
     await b.screenshot(path.join(SHOTS, "quiz-mini-player.png"));
+    const wide = () => b.ev(`return document.querySelector('[data-testid="mini-player"]').offsetWidth`);
+    const w0 = await wide();
+    await b.ev(`document.querySelector('[data-testid="mini-player-big"]').click()`);
+    await sleep(300);
+    expect((await wide()) > 2 * w0, "Phóng to không to ra");
+    await b.ev(`document.querySelector('[data-testid="mini-player-big"]').click()`);
+    await sleep(300);
+    expect((await wide()) === w0, "Thu nhỏ không về cỡ cũ");
     await b.ev(`document.querySelector('[data-testid="mini-player-close"]').click()`);
     await sleep(300);
     expect(await b.ev(`return !document.querySelector('[data-testid="mini-player"]')`), "Mini-Player không đóng");
   });
 
-  await step("Đóng Mini-Player, sang /rewards rồi quay lại trang làm đề (chuyển trang trong app) → Mini-Player và ô hỏi không tự bật lại; bấm thẻ lần nữa vẫn phát", async () => {
+  await step("Đóng Mini-Player, sang /rewards rồi quay lại trang làm đề (chuyển trang trong app) → Mini-Player và ô hỏi không tự bật lại; bấm nút lần nữa vẫn phát", async () => {
     if (!(await b.ev(`return !!(window.next && window.next.router && window.next.router.push)`))) {
       console.log("    ⏭ không có window.next.router — bỏ qua bước chuyển trang trong app");
       return;
@@ -274,16 +279,12 @@ try {
     expect(await b.ev(`return !document.querySelector('[data-testid="mini-player"]')`), "Mini-Player tự bật lại với video cũ");
     expect(await b.ev(`return !document.querySelector('[data-testid="ask-ai-panel"]')`), "ô hỏi tự bật lại");
     await b.ev(`document.querySelector('[data-testid="ask-video-btn"]').click()`);
-    expect(await waitSel('[data-testid="ai-video-card"]', 15000), "bấm lại nút không ra thẻ video");
-    const rect = await b.ev(`const r=document.querySelector('[data-testid="ai-video-card"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`);
-    await b.mouseClick(rect.x, rect.y);
-    expect(await waitSel('[data-testid="mini-player"] [data-testid="youtube-player"]', 15000), "bấm thẻ lần nữa Mini-Player không mở");
-    // Bấm lại đúng thẻ đang phát → vẫn là một Mini-Player, không lỗi
-    await b.mouseClick(rect.x, rect.y);
-    await sleep(500);
-    expect((await b.ev(`return document.querySelectorAll('[data-testid="mini-player"]').length`)) === 1, "bấm lại thẻ sinh thêm Mini-Player");
+    expect(await waitSel('[data-testid="mini-player"] [data-testid="youtube-player"]', 15000), "bấm lại nút Mini-Player không mở");
+    // Bấm lại đúng nút đang phát → vẫn là một Mini-Player, không lỗi
+    await b.ev(`document.querySelector('[data-testid="ask-video-btn"]').click()`);
+    await sleep(800);
+    expect((await b.ev(`return document.querySelectorAll('[data-testid="mini-player"]').length`)) === 1, "bấm lại nút sinh thêm Mini-Player");
     await b.ev(`document.querySelector('[data-testid="mini-player-close"]').click()`);
-    await b.ev(`document.querySelector('[data-testid="ai-close"]').click()`);
     await sleep(300);
   });
 
@@ -345,7 +346,7 @@ try {
       await x.ev(`document.querySelector('[data-testid="ask-ai-fab"]').click()`);
       let told = false;
       for (let i = 0; i < 60 && !told; i++) {
-        told = /Không mở được Hỏi AI/.test(await x.ev(`return document.body.innerText`));
+        told = /Không mở được, em kiểm tra mạng/.test(await x.ev(`return document.body.innerText`));
         if (!told) await sleep(250);
       }
       expect(told, "không báo lỗi tải ô hỏi");
@@ -356,7 +357,7 @@ try {
     }
   });
 
-  await step("Điện thoại 390 px: nút nổi chỉ còn biểu tượng; trang làm đề bấm thẻ → Mini-Player dính mép trên (cao ≥ 200 px), ô hỏi tự đóng, không rời trang", async () => {
+  await step("Điện thoại 390 px: nút nổi chỉ còn biểu tượng; trang làm đề bấm Xem anh giảng → Mini-Player dính mép trên (cao ≥ 200 px), không che câu, không rời trang", async () => {
     const m = await openBrowser({ baseUrl: BASE_URL, token: await tokenFor(student), width: 390, height: 844 });
     try {
       await m.goto(`/courses/${course.id}`, /Khoá thử Hỏi AI/);
@@ -370,25 +371,21 @@ try {
       expect(await wait('[data-testid="ask-ai-fab"]'), "không thấy nút nổi trên điện thoại");
       const fab = await m.ev(`const r=document.querySelector('[data-testid="ask-ai-fab"]').getBoundingClientRect(); return { w: r.width, h: r.height }`);
       expect(fab.w <= 56 && fab.h >= 44, `nút nổi điện thoại phải là nút tròn ≥ 44 px: ${JSON.stringify(fab)}`);
-      await m.goto(`/watch/${lesson.id}/quiz`, /C\.2/);
-      expect(await wait('[data-testid="ask-video-btn"]'), "không thấy nút Xem thầy giảng");
+      await m.goto(`/watch/${lesson.id}/quiz`, /Câu 2/);
+      expect(await wait('[data-testid="ask-video-btn"]'), "không thấy nút Xem anh giảng");
       const btn = await m.ev(`const r=document.querySelector('[data-testid="ask-video-btn"]').getBoundingClientRect(); return { w: r.width, h: r.height }`);
       expect(btn.w >= 36 && btn.h >= 36, `nút cạnh câu quá nhỏ để bấm trên điện thoại: ${JSON.stringify(btn)}`);
       await m.ev(`document.querySelector('[data-testid="ask-video-btn"]').click()`);
-      expect(await wait('[data-testid="ai-video-card"]'), "ô hỏi không ra thẻ video");
-      const panel = await m.ev(`const r=document.querySelector('[data-testid="ask-ai-panel"]').getBoundingClientRect(); return { w: r.width, bottom: r.bottom, vh: innerHeight, vw: innerWidth }`);
-      expect(panel.w === panel.vw && Math.abs(panel.bottom - panel.vh) <= 1, `ô hỏi điện thoại phải là bảng trượt đáy rộng hết màn: ${JSON.stringify(panel)}`);
-      await m.screenshot(path.join(SHOTS, "mobile-quiz-panel.png"));
-      const rect = await m.ev(`const r=document.querySelector('[data-testid="ai-video-card"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`);
-      await m.mouseClick(rect.x, rect.y);
       expect(await wait('[data-testid="mini-player"]', 10000), "Mini-Player không mở trên điện thoại");
       expect((await m.ev(`return location.pathname`)) === `/watch/${lesson.id}/quiz`, "rời trang làm đề");
-      expect(await m.ev(`return !document.querySelector('[data-testid="ask-ai-panel"]')`), "ô hỏi không tự đóng (che video)");
+      expect(await m.ev(`return !document.querySelector('[data-testid="ask-ai-panel"]')`), "bấm Xem anh giảng mà mở ô hỏi (che video)");
       expect(await wait('[data-testid="mini-player"] [data-testid="youtube-player"]', 15000), "Mini-Player không có trình phát");
       const mp = await m.ev(`const r=document.querySelector('[data-testid="mini-player"]').getBoundingClientRect(); const p=document.querySelector('[data-testid="mini-player"] [data-testid="youtube-player"]').getBoundingClientRect(); return { top: r.top, w: r.width, vw: innerWidth, ph: p.height, pw: p.width }`);
       expect(mp.top === 0 && mp.w === mp.vw, `Mini-Player điện thoại phải dính mép trên, rộng hết màn: ${JSON.stringify(mp)}`);
       expect(mp.ph >= 200 && mp.pw >= 200, `trình phát < 200 px, YouTube không phát: ${JSON.stringify(mp)}`);
       await sleep(1500);
+      const row = await m.ev(`return document.querySelector('[data-testid="ask-video-btn"]').parentElement.getBoundingClientRect().top - document.querySelector('[data-testid="mini-player"]').getBoundingClientRect().bottom`);
+      expect(row >= 0, `video che câu đang làm ${row}px`);
       await m.screenshot(path.join(SHOTS, "mobile-quiz-mini-player.png"));
       await m.ev(`document.querySelector('[data-testid="mini-player-close"]').click()`);
       await sleep(300);

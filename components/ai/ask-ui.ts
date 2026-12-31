@@ -34,6 +34,8 @@ export type VideoCardData = {
   endSec: number;
   title: string;
   why?: string;
+  /** Câu nối nhiều đoạn: các đoạn còn lại, chuyển ngay trong Mini-Player */
+  more?: VideoCardData[];
 };
 
 export const watchHref = (v: Pick<VideoCardData, "lessonId" | "videoSource" | "startSec">) =>

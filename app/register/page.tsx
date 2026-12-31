@@ -1,32 +1,30 @@
+import palette from "@/components/course/CourseTheme.module.css";
+import Link from "next/link";
+import RegisterForm from "@/components/auth/RegisterForm";
+import { beVietnam } from "@/lib/fonts/be-vietnam";
+import EveningScene from "../login/EveningScene";
+import styles from "../login/Login.module.css";
 
-import Link from "next/link"
-import RegisterForm from "@/components/auth/RegisterForm"
+export const metadata = { title: "Đăng ký" };
 
 export default function RegisterPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-2xl bg-white p-10 shadow-xl border border-gray-100">
-        <div className="text-center">
-          <Link href="/" className="inline-block mb-4">
-             <img src="/logo-96.webp" width={85} height={96} alt="thatdehoctoan" className="h-12 w-auto mx-auto" />
+    <div id="dang-nhap" className={palette.theme}>
+      <main className={`${beVietnam.variable} ${styles.stage}`}>
+        <EveningScene />
+        <div className={styles.panel}>
+          <Link href="/" className={styles.className}>
+            <span aria-hidden>✦</span>Lớp Toán thầy Đức
+            <span aria-hidden>✦</span>
           </Link>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-gray-900">
-            Tạo tài khoản mới
-          </h2>
-          <p className="mt-2 text-sm text-gray-600">
-            Tham gia cùng chúng tôi và bắt đầu học ngay hôm nay
+          <h1>Tạo tài khoản mới</h1>
+          <p className={styles.sub}>Đăng ký để bắt đầu học cùng thầy.</p>
+          <RegisterForm />
+          <p className={styles.new}>
+            Đã có tài khoản? <Link href="/login" className={styles.link}>Đăng nhập ngay</Link>
           </p>
         </div>
-        
-        <RegisterForm />
-
-        <p className="mt-8 text-center text-sm text-gray-500">
-            Đã có tài khoản?{' '}
-            <Link href="/login" className="font-medium text-blue-600 hover:text-blue-500">
-                Đăng nhập ngay
-            </Link>
-        </p>
-      </div>
+      </main>
     </div>
-  )
+  );
 }

@@ -118,14 +118,14 @@ try {
     expect(await b.ev(`const e=${cards}.filter(e=>e.innerText.trim()===${JSON.stringify(label)})[${n}]; if(!e) return false; e.click(); return true;`), `thiếu nút ${label} #${n}`);
     await sleep(100);
   };
-  const chosen = () => b.ev(`return [...${cards}.filter(e=>/^(A|B|C|D|Đúng|Sai)$/.test(e.innerText.trim())&&e.className.includes("bg-blue-600")).map(e=>e.innerText.trim()), document.querySelector('input[placeholder="Nhập đáp án..."]')?.value]`);
+  const chosen = () => b.ev(`return [...${cards}.filter(e=>/^(A|B|C|D|Đúng|Sai)$/.test(e.innerText.trim())&&e.getAttribute("aria-pressed")==="true").map(e=>e.innerText.trim()), document.querySelector('input[placeholder="Nhập đáp số"]')?.value]`);
   const want = JSON.stringify(["A", "Đúng", "Sai", "Đúng", "Đúng", SHORT]);
 
   await step("Làm đủ ba loại câu, nháp lưu lên máy chủ và khôi phục khi mở lại ở máy khác", async () => {
     await b.goto(`/watch/${lesson.id}/quiz`, /PHẦN 3/i);
     await clickNth("A", 0);
     for (const [i, v] of ["Đúng", "Sai", "Đúng", "Đúng"].entries()) await clickNth(v, i); // ý c sai
-    await b.fill('input[placeholder="Nhập đáp án..."]', SHORT);
+    await b.fill('input[placeholder="Nhập đáp số"]', SHORT);
     expect(JSON.stringify(await chosen()) === want, `chọn không đúng: ${JSON.stringify(await chosen())}`);
     let drafts = 0;
     for (let i = 0; i < 40 && drafts < 3; i++) {
@@ -144,6 +144,23 @@ try {
       now = await chosen();
     }
     expect(JSON.stringify(now) === want, `khôi phục sai: ${JSON.stringify(now)}`);
+  });
+
+  await step("Bấm lại ô đang chọn không mất đáp án; Xoá chọn thì bỏ; nộp khi còn thiếu có hộp chỉ từng câu, bấm số câu quay về làm", async () => {
+    await clickNth("A", 0);
+    expect(JSON.stringify(await chosen()) === want, `bấm lại mất đáp án: ${JSON.stringify(await chosen())}`);
+    await clickNth("Đúng", 0); // chọn câu đúng sai làm câu đang làm
+    await clickNth("Xoá chọn", 0);
+    expect((await chosen()).filter((v) => v === "Đúng" || v === "Sai").length === 0, "Xoá chọn chưa xoá bốn ý");
+    await clickNth("Đúng", 0);
+    expect(await b.waitText(/Còn ý b, c, d/, 2000), "không báo ý còn thiếu");
+    await b.click(/nộp bài/, "button");
+    expect(await b.waitText(/Còn 1 câu chưa xong/, 3000), "không hiện hộp câu thiếu");
+    expect(await b.ev(`const e=document.querySelector('[role="alertdialog"] [aria-label^="Câu"]'); if(!e) return false; e.click(); return true;`), "hộp thiếu số câu");
+    await sleep(500);
+    expect(await b.ev(`return !document.querySelector('[role="alertdialog"]')`), "bấm số câu mà hộp không đóng");
+    for (const [i, v] of ["Đúng", "Sai", "Đúng", "Đúng"].entries()) await clickNth(v, i);
+    expect(JSON.stringify(await chosen()) === want, `làm lại không đúng: ${JSON.stringify(await chosen())}`);
   });
 
   await step("Nộp bài: chấm đúng (1 + 0,5 + 1 trên 3 câu = 8,33) và màn kết quả chữa được từng câu", async () => {

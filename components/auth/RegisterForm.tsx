@@ -1,11 +1,14 @@
 "use client"
 
+import { ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react"
+import styles from "@/app/login/Login.module.css"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { register } from "@/actions/register"
 
 export default function RegisterForm() {
+  const [showPw, setShowPw] = useState(false)
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
 
@@ -31,57 +34,69 @@ export default function RegisterForm() {
   }
 
   return (
-    <form action={handleSubmit} className="mt-8 space-y-6">
-      <div className="space-y-4">
-        <div>
-          <label htmlFor="name" className="block text-sm font-medium text-gray-700">
-            Họ và tên
-          </label>
+    <form action={handleSubmit}>
+      <div className={styles.group}>
+        <label htmlFor="name">Họ và tên</label>
+        <div className={styles.field}>
+          <User className="h-[18px] w-[18px] shrink-0" aria-hidden />
           <input
             id="name"
             name="name"
             type="text"
             autoComplete="name"
             required
-            className="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+            placeholder="Nhập họ và tên"
           />
         </div>
+      </div>
 
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-700">
-            Địa chỉ Email
-          </label>
+      <div className={styles.group}>
+        <label htmlFor="email">Email</label>
+        <div className={styles.field}>
+          <Mail className="h-[18px] w-[18px] shrink-0" aria-hidden />
           <input
             id="email"
             name="email"
             type="email"
             autoComplete="email"
             required
-            className="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
-          />
-        </div>
-        
-        <div>
-          <label htmlFor="password" className="block text-sm font-medium text-gray-700">
-            Mật khẩu
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            className="mt-1 block w-full rounded-xl border border-gray-300 px-3 py-2 text-gray-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-blue-500 sm:text-sm"
+            placeholder="Nhập email của em"
           />
         </div>
       </div>
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="flex w-full items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition-all duration-200 hover:from-blue-500 hover:to-orange-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:opacity-50"
-      >
+      <div className={styles.group}>
+        <label htmlFor="password">Mật khẩu</label>
+        <div className={styles.field}>
+          <Lock className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          <input
+            id="password"
+            name="password"
+            type={showPw ? "text" : "password"}
+            autoComplete="new-password"
+            required
+            placeholder="Tạo mật khẩu"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPw((v) => !v)}
+            aria-pressed={showPw}
+            aria-label={showPw ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            data-testid="toggle-password"
+            className={styles.eye}
+          >
+            {showPw ? (
+              <EyeOff className="h-[18px] w-[18px]" aria-hidden />
+            ) : (
+              <Eye className="h-[18px] w-[18px]" aria-hidden />
+            )}
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" disabled={isPending} className={styles.primary}>
         {isPending ? "Đang xử lý..." : "Đăng ký"}
+        <ArrowRight size={18} aria-hidden />
       </button>
     </form>
   )
