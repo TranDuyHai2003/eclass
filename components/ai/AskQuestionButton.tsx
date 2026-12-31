@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Clapperboard, Sparkles } from "lucide-react";
+import { Play, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { openAskAi } from "./ask-ui";
+import { openAskAi, playInMiniPlayer, type VideoCardData } from "./ask-ui";
 
 export type QuestionMapStatus = { enabled: boolean; mapped: Set<string> };
 
@@ -34,45 +35,72 @@ export function useQuestionMap(testId: string | null | undefined, taking = false
 }
 
 /**
- * Nút cạnh từng câu: "Xem thầy giảng" nếu câu đã nối video (0 đ), nếu không "Hỏi AI" (chỉ khi AI bật).
- * `label` hiện trên ô Hỏi AI, vd "Phần 2 · Câu 7 · Đề Tổng ôn chương Hàm số". `getImage`: ảnh câu cắt từ đề (nếu trang có).
+ * Nút cạnh từng câu. Câu đã nối video: "Xem anh giảng", bấm một phát là khung video nhỏ mở ngay (0 đ, không qua ô hỏi).
+ * Câu chưa nối: "Anh Đức hỗ trợ" mở ô hỏi (chỉ khi AI bật). `label` hiện trên ô hỏi, vd "Phần 2 · Câu 7 · Đề Tổng ôn chương Hàm số".
+ * `getImage`: ảnh câu cắt từ đề (nếu trang có). `className` thay hẳn kiểu mặc định. `onOpen`: trang tự đánh dấu câu đang làm.
  */
 export function AskQuestionButton({
   questionId,
   label,
   status,
-  compact,
   className,
+  onOpen,
   getImage,
 }: {
   questionId: string;
   label: string;
   status: QuestionMapStatus | null;
-  compact?: boolean;
   className?: string;
+  onOpen?: () => void;
   getImage?: () => Promise<Blob | null>;
 }) {
+  const [busy, setBusy] = useState(false);
   if (!status) return null;
   const mapped = status.mapped.has(questionId);
   if (!mapped && !status.enabled) return null;
-  const text = mapped ? "Xem thầy giảng" : "Hỏi AI";
+  const text = mapped ? "Xem anh giảng" : "Anh Đức hỗ trợ";
+
+  const watch = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ source: "button", questionId }) });
+      const data = (await r.json().catch(() => ({}))) as { logId?: string; videos?: VideoCardData[]; error?: string };
+      const [video, ...more] = data.videos ?? [];
+      if (!r.ok || !video) {
+        toast.error(data.error || "Chưa mở được video, em thử lại nhé.");
+        return;
+      }
+      playInMiniPlayer({ ...video, more });
+      if (data.logId) void fetch(`/api/ai/ask/${data.logId}/click`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ segmentId: video.segmentId }) }).catch(() => undefined);
+    } catch {
+      toast.error("Mất mạng, chưa mở được video.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <button
       type="button"
-      onClick={() => openAskAi({ questionId, label, getImage })}
+      onClick={() => {
+        onOpen?.();
+        if (mapped) void watch();
+        else openAskAi({ questionId, label, getImage });
+      }}
+      aria-busy={busy}
       data-testid={mapped ? "ask-video-btn" : "ask-ai-btn"}
-      title={mapped ? "Xem đoạn video thầy giảng dạng này" : "Hỏi AI: bài này thầy giảng ở đâu?"}
-      aria-label={`${text} — ${label}`}
-      className={cn(
-        "inline-flex items-center justify-center gap-1 rounded-lg font-black transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
-        // compact: ô bấm tối thiểu 36 px trên điện thoại (chỉ còn biểu tượng)
-        compact ? "min-w-9 px-2 h-9 sm:h-8 text-[11px]" : "px-3 py-2 text-sm",
-        mapped ? "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100" : "bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100",
-        className,
-      )}
+      aria-label={`${text}, ${label}`}
+      className={
+        className ??
+        cn(
+          "inline-flex items-center justify-center gap-1.5 rounded-full px-4 h-11 text-sm font-bold transition-colors shrink-0 border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400",
+          "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100",
+        )
+      }
     >
-      {mapped ? <Clapperboard className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} /> : <Sparkles className={compact ? "w-3.5 h-3.5" : "w-4 h-4"} />}
-      <span className={compact ? "hidden sm:inline" : undefined}>{text}</span>
+      {mapped ? <Play className="w-4 h-4 fill-current" /> : <Sparkles className="w-4 h-4" />}
+      {text}
     </button>
   );
 }

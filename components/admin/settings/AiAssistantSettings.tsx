@@ -29,14 +29,14 @@ export function AiAssistantSettings({ initial, hasKey }: { initial: AiConfig; ha
         <div>
           <h2 className="text-lg font-black text-slate-800">Trợ lý AI “Hỏi bài”</h2>
           <p className="text-xs font-semibold text-slate-500">
-            {hasKey ? "Server đã có khoá Gemini." : "Server CHƯA có GEMINI_API_KEY — nút Hỏi AI đang ẩn dù bật ở đây."}
+            {hasKey ? "Server đã có khoá Gemini." : "Server CHƯA có GEMINI_API_KEY — nút “Anh Đức hỗ trợ” đang ẩn dù bật ở đây."}
           </p>
         </div>
       </div>
       <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-100 p-4">
         <span>
           <span className="block font-bold text-slate-800">Bật Trợ lý AI cho học sinh</span>
-          <span className="block text-xs text-slate-500">Tắt → nút Hỏi AI ẩn; nút “Xem thầy giảng” ở câu đã nối vẫn dùng được.</span>
+          <span className="block text-xs text-slate-500">Tắt → nút “Anh Đức hỗ trợ” ẩn; nút “Xem anh giảng” ở câu đã nối vẫn dùng được.</span>
         </span>
         <Switch checked={enabled} onCheckedChange={setEnabled} />
       </label>

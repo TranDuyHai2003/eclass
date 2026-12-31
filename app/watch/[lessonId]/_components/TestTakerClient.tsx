@@ -1,24 +1,13 @@
 "use client";
 
-import { useState, useEffect, useTransition, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  Send,
-  Flag,
-  Upload,
-  X,
-  Image as ImageIcon,
-  FileText,
-  Loader2,
-  ExternalLink,
-} from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import { ArrowLeft, Flag, Upload, X, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 // Server Actions đã được thay bằng fetch API routes để tránh lỗi khi deploy mới
 // (Server Action IDs thay đổi sau mỗi deploy, API route URLs thì không)
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +19,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { analyzePdfCached } from "@/lib/pdf-analysis-client";
+import { buildAutoAnchors, type AnchorItem } from "@/lib/pdf-question-anchors";
+import { SceneTone, SheetScene } from "@/components/quiz/SheetScene";
+import { isAnswered, isContinuous, kindOf, missingParts, partTitle } from "@/lib/answer-sheet";
+import css from "@/components/quiz/AnswerSheet.module.css";
 import type { TakerTest } from "@/lib/test-taker";
 import axios from "axios";
 import { AskQuestionButton, useQuestionMap } from "@/components/ai/AskQuestionButton";
@@ -42,6 +36,8 @@ const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
     </div>
   ),
 });
+
+type SheetQuestion = TakerTest["sections"][number]["questions"][number];
 
 export default function TestTakerClient({
   test,
@@ -57,13 +53,12 @@ export default function TestTakerClient({
   backPath?: string; // Where the back arrow goes (defaults to course detail)
 }) {
   const router = useRouter();
-  // Trợ lý AI: câu nào đã nối video / AI bật → nút "Xem thầy giảng" / "Hỏi AI" cạnh câu (PLAN ai-tim-bai mục 6.2)
+  // Câu nào đã nối video / AI bật → nút "Xem anh giảng" / "Anh Đức hỗ trợ" cạnh câu (PLAN ai-tim-bai mục 6.2)
   const aiMap = useQuestionMap(test?.id, true);
   const [attemptId, setAttemptId] = useState<string | null>(null);
   const [startedAt, setStartedAt] = useState<Date | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
-  const [submitStats, setSubmitStats] = useState({ answeredCount: 0, totalQuestions: 0 });
   const [loadingInitial, setLoadingInitial] = useState(true);
 
   const [answers, setAnswers] = useState<Record<string, any>>({});
@@ -285,14 +280,8 @@ export default function TestTakerClient({
     }
     if (isSubmitting || isSubmittingRef.current) return;
 
-    let totalQuestions = 0;
-    test.sections.forEach((s: any) => (totalQuestions += s.questions.length));
-    const answeredCount = Object.keys(answers).filter(
-      (k) => answers[k] !== "",
-    ).length;
-
-    if (answeredCount < totalQuestions) {
-      setSubmitStats({ answeredCount, totalQuestions });
+    // Còn câu trống hoặc câu đúng sai mới làm một nửa → chỉ rõ từng câu trước khi nộp
+    if (test.sections.some((s) => s.questions.some((q) => !isAnswered(q, answers[q.id])))) {
       setShowConfirmSubmit(true);
       return;
     }
@@ -390,17 +379,6 @@ export default function TestTakerClient({
     setAnswers((prev) => ({ ...prev, [qId]: value }));
   };
 
-  const handleToggleAnswer = (qId: string, value: string) => {
-    setAnswers((prev) => {
-      // Single choice toggle: if clicking the already selected answer, clear it.
-      // Otherwise, select the new answer (replacing any previous selection).
-      if (prev[qId] === value) {
-        return { ...prev, [qId]: "" };
-      }
-      return { ...prev, [qId]: value };
-    });
-  };
-
   const handleSelectSubAnswer = (qId: string, subQId: string, value: string) => {
     setAnswers((prev) => {
       const current = prev[qId] || {};
@@ -408,15 +386,9 @@ export default function TestTakerClient({
     });
   };
 
-  const handleToggleSubAnswer = (qId: string, subQId: string, value: string) => {
-    setAnswers((prev) => {
-      const current = prev[qId] || {};
-      if (current[subQId] === value) {
-         return { ...prev, [qId]: { ...current, [subQId]: "" } };
-      }
-      return { ...prev, [qId]: { ...current, [subQId]: value } };
-    });
-  };
+  /** Bấm lại ô đang chọn KHÔNG xoá (dễ mất đáp án khi bấm đúp) → muốn bỏ thì dùng nút này. Ý con để chuỗi rỗng để nháp trên máy chủ cũng xoá theo. */
+  const clearAnswer = (q: SheetQuestion) =>
+    setAnswers((prev) => ({ ...prev, [q.id]: kindOf(q) === "group" ? Object.fromEntries(q.subQuestions.map((s) => [s.id, ""])) : "" }));
 
   const handleToggleFlag = (qId: string) => {
     setFlags((prev) => ({ ...prev, [qId]: !prev[qId] }));
@@ -482,361 +454,412 @@ export default function TestTakerClient({
     handleSelectAnswer(qId, "");
   };
 
+  // ---- Hiển thị ----
+  const sections = test.sections;
+  const [tab, setTab] = useState(0); // phần đang nhìn thấy trên phiếu
+  const [current, setCurrent] = useState<string | null>(null); // câu đang làm
+  const [paperClosed, setPaperClosed] = useState(false); // máy tính: cất đề, phiếu rộng hết màn
+  const [paperOpen, setPaperOpen] = useState(false); // điện thoại: đang mở đề phủ lên phiếu
+  const [anchors, setAnchors] = useState<Record<string, AnchorItem>>({});
+  const [paperTarget, setPaperTarget] = useState<{ page: number; yPct: number; key: string } | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+
+  /** Số câu ghi trên đề: liền mạch 1..45 hoặc đánh lại từ 1 ở mỗi phần, tuỳ file PDF */
+  const numbers = useMemo(() => {
+    const through = isContinuous(sections, Object.fromEntries(Object.entries(anchors).map(([id, a]) => [id, a.label])));
+    const out: Record<string, number> = {};
+    let n = 0;
+    for (const s of sections) {
+      if (!through) n = 0;
+      for (const q of s.questions) out[q.id] = ++n;
+    }
+    return out;
+  }, [sections, anchors]);
+  const parts = useMemo(() => sections.map((s, i) => partTitle(s.name, i, s.questions)), [sections]);
+
+  const onPaperLoaded = useCallback(
+    async (pdf: PDFDocumentProxy) => {
+      try {
+        setAnchors(buildAutoAnchors(await analyzePdfCached(pdf), sections.map((s) => s.questions.map((q) => q.id)), test.pdfUrl ?? "").items);
+      } catch (e) {
+        console.error("[Phiếu trả lời] Không dò được vị trí câu trong đề", e); // vẫn làm bài bình thường, chỉ không nhảy tới câu trong đề
+      }
+    },
+    [sections, test.pdfUrl],
+  );
+
+  const showInPaper = useCallback(
+    (qId: string) => {
+      const at = anchors[qId];
+      if (at) setPaperTarget({ page: at.page, yPct: Math.max(0, at.y - 0.5), key: `${qId}-${Date.now()}` });
+    },
+    [anchors],
+  );
+  const scrollToQuestion = useCallback((qId: string) => {
+    const sheet = sheetRef.current;
+    const row = document.getElementById(`cau-${qId}`);
+    if (!sheet || !row) return;
+    sheet.scrollTop += row.getBoundingClientRect().top - sheet.getBoundingClientRect().top - (headRef.current?.offsetHeight ?? 0) - 12;
+  }, []);
+  const goTo = (qId: string) => {
+    setCurrent(qId);
+    setShowConfirmSubmit(false);
+    setPaperOpen(false);
+    showInPaper(qId);
+    // chờ hộp nộp bài / tờ đề đóng xong rồi mới cuộn
+    requestAnimationFrame(() => requestAnimationFrame(() => scrollToQuestion(qId)));
+  };
+
+  const updateTab = useCallback(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    const line = sheet.getBoundingClientRect().top + (headRef.current?.offsetHeight ?? 0) + 60;
+    const els = [...sheet.querySelectorAll<HTMLElement>("[data-part]")];
+    let k = 0;
+    els.forEach((el, i) => {
+      if (el.getBoundingClientRect().top <= line) k = i;
+    });
+    // Cuộn hết mà phần cuối quá ngắn để lên tới đầu
+    if (sheet.scrollTop > 0 && sheet.scrollTop + sheet.clientHeight >= sheet.scrollHeight - 2) k = els.length - 1;
+    setTab(Math.max(0, k));
+  }, []);
+
+  // Dãy số câu tự trượt tới câu đang làm
+  useEffect(() => {
+    const strip = stripRef.current;
+    const el = strip?.querySelector<HTMLElement>("[aria-current]");
+    if (strip && el) strip.scrollLeft = el.offsetLeft - strip.clientWidth / 2;
+  }, [current, tab]);
+
+  // Mini-Player mở (nút "Xem anh giảng") → cuộn lại để câu đang làm không bị khuất
+  useEffect(() => {
+    if (!current) return;
+    const onResize = () => scrollToQuestion(current);
+    window.addEventListener("tdk:mini-player-open", onResize);
+    return () => window.removeEventListener("tdk:mini-player-open", onResize);
+  }, [current, scrollToQuestion]);
+
   if (loadingInitial) {
-    return (
-      <div className="flex h-dvh items-center justify-center">
-        Đang khởi tạo bài thi...
-      </div>
-    );
+    return <div className="flex h-dvh items-center justify-center">Đang mở bài...</div>;
   }
 
-  return (
-    // 1. Fix root: Chỉ dùng overflow-hidden để khóa scroll tổng, ép scroll ở từng panel
-    <div className="flex h-dvh flex-col bg-[#E2EEFF] overflow-hidden relative z-[60] w-full max-w-full">
-      {/* Hide Global Header on Test Page */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        header { display: none !important; }
-        /* Khoá cuộn cả trang khi làm bài: chỉ khung đề và phiếu trả lời được cuộn. Tránh trên điện thoại
-           kéo hết phiếu trả lời thì trình duyệt cuộn luôn cả trang (đẩy mất thanh tiêu đề, lộ dải nền ở đáy)
-           và tránh kéo-để-tải-lại vô tình giữa giờ làm bài. */
-        html, body { overflow: hidden !important; overscroll-behavior: none !important; }
-      `,
-        }}
-      />
+  const uploading = Object.values(isUploading).some(Boolean);
+  const isDone = (q: SheetQuestion) => isAnswered(q, answers[q.id]);
+  const all = sections.flatMap((s) => s.questions);
+  const left = all.filter((q) => !isDone(q));
+  const flagged = all.filter((q) => flags[q.id]);
 
-      {/* 2. Thêm min-h-0 vào Main Split để flex flex-1 nhận diện đúng giới hạn chiều cao */}
-      <div className="flex flex-col md:flex-row flex-1 relative min-h-0 w-full max-w-full">
-        {/* Left/Top: PDF */}
-        {/* 3. Dùng flex-[6] trên mobile và flex-1 trên PC, thêm min-h-0 và overflow-y-auto */}
-        <div className="flex-[6] md:flex-1 min-h-0 w-full border-b md:border-b-0 md:border-r relative bg-[#E2EEFF] overflow-y-auto overscroll-contain custom-scrollbar">
-          {test.pdfUrl ? (
-            <div className="min-h-full w-full">
-              <PDFViewer
-                url={test.pdfUrl}
-                noScroll
-                flat
-                renderLeft={
-                  <div className="flex items-center gap-2 md:gap-4 min-w-0">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => router.back()}
-                      className="h-8 w-8 md:h-9 md:w-9 rounded-lg hover:bg-white/20 shrink-0"
-                    >
-                      <ArrowLeft className="h-4 w-4 md:h-5 md:w-5 text-slate-600" />
-                    </Button>
-                    <div className="min-w-0">
-                      <h1 className="font-black text-slate-900 leading-none truncate text-[11px] md:text-sm uppercase tracking-tight">
-                        {lesson.title}
-                      </h1>
-                      <p className="hidden sm:block text-[9px] text-slate-400 mt-0.5 truncate font-bold uppercase tracking-widest">
-                        {course.title}
-                      </p>
-                    </div>
-                  </div>
-                }
-              />
-            </div>
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              Đề thi chưa có file PDF.
+  const numberButton = (q: SheetQuestion) => {
+    const done = isDone(q);
+    const half = !done && missingParts(q, answers[q.id]).length > 0;
+    return (
+      <button
+        key={q.id}
+        type="button"
+        onClick={() => goTo(q.id)}
+        aria-current={q.id === current || undefined}
+        aria-label={`Câu ${numbers[q.id]}, ${done ? "đã làm" : half ? "làm dở" : "chưa làm"}${flags[q.id] ? ", có cờ" : ""}`}
+        className={cn(css.num, done && css.numDone, half && css.numHalf, flags[q.id] && css.numFlag)}
+      >
+        {numbers[q.id]}
+      </button>
+    );
+  };
+
+  const option = (q: SheetQuestion, label: string, on: boolean, pick: () => void, name: string) => (
+    <button
+      key={label}
+      type="button"
+      aria-pressed={on}
+      aria-label={`${name}, ${label}`}
+      onClick={() => {
+        setCurrent(q.id);
+        pick();
+      }}
+      className={cn(css.opt, on && css.on)}
+    >
+      {label}
+    </button>
+  );
+
+  const answerField = (q: SheetQuestion) => {
+    const val = answers[q.id];
+    const name = `Câu ${numbers[q.id]}`;
+    const kind = kindOf(q);
+    if (kind === "choice")
+      return (
+        <div className={css.abcd} role="group" aria-label={name}>
+          {["A", "B", "C", "D"].map((o) => option(q, o, val === o, () => handleSelectAnswer(q.id, o), name))}
+        </div>
+      );
+    if (kind === "trueFalse")
+      return (
+        <div className={css.pair} role="group" aria-label={name}>
+          {option(q, "Đúng", val === "T", () => handleSelectAnswer(q.id, "T"), name)}
+          {option(q, "Sai", val === "F", () => handleSelectAnswer(q.id, "F"), name)}
+        </div>
+      );
+    if (kind === "group")
+      return (
+        <div className={css.rows}>
+          {q.subQuestions.map((sq, i) => {
+            const letter = String.fromCharCode(97 + i);
+            const sub = val && typeof val === "object" ? val[sq.id] : "";
+            return (
+              <div key={sq.id} role="group" aria-label={`${name} ý ${letter}`} className={css.row}>
+                <em>{letter}</em>
+                <div className={css.pair}>
+                  {option(q, "Đúng", sub === "T", () => handleSelectSubAnswer(q.id, sq.id, "T"), `${name} ý ${letter}`)}
+                  {option(q, "Sai", sub === "F", () => handleSelectSubAnswer(q.id, sq.id, "F"), `${name} ý ${letter}`)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    if (kind === "short")
+      return (
+        <input
+          value={typeof val === "string" ? val : ""}
+          onChange={(e) => handleSelectAnswer(q.id, e.target.value)}
+          onFocus={() => setCurrent(q.id)}
+          autoComplete="off"
+          placeholder="Nhập đáp số"
+          aria-label={`Đáp số ${name}`}
+          className={cn(css.short, isDone(q) && css.shortDone)}
+        />
+      );
+    if (kind === "essay")
+      return (
+        <div className={css.essay}>
+          <label className={cn(css.upload, isUploading[q.id] && css.busy)}>
+            {isUploading[q.id] ? <Loader2 className="w-5 h-5 animate-spin" /> : <Upload className="w-5 h-5" />}
+            {isUploading[q.id] ? `Đang tải ${uploadProgress[q.id] || 0}%` : val ? "Đổi tệp khác" : "Tải ảnh bài làm lên"}
+            <input type="file" className="sr-only" accept="image/*,application/pdf" onChange={(e) => handleFileUpload(e, q.id)} disabled={isUploading[q.id]} />
+          </label>
+          {typeof val === "string" && val && (
+            <div className={css.file}>
+              {/^(https?:\/\/|blob:)/.test(val) ? (
+                <a href={val} target="_blank" rel="noreferrer">
+                  Xem bài đã tải
+                </a>
+              ) : (
+                <span>Đã tải lên</span>
+              )}
+              <button type="button" onClick={() => removeFileUpload(q.id)} aria-label={`Bỏ tệp ${name}`}>
+                <X className="w-5 h-5" />
+              </button>
             </div>
           )}
         </div>
+      );
+    return <p className={css.unknown}>Không xác định loại câu hỏi</p>;
+  };
 
-        {/* Right/Bottom: Bubble Sheet */}
-        {/* 4. Dùng flex-[4] trên mobile để chiếm 4 phần, bỏ h-auto, THÊM min-h-0 */}
-        <div className="flex-[4] md:flex-none md:w-[350px] xl:w-[400px] min-h-0 w-full shrink-0 bg-white flex flex-col z-20 shadow-[-4px_0_12px_rgba(0,0,0,0.02)]">
-          <div className="h-14 md:h-16 border-b border-slate-200 bg-white flex items-center justify-between px-3 md:px-4 font-black text-slate-800 shadow-sm shrink-0">
-            <div className="flex flex-col min-w-0">
-              <span className="uppercase tracking-widest text-[8px] md:text-[10px] text-slate-400">
-                PHIẾU TRẢ LỜI
-              </span>
-              <span className="text-xs md:text-sm font-black text-blue-600 uppercase tracking-wider">
-                Đang làm bài
-              </span>
-            </div>
+  const submitButton = (
+    <button type="button" className={css.submit} onClick={handleInitiateSubmit} disabled={isSubmitting || uploading}>
+      {isSubmitting ? "Đang nộp..." : "Nộp bài"}
+    </button>
+  );
+  const backButton = (
+    <button type="button" className={css.back} onClick={() => router.back()} aria-label="Quay lại">
+      <ArrowLeft className="w-5 h-5" />
+    </button>
+  );
 
-            <Button
-              onClick={handleInitiateSubmit}
-              disabled={isSubmitting || Object.values(isUploading).some(Boolean)}
-              className="gap-1.5 md:gap-2 bg-blue-600 hover:bg-blue-700 h-9 md:h-11 text-xs md:text-sm px-4 md:px-6 rounded-xl font-black uppercase tracking-widest shadow-lg shadow-blue-500/20 select-none touch-manipulation"
-            >
-              <Send className="h-3.5 md:h-4 w-3.5 md:h-4" />
-              <span>{isSubmitting ? "..." : "Nộp bài"}</span>
-            </Button>
-          </div>
+  return (
+    <div className={cn(css.app, paperClosed && css.wide, paperOpen && css.paperOpen)} data-testid="answer-sheet">
+      {/* Ẩn thanh đầu trang của web; khoá cuộn cả trang: chỉ khung đề và phiếu được cuộn (trên điện thoại kéo hết phiếu
+          thì trình duyệt cuộn luôn cả trang hoặc kéo-để-tải-lại giữa giờ làm bài) */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `header { display: none !important; } html, body { overflow: hidden !important; overscroll-behavior: none !important; }`,
+        }}
+      />
 
-          {/* 5. Vùng chứa câu hỏi - chắc chắn sẽ cuộn được vì thẻ cha đã có flex-col và min-h-0 */}
-          <div className="flex-1 pb-28 overflow-y-auto overscroll-contain p-2 md:p-4 space-y-4 md:space-y-6 custom-scrollbar w-full">
-            {test.sections.map((section: any, sIdx: number) => (
-              <div key={section.id} className="space-y-3">
-                <h3 className="font-bold text-blue-800 border-b pb-2 uppercase tracking-wide text-[10px]">
-                  {section.name}
-                </h3>
-
-                <div className="flex flex-col gap-2">
-                  {/* ... CODE RENDER CÂU HỎI CỦA BẠN GIỮ NGUYÊN (map qua section.questions) ... */}
-                  {section.questions.map((q: any, qIdx: number) => {
-                    const val = answers[q.id] || "";
-                    const isFlagged = flags[q.id] || false;
-                    const qNumber = qIdx + 1;
-                    const rawType = q?.type ?? "MULTIPLE_CHOICE";
-                    const normalizedType =
-                      typeof rawType === "string"
-                        ? rawType.trim().toUpperCase()
-                        : "MULTIPLE_CHOICE";
-                    const isChoice =
-                      normalizedType === "MULTIPLE_CHOICE" ||
-                      normalizedType === "MCQ" ||
-                      normalizedType === "MULTIPLE_CHOICE_SINGLE";
-                    const isTrueFalse = normalizedType === "TRUE_FALSE";
-                    const isShort = normalizedType === "SHORT_ANSWER";
-                    const isEssay = normalizedType === "ESSAY";
-
-                    return (
-                      <div
-                        key={q.id}
-                        className={cn(
-                          "flex flex-wrap items-center gap-2 p-2.5 border rounded-xl transition-all",
-                          isFlagged
-                            ? "bg-orange-50/50 border-orange-200"
-                            : "bg-gray-50/50 hover:bg-white border-slate-100",
-                        )}
-                      >
-                        {/* Giữ nguyên phần render UI câu hỏi bên trong block này */}
-                        <div className="flex items-center gap-2 shrink-0 min-w-[65px]">
-                          <button
-                            onClick={() => handleToggleFlag(q.id)}
-                            className={cn(
-                              "p-1.5 rounded-lg transition-all",
-                              isFlagged
-                                ? "text-orange-500 bg-orange-100 shadow-sm"
-                                : "text-slate-300 hover:text-slate-400 hover:bg-slate-100",
-                            )}
-                          >
-                            <Flag
-                              className={cn(
-                                "w-3 h-3",
-                                isFlagged && "fill-current",
-                              )}
-                            />
-                          </button>
-                          <div className="text-[12px] font-black text-slate-700">
-                            C.{qNumber}
-                          </div>
-                        </div>
-
-                        <div className="flex-1">
-                          {isChoice && (
-                            <div className="flex gap-1.5">
-                              {["A", "B", "C", "D"].map((opt) => (
-                                <button
-                                  key={opt}
-                                  onClick={() => handleToggleAnswer(q.id, opt)}
-                                  className={cn(
-                                    "w-8 h-8 rounded-lg border text-xs font-black transition-all select-none touch-manipulation",
-                                    val === opt
-                                      ? "bg-blue-600 text-white border-blue-600 shadow-md scale-105"
-                                      : "bg-white text-slate-500 border-slate-200 hover:border-blue-400 hover:bg-blue-50/30",
-                                  )}
-                                >
-                                  {opt}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {isTrueFalse && (
-                            <div className="flex gap-1.5">
-                              {[
-                                { label: "Đúng", value: "T" },
-                                { label: "Sai", value: "F" },
-                              ].map((opt) => (
-                                <button
-                                  key={opt.value}
-                                  onClick={() =>
-                                    handleSelectAnswer(q.id, opt.value)
-                                  }
-                                  className={cn(
-                                    "px-4 h-8 rounded-lg border text-xs font-black transition-all select-none touch-manipulation",
-                                    val === opt.value
-                                      ? "bg-blue-600 text-white border-blue-600 shadow-md scale-105"
-                                      : "bg-white text-slate-500 border-slate-200 hover:border-blue-400 hover:bg-blue-50/30",
-                                  )}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {isShort && (
-                            <Input
-                              value={val}
-                              onChange={(e) =>
-                                handleSelectAnswer(q.id, e.target.value)
-                              }
-                              placeholder="Nhập đáp án..."
-                              className="h-10 text-sm bg-white border-slate-200 focus:ring-blue-500 rounded-xl"
-                            />
-                          )}
-
-                          {isEssay && (
-                            <div className="py-2 space-y-2">
-                              <label className="flex items-center gap-2 cursor-pointer group">
-                                <div
-                                  className={cn(
-                                    "h-10 flex-1 border-2 border-dashed border-blue-200 rounded-xl flex items-center justify-center gap-2 bg-blue-50/30 group-hover:bg-blue-50 group-hover:border-blue-400 transition-all",
-                                    isUploading[q.id] &&
-                                      "opacity-50 cursor-not-allowed",
-                                  )}
-                                >
-                                  {isUploading[q.id] ? (
-                                    <>
-                                      <Loader2 className="w-4 h-4 text-blue-600 animate-spin shrink-0" />
-                                      <div className="flex items-center gap-1.5">
-                                        <div className="w-20 h-2 bg-blue-100 rounded-full overflow-hidden">
-                                          <div
-                                            className="h-full bg-blue-600 rounded-full transition-all duration-300"
-                                            style={{
-                                              width: `${uploadProgress[q.id] || 0}%`,
-                                            }}
-                                          />
-                                        </div>
-                                        <span className="text-[10px] font-black text-blue-600 tabular-nums">
-                                          {uploadProgress[q.id] || 0}%
-                                        </span>
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <Upload className="w-4 h-4 text-blue-400 group-hover:text-blue-600 transition-colors" />
-                                  )}
-                                  <span className="text-xs font-black text-slate-500 group-hover:text-blue-700 uppercase tracking-tight">
-                                    {isUploading[q.id]
-                                      ? "Đang tải..."
-                                      : "Tải tệp lên"}
-                                  </span>
-                                </div>
-                                <input
-                                  type="file"
-                                  className="hidden"
-                                  accept="image/*,application/pdf"
-                                  onChange={(e) => handleFileUpload(e, q.id)}
-                                  disabled={isUploading[q.id]}
-                                />
-                              </label>
-
-                              {val && (
-                                <div className="flex items-center gap-2 p-2.5 bg-blue-50/50 border border-blue-100 rounded-xl group animate-in fade-in slide-in-from-top-1">
-                                  <div className="w-9 h-9 rounded-lg bg-white flex items-center justify-center shadow-sm border border-slate-100">
-                                    {val.match(/\\.(jpg|jpeg|png|gif)$/i) ? (
-                                      <span className="w-5 h-5 text-blue-500 font-bold text-[10px] flex items-center justify-center">IMG</span>
-                                    ) : (
-                                      <span className="w-5 h-5 text-blue-500 font-bold text-[10px] flex items-center justify-center">FILE</span>
-                                    )}
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-[10px] font-black text-slate-700 uppercase tracking-tight">
-                                      Đã tải lên
-                                    </p>
-                                    {val.startsWith("http://") ||
-                                    val.startsWith("https://") ||
-                                    val.startsWith("blob:") ? (
-                                      <a
-                                        href={val}
-                                        target="_blank"
-                                        className="text-[10px] font-black text-blue-600 uppercase hover:underline flex items-center gap-1"
-                                      >
-                                        Xem bài làm{" "}
-                                      </a>
-                                    ) : (
-                                      <span className="text-[10px] font-black text-slate-600 uppercase">
-                                        Đã tải lên
-                                      </span>
-                                    )}
-                                  </div>
-                                  <button
-                                    onClick={() => removeFileUpload(q.id)}
-                                    className="p-1.5 rounded-lg bg-blue-50 text-blue-500 opacity-0 group-hover:opacity-100 transition-all hover:bg-blue-100"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {normalizedType === "MULTIPLE_CHOICE_GROUP" && (
-                            <div className="flex flex-col gap-2 w-full mt-2">
-                              {[...(q.subQuestions || [])].sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0)).map((sq: any, sqIdx: number) => {
-                                const subVal = val ? val[sq.id] : "";
-                                const sqIsChoice = sq.type === "MULTIPLE_CHOICE";
-                                const sqIsTrueFalse = sq.type === "TRUE_FALSE";
-                                const sqIsShort = sq.type === "SHORT_ANSWER";
-
-                                return (
-                                  <div key={sq.id} className="flex items-center gap-2 bg-white p-2 rounded-xl border border-slate-200">
-                                    <span className="text-xs font-bold text-slate-400 w-5 shrink-0 text-center">{sqIdx + 1}.</span>
-                                    <div className="flex-1"></div>
-                                    <div className="shrink-0 flex items-center justify-end min-w-[120px]">
-                                      <div className="flex gap-1.5">
-                                        {[
-                                          { label: "Đúng", value: "T" },
-                                          { label: "Sai", value: "F" },
-                                        ].map((opt) => (
-                                          <button
-                                            key={opt.value}
-                                            onClick={() => handleSelectSubAnswer(q.id, sq.id, opt.value)}
-                                            className={cn(
-                                              "w-10 h-8 rounded-lg border text-[10px] font-black transition-all",
-                                              subVal === opt.value
-                                                ? "bg-blue-600 text-white border-blue-600 shadow-sm"
-                                                : "bg-white text-slate-500 hover:border-blue-400 hover:bg-blue-50/30"
-                                            )}
-                                          >
-                                            {opt.label}
-                                          </button>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          {!isChoice && !isShort && !isEssay && normalizedType !== "MULTIPLE_CHOICE_GROUP" && (
-                            <div className="text-xs text-slate-500 font-bold py-2">
-                              Không xác định loại câu hỏi
-                            </div>
-                          )}
-                        </div>
-                        <AskQuestionButton questionId={q.id} label={`${test.sections.length > 1 && section.name ? `${section.name} · ` : ""}Câu ${qNumber} · ${test?.title || lesson?.title || "Đề"}`} status={aiMap} compact className="ml-auto" />
-                      </div>
-                    );
-                  })}
+      <SceneTone />
+      <div className={css.paper}>
+        {test.pdfUrl ? (
+          <PDFViewer
+            url={test.pdfUrl}
+            flat
+            onDocumentLoad={onPaperLoaded}
+            scrollTarget={paperTarget}
+            highlightTarget={false}
+            renderLeft={
+              <div className={css.paperHead}>
+                {backButton}
+                <div>
+                  <h1>{lesson.title}</h1>
+                  <p>{course.title}</p>
                 </div>
+                <button type="button" className={css.soft} onClick={() => setPaperClosed(true)}>
+                  Cất đề
+                </button>
               </div>
-            ))}
+            }
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center">Đề thi chưa có file PDF.</div>
+        )}
+      </div>
+
+      <div ref={sheetRef} className={css.sheet} onScroll={updateTab}>
+        <div ref={headRef} className={css.head}>
+          <div className={css.bar}>
+            <span className={css.barBack}>{backButton}</span>
+            <nav className={css.parts} aria-label="Các phần của đề">
+              {sections.map((s, i) => {
+                const done = s.questions.filter(isDone).length;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    title={parts[i].title}
+                    aria-label={`${parts[i].short}: ${parts[i].title}, đã làm ${done} trên ${s.questions.length} câu`}
+                    className={cn(css.part, i === tab && css.partOn)}
+                    onClick={() => {
+                      const first = s.questions[0];
+                      if (first) goTo(first.id);
+                      requestAnimationFrame(() =>
+                        requestAnimationFrame(() => {
+                          const el = sheetRef.current?.querySelectorAll<HTMLElement>("[data-part]")[i];
+                          if (el && sheetRef.current) sheetRef.current.scrollTop = el.offsetTop - (headRef.current?.offsetHeight ?? 0);
+                        }),
+                      );
+                    }}
+                  >
+                    <b>{parts[i].short}</b> <span>{`${done}/${s.questions.length}`}</span>
+                    <i>
+                      <i style={{ width: `${(100 * done) / Math.max(1, s.questions.length)}%` }} />
+                    </i>
+                  </button>
+                );
+              })}
+            </nav>
+            <button type="button" className={cn(css.soft, css.openPaper)} onClick={() => setPaperClosed(false)}>
+              Mở đề
+            </button>
+            <span className={css.barSubmit}>{submitButton}</span>
+          </div>
+          <div ref={stripRef} className={css.strip}>
+            {sections[tab]?.questions.map(numberButton)}
           </div>
         </div>
+
+        {sections.map((s, i) => (
+          <section key={s.id} data-part>
+            <div className={css.scene}>
+              <SheetScene index={i} progress={s.questions.filter(isDone).length / Math.max(1, s.questions.length)} />
+              <div>
+                <span>{parts[i].short}</span>
+                <h2>{parts[i].title}</h2>
+              </div>
+            </div>
+            <div className={css.list}>
+              {s.questions.map((q) => {
+                const n = numbers[q.id];
+                const miss = missingParts(q, answers[q.id]);
+                const started = isDone(q) || miss.length > 0;
+                const active = q.id === current;
+                return (
+                  <div key={q.id} id={`cau-${q.id}`} className={cn(css.q, active && css.active)}>
+                    <div className={css.label}>
+                      <button
+                        type="button"
+                        className={css.name}
+                        title={`Tìm câu ${n} trong đề`}
+                        onClick={() => {
+                          setCurrent(q.id);
+                          showInPaper(q.id);
+                        }}
+                      >
+                        Câu {n}
+                      </button>
+                      <button type="button" className={cn(css.flag, flags[q.id] && css.flagOn)} aria-pressed={!!flags[q.id]} aria-label={`Gắn cờ câu ${n}`} onClick={() => handleToggleFlag(q.id)}>
+                        <Flag />
+                      </button>
+                      {miss.length > 0 && <span className={css.miss}>Còn ý {miss.join(", ")}</span>}
+                      {active && started && kindOf(q) !== "essay" && (
+                        <button type="button" className={css.clear} onClick={() => clearAnswer(q)}>
+                          Xoá chọn
+                        </button>
+                      )}
+                    </div>
+                    <div className={css.field}>{answerField(q)}</div>
+                    <AskQuestionButton
+                      questionId={q.id}
+                      label={`${sections.length > 1 ? `${parts[i].short} · ` : ""}Câu ${n} · ${test.title || lesson.title || "Đề"}`}
+                      status={aiMap}
+                      onOpen={() => {
+                        setCurrent(q.id);
+                        showInPaper(q.id);
+                      }}
+                      className={css.ask}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+        <div className={css.end}>
+          <p>
+            <b>{left.length ? `Đã làm ${all.length - left.length} câu, còn ${left.length} câu` : `Đủ ${all.length} câu rồi, nộp bài thôi`}</b>
+            {flagged.length > 0 && "Xem lại câu có gắn cờ trước khi nộp."}
+          </p>
+          <span className={css.endSubmit}>{submitButton}</span>
+        </div>
       </div>
+
+      <div className={css.dock}>
+        <button
+          type="button"
+          className={css.soft}
+          onClick={() => {
+            if (!paperOpen && current) showInPaper(current);
+            setPaperOpen(!paperOpen);
+          }}
+        >
+          {paperOpen ? "Điền đáp án" : "Xem đề"}
+        </button>
+        {submitButton}
+      </div>
+
       <AlertDialog open={showConfirmSubmit} onOpenChange={setShowConfirmSubmit}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Chưa hoàn thành tất cả câu hỏi</AlertDialogTitle>
-            <AlertDialogDescription>
-              Bạn mới làm {submitStats.answeredCount}/{submitStats.totalQuestions} câu. Bạn có chắc chắn muốn nộp bài?
-            </AlertDialogDescription>
+        <AlertDialogContent className={`${css.dialog} max-h-[90dvh] overflow-y-auto rounded-3xl sm:max-w-xl`}>
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle className="text-xl font-extrabold">Còn {left.length} câu chưa xong</AlertDialogTitle>
+            <AlertDialogDescription>Bấm vào số câu để quay lại làm.</AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isSubmitting}>Hủy</AlertDialogCancel>
-            <AlertDialogAction onClick={executeSubmit} disabled={isSubmitting}>
-              {isSubmitting ? "Đang nộp..." : "Nộp bài"}
+          <div className={css.leftList}>
+            {sections.map((s, i) => {
+              const rest = s.questions.filter((q) => !isDone(q));
+              return rest.length ? (
+                <div key={s.id}>
+                  <h4>
+                    {parts[i].short}: {parts[i].title}
+                  </h4>
+                  <div>{rest.map(numberButton)}</div>
+                </div>
+              ) : null;
+            })}
+            {flagged.some(isDone) && (
+              <div>
+                <h4>Đã làm nhưng có gắn cờ</h4>
+                <div>{flagged.filter(isDone).map(numberButton)}</div>
+              </div>
+            )}
+          </div>
+          <AlertDialogFooter className={css.dialogFoot}>
+            <AlertDialogAction className={css.soft} onClick={executeSubmit} disabled={isSubmitting}>
+              Vẫn nộp
             </AlertDialogAction>
+            <AlertDialogCancel className={css.submit} disabled={isSubmitting}>
+              Làm tiếp
+            </AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

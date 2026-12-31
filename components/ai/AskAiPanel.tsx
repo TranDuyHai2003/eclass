@@ -228,7 +228,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
   return (
     <div
       role="dialog"
-      aria-label="Hỏi AI"
+      aria-label="Anh Đức hỗ trợ"
       data-testid="ask-ai-panel"
       onPaste={(e) => {
         const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
@@ -259,9 +259,9 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
       <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
         <Sparkles className="w-5 h-5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="font-black text-sm leading-tight">Hỏi AI</div>
+          <div className="font-black text-sm leading-tight">Anh Đức hỗ trợ</div>
           <div className="text-[11px] font-semibold text-blue-100 truncate" title={initial?.label}>
-            {initial?.label ? initial.label : "Bài này thầy giảng ở video nào?"}
+            {initial?.label ? initial.label : "Bài này anh giảng ở video nào?"}
           </div>
         </div>
         {status && aiOn && (
@@ -339,7 +339,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             )}
             {result.videos.length > 0 ? (
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Xem thầy giảng</div>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Xem anh giảng</div>
                 {result.videos.map((v) => (
                   <VideoCard key={v.segmentId} video={v} onPlay={(x) => play(x, result.logId)} />
                 ))}

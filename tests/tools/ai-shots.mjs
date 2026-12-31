@@ -69,11 +69,8 @@ async function studentFlow(w, h, tag) {
       await waitFor('[data-testid="ask-video-btn"]', 20000);
       await shot("5-quiz");
       await click('[data-testid="ask-video-btn"]');
-      await waitFor('[data-testid="ai-result"]');
-      await shot("6-quiz-map-panel");
-      await click('[data-testid="ai-video-card"]');
       await sleep(2500);
-      await shot("7-quiz-after-card");
+      await shot("6-quiz-video");
     }
   } finally {
     await b.close();
