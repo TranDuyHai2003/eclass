@@ -220,6 +220,10 @@ input[type=range]{accent-color:#ffb800}
 .brand small{text-shadow:0 1px 3px rgba(10,28,18,.9),0 0 10px rgba(10,28,18,.7)}.brand b{text-shadow:0 1px 3px rgba(10,28,18,.75),0 2px 12px rgba(10,28,18,.6)}
 #soundPill{background:rgba(18,36,27,.62)!important}
 #coins{display:none}.coXu #coins{display:flex}
+/* Điện thoại: bỏ làm mờ kính, vì cảnh phía sau luôn chuyển động nên máy phải làm mờ lại từng khung hình */
+html.dt *,html.dt #timer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.dt #timer{background:rgba(24,46,34,.66)!important}
+html.dt #stage{background:rgba(40,54,42,.86)!important}
 </style>
 </head>
 <body>
@@ -605,11 +609,16 @@ if (qs.get('loai') && SPECIES[qs.get('loai')]) { S.species = qs.get('loai'); sto
 if (qs.get('nhanvat') && HERO_CHARS[qs.get('nhanvat')]) { S.hero = qs.get('nhanvat'); store.hero = S.hero; }
 
 /* ---------------- kiểm tra WebGL ---------------- */
+// Điện thoại, máy tính bảng: bớt việc vẽ cho đỡ nóng máy, hao pin. Máy tính giữ nguyên.
+const DT = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+document.documentElement.classList.toggle('dt', DT);
+let chamCuoi = 0; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => { chamCuoi = performance.now(); }, true));
+const nhipDT = () => S.status === 'focus' && performance.now() - chamCuoi > 20000 ? 20 : 30; // đang học, không chạm máy thì vẽ thưa hơn
 let renderer, scene, camera, composer, bloomPass, gradePass, bloomTarget;
 let webglOK = true;
 const cv = $('#scene');
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !DT, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1354,11 +1363,11 @@ function apCanh() {
 }
 function doiCanh(id) { if (!CANH[id] || MAP.id === id) return; MAP = CANH[id]; store.canh = id; saveStore(); apCanh(); nenDat(khungNay); if (AU.on.waves) { AU.on.waves(); AU.on.waves = startAmb('waves'); } }
 /* Máy chậm thật (hai lần đo liền đều dưới 40 khung hình/giây) mới bớt độ nét. Bớt mà không mượt hơn thì trả lại như cũ và thôi. */
-const MUC = [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
+const MUC = DT ? [[1, 0.75, 20], [0.80, 0.70, 15], [0.66, 0.60, 15], [0.52, 0.50, 0]] : [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
 function tuHa(nowP) {
   if (doThoi || nowP < 8000) return; if (document.hidden || !document.hasFocus()) { doT = 0; doCham = 0; return; } if (!doT) { doT = nowP; doN = 0; return; }
-  doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= 40) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
-  if (doTruoc && f < doTruoc * 1.12 && f > 20) { muc--; doThoi = true; } else if (muc < 3) { doTruoc = f; muc++; } else { doThoi = true; return; } datMuc(); handleResize();
+  doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= (DT ? nhipDT() * 0.7 : 40)) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
+  if (doTruoc && f < doTruoc * 1.12 && f > (DT ? 10 : 20)) { muc--; doThoi = true; } else if (muc < 3) { doTruoc = f; muc++; } else { doThoi = true; return; } datMuc(); handleResize();
 }
 function datMuc() { if (nenSong) nenSong.mucDo(MUC[muc][1], MUC[muc][2], !MAY_YEU && muc < 2); }
 
@@ -3709,7 +3718,7 @@ function handleResize() {
   if (!webglOK) return;
   doiKhung();
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = w / h, land = w > h && h < 500, mobile = land || w < 700;
-  const dpr = (MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
+  const dpr = (DT ? Math.min(window.devicePixelRatio || 1, 1.5) : MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   camera.aspect = asp;
@@ -3728,10 +3737,11 @@ function handleResize() {
 // Thu cây vừa đủ để tán (ở cỡ lớn nhất) không chạm khung đồng hồ
 function fitTreeToUI() { treeFit = khungDoc() ? 0.62 : 1; }
 
-let nenToi = ''; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
+let nenToi = ''; let veCuoi = 0, veDem = 0; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
 function frame(ts) {
   requestAnimationFrame(frame);
   if (!webglOK) return;
+  if (DT && !FROZEN) { if (ts - veCuoi < 1000 / nhipDT() - 3) return; veCuoi = ts; renderer.shadowMap.autoUpdate = false; if (veDem % 5 === 0) renderer.shadowMap.needsUpdate = true; if (window.VTTChar) VTTChar.nghiBong = veDem % 2 === 1; veDem++; }
   const nowP = performance.now(); if (!FROZEN) tuHa(nowP);
   fpsCount++;
   if (nowP - fpsLastAt >= 600) {
