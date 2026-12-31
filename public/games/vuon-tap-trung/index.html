@@ -224,6 +224,9 @@ input[type=range]{accent-color:#ffb800}
 html.dt *,html.dt #timer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 html.dt #timer{background:rgba(24,46,34,.66)!important}
 html.dt #stage{background:rgba(40,54,42,.86)!important}
+html.dt #timer.kinh,html.dt #stage.kinh{background:none!important}
+.dt #timer.kinh,.dt #stage.kinh{border-color:rgba(255,250,225,.26)!important}
+.kinhMo{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);z-index:-1;border-radius:inherit;pointer-events:none}
 </style>
 </head>
 <body>
@@ -1363,7 +1366,7 @@ function apCanh() {
 }
 function doiCanh(id) { if (!CANH[id] || MAP.id === id) return; MAP = CANH[id]; store.canh = id; saveStore(); apCanh(); nenDat(khungNay); if (AU.on.waves) { AU.on.waves(); AU.on.waves = startAmb('waves'); } }
 /* Máy chậm thật (hai lần đo liền đều dưới 40 khung hình/giây) mới bớt độ nét. Bớt mà không mượt hơn thì trả lại như cũ và thôi. */
-const MUC = DT ? [[1, 0.75, 20], [0.80, 0.70, 15], [0.66, 0.60, 15], [0.52, 0.50, 0]] : [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
+const MUC = DT ? [[1, 0.9, 20], [0.80, 0.75, 15], [0.66, 0.60, 15], [0.52, 0.50, 0]] : [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
 function tuHa(nowP) {
   if (doThoi || nowP < 8000) return; if (document.hidden || !document.hasFocus()) { doT = 0; doCham = 0; return; } if (!doT) { doT = nowP; doN = 0; return; }
   doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= (DT ? nhipDT() * 0.7 : 40)) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
@@ -3718,7 +3721,7 @@ function handleResize() {
   if (!webglOK) return;
   doiKhung();
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = w / h, land = w > h && h < 500, mobile = land || w < 700;
-  const dpr = (DT ? Math.min(window.devicePixelRatio || 1, 1.5) : MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
+  const dpr = (DT ? Math.min(window.devicePixelRatio || 1, 1.6) : MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   camera.aspect = asp;
@@ -3737,6 +3740,22 @@ function handleResize() {
 // Thu cây vừa đủ để tán (ở cỡ lớn nhất) không chạm khung đồng hồ
 function fitTreeToUI() { treeFit = khungDoc() ? 0.62 : 1; }
 
+// Kính mờ trên điện thoại: chụp nhỏ phần nền sau khung, làm mờ một lần rồi giữ nguyên; 5 giây hoặc khi khung đổi cỡ mới làm lại
+const KINH = [['#timer', 'rgba(18,36,27,.34)', '', 0], ['#stage', 'rgba(20,38,28,.62)', '', 0]]; let kinhLan = 0;
+function kinhMo(nowP) {
+  if (!nenSong.san || kinhLan++ % 8) return; const nen = $('#nenSong');
+  for (const K of KINH) {
+    const el = $(K[0]), r = el.getBoundingClientRect(), key = [r.left, r.top, r.width, r.height, MAP.id, innerWidth].map(x => x.toFixed ? Math.round(x) : x).join();
+    let m = el.querySelector('.kinhMo'); if (r.width < 8 || m && key === K[2] && nowP - K[3] < 5000) continue;
+    K[2] = key; K[3] = nowP; if (!m) { m = document.createElement('canvas'); m.className = 'kinhMo'; el.prepend(m); }
+    const w = 72, h = Math.max(8, Math.round(w * r.height / r.width)), kx = nen.width / innerWidth, ky = nen.height / innerHeight; m.width = w; m.height = h;
+    const g = m.getContext('2d', { willReadFrequently: true }); g.drawImage(nen, r.left * kx, r.top * ky, r.width * kx, r.height * ky, 0, 0, w, h);
+    const im = g.getImageData(0, 0, w, h), a = im.data, R = 2;
+    for (let lan = 0; lan < 3; lan++) for (const [n, dai, b, c] of [[h, w, 4, w * 4], [w, h, w * 4, 4]]) { const d = new Float32Array(dai);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { for (let j = 0; j < dai; j++) d[j] = a[i * c + j * b + k]; for (let j = 0; j < dai; j++) { let s = 0; for (let q = -R; q <= R; q++) s += d[clamp(j + q, 0, dai - 1)]; a[i * c + j * b + k] = s / (2 * R + 1); } } }
+    g.putImageData(im, 0, 0); g.fillStyle = K[1]; g.fillRect(0, 0, w, h); el.classList.add('kinh');
+  }
+}
 let nenToi = ''; let veCuoi = 0, veDem = 0; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -3762,7 +3781,7 @@ function frame(ts) {
   skyUniforms.uDusk.value = sstep(240, 500, m);
   starsPoints.material.opacity = skyUniforms.uDusk.value * 0.85; // sao chỉ hiện khi trời đã sẫm
   { const d = skyUniforms.uDusk.value.toFixed(2); if (d !== nenToi) { nenToi = d; $('#nen').style.setProperty('--toi', d); } }
-  if (nenSong) nenSong.ve(t, windVal * 1.25);
+  if (nenSong) { const vuaVe = nenSong.ve(t, windVal * 1.25); if (DT && vuaVe) kinhMo(nowP); }
   oceanUniforms.uTime.value = t;
   oceanUniforms.uDusk.value = skyUniforms.uDusk.value;
   beachWetUniforms.uTime.value = t;

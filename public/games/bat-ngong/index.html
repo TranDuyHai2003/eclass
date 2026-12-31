@@ -1011,7 +1011,7 @@ let keys={},stick=null,goal=null,savedSalvo=0,wingAngle=0;
 const cap=(n,a,b)=>Math.min(b,Math.max(a,n)),rand=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),mix=(a,b,t)=>a+(b-a)*t;
 function fit(){
  let ow=W,oh=H,ot=T,ob=B;
- dpr=Math.min(devicePixelRatio||1,DT?1.75:2.5);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);
+ dpr=Math.min(devicePixelRatio||1,DT?2:2.5);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);
  S=Math.min(innerWidth/586,innerHeight/780);W=innerWidth/S;H=innerHeight/S;
  const safeBottom=typeof getComputedStyle==='function'?parseFloat(getComputedStyle($('call')).bottom)||16:16;
  const buttons=innerWidth>innerHeight&&innerHeight<=545?60:76;
@@ -1808,6 +1808,18 @@ function line(x,y,X,Y,col,w){c.beginPath();c.moveTo(x,y);c.lineTo(X,Y);draw(null
 function box(x,y,w,h,r,col,edge,l=2){c.beginPath();c.roundRect(x,y,w,h,r);draw(col,edge,l)}
 function arc(x,y,r,b,t,col,w){c.beginPath();c.arc(x,y,r,b,t);draw(null,col,w)}
 function grad(y,z,...cols){let g=c.createLinearGradient(0,y,0,z);cols.forEach((a,i)=>g.addColorStop(i/(cols.length-1),a));return g}
+// Quầng sáng quanh nhân vật: điện thoại vẽ nhân vật ra lớp riêng rồi toả sáng một lần, thay vì toả từng nét vẽ.
+const lopSang=document.createElement('canvas');
+function phatSang(mau,mo,x,y,z,ve){
+ if(!DT){c.shadowColor=mau;c.shadowBlur=mo;ve();return}
+ const m=c.getTransform(),k=Math.hypot(m.a,m.b),X=x-190*z,Y=y-240*z,rw=380*z,rh=310*z,w=Math.ceil(rw*k),h=Math.ceil(rh*k),cu=c;
+ if(lopSang.width<w||lopSang.height<h){lopSang.width=Math.max(w,lopSang.width);lopSang.height=Math.max(h,lopSang.height)}
+ try{
+  c=lopSang.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,lopSang.width,lopSang.height);
+  c.save();c.setTransform(k,0,0,k,-X*k,-Y*k);c.lineJoin=c.lineCap='round';ve();c.restore()
+ }finally{c=cu}
+ c.shadowColor=mau;c.shadowBlur=mo*1.4;c.drawImage(lopSang,0,0,w,h,X,Y,w/k,h/k)
+}
 const haloDT=new Map();
 function halo(x,y,r,base){
  if(DT){
@@ -2032,8 +2044,7 @@ function paintHero(){
  if(cool<=0)oval(a.x,a.y,41,15,null,glow,3);
  c.restore();
  if(a.inv>0)arc(a.x,a.y-47,60,-pi/2,tau*cap(a.inv/1.65,0,1)-pi/2,'#fff2a6',2.8);
- c.save();c.shadowColor=glow;c.shadowBlur=DT?0:2*S*dpr;
- sprite(a,cap(a.x,45,W-45),a.y);c.restore();
+ c.save();const hx=cap(a.x,45,W-45);phatSang(glow,2*S*dpr,hx,a.y,1,()=>sprite(a,hx,a.y));c.restore();
  if(a.cast>.03){let q=cap(1-a.cast/.185,0,1);c.save();c.translate(a.x,a.y-52);c.scale(a.dir,.75);c.globalAlpha=1-q;arc(0,0,46+q*25,-1.5+q,1+q,'#ffec91',4);arc(0,0,54+q*29,-.7+q,.8+q,'#fffadc',2);c.restore()}
  c.restore()
 }
@@ -2502,8 +2513,7 @@ function ascend(){
  }
  let big=evo.promote;if(big)superBackdrop(big,t);
  let z=(big?2.75:2.3)+.43*sin(k*pi);
- c.save();c.shadowBlur=DT?0:18;c.shadowColor=col;
- sprite({...P,inv:0,dir:1,phase:0},-25,110-21*sin(k*pi),z);
+ c.save();phatSang(col,18,-25,110-21*sin(k*pi),z,()=>sprite({...P,inv:0,dir:1,phase:0},-25,110-21*sin(k*pi),z));
  c.restore();
  if(t<.48)halo(0,0,242,'#ffffff'+Math.floor(240*t/.48).toString(16).padStart(2,'0'));
  caption(big?'✦  SIÊU TIẾN HÓA  ✦':'✦   T I Ế N   H Ó A   ✦',0,big?-326:-257,32,'#fff2af');
@@ -2547,8 +2557,7 @@ function homeScene(){
   line(gx+gz*(31+u*92),y,gx+gz*(55+u*116),y-7,i%2?'#fff2a68c':'#ff86378b',2+4*u)
  }
  oval(gx,gy+6,gz*99,gz*19,'#1c103982');
- c.save();c.translate(gx,gy);c.rotate(-.082-.033*cos(t*11));c.shadowColor='#3915437c';c.shadowBlur=DT?0:6;
- sprite({kind:'boss',phase:t*12,life:7,dir:-1,speed:296,offset:1,dash:.24,vx:0},0,0,gz);c.restore();
+ c.save();c.translate(gx,gy);c.rotate(-.082-.033*cos(t*11));phatSang('#3915437c',6,0,0,gz*1.7,()=>sprite({kind:'boss',phase:t*12,life:7,dir:-1,speed:296,offset:1,dash:.24,vx:0},0,0,gz));c.restore();
  for(let k=0;k<3;k++){
   let y=ay+az*(2+k*4);oval(ax,y,az*(52+9*k),az*(11+k*3),'#18bfff21',k===0?'#ffd95a':'#97ffff99',az*(1.5-k*.31))
  }
@@ -2569,8 +2578,7 @@ function homeScene(){
   line(X+cos(a)*6,Y+sin(a)*6,X+cos(a)*sz,Y+sin(a)*sz,j%3?'#fff98c':'#fff',2.8*az*flare)
  }
  star(X,Y,az*11,'#fffbe8',null,6,t*2);
- c.save();c.shadowColor='#071750d1';c.shadowBlur=DT?0:6;
- sprite({kind:'an',showcase:'laser',aimAngle:angle,phase:t*2.6,speed:0,dir:1,cast:.06*pulse},ax,ay,az);
+ c.save();phatSang('#071750d1',6,ax,ay,az,()=>sprite({kind:'an',showcase:'laser',aimAngle:angle,phase:t*2.6,speed:0,dir:1,cast:.06*pulse},ax,ay,az));
  c.restore();
  halo(muzzleX,muzzleY,az*18,'#c3fffdad');
  for(let i=0;i<24;i++){
