@@ -81,8 +81,8 @@ type MutablePoints = {
   homeworkReview: { partial: number; full: number };
   streak: { milestones: Record<number, number>; every4WeeksAfter12: number };
   manual: { maxPerGrant: number };
-  focusGarden: { perBlock: number; dailyCap: number };
-  batNgong: { perStage: number };
+  focusGarden: { tiers: { minutes: number; xu: number }[] };
+  batNgong: { perStage: number; perStageHard: number };
 };
 const P = POINTS as unknown as MutablePoints;
 
@@ -118,15 +118,17 @@ export const EARNING_FIELDS: EarningField[] = [
   { key: "streak8", group: "Chuỗi tuần học", label: "Mốc 8 tuần", min: 0, max: 100_000, ...ms(8) },
   { key: "streak12", group: "Chuỗi tuần học", label: "Mốc 12 tuần", min: 0, max: 100_000, ...ms(12) },
   { key: "streakEvery4", group: "Chuỗi tuần học", label: "Sau 12 tuần, mỗi 4 tuần", min: 0, max: 100_000, get: () => P.streak.every4WeeksAfter12, set: (v) => (P.streak.every4WeeksAfter12 = v) },
-  { key: "focusBlock", group: "Vườn Tập Trung", label: "Mỗi 25 phút học đủ", hint: "0 = tắt", min: 0, max: 1_000, get: () => P.focusGarden.perBlock, set: (v) => (P.focusGarden.perBlock = v) },
-  { key: "focusDaily", group: "Vườn Tập Trung", label: "Tối đa mỗi ngày", min: 0, max: 10_000, get: () => P.focusGarden.dailyCap, set: (v) => (P.focusGarden.dailyCap = v) },
-  { key: "batNgongClear", group: "Bắt Ngỗng", label: "Vượt mỗi ải (lần đầu)", hint: "0 = tắt", min: 0, max: 10_000, get: () => P.batNgong.perStage, set: (v) => (P.batNgong.perStage = v) },
+  { key: "focusH1", group: "Vườn Tập Trung", label: "Học tổng 1 giờ trong ngày", hint: "Xu cả ngày, không cộng dồn các mức. 0 = tắt mức này", min: 0, max: 10_000, get: () => P.focusGarden.tiers[0].xu, set: (v) => (P.focusGarden.tiers[0].xu = v) },
+  { key: "focusH2", group: "Vườn Tập Trung", label: "Học tổng 2 giờ trong ngày", hint: "Xu cả ngày, không cộng dồn các mức. 0 = tắt mức này", min: 0, max: 10_000, get: () => P.focusGarden.tiers[1].xu, set: (v) => (P.focusGarden.tiers[1].xu = v) },
+  { key: "focusH3", group: "Vườn Tập Trung", label: "Học tổng 3 giờ trong ngày", hint: "Xu cả ngày, không cộng dồn các mức. 0 = tắt mức này", min: 0, max: 10_000, get: () => P.focusGarden.tiers[2].xu, set: (v) => (P.focusGarden.tiers[2].xu = v) },
+  { key: "batNgongClear", group: "Bắt Ngỗng", label: "Vượt mỗi ải, Vừa sức (lần đầu)", hint: "0 = tắt", min: 0, max: 10_000, get: () => P.batNgong.perStage, set: (v) => (P.batNgong.perStage = v) },
+  { key: "batNgongHard", group: "Bắt Ngỗng", label: "Vượt mỗi ải, Thử thách", hint: "Đã nhận mức Vừa sức thì cộng bù cho đủ. 0 = tắt", min: 0, max: 10_000, get: () => P.batNgong.perStageHard, set: (v) => (P.batNgong.perStageHard = v) },
   { key: "dailyAutoCap", group: "Giới hạn", label: "Tối đa xu tự động mỗi ngày", min: 0, max: 1_000_000, get: () => P.dailyAutoCap, set: (v) => (P.dailyAutoCap = v) },
   { key: "manualMax", group: "Giới hạn", label: "Thầy thưởng tối đa mỗi lần", min: 0, max: 100_000, get: () => P.manual.maxPerGrant, set: (v) => (P.manual.maxPerGrant = v) },
 ];
 const FIELD_BY_KEY = new Map(EARNING_FIELDS.map((f) => [f.key, f]));
-/** Mục đã bỏ (cấu hình cũ trong DB có thể còn) → bỏ qua khi lưu, không báo lỗi. manualDaily: trần thưởng tay / ngày, bỏ 14/12/2026 */
-const RETIRED_KEYS = new Set(["manualDaily"]);
+/** Mục đã bỏ (cấu hình cũ trong DB có thể còn) → bỏ qua khi lưu, không báo lỗi. manualDaily: trần thưởng tay / ngày, bỏ 14/12/2026; focusBlock, focusDaily: xu vườn theo khối 25 phút, bỏ 01/01/2027 */
+const RETIRED_KEYS = new Set(["manualDaily", "focusBlock", "focusDaily"]);
 /** Giá trị gốc trong code (chụp lúc nạp module, trước khi áp cấu hình) */
 export const EARNING_DEFAULTS: Record<string, number> = Object.fromEntries(EARNING_FIELDS.map((f) => [f.key, f.get()]));
 

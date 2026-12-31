@@ -234,7 +234,7 @@
       out.hdR[1] += clamp(dy, -0.8, 0.8) * 0.35;                     // quay đầu trước, thân theo sau
       cur = mix(cur, out, out, 0); shown = mix(shown, out, out, 0); dyn(shown, dt, o.frozen); shown.cup = p.cup; shown.tip = e > 0.85 ? p.tip : null; apply(shown, o.frozen ? 0 : dt); follow(dt, t);
       if (bt < 0 && t > nb) bt = 0; let bl = 0; if (bt >= 0 && !o.frozen) { bt += dt; bl = ss(0, 0.06, bt) * ss(0.20, 0.10, bt); if (bt > 0.21) { bt = -1; nb = t + (Math.random() < 0.18 ? 0.12 : 2.2 + Math.random() * 3.4); } }
-      u.uBlink.value = Math.max(bl, cur.face[0]); u.uHappy.value = cur.face[1]; root.updateMatrixWorld(true); rig.visible = !!A.D.xong; u.uTg.value = t; if (VTTChar.renderer) doBong(VTTChar.renderer); return shown;
+      u.uBlink.value = Math.max(bl, cur.face[0]); u.uHappy.value = cur.face[1]; root.updateMatrixWorld(true); rig.visible = !!A.D.xong; u.uTg.value = t; if (VTTChar.renderer && !VTTChar.nghiBong) doBong(VTTChar.renderer); return shown;
     }
     const pinch = { L: new V3(-0.056, -0.030, 0.022), R: new V3(0.056, -0.030, 0.022) };
     return { id, root, rig, mesh, uniforms: u, bones: B, height, shoulderUp: SH.y - HIP, actions: Object.keys(ACT), update, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, hand(s, o) { return o.copy(pinch[s]).applyMatrix4(B['hand' + s].matrixWorld); }, world(a, o) { return o.fromArray(a).applyMatrix4(rig.matrixWorld); }, toLocal(v) { return rig.worldToLocal(v.clone()).toArray(); }, dispose() { [mat, phu, net, sau, san.material].forEach(m => m.dispose()); rt.forEach(x => x.dispose()); } };

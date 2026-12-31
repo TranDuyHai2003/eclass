@@ -220,6 +220,13 @@ input[type=range]{accent-color:#ffb800}
 .brand small{text-shadow:0 1px 3px rgba(10,28,18,.9),0 0 10px rgba(10,28,18,.7)}.brand b{text-shadow:0 1px 3px rgba(10,28,18,.75),0 2px 12px rgba(10,28,18,.6)}
 #soundPill{background:rgba(18,36,27,.62)!important}
 #coins{display:none}.coXu #coins{display:flex}
+/* Điện thoại: bỏ làm mờ kính, vì cảnh phía sau luôn chuyển động nên máy phải làm mờ lại từng khung hình */
+html.dt *,html.dt #timer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.dt #timer{background:rgba(24,46,34,.66)!important}
+html.dt #stage{background:rgba(40,54,42,.86)!important}
+html.dt #timer.kinh,html.dt #stage.kinh{background:none!important}
+.dt #timer.kinh,.dt #stage.kinh{border-color:rgba(255,250,225,.26)!important}
+.kinhMo{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);z-index:-1;border-radius:inherit;pointer-events:none}
 </style>
 </head>
 <body>
@@ -491,15 +498,17 @@ function fmtDur(min) {
 }
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 /* ---------------- xu thật: máy chủ kiểm giờ, trang chỉ báo và hiện ---------------- */
-const XU = { on: false, biet: false, perBlock: 0, dailyCap: 0, blockMinutes: 25, maxBlocksPerSession: 0, today: 0, ve: null, thuLuc: 0 };
+const XU = { on: false, biet: false, tiers: [], today: 0, minutes: 0, ve: null, thuLuc: 0 };
 const XU_API = '/api/vuon-tap-trung', XU_CHO = 'vtt_xu_cho';
 const xuGoi = async than => { const r = await fetch(XU_API, than ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) } : { cache: 'no-store' }); if (r.status >= 500) throw new Error('may chu'); return { ma: r.status, d: await r.json() }; };
 const xuCho = () => { try { return JSON.parse(localStorage.getItem(XU_CHO) || '[]'); } catch (e) { return []; } };
 const xuGhiCho = a => { try { localStorage.setItem(XU_CHO, JSON.stringify(a.slice(-5))); } catch (e) {} };
-const coinsFor = min => XU.on ? Math.min(Math.min(XU.maxBlocksPerSession, Math.floor(min / XU.blockMinutes + 1e-6)) * XU.perBlock, Math.max(0, XU.dailyCap - XU.today)) : 0;
-const xuHet = () => XU.on && XU.today >= XU.dailyCap;
-const xuLuat = () => XU.on ? ` Học đủ ${XU.blockMinutes} phút được ${XU.perBlock} xu, mỗi ngày tối đa ${XU.dailyCap} xu.` : '';
-const xuViSao = min => xuHet() ? `Hôm nay em đã nhận đủ ${XU.dailyCap} xu.` : min < XU.blockMinutes ? `Học đủ ${XU.blockMinutes} phút mới có xu.` : '';
+// xu cả ngày theo TỔNG phút học hôm nay: lấy mức cao nhất đã đạt, không cộng dồn
+const mucXu = m => XU.tiers.reduce((b, t) => m + 1e-6 >= t.minutes ? Math.max(b, t.xu) : b, 0), tranXu = () => mucXu(Infinity);
+const coinsFor = min => XU.on ? Math.max(0, mucXu(XU.minutes + min) - XU.today) : 0;
+const xuHet = () => XU.on && XU.today >= tranXu();
+const xuLuat = () => XU.on ? ` Tổng giờ học trong ngày: ${XU.tiers.filter(t => t.xu).map(t => `${t.minutes / 60} giờ được ${t.xu} xu`).join(', ')} (không cộng dồn).` : '';
+const xuViSao = min => { if (xuHet()) return `Hôm nay em đã nhận đủ ${tranXu()} xu.`; const m = XU.minutes + min, t = XU.tiers.find(t => t.minutes > m + 1e-6 && t.xu > XU.today); return t ? `Hôm nay em học thêm ${fmtDur(Math.ceil(t.minutes - m - 1e-6))} nữa là đạt mức ${t.xu} xu.` : ''; };
 async function xuMo() {
   if (location.protocol === 'file:') return;
   try { const { ma, d } = await xuGoi(); if (ma !== 200) return; Object.assign(XU, d, { biet: true }); } catch (e) { return; }
@@ -515,13 +524,13 @@ function xuNhac() { if (!XU.ve && (XU.on || !XU.biet) && location.protocol !== '
 // trả số xu được cộng, -1 = bị từ chối, -2 = mất mạng (giữ lại, lần sau mở trang gửi tiếp)
 async function xuGui(c) {
   const bo = () => xuGhiCho(xuCho().filter(x => x.token !== c.token));
-  try { const { d } = await xuGoi({ action: 'claim', token: c.token, minutes: c.min }); bo(); if (!d.ok) return -1; XU.today = d.today; updateUI(); return d.earned; } catch (e) { return -2; }
+  try { const { d } = await xuGoi({ action: 'claim', token: c.token, minutes: c.min }); bo(); if (!d.ok) return -1; XU.today = d.today; XU.minutes = d.minutes || 0; updateUI(); return d.earned; } catch (e) { return -2; }
 }
 async function xuNhan(min) {
   const o = $('#xuKq'), ghi = s => { if (o) o.innerHTML = s; }; if (!XU.on) return;
-  if (!coinsFor(min)) return ghi(xuViSao(min)); if (!XU.ve) return ghi('Phiên này không kết nối được máy chủ nên chưa có xu.');
-  const c = { token: XU.ve, min: +min.toFixed(2) }; XU.ve = null; xuGhiCho([...xuCho(), c]); ghi('Đang cộng xu…'); const r = await xuGui(c);
-  ghi(r > 0 ? `Em nhận được <b style="color:#ffd257">+${r} xu</b>. Hôm nay: ${XU.today}/${XU.dailyCap} xu.` : r === -2 ? 'Mạng đang yếu, xu sẽ được cộng khi em mở lại trang.' : 'Phiên này không được cộng xu.');
+  if (!XU.ve) return ghi('Phiên này không kết nối được máy chủ nên chưa tính giờ nhận xu.');
+  const c = { token: XU.ve, min: +min.toFixed(2) }; XU.ve = null; xuGhiCho([...xuCho(), c]); ghi('Đang ghi giờ học…'); const r = await xuGui(c);
+  ghi(r > 0 ? `Em nhận được <b style="color:#ffd257">+${r} xu</b>. Hôm nay: ${XU.today}/${tranXu()} xu. ${xuHet() ? '' : xuViSao(0)}` : r === 0 ? xuViSao(0) : r === -2 ? 'Mạng đang yếu, xu sẽ được cộng khi em mở lại trang.' : 'Phiên này không được cộng xu.');
 }
 function hexRGB(hex) { return [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; }
 // Mọi màu trong cảnh khai báo bằng đúng màu mắt nhìn thấy (sRGB) rồi đổi sang linear MỘT lần
@@ -605,11 +614,16 @@ if (qs.get('loai') && SPECIES[qs.get('loai')]) { S.species = qs.get('loai'); sto
 if (qs.get('nhanvat') && HERO_CHARS[qs.get('nhanvat')]) { S.hero = qs.get('nhanvat'); store.hero = S.hero; }
 
 /* ---------------- kiểm tra WebGL ---------------- */
+// Điện thoại, máy tính bảng: bớt việc vẽ cho đỡ nóng máy, hao pin. Máy tính giữ nguyên.
+const DT = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1;
+document.documentElement.classList.toggle('dt', DT);
+let chamCuoi = 0; ['pointerdown', 'keydown'].forEach(k => addEventListener(k, () => { chamCuoi = performance.now(); }, true));
+const nhipDT = () => S.status === 'focus' && performance.now() - chamCuoi > 20000 ? 20 : 30; // đang học, không chạm máy thì vẽ thưa hơn
 let renderer, scene, camera, composer, bloomPass, gradePass, bloomTarget;
 let webglOK = true;
 const cv = $('#scene');
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });
+  renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !DT, powerPreference: 'high-performance', alpha: true, premultipliedAlpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1354,11 +1368,11 @@ function apCanh() {
 }
 function doiCanh(id) { if (!CANH[id] || MAP.id === id) return; MAP = CANH[id]; store.canh = id; saveStore(); apCanh(); nenDat(khungNay); if (AU.on.waves) { AU.on.waves(); AU.on.waves = startAmb('waves'); } }
 /* Máy chậm thật (hai lần đo liền đều dưới 40 khung hình/giây) mới bớt độ nét. Bớt mà không mượt hơn thì trả lại như cũ và thôi. */
-const MUC = [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
+const MUC = DT ? [[1, 0.9, 20], [0.80, 0.75, 15], [0.66, 0.60, 15], [0.52, 0.50, 0]] : [[1, 1, 30], [0.80, 0.85, 30], [0.66, 0.70, 20], [0.52, 0.60, 0]]; let muc = +(qs.get('muc') || 0), doT = 0, doN = 0, doCham = 0, doTruoc = 0, doThoi = false;
 function tuHa(nowP) {
   if (doThoi || nowP < 8000) return; if (document.hidden || !document.hasFocus()) { doT = 0; doCham = 0; return; } if (!doT) { doT = nowP; doN = 0; return; }
-  doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= 40) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
-  if (doTruoc && f < doTruoc * 1.12 && f > 20) { muc--; doThoi = true; } else if (muc < 3) { doTruoc = f; muc++; } else { doThoi = true; return; } datMuc(); handleResize();
+  doN++; const s = (nowP - doT) / 1000; if (s < 2.5) return; const f = doN / s; doT = nowP; doN = 0; if (f >= (DT ? nhipDT() * 0.7 : 40)) { doCham = 0; doTruoc = 0; return; } if (++doCham < 2) return; doCham = 0;
+  if (doTruoc && f < doTruoc * 1.12 && f > (DT ? 10 : 20)) { muc--; doThoi = true; } else if (muc < 3) { doTruoc = f; muc++; } else { doThoi = true; return; } datMuc(); handleResize();
 }
 function datMuc() { if (nenSong) nenSong.mucDo(MUC[muc][1], MUC[muc][2], !MAY_YEU && muc < 2); }
 
@@ -3709,7 +3723,7 @@ function handleResize() {
   if (!webglOK) return;
   doiKhung();
   const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight), asp = w / h, land = w > h && h < 500, mobile = land || w < 700;
-  const dpr = (MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
+  const dpr = (DT ? Math.min(window.devicePixelRatio || 1, 1.6) : MAY_YEU ? Math.min(window.devicePixelRatio || 1, mobile ? 1.6 : 1.25) : Math.min(2, Math.max(1.5, window.devicePixelRatio || 1))) * MUC[muc][0];
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   camera.aspect = asp;
@@ -3728,10 +3742,27 @@ function handleResize() {
 // Thu cây vừa đủ để tán (ở cỡ lớn nhất) không chạm khung đồng hồ
 function fitTreeToUI() { treeFit = khungDoc() ? 0.62 : 1; }
 
-let nenToi = ''; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
+// Kính mờ trên điện thoại: chụp nhỏ phần nền sau khung, làm mờ một lần rồi giữ nguyên; 5 giây hoặc khi khung đổi cỡ mới làm lại
+const KINH = [['#timer', 'rgba(18,36,27,.34)', '', 0], ['#stage', 'rgba(20,38,28,.62)', '', 0]]; let kinhLan = 0;
+function kinhMo(nowP) {
+  if (!nenSong.san || kinhLan++ % 8) return; const nen = $('#nenSong');
+  for (const K of KINH) {
+    const el = $(K[0]), r = el.getBoundingClientRect(), key = [r.left, r.top, r.width, r.height, MAP.id, innerWidth].map(x => x.toFixed ? Math.round(x) : x).join();
+    let m = el.querySelector('.kinhMo'); if (r.width < 8 || m && key === K[2] && nowP - K[3] < 5000) continue;
+    K[2] = key; K[3] = nowP; if (!m) { m = document.createElement('canvas'); m.className = 'kinhMo'; el.prepend(m); }
+    const w = 72, h = Math.max(8, Math.round(w * r.height / r.width)), kx = nen.width / innerWidth, ky = nen.height / innerHeight; m.width = w; m.height = h;
+    const g = m.getContext('2d', { willReadFrequently: true }); g.drawImage(nen, r.left * kx, r.top * ky, r.width * kx, r.height * ky, 0, 0, w, h);
+    const im = g.getImageData(0, 0, w, h), a = im.data, R = 2;
+    for (let lan = 0; lan < 3; lan++) for (const [n, dai, b, c] of [[h, w, 4, w * 4], [w, h, w * 4, 4]]) { const d = new Float32Array(dai);
+      for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { for (let j = 0; j < dai; j++) d[j] = a[i * c + j * b + k]; for (let j = 0; j < dai; j++) { let s = 0; for (let q = -R; q <= R; q++) s += d[clamp(j + q, 0, dai - 1)]; a[i * c + j * b + k] = s / (2 * R + 1); } } }
+    g.putImageData(im, 0, 0); g.fillStyle = K[1]; g.fillRect(0, 0, w, h); el.classList.add('kinh');
+  }
+}
+let nenToi = ''; let veCuoi = 0, veDem = 0; let lastTs = 0, fpsCount = 0, fpsLastAt = performance.now();
 function frame(ts) {
   requestAnimationFrame(frame);
   if (!webglOK) return;
+  if (DT && !FROZEN) { if (ts - veCuoi < 1000 / nhipDT() - 3) return; veCuoi = ts; renderer.shadowMap.autoUpdate = false; if (veDem % 5 === 0) renderer.shadowMap.needsUpdate = true; if (window.VTTChar) VTTChar.nghiBong = veDem % 2 === 1; veDem++; }
   const nowP = performance.now(); if (!FROZEN) tuHa(nowP);
   fpsCount++;
   if (nowP - fpsLastAt >= 600) {
@@ -3752,7 +3783,7 @@ function frame(ts) {
   skyUniforms.uDusk.value = sstep(240, 500, m);
   starsPoints.material.opacity = skyUniforms.uDusk.value * 0.85; // sao chỉ hiện khi trời đã sẫm
   { const d = skyUniforms.uDusk.value.toFixed(2); if (d !== nenToi) { nenToi = d; $('#nen').style.setProperty('--toi', d); } }
-  if (nenSong) nenSong.ve(t, windVal * 1.25);
+  if (nenSong) { const vuaVe = nenSong.ve(t, windVal * 1.25); if (DT && vuaVe) kinhMo(nowP); }
   oceanUniforms.uTime.value = t;
   oceanUniforms.uDusk.value = skyUniforms.uDusk.value;
   beachWetUniforms.uTime.value = t;
@@ -4364,7 +4395,7 @@ function updateUI() {
     $('#stNext').textContent = st === 'dead' ? '' : `Còn ${fmtClock((nx.m - m) * 60000, true)} tới "${nx.name}"`;
     $('#stTotal').textContent = (st === 'idle' ? 'Xem thử: ' : 'Phiên này: ') + fmtDur(m);
   }
-  $('#coinTotal').textContent = XU.today; $('#coinMax').textContent = `/${XU.dailyCap} xu`; $('#coins').title = `Xu nhận ở vườn hôm nay.${xuLuat()}`;
+  $('#coinTotal').textContent = XU.today; $('#coinMax').textContent = `/${tranXu()} xu`; $('#coins').title = `Xu nhận ở vườn hôm nay.${xuLuat()}`;
   const live = (st === 'focus' || st === 'break' || st === 'breakDone' || st === 'returnWait') ? coinsFor(S.sessionMs / 60000) : 0;
   $('#coinSess').textContent = live ? `+${live}` : '';
   document.title = st === 'returnWait'
@@ -4463,7 +4494,7 @@ function openStats() {
   let streak = 0; const e = new Date(); if (!(store.days[dayKey(e)] > 0)) e.setDate(e.getDate() - 1);
   while (store.days[dayKey(e)] > 0) { streak++; e.setDate(e.getDate() - 1); }
   const tot = Object.values(store.days).reduce((a, b) => a + b, 0), alive = store.trees.filter(x => !x.dead).length;
-  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ...(XU.on ? [['Xu hôm nay', XU.today + '/' + XU.dailyCap + ' xu']] : [])].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
+  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ...(XU.on ? [['Xu hôm nay', XU.today + '/' + tranXu() + ' xu']] : [])].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
 }
 function openSound() {
   const ids = Object.keys(AMB);

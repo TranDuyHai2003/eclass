@@ -2,30 +2,35 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { loadGameConfig } from "@/lib/game/game-config";
-import { POINTS, isPointsEnabled } from "@/lib/points/config";
+import { POINTS, focusXuFor, isPointsEnabled } from "@/lib/points/config";
 import { isEligibleStudent } from "@/lib/points/engine";
-import { claimFocusInTx, focusXuToday, issueFocusToken } from "@/lib/points/focus-garden";
+import { claimFocusInTx, focusMinutesToday, focusXuToday, issueFocusToken } from "@/lib/points/focus-garden";
 
 export const dynamic = "force-dynamic";
 
 const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
-/** GET → mức xu + xu đã nhận hôm nay. Chưa đăng nhập / không tính xu: { on: false }, trang vẫn dùng được như thường */
+/** GET → các mức xu + xu đã nhận và số phút đã học hôm nay. Chưa đăng nhập / không tính xu: { on: false }, trang vẫn dùng được như thường */
 export async function GET() {
   const userId = (await auth())?.user?.id;
   if (!userId) return json({ login: false, on: false });
   try {
     await loadGameConfig();
-    const cfg = POINTS.focusGarden;
-    const on = isPointsEnabled() && cfg.perBlock > 0 && cfg.dailyCap > 0 && (await isEligibleStudent(prisma as never, userId));
-    return json({ login: true, on, ...cfg, today: on ? await focusXuToday(prisma as never, userId) : 0 });
+    const on = isPointsEnabled() && focusXuFor(Infinity) > 0 && (await isEligibleStudent(prisma as never, userId));
+    return json({
+      login: true,
+      on,
+      tiers: POINTS.focusGarden.tiers,
+      today: on ? await focusXuToday(prisma as never, userId) : 0,
+      minutes: on ? await focusMinutesToday(prisma as never, userId) : 0,
+    });
   } catch (e) {
     console.error("[vuon-tap-trung]", e);
     return json({ error: "Lỗi máy chủ." }, 500);
   }
 }
 
-/** POST { action: "start" } → { token }; POST { action: "claim", token, minutes } → { ok, earned, today } */
+/** POST { action: "start" } → { token }; POST { action: "claim", token, minutes } → { ok, earned, today, minutes } */
 export async function POST(req: Request) {
   const user = (await auth())?.user;
   if (!user?.id) return json({ error: "Chưa đăng nhập." }, 401);

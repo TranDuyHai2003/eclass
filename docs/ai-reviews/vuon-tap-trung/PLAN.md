@@ -9,11 +9,13 @@
 ## Xu (thầy Đức 23/12/2026: "học sinh đôi khi chỉ vào treo vì xu thôi, nên cho lượng xu vừa phải")
 | Mức | Giá trị |
 |---|---|
-| Mỗi 25 phút học đủ | 10 xu |
-| Tối đa một cây (một phiên) | 20 xu |
-| Tối đa một ngày (giờ VN) | 40 xu |
+| Tổng 1 giờ trong ngày (giờ VN) | 30 xu |
+| Tổng 2 giờ trong ngày | 50 xu |
+| Tổng 3 giờ trở lên | 80 xu |
 
-- So với làm bài: nộp BTVN 100 xu, có chữa 280, chữa đủ 400. Kịch trần cả tuần ở vườn là 280 xu.
+Thầy chốt 01/01/2027, thay mức 10 xu mỗi 25 phút. Không cộng dồn các mức: học tổng 3 giờ thì cả ngày được 80 xu. Phút từng phiên ghi ở bảng `FocusGardenRun`.
+
+- So với làm bài: nộp BTVN 100 xu, có chữa 280, chữa đủ 400. Kịch trần cả tuần ở vườn là 560 xu.
 - Nguồn sổ `FOCUS_GARDEN`: tiêu được, KHÔNG tính vào xu tích luỹ, danh hiệu, Bảng Vàng.
 - Rời trang quá 10 giây hoặc hết giờ không bấm xác nhận trong 30 giây: cây héo, không gửi yêu cầu nhận xu.
 - Admin sửa mức hoặc tắt (đặt 0) ở Tiệm quà → Quản lý → Hoạt động kiếm xu.

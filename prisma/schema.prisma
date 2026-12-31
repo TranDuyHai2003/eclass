@@ -77,6 +77,7 @@ model User {
   /// Bảng xếp hạng & lịch sử hoàn thành game Bắt Ngỗng (29/12/2026)
   batNgongBests        BatNgongBest[]
   batNgongRuns         BatNgongRun[]
+  focusGardenRuns      FocusGardenRun[]
 
   @@index([classId])
 }
@@ -1756,6 +1757,18 @@ model BatNgongRun {
   earned     Int      @default(0)
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+/// Từng phiên học ở Vườn Tập Trung (01/01/2027): cộng tổng phút trong ngày để tính xu 1 giờ / 2 giờ / 3 giờ; gửi lại cùng vé không ghi thêm.
+model FocusGardenRun {
+  nonce     String   @id
+  userId    String
+  minutes   Float
+  earned    Int      @default(0)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
 }
