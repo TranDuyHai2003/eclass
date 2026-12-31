@@ -25,8 +25,8 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
         <p className="font-bold text-[#6e4722]">Chọn bài tập đã làm xong và nộp để nhận xu, tăng cấp độ.</p>
         {todo.length === 0 && (
           <div className={row}>
-            <div className="flex-[1_1_220px]"><div className="ah-hand text-base font-bold">Không còn bài nào cần nộp!</div><div className="text-xs font-bold text-[#6e4722]">Xem lộ trình ở trang chủ để học bài mới nhé.</div></div>
-            <Link href="/#lo-trinh" className="ah-btn ah-cream h-[42px] px-[18px]">Mở lộ trình</Link>
+            <div className="flex-[1_1_220px]"><div className="ah-hand text-base font-bold">Không còn bài nào cần nộp!</div><div className="text-xs font-bold text-[#6e4722]">Vào khoá học để học bài mới nhé.</div></div>
+            <Link href="/courses" className="ah-btn ah-cream h-[42px] px-[18px]">Mở khoá học</Link>
           </div>
         )}
         {todo.map((t) => {
@@ -46,7 +46,7 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
             </div>
           );
         })}
-        {todoTotal > todo.length && <p className="text-center text-xs font-bold text-[#6e4722]">+{todoTotal - todo.length} bài nữa ở trang chủ</p>}
+        {todoTotal > todo.length && <Link href="/courses" className="self-center py-2 text-sm font-bold text-[#6e4722] underline">Còn {todoTotal - todo.length} bài nữa trong khoá học</Link>}
         {recent.length > 0 && (
           <div className="flex flex-col gap-3" data-testid="tasks-done">
             {recent.slice(0, 3).map((r) => (

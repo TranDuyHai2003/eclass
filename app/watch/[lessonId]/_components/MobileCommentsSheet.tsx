@@ -13,7 +13,7 @@ export function MobileCommentsSheet({ lessonId, commentCount }: MobileCommentsSh
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <button className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blue-50 text-blue-600 text-[10px] font-black uppercase tracking-widest">
+        <button className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-blue-50 text-blue-600 text-[12px] font-black uppercase tracking-widest">
           <MessageSquare className="w-3.5 h-3.5" />
           {commentCount}
         </button>
@@ -24,7 +24,7 @@ export function MobileCommentsSheet({ lessonId, commentCount }: MobileCommentsSh
             <SheetTitle className="flex items-center gap-2 text-sm font-black uppercase tracking-tight text-slate-900">
               <MessageSquare className="w-4 h-4 text-blue-600" />
               Thảo luận
-              <span className="ml-auto px-2 py-0.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-black">
+              <span className="ml-auto px-2 py-0.5 bg-blue-50 text-blue-600 rounded-lg text-[12px] font-black">
                 {commentCount}
               </span>
             </SheetTitle>

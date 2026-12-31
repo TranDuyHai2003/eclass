@@ -16,7 +16,7 @@ const Unit = ({ value, label }: { value: number; label: string }) => (
         {value.toString().padStart(2, "0")}
       </span>
     </div>
-    <span className="text-[9px] font-black uppercase tracking-tighter opacity-70 mt-1.5">{label}</span>
+    <span className="text-[12px] font-black uppercase tracking-tighter opacity-70 mt-1.5">{label}</span>
   </div>
 );
 
@@ -70,7 +70,7 @@ export function CountdownTimer({
         <div className="relative z-10 flex items-center gap-3">
            <Trophy className="w-8 h-8 opacity-50 absolute -right-2 -top-2 rotate-12 transition-transform group-hover:scale-125" />
            <div>
-             <h4 className="font-black uppercase tracking-widest text-[10px] opacity-80 mb-1">Kỳ thi đã bắt đầu</h4>
+             <h4 className="font-black uppercase tracking-widest text-[12px] opacity-80 mb-1">Kỳ thi đã bắt đầu</h4>
              <p className="font-bold text-sm">Chúc các sĩ tử thi tốt! 🚀</p>
            </div>
         </div>
@@ -91,9 +91,9 @@ export function CountdownTimer({
             <div className="p-1.5 bg-white/20 rounded-lg backdrop-blur-sm">
               <Timer className="w-4 h-4" />
             </div>
-            <h4 className="font-black uppercase tracking-widest text-[10px] leading-none">{title}</h4>
+            <h4 className="font-black uppercase tracking-widest text-[12px] leading-none">{title}</h4>
           </div>
-          <div className="px-2 py-0.5 bg-blue-500 rounded-full text-[8px] font-black animate-pulse shadow-lg shadow-blue-500/50">
+          <div className="px-2 py-0.5 bg-blue-500 rounded-full text-[12px] font-black animate-pulse shadow-lg shadow-blue-500/50">
             SẮP THI
           </div>
         </div>
@@ -107,7 +107,7 @@ export function CountdownTimer({
 
         <div className="mt-4 flex items-center justify-between">
            <div className="flex -space-x-1.5">
-             <div className="text-[8px] font-bold self-center opacity-80 uppercase tracking-tighter">
+             <div className="text-[12px] font-bold self-center opacity-80 uppercase tracking-tighter">
                Cùng bứt phá điểm số ngay hôm nay
              </div>
            </div>

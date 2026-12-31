@@ -53,7 +53,7 @@ export function LessonItem({
 
           {/* Main Content Area - Click vào đây sẽ mở Edit Modal */}
           <div
-            className="flex items-center gap-x-2 py-3 px-2 flex-1 min-w-0 cursor-pointer"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:flex-nowrap py-3 px-2 flex-1 min-w-0 cursor-pointer"
             onClick={() => onEdit(lesson)}
           >
             {/* Icon based on content */}
@@ -63,7 +63,7 @@ export function LessonItem({
               <FileText className="h-4 w-4 shrink-0 text-gray-400" />
             )}
 
-            <span className="font-medium min-w-0 line-clamp-2 break-words hover:text-blue-600 transition-colors">
+            <span className="font-medium min-w-0 flex-1 basis-[calc(100%-2rem)] line-clamp-2 sm:basis-auto break-words hover:text-blue-600 transition-colors">
               {lesson.title}
             </span>
 

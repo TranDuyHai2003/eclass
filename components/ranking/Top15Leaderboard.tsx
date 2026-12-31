@@ -48,7 +48,7 @@ export function Top15Leaderboard({
 
 
   return (
-    <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
+    <section className="rounded-[22px] border-2 border-b-[5px] border-[#DCD5F6] bg-white text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
 
       {/* Header Row: BANG HỘI THỢ SĂN · TOP 15 + TIMEFRAME TABS */}
       <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-200 pb-3 sm:pb-4 gap-3 relative z-10 w-full min-w-0">
@@ -150,7 +150,7 @@ export function Top15Leaderboard({
                   </div>
                   {/* Micro stats */}
                   <p className="text-xs tabular-nums text-slate-500 font-bold">
-                    {top2.completedTests} Quests · {top2.rawAverageScore.toFixed(2)}đ
+                    {top2.completedTests} Quests · {top2.rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                   </p>
                 </div>
               </div>
@@ -192,7 +192,7 @@ export function Top15Leaderboard({
                   </div>
                   {/* Micro stats */}
                   <p className="text-xs tabular-nums text-amber-700 font-bold">
-                    {top1.completedTests} Quests · {top1.rawAverageScore.toFixed(2)}đ
+                    {top1.completedTests} Quests · {top1.rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                   </p>
                 </div>
               </div>
@@ -232,7 +232,7 @@ export function Top15Leaderboard({
                   </div>
                   {/* Micro stats */}
                   <p className="text-xs tabular-nums text-amber-700 font-bold">
-                    {top3.completedTests} Quests · {top3.rawAverageScore.toFixed(2)}đ
+                    {top3.completedTests} Quests · {top3.rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                   </p>
                 </div>
               </div>
@@ -335,7 +335,7 @@ export function Top15Leaderboard({
               {/* Card Footer: Tests + Avg Score */}
               <div className="flex items-center justify-between text-xs tabular-nums font-bold text-slate-500 pt-0.5">
                 <span>Top {Math.max(1, Math.round((rankPos / totalCount) * 100))}% lớp</span>
-                <span className="text-slate-600 font-black">Điểm TB: {rawAverageScore.toFixed(2)}đ</span>
+                <span className="text-slate-600 font-black">Điểm TB: {rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</span>
               </div>
             </div>
           );
@@ -435,7 +435,7 @@ export function Top15Leaderboard({
 
                   {/* Điểm TB */}
                   <td className="py-4 px-5 text-right tabular-nums font-black text-slate-800 text-base sm:text-xl lg:text-2xl">
-                    {rawAverageScore.toFixed(2)}đ
+                    {rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                   </td>
                 </tr>
               );

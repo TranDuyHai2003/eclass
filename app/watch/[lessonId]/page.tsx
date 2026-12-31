@@ -243,7 +243,7 @@ export default async function WatchPage({
           {/* Tên bài + hành động: Bài trước · Hoàn thành · Bài sau */}
           <section
             data-testid="lesson-info"
-            className="min-w-0 bg-white rounded-3xl border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            className="min-w-0 bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
           >
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-500">
@@ -303,7 +303,7 @@ export default async function WatchPage({
             progress={progressPercent}
             commentCount={commentCount}
             curriculum={
-              <div className="bg-white rounded-3xl border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff] overflow-hidden flex flex-col xl:max-h-[calc(100vh-76px)]">
+              <div className="bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] overflow-hidden flex flex-col xl:max-h-[calc(100vh-76px)]">
                 <CourseSidebar
                   course={courseData as any}
                   currentLessonId={lessonId}
@@ -316,7 +316,7 @@ export default async function WatchPage({
               </div>
             }
             discussion={
-              <section className="bg-white rounded-3xl border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff] p-4 sm:p-6">
+              <section className="bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] p-4 sm:p-6">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600">

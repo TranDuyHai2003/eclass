@@ -77,7 +77,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                       : "▲ Phong độ tốt"}
                   </span>
                   <span className="font-black text-amber-300 text-sm w-10 text-right">
-                    {user.avgScore.toFixed(2)}
+                    {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -113,7 +113,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                       </span>
                     </h4>
                     <span className="text-xs font-bold text-amber-700 block truncate">
-                      Cần +{aheadGapScore.toFixed(2)} điểm để vượt
+                      Cần +{aheadGapScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm để vượt
                     </span>
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                     {rankChange && rankChange > 0 ? `▲ +${rankChange}` : "Vị trí sát sườn"}
                   </span>
                   <span className="font-extrabold text-slate-900 text-sm w-10 text-right">
-                    {user.avgScore.toFixed(2)}
+                    {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -177,7 +177,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                     : "Duy trì"}
                 </span>
                 <span className="font-extrabold text-slate-900 text-sm w-10 text-right">
-                  {user.avgScore.toFixed(2)}
+                  {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>

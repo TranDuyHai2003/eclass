@@ -17,7 +17,7 @@ import { LevelChip } from "./LevelChip";
 import { dayLabel, shortDay } from "./day-label";
 import { RedoQuestionImage } from "./RedoQuestionImage";
 
-const panel = "rounded-3xl border-2 border-blue-100/80 bg-white shadow-[0_4px_0_0_#e3ecff]";
+const panel = "rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white";
 const primary = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 text-base font-extrabold text-white shadow-[0_4px_0_0_#1e3a8a] transition active:translate-y-0.5 active:shadow-none disabled:opacity-40";
 
 /** Lượt làm lại: từng câu một, trả lời xong biết ngay đúng hay sai; xong câu nào cũng dừng được */

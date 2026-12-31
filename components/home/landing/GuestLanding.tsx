@@ -88,7 +88,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
               <div className="flex w-full max-w-[266px] flex-col gap-1.5 rounded-[20px] bg-white p-[18px] shadow-[0_18px_40px_rgba(42,31,92,0.16)] lg:-ml-4 lg:w-[245px]">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#536181]">ĐỀ KIỂM TRA · VÍ DỤ</span>
-                  <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[11px] font-bold text-[#17603A]">Đã chấm</span>
+                  <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[12px] font-bold text-[#17603A]">Đã chấm</span>
                 </div>
                 <p className="text-[15px] font-extrabold">Hàm số &amp; đồ thị</p>
                 <p className="flex items-baseline gap-1.5">

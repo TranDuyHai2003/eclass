@@ -33,7 +33,7 @@ export function ActionPanel({ studentsNeedingSupport = [], topProgressingStudent
   };
 
   return (
-    <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] p-4 sm:p-6 space-y-4 text-slate-900">
+    <section className="rounded-[22px] border-2 border-b-[5px] border-[#DCD5F6] bg-white p-4 sm:p-6 space-y-4 text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex items-center gap-1 p-1 bg-slate-50 rounded-2xl border border-slate-200">
           <button
@@ -80,7 +80,7 @@ export function ActionPanel({ studentsNeedingSupport = [], topProgressingStudent
                     <div className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-2">
                       <span className="truncate">{item.name || "Học sinh"}</span>
                       {score !== null && (
-                        <span className="text-xs tabular-nums font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-md">{score.toFixed(1)}đ</span>
+                        <span className="text-xs tabular-nums font-black text-rose-600 bg-rose-100 px-2 py-0.5 rounded-md">{score.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</span>
                       )}
                     </div>
                     <p className="text-xs text-rose-600 font-medium mt-0.5">{item.reason || "Cần theo dõi và hỗ trợ làm bài"}</p>
@@ -99,13 +99,13 @@ export function ActionPanel({ studentsNeedingSupport = [], topProgressingStudent
                   <div className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-2">
                     <span className="truncate">{item.name || "Học sinh"}</span>
                     {score !== null && (
-                      <span className="text-xs tabular-nums font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">{score.toFixed(1)}đ</span>
+                      <span className="text-xs tabular-nums font-black text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">{score.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</span>
                     )}
                   </div>
                   <p className="text-xs text-amber-700 font-medium mt-0.5">
                     {rankUp !== null && <>Thăng <strong className="text-emerald-700">+{rankUp} bậc</strong></>}
                     {rankUp !== null && boost !== null && " · "}
-                    {boost !== null && <>Tăng <strong className="text-emerald-700">+{boost.toFixed(1)}đ</strong></>}
+                    {boost !== null && <>Tăng <strong className="text-emerald-700">+{boost.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</strong></>}
                   </p>
                 </div>
               </div>

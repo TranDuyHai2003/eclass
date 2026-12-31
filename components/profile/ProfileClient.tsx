@@ -113,7 +113,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
     }
   };
 
-  const card = "bg-white rounded-3xl border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff]";
+  const card = "bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6]";
   const labelClass = "text-xs font-bold text-slate-600 flex items-center gap-1.5";
   const dirty = name.trim() !== (user.name || "").trim() || image !== (user.image || "");
 
@@ -150,7 +150,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
               aria-selected={tab === k}
               data-testid={`tab-${k}`}
               onClick={() => pickTab(k)}
-              className={cn("-mb-px border-b-[3px] px-1 py-3 text-[15px] transition-colors", tab === k ? "border-[#5B2BD6] font-bold text-[#5B2BD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#2A1F5C]")}
+              className={cn("-mb-px border-b-[3px] px-1 py-3 text-[15px] transition-colors", tab === k ? "border-[#324FD6] font-bold text-[#324FD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#16224D]")}
             >
               {label}
             </button>
@@ -214,8 +214,8 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-black text-slate-800">Nhân vật của bạn</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => pickTab("decor")} className="btn-3d btn-3d-blue px-2.5 py-1 text-[11px]">🎨 Tuỳ chỉnh</button>
-                  <Link href={`/profile/${user.id}`} className="btn-3d btn-3d-white px-2.5 py-1 text-[11px]">Xem hồ sơ</Link>
+                  <button type="button" onClick={() => pickTab("decor")} className="btn-3d btn-3d-blue px-2.5 py-1 text-[12px]">🎨 Tuỳ chỉnh</button>
+                  <Link href={`/profile/${user.id}`} className="btn-3d btn-3d-white px-2.5 py-1 text-[12px]">Xem hồ sơ</Link>
                 </div>
               </div>
             </div>

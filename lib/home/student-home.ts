@@ -21,15 +21,21 @@ export interface HomeRecentResult {
   completedAt: Date;
 }
 
+/** Bài quá hạn chưa lâu vẫn nhắc ở trang chủ */
+const LATE_DAYS = 14;
+const HOMEWORK_COUNT = 2;
+
 /**
  * Hai khối trên trang chủ học sinh:
  * - "Bài cần làm": bài kiểm tra / bài tập (gắn với bài học) trong các khoá học sinh xem được mà chưa nộp lần nào,
  *   còn hạn (gần hạn nhất) → không có hạn (theo lộ trình) → đã quá hạn (mới quá hạn trước).
  *   Hạn là hạn HIỆU LỰC với học sinh (hạn riêng của lớp → hạn chung), xem lib/deadline.ts.
+ * - homework: nhiều nhất hai bài của các buổi mới học (thầy chốt 31/12/2026), chọn trên TOÀN BỘ bài chưa nộp:
+ *   còn hạn → vừa quá hạn (14 ngày) → BTVN chưa đặt hạn mới giao (30 ngày). Đề ôn không hạn nằm trong khoá học.
  * - "Kết quả gần đây": các lượt đã nộp mới nhất (điểm thang 10), mở thẳng màn chữa bài.
  */
 export async function getStudentHomeExtras(userId: string, courseIds: string[], limit = 4) {
-  if (courseIds.length === 0) return { todo: [] as HomeTodoItem[], todoTotal: 0, recent: [] as HomeRecentResult[] };
+  if (courseIds.length === 0) return { todo: [] as HomeTodoItem[], homework: [] as HomeTodoItem[], todoTotal: 0, recent: [] as HomeRecentResult[] };
 
   const [lessons, attempts, me] = await Promise.all([
     prisma.lesson.findMany({
@@ -97,7 +103,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
       return a.position - b.position;
     });
 
-  const todo: HomeTodoItem[] = pending.slice(0, limit).map((l) => ({
+  const toItem = (l: (typeof lessons)[number]): HomeTodoItem => ({
     lessonId: l.id,
     title: l.test?.title || l.title,
     chapterTitle: l.chapter.title,
@@ -105,7 +111,18 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
     duration: l.test?.duration ?? 0,
     dueDate: dueOf(l),
     xu: xuNow(l),
-  }));
+  });
+  const todo = pending.slice(0, limit).map(toItem);
+  const givenAt = (l: (typeof lessons)[number]) => Math.max(l.createdAt.getTime(), l.test?.createdAt.getTime() ?? 0);
+  const homework = [
+    ...pending.filter((l) => group(dueOf(l)) === 0),
+    ...pending.filter((l) => group(dueOf(l)) === 2 && now - dueOf(l)!.getTime() <= LATE_DAYS * 86_400_000),
+    ...pending
+      .filter((l) => !dueOf(l) && isFreshWork(new Date(givenAt(l))) && /BTVN|bài tập|kiểm tra/i.test(l.test?.title || l.title))
+      .sort((a, b) => givenAt(b) - givenAt(a)),
+  ]
+    .slice(0, HOMEWORK_COUNT)
+    .map(toItem);
 
   // Mỗi đề chỉ lấy lượt nộp mới nhất
   const seen = new Set<string>();
@@ -123,7 +140,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
     if (recent.length >= limit) break;
   }
 
-  return { todo, todoTotal: pending.length, recent };
+  return { todo, homework, todoTotal: pending.length, recent };
 }
 
 /** Các khoá học sinh được thấy (cùng quy tắc với trang chủ: lớp được gán, hoặc khoá không gán lớp đúng trình độ) */

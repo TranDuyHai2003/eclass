@@ -41,7 +41,7 @@ export function MostImprovedSpotlight({ mostImprovedStudent }: MostImprovedSpotl
             <p className="text-xs sm:text-base text-slate-600 font-bold">
               Tăng trưởng{" "}
               <strong className="text-emerald-700 font-extrabold">
-                +{scoreGrowth.toFixed(1)} điểm
+                +{scoreGrowth.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm
               </strong>{" "}
               {rankGain ? `(↑ ${rankGain} bậc) ` : ""}so với chu kỳ trước!
             </p>
@@ -53,7 +53,7 @@ export function MostImprovedSpotlight({ mostImprovedStudent }: MostImprovedSpotl
             ĐTB Hiện Tại
           </span>
           <span className="text-sm sm:text-lg font-black text-emerald-600">
-            {currentScore.toFixed(1)} Điểm
+            {currentScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} Điểm
           </span>
         </div>
       </div>

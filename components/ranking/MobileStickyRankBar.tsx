@@ -54,7 +54,7 @@ export function MobileStickyRankBar({
               )}
             </div>
             <span className="text-amber-300 font-bold block text-xs font-mono">
-              {gameRank.currentScore}đ • Cao hơn {gameRank.percentile}% trong lớp
+              {gameRank.currentScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ • Cao hơn {gameRank.percentile}% trong lớp
             </span>
           </div>
         </div>

@@ -89,7 +89,7 @@ export const ResultAnalytics = ({ data }: ResultAnalyticsProps) => {
               <div key={item.category} className="space-y-3 group">
                 <div className="flex justify-between items-end">
                   <div className="space-y-1">
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-400 group-hover:text-indigo-500 transition-colors">
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-400 group-hover:text-blue-500 transition-colors">
                       {item.category}
                     </span>
                     <p className="text-xs text-slate-400 font-bold">

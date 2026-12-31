@@ -170,7 +170,7 @@ try {
     expect(a?.completedAt && a.score === 8.33, `điểm ${a?.score}`);
     const pts = Object.fromEntries(a.answers.map((x) => [x.question.type, x.pointsAwarded]));
     expect(pts.MULTIPLE_CHOICE === 1 && pts.MULTIPLE_CHOICE_GROUP === 0.5 && pts.SHORT_ANSWER === 1, JSON.stringify(pts));
-    expect(await b.waitText(/8\.33/, 3000), "màn kết quả không hiện điểm");
+    expect(await b.waitText(/8[.,]33/, 3000), "màn kết quả không hiện điểm");
     const data = await pageData(`/watch/${lesson.id}/results/${a.id}`);
     expect(data.includes(SHORT) && data.includes(SECRET), "đề cho xem đáp án mà thiếu đáp án / lời giải");
     expect(b.errors.length === 0, `lỗi JS: ${b.errors.join("; ")}`);

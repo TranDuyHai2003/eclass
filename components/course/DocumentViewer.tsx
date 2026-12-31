@@ -47,7 +47,7 @@ export function DocumentViewer({ attachments }: DocumentViewerProps) {
                   <span className="text-sm font-bold text-gray-700 truncate max-w-[200px]">
                     {doc.name}
                   </span>
-                  <span className="text-[10px] text-gray-400 font-black uppercase tracking-widest mt-0.5">Tài liệu học tập</span>
+                  <span className="text-[12px] text-gray-400 font-black uppercase tracking-widest mt-0.5">Tài liệu học tập</span>
                 </div>
               </div>
               

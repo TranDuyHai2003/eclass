@@ -140,21 +140,21 @@ export function PersonalCard({
               Điểm Ranking Tổng
             </span>
             <strong className="text-2xl font-black text-amber-400 tracking-tight">
-              {rankingScore.toFixed(1)} <span className="text-xs font-normal text-indigo-300">đ</span>
+              {rankingScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} <span className="text-xs font-normal text-indigo-300">đ</span>
             </strong>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
               <span className="text-xs text-indigo-200 font-bold block">Học Thuật</span>
-              <strong className="text-sm font-black text-white">{academicScore.toFixed(1)}</strong>
+              <strong className="text-sm font-black text-white">{academicScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong>
             </div>
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
               <span className="text-xs text-emerald-300 font-bold block">Thưởng Bài</span>
-              <strong className="text-sm font-black text-emerald-300">+{completionBonus.toFixed(1)}</strong>
+              <strong className="text-sm font-black text-emerald-300">+{completionBonus.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong>
             </div>
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
               <span className="text-xs text-amber-300 font-bold block">Thưởng Chăm</span>
-              <strong className="text-sm font-black text-amber-300">+{activityBonus.toFixed(1)}</strong>
+              <strong className="text-sm font-black text-amber-300">+{activityBonus.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong>
             </div>
           </div>
         </div>
@@ -172,7 +172,7 @@ export function PersonalCard({
                 <span className="font-extrabold text-slate-900 block text-xs sm:text-sm">
                   Kém{" "}
                   <strong className="text-blue-600 font-black">
-                    +{aheadGap.toFixed(2)} điểm
+                    +{aheadGap.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm
                   </strong>
                 </span>
               </div>
@@ -188,7 +188,7 @@ export function PersonalCard({
                 <span className="font-extrabold text-slate-900 block text-xs sm:text-sm">
                   Dẫn trước{" "}
                   <strong className="text-emerald-700 font-black">
-                    +{behindGap.toFixed(2)} điểm
+                    +{behindGap.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm
                   </strong>
                 </span>
               </div>
@@ -212,7 +212,7 @@ export function PersonalCard({
           ) : null}
           <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold flex items-center gap-1.5">
             <Star className="w-4 h-4 text-blue-500 fill-blue-500 shrink-0" />
-            ĐTB {userAvg.toFixed(1)}
+            ĐTB {userAvg.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
           </span>
         </div>
 

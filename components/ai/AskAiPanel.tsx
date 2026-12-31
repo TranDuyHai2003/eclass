@@ -260,12 +260,12 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
         <Sparkles className="w-5 h-5 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="font-black text-sm leading-tight">Anh Đức hỗ trợ</div>
-          <div className="text-[11px] font-semibold text-blue-100 truncate" title={initial?.label}>
+          <div className="text-[12px] font-semibold text-blue-100 truncate" title={initial?.label}>
             {initial?.label ? initial.label : "Bài này anh giảng ở video nào?"}
           </div>
         </div>
         {status && aiOn && (
-          <span className={cn("text-[11px] font-bold rounded-full px-2 py-1 shrink-0", noQuota ? "bg-amber-300 text-amber-950" : "bg-white/15")} title="Lượt hỏi AI còn lại hôm nay" data-testid="ai-remaining">
+          <span className={cn("text-[12px] font-bold rounded-full px-2 py-1 shrink-0", noQuota ? "bg-amber-300 text-amber-950" : "bg-white/15")} title="Lượt hỏi AI còn lại hôm nay" data-testid="ai-remaining">
             {status.remaining}/{status.limit} lượt
           </span>
         )}
@@ -302,10 +302,10 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
         )}
         {result && !busy && (
           <div className="space-y-3" data-testid="ai-result">
-            {result.at && <div className="text-[11px] font-bold text-slate-400">Lượt hỏi lúc {hhmm(result.at)}</div>}
+            {result.at && <div className="text-[12px] font-bold text-slate-400">Lượt hỏi lúc {hhmm(result.at)}</div>}
             {result.problem && (
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">{result.at ? "Đề đã hỏi" : "AI đọc đề là"}</div>
+                <div className="text-[12px] font-bold uppercase tracking-wide text-slate-400 mb-1">{result.at ? "Đề đã hỏi" : "AI đọc đề là"}</div>
                 <MathText text={result.problem} className="text-slate-700" />
               </div>
             )}
@@ -326,7 +326,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             )}
             {guideLines.length > 0 && (
               <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3" data-testid="ai-guide">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-amber-700 mb-1">Gợi ý hướng giải</div>
+                <div className="text-[12px] font-bold uppercase tracking-wide text-amber-700 mb-1">Gợi ý hướng giải</div>
                 <ul className="space-y-1 text-slate-800 leading-relaxed">
                   {guideLines.map((l, i) => (
                     <li key={i} className="flex gap-2">
@@ -339,7 +339,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             )}
             {result.videos.length > 0 ? (
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Xem anh giảng</div>
+                <div className="text-[12px] font-bold uppercase tracking-wide text-blue-700">Xem anh giảng</div>
                 {result.videos.map((v) => (
                   <VideoCard key={v.segmentId} video={v} onPlay={(x) => play(x, result.logId)} />
                 ))}
@@ -372,7 +372,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
                       className={cn("w-full text-left rounded-xl px-3 py-2 hover:bg-blue-50 border", result?.logId === h.id ? "border-blue-200 bg-blue-50/60" : "border-transparent bg-slate-50")}
                     >
                       <span className="block text-[13px] text-slate-700 line-clamp-2">{h.inputText ? <MathText text={h.inputText} /> : h.videos[0]?.title || "Câu trong đề"}</span>
-                      <span className="block text-[11px] text-slate-400 mt-0.5">
+                      <span className="block text-[12px] text-slate-400 mt-0.5">
                         {hhmm(h.createdAt)} · {h.videos.length ? `${h.videos.length} video` : "chưa có video"}
                         {!h.usedAi && " · thầy nối sẵn"}
                       </span>

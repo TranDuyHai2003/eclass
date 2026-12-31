@@ -27,6 +27,7 @@ const Unit = ({
           "text-xl sm:text-3xl font-black tabular-nums italic",
           primary ? "text-[#324FD6]" : "text-white",
         )}
+        suppressHydrationWarning
       >
         {value.toString().padStart(2, "0")}
       </span>

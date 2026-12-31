@@ -13,7 +13,7 @@ import { LevelChip } from "./LevelChip";
 import { ReasonMap, type MapError } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
-const card = "min-w-0 rounded-3xl border-2 border-blue-100/80 bg-white p-4 shadow-[0_4px_0_0_#e3ecff] sm:p-5";
+const card = "min-w-0 rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white p-4 sm:p-5";
 const h2 = "text-base font-black text-slate-900 sm:text-lg";
 
 const fixedText = (i: BookItem) => `Sai hôm ${shortDay(i.wrongAt)}, làm lại đúng hôm ${shortDay(i.doneAt!)}`;

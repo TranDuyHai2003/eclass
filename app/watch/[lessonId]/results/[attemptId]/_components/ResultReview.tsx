@@ -490,7 +490,7 @@ export function ResultReview({
       aria-pressed={tab === t.id}
       className={cn(
         "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-black transition-colors md:flex-none md:text-sm",
-        tab === t.id ? "bg-indigo-600 text-white shadow-sm shadow-indigo-200" : "text-slate-500 hover:bg-white hover:text-slate-900 md:hover:bg-white",
+        tab === t.id ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "text-slate-500 hover:bg-white hover:text-slate-900 md:hover:bg-white",
       )}
     >
       {t.icon}
@@ -539,11 +539,11 @@ export function ResultReview({
               <span className="rounded-lg bg-rose-100 px-2 py-1 text-rose-700">Sai {counts.wrong}</span>
               {counts.blank > 0 && <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-600">Trống {counts.blank}</span>}
             </div>
-            <div className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-2.5 py-1.5 text-white shadow-sm shadow-indigo-200 md:px-3">
+            <div className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-2.5 py-1.5 text-white shadow-sm shadow-blue-200 md:px-3">
               <Trophy className="h-4 w-4 text-yellow-300" />
               <span className="text-sm font-black md:text-base">
-                {score.toFixed(2)}
-                <span className="text-xs font-bold text-indigo-200">/10</span>
+                {score.toFixed(2).replace(".", ",")}
+                <span className="text-xs font-bold text-blue-200">/10</span>
               </span>
             </div>
             {isTeacher && completedLabel && (
@@ -623,7 +623,7 @@ export function ResultReview({
                         // Giữ sẵn chỗ khi đang dò vị trí câu → nội dung bên dưới không bị đẩy xuống khi đề hiện ra (giảm giật bố cục)
                         <div className="flex min-h-[38vh] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-500">
                           <span className="inline-flex items-center gap-2">
-                            <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> Đang tải đề bài...
+                            <Loader2 className="h-4 w-4 animate-spin text-blue-500" /> Đang tải đề bài...
                           </span>
                         </div>
                       ) : (
@@ -792,14 +792,14 @@ export function ResultReview({
                   )}
                   aria-label="Mở bảng câu hỏi"
                 >
-                  <LayoutGrid className={cn("h-4 w-4 shrink-0 text-indigo-600", panelOpen && "lg:hidden")} />
+                  <LayoutGrid className={cn("h-4 w-4 shrink-0 text-blue-600", panelOpen && "lg:hidden")} />
                   <span className="shrink-0 whitespace-nowrap">
                     Câu {selectedVisibleIndex + 1}
                     <span className="text-slate-400"> / {visible.length}</span>
                   </span>
                   {/* Điện thoại hẹp chỉ giữ biểu tượng lưới (vẫn bấm được) để số câu không bị cắt / chữ không rớt dòng */}
-                  <span className="hidden shrink-0 whitespace-nowrap text-indigo-600 min-[440px]:inline lg:hidden">· Chọn câu</span>
-                  <span className={cn("hidden text-indigo-600", !panelOpen && "lg:inline")}>· Mở bảng kết quả</span>
+                  <span className="hidden shrink-0 whitespace-nowrap text-blue-600 min-[440px]:inline lg:hidden">· Chọn câu</span>
+                  <span className={cn("hidden text-blue-600", !panelOpen && "lg:inline")}>· Mở bảng kết quả</span>
                 </button>
                 <div className="flex shrink-0 items-center gap-2">
                   <button
@@ -845,7 +845,7 @@ export function ResultReview({
             <button
               onClick={openResultPanel}
               className={cn(
-                "fixed right-0 top-[58%] z-40 -translate-y-1/2 hidden md:flex flex-col items-center gap-1 rounded-l-xl bg-indigo-600/95 px-1.5 py-3 text-white shadow-lg shadow-indigo-600/30 active:bg-indigo-700",
+                "fixed right-0 top-[58%] z-40 -translate-y-1/2 hidden md:flex flex-col items-center gap-1 rounded-l-xl bg-blue-600/95 px-1.5 py-3 text-white shadow-lg shadow-blue-600/30 active:bg-blue-700",
                 panelOpen && "lg:hidden",
               )}
               aria-label="Mở bảng chọn câu"
@@ -943,14 +943,14 @@ function QuestionGrid({
 
   return (
     <div className="p-5 space-y-5">
-      <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 text-white shadow-md shadow-indigo-200">
+      <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-3 text-white shadow-md shadow-blue-200">
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-indigo-100">Điểm</p>
-          <p className="text-2xl font-black">{score.toFixed(2)}<span className="text-sm text-indigo-200">/10</span></p>
+          <p className="text-xs font-black uppercase tracking-widest text-blue-100">Điểm</p>
+          <p className="text-2xl font-black">{score.toFixed(2).replace(".", ",")}<span className="text-sm text-blue-200">/10</span></p>
         </div>
         {durationSeconds !== null && (
           <div className="text-right">
-            <p className="text-xs font-black uppercase tracking-widest text-indigo-100">Thời gian</p>
+            <p className="text-xs font-black uppercase tracking-widest text-blue-100">Thời gian</p>
             <p className="text-xl font-black">{formatDuration(durationSeconds)}</p>
           </div>
         )}
@@ -1001,7 +1001,7 @@ function QuestionGrid({
                     className={cn(
                       "aspect-square rounded-xl border text-xs font-black transition-all hover:scale-105",
                       STATUS_STYLE[item.status].cell,
-                      selectedId === q.id && "ring-2 ring-indigo-600 ring-offset-2",
+                      selectedId === q.id && "ring-2 ring-blue-600 ring-offset-2",
                     )}
                   >
                     {item.number}

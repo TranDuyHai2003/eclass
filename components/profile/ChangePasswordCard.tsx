@@ -55,7 +55,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
     <form
       onSubmit={handleSubmit}
       data-testid="password-card"
-      className="bg-white rounded-3xl p-5 sm:p-7 space-y-5 border-2 border-blue-100/80 shadow-[0_4px_0_0_#e3ecff]"
+      className="bg-white rounded-3xl p-5 sm:p-7 space-y-5 border-2 border-b-[5px] border-[#DCD5F6]"
     >
       <div className="space-y-1.5 border-b border-blue-50 pb-4">
         <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">

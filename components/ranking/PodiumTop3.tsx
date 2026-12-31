@@ -49,7 +49,7 @@ export function PodiumTop3({ top3, studyClassName }: PodiumTop3Props) {
                 {first.name}
               </h4>
               <span className="text-xs font-extrabold text-amber-600 block">
-                {first.avgScore.toFixed(2)} Điểm
+                {first.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} Điểm
               </span>
             </div>
           </div>
@@ -77,7 +77,7 @@ export function PodiumTop3({ top3, studyClassName }: PodiumTop3Props) {
                 {second.name}
               </h4>
               <span className="text-xs font-extrabold text-slate-700 block">
-                {second.avgScore.toFixed(2)} Điểm
+                {second.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} Điểm
               </span>
             </div>
           </div>
@@ -105,7 +105,7 @@ export function PodiumTop3({ top3, studyClassName }: PodiumTop3Props) {
                 {third.name}
               </h4>
               <span className="text-xs font-extrabold text-orange-600 block">
-                {third.avgScore.toFixed(2)} Điểm
+                {third.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} Điểm
               </span>
             </div>
           </div>

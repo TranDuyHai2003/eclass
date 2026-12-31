@@ -47,7 +47,7 @@ export function AvatarRing({ frameId, image, name, className }: { frameId?: stri
   return (
     <div className={cn("relative", className)} data-testid="profile-avatar-ring">
       {/* Khung tranh vẽ tay: mặt đặt đúng lỗ giữa từng khung (trước inset 15% → khung đè mất mép ảnh) */}
-      <div className={cn("absolute overflow-hidden rounded-full bg-[#5B2BD6]", hasCutFrame(frameId) ? "" : "ring-4 ring-white")} style={faceBoxStyle(frameId, 15)}>
+      <div className={cn("absolute overflow-hidden rounded-full bg-[#324FD6]", hasCutFrame(frameId) ? "" : "ring-4 ring-white")} style={faceBoxStyle(frameId, 15)}>
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" className="h-full w-full object-cover" />

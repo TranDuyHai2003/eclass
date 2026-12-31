@@ -30,7 +30,7 @@ export function TasksModal({ open, onOpenChange, inline, todo, todoTotal, recent
         <div className="rounded-2xl border-2 border-dashed border-[#4fae4a] bg-[#eef9ea] p-5 text-center">
           <p className="text-3xl">🎉</p>
           <p className="mt-1 font-black text-[#1f6b22]">Không còn bài nào cần nộp!</p>
-          <p className="text-xs text-[#2f7a33]">Xem lại lộ trình ở trang chủ để học bài mới nhé.</p>
+          <p className="text-xs text-[#2f7a33]">Mở trang Khoá học để học bài mới nhé.</p>
         </div>
       ) : (
         <ul className="space-y-2">
@@ -52,7 +52,7 @@ export function TasksModal({ open, onOpenChange, inline, todo, todoTotal, recent
               </li>
             );
           })}
-          {todoTotal > todo.length && <li className="text-center text-xs font-bold text-[#7a5a35]">+{todoTotal - todo.length} bài nữa ở trang chủ</li>}
+          {todoTotal > todo.length && <li className="text-center text-xs font-bold text-[#7a5a35]">+{todoTotal - todo.length} bài nữa trong khoá học</li>}
         </ul>
       )}
       {recent.length > 0 && (

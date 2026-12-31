@@ -31,7 +31,7 @@ export function LeaderboardView({
   const top = rows.slice(0, 3);
   const rest = rows.slice(3);
   const inTop = rows.some((r) => r.userId === currentUserId);
-  const card = "rounded-3xl border-2 border-blue-100/80 bg-white shadow-[0_4px_0_0_#e3ecff]";
+  const card = "rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white";
 
   return (
     <div className="space-y-4" data-testid="leaderboard">
@@ -84,8 +84,8 @@ export function LeaderboardView({
                       <Chibi config={r.avatar} size={r.rank === 1 ? 96 : 80} className={cn("h-auto max-w-full", r.rank === 1 && "animate-float")} />
                     </div>
                     <p className="mt-1 line-clamp-2 w-full text-sm font-black text-slate-900 [overflow-wrap:anywhere]">{r.name || "Học sinh"}</p>
-                    {r.equippedTitle && <p className="text-[10px] font-black text-violet-700">🏷️ {r.equippedTitle}</p>}
-                    <p className="text-[11px] font-bold text-slate-500">{r.level.icon} {r.level.name}{r.className ? ` · ${r.className}` : ""}</p>
+                    {r.equippedTitle && <p className="text-[12px] font-black text-violet-700">🏷️ {r.equippedTitle}</p>}
+                    <p className="text-[12px] font-bold text-slate-500">{r.level.icon} {r.level.name}{r.className ? ` · ${r.className}` : ""}</p>
                     <p className="mt-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-black text-amber-800 tabular-nums">💰 {fmt(r.xu)}</p>
                   </Link>
                 );
@@ -101,7 +101,7 @@ export function LeaderboardView({
                   <Chibi config={r.avatar} size={40} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-slate-900">{r.name || "Học sinh"}</span>
-                    <span className="block truncate text-[11px] font-semibold text-slate-500">{r.level.icon} {r.level.name}{r.className ? ` · ${r.className}` : ""}{r.equippedTitle ? ` · 🏷️ ${r.equippedTitle}` : ""}</span>
+                    <span className="block truncate text-[12px] font-semibold text-slate-500">{r.level.icon} {r.level.name}{r.className ? ` · ${r.className}` : ""}{r.equippedTitle ? ` · 🏷️ ${r.equippedTitle}` : ""}</span>
                   </span>
                   <span className="shrink-0 text-sm font-black text-amber-700 tabular-nums">💰 {fmt(r.xu)}</span>
                 </Link>

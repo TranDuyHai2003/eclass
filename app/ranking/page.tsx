@@ -57,7 +57,7 @@ export default async function RankingPage() {
 
         {/* Nội dung chính: nền sáng đồng bộ các trang học sinh (Gemini góp ý: bỏ nền tối "RPG") */}
         <main className="flex-1 min-w-0 pb-16">
-          <div className="px-0 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
+          <div className="px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
             <RankingViewManager data={rankingData} currentUserId={session.user.id || ""} />
           </div>
         </main>

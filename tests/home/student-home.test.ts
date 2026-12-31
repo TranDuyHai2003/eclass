@@ -64,7 +64,33 @@ describe("Bài cần làm", () => {
     const r = await getStudentHomeExtras(s.id, [courseId], 1);
     assert.equal(r.todo.length, 1);
     assert.equal(r.todoTotal, 5);
-    assert.deepEqual(await getStudentHomeExtras(s.id, []), { todo: [], todoTotal: 0, recent: [] });
+    assert.deepEqual(await getStudentHomeExtras(s.id, []), { todo: [], homework: [], todoTotal: 0, recent: [] });
+  });
+});
+
+describe("Bài về nhà ở trang chủ (nhiều nhất hai bài)", () => {
+  test("bài vừa quá hạn không bị nhiều đề cũ không hạn đẩy mất; quá hạn lâu và đề ôn không hạn thì không hiện", async () => {
+    const s = await fx.user();
+    const teacher = await fx.user({ role: "TEACHER" });
+    const old = new Date(Date.now() - 90 * day);
+    const mk = async (title: string, position: number, dueDate: Date | null, createdAt = new Date()) =>
+      ({ title, position, createdAt, type: "QUIZ" as const, test: { create: { title, pdfUrl: "x.pdf", duration: 15, dueDate, createdAt } } });
+    const c = await prisma.course.create({
+      data: {
+        title: `${fx.tag} khoá nhiều đề`, userId: teacher.id,
+        chapters: { create: { title: "C", position: 0, lessons: { create: await Promise.all([
+          ...Array.from({ length: 20 }, (_, i) => mk(`BTVN cũ ${i}`, i, null, old)),
+          mk("Vừa quá hạn", 20, new Date(Date.now() - day)),
+          mk("Quá hạn lâu", 21, new Date(Date.now() - 60 * day)),
+          mk("Đề ôn", 22, null),
+          mk("BTVN mới", 23, null),
+        ]) } } },
+      },
+    });
+    const r = await getStudentHomeExtras(s.id, [c.id], 5);
+    assert.deepEqual(r.homework.map((t) => t.title), ["Vừa quá hạn", "BTVN mới"]);
+    const b = await getStudentHomeExtras(s.id, [courseId], 5);
+    assert.deepEqual(b.homework.map((t) => t.lessonId), [L.B3.lessonId, L.B2.lessonId]);
   });
 });
 

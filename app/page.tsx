@@ -38,7 +38,7 @@ export default async function Home() {
   // Các truy vấn của học sinh chạy song song (xu, bài cần làm, lịch học)
   const [points, extras, me, pickup, redo, schedule, nextLessons] = await Promise.all([
     xuOn && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
-    isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id), 12).catch(() => null) : Promise.resolve(null),
+    isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id), 5).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
     isStudent ? studentPickupState(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? homeBook(uid).catch(() => null) : Promise.resolve(null),

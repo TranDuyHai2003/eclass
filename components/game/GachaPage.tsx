@@ -42,7 +42,7 @@ export function GachaPage({
     <div className="space-y-4" data-testid="gacha-page">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-0.5 text-[11px] font-black uppercase tracking-wider text-violet-700">✨ Vòng quay nhân phẩm học đường</span>
+          <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[12px] font-black uppercase tracking-wider text-blue-700">✨ Vòng quay nhân phẩm học đường</span>
           <h1 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">Rương kho báu bí ẩn 🎁</h1>
           <p className="text-sm font-medium text-slate-500">Chỉ đồ ảo: trang phục, khung, danh hiệu, xu, ngọc. Tỉ lệ công khai, mỗi ngày tối đa {CHESTS.xu.dailyLimit} Rương Xu.</p>
         </div>
@@ -55,7 +55,7 @@ export function GachaPage({
 
       <GachaScene wallet={wallet} pity={pity} pullsToday={pullsToday} canEarn={canEarn} avatar={avatar} owned={owned} initialChest={initialChest} />
 
-      <section className="rounded-3xl border-2 border-blue-100/80 bg-white p-4 shadow-[0_4px_0_0_#e3ecff] sm:p-5">
+      <section className="rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white p-4 sm:p-5">
         <h2 className="text-base font-black text-slate-900">Lịch sử mở rương</h2>
         {history.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">Chưa mở rương nào. Thử vận may với 600 xu nhé!</p>
@@ -65,9 +65,9 @@ export function GachaPage({
               const rar = RARITY[h.outcome.rarity];
               return (
                 <li key={h.id} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                  <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-black", rar.chip)}>{RARITY_LABEL[h.outcome.rarity]}</span>
+                  <span className={cn("rounded-full px-2 py-0.5 text-[12px] font-black", rar.chip)}>{RARITY_LABEL[h.outcome.rarity]}</span>
                   <span className="min-w-0 flex-1 truncate font-bold text-slate-800">{describeOutcome(h.outcome)}</span>
-                  <span className="shrink-0 text-[11px] text-slate-400">{CHESTS[h.chest].emoji} {fmtTime(h.createdAt)}</span>
+                  <span className="shrink-0 text-[12px] text-slate-400">{CHESTS[h.chest].emoji} {fmtTime(h.createdAt)}</span>
                 </li>
               );
             })}
@@ -103,7 +103,7 @@ export function GachaPage({
               {CHESTS[ratesFor].pity && (
                 <p className="text-xs font-semibold text-emerald-700">🛡️ Bảo hiểm: lượt thứ {CHESTS[ratesFor].pity} liên tiếp chưa ra Sử thi sẽ chắc chắn Sử thi trở lên.</p>
               )}
-              <p className="text-[11px] text-slate-400">Thứ tự bậc: {RARITY_ORDER.map((r) => RARITY_LABEL[r]).join(" → ")}.</p>
+              <p className="text-[12px] text-slate-400">Thứ tự bậc: {RARITY_ORDER.map((r) => RARITY_LABEL[r]).join(" → ")}.</p>
             </div>
           )}
         </DialogContent>

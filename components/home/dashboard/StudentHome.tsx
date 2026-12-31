@@ -33,7 +33,7 @@ export interface StudentHomeProps {
   lastLesson: { id: string; title: string; courseTitle: string } | null;
   /** null = tắt xu */
   points: PointsCardData | null;
-  extras: { todo: HomeTodoItem[]; todoTotal: number; recent: HomeRecentResult[] } | null;
+  extras: { homework: HomeTodoItem[]; recent: HomeRecentResult[] } | null;
   grade: number | null;
   pickup: StudentPickupState | null;
   /** null = sổ lỗi tắt hoặc lớp chưa mở */
@@ -59,8 +59,7 @@ const xuText = (n: number) => n.toLocaleString("vi-VN");
 export function StudentHome({ user, courses, lastLesson, points, extras, grade, pickup, redo, schedule, nextLessons }: StudentHomeProps) {
   const shop = points && canUseShop(user) ? points : null;
   const recent = extras?.recent.length ? <Recent rows={extras.recent.slice(0, 5)} /> : null;
-  // Thầy chốt 31/12/2026: chỉ hiện nhiều nhất hai bài về nhà của các buổi gần nhất, đề ôn không đặt hạn nằm trong khoá học
-  const homework = (extras?.todo ?? []).filter((t) => t.dueDate || /BTVN|bài tập|kiểm tra/i.test(t.title)).slice(0, 2);
+  const homework = extras?.homework ?? [];
   // Ngày thi chỉ cho lớp 12 (và khoá thi). Hàng dưới luôn đủ ba ô: khoá học, sổ lỗi, điểm; dư thì điểm lên cột phải
   const exam = grade !== 10 && grade !== 11;
   const recentBelow = !!recent && Math.max(1, courses.length) + (redo ? 1 : 0) !== 3;
@@ -338,7 +337,7 @@ function Countdown({ big }: { big: boolean }) {
   return (
     <section data-testid="exam-countdown" className={cn("flex items-center justify-between gap-3 rounded-[22px] border-2 border-b-[5px] border-[#0A1244] bg-[linear-gradient(120deg,#2A2C78,#4C3F9C)] px-6 py-4 text-white", big && "xl:flex-col xl:justify-center xl:gap-1 xl:text-center")}>
       <p className="text-sm text-[#D3DCFF]">Kỳ thi THPT<span className={cn("block", big && "xl:inline")}> 11/06/2027</span></p>
-      <p>còn <b className={cn("text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-[#FFE3A0]", big && "xl:text-[64px]")}>{days}</b> ngày</p>
+      <p>còn <b className={cn("text-[34px] font-extrabold leading-none tracking-[-0.03em] tabular-nums text-[#FFE3A0]", big && "xl:text-[64px]")}><span suppressHydrationWarning>{days}</span></b> ngày</p>
     </section>
   );
 }
@@ -378,7 +377,7 @@ function Shop({ points }: { points: PointsCardData }) {
             <li key={r.id} className="w-14 text-center">
               <span className="block h-[56px] bg-contain bg-bottom bg-no-repeat transition-transform duration-300 group-hover:-translate-y-1.5" style={{ backgroundImage: `url(/shop-art/mon/${giftArt(r.title, i)}.svg)`, transitionDelay: `${i * 60}ms` }} />
               <span className="sr-only">{r.title}, {xuText(r.price)} xu{r.price <= balance && ", em đủ xu đổi"}</span>
-              <span aria-hidden className={cn("mx-auto mt-[17px] block w-fit whitespace-nowrap rounded-[5px] px-1 font-extrabold leading-[18px] tabular-nums", r.price <= balance ? "bg-[#FFCE57] text-[#5A2A00]" : "bg-[#FFF6E6] text-[#7A2F2A]", r.price >= 100000 ? "text-[10.5px]" : "text-[12px]")}>{xuText(r.price)}</span>
+              <span aria-hidden className={cn("mx-auto mt-[17px] block w-fit whitespace-nowrap rounded-[5px] px-1 font-extrabold leading-[18px] tabular-nums", r.price <= balance ? "bg-[#FFCE57] text-[#5A2A00]" : "bg-[#FFF6E6] text-[#7A2F2A]", r.price >= 100000 ? "text-[12px]" : "text-[12px]")}>{xuText(r.price)}</span>
             </li>
           ))}
         </ul>

@@ -49,7 +49,7 @@ export function HomeHero() {
                         <div className="relative w-full aspect-[3/4] bg-white/10 rounded-2xl border border-white/20 overflow-hidden transition-all group-hover/card:bg-white/20 group-hover/card:scale-105">
                             <img src={getAvatarThumbUrl(t.name, t.image)} alt={t.name} className="w-full h-full object-cover" />
                             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#324FD6] to-transparent p-2 text-center">
-                                <p className="text-[10px] font-bold text-white uppercase">{t.name}</p>
+                                <p className="text-[12px] font-bold text-white uppercase">{t.name}</p>
                             </div>
                         </div>
                     </div>

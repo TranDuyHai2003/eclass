@@ -13,7 +13,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { tim
 
 /** Hồ sơ cá nhân: nhân vật, danh hiệu, xu tích luỹ, thành tích; chủ nhân có nút tuỳ chỉnh */
 export function PublicProfileView({ p }: { p: PublicProfile }) {
-  const card = "rounded-3xl border-2 border-blue-100/80 bg-white shadow-[0_4px_0_0_#e3ecff]";
+  const card = "rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white";
   const badges = [
     { icon: "📝", value: p.completedTests, label: "bài đã nộp" },
     { icon: "💯", value: p.tens, label: "bài điểm 10" },
@@ -50,7 +50,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
               )}
             </div>
             <div className="mt-3 max-w-md">
-              <div className="flex justify-between text-[11px] font-bold text-slate-600">
+              <div className="flex justify-between text-[12px] font-bold text-slate-600">
                 <span>💰 {p.lifetimeEarned.toLocaleString("vi-VN")} xu tích luỹ</span>
                 <span>{p.level.next ? `còn ${p.level.toNext.toLocaleString("vi-VN")} xu → ${p.level.next.icon} ${p.level.next.name}` : "Danh hiệu cao nhất 👑"}</span>
               </div>
@@ -78,7 +78,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
                 <span aria-hidden className="mr-1">{b.icon}</span>
                 {b.value}
               </p>
-              <p className="text-[11px] font-bold text-slate-500">{b.label}</p>
+              <p className="text-[12px] font-bold text-slate-500">{b.label}</p>
             </div>
           ))}
         </div>
@@ -118,11 +118,11 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
                   <li key={r.id}>
                     <Link href={r.lessonId ? `/watch/${r.lessonId}/results/${r.id}` : "#"} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 hover:bg-blue-50">
                       <span className={cn("flex h-9 w-10 items-center justify-center rounded-lg text-sm font-black text-white", (r.score ?? 0) >= 8 ? "bg-emerald-500" : (r.score ?? 0) >= 5 ? "bg-blue-600" : "bg-rose-500")}>
-                        {r.score === null ? "—" : r.score.toFixed(r.score % 1 === 0 ? 0 : 1)}
+                        {r.score === null ? "—" : r.score.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-slate-800">{r.title}</span>
-                        <span className="block text-[11px] text-slate-500">{fmtDate(r.completedAt)}</span>
+                        <span className="block text-[12px] text-slate-500">{fmtDate(r.completedAt)}</span>
                       </span>
                     </Link>
                   </li>

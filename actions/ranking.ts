@@ -362,7 +362,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
         lessonId: t.lessonId,
         courseId: t.courseId,
         isCompleted: !!att,
-        score: att && !isPendingAttempt(att) ? parseFloat((att.score || 0).toFixed(1)) : null,
+        score: att && !isPendingAttempt(att) ? parseFloat((att.score || 0).toFixed(2)) : null,
       };
     });
 
@@ -384,7 +384,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
       activity,
       rankConfirmationProgress,
       rankConfirmationState,
-      latestTestScore: parseFloat((latestScore || 0).toFixed(1)),
+      latestTestScore: parseFloat((latestScore || 0).toFixed(2)),
       lastSubmitAt: latestSubmit,
       isEligible,
       recent8Matrix,

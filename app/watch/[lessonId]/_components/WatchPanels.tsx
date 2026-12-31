@@ -51,7 +51,7 @@ export function WatchPanels({
             <span className="truncate hidden sm:inline">{t.longLabel}</span>
             <span
               className={cn(
-                "shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-black leading-none",
+                "shrink-0 rounded-full px-1.5 py-0.5 text-[12px] font-black leading-none",
                 tab === t.key ? "bg-white/20 text-white" : "bg-blue-50 text-blue-600",
               )}
             >

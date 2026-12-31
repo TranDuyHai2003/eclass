@@ -96,7 +96,7 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
   };
 
   return (
-    <section className="rounded-none sm:rounded-3xl overflow-hidden border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900">
+    <section className="overflow-hidden rounded-[22px] border-2 border-b-[5px] border-[#DCD5F6] bg-white text-slate-900">
       {/* Tiêu đề, tìm kiếm, xuất Excel */}
       <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="min-w-0">

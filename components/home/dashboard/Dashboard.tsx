@@ -42,7 +42,7 @@ export function Dashboard({
   /** Điểm thưởng của học sinh (null = tắt tính năng / không phải học sinh) */
   points?: PointsCardData | null;
   /** Bài cần làm + kết quả gần đây (chỉ học sinh) */
-  extras?: { todo: HomeTodoItem[]; todoTotal: number; recent: HomeRecentResult[] } | null;
+  extras?: { homework: HomeTodoItem[]; todo: HomeTodoItem[]; todoTotal: number; recent: HomeRecentResult[] } | null;
   /** Top 3 Bảng Vàng khối mình */
   grade?: number | null;
   /** Quà đang mở cho mọi lớp — chỉ trang chủ khách */

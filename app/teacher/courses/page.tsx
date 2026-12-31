@@ -94,16 +94,16 @@ export default async function TeacherCoursesPage({ searchParams }: { searchParam
                                         {course.title}
                                     </h3>
                                     
-                                    <div className="mt-auto pt-4 border-t border-slate-50 flex items-center justify-between">
-                                        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+                                    <div className="mt-auto pt-4 border-t border-slate-50 flex flex-wrap items-center justify-between gap-y-3">
+                                        <div className="flex items-center gap-3 sm:gap-4">
                                             <div className="flex flex-col">
                                                 <span className="text-xs font-black text-slate-400 uppercase tracking-widest leading-none">Cấu trúc</span>
                                                 <div className="flex items-center gap-3 mt-1.5">
-                                                    <span className="flex items-center gap-1 text-xs font-black text-slate-700">
+                                                    <span className="flex items-center gap-1 whitespace-nowrap text-xs font-black text-slate-700">
                                                         <span className="w-1 h-1 bg-blue-600 rounded-full" />
                                                         {course.chapters?.length ?? 0} Chương
                                                     </span>
-                                                    <span className="flex items-center gap-1 text-xs font-black text-slate-700">
+                                                    <span className="flex items-center gap-1 whitespace-nowrap text-xs font-black text-slate-700">
                                                         <span className="w-1 h-1 bg-blue-600 rounded-full" />
                                                         {course.chapters?.reduce((acc, ch) => acc + (ch.lessons?.length ?? 0), 0) ?? 0} Bài
                                                     </span>
@@ -120,7 +120,7 @@ export default async function TeacherCoursesPage({ searchParams }: { searchParam
                                             </div>
                                         </div>
                                         
-                                        <div className="flex items-center gap-2 pointer-events-auto relative z-10">
+                                        <div className="ml-auto flex items-center gap-2 pointer-events-auto relative z-10">
                                             <AnalyticsButton href={`/teacher/courses/${course.id}/analytics`} />
                                             <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center group-hover:bg-blue-600 transition-colors shadow-lg">
                                                 <ChevronRight className="w-4 h-4" />

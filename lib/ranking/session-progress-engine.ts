@@ -96,7 +96,7 @@ export function calculateSessionProgressEngine(
     const sessionName = rawTitle || `BUỔI ${String(sessionNum).padStart(2, "0")}`;
 
     if (att) {
-      const score = parseFloat(att.score.toFixed(1));
+      const score = parseFloat(att.score.toFixed(2));
       runningSum += score;
       const currentAvg = parseFloat((runningSum / (startIndex + i + 1)).toFixed(1));
 
@@ -104,7 +104,7 @@ export function calculateSessionProgressEngine(
       let scoreDelta: number | null = null;
       let scoreGrowthPercent: number | null = null;
       if (prevScore !== null) {
-        scoreDelta = parseFloat((score - prevScore).toFixed(1));
+        scoreDelta = parseFloat((score - prevScore).toFixed(2));
         if (prevScore > 0) {
           scoreGrowthPercent = Math.round(((score - prevScore) / prevScore) * 100);
         }

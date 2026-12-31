@@ -144,7 +144,7 @@ export function ClassLeaderboardTable({
                         isCurrent ? "text-amber-300" : "text-blue-600"
                       )}
                     >
-                      {user.avgScore.toFixed(2)}{" "}
+                      {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}{" "}
                       <span
                         className={cn(
                           "text-xs font-normal",

@@ -99,7 +99,7 @@ export function RankingViewManager({ data, currentUserId }: RankingViewManagerPr
   return (
     <div className="space-y-6 w-full">
       {/* Route Header Title — màn hẹp: nút chuyển góc nhìn xuống hàng dưới thay vì bị cắt */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between px-3 sm:px-0">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex flex-col gap-1 w-full sm:w-auto">
           {/* Line 1: Icon Swords on far left + HỆ THỐNG THỢ SĂN */}
           <div className="flex items-center gap-2">

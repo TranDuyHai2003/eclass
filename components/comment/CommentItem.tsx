@@ -139,12 +139,12 @@ export function CommentItem({
                   {comment.user?.name || "Học viên"}
                 </span>
                 {comment.user?.role === "TEACHER" && (
-                  <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[8px] font-black rounded uppercase tracking-wider shrink-0">
+                  <span className="px-1.5 py-0.5 bg-blue-600 text-white text-[12px] font-black rounded uppercase tracking-wider shrink-0">
                     Mentor
                   </span>
                 )}
                 {comment.user?.role === "ADMIN" && (
-                  <span className="px-1.5 py-0.5 bg-slate-900 text-white text-[8px] font-black rounded uppercase tracking-wider shrink-0">
+                  <span className="px-1.5 py-0.5 bg-slate-900 text-white text-[12px] font-black rounded uppercase tracking-wider shrink-0">
                     Staff
                   </span>
                 )}
@@ -210,7 +210,7 @@ export function CommentItem({
             </div>
 
             {comment.underReview && (
-              <p className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+              <p className="mb-1 inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-bold text-amber-800">
                 Bị nhiều bạn báo cáo, đang tạm ẩn chờ thầy xem
               </p>
             )}
@@ -273,7 +273,7 @@ export function CommentItem({
           {/* Action Footer */}
           {!isEditing && (
             <div className="flex items-center gap-4 mt-1.5 pl-2 flex-wrap sm:flex-nowrap">
-              <span className="text-[11px] text-slate-400 font-medium whitespace-nowrap shrink-0">
+              <span className="text-[12px] text-slate-400 font-medium whitespace-nowrap shrink-0">
                 {formatDistanceToNow(new Date(comment.createdAt), {
                   addSuffix: true,
                   locale: vi,
@@ -282,7 +282,7 @@ export function CommentItem({
               <button
                 onClick={() => setIsReplying(!isReplying)}
                 className={cn(
-                  "text-[11px] font-semibold transition-colors flex items-center gap-1 whitespace-nowrap shrink-0",
+                  "text-[12px] font-semibold transition-colors flex items-center gap-1 whitespace-nowrap shrink-0",
                   isReplying ? "text-blue-600" : "text-slate-500 hover:text-blue-600"
                 )}
               >

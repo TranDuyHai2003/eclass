@@ -82,7 +82,7 @@ export function OverridesEditor(p: { classId: string; className: string; classes
         <p className="text-sm font-semibold text-slate-500">Lịch tuần giữ nguyên; chỉ ngày này thay đổi. Phụ huynh thấy trên lịch trong app và được báo nếu trong 14 ngày tới.</p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr] items-end" data-testid="override-form">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr] items-end" data-testid="override-form">
         <div className="flex rounded-2xl bg-slate-100 p-1 w-fit" role="radiogroup" aria-label="Loại">
           {(
             [
@@ -95,13 +95,13 @@ export function OverridesEditor(p: { classId: string; className: string; classes
             </button>
           ))}
         </div>
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-500">
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold text-slate-500">
           Ngày
-          <input type="date" value={day} min={p.today} onChange={(e) => e.target.value && setDay(e.target.value)} className={input} aria-label="Ngày ngoại lệ" />
+          <input type="date" value={day} min={p.today} onChange={(e) => e.target.value && setDay(e.target.value)} className={cn(input, "w-full min-w-0")} aria-label="Ngày ngoại lệ" />
         </label>
-        <label className="flex flex-col gap-1 text-xs font-bold text-slate-500">
+        <label className="flex min-w-0 flex-col gap-1 text-xs font-bold text-slate-500">
           Áp dụng cho
-          <select value={scope} onChange={(e) => setScope(e.target.value as "one" | "all")} className={input} aria-label="Phạm vi">
+          <select value={scope} onChange={(e) => setScope(e.target.value as "one" | "all")} className={cn(input, "w-full min-w-0")} aria-label="Phạm vi">
             <option value="one">Lớp {p.className}</option>
             <option value="all">Tất cả lớp ({p.classes.length})</option>
           </select>

@@ -38,7 +38,7 @@ export function WeeklyProgressTracker({
   }
 
   return (
-    <div className="rounded-none sm:rounded-2xl bg-white border-y sm:border border-slate-200 p-3.5 sm:p-6 shadow-[0_4px_0_0_#e3ecff] text-slate-900 space-y-4 relative overflow-hidden group w-full min-w-0 max-w-full">
+    <div className="rounded-[22px] bg-white border-2 border-b-[5px] border-[#DCD5F6] p-3.5 sm:p-6 text-slate-900 space-y-4 relative overflow-hidden group w-full min-w-0 max-w-full">
 
       {/* Header with Weekly Progress Badge */}
       <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -54,10 +54,10 @@ export function WeeklyProgressTracker({
 
         {/* Weekly Growth Badge */}
         {weeklyGrowth !== null ? (
-          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-black text-emerald-700 tabular-nums shadow-lg shrink-0">
-            <TrendingUp className="w-4 h-4 text-emerald-700 animate-pulse" />
+          <div className={`flex items-center gap-2 px-3.5 py-2 rounded-full border text-xs sm:text-sm font-black tabular-nums shrink-0 ${weeklyGrowth >= 0 ? "bg-emerald-50 border-emerald-200 text-emerald-700" : "bg-rose-50 border-rose-200 text-rose-700"}`}>
+            {weeklyGrowth >= 0 ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
             <span>
-              {weeklyGrowth >= 0 ? `↑ +${weeklyGrowth}% TIẾN BỘ GẦN ĐÂY` : `↓ ${weeklyGrowth}% SO VỚI BÀI ĐẦU`}
+              {weeklyGrowth >= 0 ? `+${weeklyGrowth}% TIẾN BỘ GẦN ĐÂY` : `${weeklyGrowth}% SO VỚI BÀI ĐẦU`}
             </span>
           </div>
         ) : (
@@ -141,14 +141,14 @@ export function WeeklyProgressTracker({
                 </span>
                 <div className="flex items-center gap-1 shrink-0">
                   <span className="text-blue-700 font-black">
-                    {sess.score !== null ? `${sess.score}đ` : "—"}
+                    {sess.score !== null ? `${sess.score.toLocaleString("vi-VN")}đ` : "—"}
                   </span>
                   {sess.scoreDelta !== null && (
                     <span
                       className={`text-xs sm:text-sm font-black ${sess.scoreDelta >= 0 ? "text-emerald-700" : "text-rose-600"
                         }`}
                     >
-                      ({sess.scoreDelta >= 0 ? `+${sess.scoreDelta}` : sess.scoreDelta}đ)
+                      ({sess.scoreDelta >= 0 ? "+" : ""}{sess.scoreDelta.toLocaleString("vi-VN")}đ)
                     </span>
                   )}
                 </div>

@@ -94,7 +94,7 @@ export function RankingHeader({
             ĐTB Lớp
           </span>
           <span className="text-sm font-extrabold text-slate-800">
-            {classAvgScore.toFixed(2)} Điểm
+            {classAvgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} Điểm
           </span>
         </div>
         <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60 text-center">

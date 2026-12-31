@@ -143,7 +143,7 @@ export default async function CoursePage({
             {/* Left Content */}
             <div className="flex-1 space-y-8 text-center lg:text-left">
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/20 border border-blue-500/30 text-blue-500 text-[10px] font-black uppercase tracking-[0.2em] animate-in fade-in slide-in-from-bottom-2 duration-700">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/20 border border-blue-500/30 text-blue-500 text-[12px] font-black uppercase tracking-[0.2em] animate-in fade-in slide-in-from-bottom-2 duration-700">
                   <Zap className="w-3 h-3 fill-current" />
                   Lộ trình bứt phá 2026
                 </div>
@@ -172,15 +172,15 @@ export default async function CoursePage({
 
               {/* Trust Indicators */}
               <div className="flex flex-wrap justify-center lg:justify-start gap-6 pt-4 animate-in fade-in slide-in-from-bottom-10 duration-700 delay-400">
-                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <div className="flex items-center gap-2 text-[12px] font-black uppercase tracking-widest text-slate-400">
                   <ShieldCheck className="w-4 h-4 text-emerald-500" />
                   Cam kết chất lượng
                 </div>
-                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <div className="flex items-center gap-2 text-[12px] font-black uppercase tracking-widest text-slate-400">
                   <Award className="w-4 h-4 text-amber-500" />
                   Hỗ trợ 24/7
                 </div>
-                <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+                <div className="flex items-center gap-2 text-[12px] font-black uppercase tracking-widest text-slate-400">
                   <Download className="w-4 h-4 text-blue-500" />
                   Tài liệu bản quyền
                 </div>
@@ -208,7 +208,7 @@ export default async function CoursePage({
 
                 {/* Course Category Float */}
                 <div className="absolute top-6 left-6">
-                  <div className="px-4 py-2 bg-slate-900/90 backdrop-blur-md rounded-2xl border border-white/10 text-[9px] font-black uppercase tracking-widest">
+                  <div className="px-4 py-2 bg-slate-900/90 backdrop-blur-md rounded-2xl border border-white/10 text-[12px] font-black uppercase tracking-widest">
                     {c.category?.name || "Toán Học"}
                   </div>
                 </div>
@@ -289,7 +289,7 @@ export default async function CoursePage({
                       <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
                         Chi tiết bài giảng
                       </h2>
-                      <div className="px-4 py-1.5 bg-slate-100 rounded-full text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                      <div className="px-4 py-1.5 bg-slate-100 rounded-full text-[12px] font-black text-slate-500 uppercase tracking-widest">
                         {c.chapters.length} Chương • {totalLessons} Bài giảng
                       </div>
                     </div>
@@ -319,7 +319,7 @@ export default async function CoursePage({
                           </div>
                           <Link
                             href={`/courses/${c.id}/final-test`}
-                            className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-600 transition-all shadow-xl shadow-slate-200"
+                            className="w-full sm:w-auto px-8 py-4 bg-slate-900 text-white rounded-2xl text-[12px] font-black uppercase tracking-widest hover:bg-blue-600 transition-all shadow-xl shadow-slate-200"
                           >
                             Bắt đầu làm bài
                           </Link>
@@ -354,7 +354,7 @@ export default async function CoursePage({
                           <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">
                             {c.user?.name || "Giảng Viên Hệ Thống"}
                           </h3>
-                          <p className="text-blue-600 font-black text-[10px] uppercase tracking-[0.2em]">
+                          <p className="text-blue-600 font-black text-[12px] uppercase tracking-[0.2em]">
                             Chuyên gia luyện thi hàng đầu
                           </p>
                         </div>
@@ -383,7 +383,7 @@ export default async function CoursePage({
                               <p className="text-sm font-black text-slate-900">
                                 {stat.value}
                               </p>
-                              <p className="text-[8px] font-bold text-slate-400 uppercase tracking-widest">
+                              <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest">
                                 {stat.label}
                               </p>
                             </div>
@@ -412,11 +412,11 @@ export default async function CoursePage({
                       </p>
                     ) : (
                     <>
-                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[9px] font-black uppercase tracking-widest border border-emerald-100">
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-600 text-[12px] font-black uppercase tracking-widest border border-emerald-100">
                       Đang mở đăng ký
                     </div>
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">
+                      <p className="text-[12px] font-black text-slate-400 uppercase tracking-[0.2em]">
                         Giá trị đầu tư
                       </p>
                       <div className="flex items-baseline gap-3">
@@ -484,11 +484,11 @@ export default async function CoursePage({
                     <br />
                     Giảm thêm 20%
                   </h4>
-                  <p className="text-[11px] text-blue-50 font-medium uppercase tracking-wider leading-relaxed">
+                  <p className="text-[12px] text-blue-50 font-medium uppercase tracking-wider leading-relaxed">
                     Đăng ký từ 3 người để nhận được ưu đãi đặc biệt dành riêng
                     cho bạn và bạn bè.
                   </p>
-                  <button className="w-full py-3 bg-white text-blue-600 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
+                  <button className="w-full py-3 bg-white text-blue-600 rounded-xl text-[12px] font-black uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all">
                     Tìm hiểu thêm
                   </button>
                 </div>
@@ -509,7 +509,7 @@ export default async function CoursePage({
           </Link>
 
           <div className="flex-1 flex flex-col pl-1">
-            <span className="text-[10px] font-black text-white/40 uppercase tracking-widest leading-none">
+            <span className="text-[12px] font-black text-white/40 uppercase tracking-widest leading-none">
               {inApp ? "Vào học" : "Học phí"}
             </span>
             <span className="text-sm font-black text-white mt-1">
@@ -543,7 +543,7 @@ export default async function CoursePage({
               </h2>
               <Link
                 href="/courses"
-                className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:text-slate-900 transition-colors"
+                className="text-[12px] font-black text-blue-600 uppercase tracking-widest hover:text-slate-900 transition-colors"
               >
                 Xem tất cả
               </Link>
@@ -579,7 +579,7 @@ function StatItem({
           {value}
         </span>
       </div>
-      <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest leading-none">
+      <span className="text-[12px] font-bold text-slate-500 uppercase tracking-widest leading-none">
         {label}
       </span>
     </div>
@@ -597,7 +597,7 @@ function TabTrigger({
     <TabsTrigger
       value={value}
       className={cn(
-        "rounded-2xl px-5 sm:px-8 py-2.5 font-black text-[10px] sm:text-[11px] uppercase tracking-widest transition-all duration-300",
+        "rounded-2xl px-5 sm:px-8 py-2.5 font-black text-[12px] sm:text-[12px] uppercase tracking-widest transition-all duration-300",
         "text-slate-500 hover:text-slate-900",
         "data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-[0_4px_20px_rgba(0,0,0,0.08)]",
         "border border-transparent data-[state=active]:border-slate-100",

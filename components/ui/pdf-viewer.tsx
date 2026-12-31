@@ -287,7 +287,7 @@ export default function PDFViewer({
           {renderLeft ? (
             <div className="flex-1 min-w-0 mr-4">{renderLeft}</div>
           ) : (
-            <div className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
               {numPages} trang | {Math.round(zoom * 100)}%
             </div>
           )}
@@ -468,7 +468,7 @@ export default function PDFViewer({
                               // Mất con trỏ giữa chừng (chuyển cửa sổ, chạm đa điểm) → huỷ kéo, mốc giữ chỗ cũ
                               onPointerCancel={interactive ? () => setDrag(null) : undefined}
                               className={cn(
-                                "-translate-y-1/2 select-none rounded-r-md px-1.5 py-0.5 text-[10px] font-black uppercase text-white shadow",
+                                "-translate-y-1/2 select-none rounded-r-md px-1.5 py-0.5 text-[12px] font-black uppercase text-white shadow",
                                 interactive && "pointer-events-auto",
                                 m.onDragEnd ? "cursor-ns-resize" : m.onClick && "cursor-pointer",
                                 m.tone === "active"
@@ -504,7 +504,7 @@ export default function PDFViewer({
                           className="pointer-events-none absolute left-0 right-0 z-20 flex items-center"
                           style={{ top: `${hover.y}%` }}
                         >
-                          <span className="-translate-y-1/2 rounded-r-md bg-slate-900/85 px-1.5 py-0.5 text-[10px] font-black text-white shadow">
+                          <span className="-translate-y-1/2 rounded-r-md bg-slate-900/85 px-1.5 py-0.5 text-[12px] font-black text-white shadow">
                             {typeof hoverLabel === "function" ? hoverLabel(hover.mods) : hoverLabel}
                           </span>
                           <span className="h-0 flex-1 border-t-2 border-slate-900/70" />
@@ -519,7 +519,7 @@ export default function PDFViewer({
                         >
                           <div className="h-7 w-1.5 rounded-r bg-amber-400" />
                           {scrollTarget.label && (
-                            <span className="ml-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-black uppercase text-white shadow">
+                            <span className="ml-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[12px] font-black uppercase text-white shadow">
                               {scrollTarget.label}
                             </span>
                           )}

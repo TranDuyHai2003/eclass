@@ -93,7 +93,7 @@ export function Last8TestsMatrixBoard({
 
 
   return (
-    <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
+    <section className="rounded-[22px] border-2 border-b-[5px] border-[#DCD5F6] bg-white text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
       {/* Header Row: MA TRẬN 8 BÀI THI GẦN NHẤT */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-200 pb-4 gap-3 relative z-10 w-full min-w-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -158,7 +158,7 @@ export function Last8TestsMatrixBoard({
                       {user.name}
                     </h5>
                     <span className="text-xs text-slate-500 font-bold block">
-                      ĐTB: <strong className="text-amber-700">{user.avgScore.toFixed(1)}đ</strong>
+                      ĐTB: <strong className="text-amber-700">{user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</strong>
                     </span>
                   </div>
                 </div>
@@ -220,7 +220,7 @@ export function Last8TestsMatrixBoard({
                         {displayTitle}
                       </span>
                       <span className="text-xs font-black block mt-0.5">
-                        {cell.isCompleted ? (cell.score !== null ? `${cell.score}đ` : "✓") : "✕"}
+                        {cell.isCompleted ? (cell.score !== null ? `${cell.score.toLocaleString("vi-VN")}đ` : "✓") : "✕"}
                       </span>
                     </div>
                   );
@@ -308,7 +308,7 @@ export function Last8TestsMatrixBoard({
                           {user.name}
                         </h5>
                         <span className="text-xs text-slate-500 font-normal block">
-                          ĐTB: {user.avgScore.toFixed(1)}đ
+                          ĐTB: {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                         </span>
                       </div>
                     </div>
@@ -324,7 +324,7 @@ export function Last8TestsMatrixBoard({
                     const cellBadge = cell.isCompleted ? (
                       <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs tabular-nums font-black px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-emerald-400 transition-all">
                         <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
-                        <span>{cell.score !== null ? `${cell.score}đ` : "Đã làm"}</span>
+                        <span>{cell.score !== null ? `${cell.score.toLocaleString("vi-VN")}đ` : "Đã làm"}</span>
                       </span>
                     ) : (
                       <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs tabular-nums font-bold px-1.5 py-0.5 rounded-lg bg-red-50 border border-red-200 text-red-600 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-red-400 transition-all">

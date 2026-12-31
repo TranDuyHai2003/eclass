@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const SHOW_QUESTIONS = 30;
 /** Không ghi gì trên đường dẫn = bài mới nhất */
 const ALL = "tat-ca";
-const card = "min-w-0 rounded-3xl border-2 border-blue-100/80 bg-white p-4 shadow-[0_4px_0_0_#e3ecff] sm:p-5";
+const card = "min-w-0 rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white p-4 sm:p-5";
 const th = "px-2 py-2 text-right text-xs font-bold text-slate-500 first:pl-0 first:text-left last:pr-0";
 const td = "px-2 py-2.5 text-right text-base font-bold tabular-nums text-slate-700 first:pl-0 first:text-left last:pr-0";
 const dm = (d: Date) => { const [, m, day] = vnDay(d).split("-"); return `${day}/${m}`; };

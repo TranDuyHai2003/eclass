@@ -124,7 +124,7 @@ export function calculateSimplePowerScore(
 
   return {
     powerScore,
-    displayPowerText: powerScore.toFixed(1),
+    displayPowerText: powerScore.toFixed(1).replace(".", ","),
   };
 }
 
