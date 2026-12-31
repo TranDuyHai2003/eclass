@@ -417,6 +417,7 @@ model Question {
   redoItems          RedoItem[]
   savedQuestions     SavedQuestion[]
   hint               QuestionHint?
+  twinOf             QuestionHint[]     @relation("twin")
 
   @@index([sectionId])
 }
@@ -1620,6 +1621,8 @@ model RedoItem {
   asked      String?
   /// Gạch nhờ ghi lý do nhầm lẫn, không phải nhờ làm lại đúng
   selfClosed Boolean        @default(false)
+  /// Em bấm "Em chắc rồi": câu cất khỏi sổ, lấy lại được
+  putAwayAt  DateTime?
   createdAt  DateTime       @default(now())
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1645,6 +1648,8 @@ model SavedQuestion {
   note       String?
   /// Ngày em tự làm lại đúng
   doneAt     DateTime?
+  /// Em đã cất câu khỏi sổ
+  putAwayAt  DateTime?
   createdAt  DateTime       @default(now())
   user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1662,6 +1667,8 @@ model RedoCover {
   userId    String   @id
   color     String   @default("")
   goal      String?
+  /// Bìa riêng của từng cuốn trên kệ: { mã chương: mã bìa }
+  chapters  Json     @default("{}")
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -1669,15 +1676,20 @@ model RedoCover {
 /// Mức của câu và lỗi ứng với từng đáp án bẫy (lib/redo/traps.ts).
 /// Để bảng riêng: mọi chỗ lấy câu hỏi cho em làm bài đều không kèm, tránh lộ đáp án nào sai
 model QuestionHint {
-  questionId String   @id
+  questionId String    @id
   /// CB, TB, TB+, NC; trống = chưa gắn
-  level      String   @default("")
+  level      String    @default("")
   /// Đáp án đúng lúc gắn. Thầy sửa đáp án thì phần bẫy này tự hết tác dụng
   answer     String
   /// Đáp án sai em chọn, em ghi → { reason: mã lỗi, why: giải thích riêng của câu }
-  traps      Json     @default("{}")
-  updatedAt  DateTime @updatedAt
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  traps      Json      @default("{}")
+  updatedAt  DateTime  @updatedAt
+  question   Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  /// Câu tương tự trong đề của thầy, để em làm thử trước khi cất câu này
+  twinId     String?
+  twin       Question? @relation("twin", fields: [twinId], references: [id], onDelete: SetNull)
+
+  @@index([twinId])
 }
 
 /// Mỗi lần làm lại một câu

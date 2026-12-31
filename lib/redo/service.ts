@@ -45,7 +45,7 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
   const [, , added] = await prisma.$transaction([
     drop,
     // Nộp lại mà vẫn sai → tính như câu mới sai
-    prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } }),
+    prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, putAwayAt: null, remindedAt: null, reason: null, note: null, notedAt: null, asked: null } }),
     prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true }),
     prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } }),
   ]);
@@ -249,7 +249,7 @@ export async function noteRedo(userId: string, itemId: string, input: { reason: 
     const data = { reason: reason.code, note, notedAt: now, asked: input.asked ? replyTo(input.asked, reason.code) : replyAfterEdit(before?.asked ?? null, reason.code) };
     // Từng bước có điều kiện trong câu cập nhật, để không đè lên lượt làm lại vừa nộp ở máy khác
     if (reason.group.careless) await tx.redoItem.updateMany({ where: { ...own, doneAt: null, tries: 0 }, data: { doneAt: now, selfClosed: true } });
-    else await tx.redoItem.updateMany({ where: { ...own, selfClosed: true }, data: { doneAt: null, selfClosed: false, dueAt: nextDue(now), remindedAt: null } });
+    else await tx.redoItem.updateMany({ where: { ...own, selfClosed: true }, data: { doneAt: null, selfClosed: false, putAwayAt: null, dueAt: nextDue(now), remindedAt: null } });
     if ((await tx.redoItem.updateMany({ where: own, data })).count !== 1) return { success: false, error: "Không tìm thấy câu này. Em tải lại trang nhé." };
     const item = await tx.redoItem.findUniqueOrThrow({ where: { id: itemId }, select: { doneAt: true, dueAt: true, attemptId: true, questionId: true } });
     // Câu này em từng tự lưu kèm ghi chú: ghi chú mới thay ghi chú cũ, để hai chỗ không lệch nhau

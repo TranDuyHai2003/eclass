@@ -23,7 +23,7 @@ export default async function TeacherErrorBookPage({ params, searchParams }: { p
   if ((await searchParams).xem === "hoc-sinh") {
     const mark = (i: (typeof book.items)[number]) => ({ ...i, itemId: PREVIEW + i.itemId });
     const cover = await coverInfo(student.id);
-    return <StudentNotebook preview book={{ ...book, items: book.items.map(mark), saved: book.saved.map(mark) }} cover={session.user.isDemo ? { ...cover, goal: null } : cover} />;
+    return <StudentNotebook preview book={{ ...book, items: book.items.map(mark), saved: book.saved.map(mark) }} cover={cover} />;
   }
   return (
     <div className="space-y-5">

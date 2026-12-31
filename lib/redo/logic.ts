@@ -1,6 +1,6 @@
 /** Phần tính toán thuần của "làm lại câu sai" (không DB). */
 import { addDays, startOfVnDay, vnDay } from "@/shared/vn-date";
-import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
+import { checkAnswerMatch, checkSubQuestionCorrect, shortAnswerOptions } from "@/lib/answer-match";
 import { REDO_DAYS, REDO_TYPES } from "./config";
 
 /** 0:00 giờ Việt Nam của ngày thứ ba kể từ hôm nay: nộp tối thứ Hai thì cả ngày thứ Năm đều làm lại được */
@@ -51,6 +51,14 @@ export const questionLabel = (sectionName: string, n: number, order: number, sec
 export function carelessLost(qs: { points: number; awarded: number; careless: boolean }[]): number {
   const max = qs.reduce((s, q) => s + q.points, 0);
   return max > 0 ? (qs.reduce((s, q) => (q.careless ? s + Math.max(0, q.points - q.awarded) : s), 0) / max) * 10 : 0;
+}
+
+/** Đáp án đúng viết cho em đọc: "D", "0,5", "a) Đúng, b) Sai" */
+export function rightText(q: Pick<GradableQuestion, "type" | "correctAnswer" | "subQuestions">): string {
+  const word = (v: string) => (/^(t|true|đ|đúng)$/i.test(v.trim()) ? "Đúng" : /^(f|false|s|sai)$/i.test(v.trim()) ? "Sai" : v.trim());
+  if (q.type === "MULTIPLE_CHOICE_GROUP") return q.subQuestions.map((s, i) => `${String.fromCharCode(97 + i)}) ${word(s.correctAnswer)}`).join(", ");
+  const right = q.correctAnswer?.trim() ?? "";
+  return q.type === "TRUE_FALSE" ? word(right) : q.type === "SHORT_ANSWER" ? shortAnswerOptions(right)[0] ?? right : right;
 }
 
 /** Dạng chữ để lưu nhật ký */

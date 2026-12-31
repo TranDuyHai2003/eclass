@@ -40,7 +40,7 @@ const teacher = await prisma.user.create({ data: { email: `${TAG}gv@test.local`,
 const student = await prisma.user.create({ data: { email: `${TAG}hs@test.local`, name: "Trần Thử An", role: "STUDENT", isApproved: true, classId: cls.id } });
 const course = await prisma.course.create({ data: { title: `${TAG}khoá 12`, userId: teacher.id, isPublished: true, classes: { connect: { id: cls.id } }, chapters: { create: { title: "Chương 5: OXYZ", isPublished: true, lessons: { create: { title: "Bài 1", isPublished: true } } } } }, include: { chapters: { include: { lessons: true } } } });
 const lessonId = course.chapters[0].lessons[0].id;
-const test = await prisma.test.create({ data: { title: "Đề thử", lessonId, pdfUrl: `${BASE_URL}/khong-co-file.pdf`, duration: 30, showAnswers: true, sections: { create: { name: "Phần 1", questions: { create: [
+const test = await prisma.test.create({ data: { title: "Đề thử", lessonId, pdfUrl: `${BASE_URL}/de-thu-lam-lai.pdf`, duration: 30, showAnswers: true, sections: { create: { name: "Phần 1", questions: { create: [
   { position: 0, type: "MULTIPLE_CHOICE", category: "Hình học", subCategory: "Góc hai mặt phẳng", correctAnswer: "B" },
   { position: 1, type: "SHORT_ANSWER", correctAnswer: "0,5" },
   { position: 2, type: "MULTIPLE_CHOICE_GROUP", subQuestions: { create: ["T", "F", "T", "F"].map((correctAnswer, position) => ({ correctAnswer, position, type: "TRUE_FALSE" })) } },
@@ -51,9 +51,30 @@ const attempt = await prisma.studentAttempt.create({ data: { userId: student.id,
 const tokenOf = (u) => encode({ salt: "authjs.session-token", secret: process.env.AUTH_SECRET, token: { sub: u.id, role: u.role, isApproved: true }, maxAge: 3600 });
 
 const b = await openBrowser({ baseUrl: BASE_URL, token: await tokenOf(student), width: 390, height: 800 });
+/** Đề thử in ra PDF ngay tại chỗ rồi trả thẳng cho trình duyệt: không phải để file đề trong kho mã */
+const cau = (n, stem, options) => `<p><b>Câu ${n}.</b> ${stem}</p><p class="o">${options.map((o, i) => `<span><b>${options.length === 4 && n !== 3 ? `${"ABCD"[i]}.` : `${"abcd"[i]})`}</b> ${o}</span>`).join("")}</p>`;
+await b.send("Page.setDocumentContent", { frameId: (await b.send("Page.getFrameTree")).result.frameTree.frame.id, html: `<meta charset="utf-8"><style>@page{size:A4;margin:16mm}body{font:12.5pt "Times New Roman"}p{margin:0 0 9px;line-height:1.5}.o{display:flex;margin-bottom:26px}.o span{flex:1}.o.d{display:block}.o.d span{display:block}</style>
+  ${cau(1, "Trong không gian, cho hai mặt phẳng vuông góc với nhau. Hỏi góc giữa hai mặt phẳng đó bằng bao nhiêu độ, biết rằng góc được tính theo quy ước trong sách giáo khoa?", ["45", "90", "60", "30"])}
+  <p><b>Câu 2.</b> Một chiếc bể hình hộp chứa nước đến nửa chiều cao. Tỉ số giữa thể tích nước và thể tích của bể bằng bao nhiêu? Viết kết quả dưới dạng số thập phân.</p><br>
+  ${cau(3, "Cho mặt cầu có bán kính bằng 2. Xét tính đúng sai của các mệnh đề sau.", ["Đường kính bằng 4.", "Diện tích bằng 4.", "Tâm nằm trong mặt cầu.", "Thể tích bằng 2."]).replace('class="o"', 'class="o d"')}
+  ${cau(4, "Mặt cầu có đường kính bằng 10 thì bán kính bằng", ["20", "10", "15", "5"])}` });
+const paper = (await b.send("Page.printToPDF", { preferCSSPageSize: true })).result.data;
+const servePaper = async (page) => {
+  page.on("Fetch.requestPaused", ({ requestId }) => page.send("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/pdf" }], body: paper }));
+  await page.send("Fetch.enable", { patterns: [{ urlPattern: "*de-thu-lam-lai.pdf*" }] });
+};
+await servePaper(b);
 const testid = (id) => `[data-testid="${id}"]`;
 const click = async (sel) => { expect(await b.ev(`const e=document.querySelector(${JSON.stringify(sel)}); if(!e||e.disabled) return false; e.click(); return true;`), `không bấm được ${sel}`); await sleep(300); };
 const waitFor = async (sel) => { for (let i = 0; i < 60; i++) { if (await b.ev(`return !!document.querySelector(${JSON.stringify(sel)})`)) return; await sleep(250); } throw new Error(`không thấy ${sel}`); };
+const until = async (fn, what) => { for (let i = 0; i < 60; i++) { if (await fn()) return; await sleep(250); } throw new Error(what); };
+const seen = (re) => until(async () => re.test(await b.text()), `không thấy ${re}`);
+/** Vào kệ, mở cuốn đầu tiên và chờ đề hiện xong */
+const shelf = () => b.goto("/lam-lai/so-loi", /Kệ sổ của An/);
+const paperShown = () => until(() => b.ev(`return ["flow","image","whole"].includes(document.querySelector('[data-testid="book-question"]')?.dataset.shown)`), "đề không hiện");
+const openBook = async () => { await shelf(); await click("[data-book]"); await waitFor(testid("panel")); await paperShown(); };
+const count = () => b.ev(`return document.querySelector('[data-testid="book-count"]').textContent`);
+const noOverflow = async (name) => { const bad = await b.layoutProblems(); expect(bad.length === 0, `${name}: ${bad.join("; ")}`); };
 const items = () => prisma.redoItem.findMany({ where: { userId: student.id }, orderBy: { question: { position: "asc" } } });
 let score;
 
@@ -70,94 +91,116 @@ try {
     await b.goto("/lam-lai", /Hẹn em quay lại/);
   });
 
-  await step("Chưa tới ngày thì trang chủ không đòi gì; vào sổ lỗi, chưa chọn lý do thì chưa lưu được", async () => {
+  await step("Chưa tới ngày: kệ không đòi gì; mở cuốn thấy từng câu, đề xếp lại dòng, không lộ đáp án", async () => {
     await b.goto("/", /Chào/);
     expect(!(await b.ev(`return !!document.querySelector('${testid("redo-card")}')`)), "chưa tới ngày mà đã nhắc");
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    await click("[data-chapter]");
-    expect(!await b.ev('return !!document.querySelector("[data-testid=chapter-go]")'), "chưa tới hạn mà đã mời ôn");
-    expect(!await b.ev('return !!document.querySelector(".sl-due")'), "câu chưa tới ngày đã hiện nhãn đến hạn");
-    expect(await b.ev('return document.querySelector(".sl-summary strong")?.textContent === "3 câu" && document.querySelector(".sl-list").textContent.split("Đề thử").length === 2'), "tổng câu sai hoặc tên đề không hiện đúng một lần");
-    // Chương mới chỉ có câu chưa ghi lý do: ngăn đó mở sẵn, bấm câu mới thấy đề
-    expect(await b.ev(`return document.querySelectorAll('${testid("book-open")}').length === 3 && !document.querySelector('${testid("book-question")}')`), "ngăn chưa mở sẵn hoặc đề hiện khi chưa bấm");
-    expect(await b.ev('return [...document.querySelectorAll(".sl-row strong")].some(e => e.textContent === "Câu 1 · Góc hai mặt phẳng")'), "câu gập thiếu dạng bài");
-    await click(testid("book-open"));
+    await shelf();
+    expect((await count()) === "3 câu, đã chắc 0", await count());
+    expect(await b.ev(`return !document.querySelector('${testid("today")}') && !!document.querySelector('${testid("rest")}') && !document.querySelector('${testid("shop-open")}')`), "chưa tới hẹn mà đã mời ôn, hoặc em không dùng xu mà thấy Tiệm bìa");
+    await openBook();
+    expect(await b.ev(`return document.querySelector('${testid("page-no")}').textContent === "1 / 3" && document.querySelector("[data-item] h3").textContent.startsWith("Câu 1. Góc hai mặt phẳng")`), "sai câu mở đầu");
+    expect(await b.ev(`return document.querySelector('${testid("book-question")}').dataset.shown`) === "flow", "đề không xếp lại được dòng");
+    const said = await b.ev('return document.querySelector(".de").getAttribute("aria-label")');
+    expect(/góc giữa hai mặt phẳng đó/.test(said) && !/Câu 2/.test(said), `đề sai câu: ${said}`);
+    expect(!/Đáp án/.test(await b.text()), "lộ đáp án khi chưa mở lời giải");
+    for (const w of [320, 390, 1366]) {
+      await b.setSize(w, 844);
+      await sleep(400);
+      await noOverflow(`mở sách ${w}`);
+      expect(await b.ev(`const box = document.querySelector(".de").getBoundingClientRect(); return [...document.querySelectorAll(".de canvas")].every((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.left >= box.left - 1 && r.right <= box.right + 1; })`), `chữ của đề tràn khung ở ${w}`);
+      await b.screenshot(path.join(SHOTS, `sach-${w}.png`));
+    }
+    await b.setSize(390, 800);
+    await click(testid("next"));
+    await paperShown();
+    expect(await b.ev(`return document.querySelector('${testid("page-no")}').textContent`) === "2 / 3", "không lật được trang");
+    await click(testid("prev"));
+  });
+
+  await step("Ghi lý do ngay trong sách, lọc theo loại, sửa lại bằng cách bấm vào ghi chú", async () => {
+    await openBook();
+    const id = await b.ev('return document.querySelector("[data-item]").dataset.item');
+    await click(testid("note-open"));
     await waitFor(testid("reason-picker"));
-    expect(await b.ev(`return !document.querySelector('${testid("reason-save")}') && document.querySelectorAll("[data-quick]").length === 4 && !document.querySelector("[data-group]")`), "bước đầu chỉ hiện bốn lý do nhanh");
-    expect(await b.ev(`const arrows = [...document.querySelectorAll(".sl-row > svg:last-child")];
-      return arrows.length === 3 && arrows.every(a => Math.abs(a.getBoundingClientRect().right - arrows[0].getBoundingClientRect().right) < 1)`), "mũi tên câu mở lệch cột");
     await b.fill(testid("quick-note"), "Đọc lại điều kiện");
-    await click(".sl-toolbar button");
-    expect((await items()).every((x) => !x.note), "chưa chọn lý do mà đã lưu nháp lên máy chủ");
-    await click(testid("resume-note"));
-    expect(await b.ev(`return document.querySelector('${testid("quick-note")}').value === "Đọc lại điều kiện"`), "mất lời nhắn khi chuyển mục");
+    await noOverflow("ghi lý do");
+    expect((await items()).every((x) => !x.note), "chưa chọn lý do mà đã lưu");
     await click('[data-quick="SO.BASIC"]');
-    await waitFor(".sl-entry blockquote");
-    expect(await b.ev('return !document.querySelector(".sl-drafts")'), "đã lưu mà vẫn hiện lời nhắn nháp");
-    expect((await items()).some((x) => x.reason === "SO.BASIC" && x.note === "Đọc lại điều kiện"), "chưa lưu lý do nhanh");
-    expect(await b.ev(`return !!document.querySelector('.sl-shelf[data-on] [data-shelf="forget"]')`), "câu vừa ghi chưa sang ngăn Quên cách làm");
-    const edited = await b.ev('return document.querySelector(".sl-entry[data-open=true]").dataset.item');
-    await click(testid("book-edit"));
+    await waitFor(".tay");
+    const row = (await items()).find((x) => x.id === id);
+    expect(row.reason === "SO.BASIC" && row.note === "Đọc lại điều kiện", "chưa lưu lý do");
+    await click('[data-filter="forget"]');
+    expect(await b.ev(`return document.querySelector('${testid("page-no")}').textContent === "1 / 1" && document.querySelector("[data-item]").dataset.item`) === id, "lọc sai loại");
+    await click(testid("note-open"));
     await click(testid("reason-change"));
     await click(testid("reason-more"));
     await click('[data-group="CT"]');
-    // Bài thuộc chương Oxyz → lỗi riêng của Oxyz đứng trước lỗi chung
     expect(await b.ev(`return document.querySelector("[data-reason]").dataset.reason.startsWith("OX12.")`), "chưa đưa lỗi của đúng chương lên đầu");
-    let bad = await b.layoutProblems();
-    expect(bad.length === 0, bad.join("; "));
     await b.setSize(320, 800);
-    await waitFor(testid("redo-label"));
-    await waitFor(".sl-sheet > div");
-    const narrow = await b.layoutProblems();
-    expect(narrow.length === 0, `Mở đề ở 320px: ${narrow.join("; ")}`);
-    expect(await b.ev(`const sheet = document.querySelector('[data-testid="book-question"]');
-      const box = sheet.parentElement.getBoundingClientRect(), rect = sheet.getBoundingClientRect();
-      return rect.width > 0 && rect.left >= box.left && rect.right <= box.right;`), "đề vượt khung câu ở 320px");
+    await noOverflow("lỗi cụ thể 320");
     await b.setSize(390, 800);
-    await click(testid("reason-back"));
-    await click('[data-group="CACH"]');
-    await click('[data-reason="CACH.OTHER"]');
-    expect(await b.ev(`return document.querySelector('${testid("reason-note")}').value === "Đọc lại điều kiện"`), "đổi loại làm mất lời nhắn");
-    await b.fill(testid("reason-note"), "");
-    expect(await b.ev(`return document.querySelector('${testid("reason-save")}').disabled`), "lỗi khác mà chưa ghi gì thì chưa được lưu");
-    await click(testid("reason-change"));
-    await click(testid("reason-back"));
-    await click('[data-group="CT"]');
     await click('[data-reason="OX12.DISTABS"]');
     await b.fill(testid("reason-note"), "quên công thức khoảng cách");
-    const problems = await b.layoutProblems();
-    expect(problems.length === 0, problems.join("; "));
     await click(testid("reason-save"));
-    await waitFor(".sl-entry blockquote");
-    expect(/quên công thức khoảng cách/.test(await b.text()), "thiếu lời nhắn sau khi lưu");
-    // Sửa trong cùng ngăn giữ nguyên câu đang đọc. Chỉ khi vào lại chương mới chọn ngăn đầu.
-    expect(await b.ev('return document.querySelector(".sl-shelf[data-on] [data-shelf=forget] ~ .sl-list .sl-entry[data-open=true]")?.dataset.item') === edited, "sửa lời nhắn làm mất câu đang mở trong Quên cách làm");
-    await click(".sl-toolbar button");
-    await click("[data-chapter]");
-    expect(await b.ev('return !!document.querySelector(".sl-shelf[data-on] [data-shelf=none]")'), "chương nhiều ngăn chưa mở ngăn đầu có bài");
-    expect(await b.ev('return document.querySelectorAll(".sl-shelf[data-on] [data-item]").length === 2 && !document.querySelector(".sl-entry[data-open=true]")'), "phải hiện hai câu chưa ghi lý do và chưa mở đề");
-    expect(await b.ev('return !!document.querySelector(".sl-summary [data-testid=book-tab-notes]") && !!document.querySelector(".sl-summary ~ .sl-shelves")'), "lọc ghi chú phải nằm trước các ngăn");
-    await click(testid("book-tab-notes"));
-    expect(await b.ev('return document.querySelectorAll("[data-item]").length === 1'), "lọc lời nhắn sai");
-    expect((await items()).filter((x) => x.reason === "OX12.DISTABS" && !x.doneAt).length === 1, "chưa vững thì phải còn mở");
-    const current = await b.ev('return document.querySelector("[data-item]").dataset.item');
-    expect(current === edited, "lọc ghi chú không trả về đúng câu vừa sửa");
-    await click(testid("book-open"));
-    await click(testid("book-solution"));
-    expect(await b.waitText(/Đã ghi vào sổ lỗi/), "chưa mở lời giải từ sổ");
-    await b.ev("history.back()");
-    await waitFor('[data-testid="book-tab-notes"][aria-pressed="true"]');
-    expect(await b.ev('return document.querySelector("[data-item]").dataset.item') === current, "quay lại sai câu");
-    expect(await b.ev('return !!document.querySelector(".sl-shelves")'), "mất chương khi xem lời giải");
-    await click(".sl-toolbar button");
-    await b.fill(testid("book-search"), "quên công thức");
-    await waitFor(testid("book-open"));
-    await click(testid("book-open"));
-    await click(testid("book-solution"));
-    expect(await b.waitText(/Đã ghi vào sổ lỗi/), "chưa mở lời giải từ tìm kiếm");
-    await b.ev("history.back()");
-    await waitFor('[data-open="true"] [data-testid="book-solution"]');
-    expect(await b.ev('return document.querySelector(".sl-search input")?.value === "quên công thức" && document.querySelector("[data-open=true]").dataset.item') === current, "mất tìm kiếm khi quay lại");
+    await seen(/quên công thức khoảng cách/);
+    expect((await items()).find((x) => x.id === id).reason === "OX12.DISTABS", "chưa đổi lý do");
+    // Kệ và hộp ở ngăn dưới đếm theo ngay
+    await click(testid("panel-close"));
+    expect(await b.ev('return document.querySelector(".hop [data-shelf=forget] b").textContent === "1"'), "hộp Quên cách làm chưa đếm");
+    await click(".hop [data-shelf=forget]");
+    await waitFor(testid("panel"));
+    expect(await b.ev('return document.querySelector("[data-item]").dataset.item') === id, "hộp mở sai câu");
+  });
+
+  await step("Xem lời giải, chibi rủ làm lại, em chắc rồi thì cất, lấy lại được", async () => {
+    await openBook();
+    const id = await b.ev('return document.querySelector("[data-item]").dataset.item');
+    await click(testid("solution-toggle"));
+    await seen(/Đáp án: B/);
+    await waitFor(testid("buddy-yes"));
+    await click(testid("buddy-yes"));
+    await waitFor(testid("round"));
+    expect(/Tự làm lại/.test(await b.text()) && !/Đáp án/.test(await b.text()), "làm lại mà còn thấy đáp án");
+    expect(await b.ev(`return document.querySelector('${testid("round-check")}').disabled`), "chưa chọn mà đã kiểm tra được");
+    await b.click(/^B$/);
+    await click(testid("round-check"));
+    await waitFor(testid("round-sure"));
+    expect(!(await items()).find((x) => x.id === id).doneAt, "chưa tới hẹn mà đã ghi là làm lại đúng");
+    await b.screenshot(path.join(SHOTS, "chibi-390.png"));
+    await click(testid("round-sure"));
+    await until(async () => (await items()).find((x) => x.id === id).putAwayAt, "chưa cất");
+    await click(testid("panel-close"));
+    expect((await count()) === "2 câu, đã chắc 1", await count());
+    await click(testid("recent"));
+    await click(testid("take-back"));
+    await until(async () => !(await items()).find((x) => x.id === id).putAwayAt, "chưa lấy lại");
+    expect(!(await items()).find((x) => x.id === id).doneAt, "lấy lại mà câu vẫn bị gạch");
+    await click(testid("panel-close"));
+    // Bấm Em chắc rồi thì hỏi lại một lần
+    await click("[data-book]");
+    await click(testid("sure"));
+    await waitFor(testid("ask"));
+    await noOverflow("hỏi lại");
+    await click(testid("sure-no"));
+    expect((await items()).every((x) => !x.putAwayAt), "bấm Để lại mà vẫn cất");
+  });
+
+  await step("Có câu tương tự thì làm câu đó, không đụng câu cũ", async () => {
+    const other = await prisma.test.create({ data: { title: "Đề khác", courseId: (await prisma.course.create({ data: { title: `${TAG}khoá khác`, userId: teacher.id } })).id, pdfUrl: `${BASE_URL}/de-thu-lam-lai.pdf`, duration: 30, showAnswers: true, sections: { create: { name: "Phần 1", questions: { create: [0, 1, 2, 3].map((position) => ({ position, type: "MULTIPLE_CHOICE", correctAnswer: "D" })) } } } }, include: { sections: { include: { questions: { orderBy: { position: "asc" } } } } } });
+    await prisma.questionHint.create({ data: { questionId: qs[0].id, level: "CB", answer: "B", twinId: other.sections[0].questions[3].id } });
+    await openBook();
+    await click(testid("solution-toggle"));
+    await waitFor(testid("buddy-yes"));
+    expect(/một câu tương tự/.test(await b.text()), "chibi chưa mời câu tương tự");
+    await click(testid("buddy-yes"));
+    await paperShown();
+    expect(/đường kính bằng 10/.test(await b.ev('return document.querySelector(".mo .de").getAttribute("aria-label")')), "hiện sai câu tương tự");
+    await b.click(/^A$/);
+    await click(testid("round-check"));
+    await waitFor(testid("round-back"));
+    expect(/đáp án là D/.test(await b.text()), "chưa nói đáp án đúng");
+    expect((await items()).every((x) => !x.tries && !x.doneAt), "câu tương tự lại ghi vào câu cũ");
+    await prisma.questionHint.deleteMany({ where: { questionId: qs[0].id } });
   });
   // step ghi nhận lỗi rồi chạy tiếp, nên dọn dữ liệu thử cả khi một kiểm tra thất bại.
   await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
@@ -185,16 +228,11 @@ try {
   await step("Đáp án bẫy: màn chữa bài hỏi em có nhầm chỗ đó không, một chạm là ghi xong", async () => {
     await prisma.studentAnswer.updateMany({ where: { attemptId: attempt.id, questionId: qs[0].id }, data: { answerProvided: "A" } });
     await prisma.questionHint.create({ data: { questionId: qs[0].id, level: "CB", answer: "B", traps: { A: { reason: "OX12.DIR", why: "đọc thẳng các mẫu số" } } } });
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    await click("[data-chapter]");
-    const trapped = (await items()).find((x) => x.questionId === qs[0].id);
-    await click(`[data-item="${trapped.id}"] [data-testid="book-open"]`);
-    expect(await b.ev('return document.querySelector("[data-testid=guess-box]")?.textContent.includes("Có phải em")'), "mở câu chưa thấy câu hỏi xác nhận");
+    await openBook();
+    await click(testid("note-open"));
+    expect(await b.ev('return document.querySelector("[data-testid=guess-box]")?.textContent.includes("Có phải em")'), "trong sổ chưa thấy câu hỏi xác nhận");
     await click(testid("guess-other"));
-    await b.fill(testid("quick-note"), "Xem lại dấu");
-    await click(testid("book-edit"));
-    await click(testid("resume-note"));
-    expect(await b.ev('return document.querySelector("[data-testid=quick-note]")?.value === "Xem lại dấu" && !document.querySelector("[data-testid=guess-box]")'), "gợi ý che bản nháp");
+    await waitFor(testid("quick-note"));
     await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[0].id}`, /Em chọn A\. Có phải em đọc thẳng các mẫu số\?/);
     const problems = await b.layoutProblems();
     expect(problems.length === 0, problems.join("; "));
@@ -225,7 +263,7 @@ try {
     await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null, doneAt: null, selfClosed: false } });
   });
 
-  await step("Câu làm đúng: một chạm lưu vào sổ, nhắn mình, thấy trong sổ, đổi bìa", async () => {
+  await step("Câu làm đúng: một chạm lưu vào sổ, nhắn mình, thấy trong hộp Câu hay, bỏ lưu được", async () => {
     await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[3].id}`, /Lưu vào sổ/);
     await click(testid("keep"));
     await waitFor(testid("keep-box"));
@@ -233,212 +271,82 @@ try {
     await b.fill(testid("keep-text"), "Cách này nhanh hơn");
     await click(testid("keep-save"));
     for (let i = 0; i < 40 && !(await prisma.savedQuestion.findFirst({ where: { userId: student.id, note: "Cách này nhanh hơn" } })); i++) await sleep(250);
-    await b.goto("/lam-lai/so-loi", /Trần Thử An/);
-    await waitFor(testid("rest"));
-    // Em online chưa được bật xu thì chỉ thấy bìa miễn phí
-    await click(testid("cover-edit"));
-    const onlyCurrent = (id) => b.ev(`const marks = document.querySelectorAll("[data-cover] .sl-current");
-      return marks.length === 1 && marks[0].textContent === "Đang dùng" &&
-        marks[0].closest("[data-cover]").dataset.cover === "${id}"`);
-    expect(await b.ev('return !document.querySelector(".sl-goal") && !!document.querySelector(".sl-skins-plain .sl-skin-art .sl-current")'), "mở trang trí tự bung mục tiêu hoặc thiếu huy hiệu trên ô màu");
-    expect(await onlyCurrent("blue"), "chưa lưu bìa phải đánh dấu duy nhất bìa xanh mặc định");
-    expect(await b.ev(`return document.querySelectorAll("[data-cover]").length === 5 && !document.querySelector('${testid("cover-xu")}')`), "em không dùng xu mà vẫn thấy bìa bán");
-    await prisma.user.update({ where: { id: student.id }, data: { studentType: "OFFLINE" } });
-    // Mua một bìa bằng xu: thấy giá, ướm thử không mất gì, bấm mua mới trừ; thiếu xu thì nút khoá
-    await prisma.pointWallet.upsert({ where: { userId: student.id }, create: { userId: student.id, balance: 150 }, update: { balance: 150 } });
-    await b.goto("/lam-lai/so-loi", /Trần Thử An/);
-    const xu = async () => (await prisma.pointWallet.findUnique({ where: { userId: student.id } })).balance;
-    await b.setSize(390, 844);
-    await click(".sl-goal-empty");
-    expect(await b.ev('return !!document.querySelector(".sl-label input") && !document.querySelector(".sl-cover-edit")'), "sửa mục tiêu phải mở bảng trang trí");
-    await click(testid("cover-edit"));
-    await b.ev(`document.querySelector('[data-cover="hoang-hon"]').click()`);
-    await waitFor('[data-cover="hoang-hon"][aria-pressed=true]');
-    expect(await b.ev(`const tile = document.querySelector('[data-cover="hoang-hon"]');
-      const box = tile.getBoundingClientRect(), strip = tile.parentElement.getBoundingClientRect();
-      return box.left >= strip.left + 5 && box.right <= strip.right - 5 &&
-        document.querySelector('[data-cover="blue"] .sl-current')?.textContent === "Đang dùng"`), "khuất bìa thử hoặc mất dấu bìa đang dùng");
-    for (const [color, action] of [["pho-dem", "cover-buy"], ["night", "cover-save"]]) {
-      await b.ev(`document.querySelector('[data-cover="${color}"]').scrollIntoView({block:"nearest", inline:"nearest"})`);
-      await click(`[data-cover="${color}"]`);
-      expect(await b.ev(`return document.querySelector("[data-cover-now]").dataset.coverNow === "${color}" &&
-        document.querySelector(".sl-art").getBoundingClientRect().top >= 0 &&
-        document.querySelector('[data-testid="${action}"]').getBoundingClientRect().bottom <= innerHeight`), "khuất bìa hoặc nút khi thử " + color);
-    }
-    await b.ev('document.querySelector(".sl-skins").scrollLeft = 0');
-    await click('[data-cover="dem-sao"]');
-    expect(await b.ev('return document.querySelector("[data-cover-now]").dataset.coverNow') === "dem-sao" && (await xu()) === 150, "ướm thử mà đã trừ xu");
-    expect(/Đang thử/.test(await b.text()), "bìa chưa mua thiếu nhãn thử");
-    expect(await b.ev(`return document.querySelectorAll("[data-cover] .lucide-check").length === 1 &&
-      !!document.querySelector(".sl-current .lucide-check") && !!document.querySelector(".sl-fitting .lucide-eye")`),
-      "chỉ bìa đang dùng có dấu tích, bìa thử dùng hình mắt");
-    expect(await b.ev(`return [...document.querySelectorAll(".sl-current,.sl-fitting")].length === 2 &&
-      [...document.querySelectorAll(".sl-current,.sl-fitting")].every(mark => {
-        const tile = mark.parentElement.getBoundingClientRect(), r = mark.getBoundingClientRect();
-        return mark.querySelector("svg") && r.left >= tile.left + tile.width / 2 && r.bottom <= tile.top + tile.height / 2;
-      })`), "dấu chọn che tâm bìa");
-    await b.fill(testid("cover-goal"), "Ôn hình học");
-    await click(testid("goal-save"));
-    await waitFor('[data-testid="cover-buy"]:not(:disabled)');
-    const goal = await prisma.redoCover.findUnique({ where: { userId: student.id } });
-    expect(goal?.goal === "Ôn hình học" && goal.color === "blue" && (await xu()) === 150, "lưu mục tiêu làm đổi bìa hoặc xu");
-    await click("[data-chapter]");
-    await click(".sl-toolbar button");
-    await waitFor('[data-cover-now="blue"]');
-    await click(testid("cover-edit"));
-    await click('[data-cover="dem-sao"]');
-    await click(testid("cover-buy"));
-    await waitFor(testid("cover-save"));
-    expect((await xu()) === 50 && (await prisma.userItem.count({ where: { userId: student.id, itemId: "so-bia-dem-sao" } })) === 1, "mua sai");
-    await waitFor('[data-cover="anh-dao"]:not(:disabled)');
-    await click('[data-cover="anh-dao"]');
-    expect(await onlyCurrent("dem-sao"), "thử bìa khác phải giữ dấu trên bìa vừa mua");
-    expect(await b.ev(`return document.querySelector('${testid("cover-buy")}').disabled`) && /còn thiếu 50 xu/.test(await b.text()), "thiếu xu mà vẫn mua được");
-    await click(testid("cover-edit"));
-    expect(await b.ev('return document.querySelector("[data-cover-now]").dataset.coverNow') === "dem-sao", "đóng ô chọn bìa thì phải về bìa đang dùng");
-    await click(testid("cover-edit"));
-    for (const w of [320, 390, 1366]) {
-      await b.setSize(w, 844);
-      await sleep(300);
-      const bad = await b.layoutProblems();
-      expect(await b.ev(`const tiles = [...document.querySelectorAll(".sl-skins-plain button")];
-        return !document.querySelector(".sl-goal") && tiles.length === 5 &&
-          tiles.every(t => t.offsetTop === tiles[0].offsetTop && t.offsetHeight >= 44 && t.scrollWidth <= t.clientWidth + 1)`), "bìa trơn lệch hàng hoặc tràn ở " + w);
-      if (w <= 390) {
-        expect(await b.ev(`return getComputedStyle(document.querySelector(".sl-skins")).scrollbarWidth === "none" &&
-          [...document.querySelectorAll(".sl-skins-plain b")].every(name => name.offsetHeight === 34)`), "thanh cuộn hoặc tên màu lệch hàng ở " + w);
-        for (const end of [false, true]) {
-          await b.ev(`const s = document.querySelector(".sl-skins"); s.scrollLeft = ${end} ? s.scrollWidth : 0`);
-          await sleep(300);
-          expect(await b.ev('return !!document.querySelector(".sl-cover-edit h2 small")') === !end, "gợi ý vuốt sai ở " + w);
-        }
-      }
-      expect(bad.length === 0, `chọn bìa ${w}: ${bad.join("; ")}`);
-    }
-    await b.setSize(390, 844);
-    await click('[data-cover="green"]');
-    await click(".sl-goal-empty");
-    await b.fill(testid("cover-goal"), "8 điểm Toán");
-    await click(testid("cover-save"));
-    for (let i = 0; i < 40 && !/8 điểm Toán/.test(await b.text()); i++) await sleep(250);
-    const c = await prisma.redoCover.findUnique({ where: { userId: student.id } });
-    expect(c?.color === "green" && c.goal === "8 điểm Toán", "chưa lưu bìa");
-    for (const w of [320, 390, 1366]) {
-      await b.setSize(w, 844);
-      await sleep(300);
-      const bad = await b.layoutProblems();
-      expect(bad.length === 0, `${w}: ${bad.join("; ")}`);
-      await b.screenshot(path.join(SHOTS, `so-${w}.png`));
-    }
-    await b.setSize(390, 844);
-    await click('.sl-tiles [data-shelf="saved"]');
-    expect(/Cách này nhanh hơn/.test(await b.text()), "không thấy câu đã lưu");
-    await click(testid("book-open"));
-    expect(await b.ev('return document.querySelector(".sl-row strong").textContent === "Câu 4 · Mặt cầu"'), "câu tự lưu thiếu dạng bài");
-    await waitFor(testid("saved-try"));
-    await waitFor(".sl-sheet > div");
-    expect(await b.ev(`const row = document.querySelector(".sl-entry[data-open]");
-      const image = row.querySelector(".sl-sheet > div");
-      const status = row.querySelector(".sl-status");
-      return !row.querySelector('[aria-label="Phóng to đề"],[aria-label="Thu nhỏ đề"]')
-        && row.querySelector(".sl-row [data-testid=redo-label]") && !image.querySelector("[data-testid=redo-label]")
-        && image.getBoundingClientRect().top - status.getBoundingClientRect().bottom <= 20;`), "lặp tiêu đề hoặc còn thanh công cụ riêng ở 390px");
-    expect(await b.ev('return !document.querySelector("[data-testid=saved-send]")'), "chưa chọn đáp án đã hiện nút kiểm tra");
-    await b.click(/^A$/);
-    expect(await b.ev('return document.querySelector("[data-testid=saved-send]")?.textContent.trim() === "Kiểm tra"'), "chọn đáp án chưa hiện Kiểm tra");
-    await click(testid("saved-send"));
-    expect(await b.waitText(/Chưa đúng\. Em thử lại/), "chưa báo sai");
+    await shelf();
+    expect((await count()) === "4 câu, đã chắc 0" && await b.ev('return document.querySelector(".hop [data-shelf=saved] b").textContent') === "1", "câu hay chưa vào kệ");
+    await click(".hop [data-shelf=saved]");
+    await waitFor(testid("panel"));
+    await seen(/Cách này nhanh hơn/);
+    await click(testid("solution-toggle"));
+    await seen(/Đáp án: D/);
+    await click(testid("buddy-yes"));
     await b.click(/^D$/);
-    await click(testid("saved-send"));
-    await waitFor(testid("saved-right"));
+    await click(testid("round-check"));
+    await waitFor(testid("round-keep"));
     expect(!!(await prisma.savedQuestion.findFirst({ where: { userId: student.id } }))?.doneAt, "tự làm đúng mà chưa ghi ngày");
-    await click(".sl-toolbar button");
-    expect(await b.ev('return document.querySelector("[data-testid=book-tab-done] b")?.textContent === "1" && document.querySelector(".sl-cover-foot p").textContent.includes("1 câu")'), "chưa tính câu tự làm đúng");
-    await click(testid("book-tab-done"));
-    await waitFor('[data-state="saved"]');
-    await click(".sl-toolbar button");
-    await click("[data-chapter]");
-    await click(testid("book-tab-notes"));
-    await click('[data-state="saved"] [data-testid="book-open"]');
-    await click(testid("book-edit"));
-    await b.fill(testid("keep-text"), "");
-    await click(testid("keep-save"));
-    await waitFor('.sl-shelf[data-on] [data-state="saved"][data-open="true"]');
-    expect(await b.ev('return !document.querySelector(".sl-entry blockquote")'), "xóa ghi chú chưa trở về câu hay");
-    await click(testid("book-edit"));
+    await click(testid("round-keep"));
+    await click(testid("note-open"));
     await click(testid("keep-remove"));
-    expect(await b.ev('return !document.querySelector("[data-state=saved]")'), "câu vẫn hiện sau khi bấm bỏ lưu");
-    for (let i = 0; i < 40 && (await prisma.savedQuestion.count({ where: { userId: student.id } })); i++) await sleep(250);
-    expect(await b.ev('return document.querySelectorAll("[data-item]").length === 0'), "bỏ lưu mà vẫn hiện");
-    expect(await prisma.savedQuestion.count({ where: { userId: student.id } }) === 0, "đã ẩn câu nhưng chưa bỏ lưu");
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    expect(await b.ev('return document.querySelector(".sl-tiles [data-shelf=saved]")?.disabled && document.querySelector("[data-chapter] .sl-count")?.textContent === "3 câu"'), "tải lại sổ phải còn đủ ba câu sai và ngăn câu hay trống");
+    await until(async () => !(await prisma.savedQuestion.count({ where: { userId: student.id } })), "chưa bỏ lưu");
+    await shelf();
+    expect((await count()) === "3 câu, đã chắc 0", "bỏ lưu mà vẫn đếm");
   });
 
-  await step("Từ chương, ôn một chạm và tự làm trước khi xem ghi chú", async () => {
-    const [target] = await items();
-    const note = "Gọi tâm trước rồi mới tính bán kính";
-    await prisma.redoItem.update({ where: { id: target.id }, data: { note, reason: "SO.BASIC", dueAt: new Date(Date.now() - 1000) } });
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    await b.setSize(320, 800);
-    await click("[data-chapter]");
-    await waitFor(".sl-summary [data-testid=chapter-go]");
-    expect(await b.ev(`const link = document.querySelector("[data-testid=chapter-go]");
-      return link.getBoundingClientRect().height >= 44 && link.getBoundingClientRect().right <= innerWidth
-        && new URL(link.href).searchParams.get("cau") === ${JSON.stringify(target.id)};`), "nút ôn sai câu hoặc không vừa ở 320px");
-    await click(testid("chapter-go"));
-    await waitFor(testid("redo-submit"));
-    expect((await b.text()).includes("Tự làm trước") && !(await b.text()).includes(note), "không mở thẳng đề hoặc lộ ghi chú");
-    await b.click(/^B$/);
-    expect(!await b.isDisabled(/^Trả lời$/) && !(await b.text()).includes(note) && !await b.ev('return !!document.querySelector("[data-testid=redo-guess]")'), "lộ gợi ý khi chọn đáp án");
-    await b.setSize(390, 800);
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    await click("[data-chapter]");
-    await click('[data-shelf="forget"]');
-    expect(await b.ev(`return !!document.querySelector('.sl-shelf[data-on] [aria-label="Có ghi chú"]')`) && !(await b.text()).includes(note), "ngăn làm lộ ghi chú");
-    const high = (await items()).find(item => item.id !== target.id);
-    expect(await b.ev(`const row = document.querySelector('[data-item="${target.id}"] .sl-row');
-      const due = row?.querySelector(".sl-due");
-      return due?.innerText === "Đến hạn ôn" && due.offsetHeight >= 13 && due.scrollWidth <= due.clientWidth;`),
-      "thiếu nhãn đến hạn đọc được ở câu cần ôn");
-    for (const width of [320, 390]) {
-      await b.setSize(width, 800);
-      expect(await b.ev(`const row = document.querySelector('[data-item="${target.id}"] .sl-row');
-        const title = row.querySelector("strong"), original = title.textContent;
-        try {
-          title.textContent = "Câu 9 · Khoảng cách hai mặt phẳng song song";
-          return title.scrollHeight <= title.clientHeight + 1 && title.scrollWidth <= title.clientWidth + 1 &&
-            title.offsetHeight <= 2 * parseFloat(getComputedStyle(title).lineHeight) + 1 &&
-            row.offsetHeight >= 44 && row.getBoundingClientRect().right <= innerWidth;
-        } finally { title.textContent = original; }`), "cắt tên Câu 9 hoặc tràn ở " + width);
+  await step("Tiệm bìa: mua một lần bằng xu, thay cho cuốn đầu kệ, thiếu xu thì không mua được", async () => {
+    await prisma.user.update({ where: { id: student.id }, data: { studentType: "OFFLINE" } });
+    await prisma.pointWallet.upsert({ where: { userId: student.id }, create: { userId: student.id, balance: 150 }, update: { balance: 150 } });
+    const xu = async () => (await prisma.pointWallet.findUnique({ where: { userId: student.id } })).balance;
+    const worn = async () => Object.values((await prisma.redoCover.findUnique({ where: { userId: student.id } }))?.chapters ?? {}).join();
+    await shelf();
+    await click(testid("shop-open"));
+    await waitFor('[data-cover="dem-sao"]');
+    expect(await b.ev('return document.querySelectorAll("[data-cover]").length') === 9, "thiếu bìa");
+    await click('[data-cover="dem-sao"]');
+    expect((await xu()) === 150, "chọn xem mà đã trừ xu");
+    for (const w of [320, 390, 1366]) { await b.setSize(w, 844); await sleep(300); await noOverflow(`Tiệm bìa ${w}`); await b.screenshot(path.join(SHOTS, `tiem-${w}.png`)); }
+    await b.setSize(390, 844);
+    await click(testid("cover-buy"));
+    await until(async () => (await xu()) === 50 && (await worn()) === "dem-sao", "mua sai");
+    await waitFor('[data-cover="anh-dao"]:not(:disabled)');
+    await click('[data-cover="anh-dao"]');
+    expect(await b.ev(`return document.querySelector('${testid("cover-buy")}').disabled`) && /còn thiếu 50 xu/.test(await b.text()), "thiếu xu mà vẫn mua được");
+    await click('[data-cover="goc"]');
+    await until(async () => (await worn()) === "", "chưa về bìa gốc");
+    await waitFor('[data-cover="dem-sao"]:not(:disabled)');
+    await click('[data-cover="dem-sao"]');
+    await until(async () => (await worn()) === "dem-sao" && (await xu()) === 50, "thay lại bìa đã mua mà sai");
+    await click(testid("panel-close"));
+    for (const w of [320, 390, 768, 1366]) {
+      await b.setSize(w, 844);
+      await sleep(400);
+      await noOverflow(`kệ ${w}`);
+      await b.screenshot(path.join(SHOTS, `ke-${w}.png`));
     }
-    await prisma.redoItem.update({ where: { id: high.id }, data: { reason: "SO.HIGH" } });
-    await b.goto("/lam-lai/so-loi", /Mục lục/);
-    await click("[data-chapter]");
-    if (!(await b.ev('return !!document.querySelector(".sl-shelf[data-on] [data-shelf=forget]")'))) await click('[data-shelf="forget"]');
-    expect(await b.ev(`const list = document.querySelector(".sl-shelf[data-on] .sl-list");
-      const badges = list.querySelectorAll(".sl-row .sl-high");
-      if (![...list.querySelectorAll(".sl-row")].every(r => r.querySelector("strong").textContent.includes(" · ") &&
-        r.offsetHeight >= 44 && r.scrollWidth <= r.clientWidth + 1 && r.querySelector("strong").offsetHeight < 30)) return false;
-      return !list.querySelector(".sl-group") && list.querySelectorAll(".sl-paper-name").length === 1
-        && badges.length === 1 && badges[0].textContent === "9–10đ"
-        && badges[0].closest("[data-item]").dataset.item === ${JSON.stringify(high.id)};`), "ngăn Quên cách làm còn chia tầng hoặc gắn nhầm mức điểm");
-    await prisma.redoItem.update({ where: { id: high.id }, data: { reason: high.reason } });
-    await prisma.redoItem.update({ where: { id: target.id }, data: { note: target.note, reason: target.reason, dueAt: target.dueAt } });
+    await b.setSize(390, 844);
   });
 
   await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { dueAt: new Date(Date.now() - 1000) } });
 
-  await step("Sổ nói đúng một câu nên thử hôm nay, bấm vào là tới đúng câu đó", async () => {
-    await b.goto("/lam-lai/so-loi", /Gợi ý hôm nay/);
-    const name = await b.ev(`return document.querySelector('[data-testid="today"] h2').firstChild.textContent.split(" · ")[0]`);
-    expect(await b.ev('return document.querySelector("[data-testid=today] h2 small").textContent.includes("Chương 5. Oxyz")'), "gợi ý thiếu chương");
-    expect(await b.ev(`const card = document.querySelector(".sl-today");
-      const tile = [...document.querySelectorAll(".sl-tiles button")].find(el => el.querySelector("span").textContent === card.querySelector(".sl-kicker span").textContent);
-      return !!tile && !tile.disabled && getComputedStyle(card).borderLeftColor === getComputedStyle(tile).borderTopColor;`), "màu gợi ý khác ngăn");
+  await step("Tới hẹn: kệ mời đúng một câu; tổng ôn trộn câu, làm đúng thì ghi như làm lại", async () => {
+    await shelf();
+    await waitFor(testid("today-go"));
     await click(testid("today-go"));
-    await waitFor(testid("redo-label"));
-    expect(await b.ev(`return document.querySelector('[data-testid="redo-label"]').textContent`) === name, "mở nhầm câu");
+    await waitFor(testid("round"));
+    await click(testid("panel-close"));
+    await click(testid("round-all"));
+    await click(testid("round-start"));
+    await waitFor(testid("round"));
+    for (let i = 0; i < 3; i++) {
+      const id = await b.ev(`return document.querySelector('${testid("round")}').dataset.item`), q = (await items()).find((x) => x.id === id).questionId;
+      if (q === qs[0].id) { await b.click(/^B$/); await click(testid("round-check")); await waitFor(testid("round-next")); await click(testid("round-next")); }
+      else await click(testid("round-skip"));
+    }
+    await waitFor(testid("round-done"));
+    expect(/Đúng 1 trên 3 câu/.test(await b.text()), "tổng kết sai");
+    await noOverflow("tổng kết");
+    const list = await items();
+    expect(list.map((x) => !!x.doneAt && !x.selfClosed).join() === "true,false,false" && list.map((x) => x.tries).join() === "1,0,0", "ghi sai lượt ôn");
+    await prisma.redoTry.deleteMany({ where: { item: { userId: student.id } } });
+    await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { doneAt: null, tries: 0, dueAt: new Date(Date.now() - 1000) } });
   });
 
   await step("Tới ngày: trang chủ có thẻ nhắc, bấm vào mở trang làm lại", async () => {
@@ -481,14 +389,12 @@ try {
     expect(list.map((x) => !!x.doneAt).join() === "true,false,false" && list.every((x) => x.tries === 1), "dữ liệu sai");
   });
 
-  await step("Điểm cũ giữ nguyên, trang chủ hết thẻ nhắc, đầu sổ là câu vừa gỡ được", async () => {
+  await step("Điểm cũ giữ nguyên, trang chủ hết thẻ nhắc, câu làm đúng vẫn ở kệ tới khi em cất", async () => {
     expect((await prisma.studentAttempt.findUnique({ where: { id: attempt.id } })).score === score, "điểm bị đổi");
     await b.goto("/", /Chào/);
     expect(!/Thử lại 1 câu/.test(await b.text()), "vẫn còn thẻ làm lại");
-    await b.goto("/lam-lai/so-loi", /Đã làm lại đúng/);
-    await click(testid("book-tab-done"));
-    await click(testid("book-open"));
-    expect(/làm lại đúng hôm/.test(await b.text()), "thiếu câu vừa sửa được");
+    await shelf();
+    expect((await count()) === "3 câu, đã chắc 0", await count());
   });
 
   await step("Học sinh không vào được bảng của thầy", async () => {
@@ -515,21 +421,32 @@ try {
     const dump = async () => JSON.stringify([await prisma.redoItem.findMany({ orderBy: { id: "asc" } }), await prisma.redoCover.findMany(), await prisma.savedQuestion.findMany()]);
     const before = await dump();
     const t = await openBrowser({ baseUrl: BASE_URL, token: await tokenOf(teacher), width: 390, height: 844 });
+    await servePaper(t);
     try {
       await t.goto(`/teacher/redo/${student.id}?xem=hoc-sinh`, /Thầy đang xem thử sổ của em Trần Thử An/);
       const press = async (sel) => { expect(await t.ev(`const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true`), `không bấm được ${sel}`); await sleep(400); };
-      await press(testid("cover-edit"));
+      const wait = async (sel) => { for (let i = 0; i < 60; i++) { if (await t.ev(`return !!document.querySelector(${JSON.stringify(sel)})`)) return; await sleep(250); } throw new Error(`không thấy ${sel}`); };
+      // máy chủ vừa bật thì trang có thể chưa nhận bấm: bấm tới khi tiệm mở
+      for (let i = 0; i < 20 && !(await t.ev(`return !!document.querySelector('[data-cover]')`)); i++) await press(testid("shop-open"));
       await press('[data-cover="meo-luoi"]');
       await press(testid("cover-buy"));
-      await press('[data-cover="plum"]');
-      await press(testid("cover-save"));
-      await press("[data-chapter]");
-      expect(await t.ev('return !!document.querySelector(".sl-shelf[data-on] [data-shelf=none]")'), "xem thử chưa mở ngăn đầu");
-      await press(testid("book-open"));
-      for (let i = 0; i < 40 && !(await t.ev(`return !!document.querySelector('${testid("redo-label")}')`)); i++) await sleep(250);
-      expect(await t.ev(`return !!document.querySelector('${testid("redo-label")}')`), "thầy không mở được đề trong sổ");
-      for (let i = 0; i < 40 && !(await t.ev('return !!document.querySelector(".sl-sheet > div")')); i++) await sleep(250);
-      expect(await t.ev('return !!document.querySelector(".sl-sheet > div")'), "không tải được khung đề khi xem thử");
+      await wait('[data-cover="meo-luoi"][aria-pressed="true"]');
+      await press(testid("panel-close"));
+      await press("[data-book]");
+      await press('.sos [aria-label^="Câu 1,"]'); // câu chọn đáp án
+      await wait('[data-testid="book-question"][data-shown="flow"]');
+      await press(testid("solution-toggle"));
+      await wait(testid("right"));
+      await wait(testid("buddy-yes"));
+      await press(testid("buddy-yes"));
+      await wait(testid("round-check"));
+      await t.click(/^B$/);
+      await press(testid("round-check"));
+      await wait(`${testid("round-sure")},${testid("round-back")}`);
+      await press(testid("panel-close"));
+      await press(testid("sure"));
+      await press(testid("sure-yes"));
+      expect(/đã chắc 1/.test(await t.ev(`return document.querySelector('${testid("book-count")}').textContent`)), "xem thử bấm cất mà kệ không đổi");
       const bad = await t.layoutProblems();
       expect(bad.length === 0, bad.join("; "));
       expect(await dump() === before, "xem thử mà lại ghi dữ liệu");
