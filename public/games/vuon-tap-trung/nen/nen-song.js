@@ -40,7 +40,7 @@ window.NenSong = function (cv, THONG) {
     coMoi(w, h, d) { W = w; H = h; dx = d || 0; co(); },
     mucDo(ti, nhip, to) { S.ti = ti; S.nhip = nhip; S.to = to; co(); },
     ve(t, gio) { if (!S.san || !nay || mat) return; if (cuoi >= 0 && (S.nhip <= 0 || t - cuoi < 1 / S.nhip - 0.004 && t >= cuoi)) return; cuoi = t; const A = nay.w / nay.h, a = W / H, fx = a > A ? 1 : a / A, fy = a > A ? A / a : 1;
-      [nay.a, nay.m, nay.k, nay.t].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); }); gl.uniform4f(u.uF, fx, fy, -dx / W * fx, 0); gl.uniform1f(u.uAsp, A); gl.uniform1f(u.uAm, nay.tt.am); gl.uniform1f(u.uCh, nay.tt.chan); gl.uniform1f(u.uTi, t % 3600); gl.uniform1f(u.uGio, gio); gl.uniform1f(u.uLoe, nay.tt.loe); gl.uniform1f(u.uSong, 1); gl.uniform1f(u.uMay, Math.sin(t * 0.0052) * 0.16); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      [nay.a, nay.m, nay.k, nay.t].forEach((x, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); }); gl.uniform4f(u.uF, fx, fy, -dx / W * fx, 0); gl.uniform1f(u.uAsp, A); gl.uniform1f(u.uAm, nay.tt.am); gl.uniform1f(u.uCh, nay.tt.chan); gl.uniform1f(u.uTi, t % 3600); gl.uniform1f(u.uGio, gio); gl.uniform1f(u.uLoe, nay.tt.loe); gl.uniform1f(u.uSong, 1); gl.uniform1f(u.uMay, Math.sin(t * 0.0052) * 0.16); gl.drawArrays(gl.TRIANGLES, 0, 3); return true; }
   });
   return S;
 };

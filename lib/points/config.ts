@@ -71,17 +71,22 @@ export const POINTS = {
   parentLink: 100,
   /**
    * Vườn Tập Trung (23/12/2026, thầy: "học sinh đôi khi chỉ vào treo vì xu thôi, nên cho lượng xu vừa phải").
-   * Mỗi khối học đủ `blockMinutes` phút +`perBlock`; tối đa `maxBlocksPerSession` khối mỗi cây và `dailyCap` xu mỗi ngày.
-   * Kịch trần cả tuần = 280 xu, bằng MỘT lần được duyệt "Có chữa" → treo máy không lời bằng làm bài.
+   * 01/01/2027 thầy đổi: tính theo TỔNG phút học trong ngày (giờ VN), 1 giờ 30 xu, 2 giờ 50 xu, 3 giờ 80 xu, KHÔNG cộng dồn
+   * (học tổng 3 giờ thì cả ngày được 80, không phải 30 + 50 + 80).
    */
-  focusGarden: { blockMinutes: 25, perBlock: 10, maxBlocksPerSession: 2, dailyCap: 40 },
+  focusGarden: { tiers: [{ minutes: 60, xu: 30 }, { minutes: 120, xu: 50 }, { minutes: 180, xu: 80 }] },
   /**
    * Game Bắt Ngỗng (29/12/2026, thầy chốt: "xu vượt ải là 488 xu nhé").
-   * Mỗi ải nhận một lần duy nhất (chung cả hai chế độ, không nhận lại khi đổi khối / chơi lại).
+   * 01/01/2027 thầy chốt: thắng chế độ Thử thách được 588 xu (`perStageHard`).
+   * Mỗi ải nhận một lần (không nhận lại khi đổi khối / chơi lại); đã nhận mức Vừa sức rồi mới thắng Thử thách thì cộng bù cho đủ 588.
    * Không tính vào Bảng Vàng, không vướng giới hạn xu tự động mỗi ngày.
    */
-  batNgong: { perStage: 488 },
+  batNgong: { perStage: 488, perStageHard: 588 },
 } as const;
+
+/** Xu cả ngày ở Vườn Tập Trung ứng với tổng số phút đã học trong ngày: lấy mức cao nhất đã đạt, không cộng dồn */
+export const focusXuFor = (minutes: number): number =>
+  POINTS.focusGarden.tiers.reduce((best, t) => (minutes + 1e-6 >= t.minutes ? Math.max(best, t.xu) : best), 0);
 
 /** Các nguồn xu tự động tính vào giới hạn mỗi ngày */
 export const AUTO_CAPPED_SOURCES = ["TEST_SUBMIT", "ON_TIME", "TEST_SCORE", "BREAKTHROUGH", "HOMEWORK_SUBMIT", "HOMEWORK_PASS"] as const;
@@ -153,16 +158,16 @@ export const earningRules = (): { label: string; points: string; note?: string }
     },
     { on: POINTS.manual.maxPerGrant > 0, label: "Thầy thưởng", points: `+1 … +${fmt(POINTS.manual.maxPerGrant)}`, note: "Trường hợp đặc biệt" },
     {
-      on: POINTS.focusGarden.perBlock > 0 && POINTS.focusGarden.dailyCap > 0,
+      on: focusXuFor(Infinity) > 0,
       label: "Tự học ở Vườn Tập Trung",
-      points: `+${fmt(POINTS.focusGarden.perBlock)}`,
-      note: `Mỗi ${POINTS.focusGarden.blockMinutes} phút học đủ, tối đa ${fmt(POINTS.focusGarden.dailyCap)} xu mỗi ngày. Không tính vào Bảng Vàng`,
+      points: `+${POINTS.focusGarden.tiers.map((t) => fmt(t.xu)).join(" / ")}`,
+      note: `Tổng giờ học trong ngày đủ ${POINTS.focusGarden.tiers.map((t) => t.minutes / 60).join(" / ")} giờ, không cộng dồn các mức. Không tính vào Bảng Vàng`,
     },
     {
-      on: POINTS.batNgong.perStage > 0,
+      on: POINTS.batNgong.perStage > 0 || POINTS.batNgong.perStageHard > 0,
       label: "Vượt ải game Bắt Ngỗng",
-      points: `+${fmt(POINTS.batNgong.perStage)}`,
-      note: "Mỗi ải nhận một lần (tối đa 2 ải), tính chung hai chế độ. Không tính vào Bảng Vàng",
+      points: `+${fmt(POINTS.batNgong.perStage)} / ${fmt(POINTS.batNgong.perStageHard)}`,
+      note: "Vừa sức / Thử thách, mỗi ải nhận một lần (tối đa 2 ải). Đã nhận mức Vừa sức thì thắng Thử thách được cộng bù. Không tính vào Bảng Vàng",
     },
   ];
   return rules.filter((r) => r.on).map(({ on: _on, ...r }) => r);
