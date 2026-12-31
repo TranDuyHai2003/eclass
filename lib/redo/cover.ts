@@ -1,4 +1,4 @@
-/** Bìa sổ của em: hình bìa, màu giấy và mục tiêu em tự đặt (phần thuần, dùng được ở máy học sinh) */
+/** Bìa sổ của em (phần thuần, dùng được ở máy học sinh) */
 
 export interface Cover {
   id: string;
@@ -42,9 +42,11 @@ export const COVERS: readonly Cover[] = [
   skin("meo-luoi", "Mèo lười", "#96530f", "#6d3d10", "#9a5a1e", "#fffdf7", "#f5e8cf", "#fcefd6"),
   skin("pho-dem", "Phố đêm", "#6a35a0", "#0e0722", "#170c33", "#fefcff", "#ebe1f5", "#ebe1f5"),
 ];
-export const GOAL_MAX = 60;
+/** Bìa có tranh, bán ở Tiệm bìa */
+export const SKINS = COVERS.filter((c) => c.price);
+/** Bìa riêng từng cuốn, đọc từ cột JSON */
+export const asCovers = (v: unknown): Record<string, string> => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, id]) => SKINS.some((c) => c.id === id))) as Record<string, string> : {});
 export const coverOf = (id: string | null | undefined): Cover => COVERS.find((c) => c.id === id) ?? COVERS[0];
-export const cleanGoal = (s: unknown) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, GOAL_MAX) || null : null);
 
 /** Tài khoản chưa điền họ tên */
 export const NO_NAME = "Chưa có tên";
@@ -53,8 +55,8 @@ export const NO_NAME = "Chưa có tên";
 export interface CoverInfo {
   name: string;
   className: string;
-  color: string;
-  goal: string | null;
+  /** Bìa em đã thay: mã chương → mã bìa. Chương không có ở đây thì dùng bìa gốc */
+  covers: Record<string, string>;
   /** Bìa em đã mua */
   owned: string[];
   /** Xu đang có. null = em không dùng xu nên không bày bìa bán */

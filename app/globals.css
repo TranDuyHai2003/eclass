@@ -1,6 +1,6 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "../components/redo/notebook.css" layer(components);
+@import "../components/redo/bookcase.css"; /* phải nằm ở đây: file kiểu riêng thì bản đóng gói (postcss đổi lớp cho máy cũ) đè mất */
 
 @custom-variant dark (&:is(.dark *));
 

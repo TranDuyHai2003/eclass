@@ -1,6 +1,5 @@
 /** Trang đầu sổ nói gì với riêng em hôm nay. Chỉ dùng điều em đã ghi hoặc đã làm, không đoán */
 import type { BookItem } from "./book";
-import { isSolved } from "./notebook";
 import { UNSURE, reasonOf } from "./reasons";
 import { isOptional, levelRank } from "./traps";
 
@@ -29,11 +28,4 @@ function whyNow(i: BookItem): string {
   if (i.level === "CB") return "Câu cơ bản, làm lại được là chắc điểm.";
   if (i.level === "TB") return "Câu vừa sức, chỉ cần vài phút.";
   return "Che lời giải, thử tự làm từ đầu.";
-}
-
-/** Một câu ghi nhận việc em đã làm được trong bảy ngày qua; chưa có thì để trống, không chê */
-export function weekNote(items: readonly BookItem[], now: Date, compact = false): string {
-  const n = items.filter((i) => isSolved(i) && i.doneAt && at(i.doneAt) <= +now && +now - at(i.doneAt) < 7 * 86400_000).length;
-  if (!n) return "";
-  return compact ? `7 ngày qua đúng ${n} câu` : `Bảy ngày qua em làm lại đúng ${n} câu.`;
 }

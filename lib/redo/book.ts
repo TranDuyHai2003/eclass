@@ -4,8 +4,8 @@ import type { RedoTest } from "./service";
 import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
 import { attemptLink } from "@/lib/student-app/notify";
 import { chapterName } from "./chapter-name";
-import { cluesFor, type Clue } from "./hints";
-import { canRedo, questionLabel, type GradableQuestion } from "./logic";
+import { cluesFor, twinSelect, type Clue } from "./hints";
+import { canRedo, questionLabel, rightText, type GradableQuestion } from "./logic";
 import { PREVIEW } from "./preview";
 import { countBy, type CountRow } from "./reasons";
 import { asLevel, levelRank } from "./traps";
@@ -16,7 +16,15 @@ export const visible = { test: { showAnswers: true }, attempt: { completedAt: { 
 
 export interface BookItem extends Clue {
   /** Câu em tự lưu, không phải câu sai */
-  saved?: { attemptId: string; questionId: string; /** Các ý của câu, để em trả lời ngay trong sổ */ subs: { id: string; type: string }[] };
+  saved?: { attemptId: string; questionId: string };
+  /** Các ý của câu, để em trả lời ngay trong sổ */
+  subs: { id: string; type: string }[];
+  /** Máy chấm được, nên ôn được trong sổ */
+  gradable: boolean;
+  /** Câu tương tự để em làm thử */
+  twin: { type: string; subs: { id: string; type: string }[] } | null;
+  /** Em đã cất câu này khỏi sổ */
+  putAwayAt: Date | null;
   testId: string;
   chapterId: string;
   chapterTitle: string;
@@ -93,17 +101,40 @@ export async function testNames(testIds: string[]) {
   return { label, byId };
 }
 
+const bookQuestion = { ...twinSelect, category: true, subCategory: true, hint: { select: { level: true, twin: { select: twinSelect } } } } as const;
+
+/** Câu tương tự em được làm: đề cho xem đáp án, và không nằm trong bài em được giao mà chưa nộp (kẻo lộ đáp án bài đó) */
+export async function twinsFor(userId: string, rows: { question: { hint: { twin: { id: string } | null } | null } }[]): Promise<Set<string>> {
+  const ids = [...new Set(rows.flatMap((r) => r.question.hint?.twin?.id ?? []))];
+  if (!ids.length) return new Set();
+  const mine = { classes: { some: { users: { some: { id: userId } } } } };
+  const ok = await prisma.question.findMany({
+    where: { id: { in: ids }, section: { test: { showAnswers: true, attempts: { none: { userId, completedAt: null } }, OR: [
+      { attempts: { some: { userId } } },
+      { AND: [{ NOT: { course: mine } }, { NOT: { lesson: { chapter: { course: mine } } } }] },
+    ] } } },
+    select: { id: true },
+  });
+  return new Set(ok.map((q) => q.id));
+}
+
 export async function getErrorBook(userId: string): Promise<ErrorBook> {
   const [rows, kept] = await Promise.all([prisma.redoItem.findMany({
     where: { userId, ...visible },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, dueAt: true, createdAt: true, question: { select: { type: true, category: true, subCategory: true } }, attempt: { select: { completedAt: true } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, putAwayAt: true, dueAt: true, createdAt: true, question: { select: bookQuestion }, attempt: { select: { completedAt: true } } },
   }), prisma.savedQuestion.findMany({
     where: { userId, ...visible },
     orderBy: { createdAt: "desc" },
-    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, question: { select: { type: true, category: true, subCategory: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true } }, hint: { select: { level: true } } } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, putAwayAt: true, question: { select: bookQuestion } },
   })]);
-  const [{ label, byId }, clue] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows)]);
+  const [{ label, byId }, clue, twinOk] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows), twinsFor(userId, [...rows, ...kept])]);
+  const work = (r: (typeof rows)[number] | (typeof kept)[number]) => {
+    const { subQuestions, hint } = r.question, twin = hint?.twin;
+    // Chỉ gửi mã và loại của từng ý, không gửi đáp án về máy em
+    const plain = (subs: typeof subQuestions) => subs.map(({ id, type }) => ({ id, type }));
+    return { subs: plain(subQuestions), gradable: canRedo(r.question), putAwayAt: r.putAwayAt, twin: twin && twinOk.has(twin.id) ? { type: twin.type, subs: plain(twin.subQuestions) } : null };
+  };
   const chapters = await outline([...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
   const wrong = new Set(rows.map((r) => r.questionId));
   // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
@@ -114,7 +145,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
     const t = byId.get(r.testId)!;
     return {
       chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: r.testId, itemId: r.id, topic: topicOf(r.question, t), label: label.get(r.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: r.attemptId, test: t })}?cau=${r.questionId}`,
-      reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...clue(r),
+      reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, notedAt: r.notedAt, state: !r.doneAt ? "open" : r.selfClosed ? "noted" : "done", dueAt: r.dueAt, wrongAt: r.attempt.completedAt ?? r.createdAt, doneAt: r.doneAt, area: t.area, type: r.question.type, ...work(r), ...clue(r),
     };
   });
   return {
@@ -128,7 +159,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
       const t = byId.get(k.testId)!;
       return {
         chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, topic: topicOf(k.question, t), label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
-        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, saved: { attemptId: k.attemptId, questionId: k.questionId, subs: k.question.subQuestions },
+        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, ...work(k), saved: { attemptId: k.attemptId, questionId: k.questionId },
       };
     }),
   };
@@ -156,16 +187,20 @@ export async function notesForAttempt(userId: string, attemptId: string): Promis
 /** Tiền tố mã của câu em tự lưu, để không lẫn với mã câu sai */
 export const SAVED = "luu:";
 /** Đủ để cắt đúng phần đề của một câu ra khỏi file PDF */
-export type QuestionSheet = Pick<RedoTest, "testId" | "pdfUrl" | "solutionPdfUrl" | "anchors" | "sectionIds"> & { questionId: string };
+export type QuestionSheet = Pick<RedoTest, "testId" | "pdfUrl" | "solutionPdfUrl" | "anchors" | "sectionIds"> & { questionId: string; /** Đáp án đúng, viết cho em đọc */ right: string };
 
 /** Đề của một câu trong sổ, chỉ lấy khi em bấm mở. `userId` null = thầy đang xem thử sổ của em */
-export async function questionSheet(userId: string | null, itemId: string): Promise<QuestionSheet | null> {
+export async function questionSheet(userId: string | null, itemId: string, twin = false): Promise<QuestionSheet | null> {
   const where = { ...(userId ? { userId } : {}), ...visible };
-  const select = { questionId: true, test: { select: { id: true, pdfUrl: true, explanation: true, solutionAnchors: true, sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } } } as const;
+  const sheet = { select: { id: true, pdfUrl: true, explanation: true, solutionAnchors: true, sections: { orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true } } } } } } as const;
+  const select = { userId: true, questionId: true, test: sheet, question: { select: { ...twinSelect, hint: { select: { twin: { select: { ...twinSelect, section: { select: { test: sheet } } } } } } } } } as const;
   const row = itemId.startsWith(SAVED)
     ? await prisma.savedQuestion.findFirst({ where: { id: itemId.slice(SAVED.length), ...where }, select })
     : await prisma.redoItem.findFirst({ where: { id: itemId, ...where }, select });
   if (!row) return null;
-  const solutionPdfUrl = row.test.explanation?.trim() || null;
-  return { questionId: row.questionId, testId: row.test.id, pdfUrl: row.test.pdfUrl, solutionPdfUrl, anchors: parseSolutionAnchors(row.test.solutionAnchors, solutionPdfUrl || row.test.pdfUrl), sectionIds: row.test.sections.map((s) => s.questions.map((q) => q.id)) };
+  const other = row.question.hint?.twin;
+  if (twin && !(other && (await twinsFor(row.userId, [row])).has(other.id))) return null;
+  const { questionId, test } = twin ? { questionId: other!.id, test: other!.section.test } : row;
+  const solutionPdfUrl = test.explanation?.trim() || null;
+  return { questionId, right: rightText(twin ? other! : row.question), testId: test.id, pdfUrl: test.pdfUrl, solutionPdfUrl, anchors: parseSolutionAnchors(test.solutionAnchors, solutionPdfUrl || test.pdfUrl), sectionIds: test.sections.map((s) => s.questions.map((q) => q.id)) };
 }

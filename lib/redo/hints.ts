@@ -1,8 +1,11 @@
 /** Đọc, ghi bảng bẫy và mức của câu (lib/redo/traps.ts). Chỉ gọi cho câu em được xem đáp án (`visible` ở book.ts). */
 import { prisma } from "@/lib/prisma";
 import type { Tx } from "@/lib/points/engine";
+import { canRedo } from "./logic";
 import { asLevel, answerKey, askedKey, guessOf, isRetired, parseHint, readReply, sameAnswer, type Guess, type HintQuestion, type Level, type Tally } from "./traps";
 
+/** Đủ để chấm một câu */
+export const twinSelect = { id: true, type: true, points: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, type: true, correctAnswer: true } } } as const;
 export const hintQuestion = { type: true, correctAnswer: true, subQuestions: { orderBy: { position: "asc" }, select: { id: true, correctAnswer: true } } } as const;
 
 /** Câu phải làm lại: mọi câu trừ câu nâng cao. Câu nâng cao em muốn thì làm, không đếm, không nhắc (thầy dặn 29/12/2026) */
@@ -69,7 +72,7 @@ export async function dropHintsOfOldPaper(db: Tx, testId: string) {
 }
 
 const questionsOf = async (testId: string) =>
-  (await prisma.testSection.findMany({ where: { testId }, orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true, ...hintQuestion, hint: { select: { level: true, answer: true, traps: true } } } } } })).flatMap((s) => s.questions);
+  (await prisma.testSection.findMany({ where: { testId }, orderBy: { position: "asc" }, select: { questions: { orderBy: { position: "asc" }, select: { id: true, ...hintQuestion, hint: { select: { level: true, answer: true, traps: true, twinId: true } } } } } })).flatMap((s) => s.questions);
 
 /** Bảng bẫy đang lưu, câu đánh số liền cả đề */
 export async function getTestHints(testId: string) {
@@ -79,7 +82,7 @@ export async function getTestHints(testId: string) {
     const n = tally.get(trapKey(id, askedKey({ picked, reason: v.reason })));
     return n ? [[picked, { ...n, hidden: isRetired(n) }]] : [];
   }));
-  return qs.map((q, i) => ({ number: i + 1, type: q.type, answer: answerKey(q), level: q.hint?.level ?? "", traps: q.hint?.traps ?? {}, /** các em trả lời gợi ý */ replies: replies(q.id, q.hint?.traps), ...(q.hint && !sameAnswer(q, q.hint.answer) ? { stale: true } : {}) }));
+  return qs.map((q, i) => ({ number: i + 1, type: q.type, answer: answerKey(q), level: q.hint?.level ?? "", twin: q.hint?.twinId ?? null, traps: q.hint?.traps ?? {}, /** các em trả lời gợi ý */ replies: replies(q.id, q.hint?.traps), ...(q.hint && !sameAnswer(q, q.hint.answer) ? { stale: true } : {}) }));
 }
 
 /** Ghi bảng bẫy: sai một câu là không ghi câu nào. Câu không gửi thì giữ nguyên */
@@ -87,18 +90,22 @@ export async function saveTestHints(testId: string, rows: unknown): Promise<{ er
   if (!Array.isArray(rows) || rows.length === 0) return { errors: ['"questions" phải là danh sách ít nhất một câu.'] };
   const qs = await questionsOf(testId);
   const errors: string[] = [];
-  const data = new Map<string, Exclude<ReturnType<typeof parseHint>, { error: string }>>();
-  for (const r of rows as ({ number?: unknown; answer?: unknown; level?: unknown; traps?: unknown } | null)[]) {
+  const data = new Map<string, Exclude<ReturnType<typeof parseHint>, { error: string }> & { twinId?: string | null }>();
+  for (const r of rows as ({ number?: unknown; answer?: unknown; level?: unknown; traps?: unknown; twin?: unknown } | null)[]) {
     const n = Number(r?.number);
     const q = Number.isInteger(n) ? qs[n - 1] : undefined;
     if (!q || data.has(q.id)) { errors.push(`Câu ${String(r?.number)}: ${q ? "gửi hai lần" : `đề chỉ có ${qs.length} câu`}.`); continue; }
     const p = parseHint(q, r!);
-    if ("error" in p) errors.push(`Câu ${n}: ${p.error}.`);
-    else data.set(q.id, p);
+    if ("error" in p) { errors.push(`Câu ${n}: ${p.error}.`); continue; }
+    // `twin`: mã câu tương tự; null = gỡ; không gửi = giữ nguyên
+    if (r!.twin === undefined) { data.set(q.id, p); continue; }
+    const twin = typeof r!.twin === "string" ? await prisma.question.findUnique({ where: { id: r!.twin }, select: twinSelect }) : null;
+    if (r!.twin !== null && (!twin || r!.twin === q.id || !canRedo(twin))) errors.push(`Câu ${n}: câu tương tự không có trên web, trùng chính câu này, hoặc máy không chấm được.`);
+    else data.set(q.id, { ...p, twinId: twin?.id ?? null });
   }
   if (errors.length) return { errors };
   await prisma.$transaction([...data].map(([questionId, d]) => {
-    const v = { level: d.level, answer: d.answer, traps: { ...d.traps } as Record<string, { reason: string; why: string }> };
+    const v = { level: d.level, answer: d.answer, traps: { ...d.traps } as Record<string, { reason: string; why: string }>, ...(d.twinId !== undefined ? { twinId: d.twinId } : {}) };
     return prisma.questionHint.upsert({ where: { questionId }, create: { questionId, ...v }, update: v });
   }));
   return { count: data.size, traps: [...data.values()].reduce((s, d) => s + Object.keys(d.traps).length, 0) };

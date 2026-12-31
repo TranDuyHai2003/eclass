@@ -5,9 +5,9 @@ import { auth } from "@/auth";
 import { demoGuard } from "@/lib/demo";
 import { BOOK_PATH, REDO_PATH } from "@/lib/redo/config";
 import type { RedoAnswer } from "@/lib/redo/logic";
-import { questionSheet, SAVED, type QuestionSheet } from "@/lib/redo/book";
+import { questionSheet, type QuestionSheet } from "@/lib/redo/book";
 import { isPreview, PREVIEW } from "@/lib/redo/preview";
-import { saveCover, saveQuestion, trySaved, type SavedTry, type SaveResult } from "@/lib/redo/saved";
+import { practise, putAway, saveCover, saveQuestion, type CoverResult, type Practised, type SaveResult } from "@/lib/redo/saved";
 import { buyCover, type BuyCoverResult } from "@/lib/redo/shop";
 import { answerRedo, noteRedo, type NoteResult, type RedoResult } from "@/lib/redo/service";
 
@@ -16,6 +16,8 @@ async function studentId(): Promise<string | null> {
   const u = (await auth())?.user as { id?: string; role?: string; isApproved?: boolean } | undefined;
   return u?.id && u.role === "STUDENT" && u.isApproved ? u.id : null;
 }
+
+const isTeacher = async () => ["ADMIN", "TEACHER"].includes((await auth())?.user?.role ?? "");
 
 /** Học sinh nộp một câu làm lại (null = chưa làm được) */
 export async function submitRedo(itemId: string, answer: RedoAnswer | null): Promise<RedoResult> {
@@ -57,25 +59,25 @@ export async function keepQuestion(attemptId: string, questionId: string, keep: 
   return r;
 }
 
-/** Màu bìa và mục tiêu em tự đặt */
-export async function setCover(color: string, goal: string) {
+/** Thay bìa cho một cuốn trên kệ */
+export async function setCover(chapterId: string, color: string): Promise<CoverResult> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
   const userId = await studentId();
-  if (!userId) return { success: false as const, error: "Em đăng nhập lại nhé." };
-  const r = await saveCover(userId, color, goal);
-  if (r.success) revalidatePath(BOOK_PATH);
+  if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
+  const r = await saveCover(userId, chapterId, color);
+  if (r.success) for (const p of [BOOK_PATH, "/"]) revalidatePath(p);
   return r;
 }
 
 /** Mua một bìa bằng xu rồi dùng luôn */
-export async function buyBookCover(color: string): Promise<BuyCoverResult> {
+export async function buyBookCover(chapterId: string, color: string): Promise<BuyCoverResult> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
   const userId = await studentId();
   if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
   try {
-    const r = await buyCover(userId, color);
+    const r = await buyCover(userId, chapterId, color);
     if (r.success) for (const p of [BOOK_PATH, "/", "/rewards"]) revalidatePath(p);
     return r;
   } catch (e) {
@@ -84,27 +86,37 @@ export async function buyBookCover(color: string): Promise<BuyCoverResult> {
   }
 }
 
-/** Em tự làm lại một câu hay trong sổ */
-export async function redoSaved(itemId: string, answer: RedoAnswer): Promise<SavedTry> {
+/** Em ôn một câu trong sổ, hoặc làm câu tương tự của nó */
+export async function practiseQuestion(itemId: string, answer: RedoAnswer, twin: boolean): Promise<Practised> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  if (typeof itemId !== "string" || !answer || typeof answer !== "object") return { success: false, error: "Không tìm thấy câu này." };
+  if (isPreview(itemId)) return (await isTeacher()) ? practise(null, itemId.slice(PREVIEW.length), answer, twin === true) : { success: false, error: "Không tìm thấy câu này." };
+  const userId = await studentId();
+  if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
+  const r = await practise(userId, itemId, answer, twin === true);
+  if (r.success) revalidatePath("/");
+  return r;
+}
+
+/** "Em chắc rồi": cất câu khỏi sổ, hoặc lấy lại */
+export async function putAwayQuestion(itemId: string, away: boolean) {
   const blocked = await demoGuard();
   if (blocked) return blocked;
   const userId = await studentId();
-  if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
-  if (typeof itemId !== "string" || !itemId.startsWith(SAVED) || !answer || typeof answer !== "object") return { success: false, error: "Không tìm thấy câu này." };
-  const r = await trySaved(userId, itemId.slice(SAVED.length), answer);
-  if (r.success && r.correct) revalidatePath(BOOK_PATH);
+  if (!userId) return { success: false as const, error: "Em đăng nhập lại nhé." };
+  if (typeof itemId !== "string") return { success: false as const, error: "Không tìm thấy câu này." };
+  const r = await putAway(userId, itemId, away === true);
+  if (r.success) revalidatePath("/");
   return r;
 }
 
 /** Mở đề của một câu ngay trong sổ. Thầy xem thử sổ của em (mã có tiền tố xem thử) cũng mở được */
-export async function openBookQuestion(itemId: string): Promise<QuestionSheet | null> {
+export async function openBookQuestion(itemId: string, twin = false): Promise<QuestionSheet | null> {
   if (typeof itemId !== "string") return null;
-  if (isPreview(itemId)) {
-    const role = (await auth())?.user?.role;
-    return role === "ADMIN" || role === "TEACHER" ? questionSheet(null, itemId.slice(PREVIEW.length)) : null;
-  }
+  if (isPreview(itemId)) return (await isTeacher()) ? questionSheet(null, itemId.slice(PREVIEW.length), twin === true) : null;
   const userId = await studentId();
-  return userId ? questionSheet(userId, itemId) : null;
+  return userId ? questionSheet(userId, itemId, twin === true) : null;
 }
 
 /** Làm xong cả lượt: cập nhật số câu ở trang chủ */
