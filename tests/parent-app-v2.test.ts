@@ -502,8 +502,10 @@ describe("tổng quan + route gộp", () => {
     assert.equal(att.leaves.length, 1);
     assert.equal(att.schedule.overrides.length, 1);
     // Tháng sau xem được (lịch), tháng sau nữa thì không
-    assert.equal((await attendanceGET(req(`/api/m/v1/children/${a.child.id}/attendance?month=2027-01`, { token: a.token }), params(a.child.id))).status, 200);
-    assert.equal((await attendanceGET(req(`/api/m/v1/children/${a.child.id}/attendance?month=2027-02`, { token: a.token }), params(a.child.id))).status, 400);
+    const vn = new Date(Date.now() + 7 * 3600_000);
+    const ahead = (n: number) => new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth() + n, 1)).toISOString().slice(0, 7);
+    assert.equal((await attendanceGET(req(`/api/m/v1/children/${a.child.id}/attendance?month=${ahead(1)}`, { token: a.token }), params(a.child.id))).status, 200);
+    assert.equal((await attendanceGET(req(`/api/m/v1/children/${a.child.id}/attendance?month=${ahead(2)}`, { token: a.token }), params(a.child.id))).status, 400);
     const hist = await childAttendanceHistory(a.child.id, NOW);
     assert.deepEqual(hist.map((m) => m.month), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]);
     S.attendanceHistoryResponse.parse(await (await historyGET(req(`/api/m/v1/children/${a.child.id}/attendance/history`, { token: a.token }), params(a.child.id))).json());
