@@ -1,0 +1,27 @@
+/* Chỉ đổi màu khi một trong ba trang đang hiển thị. */
+:global(body):has(.theme) :global(header a[href="/register"]) {
+  background: linear-gradient(110deg, #265bdf, #4445df);
+}
+:global(body):has(.theme) :global(header a[href="/register"]:hover) {
+  background: #2338a9;
+}
+/* Ghi đè riêng các tiện ích màu của thanh bên dùng chung. */
+.theme aside a[aria-current="page"] {
+  color: #2338a9 !important;
+  background: #eaf0ff !important;
+  border-color: #cddaff !important;
+}
+.theme aside a[aria-current="page"] > div > div {
+  background: #324fd6 !important;
+  border-color: #324fd6 !important;
+}
+.theme aside a[aria-current="page"] > svg {
+  color: #324fd6 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme *, .theme *::before, .theme *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

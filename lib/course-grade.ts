@@ -55,6 +55,13 @@ export function groupCover(g: CourseGroup | null, advanced = false): { bg: strin
   }
 }
 
+/** Tranh bìa vẽ riêng theo khối (vẽ lại: node scripts/ve-bia/ve.mjs); chưa rõ khối → null */
+export function groupArt(g: CourseGroup | null, advanced = false): string | null {
+  if (g === null) return null;
+  if (g === "thi") return "/covers/luyen-thi.webp";
+  return `/covers/lop-${g}${g === "12" && advanced ? "-nang-cao" : ""}.webp`;
+}
+
 export function groupLabel(g: CourseGroup | null): string | null {
   return COURSE_GROUPS.find((x) => x.id === g)?.label ?? null;
 }

@@ -1,0 +1,221 @@
+/**
+ * Tranh bìa khoá học (640×360), cùng thế giới với trang đăng nhập (app/login/EveningScene.tsx).
+ * Mặt cầu đường sắt luôn ở y = DECK và chạy hết bề ngang: đặt bốn bìa cạnh nhau thì cầu, đồi nối liền
+ * thành một toàn cảnh từ bình minh (lớp 10) tới đêm sao (lớp 12 nâng cao).
+ */
+export const H = 360, DECK = 236;
+let W = 640;
+const rng = (s) => () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296;
+const f = (n) => +n.toFixed(1);
+const rect = (x, y, w, h, c, a = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${c}" ${a}/>`;
+const circ = (x, y, r, c, a = "") => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}" ${a}/>`;
+const path = (d, c = "none", a = "") => `<path d="${d}" fill="${c}" ${a}/>`;
+const line = (d, c, w = 1, o = 1, a = "") => path(d, "none", `stroke="${c}" stroke-width="${w}" opacity="${o}" ${a}`);
+const g = (x, y, k, body, a = "") => `<g transform="translate(${f(x)} ${f(y)}) scale(${k})" ${a}>${body}</g>`;
+const lin = (id, stops, a = 'x2="0" y2="1"') => `<linearGradient id="${id}" ${a}>${stops.map(([c, o, p]) => `<stop offset="${o}" stop-color="${c}"${p != null ? ` stop-opacity="${p}"` : ""}/>`).join("")}</linearGradient>`;
+const halo = (id, c) => `<radialGradient id="${id}"><stop stop-color="${c}" stop-opacity=".85"/><stop offset=".35" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`;
+const gleam = (x, y, r, c = "#fff6ce") => circ(x, y, 4 * r, "url(#halo)", 'opacity=".55"') + g(x, y, r / 10, path("M0 -14Q1 -1 10 0Q1 1 0 14Q-1 1 -10 0Q-1 -1 0 -14", c));
+
+function stars(n, hMax, seed) {
+  const r = rng(seed);
+  let o = "";
+  for (let i = 0; i < n; i++) o += circ(r() * W, r() * hMax, 0.45 + r() ** 3 * 1.5, r() < 0.5 ? "#fff4dc" : "#d5e6ff", `opacity="${f(0.3 + r() * 0.7)}"`);
+  return o;
+}
+/** Mây bồng, sáng ở mép về phía nguồn sáng */
+function cloud(x, y, k, top, base, rim, o = 1) {
+  return g(x, y, k,
+    path("M-110 30C-108 8 -84 2 -70 8C-66 -22 -26 -30 -8 -8C6 -22 38 -18 44 4C62 -6 88 2 92 20C104 20 112 25 114 30Z", top) +
+    path("M-110 30C-92 18 -76 22 -64 24C-46 12 -30 14 -18 22C2 10 22 16 32 24C52 14 76 18 92 26L114 30Z", base) +
+    path("M-70 8C-66 -22 -26 -30 -8 -8C-26 -22 -54 -16 -70 8M-8 -8C6 -22 38 -18 44 4C32 -10 8 -12 -8 -8M44 4C62 -6 88 2 92 20C80 6 62 2 44 4", rim),
+    `opacity="${o}"`);
+}
+const streaks = (n, y0, y1, c, seed) => { const r = rng(seed); let o = ""; for (let i = 0; i < n; i++) { const x = r() * W, y = y0 + r() * (y1 - y0), l = 26 + r() * 90; o += path(`M${f(x)} ${f(y)}l${f(l)} -2l-${f(l * 0.3)} 2.6Z`, c, `opacity="${f(0.15 + r() * 0.4)}"`); } return o; };
+
+function plane() {
+  return line("M-330 92C-250 150 -150 116 -168 74C-188 36 -230 92 -172 100Q-100 108 -34 60", "#fffdf0", 3, 0.9, 'stroke-dasharray="7 10" stroke-linecap="round"') +
+    path("M-103 -5L110 -78L-15 22Z", "#fffdf0") + path("M-103 -5L110 -78L-15 22Z", "url(#grid)") +
+    path("M-15 22L110 -78L-27 71Z", "#82aeff") + path("M-27 71L9 38L110 -78Z", "#4562b4") +
+    path("M-6 30L110 -78L54 66Z", "#ffce57") + path("M-6 30L110 -78L54 66Z", "url(#grid)") + path("M-6 30L110 -78L13 41Z", "#e39332", 'opacity=".56"') +
+    line("M-6 30L110 -78L-103 -5", "#fff8dc", 2);
+}
+const moon = () => circ(0, 0, 150, "url(#halo)", 'opacity=".7"') + path("M-10 -52A53 53 0 1 0 51 15A46 46 0 0 1 -10 -52", "#ffebac");
+
+/** Phố xa: hai lớp nhà */
+function town(colors, win, seed) {
+  const r = rng(seed);
+  let o = "";
+  colors.forEach((c, k) => {
+    let x = -6;
+    while (x < W) {
+      const w = 12 + r() * 24, h = 10 + r() ** 2 * (k ? 34 : 58), y = DECK - 2 - h + k * 6;
+      o += rect(x, y, w, h + 12, c) + (r() < 0.3 ? rect(x + w / 2, y - 11, 1, 12, c) : "") + rect(x + w * 0.2, y - 4, w * 0.5, 5, c);
+      if (win) for (let a = x + 4; a < x + w - 4; a += 6) for (let b = y + 5; b < DECK - 6; b += 8) if (r() < 0.32) o += rect(a, b, 2.8, 3.4, win, `opacity="${f(0.4 + r() * 0.55)}"`);
+      x += w - 1;
+    }
+  });
+  return o;
+}
+/** Cầu vòm: chu kỳ 80 px, 640 = 8 nhịp nên nối khít hai bên */
+function viaduct(c) {
+  let o = rect(0, DECK + 6, W, H, c.wall);
+  for (let i = 0; i <= W / 80; i++) {
+    const x = i * 80 - 40;
+    o += path(`M${x + 9} ${H}V${DECK + 62}a31 31 0 0 1 62 0V${H}Z`, c.arch) + path(`M${x + 13} ${H}V${DECK + 65}a27 27 0 0 1 54 0V${H}Z`, c.deep);
+    o += rect(x - 5, DECK + 18, 10, H, c.pier) + rect(x - 8, DECK + 18, 16, 4, c.edge);
+  }
+  return o + rect(0, DECK, W, 10, c.deck) + rect(0, DECK + 6, W, 2.5, c.edge);
+}
+function rail(c) {
+  let o = rect(0, DECK - 3, W, 3.5, c) + rect(0, DECK - 13, W, 1.6, c);
+  for (let x = 4; x < W; x += 16) o += rect(x, DECK - 13, 1.5, 12, c);
+  return o;
+}
+function poles(c, xs) {
+  let o = "";
+  for (const x of xs) o += rect(x, DECK - 88, 3.6, 88, c) + line(`M${x - 13} ${DECK - 70}h44m-30 20l18 -20`, c, 2.6);
+  for (const d of [-69, -60]) o += line(`M-60 ${DECK + d}Q20 ${DECK + d + 14} 100 ${DECK + d}T260 ${DECK + d}Q340 ${DECK + d + 14} 420 ${DECK + d}Q500 ${DECK + d + 14} 580 ${DECK + d}T740 ${DECK + d}`, c, 1.1, 0.75);
+  return o;
+}
+function train(x0, n) {
+  const r = rng(77);
+  let o = "";
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * 122, first = i === 0;
+    const body = (y, h, c) => first ? path(`M${x + 24} ${y}H${x + 119}V${y + h}H${x + 2}Q${x + 2} ${y + h * 0.4} ${x + 24} ${y}Z`, c) : rect(x, y, 119, h, c, 'rx="4"');
+    o += body(DECK - 47, 45, "#1a2056") + body(DECK - 45, 40, "#dfe2ff");
+    o += rect(first ? x + 3 : x, DECK - 19, first ? 116 : 119, 9, "#ee6a5c") + rect(first ? x + 2 : x, DECK - 10, first ? 117 : 119, 4, "#8d3d5c");
+    if (first) o += path(`M${x + 9} ${DECK - 24}Q${x + 12} ${DECK - 36} ${x + 25} ${DECK - 39}H${x + 31}V${DECK - 24}Z`, "#314378") + circ(x + 9, DECK - 14, 3, "#fff3bf");
+    for (let j = first ? 2 : 0; j < 6; j++) {
+      const a = x + 6 + j * 18.6;
+      o += rect(a, DECK - 40, 15, 17, "#314378", 'rx="2.5"') + rect(a + 1.6, DECK - 38.4, 11.8, 13.8, "url(#glass)", 'rx="1.6"');
+      if (r() < 0.6) o += circ(a + 7.5, DECK - 30, 2.7, "#674365") + rect(a + 3.6, DECK - 27.6, 7.8, 3, "#674365");
+    }
+    o += rect(x + 14, DECK - 6, 88, 5, "#0a1743");
+  }
+  return o;
+}
+/** Bụi cây trước cầu; hai mép cao bằng nhau để nối bìa */
+function bushes(c1, c2, seed) {
+  const r = rng(seed);
+  let o = "";
+  [[c1, 20], [c2, 11]].forEach(([c, h0]) => {
+    for (let x = -10; x < W + 14; x += 17) {
+      const h = h0 * (0.75 + r() * 0.5), y = H - h;
+      o += rect(x - 12, y + 5, 30, h, c);
+      for (let n = 0; n < 6; n++) o += circ(x + r() * 26 - 13, y + r() * 9, 3 + r() * 7, c);
+    }
+  });
+  return o;
+}
+function school() {
+  const dark = "#0b1945", wall = "#2f4287", r = rng(9);
+  let o = rect(-40, 140, 526, 216, wall);
+  for (let j = 0; j < 2; j++) {
+    const y = 169 + j * 85;
+    for (let i = 0; i < 9; i++) {
+      const x = i * 56 - 17;
+      o += rect(x - 3, y - 4, 42, 55, dark) + rect(x, y, 36, 48, r() < 0.72 ? "url(#glass)" : "#4a62a8") + line(`M${x} ${y + 30}l25 -30h8l-33 41Z`, "#fff2db", 1, 0.26) + rect(x + 16, y, 3, 48, wall) + rect(x, y + 14, 36, 3, wall);
+    }
+    o += rect(-40, y + 46, 526, 23, "#1c2d68") + rect(-40, y + 44, 526, 3, "#6871af");
+  }
+  o += path("M-70 128L-35 83H455L511 137L495 145H-70Z", "url(#roof)") + line("M-40 82H455L511 137", "#ffa881", 4) + rect(-40, 132, 540, 13, dark);
+  o += rect(82, 52, 108, 305, "#1d3069") + rect(97, 52, 84, 279, "#42579f") + path("M72 58L137 4L201 58Z", "#111e50") + path("M86 54L137 15L191 54Z", "#5167b0") + line("M70 55L137 1L204 55", "#ffb77f", 5) + rect(77, 54, 118, 7, dark);
+  o += flag(136, 4, 1.25) + circ(137, 100, 70, "url(#halo)") + circ(137, 100, 34, dark) + circ(137, 100, 29, "#ffe19a");
+  for (let a = 0; a < 12; a++) o += circ(137 + 24 * Math.cos((a * Math.PI) / 6), 100 + 24 * Math.sin((a * Math.PI) / 6), 1.8, dark);
+  o += line("M137 79V100L124 108", dark, 4, 1, 'stroke-linecap="round"');
+  for (let i = 0; i < 3; i++) o += path(`M${105 + i * 24} 228v-61a8 8 0 0 1 16 0v61Z`, "url(#glass)");
+  for (const x of [19, 216, 383]) o += circ(x, 148, 40, "url(#halo)") + rect(x - 6, 146, 12, 7, "#ffe599", 'rx="2"');
+  return o;
+}
+const flag = (x, y, k) => g(x, y, k, rect(-1, -44, 2.4, 46, "#e9ecff") + path("M1 -43q22 -11 50 -1l-14 8 11 11q-18 -8 -47 1Z", "#ffbe57") + `<text x="9" y="-29" font-size="16" font-style="italic" font-weight="700" fill="#783c2d" font-family="Georgia,serif">π</text>`);
+
+/** Đài thiên văn trên đỉnh núi */
+function observatory() {
+  return rect(-62, 0, 124, 40, "#33327a") + rect(-62, 0, 124, 5, "#8a7fd6") + rect(-70, 38, 140, 8, "#24235f") +
+    [-46, -20, 28].map((x) => rect(x, 12, 14, 18, "url(#glass)", 'rx="7"')).join("") + path("M4 40V20a7 7 0 0 1 14 0V40Z", "#ffe39a") +
+    path("M-52 0A52 52 0 0 1 52 0Z", "#c9c4f7") + path("M-52 0A52 52 0 0 1 -8 -51Q-34 -30 -34 0Z", "#8d86d8") + path("M6 -51.6A52 52 0 0 1 36 -37.6L20 0H-2Z", "#1b1650") +
+    `<g transform="translate(14 -26) rotate(-42)">${rect(-8, -8, 62, 16, "#f3f0ff", 'rx="3"')}${rect(-8, 2, 62, 6, "#a59de6", 'rx="3"')}${rect(50, -11, 13, 22, "#ffce57", 'rx="3"')}</g>`;
+}
+const comet = (x, y, k) => g(x, y, k, path("M0 0L150 -62L5 -2Z", "#e4ddff", 'opacity=".7"') + gleam(2, 0, 4));
+
+const defs = (sky, glow) => `<defs>${lin("sky", sky)}${lin("glass", [["#ffb35e", 0], ["#ffeb9f", 0.65], ["#ff9d53", 1]])}${lin("roof", [["#5a64b0", 0], ["#223a7c", 1]], 'x2=".2" y2="1"')}${halo("halo", "#ffdf9e")}${halo("glow", glow)}${lin("che", [["#0b1445", 0, 0], ["#0b1445", 1, 0.55]])}<pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 13V0H13" fill="none" stroke="#699edb" stroke-width=".9" opacity=".5"/></pattern></defs>`;
+/** Đồi hai mép đều ở y = 206 và 220 để bìa kế bên khớp vào */
+const hills = (a, b) => path(`M0 206C90 178 170 190 260 200S470 168 560 190Q610 200 640 206V${H}H0Z`, a) + path(`M0 220C110 200 210 226 330 212S540 196 640 220V${H}H0Z`, b);
+const frame = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${body}${rect(0, 200, W, 160, "url(#che)")}</svg>`;
+
+export const scenes = {
+  "hanh-trinh": () => frame(
+    defs([["#0b1954", 0], ["#3657bf", 0.32], ["#9475ce", 0.5], ["#ffb690", 0.68]], "#ffdbac") +
+    rect(0, 0, W, H, "url(#sky)") + stars(190, 170, 31) +
+    circ(436, 85, 121, "url(#glow)", 'opacity=".35"') + g(436, 85, 0.72, moon()) +
+    comet(295, 62, 0.55) + gleam(60, 56, 4) + gleam(543, 44, 4) + gleam(346, 124, 3) +
+    cloud(76, 166, 0.92, "#bd8cd8", "#625bb2", "#ffe0bf") +
+    cloud(577, 152, 1, "#bc8cd9", "#6657ad", "#ffd7ae") +
+    hills("#8766ae", "#594d99") + town(["#645498", "#3c407e"], "#ffd995", 46) +
+    g(467, 97, 0.45, school()) +
+    viaduct({ wall: "#1c2a64", arch: "#3d4a92", deep: "#18235a", pier: "#141d4c", edge: "#5a69b4", deck: "#334184" }) +
+    train(30, 3) + rail("#101944") + poles("#162250", [121, 381]) +
+    bushes("#111d50", "#081134", 3) + g(187, 100, 0.64, plane())
+  ),
+  "lop-10": () => frame(defs([["#3f7bf0", 0], ["#86b2ff", 0.3], ["#ffe1c4", 0.56], ["#ffd08f", 0.68]], "#fff0b8") + rect(0, 0, W, H, "url(#sky)") +
+    circ(520, 196, 230, "url(#glow)") + circ(520, 188, 40, "#fff3c4") +
+    cloud(120, 66, 0.72, "#ffffff", "#d3e2ff", "#fff5e2", 0.92) + cloud(566, 62, 0.62, "#ffffff", "#ffe2cf", "#fffaf0", 0.9) + cloud(292, 156, 0.5, "#fff1e4", "#ffd5c0", "#fff", 0.85) + streaks(12, 150, 196, "#fff6dd", 4) +
+    hills("#a9b9f0", "#7f9ae6") + town(["#8ea6ea", "#6d8bdc"], null, 21) + viaduct({ wall: "#4366c4", arch: "#6f90e6", deep: "#3658b5", pier: "#3a5cba", edge: "#a9bffa", deck: "#5f82dd" }) + rail("#3a5cba") +
+    g(420, 122, 0.92, plane()) + bushes("#2b4da6", "#1e3a88", 5)),
+  "lop-11": () => frame(defs([["#2f3f9f", 0], ["#6a62c4", 0.26], ["#ee8fb4", 0.5], ["#ffc48c", 0.66]], "#ffe0a0") + rect(0, 0, W, H, "url(#sky)") + stars(40, 90, 11) +
+    circ(452, 196, 210, "url(#glow)") + circ(452, 184, 46, "#ffe9b0") +
+    cloud(110, 74, 0.85, "#c98ad4", "#7a62bd", "#ffc6c0", 0.9) + cloud(560, 78, 0.95, "#d58fcf", "#8065bd", "#ffd0bd", 0.95) + cloud(318, 46, 0.5, "#a883d6", "#6f5fba", "#f5b3c8", 0.8) + streaks(26, 104, 190, "#ffe0c8", 14) + gleam(250, 78, 3.4) +
+    hills("#a070b8", "#6f5cae") + town(["#8d68b4", "#54509f"], "#ffd79a", 33) + viaduct({ wall: "#2a3478", arch: "#5058a4", deep: "#242c6c", pier: "#1c2560", edge: "#8d7cc4", deck: "#44519c" }) +
+    train(292, 3) + rail("#161e52") + poles("#1f2a63", [240, 505]) + bushes("#182257", "#0e1642", 9)),
+  "lop-12": () => frame(defs([["#0b1548", 0], ["#1f3f9f", 0.36], ["#6468c8", 0.58], ["#c98ac6", 0.7]], "#7d9dff") + rect(0, 0, W, H, "url(#sky)") + circ(300, 130, 260, "url(#glow)", 'opacity=".45"') + stars(170, 190, 23) +
+    gleam(70, 118, 3) + gleam(205, 52, 4.4) + gleam(360, 126, 2.6) + gleam(612, 44, 3.4) + g(300, 88, 0.74, moon()) +
+    cloud(90, 172, 0.8, "#7c74c8", "#4c56ac", "#b9a2e2", 0.75) + cloud(585, 116, 0.8, "#6f6cc2", "#424ea6", "#a99be0", 0.7) +
+    hills("#4a529f", "#38458f") + town(["#4b559f", "#33417f"], "#ffd995", 45) + g(410, 58, 0.58, school()) + viaduct({ wall: "#1c2a64", arch: "#3d4a92", deep: "#18235a", pier: "#141d4c", edge: "#5a69b4", deck: "#334184" }) + rail("#101944") +
+    bushes("#111d50", "#081134", 3)),
+  "lop-12-nang-cao": () => frame(defs([["#0d0a38", 0], ["#33207f", 0.34], ["#7a45b0", 0.56], ["#ef8fae", 0.72]], "#b88cff") + rect(0, 0, W, H, "url(#sky)") +
+    `<g transform="rotate(-24 250 90)">${`<ellipse cx="250" cy="96" rx="420" ry="46" fill="url(#glow)" opacity=".5"/><ellipse cx="300" cy="96" rx="300" ry="20" fill="url(#glow)" opacity=".55"/>`}</g>` + stars(300, 210, 41) +
+    gleam(92, 60, 4.6) + gleam(196, 128, 3) + gleam(330, 40, 4) + gleam(600, 60, 4.4) + gleam(560, 150, 2.6) + comet(150, 60, 0.62) + comet(292, 118, 0.42) +
+    hills("#6a48a6", "#4b3590") + town(["#5a409c", "#3f2f84"], "#ffcf9e", 57) +
+    path(`M250 ${DECK + 8}L372 172L404 178L448 128H534L572 166L590 172L640 206V${DECK + 8}Z`, "#5a45a8") + path(`M448 128H534L552 146L528 160L508 147L490 164L472 150L444 166L420 156Z`, "#b9a4ea", 'opacity=".75"') + path(`M492 128L640 206V${DECK + 8}H540Z`, "#3a2b80", 'opacity=".8"') +
+    line(`M300 ${DECK}Q352 214 398 210T440 186T476 168T488 134`, "#ffe08a", 3.4, 0.95, 'stroke-dasharray=".1 9" stroke-linecap="round"') + circ(491, 84, 120, "url(#halo)", 'opacity=".5"') + g(491, 88, 0.92, observatory()) +
+    viaduct({ wall: "#231a5c", arch: "#4d3b98", deep: "#1e1650", pier: "#181044", edge: "#7e63c0", deck: "#40318a" }) + rail("#150e3e") + bushes("#170f44", "#0c0830", 17)),
+  "luyen-thi": () => frame(defs([["#2456d8", 0], ["#5f8df6", 0.3], ["#ffd9a0", 0.56], ["#ffb765", 0.72]], "#fff0b0") + rect(0, 0, W, H, "url(#sky)") + circ(470, 170, 260, "url(#glow)") + circ(470, 128, 50, "#fff3c0") +
+    cloud(120, 80, 0.8, "#fff", "#ffe0c4", "#fff", 0.9) + cloud(300, 130, 0.5, "#fff1dc", "#ffd3a8", "#fff", 0.85) + cloud(598, 80, 0.7, "#fff", "#ffe0c4", "#fff", 0.9) + streaks(16, 140, 196, "#fff6dd", 8) +
+    hills("#c39ac0", "#8f80c8") + path(`M280 ${DECK + 8}L400 160L430 166L480 96L528 150L552 146L640 206V${DECK + 8}Z`, "#4a5cba") + path("M480 96L528 150L510 156L492 142L478 158L462 144L446 146Z", "#fff6ea") + path(`M480 96L640 206V${DECK + 8}H540Z`, "#3346a0", 'opacity=".55"') +
+    line(`M330 ${DECK}Q380 206 420 200T452 176T470 150T479 108`, "#ffe9a8", 3.6, 1, 'stroke-dasharray=".1 9" stroke-linecap="round"') + flag(480, 98, 1.15) +
+    town(["#7f86d4", "#5b6cc4"], null, 63) + viaduct({ wall: "#3a55b4", arch: "#6480da", deep: "#3049a4", pier: "#334daa", edge: "#a5b6f4", deck: "#5470cc" }) + rail("#2f479f") + bushes("#26418f", "#1a3176", 27)),
+};
+
+/** Phong cảnh xa ở chân trang Khóa học: 1920×360, một màu xanh nhạt, nền trong suốt */
+export function landscape() {
+  W = 1920;
+  const c = { a: "#dfe6fb", b: "#cfdaf8", c: "#bccbf3", d: "#a9bbec", e: "#8fa5e2" };
+  const r = rng(5);
+  let trees = "";
+  for (let x = -10; x < W + 20; x += 17) {
+    const h = 26 + 14 * Math.sin(x / 210) + r() * 12;
+    trees += rect(x - 12, H - h + 5, 32, h, c.d);
+    for (let n = 0; n < 6; n++) trees += circ(x + r() * 26 - 13, H - h + r() * 9, 3 + r() * 8, c.d);
+  }
+  let cars = "";
+  for (let i = 0; i < 5; i++) {
+    const x = 560 + i * 122;
+    cars += i ? rect(x, DECK - 45, 119, 42, "#f7f9ff", 'rx="4"') : path(`M${x + 24} ${DECK - 45}H${x + 119}V${DECK - 3}H${x + 2}Q${x + 2} ${DECK - 28} ${x + 24} ${DECK - 45}Z`, "#f7f9ff");
+    cars += rect(x + (i ? 0 : 3), DECK - 17, i ? 119 : 116, 6, "#f3b6b0");
+    for (let j = i ? 0 : 2; j < 6; j++) cars += rect(x + 6 + j * 18.6, DECK - 38, 15, 15, j % 3 ? "#ffe6ad" : c.c, 'rx="2.5"');
+  }
+  let bridge = rect(0, DECK, W, 10, c.c) + rect(0, DECK + 10, W, 14, c.b);
+  for (let i = 0; i <= W / 80; i++) {
+    const x = i * 80 - 40;
+    bridge += path(`M${x - 5} ${DECK + 20}H${x + 85}V${H}H${x + 71}V${DECK + 62}a31 31 0 0 0 -62 0V${H}H${x - 5}Z`, c.b) + rect(x - 8, DECK + 18, 16, 4, c.d);
+  }
+  const hill = path(`M0 214C260 150 520 190 800 200S1400 130 1920 190V${H}H0Z`, c.a) + path(`M0 236C300 200 620 236 980 214S1600 190 1920 230V${H}H0Z`, "#d6dffa");
+  const sch = `<g opacity="1">${rect(-40, 140, 526, 154, c.c)}${path("M-70 134L-35 83H455L511 134Z", c.d)}${rect(82, 52, 108, 242, c.d)}${path("M66 56L137 2L206 56Z", c.e)}${circ(137, 100, 30, "#fff1c9")}${line("M137 80V100L124 108", c.e, 5)}${[0, 1].map((j) => [...Array(9)].map((_, i) => (i === 2 || i === 3 ? "" : rect(i * 56 - 17, 169 + j * 85, 34, j ? 40 : 46, (i + j) % 3 ? "#ffecbf" : c.b))).join("")).join("")}${[0, 1, 2].map((i) => path(`M${105 + i * 24} 228v-61a8 8 0 0 1 16 0v61Z`, "#ffecbf")).join("")}${rect(135.5, -40, 3, 44, c.e)}${path("M138 -39q22 -11 50 -1l-14 8 11 11q-18 -8 -47 1Z", "#ffd68c")}</g>`;
+  const t = town([c.a, c.b], null, 71);
+  const body = hill + t + g(1480, 60, 0.6, sch) + bridge + cars + rect(0, DECK - 12, W, 1.6, c.d) + trees;
+  W = 640;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 ${H}" width="1920" height="${H}">${body}</svg>`;
+}
+/** Máy bay giấy có vệt bay, đặt ở góc phải đầu trang */
+export const glider = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-345 -90 470 220" width="470" height="220"><defs><pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 13V0H13" fill="none" stroke="#699edb" stroke-width=".9" opacity=".5"/></pattern></defs>${plane().replaceAll('stroke="#fffdf0"', 'stroke="#8fa5e2"')}${line("M-103 -5L-15 22L110 -78Z", "#b9c8f3", 1.4)}</svg>`;
