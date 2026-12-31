@@ -426,7 +426,8 @@ try {
       await t.goto(`/teacher/redo/${student.id}?xem=hoc-sinh`, /Thầy đang xem thử sổ của em Trần Thử An/);
       const press = async (sel) => { expect(await t.ev(`const e=document.querySelector(${JSON.stringify(sel)}); if(!e) return false; e.click(); return true`), `không bấm được ${sel}`); await sleep(400); };
       const wait = async (sel) => { for (let i = 0; i < 60; i++) { if (await t.ev(`return !!document.querySelector(${JSON.stringify(sel)})`)) return; await sleep(250); } throw new Error(`không thấy ${sel}`); };
-      await press(testid("shop-open"));
+      // máy chủ vừa bật thì trang có thể chưa nhận bấm: bấm tới khi tiệm mở
+      for (let i = 0; i < 20 && !(await t.ev(`return !!document.querySelector('[data-cover]')`)); i++) await press(testid("shop-open"));
       await press('[data-cover="meo-luoi"]');
       await press(testid("cover-buy"));
       await wait('[data-cover="meo-luoi"][aria-pressed="true"]');
