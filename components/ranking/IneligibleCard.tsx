@@ -28,7 +28,7 @@ export function IneligibleCard({
 
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black tracking-widest uppercase">
+              <span className="px-3 py-0.5 rounded-full bg-amber-200 text-amber-900 text-xs font-black tracking-widest uppercase">
                 YÊU CẦU ĐIỀU KIỆN GHI DANH
               </span>
               <span className="text-xs text-amber-800 font-bold">

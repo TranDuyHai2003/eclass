@@ -112,44 +112,44 @@ export default function ScoreboardTable({
             <TabsList className="bg-slate-100/80 p-1.5 rounded-2xl h-auto flex flex-wrap gap-1">
               <TabsTrigger
                 value="all"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest"
               >
                 Tất cả
               </TabsTrigger>
               <TabsTrigger
                 value="not-started"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest"
               >
                 Chưa làm
               </TabsTrigger>
               <TabsTrigger
                 value="in-progress"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest"
               >
                 Đang làm
               </TabsTrigger>
               <TabsTrigger
                 value="submitted"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest"
               >
                 Đã nộp
               </TabsTrigger>
               <div className="w-px h-4 bg-slate-300 mx-1 self-center" />
               <TabsTrigger
                 value="excellent"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest text-emerald-600 data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest text-emerald-600 data-[state=active]:bg-emerald-500 data-[state=active]:text-white"
               >
                 Giỏi (&gt;=8)
               </TabsTrigger>
               <TabsTrigger
                 value="passed"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest text-blue-600 data-[state=active]:bg-blue-500 data-[state=active]:text-white"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest text-blue-600 data-[state=active]:bg-blue-500 data-[state=active]:text-white"
               >
                 Đạt (&gt;=5)
               </TabsTrigger>
               <TabsTrigger
                 value="failed"
-                className="rounded-xl px-4 py-2 text-[10px] font-black uppercase tracking-widest text-blue-600 data-[state=active]:bg-blue-500 data-[state=active]:text-white"
+                className="rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest text-blue-600 data-[state=active]:bg-blue-500 data-[state=active]:text-white"
               >
                 Yếu (&lt;5)
               </TabsTrigger>
@@ -200,24 +200,24 @@ export default function ScoreboardTable({
                     className="h-4 w-4 rounded border-slate-300"
                   />
                 </th>
-                <th className="px-4 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-4 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   #
                 </th>
-                <th className="px-4 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-4 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   Họ và tên
                 </th>
-                <th className="px-4 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-4 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   <span className="inline-flex items-center gap-2">
                     Điểm <ArrowDown className="w-3 h-3 text-slate-300" />
                   </span>
                 </th>
-                <th className="px-4 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-4 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   Thời lượng
                 </th>
-                <th className="px-4 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-4 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   Ngày nộp
                 </th>
-                <th className="px-6 py-4 text-right text-[10px] font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
+                <th className="px-6 py-4 text-right text-xs font-black uppercase text-slate-400 tracking-widest whitespace-nowrap">
                   Hành động
                 </th>
               </tr>
@@ -252,7 +252,7 @@ export default function ScoreboardTable({
                         <p className="text-sm font-bold text-slate-800 truncate w-40">
                           {attempt.user.name}
                         </p>
-                        <p className="text-[10px] font-black text-slate-400 uppercase truncate w-40">
+                        <p className="text-xs font-black text-slate-400 uppercase truncate w-40">
                           {attempt.user.email}
                         </p>
                       </div>

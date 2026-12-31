@@ -47,8 +47,8 @@ export function LeavesPanel(p: { leaves: PendingLeave[]; onPickDay: (day: string
     <li key={l.id} className="py-4 space-y-2" data-leave={l.id} data-status={l.status}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-extrabold text-slate-800">{l.student.name}</span>
-        {l.student.className && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{l.student.className}</span>}
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", STATUS[l.status].cls)}>{STATUS[l.status].label}</span>
+        {l.student.className && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">{l.student.className}</span>}
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", STATUS[l.status].cls)}>{STATUS[l.status].label}</span>
         <span className="text-xs font-semibold text-slate-500">
           {l.parent.relation ? `${l.parent.relation} · ` : ""}
           {l.parent.name} gửi {formatVnDateTime(l.createdAt)}

@@ -290,7 +290,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
             </Link>
           </Button>
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">
+            <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">
               Test Bank
             </p>
             <h1 className="text-2xl md:text-3xl font-black text-slate-900 uppercase tracking-tight">
@@ -455,7 +455,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
         <section className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+              <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
                 Mapping
               </p>
               <h2 className="text-xl font-black text-slate-900">
@@ -513,7 +513,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
                   <div className="divide-y divide-slate-50">
                     {course.chapters.map((chapter: any) => (
                       <div key={chapter.id} className="px-5 py-3">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">
+                        <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-2">
                           {chapter.title}
                         </p>
                         <div className="space-y-2">
@@ -530,12 +530,12 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
                                     {lesson.title}
                                   </span>
                                   {isMapped && (
-                                    <Badge className="rounded-full bg-emerald-50 text-emerald-700 text-[9px] font-black uppercase tracking-widest">
+                                    <Badge className="rounded-full bg-emerald-50 text-emerald-700 text-xs font-black uppercase tracking-widest">
                                       Đã gán
                                     </Badge>
                                   )}
                                   {hasOtherTest && (
-                                    <Badge className="rounded-full bg-amber-50 text-amber-700 text-[9px] font-black uppercase tracking-widest">
+                                    <Badge className="rounded-full bg-amber-50 text-amber-700 text-xs font-black uppercase tracking-widest">
                                       Đã có đề khác
                                     </Badge>
                                   )}
@@ -544,7 +544,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
                                   size="sm"
                                   variant={isMapped ? "default" : "outline"}
                                   className={cn(
-                                    "rounded-xl font-black text-[10px] uppercase tracking-widest h-8 px-4 shrink-0 ml-3",
+                                    "rounded-xl font-black text-xs uppercase tracking-widest h-8 px-4 shrink-0 ml-3",
                                     isMapped
                                       ? "bg-emerald-600 hover:bg-emerald-700"
                                       : "border-slate-200"
@@ -606,7 +606,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
             <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8">
               <div className="flex items-center justify-between mb-6">
                 <div>
-                  <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
                     Score Distribution
                   </p>
                   <h3 className="text-lg font-black text-slate-900">
@@ -645,7 +645,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
 
             <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-4">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
                   Nhanh
                 </p>
                 <h3 className="text-lg font-black text-slate-900">
@@ -730,7 +730,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
                         <td className="px-4 py-3 text-slate-400 font-bold">{index + 1}</td>
                         <td className="px-4 py-3">
                           <p className="font-bold text-slate-900">{attempt.user.name || "N/A"}</p>
-                          <p className="text-[10px] text-slate-400">{attempt.user.email}</p>
+                          <p className="text-xs text-slate-400">{attempt.user.email}</p>
                         </td>
                         <td className="px-4 py-3 text-slate-500 text-xs">
                           {new Date(attempt.startedAt).toLocaleString("vi-VN")}
@@ -786,7 +786,7 @@ export default function TestBankEditorClient({ testId }: { testId: string }) {
                   >
                     <div>
                       <p className="font-black text-slate-900 uppercase tracking-tight text-xs">{q.label}</p>
-                      <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Tỉ lệ đúng</p>
+                      <p className="text-xs text-slate-400 font-bold uppercase tracking-widest">Tỉ lệ đúng</p>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="w-24 sm:w-32 h-2 rounded-full bg-slate-100 overflow-hidden shadow-inner">

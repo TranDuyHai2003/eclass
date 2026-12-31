@@ -188,7 +188,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
               {shown.map((r) => (
                 <li key={r.id} data-testid="hc-row" data-user={r.id} data-level={r.level ?? ""} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-black text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-[11px] font-bold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}{r.approved && unpaid.has(r.id) && <span className="ml-1 text-[11px] font-bold text-amber-600">(mức này chưa được xu — bấm lại để cộng)</span>}</p>
+                    <p className="truncate text-[15px] font-black text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-xs font-bold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}{r.approved && unpaid.has(r.id) && <span className="ml-1 text-xs font-bold text-amber-600">(mức này chưa được xu — bấm lại để cộng)</span>}</p>
                     <p className="text-[12px] font-semibold">
                       {r.doneAt && (
                         <span className={cn("mr-2", r.doneLate ? "text-rose-600" : "text-emerald-700")} data-testid="hc-done">
@@ -215,7 +215,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
                           className={cn("flex h-12 flex-col items-center justify-center rounded-xl border-2 px-1 text-[12px] font-black leading-tight transition active:scale-95", on ? L.on : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}
                         >
                           <span className="flex items-center gap-0.5">{on && <Check className="h-3.5 w-3.5" />}{L.label}</span>
-                          <span className={cn("text-[11px]", on ? "text-white/90" : "text-slate-400")}>{L.xu ? `+${L.xu}` : "0"} xu</span>
+                          <span className={cn("text-xs", on ? "text-white/90" : "text-slate-400")}>{L.xu ? `+${L.xu}` : "0"} xu</span>
                         </button>
                       );
                     })}

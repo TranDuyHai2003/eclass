@@ -13,9 +13,9 @@ import { formatVnDateTime } from "@/shared/vn-date";
 
 const Stat = ({ label, value, hint, tone }: { label: string; value: number | string; hint?: string; tone?: "warn" | "ok" }) => (
   <div className={cn("rounded-2xl border p-4 bg-white", tone === "warn" ? "border-amber-200 bg-amber-50/50" : "border-blue-100")}>
-    <div className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</div>
+    <div className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</div>
     <div className={cn("text-2xl font-black mt-1", tone === "warn" ? "text-amber-700" : "text-slate-800")}>{value}</div>
-    {hint && <div className="text-[11px] text-slate-500 mt-0.5">{hint}</div>}
+    {hint && <div className="text-xs text-slate-500 mt-0.5">{hint}</div>}
   </div>
 );
 
@@ -152,7 +152,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
           <div className="sm:overflow-x-auto">
             <table className="block sm:table w-full text-sm" data-testid="ai-recent">
               <thead className="hidden sm:table-header-group">
-                <tr className="text-left text-[11px] uppercase tracking-wide text-slate-500 border-b">
+                <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b">
                   <th className="py-2 pr-3">Lúc</th>
                   <th className="py-2 pr-3">Học sinh</th>
                   <th className="py-2 pr-3">Hỏi</th>
@@ -170,23 +170,23 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                     )}
                     data-testid="ai-log-row"
                   >
-                    <td className="block sm:table-cell sm:py-2 sm:pr-3 whitespace-nowrap text-[11px] sm:text-sm text-slate-500">{formatVnDateTime(r.at)}</td>
+                    <td className="block sm:table-cell sm:py-2 sm:pr-3 whitespace-nowrap text-xs sm:text-sm text-slate-500">{formatVnDateTime(r.at)}</td>
                     <td className="block sm:table-cell sm:py-2 sm:pr-3">
                       <span className="font-bold text-slate-800 sm:block">{r.student}</span>
-                      {r.className && <span className="text-[11px] text-slate-500 sm:block">
+                      {r.className && <span className="text-xs text-slate-500 sm:block">
                           <span className="sm:hidden"> · </span>
                           {r.className}
                         </span>}
                     </td>
                     <td className="block sm:table-cell sm:py-2 sm:pr-3 sm:max-w-[260px]">
                       {r.question && (
-                        <div className="text-[11px] font-bold text-indigo-600">
+                        <div className="text-xs font-bold text-indigo-600">
                           {r.question.label} · {r.question.testTitle}
                         </div>
                       )}
                       {r.inputText && <div className="text-slate-700 line-clamp-3 break-words">{r.inputText}</div>}
                       {!r.question && !r.inputText && <span className="text-slate-400">(ảnh)</span>}
-                      {r.question && !r.inputText && r.usedAi && <div className="text-[11px] text-slate-400">xin gợi ý hướng giải</div>}
+                      {r.question && !r.inputText && r.usedAi && <div className="text-xs text-slate-400">xin gợi ý hướng giải</div>}
                     </td>
                     <td className="block sm:table-cell sm:py-2 sm:pr-3 sm:max-w-[360px]">
                       {!r.ok ? (
@@ -202,7 +202,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                             </div>
                           ))}
                           {r.answer && <div className="text-[12px] text-slate-500 line-clamp-2 mt-0.5 break-words">{r.answer}</div>}
-                          <div className="text-[10px] text-slate-400 mt-0.5">{r.usedAi ? `AI · ${r.tokens ?? 0} token` : "nối sẵn, 0 đ"}</div>
+                          <div className="text-xs text-slate-400 mt-0.5">{r.usedAi ? `AI · ${r.tokens ?? 0} token` : "nối sẵn, 0 đ"}</div>
                         </>
                       )}
                     </td>
@@ -213,7 +213,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                         disabled={pending && busyId === r.id}
                         data-testid="ai-flag-btn"
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 sm:px-2 sm:py-1 text-[11px] font-black",
+                          "inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 sm:px-2 sm:py-1 text-xs font-black",
                           flags[r.id] ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-600 border-slate-200 hover:border-rose-300",
                         )}
                       >

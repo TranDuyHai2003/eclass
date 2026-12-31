@@ -59,7 +59,7 @@ export const LeaderboardTable = ({ data }: LeaderboardTableProps) => {
               key={status.id}
               onClick={() => setStatusFilter(status.id as PerformanceFilter)}
               className={cn(
-                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                 statusFilter === status.id
                   ? "bg-blue-600 text-white shadow-lg shadow-blue-100"
                   : "bg-slate-50 text-slate-400 hover:bg-slate-100"
@@ -98,11 +98,11 @@ export const LeaderboardTable = ({ data }: LeaderboardTableProps) => {
         <Table>
           <TableHeader className="bg-slate-50/50">
             <TableRow>
-              <TableHead className="w-[60px] md:w-[100px] font-black uppercase text-[10px] tracking-widest text-slate-500 text-center">Hạng</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest text-slate-500">Học sinh</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest text-slate-500 text-center">Tổng điểm</TableHead>
-              <TableHead className="hidden md:table-cell font-black uppercase text-[10px] tracking-widest text-slate-500 text-center">Điểm TB</TableHead>
-              <TableHead className="hidden sm:table-cell font-black uppercase text-[10px] tracking-widest text-slate-500 text-center">Bài đã làm</TableHead>
+              <TableHead className="w-[60px] md:w-[100px] font-black uppercase text-xs tracking-widest text-slate-500 text-center">Hạng</TableHead>
+              <TableHead className="font-black uppercase text-xs tracking-widest text-slate-500">Học sinh</TableHead>
+              <TableHead className="font-black uppercase text-xs tracking-widest text-slate-500 text-center">Tổng điểm</TableHead>
+              <TableHead className="hidden md:table-cell font-black uppercase text-xs tracking-widest text-slate-500 text-center">Điểm TB</TableHead>
+              <TableHead className="hidden sm:table-cell font-black uppercase text-xs tracking-widest text-slate-500 text-center">Bài đã làm</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -128,7 +128,7 @@ export const LeaderboardTable = ({ data }: LeaderboardTableProps) => {
                   <TableCell className="text-center font-black text-blue-600 text-base md:text-lg">{student.totalScore?.toFixed(2)}</TableCell>
                   <TableCell className="hidden md:table-cell text-center font-bold text-slate-600">{student.averageScore?.toFixed(2)}</TableCell>
                   <TableCell className="hidden sm:table-cell text-center">
-                    <Badge variant="secondary" className="rounded-lg bg-slate-100 text-slate-600 font-bold text-[10px]">
+                    <Badge variant="secondary" className="rounded-lg bg-slate-100 text-slate-600 font-bold text-xs">
                       {student.completedCount} bài
                     </Badge>
                   </TableCell>

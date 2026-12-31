@@ -177,7 +177,7 @@ export default async function CourseFinalTestAnalyticsPage({
               <h1 className="text-xl font-black text-slate-900 truncate max-w-[300px] lg:max-w-[400px]">
                 Bài kiểm tra cuối khóa
               </h1>
-              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest truncate max-w-[300px]">
+              <p className="text-xs font-black uppercase text-slate-400 tracking-widest truncate max-w-[300px]">
                 {courseTitle}
               </p>
             </div>
@@ -187,31 +187,31 @@ export default async function CourseFinalTestAnalyticsPage({
             <TabsList className="bg-slate-100/80 p-1 rounded-xl h-auto flex flex-wrap gap-0.5">
               <TabsTrigger
                 value="scores"
-                className="rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest data-[state=active]:bg-white"
+                className="rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest data-[state=active]:bg-white"
               >
                 Bảng điểm
               </TabsTrigger>
               <TabsTrigger
                 value="overview"
-                className="rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest data-[state=active]:bg-white"
+                className="rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest data-[state=active]:bg-white"
               >
                 Tổng quan
               </TabsTrigger>
               <TabsTrigger
                 value="questions"
-                className="rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest data-[state=active]:bg-white"
+                className="rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest data-[state=active]:bg-white"
               >
                 Thông số câu
               </TabsTrigger>
               <TabsTrigger
                 value="exam"
-                className="rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest data-[state=active]:bg-white"
+                className="rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest data-[state=active]:bg-white"
               >
                 Đề bài
               </TabsTrigger>
               <TabsTrigger
                 value="solutions"
-                className="rounded-lg px-3 py-1.5 text-[10px] font-black uppercase tracking-widest data-[state=active]:bg-white"
+                className="rounded-lg px-3 py-1.5 text-xs font-black uppercase tracking-widest data-[state=active]:bg-white"
               >
                 Lời giải
               </TabsTrigger>
@@ -263,7 +263,7 @@ export default async function CourseFinalTestAnalyticsPage({
                 <h4 className="font-black text-slate-900 uppercase tracking-tight">
                   Phổ điểm học sinh
                 </h4>
-                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                <div className="text-xs font-black text-slate-400 uppercase tracking-widest">
                   Đơn vị: Học sinh
                 </div>
               </div>
@@ -279,7 +279,7 @@ export default async function CourseFinalTestAnalyticsPage({
                       className="flex-1 flex flex-col items-center gap-4 group"
                     >
                       <div className="w-full relative flex flex-col justify-end h-full">
-                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-[10px] font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
                           {count} học sinh
                         </div>
                         <div
@@ -292,7 +292,7 @@ export default async function CourseFinalTestAnalyticsPage({
                           style={{ height: `${height}%` }}
                         />
                       </div>
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">
+                      <span className="text-xs font-black text-slate-400 uppercase tracking-tighter">
                         {ranges[i]}
                       </span>
                     </div>
@@ -325,7 +325,7 @@ export default async function CourseFinalTestAnalyticsPage({
                         <p className="text-xs font-bold text-slate-800 truncate w-32">
                           {a.user.name}
                         </p>
-                        <p className="text-[9px] font-black text-slate-400 uppercase">
+                        <p className="text-xs font-black text-slate-400 uppercase">
                           {format(a.completedAt!, "HH:mm dd/MM")}
                         </p>
                       </div>
@@ -376,16 +376,16 @@ export default async function CourseFinalTestAnalyticsPage({
               <table className="w-full">
                 <thead>
                   <tr className="bg-slate-50/50">
-                    <th className="px-8 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest">
 Câu hỏi
                     </th>
-                    <th className="px-8 py-4 text-left text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest">
                       Độ khó
                     </th>
-                    <th className="px-8 py-4 text-center text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-center text-xs font-black uppercase text-slate-400 tracking-widest">
                       Tỉ lệ đúng
                     </th>
-                    <th className="px-8 py-4 text-right text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-right text-xs font-black uppercase text-slate-400 tracking-widest">
                       Thao tác
                     </th>
                   </tr>
@@ -421,7 +421,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                           <td className="px-8 py-5">
                             <span
                               className={cn(
-                                "px-2 py-1 rounded-md text-[9px] font-black uppercase tracking-widest",
+                                "px-2 py-1 rounded-md text-xs font-black uppercase tracking-widest",
                                 correctRate < 40
                                   ? "bg-blue-50 text-blue-600"
                                   : correctRate < 70
@@ -451,7 +451,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                                   style={{ width: `${correctRate}%` }}
                                 />
                               </div>
-                              <span className="text-[10px] font-black text-slate-500">
+                              <span className="text-xs font-black text-slate-500">
                                 {Math.round(correctRate)}% ({stats.correct}/
                                 {stats.total})
                               </span>
@@ -512,7 +512,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                 {test.sections.map((section) => (
                   <div key={section.id}>
                     <div className="px-8 py-4 bg-slate-50/50">
-                      <p className="text-[10px] font-black uppercase tracking-widest text-slate-500">
+                      <p className="text-xs font-black uppercase tracking-widest text-slate-500">
                         {section.name}
                       </p>
                     </div>
@@ -526,7 +526,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                             Cau hoi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết"}
                           </span>
                           <span className={cn(
-                            "px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest",
+                            "px-2 py-0.5 rounded text-xs font-black uppercase tracking-widest",
                             q.type === "MULTIPLE_CHOICE"
                               ? "bg-blue-50 text-blue-600"
                               : "bg-purple-50 text-purple-600",
@@ -536,7 +536,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                         </div>
                         {q.correctAnswer && (
                           <div className="ml-11 flex items-center gap-2">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">
+                            <span className="text-xs font-black uppercase tracking-widest text-emerald-600">
                               Đáp án:
                             </span>
                             <span className="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
@@ -546,7 +546,7 @@ Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết
                         )}
                         {q.explanation && (
                           <div className="ml-11">
-                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                            <span className="text-xs font-black uppercase tracking-widest text-slate-400">
                               Giải thích:
                             </span>
                             <p className="text-sm text-slate-600 mt-1 leading-relaxed">
@@ -598,7 +598,7 @@ function StatCard({
         <Icon className="w-6 h-6 text-white" />
       </div>
       <div className="min-w-0">
-        <p className="text-[10px] font-black uppercase text-slate-400 tracking-[0.1em] mb-1">
+        <p className="text-xs font-black uppercase text-slate-400 tracking-[0.1em] mb-1">
           {label}
         </p>
         <p className="text-2xl font-black text-slate-900">{value}</p>

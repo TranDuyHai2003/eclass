@@ -74,7 +74,7 @@ export function LessonItem({
                   href={`/teacher/lessons/${lesson.id}/video-index`}
                   onClick={(e) => e.stopPropagation()}
                   className={cn(
-                    "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold hover:underline",
+                    "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold hover:underline",
                     lesson._count?.videoSegments > 0 ? "bg-indigo-50 text-indigo-700" : "bg-slate-50 text-slate-400 hover:text-indigo-700",
                   )}
                   title="Mục lục video cho Trợ lý AI — bấm để xem / sửa"
@@ -91,7 +91,7 @@ export function LessonItem({
               )}
               <Badge
                 className={cn(
-                  "text-[10px]",
+                  "text-xs",
                   lesson.isPublished
                     ? "bg-green-100 text-green-700"
                     : "bg-gray-100 text-gray-500",

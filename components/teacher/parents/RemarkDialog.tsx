@@ -105,7 +105,7 @@ export function RemarkDialog(p: { student: { id: string; name: string }; onClose
           <button onClick={p.onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
             Đóng
           </button>
-          <button onClick={submit} disabled={busy || !content.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40" data-testid="remark-submit">
+          <button onClick={submit} disabled={busy || !content.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40" data-testid="remark-submit">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Gửi nhận xét
           </button>
         </div>

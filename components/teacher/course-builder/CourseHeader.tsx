@@ -334,7 +334,7 @@ export const CourseHeader = ({
                             className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                             onClick={() => onUpdate({ classIds: [] })}
                         >
-                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
+                            <span className="text-xs font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
                         </div>
                         <div className="h-px bg-slate-100 my-1" />
                         {classes.map((cls) => {
@@ -351,7 +351,7 @@ export const CourseHeader = ({
                                       onUpdate({ classIds: newIds });
                                   }}
                               >
-                                  <span className="text-[11px] font-bold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
+                                  <span className="text-xs font-bold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
                                   <div className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${isSelected ? "bg-indigo-600 border-indigo-600 shadow-sm" : "border-slate-200"}`}>
                                       {isSelected && <Check className="w-3 h-3 text-white stroke-[3]" />}
                                   </div>
@@ -420,7 +420,7 @@ export const CourseHeader = ({
               disabled={uploading}
             />
           </div>
-          <p className="text-[11px] text-gray-400">
+          <p className="text-xs text-gray-400">
             Khuyến nghị: 1280x720px (JPG, PNG)
           </p>
         </div>

@@ -5,8 +5,8 @@
   --font-baloo:"Baloo 2 Variable","Baloo 2";--ink:#3d2f2a;--mute:#75635a;--go:#b85a34;--kem:#f4eadb;--go1:#d9a877;--go2:#c48f5c;
   /* Ô trả lời, ô ghi lý do dùng chung với trang khác: trong sổ đổi sang màu của kệ */
   --color-blue-50:#fbf1e6;--color-blue-100:#f4e2cf;--color-blue-200:#ead3b8;--color-blue-300:#dcb48c;--color-blue-400:#cf9565;--color-blue-500:#c4703f;--color-blue-600:#b85a34;--color-blue-700:#a04823;--color-blue-900:#5b3a20;--color-blue-950:#3d2f2a;
-  color:var(--ink);font:500 16px/1.5 var(--font-jakarta),sans-serif;
-  h1,h2,h3,strong,.gay,.hop b{font-family:var(--font-baloo),var(--font-jakarta),sans-serif;font-weight:800;line-height:1.12}
+  color:var(--ink);font:500 16px/1.5 var(--font-bvp),sans-serif;
+  h1,h2,h3,strong,.gay,.hop b{font-family:var(--font-baloo),var(--font-bvp),sans-serif;font-weight:800;line-height:1.12}
   h2{font-size:25px}h3{font-size:24px}small{display:block;font-size:14px;color:var(--mute)}
   button{cursor:pointer;touch-action:manipulation}
   button:disabled{cursor:default}
@@ -33,6 +33,7 @@
   .tu:before,.tu:after{content:"";position:absolute;top:calc(100% + 20px);width:46px;height:24px;background:#a8703f;border-radius:0 0 9px 9px}.tu:before{left:18px}.tu:after{right:18px}
   .tu>.meo{display:none}
   .trongke{padding:44px 28px;font-size:18px;font-weight:600;max-width:560px}
+  .chuaco{padding:16px 20px 0;font-size:16px;font-weight:600}
   .hang{display:flex;align-items:flex-end;gap:22px;padding:34px 22px 0 18px}.hang.duoi{padding-top:24px}
   .van{height:16px;box-shadow:0 9px 12px -5px #7a4a2255;background:linear-gradient(#d9a46f 0 5px,#c08650 5px)}
   .cum{display:flex;gap:4px;align-items:flex-end;flex:0 1 auto;min-width:0}
@@ -50,7 +51,7 @@
   .nh{position:absolute;left:calc(var(--d) + 20px);right:16px;top:24px;text-align:left;color:var(--t)}.nh strong{display:block;font-size:31px;line-height:1;margin:7px 0 8px;text-wrap:balance}.nh small{color:inherit;font-weight:600}
   /* Cuốn dựng dọc */
   .gay{flex:0 1 auto;width:calc(44px + var(--n)*.6px);min-width:0;height:calc(250px + var(--cao)*1px);display:flex;flex-direction:column;align-items:center;padding:20px 0 14px;color:#fff;border-radius:12px 12px 5px 5px;transition:transform .2s;overflow:hidden;background:linear-gradient(90deg,#0001,#0000 25%,#ffffff1c 45%,#0000 75%,#0001),color-mix(in srgb,var(--m) 90%,#fff)}
-  .gay:hover{transform:translateY(-10px)}.gay span{writing-mode:vertical-rl;flex:1;min-height:0;font-size:18px;white-space:nowrap}.gay b{font-size:17px;line-height:1}.gay[data-empty]{opacity:.62}
+  .gay:hover{transform:translateY(-10px)}.gay span{writing-mode:vertical-rl;flex:1;min-height:0;font-size:18px;white-space:nowrap}.gay b{font-size:17px;line-height:1}.gay[data-empty]{opacity:.62}.gay[data-soon]{color:#5f4a30}.gay[data-soon]:hover{transform:none}
 
   /* Ngăn gom câu của mọi chương */
   .tatca{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 26px 0}.tatca h2{font-size:22px;color:#5b3a20}

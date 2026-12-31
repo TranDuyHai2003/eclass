@@ -2,11 +2,12 @@
 import { prisma } from "@/lib/prisma";
 import type { RedoTest } from "./service";
 import { parseSolutionAnchors } from "@/lib/pdf-question-anchors";
+import { getCourseGroup } from "@/lib/course-grade";
 import { attemptLink } from "@/lib/student-app/notify";
-import { chapterName } from "./chapter-name";
 import { cluesFor, twinSelect, type Clue } from "./hints";
 import { canRedo, questionLabel, rightText, type GradableQuestion } from "./logic";
 import { PREVIEW } from "./preview";
+import { fullShelf } from "./notebook";
 import { countBy, type CountRow } from "./reasons";
 import { asLevel, levelRank } from "./traps";
 import { areaOf, type Area } from "./topics";
@@ -55,21 +56,20 @@ export interface ErrorBook {
   lessons: CountRow[];
   /** Câu em tự lưu (đã bỏ câu trùng với câu sai) */
   saved: BookItem[];
-  /** Mục lục: mọi chương của các khoá em đã có câu trong sổ, đúng thứ tự trên web */
+  /** Mục lục: các chương bày trên kệ, đúng thứ tự trên web */
   chapters: BookChapter[];
 }
-export interface BookChapter { id: string; title: string; course: string }
+export interface BookChapter { id: string; title: string; course: string; /** Chưa dạy tới: kệ chỉ ghi số chương */ soon?: boolean }
 
-/** Chương "Chương 1, 2, 3…" của khoá thì luôn có tên trong mục lục, kể cả khi em chưa có câu nào */
-async function outline(chapterIds: string[]): Promise<BookChapter[]> {
-  if (!chapterIds.length) return [];
-  const rows = await prisma.chapter.findMany({
-    where: { course: { chapters: { some: { id: { in: chapterIds } } } } },
-    orderBy: [{ course: { createdAt: "desc" } }, { courseId: "asc" }, { position: "asc" }, { createdAt: "asc" }],
-    select: { id: true, title: true, isHidden: true, course: { select: { title: true } } },
+/** Mục lục các khoá em đang học và các khoá em đã có câu trong sổ, nên kệ đủ quyển cả khi em chưa sai câu nào */
+async function outline(userId: string, chapterIds: string[]): Promise<BookChapter[]> {
+  const courses = await prisma.course.findMany({
+    where: { OR: [{ chapters: { some: { id: { in: chapterIds } } } }, { classes: { some: { users: { some: { id: userId } } } } }, { enrollments: { some: { userId, status: "ACTIVE" } } }] },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: { title: true, classes: { select: { grade: true } }, chapters: { orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, title: true, isHidden: true, _count: { select: { lessons: true } } } } },
   });
   const mine = new Set(chapterIds);
-  return rows.filter((c) => mine.has(c.id) || (!c.isHidden && chapterName(c.title).no)).map((c) => ({ id: c.id, title: c.title.trim(), course: c.course.title }));
+  return courses.flatMap((c) => fullShelf(getCourseGroup(c), c.title, c.chapters.filter((x) => !x.isHidden || mine.has(x.id)).map((x) => ({ id: x.id, title: x.title, lessons: x._count.lessons })), mine));
 }
 
 /** Phần cần lấy thêm của một đề để biết câu thuộc phần học nào */
@@ -135,7 +135,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
     const plain = (subs: typeof subQuestions) => subs.map(({ id, type }) => ({ id, type }));
     return { subs: plain(subQuestions), gradable: canRedo(r.question), putAwayAt: r.putAwayAt, twin: twin && twinOk.has(twin.id) ? { type: twin.type, subs: plain(twin.subQuestions) } : null };
   };
-  const chapters = await outline([...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
+  const chapters = await outline(userId, [...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
   const wrong = new Set(rows.map((r) => r.questionId));
   // Câu em tự lưu kèm ghi chú, sau đó nộp lại sai: ghi chú đi theo câu, không mất
   const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));

@@ -202,7 +202,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
               key={key}
               onClick={() => setActiveTab(key)} 
               className={cn(
-                "px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                "px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                 activeTab === key ? "bg-white shadow-sm " + cfg.activeColor : "text-slate-500 hover:text-slate-700"
               )}
             >
@@ -291,12 +291,12 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                {sub.lesson && sub.lesson.chapter && (
                  // Khoá học › bài học: co lại trong bề rộng thẻ, chữ dài rút gọn bằng "…"
                  <div className="flex items-center gap-2 mb-4 bg-blue-50 w-fit max-w-full min-w-0 px-3 py-1.5 rounded-lg border border-blue-100">
-                    <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#2563EB]" />
-                    <span className="min-w-0 shrink-[2] text-[10px] font-black uppercase tracking-wider text-[#2563EB] max-w-[200px] truncate" title={sub.lesson.chapter?.course?.title || undefined}>
+                    <BookOpen className="w-3.5 h-3.5 shrink-0 text-[#324FD6]" />
+                    <span className="min-w-0 shrink-[2] text-xs font-black uppercase tracking-wider text-[#324FD6] max-w-[200px] truncate" title={sub.lesson.chapter?.course?.title || undefined}>
                       {sub.lesson.chapter?.course?.title || "Khóa học"}
                     </span>
                     <ChevronRight className="w-3 h-3 shrink-0 text-blue-300" />
-                    <span className="min-w-0 text-[10px] font-bold text-blue-600 truncate max-w-[260px]" title={sub.lesson.title}>
+                    <span className="min-w-0 text-xs font-bold text-blue-600 truncate max-w-[260px]" title={sub.lesson.title}>
                       {sub.lesson.title}
                     </span>
                  </div>
@@ -311,32 +311,32 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                          <Badge 
                              variant="secondary" 
                              className={cn(
-                                 "text-[9px] font-black uppercase tracking-tight px-1.5 py-0",
+                                 "text-xs font-black uppercase tracking-tight px-1.5 py-0",
                                  sub.user?.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                              )}
                          >
                              {sub.user?.studentType}
                          </Badge>
                          {isResubmitted && (
-                           <Badge variant="secondary" className="text-[9px] font-black uppercase tracking-tight px-1.5 py-0 bg-amber-100 text-amber-700">
+                           <Badge variant="secondary" className="text-xs font-black uppercase tracking-tight px-1.5 py-0 bg-amber-100 text-amber-700">
                              <RefreshCw className="w-2.5 h-2.5 mr-0.5 inline" />
                              Đã nộp lại
                            </Badge>
                          )}
                      </div>
-                     <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate" title={sub.user?.email || undefined}>{sub.user?.email}</p>
+                     <p className="text-xs font-bold text-slate-400 uppercase tracking-wider truncate" title={sub.user?.email || undefined}>{sub.user?.email}</p>
                   </div>
                </div>
 
                <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-[10px] font-black text-blue-600 uppercase tracking-[0.2em]">Tệp đính kèm:</p>
+                    <p className="text-xs font-black text-blue-600 uppercase tracking-[0.2em]">Tệp đính kèm:</p>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleDelete(sub.id, sub.user?.name || "Học viên")}
                       disabled={loading[sub.id]}
-                      className="h-7 px-2 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 text-[9px] font-black uppercase tracking-widest gap-1"
+                      className="h-7 px-2 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 text-xs font-black uppercase tracking-widest gap-1"
                     >
                       <Trash2 className="w-3 h-3" />
                       Xóa
@@ -352,7 +352,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                           className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl hover:bg-blue-50 transition-colors group"
                         >
                            {isImageName(attachmentName(file)) ? <ImageIcon className="w-4 h-4 text-blue-500" /> : <FileText className="w-4 h-4 text-blue-500" />}
-                           <span className="text-[11px] font-bold text-slate-600 truncate flex-1">{attachmentName(file)}</span>
+                           <span className="text-xs font-bold text-slate-600 truncate flex-1">{attachmentName(file)}</span>
                            <ExternalLink className="w-3 h-3 text-slate-300 group-hover:text-blue-500" />
                         </a>
                      ))}
@@ -363,7 +363,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
             {/* Right: Grading Area */}
             <div className="p-6 md:p-8 w-full md:w-[350px] bg-slate-50/50 space-y-4">
                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                  <div className="flex items-center gap-2 text-xs font-black text-slate-400 uppercase tracking-widest">
                      <MessageSquare className="w-3.5 h-3.5" />
                      Nhận xét
                   </div>
@@ -380,7 +380,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                     onClick={() => handleGrade(sub.id, "SATISFACTORY")}
                     disabled={loading[sub.id]}
                     className={cn(
-                      "w-full h-11 rounded-xl font-black uppercase text-[10px] tracking-widest flex items-center justify-center gap-2 transition-all",
+                      "w-full h-11 rounded-xl font-black uppercase text-xs tracking-widest flex items-center justify-center gap-2 transition-all",
                       sub.status === "SATISFACTORY" ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-white text-emerald-600 border border-emerald-200 hover:bg-emerald-50"
                     )}
                   >
@@ -391,7 +391,7 @@ export function TeacherHomeworkReview({ submissions: initialSubmissions, approve
                     onClick={() => handleGrade(sub.id, "UNSATISFACTORY")}
                     disabled={loading[sub.id]}
                     className={cn(
-                      "w-full h-11 rounded-xl font-black uppercase text-[10px] tracking-widest flex items-center justify-center gap-2 transition-all",
+                      "w-full h-11 rounded-xl font-black uppercase text-xs tracking-widest flex items-center justify-center gap-2 transition-all",
                       sub.status === "UNSATISFACTORY" ? "bg-orange-500 hover:bg-orange-600 text-white" : "bg-white text-orange-600 border border-orange-200 hover:bg-orange-50"
                     )}
                   >

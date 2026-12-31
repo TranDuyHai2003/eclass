@@ -47,14 +47,14 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
   const recent = useMemo(() => items.filter((i) => i.putAwayAt).sort((a, b) => +new Date(b.putAwayAt!) - +new Date(a.putAwayAt!)), [items]);
   const today = useMemo(() => todayFor(active, new Date(book.asOf)), [active, book.asOf]);
   const books = useMemo(() => {
-    const all = chapterIndex(active, book.chapters).map((c): Book & { course: string } => ({ id: c.id, course: c.course, skin: cover.covers[c.id] ?? "", ...volumeOf(c.id, c.title), rows: c.rows.sort((a, b) => place.get(a.itemId)! - place.get(b.itemId)!) }));
+    const all = chapterIndex(active, book.chapters).map((c): Book & { course: string } => ({ id: c.id, course: c.course, soon: c.soon, skin: cover.covers[c.id] ?? "", ...volumeOf(c.id, c.title), rows: c.rows.sort((a, b) => place.get(a.itemId)! - place.get(b.itemId)!) }));
     // Em học hai khoá thì chỉ bày cuốn trống của khoá đang có nhiều câu nhất
-    const main = [...all].sort((a, b) => b.rows.length - a.rows.length)[0]?.course;
+    const main = all.filter((b) => book.chapters.some((c) => c.course === b.course)).sort((a, b) => b.rows.length - a.rows.length)[0]?.course;
     return all.filter((b) => b.rows.length || b.course === main);
   }, [active, book.chapters, cover.covers, place]);
 
   const shown = useMemo(() => {
-    const byCount = [...books].sort((a, b) => b.rows.length - a.rows.length);
+    const byCount = books.filter((b) => !b.soon).sort((a, b) => b.rows.length - a.rows.length);
     const first = books.find((b) => b.id === front) ?? books.find((b) => b.id === today.item?.chapterId) ?? byCount[0];
     const faces = first ? [first, ...byCount.filter((b) => b !== first)].slice(0, isWide ? 2 : 1) : [];
     const spines = books.filter((b) => !faces.includes(b)), beside = isWide ? SPINES.wide : SPINES.narrow;
@@ -105,7 +105,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         </header>
         <div className="tu">
           <span className="meo" aria-hidden />
-          {shown.faces.length === 0 ? <p className="trongke">Kệ đang chờ cuốn đầu tiên. Em nộp bài xong, câu nào cần xem lại sẽ tự vào đây, em không phải chép.</p> : (
+          {shown.faces.length === 0 && shown.beside.length === 0 ? <p className="trongke">Kệ đang chờ cuốn đầu tiên. Em nộp bài xong, câu nào cần xem lại sẽ tự vào đây, em không phải chép.</p> : (
             <div className="hang">
               {shown.faces.map((b) => <button key={b.id} type="button" className="so" data-book={b.id} data-front={b.id === shown.faces[0].id || undefined} aria-label={`Mở ${b.name}, ${b.rows.length} câu`} onClick={() => setScreen({ at: "book", id: b.id })}><Face book={b} /></button>)}
               <div className="cum">{shown.beside.map((b, i) => <Spine key={b.id} book={b} i={i} onClick={() => setFront(b.id)} />)}</div>
@@ -113,6 +113,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
             </div>
           )}
           <div className="van" />
+          {source.length === 0 && shown.faces.length > 0 && <p className="chuaco" data-testid="shelf-empty">Em nộp bài xong, câu nào cần xem lại sẽ tự vào đúng quyển của chương đó, em không phải chép.</p>}
           {shown.below.length > 0 && <><div className="hang duoi"><div className="cum">{shown.below.map((b, i) => <Spine key={b.id} book={b} i={i} onClick={() => { setFront(b.id); document.querySelector(".ks .tu")?.scrollIntoView({ block: "nearest" }); }} />)}</div></div><div className="van" /></>}
           <div className="tatca"><h2>Tất cả các chương</h2><button type="button" className="go" disabled={!active.length} onClick={() => setScreen({ at: "choose" })} data-testid="round-all">Tổng ôn 10 câu</button></div>
           <div className="hop">{boxes.map((k) => <button key={k.key} type="button" data-shelf={k.key} disabled={!k.n} style={{ "--b": k.box!.bg, "--bb": k.box!.ink } as React.CSSProperties} onClick={() => setScreen({ at: "box", kind: k.key })}><b>{k.n}</b><span>{k.label}</span></button>)}</div>

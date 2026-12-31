@@ -241,7 +241,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
           <section className={cn(card, "p-5 sm:p-7 space-y-5")}>
             <div className="space-y-1.5 border-b border-blue-50 pb-4">
               <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <User className="w-5 h-5 text-[#2563EB]" />
+                <User className="w-5 h-5 text-[#324FD6]" />
                 Thông tin cá nhân
               </h2>
               <p className="text-sm font-medium text-slate-500">
@@ -256,7 +256,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
                   <button
                     type="button"
                     onClick={() => setShowAvatarSelector(false)}
-                    className="inline-flex items-center gap-1 text-sm font-bold text-[#2563EB] hover:underline"
+                    className="inline-flex items-center gap-1 text-sm font-bold text-[#324FD6] hover:underline"
                   >
                     <X className="w-4 h-4" /> Đóng
                   </button>
@@ -264,16 +264,16 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
                 <label className="block w-full cursor-pointer">
                   <div
                     className={cn(
-                      "flex items-center justify-center gap-2 p-3 border-2 border-dashed border-slate-200 rounded-2xl bg-white hover:border-[#2563EB] hover:bg-blue-50/30 transition-all group",
+                      "flex items-center justify-center gap-2 p-3 border-2 border-dashed border-slate-200 rounded-2xl bg-white hover:border-[#324FD6] hover:bg-blue-50/30 transition-all group",
                       isUploadingAvatar && "opacity-50 cursor-not-allowed",
                     )}
                   >
                     {isUploadingAvatar ? (
-                      <Loader2 className="w-4 h-4 text-[#2563EB] animate-spin" />
+                      <Loader2 className="w-4 h-4 text-[#324FD6] animate-spin" />
                     ) : (
-                      <Upload className="w-4 h-4 text-slate-400 group-hover:text-[#2563EB] transition-colors" />
+                      <Upload className="w-4 h-4 text-slate-400 group-hover:text-[#324FD6] transition-colors" />
                     )}
-                    <span className="text-sm font-bold text-slate-500 group-hover:text-[#2563EB] transition-colors">
+                    <span className="text-sm font-bold text-slate-500 group-hover:text-[#324FD6] transition-colors">
                       {isUploadingAvatar ? "Đang tải lên..." : "Chọn ảnh từ máy"}
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label htmlFor="profile-name" className={labelClass}>
-                  <User className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <User className="w-3.5 h-3.5 text-[#324FD6]" />
                   Họ và tên
                 </label>
                 <input

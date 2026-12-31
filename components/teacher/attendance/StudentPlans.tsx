@@ -45,7 +45,7 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
         <button
           onClick={() => setEditing({ studentId: "" })}
           disabled={p.schedules.length === 0}
-          className="h-11 shrink-0 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
+          className="h-11 shrink-0 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
         >
           <CalendarCog className="w-4 h-4" /> Đặt lịch riêng
         </button>
@@ -60,7 +60,7 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800">
                   {r.name}
-                  {r.homeClassId !== p.classId && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-black text-violet-700">lớp {r.homeClassName ?? "chưa xếp"}</span>}
+                  {r.homeClassId !== p.classId && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-black text-violet-700">lớp {r.homeClassName ?? "chưa xếp"}</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {r.slots.map((s) => (
@@ -218,7 +218,7 @@ function PlanForm(p: { initialStudentId: string; classId: string; plans: PlanRow
                       <label key={k} className={cn("cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-bold select-none", on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
                         <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(k)} aria-label={`${WEEKDAY_LONG[wd as Weekday]} lớp ${c.className}`} />
                         {WEEKDAY_LONG[wd as Weekday]}
-                        <span className={cn("block text-[11px] font-semibold", on ? "text-blue-100" : "text-slate-500")}>{times.join(", ")}</span>
+                        <span className={cn("block text-xs font-semibold", on ? "text-blue-100" : "text-slate-500")}>{times.join(", ")}</span>
                       </label>
                     );
                   })}
@@ -235,7 +235,7 @@ function PlanForm(p: { initialStudentId: string; classId: string; plans: PlanRow
         <button
           onClick={save}
           disabled={!studentId || picked.size === 0 || saving}
-          className="h-12 rounded-2xl bg-[#2563EB] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center gap-2"
+          className="h-12 rounded-2xl bg-[#324FD6] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center gap-2"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Đang lưu…" : "Lưu lịch riêng"}

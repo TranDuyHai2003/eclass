@@ -97,13 +97,13 @@ export default async function TeacherCoursesPage({ searchParams }: { searchParam
                                     <div className="mt-auto pt-4 border-t border-slate-50 flex items-center justify-between">
                                         <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
                                             <div className="flex flex-col">
-                                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">Cấu trúc</span>
+                                                <span className="text-xs font-black text-slate-400 uppercase tracking-widest leading-none">Cấu trúc</span>
                                                 <div className="flex items-center gap-3 mt-1.5">
-                                                    <span className="flex items-center gap-1 text-[11px] font-black text-slate-700">
+                                                    <span className="flex items-center gap-1 text-xs font-black text-slate-700">
                                                         <span className="w-1 h-1 bg-blue-600 rounded-full" />
                                                         {course.chapters?.length ?? 0} Chương
                                                     </span>
-                                                    <span className="flex items-center gap-1 text-[11px] font-black text-slate-700">
+                                                    <span className="flex items-center gap-1 text-xs font-black text-slate-700">
                                                         <span className="w-1 h-1 bg-blue-600 rounded-full" />
                                                         {course.chapters?.reduce((acc, ch) => acc + (ch.lessons?.length ?? 0), 0) ?? 0} Bài
                                                     </span>
@@ -113,7 +113,7 @@ export default async function TeacherCoursesPage({ searchParams }: { searchParam
                                             <div className="h-6 w-px bg-slate-200" />
                                             
                                             <div className="flex flex-col">
-                                                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1.5">Lớp học</span>
+                                                <span className="text-xs font-black text-slate-400 uppercase tracking-widest leading-none mb-1.5">Lớp học</span>
                                                 <div className="pointer-events-auto relative z-10">
                                                     <CourseClassSelector courseId={course.id} currentClassIds={course.classes?.map((c: any) => c.id)} classes={classes} />
                                                 </div>

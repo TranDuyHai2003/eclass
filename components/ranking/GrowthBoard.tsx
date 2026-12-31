@@ -31,7 +31,7 @@ export function GrowthBoard({ topImprovedStudents = [] }: GrowthBoardProps) {
       <div className="bg-emerald-50/50 border border-emerald-200/80 rounded-3xl p-5 text-center text-slate-500 space-y-1">
         <Info className="w-6 h-6 text-emerald-600 mx-auto" />
         <p className="text-xs font-semibold text-slate-700">Chưa có dữ liệu bứt phá điểm số trong chu kỳ này</p>
-        <p className="text-[11px] text-slate-500">Cần ít nhất 1 snapshot chu kỳ trước để so sánh sự tăng trưởng</p>
+        <p className="text-xs text-slate-500">Cần ít nhất 1 snapshot chu kỳ trước để so sánh sự tăng trưởng</p>
       </div>
     );
   }
@@ -43,7 +43,7 @@ export function GrowthBoard({ topImprovedStudents = [] }: GrowthBoardProps) {
           <Rocket className="w-4 h-4 text-emerald-600" />
           Học Sinh Tiến Bộ Nhất Lớp
         </h3>
-        <span className="text-[10px] font-bold text-emerald-600">
+        <span className="text-xs font-bold text-emerald-600">
           Đề xuất khen thưởng
         </span>
       </div>
@@ -66,7 +66,7 @@ export function GrowthBoard({ topImprovedStudents = [] }: GrowthBoardProps) {
                   <span className="font-extrabold text-slate-900 block">
                     {st.name} {st.currentRank ? `(#${st.currentRank})` : ""}
                   </span>
-                  <span className="text-[11px] text-emerald-700 font-extrabold">
+                  <span className="text-xs text-emerald-700 font-extrabold">
                     Tăng +{st.scoreGrowth ? st.scoreGrowth.toFixed(1) : 0} điểm
                     {st.rankChange && st.rankChange > 0 ? ` (↑ ${st.rankChange} bậc)` : ""}
                   </span>
@@ -76,7 +76,7 @@ export function GrowthBoard({ topImprovedStudents = [] }: GrowthBoardProps) {
               <button
                 onClick={() => handleAward(st.id, st.name)}
                 disabled={isAwarded}
-                className={`px-3 py-1.5 font-extrabold rounded-xl text-[10px] shrink-0 transition flex items-center gap-1 ${
+                className={`px-3 py-1.5 font-extrabold rounded-xl text-xs shrink-0 transition flex items-center gap-1 ${
                   isAwarded
                     ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                     : "bg-emerald-500 hover:bg-emerald-600 text-white shadow-xs"

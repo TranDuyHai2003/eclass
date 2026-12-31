@@ -38,7 +38,7 @@ export function RankingHeader({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-[10px] uppercase tracking-wider border border-blue-100">
+              <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-extrabold text-xs uppercase tracking-wider border border-blue-100">
                 {studyClassName || "Lớp 10A1"} • {totalStudents} Học sinh
               </span>
               <span className="text-xs text-amber-700 font-bold bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200/80 flex items-center gap-1">
@@ -90,7 +90,7 @@ export function RankingHeader({
       {/* CLASS STATS SUMMARY */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60 text-center">
-          <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider">
             ĐTB Lớp
           </span>
           <span className="text-sm font-extrabold text-slate-800">
@@ -98,7 +98,7 @@ export function RankingHeader({
           </span>
         </div>
         <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60 text-center">
-          <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider">
             Hoàn thành bài
           </span>
           <span className="text-sm font-extrabold text-blue-600">
@@ -106,7 +106,7 @@ export function RankingHeader({
           </span>
         </div>
         <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60 text-center">
-          <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider">
             Học sinh tăng hạng
           </span>
           <span className="text-sm font-extrabold text-emerald-600">
@@ -114,7 +114,7 @@ export function RankingHeader({
           </span>
         </div>
         <div className="bg-slate-50/80 p-3 rounded-2xl border border-slate-200/60 text-center">
-          <span className="text-[10px] font-bold text-slate-400 block uppercase tracking-wider">
+          <span className="text-xs font-bold text-slate-400 block uppercase tracking-wider">
             Chuỗi tích cực
           </span>
           <span className="text-base font-extrabold text-amber-600">

@@ -98,7 +98,7 @@ export function ScheduleEditor(p: { classId: string; className: string; items: S
         <button
           onClick={save}
           disabled={saving || !check.ok || !dirty}
-          className="h-12 rounded-2xl bg-[#2563EB] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
+          className="h-12 rounded-2xl bg-[#324FD6] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Đang lưu…" : "Lưu lịch"}

@@ -12,6 +12,7 @@ import type { PendingLeave } from "@/lib/parent-app/leaves";
 import type { OverrideRow } from "@/lib/parent-app/overrides";
 import { AttendanceRoster } from "./AttendanceRoster";
 import { ScheduleEditor } from "./ScheduleEditor";
+import { TopicsEditor } from "./TopicsEditor";
 import { OverridesEditor } from "./OverridesEditor";
 import { LeavesPanel } from "./LeavesPanel";
 import { PickupPanel } from "./PickupPanel";
@@ -39,6 +40,8 @@ export interface AttendanceManagerProps {
   plans: PlanRow[];
   allSchedules: ClassScheduleBlock[];
   students: PickableStudent[];
+  /** Bài sẽ học theo ngày, 14 ngày tới */
+  topics: Record<string, string>;
 }
 
 /**
@@ -74,7 +77,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       {/* Đầu trang */}
       <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
+          <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
             <CalendarCheck className="w-6 h-6" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Điểm danh &amp; Lịch học</h1>
@@ -117,7 +120,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
               >
                 <t.icon className="w-4 h-4" /> {t.label}
                 {t.id === "leaves" && pendingLeaves > 0 && (
-                  <span className="min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-[11px] leading-5 text-white" data-testid="leaves-badge">
+                  <span className="min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-xs leading-5 text-white" data-testid="leaves-badge">
                     {pendingLeaves}
                   </span>
                 )}
@@ -134,6 +137,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       ) : p.tab === "schedule" ? (
         <>
           <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
+          <TopicsEditor key={`tp-${cls.id}`} classId={cls.id} className={cls.name} items={p.schedule} overrides={p.overrides} topics={p.topics} today={p.today} />
           <StudentPlans key={`pl-${cls.id}`} classId={cls.id} className={cls.name} plans={p.plans} schedules={p.allSchedules} students={p.students} onChanged={() => router.refresh()} />
           <OverridesEditor key={`ov-${cls.id}`} classId={cls.id} className={cls.name} classes={p.classes} overrides={p.overrides} today={p.today} />
         </>
@@ -226,7 +230,7 @@ function MonthCalendar(p: {
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-black uppercase text-slate-400 mb-1">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-black uppercase text-slate-400 mb-1">
         {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
           <div key={w}>{WEEKDAY_SHORT[w]}</div>
         ))}
@@ -269,17 +273,17 @@ function MonthCalendar(p: {
               )}
             >
               {Number(d.slice(8))}
-              {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-[10px] leading-4 px-1 text-white">{absent}</span>}
+              {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-xs leading-4 px-1 text-white">{absent}</span>}
               {!m && !unmarkedSet.has(d) && scheduledOn(d) && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-slate-400" />}
             </button>
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-500">
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-600" /> đã điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-orange-400 bg-orange-50" /> có lịch, chưa điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-rose-500" /> số bạn nghỉ</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-50 text-rose-500 line-through text-[9px] leading-3 text-center">1</span> lớp nghỉ</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-50 text-rose-500 line-through text-xs leading-3 text-center">1</span> lớp nghỉ</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-emerald-300 bg-emerald-50" /> học bù</span>
       </div>
     </div>

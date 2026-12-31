@@ -43,17 +43,17 @@ export function MobileStickyRankBar({
             <div className="font-extrabold text-white truncate flex items-center gap-1.5">
               <span>{currentUser.name || "Bạn"}</span>
               {gameRank.rank ? (
-                <span className={`text-[10px] font-black px-2 py-0.2 rounded-full ${gameRank.badgeBg}`}>
+                <span className={`text-xs font-black px-2 py-0.2 rounded-full ${gameRank.badgeBg}`}>
                   Rank {gameRank.rank}
                 </span>
               ) : (
-                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400 border border-slate-700 flex items-center gap-0.5">
+                <span className="text-xs font-bold px-1.5 py-0.2 rounded-full bg-slate-800 text-slate-400 border border-slate-700 flex items-center gap-0.5">
                   <Lock className="w-2.5 h-2.5 text-amber-400" />
                   <span>Khóa</span>
                 </span>
               )}
             </div>
-            <span className="text-amber-300 font-bold block text-[11px] font-mono">
+            <span className="text-amber-300 font-bold block text-xs font-mono">
               {gameRank.currentScore}đ • Cao hơn {gameRank.percentile}% trong lớp
             </span>
           </div>
@@ -61,7 +61,7 @@ export function MobileStickyRankBar({
 
         <button
           onClick={scrollToMyRow}
-          className="px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-[11px] rounded-xl shadow-md uppercase tracking-wider shrink-0 hover:from-blue-500 hover:to-indigo-500 transition active:scale-95"
+          className="px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-extrabold text-xs rounded-xl shadow-md uppercase tracking-wider shrink-0 hover:from-blue-500 hover:to-indigo-500 transition active:scale-95"
         >
           Tôi ở đâu
         </button>

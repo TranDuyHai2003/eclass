@@ -166,7 +166,7 @@ export default function CreateTestBankForm() {
       <div className="container mx-auto px-4 md:px-6 py-10 max-w-6xl space-y-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">
+            <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">
               Test Bank
             </p>
             <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight">

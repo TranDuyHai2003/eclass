@@ -758,7 +758,7 @@ export default function UnifiedTestBuilder({
                 type="button"
                 onClick={() => setActiveTab("matrix")}
                 className={cn(
-                  "text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 transition-all h-full whitespace-nowrap shrink-0",
+                  "text-xs font-black uppercase tracking-widest max-sm:tracking-normal border-b-2 transition-all h-full whitespace-nowrap shrink-0",
                   activeTab === "matrix"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-400 hover:text-slate-600",
@@ -770,7 +770,7 @@ export default function UnifiedTestBuilder({
                 type="button"
                 onClick={() => setActiveTab("explanation")}
                 className={cn(
-                  "text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 transition-all h-full whitespace-nowrap shrink-0",
+                  "text-xs font-black uppercase tracking-widest max-sm:tracking-normal border-b-2 transition-all h-full whitespace-nowrap shrink-0",
                   activeTab === "explanation"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-400 hover:text-slate-600",
@@ -782,7 +782,7 @@ export default function UnifiedTestBuilder({
                 type="button"
                 onClick={() => setActiveTab("settings")}
                 className={cn(
-                  "text-[10px] sm:text-xs font-black uppercase tracking-widest border-b-2 transition-all h-full whitespace-nowrap shrink-0",
+                  "text-xs font-black uppercase tracking-widest max-sm:tracking-normal border-b-2 transition-all h-full whitespace-nowrap shrink-0",
                   activeTab === "settings"
                     ? "border-blue-600 text-blue-600"
                     : "border-transparent text-slate-400 hover:text-slate-600",
@@ -793,10 +793,10 @@ export default function UnifiedTestBuilder({
             </div>
             
             {/* Hàng 2: Controls */}
-            <div className="h-12 px-4 md:px-6 flex items-center justify-between overflow-x-auto no-scrollbar">
+            <div className="h-12 px-4 md:px-6 flex items-center justify-between max-sm:px-3 overflow-x-auto no-scrollbar">
               <div className="flex items-center gap-3 shrink-0">
                 <Select value={testType} onValueChange={(v: "HOMEWORK" | "EXAM") => { setTestType(v); markDirty(); }}>
-                  <SelectTrigger className="h-8 w-[110px] rounded-xl text-[10px] font-black uppercase tracking-wide border-slate-200 bg-white">
+                  <SelectTrigger className="h-8 w-[110px] rounded-xl text-xs font-black uppercase tracking-wide border-slate-200 bg-white">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -807,7 +807,7 @@ export default function UnifiedTestBuilder({
                 
                 {activeTab === "matrix" && (
                   <>
-                    <div className="w-px h-4 bg-slate-200 mx-1"></div>
+                    <div className="w-px h-4 bg-slate-200 mx-1 max-sm:hidden"></div>
                     <div className="flex items-center gap-2">
                       <Switch
                         id="showAnswers"
@@ -819,7 +819,7 @@ export default function UnifiedTestBuilder({
                       />
                       <Label
                         htmlFor="showAnswers"
-                        className="text-[10px] font-black uppercase text-slate-500 cursor-pointer whitespace-nowrap"
+                        className="text-xs font-black uppercase text-slate-500 cursor-pointer whitespace-nowrap"
                       >
                         Hiện đáp án
                       </Label>
@@ -832,7 +832,7 @@ export default function UnifiedTestBuilder({
                 onClick={handleSave}
                 disabled={isPending || isUploading}
                 size="sm"
-                className="h-8 rounded-xl px-4 gap-1.5 font-black bg-yellow-500 hover:bg-yellow-600 shadow-sm shadow-yellow-100 shrink-0 ml-4"
+                className="h-8 rounded-xl px-4 gap-1.5 font-black bg-yellow-500 hover:bg-yellow-600 shadow-sm shadow-yellow-100 shrink-0 ml-4 max-sm:ml-2 max-sm:px-3"
               >
                 <Save className="w-3.5 h-3.5" />
                 {isPending ? "..." : "Lưu"}
@@ -875,7 +875,7 @@ export default function UnifiedTestBuilder({
                     }}
                     className="font-bold rounded-xl bg-slate-50 border-slate-200"
                   />
-                  <p className="text-[10px] font-medium text-slate-400">Bỏ trống nếu không giới hạn thời gian nộp.</p>
+                  <p className="text-xs font-medium text-slate-400">Bỏ trống nếu không giới hạn thời gian nộp.</p>
                 </div>
                 {initialTest?.createdAt && (
                   <div className="space-y-2">
@@ -965,7 +965,7 @@ export default function UnifiedTestBuilder({
                               {typeBadge && (
                                 <span
                                   className={cn(
-                                    "absolute right-2 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-md border pointer-events-none",
+                                    "absolute right-2 text-xs font-extrabold uppercase px-2 py-0.5 rounded-md border pointer-events-none",
                                     typeBadge.color,
                                   )}
                                 >
@@ -1030,7 +1030,7 @@ export default function UnifiedTestBuilder({
                             <p className="text-sm font-bold text-emerald-900 truncate">
                               {explanation.split("/").pop()}
                             </p>
-                            <p className="text-[10px] font-bold text-emerald-600 uppercase">
+                            <p className="text-xs font-bold text-emerald-600 uppercase">
                               File PDF đã tải lên
                             </p>
                           </div>
@@ -1069,7 +1069,7 @@ export default function UnifiedTestBuilder({
             ) : (
               <div className="space-y-8">
                 <div className="space-y-2 pb-6 border-b border-slate-100">
-                  <Label className="text-[10px] font-black uppercase text-slate-400">
+                  <Label className="text-xs font-black uppercase text-slate-400">
                     Tên bài kiểm tra / Quiz Title
                   </Label>
                   <Input
@@ -1088,7 +1088,7 @@ export default function UnifiedTestBuilder({
                   <div key={section.id || sIdx} className="space-y-4">
                     <div className="flex items-center justify-between gap-2 group/sec">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className="w-8 h-8 shrink-0 rounded-lg bg-slate-900 text-white flex items-center justify-center text-[10px] font-black">
+                        <div className="w-8 h-8 shrink-0 rounded-lg bg-slate-900 text-white flex items-center justify-center text-xs font-black">
                           {sIdx + 1}
                         </div>
                         <Input
@@ -1146,7 +1146,7 @@ export default function UnifiedTestBuilder({
                                     >
                                       <GripVertical className="w-5 h-5" />
                                     </div>
-                                    <div className="w-6 text-center text-[10px] font-black text-slate-400 shrink-0">
+                                    <div className="w-6 text-center text-xs font-black text-slate-400 shrink-0">
                                       #{qIdx + 1}
                                     </div>
 
@@ -1161,7 +1161,7 @@ export default function UnifiedTestBuilder({
                                                   type="button"
                                                   key={opt.value}
                                                   onClick={() => handleUpdateSubQuestion(sIdx, qIdx, sqIdx, "correctAnswer", opt.value)}
-                                                  className={cn("w-12 h-8 rounded text-[11px] font-bold border transition-all", sq.correctAnswer === opt.value ? "bg-blue-600 text-white border-blue-600 shadow-sm" : "bg-white text-slate-500 hover:bg-slate-100")}
+                                                  className={cn("w-12 h-8 rounded text-xs font-bold border transition-all", sq.correctAnswer === opt.value ? "bg-blue-600 text-white border-blue-600 shadow-sm" : "bg-white text-slate-500 hover:bg-slate-100")}
                                                 >
                                                   {opt.label}
                                                 </button>
@@ -1211,7 +1211,7 @@ export default function UnifiedTestBuilder({
                                           );
                                         }}
                                         className={cn(
-                                          "w-8 h-8 rounded-lg border text-[11px] font-black transition-all",
+                                          "w-8 h-8 rounded-lg border text-xs font-black transition-all",
                                           isSelected
                                             ? "bg-blue-600 border-blue-600 text-white shadow-md"
                                             : "bg-white border-slate-200 text-slate-400 hover:border-blue-400 hover:text-blue-500",
@@ -1254,7 +1254,7 @@ export default function UnifiedTestBuilder({
                                       )
                                     }
                                     className={cn(
-                                      "px-3 h-8 rounded-lg border text-[11px] font-black transition-all",
+                                      "px-3 h-8 rounded-lg border text-xs font-black transition-all",
                                       q.correctAnswer === opt.value
                                         ? "bg-blue-600 border-blue-600 text-white shadow-md"
                                         : "bg-white border-slate-200 text-slate-400 hover:border-blue-400 hover:text-blue-500",
@@ -1292,7 +1292,7 @@ export default function UnifiedTestBuilder({
                                   )
                                 }
                                 className={cn(
-                                  "text-[10px] font-black uppercase tracking-wider px-2 py-1 rounded-lg transition-all border whitespace-nowrap",
+                                  "text-xs font-black uppercase tracking-wider px-2 py-1 rounded-lg transition-all border whitespace-nowrap",
                                   q.points === 0
                                     ? "bg-amber-100 text-amber-800 border-amber-300 shadow-sm"
                                     : "bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100 hover:text-slate-700",
@@ -1316,12 +1316,12 @@ export default function UnifiedTestBuilder({
                                     )
                                   }
                                   className={cn(
-                                    "w-20 h-8 text-[11px] font-black px-2 rounded-lg border-slate-200",
+                                    "w-20 h-8 text-xs font-black px-2 rounded-lg border-slate-200",
                                     q.points === 0 && "border-amber-300 text-amber-700 bg-amber-50/50",
                                   )}
                                 />
                               </div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden sm:inline-block">
+                              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest hidden sm:inline-block">
                                 Điểm
                               </span>
                               <Button
@@ -1337,7 +1337,7 @@ export default function UnifiedTestBuilder({
 
                           <div className="flex items-center gap-3 w-full">
                             <div className="space-y-1 flex-1">
-                              <Label className="text-[10px] font-black uppercase text-slate-400">
+                              <Label className="text-xs font-black uppercase text-slate-400">
                                 Phạm vi kiến thức (Dạng bài)
                               </Label>
                               <Input
@@ -1351,25 +1351,25 @@ export default function UnifiedTestBuilder({
                                   )
                                 }
                                 placeholder="VD: Hàm số bậc 3..."
-                                className="h-8 text-[11px] rounded-lg"
+                                className="h-8 text-xs rounded-lg"
                               />
                             </div>
                             <div className="space-y-1 w-[140px] shrink-0">
-                              <Label className="text-[10px] font-black uppercase text-slate-400">
+                              <Label className="text-xs font-black uppercase text-slate-400">
                                 Loại câu hỏi
                               </Label>
                               <Select
                                 value={q.type}
                                 onValueChange={(val) => handleChangeQuestionType(sIdx, qIdx, val)}
                               >
-                                <SelectTrigger className="h-8 w-full text-[11px] font-bold bg-white border-slate-200">
+                                <SelectTrigger className="h-8 w-full text-xs font-bold bg-white border-slate-200">
                                   <SelectValue placeholder="Loại câu hỏi" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="MULTIPLE_CHOICE" className="text-[11px] font-bold">Trắc nghiệm</SelectItem>
-                                  <SelectItem value="TRUE_FALSE" className="text-[11px] font-bold">Đúng/Sai</SelectItem>
-                                  <SelectItem value="SHORT_ANSWER" className="text-[11px] font-bold">Điền khuyết</SelectItem>
-                                  <SelectItem value="MULTIPLE_CHOICE_GROUP" className="text-[11px] font-bold">Nhóm 4 ý</SelectItem>
+                                  <SelectItem value="MULTIPLE_CHOICE" className="text-xs font-bold">Trắc nghiệm</SelectItem>
+                                  <SelectItem value="TRUE_FALSE" className="text-xs font-bold">Đúng/Sai</SelectItem>
+                                  <SelectItem value="SHORT_ANSWER" className="text-xs font-bold">Điền khuyết</SelectItem>
+                                  <SelectItem value="MULTIPLE_CHOICE_GROUP" className="text-xs font-bold">Nhóm 4 ý</SelectItem>
                                 </SelectContent>
                               </Select>
                             </div>
@@ -1565,7 +1565,7 @@ function SolutionAnchorsCard({
           {anchors ? "Kiểm tra / chỉnh sửa" : "Gắn lời giải từng câu"}
         </Link>
       ) : (
-        <span className="text-[11px] font-bold text-amber-600 shrink-0">Cần lưu đề</span>
+        <span className="text-xs font-bold text-amber-600 shrink-0">Cần lưu đề</span>
       )}
     </div>
   );

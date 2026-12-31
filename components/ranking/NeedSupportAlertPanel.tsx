@@ -53,7 +53,7 @@ export function NeedSupportAlertPanel({ studentsNeedingSupport }: NeedSupportAle
           <AlertTriangle className="w-4 h-4 text-rose-600" />
           Cần Hỗ Trợ Gấp ({list.length} Học Sinh)
         </h3>
-        <span className="text-[10px] font-bold text-rose-600">
+        <span className="text-xs font-bold text-rose-600">
           Cảnh báo tự động
         </span>
       </div>
@@ -71,7 +71,7 @@ export function NeedSupportAlertPanel({ studentsNeedingSupport }: NeedSupportAle
                 <span className="font-extrabold text-slate-900 block">
                   {st.name}
                 </span>
-                <span className="text-[11px] text-rose-600 font-medium">
+                <span className="text-xs text-rose-600 font-medium">
                   {st.reason}
                 </span>
               </div>
@@ -79,7 +79,7 @@ export function NeedSupportAlertPanel({ studentsNeedingSupport }: NeedSupportAle
               <button
                 onClick={() => handleAction(st.id, idx === 0 ? "Nhắc nhở" : idx === 1 ? "Tin nhắn" : "Thông báo cuộc gọi")}
                 disabled={isNotified}
-                className={`px-3 py-1.5 font-extrabold rounded-xl text-[10px] shrink-0 transition flex items-center gap-1 ${
+                className={`px-3 py-1.5 font-extrabold rounded-xl text-xs shrink-0 transition flex items-center gap-1 ${
                   isNotified
                     ? "bg-slate-100 text-slate-400 border border-slate-200"
                     : "bg-rose-100 hover:bg-rose-200 text-rose-800"

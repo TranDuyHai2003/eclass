@@ -27,14 +27,14 @@ export function TeacherOverviewCard({
               Báo Cáo Giáo Viên ({studyClassName || "Lớp 10A1"})
             </h3>
           </div>
-          <span className="text-[10px] font-bold bg-blue-600/30 text-blue-300 px-2 py-0.5 rounded-full border border-blue-500/30">
+          <span className="text-xs font-bold bg-blue-600/30 text-blue-300 px-2 py-0.5 rounded-full border border-blue-500/30">
             Hôm nay
           </span>
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-xs text-center sm:text-left">
           <div className="bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700/60">
-            <span className="text-slate-400 block text-[10px] mb-0.5">
+            <span className="text-slate-400 block text-xs mb-0.5">
               Tăng hạng
             </span>
             <strong className="text-emerald-400 font-black text-xs block">
@@ -42,7 +42,7 @@ export function TeacherOverviewCard({
             </strong>
           </div>
           <div className="bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700/60">
-            <span className="text-slate-400 block text-[10px] mb-0.5">
+            <span className="text-slate-400 block text-xs mb-0.5">
               Giảm điểm
             </span>
             <strong className="text-amber-400 font-black text-xs block">
@@ -50,7 +50,7 @@ export function TeacherOverviewCard({
             </strong>
           </div>
           <div className="bg-slate-800/80 p-2.5 rounded-2xl border border-slate-700/60">
-            <span className="text-slate-400 block text-[10px] mb-0.5">
+            <span className="text-slate-400 block text-xs mb-0.5">
               Chuỗi tốt
             </span>
             <strong className="text-sky-400 font-black text-xs block">
@@ -63,13 +63,13 @@ export function TeacherOverviewCard({
       {/* TRẠNG THÁI KHÔNG ĐỦ ĐIỀU KIỆN XẾP HẠNG (CHƯA ĐỦ 5 BÀI TEST) */}
       <div className="bg-amber-50/80 border border-amber-200/80 rounded-3xl p-4 flex flex-col justify-between text-xs space-y-2">
         <div className="space-y-1">
-          <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-black text-[9px] uppercase">
+          <span className="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-black text-xs uppercase">
             Điều kiện ghi danh
           </span>
           <h4 className="font-extrabold text-slate-900 text-xs">
             Yêu cầu tối thiểu 5 bài test
           </h4>
-          <p className="text-[11px] text-slate-600 font-medium leading-relaxed">
+          <p className="text-xs text-slate-600 font-medium leading-relaxed">
             Ví dụ học sinh mới hoàn thành{" "}
             <strong className="text-amber-700 font-black">3/5 bài</strong>. Cần
             làm thêm 2 bài nữa để xuất hiện chính thức.
@@ -77,7 +77,7 @@ export function TeacherOverviewCard({
         </div>
         <Link
           href="/courses"
-          className="text-[11px] font-extrabold text-amber-700 hover:underline inline-flex items-center gap-1"
+          className="text-xs font-extrabold text-amber-700 hover:underline inline-flex items-center gap-1"
         >
           Làm bài tập ngay ➔
         </Link>

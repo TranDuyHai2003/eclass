@@ -118,7 +118,7 @@ export async function getPointsCard(userId: string) {
     user && w?.goalRewardId
       ? prisma.reward.findFirst({
           where: { ...visibleRewardWhere(user), id: w.goalRewardId },
-          select: { title: true, emoji: true, price: true },
+          select: { title: true, emoji: true, imageUrl: true, price: true },
         })
       : Promise.resolve(null),
     user
@@ -131,7 +131,7 @@ export async function getPointsCard(userId: string) {
           },
           orderBy: [{ price: "asc" }, { createdAt: "asc" }],
           take: 8,
-          select: { id: true, title: true, emoji: true, price: true, perStudentMonthlyLimit: true },
+          select: { id: true, title: true, emoji: true, imageUrl: true, price: true, perStudentMonthlyLimit: true },
         })
       : Promise.resolve([]),
     prisma.redemption.groupBy({

@@ -134,7 +134,7 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
 
       {/* Lọc theo hạng */}
       <div className="px-4 sm:px-5 py-3 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto text-xs font-black">
-        <span className="text-slate-500 text-[11px] uppercase tracking-wider pr-1 shrink-0">Lọc:</span>
+        <span className="text-slate-500 text-xs uppercase tracking-wider pr-1 shrink-0">Lọc:</span>
         {RANK_FILTERS.map((r) => (
           <button
             key={r}
@@ -152,13 +152,13 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
             {r === "ALL" ? "Tất cả" : `Rank ${r}`}
           </button>
         ))}
-        <span className="ml-auto pl-2 text-[11px] text-slate-500 font-bold shrink-0">{filteredList.length} học sinh</span>
+        <span className="ml-auto pl-2 text-xs text-slate-500 font-bold shrink-0">{filteredList.length} học sinh</span>
       </div>
 
       {/* Bảng */}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 uppercase tracking-widest font-black text-[10px] border-b border-slate-200">
+          <thead className="bg-slate-50 text-slate-500 uppercase tracking-widest font-black text-xs border-b border-slate-200">
             <tr>
               <th className="py-3 px-4 text-center w-14">Hạng</th>
               <th className="py-3 px-4">Học sinh</th>
@@ -191,12 +191,12 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
 
                 <td className="py-3 px-4 text-center">
                   {user.isEligible ? (
-                    <span className={cn("inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-0.5 rounded-full", gameRank.badgeBg)}>
+                    <span className={cn("inline-flex items-center gap-1 text-xs font-black px-2.5 py-0.5 rounded-full", gameRank.badgeBg)}>
                       <Award className="w-3 h-3" />
                       Rank {gameRank.rank}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200" title={`Cần ${minRequiredTests} bài để xếp hạng chính thức`}>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200" title={`Cần ${minRequiredTests} bài để xếp hạng chính thức`}>
                       <Lock className="w-3 h-3" />
                       Tạm tính {user.completedTests}/{minRequiredTests}
                     </span>
@@ -209,12 +209,12 @@ export function TeacherAdminTable({ leaderboard, studyClassName, minRequiredTest
 
                 <td className="py-3 px-4 text-center">
                   {isNeedSupport ? (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-full">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 bg-rose-100 border border-rose-200 px-2 py-0.5 rounded-full">
                       <ShieldAlert className="w-3 h-3" />
                       Cần hỗ trợ
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                       <CheckCircle2 className="w-3 h-3" />
                       Ổn định
                     </span>

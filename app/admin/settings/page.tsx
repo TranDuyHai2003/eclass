@@ -12,7 +12,7 @@ export default async function AdminSettingsPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col gap-2">
-        <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
+        <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
           <Settings className="w-6 h-6" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Cấu hình hệ thống</h1>

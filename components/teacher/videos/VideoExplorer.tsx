@@ -209,7 +209,7 @@ export function VideoExplorer({ onSelect, className }: VideoExplorerProps) {
       </div>
 
       {/* Footer Info */}
-      <div className="p-3 bg-gray-50 border-t text-[10px] text-gray-400 flex justify-between">
+      <div className="p-3 bg-gray-50 border-t text-xs text-gray-400 flex justify-between">
         <span>{filteredFolders.length} thư mục, {filteredFiles.length} video</span>
         <span>Backblaze B2 S3 API</span>
       </div>

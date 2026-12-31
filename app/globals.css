@@ -7,8 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta);
-  --font-heading: var(--font-outfit);
+  --font-sans: var(--font-bvp);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -47,6 +46,25 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
+/* Bảng màu của trang học sinh: các lớp blue, indigo, slate dùng khắp trang thầy, quản trị, kết quả… tự theo */
+@theme {
+  --color-blue-50: #f1f3ff;
+  --color-blue-100: #e3e8ff;
+  --color-blue-200: #cbd3fb;
+  --color-blue-300: #a5b1f5;
+  --color-blue-400: #7688ee;
+  --color-blue-500: #4f66e4;
+  --color-blue-600: #324fd6;
+  --color-blue-700: #2338a9;
+  --color-blue-800: #1e2f8a;
+  --color-indigo-500: #5a5fe6;
+  --color-indigo-600: #4445df;
+  --color-indigo-700: #3433b5;
+  --color-slate-900: #17234b;
+  --color-slate-800: #25315c;
+  --color-gray-900: #17234b;
+}
+
 html,
 body {
   height: 100%;
@@ -56,17 +74,9 @@ body {
   width: 100%;
 }
 
+/* Một phông cho cả web. Biến nằm ở body (app/layout.tsx) nên phải gọi thẳng --font-bvp, gọi --font-sans ở :root sẽ ra phông hệ thống */
 body {
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-bvp), system-ui, Arial, sans-serif;
 }
 
 :root {
@@ -138,27 +148,13 @@ h6 {
   --sidebar-ring: oklch(0.546 0.215 262.881);
 }
 
-/* Ảnh nền trang trí: WebP nén (36KB) thay PNG 854KB; điện thoại dùng bản 960px (14KB) */
-:root {
-  --site-bg: url("/bg.webp");
-}
-@media (max-width: 767px) {
-  :root {
-    --site-bg: url("/bg-sm.webp");
-  }
-  body {
-    background-attachment: scroll !important;
-  }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply text-foreground;
-    background: var(--site-bg) center/cover fixed no-repeat;
-    background-color: var(--background);
+    background: var(--background);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -181,32 +177,7 @@ h6 {
 @layer utilities {
   .page-shell {
     @apply min-h-screen;
-    background-image:
-      radial-gradient(
-        1200px 600px at 20% -10%,
-        color-mix(in oklch, var(--primary) 14%, white) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        900px 480px at 100% 0%,
-        color-mix(in oklch, var(--accent) 18%, white) 0%,
-        transparent 55%
-      ),
-      linear-gradient(
-        color-mix(in oklch, var(--background) 85%, transparent),
-        color-mix(in oklch, var(--background) 85%, transparent)
-      ),
-      var(--site-bg) !important;
-    background-color: transparent !important;
-    background-size: auto, auto, auto, cover !important;
-    background-position: center, center, center, center !important;
-    background-attachment: scroll, scroll, scroll, fixed !important;
-    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat !important;
-  }
-  @media (max-width: 767px) {
-    .page-shell {
-      background-attachment: scroll !important;
-    }
+    background: linear-gradient(#e6e0ff, #f4f0ff 460px, #fff7ee);
   }
 
   .card-surface {
@@ -529,7 +500,7 @@ h6 {
   .btn-pill-red { background: linear-gradient(180deg, #ff8a6a, #e2503a); color: #fff; }
   .btn-pill-brown { background: linear-gradient(180deg, #e2b26e, #c0893d); color: #2f1b06; }
   .btn-pill-purple { background: linear-gradient(180deg, #c49bff, #8b5cf6); color: #fff; }
-  .shop-font { font-family: var(--font-baloo), var(--font-jakarta), sans-serif; }
+  .shop-font { font-family: var(--font-baloo), var(--font-bvp), sans-serif; }
 }
 @keyframes pet-bounce {
   0%, 100% { transform: translateY(0) scale(1); }
@@ -627,7 +598,7 @@ h6 {
 
 /* ===================== GĐ9: phong cách Tiệm quà & Hồ sơ theo artifact (nền tím nhạt, Be Vietnam Pro) ===================== */
 @layer components {
-  .studio { font-family: var(--font-bvp), var(--font-jakarta), system-ui, sans-serif; color: #1e1b2e; }
+  .studio { font-family: var(--font-bvp), system-ui, sans-serif; color: #1e1b2e; }
   .studio-card { background: #fff; border: 1px solid #ece9f5; border-radius: 20px; box-shadow: 0 1px 2px rgba(30, 27, 46, 0.04), 0 8px 24px rgba(42, 31, 92, 0.06); }
   .studio-item { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .studio-item:hover { transform: translateY(-2px); }
@@ -681,3 +652,16 @@ h6 {
   .v2-burst { opacity: 1; transform: none; }
 }
 
+/* Trang thầy và quản trị: tiêu đề trang cùng kiểu với trang học sinh */
+.khu-thay h1 {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-transform: none;
+}
+@media (min-width: 640px) {
+  .khu-thay h1 {
+    font-size: 30px;
+  }
+}

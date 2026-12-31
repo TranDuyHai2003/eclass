@@ -60,14 +60,14 @@ export function OverridesEditor(p: { classId: string; className: string; classes
   const past = p.overrides.filter((o) => o.day < p.today);
   const Row = (o: OverrideRow) => (
     <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-slate-50 px-4 py-3" data-override={o.id} data-kind={o.kind}>
-      <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", o.kind === "CANCELLED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700")}>{o.kind === "CANCELLED" ? "Nghỉ" : "Học bù"}</span>
+      <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", o.kind === "CANCELLED" ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700")}>{o.kind === "CANCELLED" ? "Nghỉ" : "Học bù"}</span>
       <span className="font-extrabold text-slate-800">{formatWeekdayDM(o.day)}</span>
       {o.kind === "EXTRA" && (
         <span className="text-sm font-bold text-slate-600">
           {o.startTime}–{o.endTime} · {o.mode === "ONLINE" ? "online" : "tại lớp"}
         </span>
       )}
-      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{o.className}</span>
+      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">{o.className}</span>
       {o.note && <span className="text-sm font-semibold text-slate-500">{o.note}</span>}
       <button onClick={() => remove(o)} disabled={busy !== null} className="ml-auto h-9 w-9 rounded-xl text-rose-600 hover:bg-rose-50 flex items-center justify-center disabled:opacity-40" aria-label={`Xoá ngoại lệ ${o.day}`}>
         {busy === o.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
@@ -121,7 +121,7 @@ export function OverridesEditor(p: { classId: string; className: string; classes
           </>
         )}
         <input value={note} maxLength={OVERRIDE_NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="Lý do / ghi chú cho phụ huynh (tuỳ chọn)" className={cn(input, "lg:col-span-2 placeholder:font-normal")} aria-label="Ghi chú" />
-        <button onClick={submit} disabled={busy !== null} className="h-11 rounded-xl bg-[#2563EB] px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center justify-center gap-2" data-testid="override-submit">
+        <button onClick={submit} disabled={busy !== null} className="h-11 rounded-xl bg-[#324FD6] px-5 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center justify-center gap-2" data-testid="override-submit">
           {busy === "create" ? <Loader2 className="w-4 h-4 animate-spin" /> : kind === "CANCELLED" ? <CalendarOff className="w-4 h-4" /> : <CalendarPlus className="w-4 h-4" />}
           {kind === "CANCELLED" ? "Báo nghỉ" : "Thêm buổi bù"}
         </button>

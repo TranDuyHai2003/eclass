@@ -58,7 +58,7 @@ export default function DueDateUpdaterClient({
           type="datetime-local"
           defaultValue={formattedInitial}
           onBlur={handleDateChange}
-          className="h-7 w-[160px] pl-7 text-[10px] font-bold text-slate-600 bg-white rounded-lg border-slate-200"
+          className="h-7 w-[160px] pl-7 text-xs font-bold text-slate-600 bg-white rounded-lg border-slate-200"
         />
       </div>
     </div>

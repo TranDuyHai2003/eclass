@@ -60,7 +60,7 @@ export function NavLinks({ role, vertical, onClick }: NavLinksProps) {
             href={link.href}
             onClick={onClick}
             className={cn(
-              "relative px-4 py-2.5 text-[11px] font-black uppercase tracking-tight transition-all text-center flex items-center justify-center gap-3 group",
+              "relative px-4 py-2.5 text-xs font-black uppercase tracking-tight transition-all text-center flex items-center justify-center gap-3 group",
               vertical 
                 ? "w-full py-4 text-sm rounded-2xl border transition-all shadow-sm justify-start px-6" 
                 : "hover:bg-white/10 hover:text-white rounded-xl",

@@ -57,7 +57,7 @@ export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; ma
                   }
                 />
                 <span className="line-clamp-1 min-w-0 flex-1 text-sm font-extrabold">{s.name || s.email}</span>
-                {s.studentType === "ONLINE" && <span className="text-[10px] font-black text-[#2b7bb9]">ONLINE</span>}
+                {s.studentType === "ONLINE" && <span className="text-xs font-black text-[#2b7bb9]">ONLINE</span>}
                 <span className="inline-flex shrink-0 items-center gap-1 text-xs font-black tabular-nums text-[#9e6b3f]"><CoinDot size={11} />{fmt(s.balance)}</span>
               </label>
             </li>
@@ -82,7 +82,7 @@ export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; ma
           <input value={reason} data-testid="grant-reason" maxLength={120} onChange={(e) => setReason(e.target.value)} placeholder="VD: Phát biểu xây dựng bài" className={cn(FIELD, "mt-1 text-sm")} />
           <div className="mt-1.5 flex flex-wrap gap-1">
             {REASONS.map((r) => (
-              <button key={r} type="button" onClick={() => setReason(r)} className={cn("cursor-pointer rounded-full border-2 px-2 py-0.5 text-[11px] font-extrabold", reason === r ? "border-[#241e1a] bg-[#fbd048]" : "border-[#d6c3a5] bg-[#fffdf8] hover:border-[#241e1a]")}>{r}</button>
+              <button key={r} type="button" onClick={() => setReason(r)} className={cn("cursor-pointer rounded-full border-2 px-2 py-0.5 text-xs font-extrabold", reason === r ? "border-[#241e1a] bg-[#fbd048]" : "border-[#d6c3a5] bg-[#fffdf8] hover:border-[#241e1a]")}>{r}</button>
             ))}
           </div>
         </div>

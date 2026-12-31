@@ -54,7 +54,7 @@ export default function TestTypeSwitcherClient({
         onValueChange={(v: "HOMEWORK" | "EXAM") => handleTypeChange(v)}
         disabled={isPending}
       >
-        <SelectTrigger className="h-7 w-[100px] text-[10px] font-black uppercase tracking-wider bg-white rounded-lg border-slate-200">
+        <SelectTrigger className="h-7 w-[100px] text-xs font-black uppercase tracking-wider bg-white rounded-lg border-slate-200">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

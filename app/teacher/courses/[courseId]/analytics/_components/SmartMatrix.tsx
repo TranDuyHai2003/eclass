@@ -114,7 +114,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
               key={status.id}
               onClick={() => setStatusFilter(status.id as PerformanceFilter)}
               className={cn(
-                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                 statusFilter === status.id
                   ? "bg-blue-600 text-white shadow-lg shadow-blue-100"
                   : "bg-slate-50 text-slate-400 hover:bg-slate-100"
@@ -163,15 +163,15 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
             <TableHeader className="bg-slate-50/50">
               <TableRow>
                 {/* Rank & Student Info */}
-                <TableHead className="w-[44px] md:w-[60px] md:min-w-[60px] md:max-w-[60px] font-black uppercase text-[10px] tracking-widest text-slate-500 text-center md:sticky md:left-0 bg-slate-50 md:z-30">
+                <TableHead className="w-[44px] md:w-[60px] md:min-w-[60px] md:max-w-[60px] font-black uppercase text-xs tracking-widest text-slate-500 text-center md:sticky md:left-0 bg-slate-50 md:z-30">
                   #
                 </TableHead>
-                <TableHead className="min-w-[140px] md:min-w-[180px] font-black uppercase text-[10px] tracking-widest text-slate-500 sticky left-0 md:left-[60px] bg-slate-50 z-30 border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)]">
+                <TableHead className="min-w-[140px] md:min-w-[180px] font-black uppercase text-xs tracking-widest text-slate-500 sticky left-0 md:left-[60px] bg-slate-50 z-30 border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)]">
                   Học sinh
                 </TableHead>
 
                 {/* Performance Indicator */}
-                <TableHead className="w-[100px] font-black uppercase text-[10px] tracking-widest text-indigo-600 text-center border-r">
+                <TableHead className="w-[100px] font-black uppercase text-xs tracking-widest text-indigo-600 text-center border-r">
                   <div className="flex items-center justify-center gap-1">
                     <TrendingUp className="w-3 h-3" /> ĐTB
                   </div>
@@ -181,7 +181,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                 {tests.map((test) => (
                   <TableHead
                     key={test.id}
-                    className="min-w-[100px] font-black uppercase text-[10px] tracking-widest text-slate-500 text-center hover:bg-slate-100 transition-colors cursor-pointer group"
+                    className="min-w-[100px] font-black uppercase text-xs tracking-widest text-slate-500 text-center hover:bg-slate-100 transition-colors cursor-pointer group"
                   >
                     <Link
                       href={`/teacher/tests/${test.id}/analytics`}
@@ -202,7 +202,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                 ))}
 
                 {/* Missed Counter */}
-                <TableHead className="min-w-[90px] md:min-w-[100px] font-black uppercase text-[10px] tracking-widest text-blue-500 text-center md:sticky md:right-0 bg-slate-50 md:z-30 md:border-l shadow-[-2px_0_5px_rgba(0,0,0,0.05)]">
+                <TableHead className="min-w-[90px] md:min-w-[100px] font-black uppercase text-xs tracking-widest text-blue-500 text-center md:sticky md:right-0 bg-slate-50 md:z-30 md:border-l shadow-[-2px_0_5px_rgba(0,0,0,0.05)]">
                   <div className="flex items-center justify-center gap-1">
                     <AlertTriangle className="w-3 h-3" /> Bỏ bài
                   </div>
@@ -233,7 +233,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                         <Badge 
                           variant="secondary" 
                           className={cn(
-                              "text-[9px] font-black uppercase tracking-tight px-1 py-0 h-4",
+                              "text-xs font-black uppercase tracking-tight px-1 py-0 h-4",
                               student.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                           )}
                         >
@@ -346,7 +346,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
             </TableBody>
           </Table>
         </div>
-        <div className="p-4 bg-slate-50/50 border-t flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+        <div className="p-4 bg-slate-50/50 border-t flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
           <Info className="w-3 h-3" />
           Bảng gộp Xếp hạng & Tiến độ. Click vào tên học sinh hoặc tên bài để
           xem chi tiết.

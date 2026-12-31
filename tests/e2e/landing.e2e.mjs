@@ -153,7 +153,7 @@ try {
       let sawError = false;
       for (let i = 0; i < 40 && at !== "/"; i++) {
         await sleep(250);
-        const [path, text, locked] = await g.ev(`const b=${btn}; return [location.pathname, document.body.innerText, !!b && b.disabled]`);
+        const [path, text, locked] = await g.ev(`const b=${btn}; return [location.pathname, document.body?.innerText ?? "", !!b && b.disabled]`);
         at = path;
         if (/Đã có lỗi xảy ra/.test(text)) sawError = true;
         if (locked) sawLocked = true;
@@ -161,7 +161,7 @@ try {
       expect(at === "/", `không chuyển về / (đang ở ${at})`);
       expect(!sawError, "bấm hai lần hiện toast 'Đã có lỗi xảy ra'");
       expect(sawLocked, "nút Đăng nhập không khoá trong lúc chờ");
-      expect(await g.waitText(/Bài cần làm|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
+      expect(await g.waitText(/Bài về nhà|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
       expect(!(await g.ev(`return !!document.querySelector('[data-testid="guest-landing"]')`)), "đã đăng nhập vẫn thấy trang khách");
     } finally {
       await g.close();
@@ -260,7 +260,7 @@ try {
         at = await g.ev(`return location.pathname`);
       }
       expect(at === "/", `đăng nhập đúng không chuyển về / (đang ở ${at})`);
-      expect(await g.waitText(/Bài cần làm|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
+      expect(await g.waitText(/Bài về nhà|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
       expect(!(await g.ev(`return !!document.querySelector('[data-testid="guest-landing"]')`)), "đã đăng nhập vẫn thấy trang khách");
       expect(g.errors.length === 0, g.errors.join("\n    "));
     } finally {

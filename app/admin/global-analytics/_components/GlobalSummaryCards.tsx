@@ -82,7 +82,7 @@ export function GlobalSummaryCards({ summary }: GlobalSummaryCardsProps) {
                 <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 min-w-0">
                     {card.details.map((detail, dIdx) => (
                         <div key={dIdx} className="flex flex-col items-end">
-                            <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter flex items-center gap-1">
+                            <span className="text-xs font-black text-slate-400 uppercase tracking-tighter flex items-center gap-1">
                                 <detail.icon className="w-2.5 h-2.5" /> {detail.label}
                             </span>
                             <span className="text-sm font-black text-slate-700">{detail.value}</span>
@@ -93,7 +93,7 @@ export function GlobalSummaryCards({ summary }: GlobalSummaryCardsProps) {
           </div>
 
           <div>
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.1em] mb-1">
+            <div className="text-xs font-black text-slate-400 uppercase tracking-[0.1em] mb-1">
               {card.title}
             </div>
             <div className="flex items-baseline gap-1">

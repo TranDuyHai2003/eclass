@@ -110,7 +110,7 @@ export function ScratchCodeModal({ open, onOpenChange, inline, canEarn }: { open
             <div className="relative overflow-hidden rounded-2xl border-[2.5px] border-[#5b3d1e] bg-[#fff1c2]">
               <div className="flex h-32 flex-col items-center justify-center gap-1 text-center">
                 <p className="text-sm font-black text-[#7c4a03]">Nhập mã bên dưới 👇</p>
-                <p className="text-[11px] font-semibold text-[#9a7a4a]">Mỗi thẻ chỉ dùng một lần · 8 ký tự</p>
+                <p className="text-xs font-semibold text-[#9a7a4a]">Mỗi thẻ chỉ dùng một lần · 8 ký tự</p>
               </div>
               {!revealed && (
                 <canvas
@@ -127,7 +127,7 @@ export function ScratchCodeModal({ open, onOpenChange, inline, canEarn }: { open
             {!revealed && (
               <div className="flex items-center gap-2">
                 <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#efe6d6]"><div className="h-full rounded-full bg-[#4fae4a]" style={{ width: `${Math.min(100, progress * 200)}%` }} /></div>
-                <button type="button" data-testid="scratch-skip" onClick={() => { setRevealed(true); play("click"); }} className="btn-pill px-3 py-1 text-[11px]">Nhập mã luôn</button>
+                <button type="button" data-testid="scratch-skip" onClick={() => { setRevealed(true); play("click"); }} className="btn-pill px-3 py-1 text-xs">Nhập mã luôn</button>
               </div>
             )}
             <div className={revealed ? "" : "pointer-events-none opacity-50"}>
@@ -148,7 +148,7 @@ export function ScratchCodeModal({ open, onOpenChange, inline, canEarn }: { open
                   {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Nhận quà
                 </button>
               </div>
-              {!canEarn && <p className="mt-1 text-[11px] font-semibold text-amber-700">Tài khoản cần được thầy duyệt mới nhập được mã.</p>}
+              {!canEarn && <p className="mt-1 text-xs font-semibold text-amber-700">Tài khoản cần được thầy duyệt mới nhập được mã.</p>}
             </div>
           </div>
         )}

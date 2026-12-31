@@ -118,7 +118,7 @@ export function SearchBar() {
             ) : results.length > 0 || lessonResults.length > 0 ? (
               <>
                 {results.length > 0 && (
-                  <div className="px-2 py-1 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 flex items-center justify-between">
+                  <div className="px-2 py-1 text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 flex items-center justify-between">
                     <span>Khoá học ({results.length})</span>
                     <span className="text-blue-600">eClass Course</span>
                   </div>
@@ -149,12 +149,12 @@ export function SearchBar() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
                           {course.category?.name && (
-                            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-[8px] font-black tracking-widest uppercase">
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-xs font-black tracking-widest uppercase">
                               {course.category.name}
                             </span>
                           )}
                           {course.user?.name && (
-                            <span className="text-[9px] font-bold text-slate-400 truncate uppercase">
+                            <span className="text-xs font-bold text-slate-400 truncate uppercase">
                               Thầy {course.user.name}
                             </span>
                           )}
@@ -178,7 +178,7 @@ export function SearchBar() {
                 
                 {lessonResults.length > 0 && (
                   <>
-                    <div className="px-2 pt-2 py-1 text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-50">
+                    <div className="px-2 pt-2 py-1 text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-50">
                       Bài học
                     </div>
                     <div className="flex flex-col gap-1">
@@ -192,7 +192,7 @@ export function SearchBar() {
                           <PlayCircle className="h-5 w-5 shrink-0 text-blue-500" />
                           <div className="min-w-0 flex-1">
                             <p className="line-clamp-1 text-[13px] font-black text-slate-800 group-hover:text-blue-600">{l.title}</p>
-                            <p className="line-clamp-1 text-[10px] font-bold text-slate-400">{l.course} · {l.chapter}</p>
+                            <p className="line-clamp-1 text-xs font-bold text-slate-400">{l.course} · {l.chapter}</p>
                           </div>
                         </Link>
                       ))}
@@ -204,7 +204,7 @@ export function SearchBar() {
                   <div className="pt-2 border-t border-slate-50 text-center">
                     <button
                       onClick={handleSearch}
-                      className="text-[10px] font-black text-blue-600 hover:text-slate-900 uppercase tracking-widest transition-colors"
+                      className="text-xs font-black text-blue-600 hover:text-slate-900 uppercase tracking-widest transition-colors"
                     >
                       Xem tất cả {results.length} kết quả
                     </button>
@@ -218,7 +218,7 @@ export function SearchBar() {
                 </div>
                 <div className="space-y-1">
                   <p className="font-black text-slate-800 text-sm uppercase tracking-tight">Không tìm thấy kết quả</p>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider max-w-xs leading-relaxed">
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider max-w-xs leading-relaxed">
                     Hãy thử từ khóa khác hoặc kiểm tra lại chính tả nhé!
                   </p>
                 </div>

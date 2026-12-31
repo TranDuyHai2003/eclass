@@ -7,6 +7,8 @@ export type ExtendedUser = DefaultSession["user"] & {
   studentType: StudentType;
   level: Level;
   isDemo?: boolean;
+  /** Thầy đang xem web như học sinh này (lib/student-view.ts) */
+  studentView?: boolean;
   /** Lớp đang học (null = chưa xếp lớp) */
   classId?: string | null;
   /** Học sinh online được nhận xu (admin bật) */

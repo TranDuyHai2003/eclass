@@ -32,7 +32,7 @@ export function MostImprovedSpotlight({ mostImprovedStudent }: MostImprovedSpotl
             🚀
           </div>
           <div className="space-y-0.5">
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-[10px] sm:text-xs font-black uppercase tracking-wider">
+            <span className="px-2.5 py-0.5 rounded-full bg-emerald-200/80 text-emerald-900 text-xs font-black uppercase tracking-wider">
               Ghi nhận tiến bộ lớp
             </span>
             <h3 className="text-sm sm:text-lg font-black text-slate-900">
@@ -49,7 +49,7 @@ export function MostImprovedSpotlight({ mostImprovedStudent }: MostImprovedSpotl
         </div>
 
         <div className="bg-white px-3.5 py-2 rounded-2xl border border-emerald-200 text-center shrink-0 w-full sm:w-auto">
-          <span className="text-[10px] sm:text-xs font-bold text-slate-400 block uppercase">
+          <span className="text-xs font-bold text-slate-400 block uppercase">
             ĐTB Hiện Tại
           </span>
           <span className="text-sm sm:text-lg font-black text-emerald-600">

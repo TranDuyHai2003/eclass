@@ -257,18 +257,6 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             </span>
             Thật Dễ Học Toán
           </div>
-          <nav aria-label="Liên kết" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-            <a
-              href="https://discord.gg/eclass"
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent("open-discord-modal"));
-              }}
-              className="py-2 text-[#DCE6FF] hover:text-white"
-            >
-              Discord
-            </a>
-          </nav>
         </div>
       </footer>
     </div>

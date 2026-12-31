@@ -349,7 +349,7 @@ export default function CourseSidebar({
                         className={cn(
                           "flex items-center group rounded-2xl transition-all",
                           isMainVideoActive
-                            ? "bg-blue-50 shadow-[inset_3px_0_0_0_#2563eb]"
+                            ? "bg-blue-50 shadow-[inset_3px_0_0_0_#324FD6]"
                             : "hover:bg-slate-50",
                         )}
                       >

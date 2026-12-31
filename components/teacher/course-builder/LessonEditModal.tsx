@@ -348,7 +348,7 @@ export function LessonEditModal({
             <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-2xl border border-blue-100">
                <div className="space-y-0.5">
                   <Label className="text-sm font-black text-slate-800 uppercase tracking-tight">Yêu cầu nộp bài tập</Label>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Học sinh phải nộp ảnh hoặc file PDF kết quả bài làm</p>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none">Học sinh phải nộp ảnh hoặc file PDF kết quả bài làm</p>
                </div>
                <Switch 
                  checked={hasHomework}
@@ -371,7 +371,7 @@ export function LessonEditModal({
                        ) : (
                          <div className="flex flex-col items-center gap-2">
                             <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                            <p className="text-white text-[10px] font-black uppercase">Khởi tạo...</p>
+                            <p className="text-white text-xs font-black uppercase">Khởi tạo...</p>
                          </div>
                        )}
                     </div>
@@ -380,20 +380,20 @@ export function LessonEditModal({
                       <LibrarySelect
                         onSelectVideo={(url) => setVideoUrl(url)}
                         customTrigger={
-                          <button className="bg-white/95 hover:bg-white text-gray-900 text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
+                          <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
                             Thư viện
                           </button>
                         }
                       />
                       <button 
                         onClick={() => setShowYoutubeInput(!showYoutubeInput)}
-                        className="bg-white/95 hover:bg-white text-blue-600 text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                        className="bg-white/95 hover:bg-white text-blue-600 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
                       >
                         YouTube
                       </button>
                       <button 
                         onClick={handleRemoveVideo}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
                       >
                         Xóa
                       </button>
@@ -467,7 +467,7 @@ export function LessonEditModal({
                       ) : (
                         <div className="flex flex-col items-center gap-2">
                           <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                          <p className="text-white text-[10px] font-black uppercase">Khởi tạo...</p>
+                          <p className="text-white text-xs font-black uppercase">Khởi tạo...</p>
                         </div>
                       )}
                   </div>
@@ -475,20 +475,20 @@ export function LessonEditModal({
                     <LibrarySelect
                       onSelectVideo={(url) => setHomeworkVideoUrl(url)}
                       customTrigger={
-                        <button className="bg-white/95 hover:bg-white text-gray-900 text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
+                        <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
                           Thư viện
                         </button>
                       }
                     />
                     <button 
                       onClick={() => setShowHWYoutubeInput(!showHWYoutubeInput)}
-                      className="bg-white/95 hover:bg-white text-blue-600 text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                      className="bg-white/95 hover:bg-white text-blue-600 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
                     >
                       YouTube
                     </button>
                     <button 
                       onClick={handleRemoveHWVideo}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
                     >
                       Xóa
                     </button>
@@ -549,7 +549,7 @@ export function LessonEditModal({
               <div className="text-4xl">📎</div>
               <p className="font-black text-slate-900 uppercase">Tải lên tài liệu mới</p>
               <label className="cursor-pointer inline-block">
-                <span className="bg-slate-900 hover:bg-blue-600 text-white font-black uppercase text-[11px] px-8 py-3 rounded-2xl transition-all shadow-xl">Chọn File</span>
+                <span className="bg-slate-900 hover:bg-blue-600 text-white font-black uppercase text-xs px-8 py-3 rounded-2xl transition-all shadow-xl">Chọn File</span>
                 <Input type="file" className="hidden" onChange={handleAttachmentUpload} disabled={attUploading} />
               </label>
             </div>
@@ -560,7 +560,7 @@ export function LessonEditModal({
                     <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center font-black text-xs">PDF</div>
                     <div className="overflow-hidden">
                       <a href={att.url} target="_blank" className="font-bold text-sm text-slate-900 hover:text-blue-600 truncate block">{att.name}</a>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Tài liệu đính kèm</span>
+                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tài liệu đính kèm</span>
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => handleDeleteAttachment(att.id)} className="text-slate-300 hover:text-blue-600 transition-colors"><Trash2 className="h-4 w-4" /></Button>

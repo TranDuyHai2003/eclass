@@ -217,7 +217,7 @@ export function MultiLevelMatrixTable({
                 align="end"
                 className="w-56 rounded-2xl shadow-2xl border-slate-100"
               >
-                <div className="p-3 text-[9px] font-black uppercase tracking-widest text-slate-400">
+                <div className="p-3 text-xs font-black uppercase tracking-widest text-slate-400">
                   Ẩn/Hiện Khóa Học
                 </div>
                 <Separator className="mb-1" />
@@ -227,7 +227,7 @@ export function MultiLevelMatrixTable({
                       key={c.id}
                       checked={!hiddenCourses.has(c.id)}
                       onCheckedChange={() => toggleCourseVisibility(c.id)}
-                      className="text-[10px] font-bold py-2 rounded-lg"
+                      className="text-xs font-bold py-2 rounded-lg"
                     >
                       {c.title}
                     </DropdownMenuCheckboxItem>
@@ -240,7 +240,7 @@ export function MultiLevelMatrixTable({
               apiUrl={`/api/admin/export-matrix?${searchParams?.toString() || ""}`}
               filename="Master_Gradebook.xlsx"
               variant="premium"
-              className="rounded-xl h-10 text-[9px] font-black uppercase tracking-widest gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 text-white px-4 border-none transition-all"
+              className="rounded-xl h-10 text-xs font-black uppercase tracking-widest gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 text-white px-4 border-none transition-all"
             />
 
             <OfflineExportModal />
@@ -308,13 +308,13 @@ export function MultiLevelMatrixTable({
               <tr>
                 <th
                   rowSpan={2}
-                  className="md:sticky left-0 z-50 bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-[10px] font-black uppercase text-slate-500 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] text-center"
+                  className="md:sticky left-0 z-50 bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-xs font-black uppercase text-slate-500 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] text-center"
                 >
                   STT
                 </th>
                 <th
                   rowSpan={2}
-                  className="sticky left-0 md:left-[60px] z-50 bg-slate-50 px-3 md:px-4 py-3 border-b border-r text-[10px] font-black uppercase text-slate-500 w-[150px] min-w-[150px] md:w-[240px] md:min-w-[240px]"
+                  className="sticky left-0 md:left-[60px] z-50 bg-slate-50 px-3 md:px-4 py-3 border-b border-r text-xs font-black uppercase text-slate-500 w-[150px] min-w-[150px] md:w-[240px] md:min-w-[240px]"
                 >
                   Học Sinh
                 </th>
@@ -343,7 +343,7 @@ export function MultiLevelMatrixTable({
                             <ChevronRight className="w-3 h-3" />
                           </button>
                           <span
-                            className="text-[11px] font-black uppercase text-slate-700 tracking-tight flex-1"
+                            className="text-xs font-black uppercase text-slate-700 tracking-tight flex-1"
                             title={c.title}
                           >
                             {c.title || "Khóa học chưa có tên"}
@@ -370,7 +370,7 @@ export function MultiLevelMatrixTable({
                               <ChevronDown className="w-3 h-3" />
                             </button>
                             <span
-                              className="text-[11px] font-black uppercase text-slate-700 tracking-tight truncate max-w-[300px]"
+                              className="text-xs font-black uppercase text-slate-700 tracking-tight truncate max-w-[300px]"
                               title={c.title}
                             >
                               {c.title || "Khóa học chưa có tên"}
@@ -384,7 +384,7 @@ export function MultiLevelMatrixTable({
 
                 <th
                   rowSpan={2}
-                  className="md:sticky right-0 z-50 bg-slate-50 px-4 py-3 border-b border-l border-slate-200 text-[10px] font-black uppercase text-indigo-600 w-[100px] min-w-[100px] text-center"
+                  className="md:sticky right-0 z-50 bg-slate-50 px-4 py-3 border-b border-l border-slate-200 text-xs font-black uppercase text-indigo-600 w-[100px] min-w-[100px] text-center"
                 >
                   <div className="flex items-center justify-center gap-1">
                     <TrendingUp className="w-3 h-3" /> TB Chung
@@ -400,7 +400,7 @@ export function MultiLevelMatrixTable({
                     return (
                       <th
                         key={c.id + "_tb"}
-                        className="px-3 py-2 border-b border-r text-[10px] font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]"
+                        className="px-3 py-2 border-b border-r text-xs font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]"
                       >
                         TB Khóa
                       </th>
@@ -412,13 +412,13 @@ export function MultiLevelMatrixTable({
                       {c.tests.map((t: any) => (
                         <th
                           key={t.id}
-                          className="px-3 py-2 border-b border-r text-[10px] font-bold uppercase text-slate-500 bg-white text-center w-[120px] min-w-[120px] truncate transition-colors"
+                          className="px-3 py-2 border-b border-r text-xs font-bold uppercase text-slate-500 bg-white text-center w-[120px] min-w-[120px] truncate transition-colors"
                           title={t.title || "Chưa có tên"}
                         >
                           {t.title || "Chưa có tên"}
                         </th>
                       ))}
-                      <th className="px-3 py-2 border-b border-r text-[10px] font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]">
+                      <th className="px-3 py-2 border-b border-r text-xs font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]">
                         TB Khóa
                       </th>
                     </React.Fragment>
@@ -451,7 +451,7 @@ export function MultiLevelMatrixTable({
                           {student.name}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
-                          <span className="text-[10px] text-slate-400 font-medium truncate">
+                          <span className="text-xs text-slate-400 font-medium truncate">
                             {student.email}
                           </span>
                         </div>

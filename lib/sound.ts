@@ -5,7 +5,7 @@
  * - Chỉ tạo AudioContext sau cử chỉ đầu tiên (chính sách trình duyệt), âm lượng nhỏ.
  * - Bật/tắt lưu localStorage("sound"); mặc định bật. Đọc localStorage chỉ khi gọi (trong sự kiện/useEffect) → không lệch HTML.
  */
-export type SoundName = "click" | "coin" | "success" | "levelup" | "tick" | "reveal-common" | "reveal-rare" | "reveal-epic" | "reveal-legendary" | "error" | "build" | "reveal" | "meow";
+export type SoundName = "bell" | "paper" | "click" | "coin" | "success" | "levelup" | "tick" | "reveal-common" | "reveal-rare" | "reveal-epic" | "reveal-legendary" | "error" | "build" | "reveal" | "meow";
 
 const KEY = "sound";
 /** Âm lượng chung; mỗi tiếng có g tương đối → âm lượng thật bằng đúng mẫu (vd click 0,6 × 0,15 = 0,09) */
@@ -147,6 +147,7 @@ interface Note {
   type?: OscillatorType;
   g?: number; // âm lượng tương đối
   f2?: number; // trượt tần số tới f2 (như canvas thiết kế)
+  noise?: boolean; // tiếng rào lọc quanh tần số f (tiếng giấy) thay cho nốt nhạc
 }
 
 function tone(notes: Note[]) {
@@ -154,8 +155,31 @@ function tone(notes: Note[]) {
   if (!c || !master) return;
   const now = c.currentTime;
   for (const n of notes) {
-    const o = c.createOscillator();
     const g = c.createGain();
+    if (n.noise) {
+      const len = Math.ceil(c.sampleRate * n.d);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      // Hạt giấy: rào trắng lúc to lúc nhỏ từng đoạn ngắn
+      for (let i = 0, k = 1; i < len; i++) {
+        if (i % 180 === 0) k = 0.25 + Math.random() * 0.75;
+        data[i] = (Math.random() * 2 - 1) * k;
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const band = c.createBiquadFilter();
+      band.type = "bandpass";
+      band.Q.value = 0.8;
+      band.frequency.setValueAtTime(n.f, now + n.t);
+      if (n.f2) band.frequency.exponentialRampToValueAtTime(n.f2, now + n.t + n.d);
+      g.gain.setValueAtTime(0.0001, now + n.t);
+      g.gain.linearRampToValueAtTime(n.g ?? 1, now + n.t + n.d * 0.25);
+      g.gain.linearRampToValueAtTime(0.0001, now + n.t + n.d);
+      src.connect(band).connect(g).connect(master);
+      src.start(now + n.t);
+      continue;
+    }
+    const o = c.createOscillator();
     o.type = n.type ?? "sine";
     o.frequency.setValueAtTime(n.f, now + n.t);
     if (n.f2) o.frequency.exponentialRampToValueAtTime(n.f2, now + n.t + n.d * 0.8);
@@ -169,6 +193,17 @@ function tone(notes: Note[]) {
 }
 
 const SOUNDS: Record<SoundName, Note[]> = {
+  // Trang chủ học sinh (thầy chọn 01/01/2027): chuông cửa tiệm hai tiếng, giấy sột soạt hai nhịp
+  bell: [
+    { f: 1568, t: 0, d: 0.5, g: 0.6 },
+    { f: 3136, t: 0, d: 0.22, g: 0.18 },
+    { f: 1318.5, t: 0.13, d: 0.6, g: 0.55 },
+    { f: 2637, t: 0.13, d: 0.25, g: 0.15 },
+  ],
+  paper: [
+    { f: 2600, f2: 4800, t: 0, d: 0.13, g: 1.5, noise: true },
+    { f: 4200, f2: 2200, t: 0.12, d: 0.2, g: 1.8, noise: true },
+  ],
   // Theo canvas thiết kế (Tiệm quà v2): bấm trượt 520→760 Hz, xu 2 nốt tam giác
   click: [{ f: 520, t: 0, d: 0.07, type: "sine", g: 0.6, f2: 760 }],
   coin: [

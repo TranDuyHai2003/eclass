@@ -190,7 +190,7 @@ export default function AnalyticsPage() {
                                                 <Badge 
                                                     variant="secondary" 
                                                     className={cn(
-                                                        "text-[10px] font-black uppercase tracking-tight px-1.5 py-0",
+                                                        "text-xs font-black uppercase tracking-tight px-1.5 py-0",
                                                         user.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                                                     )}
                                                 >

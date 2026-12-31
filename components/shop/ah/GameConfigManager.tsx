@@ -117,7 +117,7 @@ export function ItemPriceManager({ config, avatar }: { config: GameConfigData; a
                 </span>
                 <div className="min-w-0 flex-1">
                   <b className="ah-hand block truncate text-[15px]">{it.name}</b>
-                  <span className="text-[11px] font-extrabold text-[#9e6b3f]">{RAR_LABEL[it.rarity]} · gốc {priceText(base)}</span>
+                  <span className="text-xs font-extrabold text-[#9e6b3f]">{RAR_LABEL[it.rarity]} · gốc {priceText(base)}</span>
                   <span className="block text-[12px] font-black" data-testid="price-now">
                     Đang bán: {now ? <span className="text-[#b45309]">{priceText(now)}</span> : priceText(base)}
                   </span>
@@ -201,7 +201,7 @@ function ChestPriceManager({ config }: { config: GameConfigData }) {
             Giá mở (ngọc) — gốc {CHEST_DEFAULTS.gem.cost}
             <input value={v.gemCost} inputMode="numeric" placeholder={String(CHEST_DEFAULTS.gem.cost)} data-testid="chest-gem-cost" onChange={(e) => setV({ ...v, gemCost: e.target.value.replace(/[^\d]/g, "") })} className={field} />
           </label>
-          <p className="text-[11px] font-bold text-[#6e4722]">Ngọc chỉ có từ mã quà tặng thầy phát.</p>
+          <p className="text-xs font-bold text-[#6e4722]">Ngọc chỉ có từ mã quà tặng thầy phát.</p>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2 rounded-[16px] border-2 border-[#241e1a] bg-[#fff1c9] px-3 py-2">
@@ -250,7 +250,7 @@ export function EarningManager({ config }: { config: GameConfigData }) {
                       onChange={(e) => setVals((s) => ({ ...s, [f.key]: e.target.value.replace(/[^\d]/g, "") }))}
                       className={cn("h-9 w-[104px] rounded-[12px] border-2 border-[#241e1a] bg-white px-2 text-right text-sm font-black outline-none focus:ring-2 focus:ring-[#fbd048]", changed && "bg-[#fff1c9]")}
                     />
-                    <span className="w-6 text-[11px] font-black text-[#9e6b3f]">{f.key === "finalScoreMultiplier" ? "×" : "xu"}</span>
+                    <span className="w-6 text-xs font-black text-[#9e6b3f]">{f.key === "finalScoreMultiplier" ? "×" : "xu"}</span>
                   </label>
                 );
               })}

@@ -117,7 +117,7 @@ export function RequestsTab({ data }: { data: Data }) {
                     {r.user.name || r.user.email} · <span className="font-semibold text-[#6e4722]">{r.reward.title}</span>
                     {r.note ? <span className="font-semibold text-[#9e6b3f]"> · {r.note}</span> : null}
                   </p>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-black", cls)}>{label}</span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-black", cls)}>{label}</span>
                   <span className="hidden shrink-0 text-xs font-bold text-[#9e6b3f] sm:block">{r.handledAt ? fmtDate(r.handledAt) : ""}</span>
                 </li>
               );

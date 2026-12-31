@@ -161,19 +161,19 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
               <span className="text-sm font-bold text-slate-400 text-right">{i + 1}</span>
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800 truncate">{r.name}</div>
-                {r.left && <div className="text-[11px] font-bold text-slate-500">đã rời lớp · chỉ xem</div>}
+                {r.left && <div className="text-xs font-bold text-slate-500">đã rời lớp · chỉ xem</div>}
                 {!r.left && r.fromClass && (
-                  <div className="text-[11px] font-bold text-violet-700" data-testid="row-from">
+                  <div className="text-xs font-bold text-violet-700" data-testid="row-from">
                     học ghép · lớp {r.fromClass}
                   </div>
                 )}
                 {r.added && (
-                  <button onClick={() => setRows((rs) => rs.filter((x) => x.studentId !== r.studentId))} className="text-[11px] font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5">
+                  <button onClick={() => setRows((rs) => rs.filter((x) => x.studentId !== r.studentId))} className="text-xs font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5">
                     <X className="w-3 h-3" /> bỏ khỏi buổi này
                   </button>
                 )}
                 {r.leave && (
-                  <div className={cn("text-[11px] font-bold", r.leave.status === "APPROVED" ? "text-sky-700" : "text-amber-700")} data-testid="row-leave">
+                  <div className={cn("text-xs font-bold", r.leave.status === "APPROVED" ? "text-sky-700" : "text-amber-700")} data-testid="row-leave">
                     {r.leave.status === "APPROVED" ? "Phụ huynh xin nghỉ · đã đồng ý" : "Phụ huynh xin nghỉ · chờ duyệt"} · {r.leave.reason}
                   </div>
                 )}
@@ -253,7 +253,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
         <button
           onClick={save}
           disabled={saving || editable.length === 0 || (!dirty && !!p.roster.session)}
-          className="h-12 rounded-2xl bg-[#2563EB] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
+          className="h-12 rounded-2xl bg-[#324FD6] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Đang lưu…" : "Lưu điểm danh"}

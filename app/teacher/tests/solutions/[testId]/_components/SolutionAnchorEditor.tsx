@@ -771,7 +771,7 @@ export default function SolutionAnchorEditor({
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
                 className={cn(
-                  "rounded-lg px-1 py-1.5 text-[11px] font-black",
+                  "rounded-lg px-1 py-1.5 text-xs font-black",
                   filter === key ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
                 )}
               >
@@ -785,7 +785,7 @@ export default function SolutionAnchorEditor({
               if (sectionRows.length === 0) return null;
               return (
                 <div key={section.id}>
-                  <p className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  <p className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 text-xs font-black uppercase tracking-widest text-slate-500">
                     <span className="truncate">{section.name || `Phần ${si + 1}`}</span>
                     <span className="shrink-0 normal-case tracking-normal">
                       {section.questions.filter((q) => data?.items[q.id]).length}/{section.questions.length}
@@ -815,7 +815,7 @@ export default function SolutionAnchorEditor({
                           )}
                         />
                         <span className="font-black text-slate-800">Câu {r.number}</span>
-                        <span className={cn("ml-auto truncate text-[11px] font-bold", warn && it ? "text-amber-700" : "text-slate-500")}>
+                        <span className={cn("ml-auto truncate text-xs font-bold", warn && it ? "text-amber-700" : "text-slate-500")}>
                           {!it ? (analyzing ? "…" : "Chưa gắn") : warn ?? `tr.${it.page}`}
                         </span>
                       </button>
@@ -826,7 +826,7 @@ export default function SolutionAnchorEditor({
             })}
             {visibleRows.length === 0 && <p className="p-6 text-center text-xs font-bold text-slate-500">Không có câu nào trong bộ lọc này 🎉</p>}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-[11px] font-bold text-slate-500">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-xs font-bold text-slate-500">
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" /> Tự động</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Đã chỉnh</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /> Cần xem</span>
@@ -858,7 +858,7 @@ export default function SolutionAnchorEditor({
                   )}
                 >
                   {MODE_INFO[m].label}
-                  <kbd className="hidden rounded bg-slate-200 px-1 text-[10px] text-slate-600 sm:inline">{MODE_INFO[m].key}</kbd>
+                  <kbd className="hidden rounded bg-slate-200 px-1 text-xs text-slate-600 sm:inline">{MODE_INFO[m].key}</kbd>
                 </button>
               ))}
             </div>
@@ -909,7 +909,7 @@ export default function SolutionAnchorEditor({
                   </span>
                   <span
                     className={cn(
-                      "ml-auto rounded-lg px-2 py-0.5 text-[10px] font-black uppercase",
+                      "ml-auto rounded-lg px-2 py-0.5 text-xs font-black uppercase",
                       !selectedItem ? "bg-slate-100 text-slate-500" : selectedItem.source === "manual" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700",
                     )}
                   >
@@ -953,16 +953,16 @@ export default function SolutionAnchorEditor({
               </div>
 
               <div className="space-y-3 p-3" data-testid="anchor-preview">
-                <p className="px-1 text-[10px] font-black uppercase tracking-widest text-slate-500">Học sinh sẽ thấy</p>
+                <p className="px-1 text-xs font-black uppercase tracking-widest text-slate-500">Học sinh sẽ thấy</p>
                 {questionSegments && questionSegments.length > 0 && data ? (
                   <>
                     <div>
-                      <p className="mb-1 px-1 text-[11px] font-black text-slate-600">Đề bài</p>
+                      <p className="mb-1 px-1 text-xs font-black text-slate-600">Đề bài</p>
                       <PdfRegionView url={solutionPdfUrl} segments={questionSegments} layout={data.layout} className="rounded-xl border bg-white" />
                     </div>
                     {solutionSegments && solutionSegments.length > 0 && (
                       <div>
-                        <p className="mb-1 px-1 text-[11px] font-black text-rose-600">Sau khi bấm “Xem đáp án chi tiết”</p>
+                        <p className="mb-1 px-1 text-xs font-black text-rose-600">Sau khi bấm “Xem đáp án chi tiết”</p>
                         <PdfRegionView url={solutionPdfUrl} segments={solutionSegments} layout={data.layout} className="rounded-xl border border-rose-200 bg-white" />
                       </div>
                     )}
@@ -975,7 +975,7 @@ export default function SolutionAnchorEditor({
               </div>
 
               <div className="border-t border-slate-100 px-4 py-3">
-                <button type="button" onClick={() => setShowLayout((v) => !v)} className="flex w-full items-center justify-between text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <button type="button" onClick={() => setShowLayout((v) => !v)} className="flex w-full items-center justify-between text-xs font-black uppercase tracking-widest text-slate-500">
                   Lề cắt (áp dụng cả đề) <span>{showLayout ? "−" : "+"}</span>
                 </button>
                 {showLayout && data && (
@@ -989,7 +989,7 @@ export default function SolutionAnchorEditor({
                           ["right", "Lề phải"],
                         ] as [keyof PdfLayout, string][]
                       ).map(([key, label]) => (
-                        <label key={key} className="space-y-1 text-[11px] font-bold text-slate-500">
+                        <label key={key} className="space-y-1 text-xs font-bold text-slate-500">
                           <span>{label} (%)</span>
                           <input
                             type="number"
@@ -1012,7 +1012,7 @@ export default function SolutionAnchorEditor({
                         <RotateCcw className="h-3.5 w-3.5" /> Về giá trị tự nhận diện
                       </button>
                     )}
-                    <p className="text-[11px] text-slate-500">Phần trên/dưới bị bỏ chỉ áp dụng ở chỗ nối khi lời giải kéo sang trang sau (để ẩn header/footer).</p>
+                    <p className="text-xs text-slate-500">Phần trên/dưới bị bỏ chỉ áp dụng ở chỗ nối khi lời giải kéo sang trang sau (để ẩn header/footer).</p>
                   </div>
                 )}
               </div>
@@ -1026,7 +1026,7 @@ export default function SolutionAnchorEditor({
       </div>
 
       {/* Gợi ý phím tắt */}
-      <footer className="hidden items-center gap-4 border-t border-slate-200 bg-white px-4 py-1.5 text-[11px] font-semibold text-slate-500 lg:flex">
+      <footer className="hidden items-center gap-4 border-t border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-500 lg:flex">
         <Keyboard className="h-3.5 w-3.5 shrink-0" />
         <span><kbd className="font-black text-slate-700">Bấm</kbd> đặt theo chế độ</span>
         <span><kbd className="font-black text-slate-700">Shift+bấm</kbd> kết thúc</span>

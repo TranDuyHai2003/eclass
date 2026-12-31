@@ -32,7 +32,7 @@ export function LuckyBoySvg({ className }: { className?: string }) {
     <svg viewBox="0 0 64 80" className={className} aria-hidden>
       <ellipse cx="32" cy="76" rx="16" ry="3" fill="#0f172a" opacity="0.08" />
       {/* thân */}
-      <path d="M18 52c0-8 6-12 14-12s14 4 14 12v12c0 4-3 6-6 6H24c-3 0-6-2-6-6z" fill="#2563eb" />
+      <path d="M18 52c0-8 6-12 14-12s14 4 14 12v12c0 4-3 6-6 6H24c-3 0-6-2-6-6z" fill="#324FD6" />
       <path d="M26 42l6 7 6-7" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
       <circle cx="16" cy="60" r="4" fill="#fde7d2" /><circle cx="48" cy="60" r="4" fill="#fde7d2" />
       {/* đầu */}

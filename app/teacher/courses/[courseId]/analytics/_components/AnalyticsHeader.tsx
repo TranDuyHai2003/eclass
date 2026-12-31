@@ -44,7 +44,7 @@ export const AnalyticsHeader = ({
         <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">{courseTitle}</h1>
         <div className="flex items-center gap-2">
            <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-           <p className="text-[10px] md:text-xs font-black uppercase text-slate-400 tracking-widest">
+           <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
             Thống kê tiến độ học tập
            </p>
         </div>

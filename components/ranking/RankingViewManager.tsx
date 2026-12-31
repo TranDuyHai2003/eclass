@@ -122,7 +122,7 @@ export function RankingViewManager({ data, currentUserId }: RankingViewManagerPr
               title="Xem quy tắc xếp hạng Thợ săn"
             >
               <span className="w-4 h-4 rounded-full bg-blue-500 text-white font-black text-xs flex items-center justify-center">!</span>
-              <span className="text-[11px] sm:text-xs">Quy tắc Rank</span>
+              <span className="text-xs">Quy tắc Rank</span>
             </button>
           </div>
         </div>

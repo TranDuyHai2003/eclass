@@ -119,7 +119,7 @@ export function FastEntryModal({
           <div className="space-y-2">
             <div className="flex justify-between items-end">
               <Label className="font-bold text-slate-700">Chuỗi đáp án</Label>
-              <span className="text-[10px] font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
                 Đã nhận diện: {answerCount} câu
               </span>
             </div>

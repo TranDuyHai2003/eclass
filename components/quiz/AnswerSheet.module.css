@@ -4,7 +4,7 @@
    Không dùng id như trang đăng nhập vì hộp "Nộp bài" mở ra ngoài khung trang (portal). */
 :global(:root:not(#a#a#a#a#a#a)) {
   /* globals.css đặt --font-sans ở :root, nơi --font-jakarta chưa có → cả web rơi về phông máy; ở đây gọi thẳng */
-  .app, .dialog { font-family: var(--font-jakarta), system-ui, sans-serif; }
+  .app, .dialog { font-family: var(--font-bvp), system-ui, sans-serif; }
   .app {
     --ink: #16264d; --mute: #56678f; --blue: #2f6bff; --blue-bg: #eaf2ff; --edge: #b3c6ea; --rule: #e6eefc;
     position: relative; z-index: 60; display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);

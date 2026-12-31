@@ -109,7 +109,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
+          <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
             <Users className="w-6 h-6" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Phụ huynh</h1>
@@ -154,7 +154,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                   <span className="text-sm font-bold text-slate-400 text-right pt-1">{i + 1}</span>
                   <div className="min-w-0">
                     <div className="font-extrabold text-slate-800 truncate">{s.name}</div>
-                    <div className="text-[11px] font-bold text-slate-500">
+                    <div className="text-xs font-bold text-slate-500">
                       {s.studentType === "OFFLINE" ? "Học tại lớp" : "Học online"}
                       {!s.linkable && " · chưa duyệt, chưa thêm phụ huynh được"}
                     </div>
@@ -167,7 +167,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                         <div key={pr.parentId} className="rounded-xl bg-slate-50/70 px-3 py-2 space-y-1" data-parent={pr.parentId}>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                             <span className="font-bold text-slate-800">{pr.name}</span>
-                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{pr.relation}</span>
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">{pr.relation}</span>
                             <span className="text-slate-500 font-semibold tabular-nums">{pr.phoneMasked}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -323,7 +323,7 @@ function AddParentDialog({ student, onClose, onDone }: { student: StudentRow; on
           <button type="button" onClick={onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
             Huỷ
           </button>
-          <button type="submit" disabled={saving || !phone.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40">
+          <button type="submit" disabled={saving || !phone.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />} Thêm
           </button>
         </div>

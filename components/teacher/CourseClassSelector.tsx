@@ -71,7 +71,7 @@ export function CourseClassSelector({ courseId, currentClassIds = [], classes }:
                             className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                             onClick={handleClear}
                         >
-                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
+                            <span className="text-xs font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
                         </div>
                         <Separator className="my-1" />
                         {classes.map((cls) => (
@@ -80,7 +80,7 @@ export function CourseClassSelector({ courseId, currentClassIds = [], classes }:
                                 className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                                 onClick={() => handleToggle(cls.id)}
                             >
-                                <span className="text-[11px] font-bold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
+                                <span className="text-xs font-bold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
                                 <div className={cn(
                                     "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors",
                                     selectedIds.includes(cls.id) ? "bg-indigo-600 border-indigo-600 shadow-sm" : "border-slate-200"

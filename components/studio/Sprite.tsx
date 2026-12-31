@@ -165,16 +165,15 @@ export function ShopArt({ index, className, style }: { index: number; className?
 /** Khuôn mặt nhân vật mẫu cắt từ sprite đồ vật — đúng công thức canvas (phóng 1,5× ô, lấy phần đầu) */
 export function faceStyle(presetIdx: number, row = 0): React.CSSProperties {
   return {
-    backgroundImage: `url(${worldAsset(SPRITE_ITEMS)})`,
-    backgroundRepeat: "no-repeat",
-    backgroundSize: "1200% 491.6%",
-    backgroundPosition: `${(((1.5 * presetIdx + 0.25) / 11) * 100).toFixed(3)}% ${(((row * 1.229 + 0.02) / 3.916) * 100).toFixed(3)}%`,
+    backgroundImage: `url(${cell(`mat-${row}-${presetIdx}`)})`,
+    backgroundSize: "100% 100%",
   };
 }
 
 /* ============================== Sprite "Tiệm quà v2" (canvas Adorable Home: 8 cột × 5 hàng, nền trong) ============================== */
 
-export const SPRITE_V2 = "studio/shop-v2.webp";
+/** Ô đã cắt sẵn từ các tấm tranh lớn (scripts/studio/cut-cells.py): chỉ tải đúng ô cần dùng */
+export const cell = (name: string) => `/o-tranh/${name}.webp`;
 
 /**
  * Ô ảnh v2 của món có tranh tương ứng trong canvas (bảng tên); món khác dùng ảnh cũ.
@@ -215,16 +214,7 @@ export function rewardArtV2(title: string, kind: "PHYSICAL" | "VIRTUAL") {
   return kind === "PHYSICAL" ? 4 : 13;
 }
 
-export function v2Style(index: number): React.CSSProperties {
-  return {
-    backgroundImage: `url(${worldAsset(SPRITE_V2)})`,
-    backgroundSize: "800% 500%",
-    backgroundRepeat: "no-repeat",
-    backgroundPosition: `${(((index % 8) / 7) * 100).toFixed(4)}% ${((Math.floor(index / 8) / 4) * 100).toFixed(4)}%`,
-  };
-}
-
 /** Một ô tranh v2 (vuông, nền trong suốt) */
 export function V2Art({ index, className, style }: { index: number; className?: string; style?: React.CSSProperties }) {
-  return <span role="presentation" className={cn("block aspect-square", className)} style={{ ...v2Style(index), ...style }} />;
+  return <span role="presentation" className={cn("block aspect-square", className)} style={{ backgroundImage: `url(${cell(`qua-${index}`)})`, backgroundSize: "100% 100%", ...style }} />;
 }

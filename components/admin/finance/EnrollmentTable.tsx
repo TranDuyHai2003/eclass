@@ -91,7 +91,7 @@ export function EnrollmentTable({ initialEnrollments }: EnrollmentProps) {
                     <p className="text-xs text-gray-400 font-medium truncate sm:hidden mt-0.5">
                       {enrollment.course.title}
                     </p>
-                    <p className="text-[10px] text-gray-400 sm:hidden">
+                    <p className="text-xs text-gray-400 sm:hidden">
                       {new Date(enrollment.createdAt).toLocaleDateString("vi-VN", {
                          hour: "2-digit", minute: "2-digit",
                          day: "2-digit", month: "2-digit", year: "numeric"

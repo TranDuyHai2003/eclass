@@ -10,7 +10,7 @@ export default function AnalyticsButton({ href }: { href: string }) {
       asChild
       variant="ghost"
       size="sm"
-      className="h-8 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
+      className="h-8 rounded-lg text-xs font-black uppercase tracking-widest text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-all"
       onClick={(e) => e.stopPropagation()}
     >
       <Link href={href}>

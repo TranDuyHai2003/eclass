@@ -30,7 +30,7 @@ export const ResultAnalytics = ({ data }: ResultAnalyticsProps) => {
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
       <Card className="rounded-[32px] border-slate-100 shadow-sm overflow-hidden bg-white/50 backdrop-blur-sm">
         <CardHeader className="bg-slate-50/50 border-b p-6">
-          <CardTitle className="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-slate-400">
+          <CardTitle className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
             Phân bổ câu đúng theo chủ đề
           </CardTitle>
         </CardHeader>
@@ -62,7 +62,7 @@ export const ResultAnalytics = ({ data }: ResultAnalyticsProps) => {
                 formatter={(value: any, name: any, props: any) => (
                   <>
                      <span className="font-bold text-slate-900">{value}/{props.payload.total} câu</span>
-                     <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 ml-2">{name}</span>
+                     <span className="text-xs font-black uppercase tracking-widest text-slate-400 ml-2">{name}</span>
                   </>
                 )}
               />
@@ -79,7 +79,7 @@ export const ResultAnalytics = ({ data }: ResultAnalyticsProps) => {
 
       <Card className="rounded-[32px] border-slate-100 shadow-sm overflow-hidden bg-white/50 backdrop-blur-sm">
         <CardHeader className="bg-slate-50/50 border-b p-6">
-          <CardTitle className="text-[10px] md:text-xs font-black uppercase tracking-[0.2em] text-slate-400">
+          <CardTitle className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
             Tỉ lệ chính xác (%)
           </CardTitle>
         </CardHeader>
@@ -89,10 +89,10 @@ export const ResultAnalytics = ({ data }: ResultAnalyticsProps) => {
               <div key={item.category} className="space-y-3 group">
                 <div className="flex justify-between items-end">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 group-hover:text-indigo-500 transition-colors">
+                    <span className="text-xs font-black uppercase tracking-widest text-slate-400 group-hover:text-indigo-500 transition-colors">
                       {item.category}
                     </span>
-                    <p className="text-[10px] text-slate-400 font-bold">
+                    <p className="text-xs text-slate-400 font-bold">
                       Đúng {item.correct} / {item.total} câu
                     </p>
                   </div>

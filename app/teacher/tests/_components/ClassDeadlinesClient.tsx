@@ -49,7 +49,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
           data-testid="class-deadlines"
           title="Hạn nộp riêng theo lớp"
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10px] font-bold",
+            "inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-bold",
             customCount ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
           )}
         >
@@ -58,7 +58,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(340px,calc(100vw-1rem))] space-y-2 rounded-2xl p-3">
         <p className="text-xs font-black text-slate-800">Hạn nộp riêng theo lớp</p>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-xs text-slate-500">
           Lớp để trống dùng hạn chung{generalDueDate ? ` (${new Date(generalDueDate).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : " — hiện chưa đặt hạn chung nên không có hạn"}.
           Nộp đúng hạn được +150 xu.
         </p>
@@ -71,7 +71,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
                 value={r.value}
                 data-testid={`deadline-${r.classId}`}
                 onChange={(e) => setRows((prev) => prev.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
-                className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-[11px] font-semibold"
+                className="h-8 min-w-0 flex-1 rounded-lg border border-slate-200 px-2 text-xs font-semibold"
               />
               <button type="button" aria-label="Bỏ hạn riêng" disabled={!r.value} onClick={() => setRows((prev) => prev.map((x, j) => (j === i ? { ...x, value: "" } : x)))} className="rounded-md p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30">
                 <Trash2 className="h-3.5 w-3.5" />

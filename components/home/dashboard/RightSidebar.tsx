@@ -66,7 +66,7 @@ export function RightSidebar() {
         </div>
 
         {/* Pricing tag & Promo CTA */}
-        <div className="bg-[#2563EB] text-white p-3.5 rounded-xl text-center shadow-md">
+        <div className="bg-[#324FD6] text-white p-3.5 rounded-xl text-center shadow-md">
           <p className="text-[8px] font-black uppercase tracking-widest text-blue-200">Giá Học Sinh Cũ</p>
           <p className="text-sm font-black mt-0.5">800.000 Đ & Miễn Phí Phòng Luyện</p>
         </div>
@@ -75,7 +75,7 @@ export function RightSidebar() {
       {/* 2. Access Code Button */}
       <Button 
         onClick={() => setShowModal(true)}
-        className="w-full h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] shadow-md shadow-blue-100 flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] text-white font-black"
+        className="w-full h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#324FD6] shadow-md shadow-blue-100 flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] text-white font-black"
       >
         <KeyRound className="w-4 h-4 text-white" />
         <span className="font-bold uppercase tracking-wider text-[11px]">Nhập mã truy cập</span>

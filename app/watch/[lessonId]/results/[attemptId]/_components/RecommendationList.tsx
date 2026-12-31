@@ -44,7 +44,7 @@ export const RecommendationList = ({ recommendations }: RecommendationListProps)
                     <h4 className="font-bold text-slate-900 text-sm group-hover:text-indigo-600 transition-colors">
                       {item.title}
                     </h4>
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                    <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
                       {item.type === "VIDEO" ? "Bài giảng Video" : "Tài liệu ôn tập"}
                     </p>
                   </div>

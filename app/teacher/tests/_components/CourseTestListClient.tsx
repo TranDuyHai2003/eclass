@@ -101,7 +101,7 @@ export default function CourseTestListClient({
                         {displayTestTitle || t.title}
                       </h3>
                       {displayTestTitle && displayTestTitle !== t.title && (
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-[10px] font-bold rounded-lg px-2">
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-lg px-2">
                           Đề thi riêng
                         </Badge>
                       )}
@@ -115,7 +115,7 @@ export default function CourseTestListClient({
                     )}
 
                     <div className="flex items-center gap-3 mt-1 flex-wrap">
-                      <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                      <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
                         {t.type === "FINAL" ? "Đề thi tổng kết" : "Đề thi bài học"}{" "}
                         • {t.test?.duration} phút
                       </p>
@@ -130,7 +130,7 @@ export default function CourseTestListClient({
                             initialDueDate={t.test.dueDate}
                           />
                           <ClassDeadlinesClient testId={t.test.id} classes={t.test.classDeadlines ?? []} generalDueDate={t.test.dueDate} />
-                          <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">
+                          <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
                             Tạo:{" "}
                             {new Intl.DateTimeFormat("vi-VN", {
                               dateStyle: "short",
@@ -145,7 +145,7 @@ export default function CourseTestListClient({
 
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3 shrink-0">
                   <div className="text-center">
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">
+                    <p className="text-xs font-black uppercase text-slate-400 tracking-widest mb-1">
                       Lượt nộp
                     </p>
                     <p className="text-xl font-black text-slate-900">
@@ -153,7 +153,7 @@ export default function CourseTestListClient({
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">
+                    <p className="text-xs font-black uppercase text-slate-400 tracking-widest mb-1">
                       Điểm TB
                     </p>
                     <p className="text-xl font-black text-blue-600">

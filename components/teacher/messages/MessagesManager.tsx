@@ -40,7 +40,7 @@ export function MessagesManager(p: Props) {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col gap-2">
-        <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
+        <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
           <MessageSquare className="w-6 h-6" />
         </div>
         <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Tin nhắn phụ huynh</h1>
@@ -67,15 +67,15 @@ export function MessagesManager(p: Props) {
                       <div className="flex items-center gap-2">
                         <span className={cn("font-extrabold truncate flex-1 min-w-0", t.unread > 0 ? "text-slate-900" : "text-slate-700")}>{t.parentName}</span>
                         {t.unread > 0 && (
-                          <span className="shrink-0 min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-[11px] font-black text-white inline-flex items-center justify-center" data-testid="thread-unread">
+                          <span className="shrink-0 min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-xs font-black text-white inline-flex items-center justify-center" data-testid="thread-unread">
                             {t.unread}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-bold text-blue-700 truncate">{childrenLabel(t) || "Chưa liên kết con"}</div>
+                      <div className="text-xs font-bold text-blue-700 truncate">{childrenLabel(t) || "Chưa liên kết con"}</div>
                       <div className="flex items-baseline gap-2">
                         <span className={cn("text-xs truncate flex-1 min-w-0", t.unread > 0 ? "font-bold text-slate-700" : "font-semibold text-slate-500")}>{t.lastPreview ?? "…"}</span>
-                        <span className="shrink-0 text-[11px] font-semibold text-slate-400">{formatVnDateTime(t.lastMessageAt)}</span>
+                        <span className="shrink-0 text-xs font-semibold text-slate-400">{formatVnDateTime(t.lastMessageAt)}</span>
                       </div>
                     </Link>
                   </li>
@@ -167,9 +167,9 @@ function ThreadView(p: { thread: ThreadRow; initial: Page; messageMax: number })
           const mine = m.from === "TEACHER";
           return (
             <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")} data-message={m.id} data-from={m.from}>
-              <div className={cn("max-w-[80%] rounded-2xl px-3 py-2", mine ? "bg-[#2563EB] text-white rounded-br-md" : "bg-slate-100 text-slate-800 rounded-bl-md")}>
+              <div className={cn("max-w-[80%] rounded-2xl px-3 py-2", mine ? "bg-[#324FD6] text-white rounded-br-md" : "bg-slate-100 text-slate-800 rounded-bl-md")}>
                 <div className="text-sm font-semibold whitespace-pre-wrap break-words">{m.text}</div>
-                <div className={cn("text-[10px] font-semibold mt-1", mine ? "text-blue-100 text-right" : "text-slate-400")}>
+                <div className={cn("text-xs font-semibold mt-1", mine ? "text-blue-100 text-right" : "text-slate-400")}>
                   {formatVnDateTime(m.at)}
                   {mine && m.read ? " · đã xem" : ""}
                 </div>
@@ -202,7 +202,7 @@ function ThreadView(p: { thread: ThreadRow; initial: Page; messageMax: number })
           aria-label="Tin nhắn"
           name="text"
         />
-        <button type="submit" disabled={busy !== null || !text.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
+        <button type="submit" disabled={busy !== null || !text.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
           {busy === "send" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Gửi
         </button>
       </form>

@@ -60,7 +60,7 @@ export function Top15Leaderboard({
             <h3 className="font-black text-xs sm:text-lg lg:text-xl tracking-widest text-slate-900 uppercase">
               TOP 15 LEADERBOARD
             </h3>
-            <p className="text-[10px] sm:text-xs lg:text-sm text-slate-500 tabular-nums">
+            <p className="text-xs lg:text-sm text-slate-500 tabular-nums">
               {period === "ALL_TIME" ? "Xếp hạng tích lũy toàn khóa" : period === "WEEKLY" ? "Xếp hạng bứt phá trong tuần" : "Xếp hạng phong độ trong tháng"}
             </p>
           </div>
@@ -134,7 +134,7 @@ export function Top15Leaderboard({
               {/* Steel-Silver Metallic Pedestal Card */}
               <div className="relative w-full bg-gradient-to-b from-slate-200 via-slate-100 to-white border-2 border-slate-300 rounded-2xl p-2 sm:p-4 text-center shadow-xl space-y-1.5 min-w-0 flex flex-col justify-between backdrop-blur-md">
                 <div className="space-y-0.5">
-                  <span className="text-[9px] sm:text-xs tabular-nums font-bold text-slate-600 uppercase tracking-wider block">
+                  <span className="text-xs tabular-nums font-bold text-slate-600 uppercase tracking-wider block">
                     VƯƠNG GIẢ HẠNG 2
                   </span>
                   <h4 className="font-black text-xs sm:text-base lg:text-lg text-slate-900 leading-tight break-words line-clamp-2">
@@ -144,12 +144,12 @@ export function Top15Leaderboard({
 
                 <div className="space-y-1 pt-1">
                   {/* Power Score Badge */}
-                  <div className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl bg-slate-50 border border-slate-300 text-[10px] sm:text-xs tabular-nums font-black text-slate-800 w-full shadow-inner">
+                  <div className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl bg-slate-50 border border-slate-300 text-xs tabular-nums font-black text-slate-800 w-full shadow-inner">
                     <Zap className="w-3 h-3 text-blue-700 shrink-0" />
                     <span>{top2.displayPowerText} PTS</span>
                   </div>
                   {/* Micro stats */}
-                  <p className="text-[9px] sm:text-xs tabular-nums text-slate-500 font-bold">
+                  <p className="text-xs tabular-nums text-slate-500 font-bold">
                     {top2.completedTests} Quests · {top2.rawAverageScore.toFixed(2)}đ
                   </p>
                 </div>
@@ -175,7 +175,7 @@ export function Top15Leaderboard({
               {/* Monarch Gold Metallic Pedestal Card */}
               <div className="relative w-full bg-gradient-to-b from-amber-100 via-amber-50 to-white border-2 border-amber-200 rounded-2xl p-2.5 sm:p-5 text-center shadow-[0_4px_0_0_#e3ecff] space-y-1.5 min-w-0 flex flex-col justify-between backdrop-blur-md">
                 <div className="space-y-0.5">
-                  <span className="text-[9px] sm:text-xs tabular-nums font-black text-amber-700 uppercase tracking-widest block flex items-center justify-center gap-1">
+                  <span className="text-xs tabular-nums font-black text-amber-700 uppercase tracking-widest block flex items-center justify-center gap-1">
                     <Trophy className="w-3.5 h-3.5 text-amber-700 fill-amber-400" />
                     <span>CHÚA TỂ BANG HỘI</span>
                   </span>
@@ -191,7 +191,7 @@ export function Top15Leaderboard({
                     <span>{top1.displayPowerText} PTS</span>
                   </div>
                   {/* Micro stats */}
-                  <p className="text-[9px] sm:text-xs tabular-nums text-amber-700 font-bold">
+                  <p className="text-xs tabular-nums text-amber-700 font-bold">
                     {top1.completedTests} Quests · {top1.rawAverageScore.toFixed(2)}đ
                   </p>
                 </div>
@@ -216,7 +216,7 @@ export function Top15Leaderboard({
               {/* Bronze Metallic Pedestal Card */}
               <div className="relative w-full bg-gradient-to-b from-orange-100 via-orange-50 to-white border-2 border-amber-200 rounded-2xl p-2 sm:p-4 text-center shadow-xl space-y-1.5 min-w-0 flex flex-col justify-between backdrop-blur-md">
                 <div className="space-y-0.5">
-                  <span className="text-[9px] sm:text-xs tabular-nums font-bold text-amber-700 uppercase tracking-wider block">
+                  <span className="text-xs tabular-nums font-bold text-amber-700 uppercase tracking-wider block">
                     VƯƠNG GIẢ HẠNG 3
                   </span>
                   <h4 className="font-black text-xs sm:text-base lg:text-lg text-slate-900 leading-tight break-words line-clamp-2">
@@ -226,12 +226,12 @@ export function Top15Leaderboard({
 
                 <div className="space-y-1 pt-1">
                   {/* Power Score Badge */}
-                  <div className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[10px] sm:text-xs tabular-nums font-black text-amber-700 w-full shadow-inner">
+                  <div className="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-xl bg-amber-50 border border-amber-200 text-xs tabular-nums font-black text-amber-700 w-full shadow-inner">
                     <Zap className="w-3 h-3 text-amber-500 shrink-0" />
                     <span>{top3.displayPowerText} PTS</span>
                   </div>
                   {/* Micro stats */}
-                  <p className="text-[9px] sm:text-xs tabular-nums text-amber-700 font-bold">
+                  <p className="text-xs tabular-nums text-amber-700 font-bold">
                     {top3.completedTests} Quests · {top3.rawAverageScore.toFixed(2)}đ
                   </p>
                 </div>
@@ -258,7 +258,7 @@ export function Top15Leaderboard({
                   <span className="tabular-nums font-black text-xs text-slate-600">
                     #{String(rankPos).padStart(2, "0")}
                   </span>
-                  <span className={`text-[10px] tabular-nums font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${theme.badgeBg}`}>
+                  <span className={`text-xs tabular-nums font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider ${theme.badgeBg}`}>
                     RANK {user.provisionalRank}
                   </span>
                 </div>
@@ -266,24 +266,24 @@ export function Top15Leaderboard({
                 {/* Rank Movement Tag */}
                 <div className="flex items-center gap-1">
                   {movement.direction === "up" && (
-                    <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] tabular-nums font-black ">
+                    <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs tabular-nums font-black ">
                       <TrendingUp className="w-3 h-3 text-emerald-700 shrink-0" />
                       <span>+{Math.abs(movement.delta || 0)}</span>
                     </span>
                   )}
                   {movement.direction === "down" && (
-                    <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-[10px] tabular-nums font-black ">
+                    <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-600 text-xs tabular-nums font-black ">
                       <TrendingDown className="w-3 h-3 text-rose-600 shrink-0" />
                       <span>-{Math.abs(movement.delta || 0)}</span>
                     </span>
                   )}
                   {movement.direction === "same" && (
-                    <span className="whitespace-nowrap inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] tabular-nums font-bold">
+                    <span className="whitespace-nowrap inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-xs tabular-nums font-bold">
                       <Minus className="w-3 h-3 text-slate-500" />
                     </span>
                   )}
                   {movement.direction === "new" && (
-                    <span className="whitespace-nowrap inline-flex items-center px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 text-[10px] tabular-nums font-black" title="Chưa có dữ liệu tuần trước để so sánh">
+                    <span className="whitespace-nowrap inline-flex items-center px-2 py-0.5 rounded-full border border-slate-200 text-slate-500 text-xs tabular-nums font-black" title="Chưa có dữ liệu tuần trước để so sánh">
                       —
                     </span>
                   )}
@@ -299,11 +299,11 @@ export function Top15Leaderboard({
                       {user.name}
                     </h5>
                     {user.isProvisional ? (
-                      <span className="text-[10px] tabular-nums text-amber-700 font-bold block" title={`Cần ${minRequiredTests} bài để được xếp hạng chính thức`}>
+                      <span className="text-xs tabular-nums text-amber-700 font-bold block" title={`Cần ${minRequiredTests} bài để được xếp hạng chính thức`}>
                         Tạm tính · {completedTests}/{minRequiredTests} bài
                       </span>
                     ) : (
-                      <span className="text-[10px] tabular-nums text-emerald-700 font-bold block">
+                      <span className="text-xs tabular-nums text-emerald-700 font-bold block">
                         {completedTests} Quests hoàn thành
                       </span>
                     )}
@@ -312,7 +312,7 @@ export function Top15Leaderboard({
 
                 {/* Power Score */}
                 <div className="flex flex-col items-end shrink-0">
-                  <span className="text-[9px] tabular-nums text-slate-500 uppercase font-bold">POWER</span>
+                  <span className="text-xs tabular-nums text-slate-500 uppercase font-bold">POWER</span>
                   <span className="tabular-nums font-black text-amber-700 text-sm">
                     {displayPowerText} PTS
                   </span>
@@ -333,7 +333,7 @@ export function Top15Leaderboard({
               </div>
 
               {/* Card Footer: Tests + Avg Score */}
-              <div className="flex items-center justify-between text-[10px] tabular-nums font-bold text-slate-500 pt-0.5">
+              <div className="flex items-center justify-between text-xs tabular-nums font-bold text-slate-500 pt-0.5">
                 <span>Top {Math.max(1, Math.round((rankPos / totalCount) * 100))}% lớp</span>
                 <span className="text-slate-600 font-black">Điểm TB: {rawAverageScore.toFixed(2)}đ</span>
               </div>

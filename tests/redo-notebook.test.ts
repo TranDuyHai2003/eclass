@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BookItem } from "@/lib/redo/book";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
-import { byNeed, category, chapterIndex, kindOf, questionNumber, shelfOf } from "@/lib/redo/notebook";
+import { byNeed, category, chapterIndex, fullShelf, kindOf, questionNumber, shelfOf } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
 import { todayFor } from "@/lib/redo/today";
 import { existsSync } from "node:fs";
@@ -146,6 +146,16 @@ test("Mục lục đủ chương theo thứ tự trên web, chương trống v�
   const c = (id: string) => ({ id, title: "Chương " + id, course: "Toán 12" });
   const list = chapterIndex([row("1", null, 9, "2"), row("2", null, 99, "4"), row("3", null, 5, "lạ")], [c("1"), c("2"), c("3"), c("4")]);
   assert.deepEqual(list.map((x) => [x.id, x.rows.length]), [["1", 0], ["2", 1], ["3", 0], ["4", 1], ["lạ", 1]]);
+});
+test("Kệ đủ quyển từ đầu: lớp 10, 11 chỉ học kì 2, chương chưa dạy chỉ có số", () => {
+  const c = (id: string, title: string, lessons = 1) => ({ id, title, lessons });
+  const web10 = [c("a", "CHƯƠNG 1 (ĐẠI): MỆNH ĐỀ VÀ TẬP HỢP"), c("b", "Chương 2 (HÌNH) - VECTƠ"), c("d", "Luyện đề trọng tâm cuối kỳ 1"), c("e", "CHƯƠNG 6 (ĐẠI): HÀM SỐ, ĐỒ THỊ VÀ ỨNG DỤNG")];
+  const see = (l: ReturnType<typeof fullShelf>) => l.map((x) => [x.title.slice(0, 8), !!x.soon]);
+  assert.deepEqual(see(fullShelf("10", "Lớp 10", web10, new Set())), [["CHƯƠNG 6", false], ["Chương 7", true], ["Chương 8", true], ["Chương 9", true]]);
+  assert.deepEqual(fullShelf("10", "Lớp 10", web10, new Set(["b", "d"])).map((x) => x.id), ["b", "d", "e", "soon:Lớp 10:7", "soon:Lớp 10:8", "soon:Lớp 10:9"], "em có câu ở chương học kì 1 thì không mất quyển đó");
+  const web12 = [0, 1, 2, 3, 4, 5].map((n) => c("k" + n, `CHƯƠNG ${n}: TÊN`)).concat(c("k6", "Chương 6", 0), c("l", "LUYỆN ĐỀ"));
+  assert.deepEqual(fullShelf("12", "12", web12, new Set()).map((x) => [x.id, !!x.soon]), [["k0", false], ["k1", false], ["k2", false], ["k3", false], ["k4", false], ["k5", false], ["k6", true]]);
+  assert.deepEqual(fullShelf(null, "Khác", web10, new Set()).map((x) => x.id), ["a", "b", "e"], "không rõ khối thì giữ như trên web");
 });
 test("Bìa: mã không trùng, có đủ tranh, giá đúng 100 xu, không đụng mã đồ của Tiệm quà, chữ đủ đậm", () => {
   assert.equal(new Set(COVERS.map((c) => c.id)).size, COVERS.length);

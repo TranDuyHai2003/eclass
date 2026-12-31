@@ -135,7 +135,7 @@ export function PersonalCard({
         {/* Score Display with Breakdown */}
         <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-blue-950 text-white p-4 sm:p-5 rounded-2xl shadow-xl border border-indigo-800/50 w-full md:w-auto shrink-0 min-w-[240px]">
           <div className="flex items-center justify-between gap-2 border-b border-indigo-800/60 pb-2 mb-2">
-            <span className="text-[11px] font-extrabold text-indigo-200 uppercase tracking-wider flex items-center gap-1">
+            <span className="text-xs font-extrabold text-indigo-200 uppercase tracking-wider flex items-center gap-1">
               <Award className="w-3.5 h-3.5 text-amber-400" />
               Điểm Ranking Tổng
             </span>
@@ -145,15 +145,15 @@ export function PersonalCard({
           </div>
           <div className="grid grid-cols-3 gap-2 text-center text-xs">
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
-              <span className="text-[10px] text-indigo-200 font-bold block">Học Thuật</span>
+              <span className="text-xs text-indigo-200 font-bold block">Học Thuật</span>
               <strong className="text-sm font-black text-white">{academicScore.toFixed(1)}</strong>
             </div>
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
-              <span className="text-[10px] text-emerald-300 font-bold block">Thưởng Bài</span>
+              <span className="text-xs text-emerald-300 font-bold block">Thưởng Bài</span>
               <strong className="text-sm font-black text-emerald-300">+{completionBonus.toFixed(1)}</strong>
             </div>
             <div className="bg-white/10 rounded-xl p-1.5 border border-white/5">
-              <span className="text-[10px] text-amber-300 font-bold block">Thưởng Chăm</span>
+              <span className="text-xs text-amber-300 font-bold block">Thưởng Chăm</span>
               <strong className="text-sm font-black text-amber-300">+{activityBonus.toFixed(1)}</strong>
             </div>
           </div>

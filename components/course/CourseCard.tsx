@@ -27,13 +27,11 @@ interface CourseCardProps {
   isLocked?: boolean;
   progress?: number;
   /** "horizontal": ảnh bìa bên trái (từ sm) — dùng khi chỉ có 1–2 khoá để không trống lưới */
-  /** "feature": đứng cạnh sổ lỗi, ảnh bìa đủ khung 16:9, không cắt chữ */
-  layout?: "vertical" | "horizontal" | "feature";
+  layout?: "vertical" | "horizontal";
 }
 
 export default function CourseCard({ course, isLocked = false, progress, layout = "vertical" }: CourseCardProps) {
   const horizontal = layout === "horizontal";
-  const feature = layout === "feature";
   const firstLessonId = course.chapters?.[0]?.lessons?.[0]?.id;
   const totalLessons =
     course.chapters?.reduce((acc, ch) => acc + (ch.lessons?.length || 0), 0) ?? 0;
@@ -52,7 +50,7 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
       )}
     >
       {/* Thumbnail area with vibrant overlay */}
-      <div className={cn("aspect-[16/10] relative overflow-hidden bg-slate-100 shrink-0", horizontal && "sm:aspect-auto sm:w-[42%] sm:min-h-[230px]", feature && "aspect-video")}>
+      <div className={cn("aspect-[16/10] relative overflow-hidden bg-slate-100 shrink-0", horizontal && "sm:aspect-auto sm:w-[42%] sm:min-h-[230px]")}>
         {course.thumbnail ? (
           // next/image: tự thu nhỏ ảnh gốc (~1MB) về đúng cỡ thẻ, WebP/AVIF, tải lười
           <Image
@@ -152,7 +150,7 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
             </div>
           </div>
           
-          {horizontal || feature ? (
+          {horizontal ? (
             <span className="btn-3d btn-3d-blue shrink-0 h-10 px-4 text-sm">
               {progress ? "Học tiếp" : "Vào học"} <ArrowRight className="w-4 h-4" />
             </span>

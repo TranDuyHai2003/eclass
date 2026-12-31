@@ -91,7 +91,7 @@ export function OfflineExportModal() {
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="rounded-xl h-10 px-4 text-[9px] font-black uppercase tracking-widest gap-2 bg-white hover:bg-slate-50 border-slate-200 text-slate-600 transition-all shadow-sm"
+          className="rounded-xl h-10 px-4 text-xs font-black uppercase tracking-widest gap-2 bg-white hover:bg-slate-50 border-slate-200 text-slate-600 transition-all shadow-sm"
         >
           <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
           Báo cáo Offline

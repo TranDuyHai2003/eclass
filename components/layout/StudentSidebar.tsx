@@ -80,9 +80,9 @@ export function StudentSidebar({ user }: { user: any }) {
           )}
         </div>
         <h3 className="font-black text-slate-900 text-lg uppercase tracking-tight">{user?.name || "Người dùng"}</h3>
-        <p className="text-[10px] font-bold text-slate-400 mt-1 truncate w-full uppercase tracking-widest">{user?.email}</p>
+        <p className="text-xs font-bold text-slate-400 mt-1 truncate w-full uppercase tracking-widest">{user?.email}</p>
         
-        <div className="mt-4 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-[9px] font-black uppercase tracking-[0.15em] border border-blue-100">
+        <div className="mt-4 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-black uppercase tracking-[0.15em] border border-blue-100">
            {user?.role === 'ADMIN' ? 'Quản trị viên' : user?.role === 'TEACHER' ? 'Giáo viên' : 'Học viên'}
         </div>
       </div>

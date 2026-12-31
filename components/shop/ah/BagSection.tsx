@@ -41,11 +41,11 @@ export function BagSection({ redemptions, owned, avatar, pending, name, onEquip,
             </div>
             {r.status === "PENDING" &&
               (r.price === 0 ? (
-                <span className="shrink-0 text-right text-[11px] font-bold text-[#6e4722]">Thầy trao<br />ở buổi tới</span>
+                <span className="shrink-0 text-right text-xs font-bold text-[#6e4722]">Thầy trao<br />ở buổi tới</span>
               ) : studentCanCancel(r.createdAt) ? (
                 <button type="button" disabled={pending} data-testid="redemption-cancel" onClick={() => onCancel(r.id)} className="ah-btn ah-cream h-9 shrink-0 px-3 text-[13px]">Huỷ</button>
               ) : (
-                <span className="shrink-0 text-right text-[11px] font-bold text-[#6e4722]">Muốn huỷ?<br />Báo thầy nhé</span>
+                <span className="shrink-0 text-right text-xs font-bold text-[#6e4722]">Muốn huỷ?<br />Báo thầy nhé</span>
               ))}
           </div>
         ))}

@@ -59,7 +59,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
     >
       <div className="space-y-1.5 border-b border-blue-50 pb-4">
         <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-          <KeyRound className="w-5 h-5 text-[#2563EB]" />
+          <KeyRound className="w-5 h-5 text-[#324FD6]" />
           {hasPassword ? "Đổi mật khẩu" : "Tạo mật khẩu"}
         </h2>
         <p className="text-sm font-medium text-slate-500">
@@ -73,7 +73,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
         {hasPassword && (
           <div className="space-y-2 md:col-span-2">
             <label htmlFor="currentPassword" className={labelClass}>
-              <Lock className="w-3.5 h-3.5 text-[#2563EB]" />
+              <Lock className="w-3.5 h-3.5 text-[#324FD6]" />
               Mật khẩu hiện tại
             </label>
             <input
@@ -89,7 +89,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
         )}
         <div className="space-y-2">
           <label htmlFor="newPassword" className={labelClass}>
-            <Lock className="w-3.5 h-3.5 text-[#2563EB]" />
+            <Lock className="w-3.5 h-3.5 text-[#324FD6]" />
             Mật khẩu mới
           </label>
           <input
@@ -107,7 +107,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
         </div>
         <div className="space-y-2">
           <label htmlFor="confirmPassword" className={labelClass}>
-            <Lock className="w-3.5 h-3.5 text-[#2563EB]" />
+            <Lock className="w-3.5 h-3.5 text-[#324FD6]" />
             Xác nhận mật khẩu mới
           </label>
           <input
@@ -138,7 +138,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
         <button
           type="button"
           onClick={() => setShowPasswords((v) => !v)}
-          className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-[#2563EB] transition-colors"
+          className="inline-flex items-center gap-2 text-sm font-bold text-slate-500 hover:text-[#324FD6] transition-colors"
         >
           {showPasswords ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
           {showPasswords ? "Ẩn mật khẩu" : "Hiện mật khẩu"}

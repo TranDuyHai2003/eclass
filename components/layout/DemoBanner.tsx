@@ -1,9 +1,11 @@
 import { Eye } from "lucide-react";
 import { auth } from "@/auth";
+import { StudentViewBanner } from "./StudentViewBanner";
 
 export default async function DemoBanner() {
   const session = await auth();
   if (!session?.user?.isDemo) return null;
+  if (session.user.studentView) return <StudentViewBanner name={session.user.name} />;
 
   return (
     <div className="w-full bg-amber-500 text-white text-xs sm:text-sm font-medium">

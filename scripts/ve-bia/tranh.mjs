@@ -57,12 +57,12 @@ function town(colors, win, seed) {
   return o;
 }
 /** Cầu vòm: chu kỳ 80 px, 640 = 8 nhịp nên nối khít hai bên */
-function viaduct(c) {
-  let o = rect(0, DECK + 6, W, H, c.wall);
+function viaduct(c, foot = H) {
+  let o = rect(0, DECK + 6, W, foot, c.wall);
   for (let i = 0; i <= W / 80; i++) {
     const x = i * 80 - 40;
-    o += path(`M${x + 9} ${H}V${DECK + 62}a31 31 0 0 1 62 0V${H}Z`, c.arch) + path(`M${x + 13} ${H}V${DECK + 65}a27 27 0 0 1 54 0V${H}Z`, c.deep);
-    o += rect(x - 5, DECK + 18, 10, H, c.pier) + rect(x - 8, DECK + 18, 16, 4, c.edge);
+    o += path(`M${x + 9} ${foot}V${DECK + 62}a31 31 0 0 1 62 0V${foot}Z`, c.arch) + path(`M${x + 13} ${foot}V${DECK + 65}a27 27 0 0 1 54 0V${foot}Z`, c.deep);
+    o += rect(x - 5, DECK + 18, 10, foot, c.pier) + rect(x - 8, DECK + 18, 16, 4, c.edge);
   }
   return o + rect(0, DECK, W, 10, c.deck) + rect(0, DECK + 6, W, 2.5, c.edge);
 }
@@ -74,7 +74,11 @@ function rail(c) {
 function poles(c, xs) {
   let o = "";
   for (const x of xs) o += rect(x, DECK - 88, 3.6, 88, c) + line(`M${x - 13} ${DECK - 70}h44m-30 20l18 -20`, c, 2.6);
-  for (const d of [-69, -60]) o += line(`M-60 ${DECK + d}Q20 ${DECK + d + 14} 100 ${DECK + d}T260 ${DECK + d}Q340 ${DECK + d + 14} 420 ${DECK + d}Q500 ${DECK + d + 14} 580 ${DECK + d}T740 ${DECK + d}`, c, 1.1, 0.75);
+  for (const d of [-69, -60]) {
+    let more = "";
+    for (let x = 740; x < W; x += 320) more += `Q${x + 80} ${DECK + d + 14} ${x + 160} ${DECK + d}T${x + 320} ${DECK + d}`;
+    o += line(`M-60 ${DECK + d}Q20 ${DECK + d + 14} 100 ${DECK + d}T260 ${DECK + d}Q340 ${DECK + d + 14} 420 ${DECK + d}Q500 ${DECK + d + 14} 580 ${DECK + d}T740 ${DECK + d}${more}`, c, 1.1, 0.75);
+  }
   return o;
 }
 function train(x0, n) {
@@ -219,3 +223,80 @@ export function landscape() {
 }
 /** Máy bay giấy có vệt bay, đặt ở góc phải đầu trang */
 export const glider = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-345 -90 470 220" width="470" height="220"><defs><pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 13V0H13" fill="none" stroke="#699edb" stroke-width=".9" opacity=".5"/></pattern></defs>${plane().replaceAll('stroke="#fffdf0"', 'stroke="#8fa5e2"')}${line("M-103 -5L-15 22L110 -78Z", "#b9c8f3", 1.4)}</svg>`;
+
+/**
+ * Tranh đầu trang chủ học sinh: phần trời thêm phía trên (top âm) để đặt chữ, sao chỉ rải ở chỗ không có chữ.
+ * Ảnh rộng neo góc phải dưới nên khung hẹp vẫn thấy trường và trăng.
+ */
+function homeScene(w, top, o) {
+  W = w;
+  const h = 290 - top;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 ${top} ${w} ${h}" width="${w}" height="${h}">` +
+    defs([["#0d1a57", 0], ["#2c4db8", 0.34], ["#7b6fcf", 0.52], ["#f3a69c", 0.66]], "#ffdbac") +
+    rect(0, top, w, 1 - top, "#0d1a57") + rect(0, 0, w, H, "url(#sky)") +
+    `<g transform="translate(${o.star[0]} ${o.star[1]}) scale(${o.star[2]} 1)">${stars(o.star[3], o.star[4], 31)}</g>` +
+    g(o.moon[0], o.moon[1], o.moon[2], moon()) + o.gleam.map(([x, y, r]) => gleam(x, y, r)).join("") +
+    o.cloud.map(([x, y, k]) => cloud(x, y, k, "#a583d6", "#5c59b2", "#ffd9c0", 0.9)).join("") +
+    `<g transform="scale(${w / 640} 1)">${hills("#7b63ad", "#4f4a96")}</g>` + town(["#5a5099", "#39407f"], "#ffd995", 46) +
+    g(o.school[0], DECK - 197 * o.school[1], o.school[1], school()) +
+    viaduct({ wall: "#1c2a64", arch: "#3d4a92", deep: "#18235a", pier: "#141d4c", edge: "#5a69b4", deck: "#334184" }) +
+    train(o.train[0], o.train[1]) + rail("#101944") + poles("#162250", o.poles) + "</svg>";
+  W = 640;
+  return svg;
+}
+export const homeScenes = {
+  "trang-chu": () => homeScene(1280, -64, { star: [1010, -60, 0.34, 95, 220], moon: [1152, 28, 0.8], school: [1070, 0.62], train: [90, 6], poles: [190, 430, 670, 950], gleam: [[1045, -20, 4], [1025, 72, 3], [1245, 100, 3]], cloud: [[1000, 150, 0.7], [1250, 120, 0.7], [330, 140, 0.75]] }),
+  "trang-chu-doc": () => homeScene(370, -200, { star: [0, 85, 0.58, 40, 70], moon: [62, 122, 0.42], school: [238, 0.5], train: [-160, 3], poles: [60, 215], gleam: [[150, 106, 3], [345, 96, 3]], cloud: [[70, 150, 0.6], [330, 120, 0.55]] }),
+};
+
+/**
+ * Con phố chạng vạng quanh Tiệm quà ở đầu trang chủ học sinh. Cửa tiệm (public/shop-art/tiem-qua.svg) là lớp riêng đứng lên vỉa hè,
+ * nên ở đây chỉ vẽ trời, nhà xa, cây, đèn; tàu và trường nhỏ, nằm phía xa. 1 đơn vị = 1px, ground: mép vỉa hè.
+ */
+/** Dải mây mỏng trên trời chạng vạng: [x, y, dài, độ rõ] */
+const wisp = ([x, y, l, a]) => `<g fill="#b79be8" opacity="${a}">` + rect(x, y, l, 7, "#b79be8", 'rx="3.5"') + rect(x + l * 0.2, y - 8, l * 0.5, 9, "#b79be8", 'rx="4.5"') + rect(x + l * 0.34, y + 6, l * 0.52, 6, "#b79be8", 'rx="3"') + "</g>";
+/** Vỉa hè: bó vỉa, gạch lát phối cảnh, vệt đèn hắt xuống từ cửa tiệm và cột đèn */
+function street(w, h, G, o) {
+  const H = h - G;
+  let s = rect(0, G, w, H, "#4a4193") + `<clipPath id="via"><rect x="0" y="${G}" width="${w}" height="${H}"/></clipPath><g clip-path="url(#via)">`;
+  for (const y of [15, 34]) s += rect(0, G + y, w, 1.6, "#5f55ae");
+  for (let i = -30; i <= 30; i++) { const x = o.shop + i * 74; if (x < -200 || x > w + 200) continue; const d = (x - o.shop) * 0.16; s += `<path d="M${f(x)} ${G}L${f(x + d)} ${h}" stroke="#5f55ae" stroke-width="1.6"/>`; }
+  s += `<ellipse cx="${o.shop}" cy="${G + 4}" rx="215" ry="50" fill="url(#warm)"/>` + o.lamp.map((x) => `<ellipse cx="${x}" cy="${G + 4}" rx="58" ry="15" fill="url(#warm)" opacity=".7"/>`).join("");
+  return s + "</g>" + rect(0, G, w, 4, "#8d7ed2");
+}
+function streetScene(w, h, o) {
+  W = w;
+  const G = o.ground, r = rng(o.seed);
+  let sky = "", town = "";
+  for (let i = 0; i < o.star[3]; i++) { const x = o.star[0] + r() * (w - o.star[0]), y = o.star[1] + r() * o.star[2]; sky += circ(x, y, [0.8, 1, 1.4][Math.floor(r() * 3)], "#fff", 'opacity=".7"'); } // sao chỉ rải ở chỗ không có chữ
+  for (let x = -10; x < w; ) {
+    const a = 34 + r() * 28, b = 44 + r() * 62;
+    town += rect(x, G - b, a, b, "#5a54a8");
+    for (let i = 0; i < Math.floor(a / 14); i++) for (let j = 0; j < Math.floor(b / 20); j++) if (r() < 0.36) town += rect(x + 7 + i * 13, G - b + 10 + j * 18, 5, 8, "#ffd98a", 'rx="1" opacity=".7"');
+    x += a - 4 + r() * 12;
+  }
+  const tree = ([x, k]) => rect(x - 3 * k, G - 40 * k, 6 * k, 40 * k, "#6b3f4f") + circ(x, G - 58 * k, 24 * k, "#2f7f78") + circ(x - 15 * k, G - 44 * k, 17 * k, "#2a716f") + circ(x + 16 * k, G - 45 * k, 18 * k, "#38918a");
+  // Bóng đổ dưới gốc cây, xe đạp dựng cạnh cột đèn, ghế đá: phố có người ở và có chiều sâu
+  const shade = (x, rx) => `<ellipse cx="${x}" cy="${G + 5}" rx="${rx}" ry="5" fill="#2f2870" opacity=".5"/>`;
+  const wheel = (x) => `<circle cx="${x}" cy="${G - 11}" r="11" fill="none" stroke="#2a2558" stroke-width="2.4"/>` + circ(x, G - 11, 2, "#2a2558");
+  const bike = (x) => shade(x + 16, 30) + wheel(x) + wheel(x + 33) + `<path d="M${x} ${G - 11}L${x + 9} ${G - 29}H${x + 26}L${x + 14} ${G - 11}ZM${x + 14} ${G - 11}L${x + 8} ${G - 33}M${x + 33} ${G - 11}L${x + 25} ${G - 36}h-6" fill="none" stroke="#ef6a5a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` + rect(x + 2, G - 36, 12, 3.6, "#2a2558", 'rx="1.8"') + rect(x + 27, G - 35, 13, 10, "#d9a25a", 'rx="2"');
+  const bench = (x) => shade(x + 27, 34) + rect(x + 6, G - 14, 4, 14, "#2a2558") + rect(x + 44, G - 14, 4, 14, "#2a2558") + rect(x, G - 17, 54, 5, "#b9742f", 'rx="2"') + rect(x, G - 31, 54, 5, "#b9742f", 'rx="2"') + rect(x, G - 24, 54, 4, "#9c5f25", 'rx="2"');
+  const lamp = (x) => circ(x, G - 94, 26, "url(#warm)") + rect(x - 2, G - 92, 4, 92, "#2a2558") + rect(x - 8, G - 104, 16, 18, "#ffe7a8", 'rx="5"') + rect(x - 10, G - 108, 20, 5, "#2a2558", 'rx="2"');
+  // Tàu xa: cầu và đoàn tàu thu nhỏ, chân cầu chạm mặt phố
+  const k = 0.42;
+  W = 860 / k; // cầu chạy tới sau trường
+  const far = o.train && `<g transform="translate(0 ${f(G - 52 - DECK * k)}) scale(${k})" filter="url(#haze)">` + viaduct({ wall: "#4d479d", arch: "#6a62bb", deep: "#433d8d", pier: "#443e90", edge: "#7d74cc", deck: "#5f57b1" }, DECK + 52 / k) + train(o.train / k, 5) + rail("#38337c") + "</g>";
+  W = w;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">` +
+    defs([["#2b2a78", 0], ["#6a55b8", 0.55], ["#f0a08c", 1]], "#ffdbac") + `<defs><filter id="haze"><feFlood flood-color="#6a5cc0" flood-opacity=".22"/><feComposite in2="SourceAlpha" operator="in" result="m"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="m"/></feMerge></filter><radialGradient id="warm"><stop stop-color="#ffdf94" stop-opacity=".75"/><stop offset="1" stop-color="#ffdf94" stop-opacity="0"/></radialGradient></defs>` +
+    rect(0, 0, w, G, "url(#sky)") + sky + (o.cloud || []).map(wisp).join("") + g(o.moon[0], o.moon[1], o.moon[2], moon()) + town + (far || "") +
+    (o.school ? g(o.school[0], G - 357 * o.school[1], o.school[1], school(), 'filter="url(#haze)"') : "") +
+    `<ellipse cx="${o.shop}" cy="${G - 60}" rx="260" ry="130" fill="url(#warm)"/>` + o.tree.map(tree).join("") + o.lamp.map(lamp).join("") +
+    street(w, h, G, o) + o.tree.map(([x, k]) => shade(x, 24 * k)).join("") + (o.bike ? bike(o.bike) : "") + (o.bench ? bench(o.bench) : "") + "</svg>";
+  W = 640;
+  return svg;
+}
+export const streetScenes = {
+  "pho": () => streetScene(1400, 420, { ground: 360, seed: 12, shop: 1170, cloud: [[800, 172, 130, 0.26], [905, 60, 96, 0.22]], star: [800, 8, 170, 34], moon: [1318, 70, 0.5], train: 400, school: [800, 0.32], tree: [[60, 1.1], [345, 0.95], [748, 0.9], [1372, 1.15]], lamp: [190, 690, 985], bike: 706, bench: 606 }),
+  "pho-doc": () => streetScene(800, 760, { ground: 700, seed: 5, shop: 400, star: [0, 440, 80, 16], moon: [529, 482, 0.34], tree: [[90, 1.1], [660, 1], [225, 1], [578, 1.1]], lamp: [160, 720] }),
+};

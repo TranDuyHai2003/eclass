@@ -92,7 +92,7 @@ export default async function StudentAnalyticsPage({
                          Nộp bài lúc: {format(new Date(item.completedAt), "HH:mm, dd/MM/yyyy", { locale: vi })}
                        </div>
                      ) : (
-                       <span className="text-[10px] font-black uppercase tracking-widest text-blue-400 mt-1 block">Chưa làm</span>
+                       <span className="text-xs font-black uppercase tracking-widest text-blue-400 mt-1 block">Chưa làm</span>
                      )}
                    </div>
                  </div>

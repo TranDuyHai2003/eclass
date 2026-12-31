@@ -143,7 +143,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
     <div className="p-8 max-w-7xl mx-auto space-y-10">
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
+          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
             Test Bank Workflow
           </p>
           <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight">
@@ -203,7 +203,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
           </div>
           <div className="flex items-center gap-3">
             <Badge
-              className="rounded-full text-[10px] uppercase font-black tracking-widest"
+              className="rounded-full text-xs uppercase font-black tracking-widest"
               variant="outline"
             >
               {testBank.length} đề thi
@@ -230,7 +230,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                         </Link>
                         <Badge
                           className={cn(
-                            "rounded-full text-[10px] font-black uppercase tracking-widest",
+                            "rounded-full text-xs font-black uppercase tracking-widest",
                             test.status === "Sẵn sàng"
                               ? "bg-emerald-50 text-emerald-700"
                               : "bg-amber-50 text-amber-700",
@@ -256,7 +256,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                     </div>
                     <div className="flex items-center gap-2 md:flex-col md:items-end">
                       <div className="text-right">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        <p className="text-xs font-black uppercase tracking-widest text-slate-400">
                           Cập nhật
                         </p>
                         <p className="text-sm font-bold text-slate-700">
@@ -445,7 +445,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                   </h2>
                   <Badge
                     variant="outline"
-                    className="ml-auto bg-white rounded-full font-bold text-[10px] uppercase px-3"
+                    className="ml-auto bg-white rounded-full font-bold text-xs uppercase px-3"
                   >
                     {allTests.length} bài thi
                   </Badge>

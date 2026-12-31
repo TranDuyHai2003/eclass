@@ -63,7 +63,7 @@ export function NearMeAndSpotlight({
         </div>
 
         {/* Subtle Bottom Radar Info */}
-        <div className="relative z-10 flex items-center justify-between text-[11px] font-mono font-extrabold text-cyan-400/80">
+        <div className="relative z-10 flex items-center justify-between text-xs font-mono font-extrabold text-cyan-400/80">
           <span>RADAR SCANNING</span>
           <span>RANGE: ACTIVE CLASS</span>
         </div>

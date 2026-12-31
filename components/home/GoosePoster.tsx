@@ -19,7 +19,7 @@ export function GoosePoster() {
       className="group/goose relative block h-52 w-full overflow-hidden rounded-2xl border-2 border-[#FEE715] bg-[#0b1446] shadow-[0_5px_0_0_#1e3a8a] outline-none transition-transform hover:-translate-y-0.5 focus-visible:ring-4 focus-visible:ring-sky-300 motion-reduce:transition-none md:h-72 md:rounded-3xl xl:h-64"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={ART} alt="" className="absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-45 blur-md xl:block" />
+      <img loading="lazy" src={ART} alt="" className="absolute inset-0 hidden h-full w-full scale-110 object-cover opacity-45 blur-md xl:block" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={ART}
@@ -38,7 +38,7 @@ export function GoosePoster() {
           className="mt-1.5 h-auto w-[84%] max-w-[300px] drop-shadow-lg md:max-w-[440px] xl:hidden min-[106.25rem]:block min-[106.25rem]:w-[600px] min-[106.25rem]:max-w-none"
         />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/games/bat-ngong/poster-chu-hai.webp" alt="" className="hidden h-28 w-auto drop-shadow-lg xl:block min-[106.25rem]:hidden" />
+      <img loading="lazy" src="/games/bat-ngong/poster-chu-hai.webp" alt="" className="hidden h-28 w-auto drop-shadow-lg xl:block min-[106.25rem]:hidden" />
         <span
           className="flex h-12 w-full items-center justify-between gap-2 border-t-2 border-[#FEE715] bg-[#0b1446] px-3 md:justify-center md:gap-6 xl:h-auto xl:w-auto xl:flex-col xl:items-start xl:gap-3 xl:border-0 xl:bg-transparent xl:px-0"
         >

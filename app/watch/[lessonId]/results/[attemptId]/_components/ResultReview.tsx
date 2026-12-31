@@ -527,7 +527,7 @@ export function ResultReview({
             <h1 className="truncate text-sm font-black text-slate-900 md:text-base" title={title}>
               {title}
             </h1>
-            <p className="truncate text-[11px] font-semibold text-slate-400">{subtitle}</p>
+            <p className="truncate text-xs font-semibold text-slate-400">{subtitle}</p>
           </div>
 
           {visibleTabs.length > 1 && <nav className="ml-1 hidden md:flex items-center gap-1 rounded-xl bg-slate-100 p-1">{tabButtons}</nav>}
@@ -658,7 +658,7 @@ export function ResultReview({
                               onDocumentLoad={handlePaperLoad}
                               renderTextLayer={false}
                               renderLeft={
-                                <span className="text-[10px] font-black uppercase tracking-widest text-amber-700">Toàn bộ đề</span>
+                                <span className="text-xs font-black uppercase tracking-widest text-amber-700">Toàn bộ đề</span>
                               }
                             />
                           </div>
@@ -729,7 +729,7 @@ export function ResultReview({
                               maxPageWidth={960}
                               scrollTarget={scrollTarget}
                               renderLeft={
-                                <span className="text-[10px] font-black uppercase tracking-widest text-rose-500">
+                                <span className="text-xs font-black uppercase tracking-widest text-rose-500">
                                   Toàn bộ file lời giải
                                 </span>
                               }
@@ -851,7 +851,7 @@ export function ResultReview({
               aria-label="Mở bảng chọn câu"
             >
               <LayoutGrid className="h-4 w-4" />
-              <span className="text-[10px] font-black uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
+              <span className="text-xs font-black uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
                 Chọn câu
               </span>
             </button>
@@ -945,12 +945,12 @@ function QuestionGrid({
     <div className="p-5 space-y-5">
       <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 px-4 py-3 text-white shadow-md shadow-indigo-200">
         <div>
-          <p className="text-[9px] font-black uppercase tracking-widest text-indigo-100">Điểm</p>
+          <p className="text-xs font-black uppercase tracking-widest text-indigo-100">Điểm</p>
           <p className="text-2xl font-black">{score.toFixed(2)}<span className="text-sm text-indigo-200">/10</span></p>
         </div>
         {durationSeconds !== null && (
           <div className="text-right">
-            <p className="text-[9px] font-black uppercase tracking-widest text-indigo-100">Thời gian</p>
+            <p className="text-xs font-black uppercase tracking-widest text-indigo-100">Thời gian</p>
             <p className="text-xl font-black">{formatDuration(durationSeconds)}</p>
           </div>
         )}
@@ -959,15 +959,15 @@ function QuestionGrid({
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-emerald-50 py-2">
           <div className="text-lg font-black text-emerald-600">{counts.correct}</div>
-          <div className="text-[9px] font-black uppercase tracking-widest text-emerald-700/70">Đúng</div>
+          <div className="text-xs font-black uppercase tracking-widest text-emerald-700/70">Đúng</div>
         </div>
         <div className="rounded-2xl bg-rose-50 py-2">
           <div className="text-lg font-black text-rose-600">{counts.wrong}</div>
-          <div className="text-[9px] font-black uppercase tracking-widest text-rose-700/70">Sai</div>
+          <div className="text-xs font-black uppercase tracking-widest text-rose-700/70">Sai</div>
         </div>
         <div className="rounded-2xl bg-slate-100 py-2">
           <div className="text-lg font-black text-slate-600">{counts.blank}</div>
-          <div className="text-[9px] font-black uppercase tracking-widest text-slate-500">Bỏ trống</div>
+          <div className="text-xs font-black uppercase tracking-widest text-slate-500">Bỏ trống</div>
         </div>
       </div>
 
@@ -987,7 +987,7 @@ function QuestionGrid({
         if (items.length === 0) return null;
         return (
           <div key={section.id} className="space-y-2">
-            <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">{section.name}</h4>
+            <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">{section.name}</h4>
             <div className="grid grid-cols-6 lg:grid-cols-5 xl:grid-cols-6 gap-1.5">
               {items.map((q) => {
                 const item = byId.get(q.id)!;
@@ -1013,7 +1013,7 @@ function QuestionGrid({
         );
       })}
 
-      <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-4 text-[10px] font-bold text-slate-500">
+      <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-4 text-xs font-bold text-slate-500">
         {(Object.keys(STATUS_STYLE) as Status[])
           .filter((s) => counts[s] > 0)
           .map((s) => (
@@ -1093,7 +1093,7 @@ function QuestionCard({
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <div
             className={cn(
-              "grid bg-slate-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500",
+              "grid bg-slate-50 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-500",
               solutionOpen ? "grid-cols-[3rem_1fr_1fr_2rem]" : "grid-cols-[3rem_1fr]",
             )}
           >
@@ -1247,7 +1247,7 @@ function QuestionCard({
             <div className="flex gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3">
               <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
               <div>
-                <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
+                <p className="mb-1 text-xs font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
                 <p className="whitespace-pre-wrap text-sm text-slate-700">{answer.feedback}</p>
               </div>
             </div>
@@ -1285,7 +1285,7 @@ function HiddenAnswersPanel({ flat, attemptId }: { flat: FlatQuestion[]; attempt
             <div className="flex gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
               <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
               <div>
-                <p className="mb-1 text-[10px] font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
+                <p className="mb-1 text-xs font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
                 <p className="whitespace-pre-wrap text-sm text-slate-700">{f.answer.feedback}</p>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { STUDENT_VIEW_MESSAGE } from "@/lib/student-view";
 
 export const DEMO_READ_ONLY_MESSAGE =
   "Demo Mode — tài khoản chỉ xem, không thể thay đổi dữ liệu.";
@@ -13,6 +14,9 @@ export async function isDemoUser(): Promise<boolean> {
   return !!session?.user?.isDemo;
 }
 
+/** Câu báo: tài khoản demo, hoặc thầy đang xem như học sinh */
+const readOnlyMessage = async () => ((await auth())?.user?.studentView ? STUDENT_VIEW_MESSAGE : DEMO_READ_ONLY_MESSAGE);
+
 /**
  * Dùng ở đầu các Server Action có ghi dữ liệu:
  *   const blocked = await demoGuard();
@@ -20,7 +24,7 @@ export async function isDemoUser(): Promise<boolean> {
  */
 export async function demoGuard() {
   if (await isDemoUser()) {
-    return { success: false as const, error: DEMO_READ_ONLY_MESSAGE };
+    return { success: false as const, error: await readOnlyMessage() };
   }
   return null;
 }
@@ -28,6 +32,6 @@ export async function demoGuard() {
 /** Dùng cho các Server Action không trả về dạng { success, error }. */
 export async function assertNotDemo() {
   if (await isDemoUser()) {
-    throw new Error(DEMO_READ_ONLY_MESSAGE);
+    throw new Error(await readOnlyMessage());
   }
 }

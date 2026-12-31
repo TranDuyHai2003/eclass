@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { mali, nunito } from "@/lib/fonts/shop";
+import { mali } from "@/lib/fonts/shop";
 import "./ah/theme.css";
 import { cancelRedemption, redeemReward, setGoalReward } from "@/actions/points";
 import { buyItem, saveAvatar } from "@/actions/avatar";
@@ -439,7 +439,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
 
 
   return (
-    <div className={cn("ah min-h-screen pb-12", mali.variable, nunito.variable)} data-testid="shop-frame" data-celebrated={celebrated} data-weather={weather}>
+    <div className={cn("ah min-h-screen pb-12", mali.variable)} data-testid="shop-frame" data-celebrated={celebrated} data-weather={weather}>
       <Confetti burst={celebrated} />
       <CoinBurst burst={burst} />
       <WeatherLayer weather={weather} />
@@ -454,7 +454,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
 
       {/* ===== Thanh gỗ ===== */}
       <header className="ah-wood">
-        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-3 px-6 py-2.5 max-sm:px-4">
+        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-3 px-6 py-2.5 max-sm:gap-x-2 max-sm:gap-y-2.5 max-sm:px-4">
           <Link href="/" aria-label="Về trang chủ" className="ah-btn ah-cream h-[46px] w-[46px] rounded-[14px] p-0">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="#ea6a51" /></svg>
           </Link>
@@ -465,23 +465,23 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
             </button>
             {bagCount > 0 && <Badge n={bagCount} />}
           </span>
-          <div className="flex flex-col">
+          <div className="flex flex-col max-sm:sr-only">
             <h1 className="ah-hand text-[22px] font-bold leading-tight" data-testid="shop-title">Tiệm Quà Học Đường</h1>
             <span className="text-xs font-extrabold text-[#6e4722]">Chăm làm bài · Đổi quà xinh</span>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-2.5">
-            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a]" data-testid="hud-balance" title="Xu tiêu được">
+          <div className="ml-auto flex flex-wrap items-center gap-2.5 max-sm:contents">
+            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:ml-auto max-sm:px-3" data-testid="hud-balance" title="Xu tiêu được">
               <span ref={coinRef} className="flex"><CoinDot size={20} /></span>
               <span key={xuShown.bump} className={cn("tabular-nums", xuShown.bump > 0 && "v2-bump")}>{fmt(xuShown.shown)}</span>
             </span>
-            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a]" data-testid="hud-gems" title="Kim cương">
+            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:px-3" data-testid="hud-gems" title="Kim cương">
               <GemDot size={15} />{gemsNow}
             </span>
-            <span className="relative inline-flex">
-              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 px-4 text-[15px] max-sm:h-10 max-sm:px-3 max-sm:text-sm">Nộp Bài +</button>
+            <span className="relative inline-flex max-sm:flex-1">
+              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 px-4 text-[15px] max-sm:flex-1 max-sm:px-3">Nộp Bài +</button>
               {todoTotal > 0 && <Badge n={todoTotal} />}
             </span>
-            <button type="button" data-testid="code-open" onClick={() => goSec("code")} className="ah-btn ah-coral h-11 px-4 text-[15px] max-sm:h-10 max-sm:px-3 max-sm:text-sm">Thẻ Cào</button>
+            <button type="button" data-testid="code-open" onClick={() => goSec("code")} className="ah-btn ah-coral h-11 px-4 text-[15px] max-sm:flex-1 max-sm:px-3">Thẻ Cào</button>
             <button type="button" data-testid="history-open" onClick={() => { play("click"); setModal("history"); }} aria-label="Lịch sử xu" title="Lịch sử xu" className="ah-btn ah-cream h-11 w-11 p-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" fill="#fef3c7" /><path d="M12 7v5l3 2" /></svg>
             </button>
@@ -496,7 +496,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-[22px] p-6 max-sm:px-4">
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-[22px] p-6 max-sm:gap-4 max-sm:p-4">
         {!online && (
           <div role="alert" className="ah-panel flex flex-wrap items-center gap-3 bg-[#fde2dc] px-[18px] py-3.5" data-testid="offline">
             <b className="ah-hand text-base">Mất kết nối mạng.</b>
@@ -509,21 +509,23 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         )}
 
         {/* ===== Hàng hồ sơ + mèo linh vật (bố cục mẫu 24/11) — ẩn khi thầy đang quản lý để khu quản lý lên đầu ===== */}
-        <div className={cn("flex flex-wrap items-stretch gap-[18px]", canManage && manage && "hidden")}>
-          <section className="ah-panel flex min-w-0 flex-[999_1_560px] p-[14px]" data-testid="shop-hud">
+        <div className={cn("flex flex-wrap items-stretch gap-[18px] max-sm:contents", canManage && manage && "hidden max-sm:hidden")}>
+          <section className="ah-panel flex min-w-0 flex-[999_1_560px] p-[14px] max-sm:flex-none max-sm:p-2 max-sm:shadow-[0_4px_0_#241e1a]" data-testid="shop-hud">
             <PlateBox id={avatar.nameplate} className="min-w-0 flex-[999_1_560px]" testId="hud-nameplate">
-              <div className="flex flex-wrap items-center gap-4 px-[18px] py-3.5">
+              <div className="flex flex-wrap items-center gap-4 px-[18px] py-3.5 max-sm:gap-3 max-sm:px-3 max-sm:py-2.5">
                 {/* Khoe đủ đồ như trang Hồ sơ (28/11): nền + hiệu ứng + nhân vật cả người + thú cưng, ảnh đại diện có khung ở góc */}
-                <Link href="/profile" title="Hồ sơ của bạn" className="relative mb-3 ml-3 block w-[min(240px,100%)] shrink-0" data-testid="hud-stage">
+                {/* Điện thoại: chỉ ảnh đại diện nhỏ, để vào tiệm là thấy quà ngay */}
+                <Link href="/profile" title="Hồ sơ của bạn" className="shrink-0 sm:hidden"><AvatarRing config={avatar} size={64} inset={13} /></Link>
+                <Link href="/profile" title="Hồ sơ của bạn" className="relative mb-3 ml-3 block w-[min(240px,100%)] shrink-0 max-sm:hidden" data-testid="hud-stage">
                   <ShowcaseStage config={avatar} name={user.name} className="h-[176px] rounded-[18px] border-[2.5px] border-[#241e1a] shadow-[0_3px_0_#241e1a]" chibiSize={116} petSize={58} sceneMinW={320} contentClassName="pl-14" />
                   <span className="absolute -bottom-3 -left-3">
                     <AvatarRing config={avatar} size={84} inset={18} title={user.name ?? undefined} />
                   </span>
                 </Link>
-                <div className={cn("flex min-w-0 flex-[1_1_300px] flex-col gap-2", plateDark ? "text-white" : "text-[#1E1B2E]")}>
+                <div className={cn("flex min-w-0 flex-[1_1_300px] flex-col gap-2 max-sm:flex-[1_1_180px]", plateDark ? "text-white" : "text-[#1E1B2E]")}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="ah-hand text-[22px] font-bold">{user.name || "Học sinh"}</span>
-                    {user.grade && <span className="rounded-full border-2 border-[#241e1a] bg-[#fef3c7] px-2.5 py-0.5 text-xs font-black text-[#241e1a]">Khối {user.grade}</span>}
+                    <span className="ah-hand text-[22px] font-bold max-sm:text-lg">{user.name || "Học sinh"}</span>
+                    {user.grade && <span className="rounded-full border-2 border-[#241e1a] bg-[#fef3c7] px-2.5 py-0.5 text-xs font-black text-[#241e1a] max-sm:hidden">Khối {user.grade}</span>}
                     <button type="button" data-testid="titles-open" onClick={() => { play("click"); setModal("titles"); }} title="Xem hệ thống danh hiệu" className="ah-btn ah-gold h-[30px] px-3 text-[13px]">
                       <span>{level.short} (<b>Lv.{level.level}</b>)</span>
                     </button>
@@ -532,29 +534,28 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                     <span data-testid="hud-nickname" className="self-start rounded-full border-2 border-[#241e1a] bg-[#2A1F5C] px-3 py-0.5 text-[12px] font-black text-[#FDE68A] shadow-[0_2px_0_#241e1a]">« {ITEM_BY_ID[avatar.title].name} »</span>
                   )}
 
-                  <div className="flex justify-between gap-2 text-xs font-extrabold"><span>Cấp độ {level.level}</span><span>{fmt(wallet.lifetimeEarned)}{level.next ? ` / ${fmt(level.next.min)}` : ""} xu tích lũy</span></div>
+                  <div className="flex justify-between gap-2 text-xs font-extrabold max-sm:hidden"><span>Cấp độ {level.level}</span><span>{fmt(wallet.lifetimeEarned)}{level.next ? ` / ${fmt(level.next.min)}` : ""} xu tích lũy</span></div>
                   <div className="h-3.5 overflow-hidden rounded-full border-[2.5px] border-[#241e1a] bg-[#fffdf8]" role="progressbar" aria-label="Xu tích luỹ đến cấp sau" aria-valuenow={level.progress} aria-valuemin={0} aria-valuemax={100}>
                     <div className="h-full bg-gradient-to-r from-[#fbd048] to-[#ea6a51]" style={{ width: `${Math.max(2, level.progress)}%` }} />
                   </div>
-                  <div className="text-xs font-bold opacity-90">{level.next ? `Còn ${fmt(level.toNext)} xu tích lũy để lên Lv.${level.level + 1} · ${level.next.name}` : "Bạn đã đạt cấp cao nhất"}</div>
-                  <div className="mt-0.5 flex flex-wrap gap-2" data-testid="hud-chips">
-                    <button type="button" data-testid="customize-open" onClick={() => { play("click"); setCustom(true); }} className="ah-btn ah-cream h-[34px] px-3 text-[13px]">✨ Đổi viền &amp; bảng tên</button>
-                    <button type="button" data-testid="board-open" onClick={() => { play("click"); setGold(true); }} className="ah-btn ah-gold h-[34px] px-3 text-[13px]">🏆 Bảng Vàng Khối</button>
-                    <button type="button" onClick={() => { play("click"); setModal("titles"); }} className="ah-btn ah-cream h-[34px] px-3 text-[13px]">🎖️ Danh hiệu</button>
-                    <button type="button" data-testid="quest-open" onClick={() => { play("click"); setQuestOpen(true); }} className="ah-btn ah-grape h-[34px] px-3 text-[13px]">🕵️ Nhiệm vụ ẩn {quests.length}/{QUESTS.length}</button>
-                    <Link href="/profile" className="ah-btn ah-cream h-[34px] px-3 text-[13px]">👤 Hồ sơ</Link>
+                  <div className="text-xs font-bold opacity-90 max-sm:hidden">{level.next ? `Còn ${fmt(level.toNext)} xu tích lũy để lên Lv.${level.level + 1} · ${level.next.name}` : "Bạn đã đạt cấp cao nhất"}</div>
+                </div>
+                  <div className="flex w-full flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1.5 max-sm:[scrollbar-width:none]" data-testid="hud-chips">
+                    <button type="button" data-testid="customize-open" onClick={() => { play("click"); setCustom(true); }} className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">✨ Đổi viền &amp; bảng tên</button>
+                    <button type="button" data-testid="board-open" onClick={() => { play("click"); setGold(true); }} className="ah-btn ah-gold h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🏆 Bảng Vàng Khối</button>
+                    <button type="button" onClick={() => { play("click"); setModal("titles"); }} className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🎖️ Danh hiệu</button>
+                    <button type="button" data-testid="quest-open" onClick={() => { play("click"); setQuestOpen(true); }} className="ah-btn ah-grape h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🕵️ Nhiệm vụ ẩn {quests.length}/{QUESTS.length}</button>
+                    <Link href="/profile" className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">👤 Hồ sơ</Link>
                     {canManage && (
-                      <button type="button" data-testid="manage-toggle" aria-pressed={manage} onClick={() => { play("click"); setManage((v) => !v); }} className={cn("ah-btn h-[34px] px-3 text-[13px]", manage ? "ah-grape" : "ah-sky")}>
+                      <button type="button" data-testid="manage-toggle" aria-pressed={manage} onClick={() => { play("click"); setManage((v) => !v); }} className={cn("ah-btn h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]", manage ? "ah-grape" : "ah-sky")}>
                         🛠️ {manage ? "Đang quản lý tiệm" : "Quản lý tiệm"}
                       </button>
                     )}
                   </div>
-
-                </div>
               </div>
             </PlateBox>
           </section>
-          <section className="ah-panel flex min-w-0 flex-[1_1_380px] items-center gap-4 self-stretch px-[18px] py-3.5" data-testid="mascot">
+          <section className="ah-panel flex min-w-0 flex-[1_1_380px] items-center gap-4 self-stretch px-[18px] py-3.5 max-sm:order-last max-sm:flex-none max-sm:px-3" data-testid="mascot">
             <div className="relative shrink-0">
               <button type="button" onClick={petIt} aria-label={`Vuốt ve ${pet?.name ?? "mèo Snow"}`} data-testid="pet-card" className="v2-float relative flex h-[78px] w-[78px] cursor-pointer items-center justify-center overflow-hidden rounded-[18px] border-[2.5px] border-[#241e1a] bg-[#fef3c7] p-0 shadow-[0_4px_0_#241e1a]">
                 <PetArt pet={pet} />
@@ -580,10 +581,10 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         {canManage && manage && manageData && <RewardManager data={manageData} gameConfig={gameConfig} avatar={avatar} tab={mTab} onTab={setMTab} />}
 
         {/* ===== Thân trang ===== */}
-        <div className={cn("flex flex-wrap items-start gap-[22px]", canManage && manage && "hidden")}>
-          <aside className="ah-panel flex min-w-0 max-w-[290px] flex-[1_1_250px] flex-col gap-2.5 p-4 max-md:max-w-none" aria-label="Danh mục tiệm quà">
-            <div className="ah-hand px-1 pb-1 pt-0.5 font-bold text-[#6e4722]">Danh mục tiệm quà</div>
-            <div role="tablist" aria-label="Danh mục quà" aria-orientation="vertical" className="flex min-w-0 flex-col gap-2.5 max-md:-mx-1 max-md:flex-row max-md:overflow-x-auto max-md:px-1 max-md:pb-2 max-md:pt-0.5 max-md:[scrollbar-width:none]">
+        <div className={cn("flex flex-wrap items-start gap-[22px] max-sm:gap-3", canManage && manage && "hidden")}>
+          <aside className="ah-panel flex min-w-0 max-w-[290px] flex-[1_1_250px] flex-col gap-2.5 p-4 max-md:max-w-none max-sm:flex-[1_1_100%] max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" aria-label="Danh mục tiệm quà">
+            <div className="ah-hand px-1 pb-1 pt-0.5 font-bold text-[#6e4722] max-sm:hidden">Danh mục tiệm quà</div>
+            <div role="tablist" aria-label="Danh mục quà" aria-orientation="vertical" className="flex min-w-0 flex-col gap-2.5 sm:max-md:-mx-1 max-md:flex-row max-md:overflow-x-auto max-md:px-1 max-md:pb-2 max-md:pt-0.5 max-md:[scrollbar-width:none]">
               {CATS.filter((c) => c.key !== "box" || gacha).map((c) => {
                 const on = c.key === "box" ? sec === "gacha" : sec === "shop" && cat === c.key;
                 return (
@@ -598,7 +599,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                   >
                     <span aria-hidden className="text-base leading-none">{c.icon}</span>
                     {c.label}
-                    <span className="ml-auto pl-2 font-[family-name:var(--font-nunito)] text-xs font-black opacity-80">{c.key === "box" ? 2 : counts[c.key]}</span>
+                    <span className="ml-auto pl-2 font-[family-name:var(--font-bvp)] text-xs font-black opacity-80">{c.key === "box" ? 2 : counts[c.key]}</span>
                   </button>
                 );
               })}
@@ -611,12 +612,12 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
           </aside>
 
           <main ref={mainRef} className="flex min-w-0 flex-[999_1_600px] scroll-mt-4 flex-col gap-[18px]">
-              <div className="flex flex-col gap-[18px]">
-                <div className="ah-panel flex flex-wrap items-center gap-2.5 px-4 py-3 shadow-[0_4px_0_rgba(36,30,26,0.92)]" data-testid="grid-head">
+              <div className="flex flex-col gap-[18px] max-sm:gap-3">
+                <div className="ah-panel flex flex-wrap items-center gap-2.5 px-4 py-3 shadow-[0_4px_0_rgba(36,30,26,0.92)] max-sm:gap-1.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none" data-testid="grid-head">
                   <h2 className="ah-hand text-[24px] font-bold max-sm:text-xl">
-                    {CAT_TITLE[cat]} <span className="font-[family-name:var(--font-nunito)] text-sm font-extrabold text-[#9e6b3f]">({list.length} món)</span>
+                    {CAT_TITLE[cat]} <span className="font-[family-name:var(--font-bvp)] text-sm font-extrabold text-[#9e6b3f]">({list.length} món)</span>
                   </h2>
-                  <div className="ml-auto flex flex-wrap gap-1.5">
+                  <div className="ml-auto flex flex-wrap gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1.5 max-sm:[scrollbar-width:none]">
                     {(["all", "common", "rare", "epic", "legendary"] as RarFilter[]).map((k) => (
                       <button
                         key={k}
@@ -624,7 +625,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                         aria-pressed={rar === k}
                         data-testid={`rar-${k}`}
                         onClick={() => { play("click"); setRar(k); }}
-                        className={cn("h-[30px] cursor-pointer rounded-full border-2 border-[#241e1a] px-3 text-xs font-black", k !== "all" && `r-${k}`, rar === k ? "-translate-y-px shadow-[0_3px_0_#241e1a]" : "opacity-[0.72]")}
+                        className={cn("h-[36px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border-2 border-[#241e1a] px-3 text-xs font-black", k !== "all" && `r-${k}`, rar === k ? "-translate-y-px shadow-[0_3px_0_#241e1a]" : "opacity-[0.72]")}
                         style={{ background: k === "all" ? "#fffdf8" : "var(--pl)", color: k === "all" ? "#241e1a" : "var(--pt)" }}
                       >
                         {k === "all" ? "Mọi độ hiếm" : RAR_LABEL[k]}
@@ -636,7 +637,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                       aria-checked={affordOnly}
                       data-testid="afford-only"
                       onClick={() => { play("click"); setAffordOnly((v) => !v); }}
-                      className={cn("h-[30px] cursor-pointer rounded-full border-2 border-[#241e1a] px-3 text-xs font-black", affordOnly ? "bg-[#8cd184] shadow-[0_3px_0_#241e1a]" : "bg-[#fffdf8] opacity-80")}
+                      className={cn("h-[36px] shrink-0 cursor-pointer whitespace-nowrap rounded-full border-2 border-[#241e1a] px-3 text-xs font-black", affordOnly ? "bg-[#8cd184] shadow-[0_3px_0_#241e1a]" : "bg-[#fffdf8] opacity-80")}
                     >
                       Chỉ món mua được
                     </button>
@@ -911,7 +912,7 @@ function CardView({ e, st, avatar, name, onOpen }: CardProps) {
 
 /** Số đỏ góc nút (túi đồ, bài cần nộp) — đặt ngoài nút để ánh quét của nút không tràn ra */
 function Badge({ n }: { n: number }) {
-  return <span className="pointer-events-none absolute -right-2 -top-2 z-[1] flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-[#241e1a] bg-[#ea6a51] px-1 text-[11px] font-black text-[#fffdf8]">{n}</span>;
+  return <span className="pointer-events-none absolute -right-2 -top-2 z-[1] flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-[#241e1a] bg-[#ea6a51] px-1 text-xs font-black text-[#fffdf8]">{n}</span>;
 }
 
 /** Ảnh thú cưng ở dải mèo linh vật: tranh vẽ tay (sprite tiệm) / SVG; chưa có thú cưng → mèo linh vật của tiệm */

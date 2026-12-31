@@ -77,7 +77,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
             onClick={setAllMultipleChoice}
             size="sm"
             variant="outline"
-            className="rounded-xl border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-[11px] uppercase tracking-tight"
+            className="rounded-xl border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs uppercase tracking-tight"
           >
             Tất cả Trắc nghiệm
           </Button>
@@ -86,7 +86,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
             onClick={addQuestion}
             size="sm"
             variant="outline"
-            className="rounded-xl border-dashed gap-1.5 font-bold text-[11px] uppercase tracking-tight"
+            className="rounded-xl border-dashed gap-1.5 font-bold text-xs uppercase tracking-tight"
           >
             <Plus className="w-3.5 h-3.5" /> Thêm câu
           </Button>
@@ -105,7 +105,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
 
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-4 items-start w-full">
               <div className="sm:col-span-4 space-y-1.5">
-                <Label className="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
                   Phạm vi kiến thức (Dạng bài)
                 </Label>
                 <Input
@@ -119,7 +119,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
               </div>
 
               <div className="sm:col-span-3 space-y-1.5">
-                <Label className="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
                   Kiểu trả lời
                 </Label>
                 <Select
@@ -139,7 +139,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
               </div>
 
               <div className="sm:col-span-4 space-y-1.5">
-                <Label className="text-[9px] font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
                   Xác nhận đáp án đúng
                 </Label>
                 {q.type === "MULTIPLE_CHOICE" ? (

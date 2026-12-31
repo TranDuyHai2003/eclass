@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headingFont, sansFont } from "@/lib/fonts/base";
+import { beVietnam } from "@/lib/fonts/be-vietnam";
 import { Toaster } from "sonner";
 import Header from "@/components/layout/Header";
 import { HideOnStandalone } from "@/components/layout/HideOnRoutes";
@@ -91,9 +91,12 @@ export default async function RootLayout({
 }>) {
   // Hàng đợi thông báo đẩy (phụ huynh + học sinh) và nhắc hạn chạy "nhờ" lượt xem web — học sinh trong app chỉ dùng web
   // (PLAN-dang-nhap-chung mục 2). Tự giới hạn 5 phút / 1 giờ, không chờ, không ảnh hưởng trang.
-  const now = new Date();
-  maybeSweep(now);
-  maybeRunDaily(now);
+  const session = await auth();
+  if (!session?.user?.studentView) {
+    const now = new Date();
+    maybeSweep(now);
+    maybeRunDaily(now);
+  }
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
@@ -133,12 +136,12 @@ export default async function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className={`${sansFont.variable} ${headingFont.variable} antialiased text-[15px] sm:text-base leading-relaxed`}
+        className={`${beVietnam.variable} antialiased text-[15px] sm:text-base leading-relaxed`}
       >
         {/* gốc CDN tài sản game — đặt trước mọi thành phần có tranh game (Header có ảnh chibi) */}
         <GameAssetBase base={process.env.WORLD_HEAVY_ASSET_BASE || null} />
         {/* Phiên đăng nhập truyền từ server (Header đã gọi auth() — cùng request, có cache) → trình duyệt không phải gọi /api/auth/session */}
-        <Providers pointsEnabled={isPointsEnabled()} session={await auth()}>
+        <Providers pointsEnabled={isPointsEnabled()} session={session}>
           <WatchRouteTracker />
           <AntiInspectLayout>
             <Toaster position="top-right" richColors toastOptions={{ className: "p-4" }} gap={12} />

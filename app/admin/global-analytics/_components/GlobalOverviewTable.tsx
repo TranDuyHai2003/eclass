@@ -121,7 +121,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
               key={status.id}
               onClick={() => setStatusFilter(status.id as PerformanceFilter)}
               className={cn(
-                "px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all",
+                "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                 statusFilter === status.id
                   ? "bg-blue-600 text-white shadow-lg shadow-blue-100"
                   : "bg-slate-50 text-slate-400 hover:bg-slate-100"
@@ -160,7 +160,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
               <TableRow>
                 <TableHead className="w-[40px]"></TableHead>
                 <TableHead 
-                  className="min-w-[200px] font-black uppercase text-[10px] tracking-widest text-slate-500 cursor-pointer hover:text-blue-600 transition-colors"
+                  className="min-w-[200px] font-black uppercase text-xs tracking-widest text-slate-500 cursor-pointer hover:text-blue-600 transition-colors"
                   onClick={() => onSort("name")}
                 >
                   <div className="flex items-center gap-1">
@@ -170,14 +170,14 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                     )}
                   </div>
                 </TableHead>
-                <TableHead className="min-w-[150px] font-black uppercase text-[10px] tracking-widest text-slate-500">
+                <TableHead className="min-w-[150px] font-black uppercase text-xs tracking-widest text-slate-500">
                   Khóa học
                 </TableHead>
-                <TableHead className="text-center font-black uppercase text-[10px] tracking-widest text-slate-500">
+                <TableHead className="text-center font-black uppercase text-xs tracking-widest text-slate-500">
                   Bài tập
                 </TableHead>
                 <TableHead 
-                  className="min-w-[150px] font-black uppercase text-[10px] tracking-widest text-slate-500 cursor-pointer hover:text-blue-600 transition-colors"
+                  className="min-w-[150px] font-black uppercase text-xs tracking-widest text-slate-500 cursor-pointer hover:text-blue-600 transition-colors"
                   onClick={() => onSort("completion")}
                 >
                    <div className="flex items-center gap-1">
@@ -188,7 +188,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                   </div>
                 </TableHead>
                 <TableHead 
-                  className="text-center font-black uppercase text-[10px] tracking-widest text-indigo-600 cursor-pointer hover:text-blue-600 transition-colors"
+                  className="text-center font-black uppercase text-xs tracking-widest text-indigo-600 cursor-pointer hover:text-blue-600 transition-colors"
                   onClick={() => onSort("score")}
                 >
                   <div className="flex items-center justify-center gap-1">
@@ -224,7 +224,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                           <Badge 
                             variant="secondary" 
                             className={cn(
-                                "text-[10px] font-black uppercase tracking-tight px-1.5 py-0",
+                                "text-xs font-black uppercase tracking-tight px-1.5 py-0",
                                 student.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                             )}
                           >
@@ -240,7 +240,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                           <Badge 
                             key={course.id || course.title} 
                             variant="secondary" 
-                            className="text-[10px] bg-slate-100 text-slate-600 border-none font-medium px-2 py-0"
+                            className="text-xs bg-slate-100 text-slate-600 border-none font-medium px-2 py-0"
                           >
                             {course.title}
                           </Badge>
@@ -252,12 +252,12 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                         <span className="font-black text-slate-700">
                           {student.stats.completedCount}/{student.stats.totalAssigned}
                         </span>
-                        <span className="text-[10px] text-slate-400 uppercase">Hoàn thành</span>
+                        <span className="text-xs text-slate-400 uppercase">Hoàn thành</span>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1.5 min-w-[120px]">
-                        <div className="flex justify-between text-[10px] font-black text-slate-500 uppercase tracking-tighter">
+                        <div className="flex justify-between text-xs font-black text-slate-500 uppercase tracking-tighter">
                           <span>{student.stats.completionRate}%</span>
                           <span>Đạt mục tiêu</span>
                         </div>
@@ -279,7 +279,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                     <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
                       <TableCell colSpan={6} className="p-6">
                         <div className="bg-white rounded-3xl border border-slate-200/60 p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
-                          <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-4 px-2">
+                          <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 px-2">
                             Chi tiết bài kiểm tra đã làm
                           </h4>
                           {student.details && student.details.length > 0 ? (
@@ -297,7 +297,7 @@ export function GlobalOverviewTable({ data }: GlobalOverviewTableProps) {
                                     <p className="text-sm font-bold text-slate-700 truncate">{attempt.testTitle}</p>
                                     <div className="flex items-center gap-2 mt-0.5">
                                       <Clock className="w-3 h-3 text-slate-400" />
-                                      <span className="text-[10px] text-slate-400 font-medium">
+                                      <span className="text-xs text-slate-400 font-medium">
                                         {format(new Date(attempt.completedAt), "dd/MM/yyyy HH:mm", { locale: vi })}
                                       </span>
                                     </div>

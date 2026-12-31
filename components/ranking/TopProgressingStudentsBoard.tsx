@@ -67,7 +67,7 @@ export function TopProgressingStudentsBoard({
                 <span className="font-extrabold text-slate-900 text-sm block truncate">
                   {st.name}
                 </span>
-                <span className="text-[11px] text-slate-500 font-medium block truncate">
+                <span className="text-xs text-slate-500 font-medium block truncate">
                   Điểm đầu kỳ: <strong className="text-slate-700">{st.initialScore.toFixed(1)}</strong> ➔ Điểm hiện tại: <strong className="text-slate-900">{st.currentScore.toFixed(1)}</strong>
                 </span>
               </div>
@@ -81,7 +81,7 @@ export function TopProgressingStudentsBoard({
 
               <button
                 onClick={() => alert(`Ghi nhận khen thưởng tiến bộ vượt bậc cho ${st.name} (+${st.deltaScore.toFixed(1)}đ)`)}
-                className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold rounded-xl text-[11px] transition shadow-xs"
+                className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold rounded-xl text-xs transition shadow-xs"
               >
                 Ghi nhận
               </button>

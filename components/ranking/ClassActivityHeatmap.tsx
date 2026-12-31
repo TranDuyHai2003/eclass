@@ -36,12 +36,12 @@ export function ClassActivityHeatmap({ dailyParticipation }: ClassActivityHeatma
           <Calendar className="w-4 h-4 text-indigo-600" />
           Tỷ Lệ Làm Bài Theo Ngày Trong Tuần
         </h3>
-        <span className="text-[10px] font-bold text-slate-400">
+        <span className="text-xs font-bold text-slate-400">
           Trung bình: {avgPercentage}%
         </span>
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold text-slate-500 pt-1">
+      <div className="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-slate-500 pt-1">
         {daysLabel.map((day) => (
           <div key={`teacher-day-${day}`}>{day}</div>
         ))}
@@ -58,14 +58,14 @@ export function ClassActivityHeatmap({ dailyParticipation }: ClassActivityHeatma
             }`}
           >
             <span className="font-extrabold text-xs">{item.percentage}%</span>
-            <span className="text-[8px] font-normal opacity-90">
+            <span className="text-xs font-normal opacity-90">
               {item.count}/{item.total}
             </span>
           </div>
         ))}
       </div>
 
-      <span className="text-[10px] text-slate-400 font-medium block text-center pt-1 flex items-center justify-center gap-1">
+      <span className="text-xs text-slate-400 font-medium block text-center pt-1 flex items-center justify-center gap-1">
         <Info className="w-3.5 h-3.5 text-blue-500" />
         Thứ 6 là ngày lớp hoàn thành bài tập nhiều nhất.
       </span>

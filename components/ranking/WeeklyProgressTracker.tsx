@@ -128,7 +128,7 @@ export function WeeklyProgressTracker({
                     : "Chưa nộp bài"}
                 </div>
                 {sess.higherThanPercent !== null && (
-                  <p className="text-[11px] sm:text-base text-slate-600 font-bold truncate">
+                  <p className="text-xs sm:text-base text-slate-600 font-bold truncate">
                     Cao hơn {sess.higherThanPercent}% bạn học
                   </p>
                 )}
@@ -145,7 +145,7 @@ export function WeeklyProgressTracker({
                   </span>
                   {sess.scoreDelta !== null && (
                     <span
-                      className={`text-[10px] sm:text-sm font-black ${sess.scoreDelta >= 0 ? "text-emerald-700" : "text-rose-600"
+                      className={`text-xs sm:text-sm font-black ${sess.scoreDelta >= 0 ? "text-emerald-700" : "text-rose-600"
                         }`}
                     >
                       ({sess.scoreDelta >= 0 ? `+${sess.scoreDelta}` : sess.scoreDelta}đ)
