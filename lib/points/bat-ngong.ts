@@ -4,7 +4,7 @@ import { POINTS, isPointsEnabled } from "./config";
 import { awardOnce, isEligibleStudent, lockWallet, type Tx } from "./engine";
 
 /**
- * Bảng xếp hạng & thưởng 488 xu vượt ải game Bắt Ngỗng (public/games/bat-ngong).
+ * Bảng xếp hạng & thưởng xu vượt ải (Vừa sức 488, Thử thách 588) game Bắt Ngỗng (public/games/bat-ngong).
  *
  * Hạn chế cần biết: game chạy ở máy học sinh nên không chặn được hết gian lận,
  * máy chủ chỉ chặn vé sai/hết hạn/dùng lại và số liệu vô lý (thời gian dài hơn
@@ -15,7 +15,8 @@ import { awardOnce, isEligibleStudent, lockWallet, type Tx } from "./engine";
  * - Chỉ học sinh thật đã duyệt (role=STUDENT, isApproved, !isDemo) mới lên bảng.
  * - Chọn khối thấp hơn khối tài khoản vẫn chơi được nhưng ranked:false, reason:"grade", earned:0.
  * - Ít tim mất hơn đứng trên → bằng nhau thì timeMs nhỏ hơn đứng trên → vẫn bằng thì lập trước đứng trên.
- * - Xu 488 (POINTS.batNgong.perStage) mỗi ải một lần duy nhất chung 2 chế độ, không tính Bảng Vàng,
+ * - Xu mỗi ải một lần: Vừa sức 488 (perStage), Thử thách 588 (perStageHard). Thắng Thử thách sau khi đã nhận Vừa sức thì
+ *   cộng bù cho đủ 588; đã nhận Thử thách thì Vừa sức không cộng thêm. Không tính Bảng Vàng,
  *   không vướng giới hạn xu tự động mỗi ngày.
  */
 
@@ -430,19 +431,24 @@ export async function finishBatNgongInTx(
   });
   const rank = betterCount + 1;
 
-  // Cộng xu 488 một lần mỗi ải (chung 2 chế độ, không tính Bảng Vàng, không vướng trần xu tự động/ngày)
+  // Mỗi ải một lần cho mỗi mức; trừ phần đã nhận ở mức kia nên một ải không bao giờ quá mức Thử thách
   let earned = 0;
-  const reward = POINTS.batNgong.perStage;
+  const key = `BAT_NGONG:STAGE:${token.stage}`;
+  const reward = token.hard ? POINTS.batNgong.perStageHard : POINTS.batNgong.perStage;
   if (pointsOn() && reward > 0 && (await doEligible(tx, input.userId))) {
+    const got = await tx.pointLedger.aggregate({
+      where: { userId: input.userId, key: { in: [key, `${key}:HARD`] }, currency: "XU" },
+      _sum: { amount: true },
+    });
     earned = await doAward(tx, {
       userId: input.userId,
-      amount: reward,
+      amount: reward - (got._sum.amount ?? 0),
       source: "BAT_NGONG" as PointSource,
-      key: `BAT_NGONG:STAGE:${token.stage}`,
+      key: token.hard ? `${key}:HARD` : key,
       capped: false,
       countsAsEarning: false,
       now,
-      reason: `Vượt ải ${token.stage} game Bắt Ngỗng`,
+      reason: `Vượt ải ${token.stage} game Bắt Ngỗng${token.hard ? " (Thử thách)" : ""}`,
     });
   }
 

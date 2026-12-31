@@ -498,15 +498,17 @@ function fmtDur(min) {
 }
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 /* ---------------- xu thật: máy chủ kiểm giờ, trang chỉ báo và hiện ---------------- */
-const XU = { on: false, biet: false, perBlock: 0, dailyCap: 0, blockMinutes: 25, maxBlocksPerSession: 0, today: 0, ve: null, thuLuc: 0 };
+const XU = { on: false, biet: false, tiers: [], today: 0, minutes: 0, ve: null, thuLuc: 0 };
 const XU_API = '/api/vuon-tap-trung', XU_CHO = 'vtt_xu_cho';
 const xuGoi = async than => { const r = await fetch(XU_API, than ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(than) } : { cache: 'no-store' }); if (r.status >= 500) throw new Error('may chu'); return { ma: r.status, d: await r.json() }; };
 const xuCho = () => { try { return JSON.parse(localStorage.getItem(XU_CHO) || '[]'); } catch (e) { return []; } };
 const xuGhiCho = a => { try { localStorage.setItem(XU_CHO, JSON.stringify(a.slice(-5))); } catch (e) {} };
-const coinsFor = min => XU.on ? Math.min(Math.min(XU.maxBlocksPerSession, Math.floor(min / XU.blockMinutes + 1e-6)) * XU.perBlock, Math.max(0, XU.dailyCap - XU.today)) : 0;
-const xuHet = () => XU.on && XU.today >= XU.dailyCap;
-const xuLuat = () => XU.on ? ` Học đủ ${XU.blockMinutes} phút được ${XU.perBlock} xu, mỗi ngày tối đa ${XU.dailyCap} xu.` : '';
-const xuViSao = min => xuHet() ? `Hôm nay em đã nhận đủ ${XU.dailyCap} xu.` : min < XU.blockMinutes ? `Học đủ ${XU.blockMinutes} phút mới có xu.` : '';
+// xu cả ngày theo TỔNG phút học hôm nay: lấy mức cao nhất đã đạt, không cộng dồn
+const mucXu = m => XU.tiers.reduce((b, t) => m + 1e-6 >= t.minutes ? Math.max(b, t.xu) : b, 0), tranXu = () => mucXu(Infinity);
+const coinsFor = min => XU.on ? Math.max(0, mucXu(XU.minutes + min) - XU.today) : 0;
+const xuHet = () => XU.on && XU.today >= tranXu();
+const xuLuat = () => XU.on ? ` Tổng giờ học trong ngày: ${XU.tiers.filter(t => t.xu).map(t => `${t.minutes / 60} giờ được ${t.xu} xu`).join(', ')} (không cộng dồn).` : '';
+const xuViSao = min => { if (xuHet()) return `Hôm nay em đã nhận đủ ${tranXu()} xu.`; const m = XU.minutes + min, t = XU.tiers.find(t => t.minutes > m + 1e-6 && t.xu > XU.today); return t ? `Hôm nay em học thêm ${fmtDur(Math.ceil(t.minutes - m - 1e-6))} nữa là đạt mức ${t.xu} xu.` : ''; };
 async function xuMo() {
   if (location.protocol === 'file:') return;
   try { const { ma, d } = await xuGoi(); if (ma !== 200) return; Object.assign(XU, d, { biet: true }); } catch (e) { return; }
@@ -522,13 +524,13 @@ function xuNhac() { if (!XU.ve && (XU.on || !XU.biet) && location.protocol !== '
 // trả số xu được cộng, -1 = bị từ chối, -2 = mất mạng (giữ lại, lần sau mở trang gửi tiếp)
 async function xuGui(c) {
   const bo = () => xuGhiCho(xuCho().filter(x => x.token !== c.token));
-  try { const { d } = await xuGoi({ action: 'claim', token: c.token, minutes: c.min }); bo(); if (!d.ok) return -1; XU.today = d.today; updateUI(); return d.earned; } catch (e) { return -2; }
+  try { const { d } = await xuGoi({ action: 'claim', token: c.token, minutes: c.min }); bo(); if (!d.ok) return -1; XU.today = d.today; XU.minutes = d.minutes || 0; updateUI(); return d.earned; } catch (e) { return -2; }
 }
 async function xuNhan(min) {
   const o = $('#xuKq'), ghi = s => { if (o) o.innerHTML = s; }; if (!XU.on) return;
-  if (!coinsFor(min)) return ghi(xuViSao(min)); if (!XU.ve) return ghi('Phiên này không kết nối được máy chủ nên chưa có xu.');
-  const c = { token: XU.ve, min: +min.toFixed(2) }; XU.ve = null; xuGhiCho([...xuCho(), c]); ghi('Đang cộng xu…'); const r = await xuGui(c);
-  ghi(r > 0 ? `Em nhận được <b style="color:#ffd257">+${r} xu</b>. Hôm nay: ${XU.today}/${XU.dailyCap} xu.` : r === -2 ? 'Mạng đang yếu, xu sẽ được cộng khi em mở lại trang.' : 'Phiên này không được cộng xu.');
+  if (!XU.ve) return ghi('Phiên này không kết nối được máy chủ nên chưa tính giờ nhận xu.');
+  const c = { token: XU.ve, min: +min.toFixed(2) }; XU.ve = null; xuGhiCho([...xuCho(), c]); ghi('Đang ghi giờ học…'); const r = await xuGui(c);
+  ghi(r > 0 ? `Em nhận được <b style="color:#ffd257">+${r} xu</b>. Hôm nay: ${XU.today}/${tranXu()} xu. ${xuHet() ? '' : xuViSao(0)}` : r === 0 ? xuViSao(0) : r === -2 ? 'Mạng đang yếu, xu sẽ được cộng khi em mở lại trang.' : 'Phiên này không được cộng xu.');
 }
 function hexRGB(hex) { return [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255]; }
 // Mọi màu trong cảnh khai báo bằng đúng màu mắt nhìn thấy (sRGB) rồi đổi sang linear MỘT lần
@@ -4393,7 +4395,7 @@ function updateUI() {
     $('#stNext').textContent = st === 'dead' ? '' : `Còn ${fmtClock((nx.m - m) * 60000, true)} tới "${nx.name}"`;
     $('#stTotal').textContent = (st === 'idle' ? 'Xem thử: ' : 'Phiên này: ') + fmtDur(m);
   }
-  $('#coinTotal').textContent = XU.today; $('#coinMax').textContent = `/${XU.dailyCap} xu`; $('#coins').title = `Xu nhận ở vườn hôm nay.${xuLuat()}`;
+  $('#coinTotal').textContent = XU.today; $('#coinMax').textContent = `/${tranXu()} xu`; $('#coins').title = `Xu nhận ở vườn hôm nay.${xuLuat()}`;
   const live = (st === 'focus' || st === 'break' || st === 'breakDone' || st === 'returnWait') ? coinsFor(S.sessionMs / 60000) : 0;
   $('#coinSess').textContent = live ? `+${live}` : '';
   document.title = st === 'returnWait'
@@ -4492,7 +4494,7 @@ function openStats() {
   let streak = 0; const e = new Date(); if (!(store.days[dayKey(e)] > 0)) e.setDate(e.getDate() - 1);
   while (store.days[dayKey(e)] > 0) { streak++; e.setDate(e.getDate() - 1); }
   const tot = Object.values(store.days).reduce((a, b) => a + b, 0), alive = store.trees.filter(x => !x.dead).length;
-  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ...(XU.on ? [['Xu hôm nay', XU.today + '/' + XU.dailyCap + ' xu']] : [])].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
+  openModal(`<h2>Thống kê giờ học</h2><div class="stats">${[['Hôm nay', fmtDur(today)], ['7 ngày qua', fmtDur(wk)], ['Chuỗi ngày học', streak + ' ngày'], ['Tổng thời gian', fmtDur(tot)], ['Cây đã trồng', alive + ' cây'], ['Cây héo', (store.trees.length - alive) + ' cây'], ...(XU.on ? [['Xu hôm nay', XU.today + '/' + tranXu() + ' xu']] : [])].map(x => `<div class="stat"><small>${x[0]}</small><b>${x[1]}</b></div>`).join('')}</div>`);
 }
 function openSound() {
   const ids = Object.keys(AMB);

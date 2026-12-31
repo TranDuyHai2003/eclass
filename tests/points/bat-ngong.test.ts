@@ -168,6 +168,11 @@ function createMemoryEnv() {
       },
       count: async ({ where }: any) => bests.filter((r) => matchesWhere(r, where)).length,
     },
+    pointLedger: {
+      aggregate: async ({ where }: any) => ({
+        _sum: { amount: ledger.filter((l) => l.userId === where.userId && where.key.in.includes(l.key)).reduce((s, l) => s + l.amount, 0) },
+      }),
+    },
     batNgongRun: {
       findUnique: async ({ where }: any) => runs.get(where.nonce) ?? null,
       create: async ({ data }: any) => {
@@ -209,11 +214,12 @@ const T0 = Date.UTC(2026, 11, 29, 10, 0, 0);
 describe("Cấu hình Xu Bắt Ngỗng", () => {
   test("mức thưởng 488 xu trong POINTS, có nhãn, không vào Bảng Vàng, không vướng trần tự động ngày", () => {
     assert.equal(POINTS.batNgong.perStage, 488);
+    assert.equal(POINTS.batNgong.perStageHard, 588);
     assert.equal(SOURCE_LABEL.BAT_NGONG, "Bắt Ngỗng");
     assert.equal((EARNING_SOURCES as readonly string[]).includes("BAT_NGONG"), false);
     assert.equal((AUTO_CAPPED_SOURCES as readonly string[]).includes("BAT_NGONG"), false);
     const rule = earningRules().find((r) => r.label.includes("Bắt Ngỗng"));
-    assert.ok(rule && rule.points === "+488");
+    assert.ok(rule && rule.points === "+488 / 588");
   });
 
   test("bộ phân tích tham số parseStage / parseGrade / parseHard / parseHardQuery", () => {
@@ -336,21 +342,21 @@ describe("Luồng xếp hạng & thưởng 488 xu (mô phỏng DB trong bộ nh�
       assert.equal("userId" in row, false);
     }
 
-    // Chế độ hard tách riêng: An chơi hard ải 1 được xếp hạng riêng nhưng KHÔNG cộng thêm 488 xu
+    // Chế độ hard tách riêng: An chơi hard ải 1 được xếp hạng riêng và chỉ cộng bù 100 xu cho đủ 588
     const rAnHard = await env.finish({
       userId: "an", token: issueBatNgongToken({ userId: "an", stage: 1, grade: 12, hard: true, now: T0 + 200_000 }),
       stage: 1, heartsLost: 2, timeMs: 100_000, now: T0 + 300_000,
     });
-    assert.deepEqual(rAnHard, { ok: true, ranked: true, rank: 1, best: true, earned: 0 });
+    assert.deepEqual(rAnHard, { ok: true, ranked: true, rank: 1, best: true, earned: 100 });
     assert.equal((await getBatNgongLeaderboard(env.db, { userId: "an", stage: 1, hard: true })).top.length, 1);
 
-    // An chơi ải 2 chế độ hard → nhận thêm 488 xu (tổng 976 xu, lifetimeEarned vẫn 0!)
+    // An chơi ải 2 chế độ hard → nhận thẳng 588 xu (tổng 1176 xu, lifetimeEarned vẫn 0!)
     const rAnS2 = await env.finish({
       userId: "an", token: issueBatNgongToken({ userId: "an", stage: 2, grade: 12, hard: true, now: T0 + 400_000 }),
       stage: 2, heartsLost: 0, timeMs: 80_000, now: T0 + 480_000,
     });
-    assert.deepEqual(rAnS2, { ok: true, ranked: true, rank: 1, best: true, earned: 488 });
-    assert.equal(env.wallets.get("an")!.balance, 976);
+    assert.deepEqual(rAnS2, { ok: true, ranked: true, rank: 1, best: true, earned: 588 });
+    assert.equal(env.wallets.get("an")!.balance, 1176);
     assert.equal(env.wallets.get("an")!.lifetimeEarned, 0);
   });
 
