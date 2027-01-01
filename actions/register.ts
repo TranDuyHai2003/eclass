@@ -10,7 +10,7 @@ export async function register(formData: FormData) {
   const password = formData.get("password") as string
 
   if (!name || !email || !password) {
-    return { error: "Missing fields" }
+    return { error: "Em điền đủ họ tên, email và mật khẩu nhé." }
   }
 
   // Check if user already exists
@@ -19,7 +19,7 @@ export async function register(formData: FormData) {
   })
 
   if (existingUser) {
-    return { error: "Email already exists" }
+    return { error: "Email này đã có tài khoản. Em đăng nhập nhé." }
   }
 
   // Hash password

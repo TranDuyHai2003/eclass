@@ -19,16 +19,17 @@ export default function RegisterForm() {
       
       if (result.error) {
         toast.error(result.error)
+        setIsPending(false)
       } else if (result.success) {
-        toast.success("Đăng ký thành công! Vui lòng đăng nhập.")
+        // Tài khoản mới phải chờ thầy duyệt (actions/login.ts); nút giữ khoá tới lúc sang trang để bấm lần hai không báo trùng email
+        toast.success("Đăng ký xong! Em chờ thầy duyệt rồi đăng nhập nhé.", { duration: 8000 })
         // Small delay to let user see toast
         setTimeout(() => {
             router.push("/login")
-        }, 1500)
+        }, 2500)
       }
     } catch (error) {
       toast.error("Đã có lỗi xảy ra")
-    } finally {
       setIsPending(false)
     }
   }
