@@ -216,7 +216,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
 
   // Thanh hành động — câu chữ theo canvas
   const bar = !dirty
-    ? { kind: "ok" as const, title: justSaved ? "Đã lưu trang trí" : "Không có thay đổi", sub: justSaved ? "Hồ sơ của bạn đã được cập nhật." : "Chọn vật phẩm để xem thử trên hồ sơ.", icon: "bg-[#E8F6EE] text-[#17703F]" }
+    ? { kind: "ok" as const, title: justSaved ? "Đã lưu trang trí" : "Không có thay đổi", sub: justSaved ? "Hồ sơ của bạn đã được cập nhật." : "", icon: "bg-[#E8F6EE] text-[#17703F]" }
     : locked.length
       ? { kind: "warn" as const, title: `Chưa mở khóa “${locked[0].name}”`, sub: lvLocked(locked[0]) ? `Đạt Lv.${locked[0].minLevel} (xu tích luỹ) để mở khoá món này.` : "Mở Hộp bí ẩn ở Tiệm quà để nhận món này.", icon: "bg-[#FDECE4] text-[#8A3B12]" }
       : buyable.length
@@ -298,12 +298,12 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             {config.nameplate ? (
               <Nameplate id={config.nameplate} className="mb-1 min-w-0 flex-1 px-3 py-2" testId="profile-nameplate">
                 <p className="line-clamp-2 text-lg font-extrabold leading-[1.2]">{user.name || "Học sinh"}</p>
-                <p className="truncate text-xs opacity-80">{user.email || "Chưa có email"}</p>
+                {user.email && <p className="truncate text-xs opacity-80">{user.email}</p>}
               </Nameplate>
             ) : (
               <div className="flex min-w-0 flex-col gap-1.5 self-start pt-[58px]">
                 <p className="line-clamp-2 text-xl font-extrabold leading-[1.2]">{user.name || "Học sinh"}</p>
-                <p className="truncate text-sm text-[#6B6680]">{user.email || "Chưa có email"}</p>
+                {user.email && <p className="truncate text-sm text-[#6B6680]">{user.email}</p>}
               </div>
             )}
           </div>
@@ -312,7 +312,6 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold" style={titleItem ? titlePill(titleItem.id) : pill(LEVEL_PILL)} data-testid="profile-title">
               {titleItem?.name ?? level?.name ?? "Học sinh"}
             </span>
-            <span className="text-xs text-[#6B6680]">Danh hiệu đang dùng</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -329,7 +328,6 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
           <div className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-bold text-[#3B3650]">Đang trang bị</span>
-              <span className="text-xs text-[#6B6680]">Bấm để đổi</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {equipped.map((sl) => (
@@ -392,8 +390,8 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             </div>
             <div className="flex min-w-0 flex-col gap-0.5" aria-live="polite">
               <span className="text-xs font-bold text-[#324FD6]">{dirty ? "Đang xem trước" : "Nhân vật của bạn"}</span>
-              <span className="truncate text-sm font-bold text-[#16224D]">{bar.title}</span>
-              <span className="line-clamp-2 text-xs text-[#5F5B73]">{bar.sub}</span>
+              {(dirty || justSaved) && <span className="truncate text-sm font-bold text-[#16224D]">{bar.title}</span>}
+              {bar.sub && <span className="line-clamp-2 text-xs text-[#5F5B73]">{bar.sub}</span>}
             </div>
           </div>
         </div>
@@ -401,7 +399,6 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <h2 className="text-xl font-extrabold">Tủ đồ &amp; Cửa hàng</h2>
-              <p className="text-sm text-[#5F5B73]">Chọn để xem thử trên hồ sơ trước khi lưu hoặc mua.</p>
             </div>
             <div className="flex items-center gap-3">
               <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#324FD6] hover:text-[#2338A9]">

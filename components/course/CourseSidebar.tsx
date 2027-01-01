@@ -233,12 +233,7 @@ export default function CourseSidebar({
             <span className="truncate">Nội dung khoá học</span>
           </h3>
           <span className="text-xs font-bold text-slate-500 shrink-0 whitespace-nowrap">
-            {totalCount !== undefined && completedCount !== undefined && (
-              <>
-                {completedCount}/{totalCount} bài ·{" "}
-              </>
-            )}
-            <span className="text-blue-600 font-extrabold">{progress}%</span>
+            {totalCount !== undefined && completedCount !== undefined ? `${completedCount}/${totalCount} bài` : `${progress}%`}
           </span>
         </div>
         <div

@@ -111,7 +111,7 @@ export async function getPointsCard(userId: string) {
             ...(w?.goalRewardId ? { id: { not: w.goalRewardId } } : {}),
           },
           orderBy: [{ price: "asc" }, { createdAt: "asc" }],
-          take: 8,
+          take: 24,
           select: { id: true, title: true, emoji: true, imageUrl: true, price: true, perStudentMonthlyLimit: true },
         })
       : Promise.resolve([]),
@@ -125,7 +125,6 @@ export async function getPointsCard(userId: string) {
   const used = new Map(monthUsage.map((u) => [u.rewardId, u._count._all]));
   const cheapest = candidates
     .filter((r) => r.perStudentMonthlyLimit === null || (used.get(r.id) ?? 0) < r.perStudentMonthlyLimit)
-    .slice(0, 3)
     .map(({ perStudentMonthlyLimit: _limit, ...r }) => r);
   return {
     balance: w?.balance ?? 0,

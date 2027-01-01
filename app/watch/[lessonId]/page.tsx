@@ -278,11 +278,8 @@ export default async function WatchPage({
               <div className="relative min-w-0 space-y-2">
                 <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold", onArt ? "text-[#DCE6FF]" : "text-[#4C587E]")}>
                   <span className={cn("rounded-lg px-2 py-0.5 text-xs font-bold", onArt ? "bg-[#FFCE57] text-[#2B1C00]" : "border border-blue-100 bg-blue-50 text-blue-700")}>{typeLabel}</span>
-                  {lessonIndex >= 0 && <span className="shrink-0 whitespace-nowrap">Bài {lessonIndex + 1}/{flatLessons.length}</span>}
-                  <span className="min-w-0 max-w-full truncate">{lesson.chapter.title || `Chương ${lesson.chapter.position + 1}`}</span>
                 </div>
                 <h1 className={cn("max-w-[800px] text-balance font-extrabold leading-snug tracking-tight break-words", onArt ? "text-xl sm:text-3xl" : "text-xl text-slate-900 sm:text-2xl")}>{activeTitle}</h1>
-                {lesson.description && <p className={cn("max-w-2xl text-sm leading-relaxed", onArt ? "text-[#DCE6FF]" : "text-[#4C587E]")}>{lesson.description}</p>}
               </div>
             </div>
             <div className={cn("flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap", onArt && "p-4 sm:px-7 lg:[&>[data-testid=lesson-homework]]:mr-auto")}>
@@ -326,7 +323,6 @@ export default async function WatchPage({
           </section>
 
           <WatchPanels
-            progress={progressPercent}
             commentCount={commentCount}
             curriculum={
               <div className="bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] overflow-hidden flex flex-col xl:max-h-[calc(100vh-76px)]">
@@ -351,7 +347,6 @@ export default async function WatchPage({
                     <h2 className="font-extrabold text-slate-900 text-base">Thảo luận</h2>
                     <span className="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{commentCount}</span>
                   </div>
-                  <span className="hidden sm:inline text-xs font-medium text-[#4C587E]">Hỏi thầy và các bạn về bài này</span>
                 </div>
                 <CommentSection lessonId={lessonId} />
               </section>

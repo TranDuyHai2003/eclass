@@ -94,10 +94,10 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
             <h1>Kệ sổ của {name && cover.name !== "Chưa có tên" ? name : "em"}</h1>
             <p data-testid="book-count">{active.length} câu, đã chắc {recent.length}</p>
           </div>
-          {(cover.xu !== null || cover.owned.length > 0 || preview) && shown.faces.length > 0 && <button type="button" className="tiem" onClick={() => setScreen({ at: "shop" })} data-testid="shop-open"><b>Tiệm bìa</b>{cover.xu !== null && <small>Em có {cover.xu.toLocaleString("vi-VN")} xu</small>}</button>}
+          {(cover.xu !== null || cover.owned.length > 0 || preview) && shown.faces.length > 0 && <button type="button" className="tiem" onClick={() => setScreen({ at: "shop" })} data-testid="shop-open"><b>Tiệm bìa</b></button>}
           {today.item ? (
             <section className="nay" data-testid="today">
-              <div><small>Hôm nay ôn 1 câu thôi</small><h2>{questionNumber(today.item)}. {titleOf(today.item)}</h2></div>
+              <div><h2>{questionNumber(today.item)}. {titleOf(today.item)}</h2></div>
               <button type="button" className="go" data-testid="today-go" onClick={() => startRound("Câu hôm nay", [today.item!], null)}>Ôn câu này</button>
             </section>
           ) : today.nextDueAt && <p className="nghi" data-testid="rest">Hôm nay em không có câu nào tới hẹn. Hẹn em {dayLabel(today.nextDueAt).toLowerCase()}.</p>}
