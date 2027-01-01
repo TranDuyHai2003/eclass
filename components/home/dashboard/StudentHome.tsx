@@ -69,7 +69,7 @@ export function StudentHome({ user, courses, lastLesson, points, extras, grade, 
   const resume = (lastCourse && nextLessons[lastCourse.id]) ?? nextLessons[courses.find((c) => c.isEnrolled)?.id ?? courses[0]?.id ?? ""] ?? null;
   const week = schedule && <Week week={schedule.week} due={homework.flatMap((t) => (t.dueDate ? [dayKey(new Date(t.dueDate))] : []))} />;
   const weekPhone = week && <div className="lg:hidden">{week}</div>;
-  const hero = <Hero name={user.name} schedule={schedule} task={homework[0] ?? null} resume={resume} started={!!lastLesson} shop={shop} />;
+  const hero = <Hero name={user.name} schedule={schedule} task={homework.find((t) => !t.far) ?? null} resume={resume} started={!!lastLesson} shop={shop} />;
 
   return (
     <div onClickCapture={playTagged} className={`${beVietnam.variable} ${palette.theme} bg-white font-[family-name:var(--font-bvp)] text-[#16224D]`}>
@@ -145,7 +145,6 @@ function Hero({ name, schedule, task, resume, started, shop }: { name?: string |
           {task.dueDate && <span data-testid="hero-due" className={cn("mt-1 block text-[14.5px]", dueInfo(task.dueDate).urgent ? "text-[#FFCE57]" : "text-[#D3DCFF]")}>{dueInfo(task.dueDate).note}</span>}
         </p>
       )}
-      {!task && resume && <p className="mt-4 max-w-[400px] text-[15.5px] font-bold leading-[1.4] [overflow-wrap:anywhere]">{resume.title}</p>}
       <Link
         href={href}
         data-sound="click"

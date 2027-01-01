@@ -11,6 +11,8 @@ export interface HomeTodoItem {
   dueDate: Date | null;
   /** Đề BTVN (loại HOMEWORK) còn được +xu nộp bài nếu nộp bây giờ: còn hạn, hoặc chưa đặt hạn mà bài giao trong 30 ngày */
   xu?: boolean;
+  /** Chỉ ở homework: hạn còn xa, khung đầu trang chưa nhắc */
+  far?: boolean;
 }
 
 export interface HomeRecentResult {
@@ -21,8 +23,11 @@ export interface HomeRecentResult {
   completedAt: Date;
 }
 
-/** Bài quá hạn chưa lâu vẫn nhắc ở trang chủ */
-const LATE_DAYS = 14;
+/** Bài quá hạn chỉ nhắc ở trang chủ trong 8 ngày rồi biến mất (thầy chốt 01/01/2027) */
+const LATE_DAYS = 8;
+/** Hạn trong 14 ngày là sắp đến; xa hơn thì nhường chỗ cho bài vừa quá hạn và bài mới giao */
+const SOON_DAYS = 14;
+const DAY = 86_400_000;
 const HOMEWORK_COUNT = 2;
 
 /**
@@ -31,7 +36,7 @@ const HOMEWORK_COUNT = 2;
  *   còn hạn (gần hạn nhất) → không có hạn (theo lộ trình) → đã quá hạn (mới quá hạn trước).
  *   Hạn là hạn HIỆU LỰC với học sinh (hạn riêng của lớp → hạn chung), xem lib/deadline.ts.
  * - homework: nhiều nhất hai bài của các buổi mới học (thầy chốt 31/12/2026), chọn trên TOÀN BỘ bài chưa nộp:
- *   còn hạn → vừa quá hạn (14 ngày) → BTVN chưa đặt hạn mới giao (30 ngày). Đề ôn không hạn nằm trong khoá học.
+ *   hạn trong 14 ngày → quá hạn chưa tới 8 ngày → BTVN chưa đặt hạn mới giao (30 ngày) → hạn xa hơn 14 ngày. Đề ôn không hạn nằm trong khoá học.
  * - "Kết quả gần đây": các lượt đã nộp mới nhất (điểm thang 10), mở thẳng màn chữa bài.
  */
 export async function getStudentHomeExtras(userId: string, courseIds: string[], limit = 4) {
@@ -114,15 +119,17 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
   });
   const todo = pending.slice(0, limit).map(toItem);
   const givenAt = (l: (typeof lessons)[number]) => Math.max(l.createdAt.getTime(), l.test?.createdAt.getTime() ?? 0);
+  const far = (l: (typeof lessons)[number]) => (dueOf(l)?.getTime() ?? 0) - now > SOON_DAYS * DAY;
   const homework = [
-    ...pending.filter((l) => group(dueOf(l)) === 0),
-    ...pending.filter((l) => group(dueOf(l)) === 2 && now - dueOf(l)!.getTime() <= LATE_DAYS * 86_400_000),
+    ...pending.filter((l) => group(dueOf(l)) === 0 && !far(l)),
+    ...pending.filter((l) => group(dueOf(l)) === 2 && now - dueOf(l)!.getTime() < LATE_DAYS * DAY),
     ...pending
       .filter((l) => !dueOf(l) && isFreshWork(new Date(givenAt(l))) && /BTVN|bài tập|kiểm tra/i.test((l.test?.title || l.title).normalize("NFC")))
       .sort((a, b) => givenAt(b) - givenAt(a)),
+    ...pending.filter(far),
   ]
     .slice(0, HOMEWORK_COUNT)
-    .map(toItem);
+    .map((l) => ({ ...toItem(l), far: far(l) }));
 
   // Mỗi đề chỉ lấy lượt nộp mới nhất
   const seen = new Set<string>();

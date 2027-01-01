@@ -12,7 +12,6 @@ import type { PendingLeave } from "@/lib/parent-app/leaves";
 import type { OverrideRow } from "@/lib/parent-app/overrides";
 import { AttendanceRoster } from "./AttendanceRoster";
 import { ScheduleEditor } from "./ScheduleEditor";
-import { TopicsEditor } from "./TopicsEditor";
 import { OverridesEditor } from "./OverridesEditor";
 import { LeavesPanel } from "./LeavesPanel";
 import { PickupPanel } from "./PickupPanel";
@@ -40,8 +39,6 @@ export interface AttendanceManagerProps {
   plans: PlanRow[];
   allSchedules: ClassScheduleBlock[];
   students: PickableStudent[];
-  /** Bài sẽ học theo ngày, 14 ngày tới */
-  topics: Record<string, string>;
 }
 
 /**
@@ -137,7 +134,6 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       ) : p.tab === "schedule" ? (
         <>
           <ScheduleEditor key={cls.id} classId={cls.id} className={cls.name} items={p.schedule} onSaved={() => router.refresh()} />
-          <TopicsEditor key={`tp-${cls.id}`} classId={cls.id} className={cls.name} items={p.schedule} overrides={p.overrides} topics={p.topics} today={p.today} />
           <StudentPlans key={`pl-${cls.id}`} classId={cls.id} className={cls.name} plans={p.plans} schedules={p.allSchedules} students={p.students} onChanged={() => router.refresh()} />
           <OverridesEditor key={`ov-${cls.id}`} classId={cls.id} className={cls.name} classes={p.classes} overrides={p.overrides} today={p.today} />
         </>

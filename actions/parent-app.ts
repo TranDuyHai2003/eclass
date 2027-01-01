@@ -6,7 +6,6 @@ import { demoGuard } from "@/lib/demo";
 import { AnnouncementError, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/lib/parent-app/announcements";
 import { LeaveError, decideLeave } from "@/lib/parent-app/leaves";
 import { AttendanceError } from "@/lib/attendance/save-error";
-import { saveTopic } from "@/lib/attendance/topics";
 import { OverrideError, createOverride, deleteOverride } from "@/lib/parent-app/overrides";
 import { RemarkError, saveRemark } from "@/lib/parent-app/remarks";
 import { FeeError, deleteFee, fmtVnd, markFeePaid, recordFeePayment, setFees } from "@/lib/parent-app/fees";
@@ -66,15 +65,6 @@ export async function deleteOverrideAction(id: string) {
     await deleteOverride(id);
     revalidatePath("/teacher/attendance");
     return { message: "Đã xoá." };
-  });
-}
-
-// ---- Bài sẽ học ----
-export async function saveTopicAction(classId: string, day: string, title: string) {
-  return guarded(async () => {
-    await saveTopic(classId, day, title);
-    revalidatePath("/teacher/attendance");
-    return {};
   });
 }
 

@@ -566,7 +566,6 @@ model StudyClass {
   sessionOverrides     SessionOverride[]
   pickupNotices        PickupNotice[]
   studentSlots         StudentScheduleSlot[]
-  sessionTopics        SessionTopic[]
 }
 
 /// Hạn nộp riêng của một đề cho một lớp
@@ -1076,19 +1075,6 @@ model StudentScheduleSlot {
 
   @@unique([studentId, classId, weekday])
   @@index([classId, weekday])
-}
-
-/// Bài sẽ học của một buổi, thầy ghi trước (hiện trên trang chủ học sinh)
-model SessionTopic {
-  id         String     @id @default(cuid())
-  classId    String
-  /// "YYYY-MM-DD" giờ VN
-  day        String
-  title      String
-  updatedAt  DateTime   @updatedAt
-  studyClass StudyClass @relation(fields: [classId], references: [id], onDelete: Cascade)
-
-  @@unique([classId, day])
 }
 
 /// Lịch học cố định theo tuần của lớp. Mỗi dòng là một buổi trong tuần. Chưa có ngoại lệ (nghỉ lễ, học bù).
