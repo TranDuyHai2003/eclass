@@ -11,7 +11,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -35,7 +35,7 @@ const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "po
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 
 // ---- Kết quả
@@ -551,7 +551,6 @@ try {
     expect(await s.ev(`return document.querySelectorAll('[data-testid="rates-table"] > div').length >= 4`), "bảng tỉ lệ thiếu bậc");
     await s.ev(`document.querySelector('[role="dialog"] button[aria-label], [role="dialog"] [data-slot="dialog-close"]')?.click()`);
     await sleep(400);
-    const before = await balanceOf(data.student.id);
     const ok = await s.ev(`const b=document.querySelector('[data-testid="open-xu"]'); if(!b||b.disabled) return false; b.click(); return true;`);
     expect(ok, "không bấm được Mở Rương Xu");
     expect(await s.ev(`return document.querySelector('[data-testid="gacha-scene"]')?.dataset.phase`) === "shaking", "rương không lắc");
@@ -563,7 +562,8 @@ try {
     const w = await prisma.pointWallet.findUnique({ where: { userId: data.student.id } });
     const sum = (await prisma.pointLedger.aggregate({ where: { userId: data.student.id, currency: "XU" }, _sum: { amount: true } }))._sum.amount;
     expect(w.balance === sum, `ví ${w.balance} ≠ sổ ${sum}`);
-    expect(w.balance <= before - 600 + 600, "trừ xu sai");
+    // Rương có thể trúng nhiều hơn 600 xu nên không so số dư; phải có đúng một dòng trừ 600
+    expect((await prisma.pointLedger.count({ where: { key: `GACHA:${pull.id}`, amount: -600 } })) === 1, "trừ xu sai");
     expect(/còn 2\/3 hôm nay/.test(await s.text()), "bộ đếm lượt/ngày không giảm");
     await s.screenshot(path.join(SHOTS, "gacha-result.png"));
   });
@@ -807,7 +807,7 @@ try {
     expect(fit.aside <= fit.vw && fit.card <= fit.vw && fit.scroll, `danh mục / thẻ tràn màn hình 320px: ${JSON.stringify(fit)}`);
     // Hồi quy 24/11 + 26/11: khung vẽ tay (Băng Tinh…) trên thẻ điện thoại là ảnh tách nền phủ đúng ô (không lệch sang ô bên cạnh, không bị cắt tròn)
     await s.ev(`document.querySelector('[data-testid="cat-frame"]').click()`);
-    await sleep(300);
+    for (let i = 0; i < 20 && !(await s.ev(`const i=document.querySelector('[data-item="frame-ice"] img[data-frame-cut="frame-ice"]'); i?.scrollIntoView({block:"center"}); return i?.naturalWidth > 0`)); i++) await sleep(250);
     const ice = await s.ev(`const i=document.querySelector('[data-testid="item-card"][data-item="frame-ice"] img[data-frame-cut="frame-ice"]'); if(!i) return "none"; const r=i.getBoundingClientRect(), p=i.parentElement.getBoundingClientRect(); return { w: Math.round(r.width), pw: Math.round(p.width), cx: Math.round(r.left + r.width/2 - p.left - p.width/2), loaded: i.complete && i.naturalWidth > 0 }`);
     expect(ice !== "none" && ice.loaded && ice.w >= ice.pw && ice.w <= ice.pw * 1.1 && Math.abs(ice.cx) <= 1, `khung Băng Tinh vẽ sai: ${JSON.stringify(ice)}`);
     await s.ev(`document.querySelector('[data-testid="cat-all"]').click()`);
