@@ -101,16 +101,16 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
               <img src="/covers/may-bay.svg" alt="" width={470} height={220} className="pointer-events-none absolute -top-3 right-0 h-auto w-[100px] sm:hidden xl:block xl:right-[190px] xl:w-[210px]" />
               <div className="relative min-w-0 [overflow-wrap:anywhere] sm:space-y-1.5 xl:max-w-[55%]">
                 <h1 className="text-2xl font-extrabold tracking-[-0.02em] sm:text-3xl">Khóa học</h1>
-                <p className={cn("text-[#4E5C80]", !query && "hidden sm:block")}>{query ? `Tìm thấy ${courses.length} khóa học cho "${query}"` : "Chọn lớp của em rồi bắt đầu học cùng thầy."}</p>
+                {query && <p className="text-[#4E5C80]">{`Tìm thấy ${courses.length} khóa học cho "${query}"`}</p>}
               </div>
-              <p className="flex w-full gap-4 text-sm sm:w-auto text-[#4E5C80]" data-testid="courses-stats">
+              {!single && <p className="flex w-full gap-4 text-sm sm:w-auto text-[#4E5C80]" data-testid="courses-stats">
                 <span>
                   <b className="text-lg text-[#17234B]">{courses.length}</b> khóa học
                 </span>
                 <span>
                   <b className="text-lg text-[#17234B]">{totalLessons}</b> bài học
                 </span>
-              </p>
+              </p>}
             </div>
 
             {resume && resumeCover && (

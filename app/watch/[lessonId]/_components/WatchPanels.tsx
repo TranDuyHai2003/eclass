@@ -13,17 +13,15 @@ import { cn } from "@/lib/utils";
 export function WatchPanels({
   curriculum,
   discussion,
-  progress,
   commentCount,
 }: {
   curriculum: ReactNode;
   discussion: ReactNode;
-  progress: number;
   commentCount: number;
 }) {
   const [tab, setTab] = useState<"content" | "discussion">("content");
   const tabs = [
-    { key: "content" as const, label: "Nội dung", longLabel: "Nội dung khoá học", icon: ListVideo, badge: `${progress}%` },
+    { key: "content" as const, label: "Nội dung", longLabel: "Nội dung khoá học", icon: ListVideo, badge: null },
     { key: "discussion" as const, label: "Thảo luận", longLabel: "Thảo luận", icon: MessageSquare, badge: String(commentCount) },
   ];
 
@@ -49,14 +47,14 @@ export function WatchPanels({
             <t.icon className="h-4 w-4 shrink-0" />
             <span className="truncate sm:hidden">{t.label}</span>
             <span className="truncate hidden sm:inline">{t.longLabel}</span>
-            <span
+            {t.badge !== null && <span
               className={cn(
                 "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-extrabold leading-none",
                 tab === t.key ? "bg-white/20 text-white" : "bg-blue-50 text-blue-600",
               )}
             >
               {t.badge}
-            </span>
+            </span>}
           </button>
         ))}
       </div>

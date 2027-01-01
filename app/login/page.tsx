@@ -21,7 +21,6 @@ export default async function LoginPage() {
             <span aria-hidden>✦</span>
           </div>
           <h1>Chào mừng trở lại</h1>
-          <p className={styles.sub}>Đăng nhập để tiếp tục học cùng thầy.</p>
           <LoginForm />
           <p className={styles.terms}>
             Khi đăng nhập, bạn đồng ý với{" "}

@@ -104,7 +104,7 @@ try {
   await step("Chương đang học được đánh dấu, mỗi chương có x/y bài, tiến độ chỉ hiện một chỗ", async () => {
     const cur = await b.ev(`return [...document.querySelectorAll('[data-current-chapter]')].map(e=>e.innerText)`);
     expect(cur.length === 1 && /Chương 1: Hàm số/.test(cur[0]) && /Đang học/.test(cur[0]) && /0\/2 bài/.test(cur[0]), `chương đang học sai: ${JSON.stringify(cur)}`);
-    expect(await b.waitText(/0\/3 bài · 0%/, 3000), "thiếu 'x/y bài · %' ở đầu danh sách");
+    expect(await b.waitText(/0\/3 bài/, 3000), "thiếu 'x/y bài' ở đầu danh sách");
     const progressBars = await b.ev(`return document.querySelectorAll('[role="progressbar"]').length`);
     expect(progressBars === 1, `có ${progressBars} thanh tiến độ`);
   });
@@ -121,7 +121,7 @@ try {
     await b.click(/Hoàn thành bài/, '[data-testid="lesson-complete"]');
     for (let i = 0; i < 30 && !(await b.ev(`return document.querySelector('[data-testid="lesson-complete"]')?.getAttribute("aria-pressed")==="true"`)); i++) await sleep(500);
     expect(await b.waitText(/Đã hoàn thành/, 5000), "nút không chuyển sang Đã hoàn thành");
-    expect(await b.waitText(/1\/3 bài · 33%/, 8000), "tiến độ khoá không cập nhật");
+    expect(await b.waitText(/1\/3 bài/, 8000), "tiến độ khoá không cập nhật");
     const p = await prisma.progress.findUnique({ where: { userId_lessonId: { userId: student.id, lessonId: l2.id } } });
     expect(p?.isCompleted, "DB chưa ghi hoàn thành");
   });

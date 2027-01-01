@@ -75,9 +75,38 @@
 @keyframes hop { to { transform: translateY(-3px); } }
 @keyframes wave { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
 
+/* Bóng nói của Lucky: bật ra lúc chú chó ngó ra khỏi cửa, mờ đi trước khi đổi câu */
+.says {
+  position: absolute;
+  right: -6px;
+  bottom: 110px;
+  z-index: 2;
+  width: max-content;
+  max-width: 124px;
+  box-shadow: 0 4px 0 rgba(20, 16, 70, 0.28);
+  transform-origin: 78% 100%;
+  animation: says 7s ease-out both;
+}
+.says::after {
+  content: "";
+  position: absolute;
+  right: 26px;
+  bottom: -8px;
+  width: 15px;
+  height: 10px;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 0, 35% 100%);
+}
+@keyframes says {
+  0%, 22% { opacity: 0; transform: scale(0.6); }
+  28% { opacity: 1; transform: scale(1.06); }
+  32%, 94% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: none; }
+}
+
 /* Máy tắt hiệu ứng: chú chó đứng yên ngoài cửa giơ tay, chỉ cử động khi học sinh tự di chuột hoặc chạm vào */
 @media (prefers-reduced-motion: reduce) {
-  .shop :is(.dog, .arm, .tail, .inside) { animation: none !important; }
+  .shop :is(.dog, .arm, .tail, .inside, .says) { animation: none !important; }
   .shop:is(:hover, :focus-within) .arm { animation: wave 0.5s ease-in-out infinite alternate !important; }
   .shop:is(:hover, :focus-within) .tail { animation: wag 0.35s ease-in-out infinite alternate !important; }
   .shop:is(:hover, :focus-within) .house { transition: transform 0.3s, filter 0.3s !important; }

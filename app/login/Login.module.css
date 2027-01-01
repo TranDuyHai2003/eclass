@@ -97,12 +97,8 @@
     font-weight: 800;
     text-align: center;
   }
-  .sub {
-    font-size: 14px;
-    color: #5a6781;
-    margin: 0 0 29px;
-    text-align: center;
-    font-weight: 400;
+  .panel h1 + form {
+    margin-top: 22px;
   }
   .group label {
     font-size: 14px;
@@ -212,9 +208,8 @@
       letter-spacing: -0.85px;
       margin-top: 9px;
     }
-    .sub {
-      font-size: 13px;
-      margin-bottom: 23px;
+    .panel h1 + form {
+      margin-top: 16px;
     }
     .className {
       font-size: 11px;
@@ -247,9 +242,6 @@
       font-family: inherit;
       font-size: 23px;
     }
-    .sub {
-      font-size: 12px;
-    }
   }
   @media (max-height: 700px) {
     .stage {
@@ -260,8 +252,8 @@
       padding-top: 22px;
       padding-bottom: 20px;
     }
-    .sub {
-      margin-bottom: 15px;
+    .panel h1 + form {
+      margin-top: 10px;
     }
     .group + .group {
       margin-top: 12px;
@@ -282,8 +274,8 @@
       padding-top: 23px;
       padding-bottom: 21px;
     }
-    .sub {
-      margin-bottom: 17px;
+    .panel h1 + form {
+      margin-top: 12px;
     }
     .new {
       margin-top: 16px;
@@ -309,8 +301,8 @@
       padding-top: 10px;
       margin-top: 11px;
     }
-    .sub {
-      margin-bottom: 12px;
+    .panel h1 + form {
+      margin-top: 8px;
     }
     .panel h1 {
       font-family: inherit;

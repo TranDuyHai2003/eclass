@@ -23,6 +23,7 @@ import { EXAM_DATE } from "../HomePromo";
 import { GoosePoster } from "../GoosePoster";
 import { PickupPing } from "./PickupPing";
 import { BookShelf } from "./BookShelf";
+import { LuckySays } from "./LuckySays";
 import { ShopDog } from "./ShopDog";
 import { Streak } from "./Streak";
 import shopFx from "./Shop.module.css";
@@ -225,7 +226,7 @@ function Tasks({ todo, todoTotal, streak, userId, wide }: { wide: boolean; todo:
             const due = dueInfo(t.dueDate);
             return (
               <li key={t.lessonId} className="min-w-0">
-                <Link href={`/watch/${t.lessonId}`} prefetch={false} data-sound="click" className={cn("group flex h-full min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#F6F3FF] py-2.5 pl-2.5 pr-3.5 transition-colors hover:bg-[#ECE6FF]", focus)}>
+                <Link href={`/watch/${t.lessonId}`} data-sound="click" className={cn("group flex h-full min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#F6F3FF] py-2.5 pl-2.5 pr-3.5 transition-colors hover:bg-[#ECE6FF]", focus)}>
                   <span aria-hidden className="w-[52px] shrink-0 self-center overflow-hidden rounded-xl bg-white text-center shadow-[0_2px_0_#DCD5F6]">
                     <span className={cn("block text-[12px] font-bold leading-[20px] text-white", due.urgent ? "bg-[#C8402A]" : "bg-[#324FD6]")}>{due.date ? due.day : "Hạn"}</span>
                     <span className="block text-[19px] font-extrabold leading-[34px] tabular-nums">{due.date ? Number(due.date.slice(0, 2)) : "–"}</span>
@@ -314,7 +315,7 @@ function Book({ book, grade }: { book: HomeBook; grade: number | null }) {
           <Link href={BOOK_PATH} prefetch={false} data-testid="book-link" className="after:absolute after:inset-0 after:rounded-[22px] focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-[#B9742F]">Sổ lỗi của em</Link>
         </h2>
         <p className="mt-0.5 text-sm text-[#7A4B12]">
-          {book.total === 0 ? "Câu em làm sai sẽ tự lên kệ này." : book.fixed > 0 ? `Bảy ngày qua em gỡ được ${book.fixed} câu.` : book.due > 0 ? "Hôm nay thử một câu thôi." : "Mở ra xem lại câu em đã ghi."}
+          {book.total === 0 ? "Câu em làm sai sẽ tự lên kệ này." : book.fixed > 0 ? `Bảy ngày qua em gỡ được ${book.fixed} câu.` : book.due > 0 ? "" : "Mở ra xem lại câu em đã ghi."}
         </p>
         <div className="mt-auto pt-3">
           {book.due > 0 ? (
@@ -353,14 +354,23 @@ const GIFT_ART: [RegExp, string][] = [
   [/vé|thẻ|pass|voucher|miễn/i, "the"],
   [/vở|sách|sổ/i, "vo"],
 ];
-function giftArt(title: string, i: number) {
-  return GIFT_ART.find(([re]) => re.test(title))?.[1] ?? ["qua", "qua-2", "qua-3"][i % 3];
+const BOXES = ["qua", "qua-2", "qua-3"];
+/** Ba món cho tủ kính, không món nào trùng hình món nào; thiếu hình khác nhau thì món còn lại để trong hộp quà */
+function pickGifts<T extends { title: string }>(all: T[]) {
+  const out: { gift: T; art: string }[] = [];
+  const add = (gift: T, art?: string) => {
+    if (out.length < 3 && art && !out.some((x) => x.art === art || x.gift === gift)) out.push({ gift, art });
+  };
+  const box = () => BOXES.find((b) => !out.some((x) => x.art === b));
+  for (const g of all) add(g, GIFT_ART.find(([re]) => re.test(g.title))?.[1] ?? box());
+  for (const g of all) add(g, box());
+  return out;
 }
 
 /** Cửa tiệm đứng trên con phố của tranh đầu trang (tiem-qua.svg, 332x246, đáy là mép vỉa hè): cả khối bấm được, rê chuột thì cửa mở và quà nhún */
 function Shop({ points }: { points: PointsCardData }) {
   const { goal, balance, shop } = points;
-  const items = [...(goal ? [{ ...goal, id: "goal" }] : []), ...shop].slice(0, 3);
+  const items = pickGifts([...(goal ? [{ ...goal, id: "goal" }] : []), ...shop]);
   return (
     <section data-testid="hero-shop" data-sound="bell" className={cn("group relative isolate mx-auto mt-7 h-[306px] w-[316px] md:absolute md:bottom-0 md:right-[72px] md:mt-0", shopFx.shop)}>
       <span aria-hidden className={shopFx.glow} />
@@ -372,9 +382,9 @@ function Shop({ points }: { points: PointsCardData }) {
           <Link href="/rewards" prefetch={false} className="focus-visible:outline-none focus-visible:underline">Tiệm quà</Link>
         </h2>
         <ul className="absolute left-1/2 top-[148px] -ml-[122px] flex w-[176px] justify-center gap-1">
-          {items.map((r, i) => (
+          {items.map(({ gift: r, art }, i) => (
             <li key={r.id} className="relative w-14 text-center">
-              <span className="block h-[56px] bg-contain bg-bottom bg-no-repeat transition-transform duration-300 group-hover:-translate-y-1.5" style={{ backgroundImage: `url(/shop-art/mon/${giftArt(r.title, i)}.svg)`, transitionDelay: `${i * 60}ms` }} />
+              <span className="block h-[56px] bg-contain bg-bottom bg-no-repeat transition-transform duration-300 group-hover:-translate-y-1.5" style={{ backgroundImage: `url(/shop-art/mon/${art}.svg)`, transitionDelay: `${i * 60}ms` }} />
               {r.id === "goal" && <Heart aria-hidden className="absolute -right-0.5 -top-2 h-[19px] w-[19px] fill-[#F0527F] text-white" strokeWidth={2.4} />}
               <span className="sr-only">{r.id === "goal" && "Quà em mong muốn: "}{r.title}, {xuText(r.price)} xu{r.price <= balance && ", em đủ xu đổi"}</span>
               <span aria-hidden className={cn("mx-auto mt-[17px] block w-fit whitespace-nowrap rounded-[5px] px-1 font-extrabold leading-[18px] tabular-nums", r.price <= balance ? "bg-[#FFCE57] text-[#5A2A00]" : "bg-[#FFF6E6] text-[#7A2F2A]", r.price >= 100000 ? "text-[12px]" : "text-[12px]")}>{xuText(r.price)}</span>
@@ -389,6 +399,7 @@ function Shop({ points }: { points: PointsCardData }) {
           </span>
           <span className={shopFx.inside}><ShopDog fx={shopFx} /></span>
         </span>
+        <LuckySays className={shopFx.says} />
       </div>
       <div className="flex justify-center pt-[9px]">
         {/* Có quà mong muốn thì viên xu thành thanh tiến độ tới món đó */}

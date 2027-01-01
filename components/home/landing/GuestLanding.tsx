@@ -55,7 +55,6 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             <h1 className="text-balance text-3xl font-extrabold leading-[1.2] tracking-[-0.02em] sm:text-[44px] xl:text-[52px]">
               Học toán THPT dễ hiểu, <span className="text-[#324FD6]">có lộ trình</span>
             </h1>
-            <p className="max-w-[540px] text-base leading-relaxed text-[#45567A] sm:text-lg">Xem bài giảng, làm đề, xem lời giải từng câu và theo dõi tiến bộ mỗi tuần.</p>
             <ul className="flex flex-col gap-3">
               {features.map((f) => (
                 <li key={f.text} className="flex items-center gap-3 font-semibold text-[#21345C]">

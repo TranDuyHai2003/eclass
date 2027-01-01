@@ -127,14 +127,12 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
       {decor ? (
         <div className="flex flex-col gap-1.5">
           <h1 className="text-2xl font-extrabold tracking-tight text-[#17234B] sm:text-3xl">Hồ sơ của tôi</h1>
-          <p className="text-[#5F5B73]">Tuỳ chỉnh nhân vật, thú cưng và danh hiệu hiển thị với bạn bè trên Bảng Vàng.</p>
         </div>
       ) : (
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
             Hồ sơ của bạn
           </h1>
-          <p className="text-slate-500 font-medium text-sm">Quản lý tên hiển thị, ảnh đại diện và mật khẩu.</p>
         </div>
       )}
 
