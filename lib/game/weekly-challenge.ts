@@ -1,9 +1,10 @@
 /**
- * Banner "Thử thách tuần" ở hộp Bảng Vàng của Tiệm Quà — dựng từ dữ liệu thật của ví (chuỗi tuần),
+ * Banner "Thử thách tuần" ở hộp Bảng Vàng của Tiệm Quà — dựng từ chuỗi tuần thật (lib/points/streak.ts),
  * không bịa sự kiện. Thuần (không Prisma) để test được.
  */
 import { getVietnamWeekStart } from "@/lib/ranking/history-engine";
 import { POINTS } from "@/lib/points/config";
+import type { WeekStreak } from "@/lib/points/streak";
 
 const DAY = 86_400_000;
 
@@ -22,27 +23,16 @@ export function daysLeftInWeek(now: Date = new Date()): number {
 
 const streakPays = () => Object.values(POINTS.streak.milestones).some((v) => v > 0) || POINTS.streak.every4WeeksAfter12 > 0;
 
-export function weeklyChallenge(
-  w: { weekActivities: number; weekTarget: number; thisWeekCounted: boolean; weekStreak: number },
-  now: Date = new Date(),
-): WeeklyChallenge {
-  const left = daysLeftInWeek(now);
-  const done = w.thisWeekCounted || w.weekActivities >= w.weekTarget;
-  const streak = w.weekStreak > 0 ? ` Chuỗi hiện tại: ${w.weekStreak} tuần 🔥` : "";
-  if (done) {
-    return {
-      title: "Thử thách tuần: đã hoàn thành ✅",
-      text: `Tuần này bạn đã nộp đủ ${w.weekTarget} bài, chuỗi được giữ.${streak}`,
-      badge: `Còn ${left} ngày`,
-      done: true,
-    };
-  }
-  const need = Math.max(0, w.weekTarget - w.weekActivities);
+export function weeklyChallenge(s: WeekStreak, now: Date = new Date()): WeeklyChallenge {
+  const badge = `Còn ${daysLeftInWeek(now)} ngày`;
+  const streak = s.weeks > 0 ? ` Chuỗi hiện tại: ${s.weeks} tuần.` : "";
+  if (s.lit) return { title: "Thử thách tuần: đã hoàn thành", text: `Tuần này em đã nộp đủ ${s.total} bài về nhà.${streak}`, badge, done: true };
+  if (s.total === 0) return { title: "Thử thách tuần", text: `Tuần này chưa có bài về nhà nào tới hạn.${streak}`, badge, done: false };
   return {
-    title: "Thử thách tuần: giữ chuỗi 🔥",
+    title: "Thử thách tuần: giữ chuỗi",
     // Thưởng mốc chuỗi tuần mặc định 0 xu từ 26/11 → chỉ hứa thưởng khi admin bật lại (28/11: thầy thấy câu hứa sai)
-    text: `Nộp thêm ${need} bài trong tuần này (đang ${w.weekActivities}/${w.weekTarget}) để giữ chuỗi${streakPays() ? " và nhận thưởng mốc tuần" : ""}.${streak}`,
-    badge: `Còn ${left} ngày`,
+    text: `Nộp thêm ${s.total - s.done} bài trong tuần này (đang ${s.done}/${s.total}) để chuỗi lên ${s.weeks + 1} tuần${streakPays() ? " và nhận thưởng mốc tuần" : ""}.`,
+    badge,
     done: false,
   };
 }

@@ -13,6 +13,7 @@ import { HomePromo } from "../HomePromo";
 import { GoosePoster } from "../GoosePoster";
 import type { PointsCardData } from "@/lib/points/queries";
 import type { HomeRecentResult, HomeTodoItem } from "@/lib/home/student-home";
+import type { WeekStreak } from "@/lib/points/streak";
 import type { HomeSchedule } from "@/lib/home/schedule";
 import type { HomeBook } from "@/lib/redo/saved";
 import type { StudentPickupState } from "@/lib/parent-app/pickup";
@@ -35,6 +36,7 @@ export function Dashboard({
   redo,
   schedule,
   nextLessons,
+  streak,
 }: {
   user: any;
   courses: any[];
@@ -57,6 +59,8 @@ export function Dashboard({
   schedule?: HomeSchedule | null;
   /** Bài kế tiếp theo mã khoá */
   nextLessons?: Record<string, { id: string; title: string }>;
+  /** Chuỗi tuần nộp đủ bài */
+  streak?: WeekStreak | null;
 }) {
   applyGameConfig(gameConfig);
   const searchParams = useSearchParams();
@@ -89,6 +93,7 @@ export function Dashboard({
         redo={redo ?? null}
         schedule={schedule ?? null}
         nextLessons={nextLessons ?? {}}
+        streak={streak ?? null}
       />
     );
   }

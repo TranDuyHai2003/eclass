@@ -1,6 +1,7 @@
 import { POINTS, homeworkXuOpen } from "./config";
 import { dueStatus, effectiveDueDate } from "@/lib/deadline";
-import { awardOnce, isEligibleStudent, lockWallet, revokeKey, runPointsSafely, updateWeekStreak } from "./engine";
+import { awardOnce, isEligibleStudent, lockWallet, revokeKey, runPointsSafely } from "./engine";
+import { updateWeekStreak } from "./streak";
 import type { Tx } from "./engine";
 import { checkSubmitQuests, runQuestsSafely } from "@/lib/game/quests";
 import { homeworkDueFor } from "./homework";

@@ -2,13 +2,14 @@
 
 import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
-import { Check, ChevronRight, Play } from "lucide-react";
+import { Check, ChevronRight, Heart, Play } from "lucide-react";
 import palette from "@/components/course/CourseTheme.module.css";
 import { beVietnam } from "@/lib/fonts/be-vietnam";
 import { play, type SoundName } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { canUseShop } from "@/lib/points/shop-access";
 import type { PointsCardData } from "@/lib/points/queries";
+import type { WeekStreak } from "@/lib/points/streak";
 import type { HomeSchedule } from "@/lib/home/schedule";
 import type { HomeRecentResult, HomeTodoItem } from "@/lib/home/student-home";
 import type { HomeBook } from "@/lib/redo/saved";
@@ -23,6 +24,7 @@ import { GoosePoster } from "../GoosePoster";
 import { PickupPing } from "./PickupPing";
 import { BookShelf } from "./BookShelf";
 import { ShopDog } from "./ShopDog";
+import { Streak } from "./Streak";
 import shopFx from "./Shop.module.css";
 
 type HomeCourse = CourseTileData & { progress?: number; isEnrolled?: boolean };
@@ -42,6 +44,7 @@ export interface StudentHomeProps {
   schedule: HomeSchedule | null;
   /** Bài kế tiếp theo mã khoá */
   nextLessons: Record<string, { id: string; title: string }>;
+  streak: WeekStreak | null;
 }
 
 /** Viền chung của mọi khối: nét tím nhạt, cạnh dưới dày hơn (thầy muốn nền viền khác đi mà không rối, 01/01/2027) */
@@ -52,11 +55,11 @@ const btn = cn("inline-flex min-h-11 items-center justify-center rounded-xl px-[
 const more = cn("inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-lg text-sm font-bold text-[#2C48CC] hover:text-[#1D2F96]", focus);
 const h2 = "text-[19px] font-extrabold tracking-[-0.01em]";
 /** Giữ "(28 CÂU)" và "BÀI 2.2" liền một khối khi xuống dòng */
-const solid = (t: string) => t.replace(/\((\d+) (câu)\)/i, "($1\u00a0$2)").replace(/(bài) (\d)/i, "$1\u00a0$2");
+const solid = (t: string) => t.replace(/\((\d+) (câu)\)/i, "($1\u00a0$2)").replace(/(bài|phiếu) (\d)/gi, "$1\u00a0$2");
 const xuText = (n: number) => n.toLocaleString("vi-VN");
 
 /** Trang chủ của học sinh (bản đoàn tàu, thầy chọn lại 01/01/2027): buổi học tới → hai bài về nhà → khoá học, sổ lỗi; cột phải là phần thưởng */
-export function StudentHome({ user, courses, lastLesson, points, extras, grade, pickup, redo, schedule, nextLessons }: StudentHomeProps) {
+export function StudentHome({ user, courses, lastLesson, points, extras, grade, pickup, redo, schedule, nextLessons, streak }: StudentHomeProps) {
   const shop = points && canUseShop(user) ? points : null;
   const recent = extras?.recent.length ? <Recent rows={extras.recent.slice(0, 5)} /> : null;
   const homework = extras?.homework ?? [];
@@ -64,7 +67,7 @@ export function StudentHome({ user, courses, lastLesson, points, extras, grade, 
   const exam = grade !== 10 && grade !== 11 && Date.now() < EXAM_DATE.getTime();
   const recentBelow = !!recent && Math.max(1, courses.length) + (redo ? 1 : 0) !== 3;
   const side = exam || (!!recent && !recentBelow);
-  const tasks = (extras || points) && <Tasks todo={homework} todoTotal={extras?.todoTotal ?? 0} points={points} wide={!side} />;
+  const tasks = (extras || streak) && <Tasks todo={homework} todoTotal={extras?.todoTotal ?? 0} streak={streak} userId={user.id} wide={!side} />;
   const lastCourse = lastLesson && courses.find((c) => c.title === lastLesson.courseTitle);
   const resume = (lastCourse && nextLessons[lastCourse.id]) ?? nextLessons[courses.find((c) => c.isEnrolled)?.id ?? courses[0]?.id ?? ""] ?? null;
   const week = schedule && <Week week={schedule.week} due={homework.flatMap((t) => (t.dueDate ? [dayKey(new Date(t.dueDate))] : []))} />;
@@ -92,7 +95,7 @@ export function StudentHome({ user, courses, lastLesson, points, extras, grade, 
                 {tasks && <div className={cn("grid min-w-0", side && "xl:col-span-2")}>{tasks}</div>}
                 {side && (
                   <div className="grid min-w-0 gap-[18px] sm:gap-6">
-                    {exam && <Countdown big={homework.length > 1 && (recentBelow || !recent)} />}
+                    {exam && <Countdown big={(homework.length > 1 || hasFlame(streak)) && (recentBelow || !recent)} />}
                     {!recentBelow && recent}
                   </div>
                 )}
@@ -199,30 +202,25 @@ function dueInfo(due: Date | string | null) {
   return { day: WEEKDAY[new Date(key).getUTCDay()], date: ddmm(d), note, urgent: late || left <= 1 };
 }
 
-/** wide: hai bài đứng cạnh nhau trên máy tính */
-function Tasks({ todo, todoTotal, points, wide }: { wide: boolean; todo: HomeTodoItem[]; todoTotal: number; points: PointsCardData | null }) {
-  const done = points ? Math.min(points.weekActivities, points.weekTarget) : 0;
+/** Em chưa từng có bài đặt hạn thì chưa hiện chuỗi */
+const hasFlame = (s: WeekStreak | null): s is WeekStreak => !!s && (s.weeks > 0 || s.total > 0 || s.lost > 0);
+
+/** wide: khung trải hết chiều ngang, hai bài đứng cạnh nhau trên màn rộng */
+function Tasks({ todo, todoTotal, streak, userId, wide }: { wide: boolean; todo: HomeTodoItem[]; todoTotal: number; streak: WeekStreak | null; userId?: string }) {
+  const flame = hasFlame(streak);
   return (
-    <section id="bai-can-lam" data-testid="student-tasks" className={card}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <h2 className={h2}>Bài về nhà</h2>
-        {points && (
-          <div className="flex items-center gap-2.5 text-[13.5px] text-[#46527C]">
-            <span aria-hidden className="flex shrink-0 gap-[5px]">
-              {Array.from({ length: points.weekTarget }, (_, i) => <span key={i} className={cn("h-2 w-6 rounded-full", points.thisWeekCounted || i < done ? "bg-[#F7A928]" : "bg-[#DDE5FB]")} />)}
-            </span>
-            {points.thisWeekCounted ? `Đã giữ chuỗi ${points.weekStreak} tuần` : `Thêm ${points.weekTarget - done} bài để ${points.weekStreak > 0 ? `giữ chuỗi ${points.weekStreak} tuần` : "có chuỗi tuần"}`}
-          </div>
-        )}
-      </div>
+    <section id="bai-can-lam" data-testid="student-tasks" className={cn(card, flame && "grid gap-4 md:grid-cols-[216px_minmax(0,1fr)] md:gap-6")}>
+      {hasFlame(streak) && <Streak streak={streak} userId={userId} />}
+      <div className="flex min-w-0 flex-col">
+      <h2 className={h2}>Bài về nhà</h2>
 
       {todo.length === 0 ? (
-        <p className="mt-2.5 flex min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#E9F7F2] p-2.5 pr-4 text-[15.5px] font-bold text-[#1F5F55]">
+        <p className={cn("mt-2.5 flex min-h-[76px] flex-1 items-center gap-3.5 rounded-2xl bg-[#E9F7F2] p-2.5 pr-4 text-[15.5px] font-bold text-[#1F5F55]", flame && "md:flex-col md:justify-center md:p-5 md:text-center md:text-[17px]")}>
           <span aria-hidden className="flex h-[54px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-[#2F9D92] text-white shadow-[0_2px_0_#1F7F78]"><Check className="h-7 w-7" strokeWidth={3.2} /></span>
           {todoTotal > 0 ? "Không có bài mới cần nộp. Bài cũ chưa làm vẫn ở trong khoá học." : "Không có bài nào đang chờ em."}
         </p>
       ) : (
-        <ul className={cn("mt-2.5 grid gap-2.5", wide && todo.length > 1 && "xl:grid-cols-2 xl:gap-4")}>
+        <ul className={cn("mt-2.5 grid flex-1 auto-rows-fr gap-2.5", wide && todo.length > 1 && "2xl:grid-cols-2 2xl:gap-4")}>
           {todo.map((t) => {
             const due = dueInfo(t.dueDate);
             return (
@@ -233,7 +231,7 @@ function Tasks({ todo, todoTotal, points, wide }: { wide: boolean; todo: HomeTod
                     <span className="block text-[19px] font-extrabold leading-[34px] tabular-nums">{due.date ? Number(due.date.slice(0, 2)) : "–"}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15.5px] font-bold leading-[1.4] [overflow-wrap:anywhere] group-hover:text-[#2338A9]">{solid(t.title)}</span>
+                    <span className={cn("block text-[15.5px] font-bold leading-[1.4] [overflow-wrap:anywhere] group-hover:text-[#2338A9]", flame && todo.length === 1 && "md:text-[19px]")}>{solid(t.title)}</span>
                     <span className={cn("block text-[13px] text-[#5B678F]", due.urgent && "text-[#B22F2A]")}>{due.date && <span className="sr-only">{due.day} {due.date}. </span>}{due.note}</span>
                   </span>
                   <span className={more}><span className="max-sm:sr-only">Làm bài</span> <ChevronRight className="h-4 w-4" aria-hidden /></span>
@@ -243,6 +241,7 @@ function Tasks({ todo, todoTotal, points, wide }: { wide: boolean; todo: HomeTod
           })}
         </ul>
       )}
+      </div>
     </section>
   );
 }
@@ -346,6 +345,7 @@ const Coin = () => <span aria-hidden className="inline-block h-[13px] w-[13px] s
 /** Quà vẽ chung một nét, chọn theo tên món (public/shop-art/mon). Không dùng ảnh chụp ở đây để tủ kính khỏi lẫn lộn, ảnh thật xem trong tiệm */
 const GIFT_ART: [RegExp, string][] = [
   [/bút|chì|tẩy|thước/i, "but"],
+  [/trà|sữa|nước|cà ?phê/i, "tra-sua"],
   [/kẹo|bánh|snack|sô ?cô ?la/i, "keo"],
   [/decal|sticker|nhãn dán|hình dán/i, "nhan-dan"],
   [/squ[iy]s|cầu|bóng|trứng/i, "bong"],
@@ -373,9 +373,10 @@ function Shop({ points }: { points: PointsCardData }) {
         </h2>
         <ul className="absolute left-1/2 top-[148px] -ml-[122px] flex w-[176px] justify-center gap-1">
           {items.map((r, i) => (
-            <li key={r.id} className="w-14 text-center">
+            <li key={r.id} className="relative w-14 text-center">
               <span className="block h-[56px] bg-contain bg-bottom bg-no-repeat transition-transform duration-300 group-hover:-translate-y-1.5" style={{ backgroundImage: `url(/shop-art/mon/${giftArt(r.title, i)}.svg)`, transitionDelay: `${i * 60}ms` }} />
-              <span className="sr-only">{r.title}, {xuText(r.price)} xu{r.price <= balance && ", em đủ xu đổi"}</span>
+              {r.id === "goal" && <Heart aria-hidden className="absolute -right-0.5 -top-2 h-[19px] w-[19px] fill-[#F0527F] text-white" strokeWidth={2.4} />}
+              <span className="sr-only">{r.id === "goal" && "Quà em mong muốn: "}{r.title}, {xuText(r.price)} xu{r.price <= balance && ", em đủ xu đổi"}</span>
               <span aria-hidden className={cn("mx-auto mt-[17px] block w-fit whitespace-nowrap rounded-[5px] px-1 font-extrabold leading-[18px] tabular-nums", r.price <= balance ? "bg-[#FFCE57] text-[#5A2A00]" : "bg-[#FFF6E6] text-[#7A2F2A]", r.price >= 100000 ? "text-[12px]" : "text-[12px]")}>{xuText(r.price)}</span>
             </li>
           ))}
@@ -390,7 +391,11 @@ function Shop({ points }: { points: PointsCardData }) {
         </span>
       </div>
       <div className="flex justify-center pt-[9px]">
-        <p className="flex h-[36px] items-center gap-2 rounded-full bg-[#2A2F7A] px-4 text-[19px] font-extrabold leading-none tabular-nums text-[#FFE9B0]"><Coin /><span>{xuText(balance)} <span className="text-[14px] font-bold">xu</span></span></p>
+        {/* Có quà mong muốn thì viên xu thành thanh tiến độ tới món đó */}
+        <p className="relative isolate flex h-[36px] items-center gap-2 overflow-hidden rounded-full bg-[#2A2F7A] px-4 text-[19px] font-extrabold leading-none tabular-nums text-[#FFE9B0]">
+          {goal && <span aria-hidden className="absolute inset-y-0 left-0 -z-10 bg-[#8A3F86]" style={{ width: `${Math.min(100, (balance / goal.price) * 100)}%` }} />}
+          <Coin /><span>{xuText(balance)}{goal && <span className="text-[14px] font-bold"> / {xuText(goal.price)}</span>} <span className="text-[14px] font-bold">xu</span></span>
+        </p>
       </div>
       <Link href="/rewards" prefetch={false} tabIndex={-1} aria-hidden className="absolute inset-0 z-10 [-webkit-tap-highlight-color:transparent]" />
     </section>

@@ -4,10 +4,8 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
-import { POINTS } from "@/lib/points/config";
 import { getHeaderPoints, getPointsCard, getPointsForAttempt, getShopAdminData, getStudentPointsPage, getTeacherRewardsPage } from "@/lib/points/queries";
 import { redeemInTx } from "@/lib/points/redemption";
-import { getWeekCode } from "@/lib/ranking/history-engine";
 import { createFixture, disconnect } from "../helpers/fixtures";
 
 const fx = createFixture();
@@ -21,7 +19,7 @@ describe("Trang Điểm thưởng của học sinh", () => {
     const s = await fx.user();
     const d = await getStudentPointsPage(s.id);
     assert.equal(d.wallet.balance, 0);
-    assert.equal(d.wallet.weekStreak, 0);
+    assert.equal(d.streak.weeks, 0);
     assert.equal(d.canEarn, true);
     assert.deepEqual(d.ledger, []);
     assert.equal(d.goal, null);
@@ -56,29 +54,6 @@ describe("Trang Điểm thưởng của học sinh", () => {
     const s = await fx.user({ isApproved: false });
     assert.equal((await getStudentPointsPage(s.id)).canEarn, false);
   });
-
-  test("chuỗi hiển thị: còn giữ nếu tuần gần nhất là tuần này/tuần trước; đứt thì hiện 0", async () => {
-    const mk = async (lastStreakWeek: string, streakFreezes = 0) => {
-      const s = await fx.user();
-      await prisma.pointWallet.create({ data: { userId: s.id, weekStreak: 5, lastStreakWeek, streakFreezes } });
-      return (await getStudentPointsPage(s.id)).wallet.weekStreak;
-    };
-    assert.equal(await mk(getWeekCode(new Date(), 0)), 5);
-    assert.equal(await mk(getWeekCode(new Date(), -1)), 5);
-    assert.equal(await mk(getWeekCode(new Date(), -2), 1), 5, "còn thẻ giữ chuỗi");
-    assert.equal(await mk(getWeekCode(new Date(), -2), 0), 0);
-    assert.equal(await mk(getWeekCode(new Date(), -3), 2), 0);
-  });
-
-  test("tiến độ tuần: đếm số lần nộp bài tuần này", async () => {
-    const s = await fx.user();
-    await fx.attempt((await fx.test()).id, s.id, 8);
-    await prisma.pointLedger.createMany({ data: [{ userId: s.id, amount: 3, source: "TEST_SCORE" }] });
-    const d = await getStudentPointsPage(s.id);
-    assert.equal(d.wallet.weekActivities, 1);
-    assert.equal(d.wallet.weekTarget, POINTS.streak.minActivities);
-    assert.equal(d.wallet.thisWeekCounted, false);
-  });
 });
 
 describe("Dải điểm trang chủ & màn kết quả", () => {
@@ -97,7 +72,7 @@ describe("Dải điểm trang chủ & màn kết quả", () => {
     const { shop, ...fresh } = await getPointsCard((await fx.user()).id);
     assert.ok(Array.isArray(shop));
     assert.deepEqual(fresh, {
-      balance: 0, gems: 0, lifetimeEarned: 0, weekStreak: 0, weekActivities: 0, weekTarget: POINTS.streak.minActivities, thisWeekCounted: false, goal: null,
+      balance: 0, gems: 0, lifetimeEarned: 0, goal: null,
     });
   });
 
@@ -171,18 +146,6 @@ describe("Chip điểm trên header", () => {
     assert.deepEqual(await getHeaderPoints(s.id), { balance: 0, lifetimeEarned: 0, gems: 0 });
     await fx.give(s.id, 30);
     assert.deepEqual(await getHeaderPoints(s.id), { balance: 30, lifetimeEarned: 30, gems: 0 });
-  });
-});
-
-describe("Thẻ chào trang chủ: tiến độ tuần", () => {
-  test("đếm lần nộp bài tuần này, chưa tính chuỗi", async () => {
-    const s = await fx.user();
-    await fx.attempt((await fx.test()).id, s.id, 8);
-    await prisma.homeworkSubmission.create({ data: { userId: s.id, lessonId: (await fx.homeworkLesson()).id, attachments: [] } });
-    await fx.attempt((await fx.test()).id, s.id, 8, new Date(Date.now() - 9 * 86400000)); // tuần trước
-    const card = await getPointsCard(s.id);
-    assert.equal(card.weekActivities, 2);
-    assert.equal(card.thisWeekCounted, false);
   });
 });
 

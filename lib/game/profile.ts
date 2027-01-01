@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getLevel } from "@/lib/points/levels";
+import { getWeekStreak } from "@/lib/points/streak";
 import { getAvatar } from "./inventory";
 import { ITEM_BY_ID } from "./items";
 
@@ -14,14 +15,14 @@ export async function getPublicProfile(viewerId: string, targetId: string) {
     select: {
       id: true, name: true, image: true, role: true, isApproved: true, isDemo: true, createdAt: true,
       studyClass: { select: { name: true, grade: true } },
-      pointWallet: { select: { balance: true, lifetimeEarned: true, gems: true, bestWeekStreak: true, weekStreak: true } },
+      pointWallet: { select: { balance: true, lifetimeEarned: true, gems: true } },
     },
   });
   if (!u) return null;
   const isSelf = viewerId === targetId;
   if (!isSelf && (u.role !== "STUDENT" || !u.isApproved || u.isDemo)) return null;
 
-  const [{ config, owned }, completedTests, tens, completedLessons, recent] = await Promise.all([
+  const [{ config, owned }, completedTests, tens, completedLessons, recent, streak] = await Promise.all([
     getAvatar(u.id),
     prisma.studentAttempt.count({ where: { userId: u.id, completedAt: { not: null } } }),
     prisma.studentAttempt.count({ where: { userId: u.id, completedAt: { not: null }, score: { gte: 10 } } }),
@@ -34,6 +35,7 @@ export async function getPublicProfile(viewerId: string, targetId: string) {
           select: { id: true, score: true, completedAt: true, test: { select: { title: true, lesson: { select: { id: true, title: true } } } } },
         })
       : Promise.resolve([]),
+    getWeekStreak(prisma, u.id),
   ]);
 
   // Hạng trong khối theo xu tích luỹ (chỉ khi có khối)
@@ -61,8 +63,8 @@ export async function getPublicProfile(viewerId: string, targetId: string) {
     lifetimeEarned: lifetime,
     balance: isSelf ? (u.pointWallet?.balance ?? 0) : null,
     gems: isSelf ? (u.pointWallet?.gems ?? 0) : null,
-    bestWeekStreak: u.pointWallet?.bestWeekStreak ?? 0,
-    weekStreak: u.pointWallet?.weekStreak ?? 0,
+    bestWeekStreak: streak.best,
+    weekStreak: streak.weeks,
     avatar: config,
     equippedTitle: config.title ? (ITEM_BY_ID[config.title]?.name ?? null) : null,
     ownedCount: owned.length,

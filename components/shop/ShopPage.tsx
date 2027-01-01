@@ -36,6 +36,7 @@ import { GoldModal } from "./ah/GoldSection";
 import { BagSection } from "./ah/BagSection";
 import { CustomizeModal } from "./ah/CustomizeModal";
 import { RewardArt, RewardPic } from "./ah/RewardArt";
+import { HeartIcon, WishCard } from "./ah/WishCard";
 import { QuestBoard, QuestUnlocked, type QuestRow } from "./ah/QuestBoard";
 import { QUESTS, CAT_PETS_PER_DAY } from "@/lib/game/quests-shared";
 import { claimCatQuest } from "@/actions/quests";
@@ -185,16 +186,14 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         name: user.name,
         canEarn: data.canEarn,
         todoCount: todoTotal,
-        weekActivities: wallet.weekActivities,
-        weekTarget: wallet.weekTarget,
-        thisWeekCounted: wallet.thisWeekCounted,
+        streak: data.streak,
         lifetimeEarned: wallet.lifetimeEarned,
         nextLevel: level.next ? { name: level.next.name, toNext: level.toNext } : null,
         balance: wallet.balance,
         gems: wallet.gems,
         goal: goal ? { title: goal.title, price: goal.price } : null,
       }).map((l) => l.replace(/Mình là Lucky Boy, bấm vào mình để nghe tiếp nhé 😉/, "Meo~ vuốt ve tớ đi, tớ kể tiếp cho nghe 🐾")),
-    [adminView, pendingOrders, user.name, data.canEarn, todoTotal, wallet, level, goal],
+    [adminView, pendingOrders, user.name, data.canEarn, todoTotal, wallet, data.streak, level, goal],
   );
 
   // Đi từ /leaderboard (hoặc link "#bang-vang") → mở sẵn hộp Bảng Vàng; thông báo nhiệm vụ ẩn ("#nhiem-vu") → mở bảng nhiệm vụ
@@ -478,7 +477,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
               <GemDot size={15} />{gemsNow}
             </span>
             <span className="relative inline-flex max-sm:flex-1">
-              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 px-4 text-[15px] max-sm:flex-1 max-sm:px-3">Nộp Bài +</button>
+              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 whitespace-nowrap px-4 text-[15px] max-sm:flex-1 max-sm:px-3 max-sm:text-[13px]">Nộp Bài<span className="max-sm:hidden"> +</span></button>
               {todoTotal > 0 && <Badge n={todoTotal} />}
             </span>
             <button type="button" data-testid="code-open" onClick={() => goSec("code")} className="ah-btn ah-coral h-11 px-4 text-[15px] max-sm:flex-1 max-sm:px-3">Thẻ Cào</button>
@@ -526,7 +525,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="ah-hand text-[22px] font-bold max-sm:text-lg">{user.name || "Học sinh"}</span>
                     {user.grade && <span className="rounded-full border-2 border-[#241e1a] bg-[#fef3c7] px-2.5 py-0.5 text-xs font-black text-[#241e1a] max-sm:hidden">Khối {user.grade}</span>}
-                    <button type="button" data-testid="titles-open" onClick={() => { play("click"); setModal("titles"); }} title="Xem hệ thống danh hiệu" className="ah-btn ah-gold h-[30px] px-3 text-[13px]">
+                    <button type="button" data-testid="titles-open" onClick={() => { play("click"); setModal("titles"); }} title="Xem hệ thống danh hiệu" className="ah-btn ah-gold min-h-[30px] px-3 py-0.5 text-[13px] leading-tight">
                       <span>{level.short} (<b>Lv.{level.level}</b>)</span>
                     </button>
                   </div>
@@ -576,6 +575,18 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
           </section>
 
         </div>
+
+        {!(canManage && manage) && (
+          <WishCard
+            goal={data.rewards.find((r) => r.id === goal?.id) ?? null}
+            rewards={data.rewards}
+            balance={balanceNow}
+            pending={pending}
+            onPin={(id) => { play("click"); run(() => setGoalReward(id)); }}
+            onOpen={(r) => { goCat("all"); setRar("all"); setAffordOnly(false); setSelKey(`r:${r.id}`); }}
+            onEarn={() => goSec("earn")}
+          />
+        )}
 
         {/* ===== Khu quản lý (giáo viên / admin): thay chỗ lưới quà khi bật ===== */}
         {canManage && manage && manageData && <RewardManager data={manageData} gameConfig={gameConfig} avatar={avatar} tab={mTab} onTab={setMTab} />}
@@ -823,8 +834,8 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
             {action}
           </div>
           {e.kind === "reward" && (
-            <button type="button" data-testid="pin" disabled={pending} aria-pressed={isGoal} onClick={() => run(() => setGoalReward(isGoal ? null : e.r.id))} className="self-center text-[13px] font-extrabold text-[#9e6b3f] underline decoration-dotted underline-offset-4">
-              {isGoal ? "♥ Đã là quà mong muốn (bỏ ghim)" : "♡ Ghim làm quà mong muốn"}
+            <button type="button" data-testid="pin" disabled={pending} aria-pressed={isGoal} onClick={() => run(() => setGoalReward(isGoal ? null : e.r.id))} className={cn("ah-btn h-11 text-sm", isGoal ? "ah-cream" : "ah-wishbtn")}>
+              <HeartIcon size={19} className={isGoal ? "grayscale" : undefined} /> {isGoal ? "Bỏ khỏi mong muốn" : "Đây là mong muốn của em"}
             </button>
           )}
           {e.kind === "item" && !s.own && e.it.slot !== "nameplate" && (

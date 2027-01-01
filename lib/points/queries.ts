@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
-import { getVietnamMonthStart, getVietnamWeekStart, getWeekCode } from "@/lib/ranking/history-engine";
-import { EARNING_SOURCES, POINTS } from "./config";
-import { weekSubmissionCount } from "./engine";
+import { getVietnamMonthStart } from "@/lib/ranking/history-engine";
+import { EARNING_SOURCES } from "./config";
+import { getWeekStreak } from "./streak";
 import { visibleRewardWhere } from "./redemption";
 import { earningPeriodStart } from "./epoch";
 import { getAvatar } from "@/lib/game/inventory";
@@ -9,10 +9,6 @@ import { getAvatar } from "@/lib/game/inventory";
 const EMPTY_WALLET = {
   balance: 0,
   lifetimeEarned: 0,
-  weekStreak: 0,
-  bestWeekStreak: 0,
-  lastStreakWeek: null as string | null,
-  streakFreezes: 1,
   goalRewardId: null as string | null,
   gems: 0,
   gachaPity: 0,
@@ -24,15 +20,6 @@ export async function getHeaderPoints(userId: string) {
   return { balance: w?.balance ?? 0, lifetimeEarned: w?.lifetimeEarned ?? 0, gems: w?.gems ?? 0 };
 }
 
-/** Chuỗi còn "sống" nếu tuần gần nhất được tính là tuần này hoặc tuần trước (hoặc trước nữa mà còn thẻ giữ chuỗi) */
-function liveStreak(w: typeof EMPTY_WALLET, now = new Date()) {
-  const last = w.lastStreakWeek;
-  if (!last) return 0;
-  if (last === getWeekCode(now) || last === getWeekCode(now, -1)) return w.weekStreak;
-  if (last === getWeekCode(now, -2) && w.streakFreezes > 0) return w.weekStreak;
-  return 0;
-}
-
 export async function getStudentPointsPage(userId: string) {
   const user = await prisma.user.findUniqueOrThrow({
     where: { id: userId },
@@ -40,7 +27,7 @@ export async function getStudentPointsPage(userId: string) {
   });
   const monthStart = getVietnamMonthStart();
 
-  const [walletRow, rewards, redemptions, ledger, weekActivities, monthUsage, avatar] = await Promise.all([
+  const [walletRow, rewards, redemptions, ledger, streak, monthUsage, avatar] = await Promise.all([
     prisma.pointWallet.findUnique({ where: { userId } }),
     prisma.reward.findMany({
       // Thầy / admin xem tiệm (chế độ xem): thấy mọi quà đang bật, không lọc lớp / offline
@@ -60,7 +47,7 @@ export async function getStudentPointsPage(userId: string) {
       take: 60,
       select: { id: true, amount: true, source: true, reason: true, createdAt: true },
     }),
-    weekSubmissionCount(prisma, userId, getVietnamWeekStart()),
+    getWeekStreak(prisma, userId),
     prisma.redemption.groupBy({
       by: ["rewardId"],
       where: { userId, status: { in: ["PENDING", "DELIVERED"] }, createdAt: { gte: monthStart } },
@@ -81,13 +68,8 @@ export async function getStudentPointsPage(userId: string) {
       gems: wallet.gems,
       gachaPity: wallet.gachaPity,
       lifetimeEarned: wallet.lifetimeEarned,
-      weekStreak: liveStreak(wallet),
-      bestWeekStreak: wallet.bestWeekStreak,
-      streakFreezes: wallet.streakFreezes,
-      thisWeekCounted: wallet.lastStreakWeek === getWeekCode(),
-      weekActivities,
-      weekTarget: POINTS.streak.minActivities,
     },
+    streak,
     goal,
     avatar: avatar.config,
     ownedItems: avatar.owned,
@@ -102,15 +84,14 @@ export async function getStudentPointsPage(userId: string) {
 
 export type StudentPointsPageData = Awaited<ReturnType<typeof getStudentPointsPage>>;
 
-/** Thẻ chào trên trang chủ học sinh: số dư, cấp (tổng đã kiếm), chuỗi tuần, tiến độ tuần, quà mục tiêu, vài món quà gợi ý */
+/** Thẻ chào trên trang chủ học sinh: số dư, cấp (tổng đã kiếm), quà mục tiêu, vài món quà gợi ý */
 export async function getPointsCard(userId: string) {
-  // Vòng 1 (song song): ví, số lần nộp bài tuần này, lớp/loại học sinh để lọc quà
-  const [w, weekActivities, user] = await Promise.all([
+  // Vòng 1 (song song): ví, lớp/loại học sinh để lọc quà
+  const [w, user] = await Promise.all([
     prisma.pointWallet.findUnique({
       where: { userId },
-      select: { balance: true, gems: true, lifetimeEarned: true, weekStreak: true, lastStreakWeek: true, streakFreezes: true, goalRewardId: true },
+      select: { balance: true, gems: true, lifetimeEarned: true, goalRewardId: true },
     }),
-    weekSubmissionCount(prisma, userId, getVietnamWeekStart()),
     prisma.user.findUnique({ where: { id: userId }, select: { classId: true, studentType: true } }),
   ]);
   // Vòng 2 (song song): quà mục tiêu (vẫn phải dành cho học sinh — khớp với /rewards) + quà gợi ý + lượt đã đổi tháng này
@@ -150,10 +131,6 @@ export async function getPointsCard(userId: string) {
     balance: w?.balance ?? 0,
     gems: w?.gems ?? 0,
     lifetimeEarned: w?.lifetimeEarned ?? 0,
-    weekStreak: w ? liveStreak({ ...EMPTY_WALLET, ...w }) : 0,
-    weekActivities,
-    weekTarget: POINTS.streak.minActivities,
-    thisWeekCounted: w?.lastStreakWeek === getWeekCode(),
     goal,
     shop: cheapest,
   };

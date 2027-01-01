@@ -50,15 +50,12 @@ export const POINTS = {
   homeworkReview: { partial: 280, full: 400 },
   /** Tối đa xu tự động (bài kiểm tra, bài tập) mỗi ngày — chặn bất thường */
   dailyAutoCap: 4500,
-  /** Chuỗi tuần học: tuần đạt khi có ít nhất `minActivities` lần nộp bài (kiểm tra hoặc bài tập về nhà) */
+  /** Chuỗi tuần: luật ở lib/points/streak.ts (nộp đủ bài tới hạn trong tuần) */
   streak: {
-    minActivities: 2,
     /** Xu thưởng khi chuỗi đạt mốc (số tuần → xu) */
     milestones: { 2: 0, 4: 0, 8: 0, 12: 0 } as Record<number, number>,
     /** Sau 12 tuần: cứ mỗi 4 tuần thêm — tắt (trước 1800) */
     every4WeeksAfter12: 0,
-    /** Mỗi 4 tuần liên tiếp được thêm 1 thẻ giữ chuỗi, giữ tối đa */
-    maxFreezes: 2,
   },
   /**
    * Thầy thưởng/trừ tay (26/11: thu nhỏ theo thang mới — tối đa bằng 1 bài tập làm tốt; trước 1500).
@@ -154,7 +151,7 @@ export const earningRules = (): { label: string; points: string; note?: string }
       on: Object.values(POINTS.streak.milestones).some((v) => v > 0),
       label: "Chuỗi tuần học",
       points: Object.values(POINTS.streak.milestones).map((v) => `+${fmt(v)}`).join(" / "),
-      note: `Mốc ${Object.keys(POINTS.streak.milestones).join(" / ")} tuần liên tiếp, mỗi tuần nộp ít nhất ${POINTS.streak.minActivities} bài`,
+      note: `Mốc ${Object.keys(POINTS.streak.milestones).join(" / ")} tuần liên tiếp, mỗi tuần nộp đủ bài về nhà tới hạn`,
     },
     { on: POINTS.manual.maxPerGrant > 0, label: "Thầy thưởng", points: `+1 … +${fmt(POINTS.manual.maxPerGrant)}`, note: "Trường hợp đặc biệt" },
     {

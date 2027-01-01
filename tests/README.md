@@ -11,7 +11,7 @@ Dùng test runner có sẵn của Node (`node:test`) cùng `ts-node`, không c�
 | `points/rules.test.ts` | Thang điểm, cân bằng điểm (học chăm cả tháng ≈ 1 gói bim bim), chuẩn hoá form quà, kiểm tra thưởng tay, mốc ngày giờ Việt Nam |
 | `points/engine.test.ts` | Cộng một lần theo khoá, thu hồi, giới hạn ngày, chạy đồng thời, ví luôn khớp sổ, lỗi không làm hỏng việc nộp bài, `POINTS_ENABLED=off` |
 | `points/hooks.test.ts` | Nộp bài đúng hạn và sau hạn, làm ít câu, bứt phá, tự luận chờ chấm hoặc bỏ trống, thi cuối khoá, xoá lượt làm, bài tập về nhà |
-| `points/streak.test.ts` | Chuỗi tuần, thẻ giữ chuỗi, mốc thưởng, kỷ lục |
+| `points/streak.test.ts` | Chuỗi tuần: nộp đủ bài tới hạn trong tuần, nộp trễ trong tuần, tuần không có bài, mốc thưởng, kỷ lục |
 | `points/redemption.test.ts` | Ai thấy và đổi được quà nào, số dư, kho, giới hạn tháng, bấm đồng thời, huỷ / từ chối / trao / hết hạn |
 | `points/manual.test.ts` | Thầy thưởng và trừ điểm, giới hạn ngày, bỏ qua tài khoản không hợp lệ |
 | `anchors/matching.test.ts` | Bộ ghép nhãn câu ↔ câu hỏi: dãy số tăng dài nhất, nhãn khuyết/lạc, số trần, không ghép xuyên phần, Đúng/Sai 4 câu/nhãn, tiêu đề Phần I/II |

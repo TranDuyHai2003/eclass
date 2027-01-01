@@ -19,19 +19,15 @@ describe("daysLeftInWeek", () => {
 });
 
 describe("weeklyChallenge", () => {
-  test("chưa đủ → báo số bài còn thiếu và tiến độ; có chuỗi thì nhắc chuỗi", () => {
-    const c = weeklyChallenge({ weekActivities: 1, weekTarget: 2, thisWeekCounted: false, weekStreak: 3 }, vn("2026-11-21T10:00:00"));
+  const base = { weeks: 3, best: 3, done: 1, total: 2, lit: false, lost: 0 };
+  test("chưa đủ: báo số bài còn thiếu, tiến độ, chuỗi sẽ lên mấy tuần", () => {
+    const c = weeklyChallenge(base, vn("2026-11-21T10:00:00"));
     assert.equal(c.done, false);
-    assert.match(c.text, /thêm 1 bài/);
-    assert.match(c.text, /1\/2/);
-    assert.match(c.text, /3 tuần/);
+    assert.match(c.text, /thêm 1 bài.*1\/2.*4 tuần/);
     assert.equal(c.badge, "Còn 2 ngày");
   });
-
-  test("đã tính tuần này hoặc đủ bài → hoàn thành; chuỗi 0 thì không nhắc chuỗi", () => {
-    assert.equal(weeklyChallenge({ weekActivities: 0, weekTarget: 2, thisWeekCounted: true, weekStreak: 0 }).done, true);
-    const c = weeklyChallenge({ weekActivities: 2, weekTarget: 2, thisWeekCounted: false, weekStreak: 0 });
-    assert.equal(c.done, true);
-    assert.ok(!/Chuỗi hiện tại/.test(c.text));
+  test("đủ bài thì hoàn thành; tuần không có bài thì không đòi nộp thêm 0 bài", () => {
+    assert.equal(weeklyChallenge({ ...base, done: 2, lit: true }).done, true);
+    assert.doesNotMatch(weeklyChallenge({ ...base, done: 0, total: 0 }).text, /thêm|0 bài/);
   });
 });
