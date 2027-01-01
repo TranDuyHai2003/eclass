@@ -417,10 +417,7 @@ function Recent({ rows }: { rows: HomeRecentResult[] }) {
       <div className="flex flex-1 flex-col px-5 pb-4 pt-4">
         <h2 className={h2}>Điểm gần đây</h2>
         <p className="mt-0.5 text-sm text-[#46527C] [overflow-wrap:anywhere]">{solid(last.title)}</p>
-        <p className="mt-auto flex items-center justify-between gap-3 pt-2 text-[13px] text-[#5B678F]">
-          {last.score === null ? "Đang chờ chấm" : `Nộp ${ddmm(new Date(last.completedAt))}`}
-          <Link href="/ranking" className={more}>Xếp hạng <ChevronRight className="h-4 w-4" aria-hidden /></Link>
-        </p>
+        <p className="mt-auto pt-2 text-[13px] text-[#5B678F]">{last.score === null ? "Đang chờ chấm" : `Nộp ${ddmm(new Date(last.completedAt))}`}</p>
       </div>
     </section>
   );

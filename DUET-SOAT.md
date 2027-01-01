@@ -54,7 +54,19 @@ Khung đầu trang không nhắc bài hạn xa (`components/home/dashboard/Stude
 
 Bài thử mới ở `tests/home/student-home.test.ts`: ngay trước và ngay sau mốc 8 ngày, ngay trước và ngay sau mốc 14 ngày, bài hạn xa không che bài vừa quá hạn.
 
-## 4. Chưa đụng tới, chờ làm sau
+Kiểm trên Linux, commit `66e24b4`: [lượt 53070547805](https://github.com/TranDuyHai2003/eclass/actions/runs/53070547805) đạt 901/902, 0 hỏng, 1 tự bỏ qua.
+
+## 4. Bỏ bảng Hunter ở phía học sinh (thầy chốt 01/01/2027)
+
+- Học sinh không còn mục "Bảng xếp hạng Hunter" ở thanh bên và liên kết "Xếp hạng" ở thẻ "Điểm gần đây". Thẻ điểm giữ nguyên.
+- Học sinh mở `/ranking` thì về trang chủ.
+- Trang của thầy và quản trị giữ nguyên phần thống kê. Nút đổi sang "Góc nhìn Học sinh" đã bỏ.
+- Câu ở trang hồ sơ "hiển thị với bạn bè trên bảng xếp hạng" đổi thành "trên Bảng Vàng".
+- Bảng dữ liệu, migration, phần tính điểm và các khung phía học sinh vẫn còn trong mã, để sau này bật lại được. Bảng Vàng ở Tiệm quà không đổi.
+
+Bài thử mới: `tests/ranking/access.test.ts`. `tests/e2e/site-audit.mjs` chuyển `/ranking` sang nhóm trang của thầy.
+
+## 5. Không còn hiện với học sinh, chưa sửa
 
 - **D. Mức tiến bộ ở Hunter.** `lib/ranking/weekly-progress-engine.ts` 53-67 so vị trí theo điểm trung bình cộng dồn, nên bốn bài 4, 9, 9, 2 vẫn có thể hiện +57% dù bài cuối giảm mạnh.
 - **E. Làm lại bài.** `lib/ranking/session-progress-engine.ts` 66 chỉ giữ lượt đầu, nên làm lại từ 3 lên 9 điểm vẫn ghi 3.

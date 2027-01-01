@@ -14,6 +14,8 @@ export default async function RankingPage() {
   if (!session || !session.user) {
     redirect("/login");
   }
+  // Bảng Hunter chỉ dành cho thầy (thầy chốt 01/01/2027); máy chủ chặn thêm một lần ở getRankingData
+  if (session.user.role !== "TEACHER" && session.user.role !== "ADMIN") redirect("/");
 
   let rankingData;
   try {
@@ -58,7 +60,7 @@ export default async function RankingPage() {
         {/* Nội dung chính: nền sáng đồng bộ các trang học sinh (Gemini góp ý: bỏ nền tối "RPG") */}
         <main className="flex-1 min-w-0 pb-16">
           <div className="px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
-            <RankingViewManager data={rankingData} currentUserId={session.user.id || ""} />
+            <RankingViewManager data={rankingData} />
           </div>
         </main>
       </div>

@@ -3,15 +3,8 @@
 import { useState } from "react";
 import { RankingUser, PersonalRankingContext } from "@/actions/ranking";
 import { calculateGameRank } from "@/lib/game-rank";
-import { RoleSwitcherNavbar } from "./RoleSwitcherNavbar";
-import { Swords, Shield, Sparkles, Castle } from "lucide-react";
+import { Swords } from "lucide-react";
 
-// Student View Components (HUNTER SYSTEM)
-import { HeroCard } from "./HeroCard";
-import { WeeklyProgressTracker } from "./WeeklyProgressTracker";
-import { Top15Leaderboard } from "./Top15Leaderboard";
-import { NearMeAndSpotlight } from "./NearMeAndSpotlight";
-import { MobileStickyRankBar } from "./MobileStickyRankBar";
 import { RankGuideModal } from "./RankGuideModal";
 
 import { Last8TestsMatrixBoard } from "./Last8TestsMatrixBoard";
@@ -54,41 +47,21 @@ interface RankingViewManagerProps {
       topProgressingStudents?: any;
     };
   };
-  currentUserId: string;
 }
 
-export function RankingViewManager({ data, currentUserId }: RankingViewManagerProps) {
-  const isTeacherRole = data.userRole === "TEACHER" || data.userRole === "ADMIN";
-  const [viewMode, setViewMode] = useState<"student" | "teacher">(
-    isTeacherRole ? "teacher" : "student"
-  );
+export function RankingViewManager({ data }: RankingViewManagerProps) {
   const [isGuideOpen, setIsGuideOpen] = useState(false);
 
   const {
-    currentUser,
     studyClassName,
     totalStudentsInClass,
     whyRanked,
-    nearMeList,
     leaderboard,
     classStats,
-    mostImprovedStudent,
-    studentWeeklyProgress,
     teacherAnalytics,
   } = data;
 
   const minRequiredTests = whyRanked?.minRequiredTests || 5;
-
-  // Single Source of Truth calculation for Current User Rank Result
-  const currentUserRankResult = currentUser
-    ? calculateGameRank(
-      currentUser.avgScore,
-      currentUser.rank,
-      totalStudentsInClass,
-      currentUser.completedTests,
-      minRequiredTests
-    )
-    : null;
 
   // Count Rank S / SSS for Teacher Stats
   const rankSCount = leaderboard.filter((u, idx) => {
@@ -98,8 +71,7 @@ export function RankingViewManager({ data, currentUserId }: RankingViewManagerPr
 
   return (
     <div className="space-y-6 w-full">
-      {/* Route Header Title — màn hẹp: nút chuyển góc nhìn xuống hàng dưới thay vì bị cắt */}
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div>
         <div className="flex flex-col gap-1 w-full sm:w-auto">
           {/* Line 1: Icon Swords on far left + HỆ THỐNG THỢ SĂN */}
           <div className="flex items-center gap-2">
@@ -126,15 +98,6 @@ export function RankingViewManager({ data, currentUserId }: RankingViewManagerPr
             </button>
           </div>
         </div>
-
-        {/* Show Role Switcher ONLY if Admin / Teacher for preview */}
-        {isTeacherRole && (
-          <RoleSwitcherNavbar
-            currentView={viewMode}
-            onViewChange={(v) => setViewMode(v)}
-            userRole={data.userRole}
-          />
-        )}
       </div>
 
       {/* Slogan Banner */}
@@ -152,78 +115,38 @@ export function RankingViewManager({ data, currentUserId }: RankingViewManagerPr
         minRequiredTests={minRequiredTests}
       />
 
-      {/* STUDENT VIEW (HUNTER SYSTEM) */}
-      {viewMode === "student" && (
-        <div className="space-y-6 animate-in fade-in duration-300">
-          {/* 1. HUNTER STATUS (HERO CARD LỚN NHẤT & QUAN TRỌNG NHẤT) */}
-          {currentUser && (
-            <HeroCard
-              currentUser={currentUser}
-              leaderboard={leaderboard}
-              studyClassName={studyClassName}
-              totalStudents={totalStudentsInClass}
-            />
-          )}
-
-          {/* 2. DUNGEON ASCENSION (HÀNH TRÌNH CHINH PHỤC CÁC TẦNG DUNGEON) */}
-          <WeeklyProgressTracker
-            weeklyProgress={data.weeklyProgress}
-            sessionProgress={data.sessionProgress}
-          />
-
-          {/* 3. HUNTER GUILD • TOP 15 (VISUAL PODIUM + COMPACT TABLE) */}
-          <Top15Leaderboard
-            leaderboard={leaderboard}
-            weeklyLeaderboard={(data as any).weeklyLeaderboard}
-            monthlyLeaderboard={(data as any).monthlyLeaderboard}
-            currentUserId={currentUserId}
-            totalStudentsInClass={totalStudentsInClass}
-            minRequiredTests={minRequiredTests}
-          />
-
-          {/* 4. LAST 8 TESTS MATRIX TRACKING BOARD */}
-          <Last8TestsMatrixBoard
-            leaderboard={leaderboard}
-            totalStudentsInClass={totalStudentsInClass}
-            isTeacherView={false}
-          />
-        </div>
-      )}
-
       {/* TEACHER VIEW (GUILD COMMAND CENTER) */}
-      {viewMode === "teacher" && (
-        <div className="space-y-6 animate-in fade-in duration-300">
-          {/* 1. QUICK STATS 4 Ô THỐNG KÊ NHANH */}
-          <TeacherQuickStats
-            studyClassName={studyClassName}
-            totalStudents={totalStudentsInClass}
-            classAvgScore={classStats?.classAvgScore}
-            completionRate={classStats?.classCompletionRate}
-            rankSCount={rankSCount}
-            needSupportCount={teacherAnalytics?.studentsNeedingSupport?.length}
-          />
+      <div className="space-y-6 animate-in fade-in duration-300">
+        {/* 1. QUICK STATS 4 Ô THỐNG KÊ NHANH */}
+        <TeacherQuickStats
+          studyClassName={studyClassName}
+          totalStudents={totalStudentsInClass}
+          classAvgScore={classStats?.classAvgScore}
+          completionRate={classStats?.classCompletionRate}
+          rankSCount={rankSCount}
+          needSupportCount={teacherAnalytics?.studentsNeedingSupport?.length}
+        />
 
-          {/* 2. BẢNG MA TRẬN BÁO ĐỘNG TOÀN BỘ HỌC SINH (FULL CHẾ ĐỘ GIÁO VIÊN) */}
-          <Last8TestsMatrixBoard
-            leaderboard={leaderboard}
-            totalStudentsInClass={totalStudentsInClass}
-            isTeacherView={true}
-          />
+        {/* 2. BẢNG MA TRẬN BÁO ĐỘNG TOÀN BỘ HỌC SINH (FULL CHẾ ĐỘ GIÁO VIÊN) */}
+        <Last8TestsMatrixBoard
+          leaderboard={leaderboard}
+          totalStudentsInClass={totalStudentsInClass}
+          isTeacherView={true}
+        />
 
-          {/* 3. BẢNG QUẢN LÝ DÂN SỐ THỢ SĂN (Lọc Rank SSS - C + % Vượt Trội) */}
-          <TeacherAdminTable
-            leaderboard={leaderboard}
-            studyClassName={studyClassName}
-            minRequiredTests={minRequiredTests}
-          />
+        {/* 3. BẢNG QUẢN LÝ DÂN SỐ THỢ SĂN (Lọc Rank SSS - C + % Vượt Trội) */}
+        <TeacherAdminTable
+          leaderboard={leaderboard}
+          studyClassName={studyClassName}
+          minRequiredTests={minRequiredTests}
+        />
 
-          {/* 4. PANEL HÀNH ĐỘNG 2 TAB (Cần Cứu Trợ & Bứt Phá) */}
-          <ActionPanel
-            studentsNeedingSupport={teacherAnalytics?.studentsNeedingSupport}
-            topProgressingStudents={teacherAnalytics?.topProgressingStudents}
-          />
-        </div>
-      )}
+        {/* 4. PANEL HÀNH ĐỘNG 2 TAB (Cần Cứu Trợ & Bứt Phá) */}
+        <ActionPanel
+          studentsNeedingSupport={teacherAnalytics?.studentsNeedingSupport}
+          topProgressingStudents={teacherAnalytics?.topProgressingStudents}
+        />
+      </div>
     </div>
   );
 }

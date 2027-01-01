@@ -272,6 +272,8 @@ export async function getRankingData(options: GetRankingOptions = {}) {
   if (!user) {
     throw new Error("User not found");
   }
+  // Chỉ thầy và quản trị, chặn trước khi lấy dữ liệu lớp
+  if (user.role !== "TEACHER" && user.role !== "ADMIN") throw new Error("Forbidden");
 
   const MIN_REQUIRED_TESTS = DEFAULT_RANKING_CONFIG.minRequiredTests;
   const targetClassId = options.studyClassId || user.classId;
@@ -622,9 +624,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
     // Kỳ theo lịch giờ VN: tuần từ Thứ Hai 00:00, tháng từ ngày 1 00:00
     weeklyLeaderboard: weeklyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
     monthlyLeaderboard: monthlyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
-    teacherAnalytics: user.role === "TEACHER" || user.role === "ADMIN"
-      ? { gradeDistribution, studentsNeedingSupport, topProgressingStudents: growthEngineOutput.topProgressingStudents }
-      : undefined,
+    teacherAnalytics: { gradeDistribution, studentsNeedingSupport, topProgressingStudents: growthEngineOutput.topProgressingStudents },
     studentWeeklyProgress,
   };
 }
