@@ -183,6 +183,21 @@ describe("Tải PDF + tạo / sửa đề kèm ma trận đáp án (07/12/2026)"
     assert.equal(t.sections[2].questions[0].correctAnswer, "520/519,62");
   });
 
+  test("đề BTVN mới không gửi dueDate → web tự đặt hạn từng lớp; gửi null → không hạn; bỏ hạn rồi sửa đề thì không đặt lại", async () => {
+    const { admin } = await setup();
+    const cls = await fx.cls();
+    const body = { pdfUrl: "https://cdn.teacherduc.me/documents/de.pdf", sections: matrix() };
+    const a = await fx.homeworkLesson({ classIds: [cls.id] });
+    const t = (await upsertLessonTest(admin, a.id, body)).test!;
+    assert.deepEqual(t.classDeadlines.map((d) => d.class), [cls.name]);
+    assert.ok(t.classDeadlines[0].dueDate.getTime() > Date.now() + 3 * 86_400_000);
+    await prisma.testDeadline.deleteMany({ where: { testId: t.id } });
+    await prisma.homeworkDeadline.deleteMany({ where: { lessonId: a.id } });
+    assert.deepEqual((await upsertLessonTest(admin, a.id, { title: "Tên mới" })).test!.classDeadlines, []);
+    const b = await fx.homeworkLesson({ classIds: [cls.id] });
+    assert.deepEqual((await upsertLessonTest(admin, b.id, { ...body, dueDate: null })).test!.classDeadlines, []);
+  });
+
   test("sửa ma trận khi đã có bài làm: giữ câu cũ, chấm lại theo đáp án mới", async () => {
     const { lessonId, admin } = await setup();
     const first = (await upsertLessonTest(admin, lessonId, { pdfUrl: "https://cdn.teacherduc.me/documents/de.pdf", sections: matrix("A") })).test!;

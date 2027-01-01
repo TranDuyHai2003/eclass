@@ -14,7 +14,7 @@ export function GET() {
       "DELETE /api/v1/lessons/{lessonId}": "(mã admin) xoá bài; có dữ liệu học sinh → ?force=1",
       "PUT /api/v1/files?fileName=De.pdf": "tải PDF (thân = nội dung file) → { url }",
       "GET /api/v1/lessons/{lessonId}/test": "đề của bài + ma trận đáp án",
-      "PUT /api/v1/lessons/{lessonId}/test": "{ pdfUrl, title?, duration?, type?, showAnswers?, explanation?, dueDate?, sections? } — tạo / sửa đề",
+      "PUT /api/v1/lessons/{lessonId}/test": "{ pdfUrl, title?, duration?, type?, showAnswers?, explanation?, dueDate?, sections? } — tạo / sửa đề. Đề BTVN mới bỏ trống dueDate → web tự đặt hạn từng lớp theo lịch học (xem classDeadlines); dueDate: null → không hạn",
       "GET /api/v1/lessons/{lessonId}/attachments": "tài liệu đính kèm của bài",
       "POST /api/v1/lessons/{lessonId}/attachments": "{ name, url, type? } — gắn file (url từ PUT /api/v1/files); url đã gắn → created: false",
       "GET /api/v1/tests/{testId}/solution-marks": "mốc lời giải đang lưu + câu theo thứ tự { id, number }",

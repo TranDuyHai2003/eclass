@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
+import { suggestDeadlines } from "@/lib/auto-deadline";
 import TestBuilderClient from "./_components/TestBuilderClient";
 
 export default async function TestBuilderPage({
@@ -22,11 +23,12 @@ export default async function TestBuilderPage({
     include: {
       chapter: {
         include: {
-          course: true,
+          course: { include: { classes: { select: { id: true, name: true }, orderBy: { name: "asc" } } } },
         },
       },
       test: {
         include: {
+          deadlines: { select: { classId: true, dueDate: true } },
           sections: {
             include: {
               questions: {
@@ -48,6 +50,14 @@ export default async function TestBuilderPage({
     return redirect("/");
   }
 
+  // Đề mới: điền sẵn hạn từng lớp theo lịch học; đề đã có: hiện đúng hạn đang lưu
+  const auto = lesson.test ? [] : await suggestDeadlines(lessonId);
+  const classDeadlines = lesson.chapter.course.classes.map((c) => ({
+    classId: c.id,
+    className: c.name,
+    dueDate: (lesson.test?.deadlines ?? auto).find((d) => d.classId === c.id)?.dueDate.toISOString() ?? null,
+  }));
+
   return (
     <div className="h-dvh flex flex-col overflow-hidden bg-white relative">
       {/* Hide Global Header on Test Builder Page */}
@@ -57,6 +67,7 @@ export default async function TestBuilderPage({
       <TestBuilderClient 
         lesson={lesson} 
         initialTest={lesson.test} 
+        classDeadlines={classDeadlines}
       />
     </div>
   );

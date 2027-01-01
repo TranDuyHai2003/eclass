@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { setAutoDeadlines } from "@/lib/auto-deadline";
 
 /**
  * API đăng bài giảng cho công cụ ngoài (03/12/2026, docs/ai-reviews/lesson-api/PLAN.md, hướng dẫn: docs/api/dang-bai-giang.md).
@@ -190,11 +191,12 @@ export async function createLesson(ctx: ApiCtx, body: Record<string, unknown>) {
       select: LESSON_SELECT,
     });
   });
+  if (lesson.hasHomework) await setAutoDeadlines(lesson.id);
   return { lesson, courseId: ch.courseId };
 }
 
 export async function updateLesson(ctx: ApiCtx, lessonId: string, body: Record<string, unknown>) {
-  const existing = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { chapterId: true } });
+  const existing = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { chapterId: true, hasHomework: true } });
   if (!existing) throw new ApiError(404, "Không tìm thấy bài học.");
   const ch = await chapterFor(ctx, existing.chapterId);
   const f = lessonFields(body, !!ctx.admin);
@@ -202,6 +204,7 @@ export async function updateLesson(ctx: ApiCtx, lessonId: string, body: Record<s
   const data = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined));
   if (Object.keys(data).length === 0) throw new ApiError(400, "Không có trường nào để sửa.");
   const lesson = await prisma.lesson.update({ where: { id: lessonId }, data, select: LESSON_SELECT });
+  if (lesson.hasHomework && !existing.hasHomework) await setAutoDeadlines(lessonId);
   return { lesson, courseId: ch.courseId };
 }
 
@@ -378,6 +381,7 @@ export async function getLessonTest(ctx: ApiCtx, lessonId: string) {
     where: { lessonId },
     select: {
       id: true, title: true, pdfUrl: true, explanation: true, duration: true, type: true, showAnswers: true, dueDate: true,
+      deadlines: { select: { dueDate: true, studyClass: { select: { name: true } } } },
       _count: { select: { attempts: true } },
       sections: {
         orderBy: { position: "asc" },
@@ -389,8 +393,8 @@ export async function getLessonTest(ctx: ApiCtx, lessonId: string) {
     },
   });
   if (!t) return { test: null };
-  const { _count, ...rest } = t;
-  return { test: { ...rest, attemptCount: _count.attempts } };
+  const { _count, deadlines, ...rest } = t;
+  return { test: { ...rest, classDeadlines: deadlines.map((d) => ({ class: d.studyClass.name, dueDate: d.dueDate })), attemptCount: _count.attempts } };
 }
 
 /**
@@ -434,6 +438,8 @@ export async function upsertLessonTest(ctx: ApiCtx, lessonId: string, body: Reco
     : await prisma.test.create({
         data: { lessonId, pdfUrl: pdfUrl!, duration: (duration as number) ?? 45, showAnswers: showAnswers ?? true, type: (type as "HOMEWORK" | "EXAM") ?? "HOMEWORK", title: title || null, explanation: explanation || null, dueDate: dueDate ?? null, userId: ctx.userId },
       });
+  // Đề BTVN mới, không nói gì về hạn → web tự đặt theo lịch lớp; gửi dueDate: null = không hạn (vd đề luyện đăng loạt)
+  if (!existing && test.type === "HOMEWORK" && dueDate === undefined) await setAutoDeadlines(lessonId);
   if (sections) {
     const { applyTestMatrix } = await import("@/lib/test-matrix");
     const { commitTempFile } = await import("@/lib/b2");

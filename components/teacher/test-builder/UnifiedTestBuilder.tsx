@@ -70,10 +70,14 @@ export interface UnifiedSaveData {
   solutionVideos: { title: string; url: string }[];
   audioUrl: string;
   dueDate: Date | null;
+  /** Hạn từng lớp; undefined = không đụng tới */
+  classDeadlines?: { classId: string; dueDate: string | null }[];
 }
 
 interface UnifiedTestBuilderProps {
   initialTest: any;
+  /** Hạn từng lớp: đề mới thì web điền sẵn theo lịch học (lib/auto-deadline.ts), đề cũ thì là hạn đang lưu */
+  classDeadlines?: { classId: string; className: string; dueDate: string | null }[];
   title: string;
   subtitle: string;
   backHref?: string;
@@ -91,6 +95,7 @@ interface UnifiedTestBuilderProps {
 
 export default function UnifiedTestBuilder({
   initialTest,
+  classDeadlines,
   title,
   subtitle,
   onBack,
@@ -112,6 +117,15 @@ export default function UnifiedTestBuilder({
       ? toLocalInput(initialTest.dueDate)
       : "",
   );
+  const [classDues, setClassDues] = useState(() => (classDeadlines ?? []).map((c) => ({ ...c, value: toLocalInput(c.dueDate) })));
+  const [duesTouched, setDuesTouched] = useState(false);
+  // Đề mới mà thầy tự nhập hạn chung → bỏ hạn web điền sẵn (hạn lớp thắng hạn chung)
+  const skipAutoDues = !initialTest && !duesTouched && !!dueDate;
+  const setClassDue = (classId: string, value: string) => {
+    setClassDues((prev) => prev.map((c) => (c.classId === classId ? { ...c, value } : skipAutoDues ? { ...c, value: "" } : c)));
+    setDuesTouched(true);
+    markDirty();
+  };
   const [showAnswers, setShowAnswers] = useState(
     initialTest?.showAnswers ?? true,
   );
@@ -590,6 +604,10 @@ export default function UnifiedTestBuilder({
           solutionVideos: processedVideos,
           audioUrl,
           dueDate: fromLocalInput(dueDate),
+          classDeadlines:
+            testType === "HOMEWORK" && !skipAutoDues && (duesTouched || !initialTest)
+              ? classDues.map((c) => ({ classId: c.classId, dueDate: fromLocalInput(c.value)?.toISOString() ?? null }))
+              : undefined,
         });
 
         if (!resSave.success) throw new Error("Lỗi khi lưu thông tin chung");
@@ -838,6 +856,27 @@ export default function UnifiedTestBuilder({
                 {isPending ? "..." : "Lưu"}
               </Button>
             </div>
+
+            {/* Hàng 3: hạn nộp từng lớp, web điền sẵn cho bài mới */}
+            {testType === "HOMEWORK" && classDues.length > 0 && (
+              <div className="flex max-h-32 flex-wrap items-center gap-2 overflow-y-auto border-t px-4 py-2 md:px-6 max-sm:px-3" data-testid="class-dues">
+                <span className="text-xs font-semibold text-slate-500">Hạn nộp{!initialTest && !duesTouched && !skipAutoDues && classDues.some((c) => c.value) ? " (web tự điền)" : ""}</span>
+                {classDues.map((c) => (
+                  <span key={c.classId} className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white pl-3 pr-1 text-xs font-semibold">
+                    <b className="text-slate-700">{c.className}</b>
+                    <input
+                      type="datetime-local"
+                      aria-label={`Hạn nộp lớp ${c.className}`}
+                      data-testid={`class-due-${c.classId}`}
+                      value={skipAutoDues ? "" : c.value}
+                      onChange={(e) => setClassDue(c.classId, e.target.value)}
+                      className="h-7 bg-transparent text-xs font-semibold text-slate-600 outline-none"
+                    />
+                    <button type="button" aria-label={`Bỏ hạn lớp ${c.className}`} title="Bỏ hạn" onClick={() => setClassDue(c.classId, "")} className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:text-rose-600">×</button>
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">

@@ -3,22 +3,26 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { upsertTest } from "@/actions/test";
+import type { ClassDeadline } from "../../_components/ClassDeadlinesClient";
 import UnifiedTestBuilder from "@/components/teacher/test-builder/UnifiedTestBuilder";
 
 interface TestBuilderClientProps {
   lesson: any;
   initialTest: any;
+  classDeadlines: ClassDeadline[];
 }
 
 export default function TestBuilderClient({
   lesson,
   initialTest,
+  classDeadlines,
 }: TestBuilderClientProps) {
   const router = useRouter();
 
   return (
     <UnifiedTestBuilder
       initialTest={initialTest}
+      classDeadlines={classDeadlines}
       title={lesson.title}
       subtitle="Trình tạo Bài Quiz bài giảng"
       onBack={() => router.back()}
@@ -47,8 +51,8 @@ export default function TestBuilderClient({
           videoUrl: data.solutionVideos?.[0]?.url || "",
           audioUrl: data.audioUrl,
           dueDate: data.dueDate,
-        });
-        if (!resTest.success) throw new Error("Lỗi khi lưu thông tin chung");
+        }, data.classDeadlines);
+        if (!resTest.success) throw new Error(("error" in resTest && resTest.error) || "Lỗi khi lưu thông tin chung");
         return { success: true, testId: resTest.test!.id };
       }}
     />
