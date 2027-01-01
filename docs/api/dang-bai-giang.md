@@ -322,6 +322,17 @@ Thân giống hệt dữ liệu trang web lưu:
 - Trả về `{ "success": true, "count": 22, "skipped": [] }`: `count` = số câu đã lưu mốc; `skipped` = khoá bị bỏ (câu không thuộc đề, số câu vượt quá, mốc ngoài số trang).
 - Đề phải có PDF lời giải trước (`explanation` ở `PUT /api/v1/lessons/{lessonId}/test`), chưa có → `400`.
 
+## 2f. Lịch học tuần của lớp (01/01/2027)
+
+Chỉ mã không giới hạn khoá. `GET /api/v1/schedules` trả `{ classes: [{ id, name, schedules }] }`.
+
+```
+PUT /api/v1/classes/{classId}/schedule
+{ "items": [{ "weekday": 5, "startTime": "18:00", "endTime": "20:00", "mode": "OFFLINE" }] }
+```
+
+`weekday`: 1 = Thứ 2 … 7 = Chủ nhật, giờ Việt Nam. Yêu cầu này **thay cả lịch tuần** của lớp, nên phải gửi đủ mọi buổi. Danh sách rỗng bị từ chối.
+
 ## 3. Lỗi
 
 Mọi lỗi trả JSON `{ "error": "…" }` (tiếng Việt):
