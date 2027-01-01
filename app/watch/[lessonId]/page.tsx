@@ -183,10 +183,10 @@ export default async function WatchPage({
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 text-slate-300 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-bold";
 
   return (
-    <div className="flex flex-col min-h-screen bg-[#F5F8FF] font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="page-shell flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       {/* Đường dẫn: gọn 1 dòng (tiến độ đã có trong khối nội dung khoá học) */}
       <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-blue-100/70 px-3 sm:px-6 py-2.5">
-        <nav aria-label="Đường dẫn" className="max-w-[1600px] w-full mx-auto flex items-center gap-2 text-xs sm:text-[13px] font-semibold text-slate-500 min-w-0">
+        <nav aria-label="Đường dẫn" className="max-w-[1600px] w-full mx-auto flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 min-w-0">
           <Link href="/" className="flex items-center gap-1.5 hover:text-blue-600 transition-colors py-1 shrink-0">
             <Home className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Trang chủ</span>
@@ -327,7 +327,7 @@ export default async function WatchPage({
                       <MessageSquare className="w-5 h-5" />
                     </div>
                     <h2 className="font-extrabold text-slate-900 text-base">Thảo luận</h2>
-                    <span className="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{commentCount}</span>
+                    <span className="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{commentCount}</span>
                   </div>
                   <span className="hidden sm:inline text-xs font-medium text-slate-400">Hỏi thầy và các bạn về bài này</span>
                 </div>

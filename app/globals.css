@@ -37,13 +37,13 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 20px;
 }
 
 /* Bảng màu của trang học sinh: các lớp blue, indigo, slate dùng khắp trang thầy, quản trị, kết quả… tự theo */
@@ -177,7 +177,7 @@ body {
 @layer utilities {
   .page-shell {
     @apply min-h-screen;
-    background: linear-gradient(#e6e0ff, #f4f0ff 460px, #fff7ee);
+    background: linear-gradient(#e6e0ff, #f4f0ff 460px, #f4f0ff);
   }
 
   .card-surface {
@@ -660,6 +660,7 @@ body {
 
 /* Trang thầy và quản trị: tiêu đề trang cùng kiểu với trang học sinh */
 .khu-thay h1 {
+  color: #17234b;
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -670,4 +671,26 @@ body {
   .khu-thay h1 {
     font-size: 30px;
   }
+}
+
+/* ===================== Một bộ luật cho cả web: thẻ, nút, bóng. Đổi kiểu thì đổi ở đây, không đặt riêng từng trang ===================== */
+/* chỉ viền trung tính; viền báo đang chọn, báo lỗi giữ nguyên */
+.page-shell :is(.bg-white, .bg-card).rounded-3xl:is(.border-slate-50, .border-slate-100, .border-slate-200, .border-gray-100, .border-gray-200, .border-blue-50, .border-blue-100, [class*="border-border"], .border-\[\#DCD5F6\], :not([class*="border-"])) {
+  border: 2px solid #dcd5f6;
+  border-bottom-width: 4px;
+  box-shadow: none;
+}
+.page-shell :is(.bg-white, .bg-card).rounded-3xl :is(.bg-white, .bg-card).rounded-3xl:is(.border-slate-50, .border-slate-100, .border-slate-200, .border-gray-100, .border-gray-200, .border-blue-50, .border-blue-100, [class*="border-border"], .border-\[\#DCD5F6\], :not([class*="border-"])) {
+  border-width: 1px;
+}
+.khu-thay :is(.shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl):not(.absolute, .fixed, .sticky) {
+  box-shadow: none;
+}
+.khu-thay .bg-white:not(.rounded-3xl):is(.border-slate-100, .border-gray-100, .border-blue-100, .border-slate-200) {
+  border-color: #dcd5f6;
+}
+/* ô nhập, ô chọn, nút viền luôn nền trắng để nổi trên nền tím */
+.khu-thay :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):not([class*="bg-"]),
+.khu-thay :is([data-slot="input"], [data-slot="select-trigger"]).bg-transparent {
+  background-color: #fff;
 }

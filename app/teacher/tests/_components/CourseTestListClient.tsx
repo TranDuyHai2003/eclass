@@ -97,11 +97,11 @@ export default function CourseTestListClient({
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-black text-slate-900 group-hover:text-blue-600 transition-colors text-base">
+                      <h3 className="font-extrabold text-slate-900 group-hover:text-blue-600 transition-colors text-base">
                         {displayTestTitle || t.title}
                       </h3>
                       {displayTestTitle && displayTestTitle !== t.title && (
-                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-bold rounded-lg px-2">
+                        <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200 text-xs font-semibold rounded-lg px-2">
                           Đề thi riêng
                         </Badge>
                       )}
@@ -115,7 +115,7 @@ export default function CourseTestListClient({
                     )}
 
                     <div className="flex items-center gap-3 mt-1 flex-wrap">
-                      <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
+                      <p className="text-xs font-semibold text-slate-400">
                         {t.type === "FINAL" ? "Đề thi tổng kết" : "Đề thi bài học"}{" "}
                         • {t.test?.duration} phút
                       </p>
@@ -130,7 +130,7 @@ export default function CourseTestListClient({
                             initialDueDate={t.test.dueDate}
                           />
                           <ClassDeadlinesClient testId={t.test.id} classes={t.test.classDeadlines ?? []} generalDueDate={t.test.dueDate} />
-                          <p className="text-xs font-black uppercase text-slate-400 tracking-widest">
+                          <p className="text-xs font-semibold text-slate-400">
                             Tạo:{" "}
                             {new Intl.DateTimeFormat("vi-VN", {
                               dateStyle: "short",
@@ -145,18 +145,18 @@ export default function CourseTestListClient({
 
                 <div className="flex flex-wrap items-center gap-x-8 gap-y-3 shrink-0">
                   <div className="text-center">
-                    <p className="text-xs font-black uppercase text-slate-400 tracking-widest mb-1">
+                    <p className="text-xs font-semibold text-slate-400 mb-1">
                       Lượt nộp
                     </p>
-                    <p className="text-xl font-black text-slate-900">
+                    <p className="text-xl font-extrabold text-slate-900">
                       {finishedAttempts.length}
                     </p>
                   </div>
                   <div className="text-center">
-                    <p className="text-xs font-black uppercase text-slate-400 tracking-widest mb-1">
+                    <p className="text-xs font-semibold text-slate-400 mb-1">
                       Điểm TB
                     </p>
-                    <p className="text-xl font-black text-blue-600">
+                    <p className="text-xl font-extrabold text-blue-600">
                       {avgScore.toFixed(2)}
                     </p>
                   </div>
@@ -197,7 +197,7 @@ export default function CourseTestListClient({
                     <Button
                       size="sm"
                       asChild
-                      className="rounded-xl font-black bg-slate-900 hover:bg-black"
+                      className="rounded-xl font-extrabold bg-blue-600 hover:bg-blue-700"
                     >
                       <Link
                         href={
@@ -223,7 +223,7 @@ export default function CourseTestListClient({
           <Button
             variant="outline"
             onClick={() => setIsExpanded(!isExpanded)}
-            className="rounded-2xl font-black text-xs uppercase tracking-wider py-2.5 px-6 bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 shadow-sm transition-all flex items-center gap-2"
+            className="rounded-2xl font-semibold text-xs py-2.5 px-6 bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300 text-slate-700 shadow-sm transition-all flex items-center gap-2"
           >
             <span>
               {isExpanded

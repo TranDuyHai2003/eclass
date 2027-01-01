@@ -162,14 +162,14 @@ export default function CreateTestBankForm() {
   };
 
   return (
-    <div className="page-shell pb-16">
-      <div className="container mx-auto px-4 md:px-6 py-10 max-w-6xl space-y-8">
+    <div className="pb-10">
+      <div className="max-w-6xl space-y-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.3em] text-slate-400">
-              Test Bank
+            <p className="text-xs font-semibold text-slate-400">
+              Kho đề
             </p>
-            <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight">
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
               Tạo đề mới
             </h1>
             <p className="text-slate-500">
@@ -186,7 +186,7 @@ export default function CreateTestBankForm() {
             </Button>
             <Button
               onClick={handleCreate}
-              className="rounded-2xl bg-slate-900 hover:bg-black font-black"
+              className="rounded-2xl bg-blue-600 hover:bg-blue-700 font-extrabold"
               disabled={isSaving}
             >
               {isSaving ? (
@@ -201,7 +201,7 @@ export default function CreateTestBankForm() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-8 space-y-6">
+          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-8 space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
               <div className="space-y-2">
                 <Label className="font-bold">Tên đề thi</Label>
@@ -329,7 +329,7 @@ export default function CreateTestBankForm() {
               <div className="space-y-2 pt-2">
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-blue-600" />
-                  <span className="text-sm font-bold text-slate-800">
+                  <span className="text-sm font-semibold text-slate-800">
                     Kết quả phân tích tự động
                   </span>
                 </div>
@@ -351,13 +351,13 @@ export default function CreateTestBankForm() {
             </div>
           </div>
 
-          <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm p-6 space-y-5">
+          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 space-y-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center">
                 <FileText className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <h2 className="font-black text-slate-900 uppercase text-sm tracking-tight">
+                <h2 className="font-semibold text-slate-900 text-sm tracking-tight">
                   Gợi ý chuẩn hóa
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -397,7 +397,7 @@ export default function CreateTestBankForm() {
 
             <Button
               onClick={handleCreate}
-              className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 font-black"
+              className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 font-extrabold"
               disabled={isSaving}
             >
               {isSaving ? "Đang tạo..." : "Đi đến màn nhập đáp án"}

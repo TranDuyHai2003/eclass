@@ -83,9 +83,9 @@ export function FastEntryModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md rounded-[32px] overflow-hidden">
+      <DialogContent className="max-w-md rounded-3xl overflow-hidden">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl font-black text-slate-900">
+          <DialogTitle className="flex items-center gap-2 text-xl font-extrabold text-slate-900">
             <Zap className="w-5 h-5 text-blue-600 fill-blue-600" />
             Nhập đáp án nhanh
           </DialogTitle>
@@ -99,7 +99,7 @@ export function FastEntryModal({
             <button
               onClick={() => setMode("MULTIPLE_CHOICE")}
               className={cn(
-                "flex-1 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all",
+                "flex-1 py-2 text-xs font-semibold rounded-xl transition-all",
                 mode === "MULTIPLE_CHOICE" ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"
               )}
             >
@@ -108,7 +108,7 @@ export function FastEntryModal({
             <button
               onClick={() => setMode("TRUE_FALSE")}
               className={cn(
-                "flex-1 py-2 text-xs font-black uppercase tracking-wider rounded-xl transition-all",
+                "flex-1 py-2 text-xs font-semibold rounded-xl transition-all",
                 mode === "TRUE_FALSE" ? "bg-white text-blue-600 shadow-sm" : "text-slate-400 hover:text-slate-600"
               )}
             >
@@ -119,7 +119,7 @@ export function FastEntryModal({
           <div className="space-y-2">
             <div className="flex justify-between items-end">
               <Label className="font-bold text-slate-700">Chuỗi đáp án</Label>
-              <span className="text-xs font-black uppercase text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
+              <span className="text-xs font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">
                 Đã nhận diện: {answerCount} câu
               </span>
             </div>
@@ -157,7 +157,7 @@ export function FastEntryModal({
           <Button
             onClick={handleProcess}
             disabled={answerCount === 0}
-            className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-8 font-black shadow-lg shadow-blue-100 transition-all active:scale-95"
+            className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl px-8 font-extrabold shadow-lg shadow-blue-100 transition-all active:scale-95"
           >
             Xác nhận nhập {answerCount > 0 && `(${answerCount} câu)`}
           </Button>

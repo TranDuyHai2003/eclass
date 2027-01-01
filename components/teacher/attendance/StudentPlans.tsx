@@ -34,10 +34,10 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
   };
 
   return (
-    <div className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4" data-testid="student-plans">
+    <div className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4" data-testid="student-plans">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-slate-800">Học sinh học khác lịch lớp</h2>
+          <h2 className="text-lg font-extrabold text-slate-800">Học sinh học khác lịch lớp</h2>
           <p className="text-sm font-semibold text-slate-500">
             Em học chéo ca giữa hai lớp, hoặc chỉ học một vài buổi. Em chỉ hiện ở danh sách điểm danh những buổi em học; lịch, báo nghỉ, học bù trong app phụ huynh cũng theo lịch riêng này.
           </p>
@@ -45,7 +45,7 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
         <button
           onClick={() => setEditing({ studentId: "" })}
           disabled={p.schedules.length === 0}
-          className="h-11 shrink-0 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
+          className="h-11 shrink-0 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
         >
           <CalendarCog className="w-4 h-4" /> Đặt lịch riêng
         </button>
@@ -60,13 +60,13 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800">
                   {r.name}
-                  {r.homeClassId !== p.classId && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-black text-violet-700">lớp {r.homeClassName ?? "chưa xếp"}</span>}
+                  {r.homeClassId !== p.classId && <span className="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-700">lớp {r.homeClassName ?? "chưa xếp"}</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {r.slots.map((s) => (
                     <span
                       key={key(s.classId, s.weekday)}
-                      className={cn("rounded-lg px-2 py-0.5 text-xs font-bold", s.times.length === 0 ? "bg-rose-50 text-rose-700 line-through" : s.classId === p.classId ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-700")}
+                      className={cn("rounded-lg px-2 py-0.5 text-xs font-semibold", s.times.length === 0 ? "bg-rose-50 text-rose-700 line-through" : s.classId === p.classId ? "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-700")}
                       title={s.times.length === 0 ? "Lớp đã bỏ thứ này khỏi lịch" : undefined}
                     >
                       {WEEKDAY_LONG[s.weekday as Weekday]} · {s.className}
@@ -76,13 +76,13 @@ export function StudentPlans(p: { classId: string; className: string; plans: Pla
                 </div>
               </div>
               <div className="flex gap-2 shrink-0">
-                <button onClick={() => setEditing({ studentId: r.studentId })} className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
+                <button onClick={() => setEditing({ studentId: r.studentId })} className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5">
                   <Pencil className="w-4 h-4" /> Sửa
                 </button>
                 <button
                   onClick={() => clear(r)}
                   disabled={!!busy}
-                  className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-40"
+                  className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-40"
                   title={`Bỏ lịch riêng, em học theo lịch lớp ${r.homeClassName ?? ""}`.trim()}
                 >
                   {busy === r.studentId ? <Loader2 className="w-4 h-4 animate-spin" /> : <Undo2 className="w-4 h-4" />} Theo lịch lớp
@@ -180,7 +180,7 @@ function PlanForm(p: { initialStudentId: string; classId: string; plans: PlanRow
         <DialogTitle>Đặt lịch riêng</DialogTitle>
         <DialogDescription>Chọn học sinh rồi tích những buổi em học. Tích đúng y lịch lớp của em thì em học theo lịch lớp.</DialogDescription>
       </DialogHeader>
-      <label className="block text-sm font-bold text-slate-600">
+      <label className="block text-sm font-semibold text-slate-600">
         Học sinh
         <select
           value={studentId}
@@ -206,16 +206,16 @@ function PlanForm(p: { initialStudentId: string; classId: string; plans: PlanRow
           <div className="space-y-3">
             {blocks.map((c) => (
               <fieldset key={c.classId} className={cn("rounded-2xl border-2 p-3", c.classId === student?.classId ? "border-blue-200 bg-blue-50/40" : "border-slate-100")}>
-                <legend className="px-1 text-sm font-black text-slate-700">
+                <legend className="px-1 text-sm font-semibold text-slate-700">
                   Lớp {c.className}
-                  {c.classId === student?.classId && <span className="ml-1 text-xs font-bold text-blue-700">(lớp của em)</span>}
+                  {c.classId === student?.classId && <span className="ml-1 text-xs font-semibold text-blue-700">(lớp của em)</span>}
                 </legend>
                 <div className="flex flex-wrap gap-2">
                   {c.days.map(([wd, times]) => {
                     const k = key(c.classId, wd);
                     const on = picked.has(k);
                     return (
-                      <label key={k} className={cn("cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-bold select-none", on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
+                      <label key={k} className={cn("cursor-pointer rounded-xl border-2 px-3 py-2 text-sm font-semibold select-none", on ? "border-blue-600 bg-blue-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50")}>
                         <input type="checkbox" className="sr-only" checked={on} onChange={() => toggle(k)} aria-label={`${WEEKDAY_LONG[wd as Weekday]} lớp ${c.className}`} />
                         {WEEKDAY_LONG[wd as Weekday]}
                         <span className={cn("block text-xs font-semibold", on ? "text-blue-100" : "text-slate-500")}>{times.join(", ")}</span>

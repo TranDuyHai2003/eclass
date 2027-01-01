@@ -126,13 +126,13 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
     <div className={cn("mx-auto space-y-5", decor ? "studio max-w-[1160px]" : "max-w-[1100px]")}>
       {decor ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-[13px] text-[#6B6680]">Tài khoản / Hồ sơ</p>
-          <h1 className="text-[28px] font-extrabold tracking-tight text-[#1E1B2E]">Hồ sơ của tôi</h1>
+          <p className="text-sm text-[#6B6680]">Tài khoản / Hồ sơ</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#1E1B2E]">Hồ sơ của tôi</h1>
           <p className="text-[#5F5B73]">Tuỳ chỉnh nhân vật, thú cưng và danh hiệu hiển thị với bạn bè trên Bảng Vàng.</p>
         </div>
       ) : (
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
             <span className="w-2 h-8 bg-blue-600 rounded-full" />
             Hồ sơ của bạn
           </h1>
@@ -150,7 +150,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
               aria-selected={tab === k}
               data-testid={`tab-${k}`}
               onClick={() => pickTab(k)}
-              className={cn("-mb-px border-b-[3px] px-1 py-3 text-[15px] transition-colors", tab === k ? "border-[#324FD6] font-bold text-[#324FD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#16224D]")}
+              className={cn("-mb-px border-b-[3px] px-1 py-3 text-sm transition-colors", tab === k ? "border-[#324FD6] font-bold text-[#324FD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#16224D]")}
             >
               {label}
             </button>
@@ -164,10 +164,10 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
         {/* Cột trái: thẻ tóm tắt tài khoản */}
         <aside data-testid="profile-summary" className={cn(card, "lg:col-span-4 p-5 sm:p-6 flex flex-col items-center text-center")}>
           <div className="relative">
-            <div className="w-28 h-28 rounded-[2rem] overflow-hidden bg-slate-50 ring-4 ring-white shadow-lg border-2 border-blue-100">
+            <div className="w-28 h-28 rounded-3xl overflow-hidden bg-slate-50 ring-4 ring-white shadow-lg border-2 border-blue-100">
               <Avatar className="w-full h-full rounded-none">
                 <AvatarImage src={image} className="object-cover" />
-                <AvatarFallback className="bg-gradient-to-br from-blue-600 to-indigo-500 text-white text-4xl font-black rounded-none">
+                <AvatarFallback className="bg-gradient-to-br from-blue-600 to-indigo-500 text-white text-4xl font-extrabold rounded-none">
                   {name?.[0]?.toUpperCase() || "T"}
                 </AvatarFallback>
               </Avatar>
@@ -182,9 +182,9 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
             </button>
           </div>
 
-          <p className="mt-4 text-lg font-black text-slate-900 break-words max-w-full">{name || "Học sinh"}</p>
+          <p className="mt-4 text-lg font-extrabold text-slate-900 break-words max-w-full">{name || "Học sinh"}</p>
           {stats?.level && (
-            <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-800 ring-1 ring-amber-200">
+            <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-800 ring-1 ring-amber-200">
               <span aria-hidden>{stats.level.icon}</span> {stats.level.name}
             </span>
           )}
@@ -196,12 +196,12 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
           {stats && (
             <div className={cn("mt-5 grid w-full gap-2", stats.points !== undefined && stats.points !== null ? "grid-cols-2" : "grid-cols-1")}>
               <div className="rounded-2xl bg-blue-50 px-3 py-2.5">
-                <p className="text-xl font-black text-blue-700 tabular-nums">{stats.completedLessons}</p>
+                <p className="text-xl font-extrabold text-blue-700 tabular-nums">{stats.completedLessons}</p>
                 <p className="text-xs font-bold text-blue-500">bài đã học</p>
               </div>
               {stats.points !== undefined && stats.points !== null && (
                 <a href="/rewards" className="rounded-2xl bg-amber-50 px-3 py-2.5 hover:bg-amber-100 transition-colors">
-                  <p className="text-xl font-black text-amber-700 tabular-nums">💰 {stats.points.toLocaleString("vi-VN")}</p>
+                  <p className="text-xl font-extrabold text-amber-700 tabular-nums">💰 {stats.points.toLocaleString("vi-VN")}</p>
                   <p className="text-xs font-bold text-amber-600">xu</p>
                 </a>
               )}
@@ -212,10 +212,10 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
             <div data-testid="profile-chibi" className="mt-4 flex w-full items-center gap-3 rounded-2xl border-2 border-violet-100 bg-gradient-to-br from-violet-50 to-blue-50 p-3 text-left">
               <Chibi config={stats.avatar} size={64} className="shrink-0" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-black text-slate-800">Nhân vật của bạn</p>
+                <p className="text-sm font-extrabold text-slate-800">Nhân vật của bạn</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => pickTab("decor")} className="btn-3d btn-3d-blue px-2.5 py-1 text-[12px]">🎨 Tuỳ chỉnh</button>
-                  <Link href={`/profile/${user.id}`} className="btn-3d btn-3d-white px-2.5 py-1 text-[12px]">Xem hồ sơ</Link>
+                  <button type="button" onClick={() => pickTab("decor")} className="btn-3d btn-3d-blue px-2.5 py-1 text-xs">🎨 Tuỳ chỉnh</button>
+                  <Link href={`/profile/${user.id}`} className="btn-3d btn-3d-white px-2.5 py-1 text-xs">Xem hồ sơ</Link>
                 </div>
               </div>
             </div>
@@ -240,7 +240,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
         <div className="lg:col-span-8 space-y-5 min-w-0">
           <section className={cn(card, "p-5 sm:p-7 space-y-5")}>
             <div className="space-y-1.5 border-b border-blue-50 pb-4">
-              <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 <User className="w-5 h-5 text-[#324FD6]" />
                 Thông tin cá nhân
               </h2>

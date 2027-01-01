@@ -52,7 +52,7 @@ export function GradeEssay({
 
   return (
     <div className="mt-4 p-4 bg-blue-50/50 rounded-2xl border border-blue-100 space-y-4">
-      <div className="flex-1 text-xs font-bold text-blue-800 uppercase tracking-tight">
+      <div className="flex-1 text-xs font-semibold text-blue-800 tracking-tight">
         Chấm điểm tự luận
       </div>
 
@@ -62,12 +62,12 @@ export function GradeEssay({
             type="number"
             value={points}
             onChange={(e) => setPoints(e.target.value)}
-            className="w-20 h-9 rounded-xl font-black text-center pr-6"
+            className="w-20 h-9 rounded-xl font-extrabold text-center pr-6"
             max={maxPoints}
             min={0}
             step={0.1}
           />
-          <span className="absolute right-2 top-2.5 text-xs font-black text-slate-400">
+          <span className="absolute right-2 top-2.5 text-xs font-semibold text-slate-400">
             /{maxPoints}
           </span>
         </div>
@@ -95,7 +95,7 @@ export function GradeEssay({
       </div>
 
       <div className="space-y-1.5">
-        <label className="flex items-center gap-1.5 text-xs font-black uppercase text-slate-500 tracking-wider">
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
           <MessageSquareText className="w-3 h-3" />
           Góp ý của giảng viên
         </label>

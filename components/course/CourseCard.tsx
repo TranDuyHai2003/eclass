@@ -66,9 +66,9 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
           // Không lặp lại tên khoá (đã có ngay bên dưới) — chỉ hình minh hoạ môn Toán
           <div aria-hidden className={`w-full h-full relative flex items-center justify-center bg-gradient-to-br ${fallbackGradient(course.title)}`}>
             <div className="absolute inset-0 opacity-[0.14] bg-[radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:18px_18px]" />
-            <div className="absolute -right-4 -bottom-10 text-[150px] font-black leading-none text-white/10 select-none">∑</div>
-            <div className="absolute left-6 top-14 text-5xl font-black text-white/15 select-none">π</div>
-            <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 ring-2 ring-white/25 backdrop-blur-sm text-4xl font-black text-white shadow-[0_5px_0_0_rgba(0,0,0,0.15)]">
+            <div className="absolute -right-4 -bottom-10 text-[150px] font-extrabold leading-none text-white/10 select-none">∑</div>
+            <div className="absolute left-6 top-14 text-5xl font-extrabold text-white/15 select-none">π</div>
+            <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white/15 ring-2 ring-white/25 backdrop-blur-sm text-4xl font-extrabold text-white shadow-[0_5px_0_0_rgba(0,0,0,0.15)]">
               ƒ<span className="text-2xl">(x)</span>
             </div>
           </div>
@@ -100,7 +100,7 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
       {/* Content Section */}
       <div className={cn("p-5 flex-1 flex flex-col min-w-0", horizontal && "sm:p-6")}>
         <div className="space-y-2 mb-4">
-           <h3 className={cn("font-black text-slate-900 text-base sm:text-lg leading-snug group-hover:text-blue-600 transition-colors line-clamp-2", horizontal && "sm:text-xl")}>
+           <h3 className={cn("font-extrabold text-slate-900 text-base sm:text-lg leading-snug group-hover:text-blue-600 transition-colors line-clamp-2", horizontal && "sm:text-xl")}>
              {course.title}
            </h3>
            <div className="flex items-center gap-3">
@@ -121,7 +121,7 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
           <div className="mb-4" data-testid="course-progress">
             <div className="flex justify-between items-end mb-1.5">
                 <span className="text-xs font-bold text-slate-500">{progress >= 100 ? "Đã hoàn thành 🎉" : "Tiến độ của bạn"}</span>
-                <span className="text-xs font-black text-blue-600">{progress}%</span>
+                <span className="text-xs font-extrabold text-blue-600">{progress}%</span>
             </div>
             <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
                 <div 
@@ -138,14 +138,14 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
             <div className="relative shrink-0">
               <Avatar className="h-9 w-9 border-2 border-white shadow-sm ring-1 ring-slate-100">
                 <AvatarImage src={course.user?.image ? getAvatarThumbUrl(course.user.name, course.user.image, 64) : ""} />
-                <AvatarFallback className="bg-blue-50 text-blue-600 font-black text-xs sm:text-sm">
+                <AvatarFallback className="bg-blue-50 text-blue-600 font-extrabold text-xs sm:text-sm">
                   {course.user?.name?.[0] || "T"}
                 </AvatarFallback>
               </Avatar>
               <div className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-sm" />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="text-xs sm:text-sm font-black text-slate-900 leading-none truncate">{course.user?.name || "thatdehoctoan"}</span>
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900 leading-none truncate">{course.user?.name || "thatdehoctoan"}</span>
               <span className="text-xs font-semibold text-slate-400 mt-1">Giảng viên</span>
             </div>
           </div>
@@ -155,7 +155,7 @@ export default function CourseCard({ course, isLocked = false, progress, layout 
               {progress ? "Học tiếp" : "Vào học"} <ArrowRight className="w-4 h-4" />
             </span>
           ) : (
-            <div className="w-10 h-10 rounded-[1.25rem] bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-xl group-hover:shadow-blue-600/20 transition-all duration-300">
+            <div className="w-10 h-10 rounded-3xl bg-slate-50 flex items-center justify-center text-slate-400 group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-xl group-hover:shadow-blue-600/20 transition-all duration-300">
               <ArrowRight className="w-5 h-5" />
             </div>
           )}

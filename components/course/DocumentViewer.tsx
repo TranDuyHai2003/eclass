@@ -30,7 +30,7 @@ export function DocumentViewer({ attachments }: DocumentViewerProps) {
 
   return (
     <div className="flex flex-col h-full bg-white p-6 space-y-4">
-      <h3 className="text-sm font-black uppercase tracking-tight text-gray-900 mb-2">Danh sách tài liệu</h3>
+      <h3 className="text-sm font-extrabold tracking-tight text-gray-900 mb-2">Danh sách tài liệu</h3>
       <div className="flex flex-col gap-3">
         {attachments.map((doc) => {
           const safeUrl = getSafeUrl(doc.url);
@@ -47,7 +47,7 @@ export function DocumentViewer({ attachments }: DocumentViewerProps) {
                   <span className="text-sm font-bold text-gray-700 truncate max-w-[200px]">
                     {doc.name}
                   </span>
-                  <span className="text-[12px] text-gray-400 font-black uppercase tracking-widest mt-0.5">Tài liệu học tập</span>
+                  <span className="text-xs text-gray-400 font-extrabold mt-0.5">Tài liệu học tập</span>
                 </div>
               </div>
               

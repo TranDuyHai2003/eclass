@@ -42,7 +42,7 @@ export function WatchPanels({
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
-              "flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[13px] font-extrabold transition-colors",
+              "flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-sm font-extrabold transition-colors",
               tab === t.key ? "bg-blue-600 text-white shadow-[0_3px_0_0_#1e3a8a]" : "text-slate-500 hover:bg-blue-50",
             )}
           >
@@ -51,7 +51,7 @@ export function WatchPanels({
             <span className="truncate hidden sm:inline">{t.longLabel}</span>
             <span
               className={cn(
-                "shrink-0 rounded-full px-1.5 py-0.5 text-[12px] font-black leading-none",
+                "shrink-0 rounded-full px-1.5 py-0.5 text-xs font-extrabold leading-none",
                 tab === t.key ? "bg-white/20 text-white" : "bg-blue-50 text-blue-600",
               )}
             >

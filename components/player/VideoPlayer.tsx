@@ -84,7 +84,7 @@ export default function VideoPlayer({
             <h4 className="text-sm font-bold text-slate-900 truncate">
               {title || "Video lời giải trên Google Drive"}
             </h4>
-            <p className="text-[12px] font-medium text-emerald-700 flex items-center gap-1.5 mt-0.5">
+            <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5 mt-0.5">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               Lưu trữ trên Google Drive
             </p>

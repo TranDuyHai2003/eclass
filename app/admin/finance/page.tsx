@@ -5,9 +5,9 @@ export default async function AdminFinancePage() {
   const pendingEnrollments = await getPendingEnrollments();
 
   return (
-    <div className="space-y-6 px-4 sm:px-0">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">Quản lý Ghi danh</h1>
+        <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Quản lý ghi danh</h1>
         <p className="text-gray-600 mt-2 text-sm font-medium">Quản lý các yêu cầu ghi danh khóa học của học viên.</p>
       </div>
 

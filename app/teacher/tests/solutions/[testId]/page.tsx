@@ -56,14 +56,14 @@ export default async function SolutionAnchorsPage({
     return (
       <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 p-8 text-center">
         <FileWarning className="h-12 w-12 text-amber-500" />
-        <h1 className="text-xl font-black text-slate-900">Đề chưa có file PDF lời giải</h1>
+        <h1 className="text-xl font-extrabold text-slate-900">Đề chưa có file PDF lời giải</h1>
         <p className="max-w-md text-sm text-slate-500">
           Hãy tải file lời giải trong tab &quot;Lời giải toàn bài&quot; của đề và lưu lại, sau đó quay lại đây để gắn lời
           giải cho từng câu.
         </p>
         <Link
           href={backHref}
-          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-black text-white"
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Quay lại đề
         </Link>

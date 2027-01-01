@@ -1,6 +1,6 @@
 import { Eye } from "lucide-react";
 
-const btn = "h-9 rounded-[10px] px-3 text-sm font-bold";
+const btn = "h-9 rounded-lg px-3 text-sm font-bold";
 
 /** Dải báo trên cùng khi thầy đang xem như học sinh */
 export function StudentViewBanner({ name }: { name: string | null | undefined }) {

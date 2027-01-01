@@ -24,8 +24,8 @@ interface EditState {
 
 const inputCls = "h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-extrabold text-slate-800 focus:border-blue-400 focus:outline-none";
 const textareaCls = "w-full rounded-xl border-2 border-slate-200 bg-white px-3 py-2 text-base font-semibold text-slate-800 focus:border-blue-400 focus:outline-none";
-const primaryBtn = "h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
-const secondaryBtn = "h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
+const primaryBtn = "h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
+const secondaryBtn = "h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
 
 /**
  * Thông báo phụ huynh: form soạn ở trên (tiêu đề, nội dung, phạm vi, ghim) → xác nhận → gửi; danh sách dưới (ghim trước)
@@ -94,29 +94,26 @@ export function AnnouncementsManager(p: Props) {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col gap-2">
-        <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
-          <Megaphone className="w-6 h-6" />
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Thông báo phụ huynh</h1>
-        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Gửi tới app của phụ huynh, có ghim và đếm đã xem</p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Thông báo phụ huynh</h1>
+        <p className="text-sm text-slate-500">Gửi tới app của phụ huynh, có ghim và đếm đã xem</p>
       </div>
 
       <form
-        className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4"
+        className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4"
         data-testid="announcement-form"
         onSubmit={(e) => {
           e.preventDefault();
           send();
         }}
       >
-        <h2 className="text-lg font-black text-slate-800">Soạn thông báo</h2>
+        <h2 className="text-lg font-extrabold text-slate-800">Soạn thông báo</h2>
         <label className="block space-y-1">
-          <span className="text-sm font-bold text-slate-600">Tiêu đề</span>
+          <span className="text-sm font-semibold text-slate-600">Tiêu đề</span>
           <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={p.titleMax} placeholder="Vd: Nghỉ học ngày 20/11" className={inputCls} name="title" />
         </label>
         <label className="block space-y-1">
-          <span className="flex items-center justify-between text-sm font-bold text-slate-600">
+          <span className="flex items-center justify-between text-sm font-semibold text-slate-600">
             Nội dung
             <span className="text-xs font-semibold text-slate-400">
               {body.length}/{p.bodyMax}
@@ -126,7 +123,7 @@ export function AnnouncementsManager(p: Props) {
         </label>
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
           <label className="block space-y-1 sm:w-64">
-            <span className="text-sm font-bold text-slate-600">Gửi tới</span>
+            <span className="text-sm font-semibold text-slate-600">Gửi tới</span>
             <select value={classId} onChange={(e) => setClassId(e.target.value)} className={inputCls} name="classId" aria-label="Gửi tới">
               <option value="">Tất cả lớp</option>
               {p.classes.map((c) => (
@@ -136,7 +133,7 @@ export function AnnouncementsManager(p: Props) {
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 h-11">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 h-11">
             <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="w-4 h-4 accent-blue-600" name="pinned" />
             Ghim lên đầu (chỉ một thông báo ghim mỗi phạm vi)
           </label>
@@ -146,8 +143,8 @@ export function AnnouncementsManager(p: Props) {
         </div>
       </form>
 
-      <div className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4">
-        <h2 className="text-lg font-black text-slate-800">Đã gửi · {p.rows.length}</h2>
+      <div className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4">
+        <h2 className="text-lg font-extrabold text-slate-800">Đã gửi · {p.rows.length}</h2>
         {p.rows.length === 0 ? (
           <p className="text-slate-500 font-semibold py-6 text-center">Chưa có thông báo nào. Soạn thông báo đầu tiên ở trên.</p>
         ) : (
@@ -169,7 +166,7 @@ export function AnnouncementsManager(p: Props) {
                       <input value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} maxLength={p.titleMax} className={inputCls} aria-label="Tiêu đề" />
                       <textarea value={edit.body} onChange={(e) => setEdit({ ...edit, body: e.target.value })} maxLength={p.bodyMax} rows={5} className={textareaCls} aria-label="Nội dung" />
                       <div className="flex flex-wrap items-center gap-3">
-                        <label className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                        <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
                           <input type="checkbox" checked={edit.pinned} onChange={(e) => setEdit({ ...edit, pinned: e.target.checked })} className="w-4 h-4 accent-blue-600" />
                           Ghim lên đầu
                         </label>
@@ -187,11 +184,11 @@ export function AnnouncementsManager(p: Props) {
                     <>
                       <div className="flex flex-wrap items-center gap-2">
                         {a.pinned && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                             <Pin className="w-3 h-3" /> Ghim
                           </span>
                         )}
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">{a.className ?? "Tất cả lớp"}</span>
+                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{a.className ?? "Tất cả lớp"}</span>
                         <span className="text-xs font-semibold text-slate-400">{formatVnDateTime(a.createdAt)}</span>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
                           <Eye className="w-3.5 h-3.5" /> Đã xem {a.readCount}/{a.parentCount} phụ huynh
@@ -202,10 +199,10 @@ export function AnnouncementsManager(p: Props) {
                         {a.body}
                       </button>
                       <div className="flex gap-2">
-                        <button type="button" onClick={() => setEdit({ id: a.id, title: a.title, body: a.body, pinned: a.pinned })} disabled={busy !== null} className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
+                        <button type="button" onClick={() => setEdit({ id: a.id, title: a.title, body: a.body, pinned: a.pinned })} disabled={busy !== null} className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
                           <Pencil className="w-4 h-4" /> Sửa
                         </button>
-                        <button type="button" onClick={() => remove(a)} disabled={busy !== null} className="h-10 rounded-xl border-2 border-rose-200 px-3 text-sm font-extrabold text-rose-600 hover:bg-rose-50 disabled:opacity-40 inline-flex items-center gap-2">
+                        <button type="button" onClick={() => remove(a)} disabled={busy !== null} className="h-10 rounded-xl border-2 border-rose-200 px-3 text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-40 inline-flex items-center gap-2">
                           {busy === `del-${a.id}` ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Xoá
                         </button>
                       </div>

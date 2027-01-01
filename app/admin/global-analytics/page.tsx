@@ -70,16 +70,13 @@ export default async function GlobalAnalyticsPage({
   const summary = globalData.summary;
 
   return (
-    <div className="p-6 max-w-[1600px] mx-auto space-y-8">
+    <div className="space-y-8">
       {/* Header Section */}
       <div className="flex flex-col space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-1">
-            <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
-              Quản lý{" "}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">
-                điểm số
-              </span>
+            <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight">
+              Thống kê điểm số
             </h1>
           </div>
         </div>
@@ -94,7 +91,7 @@ export default async function GlobalAnalyticsPage({
           <div className="space-y-4">
             <div className="flex items-center gap-2 px-2">
               <div className="w-2 h-2 rounded-full bg-violet-500 animate-pulse" />
-              <h2 className="text-sm font-black uppercase tracking-widest text-slate-500">
+              <h2 className="text-sm font-semibold text-slate-500">
                 Bảng tổng hợp (
                 {courseIds.length === 0
                   ? "Tất cả khóa học"
@@ -112,7 +109,7 @@ export default async function GlobalAnalyticsPage({
             />
           </div>
         ) : (
-          <div className="h-64 flex flex-col items-center justify-center text-slate-400 bg-white rounded-[2.5rem] border border-dashed border-slate-200">
+          <div className="h-64 flex flex-col items-center justify-center text-slate-400 bg-white rounded-3xl border border-dashed border-slate-200">
             <LayoutDashboard className="w-12 h-12 mb-4 opacity-10" />
             <p className="font-bold">Đang tải dữ liệu thống kê...</p>
           </div>

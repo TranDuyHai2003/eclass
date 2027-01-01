@@ -77,7 +77,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
             onClick={setAllMultipleChoice}
             size="sm"
             variant="outline"
-            className="rounded-xl border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs uppercase tracking-tight"
+            className="rounded-xl border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100 font-semibold text-xs tracking-tight"
           >
             Tất cả Trắc nghiệm
           </Button>
@@ -86,7 +86,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
             onClick={addQuestion}
             size="sm"
             variant="outline"
-            className="rounded-xl border-dashed gap-1.5 font-bold text-xs uppercase tracking-tight"
+            className="rounded-xl border-dashed gap-1.5 font-semibold text-xs tracking-tight"
           >
             <Plus className="w-3.5 h-3.5" /> Thêm câu
           </Button>
@@ -97,15 +97,15 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
         {questions.map((q) => (
           <div
             key={q.id}
-            className="group flex flex-col sm:flex-row items-start gap-4 p-5 bg-white rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-md transition-all"
+            className="group flex flex-col sm:flex-row items-start gap-4 p-5 bg-white rounded-3xl border border-slate-100 shadow-sm hover:shadow-md transition-all"
           >
-            <div className="w-12 h-12 rounded-2xl bg-slate-900 flex items-center justify-center text-white text-sm font-black shrink-0 shadow-lg shadow-slate-200">
+            <div className="w-12 h-12 rounded-2xl bg-blue-600 flex items-center justify-center text-white text-sm font-semibold shrink-0 shadow-lg shadow-slate-200">
               {q.order}
             </div>
 
             <div className="flex-1 grid grid-cols-1 sm:grid-cols-12 gap-4 items-start w-full">
               <div className="sm:col-span-4 space-y-1.5">
-                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-semibold text-slate-400 ml-1">
                   Phạm vi kiến thức (Dạng bài)
                 </Label>
                 <Input
@@ -119,7 +119,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
               </div>
 
               <div className="sm:col-span-3 space-y-1.5">
-                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-semibold text-slate-400 ml-1">
                   Kiểu trả lời
                 </Label>
                 <Select
@@ -139,7 +139,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
               </div>
 
               <div className="sm:col-span-4 space-y-1.5">
-                <Label className="text-xs font-black uppercase text-slate-400 tracking-widest ml-1">
+                <Label className="text-xs font-semibold text-slate-400 ml-1">
                   Xác nhận đáp án đúng
                 </Label>
                 {q.type === "MULTIPLE_CHOICE" ? (
@@ -164,7 +164,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
                               updateQuestion(q.id, { correctAnswer: currentOpts.join(',') });
                             }}
                             className={cn(
-                              "w-10 h-10 rounded-xl border font-black text-xs transition-all",
+                              "w-10 h-10 rounded-xl border font-semibold text-xs transition-all",
                               isSelected
                                 ? "bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-200"
                                 : "bg-white border-slate-200 text-slate-400 hover:border-blue-400 hover:text-blue-600"
@@ -179,7 +179,7 @@ export function ParsedQuestionsForm({ questions, onChange }: ParsedQuestionsForm
                       value={q.correctAnswer || ""}
                       onChange={(e) => updateQuestion(q.id, { correctAnswer: e.target.value.toUpperCase() })}
                       placeholder="Hoặc nhập (VD: A|B)"
-                      className="h-10 text-xs font-bold w-[130px] rounded-xl bg-white"
+                      className="h-10 text-xs font-semibold w-[130px] rounded-xl bg-white"
                     />
                   </div>
                 ) : (

@@ -41,7 +41,7 @@ export function LazyLoadWrapper({
       ) : (
         <div className="flex flex-col items-center justify-center w-full h-full bg-slate-100 rounded-2xl border border-slate-200">
           <div className="w-6 h-6 border-2 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-          <span className="text-xs font-bold text-slate-400 uppercase tracking-widest animate-pulse">
+          <span className="text-xs font-bold text-slate-400 animate-pulse">
             Đang chờ tải PDF...
           </span>
         </div>

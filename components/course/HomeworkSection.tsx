@@ -123,7 +123,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
   const isReviewed = submission && submission.status !== "PENDING";
 
   return (
-    <div className="bg-white rounded-[2rem] border border-blue-100 shadow-xl shadow-blue-500/5 overflow-hidden">
+    <div className="bg-white rounded-3xl border border-blue-100 shadow-xl shadow-blue-500/5 overflow-hidden">
       <div className="p-6 md:p-8 space-y-6">
         <div className="flex items-center justify-between">
            <div className="flex items-center gap-3">
@@ -131,15 +131,15 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                  <Upload className="w-5 h-5" />
               </div>
               <div>
-                 <h3 className="font-black text-slate-800 uppercase tracking-tight">Bài tập tự luận</h3>
-                 <p className="text-[12px] font-bold text-slate-400 uppercase tracking-widest">
+                 <h3 className="font-extrabold text-slate-800 tracking-tight">Bài tập tự luận</h3>
+                 <p className="text-xs font-bold text-slate-400">
                     {submission ? "Thông tin bài làm của bạn" : "Đính kèm ảnh hoặc file PDF để nộp bài"}
                  </p>
               </div>
            </div>
            
            {currentStatus && (
-              <div className={cn("px-4 py-1.5 rounded-full border flex items-center gap-2 text-[12px] font-black uppercase tracking-widest", currentStatus.bg, currentStatus.color, currentStatus.border)}>
+              <div className={cn("px-4 py-1.5 rounded-full border flex items-center gap-2 text-xs font-extrabold", currentStatus.bg, currentStatus.color, currentStatus.border)}>
                  <currentStatus.icon className="w-3.5 h-3.5" />
                  {currentStatus.text}
               </div>
@@ -152,7 +152,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                  <div className="w-6 h-6 rounded-lg bg-blue-600 flex items-center justify-center text-white">
                     <Send className="w-3 h-3" />
                  </div>
-                 <p className="text-[12px] font-black text-blue-600 uppercase tracking-widest">Nhận xét từ giáo viên:</p>
+                 <p className="text-xs font-extrabold text-blue-600">Nhận xét từ giáo viên:</p>
               </div>
               <p className="text-sm font-medium text-slate-600 leading-relaxed italic ml-8">&quot;{submission.feedback}&quot;</p>
            </div>
@@ -162,7 +162,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
            {/* Hiển thị danh sách file đã nộp */}
            {submission && (
               <div className="space-y-3">
-                 <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">Tệp đã nộp ngày {new Date(submission.createdAt).toLocaleDateString('vi-VN')}:</p>
+                 <p className="text-xs font-extrabold text-slate-400">Tệp đã nộp ngày {new Date(submission.createdAt).toLocaleDateString('vi-VN')}:</p>
                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {(submission.attachments as any[]).map((file, idx) => (
                        <div key={idx} className="flex items-center gap-3 p-3 bg-slate-50 border border-slate-100 rounded-2xl">
@@ -171,7 +171,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                           </div>
                           <div className="flex-1 min-w-0">
                              <p className="text-xs font-bold text-slate-700 truncate">{attachmentName(file)}</p>
-                             <a href={file.url} target="_blank" onClick={(e) => openAttachment(e, file?.url)} className="text-[12px] font-black text-blue-600 uppercase hover:underline">Xem tệp</a>
+                             <a href={file.url} target="_blank" onClick={(e) => openAttachment(e, file?.url)} className="text-xs font-extrabold text-blue-600 hover:underline">Xem tệp</a>
                           </div>
                        </div>
                     ))}
@@ -183,7 +183,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
            {(!submission || !isReviewed) && (
               <div className="pt-6 border-t border-dashed border-slate-200 space-y-4">
                  <div className="flex items-center justify-between">
-                    <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">
+                    <p className="text-xs font-extrabold text-slate-400">
                        {submission ? "Cập nhật bài làm (Nộp lại):" : "Tải lên tệp mới:"}
                     </p>
                     {attachments.length > 0 && (
@@ -197,7 +197,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                             setDraftUrls([]);
                             setAttachments([]);
                           }}
-                          className="text-[12px] font-black text-rose-500 uppercase hover:underline"
+                          className="text-xs font-extrabold text-rose-500 hover:underline"
                        >
                           Xóa tất cả tệp nháp
                        </button>
@@ -213,7 +213,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                              </div>
                              <div className="flex-1 min-w-0">
                                 <p className="text-xs font-bold text-blue-700 truncate">{attachmentName(file)}</p>
-                                <span className="text-[12px] font-black text-blue-400 uppercase">Mới thêm</span>
+                                <span className="text-xs font-extrabold text-blue-400">Mới thêm</span>
                              </div>
                              <button 
                                onClick={() => removeAttachment(idx)}
@@ -234,7 +234,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                           ) : (
                              <Upload className="w-5 h-5 text-blue-400 group-hover:text-blue-600 transition-colors" />
                           )}
-                          <span className="text-sm font-bold text-slate-500 group-hover:text-blue-700 uppercase tracking-tight">
+                          <span className="text-sm font-bold text-slate-500 group-hover:text-blue-700 tracking-tight">
                              {isUploading ? "Đang tải lên..." : "Chọn tệp nộp bài"}
                           </span>
                        </div>
@@ -251,7 +251,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                     <Button 
                       onClick={handleSubmit}
                       disabled={isSubmitting || isUploading || attachments.length === 0}
-                      className="h-14 px-8 rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200 font-black uppercase text-xs tracking-widest flex items-center gap-2 group select-none touch-manipulation"
+                      className="h-14 px-8 rounded-2xl bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-200 font-extrabold text-xs flex items-center gap-2 group select-none touch-manipulation"
                     >
                        {isSubmitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />}
                        Nộp bài
@@ -268,7 +268,7 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
                        // Cho phép nộp lại bằng cách reset view nộp bài
                        setSubmission({ ...submission, status: "PENDING" });
                     }}
-                    className="w-full h-12 rounded-xl border-blue-200 text-blue-600 font-black uppercase text-[12px] tracking-widest hover:bg-blue-50"
+                    className="w-full h-12 rounded-xl border-blue-200 text-blue-600 font-extrabold text-xs hover:bg-blue-50"
                  >
                     Nộp lại bài làm mới
                  </Button>

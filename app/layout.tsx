@@ -136,7 +136,7 @@ export default async function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className={`${beVietnam.variable} antialiased text-[15px] sm:text-base leading-relaxed`}
+        className={`${beVietnam.variable} antialiased text-sm sm:text-base leading-relaxed`}
       >
         {/* gốc CDN tài sản game — đặt trước mọi thành phần có tranh game (Header có ảnh chibi) */}
         <GameAssetBase base={process.env.WORLD_HEAVY_ASSET_BASE || null} />

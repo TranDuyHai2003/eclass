@@ -58,7 +58,7 @@ export default function ChangePasswordCard({ hasPassword: initialHasPassword }: 
       className="bg-white rounded-3xl p-5 sm:p-7 space-y-5 border-2 border-b-[5px] border-[#DCD5F6]"
     >
       <div className="space-y-1.5 border-b border-blue-50 pb-4">
-        <h2 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+        <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
           <KeyRound className="w-5 h-5 text-[#324FD6]" />
           {hasPassword ? "Đổi mật khẩu" : "Tạo mật khẩu"}
         </h2>

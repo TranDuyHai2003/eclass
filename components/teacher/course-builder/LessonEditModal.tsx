@@ -330,7 +330,7 @@ export function LessonEditModal({
                       aria-checked={active}
                       onClick={() => setType(t.value)}
                       className={cn(
-                        "flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition-colors",
+                        "flex items-center justify-center gap-2 rounded-xl border-2 px-3 py-2.5 text-sm font-semibold transition-colors",
                         active
                           ? "border-blue-600 bg-blue-50 text-blue-700"
                           : "border-slate-200 text-slate-600 hover:border-slate-300 hover:bg-slate-50",
@@ -347,8 +347,8 @@ export function LessonEditModal({
 
             <div className="flex items-center justify-between p-4 bg-blue-50/50 rounded-2xl border border-blue-100">
                <div className="space-y-0.5">
-                  <Label className="text-sm font-black text-slate-800 uppercase tracking-tight">Yêu cầu nộp bài tập</Label>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest leading-none">Học sinh phải nộp ảnh hoặc file PDF kết quả bài làm</p>
+                  <Label className="text-sm font-semibold text-slate-800 tracking-tight">Yêu cầu nộp bài tập</Label>
+                  <p className="text-xs font-semibold text-slate-400 leading-none">Học sinh phải nộp ảnh hoặc file PDF kết quả bài làm</p>
                </div>
                <Switch 
                  checked={hasHomework}
@@ -371,7 +371,7 @@ export function LessonEditModal({
                        ) : (
                          <div className="flex flex-col items-center gap-2">
                             <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                            <p className="text-white text-xs font-black uppercase">Khởi tạo...</p>
+                            <p className="text-white text-xs font-semibold">Khởi tạo...</p>
                          </div>
                        )}
                     </div>
@@ -380,20 +380,20 @@ export function LessonEditModal({
                       <LibrarySelect
                         onSelectVideo={(url) => setVideoUrl(url)}
                         customTrigger={
-                          <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
+                          <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-semibold px-3 py-2 rounded-lg shadow-xl">
                             Thư viện
                           </button>
                         }
                       />
                       <button 
                         onClick={() => setShowYoutubeInput(!showYoutubeInput)}
-                        className="bg-white/95 hover:bg-white text-blue-600 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                        className="bg-white/95 hover:bg-white text-blue-600 text-xs font-semibold px-3 py-2 rounded-lg shadow-xl"
                       >
                         YouTube
                       </button>
                       <button 
                         onClick={handleRemoveVideo}
-                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                        className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xl"
                       >
                         Xóa
                       </button>
@@ -403,21 +403,21 @@ export function LessonEditModal({
                   <div className="border-2 border-dashed rounded-xl p-12 flex flex-col items-center justify-center gap-6 bg-slate-50 text-center">
                     <div className="text-5xl">🎥</div>
                     <div>
-                      <p className="font-black text-slate-900 uppercase">Chưa có video</p>
+                      <p className="font-extrabold text-slate-900">Chưa có video</p>
                       <p className="text-sm text-slate-500 mt-1">Chọn từ thư viện hoặc gắn link YouTube</p>
                     </div>
                     <div className="flex gap-4">
                         <LibrarySelect
                           onSelectVideo={(url) => setVideoUrl(url)}
                           customTrigger={
-                            <Button className="bg-blue-600 hover:bg-blue-700 font-black uppercase text-xs rounded-xl px-6 h-11">
+                            <Button className="bg-blue-600 hover:bg-blue-700 font-semibold text-xs rounded-xl px-6 h-11">
                                Thư viện
                             </Button>
                           }
                         />
                         <Button 
                           onClick={() => setShowYoutubeInput(!showYoutubeInput)}
-                          className="bg-slate-900 hover:bg-black font-black uppercase text-xs rounded-xl px-6 h-11"
+                          className="bg-blue-600 hover:bg-blue-700 font-semibold text-xs rounded-xl px-6 h-11"
                         >
                            YouTube
                         </Button>
@@ -427,10 +427,10 @@ export function LessonEditModal({
 
                 {/* Common YouTube Input Area */}
                 {showYoutubeInput && (
-                  <div className="p-6 bg-white border-2 border-blue-100 rounded-[2rem] shadow-2xl space-y-4 animate-in slide-in-from-top-4 duration-500 relative z-[80]">
+                  <div className="p-6 bg-white border-2 border-blue-100 rounded-3xl shadow-2xl space-y-4 animate-in slide-in-from-top-4 duration-500 relative z-[80]">
                     <div className="flex items-center gap-2 text-blue-600">
                       <Youtube className="w-5 h-5" />
-                      <span className="font-black uppercase tracking-tight">Nhập link YouTube mới</span>
+                      <span className="font-extrabold tracking-tight">Nhập link YouTube mới</span>
                     </div>
                     <div className="flex gap-3">
                       <Input 
@@ -439,7 +439,7 @@ export function LessonEditModal({
                         onChange={(e) => setYoutubeInput(e.target.value)}
                         className="h-12 bg-slate-50 border-slate-200 rounded-2xl font-bold"
                       />
-                      <Button onClick={handleAddYoutube} disabled={isSaving || !youtubeInput} className="bg-blue-600 hover:bg-blue-700 h-12 px-8 font-black rounded-2xl uppercase">
+                      <Button onClick={handleAddYoutube} disabled={isSaving || !youtubeInput} className="bg-blue-600 hover:bg-blue-700 h-12 px-8 font-extrabold rounded-2xl">
                         Xác nhận
                       </Button>
                     </div>
@@ -456,7 +456,7 @@ export function LessonEditModal({
 
           <TabsContent value="homework-video" className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
             <div className="space-y-4 animate-in fade-in duration-500">
-              <Label className="text-lg font-black uppercase tracking-tight">Video hướng dẫn thực chiến</Label>
+              <Label className="text-lg font-extrabold tracking-tight">Video hướng dẫn thực chiến</Label>
               <p className="text-sm text-slate-500">Video này sẽ xuất hiện ở phần &quot;Thực chiến bài tập về nhà&quot; của bài học.</p>
 
               {homeworkVideoUrl ? (
@@ -467,7 +467,7 @@ export function LessonEditModal({
                       ) : (
                         <div className="flex flex-col items-center gap-2">
                           <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                          <p className="text-white text-xs font-black uppercase">Khởi tạo...</p>
+                          <p className="text-white text-xs font-semibold">Khởi tạo...</p>
                         </div>
                       )}
                   </div>
@@ -475,20 +475,20 @@ export function LessonEditModal({
                     <LibrarySelect
                       onSelectVideo={(url) => setHomeworkVideoUrl(url)}
                       customTrigger={
-                        <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider">
+                        <button className="bg-white/95 hover:bg-white text-gray-900 text-xs font-semibold px-3 py-2 rounded-lg shadow-xl">
                           Thư viện
                         </button>
                       }
                     />
                     <button 
                       onClick={() => setShowHWYoutubeInput(!showHWYoutubeInput)}
-                      className="bg-white/95 hover:bg-white text-blue-600 text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                      className="bg-white/95 hover:bg-white text-blue-600 text-xs font-semibold px-3 py-2 rounded-lg shadow-xl"
                     >
                       YouTube
                     </button>
                     <button 
                       onClick={handleRemoveHWVideo}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3 py-2 rounded-lg shadow-xl uppercase tracking-wider"
+                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xl"
                     >
                       Xóa
                     </button>
@@ -498,21 +498,21 @@ export function LessonEditModal({
                 <div className="border-2 border-dashed rounded-xl p-12 flex flex-col items-center justify-center gap-6 bg-slate-50 text-center">
                   <div className="text-5xl">🎯</div>
                   <div>
-                    <p className="font-black text-slate-900 uppercase">Chưa có video hướng dẫn</p>
+                    <p className="font-extrabold text-slate-900">Chưa có video hướng dẫn</p>
                     <p className="text-sm text-slate-500 mt-1">Chọn từ thư viện hoặc gắn link YouTube cho phần thực chiến</p>
                   </div>
                   <div className="flex gap-4">
                       <LibrarySelect
                         onSelectVideo={(url) => setHomeworkVideoUrl(url)}
                         customTrigger={
-                          <Button className="bg-blue-600 hover:bg-blue-700 font-black uppercase text-xs rounded-xl px-6 h-11">
+                          <Button className="bg-blue-600 hover:bg-blue-700 font-semibold text-xs rounded-xl px-6 h-11">
                               Thư viện
                           </Button>
                         }
                       />
                       <Button 
                         onClick={() => setShowHWYoutubeInput(!showHWYoutubeInput)}
-                        className="bg-slate-900 hover:bg-black font-black uppercase text-xs rounded-xl px-6 h-11"
+                        className="bg-blue-600 hover:bg-blue-700 font-semibold text-xs rounded-xl px-6 h-11"
                       >
                           YouTube
                       </Button>
@@ -521,10 +521,10 @@ export function LessonEditModal({
               )}
 
               {showHWYoutubeInput && (
-                <div className="p-6 bg-white border-2 border-blue-100 rounded-[2rem] shadow-2xl space-y-4 animate-in slide-in-from-top-4 duration-500 relative z-[80]">
+                <div className="p-6 bg-white border-2 border-blue-100 rounded-3xl shadow-2xl space-y-4 animate-in slide-in-from-top-4 duration-500 relative z-[80]">
                   <div className="flex items-center gap-2 text-blue-600">
                     <Youtube className="w-5 h-5" />
-                    <span className="font-black uppercase tracking-tight">Nhập link YouTube hướng dẫn</span>
+                    <span className="font-extrabold tracking-tight">Nhập link YouTube hướng dẫn</span>
                   </div>
                   <div className="flex gap-3">
                     <Input 
@@ -533,7 +533,7 @@ export function LessonEditModal({
                       onChange={(e) => setHwYoutubeInput(e.target.value)}
                       className="h-12 bg-slate-50 border-slate-200 rounded-2xl font-bold"
                     />
-                    <Button onClick={handleAddHWYoutube} disabled={isSaving || !hwYoutubeInput} className="bg-blue-600 hover:bg-blue-700 h-12 px-8 font-black rounded-2xl uppercase">
+                    <Button onClick={handleAddHWYoutube} disabled={isSaving || !hwYoutubeInput} className="bg-blue-600 hover:bg-blue-700 h-12 px-8 font-extrabold rounded-2xl">
                       Xác nhận
                     </Button>
                   </div>
@@ -543,13 +543,13 @@ export function LessonEditModal({
           </TabsContent>
 
           <TabsContent value="attachments" className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-6">
-            <Label className="text-lg font-black uppercase tracking-tight">Tài liệu học tập</Label>
+            <Label className="text-lg font-extrabold tracking-tight">Tài liệu học tập</Label>
             <div className="border-2 border-dashed rounded-2xl p-10 text-center space-y-4 bg-slate-50 relative group">
-              {attUploading && <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center rounded-2xl font-black text-blue-600 animate-pulse">ĐANG TẢI LÊN...</div>}
+              {attUploading && <div className="absolute inset-0 bg-white/80 z-50 flex items-center justify-center rounded-2xl font-extrabold text-blue-600 animate-pulse">ĐANG TẢI LÊN...</div>}
               <div className="text-4xl">📎</div>
-              <p className="font-black text-slate-900 uppercase">Tải lên tài liệu mới</p>
+              <p className="font-extrabold text-slate-900">Tải lên tài liệu mới</p>
               <label className="cursor-pointer inline-block">
-                <span className="bg-slate-900 hover:bg-blue-600 text-white font-black uppercase text-xs px-8 py-3 rounded-2xl transition-all shadow-xl">Chọn File</span>
+                <span className="bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs px-8 py-3 rounded-2xl transition-all shadow-xl">Chọn File</span>
                 <Input type="file" className="hidden" onChange={handleAttachmentUpload} disabled={attUploading} />
               </label>
             </div>
@@ -557,10 +557,10 @@ export function LessonEditModal({
               {attachments.map((att) => (
                 <div key={att.id} className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow">
                   <div className="flex items-center gap-4 overflow-hidden">
-                    <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center font-black text-xs">PDF</div>
+                    <div className="w-10 h-10 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center font-semibold text-xs">PDF</div>
                     <div className="overflow-hidden">
-                      <a href={att.url} target="_blank" className="font-bold text-sm text-slate-900 hover:text-blue-600 truncate block">{att.name}</a>
-                      <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Tài liệu đính kèm</span>
+                      <a href={att.url} target="_blank" className="font-semibold text-sm text-slate-900 hover:text-blue-600 truncate block">{att.name}</a>
+                      <span className="text-xs font-semibold text-slate-400">Tài liệu đính kèm</span>
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={() => handleDeleteAttachment(att.id)} className="text-slate-300 hover:text-blue-600 transition-colors"><Trash2 className="h-4 w-4" /></Button>
@@ -572,13 +572,13 @@ export function LessonEditModal({
           <TabsContent value="quiz" className="flex-1 p-6 sm:p-12 text-center space-y-6 overflow-y-auto animate-in zoom-in-95 duration-500">
             <div className="text-6xl">📝</div>
             <div className="space-y-2">
-               <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Bài tập & Quiz trực tuyến</h3>
+               <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight">Bài tập & Quiz trực tuyến</h3>
                <p className="text-slate-500 max-w-sm mx-auto font-medium">Tạo đề thi từ PDF, thiết lập đáp án và chấm điểm tự động.</p>
             </div>
             <Button 
               onClick={handleOpenTestBuilder}
               disabled={isSaving}
-              className="bg-slate-900 hover:bg-blue-600 h-14 px-10 font-black uppercase text-xs tracking-widest rounded-2xl shadow-2xl transition-all"
+              className="bg-blue-600 hover:bg-blue-700 h-14 px-10 font-semibold text-xs rounded-2xl shadow-2xl transition-all"
             >
               {isDirty ? "Lưu & mở Trình tạo Bài tập" : "Mở Trình tạo Bài tập"}
             </Button>
@@ -587,12 +587,12 @@ export function LessonEditModal({
 
         <div className="p-6 border-t bg-slate-50 flex items-center justify-end gap-3">
           {isDirty && (
-            <span className="mr-auto rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-700">
+            <span className="mr-auto rounded-lg bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
               Có thay đổi chưa lưu
             </span>
           )}
-          <Button variant="ghost" onClick={handleClose} className="font-bold uppercase text-xs">Hủy bỏ</Button>
-          <Button onClick={handleSave} disabled={isSaving || uploading || attUploading || !isDirty} className="bg-blue-600 hover:bg-blue-700 font-black uppercase text-xs px-8 h-11 rounded-xl shadow-xl shadow-blue-200">
+          <Button variant="ghost" onClick={handleClose} className="font-semibold text-xs">Hủy bỏ</Button>
+          <Button onClick={handleSave} disabled={isSaving || uploading || attUploading || !isDirty} className="bg-blue-600 hover:bg-blue-700 font-semibold text-xs px-8 h-11 rounded-xl shadow-xl shadow-blue-200">
             {isSaving ? "Đang lưu..." : "Lưu thay đổi"}
           </Button>
         </div>

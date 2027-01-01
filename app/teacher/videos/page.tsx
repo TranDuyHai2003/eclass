@@ -24,15 +24,14 @@ export default async function VideosPage() {
   }));
 
   return (
-    <div className="p-6 max-w-6xl mx-auto">
+    <div className="space-y-6">
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
-            Thư viện Video (Backblaze B2)
+            Thư viện video
           </h1>
           <p className="text-muted-foreground mt-1 text-sm">
-            Tải video mp4/m3u8 lên Backblaze B2 sau đó bấm Đồng bộ để tải danh
-            sách về hệ thống.
+            Tải video lên kho lưu trữ, rồi bấm Đồng bộ để danh sách hiện ở đây.
           </p>
         </div>
       </div>

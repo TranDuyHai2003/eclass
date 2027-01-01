@@ -46,20 +46,20 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
   ];
 
   return (
-    <div className={`${beVietnam.variable} ${palette.theme} bg-white font-[family-name:var(--font-bvp)] text-[15px] text-[#17234B]`} data-testid="guest-landing">
+    <div className={`${beVietnam.variable} ${palette.theme} bg-white font-[family-name:var(--font-bvp)] text-sm text-[#17234B]`} data-testid="guest-landing">
       {/* Hero */}
-      <section className="bg-linear-to-b from-[#dfeaff] to-[#f6f9ff]" data-testid="guest-hero">
+      <section className="bg-linear-to-b from-[#E6E0FF] to-[#F4F0FF]" data-testid="guest-hero">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-4 pb-20 pt-6 sm:pt-10 lg:gap-12 sm:px-6 lg:flex-row lg:items-center lg:pt-[72px]">
           <div className="flex min-w-0 flex-1 flex-col gap-4 sm:gap-[22px]">
-            <span className="self-start rounded-full border border-[#D5DFF8] bg-white px-3 py-1.5 text-[13px] font-bold text-[#2338A9]">Học cùng thầy Đức</span>
-            <h1 className="text-balance text-[32px] font-extrabold leading-[1.2] tracking-[-0.02em] sm:text-[44px] xl:text-[52px]">
+            <span className="self-start rounded-full border border-[#DCD5F6] bg-white px-3 py-1.5 text-sm font-bold text-[#2338A9]">Học cùng thầy Đức</span>
+            <h1 className="text-balance text-3xl font-extrabold leading-[1.2] tracking-[-0.02em] sm:text-[44px] xl:text-[52px]">
               Học toán THPT dễ hiểu, <span className="text-[#324FD6]">có lộ trình</span>
             </h1>
             <p className="max-w-[540px] text-base leading-relaxed text-[#45567A] sm:text-lg">Xem bài giảng, làm đề, xem lời giải từng câu và theo dõi tiến bộ mỗi tuần.</p>
             <ul className="flex flex-col gap-3">
               {features.map((f) => (
                 <li key={f.text} className="flex items-center gap-3 font-semibold text-[#21345C]">
-                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border bg-white", f.gold ? "border-[#F3DC8E] text-[#B7791F]" : "border-[#D5DFF8] text-[#324FD6]")}>
+                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border bg-white", f.gold ? "border-[#F3DC8E] text-[#B7791F]" : "border-[#DCD5F6] text-[#324FD6]")}>
                     <f.icon className="h-4 w-4" aria-hidden />
                   </span>
                   {f.text}
@@ -67,13 +67,13 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
               ))}
             </ul>
             <div className="flex flex-wrap gap-2.5 pt-1.5">
-              <Link href="/register" className="flex h-[52px] items-center gap-2.5 rounded-[14px] bg-[#324FD6] px-3 text-[15px] max-sm:flex-[1.3] max-sm:justify-center sm:px-[26px] sm:text-base font-extrabold text-white shadow-[0_10px_24px_rgba(50,79,214,0.28)] transition-colors hover:bg-[#2338A9]">
+              <Link href="/register" className="flex h-[52px] items-center gap-2.5 rounded-xl bg-[#324FD6] px-3 text-sm max-sm:flex-[1.3] max-sm:justify-center sm:px-[26px] sm:text-base font-extrabold text-white shadow-[0_10px_24px_rgba(50,79,214,0.28)] transition-colors hover:bg-[#2338A9]">
                 Đăng ký học <ArrowRight className="h-[18px] w-[18px]" aria-hidden />
               </Link>
-              <Link href="/login" className="flex h-[52px] flex-1 items-center justify-center rounded-[14px] border border-[#D5DFF8] bg-white px-3 text-[15px] sm:px-[22px] sm:text-base font-bold text-[#21346A] transition-colors hover:border-[#324FD6] sm:hidden">
+              <Link href="/login" className="flex h-[52px] flex-1 items-center justify-center rounded-xl border border-[#DCD5F6] bg-white px-3 text-sm sm:px-[22px] sm:text-base font-bold text-[#21346A] transition-colors hover:border-[#324FD6] sm:hidden">
                 Đăng nhập
               </Link>
-              <a href="#lo-trinh" className="flex h-10 w-full items-center justify-center text-sm font-bold text-[#21346A] underline underline-offset-4 sm:h-[52px] sm:w-auto sm:rounded-[14px] sm:border sm:border-[#D5DFF8] sm:bg-white sm:px-[22px] sm:text-base sm:no-underline sm:hover:border-[#324FD6]">
+              <a href="#lo-trinh" className="flex h-10 w-full items-center justify-center text-sm font-bold text-[#21346A] underline underline-offset-4 sm:h-[52px] sm:w-auto sm:rounded-xl sm:border sm:border-[#DCD5F6] sm:bg-white sm:px-[22px] sm:text-base sm:no-underline sm:hover:border-[#324FD6]">
                 Xem lộ trình
               </a>
             </div>
@@ -81,19 +81,19 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
 
           {/* Ảnh minh hoạ + 2 thẻ nổi (minh hoạ tính năng) */}
           <div className="relative min-w-0 flex-1 lg:min-h-[450px]">
-            <div className="relative aspect-video w-full overflow-hidden rounded-[28px] shadow-[0_24px_60px_rgba(42,31,92,0.25)]">
+            <div className="relative aspect-video w-full overflow-hidden rounded-3xl shadow-[0_24px_60px_rgba(42,31,92,0.25)]">
               <Image src="/covers/hanh-trinh.webp" alt="Máy bay giấy và chuyến tàu qua trường lúc lên đèn" fill priority unoptimized sizes="(min-width: 1024px) 500px, 92vw" className="object-cover" />
             </div>
             <div className="relative mx-3 -mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-between lg:mx-0 lg:-mt-8">
-              <div className="flex w-full max-w-[266px] flex-col gap-1.5 rounded-[20px] bg-white p-[18px] shadow-[0_18px_40px_rgba(42,31,92,0.16)] lg:-ml-4 lg:w-[245px]">
+              <div className="flex w-full max-w-[266px] flex-col gap-1.5 rounded-3xl bg-white p-[18px] shadow-[0_18px_40px_rgba(42,31,92,0.16)] lg:-ml-4 lg:w-[245px]">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#536181]">ĐỀ KIỂM TRA · VÍ DỤ</span>
-                  <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-[12px] font-bold text-[#17603A]">Đã chấm</span>
+                  <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-xs font-bold text-[#17603A]">Đã chấm</span>
                 </div>
-                <p className="text-[15px] font-extrabold">Hàm số &amp; đồ thị</p>
+                <p className="text-sm font-extrabold">Hàm số &amp; đồ thị</p>
                 <p className="flex items-baseline gap-1.5">
-                  <span className="text-[34px] font-extrabold text-[#324FD6]">8,5</span>
-                  <span className="text-[13px] text-[#536181]">/ 10 điểm</span>
+                  <span className="text-3xl font-extrabold text-[#324FD6]">8,5</span>
+                  <span className="text-sm text-[#536181]">/ 10 điểm</span>
                 </p>
                 <div className="h-2 rounded-full bg-[#EAF0FF]">
                   <div className="h-full w-[85%] rounded-full bg-[#324FD6]" />
@@ -118,8 +118,8 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       <section className="relative mx-auto -mt-9 max-w-[1200px] px-4 sm:px-6">
         <div className="flex flex-wrap items-center gap-4 rounded-3xl bg-[#14245A] px-5 py-6 text-white shadow-[0_20px_50px_rgba(30,23,69,0.25)] sm:px-7" data-testid="landing-countdown">
           <div className="flex flex-[1_1_155px] flex-col gap-1">
-            <span className="text-[13px] font-semibold text-[#C4D5FF]">Đếm ngược</span>
-            <span className="text-balance text-[22px] font-extrabold">Kỳ thi THPT 2027</span>
+            <span className="text-sm font-semibold text-[#C4D5FF]">Đếm ngược</span>
+            <span className="text-balance text-xl font-extrabold">Kỳ thi THPT 2027</span>
             <span className="text-sm text-[#DCE6FF]">Ngày 11/06/2027</span>
           </div>
           <div className="grid flex-[2_1_300px] grid-cols-4 gap-2.5" aria-label="Thời gian còn lại đến kỳ thi">
@@ -130,7 +130,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
               [pad(seconds), "giây"],
             ].map(([v, l]) => (
               <div key={l} className="rounded-2xl border border-white/14 bg-white/8 px-0.5 py-3 text-center">
-                <div className="text-xl font-extrabold tabular-nums sm:text-[30px]" suppressHydrationWarning>
+                <div className="text-xl font-extrabold tabular-nums sm:text-3xl" suppressHydrationWarning>
                   {v}
                 </div>
                 <div className="text-xs text-[#DCE6FF]">{l}</div>
@@ -140,12 +140,12 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
           <div aria-hidden className="hidden w-px self-stretch bg-white/16 lg:block" />
           <div className="flex flex-[1_1_155px] justify-center gap-6">
             <div>
-              <div className="text-[30px] font-extrabold">{courses.length}</div>
-              <div className="text-[13px] text-[#DCE6FF]">khóa học</div>
+              <div className="text-3xl font-extrabold">{courses.length}</div>
+              <div className="text-sm text-[#DCE6FF]">khóa học</div>
             </div>
             <div>
-              <div className="text-[30px] font-extrabold">{lessonCount}</div>
-              <div className="text-[13px] text-[#DCE6FF]">bài học</div>
+              <div className="text-3xl font-extrabold">{lessonCount}</div>
+              <div className="text-sm text-[#DCE6FF]">bài học</div>
             </div>
           </div>
         </div>
@@ -154,17 +154,17 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       {/* 3 bước */}
       <section className="mx-auto flex max-w-[1200px] flex-col gap-8 px-4 pb-6 pt-[72px] sm:px-6 sm:pt-[88px]">
         <div className="flex max-w-[640px] flex-col gap-2">
-          <h2 className="text-balance leading-tight text-[28px] font-extrabold tracking-[-0.01em] sm:text-[34px]">Học mỗi tuần theo {steps.length} bước</h2>
+          <h2 className="text-balance leading-tight text-2xl font-extrabold tracking-[-0.01em] sm:text-3xl">Học mỗi tuần theo {steps.length} bước</h2>
           <p className="text-base text-[#4E5C80]">Mỗi chương đều đi theo cùng một nhịp, để em biết hôm nay cần làm gì.</p>
         </div>
         <ol className="grid gap-4 md:grid-flow-col md:auto-cols-fr">
           {steps.map((s, i) => (
-            <li key={s.title} className={cn("flex flex-col gap-3 rounded-[22px] border p-5 lg:p-[26px]", s.gold ? "border-[#F3DC8E] bg-[#FFFBEF]" : "border-[#DDE6FC] bg-[#F4F8FF]")}>
+            <li key={s.title} className={cn("flex flex-col gap-3 rounded-3xl border p-5 lg:p-[26px]", s.gold ? "border-[#F3DC8E] bg-[#FFFBEF]" : "border-[#DCD5F6] bg-[#F4F8FF]")}>
               <div className="flex items-center gap-3">
-                <span className={cn("grid size-11 place-items-center rounded-2xl text-white", s.gold ? "bg-[#996009]" : i ? "bg-[#2457a9]" : "bg-[#354cd5]")}>
+                <span className={cn("grid size-11 place-items-center rounded-2xl text-white", s.gold ? "bg-[#996009]" : i ? "bg-[#324FD6]" : "bg-[#324FD6]")}>
                   {i === 0 ? <MonitorPlay aria-hidden /> : s.gold ? <Gift aria-hidden /> : <SquareCheckBig aria-hidden />}
                 </span>
-                <span className={cn("text-[13px] font-extrabold", s.gold ? "text-[#8A5A00]" : "text-[#324FD6]")}>BƯỚC {i + 1}</span>
+                <span className={cn("text-sm font-extrabold", s.gold ? "text-[#8A5A00]" : "text-[#324FD6]")}>BƯỚC {i + 1}</span>
               </div>
               <h3 className="text-xl font-extrabold">{s.title}</h3>
               <p className="leading-relaxed text-[#4E5C80]">{s.text}</p>
@@ -177,11 +177,11 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       <section id="lo-trinh" className="mx-auto flex max-w-[1200px] scroll-mt-24 flex-col gap-7 px-4 pb-6 pt-[72px] sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-2">
-            <h2 className="text-balance leading-tight text-[28px] font-extrabold tracking-[-0.01em] sm:text-[34px]">Lộ trình học tập</h2>
+            <h2 className="text-balance leading-tight text-2xl font-extrabold tracking-[-0.01em] sm:text-3xl">Lộ trình học tập</h2>
             <p className="text-base text-[#4E5C80]">Chọn mục tiêu của em và bắt đầu ngay.</p>
           </div>
           {groups.length >= 2 && (
-            <div role="tablist" aria-label="Chọn khối" className="flex max-w-full gap-1.5 overflow-x-auto rounded-[14px] bg-[#ECF2FF] p-1 [scrollbar-width:none]">
+            <div role="tablist" aria-label="Chọn khối" className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl bg-[#F1EDFF] p-1 [scrollbar-width:none]">
               {[{ id: null, label: "Tất cả" } as { id: CourseGroup | null; label: string }, ...groups].map((g) => {
                 const on = grade === g.id;
                 return (
@@ -191,7 +191,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
                     role="tab"
                     aria-selected={on}
                     onClick={() => setGrade(g.id)}
-                    className={cn("h-10 shrink-0 rounded-[10px] px-2 text-[13px] font-bold transition-colors sm:px-4 sm:text-sm", on ? "bg-white text-[#21346A] shadow-[0_1px_3px_rgba(30,27,46,0.12)]" : "text-[#4E5C80] hover:text-[#21346A]")}
+                    className={cn("h-10 shrink-0 rounded-lg px-2 text-sm font-bold transition-colors sm:px-4 sm:text-sm", on ? "bg-white text-[#21346A] shadow-[0_1px_3px_rgba(30,27,46,0.12)]" : "text-[#4E5C80] hover:text-[#21346A]")}
                   >
                     {g.label}
                   </button>
@@ -209,9 +209,9 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             ))}
           </ol>
         ) : (
-          <p className="rounded-[22px] border border-dashed border-[#E4E0F0] px-6 py-12 text-center text-[#4E5C80]">Khoá học đang được cập nhật.</p>
+          <p className="rounded-3xl border border-dashed border-[#E4E0F0] px-6 py-12 text-center text-[#4E5C80]">Khoá học đang được cập nhật.</p>
         )}
-        <Link href="/courses" className="flex h-12 items-center self-center rounded-[14px] border border-[#D5DFF8] px-[22px] font-bold text-[#21346A] transition-colors hover:border-[#324FD6]">
+        <Link href="/courses" className="flex h-12 items-center self-center rounded-xl border border-[#DCD5F6] px-[22px] font-bold text-[#21346A] transition-colors hover:border-[#324FD6]">
           Xem tất cả khóa học
         </Link>
       </section>
@@ -219,18 +219,18 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       {/* Quà thật */}
       {pointsEnabled && (
         <section className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-[72px] sm:px-6">
-          <div className="flex flex-wrap items-center gap-8 rounded-[28px] border border-[#F3DC8E] bg-[#FFF8E6] p-6 sm:p-10" data-testid="landing-rewards">
+          <div className="flex flex-wrap items-center gap-8 rounded-3xl border border-[#F3DC8E] bg-[#FFF8E6] p-6 sm:p-10" data-testid="landing-rewards">
             <div className="flex flex-[1_1_320px] flex-col gap-3.5">
-              <h2 className="text-balance leading-tight text-[26px] font-extrabold sm:text-[30px]">Học chăm có quà thật</h2>
+              <h2 className="text-balance leading-tight text-2xl font-extrabold sm:text-3xl">Học chăm có quà thật</h2>
               <p className="text-base leading-relaxed text-[#5C4A1E]">Nộp bài kiểm tra, bài tập để tích xu. Dùng xu đổi quà nhận tại lớp, thẻ đặc quyền, hoặc trang trí nhân vật và thú cưng của riêng em.</p>
-              <Link href="/rewards" className="flex h-12 items-center self-start rounded-[14px] bg-[#17234B] px-5 font-bold text-white transition-colors hover:bg-[#21346A]">
+              <Link href="/rewards" className="flex h-12 items-center self-start rounded-xl bg-[#324FD6] px-5 font-bold text-white transition-colors hover:bg-[#21346A]">
                 Ghé Tiệm quà
               </Link>
             </div>
             {rewards.length > 0 && (
               <ul className="grid flex-[1_1_320px] grid-cols-2 gap-3 sm:grid-cols-4">
                 {rewards.map((r) => (
-                  <li key={r.id} className="flex flex-col items-center gap-2 rounded-[18px] bg-white p-2.5">
+                  <li key={r.id} className="flex flex-col items-center gap-2 rounded-2xl bg-white p-2.5">
                     <span className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-[#FFFBEF] text-4xl">
                       {r.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -251,8 +251,8 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       {/* Footer */}
       <footer className="bg-[#14245A] text-[#DCE6FF]">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-6 px-4 py-10 sm:px-6">
-          <div className="flex items-center gap-2.5 text-[17px] font-extrabold text-white">
-            <span aria-hidden className="flex h-[34px] w-[34px] items-center justify-center rounded-[10px] bg-[#324FD6]">
+          <div className="flex items-center gap-2.5 text-base font-extrabold text-white">
+            <span aria-hidden className="flex h-[34px] w-[34px] items-center justify-center rounded-lg bg-[#324FD6]">
               ∑
             </span>
             Thật Dễ Học Toán

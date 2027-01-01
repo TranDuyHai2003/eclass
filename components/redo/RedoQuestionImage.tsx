@@ -57,7 +57,7 @@ export function RedoQuestionImage({ test, questionId, label }: { test: Omit<Redo
       )}
 
       <div className="flex flex-wrap items-center gap-1 border-b border-blue-100 bg-blue-50/60 px-1 py-1 sm:px-3">
-        <p className="min-w-14 flex-1 truncate text-sm font-black text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
+        <p className="min-w-14 flex-1 truncate text-sm font-extrabold text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
         {found && !showPaper && (
           <>
             <button type="button" aria-label="Thu nhỏ đề" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.25))} className="flex h-11 w-11 items-center justify-center rounded-lg text-slate-600 hover:bg-white disabled:opacity-30"><ZoomOut className="h-4 w-4" /></button>
@@ -65,7 +65,7 @@ export function RedoQuestionImage({ test, questionId, label }: { test: Omit<Redo
           </>
         )}
         {found && (
-          <button type="button" onClick={() => setShowPaper((v) => !v)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-[13px] font-bold text-blue-700 hover:bg-white">
+          <button type="button" onClick={() => setShowPaper((v) => !v)} className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-bold text-blue-700 hover:bg-white">
             <FileText className="h-4 w-4" /> <span>{showPaper ? "Chỉ câu này" : "Xem cả đề"}</span>
           </button>
         )}

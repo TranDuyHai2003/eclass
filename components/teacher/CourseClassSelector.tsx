@@ -58,8 +58,8 @@ export function CourseClassSelector({ courseId, currentClassIds = [], classes }:
                     <Button 
                         disabled={isPending}
                         className={cn(
-                            "h-8 px-3 py-1 text-xs font-bold border-transparent rounded-xl transition-colors shadow-none",
-                            selectedIds.length > 0 ? "bg-indigo-100 text-indigo-700 hover:bg-indigo-200" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            "h-8 px-3 py-1 text-xs font-semibold border-transparent rounded-xl transition-colors shadow-none",
+                            selectedIds.length > 0 ? "bg-blue-100 text-blue-700 hover:bg-blue-200" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                         )}
                     >
                         {selectedIds.length > 0 ? `${selectedIds.length} lớp` : "Chưa gắn lớp"}
@@ -71,7 +71,7 @@ export function CourseClassSelector({ courseId, currentClassIds = [], classes }:
                             className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                             onClick={handleClear}
                         >
-                            <span className="text-xs font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
+                            <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-900">Bỏ chọn tất cả</span>
                         </div>
                         <Separator className="my-1" />
                         {classes.map((cls) => (
@@ -80,10 +80,10 @@ export function CourseClassSelector({ courseId, currentClassIds = [], classes }:
                                 className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                                 onClick={() => handleToggle(cls.id)}
                             >
-                                <span className="text-xs font-bold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
+                                <span className="text-xs font-semibold text-slate-600 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
                                 <div className={cn(
                                     "w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors",
-                                    selectedIds.includes(cls.id) ? "bg-indigo-600 border-indigo-600 shadow-sm" : "border-slate-200"
+                                    selectedIds.includes(cls.id) ? "bg-blue-600 border-blue-600 shadow-sm" : "border-slate-200"
                                 )}>
                                     {selectedIds.includes(cls.id) && <Check className="w-3 h-3 text-white stroke-[3]" />}
                                 </div>

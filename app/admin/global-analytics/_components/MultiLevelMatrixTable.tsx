@@ -208,7 +208,7 @@ export function MultiLevelMatrixTable({
   return (
     <div className="space-y-4">
       {/* UNIFIED TOOLBAR & FILTERS */}
-      <div className="bg-white p-4 rounded-[28px] border border-slate-100 shadow-sm">
+      <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm">
         <GlobalFilters courses={allCourses} classes={allClasses}>
           <div className="flex items-center gap-2">
             <DropdownMenu>
@@ -217,7 +217,7 @@ export function MultiLevelMatrixTable({
                 align="end"
                 className="w-56 rounded-2xl shadow-2xl border-slate-100"
               >
-                <div className="p-3 text-xs font-black uppercase tracking-widest text-slate-400">
+                <div className="p-3 text-xs font-semibold text-slate-400">
                   Ẩn/Hiện Khóa Học
                 </div>
                 <Separator className="mb-1" />
@@ -227,7 +227,7 @@ export function MultiLevelMatrixTable({
                       key={c.id}
                       checked={!hiddenCourses.has(c.id)}
                       onCheckedChange={() => toggleCourseVisibility(c.id)}
-                      className="text-xs font-bold py-2 rounded-lg"
+                      className="text-xs font-semibold py-2 rounded-lg"
                     >
                       {c.title}
                     </DropdownMenuCheckboxItem>
@@ -240,7 +240,7 @@ export function MultiLevelMatrixTable({
               apiUrl={`/api/admin/export-matrix?${searchParams?.toString() || ""}`}
               filename="Master_Gradebook.xlsx"
               variant="premium"
-              className="rounded-xl h-10 text-xs font-black uppercase tracking-widest gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 text-white px-4 border-none transition-all"
+              className="rounded-xl h-10 text-xs font-semibold gap-2 bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200 text-white px-4 border-none transition-all"
             />
 
             <OfflineExportModal />
@@ -249,7 +249,7 @@ export function MultiLevelMatrixTable({
       </div>
 
       {/* MATRIX TABLE */}
-      <div className="bg-white rounded-[28px] border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[600px]">
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden flex flex-col h-[600px]">
         <div
           ref={parentRef}
           className="flex-1 overflow-auto pb-2 custom-scrollbar relative cursor-grab active:cursor-grabbing select-none [overflow-anchor:none] [contain:strict] [will-change:scroll-position]"
@@ -308,13 +308,13 @@ export function MultiLevelMatrixTable({
               <tr>
                 <th
                   rowSpan={2}
-                  className="md:sticky left-0 z-50 bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-xs font-black uppercase text-slate-500 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] text-center"
+                  className="md:sticky left-0 z-50 bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-xs font-semibold text-slate-500 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] text-center"
                 >
                   STT
                 </th>
                 <th
                   rowSpan={2}
-                  className="sticky left-0 md:left-[60px] z-50 bg-slate-50 px-3 md:px-4 py-3 border-b border-r text-xs font-black uppercase text-slate-500 w-[150px] min-w-[150px] md:w-[240px] md:min-w-[240px]"
+                  className="sticky left-0 md:left-[60px] z-50 bg-slate-50 px-3 md:px-4 py-3 border-b border-r text-xs font-semibold text-slate-500 w-[150px] min-w-[150px] md:w-[240px] md:min-w-[240px]"
                 >
                   Học Sinh
                 </th>
@@ -343,7 +343,7 @@ export function MultiLevelMatrixTable({
                             <ChevronRight className="w-3 h-3" />
                           </button>
                           <span
-                            className="text-xs font-black uppercase text-slate-700 tracking-tight flex-1"
+                            className="text-xs font-semibold text-slate-700 tracking-tight flex-1"
                             title={c.title}
                           >
                             {c.title || "Khóa học chưa có tên"}
@@ -370,7 +370,7 @@ export function MultiLevelMatrixTable({
                               <ChevronDown className="w-3 h-3" />
                             </button>
                             <span
-                              className="text-xs font-black uppercase text-slate-700 tracking-tight truncate max-w-[300px]"
+                              className="text-xs font-semibold text-slate-700 tracking-tight truncate max-w-[300px]"
                               title={c.title}
                             >
                               {c.title || "Khóa học chưa có tên"}
@@ -384,7 +384,7 @@ export function MultiLevelMatrixTable({
 
                 <th
                   rowSpan={2}
-                  className="md:sticky right-0 z-50 bg-slate-50 px-4 py-3 border-b border-l border-slate-200 text-xs font-black uppercase text-indigo-600 w-[100px] min-w-[100px] text-center"
+                  className="md:sticky right-0 z-50 bg-slate-50 px-4 py-3 border-b border-l border-slate-200 text-xs font-semibold text-blue-600 w-[100px] min-w-[100px] text-center"
                 >
                   <div className="flex items-center justify-center gap-1">
                     <TrendingUp className="w-3 h-3" /> TB Chung
@@ -400,7 +400,7 @@ export function MultiLevelMatrixTable({
                     return (
                       <th
                         key={c.id + "_tb"}
-                        className="px-3 py-2 border-b border-r text-xs font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]"
+                        className="px-3 py-2 border-b border-r text-xs font-semibold text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]"
                       >
                         TB Khóa
                       </th>
@@ -412,13 +412,13 @@ export function MultiLevelMatrixTable({
                       {c.tests.map((t: any) => (
                         <th
                           key={t.id}
-                          className="px-3 py-2 border-b border-r text-xs font-bold uppercase text-slate-500 bg-white text-center w-[120px] min-w-[120px] truncate transition-colors"
+                          className="px-3 py-2 border-b border-r text-xs font-semibold text-slate-500 bg-white text-center w-[120px] min-w-[120px] truncate transition-colors"
                           title={t.title || "Chưa có tên"}
                         >
                           {t.title || "Chưa có tên"}
                         </th>
                       ))}
-                      <th className="px-3 py-2 border-b border-r text-xs font-black uppercase text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]">
+                      <th className="px-3 py-2 border-b border-r text-xs font-semibold text-blue-600 bg-blue-50/50 text-center w-[100px] min-w-[100px]">
                         TB Khóa
                       </th>
                     </React.Fragment>
@@ -442,12 +442,12 @@ export function MultiLevelMatrixTable({
                     style={{ height: '60px' }}
                     className="hover:bg-slate-50/60 transition-colors group/row"
                   >
-                    <td className="md:sticky left-0 z-30 bg-white group-hover/row:bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-center text-xs font-bold text-slate-400 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] h-[60px]">
+                    <td className="md:sticky left-0 z-30 bg-white group-hover/row:bg-slate-50 px-2 md:px-4 py-3 border-b border-r text-center text-xs font-semibold text-slate-400 w-[44px] min-w-[44px] md:w-[60px] md:min-w-[60px] h-[60px]">
                       {virtualRow.index + 1}
                     </td>
                     <td className="sticky left-0 md:left-[60px] z-30 bg-white group-hover/row:bg-slate-50 px-3 md:px-4 py-3 border-b border-r w-[150px] min-w-[150px] md:w-[240px] md:min-w-[240px]">
                       <div className="flex flex-col min-w-0 max-w-[124px] md:max-w-[206px] pointer-events-none">
-                        <span className="text-sm font-bold text-slate-900 truncate">
+                        <span className="text-sm font-semibold text-slate-900 truncate">
                           {student.name}
                         </span>
                         <div className="flex items-center gap-1.5 mt-0.5">
@@ -569,8 +569,8 @@ export function MultiLevelMatrixTable({
                     })}
 
                     <td className="md:sticky right-0 z-30 bg-white group-hover/row:bg-slate-50 px-4 py-3 border-b border-l border-slate-200 text-center align-middle w-[100px] min-w-[100px]">
-                      <div className="inline-flex items-center justify-center min-w-[2.5rem] h-8 rounded-xl bg-indigo-50 border border-indigo-100">
-                        <span className="text-sm font-black text-indigo-700 pointer-events-none">
+                      <div className="inline-flex items-center justify-center min-w-[2.5rem] h-8 rounded-xl bg-blue-50 border border-blue-100">
+                        <span className="text-sm font-semibold text-blue-700 pointer-events-none">
                           {student.stats?.averageScore > 0
                             ? student.stats.averageScore.toFixed(2)
                             : "-"}
@@ -602,7 +602,7 @@ export function MultiLevelMatrixTable({
         >
           <div className="h-full flex flex-col bg-slate-50">
             <SheetHeader className="px-6 py-4 bg-white border-b sticky top-0 z-10 shrink-0">
-              <SheetTitle className="text-lg font-black uppercase tracking-tight text-slate-900">
+              <SheetTitle className="text-lg font-extrabold tracking-tight text-slate-900">
                 Chi tiết bài làm
               </SheetTitle>
             </SheetHeader>
@@ -632,7 +632,7 @@ function ScoreCell({ score }: { score: number | null | undefined }) {
   return (
     <span
       className={cn(
-        "font-black text-sm pointer-events-none",
+        "font-semibold text-sm pointer-events-none",
         score >= 8
           ? "text-emerald-600"
           : score < 5

@@ -143,7 +143,7 @@ export function AskAiFab({ enabled }: { enabled: boolean }) {
           data-testid="ask-ai-fab"
           aria-label="Anh Đức hỗ trợ"
           title="Anh Đức hỗ trợ"
-          className="fixed z-[60] right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-12 min-w-12 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-300/50 flex items-center justify-center gap-2 px-3 sm:pl-3.5 sm:pr-4 font-black text-sm hover:scale-105 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
+          className="fixed z-[60] right-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-6 sm:bottom-6 h-12 min-w-12 rounded-full bg-blue-600 text-white shadow-xl shadow-blue-300/50 flex items-center justify-center gap-2 px-3 sm:pl-3.5 sm:pr-4 font-extrabold text-sm hover:scale-105 active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300"
         >
           <Sparkles className="w-5 h-5" />
           {/* Điện thoại: chỉ còn biểu tượng tròn 48 px để ít che nội dung */}

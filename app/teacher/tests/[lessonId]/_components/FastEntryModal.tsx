@@ -52,7 +52,7 @@ export function FastEntryModal({ open, onOpenChange, sections, onApply }: FastEn
               value={answersStr}
               onChange={(e) => setAnswersStr(e.target.value)}
               placeholder="VD: ABCDDA..."
-              className="font-mono text-lg tracking-[0.2em] uppercase resize-none h-32 break-all"
+              className="font-mono text-lg resize-none h-32 break-all"
             />
             <p className="text-xs text-gray-500 text-right">
               Sẽ tạo ra <b>{answersStr.replace(/\s/g, '').length}</b> câu hỏi

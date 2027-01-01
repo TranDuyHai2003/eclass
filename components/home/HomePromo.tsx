@@ -24,7 +24,7 @@ const Unit = ({
     >
       <span
         className={cn(
-          "text-xl sm:text-3xl font-black tabular-nums italic",
+          "text-xl sm:text-3xl font-extrabold tabular-nums italic",
           primary ? "text-[#324FD6]" : "text-white",
         )}
         suppressHydrationWarning
@@ -32,14 +32,14 @@ const Unit = ({
         {value.toString().padStart(2, "0")}
       </span>
       {primary && (
-        <div className="absolute -top-2 -right-2 bg-blue-600 text-xs font-black text-white px-2 py-0.5 rounded-full animate-bounce">
+        <div className="absolute -top-2 -right-2 bg-blue-600 text-xs font-extrabold text-white px-2 py-0.5 rounded-full animate-bounce">
           HOT
         </div>
       )}
     </div>
     <span
       className={cn(
-        "text-xs font-black uppercase tracking-wider mt-1.5",
+        "text-xs font-extrabold mt-1.5",
         primary ? "text-[#FEE715]" : "text-white/80",
       )}
     >
@@ -58,7 +58,7 @@ export function HomePromo() {
   return (
     <div className="relative w-full rounded-3xl overflow-hidden shadow-[0_6px_0_0_#1e3a8a] group transition-all">
       {/* Background with multiple gradients and patterns */}
-      <div className="absolute inset-0 bg-gradient-to-br from-indigo-700 via-blue-600 to-sky-500" />
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-700 via-blue-600 to-sky-500" />
       <div aria-hidden className="absolute top-0 right-0 w-96 h-96 bg-white/10 rounded-full -mr-32 -mt-32 blur-3xl" />
       <div aria-hidden className="absolute bottom-0 left-0 w-64 h-64 bg-yellow-300/15 rounded-full -ml-24 -mb-32 blur-3xl" />
 
@@ -77,12 +77,12 @@ export function HomePromo() {
         <div className="text-center lg:text-left space-y-2.5 max-w-md">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/20 backdrop-blur-md rounded-full border border-white/30">
             <Timer className="w-4 h-4 text-[#FEE715]" />
-            <span className="text-xs sm:text-sm font-black text-white uppercase tracking-wider">
+            <span className="text-xs sm:text-sm font-extrabold text-white">
               Mục tiêu chiến dịch
             </span>
           </div>
           <div className="space-y-1">
-            <h2 className="text-2xl sm:text-4xl font-black text-white uppercase tracking-tighter leading-[0.95]">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight leading-[0.95]">
               Chinh phục <br />
               <span className="text-[#FEE715] flex items-center justify-center lg:justify-start gap-2">
                 Kỳ thi 2027{" "}

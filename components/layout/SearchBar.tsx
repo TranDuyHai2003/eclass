@@ -99,7 +99,7 @@ export function SearchBar() {
           )}
           <button
             type="submit"
-            className="w-8 h-8 sm:w-9 sm:h-9 bg-slate-900 rounded-xl flex items-center justify-center text-white hover:bg-blue-600 transition-all shadow-lg active:scale-95"
+            className="w-8 h-8 sm:w-9 sm:h-9 bg-blue-600 rounded-xl flex items-center justify-center text-white hover:bg-blue-700 transition-all shadow-lg active:scale-95"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -108,17 +108,17 @@ export function SearchBar() {
 
       {/* DROPDOWN SEARCH RESULTS */}
       {isOpen && query.trim() && (
-        <div className="absolute top-[calc(100%+8px)] left-0 right-0 bg-white rounded-[2rem] border border-slate-100 shadow-2xl p-4 z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="absolute top-[calc(100%+8px)] left-0 right-0 bg-white rounded-3xl border border-slate-100 shadow-2xl p-4 z-[9999] overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
           <div className="max-h-[380px] overflow-y-auto custom-scrollbar space-y-3 pr-1">
             {isLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
                 <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-                <span className="text-xs font-bold uppercase tracking-widest">Đang tìm kiếm...</span>
+                <span className="text-xs font-bold">Đang tìm kiếm...</span>
               </div>
             ) : results.length > 0 || lessonResults.length > 0 ? (
               <>
                 {results.length > 0 && (
-                  <div className="px-2 py-1 text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-50 flex items-center justify-between">
+                  <div className="px-2 py-1 text-xs font-extrabold text-slate-400 border-b border-slate-50 flex items-center justify-between">
                     <span>Khoá học ({results.length})</span>
                     <span className="text-blue-600">eClass Course</span>
                   </div>
@@ -149,17 +149,17 @@ export function SearchBar() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-0.5">
                           {course.category?.name && (
-                            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-xs font-black tracking-widest uppercase">
+                            <span className="px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md text-xs font-extrabold">
                               {course.category.name}
                             </span>
                           )}
                           {course.user?.name && (
-                            <span className="text-xs font-bold text-slate-400 truncate uppercase">
+                            <span className="text-xs font-bold text-slate-400 truncate">
                               Thầy {course.user.name}
                             </span>
                           )}
                         </div>
-                        <h4 className="font-black text-[13px] text-slate-800 line-clamp-1 uppercase tracking-tight group-hover:text-blue-600 transition-colors">
+                        <h4 className="font-extrabold text-sm text-slate-800 line-clamp-1 tracking-tight group-hover:text-blue-600 transition-colors">
                           {course.title}
                         </h4>
                       </div>
@@ -167,7 +167,7 @@ export function SearchBar() {
                       {/* Trong app không hiện giá (quy định thanh toán của cửa hàng); kết quả chỉ hiện sau khi gõ nên đọc navigator ở đây không lệch lúc hydrate */}
                       {!isAppUA(typeof navigator === "undefined" ? null : navigator.userAgent) && (
                         <div className="shrink-0 text-right pr-2">
-                          <span className="font-black text-xs text-slate-950 group-hover:text-blue-600 transition-colors">
+                          <span className="font-extrabold text-xs text-slate-950 group-hover:text-blue-600 transition-colors">
                             {course.price ? `${course.price.toLocaleString()}đ` : "Miễn phí"}
                           </span>
                         </div>
@@ -178,7 +178,7 @@ export function SearchBar() {
                 
                 {lessonResults.length > 0 && (
                   <>
-                    <div className="px-2 pt-2 py-1 text-xs font-black text-slate-400 uppercase tracking-widest border-b border-slate-50">
+                    <div className="px-2 pt-2 py-1 text-xs font-extrabold text-slate-400 border-b border-slate-50">
                       Bài học
                     </div>
                     <div className="flex flex-col gap-1">
@@ -191,7 +191,7 @@ export function SearchBar() {
                         >
                           <PlayCircle className="h-5 w-5 shrink-0 text-blue-500" />
                           <div className="min-w-0 flex-1">
-                            <p className="line-clamp-1 text-[13px] font-black text-slate-800 group-hover:text-blue-600">{l.title}</p>
+                            <p className="line-clamp-1 text-sm font-extrabold text-slate-800 group-hover:text-blue-600">{l.title}</p>
                             <p className="line-clamp-1 text-xs font-bold text-slate-400">{l.course} · {l.chapter}</p>
                           </div>
                         </Link>
@@ -204,7 +204,7 @@ export function SearchBar() {
                   <div className="pt-2 border-t border-slate-50 text-center">
                     <button
                       onClick={handleSearch}
-                      className="text-xs font-black text-blue-600 hover:text-slate-900 uppercase tracking-widest transition-colors"
+                      className="text-xs font-extrabold text-blue-600 hover:text-slate-900 transition-colors"
                     >
                       Xem tất cả {results.length} kết quả
                     </button>
@@ -217,8 +217,8 @@ export function SearchBar() {
                   🔭
                 </div>
                 <div className="space-y-1">
-                  <p className="font-black text-slate-800 text-sm uppercase tracking-tight">Không tìm thấy kết quả</p>
-                  <p className="text-xs font-bold text-slate-400 uppercase tracking-wider max-w-xs leading-relaxed">
+                  <p className="font-extrabold text-slate-800 text-sm tracking-tight">Không tìm thấy kết quả</p>
+                  <p className="text-xs font-bold text-slate-400 max-w-xs leading-relaxed">
                     Hãy thử từ khóa khác hoặc kiểm tra lại chính tả nhé!
                   </p>
                 </div>

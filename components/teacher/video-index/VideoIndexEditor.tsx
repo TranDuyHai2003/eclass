@@ -186,7 +186,7 @@ export function VideoIndexEditor({ data, initialSource }: { data: VideoIndexData
                 <div key={d.key} data-key={d.key} data-testid="vi-seg" className={cn("rounded-xl border bg-white p-3 shadow-sm space-y-2", playing && "ring-2 ring-indigo-400")}>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{i + 1}</span>
-                    <button type="button" onClick={() => seek(d.start)} className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-100" title="Tua video tới giờ bắt đầu">
+                    <button type="button" onClick={() => seek(d.start)} className="inline-flex items-center gap-1 rounded bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100" title="Tua video tới giờ bắt đầu">
                       <Play className="h-3 w-3" /> Xem
                     </button>
                     <TimeField label="Từ" value={d.start} onChange={(v) => patch(d.key, { start: v })} onNow={() => { const c = current(); if (c) patch(d.key, { start: c }); }} name="start" />

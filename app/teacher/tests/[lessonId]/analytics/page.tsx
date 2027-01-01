@@ -75,7 +75,7 @@ export default async function TestAnalyticsPage({
         <div className="w-20 h-20 bg-white rounded-3xl shadow-sm flex items-center justify-center mb-6">
           <BarChart3 className="w-10 h-10 text-slate-300" />
         </div>
-        <h1 className="text-2xl font-black text-slate-900 mb-2">
+        <h1 className="text-2xl font-extrabold text-slate-900 mb-2">
           Chưa có bài kiểm tra
         </h1>
         <p className="text-slate-500 max-w-sm mb-8">
@@ -176,9 +176,9 @@ export default async function TestAnalyticsPage({
   .slice(0, 3);
 
   return (
-    <Tabs defaultValue="scores" className="min-h-screen bg-[#F8F9FB] pb-20 flex flex-col">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="container mx-auto px-4 md:px-6 py-3 min-h-20 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+    <Tabs defaultValue="scores" className="pb-10 flex flex-col">
+      <header>
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-4 min-w-0">
             <BackButton fallbackUrl={`/teacher/tests/${lessonId}`} />
             <div className="min-w-0">
@@ -195,31 +195,31 @@ export default async function TestAnalyticsPage({
             <TabsList className="bg-slate-100/80 p-1 rounded-xl h-auto max-w-full flex justify-start gap-0.5 overflow-x-auto no-scrollbar">
               <TabsTrigger
                 value="scores"
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold data-[state=active]:bg-white"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold data-[state=active]:bg-white"
               >
                 Bảng điểm
               </TabsTrigger>
               <TabsTrigger
                 value="overview"
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold data-[state=active]:bg-white"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold data-[state=active]:bg-white"
               >
                 Tổng quan
               </TabsTrigger>
               <TabsTrigger
                 value="questions"
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold data-[state=active]:bg-white"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold data-[state=active]:bg-white"
               >
                 Thông số câu
               </TabsTrigger>
               <TabsTrigger
                 value="exam"
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold data-[state=active]:bg-white"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold data-[state=active]:bg-white"
               >
                 Đề bài
               </TabsTrigger>
               <TabsTrigger
                 value="solutions"
-                className="shrink-0 rounded-lg px-3 py-2 text-sm font-bold data-[state=active]:bg-white"
+                className="shrink-0 rounded-lg px-3 py-2 text-sm font-semibold data-[state=active]:bg-white"
               >
                 Lời giải
               </TabsTrigger>
@@ -228,7 +228,7 @@ export default async function TestAnalyticsPage({
         </div>
       </header>
 
-      <main className="container mx-auto px-4 md:px-6 py-8 space-y-8 flex-1">
+      <main className="pt-6 space-y-6 flex-1">
         <TabsContent value="scores" className="mt-0">
           <ScoreboardTable
             testId={test.id}
@@ -268,12 +268,12 @@ export default async function TestAnalyticsPage({
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <div className="lg:col-span-2 bg-white rounded-[32px] border border-slate-200 p-8 shadow-sm">
+            <div className="lg:col-span-2 bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
               <div className="flex items-center justify-between mb-10">
-                <h4 className="font-black text-slate-900 uppercase tracking-tight">
+                <h4 className="font-extrabold text-slate-900 tracking-tight">
                   Phổ điểm học sinh
                 </h4>
-                <div className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                <div className="text-xs font-semibold text-slate-400">
                   Đơn vị: Số lượng
                 </div>
               </div>
@@ -289,7 +289,7 @@ export default async function TestAnalyticsPage({
                       className="flex-1 flex flex-col items-center gap-4 group"
                     >
                       <div className="w-full relative flex flex-col justify-end h-full">
-                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
+                        <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-semibold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap z-10">
                       {count} học sinh
                         </div>
                         <div
@@ -302,7 +302,7 @@ export default async function TestAnalyticsPage({
                           style={{ height: `${height}%` }}
                         />
                       </div>
-                      <span className="text-xs font-black text-slate-400 uppercase tracking-tighter">
+                      <span className="text-xs font-semibold text-slate-400 tracking-tight">
                         {ranges[i]}
                       </span>
                     </div>
@@ -311,8 +311,8 @@ export default async function TestAnalyticsPage({
               </div>
             </div>
 
-            <div className="bg-white rounded-[32px] border border-slate-200 p-8 shadow-sm">
-              <h4 className="font-black text-slate-900 uppercase tracking-tight mb-6">
+            <div className="bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+              <h4 className="font-extrabold text-slate-900 tracking-tight mb-6">
                 Lượt làm gần đây
               </h4>
               <div className="space-y-4">
@@ -332,10 +332,10 @@ export default async function TestAnalyticsPage({
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-slate-800 truncate w-32">
+                        <p className="text-xs font-semibold text-slate-800 truncate w-32">
                           {a.user.name}
                         </p>
-                        <p className="text-xs font-black text-slate-400 uppercase">
+                        <p className="text-xs font-semibold text-slate-400">
                           {format(a.completedAt!, "HH:mm dd/MM")}
                         </p>
                       </div>
@@ -343,7 +343,7 @@ export default async function TestAnalyticsPage({
                     <div className="flex items-center gap-2">
                       <span
                         className={cn(
-                          "text-sm font-black",
+                          "text-sm font-semibold",
                           (a.score || 0) >= 8
                             ? "text-emerald-600"
                             : (a.score || 0) >= 5
@@ -361,7 +361,7 @@ export default async function TestAnalyticsPage({
                 ))}
                 <Button
                   variant="ghost"
-                  className="w-full rounded-xl text-slate-400 font-bold text-xs"
+                  className="w-full rounded-xl text-slate-400 font-semibold text-xs"
                 >
                   Xem toàn bộ danh sách
                 </Button>
@@ -371,16 +371,16 @@ export default async function TestAnalyticsPage({
 
           {/* Killer Questions Section */}
           {killerQuestions.length > 0 && (
-            <div className="bg-blue-50/50 rounded-[32px] border border-blue-100 p-8 shadow-sm mt-8">
+            <div className="bg-blue-50/50 rounded-3xl border border-blue-100 p-8 shadow-sm mt-8">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-10 h-10 rounded-2xl bg-blue-100 flex items-center justify-center text-blue-600 shadow-inner">
                   <Target className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="font-black text-blue-900 uppercase tracking-tight">
+                  <h4 className="font-extrabold text-blue-900 tracking-tight">
                     Câu hỏi tử thần
                   </h4>
-                  <p className="text-xs font-black text-blue-400 uppercase tracking-widest mt-0.5">
+                  <p className="text-xs font-semibold text-blue-400 mt-0.5">
                     Top 3 câu có tỉ lệ sai cao nhất
                   </p>
                 </div>
@@ -388,18 +388,18 @@ export default async function TestAnalyticsPage({
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 {killerQuestions.map((q, i) => (
-                  <div key={q.id} className="bg-white rounded-[24px] p-6 shadow-sm border border-blue-50 relative overflow-hidden group hover:border-blue-200 transition-colors">
+                  <div key={q.id} className="bg-white rounded-3xl p-6 shadow-sm border border-blue-50 relative overflow-hidden group hover:border-blue-200 transition-colors">
                     <div className="absolute top-0 right-0 w-24 h-24 bg-blue-50 rounded-full blur-2xl -mr-12 -mt-12 group-hover:bg-blue-100 transition-colors" />
                     <div className="flex items-center justify-between mb-4 relative z-10">
-                      <span className="text-xs font-black text-slate-400 uppercase tracking-widest bg-slate-50 px-3 py-1 rounded-lg">
+                      <span className="text-xs font-semibold text-slate-400 bg-slate-50 px-3 py-1 rounded-lg">
                         Câu #{q.index}
                       </span>
-                      <span className="text-2xl font-black text-blue-500 drop-shadow-sm">
+                      <span className="text-2xl font-extrabold text-blue-500 drop-shadow-sm">
                         {Math.round(100 - q.correctRate)}% sai
                       </span>
                     </div>
                     <div className="space-y-2 relative z-10">
-                      <p className="text-xs font-black uppercase tracking-widest text-slate-400">
+                      <p className="text-xs font-semibold text-slate-400">
                         Hình thức: <span className="text-slate-900">{q.type === 'MULTIPLE_CHOICE' ? 'Trắc nghiệm' : 'Điền khuyết'}</span>
                       </p>
                       <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -408,7 +408,7 @@ export default async function TestAnalyticsPage({
                           style={{ width: `${100 - q.correctRate}%` }}
                         />
                       </div>
-                      <p className="text-xs font-bold text-slate-500">
+                      <p className="text-xs font-semibold text-slate-500">
                         Đã có <strong className="text-blue-500">{q.stats.total - q.stats.correct}</strong>/{q.stats.total} học sinh làm sai.
                       </p>
                     </div>
@@ -420,9 +420,9 @@ export default async function TestAnalyticsPage({
         </TabsContent>
 
         <TabsContent value="questions" className="mt-0">
-          <div className="bg-white rounded-[32px] border border-slate-200 overflow-hidden shadow-sm">
+          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="p-8 border-b border-slate-100">
-              <h4 className="font-black text-slate-900 uppercase tracking-tight">
+              <h4 className="font-extrabold text-slate-900 tracking-tight">
                 Thông số câu hỏi
               </h4>
               <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -435,16 +435,16 @@ export default async function TestAnalyticsPage({
               <table className="w-full">
                 <thead>
                   <tr className="bg-slate-50/50">
-                    <th className="px-8 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-left text-xs font-semibold text-slate-400">
                       Câu hỏi
                     </th>
-                    <th className="px-8 py-4 text-left text-xs font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-left text-xs font-semibold text-slate-400">
                       Phân loại
                     </th>
-                    <th className="px-8 py-4 text-center text-xs font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-center text-xs font-semibold text-slate-400">
                       Tỉ lệ đúng
                     </th>
-                    <th className="px-8 py-4 text-right text-xs font-black uppercase text-slate-400 tracking-widest">
+                    <th className="px-8 py-4 text-right text-xs font-semibold text-slate-400">
                       Thao tác
                     </th>
                   </tr>
@@ -469,10 +469,10 @@ export default async function TestAnalyticsPage({
                         >
                           <td className="px-8 py-5">
                             <div className="flex items-center gap-3">
-                              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-black text-slate-500">
+                              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center text-xs font-semibold text-slate-500">
                                 #{idx + 1}
                               </div>
-                              <span className="text-sm font-bold text-slate-700">
+                              <span className="text-sm font-semibold text-slate-700">
                                 Câu hỏi trắc nghiệm
                               </span>
                             </div>
@@ -480,7 +480,7 @@ export default async function TestAnalyticsPage({
                           <td className="px-8 py-5">
                             <span
                               className={cn(
-                                "px-2 py-1 rounded-md text-xs font-black uppercase tracking-widest",
+                                "px-2 py-1 rounded-md text-xs font-semibold",
                                 correctRate < 40
                                   ? "bg-blue-50 text-blue-600"
                                   : correctRate < 70
@@ -510,7 +510,7 @@ export default async function TestAnalyticsPage({
                                   style={{ width: `${correctRate}%` }}
                                 />
                               </div>
-                              <span className="text-xs font-black text-slate-500">
+                              <span className="text-xs font-semibold text-slate-500">
                                 {Math.round(correctRate)}% ({stats.correct}/
                                 {stats.total})
                               </span>
@@ -535,9 +535,9 @@ export default async function TestAnalyticsPage({
         </TabsContent>
 
         <TabsContent value="exam" className="mt-0">
-          <div className="bg-white rounded-[32px] border border-slate-200 overflow-hidden shadow-sm">
+          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="p-8 border-b border-slate-100">
-              <h4 className="font-black text-slate-900 uppercase tracking-tight">
+              <h4 className="font-extrabold text-slate-900 tracking-tight">
                 Đề bài
               </h4>
               <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -557,9 +557,9 @@ export default async function TestAnalyticsPage({
         </TabsContent>
 
         <TabsContent value="solutions" className="mt-0">
-          <div className="bg-white rounded-[32px] border border-slate-200 overflow-hidden shadow-sm">
+          <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="p-8 border-b border-slate-100">
-              <h4 className="font-black text-slate-900 uppercase tracking-tight">
+              <h4 className="font-extrabold text-slate-900 tracking-tight">
                 Lời giải
               </h4>
               <p className="text-xs text-slate-500 mt-1 font-medium">
@@ -571,21 +571,21 @@ export default async function TestAnalyticsPage({
                 {test.sections.map((section) => (
                   <div key={section.id}>
                     <div className="px-8 py-4 bg-slate-50/50">
-                      <p className="text-xs font-black uppercase tracking-widest text-slate-500">
+                      <p className="text-xs font-semibold text-slate-500">
                         {section.name}
                       </p>
                     </div>
                     {section.questions.map((q, idx) => (
                       <div key={q.id} className="px-8 py-6 space-y-3">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-xs font-black text-blue-600">
+                          <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center text-xs font-semibold text-blue-600">
                             #{idx + 1}
                           </div>
-                          <span className="text-sm font-bold text-slate-800">
+                          <span className="text-sm font-semibold text-slate-800">
                             Câu hỏi {q.type === "MULTIPLE_CHOICE" ? "trắc nghiệm" : "điền khuyết"}
                           </span>
                           <span className={cn(
-                            "px-2 py-0.5 rounded text-xs font-black uppercase tracking-widest",
+                            "px-2 py-0.5 rounded text-xs font-semibold",
                             q.type === "MULTIPLE_CHOICE"
                               ? "bg-blue-50 text-blue-600"
                               : "bg-purple-50 text-purple-600",
@@ -595,17 +595,17 @@ export default async function TestAnalyticsPage({
                         </div>
                         {q.correctAnswer && (
                           <div className="ml-11 flex items-center gap-2">
-                            <span className="text-xs font-black uppercase tracking-widest text-emerald-600">
+                            <span className="text-xs font-semibold text-emerald-600">
                               Đáp án:
                             </span>
-                            <span className="text-sm font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
+                            <span className="text-sm font-semibold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-lg">
                               {q.correctAnswer}
                             </span>
                           </div>
                         )}
                         {q.explanation && (
                           <div className="ml-11">
-                            <span className="text-xs font-black uppercase tracking-widest text-slate-400">
+                            <span className="text-xs font-semibold text-slate-400">
                               Giải thích:
                             </span>
                             <p className="text-sm text-slate-600 mt-1 leading-relaxed">
@@ -647,7 +647,7 @@ function StatCard({
   color: string;
 }) {
   return (
-    <div className="bg-white rounded-[32px] p-6 border border-slate-200 shadow-sm flex items-center gap-5 group hover:border-blue-200 transition-all hover:shadow-xl hover:shadow-blue-500/5">
+    <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm flex items-center gap-5 group hover:border-blue-200 transition-all hover:shadow-xl hover:shadow-blue-500/5">
       <div
         className={cn(
           "w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 duration-500 shadow-lg",
@@ -657,10 +657,10 @@ function StatCard({
         <Icon className="w-6 h-6 text-white" />
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-black uppercase text-slate-400 tracking-[0.1em] mb-1">
+        <p className="text-xs font-semibold text-slate-400 mb-1">
           {label}
         </p>
-        <p className="text-2xl font-black text-slate-900">{value}</p>
+        <p className="text-2xl font-extrabold text-slate-900">{value}</p>
       </div>
     </div>
   );

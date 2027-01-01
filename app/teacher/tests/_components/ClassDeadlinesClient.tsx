@@ -49,7 +49,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
           data-testid="class-deadlines"
           title="Hạn nộp riêng theo lớp"
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-bold",
+            "inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-xs font-semibold",
             customCount ? "border-blue-200 bg-blue-50 text-blue-700" : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
           )}
         >
@@ -57,7 +57,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(340px,calc(100vw-1rem))] space-y-2 rounded-2xl p-3">
-        <p className="text-xs font-black text-slate-800">Hạn nộp riêng theo lớp</p>
+        <p className="text-xs font-semibold text-slate-800">Hạn nộp riêng theo lớp</p>
         <p className="text-xs text-slate-500">
           Lớp để trống dùng hạn chung{generalDueDate ? ` (${new Date(generalDueDate).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : " — hiện chưa đặt hạn chung nên không có hạn"}.
           Nộp đúng hạn được +150 xu.

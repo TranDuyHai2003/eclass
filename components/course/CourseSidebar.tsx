@@ -226,7 +226,7 @@ export default function CourseSidebar({
       {/* Tiêu đề + tiến độ khoá học */}
       <div className="px-4 pt-4 pb-3 sm:px-5 border-b border-blue-50 shrink-0">
         <div className="flex items-center justify-between gap-3 mb-2.5">
-          <h3 className="font-extrabold text-slate-900 text-[15px] flex items-center gap-2 min-w-0">
+          <h3 className="font-extrabold text-slate-900 text-sm flex items-center gap-2 min-w-0">
             <span className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center text-white shrink-0">
               <Layout className="w-3.5 h-3.5" />
             </span>
@@ -238,7 +238,7 @@ export default function CourseSidebar({
                 {completedCount}/{totalCount} bài ·{" "}
               </>
             )}
-            <span className="text-blue-600 font-black">{progress}%</span>
+            <span className="text-blue-600 font-extrabold">{progress}%</span>
           </span>
         </div>
         <div
@@ -282,7 +282,7 @@ export default function CourseSidebar({
               <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={cn(
-                    "w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black shrink-0",
+                    "w-7 h-7 rounded-lg flex items-center justify-center text-xs font-extrabold shrink-0",
                     isOpen
                       ? "bg-white/20 text-white"
                       : chapterDone
@@ -295,12 +295,12 @@ export default function CourseSidebar({
                   {chapterDone && !isOpen ? <CheckCircle className="w-4 h-4" /> : chapter.position + 1}
                 </div>
                 <div className="min-w-0">
-                  <span className="block font-bold text-[13px] leading-snug line-clamp-2 break-words">
+                  <span className="block font-bold text-sm leading-snug line-clamp-2 break-words">
                     {chapter.title || `Chương ${chapter.position + 1}`}
                   </span>
                   <span
                     className={cn(
-                      "flex items-center gap-1.5 text-[12px] font-semibold mt-0.5",
+                      "flex items-center gap-1.5 text-xs font-semibold mt-0.5",
                       isOpen ? "text-blue-100" : "text-slate-400",
                     )}
                   >
@@ -308,7 +308,7 @@ export default function CourseSidebar({
                     {isCurrentChapter && (
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[12px] font-bold",
+                          "inline-flex items-center gap-1 rounded-full px-1.5 py-px text-xs font-bold",
                           isOpen ? "bg-white/20 text-white" : "bg-blue-600 text-white",
                         )}
                       >
@@ -396,7 +396,7 @@ export default function CourseSidebar({
                           <div className="flex-1 min-w-0">
                             <p
                               className={cn(
-                                "font-bold text-[13px] line-clamp-2 leading-snug",
+                                "font-bold text-sm line-clamp-2 leading-snug",
                                 isMainVideoActive
                                   ? "text-slate-900"
                                   : "text-slate-600 group-hover:text-slate-900",
@@ -405,11 +405,11 @@ export default function CourseSidebar({
                               {lesson.title}
                             </p>
                             <div className="flex items-center gap-2 mt-1">
-                               <span className="text-[12px] font-semibold text-slate-400">
+                               <span className="text-xs font-semibold text-slate-400">
                                  {lesson.type === "QUIZ" ? "Kiểm tra" : lesson.type === "DOCUMENT" ? "Tài liệu PDF" : "Bài giảng"}
                                </span>
                                {lesson.isFree && !isEnrolled && (
-                                 <span className="text-[12px] font-black text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Free</span>
+                                 <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Free</span>
                                )}
                             </div>
                           </div>
@@ -455,7 +455,7 @@ export default function CourseSidebar({
                               <div className="w-7 h-7 bg-slate-50 text-slate-500 rounded-lg flex items-center justify-center shrink-0 group-hover/sub:bg-slate-900 group-hover/sub:text-white transition-colors">
                                 <FileText className="w-3.5 h-3.5" />
                               </div>
-                              <span className="text-[12px] font-bold truncate text-slate-600 group-hover/sub:text-slate-900">
+                              <span className="text-xs font-bold truncate text-slate-600 group-hover/sub:text-slate-900">
                                 File tài liệu bài học
                               </span>
                               <Download className="w-3 h-3 text-slate-300 ml-auto group-hover/sub:text-blue-600" />
@@ -480,7 +480,7 @@ export default function CourseSidebar({
                                 <Video className="w-3.5 h-3.5" />
                               </div>
                               <span className={cn(
-                                "text-[12px] font-bold",
+                                "text-xs font-bold",
                                 isTutorialActive ? "text-blue-700" : "text-slate-600 group-hover/sub:text-slate-900"
                               )}>
                                 Thực chiến bài tập về nhà
@@ -498,10 +498,10 @@ export default function CourseSidebar({
                                 <BookOpen className="w-3.5 h-3.5" />
                               </div>
                               <div className="flex flex-col min-w-0">
-                                <span className="text-[12px] font-bold text-slate-600 group-hover/sub:text-slate-900 truncate">
+                                <span className="text-xs font-bold text-slate-600 group-hover/sub:text-slate-900 truncate">
                                   {lesson.test.title || "Nộp bài tập & Chấm điểm"}
                                 </span>
-                                <span className="text-[12px] font-bold text-blue-600">
+                                <span className="text-xs font-bold text-blue-600">
                                   {lesson.test.title ? "Làm bài tập & Chấm điểm" : "Bài kiểm tra"}
                                 </span>
                               </div>
@@ -543,13 +543,13 @@ export default function CourseSidebar({
                                 )}>
                                   <Upload className="w-3.5 h-3.5" />
                                 </div>
-                                <span className="text-[12px] font-bold flex-1 text-left text-slate-600 group-hover/sub:text-slate-900">
+                                <span className="text-xs font-bold flex-1 text-left text-slate-600 group-hover/sub:text-slate-900">
                                   Nộp lại bài chữa (Tự luận)
                                 </span>
 
                                 {lesson.homeworkSubmission && (
                                    <div className={cn(
-                                     "px-2 py-0.5 rounded-md text-[12px] font-black border shrink-0",
+                                     "px-2 py-0.5 rounded-md text-xs font-extrabold border shrink-0",
                                      homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].bg,
                                      homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].color,
                                      homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].border
@@ -565,7 +565,7 @@ export default function CourseSidebar({
                                   {/* Giáo viên nhận xét */}
                                   {lesson.homeworkSubmission?.feedback && (
                                     <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 space-y-1.5">
-                                      <p className="text-[12px] font-black text-blue-600">Nhận xét từ giáo viên:</p>
+                                      <p className="text-xs font-extrabold text-blue-600">Nhận xét từ giáo viên:</p>
                                       <p className="text-xs font-medium text-slate-600 italic leading-relaxed">&ldquo;{lesson.homeworkSubmission.feedback}&rdquo;</p>
                                     </div>
                                   )}
@@ -581,12 +581,12 @@ export default function CourseSidebar({
                                         const canDelete = !isUploading && (!lesson.homeworkSubmission || lesson.homeworkSubmission.status === "PENDING" || lesson.homeworkSubmission.status === "UNSATISFACTORY");
 
                                         return (
-                                          <div key={idx} className="flex items-center gap-2 p-2 bg-white border border-slate-100 rounded-xl text-[12px]">
+                                          <div key={idx} className="flex items-center gap-2 p-2 bg-white border border-slate-100 rounded-xl text-xs">
                                             <UploadThumb preview={previewByUrl[file.url]} />
                                             <div className="flex-1 min-w-0">
                                               <span className="font-bold text-slate-700 truncate block">{attachmentName(file)}</span>
                                               <span className={cn(
-                                                "text-[12px] font-black",
+                                                "text-xs font-extrabold",
                                                 isExisting ? "text-slate-400" : "text-blue-500"
                                               )}>
                                                 {isExisting ? "Đã nộp" : "Mới thêm"}
@@ -614,7 +614,7 @@ export default function CourseSidebar({
                                           data-testid="hw-upload-row"
                                           data-status={item.status}
                                           className={cn(
-                                            "flex items-center gap-2 p-2 bg-white border rounded-xl text-[12px]",
+                                            "flex items-center gap-2 p-2 bg-white border rounded-xl text-xs",
                                             item.status === "error" ? "border-rose-200" : "border-blue-100",
                                           )}
                                         >
@@ -622,7 +622,7 @@ export default function CourseSidebar({
                                           <div className="flex-1 min-w-0">
                                             <span className="font-bold text-slate-700 truncate block">{item.name}</span>
                                             {item.status === "error" ? (
-                                              <span className="text-[12px] font-bold text-rose-600 block truncate" title={item.error}>
+                                              <span className="text-xs font-bold text-rose-600 block truncate" title={item.error}>
                                                 Lỗi: {item.error}
                                               </span>
                                             ) : item.status === "uploading" ? (
@@ -630,10 +630,10 @@ export default function CourseSidebar({
                                                 <span className="w-14 h-1.5 bg-blue-100 rounded-full overflow-hidden">
                                                   <span className="block h-full bg-blue-600 rounded-full transition-all duration-300" style={{ width: `${item.progress}%` }} />
                                                 </span>
-                                                <span className="text-[12px] font-black text-blue-600 tabular-nums">Đang tải {item.progress}%</span>
+                                                <span className="text-xs font-extrabold text-blue-600 tabular-nums">Đang tải {item.progress}%</span>
                                               </span>
                                             ) : (
-                                              <span className="flex items-center gap-1 text-[12px] font-black text-slate-400">
+                                              <span className="flex items-center gap-1 text-xs font-extrabold text-slate-400">
                                                 <Loader2 className="w-2.5 h-2.5 animate-spin" /> Đang nén ảnh…
                                               </span>
                                             )}
@@ -641,7 +641,7 @@ export default function CourseSidebar({
                                           {item.status === "error" && (
                                             <button
                                               onClick={() => uploads.retry(item.id)}
-                                              className="px-2 py-1 rounded-lg bg-blue-50 text-blue-600 font-black hover:bg-blue-100 transition-colors"
+                                              className="px-2 py-1 rounded-lg bg-blue-50 text-blue-600 font-extrabold hover:bg-blue-100 transition-colors"
                                             >
                                               Thử lại
                                             </button>
@@ -669,7 +669,7 @@ export default function CourseSidebar({
                                             ) : (
                                               <Upload className="w-3.5 h-3.5 text-blue-400" />
                                             )}
-                                            <span className="text-[12px] font-black text-slate-500">
+                                            <span className="text-xs font-extrabold text-slate-500">
                                               {isUploading ? "Đang tải · Chọn thêm" : "Chọn file"}
                                             </span>
                                           </div>
@@ -689,7 +689,7 @@ export default function CourseSidebar({
                                         <button
                                           onClick={() => handleInlineSubmit(lesson.id)}
                                           disabled={isSubmitting || isUploading || inlineAttachments.length === 0}
-                                          className="px-4 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs tracking-widest flex items-center gap-1.5 disabled:opacity-50 shadow-lg shadow-blue-100"
+                                          className="px-4 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs flex items-center gap-1.5 disabled:opacity-50 shadow-lg shadow-blue-100"
                                         >
                                           {isSubmitting ? (
                                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -702,8 +702,8 @@ export default function CourseSidebar({
                                     </div>
                                   ) : (
                                     <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 text-center">
-                                       <p className="text-[12px] font-black text-blue-600">Bài làm đã được duyệt</p>
-                                       <p className="text-[12px] font-bold text-slate-400 mt-1">Không thể chỉnh sửa tệp đã nộp</p>
+                                       <p className="text-xs font-extrabold text-blue-600">Bài làm đã được duyệt</p>
+                                       <p className="text-xs font-bold text-slate-400 mt-1">Không thể chỉnh sửa tệp đã nộp</p>
                                     </div>
                                   )}
                                 </div>

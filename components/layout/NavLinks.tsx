@@ -38,7 +38,7 @@ export function NavLinks({ role, vertical, onClick }: NavLinksProps) {
         ]),
     { href: "/courses", label: "Khóa học", icon: BookOpen },
     ...(role === "ADMIN" ? [
-      { href: "/teacher/courses", label: "Dashboard", icon: LayoutDashboard }
+      { href: "/teacher/courses", label: "Quản lý", icon: LayoutDashboard }
     ] : [])
   ]
 
@@ -60,7 +60,7 @@ export function NavLinks({ role, vertical, onClick }: NavLinksProps) {
             href={link.href}
             onClick={onClick}
             className={cn(
-              "relative px-4 py-2.5 text-xs font-black uppercase tracking-tight transition-all text-center flex items-center justify-center gap-3 group",
+              "relative px-4 py-2.5 text-sm font-bold transition-all text-center flex items-center justify-center gap-3 group",
               vertical 
                 ? "w-full py-4 text-sm rounded-2xl border transition-all shadow-sm justify-start px-6" 
                 : "hover:bg-white/10 hover:text-white rounded-xl",

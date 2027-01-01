@@ -53,8 +53,8 @@ export default async function TeacherTestResultsPage({ params }: { params: Promi
   const testTitle = test.lesson?.title || test.title || "Bài kiểm tra";
 
   return (
-    <div className="page-shell pb-20">
-      <div className="container mx-auto py-8 px-4 sm:px-6 lg:px-8 max-w-6xl">
+    <div className="pb-10">
+      <div className="w-full">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-3 text-sm text-gray-500 mb-2">
@@ -94,7 +94,7 @@ export default async function TeacherTestResultsPage({ params }: { params: Promi
 
         <div className="bg-white rounded-xl shadow-sm border overflow-x-auto">
           <table className="w-full min-w-[600px] text-left">
-            <thead className="bg-gray-50 border-b text-sm font-medium text-gray-500 uppercase tracking-wider">
+            <thead className="bg-gray-50 border-b text-sm font-medium text-gray-500">
               <tr>
                 <th className="px-6 py-4">STT</th>
                 <th className="px-6 py-4">Học viên</th>

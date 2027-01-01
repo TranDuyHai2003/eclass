@@ -13,8 +13,8 @@ import { formatVnDateTime } from "@/shared/vn-date";
 
 const Stat = ({ label, value, hint, tone }: { label: string; value: number | string; hint?: string; tone?: "warn" | "ok" }) => (
   <div className={cn("rounded-2xl border p-4 bg-white", tone === "warn" ? "border-amber-200 bg-amber-50/50" : "border-blue-100")}>
-    <div className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</div>
-    <div className={cn("text-2xl font-black mt-1", tone === "warn" ? "text-amber-700" : "text-slate-800")}>{value}</div>
+    <div className="text-xs font-semibold text-slate-500">{label}</div>
+    <div className={cn("text-2xl font-extrabold mt-1", tone === "warn" ? "text-amber-700" : "text-slate-800")}>{value}</div>
     {hint && <div className="text-xs text-slate-500 mt-0.5">{hint}</div>}
   </div>
 );
@@ -45,14 +45,11 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300" data-testid="ai-stats">
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md">
-            <Sparkles className="w-5 h-5" />
-          </div>
           <div>
-            <h1 className="text-2xl font-black text-slate-800">Trợ lý AI — thống kê</h1>
-            <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Học sinh hỏi gì, xem đoạn nào, AI thiếu video dạng nào</p>
+            <h1 className="text-2xl font-extrabold text-slate-800">Trợ lý AI: thống kê</h1>
+            <p className="text-slate-500 font-semibold text-xs">Học sinh hỏi gì, xem đoạn nào, AI thiếu video dạng nào</p>
           </div>
         </div>
         {!enabled && (
@@ -97,8 +94,8 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
 
       <div className="grid lg:grid-cols-2 gap-4">
         <section className="bg-white rounded-3xl border border-blue-100 p-5 space-y-3">
-          <h2 className="font-black text-slate-800 flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-500" /> Câu được hỏi nhiều
+          <h2 className="font-extrabold text-slate-800 flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-blue-500" /> Câu được hỏi nhiều
           </h2>
           {stats.topQuestions.length === 0 ? (
             <p className="text-sm text-slate-500">Chưa có lượt hỏi từ nút cạnh câu.</p>
@@ -106,19 +103,19 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
             <ol className="space-y-1.5 text-sm" data-testid="ai-top-questions">
               {stats.topQuestions.map((q, i) => (
                 <li key={q.questionId} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="w-5 text-slate-400 font-black">{i + 1}</span>
+                  <span className="w-5 text-slate-400 font-extrabold">{i + 1}</span>
                   <span className="flex-1 min-w-0">
                     <span className="font-bold text-slate-800">{q.label}</span>
                     <span className="text-slate-500"> · {q.testTitle}</span>
                   </span>
-                  <span className="font-black text-indigo-600 shrink-0">{q.count} lượt</span>
+                  <span className="font-extrabold text-blue-600 shrink-0">{q.count} lượt</span>
                 </li>
               ))}
             </ol>
           )}
         </section>
         <section className="bg-white rounded-3xl border border-blue-100 p-5 space-y-3">
-          <h2 className="font-black text-slate-800 flex items-center gap-2">
+          <h2 className="font-extrabold text-slate-800 flex items-center gap-2">
             <Clapperboard className="w-4 h-4 text-blue-500" /> Đoạn video được bấm nhiều
           </h2>
           {stats.topSegments.length === 0 ? (
@@ -127,7 +124,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
             <ol className="space-y-1.5 text-sm" data-testid="ai-top-segments">
               {stats.topSegments.map((s, i) => (
                 <li key={s.segmentId} className="flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2">
-                  <span className="w-5 text-slate-400 font-black">{i + 1}</span>
+                  <span className="w-5 text-slate-400 font-extrabold">{i + 1}</span>
                   <Link href={watchHref(s)} className="flex-1 min-w-0 hover:text-blue-700">
                     <span className="font-bold text-slate-800">{s.title}</span>
                     <span className="text-slate-500">
@@ -135,7 +132,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                       · {s.lessonTitle} · phút {fmtSec(s.startSec)}
                     </span>
                   </Link>
-                  <span className="font-black text-blue-600 shrink-0">{s.count} lượt</span>
+                  <span className="font-extrabold text-blue-600 shrink-0">{s.count} lượt</span>
                 </li>
               ))}
             </ol>
@@ -144,7 +141,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
       </div>
 
       <section className="bg-white rounded-3xl border border-blue-100 p-5 space-y-3">
-        <h2 className="font-black text-slate-800">Lượt hỏi gần nhất</h2>
+        <h2 className="font-extrabold text-slate-800">Lượt hỏi gần nhất</h2>
         {stats.recent.length === 0 ? (
           <p className="text-sm text-slate-500">Chưa có lượt hỏi nào trong khoảng này.</p>
         ) : (
@@ -152,7 +149,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
           <div className="sm:overflow-x-auto">
             <table className="block sm:table w-full text-sm" data-testid="ai-recent">
               <thead className="hidden sm:table-header-group">
-                <tr className="text-left text-xs uppercase tracking-wide text-slate-500 border-b">
+                <tr className="text-left text-xs text-slate-500 border-b">
                   <th className="py-2 pr-3">Lúc</th>
                   <th className="py-2 pr-3">Học sinh</th>
                   <th className="py-2 pr-3">Hỏi</th>
@@ -180,7 +177,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                     </td>
                     <td className="block sm:table-cell sm:py-2 sm:pr-3 sm:max-w-[260px]">
                       {r.question && (
-                        <div className="text-xs font-bold text-indigo-600">
+                        <div className="text-xs font-semibold text-blue-600">
                           {r.question.label} · {r.question.testTitle}
                         </div>
                       )}
@@ -195,13 +192,13 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                         <>
                           {r.videos.length === 0 && r.usedAi && <span className="text-amber-700 font-semibold">Không tìm thấy đoạn phù hợp</span>}
                           {r.videos.map((v) => (
-                            <div key={v.segmentId} className={cn("text-[12px]", r.clickedId === v.segmentId ? "font-bold text-blue-700" : "text-slate-600")}>
+                            <div key={v.segmentId} className={cn("text-xs", r.clickedId === v.segmentId ? "font-bold text-blue-700" : "text-slate-600")}>
                               <Clapperboard className="inline w-3 h-3 mr-1" />
                               {v.title} · {v.lessonTitle} · {fmtSec(v.startSec)}
                               {r.clickedId === v.segmentId && " (đã bấm)"}
                             </div>
                           ))}
-                          {r.answer && <div className="text-[12px] text-slate-500 line-clamp-2 mt-0.5 break-words">{r.answer}</div>}
+                          {r.answer && <div className="text-xs text-slate-500 line-clamp-2 mt-0.5 break-words">{r.answer}</div>}
                           <div className="text-xs text-slate-400 mt-0.5">{r.usedAi ? `AI · ${r.tokens ?? 0} token` : "nối sẵn, 0 đ"}</div>
                         </>
                       )}
@@ -213,7 +210,7 @@ export function AiStatsView({ stats, classes, enabled, hasKey, dailyLimit }: { s
                         disabled={pending && busyId === r.id}
                         data-testid="ai-flag-btn"
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 sm:px-2 sm:py-1 text-xs font-black",
+                          "inline-flex items-center gap-1 rounded-lg border px-2.5 py-2 sm:px-2 sm:py-1 text-xs font-semibold",
                           flags[r.id] ? "bg-rose-600 text-white border-rose-600" : "bg-white text-slate-600 border-slate-200 hover:border-rose-300",
                         )}
                       >

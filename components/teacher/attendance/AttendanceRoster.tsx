@@ -93,7 +93,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
 
   const canNext = p.roster.day < p.today;
   return (
-    <div className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-5" data-testid="roster">
+    <div className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-5" data-testid="roster">
       {/* Chọn ngày + trạng thái lưu */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -112,12 +112,12 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
             <ChevronRight className="w-5 h-5" />
           </button>
           {p.roster.day !== p.today && (
-            <button onClick={() => p.onPickDay(p.today)} className="h-11 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-600 hover:bg-slate-50">
+            <button onClick={() => p.onPickDay(p.today)} className="h-11 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">
               Hôm nay
             </button>
           )}
         </div>
-        <div className="text-sm font-bold" data-testid="save-state">
+        <div className="text-sm font-semibold" data-testid="save-state">
           {p.roster.session ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 px-3 py-1.5">
               <Check className="w-4 h-4" /> Đã lưu {formatVnTime(p.roster.session.savedAt)}
@@ -133,18 +133,18 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-black text-slate-800">
+        <h2 className="text-lg font-extrabold text-slate-800">
           {p.className} · {formatWeekdayDM(p.roster.day)}
         </h2>
         {editable.length > 0 && (
-          <button onClick={() => setRows((rs) => rs.map((r) => (r.left ? r : { ...r, status: "PRESENT" })))} className="text-sm font-bold text-blue-700 hover:underline">
+          <button onClick={() => setRows((rs) => rs.map((r) => (r.left ? r : { ...r, status: "PRESENT" })))} className="text-sm font-semibold text-blue-700 hover:underline">
             Tất cả có mặt
           </button>
         )}
       </div>
 
       {conflict && (
-        <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-2xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 flex flex-wrap items-center justify-between gap-2">
           <span>{conflict}</span>
           <button onClick={p.onSaved} className="rounded-xl bg-rose-600 px-3 h-9 text-white">
             Tải lại
@@ -158,22 +158,22 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
         <ol className="divide-y divide-slate-100" data-testid="roster-rows">
           {rows.map((r, i) => (
             <li key={r.studentId} className={cn("py-3 grid grid-cols-[2rem_minmax(0,1fr)] md:grid-cols-[2rem_minmax(0,1fr)_auto] min-[1800px]:grid-cols-[2rem_minmax(10rem,1fr)_auto_minmax(10rem,1.2fr)] gap-x-3 gap-y-2 items-center", r.left && "opacity-60")} data-student={r.studentId}>
-              <span className="text-sm font-bold text-slate-400 text-right">{i + 1}</span>
+              <span className="text-sm font-semibold text-slate-400 text-right">{i + 1}</span>
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800 truncate">{r.name}</div>
-                {r.left && <div className="text-xs font-bold text-slate-500">đã rời lớp · chỉ xem</div>}
+                {r.left && <div className="text-xs font-semibold text-slate-500">đã rời lớp · chỉ xem</div>}
                 {!r.left && r.fromClass && (
-                  <div className="text-xs font-bold text-violet-700" data-testid="row-from">
+                  <div className="text-xs font-semibold text-violet-700" data-testid="row-from">
                     học ghép · lớp {r.fromClass}
                   </div>
                 )}
                 {r.added && (
-                  <button onClick={() => setRows((rs) => rs.filter((x) => x.studentId !== r.studentId))} className="text-xs font-bold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5">
+                  <button onClick={() => setRows((rs) => rs.filter((x) => x.studentId !== r.studentId))} className="text-xs font-semibold text-slate-500 hover:text-rose-600 inline-flex items-center gap-0.5">
                     <X className="w-3 h-3" /> bỏ khỏi buổi này
                   </button>
                 )}
                 {r.leave && (
-                  <div className={cn("text-xs font-bold", r.leave.status === "APPROVED" ? "text-sky-700" : "text-amber-700")} data-testid="row-leave">
+                  <div className={cn("text-xs font-semibold", r.leave.status === "APPROVED" ? "text-sky-700" : "text-amber-700")} data-testid="row-leave">
                     {r.leave.status === "APPROVED" ? "Phụ huynh xin nghỉ · đã đồng ý" : "Phụ huynh xin nghỉ · chờ duyệt"} · {r.leave.reason}
                   </div>
                 )}
@@ -188,7 +188,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
                     disabled={r.left}
                     onClick={() => set(r.studentId, { status: s })}
                     className={cn(
-                      "h-9 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-extrabold border-2 border-transparent transition-colors whitespace-nowrap",
+                      "h-9 px-2.5 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold border-2 border-transparent transition-colors whitespace-nowrap",
                       r.status === s ? STYLE[s].on : "text-slate-600 hover:bg-white",
                     )}
                   >
@@ -218,7 +218,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
                 autoFocus
                 defaultValue=""
                 onChange={(e) => addStudent(e.target.value)}
-                className="h-10 min-w-0 max-w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 focus:border-blue-400 focus:outline-none"
+                className="h-10 min-w-0 max-w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-blue-400 focus:outline-none"
                 aria-label="Chọn học sinh thêm vào buổi này"
               >
                 <option value="">Chọn học sinh…</option>
@@ -228,12 +228,12 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
                   </option>
                 ))}
               </select>
-              <button onClick={() => setAdding(false)} className="h-10 rounded-xl px-3 text-sm font-bold text-slate-500 hover:bg-slate-50">
+              <button onClick={() => setAdding(false)} className="h-10 rounded-xl px-3 text-sm font-semibold text-slate-500 hover:bg-slate-50">
                 Huỷ
               </button>
             </>
           ) : (
-            <button onClick={() => setAdding(true)} disabled={addable.length === 0} className="h-10 rounded-xl border-2 border-dashed border-slate-300 px-3 text-sm font-extrabold text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-40">
+            <button onClick={() => setAdding(true)} disabled={addable.length === 0} className="h-10 rounded-xl border-2 border-dashed border-slate-300 px-3 text-sm font-semibold text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1.5 disabled:opacity-40">
               <UserPlus className="w-4 h-4" /> Thêm học sinh
             </button>
           )}
@@ -243,7 +243,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
 
       {/* Tổng kết + Lưu */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2 border-t border-slate-100">
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-bold text-slate-600" data-testid="counts">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-slate-600" data-testid="counts">
           {counts.map(({ s, n }) => (
             <span key={s} className="inline-flex items-center gap-1.5">
               <span className={cn("w-2.5 h-2.5 rounded-full", STYLE[s].dot)} /> {STATUS_LABEL[s]} {n}

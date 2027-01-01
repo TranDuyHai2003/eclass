@@ -43,10 +43,10 @@ export function MobileMenu({ user }: MobileMenuProps) {
                     <img src="/logo-96.webp" width={85} height={96} alt="Logo" className="h-8 w-auto object-contain" />
                  </div>
                  <div className="flex flex-col items-start">
-                    <span className="text-base font-black text-slate-900 uppercase tracking-tighter leading-none">
+                    <span className="text-base font-extrabold text-slate-900 tracking-tight leading-none">
                       thatdehoctoan
                     </span>
-                    <span className="text-xs font-bold text-blue-600 uppercase tracking-widest mt-1">E-Learning Platform</span>
+                    <span className="text-xs font-bold text-blue-600 mt-1">E-Learning Platform</span>
                  </div>
                </SheetTitle>
             </SheetHeader>
@@ -60,9 +60,9 @@ export function MobileMenu({ user }: MobileMenuProps) {
               </div>
 
               <div className="mt-8 px-8 pb-10 space-y-6">
-                <div className="p-6 bg-gradient-to-br from-blue-600 to-orange-500 rounded-[2rem] text-white shadow-xl shadow-blue-200">
-                   <p className="text-xs font-black uppercase tracking-widest mb-1 opacity-80">Thông báo</p>
-                   <p className="text-sm font-black leading-snug">Hệ thống đang cập nhật bộ đề thi mới 2026!</p>
+                <div className="p-6 bg-gradient-to-br from-blue-600 to-orange-500 rounded-3xl text-white shadow-xl shadow-blue-200">
+                   <p className="text-xs font-extrabold mb-1 opacity-80">Thông báo</p>
+                   <p className="text-sm font-extrabold leading-snug">Hệ thống đang cập nhật bộ đề thi mới 2026!</p>
                 </div>
               </div>
             </div>

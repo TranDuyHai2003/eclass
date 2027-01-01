@@ -72,7 +72,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   }
 
   return (
-    <div className={decor ? `min-h-screen bg-[#F6F5FB] ${beVietnam.variable}` : "page-shell bg-[#EBF3FF] min-h-screen"}>
+    <div className={decor ? `page-shell ${beVietnam.variable}` : "page-shell bg-[#EBF3FF] min-h-screen"}>
       <div className="flex w-full min-h-[calc(100vh-4rem)]">
         {/* Left Sidebar - Fixed 250px Width, Anchored Flush Left */}
         <aside className="hidden lg:block w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3">

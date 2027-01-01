@@ -62,7 +62,7 @@ export function PickupPanel(p: { classId: string; className: string; session: Sc
             <div className="font-extrabold text-sky-900 inline-flex items-center gap-2">
               <Clock3 className="w-5 h-5" /> Đã báo về muộn {notice.minutes} phút · tan {notice.endTime} (thay vì {notice.originalEndTime}) · lúc {formatVnTime(notice.at)}
             </div>
-            <button onClick={cancel} disabled={busy !== null} className="h-9 rounded-xl border-2 border-rose-200 px-3 text-[12px] font-extrabold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 disabled:opacity-40">
+            <button onClick={cancel} disabled={busy !== null} className="h-9 rounded-xl border-2 border-rose-200 px-3 text-xs font-semibold text-rose-600 hover:bg-rose-50 inline-flex items-center gap-1 disabled:opacity-40">
               {busy === "del" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />} Huỷ
             </button>
           </div>
@@ -95,7 +95,7 @@ export function PickupPanel(p: { classId: string; className: string; session: Sc
           <div className="flex flex-wrap items-center gap-2">
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={PICKUP_NOTE_MAX} placeholder="Ghi chú (vd chữa nốt đề 12)" className="h-10 w-56 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold focus:border-blue-400 focus:outline-none" aria-label="Ghi chú về muộn" />
             {PICKUP_MINUTES.map((m) => (
-              <button key={m} onClick={() => send(m)} disabled={busy !== null} className="h-10 rounded-xl bg-sky-600 px-4 text-sm font-extrabold text-white shadow hover:bg-sky-700 disabled:opacity-40 inline-flex items-center gap-1" data-testid={`pickup-${m}`}>
+              <button key={m} onClick={() => send(m)} disabled={busy !== null} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white shadow hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-1" data-testid={`pickup-${m}`}>
                 {busy === `m${m}` ? <Loader2 className="w-4 h-4 animate-spin" /> : null} +{m} phút → tan {plus(p.session!.endTime, m)}
               </button>
             ))}

@@ -110,7 +110,7 @@ export function VideoExplorer({ onSelect, className }: VideoExplorerProps) {
                 className="hover:text-orange-600 transition-colors flex items-center gap-1 shrink-0"
               >
                 <HardDrive className="h-4 w-4" />
-                Root
+                Thư mục gốc
               </button>
               {breadcrumbs.map((part, index) => (
                 <div key={index} className="flex items-center gap-1 overflow-hidden">
@@ -211,7 +211,7 @@ export function VideoExplorer({ onSelect, className }: VideoExplorerProps) {
       {/* Footer Info */}
       <div className="p-3 bg-gray-50 border-t text-xs text-gray-400 flex justify-between">
         <span>{filteredFolders.length} thư mục, {filteredFiles.length} video</span>
-        <span>Backblaze B2 S3 API</span>
+        
       </div>
     </div>
   );

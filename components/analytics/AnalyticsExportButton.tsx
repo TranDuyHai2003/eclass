@@ -156,8 +156,8 @@ export function AnalyticsExportButton({
       disabled={isLoading}
       variant={variant === "premium" ? "default" : variant as any}
       className={cn(
-        "rounded-2xl gap-2 font-black uppercase text-[12px] tracking-widest transition-all active:scale-95 shadow-sm",
-        variant === "premium" && "bg-slate-900 hover:bg-black text-white px-6 h-11 shadow-slate-200",
+        "rounded-2xl gap-2 font-extrabold text-xs transition-all active:scale-95 shadow-sm",
+        variant === "premium" && "bg-blue-600 hover:bg-blue-700 text-white px-6 h-11 shadow-slate-200",
         variant === "outline" && "border-slate-200 hover:bg-slate-50 text-slate-600 h-10",
         className
       )}

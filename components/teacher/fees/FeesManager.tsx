@@ -28,8 +28,8 @@ const STATUS: Record<FeeStatus, { label: string; cls: string }> = {
 };
 
 const inputCls = "h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-extrabold text-slate-800 focus:border-blue-400 focus:outline-none";
-const primaryBtn = "h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
-const smallBtn = "h-9 rounded-xl border-2 px-3 text-[12px] font-extrabold disabled:opacity-40 inline-flex items-center gap-1";
+const primaryBtn = "h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2";
+const smallBtn = "h-9 rounded-xl border-2 px-3 text-xs font-semibold disabled:opacity-40 inline-flex items-center gap-1";
 
 /**
  * Học phí: lớp + tháng ở URL (?class=&month=), dòng tóm tắt, form ghi hàng loạt cho các bạn đã chọn, bảng từng học sinh
@@ -121,16 +121,13 @@ export function FeesManager(p: Props) {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
-            <Wallet className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Học phí</h1>
-          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Ghi nhận và nhắc học phí theo tháng · phụ huynh xem trong app, không thanh toán trong app</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Học phí</h1>
+          <p className="text-sm text-slate-500">Ghi nhận và nhắc học phí theo tháng · phụ huynh xem trong app, không thanh toán trong app</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 min-w-0">
             Lớp
             <select
               value={p.classId ?? ""}
@@ -146,7 +143,7 @@ export function FeesManager(p: Props) {
               ))}
             </select>
           </label>
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 min-w-0">
             Tháng
             <input
               type="month"
@@ -161,11 +158,11 @@ export function FeesManager(p: Props) {
       </div>
 
       {!cls ? (
-        <div className="bg-white p-8 rounded-[2.5rem] border border-blue-100 text-slate-500 font-semibold">Chưa có lớp nào.</div>
+        <div className="bg-white p-8 rounded-3xl border border-blue-100 text-slate-500 font-semibold">Chưa có lớp nào.</div>
       ) : (
         <>
           <form
-            className={cn("bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}
+            className={cn("bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}
             data-testid="fee-form"
             onSubmit={(e) => {
               e.preventDefault();
@@ -173,25 +170,25 @@ export function FeesManager(p: Props) {
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-black text-slate-800">
+              <h2 className="text-lg font-extrabold text-slate-800">
                 Đặt học phí {formatMonth(p.month).toLowerCase()} cho các bạn đã chọn
               </h2>
               <p className="text-xs font-semibold text-slate-500">Đã chọn {selected.size}/{p.rows.length} · bạn đã có phí tháng này thì chỉ đổi số tiền / hạn / ghi chú</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               <label className="block space-y-1">
-                <span className="text-sm font-bold text-slate-600">Số tiền (đồng)</span>
+                <span className="text-sm font-semibold text-slate-600">Số tiền (đồng)</span>
                 <input type="number" inputMode="numeric" min={1} step={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="1500000" className={inputCls} name="amount" />
                 <span className="block text-xs font-semibold text-slate-500 min-h-4" data-testid="fee-amount-preview">
                   {amountOk ? fmtVnd(amountNum) : " "}
                 </span>
               </label>
               <label className="block space-y-1">
-                <span className="text-sm font-bold text-slate-600">Hạn đóng (không bắt buộc)</span>
+                <span className="text-sm font-semibold text-slate-600">Hạn đóng (không bắt buộc)</span>
                 <input type="date" value={dueDay} onChange={(e) => setDueDay(e.target.value)} className={inputCls} name="dueDay" />
               </label>
               <label className="block space-y-1">
-                <span className="text-sm font-bold text-slate-600">Ghi chú</span>
+                <span className="text-sm font-semibold text-slate-600">Ghi chú</span>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={p.noteMax} placeholder="Vd: đóng trực tiếp cho thầy" className={inputCls} name="note" />
               </label>
             </div>
@@ -202,12 +199,12 @@ export function FeesManager(p: Props) {
             </div>
           </form>
 
-          <div className={cn("bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}>
+          <div className={cn("bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-black text-slate-800">
+              <h2 className="text-lg font-extrabold text-slate-800">
                 {cls.name} · {formatMonth(p.month)}
               </h2>
-              <p className="text-sm font-bold text-slate-600" data-testid="fees-summary">
+              <p className="text-sm font-semibold text-slate-600" data-testid="fees-summary">
                 {paidCount}/{withFee.length} đã đóng · còn thiếu {fmtVnd(remaining)}
               </p>
             </div>
@@ -215,7 +212,7 @@ export function FeesManager(p: Props) {
               <p className="text-slate-500 font-semibold py-6 text-center">Lớp chưa có học sinh học tại lớp.</p>
             ) : (
               <>
-                <label className="flex items-center gap-2 text-sm font-bold text-slate-600">
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
                   <input type="checkbox" checked={allSelected} onChange={toggleAll} className="w-4 h-4 accent-blue-600" data-testid="fees-select-all" />
                   Chọn tất cả
                 </label>
@@ -225,21 +222,21 @@ export function FeesManager(p: Props) {
                     return (
                       <li key={row.studentId} className="py-3 grid grid-cols-[1.25rem_2rem_minmax(0,1fr)] md:grid-cols-[1.25rem_2rem_minmax(10rem,1fr)_8rem_7rem_minmax(7rem,auto)_auto] gap-x-3 gap-y-2 items-center" data-student={row.studentId}>
                         <input type="checkbox" checked={selected.has(row.studentId)} onChange={() => toggle(row.studentId)} className="w-4 h-4 accent-blue-600" aria-label={`Chọn ${row.name}`} />
-                        <span className="text-sm font-bold text-slate-400 text-right">{i + 1}</span>
+                        <span className="text-sm font-semibold text-slate-400 text-right">{i + 1}</span>
                         <div className="min-w-0">
                           <div className="font-extrabold text-slate-800 truncate">{row.name}</div>
                           {f?.note && <div className="text-xs font-semibold text-slate-500 truncate">{f.note}</div>}
                           {f && f.status !== "paid" && f.paidAmount > 0 && (
-                            <div className="text-xs font-bold text-blue-700" data-testid="fee-partial">
+                            <div className="text-xs font-semibold text-blue-700" data-testid="fee-partial">
                               Đã nhận {fmtVnd(f.paidAmount)} · còn thiếu {fmtVnd(f.amount - f.paidAmount)}
                             </div>
                           )}
                         </div>
-                        <div className="col-start-3 md:col-start-4 text-sm font-extrabold text-slate-800">{f ? fmtVnd(f.amount) : <span className="text-slate-400 font-semibold">Chưa đặt</span>}</div>
+                        <div className="col-start-3 md:col-start-4 text-sm font-semibold text-slate-800">{f ? fmtVnd(f.amount) : <span className="text-slate-400 font-semibold">Chưa đặt</span>}</div>
                         <div className="col-start-3 md:col-start-5 text-sm font-semibold text-slate-600">{f ? (f.dueDay ? `Hạn ${formatDMY(f.dueDay)}` : "Không hạn") : "—"}</div>
                         <div className="col-start-3 md:col-start-6">
                           {f ? (
-                            <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold", STATUS[f.status].cls)} data-status={f.status}>
+                            <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", STATUS[f.status].cls)} data-status={f.status}>
                               {STATUS[f.status].label}
                               {f.status === "paid" && f.paidAt && <span className="font-semibold opacity-80">· {formatVnDateTime(f.paidAt)}</span>}
                             </span>

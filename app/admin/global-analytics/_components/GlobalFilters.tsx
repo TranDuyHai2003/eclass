@@ -105,7 +105,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
             placeholder="Tên hoặc email..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9 h-10 rounded-xl bg-slate-50 border-transparent focus:bg-white focus:border-blue-200 transition-all text-xs font-bold shadow-none"
+            className="pl-9 h-10 rounded-xl bg-slate-50 border-transparent focus:bg-white focus:border-blue-200 transition-all text-xs font-semibold shadow-none"
           />
         </div>
 
@@ -120,7 +120,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
               key={type.id}
               onClick={() => setStudentType(type.id)}
               className={cn(
-                "px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 whitespace-nowrap",
+                "px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap",
                 studentType === type.id 
                   ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-200" 
                   : "text-slate-400 hover:text-slate-600"
@@ -143,7 +143,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
               key={type.id}
               onClick={() => setLevel(type.id)}
               className={cn(
-                "px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 whitespace-nowrap",
+                "px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap",
                 level === type.id 
                   ? "bg-white text-blue-600 shadow-sm ring-1 ring-slate-200" 
                   : "text-slate-400 hover:text-slate-600"
@@ -166,9 +166,9 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                key={opt.id}
                onClick={() => setSortBy(opt.id)}
                className={cn(
-                 "px-3 py-1 rounded-lg text-xs font-black uppercase tracking-wider transition-all flex items-center gap-1.5 whitespace-nowrap",
+                 "px-3 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap",
                  sortBy === opt.id 
-                   ? "bg-indigo-600 text-white shadow-sm" 
+                   ? "bg-blue-600 text-white shadow-sm" 
                    : "text-slate-400 hover:text-slate-700"
                )}
              >
@@ -182,11 +182,11 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
         <div className="flex flex-wrap items-center gap-1.5">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-black uppercase tracking-widest text-slate-500">
+                <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-500">
                   <BookOpen className="w-3.5 h-3.5 text-slate-400" />
                   Khóa học
                   {selectedCourseIds.length > 0 && (
-                    <div className="bg-blue-600 text-white rounded-md h-4 px-1 min-w-[16px] flex items-center justify-center text-xs font-bold">
+                    <div className="bg-blue-600 text-white rounded-md h-4 px-1 min-w-[16px] flex items-center justify-center text-xs font-semibold">
                       {selectedCourseIds.length}
                     </div>
                   )}
@@ -198,7 +198,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                     className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                     onClick={() => setSelectedCourseIds([])}
                   >
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Chọn tất cả</span>
+                    <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-900">Chọn tất cả</span>
                     <div className={cn(
                       "w-4 h-4 rounded border flex items-center justify-center",
                       selectedCourseIds.length === 0 ? "bg-blue-600 border-blue-600 shadow-sm" : "border-slate-200"
@@ -213,7 +213,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                       className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                       onClick={() => toggleCourse(course.id)}
                     >
-                      <span className="text-xs font-bold text-slate-500 group-hover:text-slate-900 truncate pr-3">{course.title}</span>
+                      <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-900 truncate pr-3">{course.title}</span>
                       <div className={cn(
                         "w-4 h-4 rounded border flex items-center justify-center",
                         selectedCourseIds.includes(course.id) ? "bg-blue-600 border-blue-600 shadow-sm" : "border-slate-200"
@@ -228,11 +228,11 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
 
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-black uppercase tracking-widest text-slate-500">
+                <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-500">
                   <Users className="w-3.5 h-3.5 text-slate-400" />
                   Lớp học
                   {selectedClassIds.length > 0 && (
-                    <div className="bg-emerald-600 text-white rounded-md h-4 px-1 min-w-[16px] flex items-center justify-center text-xs font-bold">
+                    <div className="bg-emerald-600 text-white rounded-md h-4 px-1 min-w-[16px] flex items-center justify-center text-xs font-semibold">
                       {selectedClassIds.length}
                     </div>
                   )}
@@ -244,7 +244,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                     className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                     onClick={() => setSelectedClassIds([])}
                   >
-                    <span className="text-xs font-black uppercase tracking-widest text-slate-500 group-hover:text-slate-900">Chọn tất cả</span>
+                    <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-900">Chọn tất cả</span>
                     <div className={cn(
                       "w-4 h-4 rounded border flex items-center justify-center",
                       selectedClassIds.length === 0 ? "bg-emerald-600 border-emerald-600 shadow-sm" : "border-slate-200"
@@ -259,7 +259,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                       className="flex items-center justify-between p-2 rounded-xl hover:bg-slate-50 cursor-pointer transition-colors group"
                       onClick={() => toggleClass(cls.id)}
                     >
-                      <span className="text-xs font-bold text-slate-500 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
+                      <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-900 truncate pr-3">{cls.name}</span>
                       <div className={cn(
                         "w-4 h-4 rounded border flex items-center justify-center",
                         selectedClassIds.includes(cls.id) ? "bg-emerald-600 border-emerald-600 shadow-sm" : "border-slate-200"
@@ -274,7 +274,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
 
             <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-black uppercase tracking-widest text-slate-500">
+                  <Button variant="outline" className="rounded-xl border-slate-200 h-10 px-3 gap-2 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-500">
                     <Calendar className="w-3.5 h-3.5 text-slate-400" />
                     Ngày
                     {(startDate || endDate) && <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />}
@@ -284,28 +284,28 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
                    <div className="space-y-3">
                       <div className="grid grid-cols-1 gap-2">
                          <div className="space-y-1">
-                            <label className="text-xs font-black uppercase text-slate-400 ml-1">Từ ngày</label>
+                            <label className="text-xs font-semibold text-slate-400 ml-1">Từ ngày</label>
                             <input
                               type="date"
                               value={startDate}
                               onChange={(e) => setStartDate(e.target.value)}
-                              className="w-full bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5 text-xs font-bold outline-none"
+                              className="w-full bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5 text-xs font-semibold outline-none"
                             />
                          </div>
                          <div className="space-y-1">
-                            <label className="text-xs font-black uppercase text-slate-400 ml-1">Đến ngày</label>
+                            <label className="text-xs font-semibold text-slate-400 ml-1">Đến ngày</label>
                             <input
                               type="date"
                               value={endDate}
                               onChange={(e) => setEndDate(e.target.value)}
-                              className="w-full bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5 text-xs font-bold outline-none"
+                              className="w-full bg-slate-50 border border-slate-100 rounded-lg px-2 py-1.5 text-xs font-semibold outline-none"
                             />
                          </div>
                       </div>
                       <Button 
                         variant="secondary" 
                         onClick={() => { setStartDate(""); setEndDate(""); }}
-                        className="w-full rounded-lg text-xs font-black uppercase tracking-widest h-8"
+                        className="w-full rounded-lg text-xs font-semibold h-8"
                       >
                         Xóa ngày
                       </Button>
@@ -338,7 +338,7 @@ export function GlobalFilters({ courses, classes = [], children }: GlobalFilters
           {selectedCourseIds.map(id => {
             const course = courses.find(c => c.id === id);
             return (
-              <Badge key={id} variant="secondary" className="rounded-lg px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1.5 font-bold text-xs uppercase tracking-tight shadow-none">
+              <Badge key={id} variant="secondary" className="rounded-lg px-2.5 py-1 bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1.5 font-semibold text-xs tracking-tight shadow-none">
                 {course?.title}
                 <X 
                   className="w-2.5 h-2.5 cursor-pointer text-blue-300 hover:text-blue-600" 

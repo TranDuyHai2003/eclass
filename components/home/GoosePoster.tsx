@@ -43,12 +43,12 @@ export function GoosePoster() {
           className="flex h-12 w-full items-center justify-between gap-2 border-t-2 border-[#FEE715] bg-[#0b1446] px-3 md:justify-center md:gap-6 xl:h-auto xl:w-auto xl:flex-col xl:items-start xl:gap-3 xl:border-0 xl:bg-transparent xl:px-0"
         >
           <span
-            className="text-balance text-[13px] font-extrabold leading-tight text-white md:text-base xl:max-w-[250px] xl:text-lg min-[106.25rem]:max-w-none min-[106.25rem]:text-2xl"
+            className="text-balance text-sm font-extrabold leading-tight text-white md:text-base xl:max-w-[250px] xl:text-lg min-[106.25rem]:max-w-none min-[106.25rem]:text-2xl"
           >
             Trả lời câu hỏi để nâng cấp, chống lại đợt tấn công!
           </span>
           <span
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FEE715] px-3 py-1.5 text-sm font-black text-[#0b1446] shadow-[0_3px_0_0_#c2410c] xl:px-6 xl:py-2 xl:text-base"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FEE715] px-3 py-1.5 text-sm font-extrabold text-[#0b1446] shadow-[0_3px_0_0_#c2410c] xl:px-6 xl:py-2 xl:text-base"
           >
             <Play className="h-4 w-4 fill-current" /> Chơi ngay
           </span>

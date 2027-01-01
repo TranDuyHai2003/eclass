@@ -94,7 +94,7 @@ export function NotificationBell() {
                   <p className="text-gray-500 line-clamp-2 text-xs mb-1">
                     {notification.message}
                   </p>
-                  <span className="text-[12px] text-gray-400">
+                  <span className="text-xs text-gray-400">
                     {formatDistanceToNow(new Date(notification.createdAt), {
                       locale: vi,
                       addSuffix: true,

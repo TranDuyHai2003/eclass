@@ -25,18 +25,18 @@ export default async function StudentViewPage() {
     <div className="space-y-5">
       <div>
         <h1>Xem như học sinh</h1>
-        <p className="mt-1 text-[15px] text-[#4E5C80]">Bấm tên một em để xem web đúng như em đó thấy. Thầy chỉ xem, bấm gì cũng không lưu vào tài khoản của em.</p>
+        <p className="mt-1 text-sm text-[#4E5C80]">Bấm tên một em để xem web đúng như em đó thấy. Thầy chỉ xem, bấm gì cũng không lưu vào tài khoản của em.</p>
       </div>
-      {classes.length === 0 && <p className="rounded-[22px] border-2 border-[#DCD5F6] bg-white p-6 text-[#4E5C80]">Chưa có học sinh nào được duyệt.</p>}
+      {classes.length === 0 && <p className="rounded-3xl border-2 border-[#DCD5F6] bg-white p-6 text-[#4E5C80]">Chưa có học sinh nào được duyệt.</p>}
       <form action="/api/xem-nhu-hoc-sinh" method="post" className="grid gap-4 xl:grid-cols-2">
         {classes.map(([name, list]) => (
-          <section key={name} className="rounded-[22px] border-2 border-[#DCD5F6] bg-white p-4 sm:p-5">
+          <section key={name} className="rounded-3xl border-2 border-[#DCD5F6] bg-white p-4 sm:p-5">
             <h2 className="mb-3 text-lg font-extrabold text-[#17234B]">
               {name} <span className="text-sm font-semibold text-[#5B6789]">{list.length} em</span>
             </h2>
             <div className="flex flex-wrap gap-2">
               {list.map((s) => (
-                <button key={s.id} type="submit" name="em" value={s.id} className="min-h-11 rounded-[12px] border-2 border-[#E3E8FF] bg-[#F6F3FF] px-3 text-left text-[15px] font-semibold text-[#17234B] transition-colors hover:border-[#324FD6] hover:bg-[#324FD6] hover:text-white">
+                <button key={s.id} type="submit" name="em" value={s.id} className="min-h-11 rounded-xl border-2 border-[#E3E8FF] bg-[#F6F3FF] px-3 text-left text-sm font-semibold text-[#17234B] transition-colors hover:border-[#324FD6] hover:bg-[#324FD6] hover:text-white">
                   {s.name ?? "Chưa có tên"}
                 </button>
               ))}

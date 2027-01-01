@@ -9,7 +9,7 @@ export function StudentViewButton({ onClick }: { onClick?: () => void }) {
       prefetch={false}
       onClick={onClick}
       data-testid="student-view-open"
-      className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-[14px] border-2 border-b-4 border-[#D9A300] bg-[#FFC933] px-3 text-[15px] font-extrabold text-[#17234B] transition-colors hover:bg-[#FFD75E]"
+      className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-b-4 border-[#D9A300] bg-[#FFC933] px-3 text-sm font-extrabold text-[#17234B] transition-colors hover:bg-[#FFD75E]"
     >
       <Eye className="h-[18px] w-[18px]" aria-hidden /> Xem như học sinh
     </Link>

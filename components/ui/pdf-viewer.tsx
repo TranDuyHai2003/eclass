@@ -287,7 +287,7 @@ export default function PDFViewer({
           {renderLeft ? (
             <div className="flex-1 min-w-0 mr-4">{renderLeft}</div>
           ) : (
-            <div className="text-[12px] font-black uppercase tracking-widest text-slate-400">
+            <div className="text-xs font-extrabold text-slate-400">
               {numPages} trang | {Math.round(zoom * 100)}%
             </div>
           )}
@@ -356,7 +356,7 @@ export default function PDFViewer({
                 style={{ minHeight: Math.round(pageWidth * 1.414) + 32 }}
               >
                 <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                <p className="text-sm font-bold text-slate-500 uppercase tracking-widest">Đang tải tài liệu...</p>
+                <p className="text-sm font-bold text-slate-500">Đang tải tài liệu...</p>
                 <SlowLoadHint href={typeof fileUrl === "string" ? fileUrl : url} />
               </div>
             }
@@ -364,7 +364,7 @@ export default function PDFViewer({
             error={
               <div className="flex flex-col items-center justify-center py-20 gap-3 text-blue-500">
                 <FileWarning className="h-10 w-10" />
-                <p className="text-sm font-bold uppercase tracking-widest">Không thể hiển thị PDF</p>
+                <p className="text-sm font-bold">Không thể hiển thị PDF</p>
                 <Button variant="outline" size="sm" onClick={() => window.location.reload()} className="mt-2">
                   Thử lại
                 </Button>
@@ -468,7 +468,7 @@ export default function PDFViewer({
                               // Mất con trỏ giữa chừng (chuyển cửa sổ, chạm đa điểm) → huỷ kéo, mốc giữ chỗ cũ
                               onPointerCancel={interactive ? () => setDrag(null) : undefined}
                               className={cn(
-                                "-translate-y-1/2 select-none rounded-r-md px-1.5 py-0.5 text-[12px] font-black uppercase text-white shadow",
+                                "-translate-y-1/2 select-none rounded-r-md px-1.5 py-0.5 text-xs font-extrabold text-white shadow",
                                 interactive && "pointer-events-auto",
                                 m.onDragEnd ? "cursor-ns-resize" : m.onClick && "cursor-pointer",
                                 m.tone === "active"
@@ -504,7 +504,7 @@ export default function PDFViewer({
                           className="pointer-events-none absolute left-0 right-0 z-20 flex items-center"
                           style={{ top: `${hover.y}%` }}
                         >
-                          <span className="-translate-y-1/2 rounded-r-md bg-slate-900/85 px-1.5 py-0.5 text-[12px] font-black text-white shadow">
+                          <span className="-translate-y-1/2 rounded-r-md bg-slate-900/85 px-1.5 py-0.5 text-xs font-extrabold text-white shadow">
                             {typeof hoverLabel === "function" ? hoverLabel(hover.mods) : hoverLabel}
                           </span>
                           <span className="h-0 flex-1 border-t-2 border-slate-900/70" />
@@ -519,7 +519,7 @@ export default function PDFViewer({
                         >
                           <div className="h-7 w-1.5 rounded-r bg-amber-400" />
                           {scrollTarget.label && (
-                            <span className="ml-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-[12px] font-black uppercase text-white shadow">
+                            <span className="ml-1 rounded-md bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold text-white shadow">
                               {scrollTarget.label}
                             </span>
                           )}

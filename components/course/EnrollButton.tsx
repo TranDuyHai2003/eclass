@@ -40,9 +40,9 @@ export function EnrollButton({
         className={cn(
           "group relative inline-flex w-full items-center justify-center px-6 py-3",
           "bg-gradient-to-r from-orange-500 via-blue-600 to-rose-600",
-          "text-white font-black text-xs rounded-2xl shadow-[0_10px_25px_rgba(225,29,72,0.4)]",
+          "text-white font-extrabold text-xs rounded-2xl shadow-[0_10px_25px_rgba(225,29,72,0.4)]",
           "transition-all duration-300 hover:scale-[1.05] active:scale-[0.95]",
-          "uppercase tracking-widest overflow-hidden",
+          "  overflow-hidden",
           className,
         )}
       >
@@ -61,7 +61,7 @@ export function EnrollButton({
       <Link
         href="/login"
         className={cn(
-          "group relative inline-flex w-full items-center justify-center px-6 py-3 bg-blue-600 text-white font-black text-xs rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] uppercase tracking-widest overflow-hidden",
+          "group relative inline-flex w-full items-center justify-center px-6 py-3 bg-blue-600 text-white font-extrabold text-xs rounded-2xl shadow-xl transition-all hover:scale-[1.02] active:scale-[0.98] overflow-hidden",
           className,
         )}
       >
@@ -76,7 +76,7 @@ export function EnrollButton({
     <button
       disabled
       className={cn(
-        "relative inline-flex w-full items-center justify-center px-6 py-3 bg-slate-100 text-slate-400 font-black text-xs rounded-2xl shadow-inner opacity-90 cursor-not-allowed uppercase tracking-widest border-2 border-slate-200",
+        "relative inline-flex w-full items-center justify-center px-6 py-3 bg-slate-100 text-slate-400 font-extrabold text-xs rounded-2xl shadow-inner opacity-90 cursor-not-allowed border-2 border-slate-200",
         className,
       )}
     >

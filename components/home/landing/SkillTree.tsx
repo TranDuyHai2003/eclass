@@ -13,7 +13,7 @@ export function SkillTree() {
   return (
     <section className="space-y-16 py-10 px-4">
       <div className="text-center space-y-4">
-        <h2 className="text-3xl sm:text-4xl font-black uppercase tracking-tighter text-white">Cây Kỹ Năng (Skill Tree)</h2>
+        <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">Cây Kỹ Năng (Skill Tree)</h2>
         <p className="text-gray-400 max-w-xl mx-auto">Vẽ ra lộ trình của bạn, từ số 0 đến khi trở thành chuyên gia.</p>
       </div>
 
@@ -30,13 +30,13 @@ export function SkillTree() {
               }`}
             >
               {/* Content Card */}
-              <div className="w-full md:w-[45%] bg-white/5 border border-white/10 p-8 rounded-[2rem] hover:border-blue-500/50 transition-all hover:bg-white/10 group cursor-default">
+              <div className="w-full md:w-[45%] bg-white/5 border border-white/10 p-8 rounded-3xl hover:border-blue-500/50 transition-all hover:bg-white/10 group cursor-default">
                 <div className="flex items-center gap-6">
                   <div className="w-16 h-16 rounded-2xl bg-blue-600 flex items-center justify-center shadow-[0_0_20px_rgba(220,38,38,0.4)] group-hover:scale-110 transition-transform">
                     <step.icon className="w-8 h-8 text-white" />
                   </div>
                   <div>
-                    <h3 className="text-2xl font-black uppercase text-white mb-2">{step.title}</h3>
+                    <h3 className="text-2xl font-extrabold text-white mb-2">{step.title}</h3>
                     <p className="text-gray-400 font-medium">{step.desc}</p>
                   </div>
                 </div>
@@ -54,7 +54,7 @@ export function SkillTree() {
              <div className="w-24 h-24 rounded-full bg-yellow-500 flex items-center justify-center animate-bounce shadow-[0_0_30px_rgba(234,179,8,0.4)]">
                 <Trophy className="w-12 h-12 text-black" />
              </div>
-             <p className="mt-6 text-2xl font-black uppercase text-yellow-500">Chinh phục thành công!</p>
+             <p className="mt-6 text-2xl font-extrabold text-yellow-500">Chinh phục thành công!</p>
           </div>
         </div>
       </div>

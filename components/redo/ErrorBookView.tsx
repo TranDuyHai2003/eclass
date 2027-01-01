@@ -14,7 +14,7 @@ import { ReasonMap, type MapError } from "./ReasonMap";
 import { dayLabel, isAhead, shortDay } from "./day-label";
 
 const card = "min-w-0 rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white p-4 sm:p-5";
-const h2 = "text-base font-black text-slate-900 sm:text-lg";
+const h2 = "text-base font-extrabold text-slate-900 sm:text-lg";
 
 const fixedText = (i: BookItem) => `Sai hôm ${shortDay(i.wrongAt)}, làm lại đúng hôm ${shortDay(i.doneAt!)}`;
 const stateText = (i: BookItem) =>
@@ -56,9 +56,9 @@ export function ErrorBookView({ book, readOnly = false }: { book: ErrorBook; rea
           {tabs.map((t) => (
             <button key={t.id} type="button" disabled={t.n === 0} onClick={() => setTab(tab === t.id ? null : t.id)} aria-expanded={tab === t.id} data-testid={`book-tab-${t.id}`}
               className={cn("touch-manipulation rounded-2xl border-2 px-2 py-3 text-center transition-colors sm:px-3", tab === t.id ? t.on : "border-slate-200 bg-white enabled:hover:border-slate-400")}>
-              <span className="flex items-center justify-center gap-1.5"><t.icon className={cn("h-5 w-5", t.tone)} aria-hidden /><span className="text-3xl font-black tabular-nums leading-none text-slate-900">{t.n}</span></span>
+              <span className="flex items-center justify-center gap-1.5"><t.icon className={cn("h-5 w-5", t.tone)} aria-hidden /><span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900">{t.n}</span></span>
               <span className="mt-1.5 block text-sm font-extrabold text-slate-900 sm:text-base">{t.label}</span>
-              {t.sub && <span className="block text-[13px] font-semibold text-slate-500 sm:text-sm">{t.sub}</span>}
+              {t.sub && <span className="block text-sm font-semibold text-slate-500 sm:text-sm">{t.sub}</span>}
             </button>
           ))}
         </div>
@@ -125,7 +125,7 @@ function Item({ i, readOnly }: { i: BookItem; readOnly: boolean }) {
         {open && <div className="mb-3 rounded-2xl bg-slate-50 p-3">
           {r || (readOnly && i.guess) ? (
             <div className="text-sm font-semibold text-slate-700">
-              {r ? <p className="text-base font-black text-slate-900">{r.label}</p> : <p><b className="font-black">{picked(i)}.</b> Có thể do {i.guess!.why}. Em chưa xác nhận.</p>}
+              {r ? <p className="text-base font-extrabold text-slate-900">{r.label}</p> : <p><b className="font-extrabold">{picked(i)}.</b> Có thể do {i.guess!.why}. Em chưa xác nhận.</p>}
               {i.note && <p className="[overflow-wrap:anywhere]">{i.note}</p>}
               {r?.fix && <p>{i.reason === "CHUA.UNSURE" ? "" : "Lần sau: "}{r.fix}</p>}
             </div>

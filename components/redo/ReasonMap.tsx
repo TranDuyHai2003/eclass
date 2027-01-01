@@ -40,7 +40,7 @@ export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em
 
   return (
     <div data-testid="reason-map">
-      <p className="text-lg font-black leading-snug text-slate-900 sm:text-xl">{headline}</p>
+      <p className="text-lg font-extrabold leading-snug text-slate-900 sm:text-xl">{headline}</p>
       <div className="mt-3 flex h-4 gap-0.5 overflow-hidden rounded-full" aria-hidden>
         {[[slip, "bg-amber-400"], [weak, "bg-blue-600"], [unsure, "bg-slate-300"]].map(([n, c]) => Number(n) > 0 && <span key={String(c)} className={String(c)} style={{ width: `${(Number(n) / total) * 100}%` }} />)}
       </div>
@@ -58,7 +58,7 @@ export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em
               className={cn("touch-manipulation rounded-2xl border-2 p-3 text-left transition-colors", on ? c.on : "border-slate-200 bg-white hover:border-slate-400")}>
               <span className="flex items-center justify-between gap-2">
                 <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", c.icon)}><Icon className="h-5 w-5" aria-hidden /></span>
-                <span className="text-3xl font-black tabular-nums leading-none text-slate-900">{count}</span>
+                <span className="text-3xl font-extrabold tabular-nums leading-none text-slate-900">{count}</span>
               </span>
               <span className="mt-2 flex items-center justify-between gap-1 text-base font-extrabold text-slate-900"><span className="min-w-0">{g.label}</span> <ChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition-transform", on && "rotate-180")} aria-hidden /></span>
               <span className="mt-2 block h-1.5 rounded-full bg-slate-100" aria-hidden><span className={cn("block h-full rounded-full", c.bar)} style={{ width: `${(count / max) * 100}%` }} /></span>
@@ -76,7 +76,7 @@ export function ReasonMap({ errors, who }: { errors: MapError[]; who: "Em" | "Em
   );
 }
 
-const Key = ({ c, t, n }: { c: string; t: string; n: number }) => <span className="flex items-center gap-1.5"><span className={cn("h-2.5 w-2.5 rounded-full", c)} aria-hidden /> {t} <b className="font-black tabular-nums text-slate-900">{n}%</b></span>;
+const Key = ({ c, t, n }: { c: string; t: string; n: number }) => <span className="flex items-center gap-1.5"><span className={cn("h-2.5 w-2.5 rounded-full", c)} aria-hidden /> {t} <b className="font-extrabold tabular-nums text-slate-900">{n}%</b></span>;
 
 const SHOWN = 5;
 /** Một lỗi: tên và số lần; bấm mở ra cách tránh và các câu */
@@ -86,12 +86,12 @@ function ErrorLine({ e, only }: { e: MapError; only: boolean }) {
     <li>
       <details className="group" data-error={e.code} open={only}>
         <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2.5 [&::-webkit-details-marker]:hidden">
-          <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-white px-1.5 text-base font-black tabular-nums text-slate-900 ring-1 ring-slate-200">{e.count}</span>
+          <span className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-lg bg-white px-1.5 text-base font-extrabold tabular-nums text-slate-900 ring-1 ring-slate-200">{e.count}</span>
           <span className="min-w-0 flex-1"><span className="block text-base font-bold text-slate-900">{e.label}</span><span className="block text-sm font-semibold text-slate-500">{e.hint}</span></span>
           <ChevronDown className="h-5 w-5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
         <div className="pb-3">
-          {e.fix && <p className="rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 ring-1 ring-slate-200"><b className="font-black">Lần sau:</b> {e.fix}</p>}
+          {e.fix && <p className="rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-slate-800 ring-1 ring-slate-200"><b className="font-extrabold">Lần sau:</b> {e.fix}</p>}
           <ul className="mt-1 divide-y divide-slate-200">
             {(all ? e.rows : e.rows.slice(0, SHOWN)).map((r) => (
               <li key={r.key} className="flex items-start gap-2 py-2.5">

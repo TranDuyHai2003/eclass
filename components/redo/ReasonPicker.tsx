@@ -86,8 +86,8 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
                     <button key={g.code} type="button" onClick={() => setGroup(g)} data-group={g.code}
                       className={cn("flex min-h-24 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-2xl border-2 bg-white px-1.5 py-2 text-center transition-colors", careless ? "border-amber-200 hover:border-amber-400" : "border-blue-200 hover:border-blue-500")}>
                       <Icon className={cn("h-6 w-6", careless ? "text-amber-600" : "text-blue-600")} aria-hidden />
-                      <span className="text-sm font-black text-slate-900 sm:text-base">{g.label}</span>
-                      <span className="text-[13px] font-semibold leading-tight text-slate-500">{g.hint}</span>
+                      <span className="text-sm font-extrabold text-slate-900 sm:text-base">{g.label}</span>
+                      <span className="text-sm font-semibold leading-tight text-slate-500">{g.hint}</span>
                     </button>
                   );
                 })}
@@ -103,7 +103,7 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
 
       {step === "detail" && group && (
         <>
-          <button type="button" onClick={() => setGroup(null)} data-testid="reason-back" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-base font-black text-slate-900 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" aria-label="Chọn nhóm khác" /> {group.label}</button>
+          <button type="button" onClick={() => setGroup(null)} data-testid="reason-back" className="inline-flex h-11 items-center gap-1.5 rounded-xl px-2 text-base font-extrabold text-slate-900 hover:bg-slate-100"><ArrowLeft className="h-5 w-5 text-slate-500" aria-label="Chọn nhóm khác" /> {group.label}</button>
           <DetailList group={group.code} area={area} topic={topic} onTopic={setTopic} onPick={setPicked} />
           {cancel}
         </>
@@ -114,7 +114,7 @@ export function ReasonPicker({ itemId, reason: initial, note: initialNote, area,
           <div className="flex items-start gap-3 rounded-2xl border-2 border-blue-600 bg-blue-50 px-3 py-2.5" data-testid="reason-picked">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-slate-500">{picked.group.label}</p>
-              <p className="text-base font-black text-slate-900">{picked.label}</p>
+              <p className="text-base font-extrabold text-slate-900">{picked.label}</p>
               {picked.fix && <p className="mt-0.5 text-sm font-semibold text-slate-600">Lần sau: {picked.fix}</p>}
             </div>
             <button type="button" onClick={() => setPicked(null)} disabled={busy} className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-bold text-blue-700 hover:bg-blue-100" data-testid="reason-change">Đổi</button>
@@ -170,7 +170,7 @@ export function GuessBox({ itemId, guess, type, onSaved, onOther }: { itemId: st
   return (
     <div data-testid="guess-box">
       {reasonOf(guess.reason)?.fix && <p className="mb-3 rounded-xl bg-white p-3 text-sm font-bold text-blue-900" data-testid="review-tip">{reasonOf(guess.reason)?.fix}</p>}
-      <p className="text-base font-semibold text-slate-900"><b className="font-black">{pickedText(type, guess.picked)}.</b> Có phải em {guess.why}?</p>
+      <p className="text-base font-semibold text-slate-900"><b className="font-extrabold">{pickedText(type, guess.picked)}.</b> Có phải em {guess.why}?</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => save(guess.reason)} disabled={busy} data-testid="guess-yes" className={small}>Đúng chỗ này</button>
         <button type="button" onClick={onOther} disabled={busy} data-testid="guess-other" className={small}>Em sai chỗ khác</button>
@@ -201,14 +201,14 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
   if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi vào sổ</button>;
   return (
     <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 sm:p-4" data-testid="reason-box">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-black text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {saved && !picking ? "Đã ghi vào sổ lỗi" : "Ghi vào sổ để lần sau không sai nữa"} {!saved && level && <LevelChip level={level} />}</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-base font-extrabold text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {saved && !picking ? "Đã ghi vào sổ lỗi" : "Ghi vào sổ để lần sau không sai nữa"} {!saved && level && <LevelChip level={level} />}</h2>
       {picking ? (
         <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} asked={!saved && refused && guess ? askedKey(guess) : undefined} onSaved={done} onCancel={edit ? () => setEdit(false) : undefined} />
       ) : saved ? (
         <>
           <div className="flex items-start gap-3">
             <p className="min-w-0 flex-1 text-sm font-semibold text-slate-700 [overflow-wrap:anywhere]">
-              <b className="font-black">{reasonOf(saved.reason)?.label}</b>{saved.note && `: ${saved.note}`}
+              <b className="font-extrabold">{reasonOf(saved.reason)?.label}</b>{saved.note && `: ${saved.note}`}
               {reasonOf(saved.reason)?.fix && <span className="block">{saved.reason === UNSURE ? "" : "Lần sau: "}{reasonOf(saved.reason)?.fix}</span>}
               {!saved.closed && <span className="block text-slate-500">{isOptional(level) ? "Câu nâng cao, em không bắt buộc làm lại." : saved.nextDueAt && isAhead(saved.nextDueAt) ? `${dayLabel(saved.nextDueAt)} em làm lại câu này nhé.` : "Câu này em vẫn cần làm lại một lần."}</span>}
             </p>

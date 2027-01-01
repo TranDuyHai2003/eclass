@@ -114,7 +114,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
               key={status.id}
               onClick={() => setStatusFilter(status.id as PerformanceFilter)}
               className={cn(
-                "px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
+                "px-4 py-2 rounded-xl text-xs font-semibold transition-all",
                 statusFilter === status.id
                   ? "bg-blue-600 text-white shadow-lg shadow-blue-100"
                   : "bg-slate-50 text-slate-400 hover:bg-slate-100"
@@ -132,18 +132,18 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
               placeholder="Tìm học sinh..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 h-10 rounded-xl border-slate-200 text-xs font-bold"
+              className="pl-9 h-10 rounded-xl border-slate-200 text-xs font-semibold"
             />
           </div>
 
           <Select value={sortOrder} onValueChange={(v: any) => setSortOrder(v)}>
-            <SelectTrigger className="w-full sm:w-[140px] h-10 rounded-xl border-slate-200 text-xs font-bold bg-white">
+            <SelectTrigger className="w-full sm:w-[140px] h-10 rounded-xl border-slate-200 text-xs font-semibold bg-white">
               <SelectValue placeholder="Sắp xếp" />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
-              <SelectItem value="default" className="font-bold text-xs">A-Z (Mặc định)</SelectItem>
-              <SelectItem value="high" className="font-bold text-xs">Điểm cao - thấp</SelectItem>
-              <SelectItem value="low" className="font-bold text-xs">Điểm thấp - cao</SelectItem>
+              <SelectItem value="default" className="font-semibold text-xs">A-Z (Mặc định)</SelectItem>
+              <SelectItem value="high" className="font-semibold text-xs">Điểm cao - thấp</SelectItem>
+              <SelectItem value="low" className="font-semibold text-xs">Điểm thấp - cao</SelectItem>
             </SelectContent>
           </Select>
 
@@ -157,21 +157,21 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
         </div>
       </div>
 
-      <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="overflow-x-auto custom-scrollbar pb-2">
           <Table>
             <TableHeader className="bg-slate-50/50">
               <TableRow>
                 {/* Rank & Student Info */}
-                <TableHead className="w-[44px] md:w-[60px] md:min-w-[60px] md:max-w-[60px] font-black uppercase text-xs tracking-widest text-slate-500 text-center md:sticky md:left-0 bg-slate-50 md:z-30">
+                <TableHead className="w-[44px] md:w-[60px] md:min-w-[60px] md:max-w-[60px] font-semibold text-xs text-slate-500 text-center md:sticky md:left-0 bg-slate-50 md:z-30">
                   #
                 </TableHead>
-                <TableHead className="min-w-[140px] md:min-w-[180px] font-black uppercase text-xs tracking-widest text-slate-500 sticky left-0 md:left-[60px] bg-slate-50 z-30 border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)]">
+                <TableHead className="min-w-[140px] md:min-w-[180px] font-semibold text-xs text-slate-500 sticky left-0 md:left-[60px] bg-slate-50 z-30 border-r shadow-[2px_0_5px_rgba(0,0,0,0.05)]">
                   Học sinh
                 </TableHead>
 
                 {/* Performance Indicator */}
-                <TableHead className="w-[100px] font-black uppercase text-xs tracking-widest text-indigo-600 text-center border-r">
+                <TableHead className="w-[100px] font-semibold text-xs text-blue-600 text-center border-r">
                   <div className="flex items-center justify-center gap-1">
                     <TrendingUp className="w-3 h-3" /> ĐTB
                   </div>
@@ -181,7 +181,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                 {tests.map((test) => (
                   <TableHead
                     key={test.id}
-                    className="min-w-[100px] font-black uppercase text-xs tracking-widest text-slate-500 text-center hover:bg-slate-100 transition-colors cursor-pointer group"
+                    className="min-w-[100px] font-semibold text-xs text-slate-500 text-center hover:bg-slate-100 transition-colors cursor-pointer group"
                   >
                     <Link
                       href={`/teacher/tests/${test.id}/analytics`}
@@ -202,7 +202,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                 ))}
 
                 {/* Missed Counter */}
-                <TableHead className="min-w-[90px] md:min-w-[100px] font-black uppercase text-xs tracking-widest text-blue-500 text-center md:sticky md:right-0 bg-slate-50 md:z-30 md:border-l shadow-[-2px_0_5px_rgba(0,0,0,0.05)]">
+                <TableHead className="min-w-[90px] md:min-w-[100px] font-semibold text-xs text-blue-500 text-center md:sticky md:right-0 bg-slate-50 md:z-30 md:border-l shadow-[-2px_0_5px_rgba(0,0,0,0.05)]">
                   <div className="flex items-center justify-center gap-1">
                     <AlertTriangle className="w-3 h-3" /> Bỏ bài
                   </div>
@@ -216,7 +216,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                   className="hover:bg-slate-50/50 transition-colors group"
                 >
                   {/* Rank */}
-                  <TableCell className="text-center font-black text-slate-400 md:sticky md:left-0 bg-white group-hover:bg-slate-50 md:z-20">
+                  <TableCell className="text-center font-extrabold text-slate-400 md:sticky md:left-0 bg-white group-hover:bg-slate-50 md:z-20">
                     {index + 1}
                   </TableCell>
 
@@ -233,18 +233,18 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                         <Badge 
                           variant="secondary" 
                           className={cn(
-                              "text-xs font-black uppercase tracking-tight px-1 py-0 h-4",
+                              "text-xs font-semibold tracking-tight px-1 py-0 h-4",
                               student.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                           )}
                         >
-                          {student.studentType}
+                          {student.studentType === "OFFLINE" ? "Tại lớp" : "Online"}
                         </Badge>
                       </div>
                     </div>
                   </TableCell>
 
                   {/* Average Score */}
-                  <TableCell className="text-center border-r font-black text-indigo-600 text-base">
+                  <TableCell className="text-center border-r font-extrabold text-blue-600 text-base">
                     {student.averageScore?.toFixed(2)}
                   </TableCell>
 
@@ -267,7 +267,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                             {status.status === "COMPLETED" ? (
                             <span
                                 className={cn(
-                                "text-xs font-black",
+                                "text-xs font-semibold",
                                 status.score >= 8
                                     ? "text-emerald-700"
                                     : status.score >= 5
@@ -321,7 +321,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
                   {/* Missed Count */}
                   <TableCell
                     className={cn(
-                      "text-center font-black md:sticky md:right-0 bg-white group-hover:bg-slate-50 md:z-20 md:border-l md:shadow-[-2px_0_5px_rgba(0,0,0,0.02)]",
+                      "text-center font-extrabold md:sticky md:right-0 bg-white group-hover:bg-slate-50 md:z-20 md:border-l md:shadow-[-2px_0_5px_rgba(0,0,0,0.02)]",
                       student.missedCount > 2
                         ? "text-blue-600 bg-blue-50"
                         : "text-slate-600",
@@ -346,7 +346,7 @@ export const SmartMatrix = ({ courseId, tests, matrix }: SmartMatrixProps) => {
             </TableBody>
           </Table>
         </div>
-        <div className="p-4 bg-slate-50/50 border-t flex items-center gap-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
+        <div className="p-4 bg-slate-50/50 border-t flex items-center gap-2 text-xs font-semibold text-slate-400">
           <Info className="w-3 h-3" />
           Bảng gộp Xếp hạng & Tiến độ. Click vào tên học sinh hoặc tên bài để
           xem chi tiết.

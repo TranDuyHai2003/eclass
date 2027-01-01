@@ -75,7 +75,7 @@ export function LessonItem({
                   onClick={(e) => e.stopPropagation()}
                   className={cn(
                     "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold hover:underline",
-                    lesson._count?.videoSegments > 0 ? "bg-indigo-50 text-indigo-700" : "bg-slate-50 text-slate-400 hover:text-indigo-700",
+                    lesson._count?.videoSegments > 0 ? "bg-blue-50 text-blue-700" : "bg-slate-50 text-slate-400 hover:text-blue-700",
                   )}
                   title="Mục lục video cho Trợ lý AI — bấm để xem / sửa"
                   data-testid="lesson-ai-segments"

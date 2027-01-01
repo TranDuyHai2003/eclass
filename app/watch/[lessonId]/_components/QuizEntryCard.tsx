@@ -43,7 +43,7 @@ export default function QuizEntryCard({
         <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
           <AlertTriangle className="w-8 h-8 text-slate-400" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 mb-2">
+        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
           Bài kiểm tra chưa sẵn sàng
         </h2>
         <p className="text-slate-500 max-w-xs">
@@ -72,16 +72,16 @@ export default function QuizEntryCard({
 
         {/* Title */}
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-blue-500 mb-2">
+          <p className="text-xs font-extrabold text-blue-500 mb-2">
             Bài kiểm tra
           </p>
-          <h2 className="text-2xl font-black text-gray-900">{lesson.title}</h2>
+          <h2 className="text-2xl font-extrabold text-gray-900">{lesson.title}</h2>
         </div>
 
         {!isCompleted && reminder && (
           <div className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 text-left" data-testid="redo-reminder">
             <p className="text-sm font-semibold text-slate-600">{reminder.count > 1 ? `${reminder.count} lần trước em bị lỗi này` : `Hôm ${shortDay(reminder.lastAt)} em bị lỗi này`}</p>
-            <p className="text-base font-black text-slate-900">{reminder.label}</p>
+            <p className="text-base font-extrabold text-slate-900">{reminder.label}</p>
             <p className="mt-1 text-sm font-semibold text-slate-700">Bài này: {reminder.fix}</p>
           </div>
         )}
@@ -103,7 +103,7 @@ export default function QuizEntryCard({
           onClick={handleStart}
           disabled={isLoading}
           className={cn(
-            "w-full h-14 text-base font-black rounded-2xl gap-2 shadow-lg",
+            "w-full h-14 text-base font-extrabold rounded-2xl gap-2 shadow-lg",
             isCompleted 
               ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200" 
               : "bg-blue-600 hover:bg-blue-700 shadow-blue-200"

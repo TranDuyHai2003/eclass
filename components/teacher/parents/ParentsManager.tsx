@@ -107,16 +107,13 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#324FD6] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
-            <Users className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Phụ huynh</h1>
-          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Thêm số điện thoại phụ huynh, phụ huynh mở app gõ số là vào</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Phụ huynh</h1>
+          <p className="text-sm text-slate-500">Thêm số điện thoại phụ huynh, phụ huynh mở app gõ số là vào</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 min-w-0">
             Lớp
             <select
               value={p.classId ?? ""}
@@ -136,11 +133,11 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
       </div>
 
       {!cls ? (
-        <div className="bg-white p-8 rounded-[2.5rem] border border-blue-100 text-slate-500 font-semibold">Chưa có lớp nào.</div>
+        <div className="bg-white p-8 rounded-3xl border border-blue-100 text-slate-500 font-semibold">Chưa có lớp nào.</div>
       ) : (
-        <div className={cn("bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}>
+        <div className={cn("bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4", pending && "opacity-60")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-black text-slate-800">
+            <h2 className="text-lg font-extrabold text-slate-800">
               {cls.name} · {p.students.length} học sinh · {linked} bạn đã có phụ huynh
             </h2>
             <p className="text-xs font-semibold text-slate-500">Phụ huynh đăng nhập app chỉ bằng số điện thoại. Mỗi con tối đa {MAX_PARENTS_PER_CHILD} phụ huynh.</p>
@@ -151,10 +148,10 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
             <ol className="divide-y divide-slate-100" data-testid="parents-rows">
               {p.students.map((s, i) => (
                 <li key={s.id} className="py-3 grid grid-cols-[2rem_minmax(0,1fr)] md:grid-cols-[2rem_minmax(12rem,1fr)_minmax(0,2fr)_auto] gap-x-3 gap-y-2 items-start" data-student={s.id}>
-                  <span className="text-sm font-bold text-slate-400 text-right pt-1">{i + 1}</span>
+                  <span className="text-sm font-semibold text-slate-400 text-right pt-1">{i + 1}</span>
                   <div className="min-w-0">
                     <div className="font-extrabold text-slate-800 truncate">{s.name}</div>
-                    <div className="text-xs font-bold text-slate-500">
+                    <div className="text-xs font-semibold text-slate-500">
                       {s.studentType === "OFFLINE" ? "Học tại lớp" : "Học online"}
                       {!s.linkable && " · chưa duyệt, chưa thêm phụ huynh được"}
                     </div>
@@ -167,11 +164,11 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                         <div key={pr.parentId} className="rounded-xl bg-slate-50/70 px-3 py-2 space-y-1" data-parent={pr.parentId}>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                             <span className="font-bold text-slate-800">{pr.name}</span>
-                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">{pr.relation}</span>
+                            <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{pr.relation}</span>
                             <span className="text-slate-500 font-semibold tabular-nums">{pr.phoneMasked}</span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span className={cn("inline-flex items-center gap-1 text-[12px] font-bold min-w-0", pr.activeDevices ? "text-emerald-700" : "text-slate-400")} data-testid="parent-devices">
+                            <span className={cn("inline-flex items-center gap-1 text-xs font-semibold min-w-0", pr.activeDevices ? "text-emerald-700" : "text-slate-400")} data-testid="parent-devices">
                               <Smartphone className="w-3.5 h-3.5 shrink-0" />
                               {pr.activeDevices ? (
                                 <span className="min-w-0">
@@ -186,7 +183,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                               )}
                             </span>
                             {!!pr.activeDevices && (
-                              <button onClick={() => logoutAll(pr)} disabled={busy !== null} className="text-[12px] font-bold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40" data-testid="logout-devices">
+                              <button onClick={() => logoutAll(pr)} disabled={busy !== null} className="text-xs font-semibold text-slate-600 hover:text-blue-700 inline-flex items-center gap-1 disabled:opacity-40" data-testid="logout-devices">
                                 {busy === `logout-${pr.parentId}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <LogOut className="w-3.5 h-3.5" />} Đăng xuất các máy
                               </button>
                             )}
@@ -194,13 +191,13 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                               onClick={() => toggleBilling(s, pr)}
                               disabled={busy !== null}
                               title={pr.canViewBilling ? "Đang xem được học phí — bấm để ẩn (vd ông bà chỉ xem việc học)" : "Đang ẩn học phí — bấm để cho xem"}
-                              className={cn("text-[12px] font-bold inline-flex items-center gap-1 disabled:opacity-40", pr.canViewBilling ? "text-emerald-700 hover:underline" : "text-slate-400 hover:text-slate-700 line-through")}
+                              className={cn("text-xs font-semibold inline-flex items-center gap-1 disabled:opacity-40", pr.canViewBilling ? "text-emerald-700 hover:underline" : "text-slate-400 hover:text-slate-700 line-through")}
                               data-testid="billing-toggle"
                               data-on={pr.canViewBilling ? "1" : "0"}
                             >
                               {busy === `billing-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wallet className="w-3.5 h-3.5" />} Học phí
                             </button>
-                            <button onClick={() => doUnlink(s, pr)} disabled={busy !== null} className="text-[12px] font-bold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-40" data-testid="unlink-parent">
+                            <button onClick={() => doUnlink(s, pr)} disabled={busy !== null} className="text-xs font-semibold text-rose-600 hover:underline inline-flex items-center gap-1 disabled:opacity-40" data-testid="unlink-parent">
                               {busy === `unlink-${pr.parentId}-${s.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />} Gỡ
                             </button>
                           </div>
@@ -208,7 +205,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                       ))
                     )}
                     {(s.sharedDevices ?? []).map((d) => (
-                      <div key={d.deviceHash} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] font-semibold text-amber-900" data-testid="shared-device">
+                      <div key={d.deviceHash} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900" data-testid="shared-device">
                         <span className="inline-flex items-start gap-1.5 min-w-0">
                           <ShieldAlert className="w-4 h-4 shrink-0 mt-px" />
                           <span className="min-w-0">
@@ -226,7 +223,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                       onClick={() => setRemarkFor({ id: s.id, name: s.name })}
                       disabled={busy !== null || s.parents.length === 0}
                       title={s.parents.length === 0 ? "Chưa có phụ huynh để nhận" : s.remarkedThisMonth ? "Đã nhận xét tháng này — bấm để xem / sửa" : "Viết nhận xét gửi phụ huynh"}
-                      className={cn("h-10 rounded-xl border-2 px-3 text-sm font-extrabold disabled:opacity-40 inline-flex items-center gap-2", s.remarkedThisMonth ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50" : "border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700")}
+                      className={cn("h-10 rounded-xl border-2 px-3 text-sm font-semibold disabled:opacity-40 inline-flex items-center gap-2", s.remarkedThisMonth ? "border-emerald-200 text-emerald-700 hover:bg-emerald-50" : "border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-700")}
                       data-testid="remark-open"
                     >
                       <MessageSquareText className="w-4 h-4" /> {s.remarkedThisMonth ? "Đã nhận xét" : "Nhận xét"}
@@ -234,7 +231,7 @@ export function ParentsManager(p: { classes: { id: string; name: string }[]; cla
                     <button
                       onClick={() => setAdding(s)}
                       disabled={!s.linkable || busy !== null || s.parents.length >= MAX_PARENTS_PER_CHILD}
-                      className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-extrabold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
+                      className="h-10 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-2"
                       data-testid="add-parent"
                     >
                       <UserPlus className="w-4 h-4" /> Thêm phụ huynh
@@ -294,13 +291,13 @@ function AddParentDialog({ student, onClose, onDone }: { student: StudentRow; on
           void save();
         }}
       >
-        <div className="text-lg font-black text-slate-800">Thêm phụ huynh cho {student.name}</div>
+        <div className="text-lg font-extrabold text-slate-800">Thêm phụ huynh cho {student.name}</div>
         <label className="block space-y-1">
-          <span className="text-sm font-bold text-slate-600">Số điện thoại</span>
+          <span className="text-sm font-semibold text-slate-600">Số điện thoại</span>
           <input value={phone} onChange={(e) => { setPhone(e.target.value); setError(null); }} inputMode="tel" autoFocus placeholder="0912 345 678" className={input} data-testid="add-parent-phone" />
         </label>
         <label className="block space-y-1">
-          <span className="text-sm font-bold text-slate-600">Là gì của con</span>
+          <span className="text-sm font-semibold text-slate-600">Là gì của con</span>
           <select value={relation} onChange={(e) => setRelation(e.target.value)} className={input} data-testid="add-parent-relation">
             {RELATIONS.map((r) => (
               <option key={r} value={r}>
@@ -310,20 +307,20 @@ function AddParentDialog({ student, onClose, onDone }: { student: StudentRow; on
           </select>
         </label>
         <label className="block space-y-1">
-          <span className="text-sm font-bold text-slate-600">Tên phụ huynh (không bắt buộc)</span>
+          <span className="text-sm font-semibold text-slate-600">Tên phụ huynh (không bắt buộc)</span>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Để trống thì app gọi là Mẹ / Bố + tên con" className={input} data-testid="add-parent-name" />
         </label>
         {error && (
-          <p className="text-sm font-bold text-rose-600" role="alert" data-testid="add-parent-error">
+          <p className="text-sm font-semibold text-rose-600" role="alert" data-testid="add-parent-error">
             {error}
           </p>
         )}
         <p className="text-xs font-semibold text-slate-500">Số đã có tài khoản (phụ huynh của bạn khác) thì chỉ gắn thêm con này. Mỗi khi phụ huynh vào app trên máy mới, thầy nhận chuông báo.</p>
         <div className="flex gap-2 justify-end">
-          <button type="button" onClick={onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
+          <button type="button" onClick={onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-semibold text-slate-700">
             Huỷ
           </button>
-          <button type="submit" disabled={saving || !phone.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40">
+          <button type="submit" disabled={saving || !phone.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-40">
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <UserPlus className="w-4 h-4" />} Thêm
           </button>
         </div>

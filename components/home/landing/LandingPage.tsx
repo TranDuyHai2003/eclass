@@ -9,7 +9,7 @@ export async function LandingPage({ courses }: { courses: any[] }) {
       <SkillTree />
       <SocialProof />
       
-      <div className="py-20 text-center text-slate-500 text-[12px] font-black uppercase tracking-[0.3em]">
+      <div className="py-20 text-center text-slate-500 text-xs font-extrabold">
          thatdehoctoan © 2026 • Design by Premium UI
       </div>
     </div>

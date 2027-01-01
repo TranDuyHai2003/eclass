@@ -489,7 +489,7 @@ export function ResultReview({
       onClick={() => openTab(t.id)}
       aria-pressed={tab === t.id}
       className={cn(
-        "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-black transition-colors md:flex-none md:text-sm",
+        "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors md:flex-none md:text-sm",
         tab === t.id ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "text-slate-500 hover:bg-white hover:text-slate-900 md:hover:bg-white",
       )}
     >
@@ -524,7 +524,7 @@ export function ResultReview({
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0 flex-1 lg:max-w-[38%]">
-            <h1 className="truncate text-sm font-black text-slate-900 md:text-base" title={title}>
+            <h1 className="truncate text-sm font-extrabold text-slate-900 md:text-base" title={title}>
               {title}
             </h1>
             <p className="truncate text-xs font-semibold text-slate-400">{subtitle}</p>
@@ -534,14 +534,14 @@ export function ResultReview({
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {/* Bảng bên phải đã có số câu đúng/sai → chỉ hiện ở thanh trên khi bảng đó không hiển thị */}
-            <div className={cn("hidden xl:flex gap-1.5 text-xs font-black", tab === "review" && panelOpen && "xl:hidden")}>
+            <div className={cn("hidden xl:flex gap-1.5 text-xs font-extrabold", tab === "review" && panelOpen && "xl:hidden")}>
               <span className="rounded-lg bg-emerald-100 px-2 py-1 text-emerald-700">Đúng {counts.correct}</span>
               <span className="rounded-lg bg-rose-100 px-2 py-1 text-rose-700">Sai {counts.wrong}</span>
               {counts.blank > 0 && <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-600">Trống {counts.blank}</span>}
             </div>
             <div className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-2.5 py-1.5 text-white shadow-sm shadow-blue-200 md:px-3">
               <Trophy className="h-4 w-4 text-yellow-300" />
-              <span className="text-sm font-black md:text-base">
+              <span className="text-sm font-extrabold md:text-base">
                 {score.toFixed(2).replace(".", ",")}
                 <span className="text-xs font-bold text-blue-200">/10</span>
               </span>
@@ -572,7 +572,7 @@ export function ResultReview({
                     <div className="space-y-4 border-slate-200 bg-white p-3 sm:rounded-2xl sm:border sm:shadow-sm sm:p-4 md:p-6">
                       {/* Số câu + phần */}
                       <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-base font-black text-slate-700">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-base font-extrabold text-slate-700">
                           {selected.number}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -598,7 +598,7 @@ export function ResultReview({
                           {isTeacher && solutionPdfUrl && (
                             <Link
                               href={`/teacher/tests/solutions/${testId}?q=${selected.q.id}`}
-                              className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black text-slate-500 hover:bg-slate-100"
+                              className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-slate-500 hover:bg-slate-100"
                               title="Chỉnh vị trí lời giải"
                             >
                               <PencilLine className="h-3.5 w-3.5" />
@@ -637,13 +637,13 @@ export function ResultReview({
                               {paperExact ? (
                                 <>
                                   Chưa tách riêng được câu này — đề gốc đã mở sẵn tới{" "}
-                                  <b className="font-black">Câu {selected.number}</b>
+                                  <b className="font-extrabold">Câu {selected.number}</b>
                                   {sections.length > 1 && <> ({selected.sectionName})</>} (dải vàng).
                                 </>
                               ) : (
                                 <>
                                   Chưa tách riêng được câu này — dưới đây là toàn bộ đề, em tìm{" "}
-                                  <b className="font-black">Câu {selected.number}</b>
+                                  <b className="font-extrabold">Câu {selected.number}</b>
                                   {sections.length > 1 && <> ({selected.sectionName})</>} nhé.
                                 </>
                               )}
@@ -659,7 +659,7 @@ export function ResultReview({
                               onDocumentLoad={handlePaperLoad}
                               renderTextLayer={false}
                               renderLeft={
-                                <span className="text-xs font-black uppercase tracking-widest text-amber-700">Toàn bộ đề</span>
+                                <span className="text-xs font-extrabold text-amber-700">Toàn bộ đề</span>
                               }
                             />
                           </div>
@@ -747,7 +747,7 @@ export function ResultReview({
                             ).map((video, idx) => (
                               <div key={idx} className="space-y-1.5">
                                 {solutionVideos.length > 1 && !selected.q.videoUrl && (
-                                  <p className="text-xs font-black text-slate-500">{video.title || `Video ${idx + 1}`}</p>
+                                  <p className="text-xs font-extrabold text-slate-500">{video.title || `Video ${idx + 1}`}</p>
                                 )}
                                 <VideoPlayer src={video.url} title={video.title || "Video hướng dẫn giải"} />
                               </div>
@@ -828,10 +828,10 @@ export function ResultReview({
             {panelOpen && (
               <aside className="hidden lg:flex w-72 2xl:w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
                 <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
-                  <p className="text-sm font-black text-slate-900">Kết quả chi tiết</p>
+                  <p className="text-sm font-extrabold text-slate-900">Kết quả chi tiết</p>
                   <button
                     onClick={() => setPanelOpen(false)}
-                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-black text-slate-500 hover:bg-slate-100"
+                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-slate-500 hover:bg-slate-100"
                     aria-label="Thu gọn bảng kết quả"
                   >
                     Thu gọn <ChevronRight className="h-4 w-4" />
@@ -852,7 +852,7 @@ export function ResultReview({
               aria-label="Mở bảng chọn câu"
             >
               <LayoutGrid className="h-4 w-4" />
-              <span className="text-xs font-black uppercase tracking-widest [writing-mode:vertical-rl] rotate-180">
+              <span className="text-xs font-extrabold [writing-mode:vertical-rl] rotate-180">
                 Chọn câu
               </span>
             </button>
@@ -890,7 +890,7 @@ export function ResultReview({
             <div className="mx-auto max-w-4xl p-4 md:p-8 space-y-8">
               {solutionVideos.map((video, idx) => (
                 <div key={idx} className="space-y-3">
-                  <h3 className="flex items-center gap-2 text-sm md:text-base font-black text-slate-900">
+                  <h3 className="flex items-center gap-2 text-sm md:text-base font-extrabold text-slate-900">
                     <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-xs text-white">
                       {idx + 1}
                     </span>
@@ -946,29 +946,29 @@ function QuestionGrid({
     <div className="p-5 space-y-5">
       <div className="flex items-center justify-between rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 px-4 py-3 text-white shadow-md shadow-blue-200">
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-blue-100">Điểm</p>
-          <p className="text-2xl font-black">{score.toFixed(2).replace(".", ",")}<span className="text-sm text-blue-200">/10</span></p>
+          <p className="text-xs font-extrabold text-blue-100">Điểm</p>
+          <p className="text-2xl font-extrabold">{score.toFixed(2).replace(".", ",")}<span className="text-sm text-blue-200">/10</span></p>
         </div>
         {durationSeconds !== null && (
           <div className="text-right">
-            <p className="text-xs font-black uppercase tracking-widest text-blue-100">Thời gian</p>
-            <p className="text-xl font-black">{formatDuration(durationSeconds)}</p>
+            <p className="text-xs font-extrabold text-blue-100">Thời gian</p>
+            <p className="text-xl font-extrabold">{formatDuration(durationSeconds)}</p>
           </div>
         )}
       </div>
 
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-2xl bg-emerald-50 py-2">
-          <div className="text-lg font-black text-emerald-600">{counts.correct}</div>
-          <div className="text-xs font-black uppercase tracking-widest text-emerald-700/70">Đúng</div>
+          <div className="text-lg font-extrabold text-emerald-600">{counts.correct}</div>
+          <div className="text-xs font-extrabold text-emerald-700/70">Đúng</div>
         </div>
         <div className="rounded-2xl bg-rose-50 py-2">
-          <div className="text-lg font-black text-rose-600">{counts.wrong}</div>
-          <div className="text-xs font-black uppercase tracking-widest text-rose-700/70">Sai</div>
+          <div className="text-lg font-extrabold text-rose-600">{counts.wrong}</div>
+          <div className="text-xs font-extrabold text-rose-700/70">Sai</div>
         </div>
         <div className="rounded-2xl bg-slate-100 py-2">
-          <div className="text-lg font-black text-slate-600">{counts.blank}</div>
-          <div className="text-xs font-black uppercase tracking-widest text-slate-500">Bỏ trống</div>
+          <div className="text-lg font-extrabold text-slate-600">{counts.blank}</div>
+          <div className="text-xs font-extrabold text-slate-500">Bỏ trống</div>
         </div>
       </div>
 
@@ -988,7 +988,7 @@ function QuestionGrid({
         if (items.length === 0) return null;
         return (
           <div key={section.id} className="space-y-2">
-            <h4 className="text-xs font-black uppercase tracking-widest text-slate-400">{section.name}</h4>
+            <h4 className="text-xs font-extrabold text-slate-400">{section.name}</h4>
             <div className="grid grid-cols-6 lg:grid-cols-5 xl:grid-cols-6 gap-1.5">
               {items.map((q) => {
                 const item = byId.get(q.id)!;
@@ -1000,7 +1000,7 @@ function QuestionGrid({
                     aria-label={`${section.name} câu ${item.number}: ${STATUS_STYLE[item.status].label}`}
                     aria-current={selectedId === q.id ? "true" : undefined}
                     className={cn(
-                      "aspect-square rounded-xl border text-xs font-black transition-all hover:scale-105",
+                      "aspect-square rounded-xl border text-xs font-extrabold transition-all hover:scale-105",
                       STATUS_STYLE[item.status].cell,
                       selectedId === q.id && "ring-2 ring-blue-600 ring-offset-2",
                     )}
@@ -1099,7 +1099,7 @@ function QuestionCard({
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <div
             className={cn(
-              "grid bg-slate-50 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-slate-500",
+              "grid bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-500",
               solutionOpen ? "grid-cols-[3rem_1fr_1fr_2rem]" : "grid-cols-[3rem_1fr]",
             )}
           >
@@ -1170,7 +1170,7 @@ function QuestionCard({
                 href={answer.answerProvided}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 font-black text-blue-600 hover:underline"
+                className="inline-flex items-center gap-1.5 font-extrabold text-blue-600 hover:underline"
               >
                 <ImageIcon className="h-4 w-4" /> Xem bài làm <ExternalLink className="h-3 w-3" />
               </a>
@@ -1226,7 +1226,7 @@ function QuestionCard({
             href={q.audioUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-black text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-600 hover:bg-slate-100"
           >
             <Headphones className="h-3.5 w-3.5" /> Audio
           </a>
@@ -1252,7 +1252,7 @@ function QuestionCard({
             <div className="flex gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3">
               <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
               <div>
-                <p className="mb-1 text-xs font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
+                <p className="mb-1 text-xs font-extrabold text-orange-600">Góp ý của giảng viên</p>
                 <p className="whitespace-pre-wrap text-sm text-slate-700">{answer.feedback}</p>
               </div>
             </div>
@@ -1275,7 +1275,7 @@ function HiddenAnswersPanel({ flat, attemptId }: { flat: FlatQuestion[]; attempt
     <div className="w-full lg:w-[420px] shrink-0 overflow-y-auto border-t lg:border-t-0 lg:border-l bg-white p-6 space-y-6">
       <div className="flex flex-col items-center text-center">
         <Trophy className="mb-4 h-14 w-14 text-yellow-400" />
-        <h2 className="mb-2 text-xl font-black text-slate-900">Đã nộp bài thành công!</h2>
+        <h2 className="mb-2 text-xl font-extrabold text-slate-900">Đã nộp bài thành công!</h2>
         <p className="max-w-[320px] text-sm font-medium leading-relaxed text-slate-500">
           Giảng viên đã cài đặt ẩn đáp án chi tiết. Vui lòng liên hệ giảng viên hoặc chờ thông báo để xem kết quả.
         </p>
@@ -1283,14 +1283,14 @@ function HiddenAnswersPanel({ flat, attemptId }: { flat: FlatQuestion[]; attempt
 
       {essays.map((f) => (
         <div key={f.q.id} className="space-y-3 border-t pt-4">
-          <p className="text-xs font-black text-slate-500">
+          <p className="text-xs font-extrabold text-slate-500">
             {f.sectionName} · Câu {f.number}
           </p>
           {f.answer?.feedback && (
             <div className="flex gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
               <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
               <div>
-                <p className="mb-1 text-xs font-black uppercase tracking-wider text-orange-600">Góp ý của giảng viên</p>
+                <p className="mb-1 text-xs font-extrabold text-orange-600">Góp ý của giảng viên</p>
                 <p className="whitespace-pre-wrap text-sm text-slate-700">{f.answer.feedback}</p>
               </div>
             </div>
