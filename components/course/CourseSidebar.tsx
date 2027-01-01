@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -92,23 +92,33 @@ export default function CourseSidebar({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Chương đang học mở sẵn để em thấy ngay bài kế tiếp, các chương khác đóng (em tự đóng chương đang học thì giữ đóng)
-  const currentChapterId = course.chapters.find((c) => c.lessons.some((l) => l.id === currentLessonId))?.id;
-  const listRef = useRef<HTMLDivElement>(null);
-  // Máy chủ và máy học sinh dựng lần đầu giống nhau; chuyển bài trong khoá thì nhớ lại các chương em đã mở
+  // Session-aware chapter expansion state:
+  // First time entering from outside / non-watch page -> all chapters start collapsed ({})
+  // When switching lessons within watch page -> restore saved open chapters state
   const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(
-    () => (currentChapterId ? { [currentChapterId]: true } : {}),
+    () => {
+      if (typeof window !== "undefined") {
+        try {
+          const lastPath = sessionStorage.getItem("eclass_last_visited_path");
+          const referrer = document.referrer || "";
+
+          const isFromWatchPath = !!(lastPath && lastPath.startsWith("/watch"));
+          const isFromWatchReferrer = referrer.includes("/watch/");
+
+          if (isFromWatchPath || isFromWatchReferrer) {
+            const savedState = sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
+            if (savedState) {
+              return JSON.parse(savedState);
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+      // First time entering from non-watch page: start collapsed
+      return {};
+    },
   );
-  useEffect(() => {
-    try {
-      const lastPath = sessionStorage.getItem("eclass_last_visited_path");
-      if (!lastPath?.startsWith("/watch") && !document.referrer.includes("/watch/")) return;
-      const saved = sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
-      if (saved) setOpenChapters((now) => ({ ...now, ...JSON.parse(saved) }));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [course.id]);
 
   // Save open chapters state & current watch path to sessionStorage
   useEffect(() => {
@@ -195,19 +205,7 @@ export default function CourseSidebar({
   useEffect(() => {
     if (currentLessonId) {
       setExpandedLessons((prev) => ({ ...prev, [currentLessonId]: true }));
-      setOpenChapters((prev) => (currentChapterId && !(currentChapterId in prev) ? { ...prev, [currentChapterId]: true } : prev));
     }
-  }, [currentLessonId, currentChapterId]);
-
-  // Cuộn trong khung danh sách tới bài đang mở, không kéo cả trang
-  useEffect(() => {
-    // Đợi một khung hình để các chương nhớ lại đã mở xong
-    const id = requestAnimationFrame(() => {
-      const box = listRef.current;
-      const row = box?.querySelector<HTMLElement>("[data-active-lesson]");
-      if (box && row) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
-    });
-    return () => cancelAnimationFrame(id);
   }, [currentLessonId]);
 
   const toggleChapter = (id: string) => {
@@ -256,7 +254,7 @@ export default function CourseSidebar({
       </div>
 
       {/* Course Curriculum - Refined Items */}
-      <div ref={listRef} className="overflow-y-auto flex-1 min-h-0 max-xl:max-h-[460px] custom-scrollbar p-3 sm:p-4 space-y-2">
+      <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar p-3 sm:p-4 space-y-2">
         {course.chapters.map((chapter) => {
           const isOpen = !!openChapters[chapter.id];
           const doneInChapter = chapter.lessons.filter((l) => l.isCompleted).length;
@@ -346,7 +344,7 @@ export default function CourseSidebar({
                     !!lesson.homeworkVideoUrl;
 
                   return (
-                    <div key={lesson.id} data-active-lesson={isActive || undefined} className="space-y-1">
+                    <div key={lesson.id} className="space-y-1">
                       <div
                         className={cn(
                           "flex items-center group rounded-2xl transition-all",
