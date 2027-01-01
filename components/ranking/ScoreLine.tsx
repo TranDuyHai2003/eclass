@@ -72,7 +72,7 @@ export function ScoreLine({ points, usual, min, height, color, recent = 0, axis 
           </div>
         )}
       </div>
-      <p aria-live="polite" className={`mt-1.5 truncate text-xs text-[#5B678F] ${axis ? "h-5 text-center sm:text-sm" : "h-4"}`}>{at === null ? "" : points[at].note}</p>
+      <p aria-live="polite" className={`mt-1.5 truncate text-xs text-[#5B678F] ${axis ? "h-5 text-center sm:text-sm" : "h-4"}`}>{at !== null ? points[at].note : axis ? points.at(-1)?.note : ""}</p>
     </div>
   );
 }

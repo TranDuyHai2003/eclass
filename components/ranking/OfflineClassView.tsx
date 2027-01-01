@@ -16,7 +16,7 @@ export function OfflineClassView({ data }: { data: ClassDetail }) {
     ...students.map((s) => [
       s.name,
       TREND_STYLE[s.trend].label,
-      s.change === null ? null : Number(s.change.toFixed(1)),
+      s.change === null ? null : Number(s.change.toFixed(1)) + 0,
       s.usual === null ? null : Number(s.usual.toFixed(1)),
       ...s.scores.map((x) => (x === "done" ? "Chờ chấm" : x)),
       `${s.scores.filter((x) => x !== null).length}/${tests.length}`,
@@ -53,10 +53,10 @@ export function OfflineClassView({ data }: { data: ClassDetail }) {
             const style = TREND_STYLE[s.trend];
             return (
               <li key={s.id} data-trend={s.trend} className={`${PANEL} min-w-0 p-3`}>
-                <p className="line-clamp-2 min-h-10 text-sm font-bold leading-5">{s.name}</p>
+                <p className="line-clamp-2 min-h-10 text-sm font-bold leading-5 sm:min-h-5">{s.name}</p>
                 <p className="mb-2 mt-1 flex items-baseline gap-1.5 text-xl font-extrabold tabular-nums">
                   <span style={{ color: style.color }} aria-hidden>{style.mark}</span>
-                  {s.change === null ? <span className="text-sm font-medium text-[#5B678F]">{style.label}</span> : <><span>{thayDoi(s.change)}</span><span className="sr-only">{style.label}</span></>}
+                  {s.change !== null && (s.trend === "up" || s.trend === "down") ? <><span>{thayDoi(s.change)}</span><span className="sr-only">{style.label}</span></> : <span className="text-sm font-medium leading-7 text-[#5B678F]">{style.label}</span>}
                 </p>
                 {s.points.length > 0 ? (
                   <ScoreLine
@@ -66,7 +66,7 @@ export function OfflineClassView({ data }: { data: ClassDetail }) {
                     recent={s.trend === "few" ? 0 : TREND.recent}
                     color={style.color}
                     label={`Điểm của ${s.name}: ${s.points.map((p) => diem(p.adjusted)).join(", ")}`}
-                    points={s.points.map((p) => ({ value: p.adjusted, note: `Điểm ${diem(p.raw)} · ${p.title}` }))}
+                    points={s.points.map((p) => ({ value: p.adjusted, note: `Điểm ${p.raw.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} · ${p.title}` }))}
                   />
                 ) : (
                   <div style={{ height: 86 }} />
@@ -93,10 +93,10 @@ export function OfflineClassView({ data }: { data: ClassDetail }) {
           <tbody className="block sm:table-row-group">
             {students.map((s) => (
               <tr key={s.id} className="flex flex-wrap border-t border-[#E6E9F5] py-2 sm:table-row sm:py-0">
-                <th scope="row" className="min-w-0 flex-1 pb-1.5 text-left font-bold sm:p-2">{s.name}</th>
-                <td className="order-1 pl-2 text-right text-[#5B678F] sm:hidden">{s.scores.filter((x) => x !== null).length}/{tests.length}</td>
+                <th scope="row" className="pb-1.5 text-left font-bold max-sm:basis-[calc(100%-3rem)] sm:p-2">{s.name}</th>
+                <td className="w-12 text-right text-[#5B678F] sm:hidden">{s.scores.filter((x) => x !== null).length}/{tests.length}</td>
                 {s.scores.map((x, i) => (
-                  <td key={tests[i].id} className="order-2 p-0.5 text-center max-sm:basis-[12.5%] sm:p-1">
+                  <td key={tests[i].id} className="p-0.5 text-center max-sm:basis-[12.5%] sm:p-1">
                     <span title={`Bài ${i + 1}: ${tests[i].title}`} className={`block rounded-lg py-1.5 text-xs font-bold sm:text-sm ${x === null ? "border border-dashed border-[#9AA5C4] text-[#5B678F]" : "bg-[#EEF1FC]"}`}>
                       {x === null ? <><span aria-hidden>–</span><span className="sr-only">Chưa làm</span></> : x === "done" ? <><span aria-hidden>✓</span><span className="sr-only">Chờ chấm</span></> : x.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                     </span>

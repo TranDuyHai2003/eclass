@@ -70,3 +70,14 @@ Bài thử mới: `tests/ranking/access.test.ts`. `tests/e2e/site-audit.mjs` chu
 
 - **D. Mức tiến bộ ở Hunter.** `lib/ranking/weekly-progress-engine.ts` 53-67 so vị trí theo điểm trung bình cộng dồn, nên bốn bài 4, 9, 9, 2 vẫn có thể hiện +57% dù bài cuối giảm mạnh.
 - **E. Làm lại bài.** `lib/ranking/session-progress-engine.ts` 66 chỉ giữ lượt đầu, nên làm lại từ 3 lên 9 điểm vẫn ghi 3.
+
+## 6. Hunter lớp offline, đợt 1 (nhánh `hunter-offline-dot-1`, 01/01/2027)
+
+Thay trang `/ranking` của thầy: chỉ lớp offline, bỏ hạng, xem em nào đi lên, đi xuống so với chính em.
+
+- Cách đo và mọi mốc: `lib/ranking/offline-trend.ts` (hàm thuần). Truy vấn và chặn quyền: `actions/ranking-offline.ts`. Chỉ tính trên máy chủ, mỗi lần chỉ gửi dữ liệu của màn hình đang mở.
+- Điểm đã chỉnh được giữ trong thang 0 đến 10, nếu không em toàn 10 sẽ bị coi là đi lên khi gặp đề khó.
+- Đề mà chưa đủ 6 em có mức quen thì không đo được độ khó: em còn ở ba bài đầu vẫn dùng điểm thô, em khác bỏ qua đề đó.
+- Đường trung bình lớp và bảng 8 bài dùng điểm thô. Đường trên thẻ từng em dùng điểm đã chỉnh.
+- Bài thử: `tests/ranking/offline-trend.test.ts`, `tests/ranking/access.test.ts`, `tests/e2e/ranking-offline.e2e.mjs`.
+- Chưa làm: cảnh báo, trang từng em.

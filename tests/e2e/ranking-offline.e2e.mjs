@@ -70,7 +70,7 @@ try {
   const teacher = await user("gv", "Thầy Thử", { role: "TEACHER" });
   const admin = await user("ad", "Quản Trị Thử", { role: "ADMIN" });
   const student = await prisma.user.findFirst({ where: { classId: cls.id, name: "Giả An" } });
-  const names = (await prisma.user.findMany({ where: { email: { startsWith: TAG }, role: "STUDENT", NOT: { id: student.id } }, select: { name: true } })).map((u) => u.name);
+  const names = (await prisma.user.findMany({ where: { email: { startsWith: TAG }, role: "STUDENT", NOT: { name: student.name } }, select: { name: true } })).map((u) => u.name);
   const classUrl = `/ranking?lop=${cls.id}`;
 
   for (const [who, u, to] of [["khách", null, "/login"], ["học sinh", student, "/"]]) {
@@ -80,8 +80,9 @@ try {
         const res = await fetch(baseUrl + url, { headers, redirect: "manual" });
         const body = await res.text();
         const leak = names.filter((n) => body.includes(n));
-        const moved = res.status === 307 && new URL(res.headers.get("location"), baseUrl).pathname === to;
-        check(`${who} mở ${url.split("=")[0]}${headers.RSC ? " (RSC)" : ""}: chuyển về ${to}, không có tên em nào`, leak.length === 0 && moved, `${res.status} ${res.headers.get("location")} ${leak}`);
+        // Yêu cầu RSC: Next trả 200, lệnh chuyển trang nằm trong nội dung
+        const moved = headers.RSC ? body.includes(`NEXT_REDIRECT;replace;${to};307`) : res.status === 307 && new URL(res.headers.get("location"), baseUrl).pathname === to;
+        check(`${who} mở ${url.split("=")[0]}${headers.RSC ? " (RSC)" : ""}: chuyển về ${to}, không có tên em nào`, leak.length === 0 && names.length > 20 && moved, `${res.status} ${res.headers.get("location")} ${leak} ${body.slice(-200)}`);
       }
     }
   }
@@ -109,6 +110,16 @@ try {
     await settle("lop");
     const cards = await s.ev(`return [...document.querySelectorAll("[data-trend]")].map((e) => e.dataset.trend + " " + e.querySelector("p").innerText)`);
     check(`${size}: bấm lớp mở đúng lớp, em đi xuống đứng đầu`, cards.length === 12 && cards[0] === "down Giả Bình" && cards[1] === "down Giả Giang" && cards.some((c) => c === "up Giả Linh") && cards.at(-1) === "few Giả Phúc", cards.join(", "));
+    await s.ev(`const c = document.querySelector('[data-trend] [role="group"]'); c.focus(); c.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })); return 1`);
+    await sleep(200);
+    check(`${size}: đọc được điểm thô từng đề trên thẻ`, /Điểm 6,5 · Đề giả số 8/.test(await s.ev(`return document.querySelector("[data-trend]").innerText`)));
+    await s.ev(`window.__x = null; const make = URL.createObjectURL; URL.createObjectURL = (b) => { b.arrayBuffer().then((a) => { window.__x = btoa(String.fromCharCode(...new Uint8Array(a))); }); return make.call(URL, b); }; HTMLAnchorElement.prototype.click = () => {}; [...document.querySelectorAll("button")].find((b) => b.innerText.includes("Xuất Excel")).click(); return 1`);
+    let file = null;
+    for (let i = 0; i < 60 && !file; i++) { await sleep(250); file = await s.ev("return window.__x"); }
+    const wb = new (require("exceljs").Workbook)();
+    if (file) await wb.xlsx.load(Buffer.from(file, "base64"));
+    const sheet = wb.worksheets[0];
+    check(`${size}: Excel có 12 em offline, đủ 8 bài, không có hạng`, sheet?.rowCount === 13 && sheet.columnCount === 13 && sheet.getCell("A2").value === "Giả Bình" && sheet.getCell("B2").value === "Đi xuống" && !/hạng|rank/i.test(sheet.getRow(1).values.join(" ")));
     await s.goto(`/ranking?lop=${few.id}`, /Chưa đủ bài/);
     await settle("lop-it-bai");
   }
