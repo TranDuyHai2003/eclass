@@ -9,7 +9,7 @@ import { canRedo, carelessLost, gradeRedo, isComplete, nextDue, questionLabel } 
 import { ALL_REASONS, GROUPS, cleanNote, countReasons, groupByError, reasonOf, reasonsIn, topDetail } from "@/lib/redo/reasons";
 import { areaOf } from "@/lib/redo/topics";
 import { SAVED, getErrorBook, notesForAttempt, questionSheet } from "@/lib/redo/book";
-import { coverInfo, practise, putAway, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
+import { coverInfo, practise, askAgain, writeNote, putAway, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
 import { buyCover } from "@/lib/redo/shop";
 import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, keepRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
 import { redoClassOpen } from "@/lib/redo/config";
@@ -1041,9 +1041,12 @@ describe("câu em tự lưu và bìa sổ", () => {
     assert.deepEqual([(await read()).doneAt, (await read()).tries, (await read()).logs.length], [null, 1, 1]);
     assert.equal((await practise(s.user.id, id, { value: "B" }, false, nextDue(EVENING))).success, true);
     assert.ok((await read()).doneAt);
-    // Ôn lại câu đã xong: vẫn chấm, không mở lại và không ghi thêm
-    assert.deepEqual(await practise(s.user.id, id, { value: "A" }, false, nextDue(EVENING)), { success: true, correct: false, right: "B" });
-    assert.deepEqual([!!(await read()).doneAt, (await read()).logs.length], [true, 2]);
+    // Ôn lại câu đã xong: đúng thì thôi, sai thì câu mở lại và ba ngày sau hẹn tiếp
+    const again = nextDue(EVENING);
+    assert.equal((await practise(s.user.id, id, { value: "B" }, false, again)).success, true);
+    assert.equal((await read()).logs.length, 2);
+    assert.deepEqual(await practise(s.user.id, id, { value: "A" }, false, again), { success: true, correct: false, right: "B" });
+    assert.deepEqual([(await read()).doneAt, (await read()).logs.length, +(await read()).dueAt], [null, 3, +nextDue(again)]);
     assert.equal((await practise((await setup()).user.id, id, { value: "B" }, false, EVENING)).success, false);
   });
   test("em chắc rồi: cất thì thôi nhắc, lấy lại thì về đúng trạng thái cũ, em khác không cất hộ được", async () => {
@@ -1074,7 +1077,7 @@ describe("câu em tự lưu và bìa sổ", () => {
     assert.deepEqual(await putAway(s.user.id, kept, true), { success: true });
     assert.ok((await getErrorBook(s.user.id)).saved[0].putAwayAt);
   });
-  test("câu tương tự: chấm mà không ghi vào câu gốc; nằm trong bài em chưa nộp thì không đưa ra", async () => {
+  test("câu tương tự: làm đúng thì tính cho câu gốc; nằm trong bài em chưa nộp thì không đưa ra", async () => {
     const s = await setup(), other = await setup();
     await take(s);
     await saveTestHints(s.t.id, [{ number: 1, answer: "B", level: "CB" }]);
@@ -1086,13 +1089,57 @@ describe("câu em tự lưu và bìa sổ", () => {
     const sheet = await questionSheet(s.user.id, it.id, true);
     assert.deepEqual([sheet?.questionId, sheet?.testId], [other.questions[1].id, other.t.id]);
     assert.deepEqual(await practise(s.user.id, it.id, { value: "0.5" }, true, EVENING), { success: true, correct: true, right: "0,5" });
-    assert.equal((await itemOf(s.user.id, s.questions[0].id)).doneAt, null);
+    const done = await itemOf(s.user.id, s.questions[0].id);
+    assert.equal(+done.doneAt!, +EVENING);
+    assert.deepEqual(done.logs.map((l) => [l.answer?.startsWith("Câu tương tự: "), l.correct]), [[true, true]]);
     // Em đang làm dở chính đề đó: đưa ra là lộ đáp án
     const doing = await fx.attempt(other.t.id, s.user.id, 0, SUBMIT);
     await prisma.studentAttempt.update({ where: { id: doing.id }, data: { completedAt: null } });
     assert.equal((await mine()).twin, null);
     assert.equal(await questionSheet(s.user.id, it.id, true), null);
     assert.equal((await practise(s.user.id, it.id, { value: "0,5" }, true, EVENING)).success, false);
+  });
+  test("chưa chắc: ba ngày sau quay lại, lượt sau là câu tương tự rồi tới câu gốc; không tính là vẫn sai", async () => {
+    const c = await fx.cls(), s = await setup({ right: [1], classId: c.id });
+    await take(s);
+    const read = () => itemOf(s.user.id, s.questions[0].id), { id } = await read();
+    await practise(s.user.id, id, { value: "B" }, false, EVENING);
+    assert.equal((await askAgain((await setup()).user.id, id, false, EVENING)).success, false);
+    assert.ok((await read()).doneAt, "em khác không mở lại được");
+    assert.deepEqual(await askAgain(s.user.id, id, false, EVENING), { success: true });
+    assert.deepEqual([(await read()).doneAt, (await read()).unsure, +(await read()).dueAt], [null, true, +nextDue(EVENING)]);
+    const r = await getRedoReport(c.id, EVENING), q = r.questions.find((x) => x.questionId === s.questions[0].id)!;
+    assert.deepEqual([r.students[0].stillWrong, q.stillWrong, q.done], [0, 0, 1]);
+    assert.equal((await getErrorBook(s.user.id)).items.find((i) => i.itemId === id)!.unsure, true);
+    await askAgain(s.user.id, id, true, EVENING);
+    assert.equal((await read()).unsure, false);
+    await practise(s.user.id, id, { value: "A" }, false, nextDue(EVENING));
+    assert.equal((await getRedoReport(c.id, nextDue(EVENING))).students[0].stillWrong, 1);
+  });
+  test("chưa làm được: câu tới hẹn ghi một lần sai, câu hay thì hẹn lại; đáp án vẫn đưa ra", async () => {
+    const s = await setup({ right: [1] });
+    await take(s);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    assert.deepEqual(await practise(s.user.id, id, null, false, EVENING), { success: true, correct: false, right: "B" });
+    const row = await itemOf(s.user.id, s.questions[0].id);
+    assert.deepEqual([row.tries, row.logs[0].answer, +row.dueAt], [1, null, +nextDue(EVENING)]);
+    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[1].id, keep: true });
+    const kept = (await getErrorBook(s.user.id)).saved[0].itemId;
+    await practise(s.user.id, kept, null, false, EVENING);
+    assert.equal(+(await getErrorBook(s.user.id)).saved[0].dueAt, +nextDue(EVENING));
+  });
+  test("ghi điều cần nhớ: chỉ đổi lời ghi, em khác không ghi hộ; lời đó hiện lại trước bài cùng chương", async () => {
+    const s = await setup();
+    await take(s);
+    const read = () => itemOf(s.user.id, s.questions[0].id), before = await read();
+    assert.equal((await writeNote((await setup()).user.id, before.id, "x")).success, false);
+    assert.deepEqual(await writeNote(s.user.id, before.id, "  Xét dấu a trước "), { success: true });
+    const after = await read();
+    assert.deepEqual([after.note, after.reason, +after.dueAt, after.tries], ["Xét dấu a trước", before.reason, +before.dueAt, 0]);
+    await prisma.test.update({ where: { id: s.t.id }, data: { lessonId: (await fx.homeworkLesson()).id } });
+    assert.equal((await reminderFor(s.user.id, s.t.id, EVENING))?.note, "Xét dấu a trước");
+    assert.deepEqual(await writeNote(s.user.id, before.id, ""), { success: true });
+    assert.equal((await read()).note, null);
   });
   test("mục lục: đủ chương đánh số của khoá em học, bỏ chương ẩn và chương phụ chưa có câu", async () => {
     const s = await setup();

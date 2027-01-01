@@ -8,19 +8,19 @@ import { ArrowLeft } from "lucide-react";
 import { putAwayQuestion } from "@/actions/redo";
 import type { BookItem, ErrorBook } from "@/lib/redo/book";
 import type { CoverInfo } from "@/lib/redo/cover";
-import { byNeed, chapterIndex, questionNumber, shelfOf, type ShelfKey } from "@/lib/redo/notebook";
-import { KINDS, kindCounts, mixRound, volumeOf } from "@/lib/redo/shelf";
+import { byNeed, chapterIndex, questionNumber, type ShelfKey } from "@/lib/redo/notebook";
+import { kindCounts, mixRound, volumeOf } from "@/lib/redo/shelf";
 import { todayFor } from "@/lib/redo/today";
 import { CoverShop } from "./CoverShop";
-import { OpenBook } from "./OpenBook";
-import { ChooseChapters, Practice } from "./Practice";
-import { Ask, Panel } from "./Panel";
+import { ChooseChapters } from "./ChooseChapters";
+import { Panel } from "./Panel";
+import { Review } from "./Review";
 import { Face, Spine, titleOf, type Book } from "./Volume";
 import { dayLabel } from "./day-label";
 
 type Screen =
-  | { at: "book"; id: string; start?: string } | { at: "box"; kind: ShelfKey } | { at: "recent" } | { at: "shop" } | { at: "choose" }
-  | { at: "round"; title: string; items: BookItem[]; /** Câu cũ đang được thử lại trước khi cất */ from?: BookItem; back: Screen | null };
+  | { at: "book"; id: string } | { at: "box"; kind: ShelfKey } | { at: "recent" } | { at: "shop" } | { at: "choose" }
+  | { at: "round"; title: string; items: BookItem[] };
 
 const wide = "(min-width: 761px)";
 const watchWide = (cb: () => void) => { const m = matchMedia(wide); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
@@ -33,16 +33,14 @@ const SPINES = { wide: 5, narrow: 6 };
 export function StudentNotebook({ book, cover: opened, preview = false }: { book: ErrorBook; cover: CoverInfo; preview?: boolean }) {
   const [cover, setCover] = useState(opened);
   const [changes, setChanges] = useState<Record<string, Partial<BookItem>>>({});
-  const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [front, setFront] = useState("");
   const [screen, setScreen] = useState<Screen | null>(null);
-  const [asking, setAsking] = useState<BookItem | null>(null);
   const isWide = useSyncExternalStore(watchWide, () => matchMedia(wide).matches, () => false);
 
   const source = useMemo(() => [...book.items, ...book.saved], [book]);
   // Thứ tự lấy theo lúc mở sổ: em vừa ghi xong một câu thì câu đó đứng yên, không nhảy chỗ
   const place = useMemo(() => new Map([...source].sort(byNeed).map((i, n) => [i.itemId, n])), [source]);
-  const items = useMemo(() => source.filter((i) => !gone.has(i.itemId)).map((i) => ({ ...i, ...changes[i.itemId] })).sort((a, b) => place.get(a.itemId)! - place.get(b.itemId)!), [source, gone, changes, place]);
+  const items = useMemo(() => source.map((i) => ({ ...i, ...changes[i.itemId] })).sort((a, b) => place.get(a.itemId)! - place.get(b.itemId)!), [source, changes, place]);
   const active = useMemo(() => items.filter((i) => !i.putAwayAt), [items]);
   const recent = useMemo(() => items.filter((i) => i.putAwayAt).sort((a, b) => +new Date(b.putAwayAt!) - +new Date(a.putAwayAt!)), [items]);
   const today = useMemo(() => todayFor(active, new Date(book.asOf)), [active, book.asOf]);
@@ -70,19 +68,17 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
     if (!r.success) { change(item.itemId, before); toast.error(r.error); }
   };
   const putAway = async (item: BookItem) => {
-    setAsking(null);
     change(item.itemId, { putAwayAt: new Date() });
     const r = preview ? { success: true as const } : await putAwayQuestion(item.itemId, true).catch(() => offline);
     if (!r.success) { change(item.itemId, { putAwayAt: null }); return void toast.error(r.error); }
-    toast(`Đã cất ${questionNumber(item).toLowerCase()}`, { action: { label: "Hoàn tác", onClick: () => void takeBack({ ...item, putAwayAt: new Date() }) } });
+    toast(`Đã bỏ ${questionNumber(item).toLowerCase()} khỏi sổ`, { actionButtonStyle: { marginLeft: "auto", height: 36, padding: "0 14px", borderRadius: 10, background: "#b85a34", color: "#fff", fontSize: 14, fontWeight: 700 }, action: { label: "Lấy lại", onClick: () => void takeBack({ ...item, putAwayAt: new Date() }) } });
   };
-  /** Làm câu tương tự, chưa có thì tự làm lại chính câu này */
-  const tryOne = (item: BookItem) => { setAsking(null); setScreen({ at: "round", title: titleOf(item), items: [item], from: item, back: screen?.at === "round" ? screen.back : screen }); };
-  const startRound = (title: string, list: BookItem[], back: Screen | null) => list.length ? setScreen({ at: "round", title, items: list, back }) : void toast("Phần này chưa có câu để ôn.");
+  const startRound = (title: string, list: BookItem[]) => list.length ? setScreen({ at: "round", title, items: list }) : void toast("Phần này chưa có câu để ôn.");
 
   const boxes = kindCounts(active).filter((k) => k.box);
   const name = cover.name.trim().split(/\s+/).pop();
   const openBook = screen?.at === "book" ? books.find((b) => b.id === screen.id) : undefined;
+  const review = { wide: isWide, preview, onClose: close, onChange: change, onPutAway: (i: BookItem) => void putAway(i) };
   return (
     <div className="ks" data-testid="bookcase">
       <div className="denday" aria-hidden />
@@ -98,7 +94,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
           {today.item ? (
             <section className="nay" data-testid="today">
               <div><h2>{questionNumber(today.item)}. {titleOf(today.item)}</h2></div>
-              <button type="button" className="go" data-testid="today-go" onClick={() => startRound("Câu hôm nay", [today.item!], null)}>Ôn câu này</button>
+              <button type="button" className="go" data-testid="today-go" onClick={() => startRound("Câu hôm nay", [today.item!])}>Ôn câu này</button>
             </section>
           ) : today.nextDueAt && <p className="nghi" data-testid="rest">Hôm nay em không có câu nào tới hẹn. Hẹn em {dayLabel(today.nextDueAt).toLowerCase()}.</p>}
           <span className="gocmeo" aria-hidden />
@@ -119,30 +115,20 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
           <div className="hop">{boxes.map((k) => <button key={k.key} type="button" data-shelf={k.key} disabled={!k.n} style={{ "--b": k.box!.bg, "--bb": k.box!.ink } as React.CSSProperties} onClick={() => setScreen({ at: "box", kind: k.key })}><b>{k.n}</b><span>{k.label}</span></button>)}</div>
         </div>
         <span className="den" aria-hidden /><span className="caylon" aria-hidden />
-        <div className="san">{recent.length > 0 && <button type="button" onClick={() => setScreen({ at: "recent" })} data-testid="recent">Xem và lấy lại câu vừa cất</button>}</div>
+        <div className="san">{recent.length > 0 && <button type="button" onClick={() => setScreen({ at: "recent" })} data-testid="recent">Lấy lại câu vừa bỏ khỏi sổ</button>}</div>
       </main>
 
-      {openBook && <OpenBook key={openBook.id} title={openBook.name} kicker={openBook.no} book={openBook} rows={openBook.rows} start={screen?.at === "book" ? screen.start : undefined} preview={preview} onClose={close} onRound={(l) => startRound(openBook.name, mixRound([l]), screen)}
-        onChange={change} onRemoved={(id) => setGone((s) => new Set(s).add(id))} onSure={setAsking} onTry={tryOne} />}
-      {screen?.at === "box" && <OpenBook key={screen.kind} title={KINDS[screen.kind].label} kicker="Từ mọi chương" rows={active.filter((i) => shelfOf(i) === screen.kind)} preview={preview} onClose={close}
-        onChange={change} onRemoved={(id) => setGone((s) => new Set(s).add(id))} onSure={setAsking} onTry={tryOne} />}
-      {screen?.at === "recent" && <Panel title="Vừa cất" kicker="Em bấm nhầm thì lấy lại" small onClose={close}>
+      {openBook && <Review key={openBook.id} title={`Sổ lỗi ${openBook.name}`} book={openBook} rows={openBook.rows} latest={preview ? undefined : book.latest[openBook.id] ?? book.latest[""]} {...review} />}
+      {screen?.at === "box" && <Review key={screen.kind} title="Mọi chương" rows={active} start={{ kind: screen.kind }} {...review} />}
+      {screen?.at === "round" && <Review key={screen.items.map((i) => i.itemId).join()} title={screen.title} rows={active} start={{ items: screen.items }} {...review} />}
+      {screen?.at === "recent" && <Panel title="Vừa bỏ khỏi sổ" kicker="Em bấm nhầm thì lấy lại" small onClose={close}>
         <div className="trangc">
           <p>Sổ giữ {KEEP_BACK} câu gần nhất để em lấy lại.</p>
           {recent.slice(0, KEEP_BACK).map((i) => <div className="lay" key={i.itemId}><div><h3>{questionNumber(i)}</h3><small>{titleOf(i)}</small></div><button type="button" className="nhe" onClick={() => void takeBack(i)} data-testid="take-back">Lấy lại</button></div>)}
         </div>
       </Panel>}
       {screen?.at === "shop" && <CoverShop book={shown.faces[0]} info={cover} preview={preview} onClose={close} onChange={(c) => setCover((old) => ({ ...old, ...c }))} />}
-      {screen?.at === "choose" && <ChooseChapters books={books.filter((b) => b.rows.length)} onClose={close} onStart={(picked) => startRound("Tổng ôn", mixRound(picked.map((b) => b.rows)), null)} />}
-      {screen?.at === "round" && <Practice key={screen.items.map((i) => i.itemId).join()} title={screen.title} items={screen.items} from={screen.from} away={(id) => !!items.find((i) => i.itemId === id)?.putAwayAt} onChange={change} onSure={setAsking}
-        onPutAway={(i) => { void putAway(i); setScreen(screen.back); }} onClose={() => setScreen(screen.back?.at === "book" ? { ...screen.back, start: screen.from?.itemId } : screen.back)} />}
-      {asking && <Ask onClose={() => setAsking(null)}>
-        <h3>Em chắc câu này rồi chứ?</h3>
-        <p>Cất đi thì câu này không còn hiện trong sổ nữa.</p>
-        {asking.gradable && screen?.at !== "round" && <button type="button" className="go" onClick={() => tryOne(asking)} data-testid="sure-try">Làm thử một câu đã</button>}
-        <button type="button" className="chac" onClick={() => void putAway(asking)} data-testid="sure-yes">Chắc rồi, cất đi</button>
-        <button type="button" className="nhe" onClick={() => setAsking(null)} data-testid="sure-no">Để lại trong sổ</button>
-      </Ask>}
+      {screen?.at === "choose" && <ChooseChapters books={books.filter((b) => b.rows.length)} onClose={close} onStart={(picked) => startRound("Tổng ôn", mixRound(picked.map((b) => b.rows)))} />}
     </div>
   );
 }

@@ -50,7 +50,7 @@ export async function syncRedoForAttempt(attemptId: string): Promise<number> {
     // Câu em đã cất mà nộp lại vẫn sai: không tự quay vào sổ, em muốn thì lưu lại
     prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at }, putAwayAt: { not: null } }, data: { notedAt: null } }),
     // Nộp lại mà vẫn sai → tính như câu mới sai; câu em đã lưu thì vẫn ở trong sổ, chỉ bỏ lý do của lượt cũ
-    prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, putAwayAt: null, remindedAt: null, reason: null, note: null, asked: null } }),
+    prisma.redoItem.updateMany({ where: { attemptId: a.id, questionId: { in: wrong }, createdAt: { lt: at } }, data: { ...fresh, tries: 0, doneAt: null, selfClosed: false, unsure: false, putAwayAt: null, remindedAt: null, reason: null, note: null, asked: null } }),
     prisma.redoItem.createMany({ data: wrong.map((questionId) => ({ userId: a.userId, questionId, testId: a.testId, attemptId: a.id, ...fresh })), skipDuplicates: true }),
     prisma.redoItem.updateMany({ where: { attemptId: a.id, notedAt: null, questionId: { in: saved.map((s) => s.questionId) } }, data: { notedAt: at } }),
     prisma.studentAttempt.update({ where: { id: a.id }, data: { redoAt: at } }),
@@ -216,7 +216,7 @@ export async function answerRedo(userId: string, itemId: string, answer: RedoAns
     // Điều kiện nằm trong câu cập nhật: bấm hai lần hoặc mở hai máy chỉ tính một, không dò đáp án được
     const r = await tx.redoItem.updateMany({
       where: { id: item.id, userId, doneAt: null, dueAt: { lte: now }, ...visible, ...inBook },
-      data: { tries: { increment: 1 }, ...(correct ? { doneAt: now } : { dueAt, remindedAt: null }) },
+      data: { tries: { increment: 1 }, unsure: false, ...(correct ? { doneAt: now } : { dueAt, remindedAt: null }) },
     });
     if (r.count !== 1) return false;
     await tx.redoTry.create({ data: { itemId: item.id, answer: answer ? answerText(item.question, answer) : null, correct, createdAt: now } });

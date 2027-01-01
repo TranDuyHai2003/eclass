@@ -8,7 +8,8 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 interface Box { x: number; y: number; w: number; h: number }
 /** `dn` = phần thò xuống dưới đường chân; `pun` = dấu câu, dính liền chữ trước */
 interface Word extends Box { dn: number; pun: boolean }
-type Block = { fig: Box } | { words: Word[]; option: boolean };
+/** `key` = chữ cái của đáp án khi nhãn "A." hay "a)" đứng riêng thành một mẩu, nên bỏ nhãn đi được */
+type Block = { fig: Box } | { words: Word[]; option: boolean; key?: string };
 export interface Flow { canvas: HTMLCanvasElement; blocks: Block[]; em: number; text: string; /** Đã tới chỗ để trống cho em viết */ done: boolean }
 interface Text { s: string; x: number; y: number; w: number; h: number; f: string; label?: boolean }
 type Run = [number, number];
@@ -416,11 +417,12 @@ async function strip(pdf: PDFDocumentProxy, seg: { page: number; top: number; bo
       if (s[0] - l[1] < em * 0.7 && (OPERATOR.test(textIn(l)) || OPERATOR_FIRST.test(textIn(s))) && !OPTION.test(textIn(s)) && s[1] - l[0] < width / k) { l[1] = s[1]; words.splice(i--, 1); }
     }
     const option = words.map((w) => OPTION.test(txt.filter((t) => t.x + t.w > w[0] && t.x < w[1] + em * 0.4 && t.x > w[0] - em * 0.3).map((t) => t.s).join("")));
-    if (!para || endsShort || option[0]) blocks.push(para = { words: [], option: option[0] });
+    const keyOf = (w: Run) => /^([A-Da-d])[.)]?$/.exec(textIn(w).replace(/\s/g, ""))?.[1];
+    if (!para || endsShort || option[0]) blocks.push(para = { words: [], option: option[0], ...(option[0] && { key: keyOf(words[0]) }) });
     // Chú thích của hình (chữ nhỏ, đứng rời) lọt vào dòng đề: không chắc
     if (txt.some((t) => VN.test(t.s) && t.h < em * 0.9 && words.some((w, i) => i && t.x >= w[0] - 2 && t.x < w[0] + em && w[0] - words[i - 1][1] > em))) stray++;
     words.forEach((w, i) => {
-      if (i && option[i] && w[0] - words[i - 1][1] > em * 0.4) blocks.push(para = { words: [], option: true });
+      if (i && option[i] && w[0] - words[i - 1][1] > em * 0.4) blocks.push(para = { words: [], option: true, key: keyOf(w) });
       const c = crop(w[0], w[1], a, b);
       if (!c) return;
       if (c.y >= line || c.y + c.h < line - em * 0.55) {
@@ -437,12 +439,28 @@ async function strip(pdf: PDFDocumentProxy, seg: { page: number; top: number; bo
   return { canvas, blocks: [...blocks, ...side.map((fig) => ({ fig }))], em, text, done: done || write < H };
 }
 
-/** Vẽ các mẩu đã cắt vào `box`, chữ cỡ 17, công thức ngắn thì hai đáp án một hàng */
-export function paintFlow(box: HTMLElement, flows: readonly Flow[]) {
+/**
+ * Tách các đáp án ra khỏi đề, để mỗi đáp án thành một ô bấm được. `keys` = "ABCD" hoặc "abcd".
+ * Chỉ tách khi đủ nhãn, đúng thứ tự, đáp án nào cũng có chữ và không có gì lạc ở giữa; không thì trả null, đề giữ nguyên một khối.
+ */
+export function splitOptions(flows: readonly Flow[], keys: string): { stem: Flow[]; options: Flow[] } | null {
+  const all = flows.flatMap((f) => f.blocks), from = all.findIndex((b) => "words" in b && b.option);
+  if (from < 0) return null;
+  const opts = all.slice(from, from + keys.length);
+  if (opts.length !== keys.length || !opts.every((b, i) => "words" in b && b.option && b.key === keys[i] && b.words.length > 1)) return null;
+  // Sau đáp án cuối chỉ còn hình của đề (hình đứng cạnh chữ được xếp xuống cuối)
+  if (all.slice(from + keys.length).some((b) => "words" in b)) return null;
+  const rest = new Set<Block>(opts);
+  const options: Flow[] = flows.flatMap((f) => f.blocks.flatMap((b) => (rest.has(b) && "words" in b ? [{ ...f, blocks: [{ words: b.words.slice(1), option: false }] }] : [])));
+  return { stem: flows.map((f) => ({ ...f, blocks: f.blocks.filter((b) => !rest.has(b)) })), options };
+}
+
+/** Vẽ các mẩu đã cắt vào `box`, chữ cỡ `size`, công thức ngắn thì hai đáp án một hàng */
+export function paintFlow(box: HTMLElement, flows: readonly Flow[], size = SIZE) {
   const inner = box.clientWidth;
   box.replaceChildren();
   for (const { canvas, blocks, em } of flows) {
-    const k = SIZE / em;
+    const k = size / em;
     // Thu nhỏ sẵn tới gần cỡ hiện: để trình duyệt tự thu nhiều lần thì dấu trừ, gạch phân số mảnh bị mất
     const cut = (c: Box, s: number) => {
       const e = document.createElement("canvas"), r = Math.min(1, s * Math.max(2, window.devicePixelRatio)), ctx = e.getContext("2d")!;

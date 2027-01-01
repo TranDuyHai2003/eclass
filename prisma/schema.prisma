@@ -1623,6 +1623,8 @@ model RedoItem {
   asked      String?
   /// Gạch nhờ ghi lý do nhầm lẫn, không phải nhờ làm lại đúng
   selfClosed Boolean        @default(false)
+  /// Em làm đúng nhưng bấm "Chưa chắc": ba ngày sau câu quay lại, bằng câu tương tự nếu thầy đã gắn
+  unsure     Boolean        @default(false)
   /// Em bấm "Em chắc rồi": câu cất khỏi sổ, lấy lại được
   putAwayAt  DateTime?
   createdAt  DateTime       @default(now())
@@ -1650,6 +1652,9 @@ model SavedQuestion {
   note       String?
   /// Ngày em tự làm lại đúng
   doneAt     DateTime?
+  /// Em bấm "Chưa chắc", hoặc làm lại mà sai: ngày câu quay lại
+  dueAt      DateTime?
+  unsure     Boolean        @default(false)
   /// Em đã cất câu khỏi sổ
   putAwayAt  DateTime?
   createdAt  DateTime       @default(now())

@@ -80,9 +80,9 @@ export default function QuizEntryCard({
 
         {!isCompleted && reminder && (
           <div className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 text-left" data-testid="redo-reminder">
-            <p className="text-sm font-semibold text-slate-600">{reminder.count > 1 ? `${reminder.count} lần trước em bị lỗi này` : `Hôm ${shortDay(reminder.lastAt)} em bị lỗi này`}</p>
-            <p className="text-base font-extrabold text-slate-900">{reminder.label}</p>
-            <p className="mt-1 text-sm font-semibold text-slate-700">Bài này: {reminder.fix}</p>
+            <p className="text-sm font-semibold text-slate-600">{reminder.note ? `Hôm ${shortDay(reminder.lastAt)} em tự ghi` : reminder.count > 1 ? `${reminder.count} lần trước em bị lỗi này` : `Hôm ${shortDay(reminder.lastAt)} em bị lỗi này`}</p>
+            <p className="text-base font-extrabold text-slate-900 [overflow-wrap:anywhere]">{reminder.note ?? reminder.label}</p>
+            {reminder.fix && <p className="mt-1 text-sm font-semibold text-slate-700">Bài này: {reminder.fix}</p>}
           </div>
         )}
 

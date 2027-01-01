@@ -23,8 +23,8 @@ const ERRORS: Record<string, string> = {
   "audio-capture": "Máy chưa có micro, em gõ vào ô nhé.",
 };
 
-/** Ô ghi lỗi: em nói hoặc gõ. Trình duyệt không nghe được (ví dụ mở trong Zalo) thì chỉ còn ô gõ */
-export function NoteField({ value, onChange, disabled, placeholder, testId, label = "Bấm để nói em sai ở đâu" }: { value: string; onChange: (text: string) => void; disabled: boolean; placeholder: string; testId: string; label?: string }) {
+/** Nghe em nói rồi ghi thành chữ. `can` = trình duyệt nghe được (mở trong Zalo thì không) */
+export function useSpeech(value: string, onChange: (text: string) => void) {
   const [can, setCan] = useState(false);
   const [on, setOn] = useState(false);
   const rec = useRef<Recognition | null>(null);
@@ -49,7 +49,12 @@ export function NoteField({ value, onChange, disabled, placeholder, testId, labe
     rec.current = r;
     try { r.start(); setOn(true); } catch { rec.current = null; toast.error("Chưa nghe được, em gõ vào ô nhé."); }
   };
+  return { can, on, toggle };
+}
 
+/** Ô ghi lỗi: em nói hoặc gõ. Trình duyệt không nghe được thì chỉ còn ô gõ */
+export function NoteField({ value, onChange, disabled, placeholder, testId, label = "Bấm để nói em sai ở đâu" }: { value: string; onChange: (text: string) => void; disabled: boolean; placeholder: string; testId: string; label?: string }) {
+  const { can, on, toggle } = useSpeech(value, onChange);
   return (
     <div className="space-y-2">
       {can && (

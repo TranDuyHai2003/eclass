@@ -78,6 +78,8 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
   for (const i of known) {
     const s = students.get(i.userId) ?? { id: i.userId, name: i.user.name ?? "Chưa có tên", due: 0, waiting: 0, stillWrong: 0, done: 0, selfClosed: 0, topReason: null, lastAt: null };
     students.set(i.userId, s);
+    // Lần gần nhất làm đúng rồi bấm "Chưa chắc": câu còn mở nhưng không phải vẫn sai
+    const stuck = !i.doneAt && i.tries > 0 && !i.logs[0]?.correct;
     // Bảng "Từng em" là số trong sổ của em: chỉ đếm câu em đã lưu
     if (i.notedAt) {
       const last = i.logs[0]?.createdAt ?? null;
@@ -86,7 +88,7 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
       else if (i.doneAt) s.done++;
       // Câu nâng cao em chưa làm lại thì không tính là còn nợ
       else if (!isOptional(i.level)) { if (i.dueAt <= now) s.due++; else s.waiting++; }
-      if (!i.doneAt && i.tries > 0) s.stillWrong++;
+      if (stuck) s.stillWrong++;
     }
     // Bài đang tính là đúng thì không đếm vào "mấy em sai" nữa
     const said = given.get(`${i.attemptId} ${i.questionId}`);
@@ -110,7 +112,8 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
       m.set(key, p);
     }
     if (i.doneAt) { if (!i.selfClosed) q.done++; }
-    else if (i.tries > 0) q.stillWrong++;
+    else if (stuck) q.stillWrong++;
+    else if (i.tries > 0) q.done++;
     else if (i.notedAt) q.untried++;
   }
   for (const s of students.values()) {

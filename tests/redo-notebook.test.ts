@@ -4,17 +4,18 @@ import type { BookItem } from "@/lib/redo/book";
 import { hasDrawing, trimWorkspace } from "@/lib/redo/workspace-lines";
 import { byNeed, category, chapterIndex, fullShelf, kindOf, questionNumber, shelfOf } from "@/lib/redo/notebook";
 import { chapterName } from "@/lib/redo/chapter-name";
+import { ownWords } from "@/lib/redo/reminder";
 import { todayFor } from "@/lib/redo/today";
 import { existsSync } from "node:fs";
 import { asCovers, coverItem, coverOf, COVER_PRICE, COVERS, SKINS } from "@/lib/redo/cover";
 import { ITEM_BY_ID } from "@/lib/game/items";
-import { kindCounts, KINDS, mixRound, ROUND, SKIN_LOOK, volumeOf } from "@/lib/redo/shelf";
+import { kindCounts, KINDS, mixRound, QUICK, quickRound, ROUND, SKIN_LOOK, volumeOf } from "@/lib/redo/shelf";
 import { ALL_REASONS, QUICK_REASONS, reasonOf, UNSURE } from "@/lib/redo/reasons";
 
 function row(id: string, code: string | null, n = Date.now(), chapter = "A"): BookItem {
   return { itemId: id, testId: id, chapterId: chapter, chapterTitle: "Chương 1",
     courseTitle: "Toán 12", label: "Câu 1", testTitle: "Bài", href: "/",
-    reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
+    unsure: false, reason: code, note: null, tries: 0, state: "open", dueAt: new Date(), wrongAt: new Date(n),
     doneAt: null, level: "CB", type: "SHORT_ANSWER", subs: [], gradable: true, twin: null, putAwayAt: null, area: { grade: 12, topic: null }, guess: null };
 }
 test("Giữ nội dung trong ngoặc nếu không phải nhãn phân môn", () => {
@@ -214,4 +215,22 @@ test("Tổng ôn: tối đa 10 câu, đan các chương, câu hay nhầm trướ
   a[11].doneAt = new Date();
   assert.equal(mixRound([a]).some((i) => i.itemId === "a11"), false, "câu đã làm lại đúng xếp sau cùng");
   assert.deepEqual(mixRound([]), []);
+});
+
+test("Ôn nhanh: tối đa ba câu, câu tới hẹn trước, chỉ một câu chưa biết làm, bỏ câu đã cất", () => {
+  const now = new Date("2027-01-10T12:00:00Z"), day = (n: number) => new Date(+now + n * 86400_000);
+  const due = (id: string, code: string, n: number, more: Partial<BookItem> = {}): BookItem => ({ ...row(id, code), dueAt: day(n), ...more });
+  const rows = [due("sau", "SO.BASIC", 2), due("moi1", "SO.NEW", -3), due("moi2", "SO.NEW", -2), due("quen", "SO.BASIC", -1),
+    due("cat", "SO.BASIC", -9, { putAwayAt: now }), due("xong", "SO.BASIC", -9, { doneAt: now, state: "done" })];
+  const ids = quickRound(rows, now).map((i) => i.itemId);
+  assert.equal(ids.length, QUICK);
+  assert.deepEqual(ids, ["moi1", "quen", "sau"]);
+  assert.deepEqual(quickRound(rows, now, new Set(ids)).map((i) => i.itemId), ["moi2", "xong"]);
+  assert.deepEqual(quickRound([], now), []);
+});
+test("Nhắc trước bài: lời em ghi ở đúng chương, chương khác thì không", () => {
+  const at = (n: number) => new Date(2027, 0, n);
+  const own = ownWords([{ reason: "SO.SLIP", at: at(1), note: "Xem lại dấu", here: true }, { reason: null, at: at(5), note: "Chương khác", here: false }], null);
+  assert.equal(own?.note, "Xem lại dấu");
+  assert.equal(ownWords([{ reason: "SO.SLIP", at: at(1), note: "Chương khác", here: false }], null), null);
 });

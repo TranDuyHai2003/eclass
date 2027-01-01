@@ -2,6 +2,7 @@
 import type { BookItem } from "./book";
 import { chapterName } from "./chapter-name";
 import { shelfOf, type ShelfKey } from "./notebook";
+import { isOptional } from "./traps";
 
 /** Từ khoá trong tên chương → tên in trên bìa, tranh ở public/so-loi/ke, màu gáy. Xếp từ riêng đến chung: "hàm số mũ" trước "hàm số" */
 const ART: readonly [RegExp, string, string, string][] = [
@@ -72,5 +73,26 @@ export function mixRound(books: readonly (readonly BookItem[])[]): BookItem[] {
   const rows = books.map((b) => b.filter((i) => i.gradable).sort((a, c) => done(a) - done(c) || KIND_KEYS.indexOf(shelfOf(a)) - KIND_KEYS.indexOf(shelfOf(c))));
   const round: BookItem[] = [];
   for (let k = 0; round.length < ROUND && rows.some((r) => r.length > k); k++) for (const r of rows) if (r[k] && round.length < ROUND) round.push(r[k]);
+  return round;
+}
+
+/** "Ôn nhanh": em không phải chọn, máy chọn sẵn mấy câu đáng làm lại nhất */
+export const QUICK = 3;
+/**
+ * Câu tới hẹn trước, rồi câu sắp tới hẹn, câu đã gạch nhờ ghi nhầm lẫn, câu hay; câu đã làm lại đúng xếp cuối.
+ * Hai câu liền nhau khác dạng khi được. Câu "Chưa biết làm" chỉ một câu một lượt nếu còn câu khác, để em không nản.
+ */
+export function quickRound(items: readonly BookItem[], now: Date, skip: ReadonlySet<string> = new Set()): BookItem[] {
+  const tier = (i: BookItem) => (i.doneAt && i.state !== "noted" ? 5 : i.state === "noted" ? 3 : i.saved && !i.unsure && +new Date(i.dueAt) === +new Date(i.wrongAt) ? 4 : isOptional(i.level) ? 2 : +new Date(i.dueAt) <= +now ? 0 : 1);
+  const left = items.filter((i) => i.gradable && !i.putAwayAt && !skip.has(i.itemId)).map((i) => ({ i, tier: tier(i), due: +new Date(i.dueAt) }))
+    .sort((a, b) => a.tier - b.tier || a.due - b.due);
+  const round: BookItem[] = [];
+  while (round.length < QUICK && left.length) {
+    const hard = round.some((r) => shelfOf(r) === "SO.NEW"), last = round.at(-1)?.topic;
+    const cost = (x: (typeof left)[number]) => Number(hard && shelfOf(x.i) === "SO.NEW") * 100 + x.tier * 10 + Number(!!last && x.i.topic === last);
+    const best = left.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    left.splice(left.indexOf(best), 1);
+    round.push(best.i);
+  }
   return round;
 }
