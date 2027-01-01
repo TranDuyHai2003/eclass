@@ -7,6 +7,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Home, MessageSquare, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { DEADLINE_SELECT, effectiveDueDate } from "@/lib/deadline";
+import { dueLabel } from "@/lib/due-label";
 import { getCourseGroup, groupArt, groupCover } from "@/lib/course-grade";
 import QuizEntryCard from "./_components/QuizEntryCard";
 import { isRedoEnabled } from "@/lib/redo/config";
@@ -85,7 +87,11 @@ export default async function WatchPage({
                 where: { userId: session.user.id },
               },
               test: {
-                select: { id: true, title: true, duration: true },
+                select: {
+                  id: true, title: true, duration: true, ...DEADLINE_SELECT,
+                  sections: { select: { _count: { select: { questions: true } } } },
+                  attempts: { where: { userId: session.user.id, completedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 1, select: { id: true, score: true } },
+                },
               },
               attachments: true,
               homeworkSubmissions: {
@@ -124,6 +130,16 @@ export default async function WatchPage({
       ? Math.round((completedInCourse / courseLessonIds.length) * 100)
       : 0;
 
+  const classId = (await prisma.user.findUnique({ where: { id: session.user.id }, select: { classId: true } }))?.classId;
+  // Hạn nộp hiện ở danh sách bài: chưa nộp mới nhắc, quá hạn hơn 8 ngày thì thôi (như trang chủ)
+  const now = new Date();
+  const dueText = (t: Parameters<typeof effectiveDueDate>[0]) => {
+    const due = effectiveDueDate(t, classId);
+    if (!due || now.getTime() - due.getTime() > 8 * 86_400_000) return null;
+    const { overdue, text } = dueLabel(due, now.getTime());
+    return overdue ? text : `Hạn nộp ${text}`;
+  };
+
   const courseData = {
     ...course,
     chapters: course.chapters.map((chap) => ({
@@ -131,7 +147,14 @@ export default async function WatchPage({
       lessons: chap.lessons.map((less) => ({
         ...less,
         isCompleted: !!less.progress[0]?.isCompleted,
-        test: less.test,
+        test: less.test && {
+          id: less.test.id,
+          title: less.test.title,
+          duration: less.test.duration,
+          questionCount: less.test.sections.reduce((n, x) => n + x._count.questions, 0),
+          attempt: less.test.attempts[0] ?? null,
+          due: less.test.attempts[0] ? null : dueText(less.test),
+        },
         attachments: less.attachments,
         hasHomework: less.hasHomework,
         homeworkVideoUrl: less.homeworkVideoUrl,

@@ -9,7 +9,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,7 +30,7 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "lesson-shots-"));
 fs.mkdirSync(SHOTS, { recursive: true });
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 const TAG = "e2e-lesson-";
 

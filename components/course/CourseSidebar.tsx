@@ -1,30 +1,24 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
-  Lock,
   CheckCircle,
-  Video,
   FileText,
-  HelpCircle,
   Layout,
-  Download,
-  BookOpen,
   Upload,
   Send,
   X,
   Eye,
   Loader2,
-  Play,
-  CirclePlay,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { submitHomework } from "@/actions/homework";
 import { useHomeworkUploads, type Preview } from "./useHomeworkUploads";
 import { attachmentName, openAttachment } from "@/lib/attachment-name";
+import { LessonCard, Rung } from "./LessonLadder";
 
 type Attachment = {
   id: string;
@@ -53,6 +47,11 @@ type Lesson = {
     id: string;
     title?: string | null;
     duration: number;
+    questionCount?: number;
+    /** Lượt đã nộp mới nhất của em */
+    attempt?: { id: string; score: number | null } | null;
+    /** Chữ hạn nộp, tính ở máy chủ (chỉ có khi em chưa nộp) */
+    due?: string | null;
   } | null;
 };
 
@@ -80,6 +79,16 @@ type CourseSidebarProps = {
   className?: string;
 };
 
+const scoreText = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+
+/** Dòng nhỏ dưới tên bài: việc gấp trước, rồi tới kết quả */
+function lessonNote({ test, isCompleted, type, isFree, videoUrl }: Lesson): [string, ("due" | "done")?] {
+  if (test?.due) return [test.due, "due"];
+  if (test?.attempt) return test.attempt.score === null ? ["Đã nộp, chờ chấm"] : [`Đã làm, ${scoreText(test.attempt.score)} điểm`, "done"];
+  if (isCompleted) return ["Đã hoàn thành", "done"];
+  return [type === "QUIZ" ? "Bài kiểm tra" : videoUrl ? "Bài giảng" : test ? "Bài tập" : isFree ? "Học thử" : "Tài liệu"];
+}
+
 export default function CourseSidebar({
   course,
   currentLessonId,
@@ -95,30 +104,20 @@ export default function CourseSidebar({
   // Session-aware chapter expansion state:
   // First time entering from outside / non-watch page -> all chapters start collapsed ({})
   // When switching lessons within watch page -> restore saved open chapters state
-  const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(
-    () => {
-      if (typeof window !== "undefined") {
-        try {
-          const lastPath = sessionStorage.getItem("eclass_last_visited_path");
-          const referrer = document.referrer || "";
-
-          const isFromWatchPath = !!(lastPath && lastPath.startsWith("/watch"));
-          const isFromWatchReferrer = referrer.includes("/watch/");
-
-          if (isFromWatchPath || isFromWatchReferrer) {
-            const savedState = sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
-            if (savedState) {
-              return JSON.parse(savedState);
-            }
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
-      // First time entering from non-watch page: start collapsed
-      return {};
-    },
-  );
+  // (đọc sau khi trang đã khớp với máy chủ; đọc ngay lúc dựng thì tải lại trang bị lệch nội dung)
+  const [openChapters, setOpenChapters] = useState<Record<string, boolean>>({});
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    try {
+      const fromWatch = sessionStorage.getItem("eclass_last_visited_path")?.startsWith("/watch") || document.referrer.includes("/watch/");
+      const saved = fromWatch && sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
+      if (saved) setOpenChapters(JSON.parse(saved));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [course.id]);
 
   // Save open chapters state & current watch path to sessionStorage
   useEffect(() => {
@@ -135,26 +134,20 @@ export default function CourseSidebar({
     }
   }, [openChapters, course.id]);
 
-  // Keep track of which lesson's content is expanded
-  const [expandedLessons, setExpandedLessons] = useState<
-    Record<string, boolean>
-  >(() => {
-    const initialState: Record<string, boolean> = {};
-    initialState[currentLessonId] = true;
-    return initialState;
-  });
+  // Mỗi lúc chỉ một bài mở; bài vừa đóng giữ nội dung tới hết hoạt ảnh
+  const [openLesson, setOpenLesson] = useState<string | null>(currentLessonId);
+  const [closingLesson, setClosingLesson] = useState<string | null>(null);
+  useEffect(() => {
+    if (!closingLesson) return;
+    const t = setTimeout(() => setClosingLesson(null), 240);
+    return () => clearTimeout(t);
+  }, [closingLesson]);
 
   const [activeHomeworkLessonId, setActiveHomeworkLessonId] = useState<string | null>(null);
   const [inlineAttachments, setInlineAttachments] = useState<{ name: string; url: string; size?: number }[]>([]);
   // Ảnh xem trước của ảnh vừa tải lên trong lần mở khung này (theo URL đã tải)
   const [previewByUrl, setPreviewByUrl] = useState<Record<string, Preview>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const homeworkStatusConfig = {
-    PENDING: { text: "Đang chờ duyệt", color: "text-amber-600", bg: "bg-amber-50", border: "border-amber-100" },
-    SATISFACTORY: { text: "Đạt yêu cầu", color: "text-emerald-600", bg: "bg-emerald-50", border: "border-emerald-100" },
-    UNSATISFACTORY: { text: "Chưa đạt yêu cầu", color: "text-rose-600", bg: "bg-rose-50", border: "border-rose-100" }
-  };
 
   // Chọn ảnh → hiện ngay từng dòng (ảnh xem trước nhúng sẵn trong JPEG), nén + tải lên trong nền
   const uploads = useHomeworkUploads((file, preview) => {
@@ -204,7 +197,7 @@ export default function CourseSidebar({
   // Sync expansion with active lesson when currentLessonId changes
   useEffect(() => {
     if (currentLessonId) {
-      setExpandedLessons((prev) => ({ ...prev, [currentLessonId]: true }));
+      setOpenLesson(currentLessonId);
     }
   }, [currentLessonId]);
 
@@ -213,7 +206,14 @@ export default function CourseSidebar({
   };
 
   const toggleLesson = (id: string) => {
-    setExpandedLessons((prev) => ({ ...prev, [id]: !prev[id] }));
+    setClosingLesson(openLesson);
+    setOpenLesson(openLesson === id ? null : id);
+  };
+
+  // Video đang mở sẵn ở trên: bấm lại thì cuộn lên chỗ video
+  const backToTop = (e: React.MouseEvent) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -254,7 +254,7 @@ export default function CourseSidebar({
       </div>
 
       {/* Course Curriculum - Refined Items */}
-      <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar p-3 sm:p-4 space-y-2">
+      <div data-lesson-scroll className="overflow-y-auto flex-1 min-h-0 custom-scrollbar p-3 sm:p-4 space-y-2">
         {course.chapters.map((chapter) => {
           const isOpen = !!openChapters[chapter.id];
           const doneInChapter = chapter.lessons.filter((l) => l.isCompleted).length;
@@ -328,240 +328,79 @@ export default function CourseSidebar({
 
             {/* Lessons List */}
             {isOpen && (
-              <div className="mt-2 ml-2 pl-3 border-l-2 border-blue-100 space-y-1 py-1 animate-in slide-in-from-left-2 duration-300">
+              <div className="mt-2.5 mb-3 space-y-2.5">
                 {chapter.lessons.map((lesson) => {
                   const isActive = lesson.id === currentLessonId;
                   const isLocked = !isEnrolled && !lesson.isFree;
-                  const isExpanded = !!expandedLessons[lesson.id];
-                  
-                  const isTutorialActive = searchParams?.get("v") === "homework" && isActive;
-                  const isMainVideoActive = isActive && !searchParams?.get("v");
-
-                  const hasExtras =
-                    (lesson.attachments && lesson.attachments.length > 0) ||
-                    lesson.test ||
-                    lesson.hasHomework ||
-                    !!lesson.homeworkVideoUrl;
+                  const isOpen = openLesson === lesson.id;
+                  const isTutorialActive = isActive && searchParams?.get("v") === "homework";
+                  const isMainActive = isActive && !searchParams?.get("v");
+                  const files = lesson.attachments ?? [];
+                  const { test, homeworkSubmission: sub } = lesson;
+                  const isExam = lesson.type === "QUIZ";
+                  const page = `/watch/${lesson.id}`;
+                  // Tài liệu PDF xem ngay trong trang bài; đang ở trang đó rồi thì mở tệp
+                  const pdfHere = lesson.type === "DOCUMENT" && !lesson.videoUrl && !isMainActive;
+                  const hwBadge = sub ? { PENDING: "Chờ duyệt", SATISFACTORY: "Đã đạt", UNSATISFACTORY: "Làm lại" }[sub.status] ?? "Đã nộp" : "Nộp";
+                  const [note, tone] = lessonNote(lesson);
 
                   return (
-                    <div key={lesson.id} className="space-y-1">
-                      <div
-                        className={cn(
-                          "flex items-center group rounded-2xl transition-all",
-                          isMainVideoActive
-                            ? "bg-blue-50 shadow-[inset_3px_0_0_0_#324FD6]"
-                            : "hover:bg-slate-50",
-                        )}
-                      >
-                        <Link
-                          href={isLocked ? `/courses/${course.id}` : `/watch/${lesson.id}`}
-                          onClick={(e) => {
-                            if (isMainVideoActive) {
-                              e.preventDefault();
-                              if (hasExtras) toggleLesson(lesson.id);
-                            }
-                            if (isLocked) {
-                               e.preventDefault();
-                               toast.error("Vui lòng chờ Admin kích hoạt tài khoản để học bài này.");
-                            }
-                          }}
-                          className={cn(
-                            "flex-1 min-w-0 flex items-center gap-x-3 py-2.5 px-3 text-sm transition-all",
-                            isMainVideoActive ? "text-blue-700" : "text-slate-600",
-                            isLocked && "opacity-60 cursor-not-allowed",
-                          )}
-                        >
-                          <div className="flex-shrink-0">
-                            {isMainVideoActive ? (
-                              <div className="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center text-white">
-                                <CirclePlay className="w-4 h-4" />
-                              </div>
-                            ) : isLocked ? (
-                              <div className="w-8 h-8 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">
-                                <Lock className="w-3.5 h-3.5" />
-                              </div>
-                            ) : (
-                              <div className="w-8 h-8 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 group-hover:bg-white group-hover:text-blue-500 transition-colors shadow-sm">
-                                {lesson.type === "QUIZ" ? (
-                                  <HelpCircle className="w-3.5 h-3.5" />
-                                ) : lesson.type === "DOCUMENT" ? (
-                                  <FileText className="w-3.5 h-3.5" />
-                                ) : (
-                                  <Play className="w-3.5 h-3.5" />
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="flex-1 min-w-0">
-                            <p
-                              className={cn(
-                                "font-bold text-sm line-clamp-2 leading-relaxed [clip-path:inset(0_0_3px)]",
-                                isMainVideoActive
-                                  ? "text-slate-900"
-                                  : "text-slate-600 group-hover:text-slate-900",
-                              )}
-                            >
-                              {lesson.title}
-                            </p>
-                            <div className="flex items-center gap-2 mt-1">
-                               <span className="text-xs font-semibold text-[#4C587E]">
-                                 {lesson.type === "QUIZ" ? "Kiểm tra" : lesson.type === "DOCUMENT" ? "Tài liệu PDF" : "Bài giảng"}
-                               </span>
-                               {lesson.isFree && !isEnrolled && (
-                                 <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Học thử</span>
-                               )}
-                            </div>
-                          </div>
-
-                          {lesson.isCompleted && !isActive && (
-                            <div className="w-5 h-5 bg-emerald-500 rounded-full flex shrink-0 items-center justify-center">
-                              <CheckCircle className="w-3 h-3 text-white" />
-                            </div>
-                          )}
-                        </Link>
-
-                        {hasExtras && (
-                          <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              toggleLesson(lesson.id);
+                    <LessonCard
+                      key={lesson.id}
+                      lessonId={lesson.id}
+                      title={lesson.title}
+                      sub={note}
+                      tone={tone}
+                      active={isActive}
+                      locked={isLocked}
+                      open={isOpen}
+                      closing={closingLesson === lesson.id && !isOpen}
+                      onToggle={() => (isLocked ? toast.error("Vui lòng chờ Admin kích hoạt tài khoản để học bài này.") : toggleLesson(lesson.id))}
+                    >
+                      {lesson.videoUrl && (
+                        <Rung kind="video" label="Video bài giảng" href={page} done={!!lesson.isCompleted && !isMainActive} action={isMainActive ? "Đang mở" : lesson.isCompleted ? "Xem lại" : "Xem"} onClick={isMainActive ? backToTop : undefined} />
+                      )}
+                      {files.map((f, i) => {
+                        const inPage = pdfHere && f.url === files.find((x) => /\.pdf$/i.test(x.url))?.url;
+                        return <Rung key={f.id} kind="file" label={files.length > 1 ? `Tài liệu ${i + 1}` : "Tài liệu"} note={files.length > 1 ? attachmentName(f) : undefined} action="Xem" href={inPage ? page : f.url} external={!inPage} />;
+                      })}
+                      {test && (
+                        <Rung
+                          kind="test"
+                          label={isExam ? "Làm bài kiểm tra" : "Làm bài tập"}
+                          note={test.attempt ? undefined : test.questionCount ? `${test.questionCount} câu` : undefined}
+                          main={!test.attempt}
+                          done={!!test.attempt}
+                          action={!test.attempt ? "Làm ngay" : test.attempt.score === null ? "Chờ chấm" : `${scoreText(test.attempt.score)} điểm`}
+                          href={test.attempt ? `${page}/results/${test.attempt.id}` : isExam && !isActive ? page : `${page}/quiz`}
+                        />
+                      )}
+                      {lesson.homeworkVideoUrl && (
+                        <Rung kind="practice" label="Video thực chiến" href={`${page}?v=homework`} action={isTutorialActive ? "Đang mở" : "Xem"} onClick={isTutorialActive ? backToTop : undefined} />
+                      )}
+                      {lesson.hasHomework && (
+                        <>
+                          <Rung
+                            kind="upload"
+                            label="Nộp bài chữa"
+                            action={hwBadge}
+                            done={!!sub && sub.status !== "UNSATISFACTORY"}
+                            expanded={activeHomeworkLessonId === lesson.id}
+                            onClick={() => {
+                              if (isUploading) return;
+                              resetUploadBox();
+                              if (activeHomeworkLessonId === lesson.id) {
+                                setActiveHomeworkLessonId(null);
+                                setInlineAttachments([]);
+                              } else {
+                                setActiveHomeworkLessonId(lesson.id);
+                                setInlineAttachments(sub?.attachments ?? []);
+                              }
                             }}
-                            className={cn(
-                              "w-10 h-10 rounded-xl flex items-center justify-center transition-all shrink-0 mr-1",
-                              (isExpanded || isTutorialActive) ? "text-blue-600" : "text-slate-300 hover:text-slate-600 hover:bg-slate-50",
-                            )}
-                          >
-                            <ChevronDown
-                              className={cn(
-                                "w-4 h-4 transition-transform duration-300",
-                                (isExpanded || isTutorialActive) && "rotate-180",
-                              )}
-                            />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Nested Content - Premium Styling */}
-                      {(isExpanded || isTutorialActive) && (hasExtras || lesson.videoUrl || lesson.homeworkVideoUrl) && (
-                        <div className="ml-8 pb-3 space-y-1.5 pr-2 animate-in fade-in slide-in-from-top-1 duration-300">
-                          {/* 1. File tài liệu */}
-                          {lesson.attachments && lesson.attachments.length > 0 && (
-                            <a
-                              href={lesson.attachments[0].url}
-                              target="_blank"
-                              className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-2xl hover:border-slate-200 hover:shadow-md transition-all group/sub"
-                            >
-                              <div className="w-7 h-7 bg-slate-50 text-slate-500 rounded-lg flex items-center justify-center shrink-0 group-hover/sub:bg-slate-900 group-hover/sub:text-white transition-colors">
-                                <FileText className="w-3.5 h-3.5" />
-                              </div>
-                              <span className="text-xs font-bold truncate text-slate-600 group-hover/sub:text-slate-900">
-                                File tài liệu bài học
-                              </span>
-                              <Download className="w-3 h-3 text-slate-300 ml-auto group-hover/sub:text-blue-600" />
-                            </a>
-                          )}
-
-                          {/* 2. Thực chiến bài tập về nhà */}
-                          {lesson.homeworkVideoUrl && (
-                            <Link
-                              href={`/watch/${lesson.id}?v=homework`}
-                              className={cn(
-                                "flex items-center gap-3 p-3 bg-white border rounded-2xl transition-all group/sub",
-                                isTutorialActive 
-                                  ? "border-blue-500 bg-blue-50/20 shadow-lg shadow-blue-500/5" 
-                                  : "border-slate-100 hover:border-blue-200"
-                              )}
-                            >
-                              <div className={cn(
-                                "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all",
-                                isTutorialActive ? "bg-blue-600 text-white" : "bg-slate-50 text-blue-500 group-hover/sub:bg-blue-500 group-hover/sub:text-white"
-                              )}>
-                                <Video className="w-3.5 h-3.5" />
-                              </div>
-                              <span className={cn(
-                                "text-xs font-bold",
-                                isTutorialActive ? "text-blue-700" : "text-slate-600 group-hover/sub:text-slate-900"
-                              )}>
-                                Thực chiến bài tập về nhà
-                              </span>
-                            </Link>
-                          )}
-
-                          {/* 3. Quiz */}
-                          {lesson.test && (
-                            <Link
-                              href={`/watch/${lesson.id}/quiz`}
-                              className="flex items-center gap-3 p-3 bg-white border border-slate-100 rounded-2xl hover:border-blue-200 transition-all group/sub"
-                            >
-                              <div className="w-7 h-7 bg-slate-50 text-blue-600 rounded-lg flex items-center justify-center shrink-0 group-hover/sub:bg-blue-500 group-hover/sub:text-white transition-colors">
-                                <BookOpen className="w-3.5 h-3.5" />
-                              </div>
-                              <div className="flex flex-col min-w-0">
-                                <span className="text-xs font-bold text-slate-600 group-hover/sub:text-slate-900 truncate">
-                                  {lesson.test.title || "Nộp bài tập & Chấm điểm"}
-                                </span>
-                                <span className="text-xs font-bold text-blue-600">
-                                  {lesson.test.title ? "Làm bài tập & Chấm điểm" : "Bài kiểm tra"}
-                                </span>
-                              </div>
-                            </Link>
-                          )}
-
-                          {/* 4. Homework Submission */}
-                          {lesson.hasHomework && (
-                            <div className="space-y-2">
-                              <button
-                                onClick={() => {
-                                  if (isUploading) return;
-                                  resetUploadBox();
-                                  if (activeHomeworkLessonId === lesson.id) {
-                                    setActiveHomeworkLessonId(null);
-                                    setInlineAttachments([]);
-                                  } else {
-                                    setActiveHomeworkLessonId(lesson.id);
-                                    if (lesson.homeworkSubmission?.attachments) {
-                                      setInlineAttachments(lesson.homeworkSubmission.attachments);
-                                    } else {
-                                      setInlineAttachments([]);
-                                    }
-                                  }
-                                }}
-                                className={cn(
-                                  "w-full flex items-center gap-3 p-3 bg-white border rounded-2xl transition-all group/sub",
-                                  activeHomeworkLessonId === lesson.id
-                                    ? "border-blue-500 bg-blue-50/10"
-                                    : "border-slate-100 hover:border-blue-200",
-                                  isUploading && "opacity-50 cursor-not-allowed"
-                                )}
-                              >
-                                <div className={cn(
-                                  "w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors",
-                                  activeHomeworkLessonId === lesson.id
-                                    ? "bg-blue-600 text-white"
-                                    : "bg-slate-50 text-blue-500 group-hover/sub:bg-blue-500 group-hover/sub:text-white"
-                                )}>
-                                  <Upload className="w-3.5 h-3.5" />
-                                </div>
-                                <span className="text-xs font-bold flex-1 text-left text-slate-600 group-hover/sub:text-slate-900">
-                                  Nộp lại bài chữa (Tự luận)
-                                </span>
-
-                                {lesson.homeworkSubmission && (
-                                   <div className={cn(
-                                     "px-2 py-0.5 rounded-md text-xs font-extrabold border shrink-0",
-                                     homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].bg,
-                                     homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].color,
-                                     homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].border
-                                   )}>
-                                      {homeworkStatusConfig[lesson.homeworkSubmission.status as keyof typeof homeworkStatusConfig].text}
-                                   </div>
-                                )}
-                              </button>
-
+                          />
                               {/* Inline Uploader Box */}
                               {activeHomeworkLessonId === lesson.id && (
-                                <div className="p-4 bg-slate-50/50 rounded-2xl border border-blue-100 space-y-3 animate-in slide-in-from-top-2 duration-300">
+                                <div className="relative z-[1] min-w-0 rounded-2xl bg-white p-3.5 space-y-3">
                                   {/* Giáo viên nhận xét */}
                                   {lesson.homeworkSubmission?.feedback && (
                                     <div className="p-3 bg-blue-50/50 rounded-xl border border-blue-100 space-y-1.5">
@@ -708,11 +547,13 @@ export default function CourseSidebar({
                                   )}
                                 </div>
                               )}
-                            </div>
-                          )}
-                        </div>
+                        </>
                       )}
-                    </div>
+                      {/* Bài không có bậc nào dẫn vào trang bài (thảo luận, nút hoàn thành) thì để một lối vào */}
+                      {!isActive && !lesson.videoUrl && !(pdfHere && files.some((f) => /\.pdf$/i.test(f.url))) && !(isExam && test && !test.attempt) && (
+                        <Link href={page} className="relative z-[1] justify-self-center rounded-xl bg-[#1B2D90] px-4 py-2 text-sm font-semibold text-white underline decoration-white/50 underline-offset-4">Vào trang bài học</Link>
+                      )}
+                    </LessonCard>
                   );
                 })}
               </div>
