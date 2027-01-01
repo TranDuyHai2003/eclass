@@ -25,8 +25,6 @@ export function isPointsEnabled() {
 export const POINTS = {
   /** Nộp bài kiểm tra / bài tập trắc nghiệm (lần đầu) — tắt từ 26/11 (trước 300) */
   testSubmit: 0,
-  /** Nộp sau hạn — tắt (trước 150) */
-  testSubmitLate: 0,
   /** Nộp đúng hạn bài kiểm tra — tắt (trước 150) */
   onTimeBonus: 0,
   /** Phải làm ít nhất tỉ lệ này số câu mới được xu nộp bài (chống nộp trắng lấy xu) */
@@ -42,7 +40,7 @@ export const POINTS = {
   /** Đề thi cuối khoá: xu nộp bài riêng, thưởng điểm cao nhân hệ số */
   finalTestSubmit: 0,
   finalScoreMultiplier: 2,
-  /** Bài tập về nhà (nộp ảnh): chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → nộp là cộng) */
+  /** Bài tập về nhà (nộp ảnh): chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → bài giao trong 30 ngày) */
   homeworkSubmit: 100,
   /** Chấm Đạt bài nộp online — tắt (thay bằng duyệt chữa bài trên lớp) */
   homeworkPass: 0,
@@ -136,7 +134,7 @@ export const earningRules = (): { label: string; points: string; note?: string }
       note: "Có chữa / Chữa đủ, tốt — thầy kiểm tra vở trên lớp",
     },
     { on: true, label: "Mã quà tặng", points: "Xu / Ngọc", note: "Thầy phát mã — nhập ở Tiệm quà → Thẻ cào, mỗi mã dùng một lần" },
-    { on: POINTS.testSubmit > 0, label: "Nộp bài kiểm tra", points: `+${fmt(POINTS.testSubmit)}`, note: `Nộp sau hạn +${fmt(POINTS.testSubmitLate)}. Cần làm ít nhất một nửa số câu` },
+    { on: POINTS.testSubmit > 0, label: "Nộp bài kiểm tra", points: `+${fmt(POINTS.testSubmit)}`, note: "Nộp sau hạn không có xu. Cần làm ít nhất một nửa số câu" },
     { on: POINTS.onTimeBonus > 0, label: "Nộp bài kiểm tra đúng hạn", points: `+${fmt(POINTS.onTimeBonus)}` },
     {
       on: POINTS.scoreTiers.some((t) => t.points > 0),

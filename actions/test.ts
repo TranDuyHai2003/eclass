@@ -7,6 +7,8 @@ import { auth } from "@/auth";
 import { commitTempFile } from "@/lib/b2";
 import { checkAnswerMatch, checkSubQuestionCorrect } from "@/lib/answer-match";
 import { reconcileXuSafely } from "@/lib/points/reconcile";
+import { setAutoDeadlines } from "@/lib/auto-deadline";
+import { applyTestDeadlines, type DeadlineInput } from "@/lib/test-deadlines";
 import { applyTestMatrix } from "@/lib/test-matrix";
 import { regradeAllAttempts } from "@/lib/test-regrade";
 import { syncRedoForAttempt } from "@/lib/redo/service";
@@ -41,6 +43,8 @@ export async function upsertTest(
     audioUrl?: string;
     dueDate?: Date | null;
   },
+  /** Hạn từng lớp thầy thấy trên trình soạn đề (ô trống = không hạn); không gửi = đề mới thì web tự đặt (lib/auto-deadline.ts) */
+  classDeadlines?: DeadlineInput[],
 ) {
   const demoBlocked = await demoGuard();
   if (demoBlocked) return demoBlocked;
@@ -96,6 +100,11 @@ export async function upsertTest(
       lesson: { connect: { id: lessonId } },
     },
   });
+
+  if (classDeadlines?.length) {
+    const r = await applyTestDeadlines(test.id, classDeadlines);
+    if (!r.ok) return { success: false, error: `Đề đã lưu, nhưng hạn theo lớp chưa lưu được: ${r.error}` };
+  } else if (!existingTest && test.type === "HOMEWORK" && !test.dueDate) await setAutoDeadlines(lessonId);
 
   // Đổi / gia hạn hạn chung trong trình soạn đề → cộng bù +xu BTVN cho bạn đã nộp trước hạn mới (rà soát 01/12)
   await reconcileXuSafely({ testId: test.id, lessonId });
@@ -632,6 +641,8 @@ export async function mapTestToLesson(testId: string, lessonId: string) {
       courseId: null,
     },
   });
+  // Đề từ kho vừa thành BTVN của bài học này (gắn lại đúng bài cũ thì không đặt lại hạn)
+  if (test.type === "HOMEWORK" && test.lessonId !== lessonId) await setAutoDeadlines(lessonId);
 
   revalidatePath("/teacher/tests");
   return { success: true };

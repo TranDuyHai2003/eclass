@@ -21,6 +21,15 @@ export function effectiveDueDate(test: TestWithDeadlines, classId: string | null
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * Hạn của đề BTVN làm online: hạn lớp của đề → hạn lớp của bài học (đặt ở trang Duyệt chữa bài trước khi có đề) → hạn chung.
+ * Đề thi gắn bài học không theo hạn BTVN của bài.
+ */
+export function onlineDueDate(test: TestWithDeadlines & { type: string }, lessonDeadlines: DeadlineRow[] | null | undefined, classId: string | null | undefined): Date | null {
+  const deadlines = [...(test.deadlines ?? []), ...(test.type === "HOMEWORK" ? (lessonDeadlines ?? []) : [])];
+  return effectiveDueDate({ dueDate: test.dueDate, deadlines }, classId);
+}
+
 export type DueStatus = "none" | "on-time" | "late";
 
 /** Trạng thái nộp so với hạn tại thời điểm `now` */

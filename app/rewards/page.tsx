@@ -12,6 +12,7 @@ import type { ManageData } from "@/components/shop/ah/RewardManager";
 import { getStudentPointsPage } from "@/lib/points/queries";
 import { expireStaleRedemptions } from "@/lib/points/redemption";
 import { getStudentHomeExtras, getVisibleCourseIds } from "@/lib/home/student-home";
+import { getSubmitList } from "@/lib/home/submit-list";
 import { getGrades, getLeaderboard, getMyRank } from "@/lib/game/leaderboard";
 import { isGachaEnabled, pullsToday } from "@/lib/game/gacha";
 import { weeklyChallenge } from "@/lib/game/weekly-challenge";
@@ -49,7 +50,12 @@ export default async function RewardsPage({ searchParams }: { searchParams: Prom
   const quests = await getQuestProgress(uid).catch(() => []);
   const myGrade = me?.studyClass?.grade ?? null;
   const [extras, myRank, ...boardRows] = await Promise.all([
-    getVisibleCourseIds(uid).then((ids) => getStudentHomeExtras(uid, ids, 6)).catch(() => ({ todo: [], todoTotal: 0, recent: [] })),
+    getVisibleCourseIds(uid)
+      .then(async (ids) => {
+        const [{ recent }, list] = await Promise.all([getStudentHomeExtras(uid, ids, 6), getSubmitList(uid, ids)]);
+        return { recent, ...list };
+      })
+      .catch(() => ({ todo: [], todoTotal: 0, recent: [] })),
     myGrade ? getMyRank(uid, { grade: myGrade }, "all").catch(() => null) : Promise.resolve(null),
     ...grades.map((g) => getLeaderboard({ grade: g }, "all", 20).catch(() => [])),
   ]);

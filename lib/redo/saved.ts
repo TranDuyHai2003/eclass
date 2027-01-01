@@ -1,16 +1,15 @@
-/** Câu em tự lưu vào sổ và bìa sổ. Câu sai đã tự vào sổ (RedoItem) nên ở đây chỉ nhận câu khác */
+/** Câu làm đúng em tự lưu vào sổ, và bìa sổ. Câu sai em lưu thì nằm ở RedoItem (`keepRedo` ở service.ts) */
 import { prisma } from "@/lib/prisma";
 import { isRedoEnabled, redoClassOpen } from "./config";
 import type { Tx } from "@/lib/points/engine";
 import { NO_NAME, SKINS, asCovers, coverItem, type CoverInfo } from "./cover";
-import { gradeRedo, isComplete, rightText, type RedoAnswer } from "./logic";
+import { answerText, gradeRedo, isComplete, nextDue, rightText, type RedoAnswer } from "./logic";
 import { ownedCovers } from "./shop";
 import { hasXu } from "@/lib/points/shop-access";
 import { isPointsEnabled } from "@/lib/points/config";
-import { NOTE_MAX } from "./reasons";
-import { SAVED, twinsFor, visible } from "./book";
+import { NOTE_MAX, cleanNote, reasonOf } from "./reasons";
+import { SAVED, inBook, twinsFor, visible } from "./book";
 import { twinSelect } from "./hints";
-import { reasonOf } from "./reasons";
 import { answerRedo, redoCounts } from "./service";
 
 export interface SavedMark { note: string | null }
@@ -96,29 +95,67 @@ export async function homeBook(userId: string): Promise<HomeBook | null> {
 export type Practised = { success: true; correct: boolean; /** Đáp án đúng */ right: string } | { success: false; error: string };
 
 /**
- * Em ôn một câu trong sổ, hoặc làm câu tương tự của nó (`twin`). Câu sai đã tới hẹn thì ghi như lúc làm lại;
- * câu chưa tới hẹn và câu tương tự chỉ chấm, không ghi, để không ai dò đáp án rồi được tính là đã làm lại đúng.
+ * Em ôn một câu trong sổ, hoặc làm câu tương tự của nó (`twin`). `answer` null = em bấm "Chưa làm được".
+ * Câu sai đã tới hẹn thì ghi như lúc làm lại. Câu chưa tới hẹn mà đúng thì chỉ chấm, để không ai dò đáp án rồi được tính là đã làm lại đúng;
+ * câu đã gạch mà nay làm sai thì mở ra, ba ngày sau hẹn lại.
  */
-export async function practise(userId: string | null, itemId: string, answer: RedoAnswer, twin = false, now = new Date()): Promise<Practised> {
+export async function practise(userId: string | null, itemId: string, answer: RedoAnswer | null, twin = false, now = new Date()): Promise<Practised> {
   if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
   // `userId` = null: thầy xem thử, chấm mà không ghi
   const mine = { ...(userId ? { userId } : {}), ...visible };
   const question = { select: { ...twinSelect, hint: { select: { twin: { select: twinSelect } } } } } as const;
   const id = itemId.startsWith(SAVED) ? itemId.slice(SAVED.length) : null;
   const kept = id ? await prisma.savedQuestion.findFirst({ where: { id, ...mine }, select: { userId: true, question } }) : null;
-  const item = id ? null : await prisma.redoItem.findFirst({ where: { id: itemId, ...mine }, select: { userId: true, question, doneAt: true, dueAt: true } });
+  const item = id ? null : await prisma.redoItem.findFirst({ where: { id: itemId, ...mine, ...inBook }, select: { userId: true, question, doneAt: true, dueAt: true } });
   const row = kept ?? item;
   const other = row?.question.hint?.twin;
   if (!row || (twin && !(other && (await twinsFor(row.userId, [row])).has(other.id)))) return lost;
   const q = twin ? other! : row.question;
-  if (!isComplete(q, answer)) return { success: false, error: "Em trả lời đủ câu này đã nhé." };
-  const correct = gradeRedo(q, answer);
-  if (userId && !twin && item && !item.doneAt && item.dueAt <= now) {
-    const r = await answerRedo(userId, itemId, answer, now);
-    if (!r.success) return r;
+  if (answer && !isComplete(q, answer)) return { success: false, error: "Em trả lời đủ câu này đã nhé." };
+  const correct = !!answer && gradeRedo(q, answer);
+  if (userId && item) {
+    if (!item.doneAt && item.dueAt <= now && !twin) {
+      const r = await answerRedo(userId, itemId, answer, now);
+      if (!r.success) return r;
+    } else if (item.doneAt ? !correct : item.dueAt <= now) {
+      await prisma.$transaction(async (tx) => {
+        // Điều kiện nằm trong câu cập nhật: bấm hai lần hoặc mở hai máy chỉ tính một
+        const r = await tx.redoItem.updateMany({
+          where: { id: itemId, userId, ...visible, ...inBook, ...(item.doneAt ? { doneAt: { not: null } } : { doneAt: null, dueAt: { lte: now } }) },
+          data: { tries: { increment: 1 }, unsure: false, ...(correct ? { doneAt: now } : { doneAt: null, selfClosed: false, putAwayAt: null, dueAt: nextDue(now), remindedAt: null }) },
+        });
+        if (r.count) await tx.redoTry.create({ data: { itemId, answer: answer && `${twin ? "Câu tương tự: " : ""}${answerText(q, answer)}`, correct, createdAt: now } });
+      });
+    }
   }
-  if (userId && !twin && id && correct) await prisma.savedQuestion.updateMany({ where: { id, userId }, data: { doneAt: now } });
+  if (userId && id) await prisma.savedQuestion.updateMany({ where: { id, userId }, data: correct ? { doneAt: now, unsure: false } : { doneAt: null, dueAt: nextDue(now), unsure: false } });
   return { success: true, correct, right: rightText(q) };
+}
+
+type Kept = { success: true } | { success: false; error: string };
+/** "Chưa chắc": ba ngày sau câu quay lại. `twin` = lượt vừa rồi em làm câu tương tự, nên lượt sau lại làm câu gốc */
+export async function askAgain(userId: string, itemId: string, twin: boolean, now = new Date()): Promise<Kept> {
+  if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
+  const data = { doneAt: null, putAwayAt: null, dueAt: nextDue(now), unsure: !twin };
+  const r = itemId.startsWith(SAVED)
+    ? await prisma.savedQuestion.updateMany({ where: { id: itemId.slice(SAVED.length), userId, ...visible }, data })
+    : await prisma.redoItem.updateMany({ where: { id: itemId, userId, ...visible, ...inBook }, data: { ...data, selfClosed: false, remindedAt: null } });
+  return r.count ? { success: true } : lost;
+}
+
+/** Điều em cần nhớ ở một câu. Chỉ đổi lời ghi, không đụng lý do và ngày hẹn */
+export async function writeNote(userId: string, itemId: string, text: string): Promise<Kept> {
+  if (!isRedoEnabled()) return { success: false, error: "Sổ đang tạm đóng." };
+  const note = cleanNote(text);
+  if (itemId.startsWith(SAVED)) return (await prisma.savedQuestion.updateMany({ where: { id: itemId.slice(SAVED.length), userId, ...visible }, data: { note } })).count ? { success: true } : lost;
+  const row = await prisma.redoItem.findFirst({ where: { id: itemId, userId, ...visible, ...inBook }, select: { questionId: true } });
+  if (!row) return lost;
+  // Câu này em từng tự lưu kèm ghi chú: đổi cả hai chỗ để không lệch nhau
+  await prisma.$transaction([
+    prisma.redoItem.updateMany({ where: { id: itemId, userId }, data: { note } }),
+    prisma.savedQuestion.updateMany({ where: { userId, questionId: row.questionId }, data: { note } }),
+  ]);
+  return { success: true };
 }
 
 /** "Em chắc rồi": cất câu khỏi sổ, thôi nhắc. `away` = false là lấy lại, câu về đúng trạng thái trước lúc cất */
@@ -130,7 +167,7 @@ export async function putAway(userId: string, itemId: string, away: boolean, now
   }
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "RedoItem" WHERE "id" = ${itemId} FOR UPDATE`;
-    const i = await tx.redoItem.findFirst({ where: { id: itemId, userId, ...visible }, select: { doneAt: true, selfClosed: true, reason: true, tries: true } });
+    const i = await tx.redoItem.findFirst({ where: { id: itemId, userId, ...visible, ...inBook }, select: { doneAt: true, selfClosed: true, reason: true, tries: true } });
     if (!i) return lost;
     // Chưa làm lại đúng mà cất thì gạch như câu ghi nhầm lẫn; lấy lại thì mở ra, trừ câu vốn đã gạch nhờ ghi nhầm lẫn
     const reopen = !away && i.selfClosed && !(reasonOf(i.reason)?.group.careless && i.tries === 0);

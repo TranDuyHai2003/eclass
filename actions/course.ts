@@ -1,6 +1,7 @@
 "use server";
 
 import { demoGuard } from "@/lib/demo";
+import { deadlineText, setAutoDeadlines } from "@/lib/auto-deadline";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
@@ -747,10 +748,14 @@ export async function updateLesson(
   }
 
   // 2. Cập nhật Lesson
+  const before = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { hasHomework: true } });
   const lesson = await prisma.lesson.update({
     where: { id: lessonId },
     data, // Bây giờ 'data' đã hợp lệ vì có 'isFree' trong type định nghĩa ở trên
   });
+
+  // Vừa bật "Yêu cầu nộp bài tập" → web tự đặt hạn theo lịch lớp
+  const due = data.hasHomework && !before?.hasHomework ? await setAutoDeadlines(lessonId) : [];
 
   // 3. Revalidate cache
   const chapter = await prisma.chapter.findUnique({
@@ -762,7 +767,7 @@ export async function updateLesson(
     revalidatePath(`/teacher/courses/${chapter.courseId}`);
   }
 
-  return { success: true };
+  return { success: true, due: deadlineText(due), dueHref: `/teacher/homework/check?class=${due[0]?.classId}&lesson=${lessonId}` };
 }
 
 export async function deleteLesson(lessonId: string) {

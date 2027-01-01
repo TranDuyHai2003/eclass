@@ -144,6 +144,10 @@ export function LessonEditModal({
       return false;
     }
     onSuccess(data);
+    if ("due" in res && res.due) {
+      const href = res.dueHref;
+      toast.success(`Web đã đặt hạn nộp: ${res.due}`, { duration: 10000, action: { label: "Sửa", onClick: () => window.open(href, "_blank") } });
+    }
     return true;
   };
 

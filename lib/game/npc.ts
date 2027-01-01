@@ -43,8 +43,8 @@ export function buildNpcLines(c: NpcContext): string[] {
   if ((c.todoCount ?? 0) > 0 && !c.overdue?.length && !c.dueSoon?.length) {
     lines.push(
       POINTS.homeworkSubmit > 0
-        ? `Còn ${c.todoCount} bài chưa làm trong lộ trình — bài tập về nhà nộp đúng hạn là +${fmt(POINTS.homeworkSubmit)} xu đó ${me} 📝`
-        : `Còn ${c.todoCount} bài chưa làm trong lộ trình — làm dần thôi ${me} 📝`,
+        ? `Còn ${c.todoCount} bài cần nộp, nộp kịp hạn là +${fmt(POINTS.homeworkSubmit)} xu đó ${me} 📝`
+        : `Còn ${c.todoCount} bài cần nộp — làm dần thôi ${me} 📝`,
     );
   }
   if (c.nextLevel && c.nextLevel.toNext <= 1000) lines.push(`Chỉ còn ${fmt(c.nextLevel.toNext)} xu nữa là lên danh hiệu "${c.nextLevel.name}" rồi! 🎉`);

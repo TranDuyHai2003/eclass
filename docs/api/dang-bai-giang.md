@@ -151,7 +151,7 @@ PUT /api/v1/lessons/{lessonId}/test
 | `type` | không | `HOMEWORK` (BTVN — có xu nộp đúng hạn, mặc định) hoặc `EXAM` (đề kiểm tra) |
 | `showAnswers` | không | cho xem đáp án sau khi nộp (mặc định `true`) |
 | `explanation` | không | link PDF lời giải (lấy từ `PUT /files`) |
-| `dueDate` | không | hạn chung, `"2026-12-20T23:59"` = giờ Việt Nam; `null` = bỏ hạn |
+| `dueDate` | không | hạn chung, `"2026-12-20T23:59"` = giờ Việt Nam; `null` = không hạn. Đề BTVN **mới** mà không gửi `dueDate` → web tự đặt hạn cho từng lớp theo lịch học (buổi cùng thứ tuần sau), xem `classDeadlines` trong kết quả. Đăng loạt đề luyện thì gửi `null` |
 
 `sections`: mảng các phần, mỗi phần `{ "name": "...", "questions": [ ... ] }`. Mỗi câu:
 

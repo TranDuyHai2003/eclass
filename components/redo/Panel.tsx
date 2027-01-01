@@ -29,22 +29,3 @@ export function Panel({ title, kicker, side, small = false, foot, onClose, child
       </div>
     </div>, document.body);
 }
-
-/** Hỏi lại một lần trước khi cất */
-export function Ask({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    box.current?.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
-  }, [onClose]);
-  return createPortal(<div className="ks hoi" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}><div ref={box} tabIndex={-1} role="alertdialog" aria-modal="true" aria-label="Hỏi lại trước khi cất" data-testid="ask">{children}</div></div>, document.body);
-}
-
-/** Bạn nhỏ rủ em làm tiếp */
-export function Buddy({ say, children }: { say: string; children?: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [say]);
-  return <div className="chi" ref={box} role="status" data-testid="buddy"><i aria-hidden /><div className="noi">{say}{children && <div className="nut">{children}</div>}</div></div>;
-}

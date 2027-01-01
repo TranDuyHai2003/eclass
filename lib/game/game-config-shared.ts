@@ -73,7 +73,7 @@ export function normalizeItemPrices(input: unknown): { data: ItemPrices } | { er
 /* ============================== Mức xu các hoạt động ============================== */
 
 type MutablePoints = {
-  testSubmit: number; testSubmitLate: number; onTimeBonus: number;
+  testSubmit: number; onTimeBonus: number;
   scoreTiers: { min: number; points: number }[];
   breakthrough: { points: number };
   finalTestSubmit: number; finalScoreMultiplier: number;
@@ -105,7 +105,6 @@ export const EARNING_FIELDS: EarningField[] = [
   { key: "reviewFull", group: "Bài tập về nhà", label: "Thầy duyệt: Chữa đủ, tốt", min: 0, max: 100_000, get: () => P.homeworkReview.full, set: (v) => (P.homeworkReview.full = v) },
   { key: "homeworkPass", group: "Bài tập về nhà", label: "Bài nộp online được chấm Đạt", min: 0, max: 100_000, get: () => P.homeworkPass, set: (v) => (P.homeworkPass = v) },
   { key: "testSubmit", group: "Bài kiểm tra", label: "Nộp bài (đúng / chưa có hạn)", min: 0, max: 100_000, get: () => P.testSubmit, set: (v) => (P.testSubmit = v) },
-  { key: "testSubmitLate", group: "Bài kiểm tra", label: "Nộp sau hạn", min: 0, max: 100_000, get: () => P.testSubmitLate, set: (v) => (P.testSubmitLate = v) },
   { key: "onTimeBonus", group: "Bài kiểm tra", label: "Thưởng nộp đúng hạn", min: 0, max: 100_000, get: () => P.onTimeBonus, set: (v) => (P.onTimeBonus = v) },
   { key: "score10", group: "Điểm cao", label: "Điểm 10", min: 0, max: 100_000, ...tier(0) },
   { key: "score85", group: "Điểm cao", label: "Điểm từ 8,5", min: 0, max: 100_000, ...tier(1) },
@@ -127,8 +126,8 @@ export const EARNING_FIELDS: EarningField[] = [
   { key: "manualMax", group: "Giới hạn", label: "Thầy thưởng tối đa mỗi lần", min: 0, max: 100_000, get: () => P.manual.maxPerGrant, set: (v) => (P.manual.maxPerGrant = v) },
 ];
 const FIELD_BY_KEY = new Map(EARNING_FIELDS.map((f) => [f.key, f]));
-/** Mục đã bỏ (cấu hình cũ trong DB có thể còn) → bỏ qua khi lưu, không báo lỗi. manualDaily: trần thưởng tay / ngày, bỏ 14/12/2026; focusBlock, focusDaily: xu vườn theo khối 25 phút, bỏ 01/01/2027 */
-const RETIRED_KEYS = new Set(["manualDaily", "focusBlock", "focusDaily"]);
+/** Mục đã bỏ (cấu hình cũ trong DB có thể còn) → bỏ qua khi lưu, không báo lỗi. manualDaily: trần thưởng tay / ngày, bỏ 14/12/2026; focusBlock, focusDaily: xu vườn theo khối 25 phút, bỏ 01/01/2027; testSubmitLate: xu nộp sau hạn, bỏ 01/01/2027 */
+const RETIRED_KEYS = new Set(["testSubmitLate", "manualDaily", "focusBlock", "focusDaily"]);
 /** Giá trị gốc trong code (chụp lúc nạp module, trước khi áp cấu hình) */
 export const EARNING_DEFAULTS: Record<string, number> = Object.fromEntries(EARNING_FIELDS.map((f) => [f.key, f.get()]));
 

@@ -9,9 +9,9 @@ import { canRedo, carelessLost, gradeRedo, isComplete, nextDue, questionLabel } 
 import { ALL_REASONS, GROUPS, cleanNote, countReasons, groupByError, reasonOf, reasonsIn, topDetail } from "@/lib/redo/reasons";
 import { areaOf } from "@/lib/redo/topics";
 import { SAVED, getErrorBook, notesForAttempt, questionSheet } from "@/lib/redo/book";
-import { coverInfo, practise, putAway, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
+import { coverInfo, practise, askAgain, writeNote, putAway, saveCover, saveQuestion, savedForAttempt } from "@/lib/redo/saved";
 import { buyCover } from "@/lib/redo/shop";
-import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
+import { answerRedo, countRedoDue, getRedoDeck, noteRedo, healRedo, keepRedo, redoCounts, sendRedoReminders, syncRedoForAttempt } from "@/lib/redo/service";
 import { redoClassOpen } from "@/lib/redo/config";
 import { LATEST, getRedoReport, turnout } from "@/lib/redo/report";
 import { getTraps, saveTraps } from "@/lib/lesson-api";
@@ -65,6 +65,12 @@ async function setup(opts: { showAnswers?: boolean; right?: number[]; role?: "ST
   return { user, t, questions, attempt };
 }
 const itemOf = (userId: string, questionId: string) => prisma.redoItem.findUniqueOrThrow({ where: { userId_questionId: { userId, questionId } }, include: { logs: true } });
+/** Em nộp bài rồi lưu hết câu sai vào sổ ngay tối đó */
+async function take(s: { user: { id: string }; attempt: { id: string } }) {
+  const added = await syncRedoForAttempt(s.attempt.id);
+  for (const i of await prisma.redoItem.findMany({ where: { attemptId: s.attempt.id }, select: { id: true } })) assert.ok((await keepRedo(s.user.id, i.id, SUBMIT)).success);
+  return added;
+}
 
 describe("phần tính toán", () => {
   test("hẹn 0:00 giờ Việt Nam ngày thứ ba, kể cả nộp sát nửa đêm", () => {
@@ -108,7 +114,7 @@ describe("phần tính toán", () => {
 describe("từ lúc nộp tới lúc gạch câu", () => {
   test("chỉ ghi câu sai máy chấm được, ba ngày sau mới hiện, không lộ đáp án", async () => {
     const s = await setup({ right: [1] });
-    assert.equal(await syncRedoForAttempt(s.attempt.id), 2);
+    assert.equal(await take(s), 2);
     assert.equal(await syncRedoForAttempt(s.attempt.id), 0, "gọi lại không tạo trùng");
     assert.equal(await countRedoDue(s.user.id, new Date(DUE.getTime() - 1000)), 0);
     assert.equal(await countRedoDue(s.user.id, DUE), 2);
@@ -120,7 +126,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 
   test("đúng thì gạch, sai thì hẹn thêm ba ngày; điểm, xu và bài cũ không đổi", async () => {
     const s = await setup({ right: [1] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const [q1, , q3] = s.questions;
     const before = await prisma.studentAttempt.findUnique({ where: { id: s.attempt.id }, include: { answers: { orderBy: { id: "asc" } } } });
 
@@ -149,7 +155,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 
   test("trả lời thiếu thì chưa tính lượt; 'Chưa làm được' tính là sai", async () => {
     const s = await setup({ right: [1, 2] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const id = (await itemOf(s.user.id, s.questions[0].id)).id;
     assert.equal((await answerRedo(s.user.id, id, { value: " " }, DUE)).success, false);
     assert.equal((await itemOf(s.user.id, s.questions[0].id)).tries, 0);
@@ -161,7 +167,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
   test("bấm hai lần cùng lúc chỉ tính một; bạn khác không làm hộ được", async () => {
     const s = await setup({ right: [1, 2] });
     const other = await fx.user();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const id = (await itemOf(s.user.id, s.questions[0].id)).id;
     assert.equal((await answerRedo(other.id, id, { value: "B" }, DUE)).success, false);
     const r = await Promise.all([answerRedo(s.user.id, id, { value: "A" }, DUE), answerRedo(s.user.id, id, { value: "B" }, DUE)]);
@@ -176,13 +182,14 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     const id = (await itemOf(hidden.user.id, hidden.questions[0].id)).id;
     assert.equal((await answerRedo(hidden.user.id, id, { value: "B" }, DUE)).success, false);
     await prisma.test.update({ where: { id: hidden.t.id }, data: { showAnswers: true } });
-    assert.equal(await countRedoDue(hidden.user.id, DUE), 3, "thầy mở đáp án thì hiện ra");
+    await take(hidden);
+    assert.equal(await countRedoDue(hidden.user.id, DUE), 3, "thầy mở đáp án thì em lưu được");
     for (const o of [{ isDemo: true }, { role: "TEACHER" as const }]) assert.equal(await syncRedoForAttempt((await setup(o)).attempt.id), 0);
   });
 
   test("thầy sửa đáp án rồi chấm lại: em hoá ra đúng thì câu tự mất", async () => {
     const s = await setup({ right: [1, 2] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     assert.equal(await countRedoDue(s.user.id, DUE), 1);
     await prisma.question.update({ where: { id: s.questions[0].id }, data: { correctAnswer: "C" } });
     await regradeAllAttempts(s.t.id);
@@ -208,7 +215,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 
   test("thầy mở lại bài: đang làm dở thì không xem, không làm lại được; nộp lại thì theo bài mới", async () => {
     const s = await setup();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const id = async (i: number) => (await itemOf(s.user.id, s.questions[i].id)).id;
     await answerRedo(s.user.id, await id(0), { value: "A" }, EVENING);
     await answerRedo(s.user.id, await id(1), { value: "0,5" }, EVENING);
@@ -240,7 +247,7 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
 
   test("ghi lỗi lúc nộp lại: em ghi lý do thì sổ theo lần nộp mới trước, dò bù không xoá, không giữ kết quả lượt cũ", async () => {
     const s = await setup({ right: [2] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const id = async (i: number) => (await itemOf(s.user.id, s.questions[i].id)).id;
     assert.ok((await answerRedo(s.user.id, await id(0), { value: "B" }, EVENING)).success); // làm lại đúng
     await noteRedo(s.user.id, await id(1), { reason: "TINH.MOVE" }, EVENING); // nhầm lẫn, đã gạch
@@ -310,6 +317,75 @@ describe("từ lúc nộp tới lúc gạch câu", () => {
     } finally {
       delete process.env.REDO_ENABLED;
     }
+  });
+});
+
+describe("câu sai không tự vào sổ, em lưu mới tính (thầy chốt 01/01/2027)", () => {
+  const LATE = vn("2027-01-04T20:00:00"); // một tuần sau em mới mở bài ra lưu
+  test("nộp bài xong chưa lưu: sổ trống, không đếm, không hẹn, không nhắc; màn chữa bài và bảng câu sai của thầy vẫn đủ", async () => {
+    const c = await fx.cls();
+    const s = await setup({ classId: c.id });
+    assert.equal(await syncRedoForAttempt(s.attempt.id), 3);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    assert.equal((await getErrorBook(s.user.id)).items.length, 0);
+    assert.deepEqual(await redoCounts(s.user.id, EVENING), { due: 0, fixed: 0, total: 0 });
+    const deck = await getRedoDeck(s.user.id, EVENING);
+    assert.deepEqual([deck.tests.length, deck.waiting, deck.extraDue, deck.nextDueAt], [0, 0, 0, null]);
+    await sendRedoReminders(EVENING);
+    assert.equal(await prisma.notification.count({ where: { userId: s.user.id } }), 0);
+    for (const r of [await answerRedo(s.user.id, id, { value: "B" }, EVENING), await practise(s.user.id, id, { value: "B" }, false, EVENING), await putAway(s.user.id, id, true)]) assert.equal(r.success, false);
+    assert.deepEqual(Object.values(await notesForAttempt(s.user.id, s.attempt.id)).map((n) => n.kept), [false, false, false]);
+    const r = await getRedoReport(c.id, EVENING);
+    assert.deepEqual(r.questions.map((q) => [q.wrong, q.untried]), [[1, 0], [1, 0], [1, 0]]);
+    assert.deepEqual([r.students[0].due, r.students[0].waiting, r.unnoted, r.week.had], [0, 0, 0, 0]);
+  });
+  test("bấm lưu câu nào thì chỉ câu đó vào sổ, ba ngày sau lúc lưu mới tới hẹn; bấm lại không đổi, bạn khác không lưu hộ được", async () => {
+    const c = await fx.cls();
+    const s = await setup({ classId: c.id });
+    await syncRedoForAttempt(s.attempt.id);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    assert.equal((await keepRedo((await fx.user()).id, id, LATE)).success, false);
+    assert.deepEqual(await keepRedo(s.user.id, id, LATE), { success: true, closed: false, nextDueAt: nextDue(LATE) });
+    assert.deepEqual(await keepRedo(s.user.id, id, new Date(+LATE + 86400_000)), { success: true, closed: false, nextDueAt: nextDue(LATE) });
+    const book = await getErrorBook(s.user.id);
+    assert.deepEqual(book.items.map((i) => [i.itemId, i.state, i.reason]), [[id, "open", null]]);
+    assert.deepEqual(await redoCounts(s.user.id, LATE), { due: 0, fixed: 0, total: 1 });
+    assert.equal(await countRedoDue(s.user.id, nextDue(LATE)), 1);
+    assert.equal((await notesForAttempt(s.user.id, s.attempt.id))[s.questions[0].id].kept, true);
+    const r = await getRedoReport(c.id, LATE);
+    assert.deepEqual([r.students[0].waiting, r.unnoted, r.week.had], [1, 1, 0], "chưa tới hẹn tính từ lúc lưu thì chưa tính là có câu tới ngày");
+    assert.equal((await getRedoReport(c.id, new Date(+nextDue(LATE) + 3600_000))).week.had, 1);
+  });
+  test("ghi lý do cũng là lưu; sửa lý do về sau không dời ngày hẹn", async () => {
+    const s = await setup();
+    await syncRedoForAttempt(s.attempt.id);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    const first = await noteRedo(s.user.id, id, { reason: "CT.FORGET" }, LATE);
+    assert.ok(first.success && first.nextDueAt?.getTime() === nextDue(LATE).getTime());
+    await noteRedo(s.user.id, id, { reason: "CACH.START" }, new Date(+LATE + 86400_000));
+    assert.equal(+(await itemOf(s.user.id, s.questions[0].id)).dueAt, +nextDue(LATE));
+    assert.deepEqual((await getErrorBook(s.user.id)).items.map((i) => i.itemId), [id]);
+  });
+  test("câu tự vào từ trước: không hiện kể cả đã cất, dữ liệu còn nguyên; em lưu thì mở ra như câu mới", async () => {
+    const s = await setup();
+    await syncRedoForAttempt(s.attempt.id);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    await prisma.redoItem.update({ where: { id }, data: { doneAt: EVENING, selfClosed: true, putAwayAt: EVENING, remindedAt: EVENING } });
+    assert.equal((await getErrorBook(s.user.id)).items.length, 0);
+    assert.equal(await prisma.redoItem.count({ where: { userId: s.user.id } }), 3);
+    assert.deepEqual(await keepRedo(s.user.id, id, LATE), { success: true, closed: false, nextDueAt: nextDue(LATE) });
+    const row = await itemOf(s.user.id, s.questions[0].id);
+    assert.deepEqual([row.doneAt, row.selfClosed, row.putAwayAt, row.remindedAt], [null, false, null, null]);
+  });
+  test("nộp lại mà vẫn sai: câu đã lưu còn trong sổ, câu đã cất và câu chưa lưu không tự vào", async () => {
+    const s = await setup();
+    await syncRedoForAttempt(s.attempt.id);
+    const id = async (i: number) => (await itemOf(s.user.id, s.questions[i].id)).id;
+    for (const i of [0, 1]) assert.ok((await keepRedo(s.user.id, await id(i), SUBMIT)).success);
+    assert.ok((await putAway(s.user.id, await id(1), true, EVENING)).success);
+    await prisma.studentAttempt.update({ where: { id: s.attempt.id }, data: { completedAt: LATE } });
+    for (let n = 0; n < 2; n++) await syncRedoForAttempt(s.attempt.id);
+    assert.deepEqual((await getErrorBook(s.user.id)).items.map((i) => [i.itemId, i.state]), [[await id(0), "open"]]);
   });
 });
 
@@ -400,7 +476,7 @@ describe("ghi lý do sai và sổ lỗi", () => {
 
   test("nhầm lẫn thì gạch ngay không cần đợi ba ngày; chưa vững thì vẫn phải làm lại", async () => {
     const s = await setup();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     assert.deepEqual(await redoCounts(s.user.id, SUBMIT), { due: 0, fixed: 0, total: 3 });
     assert.deepEqual(await noteRedo(s.user.id, await idOf(s, 0), { reason: "TINH.MOVE", note: " quên đổi dấu " }, SUBMIT), { success: true, closed: true, nextDueAt: null, before: null });
     const weak = await noteRedo(s.user.id, await idOf(s, 1), { reason: "CT.FORGET" }, SUBMIT);
@@ -413,7 +489,7 @@ describe("ghi lý do sai và sổ lỗi", () => {
 
   test("đổi sang chưa vững thì câu mở lại; làm lại mà vẫn sai thì ghi nhầm lẫn không gạch được", async () => {
     const s = await setup({ right: [2] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     await noteRedo(s.user.id, await idOf(s, 0), { reason: "TINH.ARITH" }, SUBMIT);
     const back = await noteRedo(s.user.id, await idOf(s, 0), { reason: "CACH.START" }, SUBMIT);
     assert.ok(back.success && !back.closed);
@@ -511,7 +587,7 @@ describe("ghi lý do sai và sổ lỗi", () => {
     const c = await fx.cls();
     const a = await setup({ classId: c.id });
     const b = await setup({ classId: c.id, right: [1, 2] });
-    for (const x of [a, b]) await syncRedoForAttempt(x.attempt.id);
+    for (const x of [a, b]) await take(x);
     await noteRedo(a.user.id, await idOf(a, 0), { reason: "TINH.MOVE" }, SUBMIT);
     await noteRedo(a.user.id, await idOf(a, 1), { reason: "TINH.MOVE", note: "phá ngoặc" }, SUBMIT);
     await noteRedo(b.user.id, await idOf(b, 0), { reason: "CT.FORGET" }, SUBMIT);
@@ -543,7 +619,7 @@ describe("ghi lý do sai và sổ lỗi", () => {
 describe("nhắc và bảng của thầy", () => {
   test("mỗi đợt nhắc một lần, gộp số câu, bấm vào mở trang làm lại", async () => {
     const s = await setup({ right: [1] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const mine = () => prisma.notification.findMany({ where: { userId: s.user.id } });
     await sendRedoReminders(SUBMIT);
     assert.equal((await mine()).length, 0);
@@ -563,7 +639,7 @@ describe("nhắc và bảng của thầy", () => {
   test("bảng theo lớp đếm đúng em và câu", async () => {
     const c = await fx.cls();
     const s = await setup({ right: [1], classId: c.id });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     await answerRedo(s.user.id, (await itemOf(s.user.id, s.questions[0].id)).id, { value: "D" }, EVENING);
     const r = await getRedoReport(c.id, EVENING);
     assert.equal(r.students.length, 1);
@@ -629,7 +705,7 @@ describe("đáp án bẫy và mức của câu", () => {
   test("lưu bảng bẫy: sai một câu là không lưu câu nào; lưu xong thì sổ, màn chữa bài, bảng thầy đều biết", async () => {
     const c = await fx.cls();
     const s = await setup({ classId: c.id }); // em chọn C ở mọi câu
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const ok = { number: 1, answer: "B", level: "CB", traps: { C: move } };
     const bad = await saveTestHints(s.t.id, [ok, { number: 2, answer: "9" }, { number: 77, answer: "A" }]);
     assert.ok("errors" in bad && bad.errors.length === 2);
@@ -775,7 +851,7 @@ describe("đáp án bẫy và mức của câu", () => {
     const b = await setup({ classId: c.id, on: a });
     const q = a.questions[0].id;
     await prisma.studentAnswer.updateMany({ where: { attemptId: b.attempt.id, questionId: q }, data: { answerProvided: "D" } });
-    await syncRedoForAttempt(a.attempt.id); await syncRedoForAttempt(b.attempt.id);
+    await take(a); await take(b);
     assert.ok((await answerRedo(a.user.id, (await itemOf(a.user.id, q)).id, { value: "B" }, EVENING)).success);
     await prisma.question.update({ where: { id: q }, data: { correctAnswer: "C" } });
     await regradeAllAttempts(a.t.id);
@@ -804,7 +880,7 @@ describe("đáp án bẫy và mức của câu", () => {
 
   test("câu nâng cao: không đếm, không nhắc, không chen vào lượt làm lại; em muốn thì mở riêng", async () => {
     const s = await setup();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     await saveTestHints(s.t.id, [{ number: 1, answer: "B", level: "NC", traps: { A: move } }, { number: 2, answer: "0,5", level: "TB" }, { number: 3, answer: "TFTF", level: "NC" }]);
     assert.equal(await countRedoDue(s.user.id, EVENING), 1);
     assert.equal((await redoCounts(s.user.id, EVENING)).due, 1);
@@ -827,7 +903,7 @@ describe("câu em tự lưu và bìa sổ", () => {
   const BOOK = "loose:khac";
   test("lưu câu làm đúng, nhắn mình, mở đề, rồi bỏ khỏi sổ", async () => {
     const s = await setup({ right: [0] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const q = { attemptId: s.attempt.id, questionId: s.questions[0].id };
     assert.deepEqual(await savedForAttempt(s.user.id, s.attempt.id), {});
     assert.deepEqual(await saveQuestion(s.user.id, { ...q, keep: true }), { success: true, saved: { note: null } });
@@ -850,8 +926,8 @@ describe("câu em tự lưu và bìa sổ", () => {
     await syncRedoForAttempt(s.attempt.id);
     const book = await getErrorBook(s.user.id);
     assert.equal(book.saved.length, 0);
-    assert.equal(book.items.length, 3);
-    assert.equal((await redoCounts(s.user.id)).total, 3);
+    assert.deepEqual(book.items.map((i) => i.itemId), [(await itemOf(s.user.id, s.questions[0].id)).id], "câu em đã lưu vẫn ở sổ, hai câu sai kia thì chưa");
+    assert.equal((await redoCounts(s.user.id)).total, 1);
     // Ghi chú đi theo câu, ở cả sổ lẫn màn chữa bài; em sửa hoặc xoá thì bản cũ không hiện lại
     const it = await itemOf(s.user.id, s.questions[0].id);
     assert.equal(book.items.find((i) => i.itemId === it.id)?.note, "đặt ẩn phụ");
@@ -861,7 +937,7 @@ describe("câu em tự lưu và bìa sổ", () => {
   });
   test("không lưu, không mở được câu của em khác, đề ẩn đáp án, câu không thuộc đề", async () => {
     const a = await setup({ right: [0] }), b = await setup({ right: [0] });
-    await syncRedoForAttempt(a.attempt.id);
+    await take(a);
     const mine = (await getErrorBook(a.user.id)).items[0].itemId;
     assert.ok(await questionSheet(a.user.id, mine));
     assert.equal(await questionSheet(b.user.id, mine), null);
@@ -955,7 +1031,7 @@ describe("câu em tự lưu và bìa sổ", () => {
   });
   test("ôn trong sổ: câu tới hẹn thì ghi như làm lại, chưa tới hẹn chỉ chấm, thầy xem thử không ghi", async () => {
     const s = await setup();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const read = () => itemOf(s.user.id, s.questions[0].id), { id } = await read();
     const early = new Date(+DUE - 1);
     assert.deepEqual(await practise(s.user.id, id, { value: "B" }, false, early), { success: true, correct: true, right: "B" });
@@ -965,14 +1041,17 @@ describe("câu em tự lưu và bìa sổ", () => {
     assert.deepEqual([(await read()).doneAt, (await read()).tries, (await read()).logs.length], [null, 1, 1]);
     assert.equal((await practise(s.user.id, id, { value: "B" }, false, nextDue(EVENING))).success, true);
     assert.ok((await read()).doneAt);
-    // Ôn lại câu đã xong: vẫn chấm, không mở lại và không ghi thêm
-    assert.deepEqual(await practise(s.user.id, id, { value: "A" }, false, nextDue(EVENING)), { success: true, correct: false, right: "B" });
-    assert.deepEqual([!!(await read()).doneAt, (await read()).logs.length], [true, 2]);
+    // Ôn lại câu đã xong: đúng thì thôi, sai thì câu mở lại và ba ngày sau hẹn tiếp
+    const again = nextDue(EVENING);
+    assert.equal((await practise(s.user.id, id, { value: "B" }, false, again)).success, true);
+    assert.equal((await read()).logs.length, 2);
+    assert.deepEqual(await practise(s.user.id, id, { value: "A" }, false, again), { success: true, correct: false, right: "B" });
+    assert.deepEqual([(await read()).doneAt, (await read()).logs.length, +(await read()).dueAt], [null, 3, +nextDue(again)]);
     assert.equal((await practise((await setup()).user.id, id, { value: "B" }, false, EVENING)).success, false);
   });
   test("em chắc rồi: cất thì thôi nhắc, lấy lại thì về đúng trạng thái cũ, em khác không cất hộ được", async () => {
     const s = await setup({ right: [1] });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     const a = await itemOf(s.user.id, s.questions[0].id), b = await itemOf(s.user.id, s.questions[2].id);
     const row = async (id: string) => { const i = await prisma.redoItem.findUniqueOrThrow({ where: { id } }); return [!!i.putAwayAt, !!i.doneAt, i.selfClosed]; };
     assert.equal(await countRedoDue(s.user.id, EVENING), 2);
@@ -998,9 +1077,9 @@ describe("câu em tự lưu và bìa sổ", () => {
     assert.deepEqual(await putAway(s.user.id, kept, true), { success: true });
     assert.ok((await getErrorBook(s.user.id)).saved[0].putAwayAt);
   });
-  test("câu tương tự: chấm mà không ghi vào câu gốc; nằm trong bài em chưa nộp thì không đưa ra", async () => {
+  test("câu tương tự: làm đúng thì tính cho câu gốc; nằm trong bài em chưa nộp thì không đưa ra", async () => {
     const s = await setup(), other = await setup();
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     await saveTestHints(s.t.id, [{ number: 1, answer: "B", level: "CB" }]);
     await prisma.questionHint.update({ where: { questionId: s.questions[0].id }, data: { twinId: other.questions[1].id } });
     const it = await itemOf(s.user.id, s.questions[0].id);
@@ -1010,13 +1089,57 @@ describe("câu em tự lưu và bìa sổ", () => {
     const sheet = await questionSheet(s.user.id, it.id, true);
     assert.deepEqual([sheet?.questionId, sheet?.testId], [other.questions[1].id, other.t.id]);
     assert.deepEqual(await practise(s.user.id, it.id, { value: "0.5" }, true, EVENING), { success: true, correct: true, right: "0,5" });
-    assert.equal((await itemOf(s.user.id, s.questions[0].id)).doneAt, null);
+    const done = await itemOf(s.user.id, s.questions[0].id);
+    assert.equal(+done.doneAt!, +EVENING);
+    assert.deepEqual(done.logs.map((l) => [l.answer?.startsWith("Câu tương tự: "), l.correct]), [[true, true]]);
     // Em đang làm dở chính đề đó: đưa ra là lộ đáp án
     const doing = await fx.attempt(other.t.id, s.user.id, 0, SUBMIT);
     await prisma.studentAttempt.update({ where: { id: doing.id }, data: { completedAt: null } });
     assert.equal((await mine()).twin, null);
     assert.equal(await questionSheet(s.user.id, it.id, true), null);
     assert.equal((await practise(s.user.id, it.id, { value: "0,5" }, true, EVENING)).success, false);
+  });
+  test("chưa chắc: ba ngày sau quay lại, lượt sau là câu tương tự rồi tới câu gốc; không tính là vẫn sai", async () => {
+    const c = await fx.cls(), s = await setup({ right: [1], classId: c.id });
+    await take(s);
+    const read = () => itemOf(s.user.id, s.questions[0].id), { id } = await read();
+    await practise(s.user.id, id, { value: "B" }, false, EVENING);
+    assert.equal((await askAgain((await setup()).user.id, id, false, EVENING)).success, false);
+    assert.ok((await read()).doneAt, "em khác không mở lại được");
+    assert.deepEqual(await askAgain(s.user.id, id, false, EVENING), { success: true });
+    assert.deepEqual([(await read()).doneAt, (await read()).unsure, +(await read()).dueAt], [null, true, +nextDue(EVENING)]);
+    const r = await getRedoReport(c.id, EVENING), q = r.questions.find((x) => x.questionId === s.questions[0].id)!;
+    assert.deepEqual([r.students[0].stillWrong, q.stillWrong, q.done], [0, 0, 1]);
+    assert.equal((await getErrorBook(s.user.id)).items.find((i) => i.itemId === id)!.unsure, true);
+    await askAgain(s.user.id, id, true, EVENING);
+    assert.equal((await read()).unsure, false);
+    await practise(s.user.id, id, { value: "A" }, false, nextDue(EVENING));
+    assert.equal((await getRedoReport(c.id, nextDue(EVENING))).students[0].stillWrong, 1);
+  });
+  test("chưa làm được: câu tới hẹn ghi một lần sai, câu hay thì hẹn lại; đáp án vẫn đưa ra", async () => {
+    const s = await setup({ right: [1] });
+    await take(s);
+    const { id } = await itemOf(s.user.id, s.questions[0].id);
+    assert.deepEqual(await practise(s.user.id, id, null, false, EVENING), { success: true, correct: false, right: "B" });
+    const row = await itemOf(s.user.id, s.questions[0].id);
+    assert.deepEqual([row.tries, row.logs[0].answer, +row.dueAt], [1, null, +nextDue(EVENING)]);
+    await saveQuestion(s.user.id, { attemptId: s.attempt.id, questionId: s.questions[1].id, keep: true });
+    const kept = (await getErrorBook(s.user.id)).saved[0].itemId;
+    await practise(s.user.id, kept, null, false, EVENING);
+    assert.equal(+(await getErrorBook(s.user.id)).saved[0].dueAt, +nextDue(EVENING));
+  });
+  test("ghi điều cần nhớ: chỉ đổi lời ghi, em khác không ghi hộ; lời đó hiện lại trước bài cùng chương", async () => {
+    const s = await setup();
+    await take(s);
+    const read = () => itemOf(s.user.id, s.questions[0].id), before = await read();
+    assert.equal((await writeNote((await setup()).user.id, before.id, "x")).success, false);
+    assert.deepEqual(await writeNote(s.user.id, before.id, "  Xét dấu a trước "), { success: true });
+    const after = await read();
+    assert.deepEqual([after.note, after.reason, +after.dueAt, after.tries], ["Xét dấu a trước", before.reason, +before.dueAt, 0]);
+    await prisma.test.update({ where: { id: s.t.id }, data: { lessonId: (await fx.homeworkLesson()).id } });
+    assert.equal((await reminderFor(s.user.id, s.t.id, EVENING))?.note, "Xét dấu a trước");
+    assert.deepEqual(await writeNote(s.user.id, before.id, ""), { success: true });
+    assert.equal((await read()).note, null);
   });
   test("mục lục: đủ chương đánh số của khoá em học, bỏ chương ẩn và chương phụ chưa có câu", async () => {
     const s = await setup();
@@ -1025,7 +1148,7 @@ describe("câu em tự lưu và bìa sổ", () => {
     const { courseId } = await prisma.chapter.update({ where: { id: chapterId }, data: { title: "CHƯƠNG 2: HAI", position: 2 } });
     await prisma.chapter.createMany({ data: [{ title: "CHƯƠNG 3: BA", position: 3, courseId }, { title: "CHƯƠNG 1: MỘT", position: 1, courseId }, { title: "Luyện đề", position: 4, courseId }, { title: "CHƯƠNG 4: ẨN", position: 5, courseId, isHidden: true }] });
     await prisma.test.update({ where: { id: s.t.id }, data: { lessonId: lesson.id } });
-    await syncRedoForAttempt(s.attempt.id);
+    await take(s);
     assert.deepEqual((await getErrorBook(s.user.id)).chapters.map((c) => c.title), ["CHƯƠNG 1: MỘT", "CHƯƠNG 2: HAI", "CHƯƠNG 3: BA"]);
   });
 });

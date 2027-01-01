@@ -60,7 +60,7 @@ export default function ClassDeadlinesClient({ testId, classes, generalDueDate }
         <p className="text-xs font-semibold text-slate-800">Hạn nộp riêng theo lớp</p>
         <p className="text-xs text-slate-500">
           Lớp để trống dùng hạn chung{generalDueDate ? ` (${new Date(generalDueDate).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })})` : " — hiện chưa đặt hạn chung nên không có hạn"}.
-          Nộp đúng hạn được +150 xu.
+          Nộp sau hạn không có xu.
         </p>
         <div className="max-h-64 space-y-1.5 overflow-y-auto">
           {rows.map((r, i) => (

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { POINTS, homeworkXuOpen, isPointsEnabled } from "./config";
-import { effectiveDueDate } from "@/lib/deadline";
+import { onlineDueDate } from "@/lib/deadline";
 import { awardOnce, isEligibleStudent, lockWallet, type Tx } from "./engine";
 import { courseCountsForXu, homeworkOnTimeForXu } from "./xu-eligibility";
 import { lessonDue } from "./homework";
@@ -42,7 +42,7 @@ export async function reconcileHomeworkTestXu(testId: string, opts: Opts = {}): 
       createdAt: true,
       dueDate: true,
       deadlines: { select: { classId: true, dueDate: true } },
-      lesson: { select: { id: true, hasHomework: true, createdAt: true, chapter: { select: { courseId: true } } } },
+      lesson: { select: { id: true, hasHomework: true, createdAt: true, homeworkDeadlines: { select: { classId: true, dueDate: true } }, chapter: { select: { courseId: true } } } },
       sections: { select: { _count: { select: { questions: true } } } },
     },
   });
@@ -63,7 +63,7 @@ export async function reconcileHomeworkTestXu(testId: string, opts: Opts = {}): 
   for (const a of first.values()) {
     const at = a.completedAt!;
     if (!homeworkXuOpen(at)) continue;
-    const due = effectiveDueDate(test, a.user.classId);
+    const due = onlineDueDate(test, lesson.homeworkDeadlines, a.user.classId);
     const status = !due ? "none" : at <= due ? "on-time" : "late";
     if (!homeworkOnTimeForXu(status, assignedAt(lesson.createdAt, test.createdAt), at)) continue;
     const got = await prisma.$transaction(async (tx) => {

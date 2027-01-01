@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Loader2, NotebookPen } from "lucide-react";
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, Loader2, NotebookPen } from "lucide-react";
 import { toast } from "sonner";
-import { saveRedoNote as saveNote } from "@/actions/redo";
+import { keepRedoItem, saveRedoNote as saveNote } from "@/actions/redo";
 import { BOOK_PATH } from "@/lib/redo/config";
 import { nextDue } from "@/lib/redo/logic";
 import { isPreview } from "@/lib/redo/preview";
@@ -26,6 +26,8 @@ const saveRedoNote: typeof saveNote = async (itemId, reason, note, asked) => {
   const closed = !!reasonOf(reason)?.group.careless;
   return { success: true, closed, nextDueAt: closed ? null : nextDue(new Date()), before: null };
 };
+
+const keepItem: typeof keepRedoItem = async (itemId) => (isPreview(itemId) ? { success: true, closed: false, nextDueAt: nextDue(new Date()) } : keepRedoItem(itemId));
 
 /** Em chọn vì sao sai theo hai bước: bấm nhóm lớn, rồi bấm lỗi cụ thể (lỗi của đúng phần đang học xếp trước) */
 export function ReasonPicker({ itemId, reason: initial, note: initialNote, area, asked, onSaved, onCancel, onDraft }: {
@@ -191,17 +193,44 @@ export interface ReviewInvite {
 }
 const points = (n: number) => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 
-export function ReasonBox({ itemId, reason, note, closed, area, level, guess, type, onChange, invite }: { itemId: string; reason: string | null; note: string | null; closed: boolean; area: Area; level: Level; guess: Guess | null; type: string; onChange?: (s: SavedNote) => void; invite: ReviewInvite }) {
+/** Ô dưới câu sai ở màn chữa bài. Câu sai không tự vào sổ: em bấm "Lưu vào sổ" hoặc ghi lý do thì mới vào (`kept`) */
+export function ReasonBox({ itemId, kept, reason, note, closed, area, level, guess, type, onChange, invite }: { itemId: string; kept: boolean; reason: string | null; note: string | null; closed: boolean; area: Area; level: Level; guess: Guess | null; type: string; onChange?: (s: Partial<SavedNote> & { kept: true }) => void; invite: ReviewInvite }) {
   const [saved, setSaved] = useState<SavedNote | null>(reason ? { reason, note, closed, nextDueAt: null } : null);
+  const [inBook, setInBook] = useState(kept);
+  const [due, setDue] = useState<Date | null>(null);
+  const [busy, start] = useTransition();
   const [edit, setEdit] = useState(false);
   const [refused, setRefused] = useState(false);
   // Câu được mời mà không có gợi ý bẫy: bốn lý do nằm sẵn, chạm một lần là xong
   const picking = edit || (!saved && !guess && invite.invited);
-  const done = (s: SavedNote) => { setSaved(s); setEdit(false); onChange?.(s); };
-  if (!saved && !picking && !invite.invited && (!guess || isOptional(level))) return <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi vào sổ</button>;
+  const done = (s: SavedNote) => { setSaved(s); setInBook(true); setEdit(false); onChange?.({ ...s, kept: true }); };
+  const keep = () => start(async () => {
+    const r = await keepItem(itemId).catch(() => ({ success: false as const, error: "Mất mạng, em thử lại nhé." }));
+    if (!r.success) return void toast.error(r.error);
+    setInBook(true);
+    setDue(r.nextDueAt);
+    onChange?.({ kept: true });
+  });
+  // Câu không được mời ghi: chỉ một nút lưu nhỏ, lưu xong mới mời ghi lý do
+  const quiet = !invite.invited && (!guess || isOptional(level));
+  if (!saved && !inBook && !picking && quiet) return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <button type="button" onClick={keep} disabled={busy} data-testid="redo-keep" className={cn(small, "whitespace-nowrap disabled:opacity-50")}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bookmark className="h-4 w-4 text-amber-600" />} Lưu vào sổ</button>
+      <p className="text-sm font-semibold text-slate-500">Câu này chưa có trong sổ.</p>
+    </div>
+  );
   return (
     <section className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 sm:p-4" data-testid="reason-box">
-      <h2 className="mb-2 flex items-center gap-2 text-base font-extrabold text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {saved && !picking ? "Đã ghi vào sổ lỗi" : "Ghi vào sổ để lần sau không sai nữa"} {!saved && level && <LevelChip level={level} />}</h2>
+      <h2 className="mb-2 flex items-center gap-2 text-base font-extrabold text-slate-900"><NotebookPen className="h-5 w-5 text-amber-600" /> {saved && !picking ? "Đã ghi vào sổ lỗi" : inBook ? "Đã lưu vào sổ" : "Ghi vào sổ để lần sau không sai nữa"} {!saved && level && <LevelChip level={level} />}</h2>
+      {!saved && !inBook && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <button type="button" onClick={keep} disabled={busy} data-testid="redo-keep" className="inline-flex min-h-11 whitespace-nowrap items-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-extrabold text-white hover:bg-blue-700 disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bookmark className="h-4 w-4" />} Lưu vào sổ</button>
+          <p className="min-w-0 flex-1 basis-48 text-sm font-semibold text-slate-600">Câu này chưa có trong sổ. Em bấm lưu, hoặc trả lời bên dưới, thì câu mới vào sổ.</p>
+        </div>
+      )}
+      {!saved && inBook && (
+        <p className="mb-3 flex items-start gap-2 text-sm font-semibold text-slate-700" data-testid="redo-kept"><BookmarkCheck className="h-5 w-5 shrink-0 text-amber-600" aria-hidden />{due && isAhead(due) && !isOptional(level) ? `${dayLabel(due)} em làm lại câu này nhé. ` : ""}Em ghi thêm lý do thì lần sau dễ nhớ hơn.</p>
+      )}
       {picking ? (
         <ReasonPicker itemId={itemId} reason={saved?.reason ?? null} note={saved?.note ?? null} area={area} asked={!saved && refused && guess ? askedKey(guess) : undefined} onSaved={done} onCancel={edit ? () => setEdit(false) : undefined} />
       ) : saved ? (
@@ -221,7 +250,9 @@ export function ReasonBox({ itemId, reason, note, closed, area, level, guess, ty
           <Link href={isPreview(itemId) ? "/teacher/redo" : BOOK_PATH} prefetch={false} data-testid="open-book" className={small}>{isPreview(itemId) ? "Xem sổ lỗi học sinh" : "Mở sổ của em"}</Link>
           </div>
         </>
-      ) : guess && (
+      ) : quiet || !guess ? (
+        <button type="button" onClick={() => setEdit(true)} data-testid="reason-open" className={small}><NotebookPen className="h-4 w-4 text-amber-600" /> Ghi lý do</button>
+      ) : (
         <GuessBox itemId={itemId} guess={guess} type={type} onSaved={done} onOther={() => { setRefused(true); setEdit(true); }} />
       )}
     </section>

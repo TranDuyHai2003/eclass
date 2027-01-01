@@ -14,6 +14,11 @@ import { areaOf, type Area } from "./topics";
 
 /** Câu em được xem: đề không giấu đáp án, và bài không bị thầy mở lại để làm tiếp (đang làm dở mà báo đúng / sai là lộ đáp án) */
 export const visible = { test: { showAnswers: true }, attempt: { completedAt: { not: null } } } as const;
+/**
+ * Câu sai em đã tự lưu vào sổ: bấm "Lưu vào sổ" hoặc ghi lý do (thầy chốt 01/01/2027). RedoItem vẫn ghi mọi câu sai lúc nộp bài
+ * để màn chữa bài và bảng của thầy dùng, nhưng câu em chưa lưu thì không hiện trong sổ, không đếm, không hẹn, không nhắc.
+ */
+export const inBook = { notedAt: { not: null } } as const;
 
 export interface BookItem extends Clue {
   /** Câu em tự lưu, không phải câu sai */
@@ -24,6 +29,8 @@ export interface BookItem extends Clue {
   gradable: boolean;
   /** Câu tương tự để em làm thử */
   twin: { type: string; subs: { id: string; type: string }[] } | null;
+  /** Em làm đúng mà chưa chắc: lần tới làm câu tương tự, nếu có */
+  unsure: boolean;
   /** Em đã cất câu này khỏi sổ */
   putAwayAt: Date | null;
   testId: string;
@@ -51,13 +58,15 @@ export interface BookItem extends Clue {
 }
 export interface ErrorBook {
   asOf: Date;
-  /** Câu em làm sai */
+  /** Câu sai em đã lưu */
   items: BookItem[];
   lessons: CountRow[];
   /** Câu em tự lưu (đã bỏ câu trùng với câu sai) */
   saved: BookItem[];
   /** Mục lục: các chương bày trên kệ, đúng thứ tự trên web */
   chapters: BookChapter[];
+  /** Bài em nộp gần nhất: của từng chương, và của mọi chương ở mã trống. Sổ trống thì mở bài đó để tìm câu sai */
+  latest: Record<string, string>;
 }
 export interface BookChapter { id: string; title: string; course: string; /** Chưa dạy tới: kệ chỉ ghi số chương */ soon?: boolean }
 
@@ -118,22 +127,33 @@ export async function twinsFor(userId: string, rows: { question: { hint: { twin:
   return new Set(ok.map((q) => q.id));
 }
 
+/** Bài em nộp gần nhất mà được xem đáp án, theo chương */
+async function lastAttempts(userId: string): Promise<Record<string, string>> {
+  const rows = await prisma.studentAttempt.findMany({
+    where: { userId, completedAt: { not: null }, test: { showAnswers: true } }, orderBy: { completedAt: "desc" }, take: 200,
+    select: { id: true, test: { select: { id: true, lessonId: true, courseId: true, lesson: { select: { chapterId: true } } } } },
+  });
+  const latest: Record<string, string> = {};
+  for (const { id, test } of rows) for (const key of ["", test.lesson?.chapterId ?? `loose:${test.courseId ?? "other"}`]) latest[key] ??= attemptLink({ id, test });
+  return latest;
+}
+
 export async function getErrorBook(userId: string): Promise<ErrorBook> {
-  const [rows, kept] = await Promise.all([prisma.redoItem.findMany({
-    where: { userId, ...visible },
+  const [rows, kept, latest] = await Promise.all([prisma.redoItem.findMany({
+    where: { userId, ...visible, ...inBook },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, putAwayAt: true, dueAt: true, createdAt: true, question: { select: bookQuestion }, attempt: { select: { completedAt: true } } },
+    select: { id: true, questionId: true, testId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, selfClosed: true, unsure: true, putAwayAt: true, dueAt: true, createdAt: true, question: { select: bookQuestion }, attempt: { select: { completedAt: true } } },
   }), prisma.savedQuestion.findMany({
     where: { userId, ...visible },
     orderBy: { createdAt: "desc" },
-    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, putAwayAt: true, question: { select: bookQuestion } },
-  })]);
+    select: { id: true, questionId: true, testId: true, attemptId: true, note: true, createdAt: true, doneAt: true, dueAt: true, unsure: true, putAwayAt: true, question: { select: bookQuestion } },
+  }), lastAttempts(userId)]);
   const [{ label, byId }, clue, twinOk] = await Promise.all([testNames([...new Set([...rows, ...kept].map((r) => r.testId))]), cluesFor(rows), twinsFor(userId, [...rows, ...kept])]);
   const work = (r: (typeof rows)[number] | (typeof kept)[number]) => {
     const { subQuestions, hint } = r.question, twin = hint?.twin;
     // Chỉ gửi mã và loại của từng ý, không gửi đáp án về máy em
     const plain = (subs: typeof subQuestions) => subs.map(({ id, type }) => ({ id, type }));
-    return { subs: plain(subQuestions), gradable: canRedo(r.question), putAwayAt: r.putAwayAt, twin: twin && twinOk.has(twin.id) ? { type: twin.type, subs: plain(twin.subQuestions) } : null };
+    return { subs: plain(subQuestions), gradable: canRedo(r.question), unsure: r.unsure, putAwayAt: r.putAwayAt, twin: twin && twinOk.has(twin.id) ? { type: twin.type, subs: plain(twin.subQuestions) } : null };
   };
   const chapters = await outline(userId, [...new Set([...byId.values()].map((t) => t.chapterId))].filter((id) => !id.startsWith("loose:")));
   const wrong = new Set(rows.map((r) => r.questionId));
@@ -151,6 +171,7 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
   return {
     asOf: new Date(),
     chapters,
+    latest,
     // Câu dễ, trung bình lên trước; cùng mức thì câu mới sai lên trước
     items: items.sort((a, b) => levelRank(a.level) - levelRank(b.level)),
     lessons: countBy(rows.map((r) => byId.get(r.testId)!.lesson)),
@@ -159,13 +180,13 @@ export async function getErrorBook(userId: string): Promise<ErrorBook> {
       const t = byId.get(k.testId)!;
       return {
         chapterId: t.chapterId, chapterTitle: t.chapterTitle, courseTitle: t.courseTitle, testId: k.testId, itemId: SAVED + k.id, topic: topicOf(k.question, t), label: label.get(k.questionId) ?? "", testTitle: t.title, href: `${attemptLink({ id: k.attemptId, test: t })}?cau=${k.questionId}`,
-        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, ...work(k), saved: { attemptId: k.attemptId, questionId: k.questionId },
+        reason: null, note: k.note, tries: 0, notedAt: null, state: "saved", dueAt: k.dueAt ?? k.createdAt, wrongAt: k.createdAt, doneAt: k.doneAt, area: t.area, type: k.question.type, level: asLevel(k.question.hint?.level), guess: null, ...work(k), saved: { attemptId: k.attemptId, questionId: k.questionId },
       };
     }),
   };
 }
 
-export interface ReviewNote extends Clue { itemId: string; reason: string | null; note: string | null; tries: number; closed: boolean; area: Area }
+export interface ReviewNote extends Clue { itemId: string; /** Em đã lưu câu này vào sổ */ kept: boolean; reason: string | null; note: string | null; tries: number; closed: boolean; area: Area }
 
 /** Thầy bấm "Xem như học sinh": đúng những ô em sẽ thấy ngay sau khi nộp lượt này, dựng tại chỗ, không đọc sổ của em và không ghi gì */
 export async function previewNotes(attempt: { id: string; testId: string; answers: { questionId: string; isCorrect: boolean | null }[]; test: { sections: { questions: (GradableQuestion & { id: string })[] }[] } }): Promise<Record<string, ReviewNote>> {
@@ -173,15 +194,15 @@ export async function previewNotes(attempt: { id: string; testId: string; answer
   const rows = attempt.test.sections.flatMap((s) => s.questions).filter((q) => canRedo(q) && !right.has(q.id)).map((q) => ({ attemptId: attempt.id, questionId: q.id }));
   const [{ byId }, clue] = await Promise.all([testNames([attempt.testId]), cluesFor(rows)]);
   const area = byId.get(attempt.testId)!.area;
-  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: PREVIEW + r.questionId, reason: null, note: null, tries: 0, closed: false, area, ...clue(r) }]));
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: PREVIEW + r.questionId, kept: false, reason: null, note: null, tries: 0, closed: false, area, ...clue(r) }]));
 }
 
 /** Ghi chú theo câu cho màn chữa bài của chính em: id câu → ghi chú */
 export async function notesForAttempt(userId: string, attemptId: string): Promise<Record<string, ReviewNote>> {
-  const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, doneAt: true, test: { select: areaSelect } } });
+  const rows = await prisma.redoItem.findMany({ where: { userId, attemptId, ...visible }, select: { id: true, questionId: true, attemptId: true, reason: true, note: true, tries: true, notedAt: true, doneAt: true, test: { select: areaSelect } } });
   const [clue, kept] = await Promise.all([cluesFor(rows), prisma.savedQuestion.findMany({ where: { userId, questionId: { in: rows.map((r) => r.questionId) } }, select: { questionId: true, note: true } })]);
   const oldNote = new Map(kept.map((k) => [k.questionId, k.note]));
-  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
+  return Object.fromEntries(rows.map((r) => [r.questionId, { itemId: r.id, kept: !!r.notedAt || oldNote.has(r.questionId), reason: r.reason, note: r.note ?? oldNote.get(r.questionId) ?? null, tries: r.tries, closed: !!r.doneAt, area: areaOfTest(r.test), ...clue(r) }]));
 }
 
 /** Tiền tố mã của câu em tự lưu, để không lẫn với mã câu sai */

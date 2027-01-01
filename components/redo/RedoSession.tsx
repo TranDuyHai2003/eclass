@@ -43,7 +43,7 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
           <h1 className="mt-3 text-xl font-extrabold text-slate-900">Hôm nay em không có câu nào phải làm lại</h1>
           <p className="mt-2 text-base font-semibold text-slate-600">
-            {deck.waiting > 0 && deck.nextDueAt ? `Hẹn em quay lại vào ${dayLabel(deck.nextDueAt)}.` : "Sau mỗi bài, câu nào em làm sai sẽ hiện ở đây sau ba ngày."}
+            {deck.waiting > 0 && deck.nextDueAt ? `Hẹn em quay lại vào ${dayLabel(deck.nextDueAt)}.` : "Câu sai em lưu vào sổ sẽ hiện ở đây sau ba ngày."}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             <Link href="/" className={primary}>Về trang chủ</Link>

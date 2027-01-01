@@ -315,7 +315,7 @@ function Book({ book, grade }: { book: HomeBook; grade: number | null }) {
           <Link href={BOOK_PATH} prefetch={false} data-testid="book-link" className="after:absolute after:inset-0 after:rounded-[22px] focus-visible:outline-none focus-visible:after:outline-3 focus-visible:after:-outline-offset-3 focus-visible:after:outline-[#B9742F]">Sổ lỗi của em</Link>
         </h2>
         <p className="mt-0.5 text-sm text-[#7A4B12]">
-          {book.total === 0 ? "Câu em làm sai sẽ tự lên kệ này." : book.fixed > 0 ? `Bảy ngày qua em gỡ được ${book.fixed} câu.` : book.due > 0 ? "" : "Mở ra xem lại câu em đã ghi."}
+          {book.total === 0 ? "Câu em lưu khi chữa bài sẽ lên kệ này." : book.fixed > 0 ? `Bảy ngày qua em gỡ được ${book.fixed} câu.` : book.due > 0 ? "" : "Mở ra xem lại câu em đã ghi."}
         </p>
         <div className="mt-auto pt-3">
           {book.due > 0 ? (

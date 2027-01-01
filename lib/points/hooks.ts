@@ -1,5 +1,5 @@
 import { POINTS, homeworkXuOpen } from "./config";
-import { dueStatus, effectiveDueDate } from "@/lib/deadline";
+import { dueStatus, onlineDueDate } from "@/lib/deadline";
 import { awardOnce, isEligibleStudent, lockWallet, revokeKey, runPointsSafely } from "./engine";
 import { updateWeekStreak } from "./streak";
 import type { Tx } from "./engine";
@@ -32,6 +32,19 @@ const assignedAt = (...dates: (Date | null | undefined)[]) => new Date(Math.max(
 
 export function scoreTierPoints(score: number) {
   return POINTS.scoreTiers.find((t) => score >= t.min)?.points ?? 0;
+}
+
+/** Đề + hạn hiệu lực của học sinh với đề đó */
+async function testWithDue(tx: Tx, testId: string, userId: string) {
+  const deadlines = { select: { classId: true, dueDate: true } } as const;
+  const [test, me] = await Promise.all([
+    tx.test.findUnique({
+      where: { id: testId },
+      select: { type: true, createdAt: true, dueDate: true, deadlines, lesson: { select: { id: true, hasHomework: true, createdAt: true, homeworkDeadlines: deadlines, chapter: { select: { courseId: true } } } } },
+    }),
+    tx.user.findUnique({ where: { id: userId }, select: { classId: true } }),
+  ]);
+  return { info: test, due: test ? onlineDueDate(test, test.lesson?.homeworkDeadlines, me?.classId) : null };
 }
 
 /** Thưởng điểm cao + bứt phá (gọi khi điểm bài đã là điểm cuối: nộp bài không có tự luận, hoặc chấm xong tự luận) */
@@ -79,7 +92,7 @@ async function awardScoreBonus(
  * Học sinh nộp bài kiểm tra / bài tập trắc nghiệm / đề thi cuối khoá.
  * `test.dueDate` là hạn CHUNG; hạn riêng của lớp học sinh (TestDeadline) được tra ngay trong giao dịch điểm
  * (review Gemini: mọi truy vấn phụ nằm trong runPointsSafely → lỗi không làm hỏng việc nộp bài). Xem lib/deadline.ts.
- * Có hạn và nộp kịp → +nộp bài +đúng hạn; sau hạn → nộp bài giảm; không hạn → chỉ nộp bài.
+ * Có hạn và nộp kịp → +nộp bài +đúng hạn; sau hạn → KHÔNG có xu nào (thầy 01/01/2027); không hạn → chỉ nộp bài.
  */
 export async function onTestSubmitted(p: {
   userId: string;
@@ -100,35 +113,26 @@ export async function onTestSubmitted(p: {
     const wallet = await lockWallet(tx, p.userId);
     const now = new Date();
     const isFinal = !!p.test.courseId;
-    let due = p.test.dueDate;
-    if (!isFinal) {
-      const [deadlines, me] = await Promise.all([
-        tx.testDeadline.findMany({ where: { testId: p.test.id }, select: { classId: true, dueDate: true } }),
-        tx.user.findUnique({ where: { id: p.userId }, select: { classId: true } }),
-      ]);
-      due = effectiveDueDate({ dueDate: p.test.dueDate, deadlines }, me?.classId);
-    }
-    const status = isFinal ? "none" : dueStatus(due, now);
+    const { info, due } = isFinal ? { info: null, due: null } : await testWithDue(tx, p.test.id, p.userId);
+    const status = dueStatus(due, now);
     const late = status === "late";
-    ctx = { due: isFinal ? null : due, now };
+    ctx = { due, now };
 
-    await awardOnce(tx, {
-      userId: p.userId,
-      amount: isFinal ? POINTS.finalTestSubmit : late ? POINTS.testSubmitLate : POINTS.testSubmit,
-      source: isFinal ? "FINAL_TEST" : "TEST_SUBMIT",
-      key: testKey(p.test.id),
-      refId: p.attemptId,
-      reason: isFinal ? "Nộp đề thi cuối khoá" : late ? "Nộp bài (sau hạn)" : "Nộp bài",
-      capped: !isFinal,
-      now,
-    });
+    if (!late) {
+      await awardOnce(tx, {
+        userId: p.userId,
+        amount: isFinal ? POINTS.finalTestSubmit : POINTS.testSubmit,
+        source: isFinal ? "FINAL_TEST" : "TEST_SUBMIT",
+        key: testKey(p.test.id),
+        refId: p.attemptId,
+        reason: isFinal ? "Nộp đề thi cuối khoá" : "Nộp bài",
+        capped: !isFinal,
+        now,
+      });
+    }
 
     // BTVN làm online: lần làm đầu, bài thuộc khoá lớp mình, nộp đúng hạn (chưa đặt hạn → bài giao trong 30 ngày)
     if (!isFinal && POINTS.homeworkSubmit > 0 && homeworkXuOpen(now)) {
-      const info = await tx.test.findUnique({
-        where: { id: p.test.id },
-        select: { type: true, createdAt: true, lesson: { select: { id: true, hasHomework: true, createdAt: true, chapter: { select: { courseId: true } } } } },
-      });
       if (info?.type === "HOMEWORK" && info.lesson) {
         const earlier = await tx.studentAttempt.count({ where: { userId: p.userId, testId: p.test.id, completedAt: { not: null }, id: { not: p.attemptId } } });
         if (
@@ -165,7 +169,7 @@ export async function onTestSubmitted(p: {
       });
     }
 
-    if (!p.hasPendingEssay) {
+    if (!late && !p.hasPendingEssay) {
       await awardScoreBonus(tx, { userId: p.userId, testId: p.test.id, attemptId: p.attemptId, score: p.score, isFinal });
     }
 
@@ -193,6 +197,8 @@ export function onEssayGraded(attemptId: string) {
       where: { attemptId, isCorrect: null, answerProvided: { not: null }, NOT: { answerProvided: "" } },
     });
     if (ungraded > 0) return;
+    // Nộp sau hạn → không có xu điểm cao, kể cả khi thầy chấm xong tự luận về sau
+    if (!attempt.test.courseId && dueStatus((await testWithDue(tx, attempt.testId, attempt.userId)).due, attempt.completedAt) === "late") return;
 
     await lockWallet(tx, attempt.userId);
     await awardScoreBonus(tx, {
@@ -225,7 +231,7 @@ export async function onHomeworkSubmitted(p: { userId: string; lessonId: string;
   await runPointsSafely("onHomeworkSubmitted", async (tx) => {
     if (!(await isEligibleStudent(tx, p.userId))) return;
     const wallet = await lockWallet(tx, p.userId);
-    // Cơ chế 26/11: chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → cộng); trễ hạn vẫn tính hoạt động chuỗi tuần
+    // Cơ chế 26/11: chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → bài giao trong 30 ngày); trễ hạn vẫn tính hoạt động chuỗi tuần
     const due = await homeworkDueFor(tx, p.lessonId, p.userId);
     const lesson = await tx.lesson.findUnique({
       where: { id: p.lessonId },

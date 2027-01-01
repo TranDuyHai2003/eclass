@@ -7,9 +7,9 @@ import { BOOK_PATH, REDO_PATH } from "@/lib/redo/config";
 import type { RedoAnswer } from "@/lib/redo/logic";
 import { questionSheet, type QuestionSheet } from "@/lib/redo/book";
 import { isPreview, PREVIEW } from "@/lib/redo/preview";
-import { practise, putAway, saveCover, saveQuestion, type CoverResult, type Practised, type SaveResult } from "@/lib/redo/saved";
+import { askAgain, practise, putAway, saveCover, saveQuestion, writeNote, type CoverResult, type Practised, type SaveResult } from "@/lib/redo/saved";
 import { buyCover, type BuyCoverResult } from "@/lib/redo/shop";
-import { answerRedo, noteRedo, type NoteResult, type RedoResult } from "@/lib/redo/service";
+import { answerRedo, keepRedo, noteRedo, type KeepResult, type NoteResult, type RedoResult } from "@/lib/redo/service";
 
 /** Id học sinh đang đăng nhập và đã được duyệt */
 async function studentId(): Promise<string | null> {
@@ -44,7 +44,22 @@ export async function saveRedoNote(itemId: string, reason: string, note: string,
   return r;
 }
 
-/** Em lưu một câu bất kỳ vào sổ, sửa lời nhắn hoặc bỏ lưu */
+/** Em bấm "Lưu vào sổ" dưới một câu sai */
+export async function keepRedoItem(itemId: string): Promise<KeepResult> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const userId = await studentId();
+  if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
+  if (typeof itemId !== "string") return { success: false, error: "Không tìm thấy câu này." };
+  const r = await keepRedo(userId, itemId);
+  if (r.success) {
+    revalidatePath("/");
+    revalidatePath(BOOK_PATH);
+  }
+  return r;
+}
+
+/** Em lưu một câu làm đúng vào sổ, sửa lời nhắn hoặc bỏ lưu */
 export async function keepQuestion(attemptId: string, questionId: string, keep: boolean, note?: string): Promise<SaveResult> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
@@ -86,17 +101,39 @@ export async function buyBookCover(chapterId: string, color: string): Promise<Bu
   }
 }
 
-/** Em ôn một câu trong sổ, hoặc làm câu tương tự của nó */
-export async function practiseQuestion(itemId: string, answer: RedoAnswer, twin: boolean): Promise<Practised> {
+/** Em ôn một câu trong sổ, hoặc làm câu tương tự của nó. null = em bấm "Chưa làm được" */
+export async function practiseQuestion(itemId: string, answer: RedoAnswer | null, twin: boolean): Promise<Practised> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
-  if (typeof itemId !== "string" || !answer || typeof answer !== "object") return { success: false, error: "Không tìm thấy câu này." };
+  if (typeof itemId !== "string" || typeof answer !== "object") return { success: false, error: "Không tìm thấy câu này." };
   if (isPreview(itemId)) return (await isTeacher()) ? practise(null, itemId.slice(PREVIEW.length), answer, twin === true) : { success: false, error: "Không tìm thấy câu này." };
   const userId = await studentId();
   if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
   const r = await practise(userId, itemId, answer, twin === true);
   if (r.success) revalidatePath("/");
   return r;
+}
+
+/** Em làm đúng nhưng chưa chắc: ba ngày sau câu quay lại */
+export async function askQuestionAgain(itemId: string, twin: boolean) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const userId = await studentId();
+  if (!userId) return { success: false as const, error: "Em đăng nhập lại nhé." };
+  if (typeof itemId !== "string") return { success: false as const, error: "Không tìm thấy câu này." };
+  const r = await askAgain(userId, itemId, twin === true);
+  if (r.success) revalidatePath("/");
+  return r;
+}
+
+/** Em ghi điều cần nhớ sau khi làm sai */
+export async function writeBookNote(itemId: string, note: string) {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const userId = await studentId();
+  if (!userId) return { success: false as const, error: "Em đăng nhập lại nhé." };
+  if (typeof itemId !== "string" || typeof note !== "string") return { success: false as const, error: "Không tìm thấy câu này." };
+  return writeNote(userId, itemId, note);
 }
 
 /** "Em chắc rồi": cất câu khỏi sổ, hoặc lấy lại */

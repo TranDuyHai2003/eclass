@@ -5,10 +5,20 @@ import { reminderSince } from "./config";
 import { required } from "./hints";
 import { UNSURE, reasonOf } from "./reasons";
 
-export interface Reminder { label: string; fix: string; count: number; lastAt: Date }
+export interface Reminder { label: string; fix: string; count: number; lastAt: Date; /** Lời em tự ghi ở chương này; có thì hiện đúng lời đó thay cho câu nhắc chung */ note?: string }
+interface Row { reason: string | null; at: Date; note?: string | null; /** Câu thuộc đúng chương sắp làm */ here?: boolean }
+
+/** Lời em ghi gần nhất ở chính chương sắp làm; lời ghi cho đúng lỗi hay lặp thì đứng trước */
+export function ownWords(rows: Row[], topic: string | null): Reminder | null {
+  const mine = rows.filter((r) => r.here && r.note).sort((a, b) => b.at.getTime() - a.at.getTime());
+  if (!mine.length) return null;
+  const best = pickReminder(rows, topic), same = best && mine.find((r) => reasonOf(r.reason)?.label === best.label);
+  const r = same ?? mine[0];
+  return { label: reasonOf(r.reason)?.label ?? "", fix: "", count: 1, lastAt: r.at, note: r.note! };
+}
 
 /** Lỗi lặp nhiều nhất; chưa lỗi nào lặp thì lấy lỗi mới nhất của đúng phần sắp làm, rồi tới lỗi nhầm lẫn mới nhất */
-export function pickReminder(rows: { reason: string | null; at: Date }[], topic: string | null): Reminder | null {
+export function pickReminder(rows: Row[], topic: string | null): Reminder | null {
   const seen = new Map<string, { count: number; at: Date; own: boolean }>();
   for (const { reason, at } of rows) {
     const r = reasonOf(reason);
@@ -28,9 +38,12 @@ export async function reminderFor(userId: string, testId: string, now = new Date
   const [test, rows] = await Promise.all([
     prisma.test.findUnique({ where: { id: testId }, select: areaSelect }),
     prisma.redoItem.findMany({
-      where: { userId, reason: { not: null }, notedAt: { gte: reminderSince(now), lte: now }, OR: [{ doneAt: null }, { selfClosed: true }], ...visible, ...required },
-      select: { reason: true, createdAt: true, attempt: { select: { completedAt: true } } },
+      where: { userId, notedAt: { gte: reminderSince(now), lte: now }, AND: [{ OR: [{ reason: { not: null } }, { note: { not: null } }] }, { OR: [{ doneAt: null }, { selfClosed: true }] }], ...visible, ...required },
+      select: { reason: true, note: true, createdAt: true, test: { select: { lesson: { select: { chapter: { select: { id: true } } } } } }, attempt: { select: { completedAt: true } } },
     }),
   ]);
-  return test && rows.length ? pickReminder(rows.map((r) => ({ reason: r.reason, at: r.attempt.completedAt ?? r.createdAt })), areaOfTest(test).topic) : null;
+  if (!test || !rows.length) return null;
+  const chapter = test.lesson?.chapter.id, { topic } = areaOfTest(test);
+  const list = rows.map((r) => ({ reason: r.reason, note: r.note, at: r.attempt.completedAt ?? r.createdAt, here: !!chapter && r.test.lesson?.chapter.id === chapter }));
+  return ownWords(list, topic) ?? pickReminder(list, topic);
 }

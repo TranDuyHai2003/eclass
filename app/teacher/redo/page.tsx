@@ -36,7 +36,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
       <header className="flex items-center gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-extrabold text-slate-900">Sổ lỗi học sinh</h1>
-          <p className="text-sm text-slate-500">Mở ra là bài mới nhất. Câu sai quay lại với em sau ba ngày.</p>
+          <p className="text-sm text-slate-500">Mở ra là bài mới nhất. Câu sai em lưu vào sổ quay lại với em sau ba ngày.</p>
         </div>
       </header>
 
@@ -83,7 +83,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
             {errors.length === 0 ? <><h2 className="text-base font-extrabold text-slate-900">Vì sao các em sai</h2><p className="mt-2 text-sm font-semibold text-slate-500">Chưa em nào ghi lý do.</p></> : (
               <ReasonMap key={`${classId} ${testId}`} who="Cả lớp" errors={errors.map(({ people, ...e }) => ({ ...e, hint: `${people.length} em`, rows: people.map((p) => ({ key: p.id, title: p.name, sub: p.count > 1 ? `${p.count} lần` : undefined, href: `/teacher/redo/${p.id}`, action: "Xem sổ" })) }))} />
             )}
-            {(noted > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">Chỉ tính {noted} câu các em đã ghi lý do. {unnoted > 0 && `Còn ${unnoted} câu chưa ghi.`}</p>}
+            {(noted > 0 || unnoted > 0) && <p className="mt-3 text-sm font-semibold text-slate-500">Chỉ tính {noted} câu các em đã ghi lý do. {unnoted > 0 && `Còn ${unnoted} câu đã lưu vào sổ mà chưa ghi.`}</p>}
             {hit.asked > 0 && <p className="text-sm font-semibold text-slate-500" data-testid="redo-hit">Có {hit.asked} câu sai trùng đáp án bẫy. {hit.all ? `Các em đã trả lời gợi ý ở ${hit.all} câu, nhận đúng ${hit.yes} câu.` : "Chưa em nào trả lời gợi ý."}</p>}
           </section>
         </div>
@@ -92,7 +92,7 @@ export default async function TeacherRedoPage({ searchParams }: { searchParams: 
         )}
           <section className={card} data-testid="redo-students">
             <h2 className="text-base font-extrabold text-slate-900">Từng em</h2>
-            <p className="text-sm font-semibold text-slate-500">Bấm vào tên để xem sổ lỗi của em. {testId ? "Chỉ tính bài đang chọn. " : ""}Một câu đã thử mà vẫn sai thì tới ngày lại được tính ở cả hai cột.</p>
+            <p className="text-sm font-semibold text-slate-500">Bấm vào tên để xem sổ lỗi của em. Chỉ đếm câu em đã tự lưu vào sổ. {testId ? "Chỉ tính bài đang chọn. " : ""}Một câu đã thử mà vẫn sai thì tới ngày lại được tính ở cả hai cột.</p>
             <div className="mt-1 overflow-x-auto">
               <table className="w-full min-w-[760px]">
                 <thead><tr className="border-b border-slate-200"><th className={th}>Học sinh</th><th className={th}>Tới ngày</th><th className={th}>Chưa tới ngày</th><th className={th}>Đã thử, vẫn sai</th><th className={th}>Làm lại đúng</th><th className={th}>Nhầm lẫn</th><th className={th}>Lỗi nhiều nhất</th><th className={th}>Lần cuối</th></tr></thead>
