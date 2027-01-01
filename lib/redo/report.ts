@@ -17,11 +17,11 @@ export const redoClasses = () => prisma.studyClass.findMany({ where: { users: { 
 
 /** Trong một khoảng ngày: bao nhiêu em có câu tới ngày, bao nhiêu em thật sự làm lại, bao nhiêu em làm đúng được ít nhất một câu */
 export interface Turnout { had: number; tried: number; right: number }
-export function turnout(items: { userId: string; createdAt: Date; doneAt: Date | null; logs: { createdAt: Date; correct: boolean }[] }[], from: Date, to: Date): Turnout {
+export function turnout(items: { userId: string; createdAt: Date; /** Ngày hẹn; câu chưa làm lần nào thì đây là lần hẹn đầu, tính từ lúc em lưu */ dueAt?: Date; doneAt: Date | null; logs: { createdAt: Date; correct: boolean }[] }[], from: Date, to: Date): Turnout {
   const had = new Set<string>(), tried = new Set<string>(), right = new Set<string>();
   const inside = (d: Date) => d > from && d <= to;
   for (const i of items) {
-    const first = nextDue(i.createdAt);
+    const first = i.dueAt && !i.logs.length ? i.dueAt : nextDue(i.createdAt);
     if (first < to && (!i.doneAt || i.doneAt >= (first > from ? first : from))) had.add(i.userId);
     for (const l of i.logs) if (inside(l.createdAt)) { had.add(i.userId); tried.add(i.userId); if (l.correct) right.add(i.userId); }
   }
@@ -54,12 +54,12 @@ async function sitters(testIds: string[], classId: string | null): Promise<Map<s
   return n;
 }
 
-export interface RedoReport { students: RedoStudentRow[]; questions: RedoQuestionRow[]; /** Đang xem bài nào; null = mọi bài */ testId: string | null; /** Câu dễ, trung bình (hoặc câu chưa gắn mức) từ hai em sai: nên chữa trước */ first: RedoQuestionRow[]; /** Chỉ lỗi các em đã ghi hoặc đã nhận */ errors: ClassError[]; noted: number; /** Câu sai trùng đáp án bẫy (kể cả bẫy web đã thôi hỏi, để tỷ lệ trả lời không tự đẹp lên), số câu em đã trả lời, số câu em nhận đúng */ hit: { asked: number; all: number; yes: number }; unnoted: number; tests: { id: string; title: string }[]; week: Turnout; before: Turnout }
+export interface RedoReport { students: RedoStudentRow[]; questions: RedoQuestionRow[]; /** Đang xem bài nào; null = mọi bài */ testId: string | null; /** Câu dễ, trung bình (hoặc câu chưa gắn mức) từ hai em sai: nên chữa trước */ first: RedoQuestionRow[]; /** Chỉ lỗi các em đã ghi hoặc đã nhận */ errors: ClassError[]; noted: number; /** Câu đã lưu mà chưa ghi lý do */ unnoted: number; /** Câu sai trùng đáp án bẫy (kể cả bẫy web đã thôi hỏi, để tỷ lệ trả lời không tự đẹp lên), số câu em đã trả lời, số câu em nhận đúng */ hit: { asked: number; all: number; yes: number }; tests: { id: string; title: string }[]; week: Turnout; before: Turnout }
 export async function getRedoReport(classId: string | null, now = new Date(), want: string | null = null): Promise<RedoReport> {
   const every = await prisma.redoItem.findMany({
     where: { ...visible, user: { role: "STUDENT", isDemo: false, ...(classId ? { classId } : {}) } },
     select: {
-      userId: true, questionId: true, testId: true, attemptId: true, dueAt: true, tries: true, doneAt: true, reason: true, asked: true, selfClosed: true, createdAt: true,
+      userId: true, questionId: true, testId: true, attemptId: true, dueAt: true, tries: true, notedAt: true, doneAt: true, reason: true, asked: true, selfClosed: true, createdAt: true,
       user: { select: { name: true } },
       question: { select: { type: true, hint: { select: { level: true } } } },
       logs: { orderBy: { createdAt: "desc" }, select: { createdAt: true, correct: true } },
@@ -78,13 +78,16 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
   for (const i of known) {
     const s = students.get(i.userId) ?? { id: i.userId, name: i.user.name ?? "Chưa có tên", due: 0, waiting: 0, stillWrong: 0, done: 0, selfClosed: 0, topReason: null, lastAt: null };
     students.set(i.userId, s);
-    const last = i.logs[0]?.createdAt ?? null;
-    if (last && (!s.lastAt || last > s.lastAt)) s.lastAt = last;
-    if (i.selfClosed) s.selfClosed++;
-    else if (i.doneAt) s.done++;
-    // Câu nâng cao em chưa làm lại thì không tính là còn nợ
-    else if (!isOptional(i.level)) { if (i.dueAt <= now) s.due++; else s.waiting++; }
-    if (!i.doneAt && i.tries > 0) s.stillWrong++;
+    // Bảng "Từng em" là số trong sổ của em: chỉ đếm câu em đã lưu
+    if (i.notedAt) {
+      const last = i.logs[0]?.createdAt ?? null;
+      if (last && (!s.lastAt || last > s.lastAt)) s.lastAt = last;
+      if (i.selfClosed) s.selfClosed++;
+      else if (i.doneAt) s.done++;
+      // Câu nâng cao em chưa làm lại thì không tính là còn nợ
+      else if (!isOptional(i.level)) { if (i.dueAt <= now) s.due++; else s.waiting++; }
+      if (!i.doneAt && i.tries > 0) s.stillWrong++;
+    }
     // Bài đang tính là đúng thì không đếm vào "mấy em sai" nữa
     const said = given.get(`${i.attemptId} ${i.questionId}`);
     if (said === null) continue;
@@ -108,7 +111,7 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
     }
     if (i.doneAt) { if (!i.selfClosed) q.done++; }
     else if (i.tries > 0) q.stillWrong++;
-    else q.untried++;
+    else if (i.notedAt) q.untried++;
   }
   for (const s of students.values()) {
     const rows = countReasons(known.filter((i) => i.userId === s.id).map((i) => i.reason));
@@ -117,7 +120,7 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
     s.topReason = top && top.count > 1 ? top : null;
   }
   for (const q of questions.values()) q.picks = [...(picks.get(q.questionId)?.values() ?? [])].sort((a, b) => b.count - a.count);
-  const owed = every.filter((i) => !isOptional(asLevel(i.question.hint?.level)));
+  const owed = every.filter((i) => i.notedAt && !isOptional(asLevel(i.question.hint?.level)));
   return {
     tests: recent.slice(0, 6).map((id) => ({ id, title: testOf.get(id)?.title ?? "Bài kiểm tra" })),
     week: turnout(owed, ago(7), now),
@@ -130,7 +133,7 @@ export async function getRedoReport(classId: string | null, now = new Date(), wa
       return { code: e.code, group: e.group, label: e.label, fix: e.fix, count: e.items.length, people: [...people.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "vi")) };
     }),
     noted: known.filter((i) => i.reason).length,
-    unnoted: known.filter((i) => !i.reason && !i.doneAt && !isOptional(i.level)).length,
+    unnoted: known.filter((i) => i.notedAt && !i.reason && !i.doneAt && !isOptional(i.level)).length,
     hit: {
       asked: known.filter((i) => i.reply || (!isOptional(i.level) && trapped(i))).length,
       all: known.filter((i) => i.reply).length,

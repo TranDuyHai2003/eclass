@@ -2,6 +2,13 @@
 
 Trạng thái: lên web 29/12/2026 cho lớp 12B, mở cho mọi lớp từ chiều 30/12/2026.
 
+## Câu sai không tự vào sổ (thầy chốt 01/01/2027)
+- Em bấm "Lưu vào sổ" dưới câu sai ở màn chữa bài, hoặc ghi lý do sai, thì câu mới vào sổ. Ngày hẹn làm lại tính ba ngày từ lúc lưu.
+- `RedoItem` vẫn ghi mọi câu sai lúc nộp bài, vì màn chữa bài và bảng "Nên chữa trước" của thầy cần. Câu đã lưu là câu có `notedAt` (điều kiện `inBook` ở `lib/redo/book.ts`). Câu chưa lưu không hiện trong sổ, không đếm, không hẹn, không nhắc, không vào bảng "Từng em" và số em làm lại trong tuần.
+- Không thêm cột, không sửa dữ liệu cũ. Câu đã tự vào từ trước mà em chưa từng ghi lý do thì ẩn khỏi sổ, kể cả câu em đã làm lại hoặc đã cất; dữ liệu còn nguyên, em lưu là hiện lại.
+- Nộp lại bài mà vẫn sai: câu đã lưu còn trong sổ (bỏ lý do cũ), câu đã cất thì không tự quay lại.
+- Các mục bên dưới viết trước ngày này: chỗ nào nói câu sai tự vào sổ thì theo mục này.
+
 ## Mục tiêu
 - Em nộp bài có câu sai (hoặc bỏ trống): ba ngày sau web nhắc "Thử lại 1 câu cũ". Xong một câu là dừng được.
 - Trang `/lam-lai` chỉ hiện các câu đó, từng câu một, không kèm đáp án. Đúng thì gạch, sai thì ba ngày sau quay lại.

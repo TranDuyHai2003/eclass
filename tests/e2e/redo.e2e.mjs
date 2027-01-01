@@ -79,7 +79,7 @@ const items = () => prisma.redoItem.findMany({ where: { userId: student.id }, or
 let score;
 
 try {
-  await step("Nộp bài qua API thật: ghi đúng 3 câu sai, hẹn ba ngày, hôm nay chưa hiện", async () => {
+  await step("Nộp bài qua API thật: ghi nhận đúng 3 câu sai nhưng chưa câu nào tự vào sổ", async () => {
     await b.goto("/lam-lai", /không có câu nào phải làm lại/);
     const r = await b.ev(`return (await fetch("/api/tests/submit",{method:"POST",headers:{"content-type":"application/json"},body:${JSON.stringify(JSON.stringify({ attemptId: attempt.id, answersArray: qs.map((q, i) => ({ questionId: q.id, answerProvided: i === 3 ? "D" : "" })) }))}})).json()`);
     expect(r.success, JSON.stringify(r));
@@ -88,6 +88,22 @@ try {
     expect(list.length === 3 && !list.some((x) => x.questionId === qs[3].id), `ghi ${list.length} câu`);
     const days = (list[0].dueAt.getTime() - Date.now()) / 86400_000;
     expect(days > 2 && days <= 3, `hẹn ${days} ngày`);
+    await b.goto("/lam-lai", /Câu sai em lưu vào sổ sẽ hiện ở đây/);
+    await shelf();
+    expect((await count()) === "0 câu, đã chắc 0", await count());
+  });
+
+  await step("Em bấm Lưu vào sổ dưới từng câu sai thì câu đó mới lên kệ", async () => {
+    for (const [i, q] of qs.slice(0, 3).entries()) {
+      await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${q.id}`, /Câu này chưa có trong sổ/);
+      await waitFor(testid("redo-keep"));
+      await noOverflow(`nút lưu câu ${i + 1}`);
+      if (i === 0) await b.screenshot(path.join(SHOTS, "chua-luu-390.png"));
+      await click(testid("redo-keep"));
+      await waitFor(testid("redo-kept"));
+      if (i === 0) await b.screenshot(path.join(SHOTS, "da-luu-390.png"));
+      expect((await items()).filter((x) => x.notedAt).length === i + 1, "lưu sai số câu");
+    }
     await b.goto("/lam-lai", /Hẹn em quay lại/);
   });
 
@@ -203,10 +219,10 @@ try {
     await prisma.questionHint.deleteMany({ where: { questionId: qs[0].id } });
   });
   // step ghi nhận lỗi rồi chạy tiếp, nên dọn dữ liệu thử cả khi một kiểm tra thất bại.
-  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
+  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null } });
 
   await step("Màn chữa bài: ghi nhầm dấu ngay dưới câu sai thì câu được gạch", async () => {
-    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[1].id}`, /Ghi vào sổ để lần sau không sai nữa/);
+    await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[1].id}`, /Đã lưu vào sổ/);
     await waitFor(testid("reason-picker"));
     await click(testid("reason-more"));
     await click('[data-group="TINH"]');
@@ -223,7 +239,7 @@ try {
     const it = (await items()).find((x) => x.questionId === qs[1].id);
     expect(it?.selfClosed && it.reason === "TINH.MOVE" && it.tries === 0, "dữ liệu sai");
   });
-  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null, doneAt: null, selfClosed: false } });
+  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, doneAt: null, selfClosed: false } });
 
   await step("Đáp án bẫy: màn chữa bài hỏi em có nhầm chỗ đó không, một chạm là ghi xong", async () => {
     await prisma.studentAnswer.updateMany({ where: { attemptId: attempt.id, questionId: qs[0].id }, data: { answerProvided: "A" } });
@@ -241,7 +257,7 @@ try {
     for (let i = 0; i < 40 && !/Đã ghi vào sổ lỗi/.test(await b.text()); i++) await sleep(250);
     expect((await items()).find((x) => x.questionId === qs[0].id)?.reason === "OX12.DIR", "chưa lưu");
   });
-  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null } });
+  await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null } });
 
   await step("Màn chữa bài không bắt làm lại; bấm micro nói thì chữ vào ô, chạm lý do là lưu", async () => {
     await b.goto(`/watch/${lessonId}/results/${attempt.id}?cau=${qs[0].id}`, /Ghi vào sổ|Có phải em/);
@@ -260,7 +276,7 @@ try {
     expect((await items()).find((x) => x.questionId === qs[0].id)?.note === "em nhầm dấu lúc chuyển vế", "chưa lưu lời em nói");
     expect(!/thử lại ngay|Thử lại câu này/.test(await b.text()), "vẫn bắt làm lại ở màn chữa bài");
     await b.screenshot(path.join(SHOTS, "da-ghi-390.png"));
-    await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, notedAt: null, doneAt: null, selfClosed: false } });
+    await prisma.redoItem.updateMany({ where: { userId: student.id }, data: { reason: null, note: null, doneAt: null, selfClosed: false } });
   });
 
   await step("Câu làm đúng: một chạm lưu vào sổ, nhắn mình, thấy trong hộp Câu hay, bỏ lưu được", async () => {

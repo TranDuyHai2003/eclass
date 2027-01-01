@@ -65,7 +65,7 @@ export function OpenBook({ title, kicker, book, rows: all, start, preview, onClo
         </div>
         <div className="lat"><button type="button" disabled={at <= 0} onClick={() => go(at - 1)} data-testid="prev"><ArrowLeft size={18} aria-hidden /> Câu trước</button><span data-testid="page-no">{at + 1} / {rows.length}</span><button type="button" disabled={at >= rows.length - 1} onClick={() => go(at + 1)} data-testid="next">Câu sau <ArrowRight size={18} aria-hidden /></button></div>
       </>}>
-      {!item ? <div className="trangc het"><h3>{book && !all.length ? "Cuốn này đang trống" : "Hết câu rồi, em giỏi lắm"}</h3><p>{book && !all.length ? "Câu em sai ở chương này sẽ tự vào đây." : "Những câu ở đây em đều đã chắc."}</p><button type="button" className="go" onClick={onClose}>Về kệ sổ</button></div> : <>
+      {!item ? <div className="trangc het"><h3>{book && !all.length ? "Cuốn này đang trống" : "Hết câu rồi, em giỏi lắm"}</h3><p>{book && !all.length ? "Câu em lưu ở chương này sẽ nằm ở đây." : "Những câu ở đây em đều đã chắc."}</p><button type="button" className="go" onClick={onClose}>Về kệ sổ</button></div> : <>
         {book && tabs("locm")}
         <div className="sos" ref={chips}>{rows.map((i, n) => <button key={i.itemId} type="button" aria-current={n === at || undefined} aria-label={`${questionNumber(i)}, ${titleOf(i)}`} onClick={() => go(n)}>{questionNumber(i).replace(/^Câu /, "")}</button>)}</div>
         <div className="trangc" ref={page} tabIndex={0} key={item.itemId} data-item={item.itemId} onKeyDown={onKey}

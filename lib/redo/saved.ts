@@ -1,4 +1,4 @@
-/** Câu em tự lưu vào sổ và bìa sổ. Câu sai đã tự vào sổ (RedoItem) nên ở đây chỉ nhận câu khác */
+/** Câu làm đúng em tự lưu vào sổ, và bìa sổ. Câu sai em lưu thì nằm ở RedoItem (`keepRedo` ở service.ts) */
 import { prisma } from "@/lib/prisma";
 import { isRedoEnabled, redoClassOpen } from "./config";
 import type { Tx } from "@/lib/points/engine";
@@ -8,7 +8,7 @@ import { ownedCovers } from "./shop";
 import { hasXu } from "@/lib/points/shop-access";
 import { isPointsEnabled } from "@/lib/points/config";
 import { NOTE_MAX } from "./reasons";
-import { SAVED, twinsFor, visible } from "./book";
+import { SAVED, inBook, twinsFor, visible } from "./book";
 import { twinSelect } from "./hints";
 import { reasonOf } from "./reasons";
 import { answerRedo, redoCounts } from "./service";
@@ -106,7 +106,7 @@ export async function practise(userId: string | null, itemId: string, answer: Re
   const question = { select: { ...twinSelect, hint: { select: { twin: { select: twinSelect } } } } } as const;
   const id = itemId.startsWith(SAVED) ? itemId.slice(SAVED.length) : null;
   const kept = id ? await prisma.savedQuestion.findFirst({ where: { id, ...mine }, select: { userId: true, question } }) : null;
-  const item = id ? null : await prisma.redoItem.findFirst({ where: { id: itemId, ...mine }, select: { userId: true, question, doneAt: true, dueAt: true } });
+  const item = id ? null : await prisma.redoItem.findFirst({ where: { id: itemId, ...mine, ...inBook }, select: { userId: true, question, doneAt: true, dueAt: true } });
   const row = kept ?? item;
   const other = row?.question.hint?.twin;
   if (!row || (twin && !(other && (await twinsFor(row.userId, [row])).has(other.id)))) return lost;
@@ -130,7 +130,7 @@ export async function putAway(userId: string, itemId: string, away: boolean, now
   }
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT "id" FROM "RedoItem" WHERE "id" = ${itemId} FOR UPDATE`;
-    const i = await tx.redoItem.findFirst({ where: { id: itemId, userId, ...visible }, select: { doneAt: true, selfClosed: true, reason: true, tries: true } });
+    const i = await tx.redoItem.findFirst({ where: { id: itemId, userId, ...visible, ...inBook }, select: { doneAt: true, selfClosed: true, reason: true, tries: true } });
     if (!i) return lost;
     // Chưa làm lại đúng mà cất thì gạch như câu ghi nhầm lẫn; lấy lại thì mở ra, trừ câu vốn đã gạch nhờ ghi nhầm lẫn
     const reopen = !away && i.selfClosed && !(reasonOf(i.reason)?.group.careless && i.tries === 0);

@@ -34,7 +34,7 @@ type Tab = "todo" | "done" | "extra";
 /** Sổ lỗi của một em: ba con số, rồi bản đồ lỗi; bấm vào đâu mới mở chi tiết ở đó. `readOnly` = thầy đang xem */
 export function ErrorBookView({ book, readOnly = false }: { book: ErrorBook; readOnly?: boolean }) {
   const [tab, setTab] = useState<Tab | null>(null);
-  if (book.items.length === 0) return <p className={cn(card, "text-base font-semibold text-slate-600")}>{readOnly ? "Em này chưa có câu sai nào được ghi lại." : "Sổ đang trống. Sau mỗi bài, câu nào em làm sai sẽ hiện ở đây."}</p>;
+  if (book.items.length === 0) return <p className={cn(card, "text-base font-semibold text-slate-600")}>{readOnly ? "Em này chưa lưu câu sai nào vào sổ." : "Sổ đang trống. Câu sai em lưu vào sổ sẽ hiện ở đây."}</p>;
 
   const open = book.items.filter((i) => i.state === "open");
   const todo = open.filter((i) => !isOptional(i.level)), extra = open.filter((i) => isOptional(i.level));

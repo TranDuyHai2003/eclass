@@ -105,7 +105,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
         </header>
         <div className="tu">
           <span className="meo" aria-hidden />
-          {shown.faces.length === 0 && shown.beside.length === 0 ? <p className="trongke">Kệ đang chờ cuốn đầu tiên. Em nộp bài xong, câu nào cần xem lại sẽ tự vào đây, em không phải chép.</p> : (
+          {shown.faces.length === 0 && shown.beside.length === 0 ? <p className="trongke">Kệ đang chờ cuốn đầu tiên. Em nộp bài xong, mở phần chữa bài, câu nào muốn giữ thì bấm Lưu vào sổ.</p> : (
             <div className="hang">
               {shown.faces.map((b) => <button key={b.id} type="button" className="so" data-book={b.id} data-front={b.id === shown.faces[0].id || undefined} aria-label={`Mở ${b.name}, ${b.rows.length} câu`} onClick={() => setScreen({ at: "book", id: b.id })}><Face book={b} /></button>)}
               <div className="cum">{shown.beside.map((b, i) => <Spine key={b.id} book={b} i={i} onClick={() => setFront(b.id)} />)}</div>
@@ -113,7 +113,7 @@ export function StudentNotebook({ book, cover: opened, preview = false }: { book
             </div>
           )}
           <div className="van" />
-          {source.length === 0 && shown.faces.length > 0 && <p className="chuaco" data-testid="shelf-empty">Em nộp bài xong, câu nào cần xem lại sẽ tự vào đúng quyển của chương đó, em không phải chép.</p>}
+          {source.length === 0 && shown.faces.length > 0 && <p className="chuaco" data-testid="shelf-empty">Em nộp bài xong, mở phần chữa bài, câu nào muốn giữ thì bấm Lưu vào sổ. Câu sẽ vào đúng quyển của chương đó.</p>}
           {shown.below.length > 0 && <><div className="hang duoi"><div className="cum">{shown.below.map((b, i) => <Spine key={b.id} book={b} i={i} onClick={() => { setFront(b.id); document.querySelector(".ks .tu")?.scrollIntoView({ block: "nearest" }); }} />)}</div></div><div className="van" /></>}
           <div className="tatca"><h2>Tất cả các chương</h2><button type="button" className="go" disabled={!active.length} onClick={() => setScreen({ at: "choose" })} data-testid="round-all">Tổng ôn 10 câu</button></div>
           <div className="hop">{boxes.map((k) => <button key={k.key} type="button" data-shelf={k.key} disabled={!k.n} style={{ "--b": k.box!.bg, "--bb": k.box!.ink } as React.CSSProperties} onClick={() => setScreen({ at: "box", kind: k.key })}><b>{k.n}</b><span>{k.label}</span></button>)}</div>

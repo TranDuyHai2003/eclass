@@ -1617,6 +1617,7 @@ model RedoItem {
   reason     String?
   /// Em tự ghi thêm cho mình nhớ
   note       String?
+  /// Lúc em lưu câu vào sổ hoặc ghi lý do gần nhất. Trống = web mới ghi nhận câu sai, CHƯA vào sổ: không hiện, không đếm, không nhắc
   notedAt    DateTime?
   /// Em trả lời gợi ý của web thế nào: "yes|no|unsure đáp-án mã-lỗi" (lib/redo/traps.ts). Trống = em tự ghi, chưa từng thấy gợi ý
   asked      String?
@@ -1639,7 +1640,7 @@ model RedoItem {
   @@index([attemptId])
 }
 
-/// Câu em tự lưu vào sổ: câu hay, câu đúng nhờ đoán. Câu sai đã tự vào sổ nên không cần lưu
+/// Câu làm đúng em tự lưu vào sổ: câu hay, câu đúng nhờ đoán. Câu sai em lưu thì đánh dấu ở RedoItem.notedAt
 model SavedQuestion {
   id         String         @id @default(cuid())
   userId     String

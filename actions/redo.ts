@@ -9,7 +9,7 @@ import { questionSheet, type QuestionSheet } from "@/lib/redo/book";
 import { isPreview, PREVIEW } from "@/lib/redo/preview";
 import { practise, putAway, saveCover, saveQuestion, type CoverResult, type Practised, type SaveResult } from "@/lib/redo/saved";
 import { buyCover, type BuyCoverResult } from "@/lib/redo/shop";
-import { answerRedo, noteRedo, type NoteResult, type RedoResult } from "@/lib/redo/service";
+import { answerRedo, keepRedo, noteRedo, type KeepResult, type NoteResult, type RedoResult } from "@/lib/redo/service";
 
 /** Id học sinh đang đăng nhập và đã được duyệt */
 async function studentId(): Promise<string | null> {
@@ -44,7 +44,22 @@ export async function saveRedoNote(itemId: string, reason: string, note: string,
   return r;
 }
 
-/** Em lưu một câu bất kỳ vào sổ, sửa lời nhắn hoặc bỏ lưu */
+/** Em bấm "Lưu vào sổ" dưới một câu sai */
+export async function keepRedoItem(itemId: string): Promise<KeepResult> {
+  const blocked = await demoGuard();
+  if (blocked) return blocked;
+  const userId = await studentId();
+  if (!userId) return { success: false, error: "Em đăng nhập lại nhé." };
+  if (typeof itemId !== "string") return { success: false, error: "Không tìm thấy câu này." };
+  const r = await keepRedo(userId, itemId);
+  if (r.success) {
+    revalidatePath("/");
+    revalidatePath(BOOK_PATH);
+  }
+  return r;
+}
+
+/** Em lưu một câu làm đúng vào sổ, sửa lời nhắn hoặc bỏ lưu */
 export async function keepQuestion(attemptId: string, questionId: string, keep: boolean, note?: string): Promise<SaveResult> {
   const blocked = await demoGuard();
   if (blocked) return blocked;
