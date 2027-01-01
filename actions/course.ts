@@ -44,8 +44,10 @@ export async function getDashboardData(sort: "desc" | "asc" | "default" = "defau
     },
     include: {
       chapters: {
+        orderBy: { position: "asc" },
         include: {
           lessons: {
+            orderBy: { position: "asc" },
             select: { id: true },
           },
         },

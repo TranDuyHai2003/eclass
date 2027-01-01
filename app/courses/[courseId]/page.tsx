@@ -1,3 +1,4 @@
+import { getNextLessons } from "@/lib/home/schedule";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
@@ -80,7 +81,7 @@ export default async function CoursePage({
   if (!course) return notFound();
   const c: CourseWithRelations = course;
 
-  const firstLesson = c.chapters[0]?.lessons[0];
+  const firstLesson = c.chapters.flatMap((ch) => ch.lessons)[0];
 
   const session = await auth();
   const isLoggedIn = !!session?.user;
@@ -98,7 +99,9 @@ export default async function CoursePage({
   }
 
   if (isApproved && firstLesson) {
-    return redirect(`/watch/${firstLesson.id}`);
+    // Bấm tên khoá khi đang học thì về bài đang học dở, không về bài đầu khoá
+    const next = session?.user?.role === "STUDENT" && session.user.id ? (await getNextLessons(session.user.id, [c.id]))[c.id] : undefined;
+    return redirect(`/watch/${(next ?? firstLesson).id}`);
   }
 
   const totalLessons = c.chapters.reduce(
