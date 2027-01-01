@@ -1,71 +1,40 @@
 import { auth } from "@/auth";
-import { getRankingData } from "@/actions/ranking";
+import { getOfflineClass, getOfflineOverview } from "@/actions/ranking-offline";
 import { HomeSidebar } from "@/components/home/HomeSidebar";
-import { RankingViewManager } from "@/components/ranking/RankingViewManager";
-import { ShieldAlert } from "lucide-react";
-import Link from "next/link";
+import { OfflineClassView } from "@/components/ranking/OfflineClassView";
+import { OfflineOverview } from "@/components/ranking/OfflineOverview";
+import { TREND } from "@/lib/ranking/offline-trend";
 import { redirect } from "next/navigation";
 
-export const revalidate = 60; // Cache page for 60 seconds (revalidates in background)
+export const metadata = { title: "Hunter lớp offline" };
 
-export default async function RankingPage() {
+export default async function RankingPage({ searchParams }: { searchParams: Promise<{ lop?: string | string[] }> }) {
   const session = await auth();
+  if (!session?.user) redirect("/login");
+  // layout.tsx chuyển trang; ở đây dừng trước khi dựng nội dung
+  if (session.user.role !== "TEACHER" && session.user.role !== "ADMIN") return null;
 
-  if (!session || !session.user) {
-    redirect("/login");
-  }
-
-  let rankingData;
-  try {
-    rankingData = await getRankingData();
-  } catch (error) {
-    console.error("[RankingPage Error]", error);
-  }
-
-  if (!rankingData) {
-    return (
-      <div className="page-shell min-h-screen bg-[#F8FBFF] flex items-center justify-center p-4">
-        <div className="bg-white text-slate-800 p-8 rounded-3xl shadow-2xl border border-slate-200 max-w-md text-center">
-          <ShieldAlert className="w-12 h-12 text-rose-500 mx-auto mb-4" />
-          <h2 className="text-xl font-black text-slate-900">
-            Không thể kết nối Bảng Tiến Bộ
-          </h2>
-          <p className="text-xs text-slate-500 mt-2">
-            Vui lòng kiểm tra lại kết nối mạng hoặc tài khoản của bạn.
-          </p>
-          <Link
-            href="/"
-            className="mt-6 inline-block bg-blue-600 text-white font-extrabold text-xs px-6 py-3 rounded-2xl shadow-md hover:bg-blue-700 transition"
-          >
-            Quay lại trang chủ
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const { lop } = await searchParams;
+  const detail = typeof lop === "string" ? await getOfflineClass(lop) : null;
+  if (lop && !detail) redirect("/ranking");
+  const classes = detail ? [] : await getOfflineOverview();
 
   return (
-    <div className="page-shell min-h-screen bg-[#EBF3FF] text-slate-800">
-      {/* Outer flex container: 100% full width, sidebar anchored directly to far left margin */}
-      <div className="flex w-full min-h-[calc(100vh-4rem)]">
-        {/* Left Sidebar - Standard HomeSidebar completely unchanged */}
-        <aside className="hidden lg:block w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3">
+    <div className="page-shell min-h-screen bg-[#F3F1FD] text-[#1B2559]">
+      <div className="flex min-h-[calc(100vh-4rem)] w-full">
+        <aside className="hidden w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3 lg:block">
           <div className="sticky top-24 h-[calc(100vh-7rem)]">
             <HomeSidebar user={session.user} />
           </div>
         </aside>
-
-        {/* Nội dung chính: nền sáng đồng bộ các trang học sinh (Gemini góp ý: bỏ nền tối "RPG") */}
-        <main className="flex-1 min-w-0 pb-16">
-          <div className="px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
-            <RankingViewManager data={rankingData} />
+        <main className="min-w-0 flex-1 px-3 pb-16 pt-4 sm:px-6 sm:pt-6 lg:px-8">
+          <div className="mx-auto max-w-[1200px]">
+            <h1 className="text-xl font-extrabold sm:text-2xl">Hunter lớp offline</h1>
+            <p className="mb-4 text-sm text-[#5B678F]">{TREND.recent} bài mới so với trước đó, trong {TREND.weeks} tuần</p>
+            {detail ? <OfflineClassView key={detail.id} data={detail} /> : classes.length ? <OfflineOverview classes={classes} /> : <p className="text-sm">Chưa có lớp nào có học sinh offline.</p>}
           </div>
         </main>
       </div>
     </div>
   );
 }
-
-
-
-

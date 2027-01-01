@@ -63,7 +63,7 @@ export function HomeSidebar({ user: propUser, onClick }: HomeSidebarProps) {
     // 29/12 thầy: game Bắt Ngỗng, trang tĩnh nên mở tab mới; xu trong game là xu riêng, không nối xu thật
     ...(currentUser ? [{ icon: Gamepad2, label: "Game Bắt Ngỗng", color: "#C46A0A", href: "/games/bat-ngong/index.html", target: "_blank" }] : []),
     // Bảng Hunter chỉ dành cho thầy (thầy chốt 01/01/2027)
-    ...(isTeacher ? [{ icon: Trophy, label: "Bảng xếp hạng Hunter", color: "#9A6B00", href: "/ranking" }] : []),
+    ...(isTeacher ? [{ icon: Trophy, label: "Hunter lớp offline", color: "#9A6B00", href: "/ranking" }] : []),
     // Bảng Vàng chỉ nằm trong Tiệm quà (thầy yêu cầu 28/11) — không còn mục riêng ở thanh bên
     ...(pointsEnabled && ((role === "STUDENT" && canUseShop(currentUser)) || isTeacher) ? [{ icon: Gift, label: "Tiệm quà", color: "#8A46D8", href: "/rewards" }] : []),
   ];
