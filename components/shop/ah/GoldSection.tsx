@@ -6,6 +6,7 @@ import { ITEM_BY_ID } from "@/lib/game/items";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { play } from "@/lib/sound";
 import type { BoardData } from "../LeaderboardModal";
+import { PLATE_PAD } from "@/components/studio/Nameplate";
 import { AvatarRing, CoinDot, PlateBox, fmt } from "./parts";
 import { ShowcaseStage } from "@/components/profile/ShowcaseStage";
 import { cn } from "@/lib/utils";
@@ -25,7 +26,7 @@ export function GoldModal({ boards, myGrade, me, event, onClose }: {
   const board = boards.find((b) => b.grade === grade);
   return (
     <div className="fixed inset-0 z-[62] flex items-center justify-center bg-[rgba(36,30,26,0.55)] p-4 pt-8" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="gold-title" data-testid="leaderboard-modal" className="ah-dialog ah-panel v2-pop relative flex max-h-[88vh] w-full max-w-[560px] flex-col gap-3.5 px-4 pb-4 pt-8">
+      <div role="dialog" aria-modal="true" aria-labelledby="gold-title" data-testid="leaderboard-modal" className="ah-dialog ah-panel v2-pop relative flex max-h-[88vh] supports-[height:1dvh]:max-h-[88dvh] w-full max-w-[560px] flex-col gap-3.5 px-4 pb-4 pt-8">
         <h2 id="gold-title" className="ah-hand ah-gold absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border-[2.5px] border-[#241e1a] px-5 py-1.5 text-base font-bold">
           🏆 Bảng Vàng Server Khối
         </h2>
@@ -81,28 +82,30 @@ function Row({ rank, name, sub, xu, avatar, mine, href }: { rank: number; name: 
   const dark = !!avatar.nameplate && ITEM_BY_ID[avatar.nameplate]?.v2 === "dark";
   const title = avatar.title ? ITEM_BY_ID[avatar.title]?.name : null;
   const body = (
-    <ShowcaseStage config={avatar} name={name} className="h-[136px]" chibiSize={88} petSize={44} align="right" sceneMinW={540}>
-      {/* Xu ở góc phải trên (không chen vào bảng tên → điện thoại không bị cắt) */}
-      <span className="absolute right-2 top-2 z-[1] inline-flex items-center gap-1 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2 py-0.5 text-[12px] font-black tabular-nums text-[#241e1a] shadow-[0_2px_0_#241e1a]" data-testid="board-xu">
+    <div className="relative">
+      <ShowcaseStage config={avatar} name={name} className="h-[136px] max-sm:h-[126px]" chibiSize={88} petSize={44} align="right" sceneMinW={540} />
+      {/* Xu ở góc phải trên; sân khấu đủ cao để không che đầu nhân vật */}
+      <span className="absolute right-2 top-2 z-[1] inline-flex items-center gap-1 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2 py-0.5 text-[12px] font-black tabular-nums text-[#241e1a] shadow-[0_2px_0_#241e1a] max-sm:top-1.5" data-testid="board-xu">
         <CoinDot size={12} />
         {fmt(xu)} Xu
       </span>
-      <div className="absolute inset-y-0 left-0 flex w-[62%] items-center gap-2 py-2 pl-2.5 sm:w-[min(70%,330px)]">
-        <div className="flex shrink-0 flex-col items-center gap-0.5">
+      {/* Điện thoại: bảng tên là dải ngang dưới sân khấu, hiện đủ tên và biệt danh (trước đây ô hẹp che mặt nhân vật, chữ bị cắt) */}
+      <div className="sm:absolute sm:inset-y-0 sm:left-0 sm:flex sm:w-[min(70%,330px)] sm:items-center sm:gap-2 sm:py-2 sm:pl-2.5">
+        <div className="flex shrink-0 flex-col items-center gap-0.5 max-sm:absolute max-sm:left-2.5 max-sm:top-2">
           <span className={cn("ah-hand flex h-7 min-w-7 items-center justify-center rounded-full border-2 border-[#241e1a] px-1 text-sm font-bold shadow-[0_2px_0_#241e1a]", rank <= 3 ? "bg-[#fde047]" : "bg-[#fffdf8]")} data-testid="board-rank">
             {MEDAL[rank] ?? `#${rank}`}
           </span>
           <AvatarRing config={avatar} size={56} inset={12} />
         </div>
-        <PlateBox id={avatar.nameplate} className="min-w-0 flex-1 rounded-[14px] border-2 shadow-[0_2px_0_#241e1a]">
-          <div className={cn("flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5", dark ? "text-white" : "text-[#241e1a]")}>
-            <span className="ah-hand truncate text-[15px] font-bold leading-tight">{name}</span>
+        <PlateBox id={avatar.nameplate} className="min-w-0 rounded-[14px] border-2 shadow-[0_2px_0_#241e1a] max-sm:rounded-none max-sm:border-0 max-sm:border-t-2 max-sm:shadow-none sm:flex-1">
+          <div className={cn("flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5 max-sm:min-h-11 max-sm:justify-center max-sm:gap-1", avatar.nameplate && PLATE_PAD, dark ? "text-white" : "text-[#241e1a]")}>
+            <span className="ah-hand line-clamp-3 text-[15px] font-bold leading-tight [overflow-wrap:anywhere]">{name}</span>
             <span className="truncate text-xs font-bold opacity-90 max-sm:hidden">{sub}</span>
-            {title && <span className="max-w-full self-start truncate rounded-full border border-[#241e1a] bg-[#2A1F5C] px-2 py-px text-xs font-black text-[#FDE68A]" data-testid="board-title">« {title} »</span>}
+            {title && <span className="line-clamp-2 max-w-full self-start rounded-xl border border-[#241e1a] bg-[#2A1F5C] px-2 py-px text-xs font-black text-[#FDE68A]" data-testid="board-title">{title}</span>}
           </div>
         </PlateBox>
       </div>
-    </ShowcaseStage>
+    </div>
   );
   return (
     <li className="list-none shrink-0 overflow-hidden rounded-[18px] border-[2.5px] border-[#241e1a] shadow-[0_3px_0_#241e1a]" style={mine ? { boxShadow: "0 0 0 3px #fde047, 0 3px 0 #241e1a" } : undefined} data-testid="board-row">

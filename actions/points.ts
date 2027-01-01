@@ -42,7 +42,7 @@ async function requireStaff() {
 // HỌC SINH
 // =============================================
 
-export async function redeemReward(rewardId: string): Promise<PointsResult> {
+export async function redeemReward(rewardId: string, seenPrice?: number): Promise<PointsResult> {
   if (!isPointsEnabled()) return DISABLED;
   const blocked = await demoGuard();
   if (blocked) return blocked;
@@ -51,7 +51,7 @@ export async function redeemReward(rewardId: string): Promise<PointsResult> {
   if (!userId) return LOGIN;
   if (!canUseShop(me)) return { success: false, error: "Tiệm quà dành cho học sinh đã được xếp lớp — em nhờ thầy xếp lớp nhé." };
   try {
-    const res = await prisma.$transaction((tx) => redeemInTx(tx, userId, rewardId));
+    const res = await prisma.$transaction((tx) => redeemInTx(tx, userId, rewardId, seenPrice));
     if (res.success) {
       const last = await prisma.redemption.findFirst({ where: { userId, rewardId }, orderBy: { createdAt: "desc" }, select: { id: true } });
       if (last) await runQuestsSafely("redeemReward", userId, (tx) => checkRedeemQuests(tx, { userId, redemptionId: last.id }));

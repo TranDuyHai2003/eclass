@@ -71,7 +71,8 @@ export function useGachaPull({
     play("click");
     // Như mẫu: không có tiếng tích tắc — chỉ tiếng "dựng" khi sao băng bay (GachaCinematic) rồi "reveal"
     start(async () => {
-      const res = await openChest(id);
+      const seen = CHESTS[id].cost;
+      const res = await openChest(id, "xu" in seen ? seen.xu : seen.gem).catch(() => ({ success: false as const, error: "Mạng chập chờn. Tải lại trang xem Túi đồ và ví rồi hãy mở tiếp." }));
       if (!res.success || !res.outcome) {
         inFlight.current = false;
         setPhase("idle");

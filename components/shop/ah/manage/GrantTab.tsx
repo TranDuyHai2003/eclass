@@ -18,13 +18,15 @@ export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; ma
   const [reason, setReason] = useState("");
   const [query, setQuery] = useState("");
 
+  const inClass = useMemo(() => data.classes.find((c) => c.id === classId)?.students ?? [], [data.classes, classId]);
   const students = useMemo(() => {
-    const list = data.classes.find((c) => c.id === classId)?.students ?? [];
     const q = fold(query.trim());
-    return q ? list.filter((s) => fold(s.name || s.email).includes(q)) : list;
-  }, [data.classes, classId, query]);
-  const chosen = students.filter((s) => selected.has(s.id)).map((s) => s.id);
-  const allChecked = students.length > 0 && chosen.length === students.length;
+    return q ? inClass.filter((s) => fold(s.name || s.email).includes(q)) : inClass;
+  }, [inClass, query]);
+  // Tính trên cả lớp, không chỉ tên đang lọc: tìm bạn A, tick, tìm bạn B, tick → thưởng cả hai (trước đây A bị bỏ sót)
+  const picked = inClass.filter((s) => selected.has(s.id));
+  const chosen = picked.map((s) => s.id);
+  const allChecked = students.length > 0 && students.every((s) => selected.has(s.id));
   const presets = [...new Set([100, 200, 300, manualMax])].filter((v) => v > 0 && v <= manualMax);
   const valid = Number.isInteger(amount) && amount !== 0 && Math.abs(amount) <= manualMax;
 
@@ -38,7 +40,7 @@ export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; ma
           <input value={query} data-testid="grant-search" onChange={(e) => setQuery(e.target.value)} placeholder="🔎 Tìm tên (gõ không dấu được)" className={cn(FIELD, "min-w-[160px] flex-1 text-sm")} />
         </div>
         <label className="flex cursor-pointer items-center gap-3 border-b-2 border-[#efe3cc] px-4 py-2 text-xs font-black text-[#9e6b3f]">
-          <Check checked={allChecked} onChange={() => setSelected(allChecked ? new Set() : new Set(students.map((s) => s.id)))} />
+          <Check checked={allChecked} onChange={() => setSelected((prev) => { const n = new Set(prev); for (const s of students) { if (allChecked) n.delete(s.id); else n.add(s.id); } return n; })} />
           Chọn cả danh sách ({students.length})
         </label>
         <ul className="grid max-h-[55dvh] grid-cols-1 gap-x-2 overflow-y-auto p-2 sm:grid-cols-2">
@@ -67,7 +69,10 @@ export function GrantTab({ data, manualMax }: { data: TeacherRewardsPageData; ma
       </div>
 
       <div className={cn(BOX, "flex h-fit flex-col gap-3 p-4 lg:sticky lg:top-4")}>
-        <p className="ah-hand text-lg font-bold">Đã chọn {chosen.length} học sinh</p>
+        <div>
+          <p className="ah-hand text-lg font-bold">Đã chọn {chosen.length} học sinh</p>
+          {chosen.length > 0 && <p className={cn(HINT, "line-clamp-2")} data-testid="grant-picked">{picked.map((s) => s.name || s.email).join(", ")}</p>}
+        </div>
         <div>
           <span className={LABEL}>Số xu (số âm để trừ)</span>
           <div className="mt-1 flex flex-wrap gap-1.5">

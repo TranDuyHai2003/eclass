@@ -44,6 +44,9 @@ function byGender(l: LevelDef, gender?: string | null): LevelDef {
   return gender === "female" && l.nameFemale ? { ...l, name: l.nameFemale, short: l.shortFemale ?? l.short } : l;
 }
 
+/** Thang cấp theo giới, để bảng danh hiệu ghi đúng tên Lv.8 của học sinh nữ */
+export const levelsFor = (gender?: string | null) => LEVELS.map((l) => byGender(l, gender));
+
 export function getLevel(lifetimeEarned: number, gender?: string | null): LevelInfo {
   const pts = Math.max(0, Math.floor(Number.isFinite(lifetimeEarned) ? lifetimeEarned : 0));
   let i = 0;

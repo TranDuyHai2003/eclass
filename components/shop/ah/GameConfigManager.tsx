@@ -23,6 +23,9 @@ import { CoinDot, GemDot, ItemArt, RAR_LABEL, fmt } from "./parts";
 
 /* Khu admin trong Tiệm quà (26/11/2026): sửa giá đồ trang trí theo tiền thật (28/11: mọi loại đồ + giá rương), sửa mức xu các hoạt động. */
 
+/** Rớt mạng khi lưu: báo lỗi, không để sập cả trang */
+const LOST = { success: false as const, error: "Mạng chập chờn. Thầy tải lại trang xem đã lưu chưa nhé." };
+
 const priceText = (p: { xu: number } | { gem: number } | undefined) => (!p ? "—" : "xu" in p ? `${fmt(p.xu)} xu` : `${p.gem} KC`);
 
 type Draft = { mode: "xu" | "gem"; vnd: string; xu?: number; gem: string };
@@ -82,7 +85,7 @@ export function ItemPriceManager({ config, avatar }: { config: GameConfigData; a
   });
   const save = () =>
     start(async () => {
-      const res = await saveItemPrices(payload);
+      const res = await saveItemPrices(payload).catch(() => LOST);
       if (res.success) { play("coin"); toast.success(res.message); } else { play("error"); toast.error(res.error); }
     });
 
@@ -172,7 +175,7 @@ function ChestPriceManager({ config }: { config: GameConfigData }) {
   const field = "h-10 w-full rounded-[12px] border-2 border-[#241e1a] bg-white px-2 text-sm font-bold outline-none focus:ring-2 focus:ring-[#fbd048]";
   const save = (body: unknown) =>
     start(async () => {
-      const res = await saveChestConfig(body);
+      const res = await saveChestConfig(body).catch(() => LOST);
       if (res.success) { play("coin"); toast.success(res.message); } else { play("error"); toast.error(res.error); }
     });
   const box = "flex flex-col gap-2 rounded-[18px] border-[2.5px] border-[#241e1a] bg-[#fffdf8] p-3 shadow-[0_3px_0_#241e1a]";
@@ -223,7 +226,7 @@ export function EarningManager({ config }: { config: GameConfigData }) {
   const groups = [...new Set(EARNING_FIELDS.map((f) => f.group))];
   const save = (body: Record<string, number>) =>
     start(async () => {
-      const res = await saveEarningConfig(body);
+      const res = await saveEarningConfig(body).catch(() => LOST);
       if (res.success) { play("coin"); toast.success(res.message); } else { play("error"); toast.error(res.error); }
     });
   return (

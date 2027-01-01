@@ -45,7 +45,7 @@ export async function getStudentPointsPage(userId: string) {
       where: { userId },
       orderBy: { createdAt: "desc" },
       take: 60,
-      select: { id: true, amount: true, source: true, reason: true, createdAt: true },
+      select: { id: true, amount: true, source: true, reason: true, currency: true, createdAt: true },
     }),
     getWeekStreak(prisma, userId),
     prisma.redemption.groupBy({
@@ -175,7 +175,7 @@ export async function getTeacherRewardsPage() {
       where: { status: "PENDING" },
       orderBy: { createdAt: "asc" },
       select: {
-        id: true, price: true, createdAt: true,
+        id: true, price: true, note: true, createdAt: true,
         reward: { select: { title: true, emoji: true } },
         user: { select: { id: true, name: true, email: true, studyClass: { select: { id: true, name: true } } } },
       },
@@ -249,7 +249,8 @@ export async function getTeacherRewardsPage() {
     })),
     stats: {
       earnedThisMonth: sumOf(earnSources),
-      spentThisMonth: -sumOf(["REDEEM"]) - sumOf(["REFUND"]),
+      // 0 - … (không phải -x) để tháng chưa có ai đổi quà không hiện "-0"
+      spentThisMonth: 0 - sumOf(["REDEEM"]) - sumOf(["REFUND"]),
       deliveredThisMonth: deliveredThisMonth.length,
       costThisMonth: deliveredThisMonth.reduce((s, d) => s + (d.reward.costVnd ?? 0), 0),
       top: topRaw.map((t) => ({

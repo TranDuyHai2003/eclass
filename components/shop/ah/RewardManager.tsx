@@ -24,6 +24,7 @@ import { EarningManager, ItemPriceManager } from "./GameConfigManager";
 import { EMPTY_GAME_CONFIG, type GameConfigData } from "@/lib/game/game-config-shared";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { vndToXu } from "@/lib/points/vnd";
+import { POINTS } from "@/lib/points/config";
 
 type AdminReward = ShopAdminData["rewards"][number];
 type Filter = "all" | "PHYSICAL" | "VIRTUAL" | "hidden";
@@ -50,6 +51,7 @@ const toForm = (r: AdminReward): RewardInput => ({
   emoji: r.emoji,
   price: r.price,
   stock: r.stock,
+  stockSeen: r.stock,
   perStudentMonthlyLimit: r.perStudentMonthlyLimit,
   kind: r.kind,
   offlineOnly: r.offlineOnly,
@@ -93,7 +95,7 @@ export function RewardManager({ data, gameConfig, avatar, tab, onTab }: { data: 
       <div className="flex flex-wrap items-center gap-2.5">
         <h2 className="ah-hand text-[24px] font-bold">🛠️ Quản lý tiệm</h2>
         <span className="text-xs font-extrabold text-[#6e4722]">Chỉ giáo viên / admin thấy khu này</span>
-        <Link href="/teacher/homework/check" data-testid="mgr-review-link" className="ah-btn ah-sky ml-auto h-10 shrink-0 whitespace-nowrap px-3.5 text-[13px]">✍️ Duyệt chữa bài<span className="max-sm:hidden">&nbsp;(+280 / +400 xu)</span> →</Link>
+        <Link href="/teacher/homework/check" data-testid="mgr-review-link" className="ah-btn ah-sky ml-auto h-10 shrink-0 whitespace-nowrap px-3.5 text-[13px]">✍️ Duyệt chữa bài<span className="max-sm:hidden">&nbsp;(+{fmt(POINTS.homeworkReview.partial)} / +{fmt(POINTS.homeworkReview.full)} xu)</span> →</Link>
       </div>
       {noClass > 0 && (
         <p className="rounded-[14px] border-2 border-[#e8a33c] bg-[#fff4dc] px-3 py-2 text-[13px] font-bold text-[#7a4a12]" data-testid="mgr-no-class">
@@ -135,7 +137,7 @@ function CatalogTab({ data }: { data: ShopAdminData }) {
 
   const act = (fn: () => Promise<{ success: boolean; message?: string; error?: string }>, after?: () => void) =>
     start(async () => {
-      const res = await fn();
+      const res = await fn().catch(() => ({ success: false as const, error: "Mạng chập chờn. Thầy tải lại trang xem đã lưu chưa nhé.", message: undefined }));
       if (res.success) {
         play("coin");
         if (res.message) toast.success(res.message);
@@ -193,7 +195,7 @@ function CatalogTab({ data }: { data: ShopAdminData }) {
           const rar = rarityOf(r.price).key;
           return (
             <div key={r.id} data-testid="mgr-card" data-title={r.title} data-active={r.isActive} className={cn("ah-pcard cursor-default", `r-${rar}`, !r.isActive && "opacity-60 grayscale-[0.5]")}>
-              <span className="ah-phead ah-hand">{r.emoji ? `${r.emoji} ` : ""}{r.title}</span>
+              <span className="ah-phead ah-hand"><span>{r.emoji ? `${r.emoji} ` : ""}{r.title}</span></span>
               <RewardArt title={r.title} kind={r.kind} imageUrl={r.imageUrl} stock={r.stock} limit={r.perStudentMonthlyLimit} />
               <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[#6e4722]">
                 <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2 py-0.5 text-[12px] text-[#241e1a]"><CoinDot size={12} /> {fmt(r.price)}</span>
@@ -247,7 +249,7 @@ function RewardEditor({ form, setForm, classes, pending, onSave }: {
   const label = "text-xs font-black text-[#6e4722]";
   return (
     <div className="fixed inset-0 z-[63] flex items-end justify-center bg-[rgba(36,30,26,0.55)] sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && setForm(null)}>
-      <div role="dialog" aria-modal="true" aria-label={form.id ? "Sửa quà" : "Thêm quà"} data-testid="reward-editor" className="ah-dialog ah-panel v2-pop flex max-h-[94vh] w-full flex-col overflow-hidden rounded-b-none sm:max-w-[860px] sm:rounded-b-[26px]">
+      <div role="dialog" aria-modal="true" aria-label={form.id ? "Sửa quà" : "Thêm quà"} data-testid="reward-editor" className="ah-dialog ah-panel v2-pop flex max-h-[94vh] supports-[height:1dvh]:max-h-[94dvh] w-full flex-col overflow-hidden rounded-b-none sm:max-w-[860px] sm:rounded-b-[26px]">
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-[#efe3cc] px-4 py-3 sm:px-5">
           <h2 className="ah-hand flex-1 text-[22px] font-bold">{form.id ? "Sửa quà" : "Thêm quà mới"}</h2>
           <button type="button" aria-label="Đóng" onClick={() => setForm(null)} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#241e1a] bg-[#ef5b4c] text-lg font-black text-white shadow-[0_3px_0_#241e1a]">×</button>
@@ -323,7 +325,7 @@ function RewardEditor({ form, setForm, classes, pending, onSave }: {
             <span className={cn(label, "mt-2")}>Xem trước trên tiệm</span>
             <div className={cn("ah-pcard cursor-default", `r-${rar.key}`)}>
               {rar.key === "legendary" && <span className="ah-tabtop">CỰC PHẨM HUYỀN THOẠI</span>}
-              <span className="ah-phead ah-hand">{form.title || "Tên quà"}</span>
+              <span className="ah-phead ah-hand"><span>{form.title || "Tên quà"}</span></span>
               <span className="flex items-center justify-between gap-1.5">
                 <span className="ah-ppill">{rar.label}</span>
                 <span className="ah-pstock">{form.stock === null || form.stock === undefined ? "Không giới hạn" : `Còn ${form.stock}`}</span>

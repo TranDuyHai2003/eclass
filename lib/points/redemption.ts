@@ -77,25 +77,35 @@ export async function expireStaleRedemptions() {
   const stale = await prisma.redemption.findMany({
     // Quà trúng từ rương (giá 0) không tự hết hạn: hết hạn là học sinh mất quà, thầy tự trao hoặc từ chối
     where: { status: "PENDING", createdAt: { lt: cutoff }, price: { gt: 0 } },
-    select: { id: true },
+    select: { id: true, userId: true, price: true, reward: { select: { title: true } } },
     take: 200,
   });
-  for (const { id } of stale) {
+  for (const { id, userId, price, reward } of stale) {
     try {
-      await prisma.$transaction((tx) => closeWithRefund(tx, id, "EXPIRED"));
+      await prisma.$transaction(async (tx) => {
+        if (!(await closeWithRefund(tx, id, "EXPIRED"))) return;
+        // Báo học sinh: trước đây món quà lặng lẽ biến khỏi Túi đồ
+        await tx.notification.create({
+          data: { userId, title: "Quà quá hạn nhận", message: `"${reward.title}" quá ${POINTS.pendingExpiryDays} ngày chưa nhận. Đã hoàn ${price.toLocaleString("vi-VN")} xu.`, link: "/rewards", type: "SYSTEM" },
+        });
+      });
     } catch (err) {
       console.error("[points] expire redemption failed:", id, err);
     }
   }
 }
 
+/** Giá trên máy chủ khác giá học sinh đang thấy */
+export const priceChanged = (now: string) => `Giá vừa đổi thành ${now}. Bạn xem lại rồi bấm lần nữa nhé.`;
+
 export type PointsResult = { success: true; message?: string } | { success: false; error: string };
 
 /**
  * Học sinh đổi quà (lõi, không kiểm tra đăng nhập — actions/points.ts lo phần đó).
  * Khoá ví → các lần bấm của cùng học sinh chạy tuần tự; trừ kho có điều kiện → nhiều bạn đổi cùng lúc không vượt số quà.
+ * `seenPrice` = giá em thấy trên màn hình: thầy vừa đổi giá thì báo lại, không trừ số xu khác với số em đã bấm.
  */
-export async function redeemInTx(tx: Tx, userId: string, rewardId: string): Promise<PointsResult> {
+export async function redeemInTx(tx: Tx, userId: string, rewardId: string, seenPrice?: number): Promise<PointsResult> {
   const user = await tx.user.findUnique({
     where: { id: userId },
     select: { role: true, isApproved: true, isDemo: true, classId: true, studentType: true },
@@ -107,9 +117,10 @@ export async function redeemInTx(tx: Tx, userId: string, rewardId: string): Prom
 
   const reward = await tx.reward.findFirst({
     where: { id: rewardId, ...visibleRewardWhere(user) },
-    select: { id: true, title: true, price: true, stock: true, perStudentMonthlyLimit: true },
+    select: { id: true, title: true, price: true, stock: true, perStudentMonthlyLimit: true, kind: true },
   });
   if (!reward) return { success: false, error: "Quà này không còn hoặc không dành cho bạn." };
+  if (typeof seenPrice === "number" && seenPrice !== reward.price) return { success: false, error: priceChanged(`${reward.price.toLocaleString("vi-VN")} xu`) };
   if (wallet.balance < reward.price) {
     return { success: false, error: `Bạn cần thêm ${(reward.price - wallet.balance).toLocaleString("vi-VN")} xu để đổi quà này.` };
   }
@@ -128,7 +139,10 @@ export async function redeemInTx(tx: Tx, userId: string, rewardId: string): Prom
   await writeEntry(tx, { userId, amount: -reward.price, source: "REDEEM", refId: redemption.id, reason: `Đổi quà "${reward.title}"` });
   // Đổi xong món đang đặt làm mục tiêu → bỏ mục tiêu
   await tx.pointWallet.updateMany({ where: { userId, goalRewardId: reward.id }, data: { goalRewardId: null } });
-  return { success: true, message: `Đã đổi "${reward.title}". Thầy sẽ trao quà ở buổi học tới.` };
+  return {
+    success: true,
+    message: reward.kind === "VIRTUAL" ? `Đã đổi "${reward.title}". Báo thầy khi bạn muốn dùng, trong ${POINTS.pendingExpiryDays} ngày.` : `Đã đổi "${reward.title}". Thầy sẽ trao quà ở buổi học tới.`,
+  };
 }
 
 /** Thầy đánh dấu đã trao: chỉ yêu cầu còn đang chờ mới đổi trạng thái và mới nhận thông báo. Trả về số quà đã trao. */
@@ -160,10 +174,11 @@ export async function rejectInTx(tx: Tx, redemptionId: string, note: string, sta
     data: {
       userId: r.userId,
       title: "Yêu cầu đổi quà bị từ chối",
-      message: `"${r.reward.title}": ${reason}. Đã hoàn ${r.price.toLocaleString("vi-VN")} xu.`,
+      // Quà trúng từ hộp có giá 0: không có xu nào để hoàn
+      message: `"${r.reward.title}": ${reason}.${r.price > 0 ? ` Đã hoàn ${r.price.toLocaleString("vi-VN")} xu.` : ""}`,
       link: "/rewards",
       type: "SYSTEM",
     },
   });
-  return { success: true, message: "Đã từ chối và hoàn xu." };
+  return { success: true, message: r.price > 0 ? "Đã từ chối và hoàn xu." : "Đã từ chối." };
 }

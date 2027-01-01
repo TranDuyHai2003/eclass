@@ -106,6 +106,19 @@ describe("Cân bằng kinh tế xu (26/11: chỉ 3 hành động, giá = tiền 
 describe("Chuẩn hoá form quà", () => {
   const base: RewardInput = { title: " Bim bim ", price: 100, kind: "PHYSICAL", classIds: [], isActive: true };
 
+  test("sửa quà mà không đổi ô số lượng → không ghi đè kho (học sinh có thể vừa đổi bớt); đổi ô số lượng → ghi số mới", () => {
+    const stockOf = (x: Partial<RewardInput>) => {
+      const r = normalizeRewardInput({ ...base, ...x });
+      assert.ok("data" in r);
+      return r.data.stock;
+    };
+    assert.equal(stockOf({ id: "q1", stock: 5, stockSeen: 5 }), undefined);
+    assert.equal(stockOf({ id: "q1", stock: null, stockSeen: null }), undefined);
+    assert.equal(stockOf({ id: "q1", stock: 9, stockSeen: 5 }), 9);
+    assert.equal(stockOf({ id: "q1", stock: null, stockSeen: 5 }), null);
+    assert.equal(stockOf({ stock: 5 }), 5);
+  });
+
   test("hợp lệ: cắt khoảng trắng, quà hiện vật chỉ HS offline", () => {
     const r = normalizeRewardInput(base);
     assert.ok("data" in r);

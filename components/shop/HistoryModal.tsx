@@ -4,7 +4,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { ShopModal } from "./ShopModal";
 import { earningRules, SOURCE_LABEL } from "@/lib/points/config";
-import { LEVELS } from "@/lib/points/levels";
+import { levelsFor } from "@/lib/points/levels";
 import type { StudentPointsPageData } from "@/lib/points/queries";
 
 const SOURCE_ICON: Record<string, string> = {
@@ -15,7 +15,7 @@ const RULE_ICONS = ["📝", "⏰", "🎯", "🚀", "🏁", "📒", "🔥", "👨
 const fmtDate = (iso: string) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
 /** Lịch sử xu + cách kiếm xu + thang danh hiệu */
-export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open: boolean; onOpenChange: (o: boolean) => void; ledger: StudentPointsPageData["ledger"]; levelIndex: number }) {
+export function HistoryModal({ open, onOpenChange, ledger, levelIndex, gender }: { open: boolean; onOpenChange: (o: boolean) => void; ledger: StudentPointsPageData["ledger"]; levelIndex: number; gender?: string | null }) {
   const [tab, setTab] = useState<"history" | "rules" | "levels">("history");
   return (
     <ShopModal open={open} onOpenChange={onOpenChange} title="📒 Lịch Sử & Cách Kiếm Xu" testId="history-modal" className="sm:max-w-2xl">
@@ -30,14 +30,14 @@ export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open:
         ) : (
           <ol className="divide-y divide-[#efe6d6] rounded-2xl border-2 border-[#5b3d1e]/40 bg-white">
             {ledger.map((l) => (
-              <li key={l.id} className="flex items-center gap-3 px-3 py-2">
+              <li key={l.id} className="flex items-center gap-3 px-3 py-2 max-[23.4rem]:gap-2 max-[23.4rem]:px-2">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fff1c2] text-lg">{SOURCE_ICON[l.source] ?? "•"}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="line-clamp-1 text-sm font-bold text-[#3b2a14]">{l.reason || SOURCE_LABEL[l.source] || l.source}</p>
+                  <p className="line-clamp-3 text-sm font-bold text-[#3b2a14] [overflow-wrap:anywhere]">{l.reason || SOURCE_LABEL[l.source] || l.source}</p>
                   <p className="text-xs text-[#9a7a4a]">{SOURCE_LABEL[l.source] ?? l.source} · {fmtDate(l.createdAt)}</p>
                 </div>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-sm font-black tabular-nums", l.amount > 0 ? "bg-[#d6f3cf] text-[#1f6b22]" : "bg-rose-100 text-rose-700")}>
-                  {l.amount > 0 ? `+${l.amount.toLocaleString("vi-VN")}` : l.amount.toLocaleString("vi-VN")}
+                <span className={cn("shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-sm font-black max-[23.4rem]:text-xs tabular-nums", l.amount > 0 ? "bg-[#d6f3cf] text-[#1f6b22]" : "bg-rose-100 text-rose-700")}>
+                  {l.amount > 0 ? "+" : ""}{l.amount.toLocaleString("vi-VN")} {l.currency === "GEM" ? "ngọc" : "xu"}
                 </span>
               </li>
             ))}
@@ -61,7 +61,7 @@ export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open:
       )}
       {tab === "levels" && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {LEVELS.map((lv, i) => (
+          {levelsFor(gender).map((lv, i) => (
             <div key={lv.name} className={cn("flex items-center gap-2 rounded-2xl border-2 px-3 py-2", i === levelIndex ? "border-[#f5b61e] bg-[#fff8e6]" : "border-[#5b3d1e]/30 bg-white")}>
               <span className="text-xl">{lv.icon}</span>
               <span className="min-w-0">

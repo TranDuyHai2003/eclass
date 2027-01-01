@@ -38,6 +38,9 @@
   .ah-pcard { position: relative; background: var(--bg); border: 3px solid #241e1a; border-radius: 22px; padding: 12px; box-shadow: 0 5px 0 #241e1a; display: flex; flex-direction: column; gap: 10px; text-align: left; cursor: pointer; transition: transform 0.15s ease; }
   .ah-pcard:hover { transform: translateY(-3px); }
   .ah-phead { background: linear-gradient(180deg, var(--h1), var(--h2)); color: var(--ht); border: 2.5px solid #241e1a; border-radius: 12px; padding: 7px 10px; text-align: center; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
+  .ah-phead > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+  /* Hộp chi tiết: hiện đủ tên, không cắt, không chừa dòng trống */
+  .ah-phead.ah-phead-full { display: block; min-height: 0; white-space: normal; overflow-wrap: anywhere; }
   .ah-ppill { background: var(--pl); color: var(--pt); border: 2px solid #241e1a; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; box-shadow: 0 2px 0 #241e1a; }
   .ah-pstock { background: #fffdf8; color: var(--pt); border: 1.5px solid var(--ab); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 800; }
   .ah-part { position: relative; border: 2.5px dashed var(--ab); border-radius: 14px; background-color: var(--art); background-image: radial-gradient(circle, var(--dot) 1.4px, transparent 1.8px); background-size: 16px 16px; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; overflow: hidden; content-visibility: auto; /* khung ảnh ngoài màn hình không vẽ, không tải tranh */ }
@@ -118,11 +121,21 @@
 @layer components {
   @media (max-width: 639px) {
     .ah-pcard { padding: 8px; gap: 7px; border-radius: 18px; border-width: 2.5px; box-shadow: 0 4px 0 #241e1a; }
-    .ah-phead { font-size: 14px; line-height: 1.25; padding: 5px 6px; border-radius: 10px; border-width: 2px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(2.5em + 14px); }
+    /* Tên căn giữa khung; cắt ở thẻ con để tên dài không lòi nửa dòng thứ ba vào phần đệm */
+    .ah-phead { font-size: 14px; line-height: 1.25; padding: 5px 6px; border-radius: 10px; border-width: 2px; white-space: normal; display: flex; align-items: center; justify-content: center; min-height: calc(2.5em + 14px); }
+    .ah-phead > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .ah-tabtop + .ah-phead { margin-top: 6px; }
     .ah-ppill { padding: 1px 7px; }
     .ah-pstock { padding: 0 6px; }
     .ah-part { aspect-ratio: 1 / 1; border-radius: 12px; }
     .ah-tabtop { font-size: 12px; letter-spacing: 0; padding: 1px 8px; top: -11px; }
+    /* Thẻ hẹp: "Sắp hết!" đứng trên nhãn "Nhận tại lớp", không đè chữ */
+    .ah-chip-in.br { right: 4px; bottom: 34px; }
+  }
+  /* Máy rất hẹp (320px): chữ trên nút hộp bí ẩn và nhãn huyền thoại đứng trọn một dòng */
+  @media (max-width: 23.4rem) {
+    .ah-tabtop { font-size: 11px; padding: 1px 6px; }
+    .ah-phead { font-size: 13px; }
   }
 }
 /* Thẻ rương theo mẫu thầy 26/11: khung tối viền kim loại + hoa văn góc, ruy băng, vòng phép, quỹ đạo, ô kính, nút vát */
@@ -159,13 +172,16 @@
   .cx-twinkle { position: absolute; z-index: 1; filter: drop-shadow(0 0 4px currentColor); animation: cx-twinkle 2.6s ease-in-out infinite both; pointer-events: none; }
   .cx-chest { z-index: 2; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(255, 236, 170, 0.35)); }
   .cx-lilac .cx-chest { filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 18px rgba(221, 214, 254, 0.45)); }
-  .cx-chip { position: relative; z-index: 1; display: flex; align-items: center; gap: 6px; overflow: hidden; border-radius: 999px; padding: 7px 11px; font-size: 13px; font-weight: 800; line-height: 1.1; color: #f8fafc; background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.35)); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35); }
+  .cx-chip { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; overflow: hidden; border-radius: 999px; padding: 7px 9px; font-size: 12px; font-weight: 800; line-height: 1.1; color: #f8fafc; background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.35)); border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 6px rgba(0, 0, 0, 0.35); }
   .cx-chip > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cx-chip b { white-space: nowrap; }
-  @media (max-width: 640px) { .cx-chip { gap: 5px; padding: 6px 9px; font-size: 11.5px; } .cx-btn { font-size: 17px; height: 52px; } }
+  @media (max-width: 640px) { .cx-ribbon { min-width: 0; padding: 0 36px 10px; font-size: 16px; } .cx-btn { font-size: 17px; height: 52px; } }
+  @media (max-width: 1023px) { .cx-chip { gap: 3px; padding: 6px 7px; font-size: 11px; letter-spacing: -0.01em; } .cx-chip > svg { display: none; } }
   .cx-chip::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 2px; border-radius: 2px; background: var(--rc); box-shadow: 0 0 8px 1px var(--rc); opacity: 0.85; }
   .cx-tile { position: relative; display: flex; aspect-ratio: 1; min-width: 0; max-width: 60px; flex: 1; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.3)); border: 1.5px solid color-mix(in srgb, var(--rc) 70%, transparent); box-shadow: inset 0 0 10px color-mix(in srgb, var(--rc) 35%, transparent), 0 2px 6px rgba(0, 0, 0, 0.35); }
   .cx-btn { position: relative; z-index: 1; display: flex; height: 56px; align-items: center; justify-content: center; gap: 10px; overflow: hidden; font-family: var(--font-mali, inherit); font-size: 19px; font-weight: 800; cursor: pointer; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%); transition: transform 0.12s ease, filter 0.12s ease; }
+  .cx-btn > span { white-space: nowrap; }
+  @media (max-width: 23.4rem) { .cx-btn { font-size: 15px; gap: 6px; } .cx-chip { padding: 6px 5px; } .cx-ribbon { font-size: 15px; padding: 0 26px 10px; white-space: nowrap; } }
   .cx-btn::before { content: ""; position: absolute; inset: 3px; clip-path: inherit; border: 1.5px solid rgba(255, 255, 255, 0.55); pointer-events: none; }
   .cx-btn::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent); animation: cx-shine 3.2s ease-in-out infinite; pointer-events: none; }
   .cx-btn:hover:not(:disabled) { filter: brightness(1.08); }

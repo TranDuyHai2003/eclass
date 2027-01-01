@@ -84,19 +84,20 @@ export function RequestsTab({ data }: { data: Data }) {
               </label>
             </li>
             {rows.map((r) => (
-              <li key={r.id} data-testid="req-row" className={cn("flex items-center gap-3 px-4 py-2.5", selected.has(r.id) && "bg-[#fff6e0]")}>
+              <li key={r.id} data-testid="req-row" className={cn("flex items-center gap-3 px-4 py-2.5 max-sm:flex-wrap max-sm:gap-x-2.5 max-sm:px-3", selected.has(r.id) && "bg-[#fff6e0]")}>
                 <Check checked={selected.has(r.id)} onChange={() => toggle(r.id)} label={`Chọn ${r.user.name ?? ""}`} />
                 <span className="text-2xl leading-none" aria-hidden>{r.reward.emoji || "🎁"}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-1 text-sm font-black">
+                {/* Điện thoại: tên và quà chiếm cả hàng, hai nút xuống hàng dưới (trước đây chữ bị ép còn "Lê…") */}
+                <div className="min-w-0 flex-1 max-sm:basis-[60%]">
+                  <p className="line-clamp-1 text-sm font-black max-sm:line-clamp-2">
                     {r.user.name || r.user.email}
                     {r.user.studyClass && <span className="ml-1.5 font-bold text-[#9e6b3f]">· {r.user.studyClass.name}</span>}
                   </p>
-                  <p className="line-clamp-1 flex items-center gap-1 text-xs font-bold text-[#6e4722]">
-                    {r.reward.title} · <CoinDot size={11} /> {fmt(r.price)} · {fmtDate(r.createdAt)}
+                  <p className="flex flex-wrap items-center gap-x-1 text-xs font-bold text-[#6e4722]">
+                    {r.reward.title} · {r.price > 0 ? <><CoinDot size={11} /> {fmt(r.price)}</> : <b className="text-[#7c4fd6]">{r.note || "Trúng từ hộp bí ẩn"}</b>} · {fmtDate(r.createdAt)}
                   </p>
                 </div>
-                <button type="button" disabled={pending} data-testid="req-give" onClick={() => run(() => deliverRedemptions([r.id]))} className="ah-btn ah-mint h-9 shrink-0 px-2.5 text-xs">Trao</button>
+                <button type="button" disabled={pending} data-testid="req-give" onClick={() => run(() => deliverRedemptions([r.id]))} className="ah-btn ah-mint h-9 shrink-0 px-2.5 text-xs max-sm:ml-auto max-sm:px-5">Trao</button>
                 <button type="button" disabled={pending} data-testid="req-reject" onClick={() => { setRejecting(r); setNote(""); }} className="ah-btn ah-cream h-9 shrink-0 px-2.5 text-xs text-[#b83d27]">Từ chối</button>
               </li>
             ))}
@@ -135,13 +136,13 @@ export function RequestsTab({ data }: { data: Data }) {
             <>
               <button type="button" onClick={() => setRejecting(null)} className="ah-btn ah-cream h-11 px-5">Thôi</button>
               <button type="button" data-testid="reject-confirm" disabled={pending || !note.trim()} onClick={() => run(() => rejectRedemption(rejecting.id, note), () => setRejecting(null))} className="ah-btn ah-coral h-11 px-5">
-                Từ chối &amp; hoàn xu
+                {rejecting.price > 0 ? "Từ chối & hoàn xu" : "Từ chối"}
               </button>
             </>
           }
         >
           <p className="mb-3 text-sm font-bold">
-            {rejecting.user.name || rejecting.user.email} · {rejecting.reward.title}. Học sinh được hoàn lại {fmt(rejecting.price)} xu.
+            {rejecting.user.name || rejecting.user.email} · {rejecting.reward.title}. {rejecting.price > 0 ? `Học sinh được hoàn lại ${fmt(rejecting.price)} xu.` : "Quà trúng từ hộp bí ẩn: từ chối là em mất quà, không có xu để hoàn."}
           </p>
           <label>
             <span className={LABEL}>Lý do (học sinh sẽ thấy) *</span>

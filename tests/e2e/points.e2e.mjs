@@ -213,6 +213,23 @@ try {
     expect((await balanceOf(data.student.id)) === 15700, "số dư sau thưởng phải 15700");
   });
 
+  await step("Thầy: tìm và tick lần lượt hai bạn → vẫn chọn đủ cả hai (trước đây bạn đầu bị bỏ sót)", async () => {
+    const other = await prisma.user.create({ data: { email: `${tag}-hs2@test.local`, name: `${tag} Zed`, role: "STUDENT", isApproved: true, studentType: "OFFLINE", classId: data.cls.id } });
+    await t.goto("/rewards?manage=grant", /Quản lý tiệm/i);
+    await t.fill('[data-testid="grant-class"]', data.cls.id);
+    for (const q of ["hoc sinh", "zed"]) {
+      await t.fill('[data-testid="grant-search"]', q);
+      await t.ev(`document.querySelector('[data-testid="grant-student"] input').click()`);
+      await sleep(200);
+    }
+    expect(await t.ev(`return /Đã chọn 2 học sinh/.test(document.querySelector('[data-testid="mgr-grant"]').innerText)`), "lọc tên làm mất bạn đã chọn");
+    await prisma.user.delete({ where: { id: other.id } });
+    await t.goto("/rewards?manage=grant", /Quản lý tiệm/i);
+    await t.fill('[data-testid="grant-class"]', data.cls.id);
+    await t.fill('[data-testid="grant-search"]', "hoc sinh");
+    await t.click(/^Phát biểu xây dựng bài$/);
+  });
+
   await step("Thầy: thưởng tay không giới hạn trong ngày (bỏ trần 500 xu) → +300 ×2 cộng đủ; trừ 200 về 16100", async () => {
     const pick = () => t.click(new RegExp(studentName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "label");
     for (let i = 0; i < 2; i++) {
@@ -269,20 +286,20 @@ try {
     expect(/Bắt đầu học|Học tiếp|Làm bài ngay/i.test(hero), "thẻ chào thiếu nút việc tiếp theo");
   });
 
-  await step("Học sinh: nhập thẻ cào → +3 ngọc; nhập lại → báo đã dùng; chip header hiện ngọc", async () => {
+  await step("Học sinh: nhập mã quà → hiện ngay +3 ngọc; nhập lại → báo đã dùng; chip header hiện ngọc", async () => {
     await s.goto("/rewards", /Chăm làm bài · Đổi quà xinh/i);
     await s.ev(`document.querySelector('[data-testid="code-open"]').click()`);
-    expect(await s.waitText(/Thẻ cào Điểm 10 & Code/i), "mục thẻ cào không mở");
-    expect(await s.ev(`return !!document.querySelector('[data-testid="scratch-canvas"]')`), "thiếu lớp nhũ bạc để cào");
-    await s.ev(`document.querySelector('[data-testid="scratch-skip"]').click()`);
+    expect(await s.waitText(/Nhập mã quà/i), "mục nhập mã không mở");
+    // Thầy bỏ phần cào 2/1/2027: cào xong chẳng ra gì, mã mới là thứ cho quà
+    expect(await s.ev(`return !document.querySelector('[data-testid="scratch-canvas"]') && !/cào/i.test(document.querySelector('[data-testid="sec-modal"]').innerText)`), "còn phần cào");
     await s.fill('[data-testid="giftcode-input"]', giftCodes[0].toLowerCase());
-    await s.click(/^Nhận quà$/, '[data-testid="scratch-open"] button');
+    await s.click(/^Nhận quà$/, '[data-testid="code-section"] button');
     expect(await s.waitText(/\+3 ngọc/), "không thấy +3 ngọc");
     const w = await prisma.pointWallet.findUnique({ where: { userId: data.student.id } });
     expect(w && w.gems === 3 && w.balance === 16100, `ví sai sau nhập mã: ${JSON.stringify(w)}`);
-    await s.click(/^Nhập mã khác$/, '[data-testid="scratch-open"] button');
+    await s.click(/^Nhập mã khác$/, '[data-testid="code-section"] button');
     await s.fill('[data-testid="giftcode-input"]', giftCodes[0]);
-    await s.click(/^Nhận quà$/, '[data-testid="scratch-open"] button');
+    await s.click(/^Nhận quà$/, '[data-testid="code-section"] button');
     expect(await s.waitText(/đã dùng mã này/i), "nhập lại không báo đã dùng");
     await s.goto("/rewards", /Chăm làm bài · Đổi quà xinh/i);
     const gems = await s.ev(`return document.querySelector('[data-testid="hud-gems"]')?.innerText || ""`);
@@ -812,8 +829,8 @@ try {
     expect(ice !== "none" && ice.loaded && ice.w >= ice.pw && ice.w <= ice.pw * 1.1 && Math.abs(ice.cx) <= 1, `khung Băng Tinh vẽ sai: ${JSON.stringify(ice)}`);
     await s.ev(`document.querySelector('[data-testid="cat-all"]').click()`);
     await sleep(200);
-    // Hồi quy 24/11: trên điện thoại bấm "Nộp bài" / "Thẻ cào & Code" mở hộp nổi ngay tại chỗ — thấy ngay, trang KHÔNG nhảy xuống nội dung
-    for (const [btn, title] of [["code-open", /Thẻ cào/], ["tasks-open", /Nộp bài/]]) {
+    // Hồi quy 24/11: trên điện thoại bấm "Nộp bài" / "Nhập Mã" mở hộp nổi ngay tại chỗ — thấy ngay, trang KHÔNG nhảy xuống nội dung
+    for (const [btn, title] of [["code-open", /Nhập mã/], ["tasks-open", /Nộp bài/]]) {
       await s.ev(`window.scrollTo(0, 0); document.querySelector('[data-testid="${btn}"]').click()`);
       await sleep(700);
       const pos = await s.ev(`const h=document.querySelector('[data-testid="sec-modal"] [data-testid="sec-title"]'); const r=h?.getBoundingClientRect(); return { text: h?.innerText || "", top: r ? Math.round(r.top) : -1, vh: innerHeight, y: Math.round(scrollY), ph: document.querySelector('[data-testid="sec-modal"] input')?.placeholder ?? null }`);
@@ -822,6 +839,9 @@ try {
       await s.ev(`document.querySelector('[data-testid="shop-modal-close"]').click()`);
       await sleep(300);
     }
+    // Hồi quy 2/1/2027: nút nhập mã từng bị ép thành nút tròn, chữ bị cắt; đồng hồ + loa rơi xuống hàng riêng
+    const bar = await s.ev(`const row=document.querySelector('[data-testid="shop-actions"]'); const c=document.querySelector('[data-testid="code-open"]'); return { tops: new Set([...row.querySelectorAll("button")].map(b => Math.round(b.getBoundingClientRect().top))).size, w: Math.round(c.getBoundingClientRect().width), fit: c.scrollWidth <= c.clientWidth }`);
+    expect(bar.tops === 1 && bar.w >= 80 && bar.fit, `hàng nút Nộp Bài / Nhập Mã bị méo: ${JSON.stringify(bar)}`);
     await s.ev(`document.querySelector('[data-testid="reward-card"],[data-testid="item-card"]').click()`);
     await sleep(500);
     const geo = await s.ev(`const d=document.querySelector('[data-testid="shop-detail"]').getBoundingClientRect(); return { left: d.left, right: d.right, vw: innerWidth }`);

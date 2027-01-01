@@ -22,7 +22,7 @@ export function QuestBoard({ quests, equipped, pending, onEquip, onClose }: {
   const got = new Map(quests.map((q) => [q.itemId, q]));
   return (
     <div className="fixed inset-0 z-[62] flex items-end justify-center bg-[rgba(36,30,26,0.55)] sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-labelledby="quest-title" data-testid="quest-board" className="ah-dialog ah-panel v2-pop flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none sm:max-w-[760px] sm:rounded-b-[26px]">
+      <div role="dialog" aria-modal="true" aria-labelledby="quest-title" data-testid="quest-board" className="ah-dialog ah-panel v2-pop flex max-h-[92vh] supports-[height:1dvh]:max-h-[92dvh] w-full flex-col overflow-hidden rounded-b-none sm:max-w-[760px] sm:rounded-b-[26px]">
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-[#efe3cc] px-4 py-3 sm:px-5">
           <h2 id="quest-title" className="ah-hand flex-1 text-[22px] font-bold">🕵️ Nhiệm vụ ẩn <span className="text-base text-[#9e6b3f]">({got.size}/{QUESTS.length})</span></h2>
           <button type="button" aria-label="Đóng" data-testid="quest-close" onClick={onClose} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#241e1a] bg-[#ef5b4c] text-lg font-black text-white shadow-[0_3px_0_#241e1a]">×</button>
@@ -76,9 +76,9 @@ export function QuestUnlocked({ itemIds, onClose, onOpenBoard }: { itemIds: stri
           );
         })}
         <p className="text-[12px] font-bold text-[#6e4722]">Biệt danh đã tự đeo lên hồ sơ và Bảng Vàng — muốn đổi thì vào bảng Nhiệm vụ ẩn.</p>
-        <div className="flex gap-2">
-          <button type="button" onClick={onOpenBoard} className="ah-btn ah-cream h-11 px-4">Xem bảng nhiệm vụ</button>
-          <button type="button" data-testid="quest-unlocked-ok" onClick={onClose} className="ah-btn ah-gold h-11 px-5">Tuyệt vời!</button>
+        <div className="flex w-full flex-wrap justify-center gap-2.5">
+          <button type="button" onClick={onOpenBoard} className="ah-btn ah-cream h-11 whitespace-nowrap px-4 max-sm:flex-auto">Xem bảng nhiệm vụ</button>
+          <button type="button" data-testid="quest-unlocked-ok" onClick={onClose} className="ah-btn ah-gold h-11 whitespace-nowrap px-5 max-sm:flex-auto">Tuyệt vời!</button>
         </div>
       </div>
     </div>

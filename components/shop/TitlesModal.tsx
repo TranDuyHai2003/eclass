@@ -1,12 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { LEVELS, getLevel } from "@/lib/points/levels";
+import { getLevel, levelsFor } from "@/lib/points/levels";
 import { ShopModal } from "./ShopModal";
 
 /** "Hệ Thống Danh Hiệu": tổng xu tích luỹ (không giảm khi tiêu) và các mốc Đã mở / Chưa đạt */
-export function TitlesModal({ open, onOpenChange, lifetimeEarned }: { open: boolean; onOpenChange: (o: boolean) => void; lifetimeEarned: number }) {
-  const level = getLevel(lifetimeEarned);
+export function TitlesModal({ open, onOpenChange, lifetimeEarned, gender }: { open: boolean; onOpenChange: (o: boolean) => void; lifetimeEarned: number; gender?: string | null }) {
+  const level = getLevel(lifetimeEarned, gender);
   return (
     <ShopModal open={open} onOpenChange={onOpenChange} title="🏅 Hệ Thống Danh Hiệu" testId="titles-modal" description="Tích luỹ xu từ học tập và mã quà tặng (tiêu xu không bị mất) để mở khoá danh hiệu mới!">
       <div className="flex items-center justify-between gap-2 rounded-2xl border-[2.5px] border-[#5b3d1e] bg-[#fff1c2] px-3 py-2">
@@ -25,7 +25,7 @@ export function TitlesModal({ open, onOpenChange, lifetimeEarned }: { open: bool
         </p>
       )}
       <ul className="mt-3 space-y-2">
-        {LEVELS.map((lv, i) => {
+        {levelsFor(gender).map((lv, i) => {
           const unlocked = lifetimeEarned >= lv.min;
           const current = i === level.level - 1;
           return (

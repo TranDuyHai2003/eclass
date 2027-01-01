@@ -54,8 +54,8 @@ export function LevelUpDialog({ level, title, note, onClose, onSee }: { level: n
         <h2 className="ah-hand text-2xl font-bold">{title}</h2>
         <p className="font-bold leading-normal">{note}</p>
         <div className="flex w-full gap-2.5 pt-1.5">
-          <button type="button" onClick={onClose} className="ah-btn ah-cream h-12 flex-1">Để sau</button>
-          <button type="button" onClick={onSee ?? onClose} className="ah-btn ah-gold h-12 flex-1">Xem món mới</button>
+          {onSee && <button type="button" onClick={onClose} className="ah-btn ah-cream h-12 flex-1">Để sau</button>}
+          <button type="button" onClick={onSee ?? onClose} className="ah-btn ah-gold h-12 flex-1">{onSee ? "Xem món mới" : "Tuyệt vời!"}</button>
         </div>
       </div>
     </div>

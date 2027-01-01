@@ -133,7 +133,7 @@ export const earningRules = (): { label: string; points: string; note?: string }
       points: `+${fmt(POINTS.homeworkReview.partial)} / +${fmt(POINTS.homeworkReview.full)}`,
       note: "Có chữa / Chữa đủ, tốt — thầy kiểm tra vở trên lớp",
     },
-    { on: true, label: "Mã quà tặng", points: "Xu / Ngọc", note: "Thầy phát mã — nhập ở Tiệm quà → Thẻ cào, mỗi mã dùng một lần" },
+    { on: true, label: "Mã quà tặng", points: "Xu / Ngọc", note: "Thầy phát mã — nhập ở Tiệm quà → Nhập mã, mỗi mã dùng một lần" },
     { on: POINTS.testSubmit > 0, label: "Nộp bài kiểm tra", points: `+${fmt(POINTS.testSubmit)}`, note: "Nộp sau hạn không có xu. Cần làm ít nhất một nửa số câu" },
     { on: POINTS.onTimeBonus > 0, label: "Nộp bài kiểm tra đúng hạn", points: `+${fmt(POINTS.onTimeBonus)}` },
     {
