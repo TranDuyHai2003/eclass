@@ -14,8 +14,6 @@ export default async function RankingPage() {
   if (!session || !session.user) {
     redirect("/login");
   }
-  // Bảng Hunter chỉ dành cho thầy (thầy chốt 01/01/2027); máy chủ chặn thêm một lần ở getRankingData
-  if (session.user.role !== "TEACHER" && session.user.role !== "ADMIN") redirect("/");
 
   let rankingData;
   try {
