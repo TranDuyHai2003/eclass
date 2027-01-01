@@ -6,11 +6,11 @@ export const metadata: Metadata = { title: "Chính sách quyền riêng tư – 
 /** Chính sách quyền riêng tư cho web và app phụ huynh (PLAN mục 12) — câu ngắn, dễ hiểu */
 export default async function PrivacyPage() {
   const config = await readParentAppConfig();
-  const h = "text-xl font-black text-slate-900 mt-8 mb-2";
+  const h = "text-xl font-extrabold text-slate-900 mt-8 mb-2";
   return (
-    <main className="min-h-screen bg-[#EBF3FF] px-4 py-8">
-      <article className="mx-auto w-full max-w-2xl bg-white rounded-[2rem] border border-blue-100 shadow-sm p-6 sm:p-10 text-[17px] leading-relaxed text-slate-700">
-        <h1 className="text-3xl font-black text-slate-900">Chính sách quyền riêng tư</h1>
+    <main className="page-shell px-4 py-8">
+      <article className="mx-auto w-full max-w-2xl bg-white rounded-3xl border border-blue-100 shadow-sm p-6 sm:p-10 text-base leading-relaxed text-slate-700">
+        <h1 className="text-3xl font-extrabold text-slate-900">Chính sách quyền riêng tư</h1>
         <p className="text-sm text-slate-500 mt-1">Áp dụng cho web teacherduc.me và app Thật dễ học Toán (Android, iOS). Cập nhật 15/12/2026.</p>
 
         <h2 className={h}>App dành cho ai?</h2>

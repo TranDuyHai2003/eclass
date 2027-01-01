@@ -10,7 +10,7 @@
  */
 import { createRequire } from "module";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -29,7 +29,7 @@ if (!["localhost", "127.0.0.1", "::1", "[::1]"].includes(dbHost)) {
 }
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 const TAG = "e2e-hwup-";
 
@@ -133,7 +133,7 @@ try {
     await sleep(400);
     await b.ev(`const c = [...document.querySelectorAll('[data-panel="curriculum"] button')].find((x) => /Chương 1/.test(x.innerText)); c && c.click(); return 1`);
     await sleep(500);
-    const ok = await b.ev(`const x = [...document.querySelectorAll('button')].find((y) => /Nộp lại bài chữa/.test(y.innerText)); if (!x) return false; x.click(); return true`);
+    const ok = await b.ev(`const x = [...document.querySelectorAll('button')].find((y) => /Nộp bài chữa/.test(y.innerText)); if (!x) return false; x.click(); return true`);
     expect(ok, "không thấy nút Nộp lại bài chữa");
     await sleep(400);
     expect(await b.ev(`return !!document.querySelector('input[type=file][multiple]')`), "không có ô chọn tệp");
@@ -153,7 +153,7 @@ try {
     expect(r.filter((x) => x.thumb).length >= 3, `ảnh xem trước: ${JSON.stringify(r)}`);
     expect(ms < 1500, `ảnh xem trước hiện sau ${ms}ms`);
     expect(r.some((x) => /Đang nén|Đang tải/.test(x.text)), "không hiện trạng thái đang xử lý");
-    expect(await b.ev(`return [...document.querySelectorAll('button')].find((x) => /Nộp bài/.test(x.innerText))?.disabled`), "đang tải mà vẫn bấm được Nộp bài");
+    expect(await b.ev(`return [...document.querySelectorAll('button')].find((x) => /^Nộp bài$/.test(x.innerText.trim()))?.disabled`), "đang tải mà vẫn bấm được Nộp bài");
   });
 
   await step("Nén + tải trong nền: 3 ảnh xong, ảnh lỗi hiện lý do + Thử lại; tối đa 3 ảnh tải cùng lúc", async () => {
@@ -176,7 +176,7 @@ try {
     expect((await attachedCount()) === 4, `số ảnh đã thêm ${await attachedCount()}`);
     const thumbs = await b.ev(`return [...document.querySelectorAll('[data-panel="curriculum"] img')].filter((i) => i.naturalWidth > 0).length`);
     expect(thumbs === 4, `ảnh xem trước ${thumbs}/4`);
-    await b.ev(`[...document.querySelectorAll('button')].find((x) => /Nộp bài/.test(x.innerText)).click(); return 1`);
+    await b.ev(`[...document.querySelectorAll('button')].find((x) => /^Nộp bài$/.test(x.innerText.trim())).click(); return 1`);
     let sub = null;
     for (let i = 0; i < 40 && !sub; i++) {
       await sleep(300);

@@ -58,11 +58,11 @@ export default function AnalyticsPage() {
 
     return (
         <div className="space-y-6 sm:space-y-8">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">Thống kê hệ thống</h1>
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Thống kê hệ thống</h1>
 
             {/* Overall Stats */}
             <div className="grid gap-3 sm:gap-6 md:grid-cols-3">
-                <Card className="card-surface rounded-2xl sm:rounded-[2rem] border-border/50 shadow-sm">
+                <Card className="card-surface rounded-2xl sm:rounded-3xl border-border/50 shadow-sm">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 px-4 sm:px-6">
                         <CardTitle className="text-xs sm:text-sm font-medium">Tổng người dùng</CardTitle>
                         <svg
@@ -190,11 +190,11 @@ export default function AnalyticsPage() {
                                                 <Badge 
                                                     variant="secondary" 
                                                     className={cn(
-                                                        "text-[10px] font-black uppercase tracking-tight px-1.5 py-0",
+                                                        "text-xs font-semibold tracking-tight px-1.5 py-0",
                                                         user.studentType === "OFFLINE" ? "bg-orange-100 text-orange-700" : "bg-blue-100 text-blue-700"
                                                     )}
                                                 >
-                                                    {user.studentType}
+                                                    {user.studentType === "OFFLINE" ? "Tại lớp" : "Online"}
                                                 </Badge>
                                             </div>
                                             <div className="text-sm text-muted-foreground">{user.email}</div>

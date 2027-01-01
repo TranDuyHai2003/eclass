@@ -61,7 +61,7 @@ export function WeeklyProgressTrend({ progressData }: WeeklyProgressTrendProps) 
           <div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 px-4 py-2.5 rounded-2xl shrink-0 self-start sm:self-auto shadow-xs">
             <TrendingUp className="w-4 h-4 text-emerald-600 animate-pulse" />
             <span className="text-sm font-black text-emerald-800">
-              {deltaScore >= 0 ? `+${deltaScore.toFixed(1)}` : `${deltaScore.toFixed(1)}`} điểm (4 chu kỳ)
+              {deltaScore >= 0 ? `+${deltaScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}` : `${deltaScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}`} điểm (4 chu kỳ)
             </span>
           </div>
         ) : (
@@ -77,7 +77,7 @@ export function WeeklyProgressTrend({ progressData }: WeeklyProgressTrendProps) 
           <span>Hành trình 4 chu kỳ tuần gần nhất</span>
           {initialScore !== null && (
             <span className="text-emerald-700 text-xs font-black bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-100 self-start sm:self-auto">
-              {initialScore.toFixed(1)} ➔ {currentScore.toFixed(1)} ĐTB
+              {initialScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ➔ {currentScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} ĐTB
             </span>
           )}
         </div>
@@ -112,7 +112,7 @@ export function WeeklyProgressTrend({ progressData }: WeeklyProgressTrendProps) 
                 {item.isValid ? (
                   <div className="space-y-1 text-center py-1">
                     <strong className="text-2xl sm:text-3xl font-black text-slate-900 block leading-tight">
-                      {item.averageScore.toFixed(1)}
+                      {item.averageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                     </strong>
                     <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
                       <div

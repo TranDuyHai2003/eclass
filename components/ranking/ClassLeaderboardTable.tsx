@@ -51,7 +51,7 @@ export function ClassLeaderboardTable({
       {/* Table Container */}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs text-slate-700">
-          <thead className="bg-slate-50/80 text-slate-400 uppercase tracking-widest font-extrabold text-[10px] border-b border-slate-100">
+          <thead className="bg-slate-50/80 text-slate-400 uppercase tracking-widest font-extrabold text-xs border-b border-slate-100">
             <tr>
               <th className="py-3.5 px-4 text-center w-16">Hạng</th>
               <th className="py-3.5 px-4">Học Sinh</th>
@@ -121,7 +121,7 @@ export function ClassLeaderboardTable({
                         {user.name}
                       </span>
                       {isCurrent && (
-                        <span className="text-[9px] font-black uppercase bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full shrink-0">
+                        <span className="text-xs font-black uppercase bg-amber-300 text-slate-950 px-2 py-0.5 rounded-full shrink-0">
                           BẠN
                         </span>
                       )}
@@ -144,7 +144,7 @@ export function ClassLeaderboardTable({
                         isCurrent ? "text-amber-300" : "text-blue-600"
                       )}
                     >
-                      {user.avgScore.toFixed(2)}{" "}
+                      {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}{" "}
                       <span
                         className={cn(
                           "text-xs font-normal",
@@ -189,14 +189,14 @@ export function ClassLeaderboardTable({
               className="flex items-center justify-between p-3 rounded-2xl bg-white border border-slate-200 text-xs shadow-xs"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-500 text-[11px] shrink-0">
+                <div className="w-7 h-7 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-500 text-xs shrink-0">
                   {user.name?.[0]}
                 </div>
                 <span className="font-bold text-slate-800 truncate">
                   {user.name}
                 </span>
               </div>
-              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg shrink-0">
+              <span className="text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg shrink-0">
                 {user.completedTests}/5 bài
               </span>
             </div>

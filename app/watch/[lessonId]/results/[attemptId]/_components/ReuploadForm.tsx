@@ -64,7 +64,7 @@ export function ReuploadForm({ attemptId, questionId }: ReuploadFormProps) {
           ) : (
             <RefreshCw className="w-4 h-4 text-blue-400 group-hover:text-blue-600 transition-colors" />
           )}
-          <span className="text-xs font-black text-slate-500 group-hover:text-blue-700 uppercase tracking-tight">
+          <span className="text-xs font-extrabold text-slate-500 group-hover:text-blue-700 tracking-tight">
             {isUploading ? "Đang tải..." : isSubmitting ? "Đang nộp..." : "Nộp lại bài tự luận"}
           </span>
         </div>

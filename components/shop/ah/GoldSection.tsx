@@ -39,7 +39,7 @@ export function GoldModal({ boards, myGrade, me, event, onClose }: {
             <div className="ah-hand text-sm font-bold leading-snug">{event ? event.title : "Sự Kiện Tuần: Đua Top Đeo Bảng Tên VIP!"}</div>
             <div className="text-xs font-bold text-[#c2410c]">{event ? event.text : "Viền Avatar & Hiệu Ứng Bảng Tên của bạn sẽ tỏa sáng ngay trên Bảng Vàng này!"}</div>
           </div>
-          {event && <span className="shrink-0 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2.5 py-0.5 text-[11px] font-black">{event.badge}</span>}
+          {event && <span className="shrink-0 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2.5 py-0.5 text-xs font-black">{event.badge}</span>}
         </div>
 
         {boards.length === 0 ? (
@@ -64,7 +64,7 @@ export function GoldModal({ boards, myGrade, me, event, onClose }: {
             </ol>
           </>
         )}
-        <p className="self-center text-[11px] font-bold text-[#6e4722]">Top 20 mỗi khối · xếp theo tổng xu tích lũy, đổi quà không tụt hạng</p>
+        <p className="self-center text-xs font-bold text-[#6e4722]">Top 20 mỗi khối · xếp theo tổng xu tích lũy, đổi quà không tụt hạng</p>
       </div>
     </div>
   );
@@ -97,8 +97,8 @@ function Row({ rank, name, sub, xu, avatar, mine, href }: { rank: number; name: 
         <PlateBox id={avatar.nameplate} className="min-w-0 flex-1 rounded-[14px] border-2 shadow-[0_2px_0_#241e1a]">
           <div className={cn("flex min-w-0 flex-col gap-0.5 px-2.5 py-1.5", dark ? "text-white" : "text-[#241e1a]")}>
             <span className="ah-hand truncate text-[15px] font-bold leading-tight">{name}</span>
-            <span className="truncate text-[11px] font-bold opacity-90 max-sm:hidden">{sub}</span>
-            {title && <span className="max-w-full self-start truncate rounded-full border border-[#241e1a] bg-[#2A1F5C] px-2 py-px text-[10px] font-black text-[#FDE68A]" data-testid="board-title">« {title} »</span>}
+            <span className="truncate text-xs font-bold opacity-90 max-sm:hidden">{sub}</span>
+            {title && <span className="max-w-full self-start truncate rounded-full border border-[#241e1a] bg-[#2A1F5C] px-2 py-px text-xs font-black text-[#FDE68A]" data-testid="board-title">« {title} »</span>}
           </div>
         </PlateBox>
       </div>

@@ -40,33 +40,30 @@ export default async function HomeworkManagementPage() {
   return (
     <div className="space-y-8 animate-in fade-in zoom-in-95 duration-500">
       {/* Header */}
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-2">
-            <FileText className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">
-            Duyệt Bài Tự Luận
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
+            Duyệt bài tự luận
           </h1>
-          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">
+          <p className="text-sm text-slate-500">
             Quản lý và chấm điểm bài tập của học viên toàn hệ thống
           </p>
         </div>
 
         <div className="flex gap-4">
           <div className="bg-slate-50 border border-slate-100 px-6 py-4 rounded-2xl flex flex-col items-center justify-center min-w-[120px]">
-            <span className="text-3xl font-black text-blue-600">{pendingCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Cần chấm</span>
+            <span className="text-3xl font-extrabold text-blue-600">{pendingCount}</span>
+            <span className="text-xs font-semibold text-slate-500">Cần chấm</span>
           </div>
           <div className="bg-slate-50 border border-slate-100 px-6 py-4 rounded-2xl flex flex-col items-center justify-center min-w-[120px]">
-            <span className="text-3xl font-black text-emerald-600">{reviewedCount}</span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Đã duyệt</span>
+            <span className="text-3xl font-extrabold text-emerald-600">{reviewedCount}</span>
+            <span className="text-xs font-semibold text-slate-500">Đã duyệt</span>
           </div>
         </div>
       </div>
 
       {/* Main Content */}
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm">
+      <div className="bg-white p-6 sm:p-8 rounded-3xl border border-blue-100 shadow-sm">
         <TeacherHomeworkReview
           submissions={[...working, ...approved]}
           approvedTotal={approvedTotal}

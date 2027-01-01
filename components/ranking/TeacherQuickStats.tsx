@@ -111,9 +111,9 @@ export function TeacherQuickStats({
             )}
           >
             <div className="space-y-1 min-w-0">
-              <span className="block text-[11px] sm:text-xs text-slate-600 font-bold uppercase tracking-wider">{c.label}</span>
+              <span className="block text-xs text-slate-600 font-bold uppercase tracking-wider">{c.label}</span>
               <div className={cn("text-xl sm:text-2xl font-black tabular-nums", c.accent)}>{c.value}</div>
-              <span className={cn("block text-[11px] font-bold", c.subTone)}>
+              <span className={cn("block text-xs font-bold", c.subTone)}>
                 {c.label === "Cần cứu trợ" && <Skull className="inline w-3 h-3 mr-1 -mt-0.5" />}
                 {c.sub}
               </span>

@@ -21,13 +21,13 @@ export function AiAssistantSettings({ initial, hasKey }: { initial: AiConfig; ha
     });
 
   return (
-    <section className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-5" data-testid="ai-settings">
+    <section className="bg-white p-6 sm:p-8 rounded-3xl border border-blue-100 shadow-sm space-y-5" data-testid="ai-settings">
       <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
+        <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-200">
           <Sparkles className="w-5 h-5" />
         </div>
         <div>
-          <h2 className="text-lg font-black text-slate-800">Trợ lý AI “Hỏi bài”</h2>
+          <h2 className="text-lg font-extrabold text-slate-800">Trợ lý AI “Hỏi bài”</h2>
           <p className="text-xs font-semibold text-slate-500">
             {hasKey ? "Server đã có khoá Gemini." : "Server CHƯA có GEMINI_API_KEY — nút “Anh Đức hỗ trợ” đang ẩn dù bật ở đây."}
           </p>

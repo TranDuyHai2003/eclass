@@ -1,4 +1,5 @@
 import type { BookChapter, BookItem } from "./book";
+import { chapterName } from "./chapter-name";
 import { QUICK_REASONS, UNSURE, reasonOf } from "./reasons";
 import { isOptional, type Level } from "./traps";
 
@@ -35,6 +36,26 @@ export const shelfOf = (i: Parameters<typeof kindOf>[0]): ShelfKey => {
   return k === "SO.BASIC" || k === "SO.HIGH" ? "forget" : (k as ShelfKey);
 };
 
+/** Các chương bày trên kệ theo sách Kết nối tri thức. Lớp 10, 11 chỉ bày học kì 2 (thầy chốt 01/01/2027) */
+const SHELF_CHAPTERS: Record<string, readonly number[]> = { "10": [6, 7, 8, 9], "11": [6, 7, 8, 9], "12": [1, 2, 3, 4, 5, 6] };
+/**
+ * Mục lục một khoá để kệ đủ quyển ngay từ đầu. Chương chưa dạy (chưa có trên web, hoặc chưa có bài) chỉ ghi số, chưa ghi tên.
+ * Chương học kì 1 của lớp 10, 11 chỉ còn trên kệ khi em có câu trong đó (`mine`), để không mất câu nào của em.
+ */
+export function fullShelf(group: string | null, course: string, rows: readonly { id: string; title: string; lessons: number }[], mine: ReadonlySet<string>): BookChapter[] {
+  const want = SHELF_CHAPTERS[group ?? ""];
+  const no = (title: string) => { const n = chapterName(title).no; return n ? Number(n) : null; };
+  const list = rows.filter((c) => { const n = no(c.title); return mine.has(c.id) || (n !== null && (!want || n === 0 || n >= want[0]) && !(n === 0 && want?.[0] !== 1)); })
+    .map((c): BookChapter => ({ id: c.id, title: c.title.trim(), course, soon: !c.lessons && !mine.has(c.id) }));
+  for (const n of want ?? []) {
+    if (list.some((c) => no(c.title) === n)) continue;
+    const next = list.findIndex((c) => (no(c.title) ?? -1) > n);
+    const last = list.findLastIndex((c) => no(c.title) !== null);
+    list.splice(next >= 0 ? next : last + 1, 0, { id: `soon:${course}:${n}`, title: `Chương ${n}`, course, soon: true });
+  }
+  return list;
+}
+
 /** Chương có câu, kèm các chương còn trống của khoá (`outline`) để mục lục đủ 1, 2, 3, 4… */
 export function chapterIndex(items: readonly BookItem[], outline: readonly BookChapter[] = []) {
   const chapters = new Map<string, BookItem[]>();
@@ -52,9 +73,9 @@ export function chapterIndex(items: readonly BookItem[], outline: readonly BookC
       const key = kindOf(i);
       counts.set(key, (counts.get(key) ?? 0) + 1);
     }
-    return { id, rows, counts, title: rows[0].chapterTitle, course: rows[0].courseTitle,
+    return { id, rows, counts, title: rows[0].chapterTitle, course: rows[0].courseTitle, soon: false,
       done: rows.filter(isSolved).length };
-  }).concat(outline.filter((c) => !chapters.has(c.id)).map((c) => ({ id: c.id, rows: [], counts: new Map(), title: c.title, course: c.course, done: 0 })))
+  }).concat(outline.filter((c) => !chapters.has(c.id)).map((c) => ({ id: c.id, rows: [], counts: new Map(), title: c.title, course: c.course, soon: !!c.soon, done: 0 })))
     .sort((a, b) => place(a.id) - place(b.id) || +new Date(b.rows[0]?.wrongAt ?? 0) - +new Date(a.rows[0]?.wrongAt ?? 0));
 }
 

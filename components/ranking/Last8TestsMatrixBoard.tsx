@@ -93,7 +93,7 @@ export function Last8TestsMatrixBoard({
 
 
   return (
-    <section className="rounded-none sm:rounded-3xl border-y sm:border border-slate-200 bg-white shadow-[0_4px_0_0_#e3ecff] text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
+    <section className="rounded-[22px] border-2 border-b-[5px] border-[#DCD5F6] bg-white text-slate-900 overflow-hidden space-y-4 sm:space-y-6 p-3.5 sm:p-6 lg:p-8 relative group w-full min-w-0 max-w-full">
       {/* Header Row: MA TRẬN 8 BÀI THI GẦN NHẤT */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between border-b border-slate-200 pb-4 gap-3 relative z-10 w-full min-w-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -157,8 +157,8 @@ export function Last8TestsMatrixBoard({
                     <h5 className="font-black text-slate-900 text-xs leading-snug truncate" title={user.name || undefined}>
                       {user.name}
                     </h5>
-                    <span className="text-[10px] text-slate-500 font-bold block">
-                      ĐTB: <strong className="text-amber-700">{user.avgScore.toFixed(1)}đ</strong>
+                    <span className="text-xs text-slate-500 font-bold block">
+                      ĐTB: <strong className="text-amber-700">{user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ</strong>
                     </span>
                   </div>
                 </div>
@@ -168,7 +168,7 @@ export function Last8TestsMatrixBoard({
                     {displayPos ? `#${String(displayPos).padStart(2, "0")}` : "—"}
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${
+                    className={`text-xs font-black px-2 py-0.5 rounded-full border ${
                       user.completedCountInLast8 === totalTrackedCount
                         ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                         : isZero
@@ -183,17 +183,17 @@ export function Last8TestsMatrixBoard({
 
               {/* Status Alert Tag */}
               {isZero ? (
-                <div className="flex items-center gap-1.5 text-[11px] font-black text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 text-xs font-black text-red-600 bg-red-50 border border-red-200 px-2.5 py-1 rounded-xl">
                   <ShieldAlert className="w-3.5 h-3.5 text-red-600 shrink-0" />
                   <span>CẢNH BÁO: Chưa nộp bài thi nào trong {totalTrackedCount} bài!</span>
                 </div>
               ) : isUnfinished ? (
-                <div className="flex items-center justify-between text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
+                <div className="flex items-center justify-between text-xs font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl">
                   <span>⚠️ Còn thiếu {user.missedCount} bài thi chưa làm</span>
                   <span className="text-amber-700 font-black">CẦN BỔ SUNG</span>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-xl">
                   <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
                   <span>Đã hoàn thành xuất sắc 100% bài thi theo dõi</span>
                 </div>
@@ -216,11 +216,11 @@ export function Last8TestsMatrixBoard({
                           : "bg-red-50 border-red-200 text-red-600"
                       }`}
                     >
-                      <span className="text-[10px] text-slate-500 block font-bold whitespace-nowrap">
+                      <span className="text-xs text-slate-500 block font-bold whitespace-nowrap">
                         {displayTitle}
                       </span>
-                      <span className="text-[11px] font-black block mt-0.5">
-                        {cell.isCompleted ? (cell.score !== null ? `${cell.score}đ` : "✓") : "✕"}
+                      <span className="text-xs font-black block mt-0.5">
+                        {cell.isCompleted ? (cell.score !== null ? `${cell.score.toLocaleString("vi-VN")}đ` : "✓") : "✕"}
                       </span>
                     </div>
                   );
@@ -307,8 +307,8 @@ export function Last8TestsMatrixBoard({
                         <h5 className="font-black text-slate-900 text-xs sm:text-sm truncate group-hover/row:text-blue-700 transition-colors" title={user.name || undefined}>
                           {user.name}
                         </h5>
-                        <span className="text-[11px] text-slate-500 font-normal block">
-                          ĐTB: {user.avgScore.toFixed(1)}đ
+                        <span className="text-xs text-slate-500 font-normal block">
+                          ĐTB: {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
                         </span>
                       </div>
                     </div>
@@ -322,12 +322,12 @@ export function Last8TestsMatrixBoard({
                     const targetUrl = lessonId ? `/watch/${lessonId}/quiz` : (testId ? `/tests/${testId}` : null);
 
                     const cellBadge = cell.isCompleted ? (
-                      <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-[11px] tabular-nums font-black px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-emerald-400 transition-all">
+                      <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs tabular-nums font-black px-2 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-emerald-400 transition-all">
                         <CheckCircle2 className="w-3 h-3 text-emerald-700 shrink-0" />
-                        <span>{cell.score !== null ? `${cell.score}đ` : "Đã làm"}</span>
+                        <span>{cell.score !== null ? `${cell.score.toLocaleString("vi-VN")}đ` : "Đã làm"}</span>
                       </span>
                     ) : (
-                      <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-lg bg-red-50 border border-red-200 text-red-600 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-red-400 transition-all">
+                      <span className="whitespace-nowrap inline-flex items-center justify-center gap-1 text-xs tabular-nums font-bold px-1.5 py-0.5 rounded-lg bg-red-50 border border-red-200 text-red-600 shadow-sm group-hover/cell:scale-105 group-hover/cell:border-red-400 transition-all">
                         <XCircle className="w-3 h-3 text-red-600 shrink-0" />
                         <span>Chưa làm</span>
                       </span>

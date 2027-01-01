@@ -272,6 +272,8 @@ export async function getRankingData(options: GetRankingOptions = {}) {
   if (!user) {
     throw new Error("User not found");
   }
+  // Chỉ thầy và quản trị, chặn trước khi lấy dữ liệu lớp
+  if (user.role !== "TEACHER" && user.role !== "ADMIN") throw new Error("Forbidden");
 
   const MIN_REQUIRED_TESTS = DEFAULT_RANKING_CONFIG.minRequiredTests;
   const targetClassId = options.studyClassId || user.classId;
@@ -362,7 +364,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
         lessonId: t.lessonId,
         courseId: t.courseId,
         isCompleted: !!att,
-        score: att && !isPendingAttempt(att) ? parseFloat((att.score || 0).toFixed(1)) : null,
+        score: att && !isPendingAttempt(att) ? parseFloat((att.score || 0).toFixed(2)) : null,
       };
     });
 
@@ -384,7 +386,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
       activity,
       rankConfirmationProgress,
       rankConfirmationState,
-      latestTestScore: parseFloat((latestScore || 0).toFixed(1)),
+      latestTestScore: parseFloat((latestScore || 0).toFixed(2)),
       lastSubmitAt: latestSubmit,
       isEligible,
       recent8Matrix,
@@ -622,11 +624,7 @@ export async function getRankingData(options: GetRankingOptions = {}) {
     // Kỳ theo lịch giờ VN: tuần từ Thứ Hai 00:00, tháng từ ngày 1 00:00
     weeklyLeaderboard: weeklyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
     monthlyLeaderboard: monthlyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
-    teacherAnalytics: {
-      gradeDistribution,
-      studentsNeedingSupport,
-      topProgressingStudents: growthEngineOutput.topProgressingStudents,
-    },
+    teacherAnalytics: { gradeDistribution, studentsNeedingSupport, topProgressingStudents: growthEngineOutput.topProgressingStudents },
     studentWeeklyProgress,
   };
 }

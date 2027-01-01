@@ -29,12 +29,12 @@ export function ParentAppSettings({ initial }: { initial: ParentAppConfig }) {
     }
   };
   const input = "h-11 w-full rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-semibold text-slate-800 focus:border-blue-400 focus:outline-none";
-  const label = "text-xs font-black uppercase tracking-widest text-slate-500";
+  const label = "text-xs font-semibold text-slate-500";
   return (
-    <section className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-6" data-testid="parent-app-settings">
+    <section className="bg-white p-6 sm:p-8 rounded-3xl border border-blue-100 shadow-sm space-y-6" data-testid="parent-app-settings">
       <div className="space-y-1">
-        <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
-          <Smartphone className="w-5 h-5 text-[#2563EB]" /> Cài đặt app phụ huynh
+        <h2 className="text-xl font-extrabold text-slate-800 flex items-center gap-2">
+          <Smartphone className="w-5 h-5 text-[#324FD6]" /> Cài đặt app phụ huynh
         </h2>
         <p className="text-sm font-medium text-slate-500">App đọc các giá trị này mỗi lần mở. Đổi ở đây là app thấy ngay, không cần cập nhật app.</p>
       </div>
@@ -68,15 +68,15 @@ export function ParentAppSettings({ initial }: { initial: ParentAppConfig }) {
           </label>
           <input value={f.maintenanceMessage} onChange={(e) => set("maintenanceMessage", e.target.value)} className={input} placeholder="Lời nhắn cho phụ huynh, ví dụ: App đang được nâng cấp, quay lại sau 30 phút" maxLength={300} />
         </div>
-        <label className="md:col-span-2 flex items-center gap-3 text-sm font-bold text-slate-700 cursor-pointer">
+        <label className="md:col-span-2 flex items-center gap-3 text-sm font-semibold text-slate-700 cursor-pointer">
           <input type="checkbox" checked={f.attendanceOnline} onChange={(e) => set("attendanceOnline", e.target.checked)} className="w-5 h-5 accent-blue-600" />
           Điểm danh cả buổi online (dự phòng, đợt này chưa dùng)
         </label>
       </div>
 
-      {!check.ok && <p className="text-sm font-bold text-rose-600">{check.error}</p>}
+      {!check.ok && <p className="text-sm font-semibold text-rose-600">{check.error}</p>}
       <div className="flex justify-end">
-        <button onClick={save} disabled={saving || !check.ok || !dirty} className="h-12 rounded-2xl bg-[#2563EB] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center gap-2">
+        <button onClick={save} disabled={saving || !check.ok || !dirty} className="h-12 rounded-2xl bg-[#324FD6] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center gap-2">
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Đang lưu…" : "Lưu cài đặt"}
         </button>

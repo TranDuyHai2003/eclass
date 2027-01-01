@@ -49,7 +49,7 @@ import type { PdfClickModifiers, PdfOverlayMarker } from "@/components/ui/pdf-vi
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full items-center justify-center text-sm font-bold text-slate-400">Đang tải tài liệu...</div>
+    <div className="flex h-full items-center justify-center text-sm font-semibold text-slate-400">Đang tải tài liệu...</div>
   ),
 });
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), { ssr: false });
@@ -627,23 +627,23 @@ export default function SolutionAnchorEditor({
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-1.5 truncate font-black text-slate-900">
+          <h1 className="flex items-center gap-1.5 truncate font-extrabold text-slate-900">
             <Scissors className="h-4 w-4 shrink-0 text-blue-600" /> Cắt lời giải từng câu
           </h1>
-          <p className="truncate text-xs font-bold text-slate-500">{title}</p>
+          <p className="truncate text-xs font-semibold text-slate-500">{title}</p>
         </div>
         <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto">
           <div className="h-2 min-w-24 flex-1 overflow-hidden rounded-full bg-slate-100 sm:w-36 sm:flex-none" aria-hidden>
             <div className={cn("h-full rounded-full transition-all", progress === 100 ? "bg-emerald-500" : "bg-blue-600")} style={{ width: `${progress}%` }} />
           </div>
-          <span className={cn("shrink-0 text-xs font-black", progress === 100 ? "text-emerald-700" : "text-slate-600")} data-testid="anchor-progress">
+          <span className={cn("shrink-0 text-xs font-semibold", progress === 100 ? "text-emerald-700" : "text-slate-600")} data-testid="anchor-progress">
             {anchoredCount}/{rows.length} câu
           </span>
           {warnCount > 0 && (
             <button
               type="button"
               onClick={() => setFilter("warn")}
-              className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-black text-amber-700 hover:bg-amber-100"
+              className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700 hover:bg-amber-100"
             >
               <AlertTriangle className="h-3.5 w-3.5" /> {warnCount} cần kiểm tra
             </button>
@@ -658,7 +658,7 @@ export default function SolutionAnchorEditor({
           </button>
         </div>
         {ocrProgress ? (
-          <div className="flex h-9 items-center gap-2 rounded-xl bg-violet-50 px-3 text-xs font-black text-violet-700" data-testid="ocr-progress">
+          <div className="flex h-9 items-center gap-2 rounded-xl bg-violet-50 px-3 text-xs font-semibold text-violet-700" data-testid="ocr-progress">
             <Loader2 className="h-4 w-4 animate-spin" />
             {ocrProgress.phase === "init" ? "Đang tải bộ nhận dạng…" : `Đang đọc trang ${ocrProgress.page}/${ocrProgress.total}`}
             <button type="button" onClick={() => ocrAbortRef.current?.abort()} aria-label="Huỷ nhận dạng" className="rounded-md p-0.5 hover:bg-violet-100">
@@ -671,7 +671,7 @@ export default function SolutionAnchorEditor({
             onClick={runOcr}
             disabled={!pdfRef.current || analyzing}
             className={cn(
-              "flex h-9 items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-black disabled:opacity-50",
+              "flex h-9 items-center gap-1.5 rounded-xl border-2 px-3 text-xs font-semibold disabled:opacity-50",
               imageOnly && !usedOcr ? "border-violet-500 bg-violet-600 text-white hover:bg-violet-700" : "border-slate-200 text-slate-600 hover:bg-slate-50",
             )}
             title="Nhận dạng chữ trong file (dùng cho file lời giải là ảnh scan / in ra PDF từ ảnh)"
@@ -685,7 +685,7 @@ export default function SolutionAnchorEditor({
           type="button"
           onClick={redetect}
           disabled={!analysis}
-          className="flex h-9 items-center gap-1.5 rounded-xl border-2 border-slate-200 px-3 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+          className="flex h-9 items-center gap-1.5 rounded-xl border-2 border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
           title="Dò lại các nhãn TDHT/Câu trong PDF, giữ nguyên câu đã chỉnh tay"
         >
           {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -705,7 +705,7 @@ export default function SolutionAnchorEditor({
       </header>
 
       {imageOnly && !usedOcr && !ocrProgress && (
-        <div className="flex flex-wrap items-center gap-2 border-b border-violet-200 bg-violet-50 px-4 py-2 text-xs font-bold text-violet-800" data-testid="ocr-banner">
+        <div className="flex flex-wrap items-center gap-2 border-b border-violet-200 bg-violet-50 px-4 py-2 text-xs font-semibold text-violet-800" data-testid="ocr-banner">
           <ScanText className="h-4 w-4 shrink-0" />
           <span className="min-w-0 flex-1">
             Không tìm thấy nhãn câu trong lớp chữ của file (file chụp/in thành <b>ảnh</b>, hoặc câu hỏi là ảnh dán vào). Bấm <b>Nhận dạng chữ</b> để máy tự đọc nhãn
@@ -718,7 +718,7 @@ export default function SolutionAnchorEditor({
       )}
 
       {(hadStaleAnchors || (!initialAnchors && data && autoPending)) && (
-        <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-800">
+        <div className="flex items-start gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           {hadStaleAnchors
             ? "File lời giải đã thay đổi nên vị trí cũ không còn dùng được. Hệ thống đã dò lại tự động — hãy kiểm tra rồi bấm Lưu."
@@ -740,7 +740,7 @@ export default function SolutionAnchorEditor({
             type="button"
             onClick={() => setMobileTab(key)}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-black",
+              "flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold",
               mobileTab === key ? "bg-blue-600 text-white" : "text-slate-500 hover:bg-slate-100",
             )}
           >
@@ -771,7 +771,7 @@ export default function SolutionAnchorEditor({
                 onClick={() => setFilter(key)}
                 aria-pressed={filter === key}
                 className={cn(
-                  "rounded-lg px-1 py-1.5 text-[11px] font-black",
+                  "rounded-lg px-1 py-1.5 text-xs font-semibold",
                   filter === key ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200",
                 )}
               >
@@ -785,7 +785,7 @@ export default function SolutionAnchorEditor({
               if (sectionRows.length === 0) return null;
               return (
                 <div key={section.id}>
-                  <p className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 text-[10px] font-black uppercase tracking-widest text-slate-500">
+                  <p className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-slate-50 px-4 py-1.5 text-xs font-semibold text-slate-500">
                     <span className="truncate">{section.name || `Phần ${si + 1}`}</span>
                     <span className="shrink-0 normal-case tracking-normal">
                       {section.questions.filter((q) => data?.items[q.id]).length}/{section.questions.length}
@@ -814,8 +814,8 @@ export default function SolutionAnchorEditor({
                             !it ? "bg-slate-300" : warn ? "bg-amber-500" : it.source === "manual" ? "bg-emerald-500" : "bg-blue-500",
                           )}
                         />
-                        <span className="font-black text-slate-800">Câu {r.number}</span>
-                        <span className={cn("ml-auto truncate text-[11px] font-bold", warn && it ? "text-amber-700" : "text-slate-500")}>
+                        <span className="font-extrabold text-slate-800">Câu {r.number}</span>
+                        <span className={cn("ml-auto truncate text-xs font-semibold", warn && it ? "text-amber-700" : "text-slate-500")}>
                           {!it ? (analyzing ? "…" : "Chưa gắn") : warn ?? `tr.${it.page}`}
                         </span>
                       </button>
@@ -824,9 +824,9 @@ export default function SolutionAnchorEditor({
                 </div>
               );
             })}
-            {visibleRows.length === 0 && <p className="p-6 text-center text-xs font-bold text-slate-500">Không có câu nào trong bộ lọc này 🎉</p>}
+            {visibleRows.length === 0 && <p className="p-6 text-center text-xs font-semibold text-slate-500">Không có câu nào trong bộ lọc này 🎉</p>}
           </div>
-          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-[11px] font-bold text-slate-500">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-500">
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-blue-500" /> Tự động</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Đã chỉnh</span>
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /> Cần xem</span>
@@ -847,7 +847,7 @@ export default function SolutionAnchorEditor({
                   aria-checked={mode === m}
                   onClick={() => setMode(m)}
                   className={cn(
-                    "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-black transition-colors",
+                    "flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
                     mode === m
                       ? m === "start"
                         ? "bg-white text-blue-700 shadow-sm"
@@ -858,7 +858,7 @@ export default function SolutionAnchorEditor({
                   )}
                 >
                   {MODE_INFO[m].label}
-                  <kbd className="hidden rounded bg-slate-200 px-1 text-[10px] text-slate-600 sm:inline">{MODE_INFO[m].key}</kbd>
+                  <kbd className="hidden rounded bg-slate-200 px-1 text-xs text-slate-600 sm:inline">{MODE_INFO[m].key}</kbd>
                 </button>
               ))}
             </div>
@@ -871,7 +871,7 @@ export default function SolutionAnchorEditor({
                 "Chọn một câu ở danh sách"
               )}
             </p>
-            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-600">
+            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600">
               <input type="checkbox" checked={chainMode} onChange={(e) => setChainMode(e.target.checked)} className="h-4 w-4 accent-blue-600" />
               Gắn liên tiếp
             </label>
@@ -904,12 +904,12 @@ export default function SolutionAnchorEditor({
             <>
               <div className="space-y-3 border-b border-slate-100 p-4">
                 <div className="flex items-center gap-2">
-                  <span className="font-black text-slate-900">
+                  <span className="font-extrabold text-slate-900">
                     {selectedRow.sectionName} · Câu {selectedRow.number}
                   </span>
                   <span
                     className={cn(
-                      "ml-auto rounded-lg px-2 py-0.5 text-[10px] font-black uppercase",
+                      "ml-auto rounded-lg px-2 py-0.5 text-xs font-semibold",
                       !selectedItem ? "bg-slate-100 text-slate-500" : selectedItem.source === "manual" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700",
                     )}
                   >
@@ -917,27 +917,27 @@ export default function SolutionAnchorEditor({
                   </span>
                 </div>
                 {warnings.get(selectedRow.id) && selectedItem && (
-                  <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-bold text-amber-800">
+                  <p className="flex items-center gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs font-semibold text-amber-800">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {warnings.get(selectedRow.id)}
                   </p>
                 )}
                 {region ? (
-                  <p className="text-xs font-bold text-slate-500">
+                  <p className="text-xs font-semibold text-slate-500">
                     Từ {fmt(region.start)} → {fmt(region.end)}
                     {!selectedItem?.end && <span className="text-slate-400"> (kết thúc tự động)</span>}
                     {split?.solution ? <span className="text-emerald-700"> · có mốc Lời giải</span> : <span className="text-amber-700"> · chưa tách Lời giải</span>}
                   </p>
                 ) : (
-                  <p className="text-xs font-bold text-slate-500">Chưa có vị trí — bấm vào PDF ở đầu câu này.</p>
+                  <p className="text-xs font-semibold text-slate-500">Chưa có vị trí — bấm vào PDF ở đầu câu này.</p>
                 )}
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={clearEnd} disabled={!selectedItem?.end} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                  <button type="button" onClick={clearEnd} disabled={!selectedItem?.end} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
                     <Flag className="h-3.5 w-3.5" /> Kết thúc tự động
                   </button>
-                  <button type="button" onClick={clearSolutionMark} disabled={!split?.solution} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                  <button type="button" onClick={clearSolutionMark} disabled={!split?.solution} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
                     <Eraser className="h-3.5 w-3.5" /> Bỏ mốc Lời giải
                   </button>
-                  <button type="button" onClick={removeItem} disabled={!selectedItem} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-40">
+                  <button type="button" onClick={removeItem} disabled={!selectedItem} className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40">
                     <Eraser className="h-3.5 w-3.5" /> Bỏ gắn câu
                   </button>
                   <button
@@ -945,7 +945,7 @@ export default function SolutionAnchorEditor({
                     onClick={copyFromPrevious}
                     disabled={!previousItem}
                     title="Dùng chung lời giải với câu trước (vd các ý của cùng một câu Đúng/Sai) · phím G"
-                    className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-black text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                    className="flex items-center justify-center gap-1.5 rounded-xl border-2 border-slate-200 px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
                   >
                     <Copy className="h-3.5 w-3.5" /> Giống câu trước
                   </button>
@@ -953,29 +953,29 @@ export default function SolutionAnchorEditor({
               </div>
 
               <div className="space-y-3 p-3" data-testid="anchor-preview">
-                <p className="px-1 text-[10px] font-black uppercase tracking-widest text-slate-500">Học sinh sẽ thấy</p>
+                <p className="px-1 text-xs font-semibold text-slate-500">Học sinh sẽ thấy</p>
                 {questionSegments && questionSegments.length > 0 && data ? (
                   <>
                     <div>
-                      <p className="mb-1 px-1 text-[11px] font-black text-slate-600">Đề bài</p>
+                      <p className="mb-1 px-1 text-xs font-semibold text-slate-600">Đề bài</p>
                       <PdfRegionView url={solutionPdfUrl} segments={questionSegments} layout={data.layout} className="rounded-xl border bg-white" />
                     </div>
                     {solutionSegments && solutionSegments.length > 0 && (
                       <div>
-                        <p className="mb-1 px-1 text-[11px] font-black text-rose-600">Sau khi bấm “Xem đáp án chi tiết”</p>
+                        <p className="mb-1 px-1 text-xs font-semibold text-rose-600">Sau khi bấm “Xem đáp án chi tiết”</p>
                         <PdfRegionView url={solutionPdfUrl} segments={solutionSegments} layout={data.layout} className="rounded-xl border border-rose-200 bg-white" />
                       </div>
                     )}
                   </>
                 ) : (
-                  <div className="rounded-xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-bold text-slate-500">
+                  <div className="rounded-xl border-2 border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-500">
                     Bấm vào PDF ở đầu câu này để gắn lời giải.
                   </div>
                 )}
               </div>
 
               <div className="border-t border-slate-100 px-4 py-3">
-                <button type="button" onClick={() => setShowLayout((v) => !v)} className="flex w-full items-center justify-between text-[10px] font-black uppercase tracking-widest text-slate-500">
+                <button type="button" onClick={() => setShowLayout((v) => !v)} className="flex w-full items-center justify-between text-xs font-semibold text-slate-500">
                   Lề cắt (áp dụng cả đề) <span>{showLayout ? "−" : "+"}</span>
                 </button>
                 {showLayout && data && (
@@ -989,7 +989,7 @@ export default function SolutionAnchorEditor({
                           ["right", "Lề phải"],
                         ] as [keyof PdfLayout, string][]
                       ).map(([key, label]) => (
-                        <label key={key} className="space-y-1 text-[11px] font-bold text-slate-500">
+                        <label key={key} className="space-y-1 text-xs font-semibold text-slate-500">
                           <span>{label} (%)</span>
                           <input
                             type="number"
@@ -998,7 +998,7 @@ export default function SolutionAnchorEditor({
                             max={100}
                             value={data.layout[key]}
                             onChange={(e) => updateLayout(key, Number(e.target.value))}
-                            className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm font-bold text-slate-800"
+                            className="w-full rounded-lg border border-slate-200 px-2 py-1.5 text-sm font-semibold text-slate-800"
                           />
                         </label>
                       ))}
@@ -1007,18 +1007,18 @@ export default function SolutionAnchorEditor({
                       <button
                         type="button"
                         onClick={() => commit((prev) => ({ ...prev, layout: analysis.layout }))}
-                        className="flex items-center gap-1.5 text-xs font-black text-blue-600"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-blue-600"
                       >
                         <RotateCcw className="h-3.5 w-3.5" /> Về giá trị tự nhận diện
                       </button>
                     )}
-                    <p className="text-[11px] text-slate-500">Phần trên/dưới bị bỏ chỉ áp dụng ở chỗ nối khi lời giải kéo sang trang sau (để ẩn header/footer).</p>
+                    <p className="text-xs text-slate-500">Phần trên/dưới bị bỏ chỉ áp dụng ở chỗ nối khi lời giải kéo sang trang sau (để ẩn header/footer).</p>
                   </div>
                 )}
               </div>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center p-6 text-sm font-bold text-slate-500">
+            <div className="flex flex-1 items-center justify-center p-6 text-sm font-semibold text-slate-500">
               {analyzing ? "Đang phân tích file lời giải..." : "Chọn một câu ở danh sách bên trái"}
             </div>
           )}
@@ -1026,16 +1026,16 @@ export default function SolutionAnchorEditor({
       </div>
 
       {/* Gợi ý phím tắt */}
-      <footer className="hidden items-center gap-4 border-t border-slate-200 bg-white px-4 py-1.5 text-[11px] font-semibold text-slate-500 lg:flex">
+      <footer className="hidden items-center gap-4 border-t border-slate-200 bg-white px-4 py-1.5 text-xs font-semibold text-slate-500 lg:flex">
         <Keyboard className="h-3.5 w-3.5 shrink-0" />
-        <span><kbd className="font-black text-slate-700">Bấm</kbd> đặt theo chế độ</span>
-        <span><kbd className="font-black text-slate-700">Shift+bấm</kbd> kết thúc</span>
-        <span><kbd className="font-black text-slate-700">Alt+bấm</kbd> mốc Lời giải</span>
-        <span><kbd className="font-black text-slate-700">Kéo nhãn</kbd> dời mốc</span>
-        <span><kbd className="font-black text-slate-700">↑ ↓</kbd> chuyển câu</span>
-        <span><kbd className="font-black text-slate-700">G</kbd> giống câu trước</span>
-        <span><kbd className="font-black text-slate-700">Ctrl+Z</kbd> hoàn tác</span>
-        <span><kbd className="font-black text-slate-700">Ctrl+S</kbd> lưu</span>
+        <span><kbd className="font-extrabold text-slate-700">Bấm</kbd> đặt theo chế độ</span>
+        <span><kbd className="font-extrabold text-slate-700">Shift+bấm</kbd> kết thúc</span>
+        <span><kbd className="font-extrabold text-slate-700">Alt+bấm</kbd> mốc Lời giải</span>
+        <span><kbd className="font-extrabold text-slate-700">Kéo nhãn</kbd> dời mốc</span>
+        <span><kbd className="font-extrabold text-slate-700">↑ ↓</kbd> chuyển câu</span>
+        <span><kbd className="font-extrabold text-slate-700">G</kbd> giống câu trước</span>
+        <span><kbd className="font-extrabold text-slate-700">Ctrl+Z</kbd> hoàn tác</span>
+        <span><kbd className="font-extrabold text-slate-700">Ctrl+S</kbd> lưu</span>
       </footer>
     </div>
   );

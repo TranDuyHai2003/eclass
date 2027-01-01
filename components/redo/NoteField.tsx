@@ -54,7 +54,7 @@ export function NoteField({ value, onChange, disabled, placeholder, testId, labe
     <div className="space-y-2">
       {can && (
         <button type="button" onClick={toggle} disabled={disabled} aria-pressed={on} data-testid="speak"
-          className={cn("flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl px-4 text-base font-bold text-white disabled:opacity-50", on ? "bg-rose-600 hover:bg-rose-700" : "bg-blue-600 hover:bg-blue-700")}>
+          className={cn("flex min-h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl border-2 px-4 text-base font-bold disabled:opacity-50", on ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "border-blue-200 bg-white text-blue-700 hover:bg-blue-50")}>
           {on ? <><Square className="h-4 w-4 animate-pulse fill-current" aria-hidden /> Đang nghe, bấm để dừng</> : <><Mic className="h-5 w-5" aria-hidden /> {label}</>}
         </button>
       )}

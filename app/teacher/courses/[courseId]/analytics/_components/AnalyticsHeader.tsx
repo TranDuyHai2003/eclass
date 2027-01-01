@@ -37,14 +37,12 @@ export const AnalyticsHeader = ({
   };
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-white p-6 md:p-8 rounded-[32px] border border-slate-100 shadow-sm relative overflow-hidden group">
-      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/50 rounded-full blur-3xl -mr-16 -mt-16 group-hover:bg-indigo-100/50 transition-colors duration-500" />
+    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative">
       
       <div className="relative space-y-2">
-        <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">{courseTitle}</h1>
+        <h1 className="text-xl md:text-2xl font-extrabold text-slate-900 tracking-tight">{courseTitle}</h1>
         <div className="flex items-center gap-2">
-           <div className="w-1.5 h-1.5 rounded-full bg-indigo-500" />
-           <p className="text-[10px] md:text-xs font-black uppercase text-slate-400 tracking-widest">
+           <p className="text-sm text-slate-500">
             Thống kê tiến độ học tập
            </p>
         </div>

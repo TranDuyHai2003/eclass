@@ -42,7 +42,7 @@ export function CustomizeModal({ avatar, owned, level, name, grade, pending, onC
         <div className="flex flex-col gap-2">
           <span className="ah-hand font-bold">Chọn viền avatar (mở khóa theo level)</span>
           <div className="flex flex-wrap gap-2">
-            <Opt on={!frame} label="Không dùng viền" onClick={() => setFrame(null)}><span className="text-[11px] font-black">Không</span></Opt>
+            <Opt on={!frame} label="Không dùng viền" onClick={() => setFrame(null)}><span className="text-xs font-black">Không</span></Opt>
             {FRAMES.map((f) => {
               const lock = lockOf(f.id, f.minLevel);
               return (
@@ -89,7 +89,7 @@ function Opt({ on, lock, label, wide, onClick, children }: { on: boolean; lock?:
       style={on ? { border: "3px solid #ea6a51", boxShadow: "0 3px 0 #241e1a" } : { border: "2.5px solid #241e1a" }}
     >
       {children}
-      {lock && <span className="absolute inset-0 flex items-center justify-center bg-[rgba(36,30,26,0.5)] text-[11px] font-black text-[#fffdf8]">{lock}</span>}
+      {lock && <span className="absolute inset-0 flex items-center justify-center bg-[rgba(36,30,26,0.5)] text-xs font-black text-[#fffdf8]">{lock}</span>}
     </button>
   );
 }

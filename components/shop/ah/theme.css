@@ -9,9 +9,9 @@
 @keyframes ah-fly { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.5); opacity: 0.2; } }
 @keyframes ah-sk { 0% { background-position: -300px 0; } 100% { background-position: 300px 0; } }
 @layer components {
-  .ah { font-family: var(--font-nunito), system-ui, sans-serif; color: #241e1a; font-size: 14px; background-color: #fcf8f1; background-image: repeating-linear-gradient(90deg, #fcf8f1 0, #fcf8f1 44px, #f3eadf 44px, #f3eadf 88px); }
+  .ah { font-family: var(--font-bvp), system-ui, sans-serif; color: #241e1a; font-size: 14px; background-color: #fcf8f1; background-image: repeating-linear-gradient(90deg, #fcf8f1 0, #fcf8f1 44px, #f3eadf 44px, #f3eadf 88px); }
   .ah :focus-visible { outline: 3px solid #ea6a51; outline-offset: 3px; }
-  .ah-dialog { font-family: var(--font-nunito), system-ui, sans-serif; color: #241e1a; font-size: 14px; }
+  .ah-dialog { font-family: var(--font-bvp), system-ui, sans-serif; color: #241e1a; font-size: 14px; }
   .ah-hand { font-family: var(--font-mali), cursive, sans-serif; }
   .ah-wood { position: relative; background: linear-gradient(180deg, #eedbb3 0%, #e4ca96 55%, #d9ba80 100%); border-bottom: 3px solid #241e1a; box-shadow: inset 0 2px 0 rgba(255, 253, 248, 0.55), 0 4px 0 rgba(36, 30, 26, 0.12); }
   .ah-wood::before { content: ""; position: absolute; inset: 0; opacity: 0.16; pointer-events: none; background-image: repeating-linear-gradient(0deg, transparent 0, transparent 11px, #6e4722 11px, #6e4722 12.5px); }
@@ -40,9 +40,9 @@
   .ah-phead { background: linear-gradient(180deg, var(--h1), var(--h2)); color: var(--ht); border: 2.5px solid #241e1a; border-radius: 12px; padding: 7px 10px; text-align: center; font-weight: 800; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12); }
   .ah-ppill { background: var(--pl); color: var(--pt); border: 2px solid #241e1a; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 800; box-shadow: 0 2px 0 #241e1a; }
   .ah-pstock { background: #fffdf8; color: var(--pt); border: 1.5px solid var(--ab); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 800; }
-  .ah-part { position: relative; border: 2.5px dashed var(--ab); border-radius: 14px; background-color: var(--art); background-image: radial-gradient(circle, var(--dot) 1.4px, transparent 1.8px); background-size: 16px 16px; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .ah-part { position: relative; border: 2.5px dashed var(--ab); border-radius: 14px; background-color: var(--art); background-image: radial-gradient(circle, var(--dot) 1.4px, transparent 1.8px); background-size: 16px 16px; aspect-ratio: 16 / 10; display: flex; align-items: center; justify-content: center; overflow: hidden; content-visibility: auto; /* khung ảnh ngoài màn hình không vẽ, không tải tranh */ }
   .ah-sun { position: absolute; inset: -40%; background: repeating-conic-gradient(from 0deg, rgba(251, 208, 72, 0.55) 0 12deg, transparent 12deg 30deg); animation: ah-spin 18s linear infinite; will-change: transform; }
-  .ah-tabtop { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #fde68a, #fbbf24); border: 2px solid #241e1a; border-radius: 999px; padding: 2px 12px; font-size: 10px; font-weight: 900; letter-spacing: 0.04em; color: #5b3405; white-space: nowrap; box-shadow: 0 2px 0 #241e1a; z-index: 1; }
+  .ah-tabtop { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); background: linear-gradient(180deg, #fde68a, #fbbf24); border: 2px solid #241e1a; border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 900; letter-spacing: 0.04em; color: #5b3405; white-space: nowrap; box-shadow: 0 2px 0 #241e1a; z-index: 1; }
   .ah-catbtn { width: 100%; justify-content: flex-start; padding: 0 16px; height: 46px; font-size: 15px; }
   .ah-shake { animation: ah-shake 0.4s ease; }
   .ah-fly { position: fixed; z-index: 40; pointer-events: none; animation: ah-fly 0.85s cubic-bezier(0.5, 0, 0.75, 0.4) forwards; }
@@ -62,11 +62,11 @@
   /* Ảnh quà admin đăng: ô vuông viền mực như tranh của tiệm */
   .ah-rimg { display: block; aspect-ratio: 1 / 1; width: auto; max-width: 100%; object-fit: cover; border-radius: 16px; border: 2.5px solid #241e1a; background: #fffdf8; box-shadow: 0 3px 0 #241e1a; }
   .ah-bow { position: absolute; z-index: 2; top: -2px; left: 50%; width: 56px; transform: translateX(-50%); pointer-events: none; }
-  .ah-tag { position: absolute; z-index: 2; left: 8px; bottom: 8px; padding: 1px 8px 1px 14px; font-size: 10px; font-weight: 900; line-height: 16px; color: #6e4722; background: #fffdf8; border: 2px solid #241e1a; border-radius: 4px 999px 999px 4px; transform: rotate(-4deg); box-shadow: 0 2px 0 #241e1a; pointer-events: none; }
+  .ah-tag { position: absolute; z-index: 2; left: 8px; bottom: 8px; padding: 1px 8px 1px 14px; font-size: 12px; font-weight: 900; line-height: 16px; color: #6e4722; background: #fffdf8; border: 2px solid #241e1a; border-radius: 4px 999px 999px 4px; transform: rotate(-4deg); box-shadow: 0 2px 0 #241e1a; pointer-events: none; }
   .ah-tag::before { content: ""; position: absolute; left: 4px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 999px; border: 1.5px solid #241e1a; background: var(--bg); }
   .ah-shine { position: absolute; z-index: 3; top: -20%; left: -60%; width: 40%; height: 140%; transform: rotate(20deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent); transition: left 0.6s ease; pointer-events: none; }
   .ah-pcard:hover .ah-shine { left: 130%; }
-  .ah-chip-in { position: absolute; z-index: 1; border: 2px solid #241e1a; border-radius: 999px; padding: 0 7px; font-size: 10px; font-weight: 900; line-height: 16px; white-space: nowrap; pointer-events: none; }
+  .ah-chip-in { position: absolute; z-index: 1; border: 2px solid #241e1a; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 900; line-height: 16px; white-space: nowrap; pointer-events: none; }
   .ah-chip-in.bl { left: 6px; bottom: 6px; background: #fffdf8; color: #6e4722; }
   .ah-chip-in.low { background: #ea6a51; color: #fffdf8; animation: ah-low 1.6s ease-in-out infinite; z-index: 3; }
   .ah-chip-in.tr { right: 6px; top: 6px; }
@@ -118,11 +118,11 @@
 @layer components {
   @media (max-width: 639px) {
     .ah-pcard { padding: 8px; gap: 7px; border-radius: 18px; border-width: 2.5px; box-shadow: 0 4px 0 #241e1a; }
-    .ah-phead { font-size: 12.5px; line-height: 1.25; padding: 5px 6px; border-radius: 10px; border-width: 2px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(2.5em + 14px); }
-    .ah-ppill { font-size: 10px; padding: 1px 7px; }
-    .ah-pstock { font-size: 10px; padding: 0 6px; }
+    .ah-phead { font-size: 14px; line-height: 1.25; padding: 5px 6px; border-radius: 10px; border-width: 2px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; min-height: calc(2.5em + 14px); }
+    .ah-ppill { padding: 1px 7px; }
+    .ah-pstock { padding: 0 6px; }
     .ah-part { aspect-ratio: 1 / 1; border-radius: 12px; }
-    .ah-tabtop { font-size: 8px; padding: 1px 8px; top: -11px; }
+    .ah-tabtop { font-size: 12px; letter-spacing: 0; padding: 1px 8px; top: -11px; }
   }
 }
 /* Thẻ rương theo mẫu thầy 26/11: khung tối viền kim loại + hoa văn góc, ruy băng, vòng phép, quỹ đạo, ô kính, nút vát */
@@ -181,4 +181,15 @@
   .cx-glow, .cx-circle-spin, .cx-ring, .cx-twinkle, .cx-btn::after { animation: none !important; }
   .ah-fly { display: none; }
   .ah-pcard, .ah-btn { transition: none; }
+}
+/* Mong muốn của em (01/01/2027): món đã ghim đứng dưới đèn, thanh xu chạy tới món đó */
+@layer components {
+  .ah-wish { background: linear-gradient(100deg, #ffe9ef, #fff6e6 62%); }
+  .ah-wish-stage { border-radius: 20px; border: 2.5px solid #241e1a; box-shadow: 0 4px 0 #241e1a; background: linear-gradient(#0000 82%, #e9c08a 82%, #d6a566), radial-gradient(70% 90% at 50% 0, #fffdf0, #ffd9e4 75%); transition: transform 0.15s ease; }
+  .ah-wish-stage:hover { transform: translateY(-3px); }
+  .ah-wish-fill { background: linear-gradient(180deg, #ff9dbd, #f0609a); box-shadow: inset 0 -4px 0 rgba(163, 42, 95, 0.35); }
+  .ah-wish-full { background: linear-gradient(180deg, #ffe27a, #f4b731); box-shadow: inset 0 -4px 0 #d9911a; }
+  .ah-wishbtn { background: linear-gradient(180deg, #fff, #ffdfe9); color: #8a1f4f; box-shadow: inset 0 -4px 0 #f5b3c9, 0 4px 0 #241e1a; }
+  .ah-wish-pick { transition: transform 0.15s ease; }
+  .ah-wish-pick:hover { transform: translateY(-3px); }
 }

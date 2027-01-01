@@ -42,9 +42,9 @@ export function ScheduleEditor(p: { classId: string; className: string; items: S
 
   const input = "h-11 rounded-xl border-2 border-slate-200 bg-white px-3 text-base font-bold text-slate-800 focus:border-blue-400 focus:outline-none";
   return (
-    <div className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-5" data-testid="schedule-editor">
+    <div className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-5" data-testid="schedule-editor">
       <div>
-        <h2 className="text-lg font-black text-slate-800">Lịch học hằng tuần · {p.className}</h2>
+        <h2 className="text-lg font-extrabold text-slate-800">Lịch học hằng tuần · {p.className}</h2>
         <p className="text-sm font-semibold text-slate-500">
           Buổi <b>Tại lớp</b> có điểm danh và được nhắc nếu quên. Nghỉ lễ, học bù, đổi một buổi lẻ chưa có ở đợt này — thầy vẫn điểm danh được ngày không có trên lịch.
         </p>
@@ -67,10 +67,10 @@ export function ScheduleEditor(p: { classId: string; className: string; items: S
                 <option value="OFFLINE">Tại lớp</option>
                 <option value="ONLINE">Online</option>
               </select>
-              <label className="flex items-center gap-2 text-sm font-bold text-slate-500">
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-500">
                 từ <input type="time" value={r.startTime} onChange={(e) => set(r.key, { startTime: e.target.value })} className={input} aria-label={`Giờ bắt đầu buổi ${i + 1}`} />
               </label>
-              <label className="flex items-center gap-2 text-sm font-bold text-slate-500">
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-500">
                 đến <input type="time" value={r.endTime} onChange={(e) => set(r.key, { endTime: e.target.value })} className={input} aria-label={`Giờ kết thúc buổi ${i + 1}`} />
               </label>
               <button onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))} className="h-11 w-11 rounded-xl text-rose-600 hover:bg-rose-50 flex items-center justify-center justify-self-end" aria-label={`Xoá buổi ${i + 1}`}>
@@ -81,7 +81,7 @@ export function ScheduleEditor(p: { classId: string; className: string; items: S
         </ul>
       )}
 
-      {!check.ok && rows.length > 0 && <p className="text-sm font-bold text-rose-600">{check.error}</p>}
+      {!check.ok && rows.length > 0 && <p className="text-sm font-semibold text-rose-600">{check.error}</p>}
       {check.ok && check.items.length > 0 && (
         <p className="text-sm font-semibold text-slate-600" data-testid="schedule-summary">
           Phụ huynh sẽ thấy:{" "}
@@ -92,13 +92,13 @@ export function ScheduleEditor(p: { classId: string; className: string; items: S
       )}
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-        <button onClick={add} disabled={rows.length >= MAX_SCHEDULE_ITEMS} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-40">
+        <button onClick={add} disabled={rows.length >= MAX_SCHEDULE_ITEMS} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 inline-flex items-center gap-2 disabled:opacity-40">
           <Plus className="w-4 h-4" /> Thêm buổi
         </button>
         <button
           onClick={save}
           disabled={saving || !check.ok || !dirty}
-          className="h-12 rounded-2xl bg-[#2563EB] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
+          className="h-12 rounded-2xl bg-[#324FD6] px-6 text-base font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 disabled:shadow-none inline-flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
           {saving ? "Đang lưu…" : "Lưu lịch"}

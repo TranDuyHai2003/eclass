@@ -67,8 +67,8 @@ export function TopProgressingStudentsBoard({
                 <span className="font-extrabold text-slate-900 text-sm block truncate">
                   {st.name}
                 </span>
-                <span className="text-[11px] text-slate-500 font-medium block truncate">
-                  Điểm đầu kỳ: <strong className="text-slate-700">{st.initialScore.toFixed(1)}</strong> ➔ Điểm hiện tại: <strong className="text-slate-900">{st.currentScore.toFixed(1)}</strong>
+                <span className="text-xs text-slate-500 font-medium block truncate">
+                  Điểm đầu kỳ: <strong className="text-slate-700">{st.initialScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong> ➔ Điểm hiện tại: <strong className="text-slate-900">{st.currentScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}</strong>
                 </span>
               </div>
             </div>
@@ -76,12 +76,12 @@ export function TopProgressingStudentsBoard({
             <div className="flex items-center gap-3 justify-between sm:justify-end shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
               <span className="text-xs font-black text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-xl flex items-center gap-1">
                 <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                +{st.deltaScore.toFixed(1)} điểm
+                +{st.deltaScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm
               </span>
 
               <button
-                onClick={() => alert(`Ghi nhận khen thưởng tiến bộ vượt bậc cho ${st.name} (+${st.deltaScore.toFixed(1)}đ)`)}
-                className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold rounded-xl text-[11px] transition shadow-xs"
+                onClick={() => alert(`Ghi nhận khen thưởng tiến bộ vượt bậc cho ${st.name} (+${st.deltaScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ)`)}
+                className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold rounded-xl text-xs transition shadow-xs"
               >
                 Ghi nhận
               </button>

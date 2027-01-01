@@ -11,7 +11,7 @@ Dùng test runner có sẵn của Node (`node:test`) cùng `ts-node`, không c�
 | `points/rules.test.ts` | Thang điểm, cân bằng điểm (học chăm cả tháng ≈ 1 gói bim bim), chuẩn hoá form quà, kiểm tra thưởng tay, mốc ngày giờ Việt Nam |
 | `points/engine.test.ts` | Cộng một lần theo khoá, thu hồi, giới hạn ngày, chạy đồng thời, ví luôn khớp sổ, lỗi không làm hỏng việc nộp bài, `POINTS_ENABLED=off` |
 | `points/hooks.test.ts` | Nộp bài đúng hạn và sau hạn, làm ít câu, bứt phá, tự luận chờ chấm hoặc bỏ trống, thi cuối khoá, xoá lượt làm, bài tập về nhà |
-| `points/streak.test.ts` | Chuỗi tuần, thẻ giữ chuỗi, mốc thưởng, kỷ lục |
+| `points/streak.test.ts` | Chuỗi tuần: nộp đủ bài tới hạn trong tuần, nộp trễ trong tuần, tuần không có bài, mốc thưởng, kỷ lục |
 | `points/redemption.test.ts` | Ai thấy và đổi được quà nào, số dư, kho, giới hạn tháng, bấm đồng thời, huỷ / từ chối / trao / hết hạn |
 | `points/manual.test.ts` | Thầy thưởng và trừ điểm, giới hạn ngày, bỏ qua tài khoản không hợp lệ |
 | `anchors/matching.test.ts` | Bộ ghép nhãn câu ↔ câu hỏi: dãy số tăng dài nhất, nhãn khuyết/lạc, số trần, không ghép xuyên phần, Đúng/Sai 4 câu/nhãn, tiêu đề Phần I/II |
@@ -20,7 +20,7 @@ Dùng test runner có sẵn của Node (`node:test`) cùng `ts-node`, không c�
 
 ## Test giao diện — `npm run test:e2e`
 
-Gồm bốn script: `points.e2e.mjs` (Điểm thưởng), `anchor-editor.e2e.mjs` (công cụ cắt lời giải từng câu: bấm đặt mốc, Shift/Alt + bấm, kéo mốc, hoàn tác, Ctrl+S lưu, điện thoại) `lesson-page.e2e.mjs` (trang học bài: danh sách bài cột phải, Bài trước/Bài sau, hoàn thành bài, 2 tab trên điện thoại, 390–1920px) và `landing.e2e.mjs` (Khóa học: lọc theo khối, tìm, Tiếp tục học; trang chủ khách: hero, đếm ngược, lộ trình làm mờ theo khối; đăng nhập: hiện/ẩn mật khẩu, sai/đúng mật khẩu; 390–1920px).
+Gồm bốn script: `points.e2e.mjs` (Điểm thưởng), `anchor-editor.e2e.mjs` (công cụ cắt lời giải từng câu: bấm đặt mốc, Shift/Alt + bấm, kéo mốc, hoàn tác, Ctrl+S lưu, điện thoại) `lesson-page.e2e.mjs` (trang học bài: danh sách bài cột phải, Bài trước/Bài sau, hoàn thành bài, 2 tab trên điện thoại, 390–1920px), `lesson-ladder.e2e.mjs` (thang bài học: mở tại chỗ, mỗi lúc một bài, điểm / hạn nộp / đường dẫn từng việc, 320–1920px) và `landing.e2e.mjs` (Khóa học: lọc theo khối, tìm, Tiếp tục học; trang chủ khách: hero, đếm ngược, lộ trình làm mờ theo khối; đăng nhập: hiện/ẩn mật khẩu, sai/đúng mật khẩu; 390–1920px).
 
 `npm run test:audit` (cũng cần server đang chạy): rà toàn trang theo vai trò khách / học sinh / giáo viên / admin ở 390 · 768 · 1366 · 1920px — mã HTTP, lỗi JavaScript, ảnh hỏng, tràn ngang / chữ bị cắt / thừa khoảng trống. Chỉ đọc, không mở trang làm bài. Tuỳ chọn `--only teacher`, `--widths 390,1366`.
 

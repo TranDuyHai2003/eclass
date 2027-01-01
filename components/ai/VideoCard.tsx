@@ -20,7 +20,7 @@ export function VideoCard({ video, onPlay, compact }: { video: VideoCardData; on
         <PlayCircle className="w-5 h-5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-bold uppercase tracking-wide text-blue-600 truncate">
+        <span className="block text-xs font-bold text-blue-600 truncate">
           {video.videoSource === "HOMEWORK" ? "Video chữa BTVN" : "Video bài giảng"} · {video.lessonTitle}
         </span>
         <span className="block text-sm font-bold text-slate-800 leading-snug">{video.title}</span>

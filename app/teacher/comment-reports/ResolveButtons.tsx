@@ -18,7 +18,7 @@ export function ResolveButtons({ id, replies }: { id: string; replies: number })
     else toast.error(r?.error || "Không thực hiện được.");
     router.refresh();
   };
-  const btn = "min-h-11 flex-1 rounded-xl px-4 text-sm font-bold disabled:opacity-50 sm:flex-none";
+  const btn = "min-h-11 flex-1 rounded-xl px-4 text-sm font-semibold disabled:opacity-50 sm:flex-none";
   return confirming ? (
     <div className="flex flex-wrap items-center gap-2">
       <p className="w-full text-sm font-semibold text-slate-700">Xoá hẳn bình luận này{replies > 0 ? ` và ${replies} trả lời bên dưới` : ""}?</p>

@@ -198,7 +198,7 @@ export default function UserManagementPage() {
   };
   const xuToggle = (user: AdminUser) =>
     user.role === "STUDENT" && user.studentType === "ONLINE" ? (
-      <label className="mt-1 flex cursor-pointer items-center gap-1.5 text-[11px] font-bold text-slate-600" data-testid={`xu-toggle-${user.id}`}>
+      <label className="mt-1 flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600" data-testid={`xu-toggle-${user.id}`}>
         <input type="checkbox" checked={!!user.xuEnabled} onChange={(e) => handleXuToggle(user.id, e.target.checked)} className="h-3.5 w-3.5 accent-amber-500" />
         Nhận xu
         {user.xuEnabled && !user.classId && <span className="text-amber-600">· cần xếp lớp</span>}
@@ -297,34 +297,34 @@ export default function UserManagementPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">
+      <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">
         Quản lý người dùng
       </h1>
 
-      <div className="bg-blue-50/50 border border-blue-100 rounded-3xl p-6 flex gap-4 text-blue-900 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-3xl p-6 flex gap-4 text-blue-900 shadow-sm">
         <Info className="w-6 h-6 shrink-0 text-blue-600" />
         <div className="space-y-2">
-          <p className="font-black uppercase tracking-tight text-blue-950">
-            Chi tiết phân quyền hệ thống:
+          <p className="font-extrabold tracking-tight text-blue-950">
+            Mỗi vai trò làm được gì
           </p>
           <ul className="list-disc list-inside space-y-1.5 opacity-90 text-sm font-medium">
             <li>
-              <strong className="font-black text-blue-950">
-                ADMIN (Đồng quản trị):
+              <strong className="font-extrabold text-blue-950">
+                Quản trị:
               </strong>{" "}
               Có toàn quyền quản lý hệ thống, duyệt khóa học, duyệt người dùng,
               thiết lập giao diện và phân quyền.
             </li>
             <li>
-              <strong className="font-black text-blue-950">
-                TEACHER (Giảng viên):
+              <strong className="font-extrabold text-blue-950">
+                Giáo viên:
               </strong>{" "}
               Có quyền tạo khóa học mới, tải lên bài giảng (video/pdf), tạo bài
               tập quiz, quản lý học viên trong khóa học của mình.
             </li>
             <li>
-              <strong className="font-black text-blue-950">
-                STUDENT (Học viên):
+              <strong className="font-extrabold text-blue-950">
+                Học sinh:
               </strong>{" "}
               Chỉ có quyền xem và học các khóa học đã đăng ký, làm bài tập và
               thảo luận trong lớp.
@@ -349,7 +349,7 @@ export default function UserManagementPage() {
             value={roleFilter}
             onValueChange={(val) => setRoleFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <Filter className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Vai trò" />
@@ -357,9 +357,9 @@ export default function UserManagementPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Tất cả vai trò</SelectItem>
-              <SelectItem value="ADMIN">ADMIN</SelectItem>
-              <SelectItem value="TEACHER">TEACHER</SelectItem>
-              <SelectItem value="STUDENT">STUDENT</SelectItem>
+              <SelectItem value="ADMIN">Quản trị</SelectItem>
+              <SelectItem value="TEACHER">Giáo viên</SelectItem>
+              <SelectItem value="STUDENT">Học sinh</SelectItem>
             </SelectContent>
           </Select>
 
@@ -367,7 +367,7 @@ export default function UserManagementPage() {
             value={typeFilter}
             onValueChange={(val) => setTypeFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <Filter className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Hình thức" />
@@ -376,7 +376,7 @@ export default function UserManagementPage() {
             <SelectContent>
               <SelectItem value="ALL">Tất cả hình thức</SelectItem>
               <SelectItem value="ONLINE">Online</SelectItem>
-              <SelectItem value="OFFLINE">Offline</SelectItem>
+              <SelectItem value="OFFLINE">Tại lớp</SelectItem>
             </SelectContent>
           </Select>
 
@@ -384,7 +384,7 @@ export default function UserManagementPage() {
             value={levelFilter}
             onValueChange={(val) => setLevelFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Cấp độ" />
@@ -401,7 +401,7 @@ export default function UserManagementPage() {
             value={classFilter}
             onValueChange={(val) => setClassFilter(val)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Lớp học" />
@@ -419,14 +419,14 @@ export default function UserManagementPage() {
         </div>
       </div>
 
-      <div className="card-surface rounded-[2rem] overflow-x-auto border border-border/50">
+      <div className="card-surface rounded-3xl overflow-x-auto border border-border/50">
         <div className="min-w-[800px] md:min-w-full">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead className="w-12 text-center">STT</TableHead>
-                <TableHead>Thông tin</TableHead>
-                <TableHead className="hidden sm:table-cell">Email</TableHead>
+                <TableHead className="min-w-[150px]">Họ tên</TableHead>
+                <TableHead className="hidden 2xl:table-cell">Email</TableHead>
                 <TableHead className="hidden sm:table-cell">Vai trò</TableHead>
                 <TableHead className="hidden sm:table-cell">
                   Hình thức
@@ -449,7 +449,7 @@ export default function UserManagementPage() {
                     <div className="font-bold text-slate-900">
                       {user.name || "Chưa đặt tên"}
                     </div>
-                    <div className="text-[10px] text-muted-foreground sm:hidden">
+                    <div className="text-xs text-muted-foreground 2xl:hidden">
                       {user.email}
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-2 sm:hidden">
@@ -460,27 +460,27 @@ export default function UserManagementPage() {
                         }
                         disabled={isPending}
                       >
-                        <SelectTrigger className="w-auto min-w-[90px] gap-1 px-2.5 h-7 text-[10px] font-bold border-slate-200 rounded-lg">
+                        <SelectTrigger className="w-auto min-w-[90px] gap-1 px-2.5 h-7 text-xs font-semibold border-slate-200 rounded-lg">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem
                             value="ADMIN"
-                            className="text-[10px] font-bold text-blue-600"
+                            className="text-xs font-semibold text-blue-600"
                           >
-                            ADMIN
+                            Quản trị
                           </SelectItem>
                           <SelectItem
                             value="TEACHER"
-                            className="text-[10px] font-bold text-blue-600"
+                            className="text-xs font-semibold text-blue-600"
                           >
-                            TEACHER
+                            Giáo viên
                           </SelectItem>
                           <SelectItem
                             value="STUDENT"
-                            className="text-[10px] font-bold"
+                            className="text-xs font-semibold"
                           >
-                            STUDENT
+                            Học sinh
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -496,7 +496,7 @@ export default function UserManagementPage() {
                           >
                             <SelectTrigger
                               className={cn(
-                                "w-auto min-w-[90px] gap-1 px-2.5 h-7 text-[10px] font-bold border-slate-200 rounded-lg",
+                                "w-auto min-w-[90px] gap-1 px-2.5 h-7 text-xs font-semibold border-slate-200 rounded-lg",
                                 user.studentType === "OFFLINE"
                                   ? "bg-orange-50 text-orange-700"
                                   : "bg-blue-50 text-blue-700",
@@ -507,15 +507,15 @@ export default function UserManagementPage() {
                             <SelectContent>
                               <SelectItem
                                 value="ONLINE"
-                                className="text-[10px] font-bold"
+                                className="text-xs font-semibold"
                               >
-                                ONLINE
+                                Online
                               </SelectItem>
                               <SelectItem
                                 value="OFFLINE"
-                                className="text-[10px] font-bold"
+                                className="text-xs font-semibold"
                               >
-                                OFFLINE
+                                Tại lớp
                               </SelectItem>
                             </SelectContent>
                           </Select>
@@ -529,7 +529,7 @@ export default function UserManagementPage() {
                           >
                             <SelectTrigger
                               className={cn(
-                                "w-auto min-w-[90px] gap-1 px-2.5 h-7 text-[10px] font-bold border-slate-200 rounded-lg",
+                                "w-auto min-w-[90px] gap-1 px-2.5 h-7 text-xs font-semibold border-slate-200 rounded-lg",
                                 user.level === "ADVANCED"
                                   ? "bg-purple-50 text-purple-700"
                                   : "bg-green-50 text-green-700",
@@ -540,13 +540,13 @@ export default function UserManagementPage() {
                             <SelectContent>
                               <SelectItem
                                 value="BASIC"
-                                className="text-[10px] font-bold"
+                                className="text-xs font-semibold"
                               >
                                 Cơ bản
                               </SelectItem>
                               <SelectItem
                                 value="ADVANCED"
-                                className="text-[10px] font-bold"
+                                className="text-xs font-semibold"
                               >
                                 Nâng cao
                               </SelectItem>
@@ -559,13 +559,13 @@ export default function UserManagementPage() {
                             }
                             disabled={isPending}
                           >
-                            <SelectTrigger className="w-auto min-w-[90px] gap-1 px-2.5 h-7 text-[10px] font-bold border-slate-200 rounded-lg">
+                            <SelectTrigger className="w-auto min-w-[90px] gap-1 px-2.5 h-7 text-xs font-semibold border-slate-200 rounded-lg">
                               <SelectValue placeholder="Chưa xếp lớp" />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem
                                 value="NONE"
-                                className="text-[10px] font-bold text-slate-400"
+                                className="text-xs font-semibold text-slate-400"
                               >
                                 Không có lớp
                               </SelectItem>
@@ -573,7 +573,7 @@ export default function UserManagementPage() {
                                 <SelectItem
                                   key={c.id}
                                   value={c.id}
-                                  className="text-[10px] font-bold"
+                                  className="text-xs font-semibold"
                                 >
                                   {c.name}
                                 </SelectItem>
@@ -585,13 +585,13 @@ export default function UserManagementPage() {
 
                       <Badge
                         variant="outline"
-                        className={`text-[10px] px-1.5 py-0 h-7 flex items-center rounded-lg ${user.isApproved ? "bg-green-100 text-green-700 border-green-200" : "bg-blue-100 text-blue-700 border-blue-200"}`}
+                        className={`text-xs px-1.5 py-0 h-7 flex items-center rounded-lg ${user.isApproved ? "bg-green-100 text-green-700 border-green-200" : "bg-blue-100 text-blue-700 border-blue-200"}`}
                       >
                         {user.isApproved ? "Duyệt" : "Chờ"}
                       </Badge>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden sm:table-cell text-xs font-medium text-slate-500">
+                  <TableCell className="hidden 2xl:table-cell text-xs font-medium text-slate-500">
                     {user.email}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
@@ -602,27 +602,27 @@ export default function UserManagementPage() {
                       }
                       disabled={isPending}
                     >
-                      <SelectTrigger className="w-[110px] h-8 text-xs font-bold border-slate-200 bg-slate-50 hover:bg-slate-100 rounded-xl">
+                      <SelectTrigger className="w-[110px] h-8 text-xs font-semibold border-slate-200 bg-slate-50 hover:bg-slate-100 rounded-xl">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem
                           value="ADMIN"
-                          className="text-xs font-bold text-blue-600"
+                          className="text-xs font-semibold text-blue-600"
                         >
-                          ADMIN
+                          Quản trị
                         </SelectItem>
                         <SelectItem
                           value="TEACHER"
-                          className="text-xs font-bold text-blue-600"
+                          className="text-xs font-semibold text-blue-600"
                         >
-                          TEACHER
+                          Giáo viên
                         </SelectItem>
                         <SelectItem
                           value="STUDENT"
-                          className="text-xs font-bold text-slate-700"
+                          className="text-xs font-semibold text-slate-700"
                         >
-                          STUDENT
+                          Học sinh
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -638,7 +638,7 @@ export default function UserManagementPage() {
                       >
                         <SelectTrigger
                           className={cn(
-                            "w-[110px] h-8 text-xs font-bold border-transparent rounded-xl transition-colors",
+                            "w-[110px] h-8 text-xs font-semibold border-transparent rounded-xl transition-colors",
                             user.studentType === "OFFLINE"
                               ? "bg-orange-100 text-orange-700 hover:bg-orange-200"
                               : "bg-blue-100 text-blue-700 hover:bg-blue-200",
@@ -649,20 +649,20 @@ export default function UserManagementPage() {
                         <SelectContent>
                           <SelectItem
                             value="ONLINE"
-                            className="text-xs font-bold text-blue-700"
+                            className="text-xs font-semibold text-blue-700"
                           >
-                            ONLINE
+                            Online
                           </SelectItem>
                           <SelectItem
                             value="OFFLINE"
-                            className="text-xs font-bold text-orange-700"
+                            className="text-xs font-semibold text-orange-700"
                           >
-                            OFFLINE
+                            Tại lớp
                           </SelectItem>
                         </SelectContent>
                       </Select>
                     ) : (
-                      <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest pl-2">
+                      <span className="text-xs font-semibold text-slate-300 pl-2">
                         N/A
                       </span>
                     )}
@@ -679,7 +679,7 @@ export default function UserManagementPage() {
                       >
                         <SelectTrigger
                           className={cn(
-                            "w-[110px] h-8 text-xs font-bold border-transparent rounded-xl transition-colors",
+                            "w-[110px] h-8 text-xs font-semibold border-transparent rounded-xl transition-colors",
                             user.level === "ADVANCED"
                               ? "bg-purple-100 text-purple-700 hover:bg-purple-200"
                               : "bg-green-100 text-green-700 hover:bg-green-200",
@@ -690,20 +690,20 @@ export default function UserManagementPage() {
                         <SelectContent>
                           <SelectItem
                             value="BASIC"
-                            className="text-xs font-bold text-green-700"
+                            className="text-xs font-semibold text-green-700"
                           >
                             Cơ bản
                           </SelectItem>
                           <SelectItem
                             value="ADVANCED"
-                            className="text-xs font-bold text-purple-700"
+                            className="text-xs font-semibold text-purple-700"
                           >
                             Nâng cao
                           </SelectItem>
                         </SelectContent>
                       </Select>
                     ) : (
-                      <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest pl-2">
+                      <span className="text-xs font-semibold text-slate-300 pl-2">
                         N/A
                       </span>
                     )}
@@ -717,9 +717,9 @@ export default function UserManagementPage() {
                       >
                         <SelectTrigger
                           className={cn(
-                            "w-[110px] h-8 text-xs font-bold border-transparent rounded-xl transition-colors",
+                            "w-[110px] h-8 text-xs font-semibold border-transparent rounded-xl transition-colors",
                             user.classId
-                              ? "bg-indigo-100 text-indigo-700 hover:bg-indigo-200"
+                              ? "bg-blue-100 text-blue-700 hover:bg-blue-200"
                               : "bg-slate-100 text-slate-700 hover:bg-slate-200",
                           )}
                         >
@@ -728,7 +728,7 @@ export default function UserManagementPage() {
                         <SelectContent>
                           <SelectItem
                             value="NONE"
-                            className="text-xs font-bold text-slate-500"
+                            className="text-xs font-semibold text-slate-500"
                           >
                             Chưa xếp lớp
                           </SelectItem>
@@ -736,7 +736,7 @@ export default function UserManagementPage() {
                             <SelectItem
                               key={c.id}
                               value={c.id}
-                              className="text-xs font-bold text-indigo-700"
+                              className="text-xs font-semibold text-blue-700"
                             >
                               {c.name}
                             </SelectItem>
@@ -744,7 +744,7 @@ export default function UserManagementPage() {
                         </SelectContent>
                       </Select>
                     ) : (
-                      <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest pl-2">
+                      <span className="text-xs font-semibold text-slate-300 pl-2">
                         N/A
                       </span>
                     )}
@@ -753,7 +753,7 @@ export default function UserManagementPage() {
                     <Badge
                       variant="outline"
                       className={cn(
-                        "rounded-xl px-3 py-1 text-[10px] font-black uppercase tracking-widest border-transparent",
+                        "rounded-xl px-3 py-1 text-xs font-semibold border-transparent",
                         user.isApproved
                           ? "bg-green-100 text-green-700"
                           : "bg-blue-100 text-blue-700",
@@ -838,7 +838,7 @@ export default function UserManagementPage() {
               <div className="text-slate-300 flex justify-center">
                 <Search className="w-12 h-12" />
               </div>
-              <p className="text-slate-500 font-bold tracking-tight uppercase">
+              <p className="text-slate-500 font-bold tracking-tight">
                 Không tìm thấy người dùng nào phù hợp
               </p>
               <Button
@@ -888,7 +888,7 @@ export default function UserManagementPage() {
               </div>
               <div>
                 <div className="text-xs text-slate-500">Mật khẩu tạm</div>
-                <div className="font-mono text-lg font-bold tracking-wider text-blue-700 select-all">
+                <div className="font-mono text-lg font-bold text-blue-700 select-all">
                   {resetResult.tempPassword}
                 </div>
               </div>

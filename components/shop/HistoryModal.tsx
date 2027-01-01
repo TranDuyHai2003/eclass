@@ -34,7 +34,7 @@ export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open:
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fff1c2] text-lg">{SOURCE_ICON[l.source] ?? "•"}</span>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 text-sm font-bold text-[#3b2a14]">{l.reason || SOURCE_LABEL[l.source] || l.source}</p>
-                  <p className="text-[11px] text-[#9a7a4a]">{SOURCE_LABEL[l.source] ?? l.source} · {fmtDate(l.createdAt)}</p>
+                  <p className="text-xs text-[#9a7a4a]">{SOURCE_LABEL[l.source] ?? l.source} · {fmtDate(l.createdAt)}</p>
                 </div>
                 <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-sm font-black tabular-nums", l.amount > 0 ? "bg-[#d6f3cf] text-[#1f6b22]" : "bg-rose-100 text-rose-700")}>
                   {l.amount > 0 ? `+${l.amount.toLocaleString("vi-VN")}` : l.amount.toLocaleString("vi-VN")}
@@ -51,12 +51,12 @@ export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open:
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#fff1c2] text-lg">{RULE_ICONS[i] ?? "⭐"}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-black text-[#3b2a14]">{r.label}</p>
-                {r.note && <p className="text-[11px] text-[#7a5a35]">{r.note}</p>}
+                {r.note && <p className="text-xs text-[#7a5a35]">{r.note}</p>}
               </div>
               <span className="shrink-0 rounded-full bg-[#ffe9a8] px-2 py-0.5 text-xs font-black text-[#7c4a03]">{r.points}</span>
             </div>
           ))}
-          <p className="text-[11px] text-[#7a5a35] sm:col-span-2">Mỗi bài chỉ được tính xu một lần. Đổi quà xong, thầy sẽ trao ở buổi học tới; quá 30 ngày chưa nhận thì xu tự hoàn lại.</p>
+          <p className="text-xs text-[#7a5a35] sm:col-span-2">Mỗi bài chỉ được tính xu một lần. Đổi quà xong, thầy sẽ trao ở buổi học tới; quá 30 ngày chưa nhận thì xu tự hoàn lại.</p>
         </div>
       )}
       {tab === "levels" && (
@@ -66,7 +66,7 @@ export function HistoryModal({ open, onOpenChange, ledger, levelIndex }: { open:
               <span className="text-xl">{lv.icon}</span>
               <span className="min-w-0">
                 <span className="block text-sm font-black text-[#3b2a14]">{lv.name}</span>
-                <span className="block text-[11px] font-semibold text-[#7a5a35]">từ {lv.min.toLocaleString("vi-VN")} xu</span>
+                <span className="block text-xs font-semibold text-[#7a5a35]">từ {lv.min.toLocaleString("vi-VN")} xu</span>
               </span>
             </div>
           ))}

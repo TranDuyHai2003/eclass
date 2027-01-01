@@ -6,7 +6,7 @@ import { buzz, play } from "@/lib/sound";
 import type { Rarity } from "@/lib/points/rarity";
 import { ShopArt, SHOP_MASCOT } from "./Sprite";
 import { IconHeart } from "./icons";
-import { mali, nunito } from "@/lib/fonts/shop";
+import { mali } from "@/lib/fonts/shop";
 import "@/components/shop/ah/theme.css";
 
 /* Hiệu ứng theo canvas "Tiệm quà v2": sao băng mở rương, lên cấp, mèo linh vật, mất mạng, số xu nhảy */
@@ -27,7 +27,7 @@ export function GachaCinematic({ rarity, onSkip }: { rarity?: Rarity | null; onS
   }, []);
   // Portal ra body: nằm trong hộp thoại Radix thì "fixed" bị lệch và vùng ngoài bị chặn bấm → bật lại pointer-events
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Đang mở hộp" className={`${mali.variable} ${nunito.variable} ah-dialog pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-[#0F0B2B]`} data-testid="gacha-cinematic">
+    <div role="dialog" aria-modal="true" aria-label="Đang mở hộp" className={`${mali.variable} ah-dialog pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center overflow-hidden bg-[#0F0B2B]`} data-testid="gacha-cinematic">
       {[[18, 22, 4, 0], [72, 16, 3, 0.4], [84, 64, 4, 0.8], [28, 76, 3, 1.1], [50, 10, 2, 0.2]].map(([l, t, z, d]) => (
         <span key={`${l}-${t}`} className="v2-tw rounded-full bg-[#fffdf8]" style={{ left: `${l}%`, top: `${t}%`, width: z, height: z, animationDelay: `${d}s` }} />
       ))}
@@ -47,7 +47,7 @@ export function LevelUpDialog({ level, title, note, onClose, onSee }: { level: n
     buzz([30, 40, 30]);
   }, []);
   return (
-    <div className={`${mali.variable} ${nunito.variable} fixed inset-0 z-[61] flex items-center justify-center bg-[rgba(36,30,26,0.6)] p-4`}>
+    <div className={`${mali.variable} fixed inset-0 z-[61] flex items-center justify-center bg-[rgba(36,30,26,0.6)] p-4`}>
       <div role="dialog" aria-modal="true" aria-label="Lên cấp" data-testid="level-up" className="ah-dialog ah-panel v2-pop flex w-full max-w-[420px] flex-col items-center gap-3 bg-[#fff1c9] p-[26px] text-center">
         <span className="rounded-full border-2 border-[#241e1a] bg-[#fbd048] px-3 py-0.5 text-xs font-black">LÊN CẤP</span>
         <div className="ah-hand flex h-24 w-24 items-center justify-center rounded-full border-[3px] border-[#241e1a] bg-gradient-to-b from-[#ffe27a] to-[#f4b731] text-[30px] font-bold shadow-[0_4px_0_#241e1a]">Lv.{level}</div>

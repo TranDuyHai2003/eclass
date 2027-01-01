@@ -39,31 +39,31 @@ export function CommentSection({ lessonId }: CommentSectionProps) {
   return (
     <div className="flex flex-col h-full w-full relative">
       {/* Khung nhập bình luận chính (Được làm nổi bật) */}
-      <div className="p-5 border-b border-slate-100 bg-slate-50/50 shrink-0">
+      <div className="shrink-0 pb-4">
         <CommentForm
           lessonId={lessonId}
           onSuccess={fetchComments}
-          placeholder="Bạn có câu hỏi gì không?"
+          placeholder="Em muốn hỏi gì về bài này?"
         />
       </div>
 
       {/* Danh sách bình luận */}
-      <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-6">
+      <div className="flex-1 overflow-y-auto custom-scrollbar space-y-5 pt-1">
         {isLoading ? (
           <div className="flex flex-col items-center justify-center h-40 space-y-3">
             <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
             <p className="text-sm text-slate-500">Đang tải bình luận...</p>
           </div>
         ) : comments.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-48 text-center px-4">
-            <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center mb-3">
-              <MessageSquareDashed className="w-6 h-6 text-slate-300" />
+          <div className="flex flex-col items-center justify-center rounded-2xl bg-[#F8F6FF] px-4 py-8 text-center">
+            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center mb-3">
+              <MessageSquareDashed className="w-6 h-6 text-blue-600" />
             </div>
-            <p className="text-sm font-medium text-slate-600">
-              Chưa có bình luận nào
+            <p className="text-sm font-bold text-[#17234B]">
+              Chưa có câu hỏi nào
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              Hãy là người đầu tiên đặt câu hỏi hoặc chia sẻ ý kiến của bạn!
+            <p className="text-sm text-[#4C587E] mt-0.5">
+              Em chưa hiểu chỗ nào thì hỏi ngay ở đây.
             </p>
           </div>
         ) : (

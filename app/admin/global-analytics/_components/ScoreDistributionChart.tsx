@@ -33,9 +33,9 @@ export function ScoreDistributionChart({ distribution }: ScoreDistributionChartP
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <Card className="rounded-[2.5rem] border-slate-100 shadow-sm overflow-hidden">
+      <Card className="rounded-3xl border-slate-100 shadow-sm overflow-hidden">
         <CardHeader className="bg-slate-50/50 border-b border-slate-100">
-          <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-500">
+          <CardTitle className="text-sm font-semibold text-slate-500">
             Phân bổ điểm số (Cột)
           </CardTitle>
         </CardHeader>
@@ -76,9 +76,9 @@ export function ScoreDistributionChart({ distribution }: ScoreDistributionChartP
         </CardContent>
       </Card>
 
-      <Card className="rounded-[2.5rem] border-slate-100 shadow-sm overflow-hidden">
+      <Card className="rounded-3xl border-slate-100 shadow-sm overflow-hidden">
         <CardHeader className="bg-slate-50/50 border-b border-slate-100">
-          <CardTitle className="text-sm font-black uppercase tracking-widest text-slate-500">
+          <CardTitle className="text-sm font-semibold text-slate-500">
             Tỷ lệ phần trăm (Tròn)
           </CardTitle>
         </CardHeader>

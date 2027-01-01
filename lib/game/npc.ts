@@ -3,6 +3,7 @@
  * Review Gemini: không bao giờ nhắc về rương/bảo hiểm (tránh thúc quay).
  */
 import { POINTS } from "@/lib/points/config";
+import type { WeekStreak } from "@/lib/points/streak";
 export interface NpcContext {
   name?: string | null;
   canEarn?: boolean;
@@ -12,9 +13,7 @@ export interface NpcContext {
   dueSoon?: { title: string; dueDate: Date | string }[];
   /** Bài chưa nộp còn lại (không hạn) */
   todoCount?: number;
-  weekActivities?: number;
-  weekTarget?: number;
-  thisWeekCounted?: boolean;
+  streak?: Pick<WeekStreak, "weeks" | "done" | "total">;
   lifetimeEarned?: number;
   levelName?: string;
   nextLevel?: { name: string; toNext: number } | null;
@@ -40,11 +39,7 @@ export function buildNpcLines(c: NpcContext): string[] {
     const hours = Math.max(1, Math.round((d.getTime() - Date.now()) / 3600000));
     lines.push(`"${c.dueSoon[0].title}" chỉ còn ${hours < 48 ? `${hours} giờ` : "2 ngày"} nữa là hết hạn — nộp sớm kẻo lỡ nha ⏰`);
   }
-  if (!c.thisWeekCounted && c.weekTarget) {
-    const left = Math.max(0, c.weekTarget - (c.weekActivities ?? 0));
-    if (left > 0) lines.push(`Tuần này nộp thêm ${left} bài nữa là giữ được chuỗi 🔥`);
-    else lines.push("Tuần này đủ bài rồi, chuỗi tuần sắp được tính 🔥");
-  }
+  if (c.streak && c.streak.done < c.streak.total) lines.push(`Tuần này nộp thêm ${c.streak.total - c.streak.done} bài nữa là chuỗi lên ${c.streak.weeks + 1} tuần 🔥`);
   if ((c.todoCount ?? 0) > 0 && !c.overdue?.length && !c.dueSoon?.length) {
     lines.push(
       POINTS.homeworkSubmit > 0

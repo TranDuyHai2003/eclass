@@ -39,17 +39,14 @@ export function MessagesManager(p: Props) {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col gap-2">
-        <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
-          <MessageSquare className="w-6 h-6" />
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Tin nhắn phụ huynh</h1>
-        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Mỗi phụ huynh một cuộc trò chuyện · trả lời được báo ngay lên app</p>
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Tin nhắn phụ huynh</h1>
+        <p className="text-sm text-slate-500">Mỗi phụ huynh một cuộc trò chuyện · trả lời được báo ngay lên app</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[20rem_minmax(0,1fr)] gap-6 items-start">
-        <div className="bg-white p-4 sm:p-5 rounded-[2.5rem] border border-blue-100 shadow-sm">
-          <h2 className="text-sm font-black uppercase tracking-widest text-slate-500 px-2 pb-2">Cuộc trò chuyện · {p.threads.length}</h2>
+        <div className="bg-white p-4 sm:p-5 rounded-3xl border border-blue-100 shadow-sm">
+          <h2 className="text-sm font-semibold text-slate-500 px-2 pb-2">Cuộc trò chuyện · {p.threads.length}</h2>
           {p.threads.length === 0 ? (
             <p className="text-slate-500 font-semibold py-6 text-center">Chưa có phụ huynh nào nhắn tin.</p>
           ) : (
@@ -67,15 +64,15 @@ export function MessagesManager(p: Props) {
                       <div className="flex items-center gap-2">
                         <span className={cn("font-extrabold truncate flex-1 min-w-0", t.unread > 0 ? "text-slate-900" : "text-slate-700")}>{t.parentName}</span>
                         {t.unread > 0 && (
-                          <span className="shrink-0 min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-[11px] font-black text-white inline-flex items-center justify-center" data-testid="thread-unread">
+                          <span className="shrink-0 min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-xs font-semibold text-white inline-flex items-center justify-center" data-testid="thread-unread">
                             {t.unread}
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] font-bold text-blue-700 truncate">{childrenLabel(t) || "Chưa liên kết con"}</div>
+                      <div className="text-xs font-semibold text-blue-700 truncate">{childrenLabel(t) || "Chưa liên kết con"}</div>
                       <div className="flex items-baseline gap-2">
                         <span className={cn("text-xs truncate flex-1 min-w-0", t.unread > 0 ? "font-bold text-slate-700" : "font-semibold text-slate-500")}>{t.lastPreview ?? "…"}</span>
-                        <span className="shrink-0 text-[11px] font-semibold text-slate-400">{formatVnDateTime(t.lastMessageAt)}</span>
+                        <span className="shrink-0 text-xs font-semibold text-slate-400">{formatVnDateTime(t.lastMessageAt)}</span>
                       </div>
                     </Link>
                   </li>
@@ -85,7 +82,7 @@ export function MessagesManager(p: Props) {
           )}
         </div>
 
-        <div className="bg-white p-4 sm:p-6 rounded-[2.5rem] border border-blue-100 shadow-sm min-h-[24rem] flex flex-col">
+        <div className="bg-white p-4 sm:p-6 rounded-3xl border border-blue-100 shadow-sm min-h-[24rem] flex flex-col">
           {!current || !p.initial ? (
             <p className="text-slate-500 font-semibold py-12 text-center m-auto">Chọn một cuộc trò chuyện.</p>
           ) : (
@@ -149,15 +146,15 @@ function ThreadView(p: { thread: ThreadRow; initial: Page; messageMax: number })
   return (
     <>
       <div className="pb-3 border-b border-slate-100">
-        <div className="text-lg font-black text-slate-800">{p.thread.parentName}</div>
-        <div className="text-xs font-bold text-slate-500">
+        <div className="text-lg font-extrabold text-slate-800">{p.thread.parentName}</div>
+        <div className="text-xs font-semibold text-slate-500">
           {childrenLabel(p.thread) || "Chưa liên kết con"} · {p.thread.phone}
         </div>
       </div>
       <div ref={listRef} className="flex-1 overflow-y-auto max-h-[55vh] py-3 space-y-2" data-testid="message-list">
         {nextBefore && (
           <div className="text-center">
-            <button type="button" onClick={loadOlder} disabled={busy !== null} className="h-9 rounded-xl border-2 border-slate-200 px-3 text-[12px] font-extrabold text-slate-600 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-1">
+            <button type="button" onClick={loadOlder} disabled={busy !== null} className="h-9 rounded-xl border-2 border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-blue-300 hover:text-blue-700 disabled:opacity-40 inline-flex items-center gap-1">
               {busy === "older" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <History className="w-3.5 h-3.5" />} Tải thêm tin cũ
             </button>
           </div>
@@ -167,9 +164,9 @@ function ThreadView(p: { thread: ThreadRow; initial: Page; messageMax: number })
           const mine = m.from === "TEACHER";
           return (
             <div key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")} data-message={m.id} data-from={m.from}>
-              <div className={cn("max-w-[80%] rounded-2xl px-3 py-2", mine ? "bg-[#2563EB] text-white rounded-br-md" : "bg-slate-100 text-slate-800 rounded-bl-md")}>
+              <div className={cn("max-w-[80%] rounded-2xl px-3 py-2", mine ? "bg-[#324FD6] text-white rounded-br-md" : "bg-slate-100 text-slate-800 rounded-bl-md")}>
                 <div className="text-sm font-semibold whitespace-pre-wrap break-words">{m.text}</div>
-                <div className={cn("text-[10px] font-semibold mt-1", mine ? "text-blue-100 text-right" : "text-slate-400")}>
+                <div className={cn("text-xs font-semibold mt-1", mine ? "text-blue-100 text-right" : "text-slate-400")}>
                   {formatVnDateTime(m.at)}
                   {mine && m.read ? " · đã xem" : ""}
                 </div>
@@ -202,7 +199,7 @@ function ThreadView(p: { thread: ThreadRow; initial: Page; messageMax: number })
           aria-label="Tin nhắn"
           name="text"
         />
-        <button type="submit" disabled={busy !== null || !text.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
+        <button type="submit" disabled={busy !== null || !text.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white shadow-lg shadow-blue-200 hover:bg-blue-700 disabled:opacity-40 inline-flex items-center gap-2">
           {busy === "send" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Gửi
         </button>
       </form>

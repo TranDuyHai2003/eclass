@@ -47,14 +47,14 @@ export function LeavesPanel(p: { leaves: PendingLeave[]; onPickDay: (day: string
     <li key={l.id} className="py-4 space-y-2" data-leave={l.id} data-status={l.status}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-extrabold text-slate-800">{l.student.name}</span>
-        {l.student.className && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-blue-700">{l.student.className}</span>}
-        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", STATUS[l.status].cls)}>{STATUS[l.status].label}</span>
+        {l.student.className && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">{l.student.className}</span>}
+        <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", STATUS[l.status].cls)}>{STATUS[l.status].label}</span>
         <span className="text-xs font-semibold text-slate-500">
           {l.parent.relation ? `${l.parent.relation} · ` : ""}
           {l.parent.name} gửi {formatVnDateTime(l.createdAt)}
         </span>
       </div>
-      <div className="text-sm font-bold text-slate-700">
+      <div className="text-sm font-semibold text-slate-700">
         Xin nghỉ{" "}
         <button onClick={() => l.student.classId && p.onPickDay(l.day, l.student.classId)} className="text-blue-700 hover:underline">
           {formatWeekdayDM(l.day)}
@@ -73,10 +73,10 @@ export function LeavesPanel(p: { leaves: PendingLeave[]; onPickDay: (day: string
             className="h-10 flex-1 min-w-0 rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold placeholder:font-normal focus:border-blue-400 focus:outline-none"
           />
           <div className="flex gap-2">
-            <button onClick={() => decide(l, "APPROVED")} disabled={busy !== null} className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-extrabold text-white hover:bg-emerald-700 disabled:opacity-40 inline-flex items-center gap-1.5" data-testid="leave-approve">
+            <button onClick={() => decide(l, "APPROVED")} disabled={busy !== null} className="h-10 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-40 inline-flex items-center gap-1.5" data-testid="leave-approve">
               {busy === l.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Đồng ý
             </button>
-            <button onClick={() => decide(l, "REJECTED")} disabled={busy !== null} className="h-10 rounded-xl border-2 border-rose-200 px-4 text-sm font-extrabold text-rose-700 hover:bg-rose-50 disabled:opacity-40 inline-flex items-center gap-1.5" data-testid="leave-reject">
+            <button onClick={() => decide(l, "REJECTED")} disabled={busy !== null} className="h-10 rounded-xl border-2 border-rose-200 px-4 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40 inline-flex items-center gap-1.5" data-testid="leave-reject">
               <X className="w-4 h-4" /> Từ chối
             </button>
           </div>
@@ -86,9 +86,9 @@ export function LeavesPanel(p: { leaves: PendingLeave[]; onPickDay: (day: string
   );
 
   return (
-    <div className="bg-white p-5 sm:p-7 rounded-[2.5rem] border border-blue-100 shadow-sm space-y-4" data-testid="leaves-panel">
+    <div className="bg-white p-5 sm:p-7 rounded-3xl border border-blue-100 shadow-sm space-y-4" data-testid="leaves-panel">
       <div>
-        <h2 className="text-lg font-black text-slate-800">Đơn xin nghỉ từ app phụ huynh</h2>
+        <h2 className="text-lg font-extrabold text-slate-800">Đơn xin nghỉ từ app phụ huynh</h2>
         <p className="text-sm font-semibold text-slate-500">Đồng ý → ngày đó được điền sẵn &quot;Nghỉ có phép&quot; khi điểm danh. Phụ huynh được báo ngay khi thầy quyết định.</p>
       </div>
       {pending.length === 0 ? (
@@ -100,7 +100,7 @@ export function LeavesPanel(p: { leaves: PendingLeave[]; onPickDay: (day: string
       )}
       {done.length > 0 && (
         <details className="pt-2 border-t border-slate-100">
-          <summary className="cursor-pointer text-sm font-bold text-slate-600">Đã xử lý gần đây ({done.length})</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-slate-600">Đã xử lý gần đây ({done.length})</summary>
           <ol className="divide-y divide-slate-100 opacity-80" data-testid="leaves-done">
             {done.map(Row)}
           </ol>

@@ -10,15 +10,13 @@ describe("buildNpcLines", () => {
       name: "Nguyễn Văn An",
       overdue: [{ title: "Bài 3" }],
       dueSoon: [{ title: "Bài 4", dueDate: new Date(Date.now() + 5 * 3600000) }],
-      weekActivities: 1,
-      weekTarget: 2,
-      thisWeekCounted: false,
+      streak: { weeks: 3, done: 1, total: 2 },
       nextLevel: { name: "Phú nông", toNext: 500 },
       gems: 2,
     });
     assert.match(lines[0], /Bài 3.*quá hạn/);
     assert.match(lines[1], /Bài 4.*5 giờ/);
-    assert.match(lines[2], /thêm 1 bài/);
+    assert.match(lines[2], /thêm 1 bài.*4 tuần/);
     assert.ok(lines.some((l) => /Phú nông/.test(l)));
     assert.ok(lines.some((l) => /2 ngọc/.test(l)));
     assert.ok(lines.every((l) => !/rương|bảo hiểm|quay/i.test(l)), "không được nhắc rương");
@@ -26,15 +24,15 @@ describe("buildNpcLines", () => {
   });
 
   test("không có gì để nhắc → câu động viên + câu giới thiệu; chưa duyệt → câu chờ duyệt đầu tiên", () => {
-    const calm = buildNpcLines({ name: "B", thisWeekCounted: true, lifetimeEarned: 5000 });
+    const calm = buildNpcLines({ name: "B", lifetimeEarned: 5000 });
     assert.equal(calm.length, 2);
     assert.match(calm[0], /cố lên/);
     assert.match(buildNpcLines({ canEarn: false })[0], /chờ thầy duyệt/);
-    assert.match(buildNpcLines({ lifetimeEarned: 0, thisWeekCounted: true })[0], new RegExp(`${POINTS.homeworkSubmit.toLocaleString("vi-VN")} xu`));
+    assert.match(buildNpcLines({ lifetimeEarned: 0 })[0], new RegExp(`${POINTS.homeworkSubmit.toLocaleString("vi-VN")} xu`));
   });
 
   test("đủ xu mua quà mục tiêu → nhắc đổi; chưa đủ → không nhắc", () => {
-    assert.ok(buildNpcLines({ goal: { title: "Bim bim", price: 100 }, balance: 150, thisWeekCounted: true }).some((l) => /Bim bim/.test(l)));
-    assert.ok(!buildNpcLines({ goal: { title: "Bim bim", price: 100 }, balance: 50, thisWeekCounted: true }).some((l) => /Bim bim/.test(l)));
+    assert.ok(buildNpcLines({ goal: { title: "Bim bim", price: 100 }, balance: 150 }).some((l) => /Bim bim/.test(l)));
+    assert.ok(!buildNpcLines({ goal: { title: "Bim bim", price: 100 }, balance: 50 }).some((l) => /Bim bim/.test(l)));
   });
 });

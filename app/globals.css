@@ -7,8 +7,7 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-jakarta);
-  --font-heading: var(--font-outfit);
+  --font-sans: var(--font-bvp);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -38,13 +37,32 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 20px;
+}
+
+/* Bảng màu của trang học sinh: các lớp blue, indigo, slate dùng khắp trang thầy, quản trị, kết quả… tự theo */
+@theme {
+  --color-blue-50: #f1f3ff;
+  --color-blue-100: #e3e8ff;
+  --color-blue-200: #cbd3fb;
+  --color-blue-300: #a5b1f5;
+  --color-blue-400: #7688ee;
+  --color-blue-500: #4f66e4;
+  --color-blue-600: #324fd6;
+  --color-blue-700: #2338a9;
+  --color-blue-800: #1e2f8a;
+  --color-indigo-500: #5a5fe6;
+  --color-indigo-600: #4445df;
+  --color-indigo-700: #3433b5;
+  --color-slate-900: #17234b;
+  --color-slate-800: #25315c;
+  --color-gray-900: #17234b;
 }
 
 html,
@@ -56,52 +74,44 @@ body {
   width: 100%;
 }
 
+/* Một phông cho cả web. Biến nằm ở body (app/layout.tsx) nên phải gọi thẳng --font-bvp, gọi --font-sans ở :root sẽ ra phông hệ thống */
 body {
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
-}
-
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-heading), sans-serif;
+  font-family: var(--font-bvp), system-ui, Arial, sans-serif;
 }
 
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #17234b;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #17234b;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.215 262.881); /* Blue 600 */
+  --popover-foreground: #17234b;
+  --primary: #324fd6; /* xanh thương hiệu, trùng blue-600 */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: #4c587e;
   --accent: oklch(0.93 0.05 259.815); /* Light blue */
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.546 0.215 262.881);
-  --chart-1: oklch(0.546 0.215 262.881);
+  --ring: #324fd6;
+  --chart-1: #324fd6;
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.215 262.881);
+  --sidebar-foreground: #17234b;
+  --sidebar-primary: #324fd6;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.93 0.05 259.815);
-  --sidebar-accent-foreground: oklch(0.546 0.215 262.881);
+  --sidebar-accent-foreground: #324fd6;
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.546 0.215 262.881);
+  --sidebar-ring: #324fd6;
 }
 
 .dark {
@@ -138,27 +148,13 @@ h6 {
   --sidebar-ring: oklch(0.546 0.215 262.881);
 }
 
-/* Ảnh nền trang trí: WebP nén (36KB) thay PNG 854KB; điện thoại dùng bản 960px (14KB) */
-:root {
-  --site-bg: url("/bg.webp");
-}
-@media (max-width: 767px) {
-  :root {
-    --site-bg: url("/bg-sm.webp");
-  }
-  body {
-    background-attachment: scroll !important;
-  }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply text-foreground;
-    background: var(--site-bg) center/cover fixed no-repeat;
-    background-color: var(--background);
+    background: var(--background);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -181,32 +177,7 @@ h6 {
 @layer utilities {
   .page-shell {
     @apply min-h-screen;
-    background-image:
-      radial-gradient(
-        1200px 600px at 20% -10%,
-        color-mix(in oklch, var(--primary) 14%, white) 0%,
-        transparent 60%
-      ),
-      radial-gradient(
-        900px 480px at 100% 0%,
-        color-mix(in oklch, var(--accent) 18%, white) 0%,
-        transparent 55%
-      ),
-      linear-gradient(
-        color-mix(in oklch, var(--background) 85%, transparent),
-        color-mix(in oklch, var(--background) 85%, transparent)
-      ),
-      var(--site-bg) !important;
-    background-color: transparent !important;
-    background-size: auto, auto, auto, cover !important;
-    background-position: center, center, center, center !important;
-    background-attachment: scroll, scroll, scroll, fixed !important;
-    background-repeat: no-repeat, no-repeat, no-repeat, no-repeat !important;
-  }
-  @media (max-width: 767px) {
-    .page-shell {
-      background-attachment: scroll !important;
-    }
+    background: linear-gradient(#e6e0ff, #f4f0ff 460px, #f4f0ff);
   }
 
   .card-surface {
@@ -358,8 +329,8 @@ h6 {
   .btn-3d:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
   .btn-3d-amber { background: #fbbf24; color: #451a03; --btn-edge: #d97706; }
   .btn-3d-amber:hover:not(:disabled) { background: #fcd34d; }
-  .btn-3d-blue { background: #2563eb; color: #fff; --btn-edge: #1e3a8a; }
-  .btn-3d-blue:hover:not(:disabled) { background: #3b82f6; }
+  .btn-3d-blue { background: #324fd6; color: #fff; --btn-edge: #1e2f8a; }
+  .btn-3d-blue:hover:not(:disabled) { background: #4f66e4; }
   .btn-3d-white { background: #fff; color: #1d4ed8; --btn-edge: #93c5fd; }
   .btn-3d-white:hover:not(:disabled) { background: #eff6ff; }
   /* emerald-700: chữ trắng đạt tương phản ≥ 4,5:1 (WCAG AA) */
@@ -529,7 +500,7 @@ h6 {
   .btn-pill-red { background: linear-gradient(180deg, #ff8a6a, #e2503a); color: #fff; }
   .btn-pill-brown { background: linear-gradient(180deg, #e2b26e, #c0893d); color: #2f1b06; }
   .btn-pill-purple { background: linear-gradient(180deg, #c49bff, #8b5cf6); color: #fff; }
-  .shop-font { font-family: var(--font-baloo), var(--font-jakarta), sans-serif; }
+  .shop-font { font-family: var(--font-baloo), var(--font-bvp), sans-serif; }
 }
 @keyframes pet-bounce {
   0%, 100% { transform: translateY(0) scale(1); }
@@ -627,8 +598,8 @@ h6 {
 
 /* ===================== GĐ9: phong cách Tiệm quà & Hồ sơ theo artifact (nền tím nhạt, Be Vietnam Pro) ===================== */
 @layer components {
-  .studio { font-family: var(--font-bvp), var(--font-jakarta), system-ui, sans-serif; color: #1e1b2e; }
-  .studio-card { background: #fff; border: 1px solid #ece9f5; border-radius: 20px; box-shadow: 0 1px 2px rgba(30, 27, 46, 0.04), 0 8px 24px rgba(42, 31, 92, 0.06); }
+  .studio { font-family: var(--font-bvp), system-ui, sans-serif; color: #1e1b2e; }
+  .studio-card { background: #fff; border: 2px solid #dcd5f6; border-bottom-width: 4px; border-radius: 20px; }
   .studio-item { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .studio-item:hover { transform: translateY(-2px); }
   .studio-item:hover .studio-art { transform: translateY(-4px) scale(1.05); }
@@ -681,3 +652,69 @@ h6 {
   .v2-burst { opacity: 1; transform: none; }
 }
 
+/* Trang thầy và quản trị: chữ phụ đủ đậm để đọc trên nền trắng và nền tím */
+.khu-thay .text-slate-400,
+.khu-thay .text-slate-500 {
+  color: #4c587e;
+}
+
+/* Trang thầy và quản trị: tiêu đề trang cùng kiểu với trang học sinh */
+.khu-thay h1 {
+  color: #17234b;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-transform: none;
+}
+@media (min-width: 640px) {
+  .khu-thay h1 {
+    font-size: 30px;
+  }
+}
+
+/* ===================== Một bộ luật cho cả web: thẻ, nút, bóng. Đổi kiểu thì đổi ở đây, không đặt riêng từng trang ===================== */
+/* chỉ viền trung tính; viền báo đang chọn, báo lỗi giữ nguyên */
+.page-shell :is(.bg-white, .bg-card).rounded-3xl:is(.border-slate-50, .border-slate-100, .border-slate-200, .border-gray-100, .border-gray-200, .border-blue-50, .border-blue-100, [class*="border-border"], .border-\[\#DCD5F6\], :not([class*="border-"])) {
+  border: 2px solid #dcd5f6;
+  border-bottom-width: 4px;
+  box-shadow: none;
+}
+.page-shell :is(.bg-white, .bg-card).rounded-3xl :is(.bg-white, .bg-card).rounded-3xl:is(.border-slate-50, .border-slate-100, .border-slate-200, .border-gray-100, .border-gray-200, .border-blue-50, .border-blue-100, [class*="border-border"], .border-\[\#DCD5F6\], :not([class*="border-"])) {
+  border-width: 1px;
+}
+.khu-thay :is(.shadow-sm, .shadow, .shadow-md, .shadow-lg, .shadow-xl, .shadow-2xl):not(.absolute, .fixed, .sticky) {
+  box-shadow: none;
+}
+.khu-thay .bg-white:not(.rounded-3xl):is(.border-slate-100, .border-gray-100, .border-blue-100, .border-slate-200) {
+  border-color: #dcd5f6;
+}
+/* ô nhập, ô chọn, nút viền luôn nền trắng để nổi trên nền tím */
+.khu-thay :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):not([class*="bg-"]),
+.khu-thay :is([data-slot="input"], [data-slot="select-trigger"]).bg-transparent {
+  background-color: #fff;
+}
+
+/* Chân trang học sinh: cùng phong cảnh với trang chủ và trang Khóa học */
+.co-canh {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 156px;
+}
+.co-canh::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 140px;
+  pointer-events: none;
+  background: url(/covers/canh-xa.webp) 78% 100% / auto 100% repeat-x;
+}
+@media (min-width: 640px) {
+  .co-canh {
+    padding-bottom: 240px;
+  }
+  .co-canh::after {
+    height: 230px;
+  }
+}

@@ -1,0 +1,88 @@
+/* Cửa Tiệm quà ở đầu trang chủ (thầy dặn 01/01/2027): chú chó chủ tiệm ngó ra vẫy tay, chạm vào thì tiệm phát sáng và phóng to */
+.house {
+  position: relative;
+  transform-origin: 50% 100%;
+  transition: transform 0.38s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.3s;
+}
+.front { position: absolute; inset: 0 -8px; background: url(/shop-art/tiem-qua.svg) 0 0 / 100% 100% no-repeat; }
+.glow {
+  position: absolute;
+  inset: -34px -46px 34px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(255, 214, 120, 0.85), rgba(255, 190, 90, 0.35) 55%, transparent);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.3s, transform 0.45s;
+}
+.shop:is(:hover, :focus-within) .house {
+  transform: scale(1.07);
+  filter: brightness(1.05) drop-shadow(0 0 5px rgba(255, 236, 180, 0.9));
+}
+.shop:is(:hover, :focus-within) .glow { opacity: 1; transform: none; }
+.shop:active .house { transform: scale(1.12); transition-duration: 0.12s; }
+
+/* Bóng đèn quanh biển hiệu nháy so le */
+.bulbs { position: absolute; left: 74.5px; top: 11px; width: 169px; height: 48px; }
+.bulbs::before, .bulbs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 3.6px 3px, #fff 1.8px, rgba(255, 246, 200, 0.7) 2.2px, transparent 4px) 0 0 / 29.2px 6px repeat-x,
+    radial-gradient(circle at 3.6px 3px, #fff 1.8px, rgba(255, 246, 200, 0.7) 2.2px, transparent 4px) 0 100% / 29.2px 6px repeat-x;
+  opacity: 0;
+}
+.bulbs::after { left: 14.6px; }
+.shop:is(:hover, :focus-within) .bulbs::before { animation: blink 0.7s steps(1) infinite; }
+.shop:is(:hover, :focus-within) .bulbs::after { animation: blink 0.7s steps(1) 0.35s infinite; }
+@keyframes blink { 50% { opacity: 1; } }
+
+/* Lấp lánh bật ra quanh tiệm */
+.spark {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: #ffe9a8;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity 0.25s, transform 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.shop:is(:hover, :focus-within) .spark { opacity: 1; transform: none; }
+
+/* Cửa hé sẵn; chú chó nép sau khung, lâu lâu ngó ra vẫy tay. Chạm vào thì cửa mở rộng, chú vẫy luôn */
+.doorway { position: absolute; left: 231px; top: 115px; width: 50px; height: 129px; perspective: 420px; perspective-origin: 50% 100%; }
+.door { position: absolute; inset: 0; transform-origin: 0 50%; transform: rotateY(-62deg); transition: transform 0.5s; }
+.shop:is(:hover, :focus-within) .door { transform: rotateY(-76deg); }
+/* lúc nép thì khuất sau khung cửa, lúc ngó ra thì chân vẫy vượt khung */
+.inside { position: absolute; inset: 0; clip-path: inset(0 -16px -6px -8px); animation: mep 7s linear 5.8; }
+.shop:is(:hover, :focus-within) .inside { animation: none; }
+@keyframes mep { 0%, 27%, 93%, 100% { clip-path: inset(0 0 0 0); } 30%, 90% { clip-path: inset(0 -16px -6px -8px); } }
+.dog { position: absolute; bottom: 1px; left: -2px; width: 56px; transform-origin: 60% 100%; animation: peek 7s ease-in-out 5.8; }
+.arm { transform-box: view-box; transform-origin: 42px 63px; transform: rotate(4deg); animation: wave 0.5s ease-in-out 80 alternate; }
+/* Tự vẫy khoảng 40 giây rồi đứng yên cho đỡ hao pin, đỡ phân tâm; chạm vào thì vẫy tiếp */
+.shop:is(:hover, :focus-within) .arm { animation: wave 0.45s ease-in-out infinite alternate; }
+.shop:is(:hover, :focus-within) .tail { animation: wag 0.3s ease-in-out infinite alternate; }
+.shop:is(:hover, :focus-within) .dog { animation: hop 0.5s ease-in-out infinite alternate; }
+@keyframes peek {
+  0%, 22%, 100% { transform: translateX(27px) rotate(7deg); }
+  34%, 86% { transform: none; }
+}
+/* đuôi ngoáy, đầu nghiêng khi được chạm vào */
+.tail { transform-box: view-box; transform-origin: 42px 82px; animation: wag 0.35s ease-in-out 116 alternate; }
+.head { transform-box: view-box; transform-origin: 30px 54px; transition: transform 0.3s; }
+.shop:is(:hover, :focus-within) .head { transform: rotate(-5deg); }
+@keyframes wag { from { transform: rotate(-10deg); } to { transform: rotate(16deg); } }
+@keyframes hop { to { transform: translateY(-3px); } }
+@keyframes wave { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+
+/* Máy tắt hiệu ứng: chú chó đứng yên ngoài cửa giơ tay, chỉ cử động khi học sinh tự di chuột hoặc chạm vào */
+@media (prefers-reduced-motion: reduce) {
+  .shop :is(.dog, .arm, .tail, .inside) { animation: none !important; }
+  .shop:is(:hover, :focus-within) .arm { animation: wave 0.5s ease-in-out infinite alternate !important; }
+  .shop:is(:hover, :focus-within) .tail { animation: wag 0.35s ease-in-out infinite alternate !important; }
+  .shop:is(:hover, :focus-within) .house { transition: transform 0.3s, filter 0.3s !important; }
+}
+/* Điện thoại rất hẹp: thu cả tiệm cho vừa khung */
+@media (max-width: 359px) {
+  .shop { zoom: 0.86; }
+}

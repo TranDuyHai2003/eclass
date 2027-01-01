@@ -301,7 +301,7 @@ export function FrameRing({ frameId, className }: { frameId?: string | null; cla
       {kind === "angel" && (
         <g strokeLinejoin="round">
           <defs>
-            <linearGradient id={`${id}-sk`} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0f9ff" /><stop offset="50%" stopColor="#7dd3fc" /><stop offset="100%" stopColor="#2563eb" /></linearGradient>
+            <linearGradient id={`${id}-sk`} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f0f9ff" /><stop offset="50%" stopColor="#7dd3fc" /><stop offset="100%" stopColor="#324FD6" /></linearGradient>
             <linearGradient id={`${id}-fe`} x1="1" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ffffff" /><stop offset="100%" stopColor="#dbeafe" /></linearGradient>
             <linearGradient id={`${id}-ha`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#fde68a" /><stop offset="50%" stopColor="#fffbeb" /><stop offset="100%" stopColor="#f59e0b" /></linearGradient>
           </defs>

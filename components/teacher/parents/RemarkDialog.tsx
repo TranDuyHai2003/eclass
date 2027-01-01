@@ -53,10 +53,10 @@ export function RemarkDialog(p: { student: { id: string; name: string }; onClose
     <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`Nhận xét ${p.student.name}`}>
       <div className="bg-white rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto" data-testid="remark-dialog">
         <div>
-          <div className="text-xs font-black tracking-[0.15em] text-blue-700 uppercase">Nhận xét gửi phụ huynh</div>
-          <div className="text-lg font-black text-slate-800">{p.student.name}</div>
+          <div className="text-xs font-semibold text-blue-700">Nhận xét gửi phụ huynh</div>
+          <div className="text-lg font-extrabold text-slate-800">{p.student.name}</div>
         </div>
-        <label className="flex items-center gap-2 text-sm font-bold text-slate-600">
+        <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
           Tháng
           <input type="month" value={period} max={vnMonth()} onChange={(e) => e.target.value && setPeriod(e.target.value)} className="h-11 rounded-xl border-2 border-slate-200 px-3 text-base font-extrabold text-slate-800 focus:border-blue-400 focus:outline-none" aria-label="Tháng nhận xét" />
         </label>
@@ -68,7 +68,7 @@ export function RemarkDialog(p: { student: { id: string; name: string }; onClose
             </div>
             <div className="whitespace-pre-wrap font-semibold text-slate-800 mt-1">{latestOfMonth.content}</div>
             {editable && !content && (
-              <button onClick={() => setContent(latestOfMonth.content)} className="mt-2 text-xs font-bold text-blue-700 hover:underline">
+              <button onClick={() => setContent(latestOfMonth.content)} className="mt-2 text-xs font-semibold text-blue-700 hover:underline">
                 Chép vào ô để sửa
               </button>
             )}
@@ -88,7 +88,7 @@ export function RemarkDialog(p: { student: { id: string; name: string }; onClose
         </div>
         {history && history.filter((h) => h.period !== period).length > 0 && (
           <details>
-            <summary className="cursor-pointer text-sm font-bold text-slate-600">Các tháng trước ({history.filter((h) => h.period !== period).length})</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-slate-600">Các tháng trước ({history.filter((h) => h.period !== period).length})</summary>
             <ul className="mt-2 space-y-2">
               {history
                 .filter((h) => h.period !== period)
@@ -102,10 +102,10 @@ export function RemarkDialog(p: { student: { id: string; name: string }; onClose
           </details>
         )}
         <div className="flex gap-2 justify-end">
-          <button onClick={p.onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-extrabold text-slate-700">
+          <button onClick={p.onClose} className="h-11 rounded-xl border-2 border-slate-200 px-4 text-sm font-semibold text-slate-700">
             Đóng
           </button>
-          <button onClick={submit} disabled={busy || !content.trim()} className="h-11 rounded-xl bg-[#2563EB] px-4 text-sm font-extrabold text-white inline-flex items-center gap-2 disabled:opacity-40" data-testid="remark-submit">
+          <button onClick={submit} disabled={busy || !content.trim()} className="h-11 rounded-xl bg-[#324FD6] px-4 text-sm font-semibold text-white inline-flex items-center gap-2 disabled:opacity-40" data-testid="remark-submit">
             {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Gửi nhận xét
           </button>
         </div>

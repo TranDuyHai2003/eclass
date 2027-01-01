@@ -91,15 +91,15 @@ export function OfflineExportModal() {
       <DialogTrigger asChild>
         <Button
           variant="outline"
-          className="rounded-xl h-10 px-4 text-[9px] font-black uppercase tracking-widest gap-2 bg-white hover:bg-slate-50 border-slate-200 text-slate-600 transition-all shadow-sm"
+          className="rounded-xl h-10 px-4 text-xs font-semibold gap-2 bg-white hover:bg-slate-50 border-slate-200 text-slate-600 transition-all shadow-sm"
         >
           <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
           Báo cáo Offline
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px] rounded-[32px] p-8 border-slate-100 shadow-2xl">
+      <DialogContent className="sm:max-w-[425px] rounded-3xl p-8 border-slate-100 shadow-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-black uppercase tracking-tight text-slate-900 flex items-center gap-3">
+          <DialogTitle className="text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-emerald-50 flex items-center justify-center">
               <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
             </div>
@@ -109,7 +109,7 @@ export function OfflineExportModal() {
 
         <div className="grid gap-6 py-6">
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Từ ngày</Label>
+            <Label className="text-xs font-semibold text-slate-500">Từ ngày</Label>
             <Input
               type="date"
               value={startDate}
@@ -119,7 +119,7 @@ export function OfflineExportModal() {
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Đến ngày</Label>
+            <Label className="text-xs font-semibold text-slate-500">Đến ngày</Label>
             <Input
               type="date"
               value={endDate}
@@ -129,7 +129,7 @@ export function OfflineExportModal() {
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-slate-500 uppercase tracking-widest">Lớp học</Label>
+            <Label className="text-xs font-semibold text-slate-500">Lớp học</Label>
             <Select value={level} onValueChange={setLevel}>
               <SelectTrigger className="h-12 rounded-2xl border-slate-200 font-bold">
                 <SelectValue placeholder="Chọn lớp" />
@@ -155,7 +155,7 @@ export function OfflineExportModal() {
         <Button
           onClick={handleExport}
           disabled={isExporting}
-          className="w-full h-12 rounded-2xl font-black text-sm uppercase tracking-widest bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-lg shadow-emerald-200"
+          className="w-full h-12 rounded-2xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-700 text-white transition-all shadow-lg shadow-emerald-200"
         >
           {isExporting ? (
             <Loader2 className="w-5 h-5 animate-spin" />

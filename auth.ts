@@ -6,6 +6,8 @@ import { compare } from "bcryptjs";
 import Credentials from "next-auth/providers/credentials";
 import { Role } from "@prisma/client";
 import { cache } from "react";
+import { cookies } from "next/headers";
+import { STUDENT_VIEW_COOKIE } from "@/lib/student-view";
 
 /**
  * Thông tin người dùng làm mới phiên (tên, ảnh, quyền…). Gộp trong MỘT request: layout, Header, trang, component đều gọi
@@ -17,6 +19,15 @@ const sessionUser = cache((id: string) =>
     select: { name: true, image: true, role: true, studentType: true, level: true, isApproved: true, isDemo: true, classId: true, xuEnabled: true },
   }),
 );
+
+/** Mã em mà thầy đang xem như (null = không ở chế độ này, hoặc không đọc được cookie) */
+const viewedStudentId = async () => {
+  try {
+    return (await cookies()).get(STUDENT_VIEW_COOKIE)?.value || null;
+  } catch {
+    return null;
+  }
+};
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -109,6 +120,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           session.user.role = "STUDENT" as Role;
           (session.user as any).isApproved = false;
           session.user.isDemo = !!token.isDemo;
+        }
+
+        // Thầy xem như học sinh (lib/student-view.ts): quyền và thông tin là của em, isDemo để mọi chỗ ghi đều bị chặn
+        if (dbUser && dbUser.role !== "STUDENT" && !session.user.isDemo) {
+          const viewed = await viewedStudentId();
+          const student = viewed ? await sessionUser(viewed) : null;
+          if (viewed && student?.role === "STUDENT") {
+            Object.assign(session.user, student, { id: viewed, isDemo: true, studentView: true });
+          }
         }
       }
 

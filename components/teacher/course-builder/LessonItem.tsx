@@ -53,7 +53,7 @@ export function LessonItem({
 
           {/* Main Content Area - Click vào đây sẽ mở Edit Modal */}
           <div
-            className="flex items-center gap-x-2 py-3 px-2 flex-1 min-w-0 cursor-pointer"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:flex-nowrap py-3 px-2 flex-1 min-w-0 cursor-pointer"
             onClick={() => onEdit(lesson)}
           >
             {/* Icon based on content */}
@@ -63,7 +63,7 @@ export function LessonItem({
               <FileText className="h-4 w-4 shrink-0 text-gray-400" />
             )}
 
-            <span className="font-medium min-w-0 line-clamp-2 break-words hover:text-blue-600 transition-colors">
+            <span className="font-medium min-w-0 flex-1 basis-[calc(100%-2rem)] line-clamp-2 sm:basis-auto break-words hover:text-blue-600 transition-colors">
               {lesson.title}
             </span>
 
@@ -74,8 +74,8 @@ export function LessonItem({
                   href={`/teacher/lessons/${lesson.id}/video-index`}
                   onClick={(e) => e.stopPropagation()}
                   className={cn(
-                    "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold hover:underline",
-                    lesson._count?.videoSegments > 0 ? "bg-indigo-50 text-indigo-700" : "bg-slate-50 text-slate-400 hover:text-indigo-700",
+                    "hidden sm:inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold hover:underline",
+                    lesson._count?.videoSegments > 0 ? "bg-blue-50 text-blue-700" : "bg-slate-50 text-slate-400 hover:text-blue-700",
                   )}
                   title="Mục lục video cho Trợ lý AI — bấm để xem / sửa"
                   data-testid="lesson-ai-segments"
@@ -91,7 +91,7 @@ export function LessonItem({
               )}
               <Badge
                 className={cn(
-                  "text-[10px]",
+                  "text-xs",
                   lesson.isPublished
                     ? "bg-green-100 text-green-700"
                     : "bg-gray-100 text-gray-500",

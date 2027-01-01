@@ -11,7 +11,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -35,7 +35,7 @@ const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "po
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 
 // ---- Kết quả
@@ -266,9 +266,7 @@ try {
     expect(chip && chip.includes("16.100"), `chip header sai: ${chip}`);
     const hero = await s.ev(`return document.querySelector('[data-testid="student-hero"]')?.innerText || ""`);
     expect(/Chào /.test(hero), "thiếu lời chào ở thẻ chào trang chủ");
-    expect(/Chó rách|Trứng bắc thảo|đẳng cấp|thần hào|999 Tỷ Xu/.test(hero), "thẻ chào thiếu danh hiệu");
-    expect(/Bắt đầu học|Bài gần nhất/i.test(hero), "thẻ chào thiếu khối học tiếp");
-    expect(/16\.100/.test(hero), "thẻ chào thiếu số xu");
+    expect(/Bắt đầu học|Học tiếp|Làm bài ngay/i.test(hero), "thẻ chào thiếu nút việc tiếp theo");
   });
 
   await step("Học sinh: nhập thẻ cào → +3 ngọc; nhập lại → báo đã dùng; chip header hiện ngọc", async () => {
@@ -553,7 +551,6 @@ try {
     expect(await s.ev(`return document.querySelectorAll('[data-testid="rates-table"] > div').length >= 4`), "bảng tỉ lệ thiếu bậc");
     await s.ev(`document.querySelector('[role="dialog"] button[aria-label], [role="dialog"] [data-slot="dialog-close"]')?.click()`);
     await sleep(400);
-    const before = await balanceOf(data.student.id);
     const ok = await s.ev(`const b=document.querySelector('[data-testid="open-xu"]'); if(!b||b.disabled) return false; b.click(); return true;`);
     expect(ok, "không bấm được Mở Rương Xu");
     expect(await s.ev(`return document.querySelector('[data-testid="gacha-scene"]')?.dataset.phase`) === "shaking", "rương không lắc");
@@ -565,12 +562,13 @@ try {
     const w = await prisma.pointWallet.findUnique({ where: { userId: data.student.id } });
     const sum = (await prisma.pointLedger.aggregate({ where: { userId: data.student.id, currency: "XU" }, _sum: { amount: true } }))._sum.amount;
     expect(w.balance === sum, `ví ${w.balance} ≠ sổ ${sum}`);
-    expect(w.balance <= before - 600 + 600, "trừ xu sai");
+    // Rương có thể trúng nhiều hơn 600 xu nên không so số dư; phải có đúng một dòng trừ 600
+    expect((await prisma.pointLedger.count({ where: { key: `GACHA:${pull.id}`, amount: -600 } })) === 1, "trừ xu sai");
     expect(/còn 2\/3 hôm nay/.test(await s.text()), "bộ đếm lượt/ngày không giảm");
     await s.screenshot(path.join(SHOTS, "gacha-result.png"));
   });
 
-  await step("Bảng Vàng: học sinh vào tiệm → /leaderboard mở hộp Bảng Vàng trong tiệm (không còn mục ở thanh bên); thầy cũng xem trong tiệm; trang chủ có NPC + top 3", async () => {
+  await step("Bảng Vàng: học sinh vào tiệm → /leaderboard mở hộp Bảng Vàng trong tiệm (không còn mục ở thanh bên); thầy cũng xem trong tiệm; trang chủ có cửa tiệm, không còn Bảng Vàng", async () => {
     await s.goto("/leaderboard?tab=g7&period=all", /Bảng Vàng Server Khối/i);
     expect(await s.ev(`return location.pathname === "/rewards" && !!document.querySelector('[data-testid="leaderboard-modal"]')`), "học sinh vào /leaderboard không được đưa vào hộp Bảng Vàng của tiệm");
     expect(/Học sinh/.test(await s.ev(`return document.querySelector('[data-testid="leaderboard-modal"]')?.innerText || ""`)), "hộp Bảng Vàng không có mình");
@@ -586,14 +584,12 @@ try {
     expect(/Học sinh/.test(await t.ev(`return document.querySelector('[data-testid="leaderboard-modal"]')?.innerText || ""`)), "hộp Bảng Vàng của thầy (khối 7) không có học sinh thử");
     expect(await t.ev(`return !document.querySelector('[data-testid="leaderboard-modal"] a[href="/leaderboard"]')`), "hộp Bảng Vàng còn nút xem trang riêng");
     await s.goto("/", /Tiệm quà/i);
-    expect(await s.ev(`return !!document.querySelector('[data-testid="npc"]') && !!document.querySelector('[data-testid="home-top3"]')`), "trang chủ thiếu NPC hoặc top 3");
+    expect(await s.ev(`return !document.querySelector('[data-testid="home-top3"]') && !!document.querySelector('[data-testid="hero-shop"] a[href="/rewards"]')`), "trang chủ: thầy đã bỏ Bảng Vàng, cửa tiệm phải bấm được");
     expect(await s.ev(`return !document.querySelector('aside a[href="/leaderboard"]')`), "thanh bên vẫn còn mục Bảng Vàng riêng");
     // 23/12: đã gỡ game Thế giới Toán và các link mạng xã hội giả khỏi thanh bên
     expect(await s.ev(`return !document.querySelector('a[href="/world"]') && !document.querySelector('[data-testid="hero-game"]')`), "vẫn còn lối vào game Thế giới Toán đã gỡ");
     expect(await s.ev(`return !document.querySelector('aside a[href="https://facebook.com"], aside a[href="https://messenger.com"], aside a[href="https://youtube.com"]')`), "thanh bên còn link mạng xã hội giả");
-    expect(await s.ev(`return !!document.querySelector('aside a[href="/games/phao-dai"]')`), "thanh bên mất game Pháo Đài");
-    const npc = await s.ev(`return document.querySelector('[data-testid="npc"]')?.innerText || ""`);
-    expect(/lucky boy/i.test(npc) && !/rương/i.test(npc), `NPC sai: ${npc.slice(0, 80)}`);
+    expect(await s.ev(`return !document.querySelector('aside a[href="/games/phao-dai"]')`), "thanh bên hiện lại game Pháo Đài (đã ẩn ở ed78ba5)");
   });
 
   // -------------------------------------------------- Tiệm Quà GĐ6 (mockup Canvas 2)
@@ -647,8 +643,8 @@ try {
     await s.ev(`document.querySelector('[data-testid="deco-hair"]').click()`);
     await sleep(300);
     await s.screenshot(path.join(SHOTS, "shop-hair.png"));
-    // Thẻ kiểu tóc: mọi kiểu tóc đều vẽ bằng đầu vẽ tay (char-heads.webp), không còn nhân vật SVG / mặt SVG cũ
-    const chibi = await s.ev(`const cards=[...document.querySelectorAll('[data-testid="item-card"] svg[role="img"]')]; return cards.map((svg)=>!!svg.querySelector('[data-head] image[href*="char-heads"]') && !svg.querySelector('ellipse[rx="7.2"]'))`);
+    // Thẻ kiểu tóc: mọi kiểu tóc đều vẽ bằng đầu vẽ tay (o-tranh/dau-*.webp), không còn nhân vật SVG / mặt SVG cũ
+    const chibi = await s.ev(`const cards=[...document.querySelectorAll('[data-testid="item-card"] svg[role="img"]')]; return cards.map((svg)=>!!svg.querySelector('[data-head] image[href*="o-tranh/dau-"]') && !svg.querySelector('ellipse[rx="7.2"]'))`);
     expect(chibi.length >= 3 && chibi.every(Boolean), `thẻ kiểu tóc chưa vẽ tay hết: ${JSON.stringify(chibi)}`);
     await s.ev(`document.querySelector('[data-testid="deco-all"]').click(); document.querySelector('[data-testid="cat-all"]').click()`);
     await sleep(200);
@@ -811,7 +807,7 @@ try {
     expect(fit.aside <= fit.vw && fit.card <= fit.vw && fit.scroll, `danh mục / thẻ tràn màn hình 320px: ${JSON.stringify(fit)}`);
     // Hồi quy 24/11 + 26/11: khung vẽ tay (Băng Tinh…) trên thẻ điện thoại là ảnh tách nền phủ đúng ô (không lệch sang ô bên cạnh, không bị cắt tròn)
     await s.ev(`document.querySelector('[data-testid="cat-frame"]').click()`);
-    await sleep(300);
+    for (let i = 0; i < 20 && !(await s.ev(`const i=document.querySelector('[data-item="frame-ice"] img[data-frame-cut="frame-ice"]'); i?.scrollIntoView({block:"center"}); return i?.naturalWidth > 0`)); i++) await sleep(250);
     const ice = await s.ev(`const i=document.querySelector('[data-testid="item-card"][data-item="frame-ice"] img[data-frame-cut="frame-ice"]'); if(!i) return "none"; const r=i.getBoundingClientRect(), p=i.parentElement.getBoundingClientRect(); return { w: Math.round(r.width), pw: Math.round(p.width), cx: Math.round(r.left + r.width/2 - p.left - p.width/2), loaded: i.complete && i.naturalWidth > 0 }`);
     expect(ice !== "none" && ice.loaded && ice.w >= ice.pw && ice.w <= ice.pw * 1.1 && Math.abs(ice.cx) <= 1, `khung Băng Tinh vẽ sai: ${JSON.stringify(ice)}`);
     await s.ev(`document.querySelector('[data-testid="cat-all"]').click()`);

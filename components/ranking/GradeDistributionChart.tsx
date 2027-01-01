@@ -28,7 +28,7 @@ export function GradeDistributionChart({
           <PieChart className="w-4 h-4 text-blue-600" />
           Phân Bố Học Lực Lớp {studyClassName || "10A1"}
         </h3>
-        <span className="text-[10px] font-bold text-slate-400">Tháng 8</span>
+        <span className="text-xs font-bold text-slate-400">Tháng 8</span>
       </div>
 
       <div className="space-y-2.5 text-xs">

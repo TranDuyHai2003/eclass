@@ -78,7 +78,7 @@ export function RewardImageField({ value, onChange, disabled, onBusy }: {
           <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-[12px] border-2 border-dashed border-[#c9b08a] text-2xl">🖼️</span>
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-          <span className="text-[11px] font-bold text-[#6e4722]">
+          <span className="text-xs font-bold text-[#6e4722]">
             {value ? "Ảnh này thay tranh tự chọn trên thẻ quà." : "Chưa có ảnh — dùng tranh tự chọn theo tên. Kéo thả ảnh vào đây hoặc bấm Đăng ảnh."}
           </span>
           <div className="flex flex-wrap gap-1.5">

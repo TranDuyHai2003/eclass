@@ -97,7 +97,7 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
                 if (picks.length === 0) return null;
                 return (
                   <div className="flex items-center gap-2" data-testid="chest-preview">
-                    <span className="shrink-0 text-[11px] font-black text-[#fef3c7] opacity-90">Có thể nhận</span>
+                    <span className="shrink-0 text-xs font-black text-[#fef3c7] opacity-90">Có thể nhận</span>
                     <div className="flex min-w-0 flex-1 gap-1.5">
                       {picks.map((p) => (
                         <span key={p.item.id} title={`${p.item.name} · ${RAR_LABEL[p.item.rarity]}`} className="cx-tile" style={{ "--rc": RAR_DOT[p.item.rarity] } as React.CSSProperties}>
@@ -109,7 +109,7 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
                 );
               })()}
               {/* 22/12: rương có cả xu lớn, ngọc và quà hiện vật */}
-              <div className="relative flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-black text-[#fef3c7]" data-testid="chest-bonus">
+              <div className="relative flex flex-wrap items-center justify-center gap-1.5 text-xs font-black text-[#fef3c7]" data-testid="chest-bonus">
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><CoinDot size={14} /> tới {Math.max(...CURRENCY_PRIZES.filter((p) => p.kind === "xu" && p.chests.includes(id)).map((p) => p.amount)).toLocaleString("vi-VN")} xu</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><GemDot size={11} /> ngọc</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5">🎁 quà hiện vật</span>

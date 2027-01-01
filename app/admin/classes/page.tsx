@@ -83,12 +83,12 @@ export default function ClassManagementPage() {
 
     return (
         <div className="space-y-6">
-            <h1 className="text-2xl md:text-3xl font-black text-gray-900 uppercase tracking-tight">Quản lý lớp học</h1>
+            <h1 className="text-2xl md:text-3xl font-extrabold text-gray-900 tracking-tight">Quản lý lớp học</h1>
             
-            <div className="bg-blue-50/50 border border-blue-100 rounded-3xl p-6 flex gap-4 text-blue-900 shadow-sm">
+            <div className="bg-white border border-blue-100 rounded-3xl p-6 flex gap-4 text-blue-900 shadow-sm">
                 <Info className="w-6 h-6 shrink-0 text-blue-600" />
                 <div className="space-y-2">
-                    <p className="font-black uppercase tracking-tight text-blue-950">Quản lý danh sách lớp (Study Class):</p>
+                    <p className="font-extrabold tracking-tight text-blue-950">Quản lý danh sách lớp</p>
                     <ul className="list-disc list-inside space-y-1.5 opacity-90 text-sm font-medium">
                         <li>Thêm, sửa, xóa các lớp học thực tế (VD: 10A, 11A, 12B...).</li>
                         <li>Chỉ có thể xóa lớp nếu lớp đó hiện không có học sinh nào và không có khóa học nào được gán.</li>
@@ -98,7 +98,7 @@ export default function ClassManagementPage() {
                 </div>
             </div>
 
-            <div className="card-surface rounded-[2rem] p-6 border border-border/50 bg-white">
+            <div className="card-surface rounded-3xl p-6 border border-border/50 bg-white">
                 <form onSubmit={handleCreate} className="flex gap-3 mb-6">
                     <Input 
                         placeholder="Nhập tên lớp mới (VD: 12A)..." 
@@ -164,7 +164,7 @@ export default function ClassManagementPage() {
                                                         } else toast.error(res.error)
                                                     })
                                                 }}
-                                                className="h-9 rounded-xl border border-slate-200 bg-white px-2 text-sm font-bold text-slate-700"
+                                                className="h-9 rounded-xl border border-slate-200 bg-white px-2 text-sm font-semibold text-slate-700"
                                             >
                                                 <option value="">Chưa đặt</option>
                                                 {[10, 11, 12].map(g => <option key={g} value={g}>Khối {g}</option>)}

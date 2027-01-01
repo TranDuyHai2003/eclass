@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { worldAsset } from "@/lib/game/asset-url";
+import { cell } from "@/components/studio/Sprite";
 import { FACES, PRESETS, faceIndexOf, paintedLook } from "@/lib/game/presets";
 import { bodyAt, outfitBodySkinSrc, outfitBodySrc, paintViewY } from "@/lib/game/outfit-art";
 import { BODIES, BODY_H, EYE_GEO, HAIR_BACK, HAIR_BACK_TOP, HEAD_ANCHOR, HEAD_CELLS_N } from "@/lib/game/painted-data";
@@ -10,7 +11,6 @@ const CHAR_STRIP = "studio/characters.webp";
 const CHAR_HAIR = "studio/char-hair.webp";
 const CHAR_EYES = "studio/char-eyes.webp";
 // Đầu rời (cắt ở cằm) + thân theo trang phục → thay đồ vẫn giữ đầu của nhân vật
-const CHAR_HEADS = "studio/char-heads.webp";
 const CHAR_BODIES = "studio/char-bodies.webp";
 const CHAR_FACEMASK = "studio/char-facemask.webp"; // vùng da mặt của từng đầu (dán khuôn mặt đã chọn)
 const CHAR_BACK = "studio/char-hairback.webp"; // tóc sau lưng (đuôi ngựa, tóc dài, búi, tóc dựng…), ô cao 272 + HAIR_BACK_TOP
@@ -187,7 +187,7 @@ export function Chibi({ config, size = 120, className, title, painted = true, fu
                   </svg>
                 );
               })()}
-              <image href={worldAsset(CHAR_HEADS)} width={MASK_W} height="272" />
+              <image href={cell(`dau-${look.index}`)} x={look.index * 332} width="332" height="272" />
               {tone && <Tint id={`${uid}-sh`} href={worldAsset(CHAR_SKIN)} x={look.index * 332} w={332} h={272} total={MASK_W} fill={tone} />}
             </>
           )}
@@ -585,7 +585,7 @@ function Outfit({ id, shirt, accent, line, uid }: { id: string; shirt: string; a
           <path d="M60 95l-2 4 2 10 2-10z" fill={accent} />
           <path d="M51 92l6 14M69 92l-6 14M60 108v16" fill="none" stroke="#94a3b8" strokeWidth="1.1" />
           <rect x="66" y="110" width="9" height="7" rx="1.5" fill="none" stroke="#94a3b8" strokeWidth="1" />
-          <path d="M70 106v6" stroke="#2563eb" strokeWidth="1.6" strokeLinecap="round" />
+          <path d="M70 106v6" stroke="#324FD6" strokeWidth="1.6" strokeLinecap="round" />
           <text x="49.5" y="117" textAnchor="middle" fontSize="7" fontWeight="900" fill={accent} fontFamily="Georgia, serif">π</text>
         </g>
       );

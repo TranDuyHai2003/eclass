@@ -28,10 +28,10 @@ export function LandingHero() {
 
       <div className="container relative z-10 px-4 sm:px-6 text-center space-y-4 sm:space-y-6">
         <div className="space-y-2 sm:space-y-3">
-          <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black tracking-tighter uppercase leading-[1.1] text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 text-balance">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-500 text-balance">
             <span className="block mb-1 sm:mb-2">Làm Chủ</span>
           </h1>
-          <p className="text-lg sm:text-2xl md:text-3xl font-black italic text-blue-500 drop-shadow-[0_0_15px_rgba(220,38,38,0.6)] min-h-[1.5rem] sm:min-h-[2.5rem] md:min-h-[3rem]">
+          <p className="text-lg sm:text-2xl md:text-3xl font-extrabold italic text-blue-500 drop-shadow-[0_0_15px_rgba(220,38,38,0.6)] min-h-[1.5rem] sm:min-h-[2.5rem] md:min-h-[3rem]">
             <span className="align-middle">{text}</span>
             <span className="inline-block w-1 ml-1 animate-pulse">|</span>
           </p>
@@ -45,7 +45,7 @@ export function LandingHero() {
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-5 pt-4 sm:pt-6 w-full max-w-[320px] sm:max-w-none mx-auto">
           <Link 
             href="/register" 
-            className="w-full sm:w-auto group relative px-8 sm:px-10 py-3 sm:py-4 bg-blue-600 text-white rounded-2xl font-black text-sm sm:text-lg uppercase tracking-wider overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(220,38,38,0.3)] hover:shadow-[0_0_50px_rgba(220,38,38,0.5)]"
+            className="w-full sm:w-auto group relative px-8 sm:px-10 py-3 sm:py-4 bg-blue-600 text-white rounded-2xl font-extrabold text-sm sm:text-lg overflow-hidden transition-all hover:scale-105 active:scale-95 shadow-[0_0_30px_rgba(220,38,38,0.3)] hover:shadow-[0_0_50px_rgba(220,38,38,0.5)]"
           >
             <span className="relative z-10">Bắt đầu hành trình</span>
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />

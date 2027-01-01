@@ -18,9 +18,9 @@ export function Npc({ lines, className, compact }: { lines: string[]; className?
     >
       <LuckyBoySvg className={cn("shrink-0 animate-float", compact ? "h-14 w-12" : "h-16 w-14 sm:h-20 sm:w-16")} />
       <span className="relative mb-2 min-w-0 flex-1 break-words rounded-2xl rounded-bl-sm border-2 border-sky-200 bg-white px-3 py-2 text-[13px] font-semibold leading-snug text-slate-700 shadow-[0_3px_0_0_#bae6fd] [overflow-wrap:anywhere]">
-        <span className="mb-0.5 block text-[10px] font-black uppercase tracking-wider text-sky-600">💬 Lucky Boy nói nhỏ</span>
+        <span className="mb-0.5 block text-[12px] font-black uppercase tracking-wider text-sky-600">💬 Lucky Boy nói nhỏ</span>
         {line}
-        <span className="mt-0.5 block text-[10px] font-bold text-slate-400 group-hover:text-sky-600">bấm để nghe tiếp ✨</span>
+        <span className="mt-0.5 block text-[12px] font-bold text-slate-400 group-hover:text-sky-600">bấm để nghe tiếp ✨</span>
       </span>
     </button>
   );
@@ -32,7 +32,7 @@ export function LuckyBoySvg({ className }: { className?: string }) {
     <svg viewBox="0 0 64 80" className={className} aria-hidden>
       <ellipse cx="32" cy="76" rx="16" ry="3" fill="#0f172a" opacity="0.08" />
       {/* thân */}
-      <path d="M18 52c0-8 6-12 14-12s14 4 14 12v12c0 4-3 6-6 6H24c-3 0-6-2-6-6z" fill="#2563eb" />
+      <path d="M18 52c0-8 6-12 14-12s14 4 14 12v12c0 4-3 6-6 6H24c-3 0-6-2-6-6z" fill="#324FD6" />
       <path d="M26 42l6 7 6-7" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" />
       <circle cx="16" cy="60" r="4" fill="#fde7d2" /><circle cx="48" cy="60" r="4" fill="#fde7d2" />
       {/* đầu */}

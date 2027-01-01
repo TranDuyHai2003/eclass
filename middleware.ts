@@ -3,6 +3,7 @@ import authConfig from "./auth.config";
 import { NextResponse } from "next/server";
 import { isAppUA } from "@/lib/app-ua";
 import { httpsRedirectTarget } from "@/lib/https-redirect";
+import { STUDENT_VIEW_COOKIE, STUDENT_VIEW_MESSAGE } from "@/lib/student-view";
 
 const { auth } = NextAuth(authConfig);
 
@@ -40,6 +41,11 @@ export default auth((req) => {
       { success: false, error: "Demo Mode — tài khoản chỉ xem, không thể thay đổi dữ liệu." },
       { status: 403 },
     );
+  }
+
+  // Thầy đang xem như học sinh: cũng chỉ xem (trừ chính nút đổi em / thoát)
+  if (isLoggedIn && userRole !== "STUDENT" && req.cookies.has(STUDENT_VIEW_COOKIE) && nextUrl.pathname.startsWith("/api") && !nextUrl.pathname.startsWith("/api/m/") && nextUrl.pathname !== "/api/xem-nhu-hoc-sinh" && !isReadMethod) {
+    return NextResponse.json({ success: false, error: STUDENT_VIEW_MESSAGE }, { status: 403 });
   }
 
   // 1c. Mở trong app (chế độ học sinh, PLAN-hoc-sinh.md) mà chưa đăng nhập → vào thẳng trang đăng nhập, không qua trang giới thiệu cho khách

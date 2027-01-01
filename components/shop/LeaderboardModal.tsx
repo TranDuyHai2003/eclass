@@ -23,9 +23,9 @@ export function LeaderboardModal({ open, onOpenChange, inline, boards, myGrade, 
           <span className="text-2xl">🎉</span>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-black text-[#3b2a14]">{event.title}</p>
-            <p className="text-[11px] font-semibold text-[#7a5a35]">{event.text}</p>
+            <p className="text-xs font-semibold text-[#7a5a35]">{event.text}</p>
           </div>
-          <span className="shrink-0 rounded-full border border-[#5b3d1e]/40 bg-white px-2 py-0.5 text-[10px] font-black text-[#5b3d1e]">{event.badge}</span>
+          <span className="shrink-0 rounded-full border border-[#5b3d1e]/40 bg-white px-2 py-0.5 text-xs font-black text-[#5b3d1e]">{event.badge}</span>
         </div>
       )}
       <p className="text-sm font-black text-[#3b2a14]">🏆 Bảng Vàng Chăm Chỉ Theo Khối</p>
@@ -46,7 +46,7 @@ export function LeaderboardModal({ open, onOpenChange, inline, boards, myGrade, 
                 <span className={cn("w-7 text-sm font-black", r.rank === 1 ? "text-[#b4531a]" : "text-[#7a5a35]")}>#{r.rank}</span>
                 <Link href={`/profile/${r.userId}`} className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-black text-[#3b2a14]">{r.name || "Học sinh"}{r.userId === currentUserId ? " (Bạn)" : ""}</span>
-                  <span className="block text-[11px] font-semibold text-[#7a5a35]">{r.levelName}</span>
+                  <span className="block text-xs font-semibold text-[#7a5a35]">{r.levelName}</span>
                 </Link>
                 <span className="shrink-0 text-sm font-black text-[#b4531a] tabular-nums">💰 {r.xu.toLocaleString("vi-VN")}</span>
               </li>

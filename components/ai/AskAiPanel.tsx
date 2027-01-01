@@ -256,16 +256,16 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
         dragOver && "ring-4 ring-blue-300",
       )}
     >
-      <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+      <div className="flex items-center gap-2 px-4 py-3 bg-blue-600 text-white">
         <Sparkles className="w-5 h-5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <div className="font-black text-sm leading-tight">Anh Đức hỗ trợ</div>
-          <div className="text-[11px] font-semibold text-blue-100 truncate" title={initial?.label}>
+          <div className="font-extrabold text-sm leading-tight">Anh Đức hỗ trợ</div>
+          <div className="text-xs font-semibold text-blue-100 truncate" title={initial?.label}>
             {initial?.label ? initial.label : "Bài này anh giảng ở video nào?"}
           </div>
         </div>
         {status && aiOn && (
-          <span className={cn("text-[11px] font-bold rounded-full px-2 py-1 shrink-0", noQuota ? "bg-amber-300 text-amber-950" : "bg-white/15")} title="Lượt hỏi AI còn lại hôm nay" data-testid="ai-remaining">
+          <span className={cn("text-xs font-bold rounded-full px-2 py-1 shrink-0", noQuota ? "bg-amber-300 text-amber-950" : "bg-white/15")} title="Lượt hỏi AI còn lại hôm nay" data-testid="ai-remaining">
             {status.remaining}/{status.limit} lượt
           </span>
         )}
@@ -276,16 +276,16 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
 
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3 text-sm" aria-live="polite">
         {!result && !busy && notice && (
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-[13px] font-semibold text-amber-900" data-testid="ai-notice" role="status">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-semibold text-amber-900" data-testid="ai-notice" role="status">
             {notice}
           </div>
         )}
         {!result && !busy && !notice && (
-          <div className="text-slate-600 text-[13px] leading-relaxed" data-testid="ai-intro">
+          <div className="text-slate-600 text-sm leading-relaxed" data-testid="ai-intro">
             <p className="font-bold text-slate-800">{question ? "Thầy chưa nối video cho câu này." : "Gõ đề bài hoặc chụp ảnh đề."}</p>
-            {!question && <p className="mt-1 text-[12px] text-slate-500">Ví dụ: “Xét tính đơn điệu của hàm số y = x^3 - 3x^2 + 2”</p>}
+            {!question && <p className="mt-1 text-xs text-slate-500">Ví dụ: “Xét tính đơn điệu của hàm số y = x^3 - 3x^2 + 2”</p>}
             {aiOn && <p className="mt-1">{question && !file ? "Gõ đề bài hoặc gửi ảnh chụp câu này — " : ""}AI gợi ý hướng giải và chỉ đúng đoạn video thầy đã giảng dạng đó, bấm là phát đúng phút.</p>}
-            {aiOn && <p className="mt-1 text-[12px] text-slate-500">AI chỉ gợi ý; lời giải chuẩn là của thầy trong video.</p>}
+            {aiOn && <p className="mt-1 text-xs text-slate-500">AI chỉ gợi ý; lời giải chuẩn là của thầy trong video.</p>}
           </div>
         )}
         {busy && (
@@ -302,22 +302,22 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
         )}
         {result && !busy && (
           <div className="space-y-3" data-testid="ai-result">
-            {result.at && <div className="text-[11px] font-bold text-slate-400">Lượt hỏi lúc {hhmm(result.at)}</div>}
+            {result.at && <div className="text-xs font-bold text-slate-400">Lượt hỏi lúc {hhmm(result.at)}</div>}
             {result.problem && (
               <div className="rounded-2xl bg-slate-50 border border-slate-100 p-3">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-1">{result.at ? "Đề đã hỏi" : "AI đọc đề là"}</div>
+                <div className="text-xs font-bold text-slate-400 mb-1">{result.at ? "Đề đã hỏi" : "AI đọc đề là"}</div>
                 <MathText text={result.problem} className="text-slate-700" />
               </div>
             )}
             {result.kind === "map" && !result.at && (
               <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-3 py-2.5 space-y-2" data-testid="ai-mapped-note">
-                <p className="text-[13px] font-semibold text-emerald-800">Thầy đã nối sẵn câu này với đoạn video bên dưới — xem không tốn lượt.</p>
+                <p className="text-sm font-semibold text-emerald-800">Thầy đã nối sẵn câu này với đoạn video bên dưới — xem không tốn lượt.</p>
                 {canAttach && (
                   <button
                     type="button"
                     onClick={() => void submit({ guide: true })}
                     data-testid="ai-guide-btn"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-200 px-3 py-2 text-[13px] font-black text-emerald-800 hover:bg-emerald-100"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-emerald-200 px-3 py-2 text-sm font-extrabold text-emerald-800 hover:bg-emerald-100"
                   >
                     <Lightbulb className="w-4 h-4" /> Gợi ý hướng giải <span className="font-semibold text-emerald-600">(1 lượt)</span>
                   </button>
@@ -326,7 +326,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             )}
             {guideLines.length > 0 && (
               <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3" data-testid="ai-guide">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-amber-700 mb-1">Gợi ý hướng giải</div>
+                <div className="text-xs font-bold text-amber-700 mb-1">Gợi ý hướng giải</div>
                 <ul className="space-y-1 text-slate-800 leading-relaxed">
                   {guideLines.map((l, i) => (
                     <li key={i} className="flex gap-2">
@@ -339,7 +339,7 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
             )}
             {result.videos.length > 0 ? (
               <div className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Xem anh giảng</div>
+                <div className="text-xs font-bold text-blue-700">Xem anh giảng</div>
                 {result.videos.map((v) => (
                   <VideoCard key={v.segmentId} video={v} onPlay={(x) => play(x, result.logId)} />
                 ))}
@@ -371,8 +371,8 @@ export function AskAiPanel({ onClose, initial }: { onClose: () => void; initial:
                       }}
                       className={cn("w-full text-left rounded-xl px-3 py-2 hover:bg-blue-50 border", result?.logId === h.id ? "border-blue-200 bg-blue-50/60" : "border-transparent bg-slate-50")}
                     >
-                      <span className="block text-[13px] text-slate-700 line-clamp-2">{h.inputText ? <MathText text={h.inputText} /> : h.videos[0]?.title || "Câu trong đề"}</span>
-                      <span className="block text-[11px] text-slate-400 mt-0.5">
+                      <span className="block text-sm text-slate-700 line-clamp-2">{h.inputText ? <MathText text={h.inputText} /> : h.videos[0]?.title || "Câu trong đề"}</span>
+                      <span className="block text-xs text-slate-400 mt-0.5">
                         {hhmm(h.createdAt)} · {h.videos.length ? `${h.videos.length} video` : "chưa có video"}
                         {!h.usedAi && " · thầy nối sẵn"}
                       </span>

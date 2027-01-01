@@ -70,7 +70,7 @@ export function WeeklyStreakHeatmap({
           </span>
         </div>
 
-        <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+        <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
           Dữ liệu thực
         </span>
       </div>

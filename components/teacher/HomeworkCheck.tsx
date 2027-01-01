@@ -124,18 +124,18 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
 
   const lesson = lessons.find((l) => l.id === lessonId);
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4" data-testid="homework-check">
+    <div className="flex flex-col gap-4" data-testid="homework-check">
       <div className="grid gap-3 rounded-3xl border border-slate-200/70 bg-white p-4 shadow-sm sm:grid-cols-2">
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-semibold text-slate-500">
           Lớp
-          <select value={classId ?? ""} data-testid="hc-class" onChange={(e) => go(e.target.value || null, null)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800">
+          <select value={classId ?? ""} data-testid="hc-class" onChange={(e) => go(e.target.value || null, null)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800">
             <option value="">— Chọn lớp —</option>
             {classes.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.students} HS)</option>)}
           </select>
         </label>
-        <label className="text-xs font-bold text-slate-500">
+        <label className="text-xs font-semibold text-slate-500">
           Bài tập về nhà
-          <select value={lessonId ?? ""} disabled={!classId} data-testid="hc-lesson" onChange={(e) => go(classId, e.target.value || null)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 disabled:opacity-50">
+          <select value={lessonId ?? ""} disabled={!classId} data-testid="hc-lesson" onChange={(e) => go(classId, e.target.value || null)} className="mt-1 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 disabled:opacity-50">
             <option value="">{classId ? (options.length ? "— Chọn bài (mới nhất ở trên) —" : lessons.length ? "Không có bài trong 30 ngày gần đây" : "Lớp chưa có bài tập về nhà") : "Chọn lớp trước"}</option>
             {options.map((l) => (
               <option key={l.id} value={l.id}>
@@ -145,7 +145,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
           </select>
         </label>
         {classId && oldCount > 0 && (
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-500 sm:col-span-2">
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-500 sm:col-span-2">
             <input type="checkbox" checked={showOld} data-testid="hc-show-old" onChange={(e) => setShowOld(e.target.checked)} className="h-4 w-4" />
             Hiện cả {oldCount} bài cũ hơn 30 ngày
             <span className="font-semibold text-slate-400">· 💻 làm online · ⏰ đã đặt hạn</span>
@@ -156,13 +156,13 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
       {list && lesson && (
         <>
           <div className="flex flex-wrap items-end gap-2 rounded-3xl border border-sky-200 bg-sky-50 p-4" data-testid="hc-deadline">
-            <label className="min-w-[200px] flex-1 text-xs font-bold text-sky-800">
+            <label className="min-w-[200px] flex-1 text-xs font-semibold text-sky-800">
               <span className="flex items-center gap-1"><CalendarClock className="h-4 w-4" /> Hạn nộp của lớp (giờ Việt Nam)</span>
-              <input type="datetime-local" value={due} data-testid="hc-due" onChange={(e) => setDue(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm font-bold text-slate-800" />
+              <input type="datetime-local" value={due} data-testid="hc-due" onChange={(e) => setDue(e.target.value)} className="mt-1 h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm font-semibold text-slate-800" />
             </label>
-            <button type="button" disabled={pending || !due} data-testid="hc-due-save" onClick={() => saveDue(due)} className="h-11 rounded-xl bg-sky-600 px-4 text-sm font-black text-white disabled:opacity-50">Lưu hạn</button>
-            {savedDue && <button type="button" disabled={pending} onClick={() => saveDue(null)} className="h-11 rounded-xl border border-sky-300 bg-white px-3 text-sm font-bold text-sky-700">Bỏ hạn</button>}
-            <p className="w-full text-[12px] font-semibold text-sky-800">
+            <button type="button" disabled={pending || !due} data-testid="hc-due-save" onClick={() => saveDue(due)} className="h-11 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Lưu hạn</button>
+            {savedDue && <button type="button" disabled={pending} onClick={() => saveDue(null)} className="h-11 rounded-xl border border-sky-300 bg-white px-3 text-sm font-semibold text-sky-700">Bỏ hạn</button>}
+            <p className="w-full text-xs font-semibold text-sky-800">
               {savedDue ? (
                 <>Nộp {list.online ? "(làm online hoặc nộp ảnh) " : ""}trước <b>{vnText(savedDue)}</b> được <b>+{xu.submit} xu</b> (lần nộp đầu); nộp sau hạn không được xu.</>
               ) : lesson.fresh ? (
@@ -180,7 +180,7 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
                 <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tên học sinh…" data-testid="hc-search" className="h-11 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm font-semibold" />
               </div>
               {([["all", `Tất cả ${rows.length}`], ["todo", `Chưa duyệt ${rows.length - done}`], ["done", `Đã duyệt ${done}`]] as const).map(([k, label]) => (
-                <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className={cn("h-9 rounded-full border px-3 text-xs font-black", only === k ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>
+                <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)} className={cn("h-9 rounded-full border px-3 text-xs font-semibold", only === k ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-600")}>{label}</button>
               ))}
             </div>
             <p className="text-xs font-semibold text-slate-500">{lesson.course} · {lesson.chapter} · <b className="text-slate-700">{lesson.title}</b> — {submitted}/{rows.length} bạn đã {list.online ? "làm / nộp" : "nộp ảnh"} online.</p>
@@ -188,8 +188,8 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
               {shown.map((r) => (
                 <li key={r.id} data-testid="hc-row" data-user={r.id} data-level={r.level ?? ""} className="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-black text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-[11px] font-bold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}{r.approved && unpaid.has(r.id) && <span className="ml-1 text-[11px] font-bold text-amber-600">(mức này chưa được xu — bấm lại để cộng)</span>}</p>
-                    <p className="text-[12px] font-semibold">
+                    <p className="truncate text-sm font-extrabold text-slate-800">{r.name}{!r.approved && <span className="ml-1 text-xs font-semibold text-amber-600">(chưa duyệt TK — không cộng xu)</span>}{r.approved && unpaid.has(r.id) && <span className="ml-1 text-xs font-semibold text-amber-600">(mức này chưa được xu — bấm lại để cộng)</span>}</p>
+                    <p className="text-xs font-semibold">
                       {r.doneAt && (
                         <span className={cn("mr-2", r.doneLate ? "text-rose-600" : "text-emerald-700")} data-testid="hc-done">
                           💻 Làm {vnText(r.doneAt)}{r.score !== null ? ` · ${String(Math.round(r.score * 100) / 100).replace(".", ",")}đ` : ""} · {r.doneLate ? "trễ hạn" : "đúng hạn"}
@@ -212,10 +212,10 @@ export function HomeworkCheck({ classes, classId, lessons, lessonId, list, xu }:
                           aria-pressed={on}
                           data-testid={`hc-${L.level}`}
                           onClick={() => review(r, L.level)}
-                          className={cn("flex h-12 flex-col items-center justify-center rounded-xl border-2 px-1 text-[12px] font-black leading-tight transition active:scale-95", on ? L.on : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}
+                          className={cn("flex h-12 flex-col items-center justify-center rounded-xl border-2 px-1 text-xs font-semibold leading-tight transition active:scale-95", on ? L.on : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}
                         >
                           <span className="flex items-center gap-0.5">{on && <Check className="h-3.5 w-3.5" />}{L.label}</span>
-                          <span className={cn("text-[11px]", on ? "text-white/90" : "text-slate-400")}>{L.xu ? `+${L.xu}` : "0"} xu</span>
+                          <span className={cn("text-xs", on ? "text-white/90" : "text-slate-400")}>{L.xu ? `+${L.xu}` : "0"} xu</span>
                         </button>
                       );
                     })}

@@ -39,8 +39,8 @@ function Featured({ ids, avatar }: { ids: string[]; avatar: AvatarConfig }) {
           <div key={id} className="flex items-center gap-2 rounded-2xl border-2 border-white/25 bg-white/10 p-1.5 backdrop-blur-sm">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#fffaf0]"><ItemThumb itemId={id} avatar={avatar} size={40} /></span>
             <span className="min-w-0">
-              <span className={cn("block text-[10px] font-black", it.rarity === "legendary" ? "text-[#ffd84d]" : "text-[#d8c4ff]")}>{it.rarity === "legendary" ? "👑" : "🔮"} {RARITY_LABEL[it.rarity]}</span>
-              <span className="line-clamp-2 block text-[11px] font-bold leading-tight text-white">{it.name}</span>
+              <span className={cn("block text-xs font-black", it.rarity === "legendary" ? "text-[#ffd84d]" : "text-[#d8c4ff]")}>{it.rarity === "legendary" ? "👑" : "🔮"} {RARITY_LABEL[it.rarity]}</span>
+              <span className="line-clamp-2 block text-xs font-bold leading-tight text-white">{it.name}</span>
             </span>
           </div>
         );
@@ -80,9 +80,9 @@ export function GachaModal({
       <div className="gacha-stage relative overflow-hidden rounded-[1.25rem] border-[2.5px] border-[#2a1b4a] p-3 sm:p-4" data-testid="gacha-stage" data-phase={g.phase}>
         <span aria-hidden className="gacha-stars" />
         <div className="relative flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setShowRates((v) => !v)} data-testid="gacha-rates" className="btn-pill px-2.5 py-1 text-[11px]">📊 Tỉ lệ rơi</button>
-          <span className="hidden rounded-full border border-[#ffd84d]/60 bg-white/10 px-3 py-0.5 text-[11px] font-black text-[#ffe9a8] sm:inline">✨ Săn cực phẩm Huyền thoại ✨</span>
-          <span className="rounded-full border-2 border-[#5b3d1e] bg-white px-2.5 py-0.5 text-[11px] font-black text-[#3b2a14]" data-testid="gacha-pity">
+          <button type="button" onClick={() => setShowRates((v) => !v)} data-testid="gacha-rates" className="btn-pill px-2.5 py-1 text-xs">📊 Tỉ lệ rơi</button>
+          <span className="hidden rounded-full border border-[#ffd84d]/60 bg-white/10 px-3 py-0.5 text-xs font-black text-[#ffe9a8] sm:inline">✨ Săn cực phẩm Huyền thoại ✨</span>
+          <span className="rounded-full border-2 border-[#5b3d1e] bg-white px-2.5 py-0.5 text-xs font-black text-[#3b2a14]" data-testid="gacha-pity">
             Bảo hiểm: <span className="text-[#ef5a3c]">{g.pity}/{g.pityMax}</span> 🐾
           </span>
         </div>
@@ -103,14 +103,14 @@ export function GachaModal({
             {g.phase === "reveal" && res && (
               <div data-testid="gacha-result" data-rarity={res.outcome.rarity} className="animate-flip-in w-full max-w-[260px] rounded-[1.25rem] border-[3px] border-[#5b3d1e] bg-[#fffaf0] p-3 shadow-[0_6px_0_0_#5b3d1e]">
                 <p className="text-lg font-black text-[#b4531a]">🎉 CHÚC MỪNG! 🎉</p>
-                <span className={cn("mt-1 inline-block rounded-full border border-[#5b3d1e]/40 px-2 py-0.5 text-[10px] font-black", BAND[res.outcome.rarity].chip)}>
+                <span className={cn("mt-1 inline-block rounded-full border border-[#5b3d1e]/40 px-2 py-0.5 text-xs font-black", BAND[res.outcome.rarity].chip)}>
                   {RARITY_LABEL[res.outcome.rarity]}{res.guaranteed ? " · bảo hiểm 🛡️" : ""}
                 </span>
                 <div className={cn("dots-bg mt-2 flex h-32 items-center justify-center rounded-xl border-2 border-dashed border-[#5b3d1e]/30", BAND[res.outcome.rarity].art)} style={{ "--dot": "rgba(91,61,30,.14)" } as React.CSSProperties}>
                   <span className="animate-float flex h-full w-full items-center justify-center"><PrizeArt outcome={res.outcome} avatar={avatar} /></span>
                 </div>
                 <p className="mt-2 text-[15px] font-black text-[#3b2a14]">{describeOutcome(res.outcome)}</p>
-                {res.outcome.kind === "item" && !res.outcome.duplicate && <p className="text-[11px] font-semibold text-[#1f6b22]">Đã vào túi đồ ✨</p>}
+                {res.outcome.kind === "item" && !res.outcome.duplicate && <p className="text-xs font-semibold text-[#1f6b22]">Đã vào túi đồ ✨</p>}
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <button type="button" onClick={() => { play("click"); g.reset(); }} className="btn-pill btn-pill-red px-2 py-1.5 text-[12px]" data-testid="gacha-again">🌠 Mở tiếp</button>
                   <button type="button" onClick={() => { play("click"); g.reset(); onOpenChange(false); }} className="btn-pill btn-pill-yellow px-2 py-1.5 text-[12px]">Tuyệt vời!</button>
@@ -126,7 +126,7 @@ export function GachaModal({
                 <p className="text-center text-sm font-black text-white">📊 Tỉ lệ cầu nguyện hộp bí ẩn</p>
                 <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(["xu", "gem"] as ChestId[]).map((id) => (
-                    <div key={id} className="rounded-xl border-2 border-[#5b3d1e] bg-[#fffaf0] p-2 text-[11px]">
+                    <div key={id} className="rounded-xl border-2 border-[#5b3d1e] bg-[#fffaf0] p-2 text-xs">
                       <p className="font-black text-[#3b2a14]">{id === "xu" ? `🎁 Hộp Sao Mèo (${xuCost} xu)` : `💎 Hộp Tinh Tú VIP (${gemCost} KC)`}</p>
                       {ratesTable(id).map((r) => (
                         <p key={r.rarity} className="flex justify-between font-bold text-[#5b3d1e]"><span>{RARITY_LABEL[r.rarity]}</span><span className="tabular-nums">{r.percent}%</span></p>
@@ -134,8 +134,8 @@ export function GachaModal({
                     </div>
                   ))}
                 </div>
-                <p className="mt-1.5 text-center text-[10px] font-semibold text-[#e9ddff]">Kết quả tính ở máy chủ. Trúng đồ đã có thì được trả lại xu theo bậc.</p>
-                <div className="mt-2 text-center"><button type="button" onClick={() => setShowRates(false)} className="btn-pill btn-pill-yellow px-3 py-1 text-[11px]">Đóng bảng tỉ lệ</button></div>
+                <p className="mt-1.5 text-center text-xs font-semibold text-[#e9ddff]">Kết quả tính ở máy chủ. Trúng đồ đã có thì được trả lại xu theo bậc.</p>
+                <div className="mt-2 text-center"><button type="button" onClick={() => setShowRates(false)} className="btn-pill btn-pill-yellow px-3 py-1 text-xs">Đóng bảng tỉ lệ</button></div>
               </div>
             </div>
           )}
@@ -148,15 +148,15 @@ export function GachaModal({
         <button type="button" data-testid="pray-xu" disabled={busy || !canEarn || g.left === 0} onClick={() => g.open("xu")} className="btn-pill btn-pill-yellow btn-shine relative flex-col gap-0 py-2 text-sm">
           <span aria-hidden className="sparkle -right-1 -top-1" />
           <span className="inline-flex items-center gap-1">{g.pending && g.chest === "xu" ? <Loader2 className="h-4 w-4 animate-spin" /> : "🌠"} Cầu Nguyện Hộp Sao</span>
-          <span className="text-[11px] font-bold text-[#5b3d1e]" data-testid="pray-xu-left">💰 {xuCost} Xu · còn {g.left}/{g.limit} hôm nay</span>
+          <span className="text-xs font-bold text-[#5b3d1e]" data-testid="pray-xu-left">💰 {xuCost} Xu · còn {g.left}/{g.limit} hôm nay</span>
         </button>
         <button type="button" data-testid="pray-gem" disabled={busy || !canEarn} onClick={() => g.open("gem")} className="btn-pill btn-pill-blue btn-shine relative flex-col gap-0 py-2 text-sm">
           <span aria-hidden className="sparkle sparkle-2 -right-1 -top-1" />
           <span className="inline-flex items-center gap-1">{g.pending && g.chest === "gem" ? <Loader2 className="h-4 w-4 animate-spin" /> : "✨"} Cầu Nguyện Tinh Tú VIP</span>
-          <span className="text-[11px] font-bold text-[#0b2a44]">💎 {gemCost} Kim Cương · không có Phổ thông</span>
+          <span className="text-xs font-bold text-[#0b2a44]">💎 {gemCost} Kim Cương · không có Phổ thông</span>
         </button>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[#7a5a35]">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#7a5a35]">
         <span data-testid="gacha-wallet">💰 {g.wallet.balance.toLocaleString("vi-VN")} xu · 💎 {g.wallet.gems} KC</span>
         {!canEarn && <span className="text-[#b4531a]">Tài khoản cần được thầy duyệt mới mở được hộp.</span>}
         <Link href="/rewards/gacha" className="underline decoration-dotted">Lịch sử mở hộp →</Link>

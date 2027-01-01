@@ -40,7 +40,7 @@ export default async function StudentAnalyticsPage({
   return (
     <div className="p-6 space-y-8 max-w-5xl mx-auto">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center gap-6 bg-white p-6 rounded-[32px] border border-slate-100 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center gap-6 bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
           <BackButton fallbackUrl={`/teacher/courses/${courseId}/analytics`} />
           <div className="flex items-center gap-4 min-w-0">
             <div className="w-16 h-16 shrink-0 rounded-2xl overflow-hidden border border-slate-100 shadow-sm">
@@ -51,8 +51,8 @@ export default async function StudentAnalyticsPage({
               />
             </div>
             <div className="min-w-0">
-              <h1 className="text-2xl font-black text-slate-900 tracking-tight">{data.student.name}</h1>
-              <p className="text-xs font-black uppercase text-slate-400 tracking-widest mt-1 break-all">
+              <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">{data.student.name}</h1>
+              <p className="text-xs font-semibold text-slate-400 mt-1 break-all">
                 {data.student.email}
               </p>
             </div>
@@ -61,8 +61,8 @@ export default async function StudentAnalyticsPage({
 
         {/* Chart */}
         {chartData.length > 0 && (
-          <div className="bg-white p-8 rounded-[32px] border border-slate-100 shadow-sm">
-            <h2 className="text-sm font-black uppercase text-slate-900 tracking-tight mb-6">Phong độ học tập</h2>
+          <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm">
+            <h2 className="text-sm font-semibold text-slate-900 tracking-tight mb-6">Phong độ học tập</h2>
             <div className="h-[300px]">
               <StudentProgressChart data={chartData} />
             </div>
@@ -70,9 +70,9 @@ export default async function StudentAnalyticsPage({
         )}
 
         {/* Timeline/List */}
-        <div className="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
            <div className="p-6 border-b border-slate-50 bg-slate-50/50">
-             <h2 className="text-sm font-black uppercase text-slate-900 tracking-tight">Chi tiết bài làm</h2>
+             <h2 className="text-sm font-semibold text-slate-900 tracking-tight">Chi tiết bài làm</h2>
            </div>
            <div className="divide-y divide-slate-50">
              {data.progress.map((item: any, index: number) => (
@@ -92,7 +92,7 @@ export default async function StudentAnalyticsPage({
                          Nộp bài lúc: {format(new Date(item.completedAt), "HH:mm, dd/MM/yyyy", { locale: vi })}
                        </div>
                      ) : (
-                       <span className="text-[10px] font-black uppercase tracking-widest text-blue-400 mt-1 block">Chưa làm</span>
+                       <span className="text-xs font-semibold text-blue-400 mt-1 block">Chưa làm</span>
                      )}
                    </div>
                  </div>
@@ -101,13 +101,13 @@ export default async function StudentAnalyticsPage({
                    <div className="text-right">
                      {item.score !== null ? (
                        <span className={cn(
-                         "text-xl font-black",
+                         "text-xl font-extrabold",
                          item.score >= 8 ? "text-emerald-600" : item.score >= 5 ? "text-blue-600" : "text-orange-600"
                        )}>
                          {Number(item.score).toFixed(2)}đ
                        </span>
                      ) : (
-                       <span className="text-xl font-black text-slate-300">--</span>
+                       <span className="text-xl font-extrabold text-slate-300">--</span>
                      )}
                    </div>
                    

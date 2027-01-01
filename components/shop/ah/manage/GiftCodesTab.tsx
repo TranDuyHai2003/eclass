@@ -77,7 +77,7 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
         <label>
           <span className={LABEL}>Mã tự đặt (để trống → web tạo mã ngẫu nhiên)</span>
           <input value={customCode} maxLength={MAX_CODE_LENGTH + 4} placeholder="VD: CHAMNGOAN" data-testid="giftcode-custom" onChange={(e) => setCustomCode(e.target.value.toUpperCase())} className={cn(FIELD, "mt-1 font-mono tracking-wider")} />
-          {customCode && !codeLengthOk(custom) && <span className="mt-0.5 block text-[11px] font-bold text-[#b83d27]">{MIN_CODE_LENGTH}–{MAX_CODE_LENGTH} chữ / số, không dấu.</span>}
+          {customCode && !codeLengthOk(custom) && <span className="mt-0.5 block text-xs font-bold text-[#b83d27]">{MIN_CODE_LENGTH}–{MAX_CODE_LENGTH} chữ / số, không dấu.</span>}
         </label>
         <div className="grid grid-cols-2 gap-2.5">
           <label>
@@ -154,10 +154,10 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
               {shown.map((u) => (
                 <li key={u.code} className="flex items-center gap-2 rounded-[12px] border-2 border-[#efe3cc] bg-white px-3 py-1.5">
                   <span className="font-mono text-sm font-black tracking-wider">{u.code}</span>
-                  <span className="line-clamp-1 min-w-0 text-[11px] font-bold text-[#6e4722]">
+                  <span className="line-clamp-1 min-w-0 text-xs font-bold text-[#6e4722]">
                     {u.amount.toLocaleString("vi-VN")} {unit(u.currency)}{u.maxUses > 1 ? ` · còn ${u.left}/${u.maxUses} lượt` : ""}{u.className ? ` · ${u.className}` : ""}
                   </span>
-                  <button type="button" onClick={() => navigator.clipboard?.writeText(u.code).then(() => { play("click"); toast.success(`Đã chép ${u.code}`); })} className="ml-auto shrink-0 cursor-pointer rounded-full border-2 border-[#d6c3a5] bg-[#fffdf8] px-2 py-0.5 text-[11px] font-black hover:border-[#241e1a]">Chép</button>
+                  <button type="button" onClick={() => navigator.clipboard?.writeText(u.code).then(() => { play("click"); toast.success(`Đã chép ${u.code}`); })} className="ml-auto shrink-0 cursor-pointer rounded-full border-2 border-[#d6c3a5] bg-[#fffdf8] px-2 py-0.5 text-xs font-black hover:border-[#241e1a]">Chép</button>
                 </li>
               ))}
             </ul>
@@ -179,7 +179,7 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
                   {b.expiresAt && ` · hạn ${fmtDate(b.expiresAt)}`}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-black">
                 <span className="rounded-full bg-[#d1fae5] px-2 py-0.5 text-[#065f46]">{b.used} lượt đã dùng</span>
                 <span className="rounded-full bg-[#e0f2fe] px-2 py-0.5 text-[#075985]">{b.active} mã còn dùng được</span>
                 <button type="button" onClick={() => printCodes(b.codes.filter((c) => c.isActive && c.usedCount < b.maxUses).map((c) => c.code), `${b.amount.toLocaleString("vi-VN")} ${unit(b.currency)} · ${b.note ?? "Thẻ quà tặng"}`)} className="ah-btn ah-cream h-8 px-2.5 text-xs">🖨️ In</button>
@@ -203,7 +203,7 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
                 {b.codes.map((c) => (
                   <li key={c.code} className={cn("rounded-[12px] border-2 px-2 py-1.5 font-mono text-xs font-black tracking-wider", c.usedCount >= b.maxUses ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46] line-through" : c.isActive ? "border-[#efe3cc] bg-white" : "border-[#efe3cc] bg-[#f5efe4] text-[#9e8b74] line-through")}>
                     {c.code}
-                    {c.users.length > 0 && <span className="block truncate font-sans text-[10px] font-bold text-[#6e4722] no-underline">{c.users.join(", ")}</span>}
+                    {c.users.length > 0 && <span className="block truncate font-sans text-xs font-bold text-[#6e4722] no-underline">{c.users.join(", ")}</span>}
                   </li>
                 ))}
               </ul>

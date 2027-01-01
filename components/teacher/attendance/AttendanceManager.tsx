@@ -72,16 +72,13 @@ export function AttendanceManager(p: AttendanceManagerProps) {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Đầu trang */}
-      <div className="bg-white p-6 sm:p-8 rounded-[2.5rem] border border-blue-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="flex flex-col gap-2">
-          <div className="w-12 h-12 bg-[#2563EB] rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-200 mb-1">
-            <CalendarCheck className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-800 uppercase tracking-tight">Điểm danh &amp; Lịch học</h1>
-          <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Phụ huynh xem được điểm danh và ghi chú qua app</p>
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">Điểm danh và lịch học</h1>
+          <p className="text-sm text-slate-500">Phụ huynh xem được điểm danh và ghi chú qua app</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
-          <label className="flex items-center gap-2 text-sm font-bold text-slate-600 min-w-0">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-600 min-w-0">
             Lớp
             <select
               value={p.classId ?? ""}
@@ -111,13 +108,13 @@ export function AttendanceManager(p: AttendanceManagerProps) {
                 aria-selected={p.tab === t.id}
                 onClick={() => go({ tab: t.id })}
                 className={cn(
-                  "flex items-center gap-2 rounded-xl px-4 h-10 text-sm font-extrabold transition-colors",
+                  "flex items-center gap-2 whitespace-nowrap rounded-xl px-4 max-sm:flex-1 max-sm:justify-center max-sm:px-2 h-10 text-sm font-semibold transition-colors",
                   p.tab === t.id ? "bg-white text-blue-700 shadow-sm" : "text-slate-500 hover:text-slate-800",
                 )}
               >
-                <t.icon className="w-4 h-4" /> {t.label}
+                <t.icon className="w-4 h-4 max-sm:hidden" /> {t.label}
                 {t.id === "leaves" && pendingLeaves > 0 && (
-                  <span className="min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-[11px] leading-5 text-white" data-testid="leaves-badge">
+                  <span className="min-w-5 h-5 rounded-full bg-rose-500 px-1.5 text-xs leading-5 text-white" data-testid="leaves-badge">
                     {pendingLeaves}
                   </span>
                 )}
@@ -128,7 +125,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
       </div>
 
       {!cls || !p.roster ? (
-        <div className="bg-white p-8 rounded-[2.5rem] border border-blue-100 text-slate-500 font-semibold">
+        <div className="bg-white p-8 rounded-3xl border border-blue-100 text-slate-500 font-semibold">
           Chưa có lớp nào. Tạo lớp ở <span className="font-bold">Quản lý Lớp học</span> rồi xếp học sinh vào lớp.
         </div>
       ) : p.tab === "schedule" ? (
@@ -155,7 +152,7 @@ export function AttendanceManager(p: AttendanceManagerProps) {
                 {p.todaySaved ? ` · đã điểm danh lúc ${formatVnTime(p.todaySaved)}` : " · chưa điểm danh"}
               </div>
               {!p.todaySaved && p.day !== p.today && (
-                <button onClick={() => go({ day: p.today, month: p.today.slice(0, 7) })} className="h-10 rounded-xl bg-amber-500 px-4 text-sm font-extrabold text-white hover:bg-amber-600">
+                <button onClick={() => go({ day: p.today, month: p.today.slice(0, 7) })} className="h-10 rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700">
                   Điểm danh hôm nay
                 </button>
               )}
@@ -216,17 +213,17 @@ function MonthCalendar(p: {
   const lead = weekdayOf(days[0]) - 1;
   const canNext = p.month < p.today.slice(0, 7);
   return (
-    <div className="bg-white p-5 rounded-[2rem] border border-blue-100 shadow-sm" data-testid="month-calendar">
+    <div className="bg-white p-5 rounded-3xl border border-blue-100 shadow-sm" data-testid="month-calendar">
       <div className="flex items-center justify-between mb-3">
         <button onClick={() => p.onPickMonth(addMonths(p.month, -1))} className="h-9 w-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50" aria-label="Tháng trước">
           <ChevronLeft className="w-4 h-4" />
         </button>
-        <div className="font-black text-slate-800">{formatMonth(p.month)}</div>
+        <div className="font-extrabold text-slate-800">{formatMonth(p.month)}</div>
         <button onClick={() => canNext && p.onPickMonth(addMonths(p.month, 1))} disabled={!canNext} className="h-9 w-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-slate-50 disabled:opacity-30" aria-label="Tháng sau">
           <ChevronRight className="w-4 h-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-black uppercase text-slate-400 mb-1">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-400 mb-1">
         {([1, 2, 3, 4, 5, 6, 7] as Weekday[]).map((w) => (
           <div key={w}>{WEEKDAY_SHORT[w]}</div>
         ))}
@@ -258,7 +255,7 @@ function MonthCalendar(p: {
               data-day={d}
               data-state={m ? "saved" : cancelled.has(d) ? "cancelled" : unmarkedSet.has(d) ? "unmarked" : extra.has(d) ? "extra" : undefined}
               className={cn(
-                "relative h-10 rounded-xl text-sm font-bold border-2 transition-colors",
+                "relative h-10 rounded-xl text-sm font-semibold border-2 transition-colors",
                 m ? "bg-blue-600 border-blue-600 text-white hover:bg-blue-700" : "border-transparent text-slate-700 hover:bg-slate-100",
                 !m && unmarkedSet.has(d) && "border-orange-400 text-orange-700 bg-orange-50",
                 !m && cancelled.has(d) && "line-through text-rose-500 bg-rose-50",
@@ -269,17 +266,17 @@ function MonthCalendar(p: {
               )}
             >
               {Number(d.slice(8))}
-              {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-[10px] leading-4 px-1 text-white">{absent}</span>}
+              {m && absent > 0 && <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-rose-500 text-xs leading-4 px-1 text-white">{absent}</span>}
               {!m && !unmarkedSet.has(d) && scheduledOn(d) && <span className="absolute bottom-1 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-slate-400" />}
             </button>
           );
         })}
       </div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-500">
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-500">
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-blue-600" /> đã điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-orange-400 bg-orange-50" /> có lịch, chưa điểm danh</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-rose-500" /> số bạn nghỉ</span>
-        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-50 text-rose-500 line-through text-[9px] leading-3 text-center">1</span> lớp nghỉ</span>
+        <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-rose-50 text-rose-500 line-through text-xs leading-3 text-center">1</span> lớp nghỉ</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded border-2 border-emerald-300 bg-emerald-50" /> học bù</span>
       </div>
     </div>

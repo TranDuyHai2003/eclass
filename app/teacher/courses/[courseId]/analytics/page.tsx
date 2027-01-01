@@ -42,7 +42,7 @@ export default async function CourseAnalyticsPage({
   const data = await getCourseProgressMatrix(courseId, month, year, undefined, classId);
 
   return (
-    <div className="p-6 space-y-8">
+    <div className="space-y-6">
       <AnalyticsHeader 
         courseTitle={course.title} 
         courseId={courseId}

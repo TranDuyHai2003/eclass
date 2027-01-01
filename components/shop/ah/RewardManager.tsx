@@ -105,7 +105,7 @@ export function RewardManager({ data, gameConfig, avatar, tab, onTab }: { data: 
         {tabs.map(([k, label, badge]) => (
           <button key={k} type="button" role="tab" aria-selected={current === k} data-testid={`mgr-tab-${k}`} onClick={() => { play("click"); onTab(k); }} className={cn("ah-btn relative h-10 shrink-0 px-3.5 text-[13px]", current === k ? "ah-coral" : "ah-cream")}>
             {label}
-            {!!badge && <span className="ml-1 rounded-full border-2 border-[#241e1a] bg-[#fbd048] px-1.5 text-[11px] leading-4 text-[#241e1a]">{badge}</span>}
+            {!!badge && <span className="ml-1 rounded-full border-2 border-[#241e1a] bg-[#fbd048] px-1.5 text-xs leading-4 text-[#241e1a]">{badge}</span>}
           </button>
         ))}
       </div>
@@ -195,7 +195,7 @@ function CatalogTab({ data }: { data: ShopAdminData }) {
             <div key={r.id} data-testid="mgr-card" data-title={r.title} data-active={r.isActive} className={cn("ah-pcard cursor-default", `r-${rar}`, !r.isActive && "opacity-60 grayscale-[0.5]")}>
               <span className="ah-phead ah-hand">{r.emoji ? `${r.emoji} ` : ""}{r.title}</span>
               <RewardArt title={r.title} kind={r.kind} imageUrl={r.imageUrl} stock={r.stock} limit={r.perStudentMonthlyLimit} />
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-extrabold text-[#6e4722]">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-[#6e4722]">
                 <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#241e1a] bg-[#fffdf8] px-2 py-0.5 text-[12px] text-[#241e1a]"><CoinDot size={12} /> {fmt(r.price)}</span>
                 <span>{r.stock === null ? "Không giới hạn" : `Còn ${r.stock}`}</span>
                 {r.perStudentMonthlyLimit && <span>· {r.perStudentMonthlyLimit}/tháng</span>}
@@ -265,7 +265,7 @@ function RewardEditor({ form, setForm, classes, pending, onSave }: {
                 {([["PHYSICAL", "🎁 Quà hiện vật", "Nhận tại lớp · chỉ học sinh offline"], ["VIRTUAL", "🎫 Thẻ đặc quyền", "Quyền lợi, cất vào Túi đồ"]] as const).map(([k, t, hint]) => (
                   <button key={k} type="button" aria-pressed={form.kind === k} data-testid={`ed-kind-${k}`} onClick={() => set({ kind: k, offlineOnly: k === "PHYSICAL" ? true : form.offlineOnly })} className={cn("cursor-pointer rounded-[14px] border-[2.5px] p-2.5 text-left", form.kind === k ? "border-[#241e1a] bg-[#fff1c9] shadow-[0_3px_0_#241e1a]" : "border-[#d6c3a5] bg-[#fffdf8]")}>
                     <span className="block text-sm font-black">{t}</span>
-                    <span className="block text-[11px] font-bold text-[#6e4722]">{hint}</span>
+                    <span className="block text-xs font-bold text-[#6e4722]">{hint}</span>
                   </button>
                 ))}
               </div>
@@ -296,7 +296,7 @@ function RewardEditor({ form, setForm, classes, pending, onSave }: {
               <label><span className={label}>Số lượng</span><input data-testid="ed-stock" type="number" inputMode="numeric" min={0} value={form.stock ?? ""} placeholder="∞" onChange={(e) => set({ stock: num(e.target.value) })} className={field} /></label>
               <label><span className={label}>Mỗi bạn / tháng</span><input type="number" inputMode="numeric" min={0} value={form.perStudentMonthlyLimit ?? ""} placeholder="∞" onChange={(e) => set({ perStudentMonthlyLimit: num(e.target.value) })} className={field} /></label>
             </div>
-            <p className="-mt-1 text-[11px] font-bold text-[#6e4722]" data-testid="ed-price-hint">
+            <p className="-mt-1 text-xs font-bold text-[#6e4722]" data-testid="ed-price-hint">
               Nhập giá tiền thật → giá xu = tiền ÷ 3,6, làm tròn lên trăm{(() => { const v = form.kind === "PHYSICAL" ? form.costVnd : vndValue; return v ? ` (${v.toLocaleString("vi-VN")}đ → ${vndToXu(v).toLocaleString("vi-VN")} xu)` : ""; })()}. Mỗi bài tập làm tốt ≈ 500 xu. Độ hiếm tự theo giá: <b>{rar.label}</b>.
             </p>
             {classes.length > 0 && (
@@ -333,7 +333,7 @@ function RewardEditor({ form, setForm, classes, pending, onSave }: {
               </RewardArt>
               <span className="ah-btn ah-gold h-[42px] gap-2 text-[15px]"><CoinDot size={17} />{fmt(Number(form.price) || 0)} Xu</span>
             </div>
-            {!form.imageUrl && <p className="text-[11px] font-bold text-[#6e4722]">Không đăng ảnh thì tranh tự chọn theo tên quà (trà sữa, sổ, bút, sticker, bình nước, đèn, gấu bông, túi, tai nghe, vé…).</p>}
+            {!form.imageUrl && <p className="text-xs font-bold text-[#6e4722]">Không đăng ảnh thì tranh tự chọn theo tên quà (trà sữa, sổ, bút, sticker, bình nước, đèn, gấu bông, túi, tai nghe, vé…).</p>}
           </div>
         </div>
         <div className="flex shrink-0 justify-end gap-2 border-t-2 border-[#efe3cc] px-4 py-3 sm:px-5">

@@ -38,7 +38,7 @@ export function QuestBoard({ quests, equipped, pending, onEquip, onClose }: {
                 <div key={q.id} data-testid="quest-card" data-quest={q.id} data-open="true" className="flex flex-col gap-1.5 rounded-[18px] border-[2.5px] border-[#241e1a] p-3 shadow-[0_3px_0_#241e1a]" style={{ background: RAR_BG[item?.rarity ?? "common"] }}>
                   <b className="ah-hand text-[15px] leading-snug">{item?.name}</b>
                   <span className="text-[12px] font-bold text-[#6e4722]">{q.how}</span>
-                  <span className="text-[11px] font-extrabold text-[#9e6b3f]">
+                  <span className="text-xs font-extrabold text-[#9e6b3f]">
                     Mở ngày {dateVi(row.at)}{row.expiresAt ? ` · còn ${hoursLeft(row.expiresAt)} giờ` : ""}
                   </span>
                   <button type="button" disabled={pending || on} data-testid={`quest-equip-${q.id}`} onClick={() => { play("click"); onEquip(q.itemId); }} className={cn("ah-btn mt-auto h-9 text-[13px]", on ? "ah-mint" : "ah-cream")}>

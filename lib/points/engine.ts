@@ -1,6 +1,6 @@
 import type { Currency, PointSource } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getVietnamWeekStart, getWeekCode, VN_UTC_OFFSET_MS } from "@/lib/ranking/history-engine";
+import { VN_UTC_OFFSET_MS } from "@/lib/ranking/history-engine";
 import { AUTO_CAPPED_SOURCES, EARNING_SOURCES, POINTS, isPointsEnabled } from "./config";
 import { loadGameConfig } from "@/lib/game/game-config";
 
@@ -158,67 +158,6 @@ export async function revokeKey(tx: Tx, userId: string, key: string, reason: str
   const countsAsEarning = currency === "XU" && !!origin && (EARNING_SOURCES as readonly string[]).includes(origin.source);
   await writeEntry(tx, { userId, amount: -net, source: "REVOKE", key, reason, createdById, currency, countsAsEarning });
   return net;
-}
-
-/**
- * Cập nhật chuỗi tuần sau mỗi lần nộp bài. Tuần đạt khi có ≥ minActivities lần nộp trong tuần (giờ VN).
- * Lỡ đúng 1 tuần mà còn thẻ giữ chuỗi → tự dùng thẻ, chuỗi không đứt.
- * Trả về điểm thưởng mốc (nếu có).
- */
-/**
- * Số lần nộp bài trong tuần (từ Thứ Hai 00:00 giờ VN): mỗi đề đã nộp + mỗi bài tập về nhà nộp ảnh.
- * Rà soát 01/12/2026: trước đếm các dòng xu > 0 → nộp trễ / bài kiểm tra (0 xu từ 26/11) không được tính,
- * học sinh nộp 3 bài vẫn thấy "nộp thêm 2 bài", chuỗi tuần không lên.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function weekSubmissionCount(db: any, userId: string, weekStart: Date): Promise<number> {
-  const [tests, photos] = await Promise.all([
-    db.studentAttempt.findMany({ where: { userId, completedAt: { gte: weekStart } }, distinct: ["testId"], select: { testId: true } }),
-    db.homeworkSubmission.count({ where: { userId, createdAt: { gte: weekStart } } }),
-  ]);
-  return tests.length + photos;
-}
-
-export async function updateWeekStreak(tx: Tx, wallet: WalletRow, now: Date = new Date()) {
-  const thisWeek = getWeekCode(now);
-  if (wallet.lastStreakWeek === thisWeek) return 0;
-
-  const weekStart = getVietnamWeekStart(now);
-  const activities = await weekSubmissionCount(tx, wallet.userId, weekStart);
-  if (activities < POINTS.streak.minActivities) return 0;
-
-  let streak = 1;
-  let freezes = wallet.streakFreezes;
-  if (wallet.lastStreakWeek === getWeekCode(now, -1)) {
-    streak = wallet.weekStreak + 1;
-  } else if (wallet.lastStreakWeek === getWeekCode(now, -2) && freezes > 0) {
-    streak = wallet.weekStreak + 1;
-    freezes -= 1;
-  }
-  if (streak % 4 === 0) freezes = Math.min(POINTS.streak.maxFreezes, freezes + 1);
-
-  await tx.pointWallet.update({
-    where: { userId: wallet.userId },
-    data: {
-      weekStreak: streak,
-      bestWeekStreak: Math.max(wallet.bestWeekStreak, streak),
-      lastStreakWeek: thisWeek,
-      streakFreezes: freezes,
-    },
-  });
-
-  const bonus =
-    POINTS.streak.milestones[streak] ?? (streak > 12 && streak % 4 === 0 ? POINTS.streak.every4WeeksAfter12 : 0);
-  if (bonus > 0) {
-    await writeEntry(tx, {
-      userId: wallet.userId,
-      amount: bonus,
-      source: "STREAK",
-      key: `STREAK:${thisWeek}`,
-      reason: `Chuỗi ${streak} tuần học liên tiếp`,
-    });
-  }
-  return bonus;
 }
 
 /**

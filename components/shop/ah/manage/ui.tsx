@@ -11,7 +11,7 @@ export const FIELD =
   "h-11 w-full rounded-[14px] border-[2.5px] border-[#241e1a] bg-[#fffdf8] px-3 text-[15px] font-bold outline-none focus:ring-2 focus:ring-[#fbd048] disabled:opacity-60";
 export const LABEL = "text-xs font-black text-[#6e4722]";
 export const BOX = "rounded-[20px] border-[2.5px] border-[#241e1a] bg-[#fffdf8] shadow-[0_4px_0_#241e1a]";
-export const HINT = "text-[11px] font-bold text-[#6e4722]";
+export const HINT = "text-xs font-bold text-[#6e4722]";
 
 export type ActionResult = { success: boolean; message?: string; error?: string };
 

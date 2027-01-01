@@ -65,7 +65,7 @@ export function EnrollmentTable({ initialEnrollments }: EnrollmentProps) {
   return (
     <div className="overflow-x-auto rounded-xl border">
       <table className="w-full text-sm text-left align-middle">
-        <thead className="text-xs text-gray-500 uppercase bg-gray-50">
+        <thead className="text-xs text-gray-500 bg-gray-50">
           <tr>
             <th className="px-4 sm:px-6 py-4 font-bold">Học viên</th>
             <th className="px-4 sm:px-6 py-4 font-bold hidden sm:table-cell">Khóa học</th>
@@ -86,12 +86,12 @@ export function EnrollmentTable({ initialEnrollments }: EnrollmentProps) {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="font-bold text-gray-900 truncate text-sm sm:text-base">{enrollment.user.name || "Học viên"}</p>
+                    <p className="font-semibold text-gray-900 truncate text-sm sm:text-base">{enrollment.user.name || "Học viên"}</p>
                     <p className="text-xs text-gray-500 truncate">{enrollment.user.email}</p>
                     <p className="text-xs text-gray-400 font-medium truncate sm:hidden mt-0.5">
                       {enrollment.course.title}
                     </p>
-                    <p className="text-[10px] text-gray-400 sm:hidden">
+                    <p className="text-xs text-gray-400 sm:hidden">
                       {new Date(enrollment.createdAt).toLocaleDateString("vi-VN", {
                          hour: "2-digit", minute: "2-digit",
                          day: "2-digit", month: "2-digit", year: "numeric"

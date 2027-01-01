@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { demoGuard } from "@/lib/demo";
 import { AnnouncementError, createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/lib/parent-app/announcements";
 import { LeaveError, decideLeave } from "@/lib/parent-app/leaves";
+import { AttendanceError } from "@/lib/attendance/save-error";
 import { OverrideError, createOverride, deleteOverride } from "@/lib/parent-app/overrides";
 import { RemarkError, saveRemark } from "@/lib/parent-app/remarks";
 import { FeeError, deleteFee, fmtVnd, markFeePaid, recordFeePayment, setFees } from "@/lib/parent-app/fees";
@@ -24,7 +25,7 @@ async function requireTeacher(): Promise<string | null> {
   if (!u?.id || (u.role !== "TEACHER" && u.role !== "ADMIN")) return null;
   return u.id;
 }
-const KNOWN = [AnnouncementError, LeaveError, OverrideError, RemarkError, FeeError, MessageError, PickupError];
+const KNOWN = [AttendanceError, AnnouncementError, LeaveError, OverrideError, RemarkError, FeeError, MessageError, PickupError];
 function fail(err: unknown): Fail {
   if (KNOWN.some((K) => err instanceof K)) return { success: false, error: (err as Error).message };
   console.error("[parent-app]", err);

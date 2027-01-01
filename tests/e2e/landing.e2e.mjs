@@ -11,7 +11,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -32,7 +32,7 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "landing-shots-"));
 fs.mkdirSync(SHOTS, { recursive: true });
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 const TAG = "e2e-landing-";
 
@@ -131,7 +131,7 @@ try {
   });
 
   await step("Tiếp tục học: trỏ bài kế sau bài vừa hoàn thành, hiện x/y bài", async () => {
-    await b.goto("/courses", /TIẾP TỤC HỌC/);
+    await b.goto("/courses", /Tiếp tục học/);
     const r = await b.ev(`const a=document.querySelector('[data-testid="courses-resume"]'); return a ? [a.getAttribute('href'), a.innerText] : null`);
     expect(r, "không có dải Tiếp tục học");
     expect(r[0] === `/watch/${a2.id}`, `href sai: ${r[0]} (mong ${a2.id})`);
@@ -153,7 +153,7 @@ try {
       let sawError = false;
       for (let i = 0; i < 40 && at !== "/"; i++) {
         await sleep(250);
-        const [path, text, locked] = await g.ev(`const b=${btn}; return [location.pathname, document.body.innerText, !!b && b.disabled]`);
+        const [path, text, locked] = await g.ev(`const b=${btn}; return [location.pathname, document.body?.innerText ?? "", !!b && b.disabled]`);
         at = path;
         if (/Đã có lỗi xảy ra/.test(text)) sawError = true;
         if (locked) sawLocked = true;
@@ -161,7 +161,7 @@ try {
       expect(at === "/", `không chuyển về / (đang ở ${at})`);
       expect(!sawError, "bấm hai lần hiện toast 'Đã có lỗi xảy ra'");
       expect(sawLocked, "nút Đăng nhập không khoá trong lúc chờ");
-      expect(await g.waitText(/Bài cần làm|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
+      expect(await g.waitText(/Bài về nhà|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
       expect(!(await g.ev(`return !!document.querySelector('[data-testid="guest-landing"]')`)), "đã đăng nhập vẫn thấy trang khách");
     } finally {
       await g.close();
@@ -260,7 +260,7 @@ try {
         at = await g.ev(`return location.pathname`);
       }
       expect(at === "/", `đăng nhập đúng không chuyển về / (đang ở ${at})`);
-      expect(await g.waitText(/Bài cần làm|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
+      expect(await g.waitText(/Bài về nhà|Tiếp tục|Khoá học|Khóa học/, 20000), "trang chủ học sinh không tải xong");
       expect(!(await g.ev(`return !!document.querySelector('[data-testid="guest-landing"]')`)), "đã đăng nhập vẫn thấy trang khách");
       expect(g.errors.length === 0, g.errors.join("\n    "));
     } finally {

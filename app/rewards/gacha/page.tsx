@@ -36,7 +36,7 @@ export default async function GachaRoute({ searchParams }: { searchParams: Promi
   return (
     <div className="page-shell min-h-screen bg-[#EBF3FF]">
       <div className="flex w-full min-h-[calc(100vh-4rem)]">
-        <aside className="hidden lg:block w-[250px] shrink-0 border-r border-slate-200/70 bg-white/70 backdrop-blur-xl p-3">
+        <aside className="hidden lg:block w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3">
           <div className="sticky top-24 h-[calc(100vh-7rem)]">
             <HomeSidebar user={session.user} />
           </div>

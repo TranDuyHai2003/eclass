@@ -58,7 +58,7 @@ export function HeroCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-white border border-slate-200 text-slate-900 p-3.5 sm:p-6 shadow-[0_4px_0_0_#e3ecff] group w-full min-w-0 max-w-full space-y-4 sm:space-y-6">
+    <div className="relative overflow-hidden rounded-[22px] bg-white border-2 border-b-[5px] border-[#DCD5F6] text-slate-900 p-3.5 sm:p-6 group w-full min-w-0 max-w-full space-y-4 sm:space-y-6">
 
       {/* Decorative Cyan Glow */}
       <div className="absolute right-0 top-0 bottom-0 w-1/2 sm:w-2/5 pointer-events-none opacity-40 sm:opacity-60 bg-[radial-gradient(ellipse_at_right,#dbeafe_0%,transparent_70%)]" />
@@ -76,7 +76,7 @@ export function HeroCard({
 
           <div className="flex items-center gap-2">
             {/* Rank Badge */}
-            <span className={`text-[11px] sm:text-sm font-black px-3 py-1 rounded-full uppercase tracking-wider shadow-md border ${completedTests === 0 || provisionalRank === 'DANGER' ? RANK_THEMES.DANGER.badgeBg : theme.badgeBg}`}>
+            <span className={`text-xs sm:text-sm font-black px-3 py-1 rounded-full uppercase tracking-wider shadow-md border ${completedTests === 0 || provisionalRank === 'DANGER' ? RANK_THEMES.DANGER.badgeBg : theme.badgeBg}`}>
               {completedTests === 0 || provisionalRank === 'DANGER' ? '🚨 RANK BÁO ĐỘNG' : `👑 RANK ${provisionalRank}`}
             </span>
           </div>
@@ -116,10 +116,10 @@ export function HeroCard({
                 ) : (
                   <span className="text-slate-500 font-normal">Chưa vào Leaderboard</span>
                 )}
-                <span className="text-slate-500">•</span>
-                <span className="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                  {displayTopText}
-                </span>
+                {/* Lớp ít người thì "Top 100%" vô nghĩa, chỉ ghi hạng */}
+                {totalStudents >= 10 && (
+                  <span className="text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">{displayTopText}</span>
+                )}
                 {movement.delta !== 0 && (
                   <span className={`px-2 py-0.5 rounded-md text-xs font-bold ${movement.delta > 0 ? "bg-emerald-50 border border-emerald-200 text-emerald-700" : "bg-rose-50 border border-rose-200 text-rose-600"}`}>
                     {movement.displayDeltaText}
@@ -131,13 +131,13 @@ export function HeroCard({
 
           {/* Power Score Badge (RPG Focal Feature) */}
           <div className="bg-slate-50 border-2 border-amber-200 p-3 sm:p-4 rounded-2xl flex flex-col items-center sm:items-end justify-center shrink-0 self-start sm:self-auto min-w-[140px]">
-            <span className="text-[10px] sm:text-xs tabular-nums font-black text-amber-700 uppercase tracking-widest block">
+            <span className="text-xs tabular-nums font-black text-amber-700 uppercase tracking-widest block">
               POWER SCORE
             </span>
             <span className="text-2xl sm:text-3xl lg:text-4xl tabular-nums font-black text-amber-700 drop-shadow-[0_0_10px_rgba(245,158,11,0.5)]">
               {displayPowerText} <span className="text-xs sm:text-sm font-normal text-amber-500">PTS</span>
             </span>
-            <span className="text-[9px] sm:text-xs tabular-nums text-slate-500 mt-0.5">
+            <span className="text-xs tabular-nums text-slate-500 mt-0.5">
               Công thức: ĐTB×10 + Bài×1 + Streak×0.5
             </span>
           </div>
@@ -147,23 +147,23 @@ export function HeroCard({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 pt-1">
           {/* Stat 1: Hạng Trong Lớp */}
           <div className="bg-slate-50 border border-slate-200 p-2.5 sm:p-4 rounded-xl space-y-0.5 shadow-sm">
-            <span className="text-[10px] sm:text-xs tabular-nums text-slate-500 uppercase block font-bold">HẠNG LỚP</span>
+            <span className="text-xs tabular-nums text-slate-500 uppercase block font-bold">HẠNG LỚP</span>
             <div className="text-sm sm:text-xl lg:text-2xl tabular-nums font-black text-blue-700">
-              {position ? `#${position}` : '—'} <span className="text-[10px] sm:text-xs text-slate-500 font-normal">/ {totalStudents}</span>
+              {position ? `#${position}` : '—'} <span className="text-xs text-slate-500 font-normal">/ {totalStudents}</span>
             </div>
           </div>
 
           {/* Stat 2: Điểm Trung Bình */}
           <div className="bg-slate-50 border border-slate-200 p-2.5 sm:p-4 rounded-xl space-y-0.5 shadow-sm">
-            <span className="text-[10px] sm:text-xs tabular-nums text-slate-500 uppercase block font-bold">ĐIỂM TRUNG BÌNH</span>
+            <span className="text-xs tabular-nums text-slate-500 uppercase block font-bold">ĐIỂM TRUNG BÌNH</span>
             <div className="text-sm sm:text-xl lg:text-2xl tabular-nums font-black text-amber-700">
-              {rawAverageScore.toFixed(2)}đ
+              {rawAverageScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}đ
             </div>
           </div>
 
           {/* Stat 3: Bài Thi Hoàn Thành */}
           <div className="bg-slate-50 border border-slate-200 p-2.5 sm:p-4 rounded-xl space-y-0.5 shadow-sm">
-            <span className="text-[10px] sm:text-xs tabular-nums text-slate-500 uppercase block font-bold">ĐÃ HOÀN THÀNH</span>
+            <span className="text-xs tabular-nums text-slate-500 uppercase block font-bold">ĐÃ HOÀN THÀNH</span>
             <div className="text-sm sm:text-xl lg:text-2xl tabular-nums font-black text-emerald-700">
               {completedTests} Quests
             </div>
@@ -171,7 +171,7 @@ export function HeroCard({
 
           {/* Stat 4: Chuỗi Học Tập */}
           <div className="bg-slate-50 border border-slate-200 p-2.5 sm:p-4 rounded-xl space-y-0.5 shadow-sm">
-            <span className="text-[10px] sm:text-xs tabular-nums text-slate-500 uppercase block font-bold">STREAK HỌC TẬP</span>
+            <span className="text-xs tabular-nums text-slate-500 uppercase block font-bold">STREAK HỌC TẬP</span>
             <div className="text-sm sm:text-xl lg:text-2xl tabular-nums font-black text-orange-600 flex items-center gap-1">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-orange-500 fill-orange-500 shrink-0" />
               <span>{streak} Ngày</span>
@@ -200,9 +200,9 @@ export function HeroCard({
                 style={{ width: `${!position || position === 1 ? 100 : Math.min(95, Math.max(20, Math.round(((powerScore) / ((powerScore) + (gapScoreNeeded || 1))) * 100)))}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] sm:text-sm tabular-nums text-amber-700 font-bold">
+            <div className="flex items-center justify-between text-xs sm:text-sm tabular-nums text-amber-700 font-bold">
               <span>Đang có {displayPowerText} PTS</span>
-              <span>{position && position > 1 && gapScoreNeeded !== null ? `Mục tiêu: ${((powerScore) + gapScoreNeeded).toFixed(1)} PTS` : `Bảo vệ Ngai Vàng`}</span>
+              <span>{position && position > 1 && gapScoreNeeded !== null ? `Mục tiêu: ${((powerScore) + gapScoreNeeded).toLocaleString("vi-VN", { maximumFractionDigits: 2 })} PTS` : `Bảo vệ Ngai Vàng`}</span>
             </div>
           </div>
         </div>

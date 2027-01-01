@@ -9,7 +9,7 @@ import { createRequire } from "module";
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 import { openBrowser, sleep } from "./cdp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,7 +30,7 @@ const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
 const SHOTS = process.env.E2E_SHOTS || fs.mkdtempSync(path.join(os.tmpdir(), "lesson-shots-"));
 fs.mkdirSync(SHOTS, { recursive: true });
 const { PrismaClient } = require("@prisma/client");
-const { encode } = await import(require.resolve("@auth/core/jwt"));
+const { encode } = await import(pathToFileURL(require.resolve("@auth/core/jwt")).href);
 const prisma = new PrismaClient();
 const TAG = "e2e-lesson-";
 
@@ -73,7 +73,7 @@ const course = await prisma.course.create({
   },
   include: { chapters: { orderBy: { position: "asc" }, include: { lessons: { orderBy: { position: "asc" } } } } },
 });
-// Khoá riêng có một đề còn hạn (ngày mai) → đứng đầu "Bài cần làm" ở trang chủ
+// Khoá riêng có một đề còn hạn (ngày mai) → nằm ở khung đầu trang chủ
 await prisma.course.create({
   data: {
     title: `${TAG}Khoá có đề`,
@@ -243,19 +243,19 @@ try {
     }
   });
 
-  await step("Trang chủ học sinh: 'Bài cần làm' liệt kê đề chưa làm, bấm 'Làm bài' mở đúng bài", async () => {
+  await step("Trang chủ học sinh: khung đầu trang nhắc đề gấp nhất, bấm 'Làm bài ngay' mở đúng bài", async () => {
     await b.setSize(1366, 900);
-    await b.goto("/", /Bài cần làm/);
-    const tasks = await b.ev(`return document.querySelector('[data-testid="student-tasks"]')?.innerText || ""`);
+    await b.goto("/", /Bài về nhà/);
+    const tasks = await b.ev(`return document.querySelector('[data-testid="student-hero"]')?.innerText || ""`);
     expect(/Kiểm tra 15 phút chương 3/.test(tasks), `thiếu đề chưa làm: ${tasks.slice(0, 200)}`);
-    await b.click(/Kiểm tra 15 phút chương 3/, '[data-testid="student-tasks"] a');
+    await b.click(/Làm bài ngay/, '[data-testid="student-hero"] a');
     expect(await b.waitText(/Bài 4: Kiểm tra 15 phút/, 15000), "không mở đúng bài");
   });
 
   for (const [w, h] of [[390, 844], [1920, 1080]]) {
     await step(`Trang chủ ${w}px: không tràn / cắt chữ`, async () => {
       await b.setSize(w, h);
-      await b.goto("/", /Bài cần làm/);
+      await b.goto("/", /Bài về nhà/);
       const probs = await b.layoutProblems();
       expect(probs.length === 0, probs.join("\n    "));
       await b.screenshot(path.join(SHOTS, `home-${w}.png`), { fullPage: true });

@@ -62,12 +62,12 @@ export function RightSidebar() {
           <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-5 pointer-events-none" />
           <Plane className="w-12 h-12 text-blue-600/20 transform -rotate-12 group-hover:translate-y-[-10px] group-hover:translate-x-[10px] transition-transform duration-500" />
           <span className="text-[18px] font-black text-blue-600 tracking-tight mt-2">1.600 K</span>
-          <span className="text-[8px] font-black text-slate-400 uppercase tracking-widest mt-1">Cho Học sinh đăng ký lần đầu</span>
+          <span className="text-[12px] font-black text-slate-400 uppercase tracking-widest mt-1">Cho Học sinh đăng ký lần đầu</span>
         </div>
 
         {/* Pricing tag & Promo CTA */}
-        <div className="bg-[#2563EB] text-white p-3.5 rounded-xl text-center shadow-md">
-          <p className="text-[8px] font-black uppercase tracking-widest text-blue-200">Giá Học Sinh Cũ</p>
+        <div className="bg-[#324FD6] text-white p-3.5 rounded-xl text-center shadow-md">
+          <p className="text-[12px] font-black uppercase tracking-widest text-blue-200">Giá Học Sinh Cũ</p>
           <p className="text-sm font-black mt-0.5">800.000 Đ & Miễn Phí Phòng Luyện</p>
         </div>
       </div>
@@ -75,17 +75,17 @@ export function RightSidebar() {
       {/* 2. Access Code Button */}
       <Button 
         onClick={() => setShowModal(true)}
-        className="w-full h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#2563EB] shadow-md shadow-blue-100 flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] text-white font-black"
+        className="w-full h-11 rounded-xl bg-[#1D4ED8] hover:bg-[#324FD6] shadow-md shadow-blue-100 flex items-center justify-center gap-2 transition-all duration-300 active:scale-[0.98] text-white font-black"
       >
         <KeyRound className="w-4 h-4 text-white" />
-        <span className="font-bold uppercase tracking-wider text-[11px]">Nhập mã truy cập</span>
+        <span className="font-bold uppercase tracking-wider text-[12px]">Nhập mã truy cập</span>
       </Button>
 
       {/* 3. News / Updates Section */}
       <div className="space-y-4 bg-transparent">
         <div className="flex items-center justify-between border-b border-blue-100 pb-2">
           <h3 className="font-black text-slate-800 text-xs uppercase tracking-wider">Tin tức</h3>
-          <button className="text-[9px] font-black text-blue-600 uppercase tracking-widest hover:text-blue-700 transition-colors">Xem tất cả</button>
+          <button className="text-[12px] font-black text-blue-600 uppercase tracking-widest hover:text-blue-700 transition-colors">Xem tất cả</button>
         </div>
         
         <div className="space-y-3">
@@ -96,10 +96,10 @@ export function RightSidebar() {
                 <Sparkles className="w-5 h-5 fill-current" />
               </div>
               <div className="flex-1 min-w-0 space-y-1">
-                <p className="text-[11px] font-black text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
+                <p className="text-[12px] font-black text-slate-800 group-hover:text-blue-600 transition-colors line-clamp-1 leading-snug">
                   {news.title}
                 </p>
-                <p className="text-[8px] font-black text-slate-400 uppercase tracking-widest">{news.time}</p>
+                <p className="text-[12px] font-black text-slate-400 uppercase tracking-widest">{news.time}</p>
               </div>
             </div>
           ))}

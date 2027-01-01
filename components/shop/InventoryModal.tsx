@@ -71,11 +71,11 @@ export function InventoryModal({
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff1c2] text-2xl">{r.reward.emoji || "🎁"}</span>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 text-sm font-black text-[#3b2a14]">{r.reward.title}</p>
-                  <p className="text-[11px] font-semibold text-[#7a5a35]">{fmtDate(r.createdAt)} · 💰 {r.price.toLocaleString("vi-VN")}{r.note ? ` · ${r.note}` : ""}</p>
-                  <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-black", st.cls)}>{st.label}</span>
+                  <p className="text-xs font-semibold text-[#7a5a35]">{fmtDate(r.createdAt)} · 💰 {r.price.toLocaleString("vi-VN")}{r.note ? ` · ${r.note}` : ""}</p>
+                  <span className={cn("mt-0.5 inline-block rounded-full px-2 py-0.5 text-xs font-black", st.cls)}>{st.label}</span>
                 </div>
                 {r.status === "PENDING" && (
-                  <button type="button" disabled={pending} onClick={() => onCancel(r.id)} className="btn-pill shrink-0 px-2.5 py-1 text-[11px]">
+                  <button type="button" disabled={pending} onClick={() => onCancel(r.id)} className="btn-pill shrink-0 px-2.5 py-1 text-xs">
                     Huỷ
                   </button>
                 )}
@@ -92,9 +92,9 @@ export function InventoryModal({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 text-sm font-black text-[#3b2a14]">{item.name}</p>
-                  <p className="text-[11px] font-semibold text-[#7a5a35]">{slotLabel(item.slot)} · {RARITY_LABEL[item.rarity]}</p>
+                  <p className="text-xs font-semibold text-[#7a5a35]">{slotLabel(item.slot)} · {RARITY_LABEL[item.rarity]}</p>
                 </div>
-                <button type="button" disabled={pending || on} data-testid={`equip-${item.id}`} onClick={() => onEquip(item)} className={cn("btn-pill shrink-0 px-2.5 py-1 text-[11px]", on ? "btn-pill-green" : "btn-pill-yellow")}>
+                <button type="button" disabled={pending || on} data-testid={`equip-${item.id}`} onClick={() => onEquip(item)} className={cn("btn-pill shrink-0 px-2.5 py-1 text-xs", on ? "btn-pill-green" : "btn-pill-yellow")}>
                   {on ? "Đang chọn" : "Dùng"}
                 </button>
               </div>
@@ -108,9 +108,9 @@ export function InventoryModal({
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#fff1c2]"><PetImage id={item.id} size={44} className="h-11 w-11" /></span>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 text-sm font-black text-[#3b2a14]">{item.name}</p>
-                  <p className="text-[11px] font-semibold text-[#7a5a35]">Mèo Cún · {RARITY_LABEL[item.rarity]}</p>
+                  <p className="text-xs font-semibold text-[#7a5a35]">Mèo Cún · {RARITY_LABEL[item.rarity]}</p>
                 </div>
-                <button type="button" disabled={pending || on} data-testid={`equip-${item.id}`} onClick={() => onEquip(item)} className={cn("btn-pill shrink-0 px-2.5 py-1 text-[11px]", on ? "btn-pill-green" : "btn-pill-yellow")}>
+                <button type="button" disabled={pending || on} data-testid={`equip-${item.id}`} onClick={() => onEquip(item)} className={cn("btn-pill shrink-0 px-2.5 py-1 text-xs", on ? "btn-pill-green" : "btn-pill-yellow")}>
                   {on ? "Đang chọn" : "Dùng"}
                 </button>
               </div>

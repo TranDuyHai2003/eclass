@@ -1,9 +1,11 @@
 import NextAuth from "next-auth";
 import { unstable_rethrow } from "next/navigation";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { createHash } from "crypto";
 import { Prisma, PrismaClient } from "@prisma/client";
 import authConfig from "@/auth.config";
+import { STUDENT_VIEW_COOKIE, STUDENT_VIEW_MESSAGE } from "@/lib/student-view";
 
 /**
  * Ẩn danh dữ liệu cá nhân cho tài khoản demo.
@@ -31,6 +33,20 @@ export async function getDemoViewerId(): Promise<string | null> {
     unstable_rethrow(error);
     return null;
   }
+}
+
+const WRITES = /^(create|update|upsert|delete)/;
+
+/** Thầy đang xem như học sinh (lib/student-view.ts) → cấm mọi lệnh ghi, để không động vào dữ liệu thật của em */
+async function assertNotStudentView() {
+  let viewing = false;
+  try {
+    viewing = (await cookies()).has(STUDENT_VIEW_COOKIE);
+    if (viewing) viewing = (await readSessionFromToken())?.user?.role !== "STUDENT";
+  } catch (error) {
+    unstable_rethrow(error);
+  }
+  if (viewing) throw new Error(STUDENT_VIEW_MESSAGE);
 }
 
 const getStaffIds = cache(async (base: PrismaClient) => {
@@ -102,7 +118,8 @@ export function withDemoPrivacy(base: PrismaClient) {
     name: "demo-privacy",
     query: {
       $allModels: {
-        async $allOperations({ model, args, query }) {
+        async $allOperations({ model, operation, args, query }) {
+          if (WRITES.test(operation)) await assertNotStudentView();
           const result = await query(args);
           const viewerId = await getDemoViewerId();
           if (!viewerId) return result;

@@ -14,9 +14,7 @@ import "@fontsource/mali/vietnamese-600.css";
 import "@fontsource/mali/latin-700.css";
 import "@fontsource/mali/latin-ext-700.css";
 import "@fontsource/mali/vietnamese-700.css";
-import "@fontsource-variable/nunito/wght.css";
 import "./shop.css";
 
-/** Theme "Adorable Home" của Tiệm quà: Mali (chữ viết tay, nút) + Nunito (chữ thường) */
+/** Theme "Adorable Home" của Tiệm quà: Mali (chữ viết tay, nút); chữ thường dùng phông chung Be Vietnam Pro */
 export const mali = { variable: "font-var-mali" };
-export const nunito = { variable: "font-var-nunito" };

@@ -140,27 +140,24 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
   });
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
-      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+    <div className="space-y-8">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
         <div>
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-slate-400">
-            Test Bank Workflow
-          </p>
-          <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight">
-            Quản lý Bài kiểm tra
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
+            Quản lý bài kiểm tra
           </h1>
-          <p className="text-slate-500 font-medium max-w-2xl">
+          <p className="text-sm text-slate-500 max-w-2xl">
             Tạo đề độc lập, tái sử dụng cho nhiều khóa học và theo dõi kết quả ở
             một nơi.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <form className="relative" method="GET">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-4" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <Input 
               name="q"
               defaultValue={searchQuery}
-              className="pl-9 h-12 rounded-2xl border-slate-200 w-full sm:w-64"
+              className="pl-9 h-11 rounded-xl border-slate-200 w-full sm:w-44"
               placeholder="Tìm kiếm đề thi..."
             />
             {params.sort && <input type="hidden" name="sort" value={params.sort} />}
@@ -168,7 +165,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
           <SortSelect />
           <Button
             asChild
-            className="rounded-2xl h-12 px-6 font-black bg-slate-900 hover:bg-black"
+            className="px-5"
           >
             <Link href="/teacher/tests/create">
               <Plus className="w-4 h-4 mr-2" /> Tạo đề mới
@@ -186,14 +183,14 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
         </div>
       </div>
 
-      <section className="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden">
+      <section className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
         <div className="px-4 sm:px-8 py-5 sm:py-6 border-b border-slate-100 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center">
               <LayoutGrid className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h2 className="font-black text-slate-900 uppercase tracking-tight">
+              <h2 className="font-extrabold text-slate-900 tracking-tight">
                 Ngân hàng đề
               </h2>
               <p className="text-xs text-slate-500">
@@ -203,7 +200,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
           </div>
           <div className="flex items-center gap-3">
             <Badge
-              className="rounded-full text-[10px] uppercase font-black tracking-widest"
+              className="rounded-full text-xs font-semibold"
               variant="outline"
             >
               {testBank.length} đề thi
@@ -217,20 +214,20 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
               {testBank.map((test) => (
                 <div
                   key={test.id}
-                  className="group rounded-[28px] border border-slate-100 bg-white p-6 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5"
+                  className="group rounded-3xl border border-slate-100 bg-white p-6 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/5"
                 >
                   <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                     <div className="space-y-2">
                       <div className="flex items-center gap-3">
                         <Link
                           href={`/teacher/tests/bank/${test.id}`}
-                          className="font-black text-slate-900 text-lg group-hover:text-blue-600 transition-colors"
+                          className="font-extrabold text-slate-900 text-lg group-hover:text-blue-600 transition-colors"
                         >
                           {test.title}
                         </Link>
                         <Badge
                           className={cn(
-                            "rounded-full text-[10px] font-black uppercase tracking-widest",
+                            "rounded-full text-xs font-semibold",
                             test.status === "Sẵn sàng"
                               ? "bg-emerald-50 text-emerald-700"
                               : "bg-amber-50 text-amber-700",
@@ -239,7 +236,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                           {test.status}
                         </Badge>
                       </div>
-                      <p className="text-xs font-bold uppercase tracking-[0.2em] text-slate-400">
+                      <p className="text-xs font-semibold text-slate-400">
                         {test.subject}
                       </p>
                       <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
@@ -256,10 +253,10 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                     </div>
                     <div className="flex items-center gap-2 md:flex-col md:items-end">
                       <div className="text-right">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        <p className="text-xs font-semibold text-slate-400">
                           Cập nhật
                         </p>
-                        <p className="text-sm font-bold text-slate-700">
+                        <p className="text-sm font-semibold text-slate-700">
                           {test.lastUpdated}
                         </p>
                       </div>
@@ -281,13 +278,13 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
             </div>
           ) : (
             <div className="flex justify-center items-center">
-              <div className="rounded-[28px] border border-slate-100 bg-slate-50/60 p-6 space-y-4 max-w-md">
-                <div className="text-sm font-black uppercase tracking-[0.2em] text-slate-400">
+              <div className="rounded-3xl border border-slate-100 bg-slate-50/60 p-6 space-y-4 max-w-md">
+                <div className="text-sm font-semibold text-slate-400">
                   Quy trình nhanh
                 </div>
                 <div className="space-y-4 text-sm text-slate-600">
                   <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800">
+                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-extrabold text-slate-800">
                       1
                     </div>
                     <div>
@@ -298,7 +295,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800">
+                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-extrabold text-slate-800">
                       2
                     </div>
                     <div>
@@ -309,7 +306,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                     </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-black text-slate-800">
+                    <div className="w-8 h-8 rounded-full bg-white border border-slate-200 flex items-center justify-center font-extrabold text-slate-800">
                       3
                     </div>
                     <div>
@@ -322,7 +319,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
                 </div>
                 <Button
                   asChild
-                  className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 font-black"
+                  className="w-full rounded-2xl bg-blue-600 hover:bg-blue-700 font-extrabold"
                 >
                   <Link href="/teacher/tests/create">Bắt đầu tạo đề</Link>
                 </Button>
@@ -335,7 +332,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
       <section className="space-y-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <h2 className="text-xl font-black text-slate-900 uppercase tracking-tight">
+            <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
               Gắn đề vào khóa học
             </h2>
             <p className="text-slate-500 text-sm">
@@ -434,18 +431,18 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
             return (
               <div
                 key={course.id}
-                className="bg-white rounded-[32px] border border-slate-100 shadow-sm overflow-hidden"
+                className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden"
               >
                 <div className="px-8 py-5 bg-slate-50/50 border-b border-slate-100 flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
                     <BookOpen className="w-4 h-4 text-slate-400" />
                   </div>
-                  <h2 className="font-black text-slate-800 uppercase text-sm tracking-tight">
+                  <h2 className="font-semibold text-slate-800 text-sm tracking-tight">
                     {course.title}
                   </h2>
                   <Badge
                     variant="outline"
-                    className="ml-auto bg-white rounded-full font-bold text-[10px] uppercase px-3"
+                    className="ml-auto bg-white rounded-full font-semibold text-xs px-3"
                   >
                     {allTests.length} bài thi
                   </Badge>
@@ -461,11 +458,11 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
           })}
 
           {courses.length === 0 && (
-            <div className="bg-white rounded-[32px] border border-dashed border-slate-200 p-20 text-center">
+            <div className="bg-white rounded-3xl border border-dashed border-slate-200 p-20 text-center">
               <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-6">
                 <ClipboardList className="w-10 h-10 text-slate-300" />
               </div>
-              <h2 className="text-2xl font-black text-slate-900 mb-2">
+              <h2 className="text-2xl font-extrabold text-slate-900 mb-2">
                 Chưa có khóa học nào
               </h2>
               <p className="text-slate-500 max-w-sm mx-auto">
@@ -474,7 +471,7 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-8">
                 <Button
                   asChild
-                  className="rounded-2xl px-8 h-14 bg-blue-600 hover:bg-blue-700 font-black shadow-lg shadow-blue-200"
+                  className="rounded-2xl px-8 h-14 bg-blue-600 hover:bg-blue-700 font-extrabold shadow-lg shadow-blue-200"
                 >
                   <Link href="/teacher/tests/create">Tạo đề mới</Link>
                 </Button>

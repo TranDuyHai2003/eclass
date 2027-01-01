@@ -38,7 +38,7 @@ export default async function Header() {
   const pointsLevel = headerPoints ? getLevel(headerPoints.lifetimeEarned) : null;
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-xl border-b border-slate-200/50 transition-all duration-300">
+    <header className="sticky top-0 z-50 w-full bg-white/80 backdrop-blur-xl border-b-2 border-[#DCD5F6] transition-all duration-300">
       <div className="w-full px-4 sm:px-6 lg:px-8">
         <div className="flex h-14 sm:h-16 items-center justify-between gap-3 sm:gap-4">
           {/* Left: Mobile Menu & Logo Group */}
@@ -52,15 +52,13 @@ export default async function Header() {
               <div className="relative flex items-center justify-center  rounded-2xl">
                 <img
                   src="/logo-96.webp" width={85} height={96}
-                  alt="thatdehoctoan"
+                  alt="Thật Dễ Học Toán"
                   className="h-8 sm:h-9 w-auto object-contain transform group-hover:scale-110 transition-transform duration-500"
                 />
               </div>
               {/* Điện thoại (< 640px): chỉ giữ biểu tượng logo để chừa chỗ cho chip xu (chữ thương hiệu rộng ~200px) */}
               <div className="flex flex-col max-sm:hidden">
-                <span className="text-sm sm:text-xl font-black tracking-tighter text-blue-500 uppercase leading-none group-hover:text-blue-600 transition-colors">
-                  thatdehoctoan
-                </span>
+                <span className="whitespace-nowrap text-xl font-extrabold leading-none tracking-tight text-[#17234B]">Thật Dễ Học Toán</span>
               </div>
             </Link>
           </div>
@@ -78,7 +76,7 @@ export default async function Header() {
             <nav className="hidden lg:flex items-center gap-1.5 mr-2">
               <Link
                 href="/courses" prefetch={false}
-                className="flex items-center gap-2 px-4 py-2 text-slate-600 hover:text-blue-600 font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl hover:bg-blue-50 transition-all"
+                className="flex items-center gap-2 px-4 py-2 text-slate-600 hover:text-blue-600 font-bold text-sm rounded-xl hover:bg-blue-50 transition-all"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>Khóa học</span>
@@ -87,7 +85,7 @@ export default async function Header() {
               {isTeacher && (
                 <Link
                   href="/teacher/courses" prefetch={false}
-                  className="flex items-center gap-2 px-4 py-2 text-slate-600 hover:text-orange-600 font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl hover:bg-orange-50 transition-all"
+                  className="flex items-center gap-2 px-4 py-2 text-slate-600 hover:text-blue-600 font-bold text-sm rounded-xl hover:bg-blue-50 transition-all"
                 >
                   <LayoutDashboard className="w-4 h-4" />
                   <span>Quản lý</span>
@@ -109,10 +107,10 @@ export default async function Header() {
                       {/* Biểu tượng danh hiệu chỉ hiện từ 400px để header điện thoại nhỏ không chật */}
                       <span aria-hidden className="hidden min-[400px]:inline text-base leading-none">{pointsLevel?.icon}</span>
                       <CoinIcon size={20} />
-                      <span className="text-sm font-black tabular-nums" data-testid="header-xu">{headerPoints.balance.toLocaleString("vi-VN")}</span>
+                      <span className="text-sm font-extrabold tabular-nums" data-testid="header-xu">{headerPoints.balance.toLocaleString("vi-VN")}</span>
                       <span className="sr-only">xu</span>
                       {headerPoints.gems > 0 && (
-                        <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-pink-100 px-1.5 text-xs font-black text-pink-700" data-testid="header-gems">
+                        <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-pink-100 px-1.5 text-xs font-extrabold text-pink-700" data-testid="header-gems">
                           <GemIcon size={15} />
                           {headerPoints.gems}
                           <span className="sr-only">ngọc</span>
@@ -137,7 +135,7 @@ export default async function Header() {
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                       />
                     ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-sm">
+                      <div className="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm">
                         {session.user.name?.[0].toUpperCase() || "U"}
                       </div>
                     )}
@@ -149,13 +147,13 @@ export default async function Header() {
                   {/* Khách: theo artifact thiết kế (Đăng nhập viền + Đăng ký học tím) */}
                   <Link
                     href="/login"
-                    className="h-10 sm:h-11 px-4 sm:px-[18px] inline-flex items-center rounded-xl border border-[#E4E0F0] bg-white text-sm font-bold text-[#2A1F5C] hover:border-[#5B2BD6] transition-colors"
+                    className="h-10 sm:h-11 px-4 sm:px-[18px] inline-flex items-center rounded-xl border border-[#DCD5F6] bg-white text-sm font-bold text-[#17234B] hover:border-blue-400 transition-colors"
                   >
                     Đăng nhập
                   </Link>
                   <Link
                     href="/register"
-                    className="hidden min-[400px]:inline-flex h-10 sm:h-11 px-4 sm:px-[18px] items-center rounded-xl bg-[#5B2BD6] text-sm font-bold text-white hover:bg-[#4319A8] transition-colors"
+                    className="hidden min-[400px]:inline-flex h-10 sm:h-11 px-4 sm:px-[18px] items-center rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 transition-colors"
                   >
                     Đăng ký học
                   </Link>

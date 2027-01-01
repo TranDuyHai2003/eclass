@@ -13,7 +13,7 @@ const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("vi-VN", { tim
 
 /** Hồ sơ cá nhân: nhân vật, danh hiệu, xu tích luỹ, thành tích; chủ nhân có nút tuỳ chỉnh */
 export function PublicProfileView({ p }: { p: PublicProfile }) {
-  const card = "rounded-3xl border-2 border-blue-100/80 bg-white shadow-[0_4px_0_0_#e3ecff]";
+  const card = "rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white";
   const badges = [
     { icon: "📝", value: p.completedTests, label: "bài đã nộp" },
     { icon: "💯", value: p.tens, label: "bài điểm 10" },
@@ -27,7 +27,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
           {/* Cảnh Hình nền + Hiệu ứng (dùng chung với trang Hồ sơ & Trang trí) */}
           <ProfileScene bgId={p.avatar.background} className="absolute inset-0" />
           <EffectLayer effectId={p.avatar.effect} />
-          <div className="relative shrink-0 rounded-[2rem] bg-white/70 p-2 shadow-lg ring-4 ring-white/80">
+          <div className="relative shrink-0 rounded-3xl bg-white/70 p-2 shadow-lg ring-4 ring-white/80">
             <Chibi config={p.avatar} size={168} title={p.name ?? undefined} />
             {p.avatar.pet && (
               <span className="absolute -bottom-2 -right-4 rounded-full bg-white/90 p-1 shadow-md ring-2 ring-white" title={ITEM_BY_ID[p.avatar.pet]?.name}>
@@ -36,21 +36,21 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
             )}
           </div>
           <div className="relative w-full min-w-0 flex-1 rounded-2xl bg-white/85 p-3 text-center backdrop-blur-sm sm:w-auto sm:text-left">
-            {p.equippedTitle && <p className="text-xs font-black uppercase tracking-widest text-violet-700">🏷️ {p.equippedTitle}</p>}
-            <h1 className="max-w-full truncate text-2xl font-black text-slate-900 sm:text-3xl">{p.name || "Học sinh"}</h1>
+            {p.equippedTitle && <p className="text-xs font-extrabold text-violet-700">🏷️ {p.equippedTitle}</p>}
+            <h1 className="max-w-full truncate text-2xl font-extrabold text-slate-900 sm:text-3xl">{p.name || "Học sinh"}</h1>
             <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <span className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-black ring-1", p.level.badge)}>
+              <span className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold ring-1", p.level.badge)}>
                 <span aria-hidden>{p.level.icon}</span> {p.level.name}
               </span>
-              {p.className && <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-black text-slate-700">Lớp {p.className}</span>}
+              {p.className && <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-extrabold text-slate-700">Lớp {p.className}</span>}
               {p.rankInGrade && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-800">
                   <Trophy className="h-3.5 w-3.5" /> Hạng {p.rankInGrade.rank}/{p.rankInGrade.total} khối {p.grade}
                 </span>
               )}
             </div>
             <div className="mt-3 max-w-md">
-              <div className="flex justify-between text-[11px] font-bold text-slate-600">
+              <div className="flex justify-between text-xs font-bold text-slate-600">
                 <span>💰 {p.lifetimeEarned.toLocaleString("vi-VN")} xu tích luỹ</span>
                 <span>{p.level.next ? `còn ${p.level.toNext.toLocaleString("vi-VN")} xu → ${p.level.next.icon} ${p.level.next.name}` : "Danh hiệu cao nhất 👑"}</span>
               </div>
@@ -74,11 +74,11 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
         <div className="grid grid-cols-2 gap-2 p-4 sm:grid-cols-4 sm:p-5">
           {badges.map((b) => (
             <div key={b.label} className="rounded-2xl bg-slate-50 px-3 py-3 text-center">
-              <p className="text-2xl font-black text-slate-900 tabular-nums">
+              <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
                 <span aria-hidden className="mr-1">{b.icon}</span>
                 {b.value}
               </p>
-              <p className="text-[11px] font-bold text-slate-500">{b.label}</p>
+              <p className="text-xs font-bold text-slate-500">{b.label}</p>
             </div>
           ))}
         </div>
@@ -86,7 +86,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
+          <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
             <Medal className="h-5 w-5 text-amber-500" /> Thang danh hiệu
           </h2>
           <ul className="mt-3 space-y-1.5">
@@ -94,7 +94,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
               const reached = p.lifetimeEarned >= lv.min;
               const current = p.level.level === i + 1;
               return (
-                <li key={lv.name} className={cn("flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm", current ? "bg-blue-50 font-black text-blue-800 ring-1 ring-blue-200" : reached ? "text-slate-700" : "text-slate-400")}>
+                <li key={lv.name} className={cn("flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm", current ? "bg-blue-50 font-extrabold text-blue-800 ring-1 ring-blue-200" : reached ? "text-slate-700" : "text-slate-400")}>
                   <span aria-hidden className="w-6 text-center">{lv.icon}</span>
                   <span className="flex-1">{lv.name}</span>
                   <span className="text-xs tabular-nums">{lv.min.toLocaleString("vi-VN")} xu</span>
@@ -106,7 +106,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
         </section>
 
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h2 className="flex items-center gap-2 text-base font-black text-slate-900">
+          <h2 className="flex items-center gap-2 text-base font-extrabold text-slate-900">
             <Flame className="h-5 w-5 text-orange-500" /> {p.isSelf ? "Kết quả gần đây" : "Hoạt động"}
           </h2>
           {p.isSelf ? (
@@ -117,12 +117,12 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
                 {p.recent.map((r) => (
                   <li key={r.id}>
                     <Link href={r.lessonId ? `/watch/${r.lessonId}/results/${r.id}` : "#"} className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2 hover:bg-blue-50">
-                      <span className={cn("flex h-9 w-10 items-center justify-center rounded-lg text-sm font-black text-white", (r.score ?? 0) >= 8 ? "bg-emerald-500" : (r.score ?? 0) >= 5 ? "bg-blue-600" : "bg-rose-500")}>
-                        {r.score === null ? "—" : r.score.toFixed(r.score % 1 === 0 ? 0 : 1)}
+                      <span className={cn("flex h-9 w-10 items-center justify-center rounded-lg text-sm font-extrabold text-white", (r.score ?? 0) >= 8 ? "bg-emerald-500" : (r.score ?? 0) >= 5 ? "bg-blue-600" : "bg-rose-500")}>
+                        {r.score === null ? "—" : r.score.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-slate-800">{r.title}</span>
-                        <span className="block text-[11px] text-slate-500">{fmtDate(r.completedAt)}</span>
+                        <span className="block text-xs text-slate-500">{fmtDate(r.completedAt)}</span>
                       </span>
                     </Link>
                   </li>
@@ -137,7 +137,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
             </div>
           )}
           {p.isSelf && (
-            <Link href="/profile" className="mt-3 inline-flex items-center gap-1 text-xs font-black text-blue-600 hover:text-blue-700">
+            <Link href="/profile" className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-blue-600 hover:text-blue-700">
               <Pencil className="h-3.5 w-3.5" /> Đổi tên / ảnh / mật khẩu
             </Link>
           )}

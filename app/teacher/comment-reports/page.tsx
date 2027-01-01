@@ -14,7 +14,7 @@ export default async function CommentReportsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-black text-slate-900">Bình luận bị báo cáo</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Bình luận bị báo cáo</h1>
         <p className="mt-1 max-w-[70ch] text-sm text-slate-600">
           Bạn nào báo cáo thì bạn đó không thấy bình luận nữa. Đủ {COMMENT_AUTO_HIDE_AT} bạn báo thì bình luận tạm ẩn với cả lớp cho tới khi thầy chọn Giữ lại hoặc Xoá.
         </p>
@@ -31,7 +31,7 @@ export default async function CommentReportsPage() {
                   <span className="font-bold text-slate-900">{c.user.name || "(chưa đặt tên)"}</span>
                   {c.user.studyClass && <span>{c.user.studyClass.name}</span>}
                   <span>{time(c.createdAt)}</span>
-                  {c.autoHidden && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Đang tạm ẩn</span>}
+                  {c.autoHidden && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Đang tạm ẩn</span>}
                 </div>
                 <p className="whitespace-pre-wrap break-words rounded-xl bg-slate-50 px-3 py-2 text-slate-800">{c.content}</p>
                 {before.map((t) => (
@@ -55,7 +55,7 @@ export default async function CommentReportsPage() {
                     </li>
                   ))}
                 </ul>
-                <Link href={`/watch/${c.lessonId}`} className="inline-flex min-h-11 items-center text-sm font-bold text-blue-600 hover:underline">Mở bài: {c.lesson.title}</Link>
+                <Link href={`/watch/${c.lessonId}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-blue-600 hover:underline">Mở bài: {c.lesson.title}</Link>
                 <ResolveButtons id={c.id} replies={c._count.children} />
               </li>
             );

@@ -43,7 +43,7 @@ export default function QuizEntryCard({
         <div className="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mb-4">
           <AlertTriangle className="w-8 h-8 text-slate-400" />
         </div>
-        <h2 className="text-xl font-black text-slate-900 mb-2">
+        <h2 className="text-xl font-extrabold text-slate-900 mb-2">
           Bài kiểm tra chưa sẵn sàng
         </h2>
         <p className="text-slate-500 max-w-xs">
@@ -64,24 +64,24 @@ export default function QuizEntryCard({
 
   return (
     <div className="flex flex-col items-center justify-center py-2 px-4">
-      <div className="max-w-lg w-full bg-white rounded-3xl border border-blue-100 shadow-xl p-8 text-center space-y-6">
+      <div className="max-w-lg w-full bg-white rounded-3xl p-5 text-center space-y-5 sm:p-8">
         {/* Icon */}
-        <div className="w-20 h-20 bg-blue-50 rounded-full flex items-center justify-center mx-auto">
-          <ClipboardList className="w-10 h-10 text-blue-600" />
+        <div className="w-16 h-16 bg-blue-50 rounded-2xl flex items-center justify-center mx-auto">
+          <ClipboardList className="w-8 h-8 text-blue-600" />
         </div>
 
         {/* Title */}
         <div>
-          <p className="text-xs font-black uppercase tracking-widest text-blue-500 mb-2">
+          <p className="text-sm font-bold text-blue-700 mb-1">
             Bài kiểm tra
           </p>
-          <h2 className="text-2xl font-black text-gray-900">{lesson.title}</h2>
+          <h2 className="text-2xl font-extrabold text-slate-900">{lesson.title}</h2>
         </div>
 
         {!isCompleted && reminder && (
           <div className="rounded-2xl border-2 border-blue-200 bg-blue-50 p-4 text-left" data-testid="redo-reminder">
             <p className="text-sm font-semibold text-slate-600">{reminder.count > 1 ? `${reminder.count} lần trước em bị lỗi này` : `Hôm ${shortDay(reminder.lastAt)} em bị lỗi này`}</p>
-            <p className="text-base font-black text-slate-900">{reminder.label}</p>
+            <p className="text-base font-extrabold text-slate-900">{reminder.label}</p>
             <p className="mt-1 text-sm font-semibold text-slate-700">Bài này: {reminder.fix}</p>
           </div>
         )}
@@ -91,9 +91,9 @@ export default function QuizEntryCard({
           <AlertTriangle className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
           <div className="text-sm text-amber-800">
             <p className="font-bold mb-1">Lưu ý trước khi làm bài</p>
-            <ul className="space-y-1 list-disc list-inside text-amber-700">
+            <ul className="space-y-1 list-disc pl-4 text-amber-800">
               <li>Bài làm được lưu tự động, không mất khi tải lại trang.</li>
-              <li>Bạn có thể làm bài không giới hạn thời gian và nộp bài bất cứ lúc nào.</li>
+              <li>Em làm bài không giới hạn thời gian, nộp lúc nào cũng được.</li>
             </ul>
           </div>
         </div>
@@ -103,10 +103,10 @@ export default function QuizEntryCard({
           onClick={handleStart}
           disabled={isLoading}
           className={cn(
-            "w-full h-14 text-base font-black rounded-2xl gap-2 shadow-lg",
+            "w-full h-13 text-base font-extrabold gap-2",
             isCompleted 
-              ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200" 
-              : "bg-blue-600 hover:bg-blue-700 shadow-blue-200"
+              ? "bg-emerald-600 hover:bg-emerald-700" 
+              : "bg-blue-600 hover:bg-blue-700"
           )}
         >
           {isLoading ? (

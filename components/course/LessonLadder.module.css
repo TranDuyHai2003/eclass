@@ -1,0 +1,28 @@
+/* Thẻ một bài học: đóng thì trắng, bấm vào thì thành khung đêm có thang vàng, mỗi bậc là một việc.
+   Lề, viền, nền, màu chữ đặt bằng lớp Tailwind trong LessonLadder.tsx: bước chuyển @layer cho Safari cũ (postcss.config) làm luật
+   đặt lại mặc định của Tailwind mạnh hơn lớp trong tệp này. */
+.card { position: relative; overflow: hidden; border-radius: 20px; }
+.card::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity 0.24s ease-out; background: radial-gradient(120% 70% at 88% 12%, #2f49c6, #1b2d90 48%, #14216c); }
+.open { box-shadow: 0 10px 24px rgba(18, 32, 104, 0.22); }
+.open::before { opacity: 1; }
+
+.body { display: grid; grid-template-rows: 1fr; position: relative; animation: mo 0.3s cubic-bezier(0.22, 0.8, 0.3, 1); }
+.closing { grid-template-rows: 0fr; animation: dong 0.24s ease-in both; }
+.clip { min-height: 0; overflow: hidden; }
+@keyframes mo { from { grid-template-rows: 0fr; } }
+@keyframes dong { from { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+
+.ladder { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
+.ladder::before, .ladder::after { content: ""; position: absolute; top: 0; bottom: 12px; width: 5px; border-radius: 0 0 3px 3px; background: linear-gradient(90deg, #ffe6a3, #f0bc4c); }
+.ladder::before { left: 30px; }
+.ladder::after { right: 30px; }
+
+.rung { position: relative; z-index: 1; display: flex; width: 100%; min-width: 0; min-height: 52px; align-items: center; gap: 11px; box-shadow: 0 3px 0 #b9c4f0; transition: transform 0.12s, box-shadow 0.12s; animation: tha 0.32s cubic-bezier(0.22, 0.8, 0.3, 1) backwards; }
+.main { min-height: 66px; box-shadow: 0 3px 0 #d39a2a; }
+.rung:active { transform: translateY(2px); box-shadow: 0 1px 0 #b9c4f0; }
+.main:active { box-shadow: 0 1px 0 #d39a2a; }
+.rung:focus-visible, .head:focus-visible { outline: 3px solid #ffd15c; outline-offset: -3px; }
+.main:focus-visible { outline-color: #17234b; }
+@keyframes tha { from { transform: translateY(-34px); opacity: 0; } }
+@media (hover: hover) { .rung:hover { transform: translateY(-1px); } .rung:active { transform: translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .body, .rung { animation: none; } .card::before, .rung { transition: none; } }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 import { createPortal } from "react-dom";
-import { FileWarning, Loader2, X } from "lucide-react";
+import { FileWarning, Loader2, Maximize2, X } from "lucide-react";
 import { cn, polyfillURLParse } from "@/lib/utils";
 import { resolvePdfFileUrl } from "@/lib/pdf-url";
 import type { PdfLayout } from "@/lib/pdf-question-anchors";
@@ -119,7 +119,7 @@ export default function PdfRegionView({
       <>
         <button type="button" data-testid="open-full" onClick={() => setFull(true)} className="block w-full text-left">
           {view}
-          <span className="block py-1.5 text-center text-xs font-bold text-blue-700">Chạm để xem to</span>
+          <span className="mx-auto mt-2 flex h-11 w-fit items-center gap-2 rounded-xl border-2 border-blue-200 bg-white px-4 text-sm font-bold text-blue-700"><Maximize2 className="h-4 w-4" aria-hidden /> Chạm để xem chữ to</span>
         </button>
         {full && (
           <FullScreen onClose={() => setFull(false)}>

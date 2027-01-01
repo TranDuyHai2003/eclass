@@ -76,7 +76,7 @@ export function CourseAccordion({ chapters, isEnrolled }: CourseAccordionProps) 
             <button
               onClick={() => toggle(chapter.id)}
               className={cn(
-                "w-full px-6 py-5 flex items-center justify-between transition-all rounded-[1.5rem] border",
+                "w-full px-6 py-5 flex items-center justify-between transition-all rounded-3xl border",
                 isOpen 
                   ? "bg-slate-900 border-slate-900 text-white shadow-xl shadow-slate-200" 
                   : "bg-white border-slate-100 hover:border-blue-100 text-slate-900 shadow-sm"
@@ -84,18 +84,18 @@ export function CourseAccordion({ chapters, isEnrolled }: CourseAccordionProps) 
             >
               <div className="flex items-center gap-4">
                 <div className={cn(
-                  "w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm flex-shrink-0 transition-colors",
+                  "w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-sm flex-shrink-0 transition-colors",
                   isOpen ? "bg-white/10 text-white" : "bg-blue-50 text-blue-600"
                 )}>
                   {idx + 1}
                 </div>
                 <div className="flex flex-col items-start">
                    <p className={cn(
-                     "text-[9px] font-black uppercase tracking-[0.15em]",
+                     "text-xs font-extrabold",
                      isOpen ? "text-white/60" : "text-blue-600"
                    )}>Chương {idx + 1}</p>
                    {chapter.title && chapter.title !== `Chương ${idx + 1}` && (
-                     <h3 className="font-black uppercase tracking-tight text-left text-sm sm:text-base line-clamp-1">
+                     <h3 className="font-extrabold tracking-tight text-left text-sm sm:text-base line-clamp-1">
                        {chapter.title}
                      </h3>
                    )}
@@ -103,7 +103,7 @@ export function CourseAccordion({ chapters, isEnrolled }: CourseAccordionProps) 
               </div>
               <div className="flex items-center gap-4 flex-shrink-0">
                 <span className={cn(
-                  "hidden sm:inline-flex px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest border",
+                  "hidden sm:inline-flex px-3 py-1 rounded-full text-xs font-extrabold border",
                   isOpen ? "bg-white/10 border-white/20 text-white" : "bg-slate-50 border-slate-100 text-slate-400"
                 )}>
                   {chapter.lessons.length} bài
@@ -140,25 +140,25 @@ export function CourseAccordion({ chapters, isEnrolled }: CourseAccordionProps) 
 
                       {/* Title */}
                       <div className="flex-1 min-w-0">
-                        <span className="text-sm font-black text-slate-900 block truncate uppercase tracking-tight">
+                        <span className="text-sm font-extrabold text-slate-900 block truncate tracking-tight">
                           {lesson.title}
                         </span>
                         <div className="flex items-center gap-2 mt-1 flex-wrap">
-                           <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
+                           <span className="text-xs font-extrabold text-slate-400">
                               {lesson.type === 'QUIZ' ? 'Luyện tập' : lesson.type === 'DOCUMENT' ? 'Tài liệu' : 'Bài giảng Video'}
                            </span>
                            {lesson.test?.title && (
                              <>
-                               <span className="text-[10px] text-slate-300">•</span>
-                               <span className="text-[9px] font-black text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 uppercase tracking-tight">
+                               <span className="text-xs text-slate-300">•</span>
+                               <span className="text-xs font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 tracking-tight">
                                  Đề thi: {lesson.test.title}
                                </span>
                              </>
                            )}
                            {lesson.isFree && !isEnrolled && (
                              <>
-                               <span className="text-[10px] text-slate-300">•</span>
-                               <span className="text-[9px] font-black text-emerald-600 uppercase tracking-widest bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">Học thử</span>
+                               <span className="text-xs text-slate-300">•</span>
+                               <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">Học thử</span>
                              </>
                            )}
                         </div>
@@ -166,7 +166,7 @@ export function CourseAccordion({ chapters, isEnrolled }: CourseAccordionProps) 
 
                       {/* Accessible Indicator */}
                       {!accessible && (
-                         <div className="px-3 py-1.5 bg-slate-100 rounded-xl text-[9px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                         <div className="px-3 py-1.5 bg-slate-100 rounded-xl text-xs font-extrabold text-slate-400 flex items-center gap-1.5">
                             <Lock className="w-3 h-3" />
                             Đang khóa
                          </div>

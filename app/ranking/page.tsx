@@ -49,7 +49,7 @@ export default async function RankingPage() {
       {/* Outer flex container: 100% full width, sidebar anchored directly to far left margin */}
       <div className="flex w-full min-h-[calc(100vh-4rem)]">
         {/* Left Sidebar - Standard HomeSidebar completely unchanged */}
-        <aside className="hidden lg:block w-[250px] shrink-0 border-r border-slate-200/70 bg-white/70 backdrop-blur-xl p-3">
+        <aside className="hidden lg:block w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3">
           <div className="sticky top-24 h-[calc(100vh-7rem)]">
             <HomeSidebar user={session.user} />
           </div>
@@ -57,8 +57,8 @@ export default async function RankingPage() {
 
         {/* Nội dung chính: nền sáng đồng bộ các trang học sinh (Gemini góp ý: bỏ nền tối "RPG") */}
         <main className="flex-1 min-w-0 pb-16">
-          <div className="px-0 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
-            <RankingViewManager data={rankingData} currentUserId={session.user.id || ""} />
+          <div className="px-3 sm:px-6 lg:px-8 py-3 sm:py-6 space-y-4 sm:space-y-6 max-w-[1600px]">
+            <RankingViewManager data={rankingData} />
           </div>
         </main>
       </div>

@@ -30,6 +30,7 @@ export function FrameCut({ id, className }: { id: string; className?: string }) 
       alt=""
       aria-hidden
       draggable={false}
+      loading="lazy"
       decoding="async"
       data-frame-cut={id}
       className={cn("pointer-events-none absolute max-w-none select-none", className)}
@@ -55,7 +56,7 @@ export function faceBoxStyle(frameId?: string | null, fallbackInsetPct = 21): Re
 export function PetImage({ id, className, size = 120, style }: { id: string; className?: string; size?: number; style?: React.CSSProperties }) {
   if (hasCutPet(id))
     // eslint-disable-next-line @next/next/no-img-element -- ảnh tĩnh nhỏ, nền trong suốt
-    return <img src={cutSrc(id)} alt="" aria-hidden draggable={false} decoding="async" data-pet-cut={id} className={cn("aspect-square object-contain", className)} style={style} />;
+    return <img src={cutSrc(id)} alt="" aria-hidden draggable={false} loading="lazy" decoding="async" data-pet-cut={id} className={cn("aspect-square object-contain", className)} style={style} />;
   const idx = shopItemIndex(id);
   if (idx !== undefined) return <span className="block" style={style}><ShopArt index={idx} className={cn("aspect-square h-full w-full", className)} /></span>;
   return <span className="block" style={style}><PetSvg itemId={id} size={size} className={cn("h-full w-full", className)} /></span>;

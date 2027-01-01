@@ -62,14 +62,14 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                     <h4 className="font-extrabold text-white text-sm flex items-center gap-1 truncate">
                       <span className="truncate">{user.name} (Bạn)</span> <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300 shrink-0" />
                     </h4>
-                    <span className="text-[10px] font-bold text-blue-100 block truncate">
+                    <span className="text-xs font-bold text-blue-100 block truncate">
                       Đã nộp {user.completedTests} bài kiểm tra
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2.5 text-right shrink-0">
-                  <span className="text-[10px] font-black text-slate-950 bg-amber-300 px-2 py-1 rounded-md whitespace-nowrap">
+                  <span className="text-xs font-black text-slate-950 bg-amber-300 px-2 py-1 rounded-md whitespace-nowrap">
                     {rankChange && rankChange > 0
                       ? `▲ +${rankChange} bậc`
                       : rankChange && rankChange < 0
@@ -77,7 +77,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                       : "▲ Phong độ tốt"}
                   </span>
                   <span className="font-black text-amber-300 text-sm w-10 text-right">
-                    {user.avgScore.toFixed(2)}
+                    {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -108,22 +108,22 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                   <div className="min-w-0 flex-1">
                     <h4 className="font-extrabold text-slate-900 text-sm flex flex-wrap items-center gap-1.5 leading-snug">
                       <span className="truncate">{user.name}</span>
-                      <span className="text-amber-600 text-[10px] font-bold bg-amber-100/80 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0">
+                      <span className="text-amber-600 text-xs font-bold bg-amber-100/80 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0">
                         <Target className="w-3 h-3 text-amber-600" /> Mục tiêu kế tiếp
                       </span>
                     </h4>
-                    <span className="text-[11px] font-bold text-amber-700 block truncate">
-                      Cần +{aheadGapScore.toFixed(2)} điểm để vượt
+                    <span className="text-xs font-bold text-amber-700 block truncate">
+                      Cần +{aheadGapScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })} điểm để vượt
                     </span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2.5 text-right shrink-0">
-                  <span className="text-[10px] font-extrabold text-emerald-600 bg-emerald-100 px-2 py-1 rounded-md whitespace-nowrap">
+                  <span className="text-xs font-extrabold text-emerald-600 bg-emerald-100 px-2 py-1 rounded-md whitespace-nowrap">
                     {rankChange && rankChange > 0 ? `▲ +${rankChange}` : "Vị trí sát sườn"}
                   </span>
                   <span className="font-extrabold text-slate-900 text-sm w-10 text-right">
-                    {user.avgScore.toFixed(2)}
+                    {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                   </span>
                 </div>
               </div>
@@ -154,7 +154,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                   <h4 className="font-bold text-slate-900 text-sm truncate">
                     {user.name}
                   </h4>
-                  <span className="text-[11px] font-medium text-slate-400 block truncate">
+                  <span className="text-xs font-medium text-slate-400 block truncate">
                     {user.completedTests} bài nộp
                   </span>
                 </div>
@@ -162,7 +162,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
 
               <div className="flex items-center gap-2.5 text-right shrink-0">
                 <span
-                  className={`text-[10px] font-extrabold px-2 py-1 rounded-md whitespace-nowrap ${
+                  className={`text-xs font-extrabold px-2 py-1 rounded-md whitespace-nowrap ${
                     rankChange && rankChange < 0
                       ? "text-rose-500 bg-rose-50"
                       : rankChange && rankChange > 0
@@ -177,7 +177,7 @@ export function NearMeView({ nearMeList, currentUserId, aheadGapScore = 0.15 }: 
                     : "Duy trì"}
                 </span>
                 <span className="font-extrabold text-slate-900 text-sm w-10 text-right">
-                  {user.avgScore.toFixed(2)}
+                  {user.avgScore.toLocaleString("vi-VN", { maximumFractionDigits: 2 })}
                 </span>
               </div>
             </div>

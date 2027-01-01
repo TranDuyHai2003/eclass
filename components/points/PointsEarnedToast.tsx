@@ -57,7 +57,7 @@ export function PointsEarnedToast({ attemptId, entries }: { attemptId: string; e
           >
             <CoinSvg className="h-9 w-9 animate-float" />
             <div className="min-w-0">
-              <p className="text-base font-black text-amber-300">
+              <p className="text-base font-extrabold text-amber-300">
                 +<CountUp value={total} /> xu
               </p>
               <p className="text-xs text-white/70 line-clamp-1">

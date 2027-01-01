@@ -41,7 +41,7 @@ export function ProfileScene({ bgId, className }: { bgId?: string | null; classN
               {[44, 92, 140, 188].map((y) => <rect key={y} x={x0} y={y} width="100" height="5" fill="#5b3a8a" />)}
               {[0, 1, 2, 3].map((row) =>
                 Array.from({ length: 9 }, (_, i) => (
-                  <rect key={`${row}-${i}`} x={x0 + 4 + i * 10.6} y={20 + row * 48 + 4 + (i % 3) * 3} width="8" height={20 - (i % 3) * 3} rx="1" fill={["#7c3aed", "#db2777", "#2563eb", "#059669", "#d97706"][(i + row) % 5]} opacity="0.85" />
+                  <rect key={`${row}-${i}`} x={x0 + 4 + i * 10.6} y={20 + row * 48 + 4 + (i % 3) * 3} width="8" height={20 - (i % 3) * 3} rx="1" fill={["#7c3aed", "#db2777", "#324FD6", "#059669", "#d97706"][(i + row) % 5]} opacity="0.85" />
                 )),
               )}
             </g>

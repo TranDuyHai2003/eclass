@@ -206,7 +206,7 @@ export function CommentForm({
                 variant="ghost"
                 size="sm"
                 onClick={onCancel}
-                className="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 px-3 h-7 rounded-lg"
+                className="text-xs font-extrabold text-slate-400 hover:text-slate-600 px-3 h-7 rounded-lg"
               >
                 Hủy
               </Button>
@@ -216,8 +216,8 @@ export function CommentForm({
               size="sm"
               disabled={isSubmitting || isUploading}
               className={cn(
-                parentId ? "h-7 px-3.5 rounded-lg text-[9px]" : "h-8.5 px-4.5 rounded-xl text-[10px]",
-                "bg-blue-500 hover:bg-blue-600 text-white font-black uppercase tracking-widest gap-2 transition-all shadow-md active:scale-95 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none"
+                parentId ? "h-7 px-3.5 rounded-lg text-xs" : "h-8.5 px-4.5 rounded-xl text-xs",
+                "bg-blue-500 hover:bg-blue-600 text-white font-extrabold gap-2 transition-all shadow-md active:scale-95 disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none"
               )}
             >
               {isSubmitting ? (
@@ -234,7 +234,7 @@ export function CommentForm({
       </div>
 
       {errors.content && (
-        <p className="text-[10px] text-blue-500 px-3 font-semibold tracking-wide animate-pulse">
+        <p className="text-xs text-blue-500 px-3 font-semibold animate-pulse">
           {errors.content.message}
         </p>
       )}

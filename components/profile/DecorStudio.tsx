@@ -73,7 +73,7 @@ const PART_LABEL: Record<PartKey, { title: string; none: string }> = {
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const priceText = (xu: number, gem: number) => [xu ? `${fmt(xu)} xu` : "", gem ? `${gem} ngọc` : ""].filter(Boolean).join(" + ") || "0 xu";
 const noFx = { background: null, frame: null, effect: null } as const;
-const ACCENT = "#5B2BD6";
+const ACCENT = "#324FD6";
 const KEEP_FACE: Slot[] = ["hair", "outfit", "accessory"];
 
 /** Màu ruy băng danh hiệu theo canvas (nền, chữ); món khác lấy theo độ hiếm */
@@ -226,7 +226,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             sub: enough ? `Số dư sau khi mua: ${fmt(balance - cost.xu)} xu` : `Bạn còn thiếu ${priceText(lackXu, lackGem)}. Hoàn thành bài học để kiếm thêm.`,
             icon: "bg-[#FFF6DB] text-[#7A4E00]",
           }
-        : { kind: "ok" as const, title: `${changedTabs.length} thay đổi chưa lưu`, sub: changedTabs.map((t) => t.label).join(", "), icon: "bg-[#F3F0FF] text-[#5B2BD6]" };
+        : { kind: "ok" as const, title: `${changedTabs.length} thay đổi chưa lưu`, sub: changedTabs.map((t) => t.label).join(", "), icon: "bg-[#F1F3FF] text-[#324FD6]" };
 
   const tabMeta = TABS.map((t) => {
     const total = t.key === "char" ? PRESETS.length : itemsOfSlot(t.slots[0], owned).length;
@@ -283,7 +283,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
         <ProfileBanner config={config} name={user.name} showAvatar={false} previewing={dirty} />
         <div className="flex flex-col gap-[18px] px-6 pb-6">
           <div className="-mt-[52px] flex items-end gap-3.5">
-            <div className={cn("relative h-28 w-28 shrink-0 rounded-full", !config.frame && "bg-[#EEF0FB] shadow-[0_0_0_4px_#fff]")} data-testid="profile-avatar-ring" data-frame={config.frame ?? ""}>
+            <div className={cn("relative h-28 w-28 shrink-0 self-start rounded-full", !config.frame && "bg-[#EEF0FB] shadow-[0_0_0_4px_#fff]")} data-testid="profile-avatar-ring" data-frame={config.frame ?? ""}>
               <span className={cn("absolute", !config.frame && "inset-6")} style={config.frame ? faceBoxStyle(config.frame) : undefined}>
                 <AvatarFace config={config} bg="#EDE7FD" title={user.name ?? undefined} className="h-full w-full" />
               </span>
@@ -297,38 +297,38 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             </div>
             {config.nameplate ? (
               <Nameplate id={config.nameplate} className="mb-1 min-w-0 flex-1 px-3 py-2" testId="profile-nameplate">
-                <p className="truncate text-[18px] font-extrabold leading-[1.1]">{user.name || "Học sinh"}</p>
+                <p className="line-clamp-2 text-lg font-extrabold leading-[1.2]">{user.name || "Học sinh"}</p>
                 <p className="truncate text-xs opacity-80">{user.email || "Chưa có email"}</p>
               </Nameplate>
             ) : (
-              <div className="flex min-w-0 flex-col gap-1.5 pb-1.5">
-                <p className="truncate text-[22px] font-extrabold leading-[1.1]">{user.name || "Học sinh"}</p>
-                <p className="truncate text-[13px] text-[#6B6680]">{user.email || "Chưa có email"}</p>
+              <div className="flex min-w-0 flex-col gap-1.5 self-start pt-[58px]">
+                <p className="line-clamp-2 text-xl font-extrabold leading-[1.2]">{user.name || "Học sinh"}</p>
+                <p className="truncate text-sm text-[#6B6680]">{user.email || "Chưa có email"}</p>
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold" style={titleItem ? titlePill(titleItem.id) : pill(LEVEL_PILL)} data-testid="profile-title">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold" style={titleItem ? titlePill(titleItem.id) : pill(LEVEL_PILL)} data-testid="profile-title">
               {titleItem?.name ?? level?.name ?? "Học sinh"}
             </span>
             <span className="text-xs text-[#6B6680]">Danh hiệu đang dùng</span>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-0.5 rounded-[14px] bg-[#F3F0FF] px-4 py-3.5">
-              <span className="text-2xl font-extrabold text-[#4319A8] tabular-nums">{completedLessons}</span>
-              <span className="text-[13px] text-[#4B4566]">bài đã học</span>
+            <div className="flex flex-col gap-0.5 rounded-xl bg-[#F1F3FF] px-4 py-3.5">
+              <span className="text-2xl font-extrabold text-[#2338A9] tabular-nums">{completedLessons}</span>
+              <span className="text-sm text-[#4B4566]">bài đã học</span>
             </div>
-            <div className="flex flex-col gap-0.5 rounded-[14px] bg-[#FFF6DB] px-4 py-3.5">
+            <div className="flex flex-col gap-0.5 rounded-xl bg-[#FFF6DB] px-4 py-3.5">
               <span className="text-2xl font-extrabold text-[#7A4E00] tabular-nums" data-testid="decor-xu">{fmt(balance)}</span>
-              <span className="text-[13px] text-[#6B4E12]">xu hiện có{gems ? ` · ${gems} ngọc` : ""}</span>
+              <span className="text-sm text-[#6B4E12]">xu hiện có{gems ? ` · ${gems} ngọc` : ""}</span>
             </div>
           </div>
 
           <div className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-[13px] font-bold text-[#3B3650]">Đang trang bị</span>
+              <span className="text-sm font-bold text-[#3B3650]">Đang trang bị</span>
               <span className="text-xs text-[#6B6680]">Bấm để đổi</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -341,11 +341,11 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
                   data-testid={`equipped-${sl.tab}`}
                   className={cn(
                     "flex flex-col items-center gap-1.5 rounded-xl px-1.5 py-2",
-                    tab === sl.tab ? "border-2 border-[#5B2BD6] bg-[#F5F1FF]" : changedTabs.some((t) => t.key === sl.tab) ? "border-2 border-dashed border-[#A78BFA] bg-white" : "border-2 border-[#ECE9F5] bg-white",
+                    tab === sl.tab ? "border-2 border-[#324FD6] bg-[#F1F3FF]" : changedTabs.some((t) => t.key === sl.tab) ? "border-2 border-dashed border-[#A5B1F5] bg-white" : "border-2 border-[#ECE9F5] bg-white",
                   )}
                 >
                   <span className="flex h-[52px] w-16 items-center justify-center overflow-hidden rounded-lg bg-[#F3F1FA]">{sl.art}</span>
-                  <span className="text-[11px] font-semibold text-[#4B4566]">{sl.label}</span>
+                  <span className="text-xs font-semibold text-[#4B4566]">{sl.label}</span>
                 </button>
               ))}
             </div>
@@ -353,12 +353,12 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
 
           <div className="flex flex-col gap-2.5">
             <div className="flex items-baseline justify-between">
-              <span className="text-[13px] font-bold text-[#3B3650]">Huy hiệu</span>
-              <Link href={`/profile/${user.id}`} className="text-xs font-semibold text-[#5B2BD6] hover:text-[#4319A8]">Xem tất cả</Link>
+              <span className="text-sm font-bold text-[#3B3650]">Huy hiệu</span>
+              <Link href={`/profile/${user.id}`} className="text-xs font-semibold text-[#324FD6] hover:text-[#2338A9]">Xem tất cả</Link>
             </div>
             <div className="flex gap-2.5">
               {medals.map((m) => (
-                <div key={m.label} role="img" aria-label={`Huy hiệu ${m.label}: ${m.hint}${m.ok ? ", đã đạt" : ", chưa đạt"}`} title={`${m.label}: ${m.hint}`} data-testid="medal" data-ok={m.ok ? "1" : "0"} className={cn("flex h-12 w-12 items-center justify-center rounded-[14px] border border-[#ECE9F5] bg-[#F6F5FB]", !m.ok && "opacity-35 grayscale")}>
+                <div key={m.label} role="img" aria-label={`Huy hiệu ${m.label}: ${m.hint}${m.ok ? ", đã đạt" : ", chưa đạt"}`} title={`${m.label}: ${m.hint}`} data-testid="medal" data-ok={m.ok ? "1" : "0"} className={cn("flex h-12 w-12 items-center justify-center rounded-xl border border-[#ECE9F5] bg-[#F6F5FB]", !m.ok && "opacity-35 grayscale")}>
                   <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden>
                     <path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill={m.ribbon} />
                     <circle cx="12" cy="14" r="7" fill={m.fill} stroke={m.stroke} strokeWidth="1.5" />
@@ -386,13 +386,13 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
       <section aria-label="Tủ đồ và cửa hàng" className="studio-card flex min-w-0 flex-[999_1_520px] flex-col" data-testid="decor-panel">
         {/* Điện thoại: thẻ xem trước ở đầu trang, cuộn xuống tủ đồ là khuất → nhân vật dính trên đầu khung để thấy ngay khi chọn */}
         <div className="sticky top-[60px] z-20 px-3 pt-3 lg:hidden" data-testid="decor-mini-preview">
-          <div className="flex items-center gap-3 rounded-2xl border border-[#E4E0F0] bg-gradient-to-b from-[#EAF0FF] to-[#F8F6FF] p-2 pr-3 shadow-[0_6px_18px_rgba(42,31,92,0.14)]">
+          <div className="flex items-center gap-3 rounded-2xl border border-[#E4E0F0] bg-gradient-to-b from-[#EAF0FF] to-[#F1F3FF] p-2 pr-3 shadow-[0_6px_18px_rgba(42,31,92,0.14)]">
             <div className="h-[100px] w-[86px] shrink-0">
               <Chibi config={{ ...config, background: null, frame: null, effect: null }} size={86} className="h-full w-full" title="Xem trước nhân vật" />
             </div>
             <div className="flex min-w-0 flex-col gap-0.5" aria-live="polite">
-              <span className="text-xs font-bold text-[#5B2BD6]">{dirty ? "Đang xem trước" : "Nhân vật của bạn"}</span>
-              <span className="truncate text-sm font-bold text-[#2A1F5C]">{bar.title}</span>
+              <span className="text-xs font-bold text-[#324FD6]">{dirty ? "Đang xem trước" : "Nhân vật của bạn"}</span>
+              <span className="truncate text-sm font-bold text-[#16224D]">{bar.title}</span>
               <span className="line-clamp-2 text-xs text-[#5F5B73]">{bar.sub}</span>
             </div>
           </div>
@@ -401,10 +401,10 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <h2 className="text-xl font-extrabold">Tủ đồ &amp; Cửa hàng</h2>
-              <p className="text-[13px] text-[#5F5B73]">Chọn để xem thử trên hồ sơ trước khi lưu hoặc mua.</p>
+              <p className="text-sm text-[#5F5B73]">Chọn để xem thử trên hồ sơ trước khi lưu hoặc mua.</p>
             </div>
             <div className="flex items-center gap-3">
-              <Link href="/courses" className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#5B2BD6] hover:text-[#4319A8]">
+              <Link href="/courses" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#324FD6] hover:text-[#2338A9]">
                 <IconHelp /> Cách kiếm thêm xu
               </Link>
             </div>
@@ -419,10 +419,10 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
                 aria-selected={tab === t.key}
                 data-testid={`decor-tab-${t.key}`}
                 onClick={() => goTab(t.key)}
-                className={cn("flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-bold", tab === t.key ? "border-[#5B2BD6] bg-[#5B2BD6] text-white" : "border-[#E4E0F0] bg-white text-[#3B3650]")}
+                className={cn("flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-bold", tab === t.key ? "border-[#324FD6] bg-[#324FD6] text-white" : "border-[#E4E0F0] bg-white text-[#3B3650]")}
               >
                 {t.label}
-                <span className={cn("rounded-full px-[7px] py-0.5 text-[11px] font-bold", tab === t.key ? "bg-white/20 text-white" : "bg-[#F3F1FA] text-[#4B4566]")}>{t.count}</span>
+                <span className={cn("rounded-full px-[7px] py-0.5 text-xs font-bold", tab === t.key ? "bg-white/20 text-white" : "bg-[#F3F1FA] text-[#4B4566]")}>{t.count}</span>
               </button>
             ))}
           </div>
@@ -431,7 +431,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             {tab === "char" && (
               <div className="flex gap-1 rounded-xl bg-[#F3F1FA] p-1" role="radiogroup" aria-label="Kiểu chỉnh nhân vật">
                 {([["preset", "Mẫu có sẵn"], ["custom", "Tùy chỉnh mặt, tóc & mắt"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" role="radio" aria-checked={charMode === k} data-testid={`char-${k}`} onClick={() => { play("tick"); setCharMode(k); }} className={cn("h-9 rounded-[9px] px-3.5 text-[13px] font-bold", charMode === k ? "bg-white text-[#2A1F5C] shadow-[0_1px_3px_rgba(30,27,46,0.12)]" : "text-[#5F5B73]")}>
+                  <button key={k} type="button" role="radio" aria-checked={charMode === k} data-testid={`char-${k}`} onClick={() => { play("tick"); setCharMode(k); }} className={cn("h-9 rounded-[9px] px-3.5 text-sm font-bold", charMode === k ? "bg-white text-[#16224D] shadow-[0_1px_3px_rgba(30,27,46,0.12)]" : "text-[#5F5B73]")}>
                     {label}
                   </button>
                 ))}
@@ -440,7 +440,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
             {!(tab === "char" && charMode === "custom") && (
               <div className="ml-auto flex gap-1.5">
                 {([["all", "Tất cả"], ["owned", "Đã sở hữu"], ["shop", "Cửa hàng"]] as const).map(([k, label]) => (
-                  <button key={k} type="button" aria-pressed={filter === k} data-testid={`filter-${k}`} onClick={() => { play("tick"); setFilter(k); }} className={cn("h-[34px] rounded-full border px-3 text-[13px] font-semibold", filter === k ? "border-[#2A1F5C] bg-[#2A1F5C] text-white" : "border-[#E4E0F0] bg-white text-[#3B3650]")}>
+                  <button key={k} type="button" aria-pressed={filter === k} data-testid={`filter-${k}`} onClick={() => { play("tick"); setFilter(k); }} className={cn("h-[34px] rounded-full border px-3 text-sm font-semibold", filter === k ? "border-[#2A1F5C] bg-[#2A1F5C] text-white" : "border-[#E4E0F0] bg-white text-[#3B3650]")}>
                     {label}
                   </button>
                 ))}
@@ -491,7 +491,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
                     aria-checked={gender === g}
                     data-testid={`gender-${g}`}
                     onClick={() => putGender(g)}
-                    className={cn("flex h-11 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border-2 px-4 text-sm font-bold", gender === g ? "border-[#5B2BD6] bg-[#F5F1FF] text-[#2A1F5C]" : "border-[#ECE9F5] bg-white text-[#3B3650]")}
+                    className={cn("flex h-11 min-w-[96px] items-center justify-center gap-1.5 rounded-xl border-2 px-4 text-sm font-bold", gender === g ? "border-[#324FD6] bg-[#F1F3FF] text-[#16224D]" : "border-[#ECE9F5] bg-white text-[#3B3650]")}
                   >
                     <span aria-hidden>{g === "male" ? "👦" : "👧"}</span>
                     {g === "male" ? "Nam" : "Nữ"}
@@ -528,7 +528,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
         {/* Thanh hành động */}
         <div className="sticky bottom-0 z-10 mt-auto flex flex-wrap items-center gap-3 rounded-b-[20px] border-t border-[#ECE9F5] bg-[#FBFAFE] px-4 py-3.5 sm:px-6">
           <div className="flex min-w-0 flex-[1_1_260px] items-center gap-2.5">
-            <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]", bar.icon)} aria-hidden>
+            <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", bar.icon)} aria-hidden>
               {bar.kind === "warn" ? <IconAlert /> : <IconCheck />}
             </span>
             <div className="flex min-w-0 flex-col" aria-live="polite" data-testid="decor-status">
@@ -552,7 +552,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
                 disabled={pending || !canEarn || isDemo || !enough}
                 onClick={buyAndSave}
                 title={isDemo ? "Tài khoản demo chỉ xem" : !canEarn ? "Tài khoản cần được thầy duyệt" : undefined}
-                className="flex h-11 items-center gap-2 rounded-xl bg-[#5B2BD6] px-5 font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E0F0] disabled:text-[#6B6680]"
+                className="flex h-11 items-center gap-2 rounded-xl bg-[#324FD6] px-5 font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E0F0] disabled:text-[#6B6680]"
               >
                 {pending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : <IconSave />} Mua &amp; lưu · {priceText(cost.xu, cost.gem)}
               </button>
@@ -563,7 +563,7 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
                 disabled={pending || !dirty || locked.length > 0 || isDemo}
                 onClick={save}
                 title={isDemo ? "Tài khoản demo chỉ xem" : undefined}
-                className="flex h-11 items-center gap-2 rounded-xl bg-[#5B2BD6] px-5 font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E0F0] disabled:text-[#6B6680]"
+                className="flex h-11 items-center gap-2 rounded-xl bg-[#324FD6] px-5 font-bold text-white disabled:cursor-not-allowed disabled:bg-[#E4E0F0] disabled:text-[#6B6680]"
               >
                 {pending ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : <IconSave />} Lưu trang trí
               </button>
@@ -619,10 +619,10 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
 /* ============================== Thành phần nhỏ ============================== */
 
 const Empty = () => <span className="text-lg text-[#C9C4DA]" aria-hidden>—</span>;
-const Using = () => <span className="text-xs font-bold text-[#5B2BD6]">Đang dùng</span>;
+const Using = () => <span className="text-xs font-bold text-[#324FD6]">Đang dùng</span>;
 const Owned = () => <span className="text-xs font-semibold text-[#17703F]">Đã sở hữu</span>;
 const Price = ({ text }: { text: string }) => (
-  <span className="flex items-center gap-1.5 text-[13px] font-bold text-[#7A4E00]">
+  <span className="flex items-center gap-1.5 text-sm font-bold text-[#7A4E00]">
     <Coin size={14} />{text}
   </span>
 );
@@ -673,20 +673,20 @@ function Card({ name, selected, trying, locked, onClick, art, status, testId, wi
       onClick={onClick}
       className={cn(
         "studio-item relative flex flex-col gap-2.5 rounded-2xl p-2 pb-3 text-left",
-        selected ? "border-2 border-[#5B2BD6] bg-[#F5F1FF] shadow-[0_6px_18px_rgba(91,43,214,0.16)]" : "border-2 border-[#ECE9F5] bg-white",
+        selected ? "border-2 border-[#324FD6] bg-[#F1F3FF] shadow-[0_6px_18px_rgba(50,79,214,0.16)]" : "border-2 border-[#ECE9F5] bg-white",
       )}
     >
-      <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-[10px] bg-[#F3F1FA]", wide ? "aspect-[112/62]" : "aspect-[83/68]")}>
+      <span className={cn("relative flex w-full items-center justify-center overflow-hidden rounded-lg bg-[#F3F1FA]", wide ? "aspect-[112/62]" : "aspect-[83/68]")}>
         {art}
         {locked && (
           <span className="absolute inset-0 flex items-center justify-center bg-[rgba(30,27,46,0.35)]">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#3B3650]"><IconLock /></span>
           </span>
         )}
-        {trying && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#2A1F5C] px-2 py-[3px] text-[11px] font-bold text-white">Đang thử</span>}
+        {trying && <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#2A1F5C] px-2 py-[3px] text-xs font-bold text-white">Đang thử</span>}
       </span>
       {selected && (
-        <span className="absolute -right-[7px] -top-[7px] z-[2] flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#5B2BD6] text-white" aria-hidden>
+        <span className="absolute -right-[7px] -top-[7px] z-[2] flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#324FD6] text-white" aria-hidden>
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5L20 7" /></svg>
         </span>
       )}
@@ -721,12 +721,12 @@ function HairCards({ gender, config, has, put, hot, saved }: { gender: Gender; c
             data-testid={`item-${it.id}`}
             data-badge={badge ?? undefined}
             onClick={() => put("hair", it.id)}
-            className={cn("relative flex flex-col overflow-hidden rounded-2xl border-2 bg-white text-left transition-shadow", on ? "border-[#5B2BD6] shadow-[0_6px_16px_rgba(91,43,214,0.18)]" : "border-[#ECE9F5] hover:shadow-[0_4px_12px_rgba(42,31,92,0.08)]")}
+            className={cn("relative flex flex-col overflow-hidden rounded-2xl border-2 bg-white text-left transition-shadow", on ? "border-[#324FD6] shadow-[0_6px_16px_rgba(50,79,214,0.18)]" : "border-[#ECE9F5] hover:shadow-[0_4px_12px_rgba(42,31,92,0.08)]")}
           >
             {badge && (
-              <span className={cn("absolute left-1.5 top-1.5 z-10 rounded-md px-1.5 py-0.5 text-[11px] font-extrabold text-white shadow", badge === "Hot" ? "bg-[#E5484D]" : "bg-[#2F80ED]")}>{badge}</span>
+              <span className={cn("absolute left-1.5 top-1.5 z-10 rounded-md px-1.5 py-0.5 text-xs font-extrabold text-white shadow", badge === "Hot" ? "bg-[#E5484D]" : "bg-[#2F80ED]")}>{badge}</span>
             )}
-            <span className="relative block aspect-square overflow-hidden bg-gradient-to-b from-[#EEF2FF] to-[#F8F6FF]" aria-hidden>
+            <span className="relative block aspect-square overflow-hidden bg-gradient-to-b from-[#EEF2FF] to-[#F1F3FF]" aria-hidden>
               <span className="block h-full w-full" style={{ transform: (() => {
                 // căn giữa theo mắt (đầu vẽ tay lệch trái trong ô tranh — 02/12/2026)
                 const l = paintedLook({ ...config, hair: it.id, gender });
@@ -736,12 +736,12 @@ function HairCards({ gender, config, has, put, hot, saved }: { gender: Gender; c
               </span>
             </span>
             <span className="flex flex-col gap-1.5 px-2.5 pb-2.5 pt-2">
-              <span className="truncate text-[13px] font-bold text-[#2A1F5C]">{it.name}</span>
+              <span className="truncate text-sm font-bold text-[#16224D]">{it.name}</span>
               <span className="flex items-center justify-between gap-1.5">
                 <span className={cn("truncate text-xs font-semibold", own ? "text-[#1F8A4C]" : "text-[#8A5A00]")}>
                   {saved === it.id ? "Đang dùng" : own ? (it.free ? "Miễn phí" : "Đã có") : price}
                 </span>
-                <span className={cn("shrink-0 rounded-full py-1 text-[11px] font-bold", on ? "bg-[#5B2BD6] px-2 text-white" : "bg-[#FFE7A3] px-2.5 text-[#6B4A00]")} aria-hidden>{on ? "✓" : "Chọn"}</span>
+                <span className={cn("shrink-0 rounded-full py-1 text-xs font-bold", on ? "bg-[#324FD6] px-2 text-white" : "bg-[#FFE7A3] px-2.5 text-[#6B4A00]")} aria-hidden>{on ? "✓" : "Chọn"}</span>
               </span>
             </span>
           </button>
@@ -752,18 +752,18 @@ function HairCards({ gender, config, has, put, hot, saved }: { gender: Gender; c
 }
 
 function Chips({ slot, config, has, put, optional, only }: { slot: Slot; config: AvatarConfig; has: (it: Item) => boolean; put: (slot: Slot, id: string | null) => void; optional?: boolean; only?: (it: Item) => boolean }) {
-  const chip = (on: boolean) => (on ? "border-[#5B2BD6] bg-[#F5F1FF] text-[#2A1F5C]" : "border-[#ECE9F5] bg-white text-[#3B3650]");
+  const chip = (on: boolean) => (on ? "border-[#324FD6] bg-[#F1F3FF] text-[#16224D]" : "border-[#ECE9F5] bg-white text-[#3B3650]");
   return (
     <div className="flex flex-wrap gap-2.5">
       {optional && (
-        <button type="button" aria-pressed={!config[slot]} onClick={() => put(slot, null)} data-testid={`none-${slot}`} className={cn("h-11 rounded-xl border-2 px-4 text-[13px] font-semibold", chip(!config[slot]))}>Không có</button>
+        <button type="button" aria-pressed={!config[slot]} onClick={() => put(slot, null)} data-testid={`none-${slot}`} className={cn("h-11 rounded-xl border-2 px-4 text-sm font-semibold", chip(!config[slot]))}>Không có</button>
       )}
       {itemsOfSlot(slot, { has: (id) => has(ITEM_BY_ID[id]) }).filter((it) => !only || only(it)).map((it) => {
         const own = has(it);
         const on = config[slot] === it.id;
         const price = it.price ? ("xu" in it.price ? `${fmt(it.price.xu)} xu` : `${it.price.gem} ngọc`) : "Hộp bí ẩn";
         return (
-          <button key={it.id} type="button" aria-pressed={on} data-testid={`item-${it.id}`} title={own ? it.name : `${it.name} — ${price}`} onClick={() => put(slot, it.id)} className={cn("flex h-11 items-center gap-1.5 rounded-xl border-2 px-4 text-[13px] font-semibold", chip(on))}>
+          <button key={it.id} type="button" aria-pressed={on} data-testid={`item-${it.id}`} title={own ? it.name : `${it.name} — ${price}`} onClick={() => put(slot, it.id)} className={cn("flex h-11 items-center gap-1.5 rounded-xl border-2 px-4 text-sm font-semibold", chip(on))}>
             {it.name}
             {!own && <span className="text-[#8A3B12]" aria-label={`chưa sở hữu, ${price}`}><IconLock size={12} /></span>}
           </button>

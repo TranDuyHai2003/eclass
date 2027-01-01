@@ -74,7 +74,7 @@ export default async function RewardsPage({ searchParams }: { searchParams: Prom
       todoTotal={extras.todoTotal}
       recent={extras.recent.map((r) => ({ attemptId: r.attemptId, lessonId: r.lessonId, title: r.title, score: r.score }))}
       boards={boards}
-      event={weeklyChallenge(data.wallet)}
+      event={weeklyChallenge(data.streak)}
       gacha={gachaOn ? { pullsToday: today } : null}
       adminView={session.user.role === "ADMIN" || session.user.role === "TEACHER"}
       manageData={manageData}

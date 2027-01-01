@@ -176,7 +176,7 @@ const SPECIES: Record<string, () => React.ReactElement> = {
       <ellipse cx="50" cy="49" rx="3.4" ry="2.4" fill={L} stroke="none" />
       <path d="M50 51c0 3-3 4-5 3M50 51c0 3 3 4 5 3" fill="none" strokeWidth="1.6" strokeLinecap="round" />
       <Blush y={52} dx={17} />
-      <path d="M33 60c8 5 26 5 34 0" fill="none" stroke="#2563eb" strokeWidth="3" />
+      <path d="M33 60c8 5 26 5 34 0" fill="none" stroke="#324FD6" strokeWidth="3" />
     </g>
   ),
   owl: () => (
