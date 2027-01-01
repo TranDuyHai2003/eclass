@@ -46,7 +46,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
   ];
 
   return (
-    <div className={`${beVietnam.variable} ${palette.theme} bg-white font-[family-name:var(--font-bvp)] text-sm text-[#17234B]`} data-testid="guest-landing">
+    <div className={`${beVietnam.variable} ${palette.theme} bg-[#F4F0FF] font-[family-name:var(--font-bvp)] text-sm text-[#17234B]`} data-testid="guest-landing">
       {/* Hero */}
       <section className="bg-linear-to-b from-[#E6E0FF] to-[#F4F0FF]" data-testid="guest-hero">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-7 px-4 pb-20 pt-6 sm:pt-10 lg:gap-12 sm:px-6 lg:flex-row lg:items-center lg:pt-[72px]">
@@ -87,7 +87,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             <div className="relative mx-3 -mt-6 flex flex-wrap items-center justify-center gap-3 sm:justify-between lg:mx-0 lg:-mt-8">
               <div className="flex w-full max-w-[266px] flex-col gap-1.5 rounded-3xl bg-white p-[18px] shadow-[0_18px_40px_rgba(42,31,92,0.16)] lg:-ml-4 lg:w-[245px]">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#536181]">ĐỀ KIỂM TRA · VÍ DỤ</span>
+                  <span className="text-xs font-bold text-[#536181]">Đề kiểm tra (ví dụ)</span>
                   <span className="rounded-full bg-[#DDF3E4] px-2 py-0.5 text-xs font-bold text-[#17603A]">Đã chấm</span>
                 </div>
                 <p className="text-sm font-extrabold">Hàm số &amp; đồ thị</p>
@@ -159,12 +159,12 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
         </div>
         <ol className="grid gap-4 md:grid-flow-col md:auto-cols-fr">
           {steps.map((s, i) => (
-            <li key={s.title} className={cn("flex flex-col gap-3 rounded-3xl border p-5 lg:p-[26px]", s.gold ? "border-[#F3DC8E] bg-[#FFFBEF]" : "border-[#DCD5F6] bg-[#F4F8FF]")}>
+            <li key={s.title} className={cn("flex flex-col gap-3 rounded-3xl border-2 border-b-4 p-5 lg:p-[26px]", s.gold ? "border-[#F3DC8E] bg-[#FFFBEF]" : "border-[#DCD5F6] bg-white")}>
               <div className="flex items-center gap-3">
                 <span className={cn("grid size-11 place-items-center rounded-2xl text-white", s.gold ? "bg-[#996009]" : i ? "bg-[#324FD6]" : "bg-[#324FD6]")}>
                   {i === 0 ? <MonitorPlay aria-hidden /> : s.gold ? <Gift aria-hidden /> : <SquareCheckBig aria-hidden />}
                 </span>
-                <span className={cn("text-sm font-extrabold", s.gold ? "text-[#8A5A00]" : "text-[#324FD6]")}>BƯỚC {i + 1}</span>
+                <span className={cn("text-sm font-extrabold", s.gold ? "text-[#8A5A00]" : "text-[#324FD6]")}>Bước {i + 1}</span>
               </div>
               <h3 className="text-xl font-extrabold">{s.title}</h3>
               <p className="leading-relaxed text-[#4E5C80]">{s.text}</p>
@@ -181,7 +181,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
             <p className="text-base text-[#4E5C80]">Chọn mục tiêu của em và bắt đầu ngay.</p>
           </div>
           {groups.length >= 2 && (
-            <div role="tablist" aria-label="Chọn khối" className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl bg-[#F1EDFF] p-1 [scrollbar-width:none]">
+            <div role="tablist" aria-label="Chọn khối" className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl bg-[#E3DCFB] p-1 [scrollbar-width:none]">
               {[{ id: null, label: "Tất cả" } as { id: CourseGroup | null; label: string }, ...groups].map((g) => {
                 const on = grade === g.id;
                 return (
@@ -211,7 +211,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
         ) : (
           <p className="rounded-3xl border border-dashed border-[#E4E0F0] px-6 py-12 text-center text-[#4E5C80]">Khoá học đang được cập nhật.</p>
         )}
-        <Link href="/courses" className="flex h-12 items-center self-center rounded-xl border border-[#DCD5F6] px-[22px] font-bold text-[#21346A] transition-colors hover:border-[#324FD6]">
+        <Link href="/courses" className="flex h-12 items-center self-center rounded-xl border-2 border-[#DCD5F6] bg-white px-[22px] font-bold text-[#21346A] transition-colors hover:border-[#324FD6]">
           Xem tất cả khóa học
         </Link>
       </section>
@@ -219,7 +219,7 @@ export function GuestLanding({ courses, rewards }: { courses: (CourseTileData & 
       {/* Quà thật */}
       {pointsEnabled && (
         <section className="mx-auto max-w-[1200px] px-4 pb-[88px] pt-[72px] sm:px-6">
-          <div className="flex flex-wrap items-center gap-8 rounded-3xl border border-[#F3DC8E] bg-[#FFF8E6] p-6 sm:p-10" data-testid="landing-rewards">
+          <div className="flex flex-wrap items-center gap-8 rounded-3xl border-2 border-b-4 border-[#F3DC8E] bg-[#FFF8E6] p-6 sm:p-10" data-testid="landing-rewards">
             <div className="flex flex-[1_1_320px] flex-col gap-3.5">
               <h2 className="text-balance leading-tight text-2xl font-extrabold sm:text-3xl">Học chăm có quà thật</h2>
               <p className="text-base leading-relaxed text-[#5C4A1E]">Nộp bài kiểm tra, bài tập để tích xu. Dùng xu đổi quà nhận tại lớp, thẻ đặc quyền, hoặc trang trí nhân vật và thú cưng của riêng em.</p>

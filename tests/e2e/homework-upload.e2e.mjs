@@ -131,7 +131,7 @@ try {
     await b.goto(`/watch/${lesson.id}`, /Đề số 02/);
     await b.ev(`const t = [...document.querySelectorAll('button')].find((x) => /^Nội dung/.test(x.innerText.trim())); t && t.click(); return 1`);
     await sleep(400);
-    await b.ev(`const c = [...document.querySelectorAll('[data-panel="curriculum"] button')].find((x) => /Chương 1/.test(x.innerText)); c && c.click(); return 1`);
+    await b.ev(`const c = [...document.querySelectorAll('[data-panel="curriculum"] button')].find((x) => /Chương 1/.test(x.innerText)); c && c.getAttribute("aria-expanded") !== "true" && c.click(); return 1`);
     await sleep(500);
     const ok = await b.ev(`const x = [...document.querySelectorAll('button')].find((y) => /Nộp lại bài chữa/.test(y.innerText)); if (!x) return false; x.click(); return true`);
     expect(ok, "không thấy nút Nộp lại bài chữa");

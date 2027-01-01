@@ -56,7 +56,7 @@ import { shortAnswerOptions } from "@/lib/answer-match";
 const PdfRegionView = dynamic(() => import("@/components/pdf/PdfRegionView"), {
   ssr: false,
   loading: () => (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm font-bold text-slate-400">
+    <div className="flex items-center justify-center gap-2 py-16 text-sm font-bold text-[#5B678F]">
       <Loader2 className="h-5 w-5 animate-spin text-blue-600" /> Đang tải lời giải...
     </div>
   ),
@@ -69,7 +69,7 @@ const PdfDocumentLoader = dynamic(() => import("@/components/pdf/PdfRegionView")
 const PDFViewer = dynamic(() => import("@/components/ui/pdf-viewer"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-slate-50 text-sm font-bold text-slate-400">
+    <div className="flex h-full w-full items-center justify-center bg-[#F8F6FF] text-sm font-bold text-[#5B678F]">
       Đang tải tài liệu...
     </div>
   ),
@@ -172,10 +172,10 @@ const STATUS_STYLE: Record<Status, { cell: string; label: string; text: string; 
     badge: "bg-rose-500 text-white",
   },
   blank: {
-    cell: "bg-slate-100 text-slate-500 border-slate-200",
+    cell: "bg-[#F1EDFF] text-[#4C587E] border-[#DCD5F6]",
     label: "Bỏ trống",
-    text: "text-slate-500",
-    card: "bg-slate-50 border-dashed border-slate-300",
+    text: "text-[#4C587E]",
+    card: "bg-[#F8F6FF] border-dashed border-[#CFC6F0]",
     badge: "bg-slate-400 text-white",
   },
   pending: {
@@ -490,7 +490,7 @@ export function ResultReview({
       aria-pressed={tab === t.id}
       className={cn(
         "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition-colors md:flex-none md:text-sm",
-        tab === t.id ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "text-slate-500 hover:bg-white hover:text-slate-900 md:hover:bg-white",
+        tab === t.id ? "bg-blue-600 text-white shadow-sm shadow-blue-200" : "text-[#4C587E] hover:bg-white hover:text-slate-900 md:hover:bg-white",
       )}
     >
       {t.icon}
@@ -514,12 +514,12 @@ export function ResultReview({
       )}
 
       {/* Thanh công cụ gọn: quay lại · tên bài · tab · điểm (điện thoại: tab xuống hàng thứ hai) */}
-      <div className="shrink-0 border-b border-slate-200 bg-white">
+      <div className="shrink-0 border-b border-[#DCD5F6] bg-white">
         <div className="flex h-14 items-center gap-2 px-2 md:gap-3 md:px-4">
           <Link
             href={backHref}
             aria-label="Quay lại bài học"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-[#F1EDFF]"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
@@ -527,17 +527,17 @@ export function ResultReview({
             <h1 className="truncate text-sm font-extrabold text-slate-900 md:text-base" title={title}>
               {title}
             </h1>
-            <p className="truncate text-xs font-semibold text-slate-400">{subtitle}</p>
+            <p className="truncate text-xs font-semibold text-[#5B678F]">{subtitle}</p>
           </div>
 
-          {visibleTabs.length > 1 && <nav className="ml-1 hidden md:flex items-center gap-1 rounded-xl bg-slate-100 p-1">{tabButtons}</nav>}
+          {visibleTabs.length > 1 && <nav className="ml-1 hidden md:flex items-center gap-1 rounded-xl bg-[#F1EDFF] p-1">{tabButtons}</nav>}
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {/* Bảng bên phải đã có số câu đúng/sai → chỉ hiện ở thanh trên khi bảng đó không hiển thị */}
             <div className={cn("hidden xl:flex gap-1.5 text-xs font-extrabold", tab === "review" && panelOpen && "xl:hidden")}>
               <span className="rounded-lg bg-emerald-100 px-2 py-1 text-emerald-700">Đúng {counts.correct}</span>
               <span className="rounded-lg bg-rose-100 px-2 py-1 text-rose-700">Sai {counts.wrong}</span>
-              {counts.blank > 0 && <span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-600">Trống {counts.blank}</span>}
+              {counts.blank > 0 && <span className="rounded-lg bg-[#F1EDFF] px-2 py-1 text-slate-600">Trống {counts.blank}</span>}
             </div>
             <div className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-2.5 py-1.5 text-white shadow-sm shadow-blue-200 md:px-3">
               <Trophy className="h-4 w-4 text-yellow-300" />
@@ -560,7 +560,7 @@ export function ResultReview({
       <div className="flex-1 min-h-0 relative">
         {/* TAB: Chữa từng câu */}
         {canSeeAnswers && mountedTabs.has("review") && (
-          <div className={cn("absolute inset-0 flex bg-slate-100", tab !== "review" && "hidden")}>
+          <div className={cn("absolute inset-0 flex bg-[#F1EDFF]", tab !== "review" && "hidden")}>
             {!pdfFailed && (
               <PdfDocumentLoader url={reviewPdfUrl} onLoad={onReviewPdfLoaded} onError={() => setPdfFailed(true)} />
             )}
@@ -569,10 +569,10 @@ export function ResultReview({
               <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
                 {selected ? (
                   <article className="mx-auto w-full max-w-5xl sm:p-3 md:p-6">
-                    <div className="space-y-4 border-slate-200 bg-white p-3 sm:rounded-2xl sm:border sm:shadow-sm sm:p-4 md:p-6">
+                    <div className="space-y-4 border-[#DCD5F6] bg-white p-3 sm:rounded-3xl sm:border-2 sm:border-b-4 sm:p-4 md:p-6">
                       {/* Số câu + phần */}
                       <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-base font-extrabold text-slate-700">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#E6E0FF] text-base font-extrabold text-slate-700">
                           {selected.number}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -582,7 +582,7 @@ export function ResultReview({
                           <button
                             onClick={() => setFocusZoom((z) => Math.max(1, Math.round((z - 0.25) * 100) / 100))}
                             disabled={focusZoom <= 1}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#4C587E] hover:bg-[#F1EDFF] disabled:opacity-40"
                             aria-label="Thu nhỏ"
                           >
                             <ZoomOut className="h-4 w-4" />
@@ -590,7 +590,7 @@ export function ResultReview({
                           <button
                             onClick={() => setFocusZoom((z) => Math.min(2.5, z + 0.25))}
                             disabled={focusZoom >= 2.5}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 disabled:opacity-40"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-[#4C587E] hover:bg-[#F1EDFF] disabled:opacity-40"
                             aria-label="Phóng to"
                           >
                             <ZoomIn className="h-4 w-4" />
@@ -598,7 +598,7 @@ export function ResultReview({
                           {isTeacher && solutionPdfUrl && (
                             <Link
                               href={`/teacher/tests/solutions/${testId}?q=${selected.q.id}`}
-                              className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-slate-500 hover:bg-slate-100"
+                              className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-[#4C587E] hover:bg-[#F1EDFF]"
                               title="Chỉnh vị trí lời giải"
                             >
                               <PencilLine className="h-3.5 w-3.5" />
@@ -622,7 +622,7 @@ export function ResultReview({
                         />
                       ) : questionVisualLoading ? (
                         // Giữ sẵn chỗ khi đang dò vị trí câu → nội dung bên dưới không bị đẩy xuống khi đề hiện ra (giảm giật bố cục)
-                        <div className="flex min-h-[38vh] items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm font-bold text-slate-500">
+                        <div className="flex min-h-[38vh] items-center justify-center rounded-xl border border-dashed border-[#CFC6F0] bg-[#F8F6FF] px-4 py-6 text-center text-sm font-bold text-[#4C587E]">
                           <span className="inline-flex items-center gap-2">
                             <Loader2 className="h-4 w-4 animate-spin text-blue-500" /> Đang tải đề bài...
                           </span>
@@ -649,7 +649,7 @@ export function ResultReview({
                               )}
                             </span>
                           </p>
-                          <div className="h-[62vh] border-t border-amber-200 bg-slate-100 md:h-[68vh]">
+                          <div className="h-[62vh] border-t border-amber-200 bg-[#F1EDFF] md:h-[68vh]">
                             <PDFViewer
                               url={pdfUrl}
                               flat
@@ -747,7 +747,7 @@ export function ResultReview({
                             ).map((video, idx) => (
                               <div key={idx} className="space-y-1.5">
                                 {solutionVideos.length > 1 && !selected.q.videoUrl && (
-                                  <p className="text-xs font-extrabold text-slate-500">{video.title || `Video ${idx + 1}`}</p>
+                                  <p className="text-xs font-extrabold text-[#4C587E]">{video.title || `Video ${idx + 1}`}</p>
                                 )}
                                 <VideoPlayer src={video.url} title={video.title || "Video hướng dẫn giải"} />
                               </div>
@@ -778,25 +778,25 @@ export function ResultReview({
                     </div>
                   </article>
                 ) : (
-                  <div className="p-8 text-center text-sm font-bold text-slate-400">Bài không có câu hỏi.</div>
+                  <div className="p-8 text-center text-sm font-bold text-[#5B678F]">Bài không có câu hỏi.</div>
                 )}
               </div>
 
               {/* Thanh dưới cùng: vị trí câu (bấm để mở bảng câu hỏi) + điều hướng */}
-              <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-white px-3 py-2 md:px-6">
+              <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-[#DCD5F6] bg-white px-3 py-2 md:px-6">
                 <button
                   onClick={openResultPanel}
                   className={cn(
-                    "flex h-9 min-w-0 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-700 hover:bg-slate-50",
+                    "flex h-9 min-w-0 items-center gap-2 rounded-xl border border-[#DCD5F6] px-3 text-sm font-bold text-slate-700 hover:bg-[#F8F6FF]",
                     // Máy tính đang mở bảng bên phải → chỉ là nhãn vị trí, không cần nút
-                    panelOpen && "lg:pointer-events-none lg:border-transparent lg:px-0 lg:text-slate-500",
+                    panelOpen && "lg:pointer-events-none lg:border-transparent lg:px-0 lg:text-[#4C587E]",
                   )}
                   aria-label="Mở bảng câu hỏi"
                 >
                   <LayoutGrid className={cn("h-4 w-4 shrink-0 text-blue-600", panelOpen && "lg:hidden")} />
                   <span className="shrink-0 whitespace-nowrap">
                     Câu {selectedVisibleIndex + 1}
-                    <span className="text-slate-400"> / {visible.length}</span>
+                    <span className="text-[#5B678F]"> / {visible.length}</span>
                   </span>
                   {/* Điện thoại hẹp chỉ giữ biểu tượng lưới (vẫn bấm được) để số câu không bị cắt / chữ không rớt dòng */}
                   <span className="hidden shrink-0 whitespace-nowrap text-blue-600 min-[440px]:inline lg:hidden">· Chọn câu</span>
@@ -807,7 +807,7 @@ export function ResultReview({
                     onClick={() => goTo(-1)}
                     disabled={selectedVisibleIndex <= 0}
                     aria-label="Câu trước"
-                    className="flex h-9 items-center gap-1 rounded-xl border border-slate-200 px-3 text-sm font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                    className="flex h-9 items-center gap-1 rounded-xl border border-[#DCD5F6] px-3 text-sm font-bold text-slate-600 hover:bg-[#F8F6FF] disabled:opacity-40"
                   >
                     <ChevronLeft className="h-4 w-4" />
                     <span className="hidden sm:inline">Câu trước</span>
@@ -826,12 +826,12 @@ export function ResultReview({
 
             {/* Máy tính: bảng kết quả chi tiết ở bên phải (giống ngăn kéo trên điện thoại) */}
             {panelOpen && (
-              <aside className="hidden lg:flex w-72 2xl:w-80 shrink-0 flex-col border-l border-slate-200 bg-white">
-                <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-3">
+              <aside className="hidden lg:flex w-72 2xl:w-80 shrink-0 flex-col border-l border-[#DCD5F6] bg-white">
+                <div className="flex shrink-0 items-center justify-between border-b border-[#DCD5F6] px-5 py-3">
                   <p className="text-sm font-extrabold text-slate-900">Kết quả chi tiết</p>
                   <button
                     onClick={() => setPanelOpen(false)}
-                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-slate-500 hover:bg-slate-100"
+                    className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-extrabold text-[#4C587E] hover:bg-[#F1EDFF]"
                     aria-label="Thu gọn bảng kết quả"
                   >
                     Thu gọn <ChevronRight className="h-4 w-4" />
@@ -872,7 +872,7 @@ export function ResultReview({
         {/* TAB: Đề gốc */}
         {mountedTabs.has("paper") && (
           <div className={cn("absolute inset-0 flex flex-col lg:flex-row", tab !== "paper" && "hidden")}>
-            <div className="flex-1 min-h-0 bg-slate-100">
+            <div className="flex-1 min-h-0 bg-[#F1EDFF]">
               <PDFViewer url={pdfUrl} flat maxPageWidth={900} />
             </div>
             {!canSeeAnswers && (
@@ -886,7 +886,7 @@ export function ResultReview({
 
         {/* TAB: Video chữa */}
         {mountedTabs.has("video") && (
-          <div className={cn("absolute inset-0 overflow-y-auto custom-scrollbar bg-slate-50", tab !== "video" && "hidden")}>
+          <div className={cn("absolute inset-0 overflow-y-auto custom-scrollbar bg-[#F8F6FF]", tab !== "video" && "hidden")}>
             <div className="mx-auto max-w-4xl p-4 md:p-8 space-y-8">
               {solutionVideos.map((video, idx) => (
                 <div key={idx} className="space-y-3">
@@ -966,9 +966,9 @@ function QuestionGrid({
           <div className="text-lg font-extrabold text-rose-600">{counts.wrong}</div>
           <div className="text-xs font-extrabold text-rose-700/70">Sai</div>
         </div>
-        <div className="rounded-2xl bg-slate-100 py-2">
+        <div className="rounded-2xl bg-[#F1EDFF] py-2">
           <div className="text-lg font-extrabold text-slate-600">{counts.blank}</div>
-          <div className="text-xs font-extrabold text-slate-500">Bỏ trống</div>
+          <div className="text-xs font-extrabold text-[#4C587E]">Bỏ trống</div>
         </div>
       </div>
 
@@ -988,7 +988,7 @@ function QuestionGrid({
         if (items.length === 0) return null;
         return (
           <div key={section.id} className="space-y-2">
-            <h4 className="text-xs font-extrabold text-slate-400">{section.name}</h4>
+            <h4 className="text-xs font-extrabold text-[#5B678F]">{section.name}</h4>
             <div className="grid grid-cols-6 lg:grid-cols-5 xl:grid-cols-6 gap-1.5">
               {items.map((q) => {
                 const item = byId.get(q.id)!;
@@ -1014,7 +1014,7 @@ function QuestionGrid({
         );
       })}
 
-      <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-4 text-xs font-bold text-slate-500">
+      <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t pt-4 text-xs font-bold text-[#4C587E]">
         {(Object.keys(STATUS_STYLE) as Status[])
           .filter((s) => counts[s] > 0)
           .map((s) => (
@@ -1096,10 +1096,10 @@ function QuestionCard({
 
       {/* Bảng từng ý (Đúng/Sai nhiều ý) — cột đáp án và đúng/sai từng ý chỉ hiện sau khi bấm xem */}
       {q.type === "MULTIPLE_CHOICE_GROUP" && (
-        <div className="overflow-hidden rounded-xl border border-slate-200">
+        <div className="overflow-hidden rounded-xl border border-[#DCD5F6]">
           <div
             className={cn(
-              "grid bg-slate-50 px-3 py-1.5 text-xs font-extrabold text-slate-500",
+              "grid bg-[#F8F6FF] px-3 py-1.5 text-xs font-extrabold text-[#4C587E]",
               solutionOpen ? "grid-cols-[3rem_1fr_1fr_2rem]" : "grid-cols-[3rem_1fr]",
             )}
           >
@@ -1119,16 +1119,16 @@ function QuestionCard({
               <div
                 key={sq.id}
                 className={cn(
-                  "grid items-center border-t border-slate-100 px-3 py-2 text-sm font-bold",
+                  "grid items-center border-t border-[#ECE7FB] px-3 py-2 text-sm font-bold",
                   solutionOpen ? "grid-cols-[3rem_1fr_1fr_2rem]" : "grid-cols-[3rem_1fr]",
                   solutionOpen && (sub?.isCorrect ? "bg-emerald-50/70" : value ? "bg-rose-50/70" : "bg-white"),
                 )}
               >
-                <span className="text-slate-500">{String.fromCharCode(97 + i)})</span>
+                <span className="text-[#4C587E]">{String.fromCharCode(97 + i)})</span>
                 <span
                   className={
                     !value
-                      ? "text-slate-400"
+                      ? "text-[#5B678F]"
                       : !solutionOpen
                         ? "text-slate-800"
                         : sub?.isCorrect
@@ -1155,7 +1155,7 @@ function QuestionCard({
       )}
 
       {/* Hộp đáp án + nút xem lời giải / video */}
-      <div className="space-y-3 sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4">
+      <div className="space-y-3 sm:rounded-2xl sm:border sm:border-[#DCD5F6] sm:bg-[#F8F6FF] sm:p-4">
         {correctText && solutionOpen && (
           <p className="text-base text-slate-700">
             <span className="font-bold">Đáp án đúng: </span>
@@ -1175,7 +1175,7 @@ function QuestionCard({
                 <ImageIcon className="h-4 w-4" /> Xem bài làm <ExternalLink className="h-3 w-3" />
               </a>
             ) : (
-              <span className="font-bold text-slate-500">Làm ra giấy</span>
+              <span className="font-bold text-[#4C587E]">Làm ra giấy</span>
             )}
           </p>
         )}
@@ -1226,7 +1226,7 @@ function QuestionCard({
             href={q.audioUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-extrabold text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCD5F6] bg-white px-3 py-1.5 text-xs font-extrabold text-slate-600 hover:bg-[#F1EDFF]"
           >
             <Headphones className="h-3.5 w-3.5" /> Audio
           </a>
@@ -1276,14 +1276,14 @@ function HiddenAnswersPanel({ flat, attemptId }: { flat: FlatQuestion[]; attempt
       <div className="flex flex-col items-center text-center">
         <Trophy className="mb-4 h-14 w-14 text-yellow-400" />
         <h2 className="mb-2 text-xl font-extrabold text-slate-900">Đã nộp bài thành công!</h2>
-        <p className="max-w-[320px] text-sm font-medium leading-relaxed text-slate-500">
+        <p className="max-w-[320px] text-sm font-medium leading-relaxed text-[#4C587E]">
           Giảng viên đã cài đặt ẩn đáp án chi tiết. Vui lòng liên hệ giảng viên hoặc chờ thông báo để xem kết quả.
         </p>
       </div>
 
       {essays.map((f) => (
         <div key={f.q.id} className="space-y-3 border-t pt-4">
-          <p className="text-xs font-extrabold text-slate-500">
+          <p className="text-xs font-extrabold text-[#4C587E]">
             {f.sectionName} · Câu {f.number}
           </p>
           {f.answer?.feedback && (

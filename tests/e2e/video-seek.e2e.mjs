@@ -114,7 +114,7 @@ try {
     await b.goto(`/watch/${lesson.id}?t=30`, /Bài 1: Video có tua/);
     expect((await waitReady()) === "1", "player không sẵn sàng");
     // Sidebar mở chương thu gọn khi vào lần đầu → bấm tiêu đề chương hiện tại rồi bấm link (Link của Next → điều hướng client)
-    await b.ev(`document.querySelector('button[data-current-chapter]')?.click()`);
+    await b.ev(`document.querySelector('button[data-current-chapter][aria-expanded="false"]')?.click()`);
     let clicked = false;
     for (let i = 0; i < 20 && !clicked; i++) {
       clicked = await b.ev(`const a=document.querySelector('a[href="/watch/${lesson.id}?v=homework"]'); if(!a) return false; a.click(); return true`);

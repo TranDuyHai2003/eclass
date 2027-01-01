@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, Check, CheckCircle2, Loader2, NotebookPen, RotateCcw, XCircle } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, CheckCircle2, Loader2, NotebookPen, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { finishRedo, submitRedo } from "@/actions/redo";
 import { cn } from "@/lib/utils";
@@ -114,11 +114,10 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
 
   return (
     <Shell>
-      <header className="mb-3 flex items-center gap-3" data-testid="redo-progress">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-400 text-amber-950"><RotateCcw className="h-5 w-5" /></span>
+      <header className="mb-4 flex items-end gap-3" data-testid="redo-progress">
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-extrabold leading-tight text-slate-900">{deck.extra ? "Câu nâng cao, làm thêm" : first === q.itemId ? "Tự làm trước" : "Thử lại 1 câu cũ"}</h1>
-          <p className="truncate text-sm font-semibold text-slate-500">{t.title}</p>
+          <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-3xl">{deck.extra ? "Câu nâng cao, làm thêm" : first === q.itemId ? "Tự làm trước" : "Thử lại 1 câu cũ"}</h1>
+          <p className="mt-1 text-sm font-semibold text-[#4C587E]">{t.title}</p>
         </div>
         {isUrgent(q.level) && <LevelChip level={q.level} />}
       </header>
@@ -169,14 +168,14 @@ export function RedoSession({ deck, first }: { deck: RedoDeck; /** Câu em bấm
   );
 }
 
-const noteBtn = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-slate-200 bg-white px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300";
+const noteBtn = "inline-flex h-12 items-center justify-center gap-2 rounded-2xl border-2 border-[#DCD5F6] bg-white px-4 text-sm font-extrabold text-slate-700 hover:border-blue-300";
 /** Chỉ mời khi em đã xong các câu cần làm, không đếm vào việc phải làm */
 const ExtraLink = ({ n }: { n: number }) => n <= 0 ? null : <p className="mt-5 text-sm font-semibold text-slate-600">Câu nâng cao dành cho lúc em muốn thử sức. <Link href={EXTRA_PATH} prefetch={false} className="inline-block min-h-11 py-2 font-bold text-blue-700 underline underline-offset-2" data-testid="redo-extra">Em muốn thử</Link></p>;
 const BookLink = () => <Link href={BOOK_PATH} prefetch={false} className={noteBtn}><NotebookPen className="h-4 w-4" /> Sổ lỗi của em</Link>;
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="page-shell min-h-screen bg-[#EBF3FF] px-3 py-5 sm:px-6">
+    <div className="page-shell co-canh px-3 pt-5 sm:px-6 sm:pt-8">
       <div className="mx-auto max-w-3xl">{children}</div>
     </div>
   );

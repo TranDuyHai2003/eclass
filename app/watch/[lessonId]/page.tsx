@@ -170,20 +170,23 @@ export default async function WatchPage({
       ? "Video bài giảng"
       : lesson.type === "QUIZ"
         ? "Bài kiểm tra"
-        : "Tài liệu";
+        : lesson.test
+          ? "Bài tập"
+          : "Tài liệu";
   const pdfAttachment = lesson.attachments.find((a) => a.url.toLowerCase().endsWith(".pdf"));
   // Bài giảng có bài tập thì việc chính là làm bài; đánh dấu hoàn thành lùi thành nút phụ
   const group = getCourseGroup(course);
   const art = groupArt(group, course.level === "ADVANCED");
   const cover = groupCover(group, course.level === "ADVANCED");
   const homeworkHref = !lesson.test || lesson.type === "QUIZ" ? null : currentAttempt ? `/watch/${lessonId}/results/${currentAttempt.id}` : `/watch/${lessonId}/quiz`;
+  const onArt = !activeVideoUrl && lesson.type !== "QUIZ" && !(lesson.type === "DOCUMENT" && pdfAttachment);
   const navBtn =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-blue-100 bg-white text-blue-600 transition-colors hover:border-blue-300 hover:bg-blue-50 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-bold";
   const navBtnDisabled =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-slate-100 bg-slate-50 text-slate-300 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-bold";
 
   return (
-    <div className="page-shell flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="page-shell co-canh flex flex-col font-sans selection:bg-blue-100 selection:text-blue-900">
       {/* Đường dẫn: gọn 1 dòng (tiến độ đã có trong khối nội dung khoá học) */}
       <div className="sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-blue-100/70 px-3 sm:px-6 py-2.5">
         <nav aria-label="Đường dẫn" className="max-w-[1600px] w-full mx-auto flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-500 min-w-0">
@@ -204,66 +207,62 @@ export default async function WatchPage({
 
       <div className="flex-1 max-w-[1600px] w-full mx-auto px-2 py-3 sm:p-4">
         <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_420px] xl:grid-rows-[auto_auto_auto_1fr] gap-3 sm:gap-4 xl:gap-5 items-start">
-          {/* Video / PDF / thẻ vào làm bài */}
-          <div
-            className={cn(
-              "w-full min-w-0 relative shadow-xl shadow-blue-900/5 rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-950",
-              activeVideoUrl || hasPdfDocument
-                ? "aspect-video"
-                : lesson.type === "QUIZ" ? "min-h-[320px] sm:min-h-[420px] flex flex-col items-stretch justify-center py-4 sm:py-6" : "min-h-[200px] sm:min-h-[420px] flex flex-col items-stretch",
-            )}
-          >
-            {activeVideoUrl ? (
-              <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} startSec={startSec} seekKey={n} />
-            ) : lesson.type === "QUIZ" ? (
-              <QuizEntryCard
-                lessonId={lessonId}
-                lesson={{ title: lesson.title }}
-                duration={quizDuration}
-                test={lesson.test ? { id: lesson.test.id } : null}
-                currentAttempt={currentAttempt}
-                reminder={reminder}
-              />
-            ) : lesson.type === "DOCUMENT" && pdfAttachment ? (
-              <div className="w-full h-full bg-slate-100 overflow-hidden">
-                <PDFViewerClientWrapper url={pdfAttachment.url} />
-              </div>
-            ) : (
-              <div className="relative flex w-full flex-1 items-end overflow-hidden p-5 text-white sm:p-8" style={{ background: cover.bg }}>
-                {art && <Image src={art} alt="" fill unoptimized sizes="(min-width: 1280px) 70vw, 100vw" className="object-cover object-[center_40%]" />}
-                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#17234B]/80 via-[#17234B]/20 to-transparent" />
-                <p className="relative text-xl font-extrabold leading-tight sm:text-3xl">{course.title}</p>
-              </div>
-            )}
-          </div>
+          {/* Video / PDF / thẻ vào làm bài. Bài chỉ có bài tập hoặc tài liệu thì tên bài nằm ngay trên tranh ở khung dưới */}
+          {!onArt && (
+            <div
+              className={cn(
+                "w-full min-w-0 relative rounded-3xl overflow-hidden",
+                lesson.type === "QUIZ" && !activeVideoUrl ? "flex flex-col items-stretch justify-center py-5 sm:min-h-[460px] sm:py-8" : "aspect-video bg-slate-950",
+              )}
+              style={lesson.type === "QUIZ" && !activeVideoUrl ? { background: cover.bg } : undefined}
+            >
+              {activeVideoUrl ? (
+                <VideoPlayer src={activeVideoUrl} title={activeTitle} poster={course.thumbnail || undefined} startSec={startSec} seekKey={n} />
+              ) : lesson.type === "QUIZ" ? (
+                <>
+                  {art && <Image src={art} alt="" fill unoptimized sizes="(min-width: 1280px) 70vw, 100vw" className="object-cover object-[center_40%]" />}
+                  <div className="relative">
+                    <QuizEntryCard
+                      lessonId={lessonId}
+                      lesson={{ title: lesson.title }}
+                      duration={quizDuration}
+                      test={lesson.test ? { id: lesson.test.id } : null}
+                      currentAttempt={currentAttempt}
+                      reminder={reminder}
+                    />
+                  </div>
+                </>
+              ) : pdfAttachment ? (
+                <div className="w-full h-full bg-[#ECE7FB] overflow-hidden">
+                  <PDFViewerClientWrapper url={pdfAttachment.url} />
+                </div>
+              ) : null}
+            </div>
+          )}
 
           {/* Tên bài + hành động: Bài trước · Hoàn thành · Bài sau */}
           <section
             data-testid="lesson-info"
-            className="min-w-0 bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            className={cn("min-w-0 overflow-hidden bg-white rounded-3xl border-2 border-b-[5px] border-[#DCD5F6]", !onArt && "flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-6")}
           >
-            <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-500">
-                <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded-lg font-bold border border-blue-100">
-                  {typeLabel}
-                </span>
-                <span className="min-w-0 truncate max-w-full">
-                  {lesson.chapter.title || `Chương ${lesson.chapter.position + 1}`}
-                </span>
-                {lessonIndex >= 0 && (
-                  <span className="shrink-0 whitespace-nowrap">
-                    Bài {lessonIndex + 1}/{flatLessons.length}
-                  </span>
-                )}
-              </div>
-              <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug break-words">
-                {activeTitle}
-              </h1>
-              {lesson.description && (
-                <p className="text-slate-500 text-sm leading-relaxed max-w-2xl">{lesson.description}</p>
+            <div className={cn("min-w-0", onArt && "relative flex min-h-[230px] items-end p-5 text-white sm:min-h-[340px] sm:px-7 sm:py-6")} style={onArt ? { background: cover.bg } : undefined}>
+              {onArt && (
+                <>
+                  {art && <Image src={art} alt="" fill unoptimized priority sizes="(min-width: 1280px) 70vw, 100vw" className="object-cover object-[center_40%]" />}
+                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#101B45] via-[#17234B]/75 via-55% to-[#17234B]/10 sm:via-[#17234B]/60 sm:via-45% sm:to-transparent" />
+                </>
               )}
+              <div className="relative min-w-0 space-y-2">
+                <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold", onArt ? "text-[#DCE6FF]" : "text-[#4C587E]")}>
+                  <span className={cn("rounded-lg px-2 py-0.5 text-xs font-bold", onArt ? "bg-[#FFCE57] text-[#2B1C00]" : "border border-blue-100 bg-blue-50 text-blue-700")}>{typeLabel}</span>
+                  {lessonIndex >= 0 && <span className="shrink-0 whitespace-nowrap">Bài {lessonIndex + 1}/{flatLessons.length}</span>}
+                  <span className="min-w-0 max-w-full truncate">{lesson.chapter.title || `Chương ${lesson.chapter.position + 1}`}</span>
+                </div>
+                <h1 className={cn("max-w-[800px] text-balance font-extrabold leading-snug tracking-tight break-words", onArt ? "text-xl sm:text-3xl" : "text-xl text-slate-900 sm:text-2xl")}>{activeTitle}</h1>
+                {lesson.description && <p className={cn("max-w-2xl text-sm leading-relaxed", onArt ? "text-[#DCE6FF]" : "text-[#4C587E]")}>{lesson.description}</p>}
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+            <div className={cn("flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap", onArt && "p-4 sm:px-7 lg:[&>[data-testid=lesson-homework]]:mr-auto")}>
               {homeworkHref && (
                 <Link href={homeworkHref} data-testid="lesson-homework" className="btn-3d btn-3d-blue h-12 w-full px-5 text-base lg:h-11 lg:w-auto lg:text-sm">
                   <PencilLine className="h-4 w-4 shrink-0" aria-hidden />
@@ -286,7 +285,7 @@ export default async function WatchPage({
                   lessonId={lessonId}
                   courseId={courseId}
                   isCompleted={!!currentProgress?.isCompleted}
-                  secondary={!!homeworkHref}
+                  secondary={!!homeworkHref || lesson.type === "QUIZ"}
                 />
               </div>
               {nextLesson ? (
@@ -329,7 +328,7 @@ export default async function WatchPage({
                     <h2 className="font-extrabold text-slate-900 text-base">Thảo luận</h2>
                     <span className="text-xs font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full">{commentCount}</span>
                   </div>
-                  <span className="hidden sm:inline text-xs font-medium text-slate-400">Hỏi thầy và các bạn về bài này</span>
+                  <span className="hidden sm:inline text-xs font-medium text-[#4C587E]">Hỏi thầy và các bạn về bài này</span>
                 </div>
                 <CommentSection lessonId={lessonId} />
               </section>

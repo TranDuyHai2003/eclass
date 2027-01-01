@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -92,33 +92,23 @@ export default function CourseSidebar({
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  // Session-aware chapter expansion state:
-  // First time entering from outside / non-watch page -> all chapters start collapsed ({})
-  // When switching lessons within watch page -> restore saved open chapters state
+  // Chương đang học mở sẵn để em thấy ngay bài kế tiếp, các chương khác đóng (em tự đóng chương đang học thì giữ đóng)
+  const currentChapterId = course.chapters.find((c) => c.lessons.some((l) => l.id === currentLessonId))?.id;
+  const listRef = useRef<HTMLDivElement>(null);
+  // Máy chủ và máy học sinh dựng lần đầu giống nhau; chuyển bài trong khoá thì nhớ lại các chương em đã mở
   const [openChapters, setOpenChapters] = useState<Record<string, boolean>>(
-    () => {
-      if (typeof window !== "undefined") {
-        try {
-          const lastPath = sessionStorage.getItem("eclass_last_visited_path");
-          const referrer = document.referrer || "";
-
-          const isFromWatchPath = !!(lastPath && lastPath.startsWith("/watch"));
-          const isFromWatchReferrer = referrer.includes("/watch/");
-
-          if (isFromWatchPath || isFromWatchReferrer) {
-            const savedState = sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
-            if (savedState) {
-              return JSON.parse(savedState);
-            }
-          }
-        } catch (e) {
-          console.error(e);
-        }
-      }
-      // First time entering from non-watch page: start collapsed
-      return {};
-    },
+    () => (currentChapterId ? { [currentChapterId]: true } : {}),
   );
+  useEffect(() => {
+    try {
+      const lastPath = sessionStorage.getItem("eclass_last_visited_path");
+      if (!lastPath?.startsWith("/watch") && !document.referrer.includes("/watch/")) return;
+      const saved = sessionStorage.getItem(`eclass_open_chapters_${course.id}`);
+      if (saved) setOpenChapters((now) => ({ ...now, ...JSON.parse(saved) }));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [course.id]);
 
   // Save open chapters state & current watch path to sessionStorage
   useEffect(() => {
@@ -205,7 +195,19 @@ export default function CourseSidebar({
   useEffect(() => {
     if (currentLessonId) {
       setExpandedLessons((prev) => ({ ...prev, [currentLessonId]: true }));
+      setOpenChapters((prev) => (currentChapterId && !(currentChapterId in prev) ? { ...prev, [currentChapterId]: true } : prev));
     }
+  }, [currentLessonId, currentChapterId]);
+
+  // Cuộn trong khung danh sách tới bài đang mở, không kéo cả trang
+  useEffect(() => {
+    // Đợi một khung hình để các chương nhớ lại đã mở xong
+    const id = requestAnimationFrame(() => {
+      const box = listRef.current;
+      const row = box?.querySelector<HTMLElement>("[data-active-lesson]");
+      if (box && row) box.scrollTop += row.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 3;
+    });
+    return () => cancelAnimationFrame(id);
   }, [currentLessonId]);
 
   const toggleChapter = (id: string) => {
@@ -254,7 +256,7 @@ export default function CourseSidebar({
       </div>
 
       {/* Course Curriculum - Refined Items */}
-      <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar p-3 sm:p-4 space-y-2">
+      <div ref={listRef} className="overflow-y-auto flex-1 min-h-0 max-xl:max-h-[460px] custom-scrollbar p-3 sm:p-4 space-y-2">
         {course.chapters.map((chapter) => {
           const isOpen = !!openChapters[chapter.id];
           const doneInChapter = chapter.lessons.filter((l) => l.isCompleted).length;
@@ -301,7 +303,7 @@ export default function CourseSidebar({
                   <span
                     className={cn(
                       "flex items-center gap-1.5 text-xs font-semibold mt-0.5",
-                      isOpen ? "text-blue-100" : "text-slate-400",
+                      isOpen ? "text-blue-100" : "text-[#4C587E]",
                     )}
                   >
                     {doneInChapter}/{chapter.lessons.length} bài
@@ -344,7 +346,7 @@ export default function CourseSidebar({
                     !!lesson.homeworkVideoUrl;
 
                   return (
-                    <div key={lesson.id} className="space-y-1">
+                    <div key={lesson.id} data-active-lesson={isActive || undefined} className="space-y-1">
                       <div
                         className={cn(
                           "flex items-center group rounded-2xl transition-all",
@@ -373,7 +375,7 @@ export default function CourseSidebar({
                         >
                           <div className="flex-shrink-0">
                             {isMainVideoActive ? (
-                              <div className="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-blue-100">
+                              <div className="w-8 h-8 bg-blue-600 rounded-xl flex items-center justify-center text-white">
                                 <CirclePlay className="w-4 h-4" />
                               </div>
                             ) : isLocked ? (
@@ -396,7 +398,7 @@ export default function CourseSidebar({
                           <div className="flex-1 min-w-0">
                             <p
                               className={cn(
-                                "font-bold text-sm line-clamp-2 leading-snug",
+                                "font-bold text-sm line-clamp-2 leading-relaxed [clip-path:inset(0_0_3px)]",
                                 isMainVideoActive
                                   ? "text-slate-900"
                                   : "text-slate-600 group-hover:text-slate-900",
@@ -405,17 +407,17 @@ export default function CourseSidebar({
                               {lesson.title}
                             </p>
                             <div className="flex items-center gap-2 mt-1">
-                               <span className="text-xs font-semibold text-slate-400">
+                               <span className="text-xs font-semibold text-[#4C587E]">
                                  {lesson.type === "QUIZ" ? "Kiểm tra" : lesson.type === "DOCUMENT" ? "Tài liệu PDF" : "Bài giảng"}
                                </span>
                                {lesson.isFree && !isEnrolled && (
-                                 <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Free</span>
+                                 <span className="text-xs font-extrabold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">Học thử</span>
                                )}
                             </div>
                           </div>
 
                           {lesson.isCompleted && !isActive && (
-                            <div className="w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center shadow-lg shadow-emerald-100">
+                            <div className="w-5 h-5 bg-emerald-500 rounded-full flex shrink-0 items-center justify-center">
                               <CheckCircle className="w-3 h-3 text-white" />
                             </div>
                           )}

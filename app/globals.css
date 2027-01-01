@@ -599,7 +599,7 @@ body {
 /* ===================== GĐ9: phong cách Tiệm quà & Hồ sơ theo artifact (nền tím nhạt, Be Vietnam Pro) ===================== */
 @layer components {
   .studio { font-family: var(--font-bvp), system-ui, sans-serif; color: #1e1b2e; }
-  .studio-card { background: #fff; border: 1px solid #ece9f5; border-radius: 20px; box-shadow: 0 1px 2px rgba(30, 27, 46, 0.04), 0 8px 24px rgba(42, 31, 92, 0.06); }
+  .studio-card { background: #fff; border: 2px solid #dcd5f6; border-bottom-width: 4px; border-radius: 20px; }
   .studio-item { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .studio-item:hover { transform: translateY(-2px); }
   .studio-item:hover .studio-art { transform: translateY(-4px) scale(1.05); }
@@ -693,4 +693,28 @@ body {
 .khu-thay :is([data-slot="input"], [data-slot="select-trigger"], [data-slot="textarea"], input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):not([class*="bg-"]),
 .khu-thay :is([data-slot="input"], [data-slot="select-trigger"]).bg-transparent {
   background-color: #fff;
+}
+
+/* Chân trang học sinh: cùng phong cảnh với trang chủ và trang Khóa học */
+.co-canh {
+  position: relative;
+  isolation: isolate;
+  padding-bottom: 156px;
+}
+.co-canh::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  height: 140px;
+  pointer-events: none;
+  background: url(/covers/canh-xa.webp) 78% 100% / auto 100% repeat-x;
+}
+@media (min-width: 640px) {
+  .co-canh {
+    padding-bottom: 240px;
+  }
+  .co-canh::after {
+    height: 230px;
+  }
 }

@@ -126,14 +126,12 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
     <div className={cn("mx-auto space-y-5", decor ? "studio max-w-[1160px]" : "max-w-[1100px]")}>
       {decor ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-sm text-[#6B6680]">Tài khoản / Hồ sơ</p>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1E1B2E]">Hồ sơ của tôi</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#17234B] sm:text-3xl">Hồ sơ của tôi</h1>
           <p className="text-[#5F5B73]">Tuỳ chỉnh nhân vật, thú cưng và danh hiệu hiển thị với bạn bè trên Bảng Vàng.</p>
         </div>
       ) : (
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight flex items-center gap-3">
-            <span className="w-2 h-8 bg-blue-600 rounded-full" />
             Hồ sơ của bạn
           </h1>
           <p className="text-slate-500 font-medium text-sm">Quản lý tên hiển thị, ảnh đại diện và mật khẩu.</p>
@@ -141,7 +139,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
       )}
 
       {decor && (
-        <div className="flex gap-7 border-b border-[#E4E0F0]" role="tablist" aria-label="Mục hồ sơ">
+        <div className="flex gap-7 border-b-2 border-[#DCD5F6]" role="tablist" aria-label="Mục hồ sơ">
           {([["decor", "Hồ sơ & Trang trí"], ["settings", "Cài đặt tài khoản"]] as const).map(([k, label]) => (
             <button
               key={k}
@@ -150,7 +148,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
               aria-selected={tab === k}
               data-testid={`tab-${k}`}
               onClick={() => pickTab(k)}
-              className={cn("-mb-px border-b-[3px] px-1 py-3 text-sm transition-colors", tab === k ? "border-[#324FD6] font-bold text-[#324FD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#16224D]")}
+              className={cn("-mb-0.5 border-b-[3px] px-1 py-3 text-sm transition-colors", tab === k ? "border-[#324FD6] font-bold text-[#324FD6]" : "border-transparent font-semibold text-[#5F5B73] hover:text-[#16224D]")}
             >
               {label}
             </button>

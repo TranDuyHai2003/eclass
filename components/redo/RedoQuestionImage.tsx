@@ -50,13 +50,13 @@ export function RedoQuestionImage({ test, questionId, label }: { test: Omit<Redo
   const whole = showPaper || (!loading && !found);
 
   return (
-    <div className="overflow-hidden rounded-2xl border-2 border-blue-100 bg-white">
+    <div className="overflow-hidden rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white">
       <PdfDocumentLoader url={test.pdfUrl} onLoad={(pdf) => load(pdf, test.pdfUrl, setPaper)} onError={() => setPaper({ ...EMPTY, ready: true })} />
       {useSolution && (
         <PdfDocumentLoader url={test.solutionPdfUrl!} onLoad={(pdf) => load(pdf, test.solutionPdfUrl!, setSolution)} onError={() => setSolution({ ...EMPTY, ready: true })} />
       )}
 
-      <div className="flex flex-wrap items-center gap-1 border-b border-blue-100 bg-blue-50/60 px-1 py-1 sm:px-3">
+      <div className="flex flex-wrap items-center gap-1 border-b border-[#ECE7FB] bg-[#F8F6FF] py-1 pl-4 pr-2 sm:pl-5 sm:pr-3">
         <p className="min-w-14 flex-1 truncate text-sm font-extrabold text-slate-800" data-testid="redo-label">{found?.label ?? label}</p>
         {found && !showPaper && (
           <>
@@ -76,7 +76,7 @@ export function RedoQuestionImage({ test, questionId, label }: { test: Omit<Redo
       ) : whole ? (
         <>
           {!found && <p className="bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">Đề này chưa tách riêng được từng câu. Em tìm <b>{label}</b> trong đề bên dưới nhé.</p>}
-          <div className="h-[60vh] bg-slate-100">
+          <div className="h-[60vh] bg-[#F1EDFF]">
             <PDFViewer url={test.pdfUrl} flat maxPageWidth={900} renderTextLayer={false} scrollTarget={inPaper ? { page: inPaper.start.page, yPct: inPaper.start.y, key: questionId, label } : null} />
           </div>
         </>
