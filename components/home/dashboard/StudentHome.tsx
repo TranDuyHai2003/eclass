@@ -33,7 +33,7 @@ export interface StudentHomeProps {
   lastLesson: { id: string; title: string; courseTitle: string } | null;
   /** null = tắt xu */
   points: PointsCardData | null;
-  extras: { homework: HomeTodoItem[]; recent: HomeRecentResult[] } | null;
+  extras: { homework: HomeTodoItem[]; todoTotal: number; recent: HomeRecentResult[] } | null;
   grade: number | null;
   pickup: StudentPickupState | null;
   /** null = sổ lỗi tắt hoặc lớp chưa mở */
@@ -61,10 +61,10 @@ export function StudentHome({ user, courses, lastLesson, points, extras, grade, 
   const recent = extras?.recent.length ? <Recent rows={extras.recent.slice(0, 5)} /> : null;
   const homework = extras?.homework ?? [];
   // Ngày thi chỉ cho lớp 12 (và khoá thi). Hàng dưới luôn đủ ba ô: khoá học, sổ lỗi, điểm; dư thì điểm lên cột phải
-  const exam = grade !== 10 && grade !== 11;
+  const exam = grade !== 10 && grade !== 11 && Date.now() < EXAM_DATE.getTime();
   const recentBelow = !!recent && Math.max(1, courses.length) + (redo ? 1 : 0) !== 3;
   const side = exam || (!!recent && !recentBelow);
-  const tasks = (extras || points) && <Tasks todo={homework} points={points} wide={!side} />;
+  const tasks = (extras || points) && <Tasks todo={homework} todoTotal={extras?.todoTotal ?? 0} points={points} wide={!side} />;
   const lastCourse = lastLesson && courses.find((c) => c.title === lastLesson.courseTitle);
   const resume = (lastCourse && nextLessons[lastCourse.id]) ?? nextLessons[courses.find((c) => c.isEnrolled)?.id ?? courses[0]?.id ?? ""] ?? null;
   const week = schedule && <Week week={schedule.week} due={homework.flatMap((t) => (t.dueDate ? [dayKey(new Date(t.dueDate))] : []))} />;
@@ -201,7 +201,7 @@ function dueInfo(due: Date | string | null) {
 }
 
 /** wide: hai bài đứng cạnh nhau trên máy tính */
-function Tasks({ todo, points, wide }: { wide: boolean; todo: HomeTodoItem[]; points: PointsCardData | null }) {
+function Tasks({ todo, todoTotal, points, wide }: { wide: boolean; todo: HomeTodoItem[]; todoTotal: number; points: PointsCardData | null }) {
   const done = points ? Math.min(points.weekActivities, points.weekTarget) : 0;
   return (
     <section id="bai-can-lam" data-testid="student-tasks" className={card}>
@@ -220,7 +220,7 @@ function Tasks({ todo, points, wide }: { wide: boolean; todo: HomeTodoItem[]; po
       {todo.length === 0 ? (
         <p className="mt-2.5 flex min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#E9F7F2] p-2.5 pr-4 text-[15.5px] font-bold text-[#1F5F55]">
           <span aria-hidden className="flex h-[54px] w-[52px] shrink-0 items-center justify-center rounded-xl bg-[#2F9D92] text-white shadow-[0_2px_0_#1F7F78]"><Check className="h-7 w-7" strokeWidth={3.2} /></span>
-          Không có bài nào đang chờ em.
+          {todoTotal > 0 ? "Không có bài mới cần nộp. Bài cũ chưa làm vẫn ở trong khoá học." : "Không có bài nào đang chờ em."}
         </p>
       ) : (
         <ul className={cn("mt-2.5 grid gap-2.5", wide && todo.length > 1 && "xl:grid-cols-2 xl:gap-4")}>

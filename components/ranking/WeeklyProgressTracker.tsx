@@ -97,13 +97,17 @@ export function WeeklyProgressTracker({
                 {isCompleted ? (
                   <span
                     className={`p-1.5 rounded-lg border flex items-center justify-center shrink-0 ${
-                      sess.scoreDelta !== null && sess.scoreDelta < 0
-                        ? "bg-rose-50 border-rose-200 text-rose-600"
-                        : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      !sess.scoreDelta
+                        ? "bg-blue-50 border-blue-200 text-blue-700"
+                        : sess.scoreDelta < 0
+                          ? "bg-rose-50 border-rose-200 text-rose-600"
+                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
                     }`}
-                    title={sess.scoreDelta !== null && sess.scoreDelta < 0 ? "Điểm giảm" : "Điểm tăng"}
+                    title={!sess.scoreDelta ? "Đã nộp" : sess.scoreDelta < 0 ? "Điểm giảm" : "Điểm tăng"}
                   >
-                    {sess.scoreDelta !== null && sess.scoreDelta < 0 ? (
+                    {!sess.scoreDelta ? (
+                      <CheckCircle2 className="w-4 h-4 text-blue-700" />
+                    ) : sess.scoreDelta < 0 ? (
                       <TrendingDown className="w-4 h-4 text-rose-600" />
                     ) : (
                       <TrendingUp className="w-4 h-4 text-emerald-700" />

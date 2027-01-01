@@ -118,7 +118,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
     ...pending.filter((l) => group(dueOf(l)) === 0),
     ...pending.filter((l) => group(dueOf(l)) === 2 && now - dueOf(l)!.getTime() <= LATE_DAYS * 86_400_000),
     ...pending
-      .filter((l) => !dueOf(l) && isFreshWork(new Date(givenAt(l))) && /BTVN|bài tập|kiểm tra/i.test(l.test?.title || l.title))
+      .filter((l) => !dueOf(l) && isFreshWork(new Date(givenAt(l))) && /BTVN|bài tập|kiểm tra/i.test((l.test?.title || l.title).normalize("NFC")))
       .sort((a, b) => givenAt(b) - givenAt(a)),
   ]
     .slice(0, HOMEWORK_COUNT)

@@ -49,7 +49,7 @@ export default async function RankingPage() {
       {/* Outer flex container: 100% full width, sidebar anchored directly to far left margin */}
       <div className="flex w-full min-h-[calc(100vh-4rem)]">
         {/* Left Sidebar - Standard HomeSidebar completely unchanged */}
-        <aside className="hidden lg:block w-[250px] shrink-0 border-r border-slate-200/70 bg-white/70 backdrop-blur-xl p-3">
+        <aside className="hidden lg:block w-[250px] shrink-0 border-r-2 border-[#DCD5F6] bg-white p-3">
           <div className="sticky top-24 h-[calc(100vh-7rem)]">
             <HomeSidebar user={session.user} />
           </div>

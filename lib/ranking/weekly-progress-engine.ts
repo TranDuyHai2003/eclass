@@ -61,10 +61,9 @@ export function calculateWeeklyProgressEngine(
       // Fallback: If percentile difference is 0 (e.g. both 0% at bottom), calculate score growth %
       if (startScore > 0) {
         weeklyGrowthPercent = Math.round(((currentScore - startScore) / startScore) * 100);
-      } else if (currentScore > 0) {
-        weeklyGrowthPercent = Math.round(currentScore * 100);
       } else {
-        weeklyGrowthPercent = 0;
+        // Từ 0 điểm đi lên thì không tính được phần trăm
+        weeklyGrowthPercent = currentScore > 0 ? null : 0;
       }
     }
   }

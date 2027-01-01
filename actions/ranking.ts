@@ -622,11 +622,9 @@ export async function getRankingData(options: GetRankingOptions = {}) {
     // Kỳ theo lịch giờ VN: tuần từ Thứ Hai 00:00, tháng từ ngày 1 00:00
     weeklyLeaderboard: weeklyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
     monthlyLeaderboard: monthlyLeaderboard.map((u, i) => (i < 20 ? withAvatar(u) : u)),
-    teacherAnalytics: {
-      gradeDistribution,
-      studentsNeedingSupport,
-      topProgressingStudents: growthEngineOutput.topProgressingStudents,
-    },
+    teacherAnalytics: user.role === "TEACHER" || user.role === "ADMIN"
+      ? { gradeDistribution, studentsNeedingSupport, topProgressingStudents: growthEngineOutput.topProgressingStudents }
+      : undefined,
     studentWeeklyProgress,
   };
 }
