@@ -24,7 +24,7 @@ export interface HomeRecentResult {
 }
 
 /** Bài quá hạn chỉ nhắc ở trang chủ trong 8 ngày rồi biến mất (thầy chốt 01/01/2027) */
-const LATE_DAYS = 8;
+export const LATE_DAYS = 8;
 /** Hạn trong 14 ngày là sắp đến; xa hơn thì nhường chỗ cho bài vừa quá hạn và bài mới giao */
 const SOON_DAYS = 14;
 const DAY = 86_400_000;

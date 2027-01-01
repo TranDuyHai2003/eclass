@@ -10,6 +10,8 @@ import { createFixture, disconnect, withPoints } from "../helpers/fixtures";
 import { applyLegacyEarning } from "../helpers/legacy-earning";
 import { reconcileHomeworkTestXu, reconcilePhotoHomeworkXu } from "@/lib/points/reconcile";
 import { applyTestDeadlines } from "@/lib/test-deadlines";
+import { dueStatus } from "@/lib/deadline";
+import { homeworkOnTimeForXu } from "@/lib/points/xu-eligibility";
 
 // Cơ chế xu bài kiểm tra / điểm cao… mặc định tắt từ 26/11 — kiểm logic với mức cũ (admin bật lại được)
 applyLegacyEarning();
@@ -21,6 +23,8 @@ after(async () => {
   await fx.cleanup();
   await disconnect();
 });
+
+const soon = () => new Date(Date.now() + 86_400_000);
 
 type T = { id: string; dueDate: Date | null; courseId: string | null };
 const submit = (userId: string, t: T, attemptId: string, score: number, extra: Partial<Parameters<typeof onTestSubmitted>[0]> = {}) =>
@@ -46,9 +50,9 @@ describe("Nộp bài kiểm tra / bài tập trắc nghiệm", () => {
     }
   });
 
-  test("sau hạn: nộp bài giảm, không có đúng hạn (vẫn có thưởng điểm cao)", async () => {
-    assert.equal((await scenario(5, { dueDate: new Date(Date.now() - 86400000) })).got, P.testSubmitLate);
-    assert.equal((await scenario(9, { dueDate: new Date(Date.now() - 86400000) })).got, P.testSubmitLate + tier(9));
+  test("sau hạn: không có xu nào, kể cả thưởng điểm cao và bứt phá", async () => {
+    assert.equal((await scenario(5, { dueDate: new Date(Date.now() - 86400000) })).got, 0);
+    assert.equal((await scenario(9, { previous: [5, 5, 5], dueDate: new Date(Date.now() - 86400000) })).got, 0);
   });
 
   test("hạn trong tương lai → đúng hạn: +nộp bài +đúng hạn (một lần cho mỗi đề)", async () => {
@@ -71,7 +75,7 @@ describe("Nộp bài kiểm tra / bài tập trắc nghiệm", () => {
     assert.equal(await fx.balance(inClass.id), P.testSubmit + P.onTimeBonus, "lớp có hạn riêng còn hạn → đúng hạn");
     const a2 = await fx.attempt(t.id, other.id, 5);
     await submit(other.id, t, a2.id, 5);
-    assert.equal(await fx.balance(other.id), P.testSubmitLate, "không thuộc lớp → hạn chung đã qua → sau hạn");
+    assert.equal(await fx.balance(other.id), 0, "không thuộc lớp → hạn chung đã qua → sau hạn");
   });
 
   test("xu đúng hạn tính vào giới hạn ngày", async () => {
@@ -461,6 +465,58 @@ describe("Rà soát 01/12: một hạn duy nhất cho bài nộp ảnh và đề
     assert.ok(hd, "đã đồng bộ hạn lớp sang bài nộp ảnh");
     assert.equal(await reconcilePhotoHomeworkXu(lesson.id), 1);
     assert.equal(await photoXu(s.id), P.homeworkSubmit);
+  });
+});
+
+describe("01/01/2027: hết hạn nộp thì không được cộng xu, hạn chặn ở máy chủ", () => {
+  const DAY = 86_400_000;
+  const total = async (userId: string) => (await prisma.pointLedger.aggregate({ where: { userId }, _sum: { amount: true } }))._sum.amount ?? 0;
+
+  test("đúng giờ hạn là kịp, quá một mili giây là trễ", () => {
+    const due = new Date("2027-01-05T13:00:00Z"); // 20:00 giờ VN
+    assert.equal(dueStatus(due, due), "on-time");
+    assert.equal(dueStatus(due, new Date(due.getTime() + 1)), "late");
+    assert.equal(homeworkOnTimeForXu("on-time", due), true);
+    assert.equal(homeworkOnTimeForXu("late", due), false);
+    assert.equal(homeworkOnTimeForXu("none", new Date()), true, "thầy: không hạn vẫn có xu");
+    assert.equal(homeworkOnTimeForXu("none", new Date(Date.now() - 40 * DAY)), false, "bài cũ hơn 30 ngày thì phải đặt hạn");
+  });
+
+  test("hạn lớp đặt ở trang Duyệt chữa bài TRƯỚC khi gắn đề → đề online vẫn theo hạn đó; đề thi thì không", async () => {
+    const cls = await fx.cls();
+    const go = async (due: Date, type: "HOMEWORK" | "EXAM" = "HOMEWORK") => {
+      const s = await fx.user({ classId: cls.id });
+      const { lesson, test: t } = await fx.homeworkTest({ classIds: [cls.id], type });
+      await prisma.homeworkDeadline.create({ data: { lessonId: lesson.id, classId: cls.id, dueDate: due } });
+      const a = await fx.attempt(t.id, s.id, 5);
+      await submit(s.id, t, a.id, 5);
+      return { s, t, got: await total(s.id) };
+    };
+    assert.equal((await go(new Date(Date.now() - DAY))).got, 0, "quá hạn lớp");
+    assert.equal((await go(soon())).got, P.testSubmit + P.onTimeBonus + P.homeworkSubmit, "còn hạn lớp");
+    assert.equal((await go(new Date(Date.now() - DAY), "EXAM")).got, P.testSubmit, "đề thi không theo hạn BTVN");
+    const late = await go(new Date(Date.now() - DAY));
+    const lessonId = (await prisma.test.findUniqueOrThrow({ where: { id: late.t.id } })).lessonId!;
+    await prisma.homeworkDeadline.updateMany({ where: { lessonId }, data: { dueDate: soon() } });
+    assert.equal(await reconcileHomeworkTestXu(late.t.id), 1, "gia hạn → cộng bù");
+  });
+
+  test("nộp trễ có tự luận: thầy chấm xong về sau cũng không có xu điểm cao", async () => {
+    const s = await fx.user();
+    const t = await fx.test({ dueDate: new Date(Date.now() - DAY) });
+    const a = await fx.attempt(t.id, s.id, 9);
+    await submit(s.id, t, a.id, 9, { hasPendingEssay: true });
+    await onEssayGraded(a.id);
+    assert.equal(await total(s.id), 0);
+  });
+
+  test("bỏ hạn lớp ở trang đề: hạn của bài học cũng bỏ theo, kể cả bài chỉ làm online", async () => {
+    const cls = await fx.cls();
+    const { lesson, test: t } = await fx.homeworkTest({ classIds: [cls.id] });
+    await prisma.lesson.update({ where: { id: lesson.id }, data: { hasHomework: false } });
+    await prisma.homeworkDeadline.create({ data: { lessonId: lesson.id, classId: cls.id, dueDate: soon() } });
+    await applyTestDeadlines(t.id, [{ classId: cls.id, dueDate: null }]);
+    assert.equal(await prisma.homeworkDeadline.count({ where: { lessonId: lesson.id } }), 0);
   });
 });
 

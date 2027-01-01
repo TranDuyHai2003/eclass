@@ -16,7 +16,7 @@ export async function applyTestDeadlines(testId: string, input: DeadlineInput[])
     where: { id: testId },
     select: {
       type: true,
-      lesson: { select: { id: true, hasHomework: true, chapter: { select: { course: { select: { classes: { select: { id: true } } } } } } } },
+      lesson: { select: { id: true, chapter: { select: { course: { select: { classes: { select: { id: true } } } } } } } },
       course: { select: { classes: { select: { id: true } } } },
     },
   });
@@ -36,7 +36,7 @@ export async function applyTestDeadlines(testId: string, input: DeadlineInput[])
     if (!due) return { ok: false as const, error: "Ngày giờ không hợp lệ." };
     parsed.push({ classId: d.classId, due });
   }
-  const syncLesson = test.type === "HOMEWORK" && test.lesson?.hasHomework ? test.lesson.id : null;
+  const syncLesson = test.type === "HOMEWORK" && test.lesson ? test.lesson.id : null;
   const { saved, removed } = await prisma.$transaction(async (tx) => {
     let saved = 0;
     let removed = 0;
@@ -45,7 +45,7 @@ export async function applyTestDeadlines(testId: string, input: DeadlineInput[])
         removed += (await tx.testDeadline.deleteMany({ where: { testId, classId: p.classId } })).count;
         if (syncLesson) await tx.homeworkDeadline.deleteMany({ where: { lessonId: syncLesson, classId: p.classId } });
       } else {
-        // Bài có cả nộp ảnh: hạn lớp của bài học đặt theo (một hạn duy nhất cho xu, khớp trang Duyệt chữa bài — rà soát 01/12)
+        // Hạn lớp của bài học đặt theo (nộp ảnh hay làm online đều một hạn duy nhất cho xu, khớp trang Duyệt chữa bài — rà soát 01/12)
         if (syncLesson)
           await tx.homeworkDeadline.upsert({
             where: { lessonId_classId: { lessonId: syncLesson, classId: p.classId } },
