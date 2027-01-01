@@ -186,9 +186,11 @@ export default function CourseSidebar({
         setInlineAttachments([]);
         setActiveHomeworkLessonId(null);
         router.refresh();
+      } else {
+        toast.error(res.error);
       }
-    } catch (error) {
-      toast.error((error as Error).message || "Lỗi khi nộp bài");
+    } catch {
+      toast.error("Chưa nộp được, em kiểm tra mạng rồi thử lại nhé.");
     } finally {
       setIsSubmitting(false);
     }

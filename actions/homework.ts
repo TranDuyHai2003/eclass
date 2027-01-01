@@ -73,6 +73,9 @@ export async function deleteDraftFile(url: string) {
   }
 }
 
+// Trả lỗi thay vì throw: bản chạy thật giấu nội dung lỗi throw từ server, học sinh chỉ thấy một câu tiếng Anh
+const fail = (error: string) => ({ success: false as const, error });
+
 export async function submitHomework(
   lessonId: string,
   rawAttachments: { name: string; url: string; size?: number }[],
@@ -83,19 +86,19 @@ export async function submitHomework(
   // Rà soát lại toàn bộ file trước khi lưu
   for (const file of Array.isArray(rawAttachments) ? rawAttachments : []) {
     if (file?.size && file.size > MAX_FILE_SIZE) {
-      throw new Error("File quá lớn! Vui lòng chụp lại với chất lượng vừa phải hoặc dùng ảnh nén.");
+      return fail("File quá lớn! Vui lòng chụp lại với chất lượng vừa phải hoặc dùng ảnh nén.");
     }
   }
 
   const session = await auth();
-  if (!session?.user?.id) throw new Error("Unauthorized");
+  if (!session?.user?.id) return fail("Em đăng nhập lại rồi nộp nhé.");
 
   // Chống lấy xu khống (26/11/2026): bài phải có BTVN và có tệp thật đã tải lên.
   // Khoá của lớp mình hay không chỉ quyết định có xu (lib/points/xu-eligibility.ts), không chặn nộp bài
   // (28/11: các khoá trên prod đều isPublished=false → kiểm "khoá được học" theo getVisibleCourseIds chặn nhầm mọi bài nộp)
-  if (typeof lessonId !== "string" || !lessonId) throw new Error("Bài học không hợp lệ.");
+  if (typeof lessonId !== "string" || !lessonId) return fail("Bài học không hợp lệ.");
   const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { hasHomework: true } });
-  if (!lesson?.hasHomework) throw new Error("Bài học này không có bài tập về nhà.");
+  if (!lesson?.hasHomework) return fail("Bài học này không có bài tập về nhà.");
 
   const existing = await prisma.homeworkSubmission.findUnique({
     where: {
@@ -107,16 +110,16 @@ export async function submitHomework(
   });
 
   if (existing && existing.status === "SATISFACTORY") {
-    throw new Error("Bài làm đã đạt yêu cầu, không thể thay đổi nội dung.");
+    return fail("Bài làm đã đạt yêu cầu, không thể thay đổi nội dung.");
   }
 
   const mine = ((existing?.attachments ?? []) as unknown as { url?: string }[]).map((f) => f?.url).filter((u): u is string => typeof u === "string");
   const cleaned = cleanHomeworkAttachments(rawAttachments, mine);
-  if ("error" in cleaned) throw new Error(cleaned.error);
+  if ("error" in cleaned) return fail(cleaned.error);
   const attachments = cleaned.ok;
   // Ảnh mới thêm không được là ảnh đã nằm trong bài nộp khác (của mình ở bài khác / của bạn) — chống lấy xu bằng ảnh cũ
   const reused = await findReusedHomeworkFile(prisma, attachments.map((f) => f.url).filter((u) => !mine.includes(u)), existing?.id ?? null);
-  if (reused) throw new Error("Có tệp đã dùng ở bài nộp khác — em chụp / tải ảnh bài làm của bài này nhé.");
+  if (reused) return fail("Có tệp đã dùng ở bài nộp khác — em chụp / tải ảnh bài làm của bài này nhé.");
 
   // 🔥 CHẶN RÁC MỒ CÔI KHI NỘP LẠI BÀI: Xóa file cũ trước khi ghi đè
   if (

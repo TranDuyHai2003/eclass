@@ -103,11 +103,12 @@ export function HomeworkSection({ lessonId, initialSubmission }: HomeworkSection
         setDraftUrls([]);
         toast.success("Nộp bài tập thành công!");
         router.refresh();
+      } else {
+        toast.error(res.error);
       }
-    } catch (error: any) {
-      const message = error?.message || "Lỗi khi nộp bài";
+    } catch (error) {
       console.error("[Submit Error]", error);
-      toast.error(`Lỗi khi nộp bài: ${message}`);
+      toast.error("Chưa nộp được, em kiểm tra mạng rồi thử lại nhé.");
     } finally {
       setIsSubmitting(false);
     }
