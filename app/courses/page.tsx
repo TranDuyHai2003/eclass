@@ -32,7 +32,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
 
   // Tiến độ của học sinh trên từng khoá + bài học gần nhất (dải "Tiếp tục học")
   const progressByCourse = new Map<string, number>();
-  let resume: { href: string; courseTitle: string; done: number; total: number; group: CourseGroup | null; advanced: boolean } | null = null;
+  let resume: { href: string; courseTitle: string; done: number; total: number; group: CourseGroup | null; advanced: boolean; next: string } | null = null;
   if (isStudent) {
     const lessonCourse = new Map<string, string>();
     for (const c of courses) for (const id of lessonIdsOf(c)) lessonCourse.set(id, c.id);
@@ -66,6 +66,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
         total: ids.length,
         group: getCourseGroup(course),
         advanced: course.level === "ADVANCED",
+        next: (await prisma.lesson.findUnique({ where: { id: next }, select: { title: true } }))?.title ?? "",
       };
     }
   }
@@ -78,6 +79,8 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
     return s ? `/courses?${s}` : "/courses";
   };
   const resumeCover = resume ? groupCover(resume.group, resume.advanced) : null;
+  // Em chỉ có một khóa đang học dở: một thẻ là đủ, không lặp lại khóa ở dưới và không cần ô tìm
+  const single = !!resume && !query && courses.length === 1;
   const resumeArt = resume ? groupArt(resume.group, resume.advanced) : null;
 
   return (
@@ -114,14 +117,15 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
               <Link
                 href={resume.href}
                 data-testid="courses-resume"
-                className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] border border-[#E3E8F7] bg-white p-3 shadow-[0_6px_24px_rgba(40,57,115,0.07)] transition-shadow hover:shadow-[0_16px_34px_rgba(40,57,115,0.16)] sm:pr-5"
+                className={cn("flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[22px] border border-[#E3E8F7] bg-white p-3 shadow-[0_6px_24px_rgba(40,57,115,0.07)] transition-shadow hover:shadow-[0_16px_34px_rgba(40,57,115,0.16)] sm:pr-5", single && "sm:gap-x-7 sm:p-4")}
               >
-                <span aria-hidden className="relative flex h-[54px] w-[74px] shrink-0 items-center justify-center overflow-hidden rounded-[14px] text-[26px] font-extrabold sm:h-[88px] sm:w-[156px]" style={{ background: resumeCover.bg, color: resumeCover.fg }}>
-                  {resumeArt ? <Image src={resumeArt} alt="" fill sizes="160px" className="object-cover object-[85%_40%]" /> : resumeCover.big}
+                <span aria-hidden className={cn("relative flex shrink-0 items-center justify-center overflow-hidden rounded-[14px] text-[26px] font-extrabold", single ? "aspect-[2/1] w-full sm:aspect-video sm:w-[340px]" : "h-[54px] w-[74px] sm:h-[88px] sm:w-[156px]")} style={{ background: resumeCover.bg, color: resumeCover.fg }}>
+                  {resumeArt ? <Image src={resumeArt} alt="" fill unoptimized={single} sizes="160px" className={cn("object-cover", single ? "object-[center_35%]" : "object-[85%_40%]")} /> : resumeCover.big}
                 </span>
                 <span className="flex min-w-0 flex-[1_1_140px] flex-col gap-1.5">
-                  <span className="text-xs font-bold tracking-wide text-[#3A50D9]">TIẾP TỤC HỌC</span>
+                  <span className="text-xs font-bold text-blue-600">Tiếp tục học</span>
                   <span className="text-balance text-sm sm:text-[17px] font-extrabold">{resume.courseTitle}</span>
+                  {resume.next && <span className="line-clamp-2 text-sm font-medium text-[#4E5C80]">Bài tiếp theo: {resume.next}</span>}
                   <span className="flex items-center gap-2.5">
                     <span className="h-2 max-w-[320px] flex-1 overflow-hidden rounded-full bg-[#E6EBFA]">
                       <span className="block h-full rounded-full bg-[#4A60EA]" style={{ width: `${resume.total ? Math.round((resume.done / resume.total) * 100) : 0}%` }} />
@@ -131,13 +135,13 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                     </span>
                   </span>
                 </span>
-                <span className="flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-[linear-gradient(110deg,#265BDF,#4445DF)] px-6 font-bold text-white sm:w-auto">
+                <span className="btn-3d btn-3d-blue h-12 w-full px-6 text-base sm:w-auto">
                   Học tiếp <ArrowRight className="h-4 w-4" aria-hidden />
                 </span>
               </Link>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
+            {!single && <div className="flex flex-wrap items-center gap-3">
               {groups.length >= 2 && (
                 <nav aria-label="Lọc theo khối" className="flex max-w-full gap-1 max-sm:w-full overflow-x-auto rounded-[14px] border border-[#D5DDF3] bg-white/75 p-1 [scrollbar-width:none]">
                   {[{ id: null, label: "Tất cả" } as { id: CourseGroup | null; label: string }, ...groups].map((g) => {
@@ -150,7 +154,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                         scroll={false}
                         className={cn(
                           "flex h-[38px] shrink-0 items-center rounded-[10px] justify-center px-2 text-[13px] font-bold transition-colors max-sm:flex-1 sm:px-4 sm:text-sm",
-                          on ? "bg-[#3A50D9] text-white" : "text-[#4E5C80] hover:text-[#2438A8]",
+                          on ? "bg-[#324FD6] text-white" : "text-[#4E5C80] hover:text-[#2438A8]",
                         )}
                       >
                         {g.label}
@@ -159,14 +163,14 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                   })}
                 </nav>
               )}
-              <form action="/courses" role="search" className="flex h-11 w-full items-center gap-2 rounded-xl border border-[#D5DDF3] bg-white px-3.5 focus-within:border-[#3A50D9] focus-within:shadow-[0_0_0_4px_rgba(58,80,217,0.16)] sm:ml-auto sm:w-auto sm:min-w-[260px]">
+              <form action="/courses" role="search" className="flex h-11 w-full items-center gap-2 rounded-xl border border-[#D5DDF3] bg-white px-3.5 focus-within:border-[#324FD6] focus-within:shadow-[0_0_0_4px_rgba(58,80,217,0.16)] sm:ml-auto sm:w-auto sm:min-w-[260px]">
                 <Search className="h-4 w-4 shrink-0 text-[#5F6C8D]" aria-hidden />
                 <input type="search" name="query" defaultValue={query ?? ""} aria-label="Tìm khóa học" placeholder="Tìm theo tên khóa học" className="min-w-0 flex-1 bg-transparent text-[#17234B] outline-none placeholder:text-[#566589]" />
                 {active && <input type="hidden" name="grade" value={active} />}
               </form>
-            </div>
+            </div>}
 
-            {shown.length > 0 ? (
+            {single ? null : shown.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="courses-grid">
                 {shown.map(({ course }) => (
                   <CourseTile key={course.id} course={course} progress={isStudent ? progressByCourse.get(course.id) : undefined} />
@@ -178,7 +182,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
                 <p className="text-lg font-extrabold">{query ? "Không tìm thấy khóa học phù hợp" : "Chưa có khóa học nào"}</p>
                 {query && <p className="max-w-xs text-sm text-[#4E5C80]">Thử từ khoá khác hoặc xem toàn bộ danh mục.</p>}
                 {(query || active) && (
-                  <Link href="/courses" className="mt-1 inline-flex h-11 items-center rounded-xl bg-[#3A50D9] px-5 font-bold text-white hover:bg-[#2C3FB8]">
+                  <Link href="/courses" className="mt-1 inline-flex h-11 items-center rounded-xl bg-[#324FD6] px-5 font-bold text-white hover:bg-[#2C3FB8]">
                     Xem tất cả khóa học
                   </Link>
                 )}

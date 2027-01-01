@@ -143,9 +143,6 @@ export default async function TeacherTestsPage({ searchParams }: { searchParams:
     <div className="p-8 max-w-7xl mx-auto space-y-10">
       <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.2em] text-slate-400">
-            Test Bank Workflow
-          </p>
           <h1 className="text-3xl font-black text-slate-900 uppercase tracking-tight">
             Quản lý Bài kiểm tra
           </h1>

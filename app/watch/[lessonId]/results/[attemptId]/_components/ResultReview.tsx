@@ -568,15 +568,15 @@ export function ResultReview({
             <div className="flex-1 min-w-0 flex flex-col">
               <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
                 {selected ? (
-                  <article className="mx-auto w-full max-w-5xl p-2 sm:p-3 md:p-6">
-                    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4 md:p-6">
+                  <article className="mx-auto w-full max-w-5xl sm:p-3 md:p-6">
+                    <div className="space-y-4 border-slate-200 bg-white p-3 sm:rounded-2xl sm:border sm:shadow-sm sm:p-4 md:p-6">
                       {/* Số câu + phần */}
                       <div className="flex items-center gap-3">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-200 text-base font-black text-slate-700">
                           {selected.number}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-bold uppercase tracking-wider text-slate-400">{selected.sectionName}</p>
+                          <p className="truncate text-sm font-semibold text-slate-600">{selected.sectionName}</p>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -618,6 +618,7 @@ export function ResultReview({
                           zoom={focusZoom}
                           tapToOpen={tapToOpen}
                           placeholder={null}
+                          className="-mx-3 w-auto sm:mx-0 sm:w-full"
                         />
                       ) : questionVisualLoading ? (
                         // Giữ sẵn chỗ khi đang dò vị trí câu → nội dung bên dưới không bị đẩy xuống khi đề hiện ra (giảm giật bố cục)
@@ -692,8 +693,8 @@ export function ResultReview({
                       >
                         {/* Đáp án chi tiết (bung ra ngay dưới, như LAB Study) */}
                         {solutionSegments && showSolution && (
-                          <div className="overflow-hidden rounded-xl border border-rose-200 bg-rose-50/40">
-                            <p className="px-4 pt-3 text-sm font-black text-rose-600">Đáp án chi tiết:</p>
+                          <div className="-mx-3 overflow-hidden border-y border-blue-200 bg-blue-50/50 sm:mx-0 sm:rounded-xl sm:border-x">
+                            <p className="px-4 pt-3 text-base font-extrabold text-slate-900">Đáp án chi tiết</p>
                             <div className="p-1 sm:p-2 md:p-3">
                               <PdfRegionView
                                 url={reviewPdfUrl}
@@ -707,7 +708,7 @@ export function ResultReview({
                             </div>
                             <button
                               onClick={() => setShowWholeFile((v) => !v)}
-                              className="flex w-full items-center justify-center gap-1 border-t border-rose-200 py-2 text-xs font-black text-rose-600 hover:bg-rose-50"
+                              className="flex w-full items-center justify-center gap-1 border-t border-blue-200 min-h-11 text-sm font-bold text-blue-700 hover:bg-blue-50"
                             >
                               <Maximize2 className="h-3.5 w-3.5" />
                               {showWholeFile ? "Ẩn toàn bộ file lời giải" : "Xem trong toàn bộ file lời giải"}
@@ -719,7 +720,7 @@ export function ResultReview({
                         {wholeFileMounted && (
                           <div
                             className={cn(
-                              "h-[75vh] overflow-hidden rounded-xl border border-rose-200",
+                              "h-[75vh] overflow-hidden rounded-xl border border-blue-200",
                               !showWholeFile && "hidden",
                             )}
                           >
@@ -729,7 +730,7 @@ export function ResultReview({
                               maxPageWidth={960}
                               scrollTarget={scrollTarget}
                               renderLeft={
-                                <span className="text-xs font-black uppercase tracking-widest text-rose-500">
+                                <span className="text-sm font-bold text-slate-700">
                                   Toàn bộ file lời giải
                                 </span>
                               }
@@ -1084,8 +1085,13 @@ function QuestionCard({
   return (
     <div className="space-y-4">
       {/* Trạng thái */}
-      <p className={cn("flex items-center gap-2 text-base font-bold", line.className)}>
+      <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold", line.className)}>
         {line.icon} {line.text}
+        {isSimple && (
+          <span className="font-semibold text-slate-700">
+            · {isTeacher ? "Bạn" : "Em"} chọn: <b className={cn("font-extrabold", STATUS_STYLE[status].text)}>{formatStudentAnswer(q, answer)}</b>
+          </span>
+        )}
       </p>
 
       {/* Bảng từng ý (Đúng/Sai nhiều ý) — cột đáp án và đúng/sai từng ý chỉ hiện sau khi bấm xem */}
@@ -1149,17 +1155,11 @@ function QuestionCard({
       )}
 
       {/* Hộp đáp án + nút xem lời giải / video */}
-      <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-        {isSimple && (
-          <p className="text-base text-slate-700">
-            <span className="font-bold">{isTeacher ? "Bạn" : "Em"} chọn: </span>
-            <span className={cn("font-black italic", STATUS_STYLE[status].text)}>{formatStudentAnswer(q, answer)}</span>
-          </p>
-        )}
+      <div className="space-y-3 sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-slate-50 sm:p-4">
         {correctText && solutionOpen && (
           <p className="text-base text-slate-700">
             <span className="font-bold">Đáp án đúng: </span>
-            <span className="font-black italic text-emerald-700">{correctText}</span>
+            <span className="font-extrabold text-emerald-700">{correctText}</span>
           </p>
         )}
         {q.type === "ESSAY" && (
@@ -1185,7 +1185,12 @@ function QuestionCard({
             {(q.type !== "ESSAY" || hasSolutionFile) && (
               <button
                 onClick={onToggleSolution}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700"
+                className={cn(
+                  "w-full sm:w-auto",
+                  solutionOpen
+                    ? "inline-flex h-11 items-center justify-center rounded-xl border-2 border-blue-200 bg-white px-4 text-sm font-bold text-blue-700 hover:bg-blue-50"
+                    : "btn-3d btn-3d-blue h-12 px-6 text-base",
+                )}
               >
                 {hasSolutionFile
                   ? solutionOpen
@@ -1199,7 +1204,7 @@ function QuestionCard({
             {hasVideo && (
               <button
                 onClick={onToggleVideo}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-red-700"
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border-2 border-blue-200 bg-white px-4 text-sm font-bold text-blue-700 hover:bg-blue-50 sm:flex-none"
               >
                 {videoOpen ? "Ẩn video hướng dẫn giải" : "Xem video hướng dẫn giải"}
               </button>

@@ -131,7 +131,7 @@ try {
   });
 
   await step("Tiếp tục học: trỏ bài kế sau bài vừa hoàn thành, hiện x/y bài", async () => {
-    await b.goto("/courses", /TIẾP TỤC HỌC/);
+    await b.goto("/courses", /Tiếp tục học/);
     const r = await b.ev(`const a=document.querySelector('[data-testid="courses-resume"]'); return a ? [a.getAttribute('href'), a.innerText] : null`);
     expect(r, "không có dải Tiếp tục học");
     expect(r[0] === `/watch/${a2.id}`, `href sai: ${r[0]} (mong ${a2.id})`);

@@ -349,7 +349,7 @@ export default function UserManagementPage() {
             value={roleFilter}
             onValueChange={(val) => setRoleFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <Filter className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Vai trò" />
@@ -367,7 +367,7 @@ export default function UserManagementPage() {
             value={typeFilter}
             onValueChange={(val) => setTypeFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <Filter className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Hình thức" />
@@ -384,7 +384,7 @@ export default function UserManagementPage() {
             value={levelFilter}
             onValueChange={(val) => setLevelFilter(val as any)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Cấp độ" />
@@ -401,7 +401,7 @@ export default function UserManagementPage() {
             value={classFilter}
             onValueChange={(val) => setClassFilter(val)}
           >
-            <SelectTrigger className="w-[140px] h-11 rounded-2xl border-slate-200">
+            <SelectTrigger className="w-auto min-w-[140px] h-11 rounded-2xl border-slate-200">
               <div className="flex items-center gap-2">
                 <GraduationCap className="w-3.5 h-3.5 text-slate-500" />
                 <SelectValue placeholder="Lớp học" />

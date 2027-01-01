@@ -11,6 +11,8 @@ interface CourseProgressButtonProps {
   courseId: string;
   isCompleted?: boolean;
   nextLessonId?: string;
+  /** Trang đã có nút chính khác (Làm bài tập) thì nút này chỉ viền */
+  secondary?: boolean;
 }
 
 export function CourseProgressButton({
@@ -18,6 +20,7 @@ export function CourseProgressButton({
   courseId,
   isCompleted,
   nextLessonId,
+  secondary = false,
 }: CourseProgressButtonProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
@@ -60,7 +63,7 @@ export function CourseProgressButton({
       className={
         isCompleted
           ? "btn-3d w-full h-11 px-4 sm:px-5 text-sm whitespace-nowrap border-2 border-emerald-500 bg-emerald-50 text-emerald-700 [--btn-edge:#86efac] hover:bg-emerald-100 disabled:opacity-60"
-          : "btn-3d btn-3d-blue w-full h-11 px-4 sm:px-5 text-sm whitespace-nowrap disabled:opacity-60"
+          : `btn-3d w-full h-11 px-4 sm:px-5 text-sm whitespace-nowrap disabled:opacity-60 ${secondary ? "border-2 border-blue-200 bg-white text-blue-700 [--btn-edge:#cbd3fb] hover:bg-blue-50" : "btn-3d-blue"}`
       }
     >
       {isLoading ? (

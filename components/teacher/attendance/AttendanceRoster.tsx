@@ -157,7 +157,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
       ) : (
         <ol className="divide-y divide-slate-100" data-testid="roster-rows">
           {rows.map((r, i) => (
-            <li key={r.studentId} className={cn("py-3 grid grid-cols-[2rem_minmax(0,1fr)] md:grid-cols-[2rem_minmax(10rem,1fr)_auto_minmax(10rem,1.2fr)] gap-x-3 gap-y-2 items-center", r.left && "opacity-60")} data-student={r.studentId}>
+            <li key={r.studentId} className={cn("py-3 grid grid-cols-[2rem_minmax(0,1fr)] md:grid-cols-[2rem_minmax(0,1fr)_auto] min-[1800px]:grid-cols-[2rem_minmax(10rem,1fr)_auto_minmax(10rem,1.2fr)] gap-x-3 gap-y-2 items-center", r.left && "opacity-60")} data-student={r.studentId}>
               <span className="text-sm font-bold text-slate-400 text-right">{i + 1}</span>
               <div className="min-w-0">
                 <div className="font-extrabold text-slate-800 truncate">{r.name}</div>
@@ -203,7 +203,7 @@ export function AttendanceRoster(p: { roster: RosterData; today: string; classNa
                 onChange={(e) => set(r.studentId, { note: e.target.value })}
                 placeholder="Ghi chú — phụ huynh xem được"
                 aria-label={`Ghi chú cho ${r.name}`}
-                className="col-start-2 md:col-start-4 h-10 w-full rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold placeholder:text-slate-400 placeholder:font-normal focus:border-blue-400 focus:outline-none disabled:bg-slate-50"
+                className="col-start-2 md:col-[2/-1] min-[1800px]:col-[4] h-10 w-full rounded-xl border-2 border-slate-200 px-3 text-sm font-semibold placeholder:text-slate-400 placeholder:font-normal focus:border-blue-400 focus:outline-none disabled:bg-slate-50"
               />
             </li>
           ))}

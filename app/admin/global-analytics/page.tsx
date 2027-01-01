@@ -9,7 +9,7 @@ import { MultiLevelMatrixTable } from "./_components/MultiLevelMatrixTable";
 import { GlobalSummaryCards } from "./_components/GlobalSummaryCards";
 import {
   LayoutDashboard,
-  TrendingUp,
+  
 } from "lucide-react";
 
 import { StudentType, Level } from "@prisma/client";
@@ -75,10 +75,6 @@ export default async function GlobalAnalyticsPage({
       <div className="flex flex-col space-y-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-indigo-600 font-black uppercase text-xs tracking-[0.2em]">
-              <TrendingUp className="w-3 h-3" />
-              LMS Analytics Engine
-            </div>
             <h1 className="text-4xl md:text-5xl font-black text-slate-900 tracking-tight">
               Quản lý{" "}
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">

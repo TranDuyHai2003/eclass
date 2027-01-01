@@ -82,36 +82,36 @@ body {
 :root {
   --radius: 0.625rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --foreground: #17234b;
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: #17234b;
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.546 0.215 262.881); /* Blue 600 */
+  --popover-foreground: #17234b;
+  --primary: #324fd6; /* xanh thương hiệu, trùng blue-600 */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: #4c587e;
   --accent: oklch(0.93 0.05 259.815); /* Light blue */
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.546 0.215 262.881);
-  --chart-1: oklch(0.546 0.215 262.881);
+  --ring: #324fd6;
+  --chart-1: #324fd6;
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.546 0.215 262.881);
+  --sidebar-foreground: #17234b;
+  --sidebar-primary: #324fd6;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.93 0.05 259.815);
-  --sidebar-accent-foreground: oklch(0.546 0.215 262.881);
+  --sidebar-accent-foreground: #324fd6;
   --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.546 0.215 262.881);
+  --sidebar-ring: #324fd6;
 }
 
 .dark {
@@ -329,8 +329,8 @@ body {
   .btn-3d:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
   .btn-3d-amber { background: #fbbf24; color: #451a03; --btn-edge: #d97706; }
   .btn-3d-amber:hover:not(:disabled) { background: #fcd34d; }
-  .btn-3d-blue { background: #2563eb; color: #fff; --btn-edge: #1e3a8a; }
-  .btn-3d-blue:hover:not(:disabled) { background: #3b82f6; }
+  .btn-3d-blue { background: #324fd6; color: #fff; --btn-edge: #1e2f8a; }
+  .btn-3d-blue:hover:not(:disabled) { background: #4f66e4; }
   .btn-3d-white { background: #fff; color: #1d4ed8; --btn-edge: #93c5fd; }
   .btn-3d-white:hover:not(:disabled) { background: #eff6ff; }
   /* emerald-700: chữ trắng đạt tương phản ≥ 4,5:1 (WCAG AA) */
@@ -650,6 +650,12 @@ body {
   .v2-shoot, .v2-burst, .v2-tw, .v2-pop, .v2-rise, .v2-float, .v2-bump, .v2-bob, .v2-sweep { animation: none !important; }
   .v2-ripple, .v2-fall, .v2-heart { display: none; }
   .v2-burst { opacity: 1; transform: none; }
+}
+
+/* Trang thầy và quản trị: chữ phụ đủ đậm để đọc trên nền trắng và nền tím */
+.khu-thay .text-slate-400,
+.khu-thay .text-slate-500 {
+  color: #4c587e;
 }
 
 /* Trang thầy và quản trị: tiêu đề trang cùng kiểu với trang học sinh */

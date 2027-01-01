@@ -4,8 +4,10 @@ import CourseSidebar from "@/components/course/CourseSidebar";
 import { auth } from "@/auth";
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Home, MessageSquare } from "lucide-react";
+import Image from "next/image";
+import { ChevronLeft, ChevronRight, Home, MessageSquare, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getCourseGroup, groupArt, groupCover } from "@/lib/course-grade";
 import QuizEntryCard from "./_components/QuizEntryCard";
 import { isRedoEnabled } from "@/lib/redo/config";
 import { reminderFor } from "@/lib/redo/reminder";
@@ -141,9 +143,9 @@ export default async function WatchPage({
   const quizDuration = lesson.test?.duration || 15;
   const commentCount = await countVisibleComments(lessonId, { id: session.user.id!, role: session.user.role });
 
-  const currentAttempt = await prisma.studentAttempt.findFirst({
+  const currentAttempt = lesson.test && await prisma.studentAttempt.findFirst({
     where: {
-      testId: lesson.test?.id,
+      testId: lesson.test.id,
       userId: session.user.id!,
       completedAt: { not: null },
     },
@@ -170,6 +172,11 @@ export default async function WatchPage({
         ? "Bài kiểm tra"
         : "Tài liệu";
   const pdfAttachment = lesson.attachments.find((a) => a.url.toLowerCase().endsWith(".pdf"));
+  // Bài giảng có bài tập thì việc chính là làm bài; đánh dấu hoàn thành lùi thành nút phụ
+  const group = getCourseGroup(course);
+  const art = groupArt(group, course.level === "ADVANCED");
+  const cover = groupCover(group, course.level === "ADVANCED");
+  const homeworkHref = !lesson.test || lesson.type === "QUIZ" ? null : currentAttempt ? `/watch/${lessonId}/results/${currentAttempt.id}` : `/watch/${lessonId}/quiz`;
   const navBtn =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-blue-100 bg-white text-blue-600 transition-colors hover:border-blue-300 hover:bg-blue-50 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-bold";
   const navBtnDisabled =
@@ -203,7 +210,7 @@ export default async function WatchPage({
               "w-full min-w-0 relative shadow-xl shadow-blue-900/5 rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-950",
               activeVideoUrl || hasPdfDocument
                 ? "aspect-video"
-                : "min-h-[320px] sm:min-h-[420px] flex flex-col items-stretch justify-center py-4 sm:py-6",
+                : lesson.type === "QUIZ" ? "min-h-[320px] sm:min-h-[420px] flex flex-col items-stretch justify-center py-4 sm:py-6" : "min-h-[200px] sm:min-h-[420px] flex flex-col items-stretch",
             )}
           >
             {activeVideoUrl ? (
@@ -222,20 +229,10 @@ export default async function WatchPage({
                 <PDFViewerClientWrapper url={pdfAttachment.url} />
               </div>
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-slate-900 to-slate-800 flex items-center justify-center p-8 relative overflow-hidden text-white">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/10 blur-[100px] rounded-full" />
-                <div className="absolute bottom-0 left-0 w-64 h-64 bg-blue-600/10 blur-[100px] rounded-full" />
-                <div className="relative z-10 flex flex-col items-center gap-6 text-center">
-                  {course.thumbnail && (
-                    <div className="relative w-40 h-40 sm:w-48 sm:h-48 rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl border-4 border-white/10 shrink-0">
-                      <img src={course.thumbnail} alt={course.title} className="w-full h-full object-cover" />
-                    </div>
-                  )}
-                  <div className="space-y-3">
-                    <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">{course.title}</h2>
-                    <p className="text-base sm:text-lg font-bold text-slate-400">{activeTitle}</p>
-                  </div>
-                </div>
+              <div className="relative flex w-full flex-1 items-end overflow-hidden p-5 text-white sm:p-8" style={{ background: cover.bg }}>
+                {art && <Image src={art} alt="" fill unoptimized sizes="(min-width: 1280px) 70vw, 100vw" className="object-cover object-[center_40%]" />}
+                <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#17234B]/80 via-[#17234B]/20 to-transparent" />
+                <p className="relative text-xl font-extrabold leading-tight sm:text-3xl">{course.title}</p>
               </div>
             )}
           </div>
@@ -254,8 +251,8 @@ export default async function WatchPage({
                   {lesson.chapter.title || `Chương ${lesson.chapter.position + 1}`}
                 </span>
                 {lessonIndex >= 0 && (
-                  <span className="shrink-0 text-slate-400">
-                    · Bài {lessonIndex + 1}/{flatLessons.length}
+                  <span className="shrink-0 whitespace-nowrap">
+                    Bài {lessonIndex + 1}/{flatLessons.length}
                   </span>
                 )}
               </div>
@@ -266,7 +263,13 @@ export default async function WatchPage({
                 <p className="text-slate-500 text-sm leading-relaxed max-w-2xl">{lesson.description}</p>
               )}
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0 lg:flex-nowrap">
+              {homeworkHref && (
+                <Link href={homeworkHref} data-testid="lesson-homework" className="btn-3d btn-3d-blue h-12 w-full px-5 text-base lg:h-11 lg:w-auto lg:text-sm">
+                  <PencilLine className="h-4 w-4 shrink-0" aria-hidden />
+                  {currentAttempt ? "Xem bài đã làm" : "Làm bài tập"}
+                </Link>
+              )}
               {prevLesson ? (
                 <Link href={`/watch/${prevLesson.id}`} className={navBtn} title={`Bài trước: ${prevLesson.title}`} aria-label="Bài trước">
                   <ChevronLeft className="w-5 h-5" />
@@ -283,6 +286,7 @@ export default async function WatchPage({
                   lessonId={lessonId}
                   courseId={courseId}
                   isCompleted={!!currentProgress?.isCompleted}
+                  secondary={!!homeworkHref}
                 />
               </div>
               {nextLesson ? (
