@@ -95,7 +95,7 @@ describe("Thẻ chào trang chủ: quà gợi ý & quà mục tiêu", () => {
   // Giá 0 → luôn rẻ hơn mọi quà thật trong DB local (giá ≥ 1); quà của từng bài test gắn lớp riêng để không lẫn nhau
   const shopIds = async (userId: string) => (await getPointsCard(userId)).shop.map((r) => r.id);
 
-  test("3 món rẻ nhất, theo thứ tự; bỏ món đang là mục tiêu; không có quà lớp khác / hiện vật với HS online", async () => {
+  test("món rẻ nhất trước, theo thứ tự; bỏ món đang là mục tiêu; không có quà lớp khác / hiện vật với HS online", async () => {
     const c = await fx.cls();
     const other = await fx.cls();
     const s = await fx.user({ classId: c.id, studentType: "ONLINE" });
@@ -107,8 +107,9 @@ describe("Thẻ chào trang chủ: quà gợi ý & quà mục tiêu", () => {
     const otherCls = await fx.reward({ price: 0, kind: "VIRTUAL", classIds: [other.id] });
     await prisma.pointWallet.create({ data: { userId: s.id, goalRewardId: goal.id } });
     const ids = await shopIds(s.id);
-    assert.deepEqual(ids, [v2.id, v3.id, v4.id]);
-    assert.ok(!ids.includes(phys.id) && !ids.includes(otherCls.id));
+    // Sau ba món này có thể còn quà khác: trang chủ cần dư để chọn ba món khác hình nhau
+    assert.deepEqual(ids.slice(0, 3), [v2.id, v3.id, v4.id]);
+    assert.ok(!ids.includes(goal.id) && !ids.includes(phys.id) && !ids.includes(otherCls.id));
   });
 
   test("bỏ quà hết hàng và quà đã hết lượt đổi trong tháng (hồi quy review Gemini)", async () => {

@@ -10,14 +10,14 @@ import { cn } from "@/lib/utils";
 import { DEADLINE_SELECT, effectiveDueDate } from "@/lib/deadline";
 import { dueLabel } from "@/lib/due-label";
 import { getCourseGroup, groupArt, groupCover } from "@/lib/course-grade";
-import QuizEntryCard from "./_components/QuizEntryCard";
+import QuizEntryCard from "../_components/QuizEntryCard";
 import { isRedoEnabled } from "@/lib/redo/config";
 import { reminderFor } from "@/lib/redo/reminder";
 import { CourseProgressButton } from "@/components/course/CourseProgressButton";
 import { PDFViewerClientWrapper } from "@/components/course/PDFViewerClientWrapper";
 import { CommentSection } from "@/components/comment/CommentSection";
 import { countVisibleComments } from "@/lib/comments/moderation";
-import { WatchPanels } from "./_components/WatchPanels";
+import { WatchPanels } from "../_components/WatchPanels";
 
 export default async function WatchPage({
   params,
@@ -34,19 +34,58 @@ export default async function WatchPage({
   // ?t=1393 → phát video từ giây 1393 (thẻ "Xem thầy giảng" của Trợ lý AI); giá trị lạ → bỏ qua
   const startSec = /^\d{1,6}$/.test(t ?? "") ? Number(t) : undefined;
 
-  // 1. Fetch Lesson with course ownership
-  const lesson = await prisma.lesson.findUnique({
-    where: { id: lessonId },
-    include: {
-      chapter: {
-        include: { course: true },
+  const userId = session.user.id!;
+  // Hỏi cùng lúc, không nối đuôi: trước đây tám lượt lần lượt nên bấm vào bài phải chờ
+  const [lesson, course, me, commentCount, currentAttempt] = await Promise.all([
+    prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: {
+        chapter: {
+          include: { course: true },
+        },
+        attachments: true,
+        test: true,
       },
-      attachments: true,
-      test: true,
-    },
-  });
+    }),
+    prisma.course.findFirst({
+      where: { chapters: { some: { lessons: { some: { id: lessonId } } } } },
+      include: {
+        chapters: {
+          orderBy: { position: "asc" },
+          include: {
+            lessons: {
+              orderBy: { position: "asc" },
+              include: {
+                progress: {
+                  where: { userId: session.user.id },
+                },
+                test: {
+                  select: {
+                    id: true, title: true, duration: true, ...DEADLINE_SELECT,
+                    sections: { select: { _count: { select: { questions: true } } } },
+                    attempts: { where: { userId: session.user.id, completedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 1, select: { id: true, score: true } },
+                  },
+                },
+                attachments: true,
+                homeworkSubmissions: {
+                  where: { userId: session.user.id }
+                }
+              },
+            },
+          },
+        },
+      },
+    }),
+    prisma.user.findUnique({ where: { id: userId }, select: { classId: true } }),
+    countVisibleComments(lessonId, { id: userId, role: session.user.role }),
+    prisma.studentAttempt.findFirst({
+      where: { test: { lessonId }, userId, completedAt: { not: null } },
+      orderBy: { startedAt: "desc" },
+      select: { id: true, score: true, completedAt: true },
+    }),
+  ]);
 
-  if (!lesson) return notFound();
+  if (!lesson || !course) return notFound();
   const courseId = lesson.chapter.courseId;
 
   // Determine which video to play
@@ -73,64 +112,16 @@ export default async function WatchPage({
   // Enrollment is no longer strictly used for access, but we set it to ACTIVE to keep UI components happy
   const enrollment = { status: "ACTIVE" };
 
-  // 4. Fetch Course Full Data with Curriculum Details
-  const course = await prisma.course.findUnique({
-    where: { id: courseId },
-    include: {
-      chapters: {
-        orderBy: { position: "asc" },
-        include: {
-          lessons: {
-            orderBy: { position: "asc" },
-            include: {
-              progress: {
-                where: { userId: session.user.id },
-              },
-              test: {
-                select: {
-                  id: true, title: true, duration: true, ...DEADLINE_SELECT,
-                  sections: { select: { _count: { select: { questions: true } } } },
-                  attempts: { where: { userId: session.user.id, completedAt: { not: null } }, orderBy: { startedAt: "desc" }, take: 1, select: { id: true, score: true } },
-                },
-              },
-              attachments: true,
-              homeworkSubmissions: {
-                where: { userId: session.user.id }
-              }
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!course) return notFound();
-
-  const currentProgress = await prisma.progress.findUnique({
-    where: {
-      userId_lessonId: {
-        userId: session.user.id!,
-        lessonId,
-      },
-    },
-  });
-
-  const courseLessonIds = course.chapters.flatMap((c) =>
-    c.lessons.map((l) => l.id),
-  );
-  const completedInCourse = await prisma.progress.count({
-    where: {
-      userId: session.user.id!,
-      lessonId: { in: courseLessonIds },
-      isCompleted: true,
-    },
-  });
+  const courseLessons = course.chapters.flatMap((c) => c.lessons);
+  const courseLessonIds = courseLessons.map((l) => l.id);
+  const completedInCourse = courseLessons.filter((l) => l.progress[0]?.isCompleted).length;
+  const currentProgress = courseLessons.find((l) => l.id === lessonId)?.progress[0];
   const progressPercent =
     courseLessonIds.length > 0
       ? Math.round((completedInCourse / courseLessonIds.length) * 100)
       : 0;
 
-  const classId = (await prisma.user.findUnique({ where: { id: session.user.id }, select: { classId: true } }))?.classId;
+  const classId = me?.classId;
   // Hạn nộp hiện ở danh sách bài: chưa nộp mới nhắc, quá hạn hơn 8 ngày thì thôi (như trang chủ)
   const now = new Date();
   const dueText = (t: Parameters<typeof effectiveDueDate>[0]) => {
@@ -164,16 +155,6 @@ export default async function WatchPage({
   };
 
   const quizDuration = lesson.test?.duration || 15;
-  const commentCount = await countVisibleComments(lessonId, { id: session.user.id!, role: session.user.role });
-
-  const currentAttempt = lesson.test && await prisma.studentAttempt.findFirst({
-    where: {
-      testId: lesson.test.id,
-      userId: session.user.id!,
-      completedAt: { not: null },
-    },
-    orderBy: { startedAt: "desc" },
-  });
 
   // Trước khi em vào làm bài: nhắc một lỗi của chính em
   const reminder = lesson.type === "QUIZ" && lesson.test && !currentAttempt && !isTeacher && isRedoEnabled()

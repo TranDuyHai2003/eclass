@@ -226,7 +226,7 @@ function Tasks({ todo, todoTotal, streak, userId, wide }: { wide: boolean; todo:
             const due = dueInfo(t.dueDate);
             return (
               <li key={t.lessonId} className="min-w-0">
-                <Link href={`/watch/${t.lessonId}`} prefetch={false} data-sound="click" className={cn("group flex h-full min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#F6F3FF] py-2.5 pl-2.5 pr-3.5 transition-colors hover:bg-[#ECE6FF]", focus)}>
+                <Link href={`/watch/${t.lessonId}`} data-sound="click" className={cn("group flex h-full min-h-[76px] items-center gap-3.5 rounded-2xl bg-[#F6F3FF] py-2.5 pl-2.5 pr-3.5 transition-colors hover:bg-[#ECE6FF]", focus)}>
                   <span aria-hidden className="w-[52px] shrink-0 self-center overflow-hidden rounded-xl bg-white text-center shadow-[0_2px_0_#DCD5F6]">
                     <span className={cn("block text-[12px] font-bold leading-[20px] text-white", due.urgent ? "bg-[#C8402A]" : "bg-[#324FD6]")}>{due.date ? due.day : "Hạn"}</span>
                     <span className="block text-[19px] font-extrabold leading-[34px] tabular-nums">{due.date ? Number(due.date.slice(0, 2)) : "–"}</span>

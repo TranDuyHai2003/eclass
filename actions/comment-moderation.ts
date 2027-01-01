@@ -17,7 +17,7 @@ async function run(fn: (userId: string) => Promise<void>): Promise<Result> {
   try {
     await fn(session.user.id);
     // Số bình luận trên tab do máy chủ dựng → làm mới trang đang mở
-    revalidatePath("/watch/[lessonId]", "page");
+    revalidatePath("/watch/[lessonId]/(bai)", "page");
     return { success: true };
   } catch (e) {
     if (e instanceof CommentModerationError) return { success: false, error: e.message };
