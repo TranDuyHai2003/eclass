@@ -150,7 +150,7 @@ export async function getStudentHomeExtras(userId: string, courseIds: string[], 
   return { todo, homework, todoTotal: pending.length, recent };
 }
 
-/** Ô "Bài về nhà": bài đang thiếu của chuỗi tuần đứng trước, còn chỗ mới tới các bài khác; vẫn nhiều nhất hai bài */
+/** Ô "Bài về nhà": bài đang thiếu của chuỗi buổi đứng trước, còn chỗ mới tới các bài khác; vẫn nhiều nhất hai bài */
 export function streakFirst(homework: HomeTodoItem[], left: { lessonId: string; title: string; due: Date }[]): HomeTodoItem[] {
   const first = left.map((w) => homework.find((h) => h.lessonId === w.lessonId) ?? { lessonId: w.lessonId, title: w.title, chapterTitle: "", courseTitle: "", duration: 0, dueDate: w.due });
   return [...first, ...homework.filter((h) => !left.some((w) => w.lessonId === h.lessonId))].slice(0, HOMEWORK_COUNT);

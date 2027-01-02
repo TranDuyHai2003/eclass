@@ -1,5 +1,5 @@
 /**
- * Chương thầy ẩn thì học sinh không thấy và không tính vào phần trăm (cùng luật với trang chủ, tìm kiếm, chuỗi tuần).
+ * Chương thầy ẩn thì học sinh không thấy và không tính vào phần trăm (cùng luật với trang chủ, tìm kiếm, chuỗi buổi).
  * Khoá không chia chương (isStructured = false) cất mọi bài trong một chương ẩn tên "General" nên vẫn phải hiện.
  * keepLessonId: bài em đang mở; chương chứa nó vẫn hiện để em không lạc.
  */

@@ -17,7 +17,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
   const badges = [
     { icon: "📝", value: p.completedTests, label: "bài đã nộp" },
     { icon: "💯", value: p.tens, label: "bài điểm 10" },
-    { icon: "🔥", value: p.bestWeekStreak, label: "tuần chuỗi tốt nhất" },
+    { icon: "🔥", value: p.bestStreak, label: "buổi, chuỗi dài nhất" },
     { icon: "🎒", value: p.ownedCount, label: "món đồ sở hữu" },
   ];
   return (
@@ -131,7 +131,7 @@ export function PublicProfileView({ p }: { p: PublicProfile }) {
             )
           ) : (
             <div className="mt-3 space-y-2 text-sm text-slate-600">
-              <p>🔥 Chuỗi tuần hiện tại: <b>{p.weekStreak}</b> · tốt nhất <b>{p.bestWeekStreak}</b></p>
+              <p>🔥 Chuỗi hiện tại: <b>{p.streak}</b> buổi · dài nhất <b>{p.bestStreak}</b> buổi</p>
               <p>✅ Đã học <b>{p.completedLessons}</b> bài</p>
               <p>📅 Tham gia từ {fmtDate(p.memberSince)}</p>
             </div>

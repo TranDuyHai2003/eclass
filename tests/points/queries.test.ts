@@ -19,7 +19,7 @@ describe("Trang Điểm thưởng của học sinh", () => {
     const s = await fx.user();
     const d = await getStudentPointsPage(s.id);
     assert.equal(d.wallet.balance, 0);
-    assert.equal(d.streak.weeks, 0);
+    assert.equal(d.streak.count, 0);
     assert.equal(d.canEarn, true);
     assert.deepEqual(d.ledger, []);
     assert.equal(d.goal, null);

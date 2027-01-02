@@ -1,7 +1,7 @@
 import { POINTS, homeworkXuOpen } from "./config";
 import { dueStatus, onlineDueDate } from "@/lib/deadline";
 import { awardOnce, isEligibleStudent, lockWallet, revokeKey, runPointsSafely } from "./engine";
-import { updateWeekStreak } from "./streak";
+import { updateStreak } from "./streak";
 import type { Tx } from "./engine";
 import { checkSubmitQuests, runQuestsSafely } from "@/lib/game/quests";
 import { homeworkDueFor } from "./homework";
@@ -173,7 +173,7 @@ export async function onTestSubmitted(p: {
       await awardScoreBonus(tx, { userId: p.userId, testId: p.test.id, attemptId: p.attemptId, score: p.score, isFinal });
     }
 
-    await updateWeekStreak(tx, wallet, now);
+    await updateStreak(tx, wallet, now);
   });
   const c = ctx as { due: Date | null; now: Date } | null;
   if (c) {
@@ -231,7 +231,7 @@ export async function onHomeworkSubmitted(p: { userId: string; lessonId: string;
   await runPointsSafely("onHomeworkSubmitted", async (tx) => {
     if (!(await isEligibleStudent(tx, p.userId))) return;
     const wallet = await lockWallet(tx, p.userId);
-    // Cơ chế 26/11: chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → bài giao trong 30 ngày); trễ hạn vẫn tính hoạt động chuỗi tuần
+    // Cơ chế 26/11: chỉ cộng khi nộp TRƯỚC hạn của lớp (chưa đặt hạn → bài giao trong 30 ngày); nộp trễ vẫn hồi sinh được chuỗi buổi
     const due = await homeworkDueFor(tx, p.lessonId, p.userId);
     const lesson = await tx.lesson.findUnique({
       where: { id: p.lessonId },
@@ -259,7 +259,7 @@ export async function onHomeworkSubmitted(p: { userId: string; lessonId: string;
         now,
       });
     }
-    await updateWeekStreak(tx, wallet, now);
+    await updateStreak(tx, wallet, now);
   });
   await runQuestsSafely("onHomeworkSubmitted", p.userId, (tx) => checkSubmitQuests(tx, { userId: p.userId, kind: "homework", now }));
 }
