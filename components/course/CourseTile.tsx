@@ -23,6 +23,7 @@ export function CourseTile({
   step,
   progress,
   dimmed = false,
+  href: to,
 }: {
   course: CourseTileData;
   variant?: "catalog" | "roadmap";
@@ -32,14 +33,16 @@ export function CourseTile({
   progress?: number;
   /** Làm mờ khi không thuộc khối đang chọn (Lộ trình ở trang chủ) */
   dimmed?: boolean;
+  /** Bài em nên mở tiếp; không có thì mở bài đầu khoá */
+  href?: string;
 }) {
   const group = getCourseGroup(course);
   const cover = groupCover(group, course.level === "ADVANCED");
   const label = groupLabel(group);
   const advanced = course.level === "ADVANCED";
   const art = groupArt(group, advanced);
-  const firstLessonId = course.chapters?.[0]?.lessons?.[0]?.id;
-  const href = firstLessonId ? `/watch/${firstLessonId}` : `/courses/${course.id}`;
+  const firstLessonId = course.chapters?.flatMap((ch) => ch.lessons ?? [])[0]?.id;
+  const href = to ?? (firstLessonId ? `/watch/${firstLessonId}` : `/courses/${course.id}`);
   const lessons = course.chapters?.reduce((n, ch) => n + (ch.lessons?.length ?? 0), 0) ?? 0;
   const teacher = course.user?.name ?? null;
   const roadmap = variant === "roadmap";

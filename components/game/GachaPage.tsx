@@ -44,7 +44,7 @@ export function GachaPage({
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-[12px] font-black uppercase tracking-wider text-blue-700">✨ Vòng quay nhân phẩm học đường</span>
           <h1 className="mt-1 text-2xl font-black text-slate-900 sm:text-3xl">Rương kho báu bí ẩn 🎁</h1>
-          <p className="text-sm font-medium text-slate-500">Chỉ đồ ảo: trang phục, khung, danh hiệu, xu, ngọc. Tỉ lệ công khai, mỗi ngày tối đa {CHESTS.xu.dailyLimit} Rương Xu.</p>
+          <p className="text-sm font-medium text-slate-500">Có trang phục, khung, danh hiệu, xu, ngọc{physical.length > 0 ? " và quà hiện vật" : ""}. Tỉ lệ công khai, mỗi ngày tối đa {CHESTS.xu.dailyLimit} Rương Xu.</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/rewards" className="btn-3d btn-3d-white px-3 py-2 text-sm"><ArrowLeft className="h-4 w-4" /> Tiệm quà</Link>

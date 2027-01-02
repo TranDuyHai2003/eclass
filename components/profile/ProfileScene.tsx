@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ITEM_BY_ID } from "@/lib/game/items";
 import { cn } from "@/lib/utils";
 
@@ -7,7 +8,8 @@ import { cn } from "@/lib/utils";
  */
 export function ProfileScene({ bgId, className }: { bgId?: string | null; className?: string }) {
   const item = bgId ? ITEM_BY_ID[bgId] : undefined;
-  const id = `scene-${item?.id ?? "none"}`;
+  // Mã riêng cho từng cảnh: trùng mã thì nền lấy màu từ cảnh đang ẩn (khối hồ sơ trên điện thoại) và hiện trắng
+  const id = `scene-${item?.id ?? "none"}-${useId()}`;
   const top = item?.v ?? "#bfdbfe";
   const bottom = item?.v2 ?? "#eff6ff";
   const stars = (n: number, color = "#fff") =>

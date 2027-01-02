@@ -7,7 +7,7 @@ import { demoGuard } from "@/lib/demo";
 import { isPointsEnabled } from "@/lib/points/config";
 import { canUseShop } from "@/lib/points/shop-access";
 import type { PointsResult } from "@/lib/points/redemption";
-import { GiftCodeTaken, createBatch, noteFailure, rateLimited, redeemGiftCodeInTx, validateBatchInput, type GiftCodeBatchInput } from "@/lib/game/giftcode";
+import { GiftCodeTaken, createBatch, holdAttempt, redeemGiftCodeInTx, validateBatchInput, type GiftCodeBatchInput } from "@/lib/game/giftcode";
 
 const DISABLED: PointsResult = { success: false, error: "Tính năng Xu đang tạm tắt." };
 
@@ -28,11 +28,12 @@ export async function redeemGiftCode(code: string): Promise<RedeemGiftCodeResult
   const userId = me?.id;
   if (!userId) return { success: false, error: "Vui lòng đăng nhập." };
   if (!canUseShop(me)) return { success: false, error: "Tiệm quà dành cho học sinh đã được xếp lớp — em nhờ thầy xếp lớp nhé." };
-  if (rateLimited(userId)) return { success: false, error: "Bạn nhập sai quá nhiều lần, thử lại sau nhé." };
+  const giveBack = holdAttempt(userId);
+  if (!giveBack) return { success: false, error: "Bạn nhập sai quá nhiều lần, thử lại sau nhé." };
   try {
     const res = await prisma.$transaction((tx) => redeemGiftCodeInTx(tx, userId, String(code ?? "")));
-    if (!res.success) noteFailure(userId);
-    else {
+    if (res.success) {
+      giveBack();
       revalidatePath("/rewards");
       revalidatePath("/");
     }
@@ -40,8 +41,10 @@ export async function redeemGiftCode(code: string): Promise<RedeemGiftCodeResult
   } catch (err) {
     // Unique (giftCodeId, userId) khi hai tab cùng nhập → coi như đã dùng
     const msg = (err as { code?: string })?.code === "P2002" ? "Bạn đã dùng mã này rồi." : "Không nhập được mã, vui lòng thử lại.";
-    if ((err as { code?: string })?.code !== "P2002") console.error("[giftcode] redeem", err);
-    noteFailure(userId);
+    if ((err as { code?: string })?.code !== "P2002") {
+      console.error("[giftcode] redeem", err);
+      giveBack(); // lỗi của web, không tính là em nhập sai
+    }
     return { success: false, error: msg };
   }
 }

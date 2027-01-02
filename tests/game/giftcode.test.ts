@@ -5,7 +5,7 @@ import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import {
-  CODE_LENGTH, RATE_LIMIT, createBatch, generateCode, noteFailure, normalizeCode, rateLimited, redeemGiftCodeInTx, resetFailures, validateBatchInput,
+  CODE_LENGTH, RATE_LIMIT, createBatch, generateCode, holdAttempt, noteFailure, normalizeCode, rateLimited, redeemGiftCodeInTx, resetFailures, validateBatchInput,
 } from "@/lib/game/giftcode";
 import { parseVnDateTime } from "@/lib/game/giftcode-shared";
 import { createFixture, disconnect } from "../helpers/fixtures";
@@ -160,6 +160,17 @@ describe("Học sinh nhập mã", () => {
 });
 
 describe("Chống dò mã", () => {
+  test("gửi dồn dập cùng lúc không vượt được giới hạn: lượt sai được giữ trước khi tra mã, mã đúng thì trả lại", () => {
+    resetFailures();
+    const t0 = Date.now();
+    const holds = Array.from({ length: 100 }, () => holdAttempt("u9", t0));
+    assert.equal(holds.filter(Boolean).length, RATE_LIMIT.limit);
+    assert.equal(rateLimited("u9", t0), true);
+    holds[0]!();
+    assert.equal(rateLimited("u9", t0), false);
+    resetFailures();
+  });
+
   test(`sau ${RATE_LIMIT.limit} lần sai trong cửa sổ thì bị chặn; hết cửa sổ thì mở lại`, () => {
     resetFailures("u1");
     const t0 = Date.now();

@@ -28,6 +28,7 @@ import { type BoardData } from "./LeaderboardModal";
 import { HistoryModal } from "./HistoryModal";
 import { TitlesModal } from "./TitlesModal";
 import { WeatherLayer } from "./Weather";
+import { PLATE_PAD } from "@/components/studio/Nameplate";
 import { AvatarRing, CoinDot, GemDot, ItemArt, PetPic, PlateBox, QUICK_EQUIP, RAR_LABEL, fmt, shortName } from "./ah/parts";
 import { EarnSection } from "./ah/EarnSection";
 import { CodeSection } from "./ah/CodeSection";
@@ -62,7 +63,16 @@ const CATS: { key: Cat | "box"; label: string; icon: string }[] = [
   { key: "box", label: "Hộp bí ẩn", icon: "📦" },
 ];
 const CAT_TITLE: Record<Cat, string> = { all: "Tất cả sản phẩm", physical: "Quà hiện vật", voucher: "Thẻ đặc quyền", frame: "Viền avatar", nameplate: "Bảng tên", pet: "Mèo cún", deco: "Trang trí khác" };
-const SEC_TITLE: Record<Exclude<Sec, "shop">, string> = { earn: "Nộp bài tập nhận xu", code: "Thẻ cào Điểm 10 & Code", gold: "Bảng Vàng server khối", gacha: "Hộp bí ẩn", bag: "Túi đồ của bé" };
+const HUD_CHIP = "ah-btn h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px] max-sm:min-w-0 max-sm:px-1 max-[23.4rem]:text-xs";
+/** Nhãn nút ở khối hồ sơ: máy tính có biểu tượng và chữ đủ, điện thoại chỉ chữ ngắn */
+const chip = (icon: string, label: string, short = label) => (
+  <>
+    <span className="max-sm:hidden">{icon} {label}</span>
+    <span className="sm:hidden">{short}</span>
+  </>
+);
+
+const SEC_TITLE: Record<Exclude<Sec, "shop">, string> = { earn: "Nộp bài tập nhận xu", code: "Nhập mã quà", gold: "Bảng Vàng server khối", gacha: "Hộp bí ẩn", bag: "Túi đồ" };
 /** Các ô "Trang trí khác": tóc, mắt, trang phục, phụ kiện, nền, hiệu ứng, danh hiệu (có món bán/rương) */
 const DECO_SLOTS = SLOTS.filter((sl) => !["skin", "frame", "nameplate", "pet"].includes(sl.key) && ITEMS.some((i) => i.slot === sl.key && !i.free));
 const HOW: Record<string, string> = {
@@ -140,6 +150,8 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
   const [questOpen, setQuestOpen] = useState(false);
   const [questNew, setQuestNew] = useState<string[]>([]);
   const [lvUp, setLvUp] = useState<number | null>(null);
+  // Món mở ở đúng cấp vừa lên (cấp 2, 3 chỉ có bảng tên; cấp 8 không có món mới) → lời chúc và nút không hứa món không có
+  const lvItems = lvUp ? ITEMS.filter((i) => i.minLevel === lvUp && (i.slot === "frame" || i.slot === "nameplate")) : [];
   const [soundOn, setSoundState] = useState(true);
   // Menu tiệm (chọn thời tiết) đã bỏ theo yêu cầu thầy 24/11 → luôn trời nắng
   const weather = "sun" as const;
@@ -151,6 +163,15 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
   const [tipI, setTipI] = useState(0);
   const [avatar, setAvatar] = useState(data.avatar);
   const [owned, setOwned] = useState(() => new Set(data.ownedItems));
+  // Máy chủ cũng tự đổi đồ (biệt danh nhiệm vụ ẩn tự đeo, mở hộp ở tab khác) → nhận bản mới khi trang làm mới.
+  // Trước đây giữ bản cũ tới khi tải lại: biệt danh vừa nhận không hiện, và lần đổi viền sau đó ghi đè làm mất luôn
+  const serverSig = JSON.stringify([data.avatar, data.ownedItems]);
+  const [seenSig, setSeenSig] = useState(serverSig);
+  if (seenSig !== serverSig) {
+    setSeenSig(serverSig);
+    setAvatar(data.avatar);
+    setOwned(new Set(data.ownedItems));
+  }
   const coinRef = useRef<HTMLSpanElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const firstSec = useRef(true);
@@ -169,7 +190,8 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     });
   const xuShown = useTweenNumber(balanceNow);
   const pet = avatar.pet ? ITEM_BY_ID[avatar.pet] : null;
-  const bagCount = data.redemptions.filter((r) => r.status === "PENDING").length + owned.size;
+  // Số đỏ trên Túi đồ = quà đang chờ nhận (trước đây đếm cả đồ đã có nên số đỏ không bao giờ hết)
+  const bagCount = data.redemptions.filter((r) => r.status === "PENDING").length;
   const plateDark = !!avatar.nameplate && ITEM_BY_ID[avatar.nameplate]?.v2 === "dark";
 
   const pendingOrders = manageData?.teacher.pending.length ?? 0;
@@ -246,7 +268,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
       /* bỏ qua */
     }
   }, [level.level, user.id]);
-  // Đổi danh mục: nếu đầu lưới đã trôi lên khỏi màn hình thì cuộn lên. Các mục Nộp bài / Thẻ cào / Hộp bí ẩn / Túi đồ
+  // Đổi danh mục: nếu đầu lưới đã trôi lên khỏi màn hình thì cuộn lên. Các mục Nộp bài / Nhập mã / Hộp bí ẩn / Túi đồ
   // mở bằng hộp nổi ngay tại chỗ (thầy 24/11: không nhảy xuống nội dung) nên không cần cuộn.
   useEffect(() => {
     if (firstSec.current) {
@@ -293,8 +315,19 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     setTimeout(() => setFly(null), 1100);
   };
 
-  const run = (fn: () => Promise<{ success: boolean; message?: string; error?: string }>, after?: () => void) =>
+  /** Rớt mạng giữa chừng thì lời gọi máy chủ ném lỗi: không bắt thì cả tiệm sập thành trang báo lỗi. Chưa biết máy chủ đã nhận hay chưa → bảo học sinh xem lại */
+  const guarded = (fn: () => Promise<void>) =>
     start(async () => {
+      try {
+        await fn();
+      } catch {
+        play("error");
+        toast.error("Mạng chập chờn. Tải lại trang xem đã xong chưa rồi hãy bấm lại.");
+      }
+    });
+
+  const run = (fn: () => Promise<{ success: boolean; message?: string; error?: string }>, after?: () => void) =>
+    guarded(async () => {
       const res = await fn();
       if (res.success) {
         if (res.message) toast.success(res.message);
@@ -306,7 +339,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     });
 
   const equip = (item: Item) =>
-    start(async () => {
+    guarded(async () => {
       const next = { ...avatar, [item.slot]: item.id };
       const res = await saveAvatar(next);
       if (res.success) {
@@ -321,8 +354,8 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     });
 
   const purchase = (item: Item) =>
-    start(async () => {
-      const res = await buyItem(item.id);
+    guarded(async () => {
+      const res = await buyItem(item.id, item.price);
       if (res.success) {
         play("coin");
         buzz(25);
@@ -345,7 +378,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
 
   const redeem = (r: Reward) =>
     run(
-      () => redeemReward(r.id),
+      () => redeemReward(r.id, r.price),
       () => {
         adjust(-r.price);
         setSelKey(null);
@@ -357,7 +390,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     );
 
   const saveCustom = (next: { frame: string | null; nameplate: string | null }) =>
-    start(async () => {
+    guarded(async () => {
       const res = await saveAvatar({ ...avatar, ...next });
       if (res.success) {
         play("coin");
@@ -453,12 +486,12 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
 
       {/* ===== Thanh gỗ ===== */}
       <header className="ah-wood">
-        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-3 px-6 py-2.5 max-sm:gap-x-2 max-sm:gap-y-2.5 max-sm:px-4">
-          <Link href="/" aria-label="Về trang chủ" className="ah-btn ah-cream h-[46px] w-[46px] rounded-[14px] p-0">
+        <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-4 gap-y-3 px-6 py-2.5 max-sm:gap-x-2 max-sm:gap-y-2.5 max-sm:px-4 max-[23.4rem]:gap-x-1.5">
+          <Link href="/" aria-label="Về trang chủ" className="ah-btn ah-cream h-[46px] w-[46px] rounded-[14px] p-0 max-[23.4rem]:w-[42px]">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="#ea6a51" /></svg>
           </Link>
           <span className="relative inline-flex">
-            <button type="button" data-testid="bag-open" onClick={() => goSec("bag")} aria-label={`Túi đồ (${bagCount} món)`} className="ah-btn ah-cream h-[46px] gap-1.5 rounded-[14px] px-3 text-sm max-sm:w-[46px] max-sm:px-0">
+            <button type="button" data-testid="bag-open" onClick={() => goSec("bag")} aria-label={bagCount > 0 ? `Túi đồ, ${bagCount} quà chờ nhận` : "Túi đồ"} className="ah-btn ah-cream h-[46px] gap-1.5 rounded-[14px] px-3 text-sm max-sm:w-[46px] max-sm:px-0 max-[23.4rem]:w-[42px]">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinejoin="round" aria-hidden><path d="M3 8l9-4 9 4v9l-9 4-9-4z" fill="#e7d0a3" /><path d="M3 8l9 4 9-4M12 12v9" /></svg>
               <span className="max-sm:hidden">Túi Đồ</span>
             </button>
@@ -469,28 +502,33 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
             <span className="text-xs font-extrabold text-[#6e4722]">Chăm làm bài · Đổi quà xinh</span>
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2.5 max-sm:contents">
-            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:ml-auto max-sm:px-3" data-testid="hud-balance" title="Xu tiêu được">
+            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:ml-auto max-sm:gap-1.5 max-sm:px-2.5 max-[23.4rem]:gap-1 max-[23.4rem]:px-1.5 max-[23.4rem]:text-sm" data-testid="hud-balance" title="Xu tiêu được">
               <span ref={coinRef} className="flex"><CoinDot size={20} /></span>
               <span key={xuShown.bump} className={cn("tabular-nums", xuShown.bump > 0 && "v2-bump")}>{fmt(xuShown.shown)}</span>
             </span>
-            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:px-3" data-testid="hud-gems" title="Kim cương">
+            <span className="ah-ink flex h-[42px] items-center gap-2 rounded-full bg-[#fffdf8] px-4 text-base font-black shadow-[0_3px_0_#241e1a] max-sm:gap-1.5 max-sm:px-2.5 max-[23.4rem]:gap-1 max-[23.4rem]:px-1.5 max-[23.4rem]:text-sm" data-testid="hud-gems" title="Kim cương">
               <GemDot size={15} />{gemsNow}
             </span>
+            {/* Điện thoại: bốn nút này luôn đứng riêng một hàng, hai nút chữ chia đều — trước đây nút nhập mã bị ép thành nút tròn, chữ bị cắt */}
+            <div className="contents max-sm:flex max-sm:w-full max-sm:items-center max-sm:gap-2" data-testid="shop-actions">
             <span className="relative inline-flex max-sm:flex-1">
-              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 whitespace-nowrap px-4 text-[15px] max-sm:flex-1 max-sm:px-3 max-sm:text-[13px]">Nộp Bài<span className="max-sm:hidden"> +</span></button>
+              <button type="button" data-testid="tasks-open" onClick={() => goSec("earn")} className="ah-btn ah-gold h-11 whitespace-nowrap px-4 text-[15px] max-sm:flex-1 max-sm:px-2">Nộp Bài<span className="max-sm:hidden"> +</span></button>
               {todoTotal > 0 && <Badge n={todoTotal} />}
             </span>
-            <button type="button" data-testid="code-open" onClick={() => goSec("code")} className="ah-btn ah-coral h-11 px-4 text-[15px] max-sm:flex-1 max-sm:px-3">Thẻ Cào</button>
-            <button type="button" data-testid="history-open" onClick={() => { play("click"); setModal("history"); }} aria-label="Lịch sử xu" title="Lịch sử xu" className="ah-btn ah-cream h-11 w-11 p-0">
+            <span className="inline-flex max-sm:flex-1">
+              <button type="button" data-testid="code-open" onClick={() => goSec("code")} className="ah-btn ah-coral h-11 whitespace-nowrap px-4 text-[15px] max-sm:flex-1 max-sm:px-2">Nhập Mã<span className="max-sm:hidden"> Quà</span></button>
+            </span>
+            <button type="button" data-testid="history-open" onClick={() => { play("click"); setModal("history"); }} aria-label="Lịch sử xu" title="Lịch sử xu" className="ah-btn ah-cream h-11 w-11 shrink-0 p-0">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" fill="#fef3c7" /><path d="M12 7v5l3 2" /></svg>
             </button>
-            <button type="button" role="switch" aria-checked={soundOn} aria-label="Âm thanh hiệu ứng" title={soundOn ? "Âm thanh: Bật" : "Âm thanh: Tắt"} onClick={() => setSoundOn(!soundOn)} className="ah-btn ah-cream h-11 w-11 p-0">
+            <button type="button" role="switch" aria-checked={soundOn} aria-label="Âm thanh hiệu ứng" title={soundOn ? "Âm thanh: Bật" : "Âm thanh: Tắt"} onClick={() => setSoundOn(!soundOn)} className="ah-btn ah-cream h-11 w-11 shrink-0 p-0">
               {soundOn ? (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5L6 9H2v6h4l5 4z" fill="#7dd3fc" /><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14" /></svg>
               ) : (
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#241e1a" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5L6 9H2v6h4l5 4z" fill="#e7d0a3" /><path d="M22 9l-6 6M16 9l6 6" /></svg>
               )}
             </button>
+            </div>
           </div>
         </div>
       </header>
@@ -521,32 +559,35 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
                     <AvatarRing config={avatar} size={84} inset={18} title={user.name ?? undefined} />
                   </span>
                 </Link>
-                <div className={cn("flex min-w-0 flex-[1_1_300px] flex-col gap-2 max-sm:flex-[1_1_180px]", plateDark ? "text-white" : "text-[#1E1B2E]")}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="ah-hand text-[22px] font-bold max-sm:text-lg">{user.name || "Học sinh"}</span>
+                {/* Điện thoại: hàng 1 ảnh + tên (chừa chỗ cho hình bảng tên), hàng 2 cấp + thanh xu, hàng 3-4 các nút */}
+                <div className={cn("flex min-w-0 flex-[1_1_300px] flex-col gap-2 max-sm:contents", plateDark ? "text-white" : "text-[#1E1B2E]")}>
+                  <div className={cn("flex flex-wrap items-center gap-2 max-sm:min-h-16 max-sm:min-w-0 max-sm:flex-[1_1_120px]", avatar.nameplate && "sm:pr-20 max-sm:pr-[68px]")}>
+                    <span className="ah-hand text-[22px] font-bold max-sm:text-[17px] max-sm:leading-[1.25] max-[23.4rem]:text-[15px] [overflow-wrap:anywhere]">{user.name || "Học sinh"}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 max-sm:contents">
                     {user.grade && <span className="rounded-full border-2 border-[#241e1a] bg-[#fef3c7] px-2.5 py-0.5 text-xs font-black text-[#241e1a] max-sm:hidden">Khối {user.grade}</span>}
-                    <button type="button" data-testid="titles-open" onClick={() => { play("click"); setModal("titles"); }} title="Xem hệ thống danh hiệu" className="ah-btn ah-gold min-h-[30px] px-3 py-0.5 text-[13px] leading-tight">
+                    <button type="button" data-testid="titles-open" onClick={() => { play("click"); setModal("titles"); }} title="Xem hệ thống danh hiệu" className="ah-btn ah-gold min-h-[30px] max-w-full px-3 py-0.5 text-[13px] leading-tight max-sm:order-1">
                       <span>{level.short} (<b>Lv.{level.level}</b>)</span>
                     </button>
+                    {avatar.title && ITEM_BY_ID[avatar.title] && (
+                      <span data-testid="hud-nickname" className="max-w-full rounded-full border-2 border-[#241e1a] bg-[#2A1F5C] px-3 py-0.5 text-[12px] font-black text-[#FDE68A] text-balance text-center shadow-[0_2px_0_#241e1a] max-sm:order-3 max-sm:rounded-2xl">«&nbsp;{ITEM_BY_ID[avatar.title].name}&nbsp;»</span>
+                    )}
                   </div>
-                  {avatar.title && ITEM_BY_ID[avatar.title] && (
-                    <span data-testid="hud-nickname" className="self-start rounded-full border-2 border-[#241e1a] bg-[#2A1F5C] px-3 py-0.5 text-[12px] font-black text-[#FDE68A] shadow-[0_2px_0_#241e1a]">« {ITEM_BY_ID[avatar.title].name} »</span>
-                  )}
-
                   <div className="flex justify-between gap-2 text-xs font-extrabold max-sm:hidden"><span>Cấp độ {level.level}</span><span>{fmt(wallet.lifetimeEarned)}{level.next ? ` / ${fmt(level.next.min)}` : ""} xu tích lũy</span></div>
-                  <div className="h-3.5 overflow-hidden rounded-full border-[2.5px] border-[#241e1a] bg-[#fffdf8]" role="progressbar" aria-label="Xu tích luỹ đến cấp sau" aria-valuenow={level.progress} aria-valuemin={0} aria-valuemax={100}>
+                  <div className="h-3.5 overflow-hidden rounded-full border-[2.5px] border-[#241e1a] bg-[#fffdf8] max-sm:order-2 max-sm:flex-[1_1_80px]" role="progressbar" aria-label="Xu tích luỹ đến cấp sau" aria-valuenow={level.progress} aria-valuemin={0} aria-valuemax={100}>
                     <div className="h-full bg-gradient-to-r from-[#fbd048] to-[#ea6a51]" style={{ width: `${Math.max(2, level.progress)}%` }} />
                   </div>
                   <div className="text-xs font-bold opacity-90 max-sm:hidden">{level.next ? `Còn ${fmt(level.toNext)} xu tích lũy để lên Lv.${level.level + 1} · ${level.next.name}` : "Bạn đã đạt cấp cao nhất"}</div>
                 </div>
-                  <div className="flex w-full flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:pb-1.5 max-sm:[scrollbar-width:none]" data-testid="hud-chips">
-                    <button type="button" data-testid="customize-open" onClick={() => { play("click"); setCustom(true); }} className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">✨ Đổi viền &amp; bảng tên</button>
-                    <button type="button" data-testid="board-open" onClick={() => { play("click"); setGold(true); }} className="ah-btn ah-gold h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🏆 Bảng Vàng Khối</button>
-                    <button type="button" onClick={() => { play("click"); setModal("titles"); }} className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🎖️ Danh hiệu</button>
-                    <button type="button" data-testid="quest-open" onClick={() => { play("click"); setQuestOpen(true); }} className="ah-btn ah-grape h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">🕵️ Nhiệm vụ ẩn {quests.length}/{QUESTS.length}</button>
-                    <Link href="/profile" className="ah-btn ah-cream h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]">👤 Hồ sơ</Link>
+                  {/* Điện thoại: lưới 3 + 2 nút, nhãn ngắn, thấy hết mọi nút (trước đây hàng cuộn ngang cắt đôi nút Bảng Vàng) */}
+                  <div className="flex w-full flex-wrap gap-2 max-sm:order-4 max-sm:grid max-sm:grid-cols-6 max-sm:gap-1.5 [&>*]:max-sm:col-span-2 [&>:nth-child(n+4)]:max-sm:col-span-3 [&>:nth-child(6)]:max-sm:col-span-6" data-testid="hud-chips">
+                    <button type="button" data-testid="customize-open" onClick={() => { play("click"); setCustom(true); }} className={cn(HUD_CHIP, "ah-cream")}>{chip("✨", "Đổi viền & bảng tên", "Đổi viền")}</button>
+                    <button type="button" data-testid="board-open" onClick={() => { play("click"); setGold(true); }} className={cn(HUD_CHIP, "ah-gold")}>{chip("🏆", "Bảng Vàng Khối", "Bảng Vàng")}</button>
+                    <button type="button" onClick={() => { play("click"); setModal("titles"); }} className={cn(HUD_CHIP, "ah-cream")}>{chip("🎖️", "Danh hiệu")}</button>
+                    <button type="button" data-testid="quest-open" onClick={() => { play("click"); setQuestOpen(true); }} className={cn(HUD_CHIP, "ah-grape")}>{chip("🕵️", `Nhiệm vụ ẩn ${quests.length}/${QUESTS.length}`, `Nhiệm vụ ${quests.length}/${QUESTS.length}`)}</button>
+                    <Link href="/profile" className={cn(HUD_CHIP, "ah-cream")}>{chip("👤", "Hồ sơ")}</Link>
                     {canManage && (
-                      <button type="button" data-testid="manage-toggle" aria-pressed={manage} onClick={() => { play("click"); setManage((v) => !v); }} className={cn("ah-btn h-[36px] shrink-0 whitespace-nowrap px-3 text-[13px]", manage ? "ah-grape" : "ah-sky")}>
+                      <button type="button" data-testid="manage-toggle" aria-pressed={manage} onClick={() => { play("click"); setManage((v) => !v); }} className={cn(HUD_CHIP, manage ? "ah-grape" : "ah-sky")}>
                         🛠️ {manage ? "Đang quản lý tiệm" : "Quản lý tiệm"}
                       </button>
                     )}
@@ -567,7 +608,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
             </div>
             <div role="status" className="flex min-w-0 flex-1 flex-col gap-1 rounded-[18px] border-[2.5px] border-[#241e1a] bg-[#fffdf8] px-4 py-2.5">
               <div className="flex items-center justify-between gap-2">
-                <b className="ah-hand min-w-0 truncate text-sm text-[#9e6b3f]">{pet ? pet.name : "Mèo Hoàng Thượng Snow"}</b>
+                <b className="ah-hand min-w-0 text-sm leading-tight text-[#9e6b3f]">{pet ? pet.name : "Mèo Hoàng Thượng Snow"}</b>
                 <button type="button" onClick={petIt} className="h-7 shrink-0 cursor-pointer rounded-full border-2 border-[#ea6a51] bg-[#fff5f2] px-3 text-xs font-extrabold text-[#b83d27]">Vuốt ve</button>
               </div>
               <div className="text-[15px] font-extrabold leading-normal" data-testid="pet-line">{lines[tipI % Math.max(1, lines.length)]}</div>
@@ -685,20 +726,20 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         </div>
       </div>
 
-      {/* ===== Các mục Nộp bài / Thẻ cào / Hộp bí ẩn / Túi đồ: hộp nổi ngay tại chỗ (như mẫu Gemini), không nhảy trang ===== */}
+      {/* ===== Các mục Nộp bài / Nhập mã / Hộp bí ẩn / Túi đồ: hộp nổi ngay tại chỗ (như mẫu Gemini), không nhảy trang ===== */}
       {sec !== "shop" && (
         <div className="fixed inset-0 z-[58] flex items-end justify-center overscroll-contain bg-[rgba(36,30,26,0.55)] sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && goSec("shop")}>
-          <div role="dialog" aria-modal="true" aria-labelledby="sec-title" data-testid="sec-modal" className={cn("ah-dialog ah-panel v2-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none sm:max-h-[88vh] sm:rounded-b-[26px]", sec === "code" ? "sm:max-w-[560px]" : "sm:max-w-[860px]")}>
+          <div role="dialog" aria-modal="true" aria-labelledby="sec-title" data-testid="sec-modal" className={cn("ah-dialog ah-panel v2-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-b-none supports-[height:1dvh]:max-h-[92dvh] sm:max-h-[88vh] sm:rounded-b-[26px]", sec === "code" ? "sm:max-w-[560px]" : "sm:max-w-[860px]")}>
             <div className="flex shrink-0 items-center gap-3 border-b-2 border-[#efe3cc] px-4 py-3 sm:px-5">
               <h2 id="sec-title" className="ah-hand min-w-0 flex-1 truncate text-[22px] font-bold" data-testid="sec-title">{SEC_TITLE[sec]}</h2>
               <button type="button" aria-label="Đóng" data-testid="shop-modal-close" onClick={() => goSec("shop")} className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#241e1a] bg-[#ef5b4c] text-lg font-black leading-none text-white shadow-[0_3px_0_#241e1a]">×</button>
             </div>
             <div className="flex min-h-0 flex-col gap-[18px] overflow-y-auto p-4 sm:p-5">
-                {sec === "earn" && <EarnSection todo={todo} todoTotal={todoTotal} recent={recent} lifetimeEarned={wallet.lifetimeEarned} level={level.level} />}
+                {sec === "earn" && <EarnSection todo={todo} todoTotal={todoTotal} recent={recent} lifetimeEarned={wallet.lifetimeEarned} level={level.level} gender={genderOf(avatar)} />}
                 {sec === "code" && <CodeSection canEarn={data.canEarn} onWon={(w) => { flyCoins("in"); adjust(w.currency === "GEM" ? 0 : w.amount, w.currency === "GEM" ? w.amount : 0); }} />}
                 {sec === "gacha" &&
                   (gacha ? (
-                    <GachaSection wallet={{ balance: balanceNow, gems: gemsNow }} pity={wallet.gachaPity} pullsToday={gacha.pullsToday} owned={[...owned]} avatar={avatar} canEarn={data.canEarn} onDone={onGachaDone} />
+                    <GachaSection wallet={{ balance: balanceNow, gems: gemsNow }} pity={wallet.gachaPity} pullsToday={gacha.pullsToday} owned={[...owned]} avatar={avatar} canEarn={data.canEarn} hasGifts={data.rewards.some((r) => r.kind === "PHYSICAL" && r.stock !== 0)} onDone={onGachaDone} />
                   ) : (
                     <div className="ah-panel ah-hand p-10 text-center text-base">Hộp bí ẩn đang tạm đóng. Quay lại sau nhé!</div>
                   ))}
@@ -722,9 +763,9 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         <LevelUpDialog
           level={lvUp}
           title={level.name}
-          note={level.next ? `Còn ${fmt(level.toNext)} xu nữa để lên ${level.next.name}. Viền avatar và bảng tên mới đang chờ bạn ở Cửa hàng!` : "Bạn đã đạt cấp cao nhất 👑"}
+          note={`${lvItems.length ? `Mở khoá mua: ${lvItems.map((i) => i.name).join(", ")}. ` : ""}${level.next ? `Còn ${fmt(level.toNext)} xu nữa để lên ${level.next.name}.` : "Bạn đã đạt cấp cao nhất 👑"}`}
           onClose={() => setLvUp(null)}
-          onSee={() => { setLvUp(null); goCat("frame"); }}
+          onSee={lvItems.length ? () => { setLvUp(null); goCat(lvItems[0].slot === "nameplate" ? "nameplate" : "frame"); } : undefined}
         />
       )}
 
@@ -738,8 +779,8 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
           />
         ))}
 
-      <TitlesModal open={modal === "titles"} onOpenChange={(o) => setModal(o ? "titles" : null)} lifetimeEarned={wallet.lifetimeEarned} />
-      <HistoryModal open={modal === "history"} onOpenChange={(o) => setModal(o ? "history" : null)} ledger={data.ledger} levelIndex={level.level - 1} />
+      <TitlesModal gender={genderOf(avatar)} open={modal === "titles"} onOpenChange={(o) => setModal(o ? "titles" : null)} lifetimeEarned={wallet.lifetimeEarned} />
+      <HistoryModal gender={genderOf(avatar)} open={modal === "history"} onOpenChange={(o) => setModal(o ? "history" : null)} ledger={data.ledger} levelIndex={level.level - 1} />
     </div>
   );
 
@@ -794,7 +835,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
         const can = s.ok && data.canEarn && online;
         if (!data.canEarn) note = "Tài khoản cần được thầy duyệt để đổi quà.";
         else if (!online) note = "Kết nối lại để đổi quà.";
-        else if (!s.ok) note = s.gem ? `Bạn có ${s.have} KC, còn thiếu ${s.need - s.have} KC. Cào thẻ hoặc nhập mã thầy phát để nhận thêm.` : `Bạn có ${fmt(s.have)} xu, còn thiếu ${fmt(s.need - s.have)} xu. Nộp bài để kiếm thêm.`;
+        else if (!s.ok) note = s.gem ? `Bạn có ${s.have} KC, còn thiếu ${s.need - s.have} KC. Nhập mã thầy phát để nhận thêm.` : `Bạn có ${fmt(s.have)} xu, còn thiếu ${fmt(s.need - s.have)} xu. Nộp bài để kiếm thêm.`;
         else note = `Số dư sau khi đổi: ${s.gem ? `${gemsNow - s.need} KC` : `${fmt(balanceNow - s.need)} xu`}`;
         action = (
           <button type="button" data-testid={`shop-buy-${it.id}`} disabled={!can || pending} onClick={() => purchase(it)} className={cn(btn, !can ? "ah-cream" : s.gem ? "ah-sky" : "ah-gold")}>
@@ -809,17 +850,17 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
     const plateIsDark = plate && e.kind === "item" && e.it.v2 === "dark";
     return (
       <div className="fixed inset-0 z-[55] flex items-center justify-center bg-[rgba(36,30,26,0.55)] p-4" onClick={(ev) => ev.target === ev.currentTarget && setSelKey(null)}>
-        <div role="dialog" aria-modal="true" aria-label={e.name} data-testid="shop-detail" className={cn("ah-dialog ah-pcard v2-pop w-full max-w-[460px] cursor-default gap-3.5 p-[18px] hover:transform-none", `r-${e.rarity}`)}>
-          <div className="ah-phead ah-hand text-lg" data-testid="detail-name">{e.name}</div>
-          <div className="ah-part aspect-video" data-testid="detail-art">
+        <div role="dialog" aria-modal="true" aria-label={e.name} data-testid="shop-detail" className={cn("ah-dialog ah-pcard v2-pop max-h-[92vh] w-full max-w-[460px] cursor-default gap-3.5 overflow-y-auto p-[18px] supports-[height:1dvh]:max-h-[calc(100dvh-2rem)] hover:transform-none", `r-${e.rarity}`)}>
+          <div className="ah-phead ah-phead-full ah-hand shrink-0 text-lg" data-testid="detail-name">{e.name}</div>
+          <div className="ah-part aspect-video shrink-0" data-testid="detail-art">
             {e.rarity === "legendary" && <span className="ah-sun" aria-hidden />}
             {e.kind === "reward" ? (
               <RewardPic title={e.r.title} kind={e.r.kind} imageUrl={e.r.imageUrl} className="relative h-[88%]" />
             ) : plate ? (
               <PlateBox id={e.it.id} className="w-[92%] rounded-[14px] border-[2.5px] shadow-none">
-                <div className={cn("flex min-h-[72px] items-center gap-3 px-3.5 py-2", plateIsDark ? "text-white" : "text-[#1E1B2E]")}>
+                <div className={cn("flex min-h-[72px] items-center gap-3 px-3.5 py-2", PLATE_PAD, plateIsDark ? "text-white" : "text-[#1E1B2E]")}>
                   <AvatarRing config={{ ...avatar, nameplate: e.it.id }} size={52} inset={10} />
-                  <div><div className="ah-hand text-base font-bold">{shortName(user.name)}</div><div className="text-xs font-extrabold">Xem trước trên Bảng Vàng</div></div>
+                  <div><div className="ah-hand text-base font-bold">{shortName(user.name)}</div><div className="text-xs font-extrabold">Xem trước</div></div>
                 </div>
               </PlateBox>
             ) : (
@@ -827,6 +868,7 @@ export function ShopPage({ data, user, todo, todoTotal, recent = [], boards, eve
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2"><span className="ah-ppill">{RAR_LABEL[e.rarity]}</span><span className="text-xs font-extrabold">{meta}</span></div>
+          {e.kind === "reward" && e.r.description && <div className="whitespace-pre-line text-[13px] font-bold [overflow-wrap:anywhere]" data-testid="detail-desc">{e.r.description}</div>}
           <div className="text-[13px] font-bold">{how}</div>
           {note && <div className="rounded-[14px] border-2 border-dashed border-[#241e1a] bg-[#fffdf8] px-3 py-2.5 text-[13px] font-extrabold" data-testid="detail-note">{note}</div>}
           <div className="flex gap-2.5">
@@ -896,7 +938,7 @@ function CardView({ e, st, avatar, name, onOpen }: CardProps) {
       className={cn("ah-pcard", `r-${e.rarity}`)}
     >
       {leg && <span className="ah-tabtop">CỰC PHẨM HUYỀN THOẠI</span>}
-      <span className="ah-phead ah-hand">{e.name}</span>
+      <span className="ah-phead ah-hand"><span>{e.name}</span></span>
       <span className="flex flex-wrap items-center justify-between gap-1">
         <span className="ah-ppill">{RAR_LABEL[e.rarity]}</span>
         <span className="ah-pstock">{stock}</span>
@@ -912,7 +954,7 @@ function CardView({ e, st, avatar, name, onOpen }: CardProps) {
           <ItemArt it={e.it} avatar={avatar} name={name} withFace={e.it.slot === "frame"} />
         </span>
       )}
-      <span className={cn("ah-btn h-[46px] gap-2 px-4 text-base max-sm:h-[38px] max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px]", cls)}>
+      <span className={cn("ah-btn h-[46px] gap-2 px-4 text-base max-sm:h-[38px] max-sm:gap-1.5 max-sm:px-2 max-sm:text-[13px] max-[23.4rem]:px-1 max-[23.4rem]:text-xs whitespace-nowrap", cls)}>
         {icon === "coin" && <CoinDot size={19} />}
         {icon === "gem" && <GemDot size={13} />}
         {text}

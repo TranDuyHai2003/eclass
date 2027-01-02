@@ -18,7 +18,7 @@ import { Chibi, FxShape } from "@/components/avatar/Chibi";
 import { CoinBurst } from "@/components/game/CoinBurst";
 import { Confetti } from "@/components/points/Confetti";
 import { ShopArt, Sprite, faceStyle, hasSprite, localShopArt, shopItemIndex } from "@/components/studio/Sprite";
-import { Nameplate } from "@/components/studio/Nameplate";
+import { Nameplate, PLATE_PAD } from "@/components/studio/Nameplate";
 import { AvatarFace } from "@/components/studio/AvatarFace";
 import { ProfileBanner } from "./ProfileBanner";
 import { ProfileScene } from "./ProfileScene";
@@ -296,9 +296,11 @@ export default function DecorStudio({ user, config: initial, owned: ownedInit, w
               {config.frame && !hasCutFrame(config.frame) && <FrameRing frameId={config.frame} className="absolute inset-0 h-full w-full" />}
             </div>
             {config.nameplate ? (
-              <Nameplate id={config.nameplate} className="mb-1 min-w-0 flex-1 px-3 py-2" testId="profile-nameplate">
-                <p className="line-clamp-2 text-lg font-extrabold leading-[1.2]">{user.name || "Học sinh"}</p>
+              <Nameplate id={config.nameplate} text className="mb-1 min-w-0 flex-1" testId="profile-nameplate">
+                <div className={cn("py-2 pl-3", PLATE_PAD)}>
+                <p className="line-clamp-4 text-lg font-extrabold leading-[1.2] max-sm:text-base max-sm:leading-[1.2]">{user.name || "Học sinh"}</p>
                 {user.email && <p className="truncate text-xs opacity-80">{user.email}</p>}
+                </div>
               </Nameplate>
             ) : (
               <div className="flex min-w-0 flex-col gap-1.5 self-start pt-[58px]">

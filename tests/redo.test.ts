@@ -629,7 +629,7 @@ describe("nhắc và bảng của thầy", () => {
     const list = await mine();
     assert.equal(list.length, 1);
     assert.equal(list[0].title, "Thử lại 1 câu cũ");
-    assert.equal(list[0].link, "/lam-lai");
+    assert.equal(list[0].link, "/lam-lai/so-loi");
     // Làm sai → ba ngày sau nhắc lại
     await answerRedo(s.user.id, (await itemOf(s.user.id, s.questions[0].id)).id, null, vn("2027-01-01T20:00:00"));
     await sendRedoReminders(vn("2027-01-04T19:00:00"));

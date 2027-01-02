@@ -7,7 +7,7 @@ import type { Tx } from "@/lib/points/engine";
 import { parseSolutionAnchors, type SolutionAnchorsData } from "@/lib/pdf-question-anchors";
 import { attemptLink, notifyStudent } from "@/lib/student-app/notify";
 import { vnDay } from "@/shared/vn-date";
-import { REDO_PATH, isRedoEnabled, redoClassOpen } from "./config";
+import { BOOK_PATH, isRedoEnabled, redoClassOpen } from "./config";
 import { areaOfTest, areaSelect, inBook, visible } from "./book";
 import { askedKey, replyAfterEdit, replyTo } from "./traps";
 import { cluesFor, guessNow, optional, required } from "./hints";
@@ -305,7 +305,8 @@ export async function sendRedoReminders(now = new Date()): Promise<number> {
     if (await notifyStudent(userId, {
       title: "Thử lại 1 câu cũ",
       message: "Hôm nay em thử lại một câu nhé. Làm xong là có thể nghỉ.",
-      link: REDO_PATH,
+      // Mở thẳng sổ lỗi: câu tới hẹn nằm ngay đầu trang ("Ôn câu này")
+      link: BOOK_PATH,
       dedupeKey: `redo:${vnDay(now)}`,
       now,
     })) n++;

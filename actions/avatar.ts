@@ -5,7 +5,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { demoGuard } from "@/lib/demo";
 import { isPointsEnabled } from "@/lib/points/config";
-import type { PointsResult } from "@/lib/points/redemption";
+import { priceChanged, type PointsResult } from "@/lib/points/redemption";
+import { ITEM_BY_ID, type Item } from "@/lib/game/items";
 import { BundleAbort, buyBundleInTx, buyItemInTx, saveAvatarConfig, type BundleResult, type BuyResult } from "@/lib/game/inventory";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { loadGameConfig } from "@/lib/game/game-config";
@@ -20,7 +21,7 @@ function revalidate(userId: string) {
 }
 
 /** Học sinh mua đồ trang trí bằng xu/ngọc */
-export async function buyItem(itemId: string): Promise<BuyResult> {
+export async function buyItem(itemId: string, seenPrice?: Item["price"]): Promise<BuyResult> {
   if (!isPointsEnabled()) return { success: false, error: "Tính năng Xu đang tạm tắt." };
   const blocked = await demoGuard();
   if (blocked) return blocked;
@@ -28,6 +29,12 @@ export async function buyItem(itemId: string): Promise<BuyResult> {
   if (!userId) return LOGIN;
   try {
     await loadGameConfig(); // giá admin sửa
+    // Giá em thấy khác giá đang bán (admin vừa sửa) → báo lại, không trừ số khác
+    const now = ITEM_BY_ID[String(itemId ?? "")]?.price;
+    if (seenPrice && now && JSON.stringify(seenPrice) !== JSON.stringify(now)) {
+      revalidatePath("/rewards");
+      return { success: false, error: priceChanged("xu" in now ? `${now.xu.toLocaleString("vi-VN")} xu` : `${now.gem} ngọc`) };
+    }
     const res = await prisma.$transaction((tx) => buyItemInTx(tx, userId, String(itemId ?? "")));
     if (res.success) revalidate(userId);
     return res;

@@ -51,7 +51,7 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
     const w = window.open("", "_blank", "width=800,height=900");
     if (!w) return toast.error("Trình duyệt chặn cửa sổ in.");
     const cards = codes
-      .map((c) => `<div class="card"><div class="t">🎁 Thẻ quà tặng</div><div class="c">${esc(c)}</div><div class="s">${esc(label)}</div><div class="s">Nhập mã tại Tiệm quà → Nhập code</div></div>`)
+      .map((c) => `<div class="card"><div class="t">🎁 Thẻ quà tặng</div><div class="c">${esc(c)}</div><div class="s">${esc(label)}</div><div class="s">Nhập mã tại Tiệm quà → Nhập Mã</div></div>`)
       .join("");
     w.document.write(
       `<!doctype html><html><head><meta charset="utf-8"><title>Thẻ quà tặng</title><style>
@@ -84,7 +84,7 @@ export function GiftCodesTab({ batches, unused, classes }: { batches: GiftCodeBa
             <span className={LABEL}>Tặng</span>
             <div className="mt-1 grid grid-cols-2 gap-1">
               {(["XU", "GEM"] as const).map((c) => (
-                <button key={c} type="button" aria-pressed={currency === c} data-testid={`giftcode-cur-${c}`} onClick={() => { setCurrency(c); setAmount(c === "GEM" ? 3 : 300); }} className={cn("ah-btn h-11 px-1 text-sm", currency === c ? "ah-gold" : "ah-cream")}>
+                <button key={c} type="button" aria-pressed={currency === c} data-testid={`giftcode-cur-${c}`} onClick={() => { setCurrency(c); setAmount(c === "GEM" ? 3 : 300); }} className={cn("ah-btn h-11 whitespace-nowrap px-1 text-sm max-sm:text-[12px] max-sm:tracking-tight", currency === c ? "ah-gold" : "ah-cream")}>
                   {c === "XU" ? "💰 Xu" : "💎 Ngọc"}
                 </button>
               ))}

@@ -182,7 +182,8 @@ export default async function WatchPage({
   const group = getCourseGroup(course);
   const art = groupArt(group, course.level === "ADVANCED");
   const cover = groupCover(group, course.level === "ADVANCED");
-  const homeworkHref = !lesson.test || lesson.type === "QUIZ" ? null : currentAttempt ? `/watch/${lessonId}/results/${currentAttempt.id}` : `/watch/${lessonId}/quiz`;
+  // Bài kiểm tra có video thì khung trên là video, nút làm bài phải nằm ở đây
+  const homeworkHref = !lesson.test || (lesson.type === "QUIZ" && !activeVideoUrl) ? null : currentAttempt ? `/watch/${lessonId}/results/${currentAttempt.id}` : `/watch/${lessonId}/quiz`;
   const onArt = !activeVideoUrl && lesson.type !== "QUIZ" && !(lesson.type === "DOCUMENT" && pdfAttachment);
   const navBtn =
     "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-2 border-blue-100 bg-white text-blue-600 transition-colors hover:border-blue-300 hover:bg-blue-50 sm:w-auto sm:gap-1.5 sm:px-3.5 sm:text-sm sm:font-bold";
@@ -267,7 +268,7 @@ export default async function WatchPage({
               {homeworkHref && (
                 <Link href={homeworkHref} data-testid="lesson-homework" className="btn-3d btn-3d-blue h-12 w-full px-5 text-base lg:h-11 lg:w-auto lg:text-sm">
                   <PencilLine className="h-4 w-4 shrink-0" aria-hidden />
-                  {currentAttempt ? "Xem bài đã làm" : "Làm bài tập"}
+                  {currentAttempt ? "Xem bài đã làm" : lesson.type === "QUIZ" ? "Làm bài kiểm tra" : "Làm bài tập"}
                 </Link>
               )}
               {prevLesson ? (

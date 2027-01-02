@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Menu, Phone } from "lucide-react";
+import { Menu } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -24,7 +24,7 @@ export function MobileMenu({ user }: MobileMenuProps) {
     <div className="flex lg:hidden">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger asChild>
-          <button className="p-2 -ml-2 text-gray-600 hover:text-blue-700 transition-colors active:scale-95 transition-transform">
+          <button aria-label="Mở menu" className="p-2.5 -ml-2.5 text-gray-600 hover:text-blue-700 transition-colors active:scale-95 transition-transform">
             <Menu className="w-6 h-6" />
           </button>
         </SheetTrigger>
@@ -44,9 +44,9 @@ export function MobileMenu({ user }: MobileMenuProps) {
                  </div>
                  <div className="flex flex-col items-start">
                     <span className="text-base font-extrabold text-slate-900 tracking-tight leading-none">
-                      thatdehoctoan
+                      Thật Dễ Học Toán
                     </span>
-                    <span className="text-xs font-bold text-blue-600 mt-1">E-Learning Platform</span>
+                    <span className="text-xs font-bold text-blue-600 mt-1">Lớp Toán thầy Đức</span>
                  </div>
                </SheetTitle>
             </SheetHeader>
@@ -54,16 +54,9 @@ export function MobileMenu({ user }: MobileMenuProps) {
             <div className="flex-1 py-4 overflow-y-auto custom-scrollbar">
               <MobileSearchBar onSearch={() => setOpen(false)} />
               
-              <div className="mt-6 space-y-3 px-4">
+              <div className="mt-6 space-y-3 px-4 pb-10">
                 {(user?.role === "TEACHER" || user?.role === "ADMIN") && <StudentViewButton onClick={() => setOpen(false)} />}
                 <HomeSidebar user={user} onClick={() => setOpen(false)} />
-              </div>
-
-              <div className="mt-8 px-8 pb-10 space-y-6">
-                <div className="p-6 bg-gradient-to-br from-blue-600 to-orange-500 rounded-3xl text-white shadow-xl shadow-blue-200">
-                   <p className="text-xs font-extrabold mb-1 opacity-80">Thông báo</p>
-                   <p className="text-sm font-extrabold leading-snug">Hệ thống đang cập nhật bộ đề thi mới 2026!</p>
-                </div>
               </div>
             </div>
           </div>

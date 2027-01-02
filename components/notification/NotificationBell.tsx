@@ -105,15 +105,6 @@ export function NotificationBell() {
             </div>
           )}
         </div>
-        <div className="p-2 border-t text-center">
-          <Button
-            variant="link"
-            size="sm"
-            className="text-xs text-gray-500 h-auto py-1"
-          >
-            Xem tất cả
-          </Button>
-        </div>
       </PopoverContent>
     </Popover>
   );

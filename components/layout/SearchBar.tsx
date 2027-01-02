@@ -120,7 +120,6 @@ export function SearchBar() {
                 {results.length > 0 && (
                   <div className="px-2 py-1 text-xs font-extrabold text-slate-400 border-b border-slate-50 flex items-center justify-between">
                     <span>Khoá học ({results.length})</span>
-                    <span className="text-blue-600">eClass Course</span>
                   </div>
                 )}
                 

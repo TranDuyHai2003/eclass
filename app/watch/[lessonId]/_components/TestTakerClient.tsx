@@ -60,6 +60,8 @@ export default function TestTakerClient({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [loadingInitial, setLoadingInitial] = useState(true);
+  // Chưa lấy được lượt làm bài thì không cho làm: đáp án không lưu được, làm xong cũng không nộp được
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [answers, setAnswers] = useState<Record<string, any>>({});
   const [flags, setFlags] = useState<Record<string, boolean>>({});
@@ -110,7 +112,8 @@ export default function TestTakerClient({
       .then((r) => r.json())
       .then(async (res) => {
         if (!res.success || !res.attempt) {
-          toast.error(res?.error || "Không thể bắt đầu làm bài");
+          // Hết phiên: thử lại sẽ sang trang đăng nhập. Các câu báo lỗi kỹ thuật bằng tiếng Anh thì không đưa ra cho em
+          setLoadError(res?.error === "Unauthorized" ? "Em cần đăng nhập lại để làm bài." : /^[\x00-\x7F]*$/.test(res?.error ?? "") ? "Chưa mở được bài này." : res.error);
           setLoadingInitial(false);
           return;
         }
@@ -214,7 +217,7 @@ export default function TestTakerClient({
       })
       .catch((e) => {
         console.error("[Init] startTestAttempt failed:", e);
-        toast.error("Không thể tải bài thi. Vui lòng tải lại trang.");
+        setLoadError("Mạng đang yếu, chưa mở được bài.");
         setLoadingInitial(false);
       });
   }, [test.id, lesson.id, resultsPath, router]);
@@ -324,8 +327,10 @@ export default function TestTakerClient({
         body: JSON.stringify({ attemptId, answersArray }),
       });
 
-      // Xử lý lỗi HTTP (401, 500, v.v.) một cách tường minh
-      if (httpRes.status === 401) {
+      const res = await httpRes.json().catch(() => ({}));
+
+      // Máy chủ báo hết phiên bằng mã 200 kèm error "Unauthorized" (actions/test.ts)
+      if (httpRes.status === 401 || res.error === "Unauthorized") {
         toast.error(
           "Phiên đăng nhập đã hết hạn. Đáp án đã được lưu tự động. Trang sẽ tải lại để tiếp tục...",
           { duration: 4000 }
@@ -335,11 +340,8 @@ export default function TestTakerClient({
       }
 
       if (!httpRes.ok) {
-        const errData = await httpRes.json().catch(() => ({}));
-        throw new Error(errData.error || `Lỗi máy chủ (${httpRes.status})`);
+        throw new Error(res.error || `Lỗi máy chủ (${httpRes.status})`);
       }
-
-      const res = await httpRes.json();
 
       if (res.success) {
         if (!res.alreadySubmitted) {
@@ -360,7 +362,8 @@ export default function TestTakerClient({
       }
     } catch (e: any) {
       // Lỗi mạng (fetch failed) — giữ học sinh ở trang, không để bị văng
-      const isNetworkError = e instanceof TypeError && e.message.includes("fetch");
+      // Mỗi trình duyệt báo một kiểu: Chrome "Failed to fetch", Safari (iPhone) "Load failed"; đều là TypeError
+      const isNetworkError = e instanceof TypeError;
       if (isNetworkError) {
         toast.error(
           "Mất kết nối mạng. Đáp án đã được lưu. Vui lòng kiểm tra kết nối và thử lại.",
@@ -543,6 +546,17 @@ export default function TestTakerClient({
 
   if (loadingInitial) {
     return <div className="flex h-dvh items-center justify-center">Đang mở bài...</div>;
+  }
+  if (loadError) {
+    return (
+      <div className="flex h-dvh items-center justify-center px-5" role="alert" data-testid="taker-load-error">
+        <div className="w-full max-w-sm rounded-3xl border-2 border-b-[5px] border-[#DCD5F6] bg-white p-6 text-center text-[#17234B]">
+          <p className="text-lg font-extrabold">{loadError}</p>
+          <button type="button" onClick={() => window.location.reload()} className="btn-3d btn-3d-blue mt-5 h-12 w-full text-base">Thử lại</button>
+          <button type="button" onClick={() => router.back()} className="mt-2 h-11 w-full text-sm font-bold text-[#4C587E]">Quay lại</button>
+        </div>
+      </div>
+    );
   }
 
   const uploading = Object.values(isUploading).some(Boolean);

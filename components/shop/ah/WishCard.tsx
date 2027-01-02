@@ -59,7 +59,7 @@ export function WishCard({ goal, rewards, balance, pending, onPin, onOpen, onEar
   }
 
   const left = Math.max(0, goal.price - balance);
-  const pct = Math.min(100, (balance / goal.price) * 100);
+  const pct = Math.min(100, Math.max(0, (balance / goal.price) * 100));
   const perWork = POINTS.homeworkSubmit + POINTS.homeworkReview.full;
   const soldOut = goal.stock === 0;
   return (

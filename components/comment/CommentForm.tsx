@@ -163,8 +163,9 @@ export function CommentForm({
                 />
                 <button
                   type="button"
+                  aria-label="Bỏ ảnh này"
                   onClick={() => removeImage(i)}
-                  className="absolute top-1 right-1 bg-slate-900/60 hover:bg-slate-900 p-1 rounded-full text-white opacity-0 group-hover/img:opacity-100 transition-all backdrop-blur-sm"
+                  className="absolute top-1 right-1 bg-slate-900/60 hover:bg-slate-900 p-1 rounded-full text-white [@media(hover:hover)]:opacity-0 group-hover/img:opacity-100 transition-all backdrop-blur-sm"
                 >
                   <X className="w-3 h-3" />
                 </button>

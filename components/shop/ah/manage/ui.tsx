@@ -67,7 +67,7 @@ export function Check({ checked, onChange, label }: { checked: boolean; onChange
 export function Sheet({ title, onClose, children, footer, testId, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testId?: string; wide?: boolean }) {
   return (
     <div className="fixed inset-0 z-[63] flex items-end justify-center bg-[rgba(36,30,26,0.55)] sm:items-center sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} data-testid={testId} className={cn("ah-dialog ah-panel v2-pop flex max-h-[94vh] w-full flex-col overflow-hidden rounded-b-none sm:rounded-b-[26px]", wide ? "sm:max-w-[860px]" : "sm:max-w-[480px]")}>
+      <div role="dialog" aria-modal="true" aria-label={title} data-testid={testId} className={cn("ah-dialog ah-panel v2-pop flex max-h-[94vh] supports-[height:1dvh]:max-h-[94dvh] w-full flex-col overflow-hidden rounded-b-none sm:rounded-b-[26px]", wide ? "sm:max-w-[860px]" : "sm:max-w-[480px]")}>
         <div className="flex shrink-0 items-center gap-3 border-b-2 border-[#efe3cc] px-4 py-3 sm:px-5">
           <h2 className="ah-hand flex-1 text-[22px] font-bold">{title}</h2>
           <button type="button" aria-label="Đóng" onClick={onClose} className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-[2.5px] border-[#241e1a] bg-[#ef5b4c] text-lg font-black text-white shadow-[0_3px_0_#241e1a]">

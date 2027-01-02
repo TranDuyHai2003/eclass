@@ -163,6 +163,19 @@ export function noteFailure(userId: string, now = Date.now()) {
   day.push(now);
   failures.set(userId, day);
 }
+/**
+ * Giữ một lượt sai TRƯỚC khi tra mã, mã đúng thì trả lại. Đếm sau khi tra (cách cũ) thì gửi hàng trăm yêu cầu cùng lúc
+ * đều qua được vì chưa yêu cầu nào kịp ghi lượt sai.
+ */
+export function holdAttempt(userId: string, now = Date.now()): (() => void) | null {
+  if (rateLimited(userId, now)) return null;
+  noteFailure(userId, now);
+  return () => {
+    const list = failures.get(userId) ?? [];
+    const i = list.indexOf(now);
+    if (i >= 0) failures.set(userId, [...list.slice(0, i), ...list.slice(i + 1)]);
+  };
+}
 export function resetFailures(userId?: string) {
   if (userId) failures.delete(userId);
   else failures.clear();

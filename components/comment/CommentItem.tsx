@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ConfirmModal } from "@/components/modals/ConfirmModal";
 import { canOptimizeImage } from "@/lib/image-hosts";
+import { openAttachment } from "@/lib/attachment-name";
 import { BlockDialog } from "./BlockDialog";
 import { ReportDialog } from "./ReportDialog";
 
@@ -140,12 +141,12 @@ export function CommentItem({
                 </span>
                 {comment.user?.role === "TEACHER" && (
                   <span className="px-1.5 py-0.5 bg-blue-600 text-white text-xs font-extrabold rounded shrink-0">
-                    Mentor
+                    Giáo viên
                   </span>
                 )}
                 {comment.user?.role === "ADMIN" && (
                   <span className="px-1.5 py-0.5 bg-slate-900 text-white text-xs font-extrabold rounded shrink-0">
-                    Staff
+                    Quản trị
                   </span>
                 )}
               </div>
@@ -251,9 +252,14 @@ export function CommentItem({
             {comment.images && comment.images.length > 0 && (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-2.5">
                 {comment.images.map((url: string, i: number) => (
-                  <div
+                  <a
                     key={i}
-                    className="relative aspect-square rounded-xl overflow-hidden border border-slate-100 shadow-sm cursor-zoom-in group/img"
+                    href={url}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label={`Mở ảnh ${i + 1}`}
+                    onClick={(e) => openAttachment(e, url)}
+                    className="relative block aspect-square rounded-xl overflow-hidden border border-slate-100 shadow-sm cursor-zoom-in group/img"
                   >
                     <Image
                       src={url}
@@ -264,7 +270,7 @@ export function CommentItem({
                       unoptimized={!canOptimizeImage(url)}
                     />
                     <div className="absolute inset-0 bg-black/0 group-hover/img:bg-black/10 transition-colors" />
-                  </div>
+                  </a>
                 ))}
               </div>
             )}

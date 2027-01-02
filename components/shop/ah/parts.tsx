@@ -60,7 +60,7 @@ export function AvatarRing({ config, size, inset, title, className }: { config: 
 /** Khối bảng tên kiểu canvas: viền mực dày, bo 20, bóng đặc; chưa có bảng tên → nền kem */
 export function PlateBox({ id, className, children, testId }: { id?: string | null; className?: string; children?: React.ReactNode; testId?: string }) {
   return (
-    <Nameplate id={id} testId={testId} className={cn("rounded-[20px] border-[3px] border-[#241e1a] shadow-[0_4px_0_#241e1a]", !id && "bg-none bg-[#fff6db]", className)}>
+    <Nameplate id={id} testId={testId} text className={cn("rounded-[20px] border-[3px] border-[#241e1a] shadow-[0_4px_0_#241e1a]", !id && "bg-none bg-[#fff6db]", className)}>
       {children}
     </Nameplate>
   );
@@ -70,11 +70,12 @@ export function PlateBox({ id, className, children, testId }: { id?: string | nu
 export const shortName = (name?: string | null) => (name || "Học sinh").trim().split(/\s+/).slice(-2).join(" ");
 
 /** Ảnh một món trong khung "part" của thẻ (canvas: tranh v2 82% chiều cao; bảng tên = dải tên 90% bề rộng) */
-export function ItemArt({ it, avatar, name, withFace }: { it: Item; avatar: AvatarConfig; name?: string | null; withFace?: boolean }) {
+export function ItemArt({ it, avatar, name, withFace, mini }: { it: Item; avatar: AvatarConfig; name?: string | null; withFace?: boolean; mini?: boolean }) {
+  // Ô nhỏ (Túi đồ): chữ in lên bảng tên và biệt danh không đủ chỗ, bị cắt thành vệt → chỉ vẽ hình
   if (it.slot === "nameplate")
     return (
       <Nameplate id={it.id} className="flex aspect-[420/100] w-[90%] items-center rounded-[12px] border-2 border-[#241e1a] px-3">
-        <span className="ah-hand text-sm font-bold">{shortName(name)}</span>
+        {!mini && <span className="ah-hand whitespace-nowrap text-sm font-bold">{shortName(name)}</span>}
       </Nameplate>
     );
   if (it.slot === "frame")
@@ -97,7 +98,8 @@ export function ItemArt({ it, avatar, name, withFace }: { it: Item; avatar: Avat
   const idx = shopItemIndex(it.id);
   if (idx !== undefined) return <ShopArt index={idx} className="relative h-[86%]" />;
   if (hasSprite(it.id)) return <Sprite id={it.id} className="relative w-[78%] rounded-lg" />;
-  if (it.slot === "title") return <span className="ah-ink relative rounded-full bg-[#2A1F5C] px-3 py-1.5 text-center text-xs font-extrabold text-[#FDE68A]">{it.name}</span>;
+  if (it.slot === "title" && mini) return <span className="relative text-[34px] leading-none" aria-hidden>{it.name.match(/^\p{Extended_Pictographic}/u)?.[0] ?? "🏷️"}</span>;
+  if (it.slot === "title") return <span className="ah-ink relative text-balance rounded-2xl bg-[#2A1F5C] px-3 py-1.5 text-center text-xs font-extrabold text-[#FDE68A]">{it.name}</span>;
   const head = it.slot === "hair" || it.slot === "hairColor" || it.slot === "eyes" || it.slot === "accessory";
   const chibi = <Chibi config={{ ...avatar, background: null, effect: null, [it.slot]: it.id }} size={120} className="relative h-full w-auto" fullBody={!head} />;
   // Món ở đầu (tóc, mắt, phụ kiện): phóng to phần đầu — trước đây cả người nhỏ xíu, khó thấy món đang bán

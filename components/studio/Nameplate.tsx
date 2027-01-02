@@ -36,18 +36,42 @@ function fxFor(row: number): Fx[] {
   }
 }
 
-/** Nền + hiệu ứng của một bảng tên; `children` là chữ (tên, khối…) đặt bên trái. Không có bảng tên → nền tím nhạt mặc định */
-export function Nameplate({ id, className, children, testId }: { id?: string | null; className?: string; children?: React.ReactNode; testId?: string }) {
+/** Nền chuyển màu lấy từ chính tranh, để phủ kín ô cao thấp bất kỳ mà không phải kéo giãn tranh */
+const BASE: string[] = [
+  "#e4f4e5, #caecd0 45%, #97cfae 75%, #5ba485",
+  "#fff3f7, #fee1eb 45%, #fccddf 75%, #f4aeca",
+  "#1d244d, #253068 45%, #2f4186 75%, #4665af",
+  "#301f50, #472d78 45%, #67439f 75%, #865cc3",
+  "#fff7e1, #feebbb 45%, #fedd90 75%, #f8c565",
+  "#301419, #501820 45%, #7c1a22 75%, #b11d1d",
+  "#2e1d4e, #5f395a 45%, #996416 75%, #e3b628",
+];
+
+const mask = (m: string): React.CSSProperties => ({ maskImage: m, WebkitMaskImage: m });
+/** Chừa chỗ cho hình (đặt ở thẻ con trực tiếp của bảng tên); bảng tên hẹp dưới 190px không vẽ hình thì không chừa */
+export const PLATE_PAD = "pr-[clamp(10px,calc((100%_-_190px)*999),80px)]";
+
+/**
+ * Nền + hiệu ứng của một bảng tên; `children` là chữ (tên, khối…) đặt bên trái. Không có bảng tên → nền tím nhạt mặc định.
+ * Hình trang trí (vương miện, trăng, mèo…) giữ đúng tỉ lệ 420:100, nằm góc phải trên, cao tối đa 72px: trước đây tranh bị kéo
+ * giãn theo ô nên vương miện và tia sáng chui xuống dưới chữ. `text` = ô có chữ dài: chỉ giữ hình chính, ô quá hẹp thì bỏ hình;
+ * nơi gọi chừa lề phải cho chữ bằng PLATE_PAD.
+ */
+export function Nameplate({ id, className, children, testId, text }: { id?: string | null; className?: string; children?: React.ReactNode; testId?: string; text?: boolean }) {
   const item = id ? ITEM_BY_ID[id] : undefined;
   const row = item?.slot === "nameplate" ? Number(item.v ?? -1) : -1;
   const dark = item?.v2 === "dark";
   return (
-    <div className={cn("relative overflow-hidden rounded-[14px]", row < 0 && "bg-gradient-to-r from-[#EDE7FD] via-[#F6F1FF] to-[#FCE7F3]", className)} data-testid={testId} data-nameplate={item?.id ?? ""}>
+    <div className={cn("relative overflow-hidden rounded-[14px]", row < 0 && "bg-gradient-to-r from-[#EDE7FD] via-[#F6F1FF] to-[#FCE7F3]", className)} style={row >= 0 ? { background: `linear-gradient(100deg, ${BASE[row]})` } : undefined} data-testid={testId} data-nameplate={item?.id ?? ""}>
       {row >= 0 && (
-        <>
-          <span aria-hidden className="absolute inset-0" style={{ backgroundImage: `url(${worldAsset(NAMEPLATE_SPRITE)})`, backgroundSize: "100% 700%", backgroundPosition: `0 ${((row / 6) * 100).toFixed(4)}%`, backgroundRepeat: "no-repeat" }} />
-          {fxFor(row).map((f, i) => <span key={i} aria-hidden className={f.cls} style={f.style} />)}
-        </>
+        <span aria-hidden className="@container pointer-events-none absolute inset-0">
+          <span className={cn("absolute right-0 top-0 aspect-[420/100] h-full max-h-[72px] overflow-hidden", text && "@max-[190px]:hidden")} style={mask("linear-gradient(#000 44px, transparent 72px)")} data-testid="plate-art">
+            <span className="absolute inset-0" style={mask(`linear-gradient(to right, transparent ${text ? "74%, #000 81%" : "58%, #000 68%"})`)}>
+              <span className="absolute inset-x-[-2%] inset-y-[-7%]" style={{ backgroundImage: `url(${worldAsset(NAMEPLATE_SPRITE)})`, backgroundSize: "100% 700%", backgroundPosition: `0 ${((row / 6) * 100).toFixed(4)}%`, backgroundRepeat: "no-repeat" }} />
+              {fxFor(row).map((f, i) => <span key={i} className={f.cls} style={f.style} />)}
+            </span>
+          </span>
+        </span>
       )}
       <div className={cn("relative", dark ? "text-white" : "text-[#2A1F5C]")}>{children}</div>
     </div>

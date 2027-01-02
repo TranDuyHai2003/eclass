@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { POINTS, homeworkXuOpen } from "@/lib/points/config";
-import { LEVELS } from "@/lib/points/levels";
+import { levelsFor } from "@/lib/points/levels";
 import type { HomeTodoItem } from "@/lib/home/student-home";
 import type { RecentDone } from "../TasksModal";
 import { fmt } from "./parts";
@@ -16,7 +16,7 @@ const fmtDue = (d: Date | string, now: number) => {
 };
 
 /** Mục "Nộp bài tập nhận xu" (canvas v2): danh sách bài chưa nộp / đã nộp + thang Cấp độ & danh hiệu */
-export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: { todo: HomeTodoItem[]; todoTotal: number; recent: RecentDone[]; lifetimeEarned: number; level: number }) {
+export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level, gender }: { todo: HomeTodoItem[]; todoTotal: number; recent: RecentDone[]; lifetimeEarned: number; level: number; gender?: string | null }) {
   const [now] = useState(() => Date.now());
   const isLate = (t: HomeTodoItem) => !!t.dueDate && new Date(t.dueDate).getTime() < now;
   const more = todoTotal - todo.filter((t) => !isLate(t)).length;
@@ -36,7 +36,7 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
           return (
             <div key={`${t.lessonId}-${i}`} className={row}>
               <div className="min-w-0 flex-[1_1_220px]">
-                <div className="ah-hand line-clamp-1 text-base font-bold">{t.title}</div>
+                <div className="ah-hand line-clamp-2 text-base font-bold">{t.title}</div>
                 <div className="text-xs font-bold text-[#6e4722]">{t.dueDate ? fmtDue(t.dueDate, now) : "Không hạn nộp"}</div>
               </div>
               {t.xu && POINTS.homeworkSubmit > 0 && homeworkXuOpen() ? (
@@ -54,7 +54,7 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
             {recent.slice(0, 3).map((r) => (
               <div key={r.attemptId} className={row}>
                 <div className="min-w-0 flex-[1_1_220px]">
-                  <div className="ah-hand line-clamp-1 text-base font-bold">{r.title}</div>
+                  <div className="ah-hand line-clamp-2 text-base font-bold">{r.title}</div>
                   <div className="text-xs font-bold text-[#6e4722]">{r.score !== null ? `Đã nộp · ${r.score.toFixed(r.score % 1 === 0 ? 0 : 1)} điểm` : "Đã nộp · chờ chấm"}</div>
                 </div>
                 <Link href={`/watch/${r.lessonId}`} className="ah-btn ah-mint h-[42px] px-[18px]">{r.score !== null ? "Đã duyệt" : "Đã nộp"}</Link>
@@ -67,7 +67,7 @@ export function EarnSection({ todo, todoTotal, recent, lifetimeEarned, level }: 
         <h2 className="ah-hand text-xl font-bold">Cấp độ &amp; danh hiệu</h2>
         <div className="text-[13px] font-bold text-[#6e4722]">Tổng xu tích lũy không bị giảm khi tiêu xu. Lên cấp càng cao càng mở khóa nhiều viền avatar và bảng tên.</div>
         <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
-          {LEVELS.map((l, i) => {
+          {levelsFor(gender).map((l, i) => {
             const lv = i + 1;
             return (
               <div key={l.name} className={cn("flex flex-col gap-1.5 rounded-2xl border-[2.5px] border-[#241e1a] p-3.5", lv === level ? "bg-[#fff1c9] shadow-[0_4px_0_#241e1a]" : lv < level ? "bg-[#fffdf8]" : "bg-[#f2e8dc] opacity-80")}>

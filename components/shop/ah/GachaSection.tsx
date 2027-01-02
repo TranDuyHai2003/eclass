@@ -20,13 +20,15 @@ const RAR_DOT: Record<Rarity, string> = { common: "#22A05A", rare: "#3B82F6", ep
 const NAME: Record<ChestId, string> = { xu: "Hộp Sao Mèo Chuẩn", gem: "Hộp Tinh Tú VIP" };
 
 /** Mục "Hộp bí ẩn" (canvas v2): nền đêm sao, 2 hộp có thanh tỉ lệ, sao bảo hiểm; cầu nguyện → sao băng → thẻ kết quả */
-export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn, onDone }: {
+export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn, hasGifts, onDone }: {
   wallet: { balance: number; gems: number };
   pity: number;
   pullsToday: number;
   owned: string[];
   avatar: AvatarConfig;
   canEarn: boolean;
+  /** Em này trúng được quà hiện vật không (học sinh online / tiệm chưa có quà thì không) */
+  hasGifts: boolean;
   onDone: (r: { outcome: Outcome }) => void;
 }) {
   const g = useGachaPull({ wallet, pity, pullsToday, owned, onDone });
@@ -76,7 +78,7 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
                 </span>
               </div>
               {/* Tỉ lệ: ô màu theo độ hiếm */}
-              <div className="relative grid grid-cols-2 gap-1.5 sm:gap-2">
+              <div className="relative grid grid-cols-2 gap-1.5 max-[23.4rem]:grid-cols-1 sm:gap-2">
                 {(["common", "rare", "epic", "legendary"] as Rarity[]).filter((r) => (c.rates[r] ?? 0) > 0).map((r) => (
                   <div key={r} className="cx-chip" style={{ "--rc": RAR_DOT[r] } as React.CSSProperties}>
                     <RarityGem color={RAR_DOT[r]} />
@@ -112,7 +114,7 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
               <div className="relative flex flex-wrap items-center justify-center gap-1.5 text-xs font-black text-[#fef3c7]" data-testid="chest-bonus">
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><CoinDot size={14} /> tới {Math.max(...CURRENCY_PRIZES.filter((p) => p.kind === "xu" && p.chests.includes(id)).map((p) => p.amount)).toLocaleString("vi-VN")} xu</span>
                 <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5"><GemDot size={11} /> ngọc</span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5">🎁 quà hiện vật</span>
+                {hasGifts && <span className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5">🎁 quà hiện vật</span>}
               </div>
               <button type="button" data-testid={`chest-open-${id}`} disabled={busy || !canEarn || outOfDay} onClick={() => g.open(id)} className={`cx-btn ${id === "xu" ? "cx-btn-gold" : "cx-btn-crystal"}`}>
                 <Feather />
@@ -151,7 +153,7 @@ export function GachaSection({ wallet, pity, pullsToday, owned, avatar, canEarn,
             <div className="text-[13px] font-bold">{res.outcome.kind === "item" ? (res.outcome.duplicate ? describeOutcome(res.outcome) : "Đã cất vào Túi đồ.") : res.outcome.kind === "physical" ? "Thầy sẽ trao quà ở buổi học tới — xem trong Túi đồ." : "Đã cộng vào ví."}</div>
             <div className="flex w-full gap-2.5">
               <button type="button" onClick={() => { play("click"); g.reset(); }} className="ah-btn ah-cream h-12 flex-1">Đóng</button>
-              <button type="button" data-testid="gacha-again" onClick={() => { const c = g.chest; g.reset(); g.open(c); }} disabled={!canEarn || (g.chest === "xu" && g.left === 0)} className="ah-btn ah-gold h-12 flex-1">Quay tiếp</button>
+              <button type="button" data-testid="gacha-again" onClick={() => { const c = g.chest; g.reset(); g.open(c); }} disabled={!canEarn || !g.canAfford(g.chest) || (g.chest === "xu" && g.left === 0)} className="ah-btn ah-gold h-12 flex-1">Quay tiếp</button>
             </div>
           </div>
         </div>

@@ -40,11 +40,11 @@ export function ShopModal({
       <DialogContent
         showCloseButton={false}
         data-testid={testId}
-        className={cn("studio max-h-[92dvh] gap-0 overflow-hidden rounded-[20px] border border-[#ECE9F5] bg-white p-0 shadow-[0_24px_60px_rgba(20,14,48,0.3)] sm:max-w-lg", className)}
+        className={cn("studio max-h-[92dvh] grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-[20px] border border-[#ECE9F5] bg-white p-0 shadow-[0_24px_60px_rgba(20,14,48,0.3)] sm:max-w-lg", className)}
       >
         <div className="flex items-center gap-3 border-b border-[#ECE9F5] px-5 py-3.5">
           <div className="min-w-0 flex-1" data-testid="shop-modal-title">
-            <DialogTitle className="block truncate text-[17px] font-extrabold text-[#1E1B2E]">{title}</DialogTitle>
+            <DialogTitle className="block text-balance leading-tight text-[17px] font-extrabold text-[#1E1B2E]">{title}</DialogTitle>
           </div>
           <button
             type="button"

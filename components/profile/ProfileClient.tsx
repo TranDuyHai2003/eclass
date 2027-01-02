@@ -190,7 +190,7 @@ export default function ProfileClient({ user, stats, children, decor }: ProfileC
           </p>
 
           {stats && (
-            <div className={cn("mt-5 grid w-full gap-2", stats.points !== undefined && stats.points !== null ? "grid-cols-2" : "grid-cols-1")}>
+            <div className={cn("mt-5 grid w-full gap-2", stats.points !== undefined && stats.points !== null ? "grid-cols-1 min-[360px]:grid-cols-2" : "grid-cols-1")}>
               <div className="rounded-2xl bg-blue-50 px-3 py-2.5">
                 <p className="text-xl font-extrabold text-blue-700 tabular-nums">{stats.completedLessons}</p>
                 <p className="text-xs font-bold text-blue-500">bài đã học</p>

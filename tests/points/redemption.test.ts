@@ -14,7 +14,7 @@ after(async () => {
   await disconnect();
 });
 
-const redeem = (userId: string, rewardId: string) => prisma.$transaction((tx) => redeemInTx(tx, userId, rewardId));
+const redeem = (userId: string, rewardId: string, seenPrice?: number) => prisma.$transaction((tx) => redeemInTx(tx, userId, rewardId, seenPrice));
 const close = (id: string, status: "CANCELLED" | "REJECTED" | "EXPIRED") => prisma.$transaction((tx) => closeWithRefund(tx, id, status));
 const richStudent = async (points = 100, opts: Parameters<typeof fx.user>[0] = {}) => {
   const s = await fx.user(opts);
@@ -44,6 +44,36 @@ describe("Đổi quà thành công", () => {
     const r = await fx.reward({ price: 10, stock: null });
     assert.equal((await redeem(s.id, r.id)).success, true);
     assert.equal((await prisma.reward.findUnique({ where: { id: r.id } }))!.stock, null);
+  });
+
+  test("giá vừa đổi, khác giá em đang thấy → báo lại, không trừ xu; đúng giá thì đổi được", async () => {
+    const s = await richStudent(100);
+    const r = await fx.reward({ price: 60, stock: 2 });
+    const res = await redeem(s.id, r.id, 30);
+    assert.equal(res.success, false);
+    assert.match((res as { error: string }).error, /Giá vừa đổi thành 60 xu/);
+    assert.equal(await fx.balance(s.id), 100);
+    assert.equal((await prisma.reward.findUnique({ where: { id: r.id } }))!.stock, 2);
+    assert.equal((await redeem(s.id, r.id, 60)).success, true);
+    assert.equal(await fx.balance(s.id), 40);
+  });
+
+  test("lời báo theo loại quà: thẻ đặc quyền bảo em báo thầy khi dùng, quà hiện vật thầy trao ở buổi tới", async () => {
+    const s = await richStudent(100);
+    const the = await redeem(s.id, (await fx.reward({ price: 10, kind: "VIRTUAL" })).id);
+    const qua = await redeem(s.id, (await fx.reward({ price: 10 })).id);
+    assert.match((the as { message: string }).message, /Báo thầy khi bạn muốn dùng, trong 30 ngày/);
+    assert.match((qua as { message: string }).message, /buổi học tới/);
+  });
+
+  test("quà trúng từ hộp (giá 0) bị từ chối: không báo hoàn 0 xu", async () => {
+    const s = await richStudent(100);
+    const t = await fx.user({ role: "TEACHER" });
+    const red = await prisma.redemption.create({ data: { userId: s.id, rewardId: (await fx.reward({ price: 50 })).id, price: 0 } });
+    assert.equal((await prisma.$transaction((tx) => rejectInTx(tx, red.id, "hết hàng", t.id))).success, true);
+    const n = await prisma.notification.findFirstOrThrow({ where: { userId: s.id, title: "Yêu cầu đổi quà bị từ chối" } });
+    assert.doesNotMatch(n.message, /hoàn/);
+    assert.equal(await fx.balance(s.id), 100);
   });
 
   test("giáo viên đổi giá sau khi học sinh đổi → yêu cầu giữ giá cũ, hoàn đúng giá cũ", async () => {

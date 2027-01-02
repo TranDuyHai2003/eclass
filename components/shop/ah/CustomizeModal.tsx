@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { ITEMS } from "@/lib/game/items";
+import { cn } from "@/lib/utils";
 import type { AvatarConfig } from "@/lib/game/avatar";
 import { play } from "@/lib/sound";
-import { Nameplate } from "@/components/studio/Nameplate";
+import { Nameplate, PLATE_PAD } from "@/components/studio/Nameplate";
 import { AvatarRing, FrameOverlay, PlateBox } from "./parts";
 
 const FRAMES = ITEMS.filter((i) => i.slot === "frame");
@@ -25,23 +26,26 @@ export function CustomizeModal({ avatar, owned, level, name, grade, pending, onC
   const [plate, setPlate] = useState<string | null>(avatar.nameplate ?? null);
   const preview = { ...avatar, frame, nameplate: plate };
   const dark = (id: string | null) => !!id && ITEMS.find((i) => i.id === id)?.v2 === "dark";
-  const lockOf = (id: string, minLevel?: number) => ((minLevel ?? 0) > level ? `Lv.${minLevel}` : owned.has(id) ? null : "Chưa có");
+  // Đã có thì luôn đeo được, kể cả khi cấp tụt (thầy thu hồi xu)
+  const lockOf = (id: string, minLevel?: number) => (owned.has(id) ? null : (minLevel ?? 0) > level ? `Lv.${minLevel}` : "Chưa có");
   return (
     <div className="fixed inset-0 z-[62] flex items-center justify-center bg-[rgba(36,30,26,0.55)] p-4" onClick={(e) => e.target === e.currentTarget && onCancel()}>
-      <div role="dialog" aria-modal="true" aria-label="Tùy chỉnh hồ sơ" data-testid="customize" className="ah-dialog ah-panel v2-pop flex max-h-[90vh] w-full max-w-[580px] flex-col gap-4 overflow-y-auto p-[22px]">
+      <div role="dialog" aria-modal="true" aria-label="Tùy chỉnh hồ sơ" data-testid="customize" className="ah-dialog ah-panel v2-pop flex max-h-[90vh] w-full max-w-[580px] supports-[height:1dvh]:max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-y-auto p-[22px]">
         <h2 className="ah-hand text-[22px] font-bold">Tùy chỉnh hồ sơ &amp; bảng tên</h2>
-        <PlateBox id={plate} className="rounded-[18px] shadow-none">
-          <div className="flex min-h-20 items-center gap-3 px-4 py-2.5">
+        {/* shrink-0: bảng tên có overflow-hidden nên trong hộp xếp dọc bị ép thấp, cắt mất avatar và tên trên điện thoại */}
+        <PlateBox id={plate} className="shrink-0 rounded-[18px] shadow-none" testId="customize-preview">
+          <div className={cn("flex min-h-20 items-center gap-3 px-4 py-2.5 max-[23.4rem]:gap-2 max-[23.4rem]:pl-2.5", plate && PLATE_PAD)}>
             <AvatarRing config={preview} size={58} inset={11} />
-            <div className={dark(plate) ? "text-white" : "text-[#1E1B2E]"}>
-              <div className="ah-hand text-[17px] font-bold">{name || "Học sinh"}</div>
-              <div className="text-xs font-extrabold">{grade ? `Khối ${grade} · ` : ""}Xem trước trên Bảng Vàng</div>
+            <div className={cn("min-w-0", dark(plate) ? "text-white" : "text-[#1E1B2E]")}>
+              <div className="ah-hand text-[17px] font-bold leading-snug max-[23.4rem]:text-[15px] [overflow-wrap:anywhere]">{name || "Học sinh"}</div>
+              <div className="text-xs font-extrabold">{grade ? `Khối ${grade} · ` : ""}Xem trước</div>
             </div>
           </div>
         </PlateBox>
         <div className="flex flex-col gap-2">
-          <span className="ah-hand font-bold">Chọn viền avatar (mở khóa theo level)</span>
-          <div className="flex flex-wrap gap-2">
+          <span className="ah-hand font-bold">Chọn viền avatar</span>
+          {/* Lưới chia đều hết bề rộng, không chừa một cột trống bên phải */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(58px,1fr))] gap-2" data-testid="customize-frames">
             <Opt on={!frame} label="Không dùng viền" onClick={() => setFrame(null)}><span className="text-xs font-black">Không</span></Opt>
             {FRAMES.map((f) => {
               const lock = lockOf(f.id, f.minLevel);
@@ -85,7 +89,7 @@ function Opt({ on, lock, label, wide, onClick, children }: { on: boolean; lock?:
       title={label}
       disabled={!!lock}
       onClick={() => { play("click"); onClick(); }}
-      className={`relative flex items-center justify-center overflow-hidden bg-[#fffaf0] p-0 ${wide ? "h-[42px] rounded-xl" : "h-[62px] w-[62px] rounded-2xl"} ${lock ? "cursor-not-allowed" : "cursor-pointer"}`}
+      className={`relative flex items-center justify-center overflow-hidden bg-[#fffaf0] p-0 ${wide ? "h-[42px] rounded-xl" : "aspect-square w-full rounded-2xl"} ${lock ? "cursor-not-allowed" : "cursor-pointer"}`}
       style={on ? { border: "3px solid #ea6a51", boxShadow: "0 3px 0 #241e1a" } : { border: "2.5px solid #241e1a" }}
     >
       {children}

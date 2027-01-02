@@ -136,7 +136,7 @@ export default async function Header() {
                       />
                     ) : (
                       <div className="w-full h-full bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white font-extrabold text-sm">
-                        {session.user.name?.[0].toUpperCase() || "U"}
+                        {session.user.name?.trim()[0]?.toUpperCase() || "U"}
                       </div>
                     )}
                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/5 transition-colors" />
@@ -147,13 +147,13 @@ export default async function Header() {
                   {/* Khách: theo artifact thiết kế (Đăng nhập viền + Đăng ký học tím) */}
                   <Link
                     href="/login"
-                    className="h-10 sm:h-11 px-4 sm:px-[18px] inline-flex items-center rounded-xl border border-[#DCD5F6] bg-white text-sm font-bold text-[#17234B] hover:border-blue-400 transition-colors"
+                    className="h-10 sm:h-11 px-4 sm:px-[18px] inline-flex items-center whitespace-nowrap rounded-xl border border-[#DCD5F6] bg-white text-sm font-bold text-[#17234B] hover:border-blue-400 transition-colors"
                   >
                     Đăng nhập
                   </Link>
                   <Link
                     href="/register"
-                    className="hidden min-[400px]:inline-flex h-10 sm:h-11 px-4 sm:px-[18px] items-center rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 transition-colors"
+                    className="hidden min-[400px]:inline-flex h-10 sm:h-11 px-4 sm:px-[18px] items-center whitespace-nowrap rounded-xl bg-blue-600 text-sm font-bold text-white hover:bg-blue-700 transition-colors"
                   >
                     Đăng ký học
                   </Link>

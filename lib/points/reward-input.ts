@@ -8,6 +8,8 @@ export interface RewardInput {
   emoji?: string | null;
   price: number;
   stock?: number | null;
+  /** Số lượng lúc mở form / trang: gửi kèm để biết thầy có đổi ô số lượng không */
+  stockSeen?: number | null;
   perStudentMonthlyLimit?: number | null;
   kind: "PHYSICAL" | "VIRTUAL";
   /** Chỉ học sinh offline — quà hiện vật luôn bật; thẻ đặc quyền dùng tại lớp (miễn trực nhật, chọn chỗ…) thầy tự bật */
@@ -53,7 +55,8 @@ export interface NormalizedReward {
   description: string | null;
   emoji: string | null;
   price: number;
-  stock: number | null;
+  /** undefined = thầy không đổi ô số lượng → Prisma giữ số trong kho (học sinh có thể đã đổi bớt trong lúc form / trang mở) */
+  stock: number | null | undefined;
   perStudentMonthlyLimit: number | null;
   kind: "PHYSICAL" | "VIRTUAL";
   offlineOnly: boolean;
@@ -79,7 +82,7 @@ export function normalizeRewardInput(input: RewardInput): NormalizeRewardResult 
       description: input.description?.trim().slice(0, 500) || null,
       emoji: input.emoji?.trim().slice(0, 16) || null,
       price,
-      stock: intOrNull(input.stock),
+      stock: input.id && input.stockSeen !== undefined && intOrNull(input.stock) === input.stockSeen ? undefined : intOrNull(input.stock),
       // 0 lần/tháng vô nghĩa → coi như không giới hạn
       perStudentMonthlyLimit: limit && limit > 0 ? limit : null,
       kind: input.kind === "VIRTUAL" ? "VIRTUAL" : "PHYSICAL",

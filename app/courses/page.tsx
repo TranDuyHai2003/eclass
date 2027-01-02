@@ -3,6 +3,7 @@ import palette from "@/components/course/CourseTheme.module.css";
 import Link from "next/link";
 import { ArrowRight, Search, SearchX } from "lucide-react";
 import { getCourses } from "@/actions/course";
+import { getNextLessons } from "@/lib/home/schedule";
 import { CourseTile } from "@/components/course/CourseTile";
 import { HomeSidebar } from "@/components/home/HomeSidebar";
 import { auth } from "@/auth";
@@ -70,6 +71,9 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
       };
     }
   }
+
+  // Nút "Học tiếp" mở bài kế sau bài vừa xong, cùng luật với trang chủ (trước đây luôn mở lại bài đầu khoá)
+  const nextLessons = isStudent ? await getNextLessons(session!.user!.id!, courses.map((c) => c.id)) : {};
 
   const tabHref = (g: CourseGroup | null) => {
     const p = new URLSearchParams();
@@ -173,7 +177,7 @@ export default async function CoursesPage({ searchParams }: { searchParams: Prom
             {single ? null : shown.length > 0 ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="courses-grid">
                 {shown.map(({ course }) => (
-                  <CourseTile key={course.id} course={course} progress={isStudent ? progressByCourse.get(course.id) : undefined} />
+                  <CourseTile key={course.id} course={course} progress={isStudent ? progressByCourse.get(course.id) : undefined} href={nextLessons[course.id] && `/watch/${nextLessons[course.id].id}`} />
                 ))}
               </div>
             ) : (
