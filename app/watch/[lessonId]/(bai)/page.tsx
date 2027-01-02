@@ -12,6 +12,7 @@ import { dueLabel } from "@/lib/due-label";
 import { getCourseGroup, groupArt, groupCover } from "@/lib/course-grade";
 import QuizEntryCard from "../_components/QuizEntryCard";
 import { isRedoEnabled } from "@/lib/redo/config";
+import { shownChapters } from "@/lib/shown-chapters";
 import { reminderFor } from "@/lib/redo/reminder";
 import { CourseProgressButton } from "@/components/course/CourseProgressButton";
 import { PDFViewerClientWrapper } from "@/components/course/PDFViewerClientWrapper";
@@ -36,7 +37,7 @@ export default async function WatchPage({
 
   const userId = session.user.id!;
   // Hỏi cùng lúc, không nối đuôi: trước đây tám lượt lần lượt nên bấm vào bài phải chờ
-  const [lesson, course, me, commentCount, currentAttempt] = await Promise.all([
+  const [lesson, fullCourse, me, commentCount, currentAttempt] = await Promise.all([
     prisma.lesson.findUnique({
       where: { id: lessonId },
       include: {
@@ -85,7 +86,9 @@ export default async function WatchPage({
     }),
   ]);
 
-  if (!lesson || !course) return notFound();
+  if (!lesson || !fullCourse) return notFound();
+  const isStaff = session.user.role === "ADMIN" || session.user.role === "TEACHER";
+  const course = isStaff ? fullCourse : { ...fullCourse, chapters: shownChapters(fullCourse, lessonId) };
   const courseId = lesson.chapter.courseId;
 
   // Determine which video to play

@@ -1,22 +1,24 @@
 'use server'
 
+import { findByEmail } from "@/lib/find-by-email"
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-rule"
 import { prisma } from "@/lib/prisma"
 import { hash } from "bcryptjs"
 import { redirect } from "next/navigation"
 
 export async function register(formData: FormData) {
-  const name = formData.get("name") as string
-  const email = formData.get("email") as string
+  const name = String(formData.get("name") ?? "").trim()
+  const email = String(formData.get("email") ?? "").trim().toLowerCase()
   const password = formData.get("password") as string
 
   if (!name || !email || !password) {
     return { error: "Em điền đủ họ tên, email và mật khẩu nhé." }
   }
+  if (password.length < PASSWORD_MIN_LENGTH) return { error: `Mật khẩu cần ít nhất ${PASSWORD_MIN_LENGTH} ký tự.` }
+  if (password.length > PASSWORD_MAX_LENGTH) return { error: `Mật khẩu dài nhất ${PASSWORD_MAX_LENGTH} ký tự.` }
 
   // Check if user already exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-  })
+  const existingUser = await findByEmail(email)
 
   if (existingUser) {
     return { error: "Email này đã có tài khoản. Em đăng nhập nhé." }

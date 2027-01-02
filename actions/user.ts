@@ -1,6 +1,7 @@
 "use server"
 
 import { demoGuard } from "@/lib/demo";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/password-rule";
 import { prisma } from "@/lib/prisma"
 import { auth } from "@/auth"
 import { revalidatePath } from "next/cache"
@@ -217,8 +218,6 @@ export async function updateProfile(data: { name?: string; image?: string }) {
     }
 }
 
-const PASSWORD_MIN_LENGTH = 6
-const PASSWORD_MAX_LENGTH = 72 // giới hạn của bcrypt
 
 function validateNewPassword(password: string): string | null {
     if (typeof password !== "string" || password.length < PASSWORD_MIN_LENGTH) {

@@ -76,7 +76,8 @@ export default function RegisterForm() {
             type={showPw ? "text" : "password"}
             autoComplete="new-password"
             required
-            placeholder="Tạo mật khẩu"
+            minLength={6}
+            placeholder="Tạo mật khẩu, từ 6 ký tự"
           />
           <button
             type="button"

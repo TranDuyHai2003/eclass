@@ -38,8 +38,8 @@ export function NotificationBell() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <div className="relative cursor-pointer mt-1 mr-2">
-          <Button variant="ghost" size="icon" className="relative">
+        <div className="relative cursor-pointer sm:mt-1 sm:mr-2">
+          <Button variant="ghost" size="icon" aria-label="Thông báo" className="relative">
             <Bell className="h-5 w-5 text-gray-600" />
             {unreadCount > 0 && (
               <span className="absolute top-2 right-2 h-3 w-3 bg-blue-500 rounded-full border-2 border-white animate-pulse" />
@@ -47,7 +47,7 @@ export function NotificationBell() {
           </Button>
         </div>
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align="end">
+      <PopoverContent className="w-80 max-w-[calc(100vw-1.5rem)] p-0" align="end">
         <div className="p-3 border-b flex items-center justify-between bg-gray-50/50">
           <h4 className="font-semibold text-sm">Thông báo</h4>
           {unreadCount > 0 && (

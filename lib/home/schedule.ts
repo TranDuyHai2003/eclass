@@ -44,7 +44,7 @@ export async function getHomeSchedule(userId: string, online: boolean, now = new
 export async function getNextLessons(userId: string, courseIds: string[]): Promise<Record<string, { id: string; title: string }>> {
   if (!courseIds.length) return {};
   const [chapters, done] = await Promise.all([
-    prisma.chapter.findMany({ where: { courseId: { in: courseIds }, isHidden: false }, orderBy: { position: "asc" }, select: { courseId: true, lessons: { orderBy: { position: "asc" }, select: { id: true, title: true } } } }),
+    prisma.chapter.findMany({ where: { courseId: { in: courseIds }, OR: [{ isHidden: false }, { course: { isStructured: false } }] }, orderBy: { position: "asc" }, select: { courseId: true, lessons: { orderBy: { position: "asc" }, select: { id: true, title: true } } } }),
     prisma.progress.findMany({ where: { userId, isCompleted: true, lesson: { chapter: { courseId: { in: courseIds } } } }, orderBy: { updatedAt: "desc" }, select: { lessonId: true } }),
   ]);
   const doneSet = new Set(done.map((d) => d.lessonId));

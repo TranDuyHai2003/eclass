@@ -6,7 +6,7 @@
 export const H = 360, DECK = 236;
 let W = 640;
 const rng = (s) => () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296;
-const f = (n) => +n.toFixed(1);
+const f = (n) => +n.toFixed(1), DEG = Math.PI / 180;
 const rect = (x, y, w, h, c, a = "") => `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" fill="${c}" ${a}/>`;
 const circ = (x, y, r, c, a = "") => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${c}" ${a}/>`;
 const path = (d, c = "none", a = "") => `<path d="${d}" fill="${c}" ${a}/>`;
@@ -134,13 +134,35 @@ function school() {
 }
 const flag = (x, y, k) => g(x, y, k, rect(-1, -44, 2.4, 46, "#e9ecff") + path("M1 -43q22 -11 50 -1l-14 8 11 11q-18 -8 -47 1Z", "#ffbe57") + `<text x="9" y="-29" font-size="16" font-style="italic" font-weight="700" fill="#783c2d" font-family="Georgia,serif">π</text>`);
 
-/** Đài thiên văn trên đỉnh núi */
-function observatory() {
-  return rect(-62, 0, 124, 40, "#33327a") + rect(-62, 0, 124, 5, "#8a7fd6") + rect(-70, 38, 140, 8, "#24235f") +
-    [-46, -20, 28].map((x) => rect(x, 12, 14, 18, "url(#glass)", 'rx="7"')).join("") + path("M4 40V20a7 7 0 0 1 14 0V40Z", "#ffe39a") +
-    path("M-52 0A52 52 0 0 1 52 0Z", "#c9c4f7") + path("M-52 0A52 52 0 0 1 -8 -51Q-34 -30 -34 0Z", "#8d86d8") + path("M6 -51.6A52 52 0 0 1 36 -37.6L20 0H-2Z", "#1b1650") +
-    `<g transform="translate(14 -26) rotate(-42)">${rect(-8, -8, 62, 16, "#f3f0ff", 'rx="3"')}${rect(-8, 2, 62, 6, "#a59de6", 'rx="3"')}${rect(50, -11, 13, 22, "#ffce57", 'rx="3"')}</g>`;
+/** Vòm đài thiên văn: khe mở xoay góc al, ống kính ngẩng góc phi; len = 0 thì không có ống kính */
+function dome(R, al, w, phi, len) {
+  const ro = Math.sqrt(R * R - w * w), id = `dm${R}`, left = [], right = [];
+  const at = (u, a) => `${f(u * Math.cos(al) + ro * Math.cos(a) * Math.sin(al))} ${f(-ro * Math.sin(a))}`;
+  for (let d = 3; d <= 96; d += 3) { left.push(at(-w, d * DEG)); right.push(at(w, d * DEG)); }
+  const slit = `M${[...left, ...right.reverse()].join("L")}Z`, half = `M${-R} 0A${R} ${R} 0 0 1 ${R} 0Z`;
+  const ribs = [-62, -36, -8, 20, 46, 70].map((d) => line(`M0 ${-R}A${f(R * Math.abs(Math.sin(d * DEG)))} ${R} 0 0 ${d < 0 ? 0 : 1} ${f(R * Math.sin(d * DEG))} 0`, "#6a5cc0", f(R / 60), 0.45)).join("");
+  let o = `<clipPath id="${id}"><path d="${half}"/></clipPath>` + path(half, "url(#dome)") +
+    `<g clip-path="url(#${id})">${ribs}${path(`M${f(R * 0.35)} ${-R}A${f(R * 0.9)} ${R} 0 0 1 ${f(R * 0.62)} 2H${R}V${-R}Z`, "#3c2f92", 'opacity=".38"')}</g>` +
+    path(slit, "url(#slit)", `stroke="#f4efff" stroke-width="${f(R / 22)}" stroke-linejoin="round"`);
+  if (!len) return o;
+  // Ống kính chỉ hiện trong khe và phía ngoài vòm
+  const sx = Math.sin(al) * Math.cos(phi), sy = -Math.sin(phi), L = Math.hypot(sx, sy), t0 = R * 0.55 * L, t1 = R * len * L, h = R * 0.13;
+  const tube = (c, k0, k1) => path(`M${f(t0)} ${f(-h * 0.8 * k0)}L${f(t1)} ${f(-h * 1.15 * k0)}V${f(h * 1.15 * k1)}L${f(t0)} ${f(h * 0.8 * k1)}Z`, c);
+  return o + `<clipPath id="${id}t"><path d="${slit}"/><path clip-rule="evenodd" d="M${-3 * R} ${-3 * R}H${3 * R}V${R}H${-3 * R}Z${half}"/></clipPath><g clip-path="url(#${id}t)"><g transform="rotate(${f(Math.atan2(sy, sx) / DEG)})">` +
+    tube("#5b49b0", 1, 1) + tube("#352a80", 1, -0.13) + rect(t1 - h * 0.5, -h * 1.5, h * 1.3, h * 3, "#ffce57", `rx="${f(h * 0.35)}"`) + "</g></g>";
 }
+/** Đài thiên văn: thân giữa có vòm lớn, cánh nhà bên trái, tháp nhỏ bên phải; y = 0 là mặt đất */
+function observatory() {
+  const win = (x, y, w, h) => path(`M${f(x - 1.6)} ${y + h + 1}V${y + w / 2}a${w / 2 + 1.6} ${w / 2 + 1.6} 0 0 1 ${w + 3.2} 0V${y + h + 1}Z`, "#2a2070") + path(`M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}Z`, "url(#glass)");
+  return rect(-142, -46, 92, 60, "#4a3b9c") + rect(-148, -52, 100, 8, "#8f7edb") + rect(-148, -45, 100, 3, "#2d2376") + [-135, -116, -97, -78].map((x) => win(x, -34, 9, 18)).join("") +
+    rect(64, -50, 62, 64, "#3d3089") + rect(60, -56, 70, 7, "#8f7edb") + rect(60, -49.5, 70, 3, "#2d2376") + g(95, -56, 1, dome(27, 0.1, 4, 0, 0)) + [77, 98].map((x) => win(x, -36, 10, 18)).join("") +
+    rect(-62, -78, 124, 92, "url(#drum)") + rect(-62, -78, 124, 5, "#2d2376", 'opacity=".6"') + [-46, -21, 11, 36].map((x) => win(x, -58, 11, 26)).join("") +
+    rect(-72, -86, 144, 9, "#a695ea") + rect(-72, -79, 144, 3, "#2d2376") + rect(-60, -93, 120, 8, "#5f50b4") + g(0, -93, 1, dome(60, -44 * DEG, 13, 42 * DEG, 1.62));
+}
+const cypress = (x, y, k, c) => path(`M${x} ${f(y - 44 * k)}C${f(x + 9 * k)} ${f(y - 26 * k)} ${f(x + 9 * k)} ${f(y - 6 * k)} ${f(x + 5 * k)} ${y + 4}H${f(x - 5 * k)}C${f(x - 9 * k)} ${f(y - 6 * k)} ${f(x - 9 * k)} ${f(y - 26 * k)} ${x} ${f(y - 44 * k)}Z`, c);
+const fullMoon = (x, y, r) => circ(x, y, r * 2.3, "url(#halo)", 'opacity=".6"') + circ(x, y, r, "url(#moon)") + [[-0.52, -0.12, 0.13], [-0.3, -0.52, 0.08], [-0.66, 0.24, 0.07], [0.1, -0.72, 0.1]].map(([a, b, c]) => circ(x + a * r, y + b * r, c * r, "#f2cf9a", 'opacity=".5"')).join("");
+/** Màu riêng của bìa nâng cao */
+const obsDefs = `<defs>${lin("dome", [["#f3efff", 0], ["#c5b9f6", 0.45], ["#8f80dc", 1]], 'x1="0" y1="0" x2="1" y2=".9"')}${lin("drum", [["#7c6bd0", 0], ["#54449f", 0.55], ["#3a2d86", 1]], 'x2="1" y2="0"')}${lin("slit", [["#20175f", 0], ["#4a2f86", 0.55], ["#ffb35e", 1]])}${lin("moon", [["#fff8dc", 0], ["#ffe2ab", 1]], 'x2=".5" y2="1"')}</defs>`;
 const comet = (x, y, k) => g(x, y, k, path("M0 0L150 -62L5 -2Z", "#e4ddff", 'opacity=".7"') + gleam(2, 0, 4));
 
 const defs = (sky, glow) => `<defs>${lin("sky", sky)}${lin("glass", [["#ffb35e", 0], ["#ffeb9f", 0.65], ["#ff9d53", 1]])}${lin("roof", [["#5a64b0", 0], ["#223a7c", 1]], 'x2=".2" y2="1"')}${halo("halo", "#ffdf9e")}${halo("glow", glow)}${lin("che", [["#0b1445", 0, 0], ["#0b1445", 1, 0.55]])}<pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><path d="M0 13V0H13" fill="none" stroke="#699edb" stroke-width=".9" opacity=".5"/></pattern></defs>`;
@@ -177,13 +199,13 @@ export const scenes = {
     cloud(90, 172, 0.8, "#7c74c8", "#4c56ac", "#b9a2e2", 0.75) + cloud(585, 116, 0.8, "#6f6cc2", "#424ea6", "#a99be0", 0.7) +
     hills("#4a529f", "#38458f") + town(["#4b559f", "#33417f"], "#ffd995", 45) + g(410, 58, 0.58, school()) + viaduct({ wall: "#1c2a64", arch: "#3d4a92", deep: "#18235a", pier: "#141d4c", edge: "#5a69b4", deck: "#334184" }) + rail("#101944") +
     bushes("#111d50", "#081134", 3)),
-  "lop-12-nang-cao": () => frame(defs([["#0d0a38", 0], ["#33207f", 0.34], ["#7a45b0", 0.56], ["#ef8fae", 0.72]], "#b88cff") + rect(0, 0, W, H, "url(#sky)") +
-    `<g transform="rotate(-24 250 90)">${`<ellipse cx="250" cy="96" rx="420" ry="46" fill="url(#glow)" opacity=".5"/><ellipse cx="300" cy="96" rx="300" ry="20" fill="url(#glow)" opacity=".55"/>`}</g>` + stars(300, 210, 41) +
-    gleam(92, 60, 4.6) + gleam(196, 128, 3) + gleam(330, 40, 4) + gleam(600, 60, 4.4) + gleam(560, 150, 2.6) + comet(150, 60, 0.62) + comet(292, 118, 0.42) +
-    hills("#6a48a6", "#4b3590") + town(["#5a409c", "#3f2f84"], "#ffcf9e", 57) +
-    path(`M250 ${DECK + 8}L372 172L404 178L448 128H534L572 166L590 172L640 206V${DECK + 8}Z`, "#5a45a8") + path(`M448 128H534L552 146L528 160L508 147L490 164L472 150L444 166L420 156Z`, "#b9a4ea", 'opacity=".75"') + path(`M492 128L640 206V${DECK + 8}H540Z`, "#3a2b80", 'opacity=".8"') +
-    line(`M300 ${DECK}Q352 214 398 210T440 186T476 168T488 134`, "#ffe08a", 3.4, 0.95, 'stroke-dasharray=".1 9" stroke-linecap="round"') + circ(491, 84, 120, "url(#halo)", 'opacity=".5"') + g(491, 88, 0.92, observatory()) +
-    viaduct({ wall: "#231a5c", arch: "#4d3b98", deep: "#1e1650", pier: "#181044", edge: "#7e63c0", deck: "#40318a" }) + rail("#150e3e") + bushes("#170f44", "#0c0830", 17)),
+  "lop-12-nang-cao": () => frame(defs([["#120e48", 0], ["#38289a", 0.24], ["#7a4cc2", 0.4], ["#e07fb8", 0.51], ["#ffb99a", 0.58]], "#c9a2ff") + obsDefs + rect(0, 0, W, H, "url(#sky)") + stars(150, 150, 41) +
+    gleam(74, 66, 4.4) + gleam(196, 104, 3) + gleam(604, 70, 3.6) + gleam(292, 48, 2.8) + fullMoon(432, 112, 84) +
+    cloud(120, 150, 0.72, "#a67bd6", "#6a52b8", "#ffc9c4", 0.9) + cloud(600, 140, 0.62, "#a67bd6", "#6a52b8", "#ffc9c4", 0.85) + streaks(14, 150, 196, "#ffe0d0", 9) +
+    hills("#8f5cb4", "#64479f") + town(["#7350ae", "#4d3a93"], "#ffd79a", 57) +
+    path("M270 246C330 238 350 218 400 214H560C600 216 620 226 660 232V250H270Z", "#33277c") +
+    cypress(322, 234, 0.7, "#261c66") + cypress(338, 228, 0.95, "#2c2172") + cypress(610, 222, 1, "#2c2172") + cypress(626, 226, 0.72, "#261c66") + g(478, 218, 0.98, observatory()) +
+    viaduct({ wall: "#241b60", arch: "#4b3c9a", deep: "#1d1752", pier: "#181147", edge: "#8a70cf", deck: "#43358f" }) + rail("#150e3e") + bushes("#170f44", "#0c0830", 17)),
   "luyen-thi": () => frame(defs([["#2456d8", 0], ["#5f8df6", 0.3], ["#ffd9a0", 0.56], ["#ffb765", 0.72]], "#fff0b0") + rect(0, 0, W, H, "url(#sky)") + circ(470, 170, 260, "url(#glow)") + circ(470, 128, 50, "#fff3c0") +
     cloud(120, 80, 0.8, "#fff", "#ffe0c4", "#fff", 0.9) + cloud(300, 130, 0.5, "#fff1dc", "#ffd3a8", "#fff", 0.85) + cloud(598, 80, 0.7, "#fff", "#ffe0c4", "#fff", 0.9) + streaks(16, 140, 196, "#fff6dd", 8) +
     hills("#c39ac0", "#8f80c8") + path(`M280 ${DECK + 8}L400 160L430 166L480 96L528 150L552 146L640 206V${DECK + 8}Z`, "#4a5cba") + path("M480 96L528 150L510 156L492 142L478 158L462 144L446 146Z", "#fff6ea") + path(`M480 96L640 206V${DECK + 8}H540Z`, "#3346a0", 'opacity=".55"') +
