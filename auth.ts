@@ -1,3 +1,4 @@
+import { findByEmail } from "@/lib/find-by-email";
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prismaBase as prisma } from "@/lib/prisma";
@@ -47,11 +48,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        const user = await prisma.user.findUnique({
-          where: {
-            email: credentials.email as string,
-          },
-        });
+        const user = await findByEmail(credentials.email as string);
 
         if (!user || !user.password) {
           return null;

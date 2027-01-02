@@ -23,11 +23,7 @@ export default async function LoginPage() {
           <h1>Chào mừng trở lại</h1>
           <LoginForm />
           <p className={styles.terms}>
-            Khi đăng nhập, bạn đồng ý với{" "}
-            <Link href="#" className={styles.link}>
-              Điều khoản dịch vụ
-            </Link>{" "}
-            và{" "}
+            Xem{" "}
             <Link href="/privacy" className={styles.link}>
               Chính sách bảo mật
             </Link>

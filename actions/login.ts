@@ -1,7 +1,7 @@
 "use server"
 
 import { signIn } from "@/auth"
-import { prisma } from "@/lib/prisma"
+import { findByEmail } from "@/lib/find-by-email"
 import { AuthError } from "next-auth"
 
 export async function login(formData: FormData) {
@@ -13,10 +13,7 @@ export async function login(formData: FormData) {
       return { error: "Vui lòng nhập đầy đủ email và mật khẩu!" }
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { isApproved: true },
-    })
+    const user = await findByEmail(email)
 
     if (!user) {
       return { error: "Email hoặc mật khẩu không chính xác!" }

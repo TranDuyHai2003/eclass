@@ -3,6 +3,7 @@
  * Kiểm mật khẩu như web (auth.ts: bcrypt trên User.password), giới hạn sai như phụ huynh.
  */
 import { UPDATE_APP_MSG, markStudentDevice } from "@/lib/parent-api/device";
+import { findByEmail } from "@/lib/find-by-email";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/parent/account";
 import { ParentError } from "@/lib/parent/errors";
@@ -17,14 +18,6 @@ export interface WebLoginResult {
   handoff: string;
   studentKey: string;
   account: { name: string; role: "STUDENT" | "TEACHER" | "ADMIN" };
-}
-
-/** Email trên web phân biệt hoa thường; điện thoại hay tự viết hoa chữ đầu → thử đúng nguyên văn, rồi không phân biệt nếu chỉ một người khớp */
-async function findByEmail(email: string) {
-  const exact = await prisma.user.findUnique({ where: { email } });
-  if (exact) return exact;
-  const many = await prisma.user.findMany({ where: { email: { equals: email, mode: "insensitive" } }, take: 2 });
-  return many.length === 1 ? many[0] : null;
 }
 
 export async function webLogin(input: { email: string; password: string }, meta: { ip: string; now: Date; deviceHash?: string | null; deviceName?: string | null }): Promise<WebLoginResult> {
