@@ -15,7 +15,7 @@ import { getStudentHomeExtras, getVisibleCourseIds } from "@/lib/home/student-ho
 import { getSubmitList } from "@/lib/home/submit-list";
 import { getGrades, getLeaderboard, getMyRank } from "@/lib/game/leaderboard";
 import { isGachaEnabled, pullsToday } from "@/lib/game/gacha";
-import { weeklyChallenge } from "@/lib/game/weekly-challenge";
+import { streakBanner } from "@/lib/game/streak-banner";
 import { maskUsersForDemo } from "@/lib/demo-privacy";
 import { prisma, prismaBase } from "@/lib/prisma";
 import type { BoardData } from "@/components/shop/LeaderboardModal";
@@ -80,7 +80,7 @@ export default async function RewardsPage({ searchParams }: { searchParams: Prom
       todoTotal={extras.todoTotal}
       recent={extras.recent.map((r) => ({ attemptId: r.attemptId, lessonId: r.lessonId, title: r.title, score: r.score }))}
       boards={boards}
-      event={weeklyChallenge(data.streak)}
+      event={streakBanner(data.streak)}
       gacha={gachaOn ? { pullsToday: today } : null}
       adminView={session.user.role === "ADMIN" || session.user.role === "TEACHER"}
       manageData={manageData}

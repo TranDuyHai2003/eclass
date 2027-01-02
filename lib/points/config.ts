@@ -19,7 +19,7 @@ export function isPointsEnabled() {
 /**
  * 26/11/2026 — thầy đổi cơ chế: CHỈ cộng xu qua 3 hành động (docs/ai-reviews/xu-3-actions/PLAN.md):
  *   1) nộp bài tập về nhà đúng hạn +100; 2) giáo viên duyệt chữa bài +280 / +400; 3) mã quà tặng.
- * Các nguồn cũ (bài kiểm tra, điểm cao, bứt phá, thi cuối khoá, chấm Đạt online, chuỗi tuần) để 0 = tắt;
+ * Các nguồn cũ (bài kiểm tra, điểm cao, bứt phá, thi cuối khoá, chấm Đạt online, chuỗi buổi) để 0 = tắt;
  * admin bật lại được ở Tiệm quà → Quản lý → Hoạt động kiếm xu. Thầy thưởng tay giữ nguyên.
  */
 export const POINTS = {
@@ -48,11 +48,11 @@ export const POINTS = {
   homeworkReview: { partial: 280, full: 400 },
   /** Tối đa xu tự động (bài kiểm tra, bài tập) mỗi ngày — chặn bất thường */
   dailyAutoCap: 4500,
-  /** Chuỗi tuần: luật ở lib/points/streak.ts (nộp đủ bài tới hạn trong tuần) */
+  /** Chuỗi buổi: luật ở lib/points/streak.ts (nộp đủ bài trước hạn của buổi) */
   streak: {
-    /** Xu thưởng khi chuỗi đạt mốc (số tuần → xu) */
+    /** Xu thưởng khi chuỗi đạt mốc (số buổi → xu) */
     milestones: { 2: 0, 4: 0, 8: 0, 12: 0 } as Record<number, number>,
-    /** Sau 12 tuần: cứ mỗi 4 tuần thêm — tắt (trước 1800) */
+    /** Sau 12 buổi: cứ mỗi 4 buổi thêm, tắt (trước 1800) */
     every4WeeksAfter12: 0,
   },
   /**
@@ -86,7 +86,7 @@ export const focusXuFor = (minutes: number): number =>
 /** Các nguồn xu tự động tính vào giới hạn mỗi ngày */
 export const AUTO_CAPPED_SOURCES = ["TEST_SUBMIT", "ON_TIME", "TEST_SCORE", "BREAKTHROUGH", "HOMEWORK_SUBMIT", "HOMEWORK_PASS"] as const;
 
-/** Các lần nộp bài được tính là "hoạt động" của chuỗi tuần */
+/** Các lần nộp bài được tính là "hoạt động" của chuỗi buổi */
 export const STREAK_ACTIVITY_SOURCES = ["TEST_SUBMIT", "FINAL_TEST", "HOMEWORK_SUBMIT"] as const;
 
 /**
@@ -107,7 +107,7 @@ export const SOURCE_LABEL: Record<string, string> = {
   HOMEWORK_SUBMIT: "Nộp bài tập về nhà",
   HOMEWORK_PASS: "Bài tập về nhà đạt",
   HOMEWORK_REVIEW: "Thầy duyệt chữa bài",
-  STREAK: "Chuỗi tuần học",
+  STREAK: "Chuỗi buổi học",
   MANUAL: "Thầy thưởng",
   REDEEM: "Đổi quà",
   REFUND: "Hoàn xu",
@@ -147,9 +147,9 @@ export const earningRules = (): { label: string; points: string; note?: string }
     { on: POINTS.homeworkPass > 0, label: "Bài tập về nhà được chấm Đạt", points: `+${fmt(POINTS.homeworkPass)}` },
     {
       on: Object.values(POINTS.streak.milestones).some((v) => v > 0),
-      label: "Chuỗi tuần học",
+      label: "Chuỗi buổi học",
       points: Object.values(POINTS.streak.milestones).map((v) => `+${fmt(v)}`).join(" / "),
-      note: `Mốc ${Object.keys(POINTS.streak.milestones).join(" / ")} tuần liên tiếp, mỗi tuần nộp đủ bài về nhà tới hạn`,
+      note: `Mốc ${Object.keys(POINTS.streak.milestones).join(" / ")} buổi liên tiếp, mỗi buổi nộp đủ bài về nhà trước hạn`,
     },
     { on: POINTS.manual.maxPerGrant > 0, label: "Thầy thưởng", points: `+1 … +${fmt(POINTS.manual.maxPerGrant)}`, note: "Trường hợp đặc biệt" },
     {

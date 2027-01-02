@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getLevel } from "@/lib/points/levels";
-import { getWeekStreak } from "@/lib/points/streak";
+import { getStreak } from "@/lib/points/streak";
 import { getAvatar } from "./inventory";
 import { ITEM_BY_ID } from "./items";
 
@@ -35,7 +35,7 @@ export async function getPublicProfile(viewerId: string, targetId: string) {
           select: { id: true, score: true, completedAt: true, test: { select: { title: true, lesson: { select: { id: true, title: true } } } } },
         })
       : Promise.resolve([]),
-    getWeekStreak(prisma, u.id),
+    getStreak(prisma, u.id),
   ]);
 
   // Hạng trong khối theo xu tích luỹ (chỉ khi có khối)
@@ -63,8 +63,8 @@ export async function getPublicProfile(viewerId: string, targetId: string) {
     lifetimeEarned: lifetime,
     balance: isSelf ? (u.pointWallet?.balance ?? 0) : null,
     gems: isSelf ? (u.pointWallet?.gems ?? 0) : null,
-    bestWeekStreak: streak.best,
-    weekStreak: streak.weeks,
+    bestStreak: streak.best,
+    streak: streak.count,
     avatar: config,
     equippedTitle: config.title ? (ITEM_BY_ID[config.title]?.name ?? null) : null,
     ownedCount: owned.length,

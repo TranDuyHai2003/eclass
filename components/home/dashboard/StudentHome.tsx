@@ -9,7 +9,7 @@ import { play, type SoundName } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { canUseShop } from "@/lib/points/shop-access";
 import type { PointsCardData } from "@/lib/points/queries";
-import type { WeekStreak } from "@/lib/points/streak";
+import type { SessionStreak } from "@/lib/points/streak";
 import type { HomeSchedule } from "@/lib/home/schedule";
 import type { HomeRecentResult, HomeTodoItem } from "@/lib/home/student-home";
 import type { HomeBook } from "@/lib/redo/saved";
@@ -45,7 +45,7 @@ export interface StudentHomeProps {
   schedule: HomeSchedule | null;
   /** Bài kế tiếp theo mã khoá */
   nextLessons: Record<string, { id: string; title: string }>;
-  streak: WeekStreak | null;
+  streak: SessionStreak | null;
 }
 
 /** Viền chung của mọi khối: nét tím nhạt, cạnh dưới dày hơn (thầy muốn nền viền khác đi mà không rối, 01/01/2027) */
@@ -204,14 +204,14 @@ function dueInfo(due: Date | string | null) {
 }
 
 /** Em chưa từng có bài đặt hạn thì chưa hiện chuỗi */
-const hasFlame = (s: WeekStreak | null): s is WeekStreak => !!s && (s.weeks > 0 || s.total > 0 || s.lost > 0);
+const hasFlame = (s: SessionStreak | null): s is SessionStreak => !!s && (s.count > 0 || s.total > 0 || s.lost > 0);
 
 /** wide: khung trải hết chiều ngang, hai bài đứng cạnh nhau trên màn rộng */
-function Tasks({ todo, todoTotal, streak, userId, wide }: { wide: boolean; todo: HomeTodoItem[]; todoTotal: number; streak: WeekStreak | null; userId?: string }) {
+function Tasks({ todo, todoTotal, streak, userId, wide }: { wide: boolean; todo: HomeTodoItem[]; todoTotal: number; streak: SessionStreak | null; userId?: string }) {
   const flame = hasFlame(streak);
   return (
     <section id="bai-can-lam" data-testid="student-tasks" className={cn(card, flame && "grid gap-4 md:grid-cols-[216px_minmax(0,1fr)] md:gap-6")}>
-      {hasFlame(streak) && <Streak streak={streak} userId={userId} />}
+      {hasFlame(streak) && <Streak streak={streak} userId={userId} reviveHref={todo[0] && `/watch/${todo[0].lessonId}`} />}
       <div className="flex min-w-0 flex-col">
       <h2 className={h2}>Bài về nhà</h2>
 

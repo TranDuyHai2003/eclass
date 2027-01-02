@@ -10,7 +10,7 @@ const DAY = 86_400_000;
  * chưa làm trong khoá, kể cả bài cũ không hạn. Giờ chỉ còn:
  *   bài chưa tới hạn (gần hạn nhất trước) → bài không hạn mới giao trong 30 ngày (thầy: "không hạn vẫn có xu") → bài quá hạn chưa tới 8 ngày (nộp được, không có xu).
  * todoTotal chỉ đếm bài còn nộp được xu hoặc chưa tới hạn; bài quá hạn không tính vào số trên nút "Nộp Bài".
- * BTVN nộp ảnh hoặc làm online đều tính là đã nộp, như luật xu và chuỗi tuần.
+ * BTVN nộp ảnh hoặc làm online đều tính là đã nộp, như luật xu và chuỗi buổi.
  */
 export async function getSubmitList(userId: string, courseIds: string[], limit = 6, now: Date = new Date()): Promise<{ todo: HomeTodoItem[]; todoTotal: number }> {
   if (courseIds.length === 0) return { todo: [], todoTotal: 0 };

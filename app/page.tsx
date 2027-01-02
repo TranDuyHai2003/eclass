@@ -37,7 +37,7 @@ export default async function Home() {
   const guestRewards = !session?.user && isPointsEnabled() ? await getGuestRewards().catch(() => []) : [];
   const uid = session?.user?.id ?? "";
   // Các truy vấn của học sinh chạy song song (xu, bài cần làm, lịch học)
-  const [points, extras, me, pickup, redo, schedule, nextLessons, week] = await Promise.all([
+  const [points, extras, me, pickup, redo, schedule, nextLessons, chain] = await Promise.all([
     xuOn && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id), 5).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
@@ -54,7 +54,7 @@ export default async function Home() {
       courses={courses}
       lastLesson={lastLesson}
       points={points}
-      extras={extras && { ...extras, homework: streakFirst(extras.homework, week?.left ?? []) }}
+      extras={extras && { ...extras, homework: streakFirst(extras.homework, chain?.left ?? []) }}
       grade={grade}
       guestRewards={guestRewards}
       gameConfig={gameConfig}
@@ -62,7 +62,7 @@ export default async function Home() {
       redo={redo}
       schedule={schedule}
       nextLessons={nextLessons}
-      streak={week?.streak ?? null}
+      streak={chain?.streak ?? null}
     />
   );
 }

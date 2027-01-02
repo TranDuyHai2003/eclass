@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getVietnamMonthStart } from "@/lib/ranking/history-engine";
 import { EARNING_SOURCES } from "./config";
-import { getWeekStreak } from "./streak";
+import { getStreak } from "./streak";
 import { visibleRewardWhere } from "./redemption";
 import { earningPeriodStart } from "./epoch";
 import { getAvatar } from "@/lib/game/inventory";
@@ -47,7 +47,7 @@ export async function getStudentPointsPage(userId: string) {
       take: 60,
       select: { id: true, amount: true, source: true, reason: true, currency: true, createdAt: true },
     }),
-    getWeekStreak(prisma, userId),
+    getStreak(prisma, userId),
     prisma.redemption.groupBy({
       by: ["rewardId"],
       where: { userId, status: { in: ["PENDING", "DELIVERED"] }, createdAt: { gte: monthStart } },

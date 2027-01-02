@@ -691,9 +691,10 @@ model PointWallet {
   balance        Int      @default(0)
   /// Tổng điểm đã kiếm (không giảm khi đổi quà)
   lifetimeEarned Int      @default(0)
+  /// Số BUỔI đang giữ / dài nhất (từ 02/01/2027 chuỗi tính theo buổi, lib/points/streak.ts; tên cột giữ từ hồi tính theo tuần)
   weekStreak     Int      @default(0)
   bestWeekStreak Int      @default(0)
-  /// Mã tuần (giờ VN, vd "2026-W47") gần nhất được tính vào chuỗi
+  /// Không dùng nữa: luật mới tính thẳng từ bài nộp
   lastStreakWeek String?
   streakFreezes  Int      @default(1)
   goalRewardId   String?

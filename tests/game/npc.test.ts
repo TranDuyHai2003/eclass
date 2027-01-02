@@ -10,13 +10,13 @@ describe("buildNpcLines", () => {
       name: "Nguyễn Văn An",
       overdue: [{ title: "Bài 3" }],
       dueSoon: [{ title: "Bài 4", dueDate: new Date(Date.now() + 5 * 3600000) }],
-      streak: { weeks: 3, done: 1, total: 2 },
+      streak: { count: 3, done: 1, total: 2, frozen: false },
       nextLevel: { name: "Phú nông", toNext: 500 },
       gems: 2,
     });
     assert.match(lines[0], /Bài 3.*quá hạn/);
     assert.match(lines[1], /Bài 4.*5 giờ/);
-    assert.match(lines[2], /thêm 1 bài.*4 tuần/);
+    assert.match(lines[2], /thêm 1 bài.*4 buổi/);
     assert.ok(lines.some((l) => /Phú nông/.test(l)));
     assert.ok(lines.some((l) => /2 ngọc/.test(l)));
     assert.ok(lines.every((l) => !/rương|bảo hiểm|quay/i.test(l)), "không được nhắc rương");
