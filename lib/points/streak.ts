@@ -59,9 +59,14 @@ export function countWeekStreak(work: StreakWork[], now: Date = new Date()): Wee
   return { weeks: run, best, ...cur, lit: cur.total > 0 && cur.done === cur.total, lost };
 }
 
-export async function getWeekStreak(db: Pick<Tx, "user" | "lesson">, userId: string, now: Date = new Date()): Promise<WeekStreak> {
+interface LessonWork extends StreakWork {
+  lessonId: string;
+  title: string;
+}
+
+async function streakWork(db: Pick<Tx, "user" | "lesson">, userId: string): Promise<LessonWork[]> {
   const me = await db.user.findUnique({ where: { id: userId }, select: { classId: true, level: true, createdAt: true } });
-  if (!me) return countWeekStreak([], now);
+  if (!me) return [];
   const mine = { where: { classId: me.classId ?? "" }, select: { dueDate: true } };
   const lessons = await db.lesson.findMany({
     where: {
@@ -76,10 +81,13 @@ export async function getWeekStreak(db: Pick<Tx, "user" | "lesson">, userId: str
       ],
     },
     select: {
+      id: true,
+      title: true,
       homeworkDeadlines: mine,
       homeworkSubmissions: { where: { userId }, select: { createdAt: true } },
       test: {
         select: {
+          title: true,
           type: true,
           dueDate: true,
           deadlines: mine,
@@ -88,15 +96,29 @@ export async function getWeekStreak(db: Pick<Tx, "user" | "lesson">, userId: str
       },
     },
   });
-  const work: StreakWork[] = [];
+  const work: LessonWork[] = [];
   for (const l of lessons) {
     const due = lessonDue(l);
     // Bài tới hạn trước khi em vào lớp thì không tính
     if (!due || due < me.createdAt) continue;
     const times = [...l.homeworkSubmissions.map((s: { createdAt: Date }) => s.createdAt), ...(l.test?.attempts ?? []).map((a: { completedAt: Date | null }) => a.completedAt!)].map((d) => d.getTime());
-    work.push({ due, submittedAt: times.length ? new Date(Math.min(...times)) : null });
+    work.push({ lessonId: l.id, title: l.test?.title || l.title, due, submittedAt: times.length ? new Date(Math.min(...times)) : null });
   }
-  return countWeekStreak(work, now);
+  return work;
+}
+
+export async function getWeekStreak(db: Pick<Tx, "user" | "lesson">, userId: string, now: Date = new Date()): Promise<WeekStreak> {
+  return countWeekStreak(await streakWork(db, userId), now);
+}
+
+/** Cho trang chủ: chuỗi, kèm những bài còn thiếu của tuần này (chưa tới hạn trước, gần hạn nhất trước) để em bấm vào đúng bài */
+export async function getHomeStreak(db: Pick<Tx, "user" | "lesson">, userId: string, now: Date = new Date()) {
+  const work = await streakWork(db, userId);
+  const week = getVietnamWeekStart(now).getTime();
+  const left = work
+    .filter((w) => !w.submittedAt && getVietnamWeekStart(w.due).getTime() === week)
+    .sort((a, b) => Number(a.due < now) - Number(b.due < now) || a.due.getTime() - b.due.getTime());
+  return { streak: countWeekStreak(work, now), left };
 }
 
 /** Sau mỗi lần nộp bài: tuần vừa đủ thì ghi vào ví và cộng xu mốc (nếu thầy bật mốc), mỗi tuần một lần */

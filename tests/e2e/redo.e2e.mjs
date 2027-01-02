@@ -390,6 +390,8 @@ try {
   await step("Tới ngày: trang chủ có thẻ nhắc, bấm vào mở trang làm lại", async () => {
     await b.goto("/", /Thử lại 1 câu cũ/);
     await click(testid("redo-card"));
+    await waitFor(testid("today"));
+    await b.goto("/lam-lai", /Thử lại 1 câu cũ/);
     await waitFor(testid("redo-progress"));
     const html = await b.ev("return document.documentElement.innerHTML");
     expect(!html.includes("correctAnswer") && !html.includes("OX12.DIR"), "lộ đáp án hoặc bẫy trong mã trang");

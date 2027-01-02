@@ -14,7 +14,7 @@ import type { HomeSchedule } from "@/lib/home/schedule";
 import type { HomeRecentResult, HomeTodoItem } from "@/lib/home/student-home";
 import type { HomeBook } from "@/lib/redo/saved";
 import type { StudentPickupState } from "@/lib/parent-app/pickup";
-import { BOOK_PATH, REDO_PATH } from "@/lib/redo/config";
+import { BOOK_PATH } from "@/lib/redo/config";
 import { getCourseGroup, groupArt, groupCover, groupLabel } from "@/lib/course-grade";
 import { useCountdown } from "@/hooks/use-countdown";
 import type { CourseTileData } from "@/components/course/CourseTile";
@@ -319,7 +319,7 @@ function Book({ book, grade }: { book: HomeBook; grade: number | null }) {
         </p>
         <div className="mt-auto pt-3">
           {book.due > 0 ? (
-            <Link href={REDO_PATH} prefetch={false} data-testid="redo-card" className={cn(btn, "relative z-10 border-2 border-[#D79A45] bg-[#FFF8E8] text-[#8A3B0E] hover:bg-white")}>Thử lại 1 câu cũ</Link>
+            <Link href={BOOK_PATH} prefetch={false} data-testid="redo-card" className={cn(btn, "relative z-10 border-2 border-[#D79A45] bg-[#FFF8E8] text-[#8A3B0E] hover:bg-white")}>Thử lại 1 câu cũ</Link>
           ) : (
             <span aria-hidden className={cn(btn, "border-2 border-[#D79A45] bg-[#FFF8E8] text-[#8A3B0E] group-hover:bg-white")}>Mở sổ</span>
           )}

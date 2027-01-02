@@ -5,7 +5,7 @@ import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "@/lib/prisma";
 import { lockWallet } from "@/lib/points/engine";
-import { countWeekStreak, getWeekStreak, updateWeekStreak } from "@/lib/points/streak";
+import { countWeekStreak, getHomeStreak, getWeekStreak, updateWeekStreak } from "@/lib/points/streak";
 import { getVietnamWeekStart } from "@/lib/ranking/history-engine";
 import { createFixture, disconnect, withPoints } from "../helpers/fixtures";
 
@@ -63,8 +63,10 @@ describe("Chuỗi tuần từ dữ liệu thật", () => {
     await fx.homeworkTest({ classIds: [(await fx.cls()).id], dueDate: soon() }); // lớp khác
     assert.deepEqual(await getWeekStreak(prisma, s.id), { weeks: 0, best: 0, done: 0, total: 2, lit: false, lost: 0 });
     await fx.attempt(web.test.id, s.id, null, null);
+    assert.deepEqual((await getHomeStreak(prisma, s.id)).left.map((l) => l.lessonId).sort(), [web.lesson.id, photo.lesson.id].sort(), "trang chủ chỉ đúng hai bài còn thiếu");
     assert.equal((await getWeekStreak(prisma, s.id)).done, 0);
     await fx.attempt(web.test.id, s.id, 2);
+    assert.deepEqual((await getHomeStreak(prisma, s.id)).left.map((l) => l.lessonId), [photo.lesson.id]);
     await prisma.homeworkSubmission.create({ data: { userId: s.id, lessonId: photo.lesson.id, attachments: [] } });
     assert.deepEqual(await getWeekStreak(prisma, s.id), { weeks: 1, best: 1, done: 2, total: 2, lit: true, lost: 0 });
   });

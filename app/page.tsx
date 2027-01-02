@@ -3,8 +3,8 @@ import { Dashboard } from "@/components/home/dashboard/Dashboard";
 import { getDashboardData } from "@/actions/course";
 import { isPointsEnabled } from "@/lib/points/config";
 import { getPointsCard } from "@/lib/points/queries";
-import { getStudentHomeExtras } from "@/lib/home/student-home";
-import { getWeekStreak } from "@/lib/points/streak";
+import { getStudentHomeExtras, streakFirst } from "@/lib/home/student-home";
+import { getHomeStreak } from "@/lib/points/streak";
 import { getHomeSchedule, getNextLessons } from "@/lib/home/schedule";
 import { prisma, prismaBase } from "@/lib/prisma";
 import { unstable_cache } from "next/cache";
@@ -37,7 +37,7 @@ export default async function Home() {
   const guestRewards = !session?.user && isPointsEnabled() ? await getGuestRewards().catch(() => []) : [];
   const uid = session?.user?.id ?? "";
   // Các truy vấn của học sinh chạy song song (xu, bài cần làm, lịch học)
-  const [points, extras, me, pickup, redo, schedule, nextLessons, streak] = await Promise.all([
+  const [points, extras, me, pickup, redo, schedule, nextLessons, week] = await Promise.all([
     xuOn && isPointsEnabled() ? getPointsCard(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? getStudentHomeExtras(uid, courses.map((c) => c.id), 5).catch(() => null) : Promise.resolve(null),
     isStudent ? prisma.user.findUnique({ where: { id: uid }, select: { studyClass: { select: { grade: true } } } }) : Promise.resolve(null),
@@ -45,7 +45,7 @@ export default async function Home() {
     isStudent ? homeBook(uid).catch(() => null) : Promise.resolve(null),
     isStudent ? getHomeSchedule(uid, session?.user?.studentType === "ONLINE").catch(() => null) : Promise.resolve(null),
     isStudent ? getNextLessons(uid, courses.map((c) => c.id)).catch(() => ({})) : Promise.resolve({}),
-    isStudent ? getWeekStreak(prisma, uid).catch(() => null) : Promise.resolve(null),
+    isStudent ? getHomeStreak(prisma, uid).catch(() => null) : Promise.resolve(null),
   ]);
   const grade = me?.studyClass?.grade ?? null;
   return (
@@ -54,7 +54,7 @@ export default async function Home() {
       courses={courses}
       lastLesson={lastLesson}
       points={points}
-      extras={extras}
+      extras={extras && { ...extras, homework: streakFirst(extras.homework, week?.left ?? []) }}
       grade={grade}
       guestRewards={guestRewards}
       gameConfig={gameConfig}
@@ -62,7 +62,7 @@ export default async function Home() {
       redo={redo}
       schedule={schedule}
       nextLessons={nextLessons}
-      streak={streak}
+      streak={week?.streak ?? null}
     />
   );
 }

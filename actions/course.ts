@@ -1,6 +1,7 @@
 "use server";
 
 import { demoGuard } from "@/lib/demo";
+import { shownChapters } from "@/lib/shown-chapters";
 import { deadlineText, setAutoDeadlines } from "@/lib/auto-deadline";
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
@@ -38,7 +39,7 @@ export async function getDashboardData(sort: "desc" | "asc" | "default" = "defau
   const user = userId ? await prisma.user.findUnique({ where: { id: userId } }) : null;
 
   // 1. Fetch courses (filter by level for students only, admin/teacher sees all)
-  const allCourses = await prisma.course.findMany({
+  const found = await prisma.course.findMany({
     where: {
       ...buildCourseVisibilityWhere(user as unknown as User),
     },
@@ -60,6 +61,8 @@ export async function getDashboardData(sort: "desc" | "asc" | "default" = "defau
     },
     orderBy: sort === "default" ? { createdAt: "desc" } : { updatedAt: sort },
   });
+
+  const allCourses = isAdminOrTeacher ? found : found.map((c) => ({ ...c, chapters: shownChapters(c) }));
 
   if (!userId) {
     return {
@@ -164,7 +167,7 @@ export async function getCourses(options?: {
   const viewerId = session?.user?.id;
   const viewerUser = viewerId ? await prisma.user.findUnique({ where: { id: viewerId } }) : null;
 
-  const courses = await prisma.course.findMany({
+  const all = await prisma.course.findMany({
     where: {
       // AND: trước đây điều kiện tìm kiếm (OR) ghi đè điều kiện "khoá của lớp mình" (cũng là OR) → học sinh tìm thấy khoá lớp khác
       AND: [
@@ -200,6 +203,8 @@ export async function getCourses(options?: {
     },
     orderBy: sort === "default" ? { createdAt: "desc" } : { updatedAt: sort },
   });
+  const isStaff = viewerUser?.role === "ADMIN" || viewerUser?.role === "TEACHER";
+  const courses = isStaff ? all : all.map((c) => ({ ...c, chapters: shownChapters(c) }));
   // Tìm không dấu (lib/text-fold.ts): "dao ham" khớp "Đạo hàm" — lọc sau khi lấy (ít khoá)
   return search?.trim() ? courses.filter((c) => matchesQuery(`${c.title} ${c.description ?? ""}`, search)) : courses;
 }
