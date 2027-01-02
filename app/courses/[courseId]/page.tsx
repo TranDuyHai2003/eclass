@@ -1,4 +1,5 @@
 import { getNextLessons } from "@/lib/home/schedule";
+import { shownChapters } from "@/lib/shown-chapters";
 import { prisma } from "@/lib/prisma";
 import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
@@ -11,14 +12,9 @@ import {
   Star,
   Calendar,
   ChevronRight,
-  ShieldCheck,
   Zap,
-  Award,
-  Download,
   PlaySquare,
   Trophy,
-  FileCheck,
-  Sparkles,
   ArrowLeft,
   GraduationCap,
 } from "lucide-react";
@@ -79,14 +75,14 @@ export default async function CoursePage({
   });
 
   if (!course) return notFound();
-  const c: CourseWithRelations = course;
+  const session = await auth();
+  const isAdminOrTeacher =
+    session?.user?.role === "ADMIN" || session?.user?.role === "TEACHER";
+  const c: CourseWithRelations = isAdminOrTeacher ? course : { ...course, chapters: shownChapters(course) };
 
   const firstLesson = c.chapters.flatMap((ch) => ch.lessons)[0];
 
-  const session = await auth();
   const isLoggedIn = !!session?.user;
-  const isAdminOrTeacher =
-    session?.user?.role === "ADMIN" || session?.user?.role === "TEACHER";
   const isApproved = (session?.user as any)?.isApproved || isAdminOrTeacher;
   const userEmail = session?.user?.email || "";
   const userLevel = (session?.user as any)?.level;
@@ -146,11 +142,6 @@ export default async function CoursePage({
             {/* Left Content */}
             <div className="flex-1 space-y-8 text-center lg:text-left">
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-600/20 border border-blue-500/30 text-blue-500 text-xs font-extrabold animate-in fade-in slide-in-from-bottom-2 duration-700">
-                  <Zap className="w-3 h-3 fill-current" />
-                  Lộ trình bứt phá 2026
-                </div>
-
                 <h1 className="text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight leading-[0.9] text-balance animate-in fade-in slide-in-from-bottom-4 duration-700 delay-100">
                   {c.title}
                 </h1>
@@ -173,21 +164,6 @@ export default async function CoursePage({
                 <StatItem icon={Zap} label="Hình thức" value="Trực tuyến" />
               </div>
 
-              {/* Trust Indicators */}
-              <div className="flex flex-wrap justify-center lg:justify-start gap-6 pt-4 animate-in fade-in slide-in-from-bottom-10 duration-700 delay-400">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-400">
-                  <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                  Cam kết chất lượng
-                </div>
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-400">
-                  <Award className="w-4 h-4 text-amber-500" />
-                  Hỗ trợ 24/7
-                </div>
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-400">
-                  <Download className="w-4 h-4 text-blue-500" />
-                  Tài liệu bản quyền
-                </div>
-              </div>
             </div>
 
             {/* Right Media Section - ảnh bìa 16:9, hiển thị trọn ảnh (không cắt chữ trên bìa) */}
@@ -233,7 +209,6 @@ export default async function CoursePage({
                     <TabTrigger value="overview">Tổng quan</TabTrigger>
                     <TabTrigger value="content">Lộ trình học</TabTrigger>
                     <TabTrigger value="instructor">Giảng viên</TabTrigger>
-                    <TabTrigger value="faq">Hỏi đáp</TabTrigger>
                   </TabsList>
                 </div>
 
@@ -316,7 +291,7 @@ export default async function CoursePage({
                                 Bài kiểm tra tổng kết
                               </h3>
                               <p className="text-sm text-slate-500 font-medium tracking-tight">
-                                Đánh giá năng lực và nhận chứng chỉ hoàn thành
+                                Đánh giá năng lực sau khi học xong khoá
                               </p>
                             </div>
                           </div>
@@ -355,42 +330,17 @@ export default async function CoursePage({
                       <div className="space-y-4">
                         <div className="space-y-1">
                           <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                            {c.user?.name || "Giảng Viên Hệ Thống"}
+                            {c.user?.name || "Giáo viên"}
                           </h3>
                           <p className="text-blue-600 font-extrabold text-xs">
-                            Chuyên gia luyện thi hàng đầu
+                            Giáo viên Toán
                           </p>
                         </div>
                         <div className="prose prose-slate max-w-none prose-p:text-slate-600 prose-p:text-sm prose-p:leading-relaxed">
                           <p>
-                            Với hơn 10 năm kinh nghiệm trong lĩnh vực giảng dạy
-                            và ôn luyện thi Đại học, thầy luôn tâm niệm mang đến
-                            những phương pháp giải toán đột phá, tư duy hiện đại
-                            và sự truyền cảm hứng mạnh mẽ cho từng học viên.
-                          </p>
-                          <p>
                             Hệ thống bài giảng và đề thi được biên soạn tỉ mỉ,
                             giúp học sinh nắm vững kiến thức trọng tâm.
                           </p>
-                        </div>
-                        <div className="flex gap-4 pt-2">
-                          {[
-                            { label: "Khóa học", value: "12+" },
-                            { label: "Đánh giá", value: "4.9/5" },
-                            { label: "Kinh nghiệm", value: "10 năm" },
-                          ].map((stat, i) => (
-                            <div
-                              key={i}
-                              className="text-center px-4 py-2 bg-slate-50 rounded-xl border border-slate-100"
-                            >
-                              <p className="text-sm font-extrabold text-slate-900">
-                                {stat.value}
-                              </p>
-                              <p className="text-xs font-bold text-slate-400">
-                                {stat.label}
-                              </p>
-                            </div>
-                          ))}
                         </div>
                       </div>
                     </div>
@@ -428,11 +378,6 @@ export default async function CoursePage({
                             ? `${c.price!.toLocaleString()}đ`
                             : "Miễn phí"}
                         </span>
-                        {(c.price ?? 0) > 0 && (
-                          <span className="text-base text-slate-300 font-bold line-through tracking-tight">
-                            {((c.price || 0) * 1.5).toLocaleString()}đ
-                          </span>
-                        )}
                       </div>
                     </div>
                     </>
@@ -442,7 +387,6 @@ export default async function CoursePage({
                   <div className="space-y-4 pt-4 border-t border-slate-50">
                     {[
                       { icon: Clock, text: "Truy cập không giới hạn" },
-                      { icon: FileCheck, text: "Chứng chỉ hoàn thành" },
                       { icon: BookOpen, text: "Tài liệu PDF độc quyền" },
                     ].map((item, i) => (
                       <div
@@ -475,27 +419,6 @@ export default async function CoursePage({
                 </div>
               </div>
 
-              {/* Promo Card Below Sticky */}
-              <div className="bg-gradient-to-br from-blue-600 to-orange-500 rounded-3xl p-8 text-white shadow-xl shadow-blue-200 overflow-hidden relative group">
-                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10" />
-                <div className="relative z-10 space-y-4">
-                  <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center border border-white/20">
-                    <Sparkles className="w-5 h-5 text-white" />
-                  </div>
-                  <h4 className="text-xl font-extrabold tracking-tight leading-tight">
-                    Ưu đãi học nhóm
-                    <br />
-                    Giảm thêm 20%
-                  </h4>
-                  <p className="text-xs text-blue-50 font-medium leading-relaxed">
-                    Đăng ký từ 3 người để nhận được ưu đãi đặc biệt dành riêng
-                    cho bạn và bạn bè.
-                  </p>
-                  <button className="w-full py-3 bg-white text-blue-600 rounded-xl text-xs font-extrabold hover:bg-slate-900 hover:text-white transition-all">
-                    Tìm hiểu thêm
-                  </button>
-                </div>
-              </div>
             </div>
           </aside>
         </div>
