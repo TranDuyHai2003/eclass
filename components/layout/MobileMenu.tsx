@@ -12,6 +12,7 @@ import {
 import { HomeSidebar } from "@/components/home/HomeSidebar";
 import { MobileSearchBar } from "./MobileSearchBar";
 import { StudentViewButton } from "./StudentViewButton";
+import { SoundToggle } from "@/components/game/SoundToggle";
 
 interface MobileMenuProps {
   user?: any;
@@ -57,6 +58,11 @@ export function MobileMenu({ user }: MobileMenuProps) {
               <div className="mt-6 space-y-3 px-4 pb-10">
                 {(user?.role === "TEACHER" || user?.role === "ADMIN") && <StudentViewButton onClick={() => setOpen(false)} />}
                 <HomeSidebar user={user} onClick={() => setOpen(false)} />
+                {user?.role === "STUDENT" && (
+                  <div className="flex min-h-11 items-center justify-between px-3 text-sm font-bold text-slate-600 sm:hidden">
+                    Âm thanh <SoundToggle />
+                  </div>
+                )}
               </div>
             </div>
           </div>

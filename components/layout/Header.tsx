@@ -110,7 +110,7 @@ export default async function Header() {
                       <span className="text-sm font-extrabold tabular-nums" data-testid="header-xu">{headerPoints.balance.toLocaleString("vi-VN")}</span>
                       <span className="sr-only">xu</span>
                       {headerPoints.gems > 0 && (
-                        <span className="ml-0.5 inline-flex items-center gap-0.5 rounded-full bg-pink-100 px-1.5 text-xs font-extrabold text-pink-700" data-testid="header-gems">
+                        <span className="ml-0.5 hidden min-[375px]:inline-flex items-center gap-0.5 rounded-full bg-pink-100 px-1.5 text-xs font-extrabold text-pink-700" data-testid="header-gems">
                           <GemIcon size={15} />
                           {headerPoints.gems}
                           <span className="sr-only">ngọc</span>
@@ -120,9 +120,7 @@ export default async function Header() {
                     <SoundToggle className="hidden sm:inline-flex" />
                     </>
                   )}
-                  <div className="hidden sm:block">
-                    <NotificationBell />
-                  </div>
+                  <NotificationBell />
 
                   <Link
                     href="/profile" prefetch={false}
